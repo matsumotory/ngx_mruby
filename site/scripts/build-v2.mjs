@@ -39,6 +39,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { checkSearchIndexFiles } from './lib/search-index.mjs';
 import { distDir, manifestFile, siteDir, V2_DIR, v2ManifestFile, VERBATIM_FILES } from './lib/site.mjs';
 
 const me = 'build-v2';
@@ -104,6 +105,7 @@ if (!fs.existsSync(path.join(built, 'pagefind'))) fail('the 2.x build wrote no s
 fs.rmSync(path.join(built, '404.html'), { force: true });
 for (const { file } of VERBATIM_FILES) fs.rmSync(path.join(built, file), { force: true });
 fs.cpSync(built, target, { recursive: true });
+try { checkSearchIndexFiles(path.join(target, 'pagefind')); } catch (error) { fail(error.message); }
 const pages = JSON.parse(fs.readFileSync(path.join(stage, 'generated', 'pages.json'), 'utf8'));
 fs.cpSync(path.join(stage, 'generated', 'markdown'), path.join(siteDir, 'generated', 'markdown-v2'), { recursive: true });
 fs.writeFileSync(v2ManifestFile, `${JSON.stringify({ tree, commit, pages }, null, 2)}\n`);
