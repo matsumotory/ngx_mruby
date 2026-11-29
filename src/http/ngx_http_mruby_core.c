@@ -628,11 +628,10 @@ static mrb_value ngx_mrb_redirect(mrb_state *mrb, mrb_value self)
     location->hash = 1;
     ngx_str_set(&location->key, "Location");
     location->value = ns;
-    location->lowcase_key = ngx_pnalloc(r->pool, location->value.len);
-    if (location->lowcase_key == NULL) {
-      mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");
-    }
-    ngx_strlow(location->lowcase_key, location->value.data, location->value.len);
+    location->lowcase_key = (u_char *)"location";
+#if (nginx_version >= 1023000)
+    location->next = NULL;
+#endif
 
     // set location and response code for headers
     r->headers_out.location = location;
