@@ -390,8 +390,9 @@ jobs:
           # which neither ldconfig below nor -L/usr/local/lib of Makefile.in
           # reads. build_sw and install_sw leave out the manual pages;
           # install_ssldirs installs /usr/local/ssl/openssl.cnf, without
-          # which the openssl req of test.sh fails with OpenSSL 3.
-          ./config --prefix=/usr/local --libdir=lib --shared zlib -fPIC >> /dev/null 2>&1
+          # which the openssl req of test.sh fails with OpenSSL 3. no-tests
+          # leaves out OpenSSL's own test programs, which nothing here runs.
+          ./config --prefix=/usr/local --libdir=lib --shared zlib -fPIC no-tests >> /dev/null 2>&1
           make -j"$(nproc)" build_sw >> /dev/null 2>&1
           sudo make install_sw install_ssldirs >> /dev/null 2>&1
           sudo ldconfig /usr/local/lib
@@ -403,7 +404,9 @@ jobs:
           BUILD_DYNAMIC_MODULE: ${{ matrix.BUILD_DYNAMIC_MODULE }}
           BUILD_WITH_OPENSSL_SRC: ${{ matrix.BUILD_WITH_OPENSSL_SRC }}
           SANITIZER: ${{ matrix.SANITIZER }}
-          NUM_THREADS_ENV: 1
+          # The CPUs of the runner: the cell with --with-openssl-src compiles
+          # OpenSSL twice more here, for mruby and for nginx.
+          NUM_THREADS_ENV: 4
           VALGRIND: ${{ matrix.SANITIZER == '' && (matrix.VALGRIND_ON_EVERY_RUN != '' || inputs.valgrind) && 'TRUE' || '' }}
           # NGINX_HEATTIME is left to the default of test.sh: the upper bound of
           # the wait for nginx to listen, which ends as soon as nginx does.
@@ -430,7 +433,7 @@ jobs:
           echo "NGINX_SRC_MINOR=$(echo $NGINX_VERSION | cut -d '.' -f 2)" >> nginx_version
           echo "NGINX_SRC_PATCH=$(echo $NGINX_VERSION | cut -d '.' -f 3)" >> nginx_version
           echo "NGINX_SRC_VER=nginx-${NGINX_VERSION}" >> nginx_version
-          if [ "${BUILD_WITH_OPENSSL_SRC}" == "TRUE" ]; then build_opts="--with-openssl-src=${PWD}/openssl-${OPENSSL_SRC_VERSION}"; fi
+          if [ "${BUILD_WITH_OPENSSL_SRC}" == "TRUE" ]; then build_opts="--with-openssl-src=${PWD}/openssl-${OPENSSL_SRC_VERSION} --with-openssl-opt=no-tests"; fi
           if [ -n "${SANITIZER}" ]; then
             # ASan's shadow memory layout fails with the high mmap ASLR entropy
             # of some runner kernels; 28 bits is what ASan expects.
@@ -578,7 +581,7 @@ jobs:
           sudo apt-get -qq install rake bison git gperf zlib1g-dev ruby
       - name: soak
         env:
-          NUM_THREADS_ENV: 1
+          NUM_THREADS_ENV: 4
           # The job runs as the runner's user, which can read the worker's
           # /proc/<pid>/smaps_rollup: a scenario fails instead of leaving out
           # the slopes of Pss and Private_Dirty when it cannot.
@@ -673,7 +676,7 @@ jobs:
       - name: perf
         if: steps.scope.outputs.run == 'yes'
         env:
-          NUM_THREADS_ENV: 1
+          NUM_THREADS_ENV: 4
           # The pull request that a line of test/perf/accepted.txt with the
           # condition pull-request names.
           PERF_BASE_REF: ${{ github.base_ref }}
