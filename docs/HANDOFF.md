@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-11-29 (21:14 JST)
+## State as of 2026-11-29 (21:40 JST)
 
 - Heads: `master` is `f0db89962`, the merge of
   [#893](https://github.com/matsumotory/ngx_mruby/pull/893) (2026-11-29 19:49 JST),
@@ -774,12 +774,15 @@
   #893. It was merged on 2026-11-29 at 20:47 JST as `c6fe55812`.
 - [#895](https://github.com/matsumotory/ngx_mruby/pull/895) (`next`, writes this entry): a 3.x page
   of release notes whose version has no git tag (today 2.7.16 and 3.0.0)
-  carries a banner that the version is not released yet, with the newest
-  stable release and the newest pre-release of that version, and the
-  sidebar and the previous and next links list the release notes from the
-  newest version, on the 3.x and the 2.x pages. `check-v2.mjs` checks
-  both. The banner of a version goes with the run of `site.yml` after its
-  release. It records the decision of 2026-11-29 on 2.7.16 and
+  carries a banner that the version is not released yet, with links to the
+  GitHub releases of the newest stable release (whose notes may not be on
+  `next` yet) and of the newest pre-release of that version; the build
+  stops when the tags are incomplete. The sidebar and the previous and
+  next links list the release notes from the newest version, on the 3.x
+  and the 2.x pages. On a wide screen, the sidebar now scrolls to the row
+  of the current page when a page opens; its script took a hidden row of
+  the menu. `check-v2.mjs` checks all three. The banner of a version goes
+  with the run of `site.yml` after its release. It records the decision of 2026-11-29 on 2.7.16 and
   3.0.0-alpha.4 in "Decisions".
 - 2.7.15 (`master`, the fix merged from the advisory's private fork as
   `93b0fcfde`, "Merge commit from fork", on 2026-11-28 at 16:32 JST): an
