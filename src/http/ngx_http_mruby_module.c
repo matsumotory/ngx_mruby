@@ -170,6 +170,9 @@ static ngx_command_t ngx_http_mruby_commands[] = {
     {ngx_string("mruby_variable"), NGX_HTTP_MAIN_CONF | NGX_CONF_TAKE12, ngx_http_mruby_variable,
      NGX_HTTP_MAIN_CONF_OFFSET, 0, NULL},
 
+    {ngx_string("mruby_shared_dict"), NGX_HTTP_MAIN_CONF | NGX_CONF_TAKE23, ngx_http_mruby_shared_dict,
+     NGX_HTTP_MAIN_CONF_OFFSET, 0, NULL},
+
     {ngx_string("mruby_cache"), NGX_HTTP_LOC_CONF | NGX_HTTP_SRV_CONF | NGX_CONF_FLAG, ngx_conf_set_flag_slot,
      NGX_HTTP_LOC_CONF_OFFSET, offsetof(ngx_http_mruby_loc_conf_t, cached), NULL},
 
@@ -273,6 +276,10 @@ static void *ngx_http_mruby_create_main_conf(ngx_conf_t *cf)
     return NULL;
   }
   mmcf->var_class = mrb_class_get_under(mmcf->state->mrb, mrb_class_get(mmcf->state->mrb, "Nginx"), "Var");
+  mmcf->shared_dicts = ngx_http_mruby_shared_dicts_create(cf, mmcf->state->mrb);
+  if (mmcf->shared_dicts == NULL) {
+    return NULL;
+  }
 
   cln->handler = ngx_http_mruby_main_conf_cleanup;
   cln->data = mmcf;
