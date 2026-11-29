@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-11-29 (20:10 JST)
+## State as of 2026-11-29 (20:22 JST)
 
 - Heads: `master` is `f0db89962`, the merge of
   [#893](https://github.com/matsumotory/ngx_mruby/pull/893) (2026-11-29 19:49 JST),
@@ -764,11 +764,12 @@
   on `next`) and the entry under "Fixes" of 2.7.16. It was merged on
   2026-11-29 at 19:49 JST as `f0db89962`.
 - [#894](https://github.com/matsumotory/ngx_mruby/pull/894) (`next`, writes this entry): merges `master`
-  at `f0db89962` into `next`: #887 (whose workflow only `master` runs on
-  a schedule), #891, #892 and #893 with the release notes of 2.7.16. On
-  `next`, the new case listens on 18175, because the ports of the suite
-  are 18080-18199 there. `src/http/ngx_http_mruby_core.c` takes #891 and
-  the length checks of #893.
+  at `f0db89962` into `next`: #887 (the copy of its workflow on `next`
+  runs only by "Run workflow", as its comment says), #891, #892 and #893
+  with the release notes of 2.7.16. On `next`, the new case listens on
+  18175, because the ports of the suite are 18080-18199 there.
+  `src/http/ngx_http_mruby_core.c` takes #891 and the length checks of
+  #893.
 - 2.7.15 (`master`, the fix merged from the advisory's private fork as
   `93b0fcfde`, "Merge commit from fork", on 2026-11-28 at 16:32 JST): an
   `mruby_output_body_filter(_code)` no longer runs a second time on the

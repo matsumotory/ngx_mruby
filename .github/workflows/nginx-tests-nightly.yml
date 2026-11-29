@@ -7,13 +7,14 @@ name: nginx-tests-nightly
 # run it: their authors run test/nginx-tests/run.sh locally, and this
 # workflow keeps the nightly run.
 #
-# Why this file is on master: GitHub runs a schedule only from the workflow
-# file on the default branch (master), and master has no nginx-tests.yml.
-# So the job starts nginx-tests.yml on next (gh workflow run
+# GitHub runs a schedule only from the workflow file on the default branch
+# (master), and master has no nginx-tests.yml. So the schedule of the copy
+# of this file on master starts nginx-tests.yml on next (gh workflow run
 # nginx-tests.yml --ref next), waits for that run, and fails when the run
 # fails, so that a failure shows on this workflow, as valgrind-nightly.yml
-# does for test.yml. "Run workflow" of this file (gh workflow run
-# nginx-tests-nightly.yml --ref master) starts the same run.
+# does for test.yml. This copy, on next, runs only by "Run workflow" (gh
+# workflow run nginx-tests-nightly.yml --ref next), which starts the same
+# run.
 #
 # When it fails: open the run of nginx-tests.yml whose URL the job prints
 # (also in the job summary). Its summary lists the test files that fail
