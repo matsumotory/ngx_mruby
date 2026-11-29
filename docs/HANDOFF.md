@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-11-29 (15:00 JST)
+## State as of 2026-11-29 (16:15 JST)
 
 - Heads: `master` is `2ff1ea053`, the merge of
   [#887](https://github.com/matsumotory/ngx_mruby/pull/887) (2026-11-28 18:20 JST),
@@ -59,7 +59,9 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `d51072294`, the merge of
+  all below. `next` is `03e745417`, the merge of
+  [#889](https://github.com/matsumotory/ngx_mruby/pull/889) (2026-11-29 15:55 JST),
+  below; before it, `d51072294`, the merge of
   [#888](https://github.com/matsumotory/ngx_mruby/pull/888) (2026-11-28 19:08 JST),
   below; before it, `0aadf3f40`, the merge of
   [#886](https://github.com/matsumotory/ngx_mruby/pull/886) (17:40 JST),
@@ -131,7 +133,7 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
-  request is [#889](https://github.com/matsumotory/ngx_mruby/pull/889) (`next`),
+  request is [#890](https://github.com/matsumotory/ngx_mruby/pull/890) (`next`),
   below. `v2.x` mirrors `master`.
   The latest pre-release is 3.0.0-alpha.3: the tag `v3.0.0-alpha.3` is
   on `6c8e05ba6`, the merge of the body filter fix from the advisory's
@@ -842,7 +844,7 @@
   READMEs say that `examples` and `zizmor` run on pull requests and on
   "Run workflow", not on pushes; and the row of #882 here drops "writes
   this entry". It was merged on 2026-11-28 at 19:08 JST as `d51072294`.
-- [#889](https://github.com/matsumotory/ngx_mruby/pull/889) (`next`, writes this entry): `examples/start`
+- [#889](https://github.com/matsumotory/ngx_mruby/pull/889) (`next`): `examples/start`
   gets a log handler, `log.rb`, that assigns the id of a request, the
   model and the upstream to nginx variables, and a `log_format` that
   writes them in the access log line of `/v1/responses` (the order of
@@ -851,8 +853,9 @@
   rejected request, and the first item of "What 3.0.0-alpha.3 gives you
   now" on the home pages links to it. With the same files, 2.7.15 leaves
   the three values empty. The entry of #672 in `docs/releases/v3.0.0.md`
-  and `.ja.md` says what changed. This pull request adds the row on
-  Docker Desktop for Mac to the queue.
+  and `.ja.md` says what changed. It adds the row on Docker Desktop for
+  Mac to the queue. It was merged on 2026-11-29 at 15:55 JST as
+  `03e745417`.
 - The check before the 2.7.10 tag, recorded here because it needed no
   pull request ("Before the tag" in `docs/releases/README.md`): the
   release notes `v2.7.10.md` and `.ja.md` list under "Fixes" #827, #829
