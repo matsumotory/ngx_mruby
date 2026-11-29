@@ -160,7 +160,10 @@ documentation changes and refactoring need no entry at all.
 
 The file is named after the version that will be released. If the release
 is published under a different version, rename the file and its Japanese
-version with `git mv` before the release.
+version with `git mv` before the release. Such a rename reaches `next`
+before the tag is created: otherwise `next` still has the notes under the
+old name, without a tag, and the build of the site right after the release
+stops.
 
 - `master`, before v3 is promoted: the next 2.x patch release. After the tag
   `v2.<minor>.<patch>`, the file is `v2.<minor>.<patch+1>.md`.
