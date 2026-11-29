@@ -716,7 +716,7 @@ static mrb_value ngx_mrb_shared_dict_keys(mrb_state *mrb, mrb_value self)
 {
   ngx_mrb_shared_dict_t *dict = ngx_mrb_shared_dict_get_dict(mrb, self);
   ngx_mrb_shared_dict_key_t last = {ngx_mrb_shared_dict_keys_last, 0, 0};
-  ngx_str_t prefix = ngx_null_string;
+  ngx_str_t prefix = ngx_string("");
   mrb_int limit = 1024;
   mrb_value keys, obj = mrb_nil_value();
   size_t filled, pos;
