@@ -601,15 +601,21 @@ static mrb_value ngx_mrb_redirect(mrb_state *mrb, mrb_value self)
     return mrb_nil_value();
   }
   ns.data = ngx_palloc(r->pool, ns.len);
+  if (ns.data == NULL) {
+    mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");
+  }
   ngx_memcpy(ns.data, RSTRING_PTR(uri), ns.len);
 
   // if uri start with scheme prefix
   // return 3xx for redirect
   // else generate a internal redirection and response to raw request
   // request.path is not changed
-  if (ngx_strncmp(ns.data, "http://", sizeof("http://") - 1) == 0 ||
-      ngx_strncmp(ns.data, "https://", sizeof("https://") - 1) == 0 ||
-      ngx_strncmp(ns.data, "$scheme", sizeof("$scheme") - 1) == 0) {
+  // compare a prefix only when the value is at least as long as it: the copy
+  // above holds exactly ns.len bytes, so a shorter value would be compared
+  // past its end
+  if ((ns.len >= sizeof("http://") - 1 && ngx_strncmp(ns.data, "http://", sizeof("http://") - 1) == 0) ||
+      (ns.len >= sizeof("https://") - 1 && ngx_strncmp(ns.data, "https://", sizeof("https://") - 1) == 0) ||
+      (ns.len >= sizeof("$scheme") - 1 && ngx_strncmp(ns.data, "$scheme", sizeof("$scheme") - 1) == 0)) {
 
     // a status code that is not an Integer raises TypeError before the
     // response is changed; nil, a String or a Float is not converted
