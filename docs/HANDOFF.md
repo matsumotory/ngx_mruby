@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-11-29 (20:22 JST)
+## State as of 2026-11-29 (21:14 JST)
 
 - Heads: `master` is `f0db89962`, the merge of
   [#893](https://github.com/matsumotory/ngx_mruby/pull/893) (2026-11-29 19:49 JST),
@@ -65,7 +65,9 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `ef4dab2d7`, the merge of
+  all below. `next` is `c6fe55812`, the merge of
+  [#894](https://github.com/matsumotory/ngx_mruby/pull/894) (2026-11-29 20:47 JST),
+  which brought `master` at `f0db89962` into `next`, below; before it, `ef4dab2d7`, the merge of
   [#890](https://github.com/matsumotory/ngx_mruby/pull/890) (2026-11-29 16:38 JST),
   below; before it, `03e745417`, the merge of
   [#889](https://github.com/matsumotory/ngx_mruby/pull/889) (15:55 JST),
@@ -141,7 +143,7 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
-  request is [#894](https://github.com/matsumotory/ngx_mruby/pull/894) (`next`),
+  request is [#895](https://github.com/matsumotory/ngx_mruby/pull/895) (`next`),
   below. `v2.x` mirrors `master`.
   The latest pre-release is 3.0.0-alpha.3: the tag `v3.0.0-alpha.3` is
   on `6c8e05ba6`, the merge of the body filter fix from the advisory's
@@ -763,13 +765,22 @@
   `test/t/cases/redirect_prefix_length.rb` (port 18201 on `master`, 18175
   on `next`) and the entry under "Fixes" of 2.7.16. It was merged on
   2026-11-29 at 19:49 JST as `f0db89962`.
-- [#894](https://github.com/matsumotory/ngx_mruby/pull/894) (`next`, writes this entry): merges `master`
+- [#894](https://github.com/matsumotory/ngx_mruby/pull/894) (`next`): merges `master`
   at `f0db89962` into `next`: #887 (the copy of its workflow on `next`
   runs only by "Run workflow", as its comment says), #891, #892 and #893
   with the release notes of 2.7.16. On `next`, the new case listens on
   18175, because the ports of the suite are 18080-18199 there.
   `src/http/ngx_http_mruby_core.c` takes #891 and the length checks of
-  #893.
+  #893. It was merged on 2026-11-29 at 20:47 JST as `c6fe55812`.
+- [#895](https://github.com/matsumotory/ngx_mruby/pull/895) (`next`, writes this entry): a 3.x page
+  of release notes whose version has no git tag (today 2.7.16 and 3.0.0)
+  carries a banner that the version is not released yet, with the newest
+  stable release and the newest pre-release of that version, and the
+  sidebar and the previous and next links list the release notes from the
+  newest version, on the 3.x and the 2.x pages. `check-v2.mjs` checks
+  both. The banner of a version goes with the run of `site.yml` after its
+  release. It records the decision of 2026-11-29 on 2.7.16 and
+  3.0.0-alpha.4 in "Decisions".
 - 2.7.15 (`master`, the fix merged from the advisory's private fork as
   `93b0fcfde`, "Merge commit from fork", on 2026-11-28 at 16:32 JST): an
   `mruby_output_body_filter(_code)` no longer runs a second time on the
@@ -1696,6 +1707,16 @@ constraints, with dates. Proposals are identified separately from adopted
 decisions. Conversation quotations and attribution are not a substitute for
 checking whether a decision fits the evidence and requirements.
 
+- **2026-11-29, when 2.7.16 and 3.0.0-alpha.4 are released.** 2.7.16 and
+  3.0.0-alpha.4 are released together, after the next fix or feature is
+  merged. Scope: the next release of `master` and the next pre-release of
+  `next`. Rationale: the two fixes that are merged now, #891 and #893, do
+  not change the responses of an ordinary use. Constraints: until then
+  the release notes of 2.7.16 describe a version without a tag, so their
+  pages on the site say so (#895); each of the two releases still needs
+  its check before the tag and its go-ahead. It replaces no earlier rule.
+  This row is the only place that records it, and it is removed when both
+  are released.
 - **2026-11-27, nginx-tests runs locally.** The author of a change that
   touches an input of the nginx binary (`test/ci/changes.sh` gives `code`
   `true`), `test.sh` or `test/nginx-tests/` runs `sh
