@@ -86,6 +86,16 @@ SCENARIOS = [
   Scenario.new(name: 'file', path: '/file', body: 'file:/file'),
   Scenario.new(name: 'disconnect', path: '/disconnect', body: 'late', mode: :disconnect),
 
+  # Shared dictionary scenarios (test/soak/nginx.dict.conf). dict_base has no
+  # dictionary, dict_lookup finds one; the difference of dict_get and
+  # dict_incr from dict_lookup is the cost of one operation, with the String
+  # literal of its key. shared_dict is a soak scenario only.
+  Scenario.new(name: 'dict_base', conf: 'nginx.dict.conf', path: '/dict_base', body: 'found'),
+  Scenario.new(name: 'dict_lookup', conf: 'nginx.dict.conf', path: '/dict_lookup', body: 'found'),
+  Scenario.new(name: 'dict_get', conf: 'nginx.dict.conf', path: '/dict_get', body: 'found'),
+  Scenario.new(name: 'dict_incr', conf: 'nginx.dict.conf', path: '/dict_incr', body: 'found'),
+  Scenario.new(name: 'shared_dict', conf: 'nginx.dict.conf', path: '/shared_dict', body: 'TypeError bounded'),
+
   # Agent proxy scenarios (test/soak/nginx.agent.conf, the mock LLM).
   # proxy_*: no Ruby; the baselines of the scenarios of the same shape.
   Scenario.new(name: 'proxy_plain_2k', conf: 'nginx.agent.conf', mock: [],

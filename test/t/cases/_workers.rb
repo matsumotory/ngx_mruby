@@ -31,9 +31,10 @@
 #   request to /sleep and a stream session, whose handlers sleep for up to
 #   10 seconds, sends SIGHUP, and waits until the old worker has ended.
 # shared_dict: four workers. The script sends requests that add 1 to a key
-#   of a shared dictionary from several connections at the same time, writes
-#   a key and reads it in every worker, then reloads with another size of
-#   one dictionary and with evict on another, and reads them again.
+#   of a shared dictionary 200 times each, from several connections at the
+#   same time, writes a key and reads it in every worker, then reloads with
+#   another size of one dictionary and with evict on another, and reads them
+#   again.
 #
 # The script prints one "key=value" line for each observation; the key
 # response comes once for each request. The keys:
@@ -86,7 +87,7 @@
 #   shutdown_http_resumed  shutdown: how many times the handler of /sleep
 #                   logged that it resumed
 #   requests, sum   shared_dict: the number of requests to /incr, and the
-#                   counter after them
+#                   counter that each of them adds to 200 times
 #   counts          shared_dict: how many different counts they answered
 #   incr_workers    shared_dict: how many workers answered them
 #   writer          shared_dict: the answer of /set
@@ -528,7 +529,7 @@ def run_shared_dict(nginx)
   out 'requests', answers.size
   out 'counts', answers.map { |a| a[/\A200\|pid=\d+ n=(\d+)\z/, 1] }.compact.uniq.size
   out 'incr_workers', answers.map { |a| a[/pid=(\d+)/, 1] }.uniq.size
-  out 'sum', value.call('requests')
+  out 'sum', value.call('sum')
 
   out 'writer', get(port, '/set')
   readers = {}
@@ -548,7 +549,7 @@ def run_shared_dict(nginx)
   wait_until('the old workers to end') { old.none? { |p| nginx.alive?(p) } }
   out 'new_workers', nginx.workers.join(',')
   out 'after', get(port, '/generation')
-  out 'sum_after', value.call('requests')
+  out 'sum_after', value.call('sum')
   out 'requests_after', get(port, '/incr')[/n=.*/]
   out 'init_worker', value.call('init_worker')
   out 'exit_worker', value.call('exit_worker')

@@ -287,7 +287,7 @@ t.assert('shared dictionary - the requests of four workers that add 1 at the sam
   t.assert_equal 4, old.size
   t.assert_equal '4', first.call('init_worker')
   t.assert_equal '400', first.call('requests')
-  t.assert_equal '400', first.call('sum')
+  t.assert_equal '80000', first.call('sum')
   # no two requests got the same count
   t.assert_equal '400', first.call('counts')
   t.assert_true first.call('incr_workers').to_i > 1, 'one worker answered every request'
@@ -302,7 +302,7 @@ end
 
 t.assert('shared dictionary - a reload keeps the entries, empties a zone of another size, and evict may change', '18180, 18181') do
   t.assert_true first.call('after').to_s.start_with?('200|generation 2 pid=')
-  t.assert_equal '400', first.call('sum_after')
+  t.assert_equal '80000', first.call('sum_after')
   t.assert_equal 'n=401', first.call('requests_after')
   t.assert_equal %w[4 8], workers['init_worker']
   t.assert_equal '4', first.call('exit_worker')

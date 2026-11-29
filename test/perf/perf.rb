@@ -40,7 +40,8 @@
 # WARN or FAIL within its allowance as "ok (accepted: ...)". The exit status
 # is 1 when a scenario is FAIL, when a
 # measurement fails (in the base, an unexpected response is not an error when
-# its only other problems are ngx_mruby's "mrb_run failed" lines: the
+# its only other problems are ngx_mruby's "mrb_run failed" lines, nor is a
+# start that failed on an ngx_mruby directive that the base does not have: the
 # scenario is shown as n/a; see summarize), or when no scenario was compared.
 #
 # See docs/test/README.md, "Performance comparison with callgrind".
@@ -85,7 +86,7 @@ FAIL_PERCENT = env_float('PERF_FAIL_PERCENT', 5.0)
 # and TCP scenarios of test/soak/scenarios.rb. proxy_stream_plain_1000,
 # responses_stream_plain_1000 and route_json_64k are left out for their time
 # (see docs/test/README.md); PERF_SCENARIOS names them.
-DEFAULT_SCENARIOS = %w[hello headers var filter sleep sub_request file
+DEFAULT_SCENARIOS = %w[hello headers var filter sleep sub_request file dict_base dict_lookup dict_get dict_incr
                        proxy_plain_2k proxy_plain_64k proxy_stream_plain_50 responses_stream_plain_50 auth
                        route_json_2k ruby_call_1 ruby_call_10 stream_sleep].freeze
 
@@ -275,6 +276,17 @@ end
 # scenario uses logs one with its unexpected response, so summarize does not
 # count it against n/a.
 MRB_RUN_FAILED_LINE = /\Aerror\.\S+\.log: \S+ \S+ \[error\] \d+#\d+: (?:\*\d+ )?mrb_run failed: /
+
+# The problems of a build that stopped at startup because it does not have an
+# ngx_mruby directive of the scenario's template, and nothing else: what
+# nginx prints, its exit status, and the same line in its two logs (see
+# summarize).
+UNKNOWN_DIRECTIVE = /\[emerg\] (?:\d+#\d+: )?unknown directive "mruby_\w+" in \S+:\d+\s*\z/
+UNKNOWN_DIRECTIVE_PROBLEMS = [
+  /\A(?:PerfError: nginx exited at startup:\n|stderr\.\S+\.log: )nginx: #{UNKNOWN_DIRECTIVE}/,
+  /\Aerror\.\S+\.log: \S+ \S+ #{UNKNOWN_DIRECTIVE}/,
+  /\Anginx exited with #<Process::Status: pid \d+ exit 1>\z/
+].freeze
 
 class PerfError < StandardError; end
 
@@ -843,6 +855,26 @@ def self_test_summary
   # stderr instead of error.log.
   cycle_failed = "error.made_up.log: 2026/10/03 22:59:25 [error] 7#0: mrb_run failed. error: undefined method 'made_up' (NoMethodError)"
   stderr_failed = mrb_run_failed.sub('error.made_up.log: ', 'stderr.made_up.log: ')
+  # What a base without a directive of the template leaves (from a real run),
+  # and what must stay ERROR: an unknown directive of another module, another
+  # problem beside it, and a base that started.
+  directive = 'unknown directive "mruby_made_up" in /perf/conf/nginx.made_up.conf:27'
+  startup = ["PerfError: nginx exited at startup:\nnginx: [emerg] #{directive}\n",
+             'nginx exited with #<Process::Status: pid 60490 exit 1>',
+             "error.made_up.log: 2026/11/29 22:26:53 [emerg] 60490#0: #{directive}",
+             "stderr.made_up.log: nginx: [emerg] #{directive}"]
+  other_module = startup.map { |p| p.sub('mruby_made_up', 'made_up') }
+  {
+    startup => 'n/a (base: unknown directive)', other_module => 'ERROR', startup + [connect] => 'ERROR',
+    startup.drop(1) => 'ERROR', startup.map { |p| p.sub('exit 1', 'SIGABRT (signal 6)') } => 'ERROR',
+    [startup[0] + "nginx: [emerg] host not found in upstream\n"] => 'ERROR'
+  }.each do |problems, expected|
+    _header, rows, = summarize(builds, [scenario], { %w[base made_up] => { problems: problems }, %w[head made_up] => ok })
+    got = rows.first.last
+    failures << "summarize with base problems #{problems.inspect} gave #{got.inspect}, expected #{expected.inspect}" unless got == expected
+  end
+  _header, rows, = summarize(builds, [scenario], { %w[base made_up] => ok, %w[head made_up] => { problems: startup } })
+  failures << "summarize with an unknown directive in the head gave #{rows.first.last.inspect}" unless rows.first.last == 'ERROR'
   [
     ['n/a (base: unexpected response)', [unexpected]],
     ['ERROR', [unexpected, connect]],
@@ -1036,6 +1068,7 @@ def self_test_accepted(builds, ok)
     failures << "accepted_verdict(#{change}) gave #{got.inspect}, expected #{expected_verdict.inspect}" unless got == expected_verdict
   end
   { 'ok (accepted: mruby 4.0.0→4.1.0, +8%)' => 'notice', 'n/a (base: unexpected response)' => 'notice',
+    'n/a (base: unknown directive)' => 'notice',
     'WARN' => 'warning', 'FAIL' => 'error', 'ERROR' => 'error' }.each do |result, expected_level|
     got = annotation_level(result)
     failures << "annotation_level(#{result.inspect}) gave #{got.inspect}, expected #{expected_level.inspect}" unless got == expected_level
@@ -1375,11 +1408,20 @@ def gc_share(result)
   format('%.1f%%', result[:gc_ir] * 100.0 / result[:ir])
 end
 
+# Whether the problems of a build are those of an ngx_mruby directive that it
+# does not know (UNKNOWN_DIRECTIVE_PROBLEMS), and no others.
+def lacks_directive?(problems)
+  problems.first.to_s.match?(UNKNOWN_DIRECTIVE_PROBLEMS.first) &&
+    problems.all? { |p| UNKNOWN_DIRECTIVE_PROBLEMS.any? { |pattern| p.match?(pattern) } }
+end
+
 # Returns [header, rows, notes, failed]. With two builds, a scenario is
 # compared when both measurements succeeded. It is "n/a" when only the base
 # failed, with an unexpected response, and its other problems are only
 # MRB_RUN_FAILED_LINE lines (a scenario that needs a feature of the head,
-# such as a Ruby method or class). Any other failure is an ERROR and fails
+# such as a Ruby method or class), or when only the base failed, because it
+# does not know an ngx_mruby directive of the scenario's template
+# (lacks_directive?). Any other failure is an ERROR and fails
 # the run, also an unexpected response of the base that came with other
 # error.log lines (connect() or recv() errors of the upstream, the line
 # saying that a log has more than LOG_LINES_KEPT lines) or with a problem of
@@ -1420,6 +1462,8 @@ def summarize(builds, scenarios, results, accepted = {})
                "#{gc_share(base)}/#{gc_share(head)}", judged_on, v]
     elsif ok.last && base[:unexpected_response] && base[:problems].count { |p| !p.match?(MRB_RUN_FAILED_LINE) } == 1
       rows << [scenario.name, '-', '-', '-', '-', '-', '-', '-', '-', '-', '-', '-', 'n/a (base: unexpected response)']
+    elsif ok.last && lacks_directive?(base[:problems])
+      rows << [scenario.name, '-', '-', '-', '-', '-', '-', '-', '-', '-', '-', '-', 'n/a (base: unknown directive)']
     else
       failed = true
       rows << [scenario.name, '-', '-', '-', '-', '-', '-', '-', '-', '-', '-', '-', 'ERROR']

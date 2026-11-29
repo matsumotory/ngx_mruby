@@ -356,6 +356,30 @@ static ngx_mrb_shared_dict_t *ngx_mrb_shared_dict_get_dict(mrb_state *mrb, mrb_v
   return dict;
 }
 
+// The positional arguments of a method, a String first, in args, whose others
+// keep their values where the caller gave none. mrb_get_args costs about 150
+// instructions more, since it reads its format at every call.
+static void ngx_mrb_shared_dict_get_args(mrb_state *mrb, mrb_value *args, mrb_int min, mrb_int max)
+{
+  const mrb_value *argv;
+  mrb_int argc, i;
+
+  if (mrb->c->ci->kw) {
+    // the Hash of the keyword arguments counts as an argument
+    mrb_get_args(mrb, "*", &argv, &argc);
+  } else {
+    argc = mrb_get_argc(mrb);
+    argv = mrb_get_argv(mrb);
+  }
+  if (argc < min || argc > max) {
+    mrb_argnum_error(mrb, argc, (int)min, (int)max);
+  }
+  for (i = 0; i < argc; i++) {
+    args[i] = argv[i];
+  }
+  mrb_ensure_string_type(mrb, args[0]);
+}
+
 static void ngx_mrb_shared_dict_get_key(mrb_state *mrb, mrb_value obj, ngx_mrb_shared_dict_key_t *key)
 {
   if (RSTRING_LEN(obj) < 1 || RSTRING_LEN(obj) > NGX_MRB_SHARED_DICT_KEY_MAX) {
@@ -423,13 +447,13 @@ static mrb_value ngx_mrb_shared_dict_get(mrb_state *mrb, mrb_value self)
   ngx_mrb_shared_dict_t *dict = ngx_mrb_shared_dict_get_dict(mrb, self);
   ngx_mrb_shared_dict_entry_t *e;
   ngx_mrb_shared_dict_key_t key;
-  ngx_mrb_shared_dict_value_t value;
+  ngx_mrb_shared_dict_value_t value = {NGX_MRB_SHARED_DICT_NONE, 0, 0, NULL, 0};
   mrb_value obj, str = mrb_nil_value();
   u_char stack[NGX_MRB_SHARED_DICT_VALUE_STACK];
   u_char *buf = stack;
   size_t capa = sizeof(stack);
 
-  mrb_get_args(mrb, "S", &obj);
+  ngx_mrb_shared_dict_get_args(mrb, &obj, 1, 1);
   ngx_mrb_shared_dict_get_key(mrb, obj, &key);
 
   for (;;) {
@@ -479,21 +503,21 @@ static mrb_value ngx_mrb_shared_dict_set(mrb_state *mrb, mrb_value self)
   ngx_mrb_shared_dict_t *dict = ngx_mrb_shared_dict_get_dict(mrb, self);
   ngx_mrb_shared_dict_entry_t *e, *old;
   ngx_mrb_shared_dict_key_t key;
-  ngx_mrb_shared_dict_value_t value;
+  ngx_mrb_shared_dict_value_t value = {NGX_MRB_SHARED_DICT_NONE, 0, 0, NULL, 0};
   ngx_msec_t msec;
-  mrb_value obj, val, ttl = mrb_nil_value();
+  // the key, the value and the time to live
+  mrb_value args[3] = {mrb_nil_value(), mrb_nil_value(), mrb_nil_value()};
 
-  mrb_get_args(mrb, "So|o", &obj, &val, &ttl);
-  value.len = 0;
-  if (mrb_string_p(val)) {
+  ngx_mrb_shared_dict_get_args(mrb, args, 2, 3);
+  if (mrb_string_p(args[1])) {
     value.type = NGX_MRB_SHARED_DICT_STRING;
-    value.data = (u_char *)RSTRING_PTR(val);
-    value.len = (size_t)RSTRING_LEN(val);
-  } else if (!ngx_mrb_shared_dict_get_number(val, &value)) {
-    mrb_raisef(mrb, E_TYPE_ERROR, "the value of an entry is a String, an Integer or a Float, not %T", val);
+    value.data = (u_char *)RSTRING_PTR(args[1]);
+    value.len = (size_t)RSTRING_LEN(args[1]);
+  } else if (!ngx_mrb_shared_dict_get_number(args[1], &value)) {
+    mrb_raisef(mrb, E_TYPE_ERROR, "the value of an entry is a String, an Integer or a Float, not %T", args[1]);
   }
-  msec = ngx_mrb_shared_dict_get_ttl(mrb, ttl);
-  ngx_mrb_shared_dict_get_key(mrb, obj, &key);
+  msec = ngx_mrb_shared_dict_get_ttl(mrb, args[2]);
+  ngx_mrb_shared_dict_get_key(mrb, args[0], &key);
 
   ngx_mrb_shared_dict_lock(dict);
   ngx_mrb_shared_dict_remove_some_expired(dict);
@@ -524,9 +548,11 @@ static mrb_value ngx_mrb_shared_dict_incr(mrb_state *mrb, mrb_value self)
   ngx_mrb_shared_dict_t *dict = ngx_mrb_shared_dict_get_dict(mrb, self);
   ngx_mrb_shared_dict_entry_t *e;
   ngx_mrb_shared_dict_key_t key;
-  ngx_mrb_shared_dict_value_t value;
+  ngx_mrb_shared_dict_value_t value = {NGX_MRB_SHARED_DICT_NONE, 0, 0, NULL, 0};
   ngx_msec_t msec;
-  mrb_value obj, delta = mrb_fixnum_value(1), ttl = mrb_nil_value(), create = mrb_true_value();
+  // the key, the delta and the time to live
+  mrb_value args[3] = {mrb_nil_value(), mrb_fixnum_value(1), mrb_nil_value()};
+  mrb_value create = mrb_true_value();
   enum { DONE, MISSING, NOT_NUMBER, OVERFLOW_, FULL } result = DONE;
 
   // With ":" in the format, mrb_get_args makes a Hash also when the caller
@@ -534,19 +560,18 @@ static mrb_value ngx_mrb_shared_dict_incr(mrb_state *mrb, mrb_value self)
   if (mrb->c->ci->kw) {
     mrb_kwargs kwargs = {1, 0, &dict->dicts->sym_create, &create, NULL};
 
-    mrb_get_args(mrb, "S|oo:", &obj, &delta, &ttl, &kwargs);
+    mrb_get_args(mrb, "S|oo:", &args[0], &args[1], &args[2], &kwargs);
     if (mrb_undef_p(create)) {
       create = mrb_true_value();
     }
   } else {
-    mrb_get_args(mrb, "S|oo", &obj, &delta, &ttl);
+    ngx_mrb_shared_dict_get_args(mrb, args, 1, 3);
   }
-  if (!ngx_mrb_shared_dict_get_number(delta, &value)) {
-    mrb_raisef(mrb, E_TYPE_ERROR, "the delta of an entry is an Integer or a Float, not %T", delta);
+  if (!ngx_mrb_shared_dict_get_number(args[1], &value)) {
+    mrb_raisef(mrb, E_TYPE_ERROR, "the delta of an entry is an Integer or a Float, not %T", args[1]);
   }
-  value.len = 0;
-  msec = ngx_mrb_shared_dict_get_ttl(mrb, ttl);
-  ngx_mrb_shared_dict_get_key(mrb, obj, &key);
+  msec = ngx_mrb_shared_dict_get_ttl(mrb, args[2]);
+  ngx_mrb_shared_dict_get_key(mrb, args[0], &key);
 
   ngx_mrb_shared_dict_lock(dict);
   ngx_mrb_shared_dict_remove_some_expired(dict);
@@ -595,7 +620,7 @@ static mrb_value ngx_mrb_shared_dict_delete(mrb_state *mrb, mrb_value self)
   ngx_mrb_shared_dict_key_t key;
   mrb_value obj;
 
-  mrb_get_args(mrb, "S", &obj);
+  ngx_mrb_shared_dict_get_args(mrb, &obj, 1, 1);
   ngx_mrb_shared_dict_get_key(mrb, obj, &key);
 
   ngx_mrb_shared_dict_lock(dict);
@@ -717,8 +742,7 @@ static mrb_value ngx_mrb_shared_dict_keys(mrb_state *mrb, mrb_value self)
 
     for (pos = 0; pos < filled; pos += sizeof(u_short) + len) {
       ngx_memcpy(&len, ngx_mrb_shared_dict_keys_buffer + pos, sizeof(u_short));
-      mrb_ary_push(mrb, keys,
-                   mrb_str_new(mrb, (char *)ngx_mrb_shared_dict_keys_buffer + pos + sizeof(u_short), len));
+      mrb_ary_push(mrb, keys, mrb_str_new(mrb, (char *)ngx_mrb_shared_dict_keys_buffer + pos + sizeof(u_short), len));
       mrb_gc_arena_restore(mrb, ai);
       limit--;
     }
@@ -735,7 +759,7 @@ static mrb_value ngx_mrb_shared_dict_aref(mrb_state *mrb, mrb_value self)
   mrb_value name;
   ngx_uint_t i;
 
-  mrb_get_args(mrb, "S", &name);
+  ngx_mrb_shared_dict_get_args(mrb, &name, 1, 1);
 
   for (i = 0; i < dicts->dicts.nelts; i++) {
     if (dict[i]->name.len == (size_t)RSTRING_LEN(name) &&
@@ -788,8 +812,8 @@ ngx_http_mruby_shared_dicts_t *ngx_http_mruby_shared_dicts_create(ngx_conf_t *cf
   // reads a new configuration
   env = mrb_cptr_value(mrb, dicts);
   MRB_METHOD_FROM_PROC(method, mrb_proc_new_cfunc_with_env(mrb, ngx_mrb_shared_dict_aref, 1, &env));
-  mrb_define_method_raw(mrb, mrb_singleton_class_ptr(mrb, mrb_obj_value(dicts->class_dict)),
-                        mrb_intern_lit(mrb, "[]"), method);
+  mrb_define_method_raw(mrb, mrb_singleton_class_ptr(mrb, mrb_obj_value(dicts->class_dict)), mrb_intern_lit(mrb, "[]"),
+                        method);
   mrb_gc_arena_restore(mrb, ai);
 
   return dicts;
@@ -898,8 +922,8 @@ char *ngx_http_mruby_shared_dict(ngx_conf_t *cf, ngx_command_t *cmd, void *conf)
 
   ai = mrb_gc_arena_save(dicts->mrb);
   dicts->sym_create = mrb_intern_lit(dicts->mrb, "create");
-  dict->object = mrb_obj_value(
-      mrb_data_object_alloc(dicts->mrb, dicts->class_dict, dict, &ngx_mrb_shared_dict_data_type));
+  dict->object =
+      mrb_obj_value(mrb_data_object_alloc(dicts->mrb, dicts->class_dict, dict, &ngx_mrb_shared_dict_data_type));
   mrb_gc_register(dicts->mrb, dict->object);
   mrb_gc_arena_restore(dicts->mrb, ai);
 

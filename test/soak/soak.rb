@@ -76,7 +76,7 @@ EXACT_KEYS = %i[gc_live gc_root gc_root_fibers gc_arena_idx timers stream_timers
 # Scenarios that run when SOAK_SCENARIOS is not set. A scenario that is
 # defined in SCENARIOS (test/soak/scenarios.rb) but left out here runs only
 # when SOAK_SCENARIOS names it.
-DEFAULT_SCENARIOS = %w[hello headers var filter sleep sub_request file disconnect
+DEFAULT_SCENARIOS = %w[hello headers var filter sleep sub_request file disconnect shared_dict
                        agent_stream agent_client_abort agent_upstream_reset agent_responses_stream stream_sleep].freeze
 
 class SoakError < StandardError; end

@@ -28,8 +28,9 @@
 #
 # The exit status is 1 when a scenario does 5% more work in head
 # (PERF_FAIL_PERCENT), when a measurement fails (in the base, an unexpected
-# response whose only other problems are ngx_mruby's "mrb_run failed" lines
-# only marks the scenario n/a), or when no scenario was compared.
+# response whose only other problems are ngx_mruby's "mrb_run failed" lines,
+# and a start that failed on an ngx_mruby directive that the base does not
+# have, only mark the scenario n/a), or when no scenario was compared.
 
 set -e
 
