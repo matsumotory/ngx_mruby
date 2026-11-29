@@ -117,24 +117,24 @@ $ curl -K client.conf -o /dev/null -w '%{http_code}\n' -d '{'
 
 `/v1/responses` has a log handler, `log.rb`, and a `log_format` of its own.
 nginx runs the log handler at the end of the request, when it is known whether
-an upstream received it. `log.rb` assigns the id of the request, the model and
-the upstream to nginx variables, and `access_log` writes them in the line of
-that request. Send an id in `X-Request-Id`, then find its line in the output of
-the container.
+the request was rejected or went to an upstream. `log.rb` assigns the id of the
+request, the model and the upstream to nginx variables, and `access_log` writes
+them in the line of that request. Send an id in `X-Request-Id`, then find its
+line in the output of the container.
 
 ```console
-$ curl -K client.conf -H 'X-Request-Id: first-request' -d '{"model": "mock-model-a"}' -o /dev/null
-$ docker compose logs --no-log-prefix nginx | grep first-request
-{"request":"first-request","model":"mock-model-a","upstream":"local_api_a","status":200}
+$ curl -K client.conf -H 'X-Request-Id: req-1' -d '{"model": "mock-model-a"}' -o /dev/null
+$ docker compose logs --no-log-prefix nginx | grep req-1
+{"id":"req-1","model":"mock-model-a","upstream":"local_api_a","status":200}
 ```
 
-A rejected request has a line too. No upstream received it, so `log.rb` assigns
-`none`.
+A rejected request has a line too. It went to no upstream, so `log.rb` assigns
+`none` to the model and the upstream.
 
 ```console
-$ curl -K client.conf -H 'X-Request-Id: second-request' -d '{"model": "unknown"}' -o /dev/null
-$ docker compose logs --no-log-prefix nginx | grep second-request
-{"request":"second-request","model":"none","upstream":"none","status":403}
+$ curl -K client.conf -H 'X-Request-Id: req-2' -d '{"model": "unknown"}' -o /dev/null
+$ docker compose logs --no-log-prefix nginx | grep req-2
+{"id":"req-2","model":"none","upstream":"none","status":403}
 ```
 
 On 2.x, `access_log` writes its line before the log handler runs, so the same
@@ -171,7 +171,7 @@ http {
 
     # The log line of /v1/responses. log.rb assigns the $log_* variables.
     log_format route escape=json
-        '{"request":"$log_request","model":"$log_model",'
+        '{"id":"$log_id","model":"$log_model",'
         '"upstream":"$log_upstream","status":$status}';
 
     upstream local_api_a { server 127.0.0.1:8081; }
@@ -188,7 +188,7 @@ http {
             set $selected_model "";
             set $selected_backend "";
             set $upstream_credential "";
-            set $log_request "";
+            set $log_id "";
             set $log_model "";
             set $log_upstream "";
             access_log /dev/stdout route;
@@ -255,8 +255,8 @@ end
 ```
 
 `log.rb` takes the id that the client sent, or nginx's own `$request_id` when
-there is none. `$upstream_status` is empty when nginx sent the request to no
-upstream.
+there is none. `$upstream_status` is empty when nginx did not go to an upstream,
+as for a request that `route.rb` rejected.
 
 ```ruby title="log.rb"
 # The log handler of /v1/responses. On v3 it runs before access_log, which
@@ -266,12 +266,12 @@ v = Nginx::Var.new
 
 # The id that the client sent, or nginx's own id of the request.
 id = r.headers_in["X-Request-Id"].to_s
-v.log_request = id.empty? ? v.request_id : id
+v.log_id = id.empty? ? v.request_id : id
 
 # A request that route.rb rejected went to no upstream.
-relayed = !v.upstream_status.to_s.empty?
-v.log_model = relayed ? v.selected_model : "none"
-v.log_upstream = relayed ? v.selected_backend : "none"
+routed = !v.upstream_status.to_s.empty?
+v.log_model = routed ? v.selected_model : "none"
+v.log_upstream = routed ? v.selected_backend : "none"
 ```
 
 `mock.rb` reports the request received by API A or B. It returns a boolean

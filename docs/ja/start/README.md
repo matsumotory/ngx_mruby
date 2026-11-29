@@ -1,6 +1,6 @@
 # はじめに
 
-手元のプロキシから2つのmock APIへリクエストを送ります。Rubyを編集して、同じリクエストの転送先を変え、その転送先をアクセスログで確かめます。プロバイダのアカウントやAPIキーは不要です。mockは転送先と認証情報の確認用で、文章生成やLLMへの接続は行いません。
+手元のプロキシから2つのmock APIへリクエストを送ります。Rubyを編集して、同じリクエストの転送先を変えます。リクエストごとの転送先は、アクセスログで確かめます。プロバイダのアカウントやAPIキーは不要です。mockは転送先と認証情報の確認用で、文章生成やLLMへの接続は行いません。
 
 これは<strong>v3の開発ブランチ<code>next</code></strong>を試す構成です。リリース済みv3のイメージや本番用の設定ではありません。基本的なRubyのレスポンスハンドラを試す`/hello`も残しています。
 
@@ -93,20 +93,20 @@ $ curl -K client.conf -o /dev/null -w '%{http_code}\n' -d '{'
 
 ## 転送先を<wbr>アクセスログに書く
 
-`/v1/responses`には、logハンドラの`log.rb`と専用の`log_format`があります。nginxはリクエストの終わりにlogハンドラを動かします。その時点では、upstreamへ中継したかどうかが決まっています。`log.rb`はリクエストのID、モデル、転送先をnginxの変数に代入し、`access_log`はその値を同じリクエストの行に書きます。`X-Request-Id`でIDを送り、コンテナの出力からその行を探します。
+`/v1/responses`には、logハンドラの`log.rb`と専用の`log_format`があります。nginxはリクエストの終わりにlogハンドラを動かします。その時点では、リクエストを拒否したか、upstreamへ送ろうとしたかが決まっています。`log.rb`はリクエストのID、モデル、転送先をnginxの変数に代入し、`access_log`はその値を同じリクエストの行に書きます。`X-Request-Id`でIDを送り、コンテナの出力からその行を探します。
 
 ```console
-$ curl -K client.conf -H 'X-Request-Id: first-request' -d '{"model": "mock-model-a"}' -o /dev/null
-$ docker compose logs --no-log-prefix nginx | grep first-request
-{"request":"first-request","model":"mock-model-a","upstream":"local_api_a","status":200}
+$ curl -K client.conf -H 'X-Request-Id: req-1' -d '{"model": "mock-model-a"}' -o /dev/null
+$ docker compose logs --no-log-prefix nginx | grep req-1
+{"id":"req-1","model":"mock-model-a","upstream":"local_api_a","status":200}
 ```
 
-拒否したリクエストの行も書かれます。どのupstreamにも届いていないので、`log.rb`は`none`を代入します。
+拒否したリクエストの行も残ります。どのupstreamにも送っていないので、`log.rb`はモデルと転送先に`none`を代入します。
 
 ```console
-$ curl -K client.conf -H 'X-Request-Id: second-request' -d '{"model": "unknown"}' -o /dev/null
-$ docker compose logs --no-log-prefix nginx | grep second-request
-{"request":"second-request","model":"none","upstream":"none","status":403}
+$ curl -K client.conf -H 'X-Request-Id: req-2' -d '{"model": "unknown"}' -o /dev/null
+$ docker compose logs --no-log-prefix nginx | grep req-2
+{"id":"req-2","model":"none","upstream":"none","status":403}
 ```
 
 2.xでは、logハンドラが動く前に`access_log`が行を書くため、同じ設定でもID、モデル、転送先は空になります。[3.0で順序がどう変わったか](../../releases/v3.0.0.ja.md#access_logがmrubyのlogハンドラが設定した変数と送ったステータスを書く770)は、リリースノートにあります。
@@ -139,7 +139,7 @@ http {
 
     # The log line of /v1/responses. log.rb assigns the $log_* variables.
     log_format route escape=json
-        '{"request":"$log_request","model":"$log_model",'
+        '{"id":"$log_id","model":"$log_model",'
         '"upstream":"$log_upstream","status":$status}';
 
     upstream local_api_a { server 127.0.0.1:8081; }
@@ -156,7 +156,7 @@ http {
             set $selected_model "";
             set $selected_backend "";
             set $upstream_credential "";
-            set $log_request "";
+            set $log_id "";
             set $log_model "";
             set $log_upstream "";
             access_log /dev/stdout route;
@@ -221,7 +221,7 @@ else
 end
 ```
 
-`log.rb`は、クライアントが送ったIDを使います。IDがないときは、nginxの`$request_id`を使います。nginxがどのupstreamにもリクエストを送らなかったとき、`$upstream_status`は空です。
+`log.rb`は、クライアントが送ったIDを使います。IDがないときは、nginxの`$request_id`を使います。`route.rb`が拒否したリクエストのように、nginxがupstreamへの接続を始めなかったとき、`$upstream_status`は空です。
 
 ```ruby title="log.rb"
 # The log handler of /v1/responses. On v3 it runs before access_log, which
@@ -231,12 +231,12 @@ v = Nginx::Var.new
 
 # The id that the client sent, or nginx's own id of the request.
 id = r.headers_in["X-Request-Id"].to_s
-v.log_request = id.empty? ? v.request_id : id
+v.log_id = id.empty? ? v.request_id : id
 
 # A request that route.rb rejected went to no upstream.
-relayed = !v.upstream_status.to_s.empty?
-v.log_model = relayed ? v.selected_model : "none"
-v.log_upstream = relayed ? v.selected_backend : "none"
+routed = !v.upstream_status.to_s.empty?
+v.log_model = routed ? v.selected_model : "none"
+v.log_upstream = routed ? v.selected_backend : "none"
 ```
 
 `mock.rb`はAPI AまたはBが受け取ったリクエストを報告します。認証情報そのものは返さず、一致したかどうかを真偽値で返します。

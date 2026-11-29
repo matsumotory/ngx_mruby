@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-11-29 (14:30 JST)
+## State as of 2026-11-29 (14:20 JST)
 
 - Heads: `master` is `2ff1ea053`, the merge of
   [#887](https://github.com/matsumotory/ngx_mruby/pull/887) (2026-11-28 18:20 JST),
@@ -839,7 +839,7 @@
   model and the upstream to nginx variables, and a `log_format` that
   writes them in the access log line of `/v1/responses` (the order of
   #770). The walkthrough (`examples/start/README.md` and
-  `docs/ja/start/README.md`) reads that line for a relayed and for a
+  `docs/ja/start/README.md`) reads that line for a routed and for a
   rejected request, and the first item of "What 3.0.0-alpha.3 gives you
   now" on the home pages links to it. With the same files, 2.7.15 leaves
   the three values empty. The entry of #672 in `docs/releases/v3.0.0.md`
