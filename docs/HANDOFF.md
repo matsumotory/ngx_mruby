@@ -1,8 +1,14 @@
 # Handoff: the state of the work
 
-## State as of 2026-11-29 (16:15 JST)
+## State as of 2026-11-29 (20:10 JST)
 
-- Heads: `master` is `2ff1ea053`, the merge of
+- Heads: `master` is `f0db89962`, the merge of
+  [#893](https://github.com/matsumotory/ngx_mruby/pull/893) (2026-11-29 19:49 JST),
+  below; before it, `6d7fb83bf`, the merge of
+  [#892](https://github.com/matsumotory/ngx_mruby/pull/892) (18:29 JST),
+  below; before it, `c4b625593`, the merge of
+  [#891](https://github.com/matsumotory/ngx_mruby/pull/891) (17:40 JST),
+  below; before it, `2ff1ea053`, the merge of
   [#887](https://github.com/matsumotory/ngx_mruby/pull/887) (2026-11-28 18:20 JST),
   below; before it, `a09385e24`, the merge of
   [#883](https://github.com/matsumotory/ngx_mruby/pull/883) (16:59 JST),
@@ -59,8 +65,10 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `03e745417`, the merge of
-  [#889](https://github.com/matsumotory/ngx_mruby/pull/889) (2026-11-29 15:55 JST),
+  all below. `next` is `ef4dab2d7`, the merge of
+  [#890](https://github.com/matsumotory/ngx_mruby/pull/890) (2026-11-29 16:38 JST),
+  below; before it, `03e745417`, the merge of
+  [#889](https://github.com/matsumotory/ngx_mruby/pull/889) (15:55 JST),
   below; before it, `d51072294`, the merge of
   [#888](https://github.com/matsumotory/ngx_mruby/pull/888) (2026-11-28 19:08 JST),
   below; before it, `0aadf3f40`, the merge of
@@ -133,7 +141,7 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
-  request is [#890](https://github.com/matsumotory/ngx_mruby/pull/890) (`next`),
+  request is [#894](https://github.com/matsumotory/ngx_mruby/pull/894) (`next`),
   below. `v2.x` mirrors `master`.
   The latest pre-release is 3.0.0-alpha.3: the tag `v3.0.0-alpha.3` is
   on `6c8e05ba6`, the merge of the body filter fix from the advisory's
@@ -722,14 +730,45 @@
   environment array points to, failed the `workers` cases in the four
   cells of 1.30.6 of the nightly runs 45876222175 and 46049657554. It
   was merged on 2026-11-28 at 17:11 JST as `e098a48e0`.
-- [#890](https://github.com/matsumotory/ngx_mruby/pull/890) (`next`, writes this entry): the sanitizer cell
+- [#890](https://github.com/matsumotory/ngx_mruby/pull/890) (`next`): the sanitizer cell
   of `test.yml` and the local sanitizer commands of `docs/test/README.md`
   and `docs/ja/test/README.md` build nginx with `-DNGX_DEBUG_PALLOC
   -DNGX_DEBUG_MALLOC`, so that ASan reports an access that runs from one
   pool allocation into the next. The suite passed with them without a
   sanitizer report on Linux aarch64 (OpenSSL 3.0.2) and on an emulated
-  x86-64 (OpenSSL 3.5.9) on 2026-11-29. What is left for `master` is in
-  the row of "Queue".
+  x86-64 (OpenSSL 3.5.9) on 2026-11-29. It was merged on 2026-11-29 at
+  16:38 JST as `ef4dab2d7`. [#892](https://github.com/matsumotory/ngx_mruby/pull/892) does the same on
+  `master`.
+- [#891](https://github.com/matsumotory/ngx_mruby/pull/891) (`master`): `Nginx.redirect` with a URL sets
+  `lowcase_key` and `next` of the `Location` element that it adds, as
+  nginx does for its own. nginx does not use the stored values, so the
+  responses are unchanged. No test of the harness can fail without it;
+  the owner accepted the reading of the code and a comparison of the
+  responses as the evidence on 2026-11-29. It starts the release notes
+  of 2.7.16 (`MODULE_VERSION` 2.7.16). It was merged on 2026-11-29 at
+  17:40 JST as `c4b625593`.
+- [#892](https://github.com/matsumotory/ngx_mruby/pull/892) (`master`): #890 on `master`, with the entry
+  under "Build and test changes" of 2.7.16. Its first commit makes two
+  cases read only the end of `error.log`, as on `next`, because the log
+  of such a build is longer than the string that the test build of mruby
+  can read. The suite passed with the macros without a sanitizer report
+  on Linux aarch64 and on an emulated x86-64 (OpenSSL 1.1.1w), with the
+  auto-ssl case. It was merged on 2026-11-29 at 18:29 JST as
+  `6d7fb83bf`.
+- [#893](https://github.com/matsumotory/ngx_mruby/pull/893) (`master`): `Nginx.redirect` checks that its
+  target is at least as long as `http://`, `https://` or `$scheme` before
+  it compares them, and checks the allocation of the copy of the target
+  (`next` checked it already). The test commit fails in the sanitizer
+  build of #892 and the fix commit passes. It adds the case
+  `test/t/cases/redirect_prefix_length.rb` (port 18201 on `master`, 18175
+  on `next`) and the entry under "Fixes" of 2.7.16. It was merged on
+  2026-11-29 at 19:49 JST as `f0db89962`.
+- [#894](https://github.com/matsumotory/ngx_mruby/pull/894) (`next`, writes this entry): merges `master`
+  at `f0db89962` into `next`: #887 (whose workflow only `master` runs on
+  a schedule), #891, #892 and #893 with the release notes of 2.7.16. On
+  `next`, the new case listens on 18175, because the ports of the suite
+  are 18080-18199 there. `src/http/ngx_http_mruby_core.c` takes #891 and
+  the length checks of #893.
 - 2.7.15 (`master`, the fix merged from the advisory's private fork as
   `93b0fcfde`, "Merge commit from fork", on 2026-11-28 at 16:32 JST): an
   `mruby_output_body_filter(_code)` no longer runs a second time on the
@@ -1949,7 +1988,7 @@ Taken up and still open: none.
 | Soak and perf for stream: the normal TCP `stream_sleep` scenario checks exact response bytes and EOF, observes `stream_timers` and `stream_fibers`, and collects the stream VM before memory samples. The performance build includes stream and counts completed sessions (section 7 of [the core stabilization proposal](proposals/archive/core-stabilization.md)) | `next` | Merged in [#758](https://github.com/matsumotory/ngx_mruby/pull/758) as `8beaaa381`; local checks, independent review, CI, publication verification and cleanup passed |
 | The case `async_sleep_many.rb` of section 6 of [the core stabilization proposal](proposals/archive/core-stabilization.md): a handler that sleeps 1,000 times for 1 ms answers, and `Nginx::Debug.stats` shows the same `timers` and `gc_root_fibers` before and after | `next` | Merged in [#751](https://github.com/matsumotory/ngx_mruby/pull/751) as `63c6b7152`; local checks, independent review, CI and publication checks passed. The normal test build enables the counters, and each HTTP exchange has a 60-second limit |
 | The comments in `src/` and `test/` that name `docs/proposals/core-stabilization.md` (21 places, `git grep -n core-stabilization -- src test`) and `docs/proposals/core-alpha1.md` (47 places, `git grep -n core-alpha1 -- src test`): the two proposals are now in `docs/proposals/archive/`. To do: the next pull request that changes those files points them at the new paths, or at the section "How a handler waits" of `docs/DEVELOPMENT.md` | `next` | The next code pull request that touches those files (a change of `src/`, even of its comments alone, makes `test/ci/changes.sh` give `build=standard`, so the run builds four cells and starts `soak` and `perf`) |
-| The ASan cell with `-DNGX_DEBUG_PALLOC -DNGX_DEBUG_MALLOC` (3.7 of the plan), so that ASan sees an access that runs from one pool allocation into the next. `next`: [#890](https://github.com/matsumotory/ngx_mruby/pull/890), after a run of the suite with these flags. To do on `master`: a run of its suite with these flags, with the `auto_ssl` case and its services, whose findings follow [SECURITY.md](../SECURITY.md), then the cell, the commands of `docs/test/README.md`, the comment of `test.sh` and the entry under "Build and test changes" of the 2.x release notes in English and in Japanese | `next`, then `master` | `next`: done in #890. `master`: after #890 |
+| The ASan cell with `-DNGX_DEBUG_PALLOC -DNGX_DEBUG_MALLOC` (3.7 of the plan), so that ASan sees an access that runs from one pool allocation into the next | `next`, then `master` | Done in [#890](https://github.com/matsumotory/ngx_mruby/pull/890) (`next`) and [#892](https://github.com/matsumotory/ngx_mruby/pull/892) (`master`) |
 | A test build with `ngx_otel_module` (nginx/nginx-otel, built with CMake against the nginx source of `test.sh`) and an OTLP receiver for the case of the observability sample of 3.2 of the site proposal | `next` | The harness rewrite (the row above), of which this waits for what is left: the requests from CRuby ([#870](https://github.com/matsumotory/ngx_mruby/pull/870)) and the HTTP/2 and HTTP/3 clients. [#706](https://github.com/matsumotory/ngx_mruby/pull/706) added `master_process on`, several workers and reloads |
 | Step 7 of section 6 of the plan, the agent proxy, parts (a) to (e); none exists on `next` | `next` | Parts (a) and (c) start "after the safety net of step 2, beside step 4" (step 7 of section 6 of the plan, decided on 2026-10-29 in item 15 of section 7), so they wait for what is left of that safety net: in the row above for the test harness rewrite, the requests from CRuby ([#870](https://github.com/matsumotory/ngx_mruby/pull/870)) and the HTTP/2 and HTTP/3 clients. [#706](https://github.com/matsumotory/ngx_mruby/pull/706) added `master_process on`, several workers and reloads, and its `test/t/cases/_workers.rb` runs the several workers that the test of N concurrent `incr` calls of the shared dictionary needs (section 8 of the plan). (b) and (d) also wait for step 4. The order inside the step is a proposal of the 2026-10-04 amendment until the owner decides it. The `serves:` notes on the rows of the plan name the uses of [the ledger](proposals/edge-control.md#use-cases-and-the-features-they-need) that each part serves |
 | The AI uses of v3 beyond the agent proxy: the next work comes from [the ledger of the uses](proposals/edge-control.md#use-cases-and-the-features-they-need), first its rows at `designing` ([MCP tool authorization](proposals/edge-control.md#mcp-tool-authorization), whose first recipe uses two tenants and read and write mock tools, [MCP tool profiles](proposals/edge-control.md#mcp-tool-profiles), [MCP progressive retrieval](proposals/edge-control.md#mcp-progressive-retrieval), and [Model API fallback](proposals/edge-control.md#llm-api-fallback), whose test is in section 8 of the plan), then its rows at `direction`. This row copies the ledger; when they disagree, the ledger holds | `next` | What is left of step 4 of the plan (the row of step 4 above); the fallback also waits for step 7 of the plan (the row above). No API for these uses is designed yet |
