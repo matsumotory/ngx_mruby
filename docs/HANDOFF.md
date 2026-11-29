@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-11-28 (18:33 JST)
+## State as of 2026-11-29 (15:00 JST)
 
 - Heads: `master` is `2ff1ea053`, the merge of
   [#887](https://github.com/matsumotory/ngx_mruby/pull/887) (2026-11-28 18:20 JST),
@@ -59,8 +59,10 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `0aadf3f40`, the merge of
-  [#886](https://github.com/matsumotory/ngx_mruby/pull/886) (2026-11-28 17:40 JST),
+  all below. `next` is `d51072294`, the merge of
+  [#888](https://github.com/matsumotory/ngx_mruby/pull/888) (2026-11-28 19:08 JST),
+  below; before it, `0aadf3f40`, the merge of
+  [#886](https://github.com/matsumotory/ngx_mruby/pull/886) (17:40 JST),
   below; before it, `b50be3fb8`, the merge of
   [#885](https://github.com/matsumotory/ngx_mruby/pull/885) (17:28 JST),
   below; before it, `e098a48e0`, the merge of
@@ -129,7 +131,7 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
-  request is [#888](https://github.com/matsumotory/ngx_mruby/pull/888) (`next`),
+  request is [#889](https://github.com/matsumotory/ngx_mruby/pull/889) (`next`),
   below. `v2.x` mirrors `master`.
   The latest pre-release is 3.0.0-alpha.3: the tag `v3.0.0-alpha.3` is
   on `6c8e05ba6`, the merge of the body filter fix from the advisory's
@@ -828,7 +830,7 @@
   [run 46130007844](https://github.com/matsumotory/ngx_mruby/actions/runs/46130007844)
   of `nginx-tests.yml` on `next` at `0aadf3f40`; both passed, and the run
   of `nginx-tests.yml` took 9 minutes 30 seconds.
-- [#888](https://github.com/matsumotory/ngx_mruby/pull/888) (`next`, writes this entry): the comment at the top of
+- [#888](https://github.com/matsumotory/ngx_mruby/pull/888) (`next`): the comment at the top of
   `.github/workflows/nginx-tests.yml`, "nginx-tests in CI" and the list of
   the other workflows in `docs/test/README.md` and
   `docs/ja/test/README.md`, and the entry of #602 under "Build and test
@@ -839,7 +841,18 @@
   (#880); that entry and the list of the other workflows in both test
   READMEs say that `examples` and `zizmor` run on pull requests and on
   "Run workflow", not on pushes; and the row of #882 here drops "writes
-  this entry".
+  this entry". It was merged on 2026-11-28 at 19:08 JST as `d51072294`.
+- [#889](https://github.com/matsumotory/ngx_mruby/pull/889) (`next`, writes this entry): `examples/start`
+  gets a log handler, `log.rb`, that assigns the id of a request, the
+  model and the upstream to nginx variables, and a `log_format` that
+  writes them in the access log line of `/v1/responses` (the order of
+  #770). The walkthrough (`examples/start/README.md` and
+  `docs/ja/start/README.md`) reads that line for a routed and for a
+  rejected request, and the first item of "What 3.0.0-alpha.3 gives you
+  now" on the home pages links to it. With the same files, 2.7.15 leaves
+  the three values empty. The entry of #672 in `docs/releases/v3.0.0.md`
+  and `.ja.md` says what changed. This pull request adds the row on
+  Docker Desktop for Mac to the queue.
 - The check before the 2.7.10 tag, recorded here because it needed no
   pull request ("Before the tag" in `docs/releases/README.md`): the
   release notes `v2.7.10.md` and `.ja.md` list under "Fixes" #827, #829
@@ -1937,6 +1950,7 @@ Taken up and still open: none.
 | A test build with `ngx_otel_module` (nginx/nginx-otel, built with CMake against the nginx source of `test.sh`) and an OTLP receiver for the case of the observability sample of 3.2 of the site proposal | `next` | The harness rewrite (the row above), of which this waits for what is left: the requests from CRuby ([#870](https://github.com/matsumotory/ngx_mruby/pull/870)) and the HTTP/2 and HTTP/3 clients. [#706](https://github.com/matsumotory/ngx_mruby/pull/706) added `master_process on`, several workers and reloads |
 | Step 7 of section 6 of the plan, the agent proxy, parts (a) to (e); none exists on `next` | `next` | Parts (a) and (c) start "after the safety net of step 2, beside step 4" (step 7 of section 6 of the plan, decided on 2026-10-29 in item 15 of section 7), so they wait for what is left of that safety net: in the row above for the test harness rewrite, the requests from CRuby ([#870](https://github.com/matsumotory/ngx_mruby/pull/870)) and the HTTP/2 and HTTP/3 clients. [#706](https://github.com/matsumotory/ngx_mruby/pull/706) added `master_process on`, several workers and reloads, and its `test/t/cases/_workers.rb` runs the several workers that the test of N concurrent `incr` calls of the shared dictionary needs (section 8 of the plan). (b) and (d) also wait for step 4. The order inside the step is a proposal of the 2026-10-04 amendment until the owner decides it. The `serves:` notes on the rows of the plan name the uses of [the ledger](proposals/edge-control.md#use-cases-and-the-features-they-need) that each part serves |
 | The AI uses of v3 beyond the agent proxy: the next work comes from [the ledger of the uses](proposals/edge-control.md#use-cases-and-the-features-they-need), first its rows at `designing` ([MCP tool authorization](proposals/edge-control.md#mcp-tool-authorization), whose first recipe uses two tenants and read and write mock tools, [MCP tool profiles](proposals/edge-control.md#mcp-tool-profiles), [MCP progressive retrieval](proposals/edge-control.md#mcp-progressive-retrieval), and [Model API fallback](proposals/edge-control.md#llm-api-fallback), whose test is in section 8 of the plan), then its rows at `direction`. This row copies the ledger; when they disagree, the ledger holds | `next` | What is left of step 4 of the plan (the row of step 4 above); the fallback also waits for step 7 of the plan (the row above). No API for these uses is designed yet |
+| `examples/check_example.py` on Docker Desktop for Mac: right after the `sed` of the step "Change the route without changing the request" edits `route.rb` in the bind mount, the request can still get the old route, which a second later is the new one (23 of 50 and 26 of 30 requests with the example of `next` at `d51072294`; the steps pass in a Linux container on a checkout in a Docker volume, and in CI). So the local run that AGENTS.md asks for stops at that step in part of the runs, and a reader who pastes the block sees the old route once. To do: make the steps and the check hold there too, for example by a wait before the request, and say in the README that an edit can take a second to reach the container on macOS | `next` | Ready to start; found in [#889](https://github.com/matsumotory/ngx_mruby/pull/889) |
 | Remove `example/` (`README.md`, `nginx.conf`, `proxy.rb`, `set.rb`, `set2.rb`, `unified_hello.rb`): no CI job starts it, no page links it, and its `/proxy` location picks among `test1.example.com` to `test3.example.com`, which are unreachable; `examples/start/` is checked by `examples.yml` | `next` | Done in [#791](https://github.com/matsumotory/ngx_mruby/pull/791): the directory and the sentence about `example/nginx.conf` in `docs/proposals/site.md` are removed; no other reference existed, and no release note is needed because no configuration, script or build reads the directory |
 | What is left of the async resume rewrite (decision (c) of 2026-10-04, amended on 2026-10-29: the rewrite of how resumed handlers end): a wait that starts in a handler that nginx runs inside another mruby call (the location of an internal redirect that an `mruby_set` handler, a log handler or a filter makes inside the Ruby call), or after an internal redirect replaced the module context of the handler, is still resumed by its timer or by the end of its subrequest and ended by `ngx_mrb_post_fiber` in `src/http/ngx_http_mruby_async.c`; a content handler there does not keep the request, so the request ends at the sleep. The rest is done in [#715](https://github.com/matsumotory/ngx_mruby/pull/715), [#722](https://github.com/matsumotory/ngx_mruby/pull/722) and [#728](https://github.com/matsumotory/ngx_mruby/pull/728) (section 12 of [the core stabilization proposal](proposals/archive/core-stabilization.md)) | `next` | Done in [#833](https://github.com/matsumotory/ngx_mruby/pull/833), as section 2.9 of [the proposal for the rest of the core before alpha.1](proposals/archive/core-alpha1.md) designs it: `Nginx.redirect` with a local URI raises in `mruby_set` handlers and output filters (decision 1 of 2026-11-09; #770 did log handlers), and `ngx_mrb_post_fiber` is removed, so every wait ends through the wake and nginx's phase checker |
 | The generated reference of the site (Pillar F of the plan): the directives from the `ngx_command_t` tables, the Ruby API with YARD and yard-mruby, the C API with Doxygen. `site/scripts/check-reference.mjs` checks, among other things, that each directive name has a heading in `docs/directives/README.md`; the pages are written by hand | `next` | Ready to start; no step of section 6 of the site proposal produces it yet |

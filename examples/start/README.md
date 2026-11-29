@@ -1,9 +1,9 @@
 # Get started
 
 Run a local model-routing proxy, send the same request to two mock APIs, then
-change the destination by editing Ruby. No provider account or API key is
-needed. The mocks report which route and credential nginx selected; they do
-not generate text or contact an LLM.
+change the destination by editing Ruby and find each route in the access log.
+No provider account or API key is needed. The mocks report which route and
+credential nginx selected; they do not generate text or contact an LLM.
 
 This is a trial of the **v3 development branch `next`**, not a released v3
 image or a production configuration. The example also retains `/hello` for
@@ -113,11 +113,40 @@ $ curl -K client.conf -o /dev/null -w '%{http_code}\n' -d '{'
 400
 ```
 
+## Write the route into the access log
+
+`/v1/responses` has a log handler, `log.rb`, and a `log_format` of its own.
+nginx runs the log handler at the end of the request, when it is known whether
+the request was rejected or nginx started to connect to an upstream. `log.rb`
+assigns the id of the request, the model and the upstream to nginx variables,
+and `access_log` writes them in the line of that request. With the
+[proxy running](#start-the-local-proxy), send an id in `X-Request-Id`, then find
+its line in the output of the container.
+
+```console
+$ curl -K client.conf -H 'X-Request-Id: req-1' -d '{"model": "mock-model-a"}' -o /dev/null
+$ docker compose logs --no-log-prefix nginx | grep req-1
+{"id":"req-1","model":"mock-model-a","upstream":"local_api_a","status":200}
+```
+
+A rejected request has a line too. nginx did not start to connect to an
+upstream, so `log.rb` assigns `none` to the model and the upstream.
+
+```console
+$ curl -K client.conf -H 'X-Request-Id: req-2' -d '{"model": "unknown"}' -o /dev/null
+$ docker compose logs --no-log-prefix nginx | grep req-2
+{"id":"req-2","model":"none","upstream":"none","status":403}
+```
+
+On 2.x, `access_log` writes its line before the log handler runs, so the same
+configuration leaves the id, the model and the upstream empty; see
+[how 3.0 changed the order](../../docs/releases/v3.0.0.md#access_log-writes-the-variables-that-mruby-log-handlers-set-and-the-status-that-was-sent-770).
+
 ## The files that run
 
-`nginx.conf` connects the access handler, named upstreams and mock endpoints.
-It also keeps the basic `/hello` handler. The folder is mounted read-only
-inside the container; edit its files on the host.
+`nginx.conf` connects the access handler, the log handler, named upstreams and
+mock endpoints. It also keeps the basic `/hello` handler. The folder is mounted
+read-only inside the container; edit its files on the host.
 
 ```text title="client.conf"
 # Local demonstration credentials, not for a public service.
@@ -141,6 +170,11 @@ events {
 http {
     access_log /dev/stdout;
 
+    # The log line of /v1/responses. log.rb assigns the $log_* variables.
+    log_format route escape=json
+        '{"id":"$log_id","model":"$log_model",'
+        '"upstream":"$log_upstream","status":$status}';
+
     upstream local_api_a { server 127.0.0.1:8081; }
     upstream local_api_b { server 127.0.0.1:8082; }
 
@@ -152,10 +186,16 @@ http {
         }
 
         location = /v1/responses {
+            set $selected_model "";
             set $selected_backend "";
             set $upstream_credential "";
+            set $log_id "";
+            set $log_model "";
+            set $log_upstream "";
+            access_log /dev/stdout route;
             mruby_enable_read_request_body on;
             mruby_access_handler /example/route.rb;
+            mruby_log_handler /example/log.rb;
             proxy_http_version 1.1;
             proxy_set_header Connection close;
             proxy_set_header Authorization $upstream_credential;
@@ -202,6 +242,7 @@ else
     body = JSON.parse(r.body)
     route = body.kind_of?(Hash) ? routes[body["model"]] : nil
     if route
+      v.selected_model = body["model"]
       v.selected_backend = route[0]
       v.upstream_credential = route[1]
       Nginx.return Nginx::DECLINED
@@ -212,6 +253,28 @@ else
     Nginx.return Nginx::HTTP_BAD_REQUEST
   end
 end
+```
+
+`log.rb` takes the id that the client sent, or nginx's own `$request_id` when
+there is none. `$upstream_status` is empty when nginx did not start to connect
+to an upstream, for example for a request that `route.rb` rejected, or for a
+name in `route.rb` that is no `upstream` of `nginx.conf` (502).
+
+```ruby title="log.rb"
+# The log handler of /v1/responses. On v3 it runs before access_log, which
+# then writes the variables that this handler assigns.
+r = Nginx::Request.new
+v = Nginx::Var.new
+
+# The id that the client sent, or nginx's own id of the request.
+id = r.headers_in["X-Request-Id"].to_s
+v.log_id = id.empty? ? v.request_id : id
+
+# $upstream_status is empty when nginx did not start to connect to an upstream,
+# as for a request that route.rb rejected.
+routed = !v.upstream_status.to_s.empty?
+v.log_model = routed ? v.selected_model : "none"
+v.log_upstream = routed ? v.selected_backend : "none"
 ```
 
 `mock.rb` reports the request received by API A or B. It returns a boolean
