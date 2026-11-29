@@ -678,13 +678,15 @@ sh test/check_added_files.sh origin/<base> HEAD   # the files job: no added file
   cell except the sanitizer cell in the nightly run ("valgrind in CI" in `docs/test/README.md` has the options,
   what counts as an error and the suppressions).
 - `test.sh` listens on fixed ports (18080-18093, 18096, 18099-18105, 18110-18131,
-  18133-18139, 18141, 18143-18145, 18147-18159, 18171-18174, 18187, 18190-18192, 12345-12359,
+  18133-18139, 18141, 18143-18145, 18147-18159, 18171-18174, 18187, 18190-18192, 18201, 12345-12359,
   12363-12365, 12368-12369, 12374-12378, 12383-12397; 18116, 12357 and 12385-12388 belong to the second nginx that
   `test/t/cases/_second_instance.rb` starts, 12393-12396 to the independent nginx
   and echo upstream of `test/t/cases/_udp_wait_session.rb`, 18158 to the nginx that
   `test/t/cases/config_hooks.rb` starts, 18173 and 18174 to the nginx that
   `test/t/cases/auto_ssl.rb` starts, 12399 to a test in
-  `test/t/ngx_mruby.rb`; with the services of `test/auto_ssl/deps.sh`, also
+  `test/t/ngx_mruby.rb`, 18201 to the nginx of
+  `test/t/cases/redirect_prefix_length.rb`, above 18199 because every port of
+  18080-18199 is used on `master` or `next`; with the services of `test/auto_ssl/deps.sh`, also
   6379, 8053, 8055, 14000, 14001, 15000 and 15001, see "Testing the auto-ssl mrbgem" in
   `docs/test/README.md`) and
   kills every running `nginx` process before it starts. Run only one `test.sh` per
