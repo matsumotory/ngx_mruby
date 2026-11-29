@@ -763,7 +763,7 @@ nginxのワーカーは、何日もリクエストを処理し続けます。終
 
 ngx_mrubyは、ハンドラで発生した例外を`error`のレベルでログに書きます。また、`disconnect`のクライアントは最初のレスポンスしか読みません。そのため、そのクライアントの後のリクエストで起きた例外は、ログにだけ現れます。シナリオは、nginxが意図して`error`のレベルで書く行を挙げられます。挙げる場所は`test/soak/scenarios.rb`の`allowed_log`で、挙げた行はチェックの前に除かれます。どれかのシナリオが1つでも失敗すると、終了ステータスは1になります。
 
-デフォルトのシナリオは次のとおりです。それぞれが`test/soak/nginx.conf`の1つのlocationです。
+デフォルトのシナリオは次のとおりです。`shared_dict`は`test/soak/nginx.dict.conf`の1つのlocationで、ほかは`test/soak/nginx.conf`の1つのlocationです。
 
 | シナリオ | ハンドラ | クライアント |
 |---|---|---|
@@ -775,6 +775,7 @@ ngx_mrubyは、ハンドラで発生した例外を`error`のレベルでログ�
 | `sub_request` | `Nginx::Async::HTTP.sub_request`で、あるlocationにサブリクエストを送る。そのlocationは、2つ目のserverの静的なlocationへプロキシする。2つ目のserverのポートは、ベースのポートに1を足した番号を使う | keep-alive |
 | `file` | スクリプトのファイルを指定し、`cache`を付けた`mruby_content_handler` | keep-alive |
 | `disconnect` | `Nginx::Async.sleep 50`の後、レスポンスのボディを出力する | 接続ごとに1つのリクエストを送り、レスポンスを読まずに、その接続をすぐ閉じる |
+| `shared_dict` | どのリクエストもまだ使っていないキーに、0.02秒のTTLを付けて`incr`と`set`を呼ぶ。`get`、`delete`、`keys`と、例外を出す`incr`も呼ぶ。`evict`の無いゾーンの`size`が2000より小さいかどうかを、レスポンスのボディに出す | keep-alive |
 
 加えて、エージェントプロキシのシナリオが4つあります。どれも、モックのLLMの前に置いた`test/soak/nginx.agent.conf`の`/v1/route`か`/v1/responses/route`を使います。説明は下の「エージェントプロキシのシナリオ」にあります。
 
@@ -951,7 +952,7 @@ VmRSSの2つの上限は、2026年10月3日にデフォルトのシナリオを�
 
 ### 何を測るか
 
-HTTPでは、ソークのkeep-aliveのシナリオと、下のエージェントプロキシのシナリオを測ります。前者は`hello`、`headers`、`var`、`filter`、`sleep`、`sub_request`、`file`です。
+HTTPでは、ソークのkeep-aliveのシナリオ、下の「性能の比較に入れた共有辞書のシナリオ」の`dict_*`、下のエージェントプロキシのシナリオを測ります。ソークのkeep-aliveのシナリオは`hello`、`headers`、`var`、`filter`、`sleep`、`sub_request`、`file`です。
 
 TCPでは`stream_sleep`を測ります。`disconnect`は測りません。
 
@@ -1049,7 +1050,7 @@ Responsesのストリームは、2026年10月19日に測りました。`next`の
 
 ### しきい値とキャリブレーション
 
-判定の値がベースより3%以上多いと、シナリオは`WARN`になり、5%以上多いと`FAIL`になります。3%は`PERF_WARN_PERCENT`の値で、5%は`PERF_FAIL_PERCENT`の値です。終了ステータスは、シナリオが`FAIL`のとき、測定が失敗して`ERROR`になったとき、比べたシナリオが1つも無いときに1になります。測定が失敗するのは、次のどれかがあったときです。期待しないレスポンス、`error.log`の`error`以上のレベルの行、タイムアウト、ダンプが無いこと、リクエストを含まないウィンドウです。詳しくは「CIで実行する」にあります。例外は1つだけです。ヘッドが通るのにベースが期待しないレスポンスを返す場合で、ヘッドの機能を必要とするシナリオはこうなります。このとき、レポートはシナリオを`n/a`と示し、実行は失敗になりません。ただし、これはベースの測定でほかに何も問題が起きなかったときだけです。ベースの`error.log`には、リクエストのRubyのコードが例外を起こしたときにngx_mrubyが出す行があってもかまいません。その行は`mrb_run failed: return 500 HTTP status code to client: error: ...`で、ヘッドのRubyのメソッドやクラスを持たないベースは、`NoMethodError`や`NameError`でこの行を出します。`error`以上のレベルのほかの行があると、シナリオは`ERROR`になります。たとえば、LLMのモックが失敗してnginxが502を返したときに、nginxがログに出す`connect()`や`recv()`のエラーです。モックの問題と、1つのログにそのレベルの行が5つより多くあることも、`ERROR`になります。レポートはログごとに5行を示し、残りは読まないからです。ヘッドにしか無いディレクティブがあると、ベースは起動のときに止まるので、これも`ERROR`になります。
+判定の値がベースより3%以上多いと、シナリオは`WARN`になり、5%以上多いと`FAIL`になります。3%は`PERF_WARN_PERCENT`の値で、5%は`PERF_FAIL_PERCENT`の値です。終了ステータスは、シナリオが`FAIL`のとき、測定が失敗して`ERROR`になったとき、比べたシナリオが1つも無いときに1になります。測定が失敗するのは、次のどれかがあったときです。期待しないレスポンス、`error.log`の`error`以上のレベルの行、タイムアウト、ダンプが無いこと、リクエストを含まないウィンドウです。詳しくは「CIで実行する」にあります。例外は1つだけです。ヘッドが通るのにベースが期待しないレスポンスを返す場合で、ヘッドの機能を必要とするシナリオはこうなります。このとき、レポートはシナリオを`n/a`と示し、実行は失敗になりません。ただし、これはベースの測定でほかに何も問題が起きなかったときだけです。ベースの`error.log`には、リクエストのRubyのコードが例外を起こしたときにngx_mrubyが出す行があってもかまいません。その行は`mrb_run failed: return 500 HTTP status code to client: error: ...`で、ヘッドのRubyのメソッドやクラスを持たないベースは、`NoMethodError`や`NameError`でこの行を出します。`error`以上のレベルのほかの行があると、シナリオは`ERROR`になります。たとえば、LLMのモックが失敗してnginxが502を返したときに、nginxがログに出す`connect()`や`recv()`のエラーです。モックの問題と、1つのログにそのレベルの行が5つより多くあることも、`ERROR`になります。レポートはログごとに5行を示し、残りは読まないからです。シナリオのテンプレートに、ヘッドにしか無いngx_mrubyのディレクティブがあると、ベースは`unknown directive "mruby_..."`を出して起動のときに止まります。ベースの問題がこれだけなら、これも`n/a`です。ほかの理由で起動に失敗すると`ERROR`になります。
 
 しきい値は、2026年10月3日に、ビルドの入力を変えない変更で確かめました。ビルドの入力が同じ2つのチェックアウトで、`compare.sh`を3回実行しました。チェックアウトは、`next`の`f713d4e`と、`test/`とドキュメントだけを変えるブランチです。環境は、aarch64のコンテナの中のUbuntu 22.04で、gcc 11、valgrind 3.18.1、nginx 1.31.6です。1回目の実行は両方のツリーをビルドし、残りの2回は`ONLY_RUN=1`で同じビルドをもう一度測りました。次のテーブルは、ベースに対するヘッドの変化を、合計とGCを除いた値の順に示します。
 
@@ -1167,7 +1168,7 @@ $ sh test/perf/run.sh                                  # measure this checkout o
 
 `perf`ジョブは、作者がPRをreadyにする前に手元で流した比較を、runnerでもう一度流します。こうして、結果が1台のマシンだけに頼らないようにします。手元の流し方は[実行する](#実行する-1)にあります。`.github/workflows/test.yml`の`perf`ジョブは、ビルドするreadyのPRで始まります。ビルドするのは、[実行するジョブの選択](#実行するジョブの選択)で`build`が`standard`か`full`になるPRです。比べるのは、`test/ci/changes.sh`が`perf`を`true`にするときです。つまり、PRが測るバイナリの入力か測定を変えるときか、PRにラベル`perf`があるときです。ラベルはジョブが動くときに読むので、ラベルを付けてジョブを再実行すれば足ります。これらのファイルのうち`test.yml`だけを変えるPRは、ラベルがあるときだけ比べます。コードとテストのどれも変えないPRは、ラベルがあってもジョブをスキップします。バイナリの入力は、`test/build_release.sh`がコピーするものです。`src/`、`mrbgems/`、`mruby/`、`dependence/`、トップレベルのビルドのファイルの`build_config.rb`、`configure`、`config.in`、`Makefile.in`、`build.sh`、`nginx_version`と、gemのロックの`build_config.rb.lock`です。`dependence/`は、`Makefile.in`がnginxに加えるngx_devel_kitです。
 
-測定は、`test/perf/`、`test/build_release.sh`、`test/soak/`のシナリオのファイルです。シナリオのファイルは、`nginx.conf`、`nginx.agent.conf`、`nginx.stream.conf`、`scenarios.rb`、`http_client.rb`、`tcp_client.rb`、`mock_llm.rb`、`handlers/`です。
+測定は、`test/perf/`、`test/build_release.sh`、`test/soak/`のシナリオのファイルです。シナリオのファイルは、`nginx.conf`、`nginx.agent.conf`、`nginx.stream.conf`、`nginx.dict.conf`、`scenarios.rb`、`http_client.rb`、`tcp_client.rb`、`mock_llm.rb`、`handlers/`です。
 
 `master`のジョブも同じで、違いは2つです。`master`はgemのロックをコミットしないので、`master`ではロックは入力ではありません。また、`master`にはソークのジョブが無いので、`master`の`perf`ジョブは、`next`では`test/soak/run.sh`が実行するLLMのモックのチェックを最初に実行します。そのチェックは`ruby test/soak/mock_llm_test.rb`です。
 
