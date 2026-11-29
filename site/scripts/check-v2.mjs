@@ -7,6 +7,17 @@
 // - every 2.x page carries the 2.x banner of 3.4 (data-banner="v2"), in
 //   the language of the page, with its link to the 3.x documentation; no
 //   3.x page carries it;
+// - the banner of a release that is not out yet (3.4,
+//   data-banner="unreleased"): a 3.x page of the release notes
+//   (/releases/vX.Y.Z/ and /ja/releases/vX.Y.Z/) carries it when the git
+//   tags do not have the version, with its exact sentence in the language
+//   of the page, the link to the notes of the newest stable release in that
+//   language and, when the version has a pre-release, the link to the
+//   newest one on GitHub; no other page, of 3.x or 2.x, carries it;
+// - the sidebar of every page, of 3.x and 2.x, lists the release notes of
+//   its version and language once each, from the newest version to the
+//   oldest, after the other pages of the group; and the previous and next
+//   links of each page of the release notes lead to its neighbors there;
 // - the version link of the footer (4.10) leads from each 3.x page to /v2/
 //   (/v2/ja/ from Japanese pages), and from each 2.x page to /docs/
 //   (/ja/docs/); the language link of each 2.x page leads to the same
@@ -20,29 +31,32 @@
 // The links of the 2.x pages are checked by check-built-links.mjs, which
 // reads dist/v2/ too (no broken link under /v2/).
 //
-//   node scripts/check-v2.mjs [--dist DIR] [--manifest FILE] [--no-browser]
+//   node scripts/check-v2.mjs [--dist DIR] [--manifest FILE] [--repo DIR] [--no-browser]
 //
 // --manifest names the list of the 2.x pages (default
-// generated/pages-v2.json); --no-browser leaves out the search check.
+// generated/pages-v2.json); --repo the git repository of the 3.x pages,
+// whose tags are read (default the parent of site/); --no-browser leaves out the search check.
 //
 // Exit status: 0 when every check passes, 1 otherwise (each problem is
 // printed with its page), 2 on a usage error.
 import fs from 'node:fs';
 import path from 'node:path';
 import { elements, hasClass, readHtml, textContent } from './lib/html.mjs';
-import { distDir, fileOfRoute, finish, htmlFiles, SITE_URL, V2_DIR, v2ManifestFile } from './lib/site.mjs';
+import { newestFirst, repoTags } from './lib/release-notes.mjs';
+import { latestReleaseTag, newestPrereleaseTag } from './lib/release-state.mjs';
+import { distDir, fileOfRoute, finish, htmlFiles, repoDir, SITE_URL, V2_DIR, v2ManifestFile } from './lib/site.mjs';
 import { serve } from './lib/serve.mjs';
 
 function usage(message) {
   console.error(`check-v2: ${message}`);
-  console.error('usage: node scripts/check-v2.mjs [--dist DIR] [--manifest FILE] [--no-browser]');
+  console.error('usage: node scripts/check-v2.mjs [--dist DIR] [--manifest FILE] [--repo DIR] [--no-browser]');
   process.exit(2);
 }
-const opt = { dist: distDir, manifest: v2ManifestFile, browser: true };
+const opt = { dist: distDir, manifest: v2ManifestFile, repo: repoDir, browser: true };
 const argv = process.argv.slice(2);
 for (let i = 0; i < argv.length; i++) {
   if (argv[i] === '--no-browser') opt.browser = false;
-  else if ((argv[i] === '--dist' || argv[i] === '--manifest') && i + 1 < argv.length) opt[argv[i].slice(2)] = path.resolve(argv[++i]);
+  else if (['--dist', '--manifest', '--repo'].includes(argv[i]) && i + 1 < argv.length) opt[argv[i].slice(2)] = path.resolve(argv[++i]);
   else usage(`unknown argument ${argv[i]}`);
 }
 const v2 = path.join(opt.dist, V2_DIR);
@@ -70,6 +84,71 @@ function attr(e, name) {
   return e.properties?.[name] === undefined ? undefined : String(e.properties[name]);
 }
 
+// The release notes of the built site, by the group of the sidebar that
+// lists them: the prefix of their URL ('/', '/ja/', '/v2/' or '/v2/ja/')
+// gives the versions, from the newest.
+const NOTE = /^(\/(?:v2\/)?(?:ja\/)?)releases\/(v\d+\.\d+\.\d+)\/$/;
+const notes = new Map();
+for (const file of all) {
+  const m = NOTE.exec(urlPath(file));
+  if (m) notes.set(m[1], [...(notes.get(m[1]) ?? []), m[2]].sort(newestFirst));
+}
+for (const start of ['/', '/ja/', '/v2/', '/v2/ja/']) if (!notes.has(start)) problems.push(`${start}releases/: the built site has no release notes there`);
+
+// The sidebar and the previous and next links of a page. The home pages and
+// the not-found page have no sidebar (no data-has-sidebar of <html>).
+let sidebars = 0;
+function checkReleaseOrder(all, where, ja) {
+  if (attr(all.find((e) => e.tagName === 'html'), 'dataHasSidebar') === undefined) return;
+  const pane = all.find((e) => hasClass(e, 'sidebar-content'));
+  const links = elements(pane ?? {}).filter((e) => e.tagName === 'a').map((e) => attr(e, 'href'));
+  const start = `${where.startsWith(`/${V2_DIR}/`) ? `/${V2_DIR}/` : '/'}${ja ? 'ja/' : ''}`;
+  const group = links.filter((href) => href.startsWith(`${start}releases/`));
+  const found = group.filter((href) => NOTE.test(href));
+  const want = (notes.get(start) ?? []).map((v) => `${start}releases/${v}/`);
+  if (JSON.stringify(found) !== JSON.stringify(want)) problems.push(`${where}: the sidebar lists the release notes as ${found.join(' ') || 'none'}, not from the newest: ${want.join(' ')}`);
+  else if (JSON.stringify(group.slice(-found.length)) !== JSON.stringify(found)) problems.push(`${where}: the release notes are not the last links of their group of the sidebar: ${group.join(' ')}`);
+  else sidebars++;
+  if (!NOTE.test(where)) return;
+  const at = links.indexOf(where);
+  for (const [rel, neighbor] of [['prev', links[at - 1]], ['next', links[at + 1]]]) {
+    const link = all.find((e) => e.tagName === 'a' && [].concat(e.properties?.rel ?? []).includes(rel) && e.properties?.href);
+    if ((link && attr(link, 'href')) !== neighbor) problems.push(`${where}: its ${rel} link leads to ${link ? attr(link, 'href') : 'nothing'}, not to ${neighbor ?? 'nothing'}, its neighbor in the sidebar`);
+  }
+}
+
+// The banner of a release that is not out yet.
+const tags = repoTags(opt.repo);
+const stable = latestReleaseTag(opt.repo);
+let unreleased = 0;
+function checkUnreleased(all, where, ja) {
+  const found = all.filter((e) => attr(e, 'dataBanner') === 'unreleased');
+  const m = where.startsWith(`/${V2_DIR}/`) ? null : NOTE.exec(where);
+  if (!m || tags.includes(m[2])) {
+    if (found.length) problems.push(`${where}: ${found.length} banners of an unreleased version (data-banner="unreleased") on ${m ? `the page of ${m[2]}, which has its tag` : 'a page that is not a 3.x page of release notes'}`);
+    return;
+  }
+  if (found.length !== 1) {
+    problems.push(`${where}: ${found.length} banners of an unreleased version (data-banner="unreleased"), not 1: the git tags have no ${m[2]}`);
+    return;
+  }
+  const [banner] = found;
+  const pre = newestPrereleaseTag(tags.filter((t) => t.startsWith(`${m[2]}-`)));
+  const text = ja
+    ? `${m[2]}は、まだリリースしていません。${pre ? `最新のプレリリースは${pre}、` : ''}最新の安定版は${stable}です。`
+    : `${m[2]} is not released yet. The latest ${pre ? `pre-release is ${pre}, and the latest ` : ''}stable release is ${stable}.`;
+  const got = textContent(banner).replace(/\s+/g, ' ').trim();
+  if (got !== text) problems.push(`${where}: the banner of the unreleased version says "${got}", not "${text}"`);
+  const links = elements(banner).filter((e) => e.tagName === 'a').map((e) => [textContent(e), attr(e, 'href')]);
+  const want = [...(pre ? [[pre, `https://github.com/matsumotory/ngx_mruby/releases/tag/${pre}`]] : []), [stable, `${ja ? '/ja' : ''}/releases/${stable}/`]];
+  if (JSON.stringify(links) !== JSON.stringify(want)) problems.push(`${where}: the links of the banner of the unreleased version are ${JSON.stringify(links)}, not ${JSON.stringify(want)}`);
+  if (!hasClass(banner, 'site-banner')) problems.push(`${where}: the banner of the unreleased version has not the class site-banner`);
+  if (banner.properties?.dataPagefindIgnore === undefined) problems.push(`${where}: the banner of the unreleased version has no data-pagefind-ignore, so the search index would hold it`);
+  const lang = attr(banner, 'lang');
+  if (ja ? lang !== 'ja' : lang !== undefined) problems.push(`${where}: the banner of the unreleased version has lang=${lang ?? '(none)'}`);
+  unreleased++;
+}
+
 let banners = 0;
 for (const file of files2) {
   const tree = readHtml(path.join(opt.dist, file));
@@ -80,6 +159,8 @@ for (const file of files2) {
   if (!canonical || !attr(canonical, 'href').startsWith(`${SITE_URL}/${prefix}`)) {
     problems.push(`${where}: its canonical URL ${canonical ? attr(canonical, 'href') : '(none)'} is not under ${SITE_URL}/${prefix}`);
   }
+  checkUnreleased(all, where, ja);
+  checkReleaseOrder(all, where, ja);
   const found = all.filter((e) => attr(e, 'dataBanner') === 'v2');
   if (found.length !== 1) {
     problems.push(`${where}: ${found.length} 2.x banners (data-banner="v2"), not 1`);
@@ -112,6 +193,8 @@ for (const file of files3) {
   const all = elements(tree);
   if (all.some((e) => attr(e, 'dataBanner') === 'v2')) problems.push(`${where}: a 3.x page carries the 2.x banner`);
   const ja = langOf(tree) === 'ja';
+  checkUnreleased(all, where, ja);
+  checkReleaseOrder(all, where, ja);
   const want = ja ? '/v2/ja/' : '/v2/';
   const version = all.filter((e) => e.tagName === 'a' && hasClass(e, 'version-link'));
   if (version.length === 0 || version.some((e) => attr(e, 'href') !== want)) {
@@ -170,5 +253,5 @@ if (opt.browser) {
 finish(
   'check-v2',
   problems,
-  `${pages.length} 2.x pages of ${String(commit).slice(0, 12)}, ${files2.length} HTML files under /v2/ with ${banners} banners and version links to /docs/, ${files3.length} 3.x pages without it and with version links to /v2/; ${opt.browser ? `${searched} of ${SEARCHES.length} searches in Chromium showed results` : 'search not checked (--no-browser)'}`,
+  `${pages.length} 2.x pages of ${String(commit).slice(0, 12)}, ${files2.length} HTML files under /v2/ with ${banners} banners and version links to /docs/, ${files3.length} 3.x pages without it and with version links to /v2/; ${unreleased} 3.x pages of release notes without a tag carry the banner of an unreleased version (newest stable tag ${stable}); ${sidebars} sidebars list the release notes from the newest; ${opt.browser ? `${searched} of ${SEARCHES.length} searches in Chromium showed results` : 'search not checked (--no-browser)'}`,
 );

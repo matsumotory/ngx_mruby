@@ -430,7 +430,11 @@ build reads from the git tags, and no push starts a build when the release
 creates its tag: the run that the push of the last merge started through
 `site-dispatch.yml` (on `master`) or the push itself (on `next`) built the
 site before the tag existed, so without this run the home page keeps
-naming the previous release as the latest. That earlier run is also a
+naming the previous release as the latest. For the same reason, the page
+of the release's notes keeps the banner that the version is not released
+yet until this run, which builds it without the banner; after a
+pre-release, this run makes the banner of its version name it. That
+earlier run is also a
 `workflow_dispatch` run of `site.yml` on `next`, and the new run may not
 be listed yet right after the dispatch, so the newest run in `gh run list`
 is not taken. The id comes, as in `site-dispatch.yml`, from the URL that

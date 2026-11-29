@@ -1,4 +1,5 @@
 import { t } from './strings.mjs';
+import { newestFirst, noteVersion } from '../../scripts/lib/release-notes.mjs';
 
 // Sidebar data for the independent shell. Ordering follows Starlight 0.42.6
 // (Astro contributors, MIT; see STARLIGHT-LICENSE).
@@ -8,6 +9,16 @@ const groups = [
   ['Security', 'セキュリティ', 'security'], ['Contributing', '開発に参加する', 'contributing'],
 ];
 const collator = new Intl.Collator('en');
+// Two pages of a group that have the same order, or none: the release notes
+// follow the other pages, from the newest version to the oldest, and other
+// pages are in the order of their slugs. The versions are compared as
+// numbers, so that v2.7.10 is above v2.7.2.
+function compareSlugs(a, b, prefix) {
+  const [x, y] = [noteVersion(a), noteVersion(b)];
+  if (x && y) return newestFirst(x, y);
+  if (x || y) return x ? 1 : -1;
+  return collator.compare(prefix + a, prefix + b);
+}
 const slugOf = (entry) => (entry.data.slug ?? entry.id).replace(/\.(md|mdx)$/, '').replace(/(^|\/)index$/, '').replace(/\/$/, '');
 export function flattenSidebar(sidebar) {
   return sidebar.flatMap((entry) => entry.type === 'link' ? [entry] : flattenSidebar(entry.entries));
@@ -36,7 +47,7 @@ export function buildSidebar(entries, { locale, pathname, version = 3, base = ''
     // rather than <group>/index.md. Starlight's treeify omits that empty
     // breadcrumb; preserve its sidebar here instead of adding four links.
     const children = routeEntries.filter(({ slug, entry }) => (slug === directory || slug.startsWith(directory + '/')) && !entry.data.sidebar?.hidden && !(ja && slug === directory && map.has(prefix + slug)));
-    children.sort((a, b) => (a.entry.data.sidebar?.order ?? Number.MAX_VALUE) - (b.entry.data.sidebar?.order ?? Number.MAX_VALUE) || collator.compare(prefix + a.slug, prefix + b.slug));
+    children.sort((a, b) => (a.entry.data.sidebar?.order ?? Number.MAX_VALUE) - (b.entry.data.sidebar?.order ?? Number.MAX_VALUE) || compareSlugs(a.slug, b.slug, prefix));
     sidebar.push({ type: 'group', label: ja ? jp : en, entries: children.map((r) => makeLink(r)), collapsed: false });
   }
   return sidebar;

@@ -10,12 +10,20 @@ import { getSiteRoute } from '../route.mjs';
 // English pages that /v2/ja/ shows with the notice, and the Japanese
 // release notes. scripts/check-v2.mjs finds it by its data-banner
 // attribute.
+//
+// A 3.x page of the release notes of a version that the git tags do not
+// have says that the version is not released yet (data-banner="unreleased",
+// 3.4). The run of site.yml after the release builds the page without it.
 import { releaseState } from '../../scripts/lib/release-state.mjs';
+import { noteVersion, releaseUrl, repoTags, unreleasedNote } from '../../scripts/lib/release-notes.mjs';
 import { SITE_VERSION, repoDir } from '../../scripts/lib/site.mjs';
 
 const release = SITE_VERSION === 2 ? releaseState(repoDir, 2) : null;
-const { banner } = getSiteRoute(Astro.locals).entry.data;
-const ja = getSiteRoute(Astro.locals).locale === 'ja';
+const { entry, id, locale } = getSiteRoute(Astro.locals);
+const { banner } = entry.data;
+const ja = locale === 'ja';
+const version = SITE_VERSION === 2 ? null : noteVersion(id);
+const note = version && unreleasedNote(version, repoTags(repoDir));
 ---
 
 {
@@ -27,6 +35,16 @@ const ja = getSiteRoute(Astro.locals).locale === 'ja';
     ) : (
       <div class="site-banner" data-pagefind-ignore data-banner="v2">
         These are 2.x maintenance-branch docs. Latest release tag: {release.latest_release_tag}. {release.unreleased_versions.length > 0 && `${release.unreleased_versions.join(', ')} changes are unreleased.`} Check the version targeted by each example. For development, read the <a href="/docs/">3.x documentation</a>.
+      </div>
+    )
+  ) : note ? (
+    ja ? (
+      <div class="site-banner" data-pagefind-ignore data-banner="unreleased" lang="ja">
+        {note.version}は、まだリリースしていません。{note.prerelease && <>最新のプレリリースは<a href={releaseUrl(note.prerelease)}>{note.prerelease}</a>、</>}最新の安定版は<a href={`/ja/releases/${note.stable}/`}>{note.stable}</a>です。
+      </div>
+    ) : (
+      <div class="site-banner" data-pagefind-ignore data-banner="unreleased">
+        {note.version} is not released yet. The latest {note.prerelease && <>pre-release is <a href={releaseUrl(note.prerelease)}>{note.prerelease}</a>, and the latest </>}stable release is <a href={`/releases/${note.stable}/`}>{note.stable}</a>.
       </div>
     )
   ) : (

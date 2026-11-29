@@ -3212,6 +3212,23 @@ quotes under "How was this tested". It runs:
    Chromium, `test-read-only-browser.mjs`, `screenshots.mjs`,
    `screenshots-live.mjs --local` and `test-screenshots-live.mjs`.
 
+`check-v2.mjs` also checks the release notes of the built site. A 3.x page
+of release notes (`/releases/vX.Y.Z/` and `/ja/releases/vX.Y.Z/`) carries
+the banner that the version is not released yet
+(`data-banner="unreleased"`) when the git tags do not have the version,
+with the exact sentence in its language, the link to the notes of the
+newest stable release and, when the version has a pre-release, the link to
+the newest one on GitHub; no other page of 3.x or 2.x carries it. The
+sidebar of every page of both versions lists the release notes from the
+newest version to the oldest, after the other pages of the group, and the
+previous and next links of each page of release notes lead to its
+neighbors there. `--repo` names the repository whose tags it reads.
+`test-release-state.mjs` and `test-own-shell.mjs`, which `npm test` runs,
+check the same rules on fixtures. The banner comes from the tags at build
+time, so a tag that is created after a build leaves the published page as
+it was until the next run of `site.yml` ("The GitHub release" in
+[docs/releases/README.md](../releases/README.md#the-github-release)).
+
 The fresh-clone and offline builds stay in the `build` job; a pull request
 that changes `site/package.json`, `site/package-lock.json` or the build
 scripts runs them locally as well (`sh scripts/check-fresh-clone.sh`,
