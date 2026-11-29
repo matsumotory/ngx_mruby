@@ -27,7 +27,7 @@ fi
 
 # Extra compiler and linker flags for nginx, which also compiles ngx_mruby,
 # for example for the sanitizer build in CI:
-#   NGINX_EXTRA_CC_OPT='-fsanitize=address,undefined -fno-omit-frame-pointer'
+#   NGINX_EXTRA_CC_OPT='-fsanitize=address,undefined -fno-omit-frame-pointer -DNGX_DEBUG_PALLOC -DNGX_DEBUG_MALLOC'
 #   NGINX_EXTRA_LD_OPT='-fsanitize=address,undefined'
 # mruby takes its extra flags from NGX_MRUBY_CFLAGS and NGX_MRUBY_LDFLAGS
 # (see build_config.rb).
