@@ -715,9 +715,12 @@ static mrb_value ngx_mrb_redirect(mrb_state *mrb, mrb_value self)
   // return 3xx for redirect
   // else generate a internal redirection and response to raw request
   // request.path is not changed
-  if (ngx_strncmp(ns.data, "http://", sizeof("http://") - 1) == 0 ||
-      ngx_strncmp(ns.data, "https://", sizeof("https://") - 1) == 0 ||
-      ngx_strncmp(ns.data, "$scheme", sizeof("$scheme") - 1) == 0) {
+  // compare a prefix only when the value is at least as long as it: the copy
+  // above holds exactly ns.len bytes, so a shorter value would be compared
+  // past its end
+  if ((ns.len >= sizeof("http://") - 1 && ngx_strncmp(ns.data, "http://", sizeof("http://") - 1) == 0) ||
+      (ns.len >= sizeof("https://") - 1 && ngx_strncmp(ns.data, "https://", sizeof("https://") - 1) == 0) ||
+      (ns.len >= sizeof("$scheme") - 1 && ngx_strncmp(ns.data, "$scheme", sizeof("$scheme") - 1) == 0)) {
 
     // a status code that is not an Integer raises TypeError before the
     // response is changed; nil, a String or a Float is not converted
@@ -736,11 +739,10 @@ static mrb_value ngx_mrb_redirect(mrb_state *mrb, mrb_value self)
     location->hash = 1;
     ngx_str_set(&location->key, "Location");
     location->value = ns;
-    location->lowcase_key = ngx_pnalloc(r->pool, location->value.len);
-    if (location->lowcase_key == NULL) {
-      mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");
-    }
-    ngx_strlow(location->lowcase_key, location->value.data, location->value.len);
+    location->lowcase_key = (u_char *)"location";
+#if (nginx_version >= 1023000)
+    location->next = NULL;
+#endif
 
     // set location and response code for headers
     r->headers_out.location = location;
