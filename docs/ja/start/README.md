@@ -221,7 +221,7 @@ else
 end
 ```
 
-`log.rb`は、クライアントが送ったIDを使います。IDがないときは、nginxの`$request_id`を使います。nginxがupstreamへの接続を始めなかったとき、`$upstream_status`は空です。`route.rb`がリクエストを拒否したときと、`route.rb`の転送先が`nginx.conf`の`upstream`に無く、502になったときが当てはまります。
+`log.rb`は、クライアントが送ったIDを使います。IDがないときは、nginxの`$request_id`を使います。nginxがupstreamへの接続を始めなかったとき、`$upstream_status`は空です。たとえば、`route.rb`がリクエストを拒否したときと、`route.rb`に書いた転送先の名前が`nginx.conf`の`upstream`に無く、502になったときです。
 
 ```ruby title="log.rb"
 # The log handler of /v1/responses. On v3 it runs before access_log, which

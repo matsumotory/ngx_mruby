@@ -843,7 +843,8 @@
   rejected request, and the first item of "What 3.0.0-alpha.3 gives you
   now" on the home pages links to it. With the same files, 2.7.15 leaves
   the three values empty. The entry of #672 in `docs/releases/v3.0.0.md`
-  and `.ja.md` says what changed. It adds the row on macOS to the queue.
+  and `.ja.md` says what changed. This pull request adds the row on
+  Docker Desktop for Mac to the queue.
 - The check before the 2.7.10 tag, recorded here because it needed no
   pull request ("Before the tag" in `docs/releases/README.md`): the
   release notes `v2.7.10.md` and `.ja.md` list under "Fixes" #827, #829

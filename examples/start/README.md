@@ -257,8 +257,8 @@ end
 
 `log.rb` takes the id that the client sent, or nginx's own `$request_id` when
 there is none. `$upstream_status` is empty when nginx did not start to connect
-to an upstream: for a request that `route.rb` rejected, and for a destination in
-`route.rb` that is no `upstream` of `nginx.conf`, which answers 502.
+to an upstream, for example for a request that `route.rb` rejected, or for a
+name in `route.rb` that is no `upstream` of `nginx.conf` (502).
 
 ```ruby title="log.rb"
 # The log handler of /v1/responses. On v3 it runs before access_log, which
