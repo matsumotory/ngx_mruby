@@ -1,6 +1,6 @@
 # はじめに
 
-手元のプロキシから2つのmock APIへリクエストを送ります。Rubyを編集して、同じリクエストの転送先を変えます。プロバイダのアカウントやAPIキーは不要です。mockは転送先と認証情報の確認用で、文章生成やLLMへの接続は行いません。
+手元のプロキシから2つのmock APIへリクエストを送ります。Rubyを編集して、同じリクエストの転送先を変えます。リクエストごとの転送先は、アクセスログで確かめます。プロバイダのアカウントやAPIキーは不要です。mockは転送先と認証情報の確認用で、文章生成やLLMへの接続は行いません。
 
 これは<strong>v3の開発ブランチ<code>next</code></strong>を試す構成です。リリース済みv3のイメージや本番用の設定ではありません。基本的なRubyのレスポンスハンドラを試す`/hello`も残しています。
 
@@ -89,9 +89,31 @@ $ curl -K client.conf -o /dev/null -w '%{http_code}\n' -d '{'
 400
 ```
 
+<a id="write-the-route-into-the-access-log"></a>
+
+## 転送先を<wbr>アクセスログに書く
+
+`/v1/responses`には、logハンドラの`log.rb`と専用の`log_format`があります。nginxはリクエストの終わりにlogハンドラを動かします。その時点では、リクエストを拒否したか、upstreamへの接続を始めたかが決まっています。`log.rb`はリクエストのID、モデル、転送先をnginxの変数に代入し、`access_log`はその値を同じリクエストの行に書きます。[プロキシを起動した](#ローカルプロキシを起動する)状態で、`X-Request-Id`でIDを送り、コンテナの出力からその行を探します。
+
+```console
+$ curl -K client.conf -H 'X-Request-Id: req-1' -d '{"model": "mock-model-a"}' -o /dev/null
+$ docker compose logs --no-log-prefix nginx | grep req-1
+{"id":"req-1","model":"mock-model-a","upstream":"local_api_a","status":200}
+```
+
+拒否したリクエストの行も残ります。upstreamへの接続を始めていないので、`log.rb`はモデルと転送先に`none`を代入します。
+
+```console
+$ curl -K client.conf -H 'X-Request-Id: req-2' -d '{"model": "unknown"}' -o /dev/null
+$ docker compose logs --no-log-prefix nginx | grep req-2
+{"id":"req-2","model":"none","upstream":"none","status":403}
+```
+
+2.xでは、logハンドラが動く前に`access_log`が行を書くため、同じ設定でもID、モデル、転送先は空になります。[3.0で順序がどう変わったか](../../releases/v3.0.0.ja.md#access_logがmrubyのlogハンドラが設定した変数と送ったステータスを書く770)は、リリースノートにあります。
+
 ## 実行する<wbr>ファイル
 
-`nginx.conf`はaccessハンドラ、名前付きupstream、mockのエンドポイントを接続します。基本の`/hello`ハンドラも残しています。このフォルダはコンテナ内へ読み取り専用でマウントされるため、ファイルはホスト側で編集します。
+`nginx.conf`はaccessハンドラ、logハンドラ、名前付きupstream、mockのエンドポイントを接続します。基本の`/hello`ハンドラも残しています。このフォルダはコンテナ内へ読み取り専用でマウントされるため、ファイルはホスト側で編集します。
 
 ```text title="client.conf"
 # Local demonstration credentials, not for a public service.
@@ -115,6 +137,11 @@ events {
 http {
     access_log /dev/stdout;
 
+    # The log line of /v1/responses. log.rb assigns the $log_* variables.
+    log_format route escape=json
+        '{"id":"$log_id","model":"$log_model",'
+        '"upstream":"$log_upstream","status":$status}';
+
     upstream local_api_a { server 127.0.0.1:8081; }
     upstream local_api_b { server 127.0.0.1:8082; }
 
@@ -126,10 +153,16 @@ http {
         }
 
         location = /v1/responses {
+            set $selected_model "";
             set $selected_backend "";
             set $upstream_credential "";
+            set $log_id "";
+            set $log_model "";
+            set $log_upstream "";
+            access_log /dev/stdout route;
             mruby_enable_read_request_body on;
             mruby_access_handler /example/route.rb;
+            mruby_log_handler /example/log.rb;
             proxy_http_version 1.1;
             proxy_set_header Connection close;
             proxy_set_header Authorization $upstream_credential;
@@ -175,6 +208,7 @@ else
     body = JSON.parse(r.body)
     route = body.kind_of?(Hash) ? routes[body["model"]] : nil
     if route
+      v.selected_model = body["model"]
       v.selected_backend = route[0]
       v.upstream_credential = route[1]
       Nginx.return Nginx::DECLINED
@@ -185,6 +219,25 @@ else
     Nginx.return Nginx::HTTP_BAD_REQUEST
   end
 end
+```
+
+`log.rb`は、クライアントが送ったIDを使います。IDがないときは、nginxの`$request_id`を使います。nginxがupstreamへの接続を始めなかったとき、`$upstream_status`は空です。たとえば、`route.rb`がリクエストを拒否したときと、`route.rb`に書いた転送先の名前が`nginx.conf`の`upstream`に無く、502になったときです。
+
+```ruby title="log.rb"
+# The log handler of /v1/responses. On v3 it runs before access_log, which
+# then writes the variables that this handler assigns.
+r = Nginx::Request.new
+v = Nginx::Var.new
+
+# The id that the client sent, or nginx's own id of the request.
+id = r.headers_in["X-Request-Id"].to_s
+v.log_id = id.empty? ? v.request_id : id
+
+# $upstream_status is empty when nginx did not start to connect to an upstream,
+# as for a request that route.rb rejected.
+routed = !v.upstream_status.to_s.empty?
+v.log_model = routed ? v.selected_model : "none"
+v.log_upstream = routed ? v.selected_backend : "none"
 ```
 
 `mock.rb`はAPI AまたはBが受け取ったリクエストを報告します。認証情報そのものは返さず、一致したかどうかを真偽値で返します。
