@@ -684,9 +684,7 @@ sh test/check_added_files.sh origin/<base> HEAD   # the files job: no added file
   and echo upstream of `test/t/cases/_udp_wait_session.rb`, 18158 to the nginx that
   `test/t/cases/config_hooks.rb` starts, 18173 and 18174 to the nginx that
   `test/t/cases/auto_ssl.rb` starts, 12399 to a test in
-  `test/t/ngx_mruby.rb`, 18201 to the nginx of
-  `test/t/cases/redirect_prefix_length.rb`, above 18199 because every port of
-  18080-18199 is used on `master` or `next`; with the services of `test/auto_ssl/deps.sh`, also
+  `test/t/ngx_mruby.rb`; with the services of `test/auto_ssl/deps.sh`, also
   6379, 8053, 8055, 14000, 14001, 15000 and 15001, see "Testing the auto-ssl mrbgem" in
   `docs/test/README.md`) and
   kills every running `nginx` process before it starts. Run only one `test.sh` per
