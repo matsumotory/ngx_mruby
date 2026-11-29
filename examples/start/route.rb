@@ -13,6 +13,7 @@ else
     body = JSON.parse(r.body)
     route = body.kind_of?(Hash) ? routes[body["model"]] : nil
     if route
+      v.selected_model = body["model"]
       v.selected_backend = route[0]
       v.upstream_credential = route[1]
       Nginx.return Nginx::DECLINED

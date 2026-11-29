@@ -55,8 +55,8 @@ const items = [
       '2.xでは、mrubyのlogハンドラがaccess_logの後に動くため、ハンドラが代入したnginxの変数を、その行に出せませんでした。3.0では先に動くので、利用者や転送先のモデルのように、リクエストごとに決まる値を同じ行に書けます。',
       "On 2.x, mruby log handlers ran after access_log, so the nginx variables they assigned could not reach its line. On 3.0 they run first, so values that each request decides, such as the user or the model it was routed to, go into the same line.",
     ],
-    href: ja ? '/ja/releases/v3.0.0/#access_logがmrubyのlogハンドラが設定した変数と送ったステータスを書く770' : '/releases/v3.0.0/#access_log-writes-the-variables-that-mruby-log-handlers-set-and-the-status-that-was-sent-770',
-    link: ['access_logに書く順序の変更', 'How the order against access_log changed'],
+    href: prefix + '/start/#write-the-route-into-the-access-log',
+    link: ['手元で動かして、この行を確かめる手順', 'Run the local example and read this line'],
   },
   {
     title: ['contentハンドラでサブリクエストを使う', 'Answer from a subrequest in a content handler'],
