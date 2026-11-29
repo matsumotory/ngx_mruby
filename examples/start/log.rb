@@ -7,7 +7,8 @@ v = Nginx::Var.new
 id = r.headers_in["X-Request-Id"].to_s
 v.log_id = id.empty? ? v.request_id : id
 
-# A request that route.rb rejected went to no upstream.
+# $upstream_status is empty when nginx did not start to connect to an upstream,
+# as for a request that route.rb rejected.
 routed = !v.upstream_status.to_s.empty?
 v.log_model = routed ? v.selected_model : "none"
 v.log_upstream = routed ? v.selected_backend : "none"

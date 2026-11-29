@@ -117,10 +117,11 @@ $ curl -K client.conf -o /dev/null -w '%{http_code}\n' -d '{'
 
 `/v1/responses` has a log handler, `log.rb`, and a `log_format` of its own.
 nginx runs the log handler at the end of the request, when it is known whether
-the request was rejected or went to an upstream. `log.rb` assigns the id of the
-request, the model and the upstream to nginx variables, and `access_log` writes
-them in the line of that request. Send an id in `X-Request-Id`, then find its
-line in the output of the container.
+the request was rejected or nginx started to connect to an upstream. `log.rb`
+assigns the id of the request, the model and the upstream to nginx variables,
+and `access_log` writes them in the line of that request. With the
+[proxy running](#start-the-local-proxy), send an id in `X-Request-Id`, then find
+its line in the output of the container.
 
 ```console
 $ curl -K client.conf -H 'X-Request-Id: req-1' -d '{"model": "mock-model-a"}' -o /dev/null
@@ -128,8 +129,8 @@ $ docker compose logs --no-log-prefix nginx | grep req-1
 {"id":"req-1","model":"mock-model-a","upstream":"local_api_a","status":200}
 ```
 
-A rejected request has a line too. It went to no upstream, so `log.rb` assigns
-`none` to the model and the upstream.
+A rejected request has a line too. nginx did not start to connect to an
+upstream, so `log.rb` assigns `none` to the model and the upstream.
 
 ```console
 $ curl -K client.conf -H 'X-Request-Id: req-2' -d '{"model": "unknown"}' -o /dev/null
@@ -255,8 +256,9 @@ end
 ```
 
 `log.rb` takes the id that the client sent, or nginx's own `$request_id` when
-there is none. `$upstream_status` is empty when nginx did not go to an upstream,
-as for a request that `route.rb` rejected.
+there is none. `$upstream_status` is empty when nginx did not start to connect
+to an upstream: for a request that `route.rb` rejected, and for a destination in
+`route.rb` that is no `upstream` of `nginx.conf`, which answers 502.
 
 ```ruby title="log.rb"
 # The log handler of /v1/responses. On v3 it runs before access_log, which
@@ -268,7 +270,8 @@ v = Nginx::Var.new
 id = r.headers_in["X-Request-Id"].to_s
 v.log_id = id.empty? ? v.request_id : id
 
-# A request that route.rb rejected went to no upstream.
+# $upstream_status is empty when nginx did not start to connect to an upstream,
+# as for a request that route.rb rejected.
 routed = !v.upstream_status.to_s.empty?
 v.log_model = routed ? v.selected_model : "none"
 v.log_upstream = routed ? v.selected_backend : "none"

@@ -93,7 +93,7 @@ $ curl -K client.conf -o /dev/null -w '%{http_code}\n' -d '{'
 
 ## 転送先を<wbr>アクセスログに書く
 
-`/v1/responses`には、logハンドラの`log.rb`と専用の`log_format`があります。nginxはリクエストの終わりにlogハンドラを動かします。その時点では、リクエストを拒否したか、upstreamへ送ろうとしたかが決まっています。`log.rb`はリクエストのID、モデル、転送先をnginxの変数に代入し、`access_log`はその値を同じリクエストの行に書きます。`X-Request-Id`でIDを送り、コンテナの出力からその行を探します。
+`/v1/responses`には、logハンドラの`log.rb`と専用の`log_format`があります。nginxはリクエストの終わりにlogハンドラを動かします。その時点では、リクエストを拒否したか、upstreamへの接続を始めたかが決まっています。`log.rb`はリクエストのID、モデル、転送先をnginxの変数に代入し、`access_log`はその値を同じリクエストの行に書きます。[プロキシを起動した](#ローカルプロキシを起動する)状態で、`X-Request-Id`でIDを送り、コンテナの出力からその行を探します。
 
 ```console
 $ curl -K client.conf -H 'X-Request-Id: req-1' -d '{"model": "mock-model-a"}' -o /dev/null
@@ -101,7 +101,7 @@ $ docker compose logs --no-log-prefix nginx | grep req-1
 {"id":"req-1","model":"mock-model-a","upstream":"local_api_a","status":200}
 ```
 
-拒否したリクエストの行も残ります。どのupstreamにも送っていないので、`log.rb`はモデルと転送先に`none`を代入します。
+拒否したリクエストの行も残ります。upstreamへの接続を始めていないので、`log.rb`はモデルと転送先に`none`を代入します。
 
 ```console
 $ curl -K client.conf -H 'X-Request-Id: req-2' -d '{"model": "unknown"}' -o /dev/null
@@ -221,7 +221,7 @@ else
 end
 ```
 
-`log.rb`は、クライアントが送ったIDを使います。IDがないときは、nginxの`$request_id`を使います。`route.rb`が拒否したリクエストのように、nginxがupstreamへの接続を始めなかったとき、`$upstream_status`は空です。
+`log.rb`は、クライアントが送ったIDを使います。IDがないときは、nginxの`$request_id`を使います。nginxがupstreamへの接続を始めなかったとき、`$upstream_status`は空です。`route.rb`がリクエストを拒否したときと、`route.rb`の転送先が`nginx.conf`の`upstream`に無く、502になったときが当てはまります。
 
 ```ruby title="log.rb"
 # The log handler of /v1/responses. On v3 it runs before access_log, which
@@ -233,7 +233,8 @@ v = Nginx::Var.new
 id = r.headers_in["X-Request-Id"].to_s
 v.log_id = id.empty? ? v.request_id : id
 
-# A request that route.rb rejected went to no upstream.
+# $upstream_status is empty when nginx did not start to connect to an upstream,
+# as for a request that route.rb rejected.
 routed = !v.upstream_status.to_s.empty?
 v.log_model = routed ? v.selected_model : "none"
 v.log_upstream = routed ? v.selected_backend : "none"
