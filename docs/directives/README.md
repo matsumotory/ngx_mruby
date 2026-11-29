@@ -553,7 +553,7 @@ http {
                 Nginx.return Nginx::HTTP_UNAUTHORIZED
               else
                 n = Nginx::SharedDict["budgets"].incr "requests:#{key}", 1, 86400
-                Nginx.return n > 1000 ? Nginx::HTTP_FORBIDDEN : Nginx::DECLINED
+                Nginx.return n > 1000 ? Nginx::HTTP_TOO_MANY_REQUESTS : Nginx::DECLINED
               end
             ';
             proxy_pass http://127.0.0.1:8081;

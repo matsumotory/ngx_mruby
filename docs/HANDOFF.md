@@ -821,7 +821,10 @@
   comparison. The comparison shows a scenario as `n/a` when the base does not
   know an ngx_mruby directive of its template. The status of no use in the
   ledger changes: a use that needs the dictionary changes its status with the
-  recipe that uses it.
+  recipe that uses it. The home page does not change here, because its section
+  shows what the published 3.0.0-alpha.3 has; the check before the next
+  pre-release, 3.0.0-alpha.4, adds the dictionary to it ("Presenting v3" in
+  AGENTS.md).
 - 2.7.15 (`master`, the fix merged from the advisory's private fork as
   `93b0fcfde`, "Merge commit from fork", on 2026-11-28 at 16:32 JST): an
   `mruby_output_body_filter(_code)` no longer runs a second time on the
