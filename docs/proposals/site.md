@@ -229,10 +229,12 @@ Docs, Agent proxy, Releases, Security, Contributing, GitHub.
 - A 3.x page of the release notes (`/releases/vX.Y.Z/` and
   `/ja/releases/vX.Y.Z/`) of a version that the git tags do not have says
   that the version is not released yet (`data-banner="unreleased"`), so
-  that a reader does not take it for a release. It links to the notes of
-  the newest stable release on the site and, when the version has a
-  pre-release, to the newest one on GitHub. The versions come from the
-  tags at build time (`site/scripts/lib/release-notes.mjs`, with the
+  that a reader does not take it for a release. It links to the
+  GitHub release of the newest stable release, because the notes of that
+  release may not be on `next` yet, and, when the version has a
+  pre-release, to that of the newest one. A version without a tag below a
+  tagged stable release of the same X.Y stops the build, because the tags
+  are incomplete. The versions come from the tags at build time (`site/scripts/lib/release-notes.mjs`, with the
   functions of `release-state.mjs`), so the run of `site.yml` after the
   release removes the banner. The 2.x banner already names the unreleased
   versions.

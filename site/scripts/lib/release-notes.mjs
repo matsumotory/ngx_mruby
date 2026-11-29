@@ -29,8 +29,16 @@ export function repoTags(repo) {
 // What the page of the release notes of `version` says while the version
 // has no tag: the newest stable release and the newest pre-release of that
 // version (null when it has none). null when the tag exists.
+//
+// A version without a tag that is older than a tagged stable release of the
+// same X.Y is not a version to come: the repository lacks tags, or the file
+// of the notes is a leftover. It stops the build, because the page of every
+// such version would say that it is not released.
 export function unreleasedNote(version, tags) {
   if (tags.includes(version)) return null;
+  const line = `${version.split('.').slice(0, 2).join('.')}.`;
+  const newer = tags.filter((t) => /^v\d+\.\d+\.\d+$/.test(t) && t.startsWith(line) && newestFirst(t, version) < 0).sort(newestFirst)[0];
+  if (newer) throw new Error(`The release notes of ${version} have no git tag, but ${newer} of the same line has one; fetch all the tags before building (git fetch --tags), or remove the notes of a version that was not released`);
   return { version, stable: newestStableTag(tags), prerelease: newestPrereleaseTag(tags.filter((t) => t.startsWith(`${version}-`))) };
 }
 

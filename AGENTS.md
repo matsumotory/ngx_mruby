@@ -968,7 +968,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
   pages of their group, from the newest version to the oldest. A page of
   release notes whose version has no git tag carries the banner of
   `src/components/Banner.astro` that the version is not released yet (3.4
-  of the proposal). The header, the menu, the footer and
+  of the proposal), and the build stops when such a version is older than a
+  tagged stable release of the same X.Y, because the tags are incomplete. The header, the menu, the footer and
   the language link of 4.10 are components in `src/components/` (`Header`,
   `PageFrame`, `SiteMenu`, `Footer`, `LanguageLink`, and
   `FallbackContentNotice` for the notice above an English page under
@@ -1104,7 +1105,9 @@ npm run preview           # serves dist/ at http://localhost:4321/
     version links of the footer lead from 3.x to `/v2/` and
     from 2.x to `/docs/`, and the language links of the 2.x pages stay under `/v2/`;
     and the search of a 3.x and of a 2.x page, in both languages, shows
-    results of its own version only and loads only its own index;
+    results of its own version only and loads only its own index; and in
+    Chromium at 1440 by 900 px, the release notes open with the row of the
+    current page in the visible part of the sidebar;
   - `node scripts/check-diagrams.mjs`: the drawings hold lines and boxes
     only (no `<text>`, no color outside the tokens' classes), the source
     files and lines of each diagram exist at its commit, and the diagrams

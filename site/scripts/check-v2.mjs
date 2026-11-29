@@ -11,13 +11,19 @@
 //   data-banner="unreleased"): a 3.x page of the release notes
 //   (/releases/vX.Y.Z/ and /ja/releases/vX.Y.Z/) carries it when the git
 //   tags do not have the version, with its exact sentence in the language
-//   of the page, the link to the notes of the newest stable release in that
-//   language and, when the version has a pre-release, the link to the
-//   newest one on GitHub; no other page, of 3.x or 2.x, carries it;
+//   of the page, the link to the GitHub release of the newest stable tag
+//   (its notes may not be in this tree yet) and, when the version has a
+//   pre-release, to that of the newest one; no other page, of 3.x or 2.x,
+//   carries it;
 // - the sidebar of every page, of 3.x and 2.x, lists the release notes of
 //   its version and language once each, from the newest version to the
 //   oldest, after the other pages of the group; and the previous and next
 //   links of each page of the release notes lead to its neighbors there;
+// - in Chromium at 1440 by 900 px, the row of the current page is inside
+//   the visible part of the sidebar when a page opens, and the sidebar is
+//   not scrolled when the row is visible without it: on the newest and the
+//   oldest release notes and two pages near the top of the sidebar, of both
+//   versions and languages;
 // - the version link of the footer (4.10) leads from each 3.x page to /v2/
 //   (/v2/ja/ from Japanese pages), and from each 2.x page to /docs/
 //   (/ja/docs/); the language link of each 2.x page leads to the same
@@ -140,7 +146,7 @@ function checkUnreleased(all, where, ja) {
   const got = textContent(banner).replace(/\s+/g, ' ').trim();
   if (got !== text) problems.push(`${where}: the banner of the unreleased version says "${got}", not "${text}"`);
   const links = elements(banner).filter((e) => e.tagName === 'a').map((e) => [textContent(e), attr(e, 'href')]);
-  const want = [...(pre ? [[pre, `https://github.com/matsumotory/ngx_mruby/releases/tag/${pre}`]] : []), [stable, `${ja ? '/ja' : ''}/releases/${stable}/`]];
+  const want = [...(pre ? [pre] : []), stable].map((t) => [t, `https://github.com/matsumotory/ngx_mruby/releases/tag/${t}`]);
   if (JSON.stringify(links) !== JSON.stringify(want)) problems.push(`${where}: the links of the banner of the unreleased version are ${JSON.stringify(links)}, not ${JSON.stringify(want)}`);
   if (!hasClass(banner, 'site-banner')) problems.push(`${where}: the banner of the unreleased version has not the class site-banner`);
   if (banner.properties?.dataPagefindIgnore === undefined) problems.push(`${where}: the banner of the unreleased version has no data-pagefind-ignore, so the search index would hold it`);
@@ -211,6 +217,14 @@ const SEARCHES = [
   { page: '/v2/ja/reference/directives/', version: 2 },
 ];
 let searched = 0;
+// The scroll of the sidebar: the release notes, whose rows are far down,
+// and two pages near the top, which need no scroll.
+const ROWS = ['/', '/ja/', '/v2/', '/v2/ja/'].flatMap((start) => {
+  const versions = notes.get(start) ?? [];
+  const near = [start.startsWith('/v2/') ? start : `${start}start/`, `${start}guides/install/`];
+  return [...near, ...[versions[0], versions.at(-1)].filter(Boolean).map((v) => `${start}releases/${v}/`)];
+});
+let rows = 0;
 if (opt.browser) {
   const { chromium } = await import('playwright');
   const server = await serve(opt.dist);
@@ -244,6 +258,23 @@ if (opt.browser) {
         await tab.close();
       }
     }
+    const tab = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    for (const where of ROWS) {
+      await tab.goto(`${server.url}${where}`, { waitUntil: 'load' });
+      await tab.evaluate(() => document.fonts.ready);
+      const r = await tab.evaluate(() => {
+        const pane = document.querySelector('.sidebar-pane');
+        const row = pane?.querySelector('.top-level [aria-current="page"]');
+        if (!row) return null;
+        const top = row.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+        return { top, bottom: top + row.offsetHeight, height: pane.clientHeight, scroll: pane.scrollTop };
+      });
+      if (!r) problems.push(`${where}: the sidebar marks no row as the current page`);
+      else if (r.top < 0 || r.bottom > r.height) problems.push(`${where}: the row of the current page is at ${r.top} to ${r.bottom} px of the sidebar, outside its visible ${r.height} px (scrolled by ${r.scroll} px)`);
+      else if (r.scroll > 0 && r.bottom + r.scroll <= r.height) problems.push(`${where}: the sidebar is scrolled by ${r.scroll} px, but the row of the current page is visible without it`);
+      else rows++;
+    }
+    await tab.close();
   } finally {
     await browser.close();
     await server.close();
@@ -253,5 +284,5 @@ if (opt.browser) {
 finish(
   'check-v2',
   problems,
-  `${pages.length} 2.x pages of ${String(commit).slice(0, 12)}, ${files2.length} HTML files under /v2/ with ${banners} banners and version links to /docs/, ${files3.length} 3.x pages without it and with version links to /v2/; ${unreleased} 3.x pages of release notes without a tag carry the banner of an unreleased version (newest stable tag ${stable}); ${sidebars} sidebars list the release notes from the newest; ${opt.browser ? `${searched} of ${SEARCHES.length} searches in Chromium showed results` : 'search not checked (--no-browser)'}`,
+  `${pages.length} 2.x pages of ${String(commit).slice(0, 12)}, ${files2.length} HTML files under /v2/ with ${banners} banners and version links to /docs/, ${files3.length} 3.x pages without it and with version links to /v2/; ${unreleased} 3.x pages of release notes without a tag carry the banner of an unreleased version (newest stable tag ${stable}); ${sidebars} sidebars list the release notes from the newest; ${opt.browser ? `${searched} of ${SEARCHES.length} searches in Chromium showed results, and ${rows} of ${ROWS.length} pages open with their row of the sidebar in view` : 'search and the scroll of the sidebar not checked (--no-browser)'}`,
 );

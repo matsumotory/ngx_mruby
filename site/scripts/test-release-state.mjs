@@ -43,7 +43,14 @@ for (const route of ['releases', 'ja/releases', 'releases/migration', 'guides/re
 const tags = ['v2.7.9', 'v2.7.15', 'v2.7.10', 'v3.0.0-alpha.2', 'v3.0.0-alpha.10', 'v3.0.0-alpha.3'];
 assert.equal(unreleasedNote('v2.7.15', tags), null);
 assert.deepEqual(unreleasedNote('v2.7.16', tags), { version: 'v2.7.16', stable: 'v2.7.15', prerelease: null });
-assert.deepEqual(unreleasedNote('v2.7.1', tags), { version: 'v2.7.1', stable: 'v2.7.15', prerelease: null });
+// A version of the notes below a tagged stable release of the same X.Y has
+// no tag: the tags are incomplete, and the build stops. The next patch
+// release, another X.Y and a version with pre-releases only do not stop it.
+assert.throws(() => unreleasedNote('v2.7.1', tags), /v2\.7\.1 have no git tag, but v2\.7\.15 .*fetch all the tags before building/);
+assert.throws(() => unreleasedNote('v2.7.14', ['v2.7.15', 'v3.0.0-alpha.3']), /fetch all the tags before building/);
+assert.throws(() => unreleasedNote('v3.0.0', [...tags, 'v3.0.1']), /v3\.0\.0 have no git tag, but v3\.0\.1 /);
+assert.deepEqual(unreleasedNote('v2.6.9', tags), { version: 'v2.6.9', stable: 'v2.7.15', prerelease: null });
+assert.deepEqual(unreleasedNote('v2.7.16', [...tags, 'v2.70.0', 'v2.7.17-rc.1']), { version: 'v2.7.16', stable: 'v2.70.0', prerelease: null });
 assert.deepEqual(unreleasedNote('v3.0.0', tags), { version: 'v3.0.0', stable: 'v2.7.15', prerelease: 'v3.0.0-alpha.10' });
 assert.deepEqual(unreleasedNote('v3.0.0', [...tags, 'v3.0.0-rc.1', 'v3.1.0-alpha.1']), { version: 'v3.0.0', stable: 'v2.7.15', prerelease: 'v3.0.0-rc.1' });
 assert.equal(unreleasedNote('v3.0.0', [...tags, 'v3.0.0']), null);
