@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-11-29 (22:17 JST)
+## State as of 2026-11-29 (22:41 JST)
 
 - Heads: `master` is `f0db89962`, the merge of
   [#893](https://github.com/matsumotory/ngx_mruby/pull/893) (2026-11-29 19:49 JST),
@@ -787,12 +787,14 @@
   with the run of `site.yml` after its release. It records the decision of 2026-11-29 on 2.7.16 and
   3.0.0-alpha.4 in "Decisions". It was merged on 2026-11-29 at 22:17 JST
   as `58d4484d6`.
-- [#896](https://github.com/matsumotory/ngx_mruby/pull/896) (`next`, writes this entry): the build cells,
-  the soak and the perf jobs of `test.yml` build with four make jobs (one
-  since 2023), and the two OpenSSL builds that the workflow controls leave
-  out OpenSSL's own test programs. The cell with `--with-openssl-src`
-  compiles OpenSSL 3.5.9 three times and took 1231 to 1437 s, beside 393
-  to 777 s of the other cells, in the runs of #890 and #894.
+- [#896](https://github.com/matsumotory/ngx_mruby/pull/896) (`next`, writes this entry): the build cells
+  (one make job since 2023, "THREAD has to be 1 to get through CI" in
+  `5ffc104a7`), the soak and the perf jobs of `test.yml` build with four
+  make jobs, and the OpenSSL builds of the workflow, three in the cell
+  with `--with-openssl-src`, leave out OpenSSL's own test programs. That
+  cell took 1231 to 1437 s in the runs of #890 and #894, beside 393 to
+  777 s of the other cells; with the change it took 493 s, and the run
+  12 minutes 35 seconds.
 - 2.7.15 (`master`, the fix merged from the advisory's private fork as
   `93b0fcfde`, "Merge commit from fork", on 2026-11-28 at 16:32 JST): an
   `mruby_output_body_filter(_code)` no longer runs a second time on the
