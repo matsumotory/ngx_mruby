@@ -2715,6 +2715,43 @@ about 140 seconds, so they are not in `DEFAULT_SCENARIOS`, nor is
 agent proxy scenarios are in the default set and add about one minute per
 build.
 
+### Shared dictionary scenarios in the comparison
+
+These scenarios measure what an operation of a
+[shared dictionary](../directives/README.md#mruby_shared_dict) costs per
+request. `test/soak/nginx.dict.conf` holds them, a template of its own because
+an nginx without the directive does not start with it. The dictionary has 1000
+entries with keys of 23 to 26 bytes. Each scenario adds one thing to the one
+above it, except that `dict_incr` adds to `dict_lookup`:
+
+| Scenario | Content handler |
+|---|---|
+| `dict_base` | no dictionary |
+| `dict_lookup` | `d = Nginx::SharedDict["perf"]` |
+| `dict_get` | `dict_lookup`, and `d.get` of a String of 16 bytes |
+| `dict_incr` | `dict_lookup`, and `d.incr` of an Integer |
+
+First measurement, 2026-11-30: the head build of #898, nginx 1.31.8, Ubuntu
+22.04 (gcc 11, valgrind 3.18.1), container on aarch64, `PERF_N=20000`. The
+base, without the directive, was `n/a`. The difference of `dict_get` and of
+`dict_incr` from `dict_lookup` is the cost of one operation, with the String
+literal of its key. The plan's target is at most 0.1 H, 1186 Ir.
+
+| Scenario | Ir/req (w/o GC) | Difference w/o GC |
+|---|---|---|
+| `dict_base` | 11608 (10647) | - |
+| `dict_lookup` | 12341 (11379) | +732 from `dict_base` |
+| `dict_get` | 13820 (12348) | +969 from `dict_lookup` |
+| `dict_incr` | 13319 (12098) | +718 from `dict_lookup` |
+
+Of the 969 of `dict_get`, the profile gives 293 to the two Strings (the
+literal of the key and the result), and 192 to the walk of the tree with its
+comparisons. A script that writes `Nginx::SharedDict["perf"].get` pays
+`dict_lookup` as well, 1701 Ir in all: 201 of the lookup are the constant
+`Nginx::SharedDict`, which mruby's constant cache does not hold (`mrb_const_get`).
+A script with several operations in one handler keeps the dictionary in a
+variable.
+
 ### Thresholds and calibration
 
 A scenario is `WARN` when its judged number (the column `judged`: without GC
