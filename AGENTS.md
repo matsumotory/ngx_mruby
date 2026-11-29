@@ -986,7 +986,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
   2.x banner of 3.4 on every page (`src/components/Banner.astro`). It
   writes them into `dist/v2/`, with their own search index in
   `dist/v2/pagefind/` (the 3.x index of `dist/pagefind/` stays without
-  them), and their list into `generated/pages-v2.json`. DIR needs the whole
+  them), and their list into `generated/pages-v2.json`. Both builds stop
+  when a search index has no file or an empty one; build again. DIR needs the whole
   history, like the 3.x build; locally, a worktree of `origin/master` does.
   The version link of the footer leads from 3.x pages to `/v2/` and from
   2.x pages to `/docs/`. The checks of steps 1 to 5 read the 3.x pages

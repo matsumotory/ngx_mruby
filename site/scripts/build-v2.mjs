@@ -23,6 +23,7 @@
 // writes the search index of the 2.x pages into their own build, so 2.x
 // pages search /v2/pagefind/ and 3.x pages /pagefind/, which was written
 // before the 2.x pages were added (3.4: one index per version).
+// Both builds stop when an index has no file or an empty one; build again.
 //
 // Afterwards dist/v2/ holds the 2.x pages, without the 404 page (GitHub
 // Pages serves /404.html for every path without a file, /v2/ paths
@@ -105,7 +106,12 @@ if (!fs.existsSync(path.join(built, 'pagefind'))) fail('the 2.x build wrote no s
 fs.rmSync(path.join(built, '404.html'), { force: true });
 for (const { file } of VERBATIM_FILES) fs.rmSync(path.join(built, file), { force: true });
 fs.cpSync(built, target, { recursive: true });
-try { checkSearchIndexFiles(path.join(target, 'pagefind')); } catch (error) { fail(error.message); }
+try {
+  checkSearchIndexFiles(path.join(target, 'pagefind'));
+} catch (error) {
+  fs.rmSync(target, { recursive: true, force: true });
+  fail(error.message);
+}
 const pages = JSON.parse(fs.readFileSync(path.join(stage, 'generated', 'pages.json'), 'utf8'));
 fs.cpSync(path.join(stage, 'generated', 'markdown'), path.join(siteDir, 'generated', 'markdown-v2'), { recursive: true });
 fs.writeFileSync(v2ManifestFile, `${JSON.stringify({ tree, commit, pages }, null, 2)}\n`);
