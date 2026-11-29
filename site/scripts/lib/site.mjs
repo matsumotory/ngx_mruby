@@ -130,7 +130,8 @@ export function japaneseNoticePages(pages) {
 
 // The place of a page in its group of the sidebar (astro.config.mjs), by
 // route without the /ja/ prefix. The other pages of a group follow, in the
-// order of their routes.
+// order of their routes, and after them the release notes, from the newest
+// version to the oldest (src/own/sidebar.mjs).
 export const SIDEBAR_ORDER = {
   'guides/install': 1,
   'guides/agent-proxy': 2,

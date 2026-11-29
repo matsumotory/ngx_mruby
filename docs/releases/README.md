@@ -160,7 +160,10 @@ documentation changes and refactoring need no entry at all.
 
 The file is named after the version that will be released. If the release
 is published under a different version, rename the file and its Japanese
-version with `git mv` before the release.
+version with `git mv` before the release. Such a rename reaches `next`
+before the tag is created: otherwise `next` still has the notes under the
+old name, without a tag, and the build of the site right after the release
+stops.
 
 - `master`, before v3 is promoted: the next 2.x patch release. After the tag
   `v2.<minor>.<patch>`, the file is `v2.<minor>.<patch+1>.md`.
@@ -457,7 +460,10 @@ prints the new version (the Japanese home page,
 `https://ngx.mruby.org/ja/`, prints it after `最新のリリースは`).
 The home page names the newest stable release only, so after a
 pre-release it prints the same stable version as before; the session
-still starts the run of `site.yml` and checks that it passes.
+still starts the run of `site.yml` and checks that it passes. The run also
+builds the page of the release's notes without the banner that the version
+is not released yet, and after a pre-release it makes the banner of its
+version name the new pre-release.
 
 ## Security fixes
 

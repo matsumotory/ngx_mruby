@@ -34,6 +34,29 @@ assert.equal(newestPrereleaseTag(['v2.7.13', 'v3.0.0', 'v3.0.0-rc.2']), null);
 assert.equal(newestPrereleaseTag(['v2.7.13', 'v2.7.0-rc.1']), null);
 assert.equal(newestPrereleaseTag(['v2.7.13']), null);
 assert.equal(newestPrereleaseTag(['v3.0.0', 'v3.1.0-alpha.1']), 'v3.1.0-alpha.1');
+// The banner of the release notes of a version without a tag: only on the
+// page of such a version, with the newest pre-release of that version only.
+import { newestFirst, noteVersion, unreleasedNote } from './lib/release-notes.mjs';
+assert.equal(noteVersion('releases/v2.7.16'), 'v2.7.16');
+assert.equal(noteVersion('ja/releases/v3.0.0'), 'v3.0.0');
+for (const route of ['releases', 'ja/releases', 'releases/migration', 'guides/releases/v2.7.16', 'releases/v2.7.16/more', 'releases/v3.0.0-alpha.3', '404']) assert.equal(noteVersion(route), null);
+const tags = ['v2.7.9', 'v2.7.15', 'v2.7.10', 'v3.0.0-alpha.2', 'v3.0.0-alpha.10', 'v3.0.0-alpha.3'];
+assert.equal(unreleasedNote('v2.7.15', tags), null);
+assert.deepEqual(unreleasedNote('v2.7.16', tags), { version: 'v2.7.16', stable: 'v2.7.15', prerelease: null });
+// A version of the notes below a tagged stable release of the same X.Y has
+// no tag: the tags are incomplete, and the build stops. The next patch
+// release, another X.Y and a version with pre-releases only do not stop it.
+assert.throws(() => unreleasedNote('v2.7.1', tags), /v2\.7\.1 have no git tag, but v2\.7\.15 .*fetch all the tags before building/);
+assert.throws(() => unreleasedNote('v2.7.14', ['v2.7.15', 'v3.0.0-alpha.3']), /fetch all the tags before building .*if the version was renamed, merge master into next/);
+assert.throws(() => unreleasedNote('v3.0.0', [...tags, 'v3.0.1']), /v3\.0\.0 have no git tag, but v3\.0\.1 /);
+assert.deepEqual(unreleasedNote('v2.6.9', tags), { version: 'v2.6.9', stable: 'v2.7.15', prerelease: null });
+assert.deepEqual(unreleasedNote('v2.7.16', [...tags, 'v2.70.0', 'v2.7.17-rc.1']), { version: 'v2.7.16', stable: 'v2.70.0', prerelease: null });
+assert.deepEqual(unreleasedNote('v3.0.0', tags), { version: 'v3.0.0', stable: 'v2.7.15', prerelease: 'v3.0.0-alpha.10' });
+assert.deepEqual(unreleasedNote('v3.0.0', [...tags, 'v3.0.0-rc.1', 'v3.1.0-alpha.1']), { version: 'v3.0.0', stable: 'v2.7.15', prerelease: 'v3.0.0-rc.1' });
+assert.equal(unreleasedNote('v3.0.0', [...tags, 'v3.0.0']), null);
+assert.throws(() => unreleasedNote('v2.7.16', ['']), /No stable release tag/);
+assert.deepEqual(['v2.7.2', 'v2.7.16', 'v2.10.0', 'v3.0.0', 'v2.7.10', 'v2.7.1'].sort(newestFirst), ['v3.0.0', 'v2.10.0', 'v2.7.16', 'v2.7.10', 'v2.7.2', 'v2.7.1']);
+console.log('test-release-state: the banner of the release notes without a tag, and the order of the versions, pass');
 // The perf report of the home pages.
 import { HOME_PERF_REPORT, parsePerfReport, measuredMonth } from './lib/perf-report.mjs';
 import fs from 'node:fs';

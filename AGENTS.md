@@ -964,7 +964,12 @@ npm run preview           # serves dist/ at http://localhost:4321/
   the groups Guides, Reference, Concepts, Releases, Security and
   Contributing, each made from the folder of its routes and ordered by
   `SIDEBAR_ORDER` of `scripts/lib/site.mjs` (which `sync-docs.mjs` writes
-  into each page's `sidebar.order`). The header, the menu, the footer and
+  into each page's `sidebar.order`); the release notes follow the other
+  pages of their group, from the newest version to the oldest. A page of
+  release notes whose version has no git tag carries the banner of
+  `src/components/Banner.astro` that the version is not released yet (3.4
+  of the proposal), and the build stops when such a version is older than a
+  tagged stable release of the same X.Y, because the tags are incomplete. The header, the menu, the footer and
   the language link of 4.10 are components in `src/components/` (`Header`,
   `PageFrame`, `SiteMenu`, `Footer`, `LanguageLink`, and
   `FallbackContentNotice` for the notice above an English page under
@@ -1088,14 +1093,21 @@ npm run preview           # serves dist/ at http://localhost:4321/
     build of `build_config.rb` that are not comments and have no
     condition;
   - `node scripts/check-v2.mjs [--dist DIR] [--manifest FILE]
-    [--no-browser]` (`npm run check:v2`, not in `npm run check`, because
+    [--repo DIR] [--no-browser]` (`npm run check:v2`, not in `npm run check`, because
     it opens Chromium): every page of `generated/pages-v2.json` is built
     under `/v2/`; every 2.x page carries the 2.x banner (`data-banner="v2"`)
     in its language with its link to the 3.x documentation, and no 3.x page
-    does; the version links of the footer lead from 3.x to `/v2/` and
+    does; a 3.x page of release notes carries the banner of an unreleased
+    version (`data-banner="unreleased"`), with its sentence and links, when
+    the git tags do not have the version, and no other page does; the
+    sidebar of every page of both versions lists the release notes from the
+    newest version, and their previous and next links follow it; the
+    version links of the footer lead from 3.x to `/v2/` and
     from 2.x to `/docs/`, and the language links of the 2.x pages stay under `/v2/`;
     and the search of a 3.x and of a 2.x page, in both languages, shows
-    results of its own version only and loads only its own index;
+    results of its own version only and loads only its own index; and in
+    Chromium at 1440 by 900 px, the release notes open with the row of the
+    current page in the visible part of the sidebar;
   - `node scripts/check-diagrams.mjs`: the drawings hold lines and boxes
     only (no `<text>`, no color outside the tokens' classes), the source
     files and lines of each diagram exist at its commit, and the diagrams
