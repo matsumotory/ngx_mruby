@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-11-29 (22:56 JST)
+## State as of 2026-11-30 (06:58 JST)
 
 - Heads: `master` is `f0db89962`, the merge of
   [#893](https://github.com/matsumotory/ngx_mruby/pull/893) (2026-11-29 19:49 JST),
@@ -799,10 +799,15 @@
   beside 470 to 740 s of the other cells, and the first run 12 minutes 35
   seconds in all. It was merged on 2026-11-29 at 22:56 JST as `f13bd94af`.
 - [#897](https://github.com/matsumotory/ngx_mruby/pull/897) (`next`, writes this entry): the build of
-  the site stops when the search index has no file or an empty one, on the
-  3.x pages and in the copy of the 2.x pages under `/v2/`. One local build
-  of 2026-11-29 had an empty `wasm.unknown.pagefind` there; Pagefind
-  reported no error, and the cause is not known.
+  the site no longer loses files of the search index on a busy machine,
+  and stops when an index has no file or an empty one, on the 3.x pages
+  and in the copy of the 2.x pages under `/v2/`. One local build of
+  2026-11-29 had an empty `wasm.unknown.pagefind` there, and Pagefind
+  reported no error: its service (1.5.2) answers `writeFiles` while a
+  write can still be queued, and `close()` kills it without waiting. The
+  build now takes the files with `getFiles` and writes them from Node.
+  Under CPU load, the old form left empty files in 8 of 960 indexes, the
+  new form in none of 960; on the 3.x pages both write the same 139 files.
 - 2.7.15 (`master`, the fix merged from the advisory's private fork as
   `93b0fcfde`, "Merge commit from fork", on 2026-11-28 at 16:32 JST): an
   `mruby_output_body_filter(_code)` no longer runs a second time on the
