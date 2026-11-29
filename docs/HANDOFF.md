@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-11-29 (22:41 JST)
+## State as of 2026-11-29 (22:56 JST)
 
 - Heads: `master` is `f0db89962`, the merge of
   [#893](https://github.com/matsumotory/ngx_mruby/pull/893) (2026-11-29 19:49 JST),
@@ -65,8 +65,10 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `58d4484d6`, the merge of
-  [#895](https://github.com/matsumotory/ngx_mruby/pull/895) (2026-11-29 22:17 JST),
+  all below. `next` is `f13bd94af`, the merge of
+  [#896](https://github.com/matsumotory/ngx_mruby/pull/896) (2026-11-29 22:56 JST),
+  below; before it, `58d4484d6`, the merge of
+  [#895](https://github.com/matsumotory/ngx_mruby/pull/895) (22:17 JST),
   below; before it, `c6fe55812`, the merge of
   [#894](https://github.com/matsumotory/ngx_mruby/pull/894) (2026-11-29 20:47 JST),
   which brought `master` at `f0db89962` into `next`, below; before it, `ef4dab2d7`, the merge of
@@ -145,7 +147,7 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
-  request is [#896](https://github.com/matsumotory/ngx_mruby/pull/896) (`next`),
+  request is [#897](https://github.com/matsumotory/ngx_mruby/pull/897) (`next`),
   below. `v2.x` mirrors `master`.
   The latest pre-release is 3.0.0-alpha.3: the tag `v3.0.0-alpha.3` is
   on `6c8e05ba6`, the merge of the body filter fix from the advisory's
@@ -787,14 +789,20 @@
   with the run of `site.yml` after its release. It records the decision of 2026-11-29 on 2.7.16 and
   3.0.0-alpha.4 in "Decisions". It was merged on 2026-11-29 at 22:17 JST
   as `58d4484d6`.
-- [#896](https://github.com/matsumotory/ngx_mruby/pull/896) (`next`, writes this entry): the build cells
+- [#896](https://github.com/matsumotory/ngx_mruby/pull/896) (`next`): the build cells
   (one make job since 2023, "THREAD has to be 1 to get through CI" in
   `5ffc104a7`), the soak and the perf jobs of `test.yml` build with four
   make jobs, and the OpenSSL builds of the workflow, three in the cell
   with `--with-openssl-src`, leave out OpenSSL's own test programs. That
   cell took 1231 to 1437 s in the runs of #890 and #894, beside 393 to
-  777 s of the other cells; with the change it took 493 s, and the run
-  12 minutes 35 seconds.
+  777 s of the other cells; in the two runs of #896 it took 493 and 809 s,
+  beside 470 to 740 s of the other cells, and the first run 12 minutes 35
+  seconds in all. It was merged on 2026-11-29 at 22:56 JST as `f13bd94af`.
+- [#897](https://github.com/matsumotory/ngx_mruby/pull/897) (`next`, writes this entry): the build of
+  the site stops when the search index has no file or an empty one, on the
+  3.x pages and in the copy of the 2.x pages under `/v2/`. One local build
+  of 2026-11-29 had an empty `wasm.unknown.pagefind` there; Pagefind
+  reported no error, and the cause is not known.
 - 2.7.15 (`master`, the fix merged from the advisory's private fork as
   `93b0fcfde`, "Merge commit from fork", on 2026-11-28 at 16:32 JST): an
   `mruby_output_body_filter(_code)` no longer runs a second time on the
