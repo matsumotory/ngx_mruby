@@ -1499,15 +1499,18 @@ there a block reachable only from those arrays is not reported either.
 
 `NGX_DEBUG_PALLOC` and `NGX_DEBUG_MALLOC` are macros of nginx. Without
 `NGX_DEBUG_PALLOC`, a pool of nginx gets a block with one `malloc` and puts
-small allocations next to each other in it. An access that runs past one of
-them stays in the block, so ASan reports nothing. With the macro,
-`ngx_palloc()` and `ngx_pnalloc()` call `malloc` for each allocation, so
-ASan reports an access that runs past its end. `ngx_pfree()` then frees
-small allocations as well, so ASan also reports an access after that. With
-`NGX_DEBUG_MALLOC`, the slab allocator fills the memory of a shared zone
-with 0xA5 when it sets the zone up, and each chunk when it is freed. ASan
-does not watch what is allocated or freed inside a shared zone; a read of a
-freed chunk returns the 0xA5 bytes, which a test can see. Both macros go to
+small allocations next to each other in it. An access that runs from one of
+them into the next stays in the block, so ASan does not report it. With the
+macro, `ngx_palloc()` and `ngx_pnalloc()` call `malloc` for each allocation,
+so ASan reports an access that runs past its end. `ngx_pfree()` then frees
+small allocations as well, so ASan also reports an access after that.
+`ngx_pnalloc()`, which is for bytes at any address, then returns the aligned
+memory of `malloc`, so UBSan does not report code that uses such memory as a
+struct or as integers; no other cell runs UBSan. With `NGX_DEBUG_MALLOC`,
+the slab allocator fills the memory of a shared zone with 0xA5 when it sets
+the zone up, and each chunk when it is freed. ASan does not watch what is
+allocated or freed inside a shared zone; a read of a freed chunk returns the
+0xA5 bytes, which a test that looks at the value can see. Both macros go to
 nginx only, which also compiles ngx_mruby. No other cell sets them, so the
 cell under valgrind runs the pools as a build without the macros does.
 
