@@ -2,7 +2,8 @@
 
 Status: designed on 2026-11-30 for part (a) of step 7 of
 [the plan](v3-plan.md#6-order-of-work), which may start since the safety net of
-step 2 is merged. Implemented in the pull request that adds this file.
+step 2 is merged. Implemented in
+[#898](https://github.com/matsumotory/ngx_mruby/pull/898), which adds this file.
 
 ## 1. What it is for
 
@@ -44,7 +45,7 @@ http {
 - Syntax: `mruby_shared_dict NAME SIZE [evict];`, context `http`. The directive
   may appear several times, with different names.
 - Refused while nginx reads the configuration, with a message that names the
-  zone: an empty name, a size that `ngx_parse_size` does not read, a size
+  zone where it has a name: an empty name, a size that `ngx_parse_size` does not read, a size
   below 8 pages (`8 * ngx_pagesize`, as nginx's own zones), a second directive
   with the same name, a name that another module has bound (the message of
   `ngx_shared_memory_add`), another third parameter.
@@ -78,13 +79,18 @@ name raises `KeyError`. `Nginx::SharedDict.new` is not defined.
   raises `RangeError`; both leave the entry as it was. An Integer and a Float
   give a Float.
 - `ttl` is a number of seconds, an Integer or a Float above 0, at least 1 ms
-  after it is rounded down to milliseconds; otherwise `ArgumentError`. `nil`
+  after it is rounded down to milliseconds, and at most half of the largest
+  `ngx_int_t` in milliseconds (the times are compared by the sign of their
+  difference); otherwise `ArgumentError`. `nil`
   means that the entry does not expire. The time is nginx's cached monotonic
   time (`ngx_current_msec`), which the workers of a machine share.
 - The time to live is positional, since mruby builds a Hash for the keyword
   arguments of a method written in C (`hash_new_from_regs` in
   `mruby/src/vm.c`), and `incr` runs on every request of the agent proxy.
-  `create:` is used less often.
+  `create:` is used less often. `mrb_get_args` makes a Hash for `:` in its
+  format also when the caller gave no keyword argument, so `incr` uses that
+  format only for a call with one.
+- A `limit` of `keys` below 0 raises `ArgumentError`, and 0 gives no key.
 - A zone without room raises `Nginx::SharedDict::FullError` (a `RuntimeError`)
   from `set` and `incr`. The entry that was there before stays. With `evict`
   it is raised only when the new entry does not fit after the bounded removals
@@ -104,7 +110,7 @@ name raises `KeyError`. `Nginx::SharedDict.new` is not defined.
   (`shpool->mutex`). `shpool->log_nomem` is 0: a full zone is reported by the
   exception.
 - An entry is one slab allocation: the node of a red-black tree ordered by
-  the hash of the key and then by the key itself (so that keys chosen from
+  the hash of the key (`ngx_murmur_hash2`) and then by the key itself (so that keys chosen from
   outside with one hash cannot make the tree a list), the node of a second
   tree ordered by the time at which it expires (entries with a time to live
   only), a queue link in the order of use, the type, the lengths, the key and
@@ -115,7 +121,9 @@ name raises `KeyError`. `Nginx::SharedDict.new` is not defined.
 - Expired entries are removed as they are met, and each `set` and `incr`
   removes up to 2 more of the oldest expired ones. When an allocation fails,
   up to 30 entries are removed and the allocation is tried after each: expired
-  ones first, and with `evict` the least recently used ones after them.
+  ones first, and with `evict` the least recently used ones after them. An
+  entry that is larger than the zone removes none, and the entry that `set`
+  replaces is not removed to make room for its new value.
 - The order of use is updated by `get`, `set` and `incr`.
 
 ### Rules for the code
@@ -127,16 +135,17 @@ name raises `KeyError`. `Nginx::SharedDict.new` is not defined.
 - `get` copies a String value of up to 512 bytes to the C stack under the
   lock. For a longer one it leaves the lock, makes the mruby String with that
   capacity, locks and looks up again, and repeats when the value has grown.
-- `keys` walks the tree in batches: it visits at most 256 entries and copies
-  matching keys to a buffer of the worker under the lock, releases the lock,
+- `keys` walks the tree in batches: it visits at most 256 entries, fewer when
+  the buffer is full, and copies matching keys to a buffer of the worker
+  (128 KB, room for at least one key of any length) under the lock, releases the lock,
   makes the Strings, and goes on after the last (hash, key) it visited. The
   walk of a large zone therefore does not stop the other workers; it does
   take the time of its own worker, and the documentation says so. The result
   is not a snapshot.
 - GC: the arena is restored in the loops; Strings are reachable from the
   Array before the next allocation.
-- The methods check `shm_zone->shm.addr`/`shm_zone->data` for "not yet
-  initialized", not the execution context.
+- The methods check whether nginx has initialized the zone (the pointer that
+  the `init` callback of the zone sets), not the execution context.
 
 ## 6. Tests
 
@@ -146,16 +155,21 @@ name raises `KeyError`. `Nginx::SharedDict.new` is not defined.
   batch, keys with NUL and non-ASCII bytes, one value that grows and shrinks,
   use in each phase (log handler and filters among them), and that the
   exceptions leave the zone usable (an operation after each).
-- Several workers: a mode of `test/t/cases/_workers.rb` with four workers; N
-  requests that call `incr` at the same time end at N, with keys that one
-  worker wrote read by the others; a reload keeps the entries; a reload with
-  another size starts empty.
+- Several workers: the mode `shared_dict` of `test/t/cases/_workers.rb` with
+  four workers; N requests that call `incr` many times each, at the same time,
+  end at the sum, with keys that one worker wrote read by the others; a reload
+  keeps the entries; a reload with another size starts empty; `evict` changes
+  at a reload. With one `incr` for each request the case passed without the
+  mutex as well, so each request makes 201.
 - `nginx -t` refuses each configuration of section 3.
 - A soak scenario (`shared_dict`): `incr` and `set` with a short ttl over a
-  set of keys that changes, whose `size` stays bounded from window to window.
-- Perf scenarios (`dict_get`, `dict_incr`, and the base they are compared
-  with); the target is at most 0.1 H for one operation, 1,186 instructions per
-  request (section 8 of the plan).
+  set of keys that changes, whose `size` stays below a limit in every
+  response.
+- Perf scenarios: `dict_base` (no dictionary), `dict_lookup`
+  (`Nginx::SharedDict[name]`), `dict_get` and `dict_incr` (the lookup and one
+  operation). The target is at most 0.1 H for one operation, 1,186 instructions
+  per request (section 8 of the plan); the results are in "Shared dictionary
+  scenarios in the comparison" of [the test docs](../test/README.md).
 
 ## 7. Documentation
 
