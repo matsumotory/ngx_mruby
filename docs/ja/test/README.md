@@ -520,7 +520,7 @@ possibly lostのブロックは、スタックとともに出力されますが�
 
 ```console
 $ sudo sysctl -w vm.mmap_rnd_bits=28     # ASan and the kernel's high-entropy ASLR do not mix
-$ export NGINX_EXTRA_CC_OPT="-fsanitize=address,undefined -fno-omit-frame-pointer"
+$ export NGINX_EXTRA_CC_OPT="-fsanitize=address,undefined -fno-omit-frame-pointer -DNGX_DEBUG_PALLOC -DNGX_DEBUG_MALLOC"
 $ export NGINX_EXTRA_LD_OPT="-fsanitize=address,undefined"
 $ export NGX_MRUBY_CFLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
 $ export NGX_MRUBY_LDFLAGS="-fsanitize=address,undefined"
@@ -540,7 +540,7 @@ $ docker run --rm ubuntu:22.04 cat /proc/sys/vm/mmap_rnd_bits
 28以下なら、何もしなくて構いません。28より大きければ、そのカーネルが動くところ(コンテナのランタイムのLinuxのVM)で28に設定します。CIのsanitizerのセルも、ビルドの前に`sudo sysctl -w vm.mmap_rnd_bits=28`を実行します。これより大きいと、ASanのシャドウメモリの配置が失敗するからです。
 
 ```console
-$ docker run --rm --init -v "$PWD":/work -w /work ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y build-essential rake ruby bison git gperf wget ca-certificates curl zlib1g-dev libpcre3-dev libssl-dev python3-pip >/dev/null && export NGINX_EXTRA_CC_OPT="-fsanitize=address,undefined -fno-omit-frame-pointer" NGINX_EXTRA_LD_OPT="-fsanitize=address,undefined" NGX_MRUBY_CFLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" NGX_MRUBY_LDFLAGS="-fsanitize=address,undefined" ASAN_OPTIONS=detect_leaks=1 LSAN_OPTIONS=suppressions=$PWD/test/lsan.supp UBSAN_OPTIONS=print_stacktrace=1:suppressions=$PWD/test/ubsan.supp && NGINX_RUNNER=exec sh test.sh && ! grep -HnE "ERROR: (AddressSanitizer|LeakSanitizer)|runtime error:|SUMMARY: (AddressSanitizer|UndefinedBehaviorSanitizer)" $(find build/nginx/logs $(ls -d build/nginx/second_instance 2>/dev/null) -type f -name "*.log")'
+$ docker run --rm --init -v "$PWD":/work -w /work ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y build-essential rake ruby bison git gperf wget ca-certificates curl zlib1g-dev libpcre3-dev libssl-dev python3-pip >/dev/null && export NGINX_EXTRA_CC_OPT="-fsanitize=address,undefined -fno-omit-frame-pointer -DNGX_DEBUG_PALLOC -DNGX_DEBUG_MALLOC" NGINX_EXTRA_LD_OPT="-fsanitize=address,undefined" NGX_MRUBY_CFLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" NGX_MRUBY_LDFLAGS="-fsanitize=address,undefined" ASAN_OPTIONS=detect_leaks=1 LSAN_OPTIONS=suppressions=$PWD/test/lsan.supp UBSAN_OPTIONS=print_stacktrace=1:suppressions=$PWD/test/ubsan.supp && NGINX_RUNNER=exec sh test.sh && ! grep -HnE "ERROR: (AddressSanitizer|LeakSanitizer)|runtime error:|SUMMARY: (AddressSanitizer|UndefinedBehaviorSanitizer)" $(find build/nginx/logs $(ls -d build/nginx/second_instance 2>/dev/null) -type f -name "*.log")'
 ```
 
 このコマンドは、`test.sh`が通り、`grep`がレポートを1行も見つけなかったときに0で終わります。コンテナのコンパイラは、sanitizerのセルと同じく、Ubuntu 22.04のgcc 11です。
@@ -557,6 +557,8 @@ Linuxのコマンドの最後の行は、CIのそのセルにあるステップ�
 `test.sh`がケースのファイルより前で止まったときは、`build/nginx/second_instance/`がありません。そのときステップは、ほかのファイルを読み、このディレクトリが無いことを出力します。このステップは、`*.log.bak`のファイルを読みません。`test.sh`は、前の実行のログを、同じディレクトリのこれらのファイルに残します。テストのnginxが`error.log`を開く前に出したレポートは、次の段落にあるように、端末に出ます。CIでは、`script`のステップの出力に出ます。
 
 `NGINX_EXTRA_CC_OPT`と`NGINX_EXTRA_LD_OPT`は、nginxの`--with-cc-opt`と`--with-ld-opt`の後ろに足されます。`NGX_MRUBY_CFLAGS`と`NGX_MRUBY_LDFLAGS`は、mrubyのビルドに渡ります。sanitizerとvalgrindを一緒に使わないでください。nginxは、設定を読み込んだ後に、stderrを`error.log`へ送ります。そのため、nginxが設定をパースする間に動くコードのレポートは、`error.log`でなく端末に出ます。そのようなコードは、ディレクティブのハンドラ、スクリプトのコンパイル、`mruby_init_code`です。両方を読んでください。`test/ubsan.supp`には、nginx自身から出るレポートが、それぞれの理由とともに挙げてあります。その中には、nginxのHTTP/2のモジュールとQUICのコード(`src/http/v2/`、`src/event/quic/`)の`alignment`のレポートもあります。nginxが`NGX_HAVE_NONALIGNED`を定義するx86では、このコードは、フレームとパケットの16ビットと32ビットの数を、どのオフセットでも1回のloadかstoreで読み書きします。`test/t/cases/http2_http3.rb`のHTTP/2とHTTP/3のリクエストが、このコードを通ります。arm64では、nginxはこれらの数を1バイトずつコピーします。そのため、Apple SiliconのMacのコンテナで手元で流しても、CIのx86-64のセルで出る`alignment`のレポートは出ません。`test/lsan.supp`には、LeakSanitizerについて同じものが挙げてあります。nginxは、`cycle->connections`と、`ngx_event_process_init`で確保する2つのイベントの配列を解放しません。終了時にLeakSanitizerがこれらをレポートするかどうかは、これらの外にまだこれらを指すものがあるかどうかで決まります。そのため、抑制が無いと、nginx自身が確保したメモリのために実行が失敗することがあります。CIが使うgcc 11のランタイムでは、抑制したブロックはほかのものを隠しません。LLVMのランタイムとgcc 12以降は、抑制したブロックをルートとしても扱います。そのため、これらのランタイムでは、これらの配列からしかたどれないブロックまで、レポートされなくなります。
+
+`NGX_DEBUG_PALLOC`と`NGX_DEBUG_MALLOC`は、nginxのマクロです。`NGX_DEBUG_PALLOC`が無いと、nginxのプールは、1回の`malloc`でブロックを確保し、小さい領域をそのブロックの中に隣り合わせに割り当てます。割り当てた領域の終わりを越えて読み書きしても、アクセスはブロックの中に収まるので、ASanは何もレポートしません。このマクロを付けると、`ngx_palloc()`と`ngx_pnalloc()`は、割り当てのたびに`malloc`を呼びます。そのため、ASanは、割り当てた領域の終わりを越えるアクセスをレポートします。`ngx_pfree()`も小さい領域を解放するようになるので、ASanは、解放した後のアクセスもレポートします。`NGX_DEBUG_MALLOC`を付けると、スラブアロケータは、共有メモリのゾーンを初期化するときにゾーンのメモリを0xA5で埋め、チャンクを解放するときにそのチャンクを0xA5で埋めます。ASanは、共有メモリのゾーンの中の割り当てと解放を監視しません。その代わり、解放したチャンクを読むと0xA5のバイトが返り、テストの結果が変わります。2つのマクロを渡すのは、nginxのビルドだけです。ngx_mrubyも、nginxのビルドの中でコンパイルされます。ほかのセルは、この2つのマクロを付けません。そのため、valgrindの下で動かすセルのプールは、マクロ無しでビルドしたnginxと同じように動きます。
 
 ## nginx自身のテストスイートnginx-tests
 

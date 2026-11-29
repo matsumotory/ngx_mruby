@@ -436,7 +436,11 @@ jobs:
             # of some runner kernels; 28 bits is what ASan expects.
             sudo sysctl -w vm.mmap_rnd_bits=28
             # nginx compiles ngx_mruby; build_config.rb passes NGX_MRUBY_* to mruby.
-            export NGINX_EXTRA_CC_OPT="-fsanitize=${SANITIZER} -fno-omit-frame-pointer"
+            # With NGX_DEBUG_PALLOC, every allocation from an nginx pool is a
+            # malloc of its own, so that ASan sees an access that runs past
+            # it; with NGX_DEBUG_MALLOC, the slab allocator fills the memory
+            # of a shared zone with 0xA5 when it is freed.
+            export NGINX_EXTRA_CC_OPT="-fsanitize=${SANITIZER} -fno-omit-frame-pointer -DNGX_DEBUG_PALLOC -DNGX_DEBUG_MALLOC"
             export NGINX_EXTRA_LD_OPT="-fsanitize=${SANITIZER}"
             export NGX_MRUBY_CFLAGS="-fsanitize=${SANITIZER} -fno-omit-frame-pointer"
             export NGX_MRUBY_LDFLAGS="-fsanitize=${SANITIZER}"
