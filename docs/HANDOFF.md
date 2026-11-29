@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-11-28 (18:33 JST)
+## State as of 2026-11-29 (14:30 JST)
 
 - Heads: `master` is `2ff1ea053`, the merge of
   [#887](https://github.com/matsumotory/ngx_mruby/pull/887) (2026-11-28 18:20 JST),
@@ -59,8 +59,10 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `0aadf3f40`, the merge of
-  [#886](https://github.com/matsumotory/ngx_mruby/pull/886) (2026-11-28 17:40 JST),
+  all below. `next` is `d51072294`, the merge of
+  [#888](https://github.com/matsumotory/ngx_mruby/pull/888) (2026-11-28 19:08 JST),
+  below; before it, `0aadf3f40`, the merge of
+  [#886](https://github.com/matsumotory/ngx_mruby/pull/886) (17:40 JST),
   below; before it, `b50be3fb8`, the merge of
   [#885](https://github.com/matsumotory/ngx_mruby/pull/885) (17:28 JST),
   below; before it, `e098a48e0`, the merge of
@@ -129,7 +131,7 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
-  request is [#888](https://github.com/matsumotory/ngx_mruby/pull/888) (`next`),
+  request is [#889](https://github.com/matsumotory/ngx_mruby/pull/889) (`next`),
   below. `v2.x` mirrors `master`.
   The latest pre-release is 3.0.0-alpha.3: the tag `v3.0.0-alpha.3` is
   on `6c8e05ba6`, the merge of the body filter fix from the advisory's
@@ -820,7 +822,7 @@
   [run 46130007844](https://github.com/matsumotory/ngx_mruby/actions/runs/46130007844)
   of `nginx-tests.yml` on `next` at `0aadf3f40`; both passed, and the run
   of `nginx-tests.yml` took 9 minutes 30 seconds.
-- [#888](https://github.com/matsumotory/ngx_mruby/pull/888) (`next`, writes this entry): the comment at the top of
+- [#888](https://github.com/matsumotory/ngx_mruby/pull/888) (`next`): the comment at the top of
   `.github/workflows/nginx-tests.yml`, "nginx-tests in CI" and the list of
   the other workflows in `docs/test/README.md` and
   `docs/ja/test/README.md`, and the entry of #602 under "Build and test
@@ -831,7 +833,17 @@
   (#880); that entry and the list of the other workflows in both test
   READMEs say that `examples` and `zizmor` run on pull requests and on
   "Run workflow", not on pushes; and the row of #882 here drops "writes
-  this entry".
+  this entry". It was merged on 2026-11-28 at 19:08 JST as `d51072294`.
+- [#889](https://github.com/matsumotory/ngx_mruby/pull/889) (`next`, writes this entry): `examples/start`
+  gets a log handler, `log.rb`, that assigns the id of a request, the
+  model and the upstream to nginx variables, and a `log_format` that
+  writes them in the access log line of `/v1/responses` (the order of
+  #770). The walkthrough (`examples/start/README.md` and
+  `docs/ja/start/README.md`) reads that line for a relayed and for a
+  rejected request, and the first item of "What 3.0.0-alpha.3 gives you
+  now" on the home pages links to it. With the same files, 2.7.15 leaves
+  the three values empty. The entry of #672 in `docs/releases/v3.0.0.md`
+  and `.ja.md` says what changed.
 - The check before the 2.7.10 tag, recorded here because it needed no
   pull request ("Before the tag" in `docs/releases/README.md`): the
   release notes `v2.7.10.md` and `.ja.md` list under "Fixes" #827, #829
