@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-11-30 (19:40 JST)
+## State as of 2026-11-30 (20:36 JST)
 
 - Heads: `master` is `6d6d2d265`, the merge of
   [#900](https://github.com/matsumotory/ngx_mruby/pull/900) (2026-11-30 13:28 JST),
@@ -67,8 +67,10 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `c64514fa1`, the merge of
-  [#901](https://github.com/matsumotory/ngx_mruby/pull/901) (2026-11-30 14:48 JST),
+  all below. `next` is `efe5338c2`, the merge of
+  [#899](https://github.com/matsumotory/ngx_mruby/pull/899) (2026-11-30 20:34 JST),
+  below; before it, `c64514fa1`, the merge of
+  [#901](https://github.com/matsumotory/ngx_mruby/pull/901) (14:48 JST),
   below; before it, `96d2dc9a9`, the merge of
   [#898](https://github.com/matsumotory/ngx_mruby/pull/898) (12:24 JST),
   below; before it, `602038de0`, the merge of
@@ -155,7 +157,7 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
-  request is [#899](https://github.com/matsumotory/ngx_mruby/pull/899) (`next`),
+  request is [#902](https://github.com/matsumotory/ngx_mruby/pull/902) (`next`),
   below. `v2.x` mirrors `master`.
   The latest pre-release is 3.0.0-alpha.4: the tag `v3.0.0-alpha.4` is
   on `96d2dc9a9`, the merge of #898, and
@@ -853,7 +855,15 @@
   Under CPU load, the old form left empty files in 8 of 960 indexes, the
   new form in none of 960; on the 3.x pages both write the same 139 files.
   It was merged on 2026-11-30 at 07:04 JST as `602038de0`.
-- [#899](https://github.com/matsumotory/ngx_mruby/pull/899) (`next`, writes this entry): the hook on
+- [#902](https://github.com/matsumotory/ngx_mruby/pull/902) (`next`, writes this entry): the
+  three should fix items of
+  [the last re-review of #899](https://github.com/matsumotory/ngx_mruby/pull/899#issuecomment-7277203454):
+  the first-byte case also fails when the deadline of a reused connection
+  ends late, `_workers.rb` sends SIGKILL to the other children of a master
+  only when the master did not end by itself, and section 6 of
+  `docs/proposals/upstream-peer-hook.md` says where a late end shows and
+  where it does not. It changes tests and documents only.
+- [#899](https://github.com/matsumotory/ngx_mruby/pull/899) (`next`): the hook on
   the upstream peers and the first-byte deadline, part (c) of step 7 of the
   plan. `mruby_upstream_first_byte_timeout TIME;`, designed in
   [upstream-peer-hook.md](proposals/upstream-peer-hook.md) and implemented in
@@ -871,10 +881,9 @@
   without the ring of the next step, the rows of the ledger and of the site
   proposal that still planned what `next` has, a case of
   `log_before_access_log.rb` with `mruby_variable` and the request store, and
-  the ports of the suite up to 18299. Its review of `f6ac89b30` is answered in
-  the commits after it. The re-review of `98313014e` closed must fix 2; must fix
-  1 (the bound of a test, which failed under valgrind in CI) is answered after
-  it, and its re-review is open.
+  the ports of the suite up to 18299. Its two must fix items are closed (the
+  second one by [the last re-review](https://github.com/matsumotory/ngx_mruby/pull/899#issuecomment-7277203454)).
+  It was merged on 2026-11-30 at 20:34 JST as `efe5338c2`.
 - [#898](https://github.com/matsumotory/ngx_mruby/pull/898) (`next`): the shared
   dictionary, part (a) of step 7 of the plan. `mruby_shared_dict NAME SIZE
   [evict];` and `Nginx::SharedDict`, designed in
@@ -2191,6 +2200,7 @@ Taken up and still open: none.
 | Make an mruby body filter run once on a proxied response that goes out in one write after an earlier handler's `Nginx.rputs` (should fix 4 of [the review of #786](https://github.com/matsumotory/ngx_mruby/pull/786#issuecomment-6768923430)). | `next` (a behavior change, not for 2.x) | Done: the fix of 2.7.15 (`93b0fcfde`, on `next` with the merge of `master`) runs the filter once, and its two tests (`body filter leftover chain prepend`, in `test/t/cases/body_filter_leftover_chain.rb` on port 18145) check the one-write case. The entry is the first one under "Behavior changes" of `docs/releases/v3.0.0.md` and `.ja.md` |
 | Local checks first (the decision of 2026-11-12 under "Decisions") on `master`: the same change to AGENTS.md ("Design principles", "Branches and pull requests", "Review and merge", "Build and test"), `.github/PULL_REQUEST_TEMPLATE.md` and `docs/test/README.md` of `master` | `master` | Done: [#807](https://github.com/matsumotory/ngx_mruby/pull/807), merged on 2026-11-14 as `7a72306bb`; its fixes reach `next` in [#808](https://github.com/matsumotory/ngx_mruby/pull/808) |
 | Candidates to add to the release procedure (`docs/releases/README.md`, "Before the tag" and "Security fixes"), seen in the 2.7.7 release: the pull requests of the fixes in the advisories' private forks did not check the release notes they changed as 3.x pages (the check of "The 2.x pages of the site" in `docs/test/README.md` on `master`), so two lines of `v2.7.7.ja.md` failed `check-japanese-lines.mjs` first in #810; the step that starts `site.yml` on `next` after the release was missed until 03:27 JST, so the home page named 2.7.6 until then; the check before the tag was not a public pull request (as for 2.7.6, it is recorded in this file); the "patched versions" of an advisory draft are set before it is published; the commit messages of the fixes in a private fork name neither the advisory id nor the details of the defect; and the whole build matrix runs on the public `master` before the tag | `master` (the procedure of 2.x releases), then `next` by the merge | Done: [#812](https://github.com/matsumotory/ngx_mruby/pull/812) and [#814](https://github.com/matsumotory/ngx_mruby/pull/814) on `master`, merged on 2026-11-15; `next` takes them in the merge of `master` through `976015c48`, without the local run on the oldest nginx, which `next` does not need (the state above) |
+| `mruby_upstream_keepalive` (`src/http/ngx_http_mruby_upstream.h`) puts functions of its own in the place of the peer's `get`, `free`, `set_session` and `save_session`, but not of `notify`, which nginx calls at the header of a response where the `upstream {}` block also has `sticky learn ... header` or `least_time ... inflight` (recent versions of nginx): the request gets no response, because the worker process ends. And `set_session` and `save_session` are replaced under `NGX_HTTP_SSL`, not under the condition under which nginx declares them (`NGX_SSL || NGX_COMPAT`): a module that was configured with `--with-compat` and without SSL, in an nginx with SSL, gets no response from an `https` upstream of such a block | `master` (2.7.17), then `next` with the merge of `master` | Ready to start: an ordinary fix in a pull request to `master` (decided on 2026-11-30) |
 | `Nginx::Async::HTTP.sub_request`: the `status` of the response is 0 for a subrequest that ends before a response header, such as at `proxy_read_timeout`, although the reference promises the HTTP status of the subrequest. The post handler in `src/http/ngx_http_mruby_async.c` (`ngx_mrb_async_http_sub_request_done`) reads `sr->headers_out.status` and not its argument `rc`. It is the same without the first-byte deadline (found in [the review of #899](https://github.com/matsumotory/ngx_mruby/pull/899#issuecomment-7271577203)) | `next` | Ready to start |
 | An mruby body filter on a subrequest of SSI (`<!--# include virtual=... -->`): the case that the row named, an include with only a body filter and no `Nginx.rputs` (a note of [the review of #786](https://github.com/matsumotory/ngx_mruby/pull/786#issuecomment-6768923430)), was fixed by the fix of the advisory [GHSA-79vp-37cx-547v](https://github.com/matsumotory/ngx_mruby/security/advisories/GHSA-79vp-37cx-547v), published with 2.7.6. Another case remained on `master`: an include after the first one, with a body filter and a body written with `Nginx.rputs` or `Nginx.echo`, waited until `send_timeout`. [#827](https://github.com/matsumotory/ngx_mruby/pull/827) fixed it for 2.7.10, and [#828](https://github.com/matsumotory/ngx_mruby/pull/828) brings the fix to `next` | `master`, then `next` by the merge | Done |
 
