@@ -344,11 +344,11 @@ def run_first_byte(nginx)
         path = "/block/keepalive_#{name}"
         first = first_byte_request(port, "#{path}/fast?id=#{name}1")[1]['X-Connection']
         started = now
-        status, = first_byte_request(port, "#{path}/silent?id=#{name}2")
+        status, = first_byte_request(port, "#{path}/silent?log=keepalive_#{name}")
         seconds = now - started
         third = first_byte_request(port, "#{path}/fast?id=#{name}3")[1]['X-Connection']
         fourth = first_byte_request(port, "#{path}/fast?id=#{name}4")[1]['X-Connection']
-        given_up = a.request("id=#{name}2")
+        given_up = a.request("log=keepalive_#{name}")
         { "keepalive_#{name}" => "status=#{status} reused=#{given_up[:connection].to_s == first} " \
                                  "new=#{third != first} reused_again=#{third == fourth}",
           "keepalive_#{name}_seconds" => format('%.2f', seconds) }
@@ -379,7 +379,8 @@ def run_first_byte(nginx)
     lines = lines.grep(/mruby_upstream_first_byte_timeout|upstream timed out/)
     out "log_#{key}", lines.map { |l| l[/\[(\w+)\]/, 1] + l[/\*\d+( .*?), client: /, 1].to_s }.join('; ')
   end
-  %w[silent http server nested if variable variable_off variable_block variable_miss variable_hit tls full two].each(&log)
+  %w[silent http server nested if variable variable_off variable_block variable_miss variable_hit tls full two
+     keepalive_default keepalive_explicit keepalive_local keepalive_mruby].each(&log)
 
   # a client that goes away while nginx waits: nginx gives the attempt up at
   # once, and nothing is left when the time of the deadline has passed
