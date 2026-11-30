@@ -60,17 +60,23 @@ location /v1/ {
   more from the end in which nginx first sees that the body is sent. The
   deadline after the body is then between one and two times TIME. Before nginx
   starts to send the request, and for a request without a body or with one that
-  nginx had read whole by then, the deadline is TIME as otherwise.
+  nginx had read whole by then, the deadline is TIME as otherwise. A server
+  that stops reading the body, also when the client has sent all of it, or
+  that keeps the HTTP/2 window of a gRPC request closed, is given up by
+  `proxy_send_timeout` (`grpc_send_timeout`), which nginx counts only while it
+  waits for the server to take more (section 8).
 - It works for all modules that use nginx's upstream: `proxy_pass`,
   `fastcgi_pass`, `uwsgi_pass`, `scgi_pass`, `memcached_pass`, `grpc_pass`.
-- It works for an `upstream {}` block and for an address written in the
-  directive (`proxy_pass http://127.0.0.1:8080;`). It does not work for an
-  address that nginx takes from a variable or resolves at request time, because
-  nginx makes that peer without a function that a module can wrap. A variable
-  whose value names an `upstream {}` block, or the address and port of another
-  directive, has the deadline: nginx then uses that upstream. A main request
-  without the deadline for this reason logs a line at `warn` that says so, at
-  its end. An `upstream {}` block with `server NAME resolve;` and `resolver`
+- It works for an `upstream {}` block and for an address written in one of
+  these directives (`proxy_pass http://127.0.0.1:8080;`). It does not work for
+  an address that nginx takes from a variable or resolves at request time,
+  because nginx makes that peer without a function that a module can wrap. A
+  variable whose value names an `upstream {}` block, or the address and port of
+  another directive, has the deadline: nginx then uses that upstream. A main
+  request without the deadline for this reason logs a line at `warn` that says
+  so, at its end, if the location in which it ends has a time. After an
+  `error_page`, that may be another location than the one of the attempt
+  (section 8). An `upstream {}` block with `server NAME resolve;` and `resolver`
   has the deadline.
 
 ## 4. The hook
@@ -91,9 +97,10 @@ location /v1/ {
   functions `get`, `free`, `notify`, `set_session` and `save_session` of the
   original in a struct in the request's pool, and sets its own, which call the
   original ones with the original `data`, in the same way as
-  `ngx_http_upstream_keepalive_module.c` does (`notify` only where the original
-  has one). The struct holds a pointer to the request and to its
-  `ngx_http_upstream_t`, and an `ngx_event_t` for the timer.
+  `ngx_http_upstream_keepalive_module.c` does (`notify`, `set_session` and
+  `save_session` only where the original has one). The struct holds a pointer
+  to the request and to its `ngx_http_upstream_t`, and an `ngx_event_t` for the
+  timer.
 - `get`: calls the original, and starts the timer when it returns `NGX_OK` or
   `NGX_DONE` (a connection from the keepalive cache). Nothing else.
 - `free`: deletes the timer when it is set, then calls the original. It runs at
@@ -141,8 +148,18 @@ The versions that the build matrix builds, 1.30.6 and 1.31.8, read side by side
 nginx 1.26.3 does not call `notify` in HTTP upstreams, and has `header_time`.
 
 The static and the dynamic module: the functions used are exported by nginx
-(`ngx_http_upstream_init_round_robin_peer`). A dynamic module that was built
-with other flags than nginx is refused by nginx's signature check.
+(`ngx_http_upstream_init_round_robin_peer`). nginx's signature check refuses a
+dynamic module whose structures differ from its own. With `--with-compat` in
+both, the structures have the fields of the options that the signature then no
+longer compares, so an nginx with `--with-http_ssl_module` loads a module that
+was configured without it, and its peers have `set_session` and `save_session`.
+The two are therefore compiled under the condition under which nginx declares
+them (`NGX_SSL || NGX_COMPAT`), not under `NGX_HTTP_SSL`, and are replaced only
+where the peer has them: an nginx without `--with-http_ssl_module` leaves them
+NULL. The suite has no case for this. It builds nginx and the module in one
+configuration, and the case would configure and compile a second nginx and a
+second module in each run. It was checked by hand with both versions; the pull
+request has the commands and the answers.
 
 ## 6. Tests
 
@@ -167,7 +184,8 @@ without one 3.5 seconds, and nginx's own timeouts 30 seconds.
 6. A slow server and a backup in an `upstream {}` block, with
    `proxy_next_upstream timeout`: 200 from the second, `$upstream_status`
    `504, 200`, `$upstream_addr` in that order. With `max_fails=1`, the slow one
-   is then not asked.
+   is then not asked. Two servers that do not answer: `504, 504`, after between
+   two and three times the deadline.
 7. A POST: 504 and one attempt without `non_idempotent`; the body replayed and
    200 with it.
 8. The same request in a location without the directive, in the same
@@ -176,13 +194,16 @@ without one 3.5 seconds, and nginx's own timeouts 30 seconds.
    location and an `if` are inherited.
 10. `keepalive` (explicit, with `local` and the default one) and
     `mruby_upstream_keepalive`: a connection is reused after a request whose
-    header came in time, the deadline applies to a reused connection, and a
-    connection that was given up is not reused. A TLS session is reused, and
+    header came in time, the deadline applies to a reused connection (504
+    within three times the deadline), and a connection that was given up is not
+    reused. A TLS session is reused, and
     the algorithms (`least_conn` with a zone, `hash`, `ip_hash`, `random`,
     `sticky cookie`) have the deadline. `sticky learn ... header` gets the
     header through `notify`.
 11. An address from a variable: no deadline, 200 after the wait, and the `warn`
-    line; a variable that names an `upstream {}` block: 504.
+    line; with `proxy_cache`, one line for the request that fills the cache and
+    none for the one that is answered from it; a variable that names an
+    `upstream {}` block: 504.
 12. `proxy_request_buffering off` with a client that sends the body for longer
     than the deadline: 200, and 504 between one and two times the deadline
     after the body when no answer comes.
@@ -246,6 +267,24 @@ and `docs/HANDOFF.md`.
   response in the place of one event for a response that outlasts the deadline.
 - A phase handler that registers the deadline: the upstream of a request does
   not exist before the content handler runs.
+- Giving up a server that does not take a request body that nginx passes on as
+  the client sends it, by not starting the time again when
+  `u->request_body_blocked` is set at its end. The flag says what nginx waits
+  for at that moment; the client may have been what was slow for nearly all of
+  the time, and the server would be given up for it. To know that the server
+  took nothing for a whole time, the hook would have to keep how much was sent
+  at the last end. nginx measures that wait already: it sets the timer of
+  `proxy_send_timeout` when a write is blocked or the socket is not ready, and
+  removes it while it waits for the client (`ngx_http_upstream_send_request`,
+  the same in both versions).
+- Deciding about the warning by the location that made the upstream. The log
+  phase has the location in which the request ended. Neither the request nor
+  `ngx_http_upstream_t` keeps an earlier one: `u->conf` points into the
+  configuration of the module that made the upstream, from which nothing leads
+  to the configuration of ngx_mruby in the same location. A handler of an
+  earlier phase that keeps the location would run for every request of a
+  configuration with the directive, and a table of the values that `u->conf`
+  can have would need to know where each module keeps its upstream settings.
 - Dropping the warning for an address that nginx resolves at request time, or
   refusing such a configuration: whether a `proxy_pass` with a variable names
   an `upstream {}` block is known only when the request runs.
