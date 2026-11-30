@@ -30,10 +30,13 @@
 #   mock              options of test/soak/mock_llm.rb, which the drivers
 #                     start with --port __SOAK_MOCK_PORT__ for the scenario
 #                     (no mock when nil)
+#   held              true when the mock answers no request of the scenario and
+#                     holds each until nginx closes the connection (--silent);
+#                     the response comes from another server
 #   allowed_log       regular expressions for error.log lines that do not
 #                     fail the scenario although they match a failing pattern
 Scenario = Struct.new(:name, :path, :headers, :body, :response_headers, :mode, :method, :request_body,
-                      :conf, :mock, :allowed_log, keyword_init: true)
+                      :conf, :mock, :held, :allowed_log, keyword_init: true)
 
 require_relative 'mock_llm'
 
@@ -70,6 +73,11 @@ end
 UPSTREAM_RESET_LOG = [
   %r{\[error\] .* recv\(\) failed \(104: Connection reset by peer\) while (reading upstream|sending to client), .* upstream: "http://127\.0\.0\.1:\d+/v1/messages"},
   %r{\[error\] .* upstream prematurely closed connection while reading upstream, .* upstream: "http://127\.0\.0\.1:\d+/v1/messages"}
+].freeze
+
+# The line of an attempt that mruby_upstream_first_byte_timeout gave up.
+UPSTREAM_GIVEN_UP_LOG = [
+  %r{\[error\] .* upstream timed out \(110: Connection timed out\) while reading response header from upstream, .* upstream: "http://127\.0\.0\.1:\d+/v1/messages"}
 ].freeze
 
 SCENARIOS = [
@@ -155,7 +163,29 @@ SCENARIOS = [
   Scenario.new(name: 'agent_responses_stream', conf: 'nginx.agent.conf', mock: %w[--events 50],
                method: 'POST', path: '/v1/responses/route', headers: AGENT_JSON,
                request_body: AGENT_RESPONSES_STREAM_2K,
-               body: agent_stream(AGENT_RESPONSES_STREAM_2K, 50, api: :responses), response_headers: AGENT_SSE)
+               body: agent_stream(AGENT_RESPONSES_STREAM_2K, 50, api: :responses), response_headers: AGENT_SSE),
+
+  # First-byte deadline scenarios (test/soak/nginx.first_byte.conf).
+  # peer_hook_*: proxy_plain_2k and proxy_stream_plain_50 in a configuration
+  # whose other locations have the directive. first_byte_*: the same with a
+  # deadline that does not end. agent_first_byte is a soak scenario only: each
+  # request has an attempt that is given up, and a response that takes longer
+  # than the deadline.
+  Scenario.new(name: 'peer_hook_2k', conf: 'nginx.first_byte.conf', mock: [],
+               method: 'POST', path: '/v1/plain', headers: AGENT_JSON, request_body: AGENT_BODY_2K,
+               body: agent_message(AGENT_BODY_2K)),
+  Scenario.new(name: 'peer_hook_stream_50', conf: 'nginx.first_byte.conf', mock: %w[--events 50],
+               method: 'POST', path: '/v1/plain', headers: AGENT_JSON, request_body: AGENT_STREAM_2K,
+               body: agent_stream(AGENT_STREAM_2K, 50), response_headers: AGENT_SSE),
+  Scenario.new(name: 'first_byte_2k', conf: 'nginx.first_byte.conf', mock: [],
+               method: 'POST', path: '/v1/first_byte', headers: AGENT_JSON, request_body: AGENT_BODY_2K,
+               body: agent_message(AGENT_BODY_2K)),
+  Scenario.new(name: 'first_byte_stream_50', conf: 'nginx.first_byte.conf', mock: %w[--events 50],
+               method: 'POST', path: '/v1/first_byte', headers: AGENT_JSON, request_body: AGENT_STREAM_2K,
+               body: agent_stream(AGENT_STREAM_2K, 50), response_headers: AGENT_SSE),
+  Scenario.new(name: 'agent_first_byte', conf: 'nginx.first_byte.conf', mock: %w[--silent],
+               method: 'POST', path: '/given_up', headers: AGENT_JSON, request_body: AGENT_BODY_2K,
+               body: 'first byte ' * 140, held: true, allowed_log: UPSTREAM_GIVEN_UP_LOG)
 ].each do |s|
   s.mode ||= :keepalive
   s.method ||= 'GET'

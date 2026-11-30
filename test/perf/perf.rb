@@ -89,7 +89,8 @@ FAIL_PERCENT = env_float('PERF_FAIL_PERCENT', 5.0)
 # (see docs/test/README.md); PERF_SCENARIOS names them.
 DEFAULT_SCENARIOS = %w[hello headers var filter sleep sub_request file dict_base dict_lookup dict_get dict_incr
                        proxy_plain_2k proxy_plain_64k proxy_stream_plain_50 responses_stream_plain_50 auth
-                       route_json_2k ruby_call_1 ruby_call_10 stream_sleep].freeze
+                       route_json_2k ruby_call_1 ruby_call_10 peer_hook_2k peer_hook_stream_50 first_byte_2k
+                       first_byte_stream_50 stream_sleep].freeze
 
 # The GC: the inclusive cost of the calls into the two entry points of
 # mruby's collector, made from outside the collector. See parse_profile.

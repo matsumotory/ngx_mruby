@@ -53,6 +53,9 @@ expect "stream template is a shared measurement input" \
 expect "shared dictionary template is a shared measurement input" \
     "code=false tests=true docs=false site=false examples=false workflows=false soak=true perf=true build=standard" \
     test/soak/nginx.dict.conf
+expect "first-byte deadline template is a shared measurement input" \
+    "code=false tests=true docs=false site=false examples=false workflows=false soak=true perf=true build=standard" \
+    test/soak/nginx.first_byte.conf
 expect "soak scenarios" \
     "code=false tests=true docs=false site=false examples=false workflows=false soak=true perf=true build=standard" \
     test/soak/scenarios.rb
