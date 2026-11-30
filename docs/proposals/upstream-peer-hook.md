@@ -174,12 +174,15 @@ nginx that loads it.
 `test/t/cases/_workers.rb` runs an nginx with a master process and one worker
 (`test/conf/workers/first_byte.conf`, the ports of the other modes), and
 `test/t/cases/_first_byte.rb` the upstream servers, on free ports, that answer
-late, in parts or never. The deadlines are 1 and 3 seconds, the waits that end
-without one 3.5 seconds, and nginx's own timeouts 30 seconds. The lower bounds
-of the seconds say that a time does not end early. The upper bound, 20 seconds,
-tells a 504 of the deadline from a 504 of nginx's own timeouts and nothing else,
-so that a slow machine does not reach it: that a request had no deadline shows
-in its 200, and which one it had in the log.
+late, in parts or never. The deadlines that end are 1 and 3 seconds, two that do
+not end are 20 seconds, the waits that end without a deadline 3.5 seconds, and
+nginx's own timeouts 30 seconds. The lower bounds of the seconds say that a time
+does not end early. The upper bound, 20 seconds, tells a 504 of the deadline from
+a 504 of nginx's own timeouts and nothing else, so that a slow machine does not
+reach it: that a request had no deadline shows in its 200, and which configured
+deadline it had in the log. That a deadline does not end late shows only for two
+attempts and for a reused connection, whose locations have a
+`proxy_read_timeout` just above the deadline.
 
 1. An upstream that sends no header for longer than the deadline: 504, and the
    two lines of the log.
@@ -206,8 +209,9 @@ in its 200, and which one it had in the log.
    location and an `if` are inherited, as the log has them.
 10. `keepalive` (explicit, with `local` and the default one) and
     `mruby_upstream_keepalive`: a connection is reused after a request whose
-    header came in time, the deadline applies to a reused connection, and a
-    connection that was given up is not reused. A TLS session is reused, and
+    header came in time, the deadline applies to a reused connection, as the log
+    has it before the `proxy_read_timeout` of 4.5 seconds of that location, and
+    a connection that was given up is not reused. A TLS session is reused, and
     the algorithms (`least_conn` with a zone, `hash`, `ip_hash`, `random`,
     `sticky cookie`) have the deadline. `sticky learn ... header` gets the
     header through `notify`.
@@ -216,8 +220,8 @@ in its 200, and which one it had in the log.
     none for the one that is answered from it; a variable that names an
     `upstream {}` block: 504.
 12. `proxy_request_buffering off` with a client that sends the body for longer
-    than the deadline: 200, and 504 between one and two times the deadline
-    after the body when no answer comes.
+    than the deadline: 200, and 504 not before one deadline after the body when
+    no answer comes.
 13. `fastcgi_pass`, `uwsgi_pass`, `scgi_pass`, `memcached_pass`, `grpc_pass`
     and `proxy_http_version 2`, each with a server that never answers: 504. The
     server never speaks HTTP/2, so these are the wait after nginx's preface.

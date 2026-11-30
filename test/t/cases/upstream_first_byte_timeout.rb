@@ -12,10 +12,14 @@
 # The lower bounds of the seconds say that a time does not end early. The upper
 # bound tells a 504 of the deadline from a 504 of nginx's own timeouts, and
 # nothing else: that a request had no deadline shows in its 200, and which
-# deadline it had in the log. So it is far above the waits. All requests run at
-# the same time in one worker, and under valgrind, beside 33 busy loops on 11
-# CPUs, a wait of 1 second ended after up to 4.4 seconds, two after up to 4.9 and
-# one of 3.5 after up to 7.1 (2026-11-30).
+# configured deadline it had in the log. That a deadline does not end late shows
+# only where the location has a proxy_read_timeout just above it, which would
+# end first: for each of two attempts, and for a reused connection.
+#
+# The upper bound is far above the waits, because all requests run at the same
+# time in one worker: under valgrind, beside 33 busy loops on 11 CPUs, a wait of
+# 1 second ended after up to 4.4 seconds, two after up to 4.9 and one of 3.5
+# after up to 7.1 (2026-11-30).
 
 t = SimpleTest.new "ngx_mruby test: first-byte deadline of an upstream"
 
@@ -146,6 +150,7 @@ end
 t.assert('first-byte deadline', 'a connection of each keepalive is reused, with the deadline, and not after it was given up') do
   %w[default explicit local mruby].each do |name|
     first_byte_check(t, "keepalive_#{name}", 'status=504 reused=true new=true reused_again=true', 2.9)
+    t.assert_true first_byte("log_keepalive_#{name}").to_s.start_with?("#{NO_HEADER_3S} "), first_byte("log_keepalive_#{name}")
   end
 end
 
@@ -167,7 +172,7 @@ end
 
 t.assert('first-byte deadline', 'a request body that nginx passes on as the client sends it') do
   first_byte_check(t, 'unbuffered', "200 200 A|A #{'x' * 35}", 3.3)
-  # between one and two times the deadline after the body
+  # not before one deadline after the body
   first_byte_given_up(t, 'unbuffered_silent', '504 A', 2.3)
   after = first_byte('unbuffered_silent_after_body').to_f
   t.assert_true after >= 0.9, "#{after} s after the body"

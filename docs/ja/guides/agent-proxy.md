@@ -97,7 +97,7 @@ route: 現在：<wbr>accessハンドラが<wbr>ボディの<wbr>`model`で<wbr>�
 budget: ステップ7bと7e：<wbr>キーの<wbr>トークンと<wbr>金額の<wbr>予算を<wbr>共有辞書に<wbr>置く。<wbr>`body_json`が<wbr>Cで<wbr>`model`を<wbr>読む
 upstream: 現在：<wbr>`proxy_pass`が、<wbr>選んだ<wbr>upstreamへ、<wbr>プロバイダの<wbr>認証情報で<wbr>リクエストを<wbr>中継する
 overloaded: 現在：<wbr>upstreamの<wbr>529は、<wbr>ボディとともに<wbr>クライアントに<wbr>届く
-fallback: ステップ7e：<wbr>参照実装の<wbr>プロキシが<wbr>プロバイダごとに<wbr>Hostと<wbr>SNIを<wbr>設定し、<wbr>`error_page 529 = @name`で<wbr>529に<wbr>なった<wbr>リクエストを<wbr>別の<wbr>プロバイダへ<wbr>送る
+fallback: ステップ7e：<wbr>参照実装が<wbr>プロバイダごとに<wbr>Hostと<wbr>SNIを<wbr>設定し、<wbr>529の<wbr>ときは<wbr>`error_page 529 = @name`で<wbr>別の<wbr>プロバイダへ<wbr>送る
 ```
 
 ## v3.0の<wbr>ストリームの<wbr>レスポンス
