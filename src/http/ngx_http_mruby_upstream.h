@@ -56,7 +56,7 @@ typedef struct {
   ngx_event_free_peer_pt original_free_peer;
   ngx_event_notify_peer_pt original_notify;
 
-#if (NGX_HTTP_SSL)
+#if (NGX_SSL || NGX_COMPAT)
   ngx_event_set_peer_session_pt original_set_session;
   ngx_event_save_peer_session_pt original_save_session;
 #endif
@@ -83,7 +83,7 @@ static void __ngx_http_upstream_keepalive_dummy_handler(ngx_event_t *ev);
 static void __ngx_http_upstream_keepalive_close_handler(ngx_event_t *ev);
 static void __ngx_http_upstream_keepalive_close(ngx_connection_t *c);
 
-#if (NGX_HTTP_SSL)
+#if (NGX_SSL || NGX_COMPAT)
 static ngx_int_t __ngx_http_upstream_keepalive_set_session(ngx_peer_connection_t *pc, void *data);
 static void __ngx_http_upstream_keepalive_save_session(ngx_peer_connection_t *pc, void *data);
 #endif
@@ -189,17 +189,26 @@ static ngx_int_t __ngx_http_upstream_init_keepalive_peer(ngx_http_request_t *r, 
   r->upstream->peer.get = __ngx_http_upstream_get_keepalive_peer;
   r->upstream->peer.free = __ngx_http_upstream_free_keepalive_peer;
 
-  /* a peer that has no notify keeps NULL */
+  /* a function that the peer does not have stays NULL, here and below */
   if (r->upstream->peer.notify) {
     kp->original_notify = r->upstream->peer.notify;
     r->upstream->peer.notify = __ngx_http_upstream_notify_keepalive_peer;
   }
 
-#if (NGX_HTTP_SSL)
-  kp->original_set_session = r->upstream->peer.set_session;
-  kp->original_save_session = r->upstream->peer.save_session;
-  r->upstream->peer.set_session = __ngx_http_upstream_keepalive_set_session;
-  r->upstream->peer.save_session = __ngx_http_upstream_keepalive_save_session;
+  /*
+   * The condition under which ngx_event_connect.h declares the two fields.
+   * NGX_HTTP_SSL is not the same: with --with-compat, an nginx that has SSL
+   * also loads a module that was configured without it.
+   */
+#if (NGX_SSL || NGX_COMPAT)
+  if (r->upstream->peer.set_session) {
+    kp->original_set_session = r->upstream->peer.set_session;
+    r->upstream->peer.set_session = __ngx_http_upstream_keepalive_set_session;
+  }
+  if (r->upstream->peer.save_session) {
+    kp->original_save_session = r->upstream->peer.save_session;
+    r->upstream->peer.save_session = __ngx_http_upstream_keepalive_save_session;
+  }
 #endif
 
   return NGX_OK;
@@ -409,7 +418,7 @@ static void __ngx_http_upstream_keepalive_close(ngx_connection_t *c)
   ngx_close_connection(c);
 }
 
-#if (NGX_HTTP_SSL)
+#if (NGX_SSL || NGX_COMPAT)
 
 static ngx_int_t __ngx_http_upstream_keepalive_set_session(ngx_peer_connection_t *pc, void *data)
 {
