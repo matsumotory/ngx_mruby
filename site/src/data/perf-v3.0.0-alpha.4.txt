@@ -1,0 +1,61 @@
+# The comparison of 3.0.0-alpha.4 with 2.7.16 for the home pages: the report
+# of sh test/perf/compare.sh, run as "Before a tag" in AGENTS.md describes,
+# with the newest 2.x release as the base and the newest pre-release of 3.0
+# as the head, copied unchanged from the body of the pull request that
+# recorded it. The home pages read the table below (V3Now.astro; the file
+# is named by HOME_PERF_REPORT in scripts/lib/perf-report.mjs), and
+# check-home.mjs compares the page with it. The base that was built is
+# f0db89962: v2.7.16 differs from it in two lines of release notes only, so
+# the inputs of the measured binary are the same. The rows dict_* have no
+# numbers, because the base does not know mruby_shared_dict; the report ends
+# with the message of nginx for each of them, which is left out here.
+#
+# source: https://github.com/matsumotory/ngx_mruby/pull/901
+# measured: 2026-11
+# base: v2.7.16 6d6d2d265
+# head: v3.0.0-alpha.4 96d2dc9a9
+# where: ubuntu:22.04 under Docker on an arm64 Mac (aarch64 container)
+perf: N=20000 WARMUP=2000; Ir per request of nginx; WARN from 3.0%, FAIL from 5.0% on the number in the column judged: w/o GC/const (Ir/req minus the GC and the constant lookups that missed the cache), or w/o GC (minus the GC only) where the head clears the constant cache more often, or clears it and misses more lookups (const_clears, const_misses)
+perf: units: stream_sleep = completed TCP session; other rows = HTTP request
+perf: gems: 8 in both builds, 0 at different commits, 15 only in base, 0 only in head
+perf: mruby: base 3.3.0, head 4.1.0; accepted differences (accepted.txt): none apply
+
+scenario                   base Ir/req  head Ir/req   change  base w/o GC  head w/o GC  change w/o GC  base w/o GC/const  head w/o GC/const  change w/o GC/const     GC share        judged                         result
+hello                            12076        11154   -7.63%        11403        10446         -8.39%              11027              10446               -5.27%    5.6%/6.3%  w/o GC/const                             ok
+headers                          36732        29948  -18.47%        34761        24691        -28.97%              34011              24691              -27.40%   5.4%/17.6%  w/o GC/const                             ok
+var                              21600        20208   -6.45%        20105        17149        -14.70%              19332              17149              -11.29%   6.9%/15.1%  w/o GC/const                             ok
+filter                           14299        14592   +2.05%        13411        12794         -4.60%              13037              12794               -1.86%   6.2%/12.3%  w/o GC/const                             ok
+sleep                            15821        15321   -3.16%        15073        14093         -6.50%              13353              14093               +5.54%    4.7%/8.0%  w/o GC/const                           FAIL
+sub_request                      49123        43521  -11.41%        47956        41843        -12.75%              46038              41843               -9.11%    2.4%/3.9%  w/o GC/const                             ok
+file                             14348        14167   -1.26%        13460        12363         -8.15%              12710              12363               -2.73%   6.2%/12.7%  w/o GC/const                             ok
+dict_base                            -            -        -            -            -              -                  -                  -                    -            -             -  n/a (base: unknown directive)
+dict_lookup                          -            -        -            -            -              -                  -                  -                    -            -             -  n/a (base: unknown directive)
+dict_get                             -            -        -            -            -              -                  -                  -                    -            -             -  n/a (base: unknown directive)
+dict_incr                            -            -        -            -            -              -                  -                  -                    -            -             -  n/a (base: unknown directive)
+proxy_plain_2k                   22117        21816   -1.36%        22117        21816         -1.36%              22117              21816               -1.36%    0.0%/0.0%  w/o GC/const                             ok
+proxy_plain_64k                  22426        22133   -1.30%        22426        22133         -1.30%              22426              22133               -1.30%    0.0%/0.0%  w/o GC/const                             ok
+proxy_stream_plain_50            54504        54100   -0.74%        54504        54100         -0.74%              54504              54100               -0.74%    0.0%/0.0%  w/o GC/const                             ok
+responses_stream_plain_50        55745        55389   -0.64%        55745        55389         -0.64%              55745              55389               -0.64%    0.0%/0.0%  w/o GC/const                             ok
+auth                             49350        48136   -2.46%        47186        41824        -11.36%              44351              41824               -5.70%   4.4%/13.1%  w/o GC/const                             ok
+route_json_2k                   110289       106978   -3.00%       107153        98315         -8.25%             104851              98315               -6.23%    2.8%/8.1%  w/o GC/const                             ok
+ruby_call_1                      11418        10917   -4.39%        10737        10176         -5.23%              10737              10176               -5.23%    6.0%/6.8%  w/o GC/const                             ok
+ruby_call_10                     42733        41451   -3.00%        36352        34092         -6.22%              36352              34092               -6.22%  14.9%/17.8%  w/o GC/const                             ok
+stream_sleep                     12874        12236   -4.96%        12106        11292         -6.72%              10700              11292               +5.53%    6.0%/7.7%  w/o GC/const                           FAIL
+
+perf: calls per request (not checked): ruby_calls = ngx_mrb_start_fiber/ngx_stream_mrb_start_fiber; non_buffered_calls = ngx_http_upstream_process_non_buffered_request; const_misses = mrb_vm_const_get; const_clears = mrb_const_cache_clear/mrb_const_set/mrb_const_remove/mrb_define_const_id/mrb_define_const/mrb_include_module/mrb_prepend_module
+perf:   hello: ruby_calls 1.00/1.00, non_buffered_calls 0.00/0.00, const_misses 1.00/0.00, const_clears 0.00/0.00 (const_misses -1.00 per request: -376 Ir, -3.41% of base w/o GC/const, not judged; fewer constant lookups of head miss the constant cache of mruby) [const lookups 376/0 Ir; not subtracted: mrb_str_new 1166/0 Ir]
+perf:   headers: ruby_calls 1.00/1.00, non_buffered_calls 0.00/0.00, const_misses 2.00/0.00, const_clears 0.00/0.00 (const_misses -2.00 per request: -750 Ir, -2.21% of base w/o GC/const, not judged; fewer constant lookups of head miss the constant cache of mruby) [const lookups 750/0 Ir; not subtracted: mrb_const_get 24502/0 Ir; not subtracted: mrb_str_new'2 2324/0 Ir]
+perf:   var: ruby_calls 1.00/1.00, non_buffered_calls 0.00/0.00, const_misses 2.00/0.00, const_clears 0.00/0.00 (const_misses -2.00 per request: -773 Ir, -4.00% of base w/o GC/const, not judged; fewer constant lookups of head miss the constant cache of mruby) [const lookups 773/0 Ir; not subtracted: mrb_const_get 10747/0 Ir; not subtracted: mrb_vm_exec'2 2585/0 Ir]
+perf:   filter: ruby_calls 1.00/1.00, non_buffered_calls 0.00/0.00, const_misses 1.00/0.00, const_clears 0.00/0.00 (const_misses -1.00 per request: -374 Ir, -2.87% of base w/o GC/const, not judged; fewer constant lookups of head miss the constant cache of mruby) [const lookups 374/0 Ir; not subtracted: mrb_const_get 3019/0 Ir]
+perf:   sleep: ruby_calls 1.00/1.00, non_buffered_calls 0.00/0.00, const_misses 4.00/0.00, const_clears 0.00/0.00 (const_misses -4.00 per request: -1720 Ir, -12.88% of base w/o GC/const, not judged; fewer constant lookups of head miss the constant cache of mruby) [const lookups 1720/0 Ir; not subtracted: mrb_const_get 2917/0 Ir; not subtracted: mrb_str_new 2417/0 Ir; not subtracted: mrb_vm_exec'2 430/0 Ir]
+perf:   sub_request: ruby_calls 1.00/1.00, non_buffered_calls 0.00/0.00, const_misses 6.00/0.00, const_clears 0.00/0.00 (const_misses -6.00 per request: -1918 Ir, -4.17% of base w/o GC/const, not judged; fewer constant lookups of head miss the constant cache of mruby) [const lookups 1918/0 Ir; not subtracted: mrb_const_get 13181/0 Ir; not subtracted: mrb_vm_exec'2 8104/0 Ir]
+perf:   file: ruby_calls 1.00/1.00, non_buffered_calls 0.00/0.00, const_misses 2.00/0.00, const_clears 0.00/0.00 (const_misses -2.00 per request: -750 Ir, -5.90% of base w/o GC/const, not judged; fewer constant lookups of head miss the constant cache of mruby) [const lookups 750/0 Ir; not subtracted: mrb_const_get 3353/0 Ir; not subtracted: mrb_str_new 1535/0 Ir]
+perf:   proxy_plain_2k: ruby_calls 0.00/0.00, non_buffered_calls 2.00/2.00, const_misses 0.00/0.00, const_clears 0.00/0.00
+perf:   proxy_plain_64k: ruby_calls 0.00/0.00, non_buffered_calls 2.00/2.00, const_misses 0.00/0.00, const_clears 0.00/0.00
+perf:   proxy_stream_plain_50: ruby_calls 0.00/0.00, non_buffered_calls 4.98/4.95, const_misses 0.00/0.00, const_clears 0.00/0.00 (non_buffered_calls -0.04 per request: about -36 Ir, -0.07% of base w/o GC/const)
+perf:   responses_stream_plain_50: ruby_calls 0.00/0.00, non_buffered_calls 6.00/6.00, const_misses 0.00/0.00, const_clears 0.00/0.00
+perf:   auth: ruby_calls 1.00/1.00, non_buffered_calls 2.00/2.00, const_misses 5.00/0.00, const_clears 0.00/0.00 (const_misses -5.00 per request: -2835 Ir, -6.39% of base w/o GC/const, not judged; fewer constant lookups of head miss the constant cache of mruby) [const lookups 2835/0 Ir; not subtracted: mrb_const_get 22495/0 Ir; not subtracted: mrb_const_get'2 37996/0 Ir]
+perf:   route_json_2k: ruby_calls 1.00/1.00, non_buffered_calls 2.00/2.00, const_misses 5.00/0.00, const_clears 0.00/0.00 (const_misses -5.00 per request: -2302 Ir, -2.20% of base w/o GC/const, not judged; fewer constant lookups of head miss the constant cache of mruby) [const lookups 2302/0 Ir; not subtracted: mrb_const_get 82441/0 Ir; not subtracted: mrb_const_get'2 159291/0 Ir; not subtracted: mrb_vm_exec'2 77982/0 Ir]
+perf:   ruby_call_1: ruby_calls 1.00/1.00, non_buffered_calls 0.00/0.00, const_misses 0.00/0.00, const_clears 0.00/0.00
+perf:   ruby_call_10: ruby_calls 10.00/10.00, non_buffered_calls 0.00/0.00, const_misses 0.00/0.00, const_clears 0.00/0.00
+perf:   stream_sleep: ruby_calls 1.00/1.00, non_buffered_calls 0.00/0.00, const_misses 4.00/0.00, const_clears 0.00/0.00 (const_misses -4.00 per request: -1406 Ir, -13.14% of base w/o GC/const, not judged; fewer constant lookups of head miss the constant cache of mruby) [const lookups 1406/0 Ir; not subtracted: mrb_const_get 4098/0 Ir; not subtracted: mrb_const_get'2 641/0 Ir; not subtracted: mrb_vm_exec'2 430/0 Ir]
