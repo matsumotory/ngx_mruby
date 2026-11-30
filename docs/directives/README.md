@@ -166,6 +166,7 @@ From v3 on, to see them, run `nginx -t -e stderr`, read the startup log after `n
 * [mruby_output_body_filter, mruby_output_body_filter_code, mruby_output_header_filter and mruby_output_header_filter_code](#mruby_output_body_filter-mruby_output_body_filter_code-mruby_output_header_filter-and-mruby_output_header_filter_code)
 * [mruby_enable_read_request_body](#mruby_enable_read_request_body)
 * [mruby_upstream_keepalive](#mruby_upstream_keepalive)
+* [mruby_upstream_first_byte_timeout](#mruby_upstream_first_byte_timeout)
 * [mruby_output_filter and mruby_output_filter_code (removed)](#mruby_output_filter-and-mruby_output_filter_code-removed)
 
 ## mruby_init and mruby_init_code
@@ -676,6 +677,47 @@ Activates the cache for connections to upstream servers.
 It's same as ngx_http_upstream_module's [keepalive](http://nginx.org/en/docs/http/ngx_http_upstream_module.html#keepalive).
 
 TODO: describe the difference between keepalive and mruby_upstream_keepalive.
+
+## mruby_upstream_first_byte_timeout
+
+```
+Syntax:  mruby_upstream_first_byte_timeout TIME;
+Default: mruby_upstream_first_byte_timeout 0;
+Context: http, server, location
+Phase:   -
+```
+
+Since 3.0.0. Bounds the time in which an upstream server has to send the header of its response. `0` sets no bound. A block without the directive takes the value of the block around it. The directive runs no Ruby.
+
+nginx has one timeout for an upstream that sends nothing, `proxy_read_timeout`, and it counts between two reads, for the header and the body alike. A location that relays the streams of a model API needs it longer than the longest pause of a stream, so that a server that accepts the request and never answers holds it for as long. With the directive, that server is given up after `TIME`, and a response that has begun has all of `proxy_read_timeout` for each pause.
+
+```nginx
+upstream model_api {
+    server 192.0.2.10:8080;
+    server 192.0.2.11:8080;
+}
+
+server {
+    listen 8080;
+
+    location /v1/ {
+        mruby_upstream_first_byte_timeout 20s;
+        proxy_read_timeout 600s;
+        proxy_next_upstream error timeout non_idempotent;
+        proxy_buffering off;
+        proxy_pass http://model_api;
+    }
+}
+```
+
+- The time starts when nginx has chosen the server, so the connection, the TLS handshake and the sending of the request are in it. It ends when nginx has read the whole header of the response; a 103 (Early Hints) does not end it. Each attempt has the whole time: with two servers that do not answer, the client waits for twice `TIME`.
+- When it ends, nginx does what it does when `proxy_read_timeout` ends. The server counts as failed (`max_fails`). With `proxy_next_upstream timeout`, nginx sends the request to the next server, a POST only with `non_idempotent`: the first server may have begun to work on it. Otherwise the client gets 504. nginx logs `upstream timed out` at the level `error`, and before it a line with the name of the directive and the time at the level `info`.
+- nginx's own timeouts stay, and the first one that ends counts.
+- It works for `proxy_pass`, `fastcgi_pass`, `uwsgi_pass`, `scgi_pass`, `memcached_pass` and `grpc_pass`, to an `upstream {}` block or to an address that is written in one of them (`proxy_pass http://192.0.2.10:8080;`).
+- It does not work for an address that nginx takes from a variable (`proxy_pass http://$address;`), except when the value names an `upstream {}` block, or the address and port of another directive such as `proxy_pass`. nginx makes the peer of such an address without a function that a module can wrap. A request without the deadline for this reason logs a line at the level `warn` at its end (a subrequest only with `log_subrequest on`). The location in which the request ends decides whether the line is logged: when an `error_page`, or another internal redirect, has taken the request from the location with the address to one that sends it to no upstream, the line is logged if that last location has a time, whether the first one has a time or not.
+- With `proxy_request_buffering off`, and always with `grpc_pass`, nginx passes the request body on as the client sends it, and the client may be what is slow. While nginx has begun to send such a request and has not sent the whole body, the time starts again each time it ends. After that it runs once more, so the server has between one and two times `TIME` to answer after the body. A server that stops reading such a body is not given up by the directive, also when the client has sent all of it, but by `proxy_send_timeout` (with `grpc_pass`, `grpc_send_timeout`). nginx counts that timeout only while it waits for the server to take more of the request, so a value as short as `TIME` limits neither a slow client nor the pauses of a stream. A request whose body nginx has read whole before it chooses the server, and the connection and the TLS handshake of every request, have `TIME` as otherwise.
+
+A configuration without the directive runs no code for it. In one with it, a proxied request of about 21,400 instructions runs about 260 more with a deadline, and about 50 more in a location without one (measured on 2026-11-30; see [the test documentation](../test/README.md#first-byte-deadline-scenarios-in-the-comparison)).
 
 ## mruby_output_filter and mruby_output_filter_code (removed)
 

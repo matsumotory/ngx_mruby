@@ -11,6 +11,7 @@
 #include "ngx_http_mruby_gc_roots.h"
 #include "ngx_http_mruby_init.h"
 #include "ngx_http_mruby_request.h"
+#include "ngx_http_mruby_upstream_peer.h"
 #include "ngx_http_mruby_var.h"
 
 #include "../common/ngx_mruby_log.h"
@@ -183,6 +184,11 @@ static ngx_command_t ngx_http_mruby_commands[] = {
     {ngx_string("mruby_enable_read_request_body"), NGX_HTTP_LOC_CONF | NGX_HTTP_SRV_CONF | NGX_CONF_FLAG,
      ngx_conf_set_flag_slot, NGX_HTTP_LOC_CONF_OFFSET, offsetof(ngx_http_mruby_loc_conf_t, enable_read_request_body),
      NULL},
+
+    {ngx_string("mruby_upstream_first_byte_timeout"),
+     NGX_HTTP_MAIN_CONF | NGX_HTTP_SRV_CONF | NGX_HTTP_LOC_CONF | NGX_CONF_TAKE1,
+     ngx_http_mruby_upstream_first_byte_timeout, NGX_HTTP_LOC_CONF_OFFSET,
+     offsetof(ngx_http_mruby_loc_conf_t, upstream_first_byte_timeout), NULL},
 
 #if defined(NDK) && NDK
     {ngx_string("mruby_set"),
@@ -432,6 +438,7 @@ static void *ngx_http_mruby_create_loc_conf(ngx_conf_t *cf)
   conf->cached = NGX_CONF_UNSET;
   conf->add_handler = NGX_CONF_UNSET;
   conf->enable_read_request_body = NGX_CONF_UNSET;
+  conf->upstream_first_byte_timeout = NGX_CONF_UNSET_MSEC;
 
   cln->handler = ngx_http_mruby_loc_conf_cleanup;
   cln->data = conf;
@@ -471,6 +478,7 @@ static char *ngx_http_mruby_merge_loc_conf(ngx_conf_t *cf, void *parent, void *c
   ngx_conf_merge_value(conf->cached, prev->cached, 0);
   ngx_conf_merge_value(conf->add_handler, prev->add_handler, 0);
   ngx_conf_merge_value(conf->enable_read_request_body, prev->enable_read_request_body, 0);
+  ngx_conf_merge_msec_value(conf->upstream_first_byte_timeout, prev->upstream_first_byte_timeout, 0);
 
   return NGX_CONF_OK;
 }
@@ -512,6 +520,10 @@ static ngx_int_t ngx_http_mruby_init(ngx_conf_t *cf)
   }
 
   if (ngx_http_mruby_handler_init(cmcf, mmcf) != NGX_OK) {
+    return NGX_ERROR;
+  }
+
+  if (ngx_http_mruby_upstream_peer_hook(cf) != NGX_OK) {
     return NGX_ERROR;
   }
 

@@ -73,7 +73,7 @@ can live in files of its own:
 
 - `test/conf/conf.d/<name>.conf`: a fragment included at the end of the
   `http {}` block. It holds its own `server {}` on a port of its own (18080
-  to 18199; 18116 is taken by the second nginx that
+  to 18299, of which every number up to 18199 is taken; 18116 by the second nginx that
   `test/t/cases/_second_instance.rb` starts, and 18180, 18181 and 18185 by
   the nginx of `test/t/cases/_workers.rb`). Fragments for `stream {}` go
   to `test/conf/conf.d/stream/` (ports 12345 to 12399; 12357 and 12385 to
@@ -99,6 +99,7 @@ can live in files of its own:
   `_second_instance.rb`, `_workers.rb` and `_udp_wait_session.rb` are CRuby scripts that the prelude helpers and the
   cases run with `ruby`, and `_wait_for_listen.rb` is the CRuby script that
   test.sh runs to wait for nginx (see "Waiting for nginx to listen" below).
+  `_first_byte.rb` is the mode `first_byte` of `_workers.rb`, which loads it.
   `_h3_client.py` is the Python script that `HttpVersions` of
   `test/t/client.rb` runs to send a request over HTTP/3 (see "HTTP/2 and
   HTTP/3" below).
@@ -992,7 +993,7 @@ with 11 CPUs:
 ### Ports
 
 The ports of the suite are the numbers from 12345 to 12399 and from 18080
-to 18199: the `listen` directives of `test/conf/`, the addresses of
+to 18299: the `listen` directives of `test/conf/`, the addresses of
 `add_listener`, the second nginx of `test/t/cases/_second_instance.rb`
 (18116, 12357, and 12385 to 12388), the nginx of `test/t/cases/config_hooks.rb` (18158), the
 `nginx -t` of `test/t/cases/stream_duplicate_hooks.rb` (12398), the
@@ -1006,12 +1007,13 @@ mock LLM upstream of `test/t/cases/_agent_proxy_client.rb` (12372 and
 same number is that of its HTTP/1.1 and HTTP/2; see "HTTP/2 and HTTP/3"
 below), and the
 ports that the tests, the hook scripts and the expected outputs of
-`test/html/` name. `TEST_SH_PORT_OFFSET` (an integer, default 0) moves all
+`test/html/` name. The upstream servers of `test/t/cases/_first_byte.rb` listen
+on ports that the system chooses, above these ranges. `TEST_SH_PORT_OFFSET` (an integer, default 0) moves all
 of them by the same amount, so that two checkouts can run `test.sh` at the
 same time on one machine, each with its own offset:
 
 ```console
-$ TEST_SH_PORT_OFFSET=1000 sh test.sh    # 13345 to 13399 and 19080 to 19199
+$ TEST_SH_PORT_OFFSET=1000 sh test.sh    # 13345 to 13399 and 19080 to 19299
 ```
 
 Before it installs the configuration, `test.sh` runs
@@ -1053,7 +1055,7 @@ The rule is textual, so a new test keeps to it:
   alike, so the case still checks that `Filter#output` converts an Integer
   with `to_s` into five bytes.
 - The offset must keep every port between 10000 and 65535, so that every
-  number stays five digits long (an offset from -2345 to 47336); `_stage.rb`
+  number stays five digits long (an offset from -2345 to 47236); `_stage.rb`
   fails otherwise. It must also keep the ports apart from those of other
   runs: the soak test (12360 to 12362, `SOAK_PORT_BASE`), the performance
   comparison (12370 to 12372, `PERF_PORT_BASE`) and nginx-tests (8000 to
@@ -1062,13 +1064,13 @@ The rule is textual, so a new test keeps to it:
 
 Two runs need two checkouts as well as two offsets: one build directory
 holds one test nginx, its logs and its copy of the suite. The two offsets
-must keep the ranges of the two runs apart. The range from 18080 to 18199
-has 120 numbers, so the offsets differ by 120 or more. The range from 12345
-to 12399 of one run lands on the range from 18080 to 18199 of the other
-when the difference of the offsets is from 5681 (18080 - 12399) to 5854
-(18199 - 12345), with either sign, so the difference is not in that
-interval. With an offset above 14568 (32767 - 18199), the ports of 18080 to
-18199 reach the default ephemeral range of Linux (32768 to 60999), where a
+must keep the ranges of the two runs apart. The range from 18080 to 18299
+has 220 numbers, so the offsets differ by 220 or more. The range from 12345
+to 12399 of one run lands on the range from 18080 to 18299 of the other
+when the difference of the offsets is from 5681 (18080 - 12399) to 5954
+(18299 - 12345), with either sign, so the difference is not in that
+interval. With an offset above 14468 (32767 - 18299), the ports of 18080 to
+18299 reach the default ephemeral range of Linux (32768 to 60999), where a
 client socket can take a port before nginx binds it. The offsets 0 and 1000
 of the example meet all three conditions.
 
@@ -1084,7 +1086,8 @@ it, and prints `key=value` lines, which `workers_nginx` returns as a Hash
 of each key to the Array of its values; the case asserts on them. The
 other cases keep the single process, and the test nginx of `test.sh` does
 not change. `test/t/cases/workers.rb` has the first three modes of the
-table, and `test/t/cases/shared_dict.rb` the mode `shared_dict`:
+table, `test/t/cases/shared_dict.rb` the mode `shared_dict`, and
+`test/t/cases/upstream_first_byte_timeout.rb` the mode `first_byte`:
 
 | Mode | Configuration | Workers | Ports | What the case asserts |
 |---|---|---|---|---|
@@ -1092,6 +1095,7 @@ table, and `test/t/cases/shared_dict.rb` the mode `shared_dict`:
 | `reload` | `test/conf/workers/reload.conf` | 2 | 18181, stream 12379 | A request to `/sleep` and a stream session start, whose handlers sleep (`Nginx::Async.sleep`, `Nginx::Stream::Async.sleep`) until the file `release` exists. The helper writes the configuration of generation 2 and a new `script.rb` (read with `mruby_content_handler ... cache`), and sends SIGHUP to the pid of the pid file. `/generation` then answers for generation 2 from a new worker, while both sleeps are still in flight, every old worker has logged `gracefully shutting down`, and the workers that hold the sleeps still run (an old worker without a sleep in flight may have ended). `/script` then answers with the new script from a new worker: it is read after the old workers have logged that they shut down, because until then an old worker may still accept a connection and answer with the script that it cached. After `release`, the old workers answer with generation 1 (`200` with the pid of the worker that started the sleep, and `stream generation 1`), each after its `gracefully shutting down` in the error log, and then end. Generation 2 answers on both protocols from two new workers. |
 | `shutdown` | `test/conf/workers/shutdown.conf` | 1 | 18185, stream 12393 | `worker_shutdown_timeout 1s`. A request to `/sleep` and a stream session start, whose handlers sleep for up to 10 seconds (`Nginx::Async.sleep`, `Nginx::Stream::Async.sleep`). The helper sends SIGHUP and waits until the old worker has ended: it ends less than 5 seconds after the reload, when the timeout has made nginx set `c->close` on the session and call its read handler, which ends the wait and the session. The session gets no bytes (the `return` of the server does not run), and the code logged that it started once and never that it resumed. nginx terminated the request: it gets no bytes, and its handler never logged that it resumed. |
 | `shared_dict` | `test/conf/workers/shared_dict.conf` | 4 | 18180, 18181 | 400 requests to `/incr`, eight at a time, each of which adds 1 to a key of a shared dictionary 200 times and to another once: the sums are 80000 and 400, and no two requests got the same count. Without the mutex of the zone, the case failed in three runs of three. 64 requests to `/lengths`, eight at a time, set a value whose length changes between 100 and 20000 bytes and `get` it 300 times each: every value that they get is one of those that were set. With a `get` that does not look the entry up once more when the value has grown since its first lookup, the case failed in five runs of five. Every worker reads the key that one worker wrote; the SSL handshake handler and the hooks `mruby_init_worker` and `mruby_exit_worker` add to keys of their own. The reload gives one dictionary another size and another one `evict`: the entries of the first one are kept, the second one is empty, and the third one, which was full and raised, removes entries instead. Its ports are those of `isolation` and `reload`: the cases run one after another. |
+| `first_byte` | `test/conf/workers/first_byte.conf` | 1 | 18180, 18181, 18185 | `mruby_upstream_first_byte_timeout` in front of upstream servers that `test/t/cases/_first_byte.rb` runs on free ports (the configuration has `__A__` and the like in their place): HTTP servers that answer late, in parts or never, a server that reads and never writes, and a listening socket with a full queue. About 50 requests run at the same time, so that the waits of 1 second (the deadline) and of 3.5 seconds (the waits without one) add up to about 9 seconds. The case asserts on the status, the body, `$upstream_status`, `$upstream_addr` and the seconds of each, and on the lines of the log. The lower bounds of the seconds say that a time does not end early. The upper bound, 20 seconds, only tells a 504 of the deadline from a 504 of nginx's own timeouts (30 seconds), so that a slow machine does not reach it. A request whose address comes from a variable fills the cache, and the next one is answered from it. Then a client goes away while nginx waits, nginx reloads while a request waits that its upstream answers after the reload, and it stops with SIGQUIT while a request waits. The requests are logged at the level `info` in `http.log` of the prefix, not in the error log of the mode, because nginx logs each attempt that it gives up at the level `error`. |
 
 The modes also assert on the end of the run: the stop gives `master
 exited 0` with every worker of every generation ended, the error log has
@@ -1114,8 +1118,10 @@ What the helper does:
 - It fails when a port of the mode already accepts connections, starts
   nginx under `NGINX_RUNNER` (when that is set and not `exec`), waits until
   the http ports accept connections and the master runs all its workers
-  (`ps`: the processes whose parent is the master), each wait bounded by
-  `NGINX_HEATTIME` (default 60 seconds). The stream ports are not probed:
+  (`ps`: the processes whose parent is the master and that the error log names
+  as workers; with `proxy_cache_path`, the cache manager and the cache loader
+  have the same parent), each wait bounded by `NGINX_HEATTIME` (default 60
+  seconds). The stream ports are not probed:
   a connection to them runs their session code.
 - The workers are told apart by their pid. `isolation.conf` listens with
   `reuseport`, so each worker has a listening socket of its own and the
@@ -1149,7 +1155,7 @@ What the helper does:
   logs.
 
 To add a case: add a mode to `MODES` in `_workers.rb` (the number of
-workers and the ports), its configuration as `test/conf/workers/MODE.conf`
+workers and the ports, and the number of connections when 64 are too few), its configuration as `test/conf/workers/MODE.conf`
 on free ports of the two ranges ("Ports" above), a function that drives it
 and prints what it sees, and the assertions on those values to a case
 file. Print the responses and the order of the log lines, not a verdict of
@@ -1754,7 +1760,8 @@ the upstream of an agent proxy (nginx with ngx_mruby in front of an LLM
 API) in three places:
 
 - the soak test (`agent_*` scenarios) and the performance comparison
-  (`proxy_*`, `responses_stream_plain_*`, `auth`, `route_json_*`), which
+  (`proxy_*`, `responses_stream_plain_*`, `auth`, `route_json_*`,
+  `peer_hook_*`, `first_byte_*`), which
   start it as a process of its own on the port base + 2 (12362 and 12372)
   for each scenario, with the options of the scenario (`mock` in
   `test/soak/scenarios.rb`);
@@ -1790,6 +1797,7 @@ $ ruby test/soak/mock_llm.rb --port 12362 --events 50 --hold-after 10
 | `--reset-after K` | off | write the first K events of a stream, then reset the connection (RST) |
 | `--status CODE` | off | answer every request with this status and an error body of its API, before any event: on `/v1/messages` an Anthropic error (`overloaded_error` for 529, `api_error` for 503), on `/v1/responses` an OpenAI error (`rate_limit_error` for 429, `service_unavailable_error` for 503, `invalid_request_error` for the other 4xx, `server_error` for the other 5xx) |
 | `--delay-ms MS` | 0 | wait MS milliseconds between two events |
+| `--silent` | off | read every request and write nothing, until the other side closes the connection |
 | `--one-write` | off | write the head and the whole stream with one write |
 | `--terminal NAME` | `completed` | the event that ends a Responses stream: `completed`, `incomplete` or `failed` |
 
@@ -1855,7 +1863,7 @@ which credential the proxy sent.
 
 The mock never closes an idle keep-alive connection. It closes one only when
 the request has `Connection: close` (the answer then has it too), when the
-other side closes it, and for `--hold-after` and `--reset-after`. The
+other side closes it, and for `--hold-after`, `--reset-after` and `--silent`. The
 counters of `GET /_mock/stats`:
 
 | Counter | Meaning |
@@ -1864,8 +1872,8 @@ counters of `GET /_mock/stats`:
 | `connections` | connections accepted |
 | `requests` | `POST /v1/messages` and `POST /v1/responses` requests read |
 | `completed` | answers written in full (error statuses included) |
-| `held` | streams waiting in `--hold-after` now |
-| `held_closed` | streams in `--hold-after` that the other side closed |
+| `held` | requests waiting in `--hold-after` or `--silent` now |
+| `held_closed` | requests in `--hold-after` or `--silent` that the other side closed |
 | `reset` | connections reset by `--reset-after` |
 | `write_failed` | answers cut short because the other side had closed the connection |
 
@@ -1900,7 +1908,7 @@ shows that the only open connection is the one asking for it. A sample is:
 | `stream_timers`, `stream_fibers` | stream counters of the same | 0 in all samples |
 | `sessions` | completed TCP data sessions in `stream_sleep` | first check + warmup + completed measurement sessions |
 | `fd` | entries in `/proc/<worker>/fd` | `fd` minus `up` the same in all samples |
-| `up` | `connections_open` of the mock LLM (0 in a scenario without one) | at most `SOAK_CONCURRENCY`; 0 in the `abort` and `cut` scenarios |
+| `up` | `connections_open` of the mock LLM (0 in a scenario without one) | at most `SOAK_CONCURRENCY`; 0 in the `abort` and `cut` scenarios and in `agent_first_byte` |
 | `active` | `Active connections` of `stub_status` | 1 in all samples |
 | `rss_step` | `VmRSS` in `/proc/<worker>/status` | last sample minus the one before it at most `SOAK_RSS_STEP_KB` |
 | `rss_total` | same as `rss_step` | last sample minus the first at most `SOAK_RSS_TOTAL_KB` |
@@ -1939,7 +1947,8 @@ counters therefore do not depend on how many requests ran before:
   busier, and each of them is also in `fd`. The soak therefore compares `fd`
   minus `up` between samples, and bounds `up` by the number of client
   connections. In the `abort` and `cut` scenarios no response ends normally,
-  so nginx keeps no upstream connection: the soak waits (up to 5 seconds)
+  and in `agent_first_byte` the mock answers no request,
+  so nginx keeps no connection to the mock: the soak waits (up to 5 seconds)
   until `up` is 0 and fails the sample otherwise.
 
 `VmRSS` is not exact, so it is bounded instead of compared. The soak build
@@ -2037,6 +2046,13 @@ scenarios" below) in front of the mock LLM:
 | `agent_upstream_reset` | writes 10 events, then resets the connection | one request per connection: reads to EOF and checks that the body is exactly the 10 events, without the end of the chunked body |
 | `agent_responses_stream` | Responses streams of 50 `response.output_text.delta` events and `response.completed` (58 events), through `/v1/responses/route` | keep-alive; every stream is compared byte for byte |
 
+and one in `/given_up` of `test/soak/nginx.first_byte.conf`, a template of its
+own because an nginx without the directive does not start with it:
+
+| Scenario | Mock | Client |
+|---|---|---|
+| `agent_first_byte` | `--silent`: answers no request. `mruby_upstream_first_byte_timeout 2ms` gives each up, and `proxy_next_upstream timeout` sends it to the next server of the block, a server of the same nginx whose response takes 5 ms after its header, longer than the deadline | keep-alive; every response is compared byte for byte |
+
 Keep-alive clients are `SOAK_CONCURRENCY` connections, each sending its next
 request after reading the response; every response is checked. The
 `disconnect` client sends bursts of 16 requests per thread every 100 ms, which
@@ -2083,7 +2099,8 @@ nginx, and after the last sample checks its counters: it read exactly the
 requests that the soak sent (1 + `SOAK_WARMUP` + `SOAK_N`), and every one of
 them ended as the scenario makes it end: written in full (`agent_stream`),
 held until nginx closed the connection or found closed while the mock was
-still writing (`agent_client_abort`), or reset (`agent_upstream_reset`).
+still writing (`agent_client_abort`), held until nginx closed the connection
+(`agent_first_byte`), or reset (`agent_upstream_reset`).
 The mock's output goes to `logs/mock.<scenario>.log`.
 
 `agent_upstream_reset` allows two lines at the `error` level, both about the
@@ -2094,6 +2111,14 @@ prematurely closed connection`, which nginx logs for an upstream that closes
 in the middle of a response in unbuffered mode. In the runs so far only the
 first appeared, with "while reading upstream" or "while sending to client"
 as the action. `agent_client_abort` logs nothing at `warn` or above.
+
+`agent_first_byte` allows the line `upstream timed out (110: Connection timed
+out) while reading response header from upstream` of the attempt that each
+request gives up. The deadline of 2 ms also ends for an attempt at the next
+server when the system does not run the worker for that time, so the block lists
+that server eight times: in ten runs of 22001 requests on aarch64 (2026-11-30),
+five of them beside another build, between 0 and 142 attempts at it were given
+up, and every request had its response.
 
 ### TCP stream sleep
 
@@ -2229,8 +2254,9 @@ $ ONLY_RUN=1 SOAK_SCENARIOS=sleep,disconnect SOAK_N=100000 sh test/soak/run.sh
 ```
 
 The first run takes a few minutes (it clones the gems and builds mruby and
-nginx); the scenarios themselves take about a minute (the `agent_*` ones
-about 18 seconds of it, on the aarch64 container). The memory table has
+nginx); the scenarios themselves take about a minute and a half (the `agent_*`
+ones about 42 seconds of it, 24 of them `agent_first_byte`, on the aarch64
+container). The memory table has
 three rows per scenario (`VmRSS`, `Pss`, `Private_Dirty`) with the value of
 each sample in kB and the slope in bytes per request. The result table below
 it has one row per scenario; when a value differs between samples, all the
@@ -2432,8 +2458,10 @@ code of nginx, ngx_mruby, mruby and the C library does for a request.
 The HTTP scenarios are those of the soak test that use keep-alive clients:
 `hello`, `headers`, `var`, `filter`, `sleep`, `sub_request` and `file` (see
 the table in "Soak test for memory"), the `dict_*` scenarios of "Shared
-dictionary scenarios in the comparison" below, and the agent proxy scenarios of "Agent
-proxy scenarios" below, plus the TCP `stream_sleep` scenario.
+dictionary scenarios in the comparison" below, the agent proxy scenarios of "Agent
+proxy scenarios" below and the `peer_hook_*` and `first_byte_*` scenarios of
+"First-byte deadline scenarios in the comparison" below, plus the TCP
+`stream_sleep` scenario.
 `disconnect` is not measured. For each scenario, and
 for the base and the head in turn, `test/perf/perf.rb`:
 
@@ -2755,6 +2783,47 @@ comparisons. A script that writes `Nginx::SharedDict["perf"].get` pays
 `Nginx::SharedDict`, which mruby's constant cache does not hold (`mrb_const_get`).
 A script with several operations in one handler keeps the dictionary in a
 variable.
+
+### First-byte deadline scenarios in the comparison
+
+These scenarios measure what
+[mruby_upstream_first_byte_timeout](../directives/README.md#mruby_upstream_first_byte_timeout)
+and the hook on the upstream peers cost per request.
+`test/soak/nginx.first_byte.conf` holds them, a template of its own because an
+nginx without the directive does not start with it. Its proxy settings are those
+of `nginx.agent.conf`. It has no location with a Ruby handler and no second
+server on the port, so its plain proxy costs about 400 Ir less than
+`proxy_plain_2k`.
+
+| Scenario | Request | Location |
+|---|---|---|
+| `peer_hook_2k`, `peer_hook_stream_50` | those of `proxy_plain_2k` and `proxy_stream_plain_50` | without the directive, in a configuration that has it in other locations |
+| `first_byte_2k`, `first_byte_stream_50` | the same | with the directive and a deadline that does not end |
+
+First measurement, 2026-11-30: the base and the head of #899, nginx 1.31.8,
+Ubuntu 22.04 (gcc 11, valgrind 3.18.1), container on aarch64, `PERF_N=20000`.
+"Without the directive" is the same template without the two lines of the
+directive, with which the base starts as well. The Ir are per request, and no
+scenario runs Ruby or the GC.
+
+| Scenario | Base, without the directive | Head, without the directive | Head | Head against base |
+|---|---|---|---|---|
+| `peer_hook_2k` | 21411 | 21412 | 21457 | +46 (+0.22%) |
+| `peer_hook_stream_50` | 52904 | 53390 | 53389 | +486 (+0.92%) |
+| `first_byte_2k` | 21473 | 21472 | 21737 | +264 (+1.23%) |
+| `first_byte_stream_50` | 52813 | 53449 | 53787 | +974 (+1.85%) |
+
+- A request to an upstream in a location without the directive runs 46 Ir more:
+  the wrapper of `peer.init`, and a handler of the log phase, of which 12 are
+  its own instructions and which every request of the configuration runs.
+- A request with a deadline runs 264 Ir more: the hook as above, a struct of the
+  request's pool, the wrappers of `get` and `free`, and one timer that is set
+  and deleted.
+- The streams differ by when the response arrived
+  ("Agent proxy scenarios in the comparison"): `non_buffered_calls` per request
+  were 4.47 and 4.33 in the base and 4.80 and 4.85 in the head, at about 1000 Ir
+  each. The head without the directive, with 4.85 and 4.83 calls, differs from
+  the head by -1 and +338 Ir.
 
 ### Thresholds and calibration
 

@@ -43,7 +43,7 @@ end
 
 `test/conf/nginx.conf`と`test/t/ngx_mruby.rb`を編集する代わりに、テストを専用のファイルに置くこともできます。
 
-- `test/conf/conf.d/<name>.conf`：`http {}`ブロックの最後でインクルードするフラグメントです。フラグメントは、専用のポートの`server {}`を持ちます。ポートは18080から18199です。ただし18116は、`test/t/cases/_second_instance.rb`が起動する2つ目のnginxが使います。`stream {}`のフラグメントは`test/conf/conf.d/stream/`に置きます。そのポートは12345から12399で、12357は2つ目のnginxが使います。各ポートは、これらの範囲の5桁の数で書いてください。そう書くと、`TEST_SH_PORT_OFFSET`で、そのポートがずれます。説明は下の「ポート」にあります。`master`のケースはマージで`next`に入るので、新しいケースには、両方のブランチで空いているポートを選んでください。`origin/master`と`origin/next`で、その番号を`git grep`して確かめます。18110より小さいポートも使えます。
+- `test/conf/conf.d/<name>.conf`：`http {}`ブロックの最後でインクルードするフラグメントです。フラグメントは、専用のポートの`server {}`を持ちます。ポートは18080から18299で、18199までの番号はすべて使われています。18116は、`test/t/cases/_second_instance.rb`が起動する2つ目のnginxが使います。`stream {}`のフラグメントは`test/conf/conf.d/stream/`に置きます。そのポートは12345から12399で、12357は2つ目のnginxが使います。各ポートは、これらの範囲の5桁の数で書いてください。そう書くと、`TEST_SH_PORT_OFFSET`で、そのポートがずれます。説明は下の「ポート」にあります。`master`のケースはマージで`next`に入るので、新しいケースには、両方のブランチで空いているポートを選んでください。`origin/master`と`origin/next`で、その番号を`git grep`して確かめます。18110より小さいポートも使えます。
 - `test/t/cases/<name>.rb`：`test/t/ngx_mruby.rb`の後に実行するテストのファイルです。`test.sh`は、このファイルの先頭に`test/t/cases/_prelude.rb`を付けて実行します。`_prelude.rb`は、`base`、`base_ssl`、`http_host`、`html_path`、`nginx_t`、`tcp_client`、`second_instance`、`suite_path`を定義します。`nginx_t`は、生成した設定で`nginx -t`を実行します。`suite_path`は、`test.sh`が実行するスイートのコピーの中で、スイートのファイルのパスを返します。CRubyのヘルパーは、`` `ruby #{suite_path('test/t/cases/_x.rb')}` ``のように実行してください。説明は下の「ポート」にあります。ケースのファイルは`SimpleTest.new`で始まり、`t.report`で終わります。名前が`_`で始まるファイルはヘルパーで、ケースとしては実行しません。`_tcp_client.rb`、`_filter_connection_client.rb`、`_request_body_client.rb`、`_second_instance.rb`は、`_prelude.rb`のヘルパーとケースが`ruby`で実行するCRubyのスクリプトです。`_wait_for_listen.rb`は、test.shがnginxを待つために実行するCRubyのスクリプトです。説明は下の「nginxがlistenするまで待つ」にあります。`_h3_client.py`は、`test/t/client.rb`の`HttpVersions`がHTTP/3でリクエストを送るために実行するPythonのスクリプトです。説明は下の「HTTP/2とHTTP/3」にあります。`_agent_proxy_client.rb`は、`agent_proxy.rb`が自分で実行するCRubyのスクリプトで、CRuby 3.0以降が要ります。このスクリプトは`test/soak/mock_llm.rb`と`test/soak/http_client.rb`を読み込み、リクエストを送る間、LLMのモックのupstreamを12372と12373で動かします。説明は下の「LLMのモックのupstream」にあります。このスクリプトは、`key=value`の行を出力します。
 - フックのスクリプトは、これまでどおり`test/html/`に置きます。フラグメントは、そのスクリプトを`build/nginx/html/<name>.rb`として参照します。
 
@@ -412,7 +412,7 @@ test.sh: nginx (pid 374) did not end within 60 seconds (NGINX_STOPTIME) after 6 
 
 ### ポート
 
-スイートのポートは、12345から12399までと、18080から18199までの数です。次のポートがこれにあたります。
+スイートのポートは、12345から12399までと、18080から18299までの数です。次のポートがこれにあたります。
 
 - `test/conf/`にある`listen`ディレクティブのポート
 - `add_listener`に渡すアドレスのポート
@@ -424,10 +424,12 @@ test.sh: nginx (pid 374) did not end within 60 seconds (NGINX_STOPTIME) after 6 
 - `test/t/cases/http2_http3.rb`のHTTP/3が使うUDPの18173。同じ番号のTCPのポートは、このケースのHTTP/1.1とHTTP/2が使います([HTTP/2とHTTP/3](#http2とhttp3))
 - テストと、`test/html/`にあるフックのスクリプトと期待する出力が挙げるポート
 
+`test/t/cases/_first_byte.rb`のupstreamのサーバーは、システムが選ぶ空きポートでlistenします。そのポートは、上の2つの範囲より大きい番号です。
+
 `TEST_SH_PORT_OFFSET`は整数で、デフォルトは0です。この変数を設定すると、これらのポートがすべて同じ数だけずれます。そのため、2つのチェックアウトが、それぞれ別のオフセットで、1台のマシンで同時に`test.sh`を実行できます。
 
 ```console
-$ TEST_SH_PORT_OFFSET=1000 sh test.sh    # 13345 to 13399 and 19080 to 19199
+$ TEST_SH_PORT_OFFSET=1000 sh test.sh    # 13345 to 13399 and 19080 to 19299
 ```
 
 `test.sh`は、設定をインストールする前に`test/t/cases/_stage.rb`を実行します。このスクリプトは、`test/t`、`test/conf`、`test/html`、`test/soak/mock_llm.rb`、`test/soak/http_client.rb`を`build/nginx/harness/test/`にコピーします。`BUILD_DYNAMIC_MODULE`では、コピー先は`build_dynamic/...`です。コピーにあるすべてのテキストファイルで、2つの範囲の数は、その数にオフセットを足した数になります。対象は5桁で書いた数で、その隣に数字、英字、`_`が無いものです。
@@ -442,9 +444,9 @@ stage: copied 164 files to /path/to/build/nginx/harness/test; 593 port numbers m
 
 - ポートは、2つの範囲のどちらかの5桁の数で書いてください。また、これらの範囲の数は、ポートか、テストが同じファイルの集まりにある数と比べる値にだけ使ってください。このような数を`18_132`のように`_`を入れて書くと、置き換えの規則では見つからないので、`_stage.rb`はファイルと行を挙げて失敗します。計算で作るポートは、その5桁の部分が範囲にあるときだけずれます。オフセットが1000なら、`18110 + 1`は`19110 + 1`になります。一方、`18000 + 110`と、文字列から作るポートはそのままです。ポートの数をそのまま書いてください。
 - 範囲の中の数で、ポートでないものが1つあります。`test/conf/conf.d/20-filter-connection.conf`は`f.output 12345`を出力し、`test/t/cases/filter_connection.rb`は、ボディを`'12345'`と、その長さを`'5'`と比べます。両方のファイルが同じようにずれるので、このケースは今も、`Filter#output`がIntegerを`to_s`で5バイトに変換することを確かめます。
-- オフセットは、すべてのポートを10000から65535の間に保ち、すべての数を5桁のままにする値にしてください。そのようなオフセットは-2345から47336までで、それ以外のオフセットでは`_stage.rb`が失敗します。また、オフセットは、ポートをほかの実行のポートから離しておく値にしてください。ソークテストのポートは12360から12362で、`SOAK_PORT_BASE`で決まります。性能の比較のポートは12370から12372で、`PERF_PORT_BASE`で決まります。nginx-testsのポートは8000から8999です。オフセットが0だと、`test.sh`と性能の比較は、どちらも12372を使います。
+- オフセットは、すべてのポートを10000から65535の間に保ち、すべての数を5桁のままにする値にしてください。そのようなオフセットは-2345から47236までで、それ以外のオフセットでは`_stage.rb`が失敗します。また、オフセットは、ポートをほかの実行のポートから離しておく値にしてください。ソークテストのポートは12360から12362で、`SOAK_PORT_BASE`で決まります。性能の比較のポートは12370から12372で、`PERF_PORT_BASE`で決まります。nginx-testsのポートは8000から8999です。オフセットが0だと、`test.sh`と性能の比較は、どちらも12372を使います。
 
-2つの実行には、2つのオフセットのほかに、2つのチェックアウトが要ります。1つのビルドのディレクトリには、1つのテストのnginxと、そのログと、そのスイートのコピーが入るからです。2つのオフセットは、2つの実行の範囲を離しておく必要があります。18080から18199の範囲には120個の数があるので、オフセットの差は120以上にします。オフセットの差が5681から5854のとき、一方の実行の12345から12399の範囲は、もう一方の実行の18080から18199の範囲に重なります。差の符号は問いません。5681は18080 - 12399で、5854は18199 - 12345です。そのため、差はこの区間に入らないようにします。オフセットが14568を超えると、18080から18199のポートは、Linuxがデフォルトでエフェメラルポートに使う範囲に入ります。14568は32767 - 18199で、その範囲は32768から60999です。その範囲では、nginxがbindする前に、クライアントのソケットがそのポートを取ることがあります。例のオフセットの0と1000は、3つの条件をすべて満たします。
+2つの実行には、2つのオフセットのほかに、2つのチェックアウトが要ります。1つのビルドのディレクトリには、1つのテストのnginxと、そのログと、そのスイートのコピーが入るからです。2つのオフセットは、2つの実行の範囲を離しておく必要があります。18080から18299の範囲には220個の数があるので、オフセットの差は220以上にします。オフセットの差が5681から5954のとき、一方の実行の12345から12399の範囲は、もう一方の実行の18080から18299の範囲に重なります。差の符号は問いません。5681は18080 - 12399で、5954は18299 - 12345です。そのため、差はこの区間に入らないようにします。オフセットが14468を超えると、18080から18299のポートは、Linuxがデフォルトでエフェメラルポートに使う範囲に入ります。14468は32767 - 18299で、その範囲は32768から60999です。その範囲では、nginxがbindする前に、クライアントのソケットがそのポートを取ることがあります。例のオフセットの0と1000は、3つの条件をすべて満たします。
 
 ### HTTP/2とHTTP/3
 
@@ -655,7 +657,7 @@ PRでは、nginx-testsは動きません。[nginx-testsを実行する](#nginx-t
 
 `test/soak/mock_llm.rb`は、HTTP/1.1のサーバです。`POST /v1/messages`にはAnthropic Messages APIと同じように答え、`POST /v1/responses`にはOpenAI Responses APIと同じように答えます。動かすにはCRuby 3.0以降が要ります。エージェントプロキシは、LLMのAPIの前に置いた、ngx_mrubyを入れたnginxです。このモックは、次の3つの場所で、エージェントプロキシのupstreamの代わりを務めます。
 
-- メモリのソークテストの`agent_*`のシナリオと、性能の比較の`proxy_*`、`responses_stream_plain_*`、`auth`、`route_json_*`のシナリオ：ソークテストと性能の比較は、シナリオごとに、モックを別のプロセスとして、ポートのベース+2で起動します。ポートは12362と12372です。オプションはシナリオのもので、`test/soak/scenarios.rb`の`mock`にあります。
+- メモリのソークテストの`agent_*`のシナリオと、性能の比較の`proxy_*`、`responses_stream_plain_*`、`auth`、`route_json_*`、`peer_hook_*`、`first_byte_*`のシナリオ：ソークテストと性能の比較は、シナリオごとに、モックを別のプロセスとして、ポートのベース+2で起動します。ポートは12362と12372です。オプションはシナリオのもので、`test/soak/scenarios.rb`の`mock`にあります。
 - ケースの`test/t/cases/agent_proxy.rb`：そのヘルパーの`test/t/cases/_agent_proxy_client.rb`は、リクエストを送る間、モックを自分のプロセスの中で12372と12373で動かします。ケースは、現在のビルドで動くエージェントプロキシのレシピを、`test/conf/conf.d/60-agent-proxy.conf`のサーバで確かめます。このサーバのポートは18132です。レシピは5つあります。1つ目はserver rewriteハンドラで、既知でないクライアントのキーを401で拒否し、serverのレベルの`error_page`がJSONのボディを付けます。そのリクエストはupstreamに届きません。2つ目はaccessハンドラで、JSONのボディの`model`で2つのupstreamブロックの1つを選び、クライアントの認証情報を差し替えます。3つ目は、クライアントのキーごとの`limit_conn`です。拒否は、`limit_conn_status 460`と`error_page`を通して、`retry-after`の付いたJSONの429になります。クライアントがストリームを閉じた後は、スロットがまた空きます。4つ目は、upstreamの529を変えずにクライアントへ渡すことです。5つ目は、`$upstream_status`を読むlogハンドラです。同じレシピは、`location = /v1/responses`でも、Responses APIのリクエストで動きます。そこでは、プロキシ自身が返す401と429のボディはResponses APIのエラーの形式を使い、upstreamのエラーは503と429です。ケースは、50個のデルタのストリームが1バイトも違わずに届くことも確かめます。確かめるストリームは、Messages APIのストリーム1つと、ストリームを終えるイベントの種類ごとのResponses APIのストリーム1つずつです。
 
 ```console
@@ -671,6 +673,7 @@ $ ruby test/soak/mock_llm.rb --port 12362 --events 50 --hold-after 10
 | `--reset-after K` | 無効 | ストリームの最初のK個のイベントを書き、その後に接続をRSTでリセットする |
 | `--status CODE` | 無効 | すべてのリクエストに、イベントより前に、このステータスで答える。ボディには、そのAPIの形式のエラーを入れる。`/v1/messages`ではAnthropicのエラーで、529には`overloaded_error`、503には`api_error`。`/v1/responses`ではOpenAIのエラーで、429には`rate_limit_error`、503には`service_unavailable_error`、ほかの4xxには`invalid_request_error`、ほかの5xxには`server_error` |
 | `--delay-ms MS` | 0 | 2つのイベントの間にMSミリ秒ずつ待つ |
+| `--silent` | 無効 | すべてのリクエストを読み、相手が接続を閉じるまで何も書かない |
 | `--one-write` | 無効 | ステータス行とヘッダと、ストリームの全体を、1回のwriteで書く |
 | `--terminal NAME` | `completed` | Responses APIのストリームを終えるイベント。`completed`、`incomplete`、`failed`のどれか |
 
@@ -690,7 +693,7 @@ $ ruby test/soak/mock_llm.rb --port 12362 --events 50 --hold-after 10
 
 答えは、リクエストとオプションだけで決まります。モデルは、リクエストの`model`です。`input_tokens`は、リクエストのボディのバイト数を4で割り、切り上げた数です。`output_tokens`はNで、ストリームを使わない答えでは6です。`Response`のidと時刻は固定です。`--delay-ms`のほかにsleepはありません。ドライバとケースは、同じコードで期待するレスポンスを計算し、1バイトずつ比べます。そのコードは`MockLLM.stream_body`と`MockLLM.answer_body`です。レスポンスには、答えたポートを示す`x-mock-port`も付きます。リクエストに認証情報のヘッダがあったときは、届いた値を`x-mock-authorization`と`x-mock-x-api-key`に入れて返します。そのため、テストは、プロキシがモックへどの認証情報を送ったのかを、確かめられます。
 
-モックは、アイドルのkeep-aliveの接続を自分から閉じません。モックが接続を閉じるのは、リクエストに`Connection: close`があるとき、相手が接続を閉じたとき、`--hold-after`と`--reset-after`のときだけです。`Connection: close`を持つリクエストには、答えにも`Connection: close`を付けます。`GET /_mock/stats`のカウンタは次のとおりです。
+モックは、アイドルのkeep-aliveの接続を自分から閉じません。モックが接続を閉じるのは、リクエストに`Connection: close`があるとき、相手が接続を閉じたとき、`--hold-after`、`--reset-after`、`--silent`のときだけです。`Connection: close`を持つリクエストには、答えにも`Connection: close`を付けます。`GET /_mock/stats`のカウンタは次のとおりです。
 
 | カウンタ | 意味 |
 |---|---|
@@ -698,8 +701,8 @@ $ ruby test/soak/mock_llm.rb --port 12362 --events 50 --hold-after 10
 | `connections` | 受け付けた接続の数 |
 | `requests` | 読んだ`POST /v1/messages`と`POST /v1/responses`のリクエストの数 |
 | `completed` | 最後まで書いた答えの数。エラーのステータスで答えたものも含む |
-| `held` | いま`--hold-after`で待たせているストリームの本数 |
-| `held_closed` | `--hold-after`で待っている間に、相手が閉じたストリームの数 |
+| `held` | いま`--hold-after`か`--silent`で待たせているリクエストの数 |
+| `held_closed` | `--hold-after`か`--silent`で待っている間に、相手が接続を閉じたリクエストの数 |
 | `reset` | `--reset-after`でリセットした接続数 |
 | `write_failed` | 相手が接続を閉じていたために、途中で切れた答えの数 |
 
@@ -719,7 +722,7 @@ nginxのワーカーは、何日もリクエストを処理し続けます。終
 | `arena` | `gc_root`と同じHashの`gc_arena_idx` | どのサンプルでも同じ |
 | `timers` | 同じHashの`timers` | すべてのサンプルで0 |
 | `fd` | `/proc/<worker>/fd`のエントリーの数 | `fd`から`up`を引いた値が、すべてのサンプルで同じ |
-| `up` | モックのLLMの`connections_open`。モックを使わないシナリオでは、常に0 | `SOAK_CONCURRENCY`以下。`abort`と`cut`のシナリオでは、いつも0になる |
+| `up` | モックのLLMの`connections_open`。モックを使わないシナリオでは、常に0 | `SOAK_CONCURRENCY`以下。`abort`と`cut`のシナリオと`agent_first_byte`では、いつも0になる |
 | `active` | `stub_status`の`Active connections` | すべてのサンプルで1 |
 | `rss_step` | `/proc/<worker>/status`にある`VmRSS` | 最後のサンプルとその前のサンプルの差が、`SOAK_RSS_STEP_KB`を超えないこと |
 | `rss_total` | `rss_step`と同じ | 最後のサンプルと最初のサンプルの差が、`SOAK_RSS_TOTAL_KB`を超えないこと |
@@ -733,7 +736,7 @@ nginxのワーカーは、何日もリクエストを処理し続けます。終
 - `arena`は、`/debug/stats`が動いている間のmrubyのGCアリーナの深さです。アリーナを保存するコードパスは、どれもアリーナを元に戻します。
 - `timers`は、`Nginx::Async.sleep`のタイマーのうち、発火も削除もされていないものの数です。待っているリクエストが無いので、この数は0です。
 - `fd`は、`/debug/stats`の接続が閉じた後に読みます。そのため、`fd`が数えるのは、listenしているソケット、ログのファイル、nginx自身のディスクリプタです。`active`は`/status`のリクエストから読みます。その時点で開いている接続は、このリクエストの接続だけです。リクエストがソケットやファイルを開いたままにすると、1つにつき、これらの値が1増えます。
-- `up`は、モックのLLMで開いている接続の数です。nginxのupstreamは、これらの接続を次のリクエストのために保ちます。その数は、それまでで最も混んだ時点で同時に使われていたupstreamの接続の数です。そのため、後のウィンドウがたまたまそれより混むと、`up`は1増えることがあります。また、これらの接続は、それぞれ`fd`にも数えられます。そこでソークテストは、サンプルの間で`fd`から`up`を引いた値を比べ、`up`の上限をクライアントの接続の数で押さえます。`abort`と`cut`のシナリオでは、正常に終わるレスポンスが無いので、nginxはupstreamの接続を保ちません。ソークテストは`up`が0になるまで最大5秒待ち、0にならなければそのサンプルを失敗にします。
+- `up`は、モックのLLMで開いている接続の数です。nginxのupstreamは、これらの接続を次のリクエストのために保ちます。その数は、それまでで最も混んだ時点で同時に使われていたupstreamの接続の数です。そのため、後のウィンドウがたまたまそれより混むと、`up`は1増えることがあります。また、これらの接続は、それぞれ`fd`にも数えられます。そこでソークテストは、サンプルの間で`fd`から`up`を引いた値を比べ、`up`の上限をクライアントの接続の数で押さえます。`abort`と`cut`のシナリオでは正常に終わるレスポンスが無く、`agent_first_byte`ではモックがどのリクエストにも応答しないので、nginxはモックとの接続を保ちません。ソークテストは`up`が0になるまで最大5秒待ち、0にならなければそのサンプルを失敗にします。
 
 `VmRSS`は正確な値ではないので、ソークテストは比べずに上限で押さえます。ソークのビルドは、各サンプルの前のフルGCで`malloc_trim(0)`を呼びます。この関数は、Cのヒープの空きページを返します。説明は下の節にあります。この呼び出しが無いと、正しいビルドでも、サンプルの間でVmRSSが増える向きにも減る向きにも最大で約1 MB動きました。どれだけ動くかは、アロケータがたまたまどこに空きメモリを残したかによって決まりました。
 
@@ -786,6 +789,12 @@ ngx_mrubyは、ハンドラで発生した例外を`error`のレベルでログ�
 | `agent_upstream_reset` | 10個のイベントを書き、その接続をリセットする | 接続ごとに1つのリクエスト。EOFまで読み、ボディがちょうど10個のイベントで、chunkedのボディの終わりが無いことを確かめる |
 | `agent_responses_stream` | 50個の`response.output_text.delta`のイベントと`response.completed`を持つ、Responsesのストリーム。イベントは全部で58個。`/v1/responses/route`を通して中継する | keep-alive。すべてのストリームが1バイトも違わないことを比べる |
 
+このほかに、`test/soak/nginx.first_byte.conf`の`/given_up`を使うシナリオが1つあります。ディレクティブを知らないnginxはこのテンプレートで起動できないので、ほかのシナリオとテンプレートを分けています。
+
+| シナリオ | モック | クライアント |
+|---|---|---|
+| `agent_first_byte` | `--silent`。どのリクエストにも応答しない。`mruby_upstream_first_byte_timeout 2ms`がモックへの試行を打ち切り、`proxy_next_upstream timeout`がリクエストをupstreamブロックの次のサーバーへ送る。次のサーバーは同じnginxのserverで、ヘッダを送ってからレスポンスを終えるまでに、2msより長い5msかかる | keep-alive。すべてのレスポンスが1バイトも違わないことを比べる |
+
 keep-aliveのクライアントは、`SOAK_CONCURRENCY`個の接続です。各接続は、レスポンスを読んでから次のリクエストを送ります。`soak.rb`は、すべてのレスポンスを確かめます。`disconnect`のクライアントは、スレッドごとに、100 msごとに16個のリクエストをまとめて送ります。こうすると、同時に開いているリクエストの数が、どのウィンドウでも同じになります。`agent_client_abort`のクライアントのモードは`:abort`で、`agent_upstream_reset`のクライアントのモードは`:cut`です。どちらのクライアントも`SOAK_CONCURRENCY`個のスレッドで、各スレッドは接続ごとに1つのリクエストを送り、届いたものを確かめます。
 
 ### エージェントプロキシのシナリオ
@@ -798,9 +807,11 @@ keep-aliveのクライアントは、`SOAK_CONCURRENCY`個の接続です。各�
 
 `/v1/plain`と`/v1/route`は、モックの`/v1/messages`へプロキシします。`/v1/responses/plain`と`/v1/responses/route`は、モックの`/v1/responses`へプロキシします。リクエストのボディは、ちょうど2 KBか64 KBのMessagesのリクエストです。`responses_*`と`agent_responses_*`のシナリオでは、ちょうど2 KBのResponsesのリクエストです。ボディは`MockLLM.request_body`が作り、Responsesのボディには`api: :responses`を渡します。どのボディでも`"model"`が最初のキーで、ストリームのボディには`"stream": true`があります。abortとresetのシナリオには、Responsesに対応するシナリオがありません。nginxは、どちらのAPIのバイトも、同じように中継するからです。
 
-各`agent_*`のシナリオで、ソークテストはnginxより先にモックを起動します。モックのポートは、ベースのポートに2を足した番号です。最後のサンプルの後、ソークテストはモックのカウンタを確かめます。モックが読んだリクエストは、ソークテストが送ったリクエストとちょうど同じ数でなければなりません。その数は1 + `SOAK_WARMUP` + `SOAK_N`です。また、そのすべてのリクエストが、シナリオが決める終わり方で終わっていなければなりません。`agent_stream`では、レスポンスを最後まで書き終えることです。`agent_client_abort`では、nginxが接続を閉じるまでストリームを止めておくか、モックがまだ書いている間に接続が閉じていたことです。`agent_upstream_reset`では、接続をリセットすることです。モックが出力したものは`logs/mock.<scenario>.log`に書かれます。
+各`agent_*`のシナリオで、ソークテストはnginxより先にモックを起動します。モックのポートは、ベースのポートに2を足した番号です。最後のサンプルの後、ソークテストはモックのカウンタを確かめます。モックが読んだリクエストは、ソークテストが送ったリクエストとちょうど同じ数でなければなりません。その数は1 + `SOAK_WARMUP` + `SOAK_N`です。また、そのすべてのリクエストが、シナリオが決める終わり方で終わっていなければなりません。`agent_stream`では、レスポンスを最後まで書き終えることです。`agent_client_abort`では、nginxが接続を閉じるまでストリームを止めておくか、モックがまだ書いている間に接続が閉じていたことです。`agent_first_byte`では、nginxが接続を閉じるまでリクエストを待たせることです。`agent_upstream_reset`では、接続をリセットすることです。モックが出力したものは`logs/mock.<scenario>.log`に書かれます。
 
 `agent_upstream_reset`は、`error`のレベルの行を2つ許します。どちらも、モックの`/v1/messages`へのupstreamの接続についての行です。1つ目は`recv() failed (104: Connection reset by peer)`です。nginxは、upstreamの接続のエラーを`error`のレベルで、クライアントの接続のエラーを`info`のレベルでログに書きます。2つ目は`upstream prematurely closed connection`です。バッファリングしないモードで、upstreamがレスポンスの途中で接続を閉じると、nginxはこの行を書きます。これまでの実行で現れたのは1つ目だけです。その行の動作の部分は、「while reading upstream」か「while sending to client」でした。`agent_client_abort`は、`warn`以上のレベルでは何もログに書きません。
+
+`agent_first_byte`は、`upstream timed out (110: Connection timed out) while reading response header from upstream`の行を許します。nginxが、リクエストごとに打ち切る試行について書く行です。2 msの期限は、システムがワーカーをその間動かさないと、次のサーバーへの試行でも切れます。そのため、upstreamブロックには次のサーバーを8回書いてあります。aarch64で、22001個のリクエストを送る実行を10回行いました(2026-11-30)。そのうち5回は、別のビルドと同時に動かしました。次のサーバーへの試行が打ち切られたのは、実行ごとに0回から142回です。どのリクエストにもレスポンスが届きました。
 
 ### TCPのsleepを測る
 
@@ -863,7 +874,7 @@ $ ONLY_RUN=1 sh test/soak/run.sh                       # run without building
 $ ONLY_RUN=1 SOAK_SCENARIOS=sleep,disconnect SOAK_N=100000 sh test/soak/run.sh
 ```
 
-最初の実行には数分かかります。gemをクローンし、mrubyとnginxをビルドするからです。シナリオの実行には約1分かかり、aarch64のコンテナでは、そのうち`agent_*`のシナリオが約18秒です。メモリのテーブルには、シナリオごとに`VmRSS`、`Pss`、`Private_Dirty`の3つのレコードがあり、各サンプルの値をkBで、傾きをリクエストあたりのバイト数で示します。その下の結果のテーブルには、シナリオごとに1つのレコードがあります。ある値がサンプルの間で違うときは、すべての値を`/`で区切って示し、その理由をテーブルの下に挙げます。ログは`build_soak/nginx/soak/logs/`にあり、`error.<scenario>.log`、`stderr.<scenario>.log`、`mock.<scenario>.log`、`soak.log`の4種類です。`mock.<scenario>.log`は、`agent_*`のシナリオでモックのLLMが出力したもので、`soak.log`は`soak.rb`が出力した内容の記録です。
+最初の実行には数分かかります。gemをクローンし、mrubyとnginxをビルドするからです。シナリオの実行には約1分半かかり、aarch64のコンテナでは、そのうち`agent_*`のシナリオが約42秒です。この42秒のうち24秒は`agent_first_byte`です。メモリのテーブルには、シナリオごとに`VmRSS`、`Pss`、`Private_Dirty`の3つのレコードがあり、各サンプルの値をkBで、傾きをリクエストあたりのバイト数で示します。その下の結果のテーブルには、シナリオごとに1つのレコードがあります。ある値がサンプルの間で違うときは、すべての値を`/`で区切って示し、その理由をテーブルの下に挙げます。ログは`build_soak/nginx/soak/logs/`にあり、`error.<scenario>.log`、`stderr.<scenario>.log`、`mock.<scenario>.log`、`soak.log`の4種類です。`mock.<scenario>.log`は、`agent_*`のシナリオでモックのLLMが出力したもので、`soak.log`は`soak.rb`が出力した内容の記録です。
 
 `test.sh`が止めるのは、自分が起動したnginxだけです。説明は上の「nginxを止める」にあります。また、`test.sh`のポートは、ソークテストのポートとは重なりません。
 
@@ -952,7 +963,7 @@ VmRSSの2つの上限は、2026年10月3日にデフォルトのシナリオを�
 
 ### 何を測るか
 
-HTTPでは、ソークのkeep-aliveのシナリオ、下の「性能の比較に入れた共有辞書のシナリオ」の`dict_*`、下のエージェントプロキシのシナリオを測ります。ソークのkeep-aliveのシナリオは`hello`、`headers`、`var`、`filter`、`sleep`、`sub_request`、`file`です。
+HTTPでは、ソークのkeep-aliveのシナリオ、下の「性能の比較に入れた共有辞書のシナリオ」の`dict_*`、下のエージェントプロキシのシナリオ、下の「性能の比較に入れた最初のバイトの期限のシナリオ」の`peer_hook_*`と`first_byte_*`を測ります。ソークのkeep-aliveのシナリオは`hello`、`headers`、`var`、`filter`、`sleep`、`sub_request`、`file`です。
 
 TCPでは`stream_sleep`を測ります。`disconnect`は測りません。
 
@@ -1071,6 +1082,28 @@ Responsesのストリームは、2026年10月19日に測りました。`next`の
 この差は、ヒープの配置で変わります。テンプレートの`/shared_dict`のハンドラを別の内容にすると、同じバイナリで+733、+968、+731になりました。これらのシナリオは、そのlocationへリクエストを送りません。
 
 プロファイルでは、`dict_get`の1010のうち293は2つのStringに使われます。2つのStringは、キーのリテラルと結果です。192は、ツリーの探索とキーの比較に使われます。スクリプトに`Nginx::SharedDict["perf"].get`と書くと、`dict_lookup`の分も加わり、合わせて1740命令です。`dict_lookup`のうち201は、定数`Nginx::SharedDict`を探す`mrb_const_get`です。この定数はmrubyの定数キャッシュに入りません。1つのハンドラで何度も操作するスクリプトでは、共有辞書を変数に入れてください。
+
+### 性能の比較に入れた最初のバイトの期限のシナリオ
+
+これらのシナリオは、[mruby_upstream_first_byte_timeout](../../directives/README.md#mruby_upstream_first_byte_timeout)と、upstreamのpeerへのフックが、リクエストあたりに使う命令の数を測ります。テンプレートは`test/soak/nginx.first_byte.conf`です。ディレクティブを知らないnginxはこのテンプレートで起動できないので、ほかのシナリオとテンプレートを分けています。プロキシの設定は`nginx.agent.conf`と同じです。Rubyのハンドラのあるlocationと、同じポートの2つ目のserverは無いので、単純なプロキシのリクエストが使う命令は`proxy_plain_2k`より約400少なくなります。
+
+| シナリオ | リクエスト | location |
+|---|---|---|
+| `peer_hook_2k`、`peer_hook_stream_50` | `proxy_plain_2k`、`proxy_stream_plain_50`と同じ | ディレクティブは無い。設定のほかのlocationにディレクティブがある |
+| `first_byte_2k`、`first_byte_stream_50` | 同じ | ディレクティブがあり、期限は切れない |
+
+最初の測定は2026-11-30です。#899のベースとヘッドを、nginx 1.31.8、Ubuntu 22.04(gcc 11、valgrind 3.18.1)、aarch64のコンテナ、`PERF_N=20000`で測りました。「ディレクティブ無し」は、同じテンプレートから、ディレクティブの2行を除いたものです。ベースも、このテンプレートなら起動します。値はリクエストあたりのIrです。どのシナリオも、RubyとGCを動かしません。
+
+| シナリオ | ベース、ディレクティブ無し | ヘッド、ディレクティブ無し | ヘッド | ベースとヘッドの差 |
+|---|---|---|---|---|
+| `peer_hook_2k` | 21411 | 21412 | 21457 | +46 (+0.22%) |
+| `peer_hook_stream_50` | 52904 | 53390 | 53389 | +486 (+0.92%) |
+| `first_byte_2k` | 21473 | 21472 | 21737 | +264 (+1.23%) |
+| `first_byte_stream_50` | 52813 | 53449 | 53787 | +974 (+1.85%) |
+
+- ディレクティブの無いlocationからupstreamへ送るリクエストでは、46命令増えます。増えるのは、`peer.init`のラッパーと、logフェーズのハンドラです。このハンドラ自身の命令は12で、この設定のすべてのリクエストで動きます。
+- 期限のあるリクエストでは、264命令増えます。上のフックに、リクエストのプールから確保する構造体、`get`と`free`のラッパー、1つのタイマーの設定と削除が加わります。
+- ストリームの差は、レスポンスが届いたタイミングで変わります([エージェントプロキシのシナリオ](#性能の比較に入れたエージェントプロキシのシナリオ))。リクエストあたりの`non_buffered_calls`は、ベースで4.47と4.33、ヘッドで4.80と4.85でした。1回あたり約1000命令です。ディレクティブ無しのヘッドは4.85と4.83回で、ヘッドとの差は-1と+338命令です。
 
 ### しきい値とキャリブレーション
 

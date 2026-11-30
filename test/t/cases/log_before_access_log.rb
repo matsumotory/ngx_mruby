@@ -7,7 +7,8 @@
 # A request is sent with HTTP/1.0, and tcp_client returns when nginx closed
 # the connection. nginx runs the log phase before it closes the connection,
 # so the line of the request is in the access log by then. The log format
-# is "$request_uri $status $log_value".
+# is "$request_uri $status $log_value", and $log_from_store in its place for
+# /store and /store_unassigned.
 
 t = SimpleTest.new "ngx_mruby test: log handlers before access_log"
 
@@ -48,6 +49,19 @@ end
   ['/assign_file', 'a file-based log handler', 'assign_file', 'from-file'],
 ].each do |path, what, body, value|
   t.assert('log handler', "access_log writes the variable that #{what} assigned") do
+    status, line, got_body, access, _errors = log_before_access_log_get(path)
+    t.assert_equal 'EOF', status
+    t.assert_equal 'HTTP/1.1 200 OK', line
+    t.assert_equal body, got_body
+    t.assert_equal ["#{path} 200 #{value}"], access
+  end
+end
+
+[
+  ['/store', 'what a log handler assigned to an mruby_variable from the request store', 'store', 'model-a'],
+  ['/store_unassigned', 'the value of mruby_variable when no handler assigned it', 'store_unassigned', '-'],
+].each do |path, what, body, value|
+  t.assert('log handler', "access_log writes #{what}") do
     status, line, got_body, access, _errors = log_before_access_log_get(path)
     t.assert_equal 'EOF', status
     t.assert_equal 'HTTP/1.1 200 OK', line

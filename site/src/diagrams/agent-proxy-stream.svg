@@ -3,7 +3,7 @@
   <circle class="d-now" cx="12" cy="14" r="6" />
   <circle class="d-later" cx="12" cy="42" r="6" />
   <rect class="d-box" x="32" y="72" width="512" height="56" />
-  <circle class="d-later" cx="12" cy="100" r="6" />
+  <circle class="d-now" cx="12" cy="100" r="6" />
   <path class="d-line" d="M288 128 V152" />
   <rect class="d-box" x="32" y="152" width="512" height="56" />
   <circle class="d-now" cx="12" cy="180" r="6" />

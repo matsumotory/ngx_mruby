@@ -25,6 +25,9 @@
 #   --status CODE        answer every POST with this status and an error
 #                        body of its API, before any event [off]
 #   --delay-ms MS        wait MS milliseconds between two events [0]
+#   --silent             read every POST request and write nothing, until the
+#                        other side closes the connection (held and
+#                        held_closed count these requests as well) [off]
 #   --one-write          write the head and the whole stream with one write
 #                        instead of one write per event [off]
 #   --terminal NAME      the event that ends a Responses stream:
@@ -86,8 +89,9 @@
 #   connections        connections accepted
 #   requests           POST /v1/messages and POST /v1/responses requests read
 #   completed          answers written in full (also error statuses)
-#   held               streams waiting in --hold-after now
-#   held_closed        streams in --hold-after that the other side closed
+#   held               requests waiting in --hold-after or --silent now
+#   held_closed        requests in --hold-after or --silent that the other
+#                      side closed
 #   reset              connections reset by --reset-after
 #   write_failed       answers that could not be written in full because the
 #                      other side closed the connection
@@ -98,7 +102,7 @@ require 'socket'
 
 module MockLLM
   DEFAULTS = { events: 50, delta_text: 'hello ', hold_after: nil, reset_after: nil, status: nil,
-               delay_ms: 0, one_write: false, terminal: 'completed' }.freeze
+               delay_ms: 0, one_write: false, silent: false, terminal: 'completed' }.freeze
   # The paths of POST requests that the mock answers, and their API.
   APIS = { '/v1/messages' => :messages, '/v1/responses' => :responses }.freeze
   # The events that can end a Responses stream (--terminal, x-mock-terminal).
@@ -295,6 +299,7 @@ module MockLLM
       when '--status' then options[:status] = Integer(value.call, 10)
       when '--delay-ms' then options[:delay_ms] = Integer(value.call, 10)
       when '--one-write' then options[:one_write] = true
+      when '--silent' then options[:silent] = true
       when '--terminal'
         options[:terminal] = value.call
         raise ArgumentError, "--terminal must be one of #{TERMINALS.join(', ')}" unless TERMINALS.include?(options[:terminal])
@@ -460,6 +465,8 @@ module MockLLM
       end
 
       count(:requests)
+      return hold(sock) if @options[:silent]
+
       opts, bad_header = request_options(req[:headers])
       if bad_header
         return write_full(sock, head(400, 'application/json', extra, MockLLM.error_body(400, bad_header, api: api)))
@@ -569,7 +576,7 @@ module MockLLM
     end
 
     # Waits until the other side closes the connection; reads and drops
-    # whatever arrives meanwhile.
+    # whatever arrives meanwhile. Returns false.
     def hold(sock)
       count(:held)
       begin
@@ -581,6 +588,7 @@ module MockLLM
         @counts[:held] -= 1
         @counts[:held_closed] += 1
       end
+      false
     end
   end
 end

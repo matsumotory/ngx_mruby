@@ -817,11 +817,12 @@ sh test/check_added_files.sh origin/<base> HEAD   # the files job: no added file
   upstream that `test/t/cases/_agent_proxy_client.rb` starts, 12399 to a test
   in `test/t/ngx_mruby.rb`; 18173 is also a UDP port, for the HTTP/3 of
   `test/t/cases/http2_http3.rb`). `TEST_SH_PORT_OFFSET=N` moves every port of the
-  suite by N (from -2345 to 47336): two checkouts can run `test.sh` at the
-  same time on one machine with offsets 120 or more apart (the other limits
+  suite by N (from -2345 to 47236): two checkouts can run `test.sh` at the
+  same time on one machine with offsets 220 or more apart (the other limits
   are under "Ports" in `docs/test/README.md`); with the same ports, the
   second run fails when it finds them taken. A new test writes each port as
-  five digits within 12345-12399 or 18080-18199, and runs a CRuby helper
+  five digits within 12345-12399 or 18080-18299 (every number up to 18199 is
+  taken on `next`), and runs a CRuby helper
   through `suite_path` (see "Ports" in `docs/test/README.md`). `test.sh` stops only the
   nginx that it started, by its pid, and at the start the nginx that an
   earlier run in the same build directory left running (the pid in
@@ -1288,7 +1289,7 @@ npm run preview           # serves dist/ at http://localhost:4321/
   `test/html/`, and assertions in `test/t/cases/<name>.rb` (see
   `docs/test/README.md`). A case of `master` reaches `next` by the merge,
   so take a port that is free on both branches (`git grep` the number on
-  `origin/master` and on `origin/next`), from 18080 to 18199 for HTTP and
+  `origin/master` and on `origin/next`), from 18080 to 18299 for HTTP and
   from 12345 to 12399 for stream, the ranges that `TEST_SH_PORT_OFFSET`
   moves; ports below 18110 are allowed. Edit `test/conf/nginx.conf` and
   `test/t/ngx_mruby.rb` only for tests that need the main server.

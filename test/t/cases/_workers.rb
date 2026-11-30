@@ -6,7 +6,7 @@
 # cases run test/t/cases/_second_instance.rb (see "Several workers and
 # reloads" in docs/test/README.md).
 #
-# Usage: ruby test/t/cases/_workers.rb isolation|reload|shutdown|shared_dict
+# Usage: ruby test/t/cases/_workers.rb isolation|reload|shutdown|shared_dict|first_byte
 #
 # NGINX_INSTALL_DIR names the nginx that test.sh installed. The nginx of a
 # mode uses the prefix NGINX_INSTALL_DIR/workers/MODE/ and the configuration
@@ -35,6 +35,8 @@
 #   same time, writes a key and reads it in every worker, then reloads with
 #   another size of one dictionary and with evict on another, and reads them
 #   again.
+# first_byte: one worker, in front of upstream servers that the script runs.
+#   The requests and the keys that it prints are in _first_byte.rb.
 #
 # The script prints one "key=value" line for each observation; the key
 # response comes once for each request. The keys:
@@ -122,6 +124,7 @@ MODES = {
   'reload' => { workers: 2, http: [18181], stream: [12379] },
   'shutdown' => { workers: 1, http: [18185], stream: [12393] },
   'shared_dict' => { workers: 4, http: [18180, 18181], stream: [] },
+  'first_byte' => { workers: 1, http: [18180, 18181, 18185], stream: [], connections: 256 },
 }.freeze
 
 ERROR_LEVEL = /\[(error|crit|alert|emerg)\]/.freeze
@@ -197,9 +200,13 @@ end
 
 class WorkersNginx
   attr_reader :pid
+  # what write_conf puts in the place of a text of the configuration, besides
+  # __GENERATION__ and __PREFIX__
+  attr_accessor :values
 
   def initialize(mode)
     @spec = MODES.fetch(mode)
+    @values = {}
     @install = ENV.fetch('NGINX_INSTALL_DIR')
     @prefix = File.join(@install, 'workers', mode) + '/'
     @conf = File.join(@prefix, 'nginx.conf')
@@ -209,6 +216,7 @@ class WorkersNginx
     @pid = nil
     @status = nil
     @seen = [] # every worker pid seen, of every generation
+    @children = [] # and those of the other processes of the master
   end
 
   def prefix_path(name)
@@ -218,6 +226,7 @@ class WorkersNginx
   def write_conf(generation)
     so = File.join(@install, 'modules', 'ngx_http_mruby_module.so')
     body = @template.gsub('__GENERATION__', generation.to_s).gsub('__PREFIX__', @prefix)
+    @values.each { |text, value| body = body.gsub(text, value.to_s) }
     File.write(@conf, [
       File.exist?(so) ? "load_module #{so};" : '',
       'daemon off;',
@@ -228,7 +237,7 @@ class WorkersNginx
       Process.euid.zero? ? 'user root;' : '',
       "pid #{prefix_path('nginx.pid')};",
       "error_log #{@error_log} notice;",
-      'events { worker_connections 64; }',
+      "events { worker_connections #{@spec[:connections] || 64}; }",
       body,
     ].join("\n"))
   end
@@ -273,9 +282,14 @@ class WorkersNginx
     status.signaled? ? "ended by signal #{status.termsig}" : "exited #{status.exitstatus}"
   end
 
-  # The workers that the master runs now, sorted. Each is added to @seen.
+  # The workers that the master runs now, sorted. Each is added to @seen. Only
+  # the processes that the error log names as workers count: with
+  # proxy_cache_path the master also runs the cache manager and the cache
+  # loader.
   def workers
-    pids = processes.select { |_, p| p[:ppid] == @pid && !p[:stat].start_with?('Z') }.keys.sort
+    children = processes.select { |_, p| p[:ppid] == @pid && !p[:stat].start_with?('Z') }.keys.sort
+    pids = children & log.map { |l| l[/: start worker process (\d+)$/, 1].to_i }
+    @children |= children
     @seen |= pids
     pids
   end
@@ -322,6 +336,16 @@ class WorkersNginx
     !p.nil? && !p[:stat].start_with?('Z') && p[:args].include?('nginx')
   end
 
+  # Sends SIGQUIT to the master that the pid file names, and waits until it
+  # has ended. Returns how it ended and how many workers have.
+  def quit
+    workers
+    kill(:QUIT, master)
+    wait_until('the master to end after SIGQUIT') { Process.waitpid(@pid, Process::WNOHANG) }
+    @status = $?
+    "master #{describe(@status)}; #{workers_ended(now + LIMIT)} of #{@seen.size} workers ended"
+  end
+
   # Sends SIGTERM to the master that the pid file names and waits until it
   # and every worker that it ran have ended. The master sends its workers the
   # command to terminate and collects them before it exits. It waits for
@@ -340,7 +364,7 @@ class WorkersNginx
         return "master #{describe(@status)}; #{workers_ended(deadline)} of #{@seen.size} workers ended"
       end
       if now > deadline
-        ([@pid] + @seen).each { |p| kill(:KILL, p) if alive?(p) }
+        ([@pid] + @children).each { |p| kill(:KILL, p) if alive?(p) }
         Process.waitpid(@pid)
         @status = $?
         return "killed after #{LIMIT} seconds"
@@ -360,6 +384,10 @@ class WorkersNginx
       end
       sleep 0.05
     end
+  ensure
+    # nothing of a master that has ended is left behind; one that ended by
+    # itself has waited for all its processes
+    (@children - @seen).each { |p| kill(:KILL, p) if alive?(p) }
   end
 
   def collect
@@ -576,7 +604,10 @@ begin
   when 'isolation' then run_isolation(nginx)
   when 'reload' then run_reload(nginx)
   when 'shutdown' then run_shutdown(nginx)
-  else run_shared_dict(nginx)
+  when 'shared_dict' then run_shared_dict(nginx)
+  else
+    require_relative '_first_byte'
+    run_first_byte(nginx)
   end
 rescue StandardError => e
   out 'error', "#{e.class}: #{e.message}"

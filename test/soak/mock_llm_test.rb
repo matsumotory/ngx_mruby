@@ -208,6 +208,29 @@ ensure
   server.stop
 end
 
+# --silent: no answer, and the connection stays open until the client closes
+# it, also for a request without a stream.
+port = free_port
+server = MockLLM::Server.new([port], silent: true).start
+begin
+  [[message, '/v1/messages'], [body, '/v1/messages'], [body, '/v1/responses']].each_with_index do |(request_body, path), i|
+    client = Client.new(port, io_timeout: 0.3)
+    answer = begin
+      client.request('POST', path, {}, request_body)
+    rescue Client::Timeout
+      'no answer'
+    end
+    check("--silent #{path}", [answer, wait_for(server, :held, 1)], ['no answer', 1])
+    client.close
+    check("--silent #{path}: closed by the client", wait_for(server, :held_closed, i + 1), i + 1)
+  end
+  stats = server.stats
+  check('--silent: the counters', stats.values_at(:requests, :completed, :held, :write_failed), [3, 0, 0, 0])
+  check('--silent on the command line', MockLLM.parse_args(%w[--port 1 --silent]), [[1], MockLLM::DEFAULTS.merge(silent: true)])
+ensure
+  server.stop
+end
+
 FAILURES.each { |f| warn "mock_llm_test: #{f}" }
 puts "mock_llm_test: #{FAILURES.empty? ? 'ok' : "#{FAILURES.size} failed"}"
 exit(FAILURES.empty? ? 0 : 1)

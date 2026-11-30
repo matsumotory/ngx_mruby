@@ -77,7 +77,8 @@ EXACT_KEYS = %i[gc_live gc_root gc_root_fibers gc_arena_idx timers stream_timers
 # defined in SCENARIOS (test/soak/scenarios.rb) but left out here runs only
 # when SOAK_SCENARIOS names it.
 DEFAULT_SCENARIOS = %w[hello headers var filter sleep sub_request file disconnect shared_dict
-                       agent_stream agent_client_abort agent_upstream_reset agent_responses_stream stream_sleep].freeze
+                       agent_stream agent_client_abort agent_upstream_reset agent_responses_stream agent_first_byte
+                       stream_sleep].freeze
 
 class SoakError < StandardError; end
 
@@ -354,10 +355,10 @@ def stub_status
 end
 
 # Whether nginx may keep idle connections to the mock open between requests:
-# in :abort and :cut scenarios no response ends normally, so nginx closes
-# every upstream connection.
+# in :abort and :cut scenarios, and when the mock holds every request, no
+# response of the mock ends normally, so nginx closes every connection to it.
 def idle_upstream?(scenario)
-  scenario.mode == :keepalive
+  scenario.mode == :keepalive && !scenario.held
 end
 
 # Waits until the only open connection is the one asking /status, then reads
@@ -543,10 +544,10 @@ ensure
 end
 
 # The mock's counters after the last sample: every request reached it once,
-# and each ended as the scenario's mode makes it end (written in full; held
-# until nginx closed the connection, or found closed while writing; reset).
+# and each ended as the scenario makes it end (written in full; held until
+# nginx closed the connection, or found closed while writing; reset).
 def mock_problems(scenario, stats, sent)
-  ended = case scenario.mode
+  ended = case scenario.held ? :abort : scenario.mode
           when :abort then { 'held until nginx closed it or found closed while writing' => stats[:held_closed] + stats[:write_failed] }
           when :cut then { 'reset' => stats[:reset] }
           else { 'written in full' => stats[:completed] }
