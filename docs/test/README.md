@@ -2739,15 +2739,19 @@ literal of its key. The plan's target is at most 0.1 H, 1186 Ir.
 
 | Scenario | Ir/req (w/o GC) | Difference w/o GC |
 |---|---|---|
-| `dict_base` | 11608 (10647) | - |
-| `dict_lookup` | 12341 (11380) | +733 from `dict_base` |
-| `dict_get` | 13821 (12348) | +968 from `dict_lookup` |
-| `dict_incr` | 13332 (12111) | +731 from `dict_lookup` |
+| `dict_base` | 11572 (10610) | - |
+| `dict_lookup` | 12301 (11340) | +730 from `dict_base` |
+| `dict_get` | 13822 (12350) | +1010 from `dict_lookup` |
+| `dict_incr` | 13444 (12222) | +882 from `dict_lookup` |
 
-Of the 968 of `dict_get`, the profile gives 293 to the two Strings (the
+The differences move with the layout of the heap: with another handler in the
+`/shared_dict` location of the template, which these scenarios do not request,
+the same binary measured +733, +968 and +731.
+
+Of the 1010 of `dict_get`, the profile gives 293 to the two Strings (the
 literal of the key and the result), and 192 to the walk of the tree with its
 comparisons. A script that writes `Nginx::SharedDict["perf"].get` pays
-`dict_lookup` as well, 1701 Ir in all: 201 of the lookup are the constant
+`dict_lookup` as well, 1740 Ir in all: 201 of the lookup are the constant
 `Nginx::SharedDict`, which mruby's constant cache does not hold (`mrb_const_get`).
 A script with several operations in one handler keeps the dictionary in a
 variable.
