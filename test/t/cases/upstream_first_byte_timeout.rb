@@ -14,11 +14,12 @@
 # nothing else: that a request had no deadline shows in its 200, and which
 # configured deadline it had in the log. That a deadline does not end late shows
 # only where the location has a proxy_read_timeout just above it, which would
-# end first: for each of two attempts, and for a reused connection. So the upper
-# bound is far above the waits. All requests run at the same time in one worker,
-# and under valgrind, beside 33 busy loops on 11 CPUs, a wait of 1 second ended
-# after up to 4.4 seconds, two after up to 4.9 and one of 3.5 after up to 7.1
-# (2026-11-30).
+# end first: for each of two attempts, and for a reused connection.
+#
+# The upper bound is far above the waits, because all requests run at the same
+# time in one worker: under valgrind, beside 33 busy loops on 11 CPUs, a wait of
+# 1 second ended after up to 4.4 seconds, two after up to 4.9 and one of 3.5
+# after up to 7.1 (2026-11-30).
 
 t = SimpleTest.new "ngx_mruby test: first-byte deadline of an upstream"
 

@@ -385,8 +385,8 @@ class WorkersNginx
       sleep 0.05
     end
   ensure
-    # nothing of a master that was killed is left behind; one that ended by
-    # itself has waited for all its processes
+    # no process that was seen of a master that was killed is left behind; a
+    # master that ended by itself has waited for all its processes
     (@children - @seen).each { |p| kill(:KILL, p) if alive?(p) } unless @status&.success?
   end
 

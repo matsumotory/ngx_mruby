@@ -399,6 +399,7 @@ def run_first_byte(nginx)
   a.request('id=reload')
   nginx.reload(2)
   wait_until('generation 2 to answer') { get(port, '/generation').include?('generation 2') }
+  nginx.workers # so that its processes are known, should the master be killed
   out 'reload_in_flight', waiting.alive?
   started = now
   a.release
