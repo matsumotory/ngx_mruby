@@ -475,6 +475,9 @@ Phase:   initialize master process
 Activates the cache for connections to upstream servers.
 It's same as ngx_http_upstream_module's [keepalive](http://nginx.org/en/docs/http/ngx_http_upstream_module.html#keepalive).
 
+`sticky learn` with the parameter `header` (nginx 1.29.6 and later) and `least_time header inflight` (nginx 1.31) of the same `upstream {}` block work as they do with nginx's `keepalive`.
+Before 2.7.17, `sticky learn ... header` had to come after `mruby_upstream_keepalive` in the block, and `least_time header inflight` did not count the time of the header.
+
 TODO: describe the difference between keepalive and mruby_upstream_keepalive.
 
 # Stream module directives
