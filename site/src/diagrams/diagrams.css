@@ -44,10 +44,10 @@
 }
 /* The symbols of the owner's practice for what exists and what is
    planned (3.5, the agent proxy diagrams): a filled circle for what exists
-   today, a ring for the next step, a dashed ring for a later one; a legend
-   or the text says what each means, since the symbols alone do not reach
-   3:1 */
-.diagram-drawing :is(.d-now, .d-next, .d-later) {
+   today, a dashed ring for a later step (no diagram has the ring of the
+   next step); a legend or the text says what each means, since the symbols
+   alone do not reach 3:1 */
+.diagram-drawing :is(.d-now, .d-later) {
   fill: none;
   stroke: var(--color-text-muted);
   stroke-width: 1.5px;

@@ -44,7 +44,7 @@ location = /v1/messages {
 
 ### 計画：計上とストリーム制御
 
-共有使用量の計上とイベント分割・フィルタは計画7a・7bの対象です。図は予定する配置を示します。アプリにコピーして使えるAPIは未実装です。
+共有使用量の計上は計画の7bと7e、イベントの分割とフィルタは7bの対象です。図は予定する配置を示します。アプリにコピーして使えるAPIは未実装です。
 
 <a id="計画中プロバイダとの通信方針"></a>
 
@@ -89,8 +89,7 @@ source: docs/proposals/v3-plan.md 407-447 558-576
 source: test/conf/conf.d/60-agent-proxy.conf 14-111
 at: 8d1500bf0 2026-10-29
 leg-now: 現在：<wbr>`next`で<wbr>動き、<wbr>`agent_proxy.rb`が<wbr>確かめる
-leg-next: ステップ4：<wbr>v3の<wbr>計画の<wbr>次の<wbr>ステップ
-leg-later: ステップ7aから7e：<wbr>v3の<wbr>計画の<wbr>後の<wbr>ステップ
+leg-later: ステップ7bから7e：<wbr>v3の<wbr>計画の<wbr>後の<wbr>ステップ
 
 key: 現在：<wbr>server rewriteハンドラが<wbr>クライアントの<wbr>キーを<wbr>確かめる。<wbr>既知でない<wbr>キーには<wbr>JSONの<wbr>ボディの<wbr>401
 limit: 現在：<wbr>クライアントの<wbr>キーごとの<wbr>`limit_conn`。<wbr>同じ<wbr>キーの<wbr>2つ目の<wbr>ストリームには<wbr>429
@@ -111,7 +110,7 @@ source: docs/proposals/v3-plan.md 412-452 563-581
 source: test/conf/conf.d/60-agent-proxy.conf 44-55
 at: ce7d10683 2026-11-09
 leg-now: 現在：<wbr>`next`で<wbr>動き、<wbr>項目に<wbr>書いた<wbr>テストが<wbr>確かめる
-leg-later: ステップ7aから7e：<wbr>v3の<wbr>計画の<wbr>後の<wbr>ステップ
+leg-later: ステップ7bから7e：<wbr>v3の<wbr>計画の<wbr>後の<wbr>ステップ
 
 deadline: 現在：<wbr>最初の<wbr>バイトの<wbr>期限で、<wbr>ヘッダを<wbr>送らない<wbr>プロバイダを<wbr>打ち切る。<wbr>`upstream_first_byte_timeout.rb`が<wbr>確かめる
 relay: 現在：<wbr>nginxが<wbr>プロバイダの<wbr>イベントを、<wbr>届くたびに、<wbr>1バイトも<wbr>変えずに<wbr>中継する。<wbr>`agent_proxy.rb`が<wbr>確かめる
@@ -132,8 +131,7 @@ source: docs/proposals/v3-plan.md 424-447
 source: test/conf/conf.d/60-agent-proxy.conf 93-110
 at: 8d1500bf0 2026-10-29
 leg-now: 現在：<wbr>`next`で<wbr>動き、<wbr>`agent_proxy.rb`が<wbr>確かめる
-leg-next: ステップ4：<wbr>v3の<wbr>計画の<wbr>次の<wbr>ステップ
-leg-later: ステップ7aから7e：<wbr>v3の<wbr>計画の<wbr>後の<wbr>ステップ
+leg-later: ステップ7bから7e：<wbr>v3の<wbr>計画の<wbr>後の<wbr>ステップ
 
 own-errors: 現在：<wbr>プロキシが<wbr>401と<wbr>429を<wbr>JSONの<wbr>ボディで<wbr>自分で<wbr>返し、<wbr>403を<wbr>nginxの<wbr>エラーページで<wbr>返す
 models: ステップ7e：<wbr>クライアントの<wbr>モデルの<wbr>許可リストから<wbr>答える<wbr>`GET /v1/models`と、<wbr>最初の<wbr>バイトの<wbr>期限の<wbr>後の<wbr>504

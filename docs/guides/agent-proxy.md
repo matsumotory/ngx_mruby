@@ -67,9 +67,9 @@ not with the recipes below.
 
 ### Planned: usage accounting and stream controls
 
-Shared usage accounting and event framing/filtering belong to plan steps 7a
-and 7b. The diagrams below show their intended positions, not APIs that can
-already be copied into an application.
+Shared usage accounting belongs to plan steps 7b and 7e, and event
+framing/filtering to 7b. The diagrams below show their intended positions, not
+APIs that can already be copied into an application.
 
 ### Planned: provider transport policy
 
@@ -133,8 +133,7 @@ source: docs/proposals/v3-plan.md 407-447 558-576
 source: test/conf/conf.d/60-agent-proxy.conf 14-111
 at: 8d1500bf0 2026-10-29
 leg-now: Today: on `next`, checked by `agent_proxy.rb`
-leg-next: Step 4: the next step of the v3 plan
-leg-later: Steps 7a to 7e: later steps of the v3 plan
+leg-later: Steps 7b to 7e: later steps of the v3 plan
 key: Today: the server rewrite handler checks the client key; an unknown key gets 401 with a JSON body
 limit: Today: `limit_conn` per client key; a second stream of the key gets 429
 route: Today: the access handler routes by the `model` of the body and swaps the credential; 403 for an unknown model
@@ -154,7 +153,7 @@ source: docs/proposals/v3-plan.md 412-452 563-581
 source: test/conf/conf.d/60-agent-proxy.conf 44-55
 at: ce7d10683 2026-11-09
 leg-now: Today: on `next`, checked by the case that the step names
-leg-later: Steps 7a to 7e: later steps of the v3 plan
+leg-later: Steps 7b to 7e: later steps of the v3 plan
 deadline: Today: the first-byte deadline gives up a provider that sends no header; `upstream_first_byte_timeout.rb` checks it
 relay: Today: nginx relays the events of the provider byte for byte as they arrive; `agent_proxy.rb` checks it
 frame: Step 7b: the event filter frames the events in C and calls Ruby once per listed event
@@ -174,8 +173,7 @@ source: docs/proposals/v3-plan.md 424-447
 source: test/conf/conf.d/60-agent-proxy.conf 93-110
 at: 8d1500bf0 2026-10-29
 leg-now: Today: on `next`, checked by `agent_proxy.rb`
-leg-next: Step 4: the next step of the v3 plan
-leg-later: Steps 7a to 7e: later steps of the v3 plan
+leg-later: Steps 7b to 7e: later steps of the v3 plan
 own-errors: Today: the proxy answers 401 and 429 itself with JSON bodies, and 403 with nginx's error page
 models: Step 7e: `GET /v1/models` from the client's model allowlist, and 504 after the first-byte deadline
 pass: Today: `POST /v1/messages` and `POST /v1/responses` with their streams pass through unchanged

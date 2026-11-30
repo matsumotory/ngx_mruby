@@ -28,14 +28,14 @@
 .diagram-agent-proxy-request .diagram-drawing-wide {
   display: none;
 }
-.diagram-agent-proxy-request :is([data-key="leg-now"], [data-key="leg-next"], [data-key="leg-later"]) {
+.diagram-agent-proxy-request :is([data-key="leg-now"], [data-key="leg-later"]) {
   color: var(--color-text-muted);
 }
 /* Below 36rem the labels start with their status in words, and the
    legend of the symbols, which this arrangement does not draw, is left out
    (it has no row there) so that the diagram fits the screen at 390 by 664
    px (3.5) */
-.diagram-agent-proxy-request :is([data-key="leg-now"], [data-key="leg-next"], [data-key="leg-later"]) {
+.diagram-agent-proxy-request :is([data-key="leg-now"], [data-key="leg-later"]) {
   display: none;
 }
 .diagram-agent-proxy-request .diagram-label code {
@@ -45,10 +45,9 @@
   .diagram-agent-proxy-request .diagram-grid {
     width: 34rem;
     grid-template-columns: 2rem 32rem;
-    grid-template-rows: 1.75rem 1.75rem 1.75rem 1rem 3.5rem 1.5rem 3.5rem 1.5rem 3.5rem 1.5rem 3.5rem 1.5rem 3.5rem 1.5rem 3.5rem 1.5rem 3.5rem;
+    grid-template-rows: 1.75rem 1.75rem 1rem 3.5rem 1.5rem 3.5rem 1.5rem 3.5rem 1.5rem 3.5rem 1.5rem 3.5rem 1.5rem 3.5rem 1.5rem 3.5rem;
     grid-template-areas:
       ". leg-now"
-      ". leg-next"
       ". leg-later"
       ". ."
       ". key"
@@ -77,16 +76,13 @@
     align-self: center;
     padding-inline: var(--space-3);
   }
-  .diagram-agent-proxy-request :is([data-key="leg-now"], [data-key="leg-next"], [data-key="leg-later"]) {
+  .diagram-agent-proxy-request :is([data-key="leg-now"], [data-key="leg-later"]) {
     display: block;
     padding-inline: var(--space-2);
   }
 }
 .diagram-agent-proxy-request [data-key="leg-now"] {
   grid-area: leg-now;
-}
-.diagram-agent-proxy-request [data-key="leg-next"] {
-  grid-area: leg-next;
 }
 .diagram-agent-proxy-request [data-key="leg-later"] {
   grid-area: leg-later;
