@@ -54,6 +54,7 @@ typedef struct {
 
   ngx_event_get_peer_pt original_get_peer;
   ngx_event_free_peer_pt original_free_peer;
+  ngx_event_notify_peer_pt original_notify;
 
 #if (NGX_HTTP_SSL)
   ngx_event_set_peer_session_pt original_set_session;
@@ -76,6 +77,7 @@ typedef struct {
 static ngx_int_t __ngx_http_upstream_init_keepalive_peer(ngx_http_request_t *r, ngx_http_upstream_srv_conf_t *us);
 static ngx_int_t __ngx_http_upstream_get_keepalive_peer(ngx_peer_connection_t *pc, void *data);
 static void __ngx_http_upstream_free_keepalive_peer(ngx_peer_connection_t *pc, void *data, ngx_uint_t state);
+static void __ngx_http_upstream_notify_keepalive_peer(ngx_peer_connection_t *pc, void *data, ngx_uint_t type);
 
 static void __ngx_http_upstream_keepalive_dummy_handler(ngx_event_t *ev);
 static void __ngx_http_upstream_keepalive_close_handler(ngx_event_t *ev);
@@ -186,6 +188,12 @@ static ngx_int_t __ngx_http_upstream_init_keepalive_peer(ngx_http_request_t *r, 
   r->upstream->peer.data = kp;
   r->upstream->peer.get = __ngx_http_upstream_get_keepalive_peer;
   r->upstream->peer.free = __ngx_http_upstream_free_keepalive_peer;
+
+  /* a peer that has no notify keeps NULL */
+  if (r->upstream->peer.notify) {
+    kp->original_notify = r->upstream->peer.notify;
+    r->upstream->peer.notify = __ngx_http_upstream_notify_keepalive_peer;
+  }
 
 #if (NGX_HTTP_SSL)
   kp->original_set_session = r->upstream->peer.set_session;
@@ -326,6 +334,13 @@ static void __ngx_http_upstream_free_keepalive_peer(ngx_peer_connection_t *pc, v
 invalid:
 
   kp->original_free_peer(pc, kp->data, state);
+}
+
+static void __ngx_http_upstream_notify_keepalive_peer(ngx_peer_connection_t *pc, void *data, ngx_uint_t type)
+{
+  __ngx_http_upstream_keepalive_peer_data_t *kp = data;
+
+  kp->original_notify(pc, kp->data, type);
 }
 
 static void __ngx_http_upstream_keepalive_dummy_handler(ngx_event_t *ev)
