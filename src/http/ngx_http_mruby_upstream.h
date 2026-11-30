@@ -287,6 +287,21 @@ static void __ngx_http_upstream_free_keepalive_peer(ngx_peer_connection_t *pc, v
     goto invalid;
   }
 
+#if (NGX_SSL || NGX_COMPAT) && !(NGX_HTTP_SSL)
+  /*
+   * The field c->ssl exists under NGX_SSL || NGX_COMPAT, but
+   * __ngx_http_upstream_keepalive_close shuts an SSL connection down only
+   * under NGX_HTTP_SSL, where ngx_ssl_shutdown is compiled in. A module built
+   * without it, for example with --with-compat and without
+   * --with-http_ssl_module and then loaded into an nginx that has SSL, cannot
+   * free the SSL object of a cached connection. Do not keep such a connection;
+   * nginx closes it, with the SSL object, on the invalid path instead.
+   */
+  if (c->ssl) {
+    goto invalid;
+  }
+#endif
+
   if (ngx_handle_read_event(c->read, 0) != NGX_OK) {
     goto invalid;
   }
