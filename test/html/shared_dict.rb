@@ -266,22 +266,24 @@ when "full"
   try.call("empty") { full.size }
 
 when "evict"
+  # Entries of 5000 bytes: with pages of 64 KB, 8 of them are a page, so that
+  # the removal of 30 gives whole pages.
   clear.call(evict)
-  evict.set("kept", "k" * 1000)
-  evict.set("idle", "i" * 1000)
+  evict.set("kept", "k" * 5000)
+  evict.set("idle", "i" * 5000)
   evict.incr("counter", 1)
   2000.times do |i|
-    evict.set("e#{i}", "x" * 1000)
+    evict.set("e#{i}", "x" * 5000)
     evict.get("kept") if i % 10 == 0
     evict.incr("counter") if i % 10 == 5
   end
   try.call("the last ones") { [evict.get("e1999").size, evict.get("e1998").size] }
   try.call("the first ones") { [evict.get("idle"), evict.get("e0")] }
   try.call("the ones in use") { [evict.get("kept").size, evict.get("counter")] }
-  try.call("size") { evict.size < 1100 && evict.size > 300 }
+  try.call("size") { evict.size < 300 && evict.size > 60 }
   try.call("an entry that grows keeps its place") do
-    evict.set("kept", "K" * 4000)
-    evict.get("kept") == "K" * 4000
+    evict.set("kept", "K" * 9000)
+    evict.get("kept") == "K" * 9000
   end
   size = evict.size
   try.call("what can never fit") { evict.set("huge", "h" * 2_000_000) }
@@ -289,7 +291,7 @@ when "evict"
   try.call("what does not fit after the bounded removals") { evict.set("wide", "w" * 900_000) }
   try.call("removes at most 30") { size - evict.size }
   try.call("the entry that should grow stays") do
-    evict.set("kept", "L" * 900_000) rescue evict.get("kept") == "K" * 4000
+    evict.set("kept", "L" * 900_000) rescue evict.get("kept") == "K" * 9000
   end
   try.call("set after it") { evict.set("e", "x") && evict.get("e") }
   clear.call(evict)

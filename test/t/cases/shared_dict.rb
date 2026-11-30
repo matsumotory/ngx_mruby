@@ -192,9 +192,9 @@ end
 
 t.assert('shared dictionary', 'a full zone with evict') do
   shared_dict_check(t, 'evict',
-    'the last ones' => '[1000, 1000]',
+    'the last ones' => '[5000, 5000]',
     'the first ones' => '[nil, nil]',
-    'the ones in use' => '[1000, 201]',
+    'the ones in use' => '[5000, 201]',
     'size' => 'true',
     'an entry that grows keeps its place' => 'true',
     'what can never fit' => SHARED_DICT_FULL.sub('sd_full', 'sd_evict'),
