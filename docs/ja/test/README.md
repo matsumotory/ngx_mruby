@@ -1064,11 +1064,11 @@ Responsesのストリームは、2026年10月19日に測りました。`next`の
 | シナリオ | リクエストあたりのIr(GCを除いた値) | GCを除いた値の差 |
 |---|---|---|
 | `dict_base` | 11608 (10647) | - |
-| `dict_lookup` | 12341 (11379) | `dict_base`から+732 |
-| `dict_get` | 13820 (12348) | `dict_lookup`から+969 |
-| `dict_incr` | 13319 (12098) | `dict_lookup`から+718 |
+| `dict_lookup` | 12341 (11380) | `dict_base`から+733 |
+| `dict_get` | 13821 (12348) | `dict_lookup`から+968 |
+| `dict_incr` | 13332 (12111) | `dict_lookup`から+731 |
 
-プロファイルでは、`dict_get`の969のうち293は2つのStringに使われます。2つのStringは、キーのリテラルと結果です。192は、ツリーの探索とキーの比較に使われます。スクリプトに`Nginx::SharedDict["perf"].get`と書くと、`dict_lookup`の分も加わり、合わせて1701命令です。`dict_lookup`のうち201は、定数`Nginx::SharedDict`を探す`mrb_const_get`です。この定数はmrubyの定数キャッシュに入りません。1つのハンドラで何度も操作するスクリプトでは、共有辞書を変数に入れてください。
+プロファイルでは、`dict_get`の968のうち293は2つのStringに使われます。2つのStringは、キーのリテラルと結果です。192は、ツリーの探索とキーの比較に使われます。スクリプトに`Nginx::SharedDict["perf"].get`と書くと、`dict_lookup`の分も加わり、合わせて1701命令です。`dict_lookup`のうち201は、定数`Nginx::SharedDict`を探す`mrb_const_get`です。この定数はmrubyの定数キャッシュに入りません。1つのハンドラで何度も操作するスクリプトでは、共有辞書を変数に入れてください。
 
 ### しきい値とキャリブレーション
 

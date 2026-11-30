@@ -2740,11 +2740,11 @@ literal of its key. The plan's target is at most 0.1 H, 1186 Ir.
 | Scenario | Ir/req (w/o GC) | Difference w/o GC |
 |---|---|---|
 | `dict_base` | 11608 (10647) | - |
-| `dict_lookup` | 12341 (11379) | +732 from `dict_base` |
-| `dict_get` | 13820 (12348) | +969 from `dict_lookup` |
-| `dict_incr` | 13319 (12098) | +718 from `dict_lookup` |
+| `dict_lookup` | 12341 (11380) | +733 from `dict_base` |
+| `dict_get` | 13821 (12348) | +968 from `dict_lookup` |
+| `dict_incr` | 13332 (12111) | +731 from `dict_lookup` |
 
-Of the 969 of `dict_get`, the profile gives 293 to the two Strings (the
+Of the 968 of `dict_get`, the profile gives 293 to the two Strings (the
 literal of the key and the result), and 192 to the walk of the tree with its
 comparisons. A script that writes `Nginx::SharedDict["perf"].get` pays
 `dict_lookup` as well, 1701 Ir in all: 201 of the lookup are the constant
