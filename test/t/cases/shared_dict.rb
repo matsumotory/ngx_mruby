@@ -197,6 +197,21 @@ t.assert('shared dictionary', 'a full zone with evict') do
     'empty' => '0')
 end
 
+t.assert('shared dictionary', 'entries that expired in another order than nginx allocated them make room at the first call') do
+  code, results = shared_dict_ops('expired')
+  t.assert_equal 200, code
+  expected = {
+    'set of 300 bytes' => '[true, true, true]',
+    'set of 60000 bytes' => '[true, true, true]',
+    'set of a longer value of an entry' => '[true, true, true, true]',
+    'incr of a long key' => '[true, 7, true]',
+    'a value that can never fit removes no expired entry but 2' => '[Nginx::SharedDict::FullError, 2]',
+    'evict' => '[true, 60000, [true]]',
+  }
+  expected.each { |label, result| t.assert_equal [label, result], [label, results[label]] }
+  t.assert_equal expected.keys, results.keys
+end
+
 t.assert('shared dictionary', 'the results of keys and get survive the GC') do
   shared_dict_check(t, 'gc', 'results survive the GC' => '20')
 end

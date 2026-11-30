@@ -295,6 +295,86 @@ when "evict"
   clear.call(evict)
   try.call("empty") { evict.size }
 
+when "expired"
+  full = Nginx::SharedDict["sd_expired"]
+  evict = Nginx::SharedDict["sd_expired_evict"]
+  # Fills a zone with counters, which take 128 bytes each, and gives them
+  # times to live that end in another order than the order in which nginx
+  # allocated them, so that the entries that expired first are spread over
+  # the pages of the zone and the memory of a few of them is of no use for a
+  # larger entry.
+  fill = lambda do |dict|
+    n = 0
+    begin
+      loop do
+        dict.incr("c#{n}", 1, 10)
+        n += 1
+      end
+    rescue Nginx::SharedDict::FullError
+    end
+    n = dict.size
+    dict.keys("c", 100_000).each_with_index { |key, i| dict.set(key, 1, 0.02 + (i * 7919 % 97) / 1000.0) }
+    Nginx::Async.sleep 250
+    n
+  end
+  # The first attempt, and whether it removed more entries than one
+  # operation does while it holds the mutex once (256). 2 are those that
+  # every set and incr remove.
+  first = lambda do |dict, n, &block|
+    result = begin
+      block.call
+    rescue Nginx::SharedDict::FullError => e
+      e.class
+    end
+    removed = n - dict.size + (result == Nginx::SharedDict::FullError ? 0 : 1)
+    [n > 1000, result, removed > 258]
+  end
+  [300, 60_000].each do |size|
+    clear.call(full)
+    n = fill.call(full)
+    try.call("set of #{size} bytes") do
+      first.call(full, n) { full.set("new", "x" * size) && full.get("new") == "x" * size }
+    end
+  end
+  clear.call(full)
+  n = fill.call(full)
+  try.call("set of a longer value of an entry") do
+    full.set("old", "o" * 10)
+    n += 1
+    result = first.call(full, n) { full.set("old", "x" * 5000) && full.get("old") == "x" * 5000 }
+    result[0, 2] + [full.size > 0, result[2]]
+  end
+  clear.call(full)
+  n = fill.call(full)
+  try.call("incr of a long key") { first.call(full, n) { full.incr("i" * 1500, 7) } }
+  clear.call(full)
+  try.call("a value that can never fit removes no expired entry but 2") do
+    n = fill.call(full)
+    result = begin
+      full.set("huge", "h" * 2_000_000)
+    rescue Nginx::SharedDict::FullError => e
+      e.class
+    end
+    [result, n - full.size]
+  end
+  clear.call(full)
+
+  # With evict, the expired entries go before any live one, also when there
+  # are more of them than the 30 live ones that a call removes at most. The
+  # live ones are used longest ago.
+  clear.call(evict)
+  live = (0...10).map { |i| "live#{i}" }
+  live.each { |key| evict.set(key, "v" * 100) }
+  1500.times { |i| evict.incr("c#{i}", 1, 10) }
+  evict.keys("c", 100_000).each_with_index { |key, i| evict.set(key, 1, 0.02 + (i * 7919 % 97) / 1000.0) }
+  Nginx::Async.sleep 250
+  try.call("evict") do
+    n = evict.size
+    evict.set("new", "x" * 60_000)
+    [n > 1000, evict.get("new").size, live.map { |key| evict.get(key) == "v" * 100 }.uniq]
+  end
+  clear.call(evict)
+
 when "gc"
   clear.call(d)
   try.call("results survive the GC") do
