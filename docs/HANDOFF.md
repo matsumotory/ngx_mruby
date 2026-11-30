@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-11-30 (15:15 JST)
+## State as of 2026-11-30 (18:05 JST)
 
 - Heads: `master` is `6d6d2d265`, the merge of
   [#900](https://github.com/matsumotory/ngx_mruby/pull/900) (2026-11-30 13:28 JST),
@@ -871,7 +871,8 @@
   without the ring of the next step, the rows of the ledger and of the site
   proposal that still planned what `next` has, a case of
   `log_before_access_log.rb` with `mruby_variable` and the request store, and
-  the ports of the suite up to 18299.
+  the ports of the suite up to 18299. Its review of `f6ac89b30` is answered in
+  the commits after it; the re-review of the two must fix items is open.
 - [#898](https://github.com/matsumotory/ngx_mruby/pull/898) (`next`): the shared
   dictionary, part (a) of step 7 of the plan. `mruby_shared_dict NAME SIZE
   [evict];` and `Nginx::SharedDict`, designed in
