@@ -74,8 +74,10 @@ can live in files of its own:
 - `test/conf/conf.d/<name>.conf`: a fragment included at the end of the
   `http {}` block. It holds its own `server {}` on a port of its own (18080
   to 18299, of which every number up to 18199 is taken; 18116 by the second nginx that
-  `test/t/cases/_second_instance.rb` starts, and 18180, 18181 and 18185 by
-  the nginx of `test/t/cases/_workers.rb`). Fragments for `stream {}` go
+  `test/t/cases/_second_instance.rb` starts, 18180, 18181 and 18185 by
+  the nginx of `test/t/cases/_workers.rb`, 18202 to 18204 by the nginx of
+  `test/t/cases/_upstream_notify.rb`, and 18205 and 18206 by the nginx and the
+  mock upstream of `test/t/cases/_upstream_earlyresp.rb`). Fragments for `stream {}` go
   to `test/conf/conf.d/stream/` (ports 12345 to 12399; 12357 and 12385 to
   12388 are taken by the second nginx, and 12379 and 12393 by the nginx of
   `_workers.rb`; 12393-12396 belong to `_udp_wait_session.rb` and its echo
@@ -96,7 +98,8 @@ can live in files of its own:
   with `SimpleTest.new` and ends with `t.report`. Files whose name starts
   with `_` are helpers and are not run as cases; `_tcp_client.rb`,
   `_filter_connection_client.rb`, `_request_body_client.rb`,
-  `_second_instance.rb`, `_workers.rb` and `_udp_wait_session.rb` are CRuby scripts that the prelude helpers and the
+  `_second_instance.rb`, `_workers.rb`, `_udp_wait_session.rb`, `_upstream_notify.rb`
+  and `_upstream_earlyresp.rb` are CRuby scripts that the prelude helpers and the
   cases run with `ruby`, and `_wait_for_listen.rb` is the CRuby script that
   test.sh runs to wait for nginx (see "Waiting for nginx to listen" below).
   `_first_byte.rb` is the mode `first_byte` of `_workers.rb`, which loads it.

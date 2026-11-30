@@ -676,6 +676,12 @@ Phase:   initialize master process
 Activates the cache for connections to upstream servers.
 It's same as ngx_http_upstream_module's [keepalive](http://nginx.org/en/docs/http/ngx_http_upstream_module.html#keepalive).
 
+`sticky learn` with the parameter `header` (nginx 1.29.6 and later) and `least_time header inflight` (nginx 1.31) of the same `upstream {}` block work as they do with nginx's `keepalive`.
+Before 3.0.0-alpha.5, `sticky learn ... header` had to come after `mruby_upstream_keepalive` in the block, and `least_time header inflight` did not count the time of the header.
+
+A connection whose request body nginx has not finished sending is not kept, as nginx's `keepalive` does not keep one; before 3.0.0-alpha.5 it was kept and reused for a later request.
+In a module built with `--with-compat` and without `--with-http_ssl_module` and loaded into an nginx that has SSL, a TLS connection to an `https` upstream is not kept, because the module cannot shut the connection's SSL down; nginx opens a new connection for each request. Build the module with `--with-http_ssl_module` to reuse those connections. Before 3.0.0-alpha.5, such a build did not answer the `https` upstream requests of a block with `mruby_upstream_keepalive`.
+
 TODO: describe the difference between keepalive and mruby_upstream_keepalive.
 
 ## mruby_upstream_first_byte_timeout
