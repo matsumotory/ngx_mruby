@@ -41,7 +41,8 @@
 # is 1 when a scenario is FAIL, when a
 # measurement fails (in the base, an unexpected response is not an error when
 # its only other problems are ngx_mruby's "mrb_run failed" lines, nor is a
-# start that failed on an ngx_mruby directive that the base does not have: the
+# start that failed on an ngx_mruby directive that the base does not have, of
+# a template outside BASE_TEMPLATES: the
 # scenario is shown as n/a; see summarize), or when no scenario was compared.
 #
 # See docs/test/README.md, "Performance comparison with callgrind".
@@ -280,7 +281,10 @@ MRB_RUN_FAILED_LINE = /\Aerror\.\S+\.log: \S+ \S+ \[error\] \d+#\d+: (?:\*\d+ )?
 # The problems of a build that stopped at startup because it does not have an
 # ngx_mruby directive of the scenario's template, and nothing else: what
 # nginx prints, its exit status, and the same line in its two logs (see
-# summarize).
+# summarize). They make a scenario n/a only where its template is not one of
+# BASE_TEMPLATES, with which every base starts: a new directive in one of
+# those would otherwise turn all of its scenarios to n/a.
+BASE_TEMPLATES = %w[nginx.conf nginx.agent.conf nginx.stream.conf].freeze
 UNKNOWN_DIRECTIVE = /\[emerg\] (?:\d+#\d+: )?unknown directive "mruby_\w+" in \S+:\d+\s*\z/
 UNKNOWN_DIRECTIVE_PROBLEMS = [
   /\A(?:PerfError: nginx exited at startup:\n|stderr\.\S+\.log: )nginx: #{UNKNOWN_DIRECTIVE}/,
@@ -839,7 +843,7 @@ end
 def self_test_summary
   failures = []
   builds = [Struct.new(:label).new('base'), Struct.new(:label).new('head')]
-  scenario = Scenario.new(name: 'made_up', mock: [])
+  scenario = Scenario.new(name: 'made_up', mock: [], conf: 'nginx.made_up.conf')
   ok = { problems: [], ir_per_request: 50_000.0, nogc_per_request: 50_000.0, noconst_per_request: 50_000.0, gc_ir: 0, ir: 1,
          recorded_per_request: { ruby_calls: 0.0, non_buffered_calls: 5.0 } }
   unexpected = 'ResponseError: /v1/plain: unexpected response 502'
@@ -872,6 +876,13 @@ def self_test_summary
     _header, rows, = summarize(builds, [scenario], { %w[base made_up] => { problems: problems }, %w[head made_up] => ok })
     got = rows.first.last
     failures << "summarize with base problems #{problems.inspect} gave #{got.inspect}, expected #{expected.inspect}" unless got == expected
+  end
+  BASE_TEMPLATES.each do |template|
+    known = Scenario.new(name: 'made_up', conf: template)
+    _header, rows, _notes, failed = summarize(builds, [known], { %w[base made_up] => { problems: startup }, %w[head made_up] => ok })
+    next if rows.first.last == 'ERROR' && failed
+
+    failures << "summarize with an unknown directive in #{template} gave #{rows.first.last.inspect} (failed #{failed}), expected ERROR"
   end
   _header, rows, = summarize(builds, [scenario], { %w[base made_up] => ok, %w[head made_up] => { problems: startup } })
   failures << "summarize with an unknown directive in the head gave #{rows.first.last.inspect}" unless rows.first.last == 'ERROR'
@@ -1421,7 +1432,8 @@ end
 # MRB_RUN_FAILED_LINE lines (a scenario that needs a feature of the head,
 # such as a Ruby method or class), or when only the base failed, because it
 # does not know an ngx_mruby directive of the scenario's template
-# (lacks_directive?). Any other failure is an ERROR and fails
+# (lacks_directive?) and the template is not one of BASE_TEMPLATES. Any other
+# failure is an ERROR and fails
 # the run, also an unexpected response of the base that came with other
 # error.log lines (connect() or recv() errors of the upstream, the line
 # saying that a log has more than LOG_LINES_KEPT lines) or with a problem of
@@ -1462,7 +1474,7 @@ def summarize(builds, scenarios, results, accepted = {})
                "#{gc_share(base)}/#{gc_share(head)}", judged_on, v]
     elsif ok.last && base[:unexpected_response] && base[:problems].count { |p| !p.match?(MRB_RUN_FAILED_LINE) } == 1
       rows << [scenario.name, '-', '-', '-', '-', '-', '-', '-', '-', '-', '-', '-', 'n/a (base: unexpected response)']
-    elsif ok.last && lacks_directive?(base[:problems])
+    elsif ok.last && !BASE_TEMPLATES.include?(scenario.conf) && lacks_directive?(base[:problems])
       rows << [scenario.name, '-', '-', '-', '-', '-', '-', '-', '-', '-', '-', '-', 'n/a (base: unknown directive)']
     else
       failed = true

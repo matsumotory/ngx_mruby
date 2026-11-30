@@ -80,6 +80,16 @@ when "incr"
   try.call("overflow") { d.incr("big") }
   try.call("the entry after the overflow") { d.get("big") }
   try.call("negative at the largest") { d.incr("big", -1) }
+  big = 9223372036854775807 + 1
+  small = -9223372036854775808
+  try.call("smallest") { d.set("small", small) && d.get("small") == small }
+  try.call("underflow") { d.incr("small", -1) }
+  try.call("set above the largest") { d.set("small", big) }
+  try.call("set below the smallest") { d.set("small", small - 1) }
+  try.call("delta above the largest") { d.incr("small", big) }
+  try.call("delta above the largest of a missing key") { d.incr("none", 2**70) }
+  try.call("the entries after them") { [d.get("small") == small, d.get("none")] }
+  try.call("Integer and largest delta") { d.incr("small", 9223372036854775807) }
   try.call("String entry") { d.set("s", "1") }
   try.call("incr of String") { d.incr("s") }
   try.call("the entry after the TypeError") { d.get("s") }

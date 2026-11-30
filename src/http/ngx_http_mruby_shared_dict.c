@@ -39,8 +39,11 @@
 #define NGX_MRB_SHARED_DICT_VALUE_STACK 512
 // How many expired entries set and incr remove each time
 #define NGX_MRB_SHARED_DICT_EXPIRE 2
-// How many entries set and incr remove at most to make room for a new one
-#define NGX_MRB_SHARED_DICT_REMOVE_MAX 30
+// How many expired entries set and incr remove at most while they hold the
+// mutex once, when an allocation fails
+#define NGX_MRB_SHARED_DICT_EXPIRE_ONCE 256
+// How many live entries set and incr remove at most with evict
+#define NGX_MRB_SHARED_DICT_EVICT_MAX 30
 // How many entries keys visits while it holds the mutex once
 #define NGX_MRB_SHARED_DICT_KEYS_VISIT 256
 // The bytes of the keys that keys copies while it holds the mutex once: at
@@ -237,17 +240,12 @@ static ngx_mrb_shared_dict_entry_t *ngx_mrb_shared_dict_find(ngx_mrb_shared_dict
   return NULL;
 }
 
-// Removes one entry to make room: the one that expired first, or with evict
-// the least recently used one, but never keep. 0 when there is none.
-static ngx_flag_t ngx_mrb_shared_dict_make_room(ngx_mrb_shared_dict_t *dict, ngx_mrb_shared_dict_entry_t *keep)
+// Removes the least recently used entry, but not keep; 0 when there is none
+static ngx_flag_t ngx_mrb_shared_dict_evict(ngx_mrb_shared_dict_t *dict, ngx_mrb_shared_dict_entry_t *keep)
 {
   ngx_mrb_shared_dict_entry_t *e;
 
-  // keep was found live at the same ngx_current_msec, so it has not expired
-  if (ngx_mrb_shared_dict_remove_expired(dict)) {
-    return 1;
-  }
-  if (!dict->evict || ngx_queue_empty(&dict->shared->queue)) {
+  if (ngx_queue_empty(&dict->shared->queue)) {
     return 0;
   }
   e = ngx_queue_data(ngx_queue_last(&dict->shared->queue), ngx_mrb_shared_dict_entry_t, queue);
@@ -259,14 +257,24 @@ static ngx_flag_t ngx_mrb_shared_dict_make_room(ngx_mrb_shared_dict_t *dict, ngx
   return 1;
 }
 
-// Allocates an entry of the key, without a value and not in the trees, or
-// returns NULL when the zone has no room for it
+/*
+ * Allocates an entry of the key, without a value and not in the trees, or
+ * returns NULL when the zone has no room for it. It makes room by removing
+ * the expired entries, all of them if need be: the slab pool can give the
+ * memory of small entries to a larger one only when a whole page is free, and
+ * the entries that expired first may be spread over many pages. After
+ * NGX_MRB_SHARED_DICT_EXPIRE_ONCE of them, it returns NULL with again set,
+ * and the caller unlocks the mutex, locks it again and starts over with the
+ * search for the key, since another worker may have changed any entry. Only
+ * when none has expired, and with evict, it removes live entries, but never
+ * keep.
+ */
 static ngx_mrb_shared_dict_entry_t *ngx_mrb_shared_dict_alloc(ngx_mrb_shared_dict_t *dict,
                                                               ngx_mrb_shared_dict_key_t *key, size_t value_len,
-                                                              ngx_mrb_shared_dict_entry_t *keep)
+                                                              ngx_mrb_shared_dict_entry_t *keep, ngx_flag_t *again)
 {
   ngx_mrb_shared_dict_entry_t *e;
-  ngx_uint_t i;
+  ngx_uint_t expired, evicted;
   size_t size = offsetof(ngx_mrb_shared_dict_entry_t, data) + key->len + value_len;
 
   // what can never fit removes nothing
@@ -275,8 +283,21 @@ static ngx_mrb_shared_dict_entry_t *ngx_mrb_shared_dict_alloc(ngx_mrb_shared_dic
   }
 
   e = ngx_slab_alloc_locked(dict->shpool, size);
-  for (i = 0; e == NULL && i < NGX_MRB_SHARED_DICT_REMOVE_MAX && ngx_mrb_shared_dict_make_room(dict, keep); i++) {
+
+  // keep was found live at the same ngx_current_msec, so it has not expired
+  for (expired = 0; e == NULL && ngx_mrb_shared_dict_remove_expired(dict); expired++) {
     e = ngx_slab_alloc_locked(dict->shpool, size);
+    if (e == NULL && expired + 1 == NGX_MRB_SHARED_DICT_EXPIRE_ONCE) {
+      *again = 1;
+      return NULL;
+    }
+  }
+
+  if (dict->evict) {
+    for (evicted = 0; e == NULL && evicted < NGX_MRB_SHARED_DICT_EVICT_MAX && ngx_mrb_shared_dict_evict(dict, keep);
+         evicted++) {
+      e = ngx_slab_alloc_locked(dict->shpool, size);
+    }
   }
   if (e == NULL) {
     return NULL;
@@ -390,8 +411,13 @@ static void ngx_mrb_shared_dict_get_key(mrb_state *mrb, mrb_value obj, ngx_mrb_s
   key->hash = ngx_murmur_hash2(key->data, key->len);
 }
 
-// 0 when obj is not a number
-static ngx_flag_t ngx_mrb_shared_dict_get_number(mrb_value obj, ngx_mrb_shared_dict_value_t *value)
+static mrb_noreturn void ngx_mrb_shared_dict_raise_range(mrb_state *mrb)
+{
+  mrb_raisef(mrb, E_RANGE_ERROR, "an Integer of a shared dictionary has %i bits", (mrb_int)MRB_INT_BIT);
+}
+
+// 0 when obj is not a number; an Integer that needs more bits raises
+static ngx_flag_t ngx_mrb_shared_dict_get_number(mrb_state *mrb, mrb_value obj, ngx_mrb_shared_dict_value_t *value)
 {
   if (mrb_integer_p(obj)) {
     value->type = NGX_MRB_SHARED_DICT_INTEGER;
@@ -402,6 +428,11 @@ static ngx_flag_t ngx_mrb_shared_dict_get_number(mrb_value obj, ngx_mrb_shared_d
     value->type = NGX_MRB_SHARED_DICT_FLOAT;
     value->number = mrb_float(obj);
     return 1;
+  }
+  // an Integer of mruby-bigint; mrb_bigint_p is always false outside the
+  // build of mruby, which defines MRB_USE_BIGINT
+  if (mrb_type(obj) == MRB_TT_BIGINT) {
+    ngx_mrb_shared_dict_raise_range(mrb);
   }
   return 0;
 }
@@ -505,6 +536,7 @@ static mrb_value ngx_mrb_shared_dict_set(mrb_state *mrb, mrb_value self)
   ngx_mrb_shared_dict_key_t key;
   ngx_mrb_shared_dict_value_t value = {NGX_MRB_SHARED_DICT_NONE, 0, 0, NULL, 0};
   ngx_msec_t msec;
+  ngx_flag_t again;
   // the key, the value and the time to live
   mrb_value args[3] = {mrb_nil_value(), mrb_nil_value(), mrb_nil_value()};
 
@@ -513,29 +545,33 @@ static mrb_value ngx_mrb_shared_dict_set(mrb_state *mrb, mrb_value self)
     value.type = NGX_MRB_SHARED_DICT_STRING;
     value.data = (u_char *)RSTRING_PTR(args[1]);
     value.len = (size_t)RSTRING_LEN(args[1]);
-  } else if (!ngx_mrb_shared_dict_get_number(args[1], &value)) {
+  } else if (!ngx_mrb_shared_dict_get_number(mrb, args[1], &value)) {
     mrb_raisef(mrb, E_TYPE_ERROR, "the value of an entry is a String, an Integer or a Float, not %T", args[1]);
   }
   msec = ngx_mrb_shared_dict_get_ttl(mrb, args[2]);
   ngx_mrb_shared_dict_get_key(mrb, args[0], &key);
 
-  ngx_mrb_shared_dict_lock(dict);
-  ngx_mrb_shared_dict_remove_some_expired(dict);
-  e = old = ngx_mrb_shared_dict_find(dict, &key);
-  if (e == NULL || value.len > e->room) {
-    e = ngx_mrb_shared_dict_alloc(dict, &key, value.len, old);
-    if (e != NULL) {
-      if (old != NULL) {
-        ngx_mrb_shared_dict_remove(dict, old);
+  do {
+    again = 0;
+
+    ngx_mrb_shared_dict_lock(dict);
+    ngx_mrb_shared_dict_remove_some_expired(dict);
+    e = old = ngx_mrb_shared_dict_find(dict, &key);
+    if (e == NULL || value.len > e->room) {
+      e = ngx_mrb_shared_dict_alloc(dict, &key, value.len, old, &again);
+      if (e != NULL) {
+        if (old != NULL) {
+          ngx_mrb_shared_dict_remove(dict, old);
+        }
+        ngx_mrb_shared_dict_add(dict, e);
       }
-      ngx_mrb_shared_dict_add(dict, e);
     }
-  }
-  if (e != NULL) {
-    ngx_mrb_shared_dict_write(e, &value);
-    ngx_mrb_shared_dict_set_ttl(dict, e, msec);
-  }
-  ngx_mrb_shared_dict_unlock(dict);
+    if (e != NULL) {
+      ngx_mrb_shared_dict_write(e, &value);
+      ngx_mrb_shared_dict_set_ttl(dict, e, msec);
+    }
+    ngx_mrb_shared_dict_unlock(dict);
+  } while (again);
 
   if (e == NULL) {
     ngx_mrb_shared_dict_raise_full(mrb, dict);
@@ -550,6 +586,7 @@ static mrb_value ngx_mrb_shared_dict_incr(mrb_state *mrb, mrb_value self)
   ngx_mrb_shared_dict_key_t key;
   ngx_mrb_shared_dict_value_t value = {NGX_MRB_SHARED_DICT_NONE, 0, 0, NULL, 0};
   ngx_msec_t msec;
+  ngx_flag_t again;
   // the key, the delta and the time to live
   mrb_value args[3] = {mrb_nil_value(), mrb_fixnum_value(1), mrb_nil_value()};
   mrb_value create = mrb_true_value();
@@ -567,36 +604,42 @@ static mrb_value ngx_mrb_shared_dict_incr(mrb_state *mrb, mrb_value self)
   } else {
     ngx_mrb_shared_dict_get_args(mrb, args, 1, 3);
   }
-  if (!ngx_mrb_shared_dict_get_number(args[1], &value)) {
+  if (!ngx_mrb_shared_dict_get_number(mrb, args[1], &value)) {
     mrb_raisef(mrb, E_TYPE_ERROR, "the delta of an entry is an Integer or a Float, not %T", args[1]);
   }
   msec = ngx_mrb_shared_dict_get_ttl(mrb, args[2]);
   ngx_mrb_shared_dict_get_key(mrb, args[0], &key);
 
-  ngx_mrb_shared_dict_lock(dict);
-  ngx_mrb_shared_dict_remove_some_expired(dict);
-  e = ngx_mrb_shared_dict_find(dict, &key);
-  if (e != NULL) {
-    if (e->type == NGX_MRB_SHARED_DICT_STRING) {
-      result = NOT_NUMBER;
-    } else if (ngx_mrb_shared_dict_sum(e, &value)) {
-      ngx_mrb_shared_dict_write(e, &value);
-    } else {
-      result = OVERFLOW_;
-    }
-  } else if (!mrb_test(create)) {
-    result = MISSING;
-  } else {
-    e = ngx_mrb_shared_dict_alloc(dict, &key, 0, NULL);
+  do {
+    again = 0;
+
+    ngx_mrb_shared_dict_lock(dict);
+    ngx_mrb_shared_dict_remove_some_expired(dict);
+    e = ngx_mrb_shared_dict_find(dict, &key);
     if (e != NULL) {
-      ngx_mrb_shared_dict_add(dict, e);
-      ngx_mrb_shared_dict_write(e, &value);
-      ngx_mrb_shared_dict_set_ttl(dict, e, msec);
+      if (e->type == NGX_MRB_SHARED_DICT_STRING) {
+        result = NOT_NUMBER;
+      } else if (ngx_mrb_shared_dict_sum(e, &value)) {
+        ngx_mrb_shared_dict_write(e, &value);
+        result = DONE;
+      } else {
+        result = OVERFLOW_;
+      }
+    } else if (!mrb_test(create)) {
+      result = MISSING;
     } else {
-      result = FULL;
+      e = ngx_mrb_shared_dict_alloc(dict, &key, 0, NULL, &again);
+      if (e != NULL) {
+        ngx_mrb_shared_dict_add(dict, e);
+        ngx_mrb_shared_dict_write(e, &value);
+        ngx_mrb_shared_dict_set_ttl(dict, e, msec);
+        result = DONE;
+      } else {
+        result = FULL;
+      }
     }
-  }
-  ngx_mrb_shared_dict_unlock(dict);
+    ngx_mrb_shared_dict_unlock(dict);
+  } while (again);
 
   switch (result) {
   case DONE:
@@ -606,7 +649,7 @@ static mrb_value ngx_mrb_shared_dict_incr(mrb_state *mrb, mrb_value self)
   case NOT_NUMBER:
     mrb_raise(mrb, E_TYPE_ERROR, "incr of an entry whose value is a String");
   case OVERFLOW_:
-    mrb_raise(mrb, E_RANGE_ERROR, "incr of an entry whose value an Integer cannot hold");
+    ngx_mrb_shared_dict_raise_range(mrb);
   case FULL:
     ngx_mrb_shared_dict_raise_full(mrb, dict);
   }

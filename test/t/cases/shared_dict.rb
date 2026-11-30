@@ -49,6 +49,8 @@ t.assert('shared dictionary', 'get, set and delete of the three types') do
     'a number over a String and back' => '[8, true]')
 end
 
+SHARED_DICT_RANGE = 'RangeError: an Integer of a shared dictionary has 64 bits'
+
 t.assert('shared dictionary', 'incr') do
   shared_dict_check(t, 'incr',
     'create with 1' => '1',
@@ -66,9 +68,17 @@ t.assert('shared dictionary', 'incr') do
     'Float and Integer' => '8.5',
     'create with Float' => '0.25',
     'largest' => 'true',
-    'overflow' => 'RangeError: incr of an entry whose value an Integer cannot hold',
+    'overflow' => SHARED_DICT_RANGE,
     'the entry after the overflow' => '9223372036854775807',
     'negative at the largest' => '9223372036854775806',
+    'smallest' => 'true',
+    'underflow' => SHARED_DICT_RANGE,
+    'set above the largest' => SHARED_DICT_RANGE,
+    'set below the smallest' => SHARED_DICT_RANGE,
+    'delta above the largest' => SHARED_DICT_RANGE,
+    'delta above the largest of a missing key' => SHARED_DICT_RANGE,
+    'the entries after them' => '[true, nil]',
+    'Integer and largest delta' => '-1',
     'String entry' => 'true',
     'incr of String' => 'TypeError: incr of an entry whose value is a String',
     'the entry after the TypeError' => '"1"',
@@ -306,6 +316,8 @@ t.assert('shared dictionary - the requests of four workers that add 1 at the sam
   # no two requests got the same count
   t.assert_equal '400', first.call('counts')
   t.assert_true first.call('incr_workers').to_i > 1, 'one worker answered every request'
+  # get while other workers change the length of the value
+  t.assert_equal '64*200|wrong=0', first.call('lengths')
   status, pid = first.call('writer').to_s.split('|pid=')
   t.assert_equal '200', status
   t.assert_true old.include?(pid)
