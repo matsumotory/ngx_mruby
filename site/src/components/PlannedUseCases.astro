@@ -161,7 +161,7 @@ const label = status => ja ? (status === 'designing' ? '設計中' : '構想') :
   <h2 id="directions-title">{ja ? '今後のユースケースと設計状況' : 'Future use cases and their design status'}</h2>
     {ja ? <>
       <p>モデル振り分けの実行例は手元で動かせます。以下は、MCPの認可、モデルAPIの切替、サイトへのアクセス制御に向けた設計です。次に何を検索し、どこを読み取るかをモデルが選ぶAIアプリケーションを、ここではエージェントと呼びます。</p>
-      <p>これらの用途に要る部品のうち、予算やレート制限のカウンターに使う共有辞書は、3.0.0-alpha.4から使えます。2.xに無い次の部品は、この後のプレリリースで足す予定です。</p>
+      <p>これらの用途に要る部品のうち、予算やレート制限のカウンタに使う共有辞書は、3.0.0-alpha.4から使えます。2.xに無い次の部品は、この後のプレリリースで足す予定です。</p>
       <ul class="planned-parts">
         <li>ストリーミングで返るモデルの応答から、SSE(server-sent events)のイベントを1つずつ取り出して読むフィルター</li>
         <li>モデルAPIのフォールバックに使う、転送先を選び直す仕組みと、最初のバイトまでのタイムアウト</li>
@@ -172,7 +172,7 @@ const label = status => ja ? (status === 'designing' ? '設計中' : '構想') :
     </> : <>
       <p>The model routing example above runs locally today. The following designs apply nginx and Ruby to MCP authorization, model API fallback and access to websites.</p>
       <p>An agent is an AI application whose model chooses the next search or read.</p>
-      <p>Of the parts that the use cases below need, the shared dictionary, for budgets and rate-limit counters, is available since 3.0.0-alpha.4. Later pre-releases are planned to add the following parts, which 2.x does not have:</p>
+      <p>Of the parts that the use cases below need, the shared dictionary, for budgets and rate-limit counters, has been available since 3.0.0-alpha.4. Later pre-releases are planned to add the following parts, which 2.x does not have:</p>
       <ul class="planned-parts">
         <li>a filter that reads the server-sent events (SSE) of a streamed model response one event at a time;</li>
         <li>re-selecting the upstream, and a first-byte timeout, for model API fallback;</li>

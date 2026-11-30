@@ -50,9 +50,9 @@ const percent = (s) => s.replace('-', '−');
 const parts = (text) => text.split('`');
 const items = [
   {
-    title: ['すべてのワーカーで1つのカウンターを使う', 'Keep one counter for all workers'],
+    title: ['すべてのワーカーで1つのカウンタを使う', 'Keep one counter for all workers'],
     text: [
-      'Rubyのグローバル変数はワーカーごとに別なので、そこに置いたカウンターは、そのワーカーが受けたリクエストしか数えません。3.0で入った`mruby_shared_dict`の共有辞書では、どのワーカーも同じ値を読み書きし、`incr`はアトミックに加算し、リロード後も値が残ります。',
+      'Rubyのグローバル変数はワーカーごとに別なので、そこに置いたカウンタは、そのワーカーが受けたリクエストしか数えません。3.0で入った`mruby_shared_dict`の共有辞書では、どのワーカーも同じ値を読み書きし、`incr`はアトミックに加算し、リロード後も値が残ります。',
       'A Ruby global variable belongs to one worker, so a counter in it counts only the requests of that worker. In a shared dictionary, declared with `mruby_shared_dict`, new in 3.0, all workers read and change the same values, `incr` adds to a number atomically, and a reload keeps the values.',
     ],
     href: prefix + '/reference/directives/#mruby_shared_dict',
@@ -62,7 +62,7 @@ const items = [
     title: ['logハンドラで作った値をaccess_logに書く', 'Write what a log handler computes into access_log'],
     text: [
       '2.xでは、mrubyのlogハンドラがaccess_logの後に動くため、ハンドラが代入したnginxの変数を、その行に出せませんでした。3.0では先に動くので、利用者や転送先のモデルなど、それまでのハンドラが`Nginx::Request#store`に入れた値を、`mruby_variable`で宣言した変数に代入して、同じ行に書けます。',
-      'On 2.x, mruby log handlers ran after access_log, so the nginx variables they assigned could not reach its line. On 3.0 they run first, and can put a value that earlier handlers left in `Nginx::Request#store`, such as the user or the model of the request, into the same line through a variable declared with `mruby_variable`.',
+      'On 2.x, mruby log handlers ran after access_log, so the nginx variables they assigned could not reach its line. On 3.0 they run first, and can put a value that earlier handlers left in `Nginx::Request#store`, such as the user or the model that the request was routed to, into the same line through a variable declared with `mruby_variable`.',
     ],
     href: prefix + '/start/#write-the-route-into-the-access-log',
     link: ['手元の例でアクセスログの行を確かめる', 'See the access log line in the local example'],
