@@ -214,10 +214,10 @@ without one 3.5 seconds, and nginx's own timeouts 30 seconds.
   template of `BASE_TEMPLATES` would turn its scenarios to `ERROR`) with a
   location that uses the directive (`first_byte_2k`, `first_byte_stream_50`)
   and one that does not (`peer_hook_2k`, `peer_hook_stream_50`), the plain
-  proxies of `nginx.agent.conf` in that configuration. `proxy_plain_2k` and
-  `proxy_stream_plain_50` of the base against `peer_hook_2k` and
-  `peer_hook_stream_50` of the head must show no `WARN` (section 8 of the
-  plan). The cost of the directive for one request is measured and stated in
+  proxies of `nginx.agent.conf` in that configuration. The base with the same
+  template without the directive, against `peer_hook_2k` and
+  `peer_hook_stream_50` of the head, must show no `WARN` (section 8 of the
+  plan). Those values and the cost of the directive for one request are in
   [docs/test/README.md](../test/README.md#first-byte-deadline-scenarios-in-the-comparison).
 
 ## 7. Documentation

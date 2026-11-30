@@ -811,7 +811,7 @@ keep-aliveのクライアントは、`SOAK_CONCURRENCY`個の接続です。各�
 
 `agent_upstream_reset`は、`error`のレベルの行を2つ許します。どちらも、モックの`/v1/messages`へのupstreamの接続についての行です。1つ目は`recv() failed (104: Connection reset by peer)`です。nginxは、upstreamの接続のエラーを`error`のレベルで、クライアントの接続のエラーを`info`のレベルでログに書きます。2つ目は`upstream prematurely closed connection`です。バッファリングしないモードで、upstreamがレスポンスの途中で接続を閉じると、nginxはこの行を書きます。これまでの実行で現れたのは1つ目だけです。その行の動作の部分は、「while reading upstream」か「while sending to client」でした。`agent_client_abort`は、`warn`以上のレベルでは何もログに書きません。
 
-`agent_first_byte`は、`upstream timed out (110: Connection timed out) while reading response header from upstream`の行を許します。nginxが、リクエストごとに打ち切る試行について書く行です。aarch64で22001個のリクエストを送った実行では、この行がちょうど22001行あり、次のサーバーへの試行は1回も打ち切られませんでした。2 msの期限は、システムがワーカーをその間動かさなかったときにも切れます。そのため、upstreamブロックには次のサーバーを8回書いてあります。
+`agent_first_byte`は、`upstream timed out (110: Connection timed out) while reading response header from upstream`の行を許します。nginxが、リクエストごとに打ち切る試行について書く行です。2 msの期限は、システムがワーカーをその間動かさないと、次のサーバーへの試行でも切れます。そのため、upstreamブロックには次のサーバーを8回書いてあります。aarch64で、22001個のリクエストを送る実行を10回行いました(2026-11-30)。そのうち5回は、別のビルドと同時に動かしました。次のサーバーへの試行が打ち切られたのは、実行ごとに0回から142回です。どのリクエストにもレスポンスが届きました。
 
 ### TCPのsleepを測る
 
@@ -1082,6 +1082,28 @@ Responsesのストリームは、2026年10月19日に測りました。`next`の
 この差は、ヒープの配置で変わります。テンプレートの`/shared_dict`のハンドラを別の内容にすると、同じバイナリで+733、+968、+731になりました。これらのシナリオは、そのlocationへリクエストを送りません。
 
 プロファイルでは、`dict_get`の1010のうち293は2つのStringに使われます。2つのStringは、キーのリテラルと結果です。192は、ツリーの探索とキーの比較に使われます。スクリプトに`Nginx::SharedDict["perf"].get`と書くと、`dict_lookup`の分も加わり、合わせて1740命令です。`dict_lookup`のうち201は、定数`Nginx::SharedDict`を探す`mrb_const_get`です。この定数はmrubyの定数キャッシュに入りません。1つのハンドラで何度も操作するスクリプトでは、共有辞書を変数に入れてください。
+
+### 性能の比較に入れた最初のバイトの期限のシナリオ
+
+これらのシナリオは、[mruby_upstream_first_byte_timeout](../../directives/README.md#mruby_upstream_first_byte_timeout)と、upstreamのpeerへのフックが、リクエストあたりに使う命令の数を測ります。テンプレートは`test/soak/nginx.first_byte.conf`です。ディレクティブを知らないnginxはこのテンプレートで起動できないので、ほかのシナリオとテンプレートを分けています。プロキシの設定は`nginx.agent.conf`と同じです。Rubyのハンドラのあるlocationと、同じポートの2つ目のserverは無いので、単純なプロキシのリクエストが使う命令は`proxy_plain_2k`より約400少なくなります。
+
+| シナリオ | リクエスト | location |
+|---|---|---|
+| `peer_hook_2k`、`peer_hook_stream_50` | `proxy_plain_2k`、`proxy_stream_plain_50`と同じ | ディレクティブは無い。設定のほかのlocationにディレクティブがある |
+| `first_byte_2k`、`first_byte_stream_50` | 同じ | ディレクティブがあり、期限は切れない |
+
+最初の測定は2026-11-30です。#899のベースとヘッドを、nginx 1.31.8、Ubuntu 22.04(gcc 11、valgrind 3.18.1)、aarch64のコンテナ、`PERF_N=20000`で測りました。「ディレクティブ無し」は、同じテンプレートから、ディレクティブの2行を除いたものです。ベースも、このテンプレートなら起動します。値はリクエストあたりのIrです。どのシナリオも、RubyとGCを動かしません。
+
+| シナリオ | ベース、ディレクティブ無し | ヘッド、ディレクティブ無し | ヘッド | ベースとヘッドの差 |
+|---|---|---|---|---|
+| `peer_hook_2k` | 21411 | 21412 | 21457 | +46 (+0.22%) |
+| `peer_hook_stream_50` | 52904 | 53390 | 53389 | +486 (+0.92%) |
+| `first_byte_2k` | 21473 | 21472 | 21737 | +264 (+1.23%) |
+| `first_byte_stream_50` | 52813 | 53449 | 53787 | +974 (+1.85%) |
+
+- ディレクティブの無いlocationからupstreamへ送るリクエストでは、46命令増えます。増えるのは、`peer.init`のラッパーと、logフェーズのハンドラです。このハンドラ自身の命令は12で、この設定のすべてのリクエストで動きます。
+- 期限のあるリクエストでは、264命令増えます。上のフックに、リクエストのプールから確保する構造体、`get`と`free`のラッパー、1つのタイマーの設定と削除が加わります。
+- ストリームの差は、レスポンスが届いたタイミングで変わります([エージェントプロキシのシナリオ](#性能の比較に入れたエージェントプロキシのシナリオ))。リクエストあたりの`non_buffered_calls`は、ベースで4.47と4.33、ヘッドで4.80と4.85でした。1回あたり約1000命令です。ディレクティブ無しのヘッドは4.85と4.83回で、ヘッドとの差は-1と+338命令です。
 
 ### しきい値とキャリブレーション
 

@@ -2112,10 +2112,11 @@ as the action. `agent_client_abort` logs nothing at `warn` or above.
 
 `agent_first_byte` allows the line `upstream timed out (110: Connection timed
 out) while reading response header from upstream` of the attempt that each
-request gives up. In a run of 22001 requests on aarch64 it came 22001 times, so
-no attempt at the next server was given up; the block lists that server eight
-times, because the deadline of 2 ms also ends when the system does not run the
-worker for that time.
+request gives up. The deadline of 2 ms also ends for an attempt at the next
+server when the system does not run the worker for that time, so the block lists
+that server eight times: in ten runs of 22001 requests on aarch64 (2026-11-30),
+five of them beside another build, between 0 and 142 attempts at it were given
+up, and every request had its response.
 
 ### TCP stream sleep
 
@@ -2780,6 +2781,47 @@ comparisons. A script that writes `Nginx::SharedDict["perf"].get` pays
 `Nginx::SharedDict`, which mruby's constant cache does not hold (`mrb_const_get`).
 A script with several operations in one handler keeps the dictionary in a
 variable.
+
+### First-byte deadline scenarios in the comparison
+
+These scenarios measure what
+[mruby_upstream_first_byte_timeout](../directives/README.md#mruby_upstream_first_byte_timeout)
+and the hook on the upstream peers cost per request.
+`test/soak/nginx.first_byte.conf` holds them, a template of its own because an
+nginx without the directive does not start with it. Its proxy settings are those
+of `nginx.agent.conf`. It has no location with a Ruby handler and no second
+server on the port, so its plain proxy costs about 400 Ir less than
+`proxy_plain_2k`.
+
+| Scenario | Request | Location |
+|---|---|---|
+| `peer_hook_2k`, `peer_hook_stream_50` | those of `proxy_plain_2k` and `proxy_stream_plain_50` | without the directive, in a configuration that has it in other locations |
+| `first_byte_2k`, `first_byte_stream_50` | the same | with the directive and a deadline that does not end |
+
+First measurement, 2026-11-30: the base and the head of #899, nginx 1.31.8,
+Ubuntu 22.04 (gcc 11, valgrind 3.18.1), container on aarch64, `PERF_N=20000`.
+"Without the directive" is the same template without the two lines of the
+directive, with which the base starts as well. The Ir are per request, and no
+scenario runs Ruby or the GC.
+
+| Scenario | Base, without the directive | Head, without the directive | Head | Head against base |
+|---|---|---|---|---|
+| `peer_hook_2k` | 21411 | 21412 | 21457 | +46 (+0.22%) |
+| `peer_hook_stream_50` | 52904 | 53390 | 53389 | +486 (+0.92%) |
+| `first_byte_2k` | 21473 | 21472 | 21737 | +264 (+1.23%) |
+| `first_byte_stream_50` | 52813 | 53449 | 53787 | +974 (+1.85%) |
+
+- A request to an upstream in a location without the directive runs 46 Ir more:
+  the wrapper of `peer.init`, and a handler of the log phase, of which 12 are
+  its own instructions and which every request of the configuration runs.
+- A request with a deadline runs 264 Ir more: the hook as above, a struct of the
+  request's pool, the wrappers of `get` and `free`, and one timer that is set
+  and deleted.
+- The streams differ by when the response arrived
+  ("Agent proxy scenarios in the comparison"): `non_buffered_calls` per request
+  were 4.47 and 4.33 in the base and 4.80 and 4.85 in the head, at about 1000 Ir
+  each. The head without the directive, with 4.85 and 4.83 calls, differs from
+  the head by -1 and +338 Ir.
 
 ### Thresholds and calibration
 

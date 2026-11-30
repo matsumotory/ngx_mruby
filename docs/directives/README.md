@@ -717,7 +717,7 @@ server {
 - It does not work for an address that nginx takes from a variable (`proxy_pass http://$address;`), except when the value names an `upstream {}` block, or the address and port of another directive such as `proxy_pass`. nginx makes the peer of such an address without a function that a module can wrap. A request without the deadline for this reason logs a line at the level `warn` at its end (a subrequest only with `log_subrequest on`).
 - With `proxy_request_buffering off`, and always with `grpc_pass`, nginx passes the request body on as the client sends it, and the client may be what is slow. While nginx has begun to send such a request and has not sent the whole body, the time starts again each time it ends. After that it runs once more, so the server has between one and two times `TIME` to answer after the body. A request whose body nginx has read whole before it chooses the server, and the connection and the TLS handshake of every request, have `TIME` as otherwise.
 
-The directive in one location adds a function call to the upstream requests of the other locations of the `http {}` block, and nothing to a configuration without it.
+A configuration without the directive runs no code for it. In one with it, a proxied request of about 21,400 instructions runs about 260 more with a deadline, and about 50 more in a location without one (measured on 2026-11-30; see [the test documentation](../test/README.md#first-byte-deadline-scenarios-in-the-comparison)).
 
 ## mruby_output_filter and mruby_output_filter_code (removed)
 
