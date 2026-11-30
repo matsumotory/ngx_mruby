@@ -25,6 +25,7 @@ __Notice__: `ngx_mruby_mrblib` is a required mrbgem and a part of The HTTP modul
 - [Nginx::Headers_out Class](#nginxheaders_out-class)
 - [Nginx::Filter Class](#nginxfilter-class)
 - [Nginx::Upstream Class](#nginxupstream-class)
+- [Nginx::SharedDict Class](#nginxshareddict-class)
 - [Nginx::Async Class](#nginxasync-class)
 - [Nginx::Async::HTTP Class](#nginxasync-class)
 
@@ -61,6 +62,7 @@ handler); the post_read, server rewrite, rewrite, access and content handlers
 | `Nginx.redirect` | with a URL, every handler and filter of a request; with a local URI, the phase handlers (see [Nginx.redirect](#nginxredirecturl_or_internal_location-http_statusnginxhttp_moved_temporarily)) | a local URI raises in mruby_set handlers, log handlers, header filters and body filters, and in Ruby code of a phase handler that runs outside its fiber |
 | `Nginx::Async.sleep`, `Nginx::Async::HTTP.sub_request` | see [Nginx::Async Class](#nginxasync-class) | log handlers, header filters and body filters raise; `sub_request` also in an mruby_set handler |
 | `Nginx.return` and `Nginx.send_header` with a return code below 0 (`Nginx::DECLINED`), `Nginx::Request#unparsed_uri=`, `#protocol=`, `Nginx::Upstream`, `Nginx::Async::HTTP.last_response`, `Nginx::Request#sub_request?`, `Nginx::Request#store` | every handler and filter of a request | none |
+| `Nginx::SharedDict` | every handler and filter of a request, `mruby_init_worker*`, `mruby_exit_worker*` and `mruby_ssl_handshake_handler*`; while nginx reads the configuration (`mruby_init*`, `mruby_server_context_handler_code`), every method but `[]` raises `RuntimeError` | none |
 | `Nginx.log`, `Nginx.errlogger`, the constants, `Nginx.module_name` and the other methods that need no request | everywhere | none |
 
 Outside a request, in the code of `mruby_init*`, `mruby_init_worker*`,
@@ -1860,6 +1862,103 @@ u = Nginx::Upstream.new "YOUR_UPSTREAM_NAME"
 s = u.server                                  #=> 127.0.0.1:80
 u.server = "127.0.0.1:8080"                   #=> 127.0.0.1:8080
 ```
+
+# Nginx::SharedDict Class
+
+A shared dictionary: keys and values in shared memory that every worker of nginx reads and changes. The directive [mruby_shared_dict](../directives/README.md#mruby_shared_dict) of the `http` block declares it. Since 3.0.0.
+
+```nginx
+http {
+    mruby_shared_dict counters 1m;
+
+    server {
+        location /count {
+            mruby_content_handler_code '
+              n = Nginx::SharedDict["counters"].incr "count"
+              Nginx.rputs "request #{n} of all workers"
+            ';
+        }
+    }
+}
+```
+
+- A key is a String of 1 to 65535 bytes, of any bytes. A method raises `TypeError` for a key of another class, and `ArgumentError` for an empty or longer one.
+- A value is a String, an Integer or a Float. Each entry has the class of the value that it was given last. An Integer has 64 bits (from -2\*\*63 to 2\*\*63 - 1), as a value and as the `delta` of `incr`; a method raises `RangeError` for another one.
+- A time to live is a number of seconds, an Integer or a Float. It is rounded down to milliseconds and must be at least 1 ms and at most 4611686018427387 seconds (on a 64-bit machine); otherwise the method raises `ArgumentError`. An entry whose time to live has ended reads as missing.
+- Each method reads and changes an entry under the lock of the zone, so that another worker sees it before or after the change, and no worker waits for the Ruby code of another. `keys`, and `set` and `incr` while they remove many expired entries, release the lock after about 256 entries. Two calls are two operations: for a counter, use `incr`, not `get` and `set`.
+- An exception of a method leaves the dictionary as it was, except that expired entries may be gone, and with `evict` the entries that `set` or `incr` removed to make room before it raised `Nginx::SharedDict::FullError`.
+- While nginx reads the configuration (`mruby_init`, `mruby_server_context_handler_code`), the zone does not exist yet, and every method except `Nginx::SharedDict[]` raises `RuntimeError`.
+
+## Class Methods
+
+### Nginx::SharedDict\[\](name) -> shared_dict
+
+Returns the dictionary that the directive `mruby_shared_dict` with that name declares. It is the same object each time. The method raises `KeyError` when no directive has the name. There is no `Nginx::SharedDict.new`.
+
+## Instance Methods
+
+### Nginx::SharedDict#get(key) -> string, integer, float or nil
+
+Returns the value, or `nil` when there is no entry or its time to live has ended. A String value is a new String each time.
+
+```ruby
+dict = Nginx::SharedDict["counters"]
+dict.set "state", "open"
+dict.get "state"                              #=> "open"
+dict.get "missing"                            #=> nil
+```
+
+### Nginx::SharedDict#set(key, value, ttl=nil) -> true
+
+Sets the value and the time to live of the key, and creates the entry when there is none. Without `ttl`, the entry does not expire, also when it had a time to live before.
+
+The method raises `TypeError` for a value that is not a String, an Integer or a Float, and `Nginx::SharedDict::FullError` when the zone has no room. The entry that was there before stays then.
+
+```ruby
+dict = Nginx::SharedDict["counters"]
+dict.set "cooldown:provider-a", 1, 30         # expires in 30 seconds
+```
+
+### Nginx::SharedDict#incr(key, delta=1, ttl=nil, create: true) -> integer, float or nil
+
+Adds `delta`, an Integer or a Float, to the number of the key, and returns the sum. The sum of an Integer and a Float is a Float.
+
+A missing or expired key is created with `delta` as its value and with `ttl`. With `create: false` it is not created, and the method returns `nil`. The time to live of an entry that exists does not change: in `incr key, 1, 60`, the 60 seconds start at the first call, and the counter starts again after them.
+
+The method raises `TypeError` when the value of the key is a String or `delta` is not a number, `RangeError` when the sum of two Integers needs more than 64 bits, and `Nginx::SharedDict::FullError` when the zone has no room for a new entry. The entry stays as it was.
+
+`ttl` comes before the keyword argument and not as one, because mruby makes a Hash for the keyword arguments of each call.
+
+```ruby
+dict = Nginx::SharedDict["counters"]
+dict.incr "tokens:tenant-a", 120, 3600        #=> 120
+dict.incr "tokens:tenant-a", 80, 3600         #=> 200
+dict.incr "tokens:tenant-b", 1, create: false #=> nil
+```
+
+### Nginx::SharedDict#delete(key) -> true or false
+
+Removes the entry. Returns `true` when there was one whose time to live had not ended, `false` otherwise.
+
+### Nginx::SharedDict#keys(prefix="", limit=1024) -> array
+
+Returns the keys that start with `prefix`, at most `limit` of them, in no particular order.
+
+The method visits every entry of the zone until it has `limit` keys. It releases the lock after each 256 entries, so the other workers do not wait for the whole walk, but its own worker serves no other request until it ends: do not call it on every request with a zone of many entries. The result is not a snapshot: an entry that a worker adds or removes during the walk may be in it or not. The method raises `ArgumentError` for a `limit` below 0.
+
+### Nginx::SharedDict#size -> integer
+
+Returns the number of entries that the zone holds. An entry whose time to live has ended counts until an operation removes it: `get`, `set`, `incr`, `delete` and `keys` remove an expired entry that they meet, and each `set` and `incr` removes up to 2 more.
+
+# Nginx::SharedDict::FullError Class
+
+The exception, a `RuntimeError`, that `set` and `incr` raise when the zone has no room for an entry.
+
+- Expired entries are removed first, until the new entry has room or none is left. Without `evict`, the method raises when that does not make room. A zone with many expired entries can make one call remove all of them; the call releases the lock after about 256 of them, and goes on.
+- With `evict`, the least recently used entries are removed after them; `get`, `set` and `incr` count as use. A call removes at most 30 live entries, and still raises when that does not make room.
+- An entry needs memory of its size class (128, 256, 512 bytes and so on) or whole pages, and a page that holds an entry of another size class is no room for it. A zone of entries of different sizes may thus have no room for an entry although the free memory in all is large enough; with `evict`, each call that raises has removed up to 30 live entries. One zone for each size of entry avoids it.
+- For an entry that is larger than the zone, the method raises and removes no entry to make room. (Each `set` and `incr` removes up to 2 expired entries, whatever its result.)
+- `set` writes a String into the memory of the entry when it fits there. Otherwise it needs room for the new value beside the old one, and an entry keeps the memory of its largest value until it is deleted or a larger value replaces it.
 
 # Nginx::Async Class
 

@@ -6,7 +6,7 @@
 # cases run test/t/cases/_second_instance.rb (see "Several workers and
 # reloads" in docs/test/README.md).
 #
-# Usage: ruby test/t/cases/_workers.rb isolation|reload|shutdown
+# Usage: ruby test/t/cases/_workers.rb isolation|reload|shutdown|shared_dict
 #
 # NGINX_INSTALL_DIR names the nginx that test.sh installed. The nginx of a
 # mode uses the prefix NGINX_INSTALL_DIR/workers/MODE/ and the configuration
@@ -30,6 +30,11 @@
 # shutdown: one worker and worker_shutdown_timeout 1s. The script starts a
 #   request to /sleep and a stream session, whose handlers sleep for up to
 #   10 seconds, sends SIGHUP, and waits until the old worker has ended.
+# shared_dict: four workers. The script sends requests that add 1 to a key
+#   of a shared dictionary 200 times each, from several connections at the
+#   same time, writes a key and reads it in every worker, then reloads with
+#   another size of one dictionary and with evict on another, and reads them
+#   again.
 #
 # The script prints one "key=value" line for each observation; the key
 # response comes once for each request. The keys:
@@ -81,6 +86,24 @@
 #   shutdown_request  shutdown: the bytes of the request to /sleep
 #   shutdown_http_resumed  shutdown: how many times the handler of /sleep
 #                   logged that it resumed
+#   requests, sum   shared_dict: the number of requests to /incr, and the
+#                   counter that each of them adds to 200 times
+#   counts          shared_dict: how many different counts they answered
+#   incr_workers    shared_dict: how many workers answered them
+#   lengths         shared_dict: the answers of 64 requests to /lengths, sent
+#                   eight at a time, as "COUNT*STATUS|BODY" of each answer
+#   writer          shared_dict: the answer of /set
+#   reader          shared_dict: the answers of /get for that key, until
+#                   every worker has answered
+#   handshake       shared_dict: the body of a request over TLS
+#   init_worker, exit_worker  shared_dict: the counters of the worker hooks,
+#                   before the reload and once the old workers have ended
+#   fill, fill_after  shared_dict: the answer of /fill before and after the
+#                   reload
+#   resized, resized_after  shared_dict: the answer of /get for the key of
+#                   the dictionary whose size the reload changes
+#   sum_after, requests_after  shared_dict: the counter after the reload, and
+#                   the answer of one more /incr
 #   seconds         the time of the whole run
 #   error           only when a step failed; the keys of the later steps are
 #                   then missing
@@ -98,6 +121,7 @@ MODES = {
   'isolation' => { workers: 4, http: [18180], stream: [] },
   'reload' => { workers: 2, http: [18181], stream: [12379] },
   'shutdown' => { workers: 1, http: [18185], stream: [12393] },
+  'shared_dict' => { workers: 4, http: [18180, 18181], stream: [] },
 }.freeze
 
 ERROR_LEVEL = /\[(error|crit|alert|emerg)\]/.freeze
@@ -489,6 +513,56 @@ def run_shutdown(nginx)
   out 'shutdown_resumed', lines.count { |l| l.include?('workers shutdown: stream sleep resumed') }
 end
 
+def write_zones(nginx, resized, evicted)
+  File.write(nginx.prefix_path('zones.conf'),
+             "mruby_shared_dict resized #{resized};\nmruby_shared_dict evicted #{evicted};\n")
+end
+
+def run_shared_dict(nginx)
+  port, tls = MODES['shared_dict'][:http]
+  value = ->(key, dict = 'counters') { get(port, "/get?dict=#{dict}&key=#{key}")[/value=(.*)/, 1] }
+  old = nginx.start(1) { write_zones(nginx, '1m', '1m') }
+  out 'workers', old.join(',')
+  out 'master', nginx.pid
+  out 'pid_file', nginx.pid_file
+  out 'init_worker', wait_until('the init_worker hooks') { n = value.call('init_worker'); n if n.to_i >= 4 }
+
+  answers = Array.new(8) { Thread.new { Array.new(50) { get(port, '/incr') } } }.flat_map(&:value)
+  out 'requests', answers.size
+  out 'counts', answers.map { |a| a[/\A200\|pid=\d+ n=(\d+)\z/, 1] }.compact.uniq.size
+  out 'incr_workers', answers.map { |a| a[/pid=(\d+)/, 1] }.uniq.size
+  out 'sum', value.call('sum')
+
+  lengths = Array.new(8) { Thread.new { Array.new(8) { get(port, '/lengths') } } }.flat_map(&:value)
+  out 'lengths', lengths.tally.map { |answer, n| "#{n}*#{answer}" }.sort.join(' ')
+
+  out 'writer', get(port, '/set')
+  readers = {}
+  200.times do
+    answer = get(port, '/get?dict=counters&key=writer')
+    readers[answer[/pid=(\d+)/, 1]] = answer
+    break if readers.size == old.size
+  end
+  readers.each_value { |answer| out 'reader', answer }
+  out 'handshake', `curl -sk https://127.0.0.1:#{tls}/handshake`
+  out 'fill', get(port, '/fill')
+  out 'resized', value.call('key', 'resized')
+
+  write_zones(nginx, '2m', '1m evict')
+  nginx.reload(2)
+  # every worker of generation 1 ends at once: no request is in flight
+  wait_until('the old workers to end') { old.none? { |p| nginx.alive?(p) } }
+  out 'new_workers', nginx.workers.join(',')
+  out 'after', get(port, '/generation')
+  out 'sum_after', value.call('sum')
+  out 'requests_after', get(port, '/incr')[/n=.*/]
+  out 'init_worker', value.call('init_worker')
+  out 'exit_worker', value.call('exit_worker')
+  out 'fill_after', get(port, '/fill')
+  out 'resized_after', value.call('key', 'resized')
+  out 'resized_after', get(port, '/size?dict=resized')
+end
+
 mode = ARGV[0]
 unless MODES.key?(mode)
   out 'error', "unknown mode #{mode.inspect}"
@@ -501,7 +575,8 @@ begin
   case mode
   when 'isolation' then run_isolation(nginx)
   when 'reload' then run_reload(nginx)
-  else run_shutdown(nginx)
+  when 'shutdown' then run_shutdown(nginx)
+  else run_shared_dict(nginx)
   end
 rescue StandardError => e
   out 'error', "#{e.class}: #{e.message}"

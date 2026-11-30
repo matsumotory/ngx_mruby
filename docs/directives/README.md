@@ -162,6 +162,7 @@ From v3 on, to see them, run `nginx -t -e stderr`, read the startup log after `n
 * [mruby_log_handler and mruby_log_handler_code](#mruby_log_handler-and-mruby_log_handler_code)
 * [mruby_set and mruby_set_code](#mruby_set-and-mruby_set_code)
 * [mruby_variable](#mruby_variable)
+* [mruby_shared_dict](#mruby_shared_dict)
 * [mruby_output_body_filter, mruby_output_body_filter_code, mruby_output_header_filter and mruby_output_header_filter_code](#mruby_output_body_filter-mruby_output_body_filter_code-mruby_output_header_filter-and-mruby_output_header_filter_code)
 * [mruby_enable_read_request_body](#mruby_enable_read_request_body)
 * [mruby_upstream_keepalive](#mruby_upstream_keepalive)
@@ -515,6 +516,53 @@ http {
 ```
 
 A request with `X-Agent-Key: paid-1` reaches the backend with `X-Agent-Key: paid-1` and `X-Agent-Tier: paid`, and its access log line is `/ paid-1 paid`. A request without the header reaches it with `X-Agent-Tier: free` and without `X-Agent-Key`, because `proxy_set_header` does not send a header whose value is empty.
+
+## mruby_shared_dict
+
+```
+Syntax:  mruby_shared_dict NAME SIZE [evict];
+Default: -
+Context: http
+Phase:   -
+```
+
+Since 3.0.0. Declares the shared dictionary `NAME`: a zone of `SIZE` bytes of nginx's shared memory with keys and values that every worker reads and changes. A script gets it with `Nginx::SharedDict["NAME"]`; see [Nginx::SharedDict](../class_and_method/README.md#nginxshareddict-class) for its methods. The directive may appear several times, with different names. Scripts in `stream {}` have no `Nginx::SharedDict`.
+
+A Ruby global variable is the variable of one worker, so a counter in it counts the requests of one worker. An entry of a shared dictionary is one for all workers, and `incr` changes it without losing the change of another worker.
+
+When the zone has no room for a new entry, `set` and `incr` remove the expired entries, and raise `Nginx::SharedDict::FullError` when that does not make room. With `evict`, they then remove the least recently used entries, also entries whose time to live has not ended, at most 30 in one call. They still raise when that does not make room, so a handler rescues `Nginx::SharedDict::FullError` with `evict` as well. It happens when entries of different sizes share a zone: nginx's slab allocator gives memory to entries of another size only when a whole page is free, and 30 small entries may be spread over as many pages. Use one zone for each size of entry, for example one for counters and one for cached responses. Use `evict` for a cache, and for counters whose keys come from outside, such as a counter per client address, since clients could fill the zone with keys otherwise. Leave it out for a budget or for the cooldown of a credential: an entry that goes away lets requests through that the limit should have stopped.
+
+nginx refuses the configuration when the name is empty or the same as that of another `mruby_shared_dict` or of a zone of another module, when it cannot read the size, when the size is below 8 memory pages (32k with pages of 4 KB), and when the third parameter is not `evict`.
+
+A reload keeps the entries of a zone whose name and size stay the same, and starts with an empty zone when the size has changed. `evict` may change at a reload. The entries are lost when nginx stops, and a binary upgrade starts with empty zones.
+
+An entry takes 112 bytes, its key and its value, rounded up by nginx's slab allocator to a power of two, or to whole pages above half a page.
+
+```nginx
+http {
+    mruby_shared_dict budgets 1m;
+
+    server {
+        listen 8080;
+
+        # at most 1000 requests a day for each key, counted by all workers
+        location / {
+            mruby_access_handler_code '
+              key = Nginx::Request.new.headers_in["X-Api-Key"].to_s
+              if key.empty? || key.size > 64
+                Nginx.return Nginx::HTTP_UNAUTHORIZED
+              else
+                n = Nginx::SharedDict["budgets"].incr "requests:#{key}", 1, 86400
+                Nginx.return n > 1000 ? Nginx::HTTP_TOO_MANY_REQUESTS : Nginx::DECLINED
+              end
+            ';
+            proxy_pass http://127.0.0.1:8081;
+        }
+    }
+}
+```
+
+This sample counts every key that a client sends, so a client that makes up keys fills the zone, and `incr` then raises and nginx answers 500. A handler that checks the key against a list first has only as many entries as the list has keys.
 
 ## mruby_output_body_filter, mruby_output_body_filter_code, mruby_output_header_filter and mruby_output_header_filter_code
 

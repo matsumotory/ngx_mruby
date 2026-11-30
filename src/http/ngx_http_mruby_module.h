@@ -14,6 +14,8 @@
 #include <mruby.h>
 #include <mruby/compile.h>
 
+#include "ngx_http_mruby_shared_dict.h"
+
 #include "../common/ngx_mruby_code.h"
 
 #define MODULE_NAME "ngx_mruby"
@@ -162,6 +164,8 @@ typedef struct ngx_http_mruby_main_conf_t {
    * is none. Read while nginx reads the configuration only.
    */
   ngx_array_t *variables;
+  // the dictionaries of mruby_shared_dict
+  ngx_http_mruby_shared_dicts_t *shared_dicts;
 } ngx_http_mruby_main_conf_t;
 
 #define NGX_HTTP_MRUBY_VAR_PREFIX_ACCESSORS_MAX 16

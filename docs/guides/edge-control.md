@@ -126,8 +126,10 @@ representation. Test false positives with ordinary clients.
 
 A honeypot is an optional isolated route, not a default punishment or a claim of
 bot detection. It must not expose private data, trigger outbound work or consume
-unbounded resources. Shared adaptive counters and their reload behavior remain
-part of the planned shared-dictionary work, not a distributed quota service.
+unbounded resources. A counter that all workers share, and that a reload keeps,
+can live in a [shared dictionary](../directives/README.md#mruby_shared_dict) of
+one host; no test runs an adaptive policy on it yet, and it is not a
+distributed quota service.
 
 The ledger row [AI crawlers and bots](../proposals/edge-control.md#ai-crawler-and-bot-control) lists the features this use needs and its status.
 
