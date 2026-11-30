@@ -34,7 +34,10 @@ async function edgeContrast(png, box, clip) {
   // the straight border even when the CSS box is fractional. Do not choose a
   // high-contrast pixel outside it: the light page background masked the old
   // dark lower rim. Compare with the face four CSS pixels farther inward.
-  const edge = { left: Math.ceil(left), top: Math.ceil(top), right: Math.floor(right) - 1, bottom: Math.floor(bottom) - 1 };
+  // Chromium paints the box at whole CSS pixels, so a box that starts at half
+  // a CSS pixel is painted from the next device pixel on: take the second of
+  // the two device pixels at the top and at the left.
+  const edge = { left: Math.floor(left) + 1, top: Math.floor(top) + 1, right: Math.floor(right) - 1, bottom: Math.floor(bottom) - 1 };
   return Object.fromEntries(['top', 'right', 'bottom', 'left'].map(side => {
     const values = [0.3, 0.4, 0.5, 0.6, 0.7].map(fraction => {
       const x = Math.floor(left + (right - left) * fraction), y = Math.floor(top + (bottom - top) * fraction);
