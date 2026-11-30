@@ -62,7 +62,7 @@ const items = [
     title: ['logハンドラで作った値をaccess_logに書く', 'Write what a log handler computes into access_log'],
     text: [
       '2.xでは、mrubyのlogハンドラがaccess_logの後に動くため、ハンドラが代入したnginxの変数を、その行に出せませんでした。3.0では先に動くので、利用者や転送先のモデルなど、それまでのハンドラが`Nginx::Request#store`に入れた値を、`mruby_variable`で宣言した変数に代入して、同じ行に書けます。',
-      'On 2.x, mruby log handlers ran after access_log, so the nginx variables they assigned could not reach its line. On 3.0 they run first, so a value that earlier handlers put into `Nginx::Request#store`, such as the user or the model of the request, goes into the same line through a variable that `mruby_variable` declares.',
+      'On 2.x, mruby log handlers ran after access_log, so the nginx variables they assigned could not reach its line. On 3.0 they run first, and can put a value that earlier handlers left in `Nginx::Request#store`, such as the user or the model of the request, into the same line through a variable declared with `mruby_variable`.',
     ],
     href: prefix + '/start/#write-the-route-into-the-access-log',
     link: ['手元の例でアクセスログの行を確かめる', 'See the access log line in the local example'],
