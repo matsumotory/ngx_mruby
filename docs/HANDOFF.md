@@ -1053,7 +1053,9 @@
   filter +2.05%), its list starts with the shared dictionary, and the
   list of the planned parts leaves the dictionary out. The diagrams of the model API
   relay guide and the row on telemetry of the ledger of the uses no longer plan what
-  `next` has.
+  `next` has. `check-cta-edges.mjs` reads the rim of a button that starts at
+  half a CSS pixel, which the new height of the English home page brought
+  about.
 - The check before the 2.7.10 tag, recorded here because it needed no
   pull request ("Before the tag" in `docs/releases/README.md`): the
   release notes `v2.7.10.md` and `.ja.md` list under "Fixes" #827, #829
