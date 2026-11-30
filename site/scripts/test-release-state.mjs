@@ -61,14 +61,16 @@ console.log('test-release-state: the banner of the release notes without a tag, 
 import { HOME_PERF_REPORT, parsePerfReport, measuredMonth } from './lib/perf-report.mjs';
 import fs from 'node:fs';
 const report = parsePerfReport(fs.readFileSync(new URL(`../src/data/${HOME_PERF_REPORT}`, import.meta.url), 'utf8'));
-assert.equal(report.number, 885);
-assert.equal(report.base.tag, 'v2.7.15');
-assert.equal(report.head.tag, 'v3.0.0-alpha.3');
+assert.equal(report.number, 901);
+assert.equal(report.base.tag, 'v2.7.16');
+assert.equal(report.head.tag, 'v3.0.0-alpha.4');
 assert.equal(report.n, 20000);
 assert.equal(report.warmup, 2000);
 assert.equal(report.rows.length, 16);
+// The scenarios that the base cannot run (n/a) have no numbers and no row.
+assert.equal(report.rows.some((r) => r.scenario.startsWith('dict_')), false);
 assert.deepEqual(report.units, ['stream_sleep']);
-assert.deepEqual(report.rows.find((r) => r.scenario === 'headers'), { scenario: 'headers', base: 36761, head: 30061, change: '-18.23%', noGcBase: 34790, noGcHead: 24875, judgedBase: 34040, judgedHead: 24875, judgedChange: '-26.92%', result: 'ok' });
+assert.deepEqual(report.rows.find((r) => r.scenario === 'headers'), { scenario: 'headers', base: 36732, head: 29948, change: '-18.47%', noGcBase: 34761, noGcHead: 24691, judgedBase: 34011, judgedHead: 24691, judgedChange: '-27.40%', result: 'ok' });
 assert.equal(report.rows.filter((r) => r.head < r.base).length, 15);
 assert.equal(measuredMonth(report, 'en'), 'November 2026');
 assert.equal(measuredMonth(report, 'ja'), '2026年11月');

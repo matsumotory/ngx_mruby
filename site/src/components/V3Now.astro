@@ -50,10 +50,19 @@ const percent = (s) => s.replace('-', '−');
 const parts = (text) => text.split('`');
 const items = [
   {
+    title: ['すべてのワーカーで1つのカウンターを使う', 'Keep one counter for all workers'],
+    text: [
+      'Rubyのグローバル変数はワーカーごとに別なので、そこに置いたカウンターは、そのワーカーが受けたリクエストしか数えません。3.0で入った`mruby_shared_dict`の共有辞書では、どのワーカーも同じ値を読み書きし、`incr`はアトミックに加算し、リロード後も値が残ります。',
+      'A Ruby global variable belongs to one worker, so a counter in it counts only the requests of that worker. In a shared dictionary, declared with `mruby_shared_dict`, new in 3.0, all workers read and change the same values, `incr` adds to a number atomically, and a reload keeps the values.',
+    ],
+    href: prefix + '/reference/directives/#mruby_shared_dict',
+    link: ['共有辞書の宣言と、APIキーごとにリクエスト数を制限する例', 'How to declare a shared dictionary, with a limit per API key'],
+  },
+  {
     title: ['logハンドラで作った値をaccess_logに書く', 'Write what a log handler computes into access_log'],
     text: [
-      '2.xでは、mrubyのlogハンドラがaccess_logの後に動くため、ハンドラが代入したnginxの変数を、その行に出せませんでした。3.0では先に動くので、利用者や転送先のモデルのように、リクエストごとに決まる値を同じ行に書けます。',
-      "On 2.x, mruby log handlers ran after access_log, so the nginx variables they assigned could not reach its line. On 3.0 they run first, so values that each request decides, such as the user or the model it was routed to, go into the same line.",
+      '2.xでは、mrubyのlogハンドラがaccess_logの後に動くため、ハンドラが代入したnginxの変数を、その行に出せませんでした。3.0では先に動くので、利用者や転送先のモデルなど、それまでのハンドラが`Nginx::Request#store`に入れた値を、`mruby_variable`で宣言した変数に代入して、同じ行に書けます。',
+      'On 2.x, mruby log handlers ran after access_log, so the nginx variables they assigned could not reach its line. On 3.0 they run first, so a value that earlier handlers put into `Nginx::Request#store`, such as the user or the model of the request, goes into the same line through a variable that `mruby_variable` declares.',
     ],
     href: prefix + '/start/#write-the-route-into-the-access-log',
     link: ['手元の例でアクセスログの行を確かめる', 'See the access log line in the local example'],
@@ -86,15 +95,6 @@ const items = [
     link: ['例外になるメソッドとハンドラ', 'Which methods raise, in which handlers'],
   },
   {
-    title: ['リクエストごとの値をハンドラの間で渡す', 'Pass the values of a request between handlers'],
-    text: [
-      '`Userdata`に置いた値は、ワーカーのグローバル変数に残り、次のリクエストからも見えます。3.0で入った`Nginx::Request#store`は1つのリクエストだけのHashで、`mruby_variable`は、スクリプトが代入する変数を`http`ブロックで宣言します。',
-      'A value put into `Userdata` stays in a global variable of the worker, where the next request sees it. `Nginx::Request#store`, new in 3.0, is a Hash of one request, and `mruby_variable` declares in the `http` block a variable for scripts to assign.',
-    ],
-    href: prefix + '/concepts/lifetimes/',
-    link: ['リクエストのデータを置く場所', 'Where the data of a request lives'],
-  },
-  {
     title: ['mruby 4.1の文法とメソッドを使う', 'Use the syntax and methods of mruby 4.1'],
     text: [
       '2.xが同梱するmrubyは3.3.0です。3.0のプレリリースはmruby 4.1.0-rc2を同梱し、パターンマッチ(`case`/`in`)、ブロックの`it`、mruby 3.4から4.1までに増えたメソッドを使えます。',
@@ -110,16 +110,16 @@ const items = [
   <div class="home-copy">
     <h2 id="now-title">{ja ? `${release}でいま使えるもの` : `What ${release} gives you now`}</h2>
     <p>{ja
-      ? `${release}は、3.0に向けたプレリリースです。2.xと比べて、下に挙げる6つの点が変わりました。下の表は、nginxが1リクエストで実行する命令の数を、${base}と比べたものです。AIゲートウェイの部品は、この後のプレリリースで足す予定で、下の「今後のユースケースと設計状況」で扱います。プレリリースなので、本番では安定版の2.7を使い、3.0はテスト環境で試してください。`
-      : `${release} is a pre-release of 3.0. Against 2.x, the six points below change. The table compares the instructions that nginx runs per request with ${base}. The parts of an AI gateway are planned for later pre-releases, which the future use cases below cover. As a pre-release, use the stable 2.7 line in production and try 3.0 in a test environment.`}</p>
+      ? `${release}は、3.0に向けたプレリリースです。2.xと比べて、下に挙げる6つの点が変わりました。下の表は、nginxが1リクエストで実行する命令の数を、${base}と比べたものです。AIゲートウェイの部品のうち、共有辞書は使えるようになりました。ほかの部品は、この後のプレリリースで足す予定で、下の「今後のユースケースと設計状況」で扱います。プレリリースなので、本番では安定版の2.7を使い、3.0はテスト環境で試してください。`
+      : `${release} is a pre-release of 3.0. Against 2.x, the six points below change. The table compares the instructions that nginx runs per request with ${base}. Of the parts of an AI gateway, the shared dictionary is available; the others are planned for later pre-releases, which the future use cases below cover. As a pre-release, use the stable 2.7 line in production and try 3.0 in a test environment.`}</p>
     <p><a href={releaseUrl}>{ja ? `${release}のリリースノートと、更新前に確認する挙動の変更` : `Release notes of ${release}, with the behavior changes to read before upgrading`}</a></p>
     <p><a href={prefix + '/releases/migration/'}>{ja ? '2.xから3.0への移行の手引き' : 'Migrating from 2.x to 3.0'}</a></p>
   </div>
   <div class="now-measured">
     <h3>{ja ? `${month}に${base}と比べた、リクエストあたりの命令数` : `Instructions per request against ${base}, measured in ${month}`}</h3>
     <p>{ja
-      ? `測った${report.rows.length}のシナリオのうち${fewer.length}で、${release}のnginxがリクエストごとに実行した命令の数は、${base}より少なくなりました。増えたのは${more.length}つです。値はcallgrindで数えた命令数で、実行時間ではありません。`
-      : `In ${fewer.length} of the ${report.rows.length} measured scenarios, nginx with ${release} ran fewer instructions per request than with ${base}, and more in the ${more.length === 1 ? 'other one' : `other ${more.length}`}. These are instruction counts from callgrind, not times.`}</p>
+      ? `どちらの版でも測れる${report.rows.length}のシナリオのうち${fewer.length}で、${release}のnginxがリクエストごとに実行した命令の数は、${base}より少なくなりました。増えたのは${more.length}つです。値はcallgrindで数えた命令数で、実行時間ではありません。`
+      : `In ${fewer.length} of the ${report.rows.length} scenarios that both releases can run, nginx with ${release} ran fewer instructions per request than with ${base}, and more in the ${more.length === 1 ? 'other one' : `other ${more.length}`}. These are instruction counts from callgrind, not times.`}</p>
     <table>
       <thead><tr><th scope="col">{ja ? 'シナリオ' : 'Scenario'}</th><th scope="col" class="num">{base}</th><th scope="col" class="num">{release}</th><th scope="col">{ja ? '変化' : 'Change'}</th></tr></thead>
       <tbody>{rows.map((r) => <tr data-scenario={r.scenario}><th scope="row">{r.name}</th><td class="num">{number(r.base)}</td><td class="num">{number(r.head)}</td><td class="num">{percent(r.change)}</td></tr>)}</tbody>
