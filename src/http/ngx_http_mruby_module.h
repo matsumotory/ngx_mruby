@@ -126,6 +126,9 @@ typedef struct {
 #if (NGX_HTTP_SSL) && OPENSSL_VERSION_NUMBER >= 0x1000205fL
   ngx_connection_t *connection;
 #endif
+  // in the server configuration of an upstream {} block: the peer.init that
+  // ngx_http_mruby_upstream_peer_hook replaced, set when it does
+  ngx_http_upstream_init_peer_pt upstream_peer_init;
 } ngx_http_mruby_srv_conf_t;
 
 typedef struct ngx_http_mruby_main_conf_t {
@@ -166,6 +169,9 @@ typedef struct ngx_http_mruby_main_conf_t {
   ngx_array_t *variables;
   // the dictionaries of mruby_shared_dict
   ngx_http_mruby_shared_dicts_t *shared_dicts;
+  // mruby_upstream_first_byte_timeout sets a time anywhere, so that
+  // postconfiguration installs the hook on the peers of the upstreams
+  ngx_flag_t uses_upstream_peer;
 } ngx_http_mruby_main_conf_t;
 
 #define NGX_HTTP_MRUBY_VAR_PREFIX_ACCESSORS_MAX 16
@@ -179,6 +185,7 @@ typedef struct ngx_http_mruby_loc_conf_t {
   ngx_flag_t cached;
   ngx_flag_t add_handler;
   ngx_flag_t enable_read_request_body;
+  ngx_msec_t upstream_first_byte_timeout;
 
   // the filter handlers of the form of the later filter directive of the
   // location, or, without one, of the level above it; NULL without a filter
