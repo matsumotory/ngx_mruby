@@ -819,7 +819,8 @@
   `test/t/cases/shared_dict.rb` (port 18174) with the mode `shared_dict` of
   `_workers.rb`, and it has a soak scenario and the `dict_*` scenarios of the
   comparison. The comparison shows a scenario as `n/a` when the base does not
-  know an ngx_mruby directive of its template. The status of no use in the
+  know an ngx_mruby directive of its template, except in the three templates
+  with which every base starts. The status of no use in the
   ledger changes: a use that needs the dictionary changes its status with the
   recipe that uses it. The home page does not change here, because its section
   shows what the published 3.0.0-alpha.3 has; the check before the next

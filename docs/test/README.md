@@ -1091,7 +1091,7 @@ table, and `test/t/cases/shared_dict.rb` the mode `shared_dict`:
 | `isolation` | `test/conf/workers/isolation.conf` | 4 | 18180 | Requests to `/worker`, one per connection, until every worker has answered at least twice (at most 200). Each answer is `200` with the pid of its worker (`Nginx::Var#pid`), a pid of one of the four workers, and the count of each handler of the location (`mruby_set_code`, the rewrite, access and content handlers) in a global variable of the state: in the answers of one worker the counts go 1, 2, 3, ..., the same for the four handlers, so each worker has an mrb_state of its own that its requests share. Every worker answered. |
 | `reload` | `test/conf/workers/reload.conf` | 2 | 18181, stream 12379 | A request to `/sleep` and a stream session start, whose handlers sleep (`Nginx::Async.sleep`, `Nginx::Stream::Async.sleep`) until the file `release` exists. The helper writes the configuration of generation 2 and a new `script.rb` (read with `mruby_content_handler ... cache`), and sends SIGHUP to the pid of the pid file. `/generation` then answers for generation 2 from a new worker, while both sleeps are still in flight, every old worker has logged `gracefully shutting down`, and the workers that hold the sleeps still run (an old worker without a sleep in flight may have ended). `/script` then answers with the new script from a new worker: it is read after the old workers have logged that they shut down, because until then an old worker may still accept a connection and answer with the script that it cached. After `release`, the old workers answer with generation 1 (`200` with the pid of the worker that started the sleep, and `stream generation 1`), each after its `gracefully shutting down` in the error log, and then end. Generation 2 answers on both protocols from two new workers. |
 | `shutdown` | `test/conf/workers/shutdown.conf` | 1 | 18185, stream 12393 | `worker_shutdown_timeout 1s`. A request to `/sleep` and a stream session start, whose handlers sleep for up to 10 seconds (`Nginx::Async.sleep`, `Nginx::Stream::Async.sleep`). The helper sends SIGHUP and waits until the old worker has ended: it ends less than 5 seconds after the reload, when the timeout has made nginx set `c->close` on the session and call its read handler, which ends the wait and the session. The session gets no bytes (the `return` of the server does not run), and the code logged that it started once and never that it resumed. nginx terminated the request: it gets no bytes, and its handler never logged that it resumed. |
-| `shared_dict` | `test/conf/workers/shared_dict.conf` | 4 | 18180, 18181 | 400 requests to `/incr`, eight at a time, each of which adds 1 to a key of a shared dictionary 200 times and to another once: the sums are 80000 and 400, and no two requests got the same count. Without the mutex of the zone, the case failed in three runs of three. Every worker reads the key that one worker wrote; the SSL handshake handler and the hooks `mruby_init_worker` and `mruby_exit_worker` add to keys of their own. The reload gives one dictionary another size and another one `evict`: the entries of the first one are kept, the second one is empty, and the third one, which was full and raised, removes entries instead. Its ports are those of `isolation` and `reload`: the cases run one after another. |
+| `shared_dict` | `test/conf/workers/shared_dict.conf` | 4 | 18180, 18181 | 400 requests to `/incr`, eight at a time, each of which adds 1 to a key of a shared dictionary 200 times and to another once: the sums are 80000 and 400, and no two requests got the same count. Without the mutex of the zone, the case failed in three runs of three. 64 requests to `/lengths`, eight at a time, set a value whose length changes between 100 and 20000 bytes and `get` it 300 times each: every value that they get is one of those that were set. With a `get` that does not look the entry up once more when the value has grown since its first lookup, the case failed in five runs of five. Every worker reads the key that one worker wrote; the SSL handshake handler and the hooks `mruby_init_worker` and `mruby_exit_worker` add to keys of their own. The reload gives one dictionary another size and another one `evict`: the entries of the first one are kept, the second one is empty, and the third one, which was full and raised, removes entries instead. Its ports are those of `isolation` and `reload`: the cases run one after another. |
 
 The modes also assert on the end of the run: the stop gives `master
 exited 0` with every worker of every generation ended, the error log has
@@ -2761,10 +2761,11 @@ the base (`PERF_WARN_PERCENT`), and `FAIL` from 5% (`PERF_FAIL_PERCENT`).
 The exit status is 1 when a scenario is `FAIL`, when a measurement fails
 (`ERROR`: an unexpected response, a line at the `error` level or above in
 `error.log`, a timeout, a missing dump, or a window that does not hold the
-requests, see "In CI"), or when no scenario was compared. The one exception
-is a base that answers with an unexpected response while the head passes,
-which is what a scenario that needs a feature of the head gets: it is shown
-as `n/a` and does not fail the run. That holds only when nothing else went
+requests, see "In CI"), or when no scenario was compared. There are two
+exceptions, for a scenario that needs a feature of the head: a base that
+answers with an unexpected response while the head passes, and a base that
+does not know an ngx_mruby directive. The scenario is shown
+as `n/a` and does not fail the run. The first holds only when nothing else went
 wrong in the base measurement. Its `error.log` may have the lines that
 ngx_mruby logs when the Ruby code of a request raises (`mrb_run failed:
 return 500 HTTP status code to client: error: ...`), which is what a base
@@ -2773,10 +2774,13 @@ that lacks a Ruby method or class of the head logs (`NoMethodError`,
 scenario `ERROR`, for example the `connect()` or `recv()` error that nginx
 logs when the mock LLM failed and nginx answered 502. So do a problem of
 the mock, and more than five lines at those levels in one log: the report
-shows five lines per log and does not read the rest. An ngx_mruby directive
-of the scenario's template that only the head has stops the base at startup,
-with `unknown directive "mruby_..."`. That is `n/a` as well, when it is the
-only problem of the base; a start that fails for another reason is `ERROR`.
+shows five lines per log and does not read the rest. The second is a base
+that stops at startup with `unknown directive "mruby_..."`, when that is its
+only problem. It does not hold for the templates with which every base starts
+(`nginx.conf`, `nginx.agent.conf` and `nginx.stream.conf`, `BASE_TEMPLATES` in
+`test/perf/perf.rb`): a new directive in one of them would turn all of its
+scenarios to `n/a`, so it stays `ERROR`, and a scenario with a new directive
+gets a template of its own. A start that fails for another reason is `ERROR`.
 
 The thresholds were checked with a null change on 2026-10-03: three runs of
 `compare.sh` on two checkouts with the same build inputs (`next` at
@@ -3105,8 +3109,8 @@ comparison" (`callgrind_control` prints "OK." even when vgdb did not reach
 the process, so an empty window is caught here). Only a base that answers a
 scenario with an unexpected response and has no other problem than
 ngx_mruby's `mrb_run failed` lines, or that does not start because it does
-not know an ngx_mruby directive (a scenario that needs a feature of the
-head; see [Thresholds and calibration](#thresholds-and-calibration-1) of
+not know an ngx_mruby directive of a template of its own (a scenario that
+needs a feature of the head; see [Thresholds and calibration](#thresholds-and-calibration-1) of
 the performance comparison) gives `n/a`, and a run in which no scenario was
 compared fails.
 

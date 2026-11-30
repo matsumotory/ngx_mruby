@@ -1883,9 +1883,9 @@ http {
 ```
 
 - A key is a String of 1 to 65535 bytes, of any bytes. A method raises `TypeError` for a key of another class, and `ArgumentError` for an empty or longer one.
-- A value is a String, an Integer or a Float. Each entry has the class of the value that it was given last.
-- A time to live is a number of seconds, an Integer or a Float. It is rounded down to milliseconds and must be at least 1 ms; otherwise the method raises `ArgumentError`. An entry whose time to live has ended reads as missing.
-- Each method runs under the lock of the zone, so that another worker sees an entry before or after the change, and no worker waits for the Ruby code of another. Two calls are two operations: for a counter, use `incr`, not `get` and `set`.
+- A value is a String, an Integer or a Float. Each entry has the class of the value that it was given last. An Integer has 64 bits (from -2\*\*63 to 2\*\*63 - 1), as a value and as the `delta` of `incr`; a method raises `RangeError` for another one.
+- A time to live is a number of seconds, an Integer or a Float. It is rounded down to milliseconds and must be at least 1 ms and at most 4611686018427387 seconds (on a 64-bit machine); otherwise the method raises `ArgumentError`. An entry whose time to live has ended reads as missing.
+- Each method reads and changes an entry under the lock of the zone, so that another worker sees it before or after the change, and no worker waits for the Ruby code of another. `keys`, and `set` and `incr` while they remove many expired entries, release the lock after each 256 entries. Two calls are two operations: for a counter, use `incr`, not `get` and `set`.
 - An exception of a method leaves the dictionary as it was, except that expired entries may be gone, and with `evict` the entries that `set` or `incr` removed to make room before it raised `Nginx::SharedDict::FullError`.
 - While nginx reads the configuration (`mruby_init`, `mruby_server_context_handler_code`), the zone does not exist yet, and every method except `Nginx::SharedDict[]` raises `RuntimeError`.
 
@@ -1925,7 +1925,7 @@ Adds `delta`, an Integer or a Float, to the number of the key, and returns the s
 
 A missing or expired key is created with `delta` as its value and with `ttl`. With `create: false` it is not created, and the method returns `nil`. The time to live of an entry that exists does not change: in `incr key, 1, 60`, the 60 seconds start at the first call, and the counter starts again after them.
 
-The method raises `TypeError` when the value of the key is a String or `delta` is not a number, `RangeError` when an Integer cannot hold the sum, and `Nginx::SharedDict::FullError` when the zone has no room for a new entry. The entry stays as it was.
+The method raises `TypeError` when the value of the key is a String or `delta` is not a number, `RangeError` when the sum of two Integers needs more than 64 bits, and `Nginx::SharedDict::FullError` when the zone has no room for a new entry. The entry stays as it was.
 
 `ttl` comes before the keyword argument and not as one, because mruby makes a Hash for the keyword arguments of each call.
 
@@ -1954,9 +1954,10 @@ Returns the number of entries that the zone holds. An entry whose time to live h
 
 The exception, a `RuntimeError`, that `set` and `incr` raise when the zone has no room for an entry.
 
-- Expired entries are removed first. Without `evict`, the method raises when that does not make room.
-- With `evict`, the least recently used entries are removed after them; `get`, `set` and `incr` count as use. A call removes at most 30 entries, so it still raises for a value much larger than the entries that it removes.
-- The memory of one large value is contiguous, so a zone of small entries may have no room for it although the free memory in all is large enough.
+- Expired entries are removed first, until the new entry has room or none is left. Without `evict`, the method raises when that does not make room. A zone with many expired entries can make one call remove all of them; the call releases the lock after each 256.
+- With `evict`, the least recently used entries are removed after them; `get`, `set` and `incr` count as use. A call removes at most 30 live entries, and still raises when that does not make room.
+- An entry needs memory of its size class (128, 256, 512 bytes and so on) or whole pages, and a page that holds an entry of another size class is no room for it. A zone of entries of different sizes may thus have no room for an entry although the free memory in all is large enough; with `evict`, each call that raises has removed 30 entries. One zone for each size of entry avoids it.
+- An entry that is larger than the zone raises and removes nothing.
 - `set` writes a String into the memory of the entry when it fits there. Otherwise it needs room for the new value beside the old one, and an entry keeps the memory of its largest value until it is deleted or a larger value replaces it.
 
 # Nginx::Async Class

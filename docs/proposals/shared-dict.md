@@ -74,8 +74,10 @@ name raises `KeyError`. `Nginx::SharedDict.new` is not defined.
   `ArgumentError`.
 - `value` is a String, an Integer or a Float, otherwise `TypeError`. A String
   comes back as a new String.
+- An Integer has 64 bits, as a value and as a delta. `set` and `incr` raise
+  `RangeError` for a larger one (an Integer of mruby-bigint).
 - `delta` is an Integer or a Float. `incr` of a String entry raises
-  `TypeError`, and an Integer result that an Integer of mruby cannot hold
+  `TypeError`, and an Integer result that 64 bits cannot hold
   raises `RangeError`; both leave the entry as it was. An Integer and a Float
   give a Float.
 - `ttl` is a number of seconds, an Integer or a Float above 0, at least 1 ms
@@ -93,7 +95,7 @@ name raises `KeyError`. `Nginx::SharedDict.new` is not defined.
 - A `limit` of `keys` below 0 raises `ArgumentError`, and 0 gives no key.
 - A zone without room raises `Nginx::SharedDict::FullError` (a `RuntimeError`)
   from `set` and `incr`. The entry that was there before stays. With `evict`
-  it is raised only when the new entry does not fit after the bounded removals
+  it is raised only when the new entry does not fit after the removals
   of section 5.
 - The methods work in every handler and filter of a request, in
   `mruby_set`, in the SSL handshake handler and in the worker hooks
@@ -120,8 +122,15 @@ name raises `KeyError`. `Nginx::SharedDict.new` is not defined.
   otherwise allocates the new entry before it frees the old one.
 - Expired entries are removed as they are met, and each `set` and `incr`
   removes up to 2 more of the oldest expired ones. When an allocation fails,
-  up to 30 entries are removed and the allocation is tried after each: expired
-  ones first, and with `evict` the least recently used ones after them. An
+  expired entries are removed until it succeeds or none is left: the slab
+  allocator can use the memory of small entries for a larger one only when a
+  whole page is free, and the entries that expired first may be spread over
+  many pages. While it holds the mutex once, a call removes at most 256 of
+  them; it then releases the mutex, locks it again and starts over with the
+  search for the key, so that no pointer to an entry is kept over the release.
+  This ends, because `ngx_current_msec` does not change during the call. Only
+  when no expired entry is left, and with `evict`, the least recently used
+  entries are removed, live ones, at most 30 in one call. An
   entry that is larger than the zone removes none, and the entry that `set`
   replaces is not removed to make room for its new value.
 - The order of use is updated by `get`, `set` and `incr`.
@@ -173,10 +182,13 @@ name raises `KeyError`. `Nginx::SharedDict.new` is not defined.
 
 ## 7. Documentation
 
-`docs/directives/`, `docs/class_and_method/` and their Japanese pages, the
-"New features" of `docs/releases/v3.0.0.md` and `.ja.md`, the rows of the plan
-and of [the ledger](edge-control.md#use-cases-and-the-features-they-need) that
-name the shared dictionary, and the queue of `docs/HANDOFF.md`.
+`docs/directives/` and `docs/class_and_method/`, which have no Japanese pages
+(`GENERATED_REFERENCE` of the site), `docs/test/README.md` and its Japanese
+page, `docs/concepts/lifetimes.md` and `docs/guides/edge-control.md` with their
+Japanese pages, the "New features" and "Build and test changes" of
+`docs/releases/v3.0.0.md` and `.ja.md`, the rows of the plan and of
+[the ledger](edge-control.md#use-cases-and-the-features-they-need) that name
+the shared dictionary, and the queue of `docs/HANDOFF.md`.
 
 ## 8. What was not chosen
 
