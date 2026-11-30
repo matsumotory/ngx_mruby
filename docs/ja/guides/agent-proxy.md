@@ -85,16 +85,16 @@ compared: test/html/agent_proxy_log.expected
 agent-proxy-request
 label: development
 caption: v3.0に向けて設計するモデルAPIの中継を通るリクエストのステップと、それぞれが現在動くか、v3の計画のどのステップで加わるかを示します。
-source: docs/proposals/v3-plan.md 407-447 558-576
+source: docs/proposals/v3-plan.md 412-452 563-581
 source: test/conf/conf.d/60-agent-proxy.conf 14-111
-at: 8d1500bf0 2026-10-29
+at: 96d2dc9a9 2026-11-30
 leg-now: 現在：<wbr>`next`で<wbr>動き、<wbr>`agent_proxy.rb`が<wbr>確かめる
 leg-later: ステップ7bから7e：<wbr>v3の<wbr>計画の<wbr>後の<wbr>ステップ
 
 key: 現在：<wbr>server rewriteハンドラが<wbr>クライアントの<wbr>キーを<wbr>確かめる。<wbr>既知でない<wbr>キーには<wbr>JSONの<wbr>ボディの<wbr>401
 limit: 現在：<wbr>クライアントの<wbr>キーごとの<wbr>`limit_conn`。<wbr>同じ<wbr>キーの<wbr>2つ目の<wbr>ストリームには<wbr>429
 route: 現在：<wbr>accessハンドラが<wbr>ボディの<wbr>`model`で<wbr>振り分け、<wbr>認証情報を<wbr>差し替える。<wbr>既知でない<wbr>モデルには<wbr>403
-budget: ステップ7aと7b：<wbr>キーの<wbr>トークンと<wbr>金額の<wbr>予算を<wbr>共有辞書に<wbr>置く。<wbr>`body_json`が<wbr>Cで<wbr>`model`を<wbr>読む
+budget: ステップ7bと7e：<wbr>キーの<wbr>トークンと<wbr>金額の<wbr>予算を<wbr>共有辞書に<wbr>置く。<wbr>`body_json`が<wbr>Cで<wbr>`model`を<wbr>読む
 upstream: 現在：<wbr>`proxy_pass`が、<wbr>選んだ<wbr>upstreamへ、<wbr>プロバイダの<wbr>認証情報で<wbr>リクエストを<wbr>中継する
 overloaded: 現在：<wbr>upstreamの<wbr>529は、<wbr>ボディとともに<wbr>クライアントに<wbr>届く
 fallback: ステップ7e：<wbr>参照実装の<wbr>プロキシが<wbr>プロバイダごとに<wbr>Hostと<wbr>SNIを<wbr>設定し、<wbr>`error_page 529 = @name`で<wbr>529に<wbr>なった<wbr>リクエストを<wbr>別の<wbr>プロバイダへ<wbr>送る
@@ -108,7 +108,7 @@ label: development
 caption: v3.0に向けて設計するモデルAPIの中継がストリームのレスポンスをどう中継し、使用量をどう計上するかを、各ステップが現在動くか、v3の計画のどのステップで加わるかとともに示します。
 source: docs/proposals/v3-plan.md 412-452 563-581
 source: test/conf/conf.d/60-agent-proxy.conf 44-55
-at: ce7d10683 2026-11-09
+at: 96d2dc9a9 2026-11-30
 leg-now: 現在：<wbr>`next`で<wbr>動き、<wbr>項目に<wbr>書いた<wbr>テストが<wbr>確かめる
 leg-later: ステップ7bから7e：<wbr>v3の<wbr>計画の<wbr>後の<wbr>ステップ
 
@@ -116,9 +116,9 @@ deadline: 現在：<wbr>最初の<wbr>バイトの<wbr>期限で、<wbr>ヘッ�
 relay: 現在：<wbr>nginxが<wbr>プロバイダの<wbr>イベントを、<wbr>届くたびに、<wbr>1バイトも<wbr>変えずに<wbr>中継する。<wbr>`agent_proxy.rb`が<wbr>確かめる
 frame: ステップ7b：<wbr>イベントフィルタが<wbr>Cで<wbr>イベントを<wbr>区切り、<wbr>一覧に<wbr>ある<wbr>イベントごとに<wbr>Rubyを<wbr>1回<wbr>呼ぶ
 usage: ステップ7b：<wbr>Rubyが<wbr>`message_start`と<wbr>`message_delta`、<wbr>または<wbr>最後の<wbr>`response.*`イベントから<wbr>使用量を<wbr>読む
-charge: ステップ7a：<wbr>レスポンスが<wbr>終わるか<wbr>切れたときに、<wbr>共有辞書の<wbr>カウンタに<wbr>計上する
+charge: ステップ7e：<wbr>レスポンスが<wbr>終わるか<wbr>切れたときに、<wbr>共有辞書の<wbr>カウンタに<wbr>計上する
 log: 現在：<wbr>mrubyの<wbr>log handlerが<wbr>`access_log`の<wbr>前に<wbr>動く。<wbr>`log_before_access_log.rb`が<wbr>確かめる
-cost: ステップ7aと7b：<wbr>log handlerが<wbr>計算した<wbr>費用と<wbr>トークンを、<wbr>`access_log`が<wbr>ログに<wbr>書く
+cost: ステップ7bと7e：<wbr>log handlerが<wbr>計算した<wbr>費用と<wbr>トークンを、<wbr>`access_log`が<wbr>ログに<wbr>書く
 ```
 
 ## v3.0の<wbr>エンドポイント
@@ -127,9 +127,9 @@ cost: ステップ7aと7b：<wbr>log handlerが<wbr>計算した<wbr>費用と<w
 agent-proxy-endpoints
 label: development
 caption: v3.0に向けて設計するモデルAPIの中継が自分で答えるもの、そのまま通すもの、拒否するものを、リクエストの種類ごとに示します。現在動くか、v3の計画のどのステップで加わるかも示します。
-source: docs/proposals/v3-plan.md 424-447
+source: docs/proposals/v3-plan.md 429-452
 source: test/conf/conf.d/60-agent-proxy.conf 93-110
-at: 8d1500bf0 2026-10-29
+at: 96d2dc9a9 2026-11-30
 leg-now: 現在：<wbr>`next`で<wbr>動き、<wbr>`agent_proxy.rb`が<wbr>確かめる
 leg-later: ステップ7bから7e：<wbr>v3の<wbr>計画の<wbr>後の<wbr>ステップ
 
