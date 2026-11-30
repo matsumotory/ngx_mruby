@@ -216,6 +216,7 @@ class WorkersNginx
     @pid = nil
     @status = nil
     @seen = [] # every worker pid seen, of every generation
+    @children = [] # and those of the other processes of the master
   end
 
   def prefix_path(name)
@@ -281,14 +282,16 @@ class WorkersNginx
     status.signaled? ? "ended by signal #{status.termsig}" : "exited #{status.exitstatus}"
   end
 
-  # The workers that the master runs now, sorted. Each is added to @seen. With
+  # The workers that the master runs now, sorted. Each is added to @seen. Only
+  # the processes that the error log names as workers count: with
   # proxy_cache_path the master also runs the cache manager and the cache
-  # loader, which the error log names.
+  # loader.
   def workers
-    pids = processes.select { |_, p| p[:ppid] == @pid && !p[:stat].start_with?('Z') }.keys.sort
-    cache = log.map { |l| l[/: start cache \w+ process (\d+)$/, 1].to_i }
-    @seen = (@seen | pids) - cache
-    pids - cache
+    children = processes.select { |_, p| p[:ppid] == @pid && !p[:stat].start_with?('Z') }.keys.sort
+    pids = children & log.map { |l| l[/: start worker process (\d+)$/, 1].to_i }
+    @children |= children
+    @seen |= pids
+    pids
   end
 
   def pid_file
@@ -361,7 +364,7 @@ class WorkersNginx
         return "master #{describe(@status)}; #{workers_ended(deadline)} of #{@seen.size} workers ended"
       end
       if now > deadline
-        ([@pid] + @seen).each { |p| kill(:KILL, p) if alive?(p) }
+        ([@pid] + @children).each { |p| kill(:KILL, p) if alive?(p) }
         Process.waitpid(@pid)
         @status = $?
         return "killed after #{LIMIT} seconds"
@@ -381,6 +384,10 @@ class WorkersNginx
       end
       sleep 0.05
     end
+  ensure
+    # nothing of a master that has ended is left behind; one that ended by
+    # itself has waited for all its processes
+    (@children - @seen).each { |p| kill(:KILL, p) if alive?(p) }
   end
 
   def collect

@@ -9,7 +9,7 @@
 # FULL). The other keys are printed where they are observed, below.
 
 # The waits that end without a deadline, in seconds. The deadlines of the
-# configuration are 1 and 3 seconds.
+# configuration that end are 1 and 3 seconds.
 LONG = 3.5
 
 # An HTTP server on a free port, one thread for each connection. The last part
@@ -24,6 +24,7 @@ class FirstByteServer
     @lock = Mutex.new
     @seen = []
     @connections = 0
+    @release = Queue.new
     Thread.new { loop { accept(@server.accept) } }
   end
 
@@ -33,6 +34,11 @@ class FirstByteServer
   # connection ("closed").
   def seen
     @lock.synchronize { @seen.map(&:dup) }
+  end
+
+  # Lets an answer "session" or "released" go on.
+  def release
+    @release << true
   end
 
   # The request with a query, once it has come.
@@ -98,7 +104,7 @@ class FirstByteServer
     when 'echo' then respond(sock, entry, "#{@name} #{body}")
     when 'failover' # A never answers
       @name == 'A' ? hold(sock, entry) : respond(sock, entry, "#{@name} #{body}")
-    when 'late' # a third of the deadline
+    when 'late' # a tenth of the deadline
       sleep 0.3
       respond(sock, entry, "late #{@name}")
     when 'delay'
@@ -131,9 +137,13 @@ class FirstByteServer
       sleep LONG
       sock.write('after')
       true
-    when 'session' # a session of sticky learn, and a body that goes on
+    when 'released' # nothing until release
+      @release.pop
+      respond(sock, entry, "released #{@name}")
+    when 'session' # a session of sticky learn, and a body that goes on until release
       sock.write("HTTP/1.1 200 OK\r\nX-Session: s\r\nContent-Length: 11\r\n\r\nbefore")
-      sleep 1.5
+      sleep LONG
+      @release.pop
       sock.write('after')
       true
     else respond(sock, entry, "unknown #{what}")
@@ -271,22 +281,22 @@ def run_first_byte(nginx)
     step.call('silent', '/on/silent?log=silent'),
     step.call('status_line', '/on/status_line'),
     step.call('part', '/on/part'),
-    step.call('fast', '/on/fast'),
-    step.call('late', '/on/late'),
-    step.call('early', '/on/early'),
+    step.call('fast', '/server/fast', at: level, host: 'server.test'),
+    step.call('late', '/server/late', at: level, host: 'server.test'),
+    step.call('early', '/server/early', at: level, host: 'server.test'),
     step.call('early_off', '/off/early'),
     step.call('early_silent', '/on/early_silent'),
     # a body that takes longer than the deadline
-    step.call('stream', '/on/stream'),
+    step.call('stream', '/server/stream', at: level, host: 'server.test'),
     step.call('stream_unbuffered', '/on_unbuffered_response/stream'),
     step.call('pause', '/on_unbuffered_response/pause'),
     # no directive, 0, and the levels
     step.call('off', '/off/delay'),
-    step.call('http', '/http/silent', at: level),
+    step.call('http', '/http/silent?log=http', at: level),
     step.call('zero', '/zero/delay', at: level),
-    step.call('server', '/server/silent', at: level, host: 'server.test'),
-    step.call('nested', '/nested/inner/silent', at: level, host: 'server.test'),
-    step.call('if', '/if/silent?if=1', at: level, host: 'server.test'),
+    step.call('server', '/server/silent?log=server', at: level, host: 'server.test'),
+    step.call('nested', '/nested/inner/silent?log=nested', at: level, host: 'server.test'),
+    step.call('if', '/if/silent?log=if&if=1', at: level, host: 'server.test'),
     # addresses from variables
     step.call('variable', '/variable/delay?log=variable'),
     step.call('variable_off', '/variable_off/fast?log=variable_off'),
@@ -312,7 +322,7 @@ def run_first_byte(nginx)
       Array.new(2) { |i| send.call("backup#{i}", '/backup/failover') }.reduce(:merge)
     },
     # neither server of the block answers
-    step.call('two_silent', '/two/silent'),
+    step.call('two_silent', '/two/silent?log=two'),
     # a POST: not sent again, and sent again with non_idempotent
     step.call('post', '/again/failover', method: 'POST', body: 'a body'),
     step.call('post_non_idempotent', '/again_non_idempotent/failover', method: 'POST', body: 'a body'),
@@ -354,41 +364,47 @@ def run_first_byte(nginx)
       sleep 0.3
       rest = Array.new(3) { |i| send.call("sticky_learn#{i + 1}", '/block/sticky_learn/fast?session=s') }
       state = server.seen.find { |s| s[:what] == 'session' }[:state]
+      server.release
       first.value.merge(*rest).merge('sticky_learn_server' => server == a ? 'A' : 'B', 'sticky_learn_state' => state)
     },
-    # error_page: each of the two upstreams has a time of its own
+    # error_page: each of the two upstreams has a time of its own, 1 and 3 seconds
     step.call('error_page', '/error_page/silent?second=late'),
     step.call('error_page_silent', '/error_page/silent?second=silent'),
     step.call('sub_request', '/sub_request')
   ].compact)
   out 'full_skipped', 'the system answers a connection to a full queue' unless full_sockets
-  %w[silent variable variable_off variable_block variable_miss variable_hit tls full].each do |key|
+  # the lines of the directive and of the timeouts of nginx
+  log = lambda do |key|
     lines = File.read(nginx.prefix_path('http.log')).split("\n").grep(/\?log=#{key}[ "&]/)
     lines = lines.grep(/mruby_upstream_first_byte_timeout|upstream timed out/)
     out "log_#{key}", lines.map { |l| l[/\[(\w+)\]/, 1] + l[/\*\d+( .*?), client: /, 1].to_s }.join('; ')
   end
+  %w[silent http server nested if variable variable_off variable_block variable_miss variable_hit tls full two].each(&log)
 
   # a client that goes away while nginx waits: nginx gives the attempt up at
   # once, and nothing is left when the time of the deadline has passed
   sock = TCPSocket.new('127.0.0.1', port)
-  sock.write("GET /on/silent?id=abort HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
-  a.request('id=abort')
-  started = now
+  sock.write("GET /on/silent?log=abort HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
+  a.request('log=abort')
   sock.close
-  wait_until('nginx to close the upstream connection') { a.request('id=abort')[:state] == 'closed' }
-  out 'abort_seconds', format('%.2f', now - started)
+  wait_until('nginx to close the upstream connection') { a.request('log=abort')[:state] == 'closed' }
   sleep 1.2
+  log.call('abort')
   out 'after_abort', get(port, '/generation') == before
 
-  # a reload while a request waits
-  waiting = Thread.new { send.call('reload', '/on/silent?id=reload') }
+  # a reload while a request waits, whose deadline ends long after it: under
+  # valgrind, the new worker can take longer to answer than the other deadlines
+  waiting = Thread.new { send.call('reload', '/long/released?id=reload') }
   a.request('id=reload')
   nginx.reload(2)
   wait_until('generation 2 to answer') { get(port, '/generation').include?('generation 2') }
   out 'reload_in_flight', waiting.alive?
+  started = now
+  a.release
   waiting.value.each { |key, value| out key, value }
   wait_until('the old worker to end') { workers.none? { |p| nginx.alive?(p) } }
   out 'reload_old_worker', 'ended'
+  out 'reload_old_worker_seconds', format('%.2f', now - started)
   send.call('reload_after', '/on/silent').each { |key, value| out key, value }
 
   # nginx -s quit while a request waits: the worker ends after the request
