@@ -57,8 +57,9 @@ side effects.
 These tests establish those mechanisms, not MCP compatibility. Connection limits
 are concurrent-work controls, not monthly quotas or token billing. A long-lived
 subscription should not silently consume the same allowance as a short MCP tool call.
-Shared usage accounting, event-level processing and first-byte deadlines remain
-planned v3 work; see the implementation-status table in the model API relay guide.
+The [first-byte deadline](../directives/README.md#mruby_upstream_first_byte_timeout) of an upstream is on `next`.
+Shared usage accounting and event-level processing remain planned v3 work; see
+the implementation status in the model API relay guide.
 
 ## Acceptance test for the first executable recipe
 

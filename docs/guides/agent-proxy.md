@@ -40,11 +40,36 @@ The integration case checks byte-for-byte Messages/Responses relay and
 upstream-error passthrough against mock upstreams. This is not a claim of
 real-provider interoperability or conversion between API formats.
 
+### Implemented on next: first-byte deadline
+
+[`mruby_upstream_first_byte_timeout`](../directives/README.md#mruby_upstream_first_byte_timeout)
+bounds the wait for the header of a provider's response, apart from
+`proxy_read_timeout`, which a stream needs longer than its longest pause.
+In the location of a recipe below, which names its upstream block by a
+variable, it reads:
+
+```nginx
+location = /v1/messages {
+    mruby_upstream_first_byte_timeout 20s;
+    proxy_read_timeout 600s;
+    # the handlers and the proxy_pass of the recipe
+}
+```
+
+A provider that accepts the request and sends nothing is given up after 20
+seconds, and the client gets 504. A stream that has begun may pause for up to
+600 seconds. With `proxy_next_upstream timeout non_idempotent`, nginx sends
+the request to the next server of the block instead; a POST that the first
+provider has begun to work on is then worked on twice.
+[`upstream_first_byte_timeout.rb`](../../test/t/cases/upstream_first_byte_timeout.rb)
+checks the directive against servers that answer late, in parts or never,
+not with the recipes below.
+
 ### Planned: usage accounting and stream controls
 
-Shared usage accounting, event framing/filtering and the first-byte deadline
-belong to plan steps 7a, 7b and 7c. The diagrams below show their intended
-positions, not APIs that can already be copied into an application.
+Shared usage accounting and event framing/filtering belong to plan steps 7a
+and 7b. The diagrams below show their intended positions, not APIs that can
+already be copied into an application.
 
 ### Planned: provider transport policy
 
@@ -130,7 +155,7 @@ source: test/conf/conf.d/60-agent-proxy.conf 44-55
 at: ce7d10683 2026-11-09
 leg-now: Today: on `next`, checked by the case that the step names
 leg-later: Steps 7a to 7e: later steps of the v3 plan
-deadline: Step 7c: a first-byte deadline gives up a provider that sends no header; `proxy_read_timeout` stays the idle timeout
+deadline: Today: the first-byte deadline gives up a provider that sends no header; `upstream_first_byte_timeout.rb` checks it
 relay: Today: nginx relays the events of the provider byte for byte as they arrive; `agent_proxy.rb` checks it
 frame: Step 7b: the event filter frames the events in C and calls Ruby once per listed event
 usage: Step 7b: Ruby reads the usage from `message_start` and `message_delta`, or from the terminal `response.*` event
@@ -152,7 +177,7 @@ leg-now: Today: on `next`, checked by `agent_proxy.rb`
 leg-next: Step 4: the next step of the v3 plan
 leg-later: Steps 7a to 7e: later steps of the v3 plan
 own-errors: Today: the proxy answers 401 and 429 itself with JSON bodies, and 403 with nginx's error page
-models: Steps 7c and 7e: `GET /v1/models` from the client's model allowlist, and 504 after the first-byte deadline
+models: Step 7e: `GET /v1/models` from the client's model allowlist, and 504 after the first-byte deadline
 pass: Today: `POST /v1/messages` and `POST /v1/responses` with their streams pass through unchanged
 upstream-errors: Today: an error of the upstream reaches the client with its body
 upgrade: Step 7e: the reference proxy refuses `Upgrade`, the WebSocket transport of the Responses API
