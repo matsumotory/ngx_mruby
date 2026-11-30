@@ -104,16 +104,16 @@ stream of 50 deltas of each API arrives byte for byte.
 agent-proxy-request
 label: development
 caption: The steps of a request through the model API relay planned for v3.0, each with whether it runs today or which step of the v3 plan adds it.
-source: docs/proposals/v3-plan.md 407-447 558-576
+source: docs/proposals/v3-plan.md 412-452 563-581
 source: test/conf/conf.d/60-agent-proxy.conf 14-111
-at: 8d1500bf0 2026-10-29
+at: 96d2dc9a9 2026-11-30
 leg-now: Today: on `next`, checked by `agent_proxy.rb`
 leg-next: Step 4: the next step of the v3 plan
-leg-later: Steps 7a to 7e: later steps of the v3 plan
+leg-later: Steps 7b to 7e: later steps of the v3 plan
 key: Today: the server rewrite handler checks the client key; an unknown key gets 401 with a JSON body
 limit: Today: `limit_conn` per client key; a second stream of the key gets 429
 route: Today: the access handler routes by the `model` of the body and swaps the credential; 403 for an unknown model
-budget: Steps 7a and 7b: the token and money budgets of the key in a shared dictionary; `body_json` reads the `model` in C
+budget: Steps 7b and 7e: the token and money budgets of the key in a shared dictionary; `body_json` reads the `model` in C
 upstream: Today: `proxy_pass` relays the request to the chosen upstream with the provider's credential
 overloaded: Today: an upstream 529 reaches the client with its body
 fallback: Step 7e: the reference proxy sets Host and SNI per provider, and sends a 529 to another provider with `error_page 529 = @name`
@@ -127,16 +127,16 @@ label: development
 caption: How the model API relay planned for v3.0 relays a streamed response and charges its usage, each step with whether it runs today or which step of the v3 plan adds it.
 source: docs/proposals/v3-plan.md 412-452 563-581
 source: test/conf/conf.d/60-agent-proxy.conf 44-55
-at: ce7d10683 2026-11-09
+at: 96d2dc9a9 2026-11-30
 leg-now: Today: on `next`, checked by the case that the step names
 leg-later: Steps 7a to 7e: later steps of the v3 plan
 deadline: Step 7c: a first-byte deadline gives up a provider that sends no header; `proxy_read_timeout` stays the idle timeout
 relay: Today: nginx relays the events of the provider byte for byte as they arrive; `agent_proxy.rb` checks it
 frame: Step 7b: the event filter frames the events in C and calls Ruby once per listed event
 usage: Step 7b: Ruby reads the usage from `message_start` and `message_delta`, or from the terminal `response.*` event
-charge: Step 7a: the counters of the shared dictionary are charged when the response ends or is cut
+charge: Step 7e: the counters of the shared dictionary are charged when the response ends or is cut
 log: Today: the mruby log handlers run before `access_log`; `log_before_access_log.rb` checks it
-cost: Steps 7a and 7b: `access_log` logs the cost and the tokens that the log handler computes
+cost: Steps 7b and 7e: `access_log` logs the cost and the tokens that the log handler computes
 ```
 
 ## The endpoints in v3.0
@@ -145,12 +145,12 @@ cost: Steps 7a and 7b: `access_log` logs the cost and the tokens that the log ha
 agent-proxy-endpoints
 label: development
 caption: What the model API relay planned for v3.0 answers itself, what it passes through and what it refuses, as a list of the kinds of request, each with whether it runs today or which step of the v3 plan adds it.
-source: docs/proposals/v3-plan.md 424-447
+source: docs/proposals/v3-plan.md 429-452
 source: test/conf/conf.d/60-agent-proxy.conf 93-110
-at: 8d1500bf0 2026-10-29
+at: 96d2dc9a9 2026-11-30
 leg-now: Today: on `next`, checked by `agent_proxy.rb`
 leg-next: Step 4: the next step of the v3 plan
-leg-later: Steps 7a to 7e: later steps of the v3 plan
+leg-later: Steps 7b to 7e: later steps of the v3 plan
 own-errors: Today: the proxy answers 401 and 429 itself with JSON bodies, and 403 with nginx's error page
 models: Steps 7c and 7e: `GET /v1/models` from the client's model allowlist, and 504 after the first-byte deadline
 pass: Today: `POST /v1/messages` and `POST /v1/responses` with their streams pass through unchanged
