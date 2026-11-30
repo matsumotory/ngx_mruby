@@ -149,17 +149,24 @@ nginx 1.26.3 does not call `notify` in HTTP upstreams, and has `header_time`.
 
 The static and the dynamic module: the functions used are exported by nginx
 (`ngx_http_upstream_init_round_robin_peer`). nginx's signature check refuses a
-dynamic module whose structures differ from its own. With `--with-compat` in
-both, the structures have the fields of the options that the signature then no
-longer compares, so an nginx with `--with-http_ssl_module` loads a module that
-was configured without it, and its peers have `set_session` and `save_session`.
-The two are therefore compiled under the condition under which nginx declares
-them (`NGX_SSL || NGX_COMPAT`), not under `NGX_HTTP_SSL`, and are replaced only
-where the peer has them: an nginx without `--with-http_ssl_module` leaves them
-NULL. The suite has no case for this. It builds nginx and the module in one
+dynamic module when one of the values that it compares (`ngx_module.h`) differs.
+One of them is `NGX_HTTP_SSL || NGX_COMPAT`, so with `--with-compat` in both, an
+nginx with `--with-http_ssl_module` loads a module that was configured without
+it, and its peers have `set_session` and `save_session`. The two are therefore
+compiled under the condition under which nginx declares them
+(`NGX_SSL || NGX_COMPAT`), not under `NGX_HTTP_SSL`, and are replaced only where
+the peer has them: an nginx without `--with-http_ssl_module` leaves them NULL.
+The suite has no case for this. It builds nginx and the module in one
 configuration, and the case would configure and compile a second nginx and a
 second module in each run. It was checked by hand with both versions; the pull
 request has the commands and the answers.
+
+`NGX_SSL` is not among the values. Without `--with-compat`, an nginx with
+`--with-stream_ssl_module` and without `--with-http_ssl_module` therefore loads
+a module that was configured without SSL, although `ngx_connection_t` and
+`ngx_peer_connection_t` differ between the two. No code of a module can help
+there: without `--with-compat`, a module needs the configure arguments of the
+nginx that loads it.
 
 ## 6. Tests
 
@@ -168,10 +175,14 @@ request has the commands and the answers.
 (`test/conf/workers/first_byte.conf`, the ports of the other modes), and
 `test/t/cases/_first_byte.rb` the upstream servers, on free ports, that answer
 late, in parts or never. The deadlines are 1 and 3 seconds, the waits that end
-without one 3.5 seconds, and nginx's own timeouts 30 seconds.
+without one 3.5 seconds, and nginx's own timeouts 30 seconds. The lower bounds
+of the seconds say that a time does not end early. The upper bound, 20 seconds,
+tells a 504 of the deadline from a 504 of nginx's own timeouts and nothing else,
+so that a slow machine does not reach it: that a request had no deadline shows
+in its 200, and which one it had in the log.
 
-1. An upstream that sends no header for longer than the deadline: 504, within
-   three times the deadline, and the two lines of the log.
+1. An upstream that sends no header for longer than the deadline: 504, and the
+   two lines of the log.
 2. A header at once and a body that takes longer than the deadline, in chunks
    and with one pause that is longer than the deadline, buffered and not: 200
    with the whole body.
@@ -184,19 +195,19 @@ without one 3.5 seconds, and nginx's own timeouts 30 seconds.
 6. A slow server and a backup in an `upstream {}` block, with
    `proxy_next_upstream timeout`: 200 from the second, `$upstream_status`
    `504, 200`, `$upstream_addr` in that order. With `max_fails=1`, the slow one
-   is then not asked. Two servers that do not answer: `504, 504`, after between
-   two and three times the deadline.
+   is then not asked. Two servers that do not answer: `504, 504`, after two
+   deadlines; the log has both attempts as given up by the directive, and not by
+   the `proxy_read_timeout` of 1.5 seconds of that location.
 7. A POST: 504 and one attempt without `non_idempotent`; the body replayed and
    200 with it.
 8. The same request in a location without the directive, in the same
    configuration: 200 after the long wait.
 9. `0` under a deadline turns it off; the values of `http`, `server`, an outer
-   location and an `if` are inherited.
+   location and an `if` are inherited, as the log has them.
 10. `keepalive` (explicit, with `local` and the default one) and
     `mruby_upstream_keepalive`: a connection is reused after a request whose
-    header came in time, the deadline applies to a reused connection (504
-    within three times the deadline), and a connection that was given up is not
-    reused. A TLS session is reused, and
+    header came in time, the deadline applies to a reused connection, and a
+    connection that was given up is not reused. A TLS session is reused, and
     the algorithms (`least_conn` with a zone, `hash`, `ip_hash`, `random`,
     `sticky cookie`) have the deadline. `sticky learn ... header` gets the
     header through `notify`.
@@ -213,12 +224,13 @@ without one 3.5 seconds, and nginx's own timeouts 30 seconds.
 14. `error_page 504 = @name` to another upstream with the deadline: each of the
     two has its own time.
 15. A client that goes away while nginx waits: nginx closes the upstream
-    connection, and nothing is left (the timer, the connection), seen by a
-    following request and by the sanitizer.
+    connection before the deadline, and nothing is left (the timer, the
+    connection), seen by the log, a following request and the sanitizer.
 16. `Nginx::Async::HTTP.sub_request` to such a location: the result that the
     script sees is the one of nginx's own read timeout.
-17. `nginx -s quit` while a request waits: the worker ends after the request;
-    a reload in the same state.
+17. `nginx -s quit` while a request waits: the request gets its 504, and the
+    worker ends after it. A reload while a request waits whose deadline is still
+    far away: the old worker answers it, and ends without waiting for the timer.
 18. `nginx -t` refuses a time that is not a time, a second directive in the
     same block, and the directive in a wrong context.
 
