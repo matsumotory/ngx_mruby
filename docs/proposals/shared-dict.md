@@ -128,11 +128,13 @@ name raises `KeyError`. `Nginx::SharedDict.new` is not defined.
   many pages. While it holds the mutex once, a call removes at most 256 of
   them; it then releases the mutex, locks it again and starts over with the
   search for the key, so that no pointer to an entry is kept over the release.
-  This ends, because `ngx_current_msec` does not change during the call. Only
-  when no expired entry is left, and with `evict`, the least recently used
-  entries are removed, live ones, at most 30 in one call. An
-  entry that is larger than the zone removes none, and the entry that `set`
-  replaces is not removed to make room for its new value.
+  This ends, because `ngx_current_msec` does not change during the call: only
+  a worker whose time is behind by more than a time to live can add an entry
+  that counts as expired, one for each time that it holds the mutex, while the
+  call removes 256. Only when no expired entry is left, and with `evict`, the
+  least recently used entries are removed, live ones, at most 30 in one call.
+  An entry that is larger than the zone removes none to make room, and the
+  entry that `set` replaces is not removed to make room for its new value.
 - The order of use is updated by `get`, `set` and `incr`.
 
 ### Rules for the code

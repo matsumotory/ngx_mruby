@@ -308,16 +308,17 @@ when "evict"
 when "expired"
   full = Nginx::SharedDict["sd_expired"]
   evict = Nginx::SharedDict["sd_expired_evict"]
-  # Fills a zone with counters, which take 128 bytes each, and gives them
-  # times to live that end in another order than the order in which nginx
-  # allocated them, so that the entries that expired first are spread over
-  # the pages of the zone and the memory of a few of them is of no use for a
-  # larger entry.
+  # Fills a zone with counters, which take 256 bytes each with a key of this
+  # length, and gives them times to live that end in another order than the
+  # order in which nginx allocated them, so that the entries that expired
+  # first are spread over the pages of the zone and the memory of a few of
+  # them is of no use for a larger entry.
+  counter = "c" * 60
   fill = lambda do |dict|
     n = 0
     begin
       loop do
-        dict.incr("c#{n}", 1, 10)
+        dict.incr("#{counter}#{n}", 1, 10)
         n += 1
       end
     rescue Nginx::SharedDict::FullError
@@ -349,7 +350,8 @@ when "expired"
   clear.call(full)
   n = fill.call(full)
   try.call("set of a longer value of an entry") do
-    full.set("old", "o" * 10)
+    # 256 bytes as well: it fits after the 2 expired entries that it removes
+    full.set("old", "o" * 100)
     n += 1
     result = first.call(full, n) { full.set("old", "x" * 5000) && full.get("old") == "x" * 5000 }
     result[0, 2] + [full.size > 0, result[2]]
@@ -371,16 +373,17 @@ when "expired"
 
   # With evict, the expired entries go before any live one, also when there
   # are more of them than the 30 live ones that a call removes at most. The
-  # live ones are used longest ago.
+  # live ones are used longest ago. The counters leave less than 200000 bytes
+  # of the zone with pages of 4 KB to 64 KB.
   clear.call(evict)
   live = (0...10).map { |i| "live#{i}" }
   live.each { |key| evict.set(key, "v" * 100) }
-  1500.times { |i| evict.incr("c#{i}", 1, 10) }
+  1400.times { |i| evict.incr("#{counter}#{i}", 1, 10) }
   evict.keys("c", 100_000).each_with_index { |key, i| evict.set(key, 1, 0.02 + (i * 7919 % 97) / 1000.0) }
   Nginx::Async.sleep 250
   try.call("evict") do
     n = evict.size
-    evict.set("new", "x" * 60_000)
+    evict.set("new", "x" * 200_000)
     [n > 1000, evict.get("new").size, live.map { |key| evict.get(key) == "v" * 100 }.uniq]
   end
   clear.call(evict)

@@ -216,7 +216,7 @@ t.assert('shared dictionary', 'entries that expired in another order than nginx 
     'set of a longer value of an entry' => '[true, true, true, true]',
     'incr of a long key' => '[true, 7, true]',
     'a value that can never fit removes no expired entry but 2' => '[Nginx::SharedDict::FullError, 2]',
-    'evict' => '[true, 60000, [true]]',
+    'evict' => '[true, 200000, [true]]',
   }
   expected.each { |label, result| t.assert_equal [label, result], [label, results[label]] }
   t.assert_equal expected.keys, results.keys
