@@ -81,6 +81,12 @@ t.assert('first-byte deadline', 'an address that nginx resolves at request time 
                  'a variable or resolves at request time while logging request', first_byte('log_variable')
   first_byte_check(t, 'variable_off', '200 200 V|fast V', 0, 3.0)
   t.assert_equal '', first_byte('log_variable_off')
+  # a response that nginx puts in its cache and then takes from it, without a
+  # peer and without the line
+  first_byte_check(t, 'variable_miss', '200 200 V|cached V', 0, 3.0)
+  t.assert_equal first_byte('log_variable'), first_byte('log_variable_miss')
+  first_byte_check(t, 'variable_hit', '200  |cached V', 0, 3.0)
+  t.assert_equal '', first_byte('log_variable_hit')
   first_byte_given_up(t, 'variable_block')
   t.assert_true first_byte('log_variable_block').to_s.start_with?("#{NO_HEADER} "), first_byte('log_variable_block')
   t.assert_false first_byte('log_variable_block').to_s.include?('no effect')
@@ -115,14 +121,18 @@ t.assert('first-byte deadline', 'the next server of the block, and max_fails') d
   first_byte_check(t, 'backup1', '200 200 B|B ', 0, 3.0)
 end
 
+t.assert('first-byte deadline', 'each attempt has the whole time: two servers that do not answer') do
+  first_byte_given_up(t, 'two_silent', '504, 504 A, B', 1.8, 3.0)
+end
+
 t.assert('first-byte deadline', 'a POST is sent to the next server with non_idempotent only, with its body') do
   first_byte_given_up(t, 'post')
   first_byte_check(t, 'post_non_idempotent', '200 504, 200 A, B|B a body')
 end
 
-t.assert('first-byte deadline', 'a connection of each keepalive is reused, and not after it was given up') do
+t.assert('first-byte deadline', 'a connection of each keepalive is reused, with the deadline, and not after it was given up') do
   %w[default explicit local mruby].each do |name|
-    t.assert_equal [name, 'status=504 reused=true new=true reused_again=true'], [name, first_byte("keepalive_#{name}")]
+    first_byte_check(t, "keepalive_#{name}", 'status=504 reused=true new=true reused_again=true')
   end
 end
 

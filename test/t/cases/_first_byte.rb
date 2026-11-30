@@ -83,8 +83,8 @@ class FirstByteServer
     body
   end
 
-  def respond(sock, entry, body)
-    sock.write("HTTP/1.1 200 OK\r\nX-Connection: #{entry[:connection]}\r\n" \
+  def respond(sock, entry, body, header = '')
+    sock.write("HTTP/1.1 200 OK\r\nX-Connection: #{entry[:connection]}\r\n#{header}" \
                "Content-Length: #{body.bytesize}\r\n\r\n#{body}")
     true
   end
@@ -93,6 +93,8 @@ class FirstByteServer
   def answer(sock, what, body, entry)
     case what
     when 'fast' then respond(sock, entry, "fast #{@name}")
+    when 'cached' # without an ETag, nginx copies a null pointer into the header of the cache file
+      respond(sock, entry, "cached #{@name}", %(ETag: "cached"\r\n))
     when 'echo' then respond(sock, entry, "#{@name} #{body}")
     when 'failover' # A never answers
       @name == 'A' ? hold(sock, entry) : respond(sock, entry, "#{@name} #{body}")
@@ -289,6 +291,10 @@ def run_first_byte(nginx)
     step.call('variable', '/variable/delay?log=variable'),
     step.call('variable_off', '/variable_off/fast?log=variable_off'),
     step.call('variable_block', '/variable_block/silent?log=variable_block'),
+    # the first answer is put in the cache, the second comes from it
+    lambda {
+      %w[miss hit].map { |n| send.call("variable_#{n}", "/variable_cache/cached?log=variable_#{n}") }.reduce(:merge)
+    },
     # connections that do not come about
     step.call('tls', '/tls/?log=tls'),
     (step.call('full', '/full/?log=full') if full_sockets),
@@ -305,6 +311,8 @@ def run_first_byte(nginx)
     lambda {
       Array.new(2) { |i| send.call("backup#{i}", '/backup/failover') }.reduce(:merge)
     },
+    # neither server of the block answers
+    step.call('two_silent', '/two/silent'),
     # a POST: not sent again, and sent again with non_idempotent
     step.call('post', '/again/failover', method: 'POST', body: 'a body'),
     step.call('post_non_idempotent', '/again_non_idempotent/failover', method: 'POST', body: 'a body'),
@@ -325,12 +333,15 @@ def run_first_byte(nginx)
       lambda {
         path = "/block/keepalive_#{name}"
         first = first_byte_request(port, "#{path}/fast?id=#{name}1")[1]['X-Connection']
+        started = now
         status, = first_byte_request(port, "#{path}/silent?id=#{name}2")
+        seconds = now - started
         third = first_byte_request(port, "#{path}/fast?id=#{name}3")[1]['X-Connection']
         fourth = first_byte_request(port, "#{path}/fast?id=#{name}4")[1]['X-Connection']
         given_up = a.request("id=#{name}2")
         { "keepalive_#{name}" => "status=#{status} reused=#{given_up[:connection].to_s == first} " \
-                                 "new=#{third != first} reused_again=#{third == fourth}" }
+                                 "new=#{third != first} reused_again=#{third == fourth}",
+          "keepalive_#{name}_seconds" => format('%.2f', seconds) }
       }
     end,
     # sticky learn takes the session from the header of the response, so a
@@ -351,7 +362,7 @@ def run_first_byte(nginx)
     step.call('sub_request', '/sub_request')
   ].compact)
   out 'full_skipped', 'the system answers a connection to a full queue' unless full_sockets
-  %w[silent variable variable_off variable_block tls full].each do |key|
+  %w[silent variable variable_off variable_block variable_miss variable_hit tls full].each do |key|
     lines = File.read(nginx.prefix_path('http.log')).split("\n").grep(/\?log=#{key}[ "&]/)
     lines = lines.grep(/mruby_upstream_first_byte_timeout|upstream timed out/)
     out "log_#{key}", lines.map { |l| l[/\[(\w+)\]/, 1] + l[/\*\d+( .*?), client: /, 1].to_s }.join('; ')

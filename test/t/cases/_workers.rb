@@ -281,11 +281,14 @@ class WorkersNginx
     status.signaled? ? "ended by signal #{status.termsig}" : "exited #{status.exitstatus}"
   end
 
-  # The workers that the master runs now, sorted. Each is added to @seen.
+  # The workers that the master runs now, sorted. Each is added to @seen. With
+  # proxy_cache_path the master also runs the cache manager and the cache
+  # loader, which the error log names.
   def workers
     pids = processes.select { |_, p| p[:ppid] == @pid && !p[:stat].start_with?('Z') }.keys.sort
-    @seen |= pids
-    pids
+    cache = log.map { |l| l[/: start cache \w+ process (\d+)$/, 1].to_i }
+    @seen = (@seen | pids) - cache
+    pids - cache
   end
 
   def pid_file
