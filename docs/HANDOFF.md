@@ -151,8 +151,10 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
-  request is [#899](https://github.com/matsumotory/ngx_mruby/pull/899) (`next`),
-  below. `v2.x` mirrors `master`.
+  requests are [#899](https://github.com/matsumotory/ngx_mruby/pull/899) (`next`),
+  below, and [#901](https://github.com/matsumotory/ngx_mruby/pull/901) (`next`),
+  which records the releases 2.7.16 and 3.0.0-alpha.4 of 2026-11-30 and
+  the head of `master` here. `v2.x` mirrors `master`.
   The latest pre-release is 3.0.0-alpha.3: the tag `v3.0.0-alpha.3` is
   on `6c8e05ba6`, the merge of the body filter fix from the advisory's
   private fork, and
@@ -823,10 +825,10 @@
   `peer_hook_*` and `first_byte_*` scenarios of the comparison. The status of
   no use in the ledger changes: `llm-api-fallback` changes its status with the
   recipe that uses the deadline. The home page does not change here, because
-  its section shows what the published 3.0.0-alpha.3 has, and 3.0.0-alpha.4
-  does not have the deadline; the check before the pre-release that has it
-  adds it there and takes it out of the planned parts ("Presenting v3" in
-  AGENTS.md).
+  it presents the published pre-release, and 3.0.0-alpha.4 (the tag is on the
+  base of this pull request) does not have the deadline; the pull request after
+  the pre-release that has it adds it there and takes it out of the planned
+  parts ("Presenting v3" in AGENTS.md).
 - [#898](https://github.com/matsumotory/ngx_mruby/pull/898) (`next`): the shared
   dictionary, part (a) of step 7 of the plan. `mruby_shared_dict NAME SIZE
   [evict];` and `Nginx::SharedDict`, designed in
