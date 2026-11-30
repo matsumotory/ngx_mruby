@@ -101,7 +101,7 @@ if first_byte('full_skipped').nil?
     first_byte_given_up(t, 'full', '504 FULL')
     t.assert_true first_byte('log_full').to_s.match?(/\A#{NO_HEADER} while connecting to upstream; error #{TIMED_OUT} /),
                   first_byte('log_full')
-    # the client is not what is slow before nginx sends the request
+    # the client has not sent the whole body, and nginx not begun to send it
     first_byte_given_up(t, 'full_unbuffered', '504 FULL')
   end
 end

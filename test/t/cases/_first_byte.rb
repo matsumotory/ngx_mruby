@@ -292,7 +292,7 @@ def run_first_byte(nginx)
     # connections that do not come about
     step.call('tls', '/tls/?log=tls'),
     (step.call('full', '/full/?log=full') if full_sockets),
-    (step.call('full_unbuffered', '/full_unbuffered/', method: 'POST', body: 'body') if full_sockets),
+    (step.call('full_unbuffered', '/full_unbuffered/', method: 'POST', body: 'a part', length: 100) if full_sockets),
     # the other modules
     *%w[fastcgi uwsgi scgi memcached grpc http2].map { |m| step.call(m, "/modules/#{m}/") },
     # a TLS session that the first request leaves for the second
