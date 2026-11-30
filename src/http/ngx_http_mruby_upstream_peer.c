@@ -29,7 +29,7 @@ typedef struct {
   ngx_event_get_peer_pt original_get;
   ngx_event_free_peer_pt original_free;
   ngx_event_notify_peer_pt original_notify;
-#if (NGX_HTTP_SSL)
+#if (NGX_SSL || NGX_COMPAT)
   ngx_event_set_peer_session_pt original_set_session;
   ngx_event_save_peer_session_pt original_save_session;
 #endif
@@ -39,7 +39,7 @@ static ngx_int_t ngx_http_mruby_upstream_peer_init(ngx_http_request_t *r, ngx_ht
 static ngx_int_t ngx_http_mruby_upstream_peer_get(ngx_peer_connection_t *pc, void *data);
 static void ngx_http_mruby_upstream_peer_free(ngx_peer_connection_t *pc, void *data, ngx_uint_t state);
 static void ngx_http_mruby_upstream_peer_notify(ngx_peer_connection_t *pc, void *data, ngx_uint_t type);
-#if (NGX_HTTP_SSL)
+#if (NGX_SSL || NGX_COMPAT)
 static ngx_int_t ngx_http_mruby_upstream_peer_set_session(ngx_peer_connection_t *pc, void *data);
 static void ngx_http_mruby_upstream_peer_save_session(ngx_peer_connection_t *pc, void *data);
 #endif
@@ -154,16 +154,23 @@ static ngx_int_t ngx_http_mruby_upstream_peer_init(ngx_http_request_t *r, ngx_ht
   u->peer.get = ngx_http_mruby_upstream_peer_get;
   u->peer.free = ngx_http_mruby_upstream_peer_free;
 
+  // a function that the peer does not have stays NULL
   if (u->peer.notify) {
     p->original_notify = u->peer.notify;
     u->peer.notify = ngx_http_mruby_upstream_peer_notify;
   }
 
-#if (NGX_HTTP_SSL)
-  p->original_set_session = u->peer.set_session;
-  p->original_save_session = u->peer.save_session;
-  u->peer.set_session = ngx_http_mruby_upstream_peer_set_session;
-  u->peer.save_session = ngx_http_mruby_upstream_peer_save_session;
+  // the condition under which nginx declares the two: with --with-compat, an
+  // nginx that has SSL loads a module that was built without it
+#if (NGX_SSL || NGX_COMPAT)
+  if (u->peer.set_session) {
+    p->original_set_session = u->peer.set_session;
+    u->peer.set_session = ngx_http_mruby_upstream_peer_set_session;
+  }
+  if (u->peer.save_session) {
+    p->original_save_session = u->peer.save_session;
+    u->peer.save_session = ngx_http_mruby_upstream_peer_save_session;
+  }
 #endif
 
   return NGX_OK;
@@ -206,7 +213,7 @@ static void ngx_http_mruby_upstream_peer_notify(ngx_peer_connection_t *pc, void 
   p->original_notify(pc, p->data, type);
 }
 
-#if (NGX_HTTP_SSL)
+#if (NGX_SSL || NGX_COMPAT)
 
 static ngx_int_t ngx_http_mruby_upstream_peer_set_session(ngx_peer_connection_t *pc, void *data)
 {
