@@ -1,7 +1,7 @@
 # Upstream peer hook and the first-byte deadline
 
 Status: designed on 2026-11-30 for part (c) of step 7 of
-[the plan](v3-plan.md#6-order-of-work), which may start since the safety net of
+[the plan](v3-plan.md) (section 6), which may start since the safety net of
 step 2 is merged. Implemented in
 [#899](https://github.com/matsumotory/ngx_mruby/pull/899), which adds this file.
 
