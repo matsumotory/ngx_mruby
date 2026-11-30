@@ -73,7 +73,7 @@ can live in files of its own:
 
 - `test/conf/conf.d/<name>.conf`: a fragment included at the end of the
   `http {}` block. It holds its own `server {}` on a port of its own (18080
-  to 18199; 18116 is taken by the second nginx that
+  to 18299, of which every number up to 18199 is taken; 18116 by the second nginx that
   `test/t/cases/_second_instance.rb` starts, and 18180, 18181 and 18185 by
   the nginx of `test/t/cases/_workers.rb`). Fragments for `stream {}` go
   to `test/conf/conf.d/stream/` (ports 12345 to 12399; 12357 and 12385 to
@@ -993,7 +993,7 @@ with 11 CPUs:
 ### Ports
 
 The ports of the suite are the numbers from 12345 to 12399 and from 18080
-to 18199: the `listen` directives of `test/conf/`, the addresses of
+to 18299: the `listen` directives of `test/conf/`, the addresses of
 `add_listener`, the second nginx of `test/t/cases/_second_instance.rb`
 (18116, 12357, and 12385 to 12388), the nginx of `test/t/cases/config_hooks.rb` (18158), the
 `nginx -t` of `test/t/cases/stream_duplicate_hooks.rb` (12398), the
@@ -1013,7 +1013,7 @@ of them by the same amount, so that two checkouts can run `test.sh` at the
 same time on one machine, each with its own offset:
 
 ```console
-$ TEST_SH_PORT_OFFSET=1000 sh test.sh    # 13345 to 13399 and 19080 to 19199
+$ TEST_SH_PORT_OFFSET=1000 sh test.sh    # 13345 to 13399 and 19080 to 19299
 ```
 
 Before it installs the configuration, `test.sh` runs
@@ -1055,7 +1055,7 @@ The rule is textual, so a new test keeps to it:
   alike, so the case still checks that `Filter#output` converts an Integer
   with `to_s` into five bytes.
 - The offset must keep every port between 10000 and 65535, so that every
-  number stays five digits long (an offset from -2345 to 47336); `_stage.rb`
+  number stays five digits long (an offset from -2345 to 47236); `_stage.rb`
   fails otherwise. It must also keep the ports apart from those of other
   runs: the soak test (12360 to 12362, `SOAK_PORT_BASE`), the performance
   comparison (12370 to 12372, `PERF_PORT_BASE`) and nginx-tests (8000 to
@@ -1064,13 +1064,13 @@ The rule is textual, so a new test keeps to it:
 
 Two runs need two checkouts as well as two offsets: one build directory
 holds one test nginx, its logs and its copy of the suite. The two offsets
-must keep the ranges of the two runs apart. The range from 18080 to 18199
-has 120 numbers, so the offsets differ by 120 or more. The range from 12345
-to 12399 of one run lands on the range from 18080 to 18199 of the other
-when the difference of the offsets is from 5681 (18080 - 12399) to 5854
-(18199 - 12345), with either sign, so the difference is not in that
-interval. With an offset above 14568 (32767 - 18199), the ports of 18080 to
-18199 reach the default ephemeral range of Linux (32768 to 60999), where a
+must keep the ranges of the two runs apart. The range from 18080 to 18299
+has 220 numbers, so the offsets differ by 220 or more. The range from 12345
+to 12399 of one run lands on the range from 18080 to 18299 of the other
+when the difference of the offsets is from 5681 (18080 - 12399) to 5954
+(18299 - 12345), with either sign, so the difference is not in that
+interval. With an offset above 14468 (32767 - 18299), the ports of 18080 to
+18299 reach the default ephemeral range of Linux (32768 to 60999), where a
 client socket can take a port before nginx binds it. The offsets 0 and 1000
 of the example meet all three conditions.
 
