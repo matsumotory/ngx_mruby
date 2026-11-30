@@ -59,8 +59,8 @@ location /v1/ {
   the whole body, the time starts again when it ends; after that it runs once
   more from the end in which nginx first sees that the body is sent. The
   deadline after the body is then between one and two times TIME. Before nginx
-  starts to send the request, and for a request without a body, the deadline is
-  TIME as otherwise.
+  starts to send the request, and for a request without a body or with one that
+  nginx had read whole by then, the deadline is TIME as otherwise.
 - It works for all modules that use nginx's upstream: `proxy_pass`,
   `fastcgi_pass`, `uwsgi_pass`, `scgi_pass`, `memcached_pass`, `grpc_pass`.
 - It works for an `upstream {}` block and for an address written in the

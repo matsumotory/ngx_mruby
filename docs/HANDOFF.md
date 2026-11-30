@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-11-30 (11:50 JST)
+## State as of 2026-11-30 (13:00 JST)
 
 - Heads: `master` is `f0db89962`, the merge of
   [#893](https://github.com/matsumotory/ngx_mruby/pull/893) (2026-11-29 19:49 JST),
@@ -65,8 +65,10 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `602038de0`, the merge of
-  [#897](https://github.com/matsumotory/ngx_mruby/pull/897) (2026-11-30 07:04 JST),
+  all below. `next` is `96d2dc9a9`, the merge of
+  [#898](https://github.com/matsumotory/ngx_mruby/pull/898) (2026-11-30 12:24 JST),
+  below; before it, `602038de0`, the merge of
+  [#897](https://github.com/matsumotory/ngx_mruby/pull/897) (07:04 JST),
   below; before it, `f13bd94af`, the merge of
   [#896](https://github.com/matsumotory/ngx_mruby/pull/896) (2026-11-29 22:56 JST),
   below; before it, `58d4484d6`, the merge of
@@ -149,7 +151,7 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
-  request is [#898](https://github.com/matsumotory/ngx_mruby/pull/898) (`next`),
+  request is [#899](https://github.com/matsumotory/ngx_mruby/pull/899) (`next`),
   below. `v2.x` mirrors `master`.
   The latest pre-release is 3.0.0-alpha.3: the tag `v3.0.0-alpha.3` is
   on `6c8e05ba6`, the merge of the body filter fix from the advisory's
@@ -811,7 +813,21 @@
   Under CPU load, the old form left empty files in 8 of 960 indexes, the
   new form in none of 960; on the 3.x pages both write the same 139 files.
   It was merged on 2026-11-30 at 07:04 JST as `602038de0`.
-- [#898](https://github.com/matsumotory/ngx_mruby/pull/898) (`next`, writes this entry): the shared
+- [#899](https://github.com/matsumotory/ngx_mruby/pull/899) (`next`, writes this entry): the hook on
+  the upstream peers and the first-byte deadline, part (c) of step 7 of the
+  plan. `mruby_upstream_first_byte_timeout TIME;`, designed in
+  [upstream-peer-hook.md](proposals/upstream-peer-hook.md) and implemented in
+  `src/http/ngx_http_mruby_upstream_peer.c`; its test is
+  `test/t/cases/upstream_first_byte_timeout.rb` with the mode `first_byte` of
+  `_workers.rb`, and it has a soak scenario (`agent_first_byte`) and the
+  `peer_hook_*` and `first_byte_*` scenarios of the comparison. The status of
+  no use in the ledger changes: `llm-api-fallback` changes its status with the
+  recipe that uses the deadline. The home page does not change here, because
+  its section shows what the published 3.0.0-alpha.3 has, and 3.0.0-alpha.4
+  does not have the deadline; the check before the pre-release that has it
+  adds it there and takes it out of the planned parts ("Presenting v3" in
+  AGENTS.md).
+- [#898](https://github.com/matsumotory/ngx_mruby/pull/898) (`next`): the shared
   dictionary, part (a) of step 7 of the plan. `mruby_shared_dict NAME SIZE
   [evict];` and `Nginx::SharedDict`, designed in
   [shared-dict.md](proposals/shared-dict.md) and implemented in
@@ -827,7 +843,8 @@
   pre-release, 3.0.0-alpha.4, adds the dictionary to it ("Presenting v3" in
   AGENTS.md). The review also led to a suite that starts, and passes, with
   pages of 16 KB and of 64 KB: two zones of 64k of the upstream checks, which
-  nginx refused there, have 512k.
+  nginx refused there, have 512k. It was merged on 2026-11-30 at 12:24 JST as
+  `96d2dc9a9`.
 - 2.7.15 (`master`, the fix merged from the advisory's private fork as
   `93b0fcfde`, "Merge commit from fork", on 2026-11-28 at 16:32 JST): an
   `mruby_output_body_filter(_code)` no longer runs a second time on the
@@ -2059,7 +2076,7 @@ Taken up and still open: none.
 | The comments in `src/` and `test/` that name `docs/proposals/core-stabilization.md` (21 places, `git grep -n core-stabilization -- src test`) and `docs/proposals/core-alpha1.md` (47 places, `git grep -n core-alpha1 -- src test`): the two proposals are now in `docs/proposals/archive/`. To do: the next pull request that changes those files points them at the new paths, or at the section "How a handler waits" of `docs/DEVELOPMENT.md` | `next` | The next code pull request that touches those files (a change of `src/`, even of its comments alone, makes `test/ci/changes.sh` give `build=standard`, so the run builds four cells and starts `soak` and `perf`) |
 | The ASan cell with `-DNGX_DEBUG_PALLOC -DNGX_DEBUG_MALLOC` (3.7 of the plan), so that ASan sees an access that runs from one pool allocation into the next | `next`, then `master` | Done in [#890](https://github.com/matsumotory/ngx_mruby/pull/890) (`next`) and [#892](https://github.com/matsumotory/ngx_mruby/pull/892) (`master`) |
 | A test build with `ngx_otel_module` (nginx/nginx-otel, built with CMake against the nginx source of `test.sh`) and an OTLP receiver for the case of the observability sample of 3.2 of the site proposal | `next` | The harness rewrite (the row above), of which this waits for what is left: the requests from CRuby ([#870](https://github.com/matsumotory/ngx_mruby/pull/870)) and the HTTP/2 and HTTP/3 clients. [#706](https://github.com/matsumotory/ngx_mruby/pull/706) added `master_process on`, several workers and reloads |
-| Step 7 of section 6 of the plan, the agent proxy, parts (a) to (e); (a), the shared dictionary, is done in [#898](https://github.com/matsumotory/ngx_mruby/pull/898), and (b) to (e) do not exist on `next` | `next` | Part (c) may start: it was to start "after the safety net of step 2, beside step 4" (step 7 of section 6 of the plan, decided on 2026-10-29 in item 15 of section 7), and that safety net is merged ([#706](https://github.com/matsumotory/ngx_mruby/pull/706), [#870](https://github.com/matsumotory/ngx_mruby/pull/870), [#871](https://github.com/matsumotory/ngx_mruby/pull/871)). (b) and (d) also wait for step 4. The order inside the step is a proposal of the 2026-10-04 amendment until the owner decides it. The `serves:` notes on the rows of the plan name the uses of [the ledger](proposals/edge-control.md#use-cases-and-the-features-they-need) that each part serves |
+| Step 7 of section 6 of the plan, the agent proxy, parts (a) to (e); (a), the shared dictionary, is done in [#898](https://github.com/matsumotory/ngx_mruby/pull/898), (c), the upstream peer hook and the first-byte deadline, is done in [#899](https://github.com/matsumotory/ngx_mruby/pull/899), and (b), (d) and (e) do not exist on `next` | `next` | (b) and (d) wait for step 4. The order inside the step is a proposal of the 2026-10-04 amendment until the owner decides it. The `serves:` notes on the rows of the plan name the uses of [the ledger](proposals/edge-control.md#use-cases-and-the-features-they-need) that each part serves |
 | The AI uses of v3 beyond the agent proxy: the next work comes from [the ledger of the uses](proposals/edge-control.md#use-cases-and-the-features-they-need), first its rows at `designing` ([MCP tool authorization](proposals/edge-control.md#mcp-tool-authorization), whose first recipe uses two tenants and read and write mock tools, [MCP tool profiles](proposals/edge-control.md#mcp-tool-profiles), [MCP progressive retrieval](proposals/edge-control.md#mcp-progressive-retrieval), and [Model API fallback](proposals/edge-control.md#llm-api-fallback), whose test is in section 8 of the plan), then its rows at `direction`. This row copies the ledger; when they disagree, the ledger holds | `next` | What is left of step 4 of the plan (the row of step 4 above); the fallback also waits for step 7 of the plan (the row above). No API for these uses is designed yet |
 | `examples/check_example.py` on Docker Desktop for Mac: right after the `sed` of the step "Change the route without changing the request" edits `route.rb` in the bind mount, the request can still get the old route, which a second later is the new one (23 of 50 and 26 of 30 requests with the example of `next` at `d51072294`; the steps pass in a Linux container on a checkout in a Docker volume, and in CI). So the local run that AGENTS.md asks for stops at that step in part of the runs, and a reader who pastes the block sees the old route once. To do: make the steps and the check hold there too, for example by a wait before the request, and say in the README that an edit can take a second to reach the container on macOS | `next` | Ready to start; found in [#889](https://github.com/matsumotory/ngx_mruby/pull/889) |
 | Remove `example/` (`README.md`, `nginx.conf`, `proxy.rb`, `set.rb`, `set2.rb`, `unified_hello.rb`): no CI job starts it, no page links it, and its `/proxy` location picks among `test1.example.com` to `test3.example.com`, which are unreachable; `examples/start/` is checked by `examples.yml` | `next` | Done in [#791](https://github.com/matsumotory/ngx_mruby/pull/791): the directory and the sentence about `example/nginx.conf` in `docs/proposals/site.md` are removed; no other reference existed, and no release note is needed because no configuration, script or build reads the directory |

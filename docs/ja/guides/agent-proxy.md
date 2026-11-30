@@ -34,7 +34,7 @@
 location = /v1/messages {
     mruby_upstream_first_byte_timeout 20s;
     proxy_read_timeout 600s;
-    # レシピのハンドラとproxy_pass
+    # the handlers and the proxy_pass of the recipe
 }
 ```
 
