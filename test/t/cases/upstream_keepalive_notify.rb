@@ -21,7 +21,7 @@ end
 # The "key=value" lines of the helper, as a Hash.
 def upstream_notify(mode)
   result = {}
-  `ruby test/t/cases/_upstream_notify.rb #{mode}`.split("\n").each do |line|
+  `ruby #{suite_path('test/t/cases/_upstream_notify.rb')} #{mode}`.split("\n").each do |line|
     key, value = line.split('=', 2)
     result[key] = value
   end

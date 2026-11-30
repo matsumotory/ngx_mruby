@@ -10,7 +10,7 @@ t = SimpleTest.new "ngx_mruby test: mruby_upstream_keepalive and an early respon
 
 # The "key=value" lines of the helper, as a Hash.
 r = {}
-`ruby test/t/cases/_upstream_earlyresp.rb`.split("\n").each do |line|
+`ruby #{suite_path('test/t/cases/_upstream_earlyresp.rb')}`.split("\n").each do |line|
   key, value = line.split('=', 2)
   r[key] = value
 end
