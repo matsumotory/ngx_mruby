@@ -1,8 +1,8 @@
 # valgrind suppressions for the test nginx (docs/test/README.md, "valgrind in
-# CI"). Each entry is an allocation of nginx itself that valgrind reports as
-# a leak when the test nginx exits, with the reason why it is not
+# CI"). Each entry but the last is an allocation of nginx itself that valgrind
+# reports as a leak when the test nginx exits, with the reason why it is not
 # ngx_mruby's. Leaks with a frame of ngx_mruby, mruby or a gem are never
-# suppressed here.
+# suppressed here. The last entry is a report on one call that is correct.
 
 # nginx.c, ngx_set_environment(): the environment array that the process
 # runs with (environ). Its pool cleanup, ngx_cleanup_environment(), leaves
@@ -67,5 +67,24 @@
    fun:ngx_alloc
    fun:ngx_event_process_init
    fun:ngx_worker_process_init
+   ...
+}
+
+# mrb_float_to_str() in mruby's numeric.c: memmove(p+2, p, strlen(p)+1), which
+# makes room for ".0" before the "e" of a float such as 1e+20. memmove() allows
+# overlapping ranges. With _FORTIFY_SOURCE, the compiler calls
+# __memmove_chk@GLIBC_2.3.4 (checked on x86-64 with gcc 11.4.0 and glibc
+# 2.35). valgrind 3.18.1 on the runner names this call __memcpy_chk and
+# reports "Source and destination overlap in memcpy_chk". It did so in the four
+# cells of next that build OpenSSL from source (nightly run 46484983771, from
+# test/t/cases/shared_dict.rb, which formats floats with an exponent), and in no
+# other cell. The entry needs the frame mrb_float_to_str, so it covers no other
+# overlap.
+{
+   mruby-float-to-str-memmove
+   Memcheck:Overlap
+   fun:__memcpy_chk
+   ...
+   fun:mrb_float_to_str
    ...
 }

@@ -1391,8 +1391,9 @@ The `soak` job, which compares the connections, timers and file descriptors
 of the worker between samples ([Soak test for
 memory](#soak-test-for-memory)), is the check for such leaks.
 
-`test/valgrind.supp` suppresses only allocations of nginx itself, each with
-its stack and the reason in a comment: today the environment that
+`test/valgrind.supp` suppresses only allocations of nginx itself and one
+report on a correct call of mruby, each with its stack and the reason in a
+comment: today the environment that
 `ngx_set_environment()` allocates, which nginx leaves allocated at exit on
 purpose (`ngx_cleanup_environment()` and
 `ngx_cleanup_environment_variable()` in `nginx.c`), and the connection and
@@ -1417,9 +1418,14 @@ reports them as definitely and indirectly lost (14,848 and 2 x 6,144
 bytes in each such worker, in the first CI run of #706), where the arm64
 container reports them as possibly lost. That entry needs the frame
 `ngx_worker_process_init`, so it does not cover the single process of the
-test nginx. An entry is added only with the stack of the report and the
-reason why the block is not ngx_mruby's; a leak with a frame of ngx_mruby,
-mruby or a gem is not suppressed.
+test nginx. The last entry is not a leak: in the cells that build OpenSSL from
+source, valgrind 3.18.1 names the `memmove` of mruby's `mrb_float_to_str()`,
+which the compiler calls as `__memmove_chk`, a `memcpy` and reports that its
+ranges overlap, which `memmove` allows (the nightly run
+[46484983771](https://github.com/matsumotory/ngx_mruby/actions/runs/46484983771)).
+An entry is added only with the stack of the report and the
+reason why the block is not ngx_mruby's, or why the call is correct; a leak
+with a frame of ngx_mruby, mruby or a gem is not suppressed.
 
 ## Running the tests under AddressSanitizer and UndefinedBehaviorSanitizer
 
