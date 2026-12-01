@@ -1,9 +1,11 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-01 (14:59 JST)
+## State as of 2026-12-01 (17:29 JST)
 
-- Heads: `master` is `629a2b57b`, the merge of
-  [#910](https://github.com/matsumotory/ngx_mruby/pull/910) (2026-12-01 14:58 JST),
+- Heads: `master` is `ca0dcb7b9`, the merge of
+  [#912](https://github.com/matsumotory/ngx_mruby/pull/912) (2026-12-01 17:28 JST),
+  below; before it, `629a2b57b`, the merge of
+  [#910](https://github.com/matsumotory/ngx_mruby/pull/910) (14:58 JST),
   below; before it, `407c42962`, the fix for 2.7.17 (merged from the
   advisory's private fork at 14:19 JST) and the tag
   `v2.7.17`, below; before it, `ba62ed133`, the merge of
@@ -77,7 +79,11 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `2829bfdc3`, the same fix for 3.0.0-alpha.5
+  all below. `next` is `40296f08c`, the merge of
+  [#911](https://github.com/matsumotory/ngx_mruby/pull/911) (2026-12-01 17:06 JST),
+  below; before it, `a61afcb1b`, the merge of
+  [#909](https://github.com/matsumotory/ngx_mruby/pull/909) (15:34 JST),
+  below; before it, `2829bfdc3`, the same fix for 3.0.0-alpha.5
   (merged from the advisory's private fork on 2026-12-01 at 14:19 JST) and the tag
   `v3.0.0-alpha.5`, below; before it, `c47d4279c`, the merge of
   [#908](https://github.com/matsumotory/ngx_mruby/pull/908) (2026-12-01 03:02 JST),
@@ -177,7 +183,7 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
-  request is [#909](https://github.com/matsumotory/ngx_mruby/pull/909) (`next`),
+  request is [#913](https://github.com/matsumotory/ngx_mruby/pull/913) (`next`),
   below. `v2.x` mirrors `master`.
   The latest pre-release is 3.0.0-alpha.5: the tag `v3.0.0-alpha.5` is
   on `2829bfdc3`, the merge of the `mruby_upstream_keepalive` fixes from the
@@ -1208,7 +1214,26 @@
   GHSA-qq6c-wv62-6wjh from the entry of the early-response fix in
   `docs/releases/v2.7.17.md` and `.ja.md`, and shortens its Japanese
   heading. It was merged on 2026-12-01 at 14:58 JST as `629a2b57b`.
-- [#909](https://github.com/matsumotory/ngx_mruby/pull/909) (`next`, writes this entry): merges `master`
+- [#913](https://github.com/matsumotory/ngx_mruby/pull/913) (`next`, writes this entry): merges `master`
+  at `ca0dcb7b9` (#912) into `next` and records #909, #911 and #912. It has no
+  conflict.
+- [#912](https://github.com/matsumotory/ngx_mruby/pull/912) (`master`): the download of the OpenSSL
+  source in `test.yml` has four retries on any error and an upper bound of 120
+  seconds for each attempt, as the download of `test/auto_ssl/deps.sh` has
+  since #883. The cell of nginx 1.28.3 of the run of the tag `v2.7.17`
+  ([46582244580](https://github.com/matsumotory/ngx_mruby/actions/runs/46582244580)) failed in
+  it and passed when it was rerun. It was merged on 2026-12-01 at 17:28 JST as
+  `ca0dcb7b9`.
+- [#911](https://github.com/matsumotory/ngx_mruby/pull/911) (`next`): the nightly run under
+  valgrind of 2026-12-01
+  ([46484983771](https://github.com/matsumotory/ngx_mruby/actions/runs/46484983771)) failed in the four
+  cells that build OpenSSL from source, with "Source and destination overlap
+  in memcpy_chk" in mruby's `mrb_float_to_str()`. The call is a `memmove`, so
+  it is valgrind that takes it for a `memcpy`; `test/valgrind.supp` has an
+  entry for it. Every cell of a run of the same kind on the branch
+  ([46601155121](https://github.com/matsumotory/ngx_mruby/actions/runs/46601155121)) passed. It was
+  merged on 2026-12-01 at 17:06 JST as `40296f08c`.
+- [#909](https://github.com/matsumotory/ngx_mruby/pull/909) (`next`): merges `master`
   at `407c42962` (2.7.17) and at `629a2b57b` (#910) into `next`, which
   brings the release notes `v2.7.17.md` and `.ja.md`; `next` has the fixes since the
   merge from the advisory's private fork, and the workflow updates of #903 to #905 since
@@ -1224,7 +1249,8 @@
   mruby 4.1 does not), while their totals fall by 4.98% and 3.58%), its list has the first-byte
   deadline after the shared dictionary, and the list of the planned parts
   leaves the deadline out. The list has six items at most, so the item on
-  headers and the one on mistakes that raise are one.
+  headers and the one on mistakes that raise are one. It was merged on
+  2026-12-01 at 15:34 JST as `a61afcb1b`.
 - The check before the 2.7.10 tag, recorded here because it needed no
   pull request ("Before the tag" in `docs/releases/README.md`): the
   release notes `v2.7.10.md` and `.ja.md` list under "Fixes" #827, #829
@@ -2291,7 +2317,7 @@ Taken up and still open: none.
 |---|---|---|
 | The pages of the site that present v3 (the home page and its use cases) show what 3.0 gives now, from the body of `v3.0.0-alpha.1`: the measured instructions per request against 2.7.13, mruby 4.1, the defined behavior of handlers that wait, `Nginx::Request#store` and `mruby_variable`, beside the use cases and their status ("Presenting v3" in AGENTS.md) | `next` | Done in [#869](https://github.com/matsumotory/ngx_mruby/pull/869): the section "What 3.0.0-alpha.1 gives you now" after the hero, with the measured instructions per request read from `site/src/data/perf-v3.0.0-alpha.1.txt`, the pre-release link in the status line from the git tags, and the planned parts at the start of the future use cases. A later pre-release that adds a capability or a measurement updates that section in its pull request ("Presenting v3" in AGENTS.md). For `v3.0.0-alpha.2`, [#879](https://github.com/matsumotory/ngx_mruby/pull/879) named it in the section and read `site/src/data/perf-v3.0.0-alpha.2.txt`, the comparison of `v3.0.0-alpha.2` with `v2.7.14`; for `v3.0.0-alpha.3`, [#885](https://github.com/matsumotory/ngx_mruby/pull/885) read `site/src/data/perf-v3.0.0-alpha.3.txt`, the comparison of `v3.0.0-alpha.3` with `v2.7.15`; for `v3.0.0-alpha.4`, [#901](https://github.com/matsumotory/ngx_mruby/pull/901) read `site/src/data/perf-v3.0.0-alpha.4.txt`, the comparison of `v3.0.0-alpha.4` with `v2.7.16`, and added the shared dictionary; for `v3.0.0-alpha.5`, [#909](https://github.com/matsumotory/ngx_mruby/pull/909) reads `site/src/data/perf-v3.0.0-alpha.5.txt`, the comparison of `v3.0.0-alpha.5` with `v2.7.17`, which `HOME_PERF_REPORT` in `site/scripts/lib/perf-report.mjs` names, and adds the first-byte deadline |
 | The category comments of `test/ci/changes.sh` describe local site checks and next-push publication after the CI changes of 2026-11-02 (#737 and #739) | `master` and `next` | Updated on `next` with stream measurement, and on `master` in [#774](https://github.com/matsumotory/ngx_mruby/pull/774) |
-| Merge `master` into `next` after each merge into `master`. Model: #573. | `next` | Merged through `915076528` (#775) in [#777](https://github.com/matsumotory/ngx_mruby/pull/777). Merged through `13153ae22` (#778, #781, #784) in [#785](https://github.com/matsumotory/ngx_mruby/pull/785). Merged through `10c4cd927` (#786) in [#787](https://github.com/matsumotory/ngx_mruby/pull/787). Merged through `65ce972e1` (#790, #792) in [#793](https://github.com/matsumotory/ngx_mruby/pull/793), through `aa3d9798a` (v2.7.6, #801, #800) in [#802](https://github.com/matsumotory/ngx_mruby/pull/802), through `39bfae179` (#804) in [#805](https://github.com/matsumotory/ngx_mruby/pull/805), through `66b284a94` (#803) in [#806](https://github.com/matsumotory/ngx_mruby/pull/806), through `7a72306bb` (#807) in [#808](https://github.com/matsumotory/ngx_mruby/pull/808), through `91499f767` (#809, v2.7.7 and #811) in [#810](https://github.com/matsumotory/ngx_mruby/pull/810), through `976015c48` (#812, #814, #813 and v2.7.8) in [#815](https://github.com/matsumotory/ngx_mruby/pull/815), through `11f80acfa` (#817 and #816) in [#818](https://github.com/matsumotory/ngx_mruby/pull/818), which also raised `worker_connections` of `test/conf/nginx.conf` from 200 to 1024, through `8f204e061` (#819) in [#820](https://github.com/matsumotory/ngx_mruby/pull/820), through `a7800d865` (#822) in [#823](https://github.com/matsumotory/ngx_mruby/pull/823), which also set `MODULE_VERSION` of `next` to `3.0.0`, through `22ef61915` (#824, #827) in [#828](https://github.com/matsumotory/ngx_mruby/pull/828), and through `2c7e833a0` (2.7.10 and #831) in [#830](https://github.com/matsumotory/ngx_mruby/pull/830). Merged through `ea531ad88` (#843, 2.7.11 and #851) in [#850](https://github.com/matsumotory/ngx_mruby/pull/850), merged on 2026-11-17 at 18:19 JST as `4c78c56a3`, and through `14bdc5fa6` (#852, #853) in [#856](https://github.com/matsumotory/ngx_mruby/pull/856), merged on 2026-11-17 at 22:18 JST as `e8643df33`, and through `49d26b879` (2.7.12, #858) in [#859](https://github.com/matsumotory/ngx_mruby/pull/859), merged on 2026-11-18 at 03:56 JST as `2072a900b`, through `7ab993a5c` (2.7.13, #860) in [#861](https://github.com/matsumotory/ngx_mruby/pull/861), merged on 2026-11-25 at 01:07 JST as `ad77c29bf`, and through `9cd91ff26` (#865) in [#866](https://github.com/matsumotory/ngx_mruby/pull/866), merged on 2026-11-25 at 17:21 JST as `f913a5cbe`. Merged through `06725f0cc` (2.7.14, #872, #873) in [#875](https://github.com/matsumotory/ngx_mruby/pull/875), through `a09385e24` (2.7.15, #884, #883) in [#886](https://github.com/matsumotory/ngx_mruby/pull/886), through `f0db89962` (#887, #891, #892, #893) in [#894](https://github.com/matsumotory/ngx_mruby/pull/894), through `6d6d2d265` (#900 and v2.7.16) in [#901](https://github.com/matsumotory/ngx_mruby/pull/901), and through `629a2b57b` (#903, #904, #905, v2.7.17 and #910) in [#909](https://github.com/matsumotory/ngx_mruby/pull/909); the next merge of `master` waits for a merge into `master` |
+| Merge `master` into `next` after each merge into `master`. Model: #573. | `next` | Merged through `915076528` (#775) in [#777](https://github.com/matsumotory/ngx_mruby/pull/777). Merged through `13153ae22` (#778, #781, #784) in [#785](https://github.com/matsumotory/ngx_mruby/pull/785). Merged through `10c4cd927` (#786) in [#787](https://github.com/matsumotory/ngx_mruby/pull/787). Merged through `65ce972e1` (#790, #792) in [#793](https://github.com/matsumotory/ngx_mruby/pull/793), through `aa3d9798a` (v2.7.6, #801, #800) in [#802](https://github.com/matsumotory/ngx_mruby/pull/802), through `39bfae179` (#804) in [#805](https://github.com/matsumotory/ngx_mruby/pull/805), through `66b284a94` (#803) in [#806](https://github.com/matsumotory/ngx_mruby/pull/806), through `7a72306bb` (#807) in [#808](https://github.com/matsumotory/ngx_mruby/pull/808), through `91499f767` (#809, v2.7.7 and #811) in [#810](https://github.com/matsumotory/ngx_mruby/pull/810), through `976015c48` (#812, #814, #813 and v2.7.8) in [#815](https://github.com/matsumotory/ngx_mruby/pull/815), through `11f80acfa` (#817 and #816) in [#818](https://github.com/matsumotory/ngx_mruby/pull/818), which also raised `worker_connections` of `test/conf/nginx.conf` from 200 to 1024, through `8f204e061` (#819) in [#820](https://github.com/matsumotory/ngx_mruby/pull/820), through `a7800d865` (#822) in [#823](https://github.com/matsumotory/ngx_mruby/pull/823), which also set `MODULE_VERSION` of `next` to `3.0.0`, through `22ef61915` (#824, #827) in [#828](https://github.com/matsumotory/ngx_mruby/pull/828), and through `2c7e833a0` (2.7.10 and #831) in [#830](https://github.com/matsumotory/ngx_mruby/pull/830). Merged through `ea531ad88` (#843, 2.7.11 and #851) in [#850](https://github.com/matsumotory/ngx_mruby/pull/850), merged on 2026-11-17 at 18:19 JST as `4c78c56a3`, and through `14bdc5fa6` (#852, #853) in [#856](https://github.com/matsumotory/ngx_mruby/pull/856), merged on 2026-11-17 at 22:18 JST as `e8643df33`, and through `49d26b879` (2.7.12, #858) in [#859](https://github.com/matsumotory/ngx_mruby/pull/859), merged on 2026-11-18 at 03:56 JST as `2072a900b`, through `7ab993a5c` (2.7.13, #860) in [#861](https://github.com/matsumotory/ngx_mruby/pull/861), merged on 2026-11-25 at 01:07 JST as `ad77c29bf`, and through `9cd91ff26` (#865) in [#866](https://github.com/matsumotory/ngx_mruby/pull/866), merged on 2026-11-25 at 17:21 JST as `f913a5cbe`. Merged through `06725f0cc` (2.7.14, #872, #873) in [#875](https://github.com/matsumotory/ngx_mruby/pull/875), through `a09385e24` (2.7.15, #884, #883) in [#886](https://github.com/matsumotory/ngx_mruby/pull/886), through `f0db89962` (#887, #891, #892, #893) in [#894](https://github.com/matsumotory/ngx_mruby/pull/894), through `6d6d2d265` (#900 and v2.7.16) in [#901](https://github.com/matsumotory/ngx_mruby/pull/901), and through `629a2b57b` (#903, #904, #905, v2.7.17 and #910) in [#909](https://github.com/matsumotory/ngx_mruby/pull/909), and through `ca0dcb7b9` (#912) in [#913](https://github.com/matsumotory/ngx_mruby/pull/913); the next merge of `master` waits for a merge into `master` |
 | Public work records summarize requirements, rationale and constraints, distinguish decisions from proposals, and omit conversation quotations. Shared rules and next documents were aligned in #746; master rules and the corresponding English/Japanese 2.7.3 entries were aligned in #748 | `master` and `next` | #746 and #748 merged; #749 brought the remaining release-note corrections to `next` |
 | The homepage shares coherent width, alignment and spacing across the hero, section introductions, use cases and footer; continuous introductions read in one column (see "Decisions") | `next` | Merged in [#747](https://github.com/matsumotory/ngx_mruby/pull/747) as `fad853820`; site deployment and publication checks passed ([checkpoint](https://github.com/matsumotory/ngx_mruby/pull/747#issuecomment-6580515876)) |
 | The fixed heading 「アップグレードの前に読む挙動の変更」 of the Japanese release notes ends with one character on its own line at 402 px, in `v2.7.5.ja.md` and in `v2.7.4.ja.md`. The heading and template are corrected in #745, with the previous anchors preserved | `master` (reaches `next` by the merge) | Merged in #745 and included in `next` through #746 |
