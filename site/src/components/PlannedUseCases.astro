@@ -164,7 +164,7 @@ const label = status => ja ? (status === 'designing' ? '設計中' : '構想') :
       <p>これらの用途に要る部品のうち、予算やレート制限のカウンタに使う共有辞書は3.0.0-alpha.4から、応答を始めないモデルAPIを打ち切る最初のバイトの期限は3.0.0-alpha.5から使えます。2.xに無い次の部品は、この後のプレリリースで足す予定です。</p>
       <ul class="planned-parts">
         <li>ストリーミングで返るモデルの応答から、SSE(server-sent events)のイベントを1つずつ取り出して読むフィルター</li>
-        <li>モデルAPIのフォールバックで、試行ごとの転送先とリクエストヘッダをRubyで選ぶ仕組み</li>
+        <li>JSONのリクエストボディから、モデルなどの値を1つだけ、ボディ全体をRubyの値にせずに読む仕組み</li>
         <li>これらの部品と、共有辞書、最初のバイトの期限で作る、リファレンス実装のエージェントプロキシ</li>
       </ul>
       <p>どれも{release}にはまだありません。部品と順序は<a href={plan}>v3の計画の6節にあるステップ7</a>に書いています。</p>
@@ -175,7 +175,7 @@ const label = status => ja ? (status === 'designing' ? '設計中' : '構想') :
       <p>Of the parts that the use cases below need, the shared dictionary, for budgets and rate-limit counters, has been available since 3.0.0-alpha.4, and the first-byte deadline, which gives up a model API that does not begin its response, since 3.0.0-alpha.5. Later pre-releases are planned to add the following parts, which 2.x does not have:</p>
       <ul class="planned-parts">
         <li>a filter that reads the server-sent events (SSE) of a streamed model response one event at a time;</li>
-        <li>choosing the server of each attempt, and the request headers for it, from Ruby, for model API fallback;</li>
+        <li>reading one value of a JSON request body, such as the model, without turning the whole body into Ruby values;</li>
         <li>a reference agent proxy built on these parts, the shared dictionary and the first-byte deadline.</li>
       </ul>
       <p>None of them is in {release} yet. <a href={plan}>Step 7 in section 6 of the v3 plan</a> lists the parts and their order.</p>

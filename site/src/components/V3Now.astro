@@ -89,7 +89,7 @@ const items = [
     title: ['ヘッダが二重に送られず、誤りは例外になる', 'Headers are not sent twice, and mistakes raise'],
     text: [
       '2.xでは、スクリプトが足したリクエストヘッダと`proxy_set_header`の同じ名前のヘッダが2行とも転送され、そのハンドラでは効かないメソッドを呼んでもエラーになりませんでした。3.0では`proxy_set_header`の1行だけが送られ、効かないメソッドの呼び出しとnginxが受け付けない変数への代入は、例外になります。',
-      'On 2.x, a request header that a script added and the header of the same name from `proxy_set_header` both went to the upstream, and calling a method that has no effect in the handler raised no error. On 3.0 only the line of `proxy_set_header` goes, and such a call, or an assignment that nginx refuses, raises.',
+      'On 2.x, a request header that a script added and the header of the same name from `proxy_set_header` both went to the upstream, and calling a method that has no effect in the handler raised no error. On 3.0 only the line of `proxy_set_header` goes, and such a call, or an assignment of a variable that nginx refuses, raises.',
     ],
     href: ja ? '/ja/releases/migration/#スクリプト' : '/releases/migration/#scripts',
     link: ['スクリプトで変わる点と、その直し方', 'What changes for scripts, and how to adapt them'],

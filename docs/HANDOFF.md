@@ -5,7 +5,7 @@
 - Heads: `master` is `629a2b57b`, the merge of
   [#910](https://github.com/matsumotory/ngx_mruby/pull/910) (2026-12-01 14:58 JST),
   below; before it, `407c42962`, the fix for 2.7.17 (merged from the
-  advisory's private fork at 14:20 JST) and the tag
+  advisory's private fork at 14:19 JST) and the tag
   `v2.7.17`, below; before it, `ba62ed133`, the merge of
   [#905](https://github.com/matsumotory/ngx_mruby/pull/905) (03:01 JST),
   `9657bbbc3`, the merge of
@@ -78,7 +78,7 @@
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
   all below. `next` is `2829bfdc3`, the same fix for 3.0.0-alpha.5
-  (merged from the advisory's private fork on 2026-12-01 at 14:20 JST) and the tag
+  (merged from the advisory's private fork on 2026-12-01 at 14:19 JST) and the tag
   `v3.0.0-alpha.5`, below; before it, `c47d4279c`, the merge of
   [#908](https://github.com/matsumotory/ngx_mruby/pull/908) (2026-12-01 03:02 JST),
   `9ae98dc08`, the merge of
@@ -1164,7 +1164,7 @@
   about. It was merged on 2026-11-30 at 14:48 JST as `c64514fa1`.
 - 2.7.17 (`master`, the fixes merged from the advisory's private fork as
   `407c42962`) and the same fixes on `next` (`2829bfdc3`, for
-  3.0.0-alpha.5), both "Merge commit from fork" on 2026-12-01 at 14:20
+  3.0.0-alpha.5), both "Merge commit from fork" on 2026-12-01 at 14:19
   JST: `mruby_upstream_keepalive` no longer keeps a connection whose
   request body was not fully sent, passes `notify` on to the peer it
   wraps, replaces the two TLS session functions under the condition under
@@ -1210,14 +1210,18 @@
   heading. It was merged on 2026-12-01 at 14:58 JST as `629a2b57b`.
 - [#909](https://github.com/matsumotory/ngx_mruby/pull/909) (`next`, writes this entry): merges `master`
   at `407c42962` (2.7.17) and at `629a2b57b` (#910) into `next`, which
-  brings the release notes `v2.7.17.md` and `.ja.md`; `next` has the other changes since the
-  merge from the advisory's private fork. It links the advisory from the
+  brings the release notes `v2.7.17.md` and `.ja.md`; `next` has the fixes since the
+  merge from the advisory's private fork, and the workflow updates of #903 to #905 since
+  #906 to #908. It links the advisory from the
   entry in `docs/releases/v3.0.0.md` and `.ja.md`, records 2.7.17 and 3.0.0-alpha.5 here and moves the home pages to
   3.0.0-alpha.5: the section on the newest pre-release of 3.0 reads
   `site/src/data/perf-v3.0.0-alpha.5.txt`, the comparison of
   `v3.0.0-alpha.5` with `v2.7.17` (15 of the 16 scenarios that both
   releases can run take fewer instructions per request; the output body
-  filter +1.82%), its list has the first-byte
+  filter +1.82%; in the judged column `stream_sleep` is `FAIL` (+5.50%) and
+  `sleep` `WARN` (+4.99%), as in the comparisons of the pre-releases before
+  (mruby 3.3 of 2.x misses the constant cache in these two scenarios and
+  mruby 4.1 does not), while their totals fall by 4.98% and 3.58%), its list has the first-byte
   deadline after the shared dictionary, and the list of the planned parts
   leaves the deadline out. The list has six items at most, so the item on
   headers and the one on mistakes that raise are one.
