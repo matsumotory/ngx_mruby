@@ -36,8 +36,10 @@ can live in files of its own:
 
 - `test/conf/conf.d/<name>.conf`: a fragment included at the end of the
   `http {}` block. It holds its own `server {}` on a port of its own
-  (18080 to 18199; 18116 is taken by the second nginx that
-  `test/t/cases/_second_instance.rb` starts). Fragments for `stream {}` go
+  (18080 to 18299; 18116 is taken by the second nginx that
+  `test/t/cases/_second_instance.rb` starts, and 18202 to 18204 by the nginx of
+  `test/t/cases/_upstream_notify.rb`, and 18205 and 18206 by the nginx and the
+  mock upstream of `test/t/cases/_upstream_earlyresp.rb`). Fragments for `stream {}` go
   to `test/conf/conf.d/stream/` (ports 12345 to 12399; 12357 and 12385 to
   12388 are taken by the second nginx; 12393-12396 belong to the independent
   UDP session checks in `_udp_wait_session.rb`, including its echo upstream).
@@ -52,7 +54,7 @@ can live in files of its own:
   with `SimpleTest.new` and ends with `t.report`. Files whose name starts
   with `_` are helpers and are not run as cases; `_tcp_client.rb`,
   `_filter_connection_client.rb`, `_request_body_client.rb`,
-  `_second_instance.rb`, `_udp_wait_session.rb` and `_redis_client.rb` are CRuby scripts that the
+  `_second_instance.rb`, `_udp_wait_session.rb`, `_upstream_notify.rb`, `_upstream_earlyresp.rb` and `_redis_client.rb` are CRuby scripts that the
   prelude helpers and the cases run with `ruby`, and `_wait_for_listen.rb`
   is the CRuby script that test.sh runs to wait for nginx (see "Waiting for
   nginx to listen" below).
