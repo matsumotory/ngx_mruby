@@ -59,6 +59,15 @@ const items = [
     link: ['共有辞書の宣言と、APIキーごとにリクエスト数を制限する例', 'How to declare a shared dictionary, with a limit per API key'],
   },
   {
+    title: ['レスポンスが始まるまでの時間に期限を付ける', 'Set a deadline for the start of a response'],
+    text: [
+      'nginxの`proxy_read_timeout`は、ヘッダを待つ時間にもストリームの休止にも効くため、モデルAPIの中継では短くできません。3.0で入った`mruby_upstream_first_byte_timeout`は、ヘッダを待つ時間だけに期限を付け、過ぎたリクエストは、`proxy_next_upstream`に従って次のサーバーへ送られるか、504になります。',
+      "nginx's `proxy_read_timeout` bounds the wait for the response header and every pause of a stream, so a relay of model APIs has to keep it long. `mruby_upstream_first_byte_timeout`, new in 3.0, bounds the wait for the header alone; when it ends, nginx sends the request to the next server as `proxy_next_upstream` says, or answers 504.",
+    ],
+    href: prefix + '/reference/directives/#mruby_upstream_first_byte_timeout',
+    link: ['期限の書き方と、数え始めと終わりの時点', 'How to set the deadline, and when it starts and ends'],
+  },
+  {
     title: ['logハンドラで作った値をaccess_logに書く', 'Write what a log handler computes into access_log'],
     text: [
       '2.xでは、mrubyのlogハンドラがaccess_logの後に動くため、ハンドラが代入したnginxの変数を、その行に出せませんでした。3.0では先に動くので、利用者や転送先のモデルなど、それまでのハンドラが`Nginx::Request#store`に入れた値を、`mruby_variable`で宣言した変数に代入して、同じ行に書けます。',
@@ -77,22 +86,13 @@ const items = [
     link: ['ブロックせずに待つ仕組み', 'How a handler waits without blocking'],
   },
   {
-    title: ['ヘッダが二重に送られず、nginxのフィールドに入る', "Headers are not sent twice, and go into nginx's own fields"],
+    title: ['ヘッダが二重に送られず、誤りは例外になる', 'Headers are not sent twice, and mistakes raise'],
     text: [
-      '2.xでは、スクリプトが足したリクエストヘッダと、`proxy_set_header`の同じ名前のヘッダが、2行とも転送されました。3.0では`proxy_set_header`の値の1行だけが送られ、`Content-Type`、`Location`、`Date`、`Server`、`Content-Length`の応答ヘッダも、nginx自身のフィールドに入ります。',
-      "On 2.x, a request header that a script added and the header of the same name from `proxy_set_header` both went to the upstream. On 3.0 only the line of `proxy_set_header` goes, and the response headers `Content-Type`, `Location`, `Date`, `Server` and `Content-Length` go into nginx's own fields.",
+      '2.xでは、スクリプトが足したリクエストヘッダと`proxy_set_header`の同じ名前のヘッダが2行とも転送され、そのハンドラでは効かないメソッドを呼んでもエラーになりませんでした。3.0では`proxy_set_header`の1行だけが送られ、効かないメソッドの呼び出しとnginxが受け付けない変数への代入は、例外になります。',
+      'On 2.x, a request header that a script added and the header of the same name from `proxy_set_header` both went to the upstream, and calling a method that has no effect in the handler raised no error. On 3.0 only the line of `proxy_set_header` goes, and such a call, or an assignment that nginx refuses, raises.',
     ],
-    href: prefix + '/reference/ruby/#nginxheaders_out-class',
-    link: ['ヘッダのクラスのリファレンス', 'Reference of the header classes'],
-  },
-  {
-    title: ['設定とスクリプトの誤りが例外になる', 'Mistakes in configurations and scripts raise'],
-    text: [
-      '2.xでは、そのハンドラでは効かないメソッドを呼んでもエラーにならず、nginxが受け付けない変数への代入も、`error.log`に行を書いて処理が続きました。3.0では、どちらも例外になってスクリプトが止まり、`error.log`に原因が出ます。',
-      'On 2.x, calling a method that has no effect in the handler raised no error, and an assignment that nginx refused wrote a line to `error.log` and let the code go on. On 3.0 both raise, so the script stops and `error.log` shows the cause.',
-    ],
-    href: ja ? '/ja/releases/v3.0.0/#ハンドラで効果の無いメソッドはそのハンドラでruntimeerrorを出す826' : '/releases/v3.0.0/#methods-that-have-no-effect-in-a-handler-raise-a-runtimeerror-there-826',
-    link: ['例外になるメソッドとハンドラ', 'Which methods raise, in which handlers'],
+    href: ja ? '/ja/releases/migration/#スクリプト' : '/releases/migration/#scripts',
+    link: ['スクリプトで変わる点と、その直し方', 'What changes for scripts, and how to adapt them'],
   },
   {
     title: ['mruby 4.1の文法とメソッドを使う', 'Use the syntax and methods of mruby 4.1'],
@@ -110,8 +110,8 @@ const items = [
   <div class="home-copy">
     <h2 id="now-title">{ja ? `${release}でいま使えるもの` : `What ${release} gives you now`}</h2>
     <p>{ja
-      ? `${release}は、3.0に向けたプレリリースです。2.xと比べて、下に挙げる6つの点が変わりました。下の表は、nginxが1リクエストで実行する命令の数を、${base}と比べたものです。AIゲートウェイの部品のうち、共有辞書は使えるようになりました。ほかの部品は、この後のプレリリースで足す予定で、下の「今後のユースケースと設計状況」で扱います。プレリリースなので、本番では安定版の2.7を使い、3.0はテスト環境で試してください。`
-      : `${release} is a pre-release of 3.0. Against 2.x, the six points below change. The table compares the instructions that nginx runs per request with ${base}. Of the parts of an AI gateway, the shared dictionary is available; the others are planned for later pre-releases, which the future use cases below cover. As a pre-release, use the stable 2.7 line in production and try 3.0 in a test environment.`}</p>
+      ? `${release}は、3.0に向けたプレリリースです。2.xと比べて、下に挙げる6つの点が変わりました。下の表は、nginxが1リクエストで実行する命令の数を、${base}と比べたものです。AIゲートウェイの部品のうち、共有辞書と最初のバイトの期限は使えるようになりました。ほかの部品は、この後のプレリリースで足す予定で、下の「今後のユースケースと設計状況」で扱います。プレリリースなので、本番では安定版の2.7を使い、3.0はテスト環境で試してください。`
+      : `${release} is a pre-release of 3.0. Against 2.x, the six points below change. The table compares the instructions that nginx runs per request with ${base}. Of the parts of an AI gateway, the shared dictionary and the first-byte deadline are available; the others are planned for later pre-releases, which the future use cases below cover. As a pre-release, use the stable 2.7 line in production and try 3.0 in a test environment.`}</p>
     <p><a href={releaseUrl}>{ja ? `${release}のリリースノートと、更新前に確認する挙動の変更` : `Release notes of ${release}, with the behavior changes to read before upgrading`}</a></p>
     <p><a href={prefix + '/releases/migration/'}>{ja ? '2.xから3.0への移行の手引き' : 'Migrating from 2.x to 3.0'}</a></p>
   </div>

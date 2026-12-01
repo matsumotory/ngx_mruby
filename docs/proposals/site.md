@@ -636,7 +636,7 @@ each kept apart from what is planned:
   release); the second keeps the stable documentation and the release badge
   of the newest stable tag. A reader sees in one place which release to try
   and which to run in production.
-- **"What 3.0.0-alpha.4 gives you now"** (`V3Now.astro`, the newest pre-release of 3.0) follows the hero,
+- **"What 3.0.0-alpha.5 gives you now"** (`V3Now.astro`, the newest pre-release of 3.0) follows the hero,
   before the routing example, so that the measured change and what a
   configuration or script can use come before the example of one use. It
   has three parts:
@@ -644,19 +644,21 @@ each kept apart from what is planned:
     release;
   - the measured change: a heading that gives the month and the release it
     was compared with, a table of the three largest decreases in percent of
-    the total per request and every row that rose (four rows for 3.0.0-alpha.4), and
+    the total per request and every row that rose (four rows for 3.0.0-alpha.5), and
     the method under it. The sentence above the table counts the scenarios
     that both releases can run: the four `dict_*` scenarios need
-    `mruby_shared_dict`, which 2.7.16 does not have, so the report gives
-    them as `n/a`, and they are not in the count. Values compared side by
+    `mruby_shared_dict`, and the two `peer_hook_*` and the two `first_byte_*`
+    scenarios need `mruby_upstream_first_byte_timeout`, which 2.7.17 does
+    not have, so the report gives them as `n/a`, and they are not in the
+    count. Values compared side by
     side go into a table, and an enumeration into a list (Digital Agency design system, description list,
     updated 2026-09-09: https://design.digital.go.jp/dads/components/description-list/).
     The month stays in the heading, not in a note, and the numbers are in
     the monospace face (4.3, item 2; Q8). The table fits 402 px without
     scrolling (4.9): its cells drop the minimum width of the documentation
     tables, numbers do not break, and the labels of the first column wrap.
-    The rows come from `site/src/data/perf-v3.0.0-alpha.4.txt`, the report
-    of the comparison of 3.0.0-alpha.4 with 2.7.16 copied from #901 (the
+    The rows come from `site/src/data/perf-v3.0.0-alpha.5.txt`, the report
+    of the comparison of 3.0.0-alpha.5 with 2.7.17 copied from #909 (the
     newest 2.x release as the base, made as "Before a tag" in AGENTS.md
     describes); `HOME_PERF_REPORT` in `site/scripts/lib/perf-report.mjs`
     names the file for the page and its checks, and `check-home.mjs`
@@ -669,8 +671,8 @@ each kept apart from what is planned:
     more" (https://designsystem.digital.gov/components/collection/, read on
     2026-11-25).
 - **The future use cases** keep their statuses and name, before them, the
-  part of an AI gateway that a pre-release has (the shared dictionary, since
-  3.0.0-alpha.4) and the parts that later pre-releases are planned to add,
+  parts of an AI gateway that a pre-release has (the shared dictionary, since
+  3.0.0-alpha.4, and the first-byte deadline, since 3.0.0-alpha.5) and the parts that later pre-releases are planned to add,
   with the statement that the release above has none of the latter, and a
   link to step 7 of the plan.
 
