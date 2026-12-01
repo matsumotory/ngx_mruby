@@ -1418,11 +1418,11 @@ reports them as definitely and indirectly lost (14,848 and 2 x 6,144
 bytes in each such worker, in the first CI run of #706), where the arm64
 container reports them as possibly lost. That entry needs the frame
 `ngx_worker_process_init`, so it does not cover the single process of the
-test nginx. The last entry is not a leak: in the cells that build OpenSSL from
-source, valgrind 3.18.1 names the `memmove` of mruby's `mrb_float_to_str()`,
-which the compiler calls as `__memmove_chk`, a `memcpy` and reports that its
-ranges overlap, which `memmove` allows (the nightly run
-[46484983771](https://github.com/matsumotory/ngx_mruby/actions/runs/46484983771)).
+test nginx. The last entry is not a leak. In the cells that build OpenSSL from
+source, valgrind 3.18.1 reports that the ranges of a `memcpy` overlap. The
+call is the `memmove` of mruby's `mrb_float_to_str()`, for which gcc emits a
+call to `__memmove_chk`, and `memmove` allows overlapping ranges (the nightly
+run [46484983771](https://github.com/matsumotory/ngx_mruby/actions/runs/46484983771)).
 An entry is added only with the stack of the report and the
 reason why the block is not ngx_mruby's, or why the call is correct; a leak
 with a frame of ngx_mruby, mruby or a gem is not suppressed.
