@@ -59,7 +59,7 @@ const items = [
     link: ['共有辞書の宣言と、APIキーごとにリクエスト数を制限する例', 'How to declare a shared dictionary, with a limit per API key'],
   },
   {
-    title: ['レスポンスが始まるまでの時間に期限を付ける', 'Set a deadline for the start of a response'],
+    title: ['レスポンスが始まるまでの期限を決める', 'Set a deadline for the start of a response'],
     text: [
       'nginxの`proxy_read_timeout`は、ヘッダを待つ時間にもストリームの休止にも効くため、モデルAPIの中継では短くできません。3.0で入った`mruby_upstream_first_byte_timeout`は、ヘッダを待つ時間だけに期限を付け、過ぎたリクエストは、`proxy_next_upstream`に従って次のサーバーへ送られるか、504になります。',
       "nginx's `proxy_read_timeout` bounds the wait for the response header and every pause of a stream, so a relay of model APIs has to keep it long. `mruby_upstream_first_byte_timeout`, new in 3.0, bounds the wait for the header alone; when it ends, nginx sends the request to the next server as `proxy_next_upstream` says, or answers 504.",
