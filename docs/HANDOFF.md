@@ -1219,8 +1219,8 @@
   `v3.0.0-alpha.5` with `v2.7.17` (15 of the 16 scenarios that both
   releases can run take fewer instructions per request; the output body
   filter +1.82%; in the judged column `stream_sleep` is `FAIL` (+5.50%) and
-  `sleep` `WARN` (+4.99%), as in the comparisons of the pre-releases before
-  (mruby 3.3 of 2.x misses the constant cache in these two scenarios and
+  `sleep` `WARN` (+4.99%), where the comparisons of the three pre-releases before
+  had `FAIL` on both (mruby 3.3 of 2.x misses the constant cache in these two scenarios and
   mruby 4.1 does not), while their totals fall by 4.98% and 3.58%), its list has the first-byte
   deadline after the shared dictionary, and the list of the planned parts
   leaves the deadline out. The list has six items at most, so the item on
