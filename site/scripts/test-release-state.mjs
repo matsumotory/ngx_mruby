@@ -61,18 +61,18 @@ console.log('test-release-state: the banner of the release notes without a tag, 
 import { HOME_PERF_REPORT, parsePerfReport, measuredMonth } from './lib/perf-report.mjs';
 import fs from 'node:fs';
 const report = parsePerfReport(fs.readFileSync(new URL(`../src/data/${HOME_PERF_REPORT}`, import.meta.url), 'utf8'));
-assert.equal(report.number, 901);
-assert.equal(report.base.tag, 'v2.7.16');
-assert.equal(report.head.tag, 'v3.0.0-alpha.4');
+assert.equal(report.number, 909);
+assert.equal(report.base.tag, 'v2.7.17');
+assert.equal(report.head.tag, 'v3.0.0-alpha.5');
 assert.equal(report.n, 20000);
 assert.equal(report.warmup, 2000);
 assert.equal(report.rows.length, 16);
 // The scenarios that the base cannot run (n/a) have no numbers and no row.
-assert.equal(report.rows.some((r) => r.scenario.startsWith('dict_')), false);
+assert.equal(report.rows.some((r) => /^(dict|peer_hook|first_byte)_/.test(r.scenario)), false);
 assert.deepEqual(report.units, ['stream_sleep']);
-assert.deepEqual(report.rows.find((r) => r.scenario === 'headers'), { scenario: 'headers', base: 36732, head: 29948, change: '-18.47%', noGcBase: 34761, noGcHead: 24691, judgedBase: 34011, judgedHead: 24691, judgedChange: '-27.40%', result: 'ok' });
+assert.deepEqual(report.rows.find((r) => r.scenario === 'headers'), { scenario: 'headers', base: 36662, head: 29931, change: '-18.36%', noGcBase: 34690, noGcHead: 24674, judgedBase: 33940, judgedHead: 24674, judgedChange: '-27.30%', result: 'ok' });
 assert.equal(report.rows.filter((r) => r.head < r.base).length, 15);
-assert.equal(measuredMonth(report, 'en'), 'November 2026');
-assert.equal(measuredMonth(report, 'ja'), '2026年11月');
+assert.equal(measuredMonth(report, 'en'), 'December 2026');
+assert.equal(measuredMonth(report, 'ja'), '2026年12月');
 assert.throws(() => parsePerfReport('# source: https://example.com/\n'), /no "# measured:" line|not a pull request/);
 console.log('test-release-state: the newest pre-release above the newest stable release, and the perf report of the home pages, pass');
