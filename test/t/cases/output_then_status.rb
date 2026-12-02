@@ -108,12 +108,15 @@ t.assert('ngx_mruby - output, then a status', 'Nginx.return Nginx::HTTP_ACCEPTED
   t.assert_equal 'status first', body
 end
 
-t.assert('ngx_mruby - output, then a status', 'a subrequest whose content handler writes output and sets 202 still ends without a response body') do
+t.assert('ngx_mruby - output, then a status', 'a subrequest whose content handler writes output and sets 202 reports that status and an empty body') do
   status, raw = output_status_get('/sub_request_to_accepted')
   line, _fields, body = output_status_parse(raw)
   t.assert_equal 'EOF', status
   t.assert_equal 'HTTP/1.1 200 OK', line
-  t.assert_equal 'status:0 body:', body
+  # Since 2.7.18 (behavior change 3) Nginx::Async::HTTP.last_response reports the
+  # status the subrequest's content handler set (202); the subrequest ends
+  # without a response body, so the body is empty. Before, the status was 0.
+  t.assert_equal 'status:202 body:', body
 end
 
 t.assert('ngx_mruby - output, then a status', 'HEAD of a handler that sets 202 after output gets the header without a body') do

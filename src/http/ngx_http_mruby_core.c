@@ -442,6 +442,19 @@ static mrb_value ngx_mrb_rputs_inner(mrb_state *mrb, mrb_value self, int with_lf
   ngx_http_request_t *r = ngx_mrb_get_request_or_raise(mrb);
   ctx = ngx_mrb_http_get_module_ctx(mrb, r);
 
+  // A rewrite or access handler resumed by a subrequest keeps the request's
+  // phase at this handler when Nginx::Async.sleep suspended it earlier
+  // (async_sleep_pending with async_subrequest_resuming). Writing the response
+  // from here would make nginx run the handler again when the subrequest ends,
+  // and again, without end, because ngx_mrb_finalize_rputs clears the module
+  // context and the subrequest wakes the phase. Refuse to write it; a handler
+  // can rescue this and let a later phase answer (Nginx.return Nginx::DECLINED),
+  // which the 2.x line supports. The 3.0 line writes the response here as well.
+  if (ctx->async_sleep_pending && ctx->async_subrequest_resuming) {
+    mrb_raise(mrb, E_RUNTIME_ERROR,
+              "a response cannot be written after Nginx::Async::HTTP.sub_request that follows Nginx::Async.sleep");
+  }
+
   mrb_get_args(mrb, "o", &argv);
 
   // an argument whose to_s is missing, raises or does not return a String
