@@ -72,6 +72,13 @@ typedef struct ngx_http_mruby_ctx_t {
   // runs; Nginx::Async::HTTP.sub_request raises while it is set, because
   // nothing would finalize the request after the subrequest
   unsigned async_content_waiting : 1;
+  // set while the post handler of a subrequest resumes the handler's fiber,
+  // and cleared when the resume returns; Nginx::Async.sleep and
+  // Nginx::Async::HTTP.sub_request raise while it is set, because nginx
+  // resumes that fiber from inside the finalization of the subrequest, and
+  // another asynchronous operation from there would read freed memory, lose a
+  // reference count or stall the request
+  unsigned async_subrequest_resuming : 1;
   u_char *sub_response_body;
   ngx_uint_t sub_response_status;
   size_t sub_response_body_length;

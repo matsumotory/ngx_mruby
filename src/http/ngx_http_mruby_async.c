@@ -98,6 +98,10 @@ static ngx_http_request_t *ngx_mrb_async_request(mrb_state *mrb, const char *met
 
   r = ngx_mrb_get_request_or_raise(mrb);
   ctx = ngx_mrb_http_get_module_ctx(mrb, r);
+  if (ctx->async_subrequest_resuming) {
+    mrb_raisef(mrb, E_RUNTIME_ERROR, "%s is not available while the response of a subrequest resumes the handler",
+               method);
+  }
   if (!ngx_mrb_handler_can_wait(ctx->handler_kind)) {
     mrb_raisef(mrb, E_RUNTIME_ERROR, "%s is not available in %s", method, ngx_mrb_handler_kind_name(ctx->handler_kind));
   }
@@ -505,7 +509,12 @@ static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, voi
       ctx->sub_response_headers = sr->headers_out;
   }
 
+  // While the fiber resumes here, a Nginx::Async.sleep or
+  // Nginx::Async::HTTP.sub_request from it raises (ngx_mrb_async_request),
+  // because nginx runs this from inside the finalization of the subrequest.
+  ctx->async_subrequest_resuming = 1;
   rc = ngx_mrb_post_fiber(re, ctx);
+  ctx->async_subrequest_resuming = 0;
   if (rc != NGX_DECLINED && rc != NGX_OK) {
     ngx_http_finalize_request(re->r, rc);
     return NGX_DONE;
