@@ -1536,12 +1536,13 @@ Sleeps in non-blocking way.
 It's currently supported in the set, rewrite, access and content handlers.
 In a content handler (`mruby_content_handler*`) nginx waits for the handler since 2.7.3: the code after the sleep runs, and the request gets the response that the handler writes or the status that it returns. Up to 2.7.2 the request ended at the sleep without a response (see "Known limitations" in [the 2.7.1 release notes](../releases/v2.7.1.md#known-limitations)).
 A content handler that runs in the location that `Nginx.redirect` runs from Ruby code still ends the request at the sleep, because the handler that called `Nginx.redirect` goes on after the call and may answer the request itself.
-After the sleep, `Nginx::Async::HTTP.sub_request` raises a `RuntimeError` in a content handler.
-When a rewrite or access handler calls `Nginx::Async::HTTP.sub_request` after a rewrite or access handler of the same request slept, in the handler that slept or in a handler of a later phase, the subrequest starts at once (since 2.7.6). Up to 2.7.5 it started only when the next event of the client connection arrived, for example when the client closed it, and until then the client got no response.
+After `Nginx::Async.sleep`, a `Nginx::Async::HTTP.sub_request` in the same rewrite or access handler can be followed by `Nginx.return Nginx::DECLINED` to let a later phase answer (since 2.7.6), but writing the response with `Nginx.rputs` or `Nginx.echo` after it raises a `RuntimeError` (since 2.7.18); in a content handler the subrequest itself raises (since 2.7.3). See [Nginx::Async::HTTP#sub_request](#nginxasynchttpsub_requestlocation-string_or_hashnil).
+A rewrite or access handler that did not itself sleep is unaffected: when it issues a subrequest after a handler of an earlier phase of the same request slept, the subrequest starts at once (since 2.7.6). Up to 2.7.5 it started only when the next event of the client connection arrived, for example when the client closed it, and until then the client got no response.
 A rewrite or access handler that returns `Nginx::DECLINED` after the sleep lets the request go on to the next phase as without the sleep, and a later mruby handler that sets no status does not answer 500 (since 2.7.5; up to 2.7.4 the request went on with the status 500, see [the 2.7.5 release notes](../releases/v2.7.5.md)).
 In a log handler (`mruby_log_handler`, `mruby_log_handler_code`) and in the
 output filters (`mruby_output_header_filter*`, `mruby_output_body_filter*`),
 nginx cannot resume a handler that waits, so it raises a `RuntimeError` (since 2.7.1; in 2.7.0 a sleep in a log handler could crash the worker, and a sleep in a filter stopped the filter there and sent the response unfiltered).
+From a handler that `Nginx::Async::HTTP.sub_request` has resumed, `Nginx::Async.sleep` raises a `RuntimeError` (since 2.7.18), as a second subrequest does; see [Nginx::Async::HTTP#sub_request](#nginxasynchttpsub_requestlocation-string_or_hashnil).
 If the handler raises an exception after the call returns, the request gets 500 and the output of `Nginx.rputs` is not sent, unless the response was already started, for example by the location that `Nginx.redirect` ran.
 Then the 500 is not sent either.
 This holds since 2.7.1; in 2.7.0 the client got no response, the output of `Nginx.rputs` with status 200, or the status that the handler had set before the exception.
@@ -1559,8 +1560,10 @@ Nginx::Async.sleep 3000    # Sleep 3000 millisec
 Sends a sub request in non-blocking way. The location must be a String; a non-String raises `TypeError`.
 It's currently supported in the `set`, `rewrite` and `access` handlers.
 In a content handler that has waited in `Nginx::Async.sleep`, it raises a `RuntimeError` (since 2.7.3), because nginx would not finish the request after the subrequest.
+In a rewrite or access handler that has waited in `Nginx::Async.sleep`, the subrequest is allowed and the handler can return `Nginx::DECLINED` after it to let a later phase answer (since 2.7.6); writing the response with `Nginx.rputs` or `Nginx.echo` after it instead raises a `RuntimeError` (since 2.7.18), because nginx would otherwise run the handler again when the subrequest ends. The 3.0 line writes the response there.
 Like `Nginx::Async.sleep`, it raises a `RuntimeError` in a log handler and in
 the output filters (since 2.7.1; 2.7.0 started the subrequest there).
+From a handler that `Nginx::Async::HTTP.sub_request` has resumed, a second `Nginx::Async::HTTP.sub_request` or `Nginx::Async.sleep` raises a `RuntimeError` (since 2.7.18), because nginx resumes the handler from inside its finalization of the subrequest; issue one subrequest per handler on the 2.x line, or rescue the error. The 3.0 line runs a sequence of subrequests from one handler. This guard is for a handler resumed by a subrequest, not by a timer: a `Nginx::Async.sleep` after `Nginx::Async.sleep` is unaffected, and a subrequest after `Nginx::Async.sleep` is allowed (writing the response after it is covered above).
 If the handler raises an exception after the call returns, the request gets 500 and the output of `Nginx.rputs` is not sent, unless the response was already started, for example by the location that `Nginx.redirect` ran.
 Then the 500 is not sent either.
 This holds since 2.7.1, as for `Nginx::Async.sleep`.
@@ -1609,6 +1612,7 @@ See [Nginx::Async::HTTP#sub_request](#nginxasynchttpsub_requestlocation-string_o
 ### Nginx::Async::HTTP::Response#status -> integer
 
 Returns the HTTP response status of the last sub request. 
+When the sub request ended before a response header (an upstream that could not be connected to or did not answer within `proxy_read_timeout`, nginx's own `return 404`/`301`/`503`, a handler that raised or returned a status), this is the status nginx finalized it with (200, the finalization status from 100 up, or 500), and the body is empty (since 2.7.18; up to 2.7.17 the status was 0 and, for an upstream whose header nginx could not parse, the body was the unparsed part of that header).
 See [Nginx::Async::HTTP#sub_request](#nginxasynchttpsub_requestlocation-string_or_hashnil) for usage.
 
 # RACK Compatible API
