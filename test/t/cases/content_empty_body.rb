@@ -104,12 +104,15 @@ t.assert('ngx_mruby - content handler without output', 'Nginx.redirect to a loca
   t.assert_equal 'slept', body
 end
 
-t.assert('ngx_mruby - content handler without output', 'a subrequest whose content handler writes nothing still ends without a response body') do
+t.assert('ngx_mruby - content handler without output', 'a subrequest whose content handler writes nothing reports the finalization status and an empty body') do
   status, raw = empty_body_get('/sub_request_to_empty')
   line, _fields, body = empty_body_parse(raw)
   t.assert_equal 'EOF', status
   t.assert_equal 'HTTP/1.1 200 OK', line
-  t.assert_equal 'status:0 body:', body
+  # Since 2.7.18 (behavior change 3) Nginx::Async::HTTP.last_response reports the
+  # status nginx finalizes the subrequest with, 200 for a content handler that
+  # writes nothing and sets no status, with an empty body; before, it was 0.
+  t.assert_equal 'status:200 body:', body
 end
 
 t.report

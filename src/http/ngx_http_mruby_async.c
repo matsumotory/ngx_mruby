@@ -470,13 +470,39 @@ static mrb_value build_response_headers_to_hash(mrb_state *mrb, ngx_http_headers
 }
 
 // response for sub_request
+/*
+ * The status of the response of the subrequest sr, which nginx finalizes with
+ * rc, as lua-nginx-module takes it (ngx_http_lua_post_subrequest): the status
+ * of the subrequest's response header; without one, because the subrequest
+ * ended before it (an upstream that cannot be connected to or does not answer
+ * in time, a "return 404;", a handler that raises), the status in rc: 200 for
+ * NGX_OK, rc for a status from 100 up, and 500 for NGX_ERROR and the other
+ * values below 100.
+ */
+static ngx_uint_t ngx_mrb_async_http_sub_response_status(ngx_http_request_t *sr, ngx_int_t rc)
+{
+  if (sr->headers_out.status != 0) {
+    return sr->headers_out.status;
+  }
+
+  if (rc == NGX_OK) {
+    return NGX_HTTP_OK;
+  }
+
+  if (rc >= NGX_HTTP_CONTINUE) {
+    return (ngx_uint_t)rc;
+  }
+
+  return NGX_HTTP_INTERNAL_SERVER_ERROR;
+}
+
 static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, void *data, ngx_int_t rc)
 {
   ngx_mrb_async_http_ctx_t *actx = data;
   ngx_mrb_reentrant_t *re = actx->re;
   ngx_http_mruby_ctx_t *ctx;
   ngx_buf_t *buffer = NULL;
-  ngx_int_t body_len = 0;
+  size_t body_len = 0;
 
   re->sr = sr;
   re->r = sr->parent;
@@ -492,21 +518,37 @@ static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, voi
 
   ctx->sub_response_more = 0;
 
-  if (sr->upstream) {
-    buffer = &sr->upstream->buffer;
-  } else if(sr->out){
-    buffer = sr->out->buf;
+  // Set the whole response in the parent's module context before its fiber
+  // resumes, so that nothing of the response of an earlier subrequest stays:
+  // the status, the headers the subrequest set (also without a response
+  // header), and the body it has in memory. A subrequest that ended before a
+  // response header has an empty body; what an upstream buffer holds then is
+  // the part of the upstream's header that nginx did not parse, not a body, so
+  // the body is read only for a subrequest that reached a response.
+  ctx->sub_response_status = ngx_mrb_async_http_sub_response_status(sr, rc);
+  ctx->sub_response_headers = sr->headers_out;
+  ctx->sub_response_body = NULL;
+  ctx->sub_response_body_length = 0;
+
+  if (sr->headers_out.status != 0 || rc == NGX_OK) {
+    if (sr->upstream) {
+      buffer = &sr->upstream->buffer;
+    } else if (sr->out) {
+      buffer = sr->out->buf;
+    }
   }
 
-  if(buffer != NULL) {
-      if (buffer->pos != buffer->last) {
-        body_len = buffer->last - buffer->pos;
-      }
-      ctx->sub_response_body = ngx_palloc(re->r->pool, body_len);
+  if (buffer != NULL && buffer->pos != buffer->last) {
+    body_len = buffer->last - buffer->pos;
+    ctx->sub_response_body = ngx_palloc(re->r->pool, body_len);
+    if (ctx->sub_response_body == NULL) {
+      // the parent's handler is resumed with an empty body
+      ngx_log_error(NGX_LOG_ERR, sr->connection->log, 0, "%s ERROR %s:%d: failed to allocate the body of the subrequest",
+                    MODULE_NAME, __func__, __LINE__);
+    } else {
       ngx_memcpy(ctx->sub_response_body, buffer->pos, body_len);
       ctx->sub_response_body_length = body_len;
-      ctx->sub_response_status = sr->headers_out.status;
-      ctx->sub_response_headers = sr->headers_out;
+    }
   }
 
   // While the fiber resumes here, a Nginx::Async.sleep or
