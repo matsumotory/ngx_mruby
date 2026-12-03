@@ -2089,6 +2089,23 @@ constraints, with dates. Proposals are identified separately from adopted
 decisions. Conversation quotations and attribution are not a substitute for
 checking whether a decision fits the evidence and requirements.
 
+- **2026-12-03, `Nginx::Async::HTTP.last_response` on `next`.** `next` gets
+  the change of `last_response` of 2.7.18 (the status nginx finalized a
+  subrequest with, an empty body and the subrequest's own headers for a
+  subrequest that ended before a response header) through the public pull
+  request [#915](https://github.com/matsumotory/ngx_mruby/pull/915), as a
+  behavior change of 3.0.0 in `docs/releases/v3.0.0.md` and `.ja.md`.
+  Scope: `ngx_mrb_async_http_sub_request_done` on `next`; the published
+  advisory
+  [GHSA-hxjh-2qj6-5xc7](https://github.com/matsumotory/ngx_mruby/security/advisories/GHSA-hxjh-2qj6-5xc7)
+  keeps its range, 2.0.0 to 2.7.17. Its text on 3.0.0-alpha was corrected
+  on 2026-12-03: the two sequences of 2.x that end the worker process are
+  not in 3.0.0-alpha, and the behavior of `last_response` is, and is fixed
+  on the 3.0 line as an ordinary change. Rationale: how the behavior works
+  and its fix are public in the 2.7.18 release notes, and the two
+  sequences that were the reason to keep the 2.x fix private are not on
+  `next`. Constraints: the public text of `next` names the behavior and
+  links the 2.7.18 notes and the advisory, and says nothing beyond them.
 - **2026-11-27, nginx-tests runs locally.** The author of a change that
   touches an input of the nginx binary (`test/ci/changes.sh` gives `code`
   `true`), `test.sh` or `test/nginx-tests/` runs `sh
