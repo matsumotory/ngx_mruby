@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-03 (18:30 JST)
+## State as of 2026-12-03 (19:31 JST)
 
 - Heads: `master` is `f7466c1f7`, the merge of
   [#914](https://github.com/matsumotory/ngx_mruby/pull/914) (2026-12-03 03:14 JST),
@@ -83,8 +83,10 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `c6829c803`, the merge of
-  [#918](https://github.com/matsumotory/ngx_mruby/pull/918) (2026-12-03 18:21 JST),
+  all below. `next` is `d16e9e24b`, the merge of
+  [#917](https://github.com/matsumotory/ngx_mruby/pull/917) (2026-12-03 19:30 JST),
+  below; before it, `c6829c803`, the merge of
+  [#918](https://github.com/matsumotory/ngx_mruby/pull/918) (18:21 JST),
   below; before it, `45a931c5f`, the merge of
   [#916](https://github.com/matsumotory/ngx_mruby/pull/916) (17:48 JST),
   below; before it, `630b4d411`, the merge of
@@ -195,7 +197,7 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
-  request is [#917](https://github.com/matsumotory/ngx_mruby/pull/917) (`next`),
+  request is [#919](https://github.com/matsumotory/ngx_mruby/pull/919) (`next`),
   below. `v2.x` mirrors `master`.
   The latest pre-release is 3.0.0-alpha.5: the tag `v3.0.0-alpha.5` is
   on `2829bfdc3`, the merge of the `mruby_upstream_keepalive` fixes from the
@@ -1239,13 +1241,17 @@
   GHSA-qq6c-wv62-6wjh from the entry of the early-response fix in
   `docs/releases/v2.7.17.md` and `.ja.md`, and shortens its Japanese
   heading. It was merged on 2026-12-01 at 14:58 JST as `629a2b57b`.
-- [#917](https://github.com/matsumotory/ngx_mruby/pull/917) (`next`, writes this entry): moves the bundled mruby
+- [#919](https://github.com/matsumotory/ngx_mruby/pull/919) (`next`, writes this entry): the Japanese migration guide says in step 2
+  what the English one says since #917: 4.1.0 differs from 4.1.0-rc2 only in
+  its version string, release date and documentation. It also brings this file
+  to the state after the merge of #917.
+- [#917](https://github.com/matsumotory/ngx_mruby/pull/917) (`next`): moves the bundled mruby
   from 4.1.0-rc2 to 4.1.0, the tag `4.1.0` of mruby (commit `ee059445af5f`,
   2026-12-02): the subtree merge, the Prism sources again (the same ruby/prism
   commit as 4.1.0-rc2), and the release notes, install guide, migration guide
   and plan. mruby changed only `include/mruby/version.h` and its
-  documentation between the two tags. The top of its body says whether it
-  is a draft or ready, and on which commits its checks ran.
+  documentation between the two tags. It was merged on 2026-12-03 at 19:30 JST
+  as `d16e9e24b`.
 - [#918](https://github.com/matsumotory/ngx_mruby/pull/918) (`next`): wrote the
   decision of 2026-12-03 on the order inside step 7 of section 6 of the plan
   and the condition of `v3.0.0-rc.1` for the agent proxy (item 16 of
