@@ -1,13 +1,14 @@
 # Distribution: images on GHCR and a release source tarball
 
-Status: proposed on 2026-12-03 for step 5 of section 6 of
-[the plan](v3-plan.md), distribution (Pillar D). Not implemented, and not
-decided: section 11 separates what is already decided, what this proposal
-proposes, and what the owner decides. Facts cite a file of this repository
-or a source of section 14, read on 2026-12-03. Statements marked
-"unverified" come from reading code and documentation only and are checked
-first by the pull request to `next` that implements this proposal (section
-12).
+Status: the design of step 5 of section 6 of [the plan](v3-plan.md),
+distribution (Pillar D). Its seven decisions were adopted on 2026-12-03
+(decisions 1 to 3) and 2026-12-04 (decisions 4 to 7), as this document
+recommended; section 11 records them and separates the details that the
+implementing pull requests still settle. Not implemented. Facts cite a
+file of this repository or a source of section 14, read on 2026-12-03.
+Statements marked "unverified" come from reading code and documentation
+only and are checked first by the pull request to `next` that implements
+this proposal (section 12).
 
 ## 1. What users get
 
@@ -21,7 +22,7 @@ have no assets, and the Docker image of the separate `docker-ngx_mruby`
 repository is historical (`docs/install/README.md`, "Playing with an
 example Docker image").
 
-With this proposal, a 3.x release (from the first pre-release after the
+With these decisions, a 3.x release (from the first pre-release after the
 implementing pull requests are merged, decision 4 of section 11) gives
 users three more ways:
 
@@ -351,8 +352,9 @@ These checks show that the published module loads and answers in its
 image; they do not test ngx_mruby. The suite tests ngx_mruby, as today, in
 the cells of `test.yml` and locally. So that the suite covers the
 arrangement the images ship, the dynamic cell of the suite loads NDK as a
-dynamic module too (proposed: a change of `test.sh` in the implementing
-pull request; `build.sh`, which users run, keeps NDK static unless that
+dynamic module too (a change of `test.sh` in the implementing pull
+request, among the details of section 11 that are not decided;
+`build.sh`, which users run, keeps NDK static unless that
 pull request writes a release note for the change).
 
 How this follows "CI is limited to what cannot run locally" (AGENTS.md,
@@ -465,98 +467,111 @@ package is public (2.3, decision 7). No job is added to `test.yml` or to
 
 ## 10. 2.x
 
-Proposed: no images and no tarball for 2.x. The 2.x line puts
-compatibility first and takes stability and security fixes (AGENTS.md,
-"Branches and pull requests"); a new way to install is a new feature, which
-goes to `next`. `master` commits no gem lock, so a 2.x build takes the heads
-of the gems' branches, and its provenance would not name the gem commits.
-2.x support ends twelve months after 3.0.0 (decision 11 of the plan). Users
-of 2.x keep building from source.
+Decided on 2026-12-04 (decision 5): no images and no tarball for 2.x. The
+2.x line puts compatibility first and takes stability and security fixes
+(AGENTS.md, "Branches and pull requests"); a new way to install is a new
+feature, which goes to `next`. `master` commits no gem lock, so a 2.x
+build takes the heads of the gems' branches, and its provenance would not
+name the gem commits. 2.x support ends twelve months after 3.0.0 (decision
+11 of the plan). Users of 2.x keep building from source.
 
-## 11. Decided, proposed, and for the owner
+## 11. Decisions
 
 Decided earlier, and followed here: the dynamic module as the default
 artifact and no binary of the static build (decision 4 of the plan); nginx
 1.30 and 1.31 (decision 2 of the plan); OpenSSL 3.5 as the baseline
-(decision 3 of the plan); the
-release procedure with the owner's go-ahead for each release, and tags only
-through `gh release create` (AGENTS.md, "Branches and pull requests").
+(decision 3 of the plan); the release procedure with the owner's go-ahead
+for each release, and tags only through `gh release create` (AGENTS.md,
+"Branches and pull requests").
 
-Proposed by this document, and changed through its review: the artifacts
-and tags of section 4, the build of section 5.1, the workflows of 5.2, the
-checks of section 6, the release steps of section 8, and the pull requests
-of section 12.
+Adopted on 2026-12-03 and 2026-12-04, as this document recommended. Each
+item gives the decision, its reason, its cost and whether it can be undone.
 
-For the owner to decide. Each item gives the recommendation, the reason,
-the cost and whether it can be undone.
-
-1. **The `.so` of each nginx version is delivered in the images, not as
-   release assets.** Recommended: yes. Reason: nineteen nginx versions in
-   six and a half months (2.1), and under Immutable Releases a release
-   cannot take an asset after it is published (2.3). Cost: users who want
-   only the file copy it out of the image. Can be undone: release assets
-   can be added to releases that are not published yet.
-2. **Turn on Immutable Releases for the repository**, before the first
-   release with the tarball. Recommended: yes. Reason: it locks the
-   tarball and the tag that the attestations name, and enforces "never
-   rename a tag" (#527). Cost: none in money; an asset that was forgotten
-   needs a new version. Can be undone for later releases only: releases
-   published while it is on stay immutable, and their tag names cannot be
-   used again. A setting of the repository, which the owner changes.
-3. **When images are rebuilt, without a go-ahead.** Recommended: when the
-   digest of an official base image changes (a new nginx patch, or a
-   rebuild of the base for its packages), checked daily by a workflow on
-   `master` that runs the images workflow on the newest 3.x tag (5.2). A
-   fixed tag is then pushed again with the new digest and its own
-   attestation, as the official image does with its tags; users who need a
-   fixed image pin the digest. These pushes publish images without the
-   owner's go-ahead (section 8). Reason: the images get nginx's security
-   releases and the base's package updates within a day, and the module
-   in them is the one of the release the owner let out. The alternative is
-   to build only on the tag and when the owner asks, which publishes
-   nothing unasked but leaves nginx and the base as they were on the day
-   of the tag. Cost: about 20 runner minutes per nginx patch, up to about
-   40 per base rebuild, free; a pull request to `master` for the rebuild
+1. **2026-12-03: the `.so` of each nginx version is delivered in the
+   images on GHCR, not as release assets.** Reason: nineteen nginx
+   versions in six and a half months (2.1), and under Immutable Releases a
+   release cannot take an asset after it is published (2.3). Cost: users
+   who want only the file copy it out of the image. Can be undone: release
+   assets can be added to releases that are not published yet.
+2. **2026-12-03: Immutable Releases are turned on for the repository
+   before the first 3.x release that carries the tarball.** Reason: it
+   locks the tarball and the tag that the attestations name, and enforces
+   "never rename a tag" (#527). Cost: none in money; an asset that was
+   forgotten needs a new version. Can be undone for later releases only:
+   releases published while it is on stay immutable, and their tag names
+   cannot be used again. A setting of the repository, which the owner
+   changes.
+3. **2026-12-03: when the digest of an official base image changes, the
+   images of the newest 3.x tag are rebuilt and published without the
+   owner's go-ahead.** A daily workflow on `master` compares the digests
+   (a new nginx patch, or a rebuild of the base for its packages) and runs
+   the images workflow on the newest 3.x tag (5.2). A fixed tag is then
+   pushed again with the new digest and its own attestation, as the
+   official image does with its tags; users who need a fixed image pin the
+   digest. Releases and tags are still published after the owner's
+   go-ahead (section 8). Reason: the images get nginx's security releases
+   and the base's package updates within a day, and the module in them is
+   the one of the release that the owner let out. Not chosen: building
+   only on the tag and when the owner asks, which publishes nothing
+   unasked but leaves nginx and the base as they were on the day of the
+   tag. Cost: about 20 runner minutes per nginx patch, up to about 40 per
+   base rebuild, free; a pull request to `master` for the rebuild
    workflow. Can be undone: the schedule is removed or turned off; images
    already pushed stay.
-4. **From which release images are published.** Recommended: from the first
+4. **2026-12-04: images are built and published from the first 3.x
    pre-release after the implementing pull requests are merged, with fixed
-   tags only, and the moving tags from 3.0.0. Reason: the Getting Started
-   of the site (Pillar F, `site.md`) can then run v3 without compiling, and
-   pre-release users report problems before 3.0.0. Cost: about 45 runner
-   minutes per pre-release, free. Can be undone in part: the publishing
-   stops with a change of the workflow, but a version of a public package
-   can be deleted only while it has no more than 5,000 downloads, and is
-   restored within 30 days at most (2.3).
-5. **2.x.** Recommended: no images and no tarball (section 10). Reason: a
-   new way to install is a feature, which the 2.x policy sends to `next`,
-   and 2.x has no gem lock for the provenance to name. Cost: none. Can be
-   undone: the workflows could later take `v2.*` tags.
-6. **A source tarball with the gems and hiredis inside, on each
-   release.** Recommended: yes, in the same pull request. Reason: it is
-   the input that the provenance names and that the images are built from
-   (5.1); it builds without network, which a package build needs (Debian
-   Policy); it keeps the sources of a release when a gem's repository or
-   commit goes away; and it holds the hiredis that the build otherwise
-   clones by its tag, outside the lock (2.4). The lock already pins every
-   gem by commit, so a moved tag of a gem does not change a build today.
-   Cost: about 5 runner minutes per release, and three steps before
-   publishing (section 8). Can be undone: later releases can leave it out;
-   releases published with it keep it.
-7. **Make the GHCR package public**, once, after the first images passed
-   the check of section 6 (step 6 of section 8). Recommended: yes. Reason:
-   a package first published under a personal account is private and does
-   not take the visibility of the repository, so without this nobody else
-   can pull the images, and GHCR is free only for public packages (2.3).
-   Cost: none in money. Cannot be undone: "Once you make a package public,
-   you cannot make it private again", and a version with more than 5,000
-   downloads cannot be deleted. A setting of the package ("Package
-   settings", "Danger Zone", "Change visibility"), which the owner
-   changes.
+   tags only; the tags that move (`mainline`, `stable`, `latest` and their
+   `-alpine` forms) start with 3.0.0.** Whether to build images at all was
+   weighed against the work of keeping them up (the workflows, the daily
+   rebuilds, the checks of each release). Reason: most problems that users
+   report are build failures (2.5 of the plan), and images remove the
+   build for users of the official nginx image; the Getting Started of the
+   site (Pillar F, `site.md`) can then run v3 without compiling, and
+   pre-release users report problems before 3.0.0. Not chosen: publishing
+   no image and documenting a Dockerfile that users build themselves,
+   which costs less to keep up but leaves every user with the build. Cost:
+   about 45 runner minutes per pre-release, free. Can be undone in part:
+   the publishing stops with a change of the workflow, but a version of a
+   public package can be deleted only while it has no more than 5,000
+   downloads, and is restored within 30 days at most (2.3).
+5. **2026-12-04: no images and no tarball for 2.x** (section 10). Reason:
+   a new way to install is a feature, which the 2.x policy sends to
+   `next`, and 2.x has no gem lock for the provenance to name. Cost: none.
+   Can be undone: the workflows could later take `v2.*` tags.
+6. **2026-12-04: each 3.x release carries a source tarball with the
+   third-party mrbgems and hiredis inside.** Reason: it is the input that
+   the provenance names and that the images are built from (5.1); it
+   builds without network, which a package build needs (Debian Policy); it
+   keeps the sources of a release when a gem's repository or commit goes
+   away; and it holds the hiredis that the build otherwise clones by its
+   tag, outside the lock (2.4). The lock already pins every gem by commit,
+   so a moved tag of a gem does not change a build today. Cost: about 5
+   runner minutes per release, and three steps before publishing (section
+   8). Can be undone: later releases can leave it out; releases published
+   with it keep it.
+7. **2026-12-04: the GHCR package is made public once, after the first
+   push and right before the first images are announced** (after they
+   passed the check of section 6; step 6 of section 8). Reason: a package
+   first published under a personal account is private and does not take
+   the visibility of the repository, so otherwise nobody else can pull the
+   images, and GHCR is free only for public packages (2.3). Cost: none in
+   money. Cannot be undone: "Once you make a package public, you cannot
+   make it private again", and a version with more than 5,000 downloads
+   cannot be deleted. A setting of the package ("Package settings",
+   "Danger Zone", "Change visibility"), which the owner changes.
+
+Not decided, and settled by the implementing pull requests within these
+decisions: the names and the layout of the files (the Dockerfile, the
+scripts, the workflows), the details of the build of section 5.1 and of
+the check of section 6, the change of `test.sh` that loads NDK as a
+dynamic module in the suite, how the SBOM covers what is linked
+statically (5.2), and the wording of the release steps of section 8 in
+`docs/releases/README.md`. If the unverified point of 2.4 fails, the
+owner decides among the alternatives of section 12.
 
 ## 12. The pull requests that implement it
 
-Two pull requests after the owner's decisions, since a workflow with a
+Two pull requests carry out the decisions, since a workflow with a
 `schedule` has to be on `master` (2.3):
 
 - **To `next`: the images and the tarball.** The Dockerfile, the check
