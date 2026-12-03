@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-03 (19:31 JST)
+## State as of 2026-12-03 (20:07 JST)
 
 - Heads: `master` is `f7466c1f7`, the merge of
   [#914](https://github.com/matsumotory/ngx_mruby/pull/914) (2026-12-03 03:14 JST),
@@ -83,8 +83,10 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `d16e9e24b`, the merge of
-  [#917](https://github.com/matsumotory/ngx_mruby/pull/917) (2026-12-03 19:30 JST),
+  all below. `next` is `090f45dd7`, the merge of
+  [#919](https://github.com/matsumotory/ngx_mruby/pull/919) (2026-12-03 19:53 JST),
+  below; before it, `d16e9e24b`, the merge of
+  [#917](https://github.com/matsumotory/ngx_mruby/pull/917) (19:30 JST),
   below; before it, `c6829c803`, the merge of
   [#918](https://github.com/matsumotory/ngx_mruby/pull/918) (18:21 JST),
   below; before it, `45a931c5f`, the merge of
@@ -197,7 +199,7 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
-  request is [#919](https://github.com/matsumotory/ngx_mruby/pull/919) (`next`),
+  request is [#920](https://github.com/matsumotory/ngx_mruby/pull/920) (`next`),
   below. `v2.x` mirrors `master`.
   The latest pre-release is 3.0.0-alpha.5: the tag `v3.0.0-alpha.5` is
   on `2829bfdc3`, the merge of the `mruby_upstream_keepalive` fixes from the
@@ -1241,10 +1243,18 @@
   GHSA-qq6c-wv62-6wjh from the entry of the early-response fix in
   `docs/releases/v2.7.17.md` and `.ja.md`, and shortens its Japanese
   heading. It was merged on 2026-12-01 at 14:58 JST as `629a2b57b`.
-- [#919](https://github.com/matsumotory/ngx_mruby/pull/919) (`next`, writes this entry): the Japanese migration guide says in step 2
+- [#920](https://github.com/matsumotory/ngx_mruby/pull/920) (`next`, writes this entry): adds
+  [the proposal for the distribution](proposals/distribution.md), the design of
+  step 5 of section 6 of the plan (Pillar D): images on GHCR built on the
+  official nginx images, which carry the modules for their nginx version, a
+  source tarball on each 3.x release, attestations and Immutable Releases. Its
+  section 11 lists the decisions for the owner. It also brings this file to the
+  state after the merge of #919.
+- [#919](https://github.com/matsumotory/ngx_mruby/pull/919) (`next`): the Japanese migration guide says in step 2
   what the English one says since #917: 4.1.0 differs from 4.1.0-rc2 only in
-  its version string, release date and documentation. It also brings this file
-  to the state after the merge of #917.
+  its version string, release date and documentation. It also brought this file
+  to the state after the merge of #917. It was merged on 2026-12-03 at 19:53 JST
+  as `090f45dd7`.
 - [#917](https://github.com/matsumotory/ngx_mruby/pull/917) (`next`): moves the bundled mruby
   from 4.1.0-rc2 to 4.1.0, the tag `4.1.0` of mruby (commit `ee059445af5f`,
   2026-12-02): the subtree merge, the Prism sources again (the same ruby/prism
@@ -2451,7 +2461,7 @@ Taken up and still open: none.
 | The ASan cell with `-DNGX_DEBUG_PALLOC -DNGX_DEBUG_MALLOC` (3.7 of the plan), so that ASan sees an access that runs from one pool allocation into the next | `next`, then `master` | Done in [#890](https://github.com/matsumotory/ngx_mruby/pull/890) (`next`) and [#892](https://github.com/matsumotory/ngx_mruby/pull/892) (`master`) |
 | A test build with `ngx_otel_module` (nginx/nginx-otel, built with CMake against the nginx source of `test.sh`) and an OTLP receiver for the case of the observability sample of 3.2 of the site proposal | `next` | The harness rewrite (the row above), of which this waits for what is left: the requests from CRuby ([#870](https://github.com/matsumotory/ngx_mruby/pull/870)) and the HTTP/2 and HTTP/3 clients. [#706](https://github.com/matsumotory/ngx_mruby/pull/706) added `master_process on`, several workers and reloads |
 | Step 7 of section 6 of the plan, the agent proxy, parts (a) to (e); (a), the shared dictionary, is done in [#898](https://github.com/matsumotory/ngx_mruby/pull/898), (c), the upstream peer hook and the first-byte deadline, is done in [#899](https://github.com/matsumotory/ngx_mruby/pull/899), and (b), (d) and (e) do not exist on `next` | `next` | Order decided on 2026-12-03 (see "Decisions"): (b), the SSE event filter and the JSON body read, is next and waits for nothing, since step 4 is done in `v3.0.0-alpha.1`. (e), the reference proxy and its how-to, is built on (a), (b) and (c). `v3.0.0-rc.1` waits for (a), (b), (c) and the reference proxy. (d) waits for the evaluation of the socket API design (the Pillar C row of the plan) and holds back neither rc.1 nor v3.0.0; until then the reference proxy keeps its budgets in the shared dictionary of one host. The `serves:` notes on the rows of the plan name the uses of [the ledger](proposals/edge-control.md#use-cases-and-the-features-they-need) that each part serves |
-| Step 5 of section 6 of the plan, distribution (Pillar D): the `.so` per nginx version, OCI images and releases with attestations; the Pillar D candidates are not built on `next` yet | `next` | Nothing. The next work is a design (a proposal in `docs/proposals/`) that decides which of the Pillar D candidates to build first and how. By the priority of section 6, step 7 does not delay steps 4, 5 and 6 |
+| Step 5 of section 6 of the plan, distribution (Pillar D): the `.so` per nginx version, OCI images and releases with attestations; the Pillar D candidates are not built on `next` yet | `next` | The review of [the proposal for the distribution](proposals/distribution.md) ([#920](https://github.com/matsumotory/ngx_mruby/pull/920)) and the owner's decisions in its section 11. Then one pull request implements it (its section 12). By the priority of section 6, step 7 does not delay steps 4, 5 and 6 |
 | The AI uses of v3 beyond the agent proxy: the next work comes from [the ledger of the uses](proposals/edge-control.md#use-cases-and-the-features-they-need), first its rows at `designing` ([MCP tool authorization](proposals/edge-control.md#mcp-tool-authorization), whose first recipe uses two tenants and read and write mock tools, [MCP tool profiles](proposals/edge-control.md#mcp-tool-profiles), [MCP progressive retrieval](proposals/edge-control.md#mcp-progressive-retrieval), and [Model API fallback](proposals/edge-control.md#llm-api-fallback), whose test is in section 8 of the plan), then its rows at `direction`. This row copies the ledger; when they disagree, the ledger holds | `next` | What is left of step 4 of the plan (the row of step 4 above); the fallback also waits for step 7 of the plan (the row above). No API for these uses is designed yet |
 | `examples/check_example.py` on Docker Desktop for Mac: right after the `sed` of the step "Change the route without changing the request" edits `route.rb` in the bind mount, the request can still get the old route, which a second later is the new one (23 of 50 and 26 of 30 requests with the example of `next` at `d51072294`; the steps pass in a Linux container on a checkout in a Docker volume, and in CI). So the local run that AGENTS.md asks for stops at that step in part of the runs, and a reader who pastes the block sees the old route once. To do: make the steps and the check hold there too, for example by a wait before the request, and say in the README that an edit can take a second to reach the container on macOS | `next` | Ready to start; found in [#889](https://github.com/matsumotory/ngx_mruby/pull/889) |
 | Remove `example/` (`README.md`, `nginx.conf`, `proxy.rb`, `set.rb`, `set2.rb`, `unified_hello.rb`): no CI job starts it, no page links it, and its `/proxy` location picks among `test1.example.com` to `test3.example.com`, which are unreachable; `examples/start/` is checked by `examples.yml` | `next` | Done in [#791](https://github.com/matsumotory/ngx_mruby/pull/791): the directory and the sentence about `example/nginx.conf` in `docs/proposals/site.md` are removed; no other reference existed, and no release note is needed because no configuration, script or build reads the directory |
