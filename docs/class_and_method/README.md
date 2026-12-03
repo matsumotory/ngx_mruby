@@ -2050,6 +2050,7 @@ See [Nginx::Async::HTTP#sub_request](#nginxasynchttpsub_requestlocation-string_o
 ### Nginx::Async::HTTP::Response#status -> integer
 
 Returns the HTTP response status of the last sub request. 
+When the sub request ended before a response header (an upstream that could not be connected to or did not answer within `proxy_read_timeout`, nginx's own `return 404`/`301`/`503`, a handler that raised or returned a status), this is the status nginx finalized it with (200, the finalization status from 100 up, or 500), and the body is empty (since 3.0.0 and 2.7.18; before, the status was 0).
 See [Nginx::Async::HTTP#sub_request](#nginxasynchttpsub_requestlocation-string_or_hashnil) for usage.
 
 # RACK Compatible API
