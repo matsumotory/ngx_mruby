@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-03 (16:13 JST)
+## State as of 2026-12-03 (17:27 JST)
 
 - Heads: `master` is `f7466c1f7`, the merge of
   [#914](https://github.com/matsumotory/ngx_mruby/pull/914) (2026-12-03 03:14 JST),
@@ -25,7 +25,7 @@
   below; before it, `6d7fb83bf`, the merge of
   [#892](https://github.com/matsumotory/ngx_mruby/pull/892) (18:29 JST),
   below; before it, `c4b625593`, the merge of
-  [#891](https://github.com/matsumotory/ngx_mruby/pull/891) (17:40 JST),
+  [#891](https://github.com/matsumotory/ngx_mruby/pull/891) (17:27 JST),
   below; before it, `2ff1ea053`, the merge of
   [#887](https://github.com/matsumotory/ngx_mruby/pull/887) (2026-11-28 18:20 JST),
   below; before it, `a09385e24`, the merge of
@@ -83,7 +83,9 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `435179bd5`, the merge of
+  all below. `next` is `630b4d411`, the merge of
+  [#915](https://github.com/matsumotory/ngx_mruby/pull/915) (2026-12-03 17:22 JST),
+  below; before it, `435179bd5`, the merge of
   [#913](https://github.com/matsumotory/ngx_mruby/pull/913) (2026-12-01 17:53 JST),
   below; before it, `40296f08c`, the merge of
   [#911](https://github.com/matsumotory/ngx_mruby/pull/911) (17:06 JST),
@@ -120,7 +122,7 @@
   below; before it, `d51072294`, the merge of
   [#888](https://github.com/matsumotory/ngx_mruby/pull/888) (2026-11-28 19:08 JST),
   below; before it, `0aadf3f40`, the merge of
-  [#886](https://github.com/matsumotory/ngx_mruby/pull/886) (17:40 JST),
+  [#886](https://github.com/matsumotory/ngx_mruby/pull/886) (17:27 JST),
   below; before it, `b50be3fb8`, the merge of
   [#885](https://github.com/matsumotory/ngx_mruby/pull/885) (17:28 JST),
   below; before it, `e098a48e0`, the merge of
@@ -188,9 +190,8 @@
   [#832](https://github.com/matsumotory/ngx_mruby/pull/832) (21:28 JST),
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
-  which brought `master` at `2c7e833a0` into `next`. The open pull
-  request is [#915](https://github.com/matsumotory/ngx_mruby/pull/915) (`next`),
-  below. `v2.x` mirrors `master`.
+  which brought `master` at `2c7e833a0` into `next`. No pull request is open.
+  `v2.x` mirrors `master`.
   The latest pre-release is 3.0.0-alpha.5: the tag `v3.0.0-alpha.5` is
   on `2829bfdc3`, the merge of the `mruby_upstream_keepalive` fixes from the
   advisory's private fork, and
@@ -1233,14 +1234,15 @@
   GHSA-qq6c-wv62-6wjh from the entry of the early-response fix in
   `docs/releases/v2.7.17.md` and `.ja.md`, and shortens its Japanese
   heading. It was merged on 2026-12-01 at 14:58 JST as `629a2b57b`.
-- [#915](https://github.com/matsumotory/ngx_mruby/pull/915) (`next`, writes this entry): merges `master`
+- [#915](https://github.com/matsumotory/ngx_mruby/pull/915) (`next`): merges `master`
   at `f7466c1f7` (2.7.18 and #914) into `next`, and sets the response of
   `Nginx::Async::HTTP.last_response` on every subrequest of `next`, as
   2.7.18 does (the entry under "Behavior changes" of
   `docs/releases/v3.0.0.md` and `.ja.md`). The two `RuntimeError`s of 2.7.18
   for an asynchronous operation after a subrequest resumed a handler stay on
   2.x: `next` runs those sequences, and `test/t/cases/async_nested_reentry.rb`
-  and `async_sleep_subrequest.rb` check that on `next`.
+  and `async_sleep_subrequest.rb` check that on `next`. It was merged on
+  2026-12-03 at 17:22 JST as `630b4d411`.
 - [#914](https://github.com/matsumotory/ngx_mruby/pull/914) (`master`): links
   GHSA-hxjh-2qj6-5xc7 from the three entries of `docs/releases/v2.7.18.md`
   and `.ja.md`. It was merged on 2026-12-03 at 03:14 JST as `f7466c1f7`.
