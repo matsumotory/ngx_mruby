@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-03 (17:27 JST)
+## State as of 2026-12-03 (17:48 JST)
 
 - Heads: `master` is `f7466c1f7`, the merge of
   [#914](https://github.com/matsumotory/ngx_mruby/pull/914) (2026-12-03 03:14 JST),
@@ -83,8 +83,10 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `630b4d411`, the merge of
-  [#915](https://github.com/matsumotory/ngx_mruby/pull/915) (2026-12-03 17:22 JST),
+  all below. `next` is `45a931c5f`, the merge of
+  [#916](https://github.com/matsumotory/ngx_mruby/pull/916) (2026-12-03 17:48 JST),
+  below; before it, `630b4d411`, the merge of
+  [#915](https://github.com/matsumotory/ngx_mruby/pull/915) (17:22 JST),
   below; before it, `435179bd5`, the merge of
   [#913](https://github.com/matsumotory/ngx_mruby/pull/913) (2026-12-01 17:53 JST),
   below; before it, `40296f08c`, the merge of
@@ -191,7 +193,8 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
-  request is [#918](https://github.com/matsumotory/ngx_mruby/pull/918) (`next`),
+  requests are [#918](https://github.com/matsumotory/ngx_mruby/pull/918) (`next`)
+  and [#917](https://github.com/matsumotory/ngx_mruby/pull/917) (`next`),
   below. `v2.x` mirrors `master`.
   The latest pre-release is 3.0.0-alpha.5: the tag `v3.0.0-alpha.5` is
   on `2829bfdc3`, the merge of the `mruby_upstream_keepalive` fixes from the
@@ -1240,6 +1243,8 @@
   and the condition of `v3.0.0-rc.1` for the agent proxy (item 16 of
   section 7 of `docs/proposals/v3-plan.md`, the row of "Decisions" below),
   and the Queue rows of step 7 and of step 5.
+- [#917](https://github.com/matsumotory/ngx_mruby/pull/917) (`next`, a draft): updates the
+  bundled mruby to 4.1.0. It writes its own row of this file.
 - [#916](https://github.com/matsumotory/ngx_mruby/pull/916) (`next`): brings this file to the
   state after the merge of #915: the time of the state, the head of `next`,
   the open pull request and the entry of #915. It was merged on 2026-12-03
