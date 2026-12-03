@@ -3000,7 +3000,8 @@ prints. On `next`, `ci-ok` needs the job; see "In CI" below.
 
 These differences of the bundled mruby are accepted, so a later comparison
 measures against them; the base of a pull request is `next` with mruby
-4.1.0-rc2 since #678.
+4.1 since #678 (4.1.0-rc2, and 4.1.0 since #917, which changes only the
+version string and the release date).
 
 - mruby 4.1.0-rc2 against 4.0.0, both with the GC root holder of #682
   ([the comparison on #678](https://github.com/matsumotory/ngx_mruby/pull/678)):
