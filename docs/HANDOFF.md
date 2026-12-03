@@ -191,7 +191,7 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
-  request is [#PRNUM](https://github.com/matsumotory/ngx_mruby/pull/PRNUM) (`next`),
+  request is [#918](https://github.com/matsumotory/ngx_mruby/pull/918) (`next`),
   below. `v2.x` mirrors `master`.
   The latest pre-release is 3.0.0-alpha.5: the tag `v3.0.0-alpha.5` is
   on `2829bfdc3`, the merge of the `mruby_upstream_keepalive` fixes from the
@@ -1235,7 +1235,7 @@
   GHSA-qq6c-wv62-6wjh from the entry of the early-response fix in
   `docs/releases/v2.7.17.md` and `.ja.md`, and shortens its Japanese
   heading. It was merged on 2026-12-01 at 14:58 JST as `629a2b57b`.
-- [#PRNUM](https://github.com/matsumotory/ngx_mruby/pull/PRNUM) (`next`, writes this entry): writes the
+- [#918](https://github.com/matsumotory/ngx_mruby/pull/918) (`next`, writes this entry): writes the
   decision of 2026-12-03 on the order inside step 7 of section 6 of the plan
   and the condition of `v3.0.0-rc.1` for the agent proxy (item 16 of
   section 7 of `docs/proposals/v3-plan.md`, the row of "Decisions" below),
