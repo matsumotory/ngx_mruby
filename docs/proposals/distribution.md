@@ -127,7 +127,13 @@ builds.
   header of `nginx-tests-nightly.yml` on `master`). `workflow_dispatch`
   runs a workflow on a branch or a tag, not on a commit, and a dispatch
   made with `GITHUB_TOKEN` starts a run, which other events made with that
-  token do not.
+  token do not. A dispatch "will only trigger a workflow run if the
+  workflow file exists on the default branch", and "Once a workflow has
+  run at least once, you can dispatch it against any branch or tag". So a
+  workflow that exists only on `next` can be dispatched only after another
+  trigger has run it once: `nginx-tests.yml` is not on `master`, and its
+  nightly dispatch on `next` works because its first runs were
+  `pull_request` runs (the earliest, run 42604459453, on 2026-11-09).
 - The permission `artifact-metadata: write`, with `push-to-registry: true`,
   lets the action create storage records on an organization's linked
   artifacts page. This repository belongs to a personal account, so the
@@ -268,8 +274,8 @@ flags for ngx_mruby and mruby, and the flags of the official binary
 
 | Workflow | Branch | Runs on | Does |
 |---|---|---|---|
-| Source tarball | `next` (the base branch of 3.x releases; `master` after v3 is promoted) | `workflow_dispatch` with the input `release`, which the session starts after it created the draft release | stops unless the commit it runs on (`github.sha`) is the draft's target commit; makes the tarball from that commit with the gems at the commits of `build_config.rb.lock` and hiredis at its tag, each with its license file and a manifest of what is bundled (repository, commit, license); builds it once without network in a container; attests it; uploads it to the draft |
-| Images | `next`, and so in every 3.x tag | the push of a `v3.*` tag; `workflow_dispatch` on a tag (the rebuilds below), with inputs for the cells to build and for building without pushing | builds the cells (2 nginx versions × 2 libcs × 2 architectures), runs the check of section 6 on each, pushes each image by digest, attests provenance and SBOM, then writes the manifest lists and the tags |
+| Source tarball | `next` (the base branch of 3.x releases; `master` after v3 is promoted) | `workflow_dispatch` with the input `release`, which the session starts after it created the draft release; `pull_request` to `next` that changes the files of the build (below) | on a dispatch, stops unless the commit it runs on (`github.sha`) is the draft's target commit; makes the tarball from that commit with the gems at the commits of `build_config.rb.lock` and hiredis at its tag, each with its license file and a manifest of what is bundled (repository, commit, license); builds it once without network in a container; attests it; uploads it to the draft. On a pull request, or on a dispatch without `release`, it makes and builds the tarball from the commit it runs on and stops there: no attestation, no upload |
+| Images | `next`, and so in every 3.x tag | the push of a `v3.*` tag; `workflow_dispatch` on a tag (the rebuilds below), with inputs for the cells to build and for building without pushing; `pull_request` to `next` that changes the files of the build (below), which builds and checks without pushing | builds the cells (2 nginx versions × 2 libcs × 2 architectures), runs the check of section 6 on each, pushes each image by digest, attests provenance and SBOM, then writes the manifest lists and the tags |
 | Image rebuilds | `master` | a daily `schedule` | compares the digests of `nginx:mainline`, `nginx:stable` and their `-alpine` images with the label `org.opencontainers.image.base.digest` of the newest images of ngx_mruby, and for the cells whose base changed (a new nginx patch, or a rebuild of the official image for its base) runs `gh workflow run <images workflow> --ref <the newest 3.x tag>` with those cells; builds nothing when nothing changed (decision 3) |
 
 The provenance names the commit that a run checked out and the ref it ran
@@ -308,10 +314,28 @@ the other workflows; `contents: read` at the top and the write permissions
 only on the jobs that publish (`packages: write`, `id-token: write`,
 `attestations: write`; `contents: write` only for the upload to the draft;
 not `artifact-metadata: write`, see 2.3);
-`GITHUB_TOKEN` only, no other secret; no `pull_request` or
-`pull_request_target` trigger. They do not run on pull requests: their
-author builds locally (section 6), and "Run workflow" on the branch without
-pushing builds the cells that the machine does not have.
+`GITHUB_TOKEN` only, no other secret; no `pull_request_target`.
+
+How each workflow gets its first run. Both workflows on `next` exist only
+there, so a dispatch reaches them only after another trigger ran them once
+(2.3). Each therefore also runs on `pull_request` to `next`, only when the
+pull request changes the files of the build: the Dockerfile, the check
+script, the tarball script and the two workflow files. A draft skips the
+jobs, as the other workflows do, so the run that counts starts when the
+pull request is marked ready. These runs build and check without
+publishing: no write permission, no push, no attestation, no upload. The
+implementing pull request to `next` makes the first run of both, which is
+why a dispatch of the tarball workflow at the first release and the
+rebuilds from `master` are accepted; the images workflow also runs on the
+push of each tag before any rebuild. The same runs build the cells that
+the author's machine does not have, which "Branches and pull requests" in
+AGENTS.md keeps for CI, and they cost the minutes of section 9 only for
+pull requests that change those files. The rebuild workflow is on
+`master`, the default branch, and needs no such run. The other way,
+files of the same names on `master` so that the dispatch finds them, was
+not chosen: `master` would carry two workflow files of 3.x that do
+nothing there, which a reader of 2.x would have to tell apart from the
+working ones.
 
 ## 6. Checks
 
@@ -339,7 +363,9 @@ build has to run on GitHub's runner; the one check per cell is what makes
 a broken build fail before it is published. Locally, the author of a change
 to the Dockerfile or the workflows builds the cells that the machine runs
 (on Apple silicon, the arm64 images of both libcs natively; amd64 in a
-container under emulation), runs the same check script, and runs zizmor.
+container under emulation), runs the same check script, and runs zizmor,
+before the pull request is marked ready; the `pull_request` run of 5.2
+then builds every cell on the runners.
 
 ## 7. Provenance, SBOM and Immutable Releases
 
@@ -428,6 +454,7 @@ pull request measures them.
 | A new nginx patch of one line | 4 | about 20 | the next daily run, plus about 10 minutes |
 | A rebuild of an official base image | the cells of that base | up to about 40 | the same |
 | A day without changes | 1 job of the rebuild workflow on `master` that compares digests | about 1 | — |
+| A ready pull request that changes the files of the build | 8 image cells and 1 tarball build, nothing pushed | about 45 | — |
 
 With about three nginx versions a month (2.1), the nginx patches alone come
 to about 60 runner minutes a month; the rebuilds of the official base images
@@ -544,7 +571,12 @@ Two pull requests after the owner's decisions, since a workflow with a
   and this file moved to `docs/proposals/archive/`. It first checks the
   unverified point of 2.4 (ngx_mruby with NDK as a module, in both official
   images); if that fails, it stops and the owner gets the alternatives (NDK
-  linked into the module, or the `mruby_set` path without NDK).
+  linked into the module, or the `mruby_set` path without NDK). Its run
+  when it is marked ready is the first run of the tarball workflow and of
+  the images workflow (5.2), so that a dispatch reaches them later. Before
+  the first release, the session dispatches the tarball workflow once on
+  `next` without `release`, to see that the dispatch is accepted before a
+  draft waits for it.
 - **To `master`: the rebuild workflow** of 5.2 (decision 3), with its
   part of the release procedure in `docs/releases/README.md` of `master`.
   It dispatches only to a 3.x tag that has the images workflow, so it does
@@ -611,6 +643,8 @@ Read on 2026-12-03.
   https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility,
   https://docs.github.com/en/packages/learn-github-packages/deleting-and-restoring-a-package
 - This repository: `gh api repos/matsumotory/ngx_mruby` (the default
-  branch), `.github/workflows/nginx-tests-nightly.yml` on `master`, and the
-  log of the job `build (1.30.6, TRUE)` of run
+  branch), `.github/workflows/nginx-tests-nightly.yml` on `master`, the
+  runs of `nginx-tests.yml` (`gh run list --workflow nginx-tests.yml`; the
+  earliest is https://github.com/matsumotory/ngx_mruby/actions/runs/42604459453),
+  and the log of the job `build (1.30.6, TRUE)` of run
   https://github.com/matsumotory/ngx_mruby/actions/runs/47083368245
