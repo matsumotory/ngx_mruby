@@ -25,7 +25,7 @@
   below; before it, `6d7fb83bf`, the merge of
   [#892](https://github.com/matsumotory/ngx_mruby/pull/892) (18:29 JST),
   below; before it, `c4b625593`, the merge of
-  [#891](https://github.com/matsumotory/ngx_mruby/pull/891) (17:27 JST),
+  [#891](https://github.com/matsumotory/ngx_mruby/pull/891) (17:40 JST),
   below; before it, `2ff1ea053`, the merge of
   [#887](https://github.com/matsumotory/ngx_mruby/pull/887) (2026-11-28 18:20 JST),
   below; before it, `a09385e24`, the merge of
@@ -122,7 +122,7 @@
   below; before it, `d51072294`, the merge of
   [#888](https://github.com/matsumotory/ngx_mruby/pull/888) (2026-11-28 19:08 JST),
   below; before it, `0aadf3f40`, the merge of
-  [#886](https://github.com/matsumotory/ngx_mruby/pull/886) (17:27 JST),
+  [#886](https://github.com/matsumotory/ngx_mruby/pull/886) (17:40 JST),
   below; before it, `b50be3fb8`, the merge of
   [#885](https://github.com/matsumotory/ngx_mruby/pull/885) (17:28 JST),
   below; before it, `e098a48e0`, the merge of
@@ -190,8 +190,9 @@
   [#832](https://github.com/matsumotory/ngx_mruby/pull/832) (21:28 JST),
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
-  which brought `master` at `2c7e833a0` into `next`. No pull request is open.
-  `v2.x` mirrors `master`.
+  which brought `master` at `2c7e833a0` into `next`. The open pull
+  request is [#916](https://github.com/matsumotory/ngx_mruby/pull/916) (`next`),
+  below. `v2.x` mirrors `master`.
   The latest pre-release is 3.0.0-alpha.5: the tag `v3.0.0-alpha.5` is
   on `2829bfdc3`, the merge of the `mruby_upstream_keepalive` fixes from the
   advisory's private fork, and
@@ -1234,6 +1235,9 @@
   GHSA-qq6c-wv62-6wjh from the entry of the early-response fix in
   `docs/releases/v2.7.17.md` and `.ja.md`, and shortens its Japanese
   heading. It was merged on 2026-12-01 at 14:58 JST as `629a2b57b`.
+- [#916](https://github.com/matsumotory/ngx_mruby/pull/916) (`next`, writes this entry): brings this file to the
+  state after the merge of #915: the time of the state, the head of `next`,
+  the open pull request and the entry of #915.
 - [#915](https://github.com/matsumotory/ngx_mruby/pull/915) (`next`): merges `master`
   at `f7466c1f7` (2.7.18 and #914) into `next`, and sets the response of
   `Nginx::Async::HTTP.last_response` on every subrequest of `next`, as
