@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-03 (17:27 JST)
+## State as of 2026-12-03 (18:00 JST)
 
 - Heads: `master` is `f7466c1f7`, the merge of
   [#914](https://github.com/matsumotory/ngx_mruby/pull/914) (2026-12-03 03:14 JST),
@@ -83,8 +83,10 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `630b4d411`, the merge of
-  [#915](https://github.com/matsumotory/ngx_mruby/pull/915) (2026-12-03 17:22 JST),
+  all below. `next` is `45a931c5f`, the merge of
+  [#916](https://github.com/matsumotory/ngx_mruby/pull/916) (2026-12-03 17:48 JST),
+  below; before it, `630b4d411`, the merge of
+  [#915](https://github.com/matsumotory/ngx_mruby/pull/915) (17:22 JST),
   below; before it, `435179bd5`, the merge of
   [#913](https://github.com/matsumotory/ngx_mruby/pull/913) (2026-12-01 17:53 JST),
   below; before it, `40296f08c`, the merge of
@@ -191,8 +193,8 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
-  request is [#916](https://github.com/matsumotory/ngx_mruby/pull/916) (`next`),
-  below. `v2.x` mirrors `master`.
+  requests are [#917](https://github.com/matsumotory/ngx_mruby/pull/917) (`next`),
+  below, and [#918](https://github.com/matsumotory/ngx_mruby/pull/918) (`next`). `v2.x` mirrors `master`.
   The latest pre-release is 3.0.0-alpha.5: the tag `v3.0.0-alpha.5` is
   on `2829bfdc3`, the merge of the `mruby_upstream_keepalive` fixes from the
   advisory's private fork, and
@@ -1235,9 +1237,17 @@
   GHSA-qq6c-wv62-6wjh from the entry of the early-response fix in
   `docs/releases/v2.7.17.md` and `.ja.md`, and shortens its Japanese
   heading. It was merged on 2026-12-01 at 14:58 JST as `629a2b57b`.
-- [#916](https://github.com/matsumotory/ngx_mruby/pull/916) (`next`, writes this entry): brings this file to the
+- [#917](https://github.com/matsumotory/ngx_mruby/pull/917) (`next`, writes this entry): moves the bundled mruby
+  from 4.1.0-rc2 to 4.1.0, the tag `4.1.0` of mruby (commit `ee059445af5f`,
+  2026-12-02): the subtree merge, the Prism sources again (the same ruby/prism
+  commit as 4.1.0-rc2), and the release notes, install guide, migration guide
+  and plan. mruby changed only `include/mruby/version.h` and its
+  documentation between the two tags. It is a draft until its local checks
+  are quoted.
+- [#916](https://github.com/matsumotory/ngx_mruby/pull/916) (`next`): brought this file to the
   state after the merge of #915: the time of the state, the head of `next`,
-  the open pull request and the entry of #915.
+  the open pull request and the entry of #915. It was merged on 2026-12-03
+  at 17:48 JST as `45a931c5f`.
 - [#915](https://github.com/matsumotory/ngx_mruby/pull/915) (`next`): merges `master`
   at `f7466c1f7` (2.7.18 and #914) into `next`, and sets the response of
   `Nginx::Async::HTTP.last_response` on every subrequest of `next`, as
@@ -2394,7 +2404,7 @@ Taken up and still open: none.
 | 2.x with nginx 1.24 and the stream module: the build stops while it compiles `src/stream/ngx_stream_mruby_core.c`, because nginx 1.24 has no `ngx_stream_listen_opt_t`; the build without the stream module completes (#789 measured both on `master` at `10c4cd927`). Linux distributions such as Ubuntu 24.04 ship nginx 1.24. [#824](https://github.com/matsumotory/ngx_mruby/pull/824) wrote in `docs/install/README.md` and `README.md` of `master` that the stream module of 2.x needs nginx 1.25.5 or later since v2.7.0, and how to build 2.x with nginx 1.24 without `--with-stream`. No code for nginx 1.24 is added. This is how the sessions proceed, not a decision of the owner: nginx 1.24 is neither the stable nor the mainline line, and no cell of CI builds it, so code added for it could not be kept checked | `master` | Documented by #824; no code for nginx 1.24 and the stream module is planned |
 | OpenSSL 3.5 and 4.0 (item 3 of section 7 of the plan): the cells of the `build` matrix of `.github/workflows/test.yml` build OpenSSL 3.5.9 in place of `1.1.1w` since [#771](https://github.com/matsumotory/ngx_mruby/pull/771), whose `Digest` and `SecureRandom` need OpenSSL 3.0 or later, and `configure` reads the version of an OpenSSL 3 source tree. Left: a cell for OpenSSL 4.0, the floor of 3.5 in the docs and the build (the soak and perf jobs take the OpenSSL 3.0.2 of the runner), and a check for ENGINE and the removed APIs in ngx_mruby and the gems | `next` | Ready to start: #601's change to `.github/workflows/test.yml` is on `next` since the merge of `master` at `6b27f08da` |
 | `build_config.rb` rewrite with explicit gems (step 3 of section 6; Pillar A): done. [#771](https://github.com/matsumotory/ngx_mruby/pull/771) replaces `monochromegane/mruby-secure-random` and `iij/mruby-digest` with `mrbgems/secure-random` (`SecureRandom` on `RAND_bytes` of OpenSSL) and `mrbgems/digest` (`Digest` on the EVP and `EVP_MAC` APIs of OpenSSL 3), as decided on 2026-11-09, keeping the classes and methods of the two gems; the differences are in its entry of the 3.0.0 release notes. The reasons of the decision: the list of mruby gems has no maintained replacement (Asmod4n/mruby-sysrandom replaces mruby-secure-random with another API, and nothing replaces mruby-digest), and gems in this repository are checked by the suite, CI and the `perf` job of ngx_mruby as they are. [#766](https://github.com/matsumotory/ngx_mruby/pull/766) did the rest of the row: `iij/mruby-env` and `iij/mruby-process` replaced by the core gems mruby-env and mruby-process (with mruby-signal), `mruby-onig-regexp` kept as item 1 of section 7 decides, and `mruby-vedis` and `mruby-localmemcache` out of the default build | `next` | Done: [#771](https://github.com/matsumotory/ngx_mruby/pull/771) merged as `6196a49f1` on 2026-11-09 |
-| mruby 4.1.0 (step 3 of section 6; item 1 of section 7). The owner decided on 2026-10-29 that `next` bundles `4.1.0-rc2` now and moves to 4.1.0 in a small subtree pull request when it is tagged. `next` bundles `4.1.0-rc2` since [#678](https://github.com/matsumotory/ngx_mruby/pull/678). The step to 4.1.0: `./update-mruby-subtree 4.1.0`, `vendor-mruby-prism` if the gitlink of Prism moves, the lock, and the release notes | `next` | The tag `4.1.0` of mruby |
+| mruby 4.1.0 (step 3 of section 6; item 1 of section 7). The owner decided on 2026-10-29 that `next` bundles `4.1.0-rc2` now and moves to 4.1.0 in a small subtree pull request when it is tagged. `next` bundled `4.1.0-rc2` from [#678](https://github.com/matsumotory/ngx_mruby/pull/678); mruby tagged `4.1.0` on 2026-12-02 | `next` | Done in [#917](https://github.com/matsumotory/ngx_mruby/pull/917): `./update-mruby-subtree 4.1.0` and `vendor-mruby-prism` (the gitlink of Prism names the same commit as in 4.1.0-rc2), the release notes, the install and migration guides and the plan |
 | `Content-Length` set through `Nginx::Headers_out` and the output of `Nginx.rputs`: design how a length that a script sets relates to the length that `Nginx.rputs` adds to `content_length_n`, then let `headers_out["Content-Length"]` set nginx's field (the part of section 2.2 of `docs/proposals/archive/core-alpha1.md` that [#855](https://github.com/matsumotory/ngx_mruby/pull/855) leaves out; see "Decisions") | `next` | Done: designed in `docs/proposals/archive/content-length.md` and implemented in [#874](https://github.com/matsumotory/ngx_mruby/pull/874), merged as `3747aa37f` on 2026-11-26: `Nginx::Headers_out#[]=` with `Content-Length` sets nginx's own field, which ngx_mruby's header filter reconciles with the body nginx frames before the headers go out (a handler's output length, or the length nginx has for a proxied or static response; a differing value is replaced with a `warn` line; an unknown length is sent chunked), so the response carries one `Content-Length`; `#delete` and `#[]= nil` send it chunked. The 2.x line keeps compatibility, and its fix shipped in 2.7.14. Published advisory [GHSA-2cf7-qh69-j29q](https://github.com/matsumotory/ngx_mruby/security/advisories/GHSA-2cf7-qh69-j29q) |
 | The migration guide (`docs/migration/README.md` and `docs/ja/migration/README.md`) links to every entry of "Behavior changes" of `docs/releases/v3.0.0.md`, as "File names" in `docs/releases/README.md` says: it has no item for #672, #751, #758, #789, #796, #799, #847, #848 and #849, entries that `v3.0.0-alpha.1` already had (found in the review of [#877](https://github.com/matsumotory/ngx_mruby/pull/877)) | `next` | Done in [#878](https://github.com/matsumotory/ngx_mruby/pull/878): the guide links to all 79 entries |
 | `docs/releases/v3.0.0.ja.md`: lines that put a Japanese clause in half-width parentheses; "The Japanese file" in `docs/releases/README.md` turns such a clause into a clause or a sentence of its own (#862 left them, see its body) | `next` | Done in [#864](https://github.com/matsumotory/ngx_mruby/pull/864), which rewrites the 33 lines that the tip of `next` had (#862 counted 22) with the meaning of the English entries |

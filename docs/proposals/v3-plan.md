@@ -719,8 +719,8 @@ decisions in item 15 were adopted on 2026-10-29.
    a small subtree pull request when 4.1.0 is tagged; it no longer waits for
    the tag. Carried out for 4.1.0-rc2 in #678, which keeps
    mruby-onig-regexp, iij/mruby-env and iij/mruby-process (their
-   replacement is the Pillar A row). The build of mruby 4.1.0-rc2 needs Ruby
-   3.0 or later.
+   replacement is the Pillar A row), and for 4.1.0 (tagged 2026-12-02) in
+   #917. The build of mruby 4.1 needs Ruby 3.0 or later.
 2. nginx floor for v3: **1.30 stable and 1.31 mainline**, raised every
    April. Distro users on 1.26/1.24 stay on v2. Carried out in #789.
 3. OpenSSL: **3.5 LTS baseline, 4.0 tested**, 1.1.1 and 3.0 dropped.

@@ -2,12 +2,12 @@
 # selected by name. `conf.gembox 'full-core'` takes every core gem that the
 # vendored mruby has, so an mruby update would change the classes and methods
 # available to ngx_mruby scripts without a change here. For example, the
-# full-core of mruby 4.1.0-rc2 takes mruby-task, which redefines Kernel#sleep
+# full-core of mruby 4.1.0 takes mruby-task, which redefines Kernel#sleep
 # and whose POSIX implementation arms a process-wide SIGALRM interval timer,
 # and leaves mruby-sleep out.
 #
 # This list is the set that full-core selected in mruby 3.3.0, updated for
-# mruby 4.0.0 and 4.1.0-rc2 as follows. Adding or removing a name changes what
+# mruby 4.0.0 and 4.1.0 as follows. Adding or removing a name changes what
 # scripts can use; decide each one on its own.
 # - mruby-print is gone: mruby 3.4 removed it, and Kernel#print, #puts and #p
 #   come from mruby-io (from the core without mruby-io).
@@ -15,7 +15,7 @@
 #   and mruby-socket of mruby 4.0.0 took from hal-posix-io, hal-posix-dir and
 #   hal-posix-socket are part of those gems (ports/posix/), so the list has no
 #   back end names.
-# - Left out, although full-core of 4.1.0-rc2 takes them:
+# - Left out, although full-core of 4.1.0 takes them:
 #   - mruby-task: it redefines Kernel#sleep,
 #     arms a SIGALRM interval timer in every process that opens an mrb_state,
 #     and limits the number of mrb_states (MRB_TASK_MAX_VMS).
@@ -50,7 +50,7 @@
 #   gem defines none of them (docs/releases/v3.0.0.md).
 # - Left out, as full-core leaves them out: mruby-bin-debugger, mruby-test;
 #   and the hardware gems hw-* of mruby 4.1.
-# - mruby-sleep stays: full-core of 4.1.0-rc2 leaves it out in favour of
+# - mruby-sleep stays: full-core of 4.1.0 leaves it out in favour of
 #   mruby-task, but Kernel#sleep and #usleep of ngx_mruby scripts come from it.
 # mruby-test-inline-struct has only tests and adds nothing to libmruby.
 NGX_MRUBY_CORE_GEMS = %w[

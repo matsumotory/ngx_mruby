@@ -11,11 +11,10 @@ result. Read the release notes of the 2.x releases newer than the version
 you run first ([docs/releases](../releases/)).
 
 ngx_mruby 2.x bundles mruby 3.3.0. The development line of ngx_mruby 3
-bundles mruby 4.1.0-rc2, the second release candidate of mruby 4.1.0. The
-v3 plan (`docs/proposals/v3-plan.md`, section 7, decision 1) sets mruby
-4.1.0 as the mruby of v3; the owner chose on 2026-10-29 to bundle
-4.1.0-rc2 instead of waiting for the tag, and the development line moves to
-4.1.0 when it is tagged. The entries of the bundled mruby are the changes
+bundles mruby 4.1.0, which the v3 plan (`docs/proposals/v3-plan.md`,
+section 7, decision 1) sets as the mruby of v3. The pre-releases up to
+`v3.0.0-alpha.5` bundle 4.1.0-rc2, which differs from 4.1.0 only in its
+version string, release date and documentation. The entries of the bundled mruby are the changes
 that were found and measured for ngx_mruby, not a complete list. mruby's
 own lists of user-visible changes are `doc/mruby3.4.md`, `doc/mruby4.0.md`
 and, for 4.1, `NEWS.md` in `mruby/`.
@@ -76,7 +75,7 @@ and, for 4.1, `NEWS.md` in `mruby/`.
   the same gem names.
 - With the `build_config.rb` of this release, rebuild the module; the
   bundled mruby is built with it
-  ([The bundled mruby is 4.1.0-rc2 instead of 3.3.0](../releases/v3.0.0.md#the-bundled-mruby-is-410-rc2-instead-of-330-561-678)).
+  ([The bundled mruby is 4.1.0 instead of 3.3.0](../releases/v3.0.0.md#the-bundled-mruby-is-410-instead-of-330-561-678-917)).
 - With a `build_config.rb` of your own
   ([A `build_config.rb` of your own needs the core gem changes of mruby 4.1](../releases/v3.0.0.md#a-build_configrb-of-your-own-needs-the-core-gem-changes-of-mruby-41-561-678)),
   find the lines that select core gems:
@@ -1008,7 +1007,7 @@ grep -rnE 'Data_Wrap_Struct|mrb_data_object_alloc|MRB_SET_INSTANCE_TT|MRB_ARGS_|
 
 ## Checking the result
 
-1. Compile every script with the `mrbc` of mruby 4.1.0-rc2. After a build of
+1. Compile every script with the `mrbc` of mruby 4.1.0. After a build of
    this release (`sh build.sh` or `sh test.sh`), `mruby/bin/mrbc -c` checks
    the syntax of a script: it prints `Syntax OK`, or the line of the error
    (for a constant assigned in a method body,
@@ -1025,9 +1024,10 @@ grep -rnE 'Data_Wrap_Struct|mrb_data_object_alloc|MRB_SET_INSTANCE_TT|MRB_ARGS_|
    3.3.0) and one from mruby 4.0.0, in Docker (Ubuntu 22.04, gcc 11), with
    mruby's `default` gembox or with the core gems of each version's
    ngx_mruby build (`full-core` and iij/mruby-dir for 3.3.0,
-   `NGX_MRUBY_CORE_GEMS` for 4.0.0). The entries of mruby 4.1.0-rc2 were
+   `NGX_MRUBY_CORE_GEMS` for 4.0.0). The entries of mruby 4.1 were
    measured on 2026-10-29 and 2026-10-31 with the `mruby` command of the
-   host build of ngx_mruby, for 4.0.0 and for 4.1.0-rc2, and with the
+   host build of ngx_mruby, for 4.0.0 and for 4.1.0-rc2 (4.1.0 differs
+   from it only in its version string, release date and documentation), and with the
    `mruby` command of mruby 3.3.0 built with its `default` gembox. The
    entries that say "the test suite of ngx_mruby saw the change" also
    changed a response or a log line of ngx_mruby itself. To do the same,
