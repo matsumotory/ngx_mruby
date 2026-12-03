@@ -2171,7 +2171,7 @@ checking whether a decision fits the evidence and requirements.
   releases and the base's package updates into the images within a day,
   with the module of the release that the owner let out. Constraints: a
   `schedule` runs only on the default branch, so the rebuild workflow is on
-  `master` and dispatches the images workflow on `next`'s tags; releases
+  `master` and dispatches the images workflow on the newest 3.x tag; releases
   published while Immutable Releases are on stay immutable, and their tag
   names cannot be used again. Replaces: the Pillar D row of section 4 of
   the plan that lists `.so` artifacts on the releases.
