@@ -6,7 +6,8 @@ decided: section 11 separates what is already decided, what this proposal
 proposes, and what the owner decides. Facts cite a file of this repository
 or a source of section 14, read on 2026-12-03. Statements marked
 "unverified" come from reading code and documentation only and are checked
-first by the pull request that implements this proposal (section 12).
+first by the pull request to `next` that implements this proposal (section
+12).
 
 ## 1. What users get
 
@@ -21,7 +22,8 @@ repository is historical (`docs/install/README.md`, "Playing with an
 example Docker image").
 
 With this proposal, a 3.x release (from the first pre-release after the
-implementation, decision 4 of section 11) gives users three more ways:
+implementing pull requests are merged, decision 4 of section 11) gives
+users three more ways:
 
 1. **Run it.** `docker run ghcr.io/matsumotory/ngx_mruby:3.0.0-nginx1.31.10`
    starts the official nginx image of that version with ngx_mruby loaded.
@@ -41,8 +43,8 @@ implementation, decision 4 of section 11) gives users three more ways:
 Building from source stays documented as today, and stays the way to run
 ngx_mruby with an nginx that is not the official image (a distribution's
 nginx, a custom build). The release also carries a source tarball with the
-third-party mrbgems inside (decision 6), so that such a build does not need
-GitHub at build time.
+third-party mrbgems and hiredis inside (decision 6), so that such a build
+does not need GitHub at build time.
 
 ## 2. Facts that the design rests on
 
@@ -76,7 +78,7 @@ GitHub at build time.
 | nginx.org packages (njs, acme, otel, ...) | one `nginx-module-*` package per nginx version, for example `nginx-module-njs=1.31.10+1.0.2` | nginx, with each nginx release |
 | Official Docker image (`nginx/docker-nginx`) | images per nginx version on Debian `trixie-slim` and Alpine 3.24; nginx.org packages on amd64 and arm64, a build from pkg-oss on other architectures | nginx |
 | `docker-nginx/modules` | a Dockerfile that builds modules with `ENABLED_MODULES="ndk lua"`; a module is a pkg-oss name or a directory with `source`, `build-deps` and `prebuild`, built by `build_module.sh -v $NGINX_VERSION -f -y` | the user, against the image they choose |
-| pkg-oss `build_module.sh` | deb, rpm or apk of a third-party module, for a given nginx version | the user; the script needs a module whose `config` uses `auto/module` |
+| pkg-oss `build_module.sh` | deb, rpm or apk of a third-party module, for a given nginx version | the user; the script stops when the module's tree has no `config` file ("Cannot locate module config file"), and with `-f` converts a `config` that lacks `. auto/module` |
 | Alpine aports | `nginx-mod-*` subpackages built in the nginx APKBUILD with `--add-dynamic-module` from each module's tarball (`_add_module`); NDK is `devel-kit` v0.3.5; ngx_mruby is not there | the distribution, with each nginx package |
 | OpenResty | its own nginx bundle with packages for many distributions and architectures | OpenResty, as its own nginx |
 | nginx-acme, nginx-auth-jwt | a source tarball on the GitHub release (nginx-acme with a `.asc`, nginx-auth-jwt a `-full` tarball with its dependencies); no binaries | the user or a packager |
@@ -108,10 +110,33 @@ builds.
   on. On 2026-12-03 it is off for this repository (`gh api
   repos/matsumotory/ngx_mruby/immutable-releases` gives `"enabled": false`),
   and no release has an asset.
+- GHCR visibility: a package first published under a personal account is
+  private, and a package linked to a repository inherits its access
+  permissions but not its visibility. Until someone changes it under
+  "Package settings", "Danger Zone", "Change visibility", nobody else can
+  pull it. "Once you make a package public, you cannot make it private
+  again." A version of a public package can be deleted only while it has
+  no more than 5,000 downloads, and the whole package only while no
+  version has more; after that, only GitHub Support can help. A deleted
+  package or version can be restored within 30 days.
+- Triggers: "Scheduled workflows will only run on the default branch", and
+  the default branch of this repository is `master` (`gh api
+  repos/matsumotory/ngx_mruby --jq .default_branch`). That is why
+  `nginx-tests-nightly.yml` and `valgrind-nightly.yml` live on `master` and
+  start a workflow on `next` with `gh workflow run ... --ref next` (the
+  header of `nginx-tests-nightly.yml` on `master`). `workflow_dispatch`
+  runs a workflow on a branch or a tag, not on a commit, and a dispatch
+  made with `GITHUB_TOKEN` starts a run, which other events made with that
+  token do not.
+- The permission `artifact-metadata: write`, with `push-to-registry: true`,
+  lets the action create storage records on an organization's linked
+  artifacts page. This repository belongs to a personal account, so the
+  workflows do not take it.
 - Cost: standard GitHub-hosted runners are free for public repositories,
   and the public-repository runners include `ubuntu-24.04-arm` (4 CPUs,
   16 GB). GHCR storage and transfer are free for public packages, with a
-  notice of at least one month before that changes. Larger runners are
+  notice of at least one month before that changes; the package is public
+  only after the change of visibility above. Larger runners are
   billed, also for public repositories, and this proposal does not use
   them.
 
@@ -129,16 +154,26 @@ builds.
   patch for the script codes of nginx 1.31.3). Unverified: that
   `ngx_http_mruby_module.so` loads and passes the suite with NDK loaded as a
   module instead of linked into nginx. No CI cell runs that arrangement yet.
-- **A configured tree.** nginx's build reads ngx_mruby's `config`, which
-  `./configure` generates from `config.in` after mruby is built with rake
-  (`config.in`, `Makefile.in`). So `--add-dynamic-module=<a checkout>`
-  alone, which is what `build_module.sh`, `docker-nginx/modules` and
-  aports do, does not build ngx_mruby; the build runs `./configure` and
-  the mruby build first, as `build.sh` does.
-- **The gems.** The build clones the third-party mrbgems from GitHub at the
-  commits of `build_config.rb.lock` (`docs/install/README.md`, "Gem
-  commits"). Debian Policy forbids network access during a package build
-  (3.7 of the plan).
+- **A configured tree.** nginx's build reads ngx_mruby's `config`. A
+  checkout has none: `./configure` generates it from `config.in`
+  (`AC_CONFIG_FILES([Makefile config])` in `configure.in`), and
+  `.gitignore` lists it. Its dynamic part does use `auto/module`, but it
+  reads `mrbgems_config_dynamic` and links `libmruby.a`, which exist only
+  after the mruby build with rake (`config.in`, `Makefile.in`). So
+  `--add-dynamic-module=<a checkout>` alone, which is what
+  `build_module.sh`, `docker-nginx/modules` and aports do, does not build
+  ngx_mruby; the build runs `./configure` and the mruby build first, as
+  `build.sh` does.
+- **What the build downloads.** The build clones the third-party mrbgems
+  from GitHub at the commits of `build_config.rb.lock` (`commit:` lines;
+  `docs/install/README.md`, "Gem commits"). mruby-redis's build also
+  clones hiredis by its tag, outside the lock (`git clone --depth 1
+  --branch v1.5.0 https://github.com/redis/hiredis.git` in the job
+  `build (1.30.6, TRUE)` of run
+  [47083368245](https://github.com/matsumotory/ngx_mruby/actions/runs/47083368245)).
+  Nothing else is downloaded during that build (the bundled onigmo of
+  mruby-onig-regexp comes with the gem). Debian Policy forbids network
+  access during a package build (3.7 of the plan).
 - **Shared libraries.** The `.so` of the dynamic cell of CI links
   `libmruby.a` and the hiredis of mruby-redis statically, and `libcrypto`,
   `libm`, `libpthread` and `librt` from the system (the link line of
@@ -170,7 +205,7 @@ updated by the pull request that implements this proposal.
 |---|---|---|
 | Image on the official nginx image (Debian) | `ghcr.io/matsumotory/ngx_mruby:<version>-nginx<nginx>` | `linux/amd64` and `linux/arm64` in one manifest list |
 | Image on the official Alpine image (musl) | `...:<version>-nginx<nginx>-alpine` | the same |
-| Source tarball with the third-party mrbgems inside | asset of the GitHub release, `ngx_mruby-<version>.tar.gz` | each 3.x release and pre-release that has images |
+| Source tarball with the third-party mrbgems and hiredis inside, each with its license file | asset of the GitHub release, `ngx_mruby-<version>.tar.gz` | each 3.x release and pre-release that has images |
 | Provenance of each image and of the tarball, SBOM of each image | GitHub's attestation store, and pushed to GHCR beside the image | every artifact above |
 
 - `<version>` is the ngx_mruby version without the `v`, `3.0.0` or
@@ -210,8 +245,12 @@ package manager is chosen by the base):
    `nginx:1.31.10-alpine`): installs the build requirements of
    `docs/install/README.md`; fetches the nginx source of the image's
    `NGINX_VERSION` from nginx.org and checks its signature; runs
-   ngx_mruby's `./configure` and the mruby build at the commits of the gem
-   lock; configures nginx with the arguments that `nginx -V` of the image
+   ngx_mruby's `./configure` and the mruby build from the release's source
+   tarball when the release has one (decision 6), after checking its
+   attestation, so that the image and the tarball have the same inputs and
+   the build fetches no gem and no hiredis, or else from the checkout of
+   the tag, with the gems at the commits of the lock and hiredis at its
+   tag; configures nginx with the arguments that `nginx -V` of the image
    prints (so `--with-compat` and the same options as the official
    binary), plus `--add-dynamic-module` for NDK and for ngx_mruby; and runs
    `make modules`. This is what `build_module.sh` does with a package's
@@ -219,28 +258,56 @@ package manager is chosen by the base):
 2. Final, `FROM` the same image: copies the two `.so` files and adds the
    `load_module` lines.
 
-The release builds of the repository (`test/build_release.sh`) use
-`-O2 -g` without `MRB_GC_STRESS` and without `--with-debug`; the images use
-the same compiler flags for ngx_mruby and mruby, and the flags of the
-official binary (`--with-cc-opt` of `nginx -V`) for nginx's part.
+The release builds of the repository (`test/build_release.sh`) compile
+ngx_mruby with `-O2 -g` and mruby with the `-O3 -g` of its gcc toolchain,
+without `MRB_GC_STRESS` and without `--with-debug`; the images use the same
+flags for ngx_mruby and mruby, and the flags of the official binary
+(`--with-cc-opt` of `nginx -V`) for nginx's part.
 
 ### 5.2 Workflows and when they run
 
-| Workflow | Runs on | Does |
-|---|---|---|
-| Source tarball (`workflow_dispatch` with the input `release`) | the session, after it created the draft release | checks out the target commit of the draft, makes the tarball with the gems of `build_config.rb.lock`, builds it once without network in a container to check it, attests it, and uploads it to the draft |
-| Images | the push of a `v3.*` tag; a daily schedule; `workflow_dispatch` (with an input to build without pushing) | builds the cells (2 nginx versions × 2 libcs × 2 architectures), runs the check of section 6 on each, pushes each image by digest, attests provenance and SBOM, then writes the manifest lists and the tags |
+| Workflow | Branch | Runs on | Does |
+|---|---|---|---|
+| Source tarball | `next` (the base branch of 3.x releases; `master` after v3 is promoted) | `workflow_dispatch` with the input `release`, which the session starts after it created the draft release | stops unless the commit it runs on (`github.sha`) is the draft's target commit; makes the tarball from that commit with the gems at the commits of `build_config.rb.lock` and hiredis at its tag, each with its license file and a manifest of what is bundled (repository, commit, license); builds it once without network in a container; attests it; uploads it to the draft |
+| Images | `next`, and so in every 3.x tag | the push of a `v3.*` tag; `workflow_dispatch` on a tag (the rebuilds below), with inputs for the cells to build and for building without pushing | builds the cells (2 nginx versions × 2 libcs × 2 architectures), runs the check of section 6 on each, pushes each image by digest, attests provenance and SBOM, then writes the manifest lists and the tags |
+| Image rebuilds | `master` | a daily `schedule` | compares the digests of `nginx:mainline`, `nginx:stable` and their `-alpine` images with the label `org.opencontainers.image.base.digest` of the newest images of ngx_mruby, and for the cells whose base changed (a new nginx patch, or a rebuild of the official image for its base) runs `gh workflow run <images workflow> --ref <the newest 3.x tag>` with those cells; builds nothing when nothing changed (decision 3) |
 
-The daily schedule compares the digest of `nginx:mainline`, `nginx:stable`
-and their `-alpine` images with the label `org.opencontainers.image.base.digest`
-of the newest images of ngx_mruby, and builds the cells whose base changed:
-a new nginx patch, or a rebuild of the official image for its base
-(decision 3). It builds nothing when nothing changed.
+The provenance names the commit that a run checked out and the ref it ran
+on. Run from the tag, the images workflow names the tag and its commit,
+for the first images and for the rebuilds alike, as section 1 says. The
+cost is that a rebuild uses the images workflow and the Dockerfile as they
+are at that tag: a fix to them reaches the images of the next release, not
+the rebuilds of the current one. Dispatching the rebuilds on `next`
+instead would take the fixes at once, but the provenance would then name
+the head of `next`, not the release.
+
+The tarball workflow runs while the release is a draft, so no tag exists
+yet, and `workflow_dispatch` takes a branch or a tag, not a commit. The
+session therefore starts it on the base branch while the head of that
+branch is the draft's target commit, which it is right after the check of
+"Before the tag": the release is published at the commit where the check
+ends ([docs/releases/README.md](../releases/README.md)). The attestation
+then names `refs/heads/next` and the target commit, and step 3 of section
+8 checks both. When another pull request was merged in between, the
+workflow stops, and the check of "Before the tag" decides the commit again.
+
+The rebuild workflow is on `master` because GitHub runs a `schedule` only
+from the default branch (2.3), as `nginx-tests-nightly.yml` and
+`valgrind-nightly.yml` are. Its job needs only `actions: write`. It is added
+by a pull request to `master` of its own (section 12); after v3 is promoted
+to `master`, it is the same file on the same branch.
+
+The tarball's manifest is also copied into the images
+(`/usr/share/doc/ngx_mruby/`). The SBOM of an image is made from the image;
+the implementing pull request checks whether it lists what is linked
+statically (`libmruby.a`, the gems, hiredis), and when it does not, adds
+the entries of the manifest to it.
 
 Rules for the workflows: actions pinned by SHA, and checked by zizmor like
 the other workflows; `contents: read` at the top and the write permissions
 only on the jobs that publish (`packages: write`, `id-token: write`,
-`attestations: write`; `contents: write` only for the upload to the draft);
+`attestations: write`; `contents: write` only for the upload to the draft;
+not `artifact-metadata: write`, see 2.3);
 `GITHUB_TOKEN` only, no other secret; no `pull_request` or
 `pull_request_target` trigger. They do not run on pull requests: their
 author builds locally (section 6), and "Run workflow" on the branch without
@@ -279,7 +346,11 @@ container under emulation), runs the same check script, and runs zizmor.
 - Every image digest gets a provenance attestation and an SBOM (SPDX JSON,
   made from the image), both pushed to GHCR beside the image. The tarball
   gets a provenance attestation. `gh attestation verify` checks them, and
-  the release body and the install guide show the command.
+  the release body and the install guide show the command. For an image,
+  `--source-ref refs/tags/<tag>` makes the check also require the tag; for
+  the tarball, `--source-ref refs/heads/next --source-digest <the target
+  commit>` and `--signer-workflow` with the tarball workflow's path require
+  the commit of the release (5.2).
 - No GPG signature: the attestation identifies the workflow, the commit and
   the repository, and is checked with `gh` without a key to distribute.
 - Immutable Releases (decision 2): turned on before the first release that
@@ -297,20 +368,34 @@ container under emulation), runs the same check script, and runs zizmor.
 
 The implementing pull request changes "Before the tag" and "The GitHub
 release" of [docs/releases/README.md](../releases/README.md) for 3.x
-releases. After the owner's go-ahead, the session:
+releases. The owner's go-ahead for a release covers its tarball and its
+first images, since publishing the release pushes the tag that starts the
+images workflow. The rebuilds of decision 3 publish images later without a
+go-ahead: they push new digests for the release that the owner already
+let out, with the same module and a newer base. After the go-ahead, the
+session:
 
 1. creates the release as a draft at the commit where the check ends
    (`gh release create <tag> --draft --target <commit> ...`; a draft creates
    no tag yet);
-2. starts the source tarball workflow for that draft and waits for it;
-3. checks the asset (`gh attestation verify` on the downloaded tarball, and
-   its size and file list against the commit);
+2. starts the source tarball workflow on the base branch while the head of
+   that branch is the draft's target commit (5.2), and waits for it;
+3. downloads the asset and checks it: `gh attestation verify` with the
+   source ref, the target commit and the workflow of 7; and the file list
+   against `git archive <target commit>` plus the bundled sources that its
+   manifest names;
 4. publishes the draft (`gh release edit <tag> --draft=false`), which
    creates the tag and starts `test.yml` on the tag, as today, and the
    images workflow;
 5. waits for the images workflow, and checks one image per libc with
    `gh attestation verify` and the check script of section 6;
-6. starts `site.yml` as today.
+6. the first time only: asks the owner to make the package public
+   (decision 7), with the link to the package's settings, once step 5
+   passed; until then nobody else can pull the images, so the release body
+   names them only after that;
+7. adds the image tags and the command of 7 to the release body (its notes
+   stay editable under Immutable Releases);
+8. starts `site.yml` as today.
 
 For a release with a security fix, steps 2 to 4 come right after the
 owner merged the fix from the private fork, so the time between the public
@@ -321,28 +406,35 @@ minutes, section 9). The images follow the tag as for other releases.
 
 Measured: in run
 [47083368245](https://github.com/matsumotory/ngx_mruby/actions/runs/47083368245)
-(2026-12-03, #917), the dynamic cell `build (1.30.6, TRUE)` built mruby with
-the gems, nginx and `ngx_http_mruby_module.so` in 2 minutes 36 seconds
-(10:12:12 to 10:14:48 UTC), and its whole job took 6 minutes 23 seconds,
-of which 70 seconds built OpenSSL from source and about 20 seconds ran the
-tests. Estimated from it, not measured: one image cell takes about 5
-minutes (the base image pull, the packages, the same build with
-`make modules` instead of the whole nginx, the check), and the tarball
-workflow about 5 minutes. The implementing pull request measures them.
+(2026-12-03, #917), the whole job of the dynamic cell `build (1.30.6, TRUE)`
+took 6 minutes 23 seconds (10:10:41 to 10:17:04 UTC). Its log gives the
+parts: OpenSSL from source 70 seconds (10:11:02 to 10:12:12); mruby with
+the gems, the clones of the gems and of hiredis included, 1 minute 47
+seconds (10:12:13 to 10:14:00); nginx's configure and compile and the link
+of `ngx_http_mruby_module.so` 9 seconds (10:14:00 to 10:14:09, with the
+flags of `test.sh`); then `test.sh`'s second mruby build, for the test
+tools, 39 seconds (10:14:09 to 10:14:48), and the suite about 2 minutes 13
+seconds (10:14:49 to 10:17:02). An image cell needs the first three parts
+without OpenSSL (the image has it) and none of the last two: about 2
+minutes of build. Estimated, not measured: with the pull of the base image,
+the packages and the check of section 6, about 4 minutes per image cell;
+the tables below count 5. The tarball workflow (the clones, one build
+without network, the upload) also counts about 5 minutes. The implementing
+pull request measures them.
 
 | Event | Cells | Runner minutes (estimate) | Time until the images exist |
 |---|---|---|---|
 | A 3.x tag | 8 image cells + 1 tarball job | about 45 | about 10 minutes after the tag; the tarball before it |
 | A new nginx patch of one line | 4 | about 20 | the next daily run, plus about 10 minutes |
 | A rebuild of an official base image | the cells of that base | up to about 40 | the same |
-| A day without changes | 1 job that compares digests | about 1 | — |
+| A day without changes | 1 job of the rebuild workflow on `master` that compares digests | about 1 | — |
 
 With about three nginx versions a month (2.1), the nginx patches alone come
 to about 60 runner minutes a month; the rebuilds of the official base images
 add to it, and their frequency is not measured. All of it runs on standard
-runners of a public repository and is free, and GHCR is free for public
-images (2.3). No job is added to `test.yml` or to `ci-ok`, so pull requests
-take as long as today.
+runners of a public repository and is free, and GHCR is free once the
+package is public (2.3, decision 7). No job is added to `test.yml` or to
+`ci-ok`, so pull requests take as long as today.
 
 ## 10. 2.x
 
@@ -358,72 +450,111 @@ of 2.x keep building from source.
 
 Decided earlier, and followed here: the dynamic module as the default
 artifact and no binary of the static build (decision 4 of the plan); nginx
-1.30 and 1.31 (decision 2); OpenSSL 3.5 as the baseline (decision 3); the
+1.30 and 1.31 (decision 2 of the plan); OpenSSL 3.5 as the baseline
+(decision 3 of the plan); the
 release procedure with the owner's go-ahead for each release, and tags only
 through `gh release create` (AGENTS.md, "Branches and pull requests").
 
 Proposed by this document, and changed through its review: the artifacts
 and tags of section 4, the build of section 5.1, the workflows of 5.2, the
-checks of section 6, the release steps of section 8, and the pull request
+checks of section 6, the release steps of section 8, and the pull requests
 of section 12.
 
-For the owner to decide:
+For the owner to decide. Each item gives the recommendation, the reason,
+the cost and whether it can be undone.
 
 1. **The `.so` of each nginx version is delivered in the images, not as
    release assets.** Recommended: yes. Reason: nineteen nginx versions in
-   six and a half months, and a release cannot take assets after it is
-   published under Immutable Releases (2.1, 2.3). Cost: users who want
-   only the file copy it out of the image. Reversible: release assets can
-   be added later for releases that are not published yet.
+   six and a half months (2.1), and under Immutable Releases a release
+   cannot take an asset after it is published (2.3). Cost: users who want
+   only the file copy it out of the image. Can be undone: release assets
+   can be added to releases that are not published yet.
 2. **Turn on Immutable Releases for the repository**, before the first
-   release with the tarball. Recommended: yes. Reason: it locks the assets
-   and the tag that the attestations name, and enforces "never rename a
-   tag" (#527). Cost: none in money; an asset that was forgotten needs a
-   new version. Reversible for later releases only: releases published
-   while it is on stay immutable, and their tag names cannot be reused.
-   It is a setting of the repository, which the owner changes.
-3. **When images are rebuilt.** Recommended: when the digest of the official
-   base image changes (a new nginx patch or a rebuild of the base), checked
-   daily; the fixed tag is then pushed again with the new digest and its
-   own attestation, as the official image does with its tags, and users
-   who need a fixed image pin the digest. The alternative is to build only
-   for new nginx versions and keep every fixed tag on its first digest:
-   fewer builds, but the images keep the base's packages from the day of
-   the build. Cost of the recommendation: up to about 40 runner minutes per
-   base rebuild, free. Reversible: the schedule is a line of the workflow.
+   release with the tarball. Recommended: yes. Reason: it locks the
+   tarball and the tag that the attestations name, and enforces "never
+   rename a tag" (#527). Cost: none in money; an asset that was forgotten
+   needs a new version. Can be undone for later releases only: releases
+   published while it is on stay immutable, and their tag names cannot be
+   used again. A setting of the repository, which the owner changes.
+3. **When images are rebuilt, without a go-ahead.** Recommended: when the
+   digest of an official base image changes (a new nginx patch, or a
+   rebuild of the base for its packages), checked daily by a workflow on
+   `master` that runs the images workflow on the newest 3.x tag (5.2). A
+   fixed tag is then pushed again with the new digest and its own
+   attestation, as the official image does with its tags; users who need a
+   fixed image pin the digest. These pushes publish images without the
+   owner's go-ahead (section 8). Reason: the images get nginx's security
+   releases and the base's package updates within a day, and the module
+   in them is the one of the release the owner let out. The alternative is
+   to build only on the tag and when the owner asks, which publishes
+   nothing unasked but leaves nginx and the base as they were on the day
+   of the tag. Cost: about 20 runner minutes per nginx patch, up to about
+   40 per base rebuild, free; a pull request to `master` for the rebuild
+   workflow. Can be undone: the schedule is removed or turned off; images
+   already pushed stay.
 4. **From which release images are published.** Recommended: from the first
-   pre-release after the implementing pull request is merged, with fixed
+   pre-release after the implementing pull requests are merged, with fixed
    tags only, and the moving tags from 3.0.0. Reason: the Getting Started
    of the site (Pillar F, `site.md`) can then run v3 without compiling, and
    pre-release users report problems before 3.0.0. Cost: about 45 runner
-   minutes per pre-release, free. Reversible: images of a pre-release can
-   be deleted.
-5. **2.x.** Recommended: no images and no tarball (section 10). Reversible:
-   the workflows could later take `v2.*` tags.
-6. **A source tarball with the gems inside, on each release.** Recommended:
-   yes, in the same pull request. Reason: it is the input that the
-   provenance names, it builds without GitHub at build time, and it keeps a
-   release's source stable when a tag of a gem moves. Cost: about 5 runner
-   minutes per release, and one more step before publishing (section 8).
-   Reversible: later releases can leave it out.
+   minutes per pre-release, free. Can be undone in part: the publishing
+   stops with a change of the workflow, but a version of a public package
+   can be deleted only while it has no more than 5,000 downloads, and is
+   restored within 30 days at most (2.3).
+5. **2.x.** Recommended: no images and no tarball (section 10). Reason: a
+   new way to install is a feature, which the 2.x policy sends to `next`,
+   and 2.x has no gem lock for the provenance to name. Cost: none. Can be
+   undone: the workflows could later take `v2.*` tags.
+6. **A source tarball with the gems and hiredis inside, on each
+   release.** Recommended: yes, in the same pull request. Reason: it is
+   the input that the provenance names and that the images are built from
+   (5.1); it builds without network, which a package build needs (Debian
+   Policy); it keeps the sources of a release when a gem's repository or
+   commit goes away; and it holds the hiredis that the build otherwise
+   clones by its tag, outside the lock (2.4). The lock already pins every
+   gem by commit, so a moved tag of a gem does not change a build today.
+   Cost: about 5 runner minutes per release, and three steps before
+   publishing (section 8). Can be undone: later releases can leave it out;
+   releases published with it keep it.
+7. **Make the GHCR package public**, once, after the first images passed
+   the check of section 6 (step 6 of section 8). Recommended: yes. Reason:
+   a package first published under a personal account is private and does
+   not take the visibility of the repository, so without this nobody else
+   can pull the images, and GHCR is free only for public packages (2.3).
+   Cost: none in money. Cannot be undone: "Once you make a package public,
+   you cannot make it private again", and a version with more than 5,000
+   downloads cannot be deleted. A setting of the package ("Package
+   settings", "Danger Zone", "Change visibility"), which the owner
+   changes.
 
-## 12. The pull request that implements it
+## 12. The pull requests that implement it
 
-One pull request to `next` after the owner's decisions: the Dockerfile,
-the check script, the two workflows, the change of `test.sh` that loads NDK
-as a dynamic module in the dynamic cell, a category for the new files in
-`test/ci/changes.sh` (an unknown top-level directory counts as `code`
-today and starts the build matrix) with its test, "Installing the image"
-in `docs/install/README.md`, the release steps in
-`docs/releases/README.md`, a section in `docs/test/README.md`, the entry
-under "Build and test changes" of `docs/releases/v3.0.0.md` and `.ja.md`,
-the Pillar D rows and step 5 of the plan, `docs/HANDOFF.md`, and this file
-moved to `docs/proposals/archive/`. It first checks the unverified point of
-2.4 (ngx_mruby with NDK as a module, in both official images); if that
-fails, it stops and the owner gets the alternatives (NDK linked into the
-module, or the `mruby_set` path without NDK). The images are pushed for the
-first time by the first release after its merge (decision 4). Turning on
-Immutable Releases is the owner's step, before that release.
+Two pull requests after the owner's decisions, since a workflow with a
+`schedule` has to be on `master` (2.3):
+
+- **To `next`: the images and the tarball.** The Dockerfile, the check
+  script, the images workflow and the tarball workflow, the change of
+  `test.sh` that loads NDK as a dynamic module in the dynamic cell, a
+  category for the new files in `test/ci/changes.sh` (an unknown top-level
+  directory counts as `code` today and starts the build matrix) with its
+  test, "Installing the image" in `docs/install/README.md`, the release
+  steps in `docs/releases/README.md`, a section in `docs/test/README.md`,
+  the entry under "Build and test changes" of `docs/releases/v3.0.0.md` and
+  `.ja.md`, the Pillar D rows and step 5 of the plan, `docs/HANDOFF.md`,
+  and this file moved to `docs/proposals/archive/`. It first checks the
+  unverified point of 2.4 (ngx_mruby with NDK as a module, in both official
+  images); if that fails, it stops and the owner gets the alternatives (NDK
+  linked into the module, or the `mruby_set` path without NDK).
+- **To `master`: the rebuild workflow** of 5.2 (decision 3), with its
+  part of the release procedure in `docs/releases/README.md` of `master`.
+  It dispatches only to a 3.x tag that has the images workflow, so it does
+  nothing before the first release after the pull request to `next`, and it
+  runs nothing of 2.x.
+
+The images are pushed for the first time by the first release after both
+are merged (decision 4). Turning on Immutable Releases (decision 2) and
+making the package public (decision 7) are the owner's steps: the first
+before that release, the second after its first images passed their check.
 
 ## 13. Not chosen
 
@@ -475,4 +606,11 @@ Read on 2026-12-03.
   https://zenn.dev/shunsuke_suzuki/articles/github-immutable-release,
   https://docs.github.com/en/billing/concepts/product-billing/github-actions,
   https://docs.github.com/en/billing/concepts/product-billing/github-packages,
-  https://docs.github.com/en/actions/reference/runners/github-hosted-runners
+  https://docs.github.com/en/actions/reference/runners/github-hosted-runners,
+  https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows,
+  https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility,
+  https://docs.github.com/en/packages/learn-github-packages/deleting-and-restoring-a-package
+- This repository: `gh api repos/matsumotory/ngx_mruby` (the default
+  branch), `.github/workflows/nginx-tests-nightly.yml` on `master`, and the
+  log of the job `build (1.30.6, TRUE)` of run
+  https://github.com/matsumotory/ngx_mruby/actions/runs/47083368245
