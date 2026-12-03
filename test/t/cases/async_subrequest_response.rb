@@ -32,4 +32,20 @@ end
   end
 end
 
+# Two subrequests from one handler (next runs a sequence of them): the first
+# answers with a header and a body, the second ends before a response header.
+# Before the fix last_response kept the whole response of the first
+# ("200|ok|X-Ok").
+[
+  ['/ok,/not_found', '404||', 'return 404'],
+  ['/ok,/raises', '500||', 'a content handler that raises'],
+  ['/ok,/no_output', '200||', 'a content handler without output'],
+].each do |locations, line, what|
+  t.assert('async sub_request', "the response of a second subrequest that ends with #{what} keeps nothing of the first") do
+    code, body = async_subrequest_response("/check_two?#{locations}")
+    t.assert_equal 200, code
+    t.assert_equal line, body
+  end
+end
+
 t.report
