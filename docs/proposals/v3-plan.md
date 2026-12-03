@@ -13,10 +13,11 @@ paragraph and steps 2, 4, 7 and 8 of section 6; the heading and
 introduction of section 7, its items 12 and 13 and the open question after
 them; and the related lines of sections 1, 3.5, 8 and 9. The agent proxy
 rows of step 4 and the parallel start of parts (a) and (c) of step 7 were
-decided on 2026-10-29 (section 7, item 15); the order inside step 7, the
-release conditions that steps 7 and 8 add for `v3.0.0-rc.1` and v3.0.0,
-and the targets in section 8 are proposals of that amendment, not
-decisions. Items 1 and 6 of section 7 were amended and item 15 adopted on
+decided on 2026-10-29 (section 7, item 15). The order inside step 7 and
+the condition that step 7 adds for `v3.0.0-rc.1` and v3.0.0 were decided
+on 2026-12-03 (section 7, item 16). The condition that step 8 adds for
+`v3.0.0-rc.1` and the targets in section 8 are proposals of that
+amendment, not decisions. Items 1 and 6 of section 7 were amended and item 15 adopted on
 2026-10-29. The handler-code frame decision of 2026-10-15 is recorded in
 section 7, item 14 (#502). Facts cite a file and line or a URL with its
 date. Statements marked "unverified" come from reading code only and still
@@ -672,9 +673,9 @@ demand from users.
    and 6. Decided on 2026-10-29 (item 15 of section 7): parts (a) and (c)
    start after the safety net, beside step 4 and not after step 3, and they
    do not hold back step 4 or `v3.0.0-alpha.1`. Its parts and what each waits for
-   (a proposal of the 2026-10-04 amendment, from the dependencies in
-   section 4, not a decision, except the waits of (a) and (c), which item 15
-   of section 7 decides):
+   (from the dependencies in section 4; the waits of (a) and (c) were decided
+   on 2026-10-29, item 15 of section 7, and the order of the parts on
+   2026-12-03, item 16):
    (a) the shared dictionary, after the safety net of step 2, beside step 4
    (done by [#898](https://github.com/matsumotory/ngx_mruby/pull/898));
    (b) the SSE event filter and the JSON body read, after step 4;
@@ -686,11 +687,13 @@ demand from users.
    of 2026-10-03), and budgets shared across hosts, after the fiber
    lifecycle of step 4;
    (e) the reference proxy and its how-to, on the parts that exist.
-   Proposed in the same amendment, not decisions: `v3.0.0-rc.1` waits for
-   (a), (b), (c) and the reference proxy built on them, and (d) does not
-   hold back rc.1 or v3.0.0. The design of the socket API is still to be
-   evaluated (the Pillar C row), and until (d) lands the reference proxy
-   keeps its budgets in the shared dictionary of one host.
+   Decided on 2026-12-03 (item 16 of section 7): (b) is the next part to
+   start, since step 4, which it waits for, is done in `v3.0.0-alpha.1`;
+   (e) is built on (a), (b) and (c); `v3.0.0-rc.1` waits for (a), (b), (c)
+   and the reference proxy built on them; and (d) does not hold back rc.1
+   or v3.0.0. The design of the socket API is still to be evaluated (the
+   Pillar C row), and until (d) lands the reference proxy keeps its
+   budgets in the shared dictionary of one host.
    Each feature lands with its perf and soak scenarios (section 8).
 8. **Capabilities on demand** (Pillar C, the rows that step 7 does not
    schedule): SSL repositioning, read-only TLS facts and stream phases only
@@ -704,7 +707,8 @@ demand from users.
 
 Items 1 to 11 were adopted on 2026-10-03, items 12 and 13 on 2026-10-04,
 and item 14 on 2026-10-15. The amendments to items 1 and 6 and the
-decisions in item 15 were adopted on 2026-10-29.
+decisions in item 15 were adopted on 2026-10-29. Item 16 was adopted on
+2026-12-03.
 
 1. mruby target for v3: **4.1.0** (4.1.0-rc2, which contains the
    #7032 fix, until released), not 4.0.0, because 4.1 fixes GC registration counting that the
@@ -822,6 +826,25 @@ decisions in item 15 were adopted on 2026-10-29.
     - The body of the published GitHub release v2.7.2 gets the section
       "Behavior changes: read before upgrading" in English and then in
       Japanese, as the body of v2.7.1 has.
+16. Order inside step 7 of section 6 and the condition of `v3.0.0-rc.1`
+    for the agent proxy, decided on 2026-12-03.
+    - Part (b), the SSE event filter and the JSON body read, is the next
+      part to start. What it waits for, the core stabilization of step 4,
+      is done in `v3.0.0-alpha.1`.
+    - Part (e), the reference proxy and its how-to, is built on parts (a),
+      (b) and (c).
+    - `v3.0.0-rc.1` waits for parts (a), (b) and (c) and the reference
+      proxy built on them. Part (d), the non-blocking socket API with
+      worker timers, Redis on it and budgets shared across hosts, holds
+      back neither `v3.0.0-rc.1` nor v3.0.0. Until (d) lands, the reference
+      proxy keeps its budgets in the shared dictionary of one host.
+    - Rationale: the wait of (b) is met, so nothing holds it back. The
+      design of the socket API has not been evaluated yet; making (d) a
+      condition of `v3.0.0-rc.1` would leave open when rc.1 can be tagged.
+    - Still a proposal, not part of this decision: the condition of step 8
+      (`v3.0.0-rc.1` when the site and the examples are complete) and its
+      statement that the reference proxy is among those examples, and the
+      targets in section 8.
 
 One question that the 2026-10-04 amendment raises is open. It is not part of
 item 13 or of any decision above. Should a later release add a mode in which

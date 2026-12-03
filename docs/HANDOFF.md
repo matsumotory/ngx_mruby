@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-03 (18:00 JST)
+## State as of 2026-12-03 (18:30 JST)
 
 - Heads: `master` is `f7466c1f7`, the merge of
   [#914](https://github.com/matsumotory/ngx_mruby/pull/914) (2026-12-03 03:14 JST),
@@ -83,8 +83,10 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `45a931c5f`, the merge of
-  [#916](https://github.com/matsumotory/ngx_mruby/pull/916) (2026-12-03 17:48 JST),
+  all below. `next` is `c6829c803`, the merge of
+  [#918](https://github.com/matsumotory/ngx_mruby/pull/918) (2026-12-03 18:21 JST),
+  below; before it, `45a931c5f`, the merge of
+  [#916](https://github.com/matsumotory/ngx_mruby/pull/916) (17:48 JST),
   below; before it, `630b4d411`, the merge of
   [#915](https://github.com/matsumotory/ngx_mruby/pull/915) (17:22 JST),
   below; before it, `435179bd5`, the merge of
@@ -193,8 +195,8 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
-  requests are [#917](https://github.com/matsumotory/ngx_mruby/pull/917) (`next`),
-  below, and [#918](https://github.com/matsumotory/ngx_mruby/pull/918) (`next`). `v2.x` mirrors `master`.
+  request is [#917](https://github.com/matsumotory/ngx_mruby/pull/917) (`next`),
+  below. `v2.x` mirrors `master`.
   The latest pre-release is 3.0.0-alpha.5: the tag `v3.0.0-alpha.5` is
   on `2829bfdc3`, the merge of the `mruby_upstream_keepalive` fixes from the
   advisory's private fork, and
@@ -1242,8 +1244,14 @@
   2026-12-02): the subtree merge, the Prism sources again (the same ruby/prism
   commit as 4.1.0-rc2), and the release notes, install guide, migration guide
   and plan. mruby changed only `include/mruby/version.h` and its
-  documentation between the two tags. It is a draft until its local checks
-  are quoted.
+  documentation between the two tags. The top of its body says whether it
+  is a draft or ready, and on which commits its checks ran.
+- [#918](https://github.com/matsumotory/ngx_mruby/pull/918) (`next`): wrote the
+  decision of 2026-12-03 on the order inside step 7 of section 6 of the plan
+  and the condition of `v3.0.0-rc.1` for the agent proxy (item 16 of
+  section 7 of `docs/proposals/v3-plan.md`, the row of "Decisions" below),
+  and the Queue rows of step 7 and of step 5. It was merged on 2026-12-03
+  at 18:21 JST as `c6829c803`.
 - [#916](https://github.com/matsumotory/ngx_mruby/pull/916) (`next`): brought this file to the
   state after the merge of #915: the time of the state, the head of `next`,
   the open pull request and the entry of #915. It was merged on 2026-12-03
@@ -2105,6 +2113,25 @@ constraints, with dates. Proposals are identified separately from adopted
 decisions. Conversation quotations and attribution are not a substitute for
 checking whether a decision fits the evidence and requirements.
 
+- **2026-12-03, the order inside step 7 of the plan (the agent proxy) and
+  the condition of `v3.0.0-rc.1` for it.** Part (b), the SSE event filter and
+  the JSON body read, is the next part to start. Part (e), the reference
+  proxy and its how-to, is built on parts (a), (b) and (c).
+  `v3.0.0-rc.1` waits for parts (a), (b) and (c) and the reference proxy
+  built on them. Part (d), the non-blocking socket API with worker timers,
+  Redis on it and budgets shared across hosts, holds back neither
+  `v3.0.0-rc.1` nor v3.0.0; until (d) lands, the reference proxy keeps its
+  budgets in the shared dictionary of one host. Scope: step 7 of section 6
+  and item 16 of section 7 of `docs/proposals/v3-plan.md`. Rationale: what
+  (b) waits for, step 4, is done in `v3.0.0-alpha.1`, so nothing holds it
+  back; the design of the socket API has not been evaluated, and making (d)
+  a condition of `v3.0.0-rc.1` would leave open when rc.1 can be tagged.
+  Constraints: the condition of step 8 (`v3.0.0-rc.1` when the site and the
+  examples are complete), its statement that the reference proxy is among
+  those examples, and the targets in section 8 of the plan are still
+  proposals and are not decided here. Replaces: the text of the plan and of
+  the Queue row of step 7 that called the order inside step 7 and the
+  conditions of `v3.0.0-rc.1` proposals of the 2026-10-04 amendment.
 - **2026-12-03, `Nginx::Async::HTTP.last_response` on `next`.** `next` gets
   the change of `last_response` of 2.7.18 (the status nginx finalized a
   subrequest with, an empty body and the subrequest's own headers for a
@@ -2417,7 +2444,8 @@ Taken up and still open: none.
 | The comments in `src/` and `test/` that name `docs/proposals/core-stabilization.md` (21 places, `git grep -n core-stabilization -- src test`) and `docs/proposals/core-alpha1.md` (47 places, `git grep -n core-alpha1 -- src test`): the two proposals are now in `docs/proposals/archive/`. To do: the next pull request that changes those files points them at the new paths, or at the section "How a handler waits" of `docs/DEVELOPMENT.md` | `next` | The next code pull request that touches those files (a change of `src/`, even of its comments alone, makes `test/ci/changes.sh` give `build=standard`, so the run builds four cells and starts `soak` and `perf`) |
 | The ASan cell with `-DNGX_DEBUG_PALLOC -DNGX_DEBUG_MALLOC` (3.7 of the plan), so that ASan sees an access that runs from one pool allocation into the next | `next`, then `master` | Done in [#890](https://github.com/matsumotory/ngx_mruby/pull/890) (`next`) and [#892](https://github.com/matsumotory/ngx_mruby/pull/892) (`master`) |
 | A test build with `ngx_otel_module` (nginx/nginx-otel, built with CMake against the nginx source of `test.sh`) and an OTLP receiver for the case of the observability sample of 3.2 of the site proposal | `next` | The harness rewrite (the row above), of which this waits for what is left: the requests from CRuby ([#870](https://github.com/matsumotory/ngx_mruby/pull/870)) and the HTTP/2 and HTTP/3 clients. [#706](https://github.com/matsumotory/ngx_mruby/pull/706) added `master_process on`, several workers and reloads |
-| Step 7 of section 6 of the plan, the agent proxy, parts (a) to (e); (a), the shared dictionary, is done in [#898](https://github.com/matsumotory/ngx_mruby/pull/898), (c), the upstream peer hook and the first-byte deadline, is done in [#899](https://github.com/matsumotory/ngx_mruby/pull/899), and (b), (d) and (e) do not exist on `next` | `next` | (b) and (d) wait for step 4. The order inside the step is a proposal of the 2026-10-04 amendment until the owner decides it. The `serves:` notes on the rows of the plan name the uses of [the ledger](proposals/edge-control.md#use-cases-and-the-features-they-need) that each part serves |
+| Step 7 of section 6 of the plan, the agent proxy, parts (a) to (e); (a), the shared dictionary, is done in [#898](https://github.com/matsumotory/ngx_mruby/pull/898), (c), the upstream peer hook and the first-byte deadline, is done in [#899](https://github.com/matsumotory/ngx_mruby/pull/899), and (b), (d) and (e) do not exist on `next` | `next` | Order decided on 2026-12-03 (see "Decisions"): (b), the SSE event filter and the JSON body read, is next and waits for nothing, since step 4 is done in `v3.0.0-alpha.1`. (e), the reference proxy and its how-to, is built on (a), (b) and (c). `v3.0.0-rc.1` waits for (a), (b), (c) and the reference proxy. (d) waits for the evaluation of the socket API design (the Pillar C row of the plan) and holds back neither rc.1 nor v3.0.0; until then the reference proxy keeps its budgets in the shared dictionary of one host. The `serves:` notes on the rows of the plan name the uses of [the ledger](proposals/edge-control.md#use-cases-and-the-features-they-need) that each part serves |
+| Step 5 of section 6 of the plan, distribution (Pillar D): the `.so` per nginx version, OCI images and releases with attestations; the Pillar D candidates are not built on `next` yet | `next` | Nothing. The next work is a design (a proposal in `docs/proposals/`) that decides which of the Pillar D candidates to build first and how. By the priority of section 6, step 7 does not delay steps 4, 5 and 6 |
 | The AI uses of v3 beyond the agent proxy: the next work comes from [the ledger of the uses](proposals/edge-control.md#use-cases-and-the-features-they-need), first its rows at `designing` ([MCP tool authorization](proposals/edge-control.md#mcp-tool-authorization), whose first recipe uses two tenants and read and write mock tools, [MCP tool profiles](proposals/edge-control.md#mcp-tool-profiles), [MCP progressive retrieval](proposals/edge-control.md#mcp-progressive-retrieval), and [Model API fallback](proposals/edge-control.md#llm-api-fallback), whose test is in section 8 of the plan), then its rows at `direction`. This row copies the ledger; when they disagree, the ledger holds | `next` | What is left of step 4 of the plan (the row of step 4 above); the fallback also waits for step 7 of the plan (the row above). No API for these uses is designed yet |
 | `examples/check_example.py` on Docker Desktop for Mac: right after the `sed` of the step "Change the route without changing the request" edits `route.rb` in the bind mount, the request can still get the old route, which a second later is the new one (23 of 50 and 26 of 30 requests with the example of `next` at `d51072294`; the steps pass in a Linux container on a checkout in a Docker volume, and in CI). So the local run that AGENTS.md asks for stops at that step in part of the runs, and a reader who pastes the block sees the old route once. To do: make the steps and the check hold there too, for example by a wait before the request, and say in the README that an edit can take a second to reach the container on macOS | `next` | Ready to start; found in [#889](https://github.com/matsumotory/ngx_mruby/pull/889) |
 | Remove `example/` (`README.md`, `nginx.conf`, `proxy.rb`, `set.rb`, `set2.rb`, `unified_hello.rb`): no CI job starts it, no page links it, and its `/proxy` location picks among `test1.example.com` to `test3.example.com`, which are unreachable; `examples/start/` is checked by `examples.yml` | `next` | Done in [#791](https://github.com/matsumotory/ngx_mruby/pull/791): the directory and the sentence about `example/nginx.conf` in `docs/proposals/site.md` are removed; no other reference existed, and no release note is needed because no configuration, script or build reads the directory |
