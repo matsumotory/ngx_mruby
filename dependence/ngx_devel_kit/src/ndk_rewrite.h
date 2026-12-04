@@ -4,6 +4,15 @@
 
 
 
+/* Added in nginx 1.31.3 and backported to 1.30.4; not in freenginx.
+ * ngx_mruby carries this patch on the vendored NDK; see AGENTS.md "Do not". */
+#if !defined(freenginx)                                               \
+    && (nginx_version >= 1030004)                                     \
+    && (nginx_version < 1031000 || nginx_version >= 1031003)
+#define NDK_HAVE_HTTP_SCRIPT_COMPLEX_VALUE_END_CODE
+#endif
+
+
 /* used for plugging into the rewrite module (taken from the rewrite module) */
 
 typedef struct {
