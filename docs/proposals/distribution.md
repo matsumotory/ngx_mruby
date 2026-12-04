@@ -135,6 +135,10 @@ builds.
   trigger has run it once: `nginx-tests.yml` is not on `master`, and its
   nightly dispatch on `next` works because its first runs were
   `pull_request` runs (the earliest, run 42604459453, on 2026-11-09).
+- Permissions: a job's `permissions` set the access of the `GITHUB_TOKEN`
+  of that job. "The `GITHUB_TOKEN` has read-only permissions in pull
+  requests from forked repositories"; for a pull request from a branch of
+  the same repository, the write permissions that a job declares stay.
 - The permission `artifact-metadata: write`, with `push-to-registry: true`,
   lets the action create storage records on an organization's linked
   artifacts page. This repository belongs to a personal account, so the
@@ -324,7 +328,18 @@ pull request changes the files of the build: the Dockerfile, the check
 script, the tarball script and the two workflow files. A draft skips the
 jobs, as the other workflows do, so the run that counts starts when the
 pull request is marked ready. These runs build and check without
-publishing: no write permission, no push, no attestation, no upload. The
+publishing, and the workflows make sure of it by their jobs, not by the
+event: each job's `permissions` set what the `GITHUB_TOKEN` of that job
+can do, and only a pull request from a fork turns write permissions into
+read-only ones, so the run of a pull request from a branch of this
+repository gets every write permission that its jobs declare. So the
+build and the check of section 6 are jobs with `contents: read` only, and
+the push to GHCR, the attestations and the upload to the draft are
+separate jobs with the write permissions they need (`packages: write`,
+`id-token: write`, `attestations: write`, `contents: write`), which do
+not run on `pull_request` (`if: github.event_name != 'pull_request'`)
+and take the built images or tarball from the build jobs. One job never
+does both. The
 implementing pull request to `next` makes the first run of both, which is
 why a dispatch of the tarball workflow at the first release and the
 rebuilds from `master` are accepted; the images workflow also runs on the
@@ -588,7 +603,9 @@ Two pull requests carry out the decisions, since a workflow with a
   images); if that fails, it stops and the owner gets the alternatives (NDK
   linked into the module, or the `mruby_set` path without NDK). Its run
   when it is marked ready is the first run of the tarball workflow and of
-  the images workflow (5.2), so that a dispatch reaches them later. Before
+  the images workflow (5.2), so that a dispatch reaches them later; the
+  review of that pull request checks that its build jobs are read-only and
+  that its publishing jobs do not run on `pull_request`. Before
   the first release, the session dispatches the tarball workflow once on
   `next` without `release`, to see that the dispatch is accepted before a
   draft waits for it.
@@ -655,6 +672,7 @@ Read on 2026-12-03.
   https://docs.github.com/en/billing/concepts/product-billing/github-packages,
   https://docs.github.com/en/actions/reference/runners/github-hosted-runners,
   https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows,
+  https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax,
   https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility,
   https://docs.github.com/en/packages/learn-github-packages/deleting-and-restoring-a-package
 - This repository: `gh api repos/matsumotory/ngx_mruby` (the default
