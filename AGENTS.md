@@ -761,6 +761,17 @@ sh test.sh
 - Edit `mruby/` or `dependence/ngx_devel_kit/` by hand. They are vendored with
   git subtree and updated only with `./update-mruby-subtree [ref]` and
   `./update-devkit-subtree [ref]` (see `docs/DEVELOPMENT.md`), in a PR of their own.
+  - The one exception is the nginx complex value end code that the vendored
+    ngx_devel_kit carries in `src/ndk_rewrite.c` and `src/ndk_rewrite.h`
+    (`ndk_http_rewrite_value`), guarded by
+    `NDK_HAVE_HTTP_SCRIPT_COMPLEX_VALUE_END_CODE`. nginx 1.31.3 and 1.30.4
+    expect a module that reuses `ngx_http_script_complex_value_code` to append
+    `ngx_http_script_complex_value_end_code`; without it the worker ends when
+    the value is evaluated. The patch is the same as the one pkg-oss carries
+    on NDK 0.3.4, and `docs/releases/v2.7.19.md` records it. Keep it as a
+    minimal, guarded diff so a resync with `./update-devkit-subtree` preserves
+    it, and drop it (let the resync overwrite it) once upstream ngx_devel_kit
+    ships the fix. Do not add other hand edits to these trees.
 - Edit generated files: `config`, `Makefile`, `config.status`, `config.log`
   (outputs of `./configure`; edit `config.in` / `Makefile.in` instead).
   `configure` is autoconf output: edit `configure.in`, regenerate with `autoconf`
