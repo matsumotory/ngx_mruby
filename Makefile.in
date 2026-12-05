@@ -23,6 +23,15 @@ endif
 
 MRUBY_ROOT=@MRUBY_ROOT@
 NDK_ROOT=@NDK_ROOT@
+# How nginx's configure takes NDK: linked into the nginx binary
+# (--add-module, the default), or built as the dynamic module
+# ndk_http_module.so (--add-dynamic-module), which nginx then loads with
+# load_module before ngx_http_mruby_module.so. Set it on the make command
+# line (make NDK_CONFIG_ADD_MODULE_OPT_NAME=--add-dynamic-module): the
+# dynamic cell of test.sh and the images of dist/Dockerfile do, so that
+# the module runs with NDK loaded as a module, as in an official nginx
+# image. It takes effect when nginx is configured (objs/Makefile).
+NDK_CONFIG_ADD_MODULE_OPT_NAME=--add-module
 
 # libmruby.flags.mak contains MRUBY_* variables. It is created while building mruby.
 MRUBY_MAK_FILE := $(MRUBY_ROOT)/build/host/lib/libmruby.flags.mak
@@ -107,7 +116,7 @@ build_ngx_mruby: build_mruby $(NGX_SRC_ROOT)/objs/Makefile
 
 $(NGX_SRC_ROOT)/objs/Makefile: $(NGX_MAKEFILE_DEPENDS_TARGET)
 	(cd $(NGX_SRC_ROOT) \
-	&& $(NGX_CONFIGURE) $(NGX_CONFIG_ADD_MODULE_OPT_NAME)=$(NGX_MRUBY_ROOT) --add-module=$(NDK_ROOT) $(NGX_CONFIG_OPT))
+	&& $(NGX_CONFIGURE) $(NGX_CONFIG_ADD_MODULE_OPT_NAME)=$(NGX_MRUBY_ROOT) $(NDK_CONFIG_ADD_MODULE_OPT_NAME)=$(NDK_ROOT) $(NGX_CONFIG_OPT))
 
 # libmruby.flags.mak is generated or updated, so invoke make command to reevaluate MRUBY_* variables in it.
 mrbgems_config: $(MRUBY_MAK_FILE)
