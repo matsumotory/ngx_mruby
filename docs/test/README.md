@@ -2416,9 +2416,12 @@ images; one cell of the full matrix, nginx 1.31.8 with the dynamic module,
 runs with `NDK_LINKED` (nightly, on a tag, with the label `full-matrix`
 and on "Run workflow"). After the install, `test.sh` reads from `nginx -V`
 how nginx was configured to add NDK, and stops when that is not what the
-run asks for (a `build_dynamic/` that an older `test.sh`, or a run with
-the other value of `NDK_LINKED`, configured): it says to remove
-`objs/Makefile` and run it without `ONLY_BUILD_NGX_MRUBY`.
+run asks for, which a build directory configured the other way can give
+when the build did not configure nginx again: it says to remove
+`objs/Makefile` and run it without `ONLY_BUILD_NGX_MRUBY`. A run with the
+other value of `NDK_LINKED` in the same `build_dynamic/` leaves the
+`ndk_http_module.so` of the earlier run in the install directory; with
+`NDK_LINKED` the configuration and the helpers do not load it.
 
 The workflows. Both run on a ready pull request to `next` that changes
 `dist/` or one of the two workflow files, and build and check there without

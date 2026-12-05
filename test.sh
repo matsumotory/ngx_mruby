@@ -159,11 +159,12 @@ for m in --with-http_v2_module --with-http_v3_module; do
     esac
 done
 
-# nginx is configured again only when objs/Makefile is missing, so a build
-# directory keeps the way NDK was added when it was configured: linked into
-# nginx (--add-module) by an older test.sh, by NDK_LINKED or by the static
-# build, or as ndk_http_module.so (--add-dynamic-module). The test
-# configuration loads ndk_http_module.so only in the second case.
+# A build directory keeps the way NDK was added when nginx was last
+# configured: linked into nginx (--add-module) by an older test.sh, by
+# NDK_LINKED or by the static build, or as ndk_http_module.so
+# (--add-dynamic-module). The test configuration loads ndk_http_module.so
+# only in the second case, so the run stops when the build did not
+# configure nginx again for the way it asks for.
 ndk_opt=`printf '%s\n' "$nginx_v" | tr ' ' '\n' | grep 'ngx_devel_kit$' | sed 's/=.*//'` || true
 if [ "$ndk_opt" != "$NDK_CONFIGURE_OPT" ]; then
     echo "test.sh: ${NGINX_INSTALL_DIR}/sbin/nginx was configured with '${ndk_opt}' for NDK, not '${NDK_CONFIGURE_OPT}' (NDK_LINKED is '${NDK_LINKED}'); remove ${BUILD_DIR}/${NGINX_SRC_VER}/objs/Makefile and run test.sh without ONLY_BUILD_NGX_MRUBY, so that nginx is configured again (\"Testing\" in docs/test/README.md)" >&2
