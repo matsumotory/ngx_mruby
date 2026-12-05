@@ -1,0 +1,442 @@
+name: images
+
+# The images of ngx_mruby on GHCR, ghcr.io/matsumotory/ngx_mruby
+# ("Installing the image" in docs/install/README.md; "Images and the
+# source tarball" in docs/test/README.md). Each image is an official nginx
+# image (Debian or Alpine) with ndk_http_module.so and
+# ngx_http_mruby_module.so loaded, built by dist/Dockerfile from the source
+# tarball of the release and checked by dist/check_image.sh before it is
+# pushed. The cells: the newest nginx of the mainline and of the stable
+# line (the tags nginx:mainline and nginx:stable when the run starts), on
+# Debian and on Alpine, for linux/amd64 and linux/arm64 (each on a runner
+# of its architecture); the two architectures of a tag are one manifest
+# list.
+#
+# When it runs:
+# - the push of a v3.* tag, which publishing a 3.x release creates
+#   ("The GitHub release" in docs/releases/README.md): every cell, pushed
+#   with the tags <version>-nginx<nginx> and <version>-nginx<nginx>-alpine;
+#   for the newest 3.x release without a pre-release part also mainline,
+#   latest, stable, mainline-alpine, alpine and stable-alpine;
+# - "Run workflow" on a tag: the same for the lines and libcs of the
+#   inputs, to rebuild the images of a release on a new base image; with
+#   the input publish off, or on a branch, it builds and checks only;
+# - a ready pull request to next that changes the files of the build:
+#   every cell is built and checked, nothing is pushed. A draft runs
+#   nothing, and marking it ready for review starts the run.
+#
+# The jobs that build and check have contents: read only. Pushing,
+# the attestations and the tags are in the jobs publish and manifest, which
+# have the write permissions and do not run on pull_request: the
+# GITHUB_TOKEN of a pull request from a branch of this repository keeps the
+# write permissions that its jobs declare, so the event alone would not
+# keep a pull request from publishing.
+on:
+  push:
+    tags:
+      - 'v3.*'
+  pull_request:
+    # GitHub's defaults (opened, synchronize, reopened) and the move of a
+    # draft to ready for review: a draft runs nothing (the job's if).
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches:
+      - next
+    paths:
+      - 'dist/**'
+      - '.github/workflows/images.yml'
+      - '.github/workflows/tarball.yml'
+  workflow_dispatch:
+    inputs:
+      lines:
+        description: 'The nginx lines to build, separated by spaces: mainline, stable'
+        type: string
+        default: 'mainline stable'
+      libcs:
+        description: 'The base images to build on, separated by spaces: debian, alpine'
+        type: string
+        default: 'debian alpine'
+      publish:
+        description: 'Push the images and move their tags (only when run on a v3.* tag)'
+        type: boolean
+        default: true
+
+# A new push to a pull request cancels the run for its previous commit.
+# Runs on a tag are not cancelled: a newer run of the same tag waits.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  IMAGE: ghcr.io/matsumotory/ngx_mruby
+
+jobs:
+  # The version, whether the run publishes, and the cells. The outputs:
+  # - version: the tag without its v, or on a branch MODULE_VERSION of
+  #   src/http/ngx_http_mruby_module.h with -dev;
+  # - publish: "true" on a tag pushed, or run with the input publish;
+  # - moving: "true" when publish is and the tag is the newest 3.x release
+  #   without a pre-release part: the tags that move go to its images;
+  # - matrix: one cell per nginx version, libc and architecture, with the
+  #   base image by its digest, the runner and the tag of the image.
+  plan:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      publish: ${{ steps.plan.outputs.publish }}
+      moving: ${{ steps.plan.outputs.moving }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      # The tags, to tell the newest 3.x release.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Decide the version, the cells and whether to publish
+        id: plan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_LINES: ${{ inputs.lines }}
+          INPUT_LIBCS: ${{ inputs.libcs }}
+          INPUT_PUBLISH: ${{ inputs.publish }}
+        run: |
+          set -euo pipefail
+          module_version=$(sed -n 's/^#define MODULE_VERSION "\(.*\)"$/\1/p' src/http/ngx_http_mruby_module.h)
+          if [ "${REF_TYPE}" = tag ]; then
+            case "${REF_NAME}" in
+              v3.*) version=${REF_NAME#v} ;;
+              *) echo "::error title=plan::${REF_NAME} is not a 3.x tag"; exit 1 ;;
+            esac
+          else
+            version=${module_version}-dev
+          fi
+          # A pre-release tag reports its version without the pre-release
+          # part ("Before the tag" in docs/releases/README.md).
+          if [ "${version%%-*}" != "${module_version}" ]; then
+            echo "::error title=plan::the version ${version} does not match MODULE_VERSION ${module_version}"
+            exit 1
+          fi
+          publish=false
+          if [ "${REF_TYPE}" = tag ]; then
+            if [ "${EVENT_NAME}" = push ] || { [ "${EVENT_NAME}" = workflow_dispatch ] && [ "${INPUT_PUBLISH}" = true ]; }; then
+              publish=true
+            fi
+          elif [ "${INPUT_PUBLISH:-}" = true ]; then
+            echo "::notice title=plan::a run on a branch builds and checks, and publishes nothing"
+          fi
+          newest=$(git tag -l 'v3.*' | grep -v -- '-' | sort -V | tail -n 1 || true)
+          moving=false
+          if [ "${publish}" = true ] && [ "${REF_NAME}" = "${newest}" ]; then
+            moving=true
+          fi
+          lines=${INPUT_LINES:-mainline stable}
+          libcs=${INPUT_LIBCS:-debian alpine}
+          for w in ${lines}; do
+            case "${w}" in mainline | stable) ;; *) echo "::error title=plan::unknown line ${w}"; exit 1 ;; esac
+          done
+          for w in ${libcs}; do
+            case "${w}" in debian | alpine) ;; *) echo "::error title=plan::unknown libc ${w}"; exit 1 ;; esac
+          done
+          # The nginx version of each line (NGINX_VERSION of nginx:<line>),
+          # and the base image of each cell by the digest of its manifest
+          # list, which is also the label org.opencontainers.image.base.digest.
+          cells=()
+          for line in ${lines}; do
+            nginx=$(docker buildx imagetools inspect "nginx:${line}" --format '{{json .Image}}' |
+              jq -r '."linux/amd64".config.Env[] | select(startswith("NGINX_VERSION=")) | sub("NGINX_VERSION="; "")')
+            case "${nginx}" in
+              [0-9]*.[0-9]*.[0-9]*) ;;
+              *) echo "::error title=plan::no NGINX_VERSION in nginx:${line}"; exit 1 ;;
+            esac
+            for libc in ${libcs}; do
+              suffix=
+              [ "${libc}" = alpine ] && suffix=-alpine
+              base="nginx:${nginx}${suffix}"
+              digest=$(docker buildx imagetools inspect "${base}" --format '{{json .Manifest}}' | jq -r .digest)
+              for arch in amd64 arm64; do
+                runner=ubuntu-24.04
+                [ "${arch}" = arm64 ] && runner=ubuntu-24.04-arm
+                cells+=("$(jq -nc --arg line "${line}" --arg nginx "${nginx}" --arg libc "${libc}" \
+                  --arg arch "${arch}" --arg runner "${runner}" --arg base "${base}@${digest}" \
+                  --arg digest "${digest}" --arg tag "${version}-nginx${nginx}${suffix}" \
+                  '{line: $line, nginx: $nginx, libc: $libc, arch: $arch, runner: $runner, base: $base, base_digest: $digest, tag: $tag, cell: "\($nginx)-\($libc)-\($arch)"}')")
+              done
+            done
+          done
+          matrix=$(printf '%s\n' "${cells[@]}" | jq -sc '{include: .}')
+          echo "version ${version}, publish ${publish}, moving ${moving} (newest 3.x release: ${newest:-none})"
+          echo "${matrix}" | jq .
+          {
+            echo "version=${version}"
+            echo "publish=${publish}"
+            echo "moving=${moving}"
+            echo "matrix=${matrix}"
+          } >> "${GITHUB_OUTPUT}"
+
+  # The source tarball that the images are built from. On a tag whose
+  # release has the tarball (dist/make_tarball.sh, attached by
+  # .github/workflows/tarball.yml), that asset, after gh attestation
+  # verify shows that the tarball workflow made it from the commit of the
+  # tag; otherwise (a pull request, a branch, or a release without the
+  # asset) the tarball made here from the checkout, with the gems at the
+  # commits of the lock and hiredis at its tag.
+  source:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      attestations: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Get the source tarball
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          name="ngx_mruby-${VERSION}.tar.gz"
+          mkdir -p source
+          asset=
+          if [ "${REF_TYPE}" = tag ]; then
+            asset=$(gh release view "${REF_NAME}" -R "${REPO}" --json assets --jq ".assets[].name | select(. == \"${name}\")" 2>/dev/null || true)
+          fi
+          if [ -n "${asset}" ]; then
+            gh release download "${REF_NAME}" -R "${REPO}" -p "${name}" -D source
+            gh attestation verify "source/${name}" -R "${REPO}" \
+              --signer-workflow "${REPO}/.github/workflows/tarball.yml" --source-digest "${SHA}"
+            echo "the asset ${name} of the release ${REF_NAME}"
+          else
+            sh dist/make_tarball.sh HEAD "${VERSION}" source
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: source
+          path: source/
+          retention-days: 1
+          if-no-files-found: error
+
+  # One image per cell: built without network from the tarball, checked
+  # with dist/check_image.sh, and its SBOM made (syft through
+  # anchore/sbom-action, with the bundled sources added by
+  # dist/sbom_add_bundled.rb). The image is kept as an OCI archive with its
+  # digest, so that publish pushes the manifest that was checked.
+  build:
+    needs: [plan, source]
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    name: build (${{ matrix.cell }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: source
+          path: context/
+      # The docker-container driver of buildx writes the OCI archive.
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the image
+        env:
+          BASE: ${{ matrix.base }}
+          BASE_DIGEST: ${{ matrix.base_digest }}
+          CELL: ${{ matrix.cell }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          docker buildx build -f dist/Dockerfile --provenance=false --sbom=false \
+            --build-arg "NGINX_IMAGE=${BASE}" --build-arg "NGX_MRUBY_VERSION=${VERSION}" \
+            --build-arg "NGX_MRUBY_REVISION=${SHA}" --build-arg "BASE_DIGEST=${BASE_DIGEST}" \
+            -t "ngx_mruby-check:${CELL}" --output "type=oci,dest=image.oci.tar" context
+          docker load -i image.oci.tar
+      - name: Check the image
+        env:
+          CELL: ${{ matrix.cell }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: sh dist/check_image.sh "ngx_mruby-check:${CELL}" "${VERSION}"
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ngx_mruby-check:${{ matrix.cell }}
+          format: spdx-json
+          output-file: sbom.syft.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+          dependency-snapshot: false
+      - name: Add the bundled sources to the SBOM, and record the digest
+        env:
+          CELL: ${{ matrix.cell }}
+          TAG: ${{ matrix.tag }}
+          LINE: ${{ matrix.line }}
+          LIBC: ${{ matrix.libc }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          tar -xzOf context/ngx_mruby-*.tar.gz --wildcards '*/bundled_sources.json' > bundled_sources.json
+          ruby dist/sbom_add_bundled.rb sbom.syft.spdx.json bundled_sources.json out/sbom.spdx.json
+          mv image.oci.tar out/
+          digest=$(tar -xOf out/image.oci.tar index.json | jq -r '.manifests[0].digest')
+          printf '%s %s %s %s\n' "${TAG}" "${LINE}" "${LIBC}" "${digest}" > "out/${CELL}.digest"
+          cat "out/${CELL}.digest"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-${{ matrix.cell }}
+          path: out/
+          retention-days: 1
+          if-no-files-found: error
+          compression-level: 0
+
+  # Pushes the checked image of each cell by its digest, without a tag,
+  # and attests its provenance and its SBOM (pushed to GHCR beside it).
+  publish:
+    needs: [plan, build]
+    if: needs.plan.outputs.publish == 'true' && github.event_name != 'pull_request'
+    strategy:
+      fail-fast: true
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    name: publish (${{ matrix.cell }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image-${{ matrix.cell }}
+          path: out/
+      - name: Push the image by its digest
+        id: push
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+          CELL: ${{ matrix.cell }}
+        run: |
+          set -euo pipefail
+          printf '%s' "${GH_TOKEN}" | docker login ghcr.io -u "${ACTOR}" --password-stdin
+          read -r _ _ _ digest < "out/${CELL}.digest"
+          skopeo copy --preserve-digests "oci-archive:out/image.oci.tar" "docker://${IMAGE}@${digest}"
+          echo "digest=${digest}" >> "${GITHUB_OUTPUT}"
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          sbom-path: out/sbom.spdx.json
+          push-to-registry: true
+          create-storage-record: false
+
+  # Writes a manifest list of the two architectures for each tag, moves
+  # the tags that move when the plan says so, and attests the provenance of
+  # each list.
+  manifest:
+    needs: [plan, publish]
+    if: needs.plan.outputs.publish == 'true' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    outputs:
+      lists: ${{ steps.lists.outputs.lists }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: image-*
+          path: images/
+      - name: Write the manifest lists and the tags
+        id: lists
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+          MOVING: ${{ needs.plan.outputs.moving }}
+        run: |
+          set -euo pipefail
+          printf '%s' "${GH_TOKEN}" | docker login ghcr.io -u "${ACTOR}" --password-stdin
+          cat images/*/*.digest | sort > digests.txt
+          cat digests.txt
+          lists=()
+          for tag in $(cut -d ' ' -f 1 digests.txt | sort -u); do
+            read -r _ line libc _ < <(grep "^${tag} " digests.txt | head -n 1)
+            sources=()
+            while read -r _ _ _ digest; do
+              sources+=("${IMAGE}@${digest}")
+            done < <(grep "^${tag} " digests.txt)
+            if [ "${#sources[@]}" -ne 2 ]; then
+              echo "::error title=manifest::${tag} has ${#sources[@]} images, not one per architecture"
+              exit 1
+            fi
+            tags=(-t "${IMAGE}:${tag}")
+            if [ "${MOVING}" = true ]; then
+              # The tags that move, named as the official image names them.
+              case "${line}-${libc}" in
+                mainline-debian) tags+=(-t "${IMAGE}:mainline" -t "${IMAGE}:latest") ;;
+                mainline-alpine) tags+=(-t "${IMAGE}:mainline-alpine" -t "${IMAGE}:alpine") ;;
+                stable-debian) tags+=(-t "${IMAGE}:stable") ;;
+                stable-alpine) tags+=(-t "${IMAGE}:stable-alpine") ;;
+              esac
+            fi
+            docker buildx imagetools create "${tags[@]}" "${sources[@]}"
+            list=$(docker buildx imagetools inspect "${IMAGE}:${tag}" --format '{{json .Manifest}}' | jq -r .digest)
+            echo "${IMAGE}:${tag} ${list}"
+            lists+=("${list}")
+          done
+          printf 'lists=%s\n' "$(printf '%s\n' "${lists[@]}" | jq -Rsc 'split("\n") | map(select(length > 0))')" >> "${GITHUB_OUTPUT}"
+
+  # The provenance of each manifest list, which `gh attestation verify
+  # oci://ghcr.io/matsumotory/ngx_mruby:<tag>` finds by the digest of the
+  # list.
+  attest-lists:
+    needs: manifest
+    strategy:
+      matrix:
+        digest: ${{ fromJSON(needs.manifest.outputs.lists) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Log in to GHCR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: printf '%s' "${GH_TOKEN}" | docker login ghcr.io -u "${ACTOR}" --password-stdin
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ matrix.digest }}
+          push-to-registry: true
+          create-storage-record: false
