@@ -76,10 +76,16 @@ fetch_commit() {
     rm -rf "$dir/.git/hooks"
 }
 
-# license_file DIR: the first license file at the top of DIR, or nothing.
+# license_file DIR: the first license file at the top of DIR, or else the
+# README at the top that states the license (some gems state it there and
+# in the license field of their mrbgem.rake only), or nothing.
 license_file() {
-    find "$1" -maxdepth 1 -type f \( -iname 'license*' -o -iname 'licence*' \
-        -o -iname 'copying*' -o -iname 'mit-license*' \) | LC_ALL=C sort | head -n 1
+    f=$(find "$1" -maxdepth 1 -type f \( -iname 'license*' -o -iname 'licence*' \
+        -o -iname 'copying*' -o -iname 'mit-license*' \) | LC_ALL=C sort | head -n 1)
+    if [ -z "$f" ]; then
+        f=$(find "$1" -maxdepth 1 -type f -iname 'readme*' -exec grep -il 'license' {} + | LC_ALL=C sort | head -n 1)
+    fi
+    printf '%s\n' "$f"
 }
 
 # The gems of the lock, one line per build and gem: the build, the URL,
@@ -111,6 +117,13 @@ while read -r build url gem_commit name; do
     lic=$(sed -n "s/^[[:space:]]*spec\.license[[:space:]]*=[[:space:]]*['\"]\([^'\"]*\)['\"].*/\1/p" "$tree/$rel/mrbgem.rake" | head -n 1)
     file=$(license_file "$tree/$rel")
     printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$rel" "${url%.git}" "$gem_commit" "" "$lic" "${file#"$tree/"}" >> "$manifest"
+    # mattn/mruby-onig-regexp carries the Onigmo release that it builds as
+    # a tarball of its own (BSD-2-Clause, COPYING inside that tarball).
+    for onig in "$tree/$rel"/onigmo-*.tar.gz; do
+        [ -f "$onig" ] || continue
+        onig_version=${onig##*/onigmo-}
+        printf '%s\t%s\t%s\t%s\t%s\t%s\n' "${onig#"$tree/"}" https://github.com/k-takata/Onigmo "" "${onig_version%.tar.gz}" BSD-2-Clause "" >> "$manifest"
+    done
 done <<EOF
 $gems
 EOF
