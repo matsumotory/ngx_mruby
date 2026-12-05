@@ -2,7 +2,65 @@
 
 ngx_mrubyを組み込んだnginxで、インラインとファイルのRubyを実行します。root権限を使わず、ループバックだけで試します。
 
-対象は`next`開発ブランチとnginx 1.31.8です。安定リリースではありません。リリース済みの2.xには、[安定版の導入手順](https://ngx.mruby.org/v2/guides/install/)を使ってください。結果を比較する前に、ソースのコミットとビルド設定を記録します。Dockerで先に試すには、[はじめにの例](../start/README.md)を使えます。既存環境の更新前には[リリースノート](../../releases/README.md)を確認してください。
+対象は`next`開発ブランチとnginx 1.31.8です。安定リリースではありません。リリース済みの2.xには、[安定版の導入手順](https://ngx.mruby.org/v2/guides/install/)を使ってください。結果を比較する前に、ソースのコミットとビルド設定を記録します。Dockerで先に試すには、[はじめにの例](../start/README.md)を使えます。既存環境の更新前には[リリースノート](../../releases/README.md)を確認してください。3.xのリリースをビルドせずに公式のnginxイメージで動かすときは、[イメージで導入する](#イメージで導入する)を使えます。
+
+## イメージで<wbr>導入する
+
+`v3.0.0-alpha.5`より後の3.xのリリースは、GitHub Container Registryにイメージを公開します。イメージの名前は`ghcr.io/matsumotory/ngx_mruby`です。2.xのイメージはありません。2.xは[2.x向けの導入手順](https://ngx.mruby.org/v2/guides/install/)でソースからビルドしてください。
+
+各イメージは、公式のnginxイメージの`/usr/lib/nginx/modules/`に、2つの動的モジュールを加えたものです。1つはNginx Development Kitの`ndk_http_module.so`で、もう1つは`ngx_http_mruby_module.so`です。`/etc/nginx/nginx.conf`の先頭の2行が、NDK、ngx_mrubyの順に読み込みます。
+
+1つのリリースには、ビルドした日のnginxのstableとmainlineの最新のパッチのイメージがあります。それぞれDebianとAlpineの公式イメージをベースにし、`linux/amd64`と`linux/arm64`をそろえます。
+
+| タグ | ベースのイメージ |
+|---|---|
+| `<version>-nginx<nginx>`。例は`3.0.0-nginx1.31.10` | `nginx:<nginx>`(Debian) |
+| `<version>-nginx<nginx>-alpine` | `nginx:<nginx>-alpine` |
+| 3.0.0から: `mainline`、`latest`、`stable` | 最新のリリースの、`nginx:mainline`と`nginx:stable`のイメージ |
+| 3.0.0から: `mainline-alpine`、`alpine`、`stable-alpine` | 同じものをAlpineで |
+
+pre-releaseには、バージョンを含むタグだけを付けます。同じリリースとnginxのバージョンのタグを、ベースのイメージの新しいビルドで作り直すことがあります。公式のnginxイメージのタグと同じ扱いです。1つのイメージを使い続けるときは、digestを指定してpullしてください(`ghcr.io/matsumotory/ngx_mruby@sha256:...`)。
+
+自分の`server`を`conf.d/`に置いて動かします。
+
+```sh
+cat > hello.conf <<'EOF'
+server {
+    listen 80;
+    location /hello {
+        mruby_content_handler_code 'Nginx.rputs "hello from ngx_mruby #{Nginx.module_version}\n"';
+    }
+}
+EOF
+docker run --rm -d --name ngx-mruby -p 127.0.0.1:8080:80 \
+  -v "$PWD/hello.conf:/etc/nginx/conf.d/default.conf:ro" \
+  ghcr.io/matsumotory/ngx_mruby:3.0.0-nginx1.31.10
+curl http://127.0.0.1:8080/hello
+docker rm -f ngx-mruby
+```
+
+公式のnginxイメージをベースにした自分のイメージにngx_mrubyを加えるときは、nginxのバージョンとlibcが同じngx_mrubyのイメージから、モジュールをコピーします。そのうえで、設定のmainコンテキストで読み込みます。
+
+```dockerfile
+FROM nginx:1.31.10
+COPY --from=ghcr.io/matsumotory/ngx_mruby:3.0.0-nginx1.31.10 \
+  /usr/lib/nginx/modules/ndk_http_module.so \
+  /usr/lib/nginx/modules/ngx_http_mruby_module.so \
+  /usr/lib/nginx/modules/
+RUN sed -i '1i load_module modules/ngx_http_mruby_module.so;' /etc/nginx/nginx.conf && \
+    sed -i '1i load_module modules/ndk_http_module.so;' /etc/nginx/nginx.conf
+```
+
+動的モジュールは、ビルドしたときと同じバージョンのnginxにしか読み込めません。`FROM`とタグのnginxのバージョンをそろえ、Alpineのイメージには`-alpine`のタグのモジュールを使ってください。ディストリビューションのnginxや独自にビルドしたnginxでは、下の手順でソースからビルドします。
+
+イメージの`/usr/share/doc/ngx_mruby/`には、モジュールに組み込んだソースの一覧とライセンスのファイルがあります。一覧の`bundled_sources.json`は、mruby、NDK、サードパーティのmrbgems、hiredisを、リポジトリとコミットとともに挙げます。各イメージには、provenanceのattestationとSPDXのSBOMがあります。attestationは、ビルドしたワークフローの実行、リリースのコミット、このリポジトリを示します。GitHub CLIで確かめられます。
+
+```sh
+gh attestation verify oci://ghcr.io/matsumotory/ngx_mruby:3.0.0-nginx1.31.10 \
+  -R matsumotory/ngx_mruby --source-ref refs/tags/v3.0.0
+```
+
+イメージは`dist/Dockerfile`がビルドします。ビルドと検査の方法は、テスト手順の[Images and the source tarball](../../test/README.md#images-and-the-source-tarball)にあります。
 
 ## ソースから<wbr>インストールする
 
@@ -34,6 +92,19 @@ git rev-parse HEAD
 `next`は開発PRのマージで進みます。`git rev-parse HEAD`で使用したコミットを記録してください。過去のビルドを再現するときは、ビルド前にそのコミットをチェックアウトします。
 
 mrubyのソースと、後述するサードパーティgemのロックはリポジトリに含まれます。ただし、ロックは外部取得をすべて固定するものではなく、バイナリの完全一致を保証しません。
+
+### ソースのtarballからビルドする
+
+`v3.0.0-alpha.5`より後の3.xのリリースは、GitHubのリリースのassetに、ソースのtarballの`ngx_mruby-<version>.tar.gz`も付けます。tarballには、リリースのツリーに加えて、`build_config.rb.lock`のコミットのサードパーティのmrbgemsと、mruby-redisがビルドするhiredisが入っています。そのため、tarballのビルドはGitHubから何も取得しません。最上位の`bundled_sources.json`が、それらをリポジトリ、コミット、ライセンスとともに挙げます。ビルドする前に、tarballを確かめてください。
+
+```sh
+gh release download v3.0.0 -R matsumotory/ngx_mruby -p 'ngx_mruby-*.tar.gz'
+gh attestation verify ngx_mruby-3.0.0.tar.gz -R matsumotory/ngx_mruby \
+  --signer-workflow matsumotory/ngx_mruby/.github/workflows/tarball.yml
+tar -xzf ngx_mruby-3.0.0.tar.gz && cd ngx_mruby-3.0.0
+```
+
+その後は、下の3から手順を進めます。ツリーに`.git`は無いので、`git rev-parse HEAD`の代わりにtarballのバージョンを記録してください。
 
 ## 2. mrbgemsを<wbr>設定する
 
@@ -208,6 +279,8 @@ load_module /absolute/path/to/ngx_mruby/build_dynamic/nginx/modules/ngx_http_mru
 - nginxへのngx_mruby追加：`--add-dynamic-module`
 - 同梱NDKの追加：`--add-module`
 
+イメージと同じようにNDKも動的モジュールにするときは、nginxをconfigureする前のmakeに`NDK_CONFIG_ADD_MODULE_OPT_NAME=--add-dynamic-module`を渡します。そのうえで、`ndk_http_module.so`を`ngx_http_mruby_module.so`より先に読み込みます。
+
 #### auto-sslのmrbgemと、それと一緒に入っていたクラス
 
 ngx_mruby 3.0.0には、auto-sslのmrbgemがありません。このgemは`mrbgems/auto-ssl`にあり、`Nginx::SSL::ACME`のクラスを定義していました。mrubyのビルドは、`NGX_MRUBY_AUTO_SSL`をもう読みません。詳しくは[auto-sslのmrbgemと`NGX_MRUBY_AUTO_SSL`が無くなる](../../releases/v3.0.0.ja.md#auto-sslのmrbgemとngx_mruby_auto_sslが無くなる640)にあります。このgemの`Nginx::SSL::ACME::Client`はACMEv1の`new-reg`、`new-authz`、`new-cert`を使いますが、Let's EncryptはACMEv1のサービスを終えています。このgemがTLSのために必要とするpyama86/mruby-polarsslは、2017-03-03からコミットが無く、mruby 4ではビルドできません。`mruby/ext/io.h`をインクルードしますが、mruby 4.0はこのヘッダを`mruby/io.h`に改名しました。ACMEのサーバーから証明書を取得するには、nginx自身のモジュールである[ngx_http_acme_module](https://nginx.org/en/docs/http/ngx_http_acme_module.html)、つまりnginx-acmeを使ってください。`Nginx::SSL::ACME`が必要なサーバーは、2.xのビルドを使い続けてください。詳細は[2.xのドキュメント](https://github.com/matsumotory/ngx_mruby/blob/v2.7.2/docs/class_and_method/README.md#auto-ssl-mrbgem)を参照。
@@ -348,6 +421,6 @@ heredocの引用は、nginxとshellの両方を考慮してください。
 
 ## Dockerの<wbr>参考例
 
-別リポジトリの[docker-ngx_mruby](https://github.com/matsumotory/docker-ngx_mruby)は過去の例です。ここで検証した版固定のインストールには含まれません。利用する場合は、イメージ・設定・依存を別途確認してください。
+3.xのリリースのイメージは、[イメージで導入する](#イメージで導入する)を参照してください。別リポジトリの[docker-ngx_mruby](https://github.com/matsumotory/docker-ngx_mruby)は過去の例です。ここで検証した版固定のインストールには含まれません。利用する場合は、イメージ・設定・依存を別途確認してください。
 
 このソースビルドに、レジストリのアカウントは不要です。
