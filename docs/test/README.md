@@ -2397,7 +2397,7 @@ in the install guide). 2.x publishes neither. The files:
 | `dist/sbom_add_bundled.rb` | Adds mruby, NDK, the gems linked into the module, hiredis and Onigmo, from `bundled_sources.json`, to the SPDX SBOM that syft makes from the image: syft lists only the packages of the base image, since nothing in the image's package databases names what the modules compiled in |
 
 These checks show that the modules load and answer in their image; they
-do not test ngx_mruby. The suite does: its dynamic cell (`BUILD_DYNAMIC_MODULE`)
+do not test ngx_mruby. The suite does: its dynamic module cell (`BUILD_DYNAMIC_MODULE`)
 builds NDK as a dynamic module too, with the make variable
 `NDK_CONFIG_ADD_MODULE_OPT_NAME=--add-dynamic-module`, and loads
 `ndk_http_module.so` before `ngx_http_mruby_module.so`, as the images do.

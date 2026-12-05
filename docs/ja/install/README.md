@@ -10,13 +10,13 @@ ngx_mrubyを組み込んだnginxで、インラインとファイルのRubyを�
 
 各イメージは、公式のnginxイメージの`/usr/lib/nginx/modules/`に、2つの動的モジュールを加えたものです。1つはNginx Development Kitの`ndk_http_module.so`で、もう1つは`ngx_http_mruby_module.so`です。`/etc/nginx/nginx.conf`の先頭の2行が、NDK、ngx_mrubyの順に読み込みます。
 
-1つのリリースには、ビルドした日のnginxのstableとmainlineの最新のパッチのイメージがあります。それぞれDebianとAlpineの公式イメージをベースにし、`linux/amd64`と`linux/arm64`をそろえます。
+1つのリリースには、nginxのstableとmainlineのそれぞれについて、ビルドした日に最新のパッチバージョンのイメージがあります。どれもDebianとAlpineの公式イメージをベースにし、`linux/amd64`と`linux/arm64`をそろえます。
 
 | タグ | ベースのイメージ |
 |---|---|
 | `<version>-nginx<nginx>`。例は`3.0.0-nginx1.31.10` | `nginx:<nginx>`(Debian) |
 | `<version>-nginx<nginx>-alpine` | `nginx:<nginx>-alpine` |
-| 3.0.0から: `mainline`、`latest`、`stable` | 最新のリリースの、`nginx:mainline`と`nginx:stable`のイメージ |
+| 3.0.0から: `mainline`、`latest`、`stable` | 最新のリリースを`nginx:mainline`と`nginx:stable`をベースにビルドしたイメージ |
 | 3.0.0から: `mainline-alpine`、`alpine`、`stable-alpine` | 同じものをAlpineで |
 
 pre-releaseには、バージョンを含むタグだけを付けます。同じリリースとnginxのバージョンのタグを、ベースのイメージの新しいビルドで作り直すことがあります。公式のnginxイメージのタグと同じ扱いです。1つのイメージを使い続けるときは、digestを指定してpullしてください(`ghcr.io/matsumotory/ngx_mruby@sha256:...`)。
@@ -39,7 +39,7 @@ curl http://127.0.0.1:8080/hello
 docker rm -f ngx-mruby
 ```
 
-公式のnginxイメージをベースにした自分のイメージにngx_mrubyを加えるときは、nginxのバージョンとlibcが同じngx_mrubyのイメージから、モジュールをコピーします。そのうえで、設定のmainコンテキストで読み込みます。
+公式のnginxイメージをベースにした自分のイメージにngx_mrubyを加えるときは、2つのモジュールをコピーします。コピー元は、nginxのバージョンとlibcが同じngx_mrubyのイメージです。そのうえで、`nginx.conf`のmainコンテキストに`load_module`を書いて読み込みます。
 
 ```dockerfile
 FROM nginx:1.31.10
@@ -53,7 +53,7 @@ RUN sed -i '1i load_module modules/ngx_http_mruby_module.so;' /etc/nginx/nginx.c
 
 動的モジュールは、ビルドしたときと同じバージョンのnginxにしか読み込めません。`FROM`とタグのnginxのバージョンをそろえ、Alpineのイメージには`-alpine`のタグのモジュールを使ってください。ディストリビューションのnginxや独自にビルドしたnginxでは、下の手順でソースからビルドします。
 
-イメージの`/usr/share/doc/ngx_mruby/`には、モジュールに組み込んだソースの一覧とライセンスのファイルがあります。一覧の`bundled_sources.json`は、mruby、NDK、サードパーティのmrbgems、hiredisを、リポジトリとコミットとともに挙げます。各イメージには、provenanceのattestationとSPDXのSBOMがあります。attestationは、ビルドしたワークフローの実行、リリースのコミット、このリポジトリを示します。GitHub CLIで確かめられます。
+イメージの`/usr/share/doc/ngx_mruby/`には、モジュールに組み込んだソースの一覧とライセンスのファイルがあります。一覧の`bundled_sources.json`は、mruby、NDK、サードパーティのmrbgems、hiredisを、リポジトリとコミットとともに挙げます。各イメージには、provenanceのattestationとSPDXのSBOMがあります。attestationは、ビルドしたワークフローの実行、リリースのコミット、このリポジトリを示します。attestationは、GitHub CLIの`gh attestation verify`で検証できます。
 
 ```sh
 gh attestation verify oci://ghcr.io/matsumotory/ngx_mruby:3.0.0-nginx1.31.10 \
@@ -104,7 +104,7 @@ gh attestation verify ngx_mruby-3.0.0.tar.gz -R matsumotory/ngx_mruby \
 tar -xzf ngx_mruby-3.0.0.tar.gz && cd ngx_mruby-3.0.0
 ```
 
-その後は、下の3から手順を進めます。ツリーに`.git`は無いので、`git rev-parse HEAD`の代わりにtarballのバージョンを記録してください。
+その後は、下の手順3から進めます。ツリーに`.git`は無いので、`git rev-parse HEAD`の代わりにtarballのバージョンを記録してください。
 
 ## 2. mrbgemsを<wbr>設定する
 
@@ -279,7 +279,7 @@ load_module /absolute/path/to/ngx_mruby/build_dynamic/nginx/modules/ngx_http_mru
 - nginxへのngx_mruby追加：`--add-dynamic-module`
 - 同梱NDKの追加：`--add-module`
 
-イメージと同じようにNDKも動的モジュールにするときは、nginxをconfigureする前のmakeに`NDK_CONFIG_ADD_MODULE_OPT_NAME=--add-dynamic-module`を渡します。そのうえで、`ndk_http_module.so`を`ngx_http_mruby_module.so`より先に読み込みます。
+イメージと同じようにNDKも動的モジュールにするときは、nginxをまだconfigureしていない状態で、makeに`NDK_CONFIG_ADD_MODULE_OPT_NAME=--add-dynamic-module`を渡します。そのうえで、`ndk_http_module.so`を`ngx_http_mruby_module.so`より先に読み込みます。
 
 #### auto-sslのmrbgemと、それと一緒に入っていたクラス
 
