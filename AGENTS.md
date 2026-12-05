@@ -1345,10 +1345,12 @@ npm run preview           # serves dist/ at http://localhost:4321/
     (`ndk_http_rewrite_value`), guarded by
     `NDK_HAVE_HTTP_SCRIPT_COMPLEX_VALUE_END_CODE`. nginx 1.31.3 and 1.30.4
     expect a module that reuses `ngx_http_script_complex_value_code` to append
-    `ngx_http_script_complex_value_end_code`; without it the worker ends when
-    the value is evaluated. The patch is the same as the one pkg-oss carries
-    on NDK 0.3.4, and `docs/releases/v2.7.19.md` and `docs/releases/v3.0.0.md`
-    record it. Keep it as a
+    `ngx_http_script_complex_value_end_code`; without it, evaluating the value
+    either ends the worker or leaves the request without a response, depending
+    on the memory layout. The bundled NDK on `next` is 0.3.4; the patch is the
+    same as the one pkg-oss carries on NDK 0.3.4, and
+    `docs/releases/v2.7.19.md` and `docs/releases/v3.0.0.md` record it. Keep
+    it as a
     minimal, guarded diff so a resync with `./update-devkit-subtree` preserves
     it, and drop it (let the resync overwrite it) once upstream ngx_devel_kit
     ships the fix. Do not add other hand edits to these trees.
