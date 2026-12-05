@@ -905,7 +905,8 @@ t.assert('ngx_mruby - start without an http block', 'stream only configuration')
   log = "#{install_dir}/logs/stream_only.error.log"
   pidfile = "#{install_dir}/logs/stream_only.pid"
   # In a dynamic module build, NDK first (test/t/cases/_dynamic_modules.rb).
-  load_module = install_dir.include?('build_dynamic') ? "load_module modules/ndk_http_module.so;\nload_module modules/ngx_http_mruby_module.so;\n" : ""
+  ndk_line = ENV['NDK_LINKED'].to_s.empty? ? "load_module modules/ndk_http_module.so;\n" : ""
+  load_module = install_dir.include?('build_dynamic') ? "#{ndk_line}load_module modules/ngx_http_mruby_module.so;\n" : ""
   File.open(conf, 'w') do |f|
     f.write "#{load_module}daemon on;\nmaster_process on;\nworker_processes 1;\n"
     f.write "error_log #{log} info;\npid #{pidfile};\nevents { worker_connections 32; }\n"

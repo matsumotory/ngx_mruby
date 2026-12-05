@@ -5,12 +5,18 @@
 # ndk_http_module.so before ngx_http_mruby_module.so, which takes its
 # symbols from it ("Images and the source tarball" in docs/test/README.md).
 # In a static build the modules directory has neither file, and the lines
-# are empty.
+# are empty. With NDK_LINKED, which test.sh exports, NDK is linked into
+# nginx as build.sh does, and only the line of ngx_http_mruby_module.so is
+# written, even when an earlier build left ndk_http_module.so behind.
+def ndk_linked?
+  !ENV['NDK_LINKED'].to_s.empty?
+end
+
 def dynamic_module_lines(install)
   dir = File.join(install, 'modules')
   mruby = File.join(dir, 'ngx_http_mruby_module.so')
   return '' unless File.exist?(mruby)
 
   ndk = File.join(dir, 'ndk_http_module.so')
-  [File.exist?(ndk) ? "load_module #{ndk};" : nil, "load_module #{mruby};"].compact.join("\n")
+  [File.exist?(ndk) && !ndk_linked? ? "load_module #{ndk};" : nil, "load_module #{mruby};"].compact.join("\n")
 end

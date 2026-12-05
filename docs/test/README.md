@@ -303,7 +303,10 @@ builds OpenSSL 3.5.9 and installs it before it builds nginx; the first cell buil
 the cell under valgrind, the same nginx and module against the installed
 OpenSSL, does not take. Every cell (the 8 combinations of nginx 1.31.8
 and 1.30.6, the static and the dynamic module, and `--with-openssl-src` or
-not, among them the cell under valgrind, and the sanitizer cell) still runs in the nightly run under valgrind, on the push
+not, among them the cell under valgrind, the sanitizer cell, and nginx
+1.31.8 with the dynamic module and NDK linked into nginx, `NDK_LINKED`,
+which [Images and the source tarball](#images-and-the-source-tarball)
+explains) still runs in the nightly run under valgrind, on the push
 of a tag, before a tag on the tip of the base, in the run of the check
 pull request, which has the label `full-matrix`, or with "Run workflow" on
 the base when the check needs no pull request ("Before the tag" in
@@ -775,7 +778,7 @@ nginx was first configured with: the Makefile configures nginx again only when
 `BUILD_DYNAMIC_MODULE`). After these options change, remove that file and run
 `test.sh` once without `ONLY_BUILD_NGX_MRUBY`; otherwise nginx stops at the
 test configuration with an "unknown directive" error. After changing
-`nginx_version` or `BUILD_DYNAMIC_MODULE`, run `test.sh` once without
+`nginx_version`, `BUILD_DYNAMIC_MODULE` or `NDK_LINKED`, run `test.sh` once without
 `ONLY_BUILD_NGX_MRUBY` as well: it then uses another build directory
 (`build/nginx-X.Y.Z` of the new version, or `build_dynamic/`), and configures
 nginx there when that file is missing in it.
@@ -2403,9 +2406,18 @@ builds NDK as a dynamic module too, with the make variable
 `ndk_http_module.so` before `ngx_http_mruby_module.so`, as the images do.
 The helpers of the suite that start an nginx of their own take the same
 lines from `test/t/cases/_dynamic_modules.rb`. `build.sh` still links NDK
-into nginx. A `build_dynamic/` that an older `test.sh` configured has NDK
-linked in and no `ndk_http_module.so`; `test.sh` stops then and says to
-remove `objs/Makefile` and run it without `ONLY_BUILD_NGX_MRUBY`.
+into nginx, and `ngx_http_mruby_module.so` then takes NDK's symbols from
+the nginx binary. `NDK_LINKED=1 BUILD_DYNAMIC_MODULE=1 sh test.sh` builds
+that layout: it leaves the make variable at `--add-module`, and the test
+configuration and the helpers load `ngx_http_mruby_module.so` alone. The
+cells of a pull request keep NDK as a dynamic module, the layout of the
+images; one cell of the full matrix, nginx 1.31.8 with the dynamic module,
+runs with `NDK_LINKED` (nightly, on a tag, with the label `full-matrix`
+and on "Run workflow"). After the install, `test.sh` reads from `nginx -V`
+how nginx was configured to add NDK, and stops when that is not what the
+run asks for (a `build_dynamic/` that an older `test.sh`, or a run with
+the other value of `NDK_LINKED`, configured): it says to remove
+`objs/Makefile` and run it without `ONLY_BUILD_NGX_MRUBY`.
 
 The workflows. Both run on a ready pull request to `next` that changes
 `dist/` or one of the two workflow files, and build and check there without

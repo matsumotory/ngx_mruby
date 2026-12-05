@@ -55,7 +55,8 @@ def exit_hooks_conf
   so = File.join(install, 'modules', 'ngx_http_mruby_module.so')
   ndk = File.join(install, 'modules', 'ndk_http_module.so')
   # In a dynamic module build, NDK first (test/t/cases/_dynamic_modules.rb).
-  load = File.exist?(so) ? "#{File.exist?(ndk) ? "load_module #{ndk};\n" : ''}load_module #{so};" : ''
+  ndk_line = File.exist?(ndk) && ENV['NDK_LINKED'].to_s.empty? ? "load_module #{ndk};\n" : ''
+  load = File.exist?(so) ? "#{ndk_line}load_module #{so};" : ''
   prefix = exit_hooks_prefix
   # The computed values tell the lines of the hooks apart from anything else
   # in the log.
