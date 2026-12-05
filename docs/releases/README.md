@@ -526,11 +526,12 @@ merged the fix from the private fork ("Security fixes" below), so the time
 between the public fix and the release grows by the run of `tarball.yml`.
 
 Later, when nginx publishes a new patch or the official image is rebuilt,
-the images of the newest 3.x release are built again on the new base
-image: "Run workflow" of `images.yml` on the tag of that release, with the
-inputs `lines` and `libcs` for the cells whose base changed, pushes the
-same tags with new digests. These rebuilds publish no new module, so they
-need no go-ahead.
+the daily run of `image-rebuilds.yml` builds the images of the newest 3.x
+releases again on the new base image and pushes the same tags with new
+digests. These rebuilds publish no new module, so they need no go-ahead,
+and a release asks nothing more of the session for them: [Image
+rebuilds](#image-rebuilds) below says what the workflow compares, and what
+to do when a run fails.
 
 ## Security fixes
 
@@ -699,3 +700,65 @@ go through (the sessions' procedure, not a decision of the owner):
 
 Until the advisory is published, nothing in the public repository mentions
 the vulnerability (see [AGENTS.md "Security"](../../AGENTS.md#security)).
+
+## Image rebuilds
+
+The images of a 3.x release (`ghcr.io/matsumotory/ngx_mruby`) are first
+built on the official nginx images by `images.yml`, which the tag of the
+release starts ([The tarball and the images of a 3.x
+release](#the-tarball-and-the-images-of-a-3x-release) above has the steps).
+2.x releases have no images, and nothing below runs for them.
+
+`.github/workflows/image-rebuilds.yml` keeps the images of the 3.x
+releases on the current official images. It is on `master` because GitHub
+runs a schedule only from the default branch, and runs every day at 03:47
+UTC (12:47 JST). Among the 3.x tags that have `images.yml`, it takes two:
+the newest, and the newest without a pre-release part, whose images also
+carry the tags that move (`mainline`, `latest`, `stable` and their
+`-alpine` forms). Before 3.0.0 both are the newest pre-release. Decision 3
+of `docs/proposals/archive/distribution.md` on `next` (2026-12-03) names
+only the newest 3.x tag; the second tag is added so that a pre-release
+after a release does not leave the images behind `latest` and `stable` on
+an old base, which is what the decision is for. It reads the nginx
+versions of `nginx:mainline` and `nginx:stable` and the digests of
+`nginx:<version>` and `nginx:<version>-alpine`, and compares them with the
+label `org.opencontainers.image.base.digest` of the images of each of the
+two tags. For a tag with cells whose base changed (the official image was
+rebuilt) or whose image does not exist yet (a new nginx patch), it starts
+`images.yml` on that tag with the inputs `lines` and `libcs` of those
+cells, waits for the run and fails when the run fails. The run pushes the
+same tags with new digests and their own attestations. It needs no
+go-ahead: the module in the images is the one of the release that was
+already published (decision 3). It starts nothing when no 3.x tag has
+`images.yml`, for a tag while a run of `images.yml` on it has not finished
+(the run of the tag's push among them), and when every image is built on
+the current base. It fails and starts nothing when the newest run of
+`images.yml` on one of the two tags failed, was cancelled or timed out,
+and when a read of Docker Hub, GHCR or the GitHub API fails or does not
+give a digest.
+
+What this asks of the session that publishes a release, and of the sessions
+after it:
+
+- Nothing at the release: the tag starts `images.yml`, and the next daily
+  run compares the images that it pushed.
+- When a daily run fails, its error names either the read that failed or a
+  run of `images.yml` that did not pass. A run of `images.yml` that failed
+  after its job `manifest` has moved the tags to the new images without the
+  provenance of the lists, and their labels already show the new base, so
+  a comparison alone would find nothing to do. The daily run therefore
+  fails while the newest run of `images.yml` on one of the tags is such a
+  run: run its failed jobs again (`gh run rerun <id> --failed`), or start
+  `images.yml` on the tag again with the same inputs; the next daily run
+  compares again. A fix of `images.yml` or of `dist/` goes to `next` and
+  reaches the images of the next release, not the rebuilds of the current
+  one, which run the files of its tag.
+- The same comparison runs on a machine, and starts nothing:
+  `bash .github/scripts/image_rebuilds.sh` prints what it would start.
+  "Run workflow" of `image-rebuilds.yml` does the same, and with the input
+  `dispatch` on it starts the rebuilds at once.
+- Until the package is public, the job reads it with its `GITHUB_TOKEN`
+  (`packages: read`); the run on a machine reads GHCR without a token, and
+  so fails until then.
+- To stop the rebuilds, disable the workflow (`gh workflow disable
+  image-rebuilds.yml`); the images already pushed stay.

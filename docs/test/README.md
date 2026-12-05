@@ -414,7 +414,14 @@ configuration ([CodeQL](#codeql)); `examples` and `zizmor` run on pull
 requests and on "Run workflow", not on pushes, and `nginx-tests` on "Run
 workflow" only, which
 `nginx-tests-nightly.yml` on `master` starts on `next` every night
-([nginx-tests in CI](#nginx-tests-in-ci)). After a deploy, the `verify-live` job of `site`
+([nginx-tests in CI](#nginx-tests-in-ci)). GitHub runs a schedule only
+from the workflow files on `master`, so `image-rebuilds` runs from
+`master` too, every day at 03:47 UTC (12:47 JST) and on "Run workflow"
+(its copy on `next` does not run on the schedule): it
+starts `images.yml` on the newest 3.x tag, and on the newest 3.x tag
+without a pre-release part, for the images whose official nginx base
+image changed, and nothing for 2.x ("Image rebuilds" in
+[docs/releases/README.md](../releases/README.md#image-rebuilds)). After a deploy, the `verify-live` job of `site`
 reads the GitHub Pages environment and deployment through the REST API with
 the job's own `GITHUB_TOKEN` (`contents: read`), so that the requests do not
 share the anonymous limit of the runner's IP address; on a rate limit
