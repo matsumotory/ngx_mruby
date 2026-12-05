@@ -74,10 +74,12 @@ jobs:
     permissions:
       contents: read # the checkout, and the read of images.yml at the tag
       actions: write # start images.yml on the tag and read its runs
-      # Read the labels of the images on GHCR while the package is private:
-      # the repository whose workflow pushed the package can read it with
-      # its GITHUB_TOKEN. Once the package is public, the read needs no
-      # token.
+      # Read the labels of the images on GHCR while the package is private.
+      # The images carry org.opencontainers.image.source of this
+      # repository, which links the package to it, and the workflows of a
+      # linked repository get access to the package ("Configuring a
+      # package's access control and visibility" in GitHub's documentation).
+      # Once the package is public, the read needs no token.
       packages: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
