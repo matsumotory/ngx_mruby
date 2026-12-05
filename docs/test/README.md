@@ -275,7 +275,8 @@ build_config.rb "" .claude/tmp/gem-heads.tsv` ([Heads of the GitHub
 gems](#heads-of-the-github-gems)), which the author runs for such a
 change. `images` and `tarball` (`.github/workflows/images.yml` and
 `tarball.yml`) also decide by their own path filter: `dist/` and the two
-workflow files ([Images and the source tarball](#images-and-the-source-tarball)).
+workflow files, and for `tarball` also the gems of the build and the files
+of mruby that clone them ([Images and the source tarball](#images-and-the-source-tarball)).
 
 | Category | Paths | What a ready pull request runs |
 |---|---|---|
@@ -2421,7 +2422,16 @@ the other value of `NDK_LINKED`, configured): it says to remove
 
 The workflows. Both run on a ready pull request to `next` that changes
 `dist/` or one of the two workflow files, and build and check there without
-publishing. A draft runs nothing.
+publishing. `tarball.yml` also runs when the pull request changes a file
+that decides what the tarball must carry to build without network:
+`build_config.rb`, `build_config.rb.lock`, an `mrbgem.rake` under
+`mrbgems/` (a gem there can add a dependency that the build would clone),
+or `load_gems.rb`, `command.rb` and `lockfile.rb` of `mruby/lib/mruby/`,
+which clone the gems and read the lock. Its one job builds the builder
+stage without network, so a change that makes the build download
+something fails in the pull request instead of on the day of a release.
+`images.yml` keeps its narrower filter, since its eight cells take longer.
+A draft runs nothing.
 
 - `images.yml`: the cells are the newest nginx of `nginx:mainline` and
   `nginx:stable` when the run starts, on Debian and Alpine, for `amd64` (on

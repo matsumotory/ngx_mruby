@@ -362,7 +362,7 @@ jobs:
           echo $BUILD_DYNAMIC_MODULE
           echo $BUILD_WITH_OPENSSL_SRC
           echo $SANITIZER
-          echo $NDK_LINKED
+          echo "$NDK_LINKED"
       - name: before_install
         env:
           NGINX_VERSION: ${{ matrix.NGINX_VERSION }}

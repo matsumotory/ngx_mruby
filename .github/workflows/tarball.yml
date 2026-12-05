@@ -17,7 +17,11 @@ name: tarball
 #   commit is the target commit of the draft, so the session starts the
 #   run while the head of next is that commit;
 # - "Run workflow" without release: made and built, nothing attached;
-# - a ready pull request to next that changes the files of the build: the
+# - a ready pull request to next that changes the files of the build, or
+#   a file that decides what the tarball must carry so that it builds
+#   without network (the gems of build_config.rb and their lock, the
+#   mrbgem.rake of the gems of mrbgems/, which can add dependencies, and
+#   the files of mruby's build that clone gems and read the lock): the
 #   same, nothing attached. A draft runs nothing, and marking it ready for
 #   review starts the run.
 #
@@ -42,6 +46,12 @@ on:
       - 'dist/**'
       - '.github/workflows/images.yml'
       - '.github/workflows/tarball.yml'
+      - 'build_config.rb'
+      - 'build_config.rb.lock'
+      - 'mrbgems/**/mrbgem.rake'
+      - 'mruby/lib/mruby/build/load_gems.rb'
+      - 'mruby/lib/mruby/build/command.rb'
+      - 'mruby/lib/mruby/lockfile.rb'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
