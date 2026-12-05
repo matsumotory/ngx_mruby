@@ -226,7 +226,7 @@ repository. Builds with `build.sh` do not change.
   status and the header that the client receives are the same, and no body
   follows the header. To close a connection deliberately, configure
   nginx's keep-alive policy (`keepalive_timeout`, `keepalive_requests`).
-- [An `mruby_set` or `mruby_set_code` argument that interpolates a variable no longer ends the worker](../releases/v3.0.0.md#an-mruby_set-or-mruby_set_code-argument-that-interpolates-a-variable-no-longer-ends-the-worker-921-923):
+- [An `mruby_set` or `mruby_set_code` argument that interpolates a variable no longer ends the worker or leaves the request without a response](../releases/v3.0.0.md#an-mruby_set-or-mruby_set_code-argument-that-interpolates-a-variable-no-longer-ends-the-worker-or-leaves-the-request-without-a-response-921-923):
   nothing to change in a configuration. If you build the module on nginx
   1.31.3, 1.30.4 or 1.30.5, find the directives,
 
@@ -237,9 +237,9 @@ repository. Builds with `build.sh` do not change.
   and look for those with arguments after `mruby_set $VARNAME
   /PATH/TO/SCRIPT.rb [cache];` or `mruby_set_code $VARNAME 'CODE';`, one
   or more of which interpolate a variable (two or more such extra
-  arguments for `mruby_set`). On 2.x before 2.7.19, a request to such a
-  location ended the worker on those versions of nginx; with 3.0.0 it is
-  answered. On the other versions of nginx the response is the same.
+  arguments for `mruby_set`). On 2.x before 2.7.19, on those versions of
+  nginx, a request to such a location ended the worker or got no response,
+  depending on the memory layout; with 3.0.0 it is answered. On the other versions of nginx the response is the same.
 - [The local start example binds to loopback and adds mock model routing](../releases/v3.0.0.md#the-local-start-example-binds-to-loopback-and-adds-mock-model-routing-672):
   nothing to change in a configuration of your own; the entry is about
   the development example in `examples/start/`. Its `compose.yaml`
