@@ -678,7 +678,7 @@ sh test/check_added_files.sh origin/<base> HEAD   # the files job: no added file
   cell except the sanitizer cell in the nightly run ("valgrind in CI" in `docs/test/README.md` has the options,
   what counts as an error and the suppressions).
 - `test.sh` listens on fixed ports (18080-18093, 18096, 18099-18106, 18109-18131,
-  18133-18139, 18141, 18143-18159, 18171-18174, 18187, 18190-18192, 18201-18206, 18210-18212, 12345-12359,
+  18133-18139, 18141, 18143-18159, 18171-18174, 18187, 18190-18192, 18201-18206, 18210-18212, 18220, 12345-12359,
   12363-12365, 12368-12369, 12374-12378, 12383-12397; 18116, 12357 and 12385-12388 belong to the second nginx that
   `test/t/cases/_second_instance.rb` starts, 12393-12396 to the independent nginx
   and echo upstream of `test/t/cases/_udp_wait_session.rb`, 18202 to 18204 to the nginx
@@ -761,6 +761,17 @@ sh test.sh
 - Edit `mruby/` or `dependence/ngx_devel_kit/` by hand. They are vendored with
   git subtree and updated only with `./update-mruby-subtree [ref]` and
   `./update-devkit-subtree [ref]` (see `docs/DEVELOPMENT.md`), in a PR of their own.
+  - The one exception is the nginx complex value end code that the vendored
+    ngx_devel_kit carries in `src/ndk_rewrite.c` and `src/ndk_rewrite.h`
+    (`ndk_http_rewrite_value`), guarded by
+    `NDK_HAVE_HTTP_SCRIPT_COMPLEX_VALUE_END_CODE`. nginx 1.31.3 and 1.30.4
+    expect a module that reuses `ngx_http_script_complex_value_code` to append
+    `ngx_http_script_complex_value_end_code`; without it the worker ends when
+    the value is evaluated. The patch is the same as the one pkg-oss carries
+    on NDK 0.3.4, and `docs/releases/v2.7.19.md` records it. Keep it as a
+    minimal, guarded diff so a resync with `./update-devkit-subtree` preserves
+    it, and drop it (let the resync overwrite it) once upstream ngx_devel_kit
+    ships the fix. Do not add other hand edits to these trees.
 - Edit generated files: `config`, `Makefile`, `config.status`, `config.log`
   (outputs of `./configure`; edit `config.in` / `Makefile.in` instead).
   `configure` is autoconf output: edit `configure.in`, regenerate with `autoconf`
