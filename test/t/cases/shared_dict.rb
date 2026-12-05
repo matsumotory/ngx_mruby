@@ -1,4 +1,4 @@
-# mruby_shared_dict and Nginx::SharedDict (docs/proposals/shared-dict.md).
+# mruby_shared_dict and Nginx::SharedDict (docs/proposals/archive/shared-dict.md).
 # Config: test/conf/conf.d/99-shared-dict.conf (port 18174), whose /ops runs
 # test/html/shared_dict.rb. The cases with several workers and reloads run
 # the mode shared_dict of test/t/cases/_workers.rb (ports 18180 and 18181),

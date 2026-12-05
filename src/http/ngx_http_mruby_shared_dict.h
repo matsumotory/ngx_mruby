@@ -15,7 +15,7 @@
 
 /*
  * mruby_shared_dict and Nginx::SharedDict: zones of nginx's shared memory
- * with keys and values that the workers share (docs/proposals/shared-dict.md).
+ * with keys and values that the workers share (docs/proposals/archive/shared-dict.md).
  */
 
 /*

@@ -1,9 +1,11 @@
 # Shared dictionary
 
-Status: designed on 2026-11-30 for part (a) of step 7 of
-[the plan](v3-plan.md) (section 6), which may start since the safety net of
-step 2 is merged. Implemented in
-[#898](https://github.com/matsumotory/ngx_mruby/pull/898), which adds this file.
+Status: implemented in [#898](https://github.com/matsumotory/ngx_mruby/pull/898),
+merged into `next` on 2026-11-30 (`96d2dc9a9`), and archived on 2026-12-06. It was
+designed on 2026-11-30 for part (a) of step 7 of [the plan](../v3-plan.md)
+(section 6). Every section shipped; the specification is now
+[mruby_shared_dict](../../directives/README.md#mruby_shared_dict) and
+[Nginx::SharedDict](../../class_and_method/README.md#nginxshareddict-class).
 
 ## 1. What it is for
 
@@ -180,7 +182,7 @@ name raises `KeyError`. `Nginx::SharedDict.new` is not defined.
   (`Nginx::SharedDict[name]`), `dict_get` and `dict_incr` (the lookup and one
   operation). The target is at most 0.1 H for one operation, 1,186 instructions
   per request (section 8 of the plan); the results are in "Shared dictionary
-  scenarios in the comparison" of [the test docs](../test/README.md).
+  scenarios in the comparison" of [the test docs](../../test/README.md).
 
 ## 7. Documentation
 
@@ -189,7 +191,7 @@ name raises `KeyError`. `Nginx::SharedDict.new` is not defined.
 page, `docs/concepts/lifetimes.md` and `docs/guides/edge-control.md` with their
 Japanese pages, the "New features" and "Build and test changes" of
 `docs/releases/v3.0.0.md` and `.ja.md`, the rows of the plan and of
-[the ledger](edge-control.md#use-cases-and-the-features-they-need) that name
+[the ledger](../edge-control.md#use-cases-and-the-features-they-need) that name
 the shared dictionary, and the queue of `docs/HANDOFF.md`.
 
 ## 8. What was not chosen

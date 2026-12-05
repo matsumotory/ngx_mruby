@@ -1,5 +1,5 @@
 # mruby_upstream_first_byte_timeout and the hook on the peers of nginx's
-# upstreams (docs/proposals/upstream-peer-hook.md). test/t/cases/_workers.rb
+# upstreams (docs/proposals/archive/upstream-peer-hook.md). test/t/cases/_workers.rb
 # runs its mode "first_byte": an nginx with test/conf/workers/first_byte.conf
 # (ports 18180, 18181 and 18185) in front of upstream servers that answer late,
 # in parts or never, and the requests of test/t/cases/_first_byte.rb. This file
