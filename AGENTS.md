@@ -766,8 +766,9 @@ sh test.sh
     (`ndk_http_rewrite_value`), guarded by
     `NDK_HAVE_HTTP_SCRIPT_COMPLEX_VALUE_END_CODE`. nginx 1.31.3 and 1.30.4
     expect a module that reuses `ngx_http_script_complex_value_code` to append
-    `ngx_http_script_complex_value_end_code`; without it the worker ends when
-    the value is evaluated. The bundled NDK on `master` is 0.2.15; the patch
+    `ngx_http_script_complex_value_end_code`; without it, evaluating the value
+    either ends the worker or leaves the request without a response, depending
+    on the memory layout. The bundled NDK on `master` is 0.2.15; the patch
     is the same as the one pkg-oss carries on NDK 0.3.4, applied here to
     0.2.15, and `docs/releases/v2.7.19.md` records it. Keep it as a
     minimal, guarded diff so a resync with `./update-devkit-subtree` preserves
