@@ -46,8 +46,11 @@ def nginx_t(top_level)
   dir = ENV['NGINX_INSTALL_DIR']
   conf = File.join(dir, 'conf', 'nginx_t.conf')
   head = ''
+  # In a dynamic module build, NDK first (test/t/cases/_dynamic_modules.rb).
   so = File.join(dir, 'modules', 'ngx_http_mruby_module.so')
-  head = "load_module #{so};\n" if File.exist?(so)
+  ndk = File.join(dir, 'modules', 'ndk_http_module.so')
+  head = "load_module #{ndk};\n" if File.exist?(so) && File.exist?(ndk)
+  head += "load_module #{so};\n" if File.exist?(so)
   File.open(conf, 'w') do |f|
     f.write "#{head}events {}\n#{top_level}\n"
   end

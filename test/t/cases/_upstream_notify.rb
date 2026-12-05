@@ -30,6 +30,7 @@
 
 require 'socket'
 require 'fileutils'
+require_relative '_dynamic_modules'
 
 LIMIT = 30 # seconds for the start, for each request and for the stop
 PORT = 18202
@@ -178,10 +179,9 @@ class UpstreamNotify
   private
 
   def configuration
-    so = File.join(@install, 'modules', 'ngx_http_mruby_module.so')
     locations = @mode[:requests].keys.map { |b| "        location /#{b}/ {\n            proxy_pass http://#{b}/;\n        }" }
     <<~CONF
-      #{File.exist?(so) ? "load_module #{so};" : ''}
+      #{dynamic_module_lines(@install)}
       daemon off;
       master_process on;
       worker_processes 1;

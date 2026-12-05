@@ -50,14 +50,21 @@ if [ -n "`escape_spaces "$NGINX_LD_OPT"`" ]; then
     NGINX_DEFAULT_OPT="$NGINX_DEFAULT_OPT --with-ld-opt=`escape_spaces "$NGINX_LD_OPT"`"
 fi
 
+# The dynamic build also builds NDK as a dynamic module, ndk_http_module.so,
+# and the test configuration loads it before ngx_http_mruby_module.so, as
+# the images on the official nginx images do (dist/Dockerfile; "Images and
+# the source tarball" in docs/test/README.md). build.sh links NDK into
+# nginx in both builds.
 if [ -n "$BUILD_DYNAMIC_MODULE" ]; then
     BUILD_DIR='build_dynamic'
     NGINX_INSTALL_DIR=`pwd`'/build_dynamic/nginx'
     CONFIG_OPT="--enable-dynamic-module --with-build-dir=$BUILD_DIR"
+    NDK_MAKE_OPT='NDK_CONFIG_ADD_MODULE_OPT_NAME=--add-dynamic-module'
 else
     BUILD_DIR='build'
     NGINX_INSTALL_DIR=`pwd`'/build/nginx'
     CONFIG_OPT="--with-build-dir=$BUILD_DIR"
+    NDK_MAKE_OPT=
 fi
 export NGINX_INSTALL_DIR # for test/t/ngx_mruby.rb
 
@@ -113,7 +120,7 @@ if [ "$ONLY_BUILD_NGX_MRUBY" = "" ]; then
 fi
 
 echo "ngx_mruby building ..."
-$MAKE NUM_THREADS=$NUM_THREADS -j $NUM_THREADS
+$MAKE NUM_THREADS=$NUM_THREADS -j $NUM_THREADS $NDK_MAKE_OPT
 echo "ngx_mruby building ... Done"
 
 echo "ngx_mruby testing ..."
@@ -140,6 +147,14 @@ for m in --with-http_v2_module --with-http_v3_module; do
             exit 1 ;;
     esac
 done
+
+# A dynamic build directory whose nginx was configured before test.sh built
+# NDK as a dynamic module links NDK into nginx and installs no
+# ndk_http_module.so, which the test configuration loads.
+if [ -n "$BUILD_DYNAMIC_MODULE" ] && [ ! -f ${NGINX_INSTALL_DIR}/modules/ndk_http_module.so ]; then
+    echo "test.sh: ${NGINX_INSTALL_DIR}/modules/ndk_http_module.so is missing: nginx was configured with NDK linked into it; remove ${BUILD_DIR}/${NGINX_SRC_VER}/objs/Makefile and run test.sh without ONLY_BUILD_NGX_MRUBY, so that nginx is configured again (\"Testing\" in docs/test/README.md)" >&2
+    exit 1
+fi
 
 # The HTTP/3 client of the tests (test/t/cases/_h3_client.py) runs on
 # aioquic, which pip installs here from test/h3/requirements.txt: wheels
@@ -284,7 +299,8 @@ fi
 
 if [ -n "$BUILD_DYNAMIC_MODULE" ]; then
     sed -e "s|build/nginx|build_dynamic/nginx|g" ${NGINX_INSTALL_DIR}/conf/nginx.conf | tee ${NGINX_INSTALL_DIR}/conf/nginx.conf.tmp
-    echo "load_module modules/ngx_http_mruby_module.so;" > ${NGINX_INSTALL_DIR}/conf/nginx.conf
+    echo "load_module modules/ndk_http_module.so;" > ${NGINX_INSTALL_DIR}/conf/nginx.conf
+    echo "load_module modules/ngx_http_mruby_module.so;" >> ${NGINX_INSTALL_DIR}/conf/nginx.conf
     cat ${NGINX_INSTALL_DIR}/conf/nginx.conf.tmp >> ${NGINX_INSTALL_DIR}/conf/nginx.conf
     for f in ${NGINX_INSTALL_DIR}/conf/conf.d/*.conf ${NGINX_INSTALL_DIR}/conf/conf.d/stream/*.conf; do
         [ -e "$f" ] || continue
