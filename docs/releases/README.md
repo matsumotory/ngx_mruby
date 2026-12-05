@@ -526,11 +526,12 @@ merged the fix from the private fork ("Security fixes" below), so the time
 between the public fix and the release grows by the run of `tarball.yml`.
 
 Later, when nginx publishes a new patch or the official image is rebuilt,
-the images of the newest 3.x release are built again on the new base
-image: "Run workflow" of `images.yml` on the tag of that release, with the
-inputs `lines` and `libcs` for the cells whose base changed, pushes the
-same tags with new digests. These rebuilds publish no new module, so they
-need no go-ahead.
+the daily run of `image-rebuilds.yml` builds the images of the newest 3.x
+releases again on the new base image and pushes the same tags with new
+digests. These rebuilds publish no new module, so they need no go-ahead,
+and a release asks nothing more of the session for them: [Image
+rebuilds](#image-rebuilds) below says what the workflow compares, and what
+to do when a run fails.
 
 ## Security fixes
 
@@ -702,12 +703,11 @@ the vulnerability (see [AGENTS.md "Security"](../../AGENTS.md#security)).
 
 ## Image rebuilds
 
-From the first 3.x release that has `.github/workflows/images.yml`, a 3.x
-release publishes images on GHCR (`ghcr.io/matsumotory/ngx_mruby`), built
-on the official nginx images: publishing the release pushes its tag, and
-the tag starts `images.yml` ("The tarball and the images of a 3.x release"
-in `docs/releases/README.md` on `next` has the steps). 2.x releases have no
-images, and nothing below runs for them.
+The images of a 3.x release (`ghcr.io/matsumotory/ngx_mruby`) are first
+built on the official nginx images by `images.yml`, which the tag of the
+release starts ([The tarball and the images of a 3.x
+release](#the-tarball-and-the-images-of-a-3x-release) above has the steps).
+2.x releases have no images, and nothing below runs for them.
 
 `.github/workflows/image-rebuilds.yml` keeps the images of the 3.x
 releases on the current official images. It is on `master` because GitHub
