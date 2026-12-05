@@ -60,7 +60,7 @@ gh attestation verify oci://ghcr.io/matsumotory/ngx_mruby:3.0.0-nginx1.31.10 \
   -R matsumotory/ngx_mruby --source-ref refs/tags/v3.0.0
 ```
 
-イメージは`dist/Dockerfile`がビルドします。ビルドと検査の方法は、テスト手順の[Images and the source tarball](../../test/README.md#images-and-the-source-tarball)にあります。
+イメージは`dist/Dockerfile`がビルドします。ビルドと検査の方法は、テスト手順の[イメージとソースのtarball](../test/README.md#イメージとソースのtarball)にあります。
 
 ## ソースから<wbr>インストールする
 
