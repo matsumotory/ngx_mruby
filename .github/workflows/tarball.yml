@@ -1,0 +1,166 @@
+name: tarball
+
+# The source tarball of a 3.x release, ngx_mruby-<version>.tar.gz
+# (dist/make_tarball.sh): the tree of the commit with the third-party
+# mrbgems of build_config.rb.lock and hiredis inside, so that it builds
+# without network ("Building from the source tarball" in
+# docs/install/README.md). The release procedure ("The GitHub release" in
+# docs/releases/README.md) starts this workflow after it has created the
+# draft release, and publishes the release after the tarball is attached;
+# .github/workflows/images.yml builds the images of the tag from it.
+#
+# When it runs:
+# - "Run workflow" on next with the input release (the tag of the draft):
+#   the tarball is made from the commit that the run checks out
+#   (github.sha), built once without network, attested, and uploaded to
+#   the draft. The job attach stops before the attestation unless that
+#   commit is the target commit of the draft, so the session starts the
+#   run while the head of next is that commit;
+# - "Run workflow" without release: made and built, nothing attached;
+# - a ready pull request to next that changes the files of the build, or
+#   a file that decides what the tarball must carry so that it builds
+#   without network (the gems of build_config.rb and their lock, the
+#   mrbgem.rake of the gems of mrbgems/, which can add dependencies, and
+#   the files of mruby's build that clone gems and read the lock): the
+#   same, nothing attached. A draft runs nothing, and marking it ready for
+#   review starts the run.
+#
+# The job make has contents: read only. The job attach, which has the
+# write permissions, does not run on pull_request: the GITHUB_TOKEN of a
+# pull request from a branch of this repository keeps the write
+# permissions that its jobs declare.
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'The tag of the draft release that gets the tarball, such as v3.0.0-beta.1 (empty: make and build it, attach nothing)'
+        type: string
+        default: ''
+  pull_request:
+    # GitHub's defaults (opened, synchronize, reopened) and the move of a
+    # draft to ready for review: a draft runs nothing (the job's if).
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches:
+      - next
+    paths:
+      - 'dist/**'
+      - '.github/workflows/images.yml'
+      - '.github/workflows/tarball.yml'
+      - 'build_config.rb'
+      - 'build_config.rb.lock'
+      - 'mrbgems/**/mrbgem.rake'
+      - 'mruby/lib/mruby/build/load_gems.rb'
+      - 'mruby/lib/mruby/build/command.rb'
+      - 'mruby/lib/mruby/lockfile.rb'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # Makes the tarball and builds it once without network: the builder
+  # stage of dist/Dockerfile on the official mainline image runs the build
+  # with --network=none, so a source that the tarball lacks fails here.
+  make:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Decide the version
+        id: version
+        env:
+          RELEASE: ${{ inputs.release }}
+        run: |
+          set -euo pipefail
+          module_version=$(sed -n 's/^#define MODULE_VERSION "\(.*\)"$/\1/p' src/http/ngx_http_mruby_module.h)
+          if [ -n "${RELEASE:-}" ]; then
+            case "${RELEASE}" in
+              v3.*) ;;
+              *) echo "::error title=version::${RELEASE} is not a 3.x tag"; exit 1 ;;
+            esac
+            version=${RELEASE#v}
+          else
+            version=${module_version}-dev
+          fi
+          case "${version}" in
+            *[!A-Za-z0-9.-]*) echo "::error title=version::${version} is not a version"; exit 1 ;;
+          esac
+          if [ "${version%%-*}" != "${module_version}" ]; then
+            echo "::error title=version::the version ${version} does not match MODULE_VERSION ${module_version}"
+            exit 1
+          fi
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+      - name: Make the tarball
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: sh dist/make_tarball.sh HEAD "${VERSION}" tarball
+      - name: Build it without network
+        run: |
+          set -euo pipefail
+          docker build -f dist/Dockerfile --target builder \
+            --build-arg NGINX_IMAGE=nginx:mainline tarball
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tarball
+          path: tarball/
+          retention-days: 1
+          if-no-files-found: error
+
+  # Attaches the tarball to the draft release, after checking that the
+  # draft exists and targets the commit that the run made the tarball from.
+  attach:
+    needs: make
+    if: github.event_name == 'workflow_dispatch' && inputs.release != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Check the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RELEASE: ${{ inputs.release }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          gh release view "${RELEASE}" -R "${REPO}" --json isDraft,targetCommitish > release.json
+          cat release.json
+          if [ "$(jq -r .isDraft release.json)" != true ]; then
+            echo "::error title=attach::${RELEASE} is not a draft release; a published release takes no asset"
+            exit 1
+          fi
+          if [ "$(jq -r .targetCommitish release.json)" != "${SHA}" ]; then
+            echo "::error title=attach::the draft ${RELEASE} targets $(jq -r .targetCommitish release.json), and this run made the tarball from ${SHA}: run the workflow again while the head of the branch is the target commit, or decide the commit again (\"Before the tag\" in docs/releases/README.md)"
+            exit 1
+          fi
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tarball
+          path: tarball/
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: tarball/ngx_mruby-${{ needs.make.outputs.version }}.tar.gz
+      - name: Upload the tarball to the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RELEASE: ${{ inputs.release }}
+          VERSION: ${{ needs.make.outputs.version }}
+        run: gh release upload "${RELEASE}" "tarball/ngx_mruby-${VERSION}.tar.gz" -R "${REPO}"

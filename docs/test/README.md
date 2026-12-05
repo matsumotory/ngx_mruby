@@ -254,7 +254,7 @@ needs it, and how many minutes it adds to the run.
 and every workflow that decides by the kind of change reads it, so that
 the policy is in that one file (`sh test/ci/changes_test.sh` checks it).
 It prints one line per key: the categories `code`, `tests`, `docs`,
-`site`, `examples` and `workflows`, then `soak` and `perf`, each `true` or
+`site`, `examples`, `workflows` and `dist`, then `soak` and `perf`, each `true` or
 `false`, and `build`, the cells of the `build` matrix: `standard` when
 `code` or `tests` is `true`, and `none` otherwise. A renamed file counts
 under its old and its new path (`git diff --no-renames`), so that moving a
@@ -273,7 +273,10 @@ ready pull request that changes `build_config.rb`, `test/gem_heads.sh` or
 the workflow, and its local counterpart is `bash test/gem_heads.sh
 build_config.rb "" .claude/tmp/gem-heads.tsv` ([Heads of the GitHub
 gems](#heads-of-the-github-gems)), which the author runs for such a
-change.
+change. `images` and `tarball` (`.github/workflows/images.yml` and
+`tarball.yml`) also decide by their own path filter: `dist/` and the two
+workflow files, and for `tarball` also the gems of the build and the files
+of mruby that clone them ([Images and the source tarball](#images-and-the-source-tarball)).
 
 | Category | Paths | What a ready pull request runs |
 |---|---|---|
@@ -282,7 +285,8 @@ change.
 | `docs` | `docs/`, the Markdown files at the top, `AUTHORS`, `LEGAL`, `LICENSE`, `MITL` | No job on `next`: the author runs `npm run check:ci` in `site/` ([Site CI](#site-ci)), and `site.yml` checks the merge on the push to `next`. On `master`, the author checks the 2.x pages locally ([The 2.x pages of the site](#the-2x-pages-of-the-site)) |
 | `site` | `site/`, `.github/workflows/site.yml` | No job: as for `docs` |
 | `examples` | `examples/` | `examples`; the site as for `docs` |
-| `workflows` | `.github/` except `test.yml` and `site.yml` | `zizmor` (all the workflows, these two included); `codeql` for `.github/workflows/` and `.github/codeql/` |
+| `workflows` | `.github/` except `test.yml` and `site.yml` | `zizmor` (all the workflows, these two included); `codeql` for `.github/workflows/` and `.github/codeql/`; `images` and `tarball` for their own files |
+| `dist` | `dist/` | `images` and `tarball`, by their path filter: every image cell and the tarball, built and checked, nothing pushed. Nothing in `test.yml`. The author builds the cells that the machine runs first ([Images and the source tarball](#images-and-the-source-tarball)) |
 
 The four standard cells build each link mode and each line of nginx
 (mainline 1.31 and stable 1.30) at least once, and run both memory checks:
@@ -300,7 +304,10 @@ builds OpenSSL 3.5.9 and installs it before it builds nginx; the first cell buil
 the cell under valgrind, the same nginx and module against the installed
 OpenSSL, does not take. Every cell (the 8 combinations of nginx 1.31.8
 and 1.30.6, the static and the dynamic module, and `--with-openssl-src` or
-not, among them the cell under valgrind, and the sanitizer cell) still runs in the nightly run under valgrind, on the push
+not, among them the cell under valgrind, the sanitizer cell, and nginx
+1.31.8 with the dynamic module and NDK linked into nginx, `NDK_LINKED`,
+which [Images and the source tarball](#images-and-the-source-tarball)
+explains) still runs in the nightly run under valgrind, on the push
 of a tag, before a tag on the tip of the base, in the run of the check
 pull request, which has the label `full-matrix`, or with "Run workflow" on
 the base when the check needs no pull request ("Before the tag" in
@@ -772,7 +779,7 @@ nginx was first configured with: the Makefile configures nginx again only when
 `BUILD_DYNAMIC_MODULE`). After these options change, remove that file and run
 `test.sh` once without `ONLY_BUILD_NGX_MRUBY`; otherwise nginx stops at the
 test configuration with an "unknown directive" error. After changing
-`nginx_version` or `BUILD_DYNAMIC_MODULE`, run `test.sh` once without
+`nginx_version`, `BUILD_DYNAMIC_MODULE` or `NDK_LINKED`, run `test.sh` once without
 `ONLY_BUILD_NGX_MRUBY` as well: it then uses another build directory
 (`build/nginx-X.Y.Z` of the new version, or `build_dynamic/`), and configures
 nginx there when that file is missing in it.
@@ -2377,6 +2384,123 @@ for smaller leaks: the noise of the slopes falls with it.
    comparison (below): add its name to `DEFAULT_SCENARIOS` in
    `test/perf/perf.rb` and run the null comparison of "Thresholds and
    calibration" there.
+
+## Images and the source tarball
+
+The 3.x releases publish images on GHCR and attach a source tarball
+([Installing the image](../install/README.md#installing-the-image) and
+[Building from the source tarball](../install/README.md#building-from-the-source-tarball)
+in the install guide). 2.x publishes neither. The files:
+
+| File | What it does |
+|---|---|
+| `dist/make_tarball.sh COMMIT VERSION OUT_DIR` | Makes `ngx_mruby-VERSION.tar.gz`: `git archive` of the commit, each third-party gem of `build_config.rb.lock` as a git repository that holds its locked commit in `mruby/build/repos/<build>/`, and the hiredis of mruby-redis at the tag and commit of its `mrbgem.rake` in `mruby/build/host/mrbgems/mruby-redis/`. mruby's build and the gem then find their checkouts and clone nothing. `bundled_sources.json` at the top lists the bundled sources with their repositories, commits, licenses and license files. Needs git, ruby, GNU tar and access to GitHub |
+| `dist/Dockerfile` | Builds an image on an official nginx image (`NGINX_IMAGE`, Debian or Alpine) from a directory that holds the tarball. The builder stage installs the build requirements, gets the nginx source of the image's `NGINX_VERSION` (`dist/fetch_nginx.sh`, which checks its signature against the keys of the nginx developers), and runs `dist/build_modules.sh` with `RUN --network=none`, so a source that the tarball lacks fails the build |
+| `dist/build_modules.sh` | Configures nginx with the arguments of `nginx -V` of the image plus `--add-dynamic-module` for NDK and ngx_mruby, builds mruby as the release builds do (`-O3 -g`, no `MRB_GC_STRESS`) and runs `make modules` |
+| `dist/check_image.sh IMAGE VERSION` | The check of an image before it is pushed: `ldd` of both modules finds every library in the image, `/etc/nginx/nginx.conf` starts with the two `load_module` lines and `nginx -t` passes, and nginx started with a server of the script answers `Nginx.module_version` from `mruby_content_handler_code` and from a variable that `mruby_set_code` sets through NDK. The version is compared without its pre-release part, as `MODULE_VERSION` is written |
+| `dist/sbom_add_bundled.rb` | Adds mruby, NDK, the gems linked into the module, hiredis and Onigmo, from `bundled_sources.json`, to the SPDX SBOM that syft makes from the image: syft lists only the packages of the base image, since nothing in the image's package databases names what the modules compiled in |
+
+These checks show that the modules load and answer in their image; they
+do not test ngx_mruby. The suite does: its dynamic module cell (`BUILD_DYNAMIC_MODULE`)
+builds NDK as a dynamic module too, with the make variable
+`NDK_CONFIG_ADD_MODULE_OPT_NAME=--add-dynamic-module`, and loads
+`ndk_http_module.so` before `ngx_http_mruby_module.so`, as the images do.
+The helpers of the suite that start an nginx of their own take the same
+lines from `test/t/cases/_dynamic_modules.rb`. `build.sh` still links NDK
+into nginx, and `ngx_http_mruby_module.so` then takes NDK's symbols from
+the nginx binary. `NDK_LINKED=1 BUILD_DYNAMIC_MODULE=1 sh test.sh` builds
+that layout: it leaves the make variable at `--add-module`, and the test
+configuration and the helpers load `ngx_http_mruby_module.so` alone. The
+cells of a pull request keep NDK as a dynamic module, the layout of the
+images; one cell of the full matrix, nginx 1.31.8 with the dynamic module,
+runs with `NDK_LINKED` (nightly, on a tag, with the label `full-matrix`
+and on "Run workflow"). After the install, `test.sh` reads from `nginx -V`
+how nginx was configured to add NDK, and stops when that is not what the
+run asks for, which a build directory configured the other way can give
+when the build did not configure nginx again: it says to remove
+`objs/Makefile` and run it without `ONLY_BUILD_NGX_MRUBY`. A run with the
+other value of `NDK_LINKED` in the same `build_dynamic/` leaves the
+`ndk_http_module.so` of the earlier run in the install directory; with
+`NDK_LINKED` the configuration and the helpers do not load it.
+
+The workflows. Both run on a ready pull request to `next` that changes
+`dist/` or one of the two workflow files, and build and check there without
+publishing. `tarball.yml` also runs when the pull request changes a file
+that decides what the tarball must carry to build without network:
+`build_config.rb`, `build_config.rb.lock`, an `mrbgem.rake` under
+`mrbgems/` (a gem there can add a dependency that the build would clone),
+or `load_gems.rb`, `command.rb` and `lockfile.rb` of `mruby/lib/mruby/`,
+which clone the gems and read the lock. Its one job builds the builder
+stage without network, so a change that makes the build download
+something fails in the pull request instead of on the day of a release.
+`images.yml` keeps its narrower filter, since its eight cells take longer.
+A draft runs nothing.
+
+- `images.yml`: the cells are the newest nginx of `nginx:mainline` and
+  `nginx:stable` when the run starts, on Debian and Alpine, for `amd64` (on
+  `ubuntu-24.04`) and `arm64` (on `ubuntu-24.04-arm`), eight in all, each
+  on the base image by its digest. The job `source` gets the tarball: on a
+  tag whose release has it, the asset, after `gh attestation verify` with
+  the tarball workflow and the commit of the tag; otherwise it makes it from
+  the checkout. On a tag it makes it only when the tag has no release or
+  the release has no tarball, and says so in a notice (a warning for a tag
+  after `v3.0.0-alpha.5`); a failed lookup of the release fails the job.
+  Each job `build` builds its cell into an archive in the OCI
+  layout (the docker exporter of buildx with OCI media types), loads it, checks
+  it with `dist/check_image.sh` and makes its SBOM. On the push of a `v3.*`
+  tag, and on "Run workflow" on a tag with the input `publish`, the jobs
+  `publish` (each image pushed by its digest with `skopeo`, its provenance
+  and its SBOM attested and pushed to GHCR), `manifest` (the manifest list
+  of the two architectures for each tag, and the tags that move for the
+  newest release without a pre-release part) and `attest-lists` (the
+  provenance of each list) run. The inputs `lines` and `libcs` of "Run
+  workflow" select cells, for the rebuilds of the images of a release on a
+  new base image.
+- `tarball.yml`: makes the tarball and builds the builder stage of
+  `dist/Dockerfile` from it on `nginx:mainline`, which runs the build
+  without network. "Run workflow" on `next` with the input `release`, the
+  tag of a draft release, then runs the job `attach`: it stops unless the
+  draft targets the commit of the run, attests the tarball and uploads it
+  to the draft ("The GitHub release" in
+  [docs/releases/README.md](../releases/README.md)).
+
+The jobs that build and check have `contents: read` only (`source` also
+`attestations: read`, to verify the asset). The write permissions
+(`packages: write`, `id-token: write`, `attestations: write`, and
+`contents: write` for the upload) are only on `publish`, `manifest`,
+`attest-lists` and `attach`. The first three have `if:
+needs.plan.outputs.publish == 'true' && github.event_name !=
+'pull_request'`, and `attach` runs only on "Run workflow": a pull request from a branch
+of this repository keeps the write permissions that its jobs declare, so
+the jobs decide this, not the event. The workflows use `GITHUB_TOKEN` and
+no other secret, and actions pinned by commit, as zizmor checks.
+`actions/attest` runs with `create-storage-record: false`, because the
+storage records need the permission `artifact-metadata: write`, which a
+repository of a personal account has no use for.
+
+Both workflows exist only on `next`, and GitHub dispatches a workflow only
+after another trigger ran it once. The ready run of #926, the pull request
+that added them, was that first run.
+
+Before a pull request that changes these files is marked ready, its author
+runs, from a checkout of the head (on macOS, the tarball in a Linux
+container, since the script needs GNU tar):
+
+```sh
+sh dist/make_tarball.sh HEAD 3.0.0-dev .claude/tmp/dist/ctx
+for base in nginx:mainline nginx:mainline-alpine nginx:stable nginx:stable-alpine; do
+  docker build -f dist/Dockerfile --build-arg NGINX_IMAGE=$base \
+    --build-arg NGX_MRUBY_VERSION=3.0.0-dev -t ngx-mruby-dist:${base#nginx:} .claude/tmp/dist/ctx
+  sh dist/check_image.sh ngx-mruby-dist:${base#nginx:} 3.0.0-dev
+done
+```
+
+On Apple silicon these are the `arm64` cells. The `amd64` cells build in
+the same way with `--platform linux/amd64` under emulation, which is
+slower, and the run of the pull request builds all eight on their own
+runners. zizmor runs as in [Static analysis of the
+workflows](#static-analysis-of-the-workflows), and `sh
+test/ci/changes_test.sh` for a change of `test/ci/`.
 
 ## Release builds
 

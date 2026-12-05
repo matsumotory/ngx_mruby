@@ -112,6 +112,7 @@
 
 require 'socket'
 require 'fileutils'
+require_relative '_dynamic_modules'
 
 # The upper bound, in seconds, of each wait. A wait ends as soon as its
 # condition holds, so the bound counts only when nginx hangs. Under valgrind
@@ -224,11 +225,10 @@ class WorkersNginx
   end
 
   def write_conf(generation)
-    so = File.join(@install, 'modules', 'ngx_http_mruby_module.so')
     body = @template.gsub('__GENERATION__', generation.to_s).gsub('__PREFIX__', @prefix)
     @values.each { |text, value| body = body.gsub(text, value.to_s) }
     File.write(@conf, [
-      File.exist?(so) ? "load_module #{so};" : '',
+      dynamic_module_lines(@install),
       'daemon off;',
       'master_process on;',
       "worker_processes #{@spec[:workers]};",

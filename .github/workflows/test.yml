@@ -151,7 +151,13 @@ jobs:
           # the job "build (1.31.8)") and the sanitizer cell: nginx, ngx_mruby
           # and mruby built with AddressSanitizer (LeakSanitizer included) and
           # UndefinedBehaviorSanitizer, which runs nginx directly, because
-          # valgrind does not work with ASan. standard: four cells that
+          # valgrind does not work with ASan), and the cell that builds the
+          # dynamic module with NDK linked into nginx (NDK_LINKED), as
+          # build.sh does; the other dynamic cells build NDK as
+          # ndk_http_module.so, as the images do. NDK_LINKED has the one
+          # value "" in the combinations, so that the include that sets it
+          # makes a cell of its own instead of changing the cell of 1.31.8
+          # with the dynamic module. standard: four cells that
           # build both link modes and both nginx lines once, with both
           # memory checks: nginx 1.31.8 with the static module and
           # --with-openssl-src (the cell under valgrind builds 1.31.8 static
@@ -164,9 +170,11 @@ jobs:
             "BUILD_DYNAMIC_MODULE": ["", "TRUE"],
             "BUILD_WITH_OPENSSL_SRC": ["", "TRUE"],
             "SANITIZER": [""],
+            "NDK_LINKED": [""],
             "include": [
               {"NGINX_VERSION": "1.31.8", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "", "VALGRIND_ON_EVERY_RUN": "valgrind"},
-              {"NGINX_VERSION": "1.31.8", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "address,undefined"}
+              {"NGINX_VERSION": "1.31.8", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "address,undefined"},
+              {"NGINX_VERSION": "1.31.8", "BUILD_DYNAMIC_MODULE": "TRUE", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "", "NDK_LINKED": "TRUE"}
             ]
           }
           JSON
@@ -348,11 +356,13 @@ jobs:
           BUILD_DYNAMIC_MODULE: ${{ matrix.BUILD_DYNAMIC_MODULE }}
           BUILD_WITH_OPENSSL_SRC: ${{ matrix.BUILD_WITH_OPENSSL_SRC }}
           SANITIZER: ${{ matrix.SANITIZER }}
+          NDK_LINKED: ${{ matrix.NDK_LINKED }}
         run: |
           echo $NGINX_VERSION
           echo $BUILD_DYNAMIC_MODULE
           echo $BUILD_WITH_OPENSSL_SRC
           echo $SANITIZER
+          echo "$NDK_LINKED"
       - name: before_install
         env:
           NGINX_VERSION: ${{ matrix.NGINX_VERSION }}
@@ -407,6 +417,7 @@ jobs:
           BUILD_DYNAMIC_MODULE: ${{ matrix.BUILD_DYNAMIC_MODULE }}
           BUILD_WITH_OPENSSL_SRC: ${{ matrix.BUILD_WITH_OPENSSL_SRC }}
           SANITIZER: ${{ matrix.SANITIZER }}
+          NDK_LINKED: ${{ matrix.NDK_LINKED }}
           # The CPUs of the runner: the cell with --with-openssl-src compiles
           # OpenSSL twice more here, for mruby and for nginx.
           NUM_THREADS_ENV: 4

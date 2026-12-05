@@ -5,13 +5,14 @@ require 'timeout'
 require 'json'
 require 'fileutils'
 require 'tmpdir'
+require_relative '_dynamic_modules'
 
 install = File.expand_path(ENV.fetch('NGINX_INSTALL_DIR'))
 prefix = Dir.mktmpdir('udp-wait-', File.join(install, 'logs'))
 log = File.join(prefix, 'error.log')
 conf = File.join(prefix, 'nginx.conf')
-module_path = File.join(install, 'modules/ngx_http_mruby_module.so')
-head = File.exist?(module_path) ? "load_module #{module_path};\n" : ''
+lines = dynamic_module_lines(install)
+head = lines.empty? ? '' : "#{lines}\n"
 File.write(conf, head + <<~CONF)
   daemon off;
   master_process on;

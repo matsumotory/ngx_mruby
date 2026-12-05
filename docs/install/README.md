@@ -9,6 +9,91 @@ Record the source revision and build configuration before comparing results.
 To try the development source in Docker first, see
 [the start example](../../examples/start/README.md).
 Read the [release notes](../releases/README.md) before upgrading an existing installation.
+To run a 3.x release on the official nginx image without building it, see
+[Installing the image](#installing-the-image).
+
+## Installing the image
+
+The 3.x releases after `v3.0.0-alpha.5` publish images on GitHub Container
+Registry, `ghcr.io/matsumotory/ngx_mruby`. 2.x has no image: build it from
+source with the [2.x guide](https://ngx.mruby.org/v2/guides/install/).
+
+Each image is an official nginx image with two dynamic modules in
+`/usr/lib/nginx/modules/`: `ndk_http_module.so`, the Nginx Development Kit,
+and `ngx_http_mruby_module.so`. The first two lines of
+`/etc/nginx/nginx.conf` load them, NDK first. A release has images for the
+newest patch of nginx's stable and mainline lines on the day they are
+built, on the Debian and the Alpine image of nginx, for `linux/amd64` and
+`linux/arm64`:
+
+| Tag | Base image |
+|---|---|
+| `<version>-nginx<nginx>`, for example `3.0.0-nginx1.31.10` | `nginx:<nginx>` (Debian) |
+| `<version>-nginx<nginx>-alpine` | `nginx:<nginx>-alpine` |
+| `mainline`, `latest` | the newest release on `nginx:mainline` |
+| `stable` | the newest release on `nginx:stable` |
+| `mainline-alpine`, `alpine` | the newest release on `nginx:mainline-alpine` |
+| `stable-alpine` | the newest release on `nginx:stable-alpine` |
+
+The six tags from `mainline` to `stable-alpine` start with 3.0.0, and
+pre-releases have only the tags with a version. A tag can be pushed again
+for the same release and nginx version with a newer build of the base
+image, as the tags of the official image are. To keep one image, pull it by
+its digest (`ghcr.io/matsumotory/ngx_mruby@sha256:...`).
+
+Run it with a server of your own in `conf.d/`:
+
+```sh
+cat > hello.conf <<'EOF'
+server {
+    listen 80;
+    location /hello {
+        mruby_content_handler_code 'Nginx.rputs "hello from ngx_mruby #{Nginx.module_version}\n"';
+    }
+}
+EOF
+docker run --rm -d --name ngx-mruby -p 127.0.0.1:8080:80 \
+  -v "$PWD/hello.conf:/etc/nginx/conf.d/default.conf:ro" \
+  ghcr.io/matsumotory/ngx_mruby:3.0.0-nginx1.31.10
+curl http://127.0.0.1:8080/hello
+docker rm -f ngx-mruby
+```
+
+To add ngx_mruby to an image of your own that is built on the official
+image, copy the modules from the ngx_mruby image of the same nginx version
+and libc, and load them in the main context of the configuration:
+
+```dockerfile
+FROM nginx:1.31.10
+COPY --from=ghcr.io/matsumotory/ngx_mruby:3.0.0-nginx1.31.10 \
+  /usr/lib/nginx/modules/ndk_http_module.so \
+  /usr/lib/nginx/modules/ngx_http_mruby_module.so \
+  /usr/lib/nginx/modules/
+RUN sed -i '1i load_module modules/ngx_http_mruby_module.so;' /etc/nginx/nginx.conf && \
+    sed -i '1i load_module modules/ndk_http_module.so;' /etc/nginx/nginx.conf
+```
+
+A dynamic module loads only into the nginx version that it was built for,
+so the version in `FROM` and in the tag must be the same, and an Alpine
+image takes the modules of the `-alpine` tag. For another nginx (a
+distribution's package, a custom build, another version), build from
+source as below.
+
+`/usr/share/doc/ngx_mruby/` of the image lists what the modules have
+compiled in (`bundled_sources.json`: mruby, NDK, the third-party mrbgems
+and hiredis, with their repositories and commits) and holds their license
+files. Each image has a provenance attestation, which names the workflow
+run, the commit of the release and this repository, and an SPDX SBOM. To
+check them with the GitHub CLI:
+
+```sh
+gh attestation verify oci://ghcr.io/matsumotory/ngx_mruby:3.0.0-nginx1.31.10 \
+  -R matsumotory/ngx_mruby --source-ref refs/tags/v3.0.0
+```
+
+`dist/Dockerfile` builds the images, and
+[Images and the source tarball](../test/README.md#images-and-the-source-tarball)
+in the testing guide says how they are built and checked.
 
 ## Installing from source
 
@@ -66,6 +151,26 @@ checkout used. To reproduce a recorded build, check out that exact commit
 before building. The repository includes its mruby source and the
 third-party gem lock described below; the lock does not pin every external
 fetch and does not promise byte-for-byte reproducibility.
+
+### Building from the source tarball
+
+The 3.x releases after `v3.0.0-alpha.5` also carry a source tarball,
+`ngx_mruby-<version>.tar.gz`, among the assets of the GitHub release. It
+holds the tree of the release with the third-party mrbgems at the commits
+of `build_config.rb.lock` and the hiredis that mruby-redis builds, so the
+build of the tarball downloads nothing from GitHub. `bundled_sources.json`
+at its top lists them with their repositories, commits and licenses.
+Check the tarball before you build it:
+
+```sh
+gh release download v3.0.0 -R matsumotory/ngx_mruby -p 'ngx_mruby-*.tar.gz'
+gh attestation verify ngx_mruby-3.0.0.tar.gz -R matsumotory/ngx_mruby \
+  --signer-workflow matsumotory/ngx_mruby/.github/workflows/tarball.yml
+tar -xzf ngx_mruby-3.0.0.tar.gz && cd ngx_mruby-3.0.0
+```
+
+Then build as in the steps below, from step 3. The tree has no `.git`, so
+record the version of the tarball instead of `git rev-parse HEAD`.
 
 ## 2. Configuring mrbgems
 
@@ -371,7 +476,11 @@ and add the absolute `load_module` line to its configuration. With a custom
 nginx build, the corresponding steps are `--enable-dynamic-module` for
 ngx_mruby's configure, `make generate_gems_config_dynamic`, and
 `--add-dynamic-module` for nginx instead of `--add-module` for ngx_mruby;
-the bundled NDK still uses `--add-module`.
+the bundled NDK still uses `--add-module`. To build NDK as a dynamic module
+too, as the images do, give make
+`NDK_CONFIG_ADD_MODULE_OPT_NAME=--add-dynamic-module` before nginx is
+configured, and load `ndk_http_module.so` before
+`ngx_http_mruby_module.so`.
 
 #### The auto-ssl mrbgem and the classes that came with it
 
@@ -548,7 +657,9 @@ performance or a production rollout.
 
 ## Playing with an example Docker image
 
-The separate [docker-ngx_mruby repository](https://github.com/matsumotory/docker-ngx_mruby)
+For the images of the 3.x releases, see
+[Installing the image](#installing-the-image). The separate
+[docker-ngx_mruby repository](https://github.com/matsumotory/docker-ngx_mruby)
 is a historical example, not the version-pinned installation verified here.
 Its image, configuration and dependencies need independent review before
 use. The source walkthrough above requires no registry account.

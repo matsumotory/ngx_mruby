@@ -71,6 +71,7 @@
 
 require 'socket'
 require 'fileutils'
+require_relative '_dynamic_modules'
 
 LIMIT = 30 # seconds for the start, for each exchange and for the stop
 PORTS = { 'http' => 18116, 'http_filter' => 18116, 'http_sendfile' => 18116, 'stream' => 12357, 'stream_add_listener' => 12357,
@@ -273,11 +274,10 @@ end
 def configuration(mode, install, prefix)
   html = File.join(install, 'html')
   port = PORTS.fetch(mode).to_s
-  so = File.join(install, 'modules', 'ngx_http_mruby_module.so')
   body = { 'http' => HTTP_CONF, 'http_filter' => HTTP_FILTER_CONF, 'http_sendfile' => HTTP_SENDFILE_CONF,
            'stream' => STREAM_CONF, 'stream_master' => STREAM_MASTER_CONF }.fetch(mode, STREAM_ADD_LISTENER_CONF)
   [
-    File.exist?(so) ? "load_module #{so};" : '',
+    dynamic_module_lines(install),
     'daemon off;',
     mode == 'stream_master' ? 'master_process on;' : 'master_process off;',
     'worker_processes 1;',

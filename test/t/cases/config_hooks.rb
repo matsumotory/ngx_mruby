@@ -53,11 +53,15 @@ end
 def exit_hooks_conf
   install = ENV['NGINX_INSTALL_DIR']
   so = File.join(install, 'modules', 'ngx_http_mruby_module.so')
+  ndk = File.join(install, 'modules', 'ndk_http_module.so')
+  # In a dynamic module build, NDK first (test/t/cases/_dynamic_modules.rb).
+  ndk_line = File.exist?(ndk) && ENV['NDK_LINKED'].to_s.empty? ? "load_module #{ndk};\n" : ''
+  load = File.exist?(so) ? "#{ndk_line}load_module #{so};" : ''
   prefix = exit_hooks_prefix
   # The computed values tell the lines of the hooks apart from anything else
   # in the log.
   <<CONF
-#{File.exist?(so) ? "load_module #{so};" : ''}
+#{load}
 daemon on;
 master_process off;
 worker_processes 1;

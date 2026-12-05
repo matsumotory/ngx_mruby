@@ -61,6 +61,13 @@
 #   workflows  .github/ except test.yml and site.yml. zizmor.yml checks
 #              all the workflows (these two included), and
 #              codeql.yml the workflow files.
+#   dist       dist/, the Dockerfile and the scripts of the images and of
+#              the source tarball, which only next has. images.yml and
+#              tarball.yml run by their own path filter (dist/ and the two
+#              workflow files) and build and check every image cell and the
+#              tarball; test.yml runs nothing for them. Authors build the
+#              cells that their machine runs and run dist/check_image.sh
+#              locally first.
 #   soak       code, test/soak/ or test/build_release.sh: on next, test.yml
 #              runs the soak job. master has no soak job, so soak starts
 #              nothing there. A run with build full gives soak true.
@@ -155,7 +162,7 @@ case "$run" in
 esac
 
 code=false tests=false docs=false site=false examples=false workflows=false
-soak=false perf=false
+dist=false soak=false perf=false
 count=0
 
 classify() {
@@ -170,6 +177,7 @@ classify() {
         docs/* | AUTHORS | LEGAL | LICENSE | MITL) docs=true ;;
         site/*) site=true ;;
         examples/*) examples=true ;;
+        dist/*) dist=true ;;
         */*)
             echo "changes: $1 is in no category: counted as code" >&2
             code=true ;;
@@ -236,5 +244,5 @@ esac
 if [ "$files" = true ]; then
     echo "changes: ${count} files" >&2
 fi
-printf 'code=%s\ntests=%s\ndocs=%s\nsite=%s\nexamples=%s\nworkflows=%s\nsoak=%s\nperf=%s\nbuild=%s\n' \
-    "$code" "$tests" "$docs" "$site" "$examples" "$workflows" "$soak" "$perf" "$build"
+printf 'code=%s\ntests=%s\ndocs=%s\nsite=%s\nexamples=%s\nworkflows=%s\ndist=%s\nsoak=%s\nperf=%s\nbuild=%s\n' \
+    "$code" "$tests" "$docs" "$site" "$examples" "$workflows" "$dist" "$soak" "$perf" "$build"

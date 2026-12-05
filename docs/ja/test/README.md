@@ -89,9 +89,9 @@ readyのPRは必要なジョブだけを実行し、全体を約15分で終え�
 
 ### 実行するジョブの選択
 
-`test/ci/changes.sh BASE HEAD`が変更ファイルを分類します。変更の種類で実行を決めるワークフローはすべてこのファイルを読み、方針を一か所に集約します。`sh test/ci/changes_test.sh`で検査できます。出力はキーごとに1行で、分類は`code`、`tests`、`docs`、`site`、`examples`、`workflows`、続いて`soak`と`perf`がそれぞれ`true`か`false`になります。最後の`build`は、`build`マトリクスのどのセルを実行するかを表します。`code`か`tests`が真なら`standard`、それ以外は`none`です。renameは`git diff --no-renames`で旧パスと新パスの両方を分類するため、ソースを`docs/`へ移してもビルドします。`test.yml`の`changes`ジョブは、実行の種類もスクリプトに渡します。渡すのは、Draftかどうか、readyのPRのラベル、push、タグ、「Run workflow」とその`valgrind`入力です。下の2つ目のテーブルの実行では、スクリプトは`build`を、全セルを表す`full`か、`none`に決めます。
+`test/ci/changes.sh BASE HEAD`が変更ファイルを分類します。変更の種類で実行を決めるワークフローはすべてこのファイルを読み、方針を一か所に集約します。`sh test/ci/changes_test.sh`で検査できます。出力はキーごとに1行で、分類は`code`、`tests`、`docs`、`site`、`examples`、`workflows`、`dist`、続いて`soak`と`perf`がそれぞれ`true`か`false`になります。最後の`build`は、`build`マトリクスのどのセルを実行するかを表します。`code`か`tests`が真なら`standard`、それ以外は`none`です。renameは`git diff --no-renames`で旧パスと新パスの両方を分類するため、ソースを`docs/`へ移してもビルドします。`test.yml`の`changes`ジョブは、実行の種類もスクリプトに渡します。渡すのは、Draftかどうか、readyのPRのラベル、push、タグ、「Run workflow」とその`valgrind`入力です。下の2つ目のテーブルの実行では、スクリプトは`build`を、全セルを表す`full`か、`none`に決めます。
 
-次の2つのテーブルのジョブのうち、`codeql`以外は、作者が手元で流した検査を、runnerでもう一度流します。[必須のステータスチェック](#必須のステータスチェック)を参照してください。`codeql`はCIでだけ動きます([CodeQL](#codeql))。`gem-heads`(`.github/workflows/gem-heads.yml`)は、`test/ci/changes.sh`ではなく、自分のパスフィルタで動くかを決めます。`build_config.rb`、`test/gem_heads.sh`、このワークフローのどれかを変えるreadyのPRで動きます。そのような変更では、作者が手元で`bash test/gem_heads.sh build_config.rb "" .claude/tmp/gem-heads.tsv`を流します([GitHubから取るgemの先頭のコミット](#githubから取るgemの先頭のコミット))。
+次の2つのテーブルのジョブのうち、`codeql`以外は、作者が手元で流した検査を、runnerでもう一度流します。[必須のステータスチェック](#必須のステータスチェック)を参照してください。`codeql`はCIでだけ動きます([CodeQL](#codeql))。`gem-heads`(`.github/workflows/gem-heads.yml`)は、`test/ci/changes.sh`ではなく、自分のパスフィルタで動くかを決めます。`build_config.rb`、`test/gem_heads.sh`、このワークフローのどれかを変えるreadyのPRで動きます。そのような変更では、作者が手元で`bash test/gem_heads.sh build_config.rb "" .claude/tmp/gem-heads.tsv`を流します([GitHubから取るgemの先頭のコミット](#githubから取るgemの先頭のコミット))。`images`と`tarball`(`.github/workflows/images.yml`と`tarball.yml`)も、自分のパスフィルタで動くかを決めます。対象は`dist/`と2つのワークフローのファイルで、`tarball`は、ビルドのgemと、それをcloneするmrubyのファイルも対象にします([イメージとソースのtarball](#イメージとソースのtarball))。
 
 | 分類 | パス | readyのPRが実行するワークフロー |
 |---|---|---|
@@ -100,7 +100,8 @@ readyのPRは必要なジョブだけを実行し、全体を約15分で終え�
 | `docs` | `docs/`、トップレベルにあるMarkdownのファイル、`AUTHORS`、`LEGAL`、`LICENSE`、`MITL` | ジョブなし。手元で検査：[サイトのCI](#サイトのci)（`next`）、[2.xページの検査](#サイトの2xページ)（`master`） |
 | `site` | `.github/workflows/site.yml`と`site/` | ジョブなし。`docs`と同じ |
 | `examples` | `examples/` | examples。サイトは`docs`と同じ扱い |
-| `workflows` | `.github/`のうち`test.yml`と`site.yml`を除いたもの | zizmorは全ワークフローを検査。`.github/workflows/`と`.github/codeql/`はCodeQLも対象 |
+| `workflows` | `.github/`のうち`test.yml`と`site.yml`を除いたもの | zizmorは全ワークフローを検査。`.github/workflows/`と`.github/codeql/`はCodeQLも対象。`images`と`tarball`は自分のファイルで動く |
+| `dist` | `dist/` | パスフィルタで`images`と`tarball`が動き、すべてのイメージのセルとtarballをビルドして検査する。何もpushしない。`test.yml`は何も流さない。作者は先に、手元のマシンで動くセルをビルドする([イメージとソースのtarball](#イメージとソースのtarball)) |
 
 標準の4セルは、静的モジュールと動的モジュール、nginxのmainline 1.31とstable 1.30を、それぞれ少なくとも1回ビルドします。メモリの検査も、2種類とも実行します。
 
@@ -115,7 +116,7 @@ PRでは、この4セルを実行します。どのセルも、nginxをビルド
 
 valgrindのセルは、同じnginxとモジュールを、インストール済みのOpenSSLでビルドします。ソースから組み込む経路は通りません。
 
-全セルは、nginx 1.31.8と1.30.6、静的モジュールか動的モジュールか、`--with-openssl-src`を付けるかどうかを組み合わせた8セルに、sanitizerのセルを加えたものです。valgrindのセルは8セルの1つです。全セルは引き続き、夜間のvalgrindの実行、タグのpush、`base`入力のない「Run workflow」で実行します。タグの前にも、ベースブランチの先頭で実行します。タグの前のチェックのPRがあるときはそのPRの実行で、このPRにはラベル`full-matrix`を付けます。チェックにPRが要らないときは、ベースブランチで「Run workflow」を実行します。[docs/releases/README.md](../releases/README.md)の「タグの前に」を参照してください。ほかのセルでしか確かめられない変更、たとえばnginx 1.31.8の動的モジュール向けの変更は、そのバージョンでローカルで確かめます。バージョンは`nginx_version`かセルの`NGINX_VERSION`で選び、モジュールは`BUILD_DYNAMIC_MODULE`で選びます。そのPRにラベル`full-matrix`を付けて、全セルを実行することもできます。
+全セルは、nginx 1.31.8と1.30.6、静的モジュールか動的モジュールか、`--with-openssl-src`を付けるかどうかを組み合わせた8セルに、sanitizerのセルと、NDKをnginxにリンクする動的モジュールのnginx 1.31.8のセル(`NDK_LINKED`、[イメージとソースのtarball](#イメージとソースのtarball)を参照)を加えたものです。valgrindのセルは8セルの1つです。全セルは引き続き、夜間のvalgrindの実行、タグのpush、`base`入力のない「Run workflow」で実行します。タグの前にも、ベースブランチの先頭で実行します。タグの前のチェックのPRがあるときはそのPRの実行で、このPRにはラベル`full-matrix`を付けます。チェックにPRが要らないときは、ベースブランチで「Run workflow」を実行します。[docs/releases/README.md](../releases/README.md)の「タグの前に」を参照してください。ほかのセルでしか確かめられない変更、たとえばnginx 1.31.8の動的モジュール向けの変更は、そのバージョンでローカルで確かめます。バージョンは`nginx_version`かセルの`NGINX_VERSION`で選び、モジュールは`BUILD_DYNAMIC_MODULE`で選びます。そのPRにラベル`full-matrix`を付けて、全セルを実行することもできます。
 
 `master`では、`test/ci/changes.sh`が`build`を`standard`か`full`にするPRは、`build`マトリクスでいちばん古いnginx(`master`では1.26.3)と静的モジュールのスイートも手元で流します。`master`の標準の4セルにそのバージョンが入っていないためで、nginxはバージョンによって受け付ける設定が違います(1.27.1より前のnginxは、コンテンツハンドラの無いstreamの`server`を受け付けません)。`next`では、`.github/workflows/test.yml`の`full_matrix`の`NGINX_VERSION`でいちばん古いバージョンは1.30.6で、これは動的モジュールの標準のセルのnginxです。そのため、そのようなPRの実行がこのバージョンをビルドするので、手元の実行は加えません。マトリクスのほかのバージョンで手元でスイートを流すとき(ほかのセルでしか確かめられない変更や、[docs/releases/README.md](../releases/README.md)の「セキュリティの修正」の実行)は、CIのセルが`NGINX_VERSION`から書くのと同じように`nginx_version`を書きます。`nginx_version`の変更をコミットしないように、専用のチェックアウト(headの`git archive`)で書き、そこで`ONLY_BUILD_NGX_MRUBY`を付けずに`test.sh`を流します。理由は[テストを実行する](#テストを実行する)にあります。
 
@@ -315,7 +316,7 @@ $ bash test/gem_heads.sh build_config.rb "" .claude/tmp/gem-heads.tsv
 sh test.sh
 ```
 
-`test.sh`は、`--with-debug`、`--with-http_stub_status_module`、`--with-http_ssl_module`、`--with-http_auth_request_module`、`--with-http_v2_module`、`--with-http_v3_module`、`--with-stream`を付けて、nginxをconfigureします。これらのオプションは、`test.sh`の`NGINX_DEFAULT_OPT`と`NGINX_CONFIG_OPT`にあります。http3のモジュールに要るOpenSSLは、[HTTP/2とHTTP/3](#http2とhttp3)にあります。そのため、テストの設定は、これらのモジュールのディレクティブを使えます。CIは、新しいチェックアウトで同じ`test.sh`を実行します。手元のビルドのディレクトリは、nginxを最初にconfigureしたときのオプションを保ちます。Makefileがnginxを再びconfigureするのは、`build/nginx-X.Y.Z/objs/Makefile`が無いときだけだからです。`BUILD_DYNAMIC_MODULE`のビルドでは、このファイルは`build_dynamic/...`にあります。これらのオプションを変えたら、そのファイルを消し、`ONLY_BUILD_NGX_MRUBY`を付けずに`test.sh`を1回実行してください。そうしないと、nginxは、テストの設定で「unknown directive」のエラーを出して止まります。`nginx_version`か`BUILD_DYNAMIC_MODULE`を変えた後も、`ONLY_BUILD_NGX_MRUBY`を付けずに`test.sh`を1回実行してください。そのとき`test.sh`は、新しいバージョンの`build/nginx-X.Y.Z`か`build_dynamic/`という、別のビルドのディレクトリを使います。そのディレクトリにそのファイルが無ければ、そこでnginxをconfigureします。
+`test.sh`は、`--with-debug`、`--with-http_stub_status_module`、`--with-http_ssl_module`、`--with-http_auth_request_module`、`--with-http_v2_module`、`--with-http_v3_module`、`--with-stream`を付けて、nginxをconfigureします。これらのオプションは、`test.sh`の`NGINX_DEFAULT_OPT`と`NGINX_CONFIG_OPT`にあります。http3のモジュールに要るOpenSSLは、[HTTP/2とHTTP/3](#http2とhttp3)にあります。そのため、テストの設定は、これらのモジュールのディレクティブを使えます。CIは、新しいチェックアウトで同じ`test.sh`を実行します。手元のビルドのディレクトリは、nginxを最初にconfigureしたときのオプションを保ちます。Makefileがnginxを再びconfigureするのは、`build/nginx-X.Y.Z/objs/Makefile`が無いときだけだからです。`BUILD_DYNAMIC_MODULE`のビルドでは、このファイルは`build_dynamic/...`にあります。これらのオプションを変えたら、そのファイルを消し、`ONLY_BUILD_NGX_MRUBY`を付けずに`test.sh`を1回実行してください。そうしないと、nginxは、テストの設定で「unknown directive」のエラーを出して止まります。`nginx_version`、`BUILD_DYNAMIC_MODULE`、`NDK_LINKED`のどれかを変えた後も、`ONLY_BUILD_NGX_MRUBY`を付けずに`test.sh`を1回実行してください。そのとき`test.sh`は、新しいバージョンの`build/nginx-X.Y.Z`か`build_dynamic/`という、別のビルドのディレクトリを使います。そのディレクトリにそのファイルが無ければ、そこでnginxをconfigureします。
 
 valgrindの下でnginxを動かすには、環境変数`NGINX_RUNNER`に値を設定します。
 
@@ -925,6 +926,42 @@ VmRSSの2つの上限は、2026年10月3日にデフォルトのシナリオを�
 2. `test/soak/scenarios.rb`の`SCENARIOS`に`Scenario`を加えます。パス、リクエストヘッダ、期待するボディとレスポンスヘッダ、モードを指定します。モードは`:keepalive`、`:disconnect`、`:abort`、`:cut`のどれかです。エージェントのテンプレートのシナリオでは、`conf: 'nginx.agent.conf'`、リクエストのメソッドとボディ、`mock:`も設定します。`mock:`にはモックのオプションを指定し、デフォルトのままなら`[]`にします。フィールドの一覧は、そのファイルの先頭のコメントにあります。
 3. `test/soak/soak.rb`の`DEFAULT_SCENARIOS`にシナリオの名前を加えます。ソークテストを3回実行し、すべてのカウンタが同じままで、VmRSSと、`Pss`と`Private_Dirty`の傾きが上限に収まることを確かめます。あるカウンタが増え続けるなら、そのシナリオは問題を見つけました。シナリオを通すために、上限を上げたり、比較を外したりしないでください。脆弱性の可能性があるときは、`SECURITY.md`に書いてある方法で、非公開で報告してください。
 4. `:keepalive`のシナリオは、下の性能の比較でも測れます。`test/perf/perf.rb`の`DEFAULT_SCENARIOS`に名前を加え、性能の比較の「しきい値とキャリブレーション」にある、変更の無い比較をそこで流して確かめてください。
+
+## イメージとソースのtarball
+
+3.xのリリースは、GHCRにイメージを公開し、ソースのtarballを付けます。使い方は、インストールの手順の[イメージで導入する](../install/README.md#イメージで導入する)と[ソースのtarballからビルドする](../install/README.md#ソースのtarballからビルドする)にあります。2.xには、どちらもありません。使うファイルは次のとおりです。
+
+| ファイル | 役割 |
+|---|---|
+| `dist/make_tarball.sh COMMIT VERSION OUT_DIR` | `ngx_mruby-VERSION.tar.gz`を作る。中身は、コミットの`git archive`、`build_config.rb.lock`のサードパーティのgem、mruby-redisのhiredisである。gemは、ロックのコミットだけを持つgitのリポジトリとして`mruby/build/repos/<build>/`に置く。hiredisは、`mrbgem.rake`が示すタグとコミットで`mruby/build/host/mrbgems/mruby-redis/`に置く。mrubyのビルドとgemはそのチェックアウトを見つけ、何もcloneしない。最上位の`bundled_sources.json`が、同梱したソースをリポジトリ、コミット、ライセンス、ライセンスのファイルとともに挙げる。git、ruby、GNU tar、GitHubへのアクセスが要る |
+| `dist/Dockerfile` | tarballを置いたディレクトリから、公式のnginxイメージ(`NGINX_IMAGE`。DebianかAlpine)をベースにしたイメージをビルドする。builderのステージは、ビルドに要るパッケージを入れ、イメージの`NGINX_VERSION`のnginxのソースを取得する。取得は`dist/fetch_nginx.sh`が行い、nginxの開発者の鍵で署名を確かめる。その後、`RUN --network=none`で`dist/build_modules.sh`を動かすので、tarballに含まれないソースをビルドが必要とすると、ビルドが失敗する |
+| `dist/build_modules.sh` | イメージの`nginx -V`の引数に、NDKとngx_mrubyの`--add-dynamic-module`を加えてnginxをconfigureする。mrubyはリリースのビルドと同じく`-O3 -g`でビルドし、`MRB_GC_STRESS`は付けない。最後に`make modules`を流す |
+| `dist/check_image.sh IMAGE VERSION` | pushする前のイメージの検査。両方のモジュールの`ldd`が、すべてのライブラリをイメージの中で見つけること。`/etc/nginx/nginx.conf`が2つの`load_module`の行で始まり、`nginx -t`が通ること。スクリプトが書いた`server`の設定でnginxを起動し、2つの応答が`Nginx.module_version`を返すこと。1つは`mruby_content_handler_code`の応答で、もう1つは、NDKを通して`mruby_set_code`が設定した変数を返す応答である。バージョンは、`MODULE_VERSION`と同じく、pre-releaseの部分を除いて比べる |
+| `dist/sbom_add_bundled.rb` | syftがイメージから作るSPDXのSBOMに、`bundled_sources.json`から、mruby、NDK、モジュールにリンクしたgem、hiredis、Onigmoを加える。イメージのパッケージのデータベースには、モジュールに組み込んだものが載っていないので、syftはベースのイメージのパッケージしか挙げない |
+
+これらの検査は、モジュールがイメージの中で読み込まれて応答することを確かめます。ngx_mrubyそのものはテストしません。ngx_mrubyはスイートがテストします。スイートの動的モジュールのセル(`BUILD_DYNAMIC_MODULE`)は、makeの変数`NDK_CONFIG_ADD_MODULE_OPT_NAME=--add-dynamic-module`でNDKも動的モジュールにビルドします。そして、イメージと同じく、`ndk_http_module.so`を`ngx_http_mruby_module.so`より先に読み込みます。自分でnginxを起動するスイートのヘルパーは、この2つの`load_module`の行を`test/t/cases/_dynamic_modules.rb`から取ります。`build.sh`は、これまでどおりNDKをnginxにリンクし、`ngx_http_mruby_module.so`はNDKのシンボルをnginxのバイナリから取ります。`NDK_LINKED=1 BUILD_DYNAMIC_MODULE=1 sh test.sh`は、この構成でビルドします。makeの変数を`--add-module`のままにし、テストの設定とヘルパーは`ngx_http_mruby_module.so`だけを読み込みます。PRのセルは、イメージと同じくNDKを動的モジュールにしたままです。全セルのうち、動的モジュールのnginx 1.31.8の1つのセルが`NDK_LINKED`で動きます(夜間の実行、タグ、ラベル`full-matrix`、「Run workflow」)。`test.sh`は、インストールの後に`nginx -V`でNDKをどう加えてconfigureしたかを読み、実行が求める形と違えば止まります。逆の形でconfigureしたビルドのディレクトリで、ビルドがnginxをconfigureし直さなかったときに、これが起きます。そのときは、`objs/Makefile`を消して`ONLY_BUILD_NGX_MRUBY`なしで流すよう表示します。同じ`build_dynamic/`で`NDK_LINKED`を逆の値にして流すと、前の実行の`ndk_http_module.so`がインストール先に残ります。`NDK_LINKED`のときは、テストの設定もヘルパーも、これを読み込みません。
+
+ワークフローは次の2つです。どちらも、`dist/`か2つのワークフローのファイルを変える`next`へのreadyのPRで動き、ビルドと検査だけをして何も公開しません。`tarball.yml`は、ネットワーク無しでビルドするためにtarballに入れるものを決めるファイルをPRが変えたときにも動きます。そのファイルは、`build_config.rb`、`build_config.rb.lock`、`mrbgems/`の下の`mrbgem.rake`(そこのgemは、ビルドがcloneする依存を加えられます)、gemをcloneしlockを読む`mruby/lib/mruby/`の`load_gems.rb`、`command.rb`、`lockfile.rb`です。このワークフローのジョブは1つで、builderのステージをネットワーク無しでビルドします。そのため、ビルドに取得を加える変更は、リリースの日ではなくPRで失敗します。`images.yml`は、8つのセルに時間がかかるので、狭い条件のままにします。Draftでは何も動きません。
+
+- `images.yml`：セルは、実行を始めたときの`nginx:mainline`と`nginx:stable`の最新のnginxを、DebianとAlpineで、`amd64`(`ubuntu-24.04`)と`arm64`(`ubuntu-24.04-arm`)向けにビルドする8つです。ベースのイメージはdigestで指定します。`source`のジョブがtarballを用意します。リリースにtarballがあるタグでは、そのassetを取得し、tarballのワークフローとタグのコミットを指定した`gh attestation verify`で確かめます。それ以外では、チェックアウトから作ります。タグでチェックアウトから作るのは、タグにリリースが無いときと、リリースにtarballが無いときだけで、そのことをnoticeで表示します(`v3.0.0-alpha.5`より後のタグではwarning)。リリースの照会が失敗したときは、ジョブが失敗します。各`build`のジョブは、セルをOCIのレイアウトのアーカイブ(buildxのdocker exporterでOCIのmedia typeを指定)にビルドしてDockerに読み込み、`dist/check_image.sh`で検査し、SBOMを作ります。`v3.*`のタグのpushと、`publish`入力を付けたタグでの「Run workflow」では、さらに3つのジョブが動きます。`publish`は、各イメージを`skopeo`でdigestを指定してpushし、provenanceとSBOMのattestationを作ってGHCRにpushします。`manifest`は、タグごとに2つのアーキテクチャのmanifest listを作ります。pre-releaseでない最新のリリースでは、`mainline`や`latest`のように、指すイメージが新しいリリースで変わるタグも付けます。`attest-lists`は、各manifest listのprovenanceを作ります。「Run workflow」の`lines`と`libcs`の入力は、新しいベースのイメージでリリースのイメージを作り直すときに、セルを選びます。
+- `tarball.yml`：tarballを作り、それを使って`nginx:mainline`で`dist/Dockerfile`のbuilderのステージをビルドします。このビルドはネットワークを使いません。`release`入力にDraftのリリースのタグを付けて`next`で「Run workflow」を流すと、続けて`attach`のジョブが動きます。`attach`は、Draftの対象のコミットが実行のコミットと違えば止まり、同じならtarballのattestationを作ってDraftにアップロードします([docs/releases/README.md](../../releases/README.md)の「The GitHub release」)。
+
+ビルドと検査のジョブは`contents: read`だけを持ちます。`source`は、assetを確かめるために`attestations: read`も持ちます。書き込みの権限(`packages: write`、`id-token: write`、`attestations: write`、アップロードの`contents: write`)は、`publish`、`manifest`、`attest-lists`、`attach`だけが持ちます。初めの3つは`if: needs.plan.outputs.publish == 'true' && github.event_name != 'pull_request'`を持ち、`attach`は「Run workflow」でだけ動きます。このリポジトリのブランチからのPRは、ジョブが宣言した書き込みの権限をそのまま持つので、イベントではなくジョブで分けます。ワークフローは`GITHUB_TOKEN`だけを使い、ほかのシークレットは使いません。actionはコミットで固定し、zizmorが検査します。`actions/attest`は`create-storage-record: false`で動かします。storage recordは組織のページに載せる記録で、`artifact-metadata: write`の権限が要ります。このリポジトリは個人のアカウントのものなので、storage recordを作りません。
+
+2つのワークフローは`next`にしかありません。「Run workflow」で動かせるのは、ほかのトリガーで一度動いたワークフローだけです。2つを加えた#926のreadyの実行が、その最初の実行です。
+
+これらのファイルを変えるPRをreadyにする前に、作者はheadのチェックアウトで次を流します。macOSでは、スクリプトがGNU tarを使うので、tarballはLinuxのコンテナで作ります。
+
+```sh
+sh dist/make_tarball.sh HEAD 3.0.0-dev .claude/tmp/dist/ctx
+for base in nginx:mainline nginx:mainline-alpine nginx:stable nginx:stable-alpine; do
+  docker build -f dist/Dockerfile --build-arg NGINX_IMAGE=$base \
+    --build-arg NGX_MRUBY_VERSION=3.0.0-dev -t ngx-mruby-dist:${base#nginx:} .claude/tmp/dist/ctx
+  sh dist/check_image.sh ngx-mruby-dist:${base#nginx:} 3.0.0-dev
+done
+```
+
+Apple siliconでは、これが`arm64`のセルです。`amd64`のセルは、`--platform linux/amd64`を付けると、エミュレーションで同じようにビルドできます。ただし遅くなります。PRの実行は、8つのセルをすべてそれぞれのrunnerでビルドします。zizmorは[ワークフローの静的解析](#ワークフローの静的解析)のとおりに流し、`test/ci/`を変えたときは`sh test/ci/changes_test.sh`も流します。
 
 ## リリースのビルド
 
