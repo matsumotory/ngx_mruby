@@ -806,7 +806,7 @@ sh test/check_added_files.sh origin/<base> HEAD   # the files job: no added file
   run starts the build matrix, and every
   cell except the sanitizer cell in the nightly run ("valgrind in CI" in `docs/test/README.md` has the options,
   what counts as an error and the suppressions).
-- `test.sh` listens on these ports by default (18080-18199, 18202-18206, 18210-18212, 12345-12359, 12363-12366,
+- `test.sh` listens on these ports by default (18080-18199, 18202-18206, 18210-18212, 18220, 12345-12359, 12363-12366,
   12368-12369, 12372-12398; 18116, 12357 and 12385-12388 belong to the second nginx that
   `test/t/cases/_second_instance.rb` starts, 18180, 18181, 18185, 12379 and
   12393 to the nginx with several workers that `test/t/cases/_workers.rb` starts,
@@ -1340,6 +1340,18 @@ npm run preview           # serves dist/ at http://localhost:4321/
   The Prism sources under `mruby/mrbgems/mruby-compiler/lib/prism`, which
   mruby's tree has as a submodule, are vendored only with
   `./vendor-mruby-prism`, right after the merge commit of an mruby update.
+  - The one exception is the nginx complex value end code that the vendored
+    ngx_devel_kit carries in `src/ndk_rewrite.c` and `src/ndk_rewrite.h`
+    (`ndk_http_rewrite_value`), guarded by
+    `NDK_HAVE_HTTP_SCRIPT_COMPLEX_VALUE_END_CODE`. nginx 1.31.3 and 1.30.4
+    expect a module that reuses `ngx_http_script_complex_value_code` to append
+    `ngx_http_script_complex_value_end_code`; without it the worker ends when
+    the value is evaluated. The patch is the same as the one pkg-oss carries
+    on NDK 0.3.4, and `docs/releases/v2.7.19.md` and `docs/releases/v3.0.0.md`
+    record it. Keep it as a
+    minimal, guarded diff so a resync with `./update-devkit-subtree` preserves
+    it, and drop it (let the resync overwrite it) once upstream ngx_devel_kit
+    ships the fix. Do not add other hand edits to these trees.
 - Edit generated files: `config`, `Makefile`, `config.status`, `config.log`
   (outputs of `./configure`; edit `config.in` / `Makefile.in` instead).
   `configure` is autoconf output: edit `configure.in`, regenerate with `autoconf`
