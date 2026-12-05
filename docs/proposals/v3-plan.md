@@ -373,10 +373,11 @@ use case in "Agent proxy: the v3.0 use case" at the end of this section.
 
 | Candidate | Impact | Evidence |
 |---|---|---|
-| Dynamic module as the default artifact: `--with-compat`, one `.so` per nginx version (stable and mainline, x86_64 and aarch64), built in CI for Debian and Alpine (musl). Static build remains documented. | none | 3.1, 3.7 |
-| OCI images on GHCR based on the official nginx images (`load_module`), with provenance and SBOM; a `nginx/docker-nginx/modules` definition so users can add `ngx_mruby` with `ENABLED_MODULES`. | none | 3.1, 2.5 |
-| Releases: tag `vX.Y.Z`, draft release with source tarball (gems vendored), `.so` artifacts, attestations and SBOM, then publish; Immutable Releases; never rename a tag (#527). | none | 3.7, 2.5 |
-| deb/rpm through `pkg-oss` `build_module.sh`; Alpine `_add_module` compatibility by keeping the tarball layout stable. Homebrew out of scope. | none | 3.7 |
+| Dynamic module as the default artifact: `--with-compat`, one `.so` per nginx version (stable and mainline, x86_64 and aarch64), built in CI for Debian and Alpine (musl). Static build remains documented. Done (#926): the `.so` reaches users inside the images of the next row, not as release assets ([distribution.md](archive/distribution.md), decision 1). | none | 3.1, 3.7 |
+| OCI images on GHCR based on the official nginx images (`load_module`), with provenance and SBOM. Done (#926): `images.yml` builds them for each 3.x tag ([distribution.md](archive/distribution.md)). | none | 3.1, 2.5 |
+| A `nginx/docker-nginx/modules` definition so users can add `ngx_mruby` with `ENABLED_MODULES`. Not now: it needs a `config` that builds mruby by itself; taken up when a user asks ([distribution.md](archive/distribution.md), section 13). | none | 3.1, 2.5 |
+| Releases: tag `vX.Y.Z`, draft release with source tarball (gems vendored), attestations and SBOM, then publish; Immutable Releases; never rename a tag (#527). Done (#926) without `.so` assets: `tarball.yml` attaches the tarball to the draft ("The tarball and the images of a 3.x release" in [docs/releases/README.md](../releases/README.md)); the owner turns on Immutable Releases before the first release that carries it. | none | 3.7, 2.5 |
+| deb/rpm through `pkg-oss` `build_module.sh`; Alpine `_add_module` compatibility by keeping the tarball layout stable. Homebrew out of scope. Not now: both build from `--add-dynamic-module` alone, which ngx_mruby's build does not support ([distribution.md](archive/distribution.md), section 13). | none | 3.7 |
 
 ### Pillar E: tests and CI
 
@@ -663,7 +664,13 @@ demand from users.
    designed in [content-length.md](archive/content-length.md) and
    implemented by #874 (2026-11-26).
 5. **Distribution** (Pillar D): `.so` per nginx version, images, releases
-   with attestations.
+   with attestations. Designed in [distribution.md](archive/distribution.md)
+   (decisions of 2026-12-03 and 2026-12-04). Done on `next` by #926: the
+   images on GHCR and the source tarball of each 3.x release, first
+   published by the first pre-release after `v3.0.0-alpha.5`. Left: the
+   daily rebuild workflow on `master` (section 12 of that file), and the
+   owner's two steps before and after that release (Immutable Releases,
+   and making the package public).
 6. **Docs, site, examples, video** (Pillar F) in parallel from step 4.
    Tag `v3.0.0-beta.1` when the migration guide and examples exist. The site
    proceeds in the steps of section 6 of `site.md`, which do not wait for

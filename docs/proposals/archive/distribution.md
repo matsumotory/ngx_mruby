@@ -1,19 +1,24 @@
 # Distribution: images on GHCR and a release source tarball
 
-Status: the design of step 5 of section 6 of [the plan](v3-plan.md),
-distribution (Pillar D). Its seven decisions were adopted on 2026-12-03
-(decisions 1 to 3) and 2026-12-04 (decisions 4 to 7), as this document
-recommended; section 11 records them and separates the details that the
-implementing pull requests still settle. Not implemented. Facts cite a
-file of this repository or a source of section 14, read on 2026-12-03.
-Statements marked "unverified" come from reading code and documentation
-only and are checked first by the pull request to `next` that implements
-this proposal (section 12).
+Status: the pull request to `next` of section 12 is implemented in
+[#926](https://github.com/matsumotory/ngx_mruby/pull/926): the images, the
+source tarball, their workflows and checks, and the dynamic cell of the
+suite with NDK loaded as a module. The point of 2.4 that this document left
+unverified was checked there first: on 2026-12-06, ngx_mruby with NDK
+loaded as a dynamic module passed `nginx -t` and answered from
+`mruby_content_handler_code` and `mruby_set_code` in the official images of
+nginx 1.31.10 and 1.30.8, on Debian and Alpine. The pull request to
+`master` of section 12 (the daily rebuild) is not made yet; its state is in
+`docs/HANDOFF.md`. This is the design of step 5 of section 6 of
+[the plan](../v3-plan.md), distribution (Pillar D). Its seven decisions were
+adopted on 2026-12-03 (decisions 1 to 3) and 2026-12-04 (decisions 4 to 7);
+section 11 records them. Facts cite a file of this repository or a source of
+section 14, read on 2026-12-03.
 
 ## 1. What users get
 
 Today a user of 3.x builds nginx and ngx_mruby together from source
-([docs/install](../install/README.md)): Ruby with rake, bison, a C compiler
+([docs/install](../../install/README.md)): Ruby with rake, bison, a C compiler
 and the development headers of OpenSSL, PCRE and zlib, a build that clones
 the third-party mrbgems from GitHub, and a few minutes of compilation. A
 dynamic module only loads into the nginx binary that was built with it, so
@@ -228,7 +233,7 @@ updated by the pull request that implements this proposal.
 - ngx_mruby versions: images are built for the newest release of 3.x, and
   before 3.0.0 for the newest pre-release. An older release keeps the
   images it has. Only the latest release is supported
-  ([SECURITY.md](../../SECURITY.md#supported-versions)).
+  ([SECURITY.md](../../../SECURITY.md#supported-versions)).
 - Architectures: amd64 and arm64, the two on which the official image
   installs nginx.org packages, and the two that GitHub runs natively on
   free runners. The official image's other architectures (built from
@@ -297,7 +302,7 @@ yet, and `workflow_dispatch` takes a branch or a tag, not a commit. The
 session therefore starts it on the base branch while the head of that
 branch is the draft's target commit, which it is right after the check of
 "Before the tag": the release is published at the commit where the check
-ends ([docs/releases/README.md](../releases/README.md)). The attestation
+ends ([docs/releases/README.md](../../releases/README.md)). The attestation
 then names `refs/heads/next` and the target commit, and step 3 of section
 8 checks both. When another pull request was merged in between, the
 workflow stops, and the check of "Before the tag" decides the commit again.
@@ -404,13 +409,13 @@ then builds every cell on the runners.
   change of a published release. Turning it on affects 2.x releases of
   `master` too: they have no assets, and their bodies stay editable, so the
   step that adds an advisory id to a published body
-  ([docs/releases/README.md](../releases/README.md), "Security fixes")
+  ([docs/releases/README.md](../../releases/README.md), "Security fixes")
   keeps working.
 
 ## 8. The release procedure
 
 The implementing pull request changes "Before the tag" and "The GitHub
-release" of [docs/releases/README.md](../releases/README.md) for 3.x
+release" of [docs/releases/README.md](../../releases/README.md) for 3.x
 releases. The owner's go-ahead for a release covers its tarball and its
 first images, since publishing the release pushes the tag that starts the
 images workflow. The rebuilds of decision 3 publish images later without a

@@ -389,7 +389,10 @@ the merge commit of the check pull request or, without one, the tip of the
 base that the run of every cell built, after the owner has given the go-ahead for that release (the
 session asks for it with the release notes ready;
 `gh release create <tag> --target <commit> --title <title> --notes-file <body>`
-creates the release and its tag). Pull requests
+creates the release and its tag; a 3.x release is created as a draft first
+and gets its source tarball before it is published, as [The tarball and the
+images of a 3.x release](#the-tarball-and-the-images-of-a-3x-release) says).
+Pull requests
 merged after it ship in the following release, and the check for that release
 moves their entries to that release's file. If the release is published at a
 later commit instead, the check is repeated for the pull requests merged
@@ -464,6 +467,70 @@ still starts the run of `site.yml` and checks that it passes. The run also
 builds the page of the release's notes without the banner that the version
 is not released yet, and after a pre-release it makes the banner of its
 version name the new pre-release.
+
+## The tarball and the images of a 3.x release
+
+From the first 3.x pre-release after `v3.0.0-alpha.5`, each 3.x release
+carries the source tarball `ngx_mruby-<version>.tar.gz` and publishes
+images on GHCR ([Images and the source tarball](../test/README.md#images-and-the-source-tarball)
+in the testing guide). 2.x releases have neither. The owner's go-ahead for
+a release covers its tarball and its first images, since publishing the
+release pushes the tag that starts `images.yml`. After the go-ahead, the
+session:
+
+1. creates the release as a draft at the commit where the check ends:
+   `gh release create <tag> --draft --target <commit> --title <title>
+   --notes-file <body>` (a draft creates no tag yet);
+2. starts `tarball.yml` on the base branch while its head is that commit,
+   and waits for it:
+
+   ```sh
+   git fetch origin <branch> && test "$(git rev-parse origin/<branch>)" = <commit>
+   gh workflow run tarball.yml --ref <branch> -f release=<tag>
+   ```
+
+   The job `attach` stops unless the draft targets the commit of the run.
+   When another pull request was merged in between, the check of "Before
+   the tag" decides the commit again;
+3. downloads the asset and checks it: `gh attestation verify
+   ngx_mruby-<version>.tar.gz -R matsumotory/ngx_mruby --source-ref
+   refs/heads/<branch> --source-digest <commit> --signer-workflow
+   matsumotory/ngx_mruby/.github/workflows/tarball.yml`, and that its files
+   are those of `git archive <commit>` and the sources that its
+   `bundled_sources.json` names (`mruby/build/repos/` and the hiredis
+   directory of mruby-redis, and nothing else);
+4. publishes the draft (`gh release edit <tag> --draft=false`), which
+   creates the tag and starts `test.yml` on the tag, as for every release,
+   and `images.yml`;
+5. waits for `images.yml`, and checks one image per libc with
+   `gh attestation verify oci://ghcr.io/matsumotory/ngx_mruby:<tag of the
+   image> -R matsumotory/ngx_mruby --source-ref refs/tags/<tag>` and
+   `sh dist/check_image.sh`;
+6. the first time only: asks the owner to make the package
+   `ghcr.io/matsumotory/ngx_mruby` public ("Package settings", "Danger
+   Zone", "Change visibility"), once step 5 passed. Until then nobody else
+   can pull the images, so the release body names them only after that;
+7. adds the image tags and the commands of step 3 and step 5 to both texts
+   of the release body (the notes of a published release stay editable,
+   also under Immutable Releases);
+8. starts `site.yml`, as "The GitHub release" above says.
+
+The owner turns on Immutable Releases for the repository before the first
+release that carries the tarball: a published release then keeps its
+assets and its tag. Before that release, the session also starts
+`tarball.yml` once on `next` without the input `release`, to see that
+the dispatch is accepted before a draft waits for it.
+
+For a release with a security fix, steps 2 to 4 come right after the owner
+merged the fix from the private fork ("Security fixes" below), so the time
+between the public fix and the release grows by the run of `tarball.yml`.
+
+Later, when nginx publishes a new patch or the official image is rebuilt,
+the images of the newest 3.x release are built again on the new base
+image: "Run workflow" of `images.yml` on the tag of that release, with the
+inputs `lines` and `libcs` for the cells whose base changed, pushes the
+same tags with new digests. These rebuilds publish no new module, so they
+need no go-ahead.
 
 ## Security fixes
 
