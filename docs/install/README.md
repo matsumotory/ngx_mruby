@@ -30,10 +30,11 @@ built, on the Debian and the Alpine image of nginx, for `linux/amd64` and
 |---|---|
 | `<version>-nginx<nginx>`, for example `3.0.0-nginx1.31.10` | `nginx:<nginx>` (Debian) |
 | `<version>-nginx<nginx>-alpine` | `nginx:<nginx>-alpine` |
-| From 3.0.0 on: `mainline`, `latest`, `stable` | the newest release on `nginx:mainline` and `nginx:stable` |
-| From 3.0.0 on: `mainline-alpine`, `alpine`, `stable-alpine` | the same on the Alpine images |
+| `mainline`, `latest`, `stable` | the newest release on `nginx:mainline` and `nginx:stable` |
+| `mainline-alpine`, `alpine`, `stable-alpine` | the same on the Alpine images |
 
-Pre-releases have only the tags with a version. A tag can be pushed again
+The six tags from `mainline` to `stable-alpine` start with 3.0.0, and
+pre-releases have only the tags with a version. A tag can be pushed again
 for the same release and nginx version with a newer build of the base
 image, as the tags of the official image are. To keep one image, pull it by
 its digest (`ghcr.io/matsumotory/ngx_mruby@sha256:...`).
