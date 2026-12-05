@@ -155,7 +155,7 @@ v3の移行ガイドは、`next`の`docs/proposals/v3-plan.md`で計画してい
 
 `next`では、範囲は前のプレリリースのタグから始まります。最初のプレリリースでは、2.xで最新のリリースのタグから始まります。`master`を`next`へマージすると、`master`へマージしたプルリクエストも一緒に入ります。それらは`git log --first-parent --merges <merge>^1..<merge>^2`で一覧できます。そのようなマージでは、チェックは、それらのプルリクエストのそれぞれに、2.xのファイルのエントリーがあることを確かめます。「ファイル名」を見てください。3.0.0のタグの前には、タグがまだ無い2.xのリリースについて、そのエントリーを`v3.0.0.md`にコピーします。
 
-セッションは、オーナーがそのリリースの許可を出した後に、チェックの終わるコミットでリリースを公開します。チェックのプルリクエストがあるときはそのマージコミットで、無いときは全セルの実行がビルドしたベースブランチの先頭です。許可は、リリースノートを用意したセッションがオーナーに求めます。コマンドは`gh release create <tag> --target <commit> --title <title> --notes-file <body>`で、リリースとそのタグを作ります。その後にマージしたプルリクエストは次のリリースで出し、そのリリースのチェックが、それらのエントリーをそのリリースのファイルへ移します。後のコミットでリリースを公開したときは、そのコミットの後にマージしたプルリクエストについて、チェックを繰り返します。セキュリティの修正を出すリリースは、下の「セキュリティの修正」に書いた順に従います。
+セッションは、オーナーがそのリリースの許可を出した後に、チェックの終わるコミットでリリースを公開します。チェックのプルリクエストがあるときはそのマージコミットで、無いときは全セルの実行がビルドしたベースブランチの先頭です。許可は、リリースノートを用意したセッションがオーナーに求めます。コマンドは`gh release create <tag> --target <commit> --title <title> --notes-file <body>`で、リリースとそのタグを作ります。3.xのリリースは、先にDraftとして作り、ソースのtarballを付けてから公開します。[3.xのリリースのtarballとイメージ](#3xのリリースのtarballとイメージ)を見てください。その後にマージしたプルリクエストは次のリリースで出し、そのリリースのチェックが、それらのエントリーをそのリリースのファイルへ移します。後のコミットでリリースを公開したときは、そのコミットの後にマージしたプルリクエストについて、チェックを繰り返します。セキュリティの修正を出すリリースは、下の「セキュリティの修正」に書いた順に従います。
 
 ## GitHubのリリース
 
@@ -177,6 +177,32 @@ gh run watch "${run:?no run of site.yml on next since $since}" --exit-status
 ```
 
 起動の30秒前から数えるのは、手元のマシンとGitHubの時計のずれを見込むためです。その後に、セッションは公開したページを確かめます。`curl -s https://ngx.mruby.org/ | grep -o 'Latest release: v[^"<]*'`が新しい版を出力すれば、トップページは新しいリリースを表示しています。日本語のトップページの`https://ngx.mruby.org/ja/`では、`最新のリリースは`の後に版が出ます。トップページが表示するのは、最新の安定版のリリースだけです。そのため、プレリリースの後も、トップページは前と同じ安定版のバージョンを出力します。この場合もセッションは`site.yml`の実行を起動し、その実行が通ったことを確かめます。この実行は、リリースノートのページも、その版がまだリリースされていないと伝えるバナーの無い形にビルドし直します。プレリリースの後は、その版のバナーが新しいプレリリースを示すようになります。
+
+## 3.xの<wbr>リリースの<wbr>tarballと<wbr>イメージ
+
+`v3.0.0-alpha.5`より後の最初の3.xのプレリリースから、3.xの各リリースは、ソースのtarballの`ngx_mruby-<version>.tar.gz`を付け、GHCRにイメージを公開します。テストの手順の[イメージとソースのtarball](../test/README.md#イメージとソースのtarball)を見てください。2.xのリリースには、どちらもありません。リリースを公開すると、`images.yml`を始めるタグがpushされます。そのため、オーナーのリリースの許可は、そのリリースのtarballと最初のイメージも含みます。許可の後に、セッションは次の順に進めます。
+
+1. チェックの終わるコミットで、リリースをDraftとして作ります。コマンドは`gh release create <tag> --draft --target <commit> --title <title> --notes-file <body>`です。Draftはまだタグを作りません。
+2. ベースブランチの先頭がそのコミットである間に、そのブランチで`tarball.yml`を始め、終わるまで待ちます。
+
+   ```sh
+   git fetch origin <branch> && test "$(git rev-parse origin/<branch>)" = <commit>
+   gh workflow run tarball.yml --ref <branch> -f release=<tag>
+   ```
+
+   `attach`のジョブは、Draftの対象のコミットが実行のコミットと違えば止まります。間に別のプルリクエストをマージしたときは、「タグの前に」のチェックでコミットを決め直します。
+3. assetをダウンロードして確かめます。`gh attestation verify ngx_mruby-<version>.tar.gz -R matsumotory/ngx_mruby --source-ref refs/heads/<branch> --source-digest <commit> --signer-workflow matsumotory/ngx_mruby/.github/workflows/tarball.yml`が通ることと、ファイルが`git archive <commit>`のファイルと`bundled_sources.json`が挙げるソースだけであることを確かめます。そのソースは、`mruby/build/repos/`とmruby-redisのhiredisのディレクトリにあります。
+4. Draftを公開します(`gh release edit <tag> --draft=false`)。公開するとタグができ、どのリリースとも同じくタグで`test.yml`が始まり、`images.yml`も始まります。
+5. `images.yml`が終わるまで待ちます。libcごとに1つのイメージを、`gh attestation verify oci://ghcr.io/matsumotory/ngx_mruby:<イメージのタグ> -R matsumotory/ngx_mruby --source-ref refs/tags/<tag>`と`sh dist/check_image.sh`で確かめます。
+6. 初回だけ、5が通った後に、パッケージ`ghcr.io/matsumotory/ngx_mruby`を公開にするようオーナーに頼みます。設定は「Package settings」の「Danger Zone」の「Change visibility」にあります。公開にするまでは、ほかの人はイメージをpullできません。そのため、リリースの本文は、公開にした後にイメージを挙げます。
+7. リリースの本文の英語と日本語の両方に、イメージのタグと、3と5のコマンドを加えます。公開したリリースのnotesは、Immutable Releasesの下でも編集できます。
+8. 上の「GitHubのリリース」のとおりに、`site.yml`を始めます。
+
+オーナーは、tarballを付ける最初のリリースの前に、リポジトリのImmutable Releasesを有効にします。有効にすると、公開したリリースのassetとタグは変わりません。そのリリースの前に、セッションは`next`で`release`入力なしの`tarball.yml`を一度始め、Draftが待つ前に「Run workflow」が受け付けられることを確かめます。
+
+セキュリティの修正を出すリリースでは、2から4を、オーナーが非公開のforkから修正をマージした直後に行います。下の「セキュリティの修正」を見てください。そのため、修正を公開してからリリースするまでの時間が、`tarball.yml`の実行の分だけ延びます。
+
+その後、nginxが新しいパッチを出したときや、公式イメージがビルドし直されたときは、最新の3.xのリリースのイメージを、新しいベースのイメージでビルドし直します。そのリリースのタグで`images.yml`の「Run workflow」を、ベースが変わったセルの`lines`と`libcs`の入力を付けて動かすと、同じタグを新しいdigestでpushします。このビルドし直しは新しいモジュールを公開しないので、許可は要りません。
 
 ## セキュリティの修正
 
