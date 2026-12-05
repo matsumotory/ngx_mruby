@@ -16,8 +16,10 @@ ngx_mrubyを組み込んだnginxで、インラインとファイルのRubyを�
 |---|---|
 | `<version>-nginx<nginx>`。例は`3.0.0-nginx1.31.10` | `nginx:<nginx>`(Debian) |
 | `<version>-nginx<nginx>-alpine` | `nginx:<nginx>-alpine` |
-| `mainline`、`latest`、`stable` | 最新のリリースを`nginx:mainline`と`nginx:stable`をベースにビルドしたイメージ |
-| `mainline-alpine`、`alpine`、`stable-alpine` | 同じものをAlpineで |
+| `mainline`、`latest` | 最新のリリースを`nginx:mainline`でビルドしたイメージ |
+| `stable` | 最新のリリースを`nginx:stable`でビルドしたイメージ |
+| `mainline-alpine`、`alpine` | 最新のリリースを`nginx:mainline-alpine`でビルドしたイメージ |
+| `stable-alpine` | 最新のリリースを`nginx:stable-alpine`でビルドしたイメージ |
 
 `mainline`から`stable-alpine`までの6つのタグは、3.0.0から付けます。pre-releaseには、バージョンを含むタグだけを付けます。同じリリースとnginxのバージョンのタグを、ベースのイメージの新しいビルドで作り直すことがあります。公式のnginxイメージのタグと同じ扱いです。1つのイメージを使い続けるときは、digestを指定してpullしてください(`ghcr.io/matsumotory/ngx_mruby@sha256:...`)。
 

@@ -30,8 +30,10 @@ built, on the Debian and the Alpine image of nginx, for `linux/amd64` and
 |---|---|
 | `<version>-nginx<nginx>`, for example `3.0.0-nginx1.31.10` | `nginx:<nginx>` (Debian) |
 | `<version>-nginx<nginx>-alpine` | `nginx:<nginx>-alpine` |
-| `mainline`, `latest`, `stable` | the newest release on `nginx:mainline` and `nginx:stable` |
-| `mainline-alpine`, `alpine`, `stable-alpine` | the same on the Alpine images |
+| `mainline`, `latest` | the newest release on `nginx:mainline` |
+| `stable` | the newest release on `nginx:stable` |
+| `mainline-alpine`, `alpine` | the newest release on `nginx:mainline-alpine` |
+| `stable-alpine` | the newest release on `nginx:stable-alpine` |
 
 The six tags from `mainline` to `stable-alpine` start with 3.0.0, and
 pre-releases have only the tags with a version. A tag can be pushed again
