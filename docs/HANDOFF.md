@@ -992,7 +992,7 @@
   the first-byte case also fails when the deadline of a reused connection
   ends late, `_workers.rb` sends SIGKILL to the other children of a master
   only when the master did not end by itself, and section 6 of
-  `docs/proposals/upstream-peer-hook.md` says where a late end shows and
+  `docs/proposals/archive/upstream-peer-hook.md` says where a late end shows and
   where it does not. It changes tests and documents only. Its review
   found no must fix. It was merged on 2026-11-30 at 22:14 JST as
   `4007aa2dc`.
@@ -1008,7 +1008,7 @@
 - [#899](https://github.com/matsumotory/ngx_mruby/pull/899) (`next`): the hook on
   the upstream peers and the first-byte deadline, part (c) of step 7 of the
   plan. `mruby_upstream_first_byte_timeout TIME;`, designed in
-  [upstream-peer-hook.md](proposals/upstream-peer-hook.md) and implemented in
+  [upstream-peer-hook.md](proposals/archive/upstream-peer-hook.md) and implemented in
   `src/http/ngx_http_mruby_upstream_peer.c`; its test is
   `test/t/cases/upstream_first_byte_timeout.rb` with the mode `first_byte` of
   `_workers.rb`, and it has a soak scenario (`agent_first_byte`) and the
@@ -1029,7 +1029,7 @@
 - [#898](https://github.com/matsumotory/ngx_mruby/pull/898) (`next`): the shared
   dictionary, part (a) of step 7 of the plan. `mruby_shared_dict NAME SIZE
   [evict];` and `Nginx::SharedDict`, designed in
-  [shared-dict.md](proposals/shared-dict.md) and implemented in
+  [shared-dict.md](proposals/archive/shared-dict.md) and implemented in
   `src/http/ngx_http_mruby_shared_dict.c`; its test is
   `test/t/cases/shared_dict.rb` (port 18174) with the mode `shared_dict` of
   `_workers.rb`, and it has a soak scenario and the `dict_*` scenarios of the

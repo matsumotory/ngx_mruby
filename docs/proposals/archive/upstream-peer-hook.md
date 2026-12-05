@@ -1,9 +1,12 @@
 # Upstream peer hook and the first-byte deadline
 
-Status: designed on 2026-11-30 for part (c) of step 7 of
-[the plan](v3-plan.md) (section 6), which may start since the safety net of
-step 2 is merged. Implemented in
-[#899](https://github.com/matsumotory/ngx_mruby/pull/899), which adds this file.
+Status: implemented in [#899](https://github.com/matsumotory/ngx_mruby/pull/899),
+merged into `next` on 2026-11-30 (`efe5338c2`), and archived on 2026-12-06. It was
+designed on 2026-11-30 for part (c) of step 7 of [the plan](../v3-plan.md)
+(section 6). Every section shipped; the specification is now
+[mruby_upstream_first_byte_timeout](../../directives/README.md#mruby_upstream_first_byte_timeout).
+What "Not in this pull request" of section 4 leaves out, the balancer API
+first, is in the row "Ruby balancer API" of the plan.
 
 ## 1. What it is for
 
@@ -255,14 +258,14 @@ attempts and for a reused connection, whose locations have a
   template without the directive, against `peer_hook_2k` and
   `peer_hook_stream_50` of the head, must show no `WARN` (section 8 of the
   plan). Those values and the cost of the directive for one request are in
-  [docs/test/README.md](../test/README.md#first-byte-deadline-scenarios-in-the-comparison).
+  [docs/test/README.md](../../test/README.md#first-byte-deadline-scenarios-in-the-comparison).
 
 ## 7. Documentation
 
 `docs/directives/`, `docs/guides/agent-proxy.md` and `docs/guides/mcp-gateway.md`
 with their Japanese pages, `docs/releases/v3.0.0.md` and `.ja.md` (New
 features), the plan rows of the peer hook and the first-byte deadline,
-[the ledger](edge-control.md#use-cases-and-the-features-they-need) (the status
+[the ledger](../edge-control.md#use-cases-and-the-features-they-need) (the status
 of `llm-api-fallback` changes only with the recipe that uses it),
 `docs/test/README.md` (ports, perf and soak scenarios) with its Japanese page,
 and `docs/HANDOFF.md`.

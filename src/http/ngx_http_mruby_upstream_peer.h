@@ -14,7 +14,7 @@
 /*
  * The hook on the peers of nginx's upstreams, and the deadline of
  * mruby_upstream_first_byte_timeout on it
- * (docs/proposals/upstream-peer-hook.md).
+ * (docs/proposals/archive/upstream-peer-hook.md).
  */
 
 // The directive mruby_upstream_first_byte_timeout TIME; of a location
