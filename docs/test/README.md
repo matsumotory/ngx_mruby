@@ -2417,7 +2417,10 @@ publishing. A draft runs nothing.
   on the base image by its digest. The job `source` gets the tarball: on a
   tag whose release has it, the asset, after `gh attestation verify` with
   the tarball workflow and the commit of the tag; otherwise it makes it from
-  the checkout. Each job `build` builds its cell into an archive in the OCI
+  the checkout. On a tag it makes it only when the tag has no release or
+  the release has no tarball, and says so in a notice (a warning for a tag
+  after `v3.0.0-alpha.5`); a failed lookup of the release fails the job.
+  Each job `build` builds its cell into an archive in the OCI
   layout (the docker exporter of buildx with OCI media types), loads it, checks
   it with `dist/check_image.sh` and makes its SBOM. On the push of a `v3.*`
   tag, and on "Run workflow" on a tag with the input `publish`, the jobs
@@ -2440,8 +2443,9 @@ The jobs that build and check have `contents: read` only (`source` also
 `attestations: read`, to verify the asset). The write permissions
 (`packages: write`, `id-token: write`, `attestations: write`, and
 `contents: write` for the upload) are only on `publish`, `manifest`,
-`attest-lists` and `attach`, which have `if: github.event_name !=
-'pull_request'` or run only on "Run workflow": a pull request from a branch
+`attest-lists` and `attach`. The first three have `if:
+needs.plan.outputs.publish == 'true' && github.event_name !=
+'pull_request'`, and `attach` runs only on "Run workflow": a pull request from a branch
 of this repository keeps the write permissions that its jobs declare, so
 the jobs decide this, not the event. The workflows use `GITHUB_TOKEN` and
 no other secret, and actions pinned by commit, as zizmor checks.

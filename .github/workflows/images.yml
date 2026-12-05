@@ -25,12 +25,14 @@ name: images
 #   every cell is built and checked, nothing is pushed. A draft runs
 #   nothing, and marking it ready for review starts the run.
 #
-# The jobs that build and check have contents: read only. Pushing,
-# the attestations and the tags are in the jobs publish and manifest, which
-# have the write permissions and do not run on pull_request: the
-# GITHUB_TOKEN of a pull request from a branch of this repository keeps the
-# write permissions that its jobs declare, so the event alone would not
-# keep a pull request from publishing.
+# The jobs that build and check have contents: read only (source also
+# attestations: read). Pushing, the attestations and the tags are in the
+# jobs publish, manifest and attest-lists, the only jobs with the write
+# permissions; each has the if `needs.plan.outputs.publish == 'true' &&
+# github.event_name != 'pull_request'`: the GITHUB_TOKEN of a pull request
+# from a branch of this repository keeps the write permissions that its
+# jobs declare, so the event alone would not keep a pull request from
+# publishing.
 on:
   push:
     tags:
@@ -213,9 +215,27 @@ jobs:
           set -euo pipefail
           name="ngx_mruby-${VERSION}.tar.gz"
           mkdir -p source
+          if [ "${REF_TYPE}" != tag ]; then
+            sh dist/make_tarball.sh HEAD "${VERSION}" source
+            exit 0
+          fi
+          # The status of the response tells "no release for this tag"
+          # (404) from a failed call (any other status, or no response),
+          # which fails the job: the images of a release are built from its
+          # attested asset, never from a fresh tarball because a call failed.
+          status=0
+          gh api -i "repos/${REPO}/releases/tags/${REF_NAME}" > release.txt 2> release.err || status=$?
+          code=$(head -n 1 release.txt | cut -d ' ' -f 2)
           asset=
-          if [ "${REF_TYPE}" = tag ]; then
-            asset=$(gh release view "${REF_NAME}" -R "${REPO}" --json assets --jq ".assets[].name | select(. == \"${name}\")" 2>/dev/null || true)
+          if [ "${status}" -eq 0 ]; then
+            asset=$(gh release view "${REF_NAME}" -R "${REPO}" --json assets --jq ".assets[].name | select(. == \"${name}\")")
+            why="the release ${REF_NAME} has no asset ${name}"
+          elif [ "${code}" = 404 ]; then
+            why="the tag ${REF_NAME} has no release"
+          else
+            cat release.err >&2
+            echo "::error title=source::the lookup of the release ${REF_NAME} failed (HTTP status '${code}')"
+            exit 1
           fi
           if [ -n "${asset}" ]; then
             gh release download "${REF_NAME}" -R "${REPO}" -p "${name}" -D source
@@ -223,6 +243,11 @@ jobs:
               --signer-workflow "${REPO}/.github/workflows/tarball.yml" --source-digest "${SHA}"
             echo "the asset ${name} of the release ${REF_NAME}"
           else
+            # The releases up to v3.0.0-alpha.5 came before the tarball;
+            # a later release is expected to carry it.
+            level=warning
+            case "${REF_NAME}" in v3.0.0-alpha.[1-5]) level=notice ;; esac
+            echo "::${level} title=source::${why}: the tarball is made from the checkout of ${SHA}"
             sh dist/make_tarball.sh HEAD "${VERSION}" source
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -390,8 +415,8 @@ jobs:
           cat images/*/*.digest | sort > digests.txt
           cat digests.txt
           lists=()
-          mapfile -t tags < <(cut -d ' ' -f 1 digests.txt | sort -u)
-          for tag in "${tags[@]}"; do
+          mapfile -t image_tags < <(cut -d ' ' -f 1 digests.txt | sort -u)
+          for tag in "${image_tags[@]}"; do
             read -r _ line libc _ < <(grep "^${tag} " digests.txt | head -n 1)
             sources=()
             while read -r _ _ _ digest; do
@@ -401,17 +426,17 @@ jobs:
               echo "::error title=manifest::${tag} has ${#sources[@]} images, not one per architecture"
               exit 1
             fi
-            tags=(-t "${IMAGE}:${tag}")
+            create_args=(-t "${IMAGE}:${tag}")
             if [ "${MOVING}" = true ]; then
               # The tags that move, named as the official image names them.
               case "${line}-${libc}" in
-                mainline-debian) tags+=(-t "${IMAGE}:mainline" -t "${IMAGE}:latest") ;;
-                mainline-alpine) tags+=(-t "${IMAGE}:mainline-alpine" -t "${IMAGE}:alpine") ;;
-                stable-debian) tags+=(-t "${IMAGE}:stable") ;;
-                stable-alpine) tags+=(-t "${IMAGE}:stable-alpine") ;;
+                mainline-debian) create_args+=(-t "${IMAGE}:mainline" -t "${IMAGE}:latest") ;;
+                mainline-alpine) create_args+=(-t "${IMAGE}:mainline-alpine" -t "${IMAGE}:alpine") ;;
+                stable-debian) create_args+=(-t "${IMAGE}:stable") ;;
+                stable-alpine) create_args+=(-t "${IMAGE}:stable-alpine") ;;
               esac
             fi
-            docker buildx imagetools create "${tags[@]}" "${sources[@]}"
+            docker buildx imagetools create "${create_args[@]}" "${sources[@]}"
             list=$(docker buildx imagetools inspect "${IMAGE}:${tag}" --format '{{json .Manifest}}' | jq -r .digest)
             echo "${IMAGE}:${tag} ${list}"
             lists+=("${list}")
@@ -422,7 +447,8 @@ jobs:
   # oci://ghcr.io/matsumotory/ngx_mruby:<tag>` finds by the digest of the
   # list.
   attest-lists:
-    needs: manifest
+    needs: [plan, manifest]
+    if: needs.plan.outputs.publish == 'true' && github.event_name != 'pull_request'
     strategy:
       matrix:
         digest: ${{ fromJSON(needs.manifest.outputs.lists) }}
