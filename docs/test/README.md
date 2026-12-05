@@ -2417,7 +2417,8 @@ publishing. A draft runs nothing.
   on the base image by its digest. The job `source` gets the tarball: on a
   tag whose release has it, the asset, after `gh attestation verify` with
   the tarball workflow and the commit of the tag; otherwise it makes it from
-  the checkout. Each job `build` builds its cell into an OCI archive, checks
+  the checkout. Each job `build` builds its cell into an archive in the OCI
+  layout (the docker exporter of buildx with OCI media types), loads it, checks
   it with `dist/check_image.sh` and makes its SBOM. On the push of a `v3.*`
   tag, and on "Run workflow" on a tag with the input `publish`, the jobs
   `publish` (each image pushed by its digest with `skopeo`, its provenance

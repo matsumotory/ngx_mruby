@@ -235,7 +235,7 @@ jobs:
   # One image per cell: built without network from the tarball, checked
   # with dist/check_image.sh, and its SBOM made (syft through
   # anchore/sbom-action, with the bundled sources added by
-  # dist/sbom_add_bundled.rb). The image is kept as an OCI archive with its
+  # dist/sbom_add_bundled.rb). The image is kept as an archive in the OCI layout with its
   # digest, so that publish pushes the manifest that was checked.
   build:
     needs: [plan, source]
@@ -255,7 +255,11 @@ jobs:
         with:
           name: source
           path: context/
-      # The docker-container driver of buildx writes the OCI archive.
+      # The docker-container driver of buildx writes the archive. The docker
+      # exporter with OCI media types writes both index.json, which skopeo
+      # reads as an OCI archive, and manifest.json, which `docker load` of
+      # the runner's image store needs (it fails on the archive of the oci
+      # exporter).
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build the image
         env:
@@ -269,8 +273,8 @@ jobs:
           docker buildx build -f dist/Dockerfile --provenance=false --sbom=false \
             --build-arg "NGINX_IMAGE=${BASE}" --build-arg "NGX_MRUBY_VERSION=${VERSION}" \
             --build-arg "NGX_MRUBY_REVISION=${SHA}" --build-arg "BASE_DIGEST=${BASE_DIGEST}" \
-            -t "ngx_mruby-check:${CELL}" --output "type=oci,dest=image.oci.tar" context
-          docker load -i image.oci.tar
+            -t "ngx_mruby-check:${CELL}" --output "type=docker,dest=image.tar,oci-mediatypes=true" context
+          docker load -i image.tar
       - name: Check the image
         env:
           CELL: ${{ matrix.cell }}
@@ -295,8 +299,8 @@ jobs:
           mkdir -p out
           tar -xzOf context/ngx_mruby-*.tar.gz --wildcards '*/bundled_sources.json' > bundled_sources.json
           ruby dist/sbom_add_bundled.rb sbom.syft.spdx.json bundled_sources.json out/sbom.spdx.json
-          mv image.oci.tar out/
-          digest=$(tar -xOf out/image.oci.tar index.json | jq -r '.manifests[0].digest')
+          mv image.tar out/
+          digest=$(tar -xOf out/image.tar index.json | jq -r '.manifests[0].digest')
           printf '%s %s %s %s\n' "${TAG}" "${LINE}" "${LIBC}" "${digest}" > "out/${CELL}.digest"
           cat "out/${CELL}.digest"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -338,7 +342,7 @@ jobs:
           set -euo pipefail
           printf '%s' "${GH_TOKEN}" | docker login ghcr.io -u "${ACTOR}" --password-stdin
           read -r _ _ _ digest < "out/${CELL}.digest"
-          skopeo copy --preserve-digests "oci-archive:out/image.oci.tar" "docker://${IMAGE}@${digest}"
+          skopeo copy --preserve-digests "oci-archive:out/image.tar" "docker://${IMAGE}@${digest}"
           echo "digest=${digest}" >> "${GITHUB_OUTPUT}"
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
@@ -386,7 +390,8 @@ jobs:
           cat images/*/*.digest | sort > digests.txt
           cat digests.txt
           lists=()
-          for tag in $(cut -d ' ' -f 1 digests.txt | sort -u); do
+          mapfile -t tags < <(cut -d ' ' -f 1 digests.txt | sort -u)
+          for tag in "${tags[@]}"; do
             read -r _ line libc _ < <(grep "^${tag} " digests.txt | head -n 1)
             sources=()
             while read -r _ _ _ digest; do
