@@ -239,7 +239,8 @@ repository. Builds with `build.sh` do not change.
   or more of which interpolate a variable (two or more such extra
   arguments for `mruby_set`). On 2.x before 2.7.19, on those versions of
   nginx, a request to such a location ended the worker or got no response,
-  depending on the memory layout; with 3.0.0 it is answered. On the other versions of nginx the response is the same.
+  depending on the memory layout; with 3.0.0 it is answered. On the other
+  versions of nginx the response is the same.
 - [The local start example binds to loopback and adds mock model routing](../releases/v3.0.0.md#the-local-start-example-binds-to-loopback-and-adds-mock-model-routing-672):
   nothing to change in a configuration of your own; the entry is about
   the development example in `examples/start/`. Its `compose.yaml`
