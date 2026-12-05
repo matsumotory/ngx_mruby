@@ -1,7 +1,6 @@
 name: image-rebuilds
 
-# The daily rebuild of the images of the newest 3.x release on a new base
-# image. The images (ghcr.io/matsumotory/ngx_mruby) are built by
+# The daily rebuild of the images of the 3.x releases on a new base image. The images (ghcr.io/matsumotory/ngx_mruby) are built by
 # .github/workflows/images.yml, which only the 3.x tags have ("The tarball
 # and the images of a 3.x release" in docs/releases/README.md on next).
 # When nginx publishes a new patch, or the official nginx image is rebuilt
@@ -15,27 +14,34 @@ name: image-rebuilds
 # valgrind-nightly.yml. Nothing of 2.x is built: the job reads only the 3.x
 # tags.
 #
-# The job runs .github/scripts/image_rebuilds.sh. It compares the digests of
-# the official images nginx:<version> and nginx:<version>-alpine of the
+# The job runs .github/scripts/image_rebuilds.sh, whose header has the
+# details. Among the 3.x tags that have images.yml, it takes the newest and
+# the newest without a pre-release part (whose images carry the tags that
+# move, mainline, latest and stable). It compares the digests of the
+# official images nginx:<version> and nginx:<version>-alpine of the
 # mainline and the stable line with the label
-# org.opencontainers.image.base.digest of the images of the newest 3.x tag,
-# and for the cells whose base changed or whose image is missing it starts
-# images.yml on that tag (gh workflow run images.yml --ref <tag> with the
+# org.opencontainers.image.base.digest of the images of those tags, and for
+# each tag with cells whose base changed or whose image is missing it starts
+# images.yml on the tag (gh workflow run images.yml --ref <tag> with the
 # inputs lines and libcs), waits for the run and fails when the run fails.
-# It starts nothing when the newest 3.x tag has no images.yml (up to
-# v3.0.0-alpha.5), while a run of images.yml on the tag has not finished,
-# and when every image is built on the current base. The same script runs
-# on a machine (bash .github/scripts/image_rebuilds.sh), where it starts
-# nothing unless it is given --dispatch.
+# It starts nothing when no 3.x tag has images.yml (up to v3.0.0-alpha.5),
+# for a tag while a run of images.yml on it has not finished, and when
+# every image is built on the current base. The same script runs on a
+# machine (bash .github/scripts/image_rebuilds.sh), where it starts nothing
+# unless it is given --dispatch.
 #
 # "Run workflow" runs the comparison and starts nothing, unless the input
 # dispatch is on.
 #
-# When it fails: when the job printed the URL of a run of images.yml (also
-# in the job summary), that run failed; otherwise the comparison failed,
-# and the log of this job says which read. A failed rebuild is tried again
-# by the next daily run, since the label of the images is still the old
-# one.
+# When it fails: the error of the job names a run of images.yml that
+# failed, was cancelled or timed out (the run it started, or the newest run
+# on one of the tags), or else the read that failed. A run of images.yml
+# that ended so may have moved the tags to new images before it attested
+# them, and then the labels are already new; so while the newest run of
+# images.yml on one of the tags is such a run, every daily run fails and
+# starts nothing. Run its failed jobs again (gh run rerun <id> --failed),
+# or start images.yml on the tag again; the next daily run then compares
+# again.
 on:
   schedule:
     # Every day at 03:47 UTC (12:47 JST), away from valgrind-nightly.yml
@@ -67,10 +73,14 @@ jobs:
     if: github.repository == 'matsumotory/ngx_mruby'
     runs-on: ubuntu-24.04
     # A day without changes takes about a minute. A rebuild waits for up to
-    # two runs of images.yml, one after the other, each estimated at about
-    # 10 to 15 minutes (section 9 of docs/proposals/archive/distribution.md
-    # on next), with the queue for runners.
-    timeout-minutes: 90
+    # two runs of images.yml (one per tag), one after the other, each
+    # estimated at about 10 to 15 minutes (section 9 of
+    # docs/proposals/archive/distribution.md on next). The bound is above
+    # the sum of the timeouts of the jobs of two runs (2 x 95 minutes: plan
+    # 10, source 15, build 30, publish 20, manifest 10, attest-lists 10), so
+    # that this job does not cancel a slow run between manifest and
+    # attest-lists.
+    timeout-minutes: 240
     permissions:
       contents: read # the checkout, and the read of images.yml at the tag
       actions: write # start images.yml on the tag and read its runs
