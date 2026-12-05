@@ -353,8 +353,8 @@ nginx-tests.yml --ref next`), waits for that run and fails when it fails,
 since GitHub runs a schedule only from the workflow files on `master`.
 `image-rebuilds` runs every day at 03:47 UTC (12:47 JST) and on "Run
 workflow" for the same reason: it starts `images.yml` on the newest 3.x
-tag for the images whose official nginx base image changed, and nothing
-for 2.x ("Image rebuilds" in
+tag, and on the newest 3.x tag without a pre-release part, for the images
+whose official nginx base image changed, and nothing for 2.x ("Image rebuilds" in
 [docs/releases/README.md](../releases/README.md#image-rebuilds)).
 
 `ci-ok` passes a skipped `build`, `perf` or `files` job only when `changes`
