@@ -1293,7 +1293,7 @@
   keys, model allowlists, token and money budgets in a shared dictionary,
   usage read from the stream by the event filter and charged by the log
   handler, the credential and Host of each provider, a fallback on 529,
-  `GET /v1/models`), run by the job `agent-proxy` of `examples.yml`; the
+  `GET /v1/models`), run by the job `example (agent-proxy)` of `examples.yml`; the
   case `test/t/cases/agent_reference.rb` (the mode `agent_reference` of
   `_workers.rb`, ports 18180 and 18185, mocks on 12372 and 12373), which
   runs the files of the example with two workers and one provider on

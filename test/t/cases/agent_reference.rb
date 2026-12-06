@@ -1,5 +1,5 @@
 # The reference agent proxy of examples/agent-proxy
-# (docs/proposals/agent-proxy-example.md). test/t/cases/_workers.rb runs its
+# (docs/proposals/archive/agent-proxy-example.md). test/t/cases/_workers.rb runs its
 # mode "agent_reference": an nginx with two workers that runs proxy.rb,
 # tables.rb and the http {} block of nginx.conf of the example
 # (test/conf/workers/agent_reference.conf, ports 18180 and 18185), in front

@@ -995,7 +995,7 @@ nginx spends to relay one more event (section 4).
     the requests of its README; Claude Code and Codex are run against it
     before the documentation names them as supported clients. The first part
     is in place ([#933](https://github.com/matsumotory/ngx_mruby/pull/933)):
-    the job `agent-proxy` of `examples.yml`, and
+    the job `example (agent-proxy)` of `examples.yml`, and
     `test/t/cases/agent_reference.rb`, which runs the files of the example
     with two workers. Neither client has been run against it yet; the guide
     gives their settings from their documentation and says so.
