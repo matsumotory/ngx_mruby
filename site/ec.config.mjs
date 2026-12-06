@@ -47,7 +47,7 @@ export default defineEcConfig({
     codeBackground: 'var(--color-bg-tertiary)',
     codeFontFamily: 'var(--font-mono)',
     codeFontSize: 'var(--text-code)',
-    codeLineHeight: 'var(--leading-nav)',
+    codeLineHeight: 'var(--leading-code)',
     codePaddingBlock: 'var(--space-3)',
     codePaddingInline: 'var(--space-4)',
     uiFontFamily: 'var(--font-body)',
