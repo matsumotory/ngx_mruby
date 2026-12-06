@@ -95,16 +95,16 @@ const cases = [
         "Queries and document bodies would not be collected by default. Retention and volume would be bounded, while the agent would decide whether to continue its investigation.",
       ],
     ] },
-  { id: 'llm-api-fallback', status: 'designing',
+  { id: 'llm-api-fallback', status: 'next',
     title: ['モデルAPIのエラーで転送先を変える', 'Select another model API endpoint after an error'],
     paragraphs: [
       [
-        "モデルAPIの切替をAIゲートウェイで管理する設計です。上流の429などの再送対象エラーに応じ、Rubyが互換性のある転送先と認証情報を選び、nginxが再送します。",
-        "再送は安全に再実行できるリクエストに限り、回数と時間を制限します。応答を送り始めた後は、別の生成結果につなぎ替えない構成を検討しています。",
+        "モデルAPIの切替をAIゲートウェイで管理する用途です。v3開発版の参照のプロキシは、プロバイダが529を返したリクエストを、モデルの代替先へその認証情報で送り直し、結合テストがこれを確かめています。",
+        "上流の429や5xxでの切替と、429の後の待機期間は設計中です。応答を送り始めた後は、別の生成結果につなぎ替えません。",
       ],
       [
-        "An operator could manage model API fallback at the AI gateway. After an upstream 429 or another configured retryable error, Ruby would select a compatible endpoint and credentials for nginx to retry.",
-        "Only requests safe to replay would be retried, with bounded attempts and time. A response already in progress would not be replaced by another generated stream.",
+        "An operator can manage model API fallback at the AI gateway. On the v3 development branch, the reference proxy resends a request that a provider answered with 529 to the model's fallback provider with that provider's credentials, and an integration test runs it.",
+        "Fallback after an upstream 429 or a 5xx, and a cooldown after a 429, are still designs. A response already in progress is not replaced by another generated stream.",
       ],
     ] },
   { id: 'ai-crawler-and-bot-control', status: 'direction',
@@ -144,8 +144,9 @@ const cases = [
       ],
     ] },
 ];
-// The copy of each case says 設計 or 構想 (design or direction), so a change
-// of its row in the ledger stops the build until the copy is reviewed.
+// The copy of each case says 設計 or 構想 (design or direction), or what a
+// test runs on next, so a change of its row in the ledger stops the build
+// until the copy is reviewed.
 for (const item of cases) {
   if (states.get(item.id) !== item.status) throw new Error(`Review homepage use-case copy: ${item.id} is ${states.get(item.id)} in the ledger, ${item.status} in the copy`);
 }
@@ -154,7 +155,8 @@ if (states.size !== cases.length) throw new Error('Homepage cases and proposal l
 // When the report moves to a newer release, review this list with it.
 const release = readPerfReport(path.resolve(process.cwd(), 'src/data', HOME_PERF_REPORT)).head.version;
 const plan = 'https://github.com/matsumotory/ngx_mruby/blob/next/docs/proposals/v3-plan.md#6-order-of-work-decided-2026-10-03-the-priority-paragraph-and-steps-2-4-7-and-8-amended-2026-10-04';
-const label = status => ja ? (status === 'designing' ? '設計中' : '構想') : (status === 'designing' ? 'Designing' : 'Direction');
+const labels = { designing: ['設計中', 'Designing'], direction: ['構想', 'Direction'], next: ['開発版でテスト済み', 'Tested in v3 development'] };
+const label = status => labels[status][ja ? 0 : 1];
 ---
 <section class="v3-directions" aria-labelledby="directions-title">
   <div class="home-copy">
@@ -168,7 +170,7 @@ const label = status => ja ? (status === 'designing' ? '設計中' : '構想') :
         <li>これらの部品と、共有辞書、最初のバイトの期限で作る、リファレンス実装のエージェントプロキシ</li>
       </ul>
       <p>どれも{release}にはまだありません。部品と順序は<a href={plan}>v3の計画の6節にあるステップ7</a>に書いています。</p>
-      <p>「設計中」は実行例と検証条件を示し、「構想」は用途の方向性を示します。どちらも、用途全体を動かすテストはまだありません。必要な機能と制約の詳細は、各項目の設計文書で確認できます。</p>
+      <p>「設計中」は実行例と検証条件を示し、「構想」は用途の方向性を示します。どちらも、用途全体を動かすテストはまだありません。「開発版でテスト済み」は、用途の実行例をv3開発版のテストが動かしていることを示し、項目に書いた残りは設計中です。必要な機能と制約の詳細は、各項目の設計文書で確認できます。</p>
     </> : <>
       <p>The model routing example above runs locally today. The following designs apply nginx and Ruby to MCP authorization, model API fallback and access to websites.</p>
       <p>An agent is an AI application whose model chooses the next search or read.</p>
@@ -180,7 +182,7 @@ const label = status => ja ? (status === 'designing' ? '設計中' : '構想') :
       </ul>
       <p>None of them is in {release} yet. <a href={plan}>Step 7 in section 6 of the v3 plan</a> lists the parts and their order.</p>
       <p>“Designing” means the first recipe and acceptance criteria are documented. “Direction” means only the direction is documented.</p>
-      <p>No test runs a complete use case in either status. Each design document lists the required features and constraints.</p>
+      <p>No test runs a complete use case in either status. “Tested in v3 development” means that a test of the v3 development branch runs a recipe of the use; what the item leaves to design is not run yet. Each design document lists the required features and constraints.</p>
     </>}
   </div>
   <div class="direction-list">
