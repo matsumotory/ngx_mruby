@@ -96,10 +96,13 @@ typedef struct ngx_http_mrb_json_index_s {
   unsigned complete : 1;
   // a top-level name is longer than NGX_MRB_JSON_INDEX_KEY_MAX
   unsigned long_names : 1;
-  // the index of the data of an event (Nginx::Filter::Event#json): the
-  // check records no member, and each call reads from the top-level value
-  unsigned no_members : 1;
   ngx_mrb_json_member_t members[NGX_MRB_JSON_INDEX_MEMBERS];
+  // the index of the data of the events of a response
+  // (Nginx::Filter::Event#json), which is checked again for each event: the
+  // buffers of the names of its members, NGX_MRB_JSON_INDEX_KEY_MAX bytes
+  // each, kept for the next event, so that the names of a stream's events
+  // do not take new memory from the request pool for each event
+  u_char **names;
 } ngx_http_mrb_json_index_t;
 
 typedef struct {
@@ -924,7 +927,14 @@ static void ngx_mrb_json_index_add(ngx_http_request_t *r, ngx_http_mrb_json_inde
     return;
   }
   m = &index->members[index->nmembers];
-  m->name = ngx_pnalloc(r->pool, len + 1);
+  if (index->names != NULL) {
+    if (index->names[index->nmembers] == NULL) {
+      index->names[index->nmembers] = ngx_pnalloc(r->pool, NGX_MRB_JSON_INDEX_KEY_MAX);
+    }
+    m->name = index->names[index->nmembers];
+  } else {
+    m->name = ngx_pnalloc(r->pool, len + 1);
+  }
   if (m->name == NULL) {
     index->complete = 0;
     return;
@@ -957,7 +967,7 @@ static ngx_int_t ngx_mrb_json_index_build(ngx_mrb_json_reader_t *rd, ngx_http_mr
     }
   } else {
     index->object = 1;
-    index->complete = !index->no_members;
+    index->complete = 1;
     rd->p++;
     c = ngx_mrb_json_ws(rd);
     if (c == '}') {
@@ -971,9 +981,7 @@ static ngx_int_t ngx_mrb_json_index_build(ngx_mrb_json_reader_t *rd, ngx_http_mr
           return NGX_ERROR;
         }
         ngx_mrb_json_ws(rd);
-        if (!index->no_members) {
-          ngx_mrb_json_index_add(rd->r, index, name, s.len, ngx_mrb_json_offset(rd));
-        }
+        ngx_mrb_json_index_add(rd->r, index, name, s.len, ngx_mrb_json_offset(rd));
         if (ngx_mrb_json_skip(rd, 1) != NGX_OK) {
           return NGX_ERROR;
         }
@@ -1427,6 +1435,7 @@ mrb_value ngx_mrb_json_event_value(mrb_state *mrb, ngx_http_request_t *r, u_char
   ngx_chain_t cl;
   ngx_buf_t b;
   u_char *number;
+  u_char **names;
   mrb_int argc;
 
   argc = ngx_mrb_json_path_args(mrb, &ngx_mrb_json_event, path);
@@ -1441,18 +1450,23 @@ mrb_value ngx_mrb_json_event_value(mrb_state *mrb, ngx_http_request_t *r, u_char
 
   if (index == NULL) {
     index = ngx_pcalloc(r->pool, sizeof(ngx_http_mrb_json_index_t));
-    if (index == NULL) {
+    names = ngx_pcalloc(r->pool, NGX_MRB_JSON_INDEX_MEMBERS * sizeof(u_char *));
+    if (index == NULL || names == NULL) {
       mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");
     }
+    index->names = names;
     *slot = index;
     fresh = 1;
   }
   if (fresh) {
-    // the check of a new event; the buffer for numbers stays for the next
+    // the check of a new event, which records its top-level members as the
+    // index of a request body does; the buffers for numbers and names stay
+    // for the next event
     number = index->number;
+    names = index->names;
     ngx_memzero(index, sizeof(ngx_http_mrb_json_index_t));
     index->number = number;
-    index->no_members = 1;
+    index->names = names;
     ngx_mrb_json_reader_init(&rd, r, &cl, NULL);
     rd.event = 1;
     if (ngx_mrb_json_index_build(&rd, index) != NGX_OK) {

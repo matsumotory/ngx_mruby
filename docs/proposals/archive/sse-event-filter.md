@@ -133,8 +133,12 @@ work; `Nginx.rputs`, the methods that change the response head, and
 `#json(*path)`, which reads one value of the data as JSON with the reader of
 `Nginx::Request#body_json` (the same path forms, values, limits and
 errors, with "the event data" in the messages in place of "the request
-body"). The first `#json` of an event checks its data once; the later calls
-of the same event reuse that check.
+body"). The first `#json` of an event checks its data once and, as the
+first `body_json` of a request does, records the offsets of the top-level
+members, so that a call reads only the member that its path starts with;
+the later calls of the same event reuse that check. The record of a
+response is allocated once, with buffers for 64 names that the later events
+reuse, so the check takes no memory from the request pool per event.
 
 ## 6. Variables
 
