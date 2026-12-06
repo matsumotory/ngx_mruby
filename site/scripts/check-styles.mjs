@@ -4,6 +4,7 @@
 // full screen (1440 by 900 px in Chromium) and iPhone Safari (402 by
 // 664 px in WebKit):
 //
+// - code blocks: their lines 1.5 times their size in both languages (4.4);
 // - font sizes: every visible text has a size of the scale of its page's
 //   language (4.4), the roles take their size, and nothing is below 14 px;
 // - colors: every computed text, background, border, outline, decoration,
@@ -299,6 +300,14 @@ function inspect(cfg) {
   role('.site-markdown-content > p:not(.caption), .site-markdown-content li > p, .home-v3 .flow-description > p', scale.body, 'body text');
   role('.expressive-code pre, .site-markdown-content :is(td, th)', scale.nav, 'code blocks and tables');
   role('figcaption, .site-markdown-content p.caption', scale.caption, 'captions');
+  // Code blocks: line height 1.5 times their size in both languages
+  // (--leading-code, 4.4); the title row keeps the navigation line height.
+  for (const el of document.querySelectorAll('.expressive-code pre')) {
+    if (!visible(el)) continue;
+    const cs = getComputedStyle(el.querySelector('.ec-line .code') ?? el);
+    const ratio = parseFloat(cs.lineHeight) / parseFloat(cs.fontSize);
+    if (Math.abs(ratio - 1.5) > 0.01) fail(el, `the lines of a code block are ${ratio.toFixed(3)} times its size, not 1.5 (--leading-code)`);
+  }
   // Dark: surface lighter than bg (4.7)
   if (cfg.theme === 'dark') {
     const lum = (h) => {

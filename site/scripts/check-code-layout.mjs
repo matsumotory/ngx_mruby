@@ -9,7 +9,8 @@
 // line are counted apart and printed, not failed: a line whose first visual
 // line holds only its indentation, a line whose indent reached its cap
 // (half of the code area), and a break inside a JSON token that site.css
-// sets as an inline-block.
+// sets as an inline-block. A code block of an English page has the height
+// of the same block on its Japanese page, in both patterns.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { scopedPages, codePageScope } from './lib/ci-pages.mjs';
@@ -26,6 +27,10 @@ const {pages,stressPages} = codePageScope(allPages, representatives, scopedPages
 const failures = [];
 let count = 0;
 const apart = { blankFirst: 0, capped: 0, jsonToken: 0 };
+// The height of each code block of each page, by engine, to compare the
+// same block on an English page and on its Japanese page.
+const heights = { chromium: new Map(), webkit: new Map() };
+let compared = 0;
 const server = await serve(dist);
 const sample = loadSample({ case: 'test/t/cases/agent_proxy.rb', conf: 'test/conf/conf.d/60-agent-proxy.conf', script: ['test/html/agent_proxy_route.rb'], compared: ['test/html/agent_proxy_route.expected'] }, path.dirname(site), 'code layout check');
 const canonical = new Set(sample.shown.map(item => item.text.replace(/\n$/, '')));
@@ -119,6 +124,22 @@ try {
         await page.goto(server.url + route);
         await page.evaluate(() => { document.querySelectorAll('details').forEach(el => { el.open = true; }); });
         await inspect(page, `${engine.name()} ${route} ${patternsFor(engine.name())[0].width}`);
+        heights[engine.name()].set(route, await page.evaluate(() => [...document.querySelectorAll('.expressive-code pre')].filter(pre => pre.getClientRects().length).map(pre => [pre.closest('.expressive-code').querySelector('.copy button')?.dataset.code ?? pre.textContent, pre.getBoundingClientRect().height])));
+      }
+      // The same block on an English page and on its Japanese page has the
+      // same height: code blocks take one line height and one set of break
+      // rules in both languages.
+      for (const [route, blocks] of heights[engine.name()]) {
+        const ja = route.replace(/^(\/v2)?\//, '$1/ja/');
+        if (route.includes('/ja/') || !heights[engine.name()].has(ja)) continue;
+        const left = [...heights[engine.name()].get(ja)];
+        for (const [text, height] of blocks) {
+          const at = left.findIndex(([t]) => t === text);
+          if (at < 0) continue;
+          const [, other] = left.splice(at, 1)[0];
+          compared++;
+          if (Math.abs(height - other) > 0.5) failures.push(`${engine.name()} ${route} ${patternsFor(engine.name())[0].width}: a code block is ${height.toFixed(1)} px high here and ${other.toFixed(1)} px on ${ja}: ${JSON.stringify(text.trim().slice(0, 50))}`);
+        }
       }
       for (const route of stressPages) for (const { width, height } of patternsFor(engine.name())) for (const enlarged of [false, true]) {
         await page.setViewportSize({ width, height });
@@ -155,6 +176,8 @@ try {
     } finally { await context.close(); await browser.close(); }
   }
 } finally { await server.close(); }
+console.log(`check-code-layout: ${compared} code blocks of English pages compared with the same block on the Japanese page`);
+console.log(`check-code-layout: wrapped lines counted apart: ${apart.blankFirst} whose first visual line is only indentation, ${apart.capped} continued lines at the cap of the indent, ${apart.jsonToken} continued lines inside a JSON token`);
 const byCondition = {};
 for (const f of failures) {
   const key = f.slice(0, f.indexOf(': ')).replace(/ \/\S*/, '');
@@ -162,5 +185,4 @@ for (const f of failures) {
 }
 for (const [key, n] of Object.entries(byCondition)) console.log(`check-code-layout: ${n} failures in ${key}`);
 assert.deepEqual(failures, [], `code layout failures (${failures.length}):\n${failures.slice(0, 30).join('\n')}`);
-console.log(`check-code-layout: wrapped lines counted apart: ${apart.blankFirst} whose first visual line is only indentation, ${apart.capped} continued lines at the cap of the indent, ${apart.jsonToken} continued lines inside a JSON token`);
 console.log(`check-code-layout: ${count} page conditions; ${pages.length} selected pages, EN/JA where selected, 1440px Chromium / 402px WebKit, 200% code text, long tokens; canonical clipboard and keyboard activation passed`);
