@@ -1156,7 +1156,8 @@ static ngx_int_t ngx_mrb_json_resolve(mrb_state *mrb, ngx_mrb_json_reader_t *rd,
   ngx_mrb_json_member_t *m;
   mrb_int i = 0;
   ngx_int_t rc;
-  off_t value;
+  /* set by ngx_mrb_json_element and ngx_mrb_json_member when they return NGX_OK; gcc 13 at -O cannot tell */
+  off_t value = 0;
   int c;
 
   *out = mrb_nil_value();
