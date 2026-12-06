@@ -3,7 +3,7 @@
 # (docs/proposals/archive/sse-event-filter.md).
 # Config: test/conf/conf.d/99-event-filter.conf (ports 18208 and 18209).
 # Hooks: test/html/event_filter_*.rb. Client and raw SSE upstream (port
-# 12401): test/t/cases/_event_filter_client.rb (CRuby), which prints
+# 18213): test/t/cases/_event_filter_client.rb (CRuby), which prints
 # "key=value" lines, "ok" for a check that it made itself; see its comment
 # for the modes.
 

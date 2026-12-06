@@ -179,7 +179,7 @@ To be filled in with the results of `sh test/perf/compare.sh`.
 
 - `test/t/cases/event_filter.rb` with `test/conf/conf.d/99-event-filter.conf`
   (ports 18208 and 18209) and a raw SSE upstream in
-  `test/t/cases/_event_filter_client.rb` (port 12401), which writes each
+  `test/t/cases/_event_filter_client.rb` (port 18213), which writes each
   piece of a stream as one HTTP chunk, so that nginx's buffers end where the
   pieces end. The client compares the bytes that it gets with the bytes that
   the upstream sent, through a location with the filter and one without, and

@@ -2,7 +2,7 @@
 # frozen_string_literal: true
 
 # Client and raw SSE upstream for test/t/cases/event_filter.rb (CRuby). It
-# starts an upstream on 127.0.0.1:12401 (the upstream event_filter_sse of
+# starts an upstream on 127.0.0.1:18213 (the upstream event_filter_sse of
 # test/conf/conf.d/99-event-filter.conf) in this process, sends the
 # requests of one mode to nginx on 18208 and 18209, stops the upstream,
 # and prints one "key=value" line per observation; "ok" when what nginx did
@@ -47,7 +47,7 @@ require_relative '../../soak/http_client'
 LIMIT = 60
 PORT = 18208
 SERVER_PORT = 18209
-UPSTREAM_PORT = 12401
+UPSTREAM_PORT = 18213
 LOG = File.join(ENV.fetch('NGINX_INSTALL_DIR', File.expand_path('../../../build/nginx', __dir__)),
                 'logs/event_filter.log')
 ERROR_LOG = File.join(File.dirname(LOG), 'error.log')

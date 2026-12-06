@@ -653,7 +653,7 @@ Context: http, server, location, if in location
 Phase:   
 ```
 
-Since 3.0.0. Reads a response whose media type is `text/event-stream` (Server-Sent Events) as events, and runs the code once for each event whose name is listed in `events=`, with [Nginx::Filter::Event](../class_and_method/README.md#nginxfilterevent) reading that event. The filter only reads: every byte of the response goes on to the client unchanged and as soon as nginx has it, and the code runs after the bytes of its event went on.
+Since 3.0.0. Reads a response whose media type is `text/event-stream` (Server-Sent Events) as events, and runs the code once for each event whose name is listed in `events=`, with [Nginx::Filter::Event](../class_and_method/README.md#nginxfilterevent-class) reading that event. The filter only reads: every byte of the response goes on to the client unchanged and as soon as nginx has it, and the code runs after the bytes of its event went on.
 
 ```nginx
 mruby_variable $llm_output_tokens;

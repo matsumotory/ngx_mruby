@@ -1019,7 +1019,8 @@ nginx with several workers of `test/t/cases/_workers.rb` (18180, 18181,
 session helper `_udp_wait_session.rb` (12393-12396, including its echo
 upstream; it finishes before the workers case starts), the
 mock LLM upstream of `test/t/cases/_agent_proxy_client.rb` (12372 and
-12373), the stream-only test of `test/t/ngx_mruby.rb` (12399), the UDP port
+12373), the raw SSE upstream of `test/t/cases/_event_filter_client.rb`
+(18213), the stream-only test of `test/t/ngx_mruby.rb` (12399), the UDP port
 18173 of the HTTP/3 of `test/t/cases/http2_http3.rb` (the TCP port of the
 same number is that of its HTTP/1.1 and HTTP/2; see "HTTP/2 and HTTP/3"
 below), and the
