@@ -237,7 +237,24 @@ function inspect(cfg) {
       // line of a wrapped block: its code padding (--space-4) plus 2rem,
       // 48 px at a root of 16 px.
       const copyRoom = el.matches('.expressive-code .ec-line > .code') && /right$/.test(p) && Math.abs(n - (16 + 2 * rootPx)) < 0.01;
-      const ok = copyRoom || cfg.spaces.some((s) => Math.abs(s - n) < 0.01 || Math.abs(s * rem - n) < 0.01) || (/(left|right)$/.test(p) && Math.abs(n - cfg.gutterNarrow) < 0.01 && cfg.width <= 640);
+      // The hanging indent of a wrapped line (ec.config.mjs, site.css): the
+      // code padding (--space-4) plus --ecIndent, which Expressive Code
+      // writes on the line in characters of the code face, at most half of
+      // the code area (50cqi). A count of characters, not a spacing step.
+      const wrapIndent = p === 'padding-left' && el.matches('.expressive-code pre.wrap .ec-line > .code') && (() => {
+        const k = el.parentElement.style.getPropertyValue('--ecIndent');
+        if (!k) return false;
+        const probe = document.createElement('span');
+        probe.textContent = '0';
+        el.append(probe);
+        const ch = probe.getBoundingClientRect().width;
+        probe.remove();
+        const pre = el.closest('pre');
+        const ps = getComputedStyle(pre);
+        const half = (pre.clientWidth - parseFloat(ps.paddingLeft) - parseFloat(ps.paddingRight)) / 2;
+        return Math.abs(n - 16 - Math.min(parseFloat(k) * ch, half)) < 0.5;
+      })();
+      const ok = copyRoom || wrapIndent || cfg.spaces.some((s) => Math.abs(s - n) < 0.01 || Math.abs(s * rem - n) < 0.01) || (/(left|right)$/.test(p) && Math.abs(n - cfg.gutterNarrow) < 0.01 && cfg.width <= 640);
       if (!ok) fail(el, `${p} ${v} is not a value of 4.5`);
     }
     for (const p of ['border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius']) {

@@ -1,6 +1,15 @@
 // Owner's code-reading requirement: every line fits without horizontal scrolling.
 // Scan all generated pages in the two approved patterns, then stress
 // representative code surfaces with 200% text enlargement in those patterns.
+// In every condition, a wrapped line of code continues to the right of its
+// own text: each continued visual line starts at least half a character
+// right of the first character of the line that is not a space, measured
+// from the rendered positions ("Code, identifiers and lists that read the
+// same on a phone" in section 4 of docs/proposals/site.md). Three kinds of
+// line are counted apart and printed, not failed: a line whose first visual
+// line holds only its indentation, a line whose indent reached its cap
+// (half of the code area), and a break inside a JSON token that site.css
+// sets as an inline-block.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { scopedPages, codePageScope } from './lib/ci-pages.mjs';
@@ -16,11 +25,12 @@ const representatives = ['/', '/ja/', '/start/', '/ja/start/', '/guides/agent-pr
 const {pages,stressPages} = codePageScope(allPages, representatives, scopedPages(dist), process.env.SITE_CI_VERSION);
 const failures = [];
 let count = 0;
+const apart = { blankFirst: 0, capped: 0, jsonToken: 0 };
 const server = await serve(dist);
 const sample = loadSample({ case: 'test/t/cases/agent_proxy.rb', conf: 'test/conf/conf.d/60-agent-proxy.conf', script: ['test/html/agent_proxy_route.rb'], compared: ['test/html/agent_proxy_route.expected'] }, path.dirname(site), 'code layout check');
 const canonical = new Set(sample.shown.map(item => item.text.replace(/\n$/, '')));
 async function inspect(page, label) {
-  const errors = await page.evaluate(() => {
+  const result = await page.evaluate(() => {
     const errors = [];
     for (const el of document.querySelectorAll('pre, .expressive-code .ec-line .code, .home-v3 code')) {
       if (!el.getClientRects().length) continue;
@@ -42,9 +52,62 @@ async function inspect(page, label) {
       if (Math.abs(box.left - frame.left) > 1 || Math.abs(box.right - frame.right) > 1) errors.push('code header does not span its frame');
     }
     if (document.documentElement.scrollWidth > innerWidth + 1) errors.push('page overflow');
-    return errors;
+    // Continued lines of wrapped code
+    const apart = { blankFirst: 0, capped: 0, jsonToken: 0 };
+    for (const code of document.querySelectorAll('.expressive-code pre.wrap .ec-line .code')) {
+      if (!code.getClientRects().length) continue;
+      const style = getComputedStyle(code);
+      const lh = parseFloat(style.lineHeight);
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      const visual = [];
+      for (const r of [...range.getClientRects()].filter(r => r.width > 0).sort((x, y) => x.top - y.top)) {
+        const last = visual[visual.length - 1];
+        if (last && r.top - last.top < lh / 2) last.left = Math.min(last.left, r.left);
+        else visual.push({ top: r.top, left: r.left });
+      }
+      if (visual.length < 2) continue;
+      // The first character that is not a space, and where it is drawn.
+      const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+      let first = null;
+      for (let n = walker.nextNode(); n && !first; n = walker.nextNode()) {
+        const at = n.data.search(/[^ \t]/);
+        if (at >= 0) first = { node: n, at };
+      }
+      if (!first) continue;
+      const one = document.createRange();
+      one.setStart(first.node, first.at);
+      one.setEnd(first.node, first.at + 1);
+      const own = one.getClientRects()[0];
+      if (!own) continue;
+      const line = visual.findIndex(v => Math.abs(v.top - own.top) < lh / 2);
+      if (line > 0) { apart.blankFirst++; continue; }
+      const probe = document.createElement('span');
+      probe.textContent = '0';
+      probe.style.textIndent = '0';
+      code.append(probe);
+      const ch = probe.getBoundingClientRect().width;
+      probe.remove();
+      const pre = code.closest('pre');
+      const ps = getComputedStyle(pre);
+      const half = (pre.clientWidth - parseFloat(ps.paddingLeft) - parseFloat(ps.paddingRight)) / 2;
+      const pad = parseFloat(style.paddingLeft);
+      const start = code.getBoundingClientRect().left + parseFloat(style.borderLeftWidth) + pad;
+      // The hanging indent is the negative text-indent (site.css); at its
+      // cap it is half of the code area.
+      const capped = -parseFloat(style.textIndent) >= half - 0.5;
+      const atoms = [...code.querySelectorAll(':scope > span')].filter(el => getComputedStyle(el).display === 'inline-block' && el.getClientRects().length && el.getBoundingClientRect().height > lh * 1.5);
+      for (const v of visual.slice(1)) {
+        if (v.left >= own.left + ch / 2 - 0.5) continue;
+        if (atoms.some(el => { const r = el.getBoundingClientRect(); return v.top > r.top + lh / 2 && v.top < r.bottom && Math.abs(v.left - r.left) < 1; })) { apart.jsonToken++; continue; }
+        if (capped && v.left >= start - 1) { apart.capped++; continue; }
+        errors.push(`a continued line starts ${(v.left - own.left).toFixed(1)} px from the text of its line, not at least half a character (${(ch / 2).toFixed(1)} px) right of it: ${JSON.stringify(code.textContent.trim().slice(0, 60))}`);
+      }
+    }
+    return { errors, apart };
   });
-  failures.push(...errors.map(e => `${label}: ${e}`)); count++;
+  for (const key of Object.keys(apart)) apart[key] += result.apart[key];
+  failures.push(...result.errors.map(e => `${label}: ${e}`)); count++;
 }
 try {
   for (const engine of [chromium, webkit]) {
@@ -92,5 +155,12 @@ try {
     } finally { await context.close(); await browser.close(); }
   }
 } finally { await server.close(); }
+const byCondition = {};
+for (const f of failures) {
+  const key = f.slice(0, f.indexOf(': ')).replace(/ \/\S*/, '');
+  byCondition[key] = (byCondition[key] ?? 0) + 1;
+}
+for (const [key, n] of Object.entries(byCondition)) console.log(`check-code-layout: ${n} failures in ${key}`);
 assert.deepEqual(failures, [], `code layout failures (${failures.length}):\n${failures.slice(0, 30).join('\n')}`);
+console.log(`check-code-layout: wrapped lines counted apart: ${apart.blankFirst} whose first visual line is only indentation, ${apart.capped} continued lines at the cap of the indent, ${apart.jsonToken} continued lines inside a JSON token`);
 console.log(`check-code-layout: ${count} page conditions; ${pages.length} selected pages, EN/JA where selected, 1440px Chromium / 402px WebKit, 200% code text, long tokens; canonical clipboard and keyboard activation passed`);
