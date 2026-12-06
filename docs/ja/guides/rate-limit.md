@@ -2,6 +2,13 @@
 
 nginxの`limit_req`は、すべてのワーカーが使う共有メモリのゾーンで、キーごとにリクエストを数え、レートを超えたリクエストを拒否します。キーには、nginxのどの変数でも使えます。Rubyのスクリプトが[`mruby_set`](../../directives/README.md#mruby_set-and-mruby_set_code)でキーを計算すれば、APIキーのような、Rubyがリクエストから取り出した値ごとに制限をかけられます。カウンタはnginxが持ちます。
 
+1日のリクエスト数や予算のように、Rubyが読んで判断する上限には、スクリプトから読めるカウンタが要ります。3.0.0からは、共有辞書にそのカウンタを置けます([後の節](#すべてのワーカーで1日の上限を数える))。
+
+## どちらを<wbr>使うか
+
+- `limit_req`はレートを制限します。1秒や1分あたりのリクエスト数を決め、それを超えたバーストを遅らせるか拒否します。数えることも拒否することもnginxが行い、数えるためにRubyは動きません。
+- 共有辞書(`mruby_shared_dict`、3.0.0から)は、Rubyが読んで比べる数を持ちます。1日の上限、トークンや金額の予算、プランごとに違う上限などです。数が上限を超えたときに何をするかは、スクリプトが決めます。
+
 ## サンプル
 
 スクリプトは、リクエストヘッダ`X-API-Key`のAPIキーを返します。ヘッダの無いリクエストではクライアントのアドレスを返します。こうして、どのリクエストもキーが空になりません。`limit_req`は、キーが空のリクエストを数えないからです。ゾーンは、キーごとに1分に1リクエストを許します。nginxは、`limit_req_status 429`と`error_page 429 @limited`に従って、拒否したリクエストのレスポンスをステータス429とJSONのボディにします。
@@ -21,3 +28,28 @@ response: test/html/guide_rate_limit.response
 - `mruby_set`はrewriteフェーズで動き、`limit_req`はその後のpreaccessフェーズで動きます。そのため、nginxがリクエストを数えるときには、変数に値が入っています。フェーズの順は[リクエストのフェーズ](../concepts/request-phases.md)にあります。
 - カウンタは、Rubyではなくnginxの共有メモリのゾーンにあります。各ワーカーは自分の`mrb_state`を持つので、Rubyのグローバル変数のカウンタでは、1つのワーカーのリクエストしか数えられません。
 - `limit_req_zone`は`http`ブロックのディレクティブです。`limit_req`と`limit_req_status`は、`http`ブロック、`server`、`location`に書けます。
+
+## すべての<wbr>ワーカーで<wbr>1日の<wbr>上限を<wbr>数える
+
+3.0.0から使えます。nginxのワーカーはそれぞれ自分のmrubyの状態を持つので、Rubyのグローバル変数に置いたカウンタは、1つのワーカーのリクエストしか数えません。それで上限を書くと、ワーカーの数だけ上限を掛けた数のリクエストが通ります。2.xのスクリプトには、すべてのワーカーで共有できるカウンタがありません。`http`ブロックで[`mruby_shared_dict`](../../directives/README.md#mruby_shared_dict)によって宣言し、[`Nginx::SharedDict`](../../class_and_method/README.md#nginxshareddict-class)で読む共有辞書は、キーと値をnginxの共有メモリに持ちます。どのワーカーも、同じ値を読み書きします。
+
+次のaccessハンドラは、一覧にあるAPIキーごとに、1日に送れるリクエストの数を決めます。`incr`はキーのカウンタに1を足し、足した後の数を返します。上限を超えたリクエストには429を返し、`error_page 429 @over_quota`でJSONのボディを付けます。一覧に無いキーは401になり、エントリは増えません。
+
+```sample
+label: development
+case: test/t/cases/guides.rb
+conf: test/conf/conf.d/78-guide-daily-quota.conf
+script: test/html/guide_daily_quota.rb
+request: test/html/guide_daily_quota.request
+response: test/html/guide_daily_quota.response
+```
+
+ケースは、上限が2の`demo-free`のリクエストを3回送ります。1回目と2回目のレスポンスは、ボディが`accepted`の200です。3回目のリクエストには、上のレスポンスが返ります。
+
+気をつけること:
+
+- 数えるには`incr`を使い、`get`と`set`は使いません。`incr`は、1回の呼び出しの中で、ゾーンのロックを取ったまま値を読み、足し、書きます。`get`の後に`set`で書くと、2つのワーカーに同時に来た2つのリクエストが同じ値を読み、片方の数が失われます。
+- TTLは、`incr`がエントリを作るときに決まり、その後の`incr`では変わりません。そのため`86400`は、毎日0時に戻る上限ではなく、そのキーの最初のリクエストから24時間の窓です。暦の1日で数えるときは、キーに日付を入れ(`"day:#{key}:#{date}"`)、TTLは1日分のままにします。
+- リロードでは、ゾーンの名前とサイズが同じならエントリが残ります。サイズを変えると空のゾーンから始まり、nginxの停止とバイナリの更新でもエントリは消えます。
+- ゾーンに空きが無いと、`incr`は`Nginx::SharedDict::FullError`を発生させ、ハンドラがrescueしなければリクエストは500になります。このスクリプトのように、`incr`の前にキーを一覧と照らすと、エントリの数はキーの数で止まります。エントリの大きさと、`evict`が役立つ場合は、ディレクティブのリファレンスにあります。
+- `stream {}`のスクリプトには`Nginx::SharedDict`がありません。

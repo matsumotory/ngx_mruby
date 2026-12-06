@@ -6,7 +6,11 @@
 # Config: test/conf/conf.d/72-guide-hello.conf (port 18161),
 # 73-guide-routing.conf (18163, backends 18164 and 18165), 74-guide-access.conf
 # (18162), 75-guide-rate-limit.conf (18166), 76-guide-body-filter.conf (18167),
-# stream/42-guide-tcp.conf (12364) with 77-guide-tcp-backend.conf (18168).
+# stream/42-guide-tcp.conf (12364) with 77-guide-tcp-backend.conf (18168),
+# 78-guide-daily-quota.conf (18214), 79-guide-first-byte.conf (18215, its
+# upstream servers 18216 and 18217), 80-guide-access-log.conf (18218),
+# 81-guide-subrequest.conf (18219), 82-guide-upstream-headers.conf (18221,
+# its upstream 18222) and 83-guide-pattern-matching.conf (18223).
 
 t = SimpleTest.new "ngx_mruby test: the samples of the guides of the site"
 
@@ -107,5 +111,56 @@ guide_compare(t, 'guide: rate limit', 18166, 'guide_rate_limit.request', 'guide_
 guide_compare(t, 'guide: body filter', 18167, 'guide_body_filter.request', 'guide_body_filter.response')
 
 guide_compare(t, 'guide: tcp', 12364, 'guide_tcp.request', 'guide_tcp.response')
+
+# The daily limit of the shared dictionary: demo-free may send two requests;
+# the third gets the 429 of guide_daily_quota.response. A key that is not
+# listed gets 401 and adds no entry.
+2.times do |i|
+  t.assert('guide: daily limit', "request #{i + 1} of demo-free answers 200") do
+    _, _, got_status, _, got_body = guide_send(18214, 'guide_daily_quota.request')
+    t.assert_equal 'HTTP/1.1 200 OK', got_status
+    t.assert_equal "accepted\n", got_body
+  end
+end
+guide_compare(t, 'guide: daily limit', 18214, 'guide_daily_quota.request', 'guide_daily_quota.response')
+t.assert('guide: daily limit', 'a key that is not listed answers 401') do
+  status, raw = tcp_client(18214, "GET /api/orders HTTP/1.1\r\nHost: 127.0.0.1:18214\r\nX-API-Key: made-up\r\nConnection: close\r\n\r\n")
+  got_status, = guide_parse(raw)
+  t.assert_equal 'EOF', status
+  t.assert_equal 'HTTP/1.1 401 Unauthorized', got_status
+end
+
+# The first server of the upstream sends nothing for 5 seconds; after the
+# first-byte deadline of 1 second nginx sends the request to the backup.
+first_byte_started = Time.now
+guide_compare(t, 'guide: first-byte deadline', 18215, 'guide_first_byte.request', 'guide_first_byte.response')
+first_byte_elapsed = Time.now - first_byte_started
+t.assert('guide: first-byte deadline', 'the backup answers before the first server would have answered') do
+  t.assert_true first_byte_elapsed < 4.5, "the response took #{first_byte_elapsed} seconds"
+end
+
+# The access log of the store and mruby_variable: one request with a known
+# key, one refused with 401, and the two lines that access_log wrote.
+t.assert('guide: access log', 'the lines of logs/guide_access.log') do
+  log = File.join(ENV['NGINX_INSTALL_DIR'], 'logs', 'guide_access.log')
+  offset = File.exist?(log) ? File.size(log) : 0
+  ['demo-key', 'made-up'].each do |key|
+    tcp_client(18218, "GET /api/orders HTTP/1.1\r\nHost: 127.0.0.1:18218\r\nX-API-Key: #{key}\r\nConnection: close\r\n\r\n")
+  end
+  lines = File.open(log) { |f| f.seek(offset); f.read.to_s }
+  t.assert_equal guide_lines('guide_access_log.expected').join("\n"), lines
+end
+
+guide_compare(t, 'guide: subrequest', 18219, 'guide_subrequest.request', 'guide_subrequest.response')
+
+guide_compare(t, 'guide: upstream headers', 18221, 'guide_upstream_headers.request', 'guide_upstream_headers.response')
+
+guide_compare(t, 'guide: pattern matching', 18223, 'guide_pattern_matching.request', 'guide_pattern_matching.response')
+t.assert('guide: pattern matching', 'a request that no pattern matches answers 404') do
+  status, raw = tcp_client(18223, "POST /v1/orders/42 HTTP/1.1\r\nHost: 127.0.0.1:18223\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+  got_status, = guide_parse(raw)
+  t.assert_equal 'EOF', status
+  t.assert_equal 'HTTP/1.1 404 Not Found', got_status
+end
 
 t.report

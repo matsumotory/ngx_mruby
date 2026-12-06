@@ -1,0 +1,2 @@
+GET /api/orders 200 tenant=acme plan=paid
+GET /api/orders 401 tenant=- plan=-
