@@ -263,10 +263,13 @@
   an anonymous token fetches the four manifests with status 200 (checked
   on 2026-12-07). The step of the release procedure that asked the owner
   to make the package public was not needed, and #936 rewrites it as that
-  check. `site.yml` was not started after the release: the build would
-  present the capabilities and the comparison of 3.0.0-alpha.5 under the
-  name of 3.0.0-beta.1, so the merge of #936, which updates the home page,
-  builds the site (step 8 of the same section, as #936 writes it).
+  check. `site.yml` was not started after the release: its build would name
+  3.0.0-beta.1 in the status line of the hero, which reads the newest tag,
+  while the section on the newest pre-release and the paragraph of the
+  parts still name 3.0.0-alpha.5 from the perf report, so the home page
+  would show two releases as the newest pre-release. The merge of #936,
+  which updates the home page, builds the site (step 8 of the same
+  section, as #936 writes it).
   The previous pre-release is 3.0.0-alpha.5: the tag `v3.0.0-alpha.5` is
   on `2829bfdc3`, the merge of the `mruby_upstream_keepalive` fixes from the
   advisory's private fork, and

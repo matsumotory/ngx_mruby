@@ -192,8 +192,9 @@ html[lang="ja"] .home-v3 .v3-hero-text > .home-copy { max-width: none; gap: var(
    reading measure, the measured change as a table of compared values beside
    its month and method, then the capabilities in two lists, what the
    release adds and what earlier pre-releases added, each introduced by a
-   paragraph and set apart from the other by the space that sets the table
-   apart; their items share a row on desktop, like the use cases, and stack
+   paragraph and set apart from the other by about twice the gap between
+   the items of a list (--space-9 against --space-7, and --space-8 against
+   --space-6 on narrow screens); their items share a row on desktop, like the use cases, and stack
    on narrow screens. */
 .home-v3 .now-measured { max-width: var(--measure); margin-top: var(--space-8); }
 .home-v3 .now-measured > * { max-width: none; margin: 0; }
@@ -216,8 +217,9 @@ html[lang="ja"] .home-v3 .v3-hero-text > .home-copy { max-width: none; gap: var(
 .home-v3 .now-list > li { min-width: 0; margin: 0; }
 .home-v3 .now-list h3 { margin: 0; }
 .home-v3 .now-list p { color: var(--color-text-muted); margin: var(--space-3) 0 var(--space-3); }
-.home-v3 .now-list + .home-copy { margin-top: var(--space-8); }
+.home-v3 .now-list + .home-copy { margin-top: var(--space-9); }
 @media (max-width: 800px) {
-  .home-v3 .now-measured, .home-v3 .now-list + .home-copy { margin-top: var(--space-7); }
+  .home-v3 .now-measured { margin-top: var(--space-7); }
+  .home-v3 .now-list + .home-copy { margin-top: var(--space-8); }
   .home-v3 .now-list { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); margin-top: var(--space-5); }
 }

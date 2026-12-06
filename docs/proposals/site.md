@@ -671,15 +671,21 @@ each kept apart from what is planned:
     compares the table with it, so no number is typed by hand;
   - the capabilities, in two lists: first the three that the release adds
     (`Nginx::Request#body_json`, `mruby_output_event_filter` and the
-    reference agent proxy), then the five that the pre-releases up to
+    reference implementation of the agent proxy built on them, with the
+    final mruby 4.1.0 in the introduction), then the five that the pre-releases up to
     3.0.0-alpha.5 changed against 2.x. Each list is a `ul` whose items have
-    a heading, two or three sentences and one link to the guide of the
+    a heading, two to four sentences and one link to the guide of the
     capability, whose text says where it leads; the items are two per row
     from 801 px and one column below, as the use cases are laid out. A
     paragraph in the body role introduces each list and says what its items
-    have in common, and the second list is set apart from the first by the
-    space that sets the table apart (`--space-8`, `--space-7` below 801
-    px); no heading level, size or frame is added. The U.S. Web Design
+    have in common, and the second list is set apart from the first by
+    about twice the gap between the items of a list (`--space-9` against
+    `--space-7`, and `--space-8` against `--space-6` below 801 px), so that
+    the two groups read apart (proximity, 4.5); no heading level, size or
+    frame is added. The headings and link texts of the items use the titles
+    of the guides they link to, and the third item calls the example the
+    reference implementation of the agent proxy, as the paragraph of the
+    parts does. The U.S. Web Design
     System's collection asks for six items or fewer in each collection, a
     `ul` with an `li` per item, related items in a collection whose title
     makes its theme clear, a heading per item and unique link text instead

@@ -542,10 +542,12 @@ session:
    paragraph of the parts on `next`, the lines that name the release of a
    capability), the session opens, right after the release, the pull
    request to `next` that updates them, and its merge pushes to `next`,
-   which runs `site.yml`; `site.yml` is not started before that pull
-   request, since its build reads the new tag and would present the
-   previous release's capabilities and comparison under the new release's
-   name. Otherwise the session starts `site.yml`, as "The GitHub release"
+   which runs `site.yml`. `site.yml` is not started before that pull
+   request: its build names the new pre-release in the status line of the
+   hero, which reads the newest tag, while the section on the newest
+   pre-release and the paragraph of the parts on `next` still take the
+   previous release's name from the perf report, so the page would name
+   two releases as the newest pre-release. Otherwise the session starts `site.yml`, as "The GitHub release"
    above says.
 
 The owner turns on Immutable Releases for the repository before the first
