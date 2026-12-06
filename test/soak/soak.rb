@@ -78,7 +78,7 @@ EXACT_KEYS = %i[gc_live gc_root gc_root_fibers gc_arena_idx timers stream_timers
 # when SOAK_SCENARIOS names it.
 DEFAULT_SCENARIOS = %w[hello headers var filter sleep sub_request file disconnect shared_dict
                        agent_stream agent_client_abort agent_upstream_reset agent_responses_stream agent_first_byte
-                       agent_json_read_file agent_event_filter agent_event_oversize
+                       agent_json_read_file agent_event_filter agent_event_oversize reference_stream_50
                        stream_sleep].freeze
 
 class SoakError < StandardError; end
@@ -142,6 +142,7 @@ def write_confs(scenarios)
   FileUtils.mkdir_p(CONF_DIR)
   scenarios.map(&:conf).uniq.each do |template|
     conf = File.read(File.join(__dir__, template))
+                .gsub('__SOAK_EXAMPLE_HTTP__') { reference_http }
                 .gsub('__SOAK_PORT__', PORT.to_s)
                 .gsub('__SOAK_BACKEND_PORT__', BACKEND_PORT.to_s)
                 .gsub('__SOAK_MOCK_PORT__', MOCK_PORT.to_s)

@@ -25,7 +25,9 @@
 # The agent proxy scenarios (proxy_*, responses_stream_plain_*, auth,
 # route_json_*, ruby_call_*) use the template test/soak/nginx.agent.conf,
 # and those with an upstream also get the mock LLM test/soak/mock_llm.rb on
-# port base + 2, started before nginx and stopped after it.
+# port base + 2, started before nginx and stopped after it. reference_stream_50
+# runs the reference agent proxy of examples/agent-proxy with the mock as its
+# provider (test/soak/nginx.reference.conf).
 #
 # Why master_process off: callgrind_control reaches a process through
 # valgrind's gdbserver (vgdb), and vgdb does not serve a process that valgrind
@@ -93,7 +95,7 @@ DEFAULT_SCENARIOS = %w[hello headers var filter sleep sub_request file dict_base
                        route_json_2k json_read_2k json_read_64k json_read_last_2k json_read_last_64k
                        ruby_call_1 ruby_call_10 peer_hook_2k peer_hook_stream_50 first_byte_2k
                        first_byte_stream_50 event_plain_50 event_scan_50 event_filter_50
-                       responses_event_filter_50 stream_sleep].freeze
+                       responses_event_filter_50 reference_stream_50 stream_sleep].freeze
 
 # The GC: the inclusive cost of the calls into the two entry points of
 # mruby's collector, made from outside the collector. See parse_profile.
@@ -353,7 +355,8 @@ class Build
       conf = template.sub(/^master_process on;$/, 'master_process off;')
       raise PerfError, "#{path}: no line 'master_process on;' to replace" if conf == template
 
-      conf = conf.gsub('__SOAK_PORT__', PORT.to_s)
+      conf = conf.gsub('__SOAK_EXAMPLE_HTTP__') { reference_http }
+                 .gsub('__SOAK_PORT__', PORT.to_s)
                  .gsub('__SOAK_BACKEND_PORT__', BACKEND_PORT.to_s)
                  .gsub('__SOAK_MOCK_PORT__', MOCK_PORT.to_s)
                  .gsub('__SOAK_HANDLERS__', HANDLERS_DIR)

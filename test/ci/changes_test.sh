@@ -56,6 +56,15 @@ expect "shared dictionary template is a shared measurement input" \
 expect "first-byte deadline template is a shared measurement input" \
     "code=false tests=true docs=false site=false examples=false workflows=false dist=false soak=true perf=true build=standard" \
     test/soak/nginx.first_byte.conf
+expect "reference agent proxy template is a shared measurement input" \
+    "code=false tests=true docs=false site=false examples=false workflows=false dist=false soak=true perf=true build=standard" \
+    test/soak/nginx.reference.conf
+expect "the files of examples/agent-proxy that nginx runs are tests and measurement inputs" \
+    "code=false tests=true docs=false site=false examples=true workflows=false dist=false soak=true perf=true build=standard" \
+    examples/agent-proxy/proxy.rb
+expect "the page and compose file of examples/agent-proxy are examples only" \
+    "code=false tests=false docs=false site=false examples=true workflows=false dist=false soak=false perf=false build=none" \
+    examples/agent-proxy/README.md examples/agent-proxy/compose.yaml
 expect "soak scenarios" \
     "code=false tests=true docs=false site=false examples=false workflows=false dist=false soak=true perf=true build=standard" \
     test/soak/scenarios.rb
