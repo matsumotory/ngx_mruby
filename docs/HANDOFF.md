@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-06 (16:45 JST)
+## State as of 2026-12-06 (19:45 JST)
 
 - Heads: `master` is `c9c5c655d`, the merge of
   [#927](https://github.com/matsumotory/ngx_mruby/pull/927) (2026-12-06 07:29 JST),
@@ -91,8 +91,10 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `e3264b676`, the merge of
-  [#932](https://github.com/matsumotory/ngx_mruby/pull/932) (2026-12-06 16:03 JST),
+  all below. `next` is `f345bb4e3`, the merge of
+  [#933](https://github.com/matsumotory/ngx_mruby/pull/933) (2026-12-06 19:21 JST),
+  below; before it, `e3264b676`, the merge of
+  [#932](https://github.com/matsumotory/ngx_mruby/pull/932) (16:03 JST),
   below; before it, `d0444d22d`, the merge of
   [#931](https://github.com/matsumotory/ngx_mruby/pull/931) (15:31 JST),
   below; before it, `947ffb5f9`, the merge of
@@ -225,7 +227,8 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
-  request is [#933](https://github.com/matsumotory/ngx_mruby/pull/933) (`next`),
+  request is the one that explains each capability of v3 on its own
+  (`next`, the branch `claude/v3-features-one-by-one`, writes this text),
   below. `v2.x` mirrors `master`.
   The latest pre-release is 3.0.0-alpha.5: the tag `v3.0.0-alpha.5` is
   on `2829bfdc3`, the merge of the `mruby_upstream_keepalive` fixes from the
@@ -1285,8 +1288,23 @@
   GHSA-qq6c-wv62-6wjh from the entry of the early-response fix in
   `docs/releases/v2.7.17.md` and `.ja.md`, and shortens its Japanese
   heading. It was merged on 2026-12-01 at 14:58 JST as `629a2b57b`.
-- [#933](https://github.com/matsumotory/ngx_mruby/pull/933) (`next`, open, writes
-  this entry): adds the reference agent proxy of part (e) of step 7 of the
+- The pull request of the branch `claude/v3-features-one-by-one` (`next`,
+  open, writes this entry): explains each capability that only v3 has on
+  its own, as the owner decided on 2026-12-06 (see "Decisions"). The home
+  page gets a section on the shared dictionary below the hero
+  (`SharedDictHome.astro`), with the tested example of a daily limit per
+  API key; the rate-limit guide gets the section with that example and
+  when to use `limit_req` instead; five guides in English and Japanese,
+  each with an example that `test/t/cases/guides.rb` runs (ports 18214 to
+  18219 and 18221 to 18223), explain the first-byte deadline, the access
+  log with `Nginx::Request#store` and `mruby_variable`, `sub_request` in a
+  content handler, the request headers of an upstream, and the syntax of
+  mruby 4.1; the list of the newest pre-release on the home page links to
+  them and has five items; the paragraph of the parts on `next` links to
+  the explanation of each part. AGENTS.md ("Presenting v3" and the review
+  checklist) and "The GitHub release" in `docs/releases/README.md` ask for
+  such an explanation with each new capability.
+- [#933](https://github.com/matsumotory/ngx_mruby/pull/933) (`next`): adds the reference agent proxy of part (e) of step 7 of the
   plan, designed in
   [agent-proxy-example.md](proposals/archive/agent-proxy-example.md):
   `examples/agent-proxy/` (nginx and two mock providers in `compose.yaml`;
@@ -1299,7 +1317,8 @@
   runs the files of the example with two workers and one provider on
   https; the perf and soak scenario `reference_stream_50`; and the
   sections of the guide on Claude Code, Codex and `ngx_otel_module`.
-  Neither client has been run against the proxy.
+  Neither client has been run against the proxy. It was merged on
+  2026-12-06 at 19:21 JST as `f345bb4e3`, which finishes part (e).
 - [#932](https://github.com/matsumotory/ngx_mruby/pull/932) (`next`): brings
   this file up to date after the merge of #931: the heads, the entry of
   #931, the row of step 7 in "Queue", and a row for the conversion of
@@ -2327,6 +2346,21 @@ constraints, with dates. Proposals are identified separately from adopted
 decisions. Conversation quotations and attribution are not a substitute for
 checking whether a decision fits the evidence and requirements.
 
+- **2026-12-06, how v3 is presented: the shared dictionary first, and one
+  explanation per capability.** The shared dictionary is put forward as
+  the capability that 3.0 adds, in a section of its own directly below the
+  hero of the home page, with an example added to the rate-limit guide and
+  one sentence in the README; the text of the hero stays on the AI
+  gateway. Each capability that only v3 has is explained on its own. Scope:
+  the home page, the guides, README.md, and the rules for pull requests to
+  `next` in AGENTS.md ("Presenting v3"). Rationale: `body_json` (#930) and
+  the SSE event filter (#931) reached no page of the site that presents
+  v3, because no review item asked for it, a link from any page satisfied
+  the rule, and the home page was updated once per pre-release.
+  Constraints: what is in a pre-release, what is only on `next` and what is
+  planned stay apart. Written in: AGENTS.md "Presenting v3" and the review
+  checklist, by the pull request of the branch
+  `claude/v3-features-one-by-one`.
 - **2026-12-06, release 2.7.19.** 2.7.19 is released with the fix of the
   vendored ngx_devel_kit for nginx's complex value end code (#921), after
   the check before the tag (#922). Scope: `master` at `368086187`.
@@ -2749,7 +2783,7 @@ Taken up and still open: none.
 | The comments in `src/` and `test/` that name `docs/proposals/core-stabilization.md` (21 places, `git grep -n core-stabilization -- src test`) and `docs/proposals/core-alpha1.md` (47 places, `git grep -n core-alpha1 -- src test`): the two proposals are now in `docs/proposals/archive/`. To do: the next pull request that changes those files points them at the new paths, or at the section "How a handler waits" of `docs/DEVELOPMENT.md` | `next` | The next code pull request that touches those files (a change of `src/`, even of its comments alone, makes `test/ci/changes.sh` give `build=standard`, so the run builds four cells and starts `soak` and `perf`) |
 | The ASan cell with `-DNGX_DEBUG_PALLOC -DNGX_DEBUG_MALLOC` (3.7 of the plan), so that ASan sees an access that runs from one pool allocation into the next | `next`, then `master` | Done in [#890](https://github.com/matsumotory/ngx_mruby/pull/890) (`next`) and [#892](https://github.com/matsumotory/ngx_mruby/pull/892) (`master`) |
 | A test build with `ngx_otel_module` (nginx/nginx-otel, built with CMake against the nginx source of `test.sh`) and an OTLP receiver for the case of the observability sample of 3.2 of the site proposal | `next` | The harness rewrite (the row above), of which this waits for what is left: the requests from CRuby ([#870](https://github.com/matsumotory/ngx_mruby/pull/870)) and the HTTP/2 and HTTP/3 clients. [#706](https://github.com/matsumotory/ngx_mruby/pull/706) added `master_process on`, several workers and reloads |
-| Step 7 of section 6 of the plan, the agent proxy, parts (a) to (e); (a), the shared dictionary, is done in [#898](https://github.com/matsumotory/ngx_mruby/pull/898), (c), the upstream peer hook and the first-byte deadline, is done in [#899](https://github.com/matsumotory/ngx_mruby/pull/899), their proposals are archived by [#929](https://github.com/matsumotory/ngx_mruby/pull/929) ([shared-dict.md](proposals/archive/shared-dict.md), [upstream-peer-hook.md](proposals/archive/upstream-peer-hook.md)), the JSON body read of (b) (`Nginx::Request#body_json`) is done in [#930](https://github.com/matsumotory/ngx_mruby/pull/930) ([json-body-read.md](proposals/archive/json-body-read.md)), the SSE event filter of (b) is done in [#931](https://github.com/matsumotory/ngx_mruby/pull/931) ([sse-event-filter.md](proposals/archive/sse-event-filter.md)), (e), the reference proxy and its how-to, is in [#933](https://github.com/matsumotory/ngx_mruby/pull/933) ([agent-proxy-example.md](proposals/archive/agent-proxy-example.md)), and (d) does not exist on `next` | `next` | Order decided on 2026-12-03 (see "Decisions"): (b) is done with #930 and #931. What is left of it is in the plan: the C-side measures of named JSON fields and the count of text-delta characters (the SSE event filter row of section 4 of [the plan](proposals/v3-plan.md)), and bringing the Ruby share of the event filter to its target of 1 H (the Ir targets of the agent proxy in section 8 of the plan). (e) is built on (a), (b) and (c) in #933. What is left of it is in the plan: running Claude Code and Codex against the reference proxy before the documentation names them as supported clients (the last item of section 8 of the plan). `v3.0.0-rc.1` waits for (a), (b), (c) and the reference proxy. (d) waits for the evaluation of the socket API design (the Pillar C row of the plan) and holds back neither rc.1 nor v3.0.0; until then the reference proxy keeps its budgets in the shared dictionary of one host. The `serves:` notes on the rows of the plan name the uses of [the ledger](proposals/edge-control.md#use-cases-and-the-features-they-need) that each part serves |
+| Step 7 of section 6 of the plan, the agent proxy, parts (a) to (e); (a), the shared dictionary, is done in [#898](https://github.com/matsumotory/ngx_mruby/pull/898), (c), the upstream peer hook and the first-byte deadline, is done in [#899](https://github.com/matsumotory/ngx_mruby/pull/899), their proposals are archived by [#929](https://github.com/matsumotory/ngx_mruby/pull/929) ([shared-dict.md](proposals/archive/shared-dict.md), [upstream-peer-hook.md](proposals/archive/upstream-peer-hook.md)), the JSON body read of (b) (`Nginx::Request#body_json`) is done in [#930](https://github.com/matsumotory/ngx_mruby/pull/930) ([json-body-read.md](proposals/archive/json-body-read.md)), the SSE event filter of (b) is done in [#931](https://github.com/matsumotory/ngx_mruby/pull/931) ([sse-event-filter.md](proposals/archive/sse-event-filter.md)), (e), the reference proxy and its how-to, is done in [#933](https://github.com/matsumotory/ngx_mruby/pull/933) ([agent-proxy-example.md](proposals/archive/agent-proxy-example.md)), and (d) does not exist on `next` | `next` | Order decided on 2026-12-03 (see "Decisions"): (b) is done with #930 and #931. What is left of it is in the plan: the C-side measures of named JSON fields and the count of text-delta characters (the SSE event filter row of section 4 of [the plan](proposals/v3-plan.md)), and bringing the Ruby share of the event filter to its target of 1 H (the Ir targets of the agent proxy in section 8 of the plan). (e) is built on (a), (b) and (c) in #933. What is left of it is in the plan: running Claude Code and Codex against the reference proxy before the documentation names them as supported clients (the last item of section 8 of the plan). `v3.0.0-rc.1` waits for (a), (b), (c) and the reference proxy. (d) waits for the evaluation of the socket API design (the Pillar C row of the plan) and holds back neither rc.1 nor v3.0.0; until then the reference proxy keeps its budgets in the shared dictionary of one host. The `serves:` notes on the rows of the plan name the uses of [the ledger](proposals/edge-control.md#use-cases-and-the-features-they-need) that each part serves |
 | The conversion of decimal strings at the lower bound of a 64-bit integer in mruby 4.1.0 (`next`) and mruby 3.3.0 (`master`): `String#to_i` returns -9223372036854775808 for a negative number whose absolute value starts with the digits of 9223372036854775808 and has more digits after them, and `Integer("-9223372036854775808")`, the lower bound itself, raises `ArgumentError`. Upstream mruby fixed both on its `master` branch in commit `b182e5b65e4b`, which 4.1.0 does not contain. `Nginx::Request#body_json` does not go through this conversion since [#930](https://github.com/matsumotory/ngx_mruby/pull/930), so it is not affected. `master` keeps the current result: no release of the mruby 3.3 series contains the fix, AGENTS.md does not allow editing `mruby/` by hand, and the wrong results are limited to the narrow inputs above | `next` | A release of mruby that contains `b182e5b65e4b`; `next` takes it with `./update-mruby-subtree` in a pull request of its own (AGENTS.md does not allow editing `mruby/` by hand) |
 | Step 5 of section 6 of the plan, distribution (Pillar D): images on GHCR built on the official nginx images and a source tarball on each 3.x release, with attestations | `next` and `master` | Designed in [the distribution proposal](proposals/archive/distribution.md) ([#920](https://github.com/matsumotory/ngx_mruby/pull/920)); its seven decisions are in "Decisions". Both pull requests of its section 12 are merged: [#926](https://github.com/matsumotory/ngx_mruby/pull/926) to `next` (2026-12-06, `23d3bef9b`; `tarball.yml` then ran once on `next` without `release`, [run 47572872400](https://github.com/matsumotory/ngx_mruby/actions/runs/47572872400), success) and [#927](https://github.com/matsumotory/ngx_mruby/pull/927) to `master` (2026-12-06, `c9c5c655d`, the daily rebuild of the images; "Run workflow" with `dispatch` off ran once, [run 47577252792](https://github.com/matsumotory/ngx_mruby/actions/runs/47577252792), success: no 3.x tag has `images.yml` yet, so it started nothing; the first run on the schedule is due on 2026-12-06 at 12:47 JST). [#928](https://github.com/matsumotory/ngx_mruby/pull/928) brought #927 to `next` (2026-12-06, `a7b9c3acf`). Left: before the first release that carries the tarball, the owner turns on Immutable Releases; after the first images passed their check, the owner makes the package `ghcr.io/matsumotory/ngx_mruby` public ("The tarball and the images of a 3.x release" in `docs/releases/README.md`). By the priority of section 6, step 7 does not delay steps 4, 5 and 6 |
 | The AI uses of v3 beyond the agent proxy: the next work comes from [the ledger of the uses](proposals/edge-control.md#use-cases-and-the-features-they-need), first its rows at `designing` ([MCP tool authorization](proposals/edge-control.md#mcp-tool-authorization), whose first recipe uses two tenants and read and write mock tools, [MCP tool profiles](proposals/edge-control.md#mcp-tool-profiles), [MCP progressive retrieval](proposals/edge-control.md#mcp-progressive-retrieval)), then its rows at `direction`. [Model API fallback](proposals/edge-control.md#llm-api-fallback) is at `next` since #933, for the fallback after a 529 that the reference proxy runs; the fallback after a 429 or a 5xx and the cooldown are still designed in section 8 of the plan. This row copies the ledger; when they disagree, the ledger holds | `next` | What is left of step 4 of the plan (the row of step 4 above). No API for these uses is designed yet |

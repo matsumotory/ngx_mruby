@@ -28,10 +28,13 @@ Ruby. It is built as a static or dynamic module of unpatched nginx.
 
 The owner decided on 2026-11-25 that v3 is presented so that users see what it gives them now and where it is heading, and do not conclude that 2.x is enough. This concerns how the work is shown, not its order: the order of work in section 6 of `docs/proposals/v3-plan.md` stays, with stability before new capabilities.
 
+The owner decided on 2026-12-06 that each capability that only v3 has is explained on its own, one by one, and that the shared dictionary is put forward in a section of its own on the home page, directly below the hero, with the text of the hero unchanged.
+
 How sessions apply it (their procedure, not a decision of the owner):
 
 - The GitHub release of every pre-release of 3.0.0, and of 3.0.0, starts with what the release brings and what comes next, before the behavior changes ("The GitHub release" in `docs/releases/README.md` has the form). What it brings: the measured changes against the release that the check before the tag compared it with, the capabilities and fixes that a configuration or script can use, and how to try them. What comes next: the planned capabilities that the release does not have, each written as planned, with links to the plan and to the list of uses (`docs/proposals/edge-control.md`).
-- A pull request to `next` that adds a capability, a recipe that runs, or a measured change that these texts quote, updates the pages of the site that present v3 (the home page and its use cases) in the same pull request, or names the pull request that will.
+- A pull request to `next` that adds a capability that 2.x does not have writes, in the same pull request, a guide or a section of a guide in English and in Japanese (`docs/guides/`, `docs/ja/guides/`) with four parts: what goes wrong on 2.x without it, how to write it on v3, an example that a test runs (a `sample` block, "Samples" in 3.5 of `docs/proposals/site.md`), and its limits. In the same pull request, the home page links to that explanation: from the paragraph of the parts on `next` in `site/src/components/PlannedUseCases.astro` until a pre-release contains the capability, and from the list of what the newest pre-release gives (`site/src/components/V3Now.astro`) once one does.
+- A pull request to `next` that adds a recipe that runs, or a measured change that these texts quote, updates the pages of the site that present v3 (the home page and its use cases) in the same pull request, or names the pull request that will.
 - Nothing planned is written as available: a use stays "designing" or "direction" until a test runs it, as the list of uses defines.
 
 ## Design principles
@@ -448,14 +451,18 @@ gem's PR, which has its review and the suite results (see "Other
 repositories"); nothing in the diff, the
 commit messages or the PR text discloses an unpublished vulnerability or a
 secret; and `docs/` is updated when a directive, Ruby method, build option or
-the test harness changes. The reviewer posts the findings as a PR comment,
+the test harness changes; a PR to `next` that adds a capability that 2.x
+does not have has the explanation of four parts and the link from the home
+page that "Presenting v3" asks for. The reviewer posts the findings as a PR comment,
 split into "must fix" (blocks the merge) and "should fix". A behavior change
 of the PR without that entry, an entry of the PR that lacks a line of the
 template, and an entry of the PR whose Japanese version is missing or says
 something other than the English entry are each a "must fix" (which entries
 count as the PR's own, also when the PR creates the Japanese file of an
 earlier release file, is in "Who writes the entries, and when" in
-`docs/releases/README.md`). A missing "New features", "Fixes" or "Build and
+`docs/releases/README.md`). A PR to `next` that adds a capability that 2.x does
+not have without that explanation, or without the link from the home page,
+is a "must fix" as well. A missing "New features", "Fixes" or "Build and
 test changes" entry, and a missing or different Japanese version of one, are
 a "should fix". The author fixes every "must fix" and asks for a re-review of
 those items only.
@@ -807,7 +814,7 @@ sh test/check_added_files.sh origin/<base> HEAD   # the files job: no added file
   run starts the build matrix, and every
   cell except the sanitizer cell in the nightly run ("valgrind in CI" in `docs/test/README.md` has the options,
   what counts as an error and the suppressions).
-- `test.sh` listens on these ports by default (18080-18199, 18202-18213, 18220, 12345-12359, 12363-12366,
+- `test.sh` listens on these ports by default (18080-18199, 18202-18223, 12345-12359, 12363-12366,
   12368-12369, 12372-12398; 18116, 12357 and 12385-12388 belong to the second nginx that
   `test/t/cases/_second_instance.rb` starts, 18180, 18181, 18185, 12379 and
   12393 to the nginx with several workers that `test/t/cases/_workers.rb` starts,

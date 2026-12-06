@@ -12,7 +12,12 @@ nginx内のRubyでリクエストの処理を組み立てます。ここは<stro
 - [モデルAPIの中継](guides/agent-proxy.md)：利用者キーの検査、モデルの振り分け、同時実行制限、ストリーム中継。計画中の拡張は明示しています。
 - [HTTPの振り分け](guides/routing.md)：リクエストの情報からバックエンドを選択。
 - [アクセス制御](guides/access-control.md)：ローカルの拒否リストにある接続元を拒否。
-- [レート制限](guides/rate-limit.md)：APIキーごとの制限。
+- [レート制限](guides/rate-limit.md)：APIキーごとの制限と、共有辞書ですべてのワーカーの1日の上限を数える方法。
+- [応答しない上流を打ち切る](guides/first-byte-deadline.md)：ストリームの休止とは別に、レスポンスが始まるまでの期限を決める方法。
+- [アクセスログ](guides/access-log.md)：Rubyが決めた値をログの行に書く方法。
+- [サブリクエスト](guides/subrequest.md)：別のlocationの応答から答える方法。
+- [上流へのリクエストヘッダ](guides/upstream-headers.md)：上流に1回だけ届くヘッダを決める方法。
+- [Rubyのパターン](guides/pattern-matching.md)：mruby 4.1のパターンマッチでリクエストを照合する方法。
 - [レスポンスのフィルタ](guides/body-filter.md)：レスポンスボディの変更。
 - [TCPの中継](guides/tcp.md)：接続元を確認。
 - [MCPゲートウェイの設計案](guides/mcp-gateway.md)：未検証の構成と、未確認の範囲や境界。

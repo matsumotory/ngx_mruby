@@ -410,7 +410,11 @@ changes, as "Presenting v3" in AGENTS.md describes: "What <version> brings"
 ("<version>で得られるもの" in the Japanese text) and "What comes next" ("これから入るもの").
 The first gives the changes of the instructions per request that the check
 before the tag measured, with a link to its pull request, the capabilities and
-fixes that a configuration or script can use, and how to try them. The second
+fixes that a configuration or script can use, and how to try them. Each new
+capability gets a paragraph of its own there: what goes wrong on 2.x without
+it and what it does on 3.0, followed by a link to its example or explanation
+(the guide or section of a guide that "Presenting v3" in AGENTS.md asks for).
+The capabilities are not listed in one sentence. The second
 lists the planned capabilities that the release does not have, each written as
 planned, with links to the plan and to the list of uses. The body of
 `v3.0.0-alpha.1` has this form. The body does not copy the
