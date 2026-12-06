@@ -2078,6 +2078,15 @@ own because an nginx without the directive does not start with it:
 |---|---|---|
 | `agent_first_byte` | `--silent`: answers no request. `mruby_upstream_first_byte_timeout 2ms` gives each up, and `proxy_next_upstream timeout` sends it to the next server of the block, a server of the same nginx whose response takes 5 ms after its header, longer than the deadline | keep-alive; every response is compared byte for byte |
 
+and two in `/v1/responses/events` and `/v1/responses/oversize` of
+`test/soak/nginx.event.conf`, a template of its own for the same reason
+("SSE event filter scenarios in the comparison" below):
+
+| Scenario | Mock | Client |
+|---|---|---|
+| `agent_event_filter` | Responses streams of 50 `response.output_text.delta` events and `response.completed` (58 events). The event filter runs `agent_event_usage.rb` for `response.created` and `response.completed`, and the handler reads the usage with `Nginx::Filter::Event#json` | keep-alive; every stream is compared byte for byte |
+| `agent_event_oversize` | the same streams through a filter with `max_size=1k`, below the data of `response.completed`, which reaches the client without Ruby; the `info` line that nginx logs for it is below the `warn` of the soak's error log | keep-alive; every stream is compared byte for byte |
+
 Keep-alive clients are `SOAK_CONCURRENCY` connections, each sending its next
 request after reading the response; every response is checked. The
 `disconnect` client sends bursts of 16 requests per thread every 100 ms, which
@@ -2132,7 +2141,8 @@ Responses counterpart: nginx relays the bytes of either API the same way.
 In each `agent_*` scenario the soak starts the mock (port base + 2) before
 nginx, and after the last sample checks its counters: it read exactly the
 requests that the soak sent (1 + `SOAK_WARMUP` + `SOAK_N`), and every one of
-them ended as the scenario makes it end: written in full (`agent_stream`),
+them ended as the scenario makes it end: written in full (`agent_stream`,
+`agent_event_filter` and `agent_event_oversize`),
 held until nginx closed the connection or found closed while the mock was
 still writing (`agent_client_abort`), held until nginx closed the connection
 (`agent_first_byte`), or reset (`agent_upstream_reset`).
@@ -2614,9 +2624,10 @@ The HTTP scenarios are those of the soak test that use keep-alive clients:
 the table in "Soak test for memory"), the `dict_*` scenarios of "Shared
 dictionary scenarios in the comparison" below, the agent proxy scenarios of "Agent
 proxy scenarios" below, the `peer_hook_*` and `first_byte_*` scenarios of
-"First-byte deadline scenarios in the comparison" below and the `json_read_*`
-scenarios of "JSON body read scenarios in the comparison" below, plus the TCP
-`stream_sleep` scenario.
+"First-byte deadline scenarios in the comparison" below, the `json_read_*`
+scenarios of "JSON body read scenarios in the comparison" below and the
+`event_*` scenarios of "SSE event filter scenarios in the comparison" below,
+plus the TCP `stream_sleep` scenario.
 `disconnect` is not measured. For each scenario, and
 for the base and the head in turn, `test/perf/perf.rb`:
 
@@ -3013,6 +3024,57 @@ KB, 2,433 above), nginx's work for the larger body included; `JSON.parse`
 costs about 24,100 per KB. The padding of these bodies is ASCII in one
 string, which the reader skips 8 bytes at a time: a body with many escapes or
 multi-byte characters costs more per KB.
+
+### SSE event filter scenarios in the comparison
+
+These scenarios measure `mruby_output_event_filter` (see
+[the directives](../directives/README.md#mruby_output_event_filter-and-mruby_output_event_filter_code))
+on the streams of `proxy_stream_plain_*` and `responses_stream_plain_*`,
+with `test/soak/nginx.event.conf`, a template of its own because an nginx
+without the directive does not start with it. A base without the directive
+therefore has no number, and its rows are `n/a (base: unknown directive)`.
+
+| Scenario | Location | What the filter does |
+|---|---|---|
+| `event_plain_50`, `event_plain_1000` | `/v1/plain`, no filter | nothing: the baseline of the same stream (55 or 1005 events) |
+| `event_scan_50`, `event_scan_1000` | `/v1/scan`, `events=not_in_the_stream` | frames every event and runs no Ruby: the C-side scan alone |
+| `event_filter_50`, `event_filter_1000` | `/v1/events`, `agent_event_usage.rb` with `events=message_start,message_delta` | the scan, and Ruby for the two listed events, which reads the usage with `Nginx::Filter::Event#json` and sets two variables |
+| `responses_event_filter_50` | `/v1/responses/events`, the same handler for `response.created` and the terminal `response.*` events | the same on a Responses stream (58 events); the data of `response.completed` is 1,184 bytes |
+
+The default set has the four scenarios of 50 deltas. Name the `_1000`
+ones in `PERF_SCENARIOS`, with a smaller `PERF_N` (with 4000, a scenario
+took about 33 seconds per build).
+
+First measurement, 2026-12-06: the head of the PR that added the filter
+([#931](https://github.com/matsumotory/ngx_mruby/pull/931)), nginx 1.31.8,
+Ubuntu 22.04 (gcc 11, valgrind 3.18.1), container on aarch64;
+`PERF_N=20000` for 50 deltas and `PERF_N=4000` for 1000. Ir per request
+without the GC, and the calls of `ngx_mrb_start_fiber` per request:
+
+| Stream | `event_plain_*` | `event_scan_*` | `event_filter_*` | `ruby_calls` of `event_filter_*` |
+|---|---|---|---|---|
+| 50 deltas, 6,667 bytes, 55 events | 53414 | 106445 | 150690 | 2.00 |
+| 1000 deltas, 121,619 bytes, 1005 events | 430593 | 1356999 | 1408398 | 2.00 |
+| Responses, 50 deltas, 13,677 bytes, 58 events | - | - | 224574 (`responses_event_filter_50`) | 2.00 |
+
+- The scan, `event_scan_*` minus `event_plain_*`: 53,031 Ir for 6,667
+  bytes, 7.95 Ir per byte (964 per event), and 926,406 Ir for 121,619
+  bytes, 7.62 Ir per byte (922 per event). The scan reads the field names
+  and the event name byte by byte, and the value of a `data` line 8 bytes at
+  a time for CR and LF. The events of the mock are short (about 121 bytes,
+  of which 26 are `event: content_block_delta`), so the work per line
+  weighs more than the 8-byte search: in the 50-delta profile, the scan
+  function made 37,326 Ir per request and the functions at the start and end
+  of each field about 7,800.
+- The Ruby share, `event_filter_*` minus `event_scan_*`: 44,245 Ir at 50
+  deltas and 51,399 at 1000 (3.7 and 4.3 times the 11,856 Ir of `hello`
+  that the plan uses as H). It holds two runs of Ruby (about 2,700 Ir each without the GC,
+  "One more Ruby call" above), the copy of the two events' data, and the
+  handler: `Nginx::Filter::Event.new`, `#json` (about 15,000 Ir in the JSON
+  reader, of which 9,200 read strings), and two variables set through
+  `Nginx::Var`.
+- `ruby_calls` is 2.00 per request at both lengths: Ruby runs for the
+  listed events only.
 
 ### Thresholds and calibration
 
