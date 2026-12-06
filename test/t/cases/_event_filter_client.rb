@@ -224,7 +224,9 @@ end
 def log_line(id)
   deadline = now + LIMIT
   loop do
-    line = File.exist?(LOG) && File.foreach(LOG, mode: 'rb').find { |l| l.start_with?("#{id}\t") }
+    # nginx writes a line with one write(), which a read at the same time
+    # can see in part: only a line with its newline is complete.
+    line = File.exist?(LOG) && File.foreach(LOG, mode: 'rb').find { |l| l.start_with?("#{id}\t") && l.end_with?("\n") }
     if line
       fields = line.chomp.split("\t", -1).map { |f| unescape_json(f) }
       return fields.drop(1)
