@@ -161,7 +161,7 @@ v3の移行ガイドは、`next`の`docs/proposals/v3-plan.md`で計画してい
 
 セッションがリリースを公開するときは、その本文に、英語を先にして両方の文を載せます。最初に英語のファイルからコピーした「Behavior changes: read before upgrading」の節を載せ、変更が無いときは「None.」と書きます。次に日本語のファイルからコピーした同じ節、最後に2つのファイルへのリンクを載せます。3.0.0のプレリリースと3.0.0のリリースの本文は、英語と日本語のそれぞれで、挙動の変更の節の前に2つの節を置きます。AGENTS.mdの「Presenting v3」のとおりです。1つ目の「<version>で得られるもの」には、タグの前の確認で測ったリクエストあたりの命令数の変化と、その確認のプルリクエストへのリンク、設定やスクリプトで使える機能と修正、試し方を書きます。新しい機能には、それぞれ段落を1つ割り当てます。その段落には、その機能の無い2.xで何に困るかと、3.0で何ができるかを書き、その後に例か説明へのリンクを置きます。説明は、AGENTS.mdの「Presenting v3」が求めるガイドかガイドの節です。複数の機能を1つの文に並べません。2つ目の「これから入るもの」には、そのリリースに無い予定の機能を、予定と分かる形で挙げ、計画と用途の一覧へリンクします。`v3.0.0-alpha.1`の本文は、この形です。GitHubが生成するプルリクエストの一覧は、本文にコピーしません。プルリクエストは、リリースノートに挙げてあります。`next`のプレリリースでは、両方のファイルから、前のプレリリースの後に加わったエントリーと変わったエントリーをコピーします。それらは`git diff <previous pre-release tag> <new tag> -- docs/releases/v3.0.0.md docs/releases/v3.0.0.ja.md`で表示できます。最初のプレリリースでは、節の全体をコピーします。ただし、英語と日本語の節を合わせると、GitHubがリリースの本文に受け付ける125,000文字を超えるときは、言語ごとに節の見出しを並べ、各見出しから、タグの時点のファイルにある項目へリンクします。リンク先は`https://github.com/matsumotory/ngx_mruby/blob/<tag>/docs/releases/v3.0.0.md#<anchor>`の形で、日本語の見出しでは`v3.0.0.ja.md`を指します。`v3.0.0-alpha.1`の本文は、この形で78項目を挙げています。エージェントはファイルを用意し、オーナーの許可の後にリリースを公開します。アドバイザリはオーナーが公開します。[AGENTS.md](../../../AGENTS.md#branches-and-pull-requests)を参照してください。
 
-リリースを公開したら、同じセッションがすぐに`next`で`site.yml`を起動してサイトをビルドし直し、その実行が通るまで待ちます。トップページに出す内容が変わる3.xのリリースでは、トップページを更新するプルリクエストのマージが、代わりにサイトをビルドします。下の「3.xのリリースのtarballとイメージ」の手順8を見てください。ngx.mruby.orgのトップページは最新の安定版のリリースを表示し、ビルドはその版をgitのtagから読みます。リリースがtagを作っても、pushが無いのでビルドは始まりません。最後のマージのpushが始めた実行(`master`では`site-dispatch.yml`を通して、`next`ではpushそのもので始まる実行)は、tagができる前にサイトをビルドしています。そのため、この実行が無いと、トップページは前のリリースを最新として表示し続けます。その前の実行も`next`での`site.yml`の`workflow_dispatch`の実行で、起動の直後には新しい実行がまだ一覧に出ないことがあります。そのため、`gh run list`でいちばん新しい実行を取りません。実行のidは、`site-dispatch.yml`と同じように、`gh workflow run`が出力するURLから取ります。URLが無いときは、起動の後に作られた最初の実行から取ります。
+リリースを公開したら、同じセッションがすぐに`next`で`site.yml`を起動してサイトをビルドし直し、その実行が通るまで待ちます。トップページに出す内容が変わる3.xのリリースでは、この`site.yml`は始めません。代わりに、トップページを更新するプルリクエストをマージし、そのpushでサイトをビルドします。下の「3.xのリリースのtarballとイメージ」の手順8を見てください。ngx.mruby.orgのトップページは最新の安定版のリリースを表示し、ビルドはその版をgitのtagから読みます。リリースがtagを作っても、pushが無いのでビルドは始まりません。最後のマージのpushが始めた実行(`master`では`site-dispatch.yml`を通して、`next`ではpushそのもので始まる実行)は、tagができる前にサイトをビルドしています。そのため、この実行が無いと、トップページは前のリリースを最新として表示し続けます。その前の実行も`next`での`site.yml`の`workflow_dispatch`の実行で、起動の直後には新しい実行がまだ一覧に出ないことがあります。そのため、`gh run list`でいちばん新しい実行を取りません。実行のidは、`site-dispatch.yml`と同じように、`gh workflow run`が出力するURLから取ります。URLが無いときは、起動の後に作られた最初の実行から取ります。
 
 ```sh
 since=$(date -u -v-30S +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '-30 seconds' +%Y-%m-%dT%H:%M:%SZ)
@@ -194,18 +194,18 @@ gh run watch "${run:?no run of site.yml on next since $since}" --exit-status
 3. assetをダウンロードして確かめます。`gh attestation verify ngx_mruby-<version>.tar.gz -R matsumotory/ngx_mruby --source-ref refs/heads/<branch> --source-digest <commit> --signer-workflow matsumotory/ngx_mruby/.github/workflows/tarball.yml`が通ることと、ファイルが`git archive <commit>`のファイルと`bundled_sources.json`が挙げるソースだけであることを確かめます。そのソースは、`mruby/build/repos/`とmruby-redisのhiredisのディレクトリにあります。
 4. Draftを公開します(`gh release edit <tag> --draft=false`)。公開するとタグができ、どのリリースとも同じくタグで`test.yml`が始まり、`images.yml`も始まります。
 5. `images.yml`が終わるまで待ちます。libcごとに1つのイメージを、`gh attestation verify oci://ghcr.io/matsumotory/ngx_mruby:<イメージのタグ> -R matsumotory/ngx_mruby --source-ref refs/tags/<tag>`と`sh dist/check_image.sh`で確かめます。
-6. ログインせずにイメージをpullできることを確かめます。`images.yml`のように、ワークフローが`GITHUB_TOKEN`で作ったパッケージは、ワークフローを実行したリポジトリの公開範囲を引き継ぎます([Publishing and installing a package with GitHub Actions](https://docs.github.com/en/packages/managing-github-packages-using-github-actions-workflows/publishing-and-installing-a-package-with-github-actions))。そのため、パッケージ`ghcr.io/matsumotory/ngx_mruby`は、`v3.0.0-beta.1`の最初のイメージから公開されていました。イメージのタグごとに、匿名のトークンでマニフェストを取得し、ステータスが200であることを確かめます。
+6. ログインせずにイメージをpullできることを確かめます。`images.yml`のようなワークフローが`GITHUB_TOKEN`で作ったパッケージは、ワークフローを実行したリポジトリの公開範囲を引き継ぎます。詳しくは[Publishing and installing a package with GitHub Actions](https://docs.github.com/en/packages/managing-github-packages-using-github-actions-workflows/publishing-and-installing-a-package-with-github-actions)を見てください。そのため、パッケージ`ghcr.io/matsumotory/ngx_mruby`は、`v3.0.0-beta.1`で最初のイメージをpushしたときから公開されていました。イメージのタグごとに、匿名のトークンでマニフェストを取得し、ステータスが200であることを確かめます。
 
    ```sh
    token=$(curl -s 'https://ghcr.io/token?scope=repository:matsumotory/ngx_mruby:pull' | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
    curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $token" \
      -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json' \
-     https://ghcr.io/v2/matsumotory/ngx_mruby/manifests/<イメージのタグ>
+     https://ghcr.io/v2/matsumotory/ngx_mruby/manifests/<tag of the image>
    ```
 
    マニフェストを取得できないときだけ、パッケージを公開にするようオーナーに頼みます。設定は「Package settings」の「Danger Zone」の「Change visibility」にあります。公開にするまでは、ほかの人はイメージをpullできません。そのため、リリースの本文は、公開にした後にイメージを挙げます。
 7. リリースの本文の英語と日本語の両方に、イメージのタグと、3と5のコマンドを加えます。公開したリリースのnotesは、Immutable Releasesの下でも編集できます。
-8. サイトをビルドし直します。トップページに出す内容がリリースで変わるときは、リリースの直後に、それを更新するプルリクエストを`next`に開きます。変わる内容は、最新のプレリリースの節とその比較、`next`の部品の段落、機能が入った版を書いた行です。そのプルリクエストのマージのpushが、`site.yml`を始めます。そのプルリクエストの前に`site.yml`を始めると、ビルドが新しいタグを読み、前のリリースの機能と比較を新しいリリースの名前の下に出すため、始めません。トップページに出す内容が変わらないときは、上の「GitHubのリリース」のとおりに`site.yml`を始めます。
+8. サイトをビルドし直します。トップページに出す内容がリリースで変わるときは、リリースの直後に、トップページを更新するプルリクエストを`next`に開きます。変わる内容は、最新のプレリリースの節と、そこにある2.xとの比較、`next`にある部品を説明する段落、機能が入った版を書いた行です。そのプルリクエストをマージしたときのpushで、`site.yml`が始まります。プルリクエストをマージする前に`site.yml`を始めてはいけません。ビルドが新しいタグを読み、前のリリースの機能と比較を、新しいリリースの名前の下に表示してしまうためです。トップページに出す内容が変わらないときは、上の「GitHubのリリース」のとおりに`site.yml`を始めます。
 
 オーナーは、tarballを付ける最初のリリースの前に、リポジトリのImmutable Releasesを有効にします。有効にすると、公開したリリースのassetとタグは変わりません。そのリリースの前に、セッションは`next`で`release`入力なしの`tarball.yml`を一度始め、Draftが待つ前に「Run workflow」が受け付けられることを確かめます。
 
@@ -273,5 +273,5 @@ gh run watch "${run:?no run of site.yml on next since $since}" --exit-status
 - リリースのときは、何もしません。タグが`images.yml`を始め、次の毎日の実行が、その実行がpushしたイメージを比べます。
 - 毎日の実行が失敗したときは、そのエラーに、失敗した読み取りか、通らなかった`images.yml`の実行が出ています。ジョブ`manifest`が終わった後で失敗した`images.yml`の実行は、manifest listのprovenanceを作らないまま、タグを新しいイメージに移しています。新しいイメージのラベルはすでに新しいベースを示すので、ラベルを比べるだけでは、作り直しは要らないと判定されます。そのため、2つのタグのどちらかで最新の`images.yml`の実行がそのような実行である間は、毎日の実行が失敗します。その実行の失敗したジョブをもう一度流す(`gh run rerun <id> --failed`)か、同じ入力でそのタグの`images.yml`をもう一度始めてください。次の毎日の実行が、改めて比べます。`images.yml`や`dist/`の修正は`next`に入れます。修正が入るのは次のリリースのイメージからで、いまのリリースの作り直しには入りません。作り直しは、そのリリースのタグにあるファイルで動くからです。
 - 同じ比較は手元のマシンでも実行できます。このときは何も始めず、`bash .github/scripts/image_rebuilds.sh`が、始めることになる実行を表示します。`image-rebuilds.yml`の「Run workflow」も同じ動きで、`dispatch`入力をオンにすると、すぐに作り直しを始めます。
-- ジョブは`GITHUB_TOKEN`(`packages: read`)でパッケージを読みます。手元のマシンでの実行はトークンなしでGHCRを読みます。パッケージは公開されているので、これで読めます。公開を確かめる方法は、上の「3.xのリリースのtarballとイメージ」の手順6にあります。
+- ジョブは、`packages: read`の権限を持つ`GITHUB_TOKEN`でパッケージを読みます。手元のマシンでの実行は、トークンなしでGHCRを読みます。パッケージは公開されているので、トークンが無くても読めます。公開を確かめる方法は、上の「3.xのリリースのtarballとイメージ」の手順6にあります。
 - 作り直しを止めるには、ワークフローを無効にします(`gh workflow disable image-rebuilds.yml`)。すでにpushしたイメージは残ります。
