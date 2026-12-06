@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-06 (22:36 JST)
+## State as of 2026-12-06 (23:02 JST)
 
 - Heads: `master` is `c9c5c655d`, the merge of
   [#927](https://github.com/matsumotory/ngx_mruby/pull/927) (2026-12-06 07:29 JST),
@@ -1314,8 +1314,8 @@
   after the tag, has `FAIL` in `sleep` (+6.25%) and `stream_sleep`
   (+5.56%) on the judged number, where mruby 3.3.0 of the base misses the
   constant cache and the subtraction makes the base smaller, as #909 had
-  with 2.7.17 (`WARN` and `FAIL`). The pull request stays a draft until
-  the owner has answered on it about these two rows.
+  with 2.7.17 (`WARN` and `FAIL`). The owner accepted the two rows on
+  2026-12-06 (see "Decisions"), and the pull request was marked ready.
 - [#934](https://github.com/matsumotory/ngx_mruby/pull/934) (`next`): explains each capability that only v3 has on
   its own, as the owner decided on 2026-12-06 (see "Decisions"). The home
   page gets a section on the shared dictionary below the hero
@@ -2392,8 +2392,37 @@ checking whether a decision fits the evidence and requirements.
   every release. It is the first release that carries the source tarball
   and publishes the images ("The tarball and the images of a 3.x release"
   in `docs/releases/README.md`), so Immutable Releases is turned on before
-  it. Written in: this file; the plan already has the condition of the
+  it (done on 2026-12-06, below). Written in: this file; the plan already has the condition of the
   tag.
+- **2026-12-06, the performance of the check before `v3.0.0-beta.1`.**
+  The two `FAIL` rows of the comparison of the head of
+  [#935](https://github.com/matsumotory/ngx_mruby/pull/935) with
+  `v2.7.19`, which the home page shows after the tag, are accepted:
+  `sleep`, 13357 → 14192 Ir per request in the judged column (without
+  the GC and the constant lookups that missed the cache), +6.25%, and
+  `stream_sleep`, 10701 → 11296 Ir per session, +5.56%. Scope: this
+  comparison only; a later `perf` job or check before a tag that reports
+  `FAIL` goes to the owner again (AGENTS.md "Design principles").
+  Rationale: in both scenarios the head runs fewer instructions in total
+  (15825 → 15444, −2.41%; 12875 → 12240, −4.94%) and without the GC alone
+  (−5.87%, −6.70%); the judged column grows because only the base, with
+  mruby 3.3.0, misses the constant cache (4 lookups per request, 1720 and
+  1406 Ir), which that column subtracts from the base, while mruby 4.1.0
+  of the head misses none. This is the cause for which the same two rows
+  of the comparison of `v3.0.0-alpha.1` with `v2.7.13` were accepted on
+  2026-11-25 (below); the decision of 2026-11-25 covered that comparison
+  only, so this one needed its own. The comparison that "Before a tag"
+  asks for, the head against `v3.0.0-alpha.5`, has no `WARN`, `FAIL` or
+  `ERROR`. It replaces no rule. The record is
+  [the comment on #935](https://github.com/matsumotory/ngx_mruby/pull/935#issuecomment-7458645731).
+- **2026-12-06, Immutable Releases is on.** Immutable Releases was
+  turned on for the repository before `v3.0.0-beta.1`, the first release
+  that carries the source tarball, as "The tarball and the images of a
+  3.x release" in `docs/releases/README.md` asks;
+  `gh api repos/matsumotory/ngx_mruby/immutable-releases` gives
+  `{"enabled":true,"enforced_by_owner":false}` (checked on 2026-12-06).
+  Releases published from then on keep their assets and their tag. The
+  record is the same comment on #935.
 - **2026-12-06, how v3 is presented: the shared dictionary first, and one
   explanation per capability.** The shared dictionary is put forward as
   the capability that 3.0 adds, in a section of its own directly below the
@@ -2841,7 +2870,7 @@ Taken up and still open: none.
 | A test build with `ngx_otel_module` (nginx/nginx-otel, built with CMake against the nginx source of `test.sh`) and an OTLP receiver for the case of the observability sample of 3.2 of the site proposal | `next` | The harness rewrite (the row above), of which this waits for what is left: the requests from CRuby ([#870](https://github.com/matsumotory/ngx_mruby/pull/870)) and the HTTP/2 and HTTP/3 clients. [#706](https://github.com/matsumotory/ngx_mruby/pull/706) added `master_process on`, several workers and reloads |
 | Step 7 of section 6 of the plan, the agent proxy, parts (a) to (e); (a), the shared dictionary, is done in [#898](https://github.com/matsumotory/ngx_mruby/pull/898), (c), the upstream peer hook and the first-byte deadline, is done in [#899](https://github.com/matsumotory/ngx_mruby/pull/899), their proposals are archived by [#929](https://github.com/matsumotory/ngx_mruby/pull/929) ([shared-dict.md](proposals/archive/shared-dict.md), [upstream-peer-hook.md](proposals/archive/upstream-peer-hook.md)), the JSON body read of (b) (`Nginx::Request#body_json`) is done in [#930](https://github.com/matsumotory/ngx_mruby/pull/930) ([json-body-read.md](proposals/archive/json-body-read.md)), the SSE event filter of (b) is done in [#931](https://github.com/matsumotory/ngx_mruby/pull/931) ([sse-event-filter.md](proposals/archive/sse-event-filter.md)), (e), the reference proxy and its how-to, is done in [#933](https://github.com/matsumotory/ngx_mruby/pull/933) ([agent-proxy-example.md](proposals/archive/agent-proxy-example.md)), and (d) does not exist on `next` | `next` | Order decided on 2026-12-03 (see "Decisions"): (b) is done with #930 and #931. What is left of it is in the plan: the C-side measures of named JSON fields and the count of text-delta characters (the SSE event filter row of section 4 of [the plan](proposals/v3-plan.md)), and bringing the Ruby share of the event filter to its target of 1 H (the Ir targets of the agent proxy in section 8 of the plan). (e) is built on (a), (b) and (c) in #933. What is left of it is in the plan: running Claude Code and Codex against the reference proxy before the documentation names them as supported clients (the last item of section 8 of the plan). `v3.0.0-rc.1` waits for (a), (b), (c) and the reference proxy. (d) waits for the evaluation of the socket API design (the Pillar C row of the plan) and holds back neither rc.1 nor v3.0.0; until then the reference proxy keeps its budgets in the shared dictionary of one host. The `serves:` notes on the rows of the plan name the uses of [the ledger](proposals/edge-control.md#use-cases-and-the-features-they-need) that each part serves |
 | The conversion of decimal strings at the lower bound of a 64-bit integer in mruby 4.1.0 (`next`) and mruby 3.3.0 (`master`): `String#to_i` returns -9223372036854775808 for a negative number whose absolute value starts with the digits of 9223372036854775808 and has more digits after them, and `Integer("-9223372036854775808")`, the lower bound itself, raises `ArgumentError`. Upstream mruby fixed both on its `master` branch in commit `b182e5b65e4b`, which 4.1.0 does not contain. `Nginx::Request#body_json` does not go through this conversion since [#930](https://github.com/matsumotory/ngx_mruby/pull/930), so it is not affected. `master` keeps the current result: no release of the mruby 3.3 series contains the fix, AGENTS.md does not allow editing `mruby/` by hand, and the wrong results are limited to the narrow inputs above | `next` | A release of mruby that contains `b182e5b65e4b`; `next` takes it with `./update-mruby-subtree` in a pull request of its own (AGENTS.md does not allow editing `mruby/` by hand) |
-| Step 5 of section 6 of the plan, distribution (Pillar D): images on GHCR built on the official nginx images and a source tarball on each 3.x release, with attestations | `next` and `master` | Designed in [the distribution proposal](proposals/archive/distribution.md) ([#920](https://github.com/matsumotory/ngx_mruby/pull/920)); its seven decisions are in "Decisions". Both pull requests of its section 12 are merged: [#926](https://github.com/matsumotory/ngx_mruby/pull/926) to `next` (2026-12-06, `23d3bef9b`; `tarball.yml` then ran once on `next` without `release`, [run 47572872400](https://github.com/matsumotory/ngx_mruby/actions/runs/47572872400), success) and [#927](https://github.com/matsumotory/ngx_mruby/pull/927) to `master` (2026-12-06, `c9c5c655d`, the daily rebuild of the images; "Run workflow" with `dispatch` off ran once, [run 47577252792](https://github.com/matsumotory/ngx_mruby/actions/runs/47577252792), success: no 3.x tag has `images.yml` yet, so it started nothing; the first run on the schedule is due on 2026-12-06 at 12:47 JST). [#928](https://github.com/matsumotory/ngx_mruby/pull/928) brought #927 to `next` (2026-12-06, `a7b9c3acf`). Left: before the first release that carries the tarball, `v3.0.0-beta.1` (see "Decisions"), the owner turns on Immutable Releases, which was still off on 2026-12-06 (`gh api repos/matsumotory/ngx_mruby/immutable-releases`: `"enabled":false`); after the first images passed their check, the owner makes the package `ghcr.io/matsumotory/ngx_mruby` public ("The tarball and the images of a 3.x release" in `docs/releases/README.md`). By the priority of section 6, step 7 does not delay steps 4, 5 and 6 |
+| Step 5 of section 6 of the plan, distribution (Pillar D): images on GHCR built on the official nginx images and a source tarball on each 3.x release, with attestations | `next` and `master` | Designed in [the distribution proposal](proposals/archive/distribution.md) ([#920](https://github.com/matsumotory/ngx_mruby/pull/920)); its seven decisions are in "Decisions". Both pull requests of its section 12 are merged: [#926](https://github.com/matsumotory/ngx_mruby/pull/926) to `next` (2026-12-06, `23d3bef9b`; `tarball.yml` then ran once on `next` without `release`, [run 47572872400](https://github.com/matsumotory/ngx_mruby/actions/runs/47572872400), success) and [#927](https://github.com/matsumotory/ngx_mruby/pull/927) to `master` (2026-12-06, `c9c5c655d`, the daily rebuild of the images; "Run workflow" with `dispatch` off ran once, [run 47577252792](https://github.com/matsumotory/ngx_mruby/actions/runs/47577252792), success: no 3.x tag has `images.yml` yet, so it started nothing; the first run on the schedule is due on 2026-12-06 at 12:47 JST). [#928](https://github.com/matsumotory/ngx_mruby/pull/928) brought #927 to `next` (2026-12-06, `a7b9c3acf`). Immutable Releases was turned on on 2026-12-06, before `v3.0.0-beta.1`, the first release that carries the tarball (see "Decisions"). Left: after the first images passed their check, the owner makes the package `ghcr.io/matsumotory/ngx_mruby` public ("The tarball and the images of a 3.x release" in `docs/releases/README.md`). By the priority of section 6, step 7 does not delay steps 4, 5 and 6 |
 | The AI uses of v3 beyond the agent proxy: the next work comes from [the ledger of the uses](proposals/edge-control.md#use-cases-and-the-features-they-need), first its rows at `designing` ([MCP tool authorization](proposals/edge-control.md#mcp-tool-authorization), whose first recipe uses two tenants and read and write mock tools, [MCP tool profiles](proposals/edge-control.md#mcp-tool-profiles), [MCP progressive retrieval](proposals/edge-control.md#mcp-progressive-retrieval)), then its rows at `direction`. [Model API fallback](proposals/edge-control.md#llm-api-fallback) is at `next` since #933, for the fallback after a 529 that the reference proxy runs; the fallback after a 429 or a 5xx and the cooldown are still designed in section 8 of the plan. This row copies the ledger; when they disagree, the ledger holds | `next` | What is left of step 4 of the plan (the row of step 4 above). No API for these uses is designed yet |
 | `examples/check_example.py` on Docker Desktop for Mac: right after the `sed` of the step "Change the route without changing the request" edits `route.rb` in the bind mount, the request can still get the old route, which a second later is the new one (23 of 50 and 26 of 30 requests with the example of `next` at `d51072294`; the steps pass in a Linux container on a checkout in a Docker volume, and in CI). So the local run that AGENTS.md asks for stops at that step in part of the runs, and a reader who pastes the block sees the old route once. To do: make the steps and the check hold there too, for example by a wait before the request, and say in the README that an edit can take a second to reach the container on macOS | `next` | Ready to start; found in [#889](https://github.com/matsumotory/ngx_mruby/pull/889) |
 | Remove `example/` (`README.md`, `nginx.conf`, `proxy.rb`, `set.rb`, `set2.rb`, `unified_hello.rb`): no CI job starts it, no page links it, and its `/proxy` location picks among `test1.example.com` to `test3.example.com`, which are unreachable; `examples/start/` is checked by `examples.yml` | `next` | Done in [#791](https://github.com/matsumotory/ngx_mruby/pull/791): the directory and the sentence about `example/nginx.conf` in `docs/proposals/site.md` are removed; no other reference existed, and no release note is needed because no configuration, script or build reads the directory |
