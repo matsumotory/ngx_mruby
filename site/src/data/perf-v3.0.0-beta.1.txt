@@ -64,4 +64,3 @@ event_filter_50                      -            -        -            -       
 responses_event_filter_50            -            -        -            -            -              -                  -                  -                    -            -             -    n/a (base: unknown directive)
 reference_stream_50                  -            -        -            -            -              -                  -                  -                    -            -             -    n/a (base: unknown directive)
 stream_sleep                     12875        12240   -4.94%        12107        11296         -6.70%              10701              11296               +5.56%    6.0%/7.7%  w/o GC/const                             FAIL
-
