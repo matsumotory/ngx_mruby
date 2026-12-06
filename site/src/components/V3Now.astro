@@ -66,7 +66,7 @@ const newItems = [
     link: ['JSONボディの値を1つ読むガイド', 'Guide: read one value of a JSON request body'],
   },
   {
-    title: ['ストリーミングのレスポンスから使用量を読む', 'Read the usage of a streamed response'],
+    title: ['ストリーミングで返る使用量を読む', 'Read the usage of a streamed response'],
     text: [
       '2.xのRubyのフィルタでレスポンスボディを読めるのは、`mruby_output_body_filter`だけです。このフィルタはストリームを読まずに通すため、モデルAPIがSSEのイベントで返す使用量を読めませんでした。3.0の`mruby_output_event_filter`は、`text/event-stream`のレスポンスをイベントごとに読み、バイト列を変えずに、すぐクライアントへ送ります。',
       'On 2.x, the only Ruby filter of a response body is `mruby_output_body_filter`, which passes a stream on unread, so Ruby cannot see the usage that a model API sends in its server-sent events. On 3.0, `mruby_output_event_filter` reads a `text/event-stream` response one event at a time, and every byte goes on to the client unchanged and at once.',
@@ -75,13 +75,13 @@ const newItems = [
     link: ['ストリームから使用量を読むガイド', 'Guide: read the usage of a streamed response'],
   },
   {
-    title: ['リファレンス実装のエージェントプロキシを動かす', 'Run the reference agent proxy'],
+    title: ['リファレンス実装のプロキシを動かす', 'Run the reference agent proxy'],
     text: [
-      '`examples/agent-proxy`は、この2つの機能と、共有辞書、最初のバイトまでのタイムアウトを組み合わせた、Claude CodeとCodexのためのプロキシの構成です。キーごとのトークンと金額の予算、プロバイダごとの認証情報、プロバイダが529を返したときのフォールバック先を備えています。2つのモックのプロバイダの前に置いて、Docker Composeで手元で動かせます。Claude CodeとCodexは、どちらもまだこのプロキシにつないで試していません。',
+      '`examples/agent-proxy`は、この2つの機能と共有辞書、最初のバイトまでのタイムアウトで作った、Claude CodeとCodexのためのプロキシの構成です。キーごとのトークンと金額の予算、プロバイダごとの認証情報、プロバイダが529を返したときのフォールバック先を備えています。モックのプロバイダの前に置いてDocker Composeで動かせますが、どちらのクライアントも、まだつないで試していません。',
       '`examples/agent-proxy` puts these two parts, the shared dictionary and the first-byte deadline together in one configuration for Claude Code and Codex: token and money budgets per key, the credentials of each provider, and a fallback provider on 529. It runs locally with Docker Compose in front of two mock providers; neither client has been run against it yet.',
     ],
     href: prefix + (ja ? '/guides/agent-proxy/#実装済みリファレンス実装のプロキシ' : '/guides/agent-proxy/#implemented-on-next-the-reference-proxy'),
-    link: ['プロキシの構成と、例で省いたことを説明するガイド', 'Guide: how the reference proxy is built, and what it leaves out'],
+    link: ['プロキシの構成を説明するガイド', 'Guide: how the reference proxy is built'],
   },
 ];
 const earlierItems = [
