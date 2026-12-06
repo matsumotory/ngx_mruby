@@ -8,9 +8,13 @@
 // compares the code blocks and the line with the files on the built pages.
 import { Code } from 'astro-expressive-code/components';
 import { loadSample, sampleTitle } from '../../scripts/lib/samples.mjs';
-import { HOME_SHARED_DICT_SAMPLE, repoDir } from '../../scripts/lib/site.mjs';
+import path from 'node:path';
+import { HOME_SHARED_DICT_SAMPLE } from '../../scripts/lib/site.mjs';
 const ja = Astro.props.lang === 'ja';
-const sample = loadSample(HOME_SHARED_DICT_SAMPLE, repoDir, `the shared dictionary of ${Astro.url.pathname}`);
+// The build runs in site/ (npm run build); Astro bundles this component,
+// so import.meta.url does not point to src/components/ when it runs.
+const repo = path.resolve(process.cwd(), '..');
+const sample = loadSample(HOME_SHARED_DICT_SAMPLE, repo, `the shared dictionary of ${Astro.url.pathname}`);
 // The Ruby handler first: it is what the section is about; then the
 // configuration that declares the zone.
 const shown = ['script', 'conf'].map((key) => sample.shown.find((item) => item.key === key));
