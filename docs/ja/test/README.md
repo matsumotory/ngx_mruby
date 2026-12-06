@@ -911,10 +911,10 @@ $ ONLY_RUN=1 SOAK_SCENARIOS=sleep,disconnect SOAK_N=100000 sh test/soak/run.sh
 
 | シナリオ | location | フィルタがすること |
 |---|---|---|
-| `event_plain_*` | `/v1/plain` | フィルタを置かない。同じストリームの基準で、イベントは50のdeltaで55、1000のdeltaで1005 |
-| `event_scan_*` | `/v1/scan` | ストリームに無い名前だけを`events=`に指定する。すべてのイベントを区切り、Rubyは実行しないので、Cの走査だけの命令の数になる |
-| `event_filter_*` | `/v1/events` | `message_start`と`message_delta`を指定して`agent_event_usage.rb`を実行する。走査に加えて、この2つのイベントでRubyを実行し、Rubyは`Nginx::Filter::Event#json`でusageを読んで2つの変数に入れる |
-| `responses_event_filter_50` | `/v1/responses/events` | 同じハンドラを、`response.created`と最後の`response.*`のイベントで実行する。Responsesのストリーム(58のイベント)で同じことをし、`response.completed`のデータは1,184バイト |
+| `event_plain_*` | `/v1/plain` | フィルタを置かない。同じストリームを比べる基準になる。イベントの数は、50のdeltaで55、1000のdeltaで1005 |
+| `event_scan_*` | `/v1/scan` | ストリームに無い名前だけを`events=`に指定する。すべてのイベントを区切り、Rubyは実行しないので、Cのスキャンだけの命令の数になる |
+| `event_filter_*` | `/v1/events` | `message_start`と`message_delta`を指定して`agent_event_usage.rb`を実行する。スキャンに加えて、この2つのイベントでRubyを実行し、Rubyは`Nginx::Filter::Event#json`でusageを読んで2つの変数に入れる |
+| `responses_event_filter_50` | `/v1/responses/events` | 同じハンドラを、Responsesのストリーム(58のイベント)の`response.created`と最後の`response.*`のイベントで実行する。`response.completed`のデータは1,184バイト |
 
 デフォルトのセットには、50のdeltaの4つのシナリオが入ります。`_1000`のシナリオは、`PERF_SCENARIOS`で指定し、`PERF_N`を小さくして測ります。`PERF_N`が4000のとき、シナリオ1つに、ビルドごとに約33秒かかりました。
 
@@ -926,8 +926,8 @@ $ ONLY_RUN=1 SOAK_SCENARIOS=sleep,disconnect SOAK_N=100000 sh test/soak/run.sh
 | 1000のdelta、121,619バイト、1005のイベント | 430593 | 1356999 | 1408398 | 2.00 |
 | Responses、50のdelta、13,677バイト、58のイベント | - | - | 224574(`responses_event_filter_50`) | 2.00 |
 
-- 走査の命令の数は、`event_scan_*`から`event_plain_*`を引いた値です。6,667バイトで53,031 Ir、1バイトあたり7.95 Ir(1イベントあたり964 Ir)でした。121,619バイトでは926,406 Ir、1バイトあたり7.62 Ir(1イベントあたり922 Ir)でした。走査は、フィールド名とイベント名を1バイトずつ読み、`data`の行の値ではCRとLFを8バイトずつ探します。モックのイベントは短く(約121バイトで、そのうち26バイトが`event: content_block_delta`)、8バイトずつの探索よりも行ごとの処理の命令の数が大きくなります。50のdeltaのプロファイルでは、リクエストあたり、走査の関数が37,326 Ir、各フィールドの始まりと終わりの関数が約7,800 Irでした。
-- Rubyの分の命令の数は、`event_filter_*`から`event_scan_*`を引いた値です。50のdeltaで44,245 Ir、1000のdeltaで51,399 Irでした。計画がHとする`hello`の11,856 Irの3.7倍と4.3倍です。この中には、2回のRubyの実行(上の、Rubyの呼び出しを1回増やしたときの値から、GCを除いて1回あたり約2,700 Ir)、2つのイベントのデータのコピー、ハンドラの処理が入ります。ハンドラの処理は、`Nginx::Filter::Event.new`、`#json`(JSONのリーダーで約15,000 Ir、そのうち文字列の読み取りが9,200 Ir)、`Nginx::Var`による2つの変数の設定です。
+- スキャンの命令の数は、`event_scan_*`から`event_plain_*`を引いた値です。6,667バイトで53,031 Ir、1バイトあたり7.95 Ir(1イベントあたり964 Ir)でした。121,619バイトでは926,406 Ir、1バイトあたり7.62 Ir(1イベントあたり922 Ir)でした。スキャンは、フィールド名とイベント名を1バイトずつ読み、`data`の行の値ではCRとLFを8バイトずつ探します。モックのイベントは短く(約121バイトで、そのうち26バイトが`event: content_block_delta`)、8バイトずつの探索よりも行ごとの処理の命令の数が大きくなります。50のdeltaのプロファイルでは、リクエストあたり、スキャンの関数が37,326 Ir、各フィールドの始まりと終わりの関数が約7,800 Irでした。
+- Rubyの分の命令の数は、`event_filter_*`から`event_scan_*`を引いた値です。50のdeltaで44,245 Ir、1000のdeltaで51,399 Irでした。計画は`hello`の11,856 IrをHとして目標を決めており、この値はそれぞれ3.7 Hと4.3 Hです。この中には、2回のRubyの実行(上の、Rubyの呼び出しを1回増やしたときの増分では、GCを除いて1回あたり約2,700 Ir)、2つのイベントのデータのコピー、ハンドラの処理が入ります。ハンドラの処理は、`Nginx::Filter::Event.new`、`#json`(JSONのリーダーで約15,000 Ir、そのうち文字列の読み取りが9,200 Ir)、`Nginx::Var`による2つの変数の設定です。
 - `event_filter_*`の`ruby_calls`は、どちらの長さでもリクエストあたり2.00です。Rubyは、指定したイベントでだけ実行されます。
 
 ### しきい値とキャリブレーション
