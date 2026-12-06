@@ -154,6 +154,26 @@ end
   end
 end
 
+# The variables of the filter belong to ngx_mruby: nginx -t refuses a
+# configuration that defines one of them again (the behavior change entry in
+# docs/releases/v3.0.0.md).
+[
+  ["set $mruby_event_count 1;", 'the duplicate "mruby_event_count" variable'],
+  ["mruby_set_code $mruby_event_last '1';", 'the duplicate "mruby_event_last" variable'],
+].each do |directive, message|
+  t.assert('ngx_mruby - event filter', "nginx -t refuses #{directive}") do
+    out = nginx_t("http {\n    server {\n        location / {\n            #{directive}\n        }\n    }\n}")
+    t.assert_include out, message
+    t.assert_include out, 'test failed'
+  end
+end
+t.assert('ngx_mruby - event filter', 'nginx -t refuses map and mruby_variable of a variable of the filter') do
+  out = nginx_t("http {\n    map $uri $mruby_event_first_time { default 1; }\n    server {}\n}")
+  t.assert_include out, 'the duplicate "mruby_event_first_time" variable'
+  out = nginx_t("http {\n    mruby_variable $mruby_event_oversize;\n    server {}\n}")
+  t.assert_include out, 'mruby_variable cannot declare "$mruby_event_oversize": another module defines it with a value of its own'
+end
+
 t.assert('ngx_mruby - event filter', 'nginx -t accepts the parameters in any order, and cache') do
   script = File.join(ENV['NGINX_INSTALL_DIR'], 'html', 'event_filter_usage.rb')
   out = nginx_t("http {\n    mruby_output_event_filter_code 'x' max_size=2m events=a,b;\n" \
