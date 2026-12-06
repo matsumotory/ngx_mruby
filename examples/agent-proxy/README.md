@@ -172,10 +172,13 @@ $ curl -K trial.conf localhost:8080/v1/messages -d '{"model": "mock-claude-small
 ## Fall back when a provider is overloaded
 
 Start provider A again with `--status 529`, so that it answers every request
-with 529 (overloaded):
+with 529 (overloaded). `--no-deps` keeps nginx and provider B running:
+provider A shares the network of the nginx container, and without the
+option some versions of Compose create the nginx container again, which
+leaves provider B in the network of the old one.
 
 ```console
-$ PROVIDER_A_OPTIONS='--status 529' docker compose up -d --wait provider-a
+$ PROVIDER_A_OPTIONS='--status 529' docker compose up -d --wait --no-deps provider-a
 ```
 
 `proxy_intercept_errors on` and `error_page 529 = @fallback` send the request
@@ -195,7 +198,7 @@ $ docker compose logs --no-log-prefix nginx | grep '"req-4"'
 Start provider A again without the option:
 
 ```console
-$ docker compose up -d --wait provider-a
+$ docker compose up -d --wait --no-deps provider-a
 ```
 
 ## What the example leaves out
