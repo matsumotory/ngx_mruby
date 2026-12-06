@@ -104,6 +104,12 @@ t.assert('ngx_mruby - event filter', 'Nginx::Filter::Event#json') do
                  '!Nginx::JSONError:the event data is not valid JSON: an unexpected character at byte 0;',
                  cases['json_errors']
 end
+t.assert('ngx_mruby - event filter', 'the request pool does not grow with the listed events of a long stream') do
+  # the body, $mruby_event_count, the runs, the sum of the usage read by
+  # #json, the bytes of the large events, and the blocks and large
+  # allocations of the pool after the 100th run equal to those at the last
+  t.assert_equal 'true|2011|2011|true|700000|same', cases['pool']
+end
 t.assert('ngx_mruby - event filter', 'a filter of the server level runs in a location and in the named location of a fallback') do
   t.assert_equal '2|server:message;', cases['inherit']
   t.assert_equal '200|true|2|server:message;', cases['fallback']

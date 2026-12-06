@@ -18,6 +18,7 @@
 #ifdef NGX_MRUBY_DEBUG_STATS
 
 #include "../common/ngx_mruby_fiber.h"
+#include "ngx_http_mruby_core.h"
 
 #include <mruby/array.h>
 #include <mruby/hash.h>
@@ -115,6 +116,33 @@ static mrb_value ngx_mrb_debug_gc(mrb_state *mrb, mrb_value self)
   return mrb_nil_value();
 }
 
+/*
+// The memory of the request that the code runs for: the blocks of its pool
+// (the first one included) and its large allocations that are not freed. A
+// test compares two calls of the same request to tell whether the pool grew.
+*/
+static mrb_value ngx_mrb_debug_request_pool(mrb_state *mrb, mrb_value self)
+{
+  ngx_http_request_t *r = ngx_http_mrb_request(mrb, NGX_MRB_EXEC_HTTP_REQUEST, "Nginx::Debug.request_pool");
+  ngx_pool_t *p;
+  ngx_pool_large_t *l;
+  mrb_int blocks = 0, large = 0;
+  mrb_value stats;
+
+  for (p = r->pool; p != NULL; p = p->d.next) {
+    blocks++;
+  }
+  for (l = r->pool->large; l != NULL; l = l->next) {
+    if (l->alloc != NULL) {
+      large++;
+    }
+  }
+  stats = mrb_hash_new_capa(mrb, 2);
+  ngx_mrb_debug_stats_set(mrb, stats, "blocks", blocks);
+  ngx_mrb_debug_stats_set(mrb, stats, "large", large);
+  return stats;
+}
+
 void ngx_mrb_debug_class_init(mrb_state *mrb, struct RClass *class)
 {
   struct RClass *class_debug;
@@ -122,6 +150,7 @@ void ngx_mrb_debug_class_init(mrb_state *mrb, struct RClass *class)
   class_debug = mrb_define_class_under(mrb, class, "Debug", mrb->object_class);
   mrb_define_class_method(mrb, class_debug, "stats", ngx_mrb_debug_stats, MRB_ARGS_NONE());
   mrb_define_class_method(mrb, class_debug, "gc", ngx_mrb_debug_gc, MRB_ARGS_NONE());
+  mrb_define_class_method(mrb, class_debug, "request_pool", ngx_mrb_debug_request_pool, MRB_ARGS_NONE());
 }
 
 #endif /* NGX_MRUBY_DEBUG_STATS */

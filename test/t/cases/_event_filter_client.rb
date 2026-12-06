@@ -478,6 +478,19 @@ def run_cases
              headers: { 'X-Json-Path' => JSON.generate([['a']]) })
   out('json_errors', seen)
 
+  # A long stream: 2000 listed "tick" events read with #json and 10 "big"
+  # events of 70,000 bytes each, then "end"; the request pool does not grow
+  # after the 100th listed event.
+  pieces = Array.new(20) do |i|
+    Array.new(100) { |j| "event: tick\ndata: {\"usage\":{\"output_tokens\":#{i * 100 + j}}}\n\n" }.join +
+      (i >= 10 ? "event: big\ndata: #{'b' * 70_000}\n\n" : '')
+  end
+  pieces << "event: end\ndata: end\n\n"
+  _, _, body, _, (count, _, _, _, seen) = exchange('/pool', pieces)
+  n, sum, big, at100, at_end = seen.split('|')
+  out('pool', "#{body == pieces.join}|#{count}|#{n}|#{sum == (0...2000).sum.to_s}|#{big}|" \
+              "#{at100 == at_end ? 'same' : "#{at100} -> #{at_end}"}")
+
   # The server level, a fallback in a named location, and a location with a
   # filter of its own.
   stream = "data: 1\n\nevent: update\ndata: 2\n\n"
