@@ -1309,7 +1309,13 @@
   all 86. It compares its head with
   `v3.0.0-alpha.5` and with `v2.7.19` under callgrind (the tables are in
   its body), and its comment holds the draft of the release body in
-  English and in Japanese.
+  English and in Japanese. The comparison with `v3.0.0-alpha.5` has no
+  `WARN` or `FAIL`; the one with `v2.7.19`, which the home page shows
+  after the tag, has `FAIL` in `sleep` (+6.25%) and `stream_sleep`
+  (+5.56%) on the judged number, where mruby 3.3.0 of the base misses the
+  constant cache and the subtraction makes the base smaller, as #909 had
+  with 2.7.17 (`WARN` and `FAIL`). The pull request stays a draft until
+  the owner has answered on it about these two rows.
 - [#934](https://github.com/matsumotory/ngx_mruby/pull/934) (`next`): explains each capability that only v3 has on
   its own, as the owner decided on 2026-12-06 (see "Decisions"). The home
   page gets a section on the shared dictionary below the hero
