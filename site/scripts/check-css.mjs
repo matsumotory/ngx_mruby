@@ -8,6 +8,8 @@
 // - no text-wrap: pretty or balance (4.4);
 // - word-break: keep-all or auto-phrase only for the h2 of Japanese pages
 //   and the labels of diagrams (4.4);
+// - no word-break: break-all, which breaks a name between any two letters
+//   (CSS Text 3, 5.1): a Latin name inside Japanese text is a word (4.4);
 // - transitions only of color, background color, border color, opacity
 //   and transform, for 200 ms or less, no transition-property: all, and no
 //   animation of top, left, width or height (4.8);
@@ -128,6 +130,7 @@ function main() {
         const ok = sel.split(',').every((s) => /\[lang=["']?ja["']?\][^,]*\bh2\b/.test(s) || /\.diagram-(label|note)\b/.test(s));
         if (!ok) report(`${d.value} outside the h2 of Japanese pages and diagram labels (4.4)`);
       }
+      if (d.prop === 'word-break' && /break-all/.test(d.value)) report('word-break: break-all, which breaks a name inside a word (4.4)');
       if (d.prop === 'transition' || d.prop === 'transition-property') {
         for (const item of d.value.split(',')) {
           const words = item.trim().split(/\s+/);

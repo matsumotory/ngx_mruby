@@ -13,7 +13,16 @@
 // - at 402 px, the right edge of Japanese text blocks of two or more lines:
 //   the longest line ends less than 2 em from the block's right edge; an h2
 //   takes at most two lines and its longest line ends less than 6 em from
-//   the edge (4.9);
+//   the edge (4.9). A line other than the last that ends 2 em or more from
+//   the edge passes when the next line starts with a Latin name (a letter,
+//   a digit or one of _ $ @ : / . # ~ -): a name is a word and does not
+//   break inside (JLREQ 3.2.6), so the gap is its width. The blocks that
+//   pass this way are counted and printed. Gaps that kana, kanji, keep-all,
+//   <wbr> or nowrap leave still fail;
+// - at 402 px, the lines that start with a closing bracket or a dividing
+//   or closing punctuation mark of Japanese (JLREQ 3.1.7), which a long
+//   name before them can push to the start of a line, are counted and
+//   printed, not failed;
 // - in both patterns, no heading (h1 to h4) whose last line holds one or
 //   two characters (the owner's rule for titles; the owner decided on
 //   2026-11-27 that it no longer applies to paragraphs, list items,
@@ -74,7 +83,7 @@ function args() {
 // Runs in the page: returns a list of failures and counts.
 function inspect(cfg) {
   const fails = [];
-  const counts = { blocks: 0, lines: 0, labels: 0, maxChars: 0 };
+  const counts = { blocks: 0, lines: 0, labels: 0, maxChars: 0, nameGaps: 0, lineStarts: 0 };
   const name = (el) => {
     let s = el.tagName.toLowerCase();
     if (el.id) s += `#${el.id}`;
@@ -114,6 +123,22 @@ function inspect(cfg) {
     }
     return [...out.values()];
   };
+  // The gap at the right edge: the longest line ends less than limit em
+  // from the edge, or every line that ends that far, other than the last,
+  // is followed by a line that starts with a Latin name (4.9, "Right edge")
+  const NAME_START = /^[A-Za-z0-9_$@:\/.#~-]/;
+  const LINE_START = /^[、。，．）」』】〕〉》］｝・：；！？]/;
+  const edge = (el, ls, right, limit, fsz) => {
+    for (const l of ls.slice(1)) if (LINE_START.test(l.text.trimStart())) counts.lineStarts++;
+    const gap = right - Math.max(...ls.map((l) => l.right));
+    if (gap < limit * fsz) return null;
+    const wide = ls.slice(0, -1).map((l, i) => [right - l.right, ls[i + 1]]).filter(([g]) => g >= limit * fsz);
+    if (wide.length && wide.every(([, next]) => NAME_START.test(next.text.trimStart()))) {
+      counts.nameGaps++;
+      return null;
+    }
+    return gap;
+  };
   // A page that shows an English page under /ja/: only its Japanese notice
   if (cfg.noticeOnly) {
     const notice = document.querySelector('[data-notice]');
@@ -123,8 +148,8 @@ function inspect(cfg) {
     if (cfg.phone && ls.length >= 2) {
       const box = notice.getBoundingClientRect();
       const fsz = parseFloat(getComputedStyle(notice).fontSize);
-      const gap = box.right - parseFloat(getComputedStyle(notice).paddingRight) - Math.max(...ls.map((l) => l.right));
-      if (gap >= 2 * fsz) fail(notice, `the longest line ends ${gap.toFixed(1)} px from the right edge, 2 em (${2 * fsz} px) or more`);
+      const gap = edge(notice, ls, box.right - parseFloat(getComputedStyle(notice).paddingRight), 2, fsz);
+      if (gap !== null) fail(notice, `the longest line ends ${gap.toFixed(1)} px from the right edge, 2 em (${2 * fsz} px) or more`);
     }
     return { fails, counts };
   }
@@ -164,11 +189,14 @@ function inspect(cfg) {
       const box = el.getBoundingClientRect();
       const pad = parseFloat(getComputedStyle(el).paddingRight);
       const fsz = parseFloat(getComputedStyle(el).fontSize);
-      const gap = box.right - pad - Math.max(...ls.map((l) => l.right));
       if (el.tagName === 'H2') {
+        const gap = box.right - pad - Math.max(...ls.map((l) => l.right));
         if (ls.length > 2) fail(el, `a Japanese h2 of ${ls.length} lines at ${cfg.width} px, over 2`);
         if (gap >= 6 * fsz) fail(el, `the longest line of a Japanese h2 ends ${gap.toFixed(1)} px from the right edge, 6 em or more`);
-      } else if (gap >= 2 * fsz) fail(el, `the longest line ends ${gap.toFixed(1)} px from the right edge, 2 em (${2 * fsz} px) or more`);
+      } else {
+        const gap = edge(el, ls, box.right - pad, 2, fsz);
+        if (gap !== null) fail(el, `the longest line ends ${gap.toFixed(1)} px from the right edge, 2 em (${2 * fsz} px) or more`);
+      }
     }
   }
   // Last lines of one or two characters, of headings only
@@ -226,6 +254,8 @@ async function main() {
   let blocks = 0;
   let labels = 0;
   let maxChars = 0;
+  let nameGaps = 0;
+  let lineStarts = 0;
   for (const engineName of opt.engines) {
     const browser = await { chromium, webkit }[engineName].launch();
     for (const size of patternsFor(engineName)) {
@@ -245,6 +275,8 @@ async function main() {
         for (const f of result.fails) (NOTES_ONLY.includes(page) ? notes : failures).push(`${page} ${engineName} ${size.width}x${size.height}: ${NOTES_ONLY.includes(page) ? f.replace(/ lines: .*$/, '') : f}`);
         blocks += result.counts.blocks;
         labels += result.counts.labels;
+        nameGaps += result.counts.nameGaps;
+        lineStarts += result.counts.lineStarts;
         maxChars = Math.max(maxChars, result.counts.maxChars);
         loads++;
         await tab.close();
@@ -259,7 +291,7 @@ async function main() {
   for (const n of distinctNotes) console.log(`note: ${n}`);
   if (distinctNotes.length) console.log(`check-japanese-lines: ${distinctNotes.length} note(s) on the pages of NOTES_ONLY`);
   for (const f of failures) console.log(f);
-  const summary = `${loads} page loads of ${pages.length} Japanese pages in ${opt.engines.join(' and ')}${opt.noto ? ' (Noto Sans JP)' : ''} at ${opt.engines.flatMap(patternsFor).map((s) => s.width).join(' and ')} px; ${blocks} blocks of two or more lines measured at ${PHONE.width} px, ${labels} diagram labels, at most ${maxChars} Japanese characters on a line of body text at 1440 px`;
+  const summary = `${loads} page loads of ${pages.length} Japanese pages in ${opt.engines.join(' and ')}${opt.noto ? ' (Noto Sans JP)' : ''} at ${opt.engines.flatMap(patternsFor).map((s) => s.width).join(' and ')} px; ${blocks} blocks of two or more lines measured at ${PHONE.width} px (${nameGaps} of them with a gap before a Latin name at the start of the next line, ${lineStarts} lines that start with closing punctuation), ${labels} diagram labels, at most ${maxChars} Japanese characters on a line of body text at 1440 px`;
   if (failures.length) {
     console.log(`check-japanese-lines: ${failures.length} failure(s); ${summary}`);
     // exitCode, not process.exit(): stdout to a pipe (CI) is written
