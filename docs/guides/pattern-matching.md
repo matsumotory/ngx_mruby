@@ -1,7 +1,8 @@
 # Match a request with Ruby patterns
 
-Since 3.0.0, ngx_mruby bundles mruby 4.1.0, where 2.x bundles mruby 3.3.0.
-Scripts can use the syntax that mruby added since then, among them pattern
+New in 3.0.0; you can try it in 3.0.0-alpha.5. ngx_mruby 3.0.0 bundles
+mruby 4.1.0, where 2.x bundles mruby 3.3.0. Scripts can use the syntax that
+mruby added after 3.3.0, among them pattern
 matching (`case` with `in`) and `it` for the parameter of a block, and the
 methods that mruby 3.4 to 4.1 added. On 2.x, a script that dispatches on the
 method and the parts of a path compares them one by one with `if` and

@@ -1,6 +1,6 @@
 # Give up an upstream that does not start its response
 
-Since 3.0.0. nginx has one timeout for an upstream that sends nothing,
+New in 3.0.0; you can try it in 3.0.0-alpha.5. nginx has one timeout for an upstream that sends nothing,
 `proxy_read_timeout`, and it counts between two reads, for the header of
 the response and for each pause of its body alike. A location that relays
 the streamed responses of a model API needs it longer than the longest

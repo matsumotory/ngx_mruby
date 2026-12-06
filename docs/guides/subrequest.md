@@ -1,6 +1,6 @@
 # Answer from the response of a subrequest
 
-Since 3.0.0. A handler sometimes needs the answer of another location, such
+New in 3.0.0; you can try it in 3.0.0-alpha.5. A handler sometimes needs the answer of another location, such
 as a stock service or a policy check, before it writes its own response.
 On 2.x, `Nginx::Async::HTTP.sub_request` returned `nil`, the response was
 only in `Nginx::Async::HTTP.last_response`, and the use in a content

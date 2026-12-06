@@ -55,8 +55,9 @@ The case sends the request twice. The first answers 200 with the body
 
 ## Count a daily limit across workers
 
-Since 3.0.0. Each worker of nginx has its own mruby state, so a counter in a
-Ruby global variable counts the requests of one worker only, and a limit
+New in 3.0.0; you can try it in the pre-releases since 3.0.0-alpha.4.
+Each worker of nginx has its own mruby state, so a counter in a Ruby global
+variable counts the requests of one worker only, and a limit
 written with it lets through as many requests as there are workers times the
 limit. On 2.x a script has no counter that all workers share. A shared
 dictionary, declared with
@@ -84,7 +85,7 @@ The case sends the request of `demo-free`, whose limit is 2, three times.
 The first two answer 200 with the body `accepted`; the third gets the
 response above.
 
-What to keep in mind:
+### What to keep in mind
 
 - Count with `incr`, not with `get` and `set`. `incr` reads, adds and
   writes under the lock of the zone in one call. With `get` and then `set`,

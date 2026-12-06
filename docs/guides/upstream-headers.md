@@ -1,7 +1,7 @@
 # Set the request headers that an upstream gets
 
-Since 3.0.0, a request header that a script sets with
-`Nginx::Headers_in#[]=` is treated by nginx's proxy module as a header of
+This changes in 3.0.0, and you can try it in 3.0.0-alpha.5: a request
+header that a script sets with `Nginx::Headers_in#[]=` is treated by nginx's proxy module as a header of
 the client. On 2.x it was not, and two things went wrong:
 
 - A header that the location also set with `proxy_set_header` reached the
@@ -21,7 +21,10 @@ such a header in Ruby, assign a variable and name it in `proxy_set_header`.
 The rewrite handler derives the tenant from the API key. It sets
 `X-Tenant`, which no `proxy_set_header` of the location sets, and assigns
 the Host of the tenant to `$backend_host`, which `proxy_set_header Host`
-names. The upstream answers with the two headers that it received.
+names. It also sets `X-Gateway`, which `proxy_set_header` sets as well, to
+show the change of 3.0. The upstream answers with the three headers that it
+received; a `$http_` variable joins the values of several lines of one name
+with commas.
 
 ```sample
 label: development
@@ -33,7 +36,9 @@ response: test/html/guide_upstream_headers.response
 ```
 
 The client sent `X-Tenant: someone-else`; the script replaced it, and the
-upstream received only the value of the script.
+upstream received only the value of the script. The upstream received one
+`X-Gateway` line, the one of `proxy_set_header`. On 2.x, it received the
+line of the script as well, and the response would show two values.
 
 ## What to keep in mind
 

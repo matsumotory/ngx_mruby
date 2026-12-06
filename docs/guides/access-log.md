@@ -1,12 +1,12 @@
 # Write what Ruby decided into the access log
 
-Since 3.0.0. A handler often decides something about a request that the
+New in 3.0.0; you can try it in 3.0.0-alpha.5. A handler often decides something about a request that the
 access log should show: the tenant of an API key, its plan, or the model
 that the request was routed to. On 2.x, nginx ran the mruby log handlers
 after `access_log` had written its line, so a variable that a log handler
 assigned never reached the line. A value from an earlier handler had to be
-turned into a String and assigned to a variable that a `set` declared in
-each location.
+turned into a String and assigned to a variable that a `set` of the
+`server` or the `location` declared.
 
 On 3.0, three parts work together:
 
@@ -18,7 +18,7 @@ On 3.0, three parts work together:
   ([the release notes](../releases/v3.0.0.md#access_log-writes-the-variables-that-mruby-log-handlers-set-and-the-status-that-was-sent-770)).
 - [`mruby_variable`](../directives/README.md#mruby_variable) declares the
   variables of the log line in the `http` block, with a default, without a
-  `set` in each location.
+  `set` in the `server` or the `location`.
 
 ## The sample
 
