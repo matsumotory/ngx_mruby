@@ -24,4 +24,15 @@ struct ngx_http_mrb_json_index_s;
 
 void ngx_mrb_json_class_init(mrb_state *mrb, struct RClass *class);
 
+/*
+ * Nginx::Filter::Event#json(*path), with the arguments of the method call
+ * that runs: the value at the path of the JSON text of len bytes at data, the
+ * data of an event (src/http/ngx_http_mruby_event.c). *slot keeps the result
+ * of the check of the whole text between the calls of one event: it is
+ * allocated from the pool of r when it is NULL, and the text is checked again
+ * when fresh is set (the first call for an event). Raises as body_json does.
+ */
+mrb_value ngx_mrb_json_event_value(mrb_state *mrb, ngx_http_request_t *r, u_char *data, size_t len,
+                                   struct ngx_http_mrb_json_index_s **slot, ngx_flag_t fresh);
+
 #endif // NGX_HTTP_MRUBY_JSON_H
