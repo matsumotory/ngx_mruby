@@ -1,6 +1,6 @@
 # Reference agent proxy
 
-One local endpoint for Claude Code and Codex, in front of two providers:
+One local endpoint for agent clients, in front of two providers:
 nginx with ngx_mruby checks the client's key, the model and the key's budget,
 sends the request to the provider of the model with the provider's own
 credential, relays the stream as it arrives, reads the token usage from the
@@ -19,7 +19,9 @@ budgets and the prices in `tables.rb` are public demonstration values. Do
 not expose this configuration as a service that others can reach. The
 [agent proxy guide](../../docs/guides/agent-proxy.md) describes how to point
 Claude Code and Codex at a proxy like this one, and how to trace requests
-with OpenTelemetry.
+with OpenTelemetry. Its settings for the two clients follow the
+documentation of each client; neither client has been run against this
+proxy yet.
 
 ## Before you start
 
