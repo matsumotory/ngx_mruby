@@ -3054,36 +3054,41 @@ The default set has the four scenarios of 50 deltas. Name the `_1000`
 ones in `PERF_SCENARIOS`, with a smaller `PERF_N` (with 4000, a scenario
 took about 33 seconds per build).
 
-First measurement, 2026-12-06: the head of the PR that added the filter
-([#931](https://github.com/matsumotory/ngx_mruby/pull/931)), nginx 1.31.8,
-Ubuntu 22.04 (gcc 11, valgrind 3.18.1), container on aarch64;
-`PERF_N=20000` for 50 deltas and `PERF_N=4000` for 1000. Ir per request
-without the GC, and the calls of `ngx_mrb_start_fiber` per request:
+Measurement of 2026-12-06: the PR that added the filter
+([#931](https://github.com/matsumotory/ngx_mruby/pull/931)) after its
+review, nginx 1.31.8, Ubuntu 22.04 (gcc 11, valgrind 3.18.1), container on
+aarch64; `PERF_N=20000` for 50 deltas and `PERF_N=4000` for 1000. Ir per
+request without the GC, and the calls of `ngx_mrb_start_fiber` per
+request:
 
 | Stream | `event_plain_*` | `event_scan_*` | `event_filter_*` | `ruby_calls` of `event_filter_*` |
 |---|---|---|---|---|
-| 50 deltas, 6,667 bytes, 55 events | 53414 | 106445 | 150690 | 2.00 |
-| 1000 deltas, 121,619 bytes, 1005 events | 430593 | 1356999 | 1408398 | 2.00 |
-| Responses, 50 deltas, 13,677 bytes, 58 events | - | - | 224574 (`responses_event_filter_50`) | 2.00 |
+| 50 deltas, 6,667 bytes, 55 events | 53383 | 106551 | 146240 | 3.00 |
+| 1000 deltas, 121,619 bytes, 1005 events | 430598 | 1358112 | 1404400 | 3.00 |
+| Responses, 50 deltas, 13,677 bytes, 58 events | - | - | 202284 (`responses_event_filter_50`) | 3.00 |
 
-- The scan, `event_scan_*` minus `event_plain_*`: 53,031 Ir for 6,667
-  bytes, 7.95 Ir per byte (964 per event), and 926,406 Ir for 121,619
-  bytes, 7.62 Ir per byte (922 per event). The scan reads the field names
-  and the event name byte by byte, and the value of a `data` line 8 bytes at
-  a time for CR and LF. The events of the mock are short (about 121 bytes,
-  of which 26 are `event: content_block_delta`), so the work per line
-  weighs more than the 8-byte search: in the 50-delta profile, the scan
-  function made 37,326 Ir per request and the functions at the start and end
-  of each field about 7,800.
-- The Ruby share, `event_filter_*` minus `event_scan_*`: 44,245 Ir at 50
-  deltas and 51,399 at 1000 (3.7 and 4.3 times the 11,856 Ir of `hello`
-  that the plan uses as H). It holds two runs of Ruby (about 2,700 Ir each without the GC,
-  "One more Ruby call" above), the copy of the two events' data, and the
-  handler: `Nginx::Filter::Event.new`, `#json` (about 15,000 Ir in the JSON
-  reader, of which 9,200 read strings), and two variables set through
+- The scan, `event_scan_*` minus `event_plain_*`: 53,168 Ir for 6,667
+  bytes, 7.97 Ir per byte (967 per event), and 927,514 Ir for 121,619
+  bytes, 7.63 Ir per byte (923 per event). On the x86-64 runner of the
+  `perf` job of CI it was 8.78 Ir per byte at 50 deltas. The scan reads
+  the field names and the event name byte by byte, and the value of a
+  `data` line 8 bytes at a time for CR and LF. The events of the mock are
+  short (about 121 bytes, of which 26 are `event: content_block_delta`),
+  so the work per line weighs more than the 8-byte search: in the 50-delta
+  profile, the scan function made 37,326 Ir per request and the functions
+  at the start and end of each field about 7,800.
+- The Ruby share, `event_filter_*` minus `event_scan_*`: 39,689 Ir at 50
+  deltas and 46,288 at 1000 (3.3 and 3.9 times the 11,856 Ir of `hello`
+  that the plan uses as H). It holds two runs of Ruby (about 2,700 Ir each
+  without the GC, "One more Ruby call" above), the copy of the two events'
+  data, and the handler: `Nginx::Filter::Event.new`, `#json`, which reads
+  only the member that its path starts with, and two variables set through
   `Nginx::Var`.
-- `ruby_calls` is 2.00 per request at both lengths: Ruby runs for the
-  listed events only.
+- Ruby runs twice per request at both lengths, for the listed events only.
+  `ruby_calls` shows 3.00 on aarch64: callgrind records a second entry of
+  `ngx_mrb_start_fiber` (`ngx_mrb_start_fiber'2`, about 1,040 Ir) once per
+  request, entered from the `memset` that clears the reused fiber record,
+  while `ngx_mrb_fiber_init` and `mrb_fiber_new` are called twice.
 
 ### Thresholds and calibration
 

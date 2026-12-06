@@ -179,42 +179,57 @@ PR, without changing them.
 
 ## 8. Measurement
 
-Measured on 2026-12-06 with `sh test/perf/compare.sh` (base `next` at
-`947ffb5f9`, nginx 1.31.8, Ubuntu 22.04, gcc 11, valgrind 3.18.1, aarch64
-container) and with the head alone for the 1000-delta scenarios. The
-scenarios and the full table are in "SSE event filter scenarios in the
-comparison" of [docs/test/README.md](../../test/README.md). Ir per request
-without the GC:
+Measured on 2026-12-06 with `sh test/perf/compare.sh`, nginx 1.31.8,
+Ubuntu 22.04, gcc 11, valgrind 3.18.1, in a container on aarch64. The head
+is the filter with the changes of the review (one fiber record and one
+result slot for the runs of a response, data buffers outside the request
+pool, and `#json` reading only the member that the path starts with); the
+base is the filter before them (`b8425044d`), so the existing scenarios
+compare the same code and the `event_*` rows show what the changes saved.
+The 1000-delta scenarios ran on the head alone. The scenarios and the
+table are in "SSE event filter scenarios in the comparison" of
+[docs/test/README.md](../../test/README.md). Ir per request without the
+GC:
 
-- The C-side scan (`event_scan_*` minus `event_plain_*`): 7.95 Ir per byte
-  on the 50-delta stream (6,667 bytes, 55 events) and 7.62 on the
-  1000-delta stream (121,619 bytes, 1005 events), about 920 to 960 per
-  event. The method is the one of section 3: field names and the event name
-  byte by byte, the value of a line 8 bytes at a time for CR and LF. The
-  mock's events are short (about 121 bytes), so the work per line
-  dominates; a stream of longer `data` lines costs less per byte. This is
-  the prototype measurement from which the plan's section 8 sets the target
-  per byte: at most 8 Ir per byte for streams of this shape, guarded from
-  now on by the relative gate of the lane.
+- The C-side scan (`event_scan_*` minus `event_plain_*`): 7.97 Ir per byte
+  on the 50-delta stream (6,667 bytes, 55 events) and 7.63 on the
+  1000-delta stream (121,619 bytes, 1005 events), about 920 to 970 per
+  event; on the x86-64 runner of the CI `perf` job, 8.78 at 50 deltas. The
+  method is the one of section 3: field names and the event name byte by
+  byte, the value of a line 8 bytes at a time for CR and LF. The mock's
+  events are short (about 121 bytes), so the work per line dominates; a
+  stream of longer `data` lines costs less per byte. The plan's section 8
+  sets the target from these numbers, for the runner of the `perf` job.
 - The Ruby share (`event_filter_*` minus `event_scan_*`, two listed
-  events): 44,245 Ir at 50 deltas and 51,399 at 1000, 3.7 H and 4.3 H with
-  the plan's H of 11,856 Ir. This misses the plan's target of 1 H. Two runs
-  of Ruby cost about 5,400 of it; the JSON reader about 15,000 (9,200 of
-  them reading strings) for the `#json` calls of the handler; the rest is
-  the handler's Ruby (`Nginx::Filter::Event.new`, the `case`, the two
-  variables set through `Nginx::Var`) and the copy of the data. The
-  difference between the two lengths (7,154 Ir) is 0.5% of
-  `event_scan_1000`, from which it is subtracted; one run of each does not
-  tell whether it is variation between runs or a cost that grows with the
-  stream. It does not come from more calls of Ruby.
-- `ruby_calls` (the calls of `ngx_mrb_start_fiber`) is 2.00 per request at
-  50 and at 1000 deltas, which meets the plan's condition that the number
-  of Ruby calls does not depend on the length of the stream.
-- The existing scenarios stay `ok` against the base; the largest change is
-  `dict_incr`, +0.98% without the GC and constant lookups (12,122 to
-  12,240), and `proxy_stream_plain_50` moved by -0.16%. A location without
-  the filter pays nothing per byte: the header filter returns at once when
-  the location has no event filter.
+  events): 39,689 Ir at 50 deltas and 46,288 at 1000, 3.3 H and 3.9 H with
+  the plan's H of 11,856 Ir; before the changes of the review it was
+  44,642 and 51,399. `responses_event_filter_50`, whose terminal event
+  carries 1,184 bytes of data, went from 224,583 to 202,284 Ir (-9.9%),
+  because `#json` no longer reads the whole data to check it. The share
+  still misses the plan's target of 1 H. What remains is the two runs of
+  Ruby (about 2,700 Ir each), the handler's Ruby
+  (`Nginx::Filter::Event.new`, the `case`, the Hash that `#json` returns
+  for `usage`, and the two variables set through `Nginx::Var`), and the
+  JSON reader, most of whose cost is the read of each string (about 135 Ir
+  per string). Reaching 1 H with two listed events needs the C-side
+  measures of the plan's row: the filter counts the named fields of the
+  listed events in C and gives them to `access_log` as variables, so a
+  location that only logs the usage runs no Ruby. A cheaper string read in
+  the JSON reader lowers the rest, but does not reach 1 H alone.
+- `ruby_calls` (the calls of `ngx_mrb_start_fiber`) was 2.00 per request at
+  50 and at 1000 deltas before the changes of the review, which meets the
+  plan's condition that the number of Ruby calls does not depend on the
+  length of the stream. With the reused fiber record, callgrind on aarch64
+  records 3.00 at both lengths: an entry `ngx_mrb_start_fiber'2` of about
+  1,040 Ir once per request, entered from the `memset` of the record,
+  while `ngx_mrb_fiber_init` and `mrb_fiber_new` are still called twice per
+  request. The Ruby runs are two per request.
+- The existing scenarios stay `ok` against the base. The largest change is
+  `peer_hook_stream_50`, +2.39% (52,420 to 53,671), from 1.29 more relay
+  calls per request (`non_buffered_calls`), which the report attributes to
+  when the response arrived; neither `src/` change touches its path. A
+  location without the filter pays nothing per byte: the header filter
+  returns at once when the location has no event filter.
 
 ## 9. Tests
 

@@ -913,8 +913,8 @@ nginx spends to relay one more event (section 4).
       and the count of text-delta characters, and the 398 Ir depend on when
       the bytes arrive (section 4). Measured with the event filter
       ([#931](https://github.com/matsumotory/ngx_mruby/pull/931), section 8
-      of [sse-event-filter.md](archive/sse-event-filter.md)): 7.95 Ir per
-      byte on the 50-delta stream and 7.62 on the 1000-delta stream, with
+      of [sse-event-filter.md](archive/sse-event-filter.md)): 7.97 Ir per
+      byte on the 50-delta stream and 7.63 on the 1000-delta stream, with
       field names read byte by byte and the values of lines searched 8
       bytes at a time for CR and LF, on aarch64 (a Linux container on an
       Apple CPU, gcc 11), and 8.78 Ir per byte on the 50-delta stream on
@@ -929,14 +929,17 @@ nginx spends to relay one more event (section 4).
       characters, which are not built yet, are measured against it when
       they come.
     - The Ruby share of the event filter: at most 1 H with two listed
-      events, at both stream lengths. Measured with #931: 44,245 Ir (3.7 H)
-      at 50 deltas and 51,399 (4.3 H) at 1000, without the GC, which misses
-      the target. About 5,400 Ir are the two runs of Ruby and about 15,000
-      the JSON reader of `Nginx::Filter::Event#json`; the rest is the
-      handler's Ruby and the copy of the data. Lowering it is open work:
-      the JSON reader's string read, and the C-side measures of the
-      section 4 row, which read the usage without Ruby. The number of Ruby
-      calls meets its condition: 2.00 per request at both lengths.
+      events, at both stream lengths. Measured with #931 after its review
+      (aarch64 container): 39,689 Ir (3.3 H) at 50 deltas and 46,288
+      (3.9 H) at 1000, without the GC, which misses the target. It is the
+      two runs of Ruby (about 2,700 Ir each), the handler's Ruby and the
+      JSON reader of `Nginx::Filter::Event#json`, most of whose cost is the
+      read of each string. Reaching the target is open work: the C-side
+      measures of the section 4 row, which count the named fields of the
+      listed events in C and give them to `access_log` without Ruby, and a
+      cheaper string read in the JSON reader, which alone does not reach
+      1 H. The number of Ruby calls meets its condition: two runs per
+      request at both lengths.
     - One dictionary operation: at most 0.1 H.
 
     The reference proxy end to end (2 KB body, 50-event stream) is recorded,
