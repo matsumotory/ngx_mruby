@@ -5,7 +5,7 @@
 3.0では、次の3つを組み合わせます。
 
 - [`Nginx::Request#store`](../../class_and_method/README.md#nginxrequeststore---hash)は、同じリクエストのすべてのハンドラとフィルタから読み書きできるHashです。accessハンドラは、Rubyの値のままlogハンドラに渡せます。
-- logハンドラは`access_log`の前に動き、`access_log`はlogハンドラが代入した変数を書きます([リリースノート](../../releases/v3.0.0.ja.md#mrubyのlogハンドラが代入した変数と送ったステータスをaccess_logが書く770))。
+- logハンドラは`access_log`の前に動き、`access_log`はlogハンドラが代入した変数を書きます。この変更は、[3.0.0のリリースノート](../../releases/v3.0.0.ja.md#access_logがmrubyのlogハンドラが設定した変数と送ったステータスを書く770)にあります。
 - [`mruby_variable`](../../directives/README.md#mruby_variable)は、ログの行に書く変数を、既定値つきで`http`ブロックに宣言します。各locationに`set`を書く必要はありません。
 
 ## サンプル
