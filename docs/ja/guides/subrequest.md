@@ -1,8 +1,8 @@
-# サブリクエストの応答を使う
+# サブリクエストの結果を使う
 
-3.0.0から使えます。在庫サービスへの問い合わせや権限の確認のように、ハンドラが自分のレスポンスを返す前に、別のlocationの応答を必要とすることがあります。2.xでは、`Nginx::Async::HTTP.sub_request`は`nil`を返し、応答は`Nginx::Async::HTTP.last_response`にしかありませんでした。contentハンドラでの使い方はドキュメントに無く、`Nginx::Async.sleep`の後に呼ぶと例外になりました。
+3.0.0で入り、3.0.0-alpha.5で試せます。在庫サービスへの問い合わせや権限の確認のように、ハンドラが自分のレスポンスを返す前に、別のlocationのレスポンスを必要とすることがあります。2.xでは、`Nginx::Async::HTTP.sub_request`は`nil`を返し、レスポンスは`Nginx::Async::HTTP.last_response`にしかありませんでした。contentハンドラでの使い方はドキュメントに無く、`Nginx::Async.sleep`の後に呼ぶと例外になりました。
 
-3.0では、`sub_request`はワーカーをブロックせずにサブリクエストを待ち、ステータス、ヘッダ、ボディを持つ応答を返します。contentハンドラは、その応答から自分のレスポンスを作れます。
+3.0では、`sub_request`はワーカーをブロックせずにサブリクエストを待ち、ステータス、ヘッダ、ボディを持つレスポンスを返します。contentハンドラは、そのレスポンスから自分のレスポンスを作れます。
 
 ## サンプル
 
@@ -17,11 +17,11 @@ request: test/html/guide_subrequest.request
 response: test/html/guide_subrequest.response
 ```
 
-`internal`があるので、クライアントは`/internal/stock`に直接リクエストを送れません。サブリクエストは届きます。
+`/internal/stock`のlocationには`internal`があるので、クライアントはこのlocationにリクエストを直接送れませんが、サブリクエストは届きます。
 
 ## 気を<wbr>つけること
 
 - `sub_request`は、post_read、server rewrite、rewrite、access、contentの各ハンドラで使えます。`mruby_set`のハンドラ、logハンドラ、出力のフィルタではnginxが待てないため、`RuntimeError`になります。
 - locationの上流が応答しなかったときのように、サブリクエストがレスポンスのヘッダの前に終わると、`status`はnginxがサブリクエストを終えたときのステータスになり、ボディは空です。ボディを読む前に`status`を確かめてください。
-- サブリクエストの応答のボディはメモリに置かれます。小さな答えに使い、大きなレスポンスの中継には使わないでください。
+- サブリクエストのレスポンスのボディはメモリに置かれます。小さなレスポンスに使い、大きなレスポンスの中継には使わないでください。
 - ハンドラが待ってから再開する仕組みは、[ブロックせずに待つ](../concepts/async.md)にあります。
