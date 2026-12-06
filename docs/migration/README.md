@@ -241,6 +241,24 @@ repository. Builds with `build.sh` do not change.
   nginx, a request to such a location ended the worker or got no response,
   depending on the memory layout; with 3.0.0 it is answered. On the other
   versions of nginx the response is the same.
+- [The variables `$mruby_event_count`, `$mruby_event_last`, `$mruby_event_first_time` and `$mruby_event_oversize` belong to ngx_mruby](../releases/v3.0.0.md#the-variables-mruby_event_count-mruby_event_last-mruby_event_first_time-and-mruby_event_oversize-belong-to-ngx_mruby-931):
+  look for a configuration that defines one of these names,
+
+  ```sh
+  grep -rnE '\$mruby_event_(count|last|first_time|oversize)' /etc/nginx
+  ```
+
+  with `set`, `map`, `mruby_variable` or the directive of another
+  module, and rename that variable there and in the scripts that read it
+  with `Nginx::Var`. `nginx -t` with the module of 3.0.0 refuses such a
+  definition:
+
+  ```
+  nginx: [emerg] the duplicate "mruby_event_count" variable in /etc/nginx/nginx.conf:42
+  ```
+
+  A configuration that only reads these variables in `log_format` gets
+  the values of the event filter.
 - [The local start example binds to loopback and adds mock model routing](../releases/v3.0.0.md#the-local-start-example-binds-to-loopback-and-adds-mock-model-routing-672):
   nothing to change in a configuration of your own; the entry is about
   the development example in `examples/start/`. Its `compose.yaml`

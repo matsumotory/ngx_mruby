@@ -96,6 +96,19 @@ ngx_mruby 2.xは、mruby 3.3.0を同梱しています。ngx_mruby 3の開発の
   ```
 
   `mruby_set $VARNAME /PATH/TO/SCRIPT.rb [cache];`か`mruby_set_code $VARNAME 'CODE';`より後に引数が続き、そのうち1つ以上が変数を展開するディレクティブがあるかを確かめてください。`mruby_set`では、そうした追加の引数が2つ以上のときが対象です。2.7.19より前の2.xでは、これらのnginxで、そのようなlocationにリクエストが来ると、メモリの配置によって、ワーカープロセスが終わるか、レスポンスが返らないかのどちらかになりました。3.0.0ではレスポンスを返します。これ以外のnginxでは、レスポンスは同じです。
+- [変数`$mruby_event_count`、`$mruby_event_last`、`$mruby_event_first_time`、`$mruby_event_oversize`をngx_mrubyが定義する](../../releases/v3.0.0.ja.md#変数mruby_event_countmruby_event_lastmruby_event_first_timemruby_event_oversizeをngx_mrubyが定義する931)：これらの名前を定義している設定を探してください。
+
+  ```sh
+  grep -rnE '\$mruby_event_(count|last|first_time|oversize)' /etc/nginx
+  ```
+
+  `set`、`map`、`mruby_variable`、ほかのモジュールのディレクティブで定義している変数があれば、設定と、`Nginx::Var`でその変数を読むスクリプトで、名前を変えてください。3.0.0のモジュールでは、そうした定義を`nginx -t`が受け付けません。
+
+  ```
+  nginx: [emerg] the duplicate "mruby_event_count" variable in /etc/nginx/nginx.conf:42
+  ```
+
+  `log_format`でこれらの変数を読むだけの設定は、イベントフィルタの値を受け取ります。
 - [ローカルの導入例をループバックに限定し、mockのモデル振り分けを加える](../../releases/v3.0.0.ja.md#ローカルの導入例をループバックに限定しmockのモデル振り分けを加える672)：自分の設定で変えるものはありません。このエントリーは、開発版の`examples/start/`の導入例についてのものです。その`compose.yaml`は、ホストの全インターフェースではなく、`127.0.0.1`だけでポート8080を公開します(`127.0.0.1:8080:8080`)。この導入例は`/hello`を残し、`/v1/responses`を加えます。`/v1/responses`は、公開されているデモ用のキーを検査し、モデルに応じて、ループバックの2つのmockへ転送します。更新した`examples/start/README.md`の手順をローカルで実行してください。同梱のキーはデモ用です。mockの応答は、LLMによる生成ではなく、プロバイダとの互換性の試験やAPI形式の変換でもありません。この導入例を、公開のサービスにしないでください。
 
 ## スクリプト
