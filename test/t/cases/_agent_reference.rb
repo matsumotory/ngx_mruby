@@ -133,15 +133,29 @@ def run_agent_reference(nginx)
   send.call('other_path', '/v1/complete', team, body)
 
   # the budget of trial is 200 tokens: the first stream uses it up, and
-  # both workers then answer 429. The requests go on until both have
-  # answered, at most 100 of them.
+  # both workers then answer 429. The requests over the budget go in rounds
+  # of 8 at the same time, so that one worker does not take them all, until
+  # both workers have answered, at most 25 rounds.
   body = MockLLM.request_body(256, model: 'mock-claude-small', stream: true)
   send.call('budget', '/v1/messages', trial.merge('x-mock-events' => '200'), body,
             expected: MockLLM.stream_body(body, events: 200))
-  over = []
-  over << send.call("over_budget_#{over.size}", '/v1/messages', trial, body) until over.uniq.size == 2 || over.size == 100
-  out 'over_budget_requests', over.size
-  out 'over_budget_workers', over.uniq.size
+  answered_by = []
+  rounds = 0
+  until answered_by.uniq.size == 2 || rounds == 25
+    keys = Array.new(8) { |i| "over_budget_#{rounds * 8 + i}" }
+    answers = keys.map do |key|
+      Thread.new { reference_request(port, 'POST', '/v1/messages', trial.merge('x-request-id' => key), body) }
+    end.map(&:value)
+    keys.zip(answers).each do |key, (status, seen, answer, worker)|
+      ids << key
+      out key, "#{status}|#{answer}"
+      out "#{key}_headers", seen
+      answered_by << worker
+    end
+    rounds += 1
+  end
+  out 'over_budget_requests', answered_by.size
+  out 'over_budget_workers', answered_by.uniq.size
 
   log = nginx.prefix_path('agent.log')
   lines = wait_until('a line in the access log for each request') do

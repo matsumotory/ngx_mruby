@@ -44,6 +44,8 @@ module AgentProxy
 
     store = r.store
     store[:client] = client['id']
+    v = Nginx::Var.new
+    v.agent_client = client['id']
     model = begin
       r.body_json('model')
     rescue Nginx::JSONError
@@ -64,6 +66,7 @@ module AgentProxy
 
     store[:model] = model
     store[:fallback] = spec['fallback']
+    v.agent_model = model
     route(r, spec['provider'])
     Nginx.return Nginx::DECLINED
   end
@@ -80,7 +83,8 @@ module AgentProxy
 
   # Assigns the variables that proxy_pass and proxy_set_header read: the
   # upstream block, the Host and TLS server name, and the credential of the
-  # provider. proxy_set_header sends no header whose value is empty.
+  # provider. proxy_set_header sends no header whose value is empty. The
+  # provider's name goes to $agent_provider of the log line.
   def route(r, name)
     provider = PROVIDERS[name]
     v = Nginx::Var.new
@@ -88,7 +92,7 @@ module AgentProxy
     v.agent_upstream_host = provider['host']
     v.agent_upstream_api_key = provider['x-api-key'].to_s
     v.agent_upstream_authorization = provider['authorization'].to_s
-    r.store[:provider] = name
+    v.agent_provider = name
   end
 
   # The event filter: keeps the usage of message_start and message_delta
@@ -109,20 +113,18 @@ module AgentProxy
   end
 
   # The log handler, which runs before access_log: charges the usage that
-  # read_usage kept to the counters of the key, and assigns the variables of
-  # the log line.
+  # read_usage kept to the counters of the key, and assigns the tokens and
+  # the price to the variables of the log line. admit and route assigned the
+  # client, the model and the provider before the request went on.
   def charge(r)
     store = r.store
-    v = Nginx::Var.new
-    v.agent_client = store[:client] || '-'
-    v.agent_model = store[:model] || '-'
-    v.agent_provider = store[:provider] || '-'
     return unless store[:model] && (store[:input_tokens] || store[:output_tokens])
 
     spec = MODELS[store[:model]]
     input = store[:input_tokens].to_i
     output = store[:output_tokens].to_i
     micro_usd = input * spec['input_price'] + output * spec['output_price']
+    v = Nginx::Var.new
     v.agent_input_tokens = input.to_s
     v.agent_output_tokens = output.to_s
     v.agent_micro_usd = micro_usd.to_s
@@ -137,7 +139,7 @@ module AgentProxy
     client = client(r)
     return reject(r, 401, 'invalid API key') unless client
 
-    r.store[:client] = client['id']
+    Nginx::Var.new.agent_client = client['id']
     data = client['models'].map do |id|
       spec = MODELS[id]
       { 'type' => 'model', 'id' => id, 'display_name' => spec['display_name'], 'created_at' => spec['created_at'] }
