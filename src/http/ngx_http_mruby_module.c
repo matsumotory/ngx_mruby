@@ -992,8 +992,11 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
   }
 
   // the value of the code; a resumed fiber writes it through
-  // ctx->async_handler_result, so it lives in the request pool
-  mrb_result = ngx_palloc(r->pool, sizeof(mrb_value));
+  // ctx->async_handler_result, so it lives in the request pool. The event
+  // filter, which runs once per listed event and cannot wait, takes the same
+  // one for each run.
+  mrb_result =
+      kind == NGX_HTTP_MRUBY_HANDLER_EVENT_FILTER ? &ctx->event_result : ngx_palloc(r->pool, sizeof(mrb_value));
   if (mrb_result == NULL) {
     ngx_log_error(NGX_LOG_ERR, r->connection->log, 0, "failed to allocate memory for the result %s:%d", __FUNCTION__,
                   __LINE__);

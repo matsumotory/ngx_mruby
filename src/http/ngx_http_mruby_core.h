@@ -136,6 +136,12 @@ typedef struct ngx_http_mruby_ctx_t {
   // header filter found a stream; a module context that replaced this one
   // has none, and the filter finds the state again in the request pool
   struct ngx_http_mruby_event_state_s *event;
+  // the fiber record and the result of the runs of the event filter: a run
+  // cannot wait, so the record ends with the run, and the next run takes it
+  // again instead of a new one from the request pool, which would grow with
+  // the number of events of a stream
+  struct ngx_http_mrb_fiber_s *event_fiber;
+  mrb_value event_result;
 } ngx_http_mruby_ctx_t;
 
 /*

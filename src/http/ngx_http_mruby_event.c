@@ -284,9 +284,31 @@ char *ngx_http_mruby_event_filter_directive(ngx_conf_t *cf, ngx_command_t *cmd, 
 /* The state of a response */
 
 // marks the state in the cleanups of the request pool, where the filter
-// finds it when the module context was replaced
+// finds it when the module context was replaced, and frees the buffers of
+// the data, which are not in the pool
 static void ngx_http_mruby_event_cleanup(void *data)
 {
+  ngx_http_mruby_event_state_t *st = data;
+  ngx_http_mruby_event_t *ev;
+  ngx_http_mruby_event_buf_t *spare;
+  ngx_uint_t i;
+
+  if (st->data != NULL) {
+    ngx_free(st->data);
+    st->data = NULL;
+  }
+  ev = st->pending.elts;
+  for (i = 0; i < st->pending.nelts; i++) {
+    if (ev[i].data != NULL) {
+      ngx_free(ev[i].data);
+    }
+  }
+  st->pending.nelts = 0;
+  spare = st->spare.elts;
+  for (i = 0; i < st->spare.nelts; i++) {
+    ngx_free(spare[i].data);
+  }
+  st->spare.nelts = 0;
 }
 
 static ngx_http_mruby_event_state_t *ngx_http_mruby_event_find(ngx_http_request_t *r)
@@ -370,7 +392,11 @@ static ngx_int_t ngx_http_mruby_event_append(ngx_http_mruby_event_state_t *st, u
       cap = ngx_max(st->data_cap * 2, NGX_HTTP_MRUBY_EVENT_DATA_FIRST);
       cap = ngx_max(cap, need);
       cap = ngx_min(cap, st->conf->max_size + 1);
-      data = ngx_palloc(st->r->pool, cap);
+      // outside the request pool, which keeps a small allocation until the
+      // request ends: a stream of many large events would leave the smaller
+      // steps of each one there. The cleanup of the state frees what is
+      // left when the request ends.
+      data = ngx_alloc(cap, st->r->connection->log);
       if (data == NULL) {
         return NGX_ERROR;
       }
@@ -378,9 +404,7 @@ static ngx_int_t ngx_http_mruby_event_append(ngx_http_mruby_event_state_t *st, u
         ngx_memcpy(data, st->data, st->data_len);
       }
       if (st->data != NULL) {
-        // a large allocation goes back to the system; ngx_pfree declines a
-        // small one, which stays in the pool
-        ngx_pfree(st->r->pool, st->data);
+        ngx_free(st->data);
       }
       st->data = data;
       st->data_cap = cap;
@@ -730,11 +754,12 @@ static void ngx_http_mruby_event_run(ngx_http_request_t *r, ngx_http_mruby_event
       continue;
     }
     if (ev[i].cap > NGX_HTTP_MRUBY_EVENT_DATA_KEEP) {
-      ngx_pfree(r->pool, ev[i].data);
+      ngx_free(ev[i].data);
       continue;
     }
     spare = ngx_array_push(&st->spare);
     if (spare == NULL) {
+      ngx_free(ev[i].data);
       continue;
     }
     spare->data = ev[i].data;
