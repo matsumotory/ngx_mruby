@@ -146,7 +146,8 @@ Claude Code sends the Messages API to the URL in `ANTHROPIC_BASE_URL`.
 `CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY=1`, Claude Code also asks the
 proxy for `GET /v1/models?limit=1000` when it starts and adds the models
 whose id contains `claude` or `anthropic` to `/model`. For the reference
-proxy on this machine, in the `env` block of `settings.json`:
+proxy on this machine, the variables go in the `env` block of
+`settings.json`, beside the model:
 
 ```json
 {
@@ -154,11 +155,15 @@ proxy on this machine, in the `env` block of `settings.json`:
     "ANTHROPIC_BASE_URL": "http://localhost:8080",
     "ANTHROPIC_AUTH_TOKEN": "local-key-team",
     "CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY": "1"
-  }
+  },
+  "model": "mock-claude-large"
 }
 ```
 
-`/status` in Claude Code shows the base URL that it uses. What Claude Code
+`model` is the model that a session starts with. Without it, Claude Code
+starts with its default Claude model, which no key of the reference proxy
+may use, and the first prompt gets 403; `/model` lists the models of the
+proxy as well. `/status` in Claude Code shows the base URL that it uses. What Claude Code
 expects of a proxy, from its documentation of 2026-12-06:
 
 - Inference posts to `/v1/messages?beta=true`. The location

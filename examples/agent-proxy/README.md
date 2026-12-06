@@ -234,6 +234,15 @@ provider keys out of the files of the repository:
 3. In `tables.rb`, give each provider `https://` in `upstream`, its host
    name in `host`, and its credential, read for example from a file that
    only nginx may read.
+4. In `tables.rb`, name as the `fallback` of a model only a provider that
+   takes the same API and the same model. Mock B answers both APIs, so the
+   example sends the Claude models to it; with provider A at
+   `api.anthropic.com` and provider B at `api.openai.com`, a 529 of A would
+   send the Messages API request, prompt included, to the OpenAI API. Add a
+   second endpoint of the Messages API as a provider of its own, with the
+   credential header that it reads, and name it as the fallback of the
+   Claude models, or remove their `fallback`, so that the client gets the
+   529.
 
 The tests of this repository run `proxy.rb`, `tables.rb` and the `http {}`
 block of `nginx.conf` with the first two lines of step 2, in front of a TLS
