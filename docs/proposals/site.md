@@ -636,7 +636,7 @@ each kept apart from what is planned:
   release); the second keeps the stable documentation and the release badge
   of the newest stable tag. A reader sees in one place which release to try
   and which to run in production.
-- **"What 3.0.0-alpha.5 gives you now"** (`V3Now.astro`, the newest pre-release of 3.0) follows the hero,
+- **"What 3.0.0-beta.1 gives you now"** (`V3Now.astro`, the newest pre-release of 3.0) follows the hero,
   before the routing example, so that the measured change and what a
   configuration or script can use come before the example of one use. It
   has three parts:
@@ -644,37 +644,68 @@ each kept apart from what is planned:
     release;
   - the measured change: a heading that gives the month and the release it
     was compared with, a table of the three largest decreases in percent of
-    the total per request and every row that rose (four rows for 3.0.0-alpha.5), and
+    the total per request and every row that rose (four rows for 3.0.0-beta.1), and
     the method under it. The sentence above the table counts the scenarios
     that both releases can run: the four `dict_*` scenarios need
-    `mruby_shared_dict`, and the two `peer_hook_*` and the two `first_byte_*`
-    scenarios need `mruby_upstream_first_byte_timeout`, which 2.7.17 does
-    not have, so the report gives them as `n/a`, and they are not in the
-    count. Values compared side by
+    `mruby_shared_dict`, the two `peer_hook_*` and the two `first_byte_*`
+    scenarios need `mruby_upstream_first_byte_timeout`, the three
+    `event_*` scenarios, `responses_event_filter_50` and
+    `reference_stream_50` need `mruby_output_event_filter` and the other
+    directives of 3.0 that the reference proxy uses, and the four `json_read_*` scenarios need `Nginx::Request#body_json`,
+    which 2.7.19 does not have, so the report gives them as `n/a`, and they
+    are not in the count. The table shows the total per request, not the
+    column that the comparison judges, so the two rows of that column at
+    `FAIL` (`sleep` and `stream_sleep`, accepted on 2026-12-06 for this
+    comparison) are not on the page; the pull request has them. Values compared side by
     side go into a table, and an enumeration into a list (Digital Agency design system, description list,
     updated 2026-09-09: https://design.digital.go.jp/dads/components/description-list/).
     The month stays in the heading, not in a note, and the numbers are in
     the monospace face (4.3, item 2; Q8). The table fits 402 px without
     scrolling (4.9): its cells drop the minimum width of the documentation
     tables, numbers do not break, and the labels of the first column wrap.
-    The rows come from `site/src/data/perf-v3.0.0-alpha.5.txt`, the report
-    of the comparison of 3.0.0-alpha.5 with 2.7.17 copied from #909 (the
+    The rows come from `site/src/data/perf-v3.0.0-beta.1.txt`, the table
+    of the comparison of 3.0.0-beta.1 with 2.7.19 copied from #935 (the
     newest 2.x release as the base, made as "Before a tag" in AGENTS.md
     describes); `HOME_PERF_REPORT` in `site/scripts/lib/perf-report.mjs`
     names the file for the page and its checks, and `check-home.mjs`
     compares the table with it, so no number is typed by hand;
-  - the capabilities: six items in one `ul`, each a heading, one or two
-    sentences and one link whose text says where it leads, two per row from
-    801 px and one column below, as the use cases are laid out. The U.S. Web
-    Design System's collection asks for six items or fewer, a `ul` with an
-    `li` per item, a heading per item and unique link text instead of "read
-    more" (https://designsystem.digital.gov/components/collection/, read on
-    2026-11-25).
+  - the capabilities, in two lists: first the three that the release adds
+    (`Nginx::Request#body_json`, `mruby_output_event_filter` and the
+    reference implementation of the agent proxy built on them, with the
+    final mruby 4.1.0 in the introduction), then the five that the pre-releases up to
+    3.0.0-alpha.5 changed against 2.x. Each list is a `ul` whose items have
+    a heading, two to four sentences and one link to the guide of the
+    capability, whose text says where it leads; the items are two per row
+    from 801 px and one column below, as the use cases are laid out. A
+    paragraph in the body role introduces each list and says what its items
+    have in common, and the second list is set apart from the first by
+    about twice the gap between the items of a list (`--space-9` against
+    `--space-7`, and `--space-8` against `--space-6` below 801 px), so that
+    the two groups read apart (proximity, 4.5); no heading level, size or
+    frame is added. The headings and link texts of the items use the titles
+    of the guides they link to, and the third item calls the example the
+    reference implementation of the agent proxy, as the paragraph of the
+    parts does. The U.S. Web Design
+    System's collection asks for six items or fewer in each collection, a
+    `ul` with an `li` per item, related items in a collection whose title
+    makes its theme clear, a heading per item and unique link text instead
+    of "read more" (https://designsystem.digital.gov/components/collection/,
+    read on 2026-11-25 and again on 2026-12-07). With the three parts of
+    3.0.0-beta.1 one list would have eight items, so the items are grouped
+    by the release that brought them, which is also what a reader of
+    2.x or of an earlier pre-release asks first, and each capability keeps
+    its own item and guide, as the decision of 2026-12-06 asks. The first
+    list belongs to the release that the report names: `V3Now.astro` stops
+    the build when the report names another release, so that a new
+    pre-release reviews both lists.
 - **The future use cases** keep their statuses and name, before them, the
-  parts of an AI gateway that a pre-release has (the shared dictionary, since
-  3.0.0-alpha.4, and the first-byte deadline, since 3.0.0-alpha.5) and the parts that later pre-releases are planned to add,
-  with the statement that the release above has none of the latter, and a
-  link to step 7 of the plan.
+  parts of an AI gateway that the release above has (the shared dictionary,
+  the first-byte deadline, the event filter and the JSON body read, with
+  the reference agent proxy built on them), the part of step 7 of the plan
+  that is still a design (the non-blocking socket API with Redis, for
+  budgets shared across hosts), and a link to step 7 of the plan. When a
+  part is on `next` and in no pre-release yet, this paragraph names it with
+  a link to its explanation until a pre-release has it.
 
 ### The shared dictionary on the home page, and one explanation per v3 feature (2026-12-06)
 
@@ -703,7 +734,7 @@ Sources read on 2026-12-06:
 
 Adopted:
 
-- **The section comes before "What 3.0.0-alpha.5 gives you now".** The
+- **The section comes before "What 3.0.0-beta.1 gives you now".** The
   most important point comes first, because many readers read only the
   start of a page (Nielsen Norman Group, inverted pyramid). The shared
   dictionary is the point that the owner chose, so it follows the hero and
@@ -740,11 +771,12 @@ Not adopted:
   list, the code size for the code, the caption size for the line under the
   sample; spacing from `--space-1` to `--space-9` (4.5).
 
-"What 3.0.0-alpha.5 gives you now" keeps five items without the shared
-dictionary, under the limit of six of the USWDS collection. The features
-that are on `next` and in no pre-release yet stay out of it: the paragraph
-of `PlannedUseCases.astro` names each of them with a link to its
-explanation. The visual references of "Site design acceptance" were not
+"What 3.0.0-beta.1 gives you now" does not list the shared dictionary,
+which has this section; its two lists have three and five items, under the
+limit of six of the USWDS collection ("What the newest pre-release gives
+now" above). A feature that is on `next` and in no pre-release yet stays
+out of them: the paragraph of `PlannedUseCases.astro` names it with a link
+to its explanation. The visual references of "Site design acceptance" were not
 inspected again for this section: it adds no new kind of element to the
 home page, only the roles and the code layout that the page has.
 

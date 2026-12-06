@@ -670,10 +670,14 @@ demand from users.
    published by the first pre-release after `v3.0.0-alpha.5`. The daily
    rebuild workflow on `master` (section 12 of that file) is merged by #927,
    and Immutable Releases was turned on on 2026-12-06, before that release.
-   Left: the owner makes the package public after its first images have
-   passed their check.
+   That release, `v3.0.0-beta.1` (2026-12-07), carries the tarball and
+   published the first images; the GHCR package was public from them, since
+   it takes the visibility of the repository, so nothing is left of this
+   step.
 6. **Docs, site, examples, video** (Pillar F) in parallel from step 4.
-   Tag `v3.0.0-beta.1` when the migration guide and examples exist. The site
+   Tag `v3.0.0-beta.1` when the migration guide and examples exist.
+   `v3.0.0-beta.1` was published as a pre-release on 2026-12-07, at
+   `30a43c357`, the merge of the check before the tag (#935). The site
    proceeds in the steps of section 6 of `site.md`, which do not wait for
    step 4 of this plan (the site proposal was adopted on 2026-10-15).
 7. **Agent proxy** (section 4, "Agent proxy: the v3.0 use case"), after the
