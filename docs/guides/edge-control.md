@@ -102,8 +102,9 @@ Each destination needs its own credentials, Host and TLS SNI. Compatible API
 paths, model capabilities and body formats are prerequisites: replacing a key
 does not convert Messages to Responses. Rebuilding headers for each peer attempt
 inside one location needs the planned balancer API. The
-[provider transport plan](agent-proxy.md#implementation-status-and-the-v3-target)
-keeps this distinct from today's mock relay.
+[reference proxy](agent-proxy.md#implemented-on-next-the-reference-proxy)
+gives each provider its own credential, Host and SNI, and sends a 529 to
+another provider through a named location instead.
 
 The ledger row [Model API fallback](../proposals/edge-control.md#llm-api-fallback) lists the features this use needs and its status.
 
