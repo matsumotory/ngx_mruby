@@ -44,11 +44,47 @@ for (const row of more) {
   if (!rows.some((r) => r.scenario === row.scenario)) throw new Error(`V3Now: the row ${row.scenario} rose and is not shown`);
 }
 const units = report.units;
+// The capabilities come in two lists of six items or fewer each (USWDS
+// collection, docs/proposals/site.md): what the release named by the
+// report adds, and what the earlier pre-releases added. The first list
+// belongs to that release, so a report of another release stops the build
+// until both lists are reviewed.
+const NEW_IN = 'v3.0.0-beta.1';
+if (report.head.tag !== NEW_IN) throw new Error(`V3Now: the list of what is new names ${NEW_IN}, the perf report ${report.head.tag}; review both lists`);
 const number = (n) => n.toLocaleString('en-US');
 const percent = (s) => s.replace('-', '−');
 // Text in backquotes is code.
 const parts = (text) => text.split('`');
-const items = [
+const newItems = [
+  {
+    title: ['JSONボディの値を1つ読む', 'Read one value of a JSON request body'],
+    text: [
+      '2.xでは、`model`のような値を1つ見るにも、ボディ全体を`get_body`で読み、`JSON.parse`ですべてRubyの値にしていました。3.0の`Nginx::Request#body_json`は、ボディ全体をCでパースし、指定したパスの値だけをRubyの値にして返します。nginxが一時ファイルに書いた大きなボディも、`client_max_body_size`まで読めます。',
+      'On 2.x, reading one value such as `model` means reading the whole body with `get_body` and turning all of it into Ruby values with `JSON.parse`. On 3.0, `Nginx::Request#body_json` checks the body in C and returns only the value at a path, also from the temporary file that nginx writes for a large body, up to `client_max_body_size`.',
+    ],
+    href: prefix + '/guides/body-json/',
+    link: ['JSONボディの値を1つ読むガイド', 'Guide: read one value of a JSON request body'],
+  },
+  {
+    title: ['ストリームから使用量を読む', 'Read the usage of a streamed response'],
+    text: [
+      '2.xで、レスポンスボディを読めるRubyのフィルタは`mruby_output_body_filter`だけです。このフィルタはストリームを読まずに通すため、モデルAPIがSSEのイベントで返す使用量を、Rubyで読めませんでした。3.0の`mruby_output_event_filter`は、`text/event-stream`のレスポンスをイベントごとに読みます。フィルタは読むだけで、どのバイトも、nginxが受け取った時点でそのままクライアントへ送られます。',
+      'On 2.x, the only Ruby filter of a response body is `mruby_output_body_filter`, which passes a stream on unread, so Ruby cannot see the usage that a model API sends in its server-sent events. On 3.0, `mruby_output_event_filter` reads a `text/event-stream` response one event at a time; it only reads, and every byte goes on to the client unchanged as soon as nginx has it.',
+    ],
+    href: prefix + '/guides/event-filter/',
+    link: ['ストリームから使用量を読むガイド', 'Guide: read the usage of a streamed response'],
+  },
+  {
+    title: ['エージェントプロキシのリファレンス実装を動かす', 'Run the reference implementation of the agent proxy'],
+    text: [
+      '`examples/agent-proxy`は、上の2つの機能に、共有辞書と最初のバイトまでのタイムアウトを組み合わせた、Claude CodeとCodexのためのプロキシの構成です。キーごとのトークンと金額の予算、プロバイダごとの認証情報、プロバイダが529を返したときのフォールバック先を備えています。2つのモックのプロバイダの前に置いてDocker Composeで動かせますが、Claude CodeとCodexを実際につないだ確認は、まだしていません。',
+      '`examples/agent-proxy` combines the two parts above with the shared dictionary and the first-byte deadline in one configuration for Claude Code and Codex: token and money budgets per key, the credentials of each provider, and a fallback provider on 529. It runs locally with Docker Compose in front of two mock providers; neither client has been connected to it yet.',
+    ],
+    href: prefix + (ja ? '/guides/agent-proxy/#実装済みリファレンス実装のプロキシ' : '/guides/agent-proxy/#implemented-on-next-the-reference-proxy'),
+    link: ['エージェントプロキシのリファレンス実装を説明するガイド', 'Guide: how the reference implementation of the agent proxy is built'],
+  },
+];
+const earlierItems = [
   {
     title: ['最初のバイトまでのタイムアウトを決める', 'Set a timeout for the first byte of a response'],
     text: [
@@ -106,12 +142,23 @@ const items = [
     <p><a href={releaseUrl}>{ja ? `${release}のリリースノートと、更新前に確認する挙動の変更` : `Release notes of ${release}, with the behavior changes to read before upgrading`}</a></p>
     <p><a href={prefix + '/releases/migration/'}>{ja ? '2.xから3.0への移行の手引き' : 'Migrating from 2.x to 3.0'}</a></p>
     <p>{ja
-      ? 'AIゲートウェイに要る機能のうち、上の共有辞書と、最初のバイトまでのタイムアウトは使えるようになりました。ほかの機能はこの後のプレリリースで足す予定で、下の「今後のユースケースと設計状況」で扱います。'
-      : 'Of what an AI gateway needs, the shared dictionary above and the first-byte timeout are available now. The others are planned for later pre-releases, which the future use cases below cover.'}</p>
-    <p>{ja ? '2.xと比べて、上の共有辞書のほかに、次の5つが変わりました。' : 'Against 2.x, these five points change besides the shared dictionary above.'}</p>
+      ? `${release}で、AIゲートウェイに必要な次の2つの機能と、それらで作ったエージェントプロキシのリファレンス実装が入りました。2つの機能は、上の共有辞書と組み合わせて使えます。同梱のmrubyも、4.1.0のrc2から正式版になりました。`
+      : `${release} adds two parts that an AI gateway needs, which work with the shared dictionary above, and the reference implementation of an agent proxy built on them. It also bundles the final mruby 4.1.0 in place of 4.1.0-rc2.`}</p>
   </div>
   <ul class="now-list">
-    {items.map((item) => <li>
+    {newItems.map((item) => <li>
+      <h3>{item.title[ja ? 0 : 1]}</h3>
+      <p>{parts(item.text[ja ? 0 : 1]).map((part, i) => (i % 2 ? <code>{part}</code> : part))}</p>
+      <a href={item.href}>{item.link[ja ? 0 : 1]}</a>
+    </li>)}
+  </ul>
+  <div class="home-copy">
+    <p>{ja
+      ? '3.0.0-alpha.5までのプレリリースでも、上の共有辞書のほかに、2.xから次の5つがすでに変わっています。'
+      : 'The pre-releases up to 3.0.0-alpha.5 already changed these five points against 2.x, besides the shared dictionary above.'}</p>
+  </div>
+  <ul class="now-list">
+    {earlierItems.map((item) => <li>
       <h3>{item.title[ja ? 0 : 1]}</h3>
       <p>{parts(item.text[ja ? 0 : 1]).map((part, i) => (i % 2 ? <code>{part}</code> : part))}</p>
       <a href={item.href}>{item.link[ja ? 0 : 1]}</a>

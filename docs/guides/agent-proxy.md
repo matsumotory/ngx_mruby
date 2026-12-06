@@ -1,8 +1,9 @@
 # Relaying model API requests
 
 **Development version.** This page describes ngx_mruby 3.x on the branch
-`next`, which is not released: the current release is 2.7. The recipes
-below run on `next` today, and CI checks them. The diagrams show the model API relay
+`next`, published as pre-releases of 3.0.0: the current stable release is
+2.7. The recipes below and the reference proxy run on 3.0.0-beta.1 and on
+`next`, and CI checks them. The diagrams show the model API relay
 that the v3 plan builds for v3.0.0, and say for each step whether it
 runs today or which step of
 [the plan](../proposals/v3-plan.md#agent-proxy-the-v30-use-case) adds it.

@@ -1,7 +1,7 @@
 # Read the usage of a streamed response
 
-New in 3.0.0, and not in a pre-release yet: it is on the v3 development
-branch `next`. A model API streams its answer as server-sent events (SSE),
+New in 3.0.0; you can try it in the pre-releases since 3.0.0-beta.1. A
+model API streams its answer as server-sent events (SSE),
 and the usage of the answer, such as the number of output tokens, comes in
 one of those events. A gateway records it in the access log or counts it
 against a budget. On 2.x, the only Ruby filter of a response body is
