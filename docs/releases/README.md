@@ -654,8 +654,10 @@ after it:
   `bash .github/scripts/image_rebuilds.sh` prints what it would start.
   "Run workflow" of `image-rebuilds.yml` does the same, and with the input
   `dispatch` on it starts the rebuilds at once.
-- Until the package is public, the job reads it with its `GITHUB_TOKEN`
-  (`packages: read`); the run on a machine reads GHCR without a token, and
-  so fails until then.
+- The job reads the package with its `GITHUB_TOKEN` (`packages: read`);
+  the run on a machine reads GHCR without a token, which works since the
+  package is public (step 6 of [The tarball and the images of a 3.x
+  release](https://github.com/matsumotory/ngx_mruby/blob/next/docs/releases/README.md#the-tarball-and-the-images-of-a-3x-release)
+  in `docs/releases/README.md` on `next`).
 - To stop the rebuilds, disable the workflow (`gh workflow disable
   image-rebuilds.yml`); the images already pushed stay.
