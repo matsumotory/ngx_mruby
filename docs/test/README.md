@@ -3118,8 +3118,16 @@ is the 2 KB Messages body of `proxy_stream_plain_50` with
 `"model": "mock-claude-large"` and `x-api-key: local-key-team`, and the
 answer the same stream of 50 deltas.
 
-Measurement of 2026-12-06: to be filled in from the run of the PR that adds
-the scenario.
+Measurement of 2026-12-06: the PR that added the scenario
+([#933](https://github.com/matsumotory/ngx_mruby/pull/933)), nginx 1.31.8,
+Ubuntu 22.04 (gcc 11, valgrind 3.18.1), container on aarch64,
+`PERF_N=20000`: 249,813 Ir per request, 217,237 without the GC and 216,812
+without the GC and the two constant lookups that miss the cache, with 5.00
+Ruby runs per request. That is 162,747 Ir above `proxy_stream_plain_50`
+(54,065), of which 91,678 is the event filter of `event_filter_50` and
+71,069 the access and log handlers and the longer `events=` list. The
+design of the example ([agent-proxy-example.md](../proposals/archive/agent-proxy-example.md),
+section 8) has the details.
 
 ### Thresholds and calibration
 

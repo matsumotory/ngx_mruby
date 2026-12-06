@@ -945,6 +945,11 @@ nginx spends to relay one more event (section 4).
 
     The reference proxy end to end (2 KB body, 50-event stream) is recorded,
     and its target is set from the sum of its parts once they are measured.
+    The first record is `reference_stream_50` of
+    [#933](https://github.com/matsumotory/ngx_mruby/pull/933): 216,812 Ir per
+    request without the GC and the missed constant lookups on 2026-12-06,
+    162,747 (13.7 H) above the same stream without Ruby
+    ([agent-proxy-example.md](archive/agent-proxy-example.md), section 8).
     After that, the relative gate of the lane (`WARN` from 3%, `FAIL` from
     5% between base and head) guards them.
   - The Responses API: the mock answers `POST /v1/responses` as well

@@ -152,8 +152,41 @@ with the handlers was not tried.
 
 ## 8. Measurement
 
-To be filled in from the run of `sh test/perf/compare.sh` before the PR is
-marked ready.
+Measured on 2026-12-06 with the performance comparison (`sh
+test/perf/compare.sh`, "Reference agent proxy scenario in the comparison"
+in `docs/test/README.md`): the base `next` at `e3264b676` and the head of
+the PR, nginx 1.31.8, Ubuntu 22.04 (gcc 11, valgrind 3.18.1) in a container
+on aarch64, `PERF_N=20000`. The PR changes no input of the binary, so base
+and head build the same nginx and both run the example of the head; every
+scenario of the run was `ok`, within -0.07% and +0.01%.
+
+| Scenario | Ir/req | without GC | without GC and missed constant lookups | Ruby runs per request |
+|---|---|---|---|---|
+| `proxy_stream_plain_50` (no Ruby) | 54065 | 54065 | 54065 | 0 |
+| `event_filter_50` (the event filter alone) | 157504 | 145743 | 145743 | 3.00 |
+| `reference_stream_50` | 249813 | 217237 | 216812 | 5.00 |
+
+- The proxy adds 162,747 Ir per request to the same stream without Ruby
+  (216812 - 54065), 13.7 H with the 11,856 Ir of `hello` that section 8 of
+  the plan uses as H. Of that, 91,678 Ir is the event filter of
+  `event_filter_50` (145743 - 54065): the scan of the 55 events in C and
+  two Ruby runs that read the usage. The other 71,069 Ir (6.0 H) are the
+  access handler (the key, `body_json('model')` of the 2 KB body, two
+  dictionary reads of the budget, four variables of the route), the log
+  handler (two `incr` with a TTL, three variables), and the five other
+  event names of `events=`.
+- Ruby runs five times per request: the access handler, the event filter
+  for `message_start` and `message_delta`, the log handler, and the second
+  entry of `ngx_mrb_start_fiber` that callgrind records once per request on
+  aarch64 ("SSE event filter scenarios in the comparison" says why).
+- Two constant lookups per request miss the cache (`const_misses` 2.00,
+  425 Ir), the same in base and head.
+- 13.0% of the instructions are the GC, against 7.5% in `event_filter_50`,
+  which has no access or log handler. Which objects of the handlers cost
+  it was not profiled.
+- The target of the plan for the proxy end to end is set from the sum of
+  its parts once they are measured (section 8 of the plan); this is the
+  first number of that sum.
 
 ## 9. Tests
 
