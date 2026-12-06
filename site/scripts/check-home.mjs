@@ -29,6 +29,13 @@
 //   whose table has the numbers of the report's rows; the PERFORMANCE
 //   pattern below still applies to the rest of the page.
 //
+// - the links of main (WCAG 2.4.4 and 2.4.9; "Reading the planned use
+//   cases" in docs/proposals/site.md): no two links share a text (or, for a
+//   link without text, the alt of its image) and lead to different
+//   addresses; and on /ja/, a link to a Markdown file of the repository on
+//   GitHub outside docs/ja/, which is in English, says 英語 in its text and
+//   has hreflang="en".
+//
 //   node scripts/check-home.mjs [--dist DIR] [--repo DIR]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -185,6 +192,22 @@ function main() {
       const desc = `${img.properties?.src ?? ''} ${img.properties?.alt ?? ''}`;
       if (/bench/i.test(desc)) problems.push(`${where}: a benchmark image: <img src="${img.properties?.src}"> (Q8)`);
     }
+    // The links of main: one text, one destination; and the language of an
+    // English document said on the Japanese page.
+    const main = elements(tree).find((e) => e.tagName === 'main');
+    const links = elements(main ?? {}).filter((e) => e.tagName === 'a' && e.properties?.href);
+    const linkText = (a) => (textContent(a).trim() || elements(a).filter((e) => e.tagName === 'img').map((img) => img.properties?.alt ?? '').join(' ')).replace(/\s+/g, ' ');
+    const byText = new Map();
+    for (const a of links) byText.set(linkText(a), new Set([...(byText.get(linkText(a)) ?? []), String(a.properties.href)]));
+    for (const [name, hrefs] of byText) if (hrefs.size > 1) problems.push(`${where}: the link text "${name}" leads to ${hrefs.size} different addresses: ${[...hrefs].join(' ')}`);
+    if (route === 'ja') {
+      for (const a of links) {
+        const md = /^https:\/\/github\.com\/matsumotory\/ngx_mruby\/blob\/[^/]+\/(.+?\.md)(#|$)/.exec(String(a.properties.href));
+        if (!md || md[1].startsWith('docs/ja/')) continue;
+        const lang = a.properties.hrefLang ?? a.properties.hreflang;
+        if (!linkText(a).includes('英語') || lang !== 'en') problems.push(`${where}: the link "${linkText(a)}" leads to ${md[1]}, which is in English, but its text does not say 英語 or it has no hreflang="en" (hreflang ${lang ?? 'none'})`);
+      }
+    }
     const figure = PERFORMANCE.exec(text);
     if (figure) problems.push(`${where}: a performance figure without its date and method: "${text.slice(Math.max(0, figure.index - 40), figure.index + 40).replace(/\s+/g, ' ')}" (Q8)`);
   }
@@ -193,7 +216,7 @@ function main() {
     console.log(`check-home: ${problems.length} problem(s); ${HOME_PAGES.length} home pages`);
     process.exit(1);
   }
-  console.log(`check-home: ok; ${HOME_PAGES.length} home pages show the ${files} files that their case compares, with the case, the date and the commit; performance figures only in the measured block, with its month, method and source, and none elsewhere`);
+  console.log(`check-home: ok; ${HOME_PAGES.length} home pages show the ${files} files that their case compares, with the case, the date and the commit; performance figures only in the measured block, with its month, method and source, and none elsewhere; every link text of main leads to one address, and on /ja/ the links to English documents say so`);
 }
 
 main();
