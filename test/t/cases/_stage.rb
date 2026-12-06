@@ -9,11 +9,12 @@
 # Usage:
 #   ruby test/t/cases/_stage.rb OFFSET DEST
 #
-# It copies test/t, test/conf and test/html, and the two files of test/soak
+# It copies test/t, test/conf and test/html, the two files of test/soak
 # that test/t/cases/_agent_proxy_client.rb loads (mock_llm.rb and
-# http_client.rb), to DEST/test/ at the same relative paths, after it has
-# removed DEST/test. Files keep their mode, so test/t/issue-268-test.rb stays
-# executable.
+# http_client.rb), and examples/agent-proxy, which
+# test/t/cases/_agent_reference.rb runs, to DEST/ at the same relative
+# paths, after it has removed DEST/test and DEST/examples. Files keep their
+# mode, so test/t/issue-268-test.rb stays executable.
 #
 # The ports of the suite are the numbers from 12345 to 12399 and from 18080
 # to 18299 (see "Ports" in docs/test/README.md). In every text file, each
@@ -32,7 +33,8 @@
 require 'fileutils'
 
 RANGES = [12345..12399, 18080..18299].freeze
-SOURCES = ['test/t', 'test/conf', 'test/html', 'test/soak/mock_llm.rb', 'test/soak/http_client.rb'].freeze
+SOURCES = ['test/t', 'test/conf', 'test/html', 'test/soak/mock_llm.rb', 'test/soak/http_client.rb',
+           'examples/agent-proxy'].freeze
 NUMBER = /(?<![0-9A-Za-z_])([0-9]{5})(?![0-9A-Za-z_])/.freeze
 UNDERSCORED = /(?<![0-9A-Za-z_])([0-9]{2})_([0-9]{3})(?![0-9A-Za-z_])/.freeze
 
@@ -60,6 +62,7 @@ end
 
 root = File.join(dest, 'test')
 FileUtils.rm_rf(root)
+FileUtils.rm_rf(File.join(dest, 'examples'))
 files = 0
 moved = 0
 SOURCES.each do |source|

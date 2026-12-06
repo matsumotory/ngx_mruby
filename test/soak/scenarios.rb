@@ -81,6 +81,49 @@ UPSTREAM_RESET_LOG = [
   %r{\[error\] .* upstream prematurely closed connection while reading upstream, .* upstream: "http://127\.0\.0\.1:\d+/v1/messages"}
 ].freeze
 
+# The reference agent proxy (examples/agent-proxy): a Messages stream of 2 KB
+# for a model of the example, with the client key of the example.
+REFERENCE_STREAM_2K = MockLLM.request_body(2048, model: 'mock-claude-large', stream: true)
+REFERENCE_HEADERS = AGENT_JSON.merge('x-api-key' => 'local-key-team').freeze
+EXAMPLE_DIR = File.expand_path('../../examples/agent-proxy', __dir__)
+
+# The inside of the http {} block of examples/agent-proxy/nginx.conf for the
+# template test/soak/nginx.reference.conf: the Ruby files of the example by
+# their path in this checkout, no access log, provider a on the mock, and the
+# server on the port of the scenario with the sampling endpoints of
+# nginx.conf. Each text that it changes has to be in the block exactly once.
+def reference_http
+  inner = File.read(File.join(EXAMPLE_DIR, 'nginx.conf'))[/^http \{\n(.*)^\}\n\z/m, 1]
+  raise 'examples/agent-proxy/nginx.conf: no http {} block at the end' unless inner
+
+  [
+    ['mruby_init /example/proxy.rb;', "mruby_init #{EXAMPLE_DIR}/proxy.rb;"],
+    ['mruby_init_worker /example/tables.rb;', "mruby_init_worker #{EXAMPLE_DIR}/tables.rb;"],
+    ['access_log /dev/stdout agent;', 'access_log off;'],
+    ['server 127.0.0.1:9001;', 'server 127.0.0.1:__SOAK_MOCK_PORT__;'],
+    ['listen 8080;', <<~CONF.chomp]
+      listen 127.0.0.1:__SOAK_PORT__;
+
+              location = /status {
+                  stub_status;
+              }
+
+              location = /debug/stats {
+                  mruby_content_handler_code '
+                      Nginx::Debug.gc
+                      Nginx.rputs JSON.generate(Nginx::Debug.stats)
+                  ';
+              }
+    CONF
+  ].each do |text, value|
+    count = inner.scan(text).size
+    raise "examples/agent-proxy/nginx.conf: #{text.inspect} is there #{count} times, not once" unless count == 1
+
+    inner = inner.sub(text) { value }
+  end
+  inner
+end
+
 # The line of an attempt that mruby_upstream_first_byte_timeout gave up.
 UPSTREAM_GIVEN_UP_LOG = [
   %r{\[error\] .* upstream timed out \(110: Connection timed out\) while reading response header from upstream, .* upstream: "http://127\.0\.0\.1:\d+/v1/messages"}
@@ -230,7 +273,17 @@ SCENARIOS = [
     Scenario.new(name: name, conf: 'nginx.event.conf', mock: %w[--events 50],
                  method: 'POST', path: path, headers: AGENT_JSON, request_body: AGENT_RESPONSES_STREAM_2K,
                  body: agent_stream(AGENT_RESPONSES_STREAM_2K, 50, api: :responses), response_headers: AGENT_SSE)
-  end
+  end,
+
+  # The reference agent proxy (test/soak/nginx.reference.conf), end to end:
+  # the key, the model of the body and the budget in the access handler, the
+  # event filter for message_start and message_delta, and the log handler
+  # that charges the usage to the shared dictionary, with the credential of
+  # the provider in place of the client's.
+  Scenario.new(name: 'reference_stream_50', conf: 'nginx.reference.conf', mock: %w[--events 50],
+               method: 'POST', path: '/v1/messages', headers: REFERENCE_HEADERS, request_body: REFERENCE_STREAM_2K,
+               body: agent_stream(REFERENCE_STREAM_2K, 50),
+               response_headers: AGENT_SSE.merge('x-mock-x-api-key' => 'local-upstream-a'))
 ].each do |s|
   s.mode ||= :keepalive
   s.method ||= 'GET'

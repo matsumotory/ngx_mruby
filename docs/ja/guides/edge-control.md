@@ -46,7 +46,7 @@ nginxのproxy_next_upstreamや名前付きerror_pageを使えますが、それ�
 
 応答を送り始めた後は別のストリームへ切り替えません。途中の切断は中断として扱います。転送先ごとに認証情報、Host、TLSのSNIを設定し、APIのパス、モデルの機能、本文形式の一致を確かめます。プロバイダのキーの差し替えはMessages APIからResponses APIへの変換ではありません。
 
-同じlocationの再試行ごとにヘッダを組み直すには、計画中のbalancer APIが必要です。[接続制御の計画](agent-proxy.md#計画プロバイダ通信)と、現在のmock中継の検証を区別してください。
+同じlocationの再試行ごとにヘッダを組み直すには、計画中のbalancer APIが必要です。[参照のプロキシ](agent-proxy.md#実装済み参照のプロキシ)は、プロバイダごとに認証情報、Host、SNIを設定し、529を受けたときは名前付きのlocationで別のプロバイダへ送ります。
 
 必要な機能と状態は、台帳の[モデルAPIの切替](../../proposals/edge-control.md#llm-api-fallback)の行にあります。
 

@@ -24,6 +24,8 @@ on:
     paths:
       - 'examples/**'
       - '.github/workflows/examples.yml'
+      # the mock providers of examples/agent-proxy
+      - 'test/soak/mock_llm.rb'
       - 'src/**'
       - 'mrbgems/**'
       - 'mruby/**'
@@ -50,25 +52,34 @@ defaults:
     shell: bash
 
 jobs:
-  start:
+  # One job for each example, at the same time: each builds the image of
+  # examples/start/Dockerfile (about 2 minutes on 2026-12-06) and runs its
+  # README.
+  example:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        example: [start, agent-proxy]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The versions that the start page names as the environment of its
-      # check.
+      # The versions that the pages of the examples name as the environment
+      # of their check.
       - name: Print the versions of Docker and Compose
         run: docker version --format 'Docker Engine {{.Server.Version}}' && docker compose version
-      - name: Run the steps of examples/start/README.md and compare their output
-        run: python3 examples/check_example.py examples/start
-      - name: Print the log of nginx
+      - name: Run the steps of the README of the example and compare their output
+        run: python3 examples/check_example.py "examples/${EXAMPLE}"
+        env:
+          EXAMPLE: ${{ matrix.example }}
+      - name: Print the log of the containers
         if: ${{ !cancelled() }}
-        working-directory: examples/start
+        working-directory: examples/${{ matrix.example }}
         run: docker compose logs --no-color || true
       - name: Stop the example
         if: ${{ always() }}
-        working-directory: examples/start
+        working-directory: examples/${{ matrix.example }}
         run: docker compose down || true

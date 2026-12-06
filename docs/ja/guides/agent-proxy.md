@@ -44,17 +44,9 @@ location = /v1/messages {
 
 [`mruby_output_event_filter`](../../directives/README.md#mruby_output_event_filter-and-mruby_output_event_filter_code)は、プロバイダのストリームをCでイベントに区切り、`events=`に挙げたイベントごとに、nginxの次のフィルタがそのバイトを受け取った後でRubyを1回実行します。バイトは変えずにクライアントへ送ります。そのコードでは、`Nginx::Filter::Event#json`が、`message_start`と`message_delta`、または最後の`response.*`イベントから使用量を読みます。変数の`$mruby_event_count`、`$mruby_event_last`、`$mruby_event_first_time`は、フィルタが数えた値を、Rubyを使わずに`access_log`へ渡します。[`event_filter.rb`](../../../test/t/cases/event_filter.rb)は、mockのMessages APIとResponses APIのストリームで、この動作を確かめます。ディレクティブのリファレンスには、出力のトークン数をログに書くlocationの例があります。
 
-<a id="計画中使用量の計上とストリーム制御"></a>
+### 実装済み：参照のプロキシ
 
-### 計画：共有使用量の計上
-
-レスポンスが終わったときか途中で切れたときに、共有辞書にあるキーのカウンタへ使用量を計上する処理は、計画の7eの対象です。図は予定する配置を示します。アプリにコピーして使えるAPIは未実装です。
-
-<a id="計画中プロバイダとの通信方針"></a>
-
-### 計画：プロバイダ通信
-
-プロバイダ別のHost/SNI、フォールバック方針、参照プロキシの通信境界は計画7eの対象です。詳細は以下の図と[v3の計画](../../proposals/v3-plan.md#agent-proxy-the-v30-use-case)を参照してください。
+[`examples/agent-proxy`](../../../examples/agent-proxy/README.md)は、ここまでの機能を1つの設定にまとめた、Claude CodeとCodexのためのプロキシです。2つのモックのプロバイダの前で動きます。キーごとのトークンと金額の予算を共有辞書に置き、ストリームから読んだ使用量をログのハンドラが計上します。プロバイダごとのHostと認証情報を設定し、529のときは別のプロバイダへフォールバックします。キーごとに`GET /v1/models`に答え、WebSocketへのUpgradeのリクエストには400を返します。READMEは各手順を実行して出力を示します。[`agent_reference.rb`](../../../test/t/cases/agent_reference.rb)は、この例の`proxy.rb`、`tables.rb`、`nginx.conf`を2つのworkerで動かし、片方のプロバイダにはhttpsで接続します。ストリームでないレスポンスの使用量は計上しません。この例で省いたことは、[README](../../../examples/agent-proxy/README.md#what-the-example-leaves-out)に挙げています。
 
 安定版2.7の文書は現在の挙動を説明します。予定しているv3のAPIを2.7の設定へコピーしないでください。将来のAPIの例は、実装と対応するテストが入るまで、実行可能であることの証拠にはしません。
 
@@ -83,25 +75,100 @@ compared: test/html/agent_proxy_log.expected
 
 テストのクライアントの`test/t/cases/_agent_proxy_client.rb`は、各レシピのリクエストを`/v1/messages`へ送り、値を1行に1つずつ出力します。上のファイルは、Messages APIについてケースが比べる値です。ケースは`/v1/responses`でも同じレシピを比べ、各APIの50個のデルタのストリームが1バイトも違わずに届くことも確かめます。
 
+## Claude Codeをつなぐ
+
+Claude Codeは、`ANTHROPIC_BASE_URL`のURLへMessages APIのリクエストを送ります。`ANTHROPIC_AUTH_TOKEN`の値はbearerのトークンとして`Authorization`に入り、`ANTHROPIC_API_KEY`の値は`x-api-key`に入ります。参照のプロキシは、どちらのヘッダも読みます。`CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY=1`を設定すると、Claude Codeは起動時にプロキシへ`GET /v1/models?limit=1000`を送り、idに`claude`か`anthropic`を含むモデルを`/model`に加えます。このマシンで動かす参照のプロキシにつなぐには、`settings.json`の`env`に環境変数を書き、`model`にモデルを書きます。
+
+```json
+{
+  "env": {
+    "ANTHROPIC_BASE_URL": "http://localhost:8080",
+    "ANTHROPIC_AUTH_TOKEN": "local-key-team",
+    "CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY": "1"
+  },
+  "model": "mock-claude-large"
+}
+```
+
+`model`は、セッションを始めるときのモデルです。書かないと、Claude Codeは既定のClaudeのモデルで始まります。参照のプロキシはどのキーにもそのモデルを許していないので、最初のプロンプトが403になります。プロキシのモデルは`/model`でも選べます。Claude Codeの`/status`で、使っているベースURLを確かめられます。2026-12-06に読んだClaude Codeの文書では、プロキシに次のことを求めています。
+
+- 推論のリクエストは`/v1/messages?beta=true`へ送られます。location `= /v1/messages`はこのパスに一致し、変数を使う`proxy_pass`はクエリもそのまま送ります。
+- `anthropic-version`と`anthropic-beta`は、変えずにプロバイダへ届けます。プロキシが差し替えるのは、認証情報の2つのヘッダだけです。
+- モデルの検出のリクエストは3秒で打ち切られ、リダイレクトは失敗として扱われます。そのため、`/v1/models`にはプロキシ自身が答えます。
+- `retry-after`は秒数として読まれます。60を超えると、Claude Codeは再試行せずにすぐエラーを表示します。予算を使い切ったときの429には`retry-after: 3600`を付けるので、Claude Codeは再試行しません。
+- プロバイダのエラーは、変えずにClaude Codeへ届けます。参照のプロキシで`proxy_intercept_errors`が受け取るのは529だけで、529はフォールバックのプロバイダへ送ります。ほかのエラーは、そのままClaude Codeへ届きます。
+- `/v1/messages/count_tokens`は任意です。無い場合、Claude Codeはコンテキストの使用量を文字数から見積もります。参照のプロキシは404を返します。
+- Claude Codeは、接続を前もって確立するために`HEAD /api/hello`を送ります。プロキシは拒否してかまいません。参照のプロキシは404を返します。
+
+出典：[Connect Claude Code to an LLM gateway](https://code.claude.com/docs/en/llm-gateway-connect)と[Claude Code gateway compatibility guide](https://code.claude.com/docs/en/llm-gateway-protocol)。
+
+## Codexをつなぐ
+
+Codexは、`config.toml`に書いたプロバイダへResponses APIのリクエストを送ります。自分で定義するプロバイダには、`base_url`と`env_key`を書きます。Codexは`base_url`に`/responses`を付けたURLへリクエストを送り、`env_key`に書いた環境変数の値を、bearerのトークンとして`Authorization`に入れます。`wire_api`に書ける値は`responses`だけです。CodexがResponses APIのWebSocketの通信を使うのは`supports_websockets = true`のときだけで、既定では使いません。参照のプロキシが中継するのはHTTPだけです。
+
+```toml
+model = "mock-gpt"
+model_provider = "ngx_mruby"
+
+[model_providers.ngx_mruby]
+name = "ngx_mruby reference proxy"
+base_url = "http://localhost:8080/v1"
+env_key = "NGX_MRUBY_PROXY_KEY"
+wire_api = "responses"
+```
+
+上の設定で、Codexはリクエストをこのプロキシへ送ります。環境変数`NGX_MRUBY_PROXY_KEY=local-key-team`を設定してCodexを起動すると、その値がbearerのトークンとしてプロキシへ送られます。`stream_idle_timeout_ms`は、Codexがストリームの次のイベントを待つ時間で、既定は300000です。プロキシの`proxy_read_timeout`は、これより長くしてあります。Codexは、モデルの一覧を`{base_url}/models`から独自の形式で読みます。参照のプロキシがClaude Codeのために返すModels APIの形式とは違います。このリポジトリでは、CodexもClaude Codeも、まだ参照のプロキシに対して動かしていません。上の設定は、それぞれの文書と、Codexについてはソースコードから書いたものです。
+
+出典：Codexの[Advanced configuration](https://learn.chatgpt.com/docs/config-file/config-advanced)と[Configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)(2026-12-06に読んだもの)、およびコミット[`4a7cc49`](https://github.com/openai/codex/tree/4a7cc49a2350e06aed1fcda8125a043bc18ed36b)のソースコードです。`codex-rs/model-provider-info/src/lib.rs`の`ModelProviderInfo`(既定のベースURLの`https://api.openai.com/v1`、`env_key`、`supports_websockets`)、`codex-rs/codex-api/src/endpoint/responses.rs`と`models.rs`(パスの`/responses`と`models`)、`codex-rs/model-provider/src/auth.rs`と`bearer_auth_provider.rs`(`env_key`の環境変数の値を`Authorization: Bearer`で送ること)を読みました。
+
+## OpenTelemetryでリクエストを追跡する
+
+nginxの[`ngx_otel_module`](https://nginx.org/en/docs/ngx_otel_module.html)は、リクエストごとにspanをOTLP/gRPCで送り、W3Cのトレースコンテキストをプロバイダへ渡します。このモジュールは、ngx_mrubyにも例のイメージにも入っていません。実体は[nginx-otel](https://github.com/nginx/nginx-otel)の動的モジュールです。読み込むnginxをビルドしたときと同じソースの`objs`ディレクトリを指定し、同じOSの上でCMakeを使ってビルドします。nginxは`--with-compat`を付けてビルドしておく必要があります。ビルドはgRPCに依存し、nginx-otelのREADMEは、CMakeのほかに`libc-ares-dev`と`libre2-dev`をインストールする手順を挙げています。nginx.orgは、自身のnginxのパッケージ向けに`nginx-module-otel`も配布していますが、そのnginxにngx_mrubyは入っていません。
+
+モジュールをビルドしたら、次の設定で参照のプロキシのリクエストを追跡できます。spanの属性は、`AgentProxy.admit`と`AgentProxy.route`がアクセスのフェーズで設定する変数を読みます。
+
+```nginx
+load_module modules/ngx_otel_module.so;
+
+http {
+    otel_exporter {
+        endpoint localhost:4317;
+    }
+    otel_service_name agent-proxy;
+
+    server {
+        otel_trace on;
+        otel_trace_context propagate;
+        otel_span_attr agent.client $agent_client;
+        otel_span_attr gen_ai.request.model $agent_model;
+        otel_span_attr agent.provider $agent_provider;
+        # the rest of the server of examples/agent-proxy/nginx.conf
+    }
+}
+```
+
+`$otel_trace_id`を`log_format`に入れると、アクセスログの行からそのトレースをたどれます。トークンの数を設定するのはログのハンドラです。spanの属性がトークンの数を読めるかどうかは、リクエストの終わりにnginxがこのモジュールのハンドラとngx_mrubyのハンドラをどの順で動かすかによります。この順序は、このリポジトリでは試していません。このリポジトリはこのモジュールをビルドしておらず、この設定を動かすテストもありません。
+
 ## v3.0の<wbr>リクエスト
 
 ```diagram
 agent-proxy-request
 label: development
 caption: v3.0に向けて設計するモデルAPIの中継を通るリクエストのステップと、それぞれが現在動くか、v3の計画のどのステップで加わるかを示します。
-source: docs/proposals/v3-plan.md 412-452 563-581
+source: docs/proposals/v3-plan.md 414-454 565-583
 source: test/conf/conf.d/60-agent-proxy.conf 14-111
-at: 96d2dc9a9 2026-11-30
-leg-now: 現在：<wbr>`next`で<wbr>動き、<wbr>`agent_proxy.rb`が<wbr>確かめる
-leg-later: ステップ7bから7e：<wbr>v3の<wbr>計画の<wbr>後の<wbr>ステップ
+source: examples/agent-proxy/nginx.conf 12-105
+at: 048e40b21 2026-12-06
+leg-now: 現在：<wbr>`next`で<wbr>動き、<wbr>`agent_proxy.rb`が<wbr>確かめる、<wbr>参照の<wbr>プロキシは<wbr>`agent_reference.rb`が<wbr>確かめる
+leg-later: 後の<wbr>ステップ：<wbr>v3の<wbr>計画で<wbr>加わる
 
 key: 現在：<wbr>server rewriteハンドラが<wbr>クライアントの<wbr>キーを<wbr>確かめる。<wbr>既知でない<wbr>キーには<wbr>JSONの<wbr>ボディの<wbr>401
 limit: 現在：<wbr>クライアントの<wbr>キーごとの<wbr>`limit_conn`。<wbr>同じ<wbr>キーの<wbr>2つ目の<wbr>ストリームには<wbr>429
 route: 現在：<wbr>accessハンドラが<wbr>ボディの<wbr>`model`で<wbr>振り分け、<wbr>認証情報を<wbr>差し替える。<wbr>既知でない<wbr>モデルには<wbr>403
-budget: ステップ7bと7e：<wbr>キーの<wbr>トークンと<wbr>金額の<wbr>予算を<wbr>共有辞書に<wbr>置く。<wbr>`body_json`が<wbr>Cで<wbr>`model`を<wbr>読む
+budget: 現在：<wbr>参照の<wbr>プロキシが<wbr>共有辞書で<wbr>キーの<wbr>トークンと<wbr>金額の<wbr>予算を<wbr>確かめる。<wbr>`body_json`が<wbr>Cで<wbr>`model`を<wbr>読む
 upstream: 現在：<wbr>`proxy_pass`が、<wbr>選んだ<wbr>upstreamへ、<wbr>プロバイダの<wbr>認証情報で<wbr>リクエストを<wbr>中継する
 overloaded: 現在：<wbr>upstreamの<wbr>529は、<wbr>ボディとともに<wbr>クライアントに<wbr>届く
-fallback: ステップ7e：<wbr>参照実装が<wbr>プロバイダごとに<wbr>Hostと<wbr>SNIを<wbr>設定し、<wbr>529の<wbr>ときは<wbr>`error_page 529 = @name`で<wbr>別の<wbr>プロバイダへ<wbr>送る
+fallback: 現在：<wbr>参照の<wbr>プロキシが<wbr>プロバイダごとに<wbr>Hostと<wbr>SNIを<wbr>設定し、<wbr>529の<wbr>ときは<wbr>`error_page 529 = @name`で<wbr>別の<wbr>プロバイダへ<wbr>送る
 ```
 
 ## v3.0の<wbr>ストリームの<wbr>レスポンス
@@ -110,19 +177,20 @@ fallback: ステップ7e：<wbr>参照実装が<wbr>プロバイダごとに<wbr
 agent-proxy-stream
 label: development
 caption: v3.0に向けて設計するモデルAPIの中継がストリームのレスポンスをどう中継し、使用量をどう計上するかを、各ステップが現在動くか、v3の計画のどのステップで加わるかとともに示します。
-source: docs/proposals/v3-plan.md 412-452 563-581
+source: docs/proposals/v3-plan.md 414-454 565-583
 source: test/conf/conf.d/60-agent-proxy.conf 44-55
-at: 96d2dc9a9 2026-11-30
-leg-now: 現在：<wbr>`next`で<wbr>動き、<wbr>項目に<wbr>書いた<wbr>テストが<wbr>確かめる
-leg-later: ステップ7bから7e：<wbr>v3の<wbr>計画の<wbr>後の<wbr>ステップ
+source: examples/agent-proxy/nginx.conf 57-83
+at: 048e40b21 2026-12-06
+leg-now: 現在：<wbr>`next`で<wbr>動き、<wbr>項目に<wbr>書いた<wbr>テストが<wbr>確かめる、<wbr>参照の<wbr>プロキシは<wbr>`agent_reference.rb`が<wbr>確かめる
+leg-later: 後の<wbr>ステップ：<wbr>v3の<wbr>計画で<wbr>加わる
 
 deadline: 現在：<wbr>最初の<wbr>バイトの<wbr>期限で、<wbr>ヘッダを<wbr>送らない<wbr>プロバイダを<wbr>打ち切る。<wbr>`upstream_first_byte_timeout.rb`が<wbr>確かめる
-relay: 現在：<wbr>nginxが<wbr>プロバイダの<wbr>イベントを、<wbr>届くたびに、<wbr>1バイトも<wbr>変えずに<wbr>中継する。<wbr>`agent_proxy.rb`が<wbr>確かめる
-frame: 現在：<wbr>イベントフィルタが<wbr>Cで<wbr>イベントを<wbr>区切り、<wbr>一覧に<wbr>ある<wbr>イベントごとに<wbr>Rubyを<wbr>1回<wbr>呼ぶ。<wbr>`event_filter.rb`が<wbr>確かめる
-usage: 現在：<wbr>Rubyが<wbr>`message_start`と<wbr>`message_delta`、<wbr>または<wbr>最後の<wbr>`response.*`イベントから<wbr>使用量を<wbr>読む。<wbr>`event_filter.rb`が<wbr>確かめる
-charge: ステップ7e：<wbr>レスポンスが<wbr>終わるか<wbr>切れたときに、<wbr>共有辞書の<wbr>カウンタに<wbr>計上する
+relay: 現在：<wbr>nginxが<wbr>プロバイダの<wbr>イベントを<wbr>届くたびに<wbr>変えずに<wbr>中継する。<wbr>`agent_proxy.rb`が<wbr>確かめる
+frame: 現在：<wbr>イベントフィルタが<wbr>Cで<wbr>イベントを<wbr>区切り、<wbr>一覧の<wbr>イベントごとに<wbr>Rubyを<wbr>1回<wbr>呼ぶ。<wbr>`event_filter.rb`が<wbr>確かめる
+usage: 現在：<wbr>Rubyが<wbr>`message_start`と<wbr>`message_delta`か、<wbr>最後の<wbr>`response.*`から<wbr>使用量を<wbr>読む。<wbr>`event_filter.rb`が<wbr>確かめる
+charge: 現在：<wbr>参照の<wbr>プロキシが<wbr>キーの<wbr>カウンタに<wbr>計上する
 log: 現在：<wbr>mrubyの<wbr>log handlerが<wbr>`access_log`の<wbr>前に<wbr>動く。<wbr>`log_before_access_log.rb`が<wbr>確かめる
-cost: ステップ7e：<wbr>log handlerが<wbr>計算した<wbr>費用と<wbr>トークンを、<wbr>`access_log`が<wbr>ログに<wbr>書く
+cost: 現在：<wbr>参照の<wbr>プロキシが<wbr>`access_log`に<wbr>トークンと<wbr>費用を<wbr>書く
 ```
 
 ## v3.0の<wbr>エンドポイント
@@ -131,17 +199,18 @@ cost: ステップ7e：<wbr>log handlerが<wbr>計算した<wbr>費用と<wbr>�
 agent-proxy-endpoints
 label: development
 caption: v3.0に向けて設計するモデルAPIの中継が自分で答えるもの、そのまま通すもの、拒否するものを、リクエストの種類ごとに示します。現在動くか、v3の計画のどのステップで加わるかも示します。
-source: docs/proposals/v3-plan.md 429-452
+source: docs/proposals/v3-plan.md 431-454
 source: test/conf/conf.d/60-agent-proxy.conf 93-110
-at: 96d2dc9a9 2026-11-30
-leg-now: 現在：<wbr>`next`で<wbr>動き、<wbr>`agent_proxy.rb`が<wbr>確かめる
-leg-later: ステップ7bから7e：<wbr>v3の<wbr>計画の<wbr>後の<wbr>ステップ
+source: examples/agent-proxy/nginx.conf 85-114
+at: 048e40b21 2026-12-06
+leg-now: 現在：<wbr>`next`で<wbr>動き、<wbr>`agent_proxy.rb`か<wbr>項目に<wbr>書いた<wbr>テストが<wbr>確かめる、<wbr>参照の<wbr>プロキシは<wbr>`agent_reference.rb`が<wbr>確かめる
+leg-later: 後の<wbr>ステップ：<wbr>v3の<wbr>計画で<wbr>加わる
 
 own-errors: 現在：<wbr>プロキシが<wbr>401と<wbr>429を<wbr>JSONの<wbr>ボディで<wbr>自分で<wbr>返し、<wbr>403を<wbr>nginxの<wbr>エラーページで<wbr>返す
-models: ステップ7e：<wbr>クライアントの<wbr>モデルの<wbr>許可リストから<wbr>答える<wbr>`GET /v1/models`と、<wbr>最初の<wbr>バイトの<wbr>期限の<wbr>後の<wbr>504
+models: 現在：<wbr>クライアントの<wbr>モデルの<wbr>許可リストから<wbr>答える<wbr>`GET /v1/models`と、<wbr>最初の<wbr>バイトの<wbr>期限を<wbr>過ぎたときの<wbr>504<wbr>(`upstream_first_byte_timeout.rb`)
 pass: 現在：<wbr>`POST /v1/messages`と<wbr>`POST /v1/responses`は、<wbr>ストリームも<wbr>含めて<wbr>そのまま<wbr>通る
 upstream-errors: 現在：<wbr>upstreamの<wbr>エラーは、<wbr>ボディとともに<wbr>クライアントに<wbr>届く
-upgrade: ステップ7e：<wbr>参照実装の<wbr>プロキシは、<wbr>Responses APIの<wbr>WebSocketの<wbr>トランスポートである<wbr>`Upgrade`を<wbr>拒否する
+upgrade: 現在：<wbr>参照の<wbr>プロキシは、<wbr>Responses APIの<wbr>WebSocketへの<wbr>`Upgrade`の<wbr>リクエストを<wbr>400で<wbr>拒否する
 ```
 
 モデルAPIの中継の計画、プロトコルの範囲、ステップの順は、v3の計画の[Agent proxy: the v3.0 use case](../../proposals/v3-plan.md#agent-proxy-the-v30-use-case)にあります。計画した機能のサンプルは、その機能とテストがマージされたときにこのページに載ります。

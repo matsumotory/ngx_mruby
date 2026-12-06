@@ -1,0 +1,1 @@
+{"model": "mock-claude-large", "max_tokens": 1024, "stream": true, "messages": [{"role": "user", "content": "Say hello."}]}

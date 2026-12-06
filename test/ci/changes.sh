@@ -58,6 +58,9 @@
 #              checks and deploys the site, then verifies its publication.
 #   examples   examples/, which only next has. examples.yml runs the
 #              examples; authors also run the local example and site checks.
+#              The files of examples/agent-proxy that nginx runs (nginx.conf,
+#              proxy.rb, tables.rb) are also tests, soak and perf: the case
+#              agent_reference and the scenario reference_stream_50 run them.
 #   workflows  .github/ except test.yml and site.yml. zizmor.yml checks
 #              all the workflows (these two included), and
 #              codeql.yml the workflow files.
@@ -68,12 +71,14 @@
 #              tarball; test.yml runs nothing for them. Authors build the
 #              cells that their machine runs and run dist/check_image.sh
 #              locally first.
-#   soak       code, test/soak/ or test/build_release.sh: on next, test.yml
+#   soak       code, test/soak/, test/build_release.sh or the files of
+#              examples/agent-proxy that nginx runs: on next, test.yml
 #              runs the soak job. master has no soak job, so soak starts
 #              nothing there. A run with build full gives soak true.
 #   perf       code, or the measurement of the performance comparison
-#              (test/perf/, test/build_release.sh and the scenario files of
-#              test/soak/): the perf job of test.yml compares.
+#              (test/perf/, test/build_release.sh, the scenario files of
+#              test/soak/ and the files of examples/agent-proxy that nginx
+#              runs): the perf job of test.yml compares.
 #   build      the cells of the build matrix of test.yml: standard (four
 #              cells: nginx 1.31.8 with the static module, 1.30.6 with the
 #              dynamic module, the sanitizer cell and the cell under
@@ -187,11 +192,15 @@ classify() {
             code=true ;;
     esac
     case "$1" in
+        examples/agent-proxy/nginx.conf | examples/agent-proxy/proxy.rb | examples/agent-proxy/tables.rb)
+            tests=true soak=true perf=true ;;
+    esac
+    case "$1" in
         test/soak/* | test/build_release.sh) soak=true ;;
     esac
     case "$1" in
         test/perf/* | test/build_release.sh | test/soak/nginx.conf | test/soak/nginx.agent.conf | \
-            test/soak/scenarios.rb | test/soak/http_client.rb | test/soak/tcp_client.rb | test/soak/nginx.stream.conf | test/soak/nginx.dict.conf | test/soak/nginx.first_byte.conf | test/soak/mock_llm.rb | test/soak/handlers/*)
+            test/soak/scenarios.rb | test/soak/http_client.rb | test/soak/tcp_client.rb | test/soak/nginx.stream.conf | test/soak/nginx.dict.conf | test/soak/nginx.first_byte.conf | test/soak/nginx.reference.conf | test/soak/mock_llm.rb | test/soak/handlers/*)
             perf=true ;;
     esac
 }

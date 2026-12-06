@@ -284,7 +284,7 @@ of mruby that clone them ([Images and the source tarball](#images-and-the-source
 | `tests` | `test/`, `test.sh`, `.github/workflows/test.yml` | `test.yml`: the four standard cells; `soak` when `soak` is `true`; `perf` compares when `perf` is `true`. For a change of `test.sh` or `test/nginx-tests/`, the author also runs nginx-tests locally ([Running nginx-tests](#running-nginx-tests)) |
 | `docs` | `docs/`, the Markdown files at the top, `AUTHORS`, `LEGAL`, `LICENSE`, `MITL` | No job on `next`: the author runs `npm run check:ci` in `site/` ([Site CI](#site-ci)), and `site.yml` checks the merge on the push to `next`. On `master`, the author checks the 2.x pages locally ([The 2.x pages of the site](#the-2x-pages-of-the-site)) |
 | `site` | `site/`, `.github/workflows/site.yml` | No job: as for `docs` |
-| `examples` | `examples/` | `examples`; the site as for `docs` |
+| `examples` | `examples/` | `examples`; the site as for `docs`. The files of `examples/agent-proxy` that nginx runs (`nginx.conf`, `proxy.rb`, `tables.rb`) are also `tests`, `soak` and `perf`, since `agent_reference.rb` and the scenario `reference_stream_50` run them. `examples` also runs for `test/soak/mock_llm.rb`, the mock providers of `examples/agent-proxy`, by its own path filter |
 | `workflows` | `.github/` except `test.yml` and `site.yml` | `zizmor` (all the workflows, these two included); `codeql` for `.github/workflows/` and `.github/codeql/`; `images` and `tarball` for their own files |
 | `dist` | `dist/` | `images` and `tarball`, by their path filter: every image cell and the tarball, built and checked, nothing pushed. Nothing in `test.yml`. The author builds the cells that the machine runs first ([Images and the source tarball](#images-and-the-source-tarball)) |
 
@@ -1018,8 +1018,8 @@ nginx with several workers of `test/t/cases/_workers.rb` (18180, 18181,
 18185, 12379 and 12393, in `test/conf/workers/`), the independent UDP
 session helper `_udp_wait_session.rb` (12393-12396, including its echo
 upstream; it finishes before the workers case starts), the
-mock LLM upstream of `test/t/cases/_agent_proxy_client.rb` (12372 and
-12373), the raw SSE upstream of `test/t/cases/_event_filter_client.rb`
+mock LLM upstream of `test/t/cases/_agent_proxy_client.rb` and of
+`test/t/cases/_agent_reference.rb` (12372 and 12373), the raw SSE upstream of `test/t/cases/_event_filter_client.rb`
 (18213), the stream-only test of `test/t/ngx_mruby.rb` (12399), the UDP port
 18173 of the HTTP/3 of `test/t/cases/http2_http3.rb` (the TCP port of the
 same number is that of its HTTP/1.1 and HTTP/2; see "HTTP/2 and HTTP/3"
@@ -1105,7 +1105,8 @@ of each key to the Array of its values; the case asserts on them. The
 other cases keep the single process, and the test nginx of `test.sh` does
 not change. `test/t/cases/workers.rb` has the first three modes of the
 table, `test/t/cases/shared_dict.rb` the mode `shared_dict`, and
-`test/t/cases/upstream_first_byte_timeout.rb` the mode `first_byte`:
+`test/t/cases/upstream_first_byte_timeout.rb` the mode `first_byte`, and
+`test/t/cases/agent_reference.rb` the mode `agent_reference`:
 
 | Mode | Configuration | Workers | Ports | What the case asserts |
 |---|---|---|---|---|
@@ -1114,6 +1115,7 @@ table, `test/t/cases/shared_dict.rb` the mode `shared_dict`, and
 | `shutdown` | `test/conf/workers/shutdown.conf` | 1 | 18185, stream 12393 | `worker_shutdown_timeout 1s`. A request to `/sleep` and a stream session start, whose handlers sleep for up to 10 seconds (`Nginx::Async.sleep`, `Nginx::Stream::Async.sleep`). The helper sends SIGHUP and waits until the old worker has ended: it ends less than 5 seconds after the reload, when the timeout has made nginx set `c->close` on the session and call its read handler, which ends the wait and the session. The session gets no bytes (the `return` of the server does not run), and the code logged that it started once and never that it resumed. nginx terminated the request: it gets no bytes, and its handler never logged that it resumed. |
 | `shared_dict` | `test/conf/workers/shared_dict.conf` | 4 | 18180, 18181 | 400 requests to `/incr`, eight at a time, each of which adds 1 to a key of a shared dictionary 200 times and to another once: the sums are 80000 and 400, and no two requests got the same count. Without the mutex of the zone, the case failed in three runs of three. 64 requests to `/lengths`, eight at a time, set a value whose length changes between 100 and 20000 bytes and `get` it 300 times each: every value that they get is one of those that were set. With a `get` that does not look the entry up once more when the value has grown since its first lookup, the case failed in five runs of five. Every worker reads the key that one worker wrote; the SSL handshake handler and the hooks `mruby_init_worker` and `mruby_exit_worker` add to keys of their own. The reload gives one dictionary another size and another one `evict`: the entries of the first one are kept, the second one is empty, and the third one, which was full and raised, removes entries instead. Its ports are those of `isolation` and `reload`: the cases run one after another. |
 | `first_byte` | `test/conf/workers/first_byte.conf` | 1 | 18180, 18181, 18185 | `mruby_upstream_first_byte_timeout` in front of upstream servers that `test/t/cases/_first_byte.rb` runs on free ports (the configuration has `__A__` and the like in their place): HTTP servers that answer late, in parts or never, a server that reads and never writes, and a listening socket with a full queue. About 50 requests run at the same time, so that the waits of 1 second (the deadline) and of 3.5 seconds (the waits without one) add up to about 9 seconds. The case asserts on the status, the body, `$upstream_status`, `$upstream_addr` and the seconds of each, and on the lines of the log. The lower bounds of the seconds say that a time does not end early. The upper bound, 20 seconds, only tells a 504 of the deadline from a 504 of nginx's own timeouts (30 seconds), so that a slow machine does not reach it. A request whose address comes from a variable fills the cache, and the next one is answered from it. Then a client goes away while nginx waits, nginx reloads while a request waits that its upstream answers after the reload, and it stops with SIGQUIT while a request waits. The requests are logged at the level `info` in `http.log` of the prefix, not in the error log of the mode, because nginx logs each attempt that it gives up at the level `error`. |
+| `agent_reference` | `test/conf/workers/agent_reference.conf` | 2 | 18180, 18185 | The reference agent proxy of `examples/agent-proxy/`: `test/t/cases/_agent_reference.rb` puts the `http {}` block of the example's `nginx.conf` into the configuration (the paths of `proxy.rb` and `tables.rb`, the access log in the prefix, the mock providers of `test/soak/mock_llm.rb` on 12372 and 12373, `listen 127.0.0.1:18180` with the TLS server name of the README's "Real providers" and a header with the pid of the worker); each replaced text must be in the block once. Provider b's requests go over https to a TLS server of the configuration on 18185, which adds the server name and `Host` it got to the response and passes the request to the mock on 12373. The case compares the model lists of two keys, Messages and Responses streams byte for byte with the credential of each provider, a 529 with a body of 2 MB sent on to provider b, an error of the provider passed on unchanged, the proxy's own 400, 401, 403 and 404 in the error format of each API, and the access log line of each request field by field. A key over its budget gets 429 with `retry-after` from both workers: the requests go in rounds of 8 at the same time until both workers have answered, at most 25 rounds. |
 
 The modes also assert on the end of the run: the stop gives `master
 exited 0` with every worker of every generation ended, the error log has
@@ -2086,6 +2088,14 @@ and two in `/v1/responses/events` and `/v1/responses/oversize` of
 |---|---|---|
 | `agent_event_filter` | Responses streams of 50 `response.output_text.delta` events and `response.completed` (58 events). The event filter runs `agent_event_usage.rb` for `response.created` and `response.completed`, and the handler reads the usage with `Nginx::Filter::Event#json` | keep-alive; every stream is compared byte for byte |
 | `agent_event_oversize` | the same streams through a filter with `max_size=1k`, below the data of `response.completed`, which reaches the client without Ruby; the `info` line that nginx logs for it is below the `warn` of the soak's error log | keep-alive; every stream is compared byte for byte |
+
+and one in `/v1/messages` of `test/soak/nginx.reference.conf`, which runs
+the reference agent proxy of `examples/agent-proxy/` ("Reference agent
+proxy scenario in the comparison" below):
+
+| Scenario | Mock | Client |
+|---|---|---|
+| `reference_stream_50` | provider a of the example: Messages streams of 50 `content_block_delta` events (55 events) for a 2 KB body with `"model": "mock-claude-large"` | keep-alive with the key `local-key-team`; every stream is compared byte for byte, and the response has the credential of provider a |
 
 Keep-alive clients are `SOAK_CONCURRENCY` connections, each sending its next
 request after reading the response; every response is checked. The
@@ -3089,6 +3099,35 @@ request:
   `ngx_mrb_start_fiber` (`ngx_mrb_start_fiber'2`, about 1,040 Ir) once per
   request, entered from the `memset` that clears the reused fiber record,
   while `ngx_mrb_fiber_init` and `mrb_fiber_new` are called twice.
+
+### Reference agent proxy scenario in the comparison
+
+`reference_stream_50` measures the reference agent proxy of
+`examples/agent-proxy/` end to end, as section 8 of the plan asks: the
+access handler that checks the key, reads `model` with `body_json`, checks
+the budget in the shared dictionary and routes; the relay of the stream;
+the event filter that reads the usage of `message_start` and
+`message_delta`; and the log handler that charges it with two `incr`.
+`test/soak/nginx.reference.conf` holds the `http {}` block of the example's
+`nginx.conf` in the place of `__SOAK_EXAMPLE_HTTP__`, with the changes that
+`reference_http` in `test/soak/scenarios.rb` lists: the paths of
+`proxy.rb` and `tables.rb`, `listen` on the port of the scenario, the
+locations `/status` and `/debug/stats` of the other templates, `access_log
+off`, and the mock on the scenario's mock port as provider a. The request
+is the 2 KB Messages body of `proxy_stream_plain_50` with
+`"model": "mock-claude-large"` and `x-api-key: local-key-team`, and the
+answer the same stream of 50 deltas.
+
+Measurement of 2026-12-06: the PR that added the scenario
+([#933](https://github.com/matsumotory/ngx_mruby/pull/933)), nginx 1.31.8,
+Ubuntu 22.04 (gcc 11, valgrind 3.18.1), container on aarch64,
+`PERF_N=20000`: 249,813 Ir per request, 217,237 without the GC and 216,812
+without the GC and the two constant lookups that miss the cache, with 5.00
+Ruby runs per request. That is 162,747 Ir above `proxy_stream_plain_50`
+(54,065), of which 91,678 is the event filter of `event_filter_50` and
+71,069 the access and log handlers and the longer `events=` list. The
+design of the example ([agent-proxy-example.md](../proposals/archive/agent-proxy-example.md),
+section 8) has the details.
 
 ### Thresholds and calibration
 

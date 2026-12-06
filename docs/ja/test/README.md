@@ -99,7 +99,7 @@ readyのPRは必要なジョブだけを実行し、全体を約15分で終え�
 | `tests` | `test/`、`test.sh`、`.github/workflows/test.yml` | `test.yml`の標準の4セル。`soak`が真ならソーク、`perf`が真なら比較。`test.sh`か`test/nginx-tests/`を変えたときは、作者が手元でnginx-testsも流す |
 | `docs` | `docs/`、トップレベルにあるMarkdownのファイル、`AUTHORS`、`LEGAL`、`LICENSE`、`MITL` | ジョブなし。手元で検査：[サイトのCI](#サイトのci)（`next`）、[2.xページの検査](#サイトの2xページ)（`master`） |
 | `site` | `.github/workflows/site.yml`と`site/` | ジョブなし。`docs`と同じ |
-| `examples` | `examples/` | examples。サイトは`docs`と同じ扱い |
+| `examples` | `examples/` | examples。サイトは`docs`と同じ扱い。`examples/agent-proxy`のうちnginxが動かすファイル(`nginx.conf`、`proxy.rb`、`tables.rb`)は、`agent_reference.rb`とシナリオ`reference_stream_50`が動かすので、`tests`、`soak`、`perf`にも数える。examplesは、自分のパスフィルタで、`examples/agent-proxy`のモックのプロバイダである`test/soak/mock_llm.rb`の変更でも動く |
 | `workflows` | `.github/`のうち`test.yml`と`site.yml`を除いたもの | zizmorは全ワークフローを検査。`.github/workflows/`と`.github/codeql/`はCodeQLも対象。`images`と`tarball`は自分のファイルで動く |
 | `dist` | `dist/` | パスフィルタで`images`と`tarball`が動き、すべてのイメージのセルとtarballをビルドして検査する。何もpushしない。`test.yml`は何も流さない。作者は先に、手元のマシンで動くセルをビルドする([イメージとソースのtarball](#イメージとソースのtarball)) |
 
@@ -420,7 +420,7 @@ test.sh: nginx (pid 374) did not end within 60 seconds (NGINX_STOPTIME) after 6 
 - `test/t/cases/_second_instance.rb`が起動する2つ目のnginxが使う、18116と12357
 - `test/t/cases/config_hooks.rb`が起動するnginxが使う18158
 - `test/t/cases/stream_duplicate_hooks.rb`の`nginx -t`が使う12398
-- `test/t/cases/_agent_proxy_client.rb`が動かすLLMのモックのupstreamが使う、12372と12373
+- `test/t/cases/_agent_proxy_client.rb`と`test/t/cases/_agent_reference.rb`が動かすLLMのモックのupstreamが使う、12372と12373
 - `test/t/cases/_event_filter_client.rb`が動かすSSEのupstreamが使う18213
 - `test/t/ngx_mruby.rb`にあるstreamだけのテストが使う12399
 - `test/t/cases/http2_http3.rb`のHTTP/3が使うUDPの18173。同じ番号のTCPのポートは、このケースのHTTP/1.1とHTTP/2が使います([HTTP/2とHTTP/3](#http2とhttp3))
@@ -805,6 +805,12 @@ ngx_mrubyは、ハンドラで発生した例外を`error`のレベルでログ�
 | `agent_event_filter` | 50個の`response.output_text.delta`のイベントと`response.completed`から成るResponses APIのストリーム(58イベント)。イベントフィルタが`response.created`と`response.completed`について`agent_event_usage.rb`を実行し、ハンドラは`Nginx::Filter::Event#json`でusageを読む | keep-alive。すべてのストリームが1バイトも違わないことを比べる |
 | `agent_event_oversize` | 同じストリームを、`max_size=1k`のフィルタに通す。`response.completed`のデータはこれより大きいので、Rubyを通らずにクライアントへ届く。nginxはこのイベントについて`info`の行を書くが、ソークのエラーログのレベルは`warn`なので、この行は残らない | keep-alive。すべてのストリームが1バイトも違わないことを比べる |
 
+このほかに、`test/soak/nginx.reference.conf`の`/v1/messages`を使うシナリオが1つあります。このテンプレートは、`examples/agent-proxy/`の参照のエージェントプロキシを動かします(下の「性能の比較に入れた参照のエージェントプロキシのシナリオ」)。
+
+| シナリオ | モック | クライアント |
+|---|---|---|
+| `reference_stream_50` | 例のプロバイダa。`"model": "mock-claude-large"`の2 KBのボディに、50個の`content_block_delta`のイベント(55のイベント)から成るMessages APIのストリームを返す | keep-alive。キーは`local-key-team`。すべてのストリームがモックの出力と1バイトも違わないことと、プロバイダaの認証情報がモックに届いたことを確かめる |
+
 keep-aliveのクライアントは、`SOAK_CONCURRENCY`個の接続です。各接続は、レスポンスを読んでから次のリクエストを送ります。`soak.rb`は、すべてのレスポンスを確かめます。`disconnect`のクライアントは、スレッドごとに、100 msごとに16個のリクエストをまとめて送ります。こうすると、同時に開いているリクエストの数が、どのウィンドウでも同じになります。`agent_client_abort`のクライアントのモードは`:abort`で、`agent_upstream_reset`のクライアントのモードは`:cut`です。どちらのクライアントも`SOAK_CONCURRENCY`個のスレッドで、各スレッドは接続ごとに1つのリクエストを送り、届いたものを確かめます。
 
 ### エージェントプロキシのシナリオ
@@ -930,6 +936,12 @@ $ ONLY_RUN=1 SOAK_SCENARIOS=sleep,disconnect SOAK_N=100000 sh test/soak/run.sh
 - スキャンの命令の数は、`event_scan_*`から`event_plain_*`を引いた値です。6,667バイトで53,168 Ir、1バイトあたり7.97 Ir(1イベントあたり967 Ir)でした。121,619バイトでは927,514 Ir、1バイトあたり7.63 Ir(1イベントあたり923 Ir)でした。CIの`perf`ジョブのx86-64のランナーでは、50のdeltaで1バイトあたり8.78 Irでした。スキャンは、フィールド名とイベント名を1バイトずつ読み、`data`の行の値ではCRとLFを8バイトずつ探します。モックのイベントは短く(約121バイトで、そのうち26バイトが`event: content_block_delta`)、8バイトずつの探索よりも行ごとの処理の命令の数が大きくなります。50のdeltaのプロファイルでは、リクエストあたり、スキャンの関数が37,326 Ir、各フィールドの始まりと終わりの関数が約7,800 Irでした。
 - Rubyの分の命令の数は、`event_filter_*`から`event_scan_*`を引いた値です。50のdeltaで39,689 Ir、1000のdeltaで46,288 Irでした。計画は`hello`の11,856 IrをHとして目標を決めており、この値はそれぞれ3.3 Hと3.9 Hです。この中には、2回のRubyの実行(上の、Rubyの呼び出しを1回増やしたときの増分では、GCを除いて1回あたり約2,700 Ir)、2つのイベントのデータのコピー、ハンドラの処理が入ります。ハンドラの処理は、`Nginx::Filter::Event.new`、パスの先頭のメンバーだけを読む`#json`、`Nginx::Var`による2つの変数の設定です。
 - Rubyは、どちらの長さでもリクエストあたり2回、指定したイベントでだけ実行されます。aarch64では`ruby_calls`が3.00になります。再利用するfiberのレコードを消す`memset`から、callgrindが`ngx_mrb_start_fiber`への2つ目の入り口(`ngx_mrb_start_fiber'2`、約1,040 Ir)をリクエストごとに1回記録するためです。`ngx_mrb_fiber_init`と`mrb_fiber_new`の呼び出しは2回です。
+
+### 性能の比較に入れた参照のエージェントプロキシのシナリオ
+
+`reference_stream_50`は、計画の第8節にあるとおり、`examples/agent-proxy/`の参照のエージェントプロキシを端から端まで測ります。測る処理は次のとおりです。アクセスハンドラが、キーを確かめ、`body_json`で`model`を読み、共有辞書で予算を確かめて、転送先を選びます。nginxがストリームを中継します。イベントフィルタが、`message_start`と`message_delta`から使用量を読みます。ログのハンドラが、2回の`incr`で使用量を計上します。`test/soak/nginx.reference.conf`は、`__SOAK_EXAMPLE_HTTP__`の位置に、例の`nginx.conf`の`http {}`ブロックを入れます。そのとき、`test/soak/scenarios.rb`の`reference_http`が挙げる箇所を変えます。変えるのは、`proxy.rb`と`tables.rb`のパス、シナリオのポートでの`listen`、ほかのテンプレートと同じ`/status`と`/debug/stats`のlocation、`access_log off`、プロバイダaとして使うシナリオのモックのポートです。リクエストは、`proxy_stream_plain_50`と同じ2 KBのMessages APIのボディに`"model": "mock-claude-large"`と`x-api-key: local-key-team`を付けたもので、レスポンスは同じ50のdeltaのストリームです。
+
+2026-12-06の測定です。このシナリオを加えたプルリクエスト([#933](https://github.com/matsumotory/ngx_mruby/pull/933))を、nginx 1.31.8、Ubuntu 22.04(gcc 11、valgrind 3.18.1)、aarch64のコンテナで、`PERF_N=20000`で測りました。リクエストあたり249,813 Irで、GCを除くと217,237 Ir、GCとキャッシュに当たらない2回の定数の参照を除くと216,812 Irです。Rubyの実行はリクエストあたり5.00回です。`proxy_stream_plain_50`(54,065 Ir)との差は162,747 Irで、そのうち91,678 Irは`event_filter_50`のイベントフィルタの分、71,069 Irはアクセスハンドラとログのハンドラと、`events=`に挙げた名前が多い分です。詳しくは、この例の設計の文書([agent-proxy-example.md](../../proposals/archive/agent-proxy-example.md))の第8節にあります。
 
 ### しきい値とキャリブレーション
 
