@@ -14,14 +14,14 @@ const sample = loadSample(HOME_SHARED_DICT_SAMPLE, repoDir, `the shared dictiona
 // The Ruby handler first: it is what the section is about; then the
 // configuration that declares the zone.
 const shown = ['script', 'conf'].map((key) => sample.shown.find((item) => item.key === key));
-const guide = ja ? '/ja/guides/rate-limit/#すべてのワーカーで1日の上限を数える' : '/guides/rate-limit/#count-a-daily-limit-across-workers';
+const guide = ja ? '/ja/guides/rate-limit/#すべてのワーカーで1日のリクエストを数える' : '/guides/rate-limit/#count-a-daily-limit-across-workers';
 // Text in backquotes is code.
 const parts = (text) => text.split('`').map((part, i) => (i % 2 ? { code: part } : { text: part }));
 const notes = ja
   ? [
       '数えるには`incr`を使います。`get`で読んで`set`で書くと、2つのワーカーが同時に同じ値を読み、片方の数が失われます。',
       'TTLは、`incr`がエントリを作るときに決まります。そのため`86400`は、毎日0時に戻る上限ではなく、キーの最初のリクエストから24時間の窓です。',
-      'リロードでは、ゾーンの名前とサイズが同じならエントリが残ります。サイズを変えたとき、nginxを止めたとき、バイナリを更新したときは空になります。',
+      'リロードでは、ゾーンの名前とサイズが同じならエントリが残ります。サイズを変えたとき、nginxを止めたとき、バイナリを更新したときは、ゾーンが空になります。',
       '`stream {}`のスクリプトでは、共有辞書を使えません。',
     ]
   : [
@@ -33,7 +33,7 @@ const notes = ja
 ---
 <section class="v3-shared-dict" aria-labelledby="shared-dict-title">
   <div class="home-copy">
-    <h2 id="shared-dict-title">{ja ? 'すべてのワーカーで、1つのカウンタを数える' : 'Count with one counter across all workers'}</h2>
+    <h2 id="shared-dict-title">{ja ? 'すべてのワーカーで、1つのカウンタを共有する' : 'Share one counter across all workers'}</h2>
     <p>{ja
       ? <>Rubyのグローバル変数はワーカーごとに別なので、そこに置いたカウンタは、そのワーカーが受けたリクエストしか数えません。3.0で入った共有辞書は、nginxの共有メモリにあり、すべてのワーカーが同じ値を読み書きします。<code>http</code>ブロックの<code>mruby_shared_dict</code>で宣言し、<code>Nginx::SharedDict</code>で読み書きします。3.0.0-alpha.4から使えます。</>
       : <>A Ruby global variable belongs to one worker, so a counter in it counts only the requests of that worker. The shared dictionary of 3.0 lives in nginx's shared memory, and all workers read and change the same values. Declare it with <code>mruby_shared_dict</code> in the <code>http</code> block, and use it through <code>Nginx::SharedDict</code>. It is in the pre-releases since 3.0.0-alpha.4.</>}</p>

@@ -56,7 +56,7 @@ const items = [
       "nginx's `proxy_read_timeout` bounds the wait for the response header and every pause of a stream, so a relay of model APIs has to keep it long. `mruby_upstream_first_byte_timeout`, new in 3.0, bounds the wait for the header alone; when it ends, nginx sends the request to the next server as `proxy_next_upstream` says, or answers 504.",
     ],
     href: prefix + '/guides/first-byte-deadline/',
-    link: ['応答しない上流を打ち切る例と、期限の数え始めと終わり', 'An example that gives up on a silent upstream, and when the deadline starts and ends'],
+    link: ['応答しない上流を打ち切る例と、期限の計測の始まりと終わり', 'An example that gives up on a silent upstream, and when the deadline starts and ends'],
   },
   {
     title: ['logハンドラで作った値をaccess_logに書く', 'Write what a log handler computes into access_log'],
@@ -74,7 +74,7 @@ const items = [
       'On 2.x, `sub_request` in a content handler was not documented, and calling it after `sleep` raised. On 3.0 a content handler waits for the response of the subrequest without blocking and can send its own response from it.',
     ],
     href: prefix + '/guides/subrequest/',
-    link: ['サブリクエストの応答から答える例', 'An example that answers from a subrequest'],
+    link: ['サブリクエストの応答を使ってレスポンスを返す例', 'An example that answers from a subrequest'],
   },
   {
     title: ['ヘッダが二重に送られず、誤りは例外になる', 'Headers are not sent twice, and mistakes raise'],

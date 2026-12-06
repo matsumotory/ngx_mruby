@@ -174,7 +174,7 @@ const label = status => labels[status][ja ? 0 : 1];
         <li>JSONのリクエストボディから、モデルなどの値を1つだけ、ボディ全体をRubyの値にせずに読む仕組み。<a href={bodyJson}><code>Nginx::Request#body_json</code>の使い方と制約</a></li>
         <li>これらの部品と、共有辞書、最初のバイトの期限で作る、リファレンス実装のエージェントプロキシ。<a href={guide}>プロキシの構成と、例で省いたこと</a></li>
       </ul>
-      <p>どれも{release}にはまだありませんが、v3開発版の<code>next</code>ブランチには入っています。リファレンス実装のエージェントプロキシは、<a href={example}>実行例</a>をDocker Composeで手元で動かせます。部品と順序は<a href={plan}>v3の計画の6節にあるステップ7</a>に書いています。</p>
+      <p>どれも{release}にはまだありませんが、v3開発版の<code>next</code>ブランチには入っています。リファレンス実装のエージェントプロキシの<a href={example}>実行例</a>は、Docker Composeを使って手元で動かせます。部品と順序は<a href={plan}>v3の計画の6節にあるステップ7</a>に書いています。</p>
       <p>「設計中」は実行例と検証条件を示し、「構想」は用途の方向性を示します。どちらも、用途全体を動かすテストはまだありません。「開発版でテスト済み」は、用途の実行例をv3開発版のテストが動かしていることを示し、項目に書いた残りは設計中です。必要な機能と制約の詳細は、各項目の設計文書で確認できます。</p>
     </> : <>
       <p>The model routing example above runs locally today. The following designs apply nginx and Ruby to MCP authorization, model API fallback and access to websites.</p>

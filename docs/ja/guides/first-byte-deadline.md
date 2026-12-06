@@ -1,12 +1,12 @@
 # 応答しない上流を打ち切る
 
-3.0.0から使えます。何も送らない上流に対するnginxのタイムアウトは`proxy_read_timeout`の1つだけです。このタイムアウトは2回の読み込みの間を数え、レスポンスのヘッダを待つ時間にも、ボディの途中の休止にも同じように効きます。モデルAPIのストリーミングのレスポンスを中継するlocationでは、ストリームの最も長い休止より長くする必要があり、数分にすることもよくあります。2.xでは、リクエストを受け付けたまま応答しないサーバーがあると、クライアントもその時間だけ待たされます。
+3.0.0から使えます。何も送らない上流に対するnginxのタイムアウトは`proxy_read_timeout`の1つだけです。このタイムアウトは連続する2回の読み込みの間隔に効き、レスポンスのヘッダを待つ時間にも、ボディの途中の休止にも同じように効きます。モデルAPIのストリーミングのレスポンスを中継するlocationでは、この値をストリームの最も長い休止より長くする必要があり、数分にすることもよくあります。2.xでは、リクエストを受け付けたまま応答しないサーバーがあると、クライアントもその時間だけ待たされます。
 
-[`mruby_upstream_first_byte_timeout`](../../directives/README.md#mruby_upstream_first_byte_timeout)は、レスポンスのヘッダを待つ時間だけに期限を付けます。期限を過ぎると、nginxは`proxy_read_timeout`が切れたときと同じようにそのサーバーを諦め、`proxy_next_upstream`に従って次のサーバーへリクエストを送るか、504を返します。始まったレスポンスの休止には、`proxy_read_timeout`がそのまま効きます。このディレクティブでRubyは動きません。
+[`mruby_upstream_first_byte_timeout`](../../directives/README.md#mruby_upstream_first_byte_timeout)は、レスポンスのヘッダを待つ時間だけに期限を付けます。期限を過ぎると、nginxは`proxy_read_timeout`が切れたときと同じようにそのサーバーを諦め、`proxy_next_upstream`に従って次のサーバーへリクエストを送るか、504を返します。始まったレスポンスの休止には、`proxy_read_timeout`がそのまま効きます。このディレクティブを使っても、Rubyのコードは実行されません。
 
 ## サンプル
 
-upstreamには2つのサーバーがあります。1つ目は、レスポンスを始めないモデルAPIのように、リクエストを受け付けてから5秒間何も送りません。そのハンドラが下のスクリプトです。2つ目はすぐに応答するbackupです。期限は1秒で、`proxy_next_upstream error timeout`により、期限を過ぎるとnginxはbackupに送ります。
+upstreamには2つのサーバーがあります。1つ目は、レスポンスを始めないモデルAPIのように、リクエストを受け付けてから5秒間何も送りません。そのハンドラが下のスクリプトです。2つ目はすぐに応答するbackupです。期限は1秒で、`proxy_next_upstream error timeout`により、期限を過ぎるとnginxはリクエストをbackupに送ります。
 
 ```sample
 label: development
@@ -21,8 +21,8 @@ response: test/html/guide_first_byte.response
 
 ## 気を<wbr>つけること
 
-- 時間は、nginxがサーバーを選んだときに数え始めます。接続、TLSのハンドシェイク、リクエストの送信もこの時間に含まれます。nginxがレスポンスのヘッダをすべて読んだときに終わります。試行のたびに同じ時間があるので、応答しないサーバーが2つあると、クライアントは2倍の時間を待ちます。
+- nginxは、サーバーを選んだときに時間を計り始めます。接続、TLSのハンドシェイク、リクエストの送信もこの時間に含まれます。nginxがレスポンスのヘッダをすべて読んだときに終わります。試行ごとに同じ長さの期限がかかるので、応答しないサーバーが2つあると、クライアントは2倍の時間を待ちます。
 - nginxがPOSTを次のサーバーへ送るのは、`proxy_next_upstream ... non_idempotent`を書いたときだけです。1つ目のサーバーがすでに処理を始めていると、リクエストは2回処理されます。
 - nginxが変数から取るアドレス(`proxy_pass http://$address;`)には効きません。値が`upstream {}`ブロックの名前のときは効きます。効かないリクエストについては、nginxが`warn`のレベルのログを1行書きます。
-- `proxy_request_buffering off`のときと、`grpc_pass`では常に、時間が進む間もクライアントがボディを送るので、nginxがボディをすべて送るまで、時間は数え直されます。
-- このディレクティブが効くモジュールと、リクエストあたりの費用は、[ディレクティブのリファレンス](../../directives/README.md#mruby_upstream_first_byte_timeout)にあります。
+- `proxy_request_buffering off`のときと`grpc_pass`のときは、計測中もクライアントがボディを送り続けるため、nginxがボディを上流へ送り終えるまで計測をやり直します。
+- このディレクティブが効くモジュールと、リクエストあたりのコストは、[ディレクティブのリファレンス](../../directives/README.md#mruby_upstream_first_byte_timeout)にあります。
