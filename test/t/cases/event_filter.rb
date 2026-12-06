@@ -130,9 +130,9 @@ end
 
 # The parameters of the directives (nginx -t on a configuration of its own).
 [
-  ["mruby_output_event_filter_code 'x';", 'needs "events=" with the names of the events for the code'],
+  ["mruby_output_event_filter_code 'x';", 'invalid number of arguments in "mruby_output_event_filter_code" directive'],
   ["mruby_output_event_filter_code 'x' max_size=1k;", 'needs "events=" with the names of the events for the code'],
-  ["mruby_output_event_filter_code events=a;", 'needs the code first'],
+  ["mruby_output_event_filter_code events=a max_size=1k;", 'needs the code first'],
   ["mruby_output_event_filter_code 'x' events=a,,b;", 'an event name in "events=a,,b" is empty or longer than 256 bytes'],
   ["mruby_output_event_filter_code 'x' events=#{'n' * 257};", 'is empty or longer than 256 bytes'],
   ["mruby_output_event_filter_code 'x' events=a max_size=0;", 'invalid size in "max_size=0"'],
