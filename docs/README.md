@@ -27,9 +27,13 @@ kept separate. For the released 2.7 line, use the [stable documentation](https:/
 - [Access log](guides/access-log.md): write what Ruby decided into the log line.
 - [Subrequests](guides/subrequest.md): answer from the response of another location.
 - [Upstream request headers](guides/upstream-headers.md): set headers that the
-  upstream gets once.
+  upstream gets in one line.
 - [Ruby patterns](guides/pattern-matching.md): match a request with the
   pattern matching of mruby 4.1.
+- [JSON request bodies](guides/body-json.md): read one value of the body
+  without turning the whole body into Ruby values.
+- [Usage of a stream](guides/event-filter.md): read the usage of a streamed
+  answer from its server-sent events.
 - [Response filters](guides/body-filter.md): modify a response body.
 - [TCP connections](guides/tcp.md): check the client before relaying a connection.
 - [MCP gateway design](guides/mcp-gateway.md): an unverified architecture,
