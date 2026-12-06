@@ -15,7 +15,8 @@
 //   takes at most two lines and its longest line ends less than 6 em from
 //   the edge (4.9). A line other than the last that ends 2 em or more from
 //   the edge passes when the next line starts with a Latin name (a letter,
-//   a digit or one of _ $ @ : / . # ~ -): a name is a word and does not
+//   a digit or one of _ $ @ : / . # ~ -, after an opening bracket or a
+//   quote, if any): a name is a word and does not
 //   break inside (JLREQ 3.2.6), so the gap is its width. The blocks that
 //   pass this way are counted and printed. Gaps that kana, kanji, keep-all,
 //   <wbr> or nowrap leave still fail;
@@ -126,7 +127,9 @@ function inspect(cfg) {
   // The gap at the right edge: the longest line ends less than limit em
   // from the edge, or every line that ends that far, other than the last,
   // is followed by a line that starts with a Latin name (4.9, "Right edge")
-  const NAME_START = /^[A-Za-z0-9_$@:\/.#~-]/;
+  // An opening bracket or a quote cannot end a line (JLREQ 3.1.8), so it
+  // moves with the name after it: "(test/conf/..." starts with a name too.
+  const NAME_START = /^[(\[{"'`<]?[A-Za-z0-9_$@:\/.#~-]/;
   const LINE_START = /^[、。，．）」』】〕〉》］｝・：；！？]/;
   const edge = (el, ls, right, limit, fsz) => {
     for (const l of ls.slice(1)) if (LINE_START.test(l.text.trimStart())) counts.lineStarts++;
