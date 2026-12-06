@@ -227,8 +227,7 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
-  request is the one that explains each capability of v3 on its own
-  (`next`, the branch `claude/v3-features-one-by-one`, writes this text),
+  request is [#934](https://github.com/matsumotory/ngx_mruby/pull/934) (`next`),
   below. `v2.x` mirrors `master`.
   The latest pre-release is 3.0.0-alpha.5: the tag `v3.0.0-alpha.5` is
   on `2829bfdc3`, the merge of the `mruby_upstream_keepalive` fixes from the
@@ -1288,8 +1287,8 @@
   GHSA-qq6c-wv62-6wjh from the entry of the early-response fix in
   `docs/releases/v2.7.17.md` and `.ja.md`, and shortens its Japanese
   heading. It was merged on 2026-12-01 at 14:58 JST as `629a2b57b`.
-- The pull request of the branch `claude/v3-features-one-by-one` (`next`,
-  open, writes this entry): explains each capability that only v3 has on
+- [#934](https://github.com/matsumotory/ngx_mruby/pull/934) (`next`, open,
+  writes this entry): explains each capability that only v3 has on
   its own, as the owner decided on 2026-12-06 (see "Decisions"). The home
   page gets a section on the shared dictionary below the hero
   (`SharedDictHome.astro`), with the tested example of a daily limit per
@@ -2359,8 +2358,7 @@ checking whether a decision fits the evidence and requirements.
   the rule, and the home page was updated once per pre-release.
   Constraints: what is in a pre-release, what is only on `next` and what is
   planned stay apart. Written in: AGENTS.md "Presenting v3" and the review
-  checklist, by the pull request of the branch
-  `claude/v3-features-one-by-one`.
+  checklist, by [#934](https://github.com/matsumotory/ngx_mruby/pull/934).
 - **2026-12-06, release 2.7.19.** 2.7.19 is released with the fix of the
   vendored ngx_devel_kit for nginx's complex value end code (#921), after
   the check before the tag (#922). Scope: `master` at `368086187`.
