@@ -1784,7 +1784,7 @@ API) in three places:
 
 - the soak test (`agent_*` scenarios) and the performance comparison
   (`proxy_*`, `responses_stream_plain_*`, `auth`, `route_json_*`,
-  `peer_hook_*`, `first_byte_*`), which
+  `json_read_*`, `peer_hook_*`, `first_byte_*`), which
   start it as a process of its own on the port base + 2 (12362 and 12372)
   for each scenario, with the options of the scenario (`mock` in
   `test/soak/scenarios.rb`);
@@ -2058,9 +2058,9 @@ The default scenarios, each one location in `test/soak/nginx.conf`, except
 | `disconnect` | `Nginx::Async.sleep 50`, then the body | one request per connection, closed without reading the response |
 | `shared_dict` | `incr` and `set` of keys that no request used before, with a time to live of 0.02 s, and `get`, `delete`, `keys` and an `incr` that raises; the body says whether `size` is below 2000 in the zone without `evict` | keep-alive |
 
-and four agent proxy scenarios, each in `/v1/route` or
-`/v1/responses/route` of `test/soak/nginx.agent.conf` (see "Agent proxy
-scenarios" below) in front of the mock LLM:
+and five agent proxy scenarios, each in `/v1/route`,
+`/v1/responses/route` or `/v1/json_read_file` of `test/soak/nginx.agent.conf`
+(see "Agent proxy scenarios" below) in front of the mock LLM:
 
 | Scenario | Mock | Client |
 |---|---|---|
@@ -2068,6 +2068,7 @@ scenarios" below) in front of the mock LLM:
 | `agent_client_abort` | writes 10 events, then holds the stream until nginx closes the connection | one request per connection: reads the head and the first 3 events, checks them, closes |
 | `agent_upstream_reset` | writes 10 events, then resets the connection | one request per connection: reads to EOF and checks that the body is exactly the 10 events, without the end of the chunked body |
 | `agent_responses_stream` | Responses streams of 50 `response.output_text.delta` events and `response.completed` (58 events), through `/v1/responses/route` | keep-alive; every stream is compared byte for byte |
+| `agent_json_read_file` | a message, through `/v1/json_read_file`: the 64 KB body with `"model"` last goes to a temporary file, the access handler reads three values from it with `Nginx::Request#body_json`, and `proxy_pass` sends the body from the file | keep-alive; every response is compared byte for byte |
 
 and one in `/given_up` of `test/soak/nginx.first_byte.conf`, a template of its
 own because an nginx without the directive does not start with it:
@@ -2107,15 +2108,25 @@ the mock during a scenario either. The handlers are in `test/soak/handlers/`:
 - `agent_route.rb` (access handler of `/v1/route` and
   `/v1/responses/route`, with `mruby_enable_read_request_body on`):
   `JSON.parse(r.body)["model"]`, one Hash lookup, and `$agent_backend` for
-  `proxy_pass http://$agent_backend`.
+  `proxy_pass http://$agent_backend`;
+- `agent_json_read.rb` (access handler of `/v1/json_read`): the same with
+  `r.body_json("model")` instead of `JSON.parse`;
+- `agent_json_read_file.rb` (access handler of `/v1/json_read_file`, whose
+  `client_body_buffer_size 16k` puts a 64 KB body in a temporary file):
+  `body_json` of `model`, `max_tokens` and the role of the first message,
+  then the routing of `agent_json_read.rb`.
 
-`/v1/plain` and `/v1/route` proxy to the mock's `/v1/messages`, and
+`/v1/plain`, `/v1/route`, `/v1/json_read` and `/v1/json_read_file` proxy
+to the mock's `/v1/messages`, and
 `/v1/responses/plain` and `/v1/responses/route` to its `/v1/responses`.
 The request bodies are Messages requests of exactly 2 KB or 64 KB, and
 Responses requests of exactly 2 KB for the `responses_*` and
 `agent_responses_*` scenarios (`MockLLM.request_body`, with `api:
-:responses`); `"model"` is the first key of each, and the bodies of the
-streams have `"stream": true`. The abort and reset scenarios have no
+:responses`); `"model"` is the first key of each, except in the bodies of
+`json_read_last_*` and `agent_json_read_file`, which put it after the
+messages (`model_last: true`), and the bodies of the streams have
+`"stream": true`. The `json_read_*` scenarios of the comparison send
+Messages requests of 2 KB, 64 KB, 512 KB and 4 MB. The abort and reset scenarios have no
 Responses counterpart: nginx relays the bytes of either API the same way.
 In each `agent_*` scenario the soak starts the mock (port base + 2) before
 nginx, and after the last sample checks its counters: it read exactly the
@@ -2599,8 +2610,9 @@ The HTTP scenarios are those of the soak test that use keep-alive clients:
 `hello`, `headers`, `var`, `filter`, `sleep`, `sub_request` and `file` (see
 the table in "Soak test for memory"), the `dict_*` scenarios of "Shared
 dictionary scenarios in the comparison" below, the agent proxy scenarios of "Agent
-proxy scenarios" below and the `peer_hook_*` and `first_byte_*` scenarios of
-"First-byte deadline scenarios in the comparison" below, plus the TCP
+proxy scenarios" below, the `peer_hook_*` and `first_byte_*` scenarios of
+"First-byte deadline scenarios in the comparison" below and the `json_read_*`
+scenarios of "JSON body read scenarios in the comparison" below, plus the TCP
 `stream_sleep` scenario.
 `disconnect` is not measured. For each scenario, and
 for the base and the head in turn, `test/perf/perf.rb`:
@@ -2964,6 +2976,40 @@ scenario runs Ruby or the GC.
   were 4.47 and 4.33 in the base and 4.80 and 4.85 in the head, at about 1000 Ir
   each. The head without the directive, with 4.85 and 4.83 calls, differs from
   the head by -1 and +338 Ir.
+
+### JSON body read scenarios in the comparison
+
+These scenarios measure
+[Nginx::Request#body_json](../class_and_method/README.md#nginxrequestbody_jsonpath---object)
+in `/v1/json_read` of `test/soak/nginx.agent.conf`, whose access handler
+`agent_json_read.rb` routes by `r.body_json("model")` as `agent_route.rb`
+does with `JSON.parse`. The bodies are Messages requests of exactly 2 KB, 64
+KB, 512 KB and 4 MB (`MockLLM.request_body`): `json_read_2k`,
+`json_read_64k`, `json_read_512k` and `json_read_4m` have `"model"` first,
+and `json_read_last_*` of the same sizes have it after the messages. The
+first call checks the whole body, so the two sets should cost the same. The
+default set has the 2 KB and 64 KB scenarios; name the 512 KB and 4 MB ones
+in `PERF_SCENARIOS`, with a smaller `PERF_N` (with 400, a 4 MB scenario took
+14 seconds per build). A base without `body_json` answers 500, and its rows
+are `n/a (base: unexpected response)`.
+
+First measurement, 2026-12-06: the head of the PR that added the method,
+nginx 1.31.8, Ubuntu 22.04 (gcc 11, valgrind 3.18.1), container on aarch64;
+`PERF_N=20000` for 2 KB and 64 KB, `PERF_N=400` for 512 KB and 4 MB and for
+`route_json_64k`. Ir per request without the GC:
+
+| Size | `proxy_plain_*` | `json_read_*` | `json_read_last_*` | `route_json_*` |
+|---|---|---|---|---|
+| 2 KB | 21775 | 39346 | 39403 | 98495 |
+| 64 KB | 22085 | 189802 | 189862 | 1592651 |
+| 512 KB | - | 1280208 | 1280124 | - |
+| 4 MB | - | 10000175 | 10000055 | - |
+
+From 2 KB to 4 MB, each KB more costs about 2,430 Ir (2,427 from 2 KB to 64
+KB, 2,433 above), nginx's work for the larger body included; `JSON.parse`
+costs about 24,100 per KB. The padding of these bodies is ASCII in one
+string, which the reader skips 8 bytes at a time: a body with many escapes or
+multi-byte characters costs more per KB.
 
 ### Thresholds and calibration
 

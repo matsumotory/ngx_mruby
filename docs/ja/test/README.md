@@ -658,7 +658,7 @@ PRでは、nginx-testsは動きません。[nginx-testsを実行する](#nginx-t
 
 `test/soak/mock_llm.rb`は、HTTP/1.1のサーバです。`POST /v1/messages`にはAnthropic Messages APIと同じように答え、`POST /v1/responses`にはOpenAI Responses APIと同じように答えます。動かすにはCRuby 3.0以降が要ります。エージェントプロキシは、LLMのAPIの前に置いた、ngx_mrubyを入れたnginxです。このモックは、次の3つの場所で、エージェントプロキシのupstreamの代わりを務めます。
 
-- メモリのソークテストの`agent_*`のシナリオと、性能の比較の`proxy_*`、`responses_stream_plain_*`、`auth`、`route_json_*`、`peer_hook_*`、`first_byte_*`のシナリオ：ソークテストと性能の比較は、シナリオごとに、モックを別のプロセスとして、ポートのベース+2で起動します。ポートは12362と12372です。オプションはシナリオのもので、`test/soak/scenarios.rb`の`mock`にあります。
+- メモリのソークテストの`agent_*`のシナリオと、性能の比較の`proxy_*`、`responses_stream_plain_*`、`auth`、`route_json_*`、`json_read_*`、`peer_hook_*`、`first_byte_*`のシナリオ：ソークテストと性能の比較は、シナリオごとに、モックを別のプロセスとして、ポートのベース+2で起動します。ポートは12362と12372です。オプションはシナリオのもので、`test/soak/scenarios.rb`の`mock`にあります。
 - ケースの`test/t/cases/agent_proxy.rb`：そのヘルパーの`test/t/cases/_agent_proxy_client.rb`は、リクエストを送る間、モックを自分のプロセスの中で12372と12373で動かします。ケースは、現在のビルドで動くエージェントプロキシのレシピを、`test/conf/conf.d/60-agent-proxy.conf`のサーバで確かめます。このサーバのポートは18132です。レシピは5つあります。1つ目はserver rewriteハンドラで、既知でないクライアントのキーを401で拒否し、serverのレベルの`error_page`がJSONのボディを付けます。そのリクエストはupstreamに届きません。2つ目はaccessハンドラで、JSONのボディの`model`で2つのupstreamブロックの1つを選び、クライアントの認証情報を差し替えます。3つ目は、クライアントのキーごとの`limit_conn`です。拒否は、`limit_conn_status 460`と`error_page`を通して、`retry-after`の付いたJSONの429になります。クライアントがストリームを閉じた後は、スロットがまた空きます。4つ目は、upstreamの529を変えずにクライアントへ渡すことです。5つ目は、`$upstream_status`を読むlogハンドラです。同じレシピは、`location = /v1/responses`でも、Responses APIのリクエストで動きます。そこでは、プロキシ自身が返す401と429のボディはResponses APIのエラーの形式を使い、upstreamのエラーは503と429です。ケースは、50個のデルタのストリームが1バイトも違わずに届くことも確かめます。確かめるストリームは、Messages APIのストリーム1つと、ストリームを終えるイベントの種類ごとのResponses APIのストリーム1つずつです。
 
 ```console
@@ -781,7 +781,7 @@ ngx_mrubyは、ハンドラで発生した例外を`error`のレベルでログ�
 | `disconnect` | `Nginx::Async.sleep 50`の後、レスポンスのボディを出力する | 接続ごとに1つのリクエストを送り、レスポンスを読まずに、その接続をすぐ閉じる |
 | `shared_dict` | どのリクエストもまだ使っていないキーに、0.02秒のTTLを付けて`incr`と`set`を呼ぶ。`get`、`delete`、`keys`と、例外を出す`incr`も呼ぶ。`evict`の無いゾーンの`size`が2000より小さいかどうかを、レスポンスのボディに出す | keep-alive |
 
-加えて、エージェントプロキシのシナリオが4つあります。どれも、モックのLLMの前に置いた`test/soak/nginx.agent.conf`の`/v1/route`か`/v1/responses/route`を使います。説明は下の「エージェントプロキシのシナリオ」にあります。
+加えて、エージェントプロキシのシナリオが5つあります。どれも、モックのLLMの前に置いた`test/soak/nginx.agent.conf`の`/v1/route`、`/v1/responses/route`、`/v1/json_read_file`のどれかを使います。説明は下の「エージェントプロキシのシナリオ」にあります。
 
 | シナリオ | モック | クライアント |
 |---|---|---|
@@ -789,6 +789,7 @@ ngx_mrubyは、ハンドラで発生した例外を`error`のレベルでログ�
 | `agent_client_abort` | 10個のイベントを書き、nginxがその接続を閉じるまでストリームの送信を止めておく | 接続ごとに1つのリクエスト。レスポンスのヘッダと最初の3つのイベントを読み、それを確かめてから、接続を閉じる |
 | `agent_upstream_reset` | 10個のイベントを書き、その接続をリセットする | 接続ごとに1つのリクエスト。EOFまで読み、ボディがちょうど10個のイベントで、chunkedのボディの終わりが無いことを確かめる |
 | `agent_responses_stream` | 50個の`response.output_text.delta`のイベントと`response.completed`を持つ、Responsesのストリーム。イベントは全部で58個。`/v1/responses/route`を通して中継する | keep-alive。すべてのストリームが1バイトも違わないことを比べる |
+| `agent_json_read_file` | `/v1/json_read_file`を通したメッセージ。`"model"`を最後に置いた64 KBのボディは一時ファイルに入り、accessハンドラが`Nginx::Request#body_json`でそこから3つの値を読む。`proxy_pass`は、そのファイルからボディを送る | keep-alive。すべてのレスポンスが1バイトも違わないことを比べる |
 
 このほかに、`test/soak/nginx.first_byte.conf`の`/given_up`を使うシナリオが1つあります。ディレクティブを知らないnginxはこのテンプレートで起動できないので、ほかのシナリオとテンプレートを分けています。
 
@@ -805,8 +806,10 @@ keep-aliveのクライアントは、`SOAK_CONCURRENCY`個の接続です。各�
 - `agent_init.rb`：`mruby_init_worker`のハンドラです。クライアントのキー、認証情報、モデルのテーブルを用意します。
 - `agent_auth.rb`：server `auth.agent.test`のserver rewriteハンドラです。`Authorization`か`x-api-key`からクライアントのキーを探し、3つの変数を設定します。キーを探すのに、Hashを合わせて2回引きます。
 - `agent_route.rb`：`/v1/route`と`/v1/responses/route`のaccessハンドラで、そのlocationには`mruby_enable_read_request_body on`を指定しています。`JSON.parse(r.body)["model"]`を実行し、Hashを1回引いて、`proxy_pass http://$agent_backend`のための`$agent_backend`の値を設定します。
+- `agent_json_read.rb`：`/v1/json_read`のaccessハンドラです。`JSON.parse`の代わりに`r.body_json("model")`を使い、ほかは`agent_route.rb`と同じです。
+- `agent_json_read_file.rb`：`/v1/json_read_file`のaccessハンドラです。このlocationは`client_body_buffer_size 16k`なので、64 KBのボディは一時ファイルに入ります。`body_json`で`model`、`max_tokens`、最初のメッセージのroleを読み、その後は`agent_json_read.rb`と同じように振り分けます。
 
-`/v1/plain`と`/v1/route`は、モックの`/v1/messages`へプロキシします。`/v1/responses/plain`と`/v1/responses/route`は、モックの`/v1/responses`へプロキシします。リクエストのボディは、ちょうど2 KBか64 KBのMessagesのリクエストです。`responses_*`と`agent_responses_*`のシナリオでは、ちょうど2 KBのResponsesのリクエストです。ボディは`MockLLM.request_body`が作り、Responsesのボディには`api: :responses`を渡します。どのボディでも`"model"`が最初のキーで、ストリームのボディには`"stream": true`があります。abortとresetのシナリオには、Responsesに対応するシナリオがありません。nginxは、どちらのAPIのバイトも、同じように中継するからです。
+`/v1/plain`、`/v1/route`、`/v1/json_read`、`/v1/json_read_file`は、モックの`/v1/messages`へプロキシします。`/v1/responses/plain`と`/v1/responses/route`は、モックの`/v1/responses`へプロキシします。リクエストのボディは、ちょうど2 KBか64 KBのMessagesのリクエストです。`responses_*`と`agent_responses_*`のシナリオでは、ちょうど2 KBのResponsesのリクエストです。ボディは`MockLLM.request_body`が作り、Responsesのボディには`api: :responses`を渡します。`json_read_last_*`と`agent_json_read_file`のボディは`"model"`をmessagesの後に置き(`model_last: true`)、ほかのボディでは`"model"`が最初のキーです。ストリームのボディには`"stream": true`があります。性能の比較の`json_read_*`のシナリオは、2 KB、64 KB、512 KB、4 MBのMessagesのリクエストを送ります。abortとresetのシナリオには、Responsesに対応するシナリオがありません。nginxは、どちらのAPIのバイトも、同じように中継するからです。
 
 各`agent_*`のシナリオで、ソークテストはnginxより先にモックを起動します。モックのポートは、ベースのポートに2を足した番号です。最後のサンプルの後、ソークテストはモックのカウンタを確かめます。モックが読んだリクエストは、ソークテストが送ったリクエストとちょうど同じ数でなければなりません。その数は1 + `SOAK_WARMUP` + `SOAK_N`です。また、そのすべてのリクエストが、シナリオが決める終わり方で終わっていなければなりません。`agent_stream`では、レスポンスを最後まで書き終えることです。`agent_client_abort`では、nginxが接続を閉じるまでストリームを止めておくか、モックがまだ書いている間に接続が閉じていたことです。`agent_first_byte`では、nginxが接続を閉じるまでリクエストを待たせることです。`agent_upstream_reset`では、接続をリセットすることです。モックが出力したものは`logs/mock.<scenario>.log`に書かれます。
 
@@ -1000,7 +1003,7 @@ Apple siliconでは、これが`arm64`のセルです。`amd64`のセルは、`-
 
 ### 何を測るか
 
-HTTPでは、ソークのkeep-aliveのシナリオ、下の「性能の比較に入れた共有辞書のシナリオ」の`dict_*`、下のエージェントプロキシのシナリオ、下の「性能の比較に入れた最初のバイトの期限のシナリオ」の`peer_hook_*`と`first_byte_*`を測ります。ソークのkeep-aliveのシナリオは`hello`、`headers`、`var`、`filter`、`sleep`、`sub_request`、`file`です。
+HTTPでは、ソークのkeep-aliveのシナリオ、下の「性能の比較に入れた共有辞書のシナリオ」の`dict_*`、下のエージェントプロキシのシナリオ、下の「性能の比較に入れた最初のバイトの期限のシナリオ」の`peer_hook_*`と`first_byte_*`、下の「性能の比較に入れたJSONのボディの読み取りのシナリオ」の`json_read_*`を測ります。ソークのkeep-aliveのシナリオは`hello`、`headers`、`var`、`filter`、`sleep`、`sub_request`、`file`です。
 
 TCPでは`stream_sleep`を測ります。`disconnect`は測りません。
 
@@ -1141,6 +1144,21 @@ Responsesのストリームは、2026年10月19日に測りました。`next`の
 - ディレクティブの無いlocationからupstreamへ送るリクエストでは、46命令増えます。増えるのは、`peer.init`のラッパーと、logフェーズのハンドラです。このハンドラ自身の命令は12で、この設定のすべてのリクエストで動きます。
 - 期限のあるリクエストでは、264命令増えます。上のフックに、リクエストのプールから確保する構造体、`get`と`free`のラッパー、1つのタイマーの設定と削除が加わります。
 - ストリームの差は、レスポンスが届いたタイミングで変わります([エージェントプロキシのシナリオ](#性能の比較に入れたエージェントプロキシのシナリオ))。リクエストあたりの`non_buffered_calls`は、ベースで4.47と4.33、ヘッドで4.80と4.85でした。1回あたり約1000命令です。ディレクティブ無しのヘッドは4.85と4.83回で、ヘッドとの差は-1と+338命令です。
+
+### 性能の比較に入れたJSONのボディの読み取りのシナリオ
+
+これらのシナリオは、`test/soak/nginx.agent.conf`の`/v1/json_read`で、[Nginx::Request#body_json](../../class_and_method/README.md#nginxrequestbody_jsonpath---object)を測ります。このlocationのaccessハンドラ`agent_json_read.rb`は、`r.body_json("model")`でupstreamを選びます。`agent_route.rb`が`JSON.parse`でしていることと同じです。ボディは、ちょうど2 KB、64 KB、512 KB、4 MBのMessagesのリクエストで、`MockLLM.request_body`が作ります。`json_read_2k`、`json_read_64k`、`json_read_512k`、`json_read_4m`では`"model"`が最初のキーで、同じサイズの`json_read_last_*`では`"model"`をmessagesの後に置きます。最初の呼び出しはボディ全体を確かめるので、2つの組の命令の数は同じになるはずです。デフォルトのセットには、2 KBと64 KBのシナリオが入ります。512 KBと4 MBのシナリオは、`PERF_SCENARIOS`で指定し、`PERF_N`を小さくして測ります。`PERF_N`が400のとき、4 MBのシナリオ1つに、ビルドごとに14秒かかりました。`body_json`の無いベースは500を返すので、その行は`n/a (base: unexpected response)`になります。
+
+最初の測定は2026-12-06です。このメソッドを加えたプルリクエストのヘッドを、nginx 1.31.8、Ubuntu 22.04(gcc 11、valgrind 3.18.1)、aarch64のコンテナで測りました。2 KBと64 KBは`PERF_N=20000`、512 KBと4 MBと`route_json_64k`は`PERF_N=400`です。値は、GCを除いたリクエストあたりのIrです。
+
+| サイズ | `proxy_plain_*` | `json_read_*` | `json_read_last_*` | `route_json_*` |
+|---|---|---|---|---|
+| 2 KB | 21775 | 39346 | 39403 | 98495 |
+| 64 KB | 22085 | 189802 | 189862 | 1592651 |
+| 512 KB | - | 1280208 | 1280124 | - |
+| 4 MB | - | 10000175 | 10000055 | - |
+
+2 KBから4 MBまで、ボディが1 KB増えるごとに約2430 Ir増えます。2 KBから64 KBまでは2427 Ir、それより上は2433 Irです。この値には、大きくなったボディを受け取るnginxの処理も入ります。`JSON.parse`は、1 KBあたり約24100 Irです。これらのボディのパディングは、1つの文字列の中のASCIIで、読み取りの処理はそこを8バイトずつ読み飛ばします。エスケープやマルチバイトの文字の多いボディでは、1 KBあたりの命令の数は増えます。
 
 ### しきい値とキャリブレーション
 
