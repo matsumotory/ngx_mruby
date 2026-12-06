@@ -11,7 +11,10 @@
 //   code blocks and diagrams included (4.6); the colors in the style
 //   attributes of highlighted spans are code colors, text or text-muted;
 //   in dark, no color is #000000 and surface is lighter than bg (4.7);
-// - monospace only where 4.3, item 2 puts it;
+// - monospace only where 4.3, item 2 puts it: the numbers of table cells
+//   (td.num) are monospace, and no column header (th) is;
+// - at 402 px, the text of two cells of numbers side by side in a table
+//   row at least --space-4 (16 px) apart;
 // - no box-shadow, text-shadow, backdrop-filter or gradient (4.3 item 5),
 //   also with the search dialog open (while its results load and after
 //   they have loaded), and at 402 px with the menu open;
@@ -263,10 +266,10 @@ function inspect(cfg) {
   // Monospace only where 4.3, item 2 puts it
   const first = (el) => getComputedStyle(el).fontFamily.split(',')[0].trim().replace(/^["']|["']$/g, '');
   const mono = cfg.mono;
-  for (const el of document.querySelectorAll('code, pre, kbd, samp, .site-title, td.num, th.num')) {
+  for (const el of document.querySelectorAll('code, pre, kbd, samp, .site-title, td.num')) {
     if (visible(el) && first(el) !== mono) fail(el, `font-family starts with ${first(el)}, not ${mono}`);
   }
-  for (const el of document.querySelectorAll('.site-markdown-content :is(p, li, h1, h2, h3, h4, td:not(.num), th:not(.num), figcaption), h1#_top, .sidebar-content a, site-toc a, .site-aside__title')) {
+  for (const el of document.querySelectorAll('.site-markdown-content :is(p, li, h1, h2, h3, h4, td:not(.num), th, figcaption), h1#_top, .sidebar-content a, site-toc a, .site-aside__title')) {
     if (visible(el) && !el.closest('pre, code, .expressive-code') && first(el) === mono) fail(el, `font-family starts with the monospace face ${mono}`);
   }
   // Roles of the scale
@@ -375,6 +378,30 @@ function inspect(cfg) {
     if (!h1) fails.push('the home page has no h1#_top');
     else if (n > max) fail(h1, `the home page heading takes ${n} lines at ${cfg.width} px, over ${max}`);
     cfg.counts.homeHeading = n;
+  }
+  // Columns of a table at 402 px: the text of two cells of numbers (class
+  // num) side by side in a row stays at least --space-4 (16 px) apart, so
+  // that the numbers of adjacent columns do not read as one run ("Code,
+  // identifiers and lists that read the same on a phone" in section 4 of
+  // docs/proposals/site.md).
+  if (cfg.phone) {
+    const min = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--space-4'));
+    const ink = (el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const rs = [...range.getClientRects()].filter((r) => r.width > 0);
+      return rs.length ? { left: Math.min(...rs.map((r) => r.left)), right: Math.max(...rs.map((r) => r.right)) } : null;
+    };
+    for (const tr of document.querySelectorAll('.site-markdown-content table tr')) {
+      if (!visible(tr)) continue;
+      const cells = [...tr.children];
+      for (let i = 0; i + 1 < cells.length; i++) {
+        if (!cells[i].classList.contains('num') || !cells[i + 1].classList.contains('num')) continue;
+        const left = ink(cells[i]);
+        const right = ink(cells[i + 1]);
+        if (left && right && right.left - left.right < min - 0.5) fail(cells[i + 1], `the text starts ${(right.left - left.right).toFixed(1)} px after that of the cell before it, under ${min} px (--space-4)`);
+      }
+    }
   }
   // Gutters of 20 px or more at 402 px (4.5): every text block, outside
   // the boxes that scroll on their own (code blocks, tables), and the ring
