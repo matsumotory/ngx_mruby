@@ -156,6 +156,8 @@ if (states.size !== cases.length) throw new Error('Homepage cases and proposal l
 const release = readPerfReport(path.resolve(process.cwd(), 'src/data', HOME_PERF_REPORT)).head.version;
 const plan = 'https://github.com/matsumotory/ngx_mruby/blob/next/docs/proposals/v3-plan.md#6-order-of-work-decided-2026-10-03-the-priority-paragraph-and-steps-2-4-7-and-8-amended-2026-10-04';
 const labels = { designing: ['設計中', 'Designing'], direction: ['構想', 'Direction'], next: ['開発版でテスト済み', 'Tested in v3 development'] };
+const example = 'https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/README.md';
+const guide = ja ? '/ja/guides/agent-proxy/#実装済み参照のプロキシ' : '/guides/agent-proxy/#implemented-on-next-the-reference-proxy';
 const label = status => labels[status][ja ? 0 : 1];
 ---
 <section class="v3-directions" aria-labelledby="directions-title">
@@ -169,7 +171,7 @@ const label = status => labels[status][ja ? 0 : 1];
         <li>JSONのリクエストボディから、モデルなどの値を1つだけ、ボディ全体をRubyの値にせずに読む仕組み</li>
         <li>これらの部品と、共有辞書、最初のバイトの期限で作る、リファレンス実装のエージェントプロキシ</li>
       </ul>
-      <p>どれも{release}にはまだありません。部品と順序は<a href={plan}>v3の計画の6節にあるステップ7</a>に書いています。</p>
+      <p>どれも{release}にはまだありませんが、v3開発版の<code>next</code>ブランチには入っています。参照のエージェントプロキシは、<a href={example}>実行例</a>をDocker Composeで手元で動かせ、設定は<a href={guide}>ガイド</a>で説明しています。部品と順序は<a href={plan}>v3の計画の6節にあるステップ7</a>に書いています。</p>
       <p>「設計中」は実行例と検証条件を示し、「構想」は用途の方向性を示します。どちらも、用途全体を動かすテストはまだありません。「開発版でテスト済み」は、用途の実行例をv3開発版のテストが動かしていることを示し、項目に書いた残りは設計中です。必要な機能と制約の詳細は、各項目の設計文書で確認できます。</p>
     </> : <>
       <p>The model routing example above runs locally today. The following designs apply nginx and Ruby to MCP authorization, model API fallback and access to websites.</p>
@@ -180,7 +182,7 @@ const label = status => labels[status][ja ? 0 : 1];
         <li>reading one value of a JSON request body, such as the model, without turning the whole body into Ruby values;</li>
         <li>a reference agent proxy built on these parts, the shared dictionary and the first-byte deadline.</li>
       </ul>
-      <p>None of them is in {release} yet. <a href={plan}>Step 7 in section 6 of the v3 plan</a> lists the parts and their order.</p>
+      <p>None of them is in {release} yet; all three are on the v3 development branch <code>next</code>. The reference agent proxy runs locally with Docker Compose from <a href={example}>its example</a>, and <a href={guide}>the guide</a> explains its configuration. <a href={plan}>Step 7 in section 6 of the v3 plan</a> lists the parts and their order.</p>
       <p>“Designing” means the first recipe and acceptance criteria are documented. “Direction” means only the direction is documented.</p>
       <p>No test runs a complete use case in either status. “Tested in v3 development” means that a test of the v3 development branch runs a recipe of the use; what the item leaves to design is not run yet. Each design document lists the required features and constraints.</p>
     </>}
