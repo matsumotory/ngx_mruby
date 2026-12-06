@@ -245,12 +245,18 @@ function inspect(cfg) {
       const wrapIndent = p === 'padding-left' && el.matches('.expressive-code pre.wrap .ec-line > .code') && (() => {
         const k = el.parentElement.style.getPropertyValue('--ecIndent');
         if (!k) return false;
-        const probe = document.createElement('span');
-        probe.textContent = '0';
-        el.append(probe);
-        const ch = probe.getBoundingClientRect().width;
-        probe.remove();
         const pre = el.closest('pre');
+        // One probe per block: adding and removing one per line lays the
+        // page out again for each line
+        if (!pre.__ch) {
+          const probe = document.createElement('span');
+          probe.textContent = '0';
+          probe.style.cssText = 'position: absolute; text-indent: 0; white-space: pre';
+          el.append(probe);
+          pre.__ch = probe.getBoundingClientRect().width;
+          probe.remove();
+        }
+        const ch = pre.__ch;
         const ps = getComputedStyle(pre);
         const half = (pre.clientWidth - parseFloat(ps.paddingLeft) - parseFloat(ps.paddingRight)) / 2;
         return Math.abs(n - 16 - Math.min(parseFloat(k) * ch, half)) < 0.5;

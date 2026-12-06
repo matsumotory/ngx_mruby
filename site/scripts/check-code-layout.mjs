@@ -31,6 +31,7 @@ const apart = { blankFirst: 0, capped: 0, jsonToken: 0 };
 // same block on an English page and on its Japanese page.
 const heights = { chromium: new Map(), webkit: new Map() };
 let compared = 0;
+let otherWidths = 0;
 const server = await serve(dist);
 const sample = loadSample({ case: 'test/t/cases/agent_proxy.rb', conf: 'test/conf/conf.d/60-agent-proxy.conf', script: ['test/html/agent_proxy_route.rb'], compared: ['test/html/agent_proxy_route.expected'] }, path.dirname(site), 'code layout check');
 const canonical = new Set(sample.shown.map(item => item.text.replace(/\n$/, '')));
@@ -59,6 +60,19 @@ async function inspect(page, label) {
     if (document.documentElement.scrollWidth > innerWidth + 1) errors.push('page overflow');
     // Continued lines of wrapped code
     const apart = { blankFirst: 0, capped: 0, jsonToken: 0 };
+    // The width of one character of the code face, once per block: all
+    // probes are added before any position is read and removed after, so
+    // that the page is laid out once, not once per line.
+    const chOf = new Map();
+    const probes = [...document.querySelectorAll('.expressive-code pre.wrap')].map(pre => {
+      const probe = document.createElement('span');
+      probe.textContent = '0';
+      probe.style.cssText = 'position: absolute; text-indent: 0; white-space: pre';
+      (pre.querySelector('.ec-line .code') ?? pre).append(probe);
+      return [pre, probe];
+    });
+    for (const [pre, probe] of probes) chOf.set(pre, probe.getBoundingClientRect().width);
+    for (const [, probe] of probes) probe.remove();
     for (const code of document.querySelectorAll('.expressive-code pre.wrap .ec-line .code')) {
       if (!code.getClientRects().length) continue;
       const style = getComputedStyle(code);
@@ -87,13 +101,8 @@ async function inspect(page, label) {
       if (!own) continue;
       const line = visual.findIndex(v => Math.abs(v.top - own.top) < lh / 2);
       if (line > 0) { apart.blankFirst++; continue; }
-      const probe = document.createElement('span');
-      probe.textContent = '0';
-      probe.style.textIndent = '0';
-      code.append(probe);
-      const ch = probe.getBoundingClientRect().width;
-      probe.remove();
       const pre = code.closest('pre');
+      const ch = chOf.get(pre);
       const ps = getComputedStyle(pre);
       const half = (pre.clientWidth - parseFloat(ps.paddingLeft) - parseFloat(ps.paddingRight)) / 2;
       const pad = parseFloat(style.paddingLeft);
@@ -124,19 +133,22 @@ try {
         await page.goto(server.url + route);
         await page.evaluate(() => { document.querySelectorAll('details').forEach(el => { el.open = true; }); });
         await inspect(page, `${engine.name()} ${route} ${patternsFor(engine.name())[0].width}`);
-        heights[engine.name()].set(route, await page.evaluate(() => [...document.querySelectorAll('.expressive-code pre')].filter(pre => pre.getClientRects().length).map(pre => [pre.closest('.expressive-code').querySelector('.copy button')?.dataset.code ?? pre.textContent, pre.getBoundingClientRect().height])));
+        heights[engine.name()].set(route, await page.evaluate(() => [...document.querySelectorAll('.expressive-code pre')].filter(pre => pre.getClientRects().length).map(pre => [pre.closest('.expressive-code').querySelector('.copy button')?.dataset.code ?? pre.textContent, pre.getBoundingClientRect().height, pre.getBoundingClientRect().width])));
       }
       // The same block on an English page and on its Japanese page has the
       // same height: code blocks take one line height and one set of break
-      // rules in both languages.
+      // rules in both languages. A block that is as wide on both pages is
+      // compared; a page that puts it in a list and the other not gives it
+      // another width.
       for (const [route, blocks] of heights[engine.name()]) {
         const ja = route.replace(/^(\/v2)?\//, '$1/ja/');
         if (route.includes('/ja/') || !heights[engine.name()].has(ja)) continue;
         const left = [...heights[engine.name()].get(ja)];
-        for (const [text, height] of blocks) {
+        for (const [text, height, width] of blocks) {
           const at = left.findIndex(([t]) => t === text);
           if (at < 0) continue;
-          const [, other] = left.splice(at, 1)[0];
+          const [, other, otherWidth] = left.splice(at, 1)[0];
+          if (Math.abs(width - otherWidth) > 0.5) { otherWidths++; continue; }
           compared++;
           if (Math.abs(height - other) > 0.5) failures.push(`${engine.name()} ${route} ${patternsFor(engine.name())[0].width}: a code block is ${height.toFixed(1)} px high here and ${other.toFixed(1)} px on ${ja}: ${JSON.stringify(text.trim().slice(0, 50))}`);
         }
@@ -176,7 +188,7 @@ try {
     } finally { await context.close(); await browser.close(); }
   }
 } finally { await server.close(); }
-console.log(`check-code-layout: ${compared} code blocks of English pages compared with the same block on the Japanese page`);
+console.log(`check-code-layout: ${compared} code blocks of English pages compared with the same block on the Japanese page (${otherWidths} left out, as wide as the other page's block is not)`);
 console.log(`check-code-layout: wrapped lines counted apart: ${apart.blankFirst} whose first visual line is only indentation, ${apart.capped} continued lines at the cap of the indent, ${apart.jsonToken} continued lines inside a JSON token`);
 const byCondition = {};
 for (const f of failures) {
