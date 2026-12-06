@@ -886,7 +886,7 @@ $ ONLY_RUN=1 sh test/soak/run.sh                       # run without building
 $ ONLY_RUN=1 SOAK_SCENARIOS=sleep,disconnect SOAK_N=100000 sh test/soak/run.sh
 ```
 
-最初の実行には数分かかります。gemをクローンし、mrubyとnginxをビルドするからです。シナリオの実行には約1分半かかり、aarch64のコンテナでは、そのうち`agent_*`のシナリオが約42秒です。この42秒のうち24秒は`agent_first_byte`です。`agent_json_read_file`には、さらに約2分かかります。64 KBのボディが一時ファイルを通るので、ハンドラで`body_json`を呼んでも呼ばなくても、1つのリクエストに約6 msかかります。メモリのテーブルには、シナリオごとに`VmRSS`、`Pss`、`Private_Dirty`の3つのレコードがあり、各サンプルの値をkBで、傾きをリクエストあたりのバイト数で示します。その下の結果のテーブルには、シナリオごとに1つのレコードがあります。ある値がサンプルの間で違うときは、すべての値を`/`で区切って示し、その理由をテーブルの下に挙げます。ログは`build_soak/nginx/soak/logs/`にあり、`error.<scenario>.log`、`stderr.<scenario>.log`、`mock.<scenario>.log`、`soak.log`の4種類です。`mock.<scenario>.log`は、`agent_*`のシナリオでモックのLLMが出力したもので、`soak.log`は`soak.rb`が出力した内容の記録です。
+最初の実行には数分かかります。gemをクローンし、mrubyとnginxをビルドするからです。シナリオの実行には約2分かかり、aarch64のコンテナでは、そのうち`agent_*`のシナリオが約70秒です。この70秒のうち、`agent_first_byte`が25秒、`agent_event_filter`と`agent_event_oversize`がそれぞれ10秒です。`agent_json_read_file`には、さらに約2分かかります。64 KBのボディが一時ファイルを通るので、ハンドラで`body_json`を呼んでも呼ばなくても、1つのリクエストに約6 msかかります。メモリのテーブルには、シナリオごとに`VmRSS`、`Pss`、`Private_Dirty`の3つのレコードがあり、各サンプルの値をkBで、傾きをリクエストあたりのバイト数で示します。その下の結果のテーブルには、シナリオごとに1つのレコードがあります。ある値がサンプルの間で違うときは、すべての値を`/`で区切って示し、その理由をテーブルの下に挙げます。ログは`build_soak/nginx/soak/logs/`にあり、`error.<scenario>.log`、`stderr.<scenario>.log`、`mock.<scenario>.log`、`soak.log`の4種類です。`mock.<scenario>.log`は、`agent_*`のシナリオでモックのLLMが出力したもので、`soak.log`は`soak.rb`が出力した内容の記録です。
 
 `test.sh`が止めるのは、自分が起動したnginxだけです。説明は上の「nginxを止める」にあります。また、`test.sh`のポートは、ソークテストのポートとは重なりません。
 
@@ -911,10 +911,10 @@ $ ONLY_RUN=1 SOAK_SCENARIOS=sleep,disconnect SOAK_N=100000 sh test/soak/run.sh
 
 | シナリオ | location | フィルタがすること |
 |---|---|---|
-| `event_plain_50`、`event_plain_1000` | `/v1/plain`、フィルタなし | 何もしない。同じストリーム(55か1005のイベント)の基準 |
-| `event_scan_50`、`event_scan_1000` | `/v1/scan`、`events=not_in_the_stream` | すべてのイベントを区切り、Rubyは実行しない。Cの走査だけの命令の数 |
-| `event_filter_50`、`event_filter_1000` | `/v1/events`、`events=message_start,message_delta`で`agent_event_usage.rb` | 走査に加えて、指定した2つのイベントでRubyを実行する。Rubyは`Nginx::Filter::Event#json`でusageを読み、2つの変数に入れる |
-| `responses_event_filter_50` | `/v1/responses/events`、同じハンドラを`response.created`と最後の`response.*`のイベントで実行 | Responsesのストリーム(58のイベント)で同じことをする。`response.completed`のデータは1,184バイト |
+| `event_plain_*` | `/v1/plain` | フィルタを置かない。同じストリームの基準で、イベントは50のdeltaで55、1000のdeltaで1005 |
+| `event_scan_*` | `/v1/scan` | ストリームに無い名前だけを`events=`に指定する。すべてのイベントを区切り、Rubyは実行しないので、Cの走査だけの命令の数になる |
+| `event_filter_*` | `/v1/events` | `message_start`と`message_delta`を指定して`agent_event_usage.rb`を実行する。走査に加えて、この2つのイベントでRubyを実行し、Rubyは`Nginx::Filter::Event#json`でusageを読んで2つの変数に入れる |
+| `responses_event_filter_50` | `/v1/responses/events` | 同じハンドラを、`response.created`と最後の`response.*`のイベントで実行する。Responsesのストリーム(58のイベント)で同じことをし、`response.completed`のデータは1,184バイト |
 
 デフォルトのセットには、50のdeltaの4つのシナリオが入ります。`_1000`のシナリオは、`PERF_SCENARIOS`で指定し、`PERF_N`を小さくして測ります。`PERF_N`が4000のとき、シナリオ1つに、ビルドごとに約33秒かかりました。
 
