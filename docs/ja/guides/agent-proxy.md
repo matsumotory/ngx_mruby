@@ -46,7 +46,7 @@ location = /v1/messages {
 
 ### 実装済み：参照のプロキシ
 
-[`examples/agent-proxy`](../../../examples/agent-proxy/README.md)は、ここまでの機能を1つの設定にまとめた、Claude CodeとCodexのためのプロキシです。2つのモックのプロバイダの前で動きます。キーごとのトークンと金額の予算を共有辞書に置き、ストリームから読んだ使用量をログのハンドラが計上します。プロバイダごとのHostと認証情報を設定し、529のときは別のプロバイダへフォールバックします。キーごとに`GET /v1/models`に答え、WebSocketへのUpgradeのリクエストには400を返します。READMEは各手順を実行して出力を示します。[`agent_reference.rb`](../../../test/t/cases/agent_reference.rb)は、同じファイルを2つのworkerで動かし、片方のプロバイダにはhttpsで接続します。ストリームでないレスポンスの使用量は計上しません。この例で省いたことは、[README](../../../examples/agent-proxy/README.md#what-the-example-leaves-out)に挙げています。
+[`examples/agent-proxy`](../../../examples/agent-proxy/README.md)は、ここまでの機能を1つの設定にまとめた、Claude CodeとCodexのためのプロキシです。2つのモックのプロバイダの前で動きます。キーごとのトークンと金額の予算を共有辞書に置き、ストリームから読んだ使用量をログのハンドラが計上します。プロバイダごとのHostと認証情報を設定し、529のときは別のプロバイダへフォールバックします。キーごとに`GET /v1/models`に答え、WebSocketへのUpgradeのリクエストには400を返します。READMEは各手順を実行して出力を示します。[`agent_reference.rb`](../../../test/t/cases/agent_reference.rb)は、この例の`proxy.rb`、`tables.rb`、`nginx.conf`を2つのworkerで動かし、片方のプロバイダにはhttpsで接続します。ストリームでないレスポンスの使用量は計上しません。この例で省いたことは、[README](../../../examples/agent-proxy/README.md#what-the-example-leaves-out)に挙げています。
 
 安定版2.7の文書は現在の挙動を説明します。予定しているv3のAPIを2.7の設定へコピーしないでください。将来のAPIの例は、実装と対応するテストが入るまで、実行可能であることの証拠にはしません。
 
@@ -77,7 +77,7 @@ compared: test/html/agent_proxy_log.expected
 
 ## Claude Codeをつなぐ
 
-Claude Codeは、`ANTHROPIC_BASE_URL`のURLへMessages APIのリクエストを送ります。`ANTHROPIC_AUTH_TOKEN`の値はbearerのトークンとして`Authorization`に入り、`ANTHROPIC_API_KEY`の値は`x-api-key`に入ります。参照のプロキシは、どちらのヘッダも読みます。`CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY=1`を設定すると、Claude Codeは起動時にプロキシへ`GET /v1/models?limit=1000`を送り、idに`claude`か`anthropic`を含むモデルを`/model`に加えます。このマシンで動かす参照のプロキシには、`settings.json`の`env`に次のように書きます。
+Claude Codeは、`ANTHROPIC_BASE_URL`のURLへMessages APIのリクエストを送ります。`ANTHROPIC_AUTH_TOKEN`の値はbearerのトークンとして`Authorization`に入り、`ANTHROPIC_API_KEY`の値は`x-api-key`に入ります。参照のプロキシは、どちらのヘッダも読みます。`CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY=1`を設定すると、Claude Codeは起動時にプロキシへ`GET /v1/models?limit=1000`を送り、idに`claude`か`anthropic`を含むモデルを`/model`に加えます。このマシンで動かす参照のプロキシにつなぐには、`settings.json`の`env`に次のように書きます。
 
 ```json
 {
@@ -94,10 +94,10 @@ Claude Codeの`/status`で、使っているベースURLを確かめられます
 - 推論のリクエストは`/v1/messages?beta=true`へ送られます。location `= /v1/messages`はこのパスに一致し、変数を使う`proxy_pass`はクエリもそのまま送ります。
 - `anthropic-version`と`anthropic-beta`は、変えずにプロバイダへ届けます。プロキシが差し替えるのは、認証情報の2つのヘッダだけです。
 - モデルの検出のリクエストは3秒で打ち切られ、リダイレクトは失敗として扱われます。そのため、`/v1/models`にはプロキシ自身が答えます。
-- `retry-after`は秒数として読まれます。60を超えると、Claude Codeは再試行せずにすぐエラーを表示します。予算を使い切ったときの429には3600が付きます。
-- プロバイダのエラーは、変えずにClaude Codeへ届けます。参照のプロキシは、そのとおりに動きます(`proxy_intercept_errors`が受け取るのは529だけです)。
+- `retry-after`は秒数として読まれます。60を超えると、Claude Codeは再試行せずにすぐエラーを表示します。予算を使い切ったときの429には`retry-after: 3600`を付けるので、Claude Codeは再試行しません。
+- プロバイダのエラーは、変えずにClaude Codeへ届けます。参照のプロキシで`proxy_intercept_errors`が受け取るのは529だけで、529はフォールバックのプロバイダへ送ります。ほかのエラーは、そのままClaude Codeへ届きます。
 - `/v1/messages/count_tokens`は任意です。無い場合、Claude Codeはコンテキストの使用量を文字数から見積もります。参照のプロキシは404を返します。
-- Claude Codeは、接続を温めるために`HEAD /api/hello`を送ります。プロキシは拒否してかまいません。参照のプロキシは404を返します。
+- Claude Codeは、接続を前もって確立するために`HEAD /api/hello`を送ります。プロキシは拒否してかまいません。参照のプロキシは404を返します。
 
 出典：[Connect Claude Code to an LLM gateway](https://code.claude.com/docs/en/llm-gateway-connect)と[Claude Code gateway compatibility guide](https://code.claude.com/docs/en/llm-gateway-protocol)。
 
@@ -116,13 +116,13 @@ env_key = "NGX_MRUBY_PROXY_KEY"
 wire_api = "responses"
 ```
 
-環境変数`NGX_MRUBY_PROXY_KEY=local-key-team`を設定すると、Codexはリクエストをこのプロキシ経由で送ります。`stream_idle_timeout_ms`は、Codexがストリームの次のイベントを待つ時間で、既定は300000です。プロキシの`proxy_read_timeout`は、これより長くしてあります。Codexは、モデルの一覧を`{base_url}/models`から独自の形式で読みます。参照のプロキシがClaude Codeのために返すModels APIの形式とは違います。このリポジトリでは、CodexもClaude Codeも、まだ参照のプロキシに対して動かしていません。上の設定は、それぞれの文書と、Codexについてはソースコードから書いたものです。
+上の設定で、Codexはリクエストをこのプロキシへ送ります。環境変数`NGX_MRUBY_PROXY_KEY=local-key-team`を設定してCodexを起動すると、その値がbearerのトークンとしてプロキシへ送られます。`stream_idle_timeout_ms`は、Codexがストリームの次のイベントを待つ時間で、既定は300000です。プロキシの`proxy_read_timeout`は、これより長くしてあります。Codexは、モデルの一覧を`{base_url}/models`から独自の形式で読みます。参照のプロキシがClaude Codeのために返すModels APIの形式とは違います。このリポジトリでは、CodexもClaude Codeも、まだ参照のプロキシに対して動かしていません。上の設定は、それぞれの文書と、Codexについてはソースコードから書いたものです。
 
-出典：Codexの[Advanced configuration](https://learn.chatgpt.com/docs/config-file/config-advanced)と[Configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)(2026-12-06に読んだもの)、およびコミット[`4a7cc49`](https://github.com/openai/codex/tree/4a7cc49a2350e06aed1fcda8125a043bc18ed36b)のソースコードです。`codex-rs/model-provider-info/src/lib.rs`の`ModelProviderInfo`(既定のベースURLの`https://api.openai.com/v1`、`env_key`、`supports_websockets`)、`codex-rs/codex-api/src/endpoint/responses.rs`と`models.rs`(パスの`/responses`と`models`)、`codex-rs/model-provider/src/auth.rs`と`bearer_auth_provider.rs`(`env_key`のキーを`Authorization: Bearer`で送ること)を読みました。
+出典：Codexの[Advanced configuration](https://learn.chatgpt.com/docs/config-file/config-advanced)と[Configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)(2026-12-06に読んだもの)、およびコミット[`4a7cc49`](https://github.com/openai/codex/tree/4a7cc49a2350e06aed1fcda8125a043bc18ed36b)のソースコードです。`codex-rs/model-provider-info/src/lib.rs`の`ModelProviderInfo`(既定のベースURLの`https://api.openai.com/v1`、`env_key`、`supports_websockets`)、`codex-rs/codex-api/src/endpoint/responses.rs`と`models.rs`(パスの`/responses`と`models`)、`codex-rs/model-provider/src/auth.rs`と`bearer_auth_provider.rs`(`env_key`の環境変数の値を`Authorization: Bearer`で送ること)を読みました。
 
 ## OpenTelemetryでリクエストを追跡する
 
-nginxの[`ngx_otel_module`](https://nginx.org/en/docs/ngx_otel_module.html)は、リクエストごとにspanをOTLP/gRPCで送り、W3Cのトレースコンテキストをプロバイダへ渡します。このモジュールは、ngx_mrubyにも例のイメージにも入っていません。[nginx-otel](https://github.com/nginx/nginx-otel)の動的モジュールで、読み込むnginxをビルドしたのと同じnginxのソースの`objs`ディレクトリに対して、CMakeで、同じOSの上でビルドします(`--with-compat`が要ります)。ビルドにはgRPCを使うので、そのREADMEは、CMakeのほかに`libc-ares-dev`と`libre2-dev`をインストールしています。nginx.orgは、自身のnginxのパッケージ向けに`nginx-module-otel`も配布していますが、そのnginxにngx_mrubyは入っていません。
+nginxの[`ngx_otel_module`](https://nginx.org/en/docs/ngx_otel_module.html)は、リクエストごとにspanをOTLP/gRPCで送り、W3Cのトレースコンテキストをプロバイダへ渡します。このモジュールは、ngx_mrubyにも例のイメージにも入っていません。実体は[nginx-otel](https://github.com/nginx/nginx-otel)の動的モジュールです。読み込むnginxをビルドしたときと同じソースの`objs`ディレクトリを指定し、同じOSの上でCMakeを使ってビルドします。nginxは`--with-compat`を付けてビルドしておく必要があります。ビルドはgRPCに依存し、nginx-otelのREADMEは、CMakeのほかに`libc-ares-dev`と`libre2-dev`をインストールする手順を挙げています。nginx.orgは、自身のnginxのパッケージ向けに`nginx-module-otel`も配布していますが、そのnginxにngx_mrubyは入っていません。
 
 モジュールをビルドしたら、次の設定で参照のプロキシのリクエストを追跡できます。spanの属性は、`AgentProxy.admit`と`AgentProxy.route`がアクセスのフェーズで設定する変数を読みます。
 
@@ -159,7 +159,7 @@ source: test/conf/conf.d/60-agent-proxy.conf 14-111
 source: examples/agent-proxy/nginx.conf 12-105
 at: 048e40b21 2026-12-06
 leg-now: 現在：<wbr>`next`で<wbr>動き、<wbr>`agent_proxy.rb`か、<wbr>項目に<wbr>書いた<wbr>`agent_reference.rb`が<wbr>確かめる
-leg-later: 後の<wbr>ステップ：<wbr>v3の<wbr>計画で<wbr>後から<wbr>加わる
+leg-later: 後の<wbr>ステップ：<wbr>v3の<wbr>計画で<wbr>加わる
 
 key: 現在：<wbr>server rewriteハンドラが<wbr>クライアントの<wbr>キーを<wbr>確かめる。<wbr>既知でない<wbr>キーには<wbr>JSONの<wbr>ボディの<wbr>401
 limit: 現在：<wbr>クライアントの<wbr>キーごとの<wbr>`limit_conn`。<wbr>同じ<wbr>キーの<wbr>2つ目の<wbr>ストリームには<wbr>429
@@ -181,7 +181,7 @@ source: test/conf/conf.d/60-agent-proxy.conf 44-55
 source: examples/agent-proxy/nginx.conf 57-83
 at: 048e40b21 2026-12-06
 leg-now: 現在：<wbr>`next`で<wbr>動き、<wbr>項目に<wbr>書いた<wbr>テストが<wbr>確かめる
-leg-later: 後の<wbr>ステップ：<wbr>v3の<wbr>計画で<wbr>後から<wbr>加わる
+leg-later: 後の<wbr>ステップ：<wbr>v3の<wbr>計画で<wbr>加わる
 
 deadline: 現在：<wbr>最初の<wbr>バイトの<wbr>期限で、<wbr>ヘッダを<wbr>送らない<wbr>プロバイダを<wbr>打ち切る。<wbr>`upstream_first_byte_timeout.rb`が<wbr>確かめる
 relay: 現在：<wbr>nginxが<wbr>プロバイダの<wbr>イベントを、<wbr>届くたびに、<wbr>1バイトも<wbr>変えずに<wbr>中継する。<wbr>`agent_proxy.rb`が<wbr>確かめる
@@ -203,13 +203,13 @@ source: test/conf/conf.d/60-agent-proxy.conf 93-110
 source: examples/agent-proxy/nginx.conf 85-114
 at: 048e40b21 2026-12-06
 leg-now: 現在：<wbr>`next`で<wbr>動き、<wbr>`agent_proxy.rb`か、<wbr>項目に<wbr>書いた<wbr>テストが<wbr>確かめる
-leg-later: 後の<wbr>ステップ：<wbr>v3の<wbr>計画で<wbr>後から<wbr>加わる
+leg-later: 後の<wbr>ステップ：<wbr>v3の<wbr>計画で<wbr>加わる
 
 own-errors: 現在：<wbr>プロキシが<wbr>401と<wbr>429を<wbr>JSONの<wbr>ボディで<wbr>自分で<wbr>返し、<wbr>403を<wbr>nginxの<wbr>エラーページで<wbr>返す
-models: 現在：<wbr>クライアントの<wbr>モデルの<wbr>許可リストから<wbr>答える<wbr>`GET /v1/models`<wbr>(`agent_reference.rb`が<wbr>確かめる)と、<wbr>最初の<wbr>バイトの<wbr>期限の<wbr>後の<wbr>504<wbr>(`upstream_first_byte_timeout.rb`が<wbr>確かめる)
+models: 現在：<wbr>クライアントの<wbr>モデルの<wbr>許可リストから<wbr>答える<wbr>`GET /v1/models`<wbr>(`agent_reference.rb`が<wbr>確かめる)と、<wbr>最初の<wbr>バイトの<wbr>期限を<wbr>過ぎたときの<wbr>504<wbr>(`upstream_first_byte_timeout.rb`が<wbr>確かめる)
 pass: 現在：<wbr>`POST /v1/messages`と<wbr>`POST /v1/responses`は、<wbr>ストリームも<wbr>含めて<wbr>そのまま<wbr>通る
 upstream-errors: 現在：<wbr>upstreamの<wbr>エラーは、<wbr>ボディとともに<wbr>クライアントに<wbr>届く
-upgrade: 現在：<wbr>参照の<wbr>プロキシは、<wbr>Responses APIの<wbr>WebSocketの<wbr>トランスポートである<wbr>`Upgrade`を<wbr>400で<wbr>拒否する。<wbr>`agent_reference.rb`が<wbr>確かめる
+upgrade: 現在：<wbr>参照の<wbr>プロキシは、<wbr>Responses APIの<wbr>WebSocketへの<wbr>`Upgrade`の<wbr>リクエストを<wbr>400で<wbr>拒否する。<wbr>`agent_reference.rb`が<wbr>確かめる
 ```
 
 モデルAPIの中継の計画、プロトコルの範囲、ステップの順は、v3の計画の[Agent proxy: the v3.0 use case](../../proposals/v3-plan.md#agent-proxy-the-v30-use-case)にあります。計画した機能のサンプルは、その機能とテストがマージされたときにこのページに載ります。

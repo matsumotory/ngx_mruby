@@ -4,8 +4,8 @@ Status: designed and implemented on 2026-12-06 in
 [#933](https://github.com/matsumotory/ngx_mruby/pull/933) for part (e) of
 step 7 of [the plan](../v3-plan.md) (section 6): the reference agent proxy
 and its how-to, on parts (a), (b) and (c). The proxy is
-[`examples/agent-proxy/`](../../examples/agent-proxy/README.md), and the
-how-to is [the guide](../guides/agent-proxy.md). This document keeps the
+[`examples/agent-proxy/`](../../../examples/agent-proxy/README.md), and the
+how-to is [the guide](../../guides/agent-proxy.md). This document keeps the
 reasons for the choices and the measurements.
 
 ## 1. What it is for

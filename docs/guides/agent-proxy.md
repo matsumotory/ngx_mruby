@@ -169,9 +169,11 @@ expects of a proxy, from its documentation of 2026-12-06:
 - The discovery request has a timeout of 3 seconds, and a redirect fails
   it, so `/v1/models` is answered by the proxy itself.
 - `retry-after` is read as seconds; above 60, Claude Code shows the error
-  at once instead of retrying. The 429 of a used-up budget has 3600.
-- Errors of the provider go to Claude Code unchanged, which the proxy does
-  (`proxy_intercept_errors` takes only 529).
+  at once instead of retrying. The 429 of a used-up budget has
+  `retry-after: 3600`, so Claude Code does not retry it.
+- Errors of the provider go to Claude Code unchanged. In the reference
+  proxy, `proxy_intercept_errors` takes only a 529, which goes to the
+  fallback provider; every other error reaches Claude Code as it is.
 - `/v1/messages/count_tokens` is optional: without it, Claude Code estimates
   the context usage from characters. The reference proxy answers it with
   404.
@@ -201,8 +203,8 @@ env_key = "NGX_MRUBY_PROXY_KEY"
 wire_api = "responses"
 ```
 
-With `NGX_MRUBY_PROXY_KEY=local-key-team` in the environment, Codex sends
-its requests through the proxy. `stream_idle_timeout_ms`, 300000 by default,
+With this configuration, Codex sends its requests to the proxy, and with
+`NGX_MRUBY_PROXY_KEY=local-key-team` in its environment, it sends that key. `stream_idle_timeout_ms`, 300000 by default,
 is how long Codex waits for the next event of a stream; `proxy_read_timeout`
 of the proxy is above it. Codex reads its list of models from
 `{base_url}/models` in a format of its own, not in that of the Models API
@@ -322,7 +324,7 @@ own-errors: Today: the proxy answers 401 and 429 itself with JSON bodies, and 40
 models: Today: `GET /v1/models` from the client's model allowlist, checked by `agent_reference.rb`, and 504 after the first-byte deadline, checked by `upstream_first_byte_timeout.rb`
 pass: Today: `POST /v1/messages` and `POST /v1/responses` with their streams pass through unchanged
 upstream-errors: Today: an error of the upstream reaches the client with its body
-upgrade: Today: the reference proxy refuses `Upgrade`, the WebSocket transport of the Responses API, with 400; `agent_reference.rb` checks it
+upgrade: Today: the reference proxy refuses a request to upgrade to the WebSocket transport of the Responses API with 400; `agent_reference.rb` checks it
 ```
 
 The plan of this model API relay, its protocol scope and the order of its steps

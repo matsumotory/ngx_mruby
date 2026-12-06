@@ -809,7 +809,7 @@ ngx_mrubyは、ハンドラで発生した例外を`error`のレベルでログ�
 
 | シナリオ | モック | クライアント |
 |---|---|---|
-| `reference_stream_50` | 例のプロバイダa。`"model": "mock-claude-large"`の2 KBのボディに、50個の`content_block_delta`のイベント(55のイベント)から成るMessages APIのストリームを返す | keep-alive。キーは`local-key-team`。すべてのストリームが1バイトも違わないことと、レスポンスにプロバイダaの認証情報が届いたことを確かめる |
+| `reference_stream_50` | 例のプロバイダa。`"model": "mock-claude-large"`の2 KBのボディに、50個の`content_block_delta`のイベント(55のイベント)から成るMessages APIのストリームを返す | keep-alive。キーは`local-key-team`。すべてのストリームがモックの出力と1バイトも違わないことと、プロバイダaの認証情報がモックに届いたことを確かめる |
 
 keep-aliveのクライアントは、`SOAK_CONCURRENCY`個の接続です。各接続は、レスポンスを読んでから次のリクエストを送ります。`soak.rb`は、すべてのレスポンスを確かめます。`disconnect`のクライアントは、スレッドごとに、100 msごとに16個のリクエストをまとめて送ります。こうすると、同時に開いているリクエストの数が、どのウィンドウでも同じになります。`agent_client_abort`のクライアントのモードは`:abort`で、`agent_upstream_reset`のクライアントのモードは`:cut`です。どちらのクライアントも`SOAK_CONCURRENCY`個のスレッドで、各スレッドは接続ごとに1つのリクエストを送り、届いたものを確かめます。
 
