@@ -178,7 +178,7 @@ html[lang="ja"] .home-v3 .v3-hero-text > .home-copy { max-width: none; gap: var(
    the line of the case under them, then the conditions as a plain list. */
 .home-v3 .shared-dict-code { display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-6); }
 .home-v3 .shared-dict-code > * { min-width: 0; margin: 0; }
-.home-v3 .shared-dict-caption { max-width: var(--measure); }
+.home-v3 .shared-dict-caption { max-width: min(var(--measure), 32rem); }
 .home-v3 .v3-shared-dict > .home-copy:last-child { margin-top: var(--space-6); }
 .home-v3 .shared-dict-notes { margin: 0; padding-left: var(--space-5); }
 .home-v3 .shared-dict-notes li { color: var(--color-text-muted); margin: 0; }
