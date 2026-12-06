@@ -28,7 +28,7 @@ import path from 'node:path';
 export const CAPTION_KEYS = ['caption', 'source', 'nginx', 'at', 'label'];
 // The label of a diagram of a feature of v3 before v3.0.0 (3.4, 3.5):
 // label: development
-export const DEVELOPMENT_LABEL = { en: 'Development version, New in 3.0', ja: '開発中のバージョン、3.0で追加' };
+export const DEVELOPMENT_LABEL = { en: 'New in 3.0, in development', ja: '開発中の3.0で追加' };
 
 export function diagramsDir(siteDir) {
   return path.join(siteDir, 'src', 'diagrams');

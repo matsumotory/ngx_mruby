@@ -19,9 +19,10 @@
 //   git tags have one (latestPrereleaseTag), and to no other release;
 // - the shared dictionary (SharedDictHome.astro): the section .v3-shared-dict
 //   follows the hero, comes before the section of the pre-release, shows
-//   the Ruby handler and the configuration of HOME_SHARED_DICT_SAMPLE as
-//   the text of two of its code blocks, and its .shared-dict-caption names
-//   the case, the date and the commit of the last change to the files;
+//   the configuration and the Ruby handler of HOME_SHARED_DICT_SAMPLE, in
+//   that order, as homeSharedDictBlocks derives them from the test files,
+//   and its .shared-dict-caption gives the date of the last change to the
+//   files and links the case and that commit on GitHub;
 // - what the pre-release gives now (V3Now.astro): the performance figures
 //   of the page stand only in .now-measured, which gives the month of the
 //   report in src/data/, callgrind, and a link to its pull request, and
@@ -33,7 +34,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { elements, hasClass, readHtml, textContent, visibleText } from './lib/html.mjs';
 import { loadSample, specFromProps } from './lib/samples.mjs';
-import { HOME_PAGES, HOME_SHARED_DICT_SAMPLE } from './lib/site.mjs';
+import { GITHUB_URL, HOME_PAGES, HOME_SHARED_DICT_SAMPLE, homeSharedDictBlocks } from './lib/site.mjs';
 import { latestPrereleaseTag } from './lib/release-state.mjs';
 import { HOME_PERF_REPORT, measuredMonth, readPerfReport } from './lib/perf-report.mjs';
 
@@ -130,14 +131,17 @@ function main() {
       }
       if (dict) {
         const dictBlocks = codeBlockTexts(sections[dictAt]);
-        for (const item of dict.shown.filter((i) => i.key === 'script' || i.key === 'conf')) {
-          files++;
-          if (!dictBlocks.includes(item.text.replace(/\n$/, ''))) problems.push(`${where}: no code block of .v3-shared-dict is the text of ${item.file}`);
+        const expected = homeSharedDictBlocks(dict).map((item) => item.text.replace(/\n$/, ''));
+        files += expected.length;
+        if (dictBlocks.slice(0, expected.length).join('\0') !== expected.join('\0')) {
+          problems.push(`${where}: the code blocks of .v3-shared-dict are not the configuration and then the handler of ${dict.spec.conf} and ${dict.spec.script.join(', ')}, as homeSharedDictBlocks derives them`);
         }
         const dictCaption = elements(sections[dictAt]).find((e) => hasClass(e, 'shared-dict-caption'));
         const dictLine = dictCaption ? textContent(dictCaption) : '';
-        for (const [what, value] of [['case', dict.spec.case], ['date', dict.date], ['commit', dict.commit]]) {
-          if (!dictLine.includes(value)) problems.push(`${where}: the line under the shared dictionary's code does not give the ${what} ${value}: "${dictLine.slice(0, 120)}"`);
+        const hrefs = dictCaption ? elements(dictCaption).filter((e) => e.tagName === 'a').map((e) => e.attrs?.href ?? e.properties?.href ?? '') : [];
+        if (!dictLine.includes(dict.date)) problems.push(`${where}: the line under the shared dictionary's code does not give the date ${dict.date}: "${dictLine.slice(0, 120)}"`);
+        for (const [what, url] of [['case', `${GITHUB_URL}/blob/next/${dict.spec.case}`], ['commit', `${GITHUB_URL}/commit/${dict.commit}`]]) {
+          if (!hrefs.includes(url)) problems.push(`${where}: the line under the shared dictionary's code does not link the ${what} (${url}); its links: ${hrefs.join(' ')}`);
         }
       }
     }

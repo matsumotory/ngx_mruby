@@ -33,7 +33,7 @@ const SHOWN = [
   ['headers', 'ヘッダを読んで設定する', 'Read and set headers'],
   ['sub_request', 'サブリクエスト', 'Subrequest'],
   ['hello', 'helloを返す', 'Handler that returns hello'],
-  ['filter', '出力のボディフィルター', 'Output body filter'],
+  ['filter', '出力のボディフィルタ', 'Output body filter'],
 ];
 const rows = SHOWN.map(([scenario, jaName, enName]) => {
   const row = report.rows.find((r) => r.scenario === scenario);
@@ -50,40 +50,40 @@ const percent = (s) => s.replace('-', '−');
 const parts = (text) => text.split('`');
 const items = [
   {
-    title: ['レスポンスが始まるまでの期限を決める', 'Set a deadline for the start of a response'],
+    title: ['最初のバイトまでのタイムアウトを決める', 'Set a timeout for the first byte of a response'],
     text: [
-      'nginxの`proxy_read_timeout`は、ヘッダを待つ時間にもストリームの休止にも効くため、モデルAPIの中継では短くできません。3.0で入った`mruby_upstream_first_byte_timeout`は、ヘッダを待つ時間だけに期限を付け、過ぎたリクエストは、`proxy_next_upstream`に従って次のサーバーへ送られるか、504になります。',
+      'nginxの`proxy_read_timeout`は、ヘッダを待つ時間にも、ストリームのデータが途切れる間にも効くため、モデルAPIの中継では短くできません。3.0で入った`mruby_upstream_first_byte_timeout`は、ヘッダを待つ時間だけにかかるタイムアウトを決めます。タイムアウトしたリクエストは、`proxy_next_upstream`に従って次のサーバーへ送られるか、504になります。',
       "nginx's `proxy_read_timeout` bounds the wait for the response header and every pause of a stream, so a relay of model APIs has to keep it long. `mruby_upstream_first_byte_timeout`, new in 3.0, bounds the wait for the header alone; when it ends, nginx sends the request to the next server as `proxy_next_upstream` says, or answers 504.",
     ],
     href: prefix + '/guides/first-byte-deadline/',
-    link: ['応答しない上流を打ち切る例と、期限の計測の始まりと終わり', 'An example that gives up on a silent upstream, and when the deadline starts and ends'],
+    link: ['応答しない上流を打ち切るガイド', 'Guide: give up an upstream that does not respond'],
   },
   {
-    title: ['logハンドラで作った値をaccess_logに書く', 'Write what a log handler computes into access_log'],
+    title: ['Rubyの値をアクセスログに書く', 'Write what Ruby decided into the access log'],
     text: [
-      '2.xでは、mrubyのlogハンドラがaccess_logの後に動くため、ハンドラが代入したnginxの変数を、その行に出せませんでした。3.0では先に動くので、利用者や転送先のモデルなど、それまでのハンドラが`Nginx::Request#store`に入れた値を、`mruby_variable`で宣言した変数に代入して、同じ行に書けます。',
-      'On 2.x, mruby log handlers ran after access_log, so the nginx variables they assigned could not reach its line. On 3.0 they run first, and can put a value that earlier handlers left in `Nginx::Request#store`, such as the user or the model that the request was routed to, into the same line through a variable declared with `mruby_variable`.',
+      '2.xでは、mrubyのlogハンドラがaccess_logの後に動くため、ハンドラが代入したnginxの変数を、その行に出せませんでした。3.0では先に動くので、テナントや転送先のモデルなど、それまでのハンドラが`Nginx::Request#store`に入れた値を、`mruby_variable`で宣言した変数に代入して、同じ行に書けます。',
+      'On 2.x, mruby log handlers ran after access_log, so the nginx variables they assigned could not reach its line. On 3.0 they run first, and can put a value that earlier handlers left in `Nginx::Request#store`, such as the tenant or the model that the request was routed to, into the same line through a variable declared with `mruby_variable`.',
     ],
     href: prefix + '/guides/access-log/',
-    link: ['Rubyが決めた値をアクセスログに書く例', 'An example that writes what Ruby decided into the access log'],
+    link: ['Rubyの値をアクセスログに書くガイド', 'Guide: write what Ruby decided into the access log'],
   },
   {
     title: ['contentハンドラでサブリクエストを使う', 'Answer from a subrequest in a content handler'],
     text: [
-      '2.xでは、contentハンドラでの`sub_request`はドキュメントに書かれておらず、`sleep`の後に呼ぶと例外になりました。3.0では、contentハンドラがブロックせずにサブリクエストの応答を待ち、その内容でレスポンスを返せます。',
+      '2.xでは、contentハンドラでの`sub_request`はドキュメントに書かれておらず、`sleep`の後に呼ぶと例外になりました。3.0では、contentハンドラがブロックせずにサブリクエストのレスポンスを待ち、その内容で自分のレスポンスを返せます。',
       'On 2.x, `sub_request` in a content handler was not documented, and calling it after `sleep` raised. On 3.0 a content handler waits for the response of the subrequest without blocking and can send its own response from it.',
     ],
     href: prefix + '/guides/subrequest/',
-    link: ['サブリクエストの応答を使ってレスポンスを返す例', 'An example that answers from a subrequest'],
+    link: ['サブリクエストの結果を使うガイド', 'Guide: answer from the response of a subrequest'],
   },
   {
-    title: ['ヘッダが二重に送られず、誤りは例外になる', 'Headers are not sent twice, and mistakes raise'],
+    title: ['ヘッダが二重に送られず、効かない呼び出しは例外になる', 'Headers are not sent twice, and calls without effect raise'],
     text: [
       '2.xでは、スクリプトが足したリクエストヘッダと`proxy_set_header`の同じ名前のヘッダが2行とも転送され、そのハンドラでは効かないメソッドを呼んでもエラーになりませんでした。3.0では`proxy_set_header`の1行だけが送られ、効かないメソッドの呼び出しとnginxが受け付けない変数への代入は、例外になります。',
       'On 2.x, a request header that a script added and the header of the same name from `proxy_set_header` both went to the upstream, and calling a method that has no effect in the handler raised no error. On 3.0 only the line of `proxy_set_header` goes, and such a call, or an assignment of a variable that nginx refuses, raises.',
     ],
     href: prefix + '/guides/upstream-headers/',
-    link: ['上流に送るリクエストヘッダを決める例と、例外になる呼び出し', 'An example that sets the request headers of an upstream, and the calls that raise'],
+    link: ['上流に送るヘッダを決めるガイド', 'Guide: set the request headers that an upstream gets'],
   },
   {
     title: ['mruby 4.1の文法とメソッドを使う', 'Use the syntax and methods of mruby 4.1'],
@@ -92,7 +92,7 @@ const items = [
       '2.x bundles mruby 3.3.0. 3.0 bundles mruby 4.1.0 (the pre-releases up to alpha.5 bundle 4.1.0-rc2), so scripts can use pattern matching (`case`/`in`), `it` in blocks, and the methods that mruby 3.4 to 4.1 added.',
     ],
     href: prefix + '/guides/pattern-matching/',
-    link: ['Rubyのパターンでリクエストを照合する例', 'An example that matches requests with Ruby patterns'],
+    link: ['パターンマッチで振り分けるガイド', 'Guide: match a request with Ruby patterns'],
   },
 ];
 
@@ -101,26 +101,14 @@ const items = [
   <div class="home-copy">
     <h2 id="now-title">{ja ? `${release}でいま使えるもの` : `What ${release} gives you now`}</h2>
     <p>{ja
-      ? `${release}は、3.0に向けたプレリリースです。2.xと比べて、上の共有辞書のほかに、下に挙げる5つの点が変わりました。下の表は、nginxが1リクエストで実行する命令の数を、${base}と比べたものです。AIゲートウェイの部品のうち、共有辞書と最初のバイトの期限は使えるようになりました。ほかの部品は、この後のプレリリースで足す予定で、下の「今後のユースケースと設計状況」で扱います。プレリリースなので、本番では安定版の2.7を使い、3.0はテスト環境で試してください。`
-      : `${release} is a pre-release of 3.0. Against 2.x, the five points below change besides the shared dictionary above. The table compares the instructions that nginx runs per request with ${base}. Of the parts of an AI gateway, the shared dictionary and the first-byte deadline are available; the others are planned for later pre-releases, which the future use cases below cover. As a pre-release, use the stable 2.7 line in production and try 3.0 in a test environment.`}</p>
+      ? `${release}は、3.0に向けたプレリリースです。本番では安定版の2.7を使い、3.0はテスト環境で試してください。`
+      : `${release} is a pre-release of 3.0. Use the stable 2.7 line in production, and try 3.0 in a test environment.`}</p>
     <p><a href={releaseUrl}>{ja ? `${release}のリリースノートと、更新前に確認する挙動の変更` : `Release notes of ${release}, with the behavior changes to read before upgrading`}</a></p>
     <p><a href={prefix + '/releases/migration/'}>{ja ? '2.xから3.0への移行の手引き' : 'Migrating from 2.x to 3.0'}</a></p>
-  </div>
-  <div class="now-measured">
-    <h3>{ja ? `${month}に${base}と比べた、リクエストあたりの命令数` : `Instructions per request against ${base}, measured in ${month}`}</h3>
     <p>{ja
-      ? `どちらの版でも測れる${report.rows.length}のシナリオのうち${fewer.length}で、${release}のnginxがリクエストごとに実行した命令の数は、${base}より少なくなりました。増えたのは${more.length}つです。値はcallgrindで数えた命令数で、実行時間ではありません。`
-      : `In ${fewer.length} of the ${report.rows.length} scenarios that both releases can run, nginx with ${release} ran fewer instructions per request than with ${base}, and more in the ${more.length === 1 ? 'other one' : `other ${more.length}`}. These are instruction counts from callgrind, not times.`}</p>
-    <table>
-      <thead><tr><th scope="col">{ja ? 'シナリオ' : 'Scenario'}</th><th scope="col" class="num">{base}</th><th scope="col" class="num">{release}</th><th scope="col">{ja ? '変化' : 'Change'}</th></tr></thead>
-      <tbody>{rows.map((r) => <tr data-scenario={r.scenario}><th scope="row">{r.name}</th><td class="num">{number(r.base)}</td><td class="num">{number(r.head)}</td><td class="num">{percent(r.change)}</td></tr>)}</tbody>
-    </table>
-    <p class="now-method">{ja
-      ? <>測り方：<code>sh test/perf/compare.sh</code>で、callgrind上で動かしたnginxに、{number(report.warmup)}件のウォームアップの後、{number(report.n)}件のリクエストを送って命令数を数えました。{units.map((u) => <><code>{u}</code>だけは、リクエストではなくTCPセッションごとに数えています。</>)}arm64のMacのDockerで、Ubuntu 22.04のコンテナを使っています。表の値は、GCを含む命令数の合計です。</>
-      : <>Method: <code>sh test/perf/compare.sh</code> ran nginx under callgrind, sent {number(report.warmup)} requests to warm up, then counted the instructions of {number(report.n)} requests{units.map((u) => <>; <code>{u}</code> counts per TCP session instead</>)}. It ran in an Ubuntu 22.04 container under Docker on an arm64 Mac. The table gives the total per request, GC included.</>}</p>
-    <p class="now-method">{ja
-      ? <>{report.rows.length}のシナリオすべての値と、GCと、キャッシュに当たらなかった定数の参照を除いた値は、<a href={report.source}>この比較を記録したPR(#{report.number})</a>にあります。</>
-      : <>The values of all {report.rows.length} scenarios, and the values without GC and without the constant lookups that missed mruby's cache, are in <a href={report.source}>the pull request that recorded this comparison (#{report.number})</a>.</>}</p>
+      ? 'AIゲートウェイに要る機能のうち、上の共有辞書と、最初のバイトまでのタイムアウトは使えるようになりました。ほかの機能はこの後のプレリリースで足す予定で、下の「今後のユースケースと設計状況」で扱います。'
+      : 'Of what an AI gateway needs, the shared dictionary above and the first-byte timeout are available now. The others are planned for later pre-releases, which the future use cases below cover.'}</p>
+    <p>{ja ? '2.xと比べて、上の共有辞書のほかに、次の5つが変わりました。' : 'Against 2.x, these five points change besides the shared dictionary above.'}</p>
   </div>
   <ul class="now-list">
     {items.map((item) => <li>
@@ -129,4 +117,20 @@ const items = [
       <a href={item.href}>{item.link[ja ? 0 : 1]}</a>
     </li>)}
   </ul>
+  <div class="now-measured">
+    <h3>{ja ? `${month}に${base}と比べた、リクエストあたりの命令数` : `Instructions per request against ${base}, measured in ${month}`}</h3>
+    <p>{ja
+      ? `下の表は、nginxが1リクエストで実行する命令の数を、${base}と比べたものです。どちらのバージョンでも測れる${report.rows.length}のシナリオのうち${fewer.length}で、${release}のnginxがリクエストごとに実行した命令の数は、${base}より少なくなりました。増えたのは${more.length}つです。値はcallgrindで数えた命令数で、実行時間ではありません。`
+      : `The table compares the instructions that nginx runs per request with ${base}. In ${fewer.length} of the ${report.rows.length} scenarios that both releases can run, nginx with ${release} ran fewer instructions per request than with ${base}, and more in the ${more.length === 1 ? 'other one' : `other ${more.length}`}. These are instruction counts from callgrind, not times.`}</p>
+    <table>
+      <thead><tr><th scope="col">{ja ? 'シナリオ' : 'Scenario'}</th><th scope="col" class="num">{base}</th><th scope="col" class="num">{release}</th><th scope="col">{ja ? '変化' : 'Change'}</th></tr></thead>
+      <tbody>{rows.map((r) => <tr data-scenario={r.scenario}><th scope="row">{r.name}</th><td class="num">{number(r.base)}</td><td class="num">{number(r.head)}</td><td class="num">{percent(r.change)}</td></tr>)}</tbody>
+    </table>
+    <p class="now-method">{ja
+      ? <>測り方：<code>sh test/perf/compare.sh</code>で、callgrind上で動かしたnginxに、{number(report.warmup)}件のウォームアップの後、{number(report.n)}件のリクエストを送って命令数を数えました。{units.map((u) => <><code>{u}</code>だけは、リクエストではなくTCPセッションごとに数えています。</>)}arm64のMacのDockerで、Ubuntu 22.04のコンテナを使っています。表の値は、GCを含む命令数の合計です。</>
+      : <>Method: <code>sh test/perf/compare.sh</code> ran nginx under callgrind, sent {number(report.warmup)} requests to warm up, then counted the instructions of {number(report.n)} requests{units.map((u) => <>; <code>{u}</code> counts per TCP session instead</>)}. It ran in an Ubuntu 22.04 container under Docker on an arm64 Mac. The table gives the total per request, GC included.</>}</p>
+    <p class="now-method">{ja
+      ? <>{report.rows.length}のシナリオすべての値、GCを除いた値、キャッシュミスした定数の参照を除いた値は、<a href={report.source}>この比較を記録したPR(#{report.number})</a>にあります。</>
+      : <>The values of all {report.rows.length} scenarios, and the values without GC and without the constant lookups that missed mruby's cache, are in <a href={report.source}>the pull request that recorded this comparison (#{report.number})</a>.</>}</p>
+  </div>
 </section>

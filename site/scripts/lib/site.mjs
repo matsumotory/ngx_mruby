@@ -83,6 +83,26 @@ export const HOME_SHARED_DICT_SAMPLE = {
   response: 'test/html/guide_daily_quota.response',
   compared: [],
 };
+// What the home page shows of that sample: the configuration and then the
+// Ruby handler, as the guides show them, with the labels of their roles.
+// The configuration leaves out what only the test needs: the listen line of
+// the test port, and the path of the test's html directory, which becomes
+// /etc/nginx/mruby/. check-home.mjs compares the blocks of the page with
+// this text of the files.
+export function homeSharedDictBlocks(sample) {
+  const conf = sample.shown.find((item) => item.key === 'conf');
+  const script = sample.shown.find((item) => item.key === 'script');
+  const confText = conf.text
+    .split('\n')
+    .filter((line) => !/^\s*listen\s/.test(line))
+    .join('\n')
+    .replace(/\{\n\n/g, '{\n')
+    .replaceAll('build/nginx/html/', '/etc/nginx/mruby/');
+  return [
+    { key: 'conf', file: conf.file, lang: conf.lang, text: confText, title: { en: 'nginx.conf', ja: 'nginx.conf' } },
+    { key: 'script', file: script.file, lang: script.lang, text: script.text, title: { en: 'The access handler in Ruby', ja: 'Rubyのaccessハンドラ' } },
+  ];
+}
 export const manifestFile = path.join(siteDir, 'generated', 'pages.json');
 export const distDir = path.join(siteDir, 'dist');
 // What scripts/build-v2.mjs leaves beside the 3.x build: the 2.x pages in
