@@ -805,7 +805,7 @@ ngx_mrubyは、ハンドラで発生した例外を`error`のレベルでログ�
 | `agent_event_filter` | 50個の`response.output_text.delta`のイベントと`response.completed`から成るResponses APIのストリーム(58イベント)。イベントフィルタが`response.created`と`response.completed`について`agent_event_usage.rb`を実行し、ハンドラは`Nginx::Filter::Event#json`でusageを読む | keep-alive。すべてのストリームが1バイトも違わないことを比べる |
 | `agent_event_oversize` | 同じストリームを、`max_size=1k`のフィルタに通す。`response.completed`のデータはこれより大きいので、Rubyを通らずにクライアントへ届く。nginxはこのイベントについて`info`の行を書くが、ソークのエラーログのレベルは`warn`なので、この行は残らない | keep-alive。すべてのストリームが1バイトも違わないことを比べる |
 
-このほかに、`test/soak/nginx.reference.conf`の`/v1/messages`を使うシナリオが1つあります。このテンプレートは、`examples/agent-proxy/`の参照のエージェントプロキシを動かします(下の「性能の比較に入れた参照のエージェントプロキシのシナリオ」)。
+このほかに、`test/soak/nginx.reference.conf`の`/v1/messages`を使うシナリオが1つあります。このテンプレートは、`examples/agent-proxy/`のリファレンス実装のエージェントプロキシを動かします(下の「性能の比較に入れたリファレンス実装のエージェントプロキシのシナリオ」)。
 
 | シナリオ | モック | クライアント |
 |---|---|---|
@@ -937,9 +937,9 @@ $ ONLY_RUN=1 SOAK_SCENARIOS=sleep,disconnect SOAK_N=100000 sh test/soak/run.sh
 - Rubyの分の命令の数は、`event_filter_*`から`event_scan_*`を引いた値です。50のdeltaで39,689 Ir、1000のdeltaで46,288 Irでした。計画は`hello`の11,856 IrをHとして目標を決めており、この値はそれぞれ3.3 Hと3.9 Hです。この中には、2回のRubyの実行(上の、Rubyの呼び出しを1回増やしたときの増分では、GCを除いて1回あたり約2,700 Ir)、2つのイベントのデータのコピー、ハンドラの処理が入ります。ハンドラの処理は、`Nginx::Filter::Event.new`、パスの先頭のメンバーだけを読む`#json`、`Nginx::Var`による2つの変数の設定です。
 - Rubyは、どちらの長さでもリクエストあたり2回、指定したイベントでだけ実行されます。aarch64では`ruby_calls`が3.00になります。再利用するfiberのレコードを消す`memset`から、callgrindが`ngx_mrb_start_fiber`への2つ目の入り口(`ngx_mrb_start_fiber'2`、約1,040 Ir)をリクエストごとに1回記録するためです。`ngx_mrb_fiber_init`と`mrb_fiber_new`の呼び出しは2回です。
 
-### 性能の比較に入れた参照のエージェントプロキシのシナリオ
+### 性能の比較に入れたリファレンス実装のエージェントプロキシのシナリオ
 
-`reference_stream_50`は、計画の第8節にあるとおり、`examples/agent-proxy/`の参照のエージェントプロキシを端から端まで測ります。測る処理は次のとおりです。アクセスハンドラが、キーを確かめ、`body_json`で`model`を読み、共有辞書で予算を確かめて、転送先を選びます。nginxがストリームを中継します。イベントフィルタが、`message_start`と`message_delta`から使用量を読みます。ログのハンドラが、2回の`incr`で使用量を計上します。`test/soak/nginx.reference.conf`は、`__SOAK_EXAMPLE_HTTP__`の位置に、例の`nginx.conf`の`http {}`ブロックを入れます。そのとき、`test/soak/scenarios.rb`の`reference_http`が挙げる箇所を変えます。変えるのは、`proxy.rb`と`tables.rb`のパス、シナリオのポートでの`listen`、ほかのテンプレートと同じ`/status`と`/debug/stats`のlocation、`access_log off`、プロバイダaとして使うシナリオのモックのポートです。リクエストは、`proxy_stream_plain_50`と同じ2 KBのMessages APIのボディに`"model": "mock-claude-large"`と`x-api-key: local-key-team`を付けたもので、レスポンスは同じ50のdeltaのストリームです。
+`reference_stream_50`は、計画の第8節にあるとおり、`examples/agent-proxy/`のリファレンス実装のエージェントプロキシを端から端まで測ります。測る処理は次のとおりです。アクセスハンドラが、キーを確かめ、`body_json`で`model`を読み、共有辞書で予算を確かめて、転送先を選びます。nginxがストリームを中継します。イベントフィルタが、`message_start`と`message_delta`から使用量を読みます。ログのハンドラが、2回の`incr`で使用量を計上します。`test/soak/nginx.reference.conf`は、`__SOAK_EXAMPLE_HTTP__`の位置に、例の`nginx.conf`の`http {}`ブロックを入れます。そのとき、`test/soak/scenarios.rb`の`reference_http`が挙げる箇所を変えます。変えるのは、`proxy.rb`と`tables.rb`のパス、シナリオのポートでの`listen`、ほかのテンプレートと同じ`/status`と`/debug/stats`のlocation、`access_log off`、プロバイダaとして使うシナリオのモックのポートです。リクエストは、`proxy_stream_plain_50`と同じ2 KBのMessages APIのボディに`"model": "mock-claude-large"`と`x-api-key: local-key-team`を付けたもので、レスポンスは同じ50のdeltaのストリームです。
 
 2026-12-06の測定です。このシナリオを加えたプルリクエスト([#933](https://github.com/matsumotory/ngx_mruby/pull/933))を、nginx 1.31.8、Ubuntu 22.04(gcc 11、valgrind 3.18.1)、aarch64のコンテナで、`PERF_N=20000`で測りました。リクエストあたり249,813 Irで、GCを除くと217,237 Ir、GCとキャッシュに当たらない2回の定数の参照を除くと216,812 Irです。Rubyの実行はリクエストあたり5.00回です。`proxy_stream_plain_50`(54,065 Ir)との差は162,747 Irで、そのうち91,678 Irは`event_filter_50`のイベントフィルタの分、71,069 Irはアクセスハンドラとログのハンドラと、`events=`に挙げた名前が多い分です。詳しくは、この例の設計の文書([agent-proxy-example.md](../../proposals/archive/agent-proxy-example.md))の第8節にあります。
 

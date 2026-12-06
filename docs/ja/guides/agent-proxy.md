@@ -44,7 +44,7 @@ location = /v1/messages {
 
 [`mruby_output_event_filter`](../../directives/README.md#mruby_output_event_filter-and-mruby_output_event_filter_code)は、プロバイダのストリームをCでイベントに区切り、`events=`に挙げたイベントごとに、nginxの次のフィルタがそのバイトを受け取った後でRubyを1回実行します。バイトは変えずにクライアントへ送ります。そのコードでは、`Nginx::Filter::Event#json`が、`message_start`と`message_delta`、または最後の`response.*`イベントから使用量を読みます。変数の`$mruby_event_count`、`$mruby_event_last`、`$mruby_event_first_time`は、フィルタが数えた値を、Rubyを使わずに`access_log`へ渡します。[`event_filter.rb`](../../../test/t/cases/event_filter.rb)は、mockのMessages APIとResponses APIのストリームで、この動作を確かめます。ディレクティブのリファレンスには、出力のトークン数をログに書くlocationの例があります。
 
-### 実装済み：参照のプロキシ
+### 実装済み：リファレンス実装のプロキシ
 
 [`examples/agent-proxy`](../../../examples/agent-proxy/README.md)は、ここまでの機能を1つの設定にまとめた、Claude CodeとCodexのためのプロキシです。2つのモックのプロバイダの前で動きます。キーごとのトークンと金額の予算を共有辞書に置き、ストリームから読んだ使用量をログのハンドラが計上します。プロバイダごとのHostと認証情報を設定し、529のときは別のプロバイダへフォールバックします。キーごとに`GET /v1/models`に答え、WebSocketへのUpgradeのリクエストには400を返します。READMEは各手順を実行して出力を示します。[`agent_reference.rb`](../../../test/t/cases/agent_reference.rb)は、この例の`proxy.rb`、`tables.rb`、`nginx.conf`を2つのworkerで動かし、片方のプロバイダにはhttpsで接続します。ストリームでないレスポンスの使用量は計上しません。この例で省いたことは、[README](../../../examples/agent-proxy/README.md#what-the-example-leaves-out)に挙げています。
 
@@ -77,7 +77,7 @@ compared: test/html/agent_proxy_log.expected
 
 ## Claude Codeをつなぐ
 
-Claude Codeは、`ANTHROPIC_BASE_URL`のURLへMessages APIのリクエストを送ります。`ANTHROPIC_AUTH_TOKEN`の値はbearerのトークンとして`Authorization`に入り、`ANTHROPIC_API_KEY`の値は`x-api-key`に入ります。参照のプロキシは、どちらのヘッダも読みます。`CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY=1`を設定すると、Claude Codeは起動時にプロキシへ`GET /v1/models?limit=1000`を送り、idに`claude`か`anthropic`を含むモデルを`/model`に加えます。このマシンで動かす参照のプロキシにつなぐには、`settings.json`の`env`に環境変数を書き、`model`にモデルを書きます。
+Claude Codeは、`ANTHROPIC_BASE_URL`のURLへMessages APIのリクエストを送ります。`ANTHROPIC_AUTH_TOKEN`の値はbearerのトークンとして`Authorization`に入り、`ANTHROPIC_API_KEY`の値は`x-api-key`に入ります。リファレンス実装のプロキシは、どちらのヘッダも読みます。`CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY=1`を設定すると、Claude Codeは起動時にプロキシへ`GET /v1/models?limit=1000`を送り、idに`claude`か`anthropic`を含むモデルを`/model`に加えます。このマシンで動かすリファレンス実装のプロキシにつなぐには、`settings.json`の`env`に環境変数を書き、`model`にモデルを書きます。
 
 ```json
 {
@@ -90,21 +90,21 @@ Claude Codeは、`ANTHROPIC_BASE_URL`のURLへMessages APIのリクエストを�
 }
 ```
 
-`model`は、セッションを始めるときのモデルです。書かないと、Claude Codeは既定のClaudeのモデルで始まります。参照のプロキシはどのキーにもそのモデルを許していないので、最初のプロンプトが403になります。プロキシのモデルは`/model`でも選べます。Claude Codeの`/status`で、使っているベースURLを確かめられます。2026-12-06に読んだClaude Codeの文書では、プロキシに次のことを求めています。
+`model`は、セッションを始めるときのモデルです。書かないと、Claude Codeは既定のClaudeのモデルで始まります。リファレンス実装のプロキシはどのキーにもそのモデルを許していないので、最初のプロンプトが403になります。プロキシのモデルは`/model`でも選べます。Claude Codeの`/status`で、使っているベースURLを確かめられます。2026-12-06に読んだClaude Codeの文書では、プロキシに次のことを求めています。
 
 - 推論のリクエストは`/v1/messages?beta=true`へ送られます。location `= /v1/messages`はこのパスに一致し、変数を使う`proxy_pass`はクエリもそのまま送ります。
 - `anthropic-version`と`anthropic-beta`は、変えずにプロバイダへ届けます。プロキシが差し替えるのは、認証情報の2つのヘッダだけです。
 - モデルの検出のリクエストは3秒で打ち切られ、リダイレクトは失敗として扱われます。そのため、`/v1/models`にはプロキシ自身が答えます。
 - `retry-after`は秒数として読まれます。60を超えると、Claude Codeは再試行せずにすぐエラーを表示します。予算を使い切ったときの429には`retry-after: 3600`を付けるので、Claude Codeは再試行しません。
-- プロバイダのエラーは、変えずにClaude Codeへ届けます。参照のプロキシで`proxy_intercept_errors`が受け取るのは529だけで、529はフォールバックのプロバイダへ送ります。ほかのエラーは、そのままClaude Codeへ届きます。
-- `/v1/messages/count_tokens`は任意です。無い場合、Claude Codeはコンテキストの使用量を文字数から見積もります。参照のプロキシは404を返します。
-- Claude Codeは、接続を前もって確立するために`HEAD /api/hello`を送ります。プロキシは拒否してかまいません。参照のプロキシは404を返します。
+- プロバイダのエラーは、変えずにClaude Codeへ届けます。リファレンス実装のプロキシで`proxy_intercept_errors`が受け取るのは529だけで、529はフォールバックのプロバイダへ送ります。ほかのエラーは、そのままClaude Codeへ届きます。
+- `/v1/messages/count_tokens`は任意です。無い場合、Claude Codeはコンテキストの使用量を文字数から見積もります。リファレンス実装のプロキシは404を返します。
+- Claude Codeは、接続を前もって確立するために`HEAD /api/hello`を送ります。プロキシは拒否してかまいません。リファレンス実装のプロキシは404を返します。
 
 出典：[Connect Claude Code to an LLM gateway](https://code.claude.com/docs/en/llm-gateway-connect)と[Claude Code gateway compatibility guide](https://code.claude.com/docs/en/llm-gateway-protocol)。
 
 ## Codexをつなぐ
 
-Codexは、`config.toml`に書いたプロバイダへResponses APIのリクエストを送ります。自分で定義するプロバイダには、`base_url`と`env_key`を書きます。Codexは`base_url`に`/responses`を付けたURLへリクエストを送り、`env_key`に書いた環境変数の値を、bearerのトークンとして`Authorization`に入れます。`wire_api`に書ける値は`responses`だけです。CodexがResponses APIのWebSocketの通信を使うのは`supports_websockets = true`のときだけで、既定では使いません。参照のプロキシが中継するのはHTTPだけです。
+Codexは、`config.toml`に書いたプロバイダへResponses APIのリクエストを送ります。自分で定義するプロバイダには、`base_url`と`env_key`を書きます。Codexは`base_url`に`/responses`を付けたURLへリクエストを送り、`env_key`に書いた環境変数の値を、bearerのトークンとして`Authorization`に入れます。`wire_api`に書ける値は`responses`だけです。CodexがResponses APIのWebSocketの通信を使うのは`supports_websockets = true`のときだけで、既定では使いません。リファレンス実装のプロキシが中継するのはHTTPだけです。
 
 ```toml
 model = "mock-gpt"
@@ -117,7 +117,7 @@ env_key = "NGX_MRUBY_PROXY_KEY"
 wire_api = "responses"
 ```
 
-上の設定で、Codexはリクエストをこのプロキシへ送ります。環境変数`NGX_MRUBY_PROXY_KEY=local-key-team`を設定してCodexを起動すると、その値がbearerのトークンとしてプロキシへ送られます。`stream_idle_timeout_ms`は、Codexがストリームの次のイベントを待つ時間で、既定は300000です。プロキシの`proxy_read_timeout`は、これより長くしてあります。Codexは、モデルの一覧を`{base_url}/models`から独自の形式で読みます。参照のプロキシがClaude Codeのために返すModels APIの形式とは違います。このリポジトリでは、CodexもClaude Codeも、まだ参照のプロキシに対して動かしていません。上の設定は、それぞれの文書と、Codexについてはソースコードから書いたものです。
+上の設定で、Codexはリクエストをこのプロキシへ送ります。環境変数`NGX_MRUBY_PROXY_KEY=local-key-team`を設定してCodexを起動すると、その値がbearerのトークンとしてプロキシへ送られます。`stream_idle_timeout_ms`は、Codexがストリームの次のイベントを待つ時間で、既定は300000です。プロキシの`proxy_read_timeout`は、これより長くしてあります。Codexは、モデルの一覧を`{base_url}/models`から独自の形式で読みます。リファレンス実装のプロキシがClaude Codeのために返すModels APIの形式とは違います。このリポジトリでは、CodexもClaude Codeも、まだリファレンス実装のプロキシに対して動かしていません。上の設定は、それぞれの文書と、Codexについてはソースコードから書いたものです。
 
 出典：Codexの[Advanced configuration](https://learn.chatgpt.com/docs/config-file/config-advanced)と[Configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)(2026-12-06に読んだもの)、およびコミット[`4a7cc49`](https://github.com/openai/codex/tree/4a7cc49a2350e06aed1fcda8125a043bc18ed36b)のソースコードです。`codex-rs/model-provider-info/src/lib.rs`の`ModelProviderInfo`(既定のベースURLの`https://api.openai.com/v1`、`env_key`、`supports_websockets`)、`codex-rs/codex-api/src/endpoint/responses.rs`と`models.rs`(パスの`/responses`と`models`)、`codex-rs/model-provider/src/auth.rs`と`bearer_auth_provider.rs`(`env_key`の環境変数の値を`Authorization: Bearer`で送ること)を読みました。
 
@@ -125,7 +125,7 @@ wire_api = "responses"
 
 nginxの[`ngx_otel_module`](https://nginx.org/en/docs/ngx_otel_module.html)は、リクエストごとにspanをOTLP/gRPCで送り、W3Cのトレースコンテキストをプロバイダへ渡します。このモジュールは、ngx_mrubyにも例のイメージにも入っていません。実体は[nginx-otel](https://github.com/nginx/nginx-otel)の動的モジュールです。読み込むnginxをビルドしたときと同じソースの`objs`ディレクトリを指定し、同じOSの上でCMakeを使ってビルドします。nginxは`--with-compat`を付けてビルドしておく必要があります。ビルドはgRPCに依存し、nginx-otelのREADMEは、CMakeのほかに`libc-ares-dev`と`libre2-dev`をインストールする手順を挙げています。nginx.orgは、自身のnginxのパッケージ向けに`nginx-module-otel`も配布していますが、そのnginxにngx_mrubyは入っていません。
 
-モジュールをビルドしたら、次の設定で参照のプロキシのリクエストを追跡できます。spanの属性は、`AgentProxy.admit`と`AgentProxy.route`がアクセスのフェーズで設定する変数を読みます。
+モジュールをビルドしたら、次の設定でリファレンス実装のプロキシのリクエストを追跡できます。spanの属性は、`AgentProxy.admit`と`AgentProxy.route`がアクセスのフェーズで設定する変数を読みます。
 
 ```nginx
 load_module modules/ngx_otel_module.so;

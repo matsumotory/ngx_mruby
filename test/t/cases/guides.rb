@@ -6,7 +6,13 @@
 # Config: test/conf/conf.d/72-guide-hello.conf (port 18161),
 # 73-guide-routing.conf (18163, backends 18164 and 18165), 74-guide-access.conf
 # (18162), 75-guide-rate-limit.conf (18166), 76-guide-body-filter.conf (18167),
-# stream/42-guide-tcp.conf (12364) with 77-guide-tcp-backend.conf (18168).
+# stream/42-guide-tcp.conf (12364) with 77-guide-tcp-backend.conf (18168),
+# 78-guide-daily-quota.conf (18214), 79-guide-first-byte.conf (18215, its
+# upstream servers 18216 and 18217), 80-guide-access-log.conf (18218),
+# 81-guide-subrequest.conf (18219), 82-guide-upstream-headers.conf (18221,
+# its upstream 18222), 83-guide-pattern-matching.conf (18223),
+# 84-guide-body-json.conf (18224) and 85-guide-event-filter.conf (18225, the
+# stand-in of its upstream 18226).
 
 t = SimpleTest.new "ngx_mruby test: the samples of the guides of the site"
 
@@ -42,11 +48,18 @@ def guide_parse(raw)
 end
 
 # Sends the request of the file request_name to port and returns the status
-# of the connection, the request line and the parsed response.
+# of the connection, the request line and the parsed response. The lines
+# before the first empty line are the request line and the headers; the
+# lines after it, without the line end of the file, are the body, whose
+# Content-Length the file gives.
 def guide_send(port, request_name)
-  request = guide_lines(request_name).reject { |l| l.empty? }
-  status, raw = tcp_client(port, request.join("\r\n") + "\r\n\r\n")
-  [status, request[0]] + guide_parse(raw)
+  lines = guide_lines(request_name)
+  blank = lines.index('') || lines.size
+  head = lines[0...blank]
+  body = lines[(blank + 1)..-1].to_a
+  body.pop while body.last == ''
+  status, raw = tcp_client(port, head.join("\r\n") + "\r\n\r\n" + body.join("\n"))
+  [status, head[0]] + guide_parse(raw)
 end
 
 # Sends the request of request_name to port and compares the response with
@@ -107,5 +120,86 @@ guide_compare(t, 'guide: rate limit', 18166, 'guide_rate_limit.request', 'guide_
 guide_compare(t, 'guide: body filter', 18167, 'guide_body_filter.request', 'guide_body_filter.response')
 
 guide_compare(t, 'guide: tcp', 12364, 'guide_tcp.request', 'guide_tcp.response')
+
+# The daily limit of the shared dictionary: demo-free may send two requests;
+# the third gets the 429 of guide_daily_quota.response. A key that is not
+# listed gets 401 and adds no entry.
+2.times do |i|
+  t.assert('guide: daily limit', "request #{i + 1} of demo-free answers 200") do
+    _, _, got_status, _, got_body = guide_send(18214, 'guide_daily_quota.request')
+    t.assert_equal 'HTTP/1.1 200 OK', got_status
+    t.assert_equal "accepted\n", got_body
+  end
+end
+guide_compare(t, 'guide: daily limit', 18214, 'guide_daily_quota.request', 'guide_daily_quota.response')
+t.assert('guide: daily limit', 'a key that is not listed answers 401') do
+  status, raw = tcp_client(18214, "GET /api/orders HTTP/1.1\r\nHost: 127.0.0.1:18214\r\nX-API-Key: made-up\r\nConnection: close\r\n\r\n")
+  got_status, = guide_parse(raw)
+  t.assert_equal 'EOF', status
+  t.assert_equal 'HTTP/1.1 401 Unauthorized', got_status
+end
+
+# The first server of the upstream sends nothing for 5 seconds; after the
+# first-byte deadline of 1 second nginx sends the request to the backup.
+first_byte_started = Time.now
+guide_compare(t, 'guide: first-byte deadline', 18215, 'guide_first_byte.request', 'guide_first_byte.response')
+first_byte_elapsed = Time.now - first_byte_started
+t.assert('guide: first-byte deadline', 'the backup answers before the first server would have answered') do
+  t.assert_true first_byte_elapsed < 4.5, "the response took #{first_byte_elapsed} seconds"
+end
+
+# The access log of the store and mruby_variable: one request with a known
+# key, one refused with 401, and the two lines that access_log wrote.
+t.assert('guide: access log', 'the lines of logs/guide_access.log') do
+  log = File.join(ENV['NGINX_INSTALL_DIR'], 'logs', 'guide_access.log')
+  offset = File.exist?(log) ? File.size(log) : 0
+  ['demo-key', 'made-up'].each do |key|
+    tcp_client(18218, "GET /api/orders HTTP/1.1\r\nHost: 127.0.0.1:18218\r\nX-API-Key: #{key}\r\nConnection: close\r\n\r\n")
+  end
+  lines = File.open(log) { |f| f.seek(offset); f.read.to_s }
+  t.assert_equal guide_lines('guide_access_log.expected').join("\n"), lines
+end
+
+guide_compare(t, 'guide: subrequest', 18219, 'guide_subrequest.request', 'guide_subrequest.response')
+
+guide_compare(t, 'guide: upstream headers', 18221, 'guide_upstream_headers.request', 'guide_upstream_headers.response')
+
+guide_compare(t, 'guide: pattern matching', 18223, 'guide_pattern_matching.request', 'guide_pattern_matching.response')
+t.assert('guide: pattern matching', 'a request that no pattern matches answers 404') do
+  status, raw = tcp_client(18223, "POST /v1/orders/42 HTTP/1.1\r\nHost: 127.0.0.1:18223\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+  got_status, = guide_parse(raw)
+  t.assert_equal 'EOF', status
+  t.assert_equal 'HTTP/1.1 404 Not Found', got_status
+end
+
+# body_json: a listed model passes and the content handler reads it from the
+# store; a model that is not listed gets 403, and a body that is not JSON 400.
+guide_compare(t, 'guide: body_json', 18224, 'guide_body_json.request', 'guide_body_json.response')
+[['{"model":"other-model","messages":[]}', 'HTTP/1.1 403 Forbidden'],
+ ['{"model":"claude-opus-5-5",', 'HTTP/1.1 400 Bad Request']].each do |body, expected|
+  t.assert('guide: body_json', "#{body} answers #{expected}") do
+    status, raw = tcp_client(18224, "POST /v1/messages HTTP/1.1\r\nHost: 127.0.0.1:18224\r\nContent-Type: application/json\r\nContent-Length: #{body.bytesize}\r\nConnection: close\r\n\r\n#{body}")
+    got_status, = guide_parse(raw)
+    t.assert_equal 'EOF', status
+    t.assert_equal expected, got_status
+  end
+end
+
+# The event filter: the client gets the four events of the stand-in
+# unchanged, and access_log writes the usage that the filter read from two of
+# them (guide_event_filter.expected).
+t.assert('guide: event filter', 'the stream and the line of logs/guide_usage.log') do
+  log = File.join(ENV['NGINX_INSTALL_DIR'], 'logs', 'guide_usage.log')
+  offset = File.exist?(log) ? File.size(log) : 0
+  status, raw = tcp_client(18225, "POST /v1/messages HTTP/1.1\r\nHost: 127.0.0.1:18225\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+  got_status, got_fields, got_body = guide_parse(raw)
+  t.assert_equal 'EOF', status
+  t.assert_equal 'HTTP/1.1 200 OK', got_status
+  t.assert_equal 'text/event-stream', got_fields['content-type']
+  t.assert_equal %w[message_start content_block_delta message_delta message_stop], got_body.scan(/^event: (.*)$/).flatten
+  t.assert_equal '{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":12}}', got_body[/^data: (.*message_delta.*)$/, 1]
+  lines = File.open(log) { |f| f.seek(offset); f.read.to_s }
+  t.assert_equal guide_lines('guide_event_filter.expected').join("\n"), lines
+end
 
 t.report

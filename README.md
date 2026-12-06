@@ -26,6 +26,20 @@
 
 ngx_mruby lets you write the decisions of an nginx server in Ruby. You reference a Ruby script from nginx.conf, and nginx runs it with an embedded mruby VM at the point you choose: when a request arrives, to compute a variable, before access is granted, to produce the response, to change headers and body, during the TLS handshake, or for a TCP or UDP session. nginx keeps doing the network I/O, and no application server runs beside it. ngx_mruby builds as a static or dynamic module of unmodified nginx.
 
+### What v3 adds
+
+v3 is developed on `next` and published as pre-releases of 3.0.0; for production, build 2.x as "For existing users" below says. v3 adds what 2.x does not have, and each of these has a guide with an example that the tests run:
+
+- [A shared dictionary](docs/guides/rate-limit.md#count-a-daily-limit-across-workers): one counter for all workers, such as a daily limit per API key, where a Ruby global variable counts the requests of one worker.
+- [A deadline for the start of an upstream response](docs/guides/first-byte-deadline.md), apart from the pauses of a stream.
+- [What Ruby decided, in the access log](docs/guides/access-log.md): the log handlers run before `access_log`.
+- [A response built from a subrequest](docs/guides/subrequest.md) in a content handler.
+- [Pattern matching and the other syntax of mruby 4.1](docs/guides/pattern-matching.md).
+- [One value of a JSON request body](docs/guides/body-json.md), read without turning the whole body into Ruby values; on `next`, not in a pre-release yet.
+- [The usage of a streamed answer](docs/guides/event-filter.md), read from its server-sent events; on `next`, not in a pre-release yet.
+
+3.0 also changes behavior that scripts see. For example, [a request header that a script sets](docs/guides/upstream-headers.md) and that `proxy_set_header` sets as well reaches the upstream in one line, where 2.x sent two. The release notes list each change under "Behavior changes: read before upgrading".
+
 ## Documents
 
 - [Get started](examples/start/README.md): run nginx with a Ruby handler in Docker, then change the script

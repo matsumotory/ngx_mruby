@@ -1,0 +1,3 @@
+GET /v1/orders/42?fields=id,status HTTP/1.1
+Host: 127.0.0.1:18223
+Connection: close

@@ -49,6 +49,7 @@ export const HOME_SOURCES = SITE_VERSION === 2 ? [] : [
   'site/src/components/DocTitle.astro',
   'site/src/components/AgentFlow.astro',
   'site/src/components/ProjectBadges.astro',
+  'site/src/components/SharedDictHome.astro',
   'site/src/components/V3Now.astro',
   'site/src/components/PlannedUseCases.astro',
   'site/src/components/Sample.astro',
@@ -63,8 +64,45 @@ export const HOME_SOURCES = SITE_VERSION === 2 ? [] : [
   'test/conf/conf.d/60-agent-proxy.conf',
   'test/html/agent_proxy_route.rb',
   'test/html/agent_proxy_route.expected',
+  'test/t/cases/guides.rb',
+  'test/conf/conf.d/78-guide-daily-quota.conf',
+  'test/html/guide_daily_quota.rb',
+  'test/html/guide_daily_quota.request',
+  'test/html/guide_daily_quota.response',
   'docs/proposals/edge-control.md',
 ];
+// The example of the section on the shared dictionary of the home pages
+// (SharedDictHome.astro): the sample of "Count a daily limit across
+// workers" in docs/guides/rate-limit.md, read with loadSample, and checked
+// on the built pages by check-home.mjs.
+export const HOME_SHARED_DICT_SAMPLE = {
+  case: 'test/t/cases/guides.rb',
+  conf: 'test/conf/conf.d/78-guide-daily-quota.conf',
+  script: ['test/html/guide_daily_quota.rb'],
+  request: 'test/html/guide_daily_quota.request',
+  response: 'test/html/guide_daily_quota.response',
+  compared: [],
+};
+// What the home page shows of that sample: the configuration and then the
+// Ruby handler, as the guides show them, with the labels of their roles.
+// The configuration leaves out what only the test needs: the listen line of
+// the test port, and the path of the test's html directory, which becomes
+// /etc/nginx/mruby/. check-home.mjs compares the blocks of the page with
+// this text of the files.
+export function homeSharedDictBlocks(sample) {
+  const conf = sample.shown.find((item) => item.key === 'conf');
+  const script = sample.shown.find((item) => item.key === 'script');
+  const confText = conf.text
+    .split('\n')
+    .filter((line) => !/^\s*listen\s/.test(line))
+    .join('\n')
+    .replace(/\{\n\n/g, '{\n')
+    .replaceAll('build/nginx/html/', '/etc/nginx/mruby/');
+  return [
+    { key: 'conf', file: conf.file, lang: conf.lang, text: confText, title: { en: 'nginx.conf', ja: 'nginx.conf' } },
+    { key: 'script', file: script.file, lang: script.lang, text: script.text, title: { en: 'The access handler in Ruby', ja: 'Rubyのaccessハンドラ' } },
+  ];
+}
 export const manifestFile = path.join(siteDir, 'generated', 'pages.json');
 export const distDir = path.join(siteDir, 'dist');
 // What scripts/build-v2.mjs leaves beside the 3.x build: the 2.x pages in
