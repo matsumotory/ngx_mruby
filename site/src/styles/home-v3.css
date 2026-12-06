@@ -202,10 +202,14 @@ html[lang="ja"] .home-v3 .v3-hero-text > .home-copy { max-width: none; gap: var(
 .home-v3 .now-measured > p { color: var(--color-text-muted); margin-top: var(--space-3); }
 /* Four short columns fit the narrow screen, so the table keeps its width
    instead of scrolling in its own box (4.9): the cells drop the site's
-   minimum width, and the labels of the first column wrap. */
+   minimum width, and the labels of the first column wrap. The last column,
+   the change, starts --space-4 after the head's numbers, so that two
+   numbers side by side read as two; the other columns keep --space-3, so
+   that the table still fits 320 px without a page scroll (WCAG 1.4.10). */
 .home-v3 .now-measured table { display: table; width: 100%; margin-top: var(--space-4); }
 .site-markdown-content .home-v3 .now-measured :is(th, td) { min-width: 0; padding-inline: var(--space-3) 0; vertical-align: top; }
 .site-markdown-content .home-v3 .now-measured :is(th, td):first-child { padding-inline: 0; }
+.site-markdown-content .home-v3 .now-measured :is(th, td):last-child { padding-inline-start: var(--space-4); }
 .home-v3 .now-measured :is(th, td).num, .home-v3 .now-measured thead th:last-child { text-align: right; }
 /* A number stays whole; a version in the header row breaks only after its
    hyphen. */

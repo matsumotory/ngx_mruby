@@ -174,9 +174,12 @@ samp {
 .site-markdown-content .site-aside code:not(:where(.not-content *)) {
   background-color: var(--color-bg-tertiary);
 }
-/* 4.3 item 2: the numbers of tables and measurements in the monospace face */
-.num,
-.site-markdown-content :is(td, th).num {
+/* 4.3 item 2: the numbers of table cells and measurements in the monospace
+   face. Column headers keep the text face, version numbers included: a
+   numeric header is right-aligned like its column, and its digits align
+   through the tabular figures below (GOV.UK Frontend, table mixin). */
+.num:not(th),
+.site-markdown-content td.num {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
