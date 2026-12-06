@@ -292,7 +292,7 @@ Context: server, location
 Phase:   initialize master process
 ```
 
-When set to the value on, nginx compiles the script files of the post-read, server rewrite, rewrite, access, content and log handlers, the header and body filters and `mruby_set` of the server or location once, when it reads the configuration, as the parameter `cache` does for one directive.
+When set to the value on, nginx compiles the script files of the post-read, server rewrite, rewrite, access, content and log handlers, the header, body and event filters and `mruby_set` of the server or location once, when it reads the configuration, as the parameter `cache` does for one directive.
 `mruby_ssl_handshake_handler` and the init and exit hooks take only their own parameter `cache`.
 With off, a script file without `cache` is read from disk and compiled for every request, so that a change of the file takes effect at the next request (see [Caching compile code](#caching-compile-code)).
 
@@ -653,7 +653,7 @@ Context: http, server, location, if in location
 Phase:   
 ```
 
-Since 3.0.0. Reads a response whose media type is `text/event-stream` (Server-Sent Events) as events, and runs the code once for each event whose name is listed in `events=`, with [Nginx::Filter::Event](../class_and_method/README.md#nginxfilterevent-class) reading that event. The filter only reads: every byte of the response goes on to the client unchanged and as soon as nginx has it, and the code runs after the bytes of its event went on.
+Since 3.0.0. Reads a response whose media type is `text/event-stream` (Server-Sent Events) as events, and runs the code once for each event whose name is listed in `events=`, with [Nginx::Filter::Event](../class_and_method/README.md#nginxfilterevent-class) reading that event. The filter only reads: every byte of the response goes on unchanged and as soon as nginx has it, and the code runs after nginx's next filter took the bytes of its event. That filter may still hold the bytes, for a slow client or `limit_rate`, when the code runs.
 
 ```nginx
 mruby_variable $llm_output_tokens;
@@ -675,13 +675,15 @@ server {
 - `events=` lists the names of the events for the code, separated by commas, each 1 to 256 bytes. An event without an `event` field is named `message`, as in a browser. The parameter is required.
 - `max_size=` is the largest data of a listed event that the code gets, 1m (1 MiB) by default. The data of a larger event is not kept past that size, the code does not run for it, `$mruby_event_oversize` names it, and nginx logs a line at the `info` level. Its bytes go on to the client unchanged. The terminal events of the OpenAI Responses API (`response.completed` and the like) carry the whole response with its output, so a location that lists them sets the size above the responses that it expects.
 - The parameters come after the code (after `cache` in the file form), in any order.
+- The file form without `cache` and without `mruby_cache on` reads and compiles the script from disk for every listed event, not once per request, and the worker waits for the read. A stream of many listed events reads it as often, so give `cache` (or `mruby_cache on`) outside development.
+- Each read and each assignment of `Nginx::Var` takes memory from the request's pool, which nginx gives back only when the request ends. Code that reads or assigns a variable for every listed event makes the memory of one response grow with its number of listed events. For an event that comes many times in a stream, keep the running value in `Nginx::Request#store` and assign the variable once, at the last event. The example above assigns once per response, because a Messages stream has one `message_delta`.
 - The filter reads the responses of any status whose `Content-Type` is `text/event-stream`, without case and parameters. Other responses, and responses without a body (to a HEAD request, a 204 or 304), pass without it.
 - A filter given in the `http` block, in a `server` block or in a `location` runs in the locations below it that give no event filter of their own, as the other output filters do, also in the named location of an `error_page`. A location with its own event filter runs only its own, with its own parameters.
 - It is an output filter of its own: `mruby_output_header_filter` and `mruby_output_body_filter` of the same location work as before, and a body filter passes a stream on unread.
 
 The filter frames the stream by the rules of "Interpreting an event stream" of the HTML Standard, on the bytes as they arrive, also when nginx gets an event, a line or a CR LF in several reads: a UTF-8 byte order mark at the start is skipped; lines end with CR, LF or CR LF; a line that starts with `:` is a comment; `event` sets the name of the event and `data` adds a line to its data; `id`, `retry` and other fields are skipped; an empty line ends the event, which counts when it has data. Names and data are compared and given as bytes, without the UTF-8 decoding of a browser. An event that the stream does not end with an empty line does not count.
 
-The code runs once for each listed event that a read of the upstream completed, in their order, after the bytes went on to the client. An exception in the code is logged at the `error` level, as in the other handlers, and the stream goes on. The code runs as a filter: it may read the request (`Nginx::Request`, `Nginx::Var`, `Nginx::Request#store`) and assign variables; `Nginx.rputs`, `Nginx::Request#headers_out` changes, `Nginx::Filter#body` and `Nginx::Async` raise a `RuntimeError`.
+The code runs once for each listed event that a read of the upstream completed, in their order, after nginx's next filter took the bytes of that read. An exception in the code is logged at the `error` level, as in the other handlers, and the stream goes on. The code runs as a filter: it may read the request (`Nginx::Request`, `Nginx::Var`, `Nginx::Request#store`) and assign variables; `Nginx.rputs`, `Nginx::Request#headers_out` changes, `Nginx::Filter#body` and `Nginx::Async` raise a `RuntimeError`.
 
 An event whose listed name comes in an `event` field after a `data` line, while the event still had an unlisted name, is not given to the code, because the filter did not keep that data line. nginx logs it at the `info` level.
 

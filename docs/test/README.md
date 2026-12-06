@@ -2264,6 +2264,14 @@ including the repeated HTTP sleeps described above.
     http module, not the fibers in it. The soak test does not check them:
     they are there to compare with `gc_root` on the mruby versions that
     have the array.
+- `Nginx::Debug.request_pool` returns a Hash with the Symbol keys
+  `blocks`, the number of memory blocks of the request's pool, and
+  `large`, the number of its large allocations that are not freed. It
+  raises outside a handler or filter of a request. The event filter case
+  (`test/t/cases/event_filter.rb`) reads it after the 100th listed event
+  of a long stream and at its last event, and requires both to be equal,
+  so that a run of the event filter that takes memory from the pool per
+  event fails the suite.
 
 `gc_root` and `gc_root_fibers` do not read the GC roots from mruby, because
 mruby 4.1 no longer keeps them in the `_gc_root_` array: a count read from

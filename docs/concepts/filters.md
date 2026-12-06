@@ -1,16 +1,20 @@
 # Filters
 
 nginx sends the header and the body of a response through two chains of
-filters, whichever handler or upstream produced the response. ngx_mruby
-adds one filter to each chain: `mruby_output_header_filter` (and its form
-`_code`) runs Ruby on the header, and `mruby_output_body_filter` (and
-`_code`) on the body. ngx_mruby adds its header filter when the
-configuration has either directive, and its body filter when it has a
-body filter.
+filters, whichever handler or upstream produced the response.
+`mruby_output_header_filter` (and its form `_code`) runs Ruby on the
+header, and `mruby_output_body_filter` (and `_code`) on the body.
+ngx_mruby adds its header filter when the configuration has either
+directive, and its body filter when it has a body filter. When the
+configuration has `mruby_output_event_filter` (or `_code`, since 3.0.0),
+ngx_mruby also adds the event filter to both chains, in front of its
+header and body filters: it reads a `text/event-stream` response as
+events and does not change it. The diagram shows the header and body
+filters; the last item of the list below describes the event filter.
 
 ```diagram
 filter-chain
-caption: nginx's header filters and body filters in the order in which nginx calls them, with the filters of ngx_mruby, and what each filter of ngx_mruby receives.
+caption: nginx's header filters and body filters in the order in which nginx calls them, with the header and body filters of ngx_mruby, and what each of them receives.
 source: src/http/ngx_http_mruby_module.c 591-595 1676-1677 1955-1965 2041-2054 2085-2122 2135-2154
 source: config.in 48-69
 nginx: 1.31.6 auto/modules 165-187 386-427 1494-1495
@@ -60,6 +64,16 @@ bw: nginx's write filter sends the body
 - Neither filter can wait: `Nginx::Async.sleep` and
   `Nginx::Async::HTTP.sub_request` raise a `RuntimeError` there, and
   `Nginx.rputs` and `Nginx.echo` cannot be used.
+- The event filter comes before the header and body filters of ngx_mruby
+  in both chains, so it reads the bytes as the content handler or the
+  upstream gave them, before `mruby_output_body_filter` collects them. It
+  passes every buffer on unchanged in the same call, and runs Ruby once
+  for each event that `events=` lists, after the next filter took the
+  bytes. A response with `Content-Length` and a body filter therefore
+  goes through the event filter first, and a stream without
+  `Content-Length` passes the body filter unread after the event filter
+  read it. [The directive reference](../directives/README.md#mruby_output_event_filter-and-mruby_output_event_filter_code)
+  gives its syntax.
 
 The guide [Change a response body](../guides/body-filter.md) has a
 sample of both filters that CI runs. [The directive reference](../directives/README.md#mruby_output_body_filter-mruby_output_body_filter_code-mruby_output_header_filter-and-mruby_output_header_filter_code)

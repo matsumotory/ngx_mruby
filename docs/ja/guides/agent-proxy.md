@@ -40,11 +40,15 @@ location = /v1/messages {
 
 リクエストを受け付けたまま何も送らないプロバイダへの接続を、nginxは20秒で打ち切り、クライアントに504を返します。始まったストリームは、600秒まで休止できます。`proxy_next_upstream timeout non_idempotent`を書くと、nginxは504を返す代わりに、リクエストをupstreamブロックの次のサーバーへ送ります。最初のプロバイダが処理を始めていたPOSTは、二重に処理されます。[`upstream_first_byte_timeout.rb`](../../../test/t/cases/upstream_first_byte_timeout.rb)は、遅れて応答するサーバー、途中までしか送らないサーバー、応答しないサーバーを使って、このディレクティブの動作を確かめます。下のレシピと組み合わせたテストはありません。
 
+### 実装済み：イベントのストリームから使用量を読む
+
+[`mruby_output_event_filter`](../../directives/README.md#mruby_output_event_filter-and-mruby_output_event_filter_code)は、プロバイダのストリームをCでイベントに区切り、`events=`に挙げたイベントごとに、nginxの次のフィルタがそのバイトを受け取った後でRubyを1回実行します。バイトは変えずにクライアントへ送ります。そのコードでは、`Nginx::Filter::Event#json`が、`message_start`と`message_delta`、または最後の`response.*`イベントから使用量を読みます。変数の`$mruby_event_count`、`$mruby_event_last`、`$mruby_event_first_time`は、フィルタが数えた値を、Rubyを使わずに`access_log`へ渡します。[`event_filter.rb`](../../../test/t/cases/event_filter.rb)は、mockのMessages APIとResponses APIのストリームで、この動作を確かめます。ディレクティブのリファレンスには、出力のトークン数をログに書くlocationの例があります。
+
 <a id="計画中使用量の計上とストリーム制御"></a>
 
-### 計画：計上とストリーム制御
+### 計画：共有使用量の計上
 
-共有使用量の計上は計画の7bと7e、イベントの分割とフィルタは7bの対象です。図は予定する配置を示します。アプリにコピーして使えるAPIは未実装です。
+レスポンスが終わったときか途中で切れたときに、共有辞書にあるキーのカウンタへ使用量を計上する処理は、計画の7eの対象です。図は予定する配置を示します。アプリにコピーして使えるAPIは未実装です。
 
 <a id="計画中プロバイダとの通信方針"></a>
 
@@ -114,11 +118,11 @@ leg-later: ステップ7bから7e：<wbr>v3の<wbr>計画の<wbr>後の<wbr>ス�
 
 deadline: 現在：<wbr>最初の<wbr>バイトの<wbr>期限で、<wbr>ヘッダを<wbr>送らない<wbr>プロバイダを<wbr>打ち切る。<wbr>`upstream_first_byte_timeout.rb`が<wbr>確かめる
 relay: 現在：<wbr>nginxが<wbr>プロバイダの<wbr>イベントを、<wbr>届くたびに、<wbr>1バイトも<wbr>変えずに<wbr>中継する。<wbr>`agent_proxy.rb`が<wbr>確かめる
-frame: ステップ7b：<wbr>イベントフィルタが<wbr>Cで<wbr>イベントを<wbr>区切り、<wbr>一覧に<wbr>ある<wbr>イベントごとに<wbr>Rubyを<wbr>1回<wbr>呼ぶ
-usage: ステップ7b：<wbr>Rubyが<wbr>`message_start`と<wbr>`message_delta`、<wbr>または<wbr>最後の<wbr>`response.*`イベントから<wbr>使用量を<wbr>読む
+frame: 現在：<wbr>イベントフィルタが<wbr>Cで<wbr>イベントを<wbr>区切り、<wbr>一覧に<wbr>ある<wbr>イベントごとに<wbr>Rubyを<wbr>1回<wbr>呼ぶ。<wbr>`event_filter.rb`が<wbr>確かめる
+usage: 現在：<wbr>Rubyが<wbr>`message_start`と<wbr>`message_delta`、<wbr>または<wbr>最後の<wbr>`response.*`イベントから<wbr>使用量を<wbr>読む。<wbr>`event_filter.rb`が<wbr>確かめる
 charge: ステップ7e：<wbr>レスポンスが<wbr>終わるか<wbr>切れたときに、<wbr>共有辞書の<wbr>カウンタに<wbr>計上する
 log: 現在：<wbr>mrubyの<wbr>log handlerが<wbr>`access_log`の<wbr>前に<wbr>動く。<wbr>`log_before_access_log.rb`が<wbr>確かめる
-cost: ステップ7bと7e：<wbr>log handlerが<wbr>計算した<wbr>費用と<wbr>トークンを、<wbr>`access_log`が<wbr>ログに<wbr>書く
+cost: ステップ7e：<wbr>log handlerが<wbr>計算した<wbr>費用と<wbr>トークンを、<wbr>`access_log`が<wbr>ログに<wbr>書く
 ```
 
 ## v3.0の<wbr>エンドポイント

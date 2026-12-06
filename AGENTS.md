@@ -69,7 +69,8 @@ file. Read it before you change `src/`, `mrbgems/` or the build.
   local file on the request path unless the PR gives the reason. These
   places block today:
   - a handler script without `cache` or `mruby_cache on` is read from disk
-    on every request (`fopen`), and when a script gives `Nginx::SSL` the
+    on every request (`fopen`), and, in an event filter, for every listed
+    event; when a script gives `Nginx::SSL` the
     paths of a certificate and a key, they are read during the handshake
     (`BIO_new_file`, `SSL_use_PrivateKey_file`);
   - an operator's script blocks its worker when it uses mruby-sleep,

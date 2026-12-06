@@ -105,14 +105,16 @@ API of section 4 of the plan sends a second `event` field.
 
 The filter scans the buffers of a call, passes them on to the next filter
 unchanged, and only then runs the code once for each listed event that the
-call completed, in their order. The client gets the bytes before the Ruby of
-their events runs, and Ruby is not called for a buffer that completes no
-listed event.
+call completed, in their order. The code runs after the next filter took
+the bytes of its events, not after the client got them: the write filter
+may still hold them for a slow client or `limit_rate`. A slow Ruby call
+does not delay bytes that nginx has already passed on, and Ruby is not
+called for a buffer that completes no listed event.
 
 | Case | What happens |
 |---|---|
 | The code raises | The exception is logged as for the other handlers, and the stream goes on; the next event runs the code again. |
-| The next filter returns an error (the client went away) | The code still runs for the events of the call, so that a log handler can count what the client got. |
+| The next filter returns an error (the client went away) | The code still runs for the events of the call, so that a log handler sees every event that nginx passed on, whether the client got it or not. |
 | The data of a listed event is larger than `max_size` | The copy stops at the limit, the event is not given to Ruby, `$mruby_event_oversize` names it, and an `info` line says so. The bytes go on unchanged. |
 | A buffer of the call is in a file only | Not reached: the filter sets `r->filter_need_in_memory`, so the copy filter reads such a buffer into memory. If it happened, the filter would log an error and pass the rest of the response unread. |
 | A buffer for the data cannot be allocated | The same: an error line, and the rest passes unread. |

@@ -248,8 +248,8 @@ repository. Builds with `build.sh` do not change.
   grep -rnE '\$mruby_event_(count|last|first_time|oversize)' /etc/nginx
   ```
 
-  with `set`, `map`, `mruby_variable` or the directive of another
-  module, and rename that variable there and in the scripts that read it
+  with `set`, `map`, `mruby_set`, `mruby_variable` or the directive of
+  another module, and rename that variable there and in the scripts that read it
   with `Nginx::Var`. `nginx -t` with the module of 3.0.0 refuses such a
   definition:
 

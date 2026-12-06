@@ -65,11 +65,25 @@ provider has begun to work on is then worked on twice.
 checks the directive against servers that answer late, in parts or never,
 not with the recipes below.
 
-### Planned: usage accounting and stream controls
+### Implemented on next: usage from the event stream
 
-Shared usage accounting belongs to plan steps 7b and 7e, and event
-framing/filtering to 7b. The diagrams below show their intended positions, not
-APIs that can already be copied into an application.
+[`mruby_output_event_filter`](../directives/README.md#mruby_output_event_filter-and-mruby_output_event_filter_code)
+frames the provider's stream in C and runs Ruby once for each event that
+`events=` lists, after nginx's next filter took its bytes; the bytes go on
+to the client unchanged. In that code, `Nginx::Filter::Event#json` reads
+the usage of `message_start` and `message_delta`, or of the terminal
+`response.*` event, and the variables `$mruby_event_count`,
+`$mruby_event_last` and `$mruby_event_first_time` give `access_log` the
+filter's counts without Ruby. [`event_filter.rb`](../../test/t/cases/event_filter.rb)
+checks it against Messages and Responses streams of a mock; the directive
+reference has a location that logs the output tokens.
+
+### Planned: shared usage accounting
+
+Charging the counters of a key in the shared dictionary when a response
+ends or is cut belongs to plan step 7e. The diagrams below show its
+intended position, not APIs that can already be copied into an
+application.
 
 ### Planned: provider transport policy
 
@@ -156,11 +170,11 @@ leg-now: Today: on `next`, checked by the case that the step names
 leg-later: Steps 7b to 7e: later steps of the v3 plan
 deadline: Today: the first-byte deadline gives up a provider that sends no header; `upstream_first_byte_timeout.rb` checks it
 relay: Today: nginx relays the events of the provider byte for byte as they arrive; `agent_proxy.rb` checks it
-frame: Step 7b: the event filter frames the events in C and calls Ruby once per listed event
-usage: Step 7b: Ruby reads the usage from `message_start` and `message_delta`, or from the terminal `response.*` event
+frame: Today: the event filter frames the events in C and calls Ruby once per listed event; `event_filter.rb` checks it
+usage: Today: Ruby reads the usage from `message_start` and `message_delta`, or from the terminal `response.*` event; `event_filter.rb` checks it
 charge: Step 7e: the counters of the shared dictionary are charged when the response ends or is cut
 log: Today: the mruby log handlers run before `access_log`; `log_before_access_log.rb` checks it
-cost: Steps 7b and 7e: `access_log` logs the cost and the tokens that the log handler computes
+cost: Step 7e: `access_log` logs the cost and the tokens that the log handler computes
 ```
 
 ## The endpoints in v3.0

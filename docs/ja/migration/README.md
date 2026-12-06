@@ -102,7 +102,7 @@ ngx_mruby 2.xは、mruby 3.3.0を同梱しています。ngx_mruby 3の開発の
   grep -rnE '\$mruby_event_(count|last|first_time|oversize)' /etc/nginx
   ```
 
-  `set`、`map`、`mruby_variable`、ほかのモジュールのディレクティブで定義している変数があれば、設定と、`Nginx::Var`でその変数を読むスクリプトで、名前を変えてください。3.0.0のモジュールでは、そうした定義を`nginx -t`が受け付けません。
+  `set`、`map`、`mruby_set`、`mruby_variable`、ほかのモジュールのディレクティブで定義している変数があれば、設定と、`Nginx::Var`でその変数を読むスクリプトで、名前を変えてください。3.0.0のモジュールでは、そうした定義を`nginx -t`が受け付けません。
 
   ```
   nginx: [emerg] the duplicate "mruby_event_count" variable in /etc/nginx/nginx.conf:42
