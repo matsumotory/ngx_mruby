@@ -6,7 +6,7 @@
 # cases run test/t/cases/_second_instance.rb (see "Several workers and
 # reloads" in docs/test/README.md).
 #
-# Usage: ruby test/t/cases/_workers.rb isolation|reload|shutdown|shared_dict|first_byte
+# Usage: ruby test/t/cases/_workers.rb isolation|reload|shutdown|shared_dict|first_byte|agent_reference
 #
 # NGINX_INSTALL_DIR names the nginx that test.sh installed. The nginx of a
 # mode uses the prefix NGINX_INSTALL_DIR/workers/MODE/ and the configuration
@@ -37,6 +37,9 @@
 #   again.
 # first_byte: one worker, in front of upstream servers that the script runs.
 #   The requests and the keys that it prints are in _first_byte.rb.
+# agent_reference: two workers, the reference agent proxy of
+#   examples/agent-proxy in front of the mock providers. The requests and the
+#   keys that it prints are in _agent_reference.rb.
 #
 # The script prints one "key=value" line for each observation; the key
 # response comes once for each request. The keys:
@@ -126,6 +129,7 @@ MODES = {
   'shutdown' => { workers: 1, http: [18185], stream: [12393] },
   'shared_dict' => { workers: 4, http: [18180, 18181], stream: [] },
   'first_byte' => { workers: 1, http: [18180, 18181, 18185], stream: [], connections: 256 },
+  'agent_reference' => { workers: 2, http: [18180, 18185], stream: [] },
 }.freeze
 
 ERROR_LEVEL = /\[(error|crit|alert|emerg)\]/.freeze
@@ -605,6 +609,9 @@ begin
   when 'reload' then run_reload(nginx)
   when 'shutdown' then run_shutdown(nginx)
   when 'shared_dict' then run_shared_dict(nginx)
+  when 'agent_reference'
+    require_relative '_agent_reference'
+    run_agent_reference(nginx)
   else
     require_relative '_first_byte'
     run_first_byte(nginx)

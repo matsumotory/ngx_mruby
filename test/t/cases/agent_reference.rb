@@ -1,0 +1,149 @@
+# The reference agent proxy of examples/agent-proxy
+# (docs/proposals/agent-proxy-example.md). test/t/cases/_workers.rb runs its
+# mode "agent_reference": an nginx with two workers that runs proxy.rb,
+# tables.rb and the http {} block of nginx.conf of the example
+# (test/conf/workers/agent_reference.conf, ports 18180 and 18185), in front
+# of the mock providers of test/soak/mock_llm.rb (12372 and 12373), and the
+# requests of test/t/cases/_agent_reference.rb. This file checks what they
+# got.
+#
+# The mock counts (bytes of the request body + 3) / 4 input tokens, and as
+# many output tokens as it sends text events (x-mock-events). The prices of
+# tables.rb are in millionths of a dollar per token.
+
+t = SimpleTest.new "ngx_mruby test: the reference agent proxy of examples/agent-proxy"
+
+REFERENCE = workers_nginx('agent_reference')
+
+def reference(key)
+  (REFERENCE[key] || []).first
+end
+
+# The fields of the access log line of the request with this id.
+def reference_log(id)
+  line = reference("log_#{id}")
+  line ? JSON.parse(line) : nil
+end
+
+def reference_line(id, client, model, provider, status, upstream_status, input = '-', output = '-', micro_usd = '-')
+  { 'id' => id, 'client' => client, 'model' => model, 'provider' => provider, 'status' => status,
+    'upstream_status' => upstream_status, 'input_tokens' => input, 'output_tokens' => output,
+    'micro_usd' => micro_usd }
+end
+
+MESSAGES_401 = '{"type":"error","error":{"type":"authentication_error","message":"invalid API key"}}'.freeze
+
+t.assert('agent reference', 'nginx starts with the files of the example and two workers') do
+  t.assert_nil reference('error')
+  t.assert_equal 2, reference('workers').to_s.split(',').size
+  t.assert_equal reference('master'), reference('pid_file')
+end
+
+t.assert('agent reference', 'GET /v1/models lists the models of the key, as Claude Code reads them') do
+  t.assert_equal '200|{"data":[' \
+                 '{"type":"model","id":"mock-claude-large","display_name":"Mock Claude Large","created_at":"2026-12-01T00:00:00Z"},' \
+                 '{"type":"model","id":"mock-claude-small","display_name":"Mock Claude Small","created_at":"2026-12-01T00:00:00Z"},' \
+                 '{"type":"model","id":"mock-gpt","display_name":"Mock GPT","created_at":"2026-12-01T00:00:00Z"}],' \
+                 '"has_more":false,"first_id":"mock-claude-large","last_id":"mock-gpt"}', reference('models')
+  t.assert_equal '200|{"data":[' \
+                 '{"type":"model","id":"mock-claude-small","display_name":"Mock Claude Small","created_at":"2026-12-01T00:00:00Z"}],' \
+                 '"has_more":false,"first_id":"mock-claude-small","last_id":"mock-claude-small"}', reference('models_trial')
+  t.assert_equal "401|#{MESSAGES_401}", reference('models_none')
+  t.assert_equal reference_line('models', 'team', '-', '-', 200, ''), reference_log('models')
+end
+
+t.assert('agent reference', 'a Messages stream reaches the client byte for byte, with the credential of provider a') do
+  t.assert_true reference('stream').to_s.start_with?('200|event: message_start\n'), reference('stream')
+  t.assert_equal 'true', reference('stream_same')
+  t.assert_equal 'x-mock-port:12372,x-mock-x-api-key:local-upstream-a,content-type:text/event-stream',
+                 reference('stream_headers')
+  # 2048 bytes: 512 input tokens; 50 events; 512 * 3 + 50 * 15
+  t.assert_equal reference_line('stream', 'team', 'mock-claude-large', 'a', 200, '200', '512', '50', '2286'),
+                 reference_log('stream')
+end
+
+t.assert('agent reference', 'an answer without a stream goes through and is not charged') do
+  t.assert_true reference('answer').to_s.start_with?('200|{"id":"msg_mock"'), reference('answer')
+  t.assert_equal 'true', reference('answer_same')
+  t.assert_equal reference_line('answer', 'team', 'mock-claude-small', 'a', 200, '200'), reference_log('answer')
+end
+
+t.assert('agent reference', 'a Responses stream goes to provider b on https with its own credential, Host and server name') do
+  t.assert_equal 'true', reference('responses_same')
+  t.assert_equal 'x-mock-port:12373,x-mock-authorization:Bearer local-upstream-b,x-front-sni:provider-b.test,' \
+                 'x-front-host:provider-b.test,content-type:text/event-stream', reference('responses_headers')
+  # 1024 bytes: 256 input tokens; 3 events; 256 * 2 + 3 * 8
+  t.assert_equal reference_line('responses', 'team', 'mock-gpt', 'b', 200, '200', '256', '3', '536'),
+                 reference_log('responses')
+end
+
+t.assert('agent reference', 'a 529 of provider a sends the request, its body of 2 MB included, to provider b') do
+  t.assert_equal 'true', reference('fallback_same')
+  t.assert_equal 'x-mock-port:12373,x-mock-authorization:Bearer local-upstream-b,x-front-sni:provider-b.test,' \
+                 'x-front-host:provider-b.test,content-type:text/event-stream', reference('fallback_headers')
+  # 2000000 bytes: 500000 input tokens; 5 events; 500000 * 3 + 5 * 15
+  t.assert_equal reference_line('fallback', 'team', 'mock-claude-large', 'b', 200, '529 : 200', '500000', '5', '1500075'),
+                 reference_log('fallback')
+end
+
+t.assert('agent reference', 'another error of the provider reaches the client unchanged') do
+  t.assert_equal '429|{"type":"error","error":{"type":"rate_limit_error","message":"mock: status 429"}}',
+                 reference('provider_429')
+  t.assert_equal 'true', reference('provider_429_same')
+  t.assert_equal reference_line('provider_429', 'team', 'mock-claude-small', 'a', 429, '429'),
+                 reference_log('provider_429')
+end
+
+t.assert('agent reference', 'the proxy answers a request that it does not send on, in the error format of the API') do
+  t.assert_equal "401|#{MESSAGES_401}", reference('no_key')
+  t.assert_equal '401|{"error":{"message":"invalid API key","type":"invalid_request_error","param":null,"code":null}}',
+                 reference('no_key_responses')
+  t.assert_equal '403|{"type":"error","error":{"type":"permission_error",' \
+                 '"message":"this key may not use the model on /v1/messages"}}', reference('other_api')
+  t.assert_equal '403|{"type":"error","error":{"type":"permission_error",' \
+                 '"message":"this key may not use the model on /v1/messages"}}', reference('other_model')
+  t.assert_equal '403|{"error":{"message":"this key may not use the model on /v1/responses",' \
+                 '"type":"invalid_request_error","param":null,"code":null}}', reference('unknown_model')
+  bad = '400|{"type":"error","error":{"type":"invalid_request_error",' \
+        '"message":"the request body is not valid JSON with one model"}}'
+  t.assert_equal bad, reference('bad_json')
+  t.assert_equal bad, reference('duplicate_model')
+  t.assert_equal '400|{"type":"error","error":{"type":"invalid_request_error","message":"the request body has no model"}}',
+                 reference('no_model')
+  t.assert_equal '400|{"error":{"message":"the WebSocket transport is not supported",' \
+                 '"type":"invalid_request_error","param":null,"code":null}}', reference('websocket')
+  t.assert_equal '404|{"type":"error","error":{"type":"not_found_error","message":"not found"}}', reference('other_path')
+  t.assert_equal 'content-type:application/json', reference('no_key_headers')
+  t.assert_equal reference_line('no_key', '-', '-', '-', 401, ''), reference_log('no_key')
+  t.assert_equal reference_line('other_model', 'trial', '-', '-', 403, ''), reference_log('other_model')
+  t.assert_equal reference_line('bad_json', 'team', '-', '-', 400, ''), reference_log('bad_json')
+end
+
+t.assert('agent reference', 'a key over its budget gets 429 with retry-after from both workers') do
+  t.assert_equal 'true', reference('budget_same')
+  # 256 bytes: 64 input tokens; 200 events; 264 tokens of the 200 of trial
+  t.assert_equal reference_line('budget', 'trial', 'mock-claude-small', 'a', 200, '200', '64', '200', '1064'),
+                 reference_log('budget')
+  requests = reference('over_budget_requests').to_i
+  t.assert_equal '2', reference('over_budget_workers'), "after #{requests} requests"
+  requests.times do |i|
+    t.assert_equal '429|{"type":"error","error":{"type":"rate_limit_error","message":"the budget of this key is used up"}}',
+                   reference("over_budget_#{i}")
+    t.assert_equal 'retry-after:3600,content-type:application/json', reference("over_budget_#{i}_headers")
+    t.assert_equal reference_line("over_budget_#{i}", 'trial', '-', '-', 429, ''), reference_log("over_budget_#{i}")
+  end
+end
+
+t.assert('agent reference', 'the access log has one line for each request') do
+  t.assert_equal (19 + reference('over_budget_requests').to_i).to_s, reference('log_lines')
+end
+
+t.assert('agent reference', 'nginx ended without an error or a leak') do
+  t.assert_equal 'master exited 0; 2 of 2 workers ended', reference('exit')
+  t.assert_equal '0', reference('error_lines')
+  t.assert_nil reference('error_line')
+  t.assert_nil reference('sanitizer')
+  (REFERENCE['valgrind'] || []).each { |v| t.assert_equal '0', v.split(':', 2)[1] }
+end
+
+t.report
