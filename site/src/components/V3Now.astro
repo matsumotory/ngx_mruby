@@ -77,7 +77,7 @@ const newItems = [
   {
     title: ['エージェントプロキシのリファレンス実装を動かす', 'Run the reference implementation of the agent proxy'],
     text: [
-      '`examples/agent-proxy`は、上の2つの機能に、共有辞書と最初のバイトまでのタイムアウトを組み合わせた、Claude CodeとCodexのためのプロキシの構成です。キーごとのトークンと金額の予算、プロバイダごとの認証情報、プロバイダが529を返したときのフォールバック先を備えています。2つのモックのプロバイダの前に置いてDocker Composeで動かせますが、Claude CodeとCodexを実際にこのプロキシへつないだ確認は、まだしていません。',
+      '`examples/agent-proxy`は、上の2つの機能に、共有辞書と最初のバイトまでのタイムアウトを組み合わせた、Claude CodeとCodexのためのプロキシの構成です。キーごとのトークンと金額の予算、プロバイダごとの認証情報、プロバイダが529を返したときのフォールバック先を備えています。2つのモックのプロバイダの前に置いてDocker Composeで動かせますが、Claude CodeとCodexを実際につないだ確認は、まだしていません。',
       '`examples/agent-proxy` combines the two parts above with the shared dictionary and the first-byte deadline in one configuration for Claude Code and Codex: token and money budgets per key, the credentials of each provider, and a fallback provider on 529. It runs locally with Docker Compose in front of two mock providers; neither client has been connected to it yet.',
     ],
     href: prefix + (ja ? '/guides/agent-proxy/#実装済みリファレンス実装のプロキシ' : '/guides/agent-proxy/#implemented-on-next-the-reference-proxy'),
@@ -142,7 +142,7 @@ const earlierItems = [
     <p><a href={releaseUrl}>{ja ? `${release}のリリースノートと、更新前に確認する挙動の変更` : `Release notes of ${release}, with the behavior changes to read before upgrading`}</a></p>
     <p><a href={prefix + '/releases/migration/'}>{ja ? '2.xから3.0への移行の手引き' : 'Migrating from 2.x to 3.0'}</a></p>
     <p>{ja
-      ? `${release}で、AIゲートウェイに必要な次の2つの機能と、それらで作ったエージェントプロキシのリファレンス実装が入りました。2つの機能は、上の共有辞書と組み合わせて使えます。同梱のmrubyも、4.1.0-rc2から正式版の4.1.0になりました。`
+      ? `${release}で、AIゲートウェイに必要な次の2つの機能と、それらで作ったエージェントプロキシのリファレンス実装が入りました。2つの機能は、上の共有辞書と組み合わせて使えます。同梱のmrubyも、4.1.0のrc2から正式版になりました。`
       : `${release} adds two parts that an AI gateway needs, which work with the shared dictionary above, and the reference implementation of an agent proxy built on them. It also bundles the final mruby 4.1.0 in place of 4.1.0-rc2.`}</p>
   </div>
   <ul class="now-list">
