@@ -49,6 +49,7 @@ export const HOME_SOURCES = SITE_VERSION === 2 ? [] : [
   'site/src/components/DocTitle.astro',
   'site/src/components/AgentFlow.astro',
   'site/src/components/ProjectBadges.astro',
+  'site/src/components/SharedDictHome.astro',
   'site/src/components/V3Now.astro',
   'site/src/components/PlannedUseCases.astro',
   'site/src/components/Sample.astro',
@@ -63,8 +64,25 @@ export const HOME_SOURCES = SITE_VERSION === 2 ? [] : [
   'test/conf/conf.d/60-agent-proxy.conf',
   'test/html/agent_proxy_route.rb',
   'test/html/agent_proxy_route.expected',
+  'test/t/cases/guides.rb',
+  'test/conf/conf.d/78-guide-daily-quota.conf',
+  'test/html/guide_daily_quota.rb',
+  'test/html/guide_daily_quota.request',
+  'test/html/guide_daily_quota.response',
   'docs/proposals/edge-control.md',
 ];
+// The example of the section on the shared dictionary of the home pages
+// (SharedDictHome.astro): the sample of "Count a daily limit across
+// workers" in docs/guides/rate-limit.md, read with loadSample, and checked
+// on the built pages by check-home.mjs.
+export const HOME_SHARED_DICT_SAMPLE = {
+  case: 'test/t/cases/guides.rb',
+  conf: 'test/conf/conf.d/78-guide-daily-quota.conf',
+  script: ['test/html/guide_daily_quota.rb'],
+  request: 'test/html/guide_daily_quota.request',
+  response: 'test/html/guide_daily_quota.response',
+  compared: [],
+};
 export const manifestFile = path.join(siteDir, 'generated', 'pages.json');
 export const distDir = path.join(siteDir, 'dist');
 // What scripts/build-v2.mjs leaves beside the 3.x build: the 2.x pages in

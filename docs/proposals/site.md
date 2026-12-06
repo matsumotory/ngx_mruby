@@ -676,6 +676,78 @@ each kept apart from what is planned:
   with the statement that the release above has none of the latter, and a
   link to step 7 of the plan.
 
+### The shared dictionary on the home page, and one explanation per v3 feature (2026-12-06)
+
+The owner decided on 2026-12-06 to put the shared dictionary
+(`mruby_shared_dict`, `Nginx::SharedDict`, since 3.0.0-alpha.4) forward as
+the feature that 3.0 adds, in a section of its own directly below the hero,
+with the hero's text unchanged, and to explain each feature that only v3 has
+one by one. This section records the sources read for that section and the
+principles taken from them.
+
+Sources read on 2026-12-06:
+
+- Nielsen Norman Group, "Inverted Pyramid: Writing for Comprehension",
+  https://www.nngroup.com/articles/inverted-pyramid/
+- GOV.UK Design System, "Warning text",
+  https://design-system.service.gov.uk/components/warning-text/
+- GOV.UK Design System, "Details",
+  https://design-system.service.gov.uk/components/details/
+- U.S. Web Design System, "Summary box",
+  https://designsystem.digital.gov/components/summary-box/
+- U.S. Web Design System, "Process list",
+  https://designsystem.digital.gov/components/process-list/
+- U.S. Web Design System, "Collection",
+  https://designsystem.digital.gov/components/collection/ (read on
+  2026-11-25 for "What 3.0.0-alpha.5 gives you now")
+
+Adopted:
+
+- **The section comes before "What 3.0.0-alpha.5 gives you now".** The
+  most important point comes first, because many readers read only the
+  start of a page (Nielsen Norman Group, inverted pyramid). The shared
+  dictionary is the point that the owner chose, so it follows the hero and
+  its strip of badges, and the list of the pre-release follows it.
+- **The heading says what a reader can do, and the first paragraph states
+  the problem and the answer** (the inverted pyramid at the level of a
+  paragraph): a counter in a Ruby global counts the requests of one worker;
+  a shared dictionary counts those of all workers.
+- **The code is the tested sample, visible, not folded.** The details
+  component is for information that only some readers need, and must not
+  hide what most of them need (GOV.UK, details). The script and its
+  configuration are the subject of the section, so they are shown at the
+  outer width of the home page, as the trial's code is (Shared homepage
+  layout); the line of the case, the date and the commit follows them.
+- **The conditions are an unordered list of short items under the code.**
+  They do not follow an order, so they are not a process list (USWDS,
+  process list: non-sequential steps take an unordered list). Each item
+  says one condition and what follows from it.
+
+Not adopted:
+
+- **A summary box or another framed area.** The summary box recaps key
+  details of a longer page in a frame (USWDS, summary box); here the
+  section is short and its items are new information, not a recap. A frame
+  around the code blocks, which have frames of their own, would nest frames
+  (4.11).
+- **Warning text for the counts that `get` and `set` lose.** GOV.UK keeps
+  it for something important to warn about, with an icon and bold text; the
+  site has no icon of that kind and no colored band (4.11; "Site design
+  acceptance" forbids decorative left-edge lines). The item states the
+  consequence in plain text instead.
+- **A new size or a new token.** The section uses the roles of "Layout and
+  type hierarchy": h2 for its heading, body text for its paragraphs and
+  list, the code size for the code, the caption size for the line under the
+  sample; spacing from `--space-1` to `--space-9` (4.5).
+
+"What 3.0.0-alpha.5 gives you now" keeps five items without the shared
+dictionary, under the limit of six of the USWDS collection. The features
+that are on `next` and in no pre-release yet stay out of it: the paragraph
+of `PlannedUseCases.astro` names each of them with a link to its
+explanation. The visual references of "Site design acceptance" were not
+inspected again for this section: it adds no new kind of element to the
+home page, only the roles and the code layout that the page has.
+
 ### 4.1 The three sites and their sources
 
 | Site | Built with | Sources read on 2026-10-15 | Served publicly that day |

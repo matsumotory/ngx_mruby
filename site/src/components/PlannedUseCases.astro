@@ -99,7 +99,7 @@ const cases = [
     title: ['モデルAPIのエラーで転送先を変える', 'Select another model API endpoint after an error'],
     paragraphs: [
       [
-        "モデルAPIの切替をAIゲートウェイで管理する用途です。v3開発版の参照のプロキシは、プロバイダが529を返したリクエストを、モデルの代替先へその認証情報で送り直し、結合テストがこれを確かめています。",
+        "モデルAPIの切替をAIゲートウェイで管理する用途です。v3開発版のリファレンス実装のプロキシは、プロバイダが529を返したリクエストを、モデルの代替先へその認証情報で送り直し、結合テストがこれを確かめています。",
         "上流の429や5xxでの切替と、429の後の待機期間は設計中です。応答を送り始めた後は、別の生成結果につなぎ替えません。",
       ],
       [
@@ -158,6 +158,9 @@ const plan = 'https://github.com/matsumotory/ngx_mruby/blob/next/docs/proposals/
 const labels = { designing: ['設計中', 'Designing'], direction: ['構想', 'Direction'], next: ['開発版でテスト済み', 'Tested in v3 development'] };
 const example = 'https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/README.md';
 const guide = ja ? '/ja/guides/agent-proxy/#実装済み参照のプロキシ' : '/guides/agent-proxy/#implemented-on-next-the-reference-proxy';
+// Each part on next links to its explanation ("Presenting v3" in AGENTS.md).
+const eventFilter = ja ? '/ja/guides/agent-proxy/#実装済みイベントのストリームから使用量を読む' : '/guides/agent-proxy/#implemented-on-next-usage-from-the-event-stream';
+const bodyJson = (ja ? '/ja' : '') + '/reference/ruby/#nginxrequestbody_jsonpath---object';
 const label = status => labels[status][ja ? 0 : 1];
 ---
 <section class="v3-directions" aria-labelledby="directions-title">
@@ -167,22 +170,22 @@ const label = status => labels[status][ja ? 0 : 1];
       <p>モデル振り分けの実行例は手元で動かせます。以下は、MCPの認可、モデルAPIの切替、サイトへのアクセス制御に向けた設計です。次に何を検索し、どこを読み取るかをモデルが選ぶAIアプリケーションを、ここではエージェントと呼びます。</p>
       <p>これらの用途に要る部品のうち、予算やレート制限のカウンタに使う共有辞書は3.0.0-alpha.4から、応答を始めないモデルAPIを打ち切る最初のバイトの期限は3.0.0-alpha.5から使えます。2.xに無い次の部品は、この後のプレリリースで足す予定です。</p>
       <ul class="planned-parts">
-        <li>ストリーミングで返るモデルの応答から、SSE(server-sent events)のイベントを1つずつ取り出して読むフィルター</li>
-        <li>JSONのリクエストボディから、モデルなどの値を1つだけ、ボディ全体をRubyの値にせずに読む仕組み</li>
-        <li>これらの部品と、共有辞書、最初のバイトの期限で作る、リファレンス実装のエージェントプロキシ</li>
+        <li>ストリーミングで返るモデルの応答から、SSE(server-sent events)のイベントを1つずつ取り出して読むフィルター。<a href={eventFilter}><code>mruby_output_event_filter</code>で使用量を読む方法</a></li>
+        <li>JSONのリクエストボディから、モデルなどの値を1つだけ、ボディ全体をRubyの値にせずに読む仕組み。<a href={bodyJson}><code>Nginx::Request#body_json</code>の使い方と制約</a></li>
+        <li>これらの部品と、共有辞書、最初のバイトの期限で作る、リファレンス実装のエージェントプロキシ。<a href={guide}>プロキシの構成と、例で省いたこと</a></li>
       </ul>
-      <p>どれも{release}にはまだありませんが、v3開発版の<code>next</code>ブランチには入っています。参照のエージェントプロキシは、<a href={example}>実行例</a>をDocker Composeで手元で動かせ、設定は<a href={guide}>ガイド</a>で説明しています。部品と順序は<a href={plan}>v3の計画の6節にあるステップ7</a>に書いています。</p>
+      <p>どれも{release}にはまだありませんが、v3開発版の<code>next</code>ブランチには入っています。リファレンス実装のエージェントプロキシは、<a href={example}>実行例</a>をDocker Composeで手元で動かせます。部品と順序は<a href={plan}>v3の計画の6節にあるステップ7</a>に書いています。</p>
       <p>「設計中」は実行例と検証条件を示し、「構想」は用途の方向性を示します。どちらも、用途全体を動かすテストはまだありません。「開発版でテスト済み」は、用途の実行例をv3開発版のテストが動かしていることを示し、項目に書いた残りは設計中です。必要な機能と制約の詳細は、各項目の設計文書で確認できます。</p>
     </> : <>
       <p>The model routing example above runs locally today. The following designs apply nginx and Ruby to MCP authorization, model API fallback and access to websites.</p>
       <p>An agent is an AI application whose model chooses the next search or read.</p>
       <p>Of the parts that the use cases below need, the shared dictionary, for budgets and rate-limit counters, has been available since 3.0.0-alpha.4, and the first-byte deadline, which gives up a model API that does not begin its response, since 3.0.0-alpha.5. Later pre-releases are planned to add the following parts, which 2.x does not have:</p>
       <ul class="planned-parts">
-        <li>a filter that reads the server-sent events (SSE) of a streamed model response one event at a time;</li>
-        <li>reading one value of a JSON request body, such as the model, without turning the whole body into Ruby values;</li>
-        <li>a reference agent proxy built on these parts, the shared dictionary and the first-byte deadline.</li>
+        <li>a filter that reads the server-sent events (SSE) of a streamed model response one event at a time: <a href={eventFilter}>reading the usage with <code>mruby_output_event_filter</code></a>;</li>
+        <li>reading one value of a JSON request body, such as the model, without turning the whole body into Ruby values: <a href={bodyJson}>how to use <code>Nginx::Request#body_json</code>, and its limits</a>;</li>
+        <li>a reference agent proxy built on these parts, the shared dictionary and the first-byte deadline: <a href={guide}>how the proxy is built, and what its example leaves out</a>.</li>
       </ul>
-      <p>None of them is in {release} yet; all three are on the v3 development branch <code>next</code>. The reference agent proxy runs locally with Docker Compose from <a href={example}>its example</a>, and <a href={guide}>the guide</a> explains its configuration. <a href={plan}>Step 7 in section 6 of the v3 plan</a> lists the parts and their order.</p>
+      <p>None of them is in {release} yet; all three are on the v3 development branch <code>next</code>. The reference agent proxy runs locally with Docker Compose from <a href={example}>its example</a>. <a href={plan}>Step 7 in section 6 of the v3 plan</a> lists the parts and their order.</p>
       <p>“Designing” means the first recipe and acceptance criteria are documented. “Direction” means only the direction is documented.</p>
       <p>No test runs a complete use case in either status. “Tested in v3 development” means that a test of the v3 development branch runs a recipe of the use; what the item leaves to design is not run yet. Each design document lists the required features and constraints.</p>
     </>}

@@ -17,6 +17,11 @@
 //   the status has two lines, the second with the release badge, and the
 //   first links to the newest pre-release above the stable release when the
 //   git tags have one (latestPrereleaseTag), and to no other release;
+// - the shared dictionary (SharedDictHome.astro): the section .v3-shared-dict
+//   follows the hero, comes before the section of the pre-release, shows
+//   the Ruby handler and the configuration of HOME_SHARED_DICT_SAMPLE as
+//   the text of two of its code blocks, and its .shared-dict-caption names
+//   the case, the date and the commit of the last change to the files;
 // - what the pre-release gives now (V3Now.astro): the performance figures
 //   of the page stand only in .now-measured, which gives the month of the
 //   report in src/data/, callgrind, and a link to its pull request, and
@@ -28,7 +33,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { elements, hasClass, readHtml, textContent, visibleText } from './lib/html.mjs';
 import { loadSample, specFromProps } from './lib/samples.mjs';
-import { HOME_PAGES } from './lib/site.mjs';
+import { HOME_PAGES, HOME_SHARED_DICT_SAMPLE } from './lib/site.mjs';
 import { latestPrereleaseTag } from './lib/release-state.mjs';
 import { HOME_PERF_REPORT, measuredMonth, readPerfReport } from './lib/perf-report.mjs';
 
@@ -108,6 +113,32 @@ function main() {
         const cells = elements(tr).filter((e) => e.tagName === 'td').map((e) => textContent(e).trim());
         const want = row && [row.base.toLocaleString('en-US'), row.head.toLocaleString('en-US'), row.change.replace('-', '\u2212')];
         if (!want || JSON.stringify(cells) !== JSON.stringify(want)) problems.push(`${where}: the row ${tr.properties?.dataScenario ?? '(no data-scenario)'} of .now-measured is ${cells.join(' | ')}, the report gives ${want ? want.join(' | ') : 'no such row'}`);
+      }
+    }
+    // The shared dictionary: its place, its code and the line under it.
+    const sections = elements(tree).filter((e) => e.tagName === 'section');
+    const dictAt = sections.findIndex((e) => hasClass(e, 'v3-shared-dict'));
+    const nowAt = sections.findIndex((e) => hasClass(e, 'v3-now'));
+    if (dictAt < 0) problems.push(`${where}: no section .v3-shared-dict`);
+    else {
+      if (nowAt >= 0 && dictAt > nowAt) problems.push(`${where}: the section .v3-shared-dict comes after .v3-now; it follows the hero`);
+      let dict;
+      try {
+        dict = loadSample(HOME_SHARED_DICT_SAMPLE, opt.repo, where);
+      } catch (e) {
+        problems.push(e.message);
+      }
+      if (dict) {
+        const dictBlocks = codeBlockTexts(sections[dictAt]);
+        for (const item of dict.shown.filter((i) => i.key === 'script' || i.key === 'conf')) {
+          files++;
+          if (!dictBlocks.includes(item.text.replace(/\n$/, ''))) problems.push(`${where}: no code block of .v3-shared-dict is the text of ${item.file}`);
+        }
+        const dictCaption = elements(sections[dictAt]).find((e) => hasClass(e, 'shared-dict-caption'));
+        const dictLine = dictCaption ? textContent(dictCaption) : '';
+        for (const [what, value] of [['case', dict.spec.case], ['date', dict.date], ['commit', dict.commit]]) {
+          if (!dictLine.includes(value)) problems.push(`${where}: the line under the shared dictionary's code does not give the ${what} ${value}: "${dictLine.slice(0, 120)}"`);
+        }
       }
     }
     const blocks = codeBlockTexts(tree);

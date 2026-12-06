@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import '../styles/home-v3.css';
 import PlannedUseCases from './PlannedUseCases.astro';
+import SharedDictHome from './SharedDictHome.astro';
 import V3Now from './V3Now.astro';
 const ja = Astro.props.lang === 'ja';
 const lang = ja ? 'ja' : 'en';
@@ -43,6 +44,8 @@ const startCommands = startBlock[1].split('\n').filter(line => line.startsWith('
   </div>
 
   <ProjectBadges />
+
+  <SharedDictHome lang={lang} />
 
   <V3Now lang={lang} />
 
