@@ -62,6 +62,12 @@ expect "reference agent proxy template is a shared measurement input" \
 expect "the files of examples/agent-proxy that nginx runs are tests and measurement inputs" \
     "code=false tests=true docs=false site=false examples=true workflows=false dist=false soak=true perf=true build=standard" \
     examples/agent-proxy/proxy.rb
+expect "the nginx.conf of examples/agent-proxy is a test and a measurement input" \
+    "code=false tests=true docs=false site=false examples=true workflows=false dist=false soak=true perf=true build=standard" \
+    examples/agent-proxy/nginx.conf
+expect "the tables of examples/agent-proxy are a test and a measurement input" \
+    "code=false tests=true docs=false site=false examples=true workflows=false dist=false soak=true perf=true build=standard" \
+    examples/agent-proxy/tables.rb
 expect "the page and compose file of examples/agent-proxy are examples only" \
     "code=false tests=false docs=false site=false examples=true workflows=false dist=false soak=false perf=false build=none" \
     examples/agent-proxy/README.md examples/agent-proxy/compose.yaml

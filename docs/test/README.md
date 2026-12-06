@@ -284,7 +284,7 @@ of mruby that clone them ([Images and the source tarball](#images-and-the-source
 | `tests` | `test/`, `test.sh`, `.github/workflows/test.yml` | `test.yml`: the four standard cells; `soak` when `soak` is `true`; `perf` compares when `perf` is `true`. For a change of `test.sh` or `test/nginx-tests/`, the author also runs nginx-tests locally ([Running nginx-tests](#running-nginx-tests)) |
 | `docs` | `docs/`, the Markdown files at the top, `AUTHORS`, `LEGAL`, `LICENSE`, `MITL` | No job on `next`: the author runs `npm run check:ci` in `site/` ([Site CI](#site-ci)), and `site.yml` checks the merge on the push to `next`. On `master`, the author checks the 2.x pages locally ([The 2.x pages of the site](#the-2x-pages-of-the-site)) |
 | `site` | `site/`, `.github/workflows/site.yml` | No job: as for `docs` |
-| `examples` | `examples/` | `examples`; the site as for `docs` |
+| `examples` | `examples/` | `examples`; the site as for `docs`. The files of `examples/agent-proxy` that nginx runs (`nginx.conf`, `proxy.rb`, `tables.rb`) are also `tests`, `soak` and `perf`, since `agent_reference.rb` and the scenario `reference_stream_50` run them. `examples` also runs for `test/soak/mock_llm.rb`, the mock providers of `examples/agent-proxy`, by its own path filter |
 | `workflows` | `.github/` except `test.yml` and `site.yml` | `zizmor` (all the workflows, these two included); `codeql` for `.github/workflows/` and `.github/codeql/`; `images` and `tarball` for their own files |
 | `dist` | `dist/` | `images` and `tarball`, by their path filter: every image cell and the tarball, built and checked, nothing pushed. Nothing in `test.yml`. The author builds the cells that the machine runs first ([Images and the source tarball](#images-and-the-source-tarball)) |
 

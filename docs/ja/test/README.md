@@ -99,7 +99,7 @@ readyのPRは必要なジョブだけを実行し、全体を約15分で終え�
 | `tests` | `test/`、`test.sh`、`.github/workflows/test.yml` | `test.yml`の標準の4セル。`soak`が真ならソーク、`perf`が真なら比較。`test.sh`か`test/nginx-tests/`を変えたときは、作者が手元でnginx-testsも流す |
 | `docs` | `docs/`、トップレベルにあるMarkdownのファイル、`AUTHORS`、`LEGAL`、`LICENSE`、`MITL` | ジョブなし。手元で検査：[サイトのCI](#サイトのci)（`next`）、[2.xページの検査](#サイトの2xページ)（`master`） |
 | `site` | `.github/workflows/site.yml`と`site/` | ジョブなし。`docs`と同じ |
-| `examples` | `examples/` | examples。サイトは`docs`と同じ扱い |
+| `examples` | `examples/` | examples。サイトは`docs`と同じ扱い。`examples/agent-proxy`のうちnginxが動かすファイル(`nginx.conf`、`proxy.rb`、`tables.rb`)は、`agent_reference.rb`とシナリオ`reference_stream_50`が動かすので、`tests`、`soak`、`perf`にも数える。examplesは、自分のパスフィルタで、`examples/agent-proxy`のモックのプロバイダである`test/soak/mock_llm.rb`の変更でも動く |
 | `workflows` | `.github/`のうち`test.yml`と`site.yml`を除いたもの | zizmorは全ワークフローを検査。`.github/workflows/`と`.github/codeql/`はCodeQLも対象。`images`と`tarball`は自分のファイルで動く |
 | `dist` | `dist/` | パスフィルタで`images`と`tarball`が動き、すべてのイメージのセルとtarballをビルドして検査する。何もpushしない。`test.yml`は何も流さない。作者は先に、手元のマシンで動くセルをビルドする([イメージとソースのtarball](#イメージとソースのtarball)) |
 
