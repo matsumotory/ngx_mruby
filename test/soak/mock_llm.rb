@@ -103,7 +103,8 @@ require 'socket'
 module MockLLM
   DEFAULTS = { events: 50, delta_text: 'hello ', hold_after: nil, reset_after: nil, status: nil,
                delay_ms: 0, one_write: false, silent: false, terminal: 'completed' }.freeze
-  # The paths of POST requests that the mock answers, and their API.
+  # The paths of POST requests that the mock answers, and their API. A query
+  # (Claude Code sends /v1/messages?beta=true) does not change the answer.
   APIS = { '/v1/messages' => :messages, '/v1/responses' => :responses }.freeze
   # The events that can end a Responses stream (--terminal, x-mock-terminal).
   TERMINALS = %w[completed incomplete failed].freeze
@@ -462,7 +463,7 @@ module MockLLM
       if req[:method] == 'GET' && req[:path] == '/_mock/stats'
         return write_full(sock, head(200, 'application/json', extra, JSON.generate(stats(sock))), counted: false)
       end
-      api = req[:method] == 'POST' && APIS[req[:path]]
+      api = req[:method] == 'POST' && APIS[req[:path].split('?', 2)[0]]
       unless api
         return write_full(sock, head(404, 'application/json', extra, MockLLM.error_body(404, 'mock: no such path')),
                           counted: false)

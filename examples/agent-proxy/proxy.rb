@@ -1,0 +1,151 @@
+# The code of the reference agent proxy (README.md in this folder). nginx
+# runs this file once while it reads the configuration (mruby_init in
+# nginx.conf), and the handlers of nginx.conf call these methods. The keys,
+# models and providers that they look up are in tables.rb.
+module AgentProxy
+  # The error types of the statuses that the proxy answers itself, in the
+  # error format of the Messages API and of the Responses API.
+  MESSAGES_ERROR_TYPES = { 400 => 'invalid_request_error', 401 => 'authentication_error', 403 => 'permission_error',
+                           404 => 'not_found_error', 429 => 'rate_limit_error', 529 => 'overloaded_error' }
+  RESPONSES_ERROR_TYPES = { 429 => 'rate_limit_error', 529 => 'server_error' }
+
+  module_function
+
+  # The client of the key in Authorization (Bearer) or in x-api-key, or nil.
+  def client(r)
+    auth = r.headers_in['Authorization'].to_s
+    KEYS[auth.start_with?('Bearer ') ? auth[7..-1] : r.headers_in['x-api-key'].to_s]
+  end
+
+  # Answers the request with status and a JSON error body in the format of
+  # the API of its path. The proxy forwards the errors of the providers
+  # unchanged; these are its own.
+  def reject(r, status, message, retry_after = nil)
+    body = if r.uri == '/v1/responses'
+             { 'error' => { 'message' => message, 'type' => RESPONSES_ERROR_TYPES[status] || 'invalid_request_error',
+                            'param' => nil, 'code' => nil } }
+           else
+             { 'type' => 'error', 'error' => { 'type' => MESSAGES_ERROR_TYPES[status], 'message' => message } }
+           end
+    r.content_type = 'application/json'
+    r.headers_out['retry-after'] = retry_after.to_s if retry_after
+    Nginx.rputs JSON.generate(body)
+    Nginx.return status
+  end
+
+  # The access handler of /v1/messages and /v1/responses: the key, the
+  # model of the body and the budgets of the key decide whether the request
+  # goes on to the provider of its model.
+  def admit(r)
+    return reject(r, 400, 'the WebSocket transport is not supported') unless r.headers_in['Upgrade'].to_s.empty?
+
+    client = client(r)
+    return reject(r, 401, 'invalid API key') unless client
+
+    store = r.store
+    store[:client] = client['id']
+    model = begin
+      r.body_json('model')
+    rescue Nginx::JSONError
+      return reject(r, 400, 'the request body is not valid JSON with one model')
+    end
+    return reject(r, 400, 'the request body has no model') unless model.is_a?(String)
+
+    spec = MODELS[model]
+    unless spec && spec['api'] == r.uri && client['models'].include?(model)
+      return reject(r, 403, "this key may not use the model on #{r.uri}")
+    end
+
+    dict = Nginx::SharedDict['agent_usage']
+    if dict.get("tokens:#{client['id']}").to_i >= client['tokens'] ||
+       dict.get("micro_usd:#{client['id']}").to_i >= client['micro_usd']
+      return reject(r, 429, 'the budget of this key is used up', BUDGET_PERIOD)
+    end
+
+    store[:model] = model
+    store[:fallback] = spec['fallback']
+    route(r, spec['provider'])
+    Nginx.return Nginx::DECLINED
+  end
+
+  # The access handler of @fallback, where error_page sends a request whose
+  # provider answered 529: the provider of the fallback of the model.
+  def fall_back(r)
+    name = r.store[:fallback]
+    return reject(r, 529, 'the provider is overloaded') unless name
+
+    route(r, name)
+    Nginx.return Nginx::DECLINED
+  end
+
+  # Assigns the variables that proxy_pass and proxy_set_header read: the
+  # upstream block, the Host and TLS server name, and the credential of the
+  # provider. proxy_set_header sends no header whose value is empty.
+  def route(r, name)
+    provider = PROVIDERS[name]
+    v = Nginx::Var.new
+    v.agent_upstream = provider['upstream']
+    v.agent_upstream_host = provider['host']
+    v.agent_upstream_api_key = provider['x-api-key'].to_s
+    v.agent_upstream_authorization = provider['authorization'].to_s
+    r.store[:provider] = name
+  end
+
+  # The event filter: keeps the usage of message_start and message_delta
+  # (Messages API) or of the terminal response.* event (Responses API) in
+  # the store of the request. message_delta has the output tokens so far.
+  def read_usage(r)
+    e = Nginx::Filter::Event.new
+    usage = case e.name
+            when 'message_start' then e.json('message', 'usage')
+            when 'message_delta' then e.json('usage')
+            else e.json('response', 'usage')
+            end
+    return unless usage
+
+    store = r.store
+    store[:input_tokens] = usage['input_tokens'] if usage['input_tokens']
+    store[:output_tokens] = usage['output_tokens'] if usage['output_tokens']
+  end
+
+  # The log handler, which runs before access_log: charges the usage that
+  # read_usage kept to the counters of the key, and assigns the variables of
+  # the log line.
+  def charge(r)
+    store = r.store
+    v = Nginx::Var.new
+    v.agent_client = store[:client] || '-'
+    v.agent_model = store[:model] || '-'
+    v.agent_provider = store[:provider] || '-'
+    return unless store[:model] && (store[:input_tokens] || store[:output_tokens])
+
+    spec = MODELS[store[:model]]
+    input = store[:input_tokens].to_i
+    output = store[:output_tokens].to_i
+    micro_usd = input * spec['input_price'] + output * spec['output_price']
+    v.agent_input_tokens = input.to_s
+    v.agent_output_tokens = output.to_s
+    v.agent_micro_usd = micro_usd.to_s
+    dict = Nginx::SharedDict['agent_usage']
+    dict.incr("tokens:#{store[:client]}", input + output, BUDGET_PERIOD)
+    dict.incr("micro_usd:#{store[:client]}", micro_usd, BUDGET_PERIOD)
+  end
+
+  # The content handler of GET /v1/models: the models of the key, in the
+  # format of the Models API, which Claude Code reads for model discovery.
+  def models(r)
+    client = client(r)
+    return reject(r, 401, 'invalid API key') unless client
+
+    r.store[:client] = client['id']
+    data = client['models'].map do |id|
+      spec = MODELS[id]
+      { 'type' => 'model', 'id' => id, 'display_name' => spec['display_name'], 'created_at' => spec['created_at'] }
+    end
+    r.content_type = 'application/json'
+    Nginx.rputs JSON.generate({ 'data' => data, 'has_more' => false,
+                                'first_id' => data.empty? ? nil : data[0]['id'],
+                                'last_id' => data.empty? ? nil : data[-1]['id'] })
+    Nginx.return Nginx::HTTP_OK
+  end
+end

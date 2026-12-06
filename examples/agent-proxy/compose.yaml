@@ -1,0 +1,59 @@
+# The reference agent proxy (README.md in this folder): nginx with
+# ngx_mruby, and two mock providers that answer like the Messages API and the
+# Responses API (test/soak/mock_llm.rb). The providers run in the network of
+# the nginx container, on 127.0.0.1:9001 and 127.0.0.1:9002, and are not
+# published. All three use the image of examples/start/Dockerfile, which
+# has Ruby for the build.
+services:
+  nginx:
+    build:
+      context: ../..
+      dockerfile: examples/start/Dockerfile
+    ports:
+      - "127.0.0.1:8080:8080"
+    # Read nginx.conf and the Ruby files from disk.
+    volumes:
+      - .:/example:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "-H", "x-api-key: local-key-team", "http://127.0.0.1:8080/v1/models"]
+      # Every second while nginx starts, then every 30 seconds.
+      start_period: 120s
+      start_interval: 1s
+      interval: 30s
+      timeout: 2s
+      retries: 3
+
+  # PROVIDER_A_OPTIONS adds options of the mock, such as "--status 529".
+  provider-a:
+    build:
+      context: ../..
+      dockerfile: examples/start/Dockerfile
+    network_mode: "service:nginx"
+    init: true
+    volumes:
+      - ../../test/soak/mock_llm.rb:/mock/mock_llm.rb:ro
+    command: ruby /mock/mock_llm.rb --port 9001 ${PROVIDER_A_OPTIONS:-}
+    healthcheck:
+      test: ["CMD", "ruby", "-rsocket", "-e", "Socket.tcp('127.0.0.1', 9001, connect_timeout: 1).close"]
+      start_period: 120s
+      start_interval: 1s
+      interval: 30s
+      timeout: 2s
+      retries: 3
+
+  provider-b:
+    build:
+      context: ../..
+      dockerfile: examples/start/Dockerfile
+    network_mode: "service:nginx"
+    init: true
+    volumes:
+      - ../../test/soak/mock_llm.rb:/mock/mock_llm.rb:ro
+    command: ruby /mock/mock_llm.rb --port 9002
+    healthcheck:
+      test: ["CMD", "ruby", "-rsocket", "-e", "Socket.tcp('127.0.0.1', 9002, connect_timeout: 1).close"]
+      start_period: 120s
+      start_interval: 1s
+      interval: 30s
+      timeout: 2s
+      retries: 3
