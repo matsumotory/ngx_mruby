@@ -191,15 +191,19 @@ module MockLLM
 
   # A request body of exactly size bytes whose user message is padded with
   # "x": a Messages request, or a Responses request with api: :responses.
-  # "model" is the first key of the body.
-  def request_body(size, model: 'mock-model', stream: false, api: :messages)
+  # "model" is the first key of the body, or the last with model_last: true.
+  def request_body(size, model: 'mock-model', stream: false, api: :messages, model_last: false)
     head = { model: model, (api == :responses ? :max_output_tokens : :max_tokens) => 1024 }
     head[:stream] = true if stream
     list = api == :responses ? :input : :messages
-    empty = JSON.generate(head.merge(list => [{ role: 'user', content: '' }]))
+    body = lambda do |content|
+      messages = { list => [{ role: 'user', content: content }] }
+      JSON.generate(model_last ? messages.merge(head) : head.merge(messages))
+    end
+    empty = body.call('')
     raise ArgumentError, "a request body needs at least #{empty.bytesize} bytes" if size < empty.bytesize
 
-    JSON.generate(head.merge(list => [{ role: 'user', content: 'x' * (size - empty.bytesize) }]))
+    body.call('x' * (size - empty.bytesize))
   end
 
   # The Responses API (POST /v1/responses). The objects have the fields of

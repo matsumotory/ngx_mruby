@@ -53,7 +53,7 @@ handler); the post_read, server rewrite, rewrite, access and content handlers
 
 | Methods | Where they work | Elsewhere in a request |
 |---|---|---|
-| Reading the request: the getters of `Nginx::Request` (`uri`, `args`, `method`, `get_body` and the others), `Nginx::Headers_in#[]` and `#all`, `Nginx::Headers_out#[]` and `#all`, the reads of `Nginx::Var`, `Nginx::Connection`, the getters of `Nginx::Server` | every handler and filter of a request | none |
+| Reading the request: the getters of `Nginx::Request` (`uri`, `args`, `method`, `get_body`, `body_json` and the others), `Nginx::Headers_in#[]` and `#all`, `Nginx::Headers_out#[]` and `#all`, the reads of `Nginx::Var`, `Nginx::Connection`, the getters of `Nginx::Server` | every handler and filter of a request | none |
 | Changing the request: `Nginx::Request#uri=`, `#args=`, `#method=`, `#request_line=`, `Nginx::Headers_in#[]=` and `#delete` | an mruby_set handler and the phase handlers | log handlers, header filters and body filters raise |
 | Assigning variables: `Nginx::Var#NAME=`, `Nginx::Var#set` | every handler and filter of a request | none |
 | The head of the response: `Nginx::Headers_out#[]=` and `#delete`, `Nginx.status_code=`, `Nginx.return` and `Nginx.send_header` with a status (a value from 0 up), `Nginx::Request#content_type=` | every handler and filter of a request but a log handler, while nginx has not sent the response header | log handlers raise, and so do the other handlers once nginx has sent the response header (`... is not available after the response header is sent`) |
@@ -1217,6 +1217,69 @@ location /foo {
 ### Nginx::Request#body -> string
 
 Alias for Nginx::Request#get_body.
+
+### Nginx::Request#body_json(*path) -> object
+
+Returns one value of the JSON request body: the value that `path` leads to, as `Hash#dig` of the parsed body would. Since 3.0.0.
+
+The method reads the body in C where nginx keeps it, in memory or in the temporary file that nginx writes when the body is larger than `client_body_buffer_size`. It makes no Ruby String of the whole body and no Ruby objects for the values that it does not return, so it reads bodies that are larger than a Ruby String can be in the default build (10 MiB, `MRB_STR_LENGTH_MAX`), up to `client_max_body_size`. As with `get_body`, the location needs `mruby_enable_read_request_body on`.
+
+```nginx
+location /v1/messages {
+    client_max_body_size 32m;
+    mruby_enable_read_request_body on;
+    mruby_access_handler_code '
+        r = Nginx::Request.new
+        model = begin
+          r.body_json("model")
+        rescue Nginx::JSONError
+          Nginx.return Nginx::HTTP_BAD_REQUEST
+          return
+        end
+        if model == "claude-opus-5-5"
+          Nginx.return Nginx::DECLINED
+        else
+          Nginx.return Nginx::HTTP_FORBIDDEN
+        end
+    ';
+    proxy_pass https://api.anthropic.com;
+}
+```
+
+The path:
+
+- Each element is a String or a Symbol, the name of a member of an object, or an Integer of 0 or more, the index of an element of an array. `r.body_json("messages", 0, "role")` returns the `role` of the first message.
+- A path has 1 to 32 elements. The method raises `ArgumentError` for another number of elements and for a negative index, and `TypeError` for an element of another class.
+
+The value:
+
+| JSON | Ruby |
+|---|---|
+| string | String in UTF-8, with its escapes decoded (`\u00e9` and a pair of surrogates such as `\ud83d\ude00` included) |
+| number without a fraction or an exponent | Integer; a number outside the 64 bits of a fixnum is an Integer of mruby-bigint, which the default build includes |
+| number with a fraction or an exponent | Float (`1e400` is `Infinity`) |
+| `true`, `false`, `null` | `true`, `false`, `nil` |
+| array, object | a new Array or Hash of the values, as `JSON.parse` returns |
+
+The method returns `nil` when the body has no value at the path: when a member or an element is missing, and when the path goes through a value that is not an object where it names a member, or not an array where it gives an index. `nil` is also the value of `null`.
+
+What raises `Nginx::JSONError` (a `StandardError`):
+
+- A body that is not one JSON text in UTF-8 as RFC 8259 defines it, anywhere in the body, also after the value that the path leads to: an empty body, a byte order mark, data after the value, a control character or an invalid escape in a string, invalid UTF-8, a number such as `01` or `1.`. The message gives the reason and the offset in bytes, for example `the request body is not valid JSON: an unexpected character at byte 17`.
+- Arrays and objects nested more than 100 deep, as the default `max_nesting` of `JSON.parse` in CRuby.
+- A name of the path that appears more than once in its object: `the name "model" appears more than once in its object`. Receivers of JSON disagree on repeated names (RFC 8259, section 4): many keep the last pair, some the first, so a proxy that approved one `model` could send the request to an upstream that serves another. A name that the path does not take may appear more than once. Names are compared after their escapes are decoded: `"mod\u0065l"` is `"model"`.
+- In the value that the method returns, a name that appears more than once in an object and a number of more than 1024 bytes; in that value and in the names of the objects that the path goes through, a lone surrogate escape (`\ud800`). RFC 8259 allows these, so the message begins with `body_json cannot return the value` instead, for example `body_json cannot return the value: a number of more than 1024 bytes at byte 5`. They are allowed in the parts of the body that the method only checks.
+
+The value that the method returns is bounded as other Ruby objects are, also when the body is larger: a String past the longest String of the build (`MRB_STR_LENGTH_MAX`, 10 MiB in the default build) raises `ArgumentError`, and a large Array or Hash takes the memory of the worker.
+
+What raises `RuntimeError`:
+
+- The location does not read the body (`the request body has not been read`), or the body is not complete yet, for example in a handler that runs before nginx has read it.
+- nginx cannot read its temporary file (`failed to read the request body`).
+
+The `Content-Type` of the request is not checked: the script decides which media types it accepts, as upstreams differ there.
+
+The first call of a request checks the whole body and records the place of each member of the top-level object; a later call of the same request reads only the member that its path starts with, and a body that is not valid JSON raises the same error at each call. The cost of the first call grows with the size of the body; on the measurement of the design document, it is a small part of what `JSON.parse` of the body costs (see [the JSON body read](../proposals/archive/json-body-read.md)). After an internal redirect, the first call reads the body again.
 
 ### Nginx::Request#document_root -> string
 

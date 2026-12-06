@@ -1,0 +1,259 @@
+# Nginx::Request#body_json (docs/proposals/archive/json-body-read.md).
+# Config: test/conf/conf.d/99-body-json.conf (port 18207), whose locations
+# run test/html/body_json.rb: one line for each path of the request header
+# X-Paths, "<class>:<value>" with a String in hex, or
+# "<exception class>:<message>".
+
+require 'digest'
+
+t = SimpleTest.new "ngx_mruby test: Nginx::Request#body_json"
+
+BODY_JSON_PORT = 18207
+
+# POSTs body to location with the paths; returns [status, lines].
+def body_json(location, body, paths, headers = {})
+  h = { 'X-Paths' => JSON.generate(paths), 'Content-Type' => 'application/json' }.merge(headers)
+  res = HttpRequest.new.post(base(BODY_JSON_PORT) + location, body, h)
+  [res['code'], res['body'].to_s.split("\n")]
+end
+
+# The line of a String value.
+def json_s(str)
+  "String:#{str.b.unpack1('H*')}"
+end
+
+def json_invalid(message, offset)
+  "Nginx::JSONError:the request body is not valid JSON: #{message} at byte #{offset}"
+end
+
+# Valid JSON that body_json cannot return or decode.
+def json_limit(message, offset)
+  "Nginx::JSONError:body_json cannot return the value: #{message} at byte #{offset}"
+end
+
+def json_repeated(name)
+  "Nginx::JSONError:the name \"#{name}\" appears more than once in its object"
+end
+
+PATH_BODY = '{"model":"m","metadata":{"user_id":"u1","a.b":"dot"},' \
+            '"messages":[{"role":"user","content":"hi"},{"role":"assistant"}],"n":{"0":"zero"}}'
+
+t.assert('body_json', 'a path of names and indexes') do
+  code, lines = body_json('/read', PATH_BODY,
+                          [['model'], ['metadata', 'user_id'], ['metadata', 'a.b'], ['metadata.user_id'],
+                           ['messages', 1, 'role'], ['messages', 0, 'content'], ['messages', 5], ['n', '0'],
+                           ['n', 0], ['messages', '0'], ['model', 'x'], ['missing'], ['messages', 1, 'content']])
+  t.assert_equal 200, code
+  t.assert_equal [json_s('m'), json_s('u1'), json_s('dot'), 'NilClass:nil',
+                  json_s('assistant'), json_s('hi'), 'NilClass:nil', json_s('zero'),
+                  'NilClass:nil', 'NilClass:nil', 'NilClass:nil', 'NilClass:nil', 'NilClass:nil'], lines
+end
+
+TYPES_BODY = '{"s":"x","i":42,"neg":-7,"zero":-0,"big":123456789012345678901234567890,' \
+             '"min":-9223372036854775808,"min_more":-92233720368547758080,"min_123":-9223372036854775808123,' \
+             '"under":-9223372036854775809,"over":9223372036854775808,"f":1.5,"e":1e3,"ne":-2.5E-1,' \
+             '"t":true,"fa":false,"nu":null,"a":[1,"two",[3],{"k":null}],"o":{"x":{"y":[]}},"ea":[],"eo":{}}'
+
+t.assert('body_json', 'the value of each JSON type') do
+  code, lines = body_json('/read', TYPES_BODY,
+                          %w[s i neg zero big min min_more min_123 under over f e ne t fa nu].map { |k| [k] } +
+                          [['a'], ['o'], ['ea'], ['eo'], ['a', 3, 'k'], ['o', 'x', 'y']])
+  t.assert_equal 200, code
+  t.assert_equal [json_s('x'), 'Integer:42', 'Integer:-7', 'Integer:0', 'Integer:123456789012345678901234567890',
+                  'Integer:-9223372036854775808', 'Integer:-92233720368547758080',
+                  'Integer:-9223372036854775808123', 'Integer:-9223372036854775809', 'Integer:9223372036854775808',
+                  'Float:1.5', 'Float:1000.0', 'Float:-0.25', 'TrueClass:true', 'FalseClass:false', 'NilClass:nil',
+                  'Array:[1, "two", [3], {"k" => nil}]', 'Hash:{"x" => {"y" => []}}', 'Array:[]', 'Hash:{}',
+                  'NilClass:nil', 'Array:[]'], lines
+end
+
+t.assert('body_json', 'escapes and UTF-8 in strings and names') do
+  body = '{"esc":"\\"\\\\\\/\\b\\f\\n\\r\\t","u":"\\u00e9\\u65e5","pair":"\\ud83d\\ude00","nul":"a\\u0000b",' \
+         '"raw":"日本語 é","mod\\u0065l":"escaped name","lone":"\\ud800","del":"' + "\x7f" + '"}'
+  code, lines = body_json('/read', body, [['esc'], ['u'], ['pair'], ['nul'], ['raw'], ['model'], ['del'], ['lone']])
+  t.assert_equal 200, code
+  t.assert_equal [json_s("\"\\/\b\f\n\r\t"), json_s('é日'), json_s('😀'), json_s("a\0b"), json_s('日本語 é'),
+                  json_s('escaped name'), json_s("\x7f"),
+                  json_limit('a lone surrogate escape in a string', body.index('\\ud800'))], lines
+
+  # in a name of the top-level object, which the first call decodes for every path
+  _, lines = body_json('/read', '{"\\udc00":1,"model":"m"}', [['model'], ['model']])
+  t.assert_equal [json_limit('a lone surrogate escape in a string', 2)] * 2, lines
+end
+
+t.assert('body_json', 'a name that appears twice in an object of the path') do
+  code, lines = body_json('/read', '{"model":"a","x":1,"model":"b"}', [['model'], ['x']])
+  t.assert_equal 200, code
+  t.assert_equal [json_repeated('model'), 'Integer:1'], lines
+
+  # the same name written with an escape
+  _, lines = body_json('/read', '{"model":"a","mod\\u0065l":"b"}', [['model']])
+  t.assert_equal [json_repeated('model')], lines
+
+  # in a nested object of the path, and in an object that body_json returns
+  _, lines = body_json('/read', '{"params":{"name":"a","name":"b"},"id":1}', [['params', 'name'], ['params'], ['id']])
+  t.assert_equal [json_repeated('name'),
+                  json_limit('a repeated name in an object', 22), 'Integer:1'], lines
+
+  # a name that the path does not take may repeat
+  _, lines = body_json('/read', '{"model":"a","x":1,"x":2}', [['model']])
+  t.assert_equal [json_s('a')], lines
+end
+
+t.assert('body_json', 'a body that is not valid JSON') do
+  [
+    ['{"model":"a"', json_invalid('unexpected end of the body', 12)],
+    ['{"model":"a",}', json_invalid('an unexpected character', 13)],
+    ['{"model":}', json_invalid('an unexpected character', 9)],
+    ['{model:"a"}', json_invalid('an unexpected character', 1)],
+    ["{'model':'a'}", json_invalid('an unexpected character', 1)],
+    ['{"model":"a"} x', json_invalid('data after the JSON value', 14)],
+    ['{"model":"a"}{}', json_invalid('data after the JSON value', 13)],
+    ['[1,2', json_invalid('unexpected end of the body', 4)],
+    ['[1,]', json_invalid('an unexpected character', 3)],
+    ['{"a":01}', json_invalid('an unexpected character', 6)],
+    ['{"a":1.}', json_invalid('an invalid number', 5)],
+    ['{"a":-}', json_invalid('an invalid number', 5)],
+    ['{"a":1e}', json_invalid('an invalid number', 5)],
+    ['{"a":+1}', json_invalid('an unexpected character', 5)],
+    ['{"a":tru}', json_invalid('an unexpected character', 5)],
+    ['{"a":NaN}', json_invalid('an unexpected character', 5)],
+    ["{\"a\":\"\x01\"}", json_invalid('a control character in a string', 6)],
+    ["{\"a\":\"x\ny\"}", json_invalid('a control character in a string', 7)],
+    ['{"a":"\\q"}', json_invalid('an invalid escape in a string', 6)],
+    ['{"a":"\\u12"}', json_invalid('an invalid \\u escape in a string', 6)],
+    ["{\"a\":\"\xff\"}", json_invalid('invalid UTF-8 in a string', 6)],
+    ["{\"a\":\"\xc0\xaf\"}", json_invalid('invalid UTF-8 in a string', 6)],
+    ["{\"a\":\"\xe0\x80\xaf\"}", json_invalid('invalid UTF-8 in a string', 6)],
+    ["{\"a\":\"\xed\xa0\x80\"}", json_invalid('invalid UTF-8 in a string', 6)],
+    ["{\"a\":\"\xf4\x90\x80\x80\"}", json_invalid('invalid UTF-8 in a string', 6)],
+    ["{\"a\":\"\xe6\x97\"}", json_invalid('invalid UTF-8 in a string', 6)],
+    ["{\"\xff\":1}", json_invalid('invalid UTF-8 in a string', 2)],
+    ["\xef\xbb\xbf{}", json_invalid('an unexpected character', 0)],
+    ['{"model":"abc', json_invalid('unexpected end of the body', 13)],
+    ['{"model":"abc\\', json_invalid('unexpected end of the body', 14)],
+    ['{"model":"\\u00', json_invalid('an invalid \\u escape in a string', 10)],
+    ['   ', json_invalid('no JSON value in the request body', 3)]
+  ].each do |body, expected|
+    code, lines = body_json('/read', body, [['model']])
+    t.assert_equal [200, [expected]], [code, lines], body.inspect
+  end
+end
+
+t.assert('body_json', 'arrays and objects nested up to 100 deep') do
+  _, lines = body_json('/read', '{"a":' + '[' * 99 + ']' * 99 + '}', [['a']])
+  t.assert_equal ['Array:' + '[' * 99 + ']' * 99], lines
+  _, lines = body_json('/read', '{"a":' + '[' * 100 + ']' * 100 + '}', [['model']])
+  t.assert_equal [json_invalid('arrays and objects nested more than 100 deep', 104)], lines
+  _, lines = body_json('/read', '[' * 100_000, [[0]])
+  t.assert_equal [json_invalid('arrays and objects nested more than 100 deep', 100)], lines
+  _, lines = body_json('/read', '{"a":' + '{"b":' * 200, [['a']])
+  t.assert_equal [json_invalid('arrays and objects nested more than 100 deep', 500)], lines
+end
+
+t.assert('body_json', 'numbers that body_json returns are at most 1024 bytes long') do
+  long = '1' * 1025
+  _, lines = body_json('/read', "{\"n\":#{long},\"m\":#{'1' * 1024},\"x\":\"y\"}", [['n'], ['m'], ['x']])
+  t.assert_equal [json_limit('a number of more than 1024 bytes', 5),
+                  "Integer:#{'1' * 1024}", json_s('y')], lines
+  _, lines = body_json('/read', '{"f":1e400,"g":-1e400}', [['f'], ['g']])
+  t.assert_equal ['Float:Infinity', 'Float:-Infinity'], lines
+end
+
+t.assert('body_json', 'an empty body, no body, white space and any Content-Type') do
+  _, lines = body_json('/read', '', [['model']])
+  t.assert_equal [json_invalid('no JSON value in the request body', 0)], lines
+  res = HttpRequest.new.get(base(BODY_JSON_PORT) + '/read', nil, 'X-Paths' => '[["model"]]')
+  t.assert_equal json_invalid('no JSON value in the request body', 0), res['body']
+  _, lines = body_json('/read', " \r\n\t{ \"model\" :\r\n \"a\" ,\t\"n\" : [ 1 , 2 ] }\n ", [['model'], ['n', 1]])
+  t.assert_equal [json_s('a'), 'Integer:2'], lines
+  _, lines = body_json('/read', '{"model":"a"}', [['model']], 'Content-Type' => 'text/plain')
+  t.assert_equal [json_s('a')], lines
+end
+
+t.assert('body_json', 'a top-level value that is not an object') do
+  _, lines = body_json('/read', '[{"model":"a"},2]', [[0, 'model'], ['model'], [1]])
+  t.assert_equal [json_s('a'), 'NilClass:nil', 'Integer:2'], lines
+  _, lines = body_json('/read', '"x"', [['model'], [0]])
+  t.assert_equal ['NilClass:nil', 'NilClass:nil'], lines
+end
+
+t.assert('body_json', 'many top-level members and long names') do
+  members = (0...70).map { |i| "\"k#{i}\":#{i}" }.join(',')
+  _, lines = body_json('/read', "{#{members},\"model\":\"a\"}", [['model'], ['k69'], ['k0']])
+  t.assert_equal [json_s('a'), 'Integer:69', 'Integer:0'], lines
+  _, lines = body_json('/read', "{#{members},\"model\":\"a\",\"model\":\"b\"}", [['model']])
+  t.assert_equal [json_repeated('model')], lines
+  name = 'k' * 300
+  _, lines = body_json('/read', "{\"#{name}\":1,\"model\":\"a\"}", [[name], ['model'], ['k' * 299]])
+  t.assert_equal ['Integer:1', json_s('a'), 'NilClass:nil'], lines
+  _, lines = body_json('/read', '{"model":"a"}', [[name]])
+  t.assert_equal ['NilClass:nil'], lines
+end
+
+t.assert('body_json', 'the arguments of the path') do
+  _, lines = body_json('/read', '{"model":"a"}', [[], [-1], [1.5], [nil], [['model']], Array.new(33, 'a')])
+  t.assert_equal ['ArgumentError:wrong number of arguments (given 0, expected 1..32)',
+                  'ArgumentError:Nginx::Request#body_json: an index of the path is 0 or more, not -1',
+                  'TypeError:Nginx::Request#body_json: an element of the path is a String, a Symbol or an Integer, not Float',
+                  'TypeError:Nginx::Request#body_json: an element of the path is a String, a Symbol or an Integer, not NilClass',
+                  'TypeError:Nginx::Request#body_json: an element of the path is a String, a Symbol or an Integer, not Array',
+                  'ArgumentError:wrong number of arguments (given 33, expected 1..32)'], lines
+end
+
+t.assert('body_json', 'a location that does not read the body') do
+  _, lines = body_json('/unread', '{"model":"a"}', [['model']])
+  t.assert_equal ['RuntimeError:Nginx::Request#body_json: the request body has not been read ' \
+                  '(mruby_enable_read_request_body on reads it)'], lines
+end
+
+# A Messages request whose content crosses the 64 KB reads of the temporary
+# file, with escapes and UTF-8 sequences at every offset of a read.
+FILE_CONTENT = ('é\n日"x\\' * 20_000).force_encoding('UTF-8')
+FILE_BODY = JSON.generate('messages' => [{ 'role' => 'user', 'content' => FILE_CONTENT }], 'model' => 'mock-a',
+                          'max_tokens' => 1024)
+
+t.assert('body_json', 'a body in a temporary file') do
+  code, lines = body_json('/read_file', FILE_BODY, [['model'], ['max_tokens'], ['messages', 0, 'content'], ['stream']])
+  t.assert_equal 200, code
+  t.assert_equal ['file', json_s('mock-a'), 'Integer:1024', json_s(FILE_CONTENT), 'NilClass:nil'], lines
+  code, lines = body_json('/read', FILE_BODY, [['model'], ['messages', 0, 'content']])
+  t.assert_equal [200, [json_s('mock-a'), json_s(FILE_CONTENT)]], [code, lines]
+  code, lines = body_json('/read_file', FILE_BODY[0..-2], [['model']])
+  t.assert_equal [200, ['file', json_invalid('unexpected end of the body', FILE_BODY.bytesize - 1)]], [code, lines]
+end
+
+# Bodies above the 10 MiB of a Ruby String (MRB_STR_LENGTH_MAX), up to the
+# 32 MB of a Messages request.
+def body_json_large(size)
+  head = '{"messages":[{"role":"user","content":"'
+  tail = '"}],"model":"mock-large","max_tokens":1}'
+  head + 'x' * (size - head.bytesize - tail.bytesize) + tail
+end
+
+t.assert('body_json', 'a body of 12 MB in memory and of 32 MB in a temporary file') do
+  body = body_json_large(12_000_000)
+  code, lines = body_json('/read', body, [['model'], ['max_tokens'], ['messages', 0, 'role']])
+  t.assert_equal [200, [json_s('mock-large'), 'Integer:1', json_s('user')]], [code, lines]
+  _, lines = body_json('/read', body, [['messages', 0, 'content']])
+  t.assert_equal 1, lines.size
+  t.assert_true lines[0].start_with?('ArgumentError:'), lines[0][0, 200]
+  body = body_json_large(32_000_000)
+  code, lines = body_json('/read_file', body, [['model'], ['max_tokens']])
+  t.assert_equal [200, ['file', json_s('mock-large'), 'Integer:1']], [code, lines]
+end
+
+t.assert('body_json', 'an access handler routes by model and proxy_pass sends the body from the file') do
+  [
+    [FILE_BODY, 200, "mock-a #{Digest::SHA256.hexdigest(FILE_BODY)}"],
+    [FILE_BODY.sub('"model":"mock-a"', '"model":"mock-a","model":"other"'), 400, nil],
+    [FILE_BODY[0..-2], 400, nil],
+    [FILE_BODY.sub('"model":"mock-a"', '"model":"other"'), 403, nil]
+  ].each do |body, status, answer|
+    res = HttpRequest.new.post(base(BODY_JSON_PORT) + '/route', body, 'Content-Type' => 'application/json')
+    t.assert_equal status, res['code']
+    t.assert_equal answer, res['body'] if answer
+  end
+end
+
+t.report

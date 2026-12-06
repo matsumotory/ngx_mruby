@@ -86,6 +86,9 @@ struct ngx_http_mrb_fiber_s;
 // the store of a request, Nginx::Request#store (src/http/ngx_http_mruby_request.c)
 struct ngx_http_mrb_store_s;
 
+// the index of a JSON request body, Nginx::Request#body_json (src/http/ngx_http_mruby_json.c)
+struct ngx_http_mrb_json_index_s;
+
 typedef struct ngx_http_mruby_ctx_t {
   ngx_mrb_rputs_chain_list_t *rputs_chain;
   u_char *body;
@@ -121,6 +124,10 @@ typedef struct ngx_http_mruby_ctx_t {
   // context that an internal redirect cleared, or one that replaced it, has
   // none, and the next call finds the store again in the request pool
   struct ngx_http_mrb_store_s *store;
+  // what the first Nginx::Request#body_json of this request found in the
+  // body; a module context that an internal redirect cleared has none, and
+  // the next call reads the body again
+  struct ngx_http_mrb_json_index_s *json_index;
 } ngx_http_mruby_ctx_t;
 
 /*

@@ -85,11 +85,13 @@ FAIL_PERCENT = env_float('PERF_FAIL_PERCENT', 5.0)
 
 # The scenarios measured when PERF_SCENARIOS is not set: HTTP keep-alive
 # and TCP scenarios of test/soak/scenarios.rb. proxy_stream_plain_1000,
-# responses_stream_plain_1000 and route_json_64k are left out for their time
-# (see docs/test/README.md); PERF_SCENARIOS names them.
+# responses_stream_plain_1000, route_json_64k and the json_read_* scenarios
+# of 512 KB and 4 MB are left out for their time (see docs/test/README.md);
+# PERF_SCENARIOS names them.
 DEFAULT_SCENARIOS = %w[hello headers var filter sleep sub_request file dict_base dict_lookup dict_get dict_incr
                        proxy_plain_2k proxy_plain_64k proxy_stream_plain_50 responses_stream_plain_50 auth
-                       route_json_2k ruby_call_1 ruby_call_10 peer_hook_2k peer_hook_stream_50 first_byte_2k
+                       route_json_2k json_read_2k json_read_64k json_read_last_2k json_read_last_64k
+                       ruby_call_1 ruby_call_10 peer_hook_2k peer_hook_stream_50 first_byte_2k
                        first_byte_stream_50 stream_sleep].freeze
 
 # The GC: the inclusive cost of the calls into the two entry points of
