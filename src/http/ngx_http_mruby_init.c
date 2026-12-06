@@ -15,6 +15,7 @@
 #include "ngx_http_mruby_ssl.h"
 #include "ngx_http_mruby_server.h"
 #include "ngx_http_mruby_shared_dict.h"
+#include "ngx_http_mruby_json.h"
 #include "ngx_http_mruby_upstream.h"
 #include "ngx_http_mruby_var.h"
 
@@ -32,6 +33,8 @@ ngx_int_t ngx_mrb_class_init(mrb_state *mrb)
   ngx_mrb_core_class_init(mrb, class);
   GC_ARENA_RESTORE;
   ngx_mrb_request_class_init(mrb, class);
+  GC_ARENA_RESTORE;
+  ngx_mrb_json_class_init(mrb, class);
   GC_ARENA_RESTORE;
   ngx_mrb_var_class_init(mrb, class);
   GC_ARENA_RESTORE;
