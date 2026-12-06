@@ -511,7 +511,7 @@ not enough, and show the change.
   `Nginx.rputs` or `Nginx.echo` and declined, the filter no longer runs a
   second time on the empty buffer at the end of the response, so no bytes
   follow the response. A guard such as `unless f.body.empty?` can stay or
-  go.
+  go. 2.7.15 does the same.
 - [The accessors of `Nginx::Var` become methods of `Nginx::Var` at their first use in a worker](../releases/v3.0.0.md#the-accessors-of-nginxvar-become-methods-of-nginxvar-at-their-first-use-in-a-worker-610):
   the search above finds `respond_to?`, `method_defined?`, `instance_methods`
   and `methods`; look at the ones on an `Nginx::Var` or on `Nginx::Var`
@@ -777,6 +777,16 @@ not enough, and show the change.
   404;`, 3.0.0 gives the status that nginx finished the subrequest with
   (500 when it has none from 100 up), an empty body and the subrequest's
   own headers. 2.7.18 does the same.
+- [A second `Nginx::Async` operation after a subrequest, and the response written after a subrequest that follows a sleep, run instead of raising the `RuntimeError` of 2.7.18](../releases/v3.0.0.md#a-second-nginxasync-operation-after-a-subrequest-and-the-response-written-after-a-subrequest-that-follows-a-sleep-run-instead-of-raising-the-runtimeerror-of-2718-722-915):
+  look for a `rescue` of `RuntimeError` around a second
+  `Nginx::Async::HTTP.sub_request` or `Nginx::Async.sleep` after a
+  `sub_request`, and around `Nginx.rputs` or `Nginx.echo` after a
+  `sub_request` that follows `Nginx::Async.sleep` in a rewrite or access
+  handler. 2.7.18 and 2.7.19 raise there; 3.0.0 runs the second operation
+  and writes the response, so the `rescue` is not reached and the request
+  gets the handler's answer instead of 500. Remove such a `rescue`, or keep
+  it in a script that runs on both lines. A handler that declined after
+  the subrequest only to avoid the raise can write the response itself.
 - [An `mruby_set` value that cannot be converted to a String answers 500](../releases/v3.0.0.md#an-mruby_set-value-that-cannot-be-converted-to-a-string-answers-500-735):
   look for `mruby_set` and `mruby_set_code` whose code can return a value
   that is not a String, and return a String instead.

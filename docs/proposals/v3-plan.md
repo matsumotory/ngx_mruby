@@ -667,10 +667,11 @@ demand from users.
    with attestations. Designed in [distribution.md](archive/distribution.md)
    (decisions of 2026-12-03 and 2026-12-04). Done on `next` by #926: the
    images on GHCR and the source tarball of each 3.x release, first
-   published by the first pre-release after `v3.0.0-alpha.5`. Left: the
-   daily rebuild workflow on `master` (section 12 of that file), and the
-   owner's two steps before and after that release (Immutable Releases,
-   and making the package public).
+   published by the first pre-release after `v3.0.0-alpha.5`. The daily
+   rebuild workflow on `master` (section 12 of that file) is merged by #927,
+   and Immutable Releases was turned on on 2026-12-06, before that release.
+   Left: the owner makes the package public after its first images have
+   passed their check.
 6. **Docs, site, examples, video** (Pillar F) in parallel from step 4.
    Tag `v3.0.0-beta.1` when the migration guide and examples exist. The site
    proceeds in the steps of section 6 of `site.md`, which do not wait for

@@ -90,7 +90,9 @@ Its README runs every step and states the output, and
 [`agent_reference.rb`](../../test/t/cases/agent_reference.rb) runs the
 same files with two workers, with one provider on https. It does not charge
 a response without a stream; [the README](../../examples/agent-proxy/README.md#what-the-example-leaves-out)
-lists what it leaves out.
+lists what it leaves out. The settings for Claude Code and Codex on this
+page follow the documentation of each client; neither client has been run
+against the reference proxy yet.
 
 The stable 2.7 documentation describes current behavior. Planned v3 APIs
 must not be copied into a 2.7 configuration. A future API example is not

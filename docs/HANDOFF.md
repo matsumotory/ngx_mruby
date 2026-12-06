@@ -1295,18 +1295,24 @@
   pre-release (see "Decisions"). It compares every pull request merged
   into `next` since `v3.0.0-alpha.5`, #909 to #934, and the pull requests
   of `master` that the merges of `master` in #909, #913, #915, #923, #925
-  and #928 brought (#903 to #905, #910, #912, #914, the fix of 2.7.18,
-  #921, #922, #924 and #927), with `docs/releases/v3.0.0.md` and `.ja.md`:
-  the one entry that was missing, that of #927 (the daily rebuild of the
-  images on `master`, which pushes the same tags with new digests), is
-  added under "Build and test changes" in both files; every entry under
-  "Behavior changes" has each line of the template, and the two files
-  have the same 86 entries in the same order. The migration guide had no
+  and #928 brought (#903 to #905, #910, the fix of 2.7.17, #912, #914,
+  the fix of 2.7.18, #921, #922, #924 and #927), with
+  `docs/releases/v3.0.0.md` and `.ja.md`. Two entries were missing and are
+  added in both files: under "Build and test changes", that of #927 (the
+  daily rebuild of the images on `master`, which pushes the same tags with
+  new digests); and under "Behavior changes", with a line in "Upgrading",
+  that the two `RuntimeError`s that 2.7.18 added for `Nginx::Async` (a
+  second operation from a handler that a subrequest resumed, and writing
+  the response after a subrequest that follows a sleep) are not raised by
+  3.0.0, which runs both sequences since #722; the review of the pull
+  request found the second. Every entry under "Behavior changes" has each
+  line of the template, and the two files have the same 87 entries in the
+  same order. The migration guide had no
   item for five entries of "Behavior changes" (the three of
   `mruby_upstream_keepalive`, the body filter on the empty buffer at the
   end of a proxied response, and `Nginx::Async::HTTP.last_response` of
-  #915); it adds them in English and in Japanese, so that the guide links
-  all 86. It compares its head with
+  #915); it adds them, and an item for the new entry, in English and in
+  Japanese, so that the guide links all 87. It compares its head with
   `v3.0.0-alpha.5` and with `v2.7.19` under callgrind (the tables are in
   its body), and its comment holds the draft of the release body in
   English and in Japanese. The comparison with `v3.0.0-alpha.5` has no
