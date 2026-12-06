@@ -89,6 +89,15 @@ ngx_mruby 2.xは、mruby 3.3.0を同梱しています。ngx_mruby 3の開発の
 - [mrubyのヘッダフィルタだけを持ち、ボディフィルタを持たないlocationが、ファイルをメモリに読み込まない](../../releases/v3.0.0.ja.md#mrubyのヘッダフィルタだけを持ちボディフィルタを持たないlocationがファイルをメモリに読み込まない847)：変えるものはありません。レスポンスは変わりません。`mruby_output_header_filter`か`mruby_output_header_filter_code`を持ち、mrubyのボディフィルタを持たないlocationでは、静的なファイルのようにファイルを返すレスポンスについて、nginxがそのファイルを`output_buffers`のバッファへ読み込まなくなります。ボディフィルタを持たないとは、location自身のボディフィルタも、引き継いだボディフィルタも無いことです。`sendfile on`のとき、nginxは、mrubyのフィルタの無いlocationと同じように、先に読み込まずにファイルを`sendfile`で送ります。`sendfile off`のとき、カーネルTLSを使わないHTTPSの接続のとき、gzip、SSI、subのようなフィルタがレスポンスを処理するときは、何も変わりません。
 - [mrubyのヘッダフィルタだけを通るHEADのレスポンスの後と、`Content-Length`の無いレスポンスでmrubyのボディフィルタを通るHEADのレスポンスの後も、接続を使える](../../releases/v3.0.0.ja.md#mrubyのヘッダフィルタだけを通るheadのレスポンスの後とcontent-lengthの無いレスポンスでmrubyのボディフィルタを通るheadのレスポンスの後も接続を使える848)：変えるものはありません。mrubyのヘッダフィルタを持ち、mrubyのボディフィルタを持たないlocationへのHEADのリクエストと、mrubyのボディフィルタを持つlocationへの、`Content-Length`の無いレスポンスになるHEADのリクエストで、nginxはヘッダの後に接続を閉じなくなります。`Content-Length`の無いレスポンスには、`autoindex`の一覧や、`Content-Length`の無いupstreamのレスポンスがあります。nginxは、再利用できる接続を次のリクエストのために開いておきます。クライアントが受け取るヘッダは変わりません。接続を意図して閉じる場合は、nginxのkeep-aliveの設定(`keepalive_timeout`、`keepalive_requests`)を使ってください。
 - [mrubyの出力フィルタを通る204と304のレスポンスの後も、接続を使える](../../releases/v3.0.0.ja.md#mrubyの出力フィルタを通る204と304のレスポンスの後も接続を使える849)：変えるものはありません。mrubyのヘッダフィルタかボディフィルタを通る204と304のレスポンスで、nginxはヘッダの後に接続を閉じなくなります。こうしたレスポンスには、静的なファイルへの`If-Modified-Since`か`If-None-Match`の付いたGETにnginxが返す304と、`return 204;`の204があります。クライアントが受け取るステータスとヘッダは変わらず、ヘッダの後にボディは続きません。接続を意図して閉じる場合は、nginxのkeep-aliveの設定(`keepalive_timeout`、`keepalive_requests`)を使ってください。
+- [`mruby_upstream_keepalive`のあるupstreamブロックで、`least_time header inflight`がレスポンスのヘッダを受け取るまでの時間を集計する](../../releases/v3.0.0.ja.md#mruby_upstream_keepaliveのあるupstreamブロックでleast_time-header-inflightがレスポンスのヘッダを受け取るまでの時間を集計する)：`least_time header inflight`と`mruby_upstream_keepalive`の両方がある`upstream {}`のブロックを探してください。
+
+  ```sh
+  grep -rnE 'least_time|mruby_upstream_keepalive' /etc/nginx
+  ```
+
+  `--with-http_ssl_module`付きでビルドしたnginx 1.31では、このようなブロックは、レスポンスごとにヘッダを受け取るまでの時間を集計し、nginx自身の`keepalive`と同じように、ヘッダを早く返すサーバーを優先するようになります。2.7.17より前の2.xでは、1秒後に応答するサーバーにも、すぐに応答するサーバーと同じ数のリクエストを送っていました。ヘッダまでの時間を考えに入れないブロックには、`least_conn`のような別の方法が要ります。
+- [`mruby_upstream_keepalive`は、本文を送り切っていない接続を保持しない](../../releases/v3.0.0.ja.md#mruby_upstream_keepaliveは本文を送り切っていない接続を保持しない)：変えるものはありません。nginxがリクエストの本文を送り切る前にupstreamが応答したとき、その接続を後続のリクエストのために保持せず、nginx自身の`keepalive`と同じように閉じます。次のリクエストは、新しい接続を開きます。2.7.17も同じです。
+- [`mruby_upstream_keepalive`は、SSL無しでビルドしたモジュールでは、閉じられない接続を保持しない](../../releases/v3.0.0.ja.md#mruby_upstream_keepaliveはssl無しでビルドしたモジュールでは閉じられない接続を保持しない)：設定で変えるものはありません。`--with-compat`付き、`--with-http_ssl_module`無しでビルドしたモジュールを、SSL付きのnginxで使うとき、`mruby_upstream_keepalive`のあるブロックの`https`のupstreamへの接続を保持しなくなります。nginxは、リクエストごとに接続を開いて閉じます。使い回すには、`--with-http_ssl_module`付きでモジュールをビルドしてください。2.7.17も同じです。
 - [変数を展開する引数を持つ`mruby_set`と`mruby_set_code`で、ワーカープロセスが終わらず、レスポンスが返る](../../releases/v3.0.0.ja.md#変数を展開する引数を持つmruby_setとmruby_set_codeでワーカープロセスが終わらずレスポンスが返る921-923)：設定で変えるものはありません。nginx 1.31.3、1.30.4、1.30.5でモジュールをビルドする場合は、ディレクティブを探し、
 
   ```sh
@@ -244,6 +253,7 @@ grep -rnE 'valid_encoding\?|allbits\?|anybits\?|nobits\?|remove_const|module_fun
   ```
 
 - [空のボディで終わる出力のボディフィルタが、接続を閉じずにレスポンスを送る](../../releases/v3.0.0.ja.md#空のボディで終わる出力のボディフィルタが接続を閉じずにレスポンスを送る574)：変えるものはありません。`Nginx::Filter#body=`や`#output`で`""`を設定するボディフィルタや、ボディの無いレスポンスのボディを空のままにするボディフィルタは、ステータスを`Content-Length: 0`とともに送ります。2.7.2までの2.xは、1バイトも送らずに接続を閉じていました。2.7.3も、このレスポンスを送ります。
+- [proxyのレスポンスの最後の空のバッファで、mrubyのボディフィルタが2回目に走らなくなった](../../releases/v3.0.0.ja.md#proxyのレスポンスの最後の空のバッファでmrubyのボディフィルタが2回目に走らなくなった)：変えるものはありません。空のボディにも何かを書くmrubyのボディフィルタを持ち、`Content-Length`の分かるupstreamから返すlocationで、前のハンドラが`Nginx.rputs`か`Nginx.echo`で出力してから処理を次へ渡したとき、フィルタは、レスポンスの最後の空のバッファで2回目に走らなくなります。そのため、レスポンスの後にバイトが続きません。`unless f.body.empty?`のような条件は、残しても外してもかまいません。
 - [`Nginx::Var`のアクセサが、ワーカーで最初に使われたときに`Nginx::Var`のメソッドになる](../../releases/v3.0.0.ja.md#nginxvarのアクセサがワーカーで最初に使われたときにnginxvarのメソッドになる610)：上の検索で`respond_to?`、`method_defined?`、`instance_methods`、`methods`が見つかります。そのうち、`Nginx::Var`のインスタンスか`Nginx::Var`そのものに対するものを見てください。変数についての答えは、そのワーカーが前にその名前にアクセスしたかどうかで変わるようになりました。代わりに`exist?`を使ってください。
 
   ```ruby
@@ -403,6 +413,7 @@ grep -rnE 'valid_encoding\?|allbits\?|anybits\?|nobits\?|remove_const|module_fun
   ```
 - [引数の`to_s`がString以外を返すと、`Nginx.rputs`、`Nginx.echo`、`Nginx.redirect`、`Nginx::Filter#body=`が`TypeError`を出す](../../releases/v3.0.0.ja.md#引数のto_sがstring以外を返すとnginxrputsnginxechonginxredirectnginxfilterbodyがtypeerrorを出す776)：これらのメソッドと`Nginx::Filter#output`に、Stringでない引数を渡す呼び出しを探してください。その引数は、String、`nil`、`to_s`がStringを返す値のどれかに替えてください。
 - [`mruby_set`のハンドラでは`Nginx::Async::HTTP.sub_request`が`RuntimeError`を出す](../../releases/v3.0.0.ja.md#mruby_setのハンドラではnginxasynchttpsub_requestがruntimeerrorを出す735)：`mruby_set`と`mruby_set_code`で、`Nginx::Async::HTTP.sub_request`を探してください。サブリクエストを待てるrewriteかaccessのハンドラで呼び、`Nginx::Var#set`で変数を設定してください。
+- [`Nginx::Async::HTTP.last_response`が、レスポンスヘッダの前に終わったサブリクエストのステータスと空のボディを返す](../../releases/v3.0.0.ja.md#nginxasynchttplast_responseがレスポンスヘッダの前に終わったサブリクエストのステータスと空のボディを返す915)：`Nginx::Async::HTTP.last_response`か、`Nginx::Async::HTTP.sub_request`が返すレスポンスを読み、ステータスが0かを調べているコードや、失敗したサブリクエストの後に前のサブリクエストのステータス、ヘッダ、ボディを使っているコードを探してください。upstreamに接続できないか`proxy_read_timeout`までに応答が無いサブリクエストや、nginxが`return 404;`で応答するサブリクエストのように、レスポンスヘッダの前に終わったサブリクエストについて、3.0.0は、nginxがそのサブリクエストを終えたときのステータス、空のボディ、サブリクエスト自身のヘッダを返します。100以上のステータスが無いときは500です。2.7.18も同じです。
 - [`mruby_set`の値をStringに変換できないと500で応答する](../../releases/v3.0.0.ja.md#mruby_setの値をstringに変換できないと500で応答する735)：コードがString以外の値を返しうる`mruby_set`と`mruby_set_code`を探し、Stringを返すようにしてください。
 - [logハンドラでは、ローカルのURIへの`Nginx.redirect`が`RuntimeError`を出す](../../releases/v3.0.0.ja.md#logハンドラではローカルのuriへのnginxredirectがruntimeerrorを出す770)：`mruby_log_handler`と`mruby_log_handler_code`のコードで、パスを渡す`Nginx.redirect`を探し、その呼び出しをrewrite、access、contentのどれかのハンドラへ移してください。
 - [ハンドラが設定したステータスで出力を送り、`error_page`は効かない](../../releases/v3.0.0.ja.md#ハンドラが設定したステータスで出力を送りerror_pageは効かない779-783)：ハンドラのコードで、`Nginx.rputs`か`Nginx.echo`の前と後に呼ぶ`Nginx.return`、`Nginx.send_header`、`Nginx.status_code=`を探してください。そのハンドラのロケーションにある`error_page`も探してください。3.0.0では出力をそのステータスで送り、そのステータスの`error_page`は効きません。

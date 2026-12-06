@@ -226,6 +226,32 @@ repository. Builds with `build.sh` do not change.
   status and the header that the client receives are the same, and no body
   follows the header. To close a connection deliberately, configure
   nginx's keep-alive policy (`keepalive_timeout`, `keepalive_requests`).
+- [`least_time header inflight` counts the time of the header in an upstream block with `mruby_upstream_keepalive`](../releases/v3.0.0.md#least_time-header-inflight-counts-the-time-of-the-header-in-an-upstream-block-with-mruby_upstream_keepalive):
+  look for the `upstream {}` blocks that have both `least_time header
+  inflight` and `mruby_upstream_keepalive`,
+
+  ```sh
+  grep -rnE 'least_time|mruby_upstream_keepalive' /etc/nginx
+  ```
+
+  With nginx 1.31 built with `--with-http_ssl_module`, such a block now
+  counts the time to the header of each response and prefers the server
+  that sends it sooner, as with nginx's own `keepalive`; 2.x before 2.7.17
+  sent as many requests to a server that answers after a second as to one that
+  answers at once. A block that should not weigh the time of the header
+  needs another method, such as `least_conn`.
+- [`mruby_upstream_keepalive` does not keep an upstream connection whose request body was not fully sent](../releases/v3.0.0.md#mruby_upstream_keepalive-does-not-keep-an-upstream-connection-whose-request-body-was-not-fully-sent):
+  nothing to change. When the upstream answers before nginx has sent the
+  whole request body, the connection is closed instead of kept for a later
+  request, as nginx's own `keepalive` does, and the next request opens a
+  new connection. 2.7.17 does the same.
+- [`mruby_upstream_keepalive` does not keep an upstream connection it cannot shut down in a module built without SSL](../releases/v3.0.0.md#mruby_upstream_keepalive-does-not-keep-an-upstream-connection-it-cannot-shut-down-in-a-module-built-without-ssl):
+  nothing to change in a configuration. A module built with `--with-compat`
+  and without `--with-http_ssl_module`, loaded into an nginx that has SSL,
+  no longer keeps the connections to an `https` upstream of a block with
+  `mruby_upstream_keepalive`: nginx opens one for each request and closes
+  it. To reuse them, build the module with `--with-http_ssl_module`.
+  2.7.17 does the same.
 - [An `mruby_set` or `mruby_set_code` argument that interpolates a variable no longer ends the worker or leaves the request without a response](../releases/v3.0.0.md#an-mruby_set-or-mruby_set_code-argument-that-interpolates-a-variable-no-longer-ends-the-worker-or-leaves-the-request-without-a-response-921-923):
   nothing to change in a configuration. If you build the module on nginx
   1.31.3, 1.30.4 or 1.30.5, find the directives,
@@ -478,6 +504,14 @@ not enough, and show the change.
   without a body empty, sends the status with `Content-Length: 0`, where
   2.7.2 and earlier closed the connection without a byte; 2.7.3 sends it
   as well.
+- [An mruby body filter no longer runs a second time on the empty buffer at the end of a proxied response](../releases/v3.0.0.md#an-mruby-body-filter-no-longer-runs-a-second-time-on-the-empty-buffer-at-the-end-of-a-proxied-response):
+  nothing to change. In a location with an mruby body filter that writes
+  something for an empty body, served from an upstream whose
+  `Content-Length` is known, after an earlier handler wrote output with
+  `Nginx.rputs` or `Nginx.echo` and declined, the filter no longer runs a
+  second time on the empty buffer at the end of the response, so no bytes
+  follow the response. A guard such as `unless f.body.empty?` can stay or
+  go.
 - [The accessors of `Nginx::Var` become methods of `Nginx::Var` at their first use in a worker](../releases/v3.0.0.md#the-accessors-of-nginxvar-become-methods-of-nginxvar-at-their-first-use-in-a-worker-610):
   the search above finds `respond_to?`, `method_defined?`, `instance_methods`
   and `methods`; look at the ones on an `Nginx::Var` or on `Nginx::Var`
@@ -733,6 +767,16 @@ not enough, and show the change.
   look for `Nginx::Async::HTTP.sub_request` in `mruby_set` and
   `mruby_set_code`. Call it in a rewrite or access handler, which waits for
   the subrequest, and set the variable there with `Nginx::Var#set`.
+- [`Nginx::Async::HTTP.last_response` reports the status and an empty body of a subrequest that ended before a response header](../releases/v3.0.0.md#nginxasynchttplast_response-reports-the-status-and-an-empty-body-of-a-subrequest-that-ended-before-a-response-header-915):
+  look for code that reads `Nginx::Async::HTTP.last_response`, or the
+  response that `Nginx::Async::HTTP.sub_request` returns, and tests for
+  status 0, or uses the status, headers or body of an earlier subrequest
+  after one that failed. For a subrequest that ends before a response
+  header, such as one whose upstream cannot be reached or does not answer
+  within `proxy_read_timeout`, or one that nginx answers with `return
+  404;`, 3.0.0 gives the status that nginx finished the subrequest with
+  (500 when it has none from 100 up), an empty body and the subrequest's
+  own headers. 2.7.18 does the same.
 - [An `mruby_set` value that cannot be converted to a String answers 500](../releases/v3.0.0.md#an-mruby_set-value-that-cannot-be-converted-to-a-string-answers-500-735):
   look for `mruby_set` and `mruby_set_code` whose code can return a value
   that is not a String, and return a String instead.
