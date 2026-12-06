@@ -435,6 +435,10 @@ the advisory.
 
 Right after it publishes the release, the same session builds the site
 again, by starting `site.yml` on `next`, and waits for that run to pass.
+For a 3.x release that changes what the home page presents, the merge of
+the pull request that updates the home page builds the site instead (step
+8 of [The tarball and the images of a 3.x
+release](#the-tarball-and-the-images-of-a-3x-release)).
 The home page of ngx.mruby.org names the newest stable release, which the
 build reads from the git tags, and no push starts a build when the release
 creates its tag: the run that the push of the last merge started through
@@ -510,14 +514,39 @@ session:
    `gh attestation verify oci://ghcr.io/matsumotory/ngx_mruby:<tag of the
    image> -R matsumotory/ngx_mruby --source-ref refs/tags/<tag>` and
    `sh dist/check_image.sh`;
-6. the first time only: asks the owner to make the package
-   `ghcr.io/matsumotory/ngx_mruby` public ("Package settings", "Danger
-   Zone", "Change visibility"), once step 5 passed. Until then nobody else
-   can pull the images, so the release body names them only after that;
+6. checks that the images can be pulled without logging in. A package that
+   a workflow creates with `GITHUB_TOKEN`, as `images.yml` does, inherits
+   the visibility of the repository where the workflow runs ([Publishing
+   and installing a package with GitHub
+   Actions](https://docs.github.com/en/packages/managing-github-packages-using-github-actions-workflows/publishing-and-installing-a-package-with-github-actions)),
+   so the package `ghcr.io/matsumotory/ngx_mruby` was public from the first
+   images of `v3.0.0-beta.1`. For each image tag, an anonymous token
+   fetches the manifest with status 200:
+
+   ```sh
+   token=$(curl -s 'https://ghcr.io/token?scope=repository:matsumotory/ngx_mruby:pull' | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
+   curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $token" \
+     -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json' \
+     https://ghcr.io/v2/matsumotory/ngx_mruby/manifests/<tag of the image>
+   ```
+
+   Only when a manifest cannot be fetched does the session ask the owner
+   to make the package public ("Package settings", "Danger Zone", "Change
+   visibility"); until then nobody else can pull the images, so the release
+   body names them only after that;
 7. adds the image tags and the commands of step 3 and step 5 to both texts
    of the release body (the notes of a published release stay editable,
    also under Immutable Releases);
-8. starts `site.yml`, as "The GitHub release" above says.
+8. rebuilds the site. When the release changes what the home page presents
+   (the section on the newest pre-release and its comparison, the
+   paragraph of the parts on `next`, the lines that name the release of a
+   capability), the session opens, right after the release, the pull
+   request to `next` that updates them, and its merge pushes to `next`,
+   which runs `site.yml`; `site.yml` is not started before that pull
+   request, since its build reads the new tag and would present the
+   previous release's capabilities and comparison under the new release's
+   name. Otherwise the session starts `site.yml`, as "The GitHub release"
+   above says.
 
 The owner turns on Immutable Releases for the repository before the first
 release that carries the tarball: a published release then keeps its
@@ -761,8 +790,9 @@ after it:
   `bash .github/scripts/image_rebuilds.sh` prints what it would start.
   "Run workflow" of `image-rebuilds.yml` does the same, and with the input
   `dispatch` on it starts the rebuilds at once.
-- Until the package is public, the job reads it with its `GITHUB_TOKEN`
-  (`packages: read`); the run on a machine reads GHCR without a token, and
-  so fails until then.
+- The job reads the package with its `GITHUB_TOKEN` (`packages: read`);
+  the run on a machine reads GHCR without a token, which works since the
+  package is public (step 6 of [The tarball and the images of a 3.x
+  release](#the-tarball-and-the-images-of-a-3x-release)).
 - To stop the rebuilds, disable the workflow (`gh workflow disable
   image-rebuilds.yml`); the images already pushed stay.
