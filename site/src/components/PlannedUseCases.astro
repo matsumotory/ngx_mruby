@@ -151,16 +151,13 @@ for (const item of cases) {
   if (states.get(item.id) !== item.status) throw new Error(`Review homepage use-case copy: ${item.id} is ${states.get(item.id)} in the ledger, ${item.status} in the copy`);
 }
 if (states.size !== cases.length) throw new Error('Homepage cases and proposal ledger differ');
-// The release that V3Now.astro presents: none of the listed parts is in it.
-// When the report moves to a newer release, review this list with it.
+// The release that V3Now.astro presents, which has the parts of step 7 of
+// the plan that are built so far. When the report moves to a newer release,
+// review this paragraph with it.
 const release = readPerfReport(path.resolve(process.cwd(), 'src/data', HOME_PERF_REPORT)).head.version;
 const plan = 'https://github.com/matsumotory/ngx_mruby/blob/next/docs/proposals/v3-plan.md#6-order-of-work-decided-2026-10-03-the-priority-paragraph-and-steps-2-4-7-and-8-amended-2026-10-04';
 const labels = { designing: ['設計中', 'Designing'], direction: ['構想', 'Direction'], next: ['開発版でテスト済み', 'Tested in v3 development'] };
 const example = 'https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/README.md';
-const guide = ja ? '/ja/guides/agent-proxy/#実装済みリファレンス実装のプロキシ' : '/guides/agent-proxy/#implemented-on-next-the-reference-proxy';
-// Each part on next links to its guide ("Presenting v3" in AGENTS.md).
-const eventFilter = (ja ? '/ja' : '') + '/guides/event-filter/';
-const bodyJson = (ja ? '/ja' : '') + '/guides/body-json/';
 const label = status => labels[status][ja ? 0 : 1];
 ---
 <section class="v3-directions" aria-labelledby="directions-title">
@@ -168,24 +165,12 @@ const label = status => labels[status][ja ? 0 : 1];
   <h2 id="directions-title">{ja ? '今後のユースケースと設計状況' : 'Future use cases and their design status'}</h2>
     {ja ? <>
       <p>上の「リクエストされたモデルで、転送先を変える」の実行例は、手元で動かせます。以下は、MCPの認可、モデルAPIの切替、サイトへのアクセス制御に向けた設計です。次に何を検索し、どこを読み取るかをモデルが選ぶAIアプリケーションを、ここではエージェントと呼びます。</p>
-      <p>これらの用途に要る機能のうち、予算やレート制限のカウンタに使う共有辞書は3.0.0-alpha.4から、レスポンスを始めないモデルAPIを打ち切る、最初のバイトまでのタイムアウトは3.0.0-alpha.5から使えます。2.xに無い次の機能は、この後のプレリリースで足す予定です。</p>
-      <ul class="planned-parts">
-        <li>ストリーミングで返るモデルのレスポンスから、SSE(server-sent events)のイベントを1つずつ取り出して読むフィルタ。<a href={eventFilter}>ストリームから使用量を読むガイド</a></li>
-        <li>JSONのリクエストボディから、モデルなどの値を1つだけ、ボディ全体をRubyの値にせずに読む仕組み。<a href={bodyJson}>JSONボディの値を1つ読むガイド</a></li>
-        <li>これらの機能と、共有辞書、最初のバイトまでのタイムアウトで作る、リファレンス実装のエージェントプロキシ。<a href={guide}>プロキシの構成と、例で省いたこと</a></li>
-      </ul>
-      <p>どれも{release}にはまだありませんが、v3開発版の<code>next</code>ブランチには入っています。リファレンス実装のエージェントプロキシの<a href={example}>実行例</a>は、Docker Composeを使って手元で動かせます。部品と順序は<a href={plan}>v3の計画の6節にあるステップ7</a>に書いています。</p>
+      <p>これらの用途に要る機能のうち、共有辞書、最初のバイトまでのタイムアウト、SSEのイベントを読むフィルタ、JSONボディの値を1つ読む仕組みは、{release}で使えます。それぞれのガイドへは、上の「{release}でいま使えるもの」から進めます。これらで作ったリファレンス実装のエージェントプロキシの<a href={example}>実行例</a>は、Docker Composeを使って手元で動かせます。複数のホストで予算を共有するための、ノンブロッキングのソケットAPIとその上のRedisは、まだ設計を評価している段階です。部品と順序は<a href={plan}>v3の計画の6節にあるステップ7</a>に書いています。</p>
       <p>「設計中」は、最初の実行例と受け入れ条件まで文書にした項目です。「構想」は、方向性だけを文書にした項目です。どちらも、用途全体を動かすテストはまだありません。「開発版でテスト済み」は、用途の実行例をv3開発版のテストが動かしていることを示し、項目に書いた残りは設計中です。必要な機能と制約の詳細は、各項目の設計文書で確認できます。</p>
     </> : <>
       <p>The model routing example above runs locally today. The following designs apply nginx and Ruby to MCP authorization, model API fallback and access to websites.</p>
       <p>An agent is an AI application whose model chooses the next search or read.</p>
-      <p>Of the parts that the use cases below need, the shared dictionary, for budgets and rate-limit counters, has been available since 3.0.0-alpha.4, and the first-byte deadline, which gives up a model API that does not begin its response, since 3.0.0-alpha.5. Later pre-releases are planned to add the following parts, which 2.x does not have:</p>
-      <ul class="planned-parts">
-        <li>a filter that reads the server-sent events (SSE) of a streamed model response one event at a time: <a href={eventFilter}>the guide to reading the usage of a stream</a>;</li>
-        <li>reading one value of a JSON request body, such as the model, without turning the whole body into Ruby values: <a href={bodyJson}>the guide to reading one value of a JSON body</a>;</li>
-        <li>a reference agent proxy built on these parts, the shared dictionary and the first-byte deadline: <a href={guide}>how the proxy is built, and what its example leaves out</a>.</li>
-      </ul>
-      <p>None of them is in {release} yet; all three are on the v3 development branch <code>next</code>. The reference agent proxy runs locally with Docker Compose from <a href={example}>its example</a>. <a href={plan}>Step 7 in section 6 of the v3 plan</a> lists the parts and their order.</p>
+      <p>Of the parts that the use cases below need, the shared dictionary, the first-byte deadline, the filter that reads server-sent events and the reading of one value of a JSON body are in {release}; “What {release} gives you now” above links the guide of each. The reference agent proxy built on them runs locally with Docker Compose from <a href={example}>its example</a>. The non-blocking socket API and Redis on it, for budgets shared across hosts, are still a design to evaluate. <a href={plan}>Step 7 in section 6 of the v3 plan</a> lists the parts and their order.</p>
       <p>“Designing” means the first recipe and acceptance criteria are documented. “Direction” means only the direction is documented.</p>
       <p>No test runs a complete use case in either status. “Tested in v3 development” means that a test of the v3 development branch runs a recipe of the use; what the item leaves to design is not run yet. Each design document lists the required features and constraints.</p>
     </>}
