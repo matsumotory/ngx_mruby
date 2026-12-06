@@ -81,10 +81,15 @@ typedef struct ngx_http_mrb_json_index_s {
   // the first error in the body, or NULL; then nothing else is valid
   const char *error;
   off_t error_offset;
+  // the error is a limit of the method, not invalid JSON
+  unsigned error_limit : 1;
   // the offset of the top-level value
   off_t top;
   // the buffer for reads of the temporary file, kept for the next call
   u_char *chunk;
+  // the buffer for the token of a number that the method returns, kept for
+  // the next call
+  u_char *number;
   ngx_uint_t nmembers;
   unsigned object : 1;
   // every top-level member is in members, or counted in long_names
@@ -118,6 +123,8 @@ typedef struct {
   unsigned io_error : 1;
   // the error is a repeated name of the path
   unsigned repeated : 1;
+  // the error is a limit of the method on valid JSON (ngx_mrb_json_limit_at)
+  unsigned limit : 1;
 } ngx_mrb_json_reader_t;
 
 /*
@@ -357,6 +364,18 @@ static ngx_int_t ngx_mrb_json_fail_at(ngx_mrb_json_reader_t *rd, off_t off, cons
   return NGX_ERROR;
 }
 
+/*
+ * Valid JSON that the method cannot return or decode: a long number, a
+ * repeated name in a returned object, a lone surrogate escape.
+ */
+static ngx_int_t ngx_mrb_json_limit_at(ngx_mrb_json_reader_t *rd, off_t off, const char *message)
+{
+  if (rd->error == NULL && !rd->io_error) {
+    rd->limit = 1;
+  }
+  return ngx_mrb_json_fail_at(rd, off, message);
+}
+
 static ngx_int_t ngx_mrb_json_fail(ngx_mrb_json_reader_t *rd, const char *message)
 {
   return ngx_mrb_json_fail_at(rd, ngx_mrb_json_offset(rd), message);
@@ -458,15 +477,15 @@ static ngx_int_t ngx_mrb_json_escape(ngx_mrb_json_reader_t *rd, ngx_mrb_json_sin
       return NGX_OK;
     }
     if (cp >= 0xdc00 && cp <= 0xdfff) {
-      return ngx_mrb_json_fail_at(rd, off, "a lone surrogate in a string that body_json decodes");
+      return ngx_mrb_json_limit_at(rd, off, "a lone surrogate escape in a string");
     }
     if (cp >= 0xd800 && cp <= 0xdbff) {
       if (ngx_mrb_json_peek(rd) != '\\') {
-        return ngx_mrb_json_fail_at(rd, off, "a lone surrogate in a string that body_json decodes");
+        return ngx_mrb_json_limit_at(rd, off, "a lone surrogate escape in a string");
       }
       rd->p++;
       if (ngx_mrb_json_peek(rd) != 'u') {
-        return ngx_mrb_json_fail_at(rd, off, "a lone surrogate in a string that body_json decodes");
+        return ngx_mrb_json_limit_at(rd, off, "a lone surrogate escape in a string");
       }
       rd->p++;
       low = ngx_mrb_json_hex4(rd);
@@ -474,7 +493,7 @@ static ngx_int_t ngx_mrb_json_escape(ngx_mrb_json_reader_t *rd, ngx_mrb_json_sin
         return ngx_mrb_json_fail_at(rd, off, "an invalid \\u escape in a string");
       }
       if (low < 0xdc00 || low > 0xdfff) {
-        return ngx_mrb_json_fail_at(rd, off, "a lone surrogate in a string that body_json decodes");
+        return ngx_mrb_json_limit_at(rd, off, "a lone surrogate escape in a string");
       }
       cp = 0x10000 + ((cp - 0xd800) << 10) + (low - 0xdc00);
     }
@@ -610,7 +629,7 @@ static ngx_int_t ngx_mrb_json_number(ngx_mrb_json_reader_t *rd, u_char *buf, siz
   do {                                                                                                                 \
     if (buf != NULL) {                                                                                                 \
       if (n == NGX_MRB_JSON_NUMBER_MAX) {                                                                              \
-        return ngx_mrb_json_fail_at(rd, off, "a number of more than 1024 bytes that body_json returns");               \
+        return ngx_mrb_json_limit_at(rd, off, "a number of more than 1024 bytes");                                     \
       }                                                                                                                \
       buf[n] = (u_char)c;                                                                                              \
     }                                                                                                                  \
@@ -990,10 +1009,12 @@ static ngx_int_t ngx_mrb_json_build_string(mrb_state *mrb, ngx_mrb_json_reader_t
 
 static ngx_int_t ngx_mrb_json_build_number(mrb_state *mrb, ngx_mrb_json_reader_t *rd, mrb_value *out)
 {
+  u_char *number;
   ngx_flag_t integer;
   size_t len, i;
   mrb_int n = 0, d;
   ngx_flag_t negative;
+  mrb_value v;
   char *end;
   double f;
 
@@ -1003,14 +1024,15 @@ static ngx_int_t ngx_mrb_json_build_number(mrb_state *mrb, ngx_mrb_json_reader_t
       mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");
     }
   }
-  if (ngx_mrb_json_number(rd, rd->number, &len, &integer) != NGX_OK) {
+  number = rd->number;
+  if (ngx_mrb_json_number(rd, number, &len, &integer) != NGX_OK) {
     return NGX_ERROR;
   }
-  rd->number[len] = '\0';
+  number[len] = '\0';
   if (integer) {
-    negative = rd->number[0] == '-';
+    negative = number[0] == '-';
     for (i = negative; i < len; i++) {
-      d = rd->number[i] - '0';
+      d = number[i] - '0';
       // n * 10 - d stays at or above MRB_INT_MIN
       if (n < (MRB_INT_MIN + d) / 10) {
         break;
@@ -1023,16 +1045,20 @@ static ngx_int_t ngx_mrb_json_build_number(mrb_state *mrb, ngx_mrb_json_reader_t
     }
     /*
      * An Integer of mruby-bigint; RangeError in a build without it. The
-     * digits are checked above. With badcheck, mruby 4.1.0 rejects every
-     * string that overflows into a bigint: it looks for trailing garbage
-     * from the digit where the overflow happened, not from the end.
+     * digits are checked above, so badcheck is off: with it, mruby 4.1.0
+     * rejects every string that overflows into a bigint, as it looks for
+     * trailing garbage from the digit where the overflow happened. The
+     * digits go without the sign: for a negative string whose first 19
+     * digits make MRB_INT_MIN, mruby 4.1.0 stops there and drops the digits
+     * that follow ("-92233720368547758080" gives MRB_INT_MIN).
      */
-    *out = mrb_str_to_integer(mrb, mrb_str_new(mrb, (const char *)rd->number, len), 10, FALSE);
+    v = mrb_str_to_integer(mrb, mrb_str_new(mrb, (const char *)number + negative, len - negative), 10, FALSE);
+    *out = negative ? mrb_funcall(mrb, v, "-@", 0) : v;
     return NGX_OK;
   }
-  if (!mrb_read_float((const char *)rd->number, &end, &f)) {
+  if (!mrb_read_float((const char *)number, &end, &f)) {
     // the grammar above has been checked, so this is an overflow
-    f = rd->number[0] == '-' ? -HUGE_VAL : HUGE_VAL;
+    f = number[0] == '-' ? -HUGE_VAL : HUGE_VAL;
   }
   *out = mrb_float_value(mrb, f);
   return NGX_OK;
@@ -1077,7 +1103,7 @@ static ngx_int_t ngx_mrb_json_build_container(mrb_state *mrb, ngx_mrb_json_reade
       }
       rd->p++;
       if (mrb_hash_key_p(mrb, *out, key)) {
-        return ngx_mrb_json_fail_at(rd, name_off, "a repeated name in an object that body_json returns");
+        return ngx_mrb_json_limit_at(rd, name_off, "a repeated name in an object");
       }
     }
     if (ngx_mrb_json_build(mrb, rd, depth + 1, &v) != NGX_OK) {
@@ -1208,6 +1234,13 @@ static struct RClass *ngx_mrb_json_error_class(mrb_state *mrb)
   return mrb_class_get_under(mrb, mrb_class_get(mrb, "Nginx"), "JSONError");
 }
 
+static void ngx_mrb_json_raise_error(mrb_state *mrb, const char *error, off_t offset, ngx_flag_t limit)
+{
+  mrb_raisef(mrb, ngx_mrb_json_error_class(mrb), "%s: %s at byte %i",
+             limit ? "body_json cannot return the value" : "the request body is not valid JSON", error,
+             (mrb_int)offset);
+}
+
 static void ngx_mrb_json_raise_read(mrb_state *mrb, ngx_mrb_json_reader_t *rd)
 {
   if (rd->err != 0) {
@@ -1253,6 +1286,7 @@ static ngx_http_mrb_json_index_t *ngx_mrb_json_index_get(mrb_state *mrb, ngx_htt
     }
     index->error = rd.error;
     index->error_offset = rd.error_offset;
+    index->error_limit = rd.limit;
   }
   index->chunk = rd.chunk;
   ctx->json_index = index;
@@ -1305,13 +1339,14 @@ static mrb_value ngx_mrb_request_body_json(mrb_state *mrb, mrb_value self)
 
   index = ngx_mrb_json_index_get(mrb, r);
   if (index->error != NULL) {
-    mrb_raisef(mrb, ngx_mrb_json_error_class(mrb), "the request body is not valid JSON: %s at byte %i", index->error,
-               (mrb_int)index->error_offset);
+    ngx_mrb_json_raise_error(mrb, index->error, index->error_offset, index->error_limit);
   }
 
   ngx_mrb_json_reader_init(&rd, r, r->request_body->bufs, index->chunk);
+  rd.number = index->number;
   if (ngx_mrb_json_resolve(mrb, &rd, index, path, argc, &out, &repeated) != NGX_OK) {
     index->chunk = rd.chunk;
+    index->number = rd.number;
     if (rd.io_error) {
       ngx_mrb_json_raise_read(mrb, &rd);
     }
@@ -1323,10 +1358,10 @@ static mrb_value ngx_mrb_request_body_json(mrb_state *mrb, mrb_value self)
       mrb_raisef(mrb, ngx_mrb_json_error_class(mrb), "the name \"%l\" appears more than once in its object",
                  (const char *)path[repeated].name, path[repeated].len);
     }
-    mrb_raisef(mrb, ngx_mrb_json_error_class(mrb), "the request body is not valid JSON: %s at byte %i", rd.error,
-               (mrb_int)rd.error_offset);
+    ngx_mrb_json_raise_error(mrb, rd.error, rd.error_offset, rd.limit);
   }
   index->chunk = rd.chunk;
+  index->number = rd.number;
   return out;
 }
 

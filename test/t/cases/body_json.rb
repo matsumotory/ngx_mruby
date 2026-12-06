@@ -26,6 +26,11 @@ def json_invalid(message, offset)
   "Nginx::JSONError:the request body is not valid JSON: #{message} at byte #{offset}"
 end
 
+# Valid JSON that body_json cannot return or decode.
+def json_limit(message, offset)
+  "Nginx::JSONError:body_json cannot return the value: #{message} at byte #{offset}"
+end
+
 def json_repeated(name)
   "Nginx::JSONError:the name \"#{name}\" appears more than once in its object"
 end
@@ -45,17 +50,19 @@ t.assert('body_json', 'a path of names and indexes') do
 end
 
 TYPES_BODY = '{"s":"x","i":42,"neg":-7,"zero":-0,"big":123456789012345678901234567890,' \
-             '"min":-9223372036854775808,"over":9223372036854775808,"f":1.5,"e":1e3,"ne":-2.5E-1,' \
+             '"min":-9223372036854775808,"min_more":-92233720368547758080,"min_123":-9223372036854775808123,' \
+             '"under":-9223372036854775809,"over":9223372036854775808,"f":1.5,"e":1e3,"ne":-2.5E-1,' \
              '"t":true,"fa":false,"nu":null,"a":[1,"two",[3],{"k":null}],"o":{"x":{"y":[]}},"ea":[],"eo":{}}'
 
 t.assert('body_json', 'the value of each JSON type') do
   code, lines = body_json('/read', TYPES_BODY,
-                          %w[s i neg zero big min over f e ne t fa nu].map { |k| [k] } +
+                          %w[s i neg zero big min min_more min_123 under over f e ne t fa nu].map { |k| [k] } +
                           [['a'], ['o'], ['ea'], ['eo'], ['a', 3, 'k'], ['o', 'x', 'y']])
   t.assert_equal 200, code
   t.assert_equal [json_s('x'), 'Integer:42', 'Integer:-7', 'Integer:0', 'Integer:123456789012345678901234567890',
-                  'Integer:-9223372036854775808', 'Integer:9223372036854775808', 'Float:1.5', 'Float:1000.0',
-                  'Float:-0.25', 'TrueClass:true', 'FalseClass:false', 'NilClass:nil',
+                  'Integer:-9223372036854775808', 'Integer:-92233720368547758080',
+                  'Integer:-9223372036854775808123', 'Integer:-9223372036854775809', 'Integer:9223372036854775808',
+                  'Float:1.5', 'Float:1000.0', 'Float:-0.25', 'TrueClass:true', 'FalseClass:false', 'NilClass:nil',
                   'Array:[1, "two", [3], {"k" => nil}]', 'Hash:{"x" => {"y" => []}}', 'Array:[]', 'Hash:{}',
                   'NilClass:nil', 'Array:[]'], lines
 end
@@ -67,7 +74,11 @@ t.assert('body_json', 'escapes and UTF-8 in strings and names') do
   t.assert_equal 200, code
   t.assert_equal [json_s("\"\\/\b\f\n\r\t"), json_s('é日'), json_s('😀'), json_s("a\0b"), json_s('日本語 é'),
                   json_s('escaped name'), json_s("\x7f"),
-                  json_invalid('a lone surrogate in a string that body_json decodes', body.index('\\ud800'))], lines
+                  json_limit('a lone surrogate escape in a string', body.index('\\ud800'))], lines
+
+  # in a name of the top-level object, which the first call decodes for every path
+  _, lines = body_json('/read', '{"\\udc00":1,"model":"m"}', [['model'], ['model']])
+  t.assert_equal [json_limit('a lone surrogate escape in a string', 2)] * 2, lines
 end
 
 t.assert('body_json', 'a name that appears twice in an object of the path') do
@@ -82,8 +93,7 @@ t.assert('body_json', 'a name that appears twice in an object of the path') do
   # in a nested object of the path, and in an object that body_json returns
   _, lines = body_json('/read', '{"params":{"name":"a","name":"b"},"id":1}', [['params', 'name'], ['params'], ['id']])
   t.assert_equal [json_repeated('name'),
-                  'Nginx::JSONError:the request body is not valid JSON: a repeated name in an object that body_json ' \
-                  'returns at byte 22', 'Integer:1'], lines
+                  json_limit('a repeated name in an object', 22), 'Integer:1'], lines
 
   # a name that the path does not take may repeat
   _, lines = body_json('/read', '{"model":"a","x":1,"x":2}', [['model']])
@@ -144,7 +154,7 @@ end
 t.assert('body_json', 'numbers that body_json returns are at most 1024 bytes long') do
   long = '1' * 1025
   _, lines = body_json('/read', "{\"n\":#{long},\"m\":#{'1' * 1024},\"x\":\"y\"}", [['n'], ['m'], ['x']])
-  t.assert_equal [json_invalid('a number of more than 1024 bytes that body_json returns', 5),
+  t.assert_equal [json_limit('a number of more than 1024 bytes', 5),
                   "Integer:#{'1' * 1024}", json_s('y')], lines
   _, lines = body_json('/read', '{"f":1e400,"g":-1e400}', [['f'], ['g']])
   t.assert_equal ['Float:Infinity', 'Float:-Infinity'], lines
