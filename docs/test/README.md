@@ -3633,7 +3633,12 @@ quotes under "How was this tested". It runs:
    `check-home-interaction.mjs`, `check-cta-edges.mjs` (painted CTA rims at
    rest, hover, keyboard focus and active, including native button/submit
    probes, in both languages and themes), `check-code-layout.mjs` on the 3.x and
-   2.x pages, `check-focus.mjs`, `check-language-links.mjs`,
+   2.x pages (no horizontal scroll of code, a continued line of wrapped code
+   starts right of the text of its own line, and the same code block has
+   the same height on the English and the Japanese page; it prints the
+   wrapped lines that it counts apart: those whose first visual line is
+   only indentation, those at the cap of the indent and those inside a
+   JSON token), `check-focus.mjs`, `check-language-links.mjs`,
    `check-lighthouse.mjs`, `check-project-badges.mjs --browser`,
    `check-search-identifiers.mjs`, `check-v2.mjs` with the search in
    Chromium, `test-read-only-browser.mjs`, `screenshots.mjs`,

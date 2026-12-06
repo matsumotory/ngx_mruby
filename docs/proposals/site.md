@@ -659,10 +659,17 @@ each kept apart from what is planned:
     comparison) are not on the page; the pull request has them. Values compared side by
     side go into a table, and an enumeration into a list (Digital Agency design system, description list,
     updated 2026-09-09: https://design.digital.go.jp/dads/components/description-list/).
-    The month stays in the heading, not in a note, and the numbers are in
-    the monospace face (4.3, item 2; Q8). The table fits 402 px without
-    scrolling (4.9): its cells drop the minimum width of the documentation
-    tables, numbers do not break, and the labels of the first column wrap.
+    The month stays in the heading, not in a note, and the numbers of the
+    cells are in the monospace face (4.3, item 2; Q8), with the column
+    headers, the versions included, in the text face. The table fits
+    402 px without scrolling (4.9): its cells drop the minimum width of the
+    documentation tables, numbers do not break, and the labels of the
+    first column wrap. The last column, the change, starts `--space-4`
+    after the column before it (16 px at 402 px, 12 px before 2026-12-07),
+    so that two numbers side by side read as two; the other columns keep
+    `--space-3`, so that the page does not scroll sideways at 320 px, where
+    the English table crosses its 280 px text box by 15 px into the
+    gutter (known, not fixed).
     The rows come from `site/src/data/perf-v3.0.0-beta.1.txt`, the table
     of the comparison of 3.0.0-beta.1 with 2.7.19 copied from #935 (the
     newest 2.x release as the base, made as "Before a tag" in AGENTS.md
@@ -779,6 +786,249 @@ out of them: the paragraph of `PlannedUseCases.astro` names it with a link
 to its explanation. The visual references of "Site design acceptance" were not
 inspected again for this section: it adds no new kind of element to the
 home page, only the roles and the code layout that the page has.
+
+### Code, identifiers and lists that read the same on a phone (2026-12-07)
+
+The review of the screens of #934 found six places where a reader at 402 px
+cannot do what the page asks: read an identifier as one word, tell a
+continued line of code from a new line, read the numbers of the table of
+instructions per request as separate columns, see the same example the same
+length in both languages, find the guides in the order in which the
+documentation index presents them, and tell the ten links of the future use
+cases apart. The owner decided four of the changes on 2026-12-07: the right
+edge gives way to an identifier, column headers take the text face, code
+takes the same line height in Japanese, and wrapped code takes a hanging
+indent ("Decisions" of `docs/HANDOFF.md`). This section records the sources
+read, the principles adopted and not adopted, and the measurements; the
+earlier rules that it changes are rewritten where they stand (4.3, 4.4,
+4.6, 4.9, the section of 2026-11-25, "Reading the planned use cases" and
+5.4). Values were measured in WebKit at 402 by 664 px and in Chromium at
+1440 by 900 px (patterns of "Site design acceptance"), with the Japanese
+face set to Noto Sans JP as `check-styles.mjs --ja-face noto` does, and at
+320 px and at 200% code text where reflow was at stake.
+
+Sources read on 2026-12-07:
+
+- W3C, CSS Text Module Level 3, https://www.w3.org/TR/css-text-3/
+  (5.1 `word-break`, 5.3 `hyphens`, 5.4 `overflow-wrap`, 5.5 line breaking
+  details; `white-space: pre-wrap` and `break-spaces`)
+- W3C, Requirements for Japanese Text Layout (JLREQ),
+  https://www.w3.org/TR/jlreq/ (3.1.7 Characters Not Starting a Line,
+  3.1.8 Characters Not Ending a Line, 3.1.10 Unbreakable Character
+  Sequences, item 6, and 3.2.6, item 1: a Western word is not broken across
+  lines except where hyphenation is allowed)
+- Unicode Standard Annex #14, Revision 57,
+  https://www.unicode.org/reports/tr14/ (LB13, LB15d, LB28, HY)
+- W3C WAI, Understanding SC 1.4.10 Reflow,
+  https://www.w3.org/WAI/WCAG22/Understanding/reflow.html
+- W3C WAI, Understanding SC 1.4.8 Visual Presentation,
+  https://www.w3.org/WAI/WCAG22/Understanding/visual-presentation.html
+- W3C WAI, Understanding SC 2.4.4 Link Purpose (In Context) and SC 2.4.9
+  Link Purpose (Link Only),
+  https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context.html,
+  https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-link-only.html
+- W3C WAI, Understanding SC 3.2.3 Consistent Navigation,
+  https://www.w3.org/WAI/WCAG22/Understanding/consistent-navigation.html
+- WHATWG HTML Standard, the `hreflang` attribute,
+  https://html.spec.whatwg.org/multipage/links.html#attr-hyperlink-hreflang
+- Digital Agency design system, typography,
+  https://design.digital.go.jp/dads/foundations/typography/, and table,
+  https://design.digital.go.jp/dads/components/table/usage/
+- GOV.UK Frontend, table mixin,
+  https://raw.githubusercontent.com/alphagov/govuk-frontend/main/packages/govuk-frontend/src/govuk/components/table/_mixin.scss;
+  GOV.UK Design System, spacing,
+  https://design-system.service.gov.uk/styles/spacing/, and tag,
+  https://design-system.service.gov.uk/components/tag/
+- GOV.UK publishing guidance, Add links (the page gives no date),
+  https://guidance.publishing.service.gov.uk/writing-to-gov-uk-standards/writing-guidelines/add-links/
+- U.S. Web Design System, table, collection and side navigation,
+  https://designsystem.digital.gov/components/table/,
+  https://designsystem.digital.gov/components/collection/,
+  https://designsystem.digital.gov/components/side-navigation/
+- Nielsen Norman Group, "Alphabetical Sorting Must (Mostly) Die",
+  https://www.nngroup.com/articles/alphabetical-sorting-must-mostly-die/
+- Expressive Code, Word Wrap,
+  https://expressive-code.com/key-features/word-wrap/
+- PEP 8, indentation, https://peps.python.org/pep-0008/
+- Matthew Butterick, Practical Typography, Tables,
+  https://practicaltypography.com/tables.html
+- MDN, `container-type` and `font-variant-numeric`,
+  https://developer.mozilla.org/en-US/docs/Web/CSS/container-type,
+  https://developer.mozilla.org/en-US/docs/Web/CSS/font-variant-numeric
+
+Adopted:
+
+- **A Latin identifier inside Japanese text is a word.** It breaks only at
+  the browser's own break opportunities (UAX #14), and inside the word only
+  when it is wider than the line (`overflow-wrap: anywhere`, CSS Text 3
+  5.4). Western words are not divided at the end of a line except at
+  hyphenation points (JLREQ 3.1.10 item 6, 3.2.6 item 1). Japanese
+  characters still wrap one by one (`word-break: normal`, `line-break:
+  strict`), and no `keep-all` or `<wbr>` is added to prose. `word-break:
+  break-all`, which allows a break between any two letters (CSS Text 3
+  5.1), is removed from inline code; its selector also reached the code
+  blocks inside list items of the Japanese pages. The generator puts
+  `<wbr>` into long names only in headings and table cells, where a name is
+  often wider than its box; in prose those `<wbr>` added breaks that the
+  reader did not need. Breaks after a hyphen, a slash or a dot remain: CSS
+  keeps a break after U+002D under `hyphens: none` (5.3), and
+  `white-space: nowrap` would overflow at 320 px (WCAG 1.4.10).
+  On the Japanese pages at 402 px, the breaks between two letters or digits
+  inside inline code went from 4254 to 49, and those inside a name that
+  fits the line from 3859 to 2; at 1440 px from 1988 to 5. The breaks
+  after a hyphen, a slash or a dot inside inline code went from 1013 to
+  1353 at 402 px, since a long name now breaks there instead of between
+  letters.
+- **A continued line of code starts to the right of the text of its own
+  line.** Expressive Code's `preserveIndent` and `hangingIndent: 3` indent
+  the wrapped part from the line's own indentation, and copying keeps the
+  original line (Expressive Code, Word Wrap); a continued line is indented
+  further than the body of its block (PEP 8). The examples indent by 2
+  (Ruby, JSON) and 4 (nginx). Images of 1, 2 and 3 characters were
+  compared, and the continued lines that start where another line of the
+  same block starts its text were counted on every 3.x page at 402 px: 2
+  with 1, 560 with 2 and 4 with 3. Two puts a continued line where the
+  child lines of a Ruby block start; one moves it by 9 px only. The indent
+  stops at half of the code area (`50cqi` of the `pre`, an inline-size
+  container), because meaningful indentation should shrink when text is
+  enlarged (WCAG 1.4.10, Understanding). The sh and console blocks of the
+  site hold commands and scripts, not terminal output, so they keep the
+  indentation too. Whitespace in wrapped code takes space (`break-spaces`,
+  CSS Text 3): with `pre-wrap`, a run of spaces before an aligned comment
+  hung past the edge, and WebKit counted it as overflow at 200% on
+  `/reference/ruby/` and `/releases/migration/`. While the code area holds
+  36 characters, more than the deepest indent of the examples (27 spaces),
+  the indentation of a line is `white-space: pre`, so that a line does not
+  start with a visual line of spaces alone; below that (200% text on a
+  phone) the indentation wraps and never crosses the edge.
+- **Code blocks are set the same way in both languages.** Their content is
+  monospace Latin text: no line of code on the site has kana or kanji. They
+  take a line height of 1.5 in both languages (`--leading-code`), as the
+  Digital Agency design system sets all of its Mono styles at 150%.
+  Japanese body text keeps 1.8. The value also stays at the 1.5 that WCAG
+  1.4.8 (AAA, paragraphs) asks of text. Code blocks set `line-break:
+  normal` in both languages: WebKit applies one set of break rules for
+  `auto` and another for an explicit value, and the Japanese pages
+  inherited the `strict` of their body text, so the same example wrapped
+  differently on the two pages. At 402 px on the 3.x pages, `normal` gives
+  9750 visual lines and 568 breaks inside a word, the inherited values 9795
+  and 688. The title row of a code block may hold Japanese, so it keeps the
+  navigation line height; the frame of a block with a title is therefore
+  about 3 px taller on a Japanese page, and `check-code-layout.mjs`
+  compares the `pre`.
+- **Column headers of tables are in the text face, and the monospace face
+  is for the numbers of the cells.** A numeric column header is
+  right-aligned like its column, and tabular figures apply to numeric cells
+  only (GOV.UK Frontend, table mixin; the U.S. Web Design System's table
+  asks no monospace face for numbers that are not added up). Header digits
+  still align through `font-variant-numeric: tabular-nums` (MDN). A version
+  number in a data cell stays monospace (4.3, item 2).
+- **Numbers in adjacent columns are visibly apart.** Larger cell margins
+  are the most effective way to make a dense table legible (Butterick).
+  The home table keeps 402 px without scrolling (4.9) and adds `--space-4`
+  before its last column only, which keeps the page free of sideways
+  scrolling at 320 px. At 402 px the numbers of the head release and of
+  the change stand 16 px apart (12 px before), short of GOV.UK's 20 px.
+- **The guides follow the order of the documentation index, in both
+  languages.** Navigation is grouped by reader task ("Site design
+  acceptance"). An alphabetical order helps only readers who already know
+  the exact name (Nielsen Norman Group). The index presents the guides as
+  tasks, install first and the unverified design and the planned uses
+  last. `SIDEBAR_ORDER` holds the order, and `check-v2.mjs` compares it
+  with the links of the built index. Ordering the same way in both
+  languages keeps the previous and next links and the position after a
+  language switch the same (WCAG 3.2.3). At 1440 by 900 px in English, the
+  guides below the fold are now edge-control and the use cases of 2.x,
+  instead of tcp and upstream-headers; readers miss what is below a long
+  list (U.S. Web Design System, side navigation).
+- **The open menu shows the current page.** On a phone the sidebar is a
+  menu that is closed when the page opens; the sidebar's script scrolls the
+  current row into view when the menu opens, not only on load.
+- **Every link says where it leads, and a Japanese page says when the
+  destination is in English.** The purpose of a link must be clear from its
+  text or its programmatic context, and a preceding heading is not part of
+  that context (WCAG 2.4.4; technique H80 is advisory). Links to different
+  destinations get different text, links to the same destination
+  consistent text (WCAG 2.4.4 and 2.4.9). Link text is not reused for
+  different pages, and a link to a page in another language says so
+  (GOV.UK, Add links). `hreflang="en"` is added, but it is advisory (HTML
+  Standard), so the visible text carries the language.
+
+Not adopted:
+
+- **Inline code as `inline-block`.** An atomic inline creates break
+  opportunities on both sides (CSS Text 3 5.5), which put a Japanese comma
+  at the start of a line.
+- **`white-space: nowrap` or U+2011 for identifiers.** nowrap overflows at
+  320 px and 200% (WCAG 1.4.10). U+2011 changes the copied text.
+- **Line numbers for code blocks.** They add a dependency and take three or
+  four of about 38 characters per line at 402 px.
+- **Japanese code at 1.7.** It made the same example about 12% longer on
+  the Japanese page, and English code at 1.7 would be looser than English
+  body text.
+- **The indentation of code as `white-space: pre` at every width, or as an
+  `inline-block` capped at half of the code area.** The first scrolled 6
+  blocks sideways at 200% text; the second left as many lines whose first
+  visual line holds only indentation (79 at 402 px).
+- **`--space-5` in every column of the home table.** It widened the
+  English table to 327 px and scrolled the page sideways at 320 and 340 px.
+- **Stacked or scrolling tables** (U.S. Web Design System; Digital
+  Agency). 4.9 and the decision of 2026-11-25 keep this table at 402 px
+  without scrolling.
+- **Ordering the guides by their titles.** Sorted with
+  `Intl.Collator('ja')`, the Japanese titles fall into Latin, kana and
+  kanji runs, not into kana order. English titles begin with verbs.
+- **Distinguishing the links only with `aria-label`.** Sighted readers
+  would still see ten identical links.
+- **Removing the status label of a use case or the status word from its
+  first Japanese sentence.** The label is the status (GOV.UK, tag; the
+  decision of 2026-11-25). In Japanese, the word marks what does not exist
+  yet, as "could" and "would" do in English, and the build's check of the
+  ledger depends on it. The repetition is kept on purpose.
+- **The last line of a link or a paragraph as a criterion.** The rule on
+  one or two characters on the last line applies to h1 to h4 only
+  (decision of 2026-11-27).
+
+Known, not fixed here:
+
+- A break after a hyphen, slash or dot inside an identifier
+  (`3.0.0-|alpha.4`).
+- Lines whose first visual line holds only their indentation: 8 at 402 px
+  and 692 at 200% code text on the 3.x pages (83 and 684 before), where the
+  code area holds fewer than 36 characters.
+- At 320 px, the home table crosses the 280 px text box by 15 px into the
+  gutter (11 px before the change), without a page scroll.
+- A numeric column header written as code in the Markdown (`b3df70f` in
+  the performance table of `/releases/v2.7.1/`) stays monospace, as code
+  (4.3, item 2).
+
+Checks:
+
+- `check-css.mjs`: no `word-break: break-all` in the built CSS.
+- `check-japanese.mjs`: no `<wbr>` between Latin characters outside
+  headings, table cells, code and diagrams.
+- `test-sync-docs.mjs`: `<wbr>` in names of headings and table cells only.
+- `check-japanese-lines.mjs`: the exception of the right edge (4.9), the
+  count of blocks that take it, and the count of lines that start with
+  closing punctuation (JLREQ 3.1.7), printed, not failed.
+- `check-code-layout.mjs`: every continued line of a wrapped code line
+  starts at least half a character right of the first non-space character
+  of its logical line, measured from the rendered positions, with lines
+  whose first visual line is only indentation, lines at the indentation
+  cap and breaks inside JSON tokens counted separately; and the same code
+  block, as wide on both pages, has the same height on the English and the
+  Japanese page.
+- `check-styles.mjs`: no `th` starts with the monospace face, and `td.num`
+  does; the line height of code blocks is 1.5 times their font size; at
+  402 px, the text of two cells of numbers side by side in a table row is
+  at least 16 px apart.
+- `check-v2.mjs`: the guides of the sidebar follow the order of the first
+  links to them in the index, and the English and Japanese orders match;
+  at 402 by 664 px in WebKit, the row of the current page is in view once
+  the menu opens.
+- `check-home.mjs`: no two links in `main` share a text with different
+  destinations; on `/ja/`, a link to an English Markdown file on GitHub
+  says 英語 and has `hreflang="en"`.
 
 ### 4.1 The three sites and their sources
 
@@ -1006,14 +1256,19 @@ owner chose them on the specimens of step 2 on 2026-10-19 (4.12, item 4).
    12.8 px, so that no text is below the floor of 4.4. The site sets a
    monospace face (4.12, item 2) for code, `kbd`, the wordmark
    `ngx_mruby`, directive, method and file names, commands, and the numbers
-   of tables and measurements: versions, ports, sizes, durations, and the
-   perf lane's instructions per request with their date (Q8). Prose,
-   headings and navigation stay proportional, because they are read rather
-   than copied (chosen here). Numbers inside prose keep the text face with
-   tabular figures, as on the three sites. Check: the computed
-   `font-family` of `code`, `pre`, `kbd`, the wordmark and the numeric cells
-   of tables starts with the monospace face, and that of body text,
-   headings and navigation does not.
+   of the data cells of tables and of measurements: versions, ports, sizes,
+   durations, and the perf lane's instructions per request with their date
+   (Q8). Prose, headings, column headers of tables, version numbers in a
+   column header included, and navigation stay proportional, because they
+   are read rather than copied (chosen here; the owner narrowed the item to
+   data cells on 2026-12-07, so that a header row takes one face: GOV.UK
+   Frontend sets tabular figures on numeric cells only, and right-aligns a
+   numeric header without another face). Numbers inside prose and in column
+   headers keep the text face with tabular figures, as on the three sites.
+   Check: the computed `font-family` of `code`, `pre`, `kbd`, the wordmark
+   and the numeric data cells of tables (`td.num`) starts with the
+   monospace face, and that of body text, headings, column headers (`th`)
+   and navigation does not.
 3. **The accent comes from the ngx_mruby logo.** The three sites use one
    gold accent. The site uses the teal `#40a798` of
    [misc/logo.png](../../misc/logo.png), hue 182 in OKLCH, with the same
@@ -1095,7 +1350,7 @@ windows, a fixed bar of actions at the bottom of narrow screens.
 | Section heading (h2) | 1.625rem, 26 px | 1.375rem, 22 px | 700 | 1.3 / 1.4 |
 | Subsection heading (h3) | 1.375rem, 22 px | 1.125rem, 18 px | 600 | 1.35 / 1.4 |
 | Body text | 1rem, 16 px | the same | 400 | 1.6 / 1.8 |
-| Navigation, tables, code blocks | 0.9375rem, 15 px | the same | 400; 600 for the current item | 1.5 / 1.7 |
+| Navigation, tables, code blocks | 0.9375rem, 15 px | the same | 400; 600 for the current item | 1.5 / 1.7; code blocks 1.5 / 1.5 (`--leading-code`) |
 | Captions, footer, notes | 0.875rem, 14 px | the same | 400 | 1.5 / 1.7 |
 
 - **Where the values come from.** Inherited (4.2): the body, navigation and
@@ -1146,7 +1401,12 @@ windows, a fixed bar of actions at the bottom of narrow screens.
 - **Line height.** JLREQ 2.4.2 puts the gap between Japanese lines between
   half and a full character, nearer a full one past 35 characters, and finds
   no gain beyond that: 1.8 for Japanese body text (inherited), 1.6 for
-  English.
+  English. Code blocks take 1.5 in both languages (`--leading-code`, the
+  owner's decision of 2026-12-07): their lines are monospace Latin text, no
+  line of code on the site has kana or kanji, and the Digital Agency design
+  system sets its Mono styles at 150%; the inherited 1.7 made the same
+  example about 12% longer on the Japanese page. The title row of a code
+  block keeps the navigation line height, since it may hold Japanese.
 - The page keeps working with the text spacing of WCAG 1.4.12 and at 200%
   text (1.4.4). Text is left-aligned, never justified (1.4.8).
 - **Wrapping.** Japanese text wraps by character (`word-break: normal`,
@@ -1160,7 +1420,14 @@ windows, a fixed bar of actions at the bottom of narrow screens.
   block up to 800 px and inline from 801 px, and the build stops when they
   do not join to the `title`. h3, captions, other labels and
   table cells wrap by character (chosen here, to keep the owner's
-  exception as narrow as the owner stated it).
+  exception as narrow as the owner stated it). A Latin name inside
+  Japanese text (a path, a method, a commit) is a word: it breaks only at
+  the browser's break opportunities, and inside the word only when it is
+  wider than the line (`overflow-wrap: anywhere`); Western words are not
+  divided at the end of a line except at hyphenation points (JLREQ 3.1.10
+  item 6, 3.2.6 item 1). No `word-break: break-all`, and `<wbr>` inside
+  names only in headings and table cells (2026-12-07, "Code, identifiers
+  and lists that read the same on a phone").
   - **Section headings (h2).** The Japanese Markdown source puts `<wbr>` at
     the phrase boundaries, and `h2` of Japanese pages has
     `word-break: keep-all` and `overflow-wrap: anywhere`, as the three
@@ -1210,7 +1477,10 @@ windows, a fixed bar of actions at the bottom of narrow screens.
   normal wrapping, with no framework override.
 - Prose links are underlined (WCAG 1.4.1).
 - Checks: computed font sizes equal the scale of each language; no text
-  below 14 px; the built CSS has no `text-wrap: pretty` or `balance`;
+  below 14 px; code blocks at 1.5 times their size in both languages; the
+  built CSS has no `text-wrap: pretty` or `balance` and no `word-break:
+  break-all`; no `<wbr>` between Latin characters in prose (outside
+  headings, table cells, code and diagrams);
   `keep-all` and `auto-phrase` appear only on the `h2` selector of Japanese
   pages and on the labels of diagrams; the line count of the home page
   heading at 1440 and 402 px in both languages; every Japanese h1 takes
@@ -1362,8 +1632,11 @@ Palette B:
   gate; theme-specific frame and marker customization, plus `styleOverrides`
   with `var()` references to site tokens for the border, scrollbars, text
   markers and title row; and
-  `defaultProps: { frame: 'code' }`, so that no block becomes a terminal
-  window and a title such as `nginx.conf` stays one flat row of text.
+  `defaultProps: { frame: 'code', wrap: true, preserveIndent: true,
+  hangingIndent: 3 }`, so that no block becomes a terminal window, a title
+  such as `nginx.conf` stays one flat row of text, long lines wrap on
+  display only (copying keeps the source), and a continued line starts
+  three characters right of the text of its own line (4.9).
   Expressive Code's stylesheet (`/_astro/ec.<hash>.css`) and the `style`
   attributes of highlighted spans hold hex values from those themes; they
   are exempt from the hex check, and the checks below cover them.
@@ -1436,7 +1709,11 @@ acceptance; the interaction check covers that separately.
   and writers keep that in mind; the check measures the iPhone pattern of
   "Site design acceptance" (402 px in WebKit). Code must be readable
   without horizontal scrolling. Code blocks soft-wrap, including long paths and
-  tokens; copying keeps the original source. This supersedes the earlier
+  tokens; copying keeps the original source. A continued line starts three
+  characters right of the text of its own line (the owner's decision of
+  2026-12-07; the examples indent by 2 and 4, so 3 overlaps neither), the
+  indent stops at half of the code area, and `check-code-layout.mjs`
+  measures the start of every continued line. This supersedes the earlier
   cut-off-code treatment. Tables and inline-code cells must also be readable
   without forced sideways scrolling: wrap identifiers and restructure status
   ledgers into sections. A genuinely wide comparison needs a readable narrow
@@ -1447,7 +1724,17 @@ acceptance; the interaction check covers that separately.
   every Japanese text block (`lang="ja"`) of two or more lines ends less
   than 2 em of the block's font size from the block's right edge; failing
   blocks are listed by selector. The rule comes from the owner's practice
-  for Japanese text, which can wrap between any two characters. English wraps
+  for Japanese text, which can wrap between any two characters. A Latin name
+  inside Japanese text is a word (4.4), and the owner decided on 2026-12-07
+  that the right edge gives way to it: a block passes when each line other
+  than the last that ends 2 em or more from the edge is followed by a line
+  that starts with a Latin name, after an opening bracket or a quote if
+  any (an opening bracket does not end a line, JLREQ 3.1.8). The gap is the
+  width of the name. Gaps that kana, kanji, `keep-all`, `<wbr>` or nowrap
+  leave still fail. `check-japanese-lines.mjs` prints the number of blocks
+  that take this way (23 at 402 px with Noto on 2026-12-07) and the number
+  of lines that start with closing punctuation after a long name (JLREQ
+  3.1.7; 13), without failing on them. English wraps
   only between words, so a line can end a long identifier's width from the
   edge; for English blocks the check is only that no `text-wrap: pretty`
   or `balance` applies. WebKit is measured because it is the engine of
@@ -1970,7 +2257,7 @@ implementation may choose others and says so in its pull request.
 | Page route and layout | Starlight injects the route of every page and renders it with its `Page.astro`, into which the overrides plug | `src/pages/[...slug].astro` renders every entry of the collection through `src/layouts/DocPage.astro`: skip link, the header of 4.10, the frame of `PageFrame.astro` (its own element name and id, no `sl-` names), the content, the table of contents and the footer. The page title is an `h1` with the id `_top`, which the skip link and the first entry of the table of contents link, and which `home-v3.css`, `check-styles.mjs`, `check-japanese-lines.mjs` and `screenshots.mjs` select. The home pages use the same layout without the sidebar and the table of contents, as `template: splash` does today. |
 | Content collection | `docsLoader()` and `docsSchema()`, with the field `headline` added | `glob()` of `astro/loaders` over `src/content/docs/`, and a schema of the fields that the generator of 5.2 and the home pages write today (in the 55 entries at 6bb35b241: `title` 55, `slug` 53, `lastUpdated` 53, `head` 49, the searchable `identifiers` metadata of "Complete API names in search", `sidebar` 25, `description` 2, `template` 2, `prev` 2, `next` 2, `headline` 1), and `banner`, which `Banner.astro` reads for the 3.x banner of 3.4. The schema is strict, so a field outside it stops the build. MDX for the home pages through `@astrojs/mdx` directly. The generator keeps its output and its front matter. |
 | en/ja routing and the fallback | Starlight's locales `root` (English, unprefixed) and `ja`; under `/ja/`, a page without a Japanese source shows the English entry with `<html lang="ja">`, the English text in an element with `lang="en"`, and `FallbackContentNotice.astro` | Astro's `i18n` configuration (`en` default and unprefixed, `ja`) for the locale of each page and its URLs. The fallback pages are made by `getStaticPaths` of the page route, as Starlight makes them: for each English entry with no Japanese one, a `/ja/` path with the English entry, `<html lang="ja">`, the English text under `lang="en"`, the notice component and the Japanese UI. Not `i18n.fallback`: in Astro 7.3.8, its default `i18n.routing.fallbackType: "redirect"` writes redirect pages, and `"rewrite"` renders the English page as it is, without the notice or the Japanese UI (Astro's configuration reference in `astro/dist/types/public/config.d.ts`, read on 2026-11-01). The generated reference (Q2) and the 2.x pages under `/v2/ja/` keep their notices. |
-| Sidebar | `sidebar` of `astro.config.mjs`: two links and six groups (one link and five groups for `/v2/`), each group `autogenerate`d from a folder, ordered by `sidebar.order`, labels translated in the configuration | `src/sidebar.mjs` holds the same groups and labels for each version, and builds the entries of each group from the collection by folder and `sidebar.order`, which the generator takes from `SIDEBAR_ORDER`; entries with the same order or none follow by id, compared as Starlight compares them (`sortDirEntries` in `utils/navigation.js`), except the release notes, which follow the other pages of their group from the newest version to the oldest, compared as numbers (`compareSlugs` in `site/src/own/sidebar.mjs`), in the 3.x and the 2.x build. `Sidebar.astro` renders each group as `<details open>`, with the current page marked `aria-current="page"`. Starlight's `SidebarPersister`, which keeps the sidebar's state in `sessionStorage` across pages, becomes a script that scrolls the current entry into view; this is one of the allowed differences of the acceptance below. |
+| Sidebar | `sidebar` of `astro.config.mjs`: two links and six groups (one link and five groups for `/v2/`), each group `autogenerate`d from a folder, ordered by `sidebar.order`, labels translated in the configuration | `src/sidebar.mjs` holds the same groups and labels for each version, and builds the entries of each group from the collection by folder and `sidebar.order`, which the generator takes from `SIDEBAR_ORDER` (the guides in the order of the first links to them in the documentation index, `docs/README.md`, which links every guide, in both languages; `check-v2.mjs` compares the two orders, 2026-12-07); entries with the same order or none follow by id, compared as Starlight compares them (`sortDirEntries` in `utils/navigation.js`), except the release notes, which follow the other pages of their group from the newest version to the oldest, compared as numbers (`compareSlugs` in `site/src/own/sidebar.mjs`), in the 3.x and the 2.x build. `Sidebar.astro` renders each group as `<details open>`, with the current page marked `aria-current="page"`. Starlight's `SidebarPersister`, which keeps the sidebar's state in `sessionStorage` across pages, becomes a script that scrolls the current entry into view, when the page loads and, on a narrow screen, when the menu opens; this is one of the allowed differences of the acceptance below. |
 | Table of contents | Starlight's `starlight-toc` from the h2 and h3 of the page (its defaults, levels 2 to 3), after a first entry "Overview" (「概要」) that links `#_top`, with the current section marked by a script, and `mobile-starlight-toc` above the content on narrow screens | `TableOfContents.astro` from the `headings` that `render()` returns, levels 2 and 3, after the same first entry "Overview" (「概要」) linking `#_top`, under the same heading as today ("On this page", 「目次」), linking the heading ids; a script that marks the current section, and the narrow-screen variant as a `<details>` that opens without JavaScript. |
 | Search | Starlight's `Search.astro`: a button with the `magnifier` icon and a `<dialog>` whose `<div id="starlight__search">` holds Pagefind's UI, which loads `@pagefind/default-ui` 1.5.2 with `showSubResults: true`, `showImages: false` and its translations, and imports its `css/ui.css` into the layer `starlight.core`; the index is written in Starlight's `astro:build:done` hook by Pagefind's Node API over `dist/` | `Search.astro` of the site: the same button, dialog, mount element (its own id) and keyboard shortcut, and `@pagefind/default-ui` with the same options, its stylesheet, the Japanese strings, and `baseUrl` and `bundlePath` from `import.meta.env.BASE_URL`, so that `/v2/` keeps `/v2/pagefind/`. `pagefind` and `@pagefind/default-ui` 1.5.2 become direct dependencies. The index is written by the same Node API calls (`createIndex`, `addDirectory` over `dist/`, `writeFiles` into `dist/pagefind/`) in a script that `npm run build` runs right after `astro build` and before `mark-num-cells.mjs`; `build-v2.mjs` runs `npm run build` in its copy, so it needs no change of its own. Pagefind's own segmentation of Japanese follows `<html lang="ja">`, which stays; the `data-pagefind-body`, `data-pagefind-ignore` and `data-pagefind-meta` attributes stay where they are. |
 | Code highlighting | Expressive Code through Starlight (`defineEcConfig` from `@astrojs/starlight/expressive-code`, `useStarlightUiThemeColors: true`), with what Starlight's preprocessor adds: the Japanese texts of the copy button, the locale of each block from the page's path, `defaultLocale: 'en'`, the class `not-content` on every block, `cascadeLayer: 'starlight.components'`, and default `styleOverrides` (`borderWidth: '1px'`, and in `textMarkers` `lineDiffIndicatorMarginLeft: '0.25rem'`, `defaultChroma: '45'`, `backgroundOpacity: '60%'`); `<Code>` from `@astrojs/starlight/components` in `Sample.astro`, `HomeV3.astro` and `AgentFlow.astro` | Expressive Code standalone: `astro-expressive-code` 0.44.2, a direct dependency already, with `ec.config.mjs` importing from it, the themes of `lib/code-themes.mjs`, and the frame colors that `useStarlightUiThemeColors` took from `--sl-color-*` given in `styleOverrides` from the tokens. `ec.config.mjs` also carries what the preprocessor added: `pluginFramesTexts.addLocale('ja', { copyButtonTooltip: 'クリップボードにコピー', copyButtonCopied: 'コピーしました！' })`, a `getBlockLocale` that returns `ja` for files under `src/content/docs/ja/` (the fallback pages keep the English texts of their English entry, as today), `defaultLocale: 'en'`, a plugin that adds `not-content` to every block, a `cascadeLayer` below the site's rules, and the four style values above. `expressiveCode()` comes before `mdx()` in `integrations`. `<Code>` from `astro-expressive-code/components`. Not Astro's built-in Shiki: it has no frames, titles, copy button or display-only wrap that keeps the copied source unwrapped, which the pages and `check-code-layout.mjs` rely on (Site design acceptance). |
@@ -2601,6 +2888,16 @@ The owner's sites (2026-10-15):
   HTML links under `/_astro/`. The two other sites answered with a sign-in
   page and with 401 that day.
 
+Read on 2026-12-07 for "Code, identifiers and lists that read the same on
+a phone" in section 4: the sources listed there (CSS Text 3, JLREQ 3.1.7,
+3.1.8, 3.1.10 and 3.2.6, UAX #14, WCAG 2.2 Understanding 1.4.8, 1.4.10,
+2.4.4, 2.4.9 and 3.2.3, the HTML Standard on `hreflang`, the Digital Agency
+design system's typography and table, the GOV.UK Frontend table mixin,
+spacing, tag and Add links, the U.S. Web Design System's table, collection
+and side navigation, Nielsen Norman Group on alphabetical sorting,
+Expressive Code's Word Wrap, PEP 8, Practical Typography's Tables, MDN on
+`container-type` and `font-variant-numeric`).
+
 This repository: the files linked above, `gh-pages` at 59c923a
 (`index.html`, `googleba3435e4002729b6.html`, `git ls-tree -r -l`), the
 `ngx_command_t` tables of `src/` at ec227408d, `README.md` and
@@ -2770,6 +3067,26 @@ uses one column in the same DOM order. A narrow heading-only column does
 not extend beside a long explanation. Each explanation has one paragraph
 for the proposed use and one for its responsibility or constraint. The
 linked design owns the full list of required features.
+
+The link of each use case leads to its row of the use-case ledger and
+reads as that row: the name that the English and the Japanese guide
+(`docs/guides/edge-control.md`, `docs/ja/guides/edge-control.md`) give to
+the same row, so that links to one place read the same and the ten links
+read differently (WCAG 2.4.4, 2.4.9; GOV.UK, Add links). On `/ja/`, a link
+from the home page to an English Markdown file on GitHub says that the
+destination is in English (英語で書いた…) and has `hreflang="en"`, which is
+advisory only (HTML Standard); the section introduction introduces the
+ledger. This applies to those links of the home page; the links to release
+and pull request pages, and the links of the Japanese guides to English
+files, are not changed by it. The U.S. Web Design System's collection asks
+for no generic "read more" link; its advice to keep a collection at six
+items or fewer and to mark it up as a list is not taken here, since the
+ten items are the rows of the ledger and their markup stays as it is. The
+status label stays, and so does the status word at the end of the first
+Japanese sentence of an item (設計です, 構想です): in Japanese it marks what
+does not exist yet, as "could" and "would" do in English, and the check of
+`PlannedUseCases.astro` compares it with the ledger. The repetition
+answers the review of #934 on purpose.
 
 The section introduction uses consecutive paragraphs in one column for its
 scope and the meaning of its statuses. Both `designing` and `direction` remain
