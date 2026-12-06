@@ -55,6 +55,7 @@ typedef ngx_mrb_exec_kind_t ngx_http_mruby_handler_kind_t;
 #define NGX_HTTP_MRUBY_HANDLER_LOG NGX_MRB_EXEC_HTTP_LOG
 #define NGX_HTTP_MRUBY_HANDLER_HEADER_FILTER NGX_MRB_EXEC_HTTP_HEADER_FILTER
 #define NGX_HTTP_MRUBY_HANDLER_BODY_FILTER NGX_MRB_EXEC_HTTP_BODY_FILTER
+#define NGX_HTTP_MRUBY_HANDLER_EVENT_FILTER NGX_MRB_EXEC_HTTP_EVENT_FILTER
 
 /*
  * The HTTP request of the execution context, or a RuntimeError when the
@@ -88,6 +89,9 @@ struct ngx_http_mrb_store_s;
 
 // the index of a JSON request body, Nginx::Request#body_json (src/http/ngx_http_mruby_json.c)
 struct ngx_http_mrb_json_index_s;
+
+// the state of the event filter of a response (src/http/ngx_http_mruby_event.c)
+struct ngx_http_mruby_event_state_s;
 
 typedef struct ngx_http_mruby_ctx_t {
   ngx_mrb_rputs_chain_list_t *rputs_chain;
@@ -128,6 +132,10 @@ typedef struct ngx_http_mruby_ctx_t {
   // body; a module context that an internal redirect cleared has none, and
   // the next call reads the body again
   struct ngx_http_mrb_json_index_s *json_index;
+  // the state of the event filter of this request's response, once its
+  // header filter found a stream; a module context that replaced this one
+  // has none, and the filter finds the state again in the request pool
+  struct ngx_http_mruby_event_state_s *event;
 } ngx_http_mruby_ctx_t;
 
 /*

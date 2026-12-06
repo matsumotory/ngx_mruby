@@ -29,6 +29,8 @@ const char *ngx_mrb_exec_kind_name(ngx_mrb_exec_kind_t kind)
     return "a header filter";
   case NGX_MRB_EXEC_HTTP_BODY_FILTER:
     return "a body filter";
+  case NGX_MRB_EXEC_HTTP_EVENT_FILTER:
+    return "an event filter";
   case NGX_MRB_EXEC_INIT:
     return "the init code";
   case NGX_MRB_EXEC_WORKER:
@@ -106,6 +108,9 @@ static const char *ngx_mrb_exec_place_name(ngx_uint_t allowed)
   }
   if (allowed == NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_BODY_FILTER)) {
     return "an output body filter";
+  }
+  if (allowed == NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_EVENT_FILTER)) {
+    return "an output event filter";
   }
   return NULL;
 }

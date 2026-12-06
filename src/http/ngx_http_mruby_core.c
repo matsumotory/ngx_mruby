@@ -684,7 +684,10 @@ static mrb_value ngx_mrb_redirect(mrb_state *mrb, mrb_value self)
   ngx_str_t ns;
   ngx_table_elt_t *location;
 
-  ngx_mrb_exec_t *exec = ngx_mrb_exec_require(mrb, NGX_MRB_EXEC_HTTP_REQUEST, "Nginx.");
+  // an event filter runs after nginx has sent the response header, where a
+  // redirect has no effect
+  ngx_mrb_exec_t *exec = ngx_mrb_exec_require(
+      mrb, NGX_MRB_EXEC_HTTP_REQUEST & ~NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_EVENT_FILTER), "Nginx.");
   ngx_http_request_t *r = exec->on;
   // one or two arguments, one variable for each; a third raises ArgumentError
   argc = mrb_get_args(mrb, "o|o", &uri, &code);
