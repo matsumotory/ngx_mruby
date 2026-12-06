@@ -8,6 +8,11 @@ pluginFramesTexts.addLocale('ja', { copyButtonTooltip: 'クリップボードに
 import { codeThemes } from './scripts/lib/code-themes.mjs';
 import { applySiteUiThemeColors, createBlockLocale } from './scripts/lib/expressive-code-compat.mjs';
 
+// The hanging indent in characters of the code face, chosen on images of 1,
+// 2 and 3 and on how often a continued line starts where another line of
+// the same block starts its text (the examples indent by 2 and 4).
+const HANGING = 3;
+
 export default defineEcConfig({
   themes: codeThemes(),
   // Keep the colors of the themes as written; scripts/contrast.py is
@@ -23,7 +28,12 @@ export default defineEcConfig({
   // No terminal window (4.3 item 1): every block is a code frame,
   // and a title such as nginx.conf is one flat row of text.
   // Wrapping is display-only: copy retains the exact unwrapped source.
-  defaultProps: { frame: 'code', wrap: true, preserveIndent: false },
+  // A wrapped line continues HANGING characters right of where its own
+  // text starts (preserveIndent plus hangingIndent), so that it does not
+  // read as a new line; site.css caps the indent at half of the code area.
+  // The sh and console blocks of the site are commands and scripts, not
+  // terminal output, so they keep the indent too.
+  defaultProps: { frame: 'code', wrap: true, preserveIndent: true, hangingIndent: HANGING },
   // Light is the base theme; dark applies under the OS setting
   // without JavaScript, and with data-theme="dark" only once the
   // theme script ran (4.7, tokens.css).

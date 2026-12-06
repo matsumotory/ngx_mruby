@@ -2,7 +2,9 @@
  * The rules that apply the tokens of tokens.css to the site pages
  * (docs/proposals/site.md, 4.3 to 4.8). No color, length or duration here
  * is written as a literal: each is a token, except 0, 1 px and 2 px lines,
- * and the 9 px ring of 4.2. The component defaults sit in cascade layers,
+ * the 9 px ring of 4.2, and the hanging indent of wrapped code, which counts
+ * characters (0ch when Expressive Code gives none) and stops at half of the
+ * code area (50cqi). The component defaults sit in cascade layers,
  * and these rules are not layered, so they win over those defaults.
  */
 
@@ -994,6 +996,25 @@ dialog {
 .expressive-code .ec-line .code {
   padding-inline-start: var(--space-4);
 }
+/* A wrapped line continues at the indent that Expressive Code writes in
+   --ecIndent: the line's own indentation plus the hanging indent of
+   ec.config.mjs, in characters. The indent takes at most half of the code
+   area, so that a deep indent at 200% text still leaves room for the code
+   (WCAG 1.4.10, Understanding). */
+.expressive-code pre.wrap {
+  container-type: inline-size;
+}
+.expressive-code pre.wrap .ec-line .code {
+  padding-inline-start: calc(min(var(--ecIndent, 0ch), 50cqi) + var(--space-4));
+  text-indent: calc(min(var(--ecIndent, 0ch), 50cqi) * -1);
+}
+/* Code blocks wrap by the same rules on English and Japanese pages: WebKit
+   applies one set of break rules for line-break auto and another for an
+   explicit value, and the Japanese pages inherit the strict of their body
+   text, so the same example wrapped differently in the two languages. */
+.expressive-code pre {
+  line-break: normal;
+}
 /* A long URL, path or credential example must remain readable at any width.
    Expressive Code owns soft wrapping and preserves raw clipboard bytes. */
 /* Code headers are frame furniture, not prose captions with a 34rem measure. */
@@ -1003,16 +1024,28 @@ dialog {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.expressive-code pre.wrap .ec-line .code {
+/* break-spaces: a run of spaces at the end of a visual line, such as the
+   spaces before an aligned comment, wraps instead of hanging past the
+   right edge, where WebKit counts it as overflow (at 200% on a phone,
+   /reference/ruby/ and /releases/migration/ scrolled sideways). */
+.expressive-code pre.wrap .ec-line .code,
+.expressive-code pre.wrap .ec-line .code span.indent {
+  white-space: break-spaces;
   overflow-wrap: anywhere;
   min-width: 0;
 }
 .expressive-code pre.wrap > code {
   min-width: 0;
 }
-.expressive-code pre.wrap .ec-line .code span.indent {
-  white-space: break-spaces;
-  overflow-wrap: anywhere;
+/* The indentation of a line stays on the line of its text, so that a line
+   does not start with a visual line of spaces alone, while the code area
+   holds 36 characters, more than the deepest indent of the examples (27
+   spaces) and the room of the copy button. Below that, at 200% text on a
+   phone, the indentation wraps, so that it never crosses the edge. */
+@container (min-width: 36ch) {
+  .expressive-code pre.wrap .ec-line .code span.indent {
+    white-space: pre;
+  }
 }
 .expressive-code pre.wrap :is(mark, ins, del) {
   display: inline;
