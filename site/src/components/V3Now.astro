@@ -59,13 +59,13 @@ const items = [
     link: ['応答しない上流を打ち切るガイド', 'Guide: give up an upstream that does not respond'],
   },
   {
-    title: ['Rubyの値をアクセスログに書く', 'Write what Ruby decided into the access log'],
+    title: ['アクセスログに値を書く', 'Write what Ruby decided into the access log'],
     text: [
       '2.xでは、mrubyのlogハンドラがaccess_logの後に動くため、ハンドラが代入したnginxの変数を、その行に出せませんでした。3.0では先に動くので、テナントや転送先のモデルなど、それまでのハンドラが`Nginx::Request#store`に入れた値を、`mruby_variable`で宣言した変数に代入して、同じ行に書けます。',
       'On 2.x, mruby log handlers ran after access_log, so the nginx variables they assigned could not reach its line. On 3.0 they run first, and can put a value that earlier handlers left in `Nginx::Request#store`, such as the tenant or the model that the request was routed to, into the same line through a variable declared with `mruby_variable`.',
     ],
     href: prefix + '/guides/access-log/',
-    link: ['Rubyの値をアクセスログに書くガイド', 'Guide: write what Ruby decided into the access log'],
+    link: ['アクセスログに値を書くガイド', 'Guide: write what Ruby decided into the access log'],
   },
   {
     title: ['contentハンドラでサブリクエストを使う', 'Answer from a subrequest in a content handler'],
