@@ -78,18 +78,19 @@ filter's counts without Ruby. [`event_filter.rb`](../../test/t/cases/event_filte
 checks it against Messages and Responses streams of a mock; the directive
 reference has a location that logs the output tokens.
 
-### Planned: shared usage accounting
+### Implemented on next: the reference proxy
 
-Charging the counters of a key in the shared dictionary when a response
-ends or is cut belongs to plan step 7e. The diagrams below show its
-intended position, not APIs that can already be copied into an
-application.
-
-### Planned: provider transport policy
-
-Provider-specific Host/SNI, fallback policy and reference-proxy transport
-boundaries belong to step 7e. See the request and endpoint diagrams below
-and the [v3 plan](../proposals/v3-plan.md#agent-proxy-the-v30-use-case).
+[`examples/agent-proxy`](../../examples/agent-proxy/README.md) puts these
+parts together in one configuration for Claude Code and Codex, in front of
+two mock providers: the token and money budgets of each key in a shared
+dictionary, charged by the log handler from the usage of the stream, the
+Host and credential of each provider, a fallback provider on 529, `GET
+/v1/models` for each key, and 400 for a request to upgrade to WebSocket.
+Its README runs every step and states the output, and
+[`agent_reference.rb`](../../test/t/cases/agent_reference.rb) runs the
+same files with two workers, with one provider on https. It does not charge
+a response without a stream; [the README](../../examples/agent-proxy/README.md#what-the-example-leaves-out)
+lists what it leaves out.
 
 The stable 2.7 documentation describes current behavior. Planned v3 APIs
 must not be copied into a 2.7 configuration. A future API example is not
@@ -136,6 +137,132 @@ requests of each recipe to `/v1/messages` and prints one value per line;
 the files above are the values that the case compares for the Messages
 API. The case compares the same recipes for `/v1/responses`, and that a
 stream of 50 deltas of each API arrives byte for byte.
+
+## Connect Claude Code
+
+Claude Code sends the Messages API to the URL in `ANTHROPIC_BASE_URL`.
+`ANTHROPIC_AUTH_TOKEN` goes in `Authorization` as a bearer token, and
+`ANTHROPIC_API_KEY` in `x-api-key`; the reference proxy reads either. With
+`CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY=1`, Claude Code also asks the
+proxy for `GET /v1/models?limit=1000` when it starts and adds the models
+whose id contains `claude` or `anthropic` to `/model`. For the reference
+proxy on this machine, in the `env` block of `settings.json`:
+
+```json
+{
+  "env": {
+    "ANTHROPIC_BASE_URL": "http://localhost:8080",
+    "ANTHROPIC_AUTH_TOKEN": "local-key-team",
+    "CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY": "1"
+  }
+}
+```
+
+`/status` in Claude Code shows the base URL that it uses. What Claude Code
+expects of a proxy, from its documentation of 2026-12-06:
+
+- Inference posts to `/v1/messages?beta=true`. The location
+  `= /v1/messages` matches the path, and `proxy_pass` with a variable sends
+  the query on.
+- `anthropic-version` and `anthropic-beta` reach the provider unchanged; the
+  proxy replaces only the two credential headers.
+- The discovery request has a timeout of 3 seconds, and a redirect fails
+  it, so `/v1/models` is answered by the proxy itself.
+- `retry-after` is read as seconds; above 60, Claude Code shows the error
+  at once instead of retrying. The 429 of a used-up budget has 3600.
+- Errors of the provider go to Claude Code unchanged, which the proxy does
+  (`proxy_intercept_errors` takes only 529).
+- `/v1/messages/count_tokens` is optional: without it, Claude Code estimates
+  the context usage from characters. The reference proxy answers it with
+  404.
+- Claude Code sends `HEAD /api/hello` to warm the connection, and a proxy
+  may reject it; the reference proxy answers 404.
+
+Sources: [Connect Claude Code to an LLM gateway](https://code.claude.com/docs/en/llm-gateway-connect)
+and [Claude Code gateway compatibility guide](https://code.claude.com/docs/en/llm-gateway-protocol).
+
+## Connect Codex
+
+Codex sends the Responses API to a provider of `config.toml`. A provider
+of your own has `base_url`, to which Codex adds `/responses`, and `env_key`,
+the environment variable whose value Codex sends as a bearer token in
+`Authorization`. `wire_api` has one value, `responses`. Codex uses the
+WebSocket transport of the Responses API only with `supports_websockets =
+true`, which is off by default; the reference proxy relays HTTP only.
+
+```toml
+model = "mock-gpt"
+model_provider = "ngx_mruby"
+
+[model_providers.ngx_mruby]
+name = "ngx_mruby reference proxy"
+base_url = "http://localhost:8080/v1"
+env_key = "NGX_MRUBY_PROXY_KEY"
+wire_api = "responses"
+```
+
+With `NGX_MRUBY_PROXY_KEY=local-key-team` in the environment, Codex sends
+its requests through the proxy. `stream_idle_timeout_ms`, 300000 by default,
+is how long Codex waits for the next event of a stream; `proxy_read_timeout`
+of the proxy is above it. Codex reads its list of models from
+`{base_url}/models` in a format of its own, not in that of the Models API
+which the reference proxy answers for Claude Code. This repository has not
+run Codex or Claude Code against the reference proxy: the settings above
+come from their documentation and, for Codex, its source.
+
+Sources: [Advanced configuration](https://learn.chatgpt.com/docs/config-file/config-advanced)
+and [Configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)
+of Codex, read on 2026-12-06, and its source at
+[`4a7cc49`](https://github.com/openai/codex/tree/4a7cc49a2350e06aed1fcda8125a043bc18ed36b):
+`ModelProviderInfo` in `codex-rs/model-provider-info/src/lib.rs` (the default
+base URL `https://api.openai.com/v1`, `env_key`, `supports_websockets`),
+`codex-rs/codex-api/src/endpoint/responses.rs` and `models.rs` (the paths
+`/responses` and `models`), and `codex-rs/model-provider/src/auth.rs` with
+`bearer_auth_provider.rs` (the key of `env_key` as `Authorization: Bearer`).
+
+## Trace requests with OpenTelemetry
+
+nginx's [`ngx_otel_module`](https://nginx.org/en/docs/ngx_otel_module.html)
+exports a span for each request over OTLP/gRPC and passes the W3C trace
+context to the provider. It is not part of ngx_mruby or of the image of the
+examples: it is a dynamic module ([nginx-otel](https://github.com/nginx/nginx-otel))
+built with CMake against the `objs` directory of the nginx source that the
+nginx loading it was built from (`--with-compat`), on the same operating
+system. Its build uses gRPC, for which its README installs `libc-ares-dev`
+and `libre2-dev` besides CMake. nginx.org also packages it as
+`nginx-module-otel` for its own nginx packages, which do not contain
+ngx_mruby.
+
+With the module built, these lines trace the requests of the reference
+proxy. The span attributes read the variables that `AgentProxy.admit` and
+`AgentProxy.route` assign in the access phase:
+
+```nginx
+load_module modules/ngx_otel_module.so;
+
+http {
+    otel_exporter {
+        endpoint localhost:4317;
+    }
+    otel_service_name agent-proxy;
+
+    server {
+        otel_trace on;
+        otel_trace_context propagate;
+        otel_span_attr agent.client $agent_client;
+        otel_span_attr gen_ai.request.model $agent_model;
+        otel_span_attr agent.provider $agent_provider;
+        # the rest of the server of examples/agent-proxy/nginx.conf
+    }
+}
+```
+
+`$otel_trace_id` gives the id of the trace to `log_format`, so that a line of
+the access log leads to its trace. The token counts are assigned by the log
+handler; whether a span attribute sees them depends on the order in which
+nginx runs the module's handler and ngx_mruby's at the end of the request,
+which this repository has not tested. This repository does not build the
+module, and no test runs this configuration.
 
 ## The request in v3.0
 
