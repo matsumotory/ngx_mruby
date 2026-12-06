@@ -144,12 +144,19 @@ const { sublist = Astro.locals.siteRoute.sidebar, nested } = Astro.props;
   // The row of the current page in the list of the sidebar (ul.top-level).
   // The pane also holds the rows of the menu (SiteMenu.astro), hidden on a
   // wide screen, one of which marks the current section with the same
-  // attribute. In a closed menu the boxes are empty, so nothing scrolls.
-  const sidebar = document.querySelector('.sidebar-pane');
+  // attribute. In a closed menu the boxes are empty, so nothing scrolls when
+  // the page loads; on a narrow screen the pane scrolls when the menu opens
+  // (the toggle event of the popover, PageFrame.astro).
+  const sidebar = document.querySelector<HTMLElement>('.sidebar-pane');
   const current = sidebar?.querySelector('.top-level [aria-current="page"]');
-  if (sidebar && current) {
+  const reveal = () => {
+    if (!sidebar || !current) return;
     const pane = sidebar.getBoundingClientRect().top;
     const row = current.getBoundingClientRect();
-    if (row.bottom - pane > sidebar.clientHeight) sidebar.scrollTop = row.top - pane - sidebar.clientHeight / 2;
-  }
+    if (row.bottom - pane > sidebar.clientHeight) sidebar.scrollTop += row.top - pane - sidebar.clientHeight / 2;
+  };
+  reveal();
+  sidebar?.addEventListener('toggle', (e) => {
+    if ((e as ToggleEvent).newState === 'open') reveal();
+  });
 </script>
