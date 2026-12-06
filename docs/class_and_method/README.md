@@ -24,6 +24,7 @@ __Notice__: `ngx_mruby_mrblib` is a required mrbgem and a part of The HTTP modul
 - [Nginx::Headers_in Class](#nginxheaders_in-class)
 - [Nginx::Headers_out Class](#nginxheaders_out-class)
 - [Nginx::Filter Class](#nginxfilter-class)
+- [Nginx::Filter::Event Class](#nginxfilterevent-class)
 - [Nginx::Upstream Class](#nginxupstream-class)
 - [Nginx::SharedDict Class](#nginxshareddict-class)
 - [Nginx::Async Class](#nginxasync-class)
@@ -49,18 +50,19 @@ in the release notes of 3.0.0 lists what raised before.
 
 The handlers of a request are `mruby_set` and `mruby_set_code` (an mruby_set
 handler); the post_read, server rewrite, rewrite, access and content handlers
-(the phase handlers); the log handlers; and the output header and body filters.
+(the phase handlers); the log handlers; and the output header, body and event filters.
 
 | Methods | Where they work | Elsewhere in a request |
 |---|---|---|
 | Reading the request: the getters of `Nginx::Request` (`uri`, `args`, `method`, `get_body`, `body_json` and the others), `Nginx::Headers_in#[]` and `#all`, `Nginx::Headers_out#[]` and `#all`, the reads of `Nginx::Var`, `Nginx::Connection`, the getters of `Nginx::Server` | every handler and filter of a request | none |
-| Changing the request: `Nginx::Request#uri=`, `#args=`, `#method=`, `#request_line=`, `Nginx::Headers_in#[]=` and `#delete` | an mruby_set handler and the phase handlers | log handlers, header filters and body filters raise |
+| Changing the request: `Nginx::Request#uri=`, `#args=`, `#method=`, `#request_line=`, `Nginx::Headers_in#[]=` and `#delete` | an mruby_set handler and the phase handlers | log handlers and output filters raise |
 | Assigning variables: `Nginx::Var#NAME=`, `Nginx::Var#set` | every handler and filter of a request | none |
 | The head of the response: `Nginx::Headers_out#[]=` and `#delete`, `Nginx.status_code=`, `Nginx.return` and `Nginx.send_header` with a status (a value from 0 up), `Nginx::Request#content_type=` | every handler and filter of a request but a log handler, while nginx has not sent the response header | log handlers raise, and so do the other handlers once nginx has sent the response header (`... is not available after the response header is sent`) |
-| Output: `Nginx.rputs`, `Nginx.echo` | the phase handlers and body filters | mruby_set handlers, log handlers and header filters raise |
+| Output: `Nginx.rputs`, `Nginx.echo` | the phase handlers and body filters | mruby_set handlers, log handlers, header filters and event filters raise |
 | The body of a body filter: `Nginx::Filter#body`, `#body=`, `#output` | body filters | every other handler raises (`... can only be used in an output body filter`) |
-| `Nginx.redirect` | with a URL, every handler and filter of a request; with a local URI, the phase handlers (see [Nginx.redirect](#nginxredirecturl_or_internal_location-http_statusnginxhttp_moved_temporarily)) | a local URI raises in mruby_set handlers, log handlers, header filters and body filters, and in Ruby code of a phase handler that runs outside its fiber |
-| `Nginx::Async.sleep`, `Nginx::Async::HTTP.sub_request` | see [Nginx::Async Class](#nginxasync-class) | log handlers, header filters and body filters raise; `sub_request` also in an mruby_set handler |
+| The event of an event filter: `Nginx::Filter::Event#name`, `#data`, `#json` | event filters | every other handler raises (`... can only be used in an output event filter`) |
+| `Nginx.redirect` | with a URL, every handler and filter of a request but an event filter; with a local URI, the phase handlers (see [Nginx.redirect](#nginxredirecturl_or_internal_location-http_statusnginxhttp_moved_temporarily)) | event filters raise; a local URI raises in mruby_set handlers, log handlers, header filters and body filters, and in Ruby code of a phase handler that runs outside its fiber |
+| `Nginx::Async.sleep`, `Nginx::Async::HTTP.sub_request` | see [Nginx::Async Class](#nginxasync-class) | log handlers and output filters raise; `sub_request` also in an mruby_set handler |
 | `Nginx.return` and `Nginx.send_header` with a return code below 0 (`Nginx::DECLINED`), `Nginx::Request#unparsed_uri=`, `#protocol=`, `Nginx::Upstream`, `Nginx::Async::HTTP.last_response`, `Nginx::Request#sub_request?`, `Nginx::Request#store` | every handler and filter of a request | none |
 | `Nginx::SharedDict` | every handler and filter of a request, `mruby_init_worker*`, `mruby_exit_worker*` and `mruby_ssl_handshake_handler*`; while nginx reads the configuration (`mruby_init*`, `mruby_server_context_handler_code`), every method but `[]` raises `RuntimeError` | none |
 | `Nginx.log`, `Nginx.errlogger`, the constants, `Nginx.module_name` and the other methods that need no request | everywhere | none |
@@ -1848,6 +1850,44 @@ well (see [docs/releases/v3.0.0.md](../releases/v3.0.0.md) and
 ### Nginx::Filter#output
 
 Alias for `Nginx::Filter#body=`.
+
+# Nginx::Filter::Event Class
+
+Since 3.0.0. The code of [mruby_output_event_filter](../directives/README.md#mruby_output_event_filter-and-mruby_output_event_filter_code) runs once for each listed event of a `text/event-stream` response, and `Nginx::Filter::Event.new` reads that event. Anywhere else its methods raise a `RuntimeError` (`Nginx::Filter::Event#name can only be used in an output event filter`).
+
+```nginx
+location /v1/responses {
+    proxy_pass https://api.openai.com;
+    proxy_buffering off;
+    mruby_output_event_filter_code '
+      e = Nginx::Filter::Event.new
+      usage = e.json("response", "usage")
+      Nginx::Var.new.llm_usage = "#{e.name} #{usage["input_tokens"]} #{usage["output_tokens"]}" if usage
+    ' events=response.completed,response.incomplete max_size=4m;
+}
+```
+
+## Instance Methods
+
+### Nginx::Filter::Event#name -> string
+
+Returns the name of the event: the value of its `event` field, or `message` when it has none.
+
+### Nginx::Filter::Event#data -> string
+
+Returns the data of the event: the values of its `data` fields joined with LF, as bytes (a String that is not checked as UTF-8).
+
+### Nginx::Filter::Event#json(*path) -> object
+
+Returns one value of the data of the event read as JSON, as [Nginx::Request#body_json](#nginxrequestbody_jsonpath---object) does for the request body: the same forms of the path, values and limits, and `nil` when the data has no value at the path. It raises `Nginx::JSONError` for data that is not one JSON text, with `the event data is not valid JSON` at the start of the message (for example `the event data is not valid JSON: unexpected end of the event data at byte 3`), and for a name of the path that appears more than once in its object; a value that the method cannot return gives a message that begins with `json cannot return the value`.
+
+The first call for an event checks the whole data; a later call for the same event reuses that check.
+
+```ruby
+e = Nginx::Filter::Event.new
+e.json("usage", "output_tokens")  # message_delta of the Messages API
+e.json("message", "usage")        # message_start, a Hash
+```
 
 # Nginx::Upstream Class
 

@@ -78,7 +78,7 @@ EXACT_KEYS = %i[gc_live gc_root gc_root_fibers gc_arena_idx timers stream_timers
 # when SOAK_SCENARIOS names it.
 DEFAULT_SCENARIOS = %w[hello headers var filter sleep sub_request file disconnect shared_dict
                        agent_stream agent_client_abort agent_upstream_reset agent_responses_stream agent_first_byte
-                       agent_json_read_file
+                       agent_json_read_file agent_event_filter agent_event_oversize
                        stream_sleep].freeze
 
 class SoakError < StandardError; end

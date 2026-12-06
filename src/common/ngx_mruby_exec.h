@@ -30,7 +30,7 @@
 
 /*
  * What runs. The kinds from NGX_MRB_EXEC_HTTP_SET to
- * NGX_MRB_EXEC_HTTP_BODY_FILTER are the handlers of an HTTP request, in the
+ * NGX_MRB_EXEC_HTTP_EVENT_FILTER are the handlers of an HTTP request, in the
  * order of ngx_http_mruby_handler_kind_t (src/http/ngx_http_mruby_core.h),
  * which names them.
  */
@@ -45,6 +45,9 @@ typedef enum {
   NGX_MRB_EXEC_HTTP_LOG,
   NGX_MRB_EXEC_HTTP_HEADER_FILTER,
   NGX_MRB_EXEC_HTTP_BODY_FILTER,
+  // mruby_output_event_filter and its inline form, once for each listed
+  // event of a stream (src/http/ngx_http_mruby_event.c)
+  NGX_MRB_EXEC_HTTP_EVENT_FILTER,
   // mruby_init and mruby_stream_init
   NGX_MRB_EXEC_INIT,
   // mruby_init_worker, mruby_exit_worker and their stream forms
@@ -90,7 +93,7 @@ typedef struct {
    NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_SERVER_REWRITE) | NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_REWRITE) |                  \
    NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_ACCESS) | NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_CONTENT) |                          \
    NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_LOG) | NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_HEADER_FILTER) |                       \
-   NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_BODY_FILTER))
+   NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_BODY_FILTER) | NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_EVENT_FILTER))
 
 // the phase handlers that run before the response, which nginx calls from
 // the checkers of their phases

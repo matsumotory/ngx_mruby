@@ -208,7 +208,29 @@ SCENARIOS = [
                body: agent_stream(AGENT_STREAM_2K, 50), response_headers: AGENT_SSE),
   Scenario.new(name: 'agent_first_byte', conf: 'nginx.first_byte.conf', mock: %w[--silent],
                method: 'POST', path: '/given_up', headers: AGENT_JSON, request_body: AGENT_BODY_2K,
-               body: 'first byte ' * 140, held: true, allowed_log: UPSTREAM_GIVEN_UP_LOG)
+               body: 'first byte ' * 140, held: true, allowed_log: UPSTREAM_GIVEN_UP_LOG),
+
+  # SSE event filter scenarios (test/soak/nginx.event.conf), on the stream
+  # of proxy_stream_plain_* and responses_stream_plain_*. event_plain_*: no
+  # filter in the location, in a configuration that has the directive.
+  # event_scan_*: the filter frames the stream and runs no Ruby.
+  # event_filter_*: Ruby for message_start and message_delta, two calls per
+  # request at any length. responses_event_filter_50 and agent_event_filter:
+  # Ruby for response.created and response.completed. agent_event_oversize:
+  # response.completed is larger than max_size and goes on without Ruby.
+  *[50, 1000].flat_map do |n|
+    %w[plain scan filter].map do |kind|
+      Scenario.new(name: "event_#{kind}_#{n}", conf: 'nginx.event.conf', mock: ['--events', n.to_s],
+                   method: 'POST', path: kind == 'filter' ? '/v1/events' : "/v1/#{kind}", headers: AGENT_JSON,
+                   request_body: AGENT_STREAM_2K, body: agent_stream(AGENT_STREAM_2K, n), response_headers: AGENT_SSE)
+    end
+  end,
+  *[%w[responses_event_filter_50 /v1/responses/events], %w[agent_event_filter /v1/responses/events],
+    %w[agent_event_oversize /v1/responses/oversize]].map do |name, path|
+    Scenario.new(name: name, conf: 'nginx.event.conf', mock: %w[--events 50],
+                 method: 'POST', path: path, headers: AGENT_JSON, request_body: AGENT_RESPONSES_STREAM_2K,
+                 body: agent_stream(AGENT_RESPONSES_STREAM_2K, 50, api: :responses), response_headers: AGENT_SSE)
+  end
 ].each do |s|
   s.mode ||= :keepalive
   s.method ||= 'GET'

@@ -69,7 +69,8 @@ file. Read it before you change `src/`, `mrbgems/` or the build.
   local file on the request path unless the PR gives the reason. These
   places block today:
   - a handler script without `cache` or `mruby_cache on` is read from disk
-    on every request (`fopen`), and when a script gives `Nginx::SSL` the
+    on every request (`fopen`), and, in an event filter, for every listed
+    event; when a script gives `Nginx::SSL` the
     paths of a certificate and a key, they are read during the handshake
     (`BIO_new_file`, `SSL_use_PrivateKey_file`);
   - an operator's script blocks its worker when it uses mruby-sleep,
@@ -806,7 +807,7 @@ sh test/check_added_files.sh origin/<base> HEAD   # the files job: no added file
   run starts the build matrix, and every
   cell except the sanitizer cell in the nightly run ("valgrind in CI" in `docs/test/README.md` has the options,
   what counts as an error and the suppressions).
-- `test.sh` listens on these ports by default (18080-18199, 18202-18207, 18210-18212, 18220, 12345-12359, 12363-12366,
+- `test.sh` listens on these ports by default (18080-18199, 18202-18213, 18220, 12345-12359, 12363-12366,
   12368-12369, 12372-12398; 18116, 12357 and 12385-12388 belong to the second nginx that
   `test/t/cases/_second_instance.rb` starts, 18180, 18181, 18185, 12379 and
   12393 to the nginx with several workers that `test/t/cases/_workers.rb` starts,
@@ -816,7 +817,8 @@ sh test/check_added_files.sh origin/<base> HEAD   # the files job: no added file
   to the mock upstream of `test/t/cases/_upstream_earlyresp.rb`, 18158 to the nginx that
   `test/t/cases/config_hooks.rb` starts, 12398 to the `nginx -t` of
   `test/t/cases/stream_duplicate_hooks.rb`, 12372 and 12373 to the mock LLM
-  upstream that `test/t/cases/_agent_proxy_client.rb` starts, 12399 to a test
+  upstream that `test/t/cases/_agent_proxy_client.rb` starts, 18213 to the
+  raw SSE upstream that `test/t/cases/_event_filter_client.rb` starts, 12399 to a test
   in `test/t/ngx_mruby.rb`; 18173 is also a UDP port, for the HTTP/3 of
   `test/t/cases/http2_http3.rb`). `TEST_SH_PORT_OFFSET=N` moves every port of the
   suite by N (from -2345 to 47236): two checkouts can run `test.sh` at the

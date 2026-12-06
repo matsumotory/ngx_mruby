@@ -265,12 +265,23 @@ ngx_mrb_fiber_outcome_t ngx_mrb_start_fiber(ngx_http_request_t *r, mrb_state *mr
   }
   ctx->async_handler_result = result;
 
-  f = ngx_pcalloc(r->pool, sizeof(ngx_http_mrb_fiber_t));
-  if (f == NULL) {
-    // the handler ends as after an exception, with 500
-    ngx_log_error(NGX_LOG_ERR, r->connection->log, 0, "%s ERROR %s:%d: failed to allocate the fiber", MODULE_NAME,
-                  __func__, __LINE__);
-    return NGX_MRB_FIBER_RAISED;
+  f = ctx->event_fiber;
+  if (kind == NGX_HTTP_MRUBY_HANDLER_EVENT_FILTER && f != NULL &&
+      (f->base.state == NGX_MRB_FIBER_DONE || f->base.state == NGX_MRB_FIBER_FAILED)) {
+    // the record of the last run of the event filter, which ended with it
+    // (Nginx::Async raises in an event filter, so no run waits)
+    ngx_memzero(f, sizeof(ngx_http_mrb_fiber_t));
+  } else {
+    f = ngx_pcalloc(r->pool, sizeof(ngx_http_mrb_fiber_t));
+    if (f == NULL) {
+      // the handler ends as after an exception, with 500
+      ngx_log_error(NGX_LOG_ERR, r->connection->log, 0, "%s ERROR %s:%d: failed to allocate the fiber", MODULE_NAME,
+                    __func__, __LINE__);
+      return NGX_MRB_FIBER_RAISED;
+    }
+    if (kind == NGX_HTTP_MRUBY_HANDLER_EVENT_FILTER) {
+      ctx->event_fiber = f;
+    }
   }
   ngx_mrb_fiber_init(&f->base, mrb, NGX_MRB_FIBER_HTTP);
   f->kind = kind;

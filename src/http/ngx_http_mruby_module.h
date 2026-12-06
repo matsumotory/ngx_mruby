@@ -67,7 +67,11 @@ extern ngx_module_t ngx_http_mruby_module;
  *   (ngx_http_mruby_<name>_handler and ngx_http_mruby_<name>_inline_handler),
  *   which the directive sets for its location. A location without a filter
  *   directive of the kind takes the handler with the code from the level
- *   above it (ngx_http_mruby_merge_loc_conf).
+ *   above it (ngx_http_mruby_merge_loc_conf). The event filter
+ *   (EVENT_FILTER) has no handler of its own: its directive takes parameters
+ *   after the code (ngx_http_mruby_event_filter_directive) and sets
+ *   event_filter of the location, which a location without the directive
+ *   takes from the level above it in the same way.
  *
  * mruby_set and mruby_set_code (a list of codes per location), the SSL
  * handshake handler (one field per form in the server configuration) and
@@ -99,6 +103,8 @@ extern ngx_module_t ngx_http_mruby_module;
   FILTER(HEADER_FILTER, header_filter, "mruby_output_header_filter", "mruby_output_header_filter_code",                \
          NGX_HTTP_MRUBY_LOC_CONTEXTS)                                                                                  \
   FILTER(BODY_FILTER, body_filter, "mruby_output_body_filter", "mruby_output_body_filter_code",                        \
+         NGX_HTTP_MRUBY_LOC_CONTEXTS)                                                                                  \
+  FILTER(EVENT_FILTER, event_filter, "mruby_output_event_filter", "mruby_output_event_filter_code",                    \
          NGX_HTTP_MRUBY_LOC_CONTEXTS)
 
 #define NGX_HTTP_MRUBY_TABLE_SKIP(...)
@@ -191,6 +197,9 @@ typedef struct ngx_http_mruby_loc_conf_t {
   // location, or, without one, of the level above it; NULL without a filter
   ngx_http_output_header_filter_pt header_filter_handler;
   ngx_http_output_body_filter_pt body_filter_handler;
+  // the settings of mruby_output_event_filter{,_code} of the location, or,
+  // without one, of the level above it; NULL without an event filter
+  struct ngx_http_mruby_event_conf_s *event_filter;
 } ngx_http_mruby_loc_conf_t;
 
 extern ngx_http_output_header_filter_pt ngx_http_next_header_filter;

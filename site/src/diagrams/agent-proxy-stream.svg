@@ -9,10 +9,10 @@
   <circle class="d-now" cx="12" cy="180" r="6" />
   <path class="d-line" d="M288 208 V232" />
   <rect class="d-box" x="32" y="232" width="512" height="56" />
-  <circle class="d-later" cx="12" cy="260" r="6" />
+  <circle class="d-now" cx="12" cy="260" r="6" />
   <path class="d-line" d="M288 288 V312" />
   <rect class="d-box" x="32" y="312" width="512" height="56" />
-  <circle class="d-later" cx="12" cy="340" r="6" />
+  <circle class="d-now" cx="12" cy="340" r="6" />
   <path class="d-line" d="M288 368 V392" />
   <rect class="d-box" x="32" y="392" width="512" height="56" />
   <circle class="d-later" cx="12" cy="420" r="6" />
