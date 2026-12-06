@@ -49,6 +49,12 @@ AGENT_BODY_2K = MockLLM.request_body(2048)
 AGENT_BODY_64K = MockLLM.request_body(65_536)
 AGENT_STREAM_2K = MockLLM.request_body(2048, stream: true)
 AGENT_RESPONSES_STREAM_2K = MockLLM.request_body(2048, stream: true, api: :responses)
+# Messages requests of 2 KB, 64 KB, 512 KB and 4 MB for the json_read_*
+# scenarios: with "model" first (json_read_*) and last (json_read_last_*).
+JSON_READ_SIZES = { '2k' => 2048, '64k' => 65_536, '512k' => 524_288, '4m' => 4_194_304 }.freeze
+JSON_READ_BODIES = JSON_READ_SIZES.to_h do |label, size|
+  [label, [MockLLM.request_body(size), MockLLM.request_body(size, model_last: true)]]
+end.freeze
 AGENT_JSON = { 'Content-Type' => 'application/json' }.freeze
 AGENT_SSE = { 'content-type' => 'text/event-stream' }.freeze
 
@@ -144,6 +150,17 @@ SCENARIOS = [
   Scenario.new(name: 'route_json_64k', conf: 'nginx.agent.conf', mock: [],
                method: 'POST', path: '/v1/route', headers: AGENT_JSON, request_body: AGENT_BODY_64K,
                body: agent_message(AGENT_BODY_64K)),
+  # json_read_*: proxy_plain_* with an access handler that reads the model
+  # with Nginx::Request#body_json; json_read_last_*: the same with "model"
+  # after "messages".
+  *JSON_READ_BODIES.flat_map do |label, (first, last)|
+    [Scenario.new(name: "json_read_#{label}", conf: 'nginx.agent.conf', mock: [],
+                  method: 'POST', path: '/v1/json_read', headers: AGENT_JSON, request_body: first,
+                  body: agent_message(first)),
+     Scenario.new(name: "json_read_last_#{label}", conf: 'nginx.agent.conf', mock: [],
+                  method: 'POST', path: '/v1/json_read', headers: AGENT_JSON, request_body: last,
+                  body: agent_message(last))]
+  end,
   # ruby_call_*: 1 and 10 Ruby calls (mruby_set_code) and nothing else.
   Scenario.new(name: 'ruby_call_1', conf: 'nginx.agent.conf', path: '/ruby_call_1', body: '1'),
   Scenario.new(name: 'ruby_call_10', conf: 'nginx.agent.conf', path: '/ruby_call_10', body: '12345678910'),
@@ -158,6 +175,12 @@ SCENARIOS = [
                method: 'POST', path: '/v1/route', headers: AGENT_JSON, request_body: AGENT_STREAM_2K,
                body: agent_stream(AGENT_STREAM_2K, 50, events: 10), response_headers: AGENT_SSE, mode: :cut,
                allowed_log: UPSTREAM_RESET_LOG),
+  # agent_json_read_file: a 64 KB body with "model" last, which nginx writes
+  # to a temporary file; the access handler reads three values from it with
+  # body_json, and proxy_pass sends the body from the file.
+  Scenario.new(name: 'agent_json_read_file', conf: 'nginx.agent.conf', mock: [],
+               method: 'POST', path: '/v1/json_read_file', headers: AGENT_JSON,
+               request_body: JSON_READ_BODIES['64k'][1], body: agent_message(JSON_READ_BODIES['64k'][1])),
   # agent_responses_stream: agent_stream for a Responses stream, through the
   # same access handler (it reads "model", the first key of both bodies).
   Scenario.new(name: 'agent_responses_stream', conf: 'nginx.agent.conf', mock: %w[--events 50],
