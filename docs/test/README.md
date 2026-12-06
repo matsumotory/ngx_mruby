@@ -2290,7 +2290,9 @@ $ ONLY_RUN=1 SOAK_SCENARIOS=sleep,disconnect SOAK_N=100000 sh test/soak/run.sh
 The first run takes a few minutes (it clones the gems and builds mruby and
 nginx); the scenarios themselves take about a minute and a half (the `agent_*`
 ones about 42 seconds of it, 24 of them `agent_first_byte`, on the aarch64
-container). The memory table has
+container), and `agent_json_read_file` about two minutes more: each of its
+requests takes about 6 ms, with or without `body_json` in its handler, for
+the 64 KB body that goes through the temporary file. The memory table has
 three rows per scenario (`VmRSS`, `Pss`, `Private_Dirty`) with the value of
 each sample in kB and the slope in bytes per request. The result table below
 it has one row per scenario; when a value differs between samples, all the
