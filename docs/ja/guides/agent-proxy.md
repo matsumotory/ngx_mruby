@@ -158,16 +158,16 @@ source: docs/proposals/v3-plan.md 414-454 565-583
 source: test/conf/conf.d/60-agent-proxy.conf 14-111
 source: examples/agent-proxy/nginx.conf 12-105
 at: 048e40b21 2026-12-06
-leg-now: 現在：<wbr>`next`で<wbr>動き、<wbr>`agent_proxy.rb`か、<wbr>項目に<wbr>書いた<wbr>`agent_reference.rb`が<wbr>確かめる
+leg-now: 現在：<wbr>`next`で<wbr>動き、<wbr>`agent_proxy.rb`が<wbr>確かめる、<wbr>参照の<wbr>プロキシは<wbr>`agent_reference.rb`が<wbr>確かめる
 leg-later: 後の<wbr>ステップ：<wbr>v3の<wbr>計画で<wbr>加わる
 
 key: 現在：<wbr>server rewriteハンドラが<wbr>クライアントの<wbr>キーを<wbr>確かめる。<wbr>既知でない<wbr>キーには<wbr>JSONの<wbr>ボディの<wbr>401
 limit: 現在：<wbr>クライアントの<wbr>キーごとの<wbr>`limit_conn`。<wbr>同じ<wbr>キーの<wbr>2つ目の<wbr>ストリームには<wbr>429
 route: 現在：<wbr>accessハンドラが<wbr>ボディの<wbr>`model`で<wbr>振り分け、<wbr>認証情報を<wbr>差し替える。<wbr>既知でない<wbr>モデルには<wbr>403
-budget: 現在：<wbr>`body_json`が<wbr>Cで<wbr>`model`を<wbr>読んだ<wbr>後、<wbr>参照の<wbr>プロキシが<wbr>共有辞書で<wbr>キーの<wbr>トークンと<wbr>金額の<wbr>予算を<wbr>確かめる。<wbr>`agent_reference.rb`が<wbr>確かめる
+budget: 現在：<wbr>参照の<wbr>プロキシが<wbr>共有辞書で<wbr>キーの<wbr>トークンと<wbr>金額の<wbr>予算を<wbr>確かめる。<wbr>`body_json`が<wbr>Cで<wbr>`model`を<wbr>読む
 upstream: 現在：<wbr>`proxy_pass`が、<wbr>選んだ<wbr>upstreamへ、<wbr>プロバイダの<wbr>認証情報で<wbr>リクエストを<wbr>中継する
 overloaded: 現在：<wbr>upstreamの<wbr>529は、<wbr>ボディとともに<wbr>クライアントに<wbr>届く
-fallback: 現在：<wbr>参照の<wbr>プロキシが<wbr>プロバイダごとに<wbr>Hostと<wbr>SNIを<wbr>設定し、<wbr>529の<wbr>ときは<wbr>`error_page 529 = @name`で<wbr>別の<wbr>プロバイダへ<wbr>送る。<wbr>`agent_reference.rb`が<wbr>確かめる
+fallback: 現在：<wbr>参照の<wbr>プロキシが<wbr>プロバイダごとに<wbr>Hostと<wbr>SNIを<wbr>設定し、<wbr>529の<wbr>ときは<wbr>`error_page 529 = @name`で<wbr>別の<wbr>プロバイダへ<wbr>送る
 ```
 
 ## v3.0の<wbr>ストリームの<wbr>レスポンス
@@ -180,16 +180,16 @@ source: docs/proposals/v3-plan.md 414-454 565-583
 source: test/conf/conf.d/60-agent-proxy.conf 44-55
 source: examples/agent-proxy/nginx.conf 57-83
 at: 048e40b21 2026-12-06
-leg-now: 現在：<wbr>`next`で<wbr>動き、<wbr>項目に<wbr>書いた<wbr>テストが<wbr>確かめる
+leg-now: 現在：<wbr>`next`で<wbr>動き、<wbr>項目に<wbr>書いた<wbr>テストが<wbr>確かめる、<wbr>参照の<wbr>プロキシは<wbr>`agent_reference.rb`が<wbr>確かめる
 leg-later: 後の<wbr>ステップ：<wbr>v3の<wbr>計画で<wbr>加わる
 
 deadline: 現在：<wbr>最初の<wbr>バイトの<wbr>期限で、<wbr>ヘッダを<wbr>送らない<wbr>プロバイダを<wbr>打ち切る。<wbr>`upstream_first_byte_timeout.rb`が<wbr>確かめる
-relay: 現在：<wbr>nginxが<wbr>プロバイダの<wbr>イベントを、<wbr>届くたびに、<wbr>1バイトも<wbr>変えずに<wbr>中継する。<wbr>`agent_proxy.rb`が<wbr>確かめる
-frame: 現在：<wbr>イベントフィルタが<wbr>Cで<wbr>イベントを<wbr>区切り、<wbr>一覧に<wbr>ある<wbr>イベントごとに<wbr>Rubyを<wbr>1回<wbr>呼ぶ。<wbr>`event_filter.rb`が<wbr>確かめる
-usage: 現在：<wbr>Rubyが<wbr>`message_start`と<wbr>`message_delta`、<wbr>または<wbr>最後の<wbr>`response.*`イベントから<wbr>使用量を<wbr>読む。<wbr>`event_filter.rb`が<wbr>確かめる
-charge: 現在：<wbr>参照の<wbr>プロキシの<wbr>log handlerが、<wbr>使用量を<wbr>共有辞書の<wbr>キーの<wbr>カウンタに<wbr>計上する。<wbr>`agent_reference.rb`が<wbr>確かめる
+relay: 現在：<wbr>nginxが<wbr>プロバイダの<wbr>イベントを<wbr>届くたびに<wbr>変えずに<wbr>中継する。<wbr>`agent_proxy.rb`が<wbr>確かめる
+frame: 現在：<wbr>イベントフィルタが<wbr>Cで<wbr>イベントを<wbr>区切り、<wbr>一覧の<wbr>イベントごとに<wbr>Rubyを<wbr>1回<wbr>呼ぶ。<wbr>`event_filter.rb`が<wbr>確かめる
+usage: 現在：<wbr>Rubyが<wbr>`message_start`と<wbr>`message_delta`か、<wbr>最後の<wbr>`response.*`から<wbr>使用量を<wbr>読む。<wbr>`event_filter.rb`が<wbr>確かめる
+charge: 現在：<wbr>参照の<wbr>プロキシが<wbr>キーの<wbr>カウンタに<wbr>計上する
 log: 現在：<wbr>mrubyの<wbr>log handlerが<wbr>`access_log`の<wbr>前に<wbr>動く。<wbr>`log_before_access_log.rb`が<wbr>確かめる
-cost: 現在：<wbr>log handlerが<wbr>計算した<wbr>費用と<wbr>トークンを、<wbr>参照の<wbr>プロキシの<wbr>`access_log`が<wbr>ログに<wbr>書く。<wbr>`agent_reference.rb`が<wbr>確かめる
+cost: 現在：<wbr>参照の<wbr>プロキシが<wbr>`access_log`に<wbr>トークンと<wbr>費用を<wbr>書く
 ```
 
 ## v3.0の<wbr>エンドポイント
@@ -202,14 +202,14 @@ source: docs/proposals/v3-plan.md 431-454
 source: test/conf/conf.d/60-agent-proxy.conf 93-110
 source: examples/agent-proxy/nginx.conf 85-114
 at: 048e40b21 2026-12-06
-leg-now: 現在：<wbr>`next`で<wbr>動き、<wbr>`agent_proxy.rb`か、<wbr>項目に<wbr>書いた<wbr>テストが<wbr>確かめる
+leg-now: 現在：<wbr>`next`で<wbr>動き、<wbr>`agent_proxy.rb`か<wbr>項目に<wbr>書いた<wbr>テストが<wbr>確かめる、<wbr>参照の<wbr>プロキシは<wbr>`agent_reference.rb`が<wbr>確かめる
 leg-later: 後の<wbr>ステップ：<wbr>v3の<wbr>計画で<wbr>加わる
 
 own-errors: 現在：<wbr>プロキシが<wbr>401と<wbr>429を<wbr>JSONの<wbr>ボディで<wbr>自分で<wbr>返し、<wbr>403を<wbr>nginxの<wbr>エラーページで<wbr>返す
-models: 現在：<wbr>クライアントの<wbr>モデルの<wbr>許可リストから<wbr>答える<wbr>`GET /v1/models`<wbr>(`agent_reference.rb`が<wbr>確かめる)と、<wbr>最初の<wbr>バイトの<wbr>期限を<wbr>過ぎたときの<wbr>504<wbr>(`upstream_first_byte_timeout.rb`が<wbr>確かめる)
+models: 現在：<wbr>クライアントの<wbr>モデルの<wbr>許可リストから<wbr>答える<wbr>`GET /v1/models`と、<wbr>最初の<wbr>バイトの<wbr>期限を<wbr>過ぎたときの<wbr>504<wbr>(`upstream_first_byte_timeout.rb`)
 pass: 現在：<wbr>`POST /v1/messages`と<wbr>`POST /v1/responses`は、<wbr>ストリームも<wbr>含めて<wbr>そのまま<wbr>通る
 upstream-errors: 現在：<wbr>upstreamの<wbr>エラーは、<wbr>ボディとともに<wbr>クライアントに<wbr>届く
-upgrade: 現在：<wbr>参照の<wbr>プロキシは、<wbr>Responses APIの<wbr>WebSocketへの<wbr>`Upgrade`の<wbr>リクエストを<wbr>400で<wbr>拒否する。<wbr>`agent_reference.rb`が<wbr>確かめる
+upgrade: 現在：<wbr>参照の<wbr>プロキシは、<wbr>Responses APIの<wbr>WebSocketへの<wbr>`Upgrade`の<wbr>リクエストを<wbr>400で<wbr>拒否する
 ```
 
 モデルAPIの中継の計画、プロトコルの範囲、ステップの順は、v3の計画の[Agent proxy: the v3.0 use case](../../proposals/v3-plan.md#agent-proxy-the-v30-use-case)にあります。計画した機能のサンプルは、その機能とテストがマージされたときにこのページに載ります。
