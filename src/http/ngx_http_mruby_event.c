@@ -285,7 +285,9 @@ char *ngx_http_mruby_event_filter_directive(ngx_conf_t *cf, ngx_command_t *cmd, 
 
 // marks the state in the cleanups of the request pool, where the filter
 // finds it when the module context was replaced
-static void ngx_http_mruby_event_cleanup(void *data) {}
+static void ngx_http_mruby_event_cleanup(void *data)
+{
+}
 
 static ngx_http_mruby_event_state_t *ngx_http_mruby_event_find(ngx_http_request_t *r)
 {
@@ -864,8 +866,8 @@ static ngx_http_variable_t ngx_http_mruby_event_vars[] = {
      NGX_HTTP_VAR_NOCACHEABLE, 0},
     {ngx_string("mruby_event_last"), NULL, ngx_http_mruby_event_variable, NGX_HTTP_MRUBY_EVENT_VAR_LAST,
      NGX_HTTP_VAR_NOCACHEABLE, 0},
-    {ngx_string("mruby_event_first_time"), NULL, ngx_http_mruby_event_variable,
-     NGX_HTTP_MRUBY_EVENT_VAR_FIRST_TIME, NGX_HTTP_VAR_NOCACHEABLE, 0},
+    {ngx_string("mruby_event_first_time"), NULL, ngx_http_mruby_event_variable, NGX_HTTP_MRUBY_EVENT_VAR_FIRST_TIME,
+     NGX_HTTP_VAR_NOCACHEABLE, 0},
     {ngx_string("mruby_event_oversize"), NULL, ngx_http_mruby_event_variable, NGX_HTTP_MRUBY_EVENT_VAR_OVERSIZE,
      NGX_HTTP_VAR_NOCACHEABLE, 0}};
 

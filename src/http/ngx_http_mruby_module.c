@@ -166,11 +166,17 @@ static ngx_int_t ngx_http_mruby_header_filter_inline_handler(ngx_http_request_t 
 #define NGX_HTTP_MRUBY_FILTER_SET_EVENT_FILTER ngx_http_mruby_event_filter_directive
 
 #define NGX_HTTP_MRUBY_FILTER_COMMANDS(KIND, name, file, inline_, contexts)                                            \
-  {ngx_string(file), (contexts) | NGX_HTTP_MRUBY_FILTER_FILE_ARGS_##KIND, NGX_HTTP_MRUBY_FILTER_SET_##KIND,            \
-   NGX_HTTP_LOC_CONF_OFFSET, offsetof(ngx_http_mruby_loc_conf_t, code[NGX_HTTP_MRUBY_CODE_##KIND]),                    \
+  {ngx_string(file),                                                                                                   \
+   (contexts) | NGX_HTTP_MRUBY_FILTER_FILE_ARGS_##KIND,                                                                \
+   NGX_HTTP_MRUBY_FILTER_SET_##KIND,                                                                                   \
+   NGX_HTTP_LOC_CONF_OFFSET,                                                                                           \
+   offsetof(ngx_http_mruby_loc_conf_t, code[NGX_HTTP_MRUBY_CODE_##KIND]),                                              \
    NGX_MRB_CODE_FORM_POST(NGX_MRB_CODE_TYPE_FILE)},                                                                    \
-      {ngx_string(inline_), (contexts) | NGX_HTTP_MRUBY_FILTER_INLINE_ARGS_##KIND, NGX_HTTP_MRUBY_FILTER_SET_##KIND,   \
-       NGX_HTTP_LOC_CONF_OFFSET, offsetof(ngx_http_mruby_loc_conf_t, code[NGX_HTTP_MRUBY_CODE_##KIND]),                \
+      {ngx_string(inline_),                                                                                            \
+       (contexts) | NGX_HTTP_MRUBY_FILTER_INLINE_ARGS_##KIND,                                                          \
+       NGX_HTTP_MRUBY_FILTER_SET_##KIND,                                                                               \
+       NGX_HTTP_LOC_CONF_OFFSET,                                                                                       \
+       offsetof(ngx_http_mruby_loc_conf_t, code[NGX_HTTP_MRUBY_CODE_##KIND]),                                          \
        NGX_MRB_CODE_FORM_POST(NGX_MRB_CODE_TYPE_STRING)},
 
 static ngx_command_t ngx_http_mruby_commands[] = {
