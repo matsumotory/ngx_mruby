@@ -15,11 +15,11 @@
   <circle class="d-now" cx="12" cy="340" r="6" />
   <path class="d-line" d="M288 368 V392" />
   <rect class="d-box" x="32" y="392" width="512" height="56" />
-  <circle class="d-later" cx="12" cy="420" r="6" />
+  <circle class="d-now" cx="12" cy="420" r="6" />
   <path class="d-line" d="M288 448 V472" />
   <rect class="d-box" x="32" y="472" width="512" height="56" />
   <circle class="d-now" cx="12" cy="500" r="6" />
   <path class="d-line" d="M288 528 V552" />
   <rect class="d-box" x="32" y="552" width="512" height="56" />
-  <circle class="d-later" cx="12" cy="580" r="6" />
+  <circle class="d-now" cx="12" cy="580" r="6" />
 </svg>

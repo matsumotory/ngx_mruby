@@ -270,18 +270,19 @@ module, and no test runs this configuration.
 agent-proxy-request
 label: development
 caption: The steps of a request through the model API relay planned for v3.0, each with whether it runs today or which step of the v3 plan adds it.
-source: docs/proposals/v3-plan.md 412-452 563-581
+source: docs/proposals/v3-plan.md 414-454 565-583
 source: test/conf/conf.d/60-agent-proxy.conf 14-111
-at: 96d2dc9a9 2026-11-30
-leg-now: Today: on `next`, checked by `agent_proxy.rb`
-leg-later: Steps 7b to 7e: later steps of the v3 plan
+source: examples/agent-proxy/nginx.conf 12-105
+at: 048e40b21 2026-12-06
+leg-now: Today: on `next`, checked by `agent_proxy.rb`, or by `agent_reference.rb` where the step names it
+leg-later: Later: a step that the v3 plan adds later
 key: Today: the server rewrite handler checks the client key; an unknown key gets 401 with a JSON body
 limit: Today: `limit_conn` per client key; a second stream of the key gets 429
 route: Today: the access handler routes by the `model` of the body and swaps the credential; 403 for an unknown model
-budget: Steps 7b and 7e: the token and money budgets of the key in a shared dictionary; `body_json` reads the `model` in C
+budget: Today: the reference proxy checks the token and money budgets of the key in a shared dictionary, after `body_json` read the `model` in C; `agent_reference.rb` checks it
 upstream: Today: `proxy_pass` relays the request to the chosen upstream with the provider's credential
 overloaded: Today: an upstream 529 reaches the client with its body
-fallback: Step 7e: the reference proxy sets Host and SNI per provider, and sends a 529 to another provider with `error_page 529 = @name`
+fallback: Today: the reference proxy sets Host and SNI per provider, and sends a 529 to another provider with `error_page 529 = @name`; `agent_reference.rb` checks it
 ```
 
 ## The streamed response in v3.0
@@ -290,18 +291,19 @@ fallback: Step 7e: the reference proxy sets Host and SNI per provider, and sends
 agent-proxy-stream
 label: development
 caption: How the model API relay planned for v3.0 relays a streamed response and charges its usage, each step with whether it runs today or which step of the v3 plan adds it.
-source: docs/proposals/v3-plan.md 412-452 563-581
+source: docs/proposals/v3-plan.md 414-454 565-583
 source: test/conf/conf.d/60-agent-proxy.conf 44-55
-at: 96d2dc9a9 2026-11-30
+source: examples/agent-proxy/nginx.conf 57-83
+at: 048e40b21 2026-12-06
 leg-now: Today: on `next`, checked by the case that the step names
-leg-later: Steps 7b to 7e: later steps of the v3 plan
+leg-later: Later: a step that the v3 plan adds later
 deadline: Today: the first-byte deadline gives up a provider that sends no header; `upstream_first_byte_timeout.rb` checks it
 relay: Today: nginx relays the events of the provider byte for byte as they arrive; `agent_proxy.rb` checks it
 frame: Today: the event filter frames the events in C and calls Ruby once per listed event; `event_filter.rb` checks it
 usage: Today: Ruby reads the usage from `message_start` and `message_delta`, or from the terminal `response.*` event; `event_filter.rb` checks it
-charge: Step 7e: the counters of the shared dictionary are charged when the response ends or is cut
+charge: Today: the log handler of the reference proxy charges the usage to the counters of the key in the shared dictionary; `agent_reference.rb` checks it
 log: Today: the mruby log handlers run before `access_log`; `log_before_access_log.rb` checks it
-cost: Step 7e: `access_log` logs the cost and the tokens that the log handler computes
+cost: Today: `access_log` of the reference proxy logs the cost and the tokens that the log handler computes; `agent_reference.rb` checks it
 ```
 
 ## The endpoints in v3.0
@@ -310,16 +312,17 @@ cost: Step 7e: `access_log` logs the cost and the tokens that the log handler co
 agent-proxy-endpoints
 label: development
 caption: What the model API relay planned for v3.0 answers itself, what it passes through and what it refuses, as a list of the kinds of request, each with whether it runs today or which step of the v3 plan adds it.
-source: docs/proposals/v3-plan.md 429-452
+source: docs/proposals/v3-plan.md 431-454
 source: test/conf/conf.d/60-agent-proxy.conf 93-110
-at: 96d2dc9a9 2026-11-30
-leg-now: Today: on `next`, checked by `agent_proxy.rb`
-leg-later: Steps 7b to 7e: later steps of the v3 plan
+source: examples/agent-proxy/nginx.conf 85-114
+at: 048e40b21 2026-12-06
+leg-now: Today: on `next`, checked by `agent_proxy.rb`, or by the case that the kind names
+leg-later: Later: a step that the v3 plan adds later
 own-errors: Today: the proxy answers 401 and 429 itself with JSON bodies, and 403 with nginx's error page
-models: Step 7e: `GET /v1/models` from the client's model allowlist, and 504 after the first-byte deadline
+models: Today: `GET /v1/models` from the client's model allowlist, checked by `agent_reference.rb`, and 504 after the first-byte deadline, checked by `upstream_first_byte_timeout.rb`
 pass: Today: `POST /v1/messages` and `POST /v1/responses` with their streams pass through unchanged
 upstream-errors: Today: an error of the upstream reaches the client with its body
-upgrade: Step 7e: the reference proxy refuses `Upgrade`, the WebSocket transport of the Responses API
+upgrade: Today: the reference proxy refuses `Upgrade`, the WebSocket transport of the Responses API, with 400; `agent_reference.rb` checks it
 ```
 
 The plan of this model API relay, its protocol scope and the order of its steps
