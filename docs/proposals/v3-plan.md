@@ -16,8 +16,8 @@ rows of step 4 and the parallel start of parts (a) and (c) of step 7 were
 decided on 2026-10-29 (section 7, item 15). The order inside step 7 and
 the condition that step 7 adds for `v3.0.0-rc.1` and v3.0.0 were decided
 on 2026-12-03 (section 7, item 16). The condition that step 8 adds for
-`v3.0.0-rc.1` and the targets in section 8 are proposals of that
-amendment, not decisions. Items 1 and 6 of section 7 were amended and item 15 adopted on
+`v3.0.0-rc.1` was decided on 2026-12-07 (section 7, item 17), when item 3
+was amended as well; the targets in section 8 stay proposals. Items 1 and 6 of section 7 were amended and item 15 adopted on
 2026-10-29. The handler-code frame decision of 2026-10-15 is recorded in
 section 7, item 14 (#502). Facts cite a file and line or a URL with its
 date. Statements marked "unverified" come from reading code only and still
@@ -341,7 +341,7 @@ use case in "Agent proxy: the v3.0 use case" at the end of this section.
 | Pin every third-party gem by commit and commit `build_config.rb.lock`; move toward a source tarball that builds without network. | behavior (same tag now builds the same binary) | 3.7, 2.2 |
 | Update `ngx_devel_kit` to v0.3.4 via `update-devkit-subtree`. | none | 2.2 |
 | Require nginx 1.30 stable and 1.31 mainline; remove `nginx_version` branches older than 1.25.5; raise the floor each April. Done on `next` in [#789](https://github.com/matsumotory/ngx_mruby/pull/789): the full `build` matrix of `.github/workflows/test.yml` builds nginx 1.31.8 and 1.30.6 only, the 13 `nginx_version` branches of `src/` for versions older than 1.25.5 are removed, and `docs/install/`, `docs/reference/build.md`, README and the 3.0.0 release notes state the floor. The yearly raise is left: each April a pull request moves the matrix and the docs to the new stable and mainline lines. | breaking (older nginx) | 3.1, 2.1 |
-| Require OpenSSL 3.5 LTS; test 4.0; drop 1.1.1 and 3.0. Check ngx_mruby and bundled gems for ENGINE or removed APIs. | breaking (older OpenSSL) | 3.4 |
+| Require OpenSSL 3.0 or later; test and recommend 3.5 LTS; test 4.0; drop 1.1.1 (item 3 of section 7, amended on 2026-12-07). Check ngx_mruby and bundled gems for ENGINE or removed APIs. | breaking (older OpenSSL) | 3.4 |
 | Replace `mruby-secure-random` with a small gem over `RAND_bytes`/`getrandom`; reimplement `mruby-digest` over OpenSSL 3 EVP or find a maintained one; drop `mruby-vedis` and `mruby-localmemcache` from the default list. Done on `next`: #766 dropped `mruby-vedis` and `mruby-localmemcache`, and #771 replaced the two gems with `mrbgems/secure-random` (`RAND_bytes`) and `mrbgems/digest` (EVP and `EVP_MAC`). | breaking (default gem set) | 3.3 |
 
 ### Pillar B: core design
@@ -713,9 +713,12 @@ demand from users.
    Each feature lands with its perf and soak scenarios (section 8).
 8. **Capabilities on demand** (Pillar C, the rows that step 7 does not
    schedule): SSL repositioning, read-only TLS facts and stream phases only
-   when asked. `v3.0.0-rc.1` when the site and the examples are complete.
-   Proposed in the 2026-10-04 amendment, not a decision: the reference
-   agent proxy is among those examples (on parts (a) to (c) of step 7).
+   when asked. `v3.0.0-rc.1` when the site and the examples are complete
+   (section 7, item 17, decided on 2026-12-07): the 3.x development banner,
+   the observability and certificate-lookup guides, an empty `NOTES_ONLY`
+   of the Japanese line check, the examples check on Docker Desktop for
+   Mac, and the run of Claude Code and Codex against the reference agent
+   proxy, which is among those examples (on parts (a) to (c) of step 7).
 
 <a id="7-decisions-made-by-the-owner-on-2026-10-03-2026-10-04-and-2026-10-15"></a>
 
@@ -724,7 +727,8 @@ demand from users.
 Items 1 to 11 were adopted on 2026-10-03, items 12 and 13 on 2026-10-04,
 and item 14 on 2026-10-15. The amendments to items 1 and 6 and the
 decisions in item 15 were adopted on 2026-10-29. Item 16 was adopted on
-2026-12-03.
+2026-12-03. Item 17 and the amendment of item 3 were adopted on
+2026-12-07.
 
 1. mruby target for v3: **4.1.0** (4.1.0-rc2, which contains the
    #7032 fix, until released), not 4.0.0, because 4.1 fixes GC registration counting that the
@@ -743,7 +747,13 @@ decisions in item 15 were adopted on 2026-10-29. Item 16 was adopted on
    #917. The build of mruby 4.1 needs Ruby 3.0 or later.
 2. nginx floor for v3: **1.30 stable and 1.31 mainline**, raised every
    April. Distro users on 1.26/1.24 stay on v2. Carried out in #789.
-3. OpenSSL: **3.5 LTS baseline, 4.0 tested**, 1.1.1 and 3.0 dropped.
+3. OpenSSL: **3.0 or later required, 3.5 LTS tested and recommended, 4.0
+   tested**, 1.1.1 dropped. Amended on 2026-12-07; the text of 2026-10-03
+   made 3.5 the baseline and dropped 3.0 as well. Rationale: requiring 3.5
+   would mean that a system whose OpenSSL is of the 3.0 series builds
+   ngx_mruby only with an OpenSSL built from source, and the soak and
+   perf jobs run on the OpenSSL 3.0.2 of their runner. CI builds 3.5
+   from source in the `build` matrix and adds a cell for 4.0.
 4. Default artifact: **dynamic module**; static build documented, not
    released as a binary.
 5. `mruby-redis` in 2.7.1: **restore with pinned `hiredis`**. Carried out
@@ -857,10 +867,31 @@ decisions in item 15 were adopted on 2026-10-29. Item 16 was adopted on
     - Rationale: the wait of (b) is met, so nothing holds it back. The
       design of the socket API has not been evaluated yet; making (d) a
       condition of `v3.0.0-rc.1` would leave open when rc.1 can be tagged.
-    - Still a proposal, not part of this decision: the condition of step 8
-      (`v3.0.0-rc.1` when the site and the examples are complete) and its
-      statement that the reference proxy is among those examples, and the
-      targets in section 8.
+    - Not part of this decision: the condition of step 8 (`v3.0.0-rc.1`
+      when the site and the examples are complete), decided on 2026-12-07
+      in item 17, and the targets in section 8, which stay proposals.
+17. What else `v3.0.0-rc.1` waits for, decided on 2026-12-07.
+    - The site and the examples are complete: the banner of 3.4 of the
+      site proposal that says that 3.x is in development; the
+      observability guide (`ngx_otel_module`) and the certificate-lookup
+      guide; an empty `NOTES_ONLY` in
+      `site/scripts/check-japanese-lines.mjs`; `examples/check_example.py`
+      that does not stop on Docker Desktop for Mac; and the run of Claude
+      Code and Codex against the reference proxy below.
+    - The condition of item 16 holds: (a) by #898, (b) by #930 and #931,
+      (c) by #899 and the reference proxy by #933.
+    - The target of the Ruby share of the event filter (1 H, section 8) is
+      not a condition. The check pull request of rc.1 measures the current
+      values and records them; the C-side measures of named JSON fields
+      (section 4) come after rc.1.
+    - Before rc.1, a session runs Claude Code and Codex against the
+      reference proxy. Before the run, it states the keys, the models, the
+      number of requests and the estimated cost, and asks the owner for
+      permission for that run, since the run calls billed model APIs.
+    - Rationale: while the condition of step 8 was a proposal without a
+      list, when rc.1 could be tagged stayed open, the problem that item
+      16 avoided by not making (d) a condition. A list can be checked
+      item by item, and a later decision can change it.
 
 One question that the 2026-10-04 amendment raises is open. It is not part of
 item 13 or of any decision above. Should a later release add a mode in which
@@ -945,7 +976,9 @@ nginx spends to relay one more event (section 4).
       listed events in C and give them to `access_log` without Ruby, and a
       cheaper string read in the JSON reader, which alone does not reach
       1 H. The number of Ruby calls meets its condition: two runs per
-      request at both lengths.
+      request at both lengths. This target is not a condition of
+      `v3.0.0-rc.1` (section 7, item 17): the check pull request of rc.1
+      measures the current values and records them.
     - One dictionary operation: at most 0.1 H.
 
     The reference proxy end to end (2 KB body, 50-event stream) is recorded,
@@ -1003,7 +1036,10 @@ nginx spends to relay one more event (section 4).
     the job `example (agent-proxy)` of `examples.yml`, and
     `test/t/cases/agent_reference.rb`, which runs the files of the example
     with two workers. Neither client has been run against it yet; the guide
-    gives their settings from their documentation and says so.
+    gives their settings from their documentation and says so. A session
+    runs both before `v3.0.0-rc.1` (section 7, item 17), after stating the
+    keys, the models, the number of requests and the estimated cost and
+    getting the owner's permission for that run.
 
 ## 9. Sources
 
