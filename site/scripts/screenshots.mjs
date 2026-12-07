@@ -1,5 +1,6 @@
 // The screenshots of step 3 (docs/proposals/site.md, section 6): the home
-// page, the page of the request phases diagram and a reference page, in
+// page, the page of the request phases diagram, a reference page and the
+// guide of the shared dict, in
 // English and Japanese, light and dark, in the two approved patterns:
 // Chromium at 1440 by 900 and WebKit at 402 by 664 px. The owner reviews
 // the home definition and first diagram in the same two patterns.
@@ -25,6 +26,9 @@ export const PAGES = [
   { id: 'home', path: { en: '/', ja: '/ja/' } },
   { id: 'request-phases', path: { en: '/concepts/request-phases/', ja: '/ja/concepts/request-phases/' } },
   { id: 'directives', path: { en: '/reference/directives/', ja: '/ja/reference/directives/' } },
+  // The guide of the shared dict, whose example the home page summarizes
+  // (site/DESIGN.md, "Components", traced example)
+  { id: 'rate-limit', path: { en: '/guides/rate-limit/', ja: '/ja/guides/rate-limit/' } },
 ];
 const THEMES = ['light', 'dark'];
 const ENGINES = { chromium, webkit };
@@ -89,8 +93,10 @@ async function main() {
     }
     await browser.close();
   }
-  // What the owner reviews in step 3: the definition (the heading and the
-  // first paragraph of the home page) and the request phases diagram.
+  // What the owner reviews: the definition (the heading, the first
+  // paragraph of the home page and the short traced example, which stands
+  // beside the text on PC and below the button on phones; site/DESIGN.md,
+  // "Layout") and the request phases diagram.
   const review = [];
   for (const [engineName, engine] of Object.entries(ENGINES)) {
     const browser = await engine.launch();
@@ -101,7 +107,8 @@ async function main() {
           const box = await home.tab.evaluate(() => {
             const h1 = document.querySelector('h1#_top').getBoundingClientRect();
             const p = document.querySelector('.home .lede').getBoundingClientRect();
-            return { x: 0, y: Math.max(0, h1.top - 24 + scrollY), width: innerWidth, height: p.bottom - h1.top + 48 };
+            const trace = document.querySelector('.home .hero-trace').getBoundingClientRect();
+            return { x: 0, y: Math.max(0, h1.top - 24 + scrollY), width: innerWidth, height: Math.max(p.bottom, trace.bottom) - h1.top + 48 };
           });
           const f1 = path.join(reviewDir, `definition-${lang}-${theme}-${size.width}.png`);
           await home.tab.screenshot({ path: f1, clip: box, fullPage: true });
@@ -175,7 +182,7 @@ async function main() {
   }
   await server.close();
   const lines = ['# Screenshots of step 3 (docs/proposals/site.md, section 6)', ''];
-  lines.push('## For the owner: the definition and the request phases diagram (Chromium 1440px / WebKit 402px)', '');
+  lines.push('## For the owner: the definition with the short traced example, and the request phases diagram (Chromium 1440px / WebKit 402px)', '');
   for (const f of review) lines.push(`- review/${path.basename(f)}`);
   lines.push('', '## Pages: Chromium 1440x900 / WebKit 402x664, light and dark', '');
   for (const f of fs.readdirSync(pagesDir).sort()) lines.push(`- pages/${f}`);

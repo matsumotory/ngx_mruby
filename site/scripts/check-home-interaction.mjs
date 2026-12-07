@@ -54,7 +54,11 @@ async function assertRoute(page, model) {
   assert.equal(await page.locator('.v3-flow').getAttribute('data-route'), model);
   assert.equal(await page.locator('.route-controls [aria-pressed="true"]').count(), 1);
   assert.equal(await page.locator(`[data-model="${model}"]`).getAttribute('aria-pressed'), 'true');
-  assert.deepEqual(JSON.parse(await page.locator('.request-model').textContent()), { model: `mock-model-${model}` });
+  // The request of the selected model is the one visible request block
+  // (AgentFlow.astro); its last line is the JSON body with the model.
+  assert.equal(await page.locator('[data-request]:visible').count(), 1);
+  const request = (await codeText(page.locator(`[data-request="${model}"] pre`))).split('\n');
+  assert.deepEqual(JSON.parse(request.at(-1)), { model: `mock-model-${model}` });
   assert.equal(await page.locator('.provider-node:visible').count(), 1);
   const provider = page.locator(`[data-provider="${model}"]`);
   assert.ok(await provider.isVisible());
@@ -86,7 +90,7 @@ try {
       for (const route of ['/', '/ja/']) for (const { width, height } of patternsFor(engine.name())) for (const reducedMotion of ['reduce', 'no-preference']) for (const colorScheme of ['light', 'dark']) {
         const context = await browser.newContext({ viewport: { width, height }, colorScheme, reducedMotion,
           ...(engine === chromium ? { permissions: ['clipboard-read', 'clipboard-write'] } : {}) });
-        // The badges of the strip below the hero come from local stand-ins,
+        // The badge of the line of the CI state in the hero comes from a local stand-in,
         // never from GitHub or bestpractices.dev.
         await serveBadgeFixture(context);
         const page = await context.newPage();
@@ -95,11 +99,11 @@ try {
         await page.evaluate(() => document.fonts.ready);
         // Exclude Pagefind's unrelated lazy initialization from route traffic.
         await page.locator('#site__search .pagefind-ui__search-input').waitFor({ state: 'attached' });
-        // Finish the badge images of the strip below the hero (the local
-        // stand-ins) before observing the demonstration's traffic. Do not
+        // Finish the badge image of the hero (the local stand-in) before
+        // observing the demonstration's traffic. Do not
         // filter any request from the model/copy assertions.
-        await page.waitForFunction(() => [...document.querySelectorAll('.project-badges img')].every(image => image.complete && image.naturalWidth > 0));
-        await page.locator('.project-badges img').evaluateAll(images => Promise.all(images.map(image => image.decode())));
+        await page.waitForFunction(() => [...document.querySelectorAll('.project-quality img')].every(image => image.complete && image.naturalWidth > 0));
+        await page.locator('.project-quality img').evaluateAll(images => Promise.all(images.map(image => image.decode())));
         await page.evaluate(() => scrollTo(0, 0));
         assert.deepEqual(await page.locator('.home-v3 a').evaluateAll(links => links.filter(a => /[→↓]\s*$/.test(a.textContent)).map(a => a.textContent)), [], 'links use layout, not trailing arrows');
         const peerSizes = await page.locator('.flow-title').evaluateAll(headings => headings.map(el => getComputedStyle(el).fontSize));
@@ -204,6 +208,7 @@ try {
           await copyExact(page, page.locator('.try-next .copy button'), `curl -K client.conf -d '{\"model\": \"mock-model-a\"}'`);
           for (const model of ['a', 'b']) {
             await page.locator(`[data-model="${model}"]`).click();
+            await copyExact(page, page.locator(`[data-request="${model}"] .copy button`), `POST http://localhost:8080/v1/responses\nAuthorization: Bearer local-client\n\n{"model":"mock-model-${model}"}`);
             await copyExact(page, page.locator(`[data-response="${model}"] .copy button`), JSON.stringify({ upstream: model, model: `mock-model-${model}`, credential_replaced: true }, null, 2).replaceAll('": ', '":'));
           }
           for (const button of await page.locator('.sample .copy button').all()) {
