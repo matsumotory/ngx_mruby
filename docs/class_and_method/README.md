@@ -773,7 +773,7 @@ Nginx.echo r.uri #=> /hello
 
 Set the string to uri. An argument that is not a String raises `TypeError`. The other Request setters that share this behavior are `#args=`, `#content_type=`, `#method=`, `#protocol=`, `#request_line=` and `#unparsed_uri=`.
 
-```
+```ruby
 r = Nginx::Request.new
 Nginx.echo r.uri = "/foo"
 ```
@@ -879,8 +879,8 @@ See [Nginx::Headers_in Class](#nginxheaders_in-class) for more details.
 
 ```ruby
 r = Nginx::Request.new
-in = r.headers_in
-in.["User-Agent"] #=> curl/7.52.1
+headers = r.headers_in
+headers["User-Agent"] #=> curl/7.52.1
 ```
 
 ### Nginx::Request#headers_out -> headers_out
@@ -890,8 +890,8 @@ See [Nginx::Headers_out Class](#nginxheaders_out-class) for more details.
 
 ```ruby
 r = Nginx::Request.new
-out = r.headers_out
-out.["X-NGX-MRUBY-INTERACTION-ID"] = Uuid.uuid
+headers = r.headers_out
+headers["X-Request-Id"] = r.var.request_id
 ```
 
 ### Nginx::Request#hostname -> string
@@ -1165,14 +1165,14 @@ Also you can use your own variable.
 
 __Notice__: You must use `set` or `mruby_set_code` directive to define the variable within the accessible context in nginx.conf. You can *NOT* add a new variable from mruby code.
 
-```
+```nginx
 location /foo {
-  set $backend_user = "foo"
+  set $backend_user foo;
   mruby_set_code $auth '
     r = Nginx::Request.new
     backend_user = r.var.backend_user
-    backend_pass = lookup_pass_for(user)
-    'Basic ' + Base64.encode(backend_user + ':' + backend_pass)
+    backend_pass = lookup_pass_for(backend_user)
+    "Basic " + Base64.encode(backend_user + ":" + backend_pass)
   ';
   proxy_set_header Authorization $auth;
   proxy_pass  http://backend.example.com;
@@ -1254,7 +1254,7 @@ hin.all.keys.each do |k|
 end
 ```
 
-```
+```console
 $ curl http://127.0.0.1:8001/hello
 #Host: 127.0.0.1:8001
 #User-Agent: curl/7.29.0
@@ -1341,7 +1341,7 @@ hout.all.keys.each do |k|
 end
 ```
 
-```
+```console
 $ curl -v http://192.168.12.9:8001/hello?a=1
 #X-NGX-MRUBY: support
 ```
@@ -1489,7 +1489,7 @@ u = Nginx::Upstream.new "YOUR_UPSTREAM_NAME"
 
 Returns the keepalive cache of the upstream.
 
-```
+```ruby
 u = Nginx::Upstream.new "YOUR_UPSTREAM_NAME"
 n = u.keepalive_cache
 ```
@@ -1498,7 +1498,7 @@ n = u.keepalive_cache
 
 Sets the keepalive cache of the upstream.
 
-```
+```ruby
 u = Nginx::Upstream.new "YOUR_UPSTREAM_NAME"
 u.keepalive_cache = 0
 ```
@@ -1507,7 +1507,7 @@ u.keepalive_cache = 0
 
 Returns the server of the upstream.
 
-```
+```ruby
 u = Nginx::Upstream.new "YOUR_UPSTREAM_NAME"
 Nginx.echo u.server                           #=> 127.0.0.1:80
 ```
@@ -1520,7 +1520,7 @@ The servers of the upstream block that are not `backup` must have one address in
 
 The string is an address and a port, read as nginx reads the address of a `server` directive: an IPv6 address goes in brackets, and `unix:` with a path names a UNIX-domain socket. The port is 80 when the string has none. A host name is resolved when the method is called, with the system resolver, and its first address is used; the worker serves no other client while it waits (see "What the operator's code is responsible for" in [the documentation](../README.md#what-the-operators-code-is-responsible-for)), so give an IP address. The method raises `TypeError` when the argument is not a String (since 2.7.3), `ArgumentError` when the string is empty, 256 bytes or longer, or holds a NUL byte (the last since 2.7.3), and `RuntimeError` when nginx cannot read or resolve it; the server stays as it was then.
 
-```
+```ruby
 u = Nginx::Upstream.new "YOUR_UPSTREAM_NAME"
 s = u.server                                  #=> 127.0.0.1:80
 u.server = "127.0.0.1:8080"                   #=> 127.0.0.1:8080
@@ -1642,7 +1642,7 @@ The obj must respond to `call`. It takes one argument, the environment.
 It must return an array that contains the status, the headers and the body. 
 See [The RACK specification](https://www.rubydoc.info/github/rack/rack/file/SPEC) for more details.
 
-```
+```ruby
 class MyApp
   def call(env)
     status = 200
@@ -1660,7 +1660,7 @@ TODO: cleanup and add descriptions.
 
 ## example
 
-```ruby
+```nginx
 stream {
   upstream dynamic_server0 {
     server 127.0.0.1:58080;
@@ -1750,7 +1750,7 @@ Nginx::Stream::ABORT|-6
 
 - example
 
-```ruby
+```nginx
 stream {
   upstream dynamic_server0 {
     server 127.0.0.1:58080;

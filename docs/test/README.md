@@ -696,7 +696,7 @@ sessions' procedure, not a decision of the owner.
 
 ## Testing
 ##### build nginx into ``./build/nginx`` and test on ``./build/nginx``
-```
+```sh
 sh test.sh
 ```
 
@@ -866,7 +866,7 @@ cell. Which cells run nginx under valgrind depends on the run:
 
 A cell under valgrind runs nginx with these options:
 
-```text
+```sh
 valgrind --error-exitcode=99 --leak-check=full --show-leak-kinds=definite,indirect,possible --errors-for-leak-kinds=definite,indirect --suppressions=test/valgrind.supp --log-file=$RUNNER_TEMP/valgrind/valgrind.%p.log
 ```
 
