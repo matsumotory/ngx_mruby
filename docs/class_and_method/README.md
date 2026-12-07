@@ -1483,12 +1483,12 @@ __Notice__: You must declare the variable in nginx.conf with the `set`, `mruby_s
 
 ```nginx
 location /foo {
-  set $backend_user = "foo"
+  set $backend_user foo;
   mruby_set_code $auth '
     r = Nginx::Request.new
     backend_user = r.var.backend_user
-    backend_pass = lookup_pass_for(user)
-    'Basic ' + [backend_user + ':' + backend_pass].pack('m0')
+    backend_pass = lookup_pass_for(backend_user)
+    "Basic " + [backend_user + ":" + backend_pass].pack("m0")
   ';
   proxy_set_header Authorization $auth;
   proxy_pass  http://backend.example.com;
