@@ -1,8 +1,11 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-08 (02:40 JST)
+## State as of 2026-12-08 (05:11 JST)
 
-- Heads: `master` is `27d595924`, the merge of
+- Heads: `master` is `0fdfd966c`, the merge of
+  [#947](https://github.com/matsumotory/ngx_mruby/pull/947) (2026-12-08 04:21 JST),
+  Dependabot's update of the CodeQL action to v4.39.5; before it,
+  `27d595924`, the merge of
   [#943](https://github.com/matsumotory/ngx_mruby/pull/943) (2026-12-07 22:23 JST)
   and the tag `v2.7.20`, below; before it, `f58d07541`, the merge of
   [#941](https://github.com/matsumotory/ngx_mruby/pull/941) (18:33 JST),
@@ -97,8 +100,12 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `e033810af`, the merge of
-  [#945](https://github.com/matsumotory/ngx_mruby/pull/945) (2026-12-08 02:35 JST),
+  all below. `next` is `7492fa08a`, the merge of
+  [#948](https://github.com/matsumotory/ngx_mruby/pull/948) (2026-12-08 04:22 JST),
+  the same update of the CodeQL action; before it, `27c596524`, the merge of
+  [#946](https://github.com/matsumotory/ngx_mruby/pull/946) (04:02 JST),
+  below; before it, `e033810af`, the merge of
+  [#945](https://github.com/matsumotory/ngx_mruby/pull/945) (02:35 JST),
   below; before it, `9f38be6fb`, the merge of
   [#944](https://github.com/matsumotory/ngx_mruby/pull/944) (2026-12-07 22:52 JST),
   which brought `master` at `27d595924` into `next`, below; before it,
@@ -254,9 +261,10 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
-  request is [#946](https://github.com/matsumotory/ngx_mruby/pull/946) (`next`,
-  ready for review), the rebrand of the site with `site/DESIGN.md` (the row
-  of the rebrand under "Queue").
+  request is [#949](https://github.com/matsumotory/ngx_mruby/pull/949) (`next`,
+  ready for review), the follow-up of the rebrand of the site (the rows of
+  the rebrand and of the Japanese word for the shared dictionary under
+  "Queue").
   `v2.x` mirrors `master`.
   The latest pre-release is 3.0.0-beta.1: the tag `v3.0.0-beta.1` is on
   `30a43c357`, the merge of #935, and
@@ -1370,15 +1378,24 @@
   GHSA-qq6c-wv62-6wjh from the entry of the early-response fix in
   `docs/releases/v2.7.17.md` and `.ja.md`, and shortens its Japanese
   heading. It was merged on 2026-12-01 at 14:58 JST as `629a2b57b`.
-- [#946](https://github.com/matsumotory/ngx_mruby/pull/946) (`next`, open,
-  ready for review): the rebrand of the site. One palette of steel
+- [#949](https://github.com/matsumotory/ngx_mruby/pull/949) (`next`, open,
+  ready for review): the follow-up of #946. It fixes the "should fix"
+  items of the last check of #946 (the language of code fences in the
+  reference and contributing pages, the result mark that broke inside a
+  constant on phones, four sentences of the home page), writes the
+  shared dictionary as "shared dict" in the Japanese texts with the
+  explanation of `docs/ja/glossary.md`, links the diagrams of the
+  agent-proxy guide by their sections, and gives the job that verifies
+  the published site 25 minutes instead of 10. Stage: answering the
+  review of 2026-12-08; the leader merges.
+- [#946](https://github.com/matsumotory/ngx_mruby/pull/946) (`next`, merged
+  on 2026-12-08 at 04:02 JST as `27c596524`): the rebrand of the site. One palette of steel
   neutrals and a ruby accent, Schibsted Grotesk, flat surfaces, radii 0,
   4, 8 and 999 px, a short traced example in the first screen of the home
   pages, and `site/DESIGN.md` as the single source of the design rules
   (it replaces section 4 of `docs/proposals/site.md`); the checks of the
   site follow it (`contrast.py`, `check-design-md.mjs`, `check-styles.mjs`,
-  `check-home.mjs` and others). Stage: answering the re-reviews of
-  2026-12-08; the leader merges.
+  `check-home.mjs` and others).
 - [#945](https://github.com/matsumotory/ngx_mruby/pull/945) (`next`, merged
   on 2026-12-08 at 02:35 JST as `e033810af`): records the run of Claude Code 2.1.221 and Codex CLI
   0.174.0 through `examples/agent-proxy` against the Anthropic and OpenAI
@@ -3258,6 +3275,7 @@ Taken up and still open: none.
 | A rebrand of the site after a survey of technology sites and design skills, decided with the owner and written in `site/DESIGN.md` | `next` | Done: [#946](https://github.com/matsumotory/ngx_mruby/pull/946) (the decisions of 2026-12-08 under "Decisions") was merged on 2026-12-08 at 04:02 JST as `27c596524`; the "should fix" items of its last check (the language of code fences, a result mark that broke inside a constant on phones, four sentences of the home page) are fixed in [#949](https://github.com/matsumotory/ngx_mruby/pull/949). It also carries the hero and the planned uses of the home page of the decisions of 2026-12-07, and of the site fixes (the row below) the copy button that covered the first line of code (now in the title row of every block) and the marker of an h2 (removed) |
 | The site fixes from the design review of 2026-12-07: on phones, a JSON key that wraps pulls its ":" onto the line before (the diagrams and the order of the agent-proxy guide are done in #945); the Japanese pages mix terms (参照のプロキシ and リファレンス実装のプロキシ, プロバイダ and プロバイダー) and have parentheses and noun endings against the Japanese copy rules. Done in #946: the sentence on the history of alpha.5 and rc2 on the home page, the copy button, the marker of an h2, the hero and the planned uses | `next` | After the rebrand of the site (the row above): the colors wait for `site/DESIGN.md` |
 | The Japanese word for the shared dictionary (the decision of 2026-12-07 under "Decisions"): "shared dict" in English with an explanation at its first mention, in `docs/ja/glossary.md` and in the 11 Japanese files on `next` that write 「共有辞書」 (`docs/ja/README.md`, `docs/ja/concepts/lifetimes.md`, `docs/ja/guides/agent-proxy.md`, `docs/ja/guides/edge-control.md`, `docs/ja/guides/event-filter.md`, `docs/ja/guides/rate-limit.md`, `docs/ja/test/README.md`, `docs/releases/v3.0.0.ja.md`, and `PlannedUseCases.astro`, `SharedDictHome.astro` and `V3Now.astro` under `site/src/components/`, which [#946](https://github.com/matsumotory/ngx_mruby/pull/946) already rewrites) | `next` | Done in [#949](https://github.com/matsumotory/ngx_mruby/pull/949): the Japanese texts write "shared dict" with the explanation at its first mention, and `docs/ja/glossary.md` says so; 「共有辞書」 is left only in the decision record above and in an `<a id>` that keeps the old anchor of a renamed heading of `docs/ja/test/README.md` |
+| A pull request to `master` for the 2.x pages of the site (`/v2/`), found in #949, which reaches `next` with the merge of `master` into `next`: three Japanese headings of the 2.x release notes whose last line holds one character at 402 px with Hiragino (`check-japanese-lines` without `--ja-face noto`): in `docs/releases/v2.7.18.ja.md` the headings 1 and 3 under 「更新前に確認する挙動の変更」, in `docs/releases/v2.7.6.ja.md` 「SSIサブリクエストでのmrubyのcontentハンドラやボディフィルタの出力」; the fences of code without a language in `docs/` on `master`, which `/v2/` labels "Text" (per language, en and ja alike: `/v2/reference/directives/` 2, `/v2/reference/ruby/` 9, `/v2/contributing/development/` 7, `/v2/contributing/test/` 2; #949 tags the same fences on `next`); and the nginx example with `mruby_set_code $auth` in `docs/class_and_method/README.md`, which nginx does not load (`set` with three arguments and no `;`, a single quote that ends the quoted code early, and `user`, which the block does not define) | `master` | Ready to start |
 | The pull request that records the run of Claude Code and Codex through `examples/agent-proxy` against the real provider APIs and makes the corrections that it showed ([#945](https://github.com/matsumotory/ngx_mruby/pull/945)) | `next` | Done: merged on 2026-12-08 at 02:35 JST as `e033810af`, with the second run of both clients on 2026-12-08 |
 | The AI gateway section of the home page | `next` | Ready to start: the pull request of the run of real clients through `examples/agent-proxy` (#945, the row above) is merged |
 | A test build with `ngx_otel_module` (nginx/nginx-otel, built with CMake against the nginx source of `test.sh`) and an OTLP receiver for the case of the observability sample of 3.2 of the site proposal | `next` | Ready to start: the requests from CRuby ([#870](https://github.com/matsumotory/ngx_mruby/pull/870)), the HTTP/2 and HTTP/3 clients ([#871](https://github.com/matsumotory/ngx_mruby/pull/871)) and several workers ([#706](https://github.com/matsumotory/ngx_mruby/pull/706)) that it waited for are merged |
