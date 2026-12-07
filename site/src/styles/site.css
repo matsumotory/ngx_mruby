@@ -1098,6 +1098,22 @@ html { scrollbar-color: var(--color-border-strong) var(--color-bg-primary); }
 .expressive-code pre.wrap .ec-line .code { overflow-x: clip; overflow-wrap: anywhere; word-break: normal; }
 .code-unit { white-space: nowrap; }
 .expressive-code pre.wrap .code .code-unit { display: inline-block; max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; word-break: normal; text-indent: 0; vertical-align: top; }
+/* The first unit of a line may take the room of the first line, which the
+   hanging indent leaves N characters wider than the content box
+   (code-presentation.mjs): fw-N while the code area is wide, fn-N while it
+   holds fewer than 32 characters, as the caps of the indent above. The
+   width of an inline-block shrinks to the content box, so these units take
+   their own width, capped by that room. */
+.expressive-code pre.wrap .code .code-unit:is(.fw-1, .fw-2, .fw-3, .fn-1, .fn-2, .fn-3) { width: max-content; }
+.expressive-code pre.wrap .code .code-unit.fw-1 { max-width: calc(100% + 1ch); }
+.expressive-code pre.wrap .code .code-unit.fw-2 { max-width: calc(100% + 2ch); }
+.expressive-code pre.wrap .code .code-unit.fw-3 { max-width: calc(100% + 3ch); }
+@container (max-width: 32ch) {
+  .expressive-code pre.wrap .code .code-unit.fn-0 { max-width: 100%; }
+  .expressive-code pre.wrap .code .code-unit.fn-1 { max-width: calc(100% + 1ch); }
+  .expressive-code pre.wrap .code .code-unit.fn-2 { max-width: calc(100% + 2ch); }
+  .expressive-code pre.wrap .code .code-unit.fn-3 { max-width: calc(100% + 3ch); }
+}
 .expressive-code pre.wrap > code { width: 100%; flex: 1 1 auto; }
 .expressive-code pre { width: 100%; box-sizing: border-box; padding-inline: 0; }
 /* Copy belongs to the title row, including untitled blocks. */

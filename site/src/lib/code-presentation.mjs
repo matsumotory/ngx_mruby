@@ -103,6 +103,18 @@ export const codePresentation = {
       // the first unit: a unit that does not fit after a deep indentation
       // would stay on that line and overflow the block at 200% text. A
       // <wbr> after the indentation lets the unit move to the next line.
+      // The first unit of a line may use the room that the first line has
+      // beyond the content box: the hanging indent (site.css) puts the
+      // content box min(K, cap) characters right of the line's start, where
+      // K is data-ec-indent (the indentation plus 3), and the first line
+      // starts at the indentation. Without it, a name such as
+      // mruby_content_handler_code that fits after its indentation broke
+      // inside at 402 px. fw-N is that room while the code area is wide
+      // (cap 15), fn-N while it holds fewer than 32 characters (cap 5).
+      const k = Number(line.properties.dataEcIndent ?? 0);
+      const indent = source.length - source.trimStart().length;
+      const first = code.children.find(node => node.properties?.className?.includes('code-unit'));
+      if (first && k) first.properties.className.push(`fw-${Math.max(0, Math.min(k, 15) - indent)}`, `fn-${Math.max(0, Math.min(k, 5) - indent)}`);
       const at = code.children.findIndex(node => node.properties?.className?.includes('indent'));
       if (at >= 0) code.children.splice(at + 1, 0, { type: 'element', tagName: 'wbr', properties: {}, children: [] });
     },
