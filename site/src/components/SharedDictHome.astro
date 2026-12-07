@@ -59,7 +59,7 @@ const notes = ja
       {blocks.filter(item => item.key === 'script').map(item => <Code code={item.text.replace(/\n$/, '')} lang={item.lang} title={item.title[ja ? 'ja' : 'en']} meta="trace" />)}
     </div>
     <p class="caption">{ja
-      ? <><code>Nginx.return</code>に<code class="trace-result">{example.rejection}</code>を渡すと、ステータス<code class="trace-result">{example.status}</code>が返ります。上限以内のときに返す<code>Nginx::DECLINED</code>は、リクエストを拒否せず、nginxに次のフェーズへ進むよう伝える値です。</>
+      ? <><code>Nginx.return</code>に<code class="trace-result">{example.rejection}</code>を渡すと、ステータス<code class="trace-result">{example.status}</code>が返ります。上限以内のとき、ハンドラは<code>Nginx.return</code>に<code>Nginx::DECLINED</code>を渡します。この値ではリクエストは拒否されず、nginxは次のフェーズへ進みます。</>
       : <>Passing <code class="trace-result">{example.rejection}</code> to <code>Nginx.return</code> sends status <code class="trace-result">{example.status}</code>. Within the limit the handler returns <code>Nginx::DECLINED</code>, which does not refuse the request: nginx goes on to the next phase.</>}</p>
     <div class="shared-dict-result">
       <h3>{ja ? <>キー<code class="trace-input">{example.key}</code>のリクエストへの3回のレスポンス</> : <>Three responses for <code class="trace-input">{example.key}</code></>}</h3>
@@ -86,6 +86,6 @@ const notes = ja
     <ul class="shared-dict-notes">
       {notes.map((note) => <li>{parts(note).map((p) => ('code' in p ? <code>{p.code}</code> : p.text))}</li>)}
     </ul>
-    <p><a href={guide}>{ja ? 'すべてのワーカーで1日のリクエストを数える方法と、ゾーンに空きが無くなったときの動き' : 'Count a daily limit across workers, and what happens when the zone is full'}</a></p>
+    <p><a href={guide}>{ja ? 'すべてのワーカーで1日のリクエストを数える方法と、ゾーンに空きが無いときにincrが発生させる例外' : 'Count a daily limit across workers, and what happens when the zone is full'}</a></p>
   </div>
 </section>

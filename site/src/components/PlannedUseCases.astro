@@ -113,7 +113,7 @@ const cases = [
     paragraphs: [
       [
         "モデルAPIの切替をAIゲートウェイで管理する用途です。v3開発版のリファレンス実装のプロキシは、プロバイダが529を返したリクエストを、モデルの代替先のプロバイダへ、そのプロバイダの認証情報で送り直します。結合テストがこれを確かめています。",
-        "上流の429や5xxでの切替と、429の後の待機期間は設計中です。レスポンスを送り始めた後は、別の生成結果につなぎ替えません。",
+        "上流の429や5xxでの切替と、429の後の待機期間は設計中です。プロキシは、アプリへレスポンスを送り始めた後には、別のプロバイダの生成結果に切り替えません。",
       ],
       [
         "An operator can manage model API fallback at the AI gateway. On the v3 development branch, the reference proxy resends a request that a provider answered with 529 to the model's fallback provider with that provider's credentials, and an integration test runs it.",
@@ -148,12 +148,12 @@ const cases = [
     title: ['log handlerで記録した値を外部へ送る', 'Export metadata recorded by the log handler'],
     paragraphs: [
       [
-        "サービスの運用者が、ステータス、レスポンスタイム、転送先を外部の集計基盤で確認する構想です。現在のlog handlerはネットワークのレスポンスを待てないため、上限付きのワーカーキューとタイマーで送信する処理を計画しています。",
-        "収集先の遅延でレスポンスを止めないよう、ノンブロッキングな通信を使います。キューの満杯時や送信失敗時の扱いも定めます。",
+        "サービスの運用者が、ステータス、レスポンスタイム、転送先を外部の集計基盤で確認する構想です。現在のlog handlerは収集先からのレスポンスを待てません。そこで、記録した値を上限付きのワーカーキューに入れ、タイマーで送る処理を計画しています。",
+        "収集先が遅れても、ワーカーがほかのリクエストを止めないよう、ノンブロッキングな通信を使います。キューの満杯時や送信失敗時の扱いも定めます。",
       ],
       [
         "A service operator could send status, response times and routing decisions to an external collector. Since the current log handler cannot wait for a network response, export is planned through a bounded worker queue and timers.",
-        "Non-blocking transport would keep collector delays from stalling responses. Behavior on a full queue or failed delivery would be defined.",
+        "Non-blocking transport would keep a slow collector from stalling the other requests of the worker. Behavior on a full queue or failed delivery would be defined.",
       ],
     ] },
 ];
