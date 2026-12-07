@@ -1,6 +1,7 @@
 ---
 import AgentFlow from './AgentFlow.astro';
 import HomeTitle from './HomeTitle.astro';
+import HeroTrace from './HeroTrace.astro';
 import ProjectBadges from './ProjectBadges.astro';
 import { latestPrereleaseTag, latestReleaseTag } from '../../scripts/lib/release-state.mjs';
 import { releaseBadge } from '../../scripts/lib/project-badges.mjs';
@@ -31,23 +32,23 @@ const startCommands = startBlock[1].split('\n').filter(line => line.startsWith('
 ---
 <div class="home home-v3">
   <div class="v3-intro">
-    <div class="v3-hero-text">
     <HomeTitle />
+    <div class="v3-hero-body">
     <div class="home-copy">
     <p class="lede">{ja ? 'ngx_mrubyはnginxの処理をRubyで拡張するモジュールです。AIアプリケーションとモデルAPIの間に置き、利用者キーをRubyで確認し、モデル別の転送先と上流の認証情報を選ぶAIゲートウェイを構成できます。' : 'ngx_mruby extends nginx with Ruby. Between an AI application and a model API, it can form an AI gateway whose Ruby rules check client keys and select model routes and upstream credentials.'}</p>
     <p>{ja ? 'ここでのAIアプリケーションは、チャットの画面からエージェントやMCPのホストまで、モデルAPIやMCPサーバーを呼び出すソフトウェア全般です。' : 'Here an AI application is any software that calls a model API or an MCP server, from chat front ends to agents and MCP hosts.'}</p>
-    <p>{ja ? '下のv3開発版の例では、リクエストされたモデルに応じた振り分けを手元ですぐに試せます。MCPゲートウェイなどへの拡張は、後半のユースケースで設計状況とともに説明しています。' : 'The v3 development example below lets you run model-based routing locally. Later use cases describe proposed extensions, including an MCP gateway, with their design status.'}</p>
+    <p>{ja ? '下では、shared dictでAPIキーごとのリクエスト数を制限する例と、AIゲートウェイでモデルごとに転送先を選ぶ例を紹介します。MCPゲートウェイなどへの拡張は、後半のユースケースで設計状況とともに説明しています。' : 'The examples below use a shared dict to limit requests per API key and an AI gateway to select a destination for each model. Later use cases describe proposed extensions, including an MCP gateway, with their design status.'}</p>
     </div>
-    <div class="v3-entry"><p class="actions"><a class="button-primary" href="#directions-title">{ja ? 'ユースケースを見る' : 'See the use cases'}</a></p><div class="v3-status"><p>{ja ? 'v3開発中' : 'v3 · In development'}{prerelease && <>{ja ? '・' : ' · '}<a class="prerelease-link" data-prerelease={prerelease} href={`https://github.com/matsumotory/ngx_mruby/releases/tag/${prerelease}`}>{ja ? `プレリリース${prerelease.slice(1)}を試す` : `Try the pre-release ${prerelease.slice(1)}`}</a></>}</p><p><a href={ja ? '/v2/ja/' : '/v2/'}>{ja ? '安定版2.7の導入と仕様' : 'Stable 2.7: install and reference'}</a>{' '}<a class="release-badge" data-badge="release" data-release={release.tag} href={release.href}><img src={release.src} alt={release.alt} width={release.width} height={release.height} decoding="async" /></a></p></div></div>
+    <p class="actions"><a class="button-primary" href="#try-title">{ja ? '手元で試す' : 'Try it locally'}</a></p>
+    <HeroTrace lang={lang} />
+    <div class="v3-meta"><div class="v3-status"><p>{ja ? 'v3開発中' : 'v3 · In development'}{prerelease && <>{ja ? '・' : ' · '}<a class="prerelease-link" data-prerelease={prerelease} href={`https://github.com/matsumotory/ngx_mruby/releases/tag/${prerelease}`}>{ja ? <>プレリリース<span class="version-label">{prerelease.slice(1)}</span>を試す</> : <>Try the pre-release <span class="version-label">{prerelease.slice(1)}</span></>}</a></>}</p><p><a href={ja ? '/v2/ja/' : '/v2/'}>{ja ? '安定版2.7の導入と仕様' : 'Stable 2.7: install and reference'}</a>{' '}<a class="release-badge" data-badge="release" data-release={release.tag} href={release.href}><img src={release.src} alt={release.alt} width={release.width} height={release.height} decoding="async" /></a></p></div>
+    <ProjectBadges compact />
     </div>
-    <img class="brand-showcase" src="/brand/ngx-mruby-llm-proxy.svg" alt="" width="128" height="128" />
+    </div>
   </div>
 
-  <ProjectBadges />
 
   <SharedDictHome lang={lang} />
-
-  <V3Now lang={lang} />
 
   <section class="v3-routing" aria-labelledby="routing">
     <div class="home-copy"><h2 id="routing">{ja ? 'リクエストされたモデルで、転送先を変える' : 'Route each model to its API'}</h2><p>{ja ? 'たとえば、チャットと文書要約で別のモデルを使う構成。アプリには共通のURLと利用者キーだけを設定し、リクエストで指定されたモデルから接続先を選びます。API用のキーを各アプリに配る必要はありません。下のボタンで、送信から応答までの違いを確かめられます。' : 'For example, use different models for chat and document summarization. Configure your apps with the same proxy URL and client key, then select a destination by model. You do not need to distribute upstream API keys to each app. Switch the model below to follow the request and response.'}</p></div>
@@ -57,7 +58,7 @@ const startCommands = startBlock[1].split('\n').filter(line => line.startsWith('
   </section>
 
   <section class="v3-try" aria-labelledby="try-title">
-    <div class="home-copy"><h2 id="try-title">{ja ? 'APIキーなしで、手元で試す' : 'Try it locally without a provider key'}</h2><p>{ja ? 'Docker Compose、git、curlがあれば、図と同じnginxと2つのモックAPIを起動できます。プロバイダーのアカウントは不要です。初回はソースのダウンロードとビルドが必要で、テキスト生成は行いません。' : 'With Docker Compose, git and curl, run the same nginx proxy and two mock APIs shown above. No provider account is needed. The first run downloads and builds from source; the mocks do not generate text.'}</p></div>
+    <div class="home-copy"><h2 id="try-title">{ja ? 'APIキーなしで、手元で試す' : 'Try it locally without a provider key'}</h2><p>{ja ? 'Docker Compose、git、curlがあれば、上の振り分け例のnginxと2つのモックAPIを起動できます。プロバイダーのアカウントは不要です。初回はソースのダウンロードとビルドが必要で、テキスト生成は行いません。' : 'With Docker Compose, git and curl, run the same nginx proxy and two mock APIs shown above. No provider account is needed. The first run downloads and builds from source; the mocks do not generate text.'}</p></div>
     <div class="try-workspace">
       <Code code={startCommands} lang="sh" title={ja ? 'ローカルで起動' : 'Start locally'} />
       <div class="try-next">
@@ -77,9 +78,13 @@ const startCommands = startBlock[1].split('\n').filter(line => line.startsWith('
 
   <section class="v3-integration" aria-labelledby="integration-title"><div class="home-copy"><h2 id="integration-title">{ja ? 'アプリに組み込む' : 'Connect your own application'}</h2><p>{ja ? 'アプリは、AIゲートウェイのうちモデルAPIを中継するプロキシへ、HTTPリクエストを送ります。プロキシではnginx.confに転送先とHTTPの設定を、route.rbに利用者キーの確認とモデルの対応表を書きます。Rubyが選んだ転送先とキーをnginxの変数に渡し、proxy_passとproxy_set_headerで中継します。' : 'Your app sends HTTP requests to the proxy, the part of the AI gateway that relays model API calls. Configure upstreams and HTTP transport in nginx.conf, and client-key checks and model mappings in route.rb. Ruby passes the selected destination and credential through nginx variables; proxy_pass and proxy_set_header handle the relay.'}</p><p>{ja ? '実際のAPIへ接続する際は、そのAPIのパス、認証方式、TLSなどの接続設定を合わせて検証します。このローカル例だけで実プロバイダーとの互換性を確認したことにはなりません。公開サービスでは別途、認証情報と運用設定を用意してください。' : 'For a real API, configure and verify its endpoint, authentication and transport requirements, including TLS. The local example does not establish real-provider compatibility. A public deployment also needs its own credentials and operational configuration.'}</p><p><a href={prefix + '/guides/agent-proxy/'}>{ja ? '実装済みの構成と制約を読む' : 'Read the implemented recipe and its limits'}</a></p></div></section>
 
+  <V3Now lang={lang} part="capabilities" />
+
+  <V3Now lang={lang} part="measured" />
+
   <section class="v3-protocols" aria-labelledby="protocol-title"><div class="home-copy"><h2 id="protocol-title">{ja ? 'HTTPとTCPの判断も、Rubyで書く' : 'Write HTTP and TCP policies in Ruby'}</h2></div><div class="protocol-list">
-    <div class="protocol-http"><img src="/brand/ngx-mruby-http.svg" alt="" width="80" height="80" /><div><h3>{ja ? 'リクエストヘッダで転送先を選ぶ' : 'Choose a backend from a request header'}</h3><p>{ja ? 'リクエストヘッダと対応表から転送先を選び、サービスごとの振り分けを実装します。' : 'Select an upstream from a request header and your routing table.'}</p><a href={prefix + '/guides/routing/'}>{ja ? 'HTTPの設定と実行例' : 'HTTP configuration and example'}</a></div></div>
-    <div class="protocol-stream"><img src="/brand/ngx-mruby-stream.svg" alt="" width="80" height="80" /><div><h3>{ja ? '接続元を確認しTCPを中継する' : 'Check the client before relaying TCP'}</h3><p>{ja ? '接続元のアドレスを許可表と照合し、バックエンドへ接続する前に許可・拒否を決めます。' : 'Check the client address against an allowlist before opening the upstream connection.'}</p><a href={prefix + '/guides/tcp/'}>{ja ? 'TCPの設定と実行例' : 'TCP configuration and example'}</a></div></div>
+    <div class="protocol-http"><div><h3>{ja ? 'リクエストヘッダで転送先を選ぶ' : 'Choose a backend from a request header'}</h3><p>{ja ? 'ヘッダと対応表から転送先を選び、サービスごとに振り分けます。' : 'Select an upstream from a request header and your routing table.'}</p><a href={prefix + '/guides/routing/'}>{ja ? 'HTTPの設定と実行例' : 'HTTP configuration and example'}</a></div></div>
+    <div class="protocol-stream"><div><h3>{ja ? '接続元を確認しTCPを中継する' : 'Check the client before relaying TCP'}</h3><p>{ja ? '接続元のアドレスを許可表と照合し、バックエンドへ接続する前に許可・拒否を決めます。' : 'Check the client address against an allowlist before opening the upstream connection.'}</p><a href={prefix + '/guides/tcp/'}>{ja ? 'TCPの設定と実行例' : 'TCP configuration and example'}</a></div></div>
   </div></section>
 
   <PlannedUseCases lang={lang} />

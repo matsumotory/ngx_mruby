@@ -1,0 +1,39 @@
+---
+import { Code } from 'astro-expressive-code/components';
+import { loadSample } from '../../scripts/lib/samples.mjs';
+import { HOME_SHARED_DICT_SAMPLE } from '../../scripts/lib/site.mjs';
+import { sharedDictExample } from '../lib/shared-dict-example.mjs';
+import path from 'node:path';
+const ja = Astro.props.lang === 'ja';
+const repoDir = path.resolve(process.cwd(), '..');
+const sample = loadSample(HOME_SHARED_DICT_SAMPLE, repoDir, 'the short home example');
+const example = sharedDictExample(sample, repoDir);
+const ordinals = ['1st', '2nd', '3rd'];
+const words = ['zero', 'one', 'two', 'three'];
+const times = words[example.rows.length] ?? String(example.rows.length);
+const lines = words[example.markedLines.length] ?? String(example.markedLines.length);
+const capitalized = text => text[0].toUpperCase() + text.slice(1);
+---
+<aside class="hero-trace" aria-label={ja ? 'APIキーごとに回数を制限する例' : 'Limit requests per API key'}>
+  <div class="hero-trace-input">
+    <p class="trace-label">{ja ? `同じキーで${example.rows.length}回送る。上限は${example.limit}回` : `The same key, sent ${times} times; the limit is ${example.limit}`}</p>
+    <p class="trace-request" translate="no">{example.header}: <code class="trace-input">{example.key}</code></p>
+  </div>
+  <div class="hero-trace-ruby">
+    <p class="trace-label">{ja ? `accessハンドラのRubyから${example.markedLines.length}行` : `${capitalized(lines)} lines of the access handler in Ruby`}</p>
+    <Code code={example.excerpt} lang="ruby" frame="none" meta="trace hero-trace" />
+  </div>
+  <div class="hero-trace-responses">
+    <p class="trace-label">{ja ? <><code class="trace-input" translate="no">{example.key}</code>への{example.rows.length}回の応答</> : <>{capitalized(times)} responses for <code class="trace-input" translate="no">{example.key}</code></>}</p>
+    <ol>
+      {example.rows.map((row, i) => <li class:list={{ 'trace-over-limit': i + 1 > example.limit }}>
+        <span class="trace-ordinal">{ja ? `${i + 1}回目` : ordinals[i] ?? `${i + 1}th`}</span>
+        <code class="trace-count" translate="no">count {i + 1} {i + 1 > example.limit ? '>' : '≤'} {example.limit}</code>
+        <code class="trace-response" translate="no"><strong class:list={{ 'trace-result': row.status === example.status }}>{row.status}</strong>{row.status !== example.status && <> {row.body}</>}</code>
+        {row.status === example.status && <code class="trace-body" translate="no">{row.body.split(/([{}:,])/).filter(Boolean).map(part => <><span class="code-unit">{part}</span><wbr /></>)}</code>}
+      </li>)}
+    </ol>
+    <p class="trace-note">{ja ? 'countは、Rubyのincrが返す値です。テストが確かめるのは、ステータスと本文です。' : 'count is the value that incr returns in Ruby; the test checks the status and the body.'}</p>
+  </div>
+  <a class="trace-detail" href="#shared-dict-title">{ja ? '詳しいコードとnginx.confを見る' : 'See the full code and nginx.conf'}</a>
+</aside>

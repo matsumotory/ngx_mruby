@@ -103,11 +103,14 @@ function main() {
     const tags = [...source.matchAll(/<Sample\b([^>]*)\/>/g)];
     if (!tags.length) problems.push(`${where}: site/src/content/docs/${rel} has no <Sample>: the home page shows an example that CI runs (3.3 item 8)`);
     const intro = elements(tree).find((e) => hasClass(e, 'v3-intro'));
-    const heroText = intro && elements(intro).find((e) => hasClass(e, 'v3-hero-text'));
-    if (!heroText || !elements(heroText).some((e) => e.tagName === 'h1' && e.properties?.id === '_top')) problems.push(`${where}: the heading is not in the first column of the hero (.v3-intro .v3-hero-text)`);
+    const heroText = intro && elements(intro).find((e) => hasClass(e, 'v3-hero-body'));
+    if (!heroText || !elements(intro).some((e) => e.tagName === 'h1' && e.properties?.id === '_top')) problems.push(`${where}: the hero needs its full-width heading and .v3-hero-body`);
+    const heroOrder = heroText && (heroText.children ?? []).filter((e) => e.type === 'element');
+    const expectedOrder = ['home-copy', 'actions', 'hero-trace', 'v3-meta'];
+    if (!heroOrder || heroOrder.length !== expectedOrder.length || heroOrder.some((e, i) => !hasClass(e, expectedOrder[i]))) problems.push(`${where}: the hero body must contain prose, action, short example, then release/CI context`);
     const actions = heroText ? elements(heroText).filter((e) => e.tagName === 'a' && (hasClass(e, 'button-primary') || hasClass(e, 'button-secondary') || hasClass(e, 'intro-link'))) : [];
-    if (actions.length !== 1 || actions[0].properties?.href !== '#directions-title') problems.push(`${where}: the hero has ${actions.length} action(s) (${actions.map((e) => e.properties?.href).join(', ')}), expected one to #directions-title`);
-    if (!elements(tree).some((e) => e.properties?.id === 'directions-title')) problems.push(`${where}: no element #directions-title for the hero's action`);
+    if (actions.length !== 1 || actions[0].properties?.href !== '#try-title') problems.push(`${where}: the hero has ${actions.length} action(s) (${actions.map((e) => e.properties?.href).join(', ')}), expected one to #try-title`);
+    if (!elements(tree).some((e) => e.properties?.id === 'try-title')) problems.push(`${where}: no element #try-title for the hero's action`);
     const status = heroText && elements(heroText).find((e) => hasClass(e, 'v3-status'));
     const statusLines = status ? (status.children ?? []).filter((e) => e.tagName === 'p') : [];
     if (statusLines.length !== 2 || !elements(statusLines[1]).some((e) => hasClass(e, 'release-badge'))) problems.push(`${where}: the status of the hero is not two lines with the release badge on the second`);
@@ -115,7 +118,7 @@ function main() {
     const releaseLinks = statusLines[0] ? elements(statusLines[0]).filter((e) => e.tagName === 'a' && /\/releases\/tag\//.test(e.properties?.href ?? '')) : [];
     const expected = prerelease ? [`https://github.com/matsumotory/ngx_mruby/releases/tag/${prerelease}`] : [];
     if (JSON.stringify(releaseLinks.map((e) => e.properties.href)) !== JSON.stringify(expected)) problems.push(`${where}: the first line of the status links to ${releaseLinks.map((e) => e.properties?.href).join(', ') || 'no release'}, expected ${expected.join(', ') || 'none'} (the newest pre-release of the git tags)`);
-    if (prerelease && !textContent(statusLines[0]).includes(prerelease.slice(1))) problems.push(`${where}: the first line of the status does not name ${prerelease.slice(1)}`);
+    if (prerelease && (!statusLines[0] || !textContent(statusLines[0]).includes(prerelease.slice(1)))) problems.push(`${where}: the first line of the status does not name ${prerelease.slice(1)}`);
     // The measured change: its month, method and source beside the numbers.
     const report = readPerfReport(path.join(SITE, 'src', 'data', HOME_PERF_REPORT));
     const measured = elements(tree).find((e) => hasClass(e, 'now-measured'));

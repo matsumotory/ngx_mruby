@@ -9,12 +9,13 @@
 import { getSiteRoute } from '../route.mjs';
 import { GITHUB_REF } from '../../scripts/lib/site.mjs';
 import { projectBadges } from '../../scripts/lib/project-badges.mjs';
+const compact = Astro.props.compact;
 const lang = getSiteRoute(Astro.locals).locale === 'ja' ? 'ja' : 'en';
 const badges = projectBadges(GITHUB_REF, lang);
 ---
-<ul class="project-badges" aria-label={lang === 'ja' ? '開発の取り組み' : 'Development practices'}>
+{compact ? <p class="project-quality"><a href={badges[0].href}>{lang === 'ja' ? 'CI・品質検査の状況' : 'CI and quality checks'}</a><img src={badges[0].src} alt={badges[0].alt} width={badges[0].width} height={badges[0].height} decoding="async" /></p> : <ul class="project-badges" aria-label={lang === 'ja' ? '開発の取り組み' : 'Development practices'}>
   {badges.map(badge => (
     <li><a class="project-badge" data-badge={badge.id} href={badge.href}><img src={badge.src} alt={badge.alt}
       width={badge.width} height={badge.height} decoding="async" referrerpolicy="no-referrer" /></a></li>
   ))}
-</ul>
+</ul>}

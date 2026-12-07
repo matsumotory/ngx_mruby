@@ -1,0 +1,5 @@
+---
+// Keep release identifiers whole without changing surrounding prose wrapping.
+const parts = Astro.props.text.split(/(\b\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.?\d+)?\b)/g);
+---
+{parts.map((text, i) => i % 2 ? <span class="version-label">{text}</span> : text)}
