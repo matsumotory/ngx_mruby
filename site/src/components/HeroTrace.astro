@@ -16,7 +16,7 @@ const capitalized = text => text[0].toUpperCase() + text.slice(1);
 ---
 <aside class="hero-trace" aria-label={ja ? 'APIキーごとにリクエストの回数を制限する例' : 'Limit requests per API key'}>
   <div class="hero-trace-input">
-    <p class="trace-label">{ja ? `同じAPIキーでリクエストを${example.rows.length}回送り、shared dictで数えます。上限は${example.limit}回です。` : `The same API key, sent ${times} times and counted in a shared dict; the limit is ${example.limit}`}</p>
+    <p class="trace-label">{ja ? `同じAPIキーでリクエストを${example.rows.length}回送り、shared dictで数えます。上限は${example.limit}回です。` : `The same API key, sent ${times} times and counted in a shared dictionary; the limit is ${example.limit}`}</p>
     <p class="trace-request"><code translate="no">{example.header}: <span class="trace-input">{example.key}</span></code></p>
     <p class="trace-legend">{ja ? '破線で囲んだ値を追ってください。赤い太字は、その値で決まった結果です。' : 'A dashed box marks the value to follow; bold red, the result it decides.'}</p>
   </div>

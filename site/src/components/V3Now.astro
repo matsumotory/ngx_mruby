@@ -83,7 +83,7 @@ const newItems = [
     title: ['エージェントプロキシのリファレンス実装を動かす', 'Run the reference implementation of the agent proxy'],
     text: [
       '`examples/agent-proxy`は、上の2つの機能に、shared dictと最初のバイトまでのタイムアウトを組み合わせた、Claude CodeとCodexのためのプロキシの構成です。キーごとのトークンと金額の予算、プロバイダごとの認証情報、プロバイダが529を返したときのフォールバック先を備えています。3つのモックのプロバイダの前に置いてDocker Composeで動かせます。2026年12月に、Claude CodeとCodexをこのプロキシ経由でAnthropicとOpenAIのモデルAPIにつないで動かし、その試験で見つかった使用量の数え漏れを直してから、もう一度動かしました。',
-      '`examples/agent-proxy` combines the two parts above with the shared dict and the first-byte deadline in one configuration for Claude Code and Codex: token and money budgets per key, the credentials of each provider, and a fallback provider on 529. It runs locally with Docker Compose in front of three mock providers. Claude Code and Codex have been run through it against the Anthropic and OpenAI APIs (December 2026), before and after the fix of the usage counting that the first run showed.',
+      '`examples/agent-proxy` combines the two parts above with the shared dictionary and the first-byte deadline in one configuration for Claude Code and Codex: token and money budgets per key, the credentials of each provider, and a fallback provider on 529. It runs locally with Docker Compose in front of three mock providers. Claude Code and Codex have been run through it against the Anthropic and OpenAI APIs (December 2026), before and after the fix of the usage counting that the first run showed.',
     ],
     href: prefix + (ja ? '/guides/agent-proxy/#実装済みリファレンス実装のプロキシ' : '/guides/agent-proxy/#implemented-on-next-the-reference-proxy'),
     link: ['エージェントプロキシのリファレンス実装を説明するガイド', 'Guide: how the reference implementation of the agent proxy is built'],
@@ -157,7 +157,7 @@ const change = ja ? '変化' : 'Change';
         : <>Added in <span class="version-label">{release}</span></>}</h3>
       <p><VersionText text={ja
         ? `${release}で、AIゲートウェイに必要な次の2つの機能と、それらで作ったエージェントプロキシのリファレンス実装が入りました。2つの機能は、上のshared dictと組み合わせて使えます。同梱のmrubyも、4.1.0のrc2から正式版になりました。`
-        : `${release} adds two parts that an AI gateway needs, which work with the shared dict above, and the reference implementation of an agent proxy built on them. It also bundles the final mruby 4.1.0 in place of 4.1.0-rc2.`} /></p>
+        : `${release} adds two parts that an AI gateway needs, which work with the shared dictionary above, and the reference implementation of an agent proxy built on them. It also bundles the final mruby 4.1.0 in place of 4.1.0-rc2.`} /></p>
     </div>
     <ul class="now-list" role="list">
       {newItems.map((item) => <li>
@@ -174,7 +174,7 @@ const change = ja ? '変化' : 'Change';
         : <>Added through <span class="version-label">{earlierRelease}</span></>}</h3>
       <p><VersionText text={ja
         ? `${earlierRelease}までのプレリリースでも、上のshared dictのほかに、2.xから次の5つがすでに変わっています。`
-        : `The pre-releases up to ${earlierRelease} already changed these five points against 2.x, besides the shared dict above.`} /></p>
+        : `The pre-releases up to ${earlierRelease} already changed these five points against 2.x, besides the shared dictionary above.`} /></p>
     </div>
     <ul class="now-list now-earlier-list" role="list">
       {earlierItems.map((item) => <li>

@@ -394,7 +394,7 @@ and 2026-12-08):
    stands in the right column, its top aligned with the first paragraph; on
    phones it follows the primary button. It is the summary; the full example
    is below it, and there is no third copy.
-4. The shared dict, with the full example in reading order: the request, the
+4. The shared dictionary, with the full example in reading order: the request, the
    Ruby handler, the three responses as a table, then nginx.conf, the test
    that checks it and its last change (the section is directly below the hero
    since 2026-12-06).
