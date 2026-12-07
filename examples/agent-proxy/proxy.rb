@@ -6,8 +6,9 @@ module AgentProxy
   # The error types of the statuses that the proxy answers itself, in the
   # error format of the Messages API and of the Responses API.
   MESSAGES_ERROR_TYPES = { 400 => 'invalid_request_error', 401 => 'authentication_error', 403 => 'permission_error',
-                           404 => 'not_found_error', 429 => 'rate_limit_error', 529 => 'overloaded_error' }
-  RESPONSES_ERROR_TYPES = { 429 => 'rate_limit_error', 529 => 'server_error' }
+                           404 => 'not_found_error', 429 => 'rate_limit_error', 500 => 'api_error',
+                           529 => 'overloaded_error' }
+  RESPONSES_ERROR_TYPES = { 429 => 'rate_limit_error', 500 => 'server_error', 529 => 'server_error' }
 
   module_function
 
@@ -57,6 +58,13 @@ module AgentProxy
     spec = MODELS[model]
     unless spec && spec['api'] == r.uri && client['models'].include?(model)
       return reject(r, 403, "this key may not use the model on #{r.uri}")
+    end
+    # tables.rb stops the worker when a model lacks its prices; a tables.rb
+    # copied from 3.0.0-beta.1 has no such check, so its models are refused
+    # here instead of going through uncharged.
+    unless spec['prices']
+      Nginx.errlogger Nginx::LOG_ERR, "agent proxy: the model #{model} has no 'prices' in tables.rb"
+      return reject(r, 500, "the model #{model} has no prices in tables.rb")
     end
 
     dict = Nginx::SharedDict['agent_usage']

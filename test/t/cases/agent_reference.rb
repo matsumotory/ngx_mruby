@@ -174,8 +174,11 @@ t.assert('agent reference', 'the budget of a key counts the requests of both API
   # the key's own credential for provider b (credentials of trial)
   t.assert_equal 'x-mock-port:12373,x-mock-authorization:Bearer local-upstream-b-trial,x-front-sni:provider-b.test,' \
                  'x-front-host:provider-b.test,content-type:text/event-stream', reference('shared_responses_headers')
-  # 256 bytes: 64 input tokens; 150 events; 214 tokens of the 200 of the key
-  t.assert_equal reference_line('shared_responses', 'shared', 'mock-gpt', 'b', 200, '200', '64', '150', '1328'),
+  # 256 bytes: 64 uncached input tokens, and 300 written to the cache, 100
+  # of them for the longer lifetime (input_tokens 364 of the Responses API
+  # include them); 150 events; 514 tokens of the 200 of the key:
+  # 64 * 2 + 200 * 2.5 + 100 * 5 + 150 * 8
+  t.assert_equal reference_line('shared_responses', 'shared', 'mock-gpt', 'b', 200, '200', '364', '150', '2328'),
                  reference_log('shared_responses')
   t.assert_equal '429|{"type":"error","error":{"type":"rate_limit_error","message":"the budget of this key is used up"}}',
                  reference('shared_messages')

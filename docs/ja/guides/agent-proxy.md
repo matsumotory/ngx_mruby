@@ -99,7 +99,7 @@ compared: test/html/agent_proxy_log.expected
 
 ### 実装済み：最初のバイトの期限
 
-[`mruby_upstream_first_byte_timeout`](../../directives/README.md#mruby_upstream_first_byte_timeout)は、プロバイダのレスポンスヘッダが届くまでの時間に、`proxy_read_timeout`とは別の上限を設定します。`proxy_read_timeout`は、ストリームの最も長い休止より長くする必要があります。下のレシピのlocationは、upstreamブロックを変数で選びます。そのlocationでは、次のように書きます。
+[`mruby_upstream_first_byte_timeout`](../../directives/README.md#mruby_upstream_first_byte_timeout)は、プロバイダのレスポンスヘッダが届くまでの時間に、`proxy_read_timeout`とは別の上限を設定します。`proxy_read_timeout`は、ストリームの最も長い休止より長くする必要があります。上のレシピのlocationは、upstreamブロックを変数で選びます。そのlocationでは、次のように書きます。
 
 ```nginx
 location = /v1/messages {
@@ -109,7 +109,7 @@ location = /v1/messages {
 }
 ```
 
-リクエストを受け付けたまま何も送らないプロバイダへの接続を、nginxは20秒で打ち切り、クライアントに504を返します。始まったストリームは、600秒まで休止できます。`proxy_next_upstream timeout non_idempotent`を書くと、nginxは504を返す代わりに、リクエストをupstreamブロックの次のサーバーへ送ります。最初のプロバイダが処理を始めていたPOSTは、二重に処理されます。[`upstream_first_byte_timeout.rb`](../../../test/t/cases/upstream_first_byte_timeout.rb)は、遅れて応答するサーバー、途中までしか送らないサーバー、応答しないサーバーを使って、このディレクティブの動作を確かめます。下のレシピと組み合わせたテストはありません。
+リクエストを受け付けたまま何も送らないプロバイダへの接続を、nginxは20秒で打ち切り、クライアントに504を返します。始まったストリームは、600秒まで休止できます。`proxy_next_upstream timeout non_idempotent`を書くと、nginxは504を返す代わりに、リクエストをupstreamブロックの次のサーバーへ送ります。最初のプロバイダが処理を始めていたPOSTは、二重に処理されます。[`upstream_first_byte_timeout.rb`](../../../test/t/cases/upstream_first_byte_timeout.rb)は、遅れて応答するサーバー、途中までしか送らないサーバー、応答しないサーバーを使って、このディレクティブの動作を確かめます。上のレシピと組み合わせたテストはありません。
 
 ### 実装済み：イベントのストリームから使用量を読む
 
@@ -117,7 +117,7 @@ location = /v1/messages {
 
 ### 実装済み：リファレンス実装のプロキシ
 
-[リファレンス実装のプロキシ](#リファレンス実装のプロキシを動かす)は、ここまでの機能を1つの設定にまとめた、Claude CodeとCodexのためのプロキシです。キーごとのトークンと金額の予算をshared dictに置きます。ストリームから読んだ使用量は、プロンプトキャッシュのトークンも含めて、ログのハンドラがキーに計上します。プロバイダごとのHostと認証情報を設定し、529のときはMessages APIの別のプロバイダへフォールバックします。キーごとに`GET /v1/models`に答え、WebSocketへのUpgradeのリクエストには400を返します。ストリームでないレスポンスの使用量は計上しません。この例で省いたことは、[README](../../../examples/agent-proxy/README.md#what-the-example-leaves-out)に挙げています。
+[リファレンス実装のプロキシ](#リファレンス実装のプロキシを動かす)は、ここまでの機能を1つの設定にまとめた、Claude CodeとCodexのためのプロキシです。キーごとのトークンと金額の予算をshared dictに置きます。shared dictは、nginxの共有メモリにあるキーと値の置き場所で、すべてのワーカープロセスが読み書きします。ストリームから読んだ使用量は、プロンプトキャッシュのトークンも含めて、ログのハンドラがキーに計上します。プロバイダごとのHostと認証情報を設定し、529のときはMessages APIの別のプロバイダへフォールバックします。キーごとに`GET /v1/models`に答え、WebSocketへのUpgradeのリクエストには400を返します。ストリームでないレスポンスの使用量は計上しません。この例で省いたことは、[README](../../../examples/agent-proxy/README.md#what-the-example-leaves-out)に挙げています。
 
 2026年12月7日に、Claude Code 2.1.221とCodex CLI 0.174.0を、Anthropic APIとOpenAI APIをプロバイダにしたリファレンス実装のプロキシにつないで動かしました。どちらのクライアントも、下の設定で動きました。この試験で、リファレンス実装のプロキシの不具合が2つ見つかり、今は直っています。2つの不具合は、プロンプトキャッシュのトークンを数えていなかったことと、プロバイダが圧縮したストリームのイベントを読めていなかったことです。直した後のプロキシは、モックのプロバイダでだけ動かしています。
 
@@ -233,8 +233,8 @@ source: examples/agent-proxy/nginx.conf 13-124
 at: 48ec46aaa 2026-12-07
 key: `Authorization`か<wbr>`x-api-key`の<wbr>クライアントの<wbr>キーを<wbr>確かめ、<wbr>登録されていない<wbr>キーには<wbr>JSONの<wbr>ボディで<wbr>401を<wbr>返す
 limit: レシピの<wbr>`limit_conn`が、<wbr>キーごとに<wbr>2つ目の<wbr>同時の<wbr>ストリームへ<wbr>429を<wbr>返す
-route: accessハンドラが<wbr>ボディの<wbr>`model`で<wbr>プロバイダを<wbr>選んで<wbr>認証情報を<wbr>差し替え、<wbr>許可していない<wbr>モデルには<wbr>403を<wbr>返す
-budget: リファレンス実装の<wbr>プロキシが<wbr>shared dictで<wbr>キーの<wbr>トークンと<wbr>金額の<wbr>予算を<wbr>確かめ、<wbr>使い切っていれば<wbr>429を<wbr>返す
+route: accessハンドラが<wbr>ボディの<wbr>`model`を<wbr>読み、<wbr>キーに<wbr>許可していない<wbr>モデルには<wbr>403を<wbr>返す
+budget: リファレンス実装の<wbr>プロキシが<wbr>shared dictで<wbr>キーの<wbr>予算を<wbr>確かめて<wbr>429を<wbr>返すか、<wbr>プロバイダを<wbr>選んで<wbr>認証情報を<wbr>差し替える
 upstream: `proxy_pass`が<wbr>プロバイダの<wbr>認証情報、<wbr>Host、<wbr>TLSの<wbr>サーバー名を<wbr>付け、<wbr>`Accept-Encoding`を<wbr>外して<wbr>送る
 fallback: プロバイダが<wbr>529を<wbr>返すと、<wbr>クライアントに<wbr>何も<wbr>届かない<wbr>うちに<wbr>`@fallback`へ<wbr>移り、<wbr>リクエストを<wbr>同じ<wbr>APIの<wbr>別の<wbr>プロバイダへ<wbr>送る
 answer: プロバイダの<wbr>ほかの<wbr>レスポンスは、<wbr>ストリームも<wbr>エラーも、<wbr>そのまま<wbr>クライアントに<wbr>届く

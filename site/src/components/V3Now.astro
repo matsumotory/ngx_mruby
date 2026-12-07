@@ -77,8 +77,8 @@ const newItems = [
   {
     title: ['エージェントプロキシのリファレンス実装を動かす', 'Run the reference implementation of the agent proxy'],
     text: [
-      '`examples/agent-proxy`は、上の2つの機能に、共有辞書と最初のバイトまでのタイムアウトを組み合わせた、Claude CodeとCodexのためのプロキシの構成です。キーごとのトークンと金額の予算、プロバイダごとの認証情報、プロバイダが529を返したときのフォールバック先を備えています。3つのモックのプロバイダの前に置いてDocker Composeで動かせます。2026年12月に、Claude CodeとCodexをこのプロキシ経由でAnthropicとOpenAIのモデルAPIにつないで動かしました。',
-      '`examples/agent-proxy` combines the two parts above with the shared dictionary and the first-byte deadline in one configuration for Claude Code and Codex: token and money budgets per key, the credentials of each provider, and a fallback provider on 529. It runs locally with Docker Compose in front of three mock providers. Claude Code and Codex have been run through it against the Anthropic and OpenAI APIs (December 2026).',
+      '`examples/agent-proxy`は、上の2つの機能に、shared dictと最初のバイトまでのタイムアウトを組み合わせた、Claude CodeとCodexのためのプロキシの構成です。キーごとのトークンと金額の予算、プロバイダごとの認証情報、プロバイダが529を返したときのフォールバック先を備えています。3つのモックのプロバイダの前に置いてDocker Composeで動かせます。2026年12月に、直す前の版のプロキシを経由して、Claude CodeとCodexをAnthropicとOpenAIのモデルAPIにつないで動かしました。直した版は、モックのプロバイダでだけ動かしています。',
+      '`examples/agent-proxy` combines the two parts above with the shared dictionary and the first-byte deadline in one configuration for Claude Code and Codex: token and money budgets per key, the credentials of each provider, and a fallback provider on 529. It runs locally with Docker Compose in front of three mock providers. Claude Code and Codex have been run through the version before its latest fixes against the Anthropic and OpenAI APIs (December 2026); the fixed version has been run with the mocks only.',
     ],
     href: prefix + (ja ? '/guides/agent-proxy/#実装済みリファレンス実装のプロキシ' : '/guides/agent-proxy/#implemented-on-next-the-reference-proxy'),
     link: ['エージェントプロキシのリファレンス実装を説明するガイド', 'Guide: how the reference implementation of the agent proxy is built'],

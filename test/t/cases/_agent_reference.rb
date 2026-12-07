@@ -191,11 +191,13 @@ def run_agent_reference(nginx)
 
   # the budget of a key counts the requests of both APIs: a Responses stream
   # of the key shared (the models and budgets of trial) uses up its 200
-  # tokens, and its next Messages request gets 429
+  # tokens, and its next Messages request gets 429. The stream also writes
+  # to the prompt cache for both lifetimes (cache_write_tokens_details).
   shared = { 'x-api-key' => 'local-key-shared' }
   body = MockLLM.request_body(256, model: 'mock-gpt', stream: true, api: :responses)
-  send.call('shared_responses', '/v1/responses', shared.merge('x-mock-events' => '150'), body,
-            expected: MockLLM.stream_body(body, api: :responses, events: 150))
+  send.call('shared_responses', '/v1/responses',
+            shared.merge('x-mock-events' => '150', 'x-mock-cache-write' => '300', 'x-mock-cache-write-long' => '100'), body,
+            expected: MockLLM.stream_body(body, api: :responses, events: 150, cache: MockLLM::Cache.new(300, 100, 0)))
   send.call('shared_messages', '/v1/messages', shared, MockLLM.request_body(256, model: 'mock-claude-small', stream: true))
 
   log = nginx.prefix_path('agent.log')

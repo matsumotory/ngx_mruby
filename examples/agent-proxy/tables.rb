@@ -26,9 +26,10 @@ module AgentProxy
   }
 
   # Model => the path of its API, its provider, and the provider that gets
-  # the request when the first answers 529 (c, which takes the Messages API
-  # only, for every model of /v1/messages); its prices; and the fields of GET /v1/models. Claude Code
-  # lists a model from the gateway only when its id contains "claude".
+  # the request when the first answers 529 (c, which takes the Messages
+  # API only, for every model of /v1/messages); its prices; and the fields
+  # of GET /v1/models. Claude Code lists a model from the gateway only when
+  # its id contains "claude".
   #
   # The prices are in millionths of a dollar per million tokens: $0.30 per
   # million tokens is 300_000, the cache-read price of mock-claude-large.
@@ -68,8 +69,8 @@ module AgentProxy
 
   # A model without all five prices stops the worker when it starts, with
   # this message in the error log, instead of letting its requests through
-  # uncharged (the prices of a tables.rb of 3.0.0-beta.1 were input_price
-  # and output_price).
+  # uncharged. A tables.rb of 3.0.0-beta.1 (input_price and output_price)
+  # has no such check: AgentProxy.admit then answers its models with 500.
   PRICE_KEYS = %w[input output cache_write cache_write_long cache_read]
   MODELS.each do |id, model|
     raise "#{id}: 'prices' needs #{PRICE_KEYS.join(', ')}" unless PRICE_KEYS.all? { |k| (model['prices'] || {})[k] }

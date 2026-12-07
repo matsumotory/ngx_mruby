@@ -156,7 +156,7 @@ real-provider interoperability or conversion between API formats.
 [`mruby_upstream_first_byte_timeout`](../directives/README.md#mruby_upstream_first_byte_timeout)
 bounds the wait for the header of a provider's response, apart from
 `proxy_read_timeout`, which a stream needs longer than its longest pause.
-In the location of a recipe below, which names its upstream block by a
+In the location of a recipe above, which names its upstream block by a
 variable, it reads:
 
 ```nginx
@@ -174,7 +174,7 @@ the request to the next server of the block instead; a POST that the first
 provider has begun to work on is then worked on twice.
 [`upstream_first_byte_timeout.rb`](../../test/t/cases/upstream_first_byte_timeout.rb)
 checks the directive against servers that answer late, in parts or never,
-not with the recipes below.
+not with the recipes above.
 
 ### Implemented on next: usage from the event stream
 
@@ -434,8 +434,8 @@ source: examples/agent-proxy/nginx.conf 13-124
 at: 48ec46aaa 2026-12-07
 key: The client key in `Authorization` or `x-api-key` is checked; an unknown key gets 401 with a JSON body
 limit: The recipes limit the concurrent streams of a key with `limit_conn`; a second stream gets 429
-route: The access handler reads the `model` of the body, chooses the provider and swaps the credential; 403 for a model that the key may not use
-budget: The reference proxy checks the token and money budgets of the key in a shared dictionary; 429 when one is used up
+route: The access handler reads the `model` of the body; 403 for a model that the key may not use
+budget: The reference proxy checks the token and money budgets of the key in a shared dictionary (429 when one is used up), then chooses the provider and swaps the credential
 upstream: `proxy_pass` sends the request with the provider's credential, Host and TLS server name, without `Accept-Encoding`
 fallback: A 529 of the provider goes to `@fallback` before anything reaches the client, and on to another provider of the same API
 answer: Every other answer of the provider, a stream or an error, reaches the client unchanged

@@ -61,8 +61,10 @@ key of the client `team`; `trial.conf` that of the client `trial`.
 
 ## List the models of a key
 
-Claude Code asks a gateway for `GET /v1/models` to find the models it may
-offer. The proxy answers with the models that `tables.rb` allows for the
+With `CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY=1`, Claude Code asks a
+gateway for `GET /v1/models` to find the models it may offer (see the
+[agent proxy guide](../../docs/guides/agent-proxy.md#connect-claude-code)
+for when it does). The proxy answers with the models that `tables.rb` allows for the
 key, in the format of the Anthropic Models API:
 
 ```console
@@ -70,7 +72,7 @@ $ curl -K team.conf localhost:8080/v1/models
 {"data":[{"type":"model","id":"mock-claude-large","display_name":"Mock Claude Large","created_at":"2026-12-01T00:00:00Z"},{"type":"model","id":"mock-claude-small","display_name":"Mock Claude Small","created_at":"2026-12-01T00:00:00Z"},{"type":"model","id":"mock-gpt","display_name":"Mock GPT","created_at":"2026-12-01T00:00:00Z"}],"has_more":false,"first_id":"mock-claude-large","last_id":"mock-gpt"}
 ```
 
-## Stream a message
+## Stream a response of the Messages API
 
 `message.json` asks `mock-claude-large` for a stream. The header
 `x-mock-events: 2` tells the mock to send two text events; the proxy sends
@@ -138,7 +140,7 @@ x-mock-port: 9001
 x-mock-x-api-key: local-upstream-a
 ```
 
-## Stream a response for Codex
+## Stream a response of the Responses API
 
 Codex sends the Responses API to `/v1/responses`. `mock-gpt` is a model of
 provider B, which gets its credential in `Authorization`, as the OpenAI API
@@ -271,7 +273,9 @@ $ docker compose up -d --wait --no-deps provider-a
   Responses API over HTTP only.
 - The keys and prices are in `tables.rb`, which nginx reads when it starts.
   A model of `tables.rb` without its five prices stops the workers at the
-  start, with the model in the error log.
+  start, with the model in the error log. A `tables.rb` copied from
+  3.0.0-beta.1 has no such check; the proxy answers the requests of its
+  models with 500 and names the model in the error log.
 
 ## Real providers
 
@@ -333,9 +337,12 @@ first. Keep the provider keys out of the files of the repository.
    it cannot read a key file of mode 0600 that root owns; `proxy.rb` can.
    For the OpenAI API, give each member a project key of their own in the
    `credentials` of the member's key, read in `proxy.rb` the same way.
-4. In `tables.rb`, list the models of the providers with their five
-   prices, from the price page of each provider, in millionths of a dollar
-   per million tokens.
+4. In `tables.rb`, replace the client keys of `KEYS`, which are public
+   demonstration values, with keys of your own for each member, and set
+   the `tokens` and `micro_usd` that each key may use in `BUDGET_PERIOD`;
+   `team.conf` and `trial.conf` hold the demonstration keys too. List the
+   models of the providers with their five prices, from the price page of
+   each provider, in millionths of a dollar per million tokens.
 5. In `tables.rb`, name as the `fallback` of a model only a provider that
    takes the same API and the same model, such as another endpoint of the
    Messages API of your organization in place of mock C, or remove the
@@ -522,8 +529,9 @@ module AgentProxy
   # The error types of the statuses that the proxy answers itself, in the
   # error format of the Messages API and of the Responses API.
   MESSAGES_ERROR_TYPES = { 400 => 'invalid_request_error', 401 => 'authentication_error', 403 => 'permission_error',
-                           404 => 'not_found_error', 429 => 'rate_limit_error', 529 => 'overloaded_error' }
-  RESPONSES_ERROR_TYPES = { 429 => 'rate_limit_error', 529 => 'server_error' }
+                           404 => 'not_found_error', 429 => 'rate_limit_error', 500 => 'api_error',
+                           529 => 'overloaded_error' }
+  RESPONSES_ERROR_TYPES = { 429 => 'rate_limit_error', 500 => 'server_error', 529 => 'server_error' }
 
   module_function
 
@@ -573,6 +581,13 @@ module AgentProxy
     spec = MODELS[model]
     unless spec && spec['api'] == r.uri && client['models'].include?(model)
       return reject(r, 403, "this key may not use the model on #{r.uri}")
+    end
+    # tables.rb stops the worker when a model lacks its prices; a tables.rb
+    # copied from 3.0.0-beta.1 has no such check, so its models are refused
+    # here instead of going through uncharged.
+    unless spec['prices']
+      Nginx.errlogger Nginx::LOG_ERR, "agent proxy: the model #{model} has no 'prices' in tables.rb"
+      return reject(r, 500, "the model #{model} has no prices in tables.rb")
     end
 
     dict = Nginx::SharedDict['agent_usage']
@@ -757,9 +772,10 @@ module AgentProxy
   }
 
   # Model => the path of its API, its provider, and the provider that gets
-  # the request when the first answers 529 (c, which takes the Messages API
-  # only, for every model of /v1/messages); its prices; and the fields of GET /v1/models. Claude Code
-  # lists a model from the gateway only when its id contains "claude".
+  # the request when the first answers 529 (c, which takes the Messages
+  # API only, for every model of /v1/messages); its prices; and the fields
+  # of GET /v1/models. Claude Code lists a model from the gateway only when
+  # its id contains "claude".
   #
   # The prices are in millionths of a dollar per million tokens: $0.30 per
   # million tokens is 300_000, the cache-read price of mock-claude-large.
@@ -799,8 +815,8 @@ module AgentProxy
 
   # A model without all five prices stops the worker when it starts, with
   # this message in the error log, instead of letting its requests through
-  # uncharged (the prices of a tables.rb of 3.0.0-beta.1 were input_price
-  # and output_price).
+  # uncharged. A tables.rb of 3.0.0-beta.1 (input_price and output_price)
+  # has no such check: AgentProxy.admit then answers its models with 500.
   PRICE_KEYS = %w[input output cache_write cache_write_long cache_read]
   MODELS.each do |id, model|
     raise "#{id}: 'prices' needs #{PRICE_KEYS.join(', ')}" unless PRICE_KEYS.all? { |k| (model['prices'] || {})[k] }
