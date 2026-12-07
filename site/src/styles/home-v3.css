@@ -244,12 +244,13 @@ html:has(.home-v3) .site-container { margin-inline: auto; }
 .home-v3 .hero-trace .trace-legend { margin-top: var(--space-1); }
 .home-v3 .hero-trace code { background: transparent; padding: 0; border-radius: 0; line-break: normal; }
 .hero-trace-input { padding-block: var(--space-2); }
-.home-v3 .hero-trace .trace-request { margin-top: var(--space-1); font-family: var(--font-mono); font-size: var(--text-code); line-height: var(--leading-code); }
-.hero-trace-ruby { background: var(--color-bg-tertiary); padding: var(--space-3) var(--space-4); }
+.home-v3 .hero-trace .trace-request { margin-top: var(--space-1); line-height: var(--leading-code); }
+.home-v3 .hero-trace .trace-request code { font-size: var(--text-code); }
+.hero-trace-ruby { background: var(--color-bg-tertiary); padding: var(--space-3) 0; }
+.home-v3 .hero-trace-ruby > .trace-label { padding-inline: var(--space-4); }
 .home-v3 .hero-trace .expressive-code { margin: var(--space-1) 0 0; }
 .home-v3 .hero-trace .expressive-code :is(.frame, pre) { border: 0; border-radius: 0; background: transparent; padding: 0; margin: 0; }
 .home-v3 .hero-trace .expressive-code .trace-decision { background: transparent; }
-.home-v3 .hero-trace .expressive-code pre.wrap .ec-line > .code { padding-inline: 3ch 0; text-indent: -3ch; }
 .expressive-code .trace-comparison, .expressive-code .trace-comparison span { color: var(--color-text-primary) !important; font-weight: 600; }
 .hero-trace-responses { padding-top: var(--space-3); }
 .home-v3 .hero-trace-responses > .trace-label { color: var(--color-text-primary); }

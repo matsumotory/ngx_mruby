@@ -1114,10 +1114,6 @@ html { scrollbar-color: var(--color-border-strong) var(--color-bg-primary); }
 .expressive-code :is(.trace-input, .trace-result) span { color: inherit !important; }
 .expressive-code .trace-decision { background: var(--color-decision); }
 .site-markdown-content .expressive-code mark span { color: inherit !important; }
-@media (max-width: 800px) {
-  .expressive-code pre.wrap .ec-line[class] > .code { padding-inline: calc(var(--space-3) + 3ch) var(--space-3); text-indent: -3ch; }
-  .expressive-code pre.wrap .ec-line .code span.indent { display: inline-block; max-width: 2ch; white-space: pre; }
-}
 
 .site-markdown-content .expressive-code mark { color: var(--color-text-primary); background: var(--color-code-mark); }
 

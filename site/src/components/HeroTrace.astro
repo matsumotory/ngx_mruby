@@ -17,8 +17,8 @@ const capitalized = text => text[0].toUpperCase() + text.slice(1);
 <aside class="hero-trace" aria-label={ja ? 'APIキーごとに回数を制限する例' : 'Limit requests per API key'}>
   <div class="hero-trace-input">
     <p class="trace-label">{ja ? `同じAPIキーで${example.rows.length}回送る。上限は${example.limit}回` : `The same API key, sent ${times} times; the limit is ${example.limit}`}</p>
-    <p class="trace-request" translate="no">{example.header}: <code class="trace-input">{example.key}</code></p>
-    <p class="trace-legend">{ja ? '破線の囲みは送った値、赤い太字は返った結果です。' : 'A dashed box marks the value sent; bold red marks the result.'}</p>
+    <p class="trace-request"><code translate="no">{example.header}: <span class="trace-input">{example.key}</span></code></p>
+    <p class="trace-legend">{ja ? '破線の囲みは送った値、赤い太字は返った結果です。' : 'A dashed box marks the key sent; bold red, the result.'}</p>
   </div>
   <div class="hero-trace-ruby">
     <p class="trace-label">{ja ? `accessハンドラのRubyから${example.markedLines.length}行` : `${capitalized(lines)} lines of the access handler in Ruby`}</p>
