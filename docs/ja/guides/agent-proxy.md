@@ -234,7 +234,7 @@ at: 48ec46aaa 2026-12-07
 key: `Authorization`か<wbr>`x-api-key`の<wbr>クライアントの<wbr>キーを<wbr>確かめ、<wbr>登録されていない<wbr>キーには<wbr>JSONの<wbr>ボディで<wbr>401を<wbr>返す
 limit: レシピの<wbr>`limit_conn`が、<wbr>キーごとに<wbr>2つ目の<wbr>同時の<wbr>ストリームへ<wbr>429を<wbr>返す
 route: accessハンドラが<wbr>ボディの<wbr>`model`を<wbr>読み、<wbr>キーに<wbr>許可していない<wbr>モデルには<wbr>403を<wbr>返す
-budget: リファレンス実装の<wbr>プロキシが<wbr>shared dictで<wbr>キーの<wbr>予算を<wbr>確かめ、<wbr>使い切っていれば<wbr>429を<wbr>返し、<wbr>残っていれば<wbr>プロバイダを<wbr>選んで<wbr>認証情報を<wbr>差し替える
+budget: リファレンス実装の<wbr>プロキシが<wbr>キーの<wbr>予算を<wbr>確かめ、<wbr>使い切っていれば<wbr>429を<wbr>返し、<wbr>残っていれば<wbr>プロバイダと<wbr>認証情報を<wbr>選ぶ
 upstream: `proxy_pass`が<wbr>プロバイダの<wbr>認証情報、<wbr>Host、<wbr>TLSの<wbr>サーバー名を<wbr>付け、<wbr>`Accept-Encoding`を<wbr>外して<wbr>送る
 fallback: プロバイダが<wbr>529を<wbr>返すと、<wbr>クライアントに<wbr>何も<wbr>届かない<wbr>うちに<wbr>`@fallback`へ<wbr>移り、<wbr>リクエストを<wbr>同じ<wbr>APIの<wbr>別の<wbr>プロバイダへ<wbr>送る
 answer: プロバイダの<wbr>ほかの<wbr>レスポンスは、<wbr>ストリームも<wbr>エラーも、<wbr>そのまま<wbr>クライアントに<wbr>届く

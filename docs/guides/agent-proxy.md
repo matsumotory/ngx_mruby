@@ -438,10 +438,10 @@ source: docs/proposals/v3-plan.md 414-454 565-583
 source: test/conf/conf.d/60-agent-proxy.conf 14-111
 source: examples/agent-proxy/nginx.conf 13-124
 at: 48ec46aaa 2026-12-07
-key: The client key in `Authorization` or `x-api-key` is checked; an unknown key gets 401 with a JSON body
+key: The client key is checked; an unknown key gets 401 with a JSON body
 limit: The recipes limit the concurrent streams of a key with `limit_conn`; a second stream gets 429
 route: The access handler reads the `model` of the body; 403 for a model that the key may not use
-budget: The reference proxy checks the token and money budgets of the key in a shared dictionary (429 when one is used up), then chooses the provider and swaps the credential
+budget: The reference proxy checks the key's budgets in a shared dictionary (429 when used up), then chooses the provider and swaps the credential
 upstream: `proxy_pass` sends the request with the provider's credential, Host and TLS server name, without `Accept-Encoding`
 fallback: A 529 of the provider goes to `@fallback` before anything reaches the client, and on to another provider of the same API
 answer: Every other answer of the provider, a stream or an error, reaches the client unchanged
