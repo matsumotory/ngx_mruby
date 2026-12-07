@@ -246,17 +246,22 @@ function inspect(cfg) {
         const k = el.parentElement.style.getPropertyValue('--ecIndent');
         if (!k) return false;
         const pre = el.closest('pre');
-        // One probe per block: adding and removing one per line lays the
-        // page out again for each line
-        if (!pre.__ch) {
-          const probe = document.createElement('span');
-          probe.textContent = '0';
-          probe.style.cssText = 'position: absolute; text-indent: 0; white-space: pre';
-          el.append(probe);
-          pre.__ch = probe.getBoundingClientRect().width;
-          probe.remove();
+        // The width of a character of every block, measured once with all
+        // probes added before any is read: a probe added in the middle of
+        // the reads of the styles lays the page out again, which the size
+        // containers of the code blocks make slow in Chromium
+        if (!window.__codeCh) {
+          const probes = [...document.querySelectorAll('.expressive-code pre.wrap')].map((block) => {
+            const probe = document.createElement('span');
+            probe.textContent = '0';
+            probe.style.cssText = 'position: absolute; text-indent: 0; white-space: pre';
+            (block.querySelector('.ec-line .code') ?? block).append(probe);
+            return [block, probe];
+          });
+          window.__codeCh = new Map(probes.map(([block, probe]) => [block, probe.getBoundingClientRect().width]));
+          for (const [, probe] of probes) probe.remove();
         }
-        const ch = pre.__ch;
+        const ch = window.__codeCh.get(pre);
         const ps = getComputedStyle(pre);
         const half = (pre.clientWidth - parseFloat(ps.paddingLeft) - parseFloat(ps.paddingRight)) / 2;
         return Math.abs(n - 16 - Math.min(parseFloat(k) * ch, half)) < 0.5;
