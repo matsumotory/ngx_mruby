@@ -34,7 +34,12 @@
 //   link without text, the alt of its image) and lead to different
 //   addresses; and on /ja/, a link to a Markdown file of the repository on
 //   GitHub outside docs/ja/, which is in English, says 英語 in its text and
-//   has hreflang="en".
+//   has hreflang="en";
+// - the links of the future use cases (.direction-usecase) lead to the row
+//   of the use case in the ledger of docs/proposals/edge-control.md: an
+//   <a id="row-..."> in the first cell of a row of its table, so that the
+//   reader lands on the row with the features and the status, and the text
+//   of each link holds the name of that row as the ledger gives it.
 //
 //   node scripts/check-home.mjs [--dist DIR] [--repo DIR]
 import fs from 'node:fs';
@@ -207,6 +212,22 @@ function main() {
         const lang = a.properties.hrefLang ?? a.properties.hreflang;
         if (!linkText(a).includes('英語') || lang !== 'en') problems.push(`${where}: the link "${linkText(a)}" leads to ${md[1]}, which is in English, but its text does not say 英語 or it has no hreflang="en" (hreflang ${lang ?? 'none'})`);
       }
+    }
+    // The links of the future use cases lead to their rows of the ledger
+    const ledger = fs.readFileSync(path.join(opt.repo, 'docs/proposals/edge-control.md'), 'utf8');
+    const rows = new Map();
+    for (const line of ledger.split('\n')) {
+      const m = /^\| <a id="(row-[^"]+)"><\/a>\[([^\]]+)\]\(#/.exec(line);
+      if (m) rows.set(m[1], m[2]);
+    }
+    const cases = elements(main ?? {}).filter((e) => hasClass(e, 'direction-usecase'));
+    if (!cases.length) problems.push(`${where}: no .direction-usecase`);
+    for (const item of cases) {
+      const a = elements(item).find((e) => e.tagName === 'a' && e.properties?.href);
+      const fragment = a ? String(a.properties.href).split('#')[1] ?? '' : '';
+      const row = rows.get(fragment);
+      if (!row) problems.push(`${where}: the link of the use case ${item.properties?.dataUseCase} leads to #${fragment}, not to the <a id="row-..."> of a row of the ledger in docs/proposals/edge-control.md`);
+      else if (!linkText(a).includes(row)) problems.push(`${where}: the link of the use case ${item.properties?.dataUseCase} says "${linkText(a)}", without the name of its row of the ledger, "${row}"`);
     }
     const figure = PERFORMANCE.exec(text);
     if (figure) problems.push(`${where}: a performance figure without its date and method: "${text.slice(Math.max(0, figure.index - 40), figure.index + 40).replace(/\s+/g, ' ')}" (Q8)`);
