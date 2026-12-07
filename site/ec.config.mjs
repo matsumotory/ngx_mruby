@@ -3,10 +3,42 @@
 // src/styles/tokens.css by scripts/lib/code-themes.mjs.
 import { defineEcConfig } from 'astro-expressive-code';
 import { pluginFramesTexts } from '@expressive-code/plugin-frames';
-import { addClassName } from 'astro-expressive-code/hast';
+import { addClassName, getInlineStyles, setInlineStyles } from 'astro-expressive-code/hast';
 pluginFramesTexts.addLocale('ja', { copyButtonTooltip: 'クリップボードにコピー', copyButtonCopied: 'コピーしました！' });
 import { codeThemes } from './scripts/lib/code-themes.mjs';
 import { applySiteUiThemeColors, createBlockLocale } from './scripts/lib/expressive-code-compat.mjs';
+
+// The indent of a wrapped line as a class, not as an inline custom property.
+// Expressive Code writes style="--ecIndent:Nch" on every line, and every
+// token of the line inherited that custom property: switching the theme of
+// /reference/ruby/ (689 lines) took 216 ms in Chromium with a CPU four times
+// slower, 192 ms without the property. The class ec-indent-K, with K the
+// indent capped at INDENT_CAP characters, takes the padding and the
+// text-indent of src/styles/site.css; data-ec-indent keeps the indent for
+// the checks.
+const INDENT_CAP = 15;
+const indentClasses = {
+  name: 'Site indent classes',
+  hooks: {
+    postprocessRenderedLine: ({ renderData }) => {
+      const styles = getInlineStyles(renderData.lineAst);
+      const indent = styles.get('--ecIndent');
+      if (!indent) return;
+      const n = Number(indent.replace(/ch$/, ''));
+      if (!Number.isInteger(n) || n < 1) throw new Error(`ec.config.mjs: an indent of ${indent}`);
+      styles.delete('--ecIndent');
+      if (styles.size) setInlineStyles(renderData.lineAst, styles);
+      else delete renderData.lineAst.properties.style;
+      addClassName(renderData.lineAst, `ec-indent-${Math.min(n, INDENT_CAP)}`);
+      renderData.lineAst.properties.dataEcIndent = String(n);
+    },
+  },
+};
+
+// The hanging indent in characters of the code face, chosen on images of 1,
+// 2 and 3 and on how often a continued line starts where another line of
+// the same block starts its text (the examples indent by 2 and 4).
+const HANGING = 3;
 
 export default defineEcConfig({
   themes: codeThemes(),
@@ -18,12 +50,17 @@ export default defineEcConfig({
     defaultLocale:'en',cascadeLayer:'site.components',
     customizeTheme: applySiteUiThemeColors,
     getBlockLocale: createBlockLocale(new URL('./src/content/docs/', import.meta.url)),
-    plugins:[{name:'Site block classes',hooks:{postprocessRenderedBlock:({renderData})=>addClassName(renderData.blockAst,'not-content')}}],
+    plugins:[{name:'Site block classes',hooks:{postprocessRenderedBlock:({renderData})=>addClassName(renderData.blockAst,'not-content')}}, indentClasses],
   },
   // No terminal window (4.3 item 1): every block is a code frame,
   // and a title such as nginx.conf is one flat row of text.
   // Wrapping is display-only: copy retains the exact unwrapped source.
-  defaultProps: { frame: 'code', wrap: true, preserveIndent: false },
+  // A wrapped line continues HANGING characters right of where its own
+  // text starts (preserveIndent plus hangingIndent), so that it does not
+  // read as a new line; site.css caps the indent at half of the code area.
+  // The sh and console blocks of the site are commands and scripts, not
+  // terminal output, so they keep the indent too.
+  defaultProps: { frame: 'code', wrap: true, preserveIndent: true, hangingIndent: HANGING },
   // Light is the base theme; dark applies under the OS setting
   // without JavaScript, and with data-theme="dark" only once the
   // theme script ran (4.7, tokens.css).
@@ -37,7 +74,7 @@ export default defineEcConfig({
     codeBackground: 'var(--color-bg-tertiary)',
     codeFontFamily: 'var(--font-mono)',
     codeFontSize: 'var(--text-code)',
-    codeLineHeight: 'var(--leading-nav)',
+    codeLineHeight: 'var(--leading-code)',
     codePaddingBlock: 'var(--space-3)',
     codePaddingInline: 'var(--space-4)',
     uiFontFamily: 'var(--font-body)',

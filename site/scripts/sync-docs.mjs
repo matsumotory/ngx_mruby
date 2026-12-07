@@ -37,10 +37,12 @@
 //   its raw URL there. A link to a path that the repository does not track
 //   stops the build. Absolute URLs and anchors within the page stay as they
 //   are. The href and src attributes of raw HTML are rewritten in the same
-//   way. Only the destinations change, and a long name in text outside
-//   code (a directive, a constant, a Ruby method with its class) gets
-//   <wbr> where it may break on a narrow screen (breakName): the rest of
-//   the Markdown is copied as it is.
+//   way. Only the destinations change, and a long name in the text of a
+//   heading or a table cell (a directive, a constant, a Ruby method with
+//   its class) gets <wbr> where it may break on a narrow screen
+//   (breakName): the rest of the Markdown is copied as it is. A name in a
+//   paragraph or a list item gets none: there it is a word, which the
+//   browser breaks only where it is wider than the line (4.4).
 //
 // - Samples and diagrams (3.5). A fenced block with the language `sample`
 //   becomes the code blocks of the files that a case of test/t/cases/
@@ -240,14 +242,15 @@ function unescapeDestination(raw) {
 const HTML_URL_ATTRIBUTE = /\b(href|src)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
 const attributeValue = (m) => m[2] ?? m[3];
 
-// Long names in text outside code: a directive or constant of three or
-// more parts joined by underscores (mruby_ssl_handshake_handler_code,
-// Nginx::HTTP_MOVED_TEMPORARILY), and a Ruby method with its class
-// (Nginx::Stream::Connection#remote_port, Nginx::Headers_in#delete(string)).
-// breakName gives such a name a <wbr> after each "::" and before each "#",
-// "." and "(" between names, and after an underscore that is followed by
-// four or more characters of the name, so that no line ends with one or two
-// characters of it.
+// Long names in the text of headings and table cells, outside code: a
+// directive or constant of three or more parts joined by underscores
+// (mruby_ssl_handshake_handler_code, Nginx::HTTP_MOVED_TEMPORARILY), and a
+// Ruby method with its class (Nginx::Stream::Connection#remote_port,
+// Nginx::Headers_in#delete(string)). A heading or a cell is often narrower
+// than such a name, so breakName gives it a <wbr> after each "::" and
+// before each "#", "." and "(" between names, and after an underscore that
+// is followed by four or more characters of the name, so that no line ends
+// with one or two characters of it.
 const SNAKE = /[A-Za-z0-9]+(?:_[A-Za-z0-9]+){2,}|[A-Z][A-Za-z0-9_]*(?:::[A-Za-z0-9_]+)+(?:[#.][a-z_][A-Za-z0-9_?!=]*(?:\([^)\s]*\))?)?/;
 const SNAKE_ALL = new RegExp(SNAKE.source, 'g');
 function breakName(name) {
@@ -358,7 +361,10 @@ function render(page) {
   };
   collect(tree);
   const inUrl = new Set();
-  const visit = (node) => {
+  // The nodes inside a heading or a table cell, whose long names get <wbr>
+  const inBox = new Set();
+  const visit = (node, boxed = false) => {
+    if (boxed) inBox.add(node);
     if (inRemoved(node)) return;
     const where = `${page.source}:${node.position?.start.line}`;
     // The text of a link written as its URL (an autolink, or a bare URL
@@ -379,11 +385,11 @@ function render(page) {
       } else if (node.type !== 'link') {
         fail(`${where}: could not find the destination ${node.url} of this ${node.type} in the source`);
       }
-    } else if (node.type === 'text' && SNAKE.test(node.value) && !inUrl.has(node)) {
+    } else if (node.type === 'text' && SNAKE.test(node.value) && !inUrl.has(node) && inBox.has(node)) {
       // Long identifiers such as mruby_ssl_handshake_handler_code break
       // after their underscores, not at any character, so that no line of a
-      // heading or list item ends with one or two characters of a name
-      // (the owner's rule for text); the source in docs/ is unchanged
+      // heading or a table cell ends with one or two characters of a name
+      // (the owner's rule for headings); the source in docs/ is unchanged
       const start = node.position.start.offset;
       const end = node.position.end.offset;
       if (src.slice(start, end) === node.value) {
@@ -417,7 +423,8 @@ function render(page) {
         edits.push([valueStart, valueStart + value.length, next.replace(/&/g, '&amp;').replace(/"/g, '&quot;')]);
       }
     }
-    for (const child of node.children ?? []) visit(child);
+    const box = boxed || node.type === 'heading' || node.type === 'tableCell';
+    for (const child of node.children ?? []) visit(child, box);
   };
   visit(tree);
 

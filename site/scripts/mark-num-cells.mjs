@@ -1,8 +1,10 @@
 // Marks the table cells of the built pages that hold only numbers with the
-// class num, which site.css sets in the monospace face with tabular
-// figures (docs/proposals/site.md, 4.3 item 2: the numbers of tables and
+// class num (docs/proposals/site.md, 4.3 item 2: the numbers of tables and
 // measurements): versions such as 1.31.6, lists of them, ports, sizes and
-// durations. A cell with any other word stays in the text face.
+// durations. site.css sets a data cell (td) of the class in the monospace
+// face with tabular figures; a column header (th) keeps the text face with
+// tabular figures, and the class only aligns it. A cell with any other word
+// stays in the text face.
 //
 // `npm run build` runs it on dist/ after `astro build`, because the
 // Markdown processor of Astro 7 runs no rehype plugin without another

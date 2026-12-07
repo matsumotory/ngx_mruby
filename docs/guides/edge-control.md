@@ -44,7 +44,7 @@ A configured profile can return protocol-correct retry guidance without deciding
 whether the agent has completed its investigation. Rate signals alone do not identify
 a semantic loop; test legitimate repeated reads before enforcing a heuristic.
 
-The ledger rows [MCP tool authorization and data-access checks](../proposals/edge-control.md#mcp-tool-authorization) and [MCP call burst control](../proposals/edge-control.md#mcp-burst-control) list the features these uses need and their status.
+The ledger rows [MCP tool authorization and tenant validation](../proposals/edge-control.md#row-mcp-tool-authorization) and [Loop and burst protection for agents](../proposals/edge-control.md#row-mcp-burst-control) list the features these uses need and their status.
 
 ### Adapt the interface, not the domain
 
@@ -58,7 +58,7 @@ ask for more through MCP tools. The backend owns source IDs, versions, offsets a
 The MCP gateway may select that profile or enforce budgets, but must not cut JSON/SSE
 or invent a continuation. The AI application must know when the source is incomplete.
 
-The ledger rows [AI application-specific MCP tool profiles](../proposals/edge-control.md#mcp-tool-profiles) and [progressive document retrieval](../proposals/edge-control.md#mcp-progressive-retrieval) list the features these uses need and their status.
+The ledger rows [Client-specific tool profiles](../proposals/edge-control.md#row-mcp-tool-profiles) and [Progressive document retrieval](../proposals/edge-control.md#row-mcp-progressive-retrieval) list the features these uses need and their status.
 
 ### Guide and observe the next step
 
@@ -77,7 +77,7 @@ use those responses to choose its next search, read more or stop. This
 interaction would support Agentic RAG as models and AI applications evolve,
 without adding another agent orchestration engine to the MCP gateway.
 
-The ledger rows [next-step guidance](../proposals/edge-control.md#mcp-next-step-guidance) and [interaction trajectories](../proposals/edge-control.md#mcp-trajectory-logging) list the features these uses need and their status.
+The ledger rows [Next-step guidance on empty results and errors](../proposals/edge-control.md#row-mcp-next-step-guidance) and [Asynchronous logging of interaction trajectories](../proposals/edge-control.md#row-mcp-trajectory-logging) list the features these uses need and their status.
 
 <a id="llm-fallback-policy"></a>
 
@@ -106,7 +106,7 @@ inside one location needs the planned balancer API. The
 gives each provider its own credential, Host and SNI, and sends a 529 to
 another provider through a named location instead.
 
-The ledger row [Model API fallback](../proposals/edge-control.md#llm-api-fallback) lists the features this use needs and its status.
+The ledger row [Model API fallback](../proposals/edge-control.md#row-llm-api-fallback) lists the features this use needs and its status.
 
 ## AI crawler traffic policy
 
@@ -132,7 +132,7 @@ can live in a [shared dictionary](../directives/README.md#mruby_shared_dict) of
 one host; no test runs an adaptive policy on it yet, and it is not a
 distributed quota service.
 
-The ledger row [AI crawlers and bots](../proposals/edge-control.md#ai-crawler-and-bot-control) lists the features this use needs and its status.
+The ledger row [Dynamic control of AI crawlers and bots](../proposals/edge-control.md#row-ai-crawler-and-bot-control) lists the features this use needs and its status.
 
 ## Cache and telemetry hooks
 
@@ -155,7 +155,7 @@ version and policy version, and define expiry and invalidation. On a timeout
 or an uncertain match, use the original upstream. Do not cache MCP tool side effects or
 claim that similar prompts have equivalent answers without domain-specific tests.
 
-The ledger rows [telemetry from the log handler](../proposals/edge-control.md#log-handler-telemetry) and [semantic cache](../proposals/edge-control.md#semantic-cache) list the features these uses need and their status.
+The ledger rows [Telemetry from the log handler](../proposals/edge-control.md#row-log-handler-telemetry) and [Semantic cache](../proposals/edge-control.md#row-semantic-cache) list the features these uses need and their status.
 
 ## Design and verification
 

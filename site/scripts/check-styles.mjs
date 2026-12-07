@@ -4,6 +4,7 @@
 // full screen (1440 by 900 px in Chromium) and iPhone Safari (402 by
 // 664 px in WebKit):
 //
+// - code blocks: their lines 1.5 times their size in both languages (4.4);
 // - font sizes: every visible text has a size of the scale of its page's
 //   language (4.4), the roles take their size, and nothing is below 14 px;
 // - colors: every computed text, background, border, outline, decoration,
@@ -11,7 +12,10 @@
 //   code blocks and diagrams included (4.6); the colors in the style
 //   attributes of highlighted spans are code colors, text or text-muted;
 //   in dark, no color is #000000 and surface is lighter than bg (4.7);
-// - monospace only where 4.3, item 2 puts it;
+// - monospace only where 4.3, item 2 puts it: the numbers of table cells
+//   (td.num) are monospace, and no column header (th) is;
+// - at 402 px, the text of two cells of numbers side by side in a table
+//   row at least --space-4 (16 px) apart;
 // - no box-shadow, text-shadow, backdrop-filter or gradient (4.3 item 5),
 //   also with the search dialog open (while its results load and after
 //   they have loaded), and at 402 px with the menu open;
@@ -234,7 +238,36 @@ function inspect(cfg) {
       // line of a wrapped block: its code padding (--space-4) plus 2rem,
       // 48 px at a root of 16 px.
       const copyRoom = el.matches('.expressive-code .ec-line > .code') && /right$/.test(p) && Math.abs(n - (16 + 2 * rootPx)) < 0.01;
-      const ok = copyRoom || cfg.spaces.some((s) => Math.abs(s - n) < 0.01 || Math.abs(s * rem - n) < 0.01) || (/(left|right)$/.test(p) && Math.abs(n - cfg.gutterNarrow) < 0.01 && cfg.width <= 640);
+      // The hanging indent of a wrapped line (ec.config.mjs, site.css): the
+      // code padding (--space-4) plus a whole number of characters of the
+      // code face, the negative text-indent of the line, at most the indent
+      // that ec.config.mjs gives the line in data-ec-indent. A count of
+      // characters, not a spacing step.
+      const wrapIndent = p === 'padding-left' && el.matches('.expressive-code pre.wrap .ec-line > .code') && (() => {
+        const k = Number(el.parentElement.dataset.ecIndent ?? 0);
+        if (!k) return false;
+        const pre = el.closest('pre');
+        // The width of a character of every block, measured once with all
+        // probes added before any is read: a probe added in the middle of
+        // the reads of the styles lays the page out again, which the size
+        // containers of the code blocks make slow in Chromium
+        if (!window.__codeCh) {
+          const probes = [...document.querySelectorAll('.expressive-code pre.wrap')].map((block) => {
+            const probe = document.createElement('span');
+            probe.textContent = '0';
+            probe.style.cssText = 'position: absolute; text-indent: 0; white-space: pre';
+            (block.querySelector('.ec-line .code') ?? block).append(probe);
+            return [block, probe];
+          });
+          window.__codeCh = new Map(probes.map(([block, probe]) => [block, probe.getBoundingClientRect().width]));
+          for (const [, probe] of probes) probe.remove();
+        }
+        const ch = window.__codeCh.get(pre);
+        const hang = -parseFloat(getComputedStyle(el).textIndent);
+        const chars = hang / ch;
+        return Math.abs(n - 16 - hang) < 0.5 && Math.abs(chars - Math.round(chars)) < 0.05 && chars <= k + 0.05;
+      })();
+      const ok = copyRoom || wrapIndent || cfg.spaces.some((s) => Math.abs(s - n) < 0.01 || Math.abs(s * rem - n) < 0.01) || (/(left|right)$/.test(p) && Math.abs(n - cfg.gutterNarrow) < 0.01 && cfg.width <= 640);
       if (!ok) fail(el, `${p} ${v} is not a value of 4.5`);
     }
     for (const p of ['border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius']) {
@@ -263,10 +296,10 @@ function inspect(cfg) {
   // Monospace only where 4.3, item 2 puts it
   const first = (el) => getComputedStyle(el).fontFamily.split(',')[0].trim().replace(/^["']|["']$/g, '');
   const mono = cfg.mono;
-  for (const el of document.querySelectorAll('code, pre, kbd, samp, .site-title, td.num, th.num')) {
+  for (const el of document.querySelectorAll('code, pre, kbd, samp, .site-title, td.num')) {
     if (visible(el) && first(el) !== mono) fail(el, `font-family starts with ${first(el)}, not ${mono}`);
   }
-  for (const el of document.querySelectorAll('.site-markdown-content :is(p, li, h1, h2, h3, h4, td:not(.num), th:not(.num), figcaption), h1#_top, .sidebar-content a, site-toc a, .site-aside__title')) {
+  for (const el of document.querySelectorAll('.site-markdown-content :is(p, li, h1, h2, h3, h4, td:not(.num), th, figcaption), h1#_top, .sidebar-content a, site-toc a, .site-aside__title')) {
     if (visible(el) && !el.closest('pre, code, .expressive-code') && first(el) === mono) fail(el, `font-family starts with the monospace face ${mono}`);
   }
   // Roles of the scale
@@ -279,6 +312,14 @@ function inspect(cfg) {
   role('.site-markdown-content > p:not(.caption), .site-markdown-content li > p, .home-v3 .flow-description > p', scale.body, 'body text');
   role('.expressive-code pre, .site-markdown-content :is(td, th)', scale.nav, 'code blocks and tables');
   role('figcaption, .site-markdown-content p.caption', scale.caption, 'captions');
+  // Code blocks: line height 1.5 times their size in both languages
+  // (--leading-code, 4.4); the title row keeps the navigation line height.
+  for (const el of document.querySelectorAll('.expressive-code pre')) {
+    if (!visible(el)) continue;
+    const cs = getComputedStyle(el.querySelector('.ec-line .code') ?? el);
+    const ratio = parseFloat(cs.lineHeight) / parseFloat(cs.fontSize);
+    if (Math.abs(ratio - 1.5) > 0.01) fail(el, `the lines of a code block are ${ratio.toFixed(3)} times its size, not 1.5 (--leading-code)`);
+  }
   // Dark: surface lighter than bg (4.7)
   if (cfg.theme === 'dark') {
     const lum = (h) => {
@@ -375,6 +416,30 @@ function inspect(cfg) {
     if (!h1) fails.push('the home page has no h1#_top');
     else if (n > max) fail(h1, `the home page heading takes ${n} lines at ${cfg.width} px, over ${max}`);
     cfg.counts.homeHeading = n;
+  }
+  // Columns of a table at 402 px: the text of two cells of numbers (class
+  // num) side by side in a row stays at least --space-4 (16 px) apart, so
+  // that the numbers of adjacent columns do not read as one run ("Code,
+  // identifiers and lists that read the same on a phone" in section 4 of
+  // docs/proposals/site.md).
+  if (cfg.phone) {
+    const min = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--space-4'));
+    const ink = (el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const rs = [...range.getClientRects()].filter((r) => r.width > 0);
+      return rs.length ? { left: Math.min(...rs.map((r) => r.left)), right: Math.max(...rs.map((r) => r.right)) } : null;
+    };
+    for (const tr of document.querySelectorAll('.site-markdown-content table tr')) {
+      if (!visible(tr)) continue;
+      const cells = [...tr.children];
+      for (let i = 0; i + 1 < cells.length; i++) {
+        if (!cells[i].classList.contains('num') || !cells[i + 1].classList.contains('num')) continue;
+        const left = ink(cells[i]);
+        const right = ink(cells[i + 1]);
+        if (left && right && right.left - left.right < min - 0.5) fail(cells[i + 1], `the text starts ${(right.left - left.right).toFixed(1)} px after that of the cell before it, under ${min} px (--space-4)`);
+      }
+    }
   }
   // Gutters of 20 px or more at 402 px (4.5): every text block, outside
   // the boxes that scroll on their own (code blocks, tables), and the ring

@@ -13,7 +13,26 @@
 // - at 402 px, the right edge of Japanese text blocks of two or more lines:
 //   the longest line ends less than 2 em from the block's right edge; an h2
 //   takes at most two lines and its longest line ends less than 6 em from
-//   the edge (4.9);
+//   the edge (4.9). When the longest line ends 2 em or more from the edge,
+//   the block passes if each line other than the last that ends that far
+//   is followed by a line whose first unit did not fit: the gap is smaller
+//   than the width of that unit plus 1 em. The unit is an opening bracket
+//   or a quote, a Latin name up to a space, a Japanese character or its
+//   first break opportunity (after a solidus or a hyphen inside a word, or
+//   ? or !, before a letter), and the closing punctuation after it; a name
+//   is a word and does not break inside (JLREQ 3.2.6). The blocks that pass
+//   this way are counted and printed. Gaps that kana, kanji, keep-all,
+//   <wbr>, nowrap or a line break leave fail. When another line of the
+//   block reaches the edge, the block passes, and its gaps of 2 em or more
+//   in the middle are counted, with those that the unit after them
+//   explains (--middle prints the others);
+// - at 402 px, no line break between two letters, digits or underscores of
+//   a Latin name in inline code or a link that fits its block (4.4); the
+//   breaks inside names wider than their block are counted;
+// - at 402 px, the lines that start with a closing bracket or a dividing
+//   or closing punctuation mark of Japanese (JLREQ 3.1.7), which a long
+//   name before them can push to the start of a line, are counted and
+//   printed, not failed;
 // - in both patterns, no heading (h1 to h4) whose last line holds one or
 //   two characters (the owner's rule for titles; the owner decided on
 //   2026-11-27 that it no longer applies to paragraphs, list items,
@@ -24,13 +43,14 @@
 //   on one page of each kind of notice, its last line and, at 402 px, its
 //   right edge.
 //
-//   node scripts/check-japanese-lines.mjs [--dist DIR] [--manifest FILE] [--engine chromium|webkit] [--ja-face noto] [--pages /ja/a/,/ja/b/]
+//   node scripts/check-japanese-lines.mjs [--dist DIR] [--manifest FILE] [--engine chromium|webkit] [--ja-face noto] [--pages /ja/a/,/ja/b/ | --v2-ja]
 //
 // Japanese text takes Hiragino Sans where the system has it (macOS) and the
 // served Noto Sans JP elsewhere (Linux, CI), so its lines break at other
 // places. --ja-face noto sets Japanese in Noto Sans JP on any system, so
 // that a run on macOS sees what CI sees. --pages limits the run to the
-// pages named.
+// pages named; --v2-ja runs every Japanese page of the 2.x build under
+// /v2/ja/.
 //
 // --engine runs one engine, and so its pattern only. It exits 1 and lists
 // every failure by page, engine, size and element.
@@ -60,6 +80,8 @@ function args() {
     else if (a[i] === '--manifest') out.manifest = path.resolve(a[++i]);
     else if (a[i] === '--engine') out.engines = [a[++i]];
     else if (a[i] === '--pages') out.pages = a[++i].split(',').filter(Boolean);
+    else if (a[i] === '--v2-ja') out.v2ja = true;
+    else if (a[i] === '--middle') out.middle = true;
     else if (a[i] === '--ja-face' && a[i + 1] === 'noto') {
       out.noto = true;
       i++;
@@ -74,7 +96,7 @@ function args() {
 // Runs in the page: returns a list of failures and counts.
 function inspect(cfg) {
   const fails = [];
-  const counts = { blocks: 0, lines: 0, labels: 0, maxChars: 0 };
+  const counts = { blocks: 0, lines: 0, labels: 0, maxChars: 0, nameGaps: 0, lineStarts: 0, nameBreaks: 0, middleGaps: 0, middleExplained: 0, middleBound: 0, middleKinsoku: 0, middleMore: 0, middleOthers: [] };
   const name = (el) => {
     let s = el.tagName.toLowerCase();
     if (el.id) s += `#${el.id}`;
@@ -106,13 +128,100 @@ function inspect(cfg) {
         if (!r || r.width === 0) continue;
         const top = Math.round(r.top + r.height / 2);
         const key = [...out.keys()].find((k) => Math.abs(k - top) < r.height / 2) ?? top;
-        const line = out.get(key) ?? { right: -Infinity, text: '' };
+        const line = out.get(key) ?? { right: -Infinity, text: '', chars: [] };
         line.text += n.data[i];
         line.right = Math.max(line.right, r.right);
+        line.chars.push({ c: n.data[i], left: r.left, right: r.right });
         out.set(key, line);
       }
     }
     return [...out.values()];
+  };
+  // The gap at the right edge: the longest line ends less than limit em
+  // from the edge, or every line that ends that far, other than the last,
+  // is followed by a line whose first unit did not fit: the gap is smaller
+  // than the width of that unit plus 1 em (4.9, "Right edge"). The unit is
+  // what the browser had to move whole: from the first character of the
+  // next line, with an opening bracket or a quote before a name (they do not
+  // end a line, JLREQ 3.1.8), through a Latin name up to its end, and the
+  // closing brackets and punctuation after it (they do not start a line,
+  // 3.1.7). A name ends at a space, at a Japanese character, or at its first
+  // break opportunity (UAX #14): after a solidus followed by a letter or a
+  // digit (test/ of test/conf/a.conf), after a hyphen inside a word that is
+  // not followed by a digit (--enable- of --enable-dynamic, ctx-), and after
+  // ? or ! followed by a letter. It does not end at ( [ " ' or a full stop,
+  // which UAX #14 keeps with what comes before them. Gaps that kana, kanji,
+  // keep-all, <wbr>, nowrap or a line break leave before a narrower unit
+  // fail. A name that UAX #14 binds to the kana before it (の.github/,
+  // 、.waitpid) starts the next line with that kana, and its gap fails too.
+  const OPENER = /^[(\[{"'`<「『（［｛〔【〈《]$/;
+  const CLOSER = /^[)\]}"'>,.;:、。，．）」』】〕〉》］｝・：；！？]$/;
+  const LINE_START = /^[、。，．）」』】〕〉》］｝・：；！？]/;
+  const WORD = /^[A-Za-z0-9_]$/;
+  const unitWidth = (line) => {
+    const cs = line.chars;
+    let i = 0;
+    while (i < cs.length && /\s/.test(cs[i].c)) i++;
+    const from = i;
+    if (i < cs.length && OPENER.test(cs[i].c)) i++;
+    const nameFrom = i;
+    while (i < cs.length && !/\s/.test(cs[i].c) && !JA.test(cs[i].c)) {
+      const c = cs[i].c;
+      const before = cs[i - 1]?.c ?? '';
+      i++;
+      const next = cs[i]?.c ?? '';
+      if (c === '/' && /^[A-Za-z0-9]$/.test(next)) break;
+      if (c === '-' && WORD.test(before) && next && next !== '-' && !/^[0-9\s]$/.test(next)) break;
+      if ((c === '?' || c === '!') && /^[A-Za-z]$/.test(next)) break;
+    }
+    if (i === nameFrom) return 0;
+    while (i < cs.length && CLOSER.test(cs[i].c)) i++;
+    return cs[i - 1].right - cs[from].left;
+  };
+  // A Japanese character with the characters after it that do not start a
+  // line (small kana, the prolonged sound mark, closing punctuation; JLREQ
+  // 3.1.7), and a name that UAX #14 binds to them (no break before a full
+  // stop, a quote or a hyphen, LB13, LB19 and LB21): the unit that a line starting with Japanese
+  // had to move. Used to explain gaps in the middle of a block.
+  const NO_START = /^[ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶㇰ-ㇿーゝゞヽヾ々・、。，．）」』】〕〉》］｝：；！？]$/;
+  const jaUnit = (line) => {
+    const cs = line.chars;
+    let i = 0;
+    while (i < cs.length && /\s/.test(cs[i].c)) i++;
+    if (i >= cs.length || !JA.test(cs[i].c)) return { width: 0 };
+    const from = i++;
+    while (i < cs.length && NO_START.test(cs[i].c)) i++;
+    let bound = false;
+    if (i < cs.length && /^[."'#-]$/.test(cs[i].c)) {
+      bound = true;
+      const rest = unitWidth({ chars: cs.slice(i) });
+      if (rest) return { width: cs[i].left + rest - cs[from].left, bound };
+    }
+    return { width: cs[i - 1].right - cs[from].left, bound, kinsoku: i - from > 1 };
+  };
+  const edge = (el, ls, right, limit, fsz) => {
+    for (const l of ls.slice(1)) if (LINE_START.test(l.text.trimStart())) counts.lineStarts++;
+    const gap = right - Math.max(...ls.map((l) => l.right));
+    const wide = ls.slice(0, -1).map((l, i) => [right - l.right, ls[i + 1]]).filter(([g]) => g >= limit * fsz);
+    if (gap < limit * fsz) {
+      // Another line reaches the edge, so the block passes; its gaps in the
+      // middle are counted, with those that the unit after them explains
+      for (const [g, next] of wide) {
+        counts.middleGaps++;
+        const ja = jaUnit(next);
+        if (g < unitWidth(next) + fsz) counts.middleExplained++;
+        else if (ja.bound && g < ja.width + fsz) counts.middleBound++;
+        else if (ja.kinsoku && g < ja.width + fsz) counts.middleKinsoku++;
+        else if (counts.middleOthers.length < 60) counts.middleOthers.push(`${Math.round(g)} px before "${next.text.trim().slice(0, 16)}" in ${name(el)}: "${snippet(el)}"`);
+        else counts.middleMore++;
+      }
+      return null;
+    }
+    if (wide.length && wide.every(([g, next]) => g < unitWidth(next) + fsz)) {
+      counts.nameGaps++;
+      return null;
+    }
+    return gap;
   };
   // A page that shows an English page under /ja/: only its Japanese notice
   if (cfg.noticeOnly) {
@@ -123,8 +232,8 @@ function inspect(cfg) {
     if (cfg.phone && ls.length >= 2) {
       const box = notice.getBoundingClientRect();
       const fsz = parseFloat(getComputedStyle(notice).fontSize);
-      const gap = box.right - parseFloat(getComputedStyle(notice).paddingRight) - Math.max(...ls.map((l) => l.right));
-      if (gap >= 2 * fsz) fail(notice, `the longest line ends ${gap.toFixed(1)} px from the right edge, 2 em (${2 * fsz} px) or more`);
+      const gap = edge(notice, ls, box.right - parseFloat(getComputedStyle(notice).paddingRight), 2, fsz);
+      if (gap !== null) fail(notice, `the longest line ends ${gap.toFixed(1)} px from the right edge, 2 em (${2 * fsz} px) or more`);
     }
     return { fails, counts };
   }
@@ -164,11 +273,57 @@ function inspect(cfg) {
       const box = el.getBoundingClientRect();
       const pad = parseFloat(getComputedStyle(el).paddingRight);
       const fsz = parseFloat(getComputedStyle(el).fontSize);
-      const gap = box.right - pad - Math.max(...ls.map((l) => l.right));
       if (el.tagName === 'H2') {
+        const gap = box.right - pad - Math.max(...ls.map((l) => l.right));
         if (ls.length > 2) fail(el, `a Japanese h2 of ${ls.length} lines at ${cfg.width} px, over 2`);
         if (gap >= 6 * fsz) fail(el, `the longest line of a Japanese h2 ends ${gap.toFixed(1)} px from the right edge, 6 em or more`);
-      } else if (gap >= 2 * fsz) fail(el, `the longest line ends ${gap.toFixed(1)} px from the right edge, 2 em (${2 * fsz} px) or more`);
+      } else {
+        const gap = edge(el, ls, box.right - pad, 2, fsz);
+        if (gap !== null) fail(el, `the longest line ends ${gap.toFixed(1)} px from the right edge, 2 em (${2 * fsz} px) or more`);
+      }
+    }
+  }
+  // A break inside a name that fits the line (4.4): in inline code and the
+  // text of links, outside code blocks and figures, at the phone width, a
+  // line break between two letters, digits or underscores of a Latin run
+  // (characters that are neither spaces nor Japanese) that is no wider than
+  // its block. Whatever makes such a break (break-all, line-break: anywhere,
+  // <wbr>, U+200B), the reader reads the name as two words.
+  if (cfg.phone) {
+    const WORD = /[A-Za-z0-9_]/;
+    const range = document.createRange();
+    for (const el of content.querySelectorAll('code, a')) {
+      if (!visible(el) || el.closest('pre, .expressive-code, svg, figure')) continue;
+      // Every character in the order of the text, with its box when it has
+      // one: a space at the end of a line has none, and a break there is a
+      // break between words
+      const cs = [];
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if (el.tagName === 'A' && n.parentElement.closest('code')) continue;
+        for (let i = 0; i < n.length; i++) {
+          range.setStart(n, i);
+          range.setEnd(n, i + 1);
+          const r = range.getClientRects()[0];
+          cs.push(r && r.width > 0 ? { c: n.data[i], top: r.top + r.height / 2, h: r.height, w: r.width } : { c: n.data[i], top: null, h: 0, w: 0 });
+        }
+      }
+      for (let i = 1; i < cs.length; i++) {
+        if (cs[i].top === null || cs[i - 1].top === null) continue;
+        if (Math.abs(cs[i].top - cs[i - 1].top) < Math.min(cs[i].h, cs[i - 1].h) / 2) continue;
+        if (!WORD.test(cs[i - 1].c) || !WORD.test(cs[i].c)) continue;
+        const inRun = (k) => k >= 0 && k < cs.length && !/\s/.test(cs[k].c) && !JA.test(cs[k].c);
+        let a = i - 1;
+        while (inRun(a - 1)) a--;
+        let b = i;
+        while (inRun(b + 1)) b++;
+        const width = cs.slice(a, b + 1).reduce((t, x) => t + x.w, 0);
+        const block = el.parentElement.closest('p, li, td, th, dd, dt, figcaption, h1, h2, h3, h4, h5, h6, div');
+        const bs = getComputedStyle(block);
+        const room = block.getBoundingClientRect().width - parseFloat(bs.paddingLeft) - parseFloat(bs.paddingRight);
+        counts.nameBreaks++;
+        if (width <= room) fail(el, `a break inside "${cs.slice(a, b + 1).map((x) => x.c).join('')}", ${width.toFixed(1)} px wide in a block of ${room.toFixed(1)} px, which it fits`);
+      }
     }
   }
   // Last lines of one or two characters, of headings only
@@ -210,6 +365,15 @@ async function main() {
     console.error(`check-japanese-lines: ${opt.dist} has no index.html: run npm run build first`);
     process.exit(2);
   }
+  // --v2-ja: every page of the 2.x build under /v2/ja/ (build-v2.mjs)
+  if (opt.v2ja) {
+    const root = path.join(opt.dist, 'v2', 'ja');
+    if (!fs.existsSync(root)) {
+      console.error(`check-japanese-lines: ${root} is missing: run node scripts/build-v2.mjs --tree DIR first`);
+      process.exit(2);
+    }
+    opt.pages = fs.readdirSync(root, { recursive: true }).filter((f) => /(^|\/)index\.html$/.test(f)).map((f) => `/v2/ja/${f.replace(/index\.html$/, '')}`).sort();
+  }
   const pages = opt.pages ?? loadManifest(opt.manifest).filter((p) => p.lang === 'ja' && !p.home).map((p) => `/${p.route}/`);
   // One page of each kind of notice (its English text is not measured); with
   // --pages, the English fallback pages among the pages named
@@ -226,6 +390,15 @@ async function main() {
   let blocks = 0;
   let labels = 0;
   let maxChars = 0;
+  let nameGaps = 0;
+  let lineStarts = 0;
+  let nameBreaks = 0;
+  let middleGaps = 0;
+  let middleExplained = 0;
+  let middleBound = 0;
+  let middleKinsoku = 0;
+  let middleUnexplained = 0;
+  const middleOthers = [];
   for (const engineName of opt.engines) {
     const browser = await { chromium, webkit }[engineName].launch();
     for (const size of patternsFor(engineName)) {
@@ -245,6 +418,15 @@ async function main() {
         for (const f of result.fails) (NOTES_ONLY.includes(page) ? notes : failures).push(`${page} ${engineName} ${size.width}x${size.height}: ${NOTES_ONLY.includes(page) ? f.replace(/ lines: .*$/, '') : f}`);
         blocks += result.counts.blocks;
         labels += result.counts.labels;
+        nameGaps += result.counts.nameGaps;
+        lineStarts += result.counts.lineStarts;
+        nameBreaks += result.counts.nameBreaks;
+        middleGaps += result.counts.middleGaps;
+        middleExplained += result.counts.middleExplained;
+        middleBound += result.counts.middleBound;
+        middleKinsoku += result.counts.middleKinsoku;
+        middleUnexplained += result.counts.middleOthers.length + result.counts.middleMore;
+        for (const m of result.counts.middleOthers) middleOthers.push(`${page}: ${m}`);
         maxChars = Math.max(maxChars, result.counts.maxChars);
         loads++;
         await tab.close();
@@ -259,7 +441,10 @@ async function main() {
   for (const n of distinctNotes) console.log(`note: ${n}`);
   if (distinctNotes.length) console.log(`check-japanese-lines: ${distinctNotes.length} note(s) on the pages of NOTES_ONLY`);
   for (const f of failures) console.log(f);
-  const summary = `${loads} page loads of ${pages.length} Japanese pages in ${opt.engines.join(' and ')}${opt.noto ? ' (Noto Sans JP)' : ''} at ${opt.engines.flatMap(patternsFor).map((s) => s.width).join(' and ')} px; ${blocks} blocks of two or more lines measured at ${PHONE.width} px, ${labels} diagram labels, at most ${maxChars} Japanese characters on a line of body text at 1440 px`;
+  // --middle prints the gaps in the middle of blocks that the unit after
+  // them does not explain (not failures, 4.9)
+  if (process.argv.includes('--middle')) for (const m of middleOthers) console.log(`middle: ${m}`);
+  const summary = `${loads} page loads of ${pages.length} Japanese pages in ${opt.engines.join(' and ')}${opt.noto ? ' (Noto Sans JP)' : ''} at ${opt.engines.flatMap(patternsFor).map((s) => s.width).join(' and ')} px; ${blocks} blocks of two or more lines measured at ${PHONE.width} px (${nameGaps} of them with a gap before a Latin name at the start of the next line, ${lineStarts} lines that start with closing punctuation, ${nameBreaks} breaks between letters inside names wider than their block; in blocks whose longest line reaches the edge, ${middleGaps} lines other than the last end 2 em or more before it: ${middleExplained} before a Latin unit that did not fit, ${middleKinsoku} before Japanese that does not start a line, ${middleBound} before a name bound to the Japanese before it, ${middleUnexplained} other), ${labels} diagram labels, at most ${maxChars} Japanese characters on a line of body text at 1440 px`;
   if (failures.length) {
     console.log(`check-japanese-lines: ${failures.length} failure(s); ${summary}`);
     // exitCode, not process.exit(): stdout to a pipe (CI) is written

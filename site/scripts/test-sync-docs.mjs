@@ -188,21 +188,23 @@ fixtures.push({
 });
 
 fixtures.push({
-  name: 'long names get <wbr> in text, not in code, links written as URLs, or URLs of the text',
-  source: '# Names\n\n## mruby_upstream_keepalive\n\nCall Nginx::Stream::Connection#remote_port and Nginx::Headers_in#delete(string) with `mruby_ssl_handshake_handler_code`.\n\nThe script is at http://127.0.0.1/YOUR_MRUBY_SCRIPT.rb and <https://example.com/a_b_c_d>.\n',
+  name: 'long names get <wbr> in headings and table cells, not in prose, code, links written as URLs, or URLs of the text',
+  source: '# Names\n\n## mruby_upstream_keepalive\n\n| Method | Use |\n|---|---|\n| Nginx::Headers_in#delete(string) | Use Nginx::Stream::Connection#remote_port |\n\nCall Nginx::Stream::Connection#remote_port and Nginx::Headers_in#delete(string) with `mruby_ssl_handshake_handler_code`.\n\n- Read mruby_server_context_handler_code.\n\nThe script is at http://127.0.0.1/YOUR_MRUBY_SCRIPT.rb and <https://example.com/a_b_c_d>.\n',
   contains: [
     '## mruby_<wbr>upstream_<wbr>keepalive',
-    'Nginx::<wbr>Stream::<wbr>Connection<wbr>#remote_<wbr>port',
-    'Nginx::<wbr>Headers_in<wbr>#delete<wbr>(string)',
+    '| Nginx::<wbr>Headers_in<wbr>#delete<wbr>(string) | Use Nginx::<wbr>Stream::<wbr>Connection<wbr>#remote_<wbr>port |',
+    'Call Nginx::Stream::Connection#remote_port and Nginx::Headers_in#delete(string) with',
+    '- Read mruby_server_context_handler_code.',
     '`mruby_ssl_handshake_handler_code`',
     'http://127.0.0.1/YOUR_MRUBY_SCRIPT.rb and',
     '<https://example.com/a_b_c_d>',
   ],
+  excludes: ['Call Nginx::<wbr>Stream', 'and Nginx::<wbr>Headers_in', 'Read mruby_<wbr>'],
 });
 
 fixtures.push({
   name: 'machine Markdown keeps identifiers and literal code while removing display breaks',
-  source: '# Names\n\nNginx::Stream::Connection#remote_port\n\n## mruby_<wbr>ssl_handshake_handler_code\n\n`<wbr>`\n\n```ruby\nputs "<wbr>"\n```\n',
+  source: '# Names\n\n### Nginx::Stream::Connection#remote_port\n\n## mruby_<wbr>ssl_handshake_handler_code\n\n`<wbr>`\n\n```ruby\nputs "<wbr>"\n```\n',
   contains: ['Nginx::<wbr>Stream::<wbr>Connection<wbr>#remote_<wbr>port'],
   machineContains: ['# Names\n', 'Nginx::Stream::Connection#remote_port', '## mruby_ssl_handshake_handler_code', '`<wbr>`', 'puts "<wbr>"'],
   machineExcludes: ['Nginx::<wbr>', 'mruby_<wbr>'],
@@ -280,6 +282,8 @@ function run(fixture) {
     for (const text of fixture.frontContains ?? []) if (!front.includes(text)) machineProblems.push(`front matter lacks: ${text}`);
     for (const text of fixture.machineContains ?? []) if (!machine.includes(text)) machineProblems.push(`machine Markdown lacks: ${text}`);
     for (const text of fixture.machineExcludes ?? []) if (machine.includes(text)) machineProblems.push(`machine Markdown contains decoration: ${text}`);
+    // Text that the page must not hold
+    for (const text of fixture.excludes ?? []) if (body.includes(text)) machineProblems.push(`the page holds: ${text}`);
     if (machineProblems.length) return machineProblems;
     if (fixture.contains) {
       const missing = fixture.contains.filter((c) => !body.includes(c));

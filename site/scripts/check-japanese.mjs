@@ -34,6 +34,11 @@
 //   diagram blocks are compared by the generator (scripts/sync-docs.mjs).
 // - wbr. On every page under /ja/, no <title>, h1, sidebar entry,
 //   table-of-contents entry or heading id contains the text "wbr" (4.4).
+//   On every page, in the text of the content, a <wbr>, U+200B or U+00AD
+//   between two Latin characters (inside a name) stands only in a heading,
+//   a table cell, a code block or a figure outside its caption, not in
+//   prose or its inline code: a Latin name in prose is a word and breaks
+//   only where the browser breaks it (4.4).
 // - Diagrams. Every diagram on a page under /ja/ is on a page from docs/ja/
 //   (not on the English page shown in its place), and each of its labels
 //   shows the text of the same key in the diagram block of the Japanese
@@ -273,6 +278,43 @@ for (const file of htmlFiles(dist).filter((f) => f.startsWith('ja/'))) {
   wbrPages++;
 }
 
+// <wbr>, U+200B (zero width space) or U+00AD (soft hyphen) inside a name in
+// prose, inline code included: the generator (breakName of sync-docs.mjs)
+// puts <wbr> only into headings and table cells, and nothing else may break
+// a name between two of its characters.
+let proseNames = 0;
+const LATIN = /[!-~]/;
+for (const file of htmlFiles(dist)) {
+  const content = findElement(load(file), (e) => hasClass(e, 'site-markdown-content'));
+  if (!content) continue;
+  const walk = (node, allowed) => {
+    const kids = node.children ?? [];
+    for (const [i, child] of kids.entries()) {
+      if (child.type === 'text' && !allowed) {
+        for (const m of child.value.matchAll(/([!-~])[\u200b\u00ad]([!-~])/g)) {
+          proseNames++;
+          if (proseNames <= 20) problems.push(`${file}: U+${m[0].codePointAt(1).toString(16).toUpperCase().padStart(4, '0')} inside a name ("${m[1]}" and "${m[2]}") in a <${node.tagName}>: a name in prose does not break inside (4.4)`);
+        }
+      }
+      if (child.type !== 'element') continue;
+      // A figure (a diagram, the routing illustration of the home page) is
+      // not prose, but its caption is.
+      const here = child.tagName === 'figcaption' ? false : allowed || /^(h[1-6]|th|td|pre|svg|figure)$/.test(child.tagName);
+      if (child.tagName === 'wbr' && !here) {
+        const before = kids[i - 1]?.type === 'text' ? kids[i - 1].value : textContent(kids[i - 1] ?? {});
+        const after = kids[i + 1]?.type === 'text' ? kids[i + 1].value : textContent(kids[i + 1] ?? {});
+        if (LATIN.test(before.slice(-1)) && LATIN.test(after.slice(0, 1))) {
+          proseNames++;
+          if (proseNames <= 20) problems.push(`${file}: a <wbr> inside the name "${before.split(/\s/).pop()}${after.split(/\s/)[0]}" in a <${node.tagName}>: a name in prose gets no <wbr> (4.4)`);
+        }
+      }
+      walk(child, here);
+    }
+  };
+  walk(content, false);
+}
+if (proseNames > 20) problems.push(`... ${proseNames - 20} more <wbr> inside names in prose`);
+
 // Diagrams on /ja/: labels from docs/ja/
 let jaDiagrams = 0;
 for (const file of htmlFiles(dist).filter((f) => f.startsWith('ja/'))) {
@@ -309,5 +351,5 @@ for (const file of htmlFiles(dist).filter((f) => f.startsWith('ja/'))) {
 finish(
   'check-japanese',
   problems,
-  `${english.length} English pages: ${translated} translated, ${generatedNotices} generated reference page(s) with their notice, ${pendingNotices} not translated yet with theirs; hreflang on ${hreflangPages} pages; ${pages.length} Japanese pages (${fromDocsJa} from docs/ja/), ${wbrHeadings} h2 with <wbr>, ${spaceBlocks} text blocks checked for spaces, the code blocks of ${codePages} pages, wbr on ${wbrPages} pages under /ja/, ${jaDiagrams} diagram(s) under /ja/`,
+  `${english.length} English pages: ${translated} translated, ${generatedNotices} generated reference page(s) with their notice, ${pendingNotices} not translated yet with theirs; hreflang on ${hreflangPages} pages; ${pages.length} Japanese pages (${fromDocsJa} from docs/ja/), ${wbrHeadings} h2 with <wbr>, ${spaceBlocks} text blocks checked for spaces, the code blocks of ${codePages} pages, wbr on ${wbrPages} pages under /ja/ and ${proseNames} <wbr> inside names in prose, ${jaDiagrams} diagram(s) under /ja/`,
 );

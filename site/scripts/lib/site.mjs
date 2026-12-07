@@ -166,13 +166,33 @@ export function japaneseNoticePages(pages) {
   return pages.filter((page) => fallback.has(page));
 }
 
-// The place of a page in its group of the sidebar (astro.config.mjs), by
-// route without the /ja/ prefix. The other pages of a group follow, in the
-// order of their routes, and after them the release notes, from the newest
-// version to the oldest (src/own/sidebar.mjs).
+// The place of a page in its group of the sidebar (src/own/sidebar.mjs), by
+// route without the /ja/ prefix, the same in both languages. The other pages
+// of a group follow, in the order of their routes, and after them the
+// release notes, from the newest version to the oldest.
+// The guides take the order of the first links to them in the documentation
+// index, docs/README.md, which presents them by reader task: install, the
+// working guides, then the unverified design and the planned uses. The use
+// cases of 2.x, which the index does not link, come last. check-v2.mjs
+// compares this order with the links of the built index: a guide added to
+// docs/README.md gets its place here.
 export const SIDEBAR_ORDER = {
   'guides/install': 1,
   'guides/agent-proxy': 2,
+  'guides/routing': 3,
+  'guides/access-control': 4,
+  'guides/rate-limit': 5,
+  'guides/first-byte-deadline': 6,
+  'guides/access-log': 7,
+  'guides/subrequest': 8,
+  'guides/upstream-headers': 9,
+  'guides/pattern-matching': 10,
+  'guides/body-json': 11,
+  'guides/event-filter': 12,
+  'guides/body-filter': 13,
+  'guides/tcp': 14,
+  'guides/mcp-gateway': 15,
+  'guides/edge-control': 16,
   'guides/use-cases': 99,
   'reference/directives': 1,
   'reference/ruby': 2,

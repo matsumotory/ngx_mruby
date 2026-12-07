@@ -2,7 +2,9 @@
  * The rules that apply the tokens of tokens.css to the site pages
  * (docs/proposals/site.md, 4.3 to 4.8). No color, length or duration here
  * is written as a literal: each is a token, except 0, 1 px and 2 px lines,
- * and the 9 px ring of 4.2. The component defaults sit in cascade layers,
+ * the 9 px ring of 4.2, and the hanging indent of wrapped code, which counts
+ * characters (0ch when Expressive Code gives none) and stops at half of the
+ * code area (50cqi). The component defaults sit in cascade layers,
  * and these rules are not layered, so they win over those defaults.
  */
 
@@ -24,9 +26,12 @@ body {
 }
 
 /* 4.4 Wrapping: Japanese text wraps by character, with strict line
-   breaking. A Latin run inside Japanese text (a path, a commit) may break
-   too, so that lines reach the right edge (4.9; owner's practice: the
-   right edge of a paragraph comes before the boundaries of words). */
+   breaking. A Latin name inside Japanese text (a path, a method, a
+   commit) is a word: it breaks only where the browser breaks it, and
+   inside the word only when it is wider than the line (overflow-wrap:
+   anywhere, CSS Text 3 5.4). Western words are not divided at the end of
+   a line except at hyphenation points (JLREQ 3.1.10 item 6, 3.2.6 item 1),
+   so a line before a long name may end short of the right edge (4.9). */
 :root[lang="ja"] body {
   word-break: normal;
   line-break: strict;
@@ -34,21 +39,15 @@ body {
 :root[lang="ja"] .site-markdown-content :is(p, li, figcaption, td, th, dd) {
   overflow-wrap: anywhere;
 }
-/* Inline code inside text may break anywhere when a path or a name is
-   wider than the line: WebKit does not break overflow-wrap: break-word there
-   and the text crosses the 20 px gutter at 320 px (4.5, 4.9). In a table
-   cell a name does not break: the table scrolls in its own box (4.9), and a
-   name broken inside a narrow cell left one or two characters on its last
-   line */
+/* Inline code inside text breaks inside a path or a name only when it is
+   wider than the line: WebKit does not break overflow-wrap: break-word
+   there, and the text crossed the 20 px gutter at 320 px (4.5, 4.9). In a
+   table cell a name does not break: the table scrolls in its own box (4.9),
+   and a name broken inside a narrow cell left one or two characters on its
+   last line. No word-break: break-all, which breaks between any two
+   letters (CSS Text 3 5.1): it broke `it` into i and t. */
 .site-markdown-content :is(p, li, figcaption, dd) code {
   overflow-wrap: anywhere;
-}
-/* Inline code inside Japanese text breaks between any two characters: a
-   Japanese line always offers a break before the code, so overflow-wrap
-   alone leaves the line before a long path short in Chromium */
-:root[lang="ja"] .site-markdown-content :is(p, li, figcaption, dd) code,
-:root[lang="ja"] .diagram figcaption code {
-  word-break: break-all;
 }
 
 /* 4.4 Headings: one size per role and language, weight 700 (h3 600) */
@@ -174,9 +173,12 @@ samp {
 .site-markdown-content .site-aside code:not(:where(.not-content *)) {
   background-color: var(--color-bg-tertiary);
 }
-/* 4.3 item 2: the numbers of tables and measurements in the monospace face */
-.num,
-.site-markdown-content :is(td, th).num {
+/* 4.3 item 2: the numbers of table cells and measurements in the monospace
+   face. Column headers keep the text face, version numbers included: a
+   numeric header is right-aligned like its column, and its digits align
+   through the tabular figures below (GOV.UK Frontend, table mixin). */
+.num:not(th),
+.site-markdown-content td.num {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
@@ -991,6 +993,49 @@ dialog {
 .expressive-code .ec-line .code {
   padding-inline-start: var(--space-4);
 }
+/* A wrapped line continues at its own indentation plus the hanging indent
+   of ec.config.mjs, in characters; ec.config.mjs gives the line the class
+   ec-indent-K, K that indent capped at 15. The indent stops at 15
+   characters, odd so that a capped continued line does not stand where the
+   lines indented by 2 or 4 start their text, and at 5 characters while the
+   code area holds fewer than 32 (200% text or 320 px on a phone; the home
+   samples hold 33 and 35 at 402 px), so that a deep line keeps room for its
+   code (WCAG 1.4.10, Understanding) and a line indented by 4 still
+   continues right of its text. Classes
+   and lengths in characters, not an inherited custom property or container
+   units on every line: those made switching the theme and changing the
+   width of a page with many lines slower in Chromium. */
+.expressive-code pre.wrap {
+  container-type: inline-size;
+}
+.expressive-code pre.wrap .ec-line.ec-indent-1 > .code { padding-inline-start: calc(1ch + var(--space-4)); text-indent: -1ch; }
+.expressive-code pre.wrap .ec-line.ec-indent-2 > .code { padding-inline-start: calc(2ch + var(--space-4)); text-indent: -2ch; }
+.expressive-code pre.wrap .ec-line.ec-indent-3 > .code { padding-inline-start: calc(3ch + var(--space-4)); text-indent: -3ch; }
+.expressive-code pre.wrap .ec-line.ec-indent-4 > .code { padding-inline-start: calc(4ch + var(--space-4)); text-indent: -4ch; }
+.expressive-code pre.wrap .ec-line.ec-indent-5 > .code { padding-inline-start: calc(5ch + var(--space-4)); text-indent: -5ch; }
+.expressive-code pre.wrap .ec-line.ec-indent-6 > .code { padding-inline-start: calc(6ch + var(--space-4)); text-indent: -6ch; }
+.expressive-code pre.wrap .ec-line.ec-indent-7 > .code { padding-inline-start: calc(7ch + var(--space-4)); text-indent: -7ch; }
+.expressive-code pre.wrap .ec-line.ec-indent-8 > .code { padding-inline-start: calc(8ch + var(--space-4)); text-indent: -8ch; }
+.expressive-code pre.wrap .ec-line.ec-indent-9 > .code { padding-inline-start: calc(9ch + var(--space-4)); text-indent: -9ch; }
+.expressive-code pre.wrap .ec-line.ec-indent-10 > .code { padding-inline-start: calc(10ch + var(--space-4)); text-indent: -10ch; }
+.expressive-code pre.wrap .ec-line.ec-indent-11 > .code { padding-inline-start: calc(11ch + var(--space-4)); text-indent: -11ch; }
+.expressive-code pre.wrap .ec-line.ec-indent-12 > .code { padding-inline-start: calc(12ch + var(--space-4)); text-indent: -12ch; }
+.expressive-code pre.wrap .ec-line.ec-indent-13 > .code { padding-inline-start: calc(13ch + var(--space-4)); text-indent: -13ch; }
+.expressive-code pre.wrap .ec-line.ec-indent-14 > .code { padding-inline-start: calc(14ch + var(--space-4)); text-indent: -14ch; }
+.expressive-code pre.wrap .ec-line.ec-indent-15 > .code { padding-inline-start: calc(15ch + var(--space-4)); text-indent: -15ch; }
+@container (max-width: 32ch) {
+  .expressive-code pre.wrap .ec-line:is(.ec-indent-5, .ec-indent-6, .ec-indent-7, .ec-indent-8, .ec-indent-9, .ec-indent-10, .ec-indent-11, .ec-indent-12, .ec-indent-13, .ec-indent-14, .ec-indent-15) > .code {
+    padding-inline-start: calc(5ch + var(--space-4));
+    text-indent: -5ch;
+  }
+}
+/* Code blocks wrap by the same rules on English and Japanese pages: WebKit
+   applies one set of break rules for line-break auto and another for an
+   explicit value, and the Japanese pages inherit the strict of their body
+   text, so the same example wrapped differently in the two languages. */
+.expressive-code pre {
+  line-break: normal;
+}
 /* A long URL, path or credential example must remain readable at any width.
    Expressive Code owns soft wrapping and preserves raw clipboard bytes. */
 /* Code headers are frame furniture, not prose captions with a 34rem measure. */
@@ -1000,16 +1045,35 @@ dialog {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+/* A run of spaces in the middle of a line, such as the spaces before an
+   aligned comment, hangs at the end of a visual line (pre-wrap) instead of
+   making a visual line of spaces alone (break-spaces). WebKit counts the
+   hanging spaces as overflow (at 200% on a phone, /reference/ruby/ and
+   /releases/migration/ scrolled sideways), so the line clips them. The
+   indentation at the start of a line wraps (break-spaces), so that a deep
+   indent never crosses the edge. */
 .expressive-code pre.wrap .ec-line .code {
+  white-space: pre-wrap;
+  overflow-x: clip;
   overflow-wrap: anywhere;
-  min-width: 0;
-}
-.expressive-code pre.wrap > code {
   min-width: 0;
 }
 .expressive-code pre.wrap .ec-line .code span.indent {
   white-space: break-spaces;
   overflow-wrap: anywhere;
+}
+.expressive-code pre.wrap > code {
+  min-width: 0;
+}
+/* The indentation of a line stays on the line of its text, so that a line
+   does not start with a visual line of spaces alone, while the code area
+   holds 36 characters, more than the deepest indent of the examples (27
+   spaces) and the room of the copy button. Below that, at 200% text on a
+   phone, the indentation wraps, so that it never crosses the edge. */
+@container (min-width: 36ch) {
+  .expressive-code pre.wrap .ec-line .code span.indent {
+    white-space: pre;
+  }
 }
 .expressive-code pre.wrap :is(mark, ins, del) {
   display: inline;

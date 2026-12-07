@@ -23,7 +23,12 @@
 //   the visible part of the sidebar when a page opens, and the sidebar is
 //   not scrolled when the row is visible without it: on the newest and the
 //   oldest release notes and two pages near the top of the sidebar, of both
-//   versions and languages;
+//   versions and languages; and on the phone pattern (402 by 664 px in
+//   WebKit), the same row is in view once the menu button opens the menu;
+// - the guides of the sidebar follow the order of the first links to them
+//   in the documentation index of their version and language, the guides
+//   that it does not link after them, and the English and the Japanese
+//   sidebar of a version list them in the same order;
 // - the version link of the footer (4.10) leads from each 3.x page to /v2/
 //   (/v2/ja/ from Japanese pages), and from each 2.x page to /docs/
 //   (/ja/docs/); the language link of each 2.x page leads to the same
@@ -52,6 +57,7 @@ import { newestFirst, repoTags } from './lib/release-notes.mjs';
 import { latestReleaseTag, newestPrereleaseTag } from './lib/release-state.mjs';
 import { distDir, fileOfRoute, finish, htmlFiles, repoDir, SITE_URL, V2_DIR, v2ManifestFile } from './lib/site.mjs';
 import { serve } from './lib/serve.mjs';
+import { PHONE } from './lib/patterns.mjs';
 
 function usage(message) {
   console.error(`check-v2: ${message}`);
@@ -123,6 +129,42 @@ function checkReleaseOrder(all, where, ja) {
   }
 }
 
+// The order of the guides in the sidebar: the order of the first links to
+// them in the text of the documentation index (docs/README.md, /docs/ and
+// /ja/docs/; /v2/ and /v2/ja/ in the 2.x build), which presents them by
+// reader task ("Site design acceptance" in docs/proposals/site.md), with
+// the guides that the index does not link after them. The English and the
+// Japanese sidebar of a version list them in the same order, so that the
+// previous and next links and the place after a language switch match.
+const INDEX = { '/': '/docs/', '/ja/': '/ja/docs/', '/v2/': '/v2/', '/v2/ja/': '/v2/ja/' };
+const indexOrder = new Map();
+for (const [start, page] of Object.entries(INDEX)) {
+  const file = path.join(opt.dist, fileOfRoute(page.slice(1, -1)));
+  if (!fs.existsSync(file)) {
+    problems.push(`${page}: the documentation index is not built`);
+    continue;
+  }
+  const content = elements(readHtml(file)).find((e) => hasClass(e, 'site-markdown-content'));
+  const hrefs = elements(content ?? {}).filter((e) => e.tagName === 'a').map((e) => String(attr(e, 'href') ?? '').replace(/#.*$/, ''));
+  indexOrder.set(start, [...new Set(hrefs.filter((href) => href.startsWith(`${start}guides/`)))]);
+}
+const guideOrders = new Map();
+function checkGuideOrder(all, where, ja) {
+  if (attr(all.find((e) => e.tagName === 'html'), 'dataHasSidebar') === undefined) return;
+  const start = `${where.startsWith(`/${V2_DIR}/`) ? `/${V2_DIR}/` : '/'}${ja ? 'ja/' : ''}`;
+  if (guideOrders.has(start) || !indexOrder.has(start)) return;
+  const pane = all.find((e) => hasClass(e, 'sidebar-content'));
+  const top = elements(pane ?? {}).find((e) => e.tagName === 'ul' && hasClass(e, 'top-level'));
+  const group = elements(top ?? {}).filter((e) => e.tagName === 'a').map((e) => attr(e, 'href')).filter((href) => href.startsWith(`${start}guides/`));
+  guideOrders.set(start, group);
+  const linked = indexOrder.get(start);
+  const want = [...linked.filter((href) => group.includes(href)), ...group.filter((href) => !linked.includes(href))];
+  if (JSON.stringify(group) !== JSON.stringify(want)) {
+    const at = group.findIndex((href, i) => href !== want[i]);
+    problems.push(`${where}: guide ${at + 1} of the sidebar is ${group[at]}, but the documentation index ${INDEX[start]} links ${want[at]} there; the sidebar lists the guides as ${group.join(' ')}, the index ${want.join(' ')} (fix the order of the guides in docs/README.md, or their places in SIDEBAR_ORDER of site/scripts/lib/site.mjs)`);
+  }
+}
+
 // The banner of a release that is not out yet.
 const tags = repoTags(opt.repo);
 const stable = latestReleaseTag(opt.repo);
@@ -167,6 +209,7 @@ for (const file of files2) {
   }
   checkUnreleased(all, where, ja);
   checkReleaseOrder(all, where, ja);
+  checkGuideOrder(all, where, ja);
   const found = all.filter((e) => attr(e, 'dataBanner') === 'v2');
   if (found.length !== 1) {
     problems.push(`${where}: ${found.length} 2.x banners (data-banner="v2"), not 1`);
@@ -201,11 +244,23 @@ for (const file of files3) {
   const ja = langOf(tree) === 'ja';
   checkUnreleased(all, where, ja);
   checkReleaseOrder(all, where, ja);
+  checkGuideOrder(all, where, ja);
   const want = ja ? '/v2/ja/' : '/v2/';
   const version = all.filter((e) => e.tagName === 'a' && hasClass(e, 'version-link'));
   if (version.length === 0 || version.some((e) => attr(e, 'href') !== want)) {
     problems.push(`${where}: the version link of the footer does not lead to ${want} (${version.map((e) => attr(e, 'href')).join(', ') || 'none'})`);
   }
+}
+
+for (const start of ['/', `/${V2_DIR}/`]) {
+  const en = guideOrders.get(start);
+  const jp = guideOrders.get(`${start}ja/`);
+  if (!en || !jp) {
+    problems.push(`${start} and ${start}ja/: no sidebar with guides to compare`);
+    continue;
+  }
+  const strip = (hrefs, prefix) => hrefs.map((href) => href.slice(prefix.length));
+  if (JSON.stringify(strip(en, start)) !== JSON.stringify(strip(jp, `${start}ja/`))) problems.push(`${start}ja/: the Japanese sidebar lists the guides as ${jp.join(' ')}, not in the order of the English one: ${en.join(' ')}`);
 }
 
 // The search check: a word of the directive reference of both versions.
@@ -225,8 +280,9 @@ const ROWS = ['/', '/ja/', '/v2/', '/v2/ja/'].flatMap((start) => {
   return [...near, ...[versions[0], versions.at(-1)].filter(Boolean).map((v) => `${start}releases/${v}/`)];
 });
 let rows = 0;
+let menuRows = 0;
 if (opt.browser) {
-  const { chromium } = await import('playwright');
+  const { chromium, webkit } = await import('playwright');
   const server = await serve(opt.dist);
   const browser = await chromium.launch();
   try {
@@ -275,6 +331,44 @@ if (opt.browser) {
       else rows++;
     }
     await tab.close();
+    // The same pages on the phone pattern: the sidebar is a menu, closed
+    // when the page opens; once the menu button opens it, the row of the
+    // current page is inside the visible part of the menu and of the
+    // screen.
+    const phoneBrowser = await webkit.launch();
+    try {
+      const phone = await phoneBrowser.newPage({ viewport: { width: PHONE.width, height: PHONE.height } });
+      for (const where of ROWS) {
+        await phone.goto(`${server.url}${where}`, { waitUntil: 'load' });
+        await phone.evaluate(() => document.fonts.ready);
+        await phone.locator('button[popovertarget="site__sidebar"]').click();
+        await phone.waitForFunction(() => document.querySelector('#site__sidebar')?.matches(':popover-open'));
+        // The script of the sidebar scrolls the row after the toggle event:
+        // wait until the row is in view, for at most 2 s, then measure
+        await phone.waitForFunction(() => {
+          const pane = document.querySelector('#site__sidebar');
+          const row = pane?.querySelector('.top-level [aria-current="page"]');
+          if (!row) return true;
+          const box = row.getBoundingClientRect();
+          const view = pane.getBoundingClientRect();
+          return box.top >= Math.max(0, view.top) && box.bottom <= Math.min(innerHeight, view.bottom);
+        }, null, { timeout: 2000 }).catch(() => {});
+        const r = await phone.evaluate(() => {
+          const pane = document.querySelector('#site__sidebar');
+          const row = pane.querySelector('.top-level [aria-current="page"]');
+          if (!row) return null;
+          const box = row.getBoundingClientRect();
+          const view = pane.getBoundingClientRect();
+          return { top: Math.round(box.top), bottom: Math.round(box.bottom), paneTop: Math.round(view.top), paneBottom: Math.round(view.bottom), height: innerHeight, scroll: pane.scrollTop };
+        });
+        if (!r) problems.push(`${where} at ${PHONE.width} px: the open menu marks no row as the current page`);
+        else if (r.top < Math.max(0, r.paneTop) || r.bottom > Math.min(r.height, r.paneBottom)) problems.push(`${where} at ${PHONE.width} by ${PHONE.height} px in WebKit: with the menu open, the row of the current page is at ${r.top} to ${r.bottom} px, outside the visible menu (${r.paneTop} to ${Math.min(r.height, r.paneBottom)} px, scrolled by ${r.scroll} px)`);
+        else menuRows++;
+      }
+      await phone.close();
+    } finally {
+      await phoneBrowser.close();
+    }
   } finally {
     await browser.close();
     await server.close();
@@ -284,5 +378,5 @@ if (opt.browser) {
 finish(
   'check-v2',
   problems,
-  `${pages.length} 2.x pages of ${String(commit).slice(0, 12)}, ${files2.length} HTML files under /v2/ with ${banners} banners and version links to /docs/, ${files3.length} 3.x pages without it and with version links to /v2/; ${unreleased} 3.x pages of release notes without a tag carry the banner of an unreleased version (newest stable tag ${stable}); ${sidebars} sidebars list the release notes from the newest; ${opt.browser ? `${searched} of ${SEARCHES.length} searches in Chromium showed results, and ${rows} of ${ROWS.length} pages open with their row of the sidebar in view` : 'search and the scroll of the sidebar not checked (--no-browser)'}`,
+  `${pages.length} 2.x pages of ${String(commit).slice(0, 12)}, ${files2.length} HTML files under /v2/ with ${banners} banners and version links to /docs/, ${files3.length} 3.x pages without it and with version links to /v2/; ${unreleased} 3.x pages of release notes without a tag carry the banner of an unreleased version (newest stable tag ${stable}); ${sidebars} sidebars list the release notes from the newest; the guides of ${guideOrders.size} sidebars follow their documentation index (${[...guideOrders.values()].map((g) => g.length).join(', ')} guides); ${opt.browser ? `${searched} of ${SEARCHES.length} searches in Chromium showed results, ${rows} of ${ROWS.length} pages open with their row of the sidebar in view, and ${menuRows} of ${ROWS.length} show it in view when the menu opens at ${PHONE.width} px` : 'search and the scroll of the sidebar not checked (--no-browser)'}`,
 );
