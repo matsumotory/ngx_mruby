@@ -16,7 +16,7 @@ nginx内のRubyでリクエストの処理を組み立てます。ここは<stro
 - [最初のバイトまでのタイムアウト](guides/first-byte-deadline.md)：ストリームのデータが途切れる間とは別の、レスポンスが始まるまでのタイムアウト。
 - [アクセスログ](guides/access-log.md)：Rubyが決めた値の、ログの行への記録。
 - [サブリクエスト](guides/subrequest.md)：別のlocationのレスポンスを使った、contentハンドラのレスポンス。
-- [上流へのリクエストヘッダ](guides/upstream-headers.md)：上流に1行だけ届くヘッダの設定。
+- [upstreamへのリクエストヘッダ](guides/upstream-headers.md)：upstreamに1行だけ届くヘッダの設定。
 - [Rubyのパターン](guides/pattern-matching.md)：mruby 4.1のパターンマッチによる、リクエストの振り分け。
 - [JSONのボディ](guides/body-json.md)：ボディ全体をRubyの値にしない、値1つの読み出し。
 - [ストリームの使用量](guides/event-filter.md)：SSEのイベントからの、回答の使用量の読み出し。
@@ -37,7 +37,7 @@ nginx内のRubyでリクエストの処理を組み立てます。ここは<stro
 - [リクエストのフェーズ](concepts/request-phases.md)：ハンドラの実行順。
 - [ヘッダ・ボディ断片の制約](concepts/filters.md)。
 - [ブロックせずに待つ](concepts/async.md)：nginxへ処理を委ねる方法。
-- [ライフタイム](concepts/lifetimes.md)：worker内の共有状態とリクエスト単位の状態。
+- [ライフタイム](concepts/lifetimes.md)：ワーカー内の共有状態とリクエスト単位の状態。
 
 ## 運用と<wbr>アップグレード
 

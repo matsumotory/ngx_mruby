@@ -61,9 +61,9 @@ nginxを自分で起動するケースは、CIのsanitizerのセルでも動き�
 
 `test/t/cases/stream_async_sleep_udp_session.rb`は、連続するsleep、バイナリ本文の完全一致、期限内のshutdownを確かめます。
 
-CRubyのヘルパー`_udp_wait_session.rb`は、nginxとエコーの上流にポート12393-12396を使います。
+CRubyのヘルパー`_udp_wait_session.rb`は、ポート12393から12396で、nginxとエコーのupstreamを動かします。
 
-ケースは順に実行します。ヘルパーがnginxを停止した後、ポート12393を使うworkersのケースが始まります。ヘルパーを`suite_path`から起動するので、`TEST_SH_PORT_OFFSET`で動かしたポートも使えます。
+ケースは順に実行します。ヘルパーがnginxを停止した後、ポート12393を使う`workers`のケースが始まります。ヘルパーを`suite_path`から起動するので、`TEST_SH_PORT_OFFSET`で動かしたポートも使えます。
 
 ## 必須のステータスチェック
 
@@ -479,7 +479,7 @@ nginx：`test.sh`は、nginxのconfigureのオプション(`NGINX_DEFAULT_OPT`)�
 | `/sub_request` | コンテンツハンドラからの`Nginx::Async::HTTP.sub_request` |
 | `/handshake` | serverのSSL handshake handlerが、リクエストごとの接続で1回ずつ動き、クライアントが送ったサーバー名とTLS 1.3を受け取った |
 
-このケースで確かめないもの：early data(0-RTT)、Encrypted Client Hello(`docs/proposals/v3-plan.md`の項目「Confirm HTTP/3 and ECH paths call the SSL handshake handler」の残りの半分。nginxの`ssl_ech_file`にはOpenSSL 4.0が要り、これらのビルドのOpenSSLは3.5.9か3.0.2です)、複数のworkerでのHTTP/3(nginxは`quic`のlistenに`reuseport`を要します)。
+このケースで確かめないもの：early data(0-RTT)、Encrypted Client Hello(`docs/proposals/v3-plan.md`の項目「Confirm HTTP/3 and ECH paths call the SSL handshake handler」の残りの半分。nginxの`ssl_ech_file`にはOpenSSL 4.0が要り、これらのビルドのOpenSSLは3.5.9か3.0.2です)、複数のワーカーでのHTTP/3(nginxは`quic`のlistenに`reuseport`を要します)。
 
 ### CIのvalgrind
 
@@ -516,7 +516,7 @@ valgrindは、起きたメモリのエラー1つごとに、エラーを1つ数�
 
 possibly lostのブロックは、スタックとともに出力されますが、エラーにはなりません。`master_process off`のテストのnginxが終了する時点で、nginxはcycleのプールを破棄しています。残るのは、`ngx_event_process_init()`が確保した接続とイベントの配列、`ngx_crc32_table_init()`のテーブル、まだ開いている接続のプールです。valgrindは、これらのブロックの途中を指すポインタしか見つけないので、これらをpossibly lostとして報告します。その数は、nginxが終了するときに開いている接続によって変わります。2026年10月29日のCIの実行[40819115837](https://github.com/matsumotory/ngx_mruby/actions/runs/40819115837)、[40820233191](https://github.com/matsumotory/ngx_mruby/actions/runs/40820233191)、[40821209339](https://github.com/matsumotory/ngx_mruby/actions/runs/40821209339)では、valgrindの下の16のセルが、それぞれ5ブロックの85,440バイトから8ブロックの86,208バイトまでを報告しました。ngx_mrubyを静的なモジュールとして組み込んだnginx 1.31.6のセルは、この3つの実行で、5、7、7ブロックを報告しました。ngx_mruby、mruby、gemのどれかがブロックを指す最後のポインタを失うと、そのリークはdefinitely lostになります。そのため、そのセルは失敗します。ngx_mrubyがfinalizeしないリクエストや接続は、nginxが終了するまで、そのプールを持ち続けます。valgrindはそのプールをpossibly lostとして報告するので、そのセルは失敗しません。実行40824899601では、終了時にまだ開いていたupstreamの接続のプールが、possibly lostでした。そのプールを確保したときのスタックには、`ngx_mrb_post_fiber`があります。このようなリークを調べるのは`soak`ジョブです。このジョブは、ワーカーの接続、タイマー、ファイルディスクリプタを、サンプルの間で比べます。説明は[メモリのソークテスト](#メモリのソークテスト)にあります。
 
-`test/valgrind.supp`がsuppressするのは、nginx自身の確保と、mrubyの正しい呼び出しへの報告1つだけです。各エントリーには、スタックと、コメントに書いた理由があります。今あるエントリーの1つは、`ngx_set_environment()`が確保する環境変数です。nginxは、終了時にこれをわざと確保したまま残します。この処理は`nginx.c`の`ngx_cleanup_environment()`と`ngx_cleanup_environment_variable()`にあります。環境変数は、配列と、`NAME=value`の形の項目ごとのコピーから成り、コピーを指すのは配列だけです。この項目には、設定の`env NAME=value;`と、nginxが自分で設定する変数があります。配列は、どのセルでもdefinitely lostになります。大きさは8バイトで、1.30の系列では16バイトです。16バイトはnginx 1.30.6で観察したもので、1.30.8までに`src/core/nginx.c`と`src/event/quic/ngx_event_quic_bpf.c`は変わっていません。`test.sh`のように`--with-http_v3_module`を付けてビルドしたnginx 1.30.6は、`quic_bpf`がoffでも、そのような変数`NGINX_BPF_MAPS`を1つ設定します。valgrindは、そのコピーを、`test/t/cases/_workers.rb`のworkerごとに16バイトのindirectly lostと報告します。この報告は、夜間の実行[45876222175](https://github.com/matsumotory/ngx_mruby/actions/runs/45876222175)と[46049657554](https://github.com/matsumotory/ngx_mruby/actions/runs/46049657554)で出ました。nginx 1.31.8は、`quic_bpf`がoffのあいだ、この変数を設定しません。最後のエントリーはリークではありません。OpenSSLをソースからビルドするセルで、valgrind 3.18.1は、`memcpy`の範囲が重なっていると報告します。その呼び出しは、mrubyの`mrb_float_to_str()`にある`memmove`です。gccは、この`memmove`に`__memmove_chk`の呼び出しを出力し、`memmove`は範囲の重なりを許します。この報告は、夜間の実行[46484983771](https://github.com/matsumotory/ngx_mruby/actions/runs/46484983771)で出ました。エントリーを加えるのは、レポートのスタックと、そのブロックがngx_mrubyのものでない理由か、その呼び出しが正しい理由があるときだけです。ngx_mruby、mruby、gemのフレームを持つリークは、suppressしません。
+`test/valgrind.supp`がsuppressするのは、nginx自身の確保と、mrubyの正しい呼び出しへの報告1つだけです。各エントリーには、スタックと、コメントに書いた理由があります。今あるエントリーの1つは、`ngx_set_environment()`が確保する環境変数です。nginxは、終了時にこれをわざと確保したまま残します。この処理は`nginx.c`の`ngx_cleanup_environment()`と`ngx_cleanup_environment_variable()`にあります。環境変数は、配列と、`NAME=value`の形の項目ごとのコピーから成り、コピーを指すのは配列だけです。この項目には、設定の`env NAME=value;`と、nginxが自分で設定する変数があります。配列は、どのセルでもdefinitely lostになります。大きさは8バイトで、1.30の系列では16バイトです。16バイトはnginx 1.30.6で観察したもので、1.30.8までに`src/core/nginx.c`と`src/event/quic/ngx_event_quic_bpf.c`は変わっていません。`test.sh`のように`--with-http_v3_module`を付けてビルドしたnginx 1.30.6は、`quic_bpf`がoffでも、そのような変数`NGINX_BPF_MAPS`を1つ設定します。valgrindは、そのコピーを、`test/t/cases/_workers.rb`のワーカーごとに16バイトのindirectly lostと報告します。この報告は、夜間の実行[45876222175](https://github.com/matsumotory/ngx_mruby/actions/runs/45876222175)と[46049657554](https://github.com/matsumotory/ngx_mruby/actions/runs/46049657554)で出ました。nginx 1.31.8は、`quic_bpf`がoffのあいだ、この変数を設定しません。最後のエントリーはリークではありません。OpenSSLをソースからビルドするセルで、valgrind 3.18.1は、`memcpy`の範囲が重なっていると報告します。その呼び出しは、mrubyの`mrb_float_to_str()`にある`memmove`です。gccは、この`memmove`に`__memmove_chk`の呼び出しを出力し、`memmove`は範囲の重なりを許します。この報告は、夜間の実行[46484983771](https://github.com/matsumotory/ngx_mruby/actions/runs/46484983771)で出ました。エントリーを加えるのは、レポートのスタックと、そのブロックがngx_mrubyのものでない理由か、その呼び出しが正しい理由があるときだけです。ngx_mruby、mruby、gemのフレームを持つリークは、suppressしません。
 
 ## 2つのsanitizerの下でテストを実行する
 
@@ -849,7 +849,7 @@ keep-aliveのクライアントは、`SOAK_CONCURRENCY`個の接続です。各�
 
 各メモリサンプルの前に、同じstream VMで`GC.start`を実行します。`stream gc complete`とEOFを確認し、両カウンターが0に戻ってから記録します。HTTPのシナリオでも、両方の列を表示します。
 
-HTTPとstreamは別のmruby状態を持ちます。HTTP側の`Nginx::Debug.gc`はstream VMを回収しません。`gc_live`もHTTP側の値です。streamのGC制御を終えてからworkerのRSSを読み、既存のしきい値で判定します。
+HTTPとstreamは別のmruby状態を持ちます。HTTP側の`Nginx::Debug.gc`はstream VMを回収しません。`gc_live`もHTTP側の値です。streamのGC制御を終えてからワーカーのRSSを読み、既存のしきい値で判定します。
 
 性能比較はGC制御のセッションを呼びません。`stream_sleep`のIrは、TCPセッションあたりの命令数です。計測窓には`ngx_stream_mrb_start_fiber`が`PERF_N`回必要です。HTTP制御の呼び出しは数えません。
 
@@ -1053,7 +1053,7 @@ Apple siliconでは、これが`arm64`のセルです。`amd64`のセルは、`-
 
 ### 何を測るか
 
-HTTPでは、ソークのkeep-aliveのシナリオ、下の「性能の比較に入れたshared dictを使うシナリオ」の`dict_*`、下のエージェントプロキシのシナリオ、下の「性能の比較に入れた最初のバイトの期限のシナリオ」の`peer_hook_*`と`first_byte_*`、下の「性能の比較に入れたJSONのボディの読み取りのシナリオ」の`json_read_*`、下の「性能の比較に入れたSSEのイベントフィルタのシナリオ」の`event_*`を測ります。ソークのkeep-aliveのシナリオは`hello`、`headers`、`var`、`filter`、`sleep`、`sub_request`、`file`です。
+HTTPでは、ソークのkeep-aliveのシナリオ、下の「性能の比較に入れたshared dictを使うシナリオ」の`dict_*`、下のエージェントプロキシのシナリオ、下の「性能の比較に入れた最初のバイトまでのタイムアウトのシナリオ」の`peer_hook_*`と`first_byte_*`、下の「性能の比較に入れたJSONのボディの読み取りのシナリオ」の`json_read_*`、下の「性能の比較に入れたSSEのイベントフィルタのシナリオ」の`event_*`を測ります。ソークのkeep-aliveのシナリオは`hello`、`headers`、`var`、`filter`、`sleep`、`sub_request`、`file`です。
 
 TCPでは`stream_sleep`を測ります。`disconnect`は測りません。
 
@@ -1175,7 +1175,7 @@ Responsesのストリームは、2026年10月19日に測りました。`next`の
 
 プロファイルでは、`dict_get`の1010のうち293は2つのStringに使われます。2つのStringは、キーのリテラルと結果です。192は、ツリーの探索とキーの比較に使われます。スクリプトに`Nginx::SharedDict["perf"].get`と書くと、`dict_lookup`の分も加わり、合わせて1740命令です。`dict_lookup`のうち201は、定数`Nginx::SharedDict`を探す`mrb_const_get`です。この定数はmrubyの定数キャッシュに入りません。1つのハンドラで何度も操作するスクリプトでは、shared dictを変数に入れてください。
 
-### 性能の比較に入れた最初のバイトの期限のシナリオ
+### 性能の比較に入れた最初のバイトまでのタイムアウトのシナリオ
 
 これらのシナリオは、[mruby_upstream_first_byte_timeout](../../directives/README.md#mruby_upstream_first_byte_timeout)と、upstreamのpeerへのフックが、リクエストあたりに使う命令の数を測ります。テンプレートは`test/soak/nginx.first_byte.conf`です。ディレクティブを知らないnginxはこのテンプレートで起動できないので、ほかのシナリオとテンプレートを分けています。プロキシの設定は`nginx.agent.conf`と同じです。Rubyのハンドラのあるlocationと、同じポートの2つ目のserverは無いので、単純なプロキシのリクエストが使う命令は`proxy_plain_2k`より約400少なくなります。
 

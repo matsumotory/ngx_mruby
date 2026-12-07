@@ -34,7 +34,7 @@ for (const route of routes) {
     <li class="flow-step flow-providers" data-step="response">
       <div class="flow-description"><h3 class="flow-title" data-upstream-title>{ja ? 'upstreamブロックのlocal_api_aへ転送し、レスポンスをアプリへ返す' : 'Forward to the upstream local_api_a and relay its response'}</h3><p>{ja ? 'nginxはリクエストをAPI用のキーで転送し、レスポンスをアプリへ中継します。下のモックは転送先とキーの置換結果を返します。モデルの生成結果ではありません。' : 'nginx forwards with the API key and relays the response to your app. This mock reports the destination and credential replacement, not generated text.'}</p>
         {routes.map(route => <div class="provider-node" data-provider={route.model} hidden={route.model !== 'a'}>
-          <p class="provider-label">{ja ? '転送先と、nginxが上流へ送る認証ヘッダ' : 'The upstream, and the header that nginx sends to it'}</p>
+          <p class="provider-label">{ja ? '転送先と、nginxがupstreamへ送る認証ヘッダ' : 'The upstream, and the header that nginx sends to it'}</p>
           <code><span class="trace-result">{route.backend}</span></code>
           <code class="provider-credential">Authorization: Bearer <span class="trace-result">{route.credential.replace(/^Bearer /, '')}</span></code>
         </div>)}

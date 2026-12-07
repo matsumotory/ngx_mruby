@@ -1,15 +1,15 @@
-# 上流に送るヘッダを決める
+# 転送先に送るヘッダを決める
 
 3.0.0で変わり、3.0.0-alpha.5で試せます。3.0.0では、スクリプトが`Nginx::Headers_in#[]=`で設定したリクエストヘッダを、nginxのproxyモジュールは、クライアントが送ったヘッダと同じように扱います。2.xではそう扱われず、次の2つが起きていました。
 
-- locationが`proxy_set_header`でも設定するヘッダは、スクリプトの値と`proxy_set_header`の値の2行で上流に届きました。
-- スクリプトが`Host`を設定すると、proxyモジュールの`Host`に加えて2つ目の`Host`の行が送られ、上流がnginxなら400を返しました。
+- locationが`proxy_set_header`でも設定するヘッダは、スクリプトの値と`proxy_set_header`の値の2行でupstreamに届きました。
+- スクリプトが`Host`を設定すると、proxyモジュールの`Host`に加えて2つ目の`Host`の行が送られ、upstreamがnginxなら400を返しました。
 
-3.0では、上流が受け取る各ヘッダは1行です。`proxy_set_header`で設定するヘッダと、`Host`や`Connection`のようにproxyモジュールが自分で設定するヘッダには、設定の値が使われます。スクリプトが設定したほかのヘッダは、その値のまま上流に届きます。`proxy_set_header`で設定するヘッダの値をRubyで決めるときは、値を変数に代入し、その変数を`proxy_set_header`に書きます。
+3.0では、upstreamが受け取る各ヘッダは1行です。`proxy_set_header`で設定するヘッダと、`Host`や`Connection`のようにproxyモジュールが自分で設定するヘッダには、設定の値が使われます。スクリプトが設定したほかのヘッダは、その値のままupstreamに届きます。`proxy_set_header`で設定するヘッダの値をRubyで決めるときは、値を変数に代入し、その変数を`proxy_set_header`に書きます。
 
 ## サンプル
 
-rewriteハンドラは、APIキーからテナントを決めます。locationの`proxy_set_header`には無い`X-Tenant`を設定し、テナントのホスト名を、`proxy_set_header Host`に書いた`$backend_host`に代入します。3.0の変更を示すため、`proxy_set_header`でも設定する`X-Gateway`も設定します。上流は、受け取った3つのヘッダの値を返します。`$http_`の変数は、同じ名前の行が複数あると、値をカンマでつなぎます。
+rewriteハンドラは、APIキーからテナントを決めます。locationの`proxy_set_header`には無い`X-Tenant`を設定し、テナントのホスト名を、`proxy_set_header Host`に書いた`$backend_host`に代入します。3.0の変更を示すため、`proxy_set_header`でも設定する`X-Gateway`も設定します。upstreamは、受け取った3つのヘッダの値を返します。`$http_`の変数は、同じ名前の行が複数あると、値をカンマでつなぎます。
 
 ```sample
 label: development
@@ -20,7 +20,7 @@ request: test/html/guide_upstream_headers.request
 response: test/html/guide_upstream_headers.response
 ```
 
-クライアントは`X-Tenant: someone-else`を送りましたが、スクリプトが置き換えたので、上流はスクリプトの値だけを受け取りました。`X-Gateway`は、`proxy_set_header`の1行だけが上流に届きました。2.xでは、スクリプトの行も届き、レスポンスには2つの値が並びます。
+クライアントは`X-Tenant: someone-else`を送りましたが、スクリプトが置き換えたので、upstreamはスクリプトの値だけを受け取りました。`X-Gateway`は、`proxy_set_header`の1行だけがupstreamに届きました。2.xでは、スクリプトの行も届き、レスポンスには2つの値が並びます。
 
 ## 気を<wbr>つけること
 

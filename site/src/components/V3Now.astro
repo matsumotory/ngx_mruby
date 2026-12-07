@@ -93,11 +93,11 @@ const earlierItems = [
   {
     title: ['最初のバイトまでのタイムアウトを決める', 'Set a timeout for the first byte of a response'],
     text: [
-      '上流のレスポンスヘッダを待つ時間だけを制限できます。ストリームの途中で待てる時間は短くなりません。',
+      'upstreamのレスポンスヘッダを待つ時間だけを制限できます。ストリームの途中で待てる時間は短くなりません。',
       'Limit the wait for response headers without shortening pauses allowed in a stream.',
     ],
     href: prefix + '/guides/first-byte-deadline/',
-    link: ['応答しない上流を打ち切るガイド', 'Guide: give up an upstream that does not respond'],
+    link: ['応答しない転送先を打ち切るガイド', 'Guide: give up an upstream that does not respond'],
   },
   {
     title: ['アクセスログに値を書く', 'Write what Ruby decided into the access log'],
@@ -118,13 +118,13 @@ const earlierItems = [
     link: ['サブリクエストの結果を使うガイド', 'Guide: answer from the response of a subrequest'],
   },
   {
-    title: ['同名のヘッダを二重に送らず、効果の無い呼び出しで例外を発生させる', 'Headers are not sent twice, and calls without effect raise'],
+    title: ['同じ名前のヘッダを二重に送らず、効果の無い呼び出しで例外を出す', 'Headers are not sent twice, and no-op calls raise an error'],
     text: [
-      '3.0は、同じ名前のヘッダを上流へ二重に送りません。log handlerと出力フィルタでリクエストを変えても、その変更は効きません。そのため3.0では、そこでリクエストを変えるメソッドを呼ぶと、`RuntimeError`が発生します。',
+      '3.0は、同じ名前のヘッダをupstreamへ二重に送りません。log handlerと出力フィルタでリクエストを変えても、その変更は効きません。そのため3.0では、そこでリクエストを変えるメソッドを呼ぶと、`RuntimeError`が発生します。',
       'Prevent duplicate upstream headers and raise on method calls that have no effect.',
     ],
     href: prefix + '/guides/upstream-headers/',
-    link: ['上流に送るヘッダを決めるガイド', 'Guide: set the request headers that an upstream gets'],
+    link: ['転送先に送るヘッダを決めるガイド', 'Guide: set the request headers that an upstream gets'],
   },
   {
     title: ['mruby 4.1の文法とメソッドを使う', 'Use the syntax and methods of mruby 4.1'],
@@ -217,7 +217,7 @@ const change = ja ? '変化' : 'Change';
       ? <>測り方：<code>sh test/perf/compare.sh</code>で、callgrind上で動かしたnginxに、{number(report.warmup)}件のウォームアップの後、{number(report.n)}件のリクエストを送って命令数を数えました。{units.map((u) => <><code>{u}</code>だけは、リクエストではなくTCPセッションごとに数えています。</>)}arm64のMacのDockerで、Ubuntu 22.04のコンテナを使っています。表の値は、GCを含む命令数の合計です。</>
       : <>Method: <code>sh test/perf/compare.sh</code> ran nginx under callgrind, sent {number(report.warmup)} requests to warm up, then counted the instructions of {number(report.n)} requests{units.map((u) => <>; <code>{u}</code> counts per TCP session instead</>)}. It ran in an Ubuntu 22.04 container under Docker on an arm64 Mac. The table gives the total per request, GC included.</>}</p>
     <p class="now-method">{ja
-      ? <>{report.rows.length}のシナリオすべての値、GCを除いた値、キャッシュミスした定数の参照を除いた値は、<a href={report.source}>この比較を記録したPR(#{report.number})</a>にあります。</>
+      ? <>{report.rows.length}のシナリオすべての値、GCを除いた値、キャッシュミスした定数の参照を除いた値は、<a href={report.source}>この比較を記録したPR #{report.number}</a>にあります。</>
       : <>The values of all {report.rows.length} scenarios, and the values without GC and without the constant lookups that missed mruby's cache, are in <a href={report.source}>the pull request that recorded this comparison (#{report.number})</a>.</>}</p>
 </section>}
 
