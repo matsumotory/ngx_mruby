@@ -1,15 +1,15 @@
-// The project's state on the site (docs/proposals/site.md, 4.10): the strip
+// The project's state on the site (site/DESIGN.md, "Components"): the strip
 // of development practices of the four index pages, the release badge of
 // the status line of the home pages, and the star count of the GitHub link.
 //
 //   node scripts/check-project-badges.mjs [--dist DIR] [--out DIR] [--browser]
 //
-// Offline markup validation by default. On /, /ja/, /v2/ and /v2/ja/: one
-// strip, after the h1 and outside its heading block (on / and /ja/ a child
-// of .home-v3 between the hero and the first section), with the exact
-// links, images, sizes and alt text of projectBadges() for the branch that
-// the page describes (next for 3.x, master for 2.x), and no lazy loading; no
-// strip on any other page. On / and /ja/: one release badge in the status
+// Offline markup validation by default. On /v2/ and /v2/ja/: one strip,
+// after the h1 and outside its heading block, with the exact links, images,
+// sizes and alt text of projectBadges() for master, and no lazy loading. On
+// / and /ja/ (site/DESIGN.md, "Home page"): no strip, but one quiet line at
+// the end of the hero, after the status line, with a text link to the test
+// workflow of next and its badge. Neither on any other page. On / and /ja/: one release badge in the status
 // line, for the newest stable tag of the repository when its tags are there
 // (a checkout without tags checks the form only). On every page: the shared
 // footer holds text links only, with the version's LICENSE link, its three
@@ -20,10 +20,11 @@
 // in the two accepted patterns (patterns.mjs) in light and dark, with the
 // external images served from local stand-ins (never from GitHub or
 // bestpractices.dev): decoding, the size of each badge, the left edge of the
-// strip at the heading's, the space above it, one line at 1440 px on / and
-// /ja/ (two in the documentation column of /v2/ and /v2/ja/) and at most four
-// at 402 px, the heading on one line at 1440 px and on at most two
-// at 402 px, the release badge in the status line, keyboard order, and that
+// strip (the line of the CI state on / and /ja/) at the heading's, the space
+// above it, one line at 1440 px on / and /ja/ (two in the documentation
+// column of /v2/ and /v2/ja/) and at most four at 402 px, the heading on
+// one line at 1440 px and on at most two at 402 px (two and three for the
+// English home heading), the release badge in the status line, keyboard order, and that
 // the strip keeps its box when the external images fail.
 // check-live.mjs fetches the real images after the deploy.
 import assert from 'node:assert/strict';
@@ -129,6 +130,30 @@ for (const file of pages) {
     assert.equal(releases.length, 0, `${file}: the release badge belongs to the home pages only`);
   }
   const rows = all.filter(el => hasClass(el, 'project-badges'));
+  const quality = all.filter(el => hasClass(el, 'project-quality'));
+  // The home pages: no strip, but one quiet line at the end of the hero,
+  // after the status line: a text link to the test workflow and its badge
+  // (site/DESIGN.md, "Home page").
+  if (HOME_PAGES.includes(file)) {
+    assert.equal(rows.length, 0, `${file}: the home page has no strip of badges`);
+    assert.equal(quality.length, 1, `${file}: one line of the CI state`);
+    const meta = all.find(el => hasClass(el, 'v3-meta'));
+    assert.ok(meta && elements(meta).includes(quality[0]), `${file}: the line of the CI state is in the hero's .v3-meta`);
+    const status = elements(meta).find(el => hasClass(el, 'v3-status'));
+    assert.ok(status && elements(meta).indexOf(status) < elements(meta).indexOf(quality[0]), `${file}: the line of the CI state follows the status line`);
+    const [badge] = projectBadges(ref, lang);
+    const qLinks = elements(quality[0]).filter(el => el.tagName === 'a');
+    assert.equal(qLinks.length, 1, `${file}: one link in the line of the CI state`);
+    assert.equal(qLinks[0].properties.href, badge.href, `${file}: the line links ${badge.href}`);
+    assert.ok(textContent(qLinks[0]).trim(), `${file}: the link of the CI state has text`);
+    const qImages = elements(quality[0]).filter(el => el.tagName === 'img');
+    assert.equal(qImages.length, 1, `${file}: one badge in the line of the CI state`);
+    for (const key of ['src', 'alt', 'width', 'height']) assert.equal(String(qImages[0].properties[key]), String(badge[key]), `${file}: ${badge.id} ${key}`);
+    assert.equal(qImages[0].properties.referrerPolicy, 'no-referrer', `${file}: ${badge.id} referrer policy`);
+    assert.equal(qImages[0].properties.loading, undefined, `${file}: ${badge.id} is in the first view: no lazy loading`);
+    continue;
+  }
+  assert.equal(quality.length, 0, `${file}: the line of the CI state belongs to the home pages only`);
   if (!INDEX_PAGES[file]) {
     assert.equal(rows.length, 0, `${file}: the strip belongs to the index pages only`);
     continue;
@@ -140,12 +165,6 @@ for (const file of pages) {
   assert.ok(h1, `${file}: h1#_top`);
   assert.ok(all.indexOf(h1) < all.indexOf(rows[0]), `${file}: the strip comes after the heading`);
   assert.ok(!all.some(el => hasClass(el, 'hero-heading') && elements(el).includes(rows[0])), `${file}: the strip is outside the heading's block`);
-  if (HOME_PAGES.includes(file)) {
-    const home = all.find(el => hasClass(el, 'home-v3'));
-    const children = (home.children ?? []).filter(el => el.type === 'element');
-    const at = children.indexOf(rows[0]);
-    assert.ok(at > 0 && hasClass(children[at - 1], 'v3-intro') && children[at + 1]?.tagName === 'section', `${file}: the strip stands between the hero and the first section`);
-  }
   assert.equal(rows[0].tagName, 'ul', file);
   assert.ok(rows[0].properties.ariaLabel, `${file}: the strip has a name`);
   const links = elements(rows[0]).filter(el => el.tagName === 'a');
@@ -163,7 +182,7 @@ for (const file of pages) {
 assert.equal(starCounts.size, 1, `the GitHub links of the pages carry different star counts: ${[...starCounts].join(', ')}`);
 const [starCount] = starCounts;
 if (givenStars) assert.equal(starCount, `${givenStars.count} ${givenStars.date}`, `the pages carry the star count ${starCount}, not the given ${givenStars.count} of ${givenStars.date}`);
-console.log(`check-project-badges: the 4 index pages have one strip of the exact workflow, OpenSSF and license badges for next or master after the h1; ${pages.length - 4} other pages have none; the home pages name the release ${releaseTag ? `${releaseTag}, the newest stable tag` : 'a stable tag (no tags in this checkout to compare)'}; ${pages.length} pages carry the star count ${starCount === 'none' ? 'none' : starCount}${givenStars ? ', as given' : ''}; ${pages.length} footers hold text links only with the version's LICENSE link; no external fetch in this static check`);
+console.log(`check-project-badges: /v2/ and /v2/ja/ have one strip of the exact workflow, OpenSSF and license badges for master after the h1; / and /ja/ have one line of the CI state with the test badge of next after the status line of the hero; ${pages.length - 4} other pages have neither; the home pages name the release ${releaseTag ? `${releaseTag}, the newest stable tag` : 'a stable tag (no tags in this checkout to compare)'}; ${pages.length} pages carry the star count ${starCount === 'none' ? 'none' : starCount}${givenStars ? ', as given' : ''}; ${pages.length} footers hold text links only with the version's LICENSE link; no external fetch in this static check`);
 
 if (browserCheck) {
   const { chromium, webkit } = await import('playwright');
@@ -176,9 +195,9 @@ if (browserCheck) {
   const total = Object.keys(routes).length * 2 * 3;
   let complete = false;
   // Geometry of the strip, the heading and the line above the strip, in CSS px.
-  const measure = page => page.evaluate(() => {
+  const measure = (page, rowSelector) => page.evaluate((rowSelector) => {
     const box = el => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; };
-    const row = document.querySelector('.project-badges');
+    const row = document.querySelector(rowSelector);
     // The element above the strip: the status line of the hero on / and
     // /ja/, the heading on /v2/ and /v2/ja/.
     const above = document.querySelector('.home-v3 .v3-status') ?? document.querySelector('h1#_top');
@@ -205,7 +224,7 @@ if (browserCheck) {
       scrollWidth: document.documentElement.scrollWidth,
       innerWidth,
     };
-  });
+  }, rowSelector);
   try {
     for (const engineName of ['chromium', 'webkit']) {
       const { width, height } = patternsFor(engineName)[0];
@@ -215,11 +234,13 @@ if (browserCheck) {
         for (const [route, ref] of Object.entries(routes)) {
           const loaded = {};
           const home = !route.startsWith('/v2/');
-          const want = projectBadges(ref, 'en');
-          // The space above the strip (home-v3.css, site.css): 32 px below
-          // the status line of the hero (24 px up to 800 px), 16 px below
-          // the title of /v2/ and /v2/ja/.
-          const spaceAbove = home ? (width > 800 ? 32 : 24) : 16;
+          // The home pages: the line of the CI state, with the badge of
+          // the test workflow; /v2/ and /v2/ja/: the strip of every badge.
+          const rowSelector = home ? '.project-quality' : '.project-badges';
+          const want = home ? projectBadges(ref, 'en').slice(0, 1) : projectBadges(ref, 'en');
+          // The space above (home-v3.css, site.css): 16 px below the status
+          // line of the hero, 16 px below the title of /v2/ and /v2/ja/.
+          const spaceAbove = 16;
           // Light and dark with the stand-ins, then light with every external
           // image failing (no stand-in: the read-only context blocks them).
           for (const [colorScheme, failing] of [['light', false], ['dark', false], ['light', true]]) {
@@ -232,12 +253,12 @@ if (browserCheck) {
               await page.goto(server.url + route, { waitUntil: 'load' });
               await page.evaluate(() => document.fonts.ready);
               if (!failing) {
-                await page.waitForFunction(() => [...document.querySelectorAll('.project-badges img')].every(image => image.complete && image.naturalWidth > 0));
-                await page.locator('.project-badges img').evaluateAll(images => Promise.all(images.map(image => image.decode())));
+                await page.waitForFunction((sel) => [...document.querySelectorAll(`${sel} img`)].every(image => image.complete && image.naturalWidth > 0), rowSelector);
+                await page.locator(`${rowSelector} img`).evaluateAll(images => Promise.all(images.map(image => image.decode())));
               } else {
-                await page.waitForFunction(() => [...document.querySelectorAll('.project-badges img')].every(image => image.complete));
+                await page.waitForFunction((sel) => [...document.querySelectorAll(`${sel} img`)].every(image => image.complete), rowSelector);
               }
-              const m = await measure(page);
+              const m = await measure(page, rowSelector);
               assert.equal(m.images.length, want.length, `${label}: ${want.length} badges`);
               m.images.forEach((image, i) => {
                 assert.ok(Math.abs(image.width - image.attrWidth) < 0.5 && Math.abs(image.height - image.attrHeight) < 0.5, `${label}: badge ${i} is ${image.width} by ${image.height}, not ${image.attrWidth} by ${image.attrHeight}`);
@@ -255,12 +276,14 @@ if (browserCheck) {
               m.links.forEach((link, i) => {
                 assert.ok(link.height >= 24, `${label}: badge link ${i} is ${link.height} px high, under 24 (4.9)`);
                 const next = m.links[i + 1];
-                if (next && Math.round(next.top) === Math.round(link.top)) assert.ok(Math.abs(next.left - link.right - 8) < 1, `${label}: ${next.left - link.right} px between badges ${i} and ${i + 1}, not 8`);
+                if (!home && next && Math.round(next.top) === Math.round(link.top)) assert.ok(Math.abs(next.left - link.right - 8) < 1, `${label}: ${next.left - link.right} px between badges ${i} and ${i + 1}, not 8`);
               });
               assert.ok(m.scrollWidth <= m.innerWidth + 1, `${label}: no horizontal page scroll`);
-              // 4.4: the heading of an index page takes one line at 1440 px
-              // and at most two at 402 px.
-              assert.ok(m.h1Lines >= 1 && m.h1Lines <= (phone ? 2 : 1), `${label}: the heading takes ${m.h1Lines} lines at ${width} px`);
+              // The heading of an index page takes one line at 1440 px and
+              // at most two at 402 px; the English home heading two and
+              // three (site/DESIGN.md, "Typography").
+              const english = home && route === '/';
+              assert.ok(m.h1Lines >= 1 && m.h1Lines <= (phone ? 2 : 1) + (english ? 1 : 0), `${label}: the heading takes ${m.h1Lines} lines at ${width} px`);
               if (home) {
                 assert.ok(m.release, `${label}: release badge`);
                 assert.ok(Math.abs(m.release.image.height - 20) < 0.5 && m.release.link.height >= 24, `${label}: the release badge is ${m.release.image.height} px high in a link of ${m.release.link.height} px`);
@@ -274,10 +297,10 @@ if (browserCheck) {
                 loaded[colorScheme] = m;
                 // Keyboard order through the strip. WebKit's native link
                 // navigation uses Option-Tab, as in check-focus.mjs.
-                await page.locator('.project-badges a').first().focus();
-                for (let i = 1; i < want.length; i++) {
+                await page.locator(`${rowSelector} a`).first().focus();
+                for (let i = 1; i < m.links.length; i++) {
                   await page.keyboard.press(phone ? 'Alt+Tab' : 'Tab', { delay: 60 });
-                  assert.equal(await page.evaluate(i => document.activeElement === document.querySelectorAll('.project-badges a')[i], i), true, `${label}: Tab reaches badge ${i}`);
+                  assert.equal(await page.evaluate(([sel, i]) => document.activeElement === document.querySelectorAll(`${sel} a`)[i], [rowSelector, i]), true, `${label}: Tab reaches badge ${i}`);
                 }
                 await page.evaluate(() => document.activeElement.blur());
                 assert.deepEqual(blocked, [], `${label}: only same-origin GET and the badge stand-ins are allowed`);

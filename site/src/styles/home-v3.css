@@ -185,8 +185,7 @@ html[lang="ja"] .home-v3 .v3-hero-body > .home-copy { gap: var(--space-3); }
 /* v2: follow the input, decision and outcome as distinct roles. */
 .home-v3 .headline-english { display: block; }
 .home-v3 .project-quality { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-4); font-size: var(--text-caption); color: var(--color-text-muted); }
-.home-v3 .project-quality a { color: inherit; }
-.home-v3 .project-quality img { vertical-align: middle; }
+.home-v3 .project-quality a { display: inline-flex; align-items: center; min-height: var(--space-5); color: inherit; }
 .home-v3 .direction-status { color: var(--color-text-muted); }
 .site-markdown-content .home-v3 .button-primary { background: var(--color-button-bg); color: var(--color-button-text); border-color: var(--color-button-bg); }
 .home-v3 .shared-dict-result table { display: table; table-layout: auto; width: auto; margin: 0; }
