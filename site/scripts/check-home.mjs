@@ -11,16 +11,18 @@
 //   performance figure (a number with a unit of throughput or latency, or
 //   a percentage of faster or slower), since performance appears only as
 //   the perf lane's measurements with their date and method (Q8).
-// - the hero (the owner on 2026-11-02, section 7): the heading, the text
-//   under it, one action and the status in the first column of .v3-intro;
-//   the one action leads to the heading of the use cases on the same page;
+// - the hero (site/DESIGN.md, "Home page"): the heading over the full width,
+//   then .v3-hero-body with the text, one action, the short traced example
+//   and the status, in that order; the one action leads to the section on
+//   trying the example locally (#try-title);
 //   the status has two lines, the second with the release badge, and the
 //   first links to the newest pre-release above the stable release when the
 //   git tags have one (latestPrereleaseTag), and to no other release;
 // - the shared dictionary (SharedDictHome.astro): the section .v3-shared-dict
 //   follows the hero, comes before the section of the pre-release, shows
-//   the configuration and the Ruby handler of HOME_SHARED_DICT_SAMPLE, in
-//   that order, as homeSharedDictBlocks derives them from the test files,
+//   the request, the Ruby handler and the configuration of
+//   HOME_SHARED_DICT_SAMPLE, in that order, as homeSharedDictBlocks derives
+//   them from the test files,
 //   and its .shared-dict-caption gives the date of the last change to the
 //   files and links the case and that commit on GitHub;
 // - what the pre-release gives now (V3Now.astro): the performance figures
@@ -43,8 +45,10 @@
 //   and the text of each link holds the name of that row as the ledger
 //   gives it;
 // - the built guides/edge-control and ja/guides/edge-control link every row
-//   of the ledger: the English text is the name of the row, the Japanese
-//   text is that of the link of the Japanese home page to the same row.
+//   of the ledger: the English text is the name of the row; the Japanese
+//   text is that of the link of the Japanese home page to the same row, and
+//   for a row that the home page does not show, 「…」の行を英語で読む：
+//   followed by the name of the row.
 //
 //   node scripts/check-home.mjs [--dist DIR] [--repo DIR]
 import fs from 'node:fs';
@@ -126,7 +130,7 @@ function main() {
     else {
       const mtext = visibleText(measured).replace(/\s+/g, ' ');
       const month = measuredMonth(report, route ? 'ja' : 'en');
-      const heading = elements(measured).find((e) => e.tagName === 'h3');
+      const heading = elements(measured).find((e) => /^h[23]$/.test(e.tagName));
       if (!heading || !textContent(heading).includes(month)) problems.push(`${where}: the heading of .now-measured does not give the month ${month}`);
       if (!mtext.includes('callgrind')) problems.push(`${where}: .now-measured does not name callgrind`);
       if (!elements(measured).some((e) => e.tagName === 'a' && e.properties?.href === report.source)) problems.push(`${where}: .now-measured does not link to ${report.source}`);
@@ -153,11 +157,15 @@ function main() {
         problems.push(e.message);
       }
       if (dict) {
+        // In reading order (site/DESIGN.md, "Traced example"): the request
+        // of the case, the Ruby handler, then the configuration.
         const dictBlocks = codeBlockTexts(sections[dictAt]);
-        const expected = homeSharedDictBlocks(dict).map((item) => item.text.replace(/\n$/, ''));
+        const derived = homeSharedDictBlocks(dict);
+        const request = dict.shown.find((item) => item.key === 'request');
+        const expected = [request.text.trimEnd(), ...['script', 'conf'].map((key) => derived.find((item) => item.key === key).text.replace(/\n$/, ''))];
         files += expected.length;
         if (dictBlocks.slice(0, expected.length).join('\0') !== expected.join('\0')) {
-          problems.push(`${where}: the code blocks of .v3-shared-dict are not the configuration and then the handler of ${dict.spec.conf} and ${dict.spec.script.join(', ')}, as homeSharedDictBlocks derives them`);
+          problems.push(`${where}: the code blocks of .v3-shared-dict are not the request of ${dict.spec.request}, the handler of ${dict.spec.script.join(', ')} and then the configuration of ${dict.spec.conf}, as homeSharedDictBlocks derives them`);
         }
         const dictCaption = elements(sections[dictAt]).find((e) => hasClass(e, 'shared-dict-caption'));
         const dictLine = dictCaption ? textContent(dictCaption) : '';
@@ -263,11 +271,18 @@ function main() {
     for (const a of elements(content ?? {}).filter((e) => e.tagName === 'a' && /\/docs\/proposals\/edge-control\.md#row-/.test(String(e.properties?.href ?? '')))) {
       const fragment = String(a.properties.href).split('#')[1];
       const text = textContent(a).trim().replace(/\s+/g, ' ');
-      const want = ja ? homeRows.get(`ja#${fragment}`) : ledgerRows.get(fragment);
+      // The home pages show a few of the rows (the decision of 2026-12-07
+      // in docs/HANDOFF.md): a row that the Japanese home page links has the
+      // same text there; any other row reads 「…」の行を英語で読む：<the name
+      // of the row in the ledger>, as the home page writes its links.
+      const row = ledgerRows.get(fragment);
+      const home = ja ? homeRows.get(`ja#${fragment}`) : undefined;
       guideLinks++;
       seen.add(fragment);
-      if (!want) problems.push(`/${route}/: a link leads to #${fragment}, which is not a row of the ledger${ja ? ' that the Japanese home page links' : ''}`);
-      else if (text !== want) problems.push(`/${route}/: the link to #${fragment} says "${text}", not "${want}"${ja ? ', the text of the Japanese home page' : ', the name of the row in the ledger'}`);
+      if (!row) problems.push(`/${route}/: a link leads to #${fragment}, which is not a row of the ledger`);
+      else if (!ja && text !== row) problems.push(`/${route}/: the link to #${fragment} says "${text}", not "${row}", the name of the row in the ledger`);
+      else if (home && text !== home) problems.push(`/${route}/: the link to #${fragment} says "${text}", not "${home}", the text of the Japanese home page`);
+      else if (ja && !home && !(/^「[^」]+」の行を英語で読む：/.test(text) && text.endsWith(`：${row}`))) problems.push(`/${route}/: the link to #${fragment} says "${text}", not 「…」の行を英語で読む：${row}`);
     }
     for (const id of ledgerRows.keys()) if (!seen.has(id)) problems.push(`/${route}/: no link to the row #${id} of the ledger`);
   }

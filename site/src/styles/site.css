@@ -1102,8 +1102,13 @@ html { scrollbar-color: var(--color-border-strong) var(--color-bg-primary); }
 .expressive-code .frame:has(.copy) pre { margin: 0; }
 .expressive-code .frame .ec-line .code { padding-inline-end: var(--space-4); }
 .expressive-code .copy button { width: 44px; height: 44px; opacity: 1; }
+/* The value that the reader follows (DESIGN.md, "Value marks"): a dashed
+   box, which no link of the site has, and weight 600; the result is ruby
+   and weight 600, without a line. An outline does not change the layout of
+   monospace code, and no text decoration reaches the marks of a wrapped
+   line. */
 .site-markdown-content .trace-input,
-.expressive-code .trace-input { color: var(--color-text-primary); font-weight: 600; text-decoration: underline dashed; text-decoration-thickness: 1px; text-underline-offset: 0.2em; background: transparent; }
+.expressive-code .trace-input { color: var(--color-text-primary); font-weight: 600; text-decoration: none; outline: 1px dashed var(--color-text-muted); outline-offset: 1px; background: transparent; }
 .site-markdown-content .trace-result,
 .expressive-code .trace-result { color: var(--color-accent-text); font-weight: 600; background: transparent; text-decoration: none; }
 .expressive-code :is(.trace-input, .trace-result) span { color: inherit !important; }

@@ -189,21 +189,20 @@ html[lang="ja"] .home-v3 .v3-hero-body > .home-copy { gap: var(--space-3); }
 .home-v3 .project-quality img { vertical-align: middle; }
 .home-v3 .direction-status { color: var(--color-text-muted); }
 .site-markdown-content .home-v3 .button-primary { background: var(--color-button-bg); color: var(--color-button-text); border-color: var(--color-button-bg); }
-.home-v3 .shared-dict-result table { display: table; table-layout: auto; width: 100%; margin: 0; }
+.home-v3 .shared-dict-result table { display: table; table-layout: auto; width: auto; margin: 0; }
 .shared-dict-result .result-note { text-align: start; font-size: var(--text-caption); color: var(--color-text-muted); margin-bottom: var(--space-3); }
-.site-markdown-content .shared-dict-result :is(th, td) { min-width: 0; padding: var(--space-3) var(--space-2); vertical-align: top; }
+.site-markdown-content .shared-dict-result :is(th, td) { min-width: 0; padding: var(--space-3) var(--space-6) var(--space-3) 0; vertical-align: top; }
 .site-markdown-content .shared-dict-result :is(th, td):first-child { padding-inline-start: 0; white-space: nowrap; }
 .shared-dict-result th:nth-child(3) { white-space: nowrap; }
 .shared-dict-result th small { display: block; font-size: var(--text-caption); font-weight: 400; }
 .site-markdown-content .shared-dict-result code { white-space: normal; overflow-wrap: normal; padding: 0; background: transparent; }
 .shared-dict-result .mobile-label { display: none; }
 .shared-dict-result .result-count code { white-space: nowrap; }
-.shared-dict-result .result-body { width: 40%; }
 .v3-flow .trace-decision[data-trace-route] { background: transparent; }
 .v3-flow[data-route="a"] .trace-decision[data-trace-route="a"],
 .v3-flow[data-route="b"] .trace-decision[data-trace-route="b"] { background: var(--color-decision); }
 .v3-flow[data-route="a"] [data-trace-route="b"] :is(.trace-input, .trace-result),
-.v3-flow[data-route="b"] [data-trace-route="a"] :is(.trace-input, .trace-result) { color: var(--color-text-primary); font-weight: 400; text-decoration: none; }
+.v3-flow[data-route="b"] [data-trace-route="a"] :is(.trace-input, .trace-result) { color: var(--color-text-primary); font-weight: 400; text-decoration: none; outline: 0; }
 @media (max-width: 800px) {
   .home-v3 .headline-english { display: inline; }
   .site-markdown-content .shared-dict-result :is(table, tbody) { display: block; }
@@ -240,8 +239,9 @@ html:has(.home-v3) .site-container { margin-inline: auto; }
 .site-markdown-content .hero-trace { border: 0; border-top: 1px solid var(--color-border-strong); border-radius: 0; background: var(--color-bg-primary); padding: 0; }
 .home-v3 .hero-trace :is(p, ol, li) { margin: 0; max-width: none; }
 .home-v3 .hero-trace > div { margin: 0; }
-.home-v3 .hero-trace :is(.trace-label, .trace-note, .trace-ordinal, .trace-count, .trace-detail) { font-size: var(--text-caption); line-height: var(--leading-caption); }
-.hero-trace :is(.trace-label, .trace-note, .trace-ordinal, .trace-count) { color: var(--color-text-muted); }
+.home-v3 .hero-trace :is(.trace-label, .trace-legend, .trace-note, .trace-ordinal, .trace-count, .trace-detail) { font-size: var(--text-caption); line-height: var(--leading-caption); }
+.hero-trace :is(.trace-label, .trace-legend, .trace-note, .trace-ordinal, .trace-count) { color: var(--color-text-muted); }
+.home-v3 .hero-trace .trace-legend { margin-top: var(--space-1); }
 .home-v3 .hero-trace code { background: transparent; padding: 0; border-radius: 0; line-break: normal; }
 .hero-trace-input { padding-block: var(--space-2); }
 .home-v3 .hero-trace .trace-request { margin-top: var(--space-1); font-family: var(--font-mono); font-size: var(--text-code); line-height: var(--leading-code); }

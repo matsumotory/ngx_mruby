@@ -190,7 +190,7 @@ const label = status => labels[status][ja ? 0 : 1];
   <div class="home-copy">
   <h2 id="directions-title">{ja ? '今後のユースケースと設計状況' : 'Future use cases and their design status'}</h2>
     {ja ? <>
-      <p>shared dict、応答待ちのタイムアウト、JSONとストリームの読み取りは、<span class="version-label">{release}</span>で使えます。これらを組み合わせたプロキシは、<a href={example} hreflang="en">Docker Composeの実行例</a>で試せます。</p>
+      <p>shared dict、応答待ちのタイムアウト、JSONとストリームの読み取りは、<span class="version-label">{release}</span>で使えます。これらを組み合わせたプロキシは、<a href={example} hreflang="en">英語のREADMEにあるDocker Composeの実行例</a>で試せます。</p>
       <p>下のMCPの用途は、まだ全体を動かすテストがありません。「設計中」は最初の実行例と確認条件まで文書にしたもの、「構想」は方向性を示したものです。複数ホストで予算を共有するソケットAPIとRedisクライアントも、まだ使えません。<a href={plan} hreflang="en">今後の開発計画（英語）</a></p>
     </> : <>
       <p>The shared dict, response deadline, JSON reader and stream filter are available in <span class="version-label">{release}</span>. Try the proxy that combines them in the <a href={example} hreflang="en">Docker Compose example</a>.</p>

@@ -16,8 +16,9 @@ const capitalized = text => text[0].toUpperCase() + text.slice(1);
 ---
 <aside class="hero-trace" aria-label={ja ? 'APIキーごとに回数を制限する例' : 'Limit requests per API key'}>
   <div class="hero-trace-input">
-    <p class="trace-label">{ja ? `同じキーで${example.rows.length}回送る。上限は${example.limit}回` : `The same key, sent ${times} times; the limit is ${example.limit}`}</p>
+    <p class="trace-label">{ja ? `同じAPIキーで${example.rows.length}回送る。上限は${example.limit}回` : `The same API key, sent ${times} times; the limit is ${example.limit}`}</p>
     <p class="trace-request" translate="no">{example.header}: <code class="trace-input">{example.key}</code></p>
+    <p class="trace-legend">{ja ? '破線の囲みは送った値、赤い太字は返った結果です。' : 'A dashed box marks the value sent; bold red marks the result.'}</p>
   </div>
   <div class="hero-trace-ruby">
     <p class="trace-label">{ja ? `accessハンドラのRubyから${example.markedLines.length}行` : `${capitalized(lines)} lines of the access handler in Ruby`}</p>
@@ -30,7 +31,7 @@ const capitalized = text => text[0].toUpperCase() + text.slice(1);
         <span class="trace-ordinal">{ja ? `${i + 1}回目` : ordinals[i] ?? `${i + 1}th`}</span>
         <code class="trace-count" translate="no">count {i + 1} {i + 1 > example.limit ? '>' : '≤'} {example.limit}</code>
         <code class="trace-response" translate="no"><strong class:list={{ 'trace-result': row.status === example.status }}>{row.status}</strong>{row.status !== example.status && <> {row.body}</>}</code>
-        {row.status === example.status && <code class="trace-body" translate="no">{row.body.split(/([{}:,])/).filter(Boolean).map(part => <><span class="code-unit">{part}</span><wbr /></>)}</code>}
+        {row.status === example.status && <code class="trace-body" translate="no">{row.body}</code>}
       </li>)}
     </ol>
     <p class="trace-note">{ja ? 'countは、Rubyのincrが返す値です。テストが確かめるのは、ステータスと本文です。' : 'count is the value that incr returns in Ruby; the test checks the status and the body.'}</p>

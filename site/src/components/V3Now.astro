@@ -118,7 +118,7 @@ const earlierItems = [
   {
     title: ['ヘッダの重複を防ぎ、無効な呼び出しを検出する', 'Headers are not sent twice, and calls without effect raise'],
     text: [
-      '上流への同名ヘッダの二重送信を防ぎ、効かないメソッドの呼び出しを例外にします。',
+      '上流へ同じ名前のヘッダを二重に送らないようにし、効かないメソッドの呼び出しを例外にします。',
       'Prevent duplicate upstream headers and raise on method calls that have no effect.',
     ],
     href: prefix + '/guides/upstream-headers/',
@@ -185,7 +185,7 @@ const change = ja ? '変化' : 'Change';
 </section>}
 {measured && <section class="now-measured" aria-labelledby="measured-title">
     <h2 id="measured-title">{ja
-      ? <><span class="version-label">{base}</span>と比べた<wbr />リクエストあたりの命令数</>
+      ? <>{month}に<span class="version-label">{base}</span>と比べた<wbr />リクエストあたりの命令数</>
       : <>Instructions per request against <span class="version-label">{base}</span>, measured in {month}</>}</h2>
     <p><VersionText text={ja
       ? `下の表は、nginxが1リクエストで実行する命令の数を、${base}と比べたものです。どちらのバージョンでも測れる${report.rows.length}のシナリオのうち${fewer.length}で、${release}のnginxがリクエストごとに実行した命令の数は、${base}より少なくなりました。増えたのは${more.length}つです。値はcallgrindで数えた命令数で、実行時間ではありません。`

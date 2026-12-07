@@ -20,6 +20,7 @@ const sample = loadSample(HOME_SHARED_DICT_SAMPLE, repo, `the shared dict of ${A
 const blocks = homeSharedDictBlocks(sample);
 const example = sharedDictExample(sample, repo);
 const caseUrl = `${GITHUB_URL}/blob/next/${sample.spec.case}`;
+const commitUrl = `${GITHUB_URL}/commit/${sample.commit}`;
 
 const guide = ja ? '/ja/guides/rate-limit/#すべてのワーカーで1日のリクエストを数える' : '/guides/rate-limit/#count-a-daily-limit-across-workers';
 // Text in backquotes is code.
@@ -77,7 +78,9 @@ const notes = ja
       <h3>{ja ? 'この例を動かす設定' : 'Configuration to run this example'}</h3>
       {blocks.filter(item => item.key !== 'script').map(item => <Code code={item.text.replace(/\n$/, '')} lang={item.lang} title={item.title[ja ? 'ja' : 'en']} meta="trace" />)}
     </div>
-    <p class="caption shared-dict-caption"><a href={caseUrl}>{ja ? 'この例を確かめているテスト' : 'The test that checks this example'}</a></p>
+    <p class="caption shared-dict-caption">{ja
+      ? <><a href={caseUrl}>この例を確かめているテスト</a>。例のファイルを最後に変えたのは、<span class="nowrap">{sample.date}</span>の<a href={commitUrl}>コミット</a>です。</>
+      : <><a href={caseUrl}>The test that checks this example</a>. The files of the example last changed on <span class="nowrap">{sample.date}</span> in <a href={commitUrl}>this commit</a>.</>}</p>
   </div>
   <div class="home-copy">
     <ul class="shared-dict-notes">
