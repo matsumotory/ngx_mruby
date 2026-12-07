@@ -2546,6 +2546,40 @@ constraints, with dates. Proposals are identified separately from adopted
 decisions. Conversation quotations and attribution are not a substitute for
 checking whether a decision fits the evidence and requirements.
 
+- **2026-12-07, the hero and the planned uses of the home page, and the
+  design of the site.** Three decisions of the owner, adopted.
+  1. The hero of the home page: its primary button becomes "try it
+     locally" and leads to the section on trying the example, and its
+     third paragraph is rewritten to lead into the sections that follow;
+     the h1 and the first two paragraphs stay. Scope: the hero of the
+     English and Japanese home pages. Rationale: the first action that the
+     hero offers is the one that lets a reader see ngx_mruby work, and the
+     paragraph before the sections should tell what comes next. It narrows
+     the decision of 2026-12-06 on how v3 is presented, which kept the
+     text of the hero unchanged, to the h1 and the first two paragraphs.
+     To be written by the pull request of the site fixes ("Queue").
+  2. The planned uses on the home page: a few representative items, with
+     a link to the full list in the guide on the uses that v3 widens.
+     Scope: the section of planned uses on the English and Japanese home
+     pages. Rationale: a summary keeps the home page on one path from the
+     top down, and the guide already holds the full list. It replaces the full list on the home page. To be written by
+     the pull request of the site fixes ("Queue").
+  3. The design of the site: its purpose is that a reader reads each page
+     from the top down along one obvious path and understands ngx_mruby
+     well enough to use it. The design should be distinctive rather than
+     the median of other sites, and free of patterns that come from habit
+     rather than from a survey (for example cards marked by a one-sided
+     accent bar, glows, gradients). The colors and the rest of the design
+     are decided with the owner on rendered prototypes and written in
+     `site/DESIGN.md`. Scope: every page of the site. Rationale: the
+     site is where a reader first learns ngx_mruby, so its design serves
+     reading and understanding; a choice made on rendered prototypes rests
+     on how the pages look, and one file for the design rules keeps the
+     site and its checks from following two sources.
+     It replaces section 4 ("Visual direction") of
+     `docs/proposals/site.md` as the source of the site's design rules:
+     `site/DESIGN.md` becomes the single source. To be written by the
+     pull request of the rebrand ("Queue").
 - **2026-12-07, the OpenSSL 4 cell, the images of 3.0.0, the run of
   real clients, the release of 2.7.20, and the Japanese word for the
   shared dictionary.** Five decisions of the owner, adopted.
@@ -3156,7 +3190,7 @@ Taken up and still open: none.
 |---|---|---|
 | Merge `master` into `next` after each merge into `master`. Model: #573. | `next` | The merge of `master` at `27d595924` (#943, the check of the 2.7.20 notes, where the tag `v2.7.20` is) into `next` is open in [#944](https://github.com/matsumotory/ngx_mruby/pull/944); before it, [#942](https://github.com/matsumotory/ngx_mruby/pull/942) brought `f58d07541` (#941), merged on 2026-12-07 at 21:32 JST as `38641532c`. After #944, the next merge waits for a merge into `master` |
 | A rebrand of the site after a survey of technology sites and design skills, decided with the owner and written in `site/DESIGN.md` | `next` | Ready to start; the first of the site work, before the site fixes and the shared dict wording (the rows below) |
-| Site ([the site proposal](proposals/site.md)): steps 1 to 7 of its section 6 are merged, and the site is built with Astro alone, without Starlight, since [#713](https://github.com/matsumotory/ngx_mruby/pull/713). Left: emptying `NOTES_ONLY` of `site/scripts/check-japanese-lines.mjs`, which lists five pages (`/ja/releases/v2.7.1/` to `/ja/releases/v2.7.4/` and `/ja/releases/v3.0.0/`); the banner of 3.4 of the proposal that says that 3.x is in development (`site/src/components/Banner.astro` makes only the banner of 2.x, the banner `unreleased` and the one that a page sets in its front matter, and the 3.x pages of https://ngx.mruby.org/docs/ show none); and the observability and certificate-lookup guides of 3.2 (the row of `ngx_otel_module` below) | `next` for `site/`; `master` for 2.x sources | `NOTES_ONLY` and the banner: after the rebrand of the site (the row above). All three are conditions of `v3.0.0-rc.1` (the decision of 2026-12-07 under "Decisions") |
+| The site fixes from the design review of 2026-12-07: on phones, a JSON key that wraps pulls its ":" onto the line before; the copy button covers the first line of code; the marker of an h2 takes a line of its own; in the agent-proxy guide, the labels of a diagram touch their boxes and the legend still shows "later step", and the "recipe that works now" shows the integration-test recipe instead of the reference proxy; the Japanese pages mix terms (参照のプロキシ and リファレンス実装のプロキシ, プロバイダ and プロバイダー) and have parentheses and noun endings against the Japanese copy rules; the sentence on the history of alpha.5 and rc2 on the home page; and the hero and the planned uses of the home page as the decisions of 2026-12-07 under "Decisions" describe | `next` | After the rebrand of the site (the row above): the colors wait for `site/DESIGN.md` |
 | The Japanese word for the shared dictionary (the decision of 2026-12-07 under "Decisions"): "shared dict" in English with an explanation at its first mention, in `docs/ja/glossary.md` and in the 11 Japanese files on `next` that write 「共有辞書」 (`docs/ja/README.md`, `docs/ja/concepts/lifetimes.md`, `docs/ja/guides/agent-proxy.md`, `docs/ja/guides/edge-control.md`, `docs/ja/guides/event-filter.md`, `docs/ja/guides/rate-limit.md`, `docs/ja/test/README.md`, `docs/releases/v3.0.0.ja.md`, and `PlannedUseCases.astro`, `SharedDictHome.astro` and `V3Now.astro` under `site/src/components/`) | `next` | A small pull request after the rebrand of the site (the rows above) |
 | The pull request that records the run of Claude Code and Codex through `examples/agent-proxy` against the real provider APIs (2026-12-07) and makes the corrections that it showed: the count of the cache tokens of the usage, the read of the events of a compressed stream, the steps of "Real providers" and the client settings of the guide ("Decisions", 2026-12-07) | `next` | After the rebrand of the site, the site fixes and the shared dict wording (the rows above): the sessions carry one implementation pull request at a time. A condition of `v3.0.0-rc.1`. The owner also allows a second run of the clients with the corrected proxy |
 | The AI gateway section of the home page | `next` | After the pull request of the run of real clients through `examples/agent-proxy` (the row above) |
@@ -3164,6 +3198,7 @@ Taken up and still open: none.
 | `examples/check_example.py` on Docker Desktop for Mac: right after the `sed` of the step "Change the route without changing the request" edits `route.rb` in the bind mount, the request can still get the old route, which a second later is the new one (23 of 50 and 26 of 30 requests with the example of `next` at `d51072294`; the steps pass in a Linux container on a checkout in a Docker volume, and in CI). So the local run that AGENTS.md asks for stops at that step in part of the runs, and a reader who pastes the block sees the old route once. To do: make the steps and the check hold there too, for example by a wait before the request, and say in the README that an edit can take a second to reach the container on macOS | `next` | Ready to start; found in [#889](https://github.com/matsumotory/ngx_mruby/pull/889). A condition of `v3.0.0-rc.1` (the decision of 2026-12-07 under "Decisions") |
 | The patch of the vendored ngx_devel_kit for nginx's complex value end code (`src/ndk_rewrite.c`, `src/ndk_rewrite.h`, guarded by `NDK_HAVE_HTTP_SCRIPT_COMPLEX_VALUE_END_CODE`; #921, #923) is replaced by upstream's fix: when vision5/ngx_devel_kit ships it, `./update-devkit-subtree` on `master` and on `next` takes the upstream tree, the patch and its exception under "Do not" in `AGENTS.md` are removed, and the release notes say so | `master` and `next` | A commit or release of vision5/ngx_devel_kit that appends the end code in `ndk_http_rewrite_value` |
 | An end-to-end benchmark scenario: throughput and p50 and p99 latency with `oha` or `h2load`, planned in AGENTS.md "Design principles" and in section 8 of the plan, which also records the reference proxy end to end | `next` | Ready to start; where the results are recorded is decided when it is added (AGENTS.md) |
+| Site ([the site proposal](proposals/site.md)): steps 1 to 7 of its section 6 are merged, and the site is built with Astro alone, without Starlight, since [#713](https://github.com/matsumotory/ngx_mruby/pull/713). Left: emptying `NOTES_ONLY` of `site/scripts/check-japanese-lines.mjs`, which lists five pages (`/ja/releases/v2.7.1/` to `/ja/releases/v2.7.4/` and `/ja/releases/v3.0.0/`); the banner of 3.4 of the proposal that says that 3.x is in development (`site/src/components/Banner.astro` makes only the banner of 2.x, the banner `unreleased` and the one that a page sets in its front matter, and the 3.x pages of https://ngx.mruby.org/docs/ show none); and the observability and certificate-lookup guides of 3.2 (the row of `ngx_otel_module` below) | `next` for `site/`; `master` for 2.x sources | Ready to start: `NOTES_ONLY` and the banner. All three are conditions of `v3.0.0-rc.1` (the decision of 2026-12-07 under "Decisions") |
 | nginx-tests with the modules that its skipped files need: a build with the options of `test.sh` and `--with-stream_ssl_module`, `--with-mail` and the other modules that "Results of nginx-tests" in `docs/test/README.md` lists (in the CI run of #602, 189 of the 209 skipped files needed a module that `test.sh` did not build; since [#871](https://github.com/matsumotory/ngx_mruby/pull/871), `test.sh` builds `http_v2` and `http_v3`, which 82 of them needed), with and without ngx_mruby, in `test/nginx-tests/run.sh` (run locally by the authors of code changes, and nightly by the `nginx-tests` workflow) | `next` | Ready to start: #602 is merged |
 | nginx-tests with ngx_mruby code configured: runs that add handlers or filters with code for every request through `TEST_NGINX_GLOBALS_HTTP` (the Pillar E row of the plan), compared with the run without code. The pull request decides which code; since [#720](https://github.com/matsumotory/ngx_mruby/pull/720), a rewrite handler that ends without `Nginx.return` goes on to the next phase on `next` | `next` | Ready to start: #602 is merged |
 | Test harness rewrite (step 2 of section 6 of the plan; Pillar E): done by [#635](https://github.com/matsumotory/ngx_mruby/pull/635) (stopping only its own nginx), [#641](https://github.com/matsumotory/ngx_mruby/pull/641) (`TEST_SH_PORT_OFFSET`), [#706](https://github.com/matsumotory/ngx_mruby/pull/706) (several workers and reloads), [#870](https://github.com/matsumotory/ngx_mruby/pull/870) (requests from CRuby) and [#871](https://github.com/matsumotory/ngx_mruby/pull/871) (HTTP/2 and HTTP/3 clients); `docs/test/README.md` describes each. Left: Encrypted Client Hello, the other half of the plan's item on HTTP/3 and ECH | `next` | An OpenSSL with ECH (4.0 or later; the cell of the OpenSSL row below builds 4.1.1) in the builds |
