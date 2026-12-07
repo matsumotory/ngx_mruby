@@ -61,7 +61,7 @@ nginxを自分で起動するケースは、CIのsanitizerのセルでも動き�
 
 `test/t/cases/stream_async_sleep_udp_session.rb`は、連続するsleep、バイナリ本文の完全一致、期限内のshutdownを確かめます。
 
-CRubyのヘルパー`_udp_wait_session.rb`は、ポート12393から12396で、nginxとエコーのupstreamを動かします。
+CRubyのヘルパー`_udp_wait_session.rb`は、ポート12393から12396で、nginxと、受け取ったデータを送り返すupstreamを動かします。
 
 ケースは順に実行します。ヘルパーがnginxを停止した後、ポート12393を使う`workers`のケースが始まります。ヘルパーを`suite_path`から起動するので、`TEST_SH_PORT_OFFSET`で動かしたポートも使えます。
 

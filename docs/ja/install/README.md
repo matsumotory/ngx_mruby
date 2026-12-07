@@ -193,7 +193,7 @@ make install
 
 デフォルトのprefixは`$PWD/build/nginx`です。ビルドするユーザーが書き込めれば、`sudo`は必要ありません。
 
-nginxのgit checkoutを指定すると、nginx.orgのtarball取得に依存せずビルドできます。`NGINX_SRC_ENV`を省略すると、checkout内の`nginx_version`を使います。この開発版の設定は1.31.10です。他の版を選ぶ場合は、`nginx -V`とnginxの変更を確認してください。
+nginxのgit checkoutを指定すると、nginx.orgのtarball取得に依存せずビルドできます。`NGINX_SRC_ENV`を省略すると、checkout内の`nginx_version`を使います。この開発版の設定は1.31.10です。他の版を選ぶ場合は、`nginx -V`の出力と、nginxのCHANGESに書かれた変更点を確認してください。
 
 `NGINX_SRC_ENV`は既存のnginxソースを選びます。インストールまで終わる前に、そのツリーを消さないでください。
 

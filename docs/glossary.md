@@ -6,7 +6,7 @@ traffic and the components in front of them. Each term names one thing, so
 a reader who meets the term on two pages reads the same scope. The Japanese
 pages write most of these terms in katakana and the kinds of traffic as
 「モデルAPIの通信」 and the like, and keep protocol names and identifiers in
-English; [用語集](ja/glossary.md) says which.
+English; [用語集](ja/glossary.md) lists which terms stay in English.
 
 ## How to use these terms
 

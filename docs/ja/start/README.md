@@ -52,7 +52,7 @@ $ curl -K client.conf -d '{"model": "mock-model-b"}'
 
 ## リクエストを変えずに<wbr>転送先を変える
 
-対応表でモデルAの転送先とupstream用の認証情報を**両方**変更します。コマンドは元のファイルを`route.rb.orig`に保存します。マウントされたRubyハンドラには`cache`を指定していないため、次のリクエストで変更を読み取り、nginxの設定のリロードは不要です。
+対応表で、モデルAの転送先と、その転送先へ送る認証情報を**両方**変更します。コマンドは元のファイルを`route.rb.orig`に保存します。マウントされたRubyハンドラには`cache`を指定していないため、次のリクエストで変更を読み取り、nginxの設定のリロードは不要です。
 
 ```console
 $ sed -i.orig 's/local_api_a/local_api_b/;s/upstream-a/upstream-b/' route.rb

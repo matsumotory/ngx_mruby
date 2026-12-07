@@ -73,7 +73,7 @@ compared: test/html/agent_proxy_limit.expected
 compared: test/html/agent_proxy_log.expected
 ```
 
-テストのクライアントの`test/t/cases/_agent_proxy_client.rb`は、各レシピのリクエストを`/v1/messages`へ送り、値を1行に1つずつ出力します。上のファイルには、Messages APIで比べる値が入っています。`/v1/responses`でも同じレシピの値を比べ、各APIの50個のデルタのストリームが1バイトも違わずに届くことも確かめています。
+テストのクライアントの`test/t/cases/_agent_proxy_client.rb`は、各レシピのリクエストを`/v1/messages`へ送り、値を1行に1つずつ出力します。上の`.expected`のファイルには、Messages APIで比べる値が入っています。結合テストは`/v1/responses`でも同じレシピの値を比べ、各APIの50個のデルタのストリームが1バイトも違わずに届くことも確かめます。
 
 <a id="implementation-status-and-the-v3-target"></a>
 
@@ -95,7 +95,7 @@ v3で完成する予定の構成の図は、このページの後半にある3�
 
 ### 実装済み：ストリーム中継
 
-結合テストでは、モックのupstreamを使って、Messages APIとResponses APIのバイト列とupstreamのエラーを変えずに中継することを確かめています。プロバイダの実際のAPIとつないだ動作と、API形式の変換は、このテストでは確かめていません。
+結合テストでは、upstreamにモックを置いて、Messages APIとResponses APIのバイト列とupstreamのエラーを変えずに中継することを確かめています。このテストでは、プロバイダの実際のAPIとつないだ動作は確かめていません。このプロキシは、API形式の変換をしません。
 
 ### 実装済み：レスポンスの最初のバイトまでのタイムアウト
 
@@ -113,7 +113,7 @@ location = /v1/messages {
 
 ### 実装済み：イベントのストリームから使用量を読む
 
-[`mruby_output_event_filter`](../../directives/README.md#mruby_output_event_filter-and-mruby_output_event_filter_code)は、プロバイダのストリームをCでイベントに区切り、`events=`に挙げたイベントごとに、そのイベントのバイトを次のフィルタへ渡した後で、Rubyのコードを1回実行します。バイトは変えずにクライアントへ送ります。そのコードでは、`Nginx::Filter::Event#json`が、`message_start`と`message_delta`、または最後の`response.*`イベントから使用量を読みます。フィルタが数えた値は変数の`$mruby_event_count`、`$mruby_event_last`、`$mruby_event_first_time`に入るので、Rubyを使わずに`access_log`に書けます。この動作は、[`event_filter.rb`](../../../test/t/cases/event_filter.rb)で、モックのMessages APIとResponses APIのストリームを使って確かめています。ディレクティブのリファレンスには、出力のトークン数をログに書くlocationの例があります。フィルタは`Content-Encoding`をデコードしません。ストリームを圧縮するプロバイダの前のlocationでは、`Accept-Encoding`を消します。
+[`mruby_output_event_filter`](../../directives/README.md#mruby_output_event_filter-and-mruby_output_event_filter_code)は、プロバイダのストリームをCでイベントに区切り、`events=`に挙げたイベントごとに、そのイベントのバイトを次のフィルタへ渡した後で、Rubyのコードを1回実行します。バイトは変えずにクライアントへ送ります。そのコードでは、`Nginx::Filter::Event#json`が、`message_start`と`message_delta`、または最後の`response.*`イベントから使用量を読みます。フィルタが数えた値は変数の`$mruby_event_count`、`$mruby_event_last`、`$mruby_event_first_time`に入るので、Rubyを使わずに`access_log`に書けます。この動作は、[`event_filter.rb`](../../../test/t/cases/event_filter.rb)で、モックが返すMessages APIとResponses APIのストリームを使って確かめています。ディレクティブのリファレンスには、出力のトークン数をログに書くlocationの例があります。フィルタは`Content-Encoding`をデコードしません。ストリームを圧縮するプロバイダの前のlocationでは、`Accept-Encoding`を消します。
 
 ### 実装済み：リファレンス実装のプロキシ
 
@@ -191,7 +191,7 @@ wire_api = "responses"
 
 2026年12月7日の試験では、Codex CLI 0.174.0は上のプロバイダの設定のままで動きました。Codexは`Accept-Encoding: zstd,gzip`を送り、プロキシはこのヘッダも消します。`GET /v1/models`は送りませんでした。gitのリポジトリの外のディレクトリで`codex exec`を動かすときは、`--skip-git-repo-check`が要ります。Codexは、失敗したリクエストを`request_max_retries`の回数まで送り直し、途中で切れたストリームを`stream_max_retries`の回数まで送り直します。既定の値は、それぞれ4と5です。送り直すたびにプロバイダへのリクエストが増えるので、値を小さくすると、1回の失敗で増えるリクエストの数を抑えられます。
 
-出典は、2026-12-06に読んだCodexの[Advanced configuration](https://learn.chatgpt.com/docs/config-file/config-advanced)と[Configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)、およびコミット[`4a7cc49`](https://github.com/openai/codex/tree/4a7cc49a2350e06aed1fcda8125a043bc18ed36b)のソースコードです。ソースコードでは、次の3か所を読みました。
+出典は、2026-12-06に読んだCodexの[Advanced configuration](https://learn.chatgpt.com/docs/config-file/config-advanced)と[Configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)、およびコミット[`4a7cc49`](https://github.com/openai/codex/tree/4a7cc49a2350e06aed1fcda8125a043bc18ed36b)のソースコードです。ソースコードでは、次の3つの処理を、それぞれ次のファイルで読みました。
 
 - 既定のベースURLの`https://api.openai.com/v1`、`env_key`、`supports_websockets`：`codex-rs/model-provider-info/src/lib.rs`の`ModelProviderInfo`
 - パスの`/responses`と`models`：`codex-rs/codex-api/src/endpoint/responses.rs`と`models.rs`
@@ -275,7 +275,7 @@ at: 48ec46aaa 2026-12-07
 own-errors: プロキシは<wbr>401と<wbr>429を<wbr>APIの<wbr>形式の<wbr>JSONで<wbr>自分で<wbr>返し、<wbr>リファレンス実装の<wbr>プロキシは<wbr>400と<wbr>403も<wbr>同じ<wbr>形式で<wbr>返す
 models: `GET /v1/models`には、<wbr>プロキシが<wbr>キーの<wbr>モデルの<wbr>一覧を<wbr>自分で<wbr>返す
 pass: `POST /v1/messages`と<wbr>`POST /v1/responses`は、<wbr>ストリームも<wbr>含めて<wbr>そのまま<wbr>通る
-upstream-errors: プロバイダの<wbr>エラーは<wbr>ボディとともに<wbr>届き、<wbr>タイムアウトまでに<wbr>ヘッダが<wbr>届かなければ<wbr>プロキシが<wbr>504を<wbr>返す
+upstream-errors: プロバイダの<wbr>エラーは<wbr>ボディとともに<wbr>届き、<wbr>タイムアウトの<wbr>時間内に<wbr>ヘッダが<wbr>届かなければ<wbr>プロキシが<wbr>504を<wbr>返す
 upgrade: リファレンス実装の<wbr>プロキシは、<wbr>Responses APIの<wbr>WebSocketへの<wbr>`Upgrade`の<wbr>リクエストを<wbr>400で<wbr>拒否する
 ```
 
@@ -283,7 +283,7 @@ upgrade: リファレンス実装の<wbr>プロキシは、<wbr>Responses APIの
 
 ## リクエスト<wbr>あたりの<wbr>コスト
 
-性能を比べるスクリプトの`test/perf/compare.sh`は、nginxがリクエストごとに実行する命令の数を、callgrindで数えます。比べるときに動かすハンドラは、`test/soak/handlers/`にある`agent_auth.rb`と`agent_route.rb`です。この2つは、比較用の設定の中で、上のレシピと同じようにクライアントのキーを探し、ボディの`model`で振り分けます。測った日は2026年10月14日です。条件は、`PERF_N=20000`、nginx 1.31.6、aarch64のUbuntu 22.04のコンテナです。測ったのは、`next`のコミット`bc2488a`のツリーに、#561のmruby 4.0.0を入れたものです。結果を次に示します。
+性能を比べるスクリプトの`test/perf/compare.sh`は、nginxがリクエストごとに実行する命令の数を、callgrindで数えます。下の表の2つのシナリオでは、`test/soak/handlers/`にある`agent_auth.rb`と`agent_route.rb`を動かします。この2つは、比較用の設定の中で、上のレシピと同じようにクライアントのキーを探し、ボディの`model`で振り分けます。測った日は2026年10月14日です。条件は、`PERF_N=20000`、nginx 1.31.6、aarch64のUbuntu 22.04のコンテナです。測ったのは、`next`のコミット`bc2488a`のツリーに、#561のmruby 4.0.0を入れたものです。結果を次に示します。
 
 | 測った処理 | リクエストあたりの命令の数。括弧の中はGCを除いた数 |
 |---|---|
