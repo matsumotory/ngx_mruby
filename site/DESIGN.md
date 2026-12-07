@@ -510,9 +510,13 @@ breaks inside a name, a namespace (`::`), a file extension or a string
 literal (whose spaces are its only break points). A continued line starts
 three characters right of where its own text starts. A token wider than its
 line breaks inside in this order: at the token boundaries inside it (after
-`,` `;` `:` `{` `(` `[` `/` `?` `&`, before the `.` of a name), then after the
-`::` of a namespace wider than the line, and after a `_` or `-` only inside
-a name that is itself wider than the line.
+`,` `;` `:` `{` `(` `[` `/` `?` `&` and the `=` of `key=value`, before the `.`
+of a name), then after the `::` of a namespace wider than the line, and
+after a `_` or `-` only inside a name that is itself wider than the line.
+This holds for every token, short or long, and for a result mark; an input
+mark stays whole. A word with none of these points that is wider than the
+room of its line (`Authorization` at 200% text on a phone) still breaks
+between two letters.
 
 **Links** are the text color, underlined 1 px at 0.2em. A link says where it
 leads; on Japanese pages a link to an English document says 英語 and has

@@ -1024,7 +1024,7 @@ Nginx.echo r.uri #=> /hello
 
 Set the string to uri. An argument that is not a String raises `TypeError`. The other Request setters that share this behavior are `#args=`, `#content_type=`, `#method=`, `#protocol=`, `#request_line=` and `#unparsed_uri=`.
 
-```
+```ruby
 r = Nginx::Request.new
 Nginx.echo r.uri = "/foo"
 ```
@@ -1481,7 +1481,7 @@ __Notice__: You must declare the variable in nginx.conf with the `set`, `mruby_s
 
 `mruby_variable` declares a variable for scripts to assign without a `set` that runs in the request, so that a value that a server rewrite handler assigns is not overwritten by a `set` of the server.
 
-```
+```nginx
 location /foo {
   set $backend_user = "foo"
   mruby_set_code $auth '
@@ -1929,7 +1929,7 @@ u = Nginx::Upstream.new "YOUR_UPSTREAM_NAME"
 
 Returns the keepalive cache of the upstream.
 
-```
+```ruby
 u = Nginx::Upstream.new "YOUR_UPSTREAM_NAME"
 n = u.keepalive_cache
 ```
@@ -1938,7 +1938,7 @@ n = u.keepalive_cache
 
 Sets the keepalive cache of the upstream.
 
-```
+```ruby
 u = Nginx::Upstream.new "YOUR_UPSTREAM_NAME"
 u.keepalive_cache = 0
 ```
@@ -1947,7 +1947,7 @@ u.keepalive_cache = 0
 
 Returns the server of the upstream.
 
-```
+```ruby
 u = Nginx::Upstream.new "YOUR_UPSTREAM_NAME"
 Nginx.echo u.server                           #=> 127.0.0.1:80
 ```
@@ -1960,7 +1960,7 @@ The servers of the upstream block that are not `backup` must have one address in
 
 The string is an IP address and a port: an IPv4 address is four decimal numbers, an IPv6 address goes in brackets, and `unix:` with a path names a UNIX-domain socket. The port is 80 when the string has none. A host name is not resolved, because the worker would serve no other client while it waited; give an IP address. An IPv4 address in a form that only a resolver reads, such as `127.1`, and `255.255.255.255` count as host names here. The method raises `TypeError` when the argument is not a String (since 2.7.3), `ArgumentError` when the string is empty or 256 bytes or longer, when it holds a NUL byte (since 2.7.3), and when it is a host name or anything else that nginx cannot read as an address (since 3.0.0 for these two; see the entries of the 3.0.0 release notes on [a host name](../releases/v3.0.0.md#nginxupstreamserver-raises-argumenterror-for-a-host-name-instead-of-resolving-it-680) and on [the other strings](../releases/v3.0.0.md#nginxupstreamserver-and-nginxstreamconnectionupstream_server-raise-argumenterror-for-a-string-that-cannot-be-a-server-680)), and `RuntimeError` when nginx fails while it reads the string; the server stays as it was then.
 
-```
+```ruby
 u = Nginx::Upstream.new "YOUR_UPSTREAM_NAME"
 s = u.server                                  #=> 127.0.0.1:80
 u.server = "127.0.0.1:8080"                   #=> 127.0.0.1:8080
@@ -2183,7 +2183,7 @@ The obj must respond to `call`. It takes one argument, the environment.
 It must return an array that contains the status, the headers and the body. 
 See [The RACK specification](https://www.rubydoc.info/github/rack/rack/file/SPEC) for more details.
 
-```
+```ruby
 class MyApp
   def call(env)
     status = 200

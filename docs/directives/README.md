@@ -22,7 +22,7 @@ location /hello {
 ```
 
 **/path/to/hello.rb**
-```
+```ruby
 Nginx.echo "Hello World"
 ```
 
