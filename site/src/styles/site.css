@@ -997,9 +997,11 @@ dialog {
    of ec.config.mjs, in characters; ec.config.mjs gives the line the class
    ec-indent-K, K that indent capped at 15. The indent stops at 15
    characters, odd so that a capped continued line does not stand where the
-   lines indented by 2 or 4 start their text, and at 3 characters while the
-   code area holds fewer than 36 (200% text or 320 px on a phone), so that a
-   deep line keeps room for its code (WCAG 1.4.10, Understanding). Classes
+   lines indented by 2 or 4 start their text, and at 5 characters while the
+   code area holds fewer than 32 (200% text or 320 px on a phone; the home
+   samples hold 33 and 35 at 402 px), so that a deep line keeps room for its
+   code (WCAG 1.4.10, Understanding) and a line indented by 4 still
+   continues right of its text. Classes
    and lengths in characters, not an inherited custom property or container
    units on every line: those made switching the theme and changing the
    width of a page with many lines slower in Chromium. */
@@ -1021,10 +1023,10 @@ dialog {
 .expressive-code pre.wrap .ec-line.ec-indent-13 > .code { padding-inline-start: calc(13ch + var(--space-4)); text-indent: -13ch; }
 .expressive-code pre.wrap .ec-line.ec-indent-14 > .code { padding-inline-start: calc(14ch + var(--space-4)); text-indent: -14ch; }
 .expressive-code pre.wrap .ec-line.ec-indent-15 > .code { padding-inline-start: calc(15ch + var(--space-4)); text-indent: -15ch; }
-@container (max-width: 36ch) {
-  .expressive-code pre.wrap .ec-line:is(.ec-indent-3, .ec-indent-4, .ec-indent-5, .ec-indent-6, .ec-indent-7, .ec-indent-8, .ec-indent-9, .ec-indent-10, .ec-indent-11, .ec-indent-12, .ec-indent-13, .ec-indent-14, .ec-indent-15) > .code {
-    padding-inline-start: calc(3ch + var(--space-4));
-    text-indent: -3ch;
+@container (max-width: 32ch) {
+  .expressive-code pre.wrap .ec-line:is(.ec-indent-5, .ec-indent-6, .ec-indent-7, .ec-indent-8, .ec-indent-9, .ec-indent-10, .ec-indent-11, .ec-indent-12, .ec-indent-13, .ec-indent-14, .ec-indent-15) > .code {
+    padding-inline-start: calc(5ch + var(--space-4));
+    text-indent: -5ch;
   }
 }
 /* Code blocks wrap by the same rules on English and Japanese pages: WebKit
