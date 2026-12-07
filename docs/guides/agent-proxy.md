@@ -131,7 +131,10 @@ stream of 50 deltas of each API arrives byte for byte.
 
 ## Implementation status and the v3 target
 
-The completed v3 design is the destination described by the diagrams below.
+The diagrams of the completed v3 design are further down this page, in
+[The request in v3.0](#the-request-in-v30),
+[The streamed response in v3.0](#the-streamed-response-in-v30) and
+[The endpoints in v3.0](#the-endpoints-in-v30).
 Use this status vocabulary when implementing from this page. `implemented`
 means present on `next`, not released in 2.7. `planned` means the agreed plan
 names the work, not that an API or executable example is available.

@@ -12,7 +12,7 @@ nginx内のRubyでリクエストの処理を組み立てます。ここは<stro
 - [モデルAPIの中継](guides/agent-proxy.md)：利用者キーの検査、モデルの振り分け、同時実行制限、ストリーム中継。計画中の拡張は明示しています。
 - [HTTPの振り分け](guides/routing.md)：リクエストの情報からバックエンドを選択。
 - [アクセス制御](guides/access-control.md)：ローカルの拒否リストにある接続元を拒否。
-- [レート制限](guides/rate-limit.md)：APIキーごとの制限と、共有辞書による、すべてのワーカーにまたがる1日の上限。
+- [レート制限](guides/rate-limit.md)：APIキーごとの制限と、shared dictで数える、すべてのワーカーにまたがる1日の上限。shared dictは、nginxの共有メモリに置くキーバリューストアで、すべてのワーカーが読み書きできます。
 - [最初のバイトまでのタイムアウト](guides/first-byte-deadline.md)：ストリームのデータが途切れる間とは別の、レスポンスが始まるまでのタイムアウト。
 - [アクセスログ](guides/access-log.md)：Rubyが決めた値の、ログの行への記録。
 - [サブリクエスト](guides/subrequest.md)：別のlocationのレスポンスを使った、contentハンドラのレスポンス。

@@ -943,7 +943,7 @@ $ ONLY_RUN=1 SOAK_SCENARIOS=sleep,disconnect SOAK_N=100000 sh test/soak/run.sh
 
 ### 性能の比較に入れたリファレンス実装のエージェントプロキシのシナリオ
 
-`reference_stream_50`は、計画の第8節にあるとおり、`examples/agent-proxy/`のリファレンス実装のエージェントプロキシを端から端まで測ります。測る処理は次のとおりです。アクセスハンドラが、キーを確かめ、`body_json`で`model`を読み、共有辞書で予算を確かめて、転送先を選びます。nginxがストリームを中継します。イベントフィルタが、`message_start`と`message_delta`から使用量を読みます。ログのハンドラが、2回の`incr`で使用量を計上します。`test/soak/nginx.reference.conf`は、`__SOAK_EXAMPLE_HTTP__`の位置に、例の`nginx.conf`の`http {}`ブロックを入れます。そのとき、`test/soak/scenarios.rb`の`reference_http`が挙げる箇所を変えます。変えるのは、`proxy.rb`と`tables.rb`のパス、シナリオのポートでの`listen`、ほかのテンプレートと同じ`/status`と`/debug/stats`のlocation、`access_log off`、プロバイダaとして使うシナリオのモックのポートです。リクエストは、`proxy_stream_plain_50`と同じ2 KBのMessages APIのボディに`"model": "mock-claude-large"`と`x-api-key: local-key-team`を付けたもので、レスポンスは同じ50のdeltaのストリームです。
+`reference_stream_50`は、計画の第8節にあるとおり、`examples/agent-proxy/`のリファレンス実装のエージェントプロキシを端から端まで測ります。測る処理は次のとおりです。アクセスハンドラが、キーを確かめ、`body_json`で`model`を読み、shared dictで予算を確かめて、転送先を選びます。shared dictは、nginxの共有メモリに置くキーバリューストアで、すべてのワーカーが読み書きできます。nginxがストリームを中継します。イベントフィルタが、`message_start`と`message_delta`から使用量を読みます。ログのハンドラが、2回の`incr`で使用量を計上します。`test/soak/nginx.reference.conf`は、`__SOAK_EXAMPLE_HTTP__`の位置に、例の`nginx.conf`の`http {}`ブロックを入れます。そのとき、`test/soak/scenarios.rb`の`reference_http`が挙げる箇所を変えます。変えるのは、`proxy.rb`と`tables.rb`のパス、シナリオのポートでの`listen`、ほかのテンプレートと同じ`/status`と`/debug/stats`のlocation、`access_log off`、プロバイダaとして使うシナリオのモックのポートです。リクエストは、`proxy_stream_plain_50`と同じ2 KBのMessages APIのボディに`"model": "mock-claude-large"`と`x-api-key: local-key-team`を付けたもので、レスポンスは同じ50のdeltaのストリームです。
 
 2026-12-06の測定です。このシナリオを加えたプルリクエスト([#933](https://github.com/matsumotory/ngx_mruby/pull/933))を、nginx 1.31.8、Ubuntu 22.04(gcc 11、valgrind 3.18.1)、aarch64のコンテナで、`PERF_N=20000`で測りました。リクエストあたり249,813 Irで、GCを除くと217,237 Ir、GCとキャッシュに当たらない2回の定数の参照を除くと216,812 Irです。Rubyの実行はリクエストあたり5.00回です。`proxy_stream_plain_50`(54,065 Ir)との差は162,747 Irで、そのうち91,678 Irは`event_filter_50`のイベントフィルタの分、71,069 Irはアクセスハンドラとログのハンドラと、`events=`に挙げた名前が多い分です。詳しくは、この例の設計の文書([agent-proxy-example.md](../../proposals/archive/agent-proxy-example.md))の第8節にあります。
 
@@ -957,7 +957,7 @@ VmRSSの2つの上限は、2026年10月3日にデフォルトのシナリオを�
 | aarch64のコンテナ、1回実行、`SOAK_N=100000`、`MRB_USE_MALLOC_TRIM`を付けないとき | +288 kB | +3396 kB (`disconnect`) |
 | aarch64のコンテナ、10回実行、`SOAK_N=20000` | +112 kB (`sub_request`) | +204 kB (`sleep`) |
 | aarch64のコンテナ、1回実行、`SOAK_N=100000` | +68 kB (`file`) | +160 kB (`file`) |
-| x86_64のCIのランナー、4回実行、`SOAK_N=20000` | +144 kB (`filter`) | +236 kB (`sleep`) |
+| x86_64のCI、4回実行、`SOAK_N=20000` | +144 kB (`filter`) | +236 kB (`sleep`) |
 | aarch64、3回、`SOAK_N=20000`、`agent_*`、2026年10月4日の実行 | +28 kB (`agent_stream`) | +32 kB、シナリオは`agent_upstream_reset` |
 | x86_64のCI、実行37152930938と37156005549、`SOAK_N=20000`、`agent_*`、2026年10月4日の2回の実行 | +16 kB、シナリオは`agent_stream`と`agent_client_abort` | +84 kB (`agent_stream`と`agent_client_abort`) |
 
@@ -1053,7 +1053,7 @@ Apple siliconでは、これが`arm64`のセルです。`amd64`のセルは、`-
 
 ### 何を測るか
 
-HTTPでは、ソークのkeep-aliveのシナリオ、下の「性能の比較に入れた共有辞書のシナリオ」の`dict_*`、下のエージェントプロキシのシナリオ、下の「性能の比較に入れた最初のバイトの期限のシナリオ」の`peer_hook_*`と`first_byte_*`、下の「性能の比較に入れたJSONのボディの読み取りのシナリオ」の`json_read_*`、下の「性能の比較に入れたSSEのイベントフィルタのシナリオ」の`event_*`を測ります。ソークのkeep-aliveのシナリオは`hello`、`headers`、`var`、`filter`、`sleep`、`sub_request`、`file`です。
+HTTPでは、ソークのkeep-aliveのシナリオ、下の「性能の比較に入れたshared dictを使うシナリオ」の`dict_*`、下のエージェントプロキシのシナリオ、下の「性能の比較に入れた最初のバイトの期限のシナリオ」の`peer_hook_*`と`first_byte_*`、下の「性能の比較に入れたJSONのボディの読み取りのシナリオ」の`json_read_*`、下の「性能の比較に入れたSSEのイベントフィルタのシナリオ」の`event_*`を測ります。ソークのkeep-aliveのシナリオは`hello`、`headers`、`var`、`filter`、`sleep`、`sub_request`、`file`です。
 
 TCPでは`stream_sleep`を測ります。`disconnect`は測りません。
 
@@ -1149,13 +1149,15 @@ Responsesのストリームは、2026年10月19日に測りました。`next`の
 
 その実行では、`proxy_stream_plain_1000`と`route_json_64k`に、ビルドごとに83秒と129秒かかりました。デフォルトのセットのシナリオは、すべて合わせて約140秒です。そのため、この2つは`DEFAULT_SCENARIOS`に入れていません。`responses_stream_plain_1000`も入れていません。これらは`PERF_SCENARIOS`で挙げてください。エージェントプロキシのほかのシナリオはデフォルトのセットに入り、測定の時間はビルドごとに約1分増えます。
 
-### 性能の比較に入れた共有辞書のシナリオ
+<a id="性能の比較に入れた共有辞書のシナリオ"></a>
 
-これらのシナリオは、[共有辞書](../../directives/README.md#mruby_shared_dict)の操作がリクエストあたりに使う命令の数を測ります。テンプレートは`test/soak/nginx.dict.conf`です。ディレクティブを知らないnginxはこのテンプレートで起動できないので、ほかのシナリオとテンプレートを分けています。共有辞書には、23から26バイトのキーを持つエントリが1000個あります。各シナリオは、表の1つ上のシナリオに処理を1つ足します。`dict_incr`だけは、`dict_lookup`に処理を足します。
+### 性能の比較に入れたshared dictを使うシナリオ
+
+これらのシナリオは、[shared dict](../../directives/README.md#mruby_shared_dict)の操作がリクエストあたりに使う命令の数を測ります。テンプレートは`test/soak/nginx.dict.conf`です。ディレクティブを知らないnginxはこのテンプレートで起動できないので、ほかのシナリオとテンプレートを分けています。shared dictには、23から26バイトのキーを持つエントリが1000個あります。各シナリオは、表の1つ上のシナリオに処理を1つ足します。`dict_incr`だけは、`dict_lookup`に処理を足します。
 
 | シナリオ | contentハンドラ |
 |---|---|
-| `dict_base` | 共有辞書を使わない |
+| `dict_base` | shared dictを使わない |
 | `dict_lookup` | `d = Nginx::SharedDict["perf"]` |
 | `dict_get` | `dict_lookup`と、16バイトのStringの`d.get` |
 | `dict_incr` | `dict_lookup`と、Integerの`d.incr` |
@@ -1171,7 +1173,7 @@ Responsesのストリームは、2026年10月19日に測りました。`next`の
 
 この差は、ヒープの配置で変わります。テンプレートの`/shared_dict`のハンドラを別の内容にすると、同じバイナリで+733、+968、+731になりました。これらのシナリオは、そのlocationへリクエストを送りません。
 
-プロファイルでは、`dict_get`の1010のうち293は2つのStringに使われます。2つのStringは、キーのリテラルと結果です。192は、ツリーの探索とキーの比較に使われます。スクリプトに`Nginx::SharedDict["perf"].get`と書くと、`dict_lookup`の分も加わり、合わせて1740命令です。`dict_lookup`のうち201は、定数`Nginx::SharedDict`を探す`mrb_const_get`です。この定数はmrubyの定数キャッシュに入りません。1つのハンドラで何度も操作するスクリプトでは、共有辞書を変数に入れてください。
+プロファイルでは、`dict_get`の1010のうち293は2つのStringに使われます。2つのStringは、キーのリテラルと結果です。192は、ツリーの探索とキーの比較に使われます。スクリプトに`Nginx::SharedDict["perf"].get`と書くと、`dict_lookup`の分も加わり、合わせて1740命令です。`dict_lookup`のうち201は、定数`Nginx::SharedDict`を探す`mrb_const_get`です。この定数はmrubyの定数キャッシュに入りません。1つのハンドラで何度も操作するスクリプトでは、shared dictを変数に入れてください。
 
 ### 性能の比較に入れた最初のバイトの期限のシナリオ
 
