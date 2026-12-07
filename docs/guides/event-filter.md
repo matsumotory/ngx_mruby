@@ -57,6 +57,10 @@ access log with the line above.
   variable once, at the last event.
 - Give `cache` (or `mruby_cache on`) to the file form: without it, nginx
   reads and compiles the script for every listed event.
+- The filter does not decode `Content-Encoding`. A compressed stream gives
+  the code no event, and nothing about it reaches the error log. In front
+  of a provider that compresses its stream for a client that accepts gzip,
+  clear the header with `proxy_set_header Accept-Encoding "";`.
 - [The directive reference](../directives/README.md#mruby_output_event_filter-and-mruby_output_event_filter_code)
   has how the filter frames a stream, the variables that it sets and what
   the code may call.

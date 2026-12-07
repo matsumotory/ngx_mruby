@@ -573,7 +573,7 @@ agent proxy):
 | First-byte deadline (done by [#899](https://github.com/matsumotory/ngx_mruby/pull/899)): `mruby_upstream_first_byte_timeout TIME;` per location, on the peer hook. `proxy_read_timeout` stays the idle timeout between reads, and `keepalive ... local` keeps matching connections to their location. serves: [`llm-api-fallback`](edge-control.md#llm-api-fallback). | A provider that accepts a request and sends no response header is given up after the deadline (nginx's usual upstream timeout: 504, or the next server when `proxy_next_upstream timeout` is set), while `proxy_read_timeout` stays above the 300 seconds without a byte that Claude Code allows a stream. | C | additive | 7c |
 | Non-blocking socket API and Redis on it (the Pillar C rows). serves: [`mcp-trajectory-logging`](edge-control.md#mcp-trajectory-logging), [`ai-crawler-and-bot-control`](edge-control.md#ai-crawler-and-bot-control), [`semantic-cache`](edge-control.md#semantic-cache), [`log-handler-telemetry`](edge-control.md#log-handler-telemetry). | Budgets shared by several proxy hosts in an external store. A log handler cannot wait (`Nginx::Async` raises there since #551), so the charges are queued per worker and sent by a worker timer. | C | additive | 7d |
 | Worker timers: a repeating timer per worker, stopped when the worker exits. serves: [`mcp-trajectory-logging`](edge-control.md#mcp-trajectory-logging), [`log-handler-telemetry`](edge-control.md#log-handler-telemetry). | Sends the queued charges, and refreshes the local copy of the shared budgets and the key and price tables without a reload. | C | additive | 7d |
-| Reference agent proxy (done by [#933](https://github.com/matsumotory/ngx_mruby/pull/933), designed in [agent-proxy-example.md](archive/agent-proxy-example.md); Claude Code and Codex have not been run against it, see the last item of section 8): `examples/agent-proxy/` with `compose.yaml` and a README with the expected output, started in CI; `GET /v1/models` answered by a content handler from the client's model allowlist; a how-to page with trace export through `ngx_otel_module` by configuration; the client settings for Claude Code (`ANTHROPIC_BASE_URL`) and Codex (a custom provider). | The demonstration of the use case, and the configuration that the end-to-end perf and soak scenarios measure. | F | none | 7e |
+| Reference agent proxy (done by [#933](https://github.com/matsumotory/ngx_mruby/pull/933), designed in [agent-proxy-example.md](archive/agent-proxy-example.md); Claude Code and Codex ran through it on 2026-12-07 against the version before [#945](https://github.com/matsumotory/ngx_mruby/pull/945), which fixed the two defects that the run found, and a run of the fixed version remains, see the last item of section 8): `examples/agent-proxy/` with `compose.yaml` and a README with the expected output, started in CI; `GET /v1/models` answered by a content handler from the client's model allowlist; a how-to page with trace export through `ngx_otel_module` by configuration; the client settings for Claude Code (`ANTHROPIC_BASE_URL`) and Codex (a custom provider). | The demonstration of the use case, and the configuration that the end-to-end perf and soak scenarios measure. | F | none | 7e |
 | Ruby balancer API: `mruby_upstream_balancer` in `upstream {}`, on the peer hook, chooses the peer and rebuilds the request headers for each attempt. When it exists, the documentation of `Nginx::Upstream#server=` and `Nginx::Stream::Connection#upstream_server=` points at it for a script that chooses a server per request (the decision of 2026-10-30 in [the proposal on these setters](archive/upstream-server-setters.md#4-questions-for-the-owner-with-recommendations)). serves: [`llm-api-fallback`](edge-control.md#llm-api-fallback). | Another credential of the same provider on a retry inside one location. A fallback to another provider on 529 does not need it: 529 is not a `proxy_next_upstream` status, and `error_page 529 = @name` sends the request to a named location with its own credential, Host and SNI. | C | additive | after v3.0.0, unless the fallback through a named location fails its test (section 8) |
 | `sub_request` with a method, a body and headers, and several at once. serves: [`semantic-cache`](edge-control.md#semantic-cache). | Calls from a handler to a key service or a ledger over HTTP. | C | additive | after v3.0.0 |
 
@@ -891,7 +891,13 @@ decisions in item 15 were adopted on 2026-10-29. Item 16 was adopted on
     - Before rc.1, a session runs Claude Code and Codex against the
       reference proxy. Before the run, it states the keys, the models, the
       number of requests and the estimated cost, and asks the owner for
-      permission for that run, since the run calls billed model APIs.
+      permission for that run, since the run calls billed model APIs. The
+      run stays within the credits that the accounts include (the decision
+      of 2026-12-07 in `docs/HANDOFF.md`). Both clients ran on 2026-12-07
+      against the version before
+      [#945](https://github.com/matsumotory/ngx_mruby/pull/945), which
+      fixed the two defects that the run found; the run of the fixed
+      version is what remains of this item.
     - Rationale: while the condition of step 8 was a proposal without a
       list, when rc.1 could be tagged stayed open, the problem that item
       16 avoided by not making (d) a condition. A list can be checked
@@ -1039,11 +1045,14 @@ nginx spends to relay one more event (section 4).
     is in place ([#933](https://github.com/matsumotory/ngx_mruby/pull/933)):
     the job `example (agent-proxy)` of `examples.yml`, and
     `test/t/cases/agent_reference.rb`, which runs the files of the example
-    with two workers. Neither client has been run against it yet; the guide
-    gives their settings from their documentation and says so. A session
-    runs both before `v3.0.0-rc.1` (section 7, item 17), after stating the
-    keys, the models, the number of requests and the estimated cost and
-    getting the owner's permission for that run.
+    with two workers. Both clients ran through it on 2026-12-07, against
+    the Anthropic API and the OpenAI API, with the version before
+    [#945](https://github.com/matsumotory/ngx_mruby/pull/945). That run
+    found that the example counted no tokens of prompt caching and read no
+    events of a compressed stream; #945 fixed both. A session runs both
+    clients against the fixed version before `v3.0.0-rc.1` (section 7, item
+    17), after stating the keys, the models, the number of requests and the
+    estimated cost and getting the owner's permission for that run.
 
 ## 9. Sources
 

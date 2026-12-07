@@ -18,12 +18,20 @@ access to a provider is needed, and nothing here calls a model.
 
 This is an example of the **v3 development branch `next`**. The keys, the
 budgets and the prices in `tables.rb` are public demonstration values. Do
-not expose this configuration as a service that others can reach. The
-[agent proxy guide](../../docs/guides/agent-proxy.md) describes how to point
-Claude Code and Codex at a proxy like this one, and how to trace requests
-with OpenTelemetry. Its settings for the two clients follow the
-documentation of each client; neither client has been run against this
-proxy yet.
+not expose this configuration as a service that others can reach. To
+offer a proxy like this one to people outside your organization, you need
+the agreement or the approval of each provider: see
+[the providers' terms](../../docs/guides/agent-proxy.md#the-providers-terms-for-a-proxy-like-this-one)
+in the agent proxy guide. The [guide](../../docs/guides/agent-proxy.md)
+also describes how to point Claude Code and Codex at a proxy like this
+one, and how to trace requests with OpenTelemetry.
+
+On 2026-12-07, Claude Code 2.1.221 and Codex CLI 0.174.0 were run through
+this proxy, with the Anthropic API and the OpenAI API as its providers
+("Real providers" below). That run found the two defects that this
+version fixes: the example did not count the tokens of prompt caching,
+and it did not read the events of a stream that the provider compressed.
+The fixed version has been run with the mocks only.
 
 ## Before you start
 
@@ -267,14 +275,26 @@ $ docker compose up -d --wait --no-deps provider-a
 
 ## Real providers
 
-To send the requests to real providers, change these, and keep the
-provider keys out of the files of the repository:
+These steps send the requests to the billed model APIs of the providers,
+with API keys of your own organization. Read
+[the providers' terms](../../docs/guides/agent-proxy.md#the-providers-terms-for-a-proxy-like-this-one)
+first. Keep the provider keys out of the files of the repository.
 
-1. Build nginx with `--with-http_ssl_module`, which `examples/start/Dockerfile`
-   leaves out.
+1. In `compose.yaml`, remove the three mock services, and mount the
+   directory of the provider keys, read-only and outside the checkout, in
+   the `nginx` service:
+
+   ```yaml
+   volumes:
+     - .:/example:ro
+     - /path/to/provider-keys:/secrets:ro
+   ```
+
 2. In `nginx.conf`, point the upstream blocks at the providers
    (`server api.anthropic.com:443;`, `server api.openai.com:443;`), and add,
-   in the `server` block, the server name and the check of the certificate:
+   in the `server` block, the server name and the check of the certificate.
+   Keep `proxy_set_header Accept-Encoding "";`: the event filter does not
+   read a compressed stream.
 
    ```nginx
    proxy_ssl_server_name on;
@@ -283,18 +303,57 @@ provider keys out of the files of the repository:
    proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
    ```
 
-3. In `tables.rb`, give each provider `https://` in `upstream`, its host
-   name in `host`, and its credential, read for example from a file that
-   only nginx may read.
-4. In `tables.rb`, name as the `fallback` of a model only a provider that
-   takes the same API and the same model. Mock B answers both APIs, so the
-   example sends the Claude models to it; with provider A at
-   `api.anthropic.com` and provider B at `api.openai.com`, a 529 of A would
-   send the Messages API request, prompt included, to the OpenAI API. Add a
-   second endpoint of the Messages API as a provider of its own, with the
-   credential header that it reads, and name it as the fallback of the
-   Claude models, or remove their `fallback`, so that the client gets the
-   529.
+3. Read the keys in `proxy.rb`, which nginx runs in the master process
+   (`mruby_init`) before the workers switch to the user of `nginx.conf`,
+   and again on a reload. Each key is an API key of your own organization
+   (an API key of the Claude Console, a project key of the OpenAI API),
+   not the token of a subscription. At the end of `proxy.rb`:
+
+   ```ruby
+   module AgentProxy
+     PROVIDER_KEYS = {
+       'a' => File.open('/secrets/anthropic-api-key') { |f| f.read }.strip,
+       'b' => File.open('/secrets/openai-api-key') { |f| f.read }.strip
+     }
+   end
+   ```
+
+   In `tables.rb`, give each provider `https://` in `upstream`, its host
+   name in `host`, and its key:
+
+   ```ruby
+   PROVIDERS = {
+     'a' => { 'upstream' => 'https://provider_a', 'host' => 'api.anthropic.com', 'x-api-key' => PROVIDER_KEYS['a'] },
+     'b' => { 'upstream' => 'https://provider_b', 'host' => 'api.openai.com',
+              'authorization' => 'Bearer ' + PROVIDER_KEYS['b'] }
+   }
+   ```
+
+   `tables.rb` runs in each worker as the user of `nginx.conf`, so on Linux
+   it cannot read a key file of mode 0600 that root owns; `proxy.rb` can.
+   For the OpenAI API, give each member a project key of their own in the
+   `credentials` of the member's key, read in `proxy.rb` the same way.
+4. In `tables.rb`, list the models of the providers with their five
+   prices, from the price page of each provider, in millionths of a dollar
+   per million tokens.
+5. In `tables.rb`, name as the `fallback` of a model only a provider that
+   takes the same API and the same model, such as another endpoint of the
+   Messages API of your organization in place of mock C, or remove the
+   `fallback`, so that the client gets the 529. The fallback is for an
+   overloaded provider (529) only, not for switching to the key of
+   another organization to get around a rate limit.
+6. The Anthropic API needs the header `anthropic-version`, which Claude
+   Code sends and `team.conf` does not, and `message.json` names a mock
+   model. For curl, send both, with `MODEL` a model of `tables.rb`:
+
+   ```sh
+   curl -K team.conf localhost:8080/v1/messages -H 'anthropic-version: 2023-06-01' \
+     -d '{"model": "MODEL", "max_tokens": 64, "stream": true, "messages": [{"role": "user", "content": "Say hello."}]}'
+   ```
+
+7. Claude Code and Codex send no `x-request-id`, so the log line has the
+   id that nginx generates for the request. Each provider puts its own id
+   of the request in a response header.
 
 The tests of this repository run `proxy.rb`, `tables.rb` and the `http {}`
 block of `nginx.conf` with the first two lines of step 2, in front of a TLS
