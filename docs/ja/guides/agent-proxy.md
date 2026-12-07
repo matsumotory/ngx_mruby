@@ -133,7 +133,7 @@ location = /v1/messages {
 - このプロキシは、運用者の組織の認められたメンバーのためのものです。組織の外の人に提供するには、Anthropicとの合意とOpenAIの承認が要ります。根拠は、[Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)の「Can customers offer Claude Code in their products?」、Anthropicの[Commercial Terms](https://www.anthropic.com/legal/commercial-terms)のD.4、OpenAIの[Usage Policies](https://openai.com/policies/usage-policies/)の「Providing access to our models」、OpenAIの[Services Agreement](https://openai.com/policies/services-agreement/)の3.1にあります。
 - OpenAIは、APIキーの共有を規約に反するものとし、組織のメンバーそれぞれにprojectのキーを作るよう求めています。根拠は、OpenAIのヘルプの[Best practices for API key safety](https://help.openai.com/en/articles/5112595)です。`tables.rb`のキーには`credentials`を書けます。プロキシは、そのキーのリクエストを送るときに、プロバイダの認証情報の代わりにこの認証情報を使います。メンバーごとか用途ごとに、この方法でprojectのキーを分けて使ってください。
 - Claude Codeのリクエストは、Claudeのモデルにだけ送ります。Anthropicの[Other LLM gateways](https://code.claude.com/docs/en/llm-gateway)は、ゲートウェイを通してClaude CodeをClaude以外のモデルへ送る使い方をサポートしないと書いています。フォールバック先は、同じAPIで同じモデルを受け付ける別のプロバイダです。プロキシは、過負荷を表す529のときだけフォールバック先を使います。別の組織のキーに切り替えてレート制限を避ける使い方はしないでください。
-- Anthropicの[API credits for subscribers](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers)によると、Max、Ultra、Teamのプランに含まれるAPIクレジットは、Claude Codeの対話のセッションには使えません。プランのAPIクレジットがある組織のキーでClaude Codeのリクエストを送る前に、どの残高から料金が支払われるかを、先に確かめてください。
+- Anthropicの[API credits for subscribers](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers)によると、Max、Ultra、Teamのプランに含まれるAPIクレジットは、Claude Codeの対話のセッションには使えません。プランのAPIクレジットがある組織のキーでClaude Codeのリクエストを送る前に、どの残高から料金が支払われるかを確かめてください。
 - この例は、プロンプトも認証情報もログに書きません。プロンプトを記録するようにログを変えるときは、メンバーに知らせて同意を得てください。その場合も、認証情報はログから除きます。
 - ngx_mrubyはAnthropicともOpenAIとも提携していません。どちらの会社も、このプロキシを推奨も保守もしていません。
 - Legal and complianceによると、ゲートウェイを通したClaude Codeは、HIPAAに対応した構成の対象外です。Services Agreementの16.12によると、OpenAIのサービスは、OpenAIが対応している国と地域でだけ使えます。
@@ -164,7 +164,7 @@ Claude Codeは、`ANTHROPIC_BASE_URL`のURLへMessages APIのリクエストを�
 - `anthropic-version`と`anthropic-beta`は、変えずにプロバイダへ届けます。プロキシが差し替えるのは、認証情報の2つのヘッダだけです。
 - モデルの検出のリクエストは3秒で打ち切られ、リダイレクトは失敗として扱われます。そのため、`/v1/models`にはプロキシ自身が答えます。
 - `retry-after`は秒数として読まれます。60を超えると、Claude Codeは再試行せずにすぐエラーを表示します。予算を使い切ったときの429には`retry-after: 3600`を付けるので、Claude Codeはそのリクエストを再試行しません。
-- プロバイダのエラーは、変えずにClaude Codeへ届けます。リファレンス実装のプロキシで`proxy_intercept_errors`が受け取るのは529だけで、529はフォールバックのプロバイダへ送ります。529以外のエラーは、プロキシが変えずにそのままClaude Codeへ届きます。
+- プロバイダのエラーは、変えずにClaude Codeへ届けます。リファレンス実装のプロキシで`proxy_intercept_errors`が受け取るのは529だけで、529はフォールバックのプロバイダへ送ります。529以外のエラーは、プロキシが変えずにそのままClaude Codeへ届けます。
 - `/v1/messages/count_tokens`は任意です。無い場合、Claude Codeはコンテキストの使用量を文字数から見積もります。リファレンス実装のプロキシは、このパスに404を返します。
 - Claude Codeは、接続を前もって確立するために`HEAD /api/hello`を送ります。プロキシは拒否してかまいません。リファレンス実装のプロキシは、このリクエストに404を返します。
 

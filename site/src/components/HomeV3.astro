@@ -58,7 +58,7 @@ const startCommands = startBlock[1].split('\n').filter(line => line.startsWith('
   </section>
 
   <section class="v3-try" aria-labelledby="try-title">
-    <div class="home-copy"><h2 id="try-title">{ja ? 'APIキーなしで、手元で試す' : 'Try it locally without a provider key'}</h2><p>{ja ? 'Docker Compose、git、curlがあれば、上の振り分け例のnginxと2つのモックAPIを起動できます。プロバイダーのアカウントは不要です。初回はソースのダウンロードとビルドが必要で、テキスト生成は行いません。' : 'With Docker Compose, git and curl, run the same nginx proxy and two mock APIs shown above. No provider account is needed. The first run downloads and builds from source; the mocks do not generate text.'}</p></div>
+    <div class="home-copy"><h2 id="try-title">{ja ? 'APIキーなしで、手元で試す' : 'Try it locally without a provider key'}</h2><p>{ja ? 'Docker Compose、git、curlがあれば、上の振り分け例のnginxと2つのモックAPIを起動できます。プロバイダーのアカウントは不要です。初回はソースをダウンロードしてビルドします。モックはテキストを生成しません。' : 'With Docker Compose, git and curl, run the same nginx proxy and two mock APIs shown above. No provider account is needed. The first run downloads and builds from source; the mocks do not generate text.'}</p></div>
     <div class="try-workspace">
       <Code code={startCommands} lang="sh" title={ja ? 'ローカルで起動' : 'Start locally'} />
       <div class="try-next">

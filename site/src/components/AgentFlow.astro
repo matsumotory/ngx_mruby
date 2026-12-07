@@ -32,7 +32,7 @@ for (const route of routes) {
       <div class="route-source-all"><Code code={mapping} lang="ruby" title="route.rb" meta="trace" /></div>
     </li>
     <li class="flow-step flow-providers" data-step="response">
-      <div class="flow-description"><h3 class="flow-title" data-upstream-title>{ja ? 'API A（local_api_a）へ転送し、その応答をアプリへ返す' : 'Forward to API A (local_api_a) and relay its response'}</h3><p>{ja ? 'nginxがAPI用のキーで転送し、応答をアプリへ中継します。下のモックは転送先とキーの置換結果を返します。モデルの生成結果ではありません。' : 'nginx forwards with the API key and relays the response to your app. This mock reports the destination and credential replacement, not generated text.'}</p>
+      <div class="flow-description"><h3 class="flow-title" data-upstream-title>{ja ? 'API A（local_api_a）へ転送し、そのレスポンスをアプリへ返す' : 'Forward to API A (local_api_a) and relay its response'}</h3><p>{ja ? 'nginxがAPI用のキーで転送し、応答をアプリへ中継します。下のモックは転送先とキーの置換結果を返します。モデルの生成結果ではありません。' : 'nginx forwards with the API key and relays the response to your app. This mock reports the destination and credential replacement, not generated text.'}</p>
         {routes.map(route => <div class="provider-node" data-provider={route.model} hidden={route.model !== 'a'}>
           <p class="provider-label">{ja ? '転送先と、nginxが上流へ送る認証ヘッダ' : 'The upstream, and the header that nginx sends to it'}</p>
           <code><span class="trace-result">{route.backend}</span></code>
@@ -54,7 +54,7 @@ for (const route of routes) {
       figure.dataset.route = model;
       for (const button of controls.querySelectorAll<HTMLButtonElement>('button[data-model]')) button.setAttribute('aria-pressed', String(button.dataset.model === model));
       const upstreamTitle = figure.querySelector('[data-upstream-title]');
-      if (upstreamTitle) upstreamTitle.textContent = ja ? `API ${model.toUpperCase()}（local_api_${model}）へ転送し、その応答をアプリへ返す` : `Forward to API ${model.toUpperCase()} (local_api_${model}) and relay its response`;
+      if (upstreamTitle) upstreamTitle.textContent = ja ? `API ${model.toUpperCase()}（local_api_${model}）へ転送し、そのレスポンスをアプリへ返す` : `Forward to API ${model.toUpperCase()} (local_api_${model}) and relay its response`;
       for (const node of figure.querySelectorAll<HTMLElement>('[data-provider], [data-response], [data-request]')) {
         node.hidden = (node.dataset.provider ?? node.dataset.response ?? node.dataset.request) !== model;
       }

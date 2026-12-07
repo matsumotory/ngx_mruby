@@ -93,7 +93,7 @@ const earlierItems = [
   {
     title: ['最初のバイトまでのタイムアウトを決める', 'Set a timeout for the first byte of a response'],
     text: [
-      'ヘッダを待つ時間だけを制限し、応答がない上流を打ち切れます。',
+      '上流のレスポンスヘッダを待つ時間だけを制限できます。ストリームの途中で待てる時間は短くなりません。',
       'Limit the wait for response headers without shortening pauses allowed in a stream.',
     ],
     href: prefix + '/guides/first-byte-deadline/',
@@ -111,16 +111,16 @@ const earlierItems = [
   {
     title: ['contentハンドラでサブリクエストを使う', 'Answer from a subrequest in a content handler'],
     text: [
-      'サブリクエストをブロックせずに待ち、その結果で応答できます。',
+      'contentハンドラは、サブリクエストのレスポンスをブロックせずに待ち、その内容でレスポンスを返せます。',
       'Wait for a subrequest without blocking and use its result in the response.',
     ],
     href: prefix + '/guides/subrequest/',
     link: ['サブリクエストの結果を使うガイド', 'Guide: answer from the response of a subrequest'],
   },
   {
-    title: ['ヘッダの重複を防ぎ、効かないメソッドの呼び出しを例外にする', 'Headers are not sent twice, and calls without effect raise'],
+    title: ['同名のヘッダを二重に送らず、効果の無い呼び出しで例外を発生させる', 'Headers are not sent twice, and calls without effect raise'],
     text: [
-      '上流へ同じ名前のヘッダを二重に送らないようにし、効かないメソッドの呼び出しを例外にします。',
+      '3.0は、同じ名前のヘッダを上流へ二重に送りません。そのハンドラで効果の無いメソッドを呼ぶと、例外が発生します。',
       'Prevent duplicate upstream headers and raise on method calls that have no effect.',
     ],
     href: prefix + '/guides/upstream-headers/',
@@ -129,7 +129,7 @@ const earlierItems = [
   {
     title: ['mruby 4.1の文法とメソッドを使う', 'Use the syntax and methods of mruby 4.1'],
     text: [
-      'パターンマッチやブロックの`it`が使えます。alpha.5までは4.1.0-rc2、beta.1は4.1.0を同梱します。',
+      'パターンマッチやブロックの`it`が使えます。alpha.5までは4.1.0-rc2を同梱していました。beta.1は4.1.0を同梱しています。',
       'Use pattern matching and `it` in blocks. Alpha.5 bundled 4.1.0-rc2; beta.1 bundles 4.1.0.',
     ],
     href: prefix + '/guides/pattern-matching/',
@@ -193,7 +193,7 @@ const change = ja ? '変化' : 'Change';
       ? `下の表は、nginxが1リクエストで実行する命令の数を、${base}と比べたものです。どちらのバージョンでも測れる${report.rows.length}のシナリオのうち${fewer.length}で、${release}のnginxがリクエストごとに実行した命令の数は、${base}より少なくなりました。増えたのは${more.length}つです。値はcallgrindで数えた命令数で、実行時間ではありません。`
       : `The table compares the instructions that nginx runs per request with ${base}. In ${fewer.length} of the ${report.rows.length} scenarios that both releases can run, nginx with ${release} ran fewer instructions per request than with ${base}, and more in the ${more.length === 1 ? 'other one' : `other ${more.length}`}. These are instruction counts from callgrind, not times.`} /></p>
     <p><VersionText text={ja
-      ? `${base}は、${release}の公開時に性能を比較した、その時点の安定版です。測定は${month}に行いました。`
+      ? `${base}は、${release}を公開した時点の安定版で、性能を比べる基準にしました。${month}に測りました。`
       : `${base} was the stable release used for comparison when ${release} was published. The measurement was made in ${month}.`} /></p>
     <table class="perf-table" role="table" aria-labelledby="measured-title">
       <thead role="rowgroup">
