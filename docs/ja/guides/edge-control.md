@@ -16,7 +16,10 @@ MCPツール一覧、エラー、キャンセルの契約は接続先と揃え�
 
 呼び出しの集中、同時ストリーム数、本文量にもnginxで上限を設けます。契約に合う再試行の案内を返しても、調査が十分かどうかはAIアプリケーション内のエージェントが判断します。頻度だけで意味的なループと決めつけず、必要な読み直しを妨げないか検証します。
 
-必要な機能と状態は、台帳の[MCPツールの認可とデータのアクセス範囲の検査](../../proposals/edge-control.md#mcp-tool-authorization)の行と[MCP呼び出しの集中の制御](../../proposals/edge-control.md#mcp-burst-control)の行にあります。
+必要な機能と状態は、設計文書にある用途の台帳の、次の2つの行に英語で書いてあります。
+
+- [「MCPツールの認可とデータのアクセス範囲の検査」の行を英語で読む：MCP tool authorization and tenant validation](../../proposals/edge-control.md#row-mcp-tool-authorization)
+- [「MCP呼び出しの集中の制御」の行を英語で読む：Loop and burst protection for agents](../../proposals/edge-control.md#row-mcp-burst-control)
 
 ### AIアプリケーションに合わせる
 
@@ -24,7 +27,10 @@ MCPツール一覧、エラー、キャンセルの契約は接続先と揃え�
 
 文書は必要な範囲から読み、続きを取得できる形にします。原本のID、バージョン、位置、継続トークンはバックエンドが管理します。MCPゲートウェイは取得方式や処理量を制御しても、JSONやSSEを途中で切ったり、継続トークンを作ったりしません。本文が未完であることをAIアプリケーションへ伝えます。
 
-必要な機能と状態は、台帳の[AIアプリケーション別のMCPツールの出し分け](../../proposals/edge-control.md#mcp-tool-profiles)の行と[段階的な文書の取得](../../proposals/edge-control.md#mcp-progressive-retrieval)の行にあります。
+必要な機能と状態は、設計文書にある用途の台帳の、次の2つの行に英語で書いてあります。
+
+- [「AIアプリケーション別のMCPツールの出し分け」の行を英語で読む：Client-specific tool profiles](../../proposals/edge-control.md#row-mcp-tool-profiles)
+- [「段階的な文書の取得」の行を英語で読む：Progressive document retrieval](../../proposals/edge-control.md#row-mcp-progressive-retrieval)
 
 ### 次の探索を導き、観測する
 
@@ -34,7 +40,10 @@ MCPツール呼び出しの流れは、結果や所要時間など必要なメ�
 
 検索や読み取りのMCPツールが、資料とともに次の探索の手掛かりを返す構想です。利用者が普段使うAIアプリケーション内のエージェントがその応答を読み、再検索、追加の読解、調査の終了を選びます。この相互作用でAgentic RAGを支え、モデルやAIアプリケーションの進化に対応することを目指します。MCPゲートウェイに別のエージェントの実行基盤を持たせる構想ではありません。
 
-必要な機能と状態は、台帳の[0件やエラーのときの次の手掛かり](../../proposals/edge-control.md#mcp-next-step-guidance)の行と[調査の軌跡の非同期のロギング](../../proposals/edge-control.md#mcp-trajectory-logging)の行にあります。
+必要な機能と状態は、設計文書にある用途の台帳の、次の2つの行に英語で書いてあります。
+
+- [「0件やエラーのときの次の手掛かり」の行を英語で読む：Next-step guidance on empty results and errors](../../proposals/edge-control.md#row-mcp-next-step-guidance)
+- [「調査の軌跡の非同期のロギング」の行を英語で読む：Asynchronous logging of interaction trajectories](../../proposals/edge-control.md#row-mcp-trajectory-logging)
 
 <a id="llmの切替"></a>
 
@@ -48,7 +57,9 @@ nginxのproxy_next_upstreamや名前付きerror_pageを使えますが、それ�
 
 同じlocationの再試行ごとにヘッダを組み直すには、計画中のbalancer APIが必要です。[リファレンス実装のプロキシ](agent-proxy.md#実装済みリファレンス実装のプロキシ)は、プロバイダごとに認証情報、Host、SNIを設定し、529を受けたときは名前付きのlocationで別のプロバイダへ送ります。
 
-必要な機能と状態は、台帳の[モデルAPIの切替](../../proposals/edge-control.md#llm-api-fallback)の行にあります。
+必要な機能と状態は、設計文書にある用途の台帳の、次の行に英語で書いてあります。
+
+- [「モデルAPIの切替」の行を英語で読む：Model API fallback](../../proposals/edge-control.md#row-llm-api-fallback)
 
 <a id="クローラーの制御"></a>
 
@@ -60,7 +71,9 @@ User-Agent、IP、本文の特徴は手掛かりであって、本人や意図�
 
 拒否は明示し、軽い応答には公開を意図した内容だけを使います。Honeypotは任意の隔離先であり、標準の罰則やボットの判定ではありません。秘密を見せず、外部処理を起動せず、資源消費を制限します。すべてのワーカーが共有し、リロードの後も残るカウンタは、1台のホストの[共有辞書](../../directives/README.md#mruby_shared_dict)に置けます。リクエストの数に応じて制限を変える規則を共有辞書で書いたテストは、まだありません。共有辞書は、複数のホストにまたがる利用上限を管理しません。
 
-必要な機能と状態は、台帳の[AIクローラーやエージェントのリクエストの制御](../../proposals/edge-control.md#ai-crawler-and-bot-control)の行に書いてあります。
+必要な機能と状態は、設計文書にある用途の台帳の、次の行に英語で書いてあります。
+
+- [「AIクローラーやエージェントのリクエストの制御」の行を英語で読む：Dynamic control of AI crawlers and bots](../../proposals/edge-control.md#row-ai-crawler-and-bot-control)
 
 ## キャッシュと観測
 
@@ -72,7 +85,10 @@ User-Agent、IP、本文の特徴は手掛かりであって、本人や意図�
 
 問い合わせのタイムアウトや一致の判断が曖昧な場合は、元の上流へ送ります。MCPツールの副作用をキャッシュせず、似たプロンプトなら同じ回答を使えるとも決めつけません。用途に合った評価が必要です。
 
-必要な機能と状態は、台帳の[log handlerのテレメトリ](../../proposals/edge-control.md#log-handler-telemetry)の行と[セマンティックキャッシュ](../../proposals/edge-control.md#semantic-cache)の行にあります。
+必要な機能と状態は、設計文書にある用途の台帳の、次の2つの行に英語で書いてあります。
+
+- [「log handlerのテレメトリ」の行を英語で読む：Telemetry from the log handler](../../proposals/edge-control.md#row-log-handler-telemetry)
+- [「セマンティックキャッシュ」の行を英語で読む：Semantic cache](../../proposals/edge-control.md#row-semantic-cache)
 
 ## 設計と検証
 

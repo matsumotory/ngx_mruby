@@ -12,23 +12,33 @@ const cells = line => line.split(/(?<!\\)\|/).slice(1, -1).map(cell => cell.trim
 const header = ledger.split('\n').find(line => /^\| Use case \|/.test(line));
 const statusColumn = header ? cells(header).indexOf('Status') : -1;
 if (statusColumn < 0) throw new Error('The use-case ledger has no Status column');
-const states = new Map(ledger.split('\n').filter(line => /^\| \[.*\]\(#/.test(line)).map(line => {
+// A row starts with the <a id="row-..."> that the links of the cases lead
+// to, then the name of the use case linked to its heading.
+const ROW = /^\| <a id="row-[^"]*"><\/a>\[.*\]\(#/;
+const rowNames = new Map();
+const states = new Map(ledger.split('\n').filter(line => ROW.test(line)).map(line => {
   const fields = cells(line);
   const id = fields[0].match(/\]\(#([^)]*)\)/)?.[1];
+  if (!fields[0].startsWith(`<a id="row-${id}"></a>`)) throw new Error(`The ledger row of ${id} has no <a id="row-${id}">`);
+  rowNames.set(id, fields[0].match(/\[([^\]]*)\]/)?.[1]);
   const status = fields[statusColumn]?.match(/`(designing|direction|next|2\.x)`/)?.[1];
   if (!id || !status) throw new Error('Invalid use-case ledger row');
   return [id, status];
 }));
-if (states.size !== ledger.split('\n').filter(line => /^\| \[.*\]\(#/.test(line)).length) {
+if (states.size !== ledger.split('\n').filter(line => ROW.test(line)).length) {
   throw new Error('Duplicate use-case ledger id');
 }
-// The link of each case leads to its row of the use-case ledger, in English.
-// Its text is the name that docs/ja/guides/edge-control.md and
-// docs/guides/edge-control.md give to the same row, so that links to one
-// place read the same (WCAG 2.4.4) and the ten links read differently.
+// The link of each case leads to its row of the use-case ledger, in English:
+// the <a id="row-..."> in the first cell of the row, where the features and
+// the status are. Its text holds the name of that row as the ledger gives
+// it, which the reader finds there; on /ja/ it also holds the Japanese name
+// that docs/ja/guides/edge-control.md gives to the row, and says that the
+// row is in English. The guides link the rows with the same texts, so that
+// links to one place read the same (WCAG 2.4.4) and the ten links read
+// differently. link is that Japanese name.
 const cases = [
   { id: 'mcp-tool-authorization', status: 'designing',
-    link: ['MCPツールの認可とデータのアクセス範囲の検査', 'MCP tool authorization and tenant validation'],
+    link: 'MCPツールの認可とデータのアクセス範囲の検査',
     title: ['MCPツールの呼び出し権限を確認する', 'Check permissions for MCP tool calls'],
     paragraphs: [
       [
@@ -41,7 +51,7 @@ const cases = [
       ],
     ] },
   { id: 'mcp-burst-control', status: 'direction',
-    link: ['MCP呼び出しの集中の制御', 'Loop and burst protection for agents'],
+    link: 'MCP呼び出しの集中の制御',
     title: ['MCP呼び出しの集中を制限する', 'Limit bursts of MCP calls'],
     paragraphs: [
       [
@@ -54,7 +64,7 @@ const cases = [
       ],
     ] },
   { id: 'mcp-tool-profiles', status: 'designing',
-    link: ['AIアプリケーション別のMCPツールの出し分け', 'Client-specific tool profiles'],
+    link: 'AIアプリケーション別のMCPツールの出し分け',
     title: ['AIアプリケーション別にMCPツールを出す', 'Fit the MCP tools to each AI application'],
     paragraphs: [
       [
@@ -67,7 +77,7 @@ const cases = [
       ],
     ] },
   { id: 'mcp-progressive-retrieval', status: 'designing',
-    link: ['段階的な文書の取得', 'Progressive document retrieval'],
+    link: '段階的な文書の取得',
     title: ['文書を必要な範囲から取得する', 'Retrieve the needed part of a document'],
     paragraphs: [
       [
@@ -80,7 +90,7 @@ const cases = [
       ],
     ] },
   { id: 'mcp-next-step-guidance', status: 'direction',
-    link: ['0件やエラーのときの次の手掛かり', 'Next-step guidance on empty results and errors'],
+    link: '0件やエラーのときの次の手掛かり',
     title: ['検索結果がない場合の次の手順を伝える', 'Return next steps when a search finds nothing'],
     paragraphs: [
       [
@@ -93,7 +103,7 @@ const cases = [
       ],
     ] },
   { id: 'mcp-trajectory-logging', status: 'direction',
-    link: ['調査の軌跡の非同期のロギング', 'Asynchronous logging of interaction trajectories'],
+    link: '調査の軌跡の非同期のロギング',
     title: ['MCPツールの呼び出し順序を観測する', 'Observe sequences of MCP tool calls'],
     paragraphs: [
       [
@@ -106,7 +116,7 @@ const cases = [
       ],
     ] },
   { id: 'llm-api-fallback', status: 'next',
-    link: ['モデルAPIの切替', 'Model API fallback'],
+    link: 'モデルAPIの切替',
     title: ['モデルAPIのエラーで転送先を変える', 'Select another model API endpoint after an error'],
     paragraphs: [
       [
@@ -119,7 +129,7 @@ const cases = [
       ],
     ] },
   { id: 'ai-crawler-and-bot-control', status: 'direction',
-    link: ['AIクローラーやエージェントのリクエストの制御', 'Dynamic control of AI crawlers and bots'],
+    link: 'AIクローラーやエージェントのリクエストの制御',
     title: ['AIクローラーとエージェントの頻度を絞る', 'Limit the request rate of AI crawlers and agents'],
     paragraphs: [
       [
@@ -132,7 +142,7 @@ const cases = [
       ],
     ] },
   { id: 'semantic-cache', status: 'direction',
-    link: ['セマンティックキャッシュ', 'Semantic cache'],
+    link: 'セマンティックキャッシュ',
     title: ['外部のセマンティックキャッシュを参照する', 'Consult an external semantic cache'],
     paragraphs: [
       [
@@ -145,11 +155,11 @@ const cases = [
       ],
     ] },
   { id: 'log-handler-telemetry', status: 'direction',
-    link: ['log handlerのテレメトリ', 'Telemetry from the log handler'],
-    title: ['logハンドラで記録した値を外部へ送る', 'Export metadata recorded by the log handler'],
+    link: 'log handlerのテレメトリ',
+    title: ['log handlerで記録した値を外部へ送る', 'Export metadata recorded by the log handler'],
     paragraphs: [
       [
-        "サービスの運用者が、ステータス、応答時間、転送先を外部の集計基盤で確認する構想です。現在のlogハンドラはネットワークの応答を待てないため、上限付きのワーカーキューとタイマーで送信する処理を計画しています。",
+        "サービスの運用者が、ステータス、応答時間、転送先を外部の集計基盤で確認する構想です。現在のlog handlerはネットワークの応答を待てないため、上限付きのワーカーキューとタイマーで送信する処理を計画しています。",
         "収集先の遅延で応答を止めないよう、ノンブロッキングな通信を使います。キューの満杯時や送信失敗時の扱いも定めます。",
       ],
       [
@@ -179,8 +189,8 @@ const label = status => labels[status][ja ? 0 : 1];
   <h2 id="directions-title">{ja ? '今後のユースケースと設計状況' : 'Future use cases and their design status'}</h2>
     {ja ? <>
       <p>上の「リクエストされたモデルで、転送先を変える」の実行例は、手元で動かせます。以下は、MCPの認可、モデルAPIの切替、サイトへのアクセス制御に向けた設計です。次に何を検索し、どこを読み取るかをモデルが選ぶAIアプリケーションを、ここではエージェントと呼びます。</p>
-      <p>これらの用途に必要な機能のうち、共有辞書、最初のバイトまでのタイムアウト、ストリームから使用量を読むフィルタ、JSONボディの値を1つ読むメソッドは、{release}で使えます。それぞれのガイドへは、上の「{release}でいま使えるもの」から進めます。これらの機能で作ったエージェントプロキシのリファレンス実装は、<a href={example} hreflang="en">英語で書いた実行例のREADME</a>のとおりに、Docker Composeを使って手元で動かせます。複数のホストで予算を共有するための、ノンブロッキングのソケットAPIと、その上に作るRedisのクライアントは、まだ設計を評価している段階です。必要な部品と、それを作る順序は、<a href={plan} hreflang="en">英語で書いたv3の計画の6節</a>のステップ7にあります。</p>
-      <p>「設計中」は、最初の実行例と受け入れ条件まで文書にした項目です。「構想」は、方向性だけを文書にした項目です。どちらも、用途全体を動かすテストはまだありません。「開発版でテスト済み」は、用途の実行例をv3開発版のテストが動かしていることを示し、項目に書いた残りは設計中です。各項目に必要な機能と状態は、英語で書いた設計文書の、用途の台帳で確認できます。</p>
+      <p>これらの用途に必要な機能のうち、共有辞書、最初のバイトまでのタイムアウト、ストリームから使用量を読むフィルタ、JSONボディの値を1つ読むメソッドは、{release}で使えます。それぞれのガイドへは、上の「{release}でいま使えるもの」から進めます。これらの機能で作ったエージェントプロキシのリファレンス実装は、Docker Composeを使って手元で動かせます。手順は、実行例の<a href={example} hreflang="en">英語のREADME</a>にあります。複数のホストで予算を共有するための、ノンブロッキングのソケットAPIと、その上に作るRedisのクライアントは、まだ設計を評価している段階です。必要な部品と、それを作る順序は、<a href={plan} hreflang="en">英語で書いたv3の計画</a>の6節、ステップ7にあります。</p>
+      <p>「設計中」は、最初の実行例と受け入れ条件まで文書にした項目です。「構想」は、方向性だけを文書にした項目です。どちらも、用途全体を動かすテストはまだありません。「開発版でテスト済み」は、用途の実行例をv3開発版のテストが動かしていることを示し、項目に書いた残りは設計中です。各項目に必要な機能と状態は、設計文書にある用途の台帳に、英語で書いてあります。</p>
     </> : <>
       <p>The model routing example above runs locally today. The following designs apply nginx and Ruby to MCP authorization, model API fallback and access to websites.</p>
       <p>An agent is an AI application whose model chooses the next search or read.</p>
@@ -192,7 +202,7 @@ const label = status => labels[status][ja ? 0 : 1];
   <div class="direction-list">
     {cases.map(item => <article class="direction-usecase" data-use-case={item.id}>
       <div class="direction-scan"><h3>{item.title[ja ? 0 : 1]}</h3><p class="direction-status"><span class="site-badge">{label(states.get(item.id))}</span></p></div>
-      <div class="direction-body">{item.paragraphs[ja ? 0 : 1].map(text => <p>{text}</p>)}<a href={`${proposal}#${item.id}`} hreflang="en">{ja ? `英語で書いた台帳で「${item.link[0]}」の行を読む` : `${item.link[1]} in the use-case ledger`}</a></div>
+      <div class="direction-body">{item.paragraphs[ja ? 0 : 1].map(text => <p>{text}</p>)}<a href={`${proposal}#row-${item.id}`} hreflang="en">{ja ? `「${item.link}」の行を英語で読む：${rowNames.get(item.id)}` : `${rowNames.get(item.id)} in the use-case ledger`}</a></div>
     </article>)}
   </div>
 </section>
