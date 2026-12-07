@@ -6,7 +6,7 @@
 
 ## リファレンス<wbr>実装の<wbr>プロキシを<wbr>動かす
 
-[`examples/agent-proxy`](../../../examples/agent-proxy/README.md)は、このページで説明するプロキシを1つの設定にまとめたものです。2つのAPIと同じように答える3つのモックのプロバイダの前で動きます。Composeのプラグインを入れたDockerがあれば動き、プロバイダのアカウントは要りません。
+[`examples/agent-proxy`](../../../examples/agent-proxy/README.md)は、このページで説明するプロキシを1つの設定にまとめたものです。Messages APIとResponses APIと同じ形式でレスポンスを返す、3つのモックのプロバイダの前で動きます。Composeのプラグインを入れたDockerがあれば動き、プロバイダのアカウントは要りません。
 
 ```sh
 git clone --branch next https://github.com/matsumotory/ngx_mruby.git
@@ -16,18 +16,15 @@ curl -K team.conf localhost:8080/v1/messages -H 'x-request-id: req-1' -H 'x-mock
 docker compose logs --no-log-prefix nginx | grep '"req-1"'
 ```
 
-最後のコマンドは、プロキシがこのリクエストについて書いたログの行を表示します。行には、キーのクライアント、モデル、プロバイダ、トークン数、100万分の1ドル単位の金額が入っています。
+最後のコマンドは、プロキシがこのリクエストについて書いたログの行を表示します。行には、キーに対応するクライアントの名前、モデル、プロバイダ、トークン数、100万分の1ドル単位の金額が入っています。
 
 ```json
 {"id":"req-1","client":"team","model":"mock-claude-large","provider":"a","status":200,"upstream_status":"200","input_tokens":"31","output_tokens":"2","micro_usd":"123"}
 ```
 
-この例の`nginx.conf`は、リクエストの各段階をRubyに渡します。accessハンドラの`AgentProxy.admit`は、キー、ボディの`model`、キーの予算を確かめて、プロバイダを選びます。ストリームが流れる間は、イベントフィルタが使用量を含むイベントを`AgentProxy.read_usage`に渡します。`access_log`が行を書く前に、ログのハンドラの`AgentProxy.charge`が使用量をキーに計上します。
+この例の`nginx.conf`では、リクエストの各段階でRubyのコードを呼びます。accessハンドラの`AgentProxy.admit`は、キー、ボディの`model`、キーの予算を確かめて、プロバイダを選びます。ストリームが流れる間は、イベントフィルタが、使用量を含む`message_start`、`message_delta`、最後の`response.*`のイベントを`AgentProxy.read_usage`に渡します。`access_log`が行を書く前に、ログのハンドラの`AgentProxy.charge`が使用量をキーに計上します。
 
 ```nginx
-mruby_output_event_filter_code 'AgentProxy.read_usage(Nginx::Request.new)'
-    events=message_start,message_delta,response.completed,response.incomplete,response.failed
-    max_size=4m;
 mruby_log_handler_code 'AgentProxy.charge(Nginx::Request.new)';
 
 proxy_set_header x-api-key $agent_upstream_api_key;
@@ -35,23 +32,27 @@ proxy_set_header Authorization $agent_upstream_authorization;
 proxy_set_header Accept-Encoding "";
 ```
 
-イベントフィルタは圧縮されたストリームをデコードしないので、プロキシはリクエストをプロバイダへ送る前に`Accept-Encoding`を消します。`tables.rb`には、キー、モデル、プロバイダを書きます。モデルごとに、APIのパス、プロバイダ、最初のプロバイダが529を返したときに送る同じAPIのプロバイダ、入力と出力とプロンプトキャッシュのトークンの価格を書きます。
+イベントフィルタは圧縮されたストリームをデコードしないので、プロキシはリクエストをプロバイダへ送る前に`Accept-Encoding`を消します。`tables.rb`には、キー、モデル、プロバイダを書きます。モデルごとに、APIのパス、プロバイダ、最初のプロバイダが529を返したときにリクエストを送り直す同じAPIの別のプロバイダ、入力と出力とプロンプトキャッシュのトークンの価格を書きます。
 
 ```ruby
 MODELS = {
-  'mock-claude-large' => { 'api' => '/v1/messages', 'provider' => 'a', 'fallback' => 'c',
-                           'prices' => { 'input' => 3_000_000, 'output' => 15_000_000, 'cache_write' => 3_750_000,
-                                         'cache_write_long' => 6_000_000, 'cache_read' => 300_000 },
-                           'display_name' => 'Mock Claude Large', 'created_at' => '2026-12-01T00:00:00Z' },
+  'mock-claude-large' => {
+    'api' => '/v1/messages', 'provider' => 'a', 'fallback' => 'c',
+    'prices' => {
+      'input' => 3_000_000, 'output' => 15_000_000, 'cache_write' => 3_750_000,
+      'cache_write_long' => 6_000_000, 'cache_read' => 300_000
+    },
+    'display_name' => 'Mock Claude Large', 'created_at' => '2026-12-01T00:00:00Z'
+  },
   # the other models
 }
 ```
 
-例のREADMEは、すべての手順を実行して出力を示します。キャッシュのトークン、予算を超えたキー、529のフォールバック、プロキシ自身が返すエラーの手順があります。[`agent_reference.rb`](../../../test/t/cases/agent_reference.rb)は、同じファイルを2つのworkerで動かし、2つのプロバイダにはhttpsで接続します。
+例のREADMEには、すべての手順のコマンドと、その出力を載せています。キャッシュのトークン、予算を超えたキー、529のフォールバック、プロキシ自身が返すエラーの手順があります。[`agent_reference.rb`](../../../test/t/cases/agent_reference.rb)は、例と同じ設定ファイルを2つのワーカープロセスで動かし、2つのプロバイダにはhttpsで接続します。
 
 ## 現在<wbr>動く<wbr>レシピ
 
-下のレシピは、リファレンス実装のプロキシより小さい設定で、結合テストの`agent_proxy.rb`がそれぞれを確かめます。キーをserver rewriteハンドラで確かめ、キーごとの同時のストリームを`limit_conn`で制限します。予算とフォールバックはありません。この設定は、同じレシピで両方のAPIを処理します。プロキシの後ろには、2つのAPIのモックがあります。モックは`test/soak/mock_llm.rb`で、テストのクライアントがポート12372と12373で起動します。
+下のレシピは、リファレンス実装のプロキシより小さい設定です。結合テストの`agent_proxy.rb`が、各レシピを確かめます。キーをserver rewriteハンドラで確かめ、キーごとの同時のストリームを`limit_conn`で制限します。予算とフォールバックはありません。この設定は、同じレシピで両方のAPIを処理します。プロキシの後ろには、2つのAPIのモックがあります。モックは`test/soak/mock_llm.rb`で、テストのクライアントがポート12372と12373で起動します。
 
 - server rewriteハンドラの`agent_proxy_auth.rb`は、`Authorization`の`Bearer`か`x-api-key`から、クライアントのキーを探します。既知でないキーには401を返します。nginxは、`error_page 401 @agent_proxy_401`に従って、そのレスポンスにAPIのエラーの形式のJSONのボディを付けます。このリクエストはupstreamに届かずに終わります。
 - クライアントのキーごとに数える`limit_conn`は、同時に1つのリクエストだけを許します。1つ目のレスポンスがストリームで届いている間に同じキーで送った2つ目のリクエストには、JSONのボディと`retry-after`の付いた429が返ります。この429は、どのupstreamも送らないステータス460を経由して返すので、upstream自身の429はそのまま通ります。
@@ -116,26 +117,26 @@ location = /v1/messages {
 
 ### 実装済み：リファレンス実装のプロキシ
 
-[リファレンス実装のプロキシ](#リファレンス実装のプロキシを動かす)は、ここまでの機能を1つの設定にまとめた、Claude CodeとCodexのためのプロキシです。キーごとのトークンと金額の予算をshared dictに置き、ストリームから読んだ使用量を、プロンプトキャッシュのトークンも含めて、ログのハンドラが計上します。プロバイダごとのHostと認証情報を設定し、529のときはMessages APIの別のプロバイダへフォールバックします。キーごとに`GET /v1/models`に答え、WebSocketへのUpgradeのリクエストには400を返します。ストリームでないレスポンスの使用量は計上しません。この例で省いたことは、[README](../../../examples/agent-proxy/README.md#what-the-example-leaves-out)に挙げています。
+[リファレンス実装のプロキシ](#リファレンス実装のプロキシを動かす)は、ここまでの機能を1つの設定にまとめた、Claude CodeとCodexのためのプロキシです。キーごとのトークンと金額の予算をshared dictに置きます。ストリームから読んだ使用量は、プロンプトキャッシュのトークンも含めて、ログのハンドラがキーに計上します。プロバイダごとのHostと認証情報を設定し、529のときはMessages APIの別のプロバイダへフォールバックします。キーごとに`GET /v1/models`に答え、WebSocketへのUpgradeのリクエストには400を返します。ストリームでないレスポンスの使用量は計上しません。この例で省いたことは、[README](../../../examples/agent-proxy/README.md#what-the-example-leaves-out)に挙げています。
 
-2026年12月7日に、Claude Code 2.1.221とCodex CLI 0.174.0を、Anthropic APIとOpenAI APIをプロバイダにしたリファレンス実装のプロキシにつないで動かしました。どちらのクライアントも、下の設定で動きました。この試験で、例の不具合が2つ見つかり、今は直っています。プロンプトキャッシュのトークンを数えていなかったことと、プロバイダが圧縮したストリームのイベントを読めていなかったことです。直した例は、モックだけで動かしています。
+2026年12月7日に、Claude Code 2.1.221とCodex CLI 0.174.0を、Anthropic APIとOpenAI APIをプロバイダにしたリファレンス実装のプロキシにつないで動かしました。どちらのクライアントも、下の設定で動きました。この試験で、リファレンス実装のプロキシの不具合が2つ見つかり、今は直っています。2つの不具合は、プロンプトキャッシュのトークンを数えていなかったことと、プロバイダが圧縮したストリームのイベントを読めていなかったことです。直した後のプロキシは、モックのプロバイダでだけ動かしています。
 
 安定版2.7の文書は現在の挙動を説明します。予定しているv3のAPIを2.7の設定へコピーしないでください。将来のAPIの例は、実装と対応するテストが入るまで、実行可能であることの証拠にはしません。
 
 ## このような<wbr>プロキシに<wbr>関わる<wbr>プロバイダの<wbr>規約
 
-リファレンス実装のプロキシは、運用者の認証情報を付けて、各リクエストをプロバイダへ送ります。チームのメンバーが使い始める前に、運用の形を各プロバイダの規約と照らし合わせてください。次の各項目は、後に挙げる規約と文書を2026年12月7日に読んでまとめたものです。法的な助言ではなく、規約は変わることがあります。
+リファレンス実装のプロキシは、運用者の認証情報を付けて、各リクエストをプロバイダへ送ります。チームのメンバーが使い始める前に、運用の形を各プロバイダの規約と照らし合わせてください。次の各項目は、後に挙げる規約と文書を2026年12月7日に読んでまとめたものです。これらの項目は法的な助言ではありません。また、規約は変わることがあります。
 
-- プロキシが上流へ送る認証情報は、運用者自身の組織のAPIキーです。Claude ConsoleのAPIキーか、OpenAI APIのprojectのキーを使い、サブスクリプションのトークンは使いません。このキーはサーバーの中だけに置き、メンバーには渡しません。
-- 各クライアントには、プロキシのキーを設定します。Claude Codeでは`ANTHROPIC_AUTH_TOKEN`か`ANTHROPIC_API_KEY`に設定します。設定しないと、Claude Codeは保存済みのclaude.aiのサインインのトークンをプロキシへ送ります。リファレンス実装のプロキシは、`tables.rb`に無いトークンに401を返し、そのトークンをログに書きません。これはこの例の選択です。Anthropicのゲートウェイの文書は、開発者自身のサインインを転送するゲートウェイも説明しています。
+- プロキシがプロバイダへ送る認証情報は、運用者自身の組織のAPIキーです。Claude ConsoleのAPIキーか、OpenAI APIのprojectのキーを使い、サブスクリプションのトークンは使いません。このキーはサーバーの中だけに置き、メンバーには渡しません。
+- 各クライアントには、プロキシのキーを設定します。Claude Codeでは`ANTHROPIC_AUTH_TOKEN`か`ANTHROPIC_API_KEY`に設定します。設定しないと、Claude Codeは保存済みのclaude.aiのサインインのトークンをプロキシへ送ります。リファレンス実装のプロキシは、`tables.rb`に無いトークンに401を返し、そのトークンをログに書きません。401を返すのは、この例で選んだ動作です。Anthropicのゲートウェイの文書は、開発者自身のサインインを転送するゲートウェイも説明しています。
 - プロキシは、`User-Agent`も、Claude Codeがシステムプロンプトの先頭に付けるattributionのブロックも書き換えません。
 - このプロキシは、運用者の組織の認められたメンバーのためのものです。組織の外の人に提供するには、Anthropicとの合意とOpenAIの承認が要ります。根拠は、[Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)の「Can customers offer Claude Code in their products?」、Anthropicの[Commercial Terms](https://www.anthropic.com/legal/commercial-terms)のD.4、OpenAIの[Usage Policies](https://openai.com/policies/usage-policies/)の「Providing access to our models」、OpenAIの[Services Agreement](https://openai.com/policies/services-agreement/)の3.1です。
 - OpenAIは、APIキーの共有を規約に反するものとし、組織のメンバーそれぞれにprojectのキーを作るよう求めています。根拠は、OpenAIのヘルプの[Best practices for API key safety](https://help.openai.com/en/articles/5112595)です。`tables.rb`のキーには`credentials`を書けます。プロキシは、そのキーのリクエストを送るときに、プロバイダの認証情報の代わりにこの認証情報を使います。メンバーごとか用途ごとに、この方法でprojectのキーを分けてください。
-- Claude Codeのリクエストは、Claudeのモデルにだけ送ります。Anthropicの[Other LLM gateways](https://code.claude.com/docs/en/llm-gateway)は、ゲートウェイを通してClaude CodeをClaude以外のモデルへ送る使い方をサポートしないと書いています。モデルのフォールバック先は、同じAPIで同じモデルを受け付ける別のプロバイダで、過負荷を表す529のときだけ使います。別の組織のキーに切り替えてレート制限を避ける使い方はしません。
-- Anthropicの[API credits for subscribers](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers)によると、Max、Ultra、Teamのプランに含まれるAPIクレジットは、Claude Codeの対話のセッションには使えません。そのようなキーでClaude Codeのリクエストを送る前に、どの残高から支払われるかを確かめてください。
+- Claude Codeのリクエストは、Claudeのモデルにだけ送ります。Anthropicの[Other LLM gateways](https://code.claude.com/docs/en/llm-gateway)は、ゲートウェイを通してClaude CodeをClaude以外のモデルへ送る使い方をサポートしないと書いています。フォールバック先は、同じAPIで同じモデルを受け付ける別のプロバイダです。プロキシは、過負荷を表す529のときだけフォールバック先を使います。別の組織のキーに切り替えてレート制限を避ける使い方はしないでください。
+- Anthropicの[API credits for subscribers](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers)によると、Max、Ultra、Teamのプランに含まれるAPIクレジットは、Claude Codeの対話のセッションには使えません。プランのAPIクレジットがある組織のキーでClaude Codeのリクエストを送る前に、どの残高から支払われるかを確かめてください。
 - この例は、プロンプトも認証情報もログに書きません。プロンプトを記録するようにログを変えるときは、メンバーに知らせて同意を得てください。その場合も、認証情報はログから除きます。
 - ngx_mrubyはAnthropicともOpenAIとも提携していません。どちらの会社も、このプロキシを推奨も保守もしていません。
-- Legal and complianceによると、ゲートウェイを通したClaude Codeは、HIPAAの構成の対象外です。Services Agreementの16.12によると、OpenAIのサービスは、OpenAIが対応している国と地域でだけ使えます。
+- Legal and complianceによると、ゲートウェイを通したClaude Codeは、HIPAAに対応した構成の対象外です。Services Agreementの16.12によると、OpenAIのサービスは、OpenAIが対応している国と地域でだけ使えます。
 
 <a id="claude-codeをつなぐ"></a>
 
@@ -157,7 +158,7 @@ Claude Codeは、`ANTHROPIC_BASE_URL`のURLへMessages APIのリクエストを�
 
 `model`は、セッションを始めるときのモデルです。書かないと、Claude Codeは既定のClaudeのモデルで始まります。リファレンス実装のプロキシはどのキーにもそのモデルを許していないので、最初のプロンプトが403になります。プロキシのモデルは`/model`でも選べます。`ANTHROPIC_DEFAULT_HAIKU_MODEL`には、Claude Codeが小さいモデルに送るリクエストのために、キーで使えるモデルを書きます。Claude Codeの`/status`で、使っているベースURLを確かめられます。
 
-2026年12月7日の試験では、Claude Code 2.1.221は`Accept-Encoding: gzip, deflate, br, zstd`を送りました。プロキシはこのヘッダを消します。Claude Codeはすべてのリクエストでプロンプトキャッシュを使い、入力のトークンのほとんどがキャッシュへの書き込みと読み出しでした。`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`を設定した`claude -p`では、モデルの検出の環境変数を設定しても、`GET /v1/models`を送りませんでした。2026-12-06に読んだClaude Codeの文書では、プロキシに次のことを求めています。このうち、クエリの`?beta=true`と、`HEAD /api/hello`への404は、12月7日の試験でも確かめました。
+2026年12月7日の試験では、Claude Code 2.1.221は`Accept-Encoding: gzip, deflate, br, zstd`を送りました。プロキシはこのヘッダを消します。Claude Codeはすべてのリクエストでプロンプトキャッシュを使い、入力のトークンのほとんどは、キャッシュへ書き込んだトークンか、キャッシュから読んだトークンでした。`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`を設定した`claude -p`は、`CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY=1`を設定しても、`GET /v1/models`を送りませんでした。2026年12月6日に読んだClaude Codeの文書は、プロキシに次のことを求めています。このうち、プロキシがクエリに`?beta=true`の付いたリクエストを受け付けることと、`HEAD /api/hello`に404を返すことは、12月7日の試験でも確かめました。
 
 - 推論のリクエストは`/v1/messages?beta=true`へ送られます。location `= /v1/messages`はこのパスに一致し、変数を使う`proxy_pass`はクエリもそのまま送ります。
 - `anthropic-version`と`anthropic-beta`は、変えずにプロバイダへ届けます。プロキシが差し替えるのは、認証情報の2つのヘッダだけです。
@@ -230,12 +231,12 @@ source: docs/proposals/v3-plan.md 414-454 565-583
 source: test/conf/conf.d/60-agent-proxy.conf 14-111
 source: examples/agent-proxy/nginx.conf 13-124
 at: 48ec46aaa 2026-12-07
-key: `Authorization`か<wbr>`x-api-key`の<wbr>クライアントの<wbr>キーを<wbr>確かめ、<wbr>既知でない<wbr>キーには<wbr>JSONの<wbr>ボディで<wbr>401を<wbr>返す
-limit: レシピは<wbr>`limit_conn`で<wbr>キーごとの<wbr>同時の<wbr>ストリームを<wbr>制限し、<wbr>2つ目には<wbr>429を<wbr>返す
+key: `Authorization`か<wbr>`x-api-key`の<wbr>クライアントの<wbr>キーを<wbr>確かめ、<wbr>登録されていない<wbr>キーには<wbr>JSONの<wbr>ボディで<wbr>401を<wbr>返す
+limit: レシピの<wbr>`limit_conn`が、<wbr>キーごとに<wbr>2つ目の<wbr>同時の<wbr>ストリームへ<wbr>429を<wbr>返す
 route: accessハンドラが<wbr>ボディの<wbr>`model`で<wbr>プロバイダを<wbr>選んで<wbr>認証情報を<wbr>差し替え、<wbr>許可していない<wbr>モデルには<wbr>403を<wbr>返す
 budget: リファレンス実装の<wbr>プロキシが<wbr>shared dictで<wbr>キーの<wbr>トークンと<wbr>金額の<wbr>予算を<wbr>確かめ、<wbr>使い切っていれば<wbr>429を<wbr>返す
 upstream: `proxy_pass`が<wbr>プロバイダの<wbr>認証情報、<wbr>Host、<wbr>TLSの<wbr>サーバー名を<wbr>付け、<wbr>`Accept-Encoding`を<wbr>外して<wbr>送る
-fallback: プロバイダの<wbr>529は、<wbr>クライアントに<wbr>何も<wbr>届かない<wbr>うちに<wbr>`@fallback`へ<wbr>移り、<wbr>同じ<wbr>APIの<wbr>別の<wbr>プロバイダへ<wbr>送られる
+fallback: プロバイダが<wbr>529を<wbr>返すと、<wbr>クライアントに<wbr>何も<wbr>届かない<wbr>うちに<wbr>`@fallback`へ<wbr>移り、<wbr>リクエストを<wbr>同じ<wbr>APIの<wbr>別の<wbr>プロバイダへ<wbr>送る
 answer: プロバイダの<wbr>ほかの<wbr>レスポンスは、<wbr>ストリームも<wbr>エラーも、<wbr>そのまま<wbr>クライアントに<wbr>届く
 ```
 
@@ -267,10 +268,10 @@ source: docs/proposals/v3-plan.md 431-454
 source: test/conf/conf.d/60-agent-proxy.conf 93-110
 source: examples/agent-proxy/nginx.conf 104-133
 at: 48ec46aaa 2026-12-07
-own-errors: プロキシは<wbr>401と<wbr>429を、<wbr>リファレンス実装の<wbr>プロキシは<wbr>さらに<wbr>400と<wbr>403を、<wbr>APIの<wbr>形式の<wbr>JSONで<wbr>自分で<wbr>返す
+own-errors: プロキシは<wbr>401と<wbr>429を<wbr>APIの<wbr>形式の<wbr>JSONで<wbr>自分で<wbr>返し、<wbr>リファレンス実装の<wbr>プロキシは<wbr>400と<wbr>403も<wbr>同じ<wbr>形式で<wbr>返す
 models: `GET /v1/models`には、<wbr>プロキシが<wbr>キーの<wbr>モデルの<wbr>一覧を<wbr>自分で<wbr>返す
 pass: `POST /v1/messages`と<wbr>`POST /v1/responses`は、<wbr>ストリームも<wbr>含めて<wbr>そのまま<wbr>通る
-upstream-errors: プロバイダの<wbr>エラーは<wbr>ボディとともに<wbr>届き、<wbr>期限までに<wbr>ヘッダが<wbr>届かない<wbr>ときは<wbr>504を<wbr>返す
+upstream-errors: プロバイダの<wbr>エラーは<wbr>ボディとともに<wbr>届き、<wbr>期限までに<wbr>ヘッダが<wbr>届かなければ<wbr>プロキシが<wbr>504を<wbr>返す
 upgrade: リファレンス実装の<wbr>プロキシは、<wbr>Responses APIの<wbr>WebSocketへの<wbr>`Upgrade`の<wbr>リクエストを<wbr>400で<wbr>拒否する
 ```
 

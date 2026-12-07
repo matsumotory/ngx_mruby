@@ -44,14 +44,12 @@ in millionths of a dollar.
 `nginx.conf` of the example gives the parts of the request to Ruby. The
 access handler `AgentProxy.admit` checks the key, the `model` of the body
 and the budgets of the key, and chooses the provider. The event filter
-hands the events with the usage to `AgentProxy.read_usage` while the
-stream passes, and the log handler `AgentProxy.charge` charges the usage
-to the key before `access_log` writes the line:
+hands the events with the usage (`message_start`, `message_delta` and the
+terminal `response.*` events) to `AgentProxy.read_usage` while the stream
+passes, and the log handler `AgentProxy.charge` charges the usage to the
+key before `access_log` writes the line:
 
 ```nginx
-mruby_output_event_filter_code 'AgentProxy.read_usage(Nginx::Request.new)'
-    events=message_start,message_delta,response.completed,response.incomplete,response.failed
-    max_size=4m;
 mruby_log_handler_code 'AgentProxy.charge(Nginx::Request.new)';
 
 proxy_set_header x-api-key $agent_upstream_api_key;
@@ -68,10 +66,14 @@ prompt-cache tokens:
 
 ```ruby
 MODELS = {
-  'mock-claude-large' => { 'api' => '/v1/messages', 'provider' => 'a', 'fallback' => 'c',
-                           'prices' => { 'input' => 3_000_000, 'output' => 15_000_000, 'cache_write' => 3_750_000,
-                                         'cache_write_long' => 6_000_000, 'cache_read' => 300_000 },
-                           'display_name' => 'Mock Claude Large', 'created_at' => '2026-12-01T00:00:00Z' },
+  'mock-claude-large' => {
+    'api' => '/v1/messages', 'provider' => 'a', 'fallback' => 'c',
+    'prices' => {
+      'input' => 3_000_000, 'output' => 15_000_000, 'cache_write' => 3_750_000,
+      'cache_write_long' => 6_000_000, 'cache_read' => 300_000
+    },
+    'display_name' => 'Mock Claude Large', 'created_at' => '2026-12-01T00:00:00Z'
+  },
   # the other models
 }
 ```
