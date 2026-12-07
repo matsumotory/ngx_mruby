@@ -272,7 +272,11 @@ jobs:
     needs: [build, deploy]
     if: ${{ github.repository == 'matsumotory/ngx_mruby' && github.ref == 'refs/heads/next' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # The install of Chromium and WebKit with their system packages
+    # (apt) takes about 90 seconds, and more than 10 minutes when the apt
+    # mirror is slow; 25 minutes leave room for that and still stop a
+    # step that hangs.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
