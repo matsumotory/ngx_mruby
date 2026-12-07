@@ -11,6 +11,7 @@
 // check-home.mjs compares them with it. The release named here is the head
 // of that report, and the build stops when its tag is not in the repository.
 import VersionText from './VersionText.astro';
+import NameUnit from './NameUnit.astro';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { HOME_PERF_REPORT, measuredMonth, readPerfReport } from '../../scripts/lib/perf-report.mjs';
@@ -162,7 +163,7 @@ const change = ja ? '変化' : 'Change';
     <ul class="now-list" role="list">
       {newItems.map((item) => <li>
         <h4>{item.title[ja ? 0 : 1]}</h4>
-        <p>{parts(item.text[ja ? 0 : 1]).map((part, i) => (i % 2 ? <code>{part}</code> : <VersionText text={part} />))}</p>
+        <p>{parts(item.text[ja ? 0 : 1]).map((part, i) => (i % 2 ? <code><NameUnit name={part} /></code> : <VersionText text={part} />))}</p>
         <a href={item.href}>{item.link[ja ? 0 : 1]}</a>
       </li>)}
     </ul>
@@ -179,7 +180,7 @@ const change = ja ? '変化' : 'Change';
     <ul class="now-list now-earlier-list" role="list">
       {earlierItems.map((item) => <li>
         <h4>{item.title[ja ? 0 : 1]}</h4>
-        <p>{parts(item.text[ja ? 0 : 1]).map((part, i) => (i % 2 ? <code>{part}</code> : <VersionText text={part} />))}</p>
+        <p>{parts(item.text[ja ? 0 : 1]).map((part, i) => (i % 2 ? <code><NameUnit name={part} /></code> : <VersionText text={part} />))}</p>
         <a href={item.href}>{item.link[ja ? 0 : 1]}</a>
       </li>)}
     </ul>
@@ -214,8 +215,8 @@ const change = ja ? '変化' : 'Change';
       </tbody>
     </table>
     <p class="now-method">{ja
-      ? <>測り方：<code>sh test/perf/compare.sh</code>で、callgrind上で動かしたnginxに、{number(report.warmup)}件のウォームアップの後、{number(report.n)}件のリクエストを送って命令数を数えました。{units.map((u) => <><code>{u}</code>だけは、リクエストではなくTCPセッションごとに数えています。</>)}arm64のMacのDockerで、Ubuntu 22.04のコンテナを使っています。表の値は、GCを含む命令数の合計です。</>
-      : <>Method: <code>sh test/perf/compare.sh</code> ran nginx under callgrind, sent {number(report.warmup)} requests to warm up, then counted the instructions of {number(report.n)} requests{units.map((u) => <>; <code>{u}</code> counts per TCP session instead</>)}. It ran in an Ubuntu 22.04 container under Docker on an arm64 Mac. The table gives the total per request, GC included.</>}</p>
+      ? <>測り方：<code><NameUnit name="sh test/perf/compare.sh" /></code>で、callgrind上で動かしたnginxに、{number(report.warmup)}件のウォームアップの後、{number(report.n)}件のリクエストを送って命令数を数えました。{units.map((u) => <><code>{u}</code>だけは、リクエストではなくTCPセッションごとに数えています。</>)}arm64のMacのDockerで、Ubuntu 22.04のコンテナを使っています。表の値は、GCを含む命令数の合計です。</>
+      : <>Method: <code><NameUnit name="sh test/perf/compare.sh" /></code> ran nginx under callgrind, sent {number(report.warmup)} requests to warm up, then counted the instructions of {number(report.n)} requests{units.map((u) => <>; <code>{u}</code> counts per TCP session instead</>)}. It ran in an Ubuntu 22.04 container under Docker on an arm64 Mac. The table gives the total per request, GC included.</>}</p>
     <p class="now-method">{ja
       ? <>{report.rows.length}のシナリオすべての値、GCを除いた値、キャッシュミスした定数の参照を除いた値は、<a href={report.source}>この比較を記録したPR(#{report.number})</a>にあります。</>
       : <>The values of all {report.rows.length} scenarios, and the values without GC and without the constant lookups that missed mruby's cache, are in <a href={report.source}>the pull request that recorded this comparison (#{report.number})</a>.</>}</p>

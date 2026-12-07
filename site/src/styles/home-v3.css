@@ -71,6 +71,7 @@ html[lang="ja"] .home-v3 .v3-hero-body > .home-copy { gap: var(--space-3); }
 .home-v3 .sample-file .expressive-code .frame { border: 0; border-radius: 0; }
 .home-v3 .sample-file .expressive-code pre { border-radius: 0; background: var(--color-bg-tertiary); }
 .home-v3 .sample-output, .home-v3 .sample-config { max-width: none; margin-top: var(--space-4); }
+.home-v3 .name-unit { display: inline-block; max-width: 100%; }
 .home-v3 .sample-caption { max-width: min(var(--measure), 32rem); margin-top: var(--space-4); }
 /* The trial is a procedure: startup, request, then interpretation and edit.
    Its code uses the page width; explanatory prose keeps the shared measure. */

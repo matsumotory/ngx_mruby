@@ -20,7 +20,7 @@ const LANGUAGE_NAMES = {
   yaml: 'YAML', yml: 'YAML', text: 'Text', txt: 'Text', plaintext: 'Text', c: 'C', js: 'JavaScript', javascript: 'JavaScript',
 };
 // A unit wider than its whole line must break inside. It breaks first at
-// the token boundaries inside it (after , : { ( [ / ? & ; and before the .
+// the token boundaries inside it (after , : { ( [ / ? & ; =, and before the .
 // that leads a name), then inside a namespace after ::, and only last inside
 // a name after _ or -: each namespace and each name with those characters is
 // an inline-block of its own (class code-name, site.css), which the browser
@@ -64,6 +64,7 @@ function nestedUnit(original, source, start, end, marks) {
   for (let p = start + 1; p < end; p++) {
     const c = source[p - 1], n = source[p];
     const ok = /[,{(\[?&;]/.test(c)
+      || (c === '=' && !/[=!<>~]/.test(source[p - 2] ?? '') && !/[=>~]/.test(n))
       || (c === '/' && /\S/.test(source[p - 2] ?? ' ') && n !== '/')
       || (c === ':' && source[p - 2] !== ':' && n !== ':')
       || (n === '.' && /[\w)\]]/.test(c) && /[A-Za-z_]/.test(source[p + 1] ?? ''));
@@ -191,7 +192,12 @@ export const codePresentation = {
         let offset = start;
         const marks = trace ? [...word.matchAll(/demo-free|mock-model-[ab]|(?:Nginx::)?HTTP_TOO_MANY_REQUESTS|local_api_[ab]|local-upstream-[ab]|\b429\b/g)] : [];
         const unitClass = ['code-unit', ...(trace && word === 'count > limit' ? ['trace-comparison'] : [])];
-        if (word.length > 16) {
+        // Every unit gets the break points inside it (nestedUnit), whatever
+        // its length: at 200% text a short name such as Nginx::DECLINED or
+        // mruby_set_code is wider than a phone's line too, and without them
+        // the browser breaks it at an arbitrary character. The break points
+        // are used only by a unit wider than its line.
+        if (word.length > 1) {
           const ranges = marks.map((m) => ({ s: start + m.index, e: start + m.index + m[0].length, cls: /^(demo-free|mock-model-[ab])$/.test(m[0]) ? 'trace-input' : 'trace-result' }));
           return [{ type: 'element', tagName: 'span', properties: { className: unitClass }, children: nestedUnit(original, source, start, end, ranges) }];
         }
