@@ -14,9 +14,10 @@
 //   the longest line ends less than 2 em from the block's right edge; an h2
 //   takes at most two lines and its longest line ends less than 6 em from
 //   the edge (4.9). A line other than the last that ends 2 em or more from
-//   the edge passes when the next line starts with a Latin name (a letter,
-//   a digit or one of _ $ @ : / . # ~ -, after an opening bracket or a
-//   quote, if any): a name is a word and does not
+//   the edge passes when the next line starts with a Latin name (letters,
+//   digits and _ $ @ : / . # ~ = + * & % ? ! -, after an opening bracket or
+//   a quote, and with the closing punctuation after it) and the gap is
+//   smaller than the width of that name plus 1 em: a name is a word and does not
 //   break inside (JLREQ 3.2.6), so the gap is its width. The blocks that
 //   pass this way are counted and printed. Gaps that kana, kanji, keep-all,
 //   <wbr> or nowrap leave still fail;
@@ -116,9 +117,10 @@ function inspect(cfg) {
         if (!r || r.width === 0) continue;
         const top = Math.round(r.top + r.height / 2);
         const key = [...out.keys()].find((k) => Math.abs(k - top) < r.height / 2) ?? top;
-        const line = out.get(key) ?? { right: -Infinity, text: '' };
+        const line = out.get(key) ?? { right: -Infinity, text: '', chars: [] };
         line.text += n.data[i];
         line.right = Math.max(line.right, r.right);
+        line.chars.push({ c: n.data[i], left: r.left, right: r.right });
         out.set(key, line);
       }
     }
@@ -126,17 +128,36 @@ function inspect(cfg) {
   };
   // The gap at the right edge: the longest line ends less than limit em
   // from the edge, or every line that ends that far, other than the last,
-  // is followed by a line that starts with a Latin name (4.9, "Right edge")
-  // An opening bracket or a quote cannot end a line (JLREQ 3.1.8), so it
-  // moves with the name after it: "(test/conf/..." starts with a name too.
-  const NAME_START = /^[(\[{"'`<]?[A-Za-z0-9_$@:\/.#~-]/;
+  // is followed by a line that starts with a Latin name no narrower than the
+  // gap less 1 em (4.9, "Right edge"): the name did not fit at the end of
+  // the line, so the gap is its width. The name runs from the first
+  // character of the next line up to a space or a Japanese character, with
+  // an opening bracket or a quote before it (they do not end a line, JLREQ
+  // 3.1.8) and the closing brackets and punctuation after it (they do not
+  // start one, 3.1.7). Gaps that kana, kanji, keep-all, <wbr>, nowrap or a
+  // line break leave fail.
+  const OPENER = /^[(\[{"'`<「『（［｛〔【〈《]$/;
+  const NAME = /^[A-Za-z0-9_$@:\/.#~=+*&%?!-]$/;
+  const CLOSER = /^[)\]}"'>,.;:、。，．）」』】〕〉》］｝・：；！？]$/;
   const LINE_START = /^[、。，．）」』】〕〉》］｝・：；！？]/;
+  const nameWidth = (line) => {
+    const cs = line.chars;
+    let i = 0;
+    while (i < cs.length && /\s/.test(cs[i].c)) i++;
+    const from = i;
+    if (i < cs.length && OPENER.test(cs[i].c)) i++;
+    const nameFrom = i;
+    while (i < cs.length && NAME.test(cs[i].c)) i++;
+    if (i === nameFrom) return 0;
+    while (i < cs.length && CLOSER.test(cs[i].c)) i++;
+    return cs[i - 1].right - cs[from].left;
+  };
   const edge = (el, ls, right, limit, fsz) => {
     for (const l of ls.slice(1)) if (LINE_START.test(l.text.trimStart())) counts.lineStarts++;
     const gap = right - Math.max(...ls.map((l) => l.right));
     if (gap < limit * fsz) return null;
     const wide = ls.slice(0, -1).map((l, i) => [right - l.right, ls[i + 1]]).filter(([g]) => g >= limit * fsz);
-    if (wide.length && wide.every(([, next]) => NAME_START.test(next.text.trimStart()))) {
+    if (wide.length && wide.every(([g, next]) => g < nameWidth(next) + fsz)) {
       counts.nameGaps++;
       return null;
     }
