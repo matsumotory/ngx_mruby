@@ -451,7 +451,7 @@ is 0 and the route confirmation does not run (WCAG 2.3.3).
 **Value marks.** Two marks, each with one meaning on every page:
 
 - The *input mark* is weight 600 in the text color with a 1 px dashed
-  outline in `text-muted` at offset 0; outside code the box keeps 0.25em of
+  outline in `text-muted` at offset 0; outside code the box keeps 4 px (`space-1`) of
   room from the text beside it. It marks the value that the reader follows
   (the API key `demo-free`, the model `mock-model-a`) wherever it appears: in
   the request, in the Ruby, in a heading over the results.
