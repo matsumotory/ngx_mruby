@@ -131,7 +131,7 @@ stream of 50 deltas of each API arrives byte for byte.
 
 ## Implementation status and the v3 target
 
-The diagrams of the completed v3 design are further down this page, in
+The diagrams of the completed v3 design are further down this page, in the sections
 [The request in v3.0](#the-request-in-v30),
 [The streamed response in v3.0](#the-streamed-response-in-v30) and
 [The endpoints in v3.0](#the-endpoints-in-v30).

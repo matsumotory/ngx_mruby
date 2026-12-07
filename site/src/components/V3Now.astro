@@ -120,7 +120,7 @@ const earlierItems = [
   {
     title: ['同名のヘッダを二重に送らず、効果の無い呼び出しで例外を発生させる', 'Headers are not sent twice, and calls without effect raise'],
     text: [
-      '3.0は、同じ名前のヘッダを上流へ二重に送りません。log handlerと出力フィルタでリクエストを変えても、その変更は効きません。3.0では、そこでリクエストを変えるメソッドを呼ぶと、`RuntimeError`が発生します。',
+      '3.0は、同じ名前のヘッダを上流へ二重に送りません。log handlerと出力フィルタでリクエストを変えても、その変更は効きません。そのため3.0では、そこでリクエストを変えるメソッドを呼ぶと、`RuntimeError`が発生します。',
       'Prevent duplicate upstream headers and raise on method calls that have no effect.',
     ],
     href: prefix + '/guides/upstream-headers/',
