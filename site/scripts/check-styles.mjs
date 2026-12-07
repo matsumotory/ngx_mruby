@@ -239,11 +239,12 @@ function inspect(cfg) {
       // 48 px at a root of 16 px.
       const copyRoom = el.matches('.expressive-code .ec-line > .code') && /right$/.test(p) && Math.abs(n - (16 + 2 * rootPx)) < 0.01;
       // The hanging indent of a wrapped line (ec.config.mjs, site.css): the
-      // code padding (--space-4) plus --ecIndent, which Expressive Code
-      // writes on the line in characters of the code face, at most half of
-      // the code area (50cqi). A count of characters, not a spacing step.
+      // code padding (--space-4) plus a whole number of characters of the
+      // code face, the negative text-indent of the line, at most the indent
+      // that ec.config.mjs gives the line in data-ec-indent. A count of
+      // characters, not a spacing step.
       const wrapIndent = p === 'padding-left' && el.matches('.expressive-code pre.wrap .ec-line > .code') && (() => {
-        const k = el.parentElement.style.getPropertyValue('--ecIndent');
+        const k = Number(el.parentElement.dataset.ecIndent ?? 0);
         if (!k) return false;
         const pre = el.closest('pre');
         // The width of a character of every block, measured once with all
@@ -262,9 +263,9 @@ function inspect(cfg) {
           for (const [, probe] of probes) probe.remove();
         }
         const ch = window.__codeCh.get(pre);
-        const ps = getComputedStyle(pre);
-        const half = (pre.clientWidth - parseFloat(ps.paddingLeft) - parseFloat(ps.paddingRight)) / 2;
-        return Math.abs(n - 16 - Math.min(parseFloat(k) * ch, half)) < 0.5;
+        const hang = -parseFloat(getComputedStyle(el).textIndent);
+        const chars = hang / ch;
+        return Math.abs(n - 16 - hang) < 0.5 && Math.abs(chars - Math.round(chars)) < 0.05 && chars <= k + 0.05;
       })();
       const ok = copyRoom || wrapIndent || cfg.spaces.some((s) => Math.abs(s - n) < 0.01 || Math.abs(s * rem - n) < 0.01) || (/(left|right)$/.test(p) && Math.abs(n - cfg.gutterNarrow) < 0.01 && cfg.width <= 640);
       if (!ok) fail(el, `${p} ${v} is not a value of 4.5`);

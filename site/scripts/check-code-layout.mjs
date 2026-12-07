@@ -9,7 +9,9 @@
 // line are counted apart and printed, not failed: a line whose first visual
 // line holds only its indentation, a line whose indent reached its cap
 // (half of the code area), and a break inside a JSON token that site.css
-// sets as an inline-block. A code block of an English page has the height
+// sets as an inline-block; it prints the narrowest room that a continued
+// line leaves for its text. A visual line of spaces only in the middle of a
+// wrapped line fails. A code block of an English page has the height
 // of the same block on its Japanese page, in both patterns.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -26,7 +28,7 @@ const representatives = ['/', '/ja/', '/start/', '/ja/start/', '/guides/agent-pr
 const {pages,stressPages} = codePageScope(allPages, representatives, scopedPages(dist), process.env.SITE_CI_VERSION);
 const failures = [];
 let count = 0;
-const apart = { blankFirst: 0, capped: 0, jsonToken: 0 };
+const apart = { blankFirst: 0, capped: 0, jsonToken: 0, room: Infinity };
 // The height of each code block of each page, by engine, to compare the
 // same block on an English page and on its Japanese page.
 const heights = { chromium: new Map(), webkit: new Map() };
@@ -59,7 +61,7 @@ async function inspect(page, label) {
     }
     if (document.documentElement.scrollWidth > innerWidth + 1) errors.push('page overflow');
     // Continued lines of wrapped code
-    const apart = { blankFirst: 0, capped: 0, jsonToken: 0 };
+    const apart = { blankFirst: 0, capped: 0, jsonToken: 0, room: Infinity };
     // The width of one character of the code face, once per block: all
     // probes are added before any position is read and removed after, so
     // that the page is laid out once, not once per line.
@@ -86,6 +88,20 @@ async function inspect(page, label) {
         else visual.push({ top: r.top, left: r.left });
       }
       if (visual.length < 2) continue;
+      // The visual lines that hold text: the runs of characters that are
+      // not spaces, measured as ranges. A visual line after the first that
+      // holds spaces only reads as an empty line in the middle of the code.
+      const texts = new Set();
+      const tw = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+      for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+        for (const m of n.data.matchAll(/[^ \t]+/g)) {
+          const run = document.createRange();
+          run.setStart(n, m.index);
+          run.setEnd(n, m.index + m[0].length);
+          for (const r of run.getClientRects()) if (r.width > 0) texts.add(visual.findIndex(v => Math.abs(v.top - r.top) < lh / 2));
+        }
+      }
+      for (const [i] of visual.entries()) if (i > 0 && !texts.has(i) && texts.has(0)) errors.push(`a visual line of spaces only in the middle of a wrapped line: ${JSON.stringify(code.textContent.trim().slice(0, 60))}`);
       // The first character that is not a space, and where it is drawn.
       const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
       let first = null;
@@ -103,13 +119,19 @@ async function inspect(page, label) {
       if (line > 0) { apart.blankFirst++; continue; }
       const pre = code.closest('pre');
       const ch = chOf.get(pre);
-      const ps = getComputedStyle(pre);
-      const half = (pre.clientWidth - parseFloat(ps.paddingLeft) - parseFloat(ps.paddingRight)) / 2;
       const pad = parseFloat(style.paddingLeft);
-      const start = code.getBoundingClientRect().left + parseFloat(style.borderLeftWidth) + pad;
-      // The hanging indent is the negative text-indent (site.css); at its
-      // cap it is half of the code area.
-      const capped = -parseFloat(style.textIndent) >= half - 0.5;
+      const box = code.getBoundingClientRect();
+      const start = box.left + parseFloat(style.borderLeftWidth) + pad;
+      // The hanging indent is the negative text-indent (site.css); it is
+      // capped when it is less than the indent that ec.config.mjs gives the
+      // line in data-ec-indent.
+      const indent = Number(code.parentElement.dataset.ecIndent ?? 0);
+      const capped = -parseFloat(style.textIndent) < indent * ch - 0.5;
+      // The room that a continued line leaves for its text, in characters
+      if (pre.dataset.language !== 'json') {
+        const right = box.right - parseFloat(style.paddingRight);
+        for (const [i, v] of visual.entries()) if (i > 0 && texts.has(i)) apart.room = Math.min(apart.room, (right - v.left) / ch);
+      }
       const atoms = [...code.querySelectorAll(':scope > span')].filter(el => getComputedStyle(el).display === 'inline-block' && el.getClientRects().length && el.getBoundingClientRect().height > lh * 1.5);
       for (const v of visual.slice(1)) {
         if (v.left >= own.left + ch / 2 - 0.5) continue;
@@ -120,7 +142,7 @@ async function inspect(page, label) {
     }
     return { errors, apart };
   });
-  for (const key of Object.keys(apart)) apart[key] += result.apart[key];
+  for (const key of Object.keys(apart)) apart[key] = key === 'room' ? Math.min(apart[key], result.apart[key] ?? Infinity) : apart[key] + result.apart[key];
   failures.push(...result.errors.map(e => `${label}: ${e}`)); count++;
 }
 try {
@@ -189,7 +211,7 @@ try {
   }
 } finally { await server.close(); }
 console.log(`check-code-layout: ${compared} code blocks of English pages compared with the same block on the Japanese page (${otherWidths} left out, as wide as the other page's block is not)`);
-console.log(`check-code-layout: wrapped lines counted apart: ${apart.blankFirst} whose first visual line is only indentation, ${apart.capped} continued lines at the cap of the indent, ${apart.jsonToken} continued lines inside a JSON token`);
+console.log(`check-code-layout: wrapped lines counted apart: ${apart.blankFirst} whose first visual line is only indentation, ${apart.capped} continued lines at the cap of the indent, ${apart.jsonToken} continued lines inside a JSON token; the narrowest room for the text of a continued line is ${apart.room.toFixed(1)} characters (JSON blocks left out)`);
 const byCondition = {};
 for (const f of failures) {
   const key = f.slice(0, f.indexOf(': ')).replace(/ \/\S*/, '');
