@@ -1,8 +1,10 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-07 (16:30 JST)
+## State as of 2026-12-07 (18:50 JST)
 
-- Heads: `master` is `22ae1ec47`, the merge of
+- Heads: `master` is `f58d07541`, the merge of
+  [#941](https://github.com/matsumotory/ngx_mruby/pull/941) (2026-12-07 18:33 JST),
+  below; before it, `22ae1ec47`, the merge of
   [#937](https://github.com/matsumotory/ngx_mruby/pull/937) (2026-12-07 02:22 JST),
   below; before it, `c9c5c655d`, the merge of
   [#927](https://github.com/matsumotory/ngx_mruby/pull/927) (2026-12-06 07:29 JST),
@@ -93,8 +95,10 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `bd922b723`, the merge of
-  [#939](https://github.com/matsumotory/ngx_mruby/pull/939) (2026-12-07 16:12 JST),
+  all below. `next` is `b5166df5f`, the merge of
+  [#940](https://github.com/matsumotory/ngx_mruby/pull/940) (2026-12-07 16:45 JST),
+  below; before it, `bd922b723`, the merge of
+  [#939](https://github.com/matsumotory/ngx_mruby/pull/939) (16:12 JST),
   below; before it, `b3794ed11`, the merge of
   [#938](https://github.com/matsumotory/ngx_mruby/pull/938) (2026-12-07 02:35 JST),
   which brought `master` at `22ae1ec47` (#937) into `next`, below; before
@@ -240,8 +244,8 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
-  request is the one that writes this state (`next`): it sorts "Queue"
-  after a check of each row against the merged pull requests and the code.
+  request is [#942](https://github.com/matsumotory/ngx_mruby/pull/942) (`next`),
+  which merges `master` at `f58d07541` (#941) into `next`, below.
   `v2.x` mirrors `master`.
   The latest pre-release is 3.0.0-beta.1: the tag `v3.0.0-beta.1` is on
   `30a43c357`, the merge of #935, and
@@ -1337,6 +1341,38 @@
   GHSA-qq6c-wv62-6wjh from the entry of the early-response fix in
   `docs/releases/v2.7.17.md` and `.ja.md`, and shortens its Japanese
   heading. It was merged on 2026-12-01 at 14:58 JST as `629a2b57b`.
+- [#942](https://github.com/matsumotory/ngx_mruby/pull/942) (`next`, open,
+  label `full-matrix`, writes this entry): merges `master` at `f58d07541`
+  (#941) into `next`. Five files conflicted. `.github/workflows/test.yml`
+  keeps the matrix of `next` (two nginx lines, the `NDK_LINKED` cell, soak)
+  with the versions moved to 1.31.10 and 1.30.8;
+  `src/http/ngx_http_mruby_module.h` keeps `MODULE_VERSION` `3.0.0`;
+  `docs/test/README.md` and `docs/releases/README.md` keep the text of
+  `next` with the new versions; `docs/install/README.md` keeps the text of
+  `next`. A commit of its own moves the documents that only `next` has
+  (`AGENTS.md`, the testing guide, the build reference, the migration
+  guide, the 3.0.0 release notes and their Japanese pages) from 1.31.8
+  and 1.30.6 to 1.31.10 and 1.30.8, and the install walkthrough of `next`
+  to `release-1.31.10` with a new validation record. Records of earlier
+  runs keep their versions. `docs/releases/v3.0.0.md` gets no entry for
+  the new nginx: the 2.7.20 notes record it, and "File names" in
+  `docs/releases/README.md` copies it into `v3.0.0.md` only if 3.0.0 is
+  tagged before 2.7.20.
+- [#941](https://github.com/matsumotory/ngx_mruby/pull/941) (`master`): moves
+  `nginx_version` from nginx 1.31.8 to 1.31.10 and the build matrix of
+  `.github/workflows/test.yml` from 1.31.8 and 1.30.6 to 1.31.10 and
+  1.30.8, for the vulnerabilities that nginx 1.31.9 and 1.31.10 (and
+  1.30.7 and 1.30.8) fix, and opens `docs/releases/v2.7.20.md` and
+  `.ja.md` with `MODULE_VERSION` 2.7.20. Its behavior change: nginx 1.31.9
+  rejects a header line without a colon (also in a trailer under
+  `proxy_pass_trailers on`) and a chunked request body with too much
+  framing, which nginx 1.30.8 does not. It was merged on 2026-12-07 at
+  18:33 JST as `f58d07541`.
+- [#940](https://github.com/matsumotory/ngx_mruby/pull/940) (`next`): sorts
+  "Queue" after a check of each row against the merged pull requests and
+  the code, and records the four decisions of 2026-12-07 on what
+  `v3.0.0-rc.1` waits for under "Decisions". It was merged on 2026-12-07
+  at 16:45 JST as `b5166df5f`.
 - [#939](https://github.com/matsumotory/ngx_mruby/pull/939) (`next`): the six readability problems of the site at
   402 px that the review of the screens of #934 found (inline names,
   wrapped code, the home table, the line height of code, the order of the
@@ -2474,6 +2510,72 @@ constraints, with dates. Proposals are identified separately from adopted
 decisions. Conversation quotations and attribution are not a substitute for
 checking whether a decision fits the evidence and requirements.
 
+- **2026-12-07, the OpenSSL 4 cell, the images of 3.0.0, the run of
+  real clients, the release of 2.7.20, and the Japanese word for the
+  shared dictionary.** Five decisions of the owner, adopted.
+  1. The cell for OpenSSL 4 that the OpenSSL row of "Queue" adds before
+     `v3.0.0-rc.1` builds the newest release of OpenSSL 4.x, 4.1.1 now,
+     not 4.0. Scope: the `build` matrix of `.github/workflows/test.yml` on
+     `next`. Rationale: a user who builds with OpenSSL 4 takes its newest
+     release, and the support of 4.0 ends on 2027-05-14 (3.4 of the
+     plan), before the end of the 3.x line. It replaces "CI also tests
+     4.0" of decision 3 of the entry below and the planned cell for 4.0
+     in `docs/proposals/v3-plan.md`. Written into the plan by #942: the
+     introduction, the Pillar A row of OpenSSL, the matrix row of Pillar
+     E, step 3 of section 6 and item 3 of section 7; in this file, the
+     OpenSSL row and the row of the test harness under "Queue".
+  2. v3.0.0 publishes no `-otel` images: the images of 3.0.0 stay as
+     `images.yml` builds them, with ngx_mruby and NDK on the official
+     nginx image and without `ngx_otel_module`. Scope: v3.0.0. Rationale:
+     `ngx_otel_module` is not part of ngx_mruby; nginx.org packages it as
+     `nginx-module-otel`, and the observability guide builds it against
+     the nginx that loads it ("Trace requests with OpenTelemetry" in
+     `docs/guides/agent-proxy.md`), while each image variant adds builds
+     and checks to every release. It replaces nothing adopted. To be
+     written into the image rows of Pillar D of the plan and into the
+     observability guide that `v3.0.0-rc.1` waits for.
+  3. The condition of `v3.0.0-rc.1` on real clients (item 4 of the entry
+     below, item 17 of section 7 of the plan) is met by running Claude
+     Code and Codex through the reference proxy against the real provider
+     APIs within the credits that the accounts include, not with a paid
+     setup. Rationale: the run checks that the two clients work through
+     the proxy, which the included credits cover. It replaces the part of
+     item 4 that asked for an estimate of the cost of a billed run. Run
+     on 2026-12-07 with Claude Code 2.1.221 and Codex 0.174.0 through
+     `examples/agent-proxy` to the real Anthropic and OpenAI APIs. Both
+     clients worked through the proxy. The run showed that the example
+     does not count the cache tokens of the usage, and does not read the
+     events of a compressed stream, which a client gets when it sends
+     `Accept-Encoding` and the provider compresses; it also showed
+     corrections to the steps of "Real providers" and to the client
+     settings of the guide. A PR to `next` makes these corrections and
+     records the run; it is in the queue after the check PR of 2.7.20.
+     The owner also allows a second run with the corrected proxy.
+     To be written into section 8 and item 17 of the plan and step 8 of
+     the site proposal by that pull request.
+  4. v2.7.20, the release that moves the default nginx to 1.31.10
+     (#941), is published once the check pull request of "Before the
+     tag" for 2.7.20 is merged. If that check finds a problem, the
+     release is not published and the owner is asked again. Scope:
+     v2.7.20 only. Rationale: "Branches and pull requests" in `AGENTS.md`
+     publishes a release after the owner's go-ahead for that release and
+     after its check; the go-ahead is given ahead of the check and holds
+     only for the tree that the check passes. It replaces nothing. It
+     stays in this record; the release is recorded under "State" when it
+     is published.
+  5. The Japanese texts (the site under `/ja/`, `docs/ja/` and the
+     Japanese release notes) write the shared dictionary as "shared
+     dict", in English, not as 「共有辞書」. The first mention on a page
+     explains it as a key-value store in nginx's shared memory that every
+     worker reads and writes. The English texts keep "shared dictionary".
+     Scope: the Japanese texts on `next`. Rationale: Japanese nginx
+     engineers call OpenResty's `lua_shared_dict` "shared dict", and
+     OpenResty's Japanese article says 「共有メモリ」; 「共有辞書」 appears
+     in neither, so it is a coined translation; "shared dict" also
+     matches the identifiers `mruby_shared_dict` and `Nginx::SharedDict`.
+     It replaces the word 「共有辞書」 of the Japanese pages. To be written
+     into `docs/ja/glossary.md` and the 11 Japanese files on `next` that
+     use the old word, by the pull request in "Queue".
 - **2026-12-07, what `v3.0.0-rc.1` waits for, the target of the event
   filter, the OpenSSL floor, and the run of real clients against the
   reference proxy.** Four decisions for `next`, adopted as recommended.
@@ -3014,23 +3116,25 @@ Taken up and still open: none.
 
 | Follow-up | Target branch | Waits for |
 |---|---|---|
-| Merge `master` into `next` after each merge into `master`. Model: #573. | `next` | The last merge brought `master` at `22ae1ec47` (#937) into `next` in [#938](https://github.com/matsumotory/ngx_mruby/pull/938), merged on 2026-12-07 at 02:35 JST as `b3794ed11`; `git log origin/next..origin/master` is empty. The next merge waits for a merge into `master`, the first being the patch versions of nginx (the row below) |
+| Merge `master` into `next` after each merge into `master`. Model: #573. | `next` | The merge of `master` at `f58d07541` (#941, nginx 1.31.10 and 1.30.8) into `next` is open in [#942](https://github.com/matsumotory/ngx_mruby/pull/942); before it, [#938](https://github.com/matsumotory/ngx_mruby/pull/938) brought `22ae1ec47` (#937), merged on 2026-12-07 at 02:35 JST as `b3794ed11`. After #942, the next merge waits for a merge into `master`, the first being the check pull request of 2.7.20 (the row below) |
+| The check pull request of "Before the tag" (`docs/releases/README.md`) for 2.7.20 on `master`: the 2.7.20 notes against every pull request merged since `v2.7.19` (#924, #927, #937, #941), the run of every cell (label `full-matrix`) and the comparison with `v2.7.19`, then the release `v2.7.20` | `master` | Ready to start. The owner gave the go-ahead on 2026-12-07 to publish v2.7.20 once this check is merged; if the check finds a problem, the release is not published and the owner is asked again ("Decisions") |
+| The pull request that records the run of Claude Code and Codex through `examples/agent-proxy` against the real provider APIs (2026-12-07) and makes the corrections that it showed: the count of the cache tokens of the usage, the read of the events of a compressed stream, the steps of "Real providers" and the client settings of the guide ("Decisions", 2026-12-07) | `next` | After the check pull request of 2.7.20 (the row above): the sessions carry one implementation pull request at a time, and the release of 2.7.20 comes first because, until it is out, the default build of a released 2.x tag uses nginx 1.31.8, without the security fixes of nginx 1.31.9 and 1.31.10. A condition of `v3.0.0-rc.1`. The owner also allows a second run of the clients with the corrected proxy |
+| The Japanese word for the shared dictionary (the decision of 2026-12-07 under "Decisions"): "shared dict" in English with an explanation at its first mention, in `docs/ja/glossary.md` and in the 11 Japanese files on `next` that write 「共有辞書」 (`docs/ja/README.md`, `docs/ja/concepts/lifetimes.md`, `docs/ja/guides/agent-proxy.md`, `docs/ja/guides/edge-control.md`, `docs/ja/guides/event-filter.md`, `docs/ja/guides/rate-limit.md`, `docs/ja/test/README.md`, `docs/releases/v3.0.0.ja.md`, and `PlannedUseCases.astro`, `SharedDictHome.astro` and `V3Now.astro` under `site/src/components/`) | `next` | A small pull request after the check pull request of 2.7.20 |
 | The patch of the vendored ngx_devel_kit for nginx's complex value end code (`src/ndk_rewrite.c`, `src/ndk_rewrite.h`, guarded by `NDK_HAVE_HTTP_SCRIPT_COMPLEX_VALUE_END_CODE`; #921, #923) is replaced by upstream's fix: when vision5/ngx_devel_kit ships it, `./update-devkit-subtree` on `master` and on `next` takes the upstream tree, the patch and its exception under "Do not" in `AGENTS.md` are removed, and the release notes say so | `master` and `next` | A commit or release of vision5/ngx_devel_kit that appends the end code in `ndk_http_rewrite_value` |
 | An end-to-end benchmark scenario: throughput and p50 and p99 latency with `oha` or `h2load`, planned in AGENTS.md "Design principles" and in section 8 of the plan, which also records the reference proxy end to end | `next` | Ready to start; where the results are recorded is decided when it is added (AGENTS.md) |
 | Site ([the site proposal](proposals/site.md)): steps 1 to 7 of its section 6 are merged, and the site is built with Astro alone, without Starlight, since [#713](https://github.com/matsumotory/ngx_mruby/pull/713). Left: emptying `NOTES_ONLY` of `site/scripts/check-japanese-lines.mjs`, which lists five pages (`/ja/releases/v2.7.1/` to `/ja/releases/v2.7.4/` and `/ja/releases/v3.0.0/`); the banner of 3.4 of the proposal that says that 3.x is in development (`site/src/components/Banner.astro` makes only the banner of 2.x, the banner `unreleased` and the one that a page sets in its front matter, and the 3.x pages of https://ngx.mruby.org/docs/ show none); and the observability and certificate-lookup guides of 3.2 (the row of `ngx_otel_module` below) | `next` for `site/`; `master` for 2.x sources | Ready to start: `NOTES_ONLY` and the banner. All three are conditions of `v3.0.0-rc.1` (the decision of 2026-12-07 under "Decisions") |
 | nginx-tests with the modules that its skipped files need: a build with the options of `test.sh` and `--with-stream_ssl_module`, `--with-mail` and the other modules that "Results of nginx-tests" in `docs/test/README.md` lists (in the CI run of #602, 189 of the 209 skipped files needed a module that `test.sh` did not build; since [#871](https://github.com/matsumotory/ngx_mruby/pull/871), `test.sh` builds `http_v2` and `http_v3`, which 82 of them needed), with and without ngx_mruby, in `test/nginx-tests/run.sh` (run locally by the authors of code changes, and nightly by the `nginx-tests` workflow) | `next` | Ready to start: #602 is merged |
 | nginx-tests with ngx_mruby code configured: runs that add handlers or filters with code for every request through `TEST_NGINX_GLOBALS_HTTP` (the Pillar E row of the plan), compared with the run without code. The pull request decides which code; since [#720](https://github.com/matsumotory/ngx_mruby/pull/720), a rewrite handler that ends without `Nginx.return` goes on to the next phase on `next` | `next` | Ready to start: #602 is merged |
-| Test harness rewrite (step 2 of section 6 of the plan; Pillar E): done by [#635](https://github.com/matsumotory/ngx_mruby/pull/635) (stopping only its own nginx), [#641](https://github.com/matsumotory/ngx_mruby/pull/641) (`TEST_SH_PORT_OFFSET`), [#706](https://github.com/matsumotory/ngx_mruby/pull/706) (several workers and reloads), [#870](https://github.com/matsumotory/ngx_mruby/pull/870) (requests from CRuby) and [#871](https://github.com/matsumotory/ngx_mruby/pull/871) (HTTP/2 and HTTP/3 clients); `docs/test/README.md` describes each. Left: Encrypted Client Hello, the other half of the plan's item on HTTP/3 and ECH | `next` | An OpenSSL with ECH (4.0) in the builds (the row of OpenSSL 3.5 and 4.0 below) |
+| Test harness rewrite (step 2 of section 6 of the plan; Pillar E): done by [#635](https://github.com/matsumotory/ngx_mruby/pull/635) (stopping only its own nginx), [#641](https://github.com/matsumotory/ngx_mruby/pull/641) (`TEST_SH_PORT_OFFSET`), [#706](https://github.com/matsumotory/ngx_mruby/pull/706) (several workers and reloads), [#870](https://github.com/matsumotory/ngx_mruby/pull/870) (requests from CRuby) and [#871](https://github.com/matsumotory/ngx_mruby/pull/871) (HTTP/2 and HTTP/3 clients); `docs/test/README.md` describes each. Left: Encrypted Client Hello, the other half of the plan's item on HTTP/3 and ECH | `next` | An OpenSSL with ECH (4.0 or later; the cell of the OpenSSL row below builds 4.1.1) in the builds |
 | 2.x with nginx 1.24 and the stream module: the build stops while it compiles `src/stream/ngx_stream_mruby_core.c`, because nginx 1.24 has no `ngx_stream_listen_opt_t`; the build without the stream module completes (#789 measured both on `master` at `10c4cd927`). Linux distributions such as Ubuntu 24.04 ship nginx 1.24. [#824](https://github.com/matsumotory/ngx_mruby/pull/824) wrote in `docs/install/README.md` and `README.md` of `master` that the stream module of 2.x needs nginx 1.25.5 or later since v2.7.0, and how to build 2.x with nginx 1.24 without `--with-stream`. No code for nginx 1.24 is added. This is how the sessions proceed, not a decision of the owner: nginx 1.24 is neither the stable nor the mainline line, and no cell of CI builds it, so code added for it could not be kept checked | `master` | Documented by #824; no code for nginx 1.24 and the stream module is planned |
-| OpenSSL 3.5 and 4.0 (item 3 of section 7 of the plan): the cells of the `build` matrix of `.github/workflows/test.yml` build OpenSSL 3.5.9 in place of `1.1.1w` since [#771](https://github.com/matsumotory/ngx_mruby/pull/771), whose `Digest` and `SecureRandom` need OpenSSL 3.0 or later, and `configure` reads the version of an OpenSSL 3 source tree. Left: a cell for OpenSSL 4.0; the docs, which require 3.0 or later (`docs/install/README.md`), name 3.5 as the version that CI tests and that is recommended (the decision of 2026-12-07 under "Decisions": the build keeps requiring 3.0 or later); and a check for ENGINE and the removed APIs in ngx_mruby and the gems | `next` | Ready to start |
+| OpenSSL 3.5 and 4 (item 3 of section 7 of the plan): the cells of the `build` matrix of `.github/workflows/test.yml` build OpenSSL 3.5.9 in place of `1.1.1w` since [#771](https://github.com/matsumotory/ngx_mruby/pull/771), whose `Digest` and `SecureRandom` need OpenSSL 3.0 or later, and `configure` reads the version of an OpenSSL 3 source tree. Left: a cell for OpenSSL 4, which builds the newest release of 4.x, 4.1.1 now (the decision of 2026-12-07 under "Decisions"); the docs, which require 3.0 or later (`docs/install/README.md`), name 3.5 as the version that CI tests and that is recommended (the decision of 2026-12-07 under "Decisions": the build keeps requiring 3.0 or later); and a check for ENGINE and the removed APIs in ngx_mruby and the gems | `next` | Ready to start |
 | The comments in `src/` and `test/` that name `docs/proposals/core-stabilization.md` (19 places, `git grep -n proposals/core-stabilization -- src test`; two more already name `archive/`) and `docs/proposals/core-alpha1.md` (49 places, `git grep -n proposals/core-alpha1 -- src test`): the two proposals are now in `docs/proposals/archive/`. To do: point them at the new paths, or at the section "How a handler waits" of `docs/DEVELOPMENT.md` | `next` | Ready to start (a change of `src/`, even of its comments alone, makes `test/ci/changes.sh` give `build=standard`, so the run builds four cells and starts `soak` and `perf`) |
 | A test build with `ngx_otel_module` (nginx/nginx-otel, built with CMake against the nginx source of `test.sh`) and an OTLP receiver for the case of the observability sample of 3.2 of the site proposal | `next` | Ready to start: the requests from CRuby ([#870](https://github.com/matsumotory/ngx_mruby/pull/870)), the HTTP/2 and HTTP/3 clients ([#871](https://github.com/matsumotory/ngx_mruby/pull/871)) and several workers ([#706](https://github.com/matsumotory/ngx_mruby/pull/706)) that it waited for are merged |
-| Step 7 of section 6 of the plan, the agent proxy, parts (a) to (e); (a), the shared dictionary, is done in [#898](https://github.com/matsumotory/ngx_mruby/pull/898), (c), the upstream peer hook and the first-byte deadline, is done in [#899](https://github.com/matsumotory/ngx_mruby/pull/899), their proposals are archived by [#929](https://github.com/matsumotory/ngx_mruby/pull/929) ([shared-dict.md](proposals/archive/shared-dict.md), [upstream-peer-hook.md](proposals/archive/upstream-peer-hook.md)), the JSON body read of (b) (`Nginx::Request#body_json`) is done in [#930](https://github.com/matsumotory/ngx_mruby/pull/930) ([json-body-read.md](proposals/archive/json-body-read.md)), the SSE event filter of (b) is done in [#931](https://github.com/matsumotory/ngx_mruby/pull/931) ([sse-event-filter.md](proposals/archive/sse-event-filter.md)), (e), the reference proxy and its how-to, is done in [#933](https://github.com/matsumotory/ngx_mruby/pull/933) ([agent-proxy-example.md](proposals/archive/agent-proxy-example.md)), and (d) does not exist on `next` | `next` | Order decided on 2026-12-03 (see "Decisions"): (b) is done with #930 and #931. What is left of it is in the plan: the C-side measures of named JSON fields and the count of text-delta characters (the SSE event filter row of section 4 of [the plan](proposals/v3-plan.md)), and bringing the Ruby share of the event filter to its target of 1 H (the Ir targets of the agent proxy in section 8 of the plan). (e) is built on (a), (b) and (c) in #933. What is left of it is in the plan: running Claude Code and Codex against the reference proxy before the documentation names them as supported clients (the last item of section 8 of the plan). `v3.0.0-rc.1` waits for (a), (b), (c) and the reference proxy. Decided on 2026-12-07 (see "Decisions"): what is left of (b) is not a condition of `v3.0.0-rc.1`; the check pull request of rc.1 measures the Ruby share of the event filter and records it, and the C-side measures come after rc.1. Before rc.1, a session runs Claude Code and Codex against the reference proxy, after stating the keys, the models, the number of requests and the estimated cost and getting the owner's permission for that run; this run is a condition of rc.1. (d) waits for the evaluation of the socket API design (the Pillar C row of the plan) and holds back neither rc.1 nor v3.0.0; until then the reference proxy keeps its budgets in the shared dictionary of one host. The `serves:` notes on the rows of the plan name the uses of [the ledger](proposals/edge-control.md#use-cases-and-the-features-they-need) that each part serves |
+| Step 7 of section 6 of the plan, the agent proxy, parts (a) to (e); (a), the shared dictionary, is done in [#898](https://github.com/matsumotory/ngx_mruby/pull/898), (c), the upstream peer hook and the first-byte deadline, is done in [#899](https://github.com/matsumotory/ngx_mruby/pull/899), their proposals are archived by [#929](https://github.com/matsumotory/ngx_mruby/pull/929) ([shared-dict.md](proposals/archive/shared-dict.md), [upstream-peer-hook.md](proposals/archive/upstream-peer-hook.md)), the JSON body read of (b) (`Nginx::Request#body_json`) is done in [#930](https://github.com/matsumotory/ngx_mruby/pull/930) ([json-body-read.md](proposals/archive/json-body-read.md)), the SSE event filter of (b) is done in [#931](https://github.com/matsumotory/ngx_mruby/pull/931) ([sse-event-filter.md](proposals/archive/sse-event-filter.md)), (e), the reference proxy and its how-to, is done in [#933](https://github.com/matsumotory/ngx_mruby/pull/933) ([agent-proxy-example.md](proposals/archive/agent-proxy-example.md)), and (d) does not exist on `next` | `next` | Order decided on 2026-12-03 (see "Decisions"): (b) is done with #930 and #931. What is left of it is in the plan: the C-side measures of named JSON fields and the count of text-delta characters (the SSE event filter row of section 4 of [the plan](proposals/v3-plan.md)), and bringing the Ruby share of the event filter to its target of 1 H (the Ir targets of the agent proxy in section 8 of the plan). (e) is built on (a), (b) and (c) in #933. What is left of it: recording the run of Claude Code and Codex in the plan and the guide, with the corrections it showed (the row above), before the documentation names them as supported clients (the last item of section 8 of the plan). `v3.0.0-rc.1` waits for (a), (b), (c) and the reference proxy. Decided on 2026-12-07 (see "Decisions"): what is left of (b) is not a condition of `v3.0.0-rc.1`; the check pull request of rc.1 measures the Ruby share of the event filter and records it, and the C-side measures come after rc.1. Claude Code and Codex were run through the reference proxy against the real provider APIs on 2026-12-07, within the credits that the accounts include (the decision of 2026-12-07 under "Decisions"); the pull request that records the run and makes the corrections it showed is the row on that run above, and it is a condition of rc.1. (d) waits for the evaluation of the socket API design (the Pillar C row of the plan) and holds back neither rc.1 nor v3.0.0; until then the reference proxy keeps its budgets in the shared dictionary of one host. The `serves:` notes on the rows of the plan name the uses of [the ledger](proposals/edge-control.md#use-cases-and-the-features-they-need) that each part serves |
 | The conversion of decimal strings at the lower bound of a 64-bit integer in mruby 4.1.0 (`next`) and mruby 3.3.0 (`master`): `String#to_i` returns -9223372036854775808 for a negative number whose absolute value starts with the digits of 9223372036854775808 and has more digits after them, and `Integer("-9223372036854775808")`, the lower bound itself, raises `ArgumentError`. Upstream mruby fixed both on its `master` branch in commit `b182e5b65e4b`, which 4.1.0 does not contain. `Nginx::Request#body_json` does not go through this conversion since [#930](https://github.com/matsumotory/ngx_mruby/pull/930), so it is not affected. `master` keeps the current result: no release of the mruby 3.3 series contains the fix, AGENTS.md does not allow editing `mruby/` by hand, and the wrong results are limited to the narrow inputs above | `next` | A release of mruby that contains `b182e5b65e4b`; `next` takes it with `./update-mruby-subtree` in a pull request of its own (AGENTS.md does not allow editing `mruby/` by hand) |
 | The AI uses of v3 beyond the agent proxy: the next work comes from [the ledger of the uses](proposals/edge-control.md#use-cases-and-the-features-they-need), first its rows at `designing` ([MCP tool authorization](proposals/edge-control.md#mcp-tool-authorization), whose first recipe uses two tenants and read and write mock tools, [MCP tool profiles](proposals/edge-control.md#mcp-tool-profiles), [MCP progressive retrieval](proposals/edge-control.md#mcp-progressive-retrieval)), then its rows at `direction`. [Model API fallback](proposals/edge-control.md#llm-api-fallback) is at `next` since #933, for the fallback after a 529 that the reference proxy runs; the fallback after a 429 or a 5xx and the cooldown are still designed in section 8 of the plan. This row copies the ledger; when they disagree, the ledger holds | `next` | Ready to start, from the rows of the ledger at `designing`, first MCP tool authorization. No API for these uses is designed yet |
 | `examples/check_example.py` on Docker Desktop for Mac: right after the `sed` of the step "Change the route without changing the request" edits `route.rb` in the bind mount, the request can still get the old route, which a second later is the new one (23 of 50 and 26 of 30 requests with the example of `next` at `d51072294`; the steps pass in a Linux container on a checkout in a Docker volume, and in CI). So the local run that AGENTS.md asks for stops at that step in part of the runs, and a reader who pastes the block sees the old route once. To do: make the steps and the check hold there too, for example by a wait before the request, and say in the README that an edit can take a second to reach the container on macOS | `next` | Ready to start; found in [#889](https://github.com/matsumotory/ngx_mruby/pull/889). A condition of `v3.0.0-rc.1` (the decision of 2026-12-07 under "Decisions") |
 | The generated reference of the site (Pillar F of the plan): the directives from the `ngx_command_t` tables, the Ruby API with YARD and yard-mruby, the C API with Doxygen. `site/scripts/check-reference.mjs` checks, among other things, that each directive name has a heading in `docs/directives/README.md`; the pages are written by hand | `next` | Ready to start; no step of section 6 of the site proposal produces it yet |
-| The current patch versions of nginx (the matrix row of Pillar E of the plan): nginx 1.31.10 and 1.30.8 are out (after 1.31.9 and 1.30.7), and `nginx_version` and the matrix of `.github/workflows/test.yml` on both branches still name 1.31.8 and 1.30.6. The images of `v3.0.0-beta.1` are built on the official images of nginx 1.31.10 and 1.30.8, so the suite has not run on the nginx of the published images: only `dist/check_image.sh` and the attestations were checked on them | `master`, then `next` through the merge of `master` | Ready to start: the next pull request, to `master` |
 | ClusterFuzzLite with a fuzzer that drives request headers, variables and SNI through mruby handlers (the Pillar E row of the plan, 3.7); there is no `.clusterfuzzlite/` yet. Without it, no check feeds generated input to the C code that passes these values to mruby, and a defect there is found only by reading the code or by a report | `next` | Ready to start |
 | A nightly build and run of the suite of `next` against the `master` branch of mruby (the Pillar E row of the plan, 3.1 and 3.7); the workflows build only the bundled mruby. Without it, a change of mruby that breaks ngx_mruby, or a fix that ngx_mruby waits for (the conversion of decimal strings in the row above), is seen only when the bundled mruby is updated | `next` | Ready to start |
 

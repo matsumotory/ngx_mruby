@@ -2,7 +2,7 @@
 
 This guide builds a standalone nginx with ngx_mruby, then serves an inline
 Ruby handler and a cached script on loopback without root privileges.
-It uses the `next` development branch with nginx 1.31.8. This is not a
+It uses the `next` development branch with nginx 1.31.10. This is not a
 stable release. For a released 2.x build, use the
 [maintenance installation guide](https://ngx.mruby.org/v2/guides/install/).
 Record the source revision and build configuration before comparing results.
@@ -361,7 +361,7 @@ and build it explicitly:
 
 ```sh
 NGINX_SOURCE_DIR="$(mktemp -d)/nginx"
-git clone --depth 1 --branch release-1.31.8 https://github.com/nginx/nginx "$NGINX_SOURCE_DIR"
+git clone --depth 1 --branch release-1.31.10 https://github.com/nginx/nginx "$NGINX_SOURCE_DIR"
 NGINX_SRC_ENV="$NGINX_SOURCE_DIR" sh ./build.sh
 make install
 ./build/nginx/sbin/nginx -V
@@ -374,7 +374,7 @@ default prefix is `$PWD/build/nginx`, writable by the build user, so no
 nginx.org tarball download used when `NGINX_SRC_ENV` is absent.
 
 Without that variable, the script selects `nginx_version` from the checkout.
-This development snapshot selects 1.31.8. Use the explicit source above for
+This development snapshot selects 1.31.10. Use the explicit source above for
 this walkthrough; inspect `nginx -V` and upstream changes when choosing
 another version.
 
@@ -454,7 +454,7 @@ needs its own validation.
 
 Use a fresh checkout for a different build mode. This avoids reusing an
 nginx configuration from a static build. In that shell, set
-`NGINX_SOURCE_DIR` to a fresh checkout of `release-1.31.8` as in 3-A; do not
+`NGINX_SOURCE_DIR` to a fresh checkout of `release-1.31.10` as in 3-A; do not
 reuse the configured nginx source tree of a static build:
 
 ```sh
@@ -638,11 +638,12 @@ If the trial fails, check these before changing configuration:
 | Script cannot be opened or a Ruby exception occurs | Read `$RUN_DIR/logs/error.log`; check the absolute file path, permissions and Ruby code. |
 | curl does not return the expected body | Check `nginx -t`, the exact URL/port and the error log; a connection success alone is not verification. |
 
-Validated on 2026-10-29 with ngx_mruby development commit
-`6d65a12ecf166e11a6ece40d56f0f2efb05ea112` and nginx 1.31.8
-(`release-1.31.8`, selected with `NGINX_SRC_ENV`), in Ubuntu 22.04 aarch64,
-GCC 11.4.0 and Ruby 3.0.2/rake 13.0.6. The static build with four compiler
-jobs and `make install` passed. Section 5 was extracted and executed
+Validated on 2026-12-07 with ngx_mruby development commit
+`34ef700f907f488402a188386e74dac3212e4ddd` and nginx 1.31.10
+(`release-1.31.10`, selected with `NGINX_SRC_ENV`), in Ubuntu 22.04 aarch64,
+GCC 11.4.0 and Ruby 3.0.2/rake 13.0.6, as an ordinary user. The static build
+with four compiler jobs and `make install` passed, and `nginx -V` printed
+`nginx/1.31.10`. Section 5 was extracted and executed
 unchanged: both responses returned 200, text/plain and the 16-byte body;
 configuration validation, reload and quit passed. The gem lock stayed
 unchanged. These are results for that source revision, not every future

@@ -335,7 +335,7 @@ upgrading". New behavior, API cleanups and features go to `next`.
   check before a release ("Decisions" in `docs/HANDOFF.md` on `next`):
   four cells keep the run of a PR short, and the scheduled run and the
   check before a release still cover every combination. A change of the
-  code or the tests runs nginx 1.31.8 with the static module, 1.30.6 with the
+  code or the tests runs nginx 1.31.10 with the static module, 1.30.8 with the
   dynamic module, the sanitizer cell and the cell under valgrind; every
   cell runs in the nightly run, on the push of a tag, before a tag on the
   tip of the base (the check PR's label `full-matrix`, or "Run workflow"
@@ -738,7 +738,7 @@ sh test/check_added_files.sh origin/<base> HEAD   # the files job: no added file
   `test/ci/changes.sh` gives `build` `standard` or `full` also runs the
   suite with the static module on the oldest nginx of its build matrix,
   which the four cells of a PR there do not include (`AGENTS.md` on
-  `master`). On `next`, the oldest nginx of the build matrix (1.30.6, the
+  `master`). On `next`, the oldest nginx of the build matrix (1.30.8, the
   oldest version of `NGINX_VERSION` of `full_matrix` in
   `.github/workflows/test.yml`) is the nginx of the dynamic cell that
   every such PR runs, so a difference between nginx versions, such as a

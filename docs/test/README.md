@@ -293,19 +293,19 @@ The four standard cells build each link mode and each line of nginx
 
 | Cell | nginx | Module | OpenSSL | nginx runs |
 |---|---|---|---|---|
-| nginx 1.31.8, static module | 1.31.8 | static | `--with-openssl-src` | directly |
-| nginx 1.30.6, dynamic module | 1.30.6 | dynamic | the installed OpenSSL | directly |
-| the sanitizer cell | 1.31.8 | static | the installed OpenSSL | built with AddressSanitizer and UndefinedBehaviorSanitizer ([Running the tests under AddressSanitizer and UndefinedBehaviorSanitizer](#running-the-tests-under-addresssanitizer-and-undefinedbehaviorsanitizer)) |
-| the cell under valgrind | 1.31.8 | static | the installed OpenSSL | under valgrind ([valgrind in CI](#valgrind-in-ci)) |
+| nginx 1.31.10, static module | 1.31.10 | static | `--with-openssl-src` | directly |
+| nginx 1.30.8, dynamic module | 1.30.8 | dynamic | the installed OpenSSL | directly |
+| the sanitizer cell | 1.31.10 | static | the installed OpenSSL | built with AddressSanitizer and UndefinedBehaviorSanitizer ([Running the tests under AddressSanitizer and UndefinedBehaviorSanitizer](#running-the-tests-under-addresssanitizer-and-undefinedbehaviorsanitizer)) |
+| the cell under valgrind | 1.31.10 | static | the installed OpenSSL | under valgrind ([valgrind in CI](#valgrind-in-ci)) |
 
 Pull requests run these four cells. Every cell
 builds OpenSSL 3.5.9 and installs it before it builds nginx; the first cell builds it into nginx as well
 (`--with-openssl-src`), the path of `configure.in` and `Makefile.in` that
 the cell under valgrind, the same nginx and module against the installed
-OpenSSL, does not take. Every cell (the 8 combinations of nginx 1.31.8
-and 1.30.6, the static and the dynamic module, and `--with-openssl-src` or
+OpenSSL, does not take. Every cell (the 8 combinations of nginx 1.31.10
+and 1.30.8, the static and the dynamic module, and `--with-openssl-src` or
 not, among them the cell under valgrind, the sanitizer cell, and nginx
-1.31.8 with the dynamic module and NDK linked into nginx, `NDK_LINKED`,
+1.31.10 with the dynamic module and NDK linked into nginx, `NDK_LINKED`,
 which [Images and the source tarball](#images-and-the-source-tarball)
 explains) still runs in the nightly run under valgrind, on the push
 of a tag, before a tag on the tip of the base, in the run of the check
@@ -314,7 +314,7 @@ the base when the check needs no pull request ("Before the tag" in
 [docs/releases/README.md](../releases/README.md)), and on "Run workflow"
 without the input `base` (the second table). A change that only one of the
 other cells can show (for example a change for the dynamic module with
-nginx 1.31.8) is checked locally with that version (`nginx_version`, or the `NGINX_VERSION` of the
+nginx 1.31.10) is checked locally with that version (`nginx_version`, or the `NGINX_VERSION` of the
 cell, with `BUILD_DYNAMIC_MODULE`), and the pull request can have the
 label `full-matrix` to run every cell.
 
@@ -325,7 +325,7 @@ standard cells do not include that version, and nginx accepts different
 configurations in different versions (before 1.27.1, nginx refuses a
 stream `server` without a content handler). On `next`, the oldest version
 of the list `NGINX_VERSION` of `full_matrix` in
-`.github/workflows/test.yml` is 1.30.6, the nginx of the dynamic standard
+`.github/workflows/test.yml` is 1.30.8, the nginx of the dynamic standard
 cell, so the run of every such pull request builds it, and no local run
 is added. To run the suite with another version of the matrix locally (a
 change that only one of the other cells can show, or the runs of "Security
@@ -336,7 +336,7 @@ checkout of its own (a `git archive` of the head), so that the change of
 `ONLY_BUILD_NGX_MRUBY` ([Testing](#testing) says why):
 
 ```console
-$ V=1.30.6
+$ V=1.30.8
 $ printf 'NGINX_SRC_MAJOR=%s\nNGINX_SRC_MINOR=%s\nNGINX_SRC_PATCH=%s\nNGINX_SRC_VER=nginx-%s\n' $(echo $V | tr . ' ') $V > nginx_version
 $ sh test.sh
 ```
@@ -1300,9 +1300,9 @@ cell. Which cells run nginx under valgrind depends on the run:
 - In a run that starts the `build` matrix, every cell or the four
   standard cells ([Which jobs a run starts](#which-jobs-a-run-starts)),
   one cell runs nginx under valgrind:
-  nginx 1.31.8, static module, without `--with-openssl-src` (the matrix
+  nginx 1.31.10, static module, without `--with-openssl-src` (the matrix
   gives it `VALGRIND_ON_EVERY_RUN`; in the whole matrix it is the job
-  `build (1.31.8)`). The other cells without a sanitizer run nginx
+  `build (1.31.10)`). The other cells without a sanitizer run nginx
   directly (`NGINX_RUNNER=exec`), and the sanitizer cell runs nginx built
   with AddressSanitizer and UndefinedBehaviorSanitizer (see the next
   section).
@@ -1418,7 +1418,9 @@ event arrays that
 `ngx_event_process_init()` allocates in a worker process (the nginx of
 `test/t/cases/_workers.rb`, "Several workers and reloads" above). The
 environment is an array, definitely lost in every cell (8 bytes, or 16
-bytes with nginx 1.30.6), and a copy of each entry of the form
+bytes with the 1.30 line: seen on nginx 1.30.6, and `src/core/nginx.c`
+and `src/event/quic/ngx_event_quic_bpf.c` did not change up to 1.30.8),
+and a copy of each entry of the form
 `NAME=value` (an `env NAME=value;` of the configuration, or a variable
 that nginx sets itself), which only the array points to. nginx 1.30.6,
 built with `--with-http_v3_module` as `test.sh` builds it, sets one such
@@ -2462,7 +2464,7 @@ the nginx binary. `NDK_LINKED=1 BUILD_DYNAMIC_MODULE=1 sh test.sh` builds
 that layout: it leaves the make variable at `--add-module`, and the test
 configuration and the helpers load `ngx_http_mruby_module.so` alone. The
 cells of a pull request keep NDK as a dynamic module, the layout of the
-images; one cell of the full matrix, nginx 1.31.8 with the dynamic module,
+images; one cell of the full matrix, nginx 1.31.10 with the dynamic module,
 runs with `NDK_LINKED` (nightly, on a tag, with the label `full-matrix`
 and on "Run workflow"). After the install, `test.sh` reads from `nginx -V`
 how nginx was configured to add NDK, and stops when that is not what the

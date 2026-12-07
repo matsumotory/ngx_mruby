@@ -2,7 +2,7 @@
 
 ngx_mrubyを組み込んだnginxで、インラインとファイルのRubyを実行します。root権限を使わず、ループバックだけで試します。
 
-対象は`next`開発ブランチとnginx 1.31.8です。安定リリースではありません。リリース済みの2.xには、[安定版の導入手順](https://ngx.mruby.org/v2/guides/install/)を使ってください。結果を比較する前に、ソースのコミットとビルド設定を記録します。Dockerで先に試すには、[はじめにの例](../start/README.md)を使えます。既存環境の更新前には[リリースノート](../../releases/README.md)を確認してください。3.xのリリースをビルドせずに公式のnginxイメージで動かすときは、[イメージで導入する](#イメージで導入する)を使えます。
+対象は`next`開発ブランチとnginx 1.31.10です。安定リリースではありません。リリース済みの2.xには、[安定版の導入手順](https://ngx.mruby.org/v2/guides/install/)を使ってください。結果を比較する前に、ソースのコミットとビルド設定を記録します。Dockerで先に試すには、[はじめにの例](../start/README.md)を使えます。既存環境の更新前には[リリースノート](../../releases/README.md)を確認してください。3.xのリリースをビルドせずに公式のnginxイメージで動かすときは、[イメージで導入する](#イメージで導入する)を使えます。
 
 ## イメージで<wbr>導入する
 
@@ -183,7 +183,7 @@ gemを別のコミットに移すには、次のようにします。
 
 ```sh
 NGINX_SOURCE_DIR="$(mktemp -d)/nginx"
-git clone --depth 1 --branch release-1.31.8 https://github.com/nginx/nginx "$NGINX_SOURCE_DIR"
+git clone --depth 1 --branch release-1.31.10 https://github.com/nginx/nginx "$NGINX_SOURCE_DIR"
 NGINX_SRC_ENV="$NGINX_SOURCE_DIR" sh ./build.sh
 make install
 ./build/nginx/sbin/nginx -V
@@ -193,7 +193,7 @@ make install
 
 デフォルトのprefixは`$PWD/build/nginx`です。ビルドするユーザーが書き込めれば、`sudo`は必要ありません。
 
-上流のgit checkoutを指定すると、nginx.orgのtarball取得に依存せずビルドできます。`NGINX_SRC_ENV`を省略すると、checkout内の`nginx_version`を使います。この開発版の設定は1.31.8です。他の版を選ぶ場合は、`nginx -V`と上流の変更を確認してください。
+上流のgit checkoutを指定すると、nginx.orgのtarball取得に依存せずビルドできます。`NGINX_SRC_ENV`を省略すると、checkout内の`nginx_version`を使います。この開発版の設定は1.31.10です。他の版を選ぶ場合は、`nginx -V`と上流の変更を確認してください。
 
 `NGINX_SRC_ENV`は既存のnginxソースを選びます。インストールまで終わる前に、そのツリーを消さないでください。
 
@@ -258,7 +258,7 @@ make install
 
 #### 動的モジュールとしてビルドする
 
-ビルド方式を変えるときは、新しいcheckoutを使います。静的ビルドのnginx設定を再利用しないためです。そのシェルで、3-Aと同じ`release-1.31.8`の新しいソースツリーを`NGINX_SOURCE_DIR`へ設定してください。
+ビルド方式を変えるときは、新しいcheckoutを使います。静的ビルドのnginx設定を再利用しないためです。そのシェルで、3-Aと同じ`release-1.31.10`の新しいソースツリーを`NGINX_SOURCE_DIR`へ設定してください。
 
 ```sh
 NGINX_SRC_ENV="$NGINX_SOURCE_DIR" BUILD_DYNAMIC_MODULE=TRUE sh ./build.sh
@@ -411,9 +411,9 @@ heredocの引用は、nginxとshellの両方を考慮してください。
 | Ruby実行エラー | `$RUN_DIR/logs/error.log`を参照。絶対パス・権限・コードを確認。 |
 | 本文の不一致 | `nginx -t`、URL・ポート・ログを確認。接続成功だけでは不十分です。 |
 
-2026年10月29日、ngx_mruby開発版のコミット`6d65a12ecf166e11a6ece40d56f0f2efb05ea112`とnginx 1.31.8で検証しました。nginxは`release-1.31.8`を`NGINX_SRC_ENV`で指定し、Ubuntu 22.04 aarch64、GCC 11.4.0、Ruby 3.0.2/rake 13.0.6を使用しています。
+2026年12月7日、ngx_mruby開発版のコミット`34ef700f907f488402a188386e74dac3212e4ddd`とnginx 1.31.10で検証しました。nginxは`release-1.31.10`を`NGINX_SRC_ENV`で指定し、Ubuntu 22.04 aarch64、GCC 11.4.0、Ruby 3.0.2/rake 13.0.6を使い、一般ユーザーで実行しています。
 
-静的ビルドは並列数4と`make install`で成功しました。第5節をそのまま抽出して実行し、両応答の200・text/plain・16バイト本文と、設定検証・reload・quitを確認しました。gem lockの変更はありません。
+静的ビルドは並列数4と`make install`で成功し、`nginx -V`は`nginx/1.31.10`を表示しました。第5節をそのまま抽出して実行し、両応答の200・text/plain・16バイト本文と、設定検証・reload・quitを確認しました。gem lockの変更はありません。
 
 検証結果は、記録したコミットに対するものです。将来の`next`全体への保証ではありません。
 
