@@ -37,8 +37,8 @@ let otherWidths = 0;
 const server = await serve(dist);
 const sample = loadSample({ case: 'test/t/cases/agent_proxy.rb', conf: 'test/conf/conf.d/60-agent-proxy.conf', script: ['test/html/agent_proxy_route.rb'], compared: ['test/html/agent_proxy_route.expected'] }, path.dirname(site), 'code layout check');
 const canonical = new Set(sample.shown.map(item => item.text.replace(/\n$/, '')));
-async function inspect(page, label) {
-  const result = await page.evaluate(() => {
+async function inspect(page, label, enlarged = false) {
+  const result = await page.evaluate((enlarged) => {
     const errors = [];
     for (const el of document.querySelectorAll('pre, .expressive-code .ec-line .code, .home-v3 code')) {
       if (!el.getClientRects().length) continue;
@@ -126,7 +126,12 @@ async function inspect(page, label) {
       // capped when it is less than the indent that ec.config.mjs gives the
       // line in data-ec-indent.
       const indent = Number(code.parentElement.dataset.ecIndent ?? 0);
-      const capped = -parseFloat(style.textIndent) < indent * ch - 0.5;
+      const hang = -parseFloat(style.textIndent);
+      const capped = hang < indent * ch - 0.5;
+      // The narrow cap of site.css (a code area under 32 characters) is
+      // for 200% text and 320 px; at the text size of the patterns, a line
+      // that it puts left of its own text fails.
+      const narrow = hang < Math.min(indent, 15) * ch - 0.5;
       // The room that a continued line leaves for its text, in characters
       if (pre.dataset.language !== 'json') {
         const right = box.right - parseFloat(style.paddingRight);
@@ -136,12 +141,12 @@ async function inspect(page, label) {
       for (const v of visual.slice(1)) {
         if (v.left >= own.left + ch / 2 - 0.5) continue;
         if (atoms.some(el => { const r = el.getBoundingClientRect(); return v.top > r.top + lh / 2 && v.top < r.bottom && Math.abs(v.left - r.left) < 1; })) { apart.jsonToken++; continue; }
-        if (capped && v.left >= start - 1) { apart.capped++; continue; }
+        if (capped && v.left >= start - 1 && !(narrow && !enlarged)) { apart.capped++; continue; }
         errors.push(`a continued line starts ${(v.left - own.left).toFixed(1)} px from the text of its line, not at least half a character (${(ch / 2).toFixed(1)} px) right of it: ${JSON.stringify(code.textContent.trim().slice(0, 60))}`);
       }
     }
     return { errors, apart };
-  });
+  }, enlarged);
   for (const key of Object.keys(apart)) apart[key] = key === 'room' ? Math.min(apart[key], result.apart[key] ?? Infinity) : apart[key] + result.apart[key];
   failures.push(...result.errors.map(e => `${label}: ${e}`)); count++;
 }
@@ -186,7 +191,7 @@ try {
             for (const [el, size] of sizes) if (Math.abs(parseFloat(getComputedStyle(el).fontSize) - size * 2) > 0.01) throw new Error('code text was not enlarged to 200%');
           }
         }, enlarged);
-        await inspect(page, `${engine.name()} ${route} ${width} enlarged=${enlarged}`);
+        await inspect(page, `${engine.name()} ${route} ${width} enlarged=${enlarged}`, enlarged);
         // Keyboard activation and raw clipboard bytes, checked against source
         // files (not merely against the rendered button's own data attribute).
         if ((route === '/' || route === '/ja/') && !enlarged && engine === chromium) {
@@ -205,7 +210,7 @@ try {
           const line = document.querySelector('.expressive-code .ec-line .code');
           if (line) line.textContent = 'https://example.invalid/' + 'longtoken'.repeat(40);
         });
-        await inspect(page, `${engine.name()} ${route} ${width} long token enlarged=${enlarged}`);
+        await inspect(page, `${engine.name()} ${route} ${width} long token enlarged=${enlarged}`, enlarged);
       }
     } finally { await context.close(); await browser.close(); }
   }
