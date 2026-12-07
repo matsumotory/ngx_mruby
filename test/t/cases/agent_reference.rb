@@ -80,12 +80,12 @@ t.assert('agent reference', 'a Responses stream goes to provider b on https with
                  reference_log('responses')
 end
 
-t.assert('agent reference', 'a 529 of provider a sends the request, its body of 2 MB included, to provider b') do
+t.assert('agent reference', 'a 529 of provider a sends the request, its body of 2 MB included, to provider c') do
   t.assert_equal 'true', reference('fallback_same')
-  t.assert_equal 'x-mock-port:12373,x-mock-authorization:Bearer local-upstream-b,x-front-sni:provider-b.test,' \
-                 'x-front-host:provider-b.test,content-type:text/event-stream', reference('fallback_headers')
+  t.assert_equal 'x-mock-port:12373,x-mock-x-api-key:local-upstream-c,x-front-sni:provider-c.test,' \
+                 'x-front-host:provider-c.test,content-type:text/event-stream', reference('fallback_headers')
   # 2000000 bytes: 500000 input tokens; 5 events; 500000 * 3 + 5 * 15
-  t.assert_equal reference_line('fallback', 'team', 'mock-claude-large', 'b', 200, '529 : 200', '500000', '5', '1500075'),
+  t.assert_equal reference_line('fallback', 'team', 'mock-claude-large', 'c', 200, '529 : 200', '500000', '5', '1500075'),
                  reference_log('fallback')
 end
 
@@ -171,6 +171,9 @@ end
 
 t.assert('agent reference', 'the budget of a key counts the requests of both APIs') do
   t.assert_equal 'true', reference('shared_responses_same')
+  # the key's own credential for provider b (credentials of trial)
+  t.assert_equal 'x-mock-port:12373,x-mock-authorization:Bearer local-upstream-b-trial,x-front-sni:provider-b.test,' \
+                 'x-front-host:provider-b.test,content-type:text/event-stream', reference('shared_responses_headers')
   # 256 bytes: 64 input tokens; 150 events; 214 tokens of the 200 of the key
   t.assert_equal reference_line('shared_responses', 'shared', 'mock-gpt', 'b', 200, '200', '64', '150', '1328'),
                  reference_log('shared_responses')

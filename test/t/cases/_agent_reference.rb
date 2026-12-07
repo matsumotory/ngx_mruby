@@ -7,8 +7,9 @@
 #
 # The nginx runs proxy.rb and tables.rb of the example as they are, and the
 # http {} block of the example's nginx.conf with the changes of
-# EXAMPLE_CHANGES. tables.rb gets one line more, which sends provider b's
-# requests over https, through the TLS front of the configuration.
+# EXAMPLE_CHANGES. tables.rb gets more lines, which send the requests of
+# providers b and c over https, through the TLS front of the configuration,
+# and add a key.
 #
 # Each request prints "KEY=STATUS|BODY" and, where the case needs them,
 # "KEY_same=true|false" (the body is byte for byte what the mock sent) and
@@ -34,6 +35,7 @@ def example_changes(prefix)
     ['access_log /dev/stdout agent;', "access_log #{prefix}agent.log agent;"],
     ['server 127.0.0.1:9001;', "server 127.0.0.1:#{MOCK_A};"],
     ['server 127.0.0.1:9002;', 'server 127.0.0.1:18185;'],
+    ['server 127.0.0.1:9003;', 'server 127.0.0.1:18185;'],
     # the lines that "Real providers" in the README adds for https, and the
     # pid of the worker that answers, for the requests over the budget
     ['listen 8080;', "listen 127.0.0.1:18180;\n        proxy_ssl_server_name on;\n        proxy_ssl_name $agent_upstream_host;\n" \
@@ -77,11 +79,12 @@ def run_agent_reference(nginx)
   mock = MockLLM::Server.new([MOCK_A, MOCK_B]).start
   nginx.values = { '__EXAMPLE_HTTP__' => example_http(nginx.prefix_path('')) }
   workers = nginx.start(1) do
-    # provider b on https, and a key "shared" with the models and the
-    # budgets of trial and counters of its own
+    # providers b and c on https, and a key "shared" with the models, the
+    # budgets and the credentials of trial and counters of its own
     File.write(nginx.prefix_path('tables.rb'),
                File.read(File.join(EXAMPLE, 'tables.rb')) +
                "AgentProxy::PROVIDERS['b']['upstream'] = 'https://provider_b'\n" \
+               "AgentProxy::PROVIDERS['c']['upstream'] = 'https://provider_c'\n" \
                "AgentProxy::KEYS['local-key-shared'] = AgentProxy::KEYS['local-key-trial'].merge('id' => 'shared')\n")
   end
   out 'workers', workers.join(',')
@@ -117,7 +120,8 @@ def run_agent_reference(nginx)
   body = MockLLM.request_body(1024, model: 'mock-gpt', stream: true, api: :responses)
   send.call('responses', '/v1/responses', bearer.merge('x-mock-events' => '3'), body,
             expected: MockLLM.stream_body(body, api: :responses, events: 3))
-  # provider a answers 529; the body of 2 MB is in a temporary file of nginx
+  # provider a answers 529, and the request goes to c, another provider of
+  # the Messages API; the body of 2 MB is in a temporary file of nginx
   body = MockLLM.request_body(2_000_000, model: 'mock-claude-large', stream: true)
   send.call('fallback', '/v1/messages', team.merge('x-mock-status' => '529', 'x-mock-events' => '5'), body,
             expected: MockLLM.stream_body(body, events: 5))

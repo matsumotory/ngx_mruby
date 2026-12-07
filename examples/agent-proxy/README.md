@@ -1,18 +1,19 @@
 # Reference agent proxy
 
-One local endpoint for agent clients, in front of two providers:
+One local endpoint for agent clients, in front of three providers:
 nginx with ngx_mruby checks the client's key, the model and the key's budget,
 sends the request to the provider of the model with the provider's own
 credential, relays the stream as it arrives, reads the token usage from the
 stream, the tokens of prompt caching included, and charges it to the key.
 When the provider of a Claude model answers 529 (overloaded), the request
-goes to a second provider. Each request leaves one JSON line in the access
-log.
+goes to another provider of the Messages API. Each request leaves one JSON
+line in the access log.
 
-The two providers are mocks (`test/soak/mock_llm.rb` of this repository):
-provider A answers like the Anthropic Messages API, provider B like the
-Messages API and the OpenAI Responses API. They count tokens from the size of
-the request and send fixed text. No provider account, API key or network
+The three providers are mocks (`test/soak/mock_llm.rb` of this
+repository): the proxy sends the Anthropic Messages API to provider A and,
+when A is overloaded, to provider C, and the OpenAI Responses API to
+provider B. They count tokens from the size of the request and send fixed
+text. No provider account, API key or network
 access to a provider is needed, and nothing here calls a model.
 
 This is an example of the **v3 development branch `next`**. The keys, the
@@ -29,12 +30,13 @@ proxy yet.
 You need Docker with the Compose plugin (`docker compose`), git, curl and a
 network connection. The first run builds nginx and mruby from this checkout
 with `examples/start/Dockerfile`; it downloads nginx from nginx.org and the
-gems pinned by `build_config.rb.lock` from GitHub. The two mocks run with the
-Ruby of the same image.
+gems pinned by `build_config.rb.lock` from GitHub. The three mocks run with
+the Ruby of the same image.
 
 [`compose.yaml`](compose.yaml) publishes port 8080 only on `127.0.0.1`. The
-mocks listen on `127.0.0.1:9001` (A) and `127.0.0.1:9002` (B) in the network
-of the nginx container and are not published to the host.
+mocks listen on `127.0.0.1:9001` (A), `127.0.0.1:9002` (B) and
+`127.0.0.1:9003` (C) in the network of the nginx container and are not
+published to the host.
 
 ## Start the proxy
 
@@ -44,8 +46,8 @@ $ cd ngx_mruby/examples/agent-proxy
 $ docker compose up --build --wait
 ```
 
-`--wait` returns when nginx answers `GET /v1/models` and both mocks accept
-connections. Keep `examples/agent-proxy` as the working directory for every
+`--wait` returns when nginx answers `GET /v1/models` and the three mocks
+accept connections. Keep `examples/agent-proxy` as the working directory for every
 command on this page. `team.conf` gives curl the JSON content type and the
 key of the client `team`; `trial.conf` that of the client `trial`.
 
@@ -143,6 +145,16 @@ $ docker compose logs --no-log-prefix nginx | grep '"req-2"'
 {"id":"req-2","client":"team","model":"mock-gpt","provider":"b","status":200,"upstream_status":"200","input_tokens":"15","output_tokens":"2","micro_usd":"46"}
 ```
 
+A key may have a credential of its own for a provider (`credentials` in
+`tables.rb`), which the proxy sends in place of the provider's, such as a
+project key for each member of an organization. `trial` has one for B:
+
+```console
+$ curl -K trial.conf localhost:8080/v1/responses -H 'x-mock-events: 2' -d '{"model": "mock-gpt", "stream": true, "input": "Say hello."}' -o /dev/null -D - | grep -i '^x-mock-' | tr -d '\r'
+x-mock-port: 9002
+x-mock-authorization: Bearer local-upstream-b-trial
+```
+
 ## Requests that the proxy answers itself
 
 A request without a known key gets 401, a model that the key may not use,
@@ -168,8 +180,9 @@ $ curl -K team.conf localhost:8080/v1/messages -d '{"model":' -w '\n%{http_code}
 The key of `trial` may use 200 tokens an hour, with `mock-claude-small` on
 the Messages API and `mock-gpt` on the Responses API. The proxy checks the
 counters of the key before it sends a request on, and charges the usage
-after the stream, so one request may go above the budget: this one uses
-12 input and 200 output tokens. The counters are in the shared dictionary
+after the stream, so one request may go above the budget: after the 17
+tokens of the request above, this one uses 12 input and 200 output
+tokens. The counters are in the shared dictionary
 `agent_usage`, which both worker processes of nginx read and write.
 
 ```console
@@ -201,27 +214,28 @@ $ curl -K trial.conf localhost:8080/v1/responses -d '{"model": "mock-gpt", "stre
 ## Fall back when a provider is overloaded
 
 Start provider A again with `--status 529`, so that it answers every request
-with 529 (overloaded). `--no-deps` keeps nginx and provider B running:
+with 529 (overloaded). `--no-deps` keeps nginx and the other mocks running:
 provider A shares the network of the nginx container, and without the
 option some versions of Compose create the nginx container again, which
-leaves provider B in the network of the old one.
+leaves providers B and C in the network of the old one.
 
 ```console
 $ PROVIDER_A_OPTIONS='--status 529' docker compose up -d --wait --no-deps provider-a
 ```
 
 `proxy_intercept_errors on` and `error_page 529 = @fallback` send the request
-to the named location `@fallback`, where `AgentProxy.fall_back` routes it to
-the fallback provider of the model in `tables.rb`, B, with B's credential.
-nginx sends the same request body again. The client gets B's stream, and
-`$upstream_status` shows both answers:
+to the named location `@fallback` before anything reaches the client.
+There `AgentProxy.fall_back` routes it to the fallback provider of the
+model in `tables.rb`, C, another provider of the Messages API, with C's
+credential. nginx sends the same request body again. The client gets C's
+stream, and `$upstream_status` shows both answers:
 
 ```console
 $ curl -K team.conf localhost:8080/v1/messages -H 'x-request-id: req-4' -H 'x-mock-events: 2' --data-binary @message.json -o /dev/null -D - | grep -i '^x-mock-' | tr -d '\r'
-x-mock-port: 9002
-x-mock-authorization: Bearer local-upstream-b
+x-mock-port: 9003
+x-mock-x-api-key: local-upstream-c
 $ docker compose logs --no-log-prefix nginx | grep '"req-4"'
-{"id":"req-4","client":"team","model":"mock-claude-large","provider":"b","status":200,"upstream_status":"529 : 200","input_tokens":"31","output_tokens":"2","micro_usd":"123"}
+{"id":"req-4","client":"team","model":"mock-claude-large","provider":"c","status":200,"upstream_status":"529 : 200","input_tokens":"31","output_tokens":"2","micro_usd":"123"}
 ```
 
 Start provider A again without the option:
@@ -302,8 +316,9 @@ declares the shared dictionary, the variables and the log line.
 
 ```nginx title="nginx.conf"
 # The reference agent proxy (README.md in this folder): nginx with ngx_mruby
-# in front of two mock providers, which compose.yaml runs on 127.0.0.1:9001
-# and 127.0.0.1:9002 in the network of this container.
+# in front of three mock providers, which compose.yaml runs on
+# 127.0.0.1:9001, 127.0.0.1:9002 and 127.0.0.1:9003 in the network of this
+# container.
 user nobody nogroup;
 worker_processes 2;
 error_log /dev/stderr notice;
@@ -356,6 +371,11 @@ http {
 
     upstream provider_b {
         server 127.0.0.1:9002;
+        keepalive 8;
+    }
+
+    upstream provider_c {
+        server 127.0.0.1:9003;
         keepalive 8;
     }
 
@@ -481,6 +501,7 @@ module AgentProxy
 
     store = r.store
     store[:client] = client['id']
+    store[:credentials] = client['credentials']
     v = Nginx::Var.new
     v.agent_client = client['id']
     model = begin
@@ -519,16 +540,20 @@ module AgentProxy
   end
 
   # Assigns the variables that proxy_pass and proxy_set_header read: the
-  # upstream block, the Host and TLS server name, and the credential of the
-  # provider. proxy_set_header sends no header whose value is empty. The
-  # provider's name goes to $agent_provider of the log line.
+  # upstream block, the Host and TLS server name, and the credential for
+  # the provider: the client's own credential for it when the key has one
+  # (credentials in tables.rb), otherwise the provider's. proxy_set_header
+  # sends no header whose value is empty. The provider's name goes to
+  # $agent_provider of the log line.
   def route(r, name)
     provider = PROVIDERS[name]
+    own = r.store[:credentials]
+    credential = (own && own[name]) || provider
     v = Nginx::Var.new
     v.agent_upstream = provider['upstream']
     v.agent_upstream_host = provider['host']
-    v.agent_upstream_api_key = provider['x-api-key'].to_s
-    v.agent_upstream_authorization = provider['authorization'].to_s
+    v.agent_upstream_api_key = credential['x-api-key'].to_s
+    v.agent_upstream_authorization = credential['authorization'].to_s
     v.agent_provider = name
   end
 
@@ -660,17 +685,21 @@ module AgentProxy
   # input token counts, cache reads included, and every output token), and
   # money in millionths of a US dollar. Both budgets count the requests of
   # both APIs. The budgets of team are above what the README and the load
-  # tests of the repository use.
+  # tests of the repository use. A key may also have credentials: provider
+  # => the credential that the proxy sends to that provider for this key in
+  # place of the provider's own, as a project key for each member of the
+  # organization (OpenAI asks for one); trial has its own for provider b.
   KEYS = {
     'local-key-team' => { 'id' => 'team', 'models' => %w[mock-claude-large mock-claude-small mock-gpt],
                           'tokens' => 1_000_000_000, 'micro_usd' => 10_000_000_000 },
     'local-key-trial' => { 'id' => 'trial', 'models' => %w[mock-claude-small mock-gpt],
-                           'tokens' => 200, 'micro_usd' => 1_000_000 }
+                           'tokens' => 200, 'micro_usd' => 1_000_000,
+                           'credentials' => { 'b' => { 'authorization' => 'Bearer local-upstream-b-trial' } } }
   }
 
   # Model => the path of its API, its provider, and the provider that gets
-  # the request when the first answers 529 (every model of /v1/messages
-  # names one); its prices; and the fields of GET /v1/models. Claude Code
+  # the request when the first answers 529 (c, which takes the Messages API
+  # only, for every model of /v1/messages); its prices; and the fields of GET /v1/models. Claude Code
   # lists a model from the gateway only when its id contains "claude".
   #
   # The prices are in millionths of a dollar per million tokens: $0.30 per
@@ -683,11 +712,11 @@ module AgentProxy
   # tokens. One price for each kind: a price that depends on the length of
   # the prompt or on the processing tier is not expressed.
   MODELS = {
-    'mock-claude-large' => { 'api' => '/v1/messages', 'provider' => 'a', 'fallback' => 'b',
+    'mock-claude-large' => { 'api' => '/v1/messages', 'provider' => 'a', 'fallback' => 'c',
                              'prices' => { 'input' => 3_000_000, 'output' => 15_000_000, 'cache_write' => 3_750_000,
                                            'cache_write_long' => 6_000_000, 'cache_read' => 300_000 },
                              'display_name' => 'Mock Claude Large', 'created_at' => '2026-12-01T00:00:00Z' },
-    'mock-claude-small' => { 'api' => '/v1/messages', 'provider' => 'a', 'fallback' => 'b',
+    'mock-claude-small' => { 'api' => '/v1/messages', 'provider' => 'a', 'fallback' => 'c',
                              'prices' => { 'input' => 1_000_000, 'output' => 5_000_000, 'cache_write' => 1_250_000,
                                            'cache_write_long' => 2_000_000, 'cache_read' => 100_000 },
                              'display_name' => 'Mock Claude Small', 'created_at' => '2026-12-01T00:00:00Z' },
@@ -700,11 +729,13 @@ module AgentProxy
   # Provider => the upstream block of nginx.conf (with the scheme), the
   # Host and TLS server name that it gets, and the credential that the
   # proxy sends in place of the client's: in x-api-key, as the Anthropic
-  # API reads it, or in Authorization, as the OpenAI API reads it.
+  # API reads it, or in Authorization, as the OpenAI API reads it. a and c
+  # take the Messages API, b the Responses API.
   PROVIDERS = {
     'a' => { 'upstream' => 'http://provider_a', 'host' => 'provider-a.test', 'x-api-key' => 'local-upstream-a' },
     'b' => { 'upstream' => 'http://provider_b', 'host' => 'provider-b.test',
-             'authorization' => 'Bearer local-upstream-b' }
+             'authorization' => 'Bearer local-upstream-b' },
+    'c' => { 'upstream' => 'http://provider_c', 'host' => 'provider-c.test', 'x-api-key' => 'local-upstream-c' }
   }
 
   # A model without all five prices stops the worker when it starts, with
@@ -718,14 +749,15 @@ module AgentProxy
 end
 ```
 
-`compose.yaml` runs nginx and the two mocks from the same image.
+`compose.yaml` runs nginx and the three mocks from the same image.
 
 ```yaml title="compose.yaml"
 # The reference agent proxy (README.md in this folder): nginx with
-# ngx_mruby, and two mock providers that answer like the Messages API and the
-# Responses API (test/soak/mock_llm.rb). The providers run in the network of
-# the nginx container, on 127.0.0.1:9001 and 127.0.0.1:9002, and are not
-# published. All three use the image of examples/start/Dockerfile, which
+# ngx_mruby, and three mock providers (test/soak/mock_llm.rb): A and C, to
+# which the proxy sends the Messages API, and B, to which it sends the
+# Responses API. The providers run in the network of the nginx container,
+# on 127.0.0.1:9001, 127.0.0.1:9002 and 127.0.0.1:9003, and are not
+# published. All four use the image of examples/start/Dockerfile, which
 # has Ruby for the build.
 services:
   nginx:
@@ -775,6 +807,23 @@ services:
     command: ruby /mock/mock_llm.rb --port 9002
     healthcheck:
       test: ["CMD", "ruby", "-rsocket", "-e", "Socket.tcp('127.0.0.1', 9002, connect_timeout: 1).close"]
+      start_period: 120s
+      start_interval: 1s
+      interval: 30s
+      timeout: 2s
+      retries: 3
+
+  provider-c:
+    build:
+      context: ../..
+      dockerfile: examples/start/Dockerfile
+    network_mode: "service:nginx"
+    init: true
+    volumes:
+      - ../../test/soak/mock_llm.rb:/mock/mock_llm.rb:ro
+    command: ruby /mock/mock_llm.rb --port 9003
+    healthcheck:
+      test: ["CMD", "ruby", "-rsocket", "-e", "Socket.tcp('127.0.0.1', 9003, connect_timeout: 1).close"]
       start_period: 120s
       start_interval: 1s
       interval: 30s

@@ -44,6 +44,7 @@ module AgentProxy
 
     store = r.store
     store[:client] = client['id']
+    store[:credentials] = client['credentials']
     v = Nginx::Var.new
     v.agent_client = client['id']
     model = begin
@@ -82,16 +83,20 @@ module AgentProxy
   end
 
   # Assigns the variables that proxy_pass and proxy_set_header read: the
-  # upstream block, the Host and TLS server name, and the credential of the
-  # provider. proxy_set_header sends no header whose value is empty. The
-  # provider's name goes to $agent_provider of the log line.
+  # upstream block, the Host and TLS server name, and the credential for
+  # the provider: the client's own credential for it when the key has one
+  # (credentials in tables.rb), otherwise the provider's. proxy_set_header
+  # sends no header whose value is empty. The provider's name goes to
+  # $agent_provider of the log line.
   def route(r, name)
     provider = PROVIDERS[name]
+    own = r.store[:credentials]
+    credential = (own && own[name]) || provider
     v = Nginx::Var.new
     v.agent_upstream = provider['upstream']
     v.agent_upstream_host = provider['host']
-    v.agent_upstream_api_key = provider['x-api-key'].to_s
-    v.agent_upstream_authorization = provider['authorization'].to_s
+    v.agent_upstream_api_key = credential['x-api-key'].to_s
+    v.agent_upstream_authorization = credential['authorization'].to_s
     v.agent_provider = name
   end
 
