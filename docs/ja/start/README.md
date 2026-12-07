@@ -6,7 +6,7 @@
 
 ## 始める前に<wbr>用意するもの
 
-Composeプラグイン付きのDocker（`docker compose`）、git、curl、ネットワーク接続が必要です。初回はソースからnginxとmrubyをビルドします。nginxはnginx.orgから、`build_config.rb.lock`で固定したgemはGitHubから取得します。以降はイメージを再利用します。検証済みのv3イメージは未提供です。
+Composeプラグイン付きのDocker（`docker compose`）、git、curl、ネットワーク接続が必要です。初回はソースからnginxとmrubyをビルドします。nginxはnginx.orgから、`build_config.rb.lock`で固定したgemはGitHubから取得します。以降はイメージを再利用します。検証済みのv3のイメージは、まだ提供していません。
 
 [`compose.yaml`](../../../examples/start/compose.yaml)のポート8080は`127.0.0.1`だけで公開します。2つのmock APIはコンテナ内のループバックで待ち受け、ホストには公開しません。キーはすべて公開のデモ用文字列です。公開サービスでは使用しないでください。
 
@@ -113,7 +113,7 @@ $ docker compose logs --no-log-prefix nginx | grep req-2
 
 ## 実行する<wbr>ファイル
 
-`nginx.conf`はaccessハンドラ、logハンドラ、名前付きupstream、mockのエンドポイントを接続します。基本の`/hello`ハンドラも残しています。このフォルダはコンテナ内へ読み取り専用でマウントされるため、ファイルはホスト側で編集します。
+`nginx.conf`はaccessハンドラ、logハンドラ、名前付きupstream、mockのエンドポイントを接続します。基本の`/hello`ハンドラも残しています。このフォルダはコンテナ内へ読み取り専用でマウントされるため、ファイルはホストの側で編集してください。
 
 ```text title="client.conf"
 # Local demonstration credentials, not for a public service.

@@ -769,7 +769,8 @@ sh test/check_added_files.sh origin/<base> HEAD   # the files job: no added file
   the checks of the build job of `site.yml` (`npm run
   build`, the 2.x pages of `origin/master` or of `NGX_MRUBY_V2_TREE`,
   `npm test`, `check_links.py` on the Markdown files that git tracks,
-  `npm run check`, `contrast.py`, the Ruby blocks with `mrbc`, which it
+  `npm run check`, `contrast.py`, then `check-design-md.mjs`, which is
+  not a step of `site.yml`, the Ruby blocks with `mrbc`, which it
   skips and says so when neither `MRBC` nor `mruby/build/host/bin/mrbc`
   exists, and `check-v2.mjs --no-browser`), then every browser check,
   which no CI job runs (`npm run check:browser`: the styles and the
@@ -1165,8 +1166,9 @@ npm run preview           # serves dist/ at http://localhost:4321/
     blocks and the colors of highlighted spans included), monospace only
     for code and numbers, no shadow, gradient or backdrop filter (also
     with the search dialog open, while its results load and after, and
-    with the menu open), margins, paddings, gaps and radii from the sets
-    of 4.5, durations of 4.8, at most 90 characters per English line at
+    with the menu open), no border on one side of a box, margins,
+    paddings and gaps from the spacing of `site/DESIGN.md`, radii {0, 4,
+    8, 999}, durations of its "Motion", at most 90 characters per English line at
     1440 px, no horizontal scroll, gutters of 20 px or more at 402 px, the
     line count of the home page heading, the right edge of Japanese text
     at 402 px and no `text-wrap` pretty or balance on
@@ -1199,9 +1201,13 @@ npm run preview           # serves dist/ at http://localhost:4321/
     category with no failed audit on three page types in both languages
     (`lighthouse` of `package-lock.json`, in Playwright's Chromium).
   The others:
-  - `python3 scripts/contrast.py [--tokens FILE] [--markdown]` (`npm run
-    check:contrast`): the contrast of palette A of 4.6 and of the code
-    colors in both themes, read from `tokens.css`;
+  - `python3 scripts/contrast.py [--tokens FILE]` (`npm run
+    check:contrast`): the role pairs of "Colors" in `site/DESIGN.md` and
+    the code colors in both themes, read from `tokens.css`, with each code
+    color at least 40 degrees of hue from the result mark;
+  - `node scripts/check-design-md.mjs [--design FILE] [--tokens FILE]`
+    (`npm run check:design`): the colors, radii, spacing, type and motion
+    of the front matter of `site/DESIGN.md` are the values of `tokens.css`;
   - `sh scripts/check-offline-build.sh [SITE_DIR]` (`npm run
     check:offline`): `npm run build` succeeds with network access blocked
     (`sudo unshare --net` on Linux, `sandbox-exec` on macOS), after a probe
@@ -1212,7 +1218,7 @@ npm run preview           # serves dist/ at http://localhost:4321/
   in both languages, light and dark, in the two configured patterns, 1440 by 900 px in Chromium and
   402 by 664 px in WebKit, and in `review/` the definition and the
   diagram that the owner reviews, with an `index.md`. No image is
-  committed or attached to a pull request (4.12). The browser checks and
+  committed or attached to a pull request ("Checks" in `site/DESIGN.md`). The browser checks and
   the screenshots need Chromium and WebKit for the `playwright` of
   `package-lock.json`: `npx playwright install chromium webkit` (locally,
   with `PLAYWRIGHT_BROWSERS_PATH` set to a directory under `.claude/tmp/`

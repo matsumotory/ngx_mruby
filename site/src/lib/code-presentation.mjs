@@ -19,12 +19,14 @@ const LANGUAGE_NAMES = {
   http: 'HTTP', json: 'JSON', toml: 'TOML', markdown: 'Markdown', md: 'Markdown', dockerfile: 'Dockerfile',
   yaml: 'YAML', yml: 'YAML', text: 'Text', txt: 'Text', c: 'C', js: 'JavaScript', javascript: 'JavaScript',
 };
-// Puts a <wbr> after each _ or - of the text nodes of a unit (not at its end).
+// Puts a <wbr> after each _ - , : :: { ( [ / and before each . that leads
+// a name, in the text nodes of a unit (not at its end): the places where a
+// unit wider than its whole line breaks first.
 function addSoftBreaks(nodes) {
   for (let n = 0; n < nodes.length; n++) {
     const node = nodes[n];
     if (node.type === 'text') {
-      const parts = node.value.split(/(?<=[_-])(?=.)/);
+      const parts = node.value.split(/(?<=[_\-,{(\[\/])(?=[^\s,;)\]}])|(?<=[^:]:)(?=[^:\s,;)\]}])|(?<=\w)(?=\.\w)|(?<=::)(?=\w)/);
       if (parts.length > 1) {
         const out = parts.flatMap((value, i) => i ? [{ type: 'element', tagName: 'wbr', properties: {}, children: [] }, { type: 'text', value }] : [{ type: 'text', value }]);
         nodes.splice(n, 1, ...out);
@@ -82,11 +84,19 @@ export const codePresentation = {
       // '...'), with backslash escapes; the quotes count as inside.
       const ruby = /^(ruby|rb|crystal|js|javascript|ts|typescript)$/.test(codeBlock.language);
       const inString = [];
-      for (let i = 0, quote = ''; i < source.length; i++) {
+      // In Ruby, the code of an interpolation #{...} in a double-quoted
+      // string is outside the string.
+      for (let i = 0, quote = '', interp = 0; i < source.length; i++) {
         const c = source[i];
+        if (interp) {
+          if (c === '{') interp++;
+          else if (c === '}' && --interp === 0) { inString[i] = true; continue; }
+          if (interp) continue;
+        }
         if (quote) {
           inString[i] = true;
           if (c === '\\') { inString[++i] = true; continue; }
+          if (ruby && quote === '"' && c === '#' && source[i + 1] === '{') { inString[++i] = true; interp = 1; continue; }
           if (c === quote) quote = '';
         } else if ((c === '"' || c === "'") && !/\w/.test(source[i - 1] ?? '')) {
           quote = c;
@@ -104,8 +114,10 @@ export const codePresentation = {
           // inside a string literal (only its spaces break), a name, a
           // namespace (::) or a file extension.
           const at = match.index + i;
-          const outside = !inString[at] && !inString[at + 1];
-          const methodCall = ruby && word[i + 1] === '.' && /[A-Za-z_]/.test(word[i + 2] ?? '') && /[\w)\]"'?!]/.test(word[i]) && !/\d/.test(word[i]);
+          // The character before the break is outside a string; a string
+          // may start right after it (after [ or ( or a space).
+          const outside = !inString[at] || (inString[at] && !inString[at + 1] && /["']/.test(word[i]));
+          const methodCall = ruby && !inString[at + 1] && word[i + 1] === '.' && /[A-Za-z_]/.test(word[i + 2] ?? '') && /[\w)\]"'?!]/.test(word[i]) && !/\d/.test(word[i]);
           const excerptBreak = heroTrace && word.slice(i + 1).startsWith('.incr');
           const boundary = excerptBreak || (outside && (
             /[,;([{]/.test(word[i])
@@ -144,8 +156,8 @@ export const codePresentation = {
         }
         children.push(...slice(original, offset, end).children);
         // A unit wider than its line must break inside: give it the places
-        // after _ and - first, so that a long name breaks between its parts
-        // rather than at any character.
+        // between the parts of names and of a string's content first, so
+        // that it breaks there rather than at any character.
         if (word.length > 16) addSoftBreaks(children);
         return [{ type: 'element', tagName: 'span', properties: { className: ['code-unit', ...(trace && word === 'count > limit' ? ['trace-comparison'] : [])] }, children }];
       });
