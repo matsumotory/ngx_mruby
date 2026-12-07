@@ -208,8 +208,14 @@ the reference proxy, with the Anthropic API and the OpenAI API as its
 providers. Both clients worked with the settings below. The run found two
 defects of the example, which it no longer has: it did not count the
 tokens of prompt caching, and it did not read the events of a stream that
-the provider compressed. The corrected example has been run with the
-mocks only.
+the provider compressed. On 2026-12-08, the corrected proxy was run the same way, with Claude
+Code, Codex and curl. Every stream arrived uncompressed and was charged,
+although the clients asked for compressed answers. The cache writes and
+cache reads of the Messages API were charged as Claude Code's own record
+of the usage shows them. The cache writes of the Responses API were
+charged as Codex's record shows them; the run saw no cache read of the
+Responses API from a real client, and the tests check that path with the
+mock.
 
 The stable 2.7 documentation describes current behavior. Planned v3 APIs
 must not be copied into a 2.7 configuration. A future API example is not
