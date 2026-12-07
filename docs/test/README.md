@@ -314,7 +314,7 @@ the base when the check needs no pull request ("Before the tag" in
 [docs/releases/README.md](../releases/README.md)), and on "Run workflow"
 without the input `base` (the second table). A change that only one of the
 other cells can show (for example a change for the dynamic module with
-nginx 1.31.8) is checked locally with that version (`nginx_version`, or the `NGINX_VERSION` of the
+nginx 1.31.10) is checked locally with that version (`nginx_version`, or the `NGINX_VERSION` of the
 cell, with `BUILD_DYNAMIC_MODULE`), and the pull request can have the
 label `full-matrix` to run every cell.
 
@@ -336,7 +336,7 @@ checkout of its own (a `git archive` of the head), so that the change of
 `ONLY_BUILD_NGX_MRUBY` ([Testing](#testing) says why):
 
 ```console
-$ V=1.30.6
+$ V=1.30.8
 $ printf 'NGINX_SRC_MAJOR=%s\nNGINX_SRC_MINOR=%s\nNGINX_SRC_PATCH=%s\nNGINX_SRC_VER=nginx-%s\n' $(echo $V | tr . ' ') $V > nginx_version
 $ sh test.sh
 ```
@@ -2462,7 +2462,7 @@ the nginx binary. `NDK_LINKED=1 BUILD_DYNAMIC_MODULE=1 sh test.sh` builds
 that layout: it leaves the make variable at `--add-module`, and the test
 configuration and the helpers load `ngx_http_mruby_module.so` alone. The
 cells of a pull request keep NDK as a dynamic module, the layout of the
-images; one cell of the full matrix, nginx 1.31.8 with the dynamic module,
+images; one cell of the full matrix, nginx 1.31.10 with the dynamic module,
 runs with `NDK_LINKED` (nightly, on a tag, with the label `full-matrix`
 and on "Run workflow"). After the install, `test.sh` reads from `nginx -V`
 how nginx was configured to add NDK, and stops when that is not what the

@@ -738,7 +738,7 @@ sh test/check_added_files.sh origin/<base> HEAD   # the files job: no added file
   `test/ci/changes.sh` gives `build` `standard` or `full` also runs the
   suite with the static module on the oldest nginx of its build matrix,
   which the four cells of a PR there do not include (`AGENTS.md` on
-  `master`). On `next`, the oldest nginx of the build matrix (1.30.6, the
+  `master`). On `next`, the oldest nginx of the build matrix (1.30.8, the
   oldest version of `NGINX_VERSION` of `full_matrix` in
   `.github/workflows/test.yml`) is the nginx of the dynamic cell that
   every such PR runs, so a difference between nginx versions, such as a
