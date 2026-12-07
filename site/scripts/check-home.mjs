@@ -38,8 +38,13 @@
 // - the links of the future use cases (.direction-usecase) lead to the row
 //   of the use case in the ledger of docs/proposals/edge-control.md: an
 //   <a id="row-..."> in the first cell of a row of its table, so that the
-//   reader lands on the row with the features and the status, and the text
-//   of each link holds the name of that row as the ledger gives it.
+//   reader lands on the row with the features and the status: the row of its
+//   own use case (row-<data-use-case>) in docs/proposals/edge-control.md,
+//   and the text of each link holds the name of that row as the ledger
+//   gives it;
+// - the built guides/edge-control and ja/guides/edge-control link every row
+//   of the ledger: the English text is the name of the row, the Japanese
+//   text is that of the link of the Japanese home page to the same row.
 //
 //   node scripts/check-home.mjs [--dist DIR] [--repo DIR]
 import fs from 'node:fs';
@@ -81,6 +86,9 @@ function codeBlockTexts(tree) {
 function main() {
   const opt = args();
   const problems = [];
+  // The text of each use-case link of the home pages, by language and row
+  const homeRows = new Map();
+  let guideLinks = 0;
   let files = 0;
   for (const [i, rel] of HOME_PAGES.entries()) {
     const route = i === 0 ? '' : 'ja';
@@ -224,20 +232,48 @@ function main() {
     if (!cases.length) problems.push(`${where}: no .direction-usecase`);
     for (const item of cases) {
       const a = elements(item).find((e) => e.tagName === 'a' && e.properties?.href);
-      const fragment = a ? String(a.properties.href).split('#')[1] ?? '' : '';
+      const [file, fragment = ''] = a ? String(a.properties.href).split('#') : [''];
       const row = rows.get(fragment);
+      const own = `row-${item.properties?.dataUseCase}`;
       if (!row) problems.push(`${where}: the link of the use case ${item.properties?.dataUseCase} leads to #${fragment}, not to the <a id="row-..."> of a row of the ledger in docs/proposals/edge-control.md`);
+      else if (fragment !== own) problems.push(`${where}: the link of the use case ${item.properties?.dataUseCase} leads to #${fragment}, the row of another use case, not to #${own}`);
+      else if (!file.endsWith('/docs/proposals/edge-control.md')) problems.push(`${where}: the link of the use case ${item.properties?.dataUseCase} leads to ${file}, not to docs/proposals/edge-control.md`);
       else if (!linkText(a).includes(row)) problems.push(`${where}: the link of the use case ${item.properties?.dataUseCase} says "${linkText(a)}", without the name of its row of the ledger, "${row}"`);
+      else homeRows.set(`${route}#${fragment}`, linkText(a));
     }
     const figure = PERFORMANCE.exec(text);
     if (figure) problems.push(`${where}: a performance figure without its date and method: "${text.slice(Math.max(0, figure.index - 40), figure.index + 40).replace(/\s+/g, ' ')}" (Q8)`);
+  }
+  // The guides link the same rows (docs/guides/edge-control.md and
+  // docs/ja/guides/edge-control.md): the English guide with the row name
+  // of the ledger, the Japanese guide with the same text as the link of the
+  // Japanese home page to that row; every row once.
+  const ledgerRows = new Map([...fs.readFileSync(path.join(opt.repo, 'docs/proposals/edge-control.md'), 'utf8').matchAll(/^\| <a id="(row-[^"]+)"><\/a>\[([^\]]+)\]\(#/gm)].map((m) => [m[1], m[2]]));
+  for (const [route, ja] of [['guides/edge-control', false], ['ja/guides/edge-control', true]]) {
+    const html = path.join(opt.dist, route, 'index.html');
+    if (!fs.existsSync(html)) {
+      problems.push(`/${route}/: missing in ${opt.dist}`);
+      continue;
+    }
+    const content = elements(readHtml(html)).find((e) => hasClass(e, 'site-markdown-content'));
+    const seen = new Set();
+    for (const a of elements(content ?? {}).filter((e) => e.tagName === 'a' && /\/docs\/proposals\/edge-control\.md#row-/.test(String(e.properties?.href ?? '')))) {
+      const fragment = String(a.properties.href).split('#')[1];
+      const text = textContent(a).trim().replace(/\s+/g, ' ');
+      const want = ja ? homeRows.get(`ja#${fragment}`) : ledgerRows.get(fragment);
+      guideLinks++;
+      seen.add(fragment);
+      if (!want) problems.push(`/${route}/: a link leads to #${fragment}, which is not a row of the ledger${ja ? ' that the Japanese home page links' : ''}`);
+      else if (text !== want) problems.push(`/${route}/: the link to #${fragment} says "${text}", not "${want}"${ja ? ', the text of the Japanese home page' : ', the name of the row in the ledger'}`);
+    }
+    for (const id of ledgerRows.keys()) if (!seen.has(id)) problems.push(`/${route}/: no link to the row #${id} of the ledger`);
   }
   for (const p of problems) console.log(p);
   if (problems.length) {
     console.log(`check-home: ${problems.length} problem(s); ${HOME_PAGES.length} home pages`);
     process.exit(1);
   }
-  console.log(`check-home: ok; ${HOME_PAGES.length} home pages show the ${files} files that their case compares, with the case, the date and the commit; performance figures only in the measured block, with its month, method and source, and none elsewhere; every link text of main leads to one address, and on /ja/ the links to English documents say so`);
+  console.log(`check-home: ok; ${HOME_PAGES.length} home pages show the ${files} files that their case compares, with the case, the date and the commit; performance figures only in the measured block, with its month, method and source, and none elsewhere; every link text of main leads to one address, and on /ja/ the links to English documents say so; the ${guideLinks} links of the two guides to the rows of the ledger read as the ledger and the Japanese home page`);
 }
 
 main();
