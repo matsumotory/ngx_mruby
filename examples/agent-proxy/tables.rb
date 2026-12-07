@@ -9,30 +9,44 @@ module AgentProxy
   BUDGET_PERIOD = 3600
 
   # Client key => the id of the client in the counters and the log, the
-  # models it may use, and its budgets for BUDGET_PERIOD: tokens, and money
-  # in millionths of a US dollar. The budgets of team are above what the
-  # README and the load tests of the repository use.
+  # models it may use, and its budgets for BUDGET_PERIOD: tokens (every
+  # input token counts, cache reads included, and every output token), and
+  # money in millionths of a US dollar. Both budgets count the requests of
+  # both APIs. The budgets of team are above what the README and the load
+  # tests of the repository use.
   KEYS = {
     'local-key-team' => { 'id' => 'team', 'models' => %w[mock-claude-large mock-claude-small mock-gpt],
                           'tokens' => 1_000_000_000, 'micro_usd' => 10_000_000_000 },
-    'local-key-trial' => { 'id' => 'trial', 'models' => %w[mock-claude-small],
+    'local-key-trial' => { 'id' => 'trial', 'models' => %w[mock-claude-small mock-gpt],
                            'tokens' => 200, 'micro_usd' => 1_000_000 }
   }
 
   # Model => the path of its API, its provider, and the provider that gets
   # the request when the first answers 529 (every model of /v1/messages
-  # names one); the price of a token in millionths of a dollar; and the
-  # fields of GET /v1/models. Claude Code lists a model from the gateway
-  # only when its id contains "claude".
+  # names one); its prices; and the fields of GET /v1/models. Claude Code
+  # lists a model from the gateway only when its id contains "claude".
+  #
+  # The prices are in millionths of a dollar per million tokens: $0.30 per
+  # million tokens is 300_000, the cache-read price of mock-claude-large.
+  # input is the price of the input tokens that the cache does not hold;
+  # cache_write that of the tokens written to the cache for the shorter
+  # lifetime (5 minutes in the Messages API, 30 minutes in the Responses
+  # API), cache_write_long for the longer one (1 hour, 12 hours);
+  # cache_read that of the tokens read from it; output that of the output
+  # tokens. One price for each kind: a price that depends on the length of
+  # the prompt or on the processing tier is not expressed.
   MODELS = {
     'mock-claude-large' => { 'api' => '/v1/messages', 'provider' => 'a', 'fallback' => 'b',
-                             'input_price' => 3, 'output_price' => 15,
+                             'prices' => { 'input' => 3_000_000, 'output' => 15_000_000, 'cache_write' => 3_750_000,
+                                           'cache_write_long' => 6_000_000, 'cache_read' => 300_000 },
                              'display_name' => 'Mock Claude Large', 'created_at' => '2026-12-01T00:00:00Z' },
     'mock-claude-small' => { 'api' => '/v1/messages', 'provider' => 'a', 'fallback' => 'b',
-                             'input_price' => 1, 'output_price' => 5,
+                             'prices' => { 'input' => 1_000_000, 'output' => 5_000_000, 'cache_write' => 1_250_000,
+                                           'cache_write_long' => 2_000_000, 'cache_read' => 100_000 },
                              'display_name' => 'Mock Claude Small', 'created_at' => '2026-12-01T00:00:00Z' },
     'mock-gpt' => { 'api' => '/v1/responses', 'provider' => 'b',
-                    'input_price' => 2, 'output_price' => 8,
+                    'prices' => { 'input' => 2_000_000, 'output' => 8_000_000, 'cache_write' => 2_500_000,
+                                  'cache_write_long' => 5_000_000, 'cache_read' => 200_000 },
                     'display_name' => 'Mock GPT', 'created_at' => '2026-12-01T00:00:00Z' }
   }
 
@@ -45,4 +59,13 @@ module AgentProxy
     'b' => { 'upstream' => 'http://provider_b', 'host' => 'provider-b.test',
              'authorization' => 'Bearer local-upstream-b' }
   }
+
+  # A model without all five prices stops the worker when it starts, with
+  # this message in the error log, instead of letting its requests through
+  # uncharged (the prices of a tables.rb of 3.0.0-beta.1 were input_price
+  # and output_price).
+  PRICE_KEYS = %w[input output cache_write cache_write_long cache_read]
+  MODELS.each do |id, model|
+    raise "#{id}: 'prices' needs #{PRICE_KEYS.join(', ')}" unless PRICE_KEYS.all? { |k| (model['prices'] || {})[k] }
+  end
 end

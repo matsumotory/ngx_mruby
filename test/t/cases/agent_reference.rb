@@ -9,7 +9,9 @@
 #
 # The mock counts (bytes of the request body + 3) / 4 input tokens, and as
 # many output tokens as it sends text events (x-mock-events). The prices of
-# tables.rb are in millionths of a dollar per token.
+# tables.rb are in millionths of a dollar per million tokens, so that the
+# arithmetic below, in dollars per million tokens, gives millionths of a
+# dollar.
 
 t = SimpleTest.new "ngx_mruby test: the reference agent proxy of examples/agent-proxy"
 
@@ -46,8 +48,9 @@ t.assert('agent reference', 'GET /v1/models lists the models of the key, as Clau
                  '{"type":"model","id":"mock-gpt","display_name":"Mock GPT","created_at":"2026-12-01T00:00:00Z"}],' \
                  '"has_more":false,"first_id":"mock-claude-large","last_id":"mock-gpt"}', reference('models')
   t.assert_equal '200|{"data":[' \
-                 '{"type":"model","id":"mock-claude-small","display_name":"Mock Claude Small","created_at":"2026-12-01T00:00:00Z"}],' \
-                 '"has_more":false,"first_id":"mock-claude-small","last_id":"mock-claude-small"}', reference('models_trial')
+                 '{"type":"model","id":"mock-claude-small","display_name":"Mock Claude Small","created_at":"2026-12-01T00:00:00Z"},' \
+                 '{"type":"model","id":"mock-gpt","display_name":"Mock GPT","created_at":"2026-12-01T00:00:00Z"}],' \
+                 '"has_more":false,"first_id":"mock-claude-small","last_id":"mock-gpt"}', reference('models_trial')
   t.assert_equal "401|#{MESSAGES_401}", reference('models_none')
   t.assert_equal reference_line('models', 'team', '-', '-', 200, ''), reference_log('models')
 end

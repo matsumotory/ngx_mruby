@@ -4,9 +4,10 @@ One local endpoint for agent clients, in front of two providers:
 nginx with ngx_mruby checks the client's key, the model and the key's budget,
 sends the request to the provider of the model with the provider's own
 credential, relays the stream as it arrives, reads the token usage from the
-stream, and charges it to the key. When the provider of a Claude model
-answers 529 (overloaded), the request goes to a second provider. Each
-request leaves one JSON line in the access log.
+stream, the tokens of prompt caching included, and charges it to the key.
+When the provider of a Claude model answers 529 (overloaded), the request
+goes to a second provider. Each request leaves one JSON line in the access
+log.
 
 The two providers are mocks (`test/soak/mock_llm.rb` of this repository):
 provider A answers like the Anthropic Messages API, provider B like the
@@ -63,8 +64,8 @@ $ curl -K team.conf localhost:8080/v1/models
 
 `message.json` asks `mock-claude-large` for a stream. The header
 `x-mock-events: 2` tells the mock to send two text events; the proxy sends
-every request header on to the provider except the client's key. The
-stream reaches the client as the provider sent it:
+every request header on to the provider except the client's key and
+`Accept-Encoding`. The stream reaches the client as the provider sent it:
 
 ```console
 $ curl -K team.conf localhost:8080/v1/messages -H 'x-request-id: req-1' -H 'x-mock-events: 2' --data-binary @message.json
@@ -93,13 +94,29 @@ data: {"type":"message_stop"}
 While the stream passes, the event filter of `nginx.conf` hands
 `message_start` and `message_delta` to `AgentProxy.read_usage`, which keeps
 their usage. At the end of the request, the log handler
-`AgentProxy.charge` adds the tokens and their price (31 × 3 + 2 × 15
-millionths of a dollar for this model) to the counters of the key, and the
-access log writes the line of the request:
+`AgentProxy.charge` adds the tokens and their price to the counters of
+the key, and the access log writes the line of the request. This model
+costs $3 per million input tokens and $15 per million output tokens, so
+the request costs 31 × 3 + 2 × 15 millionths of a dollar:
 
 ```console
 $ docker compose logs --no-log-prefix nginx | grep '"req-1"'
 {"id":"req-1","client":"team","model":"mock-claude-large","provider":"a","status":200,"upstream_status":"200","input_tokens":"31","output_tokens":"2","micro_usd":"123"}
+```
+
+Claude Code and Codex use prompt caching: the provider reports the tokens
+that it wrote to its cache and those that it read from it apart from the
+other input tokens, and prices them differently. The headers
+`x-mock-cache-write` and `x-mock-cache-read` make the mock report 200
+written and 1000 read. The log line counts all 1231 input tokens, and the
+price adds 200 × 3.75 + 1000 × 0.3 millionths of a dollar for them, with
+the cache prices of the model in `tables.rb`:
+
+```console
+$ curl -K team.conf localhost:8080/v1/messages -H 'x-request-id: req-cache' -H 'x-mock-events: 2' -H 'x-mock-cache-write: 200' -H 'x-mock-cache-read: 1000' --data-binary @message.json -o /dev/null -w '%{http_code}\n'
+200
+$ docker compose logs --no-log-prefix nginx | grep '"req-cache"'
+{"id":"req-cache","client":"team","model":"mock-claude-large","provider":"a","status":200,"upstream_status":"200","input_tokens":"1231","output_tokens":"2","micro_usd":"1173"}
 ```
 
 The provider got its own key, not the client's. The mock answers with the
@@ -148,7 +165,8 @@ $ curl -K team.conf localhost:8080/v1/messages -d '{"model":' -w '\n%{http_code}
 
 ## A key over its budget
 
-The key of `trial` may use 200 tokens an hour. The proxy checks the
+The key of `trial` may use 200 tokens an hour, with `mock-claude-small` on
+the Messages API and `mock-gpt` on the Responses API. The proxy checks the
 counters of the key before it sends a request on, and charges the usage
 after the stream, so one request may go above the budget: this one uses
 12 input and 200 output tokens. The counters are in the shared dictionary
@@ -169,6 +187,15 @@ charge, or when nginx restarts.
 $ curl -K trial.conf localhost:8080/v1/messages -d '{"model": "mock-claude-small", "stream": true}' -w '\n%{http_code} %header{retry-after}\n'
 {"type":"error","error":{"type":"rate_limit_error","message":"the budget of this key is used up"}}
 429 3600
+```
+
+The budget counts the requests of both APIs, so the key's Responses
+request gets 429 as well, in the error format of that API:
+
+```console
+$ curl -K trial.conf localhost:8080/v1/responses -d '{"model": "mock-gpt", "stream": true, "input": "Say hello."}' -w '\n%{http_code}\n'
+{"error":{"message":"the budget of this key is used up","type":"rate_limit_error","param":null,"code":null}}
+429
 ```
 
 ## Fall back when a provider is overloaded
@@ -207,6 +234,13 @@ $ docker compose up -d --wait --no-deps provider-a
 
 - A response without a stream (`"stream": false`) goes through, but its
   usage is not charged: the event filter reads only server-sent events.
+- The proxy asks the providers for uncompressed streams (it clears
+  `Accept-Encoding`), so that the event filter can read them, and the
+  clients get them uncompressed too.
+- The token budget counts every input token, cache reads included.
+- Each model has one price for each kind of token: prices that depend on
+  the length of the prompt or on the processing tier are not expressed.
+- The price of a request is rounded up to a whole millionth of a dollar.
 - The budget is checked before a request and charged after it, so the
   requests that are in flight when a key reaches its budget all finish.
 - Only `/v1/messages`, `/v1/responses` and `GET /v1/models` are proxied;
@@ -214,6 +248,8 @@ $ docker compose up -d --wait --no-deps provider-a
 - A request to upgrade to WebSocket gets 400: the proxy relays the
   Responses API over HTTP only.
 - The keys and prices are in `tables.rb`, which nginx reads when it starts.
+  A model of `tables.rb` without its five prices stops the workers at the
+  start, with the model in the error log.
 
 ## Real providers
 
@@ -298,8 +334,16 @@ http {
     mruby_variable $agent_output_tokens "-";
     mruby_variable $agent_micro_usd "-";
 
+    # The id of the log line: the X-Request-Id of the client, or, when the
+    # client sends none, as Claude Code and Codex do, the id that nginx
+    # generates for the request (32 hexadecimal digits).
+    map $http_x_request_id $agent_request_id {
+        ""      $request_id;
+        default $http_x_request_id;
+    }
+
     log_format agent escape=json
-        '{"id":"$http_x_request_id","client":"$agent_client","model":"$agent_model",'
+        '{"id":"$agent_request_id","client":"$agent_client","model":"$agent_model",'
         '"provider":"$agent_provider","status":$status,"upstream_status":"$upstream_status",'
         '"input_tokens":"$agent_input_tokens","output_tokens":"$agent_output_tokens",'
         '"micro_usd":"$agent_micro_usd"}';
@@ -333,14 +377,19 @@ http {
         mruby_log_handler_code 'AgentProxy.charge(Nginx::Request.new)';
 
         # The provider gets its own credential in place of the client's, and
-        # its own Host. Every other request header goes on unchanged. A
-        # provider on https also needs its TLS server name and the check of
-        # its certificate ("Real providers" in README.md).
+        # its own Host. Every other request header goes on unchanged, except
+        # Accept-Encoding: the event filter reads the bytes of the stream as
+        # they arrive and does not decode Content-Encoding, so the usage of
+        # a compressed stream would not be charged. The clients get the
+        # stream uncompressed as well. A provider on https also needs its
+        # TLS server name and the check of its certificate ("Real providers"
+        # in README.md).
         proxy_http_version 1.1;
         proxy_set_header Connection "";
         proxy_set_header Host $agent_upstream_host;
         proxy_set_header x-api-key $agent_upstream_api_key;
         proxy_set_header Authorization $agent_upstream_authorization;
+        proxy_set_header Accept-Encoding "";
 
         # Relay a stream as it arrives. A provider that sends no response
         # header within 60 s is given up (504); a stream may pause for up to
@@ -485,39 +534,89 @@ module AgentProxy
 
   # The event filter: keeps the usage of message_start and message_delta
   # (Messages API) or of the terminal response.* event (Responses API) in
-  # the store of the request. message_delta has the output tokens so far.
+  # the store of the request: the input and output tokens, the tokens
+  # written to the prompt cache (:cache_write, with the part written for
+  # the longer lifetime in :cache_write_long) and those read from it
+  # (:cache_read). A value of a later event replaces that of an earlier
+  # one; message_delta has the output tokens so far. A field that the
+  # event does not have is left as it is.
   def read_usage(r)
     e = Nginx::Filter::Event.new
-    usage = case e.name
-            when 'message_start' then e.json('message', 'usage')
-            when 'message_delta' then e.json('usage')
-            else e.json('response', 'usage')
-            end
-    return unless usage
+    case e.name
+    when 'message_start'
+      usage = e.json('message', 'usage')
+      return unless usage
 
-    store = r.store
+      store = r.store
+      keep_messages(store, usage)
+      split = usage['cache_creation']
+      store[:cache_write_long] = split['ephemeral_1h_input_tokens'] if split && split['ephemeral_1h_input_tokens']
+    when 'message_delta'
+      usage = e.json('usage')
+      keep_messages(r.store, usage) if usage
+    else
+      usage = e.json('response', 'usage')
+      return unless usage
+
+      store = r.store
+      store[:input_tokens] = usage['input_tokens'] if usage['input_tokens']
+      store[:output_tokens] = usage['output_tokens'] if usage['output_tokens']
+      details = usage['input_tokens_details']
+      return unless details
+
+      store[:cache_read] = details['cached_tokens'] if details['cached_tokens']
+      store[:cache_write] = details['cache_write_tokens'] if details['cache_write_tokens']
+      split = details['cache_write_tokens_details']
+      store[:cache_write_long] = split['ttl_12h_tokens'] if split && split['ttl_12h_tokens']
+    end
+  end
+
+  # The fields of a usage object of the Messages API, whose input_tokens
+  # leaves out the tokens written to the cache and read from it.
+  def keep_messages(store, usage)
     store[:input_tokens] = usage['input_tokens'] if usage['input_tokens']
     store[:output_tokens] = usage['output_tokens'] if usage['output_tokens']
+    store[:cache_write] = usage['cache_creation_input_tokens'] if usage['cache_creation_input_tokens']
+    store[:cache_read] = usage['cache_read_input_tokens'] if usage['cache_read_input_tokens']
   end
 
   # The log handler, which runs before access_log: charges the usage that
   # read_usage kept to the counters of the key, and assigns the tokens and
   # the price to the variables of the log line. admit and route assigned the
   # client, the model and the provider before the request went on.
+  #
+  # The price is in picodollars (prices per million tokens in millionths of
+  # a dollar, times tokens), rounded up to a whole millionth of a dollar, so
+  # that the rounding never lets a budget be exceeded. The Responses API
+  # counts the tokens written to the cache and read from it inside
+  # input_tokens, the Messages API beside it. Tokens written to the cache
+  # beyond the split of message_start (a message_delta may report more) are
+  # priced as written for the shorter lifetime. The input tokens of the log
+  # line and of the token budget are all input tokens, cache reads included.
   def charge(r)
     store = r.store
     return unless store[:model] && (store[:input_tokens] || store[:output_tokens])
 
     spec = MODELS[store[:model]]
+    price = spec['prices']
     input = store[:input_tokens].to_i
     output = store[:output_tokens].to_i
-    micro_usd = input * spec['input_price'] + output * spec['output_price']
+    write = store[:cache_write].to_i
+    long = store[:cache_write_long].to_i
+    read = store[:cache_read].to_i
+    long = write if long > write
+    uncached = spec['api'] == '/v1/responses' ? input - read - write : input
+    uncached = 0 if uncached < 0
+    total_input = uncached + write + read
+    pico = uncached * price['input'] + (write - long) * price['cache_write'] + long * price['cache_write_long'] +
+           read * price['cache_read'] + output * price['output']
+    micro_usd = (pico + 999_999) / 1_000_000
     v = Nginx::Var.new
-    v.agent_input_tokens = input.to_s
+    v.agent_input_tokens = total_input.to_s
     v.agent_output_tokens = output.to_s
     v.agent_micro_usd = micro_usd.to_s
     dict = Nginx::SharedDict['agent_usage']
-    dict.incr("tokens:#{store[:client]}", input + output, BUDGET_PERIOD)
+    dict.incr("tokens:#{store[:client]}", total_input + output, BUDGET_PERIOD)
     dict.incr("micro_usd:#{store[:client]}", micro_usd, BUDGET_PERIOD)
   end
 
@@ -542,7 +641,8 @@ end
 ```
 
 `tables.rb` holds the keys, the models and the providers. Each worker
-runs it when it starts (`mruby_init_worker`).
+runs it when it starts (`mruby_init_worker`), as the user that
+`nginx.conf` names.
 
 ```ruby title="tables.rb"
 # The tables of the reference agent proxy (README.md in this folder): the
@@ -556,30 +656,44 @@ module AgentProxy
   BUDGET_PERIOD = 3600
 
   # Client key => the id of the client in the counters and the log, the
-  # models it may use, and its budgets for BUDGET_PERIOD: tokens, and money
-  # in millionths of a US dollar. The budgets of team are above what the
-  # README and the load tests of the repository use.
+  # models it may use, and its budgets for BUDGET_PERIOD: tokens (every
+  # input token counts, cache reads included, and every output token), and
+  # money in millionths of a US dollar. Both budgets count the requests of
+  # both APIs. The budgets of team are above what the README and the load
+  # tests of the repository use.
   KEYS = {
     'local-key-team' => { 'id' => 'team', 'models' => %w[mock-claude-large mock-claude-small mock-gpt],
                           'tokens' => 1_000_000_000, 'micro_usd' => 10_000_000_000 },
-    'local-key-trial' => { 'id' => 'trial', 'models' => %w[mock-claude-small],
+    'local-key-trial' => { 'id' => 'trial', 'models' => %w[mock-claude-small mock-gpt],
                            'tokens' => 200, 'micro_usd' => 1_000_000 }
   }
 
   # Model => the path of its API, its provider, and the provider that gets
   # the request when the first answers 529 (every model of /v1/messages
-  # names one); the price of a token in millionths of a dollar; and the
-  # fields of GET /v1/models. Claude Code lists a model from the gateway
-  # only when its id contains "claude".
+  # names one); its prices; and the fields of GET /v1/models. Claude Code
+  # lists a model from the gateway only when its id contains "claude".
+  #
+  # The prices are in millionths of a dollar per million tokens: $0.30 per
+  # million tokens is 300_000, the cache-read price of mock-claude-large.
+  # input is the price of the input tokens that the cache does not hold;
+  # cache_write that of the tokens written to the cache for the shorter
+  # lifetime (5 minutes in the Messages API, 30 minutes in the Responses
+  # API), cache_write_long for the longer one (1 hour, 12 hours);
+  # cache_read that of the tokens read from it; output that of the output
+  # tokens. One price for each kind: a price that depends on the length of
+  # the prompt or on the processing tier is not expressed.
   MODELS = {
     'mock-claude-large' => { 'api' => '/v1/messages', 'provider' => 'a', 'fallback' => 'b',
-                             'input_price' => 3, 'output_price' => 15,
+                             'prices' => { 'input' => 3_000_000, 'output' => 15_000_000, 'cache_write' => 3_750_000,
+                                           'cache_write_long' => 6_000_000, 'cache_read' => 300_000 },
                              'display_name' => 'Mock Claude Large', 'created_at' => '2026-12-01T00:00:00Z' },
     'mock-claude-small' => { 'api' => '/v1/messages', 'provider' => 'a', 'fallback' => 'b',
-                             'input_price' => 1, 'output_price' => 5,
+                             'prices' => { 'input' => 1_000_000, 'output' => 5_000_000, 'cache_write' => 1_250_000,
+                                           'cache_write_long' => 2_000_000, 'cache_read' => 100_000 },
                              'display_name' => 'Mock Claude Small', 'created_at' => '2026-12-01T00:00:00Z' },
     'mock-gpt' => { 'api' => '/v1/responses', 'provider' => 'b',
-                    'input_price' => 2, 'output_price' => 8,
+                    'prices' => { 'input' => 2_000_000, 'output' => 8_000_000, 'cache_write' => 2_500_000,
+                                  'cache_write_long' => 5_000_000, 'cache_read' => 200_000 },
                     'display_name' => 'Mock GPT', 'created_at' => '2026-12-01T00:00:00Z' }
   }
 
@@ -592,6 +706,15 @@ module AgentProxy
     'b' => { 'upstream' => 'http://provider_b', 'host' => 'provider-b.test',
              'authorization' => 'Bearer local-upstream-b' }
   }
+
+  # A model without all five prices stops the worker when it starts, with
+  # this message in the error log, instead of letting its requests through
+  # uncharged (the prices of a tables.rb of 3.0.0-beta.1 were input_price
+  # and output_price).
+  PRICE_KEYS = %w[input output cache_write cache_write_long cache_read]
+  MODELS.each do |id, model|
+    raise "#{id}: 'prices' needs #{PRICE_KEYS.join(', ')}" unless PRICE_KEYS.all? { |k| (model['prices'] || {})[k] }
+  end
 end
 ```
 
@@ -671,9 +794,10 @@ show-error
 ```
 
 ```text title="trial.conf"
-# The local key of the client trial, which may use mock-claude-small only,
-# and 200 tokens an hour. All keys of this example are public demonstration
-# values, not for a service that others can reach.
+# The local key of the client trial, which may use mock-claude-small and
+# mock-gpt, and 200 tokens an hour of both together. All keys of this
+# example are public demonstration values, not for a service that others
+# can reach.
 header = "content-type: application/json"
 header = "x-api-key: local-key-trial"
 silent

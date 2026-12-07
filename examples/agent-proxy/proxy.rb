@@ -97,39 +97,89 @@ module AgentProxy
 
   # The event filter: keeps the usage of message_start and message_delta
   # (Messages API) or of the terminal response.* event (Responses API) in
-  # the store of the request. message_delta has the output tokens so far.
+  # the store of the request: the input and output tokens, the tokens
+  # written to the prompt cache (:cache_write, with the part written for
+  # the longer lifetime in :cache_write_long) and those read from it
+  # (:cache_read). A value of a later event replaces that of an earlier
+  # one; message_delta has the output tokens so far. A field that the
+  # event does not have is left as it is.
   def read_usage(r)
     e = Nginx::Filter::Event.new
-    usage = case e.name
-            when 'message_start' then e.json('message', 'usage')
-            when 'message_delta' then e.json('usage')
-            else e.json('response', 'usage')
-            end
-    return unless usage
+    case e.name
+    when 'message_start'
+      usage = e.json('message', 'usage')
+      return unless usage
 
-    store = r.store
+      store = r.store
+      keep_messages(store, usage)
+      split = usage['cache_creation']
+      store[:cache_write_long] = split['ephemeral_1h_input_tokens'] if split && split['ephemeral_1h_input_tokens']
+    when 'message_delta'
+      usage = e.json('usage')
+      keep_messages(r.store, usage) if usage
+    else
+      usage = e.json('response', 'usage')
+      return unless usage
+
+      store = r.store
+      store[:input_tokens] = usage['input_tokens'] if usage['input_tokens']
+      store[:output_tokens] = usage['output_tokens'] if usage['output_tokens']
+      details = usage['input_tokens_details']
+      return unless details
+
+      store[:cache_read] = details['cached_tokens'] if details['cached_tokens']
+      store[:cache_write] = details['cache_write_tokens'] if details['cache_write_tokens']
+      split = details['cache_write_tokens_details']
+      store[:cache_write_long] = split['ttl_12h_tokens'] if split && split['ttl_12h_tokens']
+    end
+  end
+
+  # The fields of a usage object of the Messages API, whose input_tokens
+  # leaves out the tokens written to the cache and read from it.
+  def keep_messages(store, usage)
     store[:input_tokens] = usage['input_tokens'] if usage['input_tokens']
     store[:output_tokens] = usage['output_tokens'] if usage['output_tokens']
+    store[:cache_write] = usage['cache_creation_input_tokens'] if usage['cache_creation_input_tokens']
+    store[:cache_read] = usage['cache_read_input_tokens'] if usage['cache_read_input_tokens']
   end
 
   # The log handler, which runs before access_log: charges the usage that
   # read_usage kept to the counters of the key, and assigns the tokens and
   # the price to the variables of the log line. admit and route assigned the
   # client, the model and the provider before the request went on.
+  #
+  # The price is in picodollars (prices per million tokens in millionths of
+  # a dollar, times tokens), rounded up to a whole millionth of a dollar, so
+  # that the rounding never lets a budget be exceeded. The Responses API
+  # counts the tokens written to the cache and read from it inside
+  # input_tokens, the Messages API beside it. Tokens written to the cache
+  # beyond the split of message_start (a message_delta may report more) are
+  # priced as written for the shorter lifetime. The input tokens of the log
+  # line and of the token budget are all input tokens, cache reads included.
   def charge(r)
     store = r.store
     return unless store[:model] && (store[:input_tokens] || store[:output_tokens])
 
     spec = MODELS[store[:model]]
+    price = spec['prices']
     input = store[:input_tokens].to_i
     output = store[:output_tokens].to_i
-    micro_usd = input * spec['input_price'] + output * spec['output_price']
+    write = store[:cache_write].to_i
+    long = store[:cache_write_long].to_i
+    read = store[:cache_read].to_i
+    long = write if long > write
+    uncached = spec['api'] == '/v1/responses' ? input - read - write : input
+    uncached = 0 if uncached < 0
+    total_input = uncached + write + read
+    pico = uncached * price['input'] + (write - long) * price['cache_write'] + long * price['cache_write_long'] +
+           read * price['cache_read'] + output * price['output']
+    micro_usd = (pico + 999_999) / 1_000_000
     v = Nginx::Var.new
-    v.agent_input_tokens = input.to_s
+    v.agent_input_tokens = total_input.to_s
     v.agent_output_tokens = output.to_s
     v.agent_micro_usd = micro_usd.to_s
     dict = Nginx::SharedDict['agent_usage']
-    dict.incr("tokens:#{store[:client]}", input + output, BUDGET_PERIOD)
+    dict.incr("tokens:#{store[:client]}", total_input + output, BUDGET_PERIOD)
     dict.incr("micro_usd:#{store[:client]}", micro_usd, BUDGET_PERIOD)
   end
 
