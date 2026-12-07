@@ -22,11 +22,11 @@ location /hello {
 ```
 
 #### /path/to/hello.rb
-```
+```ruby
 Nginx.echo "Hello World"
 ```
 
-```
+```console
 $ curl http://127.0.0.1/hello
 Hello World
 ```
