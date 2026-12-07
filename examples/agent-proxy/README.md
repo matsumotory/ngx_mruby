@@ -68,8 +68,8 @@ key of the client `team`; `trial.conf` that of the client `trial`.
 With `CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY=1`, Claude Code asks a
 gateway for `GET /v1/models` to find the models it may offer (see the
 [agent proxy guide](../../docs/guides/agent-proxy.md#connect-claude-code)
-for when it does). The proxy answers with the models that `tables.rb` allows for the
-key, in the format of the Anthropic Models API:
+for when it does). The proxy answers with the models that `tables.rb`
+allows for the key, in the format of the Anthropic Models API:
 
 ```console
 $ curl -K team.conf localhost:8080/v1/models
