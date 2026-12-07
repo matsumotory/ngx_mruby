@@ -453,7 +453,7 @@ still cite the old numbers of this section. Read them as the sections of
 | 4.5 (spacing and radii), 4.12 item 3 | "Layout", "Shapes" |
 | 4.6 (color), 4.7 (light and dark), 4.12 item 1 | "Colors" |
 | 4.8 (motion) | "Motion" |
-| 4.9 (narrow screens) | "Layout" (phones), "Typography" (Japanese text) |
+| 4.9 (narrow screens) | "Layout" (phones), "Typography" (Japanese text); its table sentence of 2026-10-31 is replaced by the table rule of "Do's and Don'ts" (a documentation table scrolls in its own box) |
 | 4.10 (header, footer, language link, badges) | "Components" |
 | 4.12 item 4 (how cyber: the means of 4.3) | "Overview" (tone) and "Elevation & Depth" |
 | 4.12, closing rule (specimens and screenshots are not committed or attached) | "Checks" (screenshots) |
@@ -465,8 +465,9 @@ Open work on the design:
   88rem in Japanese) and the caps of the home heading (22.6 and 23.6 em).
   `check-styles.mjs` passes at 1440 and 402 px with the new face, so the
   values hold in the two measured patterns; their margins are not measured.
-- The section on the AI gateway of the home page, to be rebuilt after the
-  pull request on the run of real clients ("Queue" in `docs/HANDOFF.md`).
+- The section on the AI gateway of the home page: ready to start, since the
+  pull request on the run of real clients (#945) is merged ("Queue" in
+  `docs/HANDOFF.md`).
 - The indicator of where a documentation page works in the request (a
   phase indicator for pages of one phase), proposed in the rebrand survey
   and not built.

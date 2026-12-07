@@ -31,16 +31,12 @@ if (states.size !== ledger.split('\n').filter(line => ROW.test(line)).length) {
 // The link of each case leads to its row of the use-case ledger, in English:
 // the <a id="row-..."> in the first cell of the row, where the features and
 // the status are. Its text holds the name of that row as the ledger gives
-// it, which the reader finds there; on /ja/ it also holds the Japanese name
-// that docs/ja/guides/edge-control.md gives to the row, and says that the
-// row is in English. The English guide links the rows with their row
-// names, the Japanese guide with the same texts as the Japanese home page
-// (check-home.mjs compares them), so that links to one place read the same
-// (WCAG 2.4.4) and the ten links read differently. link is that Japanese
-// name.
+// it, which the reader finds there; on /ja/ it says that the ledger is in
+// English (check-home.mjs checks both). The guides link every row in their
+// own words: the English guide with the row names, the Japanese guide with
+// 「…」の行を英語で読む：<row name>.
 const cases = [
   { id: 'mcp-tool-authorization', status: 'designing',
-    link: 'MCPツールの認可とデータのアクセス範囲の検査',
     title: ['MCPツールの呼び出し権限を確認する', 'Check permissions for MCP tool calls'],
     paragraphs: [
       [
@@ -53,7 +49,6 @@ const cases = [
       ],
     ] },
   { id: 'mcp-burst-control', status: 'direction',
-    link: 'MCP呼び出しの集中の制御',
     title: ['MCP呼び出しの集中を制限する', 'Limit bursts of MCP calls'],
     paragraphs: [
       [
@@ -66,7 +61,6 @@ const cases = [
       ],
     ] },
   { id: 'mcp-tool-profiles', status: 'designing',
-    link: 'AIアプリケーション別のMCPツールの出し分け',
     title: ['AIアプリケーション別にMCPツールを出す', 'Fit the MCP tools to each AI application'],
     paragraphs: [
       [
@@ -79,7 +73,6 @@ const cases = [
       ],
     ] },
   { id: 'mcp-progressive-retrieval', status: 'designing',
-    link: '段階的な文書の取得',
     title: ['文書を必要な範囲から取得する', 'Retrieve the needed part of a document'],
     paragraphs: [
       [
@@ -92,7 +85,6 @@ const cases = [
       ],
     ] },
   { id: 'mcp-next-step-guidance', status: 'direction',
-    link: '0件やエラーのときの次の手掛かり',
     title: ['検索結果がない場合の次の手順を伝える', 'Return next steps when a search finds nothing'],
     paragraphs: [
       [
@@ -105,7 +97,6 @@ const cases = [
       ],
     ] },
   { id: 'mcp-trajectory-logging', status: 'direction',
-    link: '調査の軌跡の非同期のロギング',
     title: ['MCPツールの呼び出し順序を観測する', 'Observe sequences of MCP tool calls'],
     paragraphs: [
       [
@@ -118,12 +109,11 @@ const cases = [
       ],
     ] },
   { id: 'llm-api-fallback', status: 'next',
-    link: 'モデルAPIの切替',
     title: ['モデルAPIのエラーで転送先を変える', 'Select another model API endpoint after an error'],
     paragraphs: [
       [
         "モデルAPIの切替をAIゲートウェイで管理する用途です。v3開発版のリファレンス実装のプロキシは、プロバイダが529を返したリクエストを、モデルの代替先のプロバイダへ、そのプロバイダの認証情報で送り直します。結合テストがこれを確かめています。",
-        "上流の429や5xxでの切替と、429の後の待機期間は設計中です。応答を送り始めた後は、別の生成結果につなぎ替えません。",
+        "上流の429や5xxでの切替と、429の後の待機期間は設計中です。レスポンスを送り始めた後は、別の生成結果につなぎ替えません。",
       ],
       [
         "An operator can manage model API fallback at the AI gateway. On the v3 development branch, the reference proxy resends a request that a provider answered with 529 to the model's fallback provider with that provider's credentials, and an integration test runs it.",
@@ -131,7 +121,6 @@ const cases = [
       ],
     ] },
   { id: 'ai-crawler-and-bot-control', status: 'direction',
-    link: 'AIクローラーやエージェントのリクエストの制御',
     title: ['AIクローラーとエージェントの頻度を絞る', 'Limit the request rate of AI crawlers and agents'],
     paragraphs: [
       [
@@ -144,7 +133,6 @@ const cases = [
       ],
     ] },
   { id: 'semantic-cache', status: 'direction',
-    link: 'セマンティックキャッシュ',
     title: ['外部のセマンティックキャッシュを参照する', 'Consult an external semantic cache'],
     paragraphs: [
       [
@@ -157,12 +145,11 @@ const cases = [
       ],
     ] },
   { id: 'log-handler-telemetry', status: 'direction',
-    link: 'log handlerのテレメトリ',
     title: ['log handlerで記録した値を外部へ送る', 'Export metadata recorded by the log handler'],
     paragraphs: [
       [
-        "サービスの運用者が、ステータス、応答時間、転送先を外部の集計基盤で確認する構想です。現在のlog handlerはネットワークの応答を待てないため、上限付きのワーカーキューとタイマーで送信する処理を計画しています。",
-        "収集先の遅延で応答を止めないよう、ノンブロッキングな通信を使います。キューの満杯時や送信失敗時の扱いも定めます。",
+        "サービスの運用者が、ステータス、レスポンスタイム、転送先を外部の集計基盤で確認する構想です。現在のlog handlerはネットワークのレスポンスを待てないため、上限付きのワーカーキューとタイマーで送信する処理を計画しています。",
+        "収集先の遅延でレスポンスを止めないよう、ノンブロッキングな通信を使います。キューの満杯時や送信失敗時の扱いも定めます。",
       ],
       [
         "A service operator could send status, response times and routing decisions to an external collector. Since the current log handler cannot wait for a network response, export is planned through a bounded worker queue and timers.",
@@ -193,8 +180,8 @@ const label = status => labels[status][ja ? 0 : 1];
       <p>shared dict、最初のバイトまでのタイムアウト、JSONとストリームの読み取りは、<span class="version-label">{release}</span>で使えます。これらを組み合わせたプロキシは、<a href={example} hreflang="en">英語のREADMEにあるDocker Composeの実行例</a>で試せます。</p>
       <p>下のMCPの用途は、まだ全体を動かすテストがありません。「設計中」の項目は、最初の実行例と確認条件まで文書にしました。「構想」の項目は、方向性だけを文書にしました。複数のホストで予算を共有するために使うソケットAPIとRedisのクライアントも、まだ使えません。今後の開発計画は、<a href={plan} hreflang="en">英語の文書</a>にあります。</p>
     </> : <>
-      <p>The shared dict, response deadline, JSON reader and stream filter are available in <span class="version-label">{release}</span>. Try the proxy that combines them in the <a href={example} hreflang="en">Docker Compose example</a>.</p>
-      <p>The MCP use cases below have no tests of the complete workflow yet. “Designing” means a first recipe and its acceptance criteria are documented; “Direction” means an idea to explore. The socket API and Redis client for sharing budgets across hosts are not available yet. <a href={plan} hreflang="en">See the development plan</a>.</p>
+      <p>The shared dict, the first-byte deadline, the JSON reader and the stream filter are available in <span class="version-label">{release}</span>. Try the proxy that combines them in the <a href={example} hreflang="en">Docker Compose example</a>.</p>
+      <p>The MCP use cases below have no tests of the complete workflow yet. “Designing” means a first recipe and its acceptance criteria are documented; “Direction” means that only the direction is documented. The socket API and Redis client for sharing budgets across hosts are not available yet. <a href={plan} hreflang="en">See the development plan</a>.</p>
     </>}
   </div>
   <div class="direction-list">

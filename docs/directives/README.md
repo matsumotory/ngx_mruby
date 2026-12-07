@@ -26,7 +26,7 @@ location /hello {
 Nginx.echo "Hello World"
 ```
 
-```
+```console
 $ curl http://127.0.0.1/hello
 Hello World
 ```

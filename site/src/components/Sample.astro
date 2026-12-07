@@ -21,7 +21,7 @@ interface Props {
 }
 const props = Astro.props;
 const labels = props.lang === 'ja'
-  ? { conf: 'nginx.conf', script: 'Rubyハンドラ', request: 'リクエスト', response: '期待する応答', compared: '検証結果（mock）' }
+  ? { conf: 'nginx.conf', script: 'Rubyハンドラ', request: 'リクエスト', response: '期待するレスポンス', compared: '検証結果（mock）' }
   : { conf: 'nginx.conf', script: 'Ruby handler', request: 'Request', response: 'Expected response', compared: 'Checked output (mock)' };
 // The build runs in site/ (npm run build); Astro bundles this component,
 // so import.meta.url does not point to src/components/ when it runs.

@@ -17,23 +17,55 @@ function slice(node, start, end) {
 const LANGUAGE_NAMES = {
   ruby: 'Ruby', rb: 'Ruby', nginx: 'nginx', console: 'Shell', sh: 'Shell', bash: 'Shell', shell: 'Shell',
   http: 'HTTP', json: 'JSON', toml: 'TOML', markdown: 'Markdown', md: 'Markdown', dockerfile: 'Dockerfile',
-  yaml: 'YAML', yml: 'YAML', text: 'Text', txt: 'Text', c: 'C', js: 'JavaScript', javascript: 'JavaScript',
+  yaml: 'YAML', yml: 'YAML', text: 'Text', txt: 'Text', plaintext: 'Text', c: 'C', js: 'JavaScript', javascript: 'JavaScript',
 };
-// Puts a <wbr> after each _ - , : :: { ( [ / and before each . that leads
-// a name, in the text nodes of a unit (not at its end): the places where a
-// unit wider than its whole line breaks first.
-function addSoftBreaks(nodes) {
-  for (let n = 0; n < nodes.length; n++) {
-    const node = nodes[n];
-    if (node.type === 'text') {
-      const parts = node.value.split(/(?<=[_\-,{(\[\/])(?=[^\s,;)\]}])|(?<=[^:]:)(?=[^:\s,;)\]}])|(?<=\w)(?=\.\w)|(?<=::)(?=\w)/);
-      if (parts.length > 1) {
-        const out = parts.flatMap((value, i) => i ? [{ type: 'element', tagName: 'wbr', properties: {}, children: [] }, { type: 'text', value }] : [{ type: 'text', value }]);
-        nodes.splice(n, 1, ...out);
-        n += out.length - 1;
-      }
-    } else if (node.children) addSoftBreaks(node.children);
+// A unit wider than its whole line must break inside. It breaks first at
+// the token boundaries inside it (after , : { ( [ / ? & ; and before the .
+// that leads a name), then inside a namespace after ::, and only last inside
+// a name after _ or -: each namespace and each name with those characters is
+// an inline-block of its own (class code-name, site.css), which the browser
+// breaks inside only when it is itself wider than the line. A mark (marks:
+// [{ s, e, cls }], offsets in source) is never split.
+function nestedUnit(original, source, start, end, marks) {
+  const inMark = (p) => marks.some((m) => p > m.s && p < m.e);
+  const wbr = () => ({ type: 'element', tagName: 'wbr', properties: {}, children: [] });
+  const leaf = (a, b) => {
+    const out = [];
+    let o = a;
+    for (const m of marks) {
+      if (m.e <= a || m.s >= b) continue;
+      const ms = Math.max(a, m.s), me = Math.min(b, m.e);
+      if (ms > o) out.push(...slice(original, o, ms).children);
+      out.push({ type: 'element', tagName: 'span', properties: { className: [m.cls] }, children: slice(original, ms, me).children });
+      o = me;
+    }
+    if (o < b) out.push(...slice(original, o, b).children);
+    return out;
+  };
+  const cut = (a, b, re) => {
+    const ps = [a];
+    for (const m of source.slice(a, b).matchAll(re)) {
+      const p = a + m.index + m[0].length;
+      if (p > a && p < b && !inMark(p)) ps.push(p);
+    }
+    ps.push(b);
+    return [...new Set(ps)].sort((x, y) => x - y);
+  };
+  const join = (ps, f) => ps.slice(0, -1).flatMap((p, i) => [...(i ? [wbr()] : []), ...f(p, ps[i + 1])]);
+  const name = (children) => [{ type: 'element', tagName: 'span', properties: { className: ['code-name'] }, children }];
+  const part = (a, b) => (b - a > 3 && /[_-]./.test(source.slice(a, b)) ? name(join(cut(a, b, /[_-](?=.)/g), leaf)) : leaf(a, b));
+  const seg = (a, b) => (source.slice(a, b).includes('::') ? name(join(cut(a, b, /::(?=\w)/g), part)) : part(a, b));
+  const bounds = [start];
+  for (let p = start + 1; p < end; p++) {
+    const c = source[p - 1], n = source[p];
+    const ok = /[,{(\[?&;]/.test(c)
+      || (c === '/' && /\S/.test(source[p - 2] ?? ' ') && n !== '/')
+      || (c === ':' && source[p - 2] !== ':' && n !== ':')
+      || (n === '.' && /[\w)\]]/.test(c) && /[A-Za-z_]/.test(source[p + 1] ?? ''));
+    if (ok && !inMark(p) && !/[\s,;)\]}]/.test(n)) bounds.push(p);
   }
+  bounds.push(end);
+  return join(bounds, seg);
 }
 export const codePresentation = {
   name: 'Readable code units',
@@ -60,8 +92,15 @@ export const codePresentation = {
       // A block without a title gets the name of its language in the title
       // row, so that the row that holds the copy button is not an empty
       // band (DESIGN.md, "Components", code blocks).
-      const name = LANGUAGE_NAMES[codeBlock.language];
-      if (name && !find(header, 'title')) header.children.unshift({ type: 'element', tagName: 'span', properties: { className: ['title', 'language-title'] }, children: [{ type: 'text', value: name }] });
+      // A fence without a language (plaintext) is Text; another language
+      // without a name of its own shows its id.
+      const name = LANGUAGE_NAMES[codeBlock.language] ?? (codeBlock.language && codeBlock.language !== 'plaintext' ? codeBlock.language : 'Text');
+      if (name && !find(header, 'title')) {
+        header.children.unshift({ type: 'element', tagName: 'span', properties: { className: ['title', 'language-title'] }, children: [{ type: 'text', value: name }] });
+        // The label is a title: the frame takes the padding and the color
+        // of titled frames (site.css, .frame.has-title).
+        if (!frame.properties.className.includes('has-title')) frame.properties.className.push('has-title');
+      }
       header.properties.className.push('code-toolbar');
       header.children.push(copy);
     },
@@ -122,7 +161,7 @@ export const codePresentation = {
           const boundary = excerptBreak || (outside && (
             /[,;([{]/.test(word[i])
             || methodCall
-            || (word[i] === '/' && word[i + 1] !== '/' && word[i - 1] !== ':')
+            || (word[i] === '/' && i > 0 && word[i + 1] !== '/' && word[i - 1] !== ':')
             || (word[i] === ':' && !/[:/]/.test(word[i + 1] ?? '') && word[i - 1] !== ':')));
           if (boundary && i + 1 < word.length && (excerptBreak || methodCall || !/[.\]})]/.test(word[i + 1]))) {
             pieces.push({ start: match.index + start, end: match.index + i + 1 });
@@ -146,6 +185,11 @@ export const codePresentation = {
         const children = [];
         let offset = start;
         const marks = trace ? [...word.matchAll(/demo-free|mock-model-[ab]|(?:Nginx::)?HTTP_TOO_MANY_REQUESTS|local_api_[ab]|local-upstream-[ab]|\b429\b/g)] : [];
+        const unitClass = ['code-unit', ...(trace && word === 'count > limit' ? ['trace-comparison'] : [])];
+        if (word.length > 16) {
+          const ranges = marks.map((m) => ({ s: start + m.index, e: start + m.index + m[0].length, cls: /^(demo-free|mock-model-[ab])$/.test(m[0]) ? 'trace-input' : 'trace-result' }));
+          return [{ type: 'element', tagName: 'span', properties: { className: unitClass }, children: nestedUnit(original, source, start, end, ranges) }];
+        }
         for (const mark of marks) {
           const at = start + mark.index;
           children.push(...slice(original, offset, at).children);
@@ -155,11 +199,7 @@ export const codePresentation = {
           offset = at + mark[0].length;
         }
         children.push(...slice(original, offset, end).children);
-        // A unit wider than its line must break inside: give it the places
-        // between the parts of names and of a string's content first, so
-        // that it breaks there rather than at any character.
-        if (word.length > 16) addSoftBreaks(children);
-        return [{ type: 'element', tagName: 'span', properties: { className: ['code-unit', ...(trace && word === 'count > limit' ? ['trace-comparison'] : [])] }, children }];
+        return [{ type: 'element', tagName: 'span', properties: { className: unitClass }, children }];
       });
       // The indentation keeps its spaces together (white-space: pre while
       // the code area is wide), which leaves no break opportunity before

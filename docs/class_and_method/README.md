@@ -1618,7 +1618,7 @@ hin.all.keys.each do |k|
 end
 ```
 
-```
+```console
 $ curl http://127.0.0.1:8001/hello
 #Host: 127.0.0.1:8001
 #User-Agent: curl/7.29.0
@@ -1736,7 +1736,7 @@ hout.all.keys.each do |k|
 end
 ```
 
-```
+```console
 $ curl -v http://192.168.12.9:8001/hello?a=1
 #X-NGX-MRUBY: support
 ```
@@ -1781,7 +1781,7 @@ location /bar {
 }
 ```
 
-```bash
+```console
 $ curl -v http://127.0.0.1:59090/foo
 
 [snip]
@@ -1797,7 +1797,7 @@ $ curl -v http://127.0.0.1:59090/foo
 hello
 ```
 
-```bash
+```console
 $ curl -v http://127.0.0.1:59090/bar
 
 [snip]

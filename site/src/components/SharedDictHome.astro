@@ -59,13 +59,13 @@ const notes = ja
       {blocks.filter(item => item.key === 'script').map(item => <Code code={item.text.replace(/\n$/, '')} lang={item.lang} title={item.title[ja ? 'ja' : 'en']} meta="trace" />)}
     </div>
     <p class="caption">{ja
-      ? <><code>Nginx.return</code>に<code class="trace-result">{example.rejection}</code>を渡すと、ステータス<code class="trace-result">{example.status}</code>が返ります。上限以内のときに返す<code>Nginx::DECLINED</code>は、拒否ではなく、nginxに次のphaseへ進ませる値です。</>
+      ? <><code>Nginx.return</code>に<code class="trace-result">{example.rejection}</code>を渡すと、ステータス<code class="trace-result">{example.status}</code>が返ります。上限以内のときに返す<code>Nginx::DECLINED</code>は、リクエストを拒否せず、nginxに次のフェーズへ進むよう伝える値です。</>
       : <>Passing <code class="trace-result">{example.rejection}</code> to <code>Nginx.return</code> sends status <code class="trace-result">{example.status}</code>. Within the limit the handler returns <code>Nginx::DECLINED</code>, which does not refuse the request: nginx goes on to the next phase.</>}</p>
     <div class="shared-dict-result">
       <h3>{ja ? <>キー<code class="trace-input">{example.key}</code>のリクエストへの3回のレスポンス</> : <>Three responses for <code class="trace-input">{example.key}</code></>}</h3>
       <p class="caption result-note" id="shared-dict-result-note">{ja ? <>countの列には、処理を説明するために、Rubyのincrが返す値を載せました。テストが確かめるのは、ステータスと本文です。</> : <>The count column shows the value that incr returns in Ruby, to explain the calculation; the test checks the status and the body.</>}</p>
       <table role="table" aria-describedby="shared-dict-result-note">
-        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">{ja ? 'リクエスト' : 'Request'}</th><th scope="col" role="columnheader">{ja ? 'Rubyのcount' : 'Ruby count'}<small>{ja ? 'incrが返す値を上限2と比べる' : 'returned by incr · limit 2'}</small></th><th scope="col" role="columnheader">{ja ? 'ステータス' : 'Status'}</th><th scope="col" role="columnheader">{ja ? 'レスポンス本文' : 'Response body'}</th></tr></thead>
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">{ja ? 'リクエスト' : 'Request'}</th><th scope="col" role="columnheader">{ja ? 'Rubyのcount' : 'Ruby count'}<small>{ja ? `incrが返す値を上限${example.limit}と比べる` : `the value that incr returns, compared with the limit ${example.limit}`}</small></th><th scope="col" role="columnheader">{ja ? 'ステータス' : 'Status'}</th><th scope="col" role="columnheader">{ja ? 'レスポンス本文' : 'Response body'}</th></tr></thead>
         <tbody role="rowgroup">{example.rows.map((row, i) => <tr role="row">
           <th scope="row" role="rowheader">{ja ? `${i + 1}回目` : i + 1}</th>
           <td role="cell" class="result-count"><span class="mobile-label" aria-hidden="true">{ja ? 'Rubyのcount' : 'Ruby count'}</span><code>{i + 1} {i + 1 > example.limit ? '>' : '≤'} {example.limit}</code></td>
@@ -86,6 +86,6 @@ const notes = ja
     <ul class="shared-dict-notes">
       {notes.map((note) => <li>{parts(note).map((p) => ('code' in p ? <code>{p.code}</code> : p.text))}</li>)}
     </ul>
-    <p><a href={guide}>{ja ? 'limit_reqを使うべき場面と、ゾーンに空きが無くなったときの動き' : 'When to use limit_req instead, and what happens when the zone is full'}</a></p>
+    <p><a href={guide}>{ja ? 'すべてのワーカーで1日のリクエストを数える方法と、ゾーンに空きが無くなったときの動き' : 'Count a daily limit across workers, and what happens when the zone is full'}</a></p>
   </div>
 </section>

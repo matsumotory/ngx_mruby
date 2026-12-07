@@ -89,7 +89,6 @@ function main() {
   const opt = args();
   const problems = [];
   // The text of each use-case link of the home pages, by language and row
-  const homeRows = new Map();
   let guideLinks = 0;
   let files = 0;
   for (const [i, rel] of HOME_PAGES.entries()) {
@@ -255,15 +254,14 @@ function main() {
       else if (fragment !== own) problems.push(`${where}: the link of the use case ${item.properties?.dataUseCase} leads to #${fragment}, the row of another use case, not to #${own}`);
       else if (!file.endsWith('/docs/proposals/edge-control.md')) problems.push(`${where}: the link of the use case ${item.properties?.dataUseCase} leads to ${file}, not to docs/proposals/edge-control.md`);
       else if (!linkText(a).includes(row)) problems.push(`${where}: the link of the use case ${item.properties?.dataUseCase} says "${linkText(a)}", without the name of its row of the ledger, "${row}"`);
-      else homeRows.set(`${route}#${fragment}`, linkText(a));
     }
     const figure = PERFORMANCE.exec(text);
     if (figure) problems.push(`${where}: a performance figure without its date and method: "${text.slice(Math.max(0, figure.index - 40), figure.index + 40).replace(/\s+/g, ' ')}" (Q8)`);
   }
-  // The guides link the same rows (docs/guides/edge-control.md and
-  // docs/ja/guides/edge-control.md): the English guide with the row name
-  // of the ledger, the Japanese guide with the same text as the link of the
-  // Japanese home page to that row; every row once.
+  // The guides link every row of the ledger once (docs/guides/edge-control.md
+  // and docs/ja/guides/edge-control.md): the English guide with the row
+  // name of the ledger, the Japanese guide with 「…」の行を英語で読む：
+  // followed by that name.
   const ledgerRows = new Map([...fs.readFileSync(path.join(opt.repo, 'docs/proposals/edge-control.md'), 'utf8').matchAll(/^\| <a id="(row-[^"]+)"><\/a>\[([^\]]+)\]\(#/gm)].map((m) => [m[1], m[2]]));
   for (const [route, ja] of [['guides/edge-control', false], ['ja/guides/edge-control', true]]) {
     const html = path.join(opt.dist, route, 'index.html');
@@ -294,7 +292,7 @@ function main() {
     console.log(`check-home: ${problems.length} problem(s); ${HOME_PAGES.length} home pages`);
     process.exit(1);
   }
-  console.log(`check-home: ok; ${HOME_PAGES.length} home pages show the ${files} files that their case compares, with the case, the date and the commit; performance figures only in the measured block, with its month, method and source, and none elsewhere; every link text of main leads to one address, and on /ja/ the links to English documents say so; the ${guideLinks} links of the two guides to the rows of the ledger read as the ledger and the Japanese home page`);
+  console.log(`check-home: ok; ${HOME_PAGES.length} home pages show the ${files} files that their case compares, with the case, the date and the commit; performance figures only in the measured block, with its month, method and source, and none elsewhere; every link text of main leads to one address, and on /ja/ the links to English documents say so; the ${guideLinks} links of the two guides to the rows of the ledger name the rows as the ledger does`);
 }
 
 main();

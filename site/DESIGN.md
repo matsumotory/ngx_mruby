@@ -213,9 +213,12 @@ Read this file before changing `src/styles`, `src/components` or
 ## Overview
 
 **Purpose.** A reader who opens any page reads it from the top down along one
-obvious path, and comes away understanding ngx_mruby well enough to use it.
-The order of judgment for every design choice is fixed (owner's decision of
-2026-12-07, "Decisions" in `docs/HANDOFF.md`):
+obvious path, and comes away understanding ngx_mruby well enough to use it;
+the design is distinctive rather than the median of other sites, and free of
+patterns that come from habit rather than from a survey (owner's decision of
+2026-12-07, "Decisions" in `docs/HANDOFF.md`). The sessions judge every
+design choice in this order, which they derived from that purpose for the
+rebrand (their procedure, not a decision of the owner):
 
 1. Reading path. From the screen alone, a first-time reader can say where the
    page starts, what it says in order, what the software does, what works now
@@ -492,19 +495,24 @@ the button never covers code. Lines that Expressive Code marks, and its
 inline marks, use `code-mark` at weight 600; the line-marker bar on the left
 edge is off (`lineMarkerAccentWidth: 0`). Examples show the real HTTP exchange
 of a test, never a fictional shell prompt or OS window chrome (owner's
-decision of 2026-10-29). The `console` blocks of the documentation are real
-shell sessions of an example: `$ ` before a command separates it from its
-output, and `examples/check_example.py` reads the commands by it; the copy
-button copies such a block as written, and the trial on the home page copies
-its commands without the prompt.
+decision of 2026-10-29). A `$ ` prompt appears only in `console` blocks,
+which are shell sessions of the documentation: the commands of the start
+page, which `examples/check_example.py` reads by their prompt and runs, and
+the requests of the reference pages made with curl, each followed by its
+output. The prompt separates a command from its output. The copy button
+copies such a block as written, prompt included; the trial on the home page
+copies its commands without the prompt.
 
 Code wraps only between tokens (`src/lib/code-presentation.mjs`): after `,`
-`;` `(` `[` `{`, after a `/` of a path and the `:` of a header or key, before
-the `.` of a Ruby method call, and at spaces. It never breaks inside a name,
-a namespace (`::`), a file extension or a string literal (whose spaces are
-its only break points). A continued line starts three characters right of
-where its own text starts. A token wider than the whole line, and only such
-a token, breaks inside, first after a `_` or `-`.
+`;` `(` `[` `{`, after a `/` of a path (not the first one) and the `:` of a
+header or key, before the `.` of a Ruby method call, and at spaces. It never
+breaks inside a name, a namespace (`::`), a file extension or a string
+literal (whose spaces are its only break points). A continued line starts
+three characters right of where its own text starts. A token wider than its
+line breaks inside in this order: at the token boundaries inside it (after
+`,` `:` `{` `(` `[` `/` `?` `&`, before the `.` of a name), then after the
+`::` of a namespace wider than the line, and after a `_` or `-` only inside
+a name that is itself wider than the line.
 
 **Links** are the text color, underlined 1 px at 0.2em. A link says where it
 leads; on Japanese pages a link to an English document says 英語 and has
@@ -558,9 +566,14 @@ ruby, the light palette, Schibsted Grotesk and the Geist Mono wordmark.
 - Don't animate on entrance or scroll, or lift on hover.
 - Don't make the page scroll sideways, or code, a status or a result table.
   A documentation table keeps each identifier of a cell on one line, and
-  when its columns do not fit a phone it scrolls inside its own box (the
-  rule of the narrow screens since 2026-10-19); the result tables of the
-  home page become one row per item instead.
+  when its columns do not fit a phone it scrolls inside its own box; the
+  result tables of the home page become one row per item instead. This
+  replaces the sentence that 4.9 of the site proposal took on 2026-10-31
+  (tables readable without forced sideways scrolling, a narrow
+  representation for a wide comparison): one rule styles every
+  documentation table, so a narrow representation would change all of
+  them; WCAG 1.4.10 exempts data tables from reflow; and the CSS of `next`
+  already scrolled them.
 
 ## Checks
 
