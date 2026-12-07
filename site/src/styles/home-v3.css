@@ -1,4 +1,4 @@
-/* Rebrand v4: full-width heading, then prose and the short value trace. */
+/* The home pages (DESIGN.md, "Layout", home page): full-width heading, then the hero text and the short traced example. */
 html:has(.home-v3) .content-panel:first-of-type { padding-top: var(--space-8); }
 .home-v3 .v3-intro { display: block; }
 html:has(.home-v3) .brand-title { display: block; }
@@ -182,7 +182,7 @@ html[lang="ja"] .home-v3 .v3-hero-body > .home-copy { gap: var(--space-3); }
 .home-v3 :is(.route-result, .try-result) .expressive-code pre,
 .home-v3 :is(.route-result, .try-result) .expressive-code .frame.has-title:not(.is-terminal) .header { background: transparent; }
 
-/* v2: follow the input, decision and outcome as distinct roles. */
+/* The value marks of DESIGN.md, "Components": input, deciding line and result as distinct roles. */
 .home-v3 .headline-english { display: block; }
 .home-v3 .project-quality { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-4); font-size: var(--text-caption); color: var(--color-text-muted); }
 .home-v3 .project-quality a { display: inline-flex; align-items: center; min-height: var(--space-5); color: inherit; }

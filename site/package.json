@@ -15,6 +15,7 @@
     "check:live": "node scripts/check-live.mjs",
     "check:v2": "node scripts/check-v2.mjs",
     "check:contrast": "python3 scripts/contrast.py",
+    "check:design": "node scripts/check-design-md.mjs",
     "check:styles": "node scripts/check-styles.mjs",
     "check:japanese-lines": "node scripts/check-japanese-lines.mjs",
     "check:offline": "sh scripts/check-offline-build.sh",

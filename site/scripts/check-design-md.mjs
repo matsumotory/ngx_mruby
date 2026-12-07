@@ -1,0 +1,145 @@
+// site/DESIGN.md is the single source of the design rules of the site, and
+// src/styles/tokens.css holds the values that the pages use. This check
+// fails when the two differ:
+//
+// - colors: every color of the light and dark groups of the front matter is
+//   the --color-<name> of the light block (:root) and of the forced dark
+//   block (:root[data-theme="dark"][data-theme-script]) of tokens.css, and
+//   every --color-* of those blocks is in the front matter;
+// - rounded: none, frame, control and pill are --radius-code,
+//   --radius-frame, --radius-control and --radius-pill;
+// - spacing: space-1 to space-9, gutter, gutter-narrow (the --gutter of
+//   the media query at 640 px), measure, content-width-home, header-height;
+// - typography: the size and line height of h1, h2, h3, body, nav and
+//   caption in English (:root) and Japanese (:root[lang="ja"]), and of code;
+// - motion: state-change is --duration-short.
+//
+//   node scripts/check-design-md.mjs [--design FILE] [--tokens FILE]
+//
+// It reads the front matter with a small parser for the subset that
+// DESIGN.md uses (nested maps of scalars, and a folded string), so that it
+// needs no YAML package. It exits 1 and lists every difference.
+import fs from 'node:fs';
+import path from 'node:path';
+import postcss from 'postcss';
+
+const SITE = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const args = process.argv.slice(2);
+let designFile = path.join(SITE, 'DESIGN.md');
+let tokensFile = path.join(SITE, 'src/styles/tokens.css');
+for (let i = 0; i < args.length; i++) {
+  if (args[i] === '--design') designFile = path.resolve(args[++i]);
+  else if (args[i] === '--tokens') tokensFile = path.resolve(args[++i]);
+  else throw new Error(`unknown argument ${args[i]}`);
+}
+
+/** The front matter of a DESIGN.md as nested objects of strings. */
+export function frontMatter(text) {
+  const m = /^---\n([\s\S]*?)\n---\n/.exec(text);
+  if (!m) throw new Error('DESIGN.md: no YAML front matter between two lines of ---');
+  const lines = m[1].split('\n');
+  const root = {};
+  const stack = [{ indent: -1, obj: root }];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (!line.trim() || line.trim().startsWith('#')) continue;
+    const indent = line.length - line.trimStart().length;
+    const kv = /^([A-Za-z0-9_-]+):(?:\s+(.*))?$/.exec(line.trim());
+    if (!kv) throw new Error(`DESIGN.md front matter, line ${i + 2}: not "key: value": ${line}`);
+    while (stack.at(-1).indent >= indent) stack.pop();
+    const parent = stack.at(-1).obj;
+    const [, key, raw = ''] = kv;
+    if (key in parent) throw new Error(`DESIGN.md front matter, line ${i + 2}: ${key} defined twice`);
+    if (raw === '' ) {
+      parent[key] = {};
+      stack.push({ indent, obj: parent[key] });
+    } else if (/^[>|]-?$/.test(raw)) {
+      const parts = [];
+      while (i + 1 < lines.length && (lines[i + 1].trim() === '' || lines[i + 1].length - lines[i + 1].trimStart().length > indent)) parts.push(lines[++i].trim());
+      parent[key] = parts.join(' ').trim();
+    } else {
+      parent[key] = raw.replace(/^"(.*)"$/, '$1').replace(/^'(.*)'$/, '$1');
+    }
+  }
+  return root;
+}
+
+/** The custom properties of tokens.css by block: selector, and @media or not. */
+function tokenBlocks(file) {
+  const out = new Map();
+  postcss.parse(fs.readFileSync(file, 'utf8')).walkRules((rule) => {
+    const media = rule.parent?.type === 'atrule' && rule.parent.name === 'media' ? rule.parent.params.replace(/\s+/g, ' ') : '';
+    if (rule.parent?.type === 'atrule' && rule.parent.name !== 'media') return;
+    const key = `${media}|${rule.selector}`;
+    const decls = out.get(key) ?? {};
+    rule.walkDecls(/^--/, (d) => { decls[d.prop] = d.value.trim(); });
+    out.set(key, decls);
+  });
+  return out;
+}
+
+const problems = [];
+const design = frontMatter(fs.readFileSync(designFile, 'utf8'));
+const blocks = tokenBlocks(tokensFile);
+const block = (selector, media = '') => blocks.get(`${media}|${selector}`) ?? {};
+const root = block(':root');
+const ja = block(':root[lang="ja"]');
+const narrow = block(':root', '(max-width: 640px)');
+const resolve = (decls, value) => {
+  for (let n = 0; n < 5 && /^var\(/.test(value ?? ''); n++) value = decls[/^var\((--[a-z0-9-]+)\)$/.exec(value)?.[1]] ?? root[/^var\((--[a-z0-9-]+)\)$/.exec(value)?.[1]];
+  return value;
+};
+const norm = (v) => String(v ?? '').trim().toLowerCase().replace(/^0(px|rem|em|ms)?$/, '0').replace(/^0\.(\d)/, '.$1');
+const same = (what, want, got) => {
+  if (norm(want) !== norm(got)) problems.push(`${what}: DESIGN.md says ${want ?? '(nothing)'}, tokens.css has ${got ?? '(nothing)'}`);
+};
+let compared = 0;
+
+// Colors
+for (const [theme, selector] of [['light', ':root'], ['dark', ':root[data-theme="dark"][data-theme-script]']]) {
+  const yaml = design.colors?.[theme] ?? {};
+  const css = Object.fromEntries(Object.entries(block(selector)).filter(([k]) => k.startsWith('--color-')));
+  for (const [name, value] of Object.entries(yaml)) { compared++; same(`colors.${theme}.${name}`, value, css[`--color-${name}`]); }
+  for (const prop of Object.keys(css)) if (!(prop.slice('--color-'.length) in yaml)) problems.push(`colors.${theme}: tokens.css has ${prop} ${css[prop]}, DESIGN.md does not`);
+}
+const primary = /^\{colors\.(\w+)\.([\w-]+)\}$/.exec(design.colors?.primary ?? '');
+if (!primary || !design.colors?.[primary[1]]?.[primary[2]]) problems.push(`colors.primary: ${design.colors?.primary ?? '(nothing)'} is not a reference to a color of the light or dark group`);
+
+// Radii
+for (const [name, prop] of [['none', '--radius-code'], ['frame', '--radius-frame'], ['control', '--radius-control'], ['pill', '--radius-pill']]) {
+  compared++;
+  same(`rounded.${name}`, design.rounded?.[name], resolve(root, root[prop]));
+}
+for (const name of Object.keys(design.rounded ?? {})) if (!['none', 'frame', 'control', 'pill'].includes(name)) problems.push(`rounded.${name}: not a radius of tokens.css`);
+
+// Spacing
+for (let n = 1; n <= 9; n++) { compared++; same(`spacing.space-${n}`, design.spacing?.[`space-${n}`], root[`--space-${n}`]); }
+for (const [name, value] of [['gutter', root['--gutter']], ['gutter-narrow', narrow['--gutter']], ['measure', root['--measure']], ['content-width-home', root['--content-width-home']], ['header-height', root['--header-height']]]) {
+  compared++;
+  same(`spacing.${name}`, design.spacing?.[name], value);
+}
+
+// Type
+for (const [lang, decls] of [['en', root], ['ja', { ...root, ...ja }]]) {
+  for (const role of ['h1', 'h2', 'h3', 'body', 'nav', 'caption']) {
+    const t = design.typography?.[lang]?.[role];
+    if (!t) { problems.push(`typography.${lang}.${role}: missing`); continue; }
+    compared += 2;
+    same(`typography.${lang}.${role}.fontSize`, t.fontSize, resolve(decls, decls[`--text-${role}`]));
+    same(`typography.${lang}.${role}.lineHeight`, t.lineHeight, resolve(decls, decls[`--leading-${role}`]));
+  }
+}
+compared += 2;
+same('typography.code.fontSize', design.typography?.code?.fontSize, resolve(root, root['--text-code']));
+same('typography.code.lineHeight', design.typography?.code?.lineHeight, resolve(root, root['--leading-code']));
+
+// Motion
+compared++;
+same('motion.state-change.duration', design.motion?.['state-change']?.duration, root['--duration-short']);
+
+for (const p of problems) console.log(p);
+if (problems.length) {
+  console.log(`check-design-md: ${problems.length} difference(s) between ${path.relative(SITE, designFile)} and ${path.relative(SITE, tokensFile)}`);
+  process.exit(1);
+}
+console.log(`check-design-md: ok; ${compared} values of the front matter of ${path.relative(SITE, designFile)} (colors of both themes, radii, spacing, type, motion) are those of ${path.relative(SITE, tokensFile)}, and every color of tokens.css is in it`);

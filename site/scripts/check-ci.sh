@@ -101,6 +101,8 @@ static_checks() {
     # check-reference, check-deploy and check-docs-export.
     run npm run check
     run python3 scripts/contrast.py
+    # site/DESIGN.md states the values of tokens.css
+    run node scripts/check-design-md.mjs
     mrbc=${MRBC-}
     if [ -z "$mrbc" ] && [ -x "$repo/mruby/build/host/bin/mrbc" ]; then
         mrbc=$repo/mruby/build/host/bin/mrbc

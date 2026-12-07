@@ -1,6 +1,18 @@
-/* Rebrand prototype, 2026-12-07: cool steel, ruby, one reading surface.
- * Hex values in synthesis.md are the source of this palette.
- * OS preference works without JS; the theme toggle overrides it with JS. */
+/*
+ * The design tokens of ngx.mruby.org. site/DESIGN.md documents every value
+ * here, with its role and source, and scripts/check-design-md.mjs fails when
+ * the two differ; scripts/contrast.py checks the color pairs. This file holds
+ * every color of the site: no other file under site/src/ writes a hex value
+ * (scripts/check-css.mjs).
+ *
+ * One palette for every page: cool steel neutrals and one ruby accent, light
+ * on :root and dark in @media (prefers-color-scheme: dark) for
+ * :root:not([data-theme="light"]) and on
+ * :root[data-theme="dark"][data-theme-script], which only the theme script
+ * sets (src/components/ThemeProvider.astro): without JavaScript the OS
+ * setting decides, with it the theme toggle does. The two dark blocks hold
+ * the same values (contrast.py checks that).
+ */
 :root {
   color-scheme: light;
   --color-bg-primary: #f8f9fb;
@@ -119,7 +131,8 @@
   --content-width-home: 1032px;
   --header-height: 64px;
 
-  /* Prototype radii: flat code, 4px frames, 8px controls, pills. */
+  /* Radii (DESIGN.md, "Shapes"): flat code, 4 px frames, 8 px controls,
+     999 px round controls */
   --radius-control: 8px;
   --radius-frame: 4px;
   --radius-code: 0;
@@ -152,8 +165,9 @@ html[lang="ja"]:has(.home) {
     --text-home: min(clamp(2rem, 1rem + 3.5vw, 3.5rem), 100cqi / 15.6);
   }
 }
-/* Preserve the existing responsive heading caps for this prototype.
-   The two new English faces still need rendered PC/phone acceptance. */
+/* The English home heading: no more than its column divided by 11.8 em up
+   to 800 px. The caps were measured with the earlier face; check-styles.mjs
+   holds the line counts with Schibsted Grotesk (DESIGN.md, "Typography"). */
 @supports (container-type: inline-size) {
   html:has(.home) {
     --text-home: min(clamp(2.375rem, 1rem + 4.5vw, 4.5rem), 100cqi / 11.8);

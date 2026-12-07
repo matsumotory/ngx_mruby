@@ -109,7 +109,7 @@ h1#_top {
   margin-top: var(--space-5);
 }
 
-/* Prototype: prose links in the text color, underlined 1 px at 0.2em in the
+/* DESIGN.md, "Components": prose links in the text color, underlined 1 px at 0.2em in the
    link color */
 .site-markdown-content a:not(:where(.not-content *)),
 .site-markdown-content a:hover:not(:where(.not-content *)) {

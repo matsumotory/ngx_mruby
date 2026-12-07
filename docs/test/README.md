@@ -3624,7 +3624,9 @@ quotes under "How was this tested". It runs:
 1. the checks of the `build` job: `npm run build`, the 2.x
    pages (from `NGX_MRUBY_V2_TREE`, or from a clone of `origin/master` in
    `site/generated/v2-tree`), `npm test`, `check_links.py` on the
-   Markdown files that git tracks, `npm run check`, `contrast.py`, the
+   Markdown files that git tracks, `npm run check`, `contrast.py`,
+   `check-design-md.mjs` (the values of `site/DESIGN.md` against
+   `tokens.css`; not a step of `site.yml`), the
    Ruby blocks with `mrbc` (from `MRBC` or `mruby/build/host/bin/mrbc`;
    without one it says that it skipped the check) and `check-v2.mjs
    --no-browser`;
