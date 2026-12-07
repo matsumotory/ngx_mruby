@@ -2511,8 +2511,8 @@ decisions. Conversation quotations and attribution are not a substitute for
 checking whether a decision fits the evidence and requirements.
 
 - **2026-12-07, the OpenSSL 4 cell, the images of 3.0.0, the run of
-  real clients, and the release of 2.7.20.** Four decisions of the owner,
-  adopted.
+  real clients, the release of 2.7.20, and the Japanese word for the
+  shared dictionary.** Five decisions of the owner, adopted.
   1. The cell for OpenSSL 4 that the OpenSSL row of "Queue" adds before
      `v3.0.0-rc.1` builds the newest release of OpenSSL 4.x, 4.1.1 now,
      not 4.0. Scope: the `build` matrix of `.github/workflows/test.yml` on
@@ -2563,6 +2563,19 @@ checking whether a decision fits the evidence and requirements.
      only for the tree that the check passes. It replaces nothing. It
      stays in this record; the release is recorded under "State" when it
      is published.
+  5. The Japanese texts (the site under `/ja/`, `docs/ja/` and the
+     Japanese release notes) write the shared dictionary as "shared
+     dict", in English, not as 「共有辞書」. The first mention on a page
+     explains it as a key-value store in nginx's shared memory that every
+     worker reads and writes. The English texts keep "shared dictionary".
+     Scope: the Japanese texts on `next`. Rationale: Japanese nginx
+     engineers call OpenResty's `lua_shared_dict` "shared dict", and
+     OpenResty's Japanese article says 「共有メモリ」; 「共有辞書」 appears
+     in neither, so it is a coined translation; "shared dict" also
+     matches the identifiers `mruby_shared_dict` and `Nginx::SharedDict`.
+     It replaces the word 「共有辞書」 of the Japanese pages. To be written
+     into `docs/ja/glossary.md` and the 11 Japanese files on `next` that
+     use the old word, by the pull request in "Queue".
 - **2026-12-07, what `v3.0.0-rc.1` waits for, the target of the event
   filter, the OpenSSL floor, and the run of real clients against the
   reference proxy.** Four decisions for `next`, adopted as recommended.
@@ -3106,6 +3119,7 @@ Taken up and still open: none.
 | Merge `master` into `next` after each merge into `master`. Model: #573. | `next` | The merge of `master` at `f58d07541` (#941, nginx 1.31.10 and 1.30.8) into `next` is open in [#942](https://github.com/matsumotory/ngx_mruby/pull/942); before it, [#938](https://github.com/matsumotory/ngx_mruby/pull/938) brought `22ae1ec47` (#937), merged on 2026-12-07 at 02:35 JST as `b3794ed11`. After #942, the next merge waits for a merge into `master`, the first being the check pull request of 2.7.20 (the row below) |
 | The check pull request of "Before the tag" (`docs/releases/README.md`) for 2.7.20 on `master`: the 2.7.20 notes against every pull request merged since `v2.7.19` (#924, #927, #937, #941), the run of every cell (label `full-matrix`) and the comparison with `v2.7.19`, then the release `v2.7.20` | `master` | Ready to start. The owner gave the go-ahead on 2026-12-07 to publish v2.7.20 once this check is merged; if the check finds a problem, the release is not published and the owner is asked again ("Decisions") |
 | The pull request that records the run of Claude Code and Codex through `examples/agent-proxy` against the real provider APIs (2026-12-07) and makes the corrections that it showed: the count of the cache tokens of the usage, the read of the events of a compressed stream, the steps of "Real providers" and the client settings of the guide ("Decisions", 2026-12-07) | `next` | After the check pull request of 2.7.20 (the row above): the sessions carry one implementation pull request at a time, and the release of 2.7.20 comes first because, until it is out, the default build of a released 2.x tag uses nginx 1.31.8, without the security fixes of nginx 1.31.9 and 1.31.10. A condition of `v3.0.0-rc.1`. The owner also allows a second run of the clients with the corrected proxy |
+| The Japanese word for the shared dictionary (the decision of 2026-12-07 under "Decisions"): "shared dict" in English with an explanation at its first mention, in `docs/ja/glossary.md` and in the 11 Japanese files on `next` that write 「共有辞書」 (`docs/ja/README.md`, `docs/ja/concepts/lifetimes.md`, `docs/ja/guides/agent-proxy.md`, `docs/ja/guides/edge-control.md`, `docs/ja/guides/event-filter.md`, `docs/ja/guides/rate-limit.md`, `docs/ja/test/README.md`, `docs/releases/v3.0.0.ja.md`, and `PlannedUseCases.astro`, `SharedDictHome.astro` and `V3Now.astro` under `site/src/components/`) | `next` | A small pull request after the check pull request of 2.7.20 |
 | The patch of the vendored ngx_devel_kit for nginx's complex value end code (`src/ndk_rewrite.c`, `src/ndk_rewrite.h`, guarded by `NDK_HAVE_HTTP_SCRIPT_COMPLEX_VALUE_END_CODE`; #921, #923) is replaced by upstream's fix: when vision5/ngx_devel_kit ships it, `./update-devkit-subtree` on `master` and on `next` takes the upstream tree, the patch and its exception under "Do not" in `AGENTS.md` are removed, and the release notes say so | `master` and `next` | A commit or release of vision5/ngx_devel_kit that appends the end code in `ndk_http_rewrite_value` |
 | An end-to-end benchmark scenario: throughput and p50 and p99 latency with `oha` or `h2load`, planned in AGENTS.md "Design principles" and in section 8 of the plan, which also records the reference proxy end to end | `next` | Ready to start; where the results are recorded is decided when it is added (AGENTS.md) |
 | Site ([the site proposal](proposals/site.md)): steps 1 to 7 of its section 6 are merged, and the site is built with Astro alone, without Starlight, since [#713](https://github.com/matsumotory/ngx_mruby/pull/713). Left: emptying `NOTES_ONLY` of `site/scripts/check-japanese-lines.mjs`, which lists five pages (`/ja/releases/v2.7.1/` to `/ja/releases/v2.7.4/` and `/ja/releases/v3.0.0/`); the banner of 3.4 of the proposal that says that 3.x is in development (`site/src/components/Banner.astro` makes only the banner of 2.x, the banner `unreleased` and the one that a page sets in its front matter, and the 3.x pages of https://ngx.mruby.org/docs/ show none); and the observability and certificate-lookup guides of 3.2 (the row of `ngx_otel_module` below) | `next` for `site/`; `master` for 2.x sources | Ready to start: `NOTES_ONLY` and the banner. All three are conditions of `v3.0.0-rc.1` (the decision of 2026-12-07 under "Decisions") |
