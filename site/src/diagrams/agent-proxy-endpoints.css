@@ -3,12 +3,11 @@
  * docs/proposals/site.md, the agent proxy diagrams of v3): the grids that
  * place the labels of the page. The labels are kinds of request, not a
  * sequence, so neither arrangement draws a line between them (3.5, drawing
- * rules). Narrow: no drawing; the labels one below the other in one column,
- * each starting with its status in words. Wide, from a figure width of
- * 36rem: the drawing agent-proxy-endpoints.svg under a grid of a fixed
- * 34rem, a 2rem column of the symbols of the legend and of each kind, and
- * the boxes of the kinds with the rows of the drawing (16 px to the rem),
- * so that the drawing is not stretched.
+ * rules), and every kind runs on next, so the diagram has no status symbols
+ * and no legend. Narrow: no drawing; the labels one below the other in one
+ * column. Wide, from a figure width of 36rem: the drawing agent-proxy-endpoints.svg under a
+ * grid of a fixed 34rem, with the boxes of the kinds in the rows of the
+ * drawing (16 px to the rem), so that the drawing is not stretched.
  */
 .diagram-agent-proxy-endpoints .diagram-grid {
   grid-template-columns: minmax(0, 1fr);
@@ -23,37 +22,24 @@
 .diagram-agent-proxy-endpoints .diagram-drawing-wide {
   display: none;
 }
-.diagram-agent-proxy-endpoints :is([data-key="leg-now"], [data-key="leg-later"]) {
-  color: var(--color-text-muted);
-}
-/* Below 36rem the labels start with their status in words, and the
-   legend of the symbols, which this arrangement does not draw, is left out
-   (it has no row there) so that the diagram fits the screen at 390 by 664
-   px (3.5) */
-.diagram-agent-proxy-endpoints :is([data-key="leg-now"], [data-key="leg-later"]) {
-  display: none;
-}
 .diagram-agent-proxy-endpoints .diagram-label code {
   white-space: nowrap;
 }
 @container diagram (min-width: 36rem) {
   .diagram-agent-proxy-endpoints .diagram-grid {
     width: 34rem;
-    grid-template-columns: 2rem 32rem;
-    grid-template-rows: 1.75rem 1.75rem 1rem 3.5rem 1.5rem 3.5rem 1.5rem 3.5rem 1.5rem 3.5rem 1.5rem 3.5rem;
+    grid-template-columns: 34rem;
+    grid-template-rows: 3.5rem 1.5rem 3.5rem 1.5rem 3.5rem 1.5rem 3.5rem 1.5rem 3.5rem;
     grid-template-areas:
-      ". leg-now"
-      ". leg-later"
-      ". ."
-      ". own-errors"
-      ". ."
-      ". models"
-      ". ."
-      ". pass"
-      ". ."
-      ". upstream-errors"
-      ". ."
-      ". upgrade";
+      "own-errors"
+      "."
+      "models"
+      "."
+      "pass"
+      "."
+      "upstream-errors"
+      "."
+      "upgrade";
     row-gap: 0;
   }
   .diagram-agent-proxy-endpoints .diagram-drawing-wide {
@@ -64,16 +50,6 @@
     align-self: center;
     padding-inline: var(--space-3);
   }
-  .diagram-agent-proxy-endpoints :is([data-key="leg-now"], [data-key="leg-later"]) {
-    display: block;
-    padding-inline: var(--space-2);
-  }
-}
-.diagram-agent-proxy-endpoints [data-key="leg-now"] {
-  grid-area: leg-now;
-}
-.diagram-agent-proxy-endpoints [data-key="leg-later"] {
-  grid-area: leg-later;
 }
 .diagram-agent-proxy-endpoints [data-key="own-errors"] {
   grid-area: own-errors;

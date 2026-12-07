@@ -663,6 +663,7 @@ server {
     location /v1/messages {
         proxy_pass https://api.anthropic.com;
         proxy_buffering off;
+        proxy_set_header Accept-Encoding "";
         mruby_output_event_filter_code '
           e = Nginx::Filter::Event.new
           Nginx::Var.new.llm_output_tokens = e.json("usage", "output_tokens").to_s
@@ -680,6 +681,7 @@ server {
 - The filter reads the responses of any status whose `Content-Type` is `text/event-stream`, without case and parameters. Other responses, and responses without a body (to a HEAD request, a 204 or 304), pass without it.
 - A filter given in the `http` block, in a `server` block or in a `location` runs in the locations below it that give no event filter of their own, as the other output filters do, also in the named location of an `error_page`. A location with its own event filter runs only its own, with its own parameters.
 - It is an output filter of its own: `mruby_output_header_filter` and `mruby_output_body_filter` of the same location work as before, and a body filter passes a stream on unread.
+- The filter reads the bytes as nginx passes them on and does not decode `Content-Encoding`. A compressed stream gives the code no listed event, so the code does not run, and nginx logs nothing about it at the `info` level or above. A location that proxies to a provider that may compress its stream, as the Anthropic API does for a client that accepts gzip, clears the header with `proxy_set_header Accept-Encoding "";`, as the example above does.
 
 The filter frames the stream by the rules of "Interpreting an event stream" of the HTML Standard, on the bytes as they arrive, also when nginx gets an event, a line or a CR LF in several reads: a UTF-8 byte order mark at the start is skipped; lines end with CR, LF or CR LF; a line that starts with `:` is a comment; `event` sets the name of the event and `data` adds a line to its data; `id`, `retry` and other fields are skipped; an empty line ends the event, which counts when it has data. Names and data are compared and given as bytes, without the UTF-8 decoding of a browser. An event that the stream does not end with an empty line does not count.
 

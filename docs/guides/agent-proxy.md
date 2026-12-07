@@ -3,10 +3,9 @@
 **Development version.** This page describes ngx_mruby 3.x on the branch
 `next`, published as pre-releases of 3.0.0: the current stable release is
 2.7. The recipes below and the reference proxy run on 3.0.0-beta.1 and on
-`next`, and CI checks them. The diagrams show the model API relay
-that the v3 plan builds for v3.0.0, and say for each step whether it
-runs today or which step of
-[the plan](../proposals/v3-plan.md#agent-proxy-the-v30-use-case) adds it.
+`next`, and CI checks them. The diagrams show the steps of the model API
+relay that [the v3 plan](../proposals/v3-plan.md#agent-proxy-the-v30-use-case)
+builds for v3.0.0, as they run on `next`.
 
 This AI gateway configuration places nginx between an AI application and
 the model API it calls. It covers model API traffic, not MCP tool calls or
@@ -19,91 +18,80 @@ Anthropic Messages API (`/v1/messages`) and the OpenAI Responses API
 (`/v1/responses`) through, with their streamed responses (server-sent
 events); it does not translate between them.
 
-## Implementation status and the v3 target
+## Run the reference proxy
 
-The completed v3 design is the destination described by the diagrams below.
-Use this status vocabulary when implementing from this page. `implemented`
-means present on `next`, not released in 2.7. `planned` means the agreed plan
-names the work, not that an API or executable example is available.
-`under-design` is reserved for unresolved details; no proposal becomes an
-implemented contract merely because it appears in documentation.
+[`examples/agent-proxy`](../../examples/agent-proxy/README.md) is the
+proxy of this page in one configuration, in front of three mock providers
+that answer like the two APIs. It needs Docker with the Compose plugin,
+and no provider account:
 
-### Implemented on next: request policy
+```sh
+git clone --branch next https://github.com/matsumotory/ngx_mruby.git
+cd ngx_mruby/examples/agent-proxy
+docker compose up --build --wait
+curl -K team.conf localhost:8080/v1/messages -H 'x-request-id: req-1' -H 'x-mock-events: 2' --data-binary @message.json
+docker compose logs --no-log-prefix nginx | grep '"req-1"'
+```
 
-Client-key checks, a per-key concurrent-request limit, model routing and
-credential replacement are implemented. The [local trial](../../examples/start/README.md#model-routing)
-lets you exercise routing and key replacement; the complete recipes below
-are checked by [`agent_proxy.rb`](../../test/t/cases/agent_proxy.rb).
+The last command prints the line that the proxy wrote for the request:
+the client of the key, the model, the provider, the tokens and the price
+in millionths of a dollar.
 
-### Implemented on next: streamed relay
+```json
+{"id":"req-1","client":"team","model":"mock-claude-large","provider":"a","status":200,"upstream_status":"200","input_tokens":"31","output_tokens":"2","micro_usd":"123"}
+```
 
-The integration case checks byte-for-byte Messages/Responses relay and
-upstream-error passthrough against mock upstreams. This is not a claim of
-real-provider interoperability or conversion between API formats.
-
-### Implemented on next: first-byte deadline
-
-[`mruby_upstream_first_byte_timeout`](../directives/README.md#mruby_upstream_first_byte_timeout)
-bounds the wait for the header of a provider's response, apart from
-`proxy_read_timeout`, which a stream needs longer than its longest pause.
-In the location of a recipe below, which names its upstream block by a
-variable, it reads:
+`nginx.conf` of the example gives the parts of the request to Ruby. The
+access handler `AgentProxy.admit` checks the key, the `model` of the body
+and the budgets of the key, and chooses the provider. The event filter
+hands the events with the usage (`message_start`, `message_delta` and the
+terminal `response.*` events) to `AgentProxy.read_usage` while the stream
+passes, and the log handler `AgentProxy.charge` charges the usage to the
+key before `access_log` writes the line:
 
 ```nginx
-location = /v1/messages {
-    mruby_upstream_first_byte_timeout 20s;
-    proxy_read_timeout 600s;
-    # the handlers and the proxy_pass of the recipe
+mruby_log_handler_code 'AgentProxy.charge(Nginx::Request.new)';
+
+proxy_set_header x-api-key $agent_upstream_api_key;
+proxy_set_header Authorization $agent_upstream_authorization;
+proxy_set_header Accept-Encoding "";
+```
+
+The event filter does not decode a compressed stream, so the proxy clears
+`Accept-Encoding` before the request goes to the provider. `tables.rb`
+holds the keys, the models and the providers. A model names the path of
+its API, its provider, the provider of the same API that gets the request
+when the first answers 529, and the prices of its input, output and
+prompt-cache tokens:
+
+```ruby
+MODELS = {
+  'mock-claude-large' => {
+    'api' => '/v1/messages', 'provider' => 'a', 'fallback' => 'c',
+    'prices' => {
+      'input' => 3_000_000, 'output' => 15_000_000, 'cache_write' => 3_750_000,
+      'cache_write_long' => 6_000_000, 'cache_read' => 300_000
+    },
+    'display_name' => 'Mock Claude Large', 'created_at' => '2026-12-01T00:00:00Z'
+  },
+  # the other models
 }
 ```
 
-A provider that accepts the request and sends nothing is given up after 20
-seconds, and the client gets 504. A stream that has begun may pause for up to
-600 seconds. With `proxy_next_upstream timeout non_idempotent`, nginx sends
-the request to the next server of the block instead; a POST that the first
-provider has begun to work on is then worked on twice.
-[`upstream_first_byte_timeout.rb`](../../test/t/cases/upstream_first_byte_timeout.rb)
-checks the directive against servers that answer late, in parts or never,
-not with the recipes below.
-
-### Implemented on next: usage from the event stream
-
-[`mruby_output_event_filter`](../directives/README.md#mruby_output_event_filter-and-mruby_output_event_filter_code)
-frames the provider's stream in C and runs Ruby once for each event that
-`events=` lists, after nginx's next filter took its bytes; the bytes go on
-to the client unchanged. In that code, `Nginx::Filter::Event#json` reads
-the usage of `message_start` and `message_delta`, or of the terminal
-`response.*` event, and the variables `$mruby_event_count`,
-`$mruby_event_last` and `$mruby_event_first_time` give `access_log` the
-filter's counts without Ruby. [`event_filter.rb`](../../test/t/cases/event_filter.rb)
-checks it against Messages and Responses streams of a mock; the directive
-reference has a location that logs the output tokens.
-
-### Implemented on next: the reference proxy
-
-[`examples/agent-proxy`](../../examples/agent-proxy/README.md) puts these
-parts together in one configuration for Claude Code and Codex, in front of
-two mock providers: the token and money budgets of each key in a shared
-dictionary, charged by the log handler from the usage of the stream, the
-Host and credential of each provider, a fallback provider on 529, `GET
-/v1/models` for each key, and 400 for a request to upgrade to WebSocket.
-Its README runs every step and states the output, and
-[`agent_reference.rb`](../../test/t/cases/agent_reference.rb) runs the
-same files with two workers, with one provider on https. It does not charge
-a response without a stream; [the README](../../examples/agent-proxy/README.md#what-the-example-leaves-out)
-lists what it leaves out. The settings for Claude Code and Codex on this
-page follow the documentation of each client; neither client has been run
-against the reference proxy yet.
-
-The stable 2.7 documentation describes current behavior. Planned v3 APIs
-must not be copied into a 2.7 configuration. A future API example is not
-runnable evidence until its implementation and corresponding tests land.
+The README of the example runs every step and states its output: the
+cache tokens, a key over its budget, the 529 fallback and the errors that
+the proxy answers itself. [`agent_reference.rb`](../../test/t/cases/agent_reference.rb)
+runs the same files with two workers, with two of the providers on https.
 
 ## Recipes that run today
 
-The configuration below serves both APIs with the same recipes. In front
-of a mock of the two APIs, which the test client starts on ports 12372 and
-12373 (`test/soak/mock_llm.rb`):
+The recipes below are a smaller configuration than the reference proxy,
+and the integration test `agent_proxy.rb` checks each of them. They check
+the key in a server rewrite handler and limit the concurrent streams of a
+key with `limit_conn`; they keep no budget and have no fallback. The
+configuration serves both APIs with the same recipes. In front of a mock
+of the two APIs, which the test client starts on ports 12372 and 12373
+(`test/soak/mock_llm.rb`):
 
 - `agent_proxy_auth.rb`, a server rewrite handler, looks up the client key
   in `Authorization` (`Bearer`) or `x-api-key`. An unknown key gets 401,
@@ -141,7 +129,155 @@ the files above are the values that the case compares for the Messages
 API. The case compares the same recipes for `/v1/responses`, and that a
 stream of 50 deltas of each API arrives byte for byte.
 
-## Connect Claude Code
+## Implementation status and the v3 target
+
+The completed v3 design is the destination described by the diagrams below.
+Use this status vocabulary when implementing from this page. `implemented`
+means present on `next`, not released in 2.7. `planned` means the agreed plan
+names the work, not that an API or executable example is available.
+`under-design` is reserved for unresolved details; no proposal becomes an
+implemented contract merely because it appears in documentation.
+
+### Implemented on next: request policy
+
+Client-key checks, a per-key concurrent-request limit, model routing and
+credential replacement are implemented. The [local trial](../../examples/start/README.md#model-routing)
+lets you exercise routing and key replacement; the complete recipes above
+are checked by [`agent_proxy.rb`](../../test/t/cases/agent_proxy.rb).
+
+### Implemented on next: streamed relay
+
+The integration case checks byte-for-byte Messages/Responses relay and
+upstream-error passthrough against mock upstreams. This is not a claim of
+real-provider interoperability or conversion between API formats.
+
+### Implemented on next: first-byte deadline
+
+[`mruby_upstream_first_byte_timeout`](../directives/README.md#mruby_upstream_first_byte_timeout)
+bounds the wait for the header of a provider's response, apart from
+`proxy_read_timeout`, which a stream needs longer than its longest pause.
+In the location of a recipe above, which names its upstream block by a
+variable, it reads:
+
+```nginx
+location = /v1/messages {
+    mruby_upstream_first_byte_timeout 20s;
+    proxy_read_timeout 600s;
+    # the handlers and the proxy_pass of the recipe
+}
+```
+
+A provider that accepts the request and sends nothing is given up after 20
+seconds, and the client gets 504. A stream that has begun may pause for up to
+600 seconds. With `proxy_next_upstream timeout non_idempotent`, nginx sends
+the request to the next server of the block instead; a POST that the first
+provider has begun to work on is then worked on twice.
+[`upstream_first_byte_timeout.rb`](../../test/t/cases/upstream_first_byte_timeout.rb)
+checks the directive against servers that answer late, in parts or never,
+not with the recipes above.
+
+### Implemented on next: usage from the event stream
+
+[`mruby_output_event_filter`](../directives/README.md#mruby_output_event_filter-and-mruby_output_event_filter_code)
+frames the provider's stream in C and runs Ruby once for each event that
+`events=` lists, after nginx's next filter took its bytes; the bytes go on
+to the client unchanged. In that code, `Nginx::Filter::Event#json` reads
+the usage of `message_start` and `message_delta`, or of the terminal
+`response.*` event, and the variables `$mruby_event_count`,
+`$mruby_event_last` and `$mruby_event_first_time` give `access_log` the
+filter's counts without Ruby. [`event_filter.rb`](../../test/t/cases/event_filter.rb)
+checks it against Messages and Responses streams of a mock; the directive
+reference has a location that logs the output tokens. The filter does not
+decode `Content-Encoding`, so a location in front of a provider that
+compresses its stream clears `Accept-Encoding`.
+
+### Implemented on next: the reference proxy
+
+[The reference proxy](#run-the-reference-proxy) puts these parts together
+in one configuration for Claude Code and Codex: the token and money
+budgets of each key in a shared dictionary, charged by the log handler
+from the usage of the stream, the tokens of prompt caching included, the
+Host and credential of each provider, a fallback provider of the Messages
+API on 529, `GET /v1/models` for each key, and 400 for a request to
+upgrade to WebSocket. It does not charge a response without a stream;
+[the README](../../examples/agent-proxy/README.md#what-the-example-leaves-out)
+lists what it leaves out.
+
+On 2026-12-07, Claude Code 2.1.221 and Codex CLI 0.174.0 were run through
+the reference proxy, with the Anthropic API and the OpenAI API as its
+providers. Both clients worked with the settings below. The run found two
+defects of the example, which it no longer has: it did not count the
+tokens of prompt caching, and it did not read the events of a stream that
+the provider compressed. On 2026-12-08, the corrected proxy was run the
+same way, with Claude Code, Codex and curl. Every stream arrived
+uncompressed and was charged, although the clients asked for compressed
+answers. The cache writes and
+cache reads of the Messages API were charged as Claude Code's own record
+of the usage shows them. The cache writes of the Responses API were
+charged as Codex's record shows them; the run saw no cache read of the
+Responses API from a real client, and the tests check that path with the
+mock.
+
+The stable 2.7 documentation describes current behavior. Planned v3 APIs
+must not be copied into a 2.7 configuration. A future API example is not
+runnable evidence until its implementation and corresponding tests land.
+
+## The providers' terms for a proxy like this one
+
+The reference proxy sends each request to a provider with a credential of
+the operator. Before members of a team use it, check the operator's setup
+against the terms of each provider. The points below come from the terms
+and documentation listed after them, read on 2026-12-07; they are not
+legal advice, and the terms change.
+
+- The credential that the proxy sends upstream is an API key of the
+  operator's own organization: an API key of the Claude Console, or a
+  project key of the OpenAI API. It is not the token of a subscription.
+  It stays on the server, and the members do not get it.
+- Each client sets its own key of the proxy, in `ANTHROPIC_AUTH_TOKEN` or
+  `ANTHROPIC_API_KEY` for Claude Code. Without one, Claude Code sends the
+  token of its saved claude.ai sign-in to the proxy. The reference proxy
+  answers a token that `tables.rb` does not list with 401 and does not log
+  it. That is a choice of the example: Anthropic's gateway documentation
+  also describes gateways that forward a developer's own sign-in.
+- The proxy does not change `User-Agent`, nor the attribution block that
+  Claude Code puts at the start of the system prompt.
+- The proxy is for the authorized members of the operator's organization.
+  Offering it to people outside the organization needs the agreement of
+  Anthropic and the approval of OpenAI: see "Can customers offer Claude
+  Code in their products?" in [Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance),
+  D.4 of Anthropic's [Commercial Terms](https://www.anthropic.com/legal/commercial-terms),
+  "Providing access to our models" in OpenAI's [Usage Policies](https://openai.com/policies/usage-policies/),
+  and 3.1 of OpenAI's [Services Agreement](https://openai.com/policies/services-agreement/).
+- OpenAI counts the sharing of an API key against its terms and asks each
+  member of an organization for a project key of their own
+  ([Best practices for API key safety](https://help.openai.com/en/articles/5112595)).
+  A key of `tables.rb` may carry `credentials`: the credential that the
+  proxy sends to a provider for that key, in place of the provider's. Give
+  each member, or each use, a project key of its own this way.
+- Claude Code's requests go to Claude models only: Anthropic does not
+  support sending Claude Code to models other than Claude through a
+  gateway ([Other LLM gateways](https://code.claude.com/docs/en/llm-gateway)). The
+  fallback of a model is another provider of the same API and the same
+  model, for a 529 (overloaded) only. It is not a way to switch to the key
+  of another organization to get around a rate limit.
+- The API credits that come with a Max, Ultra or Team plan are not for
+  interactive Claude Code sessions
+  ([API credits for subscribers](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers)).
+  Check which balance pays for the requests before the proxy sends Claude
+  Code's requests with such a key.
+- The example logs no prompt and no credential. A log that records the
+  prompts needs notice to the members and their consent, and still leaves
+  out the credentials.
+- ngx_mruby is not affiliated with Anthropic or OpenAI. Neither of them
+  recommends or maintains this proxy.
+- Claude Code through a gateway is outside a HIPAA configuration (Legal
+  and compliance). The OpenAI services may be used only in the countries
+  and regions that OpenAI supports (16.12 of the Services Agreement).
+
+<a id="connect-claude-code"></a>
+
+## Point a Messages API client at the proxy
 
 Claude Code sends the Messages API to the URL in `ANTHROPIC_BASE_URL`.
 `ANTHROPIC_AUTH_TOKEN` goes in `Authorization` as a bearer token, and
@@ -157,6 +293,7 @@ proxy on this machine, the variables go in the `env` block of
   "env": {
     "ANTHROPIC_BASE_URL": "http://localhost:8080",
     "ANTHROPIC_AUTH_TOKEN": "local-key-team",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "mock-claude-small",
     "CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY": "1"
   },
   "model": "mock-claude-large"
@@ -166,8 +303,18 @@ proxy on this machine, the variables go in the `env` block of
 `model` is the model that a session starts with. Without it, Claude Code
 starts with its default Claude model, which no key of the reference proxy
 may use, and the first prompt gets 403; `/model` lists the models of the
-proxy as well. `/status` in Claude Code shows the base URL that it uses. What Claude Code
-expects of a proxy, from its documentation of 2026-12-06:
+proxy as well. `ANTHROPIC_DEFAULT_HAIKU_MODEL` names a model of the key
+for Claude Code's requests to its small model. `/status` in Claude Code
+shows the base URL that it uses.
+
+In the run of 2026-12-07, Claude Code 2.1.221 sent
+`Accept-Encoding: gzip, deflate, br, zstd`, which the proxy clears, and
+used prompt caching on every request, so that most of its input tokens
+were cache writes and cache reads. In `claude -p` with
+`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, it sent no `GET /v1/models`,
+also with the discovery variable set. What Claude Code expects of a
+proxy, from its documentation of 2026-12-06; the run of 2026-12-07
+confirmed the query `?beta=true` and the 404 of `HEAD /api/hello`:
 
 - Inference posts to `/v1/messages?beta=true`. The location
   `= /v1/messages` matches the path, and `proxy_pass` with a variable sends
@@ -191,7 +338,9 @@ expects of a proxy, from its documentation of 2026-12-06:
 Sources: [Connect Claude Code to an LLM gateway](https://code.claude.com/docs/en/llm-gateway-connect)
 and [Claude Code gateway compatibility guide](https://code.claude.com/docs/en/llm-gateway-protocol).
 
-## Connect Codex
+<a id="connect-codex"></a>
+
+## Point a Responses API client at the proxy
 
 Codex sends the Responses API to a provider of `config.toml`. A provider
 of your own has `base_url`, to which Codex adds `/responses`, and `env_key`,
@@ -216,9 +365,15 @@ With this configuration, Codex sends its requests to the proxy, and with
 is how long Codex waits for the next event of a stream; `proxy_read_timeout`
 of the proxy is above it. Codex reads its list of models from
 `{base_url}/models` in a format of its own, not in that of the Models API
-which the reference proxy answers for Claude Code. This repository has not
-run Codex or Claude Code against the reference proxy: the settings above
-come from their documentation and, for Codex, its source.
+which the reference proxy answers for Claude Code.
+
+In the run of 2026-12-07, Codex CLI 0.174.0 worked with the provider block
+as written. It sent `Accept-Encoding: zstd,gzip`, which the proxy clears
+as well, and no `GET /v1/models`. `codex exec` in a directory outside a
+git repository needs `--skip-git-repo-check`. Codex sends a failed request
+again up to `request_max_retries` times (4 by default) and a broken stream
+up to `stream_max_retries` times (5). Each attempt is a new request to
+the provider, so lower values bound the requests that one failure adds.
 
 Sources: [Advanced configuration](https://learn.chatgpt.com/docs/config-file/config-advanced)
 and [Configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)
@@ -279,20 +434,18 @@ module, and no test runs this configuration.
 ```diagram
 agent-proxy-request
 label: development
-caption: The steps of a request through the model API relay planned for v3.0, each with whether it runs today or which step of the v3 plan adds it.
+caption: The steps of a request through the model API relay, in their order on `next`. `agent_proxy.rb` checks the recipes, and `agent_reference.rb` the reference proxy.
 source: docs/proposals/v3-plan.md 414-454 565-583
 source: test/conf/conf.d/60-agent-proxy.conf 14-111
-source: examples/agent-proxy/nginx.conf 12-105
-at: 048e40b21 2026-12-06
-leg-now: Today: on `next`, checked by `agent_proxy.rb`, or by `agent_reference.rb` for the reference proxy
-leg-later: Later: a step that the v3 plan adds later
-key: Today: the server rewrite handler checks the client key; an unknown key gets 401 with a JSON body
-limit: Today: `limit_conn` per client key; a second stream of the key gets 429
-route: Today: the access handler routes by the `model` of the body and swaps the credential; 403 for an unknown model
-budget: Today: the reference proxy checks the token and money budgets of the key in a shared dictionary; `body_json` reads the `model` in C
-upstream: Today: `proxy_pass` relays the request to the chosen upstream with the provider's credential
-overloaded: Today: an upstream 529 reaches the client with its body
-fallback: Today: the reference proxy sets Host and SNI per provider, and sends a 529 to another provider with `error_page 529 = @name`
+source: examples/agent-proxy/nginx.conf 13-124
+at: 48ec46aaa 2026-12-07
+key: The client key is checked; an unknown key gets 401 with a JSON body
+limit: The recipes limit the concurrent streams of a key with `limit_conn`; a second stream gets 429
+route: The access handler reads the `model` of the body; 403 for a model that the key may not use
+budget: The reference proxy checks the key's budgets in a shared dictionary (429 when used up), then chooses the provider and swaps the credential
+upstream: `proxy_pass` sends the request with the provider's credential, Host and TLS server name, without `Accept-Encoding`
+fallback: A 529 of the provider goes to `@fallback` before anything reaches the client, and on to another provider of the same API
+answer: Every other answer of the provider, a stream or an error, reaches the client unchanged
 ```
 
 ## The streamed response in v3.0
@@ -300,20 +453,17 @@ fallback: Today: the reference proxy sets Host and SNI per provider, and sends a
 ```diagram
 agent-proxy-stream
 label: development
-caption: How the model API relay planned for v3.0 relays a streamed response and charges its usage, each step with whether it runs today or which step of the v3 plan adds it.
+caption: How the model API relay passes a streamed response on and charges its usage, in the order of the steps on `next`.
 source: docs/proposals/v3-plan.md 414-454 565-583
 source: test/conf/conf.d/60-agent-proxy.conf 44-55
-source: examples/agent-proxy/nginx.conf 57-83
-at: 048e40b21 2026-12-06
-leg-now: Today: on `next`, checked by the case that the step names, or by `agent_reference.rb` for the reference proxy
-leg-later: Later: a step that the v3 plan adds later
-deadline: Today: the first-byte deadline gives up a provider that sends no header; `upstream_first_byte_timeout.rb` checks it
-relay: Today: nginx relays the events of the provider byte for byte as they arrive; `agent_proxy.rb` checks it
-frame: Today: the event filter frames the events in C and calls Ruby once per listed event; `event_filter.rb` checks it
-usage: Today: Ruby reads the usage from `message_start` and `message_delta`, or from the terminal `response.*` event; `event_filter.rb` checks it
-charge: Today: the log handler of the reference proxy charges the counters of the key
-log: Today: the mruby log handlers run before `access_log`; `log_before_access_log.rb` checks it
-cost: Today: `access_log` of the reference proxy logs the tokens and the cost
+source: examples/agent-proxy/nginx.conf 74-102
+at: 48ec46aaa 2026-12-07
+deadline: The first-byte deadline gives up a provider that sends no response header in time (`upstream_first_byte_timeout.rb`)
+relay: nginx relays the events of the provider byte for byte as they arrive (`agent_proxy.rb`)
+frame: The event filter frames the events in C and calls Ruby once for each listed event (`event_filter.rb`)
+usage: `AgentProxy.read_usage` keeps the input, output and prompt-cache tokens of the events that carry the usage
+charge: At the end of the request, the log handler `AgentProxy.charge` charges the key and assigns the tokens and the price
+cost: Then `access_log` writes the line of the request with the tokens and the price (`log_before_access_log.rb`)
 ```
 
 ## The endpoints in v3.0
@@ -321,18 +471,16 @@ cost: Today: `access_log` of the reference proxy logs the tokens and the cost
 ```diagram
 agent-proxy-endpoints
 label: development
-caption: What the model API relay planned for v3.0 answers itself, what it passes through and what it refuses, as a list of the kinds of request, each with whether it runs today or which step of the v3 plan adds it.
+caption: What the model API relay answers itself, what it passes through and what it refuses, by kind of request.
 source: docs/proposals/v3-plan.md 431-454
 source: test/conf/conf.d/60-agent-proxy.conf 93-110
-source: examples/agent-proxy/nginx.conf 85-114
-at: 048e40b21 2026-12-06
-leg-now: Today: on `next`, checked by `agent_proxy.rb` or the case that the kind names, or by `agent_reference.rb` for the reference proxy
-leg-later: Later: a step that the v3 plan adds later
-own-errors: Today: the proxy answers 401 and 429 itself with JSON bodies, and 403 with nginx's error page
-models: Today: `GET /v1/models` from the client's model allowlist, and 504 after the first-byte deadline (`upstream_first_byte_timeout.rb`)
-pass: Today: `POST /v1/messages` and `POST /v1/responses` with their streams pass through unchanged
-upstream-errors: Today: an error of the upstream reaches the client with its body
-upgrade: Today: the reference proxy refuses a request to upgrade to the WebSocket transport of the Responses API with 400
+source: examples/agent-proxy/nginx.conf 104-133
+at: 48ec46aaa 2026-12-07
+own-errors: The proxy answers 401 and 429 itself, and the reference proxy also 400 and 403, with JSON bodies in the error format of the API
+models: The proxy answers `GET /v1/models` itself, with the models of the key
+pass: `POST /v1/messages` and `POST /v1/responses` pass through with their streams, unchanged
+upstream-errors: An error of the provider reaches the client with its body; the client gets 504 when no response header comes in time
+upgrade: The reference proxy refuses a request to upgrade to the WebSocket transport of the Responses API with 400
 ```
 
 The plan of this model API relay, its protocol scope and the order of its steps

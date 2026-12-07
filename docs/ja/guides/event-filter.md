@@ -24,4 +24,5 @@ compared: test/html/guide_event_filter.expected
 - `max_size=`は、コードが受け取るイベントデータのサイズの上限で、既定は1 MiBです。これより大きいイベントではコードは動かず、`$mruby_event_oversize`にそのイベントの名前が入ります。OpenAI Responses APIの最後のイベントはレスポンス全体を含むので、そのイベントを指定するlocationでは、上限を引き上げます。
 - `Nginx::Var`の値は、読むたびと代入するたびにリクエストのメモリを使い、nginxはそのメモリをリクエストの終わりに解放します。1つのストリームに何度も来るイベントでは、途中の値を`Nginx::Request#store`に置き、最後のイベントで変数に1回だけ代入します。
 - スクリプトをファイルで指定するときは、`cache`を付けるか、`mruby_cache on`にします。付けないと、nginxは指定したイベントのたびにスクリプトを読んでコンパイルします。
+- フィルタは`Content-Encoding`をデコードしません。圧縮されたストリームではコードにイベントが渡らず、エラーログにも何も出ません。gzipを受け付けるクライアントにストリームを圧縮して返すプロバイダの前では、`proxy_set_header Accept-Encoding "";`でこのヘッダを消します。
 - ストリームをイベントに区切る規則、フィルタが設定する変数、コードが呼べるメソッドは、[英語のディレクティブのリファレンス](../../directives/README.md#mruby_output_event_filter-and-mruby_output_event_filter_code)にあります。

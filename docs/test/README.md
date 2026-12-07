@@ -1115,7 +1115,7 @@ table, `test/t/cases/shared_dict.rb` the mode `shared_dict`, and
 | `shutdown` | `test/conf/workers/shutdown.conf` | 1 | 18185, stream 12393 | `worker_shutdown_timeout 1s`. A request to `/sleep` and a stream session start, whose handlers sleep for up to 10 seconds (`Nginx::Async.sleep`, `Nginx::Stream::Async.sleep`). The helper sends SIGHUP and waits until the old worker has ended: it ends less than 5 seconds after the reload, when the timeout has made nginx set `c->close` on the session and call its read handler, which ends the wait and the session. The session gets no bytes (the `return` of the server does not run), and the code logged that it started once and never that it resumed. nginx terminated the request: it gets no bytes, and its handler never logged that it resumed. |
 | `shared_dict` | `test/conf/workers/shared_dict.conf` | 4 | 18180, 18181 | 400 requests to `/incr`, eight at a time, each of which adds 1 to a key of a shared dictionary 200 times and to another once: the sums are 80000 and 400, and no two requests got the same count. Without the mutex of the zone, the case failed in three runs of three. 64 requests to `/lengths`, eight at a time, set a value whose length changes between 100 and 20000 bytes and `get` it 300 times each: every value that they get is one of those that were set. With a `get` that does not look the entry up once more when the value has grown since its first lookup, the case failed in five runs of five. Every worker reads the key that one worker wrote; the SSL handshake handler and the hooks `mruby_init_worker` and `mruby_exit_worker` add to keys of their own. The reload gives one dictionary another size and another one `evict`: the entries of the first one are kept, the second one is empty, and the third one, which was full and raised, removes entries instead. Its ports are those of `isolation` and `reload`: the cases run one after another. |
 | `first_byte` | `test/conf/workers/first_byte.conf` | 1 | 18180, 18181, 18185 | `mruby_upstream_first_byte_timeout` in front of upstream servers that `test/t/cases/_first_byte.rb` runs on free ports (the configuration has `__A__` and the like in their place): HTTP servers that answer late, in parts or never, a server that reads and never writes, and a listening socket with a full queue. About 50 requests run at the same time, so that the waits of 1 second (the deadline) and of 3.5 seconds (the waits without one) add up to about 9 seconds. The case asserts on the status, the body, `$upstream_status`, `$upstream_addr` and the seconds of each, and on the lines of the log. The lower bounds of the seconds say that a time does not end early. The upper bound, 20 seconds, only tells a 504 of the deadline from a 504 of nginx's own timeouts (30 seconds), so that a slow machine does not reach it. A request whose address comes from a variable fills the cache, and the next one is answered from it. Then a client goes away while nginx waits, nginx reloads while a request waits that its upstream answers after the reload, and it stops with SIGQUIT while a request waits. The requests are logged at the level `info` in `http.log` of the prefix, not in the error log of the mode, because nginx logs each attempt that it gives up at the level `error`. |
-| `agent_reference` | `test/conf/workers/agent_reference.conf` | 2 | 18180, 18185 | The reference agent proxy of `examples/agent-proxy/`: `test/t/cases/_agent_reference.rb` puts the `http {}` block of the example's `nginx.conf` into the configuration (the paths of `proxy.rb` and `tables.rb`, the access log in the prefix, the mock providers of `test/soak/mock_llm.rb` on 12372 and 12373, `listen 127.0.0.1:18180` with the TLS server name of the README's "Real providers" and a header with the pid of the worker); each replaced text must be in the block once. Provider b's requests go over https to a TLS server of the configuration on 18185, which adds the server name and `Host` it got to the response and passes the request to the mock on 12373. The case compares the model lists of two keys, Messages and Responses streams byte for byte with the credential of each provider, a 529 with a body of 2 MB sent on to provider b, an error of the provider passed on unchanged, the proxy's own 400, 401, 403 and 404 in the error format of each API, and the access log line of each request field by field. A key over its budget gets 429 with `retry-after` from both workers: the requests go in rounds of 8 at the same time until both workers have answered, at most 25 rounds. |
+| `agent_reference` | `test/conf/workers/agent_reference.conf` | 2 | 18180, 18185 | The reference agent proxy of `examples/agent-proxy/`: `test/t/cases/_agent_reference.rb` puts the `http {}` block of the example's `nginx.conf` into the configuration (the paths of `proxy.rb` and `tables.rb`, the access log in the prefix, the mock providers of `test/soak/mock_llm.rb` on 12372 and 12373, `listen 127.0.0.1:18180` with the TLS server name of the README's "Real providers" and a header with the pid of the worker); each replaced text must be in the block once. The requests of providers b and c go over https to a TLS server of the configuration on 18185, which adds the server name and `Host` it got to the response and passes the request to the mock on 12373. The case compares the model lists of two keys, Messages and Responses streams byte for byte with the credential of each provider, a 529 with a body of 2 MB sent on to provider c, an error of the provider passed on unchanged, the proxy's own 400, 401, 403 and 404 in the error format of each API, and the access log line of each request field by field. Streams of both APIs carry the tokens of prompt caching (`x-mock-cache-*`), and the log line has their count and price. A request that accepts gzip and asks the mock to compress (`x-mock-gzip: on`) arrives uncompressed, because the proxy clears `accept-encoding` (the mock reports `identity`), and is charged. A request without `X-Request-Id` gets the id that nginx generates in its log line. A key with the models, the budgets and the credentials of `trial` uses up its budget with a Responses stream, sent with its own credential for provider b and with tokens written to the cache for both lifetimes (`cache_write_tokens_details`), and its next Messages request gets 429. A key over its budget gets 429 with `retry-after` from both workers: the requests go in rounds of 8 at the same time until both workers have answered, at most 25 rounds. |
 
 The modes also assert on the end of the run: the stop gives `master
 exited 0` with every worker of every generation ended, the error log has
@@ -1837,9 +1837,33 @@ one of `completed`, `incomplete` and `failed`. `x-mock-hold-after`,
 hold, the reset or the error status off; `x-mock-events` and
 `x-mock-delay-ms` do not. Any other value gets a 400 answer
 (`invalid_request_error`) that names the header. nginx forwards the headers
-unless the configuration drops them. `ruby test/soak/mock_llm_test.rb` checks
-these rules and the answers below against the mock in its own process (no
-nginx, about a second); `test/soak/run.sh` runs it before the soak.
+unless the configuration drops them.
+
+Four more headers change the usage and the encoding of an answer, and
+without them every answer is the one described below. The usage gets the
+tokens of prompt caching with `x-mock-cache-write` (all tokens written to
+the cache), `x-mock-cache-write-long` (the part of them written for the
+longer lifetime, at most `x-mock-cache-write`) and `x-mock-cache-read`,
+each a number of 0 or more. The Messages API then reports
+`cache_creation_input_tokens` and `cache_read_input_tokens` beside
+`input_tokens`, in `message_start`, in `message_delta` and in an answer
+without a stream, and, with `x-mock-cache-write-long`, `cache_creation`
+with `ephemeral_5m_input_tokens` and `ephemeral_1h_input_tokens` in
+`message_start` and in an answer without a stream. The Responses API counts
+them inside `input_tokens`, with `cached_tokens` and `cache_write_tokens`
+in `input_tokens_details`, and, with `x-mock-cache-write-long`,
+`cache_write_tokens_details` with `ttl_30m_tokens` and `ttl_12h_tokens`.
+`x-mock-gzip: on` compresses the answer with gzip when the request's
+`Accept-Encoding` names gzip: a stream as one gzip stream that is flushed
+after each event, one chunk per event, and an answer without a stream as
+one block with its `Content-Length`. Error answers are not compressed. An
+answer to a request with `x-mock-gzip` carries `x-mock-content-encoding:
+gzip` or `identity`. A bad value, or `x-mock-cache-write-long` above
+`x-mock-cache-write`, gets the 400 that names the header.
+
+`ruby test/soak/mock_llm_test.rb` checks these rules and the answers below
+against the mock in its own process (no nginx, about a second);
+`test/soak/run.sh` runs it before the soak.
 
 What it answers on `POST /v1/messages`:
 
