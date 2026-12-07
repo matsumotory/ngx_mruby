@@ -41,6 +41,19 @@
 # status off. Any other value gets a 400 answer (invalid_request_error) that
 # names the header. nginx forwards the headers to the upstream unless the
 # configuration drops them.
+#
+# Three more headers add the tokens of prompt caching to the usage, each a
+# number of 0 or more: x-mock-cache-write (all tokens written to the cache),
+# x-mock-cache-write-long (the part of them written for the longer
+# lifetime, at most x-mock-cache-write) and x-mock-cache-read. Without them
+# the usage has no cache fields (Messages) or zeros (Responses). And
+# x-mock-gzip, on or off: with on, a request whose Accept-Encoding names gzip
+# gets its answer with Content-Encoding: gzip (a stream: one gzip stream,
+# flushed after each event, one chunk per event; an answer without a stream:
+# one gzip block with its Content-Length). Error answers are never
+# compressed. An answer to a request with x-mock-gzip carries
+# x-mock-content-encoding: gzip or identity. Without these headers every
+# answer is byte for byte what it was before they were added.
 # test/soak/mock_llm_test.rb checks these rules and the answers below.
 #
 # Answers of POST /v1/messages (Anthropic Messages API):
@@ -73,8 +86,17 @@
 # - GET /_mock/stats: the counters below as JSON.
 # - Anything else: 404 with a not_found_error (Messages format).
 # The usage in the answers is input_tokens = (request body bytes + 3) / 4 and
-# output_tokens = N (6 for an answer without a stream). The model is the
-# "model" of the request, or "mock-model". Responses carry x-mock-port and,
+# output_tokens = N (6 for an answer without a stream). With the cache
+# headers, the Messages API adds cache_creation_input_tokens (W, the
+# x-mock-cache-write) and cache_read_input_tokens (R) beside input_tokens,
+# and, when x-mock-cache-write-long (L) is given, cache_creation with
+# ephemeral_5m_input_tokens W - L and ephemeral_1h_input_tokens L;
+# message_delta then repeats input_tokens and both cache totals. The
+# Responses API counts them inside input_tokens, as OpenAI does:
+# input_tokens is (bytes + 3) / 4 + R + W, with cached_tokens R and
+# cache_write_tokens W in input_tokens_details, and, with L,
+# cache_write_tokens_details with ttl_30m_tokens W - L and ttl_12h_tokens L.
+# The model is the "model" of the request, or "mock-model". Responses carry x-mock-port and,
 # when the request had them, x-mock-authorization and x-mock-x-api-key with
 # the values that arrived, so that a test can see which credential the proxy
 # sent.
@@ -99,10 +121,16 @@
 require 'io/wait'
 require 'json'
 require 'socket'
+require 'stringio'
+require 'zlib'
 
 module MockLLM
   DEFAULTS = { events: 50, delta_text: 'hello ', hold_after: nil, reset_after: nil, status: nil,
                delay_ms: 0, one_write: false, silent: false, terminal: 'completed' }.freeze
+  # The tokens of prompt caching that a request asks for with the headers
+  # x-mock-cache-write, x-mock-cache-write-long and x-mock-cache-read: a
+  # Struct whose long is nil when x-mock-cache-write-long is not given.
+  Cache = Struct.new(:write, :long, :read)
   # The paths of POST requests that the mock answers, and their API. A query
   # (Claude Code sends /v1/messages?beta=true) does not change the answer.
   APIS = { '/v1/messages' => :messages, '/v1/responses' => :responses }.freeze
@@ -143,18 +171,18 @@ module MockLLM
   # The events of a stream, each a String that ends with an empty line.
   # terminal is used by the Responses API only.
   def stream_events(request_body, api: :messages, events: DEFAULTS[:events], delta_text: DEFAULTS[:delta_text],
-                    terminal: DEFAULTS[:terminal])
+                    terminal: DEFAULTS[:terminal], cache: nil)
     if api == :responses
-      return responses_stream_events(request_body, events: events, delta_text: delta_text, terminal: terminal)
+      return responses_stream_events(request_body, events: events, delta_text: delta_text, terminal: terminal,
+                                                   cache: cache)
     end
 
     model = model_of(JSON.parse(request_body))
-    usage_in = input_tokens(request_body)
     list = [
       sse('message_start', { type: 'message_start',
                              message: { id: 'msg_mock', type: 'message', role: 'assistant', model: model,
                                         content: [], stop_reason: nil, stop_sequence: nil,
-                                        usage: { input_tokens: usage_in, output_tokens: 1 } } }),
+                                        usage: messages_usage(request_body, 1, cache, split: true) } }),
       sse('content_block_start', { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } })
     ]
     events.times do
@@ -162,8 +190,9 @@ module MockLLM
                                            delta: { type: 'text_delta', text: delta_text } })
     end
     list << sse('content_block_stop', { type: 'content_block_stop', index: 0 })
+    delta_usage = cache ? messages_usage(request_body, events, cache) : { output_tokens: events }
     list << sse('message_delta', { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: nil },
-                                   usage: { output_tokens: events } })
+                                   usage: delta_usage })
     list << sse('message_stop', { type: 'message_stop' })
   end
 
@@ -173,15 +202,32 @@ module MockLLM
   end
 
   # The JSON body of an answer without "stream": true.
-  def answer_body(request_body, api: :messages)
-    api == :responses ? response_body(request_body) : message_body(request_body)
+  def answer_body(request_body, api: :messages, cache: nil)
+    api == :responses ? response_body(request_body, cache: cache) : message_body(request_body, cache: cache)
+  end
+
+  # The usage of the Messages API: input_tokens and output_tokens, and with
+  # cache the two cache totals; with split (message_start and an answer
+  # without a stream), also cache_creation when cache.long is given.
+  def messages_usage(request_body, output_tokens, cache, split: false)
+    usage = { input_tokens: input_tokens(request_body) }
+    if cache
+      usage[:cache_creation_input_tokens] = cache.write
+      usage[:cache_read_input_tokens] = cache.read
+      if split && cache.long
+        usage[:cache_creation] = { ephemeral_5m_input_tokens: cache.write - cache.long,
+                                   ephemeral_1h_input_tokens: cache.long }
+      end
+    end
+    usage[:output_tokens] = output_tokens
+    usage
   end
 
   # The JSON body of a Messages answer without "stream": true.
-  def message_body(request_body)
+  def message_body(request_body, cache: nil)
     JSON.generate({ id: 'msg_mock', type: 'message', role: 'assistant', model: model_of(JSON.parse(request_body)),
                     content: [{ type: 'text', text: MESSAGE_TEXT }], stop_reason: 'end_turn', stop_sequence: nil,
-                    usage: { input_tokens: input_tokens(request_body), output_tokens: MESSAGE_OUTPUT_TOKENS } })
+                    usage: messages_usage(request_body, MESSAGE_OUTPUT_TOKENS, cache, split: true) })
   end
 
   def error_body(status, message, api: :messages)
@@ -211,9 +257,17 @@ module MockLLM
   # the schemas Response, ResponseUsage, OutputMessage and OutputTextContent
   # of openapi.yaml, in the order of its examples.
 
-  def responses_usage(request_body, output_tokens)
+  def responses_usage(request_body, output_tokens, cache = nil)
     input = input_tokens(request_body)
-    { input_tokens: input, input_tokens_details: { cached_tokens: 0, cache_write_tokens: 0 },
+    details = { cached_tokens: 0, cache_write_tokens: 0 }
+    if cache
+      input += cache.read + cache.write
+      details = { cached_tokens: cache.read, cache_write_tokens: cache.write }
+      if cache.long
+        details[:cache_write_tokens_details] = { ttl_30m_tokens: cache.write - cache.long, ttl_12h_tokens: cache.long }
+      end
+    end
+    { input_tokens: input, input_tokens_details: details,
       output_tokens: output_tokens, output_tokens_details: { reasoning_tokens: 0 },
       total_tokens: input + output_tokens }
   end
@@ -240,7 +294,7 @@ module MockLLM
   # The events of a Responses stream (see the comment at the top for the
   # list). Each event's data has its type first and sequence_number last.
   def responses_stream_events(request_body, events: DEFAULTS[:events], delta_text: DEFAULTS[:delta_text],
-                              terminal: DEFAULTS[:terminal])
+                              terminal: DEFAULTS[:terminal], cache: nil)
     raise ArgumentError, "unknown terminal event #{terminal.inspect}" unless TERMINALS.include?(terminal)
 
     model = model_of(JSON.parse(request_body))
@@ -271,15 +325,15 @@ module MockLLM
     details = terminal == 'incomplete' ? { reason: 'max_output_tokens' } : nil
     list << event.call("response.#{terminal}",
                        { response: response_object(model, status: terminal, output: [item],
-                                                   usage: responses_usage(request_body, events),
+                                                   usage: responses_usage(request_body, events, cache),
                                                    incomplete_details: details) })
   end
 
   # The JSON body of a Responses answer without "stream": true.
-  def response_body(request_body)
+  def response_body(request_body, cache: nil)
     JSON.generate(response_object(model_of(JSON.parse(request_body)), status: 'completed',
                                   output: [responses_output_message('completed', MESSAGE_TEXT)],
-                                  usage: responses_usage(request_body, MESSAGE_OUTPUT_TOKENS)))
+                                  usage: responses_usage(request_body, MESSAGE_OUTPUT_TOKENS, cache)))
   end
 
   def responses_error_body(status, message)
@@ -328,6 +382,12 @@ module MockLLM
                          'x-mock-delay-ms' => :delay_ms }.freeze
     OFF_HEADERS = %w[x-mock-hold-after x-mock-reset-after x-mock-status].freeze
     TERMINAL_HEADER = 'x-mock-terminal'
+    # The headers of the tokens of prompt caching (see the comment at the
+    # top), which have no command line option, and the header that turns
+    # the compression of the answer on or off.
+    CACHE_HEADERS = { 'x-mock-cache-write' => :write, 'x-mock-cache-write-long' => :long,
+                      'x-mock-cache-read' => :read }.freeze
+    GZIP_HEADER = 'x-mock-gzip'
 
     def initialize(ports, **options)
       @ports = ports
@@ -476,6 +536,7 @@ module MockLLM
       if bad_header
         return write_full(sock, head(400, 'application/json', extra, MockLLM.error_body(400, bad_header, api: api)))
       end
+      extra['x-mock-content-encoding'] = 'identity' if req[:headers].key?(GZIP_HEADER)
 
       json = begin
         JSON.parse(req[:body])
@@ -491,11 +552,23 @@ module MockLLM
         return write_full(sock, head(status, 'application/json', extra,
                                      MockLLM.error_body(status, "mock: status #{status}", api: api)))
       end
+      gzip = opts[:gzip] && accepts_gzip?(req[:headers]['accept-encoding'])
+      if gzip
+        extra['Content-Encoding'] = 'gzip'
+        extra['x-mock-content-encoding'] = 'gzip'
+      end
       unless json['stream'] == true
-        return write_full(sock, head(200, 'application/json', extra, MockLLM.answer_body(req[:body], api: api)))
+        answer = MockLLM.answer_body(req[:body], api: api, cache: opts[:cache])
+        answer = Zlib.gzip(answer) if gzip
+        return write_full(sock, head(200, 'application/json', extra, answer))
       end
 
-      write_stream(sock, extra, req[:body], opts, api)
+      write_stream(sock, extra, req[:body], opts, api, gzip)
+    end
+
+    # Whether an Accept-Encoding value names gzip.
+    def accepts_gzip?(value)
+      value.to_s.split(',').any? { |coding| coding.split(';', 2)[0].strip.downcase == 'gzip' }
     end
 
     # The options of one request: the server's, overridden by the x-mock-*
@@ -511,6 +584,28 @@ module MockLLM
         end
 
         opts[:terminal] = value
+      end
+      if headers.key?(GZIP_HEADER)
+        value = headers[GZIP_HEADER]
+        return [nil, "mock: #{GZIP_HEADER} must be on or off, not #{value.inspect}"] unless %w[on off].include?(value)
+
+        opts[:gzip] = value == 'on'
+      end
+      cache = {}
+      CACHE_HEADERS.each do |name, key|
+        next unless headers.key?(name)
+
+        value = headers[name]
+        return [nil, "mock: #{name} must be a number of 0 or more, not #{value.inspect}"] unless value.match?(/\A\d+\z/)
+
+        cache[key] = Integer(value, 10)
+      end
+      unless cache.empty?
+        if cache[:long] && cache[:long] > cache[:write].to_i
+          return [nil, 'mock: x-mock-cache-write-long must not be above x-mock-cache-write']
+        end
+
+        opts[:cache] = Cache.new(cache[:write].to_i, cache[:long], cache[:read].to_i)
       end
       OVERRIDE_HEADERS.each do |name, key|
         next unless headers.key?(name)
@@ -549,11 +644,12 @@ module MockLLM
       "#{data.bytesize.to_s(16)}\r\n#{data}\r\n"
     end
 
-    def write_stream(sock, extra, request_body, opts, api)
+    def write_stream(sock, extra, request_body, opts, api, gzip = false)
       events = MockLLM.stream_events(request_body, api: api, events: opts[:events], delta_text: opts[:delta_text],
-                                                   terminal: opts[:terminal])
+                                                   terminal: opts[:terminal], cache: opts[:cache])
       stop_at = [opts[:hold_after], opts[:reset_after]].compact.min
       cut = stop_at && stop_at < events.size
+      events = gzip_events(events, finish: !cut) if gzip
       writes = (cut ? events.first(stop_at) : events).map { |e| chunk(e) }
       writes[0] = head(200, 'text/event-stream', extra) + writes[0].to_s
       writes[-1] += "0\r\n\r\n" unless cut
@@ -578,6 +674,29 @@ module MockLLM
     rescue IOError, SystemCallError
       count(:write_failed)
       false
+    end
+
+    # The events as the parts of one gzip stream: each part ends with a sync
+    # flush, so that a reader can decode the events received so far; the
+    # last part also ends the gzip stream when finish is true (a stream that
+    # --hold-after or --reset-after cuts does not end it).
+    def gzip_events(events, finish:)
+      io = StringIO.new(String.new(encoding: Encoding::BINARY))
+      gz = Zlib::GzipWriter.new(io)
+      take = lambda do
+        part = io.string.dup
+        io.truncate(0)
+        io.rewind
+        part
+      end
+      parts = events.map do |e|
+        gz.write(e)
+        gz.flush(Zlib::SYNC_FLUSH)
+        take.call
+      end
+      gz.finish
+      parts[-1] += take.call if finish
+      parts
     end
 
     # Waits until the other side closes the connection; reads and drops

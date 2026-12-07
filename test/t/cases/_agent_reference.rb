@@ -14,7 +14,9 @@
 # "KEY_same=true|false" (the body is byte for byte what the mock sent) and
 # "KEY_headers=name:value,..." (the headers of HEADERS that the response
 # has). At the end, "log_ID=LINE" prints the line of the access log of each
-# request with the X-Request-Id ID.
+# request with the X-Request-Id ID, and "log_generated_id=LINE" the line of
+# the request without X-Request-Id, whose id nginx generates ($request_id,
+# 32 hexadecimal digits).
 require 'json'
 require 'net/http'
 require_relative '../../soak/mock_llm'
@@ -52,7 +54,8 @@ def example_http(prefix)
   inner
 end
 
-HEADERS = %w[x-mock-port x-mock-x-api-key x-mock-authorization x-front-sni x-front-host retry-after content-type].freeze
+HEADERS = %w[x-mock-port x-mock-x-api-key x-mock-authorization x-front-sni x-front-host retry-after content-type
+             x-mock-content-encoding content-encoding].freeze
 
 # The pid of the worker that answered (see example_changes).
 WORKER = 'x-worker'
@@ -74,9 +77,12 @@ def run_agent_reference(nginx)
   mock = MockLLM::Server.new([MOCK_A, MOCK_B]).start
   nginx.values = { '__EXAMPLE_HTTP__' => example_http(nginx.prefix_path('')) }
   workers = nginx.start(1) do
+    # provider b on https, and a key "shared" with the models and the
+    # budgets of trial and counters of its own
     File.write(nginx.prefix_path('tables.rb'),
                File.read(File.join(EXAMPLE, 'tables.rb')) +
-               "AgentProxy::PROVIDERS['b']['upstream'] = 'https://provider_b'\n")
+               "AgentProxy::PROVIDERS['b']['upstream'] = 'https://provider_b'\n" \
+               "AgentProxy::KEYS['local-key-shared'] = AgentProxy::KEYS['local-key-trial'].merge('id' => 'shared')\n")
   end
   out 'workers', workers.join(',')
   out 'master', nginx.pid
@@ -120,6 +126,28 @@ def run_agent_reference(nginx)
   send.call('provider_429', '/v1/messages', team.merge('x-mock-status' => '429'), body,
             expected: MockLLM.error_body(429, 'mock: status 429'))
 
+  # the tokens of prompt caching, as Claude Code and Codex use it: a
+  # Messages stream with all three kinds, and a Responses stream without the
+  # longer lifetime (no cache_write_tokens_details)
+  cache = { 'x-mock-cache-write' => '1100', 'x-mock-cache-write-long' => '100', 'x-mock-cache-read' => '10000' }
+  body = MockLLM.request_body(2048, model: 'mock-claude-large', stream: true)
+  send.call('cache_messages', '/v1/messages', team.merge('x-mock-events' => '2').merge(cache), body,
+            expected: MockLLM.stream_body(body, events: 2, cache: MockLLM::Cache.new(1100, 100, 10_000)))
+  body = MockLLM.request_body(1024, model: 'mock-gpt', stream: true, api: :responses)
+  send.call('cache_responses', '/v1/responses',
+            bearer.merge('x-mock-events' => '3', 'x-mock-cache-write' => '1000', 'x-mock-cache-read' => '4000'), body,
+            expected: MockLLM.stream_body(body, api: :responses, events: 3, cache: MockLLM::Cache.new(1000, nil, 4000)))
+  # a client that accepts a compressed answer, as Claude Code does, and a
+  # provider that compresses the stream when it may
+  body = MockLLM.request_body(2048, model: 'mock-claude-large', stream: true)
+  send.call('compressed', '/v1/messages',
+            team.merge('x-mock-events' => '2', 'x-mock-gzip' => 'on', 'accept-encoding' => 'gzip, deflate, br, zstd'), body,
+            expected: MockLLM.stream_body(body, events: 2))
+  # a request without X-Request-Id, as Claude Code and Codex send them
+  ids << 'generated_id'
+  status, = reference_request(port, 'GET', '/v1/models', team)
+  out 'generated_id', status
+
   # what the proxy answers itself
   send.call('no_key', '/v1/messages', {}, body)
   send.call('no_key_responses', '/v1/responses', {}, body)
@@ -157,6 +185,15 @@ def run_agent_reference(nginx)
   out 'over_budget_requests', answered_by.size
   out 'over_budget_workers', answered_by.uniq.size
 
+  # the budget of a key counts the requests of both APIs: a Responses stream
+  # of the key shared (the models and budgets of trial) uses up its 200
+  # tokens, and its next Messages request gets 429
+  shared = { 'x-api-key' => 'local-key-shared' }
+  body = MockLLM.request_body(256, model: 'mock-gpt', stream: true, api: :responses)
+  send.call('shared_responses', '/v1/responses', shared.merge('x-mock-events' => '150'), body,
+            expected: MockLLM.stream_body(body, api: :responses, events: 150))
+  send.call('shared_messages', '/v1/messages', shared, MockLLM.request_body(256, model: 'mock-claude-small', stream: true))
+
   log = nginx.prefix_path('agent.log')
   lines = wait_until('a line in the access log for each request') do
     all = File.exist?(log) ? File.readlines(log, chomp: true) : []
@@ -165,7 +202,7 @@ def run_agent_reference(nginx)
   out 'log_lines', lines.size
   lines.each do |line|
     id = JSON.parse(line)['id']
-    out "log_#{id}", line
+    out "log_#{id.match?(/\A\h{32}\z/) ? 'generated_id' : id}", line
   end
 ensure
   mock&.stop

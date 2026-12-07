@@ -119,6 +119,38 @@ t.assert('agent reference', 'the proxy answers a request that it does not send o
   t.assert_equal reference_line('bad_json', 'team', '-', '-', 400, ''), reference_log('bad_json')
 end
 
+t.assert('agent reference', 'the tokens of prompt caching are counted and priced, on both APIs') do
+  t.assert_equal 'true', reference('cache_messages_same')
+  # 2048 bytes: 512 uncached input tokens, 1100 written to the cache (100 of
+  # them for the longer lifetime), 10000 read from it; 2 events:
+  # 512 * 3 + 1000 * 3.75 + 100 * 6 + 10000 * 0.3 + 2 * 15
+  t.assert_equal reference_line('cache_messages', 'team', 'mock-claude-large', 'a', 200, '200', '11612', '2', '8916'),
+                 reference_log('cache_messages')
+  t.assert_equal 'true', reference('cache_responses_same')
+  # input_tokens 5256 of the Responses API include the 1000 written and the
+  # 4000 read, so 256 are uncached; 3 events:
+  # 256 * 2 + 1000 * 2.5 + 4000 * 0.2 + 3 * 8
+  t.assert_equal reference_line('cache_responses', 'team', 'mock-gpt', 'b', 200, '200', '5256', '3', '3836'),
+                 reference_log('cache_responses')
+end
+
+t.assert('agent reference', 'the provider gets no Accept-Encoding, so the usage of its stream is read') do
+  t.assert_true reference('compressed').to_s.start_with?('200|event: message_start\n'), reference('compressed')
+  t.assert_equal 'true', reference('compressed_same')
+  t.assert_equal 'x-mock-port:12372,x-mock-x-api-key:local-upstream-a,content-type:text/event-stream,' \
+                 'x-mock-content-encoding:identity', reference('compressed_headers')
+  # 512 * 3 + 2 * 15
+  t.assert_equal reference_line('compressed', 'team', 'mock-claude-large', 'a', 200, '200', '512', '2', '1566'),
+                 reference_log('compressed')
+end
+
+t.assert('agent reference', 'a request without X-Request-Id is logged with the id that nginx generates') do
+  t.assert_equal '200', reference('generated_id')
+  line = reference_log('generated_id')
+  t.assert_true line.is_a?(Hash), reference('log_generated_id').inspect
+  t.assert_equal reference_line(line && line['id'], 'team', '-', '-', 200, ''), line
+end
+
 t.assert('agent reference', 'a key over its budget gets 429 with retry-after from both workers') do
   t.assert_equal 'true', reference('budget_same')
   # 256 bytes: 64 input tokens; 200 events; 264 tokens of the 200 of trial
@@ -134,8 +166,18 @@ t.assert('agent reference', 'a key over its budget gets 429 with retry-after fro
   end
 end
 
+t.assert('agent reference', 'the budget of a key counts the requests of both APIs') do
+  t.assert_equal 'true', reference('shared_responses_same')
+  # 256 bytes: 64 input tokens; 150 events; 214 tokens of the 200 of the key
+  t.assert_equal reference_line('shared_responses', 'shared', 'mock-gpt', 'b', 200, '200', '64', '150', '1328'),
+                 reference_log('shared_responses')
+  t.assert_equal '429|{"type":"error","error":{"type":"rate_limit_error","message":"the budget of this key is used up"}}',
+                 reference('shared_messages')
+  t.assert_equal reference_line('shared_messages', 'shared', '-', '-', 429, ''), reference_log('shared_messages')
+end
+
 t.assert('agent reference', 'the access log has one line for each request') do
-  t.assert_equal (19 + reference('over_budget_requests').to_i).to_s, reference('log_lines')
+  t.assert_equal (25 + reference('over_budget_requests').to_i).to_s, reference('log_lines')
 end
 
 t.assert('agent reference', 'nginx ended without an error or a leak') do
