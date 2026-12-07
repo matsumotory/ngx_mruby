@@ -153,7 +153,9 @@ const { sublist = Astro.locals.siteRoute.sidebar, nested } = Astro.props;
     if (!sidebar || !current) return;
     const pane = sidebar.getBoundingClientRect().top;
     const row = current.getBoundingClientRect();
-    if (row.bottom - pane > sidebar.clientHeight) sidebar.scrollTop += row.top - pane - sidebar.clientHeight / 2;
+    // Below the visible part, or above it after the menu was scrolled and
+    // opened again
+    if (row.bottom - pane > sidebar.clientHeight || row.top - pane < 0) sidebar.scrollTop += row.top - pane - sidebar.clientHeight / 2;
   };
   reveal();
   sidebar?.addEventListener('toggle', (e) => {

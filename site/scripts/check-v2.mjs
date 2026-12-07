@@ -343,7 +343,16 @@ if (opt.browser) {
         await phone.evaluate(() => document.fonts.ready);
         await phone.locator('button[popovertarget="site__sidebar"]').click();
         await phone.waitForFunction(() => document.querySelector('#site__sidebar')?.matches(':popover-open'));
-        await phone.waitForTimeout(100);
+        // The script of the sidebar scrolls the row after the toggle event:
+        // wait until the row is in view, for at most 2 s, then measure
+        await phone.waitForFunction(() => {
+          const pane = document.querySelector('#site__sidebar');
+          const row = pane?.querySelector('.top-level [aria-current="page"]');
+          if (!row) return true;
+          const box = row.getBoundingClientRect();
+          const view = pane.getBoundingClientRect();
+          return box.top >= Math.max(0, view.top) && box.bottom <= Math.min(innerHeight, view.bottom);
+        }, null, { timeout: 2000 }).catch(() => {});
         const r = await phone.evaluate(() => {
           const pane = document.querySelector('#site__sidebar');
           const row = pane.querySelector('.top-level [aria-current="page"]');
