@@ -97,12 +97,12 @@ const earlierItems = [
       'Limit the wait for response headers without shortening pauses allowed in a stream.',
     ],
     href: prefix + '/guides/first-byte-deadline/',
-    link: ['レスポンスヘッダを返さない上流を待たずに打ち切るガイド', 'Guide: give up an upstream that does not respond'],
+    link: ['応答しない上流を打ち切るガイド', 'Guide: give up an upstream that does not respond'],
   },
   {
     title: ['アクセスログに値を書く', 'Write what Ruby decided into the access log'],
     text: [
-      '3.0では、log handlerが`access_log`より先に動きます。そのため、handlerがnginxの変数に入れた値は、そのリクエストのアクセスログの行に入ります。',
+      '3.0では、log handlerが`access_log`より先に動きます。そのため、log handlerがnginxの変数に入れた値は、そのリクエストのアクセスログの行に入ります。',
       'Log handlers now run before `access_log`, so a variable that a handler assigns reaches the access log line of that request.',
     ],
     href: prefix + '/guides/access-log/',
@@ -120,7 +120,7 @@ const earlierItems = [
   {
     title: ['同名のヘッダを二重に送らず、効果の無い呼び出しで例外を発生させる', 'Headers are not sent twice, and calls without effect raise'],
     text: [
-      '3.0は、同じ名前のヘッダを上流へ二重に送りません。log handlerと出力フィルタでは、リクエストを変えても効きません。3.0では、そこでリクエストを変えるメソッドを呼ぶと、`RuntimeError`が発生します。',
+      '3.0は、同じ名前のヘッダを上流へ二重に送りません。log handlerと出力フィルタでリクエストを変えても、その変更は効きません。3.0では、そこでリクエストを変えるメソッドを呼ぶと、`RuntimeError`が発生します。',
       'Prevent duplicate upstream headers and raise on method calls that have no effect.',
     ],
     href: prefix + '/guides/upstream-headers/',
