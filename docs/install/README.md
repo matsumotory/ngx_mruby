@@ -361,7 +361,7 @@ and build it explicitly:
 
 ```sh
 NGINX_SOURCE_DIR="$(mktemp -d)/nginx"
-git clone --depth 1 --branch release-1.31.8 https://github.com/nginx/nginx "$NGINX_SOURCE_DIR"
+git clone --depth 1 --branch release-1.31.10 https://github.com/nginx/nginx "$NGINX_SOURCE_DIR"
 NGINX_SRC_ENV="$NGINX_SOURCE_DIR" sh ./build.sh
 make install
 ./build/nginx/sbin/nginx -V
@@ -454,7 +454,7 @@ needs its own validation.
 
 Use a fresh checkout for a different build mode. This avoids reusing an
 nginx configuration from a static build. In that shell, set
-`NGINX_SOURCE_DIR` to a fresh checkout of `release-1.31.8` as in 3-A; do not
+`NGINX_SOURCE_DIR` to a fresh checkout of `release-1.31.10` as in 3-A; do not
 reuse the configured nginx source tree of a static build:
 
 ```sh
