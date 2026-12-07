@@ -3634,7 +3634,8 @@ quotes under "How was this tested". It runs:
    alone on an earlier build: `check-styles.mjs` and
    `check-japanese-lines.mjs` with `--ja-face noto` in Chromium and
    WebKit, `check-japanese-lines.mjs` on `/v2/ja/`, `check-copy-idle.mjs`,
-   `check-home-interaction.mjs`, `check-cta-edges.mjs` (painted CTA rims at
+   `check-home-interaction.mjs`, `check-cta-edges.mjs` (flat primary buttons:
+   four borders in the color of the face, no gradient or shadow, at
    rest, hover, keyboard focus and active, including native button/submit
    probes, in both languages and themes), `check-code-layout.mjs` on the 3.x and
    2.x pages (no horizontal scroll of code, a continued line of wrapped code

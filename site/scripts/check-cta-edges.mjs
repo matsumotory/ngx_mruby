@@ -1,5 +1,9 @@
-// A painted edge must remain distinguishable from the copper face. Computed
-// border widths alone missed a 1px lower edge painted in the gradient's low color.
+// The primary button is flat (site/DESIGN.md, "Components" and "Elevation &
+// Depth"): its four borders are present and painted in the color of its
+// face, with no gradient and no shadow, at rest, hover, keyboard focus and
+// active. The check reads the pixels of the edge and of the face four CSS
+// pixels inward, because computed styles alone missed a 1 px edge painted in
+// another color when the button had a metallic rim.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -92,6 +96,8 @@ try {
                     borders: ['Top', 'Right', 'Bottom', 'Left'].map(side => ({ width: s[`border${side}Width`], style: s[`border${side}Style`] })),
                     backgroundImage: s.backgroundImage, boxShadow: s.boxShadow, fontSize: s.fontSize };
                 });
+                if (style.backgroundImage !== 'none') failures.push(`${engine}-${lang}-${colorScheme}-${index}-${state}: background-image ${style.backgroundImage.slice(0, 60)}`);
+                if (style.boxShadow !== 'none') failures.push(`${engine}-${lang}-${colorScheme}-${index}-${state}: box-shadow ${style.boxShadow}`);
                 assert.ok(style.borders.every(b => parseFloat(b.width) >= 1 && b.style === 'solid'), 'all four borders remain present');
                 if (state === 'active') assert.ok(style.active, 'pointer is holding the actual active state');
                 if (state === 'focus') assert.ok(style.focusVisible, 'keyboard focus is visible');
@@ -105,9 +111,9 @@ try {
                 const png = await page.screenshot({ path: path.join(out, `${name}.png`), clip, scale: 'device' });
                 const edges = await edgeContrast(png, box, clip);
                 results.push({ name, realControl: index < liveCount, ...style, edges });
-                // This is a visual regression threshold for the metal rim,
-                // not an assertion about a particular token or CSS declaration.
-                for (const [side, ratio] of Object.entries(edges)) if (ratio < 2) failures.push(`${name}: ${side} rim/face contrast ${ratio.toFixed(2)} < 2`);
+                // A flat button: the edge is the face's paint. 1.1 leaves room
+                // for antialiasing, not for a rim of another color.
+                for (const [side, ratio] of Object.entries(edges)) if (ratio > 1.1) failures.push(`${name}: ${side} edge/face contrast ${ratio.toFixed(2)} > 1.1: a painted rim`);
               } finally {
                 if (state === 'active') { await page.mouse.move(0, 0); await page.mouse.up(); }
               }
@@ -122,5 +128,5 @@ try {
   fs.writeFileSync(path.join(out, 'measurements.json'), JSON.stringify({ results, failures }, null, 2) + '\n');
 }
 for (const failure of failures) console.error(failure);
-assert.equal(failures.length, 0, 'a shared CTA loses its painted perimeter');
-console.log(`check-cta-edges: ${results.length} actual/probe control states, Chromium/WebKit, EN/JA, light/dark; four painted edges remain distinct at rest, hover, keyboard focus and active`);
+assert.equal(failures.length, 0, 'a primary button is not flat');
+console.log(`check-cta-edges: ${results.length} actual/probe control states, Chromium/WebKit, EN/JA, light/dark; four borders in the color of the face, no gradient and no shadow at rest, hover, keyboard focus and active`);
