@@ -2546,6 +2546,28 @@ constraints, with dates. Proposals are identified separately from adopted
 decisions. Conversation quotations and attribution are not a substitute for
 checking whether a decision fits the evidence and requirements.
 
+- **2026-12-08, the rebrand of the site.** Three decisions of the owner,
+  adopted, on rendered prototypes of the home pages and two guides.
+  1. The design of prototype v4 is the design of the site: cool steel
+     neutrals with one accent, flat surfaces (no gradient, shadow or glow),
+     radii 0, 4, 8 and 999 px, and every example read as one request in
+     which the same value is followed from what the client sends to the
+     line of Ruby that reads it and the status that comes back. The first
+     screen of the home pages carries a short version of that example (the
+     same API key sent three times: 200, 200, 429), beside the hero text on
+     PC and below the primary button on phones (decided on 2026-12-07 after
+     the prototype v3, confirmed on v4 on 2026-12-08). Scope: every page of
+     the site. Rationale: the reader sees what the software does in the
+     first screen, and the design serves the order of judgment of the
+     decision of 2026-12-07 below. It replaces the navy, copper and
+     metallic look of 2026-10-29 and palette A of 2026-10-19. Written into
+     `site/DESIGN.md` by [#946](https://github.com/matsumotory/ngx_mruby/pull/946).
+  2. The English face is Schibsted Grotesk (decided on 2026-12-07 on the
+     rendered English home page, against Source Sans 3). It replaces Inter.
+     Written into `site/DESIGN.md` by #946.
+  3. The accent is ruby (decided on 2026-12-07, against a wine red), which
+     ties the site to Ruby. It replaces the copper accent. Written into
+     `site/DESIGN.md` by #946.
 - **2026-12-07, the hero and the planned uses of the home page, and the
   design of the site.** Three decisions of the owner, adopted.
   1. The hero of the home page: its primary button becomes "try it
@@ -2578,8 +2600,11 @@ checking whether a decision fits the evidence and requirements.
      site and its checks from following two sources.
      It replaces section 4 ("Visual direction") of
      `docs/proposals/site.md` as the source of the site's design rules:
-     `site/DESIGN.md` becomes the single source. To be written by the
-     pull request of the rebrand ("Queue").
+     `site/DESIGN.md` becomes the single source. Written by
+     [#946](https://github.com/matsumotory/ngx_mruby/pull/946), which
+     leaves in section 4 of `docs/proposals/site.md` a pointer, the map of
+     its old numbers to the sections of `site/DESIGN.md`, the open work and
+     the dated subsections that `site/DESIGN.md` cites.
 - **2026-12-07, the OpenSSL 4 cell, the images of 3.0.0, the run of
   real clients, the release of 2.7.20, and the Japanese word for the
   shared dictionary.** Five decisions of the owner, adopted.
@@ -3189,9 +3214,9 @@ Taken up and still open: none.
 | Follow-up | Target branch | Waits for |
 |---|---|---|
 | Merge `master` into `next` after each merge into `master`. Model: #573. | `next` | The merge of `master` at `27d595924` (#943, the check of the 2.7.20 notes, where the tag `v2.7.20` is) into `next` is open in [#944](https://github.com/matsumotory/ngx_mruby/pull/944); before it, [#942](https://github.com/matsumotory/ngx_mruby/pull/942) brought `f58d07541` (#941), merged on 2026-12-07 at 21:32 JST as `38641532c`. After #944, the next merge waits for a merge into `master` |
-| A rebrand of the site after a survey of technology sites and design skills, decided with the owner and written in `site/DESIGN.md` | `next` | Ready to start; the first of the site work, before the site fixes and the shared dict wording (the rows below) |
+| A rebrand of the site after a survey of technology sites and design skills, decided with the owner and written in `site/DESIGN.md` | `next` | Open in [#946](https://github.com/matsumotory/ngx_mruby/pull/946) (the decisions of 2026-12-08 under "Decisions"), to be merged after #945; it also carries the hero and the planned uses of the home page of the decisions of 2026-12-07, and of the site fixes (the row below) the copy button that covered the first line of code (now in the title row of every block) and the marker of an h2 (removed) |
 | The site fixes from the design review of 2026-12-07: on phones, a JSON key that wraps pulls its ":" onto the line before; the copy button covers the first line of code; the marker of an h2 takes a line of its own; in the agent-proxy guide, the labels of a diagram touch their boxes and the legend still shows "later step", and the "recipe that works now" shows the integration-test recipe instead of the reference proxy; the Japanese pages mix terms (参照のプロキシ and リファレンス実装のプロキシ, プロバイダ and プロバイダー) and have parentheses and noun endings against the Japanese copy rules; the sentence on the history of alpha.5 and rc2 on the home page; and the hero and the planned uses of the home page as the decisions of 2026-12-07 under "Decisions" describe | `next` | After the rebrand of the site (the row above): the colors wait for `site/DESIGN.md` |
-| The Japanese word for the shared dictionary (the decision of 2026-12-07 under "Decisions"): "shared dict" in English with an explanation at its first mention, in `docs/ja/glossary.md` and in the 11 Japanese files on `next` that write 「共有辞書」 (`docs/ja/README.md`, `docs/ja/concepts/lifetimes.md`, `docs/ja/guides/agent-proxy.md`, `docs/ja/guides/edge-control.md`, `docs/ja/guides/event-filter.md`, `docs/ja/guides/rate-limit.md`, `docs/ja/test/README.md`, `docs/releases/v3.0.0.ja.md`, and `PlannedUseCases.astro`, `SharedDictHome.astro` and `V3Now.astro` under `site/src/components/`) | `next` | A small pull request after the rebrand of the site (the rows above) |
+| The Japanese word for the shared dictionary (the decision of 2026-12-07 under "Decisions"): "shared dict" in English with an explanation at its first mention, in `docs/ja/glossary.md` and in the 11 Japanese files on `next` that write 「共有辞書」 (`docs/ja/README.md`, `docs/ja/concepts/lifetimes.md`, `docs/ja/guides/agent-proxy.md`, `docs/ja/guides/edge-control.md`, `docs/ja/guides/event-filter.md`, `docs/ja/guides/rate-limit.md`, `docs/ja/test/README.md`, `docs/releases/v3.0.0.ja.md`, and `PlannedUseCases.astro`, `SharedDictHome.astro` and `V3Now.astro` under `site/src/components/`, which [#946](https://github.com/matsumotory/ngx_mruby/pull/946) already rewrites) | `next` | A small pull request after the rebrand of the site (the rows above) |
 | The pull request that records the run of Claude Code and Codex through `examples/agent-proxy` against the real provider APIs (2026-12-07) and makes the corrections that it showed: the count of the cache tokens of the usage, the read of the events of a compressed stream, the steps of "Real providers" and the client settings of the guide ("Decisions", 2026-12-07) | `next` | After the rebrand of the site, the site fixes and the shared dict wording (the rows above): the sessions carry one implementation pull request at a time. A condition of `v3.0.0-rc.1`. The owner also allows a second run of the clients with the corrected proxy |
 | The AI gateway section of the home page | `next` | After the pull request of the run of real clients through `examples/agent-proxy` (the row above) |
 | A test build with `ngx_otel_module` (nginx/nginx-otel, built with CMake against the nginx source of `test.sh`) and an OTLP receiver for the case of the observability sample of 3.2 of the site proposal | `next` | Ready to start: the requests from CRuby ([#870](https://github.com/matsumotory/ngx_mruby/pull/870)), the HTTP/2 and HTTP/3 clients ([#871](https://github.com/matsumotory/ngx_mruby/pull/871)) and several workers ([#706](https://github.com/matsumotory/ngx_mruby/pull/706)) that it waited for are merged |

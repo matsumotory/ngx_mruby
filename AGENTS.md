@@ -1040,14 +1040,17 @@ npm run preview           # serves dist/ at http://localhost:4321/
   to its source), on a file of `docs/` without a heading or whose first
   heading, the page title, contains HTML, and on a relative link to a path
   that git does not track.
-- The design comes from `site/src/styles/tokens.css` (step 2 of the
-  proposal, section 4): every color of the site is a token there, and no
+- The design comes from `site/src/styles/tokens.css`, whose values
+  `site/DESIGN.md` documents: every color of the site is a token there, and no
   other file under `site/src/` writes a hex color. `src/styles/site.css`
   applies the tokens to the site's pages, `ec.config.mjs` sets Expressive
   Code's themes (written from `tokens.css` by `scripts/lib/code-themes.mjs`)
   and frames, and `scripts/lib/postcss-theme-colors.mjs` removes
   Pagefind's own color variables from its stylesheet at
   build time, so that the built CSS holds only the tokens' colors.
+- Read [`site/DESIGN.md`](site/DESIGN.md), the single source of the site's
+  design rules, before changing `site/src/styles`, `site/src/components` or
+  `site/src/pages`.
 - Before starting or resuming site work, human, Claude and Codex contributors
   read [Site design acceptance](docs/proposals/site.md#site-design-acceptance),
   then its linked layout rules. This applies to content and documentation

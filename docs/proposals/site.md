@@ -426,32 +426,50 @@ label "Development version" beside "New in 3.0".
 
 ## 4. Visual direction
 
-The 2026-10-29 local rebrand preview now applies the painted-reference
-navy/graphite surfaces, silver text/edges and small copper interaction accents
-to documentation pages as well as the home pages. The owner's later direction
-supersedes retaining palette A for the new preview. The dark references show
-near-black blue armor and concentrated reflections; the lighter references
-show gunmetal/silver panels with copper joints and small metallic-red parts.
-These establish roles, not a requirement to scatter all colors equally. Gold
-is concentrated in the primary logo inset; purple is its comparison variant.
-Code keeps distinguishable, contrast-checked syntax colors; large reading
-surfaces stay quiet. The photos themselves are not published.
+[`site/DESIGN.md`](../../site/DESIGN.md) is the single source of the
+design rules of the site since the rebrand (the owner's decision of
+2026-12-07 under "Decisions" in `docs/HANDOFF.md`): its colors, type,
+layout, shapes, motion, components and the rules against generated-design
+patterns, each with its source, and the checks that hold them. Its values
+are those of `site/src/styles/tokens.css`, and
+`site/scripts/check-design-md.mjs` fails when the two differ. The rules of
+4.1 to 4.12 that still held after the rebrand moved there; the ones that
+the rebrand replaced (palette A and the navy, copper and metallic look of
+2026-10-29, Inter, the radii {0, 8, 12, 999} with code at 12 px, the ring
+before each h2, links in the accent color, gradients and shadows on the
+home pages) are gone. The git history of this file keeps their text.
 
+Comments in `site/` still cite the old numbers of this section. Read them
+as the sections of `site/DESIGN.md` below:
 
-The owner answered Q7 on 2026-10-15 (section 7): the design starts from the
-design of the owner's corporate site and the owner's product landing page,
-which the owner likes, and tunes its colors and atmosphere towards cyber;
-the owner likes the design of the owner's profile site as well. 4.1 says
-what each site is and which of its sources this section reads, 4.2 lists
-what the ngx_mruby site inherits, value by value and rule by rule, and 4.3
-lists the changes towards cyber that this proposal makes. Those changes are
-chosen here: the owner's answer names the direction, not the means, and the
-owner chose them on the specimens of step 2 on 2026-10-19 (4.12, item 4).
-4.4 to 4.10 give the rules by topic, 4.11 separates the owner's practice
-from research, and 4.12 records what the owner settled on the specimens of
-step 2. Each rule names its
-source and its check; section 6 runs the checks. Appendix C gives the
-evidence rule by rule.
+| Cited as | Now in `site/DESIGN.md` |
+|---|---|
+| 4.1, 4.2 (the owner's sites and what the site inherits) | "Sources", and the rules themselves in the sections below |
+| 4.3 (the tone), 4.11 (what is forbidden) | "Overview", "Elevation & Depth", "Do's and Don'ts" |
+| 4.4 (type), 4.12 item 2 (Geist Mono) | "Typography" |
+| 4.5 (spacing and radii), 4.12 item 3 | "Layout", "Shapes" |
+| 4.6 (color), 4.7 (light and dark), 4.12 item 1 | "Colors" |
+| 4.8 (motion) | "Motion" |
+| 4.9 (narrow screens) | "Layout" (phones), "Typography" (Japanese text) |
+| 4.10 (header, footer, language link, badges) | "Components" |
+
+Open work on the design:
+
+- Measure again with Schibsted Grotesk what was measured with Inter: the
+  widths at which the section links of the header fit (76rem in English,
+  88rem in Japanese) and the caps of the home heading (22.6 and 23.6 em).
+  `check-styles.mjs` passes at 1440 and 402 px with the new face, so the
+  values hold in the two measured patterns; their margins are not measured.
+- The section on the AI gateway of the home page, to be rebuilt after the
+  pull request on the run of real clients ("Queue" in `docs/HANDOFF.md`).
+- The indicator of where a documentation page works in the request (a
+  phase indicator for pages of one phase), proposed in the rebrand survey
+  and not built.
+
+The dated subsections that follow record decisions on the content and
+structure of the home pages and the documentation, which `site/DESIGN.md`
+cites; where one of them states a visual rule that the rebrand replaced, it
+says so.
 
 ### Working design: reading, implementation and agent use (2026-10-29)
 
@@ -503,9 +521,9 @@ API decision:
    numbers from different conditions as a product superiority claim. The
    existing callgrind lane is an initial evidence source, not a throughput
    benchmark. Link back to the public CI artifact and comparison report.
-7. Keep the visual language technical, with dark navy/graphite, metallic
-   contrast and restrained accents. Use the selected metallic C mark, with small-size derivatives and the
-   existing wordmark. Review their visual consistency together with the site. Publish coherent iterations after the normal PR, independent-review and
+7. The visual language is that of `site/DESIGN.md` (the rebrand replaced
+   the dark navy/graphite and metallic direction of this item). Publish
+   coherent iterations after the normal PR, independent-review and
    deployment checks; the owner authorized iterative site deployment on
    2026-10-29. This is not authorization for a v3 software release. No new external service, account, payment or
    authentication change is needed for these static site capabilities.
@@ -554,48 +572,30 @@ The export and first two source corrections are implemented; this is not
 a claim that agent-assisted implementation coverage is complete. The next content pass will connect prerequisites,
 complete examples, errors and verification before broadening the landing page.
 
-The owner selected logo direction C on 2026-10-29: "白黒にした時のバランスがCがいいのでCが好き。ロゴ自体はメタリックなやつかっこいいね".
-The owner clarified later the same day: "最初のcの1番下が好き" and
-"隙間が金のやつ、あれ系で紫とか金の差し色使えると良い". The preferred
-primary treatment is the initial metallic C with gold in the gap; the
-monochrome balance was a selection criterion, not a request to make a flat
-mark the primary identity. The earlier silver-only conversion is not
-adopted. The revised metallic gold-inset SVG is used in the local desktop hero;
-the purple-inset SVG is retained as the comparison variant. Both were
-visually checked against the supplied reference before use.
-Flat black/white are small-size and single-color derivatives only. The
-header can preview those derivatives while the primary metallic asset remains the larger display treatment.
-The favicon uses white on an opaque dark tile for visibility in either
-browser tab theme. The existing Geist Mono wordmark keeps `ngx_mruby`.
+The owner selected logo direction C on 2026-10-29, for its balance in black
+and white. The metallic treatment with a gold inset that was chosen the same
+day for large displays is replaced by the rebrand: the site and the sharing
+cards use the flat C mark (`site/DESIGN.md`, "Components"). The favicon uses
+white on an opaque dark tile for visibility in either browser tab theme. The
+Geist Mono wordmark keeps `ngx_mruby`.
 
-Asset adoption checklist: header uses a monochrome candidate in this
-preview; the homepage previews the gold-inset metallic treatment; favicon points to the background-backed SVG; README still uses
-`misc/logo.png`; its replacement is a separate adoption task; there is no dedicated OG image configured.
+Assets: the header uses the flat mark; the favicon points to the
+background-backed SVG; the README and the sharing metadata use the sharing
+card of `site/scripts/render-brand.mjs`.
 The old `site/public/favicon.png` and `misc/logo.png` remain for comparison
 and existing links. Source geometry, surface treatment and favicon background
 are distinct. The reference photographs, kit builder, kit README, QA sheet
 and temporary metadata are not repository assets. Each deployment reviews the changed favicon, header and home together.
-README and a dedicated social-sharing image remain explicit follow-up work.
 
 ### Homepage revision requested on 2026-10-29
 
-The owner asked for a more technical, engineer-facing site and for richer
-code and terminal examples: "ソフトウェアのサイトなのでサンプルとかターミナル画面とかそういうのを色々リッチにみせたい".
-The direction uses how Linear and Resend present software as a reference,
-without copying their layout, wording or assets. The owner also supplied
-painted-model photographs as references for color and material: dark navy,
-graphite, silver edges and small warm or violet accents. The photographs
-are not site assets.
-
-The owner authorized iterative site publication on 2026-10-29. This
-revision applies the dark navy/graphite palette to the home and documentation
-pages, preserving the documentation type scale and layout. Normal PR,
-independent-review and deployment checks still precede publication.
-For the home pages, this revision supersedes the earlier small heading,
-teal palette and plain sample layout. The request for real software and
-terminal examples also supersedes the earlier blanket rejection of terminal
-motifs; this implementation shows the actual HTTP exchange with labelled
-code panels and adds no fictional shell prompt or operating-system chrome.
+The owner asked on 2026-10-29 for a more technical, engineer-facing site,
+with richer code and terminal examples. The site answers with the actual
+HTTP exchange of a test in labelled code blocks, and adds no fictional shell
+prompt or operating-system chrome; this superseded the earlier blanket
+rejection of terminal motifs. The navy and graphite palette, the copper
+accent and the metallic SVG family that this revision introduced are
+replaced by the rebrand (`site/DESIGN.md`).
 
 - `home-v3.css` shares paragraph spacing between the hero and section
   introductions, with widths chosen for their roles.
@@ -606,28 +606,26 @@ code panels and adds no fictional shell prompt or operating-system chrome.
   and `clamp(2rem, 1rem + 3.5vw, 3.5rem)` in Japanese. Other text retains
   the existing type scale, gutters and spacing tokens. Controls retain a
   minimum height of 44 px and visible focus rings.
-- Shared and homepage token blocks in `tokens.css` define graphite/navy
-  surfaces, silver text and a restrained copper accent. Light and dark themes
-  follow the theme control and the OS setting without JavaScript. The
-  metallic SVG family uses gradients and subtle surface filters; six SVG
-  assets cover the family, small monochrome derivatives and favicon. There
-  are no new page animations.
 - `Sample.astro` reads the same case and fixtures as before. Its caption
   identifies the compared response fields, date and commit; no measured
   performance or terminal output is invented. 3.x is labelled development
   and the stable 2.x documentation has its own link. The agent proxy guide
   retains the distinction between current implementation and planned work.
-- `check-styles.mjs` checks the home scale and palette separately while
-  retaining the documentation checks. `contrast.py` checks both palettes,
-  matching dark-media tokens, and the shared syntax colors on the new home
-  surfaces. `check-home.mjs` continues checking the actual code and fixture
-  text, provenance and absence of unsupported performance claims. The
-  existing language, keyboard, no-JavaScript and mobile checks still apply.
+- `check-home.mjs` checks the actual code and fixture text, provenance and
+  the absence of unsupported performance claims.
 - Python bytecode from the site checks is ignored only under
   `site/scripts/__pycache__/`; source, tests and documentation remain
   visible to Git. Screenshots and local work records are not committed.
 
 ### What the newest pre-release gives now (2026-11-25)
+
+The rebrand (confirmed by the owner on 2026-12-08) changed three parts of
+the layout below, which `site/DESIGN.md` now holds: the capabilities read in
+one column at every width, the three new ones in full and the five earlier
+ones short, so that the page keeps one reading path; the columns of the
+measured table are all `--space-4` apart; and below 36rem the table becomes
+one row per scenario with the label above each value, which the subsection
+of 2026-12-07 below had not adopted.
 
 "Presenting v3" in AGENTS.md asks the pages that present v3 to show what
 it gives now and where it is heading. The home pages do it in three places,
@@ -792,6 +790,10 @@ inspected again for this section: it adds no new kind of element to the
 home page, only the roles and the code layout that the page has.
 
 ### Code, identifiers and lists that read the same on a phone (2026-12-07)
+
+Since the rebrand (2026-12-08), the measured table of the home pages is the
+one exception to "Stacked or scrolling tables" under "Not adopted" below:
+it becomes one row per scenario on phones (`site/DESIGN.md`, "Layout").
 
 The review of the screens of #934 found six places where a reader at 402 px
 cannot do what the page asks: read an identifier as one word, tell a
@@ -1135,1017 +1137,6 @@ Checks:
   `docs/proposals/edge-control.md` and holds the name of that row; the
   built guides link every row of the ledger, the English one with the row
   name and the Japanese one with the text of the Japanese home page.
-
-### 4.1 The three sites and their sources
-
-| Site | Built with | Sources read on 2026-10-15 | Served publicly that day |
-|---|---|---|---|
-| The owner's corporate site | Next.js | its token file, base and page stylesheets, its brand page's stylesheet, header, footer, theme toggle and entrance-motion components, its diagram stylesheet, its design system document and its brand document | no: the domain answers with a sign-in page |
-| The owner's product landing page | Next.js | the landing page's shared module (palette, layout, header, footer, narrow screens), the shared site token module (type and radii), the shared header module, the hero and figure stylesheets, the stylesheet of the product's connection page, its Japanese typography checklist, its design skills, and its rules for procedure pages | no: it answers 401 |
-| The owner's profile site, https://research.matsumoto-r.jp/ | Astro | its token file and stylesheets, which it also publishes under `/_astro/`, and its design notes | yes: Japanese at `/`, English at `/en/` |
-
-- The sources are the heads of the three sites' private repositories on
-  2026-10-15. This document describes each source by its role, as in the
-  table, and names no path in those repositories. The design values are
-  not secret; the names and paths of the repositories stay out.
-- The landing page applies the corporate site's palette inside the landing
-  page only. The three sites share that palette, one pair of font stacks,
-  the radius steps 8, 12, 16 and 24 px, the ring before section headings,
-  and the rules of 4.2. None of them uses IBM Plex, so IBM Plex is not a
-  candidate.
-- Code and monospace on the three sites: the corporate site's brand page
-  shows the SVG source of each logo in `<pre><code>` blocks set in the
-  system monospace stack, and sets the stroke widths of its logo diagram,
-  numbers with units, in nearly the same stack; the product's connection
-  page sets the value a reader copies in Geist Mono. The landing page and
-  the profile site show no code (4.2).
-- Rules taken from their design documents are marked "owner's practice".
-  Values marked "chosen here" are choices of this proposal, with no source
-  that fixes them.
-
-### 4.2 What the site inherits
-
-**Type and layout.** The middle columns are the three sites of 4.1, with
-the sources read; the last column says what the ngx_mruby site takes.
-
-| What | Corporate site (token file, page stylesheet) | Landing page (shared module, shared site tokens) | Profile site (token file) | ngx_mruby site |
-|---|---|---|---|---|
-| Japanese-first stack | `"Hiragino Sans"`, Noto Sans JP, `sans-serif` | the same | `"Hiragino Sans", "Noto Sans JP Variable", "Noto Sans JP", sans-serif` | first on Japanese pages (4.4) |
-| Inter | Latin-only words in headings: `Inter, "Helvetica Neue", Arial, sans-serif` | large numerals (56 px, weight 500, letter spacing -0.045em) and the copyright line | Latin-only words and large numbers: `"Inter Variable", "Inter", "Helvetica Neue", Arial, sans-serif` | first on English pages (4.4) |
-| Monospace | the brand page's code blocks: `"SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace` at 0.8rem (12.8 px), line height 1.7, on the secondary background with a 1 px border, 20 by 24 px padding and a 12 px radius, scrolling sideways; the stroke widths of the logo diagram: `"SFMono-Regular", Menlo, Consolas, monospace` at 0.72rem, weight 600 | none on the landing page; the product's connection page sets the value to copy in `var(--font-geist-mono), monospace` (Geist Mono) at 15 px, line height 1.7 | none | code and numbers (4.3, 4.12) |
-| Top heading | `clamp(1.625rem, 1.1rem + 2vw, 2.375rem)`, 26 to 38 px, weight 800, line height 1.4 | 42 px, 38 px at 1000 px and below, 32 px at 760 px and below; weight 700, line height 1.4 | `clamp(1.75rem, 1.3rem + 2vw, 2.375rem)`, 28 to 38 px, weight 800, line height 1.4 | home page heading (4.4) |
-| Section heading | `clamp(1.4rem, 3vw, 2rem)`, 22 to 32 px, weight 700, line height 1.3 | 32 px, 26 px at 760 px and below; weight 700, line height 1.4 | `clamp(1.25rem, 1.1rem + 0.7vw, 1.5rem)`, 20 to 24 px, weight 700, line height 1.4 | h2 (4.4) |
-| Item heading | 1.15rem (18.4 px), weight 700 | 20 px, weight 600, line height 1.5 | 1.0625rem (17 px) | h3 (4.4) |
-| Japanese headings | `font-feature-settings: "palt" 1`, letter spacing 0.02em, `word-break: keep-all` then `auto-phrase`, `line-break: strict`, `overflow-wrap: anywhere` on the top and section headings | `font-feature-settings: "palt" 1`, letter spacing 0.02em, `word-break: keep-all` | `"palt" 1`, letter spacing 0.02em, `keep-all` with `auto-phrase` | `"palt"` and 0.02em on Japanese headings (4.4) |
-| Body | 1rem (16 px), line height 1.8 | 16 px, and 17 px for the descriptive text of its home page (16 px at 760 px and below); line height 1.8, letter spacing 0.01em | 1rem (16 px), line height 1.8 | 16 px everywhere (4.4) |
-| Notes, captions, labels | 0.875rem (14 px) | notes 15 px, captions 14 px, labels 12 to 13 px | 15 px and 14 px, line height 1.7 | 15 px and 14 px, nothing smaller (4.4) |
-| Body measure | 720 px | 720 px | 720 px | 38rem (4.4) |
-| Container | 1032 px, sections padded 80 by 24 px (60 px vertical at 640 px and below) | 1032 px with 32 px gutters, 20 px at 760 px and below; sections 88 px (56 px) | 1032 px, gutter 24 px, 20 px at 640 px and below | 1032 px for the home page, gutter 24 and 20 px (4.5) |
-| Spacing | 16 to 32 px inside a group, 80 px between groups (64 px at 640 px and below) | no fixed set of steps (gaps such as 9, 14, 22, 28 and 64 px) | 4, 8, 12, 16, 24, 32, 48, 64, 80 px | the profile site's steps (4.5) |
-| Radii | 8, 12, 16, 24 px; cards 16 px, inputs 12 px, buttons 999 px | panels 12 px, controls 8 px | 8, 12, 16, 24 px and 999 px | 0, 8, 12 and 999 px (4.5) |
-| Borders and shadows | 1 px borders; a small shadow on the header after scrolling and on icon badges; the hero has a vertical gradient and soft radial spots | 1 px lines; no shadow or gradient | 1 px borders; an inset `box-shadow` marks the current page in the header | 1 px borders only (4.3) |
-| Numbers | tabular figures in the company data table | tabular figures in prices and step numbers | tabular figures in periods and charts | monospace in tables and measurements (4.3) |
-| Transitions | `transition: all 0.3s` on the header and on one button; color, transform, opacity and border color in 0.2 to 0.3 s elsewhere | background, border and text color in 160 ms, none under reduced motion | color and border color in 0.2 s | color only, 200 ms or less (4.8) |
-| Entrance motion | a fade-up of 12 px in 0.5 s on about five blocks per page | none | none | none (4.8) |
-
-**Color.** All three sites use the same light palette. The dark values of
-the corporate and profile sites are the same; the landing page's differ in
-muted text, border and control outline, and it adds a button fill.
-
-| Role | Light | Dark, corporate and profile | Dark, landing page |
-|---|---|---|---|
-| Page | `#faf8f3` | `#14120d` | `#14120d` |
-| Secondary surface (header controls, code blocks) | `#ffffff` | `#1a1811` | `#1a1811` |
-| Card background | `#ffffff` | `#1b1812` | `#1a1811` (the surface) |
-| Alternate surface (alternate section bands, notes) | `#f3f0e8` | `#211e15` | `#211e15` |
-| Text | `#232017` | `#ece7db` | `#ece7db` |
-| Secondary text | `#4b4536` | `#c9c2b1` | `#c9c2b1` |
-| Muted text | `#5f5949` | `#9a937f` | `#aaa28f` |
-| Accent, for marks and fills | `#d4a843` (2.08:1 on the page) | `#c9a34e` | `#c9a34e` |
-| Text accent, for links and the focus ring | `#82672c` (5.04:1 on the page) | `#c9a34e` | `#c9a34e` |
-| Button fill (landing page), with `#232017` text | `#c6a661` | | `#b69b60` |
-| Border | `#e7e3d8`; card border and lines `#e0dbcd` | `#2b2719`; `#332e1f` | `#3a3524` |
-| Control outline (3:1) | `#8a8271` | `#7d7458` | `#8f856a` |
-
-Computed with the conversion of [contrast.py](../../site/scripts/contrast.py), every
-color of this table except white, the gold included, has an OKLCH hue
-between 84.4 and 94.1: neutrals and accent share one hue.
-
-The profile site also defines colors for its charts, with light and dark
-values: five categorical colors (`--viz-series-1` to `--viz-series-5`,
-light `#2a78d6`, `#eb6834`, `#1baf7a`, `#eda100`, `#e87ba4`), a gold for
-single bars and a gold scale for counts (`--viz-single`, `--viz-heat-0` to
-`--viz-heat-4`). The ngx_mruby site plans no chart. If it charts the perf
-lane's measurements (Q8), it starts from these colors and checks them
-against palette A of 4.6 then.
-
-**Components.**
-
-- **Theme order.** The corporate and profile sites put light tokens on
-  `:root`, dark ones under `prefers-color-scheme: dark` for
-  `:root:not([data-theme="light"])`, and on `:root[data-theme="dark"]`
-  (4.7).
-- **Section heading mark.** A ring in the accent before each section
-  heading: 9 px with a 1.5 px border on the profile site, hung 21 px into
-  the left margin on screens wider than 1121 px and inline otherwise;
-  the same 9 px ring hung 21 px into the margin on the corporate site (14 px
-  at 640 px and below); 12 px with a 2 px border (10 px at 760 px and
-  below), inline, on the landing page. The site takes the 9 px ring of the
-  corporate and profile sites, which suits headings of 22 to 26 px (4.4).
-- **Links and focus.** Links in the text accent, underlined: 1 px at an
-  offset of 0.2em on the profile site, an offset of 3 px on the corporate
-  site; the landing page underlines its text links in the control outline
-  color at an offset of 6 px. Focus is a 2 px solid outline in the text
-  accent, offset 3 px (5 px on the landing page).
-- **Buttons.** The corporate site fills its primary button with the accent
-  and rounds it fully (999 px); the landing page fills it with its button
-  color and ink text at a radius of 8 px, 15 px at weight 600, and draws a
-  secondary button with a 1 px text-accent outline. On the landing page, a
-  button that cannot be used shows at an opacity of 0.6 without a hover
-  change.
-- **Header.** Corporate site: fixed, 64 px, translucent over a 16 px blur,
-  1 px bottom border, a shadow after scrolling; its links move into a menu
-  below 1060 px; the menu button is 44 by 44 px and the theme toggle a
-  36 px square with a radius of 8 px. Landing page: sticky, opaque page
-  color, 1 px bottom border, 88 px high (64 px at 900 px and below), the
-  name at 21 px weight 700, links at 13 px (15 px from 901 px), a menu at
-  900 px and below with rows 56 px high, and a fixed bar of actions at the
-  bottom of narrow screens. Profile site: fixed, 64 px, translucent over a
-  16 px blur, 1 px bottom border, links at least 44 px high at 15 px weight
-  600, the current page marked by a 2 px accent line, the language link a
-  pill with a 1 px outline, the theme toggle and the menu as 44 px round
-  buttons with a 1 px outline, the links in the menu at 900 px and below,
-  and the language link in the menu at 640 px and below.
-- **Footer.** Corporate site: one footer component on every page, with a
-  table of contents of the site, the privacy policy and the copyright, 1 px
-  top border, 14 px text, 40 px above and 32 px below. Landing page: 1 px
-  top border, the name at 20 px, links at 12 px in muted text, the
-  copyright at 12 px, 40 px above and 32 px below. Profile site: 1 px top
-  border, 14 px muted text, 48 px above and 32 px below.
-- **Narrow screens.** One column for two-column sections below 1024 px
-  (corporate) or at 760 px and below (landing page); gutters of 20 px on the
-  landing page and the profile site, 24 px on the corporate site; the top
-  heading and the section headings step down at 760 px (landing page).
-
-**Practice from their design documents** (owner's practice), which the
-site inherits:
-
-- **Palette.** The page is a measured warm white (red at least green,
-  green above blue). One accent family is the only accent, with a darker
-  shade for text measured at 4.5:1 or more; the accent lights up only in a
-  few places (links, the section heading mark, the primary action).
-  Neutrals take the page's hue; no framework grays. Contrast is measured:
-  4.5:1 for text, 3:1 for controls (corporate design system document).
-- **Type.** A Japanese face first, the Latin face only for Latin-only
-  words. Phrase wrapping only in titles and section headings, through
-  `<wbr>` at phrase boundaries with `keep-all`; body text wraps by
-  character, at most 720 px (about 40 Japanese characters); no
-  `text-wrap: pretty` or `balance`. Headings at a line height of 1.3 to
-  1.4, body at 1.7 or more, letter spacing at most 0.02em. One descending
-  scale with the top heading largest, the same size for the same role on
-  every page (corporate design system document). Japanese headings are
-  smaller than English ones; the top heading takes two lines on a desktop
-  and at most three; Japanese sizes follow a scale of about 1.2: 38, 32,
-  26, 22, 18, 17, 16, 15 and 13 px; layouts are checked at 360, 375, 390,
-  1024, 1200, 1280 and 1440 px (landing page's Japanese typography
-  checklist).
-- **Layout.** One left axis for every section, set by one container. Small
-  gaps inside a group, large gaps between groups. One kind of section
-  heading, the ring before it; no uppercase labels above headings; no row
-  of identical cards repeated across sections (corporate design system
-  document).
-- **Surfaces.** A border or nothing, never a shadow on a bordered card; no
-  framed card inside a framed card; no hover effect on what cannot be
-  clicked; radii from a fixed set, the inner smaller than the outer; fixed
-  data in tables with tabular figures (corporate design system document).
-- **Motion.** An entrance fade-up of 0.5 s, moving only `translateY` and
-  `opacity`, on about five blocks per page; no blur-in, no fade over a
-  second, no `transition: all`; under reduced motion, nothing moves
-  (corporate design system document and entrance-motion component).
-- **Diagrams.** Figure text is set in HTML, and only lines and symbols are
-  drawn in SVG; a figure that shows relations carries `role="img"` and an
-  `aria-label`, and its SVG is hidden from screen readers; Japanese figure
-  text wraps by phrase with `keep-all`, `line-break: strict` and `<wbr>`
-  (corporate site's design document; neither the corporate site's diagram
-  components nor the landing page's figure components contain an SVG
-  `<text>` element). Colors from the tokens only; the accent on one or two
-  places per figure; no shadow, gradient or hover; strokes of 1.5 to 2 px
-  with round caps that keep their width when the drawing scales; short
-  labels, the details in the text; a vertical arrangement on narrow screens
-  (corporate diagram stylesheet, landing page's figure stylesheet). A figure
-  is seen whole on one screen; a figure read against an axis fits half of a
-  402 by 664 px screen; figures scale with the width and never scroll
-  sideways; values are readable without hover, as a table or as numbers
-  (profile site's design notes). A filled circle means established or
-  current, a ring means next, a dashed ring means later, always with a
-  legend or text, since the symbols alone do not reach 3:1 (corporate brand
-  document).
-- **Languages.** The language link names the other language in that
-  language; no flags; no language chosen from the browser or location; a
-  path prefix per language; `hreflang` both ways with `x-default`; a 404
-  page per language (profile site's design notes).
-- **English.** Active voice, one statement per sentence, sentence-case
-  headings, no em dashes, after the Google developer documentation style
-  guide and the Microsoft Writing Style Guide (profile site's design notes).
-  Procedure pages, after the same guides, Diátaxis and W3C COGA: the
-  conditions that stop a reader before step 1, one action per numbered
-  step, each step ending with what the reader sees, one sequence per
-  heading, the date and environment in which the steps were checked, a last
-  step that checks the result, explanations outside the numbered steps, and
-  no "simply" or "just" (landing page's rules for procedure pages).
-- **Terms.** The docs, the site and the text of pull requests use the terms
-  of [the glossary](../glossary.md) (in Japanese, [用語集](../ja/glossary.md)),
-  which the owner chose on 2026-11-02 (section 7).
-- **Before shipping.** A list of signs of generated design checked one by
-  one (purple-to-blue gradients, glows, framework grays, glass cards on
-  every surface, uppercase labels, a Latin face first on Japanese pages,
-  blur-in, emoji); screenshots of every page in both themes; narrow screens
-  in WebKit as well as Chromium (corporate design system document).
-
-### 4.3 What changes towards a slightly cyber tone
-
-The tuning keeps every rule of 4.11. Each item says what the three sites do
-and what the ngx_mruby site does instead. Every item is chosen here, as
-this proposal's way to tune the colors and atmosphere towards cyber; the
-owner chose them on the specimens of step 2 on 2026-10-19 (4.12, item 4).
-
-1. **Code that runs is the first content.** Of the three sites, only the
-   corporate site's brand page shows code, the SVG source of its logos below
-   the logos. The home page's first example is real `nginx.conf` and Ruby
-   from a test that CI runs (3.3, item 8), followed by the response that the
-   test compares on every run. No mock terminal windows or decorative code.
-2. **Monospace for code and numbers.** The corporate site sets its code
-   blocks and the numbers of its logo diagram in the system monospace
-   stack, and the product's connection page sets a value to copy in Geist
-   Mono, so monospace for code and for numbers has precedents there. Code
-   blocks are 15 px on the site (4.4), where the corporate site's are
-   12.8 px, so that no text is below the floor of 4.4. The site sets a
-   monospace face (4.12, item 2) for code, `kbd`, the wordmark
-   `ngx_mruby`, directive, method and file names, commands, and the numbers
-   of the data cells of tables and of measurements: versions, ports, sizes,
-   durations, and the perf lane's instructions per request with their date
-   (Q8). Prose, headings, column headers of tables, version numbers in a
-   column header included, and navigation stay proportional, because they
-   are read rather than copied (chosen here; the owner narrowed the item to
-   data cells on 2026-12-07, so that a header row takes one face: GOV.UK
-   Frontend sets tabular figures on numeric cells only, and right-aligns a
-   numeric header without another face). Numbers inside prose and in column
-   headers keep the text face with tabular figures, as on the three sites.
-   Check: the computed `font-family` of `code`, `pre`, `kbd`, the wordmark
-   and the numeric data cells of tables (`td.num`) starts with the
-   monospace face, and that of body text, headings, column headers (`th`)
-   and navigation does not.
-3. **The accent comes from the ngx_mruby logo.** The three sites use one
-   gold accent. The site uses the teal `#40a798` of
-   [misc/logo.png](../../misc/logo.png), hue 182 in OKLCH, with the same
-   split into `accent` for marks and fills and `accent-text` for text
-   (4.6). The project's own mark identifies the project; the gold belongs
-   to the owner's other sites.
-4. **The quality of the dark theme.** The three sites' dark page is a
-   near-black of the page's hue (`#14120d`, OKLCH lightness 0.183), with
-   surfaces one step lighter instead of shadows, and one accent value for
-   marks and text, lighter than the light theme's text accent. The site
-   keeps the near-black page and the lighter surfaces with the teal: page
-   `#0e1413` (lightness 0.185, hue 182) in palette A, surfaces one step
-   lighter. It keeps two accent values in dark, both lighter than in light:
-   `accent` `#56b1a3` for marks and fills and `accent-text` `#81cfc1` for
-   links (chosen here). Every syntax color reaches 4.5:1 on the dark
-   surface, and the dark theme works without JavaScript (4.7). The dark
-   theme is where the teal on a near-black page, the monospace code and the
-   1 px lines read as slightly cyber (chosen here).
-5. **An opaque header and no shadows.** 1 px borders separate regions;
-   there are no shadows, gradients, glows or translucent panels. The
-   corporate and profile headers are translucent over a blurred backdrop;
-   the corporate header adds a shadow after scrolling and its hero a
-   gradient with radial spots; the profile header marks the current page
-   with an inset `box-shadow`. The site takes the landing page's opaque
-   header in `surface`, marks the current page with a 2 px bottom border in
-   `accent`, and drops the gradient and the spots. The site's components have no
-   shadows (4.6), and the search dialog has no blurred backdrop. Check: on three page types
-   in both themes, with the search dialog and the narrow-screen menu open,
-   every computed `box-shadow`, `text-shadow` and `backdrop-filter` is
-   `none`, and no computed `background-image` holds a gradient.
-6. **No entrance animation** (4.8). The corporate site's allowance of about
-   five entrance animations per page is not used.
-7. **Sharper and fewer radii.** Of the inherited steps, the site uses 8 and
-   12 px, and 999 px only for the language link and the round header
-   buttons; the 16 and 24 px of cards and the fully rounded primary button
-   of the corporate site are not used (4.5).
-8. **Structure that shows the system.** The sidebar mirrors the four kinds
-   of page, headings name the directive, method or task, and diagrams show
-   where Ruby runs inside nginx (3.5). Diagram labels are at least 14 px,
-   where the landing page's figures go down to 13 px, so that no text is
-   below the floor of 4.4.
-
-Not used: decorative gradients, neon colors and glows, terminal motifs,
-grids of emoji or icons, glowing or lifting cards, rows of identical feature
-cards, uppercase labels above headings, hero illustrations, mock application
-windows, a fixed bar of actions at the bottom of narrow screens.
-
-### 4.4 Type
-
-**Families.**
-
-- English pages: `--font-latin`, then `--font-sans` for Japanese characters:
-  `"Inter Variable", "Inter", "Helvetica Neue", Arial, "Hiragino Sans",
-  "Noto Sans JP Variable", "Noto Sans JP", sans-serif`.
-- Japanese pages: `--font-sans` first, so that digits, quotation marks and
-  symbols inside Japanese text take the Japanese design (owner's practice).
-  The runtime stack still prefers Hiragino Sans where installed, with
-  served Noto Sans JP as its fallback. The migration does not change that
-  stack. Validation uses Noto Sans JP on all Japanese pages, supplemented
-  only by a Hiragino Sans check of the Japanese home page where available.
-- Code and the numbers of 4.3, item 2: the monospace face of 4.12, then
-  the corporate site's stack `"SFMono-Regular", Menlo, Consolas,
-  "Liberation Mono", monospace`, then `--font-sans` for Japanese characters
-  in code comments, since the monospace faces have no kana or kanji.
-- The site serves its fonts from the Fontsource packages
-  `@fontsource-variable/inter` 5.3.0 and `@fontsource-variable/noto-sans-jp`
-  5.3.1 (SIL Open Font License 1.1), as the profile site does; the Japanese
-  font is split by `unicode-range`.
-- Japanese uses gothic (sans-serif): in a calculation by Sagawa and
-  Kurakata for a reader of 70, the smallest legible kanji was 13.5 pt in
-  gothic and 14.8 pt in Mincho.
-
-**Scale.** Seven sizes per language, one per role, and no others.
-
-| Role | English | Japanese | Weight | Line height, English / Japanese |
-|---|---|---|---|---|
-| Home page heading | `clamp(2.375rem, 1rem + 4.5vw, 4.5rem)`, at most the column's width divided by 11.8 em up to 800 px and by 22.6 em from 801 px: 30.7 px at 402 px, 36.5 px at 1440 px | `clamp(2rem, 1rem + 3.5vw, 3.5rem)`, at most the column's width divided by 15.6 em up to 800 px and by 23.6 em from 801 px: 23.2 px at 402 px, 34.9 px at 1440 px | 700 | 1.05 / 1.3 |
-| Page title (h1) | 2rem, 32 px | 1.625rem, 26 px | 700 | 1.25 / 1.4 |
-| Section heading (h2) | 1.625rem, 26 px | 1.375rem, 22 px | 700 | 1.3 / 1.4 |
-| Subsection heading (h3) | 1.375rem, 22 px | 1.125rem, 18 px | 600 | 1.35 / 1.4 |
-| Body text | 1rem, 16 px | the same | 400 | 1.6 / 1.8 |
-| Navigation, tables, code blocks | 0.9375rem, 15 px | the same | 400; 600 for the current item | 1.5 / 1.7; code blocks 1.5 / 1.5 (`--leading-code`) |
-| Captions, footer, notes | 0.875rem, 14 px | the same | 400 | 1.5 / 1.7 |
-
-- **Where the values come from.** Inherited (4.2): the body, navigation and
-  caption sizes, the Japanese line heights, the heading weight of 700, and
-  `palt` with 0.02em of letter spacing on Japanese headings. The heading
-  sizes are steps of the owner's reference scale for Japanese text, 38, 32,
-  26, 22, 18, 17, 16, 15 and 13 px, a ratio of about 1.2 (owner's
-  practice). Japanese headings are one step smaller than English ones, with
-  a line height of 1.4, because the owner's Japanese typography checklist
-  sets Japanese headings smaller than English ones, with a line height of
-  1.3 to 1.4 (owner's practice). The Japanese sizes fall inside the ranges
-  of the three sites (4.2): the home page heading of 26 to 32 px inside
-  their top headings of 26 to 42 px, h2 of 22 px inside their section
-  headings of 20 to 32 px, h3 of 18 px beside their item headings of 17 to
-  20 px. Documentation pages need three levels of heading below the page
-  title, so each level takes one step of the reference scale (chosen
-  here). Nothing is below 14 px, and body text is 16 px
-  (Digital Agency design system). Chosen here: the English line heights,
-  with body text at 1.6 (above the 1.5 that the Digital Agency asks for
-  body text and that WCAG 1.4.12 tests), and weight 600 for h3.
-- **The root size at 640 px and below.** The sizes are written in rem,
-  and the px values of the table are for a root of 16 px. At 640 px and
-  below, `tokens.css` sets the root to
-  `clamp(100%, (100vw - 2 * var(--gutter)) / 21.875, 106.25%)`: the text
-  column between the 20 px gutters keeps the 21.875 em that it has at
-  390 px, where the pages' lines were set, so the lines break at the same
-  places. The root is 16 px up to 390 px, 16.55 px at 402 px (the phone
-  pattern of "Site design acceptance") and 17 px from 412 px; every role
-  of the scale follows it, so the roles keep their ratios. Above 640 px
-  the root is 16 px. `check-styles.mjs` checks the root size and compares
-  each role in rem, preserving the ratios of the shared type scale.
-- **Seven sizes.** A survey summary of Material Design 3 suggested three to
-  six steps, but Material Design 3 itself names five roles in three sizes
-  each (summary), so the number here follows the seven roles of the table,
-  with one size per role and language and no size outside the table.
-- Capitals only for acronyms (Tinker 1963: running capitals read slower).
-- **Measure.** Documentation prose and ordinary homepage explanations use
-  a text column of at most 38rem (608 px): 38 Japanese
-  characters at 16 px, under the "about 40" of JLREQ 2.4.2; an estimated 75
-  Latin characters, inside the U.S. Web Design System's 45 to 90 and at
-  GOV.UK's 75. The three sites' measure of 720 px holds 45 Japanese
-  characters at 16 px, so the column stays narrower (chosen here). Check at
-  1440 px: Japanese body lines hold at most 40 characters (step 5) and
-  English body lines at most 90, counted line by line from the client
-  rectangles of the text. The short homepage hero paragraphs follow the
-  separate [homepage layout](#shared-homepage-layout): their width is judged
-  together with the heading and logo, rather than as a long body-text column.
-- **Line height.** JLREQ 2.4.2 puts the gap between Japanese lines between
-  half and a full character, nearer a full one past 35 characters, and finds
-  no gain beyond that: 1.8 for Japanese body text (inherited), 1.6 for
-  English. Code blocks take 1.5 in both languages (`--leading-code`, the
-  owner's decision of 2026-12-07): their lines are monospace Latin text, no
-  line of code on the site has kana or kanji, and the Digital Agency design
-  system sets its Mono styles at 150%; the inherited 1.7 made the same
-  example about 12% longer on the Japanese page. The title row of a code
-  block keeps the navigation line height, since it may hold Japanese.
-- The page keeps working with the text spacing of WCAG 1.4.12 and at 200%
-  text (1.4.4). Text is left-aligned, never justified (1.4.8).
-- **Wrapping.** Japanese text wraps by character (`word-break: normal`,
-  `line-break: strict`). The owner's practice allows phrase wrapping only
-  in titles and section headings; this proposal uses it only in section
-  headings (h2) of Japanese pages, in diagram labels, which the owner's
-  sites also wrap by phrase (3.5), and in the Japanese home page heading,
-  a title, which takes one line per phrase up to 800 px: the frontmatter
-  field `headline` of `site/src/content/docs/ja/index.mdx` lists the
-  phrases, `HomeTitle.astro` sets each in a span of its own, which is a
-  block up to 800 px and inline from 801 px, and the build stops when they
-  do not join to the `title`. h3, captions, other labels and
-  table cells wrap by character (chosen here, to keep the owner's
-  exception as narrow as the owner stated it). A Latin name inside
-  Japanese text (a path, a method, a commit) is a word: it breaks only at
-  the browser's break opportunities, and inside the word only when it is
-  wider than the line (`overflow-wrap: anywhere`); Western words are not
-  divided at the end of a line except at hyphenation points (JLREQ 3.1.10
-  item 6, 3.2.6 item 1). No `word-break: break-all`, and `<wbr>` inside
-  names only in headings and table cells (2026-12-07, "Code, identifiers
-  and lists that read the same on a phone").
-  - **Section headings (h2).** The Japanese Markdown source puts `<wbr>` at
-    the phrase boundaries, and `h2` of Japanese pages has
-    `word-break: keep-all` and `overflow-wrap: anywhere`, as the three
-    sites' section headings do. GitHub drops the `<wbr>` without showing it
-    (appendix B), so `docs/ja/` reads normally there.
-  - **Page titles (h1)** wrap by character and are short instead (chosen
-    here). The site's `DocTitle.astro` renders `title` as an escaped
-    expression, and the generator of 5.2 takes `title` from the first
-    heading, so a `<wbr>` there would show as text or be stripped; the same
-    `title` fills `<title>`, the sidebar and search (appendix B). A
-    Japanese title fits on one line at 402 px, about 13 characters at
-    26 px; the longer statement of what the
-    page covers is its first paragraph. `overflow-wrap: anywhere` on `h1`
-    breaks a long identifier, and the generator stops on a first heading
-    that contains HTML.
-  - `word-break: auto-phrase` is not relied on: MDN's compatibility data
-    lists it for Chrome 119 and later, for Safari only in Technology
-    Preview and not for Firefox, so WebKit would wrap those headings by
-    character.
-- **Section heading mark.** h2 of content pages carry the inherited 9 px
-  ring of 4.2 in `accent`, hung into the left margin where the margin
-  allows and inline otherwise. It is decorative: the heading level is in
-  the markup.
-- The home page heading takes one line at 1440 px, in both languages,
-  and at most two lines at 402 px.
-  From 801 px, where the showcase image stands beside the heading, its
-  size is at most the width of its column divided by the width of the
-  heading on one line plus about 2%: 22.6 em in English, whose heading is
-  22.1 em wide in Inter Variable, and 23.6 em in Japanese, whose heading
-  is 23.2 em wide in Hiragino Sans and 22.3 em in Noto Sans JP, measured
-  with the wider face. At 1440 px the column is 824 px: 36.5 px in
-  English and 34.9 px in Japanese. Up to 800 px the English heading
-  takes two lines, "Authenticate and route AI" (11.5 em) and
-  "applications with Ruby.": its size is at most the width of its column
-  divided by 11.8 em, which is below the size of the scale under about
-  515 px (30.7 px at 402 px). Up to 800 px the Japanese heading takes
-  its two lines, 「AIアプリケーションの認証と転送を」 and 「Rubyで制御する。」,
-  at every width: its size is at most the width of its column divided by
-  15.6 em, because its first line is 15.1 em wide. That cap is below the
-  size of the scale under about 655 px (17.9 px at 320 px, 23.2 px at
-  402 px, 25.0 px at 430 px), and below h2 (22 px) under about 385 px.
-  Section 7 records the current headings. The mobile treatment preserves
-  the wording and removes the comma after 転送を.
-- No `text-wrap: pretty` or `balance` anywhere: Safari applies `pretty` to
-  every line and Chromium to the last four, so the same CSS wraps
-  differently per engine (WebKit blog; MDN). The site’s banner also uses
-  normal wrapping, with no framework override.
-- Prose links are underlined (WCAG 1.4.1).
-- Checks: computed font sizes equal the scale of each language; no text
-  below 14 px; code blocks at 1.5 times their size in both languages; the
-  built CSS has no `text-wrap: pretty` or `balance` and no `word-break:
-  break-all`; no `<wbr>` between Latin characters in prose (outside
-  headings, table cells, code and diagrams);
-  `keep-all` and `auto-phrase` appear only on the `h2` selector of Japanese
-  pages and on the labels of diagrams; the line count of the home page
-  heading at 1440 and 402 px in both languages; every Japanese h1 takes
-  one line at 402 px; no h1, `<title>`, sidebar
-  entry, table-of-contents entry or heading `id` on `/ja/` contains the text
-  `wbr`, and the h2 of the test page of step 1 keep their `<wbr>` elements;
-  no external font URL in the built site, and the build succeeds with
-  network access blocked after `npm ci`.
-
-### 4.5 Spacing and radii
-
-- Values 4, 8, 12, 16, 24, 32, 48, 64 and 80 px, the inherited
-  `--space-1` to `--space-9`, and no others in layout CSS. They are
-  multiples of the 8 CSS px base unit of the Digital Agency design system's
-  spacing page, with 4 and 12 px as half steps inside components.
-- Space above a heading is at least twice the space below, so the heading
-  groups with its text (proximity, Wertheimer 1923; Digital Agency design
-  system): h2 48 and 16 px, h3 32 and 8 px (chosen here).
-- Gutters: 20 px at 640 px and below, 24 px above, as the profile site's
-  `--gutter` (the corporate site pads its sections by 24 px; the landing
-  page uses 32 and 20 px); the header's side padding is 32 px above 640 px,
-  as on the corporate and profile sites. Both gutters stay inside the
-  standards of appendix C: at least 16 px at narrow widths (the U.S. Web
-  Design System's `grid-container` padding of 2 units of 8 px) and a step
-  at 640 px (GOV.UK's responsive spacing, which grows at 640 px). Check:
-  at 402 px, every text block and any marker in the margin is at
-  least 20 px from both edges.
-- The sections of the home page use the inherited content width of
-  1032 px. Documentation pages use the site's sidebar, content and table-of-contents columns, with the text
-  column of 4.4.
-- Radii, from the inherited set: 8 px for buttons, inputs and the search
-  field; 12 px for code blocks, as the corporate site's code blocks (4.12,
-  item 3), asides, diagram frames and the frame of the home page example;
-  999 px for the language link and the round header
-  buttons, as on the profile site; 0 for inline code and table cells,
-  where the monospace face marks the code (4.3, item 2). 16 and 24 px, the
-  radii of cards, are not used, since documentation pages have no cards.
-  The owner's practice is a fixed set of radii, with the inner radius
-  smaller than the outer one when frames nest.
-- Checks: every length that the built CSS gives to a margin, padding or
-  gap is 0 or a value of the set (`auto` and percentages excepted), and
-  every border radius is 0, 8, 12 or 999 px or 50% (the round buttons),
-  including the site-owned base CSS; exceptions must be listed by selector.
-
-### 4.6 Color
-
-Two palettes went to the specimens of step 2, and the owner chose palette A
-on 2026-10-19 (4.12, item 1); palette B is kept below as the alternative
-that was compared. Both use the teal accent of 4.3, item 3, and the
-inherited split between `accent` and `accent-text`. Palette A carries over
-the rule of the three sites, neutrals in the hue of the accent, with the
-logo's hue; palette B keeps the three sites' neutrals. `tokens.css` holds
-palette A, with the custom property names of the last column of the first
-table.
-
-Palette A: each token is an OKLCH source value at hue 182, converted to
-sRGB hex. Palette B: the neutrals of the corporate and profile sites' token
-files (4.2), with the accent tokens of palette A; `surface` there is their
-alternate surface. The ratios are WCAG 2.2 contrast ratios
-against `bg` and `surface`, truncated to two decimals and never rounded,
-since WCAG's Understanding document for 1.4.3 says "4.499:1 would not meet
-the 4.5:1 threshold". [contrast.py](../../site/scripts/contrast.py) reads
-palette A and the code colors from `site/src/styles/tokens.css`, converts
-the OKLCH source values, compares the unrounded ratio of every pair a role
-needs with its threshold (4.5:1 wherever a role puts text on or in the
-color, 3:1 for outlines and the focus ring) and exits 1 on a failure. With
-the light `accent` planted at `oklch(0.528 0.089 182)`, `#167c6f`, which is
-4.4992:1 on `surface`, it prints 4.49 and exits 1. The rows of the table of
-palette A below are the output of `contrast.py --markdown`; those of palette
-B are its output while palette B was in `tokens.css` for the specimens
-(#607), when the light `surface` of palette B planted at `#f0ece2` gave
-4.345164:1 for `accent` on it and exit 1.
-
-Palette A:
-
-| Token | Role | Light | Ratio bg / surface | Dark | Ratio bg / surface | Custom property |
-|---|---|---|---|---|---|---|
-| `bg` | page | `#f7fbfa` oklch(0.985 0.004 182) |  | `#0e1413` oklch(0.185 0.010 182) |  | `--color-bg-primary` |
-| `surface` | header, sidebar, code blocks | `#ecf3f1` oklch(0.958 0.008 182) |  | `#161e1c` oklch(0.225 0.012 182) |  | `--color-bg-tertiary` |
-| `text` | body text | `#172522` oklch(0.250 0.020 182) | 15.20 / 14.08 | `#e2eae8` oklch(0.930 0.009 182) | 15.21 / 13.88 | `--color-text-primary` |
-| `text-muted` | captions, code comments | `#4c5c59` oklch(0.460 0.020 182) | 6.75 / 6.25 | `#a6b1ae` oklch(0.750 0.013 182) | 8.43 / 7.69 | `--color-text-muted` |
-| `accent-text` | links | `#0f695e` oklch(0.470 0.080 182) | 6.28 / 5.82 | `#81cfc1` oklch(0.800 0.080 182) | 10.30 / 9.40 | `--color-accent-text` |
-| `accent` | focus ring, current navigation item, primary button, marks | `#167b6f` oklch(0.527 0.089 182) | 4.91 / 4.55 | `#56b1a3` oklch(0.700 0.090 182) | 7.28 / 6.64 | `--color-accent` |
-| `border-strong` | outlines of inputs and controls, lines of diagrams | `#748481` oklch(0.600 0.019 182) | 3.75 / 3.48 | `#6b7775` oklch(0.560 0.015 182) | 4.00 / 3.65 | `--color-border-strong` |
-| `border` | separators, outlines of round buttons, decorative | `#d4dddb` oklch(0.890 0.010 182) | 1.32 / 1.23 | `#2c3533` oklch(0.320 0.013 182) | 1.47 / 1.34 | `--color-border` |
-
-Palette B:
-
-| Token | Light | Ratio bg / surface | Dark | Ratio bg / surface |
-|---|---|---|---|---|
-| `bg` | `#faf8f3` |  | `#14120d` |  |
-| `surface` | `#f3f0e8` |  | `#211e15` |  |
-| `text` | `#232017` | 15.33 / 14.28 | `#ece7db` | 15.16 / 13.49 |
-| `text-muted` | `#5f5949` | 6.56 / 6.12 | `#9a937f` | 6.10 / 5.43 |
-| `accent-text` | `#0f695e` | 6.17 / 5.75 | `#81cfc1` | 10.36 / 9.22 |
-| `accent` | `#167b6f` | 4.82 / 4.50 | `#56b1a3` | 7.31 / 6.51 |
-| `border-strong` | `#8a8271` | 3.58 / 3.34 | `#7d7458` | 4.02 / 3.57 |
-| `border` | `#e7e3d8` | 1.20 / 1.12 | `#2b2719` | 1.25 / 1.11 |
-
-- All text reaches 4.5:1, large Japanese headings included: WCAG 1.4.3 gives
-  no pixel threshold for large CJK text, and the Digital Agency design
-  system asks for 4.5:1 at every size. Outlines that are a control's only
-  cue, and the focus ring, reach 3:1 (WCAG 1.4.11). The light `accent` of
-  palette B reaches 4.501:1 on `surface`, with no margin.
-- The logo's teal is 2.79:1 on the light background of palette A, so it
-  stays inside the logo, as does its pink `#f5e1da`; there is no second
-  accent.
-- The accent hue has six roles: links (`accent-text`); and the focus ring,
-  the current navigation item, the home page's one primary button, the
-  section heading mark of 4.4 and at most two marks per diagram (`accent`).
-  The current item is `text` at weight 600 with a 2 px `accent` bottom
-  border, as the profile site marks it with a 2 px accent line (4.55:1
-  light, 6.64:1 dark for the border in palette A); the button is `bg` text
-  on an `accent` fill (4.91:1 light, 7.28:1 dark). The focus ring is a
-  2 px `accent` outline, which reaches 3:1 in palette A (and reached it in
-  palette B while it was compared); the three
-  sites draw it in their text accent, because their gold `accent` does
-  not.
-- Links are underlined 1 px at an offset of 0.2em, as on the profile site,
-  with the underline in the link color, so that every computed color is a
-  token value (the profile site mixes the underline with transparency).
-- Neutrals carry the hue of the page background, not a framework's gray
-  scale, and component CSS uses tokens, not hex colors (owner's practice).
-  On the three sites, neutrals and accent share one hue (4.2). Palette A
-  carries that over with the logo's hue, 182, with an OKLCH chroma of at
-  most 0.020 for every neutral in its source value (chosen here; the
-  inherited neutrals reach 0.027 in light and 0.042 in dark). The hex values
-  are rounded, so a chroma computed back from them can be slightly higher:
-  0.0201 for light `text`, 0.0203 for light `text-muted`. Palette B keeps
-  the warm neutrals at hues of 85.8 to 94.1, so the teal accent has a hue
-  of its own.
-- **Site-owned colors.** The site-owned base CSS, asides, badges and
-  components use the site's tokens directly, without Starlight palette or
-  shadow mappings. Asides and badges have a 1 px `border-strong` border,
-  `text` on `bg`, and a text label (Note, Tip, Caution, Danger) instead of
-  another accent color. Pagefind's stylesheet is normalized to the same
-  tokens by the PostCSS plugin.
-- Code highlighting uses at most four token colors besides `text` and
-  `text-muted` (chosen here), each 4.5:1 on `surface` in both themes; the
-  contrast script reads them from `tokens.css` (`--color-code-*`).
-- **Code blocks.** The Astro integration renders them with Expressive Code, whose
-  default themes bring hex colors of their own, adjust syntax colors below
-  5.5:1 and draw shell languages as a terminal window, which item 1 of 4.3
-  rules out (appendix B). `ec.config.mjs` sets:
-  `themes`, a light and a dark theme that a script in `site/scripts/`
-  writes from `tokens.css`, so that every syntax color is `text`,
-  `text-muted` or a code color; `minSyntaxHighlightingColorContrast: 0`,
-  so that those values stay as written, with the contrast script as the
-  gate; theme-specific frame and marker customization, plus `styleOverrides`
-  with `var()` references to site tokens for the border, scrollbars, text
-  markers and title row; and
-  `defaultProps: { frame: 'code', wrap: true, preserveIndent: true,
-  hangingIndent: 3 }`, so that no block becomes a terminal window, a title
-  such as `nginx.conf` stays one flat row of text, long lines wrap on
-  display only (copying keeps the source), and a continued line starts
-  three characters right of the text of its own line (4.9).
-  Expressive Code's stylesheet (`/_astro/ec.<hash>.css`) and the `style`
-  attributes of highlighted spans hold hex values from those themes; they
-  are exempt from the hex check, and the checks below cover them.
-- Checks: the contrast script over palette A and the code colors; no
-  hex color in component CSS, and none in the built CSS outside
-  `tokens.css` and Expressive Code's stylesheet; on three page types in both themes, every
-  computed text, background and border color, code blocks and diagrams
-  included, is a token value or transparent; the hex values in the `style`
-  attributes of highlighted spans are code colors, `text` or `text-muted`;
-  no element has the class `is-terminal`; accent tokens used only by the
-  six roles.
-
-### 4.7 Light and dark
-
-- The default follows `prefers-color-scheme`; light applies when the browser
-  states no preference. Dark text on a light background gave better
-  proofreading performance (Buchner and Baumgartner 2007), in younger and
-  older adults (Piepenbrock et al. 2013); Nielsen Norman Group recommends
-  offering dark mode for long reading (Budiu 2020).
-- The site-owned base stylesheet uses the theme order
-  of the corporate and profile sites (4.2): light tokens on `:root`, dark
-  ones in `@media (prefers-color-scheme: dark)` for
-  `:root:not([data-theme="light"])` and on `:root[data-theme="dark"]`, so
-  the OS setting works without JavaScript and the toggle overrides it.
-- The dark background is not pure black (Material Design, dark theme), and
-  surfaces are lighter than the page instead of casting shadows (4.3,
-  item 4).
-- Check: three page types in both schemes, with JavaScript on and off, pass
-  the contrast check on computed colors; in dark, no computed color is
-  `#000000`, and `surface` is lighter than `bg`.
-
-### 4.8 Motion
-
-These are the default documentation-page rules. The later homepage rebrand
-allows finite, user-triggered route indications that explain a selection;
-its existing 800 ms indication is recorded below. It must keep all text
-readable, finish without further interaction and be static under reduced
-motion. The documentation checks below do not establish homepage motion
-acceptance; the interaction check covers that separately.
-
-- Only interactive elements animate, only color, background color, border
-  color, opacity and transform, for 200 ms or less (Material Design 3's
-  short durations, 50 to 200 ms). The landing page changes background,
-  border and text color in 160 ms, the profile site color and border color
-  in 0.2 s.
-- The owner's practice forbids blur-in entrances, fades longer than a
-  second, entrance animation on every element, `transition: all`, and
-  animation of `top`, `left`, `width` or `height`. It allows a few entrance
-  animations per page: about five, of 0.5 s, moving only `translateY` and
-  `opacity`, which the corporate site uses (4.2).
-- This site uses no entrance or scroll-triggered animation at all (chosen
-  here; the owner chose it on the specimens of step 2, 4.12): documentation
-  pages are read and searched more than they are presented, and the home
-  page's first content is code.
-- `prefers-reduced-motion: reduce` sets durations to 0 (WCAG 2.3.3).
-- Checks: on three page types, every computed `transition-duration` and
-  `animation-duration` is 200 ms or less, and 0 under the
-  `prefers-reduced-motion: reduce` emulation; no `transition-property: all`
-  and no animation of `top`, `left`, `width` or `height` in the built CSS;
-  no animation runs when a page loads.
-
-### 4.9 Narrow screens
-
-- One column below 768 px (the Digital Agency design system's layout
-  example). The sidebar becomes a menu, and "On this page" moves to the top
-  of the content as a plain list: a table of contents collapsed and pinned
-  to the top went unnoticed by many participants of Nielsen Norman Group's
-  tests (2023).
-- No horizontal page scroll. WCAG 1.4.10 asks for reflow at 320 CSS px,
-  and writers keep that in mind; the check measures the iPhone pattern of
-  "Site design acceptance" (402 px in WebKit). Code must be readable
-  without horizontal scrolling. Code blocks soft-wrap, including long paths and
-  tokens; copying keeps the original source. A continued line starts right
-  of the text of its own line (the owner's decision of 2026-12-07); three
-  characters, chosen by measurement (the examples indent by 2 and 4, so 3
-  overlaps neither). The indent stops at 15 characters, and at 5 where the
-  code area holds fewer than 32, and `check-code-layout.mjs` measures the
-  start of every continued line. This supersedes the earlier
-  cut-off-code treatment. Tables and inline-code cells must also be readable
-  without forced sideways scrolling: wrap identifiers and restructure status
-  ledgers into sections. A genuinely wide comparison needs a readable narrow
-  representation rather than a scrollbar as its only access. Diagrams do not
-  scroll sideways; they take a vertical arrangement instead (3.5).
-- **Right edge.** At 402 px in WebKit (the iPhone pattern of "Site design
-  acceptance"), the longest line of
-  every Japanese text block (`lang="ja"`) of two or more lines ends less
-  than 2 em of the block's font size from the block's right edge; failing
-  blocks are listed by selector. The rule comes from the owner's practice
-  for Japanese text, which can wrap between any two characters. A Latin name
-  inside Japanese text is a word (4.4), and the owner decided on 2026-12-07
-  that the right edge gives way to it: a block passes when each line other
-  than the last that ends 2 em or more from the edge is followed by a line
-  whose first unit did not fit, and the gap is smaller than the width of
-  that unit plus 1 em. The unit is what the browser had to move whole: an
-  opening bracket or a quote (it does not end a line, JLREQ 3.1.8), a Latin
-  name up to a space, a Japanese character or its first break opportunity
-  (UAX #14: after a solidus followed by a letter or a digit, `test/` of
-  `test/conf/a.conf`; after a hyphen inside a word not followed by a digit,
-  `--enable-` of `--enable-dynamic`; after ? or ! followed by a letter),
-  and the closing brackets and punctuation after it (they do not start a
-  line, 3.1.7). The name does not end at ( [ " ' or a full stop, which
-  UAX #14 keeps with what comes before them. So a gap is passed only as the
-  width of what did not fit; gaps that kana, kanji, `keep-all`, `<wbr>`,
-  nowrap or a line break leave before a narrower unit or before Japanese
-  fail (a copy of the build with such paragraphs fails, 2026-12-07). A
-  name that UAX #14 binds to the Japanese before it (の.github/, 、.waitpid)
-  starts the next line with that Japanese, and such a gap fails too. The
-  check applies when the longest line of the block ends 2 em or more from
-  the edge; when another line reaches the edge, the block passes, and its
-  gaps in the middle are counted by what follows them (Known, in "Code,
-  identifiers and lists that read the same on a phone").
-  `check-japanese-lines.mjs` prints the number of blocks that pass by a
-  unit (23 at 402 px with Noto on 2026-12-07) and the number of lines
-  that start with closing punctuation (13), without
-  failing on them. English wraps
-  only between words, so a line can end a long identifier's width from the
-  edge; for English blocks the check is only that no `text-wrap: pretty`
-  or `balance` applies. WebKit is measured because it is the engine of
-  Safari on iPhone.
-- Japanese h2 wrap by phrase (4.4), so they are left out of the 2 em
-  check: at 402 px a 22 px h2 holds about 14 characters per line beside the
-  inline mark of 4.4, and a break before a phrase leaves that phrase's
-  length free. Instead (chosen here) they take at most two lines at 402 px,
-  and the longest line ends less than 6 em from the right edge; a longer
-  gap marks a phrase to split with another `<wbr>`. Japanese h1 take one
-  line at 402 px (4.4).
-- Targets at least 24 by 24 CSS px (WCAG 2.5.8), header buttons and menu
-  rows 44 by 44 (owner's practice, as on the profile site; Apple's Human
-  Interface Guidelines give 44 by 44 points). The fixed header never covers
-  the focused element (WCAG 2.4.11), checked by tabbing through each page
-  in both engines.
-
-### 4.10 Header, footer and the language link
-
-- **Wide screens**: logo and wordmark (home; the wordmark in the monospace
-  face), the five section links, search, the language link, the theme
-  toggle, and GitHub with a text label and its mark in
-  black or white only (GitHub's logo guidelines), followed by the star
-  count of the repository (below). 64 px high, as the
-  corporate and profile headers and the landing page's header at 900 px
-  and below; opaque `surface`, as the landing page's header; 1 px bottom
-  border. The landing page's 88 px suits a page with one call to action,
-  not a documentation header (chosen here). Links
-  are at least 44 px high, 15 px at weight 600; the current page is `text`
-  with a 2 px `accent` bottom border (4.6).
-- **The theme toggle and the menu button** are 44 px round buttons that
-  show an icon, carry their name as text for assistive technology, and
-  have a 1 px `border` outline, as on the profile site. The icon, not the
-  outline, identifies the button, so the outline needs no 3:1 contrast
-  (WCAG 1.4.11, Understanding).
-- **The language link** follows the U.S. Web Design System's pattern for two
-  languages on wide screens: one control at the top right, separate from
-  the navigation, before the theme toggle, naming the other language in
-  that language: "日本語" on English pages, "English" on Japanese pages. It
-  is a pill with a 1 px `border` outline, as on the profile site. It leads
-  to the same page in the other language. No language is picked from
-  `Accept-Language` or location; no flags. The site component renders a
-  plain link, which works without JavaScript.
-- **Section links and the menu.** The section links stand in the header
-  from 76rem (1216 px) on English pages and from 88rem (1408 px) on
-  Japanese pages. Below that they are in the menu: behind the menu button
-  on pages without a sidebar, at the top of the sidebar on pages with one.
-  The Japanese labels (ドキュメント, モデルAPIの中継, 開発に参加する)
-  are longer than the English ones. In Chromium, with or without the
-  sidebar, and with the star count (997 stars), the header holds every
-  item on one line inside its padding from 1131 px in English, and in
-  Japanese from 1252 px in Hiragino Sans and 1237 px in Noto Sans JP; a
-  count of four characters such as 1.2K takes 4 to 5 px more. 76rem and
-  88rem stay above them. The labels of the header do not
-  break inside a word (`white-space: nowrap`).
-- **Narrow screens** (640 px and below): logo, wordmark, search, the theme
-  toggle and the menu button stay. The language link becomes the first item
-  of the menu, under the heading "Language", as on the profile site; the
-  Digital Agency's language selector puts it into the menu when the page
-  has a menu button (appendix C). The rest of the header moves into the
-  menu as well.
-- **Footer.** One footer serves every page, as on the corporate site. It
-  has three parts, inside a 1 px top border, in 14 px text (the caption
-  role of 4.4), 48 px above and 32 px below, as on the profile site:
-  1. The project: the wordmark `ngx_mruby`, one sentence on what it is,
-     and who leads its development, Ryosuke Matsumoto, linked to the
-     GitHub account `matsumotory` (「開発：松本亮介（matsumotory）」, "Led
-     by Ryosuke Matsumoto (matsumotory)").
-  2. Three groups of links, each with a short title in 14 px at the
-     current weight (not capitals, 4.11): documentation (on 3.x pages,
-     the current 3.x documentation first, then the other version's
-     documentation, Releases, Security and the glossary), the project
-     (GitHub, the license and Contributing) and the language (the language
-     link). The current 3.x link is labeled "3.x docs" or
-     「3.xのドキュメント」 and leads to `/docs/` or `/ja/docs/`.
-     The 2.x documentation group keeps its existing links without a second
-     3.x destination. The version link leads to the index
-     of the other version (3.4): 「2.x docs」 or 「2.xのドキュメント」 to
-     `/v2/` on the 3.x pages, 「3.x docs」 or 「3.xのドキュメント」 to
-     `/docs/` on the 2.x pages. The link belongs in the footer: the banner
-     of every page (3.4) already leads from 3.x to the 2.x documentation
-     and from 2.x to 3.x, and the footer keeps the link after v3.0.0,
-     when the 3.x banner goes. The license is labeled MIT and links to the
-     `LICENSE` file of the page's version.
-  3. A line of the page's metadata, below a 1 px rule, in muted text: the
-     Markdown of the page (on documentation pages), the documents index
-     JSON, and the last-updated date. A page of `docs/` is dated by the
-     last commit to its source; a home page by the last commit to its MDX
-     or to the files that it shows (`HOME_SOURCES` in
-     `site/scripts/lib/site.mjs`: its components and style, the perf
-     report, the sample and `examples/start`, and the ledger of the uses),
-     so that a change of what the page shows moves its date.
-  The groups stand side by side from 641 px and one under the other at
-  640 px and below; no group is collapsed. The footer holds text links
-  only. The owner asked for this order on 2026-11-02 (section 7).
-  The rules come from these sources, read on 2026-11-02:
-  - Taken: one footer at the bottom of every page, with the help and
-    meta links in the same place on every page
-    ([GOV.UK Design System, Footer](https://design-system.service.gov.uk/components/footer/),
-    which cites WCAG 2.2 success criterion 3.2.6); a statement of
-    ownership and of the licence (the same); a rule between the groups of
-    links and the meta line (the same); links grouped under a few clear
-    titles, at most two levels, with no orphaned links
-    ([Nielsen Norman Group, "Web Page Footers 101", 2019](https://www.nngroup.com/articles/footers/));
-    a curated set of links that need not repeat the header
-    ([USWDS, Footer](https://designsystem.digital.gov/components/footer/)).
-  - Not taken: the groups that the USWDS big footer collapses on small
-    screens (Nielsen Norman Group warns against collapsed and tiny
-    footers: every link stays visible); a full site map in the footer
-    (the site has more pages than the about 25 for which Nielsen Norman
-    Group finds one useful; the sidebar and the documents index hold
-    them); social links and newsletter forms (USWDS: social links only to
-    accounts that are updated often, a sign-up form only where sign-ups are
-    a goal of the site; the site has neither goal, and icons would break the
-    text-links rule); the crest and the government licence of GOV.UK.
-- **Development practices.** The four index pages (`/`, `/ja/`, `/v2/`
-  and `/v2/ja/`) show one strip of badges: on `/` and `/ja/` directly
-  below the hero, between its status line and the first section, across
-  the 1032 px of the home page; on `/v2/` and `/v2/ja/` directly below the
-  page title. From the left: `test` (`test.yml`), `nginx-tests`
-  (`nginx-tests.yml`), `valgrind-nightly` (`valgrind-nightly.yml`), CodeQL
-  (`codeql.yml`), zizmor (`zizmor.yml`), OpenSSF Best Practices, linking to
-  project 16057, and the license, an SVG of the site in the flat style of
-  the OpenSSF badge without its gradient (4.3, item 5), linking to the
-  `LICENSE` file of the branch, as the footer does. Each workflow badge
-  shows the runs of the branch that the page describes, `next` on the 3.x
-  pages and `master` on the 2.x pages, and links to them, with two
-  exceptions: `valgrind-nightly` runs from `master` only, because GitHub
-  runs a schedule only from the default branch, and each of its runs tests
-  `master` and `next`, so both versions show its runs on `master`; and
-  `nginx-tests` exists on `next` only, so the 2.x pages leave it out. A
-  workflow badge shows the latest run on its branch itself; runs of pull
-  requests belong to their own branches. `nginx-tests` runs only on "Run
-  workflow" on `next`, the nightly run among them ("nginx-tests in CI" in
-  `docs/test/README.md`), so its badge shows the latest of those runs.
-  `zizmor` runs on ready pull requests and on "Run workflow", not on
-  pushes, so its badges show the push runs of 2026-10-31 until a session
-  runs it on `next` or `master` ("Run workflow"). The strip exposes development
-  practices that readers can assess, rather than an aggregate score.
-  The strip shows the project's state and is not decoration (4.3): the
-  images keep their services' colors, nothing recolors them, no frame,
-  shadow, start-edge line or visible label is added, and no text turns a
-  current status into a fixed certification claim. Its name,
-  「開発の取り組み」 or "Development practices", is the list's accessible
-  name only:
-  each badge names its check, a label above the strip would be the kind of
-  label above content that 4.3 does not use, and it would add a text
-  element between the hero and the next section. The badges are 20 px
-  high, 8 px apart, with 4 px between lines where the strip wraps; their
-  links are 24 px high (4.9). The strip stands 32 px below the status line
-  (24 px up to 800 px) and 80 px above the next section (48 px up to
-  800 px), so it groups with the hero (4.5), and 16 px below the title of
-  the 2.x pages. Each image has the width of its badge and a height of
-  20 px and is not lazy-loaded, since it is in the first view, so nothing
-  below moves while the images load or when they fail. The strip takes one
-  line at 1440 px on `/` and `/ja/`; in the 720 px column of the
-  documentation of `/v2/` and `/v2/ja/` it takes two, and at 402 px at
-  most four.
-- **The release badge.** The status of the hero of `/` and `/ja/` takes
-  two lines (the version in development; the stable version's
-  documentation), and the second ends with a badge of the newest stable release (`vX.Y.Z`, of any major),
-  linking to that release on GitHub. The build reads the tag from the git
-  tags of the repository and draws the badge in the flat style of the
-  license badge, as an image in a `data:` URL, so the badge adds no other
-  origin and needs no file to update; the site shows a new release with
-  its next build, which "The GitHub release" in `docs/releases/README.md`
-  starts. shields.io's release badge would add a third-party origin to the
-  home pages and depend on its cache. The site's own badges, the release
-  and the license, draw their value on `#0077bb`, where white text reaches
-  4.82:1 (4.6); shields.io's `#007ec6` gives 4.38:1.
-- **The star count.** The GitHub link of the header and of the menu ends
-  with a 16 px star and the count of the repository's stars, in the weight
-  and color of secondary text, shortened to at most four characters (997,
-  1.2K, 12K). Assistive technology reads the exact count and the day it was
-  read, which the count's title also gives. `site.yml` reads the count
-  from the GitHub API once before the builds, which fetch nothing (4.4),
-  and passes it with the day in `NGX_MRUBY_SITE_STARS` and
-  `NGX_MRUBY_SITE_STARS_DATE`; each deploy updates it. When the API does
-  not answer, or in a local build without the two variables, the link
-  shows GitHub without a count. A shields.io badge in the header would put
-  a third-party image on every page. The header shows the count from
-  42.5rem (680 px), and the menu row at 640 px and below; from 641 px to
-  679 px the Japanese header has no room for it (14 px short at 641 px with
-  a count of four characters), and the link keeps GitHub without it.
-- The release and the star count stand apart from the strip: the release
-  belongs in the status line and the stars in the header.
-  README.md on `next` shows the badges of the strip and the OpenSSF
-  Scorecard, whose score the site does not show.
-- **Checks.** `check-project-badges.mjs` checks the exact links, images,
-  sizes and alt text of the strip on the four pages and its place after
-  the heading, the absence of a strip on every other page, the release
-  badge of the home pages and its tag (the newest stable tag, where the
-  checkout has the tags), the same star count on the GitHub links of every
-  page (the given one, when the variables are set), and a footer of text
-  links. In a browser, in the two configured patterns in light and dark,
-  it checks the size of each badge, the left edge, the space above the
-  strip, its number of lines, the release badge in the status line and the
-  keyboard order, and, with the external images refused, that the strip
-  keeps its box. The checks before the deploy serve the external badge
-  URLs from local stand-ins, so GitHub or bestpractices.dev cannot hold
-  the publication; `check-live.mjs` fetches the real images after the
-  deploy, with retries.
-- Check: each page's language link answers 200 with the same path under the
-  other prefix; `/` with `Accept-Language: ja` returns English without a
-  redirect; in Chromium at 1440 px, in both languages, with and without
-  the sidebar, the header holds the section links and every item of the
-  header is on one line, inside its content box and without overlap
-  (`check-styles.mjs`); the built CSS shows the section links from 76rem
-  on English pages and from 88rem on Japanese pages (`check-css.mjs`).
-
-### 4.11 What the owner's practice forbids and what research supports
-
-The owner's practice forbids `text-wrap: pretty` and `balance`, phrase
-wrapping in body text, a Latin face first on Japanese pages, uppercase
-labels above headings, shadows on bordered cards, nested cards, translucent
-panels, hover effects on surfaces that cannot be clicked, blur-in entrances,
-fades over a second, entrance animation on every element,
-`transition: all`, animation of `top`, `left`, `width` or `height`, hex
-colors outside the tokens, radii outside a fixed set, em dashes, emoji,
-decorative symbols, purple-to-blue gradients, glows and framework default
-grays, and checking narrow screens in Chromium only. The values that this
-proposal adds inside those rules are its own choices (chosen here), which
-the owner chose on the specimens of step 2 (4.12): no shadows, gradients or
-entrance animation at all, where the corporate site has a hero gradient, a
-shadow on its header after scrolling and about five entrance animations
-per page; the teal accent and the chroma limit of 0.020 of palette A; the
-radii it uses from the inherited set; and monospace for code and
-numbers.
-
-Research and standards support 4.5:1 for all text, light by default with a
-dark option, body text of 16 px or more, at most about 40 Japanese
-characters per line, underlined links, few capitals, lower visual
-complexity and typical layouts for first impressions (Tuch et al. 2012,
-Reinecke et al. 2013), and the engine differences behind the `text-wrap`
-rule. No study tests gradients, glows, emoji, radii or hover effects one by
-one; those rules rest on the owner's practice and on keeping the site close
-to the documentation layout readers know.
-
-### 4.12 Decided on the specimens of step 2 (2026-10-19)
-
-Step 2 rendered the home page and a reference page that holds one diagram
-and one sample, in light and dark, at 390 by 664 and 1440 by 900 px, in
-Chromium and WebKit, once for each choice below (#607). The selected
-configuration and its reasons follow; the workflow artifact `specimens`
-contains contact sheets and full-size code-block corner crops.
-
-1. **Neutrals: palette A**. On the three sites the
-   neutrals and the accent share one hue (4.2), and palette A keeps that
-   rule with the teal. The alternative was palette B, the three sites' warm
-   neutrals with the teal accent, whose light `accent` has no margin on
-   `surface` (4.6).
-2. **Monospace face: Geist Mono**, served by the site
-   from `@fontsource-variable/geist-mono` 5.3.0 (SIL Open Font License 1.1),
-   with the corporate site's system stack `"SFMono-Regular", Menlo,
-   Consolas, "Liberation Mono", monospace` after it as the fallback. On this
-   site code is the first content (4.3, item 1), and the screenshots and
-   measurements of the steps run in CI on Linux: with the system stack they
-   would check a face that readers on macOS and Windows do not see, while a
-   served face is the same in the checks and for every reader. Geist Mono
-   met the two conditions of the specimen: it tells 0 from O and 1 from l
-   and I, and its x-height at 15 px is not larger than Inter's at 16 px
-   (7.95 px against 8.73 px in Chromium on macOS, 8.00 px against 9.00 px in
-   Chromium on Linux), so JetBrains Mono was not needed. The alternative was
-   the system stack alone, which downloads nothing.
-3. **Radius of code blocks: 12 px**, inherited from the
-   corporate site's code blocks, the only ones on the owner's sites, and the
-   radius of the site's other content frames (asides, diagram frames, the
-   home page example), so that a code block matches the frames beside it;
-   8 px stays the radius of controls. The alternatives were 8 px and 0,
-   Starlight's default.
-4. **How cyber: the means of 4.3**: the teal
-   accent, the dark theme, monospace for code and numbers, the opaque
-   header, no shadows, gradients or entrance animation, and fewer radii.
-   The specimens also showed the two further steps within 4.11 (the
-   monospace face for h1 and h2 on English pages; a dark first screen on the
-   home page in both themes) and the step back towards the corporate site
-   and the landing page (the gold accent with palette B's neutrals, the
-   corporate site's shadow on the header and its entrance animations).
-
-The specimens are reviewed from the workflow artifact of the `site` run; no image
-is committed or attached to the pull request. After the decision the site
-builds only the chosen configuration; the specimen pages and their
-screenshot script stay for the browser checks and the screenshots of the
-later steps (5.2, section 6).
-
-The other values marked "chosen here" are not a matter of preference: the
-checks of section 6 settle them, among them the limits for Japanese headings
-of 4.4 and 4.9 and the measure of 4.4.
 
 ## 5. Tooling
 
@@ -3048,13 +2039,11 @@ Pages settings, the environments and the default branch
 ### Rebrand family iteration, 2026-10-29
 
 The owner requested different inset colors for HTTP and stream, with a
-stronger v3 LLM proxy variant. The current design iteration maps HTTP to
-gold, stream to purple, and LLM proxy to a gold/purple inset and stronger
-metallic body. The color assignment is an implementation proposal, not an
-additional owner decision. Names and availability text accompany every
-feature mark; color never carries the distinction alone. The metallic
-SVGs are external images with no external dependencies, keeping filter IDs
-isolated. Flat marks remain small-size derivatives, not the primary style.
+stronger v3 LLM proxy variant. The feature marks under
+`site/public/brand/` keep those colors where the diagrams still use them;
+the rebrand made the flat C mark the identity of the site
+(`site/DESIGN.md`). Names and availability text accompany every feature
+mark; color never carries the distinction alone.
 
 The owner also clarified the documentation scope: "v2.7系は現状をしっかり描きつつ、v3は完成予定の実装や機能をベースに書いていけばよさそう".
 The agent-proxy guide therefore states the completed v3 target while labeling
@@ -3065,25 +2054,9 @@ Undecided details remain undecided; new art makes no performance claim.
 
 ### Local surface and mobile-spacing iteration, 2026-10-29
 
-The homepage CTA now uses a deep red face with a narrow copper upper edge
-and a darker lower edge. The runtime panel has a restrained silver upper
-edge. These are solid color roles; the existing no-gradient, no-shadow,
-no-animation checks remain intact. Links, code colors and reference-page
-styles are unchanged. The four new homepage button tokens have explicit
-OKLCH sources; contrast.py additionally checks button text against its face
-(8.81:1 in both themes, above the existing 4.5:1 requirement).
-
-Below 800px the title's top padding, lead/action/version gaps, runtime
-padding and section gaps are smaller. In Chromium at 390 by 844 pixels,
-the Japanese sample-section entry moved from y=950.70 to y=838.70;
-the `.runtime-map` layout box moved from y=540.75 to y=500.75.
-This box includes padding; these coordinates do not identify the visible
-inner panel border. The runtime diagram is fully visible in the first viewport.
-The desktop layout positions are unchanged. These are layout measurements,
-not loading-performance results. Native and Noto checks cover 80 page loads
-of the English/Japanese homepages in Chromium/WebKit, both themes and
-320/390/1440px widths, including search/menu states. This local iteration
-is separate from the shared-image work and has not been published.
+The copper-edged button, the silver panel edge and the mobile spacing of
+the runtime panel that this iteration introduced are replaced by the
+rebrand (`site/DESIGN.md`); the git history of this file keeps the text.
 
 ### Remove decorative start-edge stripes, 2026-10-30
 
@@ -3099,14 +2072,14 @@ presentation only, not the execution model or machine-readable source.
 
 The owner asked for v3 as the main subject, concrete first-user use cases,
 large diagrams and less introductory text; stable 2.7 keeps a clear secondary
-entry. The same request explicitly permits bold metal reflections, depth and
-motion. This overrides the earlier flat/no-gradient/no-shadow direction for
-this homepage, not for reference reading surfaces. Decorative start-edge
-vertical rails remain prohibited.
+entry. The same request permitted metal reflections, depth and motion on
+this homepage; the rebrand replaced them with the flat design of
+`site/DESIGN.md`, so no page has a gradient or a shadow. Decorative
+start-edge vertical rails remain prohibited.
 
 `HomeV3.astro` composes the English/Japanese overview. `AgentFlow.astro` shows
 actual tested model routing to configured LLM upstreams; selecting a fixture
-model highlights that route without sending a request. Its 800ms finite
+model highlights that route without sending a request. Its finite
 movement is user-triggered and absent under reduced motion. It never implies
 API format conversion. `McpUseCase.astro` labels the document-service routing
 as an unverified use-case design and links to the canonical bilingual guide.
@@ -3116,7 +2089,7 @@ its complete configuration remains available in an expandable code block.
 
 The owner's subsequent feedback requires a unified composition: the page
 background, large planes, light direction, spacing, color and motion must work
-together; isolated metallic buttons and diagrams are insufficient. After #669,
+together, not as isolated parts. After #669,
 the owner also rejected the opening as a landing page: the audience, problem,
 use and benefit were fragmented, and implementation labels dominated the figure.
 
@@ -3132,21 +2105,15 @@ are available in a disclosure, not the main diagram labels. The real Ruby
 handler is visible; checked mock output and the full configuration are
 expandable with their original code and copy controls intact.
 
-A broad navy plane carries the routing steps without a nested nginx enclosure
-or Ruby card. The page and figure share the light direction; copper controls
-and gold/violet route states use the existing palette. There are no diagonal
-wallpaper stripes behind text. The v3 sharing image uses the same background,
-mark and concrete routing purpose. Visual review must include a first-time
+The routing steps stand on the page without a nested nginx enclosure or
+Ruby card. Visual review must include a first-time
 reader explaining the product, audience, benefit and next step; color checks
 alone cannot establish that the landing page works.
 
-Directional gradients and shadows are allowed on those named homepage planes
-(main frame, route stage and trial band) as well as the
-existing metal surfaces, CTA, file labels and planned-feature band. They remain
-prohibited on reference pages. Text shadows, backdrop filters, decorative left
-rails and permanent animation remain prohibited. The checks preserve tokens,
-contrast on every reading-plane stop, focus, font, wrapping and reduced motion.
-The finite 800ms route indication is user-triggered and does not imply a live
+Text shadows, backdrop filters, decorative left rails and permanent
+animation remain prohibited. The checks preserve tokens, contrast, focus,
+font, wrapping and reduced motion.
+The finite route indication (180 ms per step, the entry of 2026-10-31) is user-triggered and does not imply a live
 network request. Visual review must assess whole-page cohesion separately from
 a passing mechanical check; this design is an iteration, not an owner acceptance.
 Photos remain private references and are not committed. No benchmark result,
@@ -3248,8 +2215,7 @@ LLM inference, API normalization or MCP interoperability.
 The reference relationship is code beside an observable result (Astro and
 Tailwind), with a substantial evidence area after the product definition
 (Linear, Resend, Next.js and Vite), rather than a fictitious management UI.
-Keep one coherent navy/metal surface for that example, fewer nested boxes and
-shared heading/radius tokens. Source, machine checks and independent first
+Keep fewer nested boxes and shared heading and radius tokens. Source, machine checks and independent first
 reading are separate gates. A source rewrite is not visual acceptance.
 
 ### Follow the request before expanding the reference, 2026-10-31
@@ -3285,9 +2251,9 @@ homepage, trial path, documentation navigation, examples and version entry
 pages. These are the sessions' working procedures; they do not change the
 repository's authorization, security, review or merge rules.
 
-**Choose the references for the job.** Current Resend, Linear, Next.js,
-Supabase, Astro, Tailwind CSS and Vite are the visual references for this
-rebuild. Inspect their real desktop and mobile pages, recording the URL, date,
+**Choose the references for the job.** "Sources" of `site/DESIGN.md` lists
+the sites of the survey of 2026-12-07 and what was taken from each. When a
+change needs more, inspect real desktop and mobile pages, recording the URL, date,
 reading order and what the code, illustration or motion helps the reader
 understand. Use the relevant observations, not a collage of their components.
 Technical sources such as nginx, njs and OpenResty establish capabilities;
@@ -3316,10 +2282,8 @@ performance benefits. An interactive route example must expose its input,
 decision and selected destination together, including an unambiguous selected
 state. Arrows alone and disconnected nouns are not a diagram.
 
-Use the shared metallic identity across the whole composition: dark navy and
-black surfaces, coherent light and reflection, silver edges and purposeful
-gold, purple, copper or metallic red accents. Judge the background, typography,
-controls and diagrams together. Personal reference photographs are not public
+Follow `site/DESIGN.md` for the colors, type, shapes, motion and components,
+and judge the background, typography, controls and diagrams together. Personal reference photographs are not public
 assets. Motion must help explain a real state or flow and retain its meaning
 when reduced motion is enabled. Do not add decorative left-edge lines.
 Read [Layout and type hierarchy](#layout-and-type-hierarchy) for shared roles.
@@ -3422,40 +2386,30 @@ or fix the layout when the answer is none.
 
 ### Sharing and README identity, 2026-10-29
 
-The product-level sharing card uses the selected metallic C/gold mark and
-“Ruby inside nginx. HTTP / STREAM.” It makes no release or planned-feature
-claim; page-specific titles and canonical URLs remain separate. The README
-uses the same image. Feature-specific HTTP/stream/LLM marks retain their
-names and availability labels on the site. Header and favicon keep their
-small-size monochrome derivatives; the favicon has an opaque dark tile.
-Historical `misc/logo.png` and `site/public/favicon.png` remain in place so
-existing external links are not broken, but new metadata does not use them.
+Two product-level sharing cards: `ngx-mruby-share-stable-2.png` for the 2.x
+pages under `/v2/` ("Ruby inside nginx. HTTP and stream.") and
+`ngx-mruby-share-v3-4.png` for the 3.x pages and the README ("ngx_mruby
+3.x", in development, "Model API routing in nginx."). They make no
+performance claim; page titles, descriptions and canonical URLs stay
+page-specific. `site/scripts/render-brand.mjs` draws them from the flat C
+mark in the ruby accent, the light palette of `tokens.css`, Schibsted
+Grotesk and the Geist Mono wordmark, with no gradient (`site/DESIGN.md`,
+"Components"). Run `node scripts/render-brand.mjs` and `node
+scripts/render-brand.mjs --v3` from `site/` after `npm ci` and the
+Playwright Chromium install; the renderer uses only embedded local assets,
+and the PNGs are committed for offline builds. A new drawing gets a new file
+name, so that services that cached the old card fetch the new one; the old
+files stay for links that name them. `site/scripts/lib/brand.mjs` gives the
+paths, dimensions (1200 by 630, a choice of the card, not an Open Graph
+requirement) and alternative texts, and the deployment check verifies the
+dimensions and the OG and X metadata of every page. The header and the
+favicon use the small monochrome marks; the favicon has an opaque dark tile.
+Historical `misc/logo.png` and `site/public/favicon.png` remain so that
+existing external links do not break.
 
-`site/public/brand/ngx-mruby-http.svg` remains the mark source.
-`site/scripts/render-brand.mjs` renders the sharing PNG using that SVG and
-Inter from the existing Fontsource dependency (SIL Open Font License 1.1).
-Run `node scripts/render-brand.mjs` from `site/` after installing the pinned
-dependencies and Playwright Chromium. The renderer uses only embedded local
-assets; the PNG is committed for offline builds. The 1200 by 630 canvas is
-this card's design choice, not an Open Graph protocol requirement.
-`site/scripts/lib/brand.mjs` defines its URL path, dimensions and alternative
-text for both version builds. The built-site deployment check verifies the
-PNG dimensions and the unique OG/X image metadata on every generated page.
-
-The [Open Graph protocol](https://ogp.me/) was checked on 2026-10-29 for image
-URL, type, dimensions and alt properties. Local review covers full size and
-300/390-pixel card widths on light and dark surrounds. Actual SNS rendering
-and cache refresh remain unverified; local and HTTPS asset checks do not
-claim that an external service has fetched its preview.
-
-The development sharing image now uses the gold/purple LLM mark with
-“3.x · IN DEVELOPMENT” and “LLM agent gateways / nginx + Ruby”. Generate it
-with `node scripts/render-brand.mjs --v3`; the original no-flag render and
-`ngx-mruby-share-v1.png` remain the stable 2.x card. The metadata selector
-uses the documentation version, and deployment checks inspect both PNGs and
-require the appropriate absolute OG/X URL on every page. The next README
-uses the development image. Both images are product cards; page titles,
-English/Japanese descriptions and canonicals remain page-specific.
+The [Open Graph protocol](https://ogp.me/) was checked on 2026-10-29 for
+the image URL, type, dimensions and alt properties. How a service renders
+the card, and when it refreshes its cache, is not verified.
 
 
 ### Complete API names in search, 2026-10-30
