@@ -1,7 +1,8 @@
 # Proposal: the ngx.mruby.org site and the documentation it is built from
 
-Status: decided on 2026-10-15 (section 7); the four choices of 4.12
-decided on 2026-10-19 on the specimens of step 2. Steps 1 and 2 of
+Status: decided on 2026-10-15 (section 7); the visual choices of step 2
+(2026-10-19) were replaced by the rebrand of 2026-12-08, whose rules are
+in `site/DESIGN.md` (section 4). Steps 1 and 2 of
 section 6 are implemented (#591, #607), and step 3 (#617): the owner
 approved the definition and the first diagram on 2026-10-29 with two small
 fixes (section 7). Step 4 is implemented (#618 to #623), except the
@@ -439,8 +440,9 @@ the rebrand replaced (palette A and the navy, copper and metallic look of
 before each h2, links in the accent color, gradients and shadows on the
 home pages) are gone. The git history of this file keeps their text.
 
-Comments in `site/` still cite the old numbers of this section. Read them
-as the sections of `site/DESIGN.md` below:
+Comments in `site/`, the other sections of this file and `AGENTS.md`
+still cite the old numbers of this section. Read them as the sections of
+`site/DESIGN.md` below:
 
 | Cited as | Now in `site/DESIGN.md` |
 |---|---|
@@ -452,6 +454,8 @@ as the sections of `site/DESIGN.md` below:
 | 4.8 (motion) | "Motion" |
 | 4.9 (narrow screens) | "Layout" (phones), "Typography" (Japanese text) |
 | 4.10 (header, footer, language link, badges) | "Components" |
+| 4.12 item 4 (how cyber: the means of 4.3) | "Overview" (tone) and "Elevation & Depth" |
+| 4.12, closing rule (specimens and screenshots are not committed or attached) | "Checks" (screenshots) |
 
 Open work on the design:
 
@@ -1222,7 +1226,8 @@ detection, or that pinned versions do not keep Starlight stable.
 - **Check scripts in Python**:
   [check_links.py](../../site/scripts/check_links.py) resolves the relative links and
   heading anchors of Markdown files, and [contrast.py](../../site/scripts/contrast.py)
-  checks palette A of 4.6 and the code colors in `tokens.css`. Both
+  checks the role pairs of "Colors" in `site/DESIGN.md` and the code colors
+  in `tokens.css`. Both
   run with Python 3 and no packages. The other checks of section 6 are
   Node.js scripts beside them ("The site" in AGENTS.md).
 

@@ -28,14 +28,15 @@ for (const route of routes) {
       <div class="request-payload">{routes.map(route => <div data-request={route.model} hidden={route.model !== 'a'}><Code code={`POST http://localhost:8080/v1/responses\nAuthorization: Bearer local-client\n\n{"model":"mock-model-${route.model}"}`} lang="http" title={ja ? 'HTTP リクエスト' : 'HTTP request'} meta="trace" /></div>)}</div>
     </li>
     <li class="flow-step route-source" data-step="rule">
-      <div class="flow-description"><h3 class="flow-title">{ja ? 'nginx内のRubyで選ぶ' : 'Choose in nginx with Ruby'}</h3><p>{ja ? '利用者キーを確認し、モデルから転送先とそのAPI用のキーを選びます。対応表は各アプリではなく、プロキシ側で一か所にまとめます。' : 'Check the client key, then look up the destination and its API key by model. Keep this mapping at the proxy, not in each app.'}</p></div>
+      <div class="flow-description"><h3 class="flow-title">{ja ? 'Rubyで転送先とそのキーを選ぶ' : 'Choose the upstream and its key in Ruby'}</h3><p>{ja ? '利用者キーを確認し、モデルから転送先とそのAPI用のキーを選びます。対応表は各アプリではなく、プロキシ側で一か所にまとめます。' : 'Check the client key, then look up the destination and its API key by model. Keep this mapping at the proxy, not in each app.'}</p></div>
       <div class="route-source-all"><Code code={mapping} lang="ruby" title="route.rb" meta="trace" /></div>
     </li>
     <li class="flow-step flow-providers" data-step="response">
-      <div class="flow-description"><h3 class="flow-title" data-upstream-title>{ja ? 'API A（local_api_a）の応答を返す' : "Relay the response from API A (local_api_a)"}</h3><p>{ja ? 'nginxがAPI用のキーで転送し、応答をアプリへ中継します。下のモックは転送先とキーの置換結果を返します。モデルの生成結果ではありません。' : 'nginx forwards with the API key and relays the response to your app. This mock reports the destination and credential replacement, not generated text.'}</p>
+      <div class="flow-description"><h3 class="flow-title" data-upstream-title>{ja ? 'API A（local_api_a）へ転送し、応答を返す' : 'Forward to API A (local_api_a) and relay its response'}</h3><p>{ja ? 'nginxがAPI用のキーで転送し、応答をアプリへ中継します。下のモックは転送先とキーの置換結果を返します。モデルの生成結果ではありません。' : 'nginx forwards with the API key and relays the response to your app. This mock reports the destination and credential replacement, not generated text.'}</p>
         {routes.map(route => <div class="provider-node" data-provider={route.model} hidden={route.model !== 'a'}>
+          <p class="provider-label">{ja ? '転送先と、nginxが上流へ送る認証ヘッダ' : 'The upstream, and the header that nginx sends to it'}</p>
           <code><span class="trace-result">{route.backend}</span></code>
-          <code class="provider-credential">Authorization: <span class="trace-result">{route.credential}</span></code>
+          <code class="provider-credential">Authorization: Bearer <span class="trace-result">{route.credential.replace(/^Bearer /, '')}</span></code>
         </div>)}
       </div>
       <div class="route-response" aria-live="polite" aria-atomic="true">{routes.map(route => <div class="route-result" data-response={route.model} hidden={route.model !== 'a'}><Code code={route.output} lang="json" meta="trace" title={ja ? '200 · アプリに届く応答' : '200 · Response received by your app'} /></div>)}</div>
@@ -53,7 +54,7 @@ for (const route of routes) {
       figure.dataset.route = model;
       for (const button of controls.querySelectorAll<HTMLButtonElement>('button[data-model]')) button.setAttribute('aria-pressed', String(button.dataset.model === model));
       const upstreamTitle = figure.querySelector('[data-upstream-title]');
-      if (upstreamTitle) upstreamTitle.textContent = ja ? `API ${model.toUpperCase()}（local_api_${model}）の応答を返す` : `Relay the response from API ${model.toUpperCase()} (local_api_${model})`;
+      if (upstreamTitle) upstreamTitle.textContent = ja ? `API ${model.toUpperCase()}（local_api_${model}）へ転送し、応答を返す` : `Forward to API ${model.toUpperCase()} (local_api_${model}) and relay its response`;
       for (const node of figure.querySelectorAll<HTMLElement>('[data-provider], [data-response], [data-request]')) {
         node.hidden = (node.dataset.provider ?? node.dataset.response ?? node.dataset.request) !== model;
       }

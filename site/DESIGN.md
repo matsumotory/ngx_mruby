@@ -24,7 +24,7 @@ colors:
     code-keyword: "#175987"
     code-string: "#26653b"
     code-number: "#7d4d0b"
-    code-name: "#8f2d49"
+    code-name: "#5e3b9a"
   dark:
     bg-primary: "#0f1318"
     bg-tertiary: "#181e26"
@@ -41,7 +41,7 @@ colors:
     code-keyword: "#8cc6f0"
     code-string: "#8ed4a2"
     code-number: "#e8ba78"
-    code-name: "#f0a3b4"
+    code-name: "#c6a8f0"
 typography:
   en:
     h1:
@@ -237,9 +237,8 @@ to bottom as one request, and the same value is visibly carried through it,
 from what the client sends, to the line of Ruby that reads it, to the status
 that comes back. Two marks carry it (see "Components", value marks): the
 *input mark* (a dashed box and weight 600) on the value the reader follows,
-and the *result mark* (ruby and weight 600) on what Ruby decides. What the
-reader writes (configuration, Ruby) sits on the code surface; what is sent and
-returned sits on the page. No site of the survey threads a value through
+and the *result mark* (ruby and weight 600) on the result that the value
+decides. Each mark has this one meaning on every page. No site of the survey threads a value through
 request, code and response; this is where the site differs, and it is the
 subject of the software. The direction comes from the synthesis of three
 independent proposals and four rounds of rendered prototypes; the owner
@@ -279,7 +278,10 @@ One palette for every page, in light and dark (`tokens.css`). The roles:
   quiet separator.
 - **Code colors (`code-keyword`, `code-string`, `code-number`, `code-name`)**:
   at most four besides text and muted (a rule kept from the first design of
-  the site), each 4.5:1 or more on surface, code mark and decision.
+  the site), each 4.5:1 or more on surface, code mark and decision. None of
+  them is red: each keeps an OKLCH hue at least 40 degrees from the ruby of
+  the result mark (names are violet), so that the result mark is told from
+  the syntax by its color as well as its weight.
 
 Contrast (WCAG 2.2; `scripts/contrast.py` computes every pair and truncates,
 never rounds, as the WCAG Understanding document for 1.4.3 asks):
@@ -393,11 +395,17 @@ and 2026-12-08):
    Ruby handler, the three responses as a table, then nginx.conf, the test
    that checks it and its last change (the section is directly below the hero
    since 2026-12-06).
-5. What the newest pre-release gives now (its new features in full, the
-   earlier ones short, one column), routing by model, the measured change
-   (with its month, method and source), trying it locally, connecting an
-   application, HTTP and TCP, a few planned uses with a link to all of them
-   (2026-12-07), and the documentation.
+5. Routing by model, then trying that example locally and connecting an
+   application to it: the reader who has just followed the routing example
+   runs it and puts it to use before the page turns to other features.
+6. What the newest pre-release gives now (its new features in full, the
+   earlier ones short, one column), and its measured change (with its month,
+   method and source).
+7. HTTP and TCP, a few planned uses with a link to all of them (2026-12-07),
+   and the documentation.
+
+This is the order of prototype v4, which the owner confirmed on 2026-12-08;
+`scripts/check-home.mjs` checks it.
 
 **Phones.** The measured pattern is 402 by 664 px in WebKit; PC is 1440 by 900
 px in Chromium (owner's decision of 2026-11-01). One column below 768 px; the
@@ -440,21 +448,36 @@ is 0 and the route confirmation does not run (WCAG 2.3.3).
 
 ## Components
 
-**Value marks.** The *input mark* is weight 600 in the text color with a 1 px
-dashed outline in `text-muted` (offset 1 px); it marks the value that the
-reader follows (the API key `demo-free`, the model `mock-model-a`) wherever it
-appears: in the request, in the Ruby, in a heading over the results. The
-*result mark* is weight 600 in `accent-text`, without a line: the status
-(429, `HTTP_TOO_MANY_REQUESTS`) and the selected upstream and key. Neither is a
-link, and neither looks like one: links have a solid underline and no outline.
-The first screen says what the two marks mean, under the request line where
-they first appear. `src/lib/code-presentation.mjs` applies them inside code
+**Value marks.** Two marks, each with one meaning on every page:
+
+- The *input mark* is weight 600 in the text color with a 1 px dashed
+  outline in `text-muted` at offset 0; outside code the box keeps 0.25em of
+  room from the text beside it. It marks the value that the reader follows
+  (the API key `demo-free`, the model `mock-model-a`) wherever it appears: in
+  the request, in the Ruby, in a heading over the results.
+- The *result mark* is weight 600 in `accent-text`, without a line. It marks
+  the result that the followed value decides: the over-limit status (429,
+  `HTTP_TOO_MANY_REQUESTS`), and the chosen upstream and its key
+  (`local_api_a`, `local-upstream-a`). The same token carries the same mark
+  in every step; `Bearer` is not part of it.
+- Nothing else in an example is bold: the accepted responses (200) and the
+  comparison of the count are plain.
+
+Neither mark is a link, and neither looks like one: links have a solid
+underline and no outline. The first screen says what the two marks mean,
+under the request line where they first appear. What the proxy sends
+upstream (the upstream key) is labelled as sent upstream and stands apart
+from the response that returns to the application. `src/lib/code-presentation.mjs` applies them inside code
 from the block's `trace` meta, without changing the code that the copy button
 copies.
 
-**Traced example.** Request, Ruby, response, read top to bottom; what the
-reader writes on the code surface, what is sent and returned on the page; the
-deciding line of Ruby on the `decision` tint; results as a small table
+**Traced example.** Request, Ruby, response, read top to bottom. Every code
+block, the request and the response included, is on the code surface with a
+title row that says what it is (HTTP request, the Ruby handler, nginx.conf, a
+response); in the short example of the first screen the request line and the
+responses stand on the page and only the Ruby is on the surface. The deciding
+line of Ruby is on the `decision` tint at weight 400, with only its value
+marks at 600; results as a small table
 (1st 200, 2nd 200, 3rd 429) as wide as its content; the count beside each
 status as the value that `incr` returns, said to be an explanation and not an
 assertion of the test. Every request, Ruby line and response comes from the
@@ -462,12 +485,26 @@ test files (`loadSample`, `shared-dict-example.mjs`): the build fails when the
 test changes shape, so the page cannot show what the test does not check.
 
 **Code blocks** (Expressive Code): flat `bg-tertiary`, radius 0, no border, no
-window frame, no prompt, no line numbers. A title row holds the file name
-(or "HTTP request") and the copy button; untitled blocks get the row too, so
-the button never covers code. Marked lines use the `decision` tint and weight
-600; the line-marker bar on the left edge is off (`lineMarkerAccentWidth: 0`).
-Examples show the real HTTP exchange of a test, never a fictional shell prompt
-or OS window chrome (owner's decision of 2026-10-29).
+window frame, no line numbers. A title row holds the file name (or "HTTP
+request") and the copy button; a block without a title shows the name of its
+language there (Ruby, nginx, Shell), so the row is never an empty band and
+the button never covers code. Lines that Expressive Code marks, and its
+inline marks, use `code-mark` at weight 600; the line-marker bar on the left
+edge is off (`lineMarkerAccentWidth: 0`). Examples show the real HTTP exchange
+of a test, never a fictional shell prompt or OS window chrome (owner's
+decision of 2026-10-29). The `console` blocks of the documentation are real
+shell sessions of an example: `$ ` before a command separates it from its
+output, and `examples/check_example.py` reads the commands by it; the copy
+button copies such a block as written, and the trial on the home page copies
+its commands without the prompt.
+
+Code wraps only between tokens (`src/lib/code-presentation.mjs`): after `,`
+`;` `(` `[` `{`, after a `/` of a path and the `:` of a header or key, before
+the `.` of a Ruby method call, and at spaces. It never breaks inside a name,
+a namespace (`::`), a file extension or a string literal (whose spaces are
+its only break points). A continued line starts three characters right of
+where its own text starts. A token wider than the whole line, and only such
+a token, breaks inside, first after a `_` or `-`.
 
 **Links** are the text color, underlined 1 px at 0.2em. A link says where it
 leads; on Japanese pages a link to an English document says 英語 and has
@@ -519,16 +556,22 @@ ruby, the light palette, Schibsted Grotesk and the Geist Mono wordmark.
 - Don't use monospace as decoration.
 - Don't use a second accent, or color alone for a state.
 - Don't animate on entrance or scroll, or lift on hover.
-- Don't make a reader scroll sideways to read code, a table or a status.
+- Don't make the page scroll sideways, or code, a status or a result table.
+  A documentation table keeps each identifier of a cell on one line, and
+  when its columns do not fit a phone it scrolls inside its own box (the
+  rule of the narrow screens since 2026-10-19); the result tables of the
+  home page become one row per item instead.
 
 ## Checks
 
 `npm run check:ci` in `site/` runs them all; the pull request quotes its run.
 
-- `scripts/check-design-md.mjs`: the colors, radii, spacing and type sizes
-  of this file's front matter are the values of `tokens.css`.
+- `scripts/check-design-md.mjs`: the colors, radii, spacing, type sizes,
+  line heights, weights and families, and the duration of this file's front
+  matter are the values of `tokens.css`.
 - `scripts/contrast.py`: every role pair of "Colors" in both themes, the
-  dark blocks equal, at most four code colors, no other block of colors.
+  dark blocks equal, at most four code colors and each 40 degrees of hue from
+  the result mark, no other block of colors.
 - `scripts/check-css.mjs`: no hex outside `tokens.css`, no `transition: all`,
   no `text-wrap: pretty` or `balance` in the built CSS.
 - `scripts/check-styles.mjs`: on computed styles in both patterns, light and
@@ -541,6 +584,11 @@ ruby, the light palette, Schibsted Grotesk and the Geist Mono wordmark.
 - `scripts/check-japanese-lines.mjs`, with Hiragino and with `--ja-face noto`.
 - `scripts/check-home-interaction.mjs`, `check-code-layout.mjs`,
   `check-focus.mjs`, `check-project-badges.mjs` and `screenshots.mjs`.
+
+Screenshots are evidence for a review, not assets: `screenshots.mjs` writes
+them to `site/build-screenshots/` (ignored by git) and `site.yml` uploads them
+as an artifact; no image of a page is committed or attached to a pull request
+(owner's decision of 2026-10-19, with the specimens of the first design).
 
 ## Sources
 

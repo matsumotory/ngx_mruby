@@ -30,7 +30,7 @@
   --color-code-keyword: #175987;
   --color-code-string: #26653b;
   --color-code-number: #7d4d0b;
-  --color-code-name: #8f2d49;
+  --color-code-name: #5e3b9a;
 }
 @media (prefers-color-scheme: dark) {
 :root:not([data-theme="light"]) {
@@ -50,7 +50,7 @@
   --color-code-keyword: #8cc6f0;
   --color-code-string: #8ed4a2;
   --color-code-number: #e8ba78;
-  --color-code-name: #f0a3b4;
+  --color-code-name: #c6a8f0;
 }
 }
 :root[data-theme="dark"][data-theme-script] {
@@ -70,7 +70,7 @@
   --color-code-keyword: #8cc6f0;
   --color-code-string: #8ed4a2;
   --color-code-number: #e8ba78;
-  --color-code-name: #f0a3b4;
+  --color-code-name: #c6a8f0;
 }
 /* Everything that does not depend on the theme */
 :root {

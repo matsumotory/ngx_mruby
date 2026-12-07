@@ -28,13 +28,13 @@ const parts = (text) => text.split('`').map((part, i) => (i % 2 ? { code: part }
 const notes = ja
   ? [
       '数えるには`incr`を使います。`get`で読んで`set`で書くと、2つのワーカーが同時に同じ値を読み、片方の数が失われます。',
-      'TTLは、`incr`がエントリを作るときに決まります。そのため`86400`は、毎日0時に戻る上限ではなく、キーの最初のリクエストから24時間のウィンドウです。',
+      'TTLは、`incr`がエントリを作るときに決まります。そのため`86400`秒は、毎日0時に戻る上限ではなく、キーの最初のリクエストから数える24時間のウィンドウです。',
       'リロードでは、ゾーンの名前とサイズが同じならエントリが残ります。サイズを変えたとき、nginxを止めたとき、バイナリを更新したときは、ゾーンが空になります。',
       '`stream {}`のスクリプトでは、shared dictは使えません。',
     ]
   : [
       'Count with `incr`. With `get` and then `set`, two workers can read the same value at the same time, and one of the counts is lost.',
-      'The TTL is set when `incr` creates the entry, so `86400` is a window of 24 hours from the first request of the key, not a limit that resets at midnight.',
+      'The TTL is set when `incr` creates the entry, so the `86400` seconds are a window of 24 hours from the first request of the key, not a limit that resets at midnight.',
       'A reload keeps the entries when the zone keeps its name and size. A new size, a stop of nginx and an upgrade of the binary start with an empty zone.',
       'Scripts in `stream {}` have no shared dict.',
     ];
@@ -43,8 +43,8 @@ const notes = ja
   <div class="home-copy">
     <h2 id="shared-dict-title">{ja ? 'すべてのワーカーで、1つのカウンタを共有する' : 'Share one counter across all workers'}</h2>
     <p>{ja
-      ? <>Rubyのグローバル変数はワーカーごとに別なので、そこに置いたカウンタは、そのワーカーが受けたリクエストしか数えません。3.0のshared dictは、nginxの共有メモリに置くキーバリューストアで、すべてのworkerが読み書きできます。<code>http</code>ブロックの<code>mruby_shared_dict</code>で宣言し、<code>Nginx::SharedDict</code>で読み書きします。3.0.0-alpha.4から使えます。</>
-      : <>A Ruby global variable belongs to one worker, so a counter in it counts only the requests of that worker. The shared dict of 3.0 lives in nginx's shared memory, and all workers read and change the same values. Declare it with <code>mruby_shared_dict</code> in the <code>http</code> block, and use it through <code>Nginx::SharedDict</code>. It is in the pre-releases since 3.0.0-alpha.4.</>}</p>
+      ? <>Rubyのグローバル変数はワーカーごとに別なので、そこに置いたカウンタは、そのワーカーが受けたリクエストしか数えません。3.0のshared dictは、nginxの共有メモリに置くキーバリューストアで、すべてのワーカーが読み書きできます。<code>http</code>ブロックの<code>mruby_shared_dict</code>で宣言し、<code>Nginx::SharedDict</code>で読み書きします。3.0.0-alpha.4から使えます。</>
+      : <>A Ruby global variable belongs to one worker, so a counter in it counts only the requests of that worker. The shared dict of 3.0 lives in nginx's shared memory, and all workers read and change the same values. Declare it with <code>mruby_shared_dict</code> in the <code>http</code> block, and use it through <code>Nginx::SharedDict</code>. It has been in the pre-releases since 3.0.0-alpha.4.</>}</p>
     <p>{ja
       ? <>下のaccessハンドラは、APIキーごとに、最初のリクエストから24時間の回数を数えます。<code>incr</code>は、キーのカウンタに1を足して、足した後の数を返します。ハンドラは、数が上限を超えたリクエストに429を返します。</>
       : <>The access handler below counts requests per API key over 24 hours from its first request. <code>incr</code> adds 1 to the counter of the key and returns the new count. The handler answers 429 to a request whose count is over the limit.</>}</p>
@@ -52,18 +52,18 @@ const notes = ja
   <div class="shared-dict-code">
     <div class="shared-dict-request">
       <h3>{ja ? '同じキーでリクエストを送る' : 'Send requests with the same key'}</h3>
-      <Code code={example.request} lang="http" title={ja ? 'HTTP リクエスト' : 'HTTP request'} meta="trace" />
+      <Code code={example.request} lang="http" title={ja ? 'HTTPリクエスト' : 'HTTP request'} meta="trace" />
     </div>
     <div class="shared-dict-judgment">
       <h3>{ja ? 'Rubyで回数と上限を比べる' : 'Compare the count with the limit in Ruby'}</h3>
       {blocks.filter(item => item.key === 'script').map(item => <Code code={item.text.replace(/\n$/, '')} lang={item.lang} title={item.title[ja ? 'ja' : 'en']} meta="trace" />)}
     </div>
     <p class="caption">{ja
-      ? <><code class="trace-result">{example.rejection}</code>で返すステータスは<code class="trace-result">{example.status}</code>です。</>
-      : <><code class="trace-result">{example.rejection}</code> returns status <code class="trace-result">{example.status}</code>.</>}</p>
+      ? <><code>Nginx.return</code>に<code class="trace-result">{example.rejection}</code>を渡すと、ステータス<code class="trace-result">{example.status}</code>が返ります。上限以内のときに返す<code>Nginx::DECLINED</code>は、拒否ではなく、nginxに次のphaseへ進ませる値です。</>
+      : <>Passing <code class="trace-result">{example.rejection}</code> to <code>Nginx.return</code> sends status <code class="trace-result">{example.status}</code>. Within the limit the handler returns <code>Nginx::DECLINED</code>, which does not refuse the request: nginx goes on to the next phase.</>}</p>
     <div class="shared-dict-result">
       <h3>{ja ? <>キー<code class="trace-input">{example.key}</code>への3回の応答</> : <>Three responses for <code class="trace-input">{example.key}</code></>}</h3>
-      <p class="caption result-note" id="shared-dict-result-note">{ja ? <>Rubyのcount（incrが返す値）は処理の説明です。テストが確かめるのはステータスと本文です。</> : <>Ruby count (the value returned by incr) explains the calculation. The test checks status and body.</>}</p>
+      <p class="caption result-note" id="shared-dict-result-note">{ja ? <>countの列は、Rubyのincrが返す値を、処理の説明のために載せています。テストが確かめるのは、ステータスと本文です。</> : <>The count column shows the value that incr returns in Ruby, to explain the calculation; the test checks the status and the body.</>}</p>
       <table role="table" aria-describedby="shared-dict-result-note">
         <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">{ja ? '送信' : 'Request'}</th><th scope="col" role="columnheader">{ja ? 'Rubyのcount' : 'Ruby count'}<small>{ja ? 'incrが返す値・上限2と比較' : 'returned by incr · limit 2'}</small></th><th scope="col" role="columnheader">{ja ? 'ステータス' : 'Status'}</th><th scope="col" role="columnheader">{ja ? 'レスポンス本文' : 'Response body'}</th></tr></thead>
         <tbody role="rowgroup">{example.rows.map((row, i) => <tr role="row">
@@ -86,6 +86,6 @@ const notes = ja
     <ul class="shared-dict-notes">
       {notes.map((note) => <li>{parts(note).map((p) => ('code' in p ? <code>{p.code}</code> : p.text))}</li>)}
     </ul>
-    <p><a href={guide}>{ja ? 'shared dictのガイド：使い方と制約を読む' : 'When to use limit_req instead, and what happens when the zone is full'}</a></p>
+    <p><a href={guide}>{ja ? 'limit_reqを使うべき場面と、ゾーンに空きが無くなったときの動き' : 'When to use limit_req instead, and what happens when the zone is full'}</a></p>
   </div>
 </section>

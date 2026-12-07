@@ -10,8 +10,12 @@
 //   --radius-frame, --radius-control and --radius-pill;
 // - spacing: space-1 to space-9, gutter, gutter-narrow (the --gutter of
 //   the media query at 640 px), measure, content-width-home, header-height;
-// - typography: the size and line height of h1, h2, h3, body, nav and
-//   caption in English (:root) and Japanese (:root[lang="ja"]), and of code;
+// - typography: the size, line height, weight and family of h1, h2, h3,
+//   body, nav and caption in English (:root) and Japanese
+//   (:root[lang="ja"]), and of code (the family is the first of the stack
+//   of --font-latin, --font-ja-faces or --font-mono-face, without
+//   " Variable"; h1 and h2 take --weight-heading, h3 --weight-h3, the rest
+//   400);
 // - motion: state-change is --duration-short.
 //
 //   node scripts/check-design-md.mjs [--design FILE] [--tokens FILE]
@@ -129,6 +133,23 @@ for (const [lang, decls] of [['en', root], ['ja', { ...root, ...ja }]]) {
     same(`typography.${lang}.${role}.lineHeight`, t.lineHeight, resolve(decls, decls[`--leading-${role}`]));
   }
 }
+// Weights and families: h1 and h2 take --weight-heading, h3 --weight-h3,
+// body, nav and caption 400; each family is the first family of its stack
+// (English --font-latin, Japanese --font-ja-faces, code --font-mono-face).
+const firstFamily = (value) => String(value ?? '').split(',')[0].trim().replace(/^"(.*)"$/, '$1').replace(/ Variable$/, '');
+const weightOf = { h1: root['--weight-heading'], h2: root['--weight-heading'], h3: root['--weight-h3'], body: '400', nav: '400', caption: '400' };
+for (const [lang, family] of [['en', firstFamily(root['--font-latin'])], ['ja', firstFamily(root['--font-ja-faces'])]]) {
+  for (const role of ['h1', 'h2', 'h3', 'body', 'nav', 'caption']) {
+    const t = design.typography?.[lang]?.[role];
+    if (!t) continue;
+    compared += 2;
+    same(`typography.${lang}.${role}.fontWeight`, t.fontWeight, weightOf[role]);
+    same(`typography.${lang}.${role}.fontFamily`, t.fontFamily, family);
+  }
+}
+compared += 2;
+same('typography.code.fontFamily', design.typography?.code?.fontFamily, firstFamily(root['--font-mono-face']));
+same('typography.code.fontWeight', design.typography?.code?.fontWeight, '400');
 compared += 2;
 same('typography.code.fontSize', design.typography?.code?.fontSize, resolve(root, root['--text-code']));
 same('typography.code.lineHeight', design.typography?.code?.lineHeight, resolve(root, root['--leading-code']));
@@ -142,4 +163,4 @@ if (problems.length) {
   console.log(`check-design-md: ${problems.length} difference(s) between ${path.relative(SITE, designFile)} and ${path.relative(SITE, tokensFile)}`);
   process.exit(1);
 }
-console.log(`check-design-md: ok; ${compared} values of the front matter of ${path.relative(SITE, designFile)} (colors of both themes, radii, spacing, type, motion) are those of ${path.relative(SITE, tokensFile)}, and every color of tokens.css is in it`);
+console.log(`check-design-md: ok; ${compared} values of the front matter of ${path.relative(SITE, designFile)} (colors of both themes, radii, spacing, type sizes, line heights, weights and families, motion) are those of ${path.relative(SITE, tokensFile)}, and every color of tokens.css is in it`);

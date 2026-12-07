@@ -46,9 +46,7 @@
 //   gives it;
 // - the built guides/edge-control and ja/guides/edge-control link every row
 //   of the ledger: the English text is the name of the row; the Japanese
-//   text is that of the link of the Japanese home page to the same row, and
-//   for a row that the home page does not show, 「…」の行を英語で読む：
-//   followed by the name of the row.
+//   text is 「…」の行を英語で読む： followed by the name of the row.
 //
 //   node scripts/check-home.mjs [--dist DIR] [--repo DIR]
 import fs from 'node:fs';
@@ -145,6 +143,13 @@ function main() {
     }
     // The shared dictionary: its place, its code and the line under it.
     const sections = elements(tree).filter((e) => e.tagName === 'section');
+    // The sections of the home page in reading order (site/DESIGN.md,
+    // "Layout", home page): one example after the hero, then the routing
+    // example with its local trial and the integration, then what the
+    // pre-release gives and its measured change, then the rest.
+    const ORDER = ['v3-shared-dict', 'v3-routing', 'v3-try', 'v3-integration', 'v3-now', 'now-measured', 'v3-protocols', 'v3-directions', 'v3-docs'];
+    const order = sections.map((e) => ORDER.find((c) => hasClass(e, c))).filter(Boolean);
+    if (order.join(' ') !== ORDER.join(' ')) problems.push(`${where}: the sections are ${order.join(', ')}, not ${ORDER.join(', ')} (DESIGN.md, home page)`);
     const dictAt = sections.findIndex((e) => hasClass(e, 'v3-shared-dict'));
     const nowAt = sections.findIndex((e) => hasClass(e, 'v3-now'));
     if (dictAt < 0) problems.push(`${where}: no section .v3-shared-dict`);
@@ -271,18 +276,16 @@ function main() {
     for (const a of elements(content ?? {}).filter((e) => e.tagName === 'a' && /\/docs\/proposals\/edge-control\.md#row-/.test(String(e.properties?.href ?? '')))) {
       const fragment = String(a.properties.href).split('#')[1];
       const text = textContent(a).trim().replace(/\s+/g, ' ');
-      // The home pages show a few of the rows (the decision of 2026-12-07
-      // in docs/HANDOFF.md): a row that the Japanese home page links has the
-      // same text there; any other row reads 「…」の行を英語で読む：<the name
-      // of the row in the ledger>, as the home page writes its links.
+      // The English guide names the row as the ledger does; the Japanese
+      // guide reads 「…」の行を英語で読む：<the name of the row in the
+      // ledger>. The home pages show a few rows with a short link that holds
+      // the name of the row (checked above).
       const row = ledgerRows.get(fragment);
-      const home = ja ? homeRows.get(`ja#${fragment}`) : undefined;
       guideLinks++;
       seen.add(fragment);
       if (!row) problems.push(`/${route}/: a link leads to #${fragment}, which is not a row of the ledger`);
       else if (!ja && text !== row) problems.push(`/${route}/: the link to #${fragment} says "${text}", not "${row}", the name of the row in the ledger`);
-      else if (home && text !== home) problems.push(`/${route}/: the link to #${fragment} says "${text}", not "${home}", the text of the Japanese home page`);
-      else if (ja && !home && !(/^「[^」]+」の行を英語で読む：/.test(text) && text.endsWith(`：${row}`))) problems.push(`/${route}/: the link to #${fragment} says "${text}", not 「…」の行を英語で読む：${row}`);
+      else if (ja && !(/^「[^」]+」の行を英語で読む：/.test(text) && text.endsWith(`：${row}`))) problems.push(`/${route}/: the link to #${fragment} says "${text}", not 「…」の行を英語で読む：${row}`);
     }
     for (const id of ledgerRows.keys()) if (!seen.has(id)) problems.push(`/${route}/: no link to the row #${id} of the ledger`);
   }

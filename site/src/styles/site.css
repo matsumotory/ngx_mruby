@@ -1130,7 +1130,9 @@ html { scrollbar-color: var(--color-border-strong) var(--color-bg-primary); }
    monospace code, and no text decoration reaches the marks of a wrapped
    line. */
 .site-markdown-content .trace-input,
-.expressive-code .trace-input { color: var(--color-text-primary); font-weight: 600; text-decoration: none; outline: 1px dashed var(--color-text-muted); outline-offset: 1px; background: transparent; }
+.expressive-code .trace-input { color: var(--color-text-primary); font-weight: 600; text-decoration: none; outline: 1px dashed var(--color-text-muted); outline-offset: 0; background: transparent; }
+/* Outside code the box keeps a little room from the text beside it. */
+.site-markdown-content .trace-input:not(.expressive-code *) { margin-inline: 0.25em; }
 .site-markdown-content .trace-result,
 .expressive-code .trace-result { color: var(--color-accent-text); font-weight: 600; background: transparent; text-decoration: none; }
 .expressive-code :is(.trace-input, .trace-result) span { color: inherit !important; }

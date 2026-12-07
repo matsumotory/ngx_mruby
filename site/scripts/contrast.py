@@ -25,7 +25,9 @@ It also checks that
 - the light and dark blocks hold exactly the roles of ROLES and the code
   colors, so that a new color gets its pairs here before a page can use it,
   and the two dark blocks hold the same values;
-- there are at most four code colors besides text and text-muted;
+- there are at most four code colors besides text and text-muted, and each
+  has an OKLCH hue at least MIN_HUE_APART degrees from accent-text, the
+  color of the result mark;
 - tokens.css has no other block of colors (DESIGN.md has one palette; the
   home pages once had their own, with gradient stops).
 
@@ -94,6 +96,8 @@ PAIRS = [
     ('border', 'bg', 0.0, 'decorative separator, no threshold'),
     ('border', 'surface', 0.0, 'decorative separator, no threshold'),
 ]
+
+MIN_HUE_APART = 40
 
 DECL = re.compile(r'(--color-[a-z-]+)\s*:\s*([^;]+);')
 
@@ -166,6 +170,18 @@ def ratio(a, b):
     return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
 
 
+def hue(h):
+    """The OKLCH hue of a hex color, in degrees."""
+    r, g, b = hex_to_linear(h)
+    l_ = 0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b
+    m_ = 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b
+    s_ = 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b
+    l_, m_, s_ = [math.copysign(abs(x) ** (1 / 3), x) for x in (l_, m_, s_)]
+    a = 1.9779984951 * l_ - 2.4285922050 * m_ + 0.4505937099 * s_
+    bb = 0.0259040371 * l_ + 0.7827717662 * m_ - 0.8086757660 * s_
+    return math.degrees(math.atan2(bb, a)) % 360
+
+
 def trunc(x):
     """Truncate to two decimals for printing: 4.4968 -> 4.49, never 4.50."""
     return '%.2f' % (math.floor(x * 100 + 1e-9) / 100)
@@ -214,6 +230,18 @@ def main():
         print('== %s' % theme)
         for fg, bg, threshold, why in PAIRS:
             check(why, hexmap[fg], hexmap[bg], threshold, '%s %s on %s' % (theme, fg, bg), failures)
+        # The result mark (accent-text, weight 600) stands in code beside
+        # the syntax colors: each syntax color keeps a hue at least
+        # MIN_HUE_APART degrees (OKLCH) from it, so that the mark is not
+        # told by its weight alone (DESIGN.md, "Colors").
+        for prop in codes:
+            d = abs(hue(block[prop]) - hue(hexmap['accent-text'])) % 360
+            d = min(d, 360 - d)
+            ok = d >= MIN_HUE_APART
+            print('  %-4s %-44s %.0f degrees of hue from accent-text (needs %d)'
+                  % ('ok' if ok else 'FAIL', '%s %s' % (theme, prop[len(CODE_PREFIX):]), d, MIN_HUE_APART))
+            if not ok:
+                failures.append('%s %s: %.1f degrees of hue from accent-text, needs %d' % (theme, prop, d, MIN_HUE_APART))
         for prop in codes:
             for bg in ('surface', 'code-mark', 'decision'):
                 check('syntax color', block[prop], hexmap[bg], 4.5,

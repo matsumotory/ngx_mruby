@@ -60,12 +60,13 @@
   stroke-dasharray: 2 3;
 }
 /* The label of a diagram or a sample of a feature of v3 before v3.0.0
-   (3.4, 3.5): a text label in a 1 px frame */
+   (3.4, 3.5): a text label in a 1 px frame with square corners, as every
+   status badge (DESIGN.md, "Shapes") */
 .development-label {
   display: inline-block;
   margin: 0 0 var(--space-3);
   border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-control);
+  border-radius: 0;
   padding: var(--space-1) var(--space-2);
   font-size: var(--text-caption);
   line-height: 1.5;

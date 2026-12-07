@@ -13,6 +13,26 @@ function slice(node, start, end) {
   }
   return { ...node, children };
 }
+// The title of a block without one: the name of its language.
+const LANGUAGE_NAMES = {
+  ruby: 'Ruby', rb: 'Ruby', nginx: 'nginx', console: 'Shell', sh: 'Shell', bash: 'Shell', shell: 'Shell',
+  http: 'HTTP', json: 'JSON', toml: 'TOML', markdown: 'Markdown', md: 'Markdown', dockerfile: 'Dockerfile',
+  yaml: 'YAML', yml: 'YAML', text: 'Text', txt: 'Text', c: 'C', js: 'JavaScript', javascript: 'JavaScript',
+};
+// Puts a <wbr> after each _ or - of the text nodes of a unit (not at its end).
+function addSoftBreaks(nodes) {
+  for (let n = 0; n < nodes.length; n++) {
+    const node = nodes[n];
+    if (node.type === 'text') {
+      const parts = node.value.split(/(?<=[_-])(?=.)/);
+      if (parts.length > 1) {
+        const out = parts.flatMap((value, i) => i ? [{ type: 'element', tagName: 'wbr', properties: {}, children: [] }, { type: 'text', value }] : [{ type: 'text', value }]);
+        nodes.splice(n, 1, ...out);
+        n += out.length - 1;
+      }
+    } else if (node.children) addSoftBreaks(node.children);
+  }
+}
 export const codePresentation = {
   name: 'Readable code units',
   hooks: {
@@ -35,6 +55,11 @@ export const codePresentation = {
         header = { type: 'element', tagName: 'div', properties: { className: ['header'] }, children: [] };
         frame.children.unshift(header);
       }
+      // A block without a title gets the name of its language in the title
+      // row, so that the row that holds the copy button is not an empty
+      // band (DESIGN.md, "Components", code blocks).
+      const name = LANGUAGE_NAMES[codeBlock.language];
+      if (name && !find(header, 'title')) header.children.unshift({ type: 'element', tagName: 'span', properties: { className: ['title', 'language-title'] }, children: [{ type: 'text', value: name }] });
       header.properties.className.push('code-toolbar');
       header.children.push(copy);
     },
@@ -53,19 +78,41 @@ export const codePresentation = {
       // Work from an immutable tree. One atomic inline box per lexical unit
       // replaces the nested nowrap/wbr edges used by the v2 phone rendering.
       const original = { ...code, children: [...code.children] };
+      // Which characters of the line are inside a string literal ("...",
+      // '...'), with backslash escapes; the quotes count as inside.
+      const ruby = /^(ruby|rb|crystal|js|javascript|ts|typescript)$/.test(codeBlock.language);
+      const inString = [];
+      for (let i = 0, quote = ''; i < source.length; i++) {
+        const c = source[i];
+        if (quote) {
+          inString[i] = true;
+          if (c === '\\') { inString[++i] = true; continue; }
+          if (c === quote) quote = '';
+        } else if ((c === '"' || c === "'") && !/\w/.test(source[i - 1] ?? '')) {
+          quote = c;
+          inString[i] = true;
+        }
+      }
       const pieces = [];
       for (const match of source.matchAll(/\s+|\S+/g)) {
         const word = match[0];
         let start = 0;
         for (let i = 0; i < word.length; i++) {
-          // Keep identifiers, member access, namespaces and closing brackets
-          // together. Paths can break after /, never at their extension.
+          // Code breaks only between tokens (DESIGN.md, "Components", code
+          // blocks): after , ; ( [ {, after / in a path, after the : of a
+          // header or key, and in Ruby before the . of a method call. Never
+          // inside a string literal (only its spaces break), a name, a
+          // namespace (::) or a file extension.
+          const at = match.index + i;
+          const outside = !inString[at] && !inString[at + 1];
+          const methodCall = ruby && word[i + 1] === '.' && /[A-Za-z_]/.test(word[i + 2] ?? '') && /[\w)\]"'?!]/.test(word[i]) && !/\d/.test(word[i]);
           const excerptBreak = heroTrace && word.slice(i + 1).startsWith('.incr');
-          const boundary = excerptBreak
-            || /[,;]/.test(word[i])
+          const boundary = excerptBreak || (outside && (
+            /[,;([{]/.test(word[i])
+            || methodCall
             || (word[i] === '/' && word[i + 1] !== '/' && word[i - 1] !== ':')
-            || (word[i] === ':' && !/[:/]/.test(word[i + 1] ?? '') && word[i - 1] !== ':');
-          if (boundary && i + 1 < word.length && (excerptBreak || !/[.\]})]/.test(word[i + 1]))) {
+            || (word[i] === ':' && !/[:/]/.test(word[i + 1] ?? '') && word[i - 1] !== ':')));
+          if (boundary && i + 1 < word.length && (excerptBreak || methodCall || !/[.\]})]/.test(word[i + 1]))) {
             pieces.push({ start: match.index + start, end: match.index + i + 1 });
             start = i + 1;
           }
@@ -96,6 +143,10 @@ export const codePresentation = {
           offset = at + mark[0].length;
         }
         children.push(...slice(original, offset, end).children);
+        // A unit wider than its line must break inside: give it the places
+        // after _ and - first, so that a long name breaks between its parts
+        // rather than at any character.
+        if (word.length > 16) addSoftBreaks(children);
         return [{ type: 'element', tagName: 'span', properties: { className: ['code-unit', ...(trace && word === 'count > limit' ? ['trace-comparison'] : [])] }, children }];
       });
       // The indentation keeps its spaces together (white-space: pre while
