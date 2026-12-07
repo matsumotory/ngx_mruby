@@ -25,9 +25,14 @@ const LANGUAGE_NAMES = {
 // a name after _ or -: each namespace and each name with those characters is
 // an inline-block of its own (class code-name, site.css), which the browser
 // breaks inside only when it is itself wider than the line. A mark (marks:
-// [{ s, e, cls }], offsets in source) is never split.
+// [{ s, e, cls }], offsets in source) has no token boundary inside it. A
+// result mark breaks after its :: and _ in the same order as an unmarked
+// name, so that a constant wider than a phone's line breaks between its
+// parts and not at an arbitrary character; each part keeps the mark. An
+// input mark is never split, since its dashed box would be cut in two.
 function nestedUnit(original, source, start, end, marks) {
   const inMark = (p) => marks.some((m) => p > m.s && p < m.e);
+  const inInputMark = (p) => marks.some((m) => m.cls === 'trace-input' && p > m.s && p < m.e);
   const wbr = () => ({ type: 'element', tagName: 'wbr', properties: {}, children: [] });
   const leaf = (a, b) => {
     const out = [];
@@ -46,7 +51,7 @@ function nestedUnit(original, source, start, end, marks) {
     const ps = [a];
     for (const m of source.slice(a, b).matchAll(re)) {
       const p = a + m.index + m[0].length;
-      if (p > a && p < b && !inMark(p)) ps.push(p);
+      if (p > a && p < b && !inInputMark(p)) ps.push(p);
     }
     ps.push(b);
     return [...new Set(ps)].sort((x, y) => x - y);
