@@ -312,7 +312,7 @@ $ bash test/gem_heads.sh build_config.rb "" .claude/tmp/gem-heads.tsv
 
 ## テストを実行する
 ##### ``./build/nginx``にnginxをビルドし、``./build/nginx``でテストする
-```
+```sh
 sh test.sh
 ```
 
@@ -498,7 +498,7 @@ valgrindを使っても、セルの時間はあまり増えません。入力`va
 
 valgrindの下のセルは、次のオプションでnginxを動かします。
 
-```text
+```sh
 valgrind --error-exitcode=99 --leak-check=full --show-leak-kinds=definite,indirect,possible --errors-for-leak-kinds=definite,indirect --suppressions=test/valgrind.supp --log-file=$RUNNER_TEMP/valgrind/valgrind.%p.log
 ```
 

@@ -23,7 +23,7 @@ Cのモジュールの`src/`、`mrbgems/`のgem、ビルドを変える前に、
 
 ### 開発環境を用意する
 
-```
+```sh
 cd ngx_mruby
 vagrant up       # run provisioner automatically
 vagrant ssh
@@ -31,7 +31,7 @@ vagrant ssh
 
 ### ubuntu 18.04でテストする
 
-```
+```sh
 cd ngx_mruby/
 sh test.sh
 ```
@@ -40,7 +40,7 @@ sh test.sh
 
 スクリプトの`apply-clang-format`を実行してください。
 
-```
+```sh
 cd ngx_mruby
 sh apply-clang-format
 ```
@@ -131,20 +131,20 @@ TODO：古いバージョンのnginxへの対応を終える方針は、まだ�
 
 このリポジトリのツリーにある[mruby](../../mruby)を最新のバージョンに更新するには、スクリプトの[update-mruby-subtree](../../update-mruby-subtree)を使えます。このスクリプトは、mrubyのupstreamのリポジトリをdep-mrubyとして加え、すべての変更を、現在のブランチへpullします。
 
-```
+```sh
 git checkout -b BRANCH
 sh update-mruby-subtree
 ```
 
 特定のコミットに更新するときは、refを指定できます。
 
-```
+```sh
 sh update-mruby-subtree REF
 ```
 
 このスクリプトは`git subtree pull --prefix=mruby --squash dep-mruby REF`を実行します。そのため、マージは、`mruby/`の履歴にある最後のsubtreeのsquashから始まります。そのsquashが古いときや、subtreeのpullでないコミットが`mruby/`を変えていたときは、pullは`mruby/`の下のコンフリクトで止まります。コンフリクトを手で解決しないでください。`mruby/`の下のファイルは、決して手で編集しません。代わりに、止まったマージの中で、次のコマンドでsubtreeをrefのツリーと同じ内容に置き換え、マージをコミットします。
 
-```
+```sh
 git rm -r -q --cached mruby
 rm -rf mruby
 git read-tree --prefix=mruby/ -u REF^{tree}
@@ -152,14 +152,14 @@ git read-tree --prefix=mruby/ -u REF^{tree}
 
 タグをローカルのタグとしてfetchしていないときは、ここでは`REF`にコミットのidを使ってください。`update-mruby-subtree`は、refを`FETCH_HEAD`にだけfetchします。`git read-tree`は、ツリーのすべてのファイルを書きます。このリポジトリの`.gitignore`が`git add`から外すファイルも書きます。たとえば、`mruby/Makefile`と、`mruby/lib/mruby/build/`の下のファイルです。コミットする前に、インデックスの`mruby/`の下にrefのツリーがあることを確かめてください。次の2つのコマンドは、同じidを出力しなければなりません。
 
-```
+```sh
 git write-tree --prefix=mruby/
 git rev-parse REF^{tree}
 ```
 
 それから、マージをコミットし、2つのidをコミットメッセージに書いてください。
 
-```
+```sh
 git commit
 ```
 
@@ -171,7 +171,7 @@ git commit
 
 mruby 4.1以降のコンパイラは[Prism](https://github.com/ruby/prism)を使い、mrubyのツリーには`mrbgems/mruby-compiler/lib/prism`がgit submoduleとして含まれます。subtreeのマージで入るのはそのgitlinkだけなので、マージ直後の`mruby/`にはPrismのソースがなく、ビルドは`git submodule update --init lib/prism`で止まります。マージコミットの直後に[vendor-mruby-prism](../../vendor-mruby-prism)を実行し、その結果だけをコミットしてください。
 
-```
+```sh
 sh vendor-mruby-prism
 git commit
 ```
@@ -188,14 +188,14 @@ git commit
 
 このリポジトリのツリーにある[ngx_devel_kit](../../dependence/ngx_devel_kit)を最新のバージョンに更新するには、スクリプトの[update-devkit-subtree](../../update-devkit-subtree)を使えます。このスクリプトは、ngx_devel_kitのupstreamのリポジトリをdep-ngx_devel_kitとして加え、すべての変更を今のブランチへpullします。
 
-```
+```sh
 git checkout -b BRANCH
 sh update-devkit-subtree
 ```
 
 特定のコミットに更新するときは、refを指定できます。
 
-```
+```sh
 sh update-devkit-subtree REF
 ```
 

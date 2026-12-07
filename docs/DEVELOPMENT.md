@@ -89,7 +89,7 @@ You may want to develop in same development environment.
 
 ### Setup development environment
 
-```
+```sh
 cd ngx_mruby
 vagrant up       # run provisioner automatically
 vagrant ssh
@@ -97,7 +97,7 @@ vagrant ssh
 
 ### Test in development environment using ubuntu 18.04
 
-```
+```sh
 cd ngx_mruby/
 sh test.sh
 ```
@@ -106,7 +106,7 @@ sh test.sh
 
 Run apply-clang-format script.
 
-```
+```sh
 cd ngx_mruby
 sh apply-clang-format
 ```
@@ -402,14 +402,14 @@ TODO: retirement policy
 
 If you want to update [in-tree mruby](../mruby) to latest version, you can use [update-mruby-subtree](../update-mruby-subtree) script. It adds the mruby upstream repo as dep-mruby and pull all changes to the current branch.
 
-```
+```sh
 git checkout -b BRANCH
 sh update-mruby-subtree
 ```
 
 If you want to update to a specific commit, you can specify a ref.
 
-```
+```sh
 sh update-mruby-subtree REF
 ```
 
@@ -421,7 +421,7 @@ resolve them by hand (files under `mruby/` are never edited by hand).
 Instead, inside the merge that stopped, replace the subtree with the exact
 tree of the ref, and commit the merge:
 
-```
+```sh
 git rm -r -q --cached mruby
 rm -rf mruby
 git read-tree --prefix=mruby/ -u REF^{tree}
@@ -435,14 +435,14 @@ files under `mruby/lib/mruby/build/`). Before you commit, check that the
 index holds the tree of the ref under `mruby/`; the two commands must print
 the same id:
 
-```
+```sh
 git write-tree --prefix=mruby/
 git rev-parse REF^{tree}
 ```
 
 Then commit the merge, and put the two ids in the commit message:
 
-```
+```sh
 git commit
 ```
 
@@ -464,7 +464,7 @@ no Prism sources, and the mruby build stops at
 `git submodule update --init lib/prism`. Right after the merge commit, run
 [vendor-mruby-prism](../vendor-mruby-prism) and commit its result alone:
 
-```
+```sh
 sh vendor-mruby-prism
 git commit
 ```
@@ -509,14 +509,14 @@ in the lock, so delete that entry (see "Gem commits" in
 
 If you want to update [in-tree ngx_devel_kit](../dependence/ngx_devel_kit) to latest version, you can use [update-devkit-subtree](../update-devkit-subtree) script. It adds the ngx_devel_kit upstream repo as dep-ngx_devel_kit and pull all changes to the current branch.
 
-```
+```sh
 git checkout -b BRANCH
 sh update-devkit-subtree
 ```
 
 If you want to update to a specific commit, you can specify a ref.
 
-```
+```sh
 sh update-devkit-subtree REF
 ```
 
