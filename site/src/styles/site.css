@@ -993,17 +993,39 @@ dialog {
 .expressive-code .ec-line .code {
   padding-inline-start: var(--space-4);
 }
-/* A wrapped line continues at the indent that Expressive Code writes in
-   --ecIndent: the line's own indentation plus the hanging indent of
-   ec.config.mjs, in characters. The indent takes at most half of the code
-   area, so that a deep indent at 200% text still leaves room for the code
-   (WCAG 1.4.10, Understanding). */
+/* A wrapped line continues at its own indentation plus the hanging indent
+   of ec.config.mjs, in characters; ec.config.mjs gives the line the class
+   ec-indent-K, K that indent capped at 15. The indent stops at 15
+   characters, odd so that a capped continued line does not stand where the
+   lines indented by 2 or 4 start their text, and at 3 characters while the
+   code area holds fewer than 36 (200% text or 320 px on a phone), so that a
+   deep line keeps room for its code (WCAG 1.4.10, Understanding). Classes
+   and lengths in characters, not an inherited custom property or container
+   units on every line: those made switching the theme and changing the
+   width of a page with many lines slower in Chromium. */
 .expressive-code pre.wrap {
   container-type: inline-size;
 }
-.expressive-code pre.wrap .ec-line .code {
-  padding-inline-start: calc(min(var(--ecIndent, 0ch), 50cqi) + var(--space-4));
-  text-indent: calc(min(var(--ecIndent, 0ch), 50cqi) * -1);
+.expressive-code pre.wrap .ec-line.ec-indent-1 > .code { padding-inline-start: calc(1ch + var(--space-4)); text-indent: -1ch; }
+.expressive-code pre.wrap .ec-line.ec-indent-2 > .code { padding-inline-start: calc(2ch + var(--space-4)); text-indent: -2ch; }
+.expressive-code pre.wrap .ec-line.ec-indent-3 > .code { padding-inline-start: calc(3ch + var(--space-4)); text-indent: -3ch; }
+.expressive-code pre.wrap .ec-line.ec-indent-4 > .code { padding-inline-start: calc(4ch + var(--space-4)); text-indent: -4ch; }
+.expressive-code pre.wrap .ec-line.ec-indent-5 > .code { padding-inline-start: calc(5ch + var(--space-4)); text-indent: -5ch; }
+.expressive-code pre.wrap .ec-line.ec-indent-6 > .code { padding-inline-start: calc(6ch + var(--space-4)); text-indent: -6ch; }
+.expressive-code pre.wrap .ec-line.ec-indent-7 > .code { padding-inline-start: calc(7ch + var(--space-4)); text-indent: -7ch; }
+.expressive-code pre.wrap .ec-line.ec-indent-8 > .code { padding-inline-start: calc(8ch + var(--space-4)); text-indent: -8ch; }
+.expressive-code pre.wrap .ec-line.ec-indent-9 > .code { padding-inline-start: calc(9ch + var(--space-4)); text-indent: -9ch; }
+.expressive-code pre.wrap .ec-line.ec-indent-10 > .code { padding-inline-start: calc(10ch + var(--space-4)); text-indent: -10ch; }
+.expressive-code pre.wrap .ec-line.ec-indent-11 > .code { padding-inline-start: calc(11ch + var(--space-4)); text-indent: -11ch; }
+.expressive-code pre.wrap .ec-line.ec-indent-12 > .code { padding-inline-start: calc(12ch + var(--space-4)); text-indent: -12ch; }
+.expressive-code pre.wrap .ec-line.ec-indent-13 > .code { padding-inline-start: calc(13ch + var(--space-4)); text-indent: -13ch; }
+.expressive-code pre.wrap .ec-line.ec-indent-14 > .code { padding-inline-start: calc(14ch + var(--space-4)); text-indent: -14ch; }
+.expressive-code pre.wrap .ec-line.ec-indent-15 > .code { padding-inline-start: calc(15ch + var(--space-4)); text-indent: -15ch; }
+@container (max-width: 36ch) {
+  .expressive-code pre.wrap .ec-line:is(.ec-indent-3, .ec-indent-4, .ec-indent-5, .ec-indent-6, .ec-indent-7, .ec-indent-8, .ec-indent-9, .ec-indent-10, .ec-indent-11, .ec-indent-12, .ec-indent-13, .ec-indent-14, .ec-indent-15) > .code {
+    padding-inline-start: calc(3ch + var(--space-4));
+    text-indent: -3ch;
+  }
 }
 /* Code blocks wrap by the same rules on English and Japanese pages: WebKit
    applies one set of break rules for line-break auto and another for an
@@ -1021,15 +1043,22 @@ dialog {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-/* break-spaces: a run of spaces at the end of a visual line, such as the
-   spaces before an aligned comment, wraps instead of hanging past the
-   right edge, where WebKit counts it as overflow (at 200% on a phone,
-   /reference/ruby/ and /releases/migration/ scrolled sideways). */
-.expressive-code pre.wrap .ec-line .code,
+/* A run of spaces in the middle of a line, such as the spaces before an
+   aligned comment, hangs at the end of a visual line (pre-wrap) instead of
+   making a visual line of spaces alone (break-spaces). WebKit counts the
+   hanging spaces as overflow (at 200% on a phone, /reference/ruby/ and
+   /releases/migration/ scrolled sideways), so the line clips them. The
+   indentation at the start of a line wraps (break-spaces), so that a deep
+   indent never crosses the edge. */
+.expressive-code pre.wrap .ec-line .code {
+  white-space: pre-wrap;
+  overflow-x: clip;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
 .expressive-code pre.wrap .ec-line .code span.indent {
   white-space: break-spaces;
   overflow-wrap: anywhere;
-  min-width: 0;
 }
 .expressive-code pre.wrap > code {
   min-width: 0;
