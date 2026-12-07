@@ -16,10 +16,13 @@
 //   (td.num) are monospace, and no column header (th) is;
 // - at 402 px, the text of two cells of numbers side by side in a table
 //   row at least --space-4 (16 px) apart;
-// - no box-shadow, text-shadow, backdrop-filter or gradient (4.3 item 5),
+// - no box-shadow, text-shadow, backdrop-filter or gradient, on any page,
+//   and no border on the left or right of a box without one on the other
+//   side (site/DESIGN.md, "Elevation & Depth" and "Do's and Don'ts"),
 //   also with the search dialog open (while its results load and after
 //   they have loaded), and at 402 px with the menu open;
-// - margins, paddings, gaps and radii from the sets of 4.5 (computed values
+// - margins, paddings, gaps from the set of 4.5 and radii from the set of
+//   site/DESIGN.md, "Shapes", {0, 4, 8, 999} (computed values
 //   through the CSS Typed OM, so that auto and percentages stay keywords);
 // - durations of 4.8: 200 ms or less, 0 under prefers-reduced-motion, no
 //   animation running after the load;
@@ -30,7 +33,7 @@
 // - no horizontal scroll of the page (4.9), and at 402 px every text block
 //   and the ring before h2 at least 20 px from both edges (4.5);
 // - the home page heading takes one line at 1440 px and at most two at
-//   402 px (4.4);
+//   402 px in Japanese, two and three in English (site/DESIGN.md);
 // - at 402 px the right edge of Japanese text blocks (4.9), and on English
 //   blocks no computed text-wrap pretty or balance (4.9);
 // - in both patterns, no heading (h1 to h4) whose last line holds only one
@@ -59,7 +62,7 @@ import path from 'node:path';
 import { chromium, webkit } from 'playwright';
 import { serve } from './lib/serve.mjs';
 import { PC, PHONE, patternsFor } from './lib/patterns.mjs';
-import { themeColors, homeColors } from './lib/tokens.mjs';
+import { themeColors } from './lib/tokens.mjs';
 import { allowedSpanColors } from './lib/code-themes.mjs';
 
 const SITE = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -90,7 +93,9 @@ const ROOT = { maxWidth: 640, columnEm: 21.875, min: 16, max: 17 };
 // 4.5: --space-1 to --space-9, and 20 px, the narrow gutter of 4.5.
 const SPACES = [0, 4, 8, 12, 16, 24, 32, 48, 64, 80];
 const GUTTER_NARROW = 20;
-const RADII = [0, 8, 12, 999];
+// site/DESIGN.md, "Shapes": 0 (code), 4 (frames), 8 (controls), 999 (round
+// controls)
+const RADII = [0, 4, 8, 999];
 
 function args() {
   const a = process.argv.slice(2);
@@ -190,13 +195,22 @@ function inspect(cfg) {
       }
       if (style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0) checkColor(el, 'outline-color', style.outlineColor, where);
       if (!isSvg && style.textDecorationLine !== 'none') checkColor(el, 'text-decoration-color', style.textDecorationColor, where);
-      // 4.3 item 5; whole-page material planes requested on 2026-10-30.
-      // Keep this explicit: other pages, text shadows and backdrop filters stay gated.
-      if (style.boxShadow !== 'none' && !el.matches('.home-v3 .material-metal, .home-v3 .button-primary, .home-v3 .sample-file-label, .home-v3 .v3-future, html:has(.home-v3) .main-frame, .home-v3 .v3-flow, .home-v3 .v3-try')) fail(el, `box-shadow${where} ${style.boxShadow}`);
+      // site/DESIGN.md, "Elevation & Depth": no shadow, glow, blur or
+      // gradient on any page, the home pages included.
+      if (style.boxShadow !== 'none') fail(el, `box-shadow${where} ${style.boxShadow}`);
       if (style.textShadow !== 'none') fail(el, `text-shadow${where} ${style.textShadow}`);
       const bf = style.backdropFilter ?? style.webkitBackdropFilter;
       if (bf && bf !== 'none') fail(el, `backdrop-filter${where} ${bf}`);
-      if (/gradient/.test(style.backgroundImage) && !el.matches('.home-v3 .material-metal, .home-v3 .button-primary, .home-v3 .sample-file-label, .home-v3 .v3-future, html:has(.home-v3) .main-frame, .home-v3 .v3-flow, .home-v3 .v3-try')) fail(el, `background-image${where} ${style.backgroundImage.slice(0, 80)}`);
+      if (/gradient/.test(style.backgroundImage)) fail(el, `background-image${where} ${style.backgroundImage.slice(0, 80)}`);
+      // site/DESIGN.md, "Do's and Don'ts": no line on one side of a box
+      // only (a bar on the start or end edge of a card, note, quote or
+      // marked code line). A rule above or below a block is a separator.
+      // The one exception is the rule between the sidebar and the content,
+      // a column of the page layout, not a box.
+      const sideWidth = (side) => style[`border-${side}-style`] !== 'none' ? parseFloat(style[`border-${side}-width`]) || 0 : 0;
+      if (!el.matches('.sidebar-pane')) for (const [side, other] of [['left', 'right'], ['right', 'left']]) {
+        if (sideWidth(side) > 0 && sideWidth(other) === 0) fail(el, `border-${side}${where} ${style[`border-${side}-width`]} without a border on the ${other}: a bar on one side`);
+      }
     }
     if (isSvg) {
       for (const p of ['fill', 'stroke']) {
@@ -274,7 +288,7 @@ function inspect(cfg) {
       const v = map.get(p)?.toString() ?? '';
       if (v === '50%') continue;
       const m = v.match(/^([0-9.]+)px$/);
-      if (!m || !cfg.radii.some((r) => Math.abs(r - parseFloat(m[1])) < 0.01 || Math.abs(r * rem - parseFloat(m[1])) < 0.01)) fail(el, `${p} ${v} is not 0, 8, 12, 999 px or 50%`);
+      if (!m || !cfg.radii.some((r) => Math.abs(r - parseFloat(m[1])) < 0.01 || Math.abs(r * rem - parseFloat(m[1])) < 0.01)) fail(el, `${p} ${v} is not 0, 4, 8, 999 px or 50%`);
     }
     // Durations (4.8)
     const durations = `${cs.transitionDuration},${cs.animationDuration}`.split(',').map((d) => parseFloat(d) * (d.trim().endsWith('ms') ? 1 : 1000));
@@ -367,6 +381,9 @@ function inspect(cfg) {
   if (lang === 'ja' && cfg.phone) {
     for (const el of document.querySelectorAll('.site-markdown-content :is(p, li, figcaption, figcaption > span, td, th), .site-markdown-content h2')) {
       if (!visible(el) || el.closest('.expressive-code, .diagram-grid') || el.querySelector('p, ul, ol')) continue;
+      // The rows of a traced result (a label and a value of code on each
+      // line, site/DESIGN.md "Traced example") are a table, not running text
+      if (el.closest('.shared-dict-result tr, .hero-trace li')) continue;
       // A row of buttons is not running text
       if (getComputedStyle(el).display === 'flex') continue;
       // A block of Latin text only (such as "server, location" in a table)
@@ -408,11 +425,14 @@ function inspect(cfg) {
       if (/pretty|balance/.test(tw)) fail(el, `text-wrap ${tw.trim()} (4.4, 4.9)`);
     }
   }
-  // The home page heading: one line at 1440 px, at most two at 402 px (4.4).
+  // The home page heading (site/DESIGN.md, "Typography"): in Japanese one
+  // line at 1440 px and at most two at 402 px; in English two lines at
+  // 1440 px (the heading breaks after "Authenticate and route") and at most
+  // three at 402 px.
   if (isHome && cfg.width > 0) {
     const h1 = document.querySelector('h1#_top');
     const n = h1 ? lines(h1).length : 0;
-    const max = cfg.width > 800 ? 1 : 2;
+    const max = (cfg.width > 800 ? 1 : 2) + (lang === 'en' ? 1 : 0);
     if (!h1) fails.push('the home page has no h1#_top');
     else if (n > max) fail(h1, `the home page heading takes ${n} lines at ${cfg.width} px, over ${max}`);
     cfg.counts.homeHeading = n;
@@ -522,10 +542,10 @@ function shadowsOnly() {
       const s = getComputedStyle(el, where || null);
       const bf = s.backdropFilter ?? s.webkitBackdropFilter;
       const tag = `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${el.classList[0] ? '.' + el.classList[0] : ''}${where}`;
-      if (s.boxShadow !== 'none' && !el.matches('.home-v3 .material-metal, .home-v3 .button-primary, .home-v3 .sample-file-label, .home-v3 .v3-future, html:has(.home-v3) .main-frame, .home-v3 .v3-flow, .home-v3 .v3-try')) fails.push(`${tag}: box-shadow ${s.boxShadow}`);
+      if (s.boxShadow !== 'none') fails.push(`${tag}: box-shadow ${s.boxShadow}`);
       if (s.textShadow !== 'none') fails.push(`${tag}: text-shadow ${s.textShadow}`);
       if (bf && bf !== 'none') fails.push(`${tag}: backdrop-filter ${bf}`);
-      if (/gradient/.test(s.backgroundImage) && !el.matches('.home-v3 .material-metal, .home-v3 .button-primary, .home-v3 .sample-file-label, .home-v3 .v3-future, html:has(.home-v3) .main-frame, .home-v3 .v3-flow, .home-v3 .v3-try')) fails.push(`${tag}: background-image holds a gradient`);
+      if (/gradient/.test(s.backgroundImage)) fails.push(`${tag}: background-image holds a gradient`);
     }
   }
   return fails;
@@ -593,8 +613,8 @@ async function main() {
     })());
     for (const page of opt.pages) {
       for (const theme of ['light', 'dark']) {
-        const isHome = page === '/' || page === '/ja/';
-        const colors = isHome ? homeColors(theme) : themeColors(theme);
+        // One palette for every page (site/DESIGN.md, "Colors")
+        const colors = themeColors(theme);
         const tokens = Object.values(colors);
         // Only current-theme shared syntax text may use the documentation palette.
         const syntax = Object.entries(themeColors(theme)).filter(([k]) => k.startsWith('--color-code-') || k === '--color-text-primary' || k === '--color-text-muted').map(([, v]) => v);

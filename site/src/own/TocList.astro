@@ -9,6 +9,11 @@ interface Props {
 }
 
 const { toc, isMobile = false, depth = 0 } = Astro.props;
+// A long name of a heading (a directive, a method) may break after _ or ::
+// when four or more characters of it follow, as breakName of sync-docs.mjs
+// does in the heading itself, so that a line of the outline does not end
+// with one or two characters of the name.
+const parts = (text: string) => text.split(/(?<=_|::)(?=[A-Za-z0-9]{4})/);
 ---
 
 <ul class:list={{ isMobile }}>
@@ -16,7 +21,7 @@ const { toc, isMobile = false, depth = 0 } = Astro.props;
 		toc.map((heading) => (
 			<li>
 				<a href={'#' + heading.slug}>
-					<span>{heading.text}</span>
+					<span>{parts(heading.text).map((part, i) => <>{i > 0 && <wbr />}{part}</>)}</span>
 				</a>
 				{heading.children.length > 0 && (
 					<Astro.self toc={heading.children} depth={depth + 1} isMobile={isMobile} />

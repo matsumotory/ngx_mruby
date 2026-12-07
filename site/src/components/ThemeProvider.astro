@@ -1,6 +1,12 @@
 ---
 // Adapted from Starlight 0.42.6; see STARLIGHT-LICENSE.
+import { themeColors } from '../../scripts/lib/tokens.mjs';
+const light = themeColors('light')['--color-bg-primary'];
+const dark = themeColors('dark')['--color-bg-primary'];
 ---
+
+<meta name="theme-color" content={light} media="(prefers-color-scheme: light)" data-site-theme="light" data-color={light} />
+<meta name="theme-color" content={dark} media="(prefers-color-scheme: dark)" data-site-theme="dark" data-color={dark} />
 
 {/* Apply the saved theme before rendering to avoid FOUC. Keep the existing
     storage key so visitors retain their preference across the migration. */}
@@ -12,5 +18,15 @@
       (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
     document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
     document.documentElement.dataset.themeScript = '';
+    const syncBrowserColor = () => {
+      const selected = document.querySelector(`[data-site-theme="${document.documentElement.dataset.theme}"]`);
+      if (selected) for (const meta of document.querySelectorAll('meta[data-site-theme]')) {
+        meta.content = selected.dataset.color;
+      }
+    };
+    syncBrowserColor();
+    new MutationObserver(syncBrowserColor).observe(document.documentElement, {
+      attributes: true, attributeFilter: ['data-theme'],
+    });
   })();
 </script>

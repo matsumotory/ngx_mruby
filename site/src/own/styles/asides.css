@@ -2,7 +2,7 @@
 @layer site.components {
 	.site-aside {
 		padding: 1rem;
-		border-inline-start: 0.25rem solid var(--site-color-asides-border);
+
 		color: var(--color-text-primary);
 	}
 	.site-aside--note {

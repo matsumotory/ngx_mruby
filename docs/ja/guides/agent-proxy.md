@@ -57,7 +57,7 @@ MODELS = {
 - server rewriteハンドラの`agent_proxy_auth.rb`は、`Authorization`の`Bearer`か`x-api-key`から、クライアントのキーを探します。既知でないキーには401を返します。nginxは、`error_page 401 @agent_proxy_401`に従って、そのレスポンスにAPIのエラーの形式のJSONのボディを付けます。このリクエストはupstreamに届かずに終わります。
 - クライアントのキーごとに数える`limit_conn`は、同時に1つのリクエストだけを許します。1つ目のレスポンスがストリームで届いている間に同じキーで送った2つ目のリクエストには、JSONのボディと`retry-after`の付いた429が返ります。この429は、どのupstreamも送らないステータス460を経由して返すので、upstream自身の429はそのまま通ります。
 - accessハンドラの`agent_proxy_route.rb`は、JSONのボディの`model`を読んでupstreamブロックを選び、クライアントの認証情報の代わりにupstreamが受け取る認証情報を設定します。upstreamの無いモデルには403を返します。
-- `proxy_buffering off`にした`proxy_pass`は、レスポンスを届くたびに中継します。529のようなupstreamのエラーは、ボディとともにクライアントに届きます。
+- `proxy_buffering off`にした`proxy_pass`は、レスポンスを届くたびに中継します。529のようなupstreamのエラーも、ボディとともにそのままクライアントに届きます。
 - log handlerの`agent_proxy_log.rb`は、リクエストごとに、キーのidと`$upstream_status`を1行に書きます。
 
 ```sample
@@ -117,7 +117,7 @@ location = /v1/messages {
 
 ### 実装済み：リファレンス実装のプロキシ
 
-[リファレンス実装のプロキシ](#リファレンス実装のプロキシを動かす)は、ここまでの機能を1つの設定にまとめた、Claude CodeとCodexのためのプロキシです。キーごとのトークンと金額の予算をshared dictに置きます。shared dictは、nginxの共有メモリに置くキーバリューストアで、すべてのワーカープロセスが読み書きします。ストリームから読んだ使用量は、プロンプトキャッシュのトークンも含めて、ログのハンドラがキーに計上します。プロバイダごとのHostと認証情報を設定し、529のときはMessages APIの別のプロバイダへフォールバックします。キーごとに`GET /v1/models`に答え、WebSocketへのUpgradeのリクエストには400を返します。ストリームでないレスポンスの使用量は計上しません。この例で省いたことは、[README](../../../examples/agent-proxy/README.md#what-the-example-leaves-out)に挙げています。
+[リファレンス実装のプロキシ](#リファレンス実装のプロキシを動かす)は、ここまでの機能を1つの設定にまとめた、Claude CodeとCodexのためのプロキシです。キーごとのトークンと金額の予算をshared dictに置きます。shared dictは、nginxの共有メモリに置くキーバリューストアで、すべてのワーカープロセスが読み書きします。ストリームから読んだ使用量は、プロンプトキャッシュのトークンも含めて、ログのハンドラがキーに計上します。プロバイダごとのHostと認証情報を設定し、529のときはMessages APIの別のプロバイダへフォールバックします。キーごとに`GET /v1/models`に答え、WebSocketへのUpgradeのリクエストには400を返します。ストリームでないレスポンスの使用量は計上しません。この例で省いたことは、[英語のREADME](../../../examples/agent-proxy/README.md#what-the-example-leaves-out)に挙げています。
 
 2026年12月7日に、Claude Code 2.1.221とCodex CLI 0.174.0を、Anthropic APIとOpenAI APIをプロバイダにしたリファレンス実装のプロキシにつないで動かしました。どちらのクライアントも、下の設定で動きました。この試験で、リファレンス実装のプロキシの不具合が2つ見つかり、今は直っています。2つの不具合は、プロンプトキャッシュのトークンを数えていなかったことと、プロバイダが圧縮したストリームのイベントを読めていなかったことです。2026年12月8日に、直した後のプロキシに、同じ方法でClaude Code、Codex、curlをつないで動かしました。クライアントは`Accept-Encoding`で圧縮を受け付けると伝えましたが、どのストリームも圧縮されずにクライアントへ届き、プロキシはその使用量を計上しました。プロキシは、Messages APIでキャッシュへ書き込んだトークンとキャッシュから読んだトークンを、Claude Codeが記録した使用量と同じ数だけ計上しました。Responses APIでキャッシュへ書き込んだトークンも、Codexが記録した数と同じだけ計上しました。Responses APIのキャッシュの読み出しは、実際のクライアントでは観測していないので、モックを使うテストで確かめています。
 
@@ -127,13 +127,13 @@ location = /v1/messages {
 
 リファレンス実装のプロキシは、運用者の認証情報を付けて、各リクエストをプロバイダへ送ります。チームのメンバーが使い始める前に、運用の形を各プロバイダの規約と照らし合わせてください。次の各項目は、後に挙げる規約と文書を2026年12月7日に読んでまとめたものです。これらの項目は法的な助言ではありません。また、規約は変わることがあります。
 
-- プロキシがプロバイダへ送る認証情報は、運用者自身の組織のAPIキーです。Claude ConsoleのAPIキーか、OpenAI APIのprojectのキーを使い、サブスクリプションのトークンは使いません。このキーはサーバーの中だけに置き、メンバーには渡しません。
+- プロキシがプロバイダへ送る認証情報は、運用者自身の組織のAPIキーです。Claude ConsoleのAPIキーか、OpenAI APIのprojectのキーを使い、サブスクリプションのトークンは使いません。このキーはサーバーの中だけに置き、組織のメンバーにも渡しません。
 - 各クライアントには、プロキシのキーを設定します。Claude Codeでは`ANTHROPIC_AUTH_TOKEN`か`ANTHROPIC_API_KEY`に設定します。設定しないと、Claude Codeは保存済みのclaude.aiのサインインのトークンをプロキシへ送ります。リファレンス実装のプロキシは、`tables.rb`に無いトークンに401を返し、そのトークンをログに書きません。401を返すのは、この例で選んだ動作です。Anthropicのゲートウェイの文書は、開発者自身のサインインを転送するゲートウェイも説明しています。
 - プロキシは、`User-Agent`も、Claude Codeがシステムプロンプトの先頭に付けるattributionのブロックも書き換えません。
-- このプロキシは、運用者の組織の認められたメンバーのためのものです。組織の外の人に提供するには、Anthropicとの合意とOpenAIの承認が要ります。根拠は、[Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)の「Can customers offer Claude Code in their products?」、Anthropicの[Commercial Terms](https://www.anthropic.com/legal/commercial-terms)のD.4、OpenAIの[Usage Policies](https://openai.com/policies/usage-policies/)の「Providing access to our models」、OpenAIの[Services Agreement](https://openai.com/policies/services-agreement/)の3.1です。
-- OpenAIは、APIキーの共有を規約に反するものとし、組織のメンバーそれぞれにprojectのキーを作るよう求めています。根拠は、OpenAIのヘルプの[Best practices for API key safety](https://help.openai.com/en/articles/5112595)です。`tables.rb`のキーには`credentials`を書けます。プロキシは、そのキーのリクエストを送るときに、プロバイダの認証情報の代わりにこの認証情報を使います。メンバーごとか用途ごとに、この方法でprojectのキーを分けてください。
+- このプロキシは、運用者の組織の認められたメンバーのためのものです。組織の外の人に提供するには、Anthropicとの合意とOpenAIの承認が要ります。根拠は、[Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)の「Can customers offer Claude Code in their products?」、Anthropicの[Commercial Terms](https://www.anthropic.com/legal/commercial-terms)のD.4、OpenAIの[Usage Policies](https://openai.com/policies/usage-policies/)の「Providing access to our models」、OpenAIの[Services Agreement](https://openai.com/policies/services-agreement/)の3.1にあります。
+- OpenAIは、APIキーの共有を規約に反するものとし、組織のメンバーそれぞれにprojectのキーを作るよう求めています。根拠は、OpenAIのヘルプの[Best practices for API key safety](https://help.openai.com/en/articles/5112595)です。`tables.rb`のキーには`credentials`を書けます。プロキシは、そのキーのリクエストを送るときに、プロバイダの認証情報の代わりにこの認証情報を使います。メンバーごとか用途ごとに、この方法でprojectのキーを分けて使ってください。
 - Claude Codeのリクエストは、Claudeのモデルにだけ送ります。Anthropicの[Other LLM gateways](https://code.claude.com/docs/en/llm-gateway)は、ゲートウェイを通してClaude CodeをClaude以外のモデルへ送る使い方をサポートしないと書いています。フォールバック先は、同じAPIで同じモデルを受け付ける別のプロバイダです。プロキシは、過負荷を表す529のときだけフォールバック先を使います。別の組織のキーに切り替えてレート制限を避ける使い方はしないでください。
-- Anthropicの[API credits for subscribers](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers)によると、Max、Ultra、Teamのプランに含まれるAPIクレジットは、Claude Codeの対話のセッションには使えません。プランのAPIクレジットがある組織のキーでClaude Codeのリクエストを送る前に、どの残高から支払われるかを確かめてください。
+- Anthropicの[API credits for subscribers](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers)によると、Max、Ultra、Teamのプランに含まれるAPIクレジットは、Claude Codeの対話のセッションには使えません。プランのAPIクレジットがある組織のキーでClaude Codeのリクエストを送る前に、どの残高から料金が支払われるかを確かめてください。
 - この例は、プロンプトも認証情報もログに書きません。プロンプトを記録するようにログを変えるときは、メンバーに知らせて同意を得てください。その場合も、認証情報はログから除きます。
 - ngx_mrubyはAnthropicともOpenAIとも提携していません。どちらの会社も、このプロキシを推奨も保守もしていません。
 - Legal and complianceによると、ゲートウェイを通したClaude Codeは、HIPAAに対応した構成の対象外です。Services Agreementの16.12によると、OpenAIのサービスは、OpenAIが対応している国と地域でだけ使えます。
@@ -163,10 +163,10 @@ Claude Codeは、`ANTHROPIC_BASE_URL`のURLへMessages APIのリクエストを�
 - 推論のリクエストは`/v1/messages?beta=true`へ送られます。location `= /v1/messages`はこのパスに一致し、変数を使う`proxy_pass`はクエリもそのまま送ります。
 - `anthropic-version`と`anthropic-beta`は、変えずにプロバイダへ届けます。プロキシが差し替えるのは、認証情報の2つのヘッダだけです。
 - モデルの検出のリクエストは3秒で打ち切られ、リダイレクトは失敗として扱われます。そのため、`/v1/models`にはプロキシ自身が答えます。
-- `retry-after`は秒数として読まれます。60を超えると、Claude Codeは再試行せずにすぐエラーを表示します。予算を使い切ったときの429には`retry-after: 3600`を付けるので、Claude Codeは再試行しません。
-- プロバイダのエラーは、変えずにClaude Codeへ届けます。リファレンス実装のプロキシで`proxy_intercept_errors`が受け取るのは529だけで、529はフォールバックのプロバイダへ送ります。ほかのエラーは、そのままClaude Codeへ届きます。
-- `/v1/messages/count_tokens`は任意です。無い場合、Claude Codeはコンテキストの使用量を文字数から見積もります。リファレンス実装のプロキシは404を返します。
-- Claude Codeは、接続を前もって確立するために`HEAD /api/hello`を送ります。プロキシは拒否してかまいません。リファレンス実装のプロキシは404を返します。
+- `retry-after`は秒数として読まれます。60を超えると、Claude Codeは再試行せずにすぐエラーを表示します。予算を使い切ったときの429には`retry-after: 3600`を付けるので、Claude Codeはそのリクエストを再試行しません。
+- プロバイダのエラーは、変えずにClaude Codeへ届けます。リファレンス実装のプロキシで`proxy_intercept_errors`が受け取るのは529だけで、529はフォールバックのプロバイダへ送ります。529以外のエラーは、プロキシが変えずにそのままClaude Codeへ届けます。
+- `/v1/messages/count_tokens`は任意です。無い場合、Claude Codeはコンテキストの使用量を文字数から見積もります。リファレンス実装のプロキシは、このパスに404を返します。
+- Claude Codeは、接続を前もって確立するために`HEAD /api/hello`を送ります。プロキシは拒否してかまいません。リファレンス実装のプロキシは、このリクエストに404を返します。
 
 出典：[Connect Claude Code to an LLM gateway](https://code.claude.com/docs/en/llm-gateway-connect)と[Claude Code gateway compatibility guide](https://code.claude.com/docs/en/llm-gateway-protocol)。
 

@@ -1362,7 +1362,7 @@ $ diff base.txt head.txt
 
 ## サイトのCI
 
-共有CTAの枠は`check-cta-edges.mjs`で検査します。通常、hover、キーボードでのfocus、押下中を、英日・明暗の両方で描画します。実際のリンクに加え、buttonとsubmitの試験用要素でも、四辺の枠が内側の塗り面から見分けられることを画素で確かめます。この検査も`npm run check:ci`に含まれます。
+主ボタンがフラットであることは`check-cta-edges.mjs`で検査します。通常、hover、キーボードでのfocus、押下中を、英日・明暗の両方で描画します。実際のリンクに加え、buttonとsubmitの試験用要素でも、四辺の枠が内側の塗りと同じ色で、グラデーションと影が無いことを、画素と`getComputedStyle`の値で確かめます。この検査も`npm run check:ci`に含まれます。
 
 `.github/workflows/site.yml`は、`next`へのpushごとと、`workflow_dispatch`で動き、プルリクエストでは動きません。
 
@@ -1380,7 +1380,7 @@ PRをreadyにする前に、手元でサイトを検査します。デプロイ�
 
 デプロイの前に、ビルドしたサイトをブラウザで検査するジョブはありません。ブラウザの検査は全部、手元の`site/`の`npm run check:ci`(`site/scripts/check-ci.sh`)で流します。`docs/`、`site/`、`examples/`を変えるプルリクエストの作者は、readyにする前にこれを流し、結果を「How was this tested」に書きます。`npm run check:ci`は次を流します。
 
-1. `build`のジョブの検査を流します。`npm run build`、2.xのページのビルド、`npm test`、gitが追跡するMarkdownのファイルへの`check_links.py`、`npm run check`、`contrast.py`、`mrbc`でのRubyのブロックの検査、`check-v2.mjs --no-browser`です。2.xのページは、`NGX_MRUBY_V2_TREE`のwork treeか、`site/generated/v2-tree`に作る`origin/master`のcloneからビルドします。`mrbc`は、`MRBC`か`mruby/build/host/bin/mrbc`を使い、どちらも無ければ、この検査を飛ばしたと最後に表示します。
+1. `build`のジョブの検査を流します。`npm run build`、2.xのページのビルド、`npm test`、gitが追跡するMarkdownのファイルへの`check_links.py`、`npm run check`、`contrast.py`、`site/DESIGN.md`の値を`tokens.css`と比べる`check-design-md.mjs`、`mrbc`でのRubyのブロックの検査、`check-v2.mjs --no-browser`です。`check-design-md.mjs`は、`site.yml`のステップにはありません。2.xのページは、`NGX_MRUBY_V2_TREE`のwork treeか、`site/generated/v2-tree`に作る`origin/master`のcloneからビルドします。`mrbc`は、`MRBC`か`mruby/build/host/bin/mrbc`を使い、どちらも無ければ、この検査を飛ばしたと最後に表示します。
 2. 全部のブラウザの検査を、全ページで流します。この部分だけは、前のビルドに対して`npm run check:browser`で流せます。`check-styles.mjs`と`check-japanese-lines.mjs`を`--ja-face noto`でChromiumとWebKitで流し、`/v2/ja/`の`check-japanese-lines.mjs`、`check-copy-idle.mjs`、`check-home-interaction.mjs`、3.xと2.xのページの`check-code-layout.mjs`、`check-focus.mjs`、`check-language-links.mjs`、`check-lighthouse.mjs`、`check-project-badges.mjs --browser`、`check-search-identifiers.mjs`、検索も確かめる`check-v2.mjs`、`test-read-only-browser.mjs`、`screenshots.mjs`、`screenshots-live.mjs --local`、`test-screenshots-live.mjs`を流します。
 
 `check-v2.mjs`は、ビルドしたサイトのリリースノートのページも検査します。3.xのリリースノートのページ(`/releases/vX.Y.Z/`と`/ja/releases/vX.Y.Z/`)に、その版がまだリリースされていないと伝えるバナー(`data-banner="unreleased"`)があるのは、gitのタグにその版が無いときだけです。検査は、バナーの文がページの言語の決まった文と一致すること、最新の安定版のGitHubのリリースへのリンクがあること、その版のプレリリースがあるときは最新のプレリリースのGitHubのリリースへのリンクがあることを確かめます。安定版のリンク先をサイトのノートにしないのは、そのノートがまだ`next`に無いことがあるからです。3.xと2.xのほかのページには、このバナーがあってはいけません。3.xと2.xの全部のページのサイドバーは、リリースノートを、グループのほかのページの後に、新しい版から順に並べます。リリースノートの各ページの「前へ」と「次へ」のリンクは、サイドバーで隣り合うページに進みます。

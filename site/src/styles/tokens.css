@@ -1,85 +1,83 @@
 /*
- * The design tokens of the ngx.mruby.org site (docs/proposals/site.md,
- * section 4). This file holds every color of the site: no other file under
- * site/src/ writes a hex value, and the built CSS holds hex values only from
- * this file and from Expressive Code's stylesheet (scripts/check-css.mjs).
+ * The design tokens of ngx.mruby.org. site/DESIGN.md documents every value
+ * here, with its role and source, and scripts/check-design-md.mjs fails when
+ * the two differ; scripts/contrast.py checks the color pairs. This file holds
+ * every color of the site: no other file under site/src/ writes a hex value
+ * (scripts/check-css.mjs).
  *
- * Colors are hex, which is what a browser computes and what the checks
- * compare; the comment after each value is its OKLCH source value, from
- * which scripts/contrast.py converts and compares it.
- *
- * Theme order (4.2 "Theme order", 4.7): light tokens on :root, dark ones in
- * @media (prefers-color-scheme: dark) for :root:not([data-theme="light"])
- * and on :root[data-theme="dark"]. DocPage writes data-theme="dark" into
- * the served HTML (own/DocPage.astro), so the forced-dark selector also needs
- * [data-theme-script], which only the theme script sets
- * (src/components/ThemeProvider.astro): without JavaScript the OS setting
- * decides, with it the theme toggle does. scripts/contrast.py checks that
- * the two dark blocks hold the same values.
- *
- * The 2026-10-29 rebrand preview applies the owner-painted reference
- * direction across the site: deep navy/graphite, silver text and copper accents.
- * The earlier palette A remains documented for comparison, not as this preview.
+ * One palette for every page: cool steel neutrals and one ruby accent, light
+ * on :root and dark in @media (prefers-color-scheme: dark) for
+ * :root:not([data-theme="light"]) and on
+ * :root[data-theme="dark"][data-theme-script], which only the theme script
+ * sets (src/components/ThemeProvider.astro): without JavaScript the OS
+ * setting decides, with it the theme toggle does. The two dark blocks hold
+ * the same values (contrast.py checks that).
  */
-
-/* Rebrand preview, light reading surface. */
 :root {
   color-scheme: light;
-  --color-bg-primary: #f9fafd; /* oklch(0.985 0.004 265) */
-  --color-bg-tertiary: #eef1f7; /* oklch(0.958 0.008 265) */
-  --color-text-primary: #1d222b; /* oklch(0.25 0.02 265) */
-  --color-text-muted: #535864; /* oklch(0.46 0.02 265) */
-  --color-accent-text: #9a3130; /* oklch(0.47 0.14 25) */
-  --color-accent: #a83634; /* oklch(0.5 0.15 25) */
-  --color-border-strong: #7b808c; /* oklch(0.6 0.019 265) */
-  --color-border: #d7dbe2; /* oklch(0.89 0.01 265) */
-  /* Code colors (4.6: at most four besides text and text-muted) */
-  --color-code-keyword: #1b6684; /* oklch(0.480 0.085 230) */
-  --color-code-string: #386f3b; /* oklch(0.490 0.100 145) */
-  --color-code-number: #8b5511; /* oklch(0.500 0.105 65) */
-  --color-code-name: #a03e43; /* oklch(0.500 0.130 20) */
+  --color-bg-primary: #f8f9fb;
+  --color-bg-tertiary: #eceff4;
+  --color-text-primary: #12161c;
+  --color-text-muted: #4c5562;
+  --color-accent-text: #b01336;
+  --color-accent: #b01336;
+  --color-border-strong: #737d8c;
+  --color-border: #d5dce6;
+  --color-code-mark: #fbeaef;
+  --color-decision: #dfe4eb;
+  --color-button-bg: #b01336;
+  --color-button-text: #ffffff;
+  --color-code-keyword: #175987;
+  --color-code-string: #26653b;
+  --color-code-number: #7d4d0b;
+  --color-code-name: #5e3b9a;
 }
-
-/* Rebrand preview, dark painted surface. */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --color-bg-primary: #0c0f16; /* oklch(0.17 0.014 265) */
-    --color-bg-tertiary: #151922; /* oklch(0.215 0.018 265) */
-    --color-text-primary: #e8ebf1; /* oklch(0.94 0.009 265) */
-    --color-text-muted: #adb1ba; /* oklch(0.76 0.013 265) */
-    --color-accent-text: #ffac8e; /* oklch(0.82 0.11 40) */
-    --color-accent: #fa9075; /* oklch(0.76 0.135 35) */
-    --color-border-strong: #767a84; /* oklch(0.58 0.015 265) */
-    --color-border: #35383f; /* oklch(0.34 0.013 265) */
-    --color-code-keyword: #82c8ea; /* oklch(0.800 0.085 230) */
-    --color-code-string: #90d192; /* oklch(0.800 0.110 145) */
-    --color-code-number: #ecba74; /* oklch(0.820 0.105 75) */
-    --color-code-name: #f2a7a6; /* oklch(0.800 0.090 20) */
-  }
+:root:not([data-theme="light"]) {
+  color-scheme: dark;
+  --color-bg-primary: #0f1318;
+  --color-bg-tertiary: #181e26;
+  --color-text-primary: #e6ebf2;
+  --color-text-muted: #9ca6b5;
+  --color-accent-text: #f26d85;
+  --color-accent: #f26d85;
+  --color-border-strong: #6e7989;
+  --color-border: #2a323d;
+  --color-code-mark: #2d1c23;
+  --color-decision: #222933;
+  --color-button-bg: #b01336;
+  --color-button-text: #ffffff;
+  --color-code-keyword: #8cc6f0;
+  --color-code-string: #8ed4a2;
+  --color-code-number: #e8ba78;
+  --color-code-name: #c6a8f0;
+}
 }
 :root[data-theme="dark"][data-theme-script] {
   color-scheme: dark;
-  --color-bg-primary: #0c0f16; /* oklch(0.17 0.014 265) */
-  --color-bg-tertiary: #151922; /* oklch(0.215 0.018 265) */
-  --color-text-primary: #e8ebf1; /* oklch(0.94 0.009 265) */
-  --color-text-muted: #adb1ba; /* oklch(0.76 0.013 265) */
-  --color-accent-text: #ffac8e; /* oklch(0.82 0.11 40) */
-  --color-accent: #fa9075; /* oklch(0.76 0.135 35) */
-  --color-border-strong: #767a84; /* oklch(0.58 0.015 265) */
-  --color-border: #35383f; /* oklch(0.34 0.013 265) */
-  --color-code-keyword: #82c8ea; /* oklch(0.800 0.085 230) */
-  --color-code-string: #90d192; /* oklch(0.800 0.110 145) */
-  --color-code-number: #ecba74; /* oklch(0.820 0.105 75) */
-  --color-code-name: #f2a7a6; /* oklch(0.800 0.090 20) */
+  --color-bg-primary: #0f1318;
+  --color-bg-tertiary: #181e26;
+  --color-text-primary: #e6ebf2;
+  --color-text-muted: #9ca6b5;
+  --color-accent-text: #f26d85;
+  --color-accent: #f26d85;
+  --color-border-strong: #6e7989;
+  --color-border: #2a323d;
+  --color-code-mark: #2d1c23;
+  --color-decision: #222933;
+  --color-button-bg: #b01336;
+  --color-button-text: #ffffff;
+  --color-code-keyword: #8cc6f0;
+  --color-code-string: #8ed4a2;
+  --color-code-number: #e8ba78;
+  --color-code-name: #c6a8f0;
 }
-
 /* Everything that does not depend on the theme */
 :root {
   /* Families (4.4). The Japanese faces have no generic family here, so
      that the monospace stack can put them before "monospace". */
   --font-ja-faces: "Hiragino Sans", "Noto Sans JP Variable", "Noto Sans JP";
-  --font-latin: "Inter Variable", "Inter", "Helvetica Neue", Arial;
+  --font-latin: "Schibsted Grotesk Variable", "Helvetica Neue", Arial;
   --font-sans: var(--font-ja-faces), sans-serif;
   /* 4.12 item 2 (decided 2026-10-19): Geist Mono served by the site, the system stack of the
      corporate site's code blocks as the fallback, then the Japanese faces
@@ -133,10 +131,11 @@
   --content-width-home: 1032px;
   --header-height: 64px;
 
-  /* Radii (4.5; code blocks at 12 px, 4.12 item 3, decided 2026-10-19) */
+  /* Radii (DESIGN.md, "Shapes"): flat code, 4 px frames, 8 px controls,
+     999 px round controls */
   --radius-control: 8px;
-  --radius-frame: 12px;
-  --radius-code: var(--radius-frame);
+  --radius-frame: 4px;
+  --radius-code: 0;
   --radius-pill: 999px;
 
   /* Motion (4.8): only color, background color, border color, opacity and
@@ -166,25 +165,16 @@ html[lang="ja"]:has(.home) {
     --text-home: min(clamp(2rem, 1rem + 3.5vw, 3.5rem), 100cqi / 15.6);
   }
 }
-/* Up to 800 px the English heading takes two lines. Its first line,
-   "Authenticate and route AI", is 11.5 em wide in Inter Variable, so the
-   size stays under the width of the heading's column (.hero-heading,
-   100cqi) divided by 11.8 em, and "applications with Ruby." (10.5 em)
-   takes the second line (4.4; at most two lines at 402 px, the owner's
-   decision of 2026-11-01). It binds below about 515 px. From 801 px the rule below replaces it. */
+/* The English home heading: no more than its column divided by 11.8 em up
+   to 800 px. The caps were measured with the earlier face; check-styles.mjs
+   holds the line counts with Schibsted Grotesk (DESIGN.md, "Typography"). */
 @supports (container-type: inline-size) {
   html:has(.home) {
     --text-home: min(clamp(2.375rem, 1rem + 4.5vw, 4.5rem), 100cqi / 11.8);
   }
 }
-/* From 801 px, where the showcase image stands beside the heading, the home
-   page heading takes one line in both languages (4.4; the owner's decision
-   of 2026-11-01), and home-v3.css sets the Japanese phrases inline. The size
-   stays under the width of the heading's column (.hero-heading in English,
-   .headline-box in Japanese, 100cqi) divided by the heading's width on one
-   line plus about 2%: English 22.1 em in Inter Variable, so 22.6; Japanese
-   23.2 em in Hiragino Sans (22.3 em in Noto Sans JP), so 23.6. At 1440 px
-   the column is 824 px: 36.5 px in English, 34.9 px in Japanese. */
+/* From 801px the heading has the full home width, without a logo column.
+   The inherited one-line caps keep the type scale bounded. */
 @media (min-width: 801px) {
   @supports (container-type: inline-size) {
     html:has(.home) {
@@ -264,78 +254,4 @@ html[lang="ja"]:has(.home) {
 
   --site-content-width: 45rem;
 
-}
-
-/* Homepage proposal, 2026-10-29: graphite/navy and small copper accents.
-   Explicit homepage roles match the global rebrand preview above. */
-:root:has(.home) {
-  /* Shared upper-left key light and warm/violet reflected light. */
-  --color-scene-deep: #dde1ea; /* oklch(0.91 0.012 265) */
-  --color-scene-face: #e8f1fb; /* oklch(0.955 0.016 250) */
-  --color-scene-light: #f7fafe; /* oklch(0.985 0.006 250) */
-  --color-scene-edge: #a1acb9; /* oklch(0.74 0.022 250) */
-  --color-scene-warm: #f8e5dc; /* oklch(0.935 0.024 50) */
-  --color-scene-violet: #ede4f5; /* oklch(0.93 0.025 310) */
-  --color-signal-violet: #754a93; /* oklch(0.49 0.12 310) */
-
-  --color-button-fill: #6e2826; /* oklch(0.38 0.10 25) */
-  --color-button-edge: #cc8e6b; /* oklch(0.70 0.09 50) */
-  --color-button-low: #462220; /* oklch(0.30 0.055 25) */
-  --color-button-text: #e8ebf1; /* oklch(0.94 0.009 265) */
-  --color-bg-primary: #f9fafd; /* oklch(0.985 0.004 265) */
-  --color-bg-tertiary: #eef1f7; /* oklch(0.958 0.008 265) */
-  --color-text-primary: #1d222b; /* oklch(0.25 0.02 265) */
-  --color-text-muted: #535864; /* oklch(0.46 0.02 265) */
-  --color-accent-text: #9a3130; /* oklch(0.47 0.14 25) */
-  --color-accent: #a83634; /* oklch(0.5 0.15 25) */
-  --color-border-strong: #7b808c; /* oklch(0.6 0.019 265) */
-  --color-border: #d7dbe2; /* oklch(0.89 0.01 265) */
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]):has(.home) {
-  /* Shared upper-left key light and warm/violet reflected light. */
-  --color-scene-deep: #070a11; /* oklch(0.145 0.017 265) */
-  --color-scene-face: #122334; /* oklch(0.25 0.04 250) */
-  --color-scene-light: #223448; /* oklch(0.32 0.042 250) */
-  --color-scene-edge: #516274; /* oklch(0.49 0.036 250) */
-  --color-scene-warm: #311911; /* oklch(0.245 0.04 40) */
-  --color-scene-violet: #24162e; /* oklch(0.23 0.05 310) */
-  --color-signal-violet: #cfa8ed; /* oklch(0.79 0.105 310) */
-
-    --color-button-fill: #6e2826; /* oklch(0.38 0.10 25) */
-    --color-button-edge: #cc8e6b; /* oklch(0.70 0.09 50) */
-    --color-button-low: #462220; /* oklch(0.30 0.055 25) */
-    --color-button-text: #e8ebf1; /* oklch(0.94 0.009 265) */
-    --color-bg-primary: #0c0f16; /* oklch(0.17 0.014 265) */
-    --color-bg-tertiary: #151922; /* oklch(0.215 0.018 265) */
-    --color-text-primary: #e8ebf1; /* oklch(0.94 0.009 265) */
-    --color-text-muted: #adb1ba; /* oklch(0.76 0.013 265) */
-    --color-accent-text: #ffac8e; /* oklch(0.82 0.11 40) */
-    --color-accent: #fa9075; /* oklch(0.76 0.135 35) */
-    --color-border-strong: #767a84; /* oklch(0.58 0.015 265) */
-    --color-border: #35383f; /* oklch(0.34 0.013 265) */
-  }
-}
-:root[data-theme="dark"][data-theme-script]:has(.home) {
-  /* Shared upper-left key light and warm/violet reflected light. */
-  --color-scene-deep: #070a11; /* oklch(0.145 0.017 265) */
-  --color-scene-face: #122334; /* oklch(0.25 0.04 250) */
-  --color-scene-light: #223448; /* oklch(0.32 0.042 250) */
-  --color-scene-edge: #516274; /* oklch(0.49 0.036 250) */
-  --color-scene-warm: #311911; /* oklch(0.245 0.04 40) */
-  --color-scene-violet: #24162e; /* oklch(0.23 0.05 310) */
-  --color-signal-violet: #cfa8ed; /* oklch(0.79 0.105 310) */
-
-  --color-button-fill: #6e2826; /* oklch(0.38 0.10 25) */
-  --color-button-edge: #cc8e6b; /* oklch(0.70 0.09 50) */
-  --color-button-low: #462220; /* oklch(0.30 0.055 25) */
-  --color-button-text: #e8ebf1; /* oklch(0.94 0.009 265) */
-  --color-bg-primary: #0c0f16; /* oklch(0.17 0.014 265) */
-  --color-bg-tertiary: #151922; /* oklch(0.215 0.018 265) */
-  --color-text-primary: #e8ebf1; /* oklch(0.94 0.009 265) */
-  --color-text-muted: #adb1ba; /* oklch(0.76 0.013 265) */
-  --color-accent-text: #ffac8e; /* oklch(0.82 0.11 40) */
-  --color-accent: #fa9075; /* oklch(0.76 0.135 35) */
-  --color-border-strong: #767a84; /* oklch(0.58 0.015 265) */
-  --color-border: #35383f; /* oklch(0.34 0.013 265) */
 }

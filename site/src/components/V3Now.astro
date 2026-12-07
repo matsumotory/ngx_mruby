@@ -10,11 +10,13 @@
 // their month and method beside them (docs/proposals/site.md, Q8), and
 // check-home.mjs compares them with it. The release named here is the head
 // of that report, and the build stops when its tag is not in the repository.
+import VersionText from './VersionText.astro';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { HOME_PERF_REPORT, measuredMonth, readPerfReport } from '../../scripts/lib/perf-report.mjs';
 import { repoDir } from '../../scripts/lib/site.mjs';
 const ja = Astro.props.lang === 'ja';
+const measured = Astro.props.part === 'measured';
 const prefix = ja ? '/ja' : '';
 const report = readPerfReport(path.resolve(process.cwd(), 'src/data', HOME_PERF_REPORT));
 const tags = execFileSync('git', ['-C', repoDir, 'tag', '--list', 'v*'], { encoding: 'utf8' }).trim().split('\n');
@@ -23,6 +25,7 @@ for (const tag of [report.base.tag, report.head.tag]) {
 }
 const release = report.head.version;
 const base = report.base.version;
+const earlierRelease = '3.0.0-alpha.5';
 const releaseUrl = `https://github.com/matsumotory/ngx_mruby/releases/tag/${report.head.tag}`;
 const month = measuredMonth(report, ja ? 'ja' : 'en');
 const fewer = report.rows.filter((r) => r.head < r.base);
@@ -43,7 +46,9 @@ const rows = SHOWN.map(([scenario, jaName, enName]) => {
 for (const row of more) {
   if (!rows.some((r) => r.scenario === row.scenario)) throw new Error(`V3Now: the row ${row.scenario} rose and is not shown`);
 }
-const units = report.units;
+// Only the scenarios of the table: the note under it names the unit of
+// each row that counts per TCP session.
+const units = report.units.filter((u) => rows.some((r) => r.scenario === u));
 // The capabilities come in two lists of six items or fewer each (USWDS
 // collection, docs/proposals/site.md): what the release named by the
 // report adds, and what the earlier pre-releases added. The first list
@@ -88,17 +93,17 @@ const earlierItems = [
   {
     title: ['最初のバイトまでのタイムアウトを決める', 'Set a timeout for the first byte of a response'],
     text: [
-      'nginxの`proxy_read_timeout`は、ヘッダを待つ時間にも、ストリームのデータが途切れる間にも効くため、モデルAPIの中継では短くできません。3.0で入った`mruby_upstream_first_byte_timeout`は、ヘッダを待つ時間だけにかかるタイムアウトを決めます。タイムアウトしたリクエストは、`proxy_next_upstream`に従って次のサーバーへ送られるか、504になります。',
-      "nginx's `proxy_read_timeout` bounds the wait for the response header and every pause of a stream, so a relay of model APIs has to keep it long. `mruby_upstream_first_byte_timeout`, new in 3.0, bounds the wait for the header alone; when it ends, nginx sends the request to the next server as `proxy_next_upstream` says, or answers 504.",
+      '上流のレスポンスヘッダを待つ時間だけを制限できます。ストリームの途中で待てる時間は短くなりません。',
+      'Limit the wait for response headers without shortening pauses allowed in a stream.',
     ],
     href: prefix + '/guides/first-byte-deadline/',
-    link: ['応答しない上流を打ち切るガイド', 'Guide: give up an upstream that does not respond'],
+    link: ['レスポンスヘッダを返さない上流を待たずに打ち切るガイド', 'Guide: give up an upstream that does not respond'],
   },
   {
     title: ['アクセスログに値を書く', 'Write what Ruby decided into the access log'],
     text: [
-      '2.xでは、mrubyのlogハンドラがaccess_logの後に動くため、ハンドラが代入したnginxの変数を、その行に出せませんでした。3.0では先に動くので、テナントや転送先のモデルなど、それまでのハンドラが`Nginx::Request#store`に入れた値を、`mruby_variable`で宣言した変数に代入して、同じ行に書けます。',
-      'On 2.x, mruby log handlers ran after access_log, so the nginx variables they assigned could not reach its line. On 3.0 they run first, and can put a value that earlier handlers left in `Nginx::Request#store`, such as the tenant or the model that the request was routed to, into the same line through a variable declared with `mruby_variable`.',
+      '3.0では、log handlerが`access_log`より先に動きます。そのため、handlerがnginxの変数に入れた値は、そのリクエストのアクセスログの行に入ります。',
+      'Log handlers now run before `access_log`, so a variable that a handler assigns reaches the access log line of that request.',
     ],
     href: prefix + '/guides/access-log/',
     link: ['アクセスログに値を書くガイド', 'Guide: write what Ruby decided into the access log'],
@@ -106,17 +111,17 @@ const earlierItems = [
   {
     title: ['contentハンドラでサブリクエストを使う', 'Answer from a subrequest in a content handler'],
     text: [
-      '2.xでは、contentハンドラでの`sub_request`はドキュメントに書かれておらず、`sleep`の後に呼ぶと例外になりました。3.0では、contentハンドラがブロックせずにサブリクエストのレスポンスを待ち、その内容で自分のレスポンスを返せます。',
-      'On 2.x, `sub_request` in a content handler was not documented, and calling it after `sleep` raised. On 3.0 a content handler waits for the response of the subrequest without blocking and can send its own response from it.',
+      'contentハンドラは、サブリクエストのレスポンスをブロックせずに待ち、その内容でレスポンスを返せます。',
+      'Wait for a subrequest without blocking and use its result in the response.',
     ],
     href: prefix + '/guides/subrequest/',
     link: ['サブリクエストの結果を使うガイド', 'Guide: answer from the response of a subrequest'],
   },
   {
-    title: ['ヘッダが二重に送られず、効かない呼び出しは例外になる', 'Headers are not sent twice, and calls without effect raise'],
+    title: ['同名のヘッダを二重に送らず、効果の無い呼び出しで例外を発生させる', 'Headers are not sent twice, and calls without effect raise'],
     text: [
-      '2.xでは、スクリプトが足したリクエストヘッダと`proxy_set_header`の同じ名前のヘッダが2行とも転送され、そのハンドラでは効かないメソッドを呼んでもエラーになりませんでした。3.0では`proxy_set_header`の1行だけが送られ、効かないメソッドの呼び出しとnginxが受け付けない変数への代入は、例外になります。',
-      'On 2.x, a request header that a script added and the header of the same name from `proxy_set_header` both went to the upstream, and calling a method that has no effect in the handler raised no error. On 3.0 only the line of `proxy_set_header` goes, and such a call, or an assignment of a variable that nginx refuses, raises.',
+      '3.0は、同じ名前のヘッダを上流へ二重に送りません。log handlerと出力フィルタでは、リクエストを変えても効きません。3.0では、そこでリクエストを変えるメソッドを呼ぶと、`RuntimeError`が発生します。',
+      'Prevent duplicate upstream headers and raise on method calls that have no effect.',
     ],
     href: prefix + '/guides/upstream-headers/',
     link: ['上流に送るヘッダを決めるガイド', 'Guide: set the request headers that an upstream gets'],
@@ -124,54 +129,89 @@ const earlierItems = [
   {
     title: ['mruby 4.1の文法とメソッドを使う', 'Use the syntax and methods of mruby 4.1'],
     text: [
-      '2.xが同梱するmrubyは3.3.0です。3.0はmruby 4.1.0を同梱し、パターンマッチ(`case`/`in`)、ブロックの`it`、mruby 3.4から4.1までに増えたメソッドを使えます。alpha.5までのプレリリースは、4.1.0-rc2を同梱しています。',
-      '2.x bundles mruby 3.3.0. 3.0 bundles mruby 4.1.0 (the pre-releases up to alpha.5 bundle 4.1.0-rc2), so scripts can use pattern matching (`case`/`in`), `it` in blocks, and the methods that mruby 3.4 to 4.1 added.',
+      'パターンマッチやブロックの`it`が使えます。',
+      'Use pattern matching and `it` in blocks.',
     ],
     href: prefix + '/guides/pattern-matching/',
     link: ['パターンマッチで振り分けるガイド', 'Guide: match a request with Ruby patterns'],
   },
 ];
+const change = ja ? '変化' : 'Change';
 
 ---
-<section class="v3-now" aria-labelledby="now-title">
+{!measured && <section class="v3-now" aria-labelledby="now-title">
   <div class="home-copy">
-    <h2 id="now-title">{ja ? `${release}でいま使えるもの` : `What ${release} gives you now`}</h2>
-    <p>{ja
+    <h2 id="now-title">{ja
+      ? <><span class="version-label">{release}</span><wbr />でいま使えるもの</>
+      : <>What <span class="version-label">{release}</span> gives you now</>}</h2>
+    <p><VersionText text={ja
       ? `${release}は、3.0に向けたプレリリースです。本番では安定版の2.7を使い、3.0はテスト環境で試してください。`
-      : `${release} is a pre-release of 3.0. Use the stable 2.7 line in production, and try 3.0 in a test environment.`}</p>
-    <p><a href={releaseUrl}>{ja ? `${release}のリリースノートと、更新前に確認する挙動の変更` : `Release notes of ${release}, with the behavior changes to read before upgrading`}</a></p>
+      : `${release} is a pre-release of 3.0. Use the stable 2.7 line in production, and try 3.0 in a test environment.`} /></p>
+    <p><a href={releaseUrl}><VersionText text={ja ? `${release}のリリースノートと、更新前に確認する挙動の変更` : `Release notes of ${release}, with the behavior changes to read before upgrading`} /></a></p>
     <p><a href={prefix + '/releases/migration/'}>{ja ? '2.xから3.0への移行の手引き' : 'Migrating from 2.x to 3.0'}</a></p>
-    <p>{ja
-      ? `${release}で、AIゲートウェイに必要な次の2つの機能と、それらで作ったエージェントプロキシのリファレンス実装が入りました。2つの機能は、上の共有辞書と組み合わせて使えます。同梱のmrubyも、4.1.0のrc2から正式版になりました。`
-      : `${release} adds two parts that an AI gateway needs, which work with the shared dictionary above, and the reference implementation of an agent proxy built on them. It also bundles the final mruby 4.1.0 in place of 4.1.0-rc2.`}</p>
   </div>
-  <ul class="now-list">
-    {newItems.map((item) => <li>
-      <h3>{item.title[ja ? 0 : 1]}</h3>
-      <p>{parts(item.text[ja ? 0 : 1]).map((part, i) => (i % 2 ? <code>{part}</code> : part))}</p>
-      <a href={item.href}>{item.link[ja ? 0 : 1]}</a>
-    </li>)}
-  </ul>
-  <div class="home-copy">
-    <p>{ja
-      ? '3.0.0-alpha.5までのプレリリースでも、上の共有辞書のほかに、2.xから次の5つがすでに変わっています。'
-      : 'The pre-releases up to 3.0.0-alpha.5 already changed these five points against 2.x, besides the shared dictionary above.'}</p>
-  </div>
-  <ul class="now-list">
-    {earlierItems.map((item) => <li>
-      <h3>{item.title[ja ? 0 : 1]}</h3>
-      <p>{parts(item.text[ja ? 0 : 1]).map((part, i) => (i % 2 ? <code>{part}</code> : part))}</p>
-      <a href={item.href}>{item.link[ja ? 0 : 1]}</a>
-    </li>)}
-  </ul>
-  <div class="now-measured">
-    <h3>{ja ? `${month}に${base}と比べた、リクエストあたりの命令数` : `Instructions per request against ${base}, measured in ${month}`}</h3>
-    <p>{ja
+  <section class="now-release-group" aria-labelledby="now-new-title">
+    <div class="home-copy">
+      <h3 id="now-new-title">{ja
+        ? <><span class="version-label">{release}</span>で追加</>
+        : <>Added in <span class="version-label">{release}</span></>}</h3>
+      <p><VersionText text={ja
+        ? `${release}で、AIゲートウェイに必要な次の2つの機能と、それらで作ったエージェントプロキシのリファレンス実装が入りました。2つの機能は、上のshared dictと組み合わせて使えます。同梱のmrubyも、4.1.0のrc2から正式版になりました。`
+        : `${release} adds two parts that an AI gateway needs, which work with the shared dictionary above, and the reference implementation of an agent proxy built on them. It also bundles the final mruby 4.1.0 in place of 4.1.0-rc2.`} /></p>
+    </div>
+    <ul class="now-list" role="list">
+      {newItems.map((item) => <li>
+        <h4>{item.title[ja ? 0 : 1]}</h4>
+        <p>{parts(item.text[ja ? 0 : 1]).map((part, i) => (i % 2 ? <code>{part}</code> : <VersionText text={part} />))}</p>
+        <a href={item.href}>{item.link[ja ? 0 : 1]}</a>
+      </li>)}
+    </ul>
+  </section>
+  <section class="now-release-group" aria-labelledby="now-earlier-title">
+    <div class="home-copy">
+      <h3 id="now-earlier-title">{ja
+        ? <><span class="version-label">{earlierRelease}</span>までに追加</>
+        : <>Added through <span class="version-label">{earlierRelease}</span></>}</h3>
+      <p><VersionText text={ja
+        ? `${earlierRelease}までのプレリリースでも、上のshared dictのほかに、2.xから次の5つがすでに変わっています。`
+        : `The pre-releases up to ${earlierRelease} already changed these five points against 2.x, besides the shared dictionary above.`} /></p>
+    </div>
+    <ul class="now-list now-earlier-list" role="list">
+      {earlierItems.map((item) => <li>
+        <h4>{item.title[ja ? 0 : 1]}</h4>
+        <p>{parts(item.text[ja ? 0 : 1]).map((part, i) => (i % 2 ? <code>{part}</code> : <VersionText text={part} />))}</p>
+        <a href={item.href}>{item.link[ja ? 0 : 1]}</a>
+      </li>)}
+    </ul>
+  </section>
+</section>}
+{measured && <section class="now-measured" aria-labelledby="measured-title">
+    <h2 id="measured-title">{ja
+      ? <>{month}に<span class="version-label">{base}</span>と比べた<wbr />リクエストあたりの命令数</>
+      : <>Instructions per request against <span class="version-label">{base}</span>, measured in {month}</>}</h2>
+    <p><VersionText text={ja
       ? `下の表は、nginxが1リクエストで実行する命令の数を、${base}と比べたものです。どちらのバージョンでも測れる${report.rows.length}のシナリオのうち${fewer.length}で、${release}のnginxがリクエストごとに実行した命令の数は、${base}より少なくなりました。増えたのは${more.length}つです。値はcallgrindで数えた命令数で、実行時間ではありません。`
-      : `The table compares the instructions that nginx runs per request with ${base}. In ${fewer.length} of the ${report.rows.length} scenarios that both releases can run, nginx with ${release} ran fewer instructions per request than with ${base}, and more in the ${more.length === 1 ? 'other one' : `other ${more.length}`}. These are instruction counts from callgrind, not times.`}</p>
-    <table>
-      <thead><tr><th scope="col">{ja ? 'シナリオ' : 'Scenario'}</th><th scope="col" class="num">{base}</th><th scope="col" class="num">{release}</th><th scope="col">{ja ? '変化' : 'Change'}</th></tr></thead>
-      <tbody>{rows.map((r) => <tr data-scenario={r.scenario}><th scope="row">{r.name}</th><td class="num">{number(r.base)}</td><td class="num">{number(r.head)}</td><td class="num">{percent(r.change)}</td></tr>)}</tbody>
+      : `The table compares the instructions that nginx runs per request with ${base}. In ${fewer.length} of the ${report.rows.length} scenarios that both releases can run, nginx with ${release} ran fewer instructions per request than with ${base}, and more in the ${more.length === 1 ? 'other one' : `other ${more.length}`}. These are instruction counts from callgrind, not times.`} /></p>
+    <p><VersionText text={ja
+      ? `${base}は、${release}を公開した時点の安定版で、性能を比べる基準にしました。${month}に測りました。`
+      : `${base} was the stable release used for comparison when ${release} was published. The measurement was made in ${month}.`} /></p>
+    <table class="perf-table" role="table" aria-labelledby="measured-title">
+      <thead role="rowgroup">
+        <tr role="row">
+          <th role="columnheader" scope="col">{ja ? 'シナリオ' : 'Scenario'}</th>
+          <th role="columnheader" scope="col" class="num version-label">{base}</th>
+          <th role="columnheader" scope="col" class="num version-label">{release}</th>
+          <th role="columnheader" scope="col" class="num">{change}</th>
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        {rows.map((r) => <tr role="row" data-scenario={r.scenario}>
+          <th role="rowheader" scope="row">{r.name}</th>
+          <td role="cell" class="num" data-label={base}>{number(r.base)}</td>
+          <td role="cell" class="num" data-label={release}>{number(r.head)}</td>
+          <td role="cell" class="num" data-label={change}>{percent(r.change)}</td>
+        </tr>)}
+      </tbody>
     </table>
     <p class="now-method">{ja
       ? <>測り方：<code>sh test/perf/compare.sh</code>で、callgrind上で動かしたnginxに、{number(report.warmup)}件のウォームアップの後、{number(report.n)}件のリクエストを送って命令数を数えました。{units.map((u) => <><code>{u}</code>だけは、リクエストではなくTCPセッションごとに数えています。</>)}arm64のMacのDockerで、Ubuntu 22.04のコンテナを使っています。表の値は、GCを含む命令数の合計です。</>
@@ -179,5 +219,74 @@ const earlierItems = [
     <p class="now-method">{ja
       ? <>{report.rows.length}のシナリオすべての値、GCを除いた値、キャッシュミスした定数の参照を除いた値は、<a href={report.source}>この比較を記録したPR(#{report.number})</a>にあります。</>
       : <>The values of all {report.rows.length} scenarios, and the values without GC and without the constant lookups that missed mruby's cache, are in <a href={report.source}>the pull request that recorded this comparison (#{report.number})</a>.</>}</p>
-  </div>
-</section>
+</section>}
+
+<style>
+  .now-release-group {
+    margin-top: var(--space-6);
+  }
+  .now-release-group + .now-release-group {
+    margin-top: var(--space-9);
+  }
+  .now-list h4 {
+    margin: 0;
+  }
+  .now-measured .perf-table {
+    display: table;
+    width: 100%;
+    margin-top: var(--space-4);
+  }
+  .now-measured .perf-table :is(th, td) {
+    min-width: 0;
+    padding-inline: var(--space-4) 0;
+    vertical-align: top;
+  }
+  .now-measured .perf-table :is(th, td):first-child {
+    padding-inline-start: 0;
+  }
+  .now-measured .perf-table .num {
+    white-space: nowrap;
+    text-align: end;
+  }
+  @media (max-width: 50rem) {
+    .now-release-group + .now-release-group {
+      margin-top: var(--space-8);
+    }
+  }
+  @media (max-width: 36rem) {
+    .now-measured .perf-table, .perf-table tbody {
+      display: block;
+    }
+    .perf-table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .perf-table tbody tr {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(max-content, 1fr));
+      gap: var(--space-2) var(--space-3);
+      padding-block: var(--space-3);
+      border-bottom: 1px solid var(--color-border);
+    }
+    .perf-table tbody th {
+      grid-column: 1 / -1;
+    }
+    .now-measured .perf-table tbody :is(th, .num) {
+      padding: 0;
+      border: 0;
+      text-align: start;
+    }
+    .perf-table td::before {
+      content: attr(data-label);
+      content: attr(data-label) / "";
+      display: block;
+      color: var(--color-text-muted);
+      font-family: var(--font-body);
+      font-size: var(--text-caption);
+      line-height: var(--leading-caption);
+    }
+  }
+</style>

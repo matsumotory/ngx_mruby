@@ -79,16 +79,18 @@ async function visitContext(engine, width, height, lang, pages) {
       }
       await page.evaluate(() => document.fonts.ready);
       const base = `${engine}-${id}-${lang}-${width}`;
-      // The strip of development practices of the index pages shows the
-      // local stand-ins here; check-live.mjs fetches the real images with
-      // retries, so this smoke never waits on the services.
+      // The badges show the local stand-ins here: the strip of every badge
+      // on the 2.x entry, the one badge of the hero's CI line on the home
+      // page (site/DESIGN.md, "Components"). check-live.mjs fetches the real
+      // images with retries, so this smoke never waits on the services.
       if (id === 'home' || id === 'v2-entry') {
-        const count = projectBadges(id === 'home' ? 'next' : 'master', 'en').length;
-        await page.waitForFunction((count) => {
-          const images = [...document.querySelectorAll('.project-badges img')];
+        const selector = id === 'home' ? '.project-quality img' : '.project-badges img';
+        const count = id === 'home' ? 1 : projectBadges('master', 'en').length;
+        await page.waitForFunction(([selector, count]) => {
+          const images = [...document.querySelectorAll(selector)];
           return images.length === count && images.every(image => image.complete && image.naturalWidth > 0);
-        }, count);
-        await page.locator('.project-badges img').evaluateAll(images => Promise.all(images.map(image => image.decode())));
+        }, [selector, count]);
+        await page.locator(selector).evaluateAll(images => Promise.all(images.map(image => image.decode())));
       }
       await page.screenshot({ path: path.join(out, `${base}-first.png`) });
       await page.locator('.site-footer').scrollIntoViewIfNeeded();

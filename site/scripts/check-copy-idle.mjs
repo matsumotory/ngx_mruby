@@ -7,7 +7,7 @@ import path from 'node:path';
 import { chromium, webkit } from 'playwright';
 import { serve } from './lib/serve.mjs';
 import { patternsFor } from './lib/patterns.mjs';
-import { homeColors } from './lib/tokens.mjs';
+import { themeColors } from './lib/tokens.mjs';
 
 const site = path.resolve(new URL('..', import.meta.url).pathname);
 const server = await serve(path.join(site, 'dist'));
@@ -43,7 +43,7 @@ try {
           const active = state.surfaces.filter(surface => surface.duration.split(',').some(value => parseFloat(value) !== 0) && surface.transition !== 'none');
           if (active.length) failures.push(`${label}: ${active.length} idle copy surfaces can animate before interaction: ${JSON.stringify(active[0])}`);
           if (state.running.length) failures.push(`${label}: animations running at load: ${JSON.stringify(state.running)}`);
-          const tokens = new Set(Object.values(homeColors(theme)));
+          const tokens = new Set(Object.values(themeColors(theme)));
           for (const surface of state.surfaces) {
             const rgb = surface.background.match(/^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/);
             if (!rgb) {

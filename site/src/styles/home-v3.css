@@ -1,102 +1,59 @@
-/* One reading sequence: purpose, a request and its Ruby rule, observed route,
-   then the matching local exercise. The same light falls across the page. */
-html:has(.home-v3) .main-frame {
-  background-color: var(--color-scene-deep);
-  background-image: radial-gradient(ellipse at 15% 0, var(--color-scene-light), transparent 50%), linear-gradient(160deg, var(--color-scene-face), var(--color-scene-deep) 55%);
-  background-repeat: no-repeat;
-  background-size: 100% 1300px;
-}
-html:has(.home-v3) header.header { background-color: var(--color-scene-deep); border-bottom-color: var(--color-scene-edge); }
-html:has(.home-v3) .content-panel:first-of-type { padding-top: var(--space-9); }
-/* The heading keeps its sizing column. The Japanese introduction gives
-   prose a shorter measure and aligns the logo with that reading block. */
-.home-v3 .v3-intro { display: grid; grid-template-columns: minmax(0,1fr) 160px; align-items: center; gap: var(--space-7); }
+/* The home pages (DESIGN.md, "Layout", home page): full-width heading, then the hero text and the short traced example. */
+html:has(.home-v3) .content-panel:first-of-type { padding-top: var(--space-8); }
+.home-v3 .v3-intro { display: block; }
 html:has(.home-v3) .brand-title { display: block; }
-html:has(.home-v3) .brand-showcase { width: 160px; height: 160px; }
-.home-v3 .v3-intro > .brand-showcase { margin: 0; }
-html:has(.home-v3) h1#_top { margin: 0; max-width: 20ch; letter-spacing: -0.04em; }
-html[lang="ja"]:has(.home-v3) h1#_top { max-width: 15em; letter-spacing: -0.03em; }
+html:has(.home-v3) h1#_top { margin: 0; max-width: none; letter-spacing: -0.025em; }
+html[lang="ja"]:has(.home-v3) h1#_top { letter-spacing: -0.03em; }
 .headline-line { display: block; }
-/* The heading's column is the container whose width sets the English size
-   at every width (tokens.css). */
 html:has(.home-v3) .brand-title .hero-heading { container-type: inline-size; }
-/* From 801 px the heading takes one line in both languages (tokens.css):
-   the Japanese phrases run inline. */
-@media (min-width: 801px) {
-  html:has(.home-v3) h1#_top, html[lang="ja"]:has(.home-v3) h1#_top { max-width: none; }
-  .headline-line { display: inline; }
-}
-/* The column of the Japanese heading, whose width its size follows (tokens.css) */
 .headline-box { min-width: 0; container-type: inline-size; }
-/* Prose shares one reading measure and rhythm from the hero to the last
-   section. Figures and groups of independent articles use the outer container. */
+@media (min-width: 801px) { .headline-line { display: inline; } }
 .home-v3 .home-copy { display: flex; flex-direction: column; gap: var(--space-4); max-width: var(--measure); }
 .home-v3 .home-copy > * { max-width: none; margin: 0; }
-.home-v3 .home-copy p { color: var(--color-text-muted); }
-/* English keeps a character-based measure. Japanese preserves three
-   semantic paragraphs with a closer rhythm and a measure between the
-   heading column and the shared section prose. */
-.home-v3 .v3-hero-text > .home-copy { max-width: 68ch; margin-top: var(--space-4); }
-html[lang="ja"] .home-v3 .v3-hero-text > .home-copy { max-width: none; gap: var(--space-3); }
-@media (min-width: 801px) {
-  html[lang="ja"] .home-v3 .v3-intro {
-    --hero-heading-width: calc(100% - 160px - var(--space-7));
-    --hero-copy-width: min(var(--hero-heading-width), calc((var(--hero-heading-width) + var(--measure)) / 2));
-    grid-template-columns: minmax(0, var(--hero-copy-width)) var(--space-7) 160px minmax(0, 1fr);
-    gap: 0;
-  }
-  html[lang="ja"] .home-v3 .v3-hero-text { display: contents; }
-  html[lang="ja"] .home-v3 .v3-hero-text > .brand-title { grid-area: 1 / 1 / 2 / -1; width: var(--hero-heading-width); }
-  html[lang="ja"] .home-v3 .v3-hero-text > .home-copy { grid-area: 2 / 1; }
-  html[lang="ja"] .home-v3 .v3-intro > .brand-showcase { grid-area: 2 / 3; margin-top: var(--space-4); }
-  html[lang="ja"] .home-v3 .v3-entry { grid-area: 3 / 1 / 4 / -1; width: var(--hero-heading-width); }
-}
-.home-v3 .v3-entry { margin-top: var(--space-6); }
+.home-v3 .home-copy p { color: var(--color-text-primary); }
+
+html[lang="ja"] .home-v3 .v3-hero-body > .home-copy { gap: var(--space-3); }
+
 .home-v3 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-5); margin: 0; }
-/* The copper rim stays visible on all four sides; only the inner light
-   changes sides when pressed, so no edge merges into the dark face. */
-.site-markdown-content .home-v3 .button-primary { padding: var(--space-3) var(--space-5); border: 1px solid var(--color-button-edge); border-radius: var(--radius-control); color: var(--color-button-text); background: linear-gradient(155deg, var(--color-button-fill), var(--color-button-low)); box-shadow: inset 0 1px 0 var(--color-button-edge); }
-.site-markdown-content .home-v3 .button-primary:active { box-shadow: inset 0 -1px 0 var(--color-button-edge); }
+.site-markdown-content .home-v3 .button-primary { padding: var(--space-3) var(--space-5); border: 1px solid var(--color-accent); border-radius: var(--radius-control); color: var(--color-bg-primary); background: var(--color-accent); }
+.site-markdown-content .home-v3 .button-primary:hover { text-decoration: underline; }
 /* The status in two lines: the version in development, then the stable
    version's documentation with its release badge */
-.home-v3 .v3-status { color: var(--color-text-muted); margin: var(--space-4) 0 0; }
+.home-v3 .v3-status { color: var(--color-text-muted); margin: 0; }
 .home-v3 .v3-status p { margin: 0; }
 .home-v3 .v3-status a { color: inherit; }
 .home-v3 > section { margin-top: var(--space-9); }
-/* 4.10: the strip of development practices belongs to the hero: 32 px
-   below the status line, 80 px above the next section */
-.home-v3 > .project-badges { max-width: none; margin-top: var(--space-6); }
-.home-v3 h2::before { display: none !important; }
+
 .home-v3 h2 { padding: 0; margin: 0; }
 /* Steps own their height; neither a disclosure nor a tall response reserves
    an empty neighbouring column. */
-.home-v3 .v3-flow { display: block; max-width: none; margin: var(--space-6) 0 0; padding: 0; border: 1px solid var(--color-scene-edge); border-radius: 12px; background-color: var(--color-bg-primary); background-image: linear-gradient(135deg, var(--color-scene-face), transparent 55%); box-shadow: 0 24px 48px var(--color-scene-deep), inset 0 1px 0 var(--color-text-muted); }
+.home-v3 .v3-flow { display: block; max-width: var(--site-content-width); margin: var(--space-6) 0 0; padding: 0; border: 0; background: transparent; }
 .home-v3 .flow-title { margin: 0; font-size: var(--text-h3); line-height: var(--leading-h3); font-weight: var(--weight-h3); }
-.route-controls:not([hidden]) { display: flex; flex-wrap: wrap; gap: var(--space-2); position: sticky; top: var(--header-height); z-index: 2; margin: 0; padding: var(--space-4) var(--space-6); border-bottom: 1px solid var(--color-scene-edge); background: var(--color-scene-face); border-radius: 12px 12px 0 0; }
-.route-controls button { appearance: none; margin: 0; min-height: 44px; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-scene-edge); border-radius: var(--radius-control); background-color: var(--color-bg-primary); color: var(--color-text-primary); font: inherit; cursor: pointer; }
-.route-controls button[aria-pressed="true"] { background: var(--color-scene-warm); border-color: var(--color-code-number); color: var(--color-code-number); }
-.v3-flow[data-route="b"] button[aria-pressed="true"] { background: var(--color-scene-violet); border-color: var(--color-signal-violet); color: var(--color-signal-violet); }
+.route-controls:not([hidden]) { display: flex; flex-wrap: wrap; gap: var(--space-2); position: sticky; top: var(--header-height); z-index: 2; margin: 0; padding: var(--space-4) 0; border-bottom: 1px solid var(--color-border-strong); background: var(--color-bg-primary); border-radius: 0; }
+.route-controls button { appearance: none; margin: 0; min-height: 44px; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); background-color: var(--color-bg-primary); color: var(--color-text-primary); font: inherit; cursor: pointer; }
+.route-controls button[aria-pressed="true"] { background: var(--color-code-mark); border-color: var(--color-accent); color: var(--color-text-primary); font-weight: 600; }
+.v3-flow[data-route="b"] button[aria-pressed="true"] { background: var(--color-code-mark); border-color: var(--color-accent); color: var(--color-text-primary); }
 .home-v3 .routing-workspace { margin: 0; padding: 0; list-style: none; counter-reset: route-step; }
-.home-v3 .flow-step { max-width: none; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.5fr); gap: var(--space-6); align-items: start; margin: 0; padding: var(--space-6); border-bottom: 1px solid var(--color-border); counter-increment: route-step; }
+.home-v3 .flow-step { max-width: none; display: grid; grid-template-columns: minmax(0,1fr); gap: var(--space-6); align-items: start; margin: 0; padding: var(--space-6) 0; border-bottom: 1px solid var(--color-border); counter-increment: route-step; }
 .flow-step > div { min-width: 0; margin: 0; }
 .flow-description .flow-title::before { content: counter(route-step) ". "; color: var(--color-text-muted); }
-.home-v3 .flow-description p { color: var(--color-text-muted); margin: var(--space-3) 0 0; }
-.request-payload code, .provider-node code { display: block; padding: 0; background: transparent; white-space: pre-wrap; overflow-wrap: anywhere; margin: var(--space-3) 0 0; }
-.request-payload code:first-child { margin-top: 0; }
-.request-model { color: var(--color-code-number); }
-.v3-flow[data-route="b"] .request-model { color: var(--color-signal-violet); }
+.home-v3 .flow-description p { color: var(--color-text-primary); margin: var(--space-3) 0 0; }
+.provider-node code { display: block; padding: 0; background: transparent; white-space: pre-wrap; overflow-wrap: normal; margin: var(--space-3) 0 0; }
+.request-payload .expressive-code { margin: 0; }
+.request-payload [hidden] { display: none; }
+.request-model { color: var(--color-text-primary); }
+.v3-flow[data-route="b"] .request-model { color: var(--color-text-primary); }
 .home-v3 .route-source-all { margin: 0; padding: 0; border: 0; background: transparent; }
 .route-source .expressive-code, .route-response .expressive-code { margin: 0; }
 .route-source .expressive-code .frame, .route-result .expressive-code .frame { border: 0; background: transparent; }
 .route-source .expressive-code .header, .route-result .expressive-code .header { background: transparent; }
-.v3-flow[data-route="a"] .route-source .ec-line:nth-child(2) { background-color: var(--color-scene-warm); }
-.v3-flow[data-route="b"] .route-source .ec-line:nth-child(3) { background-color: var(--color-scene-violet); }
 .provider-node { margin-top: var(--space-4); }
+.home-v3 .provider-node .provider-label { margin: 0; font-size: var(--text-caption); line-height: var(--leading-caption); color: var(--color-text-muted); }
 .provider-node[hidden], .route-result[hidden] { display: none; }
-.v3-flow[data-route="a"] [data-upstream-title] { color: var(--color-code-number); }
-.v3-flow[data-route="b"] [data-upstream-title] { color: var(--color-signal-violet); }
+.v3-flow[data-route="a"] [data-upstream-title] { color: var(--color-text-primary); }
+.v3-flow[data-route="b"] [data-upstream-title] { color: var(--color-text-primary); }
 .home-v3 .route-result { margin: 0; }
-.home-v3 .v3-flow > figcaption { display: block; font-size: var(--text-caption); line-height: var(--leading-caption); margin: 0; max-width: none; padding: var(--space-4) var(--space-6); color: var(--color-text-muted); }
+.home-v3 .v3-flow > figcaption { display: block; font-size: var(--text-caption); line-height: var(--leading-caption); margin: 0; max-width: none; padding: var(--space-4) 0; color: var(--color-text-muted); }
 .home-v3 .routing-explanation { margin-top: var(--space-6); }
 .home-v3 .source-proof { margin-top: var(--space-5); max-width: none; padding: 0; border: 0; background: transparent; }
 .source-proof > summary { cursor: pointer; color: var(--color-text-muted); padding-block: var(--space-3); }
@@ -105,11 +62,10 @@ html[lang="ja"] .home-v3 .v3-hero-text > .home-copy { max-width: none; gap: var(
 .home-v3 .sample-focused .sample-files { display: block; border: 0; }
 .home-v3 .sample-file { min-width: 0; margin: 0; border: 0; background: var(--color-bg-tertiary); }
 .home-v3 .sample-file-label { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-border); font-size: var(--text-caption); color: var(--color-text-muted); background: var(--color-bg-tertiary); }
-.home-v3 .sample-file-label > span:last-child { color: var(--color-accent-text); }
 .home-v3 .sample-file-label > span:first-child { min-width: 0; }
 .home-v3 .sample-file-label strong { font-weight: 500; color: var(--color-text-primary); }
 .home-v3 .sample-filename { display: block; margin-top: var(--space-2); padding: 0; background: transparent; font-family: var(--font-mono); overflow-wrap: anywhere; }
-.home-v3 .sample-file .expressive-code mark { margin: 0; padding: 0; border-radius: 0; background: var(--color-border); }
+.home-v3 .sample-file .expressive-code mark { margin: 0; padding: 0; border-radius: 0; background: var(--color-code-mark); }
 .home-v3 .sample-file .expressive-code mark::before { display: none; }
 .home-v3 .sample-file .expressive-code { margin: 0; }
 .home-v3 .sample-file .expressive-code .frame { border: 0; border-radius: 0; }
@@ -121,17 +77,17 @@ html[lang="ja"] .home-v3 .v3-hero-text > .home-copy { max-width: none; gap: var(
 .home-v3 .try-workspace { display: flex; flex-direction: column; gap: var(--space-6); margin-top: var(--space-6); }
 .home-v3 .try-workspace > *, .home-v3 .try-next > *, .home-v3 .try-result > * { min-width: 0; margin: 0; }
 .home-v3 .try-next, .home-v3 .try-result { display: flex; flex-direction: column; gap: var(--space-4); }
-.protocol-list { margin-top: var(--space-6); display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-7); }
-.protocol-list > div { display: grid; grid-template-columns: 80px minmax(0,1fr); gap: var(--space-5); margin: 0; }
+.protocol-list { max-width: var(--measure); margin-top: var(--space-6); display: grid; grid-template-columns: minmax(0,1fr); gap: var(--space-7); }
+.protocol-list > div { margin: 0; }
 .protocol-list h3 { margin: 0; }
-.protocol-list p { color: var(--color-text-muted); margin-top: var(--space-3); }
+.protocol-list p { color: var(--color-text-primary); margin-top: var(--space-3); }
 .protocol-list a { display: inline-block; margin-top: var(--space-4); }
 /* Four destinations are a compact list, not a second grid of articles.
    The shared footer keeps the same outer container and its own boundary. */
 .home-v3 .documentation-links { display: flex; flex-direction: column; gap: var(--space-2); padding: 0; margin: var(--space-4) 0 0; list-style: none; }
 .home-v3 .documentation-links li { margin: 0; }
 .documentation-links a { display: inline-block; padding-block: var(--space-1); }
-@keyframes route-confirm { 0%, 100% { background-color: transparent; } 45% { background-color: var(--color-scene-warm); } }
+@keyframes route-confirm { 0%, 100% { background-color: transparent; } 45% { background-color: var(--color-code-mark); } }
 .home-v3 .route-pulse { animation: route-confirm 180ms ease-out; }
 .home-v3 .route-pulse[data-step="rule"] { animation-delay: 180ms; }
 .home-v3 .route-pulse[data-step="response"] { animation-delay: 360ms; }
@@ -141,17 +97,13 @@ html[lang="ja"] .home-v3 .v3-hero-text > .home-copy { max-width: none; gap: var(
   .home-v3 .v3-intro { grid-template-columns: minmax(0,1fr); gap: 0; }
   html:has(.home-v3) .brand-showcase { display: none; }
   .home-v3 > section { margin-top: var(--space-7); }
-  .home-v3 > .project-badges { margin-top: var(--space-5); }
-  .home-v3 .v3-entry { margin-top: var(--space-5); }
   .home-v3 .actions { gap: var(--space-4); }
   .home-v3 .v3-flow { display: block; margin-top: var(--space-5); }
-  .home-v3 .flow-step { grid-template-columns: minmax(0,1fr); gap: var(--space-4); padding: var(--space-5); }
-  .route-controls:not([hidden]) { padding: var(--space-3) var(--space-5); }
+  .home-v3 .flow-step { grid-template-columns: minmax(0,1fr); gap: var(--space-4); padding: var(--space-5) 0; }
+  .route-controls:not([hidden]) { padding: var(--space-3) 0; }
   .v3-flow :is(summary, .copy button) { scroll-margin-top: calc(var(--header-height) + var(--space-9)); }
-  .home-v3 .v3-flow > figcaption { padding: var(--space-4) var(--space-5); }
+  .home-v3 .v3-flow > figcaption { padding: var(--space-4) 0; }
   .protocol-list { grid-template-columns: minmax(0,1fr); gap: var(--space-6); }
-  .protocol-list > div { grid-template-columns: 64px minmax(0,1fr); gap: var(--space-4); }
-  .protocol-list img { width: 64px; height: 64px; }
   .home-v3 .try-workspace { gap: var(--space-5); margin-top: var(--space-5); }
 }
 
@@ -160,14 +112,13 @@ html[lang="ja"] .home-v3 .v3-hero-text > .home-copy { max-width: none; gap: var(
 .home-v3 .expressive-code pre { box-sizing: border-box; width: 100%; max-width: 100%; padding-inline: 0; }
 .home-v3 .expressive-code pre.wrap > code { flex: 1 1 auto; width: 100%; min-width: 0; }
 
-/* Each use case keeps its heading, status and explanation together. Two
-   complete articles share a row on desktop; mobile follows document order. */
-.direction-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8) var(--space-7); margin-top: var(--space-6); }
+/* Each use case follows the same reading edge, with its status and explanation. */
+.direction-list { max-width: var(--measure); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8) var(--space-7); margin-top: var(--space-6); }
 .home-v3 .direction-usecase { min-width: 0; margin: 0; }
 .direction-usecase > * { min-width: 0; margin: 0; }
 .direction-list h3 { margin: 0; }
 .direction-list .direction-status { margin: var(--space-2) 0 var(--space-4); color: var(--color-text); }
-.direction-list p { color: var(--color-text-muted); margin: 0 0 var(--space-4); }
+.direction-list p { color: var(--color-text-primary); margin: 0 0 var(--space-4); }
 @media (max-width: 800px) {
   .direction-list { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); margin-top: var(--space-5); }
 }
@@ -181,7 +132,7 @@ html[lang="ja"] .home-v3 .v3-hero-text > .home-copy { max-width: none; gap: var(
 .home-v3 .shared-dict-caption { max-width: min(var(--measure), 32rem); }
 .home-v3 .v3-shared-dict > .home-copy:last-child { margin-top: var(--space-6); }
 .home-v3 .shared-dict-notes { margin: 0; padding-left: var(--space-5); }
-.home-v3 .shared-dict-notes li { color: var(--color-text-muted); margin: 0; }
+.home-v3 .shared-dict-notes li { color: var(--color-text-primary); margin: 0; }
 .home-v3 .shared-dict-notes li + li { margin-top: var(--space-2); }
 @media (max-width: 800px) {
   .home-v3 .shared-dict-code { margin-top: var(--space-5); }
@@ -194,36 +145,130 @@ html[lang="ja"] .home-v3 .v3-hero-text > .home-copy { max-width: none; gap: var(
    release adds and what earlier pre-releases added, each introduced by a
    paragraph and set apart from the other by about twice the gap between
    the items of a list (--space-9 against --space-7, and --space-8 against
-   --space-6 on narrow screens); their items share a row on desktop, like the use cases, and stack
-   on narrow screens. */
+   --space-6 on narrow screens); each item follows the previous one at every width. */
 .home-v3 .now-measured { max-width: var(--measure); margin-top: var(--space-8); }
 .home-v3 .now-measured > * { max-width: none; margin: 0; }
-.home-v3 .now-measured h3 { margin: 0; }
-.home-v3 .now-measured > p { color: var(--color-text-muted); margin-top: var(--space-3); }
-/* Four short columns fit the narrow screen, so the table keeps its width
-   instead of scrolling in its own box (4.9): the cells drop the site's
-   minimum width, and the labels of the first column wrap. The last column,
-   the change, starts --space-4 after the head's numbers, so that two
-   numbers side by side read as two; the other columns keep --space-3, so
-   that the table still fits 320 px without a page scroll (WCAG 1.4.10). */
-.home-v3 .now-measured table { display: table; width: 100%; margin-top: var(--space-4); }
-.site-markdown-content .home-v3 .now-measured :is(th, td) { min-width: 0; padding-inline: var(--space-3) 0; vertical-align: top; }
-.site-markdown-content .home-v3 .now-measured :is(th, td):first-child { padding-inline: 0; }
-.site-markdown-content .home-v3 .now-measured :is(th, td):last-child { padding-inline-start: var(--space-4); }
-.home-v3 .now-measured :is(th, td).num, .home-v3 .now-measured thead th:last-child { text-align: right; }
-/* A number stays whole; a version in the header row breaks only after its
-   hyphen. */
-.site-markdown-content .home-v3 .now-measured td.num { white-space: nowrap; overflow-wrap: normal; }
-.site-markdown-content .home-v3 .now-measured thead th { overflow-wrap: normal; }
+.home-v3 .now-measured h2 { margin: 0; }
+.home-v3 .now-measured > p { color: var(--color-text-primary); margin-top: var(--space-3); }
 /* The note keeps about 40 Japanese characters a line at 14 px (4.4) */
 .home-v3 .now-measured .now-method { max-width: 35rem; font-size: var(--text-caption); line-height: var(--leading-caption); margin-top: var(--space-4); }
-.home-v3 .now-list { max-width: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-7); margin: var(--space-6) 0 0; padding: 0; list-style: none; }
+.home-v3 .now-list { max-width: var(--measure); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-7); margin: var(--space-6) 0 0; padding: 0; list-style: none; }
 .home-v3 .now-list > li { min-width: 0; margin: 0; }
 .home-v3 .now-list h3 { margin: 0; }
-.home-v3 .now-list p { color: var(--color-text-muted); margin: var(--space-3) 0 var(--space-3); }
-.home-v3 .now-list + .home-copy { margin-top: var(--space-9); }
+.home-v3 .now-list p { color: var(--color-text-primary); margin: var(--space-3) 0 var(--space-3); }
+
 @media (max-width: 800px) {
   .home-v3 .now-measured { margin-top: var(--space-7); }
-  .home-v3 .now-list + .home-copy { margin-top: var(--space-8); }
+
   .home-v3 .now-list { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); margin-top: var(--space-5); }
+}
+
+/* Each request, script and response has a title row within its code surface. */
+.home-v3 .shared-dict-code { max-width: var(--site-content-width); gap: var(--space-5); }
+.home-v3 .shared-dict-code h3 { margin: 0 0 var(--space-3); }
+.shared-dict-request .expressive-code { margin: 0; }
+.site-markdown-content .value-thread,
+.site-markdown-content .expressive-code mark { background: var(--color-code-mark); color: var(--color-text-primary); font-weight: 600; border-radius: 0; }
+.home-v3 .shared-dict-code .value-thread { padding: 0; }
+.home-v3 .shared-dict-sources { max-width: var(--measure); margin: var(--space-4) 0 0; font-size: var(--text-caption); }
+.home-v3 .shared-dict-sources a { overflow-wrap: anywhere; }
+.home-v3 .now-list > li + li, .direction-list > .direction-usecase + .direction-usecase { border-top: 1px solid var(--color-border); padding-top: var(--space-6); }
+.home-v3 .flow-step .flow-description { max-width: var(--measure); }
+.home-v3 .route-result .expressive-code pre { background: transparent; }
+.home-v3 .try-workspace { max-width: var(--site-content-width); }
+
+.shared-dict-result .result-key { display: table; margin-top: var(--space-1); }
+
+.home-v3 :is(.route-result, .try-result) .expressive-code pre,
+.home-v3 :is(.route-result, .try-result) .expressive-code .frame.has-title:not(.is-terminal) .header { background: transparent; }
+
+/* The value marks of DESIGN.md, "Components": input, deciding line and result as distinct roles. */
+.home-v3 .headline-english { display: block; }
+.home-v3 .project-quality { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-4); font-size: var(--text-caption); color: var(--color-text-muted); }
+.home-v3 .project-quality a { display: inline-flex; align-items: center; min-height: var(--space-5); color: inherit; }
+.home-v3 .direction-status { color: var(--color-text-muted); }
+.site-markdown-content .home-v3 .button-primary { background: var(--color-button-bg); color: var(--color-button-text); border-color: var(--color-button-bg); }
+.home-v3 .shared-dict-result table { display: table; table-layout: auto; width: auto; margin: 0; }
+.shared-dict-result .result-note { text-align: start; font-size: var(--text-caption); color: var(--color-text-muted); margin-bottom: var(--space-3); }
+.site-markdown-content .shared-dict-result :is(th, td) { min-width: 0; padding: var(--space-3) var(--space-6) var(--space-3) 0; vertical-align: top; }
+.site-markdown-content .shared-dict-result :is(th, td):first-child { padding-inline-start: 0; white-space: nowrap; }
+.shared-dict-result th:nth-child(3) { white-space: nowrap; }
+.shared-dict-result th small { display: block; font-size: var(--text-caption); font-weight: 400; }
+.site-markdown-content .shared-dict-result code { white-space: normal; overflow-wrap: normal; padding: 0; background: transparent; }
+.shared-dict-result .mobile-label { display: none; }
+.shared-dict-result .result-count code { white-space: nowrap; }
+.v3-flow .trace-decision[data-trace-route] { background: transparent; }
+.v3-flow[data-route="a"] .trace-decision[data-trace-route="a"],
+.v3-flow[data-route="b"] .trace-decision[data-trace-route="b"] { background: var(--color-decision); }
+.v3-flow[data-route="a"] [data-trace-route="b"] :is(.trace-input, .trace-result),
+.v3-flow[data-route="b"] [data-trace-route="a"] :is(.trace-input, .trace-result) { color: var(--color-text-primary); font-weight: 400; text-decoration: none; outline: 0; }
+@media (max-width: 800px) {
+  .home-v3 .headline-english { display: inline; }
+  .site-markdown-content .shared-dict-result :is(table, tbody) { display: block; }
+  .shared-dict-result thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+  .shared-dict-result tr { display: grid; grid-template-columns: auto 1fr auto; align-items: start; gap: var(--space-3); padding-block: var(--space-4); border-bottom: 1px solid var(--color-border); }
+  .site-markdown-content .shared-dict-result :is(th, td) { padding: 0; border: 0; }
+  .shared-dict-result .mobile-label { display: block; font-family: var(--font-body); font-size: var(--text-caption); color: var(--color-text-muted); }
+  .shared-dict-result .result-body { grid-column: 1 / -1; width: auto; }
+  .shared-dict-result .result-status { white-space: nowrap; }
+}
+
+.request-payload .trace-input { white-space: nowrap; }
+
+.home-v3 .headline-tail { white-space: nowrap; }
+
+/* Earlier capabilities are short summaries, in source reading order. */
+.home-v3 .now-earlier-list { gap: var(--space-4); }
+.home-v3 .now-earlier-list > li + li { padding-top: var(--space-4); }
+.home-v3 .now-earlier-list h4 { margin: 0; }
+.home-v3 .now-earlier-list p { margin-block: var(--space-2); }
+/* All code toolbars, including outputs, share the enclosing code plane. */
+.home-v3 .expressive-code .frame:has(.copy),
+.home-v3 .expressive-code .frame .header.code-toolbar,
+.home-v3 .expressive-code .frame:has(.copy) pre { background: var(--color-bg-tertiary); }
+
+/* Source order: prose, action, example, then release and CI context. */
+html:has(.home-v3) .site-container { margin-inline: auto; }
+.home-v3 .v3-hero-body { display: grid; grid-template-columns: minmax(0, 1fr); max-width: var(--measure); margin-top: var(--space-5); }
+.home-v3 .v3-hero-body > * { min-width: 0; }
+.home-v3 .v3-hero-body > .actions,
+.home-v3 .hero-trace,
+.home-v3 .v3-meta { margin-top: var(--space-5); }
+.home-v3 .v3-intro + .v3-shared-dict { margin-top: var(--space-7); }
+.site-markdown-content .hero-trace { border: 0; border-top: 1px solid var(--color-border-strong); border-radius: 0; background: var(--color-bg-primary); padding: 0; }
+.home-v3 .hero-trace :is(p, ol, li) { margin: 0; max-width: none; }
+.home-v3 .hero-trace > div { margin: 0; }
+.home-v3 .hero-trace :is(.trace-label, .trace-legend, .trace-note, .trace-ordinal, .trace-detail) { font-size: var(--text-caption); line-height: var(--leading-caption); }
+.hero-trace :is(.trace-label, .trace-legend, .trace-note, .trace-ordinal, .trace-count) { color: var(--color-text-muted); }
+.home-v3 .hero-trace .trace-legend { margin-top: var(--space-1); }
+.home-v3 .hero-trace code { background: transparent; padding: 0; border-radius: 0; line-break: normal; }
+.hero-trace-input { padding-block: var(--space-2); }
+.home-v3 .hero-trace .trace-request { margin-top: var(--space-1); line-height: var(--leading-code); }
+.home-v3 .hero-trace .trace-request code { font-size: var(--text-code); }
+.hero-trace-ruby { background: var(--color-bg-tertiary); padding: var(--space-3) 0; }
+.home-v3 .hero-trace-ruby > .trace-label { padding-inline: var(--space-4); }
+.home-v3 .hero-trace .expressive-code { margin: var(--space-1) 0 0; }
+.home-v3 .hero-trace .expressive-code :is(.frame, pre) { border: 0; border-radius: 0; background: transparent; padding: 0; margin: 0; }
+.home-v3 .hero-trace .expressive-code .trace-decision { background: transparent; }
+.hero-trace-responses { padding-top: var(--space-3); }
+.home-v3 .hero-trace-responses > .trace-label { color: var(--color-text-primary); }
+.home-v3 .hero-trace ol { list-style: none; padding: 0; display: grid; grid-template-columns: max-content max-content minmax(0, 1fr); column-gap: var(--space-4); }
+.home-v3 .hero-trace li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: var(--space-4); align-items: baseline; border-top: 1px solid var(--color-border); padding-block: var(--space-2); }
+.hero-trace .trace-ordinal { white-space: nowrap; }
+.hero-trace .trace-count { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.home-v3 .hero-trace .trace-count { font-size: var(--text-code); line-height: var(--leading-code); }
+.home-v3 .hero-trace :is(.trace-response, .trace-body) { font-size: var(--text-code); line-height: var(--leading-code); color: var(--color-text-primary); }
+.hero-trace .trace-body { grid-column: 1 / -1; margin-top: var(--space-1); }
+.home-v3 .hero-trace .trace-note { margin-top: var(--space-1); }
+.home-v3 .hero-trace .trace-detail { display: flex; align-items: center; min-height: 44px; margin-top: var(--space-2); border-top: 1px solid var(--color-border); color: var(--color-text-primary); text-decoration: underline; text-decoration-thickness: 1px; }
+@media (max-width: 1039px) {
+  html:has(.home-v3) .content-panel:first-of-type { padding-top: var(--space-6); }
+}
+@media (min-width: 1040px) {
+  .home-v3 .v3-hero-body { max-width: none; grid-template-columns: minmax(0, 38rem) minmax(0, 1fr); column-gap: var(--space-7); grid-template-rows: auto auto 1fr; }
+  .home-v3 .v3-hero-body > :is(.home-copy, .actions, .v3-meta) { grid-column: 1; }
+  .home-v3 .v3-hero-body > .actions { margin-top: var(--space-6); align-self: start; }
+  .home-v3 .v3-meta { margin-top: var(--space-4); }
+  .home-v3 .hero-trace { grid-column: 2; grid-row: 1 / 4; align-self: start; margin-top: 0; }
+  .home-v3 .v3-intro + .v3-shared-dict { margin-top: var(--space-8); }
 }
