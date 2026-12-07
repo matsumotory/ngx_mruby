@@ -1,11 +1,13 @@
 // Expressive Code's options for the site's code blocks
 // (docs/proposals/site.md, 4.6 "Code blocks"). The themes are written from
 // src/styles/tokens.css by scripts/lib/code-themes.mjs.
-import { defineEcConfig } from 'astro-expressive-code';
+import { defineEcConfig, createRenderer } from 'astro-expressive-code';
+import postcss from 'postcss';
 import { pluginFramesTexts } from '@expressive-code/plugin-frames';
 import { addClassName, getInlineStyles, setInlineStyles } from 'astro-expressive-code/hast';
 pluginFramesTexts.addLocale('ja', { copyButtonTooltip: 'クリップボードにコピー', copyButtonCopied: 'コピーしました！' });
 import { codeThemes } from './scripts/lib/code-themes.mjs';
+import { codePresentation } from './src/lib/code-presentation.mjs';
 import { applySiteUiThemeColors, createBlockLocale } from './scripts/lib/expressive-code-compat.mjs';
 
 // The indent of a wrapped line as a class, not as an inline custom property.
@@ -41,6 +43,20 @@ const indentClasses = {
 const HANGING = 3;
 
 export default defineEcConfig({
+  // Remove the library's unused effects before Astro hashes its stylesheet.
+  // Zero-width markers alone would leave a one-sided border and the tab
+  // gradients in the shipped CSS, even though the page overrides them.
+  customCreateRenderer: async (options) => {
+    const renderer = await createRenderer(options);
+    const css = postcss.parse(renderer.baseStyles);
+    css.walkDecls((decl) => {
+      if (/^(border-(left|inline-start)|box-shadow|text-shadow)/.test(decl.prop)) decl.remove();
+      else if (decl.value.includes('gradient(')) decl.value = 'var(--color-bg-tertiary)';
+      else if (decl.prop === 'border-radius' && ['10px', '0.2rem'].includes(decl.value)) decl.value = '4px';
+    });
+    renderer.baseStyles = css.toString();
+    return renderer;
+  },
   themes: codeThemes(),
   // Keep the colors of the themes as written; scripts/contrast.py is
   // the gate for their contrast.
@@ -48,9 +64,16 @@ export default defineEcConfig({
   // Draw the frame directly from the site tokens.
   ...{
     defaultLocale:'en',cascadeLayer:'site.components',
-    customizeTheme: applySiteUiThemeColors,
+    customizeTheme: (theme) => {
+      const result = applySiteUiThemeColors(theme);
+      result.styleOverrides.textMarkers = {
+        markBackground: 'var(--color-code-mark)',
+        markBorderColor: 'transparent',
+      };
+      return result;
+    },
     getBlockLocale: createBlockLocale(new URL('./src/content/docs/', import.meta.url)),
-    plugins:[{name:'Site block classes',hooks:{postprocessRenderedBlock:({renderData})=>addClassName(renderData.blockAst,'not-content')}}, indentClasses],
+    plugins:[{name:'Site block classes',hooks:{postprocessRenderedBlock:({renderData})=>addClassName(renderData.blockAst,'not-content')}}, indentClasses, codePresentation],
   },
   // No terminal window (4.3 item 1): every block is a code frame,
   // and a title such as nginx.conf is one flat row of text.
@@ -68,7 +91,7 @@ export default defineEcConfig({
     theme.type === 'dark' ? "[data-theme='dark'][data-theme-script]" : "[data-theme='light']",
   useDarkModeMediaQuery: true,
   styleOverrides: {
-    borderWidth: '1px',
+    borderWidth: '0px',
     borderColor: 'var(--color-border)',
     borderRadius: 'var(--radius-code)',
     codeBackground: 'var(--color-bg-tertiary)',
@@ -108,7 +131,10 @@ export default defineEcConfig({
     },
     textMarkers: {
       lineDiffIndicatorMarginLeft:'0.25rem',defaultChroma:'45',backgroundOpacity:'60%',
-      markBackground: 'var(--color-border)',
+      lineMarkerAccentWidth: '0',
+      inlineMarkerBorderWidth: '0px',
+      inlineMarkerBorderRadius: '0px',
+      markBackground: 'var(--color-code-mark)',
       markBorderColor: 'var(--color-border-strong)',
     },
   },

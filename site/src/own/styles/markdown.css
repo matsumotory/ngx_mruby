@@ -128,7 +128,7 @@
 	}
 
 	.site-markdown-content blockquote:not(:where(.not-content *)) {
-		border-inline-start: 1px solid var(--color-border);
+
 		padding-inline-start: 1rem;
 	}
 
@@ -189,7 +189,6 @@
 		--site-details-border-color: var(--color-border);
 		--site-details-border-color--hover: var(--color-accent-text);
 
-		border-inline-start: 2px solid var(--site-details-border-color);
 		padding-inline-start: 1rem;
 	}
 	.site-markdown-content details:not([open]):hover:not(:where(.not-content *)),

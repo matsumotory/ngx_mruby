@@ -8,9 +8,9 @@
 .diagram {
   container: diagram / inline-size;
   margin-top: var(--space-5);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-frame);
-  padding: var(--space-5);
+  border: 0;
+  border-block: 1px solid var(--color-border);
+  padding: var(--space-5) 0;
 }
 .diagram-grid {
   display: grid;
@@ -124,6 +124,6 @@
    a label, 28 characters at 14 px, its line at 320 px */
 @media (max-width: 640px) {
   .diagram {
-    padding: var(--space-3);
+    padding: var(--space-3) 0;
   }
 }

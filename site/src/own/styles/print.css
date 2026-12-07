@@ -58,10 +58,6 @@
 	.site-markdown-content pre {
 		break-inside: avoid;
 	}
-	.expressive-code .frame.is-terminal .header::before {
-		/* Ensure terminal frame dots are visible even if backgrounds are disabled. */
-		box-shadow: inset 99rem 99rem var(--color-border);
-	}
 	.expressive-code .frame.has-title:not(.is-terminal) .header {
 		/* Divide title bar and code without relying on background colors. */
 		background: transparent;
@@ -121,8 +117,4 @@
 	}
 
 	/* user-components/Steps.astro */
-	.site-steps > li::after {
-		/* Ensure steps guidelines are visible when background colors are disabled. */
-		box-shadow: inset 99rem 99rem var(--color-border);
-	}
 }

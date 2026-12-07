@@ -2,7 +2,7 @@
  * The rules that apply the tokens of tokens.css to the site pages
  * (docs/proposals/site.md, 4.3 to 4.8). No color, length or duration here
  * is written as a literal: each is a token, except 0, 1 px and 2 px lines,
- * the 9 px ring of 4.2, and the hanging indent of wrapped code, which counts
+ * and the hanging indent of wrapped code, which counts
  * characters (0ch when Expressive Code gives none) and stops at half of the
  * code area (50cqi). The component defaults sit in cascade layers,
  * and these rules are not layered, so they win over those defaults.
@@ -109,37 +109,11 @@ h1#_top {
   margin-top: var(--space-5);
 }
 
-/* 4.2 and 4.4: a 9 px ring in the accent before each h2 of a content page,
-   hung 21 px into the left margin where the margin holds it, inline
-   otherwise. Decorative: the level is in the markup. */
-.site-markdown-content h2:not(:where(.not-content *))::before {
-  content: "";
-  display: inline-block;
-  box-sizing: border-box;
-  width: 9px;
-  height: 9px;
-  border: 1.5px solid var(--color-accent);
-  border-radius: 50%;
-  margin-inline-end: var(--space-3);
-  vertical-align: 0.2em;
-}
-@media (min-width: 72rem) {
-  .site-markdown-content h2:not(:where(.not-content *)) {
-    position: relative;
-  }
-  .site-markdown-content h2:not(:where(.not-content *))::before {
-    position: absolute;
-    inset-inline-start: -21px;
-    top: 0.55em;
-    margin-inline-end: 0;
-  }
-}
-
-/* 4.4 and 4.6: prose links in accent-text, underlined 1 px at 0.2em in the
+/* Prototype: prose links in the text color, underlined 1 px at 0.2em in the
    link color */
 .site-markdown-content a:not(:where(.not-content *)),
 .site-markdown-content a:hover:not(:where(.not-content *)) {
-  color: var(--color-accent-text);
+  color: var(--color-text-primary);
   text-decoration-line: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
@@ -239,18 +213,19 @@ figcaption,
   margin-bottom: var(--space-5);
 }
 
-/* Blockquotes and details: a 1 px frame with the frame radius, no line on
-   the start edge alone (owner's practice: no accent stripe on quotes or
-   notes) and no change on hover */
+/* Blockquotes and disclosures share horizontal separators and retain the
+   reading width when they contain code. */
 .site-markdown-content blockquote:not(:where(.not-content *)) {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-frame);
-  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-block: 1px solid var(--color-border);
+  border-radius: 0;
+  padding: var(--space-3) 0;
 }
 .site-markdown-content details:not(:where(.not-content *)) {
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-frame);
-  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-block: 1px solid var(--color-border);
+  border-radius: 0;
+  padding: var(--space-3) 0;
 }
 /* A hover rule must not restore geometry overridden by a component. Moving
    the summary after pointer entry can turn a native click into a missed hit. */
@@ -429,7 +404,7 @@ button.site-menu-button:has(~ :popover-open),
   height: 44px;
   padding: 0;
   border: 1px solid var(--color-border);
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
   background-color: var(--color-bg-tertiary);
   color: var(--color-text-primary);
   cursor: pointer;
@@ -741,7 +716,7 @@ html:has(.home) h1#_top {
   border: 1px solid var(--color-accent);
 }
 .site-markdown-content .home .button-secondary {
-  color: var(--color-accent-text);
+  color: var(--color-text-primary);
   border: 1px solid var(--color-accent-text);
 }
 .site-markdown-content .home :is(.button-primary, .button-secondary):hover {
@@ -886,7 +861,7 @@ dialog {
   padding-inline-start: var(--space-5);
 }
 .site-skip-link {
-  color: var(--color-accent-text);
+  color: var(--color-text-primary);
   background-color: var(--color-bg-primary);
   padding: var(--space-2) var(--space-4);
 }
@@ -1103,3 +1078,42 @@ html[data-theme="dark"][data-theme-script] .site-title .brand-dark { display: bl
   max-width: 100%;
   vertical-align: top;
 }
+
+/* Flat code and value marks have one shared treatment across home and docs. */
+.expressive-code .ec-line.mark .code { font-weight: 600; }
+.expressive-code mark { font-weight: 600; }
+.expressive-code .frame .header { border: 0; }
+.expressive-code .frame.has-title:not(.is-terminal) .header { background-image: none; }
+::selection { color: var(--color-text-primary); background: var(--color-code-mark); }
+html { scrollbar-color: var(--color-border-strong) var(--color-bg-primary); }
+
+/* Atomic boxes avoid duplicate WebKit painting at nested nowrap/wbr edges.
+   Only a unit wider than the entire line may use the emergency wrap. */
+.expressive-code pre.wrap .ec-line .code { overflow: visible; overflow-wrap: normal; word-break: normal; }
+.code-unit { white-space: nowrap; }
+.expressive-code pre.wrap .code .code-unit { display: inline-block; max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; word-break: normal; text-indent: 0; vertical-align: top; }
+.expressive-code pre.wrap > code { width: 100%; flex: 1 1 auto; }
+.expressive-code pre { width: 100%; box-sizing: border-box; padding-inline: 0; }
+/* Copy belongs to the title row, including untitled blocks. */
+.expressive-code .frame:has(.copy) { display: block; background: var(--color-bg-tertiary); }
+.expressive-code .frame .header.code-toolbar { position: static; display: flex; align-items: center; min-height: 44px; padding: 0; background: var(--color-bg-tertiary); border-bottom: 1px solid var(--color-border); }
+.expressive-code .code-toolbar .title { min-width: 0; flex: 1; }
+.expressive-code .frame .code-toolbar .copy { position: relative; inset: auto; align-self: flex-start; flex: 0 0 44px; transform: none; margin: 0 0 0 auto; }
+.expressive-code .frame:has(.copy) pre { margin: 0; }
+.expressive-code .frame .ec-line .code { padding-inline-end: var(--space-4); }
+.expressive-code .copy button { width: 44px; height: 44px; opacity: 1; }
+.site-markdown-content .trace-input,
+.expressive-code .trace-input { color: var(--color-text-primary); font-weight: 600; text-decoration: underline dashed; text-decoration-thickness: 1px; text-underline-offset: 0.2em; background: transparent; }
+.site-markdown-content .trace-result,
+.expressive-code .trace-result { color: var(--color-accent-text); font-weight: 600; background: transparent; text-decoration: none; }
+.expressive-code :is(.trace-input, .trace-result) span { color: inherit !important; }
+.expressive-code .trace-decision { background: var(--color-decision); }
+.site-markdown-content .expressive-code mark span { color: inherit !important; }
+@media (max-width: 800px) {
+  .expressive-code pre.wrap .ec-line[class] > .code { padding-inline: calc(var(--space-3) + 3ch) var(--space-3); text-indent: -3ch; }
+  .expressive-code pre.wrap .ec-line .code span.indent { display: inline-block; max-width: 2ch; white-space: pre; }
+}
+
+.site-markdown-content .expressive-code mark { color: var(--color-text-primary); background: var(--color-code-mark); }
+
+.version-label { white-space: nowrap; }
