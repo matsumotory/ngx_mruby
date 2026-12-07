@@ -9,7 +9,9 @@
 #
 # The mock counts (bytes of the request body + 3) / 4 input tokens, and as
 # many output tokens as it sends text events (x-mock-events). The prices of
-# tables.rb are in millionths of a dollar per token.
+# tables.rb are in millionths of a dollar per million tokens, so that the
+# arithmetic below, in dollars per million tokens, gives millionths of a
+# dollar.
 
 t = SimpleTest.new "ngx_mruby test: the reference agent proxy of examples/agent-proxy"
 
@@ -46,8 +48,9 @@ t.assert('agent reference', 'GET /v1/models lists the models of the key, as Clau
                  '{"type":"model","id":"mock-gpt","display_name":"Mock GPT","created_at":"2026-12-01T00:00:00Z"}],' \
                  '"has_more":false,"first_id":"mock-claude-large","last_id":"mock-gpt"}', reference('models')
   t.assert_equal '200|{"data":[' \
-                 '{"type":"model","id":"mock-claude-small","display_name":"Mock Claude Small","created_at":"2026-12-01T00:00:00Z"}],' \
-                 '"has_more":false,"first_id":"mock-claude-small","last_id":"mock-claude-small"}', reference('models_trial')
+                 '{"type":"model","id":"mock-claude-small","display_name":"Mock Claude Small","created_at":"2026-12-01T00:00:00Z"},' \
+                 '{"type":"model","id":"mock-gpt","display_name":"Mock GPT","created_at":"2026-12-01T00:00:00Z"}],' \
+                 '"has_more":false,"first_id":"mock-claude-small","last_id":"mock-gpt"}', reference('models_trial')
   t.assert_equal "401|#{MESSAGES_401}", reference('models_none')
   t.assert_equal reference_line('models', 'team', '-', '-', 200, ''), reference_log('models')
 end
@@ -77,12 +80,12 @@ t.assert('agent reference', 'a Responses stream goes to provider b on https with
                  reference_log('responses')
 end
 
-t.assert('agent reference', 'a 529 of provider a sends the request, its body of 2 MB included, to provider b') do
+t.assert('agent reference', 'a 529 of provider a sends the request, its body of 2 MB included, to provider c') do
   t.assert_equal 'true', reference('fallback_same')
-  t.assert_equal 'x-mock-port:12373,x-mock-authorization:Bearer local-upstream-b,x-front-sni:provider-b.test,' \
-                 'x-front-host:provider-b.test,content-type:text/event-stream', reference('fallback_headers')
+  t.assert_equal 'x-mock-port:12373,x-mock-x-api-key:local-upstream-c,x-front-sni:provider-c.test,' \
+                 'x-front-host:provider-c.test,content-type:text/event-stream', reference('fallback_headers')
   # 2000000 bytes: 500000 input tokens; 5 events; 500000 * 3 + 5 * 15
-  t.assert_equal reference_line('fallback', 'team', 'mock-claude-large', 'b', 200, '529 : 200', '500000', '5', '1500075'),
+  t.assert_equal reference_line('fallback', 'team', 'mock-claude-large', 'c', 200, '529 : 200', '500000', '5', '1500075'),
                  reference_log('fallback')
 end
 
@@ -119,6 +122,38 @@ t.assert('agent reference', 'the proxy answers a request that it does not send o
   t.assert_equal reference_line('bad_json', 'team', '-', '-', 400, ''), reference_log('bad_json')
 end
 
+t.assert('agent reference', 'the tokens of prompt caching are counted and priced, on both APIs') do
+  t.assert_equal 'true', reference('cache_messages_same')
+  # 2048 bytes: 512 uncached input tokens, 1100 written to the cache (100 of
+  # them for the longer lifetime), 10000 read from it; 2 events:
+  # 512 * 3 + 1000 * 3.75 + 100 * 6 + 10000 * 0.3 + 2 * 15
+  t.assert_equal reference_line('cache_messages', 'team', 'mock-claude-large', 'a', 200, '200', '11612', '2', '8916'),
+                 reference_log('cache_messages')
+  t.assert_equal 'true', reference('cache_responses_same')
+  # input_tokens 5256 of the Responses API include the 1000 written and the
+  # 4000 read, so 256 are uncached; 3 events:
+  # 256 * 2 + 1000 * 2.5 + 4000 * 0.2 + 3 * 8
+  t.assert_equal reference_line('cache_responses', 'team', 'mock-gpt', 'b', 200, '200', '5256', '3', '3836'),
+                 reference_log('cache_responses')
+end
+
+t.assert('agent reference', 'the provider gets no Accept-Encoding, so the usage of its stream is read') do
+  t.assert_true reference('compressed').to_s.start_with?('200|event: message_start\n'), reference('compressed')
+  t.assert_equal 'true', reference('compressed_same')
+  t.assert_equal 'x-mock-port:12372,x-mock-x-api-key:local-upstream-a,content-type:text/event-stream,' \
+                 'x-mock-content-encoding:identity', reference('compressed_headers')
+  # 512 * 3 + 2 * 15
+  t.assert_equal reference_line('compressed', 'team', 'mock-claude-large', 'a', 200, '200', '512', '2', '1566'),
+                 reference_log('compressed')
+end
+
+t.assert('agent reference', 'a request without X-Request-Id is logged with the id that nginx generates') do
+  t.assert_equal '200', reference('generated_id')
+  line = reference_log('generated_id')
+  t.assert_true line.is_a?(Hash), reference('log_generated_id').inspect
+  t.assert_equal reference_line(line && line['id'], 'team', '-', '-', 200, ''), line
+end
+
 t.assert('agent reference', 'a key over its budget gets 429 with retry-after from both workers') do
   t.assert_equal 'true', reference('budget_same')
   # 256 bytes: 64 input tokens; 200 events; 264 tokens of the 200 of trial
@@ -134,8 +169,24 @@ t.assert('agent reference', 'a key over its budget gets 429 with retry-after fro
   end
 end
 
+t.assert('agent reference', 'the budget of a key counts the requests of both APIs') do
+  t.assert_equal 'true', reference('shared_responses_same')
+  # the key's own credential for provider b (credentials of trial)
+  t.assert_equal 'x-mock-port:12373,x-mock-authorization:Bearer local-upstream-b-trial,x-front-sni:provider-b.test,' \
+                 'x-front-host:provider-b.test,content-type:text/event-stream', reference('shared_responses_headers')
+  # 256 bytes: 64 uncached input tokens, and 300 written to the cache, 100
+  # of them for the longer lifetime (input_tokens 364 of the Responses API
+  # include them); 150 events; 514 tokens of the 200 of the key:
+  # 64 * 2 + 200 * 2.5 + 100 * 5 + 150 * 8
+  t.assert_equal reference_line('shared_responses', 'shared', 'mock-gpt', 'b', 200, '200', '364', '150', '2328'),
+                 reference_log('shared_responses')
+  t.assert_equal '429|{"type":"error","error":{"type":"rate_limit_error","message":"the budget of this key is used up"}}',
+                 reference('shared_messages')
+  t.assert_equal reference_line('shared_messages', 'shared', '-', '-', 429, ''), reference_log('shared_messages')
+end
+
 t.assert('agent reference', 'the access log has one line for each request') do
-  t.assert_equal (19 + reference('over_budget_requests').to_i).to_s, reference('log_lines')
+  t.assert_equal (25 + reference('over_budget_requests').to_i).to_s, reference('log_lines')
 end
 
 t.assert('agent reference', 'nginx ended without an error or a leak') do

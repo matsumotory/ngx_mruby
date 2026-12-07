@@ -1,8 +1,9 @@
 # The reference agent proxy (README.md in this folder): nginx with
-# ngx_mruby, and two mock providers that answer like the Messages API and the
-# Responses API (test/soak/mock_llm.rb). The providers run in the network of
-# the nginx container, on 127.0.0.1:9001 and 127.0.0.1:9002, and are not
-# published. All three use the image of examples/start/Dockerfile, which
+# ngx_mruby, and three mock providers (test/soak/mock_llm.rb): A and C, to
+# which the proxy sends the Messages API, and B, to which it sends the
+# Responses API. The providers run in the network of the nginx container,
+# on 127.0.0.1:9001, 127.0.0.1:9002 and 127.0.0.1:9003, and are not
+# published. All four use the image of examples/start/Dockerfile, which
 # has Ruby for the build.
 services:
   nginx:
@@ -52,6 +53,23 @@ services:
     command: ruby /mock/mock_llm.rb --port 9002
     healthcheck:
       test: ["CMD", "ruby", "-rsocket", "-e", "Socket.tcp('127.0.0.1', 9002, connect_timeout: 1).close"]
+      start_period: 120s
+      start_interval: 1s
+      interval: 30s
+      timeout: 2s
+      retries: 3
+
+  provider-c:
+    build:
+      context: ../..
+      dockerfile: examples/start/Dockerfile
+    network_mode: "service:nginx"
+    init: true
+    volumes:
+      - ../../test/soak/mock_llm.rb:/mock/mock_llm.rb:ro
+    command: ruby /mock/mock_llm.rb --port 9003
+    healthcheck:
+      test: ["CMD", "ruby", "-rsocket", "-e", "Socket.tcp('127.0.0.1', 9003, connect_timeout: 1).close"]
       start_period: 120s
       start_interval: 1s
       interval: 30s

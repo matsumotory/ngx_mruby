@@ -18,7 +18,9 @@ WORKDIR /usr/local/src/ngx_mruby
 # build.sh downloads the nginx version of ./nginx_version from nginx.org,
 # builds mruby with the gems of build_config.rb at the commits of
 # build_config.rb.lock, and builds nginx with ngx_mruby as a static module.
-RUN NGINX_CONFIG_OPT_ENV='--prefix=/usr/local/nginx --with-stream --without-stream_access_module' sh build.sh \
+# The SSL module lets an example proxy to a provider on https
+# ("Real providers" in examples/agent-proxy/README.md).
+RUN NGINX_CONFIG_OPT_ENV='--prefix=/usr/local/nginx --with-stream --without-stream_access_module --with-http_ssl_module' sh build.sh \
  && make install
 
 EXPOSE 8080

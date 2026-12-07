@@ -1,15 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 544 448" preserveAspectRatio="none" data-labels="leg-now leg-later own-errors models pass upstream-errors upgrade">
-  <!-- The agent proxy endpoints diagram, wide arrangement (docs/guides/agent-proxy.md): a legend of two symbols of the owner's practice (a filled circle for what exists today, a dashed ring for a later step), then one box per step with the symbol of its status; the boxes are kinds of request, not a sequence, and no line joins them. The grid of agent-proxy-endpoints.css is 544 px (34rem) wide, so the drawing keeps its proportions. The labels are HTML text. -->
-  <circle class="d-now" cx="12" cy="14" r="6" />
-  <circle class="d-later" cx="12" cy="42" r="6" />
-  <rect class="d-box" x="32" y="72" width="512" height="56" />
-  <circle class="d-now" cx="12" cy="100" r="6" />
-  <rect class="d-box" x="32" y="152" width="512" height="56" />
-  <circle class="d-now" cx="12" cy="180" r="6" />
-  <rect class="d-box" x="32" y="232" width="512" height="56" />
-  <circle class="d-now" cx="12" cy="260" r="6" />
-  <rect class="d-box" x="32" y="312" width="512" height="56" />
-  <circle class="d-now" cx="12" cy="340" r="6" />
-  <rect class="d-box" x="32" y="392" width="512" height="56" />
-  <circle class="d-now" cx="12" cy="420" r="6" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 544 376" preserveAspectRatio="none" data-labels="own-errors models pass upstream-errors upgrade">
+  <!-- The agent proxy endpoints diagram, wide arrangement (docs/guides/agent-proxy.md): one box per kind of request; the kinds are not a sequence, and no line joins them. Every step runs on next, so the drawing has no status symbols and no legend. The grid of agent-proxy-endpoints.css is 544 px (34rem) wide, so the drawing keeps its proportions. The labels are HTML text. -->
+  <rect class="d-box" x="0" y="0" width="544" height="56" />
+  <rect class="d-box" x="0" y="80" width="544" height="56" />
+  <rect class="d-box" x="0" y="160" width="544" height="56" />
+  <rect class="d-box" x="0" y="240" width="544" height="56" />
+  <rect class="d-box" x="0" y="320" width="544" height="56" />
 </svg>

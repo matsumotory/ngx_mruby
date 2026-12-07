@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-07 (22:40 JST)
+## State as of 2026-12-08 (02:40 JST)
 
 - Heads: `master` is `27d595924`, the merge of
   [#943](https://github.com/matsumotory/ngx_mruby/pull/943) (2026-12-07 22:23 JST)
@@ -97,8 +97,13 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `38641532c`, the merge of
-  [#942](https://github.com/matsumotory/ngx_mruby/pull/942) (2026-12-07 21:32 JST),
+  all below. `next` is `e033810af`, the merge of
+  [#945](https://github.com/matsumotory/ngx_mruby/pull/945) (2026-12-08 02:35 JST),
+  below; before it, `9f38be6fb`, the merge of
+  [#944](https://github.com/matsumotory/ngx_mruby/pull/944) (2026-12-07 22:52 JST),
+  which brought `master` at `27d595924` into `next`, below; before it,
+  `38641532c`, the merge of
+  [#942](https://github.com/matsumotory/ngx_mruby/pull/942) (21:32 JST),
   which brought `master` at `f58d07541` into `next`, below; before it,
   `b5166df5f`, the merge of
   [#940](https://github.com/matsumotory/ngx_mruby/pull/940) (16:45 JST),
@@ -249,8 +254,9 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
-  request is [#944](https://github.com/matsumotory/ngx_mruby/pull/944) (`next`),
-  which merges `master` at `27d595924` (#943) into `next`, below.
+  request is [#946](https://github.com/matsumotory/ngx_mruby/pull/946) (`next`,
+  ready for review), the rebrand of the site with `site/DESIGN.md` (the row
+  of the rebrand under "Queue").
   `v2.x` mirrors `master`.
   The latest pre-release is 3.0.0-beta.1: the tag `v3.0.0-beta.1` is on
   `30a43c357`, the merge of #935, and
@@ -1364,11 +1370,36 @@
   GHSA-qq6c-wv62-6wjh from the entry of the early-response fix in
   `docs/releases/v2.7.17.md` and `.ja.md`, and shortens its Japanese
   heading. It was merged on 2026-12-01 at 14:58 JST as `629a2b57b`.
-- [#944](https://github.com/matsumotory/ngx_mruby/pull/944) (`next`, open,
-  writes this entry): merges `master` at `27d595924` (#943) into `next`.
-  No file conflicted; the merge brings the two corrections of #943 to
-  `docs/releases/v2.7.20.md` and `.ja.md`, and this entry records #943 and
-  the release of 2.7.20.
+- [#945](https://github.com/matsumotory/ngx_mruby/pull/945) (`next`, merged
+  on 2026-12-08 at 02:35 JST as `e033810af`): records the run of Claude Code 2.1.221 and Codex CLI
+  0.174.0 through `examples/agent-proxy` against the Anthropic and OpenAI
+  APIs on 2026-12-07, and makes the corrections that it showed. The
+  example counts and prices the tokens of prompt caching of both APIs
+  (`prices` with five kinds in `tables.rb`, in millionths of a dollar per
+  million tokens; a model without them stops the workers at the start),
+  clears `Accept-Encoding` so that the event filter reads the stream,
+  logs nginx's `$request_id` when the client sends no `X-Request-Id`,
+  sends the 529 of the Claude models to a third mock provider that takes
+  the Messages API only, and lets a key carry its own credential for a
+  provider. `test/soak/mock_llm.rb` gets opt-in headers for cache tokens
+  and gzip, and `agent_reference.rb` six more requests (the expectation of
+  the count of log lines becomes `25 + N`, with the owner's approval of
+  2026-12-07). The shared image of `examples/start/Dockerfile` gets
+  `--with-http_ssl_module`. The agent proxy guide leads with the reference
+  proxy, has a section on the providers' terms, and its diagrams lose
+  the legend and show the steps in their order; `AGENTS.md` "Presenting
+  v3" asks for the check of a provider's terms and brand rules. The
+  fixed proxy (its code at `7dd0231e9`) was run with both clients and
+  curl against the real APIs on 2026-12-08, with the owner's permission
+  for that run: every stream was read and charged, and the prompt-cache
+  tokens were charged as the clients' own records show them. The owner
+  approved on 2026-12-08 the two other changed expectations (the models
+  of `trial` and the 529 fallback to provider `c`).
+- [#944](https://github.com/matsumotory/ngx_mruby/pull/944) (`next`): merges
+  `master` at `27d595924` (#943) into `next`. No file conflicted; the
+  merge brings the two corrections of #943 to `docs/releases/v2.7.20.md`
+  and `.ja.md`, and its entry records #943 and the release of 2.7.20. It
+  was merged on 2026-12-07 at 22:52 JST as `9f38be6fb`.
 - [#943](https://github.com/matsumotory/ngx_mruby/pull/943) (`master`): the
   check pull request of "Before the tag" (`docs/releases/README.md`) for
   2.7.20, from `v2.7.19` to `f58d07541`. In `docs/releases/v2.7.20.md`
@@ -2579,13 +2610,13 @@ checking whether a decision fits the evidence and requirements.
      paragraph before the sections should tell what comes next. It narrows
      the decision of 2026-12-06 on how v3 is presented, which kept the
      text of the hero unchanged, to the h1 and the first two paragraphs.
-     To be written by the pull request of the site fixes ("Queue").
+     Written by [#946](https://github.com/matsumotory/ngx_mruby/pull/946).
   2. The planned uses on the home page: a few representative items, with
      a link to the full list in the guide on the uses that v3 widens.
      Scope: the section of planned uses on the English and Japanese home
      pages. Rationale: a summary keeps the home page on one path from the
-     top down, and the guide already holds the full list. It replaces the full list on the home page. To be written by
-     the pull request of the site fixes ("Queue").
+     top down, and the guide already holds the full list. It replaces the full list on the home page. Written by
+     #946.
   3. The design of the site: its purpose is that a reader reads each page
      from the top down along one obvious path and understands ngx_mruby
      well enough to use it. The design should be distinctive rather than
@@ -2643,12 +2674,13 @@ checking whether a decision fits the evidence and requirements.
      events of a compressed stream, which a client gets when it sends
      `Accept-Encoding` and the provider compresses; it also showed
      corrections to the steps of "Real providers" and to the client
-     settings of the guide. A PR to `next` makes these corrections and
-     records the run; it is in the queue after the site work (the
-     rebrand, the site fixes and the shared dict wording).
+     settings of the guide.
+     [#945](https://github.com/matsumotory/ngx_mruby/pull/945) makes
+     these corrections and records the run.
      The owner also allows a second run with the corrected proxy.
-     To be written into section 8 and item 17 of the plan and step 8 of
-     the site proposal by that pull request.
+     #945 writes it into section 8 and item 17 of the plan and step 8 of
+     the site proposal; the second run, of the fixed proxy, was done on
+     2026-12-08.
   4. v2.7.20, the release that moves the default nginx to 1.31.10
      (#941), is published once the check pull request of "Before the
      tag" for 2.7.20 is merged. If that check finds a problem, the
@@ -3213,12 +3245,12 @@ Taken up and still open: none.
 
 | Follow-up | Target branch | Waits for |
 |---|---|---|
-| Merge `master` into `next` after each merge into `master`. Model: #573. | `next` | The merge of `master` at `27d595924` (#943, the check of the 2.7.20 notes, where the tag `v2.7.20` is) into `next` is open in [#944](https://github.com/matsumotory/ngx_mruby/pull/944); before it, [#942](https://github.com/matsumotory/ngx_mruby/pull/942) brought `f58d07541` (#941), merged on 2026-12-07 at 21:32 JST as `38641532c`. After #944, the next merge waits for a merge into `master` |
-| A rebrand of the site after a survey of technology sites and design skills, decided with the owner and written in `site/DESIGN.md` | `next` | Open in [#946](https://github.com/matsumotory/ngx_mruby/pull/946) (the decisions of 2026-12-08 under "Decisions"), to be merged after #945; it also carries the hero and the planned uses of the home page of the decisions of 2026-12-07, and of the site fixes (the row below) the copy button that covered the first line of code (now in the title row of every block) and the marker of an h2 (removed) |
-| The site fixes from the design review of 2026-12-07: on phones, a JSON key that wraps pulls its ":" onto the line before; the copy button covers the first line of code; the marker of an h2 takes a line of its own; in the agent-proxy guide, the labels of a diagram touch their boxes and the legend still shows "later step", and the "recipe that works now" shows the integration-test recipe instead of the reference proxy; the Japanese pages mix terms (参照のプロキシ and リファレンス実装のプロキシ, プロバイダ and プロバイダー) and have parentheses and noun endings against the Japanese copy rules; the sentence on the history of alpha.5 and rc2 on the home page; and the hero and the planned uses of the home page as the decisions of 2026-12-07 under "Decisions" describe | `next` | After the rebrand of the site (the row above): the colors wait for `site/DESIGN.md` |
+| Merge `master` into `next` after each merge into `master`. Model: #573. | `next` | The merge of `master` at `27d595924` (#943, the check of the 2.7.20 notes, where the tag `v2.7.20` is) into `next` is [#944](https://github.com/matsumotory/ngx_mruby/pull/944), merged on 2026-12-07 at 22:52 JST as `9f38be6fb`; before it, [#942](https://github.com/matsumotory/ngx_mruby/pull/942) brought `f58d07541` (#941), merged at 21:32 JST as `38641532c`. The next merge waits for a merge into `master` |
+| A rebrand of the site after a survey of technology sites and design skills, decided with the owner and written in `site/DESIGN.md` | `next` | Open in [#946](https://github.com/matsumotory/ngx_mruby/pull/946) (the decisions of 2026-12-08 under "Decisions"), ready for review; the reviews of 2026-12-08 are answered in it. It also carries the hero and the planned uses of the home page of the decisions of 2026-12-07, and of the site fixes (the row below) the copy button that covered the first line of code (now in the title row of every block) and the marker of an h2 (removed) |
+| The site fixes from the design review of 2026-12-07: on phones, a JSON key that wraps pulls its ":" onto the line before (the diagrams and the order of the agent-proxy guide are done in #945); the Japanese pages mix terms (参照のプロキシ and リファレンス実装のプロキシ, プロバイダ and プロバイダー) and have parentheses and noun endings against the Japanese copy rules; the sentence on the history of alpha.5 and rc2 on the home page. The copy button, the marker of an h2, the hero and the planned uses are done in #946 | `next` | After the rebrand of the site (the row above): the colors wait for `site/DESIGN.md` |
 | The Japanese word for the shared dictionary (the decision of 2026-12-07 under "Decisions"): "shared dict" in English with an explanation at its first mention, in `docs/ja/glossary.md` and in the 11 Japanese files on `next` that write 「共有辞書」 (`docs/ja/README.md`, `docs/ja/concepts/lifetimes.md`, `docs/ja/guides/agent-proxy.md`, `docs/ja/guides/edge-control.md`, `docs/ja/guides/event-filter.md`, `docs/ja/guides/rate-limit.md`, `docs/ja/test/README.md`, `docs/releases/v3.0.0.ja.md`, and `PlannedUseCases.astro`, `SharedDictHome.astro` and `V3Now.astro` under `site/src/components/`, which [#946](https://github.com/matsumotory/ngx_mruby/pull/946) already rewrites) | `next` | A small pull request after the rebrand of the site (the rows above) |
-| The pull request that records the run of Claude Code and Codex through `examples/agent-proxy` against the real provider APIs (2026-12-07) and makes the corrections that it showed: the count of the cache tokens of the usage, the read of the events of a compressed stream, the steps of "Real providers" and the client settings of the guide ("Decisions", 2026-12-07) | `next` | After the rebrand of the site, the site fixes and the shared dict wording (the rows above): the sessions carry one implementation pull request at a time. A condition of `v3.0.0-rc.1`. The owner also allows a second run of the clients with the corrected proxy |
-| The AI gateway section of the home page | `next` | After the pull request of the run of real clients through `examples/agent-proxy` (the row above) |
+| The pull request that records the run of Claude Code and Codex through `examples/agent-proxy` against the real provider APIs and makes the corrections that it showed ([#945](https://github.com/matsumotory/ngx_mruby/pull/945)) | `next` | Done: merged on 2026-12-08 at 02:35 JST as `e033810af`, with the second run of both clients on 2026-12-08 |
+| The AI gateway section of the home page | `next` | Ready to start: the pull request of the run of real clients through `examples/agent-proxy` (#945, the row above) is merged |
 | A test build with `ngx_otel_module` (nginx/nginx-otel, built with CMake against the nginx source of `test.sh`) and an OTLP receiver for the case of the observability sample of 3.2 of the site proposal | `next` | Ready to start: the requests from CRuby ([#870](https://github.com/matsumotory/ngx_mruby/pull/870)), the HTTP/2 and HTTP/3 clients ([#871](https://github.com/matsumotory/ngx_mruby/pull/871)) and several workers ([#706](https://github.com/matsumotory/ngx_mruby/pull/706)) that it waited for are merged |
 | `examples/check_example.py` on Docker Desktop for Mac: right after the `sed` of the step "Change the route without changing the request" edits `route.rb` in the bind mount, the request can still get the old route, which a second later is the new one (23 of 50 and 26 of 30 requests with the example of `next` at `d51072294`; the steps pass in a Linux container on a checkout in a Docker volume, and in CI). So the local run that AGENTS.md asks for stops at that step in part of the runs, and a reader who pastes the block sees the old route once. To do: make the steps and the check hold there too, for example by a wait before the request, and say in the README that an edit can take a second to reach the container on macOS | `next` | Ready to start; found in [#889](https://github.com/matsumotory/ngx_mruby/pull/889). A condition of `v3.0.0-rc.1` (the decision of 2026-12-07 under "Decisions") |
 | The patch of the vendored ngx_devel_kit for nginx's complex value end code (`src/ndk_rewrite.c`, `src/ndk_rewrite.h`, guarded by `NDK_HAVE_HTTP_SCRIPT_COMPLEX_VALUE_END_CODE`; #921, #923) is replaced by upstream's fix: when vision5/ngx_devel_kit ships it, `./update-devkit-subtree` on `master` and on `next` takes the upstream tree, the patch and its exception under "Do not" in `AGENTS.md` are removed, and the release notes say so | `master` and `next` | A commit or release of vision5/ngx_devel_kit that appends the end code in `ndk_http_rewrite_value` |
@@ -3230,7 +3262,7 @@ Taken up and still open: none.
 | 2.x with nginx 1.24 and the stream module: the build stops while it compiles `src/stream/ngx_stream_mruby_core.c`, because nginx 1.24 has no `ngx_stream_listen_opt_t`; the build without the stream module completes (#789 measured both on `master` at `10c4cd927`). Linux distributions such as Ubuntu 24.04 ship nginx 1.24. [#824](https://github.com/matsumotory/ngx_mruby/pull/824) wrote in `docs/install/README.md` and `README.md` of `master` that the stream module of 2.x needs nginx 1.25.5 or later since v2.7.0, and how to build 2.x with nginx 1.24 without `--with-stream`. No code for nginx 1.24 is added. This is how the sessions proceed, not a decision of the owner: nginx 1.24 is neither the stable nor the mainline line, and no cell of CI builds it, so code added for it could not be kept checked | `master` | Documented by #824; no code for nginx 1.24 and the stream module is planned |
 | OpenSSL 3.5 and 4 (item 3 of section 7 of the plan): the cells of the `build` matrix of `.github/workflows/test.yml` build OpenSSL 3.5.9 in place of `1.1.1w` since [#771](https://github.com/matsumotory/ngx_mruby/pull/771), whose `Digest` and `SecureRandom` need OpenSSL 3.0 or later, and `configure` reads the version of an OpenSSL 3 source tree. Left: a cell for OpenSSL 4, which builds the newest release of 4.x, 4.1.1 now (the decision of 2026-12-07 under "Decisions"); the docs, which require 3.0 or later (`docs/install/README.md`), name 3.5 as the version that CI tests and that is recommended (the decision of 2026-12-07 under "Decisions": the build keeps requiring 3.0 or later); and a check for ENGINE and the removed APIs in ngx_mruby and the gems | `next` | Ready to start |
 | The comments in `src/` and `test/` that name `docs/proposals/core-stabilization.md` (19 places, `git grep -n proposals/core-stabilization -- src test`; two more already name `archive/`) and `docs/proposals/core-alpha1.md` (49 places, `git grep -n proposals/core-alpha1 -- src test`): the two proposals are now in `docs/proposals/archive/`. To do: point them at the new paths, or at the section "How a handler waits" of `docs/DEVELOPMENT.md` | `next` | Ready to start (a change of `src/`, even of its comments alone, makes `test/ci/changes.sh` give `build=standard`, so the run builds four cells and starts `soak` and `perf`) |
-| Step 7 of section 6 of the plan, the agent proxy, parts (a) to (e); (a), the shared dictionary, is done in [#898](https://github.com/matsumotory/ngx_mruby/pull/898), (c), the upstream peer hook and the first-byte deadline, is done in [#899](https://github.com/matsumotory/ngx_mruby/pull/899), their proposals are archived by [#929](https://github.com/matsumotory/ngx_mruby/pull/929) ([shared-dict.md](proposals/archive/shared-dict.md), [upstream-peer-hook.md](proposals/archive/upstream-peer-hook.md)), the JSON body read of (b) (`Nginx::Request#body_json`) is done in [#930](https://github.com/matsumotory/ngx_mruby/pull/930) ([json-body-read.md](proposals/archive/json-body-read.md)), the SSE event filter of (b) is done in [#931](https://github.com/matsumotory/ngx_mruby/pull/931) ([sse-event-filter.md](proposals/archive/sse-event-filter.md)), (e), the reference proxy and its how-to, is done in [#933](https://github.com/matsumotory/ngx_mruby/pull/933) ([agent-proxy-example.md](proposals/archive/agent-proxy-example.md)), and (d) does not exist on `next` | `next` | Order decided on 2026-12-03 (see "Decisions"): (b) is done with #930 and #931. What is left of it is in the plan: the C-side measures of named JSON fields and the count of text-delta characters (the SSE event filter row of section 4 of [the plan](proposals/v3-plan.md)), and bringing the Ruby share of the event filter to its target of 1 H (the Ir targets of the agent proxy in section 8 of the plan). (e) is built on (a), (b) and (c) in #933. What is left of it: recording the run of Claude Code and Codex in the plan and the guide, with the corrections it showed (the row above), before the documentation names them as supported clients (the last item of section 8 of the plan). `v3.0.0-rc.1` waits for (a), (b), (c) and the reference proxy. Decided on 2026-12-07 (see "Decisions"): what is left of (b) is not a condition of `v3.0.0-rc.1`; the check pull request of rc.1 measures the Ruby share of the event filter and records it, and the C-side measures come after rc.1. Claude Code and Codex were run through the reference proxy against the real provider APIs on 2026-12-07, within the credits that the accounts include (the decision of 2026-12-07 under "Decisions"); the pull request that records the run and makes the corrections it showed is the row on that run above, and it is a condition of rc.1. (d) waits for the evaluation of the socket API design (the Pillar C row of the plan) and holds back neither rc.1 nor v3.0.0; until then the reference proxy keeps its budgets in the shared dictionary of one host. The `serves:` notes on the rows of the plan name the uses of [the ledger](proposals/edge-control.md#use-cases-and-the-features-they-need) that each part serves |
+| Step 7 of section 6 of the plan, the agent proxy, parts (a) to (e); (a), the shared dictionary, is done in [#898](https://github.com/matsumotory/ngx_mruby/pull/898), (c), the upstream peer hook and the first-byte deadline, is done in [#899](https://github.com/matsumotory/ngx_mruby/pull/899), their proposals are archived by [#929](https://github.com/matsumotory/ngx_mruby/pull/929) ([shared-dict.md](proposals/archive/shared-dict.md), [upstream-peer-hook.md](proposals/archive/upstream-peer-hook.md)), the JSON body read of (b) (`Nginx::Request#body_json`) is done in [#930](https://github.com/matsumotory/ngx_mruby/pull/930) ([json-body-read.md](proposals/archive/json-body-read.md)), the SSE event filter of (b) is done in [#931](https://github.com/matsumotory/ngx_mruby/pull/931) ([sse-event-filter.md](proposals/archive/sse-event-filter.md)), (e), the reference proxy and its how-to, is done in [#933](https://github.com/matsumotory/ngx_mruby/pull/933) ([agent-proxy-example.md](proposals/archive/agent-proxy-example.md)), and (d) does not exist on `next` | `next` | Order decided on 2026-12-03 (see "Decisions"): (b) is done with #930 and #931. What is left of it is in the plan: the C-side measures of named JSON fields and the count of text-delta characters (the SSE event filter row of section 4 of [the plan](proposals/v3-plan.md)), and bringing the Ruby share of the event filter to its target of 1 H (the Ir targets of the agent proxy in section 8 of the plan). (e) is built on (a), (b) and (c) in #933. What is left of it: the run of Claude Code and Codex was recorded in the plan and the guide by #945, with the corrections it showed; the corrected proxy was run with both clients on 2026-12-08 (the last item of section 8 of the plan). `v3.0.0-rc.1` waits for (a), (b), (c) and the reference proxy. Decided on 2026-12-07 (see "Decisions"): what is left of (b) is not a condition of `v3.0.0-rc.1`; the check pull request of rc.1 measures the Ruby share of the event filter and records it, and the C-side measures come after rc.1. Claude Code and Codex were run through the reference proxy against the real provider APIs on 2026-12-07, within the credits that the accounts include (the decision of 2026-12-07 under "Decisions"); #945 records the run and makes the corrections it showed (the row on that run above), and records the run of the corrected proxy on 2026-12-08, which meets that condition of rc.1. (d) waits for the evaluation of the socket API design (the Pillar C row of the plan) and holds back neither rc.1 nor v3.0.0; until then the reference proxy keeps its budgets in the shared dictionary of one host. The `serves:` notes on the rows of the plan name the uses of [the ledger](proposals/edge-control.md#use-cases-and-the-features-they-need) that each part serves |
 | The conversion of decimal strings at the lower bound of a 64-bit integer in mruby 4.1.0 (`next`) and mruby 3.3.0 (`master`): `String#to_i` returns -9223372036854775808 for a negative number whose absolute value starts with the digits of 9223372036854775808 and has more digits after them, and `Integer("-9223372036854775808")`, the lower bound itself, raises `ArgumentError`. Upstream mruby fixed both on its `master` branch in commit `b182e5b65e4b`, which 4.1.0 does not contain. `Nginx::Request#body_json` does not go through this conversion since [#930](https://github.com/matsumotory/ngx_mruby/pull/930), so it is not affected. `master` keeps the current result: no release of the mruby 3.3 series contains the fix, AGENTS.md does not allow editing `mruby/` by hand, and the wrong results are limited to the narrow inputs above | `next` | A release of mruby that contains `b182e5b65e4b`; `next` takes it with `./update-mruby-subtree` in a pull request of its own (AGENTS.md does not allow editing `mruby/` by hand) |
 | The AI uses of v3 beyond the agent proxy: the next work comes from [the ledger of the uses](proposals/edge-control.md#use-cases-and-the-features-they-need), first its rows at `designing` ([MCP tool authorization](proposals/edge-control.md#mcp-tool-authorization), whose first recipe uses two tenants and read and write mock tools, [MCP tool profiles](proposals/edge-control.md#mcp-tool-profiles), [MCP progressive retrieval](proposals/edge-control.md#mcp-progressive-retrieval)), then its rows at `direction`. [Model API fallback](proposals/edge-control.md#llm-api-fallback) is at `next` since #933, for the fallback after a 529 that the reference proxy runs; the fallback after a 429 or a 5xx and the cooldown are still designed in section 8 of the plan. This row copies the ledger; when they disagree, the ledger holds | `next` | Ready to start, from the rows of the ledger at `designing`, first MCP tool authorization. No API for these uses is designed yet |
 | The generated reference of the site (Pillar F of the plan): the directives from the `ngx_command_t` tables, the Ruby API with YARD and yard-mruby, the C API with Doxygen. `site/scripts/check-reference.mjs` checks, among other things, that each directive name has a heading in `docs/directives/README.md`; the pages are written by hand | `next` | Ready to start; no step of section 6 of the site proposal produces it yet |

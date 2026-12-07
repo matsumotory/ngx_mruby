@@ -208,6 +208,92 @@ ensure
   server.stop
 end
 
+# The cache headers and x-mock-gzip. Client#request decodes the chunks but
+# not the gzip, so the checks gunzip the body themselves.
+port = free_port
+server = MockLLM::Server.new([port], events: 2).start
+begin
+  c_body = MockLLM.request_body(400, model: 'mock-model-a', stream: true)
+  c_r_body = MockLLM.request_body(400, model: 'mock-model-a', stream: true, api: :responses)
+  base = MockLLM.input_tokens(c_body)
+  check('input tokens of the cache requests', [base, MockLLM.input_tokens(c_r_body)], [100, 100])
+
+  # Accept-Encoding alone changes nothing: the stream is the one of the
+  # format before the headers were added.
+  status, headers, answer, = post(port, { 'accept-encoding' => 'gzip' }, c_body)
+  check('accept-encoding: gzip without x-mock-gzip', [status, headers['content-encoding'], headers['x-mock-content-encoding'], answer],
+        [200, nil, nil, MockLLM.stream_body(c_body, events: 2)])
+  check('the message_start of the format before the headers', answer.lines[1],
+        "data: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_mock\",\"type\":\"message\",\"role\":\"assistant\"," \
+        "\"model\":\"mock-model-a\",\"content\":[],\"stop_reason\":null,\"stop_sequence\":null," \
+        "\"usage\":{\"input_tokens\":100,\"output_tokens\":1}}}\n")
+
+  status, headers, answer, = post(port, { 'accept-encoding' => 'gzip, deflate, br, zstd', 'x-mock-gzip' => 'on' }, c_body)
+  check('x-mock-gzip: on: a gzip stream', [status, headers['content-encoding'], headers['x-mock-content-encoding'],
+                                           Zlib.gunzip(answer)],
+        [200, 'gzip', 'gzip', MockLLM.stream_body(c_body, events: 2)])
+  status, headers, answer, = post(port, { 'accept-encoding' => 'gzip', 'x-mock-gzip' => 'on' },
+                                  MockLLM.request_body(400, model: 'mock-model-a'))
+  check('x-mock-gzip: on: an answer without a stream', [status, headers['content-encoding'], Zlib.gunzip(answer)],
+        [200, 'gzip', MockLLM.message_body(MockLLM.request_body(400, model: 'mock-model-a'))])
+  status, headers, answer, = post(port, { 'x-mock-gzip' => 'on' }, c_body)
+  check('x-mock-gzip: on without accept-encoding', [status, headers['content-encoding'], headers['x-mock-content-encoding'], answer],
+        [200, nil, 'identity', MockLLM.stream_body(c_body, events: 2)])
+  status, headers, answer, = post(port, { 'accept-encoding' => 'gzip', 'x-mock-gzip' => 'off' }, c_body)
+  check('x-mock-gzip: off', [status, headers['content-encoding'], headers['x-mock-content-encoding'], answer],
+        [200, nil, 'identity', MockLLM.stream_body(c_body, events: 2)])
+  status, headers, answer, = post(port, { 'accept-encoding' => 'gzip', 'x-mock-gzip' => 'on', 'x-mock-status' => '529' }, c_body)
+  check('x-mock-gzip: on: an error is not compressed', [status, headers['content-encoding'], answer],
+        [529, nil, MockLLM.error_body(529, 'mock: status 529')])
+  status, _headers, answer, = post(port, { 'x-mock-gzip' => 'yes' }, c_body)
+  check('x-mock-gzip: yes', [status, answer], [400, MockLLM.error_body(400, 'mock: x-mock-gzip must be on or off, not "yes"')])
+
+  # The cache fields of the Messages API, with and without the long part.
+  events_of = lambda do |text|
+    text.split("\n\n").to_h { |e| name, data = e.split("\n", 2); [name.delete_prefix('event: '), JSON.parse(data.delete_prefix('data: '))] }
+  end
+  status, _headers, answer, = post(port, { 'x-mock-cache-write' => '300', 'x-mock-cache-write-long' => '100',
+                                           'x-mock-cache-read' => '2000' }, c_body)
+  parsed = events_of.call(answer)
+  check('Messages cache: message_start', [status, parsed['message_start']['message']['usage']],
+        [200, { 'input_tokens' => 100, 'cache_creation_input_tokens' => 300, 'cache_read_input_tokens' => 2000,
+                'cache_creation' => { 'ephemeral_5m_input_tokens' => 200, 'ephemeral_1h_input_tokens' => 100 },
+                'output_tokens' => 1 }])
+  check('Messages cache: message_delta', parsed['message_delta']['usage'],
+        { 'input_tokens' => 100, 'cache_creation_input_tokens' => 300, 'cache_read_input_tokens' => 2000, 'output_tokens' => 2 })
+  cache = MockLLM::Cache.new(300, 100, 2000)
+  check('Messages cache: the stream', answer, MockLLM.stream_body(c_body, events: 2, cache: cache))
+  status, _headers, answer, = post(port, { 'x-mock-cache-read' => '50' }, c_body)
+  check('Messages cache: without the long part', events_of.call(answer)['message_start']['message']['usage'],
+        { 'input_tokens' => 100, 'cache_creation_input_tokens' => 0, 'cache_read_input_tokens' => 50, 'output_tokens' => 1 })
+  message = MockLLM.request_body(400, model: 'mock-model-a')
+  status, _headers, answer, = post(port, { 'x-mock-cache-write' => '10' }, message)
+  check('Messages cache: an answer without a stream', [status, JSON.parse(answer)['usage']],
+        [200, { 'input_tokens' => 100, 'cache_creation_input_tokens' => 10, 'cache_read_input_tokens' => 0, 'output_tokens' => 6 }])
+
+  # The Responses API counts the cache tokens inside input_tokens.
+  status, _headers, answer, = post(port, { 'x-mock-cache-write' => '300', 'x-mock-cache-write-long' => '100',
+                                           'x-mock-cache-read' => '2000' }, c_r_body, '/v1/responses')
+  check('Responses cache: with the long part', [status, events_of.call(answer)['response.completed']['response']['usage']],
+        [200, { 'input_tokens' => 2400,
+                'input_tokens_details' => { 'cached_tokens' => 2000, 'cache_write_tokens' => 300,
+                                            'cache_write_tokens_details' => { 'ttl_30m_tokens' => 200, 'ttl_12h_tokens' => 100 } },
+                'output_tokens' => 2, 'output_tokens_details' => { 'reasoning_tokens' => 0 }, 'total_tokens' => 2402 }])
+  status, _headers, answer, = post(port, { 'x-mock-cache-write' => '300', 'x-mock-cache-read' => '2000' }, c_r_body, '/v1/responses')
+  check('Responses cache: without the long part', events_of.call(answer)['response.completed']['response']['usage']['input_tokens_details'],
+        { 'cached_tokens' => 2000, 'cache_write_tokens' => 300 })
+
+  status, _headers, answer, = post(port, { 'x-mock-cache-read' => 'many' }, c_body)
+  check('x-mock-cache-read: many', [status, answer],
+        [400, MockLLM.error_body(400, 'mock: x-mock-cache-read must be a number of 0 or more, not "many"')])
+  status, _headers, answer, = post(port, { 'x-mock-cache-write' => '10', 'x-mock-cache-write-long' => '11' }, c_r_body, '/v1/responses')
+  check('x-mock-cache-write-long above x-mock-cache-write', [status, answer],
+        [400, MockLLM.responses_error_body(400, 'mock: x-mock-cache-write-long must not be above x-mock-cache-write')])
+  check('the cache requests: open connections', wait_for(server, :connections_open, 0), 0)
+ensure
+  server.stop
+end
+
 # --silent: no answer, and the connection stays open until the client closes
 # it, also for a request without a stream.
 port = free_port

@@ -1,25 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 544 608" preserveAspectRatio="none" data-labels="leg-now leg-later key limit route budget upstream overloaded fallback">
-  <!-- The agent proxy request diagram, wide arrangement (docs/guides/agent-proxy.md): a legend of two symbols of the owner's practice (a filled circle for what exists today, a dashed ring for a later step), then one box per step with the symbol of its status, joined by lines in the order of the steps. The grid of agent-proxy-request.css is 544 px (34rem) wide, so the drawing keeps its proportions. The labels are HTML text. -->
-  <circle class="d-now" cx="12" cy="14" r="6" />
-  <circle class="d-later" cx="12" cy="42" r="6" />
-  <rect class="d-box" x="32" y="72" width="512" height="56" />
-  <circle class="d-now" cx="12" cy="100" r="6" />
-  <path class="d-line" d="M288 128 V152" />
-  <rect class="d-box" x="32" y="152" width="512" height="56" />
-  <circle class="d-now" cx="12" cy="180" r="6" />
-  <path class="d-line" d="M288 208 V232" />
-  <rect class="d-box" x="32" y="232" width="512" height="56" />
-  <circle class="d-now" cx="12" cy="260" r="6" />
-  <path class="d-line" d="M288 288 V312" />
-  <rect class="d-box" x="32" y="312" width="512" height="56" />
-  <circle class="d-now" cx="12" cy="340" r="6" />
-  <path class="d-line" d="M288 368 V392" />
-  <rect class="d-box" x="32" y="392" width="512" height="56" />
-  <circle class="d-now" cx="12" cy="420" r="6" />
-  <path class="d-line" d="M288 448 V472" />
-  <rect class="d-box" x="32" y="472" width="512" height="56" />
-  <circle class="d-now" cx="12" cy="500" r="6" />
-  <path class="d-line" d="M288 528 V552" />
-  <rect class="d-box" x="32" y="552" width="512" height="56" />
-  <circle class="d-now" cx="12" cy="580" r="6" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 544 536" preserveAspectRatio="none" data-labels="key limit route budget upstream fallback answer">
+  <!-- The agent proxy request diagram, wide arrangement (docs/guides/agent-proxy.md): one box per step, joined by lines in the order of the steps. Every step runs on next, so the drawing has no status symbols and no legend. The grid of agent-proxy-request.css is 544 px (34rem) wide, so the drawing keeps its proportions. The labels are HTML text. -->
+  <rect class="d-box" x="0" y="0" width="544" height="56" />
+  <path class="d-line" d="M272 56 V80" />
+  <rect class="d-box" x="0" y="80" width="544" height="56" />
+  <path class="d-line" d="M272 136 V160" />
+  <rect class="d-box" x="0" y="160" width="544" height="56" />
+  <path class="d-line" d="M272 216 V240" />
+  <rect class="d-box" x="0" y="240" width="544" height="56" />
+  <path class="d-line" d="M272 296 V320" />
+  <rect class="d-box" x="0" y="320" width="544" height="56" />
+  <path class="d-line" d="M272 376 V400" />
+  <rect class="d-box" x="0" y="400" width="544" height="56" />
+  <path class="d-line" d="M272 456 V480" />
+  <rect class="d-box" x="0" y="480" width="544" height="56" />
 </svg>
