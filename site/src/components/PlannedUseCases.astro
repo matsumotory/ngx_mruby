@@ -33,9 +33,11 @@ if (states.size !== ledger.split('\n').filter(line => ROW.test(line)).length) {
 // the status are. Its text holds the name of that row as the ledger gives
 // it, which the reader finds there; on /ja/ it also holds the Japanese name
 // that docs/ja/guides/edge-control.md gives to the row, and says that the
-// row is in English. The guides link the rows with the same texts, so that
-// links to one place read the same (WCAG 2.4.4) and the ten links read
-// differently. link is that Japanese name.
+// row is in English. The English guide links the rows with their row
+// names, the Japanese guide with the same texts as the Japanese home page
+// (check-home.mjs compares them), so that links to one place read the same
+// (WCAG 2.4.4) and the ten links read differently. link is that Japanese
+// name.
 const cases = [
   { id: 'mcp-tool-authorization', status: 'designing',
     link: 'MCPツールの認可とデータのアクセス範囲の検査',

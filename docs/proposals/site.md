@@ -900,16 +900,17 @@ Adopted:
   output, so they keep the indentation too.
 - **The indent stops where a deep line still has room.** Meaningful
   indentation should shrink when text is enlarged (WCAG 1.4.10,
-  Understanding). The indent stops at 15 characters, and at 3 while the
-  code area holds fewer than 36 characters (200% text, or 320 px, on a
-  phone). Both caps are odd, so a capped continued line does not stand
-  where a line indented by 2 or 4 starts its text. Capping at half of the
-  code area left about 8 characters for the text of a deep line at 200%;
-  with these caps the narrowest room is 11 characters in
-  `check-code-layout.mjs` (14.2 at 200% and 23.4 at 320 px on seven code
-  pages, against 3.8 and 4.1). A cap of 7 at the narrow widths gave 9% more
-  visual lines at 200%, 10.2 characters of room and 14 continued lines
-  where another line starts. While the code area holds 36 characters, more
+  Understanding). The indent stops at 15 characters, and at 5 while the
+  code area holds fewer than 32 characters (200% text, or 320 px, on a
+  phone; the samples of the home page hold 33 and 35 at 402 px, and a
+  narrow cap there put lines indented by 4 left of their text). Both caps
+  are odd, so a capped continued line does not stand where a line indented
+  by 2 or 4 starts its text, and 5 keeps a line indented by 4 continuing
+  right of its text. Capping at half of the code area left about 8
+  characters for the text of a deep line at 200%; with these caps the
+  narrowest room is 9.9 characters in `check-code-layout.mjs` (10.8 at 200%
+  and 18.6 at 320 px on nine code pages; a narrow cap of 3 gave 14.2 and
+  23.4 but put lines indented by 4 left of their text). While the code area holds 36 characters, more
   than the deepest indent of the examples (27 spaces), the indentation of
   a line is `white-space: pre`, so that a line does not start with a
   visual line of spaces alone; below that the indentation wraps and never
@@ -933,12 +934,15 @@ Adopted:
   every line again when the theme or the width changed. On
   `/reference/ruby/` (689 lines), Chromium at 402 px with a CPU four times
   slower, median of 5, a click on the theme button (Event Timing) takes
-  184 to 192 ms before the indent, 264 ms with the first form of the
-  indent, and 200 to 208 ms now; a change of the page width 31, 93 and
-  32 ms. The 16 ms that remain over the base are the rules of the indent
-  classes: without the classes the click took 184 ms. The theme switch of
-  that page stays at or a little above the 200 ms of a responsive
-  interaction on a slowed phone; other pages stay near or below 120 ms.
+  184 to 216 ms before the indent (medians of runs on different hours),
+  264 ms with the first form of the indent, and 200 to 224 ms now (single
+  clicks up to 240 ms); a change of the page width that does not cross the
+  narrow cap 31, 93 and 32 ms, and one from 402 to 320 px, which crosses
+  it, 36 ms before and 64 to 75 ms now. About 16 ms over the base are the
+  rules of the indent classes: without the classes the click took 184 ms.
+  The theme switch of that page stays at or a little above the 200 ms of a
+  responsive interaction on a slowed phone; other pages stay near or below
+  120 ms.
 - **Code blocks are set the same way in both languages.** Their content is
   monospace Latin text: no line of code on the site has kana or kanji. They
   take a line height of 1.5 in both languages (`--leading-code`), as the
@@ -1048,8 +1052,20 @@ Known, not fixed here:
 - A break after a hyphen, slash or dot inside an identifier
   (`3.0.0-|alpha.4`).
 - Lines whose first visual line holds only their indentation, where the
-  code area holds fewer than 36 characters: 692 at 200% code text on the
-  3.x pages (684 before); 8 at 402 px (83 before).
+  code area holds fewer than 36 characters: 840 in all the conditions of
+  `check-code-layout.mjs` (the two home samples at 402 px among them, 6
+  lines; 83 lines on the 3.x pages at 402 px before).
+- Gaps of 2 em or more in the middle of a Japanese block whose longest line
+  reaches the edge, which the right-edge check counts and does not fail
+  (402 px, Noto): 1066 lines before and 4265 now. Of these, 976 and 4110
+  stand before a Latin unit that did not fit (names no longer break
+  inside), 64 and 73 before Japanese that does not start a line (small
+  kana, the prolonged sound mark, closing punctuation; JLREQ 3.1.7), 12 and
+  52 before a name that UAX #14 binds to the Japanese before it (no break
+  before a full stop, a quote or a hyphen: LB13, LB19, LB21), and 14 and
+  30 others: lists of quoted names or of versions joined by 、 that move
+  together, and names in table cells (`check-japanese-lines.mjs --middle`
+  lists them).
 - Lines that start with 、 。 or ）, which a name as wide as the line pushes
   there (the last break of `overflow-wrap: anywhere` falls between the
   name and the mark): at 402 px in WebKit, 9 -> 13 on `/ja/` and 1 -> 3 on
@@ -1083,11 +1099,14 @@ Checks:
 - `test-sync-docs.mjs`: `<wbr>` in names of headings and table cells only.
 - `check-japanese-lines.mjs`: at 402 px, no line break between two
   letters, digits or underscores of a Latin name in inline code or a link
-  that fits its block; the exception of the right edge (4.9), the count of
-  blocks that take it, and the count of lines that start with closing
-  punctuation (JLREQ 3.1.7), printed, not failed; `--v2-ja` measures every
-  page of `/v2/ja/`.
-- `check-code-layout.mjs`: every continued line of a wrapped code line
+  that fits its block; the exception of the right edge (4.9), with the
+  first unit of the next line; the counts of blocks that take it, of lines
+  that start with closing punctuation (JLREQ 3.1.7) and of the gaps in the
+  middle of blocks by what follows them, printed, not failed (`--middle`
+  lists the gaps that no unit explains); `--v2-ja` measures every page of
+  `/v2/ja/`.
+- `check-code-layout.mjs`: at the text size of the patterns, no continued
+  line that the narrow cap puts left of its text; every continued line of a wrapped code line
   starts at least half a character right of the first non-space character
   of its logical line, measured from the rendered positions, with lines
   whose first visual line is only indentation, lines at the indentation
@@ -1107,8 +1126,10 @@ Checks:
 - `check-home.mjs`: no two links in `main` share a text with different
   destinations; on `/ja/`, a link to an English Markdown file on GitHub
   says 英語 and has `hreflang="en"`; each link of a future use case leads
-  to the `<a id="row-...">` of a row of the ledger and holds the name of
-  that row.
+  to the `<a id="row-<data-use-case>">` of its row in
+  `docs/proposals/edge-control.md` and holds the name of that row; the
+  built guides link every row of the ledger, the English one with the row
+  name and the Japanese one with the text of the Japanese home page.
 
 ### 4.1 The three sites and their sources
 
@@ -1792,8 +1813,8 @@ acceptance; the interaction check covers that separately.
   tokens; copying keeps the original source. A continued line starts right
   of the text of its own line (the owner's decision of 2026-12-07); three
   characters, chosen by measurement (the examples indent by 2 and 4, so 3
-  overlaps neither). The indent stops at 15 characters, and at 3 where the
-  code area holds fewer than 36, and `check-code-layout.mjs` measures the
+  overlaps neither). The indent stops at 15 characters, and at 5 where the
+  code area holds fewer than 32, and `check-code-layout.mjs` measures the
   start of every continued line. This supersedes the earlier
   cut-off-code treatment. Tables and inline-code cells must also be readable
   without forced sideways scrolling: wrap identifiers and restructure status
@@ -1809,17 +1830,28 @@ acceptance; the interaction check covers that separately.
   inside Japanese text is a word (4.4), and the owner decided on 2026-12-07
   that the right edge gives way to it: a block passes when each line other
   than the last that ends 2 em or more from the edge is followed by a line
-  that starts with a Latin name, and the gap is smaller than the width of
-  that name plus 1 em. The name runs from the first character of the next
-  line to a space or a Japanese character, with an opening bracket or a
-  quote before it (it does not end a line, JLREQ 3.1.8) and the closing
-  brackets and punctuation after it (they do not start one, 3.1.7). So the
-  gap is the width of a name that did not fit; gaps that kana, kanji,
-  `keep-all`, `<wbr>`, nowrap or a line break leave before a shorter name
-  or before Japanese still fail (a copy of the build with such paragraphs
-  fails, 2026-12-07). `check-japanese-lines.mjs` prints the number of
-  blocks that take this way (23 at 402 px with Noto on 2026-12-07) and the
-  number of lines that start with closing punctuation (13), without
+  whose first unit did not fit, and the gap is smaller than the width of
+  that unit plus 1 em. The unit is what the browser had to move whole: an
+  opening bracket or a quote (it does not end a line, JLREQ 3.1.8), a Latin
+  name up to a space, a Japanese character or its first break opportunity
+  (UAX #14: after a solidus followed by a letter or a digit, `test/` of
+  `test/conf/a.conf`; after a hyphen inside a word not followed by a digit,
+  `--enable-` of `--enable-dynamic`; after ? or ! followed by a letter),
+  and the closing brackets and punctuation after it (they do not start a
+  line, 3.1.7). The name does not end at ( [ " ' or a full stop, which
+  UAX #14 keeps with what comes before them. So a gap is passed only as the
+  width of what did not fit; gaps that kana, kanji, `keep-all`, `<wbr>`,
+  nowrap or a line break leave before a narrower unit or before Japanese
+  fail (a copy of the build with such paragraphs fails, 2026-12-07). A
+  name that UAX #14 binds to the Japanese before it (の.github/, 、.waitpid)
+  starts the next line with that Japanese, and such a gap fails too. The
+  check applies when the longest line of the block ends 2 em or more from
+  the edge; when another line reaches the edge, the block passes, and its
+  gaps in the middle are counted by what follows them (Known, in "Code,
+  identifiers and lists that read the same on a phone").
+  `check-japanese-lines.mjs` prints the number of blocks that pass by a
+  unit (23 at 402 px with Noto on 2026-12-07) and the number of lines
+  that start with closing punctuation (13), without
   failing on them. English wraps
   only between words, so a line can end a long identifier's width from the
   edge; for English blocks the check is only that no `text-wrap: pretty`
