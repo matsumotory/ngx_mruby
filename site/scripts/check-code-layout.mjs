@@ -44,7 +44,25 @@ async function inspect(page, label, enlarged = false) {
       if (!el.getClientRects().length) continue;
       // Inline code can span lines; its parent owns the available width.
       if (getComputedStyle(el).display === 'inline') continue;
-      if (el.scrollWidth > el.clientWidth + 1) errors.push(`${el.tagName}.${el.className}: ${el.scrollWidth} > ${el.clientWidth}`);
+      // A line of wrapped code clips horizontally (overflow-x: clip,
+      // site.css): the spaces that hang at the end of a visual line are cut
+      // there and cannot be scrolled to, but WebKit still counts them in
+      // scrollWidth. For such a line, every visible character must lie
+      // inside its box; a character beyond it would be cut off.
+      if (getComputedStyle(el).overflowX === 'clip') {
+        const box = el.getBoundingClientRect();
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          if (!/\S/.test(n.data)) continue;
+          const range = document.createRange();
+          for (let i = 0; i < n.length; i++) {
+            if (/\s/.test(n.data[i])) continue;
+            range.setStart(n, i); range.setEnd(n, i + 1);
+            const r = range.getClientRects()[0];
+            if (r && r.right > box.right + 1) { errors.push(`${el.tagName}.${el.className}: the character ${JSON.stringify(n.data[i])} ends at ${r.right.toFixed(1)}, beyond the clipped line at ${box.right.toFixed(1)}`); break; }
+          }
+        }
+      } else if (el.scrollWidth > el.clientWidth + 1) errors.push(`${el.tagName}.${el.className}: ${el.scrollWidth} > ${el.clientWidth}`);
       if (el.scrollHeight > el.clientHeight + 1) errors.push(`${el.tagName}: vertical clipping`);
     }
     for (const pre of document.querySelectorAll('.home-v3 .expressive-code pre')) {

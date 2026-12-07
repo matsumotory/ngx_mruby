@@ -1089,8 +1089,13 @@ html[data-theme="dark"][data-theme-script] .site-title .brand-dark { display: bl
 html { scrollbar-color: var(--color-border-strong) var(--color-bg-primary); }
 
 /* Atomic boxes avoid duplicate WebKit painting at nested nowrap/wbr edges.
-   Only a unit wider than the entire line may use the emergency wrap. */
-.expressive-code pre.wrap .ec-line .code { overflow: visible; overflow-wrap: normal; word-break: normal; }
+   Only a unit wider than the entire line may use the emergency wrap. Text
+   outside the units (runs of spaces, and a line that the units do not
+   cover) may break anywhere, so that a deep indentation or a token without
+   a break opportunity does not overflow the block at 200% text (WCAG
+   1.4.4, 1.4.10; check-code-layout.mjs). The line clips the spaces that
+   hang at the end of a visual line, as the rule above explains. */
+.expressive-code pre.wrap .ec-line .code { overflow-x: clip; overflow-wrap: anywhere; word-break: normal; }
 .code-unit { white-space: nowrap; }
 .expressive-code pre.wrap .code .code-unit { display: inline-block; max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; word-break: normal; text-indent: 0; vertical-align: top; }
 .expressive-code pre.wrap > code { width: 100%; flex: 1 1 auto; }

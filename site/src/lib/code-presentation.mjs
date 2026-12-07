@@ -98,6 +98,13 @@ export const codePresentation = {
         children.push(...slice(original, offset, end).children);
         return [{ type: 'element', tagName: 'span', properties: { className: ['code-unit', ...(trace && word === 'count > limit' ? ['trace-comparison'] : [])] }, children }];
       });
+      // The indentation keeps its spaces together (white-space: pre while
+      // the code area is wide), which leaves no break opportunity before
+      // the first unit: a unit that does not fit after a deep indentation
+      // would stay on that line and overflow the block at 200% text. A
+      // <wbr> after the indentation lets the unit move to the next line.
+      const at = code.children.findIndex(node => node.properties?.className?.includes('indent'));
+      if (at >= 0) code.children.splice(at + 1, 0, { type: 'element', tagName: 'wbr', properties: {}, children: [] });
     },
   },
 };

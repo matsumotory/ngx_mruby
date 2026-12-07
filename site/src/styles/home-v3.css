@@ -213,7 +213,7 @@ html[lang="ja"] .home-v3 .v3-hero-body > .home-copy { gap: var(--space-3); }
   .shared-dict-result .result-status { white-space: nowrap; }
 }
 
-.request-payload .trace-input, .provider-node .trace-result { white-space: nowrap; }
+.request-payload .trace-input { white-space: nowrap; }
 
 .home-v3 .headline-tail { white-space: nowrap; }
 
