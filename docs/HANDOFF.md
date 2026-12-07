@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-07 (02:25 JST)
+## State as of 2026-12-07 (15:10 JST)
 
 - Heads: `master` is `22ae1ec47`, the merge of
   [#937](https://github.com/matsumotory/ngx_mruby/pull/937) (2026-12-07 02:22 JST),
@@ -93,8 +93,11 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `968753952`, the merge of
-  [#936](https://github.com/matsumotory/ngx_mruby/pull/936) (2026-12-07 02:09 JST),
+  all below. `next` is `b3794ed11`, the merge of
+  [#938](https://github.com/matsumotory/ngx_mruby/pull/938) (2026-12-07 02:35 JST),
+  which brought `master` at `22ae1ec47` (#937) into `next`, below; before
+  it, `968753952`, the merge of
+  [#936](https://github.com/matsumotory/ngx_mruby/pull/936) (02:09 JST),
   below; before it, `30a43c357`, the merge of
   [#935](https://github.com/matsumotory/ngx_mruby/pull/935) (00:20 JST)
   and the tag `v3.0.0-beta.1`, below; before it, `8e1381c06`, the merge of
@@ -235,8 +238,8 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
-  request is [#938](https://github.com/matsumotory/ngx_mruby/pull/938) (`next`),
-  which merges `master` at `22ae1ec47` (#937) into `next`, below.
+  request is [#939](https://github.com/matsumotory/ngx_mruby/pull/939) (`next`),
+  the readability of the site on a phone, below.
   `v2.x` mirrors `master`.
   The latest pre-release is 3.0.0-beta.1: the tag `v3.0.0-beta.1` is on
   `30a43c357`, the merge of #935, and
@@ -1332,12 +1335,21 @@
   GHSA-qq6c-wv62-6wjh from the entry of the early-response fix in
   `docs/releases/v2.7.17.md` and `.ja.md`, and shortens its Japanese
   heading. It was merged on 2026-12-01 at 14:58 JST as `629a2b57b`.
-- [#938](https://github.com/matsumotory/ngx_mruby/pull/938) (`next`, open,
-  writes this entry): merges `master` at `22ae1ec47` (#937) into `next`.
+- [#939](https://github.com/matsumotory/ngx_mruby/pull/939) (`next`, open,
+  ready, writes this entry): the six readability problems of the site at
+  402 px that the review of the screens of #934 found (inline names,
+  wrapped code, the home table, the line height of code, the order of the
+  guides, the use-case links), with the owner's four decisions of
+  2026-12-07 under "Decisions"; its review asked for three must fix and
+  eleven should fix items, which the branch takes; the next step is the
+  re-review of the must fix items and the merge by the conditions of
+  AGENTS.md.
+- [#938](https://github.com/matsumotory/ngx_mruby/pull/938) (`next`): merges `master` at `22ae1ec47` (#937) into `next`.
   `docs/releases/README.md` conflicted in the item of "Image rebuilds" on
   the read of the GHCR package: it keeps the text of `next`, which links
   to step 6 of "The tarball and the images of a 3.x release" in the same
-  file, so the merge changes no file of `next` but this one.
+  file, so the merge changes no file of `next` but this one. It was merged
+  on 2026-12-07 at 02:35 JST as `b3794ed11`.
 - [#937](https://github.com/matsumotory/ngx_mruby/pull/937) (`master`):
   corrects the item of "Image rebuilds" in `docs/releases/README.md` that
   said that the run on a machine fails until the GHCR package is public:
@@ -2487,13 +2499,14 @@ checking whether a decision fits the evidence and requirements.
      kana or kanji, the Digital Agency design system sets its Mono styles
      at 150%, and the same example was about 12% longer on the Japanese
      page.
-  4. A wrapped line of code continues with a hanging indent, three
-     characters right of the text of its own line, and the site shows more
-     visual lines for it. Rationale: a continued line started at the left
-     edge, where a new line starts. Three was chosen on images of 1, 2 and
-     3 and on how often a continued line starts where another line starts
-     its text (2, 560 and 4 on the 3.x pages at 402 px): the examples
-     indent by 2 and 4.
+  4. A wrapped line of code continues with a hanging indent, right of the
+     text of its own line, and the site shows more visual lines for it.
+     Rationale: a continued line started at the left edge, where a new
+     line starts. The amount is not part of the decision: three characters
+     were chosen by measurement, on images of 1, 2 and 3 and on how often
+     a continued line starts where another line starts its text (2, 560
+     and 4 on the 3.x pages at 402 px), since the examples indent by 2 and
+     4.
   Constraints: no horizontal scroll at 402 px and at 200% code text (4.9);
   copying keeps the source.
 
@@ -2954,7 +2967,7 @@ Taken up and still open: none.
 | Follow-up | Target branch | Waits for |
 |---|---|---|
 | At 402 px, inline code and the text of links broke inside an identifier or a word on the pages of the site (for example `it` into `i` and `t` on the Japanese pattern-matching guide). A reader read a broken identifier as two words. Seen in the review of the screens of [#934](https://github.com/matsumotory/ngx_mruby/pull/934). | `next` | Done in [#939](https://github.com/matsumotory/ngx_mruby/pull/939): no `word-break: break-all` on inline code, and `<wbr>` inside names only in headings and table cells ("Code, identifiers and lists that read the same on a phone" in `docs/proposals/site.md`). Left: a break after a hyphen, a slash or a dot inside a name (`3.0.0-` and `alpha.4`), which CSS keeps under `hyphens: none` and which `nowrap` would turn into overflow at 320 px |
-| At 402 px, long lines of the code blocks wrapped often, and the continued lines started at the left edge without an indent. A reader could not tell a continued line from a new line of the configuration or the script. Seen in the review of the screens of #934. | `next` | Done in [#939](https://github.com/matsumotory/ngx_mruby/pull/939): a continued line starts three characters right of the text of its own line (`hangingIndent: 3`, the owner's decision of 2026-12-07). Left: lines whose first visual line holds only their indentation where the code area holds fewer than 36 characters, 692 at 200% code text on the 3.x pages (8 at 402 px), which `check-code-layout.mjs` counts |
+| At 402 px, long lines of the code blocks wrapped often, and the continued lines started at the left edge without an indent. A reader could not tell a continued line from a new line of the configuration or the script. Seen in the review of the screens of #934. | `next` | Done in [#939](https://github.com/matsumotory/ngx_mruby/pull/939): a continued line starts right of the text of its own line (the owner's decision of 2026-12-07), by three characters (`hangingIndent: 3`, chosen by measurement), capped at 15 characters and at 3 where the code area holds fewer than 36. Left: lines whose first visual line holds only their indentation where the code area holds fewer than 36 characters, 692 at 200% code text on the 3.x pages (8 at 402 px), which `check-code-layout.mjs` counts |
 | At 402 px, the table of instructions per request of the home page ("What 3.0.0-beta.1 gives you now") was narrow, and its header cells mixed the sans-serif and the monospace fonts. Seen in the review of the screens of #934. | `next` | Done in [#939](https://github.com/matsumotory/ngx_mruby/pull/939): column headers in the text face (the owner's decision of 2026-12-07), and the last column `--space-4` after the column before it (16 px between the numbers at 402 px) |
 | The line height of the code blocks differed between the English and the Japanese pages, and the same example looked longer on one of them. Seen in the review of the screens of #934. | `next` | Done in [#939](https://github.com/matsumotory/ngx_mruby/pull/939): 1.5 in both languages (`--leading-code`, the owner's decision of 2026-12-07) and `line-break: normal` on code blocks; `check-code-layout.mjs` compares the height of the same block on both pages |
 | The navigation of the pages ordered the guides by the English file names, not as the documentation index presents them. Seen in the review of the screens of #934. | `next` | Done in [#939](https://github.com/matsumotory/ngx_mruby/pull/939): `SIDEBAR_ORDER` takes the order of `docs/README.md` in both languages, and `check-v2.mjs` compares the two; the open menu on a phone now shows the row of the current page |

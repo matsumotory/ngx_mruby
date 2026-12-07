@@ -3634,15 +3634,27 @@ quotes under "How was this tested". It runs:
    rest, hover, keyboard focus and active, including native button/submit
    probes, in both languages and themes), `check-code-layout.mjs` on the 3.x and
    2.x pages (no horizontal scroll of code, a continued line of wrapped code
-   starts right of the text of its own line, and the same code block has
-   the same height on the English and the Japanese page; it prints the
-   wrapped lines that it counts apart: those whose first visual line is
-   only indentation, those at the cap of the indent and those inside a
-   JSON token), `check-focus.mjs`, `check-language-links.mjs`,
+   starts right of the text of its own line, no visual line of spaces only
+   in the middle of a wrapped line, and the same code block has the same
+   height on the English and the Japanese page; it prints the wrapped
+   lines that it counts apart: those whose first visual line is only
+   indentation, those at the cap of the indent and those inside a JSON
+   token, and the narrowest room that a continued line leaves for its
+   text), `check-focus.mjs`, `check-language-links.mjs`,
    `check-lighthouse.mjs`, `check-project-badges.mjs --browser`,
    `check-search-identifiers.mjs`, `check-v2.mjs` with the search in
    Chromium, `test-read-only-browser.mjs`, `screenshots.mjs`,
    `screenshots-live.mjs --local` and `test-screenshots-live.mjs`.
+
+`check-v2.mjs` also checks the order of the guides in the sidebar: in
+each of `/`, `/ja/`, `/v2/` and `/v2/ja/`, the guides follow the order of
+the first links to them in the text of the documentation index of that
+version and language (`/docs/`, `/ja/docs/`, `/v2/`, `/v2/ja/`), the guides
+that the index does not link after them, and the English and the Japanese
+sidebar of a version list them in the same order. With the browser, it
+opens the same 16 pages as for the scroll of the sidebar in WebKit at
+402 by 664 px, opens the menu, and asks the row of the current page to be
+inside the visible part of the menu and of the screen.
 
 `check-v2.mjs` also checks the release notes of the built site. A 3.x page
 of release notes (`/releases/vX.Y.Z/` and `/ja/releases/vX.Y.Z/`) carries
