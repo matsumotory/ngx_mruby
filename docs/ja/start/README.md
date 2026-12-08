@@ -52,10 +52,11 @@ $ curl -K client.conf -d '{"model": "mock-model-b"}'
 
 ## リクエストを変えずに<wbr>転送先を変える
 
-対応表で、モデルAの転送先と、その転送先へ送る認証情報を**両方**変更します。コマンドは元のファイルを`route.rb.orig`に保存します。マウントされたRubyハンドラには`cache`を指定していないため、次のリクエストで変更を読み取り、nginxの設定のリロードは不要です。
+対応表で、モデルAの転送先と、その転送先へ送る認証情報を**両方**変更します。コマンドは元のファイルを`route.rb.orig`に保存します。マウントされたRubyハンドラには`cache`を指定していないため、次のリクエストで変更を読み取り、nginxの設定のリロードは不要です。Docker Desktop for Macでは、ホストで変更したファイルを、コンテナが少しの間だけ変更前の内容で読むことがあります。そのため、この節のコマンドは、ファイルを変更するたびに`sleep 1`で1秒待ってから、次のリクエストを送ります。Linuxで直接動くDocker Engineでは、変更はすぐにコンテナから見えます。
 
 ```console
 $ sed -i.orig 's/local_api_a/local_api_b/;s/upstream-a/upstream-b/' route.rb
+$ sleep 1
 $ curl -K client.conf -d '{"model": "mock-model-a"}'
 {
   "upstream":"b",
@@ -68,6 +69,7 @@ $ curl -K client.conf -d '{"model": "mock-model-a"}'
 
 ```console
 $ mv route.rb.orig route.rb
+$ sleep 1
 $ curl -K client.conf -d '{"model": "mock-model-a"}'
 {
   "upstream":"a",
@@ -258,7 +260,7 @@ Nginx.rputs JSON.pretty_generate({
 
 ## 基本のレスポンス<wbr>ハンドラを試す
 
-`hello.rb`はnginxのワーカー内でRubyを動かし、upstreamを使わずにレスポンスを書きます。挨拶を変更してもう一度リクエストを送り、その後で元へ戻します。
+`hello.rb`はnginxのワーカー内でRubyを動かし、upstreamを使わずにレスポンスを書きます。挨拶を変更してもう一度リクエストを送り、その後で元へ戻します。`sleep 1`は、[転送先を変える手順](#リクエストを変えずに転送先を変える)と同じく、変更がコンテナに届くのを待ちます。
 
 ```ruby title="hello.rb"
 # The content handler of the start page (examples/start/nginx.conf).
@@ -273,9 +275,13 @@ Nginx.rputs "Hello, #{name}! hello.rb answered #{r.method} #{r.uri}.\n"
 $ curl -sS 'http://localhost:8080/hello?name=Ruby'
 Hello, Ruby! hello.rb answered GET /hello.
 $ sed -i.orig 's/Hello/Good morning/' hello.rb
+$ sleep 1
 $ curl -sS 'http://localhost:8080/hello?name=Ruby'
 Good morning, Ruby! hello.rb answered GET /hello.
 $ mv hello.rb.orig hello.rb
+$ sleep 1
+$ curl -sS 'http://localhost:8080/hello?name=Ruby'
+Hello, Ruby! hello.rb answered GET /hello.
 ```
 
 ## 設定の変更を<wbr>反映する
