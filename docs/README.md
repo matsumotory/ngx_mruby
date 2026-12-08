@@ -36,6 +36,9 @@ kept separate. For the released v2 line, use the [stable documentation](https://
   answer from its server-sent events.
 - [Response filters](guides/body-filter.md): modify a response body.
 - [TCP connections](guides/tcp.md): check the client before relaying a connection.
+- [Certificates by server name](guides/certificate-lookup.md): choose the TLS
+  certificate from the name that the client sent, without reading a file
+  during the handshake.
 - [MCP gateway design](guides/mcp-gateway.md): an unverified architecture,
   with its missing evidence and boundaries stated explicitly.
 - [Planned gateway and site access uses](guides/edge-control.md): MCP policy and client profiles,
