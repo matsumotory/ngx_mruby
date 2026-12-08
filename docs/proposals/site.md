@@ -2397,10 +2397,10 @@ No other widths, browsers or font combinations are added. The replacement
 of Starlight (5.4) sets the mobile pattern to 402px. The content area has
 a fixed width, so a correct
 rendering at full screen is what the PC pattern establishes. The runtime
-prefers served Noto Sans JP, which the checks select with `--ja-face noto`.
-Also check the Japanese home page with Hiragino Sans where available using
-`--ja-face hiragino`. Read the current Japanese heading's phrase wrapping
-in both settings with responsive sizing from the shared tokens.
+prefers system Japanese fonts, with bundled Noto Sans JP as a fallback.
+Measure both Hiragino Sans (`--ja-face hiragino`) and Noto Sans JP
+(`--ja-face noto`). Shared rem roles use the browser default root size,
+including on phones, and respect text enlargement.
 `site/scripts/lib/patterns.mjs` holds the two patterns. The scripts measure
 each engine in its own pattern. Use the iPhone pattern to measure the
 narrow-screen guidance of 4.9.

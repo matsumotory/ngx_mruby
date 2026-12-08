@@ -32,10 +32,10 @@
 //   box, without overlap;
 // - no horizontal scroll of the page (4.9), and at 402 px every text block
 //   and the ring before h2 at least 20 px from both edges (4.5);
-// - the home page heading uses --text-home and takes at most one line at
-//   1440 px and two at 402 px in Japanese, two and three in English;
+// - the home page heading uses --text-home and takes at most two lines at
+//   1440 px and three at 402 px in Japanese, three and four in English;
 // - the footer spans the viewport and has the common inner width; prose and
-//   top-level code in the docs stay within the same 38rem measure;
+//   top-level code in the docs stay within the same 42.5rem measure;
 // - at 402 px the right edge of Japanese text blocks (4.9), and on English
 //   blocks no computed text-wrap pretty or balance (4.9);
 // - in both patterns, no heading (h1 to h4) whose last line holds only one
@@ -409,6 +409,14 @@ function inspect(cfg) {
       // page outside it would get a note
       if (last.length <= 2) fails.push(`${cfg.lastLineStrict ? '' : 'note: '}${name(el)}: the last line holds "${last}", ${last.length} character(s): "${el.textContent.trim().slice(0, 30)}..."`);
     }
+  }
+  // The 2026-12-08 reading correction includes Japanese home paragraphs,
+  // not only headings. Inspect rendered lines in each selected font.
+  if (isHome && lang === 'ja') for (const el of document.querySelectorAll('.home-v3 p')) {
+    if (!visible(el) || el.closest('.expressive-code') || getComputedStyle(el).display === 'flex') continue;
+    const ls = lines(el);
+    const last = ls.at(-1)?.text.trim() ?? '';
+    if (ls.length > 1 && last.length <= 2) fail(el, `the last paragraph line holds "${last}", ${last.length} character(s): "${el.textContent.trim().slice(0, 40)}..."`);
   }
   // English blocks wrap between words; no text-wrap pretty or balance may
   // apply to them (4.9)

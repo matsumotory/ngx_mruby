@@ -282,7 +282,8 @@
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. Open work includes
   [#958](https://github.com/matsumotory/ngx_mruby/pull/958), the OpenSSL build
-  matrix change, and the site reading-order correction on
+  matrix change, and the site reading-order correction
+  [#959](https://github.com/matsumotory/ngx_mruby/pull/959) on
   `codex/site-capabilities-copy` (base `next`, owned by Codex). The prior
   [#956](https://github.com/matsumotory/ngx_mruby/pull/956) was merged and
   deployed; its verification is recorded on that PR. The correction awaits
@@ -3417,7 +3418,8 @@ The AI gateway rebuild in [#956](https://github.com/matsumotory/ngx_mruby/pull/9
 was merged as `0c3ce20b9` and published by
 [site run 48024889084](https://github.com/matsumotory/ngx_mruby/actions/runs/48024889084).
 The owner then requested a correction to its reading order and copy feedback.
-Codex owns `codex/site-capabilities-copy`, branched from that `next` head.
+Codex owns [#959](https://github.com/matsumotory/ngx_mruby/pull/959) on
+`codex/site-capabilities-copy`, branched from that `next` head.
 
 The copy regression is reproduced by `591b438df`: `check-copy-idle.mjs`
 fails with 194 findings over 16 real copy confirmations. On `14404cb98`

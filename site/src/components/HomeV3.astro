@@ -17,8 +17,8 @@ const sourceBuild = [
   'git clone --branch ' + (prerelease ?? 'next') + ' \\',
   '  ' + GITHUB_URL + '.git',
   'cd ngx_mruby',
-  'NGINX_CONFIG_OPT_ENV="--prefix=$PWD/build/nginx --with-http_ssl_module" \\',
-  '  sh build.sh',
+  'NGINX_CONFIG_OPT_ENV="--prefix=$PWD/build/nginx \\',
+  '  --with-http_ssl_module" sh build.sh',
   'make install',
 ].join('\n');
 const composeBuild = 'cd examples/agent-proxy\ndocker compose up --build --wait';
@@ -57,7 +57,7 @@ const samples = [
   {
     id: 'route',
     title: ja ? 'モデル名で転送先を選ぶ' : 'Route by model name',
-    body: ja ? 'JSONボディのmodelを読み、キーに許可したモデルか確認します。Rubyが選んだ転送先をnginxの変数に入れ、proxy_passで中継します。' : 'Read model from the request body and look it up in the configured model table. For a model allowed by the client key, the handler sets the upstream variable that proxy_pass uses.',
+    body: ja ? 'JSONボディのmodelを読み、キーに許可したモデルか確認します。Rubyがnginxの変数に転送先を設定すると、proxy_passがそこへ中継します。' : 'Read model from the request body and look it up in the configured model table. For a model allowed by the client key, the handler sets the upstream variable that proxy_pass uses.',
     script: 'proxy.rb',
     transition: ja ? 'accessハンドラでmodelを取り出し、許可したモデルの設定から転送先を選びます。' : 'The access handler reads model and selects the upstream from the allowed model’s configuration.',
   },
@@ -71,7 +71,7 @@ const samples = [
   {
     id: 'usage',
     title: ja ? 'SSEからトークン使用量を読む' : 'Read token usage from SSE',
-    body: ja ? 'このMessages APIの例では、message_startから入力トークン数、message_deltaからその時点までの出力トークン数を読みます。nginxは各イベントをそのままクライアントへ送ります。' : 'In this Messages API example, read input tokens from message_start and cumulative output tokens from message_delta. nginx relays each event to the client unchanged.',
+    body: ja ? 'Messages APIを中継する結合テストの例です。message_startから入力トークン数、message_deltaからその時点までの出力トークン数を読みます。イベントは変更せずに中継します。' : 'This independent integration test relays the Messages API. Read input tokens from message_start and cumulative output tokens from message_delta. nginx relays the events unchanged.',
     script: 'guide_event_filter.rb',
     transition: ja ? 'Rubyのイベントフィルタで、イベント名に応じて使用量を読み取ります。' : 'The Ruby event filter reads the usage fields for each selected event name.',
   },
@@ -100,7 +100,7 @@ const docsLinks = [
     <div class="v3-hero-body">
       <div class="v3-message">
       <p class="lede">{ja
-        ? 'ngx_mrubyのv3系は、AIゲートウェイに特化して開発しています。モデル、エージェント、MCPを組み合わせるアプリケーションの認可や利用制御を支えることを目指します。'
+        ? 'ngx_mrubyのv3系は、AIゲートウェイに特化して開発しています。モデル、エージェント、MCPを組み合わせるAIアプリの認可と利用制御を支えることが目標です。'
         : 'We’re developing ngx_mruby v3 specifically as an AI gateway, with the goal of supporting authorization and usage controls across applications that combine models, agents and MCP servers.'}</p>
       <p class="hero-scope">{ja
         ? '最初の実装はモデルAPIの中継です。クライアントキーの認証、モデル別の振り分け、予算の確認、ストリームの使用量記録をプレリリースで試せます。'
@@ -149,7 +149,7 @@ const docsLinks = [
     <div class="install-row" data-install="docker">
       <div>
         <h3>{ja ? 'Dockerでビルドする' : 'Build with Docker'}</h3>
-        <p>{ja ? '同じチェックアウトから、モデルAPIを中継するリファレンス実装をDocker Composeで起動できます。' : 'Use the same checkout to build and run the reference model API proxy with Docker Compose.'}</p>
+        <p>{ja ? 'ソースを取得したら、Docker ComposeでモデルAPI中継のリファレンス実装を起動できます。ホスト上でのビルドやmake installは不要です。' : 'After cloning the repository, build and run the reference model API proxy with Docker Compose. No host build or make install is needed.'}</p>
         <p><a href={prefix + '/guides/agent-proxy/'}>{ja ? 'リファレンス実装の設定と実行手順' : 'Reference proxy configuration and commands'}</a></p>
       </div>
       <Code code={composeBuild} lang="sh" title={ja ? 'リポジトリのルートから実行' : 'Run from the repository root'} />
@@ -206,8 +206,9 @@ const docsLinks = [
     <div class="release-grid">
       <div>
         <h3>{ja ? '開発中のv3系' : 'v3 in development'}</h3>
-        <p>{ja ? 'モデルAPIの中継を試せるプレリリースです。開発ブランチではプロンプトキャッシュの使用量を集計し、計測できるようプロバイダへ非圧縮のストリームを求めるようにしました。' : 'Use the pre-release to evaluate the model API proxy. The development branch adds prompt-cache accounting and updates the proxy to request uncompressed responses for usage measurement.'}</p>
+        <p>{ja ? 'モデルAPIの中継を試せるプレリリースです。開発ブランチはプロンプトキャッシュの使用量も集計します。使用量を計測するため、プロバイダには非圧縮のストリームを要求します。' : 'Use the pre-release to evaluate the model API proxy. The development branch adds prompt-cache accounting and updates the proxy to request uncompressed responses for usage measurement.'}</p>
         {prerelease && <p><a href={releaseUrl(prerelease)}>{prerelease}</a></p>}
+    <p class="version-plan">{ja ? 'v3系では今後、MCPのツール認可、クライアントごとのツール制御、AIクローラーへの対応を進めます。' : 'The v3 roadmap covers MCP tool authorization, client-specific tool profiles and AI crawler controls.'} <a href={prefix + '/guides/edge-control/'}>{ja ? '今後の用途と設計状況' : 'Planned uses and design status'}</a></p>
       </div>
       <div>
         <h3>{ja ? '安定版のv2系' : 'Stable v2'}</h3>
@@ -215,7 +216,6 @@ const docsLinks = [
         <p><a href={stableDocs}>{ja ? 'v2系の導入と仕様' : 'v2 install and reference'}</a> · <a href={prefix + '/releases/migration/'}>{ja ? '移行ガイド' : 'Migration guide'}</a></p>
       </div>
     </div>
-    <p class="version-plan">{ja ? '今後はMCPのツール認可、クライアントごとのツール制御、AIクローラーへの対応を進めます。' : 'The roadmap covers MCP tool authorization, client-specific tool profiles and AI crawler controls.'} <a href={prefix + '/guides/edge-control/'}>{ja ? '今後の用途と設計状況' : 'Planned uses and design status'}</a></p>
   </section>
 
   <section class="home-section" aria-labelledby="docs-title">

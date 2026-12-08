@@ -113,6 +113,13 @@ h1#_top {
   margin-top: var(--space-5);
 }
 
+/* Generated reference pages can retain an inner h1. Use the section
+   spacing role instead of the component's font-relative 1.5em gap. */
+.site-markdown-content .site-heading-wrapper.level-h1 {
+  margin-top: var(--space-section);
+  margin-bottom: var(--space-4);
+}
+
 /* DESIGN.md, "Components": prose links in the text color, underlined 1 px at 0.2em in the
    link color */
 .site-markdown-content a:not(:where(.not-content *)),
@@ -895,6 +902,7 @@ dialog {
   margin-top: var(--space-4);
 }
 #site__search .pagefind-ui__message {
+  font-size: var(--text-body);
   padding: var(--space-4) 0;
 }
 #site__search .pagefind-ui__result-inner {
@@ -903,6 +911,7 @@ dialog {
   overflow-wrap: anywhere;
 }
 #site__search .pagefind-ui__result-excerpt {
+  font-size: var(--text-body);
   min-width: 0;
 }
 /* Generated API names help indexing, but are not user-facing result tags.
@@ -933,6 +942,7 @@ dialog {
   font-size: var(--text-nav);
 }
 #site__search .pagefind-ui__button {
+  font-size: var(--text-body);
   margin-top: var(--space-6);
   padding: 0 var(--space-3);
   border-radius: var(--radius-control);
