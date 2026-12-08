@@ -481,7 +481,7 @@ nginx：`test.sh`は、nginxのconfigureのオプション(`NGINX_DEFAULT_OPT`)�
 | `/sub_request` | コンテンツハンドラからの`Nginx::Async::HTTP.sub_request` |
 | `/handshake` | serverのSSL handshake handlerが、リクエストごとの接続で1回ずつ動き、クライアントが送ったサーバー名とTLS 1.3を受け取った |
 
-このケースで確かめないもの：early data(0-RTT)、Encrypted Client Hello(`docs/proposals/v3-plan.md`の項目「Confirm HTTP/3 and ECH paths call the SSL handshake handler」の残りの半分。nginxの`ssl_ech_file`にはOpenSSL 4.0が要ります。4.0以降をビルドするのは、全セルのうちOpenSSL 4.1.1のセルだけです。ほかのセルのOpenSSLは3.5.9で、このページのDockerの手順では3.0.2です)、複数のワーカーでのHTTP/3(nginxは`quic`のlistenに`reuseport`を要します)。
+このケースで確かめないもの：early data(0-RTT)、Encrypted Client Hello(`docs/proposals/v3-plan.md`の項目「Confirm HTTP/3 and ECH paths call the SSL handshake handler」の残りの半分。nginxの`ssl_ech_file`にはOpenSSL 4.0以降が要ります。4.0以降をビルドするのは、全セルのうちOpenSSL 4.1.1のセルだけです。ほかのセルのOpenSSLは3.5.9で、このページのDockerの手順では3.0.2です)、複数のワーカーでのHTTP/3(nginxは`quic`のlistenに`reuseport`を要します)。
 
 ### CIのvalgrind
 

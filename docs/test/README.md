@@ -1296,8 +1296,8 @@ then the values that every version must give:
 
 Not covered: early data (0-RTT), Encrypted Client Hello (the other half of
 the item "Confirm HTTP/3 and ECH paths call the SSL handshake handler" of
-`docs/proposals/v3-plan.md`: nginx's `ssl_ech_file` needs OpenSSL 4.0,
-which only the cell of the full matrix with OpenSSL 4.1.1 builds; the
+`docs/proposals/v3-plan.md`: nginx's `ssl_ech_file` needs OpenSSL 4.0
+or later, which only the cell of the full matrix with OpenSSL 4.1.1 builds; the
 other cells have 3.5.9 and the docker forms of this file 3.0.2), and HTTP/3 with several workers, where nginx
 needs `reuseport` on the `quic` listen.
 

@@ -296,7 +296,7 @@ upgrading". New behavior, API cleanups and features go to `next`.
   does not hold and the checks kept in CI with their reason written here.
   What one machine does not hold: the other cells of the build matrix
   (nginx versions, link modes, `--with-openssl-src`, OpenSSL 3.5.9 built
-  from source), the x86-64 runner and a clean environment; CI spreads the
+  from source, and 4.1.1 in one cell of the full matrix), the x86-64 runner and a clean environment; CI spreads the
   local checks to them. The checks kept in CI: one, CodeQL (the `codeql`
   job). The job uploads its results to GitHub's code scanning, and GitHub
   shows the new alerts on the changed lines in the PR; a local run would
@@ -770,7 +770,8 @@ sh test/check_added_files.sh origin/<base> HEAD   # the files job: no added file
   `docs/test/README.md` describes each of them. CodeQL is not run locally
   ("Branches and pull requests" gives the reason). The docker forms of
   the sanitizer and valgrind runs build against the OpenSSL of Ubuntu
-  22.04 (3.0.2), while the cells of CI build OpenSSL 3.5.9 from source;
+  22.04 (3.0.2), while the cells of CI build OpenSSL from source (3.5.9,
+  and 4.1.1 in one cell of the full matrix);
   the cells cover that difference. The sanitizers, valgrind,
   the comparison and the soak need Linux: on macOS, run them in a Linux
   container, as the docker form of "Before a tag" above does for the
