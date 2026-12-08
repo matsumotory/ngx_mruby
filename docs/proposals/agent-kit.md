@@ -62,9 +62,10 @@ models other than Claude is not supported.
    stores no key. A request that carries no API key, or that carries a
    subscription's OAuth token (an `Authorization` header with the OAuth
    capability in `anthropic-beta`, which Claude Code sends when only
-   `ANTHROPIC_BASE_URL` is set while signed in), is refused with 401 and
-   leaves no record, as the reference proxy does
-   (`docs/guides/agent-proxy.md`).
+   `ANTHROPIC_BASE_URL` is set while signed in), is refused with 401, and
+   its token is never logged, as the reference proxy does
+   (`docs/guides/agent-proxy.md`); the log line of the refused request
+   keeps no credential.
 2. **A team with the organization's keys.** The proxy runs on a host of
    the team, holds the organization's keys, and gives each developer a
    budget; developers never receive a provider key (the operator-key model
@@ -143,8 +144,8 @@ answers what the agent is documented to ask.
   call lets the tool run (fail open) unless `onFailure: "block"` is set; the
   default timeout is 600 s. Codex has `command` and `mcp_tool` hooks
   (https://learn.chatgpt.com/codex/hooks), which must be reviewed and
-  trusted before they run unless they are managed, and which do not stop
-  the tool call when they fail; a command hook can call ngx_mruby with
+  trusted before they run unless they are managed, and whose error,
+  timeout or malformed answer can let the tool run; a command hook can call ngx_mruby with
   `curl`.
 - **Remote MCP servers.** The agent connects to a remote MCP server over
   Streamable HTTP. A server that authenticates with a token in a header

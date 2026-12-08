@@ -2768,7 +2768,9 @@ checking whether a decision fits the evidence and requirements.
   of `docs/proposals/v3-plan.md` leaves the Gemini API out), and section
   6(a) of its terms forbids using credentials that Antigravity's services
   issue, such as OAuth tokens, in third-party software outside the official
-  runtime, so its subscription track is limited to its `command` hooks. (2) Two
+  runtime, so ngx_mruby does not relay them. Its subscription track has
+  only its `command` hooks to work with, because its CLI has no other kind
+  of hook and no documented telemetry export. (2) Two
   tracks, kept apart and each within the providers' published terms: the
   API key track, in which ngx_mruby sits between the agent and the
   provider and forwards the developer's key without storing it, and the
