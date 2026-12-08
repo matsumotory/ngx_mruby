@@ -44,9 +44,13 @@ route(r, spec['provider'])
 
 An invalid JSON body or missing string-valued model gets 400. A model that is unknown, belongs to another API path or is not allowed for the key gets 403. nginx forwards an accepted request using the credentials configured for the upstream instead of the incoming client key.
 
-- [nginx configuration](https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/nginx.conf#L115-L119)
-- [Ruby source](https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L51-L79)
-- [Integration test](https://github.com/matsumotory/ngx_mruby/blob/next/test/t/cases/agent_reference.rb)
+<nav class="example-sources" aria-label="Routing sources">
+<ul>
+<li><a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/nginx.conf#L115-L119">nginx configuration</a></li>
+<li><a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L51-L79">Ruby source</a></li>
+<li><a href="https://github.com/matsumotory/ngx_mruby/blob/next/test/t/cases/agent_reference.rb">Integration test</a></li>
+</ul>
+</nav>
 
 ## 2. Read streamed usage
 
@@ -79,9 +83,13 @@ end
 
 The test checks that all four events reach the client unchanged and that the access log contains the expected token counts. The event filter observes the stream; it cannot change or stop events. It does not decode compressed responses. See [reading usage from SSE](event-filter.md) for the complete sample, event-size limits and the configuration for uncompressed responses.
 
-- [nginx configuration](https://github.com/matsumotory/ngx_mruby/blob/next/test/conf/conf.d/85-guide-event-filter.conf#L14-L19)
-- [Ruby source](https://github.com/matsumotory/ngx_mruby/blob/next/test/html/guide_event_filter.rb#L5-L13)
-- [Integration test](https://github.com/matsumotory/ngx_mruby/blob/next/test/t/cases/guides.rb)
+<nav class="example-sources" aria-label="Stream usage sources">
+<ul>
+<li><a href="https://github.com/matsumotory/ngx_mruby/blob/next/test/conf/conf.d/85-guide-event-filter.conf#L14-L19">nginx configuration</a></li>
+<li><a href="https://github.com/matsumotory/ngx_mruby/blob/next/test/html/guide_event_filter.rb#L5-L13">Ruby source</a></li>
+<li><a href="https://github.com/matsumotory/ngx_mruby/blob/next/test/t/cases/guides.rb">Integration test</a></li>
+</ul>
+</nav>
 
 ## 3. Charge usage to the key
 
@@ -104,9 +112,13 @@ dict.incr("micro_usd:#{store[:client]}", micro_usd, BUDGET_PERIOD)
 
 Later requests check these counters in the access handler. Once either the token or monetary budget is used up, the handler returns 429. Accounting is per host and depends on receiving usage events; requests already in flight can overshoot the budget. The amount is an estimate based on configured prices, not a provider invoice.
 
-- [nginx configuration](https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/nginx.conf)
-- [Ruby source](https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L193-L196)
-- [Integration test](https://github.com/matsumotory/ngx_mruby/blob/next/test/t/cases/agent_reference.rb)
+<nav class="example-sources" aria-label="Accounting sources">
+<ul>
+<li><a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/nginx.conf">nginx configuration</a></li>
+<li><a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L193-L196">Ruby source</a></li>
+<li><a href="https://github.com/matsumotory/ngx_mruby/blob/next/test/t/cases/agent_reference.rb">Integration test</a></li>
+</ul>
+</nav>
 
 ## Run the complete proxy
 

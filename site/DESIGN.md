@@ -279,8 +279,9 @@ Titles wrap naturally within the reading column. Home titles may take two
 lines on desktop and three on phones (one more in English); documentation
 titles may take two on phones. No title or edited paragraph ends in only
 one or two characters. Reword rather than insert a forced paragraph break.
-Check Japanese in both Noto and Hiragino. Source links below each guide example use a plain list after the explanation;
-the code itself retains its filename title.
+Check Japanese in both Noto and Hiragino. Source-only links below each guide example form a named navigation group
+in the 14px caption role, without bullets or resting underlines. The code
+itself retains its filename title.
 
 Inline links retain a 1px underline, offset 0.25em from the text, in a subdued neutral
 color (the link-underline token); hover uses the text color. Explicit home navigation,

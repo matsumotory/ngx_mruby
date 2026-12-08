@@ -44,9 +44,13 @@ route(r, spec['provider'])
 
 JSONが不正な場合や、文字列のモデル名がない場合は400を返します。未登録のモデル、APIのパスに合わないモデル、キーに許可していないモデルには403を返します。受け付けたリクエストには、受信したクライアントキーの代わりに、転送先用に設定された認証情報を使います。
 
-- [nginxの設定](https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/nginx.conf#L115-L119)
-- [Rubyのソース](https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L51-L79)
-- [結合テスト](https://github.com/matsumotory/ngx_mruby/blob/next/test/t/cases/agent_reference.rb)
+<nav class="example-sources" aria-label="振り分けの出典">
+<ul>
+<li><a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/nginx.conf#L115-L119">nginxの設定</a></li>
+<li><a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L51-L79">Rubyのソース</a></li>
+<li><a href="https://github.com/matsumotory/ngx_mruby/blob/next/test/t/cases/agent_reference.rb">結合テスト</a></li>
+</ul>
+</nav>
 
 ## 2. ストリームの使用量を読む
 
@@ -79,9 +83,13 @@ end
 
 テストでは、4つのイベントがそのままクライアントに届き、アクセスログに期待するトークン数が残ることを確かめます。イベントフィルタはストリームを読み取るもので、イベントの変更や停止はできません。圧縮されたレスポンスのデコードもしません。完全な例とイベントのサイズ上限、非圧縮のレスポンスを要求する設定は、[SSEから使用量を読む](event-filter.md)にあります。
 
-- [nginxの設定](https://github.com/matsumotory/ngx_mruby/blob/next/test/conf/conf.d/85-guide-event-filter.conf#L14-L19)
-- [Rubyのソース](https://github.com/matsumotory/ngx_mruby/blob/next/test/html/guide_event_filter.rb#L5-L13)
-- [結合テスト](https://github.com/matsumotory/ngx_mruby/blob/next/test/t/cases/guides.rb)
+<nav class="example-sources" aria-label="使用量の読み取りの出典">
+<ul>
+<li><a href="https://github.com/matsumotory/ngx_mruby/blob/next/test/conf/conf.d/85-guide-event-filter.conf#L14-L19">nginxの設定</a></li>
+<li><a href="https://github.com/matsumotory/ngx_mruby/blob/next/test/html/guide_event_filter.rb#L5-L13">Rubyのソース</a></li>
+<li><a href="https://github.com/matsumotory/ngx_mruby/blob/next/test/t/cases/guides.rb">結合テスト</a></li>
+</ul>
+</nav>
 
 ## 3. 使用量をキーに加算する
 
@@ -104,9 +112,13 @@ dict.incr("micro_usd:#{store[:client]}", micro_usd, BUDGET_PERIOD)
 
 次のリクエストでは、accessハンドラがカウンタを確認します。トークン数か金額の予算に達したキーには429を返します。集計は1ホスト内で、使用量のイベントを取得できたリクエストが対象です。処理中のリクエストによって予算を超える場合があります。金額は設定単価から計算した概算で、プロバイダの請求額ではありません。
 
-- [nginxの設定](https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/nginx.conf)
-- [Rubyのソース](https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L193-L196)
-- [結合テスト](https://github.com/matsumotory/ngx_mruby/blob/next/test/t/cases/agent_reference.rb)
+<nav class="example-sources" aria-label="集計の出典">
+<ul>
+<li><a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/nginx.conf">nginxの設定</a></li>
+<li><a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L193-L196">Rubyのソース</a></li>
+<li><a href="https://github.com/matsumotory/ngx_mruby/blob/next/test/t/cases/agent_reference.rb">結合テスト</a></li>
+</ul>
+</nav>
 
 ## プロキシを動かす
 

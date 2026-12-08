@@ -138,10 +138,17 @@ function checkExamples(tree, problem) {
   const content = byClass(tree, 'site-markdown-content') ?? {};
   const expected = ['route', 'usage', 'budget'].flatMap(id => [examples[id].nginx.code, examples[id].ruby.code].map(code => code.trimEnd()));
   if (codeBlockTexts(content).join('\0') !== expected.join('\0')) problem('the six visible snippets must match their nginx/Ruby sources in routing, usage and budget order');
-  const headings = elements(content).filter(e => e.tagName === 'h2');
+  // A guide may end with a separate next-step heading. The introduction
+  // names the three code examples, each of which owns an nginx/Ruby pair.
+  const sections = [];
+  for (const node of elements(content)) {
+    if (node.tagName === 'h2') sections.push({ id: node.properties?.id, blocks: 0 });
+    else if (node.tagName === 'pre' && sections.length) sections.at(-1).blocks++;
+  }
+  const codeSections = sections.filter(section => section.blocks);
   const introduction = content.children?.find(e => e.tagName === 'ol') ?? {};
   const stages = linksIn(introduction).map(a => decodeURIComponent(String(a.properties.href).replace(/^#/, '')));
-  if (headings.length !== 3 || stages.join() !== headings.map(h => h.properties?.id).join()) problem('the three introduction links must target the actual section headings in request order');
+  if (codeSections.length !== 3 || codeSections.some(section => section.blocks !== 2) || stages.length !== 3 || stages.join() !== codeSections.map(section => section.id).join()) problem('the three introduction links must target the three nginx/Ruby pair headings in request order');
   if (elements(content).some(e => e.tagName === 'details')) problem('the guide snippets must be readable without disclosure');
   const hrefs = linksIn(content).map(a => a.properties.href);
   for (const [id, example] of Object.entries(examples)) for (const href of [example.nginx.href, example.ruby.href, example.test]) {

@@ -112,8 +112,16 @@ async function checkGuide(page, route, copy, scripts = true) {
   const expected = ['route', 'usage', 'budget'].flatMap(id => [examples[id].nginx.code.trimEnd(), examples[id].ruby.code.trimEnd()]);
   assert.equal(await blocks.count(), 6, 'the linked guide retains all six snippets');
   for (const [i, code] of expected.entries()) await checkBlock(blocks.nth(i), code);
-  const headings = await content.locator('h2[id]').evaluateAll(nodes => nodes.map(node => node.id));
-  assert.equal(headings.length, 3, 'the guide has three request stages');
+  const codeSections = await content.locator('h2, pre').evaluateAll(nodes => {
+    const sections = [];
+    for (const node of nodes) {
+      if (node.tagName === 'H2') sections.push({id:node.id, blocks:0});
+      else if (sections.length) sections.at(-1).blocks++;
+    }
+    return sections.filter(section => section.blocks);
+  });
+  assert.deepEqual(codeSections.map(section => section.blocks), [2, 2, 2], 'the guide has three request stages with an nginx/Ruby pair each');
+  const headings = codeSections.map(section => section.id);
   const stageLinks = content.locator(':scope > ol').first().locator('a');
   assert.equal(await stageLinks.count(), 3);
   const toc = await page.locator('site-toc').isVisible() ? 'site-toc' : 'mobile-site-toc';
