@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-09 (00:30 JST)
+## State as of 2026-12-09 (00:51 JST)
 
 - Heads: `master` is `1d4ecdb2b`, the merge of
   [#957](https://github.com/matsumotory/ngx_mruby/pull/957) (2026-12-08 17:19 JST),
@@ -104,8 +104,11 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `3bf58d187`, the merge of
-  [#962](https://github.com/matsumotory/ngx_mruby/pull/962) (2026-12-09 00:25 JST),
+  all below. `next` is `364e37e89`, the merge of
+  [#963](https://github.com/matsumotory/ngx_mruby/pull/963) (2026-12-09 00:50 JST),
+  which brings `master` at `1d4ecdb2b` (#957) into `next`; before it,
+  `3bf58d187`, the merge of
+  [#962](https://github.com/matsumotory/ngx_mruby/pull/962) (00:25 JST),
   which adds the certificate-lookup guide with a sample that a test runs;
   before it, `3e65886c7`, the merge of
   [#961](https://github.com/matsumotory/ngx_mruby/pull/961) (2026-12-08 22:56 JST),
@@ -296,8 +299,9 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
-  requests are [#963](https://github.com/matsumotory/ngx_mruby/pull/963) (`next`), which
-  brings `master` at `1d4ecdb2b` (#957) into `next`, and the
+  requests are [#964](https://github.com/matsumotory/ngx_mruby/pull/964) (`next`), which
+  adds the proposal of the agent kit and records the decisions of
+  2026-12-08 on it and on the test of `ngx_otel_module`, and the
   draft [#960](https://github.com/matsumotory/ngx_mruby/pull/960)
   (`codex/site-reading-groups`, `next`), which shortens the home page.
   [#961](https://github.com/matsumotory/ngx_mruby/pull/961)
@@ -1433,8 +1437,13 @@
   GHSA-qq6c-wv62-6wjh from the entry of the early-response fix in
   `docs/releases/v2.7.17.md` and `.ja.md`, and shortens its Japanese
   heading. It was merged on 2026-12-01 at 14:58 JST as `629a2b57b`.
-- [#963](https://github.com/matsumotory/ngx_mruby/pull/963) (`next`, open,
-  wrote this entry): merges `master` at `1d4ecdb2b` (#957) into `next`.
+- [#964](https://github.com/matsumotory/ngx_mruby/pull/964) (`next`, open,
+  wrote this entry): adds `docs/proposals/agent-kit.md`, the proposal of
+  the agent kit, and records the decisions of 2026-12-08 on the kit and on
+  where the test of `ngx_otel_module` runs in CI, with a Queue row for the
+  kit.
+- [#963](https://github.com/matsumotory/ngx_mruby/pull/963) (`next`,
+  merged on 2026-12-09 at 00:50 JST as `364e37e89`, wrote this entry): merges `master` at `1d4ecdb2b` (#957) into `next`.
   The two files of #957 under `.github/` already equal their copies on
   `next`. Conflicts: in `README.md`, the paragraph on what v3 changes keeps
   the wording of `next` and takes from `master` its sentence on the nginx
@@ -2745,6 +2754,69 @@ constraints, with dates. Proposals are identified separately from adopted
 decisions. Conversation quotations and attribution are not a substitute for
 checking whether a decision fits the evidence and requirements.
 
+- **2026-12-08, ngx_mruby beside coding agents (the agent kit).** Adopted
+  decisions of the owner. A developer who already runs a coding agent
+  installs a plugin that starts ngx_mruby locally and lets them see and
+  control what the agent does, and the agent extends it with Ruby
+  handlers. (1) The plugins live in one repository of their own,
+  `matsumotory/ngx-mruby-agent-kit`, whose name is also the plugins'
+  name; ngx_mruby keeps the capabilities and their tests. The plugins for
+  Claude Code and Codex come first and one for Antigravity CLI follows;
+  what depends on a provider lives in a directory per provider. The
+  plugin for Antigravity CLI waits for two things: its API key track needs
+  a decision to widen the protocols of the v3 plan (item 13 of section 7
+  of `docs/proposals/v3-plan.md` leaves the Gemini API out), and section
+  6(a) of its terms forbids using credentials that Antigravity's services
+  issue, such as OAuth tokens, in third-party software outside the official
+  runtime, so ngx_mruby does not relay them. Its subscription track has
+  only its `command` hooks to work with, because its CLI has no other kind
+  of hook and no documented telemetry export. (2) Two
+  tracks, kept apart and each within the providers' published terms: the
+  API key track, in which ngx_mruby sits between the agent and the
+  provider and forwards the developer's key without storing it, and the
+  subscription track, in which ngx_mruby sits beside the agent and uses
+  only the agent's telemetry, its hooks and remote MCP servers; ngx_mruby
+  never relays a subscription sign-in. (3) The first prototype is the API
+  key track; the model traffic comes before MCP. (4) It proceeds next to
+  the work for `v3.0.0-rc.1` and is not a condition of it. Rationale: a
+  developer billed per token wants first to see what their agent sends and
+  costs; Anthropic forbids third parties to intermediate a subscription's
+  credentials (Claude Code's legal and compliance page); Anthropic forbids
+  the Claude Code and Anthropic names in a product name, and OpenAI the GPT
+  brand and model names, so the name does not name an agent and one
+  repository holds the plugins and their common parts. Written in
+  [the proposal](proposals/agent-kit.md), with the sources read on
+  2026-12-08. Scope: the new repository, and on `next` the capabilities
+  and tests that the kit uses. It replaces nothing adopted.
+- **2026-12-08, where the test of `ngx_otel_module` runs in CI.** Adopted
+  decision of the owner. The test of the observability guide, which builds
+  nginx/nginx-otel against the nginx of `test.sh`, runs only in the runs of
+  the full matrix (the nightly run, the check before a tag, the label
+  `full-matrix` and "Run workflow"), in one cell: nginx 1.30.8 with the
+  dynamic module, OpenSSL 3.5.9 installed and no `--with-openssl-src`.
+  That cell is also one of the four cells of a pull request's run, so the
+  test is chosen by the kind of run, not by the cell: the run of a pull
+  request without the label does not run it. The author of a change that
+  touches the log phase or variables runs it locally in a Linux container;
+  which files make a change touch them is decided by the pull request
+  that adds the test. Rationale, measured on 2026-12-08 in a Linux container
+  on arm64: building the module took 3 min 39 s, of which 1 min 11 s
+  fetched about 630 MB (gRPC and opentelemetry-cpp); gRPC v1.49.4, which
+  nginx-otel pins, does not build with OpenSSL 4.1.1; with
+  `--with-openssl-src`, two OpenSSL libraries load in one process; and the
+  rules of CI run locally what can run locally. Spans arrived with the
+  values that an mruby log handler set, and valgrind with the options of
+  CI reported 0 errors. The measurement used `ubuntu:22.04` on arm64 (11
+  CPUs, 4 parallel jobs as in CI), `next` at `51c59b898`, nginx-otel at
+  `e3b6c98` (gRPC v1.49.4, opentelemetry-cpp v1.23.0), `cmake
+  -DNGX_OTEL_NGINX_BUILD_DIR=<objs>` and `make -j4`; the pull request that
+  adds the test measures the time again on the x86-64 runner and quotes
+  it. Scope: `.github/workflows/test.yml`, `test.sh` and the test of the
+  observability guide on `next`. It replaces nothing adopted. To be
+  written into `AGENTS.md` (the local checks and the checks that a pull
+  request's run leaves out, with this reason, as for nginx-tests),
+  `docs/test/README.md` and `.github/workflows/test.yml` by the pull
+  request that adds the test.
 - **2026-12-08, how the documents write versions.** Adopted decision of
   the owner. A line of releases is written as v2 or v3 in English and as
   v2系 or v3系 in Japanese, also where a Japanese text wrote v2 or v3 alone
@@ -3538,7 +3610,8 @@ Taken up and still open: none.
 | The pull request that records the run of Claude Code and Codex through `examples/agent-proxy` against the real provider APIs and makes the corrections that it showed ([#945](https://github.com/matsumotory/ngx_mruby/pull/945)) | `next` | Done: merged on 2026-12-08 at 02:35 JST as `e033810af`, with the second run of both clients on 2026-12-08 |
 | The AI gateway section of the home page | `next` | Closed: [#953](https://github.com/matsumotory/ngx_mruby/pull/953) was closed without merging on 2026-12-08 after the decisions on the site of that day; its branch `claude/home-ai-gateway` holds material for the agent-proxy guide |
 | The site as the site of a middleware OSS ([the proposal](proposals/site-middleware-oss.md), the decisions of 2026-12-08 under "Decisions"): the home page and the layout of every page rebuilt, the footer, and `site/DESIGN.md` rewritten | `next` | Done: [#956](https://github.com/matsumotory/ngx_mruby/pull/956) was merged on 2026-12-08 at 17:59 JST as `0c3ce20b9`, after the owner approved the screens and the deployment; the run of `site.yml` on the merge ([48024889084](https://github.com/matsumotory/ngx_mruby/actions/runs/48024889084)) deployed it, and the last comment on #956 records the checks of the published site. The subsequent reading-order and copy correction, [#959](https://github.com/matsumotory/ngx_mruby/pull/959) (owned by Codex), was merged on 2026-12-08 at 19:14 JST as `9a7efd7ef` and deployed by the run of `site.yml` on the merge ([48037615642](https://github.com/matsumotory/ngx_mruby/actions/runs/48037615642)); the last comment on #959 records the checks of the published site, and no work of it is left |
-| A test build with `ngx_otel_module` (nginx/nginx-otel, built with CMake against the nginx source of `test.sh`) and an OTLP receiver for the case of the observability sample of 3.2 of the site proposal | `next` | Ready to start: the requests from CRuby ([#870](https://github.com/matsumotory/ngx_mruby/pull/870)), the HTTP/2 and HTTP/3 clients ([#871](https://github.com/matsumotory/ngx_mruby/pull/871)) and several workers ([#706](https://github.com/matsumotory/ngx_mruby/pull/706)) that it waited for are merged |
+| A test build with `ngx_otel_module` (nginx/nginx-otel, built with CMake against the nginx source of `test.sh`) and an OTLP receiver for the case of the observability sample of 3.2 of the site proposal | `next` | Ready to start: the requests from CRuby ([#870](https://github.com/matsumotory/ngx_mruby/pull/870)), the HTTP/2 and HTTP/3 clients ([#871](https://github.com/matsumotory/ngx_mruby/pull/871)) and several workers ([#706](https://github.com/matsumotory/ngx_mruby/pull/706)) that it waited for are merged. Where it runs in CI is decided (the decision of 2026-12-08 under "Decisions": only in the runs of the full matrix, in the cell of nginx 1.30.8 with the dynamic module and without `--with-openssl-src`). A condition of `v3.0.0-rc.1` |
+| The agent kit ([the proposal](proposals/agent-kit.md), the decisions of 2026-12-08 under "Decisions"): a plugin for coding agents that starts ngx_mruby locally, in the repository `matsumotory/ngx-mruby-agent-kit` | the new repository; `next` for the capabilities and their tests | Ready to start: step 1 of section 5 of the proposal (the API key track for one developer). The repository is created first; whether it is public from its first commit is asked when it is created |
 | `examples/check_example.py` on Docker Desktop for Mac: right after the `sed` of the step "Change the route without changing the request" edits `route.rb` in the bind mount, the request can still get the old route, which a second later is the new one (23 of 50 and 26 of 30 requests with the example of `next` at `d51072294`; the steps pass in a Linux container on a checkout in a Docker volume, and in CI). So the local run that AGENTS.md asks for stops at that step in part of the runs, and a reader who pastes the block sees the old route once. To do: make the steps and the check hold there too, for example by a wait before the request, and say in the README that an edit can take a second to reach the container on macOS | `next` | Done in [#961](https://github.com/matsumotory/ngx_mruby/pull/961): the cause is the cache of the Linux VM of Docker Desktop for a file of the bind mount (a file replaced by `sed -i` or `mv` could still be opened, and a file written with another size could be read with the old size); every edit and restore of a mounted script in the README and its Japanese page is followed by `sleep 1` before the next request, and the check does not change. A condition of `v3.0.0-rc.1` (the decision of 2026-12-07 under "Decisions") |
 | The patch of the vendored ngx_devel_kit for nginx's complex value end code (`src/ndk_rewrite.c`, `src/ndk_rewrite.h`, guarded by `NDK_HAVE_HTTP_SCRIPT_COMPLEX_VALUE_END_CODE`; #921, #923) is replaced by upstream's fix: when vision5/ngx_devel_kit ships it, `./update-devkit-subtree` on `master` and on `next` takes the upstream tree, the patch and its exception under "Do not" in `AGENTS.md` are removed, and the release notes say so | `master` and `next` | A commit or release of vision5/ngx_devel_kit that appends the end code in `ndk_http_rewrite_value` |
 | An end-to-end benchmark scenario: throughput and p50 and p99 latency with `oha` or `h2load`, planned in AGENTS.md "Design principles" and in section 8 of the plan, which also records the reference proxy end to end | `next` | Ready to start; where the results are recorded is decided when it is added (AGENTS.md) |
