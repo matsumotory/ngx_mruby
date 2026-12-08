@@ -95,6 +95,7 @@ const docsLinks = [
   <section class="v3-intro" aria-labelledby="_top">
     <HomeTitle />
     <div class="v3-hero-body">
+      <div class="v3-message">
       <p class="lede">{ja
         ? 'ngx_mrubyのv3系は、AIゲートウェイに特化して開発しています。モデル、エージェント、MCPを組み合わせるアプリケーションの認可や利用制御を支えることを目指します。'
         : 'We’re developing ngx_mruby v3 specifically as an AI gateway, with the goal of supporting authorization and usage controls across applications that combine models, agents and MCP servers.'}</p>
@@ -105,13 +106,27 @@ const docsLinks = [
         <a class="button-primary" href="#install-title">{ja ? 'インストール' : 'Install'}</a>
         <a class="button-secondary" href={prefix + '/docs/'}>{ja ? 'ドキュメント' : 'Documentation'}</a>
       </p>
-      <div class="v3-meta">
-        <div class="v3-status">
-          <p>{ja ? '開発中のv3系' : 'v3 in development'}{prerelease && <> · <a class="prerelease-link" data-prerelease={prerelease} href={releaseUrl(prerelease)}>{prerelease}</a></>}</p>
-          <p>{ja ? '安定版のv2系' : 'Stable v2'} · <a class="stable-release-link" data-release={stable} href={releaseUrl(stable)}>{stable}</a> · <a href={stableDocs}>{ja ? 'v2系の文書' : 'v2 docs'}</a></p>
-        </div>
-        <ProjectBadges compact />
       </div>
+      <aside class="v3-meta" aria-labelledby="release-overview-title">
+        <p class="meta-heading" id="release-overview-title">{ja ? 'リリース' : 'Releases'}</p>
+        <dl class="v3-status">
+          <div class="release-row">
+            <dt><span class="release-line">{ja ? 'v3系' : 'v3'}</span><span class="release-state">{ja ? '開発版' : 'Pre-release'}</span></dt>
+            <dd>
+              {prerelease && <a class="prerelease-link" data-prerelease={prerelease} href={releaseUrl(prerelease)}>{prerelease}</a>}
+              <a class="release-docs" href={prefix + '/docs/'} aria-label={ja ? 'v3系のドキュメント' : 'v3 documentation'}>{ja ? 'ドキュメント' : 'Documentation'}</a>
+            </dd>
+          </div>
+          <div class="release-row">
+            <dt><span class="release-line">{ja ? 'v2系' : 'v2'}</span><span class="release-state">{ja ? '安定版' : 'Stable'}</span></dt>
+            <dd>
+              <a class="stable-release-link" data-release={stable} href={releaseUrl(stable)}>{stable}</a>
+              <a class="release-docs" href={stableDocs} aria-label={ja ? 'v2系のドキュメント' : 'v2 documentation'}>{ja ? 'ドキュメント' : 'Documentation'}</a>
+            </dd>
+          </div>
+        </dl>
+        <ProjectBadges compact />
+      </aside>
     </div>
   </section>
 

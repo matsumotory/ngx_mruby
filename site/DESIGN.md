@@ -217,7 +217,10 @@ the adopted v3 direction with the priorities of past deployments.
 
 1. A short hero states the AI gateway direction and describes what currently
    works. Installation and documentation are the primary destinations.
-   The current v3 pre-release is explicitly in development; stable v2 stays
+   Release metadata is a compact panel: aligned rows for the release line,
+   development status, tag and documentation link; CI occupies a separate
+   horizontal row. Avoid a paragraph of adjacent release links or a badge
+   detached below its label. The current v3 pre-release is explicitly in development; stable v2 stays
    easy to find. Every release has a leading v; Japanese lines are v2系 and v3系.
 2. Quick installation gives actual commands and distinguishes source builds,
    dynamic modules and the Docker example. Complete prerequisites and

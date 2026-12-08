@@ -258,7 +258,7 @@ if (browserCheck) {
               else assert.ok(external.every(image => image.naturalWidth === 0), `${label}: the external badges failed`);
               assert.ok(Math.abs(m.row.left - m.above.left) < 1 && Math.abs(m.links[0].left - m.above.left) < 1, `${label}: the strip starts at ${m.row.left} and its first badge at ${m.links[0].left}, the preceding status or heading at ${m.above.left}`);
               const gap = m.row.top - m.above.bottom;
-              const allowedGaps = home ? [4, 8, 12, 16, 24] : [16];
+              const allowedGaps = home ? [0] : [16];
               assert.ok(allowedGaps.some(px => Math.abs(gap - px) < 1), `${label}: ${gap} px above the strip, expected ${allowedGaps.join(' or ')}`);
               const tops = [...new Set(m.links.map(link => Math.round(link.top)))];
               // A single CI link on the home page. The 2.x documentation
