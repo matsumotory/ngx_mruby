@@ -20,7 +20,7 @@ import path from 'node:path';
 import { chromium, webkit } from 'playwright';
 import { serve } from './lib/serve.mjs';
 import { patternsFor } from './lib/patterns.mjs';
-import { loadSample } from './lib/samples.mjs';
+import { agentGatewayExample } from '../src/lib/agent-gateway-example.mjs';
 const site = path.resolve(new URL('..', import.meta.url).pathname);
 const dist = path.resolve(process.argv[2] || path.join(site, 'dist'));
 const allPages = fs.readdirSync(dist, { recursive: true }).filter(p => /(^|\/)index\.html$/.test(p)).map(p => '/' + p.replace(/index\.html$/, ''));
@@ -35,8 +35,9 @@ const heights = { chromium: new Map(), webkit: new Map() };
 let compared = 0;
 let otherWidths = 0;
 const server = await serve(dist);
-const sample = loadSample({ case: 'test/t/cases/agent_proxy.rb', conf: 'test/conf/conf.d/60-agent-proxy.conf', script: ['test/html/agent_proxy_route.rb'], compared: ['test/html/agent_proxy_route.expected'] }, path.dirname(site), 'code layout check');
-const canonical = new Set(sample.shown.map(item => item.text.replace(/\n$/, '')));
+// The code of the AI gateway of the home pages, as the files of
+// examples/agent-proxy give it.
+const canonical = new Set(Object.values(agentGatewayExample(path.dirname(site)).code));
 async function inspect(page, label, enlarged = false) {
   const result = await page.evaluate((enlarged) => {
     const errors = [];
@@ -213,9 +214,9 @@ try {
         // Keyboard activation and raw clipboard bytes, checked against source
         // files (not merely against the rendered button's own data attribute).
         if ((route === '/' || route === '/ja/') && !enlarged && engine === chromium) {
-          for (const button of await page.locator('.sample .copy button').all()) {
+          for (const button of await page.locator('.v3-gateway .copy button').all()) {
             const raw = (await button.getAttribute('data-code')).replaceAll('\x7f', '\n');
-            assert.ok(canonical.has(raw), 'sample copy differs from its canonical source');
+            assert.ok(canonical.has(raw), 'the copy of a code block of the AI gateway differs from its source');
             await button.focus();
             assert.equal(await button.evaluate(el => el === document.activeElement), true);
             await page.keyboard.press('Enter');

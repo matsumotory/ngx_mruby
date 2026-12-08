@@ -426,6 +426,18 @@ of a feature that has not merged. The shared dictionary of 7a (#898) and the
 first-byte deadline of 7c (#899) have their samples in the directive reference. Until v3.0.0, each v3 sample carries the
 label "Development version" beside "New in 3.0".
 
+The AI gateway section of the home pages shows the reference proxy of 7e
+from `examples/agent-proxy`, not from a fragment of `test/conf/conf.d/`:
+the parts of `proxy.rb`, the requests and what the mock providers
+received, and the lines of the access log, as its `README.md` gives them.
+`examples/check_example.py` runs the commands of that README and compares
+their output with it in `examples.yml`, and
+`test/t/cases/agent_reference.rb` runs the same files with two workers
+and a provider on https, so the README serves as the compared response of
+a sample. `site/src/lib/agent-gateway-example.mjs` reads the files at
+build time and stops the build when one of them no longer has what the
+page shows; `check-home.mjs` compares the page with them.
+
 ## 4. Visual direction
 
 [`site/DESIGN.md`](../../site/DESIGN.md) is the single source of the
@@ -605,7 +617,8 @@ replaced by the rebrand (`site/DESIGN.md`).
 
 - `home-v3.css` shares paragraph spacing between the hero and section
   introductions, with widths chosen for their roles.
-  The routing figure shows the request, Ruby mapping and response; the local
+  The AI gateway section shows the two APIs, then the access handler, the
+  event filter and the log handler with their code and results; the local
   trial follows as a sequence. Independent use cases share desktop rows and
   stack on narrow screens. Each retains its own guide or design link.
 - The home title uses `clamp(2.375rem, 1rem + 4.5vw, 4.5rem)` in English
@@ -644,10 +657,9 @@ each kept apart from what is planned:
   release); the second keeps the stable documentation and the release badge
   of the newest stable tag. A reader sees in one place which release to try
   and which to run in production.
-- **"What 3.0.0-beta.1 gives you now"** (`V3Now.astro`, the newest pre-release of 3.0) follows the hero,
-  before the routing example, so that the measured change and what a
-  configuration or script can use come before the example of one use. It
-  has three parts:
+- **"What 3.0.0-beta.1 gives you now"** (`V3Now.astro`, the newest pre-release of 3.0) follows
+  the AI gateway section, the local trial and the integration, in the order
+  of `site/DESIGN.md` ("Home page"). It has three parts:
   - the introduction at the reading measure (4.4), with the link to the
     release;
   - the measured change: a heading that gives the month and the release it
@@ -1146,6 +1158,122 @@ Checks:
   `docs/proposals/edge-control.md` and holds the name of that row; the
   built guides link every row of the ledger, the English one with the row
   name and the Japanese one with the text of the Japanese home page.
+
+### The AI gateway section of the home page (2026-12-08)
+
+"Presenting v3" in AGENTS.md asks the home page to show what only v3 does.
+The section after the shared dict (`AgentGatewayHome.astro`) shows one:
+one nginx takes the Anthropic Messages API and the OpenAI Responses API,
+relays each in its own format, chooses the provider and its credential by
+the model, reads the usage from either stream and charges both to the
+same key. It replaces the model switch of `examples/start` that the
+section showed before (the local trial keeps `examples/start`).
+
+It answers, in reading order: what nginx does with the two APIs, where
+the two APIs differ for the proxy, what each phase of nginx does there and
+what 2.x cannot do in that phase, which values are mocks, what works now
+and what is designed, and what to do next. Its parts:
+
+- the heading, which names the two APIs and what nginx does, and two
+  paragraphs: the problem and the answer, then the state (the reference
+  proxy of the development branch, the values from the README's curl
+  requests to mock providers, and the run with Claude Code and Codex
+  recorded in the guide). Product names appear only in that body text,
+  as facts of compatibility; no heading or column header names a product
+  ("Presenting v3" in AGENTS.md);
+- a table of the two APIs: the path and the events that carry the usage,
+  from `tables.rb` and `events=` of `nginx.conf`; below 801 px each row
+  header takes a line and each value stands under the name of its API;
+- the three phases of nginx as an ordered list, each named by its handler:
+  the access handler (the model, the provider and its credential, the
+  budget), the event filter (the usage from either stream) and the log
+  handler (the counters of the key, the tokens and the price in the log
+  line). Each has what v3 does, one sentence on 2.x, the part of
+  `proxy.rb` and its result: the table of the two requests with the model,
+  the upstream and the credential that nginx sends to the provider, and
+  the two lines of the access log, both for the key `team`;
+- the line of the sources, then the limits, the providers' terms in one
+  paragraph (use inside the operator's organization, OpenAI project keys
+  per member through `credentials`, the 529 fallback only to the same API
+  and model, API keys rather than a subscription and no replacement of a
+  provider's own gateway, no affiliation), the next steps with links, and
+  the commands that start `examples/agent-proxy`.
+
+The model that the client sends carries the input mark, and the provider
+and the credential that the model decides carry the result mark, in the
+table and in the log lines; the call of `route` is the deciding line
+(`site/DESIGN.md`, value marks). The section has no control and no
+movement: it is static so that both APIs and the one key are seen
+together. The 529 fallback is not one of the steps: 2.x can send a request
+again with `error_page` too, so it is not shown as a v3 capability; the
+guide and the README keep it. The amounts and token counts of the runs
+against the real providers are not on the page.
+
+Sources of the principles, read again on 2026-12-08 (earlier readings are
+in the subsections of 2026-12-06 and 2026-12-07):
+
+- Nielsen Norman Group, "Inverted Pyramid",
+  https://www.nngroup.com/articles/inverted-pyramid/
+- U.S. Web Design System, "Process list",
+  https://designsystem.digital.gov/components/process-list/ and "Table",
+  https://designsystem.digital.gov/components/table/
+- Digital Agency design system, table,
+  https://design.digital.go.jp/dads/components/table/ and
+  https://design.digital.go.jp/dads/components/table/usage/
+- GOV.UK Design System, "Details",
+  https://design-system.service.gov.uk/components/details/ and "Warning
+  text", https://design-system.service.gov.uk/components/warning-text/
+- W3C WAI, Understanding SC 1.4.10 Reflow,
+  https://www.w3.org/WAI/WCAG22/Understanding/reflow.html and SC 2.4.4
+  Link Purpose (In Context),
+  https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context.html
+
+Products observed on 2026-12-07 (content fetched, phones measured at 375
+or 402 px, desktop not inspected): the dynamic routing page of Cloudflare
+AI Gateway, the AI Gateway page of Kong, Agent Router (formerly Envoy AI
+Gateway), the LiteLLM proxy, the OpenRouter quickstart, Bifrost, Resend
+and Linear.
+
+Adopted:
+
+- **The state first.** The section starts with the problem, the answer
+  and the fact that its values come from mocks on the development branch
+  (inverted pyramid).
+- **One subject through the section.** The two README requests are used
+  by every step, as Linear carries one subject through its page.
+- **The steps are an ordered list in the order of the request** (USWDS
+  process list: sequential steps).
+- **Each step pairs its code with its actual result**, as Resend puts code
+  beside its result: the credential that the mock provider received, and
+  the log line.
+- **The two APIs are compared in a table**, since the reader compares
+  values across two columns (USWDS table; the Digital Agency uses tables
+  to compare data). Below 801 px the tables become one row per item with
+  the label above each value, as the stacked table of USWDS does, so that
+  nothing scrolls sideways (WCAG 1.4.10).
+- **Nothing that most readers need is folded** (GOV.UK details).
+- **A difference from 2.x is written only where 2.x differs**, as one
+  sentence of the step, the relation of Kong's pages without and with
+  the gateway, not their format.
+- **Link text names the destination**, and no two links share a text
+  (WCAG 2.4.4).
+- **No conversion.** Each API is relayed in its own format; LiteLLM
+  converts every backend to one format, and no surveyed page showed two
+  formats side by side.
+
+Not adopted:
+
+- The model switch and its 180 ms emphasis of 2026-10-31: a switch shows
+  one API at a time, so the shared key and the two log lines could not be
+  seen together.
+- Code that scrolls sideways on phones, which every surveyed product that
+  showed code had (WCAG 1.4.10).
+- Logo walls, benchmarks against other products, dashboard images,
+  screenshots of the providers' products, entrance animations.
+- Warning text, framed or tinted panels and side lines: GOV.UK keeps
+  warning text for something important with an icon and bold text, which
+  the site does not have; the terms are a paragraph of body text.
+- Text inside drawings (3.5).
 
 ## 5. Tooling
 
@@ -2087,15 +2215,15 @@ this homepage; the rebrand replaced them with the flat design of
 `site/DESIGN.md`, so no page has a gradient or a shadow. Decorative
 start-edge vertical rails remain prohibited.
 
-`HomeV3.astro` composes the English/Japanese overview. `AgentFlow.astro` shows
-actual tested model routing to configured LLM upstreams; selecting a fixture
-model highlights that route without sending a request. Its finite
-movement is user-triggered and absent under reduced motion. It never implies
-API format conversion. `McpUseCase.astro` labels the document-service routing
+`HomeV3.astro` composes the English/Japanese overview. `AgentGatewayHome.astro`
+shows the reference agent proxy taking the Messages API and the Responses
+API and charging both to one key, as a static sequence with no control and
+no movement ("The AI gateway section of the home page", 2026-12-08). It
+never implies API format conversion. `McpUseCase.astro` labels the document-service routing
 as an unverified use-case design and links to the canonical bilingual guide.
 `TryPath.astro` leads to source-built trial/edit/check steps and Linux integration.
-The representative sample is read from the existing agent-proxy test files;
-its complete configuration remains available in an expandable code block.
+The code and the values of the AI gateway are read from the files of
+`examples/agent-proxy`, which `examples.yml` runs (3.5, Samples).
 
 The owner's subsequent feedback requires a unified composition: the page
 background, large planes, light direction, spacing, color and motion must work
@@ -2123,8 +2251,7 @@ alone cannot establish that the landing page works.
 Text shadows, backdrop filters, decorative left rails and permanent
 animation remain prohibited. The checks preserve tokens, contrast, focus,
 font, wrapping and reduced motion.
-The finite route indication (180 ms per step, the entry of 2026-10-31) is user-triggered and does not imply a live
-network request. Visual review must assess whole-page cohesion separately from
+Visual review must assess whole-page cohesion separately from
 a passing mechanical check; this design is an iteration, not an owner acceptance.
 Photos remain private references and are not committed. No benchmark result,
 MCP conformance, formal v3 release or completed planned API is claimed.
@@ -2139,8 +2266,8 @@ column beside the logo without a second width limit. The English hero uses
 90-character limit of 4.4. A common `home-copy` stack sets paragraph spacing
 for both roles. Consecutive
 explanatory paragraphs stay in one column; independent articles can share a
-row. The diagram and standalone commands use the outer width because their
-code and relationships need room. These roles do not change the typography tokens.
+row. Code, tables of results and standalone commands use the outer width
+because their lines need room. These roles do not change the typography tokens.
 
 Section gaps are larger than the gaps between related groups, and those are
 larger than paragraph gaps. Heading-to-description spacing comes from the
@@ -2196,8 +2323,8 @@ answers the review of #934 on purpose.
 
 The section introduction uses consecutive paragraphs in one column for its
 scope and the meaning of its statuses. Both `designing` and `direction` remain
-untested as complete use cases; the proposal ledger remains the source of those states. The earlier
-model-routing example is explicitly executable. Japanese explanatory copy
+untested as complete use cases; the proposal ledger remains the source of those states. The AI
+gateway example above them runs, and the page says so. Japanese explanatory copy
 uses the glossary's terms, including モデル, while code identifiers remain
 unchanged.
 
@@ -2205,53 +2332,21 @@ The documentation links form a single list with text underlines, without
 individual row borders or another section rule. The shared footer boundary
 and its metadata separator retain the footer structure of 4.10. Spacing groups the
 use cases and links; there are no ornamental cards or blank placeholder
-columns. The established hero, routing illustration and typography tokens
+columns. The established hero, AI gateway section and typography tokens
 remain in use.
 
-### One local routing example across the homepage and trial, 2026-10-30
+### The local trial after the AI gateway, 2026-10-30
 
-The homepage uses the mapping of `examples/start/route.rb`, not an integration
-fixture with different upstream names. It starts with model A selected and
-connects the request model, selected Ruby entry, upstream credential and mock
-JSON response. Selecting a model in the browser is a simulation with no network
-request. The nearby trial runs the same mapping and lets the reader change the
-destination and key, repeat the request, restore the source and shut it down.
-The complete mapping retains its canonical copy, while the selected entry is
-shown next to the result so mobile readers do not traverse a full code wall.
-The advanced integration recipe remains available separately with its original
-case/date/commit evidence; mock routing does not demonstrate real providers,
-LLM inference, API normalization or MCP interoperability.
-
-The reference relationship is code beside an observable result (Astro and
-Tailwind), with a substantial evidence area after the product definition
-(Linear, Resend, Next.js and Vite), rather than a fictitious management UI.
-Keep fewer nested boxes and shared heading and radius tokens. Source, machine checks and independent first
-reading are separate gates. A source rewrite is not visual acceptance.
-
-### Follow the request before expanding the reference, 2026-10-31
-
-Keep the accepted homepage identity while making the LLM-proxy use case
-legible to a first-time reader. Explain the application developer's task,
-common proxy endpoint and client key, Ruby's model-to-upstream mapping,
-nginx's credential replacement and relay, then the response received by the
-application. The same local mock example connects the diagram to startup and
-curl. Real-provider endpoint, authentication and TLS configuration still need
-separate verification; the mock must not imply inference or API conversion.
-
-The request journey uses three ordered, naturally sized rows on desktop and
-mobile. Each row pairs its operation with the actual request, mapping or
-response. The short canonical mapping is visible, not collapsed beside a tall
-response whose grid height leaves empty space. Full integration-test details
-remain a separate disclosure. This replaces the earlier two-column selected-
-entry/disclosed-mapping arrangement, not its canonical-copy requirement.
-
-Model selection triggers one finite sequence through request, rule and
-response, with 180 ms emphasis at delays 0, 180 and 360 ms. No text fades or
-moves out of reach, no request is sent, and reduced motion removes the effect
-without removing the selected state or ordered meaning. Restrict this timing
-exception to these three homepage steps; unrelated transitions retain their
-existing limit. Review the real desktop/mobile layout and first-reader
-comprehension before treating the iteration as accepted.
+The local trial runs `examples/start`, a smaller nginx than the reference
+proxy: one Ruby table maps two mock models to two mock APIs and their
+keys, and the reader changes the destination and key, repeats the
+request, restores the source and shuts it down. The commands, the request
+and the response on the page are those of `examples/start/README.md`,
+which `examples.yml` runs; `check-home.mjs` compares them. The AI gateway
+section above it ends with the commands that start `examples/agent-proxy`,
+so a reader who wants that example runs it there. Mock routing does not
+demonstrate real providers, LLM inference, API normalization or MCP
+interoperability.
 
 ### Site design acceptance
 

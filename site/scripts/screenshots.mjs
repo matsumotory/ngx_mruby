@@ -151,31 +151,24 @@ async function main() {
         } catch (e) { failures.push(`${base}: ${e.message.split('\n')[0]}`); }
         finally { await context.close(); }
       }
+      // The AI gateway of the home pages, with the sections before and
+      // after it, and on phones its first step and its last step.
       for (const lang of ['en', 'ja']) for (const size of patternsFor(engineName)) {
         const { context, tab } = await open(journeyBrowser, server.url + PAGES[0].path[lang], size, 'dark');
         try {
-          await tab.locator('[data-model="b"]').click();
-          await tab.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running'));
-          await tab.screenshot({ path: path.join(journeyDir, `${engineName}-home-model-b-${lang}-dark-${size.width}x${size.height}-full.png`), fullPage: true, scale: 'css' });
+          const base = `${engineName}-home-gateway-${lang}-dark-${size.width}x${size.height}`;
+          const top = await tab.locator('.v3-shared-dict').evaluate(el => el.getBoundingClientRect().bottom + scrollY - 400);
+          const bottom = await tab.locator('.v3-try').evaluate(el => el.getBoundingClientRect().top + scrollY + 400);
+          await tab.screenshot({ path: path.join(journeyDir, `${base}-section.png`), fullPage: true, scale: 'css', clip: { x: 0, y: top, width: size.width, height: bottom - top } });
           count++;
           if (size.width < 800) {
-            const base = `${engineName}-home-selection-${lang}-dark-${size.width}x${size.height}`;
-            await tab.locator('.v3-flow').evaluate(el => scrollTo(0, el.getBoundingClientRect().top + scrollY - 64));
-            await tab.screenshot({ path: path.join(journeyDir, `${base}-start.png`) });
-            await tab.locator('.route-response').scrollIntoViewIfNeeded();
-            await tab.screenshot({ path: path.join(journeyDir, `${base}-result.png`) });
-            await tab.locator('.v3-flow').evaluate(el => scrollTo(0, el.getBoundingClientRect().bottom + scrollY - 64));
-            await tab.screenshot({ path: path.join(journeyDir, `${base}-end.png`) });
-            count += 3;
+            for (const step of ['access', 'log']) {
+              await tab.locator(`.gateway-steps > li[data-step="${step}"]`).evaluate(el => scrollTo(0, el.getBoundingClientRect().top + scrollY - 64));
+              await tab.screenshot({ path: path.join(journeyDir, `${base}-${step}.png`) });
+              count++;
+            }
           }
-          // Keep actual native disclosure evidence, not a forced open property.
-          await tab.locator('.source-proof > summary').click();
-          await tab.waitForFunction(() => document.querySelector('.source-proof').open);
-          await tab.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running'));
-          await tab.locator('.source-proof').evaluate(el => scrollTo(0, el.getBoundingClientRect().top + scrollY - 80));
-          await tab.screenshot({ path: path.join(journeyDir, `${engineName}-home-integration-open-${lang}-dark-${size.width}x${size.height}.png`) });
-          count++;
-        } catch (e) { failures.push(`home model b ${lang} ${size.width}: ${e.message.split('\n')[0]}`); }
+        } catch (e) { failures.push(`home gateway ${lang} ${size.width}: ${e.message.split('\n')[0]}`); }
         finally { await context.close(); }
       }
     } finally { await journeyBrowser.close(); }

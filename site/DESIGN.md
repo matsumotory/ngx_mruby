@@ -135,10 +135,6 @@ motion:
     duration: 150ms
     delay: 0ms
     timingFunction: ease
-  route-confirm:
-    duration: 180ms
-    delay: 0ms
-    timingFunction: ease-out
 components:
   page:
     backgroundColor: "{colors.light.bg-primary}"
@@ -271,11 +267,11 @@ One palette for every page, in light and dark (`tokens.css`). The roles:
   keywords or decoration. Owner's decision of 2026-12-07: ruby, which ties the
   site to Ruby; the survey's alternative was a wine red.
 - **Code mark (`code-mark`)**: the light ruby tint of marked code (Expressive
-  Code's inline marks) and of the text selection, and the flash of the route
-  confirmation.
+  Code's inline marks) and of the text selection.
 - **Decision (`decision`)**: the tinted row of the line of Ruby that decides
-  (the `incr` and the comparison of the quota example; the selected row of
-  the routing table). The row is a full-width tint, never a bar on one side.
+  (the `incr` and the comparison of the quota example; the call of `route`
+  in the AI gateway example). The row is a full-width tint, never a bar on
+  one side.
 - **Lines (`border-strong`, `border`)**: `border-strong` outlines controls and
   draws diagrams and the rule above the short example (3:1); `border` is the
   quiet separator.
@@ -398,9 +394,19 @@ and 2026-12-08):
    Ruby handler, the three responses as a table, then nginx.conf, the test
    that checks it and its last change (the section is directly below the hero
    since 2026-12-06).
-5. Routing by model, then trying that example locally and connecting an
-   application to it: the reader who has just followed the routing example
-   runs it and puts it to use before the page turns to other features.
+5. The AI gateway (`AgentGatewayHome.astro`): one nginx takes the Messages
+   API and the Responses API, each in its own format, and charges the
+   tokens of both to one key, shown with the two requests of
+   `examples/agent-proxy`. The two APIs side by side in a table, then the
+   access handler, the event filter and the log handler in that order, each
+   with what v3 does there, what 2.x cannot do, its code and its result;
+   then the line of the sources, the limits and the providers' terms, the
+   next steps, and the commands that start the example. It is static: both
+   APIs and the one key are seen together, which a switch between models
+   would hide ("The AI gateway section of the home page", 2026-12-08, in
+   `docs/proposals/site.md`). Then trying the small routing example of
+   `examples/start` locally and connecting an application to it, before
+   the page turns to other features.
 6. What the newest pre-release gives now (its new features in full, the
    earlier ones short, one column), and its measured change (with its month,
    method and source).
@@ -442,12 +448,10 @@ item has a 2 px underline, and the input mark is a 1 px dashed outline.
 
 Only interactive elements change: color, background color, border color,
 opacity and transform, in `state-change` (150 ms, 200 ms at most; Material
-Design 3 short durations). One exception: when the reader switches the model
-of the routing example, the three steps confirm the change in turn
-(`route-confirm`, 180 ms each, delays 0, 180 and 360 ms; 2026-10-31). No
+Design 3 short durations). No
 entrance or scroll animation, no hover lift, no `transition: all`, nothing
 running after the load. Under `prefers-reduced-motion: reduce` every duration
-is 0 and the route confirmation does not run (WCAG 2.3.3).
+is 0 (WCAG 2.3.3).
 
 ## Components
 
@@ -456,13 +460,15 @@ is 0 and the route confirmation does not run (WCAG 2.3.3).
 - The *input mark* is weight 600 in the text color with a 1 px dashed
   outline in `text-muted` at offset 0; outside code the box keeps 4 px (`space-1`) of
   room from the text beside it. It marks the value that the reader follows
-  (the API key `demo-free`, the model `mock-model-a`) wherever it appears: in
-  the request, in the Ruby, in a heading over the results.
+  (the API key `demo-free`, the model `mock-claude-large`) wherever it
+  appears: in the request, in the Ruby, in a heading over the results, in a
+  line of the access log.
 - The *result mark* is weight 600 in `accent-text`, without a line. It marks
   the result that the followed value decides: the over-limit status (429,
-  `HTTP_TOO_MANY_REQUESTS`), and the chosen upstream and its key
-  (`local_api_a`, `local-upstream-a`). The same token carries the same mark
-  in every step; `Bearer` is not part of it.
+  `HTTP_TOO_MANY_REQUESTS`), and the provider that the model decides and the
+  credential that nginx sends to it (`provider_a`, `local-upstream-a`, the
+  `provider` of the log line). The same token carries the same mark in
+  every step; `Bearer` is not part of it.
 - Nothing else in an example is bold: the accepted responses (200) and the
   comparison of the count are plain.
 

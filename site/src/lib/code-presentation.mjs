@@ -115,13 +115,24 @@ export const codePresentation = {
       const code = line.children.find(node => node.properties?.className?.includes('code'));
       if (!code) return;
       const source = textOf(code);
-      const trace = codeBlock.meta.split(/\s+/).includes('trace');
-      const heroTrace = codeBlock.meta.split(/\s+/).includes('hero-trace');
-      const route = trace && codeBlock.language === 'ruby' && source.match(/mock-model-([ab])"\s*=>/);
-      if (trace && (/\.incr\b|count > limit/.test(source) || route)) {
+      const meta = codeBlock.meta.split(/\s+/);
+      // trace: the shared dict example (the key demo-free and its 429).
+      // gateway-trace: the AI gateway example (AgentGatewayHome.astro), whose
+      // followed value is the model and whose result is the provider and the
+      // credential that nginx sends to it (DESIGN.md, value marks).
+      const gateway = meta.includes('gateway-trace');
+      const trace = meta.includes('trace') || gateway;
+      const heroTrace = meta.includes('hero-trace');
+      if (gateway ? /\broute\(r, spec\['provider'\]\)/.test(source) : trace && /\.incr\b|count > limit/.test(source)) {
         line.properties.className.push('trace-decision');
-        if (route) line.properties.dataTraceRoute = route[1];
       }
+      // The marks of the line, with offsets in source. The gateway's marks
+      // are matched on the whole line, since the provider of a log line is
+      // known only from the key before it.
+      const lineMarks = gateway ? [
+        ...[...source.matchAll(/mock-claude-large|mock-gpt/g)].map((m) => ({ s: m.index, e: m.index + m[0].length, cls: 'trace-input' })),
+        ...[...source.matchAll(/\bprovider_[ab]\b|\blocal-upstream-[ab]\b(?!-)|(?<="provider":")[ab](?=")/g)].map((m) => ({ s: m.index, e: m.index + m[0].length, cls: 'trace-result' })),
+      ] : [];
       // Work from an immutable tree. One atomic inline box per lexical unit
       // replaces the nested nowrap/wbr edges used by the v2 phone rendering.
       const original = { ...code, children: [...code.children] };
@@ -176,7 +187,7 @@ export const codePresentation = {
         }
         pieces.push({ start: match.index + start, end: match.index + word.length });
       }
-      if (trace) {
+      if (trace && !gateway) {
         const decision = source.indexOf('count > limit');
         if (decision >= 0) {
           const end = decision + 'count > limit'.length;
@@ -190,7 +201,9 @@ export const codePresentation = {
         if (/^\s+$/.test(word)) return slice(original, start, end).children;
         const children = [];
         let offset = start;
-        const marks = trace ? [...word.matchAll(/demo-free|mock-model-[ab]|(?:Nginx::)?HTTP_TOO_MANY_REQUESTS|local_api_[ab]|local-upstream-[ab]|\b429\b/g)] : [];
+        const marks = gateway
+          ? lineMarks.filter((m) => m.s >= start && m.e <= end).map((m) => Object.assign([source.slice(m.s, m.e)], { index: m.s - start, cls: m.cls }))
+          : trace ? [...word.matchAll(/demo-free|(?:Nginx::)?HTTP_TOO_MANY_REQUESTS|\b429\b/g)].map((m) => Object.assign(m, { cls: m[0] === 'demo-free' ? 'trace-input' : 'trace-result' })) : [];
         const unitClass = ['code-unit', ...(trace && word === 'count > limit' ? ['trace-comparison'] : [])];
         // Every unit gets the break points inside it (nestedUnit), whatever
         // its length: at 200% text a short name such as Nginx::DECLINED or
@@ -198,15 +211,13 @@ export const codePresentation = {
         // the browser breaks it at an arbitrary character. The break points
         // are used only by a unit wider than its line.
         if (word.length > 1) {
-          const ranges = marks.map((m) => ({ s: start + m.index, e: start + m.index + m[0].length, cls: /^(demo-free|mock-model-[ab])$/.test(m[0]) ? 'trace-input' : 'trace-result' }));
+          const ranges = marks.map((m) => ({ s: start + m.index, e: start + m.index + m[0].length, cls: m.cls }));
           return [{ type: 'element', tagName: 'span', properties: { className: unitClass }, children: nestedUnit(original, source, start, end, ranges) }];
         }
         for (const mark of marks) {
           const at = start + mark.index;
           children.push(...slice(original, offset, at).children);
-          children.push({ type: 'element', tagName: 'span', properties: { className: [
-            /^(demo-free|mock-model-[ab])$/.test(mark[0]) ? 'trace-input' : 'trace-result',
-          ] }, children: slice(original, at, at + mark[0].length).children });
+          children.push({ type: 'element', tagName: 'span', properties: { className: [mark.cls] }, children: slice(original, at, at + mark[0].length).children });
           offset = at + mark[0].length;
         }
         children.push(...slice(original, offset, end).children);

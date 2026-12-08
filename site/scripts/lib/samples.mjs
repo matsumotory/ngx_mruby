@@ -3,8 +3,8 @@
 // sends and the response that it compares, copied from the test files into
 // a page with the date of the last commit to them. Nothing is copied by
 // hand. scripts/sync-docs.mjs expands a fenced block with the language
-// `sample` in docs/ with these functions, and src/components/Sample.astro
-// shows a sample on the home pages.
+// `sample` in docs/ with these functions, and the home pages read the
+// sample of their shared dict with loadSample.
 //
 // A sample block gives one file per line:
 //
@@ -78,12 +78,6 @@ function withoutLeadingComments(text) {
   let i = 0;
   while (i < lines.length && (lines[i].startsWith('#') || (i > 0 && lines[i].trim() === '' && lines[i - 1].startsWith('#')))) i++;
   return lines.slice(i).join('\n').replace(/\n+$/, '\n');
-}
-
-// The spec of a sample from the attributes of <Sample> on the home pages
-// (one script, a request and a response).
-export function specFromProps(props) {
-  return { case: props.case, conf: props.conf, script: [props.script], request: props.request, response: props.response, compared: props.compared ? [props.compared] : [], ...(props.label ? { label: props.label } : {}) };
 }
 
 // The files of a sample, in the order of the page: [key, path].

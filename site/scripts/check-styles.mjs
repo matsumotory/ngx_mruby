@@ -293,7 +293,7 @@ function inspect(cfg) {
     // Durations (4.8)
     const durations = `${cs.transitionDuration},${cs.animationDuration}`.split(',').map((d) => parseFloat(d) * (d.trim().endsWith('ms') ? 1 : 1000));
     const longest = Math.max(...durations.filter((d) => !Number.isNaN(d)));
-    if (longest > (cfg.reduced ? 0 : el.matches('.home-v3 .route-pulse') ? 800 : 200)) fail(el, `a transition or animation of ${longest} ms${cfg.reduced ? ' under reduced motion' : ''}`);
+    if (longest > (cfg.reduced ? 0 : 200)) fail(el, `a transition or animation of ${longest} ms${cfg.reduced ? ' under reduced motion' : ''}`);
     if (parseFloat(cs.transitionDuration) > 0) {
       for (const tp of cs.transitionProperty.split(',').map((x) => x.trim())) {
         if (!cfg.transitions.includes(tp)) fail(el, `transition-property ${tp} is not one of 4.8`);
@@ -372,9 +372,9 @@ function inspect(cfg) {
   };
   if (lang === 'en' && cfg.pc) {
     for (const el of document.querySelectorAll('.site-markdown-content :is(p, li)')) {
-      // The three homepage flow rows contain separately checked paragraphs beside code.
-      // Do not join these grid columns into one prose line; ordinary list items stay checked.
-      if (!visible(el) || el.closest('.expressive-code, .diagram, table') || el.matches('.home-v3 .routing-workspace > .flow-step')) continue;
+      // The three steps of the AI gateway of the home pages hold separately
+      // checked paragraphs, code and a table; ordinary list items stay checked.
+      if (!visible(el) || el.closest('.expressive-code, .diagram, table') || el.matches('.home-v3 .gateway-steps > li')) continue;
       for (const l of lines(el)) if (l.chars > 90) fail(el, `a line of ${l.chars} characters, over 90: "${l.text.slice(0, 40)}..."`);
     }
   }

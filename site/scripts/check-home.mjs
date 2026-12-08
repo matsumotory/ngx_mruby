@@ -2,11 +2,17 @@
 // 3.3 item 8; Q8 of section 7), on the built home pages / and /ja/, read
 // without running scripts:
 //
-// - the example: each file of the <Sample> of the page's source (the
-//   configuration, the script, the request and the response that the case
-//   compares) is the text of one code block of the page, and the line under
-//   it names the case, the date and the commit of the last change to the
-//   five files, as git gives them;
+// - the AI gateway (AgentGatewayHome.astro): the section .v3-gateway
+//   follows the shared dictionary; its code blocks are, in order, the parts
+//   of proxy.rb, the log lines of the README and the commands that start
+//   the example, as agentGatewayExample derives them from
+//   examples/agent-proxy; its table of routes gives, for each request of
+//   the README, the model with the input mark and the upstream and the
+//   credential with the result mark; its three steps are an ordered list;
+//   and the line of its sources gives the date of the last change to the
+//   files and links that commit and the test;
+// - the local trial (.v3-try) shows the commands, the request and the
+//   response of examples/start/README.md;
 // - no benchmark image (an <img> whose source or text says bench) and no
 //   performance figure (a number with a unit of throughput or latency, or
 //   a percentage of faster or slower), since performance appears only as
@@ -52,7 +58,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { elements, hasClass, readHtml, textContent, visibleText } from './lib/html.mjs';
-import { loadSample, specFromProps } from './lib/samples.mjs';
+import { loadSample } from './lib/samples.mjs';
+import { agentGatewayExample } from '../src/lib/agent-gateway-example.mjs';
 import { GITHUB_URL, HOME_PAGES, HOME_SHARED_DICT_SAMPLE, homeSharedDictBlocks } from './lib/site.mjs';
 import { latestPrereleaseTag } from './lib/release-state.mjs';
 import { HOME_PERF_REPORT, measuredMonth, readPerfReport } from './lib/perf-report.mjs';
@@ -100,9 +107,6 @@ function main() {
       continue;
     }
     const tree = readHtml(html);
-    const source = fs.readFileSync(path.join(SITE, 'src', 'content', 'docs', rel), 'utf8');
-    const tags = [...source.matchAll(/<Sample\b([^>]*)\/>/g)];
-    if (!tags.length) problems.push(`${where}: site/src/content/docs/${rel} has no <Sample>: the home page shows an example that CI runs (3.3 item 8)`);
     const intro = elements(tree).find((e) => hasClass(e, 'v3-intro'));
     const heroText = intro && elements(intro).find((e) => hasClass(e, 'v3-hero-body'));
     if (!heroText || !elements(intro).some((e) => e.tagName === 'h1' && e.properties?.id === '_top')) problems.push(`${where}: the hero needs its full-width heading and .v3-hero-body`);
@@ -143,10 +147,10 @@ function main() {
     // The shared dictionary: its place, its code and the line under it.
     const sections = elements(tree).filter((e) => e.tagName === 'section');
     // The sections of the home page in reading order (site/DESIGN.md,
-    // "Layout", home page): one example after the hero, then the routing
-    // example with its local trial and the integration, then what the
+    // "Layout", home page): one example after the hero, then the AI
+    // gateway, the local trial and the integration, then what the
     // pre-release gives and its measured change, then the rest.
-    const ORDER = ['v3-shared-dict', 'v3-routing', 'v3-try', 'v3-integration', 'v3-now', 'now-measured', 'v3-protocols', 'v3-directions', 'v3-docs'];
+    const ORDER = ['v3-shared-dict', 'v3-gateway', 'v3-try', 'v3-integration', 'v3-now', 'now-measured', 'v3-protocols', 'v3-directions', 'v3-docs'];
     const order = sections.map((e) => ORDER.find((c) => hasClass(e, c))).filter(Boolean);
     if (order.join(' ') !== ORDER.join(' ')) problems.push(`${where}: the sections are ${order.join(', ')}, not ${ORDER.join(', ')} (DESIGN.md, home page)`);
     const dictAt = sections.findIndex((e) => hasClass(e, 'v3-shared-dict'));
@@ -180,42 +184,52 @@ function main() {
         }
       }
     }
-    const blocks = codeBlockTexts(tree);
     // The rest of the page is read without the measured block.
     const kept = measured?.children;
     if (measured) measured.children = [];
     const text = visibleText(tree);
     if (measured) measured.children = kept;
-    // The prominent interactive table is a verbatim excerpt from the local
-    // walkthrough, not a different fixture presented as the same exercise.
-    const localHandler = fs.readFileSync(path.join(opt.repo, 'examples/start/route.rb'), 'utf8');
-    const localMapping = localHandler.slice(localHandler.indexOf('  routes = {'), localHandler.indexOf('\n  begin')).trimEnd();
-    if (!localMapping || !blocks.includes(localMapping)) problems.push(`${where}: missing canonical local route table`);
+    // The AI gateway: its code, its routes and the line of its sources.
+    const gatewaySection = sections.find((e) => hasClass(e, 'v3-gateway'));
+    let gateway;
+    try {
+      gateway = agentGatewayExample(opt.repo);
+    } catch (e) {
+      problems.push(e.message);
+    }
+    if (gatewaySection && gateway) {
+      const expectedCode = [gateway.code.admit, gateway.code.readUsage, gateway.code.charge, gateway.code.logLines, gateway.code.start];
+      files += expectedCode.length;
+      const got = codeBlockTexts(gatewaySection);
+      if (got.join('\0') !== expectedCode.join('\0')) problems.push(`${where}: the code blocks of .v3-gateway are not the parts of proxy.rb, the log lines and the start commands of examples/agent-proxy, in that order`);
+      const steps = elements(gatewaySection).filter((e) => e.tagName === 'ol' && hasClass(e, 'gateway-steps'));
+      const items = steps[0] ? (steps[0].children ?? []).filter((e) => e.tagName === 'li') : [];
+      if (items.map((e) => e.properties?.dataStep).join(' ') !== 'access event-filter log') problems.push(`${where}: the steps of .v3-gateway are not the access handler, the event filter and the log handler, in an ordered list`);
+      for (const req of gateway.requests) {
+        const row = elements(gatewaySection).find((e) => e.tagName === 'tr' && e.properties?.dataRequest === req.id);
+        const marked = (cls) => (row ? elements(row).filter((e) => hasClass(e, cls)).map((e) => textContent(e)) : []);
+        if (JSON.stringify(marked('trace-input')) !== JSON.stringify([req.model]) || JSON.stringify(marked('trace-result')) !== JSON.stringify([req.upstream, req.credential])) {
+          problems.push(`${where}: the row of ${req.id} in .v3-gateway marks ${marked('trace-input').join(', ')} as input and ${marked('trace-result').join(', ')} as result, not ${req.model}, then ${req.upstream} and ${req.credential}`);
+        }
+        if (row && !textContent(row).includes(`${req.header}: ${req.scheme}${req.credential}`)) problems.push(`${where}: the row of ${req.id} in .v3-gateway does not give ${req.header}: ${req.scheme}${req.credential}`);
+      }
+      const sourceLine = elements(gatewaySection).find((e) => hasClass(e, 'gateway-source'));
+      const sourceHrefs = sourceLine ? elements(sourceLine).filter((e) => e.tagName === 'a').map((e) => e.properties?.href ?? '') : [];
+      if (!sourceLine || !textContent(sourceLine).includes(gateway.date)) problems.push(`${where}: the line of the sources of .v3-gateway does not give the date ${gateway.date}`);
+      for (const url of [`${GITHUB_URL}/commit/${gateway.commit}`, `${GITHUB_URL}/blob/next/test/t/cases/agent_reference.rb`]) {
+        if (!sourceHrefs.includes(url)) problems.push(`${where}: the line of the sources of .v3-gateway does not link ${url}`);
+      }
+    } else if (!gatewaySection) problems.push(`${where}: no section .v3-gateway`);
+    // The local trial: the commands, the request and the response of the
+    // walkthrough of examples/start, which examples.yml runs.
     const walkthrough = fs.readFileSync(path.join(opt.repo, 'examples/start/README.md'), 'utf8');
-    for (const model of ['a', 'b']) {
-      const output = { upstream: model, model: `mock-model-${model}`, credential_replaced: true };
-      if (!blocks.includes(JSON.stringify(output, null, 2).replaceAll('": ', '":'))) problems.push(`${where}: missing mock response ${model}`);
-      if (!walkthrough.includes(JSON.stringify(output, null, 2).replaceAll('": ', '":'))) problems.push(`${where}: mock response ${model} is not checked by the walkthrough`);
-    }
-    for (const tag of tags) {
-      const spec = Object.fromEntries([...tag[1].matchAll(/(\w+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
-      let sample;
-      try {
-        sample = loadSample(specFromProps(spec), opt.repo, where);
-      } catch (e) {
-        problems.push(e.message);
-        continue;
-      }
-      for (const item of sample.shown) {
-        files++;
-        if (!blocks.includes(item.text.replace(/\n$/, ''))) problems.push(`${where}: no code block of the page is the text of ${item.file} (the ${item.key} of the sample)`);
-      }
-      const caption = elements(tree).find((e) => hasClass(e, 'sample-caption'));
-      const line = caption ? textContent(caption) : '';
-      for (const [what, value] of [['case', sample.spec.case], ['date', sample.date], ['commit', sample.commit]]) {
-        if (!line.includes(value)) problems.push(`${where}: the line under the sample does not give the ${what} ${value}: "${line.slice(0, 120)}"`);
-      }
-    }
+    const startBlock = walkthrough.match(/```console\n([\s\S]*?)\n```/)?.[1] ?? '';
+    const requestBlock = walkthrough.match(/```console\n\$ (curl -K client\.conf[^\n]+)\n(\{[\s\S]*?\})\n```/);
+    const trySection = sections.find((e) => hasClass(e, 'v3-try'));
+    const tryBlocks = trySection ? codeBlockTexts(trySection) : [];
+    const wantTry = [startBlock.split('\n').filter((l) => l.startsWith('$ ')).map((l) => l.slice(2)).join('\n'), requestBlock?.[1], requestBlock?.[2]];
+    files += wantTry.length;
+    if (tryBlocks.join('\0') !== wantTry.join('\0')) problems.push(`${where}: the code blocks of .v3-try are not the commands, the request and the response of examples/start/README.md`);
     for (const img of elements(tree).filter((e) => e.tagName === 'img')) {
       const desc = `${img.properties?.src ?? ''} ${img.properties?.alt ?? ''}`;
       if (/bench/i.test(desc)) problems.push(`${where}: a benchmark image: <img src="${img.properties?.src}"> (Q8)`);
@@ -292,7 +306,7 @@ function main() {
     console.log(`check-home: ${problems.length} problem(s); ${HOME_PAGES.length} home pages`);
     process.exit(1);
   }
-  console.log(`check-home: ok; ${HOME_PAGES.length} home pages show the ${files} files that their case compares, with the case, the date and the commit; performance figures only in the measured block, with its month, method and source, and none elsewhere; every link text of main leads to one address, and on /ja/ the links to English documents say so; the ${guideLinks} links of the two guides to the rows of the ledger name the rows as the ledger does`);
+  console.log(`check-home: ok; ${HOME_PAGES.length} home pages show the ${files} code blocks of the shared dict, the AI gateway and the local trial as their files give them, with the date and the commit of the examples; performance figures only in the measured block, with its month, method and source, and none elsewhere; every link text of main leads to one address, and on /ja/ the links to English documents say so; the ${guideLinks} links of the two guides to the rows of the ledger name the rows as the ledger does`);
 }
 
 main();

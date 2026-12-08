@@ -97,11 +97,10 @@ async function visitContext(engine, width, height, lang, pages) {
       await page.screenshot({ path: path.join(out, `${base}-footer.png`) });
       await page.screenshot({ path: path.join(out, `${base}-full.png`), fullPage: true });
       if (id === 'home') {
-        await page.locator('.route-controls button[data-model="b"]').click();
-        assert.equal(await page.locator('.v3-flow').getAttribute('data-route'), 'b');
-        await page.waitForFunction(() => document.getAnimations().every(animation => animation.playState !== 'running'));
-        await page.locator('.route-result:visible').scrollIntoViewIfNeeded();
-        await page.screenshot({ path: path.join(out, `${base}-model-b-result.png`) });
+        // The AI gateway: the table of the routes of the first step.
+        assert.equal(await page.locator('.v3-gateway .gateway-steps > li').count(), 3);
+        await page.locator('.v3-gateway .gateway-routes').scrollIntoViewIfNeeded();
+        await page.screenshot({ path: path.join(out, `${base}-gateway-routes.png`) });
       }
       assert.deepEqual(blocked, [], 'unexpected request outside the read-only page boundary was blocked');
       assert.deepEqual(errors, [], 'page exception or failed resource request');

@@ -1,5 +1,5 @@
 ---
-import AgentFlow from './AgentFlow.astro';
+import AgentGatewayHome from './AgentGatewayHome.astro';
 import HomeTitle from './HomeTitle.astro';
 import HeroTrace from './HeroTrace.astro';
 import ProjectBadges from './ProjectBadges.astro';
@@ -37,7 +37,7 @@ const startCommands = startBlock[1].split('\n').filter(line => line.startsWith('
     <div class="home-copy">
     <p class="lede">{ja ? 'ngx_mrubyはnginxの処理をRubyで拡張するモジュールです。AIアプリケーションとモデルAPIの間に置き、利用者キーをRubyで確認し、モデル別の転送先と、そこへ送る認証情報を選ぶAIゲートウェイを構成できます。' : 'ngx_mruby extends nginx with Ruby. Between an AI application and a model API, it can form an AI gateway whose Ruby rules check client keys and select model routes and upstream credentials.'}</p>
     <p>{ja ? 'ここでのAIアプリケーションは、チャットの画面からエージェントやMCPのホストまで、モデルAPIやMCPサーバーを呼び出すソフトウェア全般です。' : 'Here an AI application is any software that calls a model API or an MCP server, from chat front ends to agents and MCP hosts.'}</p>
-    <p>{ja ? 'shared dictは、nginxの共有メモリに置くキーバリューストアで、すべてのワーカーが読み書きできます。下では、shared dictでAPIキーごとのリクエスト数を制限する例と、AIゲートウェイでモデルごとに転送先を選ぶ例を紹介します。MCPゲートウェイなどへの拡張は、後半のユースケースで設計状況とともに説明しています。' : 'The examples below use a shared dictionary to limit requests per API key and an AI gateway to select a destination for each model. Later use cases describe proposed extensions, including an MCP gateway, with their design status.'}</p>
+    <p>{ja ? 'shared dictは、nginxの共有メモリに置くキーバリューストアで、すべてのワーカーが読み書きできます。下では、shared dictでAPIキーごとのリクエスト数を制限する例と、AIゲートウェイで2つのモデルAPIを受けてトークンをキーごとに計上する例を紹介します。MCPゲートウェイなどへの拡張は、後半のユースケースで設計状況とともに説明しています。' : 'The examples below use a shared dictionary to limit requests per API key, and an AI gateway that takes two model APIs and charges their tokens to each key. Later use cases describe proposed extensions, including an MCP gateway, with their design status.'}</p>
     </div>
     <p class="actions"><a class="button-primary" href="#try-title">{ja ? '手元で試す' : 'Try it locally'}</a></p>
     <HeroTrace lang={lang} />
@@ -50,15 +50,10 @@ const startCommands = startBlock[1].split('\n').filter(line => line.startsWith('
 
   <SharedDictHome lang={lang} />
 
-  <section class="v3-routing" aria-labelledby="routing">
-    <div class="home-copy"><h2 id="routing">{ja ? 'リクエストされたモデルで、転送先を変える' : 'Route each model to its API'}</h2><p>{ja ? 'チャットと文書要約で別のモデルを使う場合を例にします。アプリには共通のURLと利用者キーだけを設定し、リクエストで指定されたモデルから接続先を選びます。API用のキーを各アプリに配る必要はありません。下のボタンでモデルを切り替えると、リクエスト、転送先とキー、レスポンスがモデルごとにどう変わるかを、順にたどれます。' : 'For example, use different models for chat and document summarization. Configure your apps with the same proxy URL and client key, then select a destination by model. You do not need to distribute upstream API keys to each app. Switch between the models below and follow, step by step, how the request, the upstream and its key, and the response change.'}</p></div>
-    <AgentFlow lang={lang} />
-    <div class="routing-explanation home-copy"><p>{ja ? '利用者キーが不明なら401、対応表にないモデルなら403として、APIへ送る前に拒否します。API形式の変換はしません。アプリは接続するAPIに合ったパスと本文を送ります。Messages APIとResponses APIの中継と同時実行数の制限は、別の結合テストで確かめています。' : 'An unknown client key gets 401; an unmapped model gets 403 before reaching an API. There is no API-format conversion: your app must send the path and body expected by its upstream. Separate integration tests cover the relay of the Messages API and the Responses API, and the concurrency limit.'}</p><a href={prefix + '/guides/agent-proxy/'}>{ja ? '認証・同時実行制限・ストリーム中継の詳細' : 'Authentication, concurrency limits and streamed responses'}</a></div>
-    <details class="source-proof"><summary>{ja ? '別の結合テスト：同時実行数の制限とストリームの中継' : 'Additional integration tests: concurrency and streamed relay'}</summary><slot /></details>
-  </section>
+  <AgentGatewayHome lang={lang} />
 
   <section class="v3-try" aria-labelledby="try-title">
-    <div class="home-copy"><h2 id="try-title">{ja ? 'APIキーなしで、手元で試す' : 'Try it locally without a provider key'}</h2><p>{ja ? 'Docker Compose、git、curlがあれば、上の振り分け例のnginxと2つのモックAPIを起動できます。プロバイダのアカウントは不要です。初回はソースをダウンロードしてビルドします。モックはテキストを生成しません。' : 'With Docker Compose, git and curl, run the same nginx proxy and two mock APIs shown above. No provider account is needed. The first run downloads and builds from source; the mocks do not generate text.'}</p></div>
+    <div class="home-copy"><h2 id="try-title">{ja ? 'APIキーなしで、手元で試す' : 'Try it locally without a provider key'}</h2><p>{ja ? 'Docker Compose、git、curlがあれば、モデルで転送先を選ぶ小さなnginxの例と2つのモックAPIを起動できます。プロバイダのアカウントは不要です。初回はソースをダウンロードしてビルドします。モックはテキストを生成しません。' : 'With Docker Compose, git and curl, run a small nginx example that chooses an upstream by model, and two mock APIs. No provider account is needed. The first run downloads and builds from source; the mocks do not generate text.'}</p></div>
     <div class="try-workspace">
       <Code code={startCommands} lang="sh" title={ja ? 'ローカルで起動' : 'Start locally'} />
       <div class="try-next">
