@@ -1,7 +1,8 @@
 // Checks the retry of screenshots-live.mjs after a 5xx of the site. A proxy
 // in front of the built site (lib/serve.mjs) answers the first file with a
-// given suffix that a browser asks for (.woff2, or .css) with a given
-// status, the first N times, and screenshots-live.mjs runs against it as
+// given suffix that a browser asks for (.css or .js) with a given status,
+// the first N times. Both are requested on the first page in either
+// language. screenshots-live.mjs runs against it as
 // against the published site (--origin). Needs dist/ with dist/v2/, as
 // screenshots-live.mjs does.
 //   a 503 once: the context is checked again, exit 0, the retry recorded
@@ -68,14 +69,17 @@ async function run(name, rules, waitLimit) {
   const evidence = JSON.parse(fs.readFileSync(path.join(out, 'evidence.json'), 'utf8'));
   const injected = state.map(rule => `${rule.target} answered ${rule.status} ${rule.injected} time(s) of ${rule.seen}`).join(', ');
   console.log(`test-screenshots-live: ${name}: exit ${child.code} in ${seconds.toFixed(1)} s; ${injected}; retries ${JSON.stringify(evidence.retries.map(({ first_failure, ...retry }) => retry))}`);
-  return { ...child, state, evidence };
+  return { ...child, state, evidence, out };
 }
 
 try {
-  const once = await run('503-once', [{ suffix: '.woff2', status: 503, times: 1 }], 30);
+  const once = await run('503-once', [{ suffix: '.css', status: 503, times: 1 }], 30);
   assert.equal(once.code, 0, once.stderr);
   assert.equal(once.evidence.complete, true);
   assert.equal(once.evidence.pages.length, 12);
+  for (const page of once.evidence.pages.filter(({ route }) => route === '/' || route === '/ja/')) {
+    assert.ok(fs.existsSync(path.join(once.out, `${page.files}-example.png`)), `${page.route}: the static sample was captured`);
+  }
   assert.equal(once.evidence.retries.length, 1);
   assert.equal(once.evidence.retries[0].status, 503);
   assert.equal(once.evidence.retries[0].recovered, true);
@@ -84,7 +88,7 @@ try {
   assert.match(once.stdout, /answered 503; it answered 200 after [\d.]+ s/);
   assert.match(once.stdout, /1 context\(s\) checked again after a 5xx/);
 
-  const stays = await run('503-stays', [{ suffix: '.woff2', status: 503, times: Infinity }], 3);
+  const stays = await run('503-stays', [{ suffix: '.css', status: 503, times: Infinity }], 3);
   assert.equal(stays.code, 1);
   assert.equal(stays.evidence.complete, false);
   assert.equal(stays.evidence.retries.length, 1);
@@ -94,14 +98,14 @@ try {
   assert.match(stays.stdout, /still answered 503 after [\d.]+ s/);
   assert.match(stays.stderr, /HTTP 503/);
 
-  const missing = await run('404-once', [{ suffix: '.woff2', status: 404, times: 1 }], 30);
+  const missing = await run('404-once', [{ suffix: '.css', status: 404, times: 1 }], 30);
   assert.equal(missing.code, 1);
   assert.equal(missing.evidence.complete, false);
   assert.deepEqual(missing.evidence.retries, []);
   assert.equal(missing.state[0].seen, 1, 'a 404 is not fetched again');
   assert.match(missing.stderr, /HTTP 404/);
 
-  const mixed = await run('503-and-404', [{ suffix: '.woff2', status: 503, times: 1 }, { suffix: '.css', status: 404, times: 1 }], 30);
+  const mixed = await run('503-and-404', [{ suffix: '.css', status: 503, times: 1 }, { suffix: '.js', status: 404, times: 1 }], 30);
   assert.equal(mixed.code, 1);
   assert.equal(mixed.evidence.complete, false);
   assert.deepEqual(mixed.evidence.retries, []);

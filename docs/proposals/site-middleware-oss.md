@@ -1,12 +1,14 @@
 # Proposal: the site as the site of a middleware OSS (2026-12-08)
 
-Status: in progress. The owner's decisions of 2026-12-08 (section 2) are
-adopted; the structure and layout of section 3 are a proposal that the owner
-approves on rendered screens before anything is merged. Owner of the work:
-Codex (the site's structure, layout, design and text); Claude works on the
-software. Next action: read sections 1 to 6, settle the four questions of 3.5
-with the owner, then build the home page and the page layout on a branch and
-show the screens. Waits for: nothing.
+Status: handover incorporated in the site rebuild. The historical survey
+and measurements below remain the evidence of this handover. The later
+2026-12-08 decisions settled the direction as AI gateway specialization and
+authorize replacing the palette and fonts for readability. The current
+[homepage direction](site.md#homepage-direction-adopted-on-2026-12-08),
+`AGENTS.md` "Presenting v3" and `site/DESIGN.md` supersede the open questions
+and earlier design requirements below. The implementation is on
+`codex/site-middleware-oss`; the owner's approval of rendered screens is
+still required before merge.
 
 This document hands the site over. It collects what the owner asked for
 since 2026-10-04, what the owner found wrong on 2026-12-08 after the rebrand

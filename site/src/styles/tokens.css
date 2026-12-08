@@ -5,7 +5,7 @@
  * every color of the site: no other file under site/src/ writes a hex value
  * (scripts/check-css.mjs).
  *
- * One palette for every page: cool steel neutrals and one ruby accent, light
+ * One palette for every page: neutral grays and one ruby accent, light
  * on :root and dark in @media (prefers-color-scheme: dark) for
  * :root:not([data-theme="light"]) and on
  * :root[data-theme="dark"][data-theme-script], which only the theme script
@@ -15,17 +15,17 @@
  */
 :root {
   color-scheme: light;
-  --color-bg-primary: #f8f9fb;
-  --color-bg-tertiary: #eceff4;
-  --color-text-primary: #12161c;
-  --color-text-muted: #4c5562;
-  --color-accent-text: #b01336;
-  --color-accent: #b01336;
-  --color-border-strong: #737d8c;
-  --color-border: #d5dce6;
-  --color-code-mark: #fbeaef;
-  --color-decision: #dfe4eb;
-  --color-button-bg: #b01336;
+  --color-bg-primary: #ffffff;
+  --color-bg-tertiary: #f5f5f6;
+  --color-text-primary: #202124;
+  --color-text-muted: #53565d;
+  --color-accent-text: #a41537;
+  --color-accent: #a41537;
+  --color-border-strong: #73757b;
+  --color-border: #d9dadd;
+  --color-code-mark: #fbeef1;
+  --color-decision: #e9e9ed;
+  --color-button-bg: #a41537;
   --color-button-text: #ffffff;
   --color-code-keyword: #175987;
   --color-code-string: #26653b;
@@ -35,17 +35,17 @@
 @media (prefers-color-scheme: dark) {
 :root:not([data-theme="light"]) {
   color-scheme: dark;
-  --color-bg-primary: #0f1318;
-  --color-bg-tertiary: #181e26;
-  --color-text-primary: #e6ebf2;
-  --color-text-muted: #9ca6b5;
-  --color-accent-text: #f26d85;
-  --color-accent: #f26d85;
-  --color-border-strong: #6e7989;
-  --color-border: #2a323d;
-  --color-code-mark: #2d1c23;
-  --color-decision: #222933;
-  --color-button-bg: #b01336;
+  --color-bg-primary: #151619;
+  --color-bg-tertiary: #202226;
+  --color-text-primary: #f4f4f5;
+  --color-text-muted: #afb1b8;
+  --color-accent-text: #f08ca2;
+  --color-accent: #f08ca2;
+  --color-border-strong: #858991;
+  --color-border: #373a40;
+  --color-code-mark: #33252b;
+  --color-decision: #2c2f35;
+  --color-button-bg: #a41537;
   --color-button-text: #ffffff;
   --color-code-keyword: #8cc6f0;
   --color-code-string: #8ed4a2;
@@ -55,17 +55,17 @@
 }
 :root[data-theme="dark"][data-theme-script] {
   color-scheme: dark;
-  --color-bg-primary: #0f1318;
-  --color-bg-tertiary: #181e26;
-  --color-text-primary: #e6ebf2;
-  --color-text-muted: #9ca6b5;
-  --color-accent-text: #f26d85;
-  --color-accent: #f26d85;
-  --color-border-strong: #6e7989;
-  --color-border: #2a323d;
-  --color-code-mark: #2d1c23;
-  --color-decision: #222933;
-  --color-button-bg: #b01336;
+  --color-bg-primary: #151619;
+  --color-bg-tertiary: #202226;
+  --color-text-primary: #f4f4f5;
+  --color-text-muted: #afb1b8;
+  --color-accent-text: #f08ca2;
+  --color-accent: #f08ca2;
+  --color-border-strong: #858991;
+  --color-border: #373a40;
+  --color-code-mark: #33252b;
+  --color-decision: #2c2f35;
+  --color-button-bg: #a41537;
   --color-button-text: #ffffff;
   --color-code-keyword: #8cc6f0;
   --color-code-string: #8ed4a2;
@@ -76,13 +76,11 @@
 :root {
   /* Families (4.4). The Japanese faces have no generic family here, so
      that the monospace stack can put them before "monospace". */
-  --font-ja-faces: "Hiragino Sans", "Noto Sans JP Variable", "Noto Sans JP";
-  --font-latin: "Schibsted Grotesk Variable", "Helvetica Neue", Arial;
+  --font-ja-faces: "Noto Sans JP Variable", "Noto Sans JP", "Hiragino Sans";
+  --font-latin: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial;
   --font-sans: var(--font-ja-faces), sans-serif;
-  /* 4.12 item 2 (decided 2026-10-19): Geist Mono served by the site, the system stack of the
-     corporate site's code blocks as the fallback, then the Japanese faces
-     for Japanese characters in code comments (4.4). */
-  --font-mono-face: "Geist Mono Variable";
+  /* System monospace faces, then Japanese faces for code comments. */
+  --font-mono-face: "SFMono-Regular";
   --font-mono: var(--font-mono-face), "SFMono-Regular", Menlo, Consolas, "Liberation Mono",
     var(--font-ja-faces), monospace;
   /* English pages: --font-latin, then --font-sans (4.4) */
@@ -128,7 +126,7 @@
   --header-pad-x: 32px;
   /* The text column (4.4) and the home page's content width (4.5) */
   --measure: 38rem;
-  --content-width-home: 1032px;
+  --content-width-home: 1120px;
   --header-height: 64px;
 
   /* Radii (DESIGN.md, "Shapes"): flat code, 4 px frames, 8 px controls,
@@ -143,47 +141,12 @@
   --duration-short: 150ms;
 }
 
-/* Landing-page display role. Component styles consume these tokens; they
-   do not introduce additional sizes for individual labels or diagrams. */
-html:has(.home) {
-  --text-home: clamp(2.375rem, 1rem + 4.5vw, 4.5rem);
-  --leading-home: 1.05;
-}
-html[lang="ja"]:has(.home) {
-  --text-home: clamp(2rem, 1rem + 3.5vw, 3.5rem);
-  --leading-home: 1.3;
-}
-/* Up to 800 px the Japanese heading sets each phrase of its headline on a
-   line of its own (PageTitle.astro, home-v3.css). The first phrase,
-   「AIアプリケーションの認証と転送を」, is 15.1 em wide in Hiragino Sans
-   (14.8 em in Noto Sans JP), so the size also stays under the width of the
-   heading's column (.headline-box, 100cqi) divided by 15.6 em: one line per
-   phrase at every width up to 800 px (4.4; the owner's choice of
-   2026-10-31). It binds below about 655 px. From 801 px the rule below replaces it. */
-@supports (container-type: inline-size) {
-  html[lang="ja"]:has(.home) {
-    --text-home: min(clamp(2rem, 1rem + 3.5vw, 3.5rem), 100cqi / 15.6);
-  }
-}
-/* The English home heading: no more than its column divided by 11.8 em up
-   to 800 px. The caps were measured with the earlier face; check-styles.mjs
-   holds the line counts with Schibsted Grotesk (DESIGN.md, "Typography"). */
-@supports (container-type: inline-size) {
-  html:has(.home) {
-    --text-home: min(clamp(2.375rem, 1rem + 4.5vw, 4.5rem), 100cqi / 11.8);
-  }
-}
-/* From 801px the heading has the full home width, without a logo column.
-   The inherited one-line caps keep the type scale bounded. */
-@media (min-width: 801px) {
-  @supports (container-type: inline-size) {
-    html:has(.home) {
-      --text-home: min(clamp(2.375rem, 1rem + 4.5vw, 4.5rem), 100cqi / 22.6);
-    }
-    html[lang="ja"]:has(.home) {
-      --text-home: min(clamp(2rem, 1rem + 3.5vw, 3.5rem), 100cqi / 23.6);
-    }
-  }
+/* Homepage display role; readable fixed scales without a sentence-length cap. */
+html:has(.home) { --text-home: 3rem; --leading-home: 1.15; }
+html[lang="ja"]:has(.home) { --text-home: 2.5rem; --leading-home: 1.5; }
+@media (max-width: 640px) {
+  html:has(.home) { --text-home: 2rem; }
+  html[lang="ja"]:has(.home) { --text-home: 1.625rem; }
 }
 
 /* 20 px is not a step of --space-*: it is the profile site's narrow

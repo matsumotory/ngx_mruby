@@ -1,6 +1,6 @@
 ---
 import { getSiteRoute } from '../route.mjs';
-// The header of 4.10: logo and wordmark, the five section links of 3.2,
+// The common header: logo and wordmark, the three primary section links,
 // search, the language link, the theme toggle and GitHub
 // with a text label and the star count (GithubStars.astro). 64 px high on
 // an opaque surface with a 1 px bottom border (site.css). The links move into the menu below the width where
@@ -28,7 +28,7 @@ const current = currentSection(lang, Astro.url.pathname);
   <nav class="site-nav" aria-label={t.sections}>
     <ul>
       {
-        sectionLinks(lang).map((link) => (
+        sectionLinks(lang).filter((link) => ['docs', 'agent-proxy', 'releases'].includes(link.key)).map((link) => (
           <li>
             <a href={link.href} aria-current={link.key === current ? 'page' : undefined}>
               {link.label}

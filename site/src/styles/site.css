@@ -17,9 +17,13 @@ body {
   line-height: var(--leading-body);
 }
 
-/* 4.4 Measure: text blocks at most 38rem, inside the content column */
+/* Document prose, code, tables and headings use the same readable column.
+   Home sections assign complete paired columns where a shorter measure helps. */
+:root[data-has-sidebar] {
+  --site-content-width: var(--measure);
+}
 .site-markdown-content :is(p, li, dd, dt, blockquote, h1, h2, h3, h4, h5, h6, .site-aside, details) {
-  max-width: var(--measure);
+  max-width: 100%;
 }
 .site-markdown-content li :is(p, li) {
   max-width: none;
@@ -274,31 +278,16 @@ figcaption,
   padding: 0 var(--space-1);
 }
 
-/*
- * 4.10 and 4.3 item 5: the header, 64 px on an opaque surface with a 1 px
- * bottom border. Wide: logo and wordmark, the five section links, search,
- * the language link, the theme toggle and GitHub with its star count. The
- * section links move into the menu below 76rem (1216 px) on English pages
- * and below 88rem (1408 px) on Japanese pages, where they no longer fit
- * beside the rest: the Japanese labels (ドキュメント, モデルAPIの中継,
- * 開発に参加する) are longer. The version link is in the footer (4.10).
- * With the star count of GitHub (997 stars; a count of four characters
- * such as 1.2K takes 4 to 5 px more), the header has, beyond its 16 px
- * gaps, 85 px of room at 1216 px in English and 157 px at 1408 px in
- * Japanese in Hiragino Sans (172 px in Noto Sans JP), Chromium, with and
- * without the sidebar: the Japanese row holds every item from about
- * 1252 px (1237 px in Noto Sans JP), and 88rem stays above it. The profile site moves its links at
- * 900 px (4.2). The labels never break inside a word. At 640 px and below
- * the language link and GitHub move into the menu too.
- * Links are at least 44 px high, 15 px at weight 600; the current section
- * is text with a 2 px accent bottom border (4.6).
- */
+/* The header shares the home and footer's centered content edges.
+   Three primary links fit here; all section links remain in the menu and footer. */
 header.header {
   background-color: var(--color-bg-tertiary);
   border-bottom: 1px solid var(--color-border);
-  padding: var(--space-2) var(--header-pad-x);
+  padding: var(--space-2) var(--gutter);
 }
 .site-header {
+  max-width: var(--content-width-home);
+  margin-inline: auto;
   display: flex;
   align-items: center;
   gap: var(--space-4);
@@ -362,6 +351,9 @@ header.header {
 .site-search {
   display: flex;
   margin-inline-start: auto;
+}
+/* Keep the header control on one line without affecting its search dialog. */
+.site-search button[data-open-modal] {
   white-space: nowrap;
 }
 /* The language link: a pill with a 1 px border outline (4.10) */
@@ -453,52 +445,23 @@ button.site-menu-button svg {
   border-bottom-color: var(--color-accent);
 }
 
-/* The menu button shows on pages without a sidebar until the header holds
-   the section links (76rem in English, 88rem in Japanese), and on pages
-   with a sidebar below 50em (PageFrame);
-   the header keeps its room free: the gutter, the 44 px button and a
-   16 px gap */
-@media (max-width: 75.99rem) {
-  :root:not([data-has-sidebar]) header.header {
-    padding-inline-end: calc(var(--header-pad-x) + 44px + var(--space-4));
+/* Keep the fixed menu button inside the same centered header boundary. */
+@media (max-width: 71.99rem) {
+  :root:not([data-has-sidebar]) .site-header {
+    padding-inline-end: calc(44px + var(--space-4));
   }
 }
 @media (min-width: 50em) {
-  :root[data-has-sidebar] button.site-menu-button {
-    display: none;
-  }
+  :root[data-has-sidebar] button.site-menu-button { display: none; }
 }
 @media (max-width: 49.99em) {
-  :root[data-has-sidebar] header.header {
-    padding-inline-end: calc(var(--header-pad-x) + 44px + var(--space-4));
+  :root[data-has-sidebar] .site-header {
+    padding-inline-end: calc(44px + var(--space-4));
   }
 }
-@media (min-width: 76rem) {
-  .site-nav {
-    display: block;
-  }
-  :root:not([data-has-sidebar]) button.site-menu-button {
-    display: none;
-  }
-  .site-menu {
-    display: none;
-  }
-}
-/* Japanese pages keep the section links in the menu up to 88rem: the
-   longer labels fit beside the rest of the header from about 1252 px (above) */
-@media (min-width: 76rem) and (max-width: 87.99rem) {
-  :root[lang="ja"] .site-nav {
-    display: none;
-  }
-  :root[lang="ja"]:not([data-has-sidebar]) button.site-menu-button {
-    display: inline-flex;
-  }
-  :root[lang="ja"] .site-menu {
-    display: flex;
-  }
-  :root[lang="ja"]:not([data-has-sidebar]) header.header {
-    padding-inline-end: calc(var(--header-pad-x) + 44px + var(--space-4));
-  }
+@media (min-width: 72rem) {
+  .site-nav { display: block; }
+  :root:not([data-has-sidebar]) button.site-menu-button { display: none; }
 }
 /* The header shows the star count from 42.5rem (680 px); from 641 px to
    679 px the Japanese row has no room for it (14 px short at 641 px with a
@@ -527,75 +490,83 @@ button.site-menu-button svg {
   }
 }
 
-/* The site's footer (4.10): 1 px top border, 14 px text, 48 px above and
-   32 px below. The project and three groups of links side by side from
-   641 px, one under the other below; a 1 px rule above the line of the
-   page's metadata. */
+/* Full-width site footer, with its content on the common page edges. */
 .site-footer {
-  margin-top: var(--space-7);
-  padding: var(--space-6) 0 var(--space-6);
+  width: 100%;
+  margin-top: var(--space-8);
+  padding: var(--space-7) var(--gutter) var(--space-6);
   border-top: 1px solid var(--color-border);
+  background: var(--color-bg-tertiary);
   font-size: var(--text-caption);
   line-height: var(--leading-caption);
   color: var(--color-text-muted);
 }
-.site-footer p {
-  margin: 0;
+.footer-inner {
+  max-width: var(--content-width-home);
+  margin-inline: auto;
 }
+.site-footer p { margin: 0; }
 .footer-main {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-5);
-}
-@media (min-width: 641px) {
-  .footer-main {
-    grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr));
-    gap: var(--space-6);
-  }
+  gap: var(--space-6);
 }
 .footer-project {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-3);
+  max-width: 24rem;
 }
 .footer-wordmark {
   font-family: var(--font-mono);
+  font-size: var(--text-h3);
   font-weight: var(--weight-current);
   color: var(--color-text-primary);
 }
 .footer-title {
+  margin: 0;
+  font-size: var(--text-nav);
+  line-height: var(--leading-nav);
   font-weight: var(--weight-current);
   color: var(--color-text-primary);
 }
 .site-footer ul {
   display: flex;
   flex-direction: column;
-  gap: 0;
-  margin-top: var(--space-2);
+  gap: var(--space-1);
+  margin-top: var(--space-3);
 }
-.site-footer li {
-  margin: 0;
-}
+.site-footer li { margin: 0; }
 .site-footer a {
   display: inline-flex;
   align-items: center;
   min-height: 24px;
-  color: var(--color-text-muted);
+  color: var(--color-text-primary);
   text-decoration-line: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
 }
-.site-footer .meta {
+.site-footer .meta,
+.footer-legal {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1) var(--space-5);
-  margin-top: var(--space-6);
-  padding-top: var(--space-4);
+  gap: var(--space-2) var(--space-5);
+}
+.site-footer .meta {
+  margin-top: var(--space-7);
+  padding-top: var(--space-5);
   border-top: 1px solid var(--color-border);
 }
-.site-footer .meta p {
-  margin: 0;
+.footer-legal { margin-top: var(--space-4); }
+.footer-legal p:last-child { margin-inline-start: auto; }
+@media (min-width: 641px) {
+  .footer-main { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .footer-project { grid-column: 1 / -1; }
+}
+@media (min-width: 72rem) {
+  .footer-main { grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); }
+  .footer-project { grid-column: auto; }
 }
 
 /* 4.10: the strip of development practices of the four index pages, one
@@ -749,7 +720,7 @@ html:has(.home) h1#_top {
 .sidebar-content {
   font-size: var(--text-nav);
   line-height: var(--leading-nav);
-  padding: var(--space-4) var(--gutter) 0;
+  padding: var(--space-5) var(--gutter) var(--space-6);
 }
 .sidebar-content a,
 .sidebar-content summary {
@@ -774,7 +745,19 @@ html:has(.home) h1#_top {
   margin-top: var(--space-3);
 }
 .right-sidebar-panel {
-  padding: var(--space-4) var(--gutter);
+  padding: var(--space-6) 0 var(--space-6) var(--space-4);
+}
+.right-sidebar-panel .site-container {
+  width: auto;
+  max-width: none;
+}
+@media (min-width: 50em) {
+  .sidebar-content { padding-inline: 0 var(--space-4); }
+}
+/* The mobile table of contents scrolls within the document region too. */
+mobile-site-toc nav {
+  position: static;
+  inset: auto;
 }
 .right-sidebar-panel h2 {
   font-size: var(--text-nav);
@@ -916,6 +899,11 @@ dialog {
 }
 #site__search .pagefind-ui__result-inner {
   gap: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#site__search .pagefind-ui__result-excerpt {
+  min-width: 0;
 }
 /* Generated API names help indexing, but are not user-facing result tags.
    Preserve any other metadata tags and hide the wrapper only when empty. */
@@ -1128,19 +1116,6 @@ html { scrollbar-color: var(--color-border-strong) var(--color-bg-primary); }
 .expressive-code .frame:has(.copy) pre { margin: 0; }
 .expressive-code .frame .ec-line .code { padding-inline-end: var(--space-4); }
 .expressive-code .copy button { width: 44px; height: 44px; opacity: 1; }
-/* The value that the reader follows (DESIGN.md, "Value marks"): a dashed
-   box, which no link of the site has, and weight 600; the result is ruby
-   and weight 600, without a line. An outline does not change the layout of
-   monospace code, and no text decoration reaches the marks of a wrapped
-   line. */
-.site-markdown-content .trace-input,
-.expressive-code .trace-input { color: var(--color-text-primary); font-weight: 600; text-decoration: none; outline: 1px dashed var(--color-text-muted); outline-offset: 0; background: transparent; }
-/* Outside code the box keeps a little room from the text beside it. */
-.site-markdown-content .trace-input:not(.expressive-code *) { margin-inline: var(--space-1); }
-.site-markdown-content .trace-result,
-.expressive-code .trace-result { color: var(--color-accent-text); font-weight: 600; background: transparent; text-decoration: none; }
-.expressive-code :is(.trace-input, .trace-result) span { color: inherit !important; }
-.expressive-code .trace-decision { background: var(--color-decision); }
 .site-markdown-content .expressive-code mark span { color: inherit !important; }
 
 .site-markdown-content .expressive-code mark { color: var(--color-text-primary); background: var(--color-code-mark); }

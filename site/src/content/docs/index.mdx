@@ -1,6 +1,6 @@
 ---
-title: Authenticate and route AI applications with Ruby.
-description: Extend nginx with Ruby. Check client keys, choose an upstream by model and replace provider credentials. Try the v3 development recipe with local mocks.
+title: An nginx gateway for AI applications.
+description: ngx_mruby v3 focuses on the gateway layer for AI applications that combine models, agents and MCP servers. The pre-release starts with a model API proxy.
 template: splash
 sidebar:
   hidden: true
@@ -9,8 +9,5 @@ next: false
 ---
 
 import HomeV3 from '../../components/HomeV3.astro';
-import Sample from '../../components/Sample.astro';
 
-<HomeV3 lang="en">
-<Sample lang="en" presentation="focused" label="development" case="test/t/cases/agent_proxy.rb" conf="test/conf/conf.d/60-agent-proxy.conf" script="test/html/agent_proxy_route.rb" compared="test/html/agent_proxy_route.expected" />
-</HomeV3>
+<HomeV3 lang="en" />

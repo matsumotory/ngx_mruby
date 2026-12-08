@@ -1,32 +1,12 @@
-// The project's state on the site (site/DESIGN.md, "Components"): the strip
-// of development practices of the four index pages, the release badge of
-// the status line of the home pages, and the star count of the GitHub link.
+// Project information on the built site (site/DESIGN.md, "Components").
+// The home pages keep a compact test-workflow badge and a text link to the
+// newest stable release. The two v2 entry pages keep the full badge strip.
+// Every page has the shared footer and the consistent GitHub star count.
 //
 //   node scripts/check-project-badges.mjs [--dist DIR] [--out DIR] [--browser]
 //
-// Offline markup validation by default. On /v2/ and /v2/ja/: one strip,
-// after the h1 and outside its heading block, with the exact links, images,
-// sizes and alt text of projectBadges() for master, and no lazy loading. On
-// / and /ja/ (site/DESIGN.md, "Home page"): no strip, but one quiet line at
-// the end of the hero, after the status line, with a text link to the test
-// workflow of next and its badge. Neither on any other page. On / and /ja/: one release badge in the status
-// line, for the newest stable tag of the repository when its tags are there
-// (a checkout without tags checks the form only). On every page: the shared
-// footer holds text links only, with the version's LICENSE link, its three
-// groups (the version link first in the documentation group, the language
-// link in the language group) and the link to who leads the project, and the
-// GitHub links of the header and the menu carry the same star count or none;
-// with NGX_MRUBY_SITE_STARS set, that count. --browser additionally checks,
-// in the two accepted patterns (patterns.mjs) in light and dark, with the
-// external images served from local stand-ins (never from GitHub or
-// bestpractices.dev): decoding, the size of each badge, the left edge of the
-// strip (the line of the CI state on / and /ja/) at the heading's, the space
-// above it, one line at 1440 px on / and /ja/ (two in the documentation
-// column of /v2/ and /v2/ja/) and at most four at 402 px, the heading on
-// one line at 1440 px and on at most two at 402 px (two and three for the
-// English home heading), the release badge in the status line, keyboard order, and that
-// the strip keeps its box when the external images fail.
-// check-live.mjs fetches the real images after the deploy.
+// --browser checks image sizing and fallback, keyboard order and geometry
+// in Chromium and WebKit, with local stand-ins for all external images.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -34,7 +14,7 @@ import { elements, hasClass, readHtml, textContent } from './lib/html.mjs';
 import { patternsFor } from './lib/patterns.mjs';
 import { htmlFiles, repoDir } from './lib/site.mjs';
 import { latestReleaseTag } from './lib/release-state.mjs';
-import { BADGE_FIXTURES, LICENSE_BADGE_SRC, githubStars, projectBadges, releaseBadge } from './lib/project-badges.mjs';
+import { BADGE_FIXTURES, LICENSE_BADGE_SRC, githubStars, projectBadges } from './lib/project-badges.mjs';
 const args = process.argv.slice(2);
 let browserCheck = false, dist = path.resolve('dist'), out = path.resolve('build-screenshots/badges');
 for (let i = 0; i < args.length; i++) {
@@ -53,7 +33,7 @@ assert.match(license, /^<svg [^>]*width="78" height="20"/, `${LICENSE_BADGE_SRC}
 // The site's own badges draw white text on their fills: at least 4.5:1
 // (WCAG 1.4.3, 4.6).
 const luminance = hex => { const h = hex.length === 4 ? '#' + [...hex.slice(1)].map(x => x + x).join('') : hex; const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(x => x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
-for (const [name, svg] of [[LICENSE_BADGE_SRC, license], ['the release badge', releaseBadge('v2.7.3', 'en').svg]]) {
+for (const [name, svg] of [[LICENSE_BADGE_SRC, license]]) {
   // The filled parts are the rects of the clipped group, not the clip path.
   const group = svg.match(/<g clip-path="[^"]*">(.*?)<\/g>/)?.[1] ?? '';
   const fills = [...group.matchAll(/<rect [^>]*fill="(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6})"/g)].map(m => m[1]);
@@ -72,11 +52,23 @@ for (const file of pages) {
   const all = elements(readHtml(path.join(dist, file)));
   const footer = all.find(el => hasClass(el, 'site-footer'));
   assert.ok(footer, `${file}: shared footer missing`);
+  const main = all.find(el => el.tagName === 'main');
+  assert.ok(main && !elements(main).includes(footer), `${file}: the footer is outside main`);
+  assert.ok(footer.children.some(el => hasClass(el, 'footer-inner')), `${file}: the shared footer has an inner container`);
   const footerLinks = elements(footer).filter(el => el.tagName === 'a');
   assert.equal(elements(footer).filter(el => el.tagName === 'img' || hasClass(el, 'project-badge')).length, 0, `${file}: the footer holds text links only`);
   const ref = file.startsWith('v2/') ? 'master' : 'next';
   const lang = file.startsWith('ja/') || file.startsWith('v2/ja/') ? 'ja' : 'en';
+  const base = ref === 'master' ? '/v2' : '';
+  const prefix = lang === 'ja' ? '/ja' : '';
   assert.ok(footerLinks.some(el => el.properties.href === `https://github.com/matsumotory/ngx_mruby/blob/${ref}/LICENSE` && textContent(el) === 'MIT'), `${file}: real MIT license link`);
+  assert.ok(footerLinks.some(el => hasClass(el, 'doc-index') && el.properties.href === `${base}/docs-index.json`), `${file}: document index for the current version`);
+  const pageMissing = path.basename(file) === '404.html';
+  if (!pageMissing && !HOME_PAGES.includes(file)) {
+    const markdown = footerLinks.find(el => hasClass(el, 'doc-markdown'));
+    assert.ok(markdown?.properties.href.startsWith(`${base}/markdown/`) && markdown.properties.href.endsWith('.md'), `${file}: the footer links the document's Markdown`);
+  }
+  if (!pageMissing) assert.ok(elements(footer).some(el => el.tagName === 'time' && el.properties.dateTime), `${file}: last-updated date`);
   // The version link stands in the footer, and
   // not in the header or the menu (4.10; check-v2.mjs checks its target).
   const header = all.find(el => hasClass(el, 'site-header'));
@@ -95,6 +87,11 @@ for (const file of pages) {
     assert.equal(textContent(docsLinks[0]), lang === 'ja' ? 'v3系のドキュメント' : 'v3 docs', `${file}: the current documentation is labeled by version and language`);
   }
   assert.ok(docsLinks[versionIndex] && hasClass(docsLinks[versionIndex], 'version-link'), `${file}: the other version follows the current documentation where present`);
+  assert.equal(docsLinks[versionIndex].properties.href, ref === 'next' ? `/v2${prefix}/` : `${prefix}/docs/`, `${file}: link to the other version in the current language`);
+  assert.ok(docsLinks.some(el => el.properties.href === `${base}${prefix}/releases/`), `${file}: versioned releases link`);
+  for (const href of ['https://github.com/matsumotory/ngx_mruby', `${base}${prefix}/security/`, `${base}${prefix}/contributing/`]) {
+    assert.ok(footerLinks.some(el => el.properties.href === href), `${file}: the footer links to ${href}`);
+  }
   assert.ok(firstLinks[2] && hasClass(firstLinks[2], 'language-link'), `${file}: the language group of the footer holds the language link`);
   assert.ok(footerLinks.some(el => el.properties.href === 'https://github.com/matsumotory'), `${file}: the footer names who leads the project, with a link`);
   // The GitHub links of the header and the menu: the same count or none.
@@ -112,22 +109,17 @@ for (const file of pages) {
     assert.equal(stars[0].properties.title, want.title, `${file}: the title of the star count`);
     starCounts.add(`${dataStars} ${dataStarsDate}`);
   }
-  // The release badge: on the home pages only.
-  const releases = all.filter(el => el.tagName === 'a' && hasClass(el, 'release-badge'));
+  const releases = all.filter(el => el.tagName === 'a' && hasClass(el, 'stable-release-link'));
   if (HOME_PAGES.includes(file)) {
-    assert.equal(releases.length, 1, `${file}: one release badge`);
+    assert.equal(releases.length, 1, `${file}: one stable-release text link`);
     const status = all.find(el => hasClass(el, 'v3-status') && elements(el).includes(releases[0]));
-    assert.ok(status, `${file}: the release badge is in the status line`);
+    assert.ok(status, `${file}: the stable-release link belongs to the hero status`);
     const tag = releases[0].properties.dataRelease;
-    if (releaseTag) assert.equal(tag, releaseTag, `${file}: the release badge names ${tag}, not the newest stable tag ${releaseTag}`);
-    const want = releaseBadge(tag, lang);
-    assert.equal(releases[0].properties.href, want.href, `${file}: release badge href`);
-    const images = elements(releases[0]).filter(el => el.tagName === 'img');
-    assert.equal(images.length, 1, `${file}: the release badge is one image`);
-    for (const key of ['src', 'alt', 'width', 'height']) assert.equal(String(images[0].properties[key]), String(want[key]), `${file}: release badge ${key}`);
-    assert.equal(images[0].properties.loading, undefined, `${file}: the release badge is in the first view: no lazy loading`);
+    if (releaseTag) assert.equal(tag, releaseTag, `${file}: the stable-release link names the newest tagged stable release`);
+    assert.equal(releases[0].properties.href, `https://github.com/matsumotory/ngx_mruby/releases/tag/${tag}`, `${file}: stable release href`);
+    assert.match(textContent(releases[0]), /v?\d+\.\d+\.\d+/, `${file}: readable stable release name`);
   } else {
-    assert.equal(releases.length, 0, `${file}: the release badge belongs to the home pages only`);
+    assert.equal(releases.length, 0, `${file}: the stable-release hero link belongs to the home pages only`);
   }
   const rows = all.filter(el => hasClass(el, 'project-badges'));
   const quality = all.filter(el => hasClass(el, 'project-quality'));
@@ -201,12 +193,12 @@ if (browserCheck) {
     // The element above the strip: the status line of the hero on / and
     // /ja/, the heading on /v2/ and /v2/ja/.
     const above = document.querySelector('.home-v3 .v3-status') ?? document.querySelector('h1#_top');
-    const release = document.querySelector('.release-badge');
+    const release = document.querySelector('.stable-release-link');
     return {
       row: box(row),
       above: box(above),
       h1: box(document.querySelector('h1#_top')),
-      release: release && { link: box(release), image: box(release.querySelector('img')), status: box(release.closest('.v3-status')) },
+      release: release && { link: box(release), status: box(release.closest('.v3-status')) },
       links: [...row.querySelectorAll('a')].map(box),
       images: [...row.querySelectorAll('img')].map(el => ({ ...box(el), attrWidth: Number(el.getAttribute('width')), attrHeight: Number(el.getAttribute('height')), complete: el.complete, naturalWidth: el.naturalWidth, external: /^https:/.test(el.getAttribute('src')) })),
       // Lines of the heading: the distinct tops of its text's line boxes.
@@ -238,9 +230,6 @@ if (browserCheck) {
           // the test workflow; /v2/ and /v2/ja/: the strip of every badge.
           const rowSelector = home ? '.project-quality' : '.project-badges';
           const want = home ? projectBadges(ref, 'en').slice(0, 1) : projectBadges(ref, 'en');
-          // The space above (home-v3.css, site.css): 16 px below the status
-          // line of the hero, 16 px below the title of /v2/ and /v2/ja/.
-          const spaceAbove = 16;
           // Light and dark with the stand-ins, then light with every external
           // image failing (no stand-in: the read-only context blocks them).
           for (const [colorScheme, failing] of [['light', false], ['dark', false], ['light', true]]) {
@@ -267,11 +256,13 @@ if (browserCheck) {
               const external = m.images.filter(image => image.external);
               if (!failing) assert.ok(m.images.every(image => image.complete && image.naturalWidth > 0), `${label}: every badge decodes`);
               else assert.ok(external.every(image => image.naturalWidth === 0), `${label}: the external badges failed`);
-              assert.ok(Math.abs(m.row.left - m.h1.left) < 1 && Math.abs(m.links[0].left - m.h1.left) < 1, `${label}: the strip starts at ${m.row.left} and its first badge at ${m.links[0].left}, the heading at ${m.h1.left}`);
-              assert.ok(Math.abs(m.row.top - m.above.bottom - spaceAbove) < 1, `${label}: ${m.row.top - m.above.bottom} px above the strip, not ${spaceAbove}`);
+              assert.ok(Math.abs(m.row.left - m.above.left) < 1 && Math.abs(m.links[0].left - m.above.left) < 1, `${label}: the strip starts at ${m.row.left} and its first badge at ${m.links[0].left}, the preceding status or heading at ${m.above.left}`);
+              const gap = m.row.top - m.above.bottom;
+              const allowedGaps = home ? [0] : [16];
+              assert.ok(allowedGaps.some(px => Math.abs(gap - px) < 1), `${label}: ${gap} px above the strip, expected ${allowedGaps.join(' or ')}`);
               const tops = [...new Set(m.links.map(link => Math.round(link.top)))];
-              // One line in the 1032 px of the home page at 1440 px; two in the 720 px
-              // column of the documentation of /v2/ and /v2/ja/.
+              // A single CI link on the home page. The 2.x documentation
+              // column can wrap its full badge strip onto two lines.
               assert.ok(tops.length <= (phone ? 4 : home ? 1 : 2), `${label}: the strip takes ${tops.length} lines at ${width} px`);
               m.links.forEach((link, i) => {
                 assert.ok(link.height >= 24, `${label}: badge link ${i} is ${link.height} px high, under 24 (4.9)`);
@@ -285,9 +276,8 @@ if (browserCheck) {
               const english = home && route === '/';
               assert.ok(m.h1Lines >= 1 && m.h1Lines <= (phone ? 2 : 1) + (english ? 1 : 0), `${label}: the heading takes ${m.h1Lines} lines at ${width} px`);
               if (home) {
-                assert.ok(m.release, `${label}: release badge`);
-                assert.ok(Math.abs(m.release.image.height - 20) < 0.5 && m.release.link.height >= 24, `${label}: the release badge is ${m.release.image.height} px high in a link of ${m.release.link.height} px`);
-                assert.ok(m.release.link.top >= m.release.status.top - 0.5 && m.release.link.bottom <= m.release.status.bottom + 0.5 && m.release.link.right <= width, `${label}: the release badge stands in the status line`);
+                assert.ok(m.release, `${label}: stable release link`);
+                assert.ok(m.release.link.top >= m.release.status.top - 0.5 && m.release.link.bottom <= m.release.status.bottom + 0.5 && m.release.link.right <= width, `${label}: the stable release link stands in the status line`);
               }
               if (failing) {
                 const base = loaded.light;
@@ -327,5 +317,5 @@ if (browserCheck) {
       fs.writeFileSync(path.join(out, 'evidence.json'), JSON.stringify({ source_revision: manifest.source_revision, v2_source_revision: v2.source_revision, working_tree_clean: manifest.working_tree_clean, complete: complete && records.length === total, pages: records }, null, 2) + '\n');
     }
   }
-  console.log(`check-project-badges: ${records.length} states of the strip at Chromium ${patternsFor('chromium')[0].width} px and WebKit ${patternsFor('webkit')[0].width} px with the local stand-ins (/, /ja/, /v2/, /v2/ja/; light, dark, and light with the external images failing): sizes, left edge, the space above the strip, line counts of the strip and the heading, the release badge in the status line, keyboard order, and the strip's box kept when the images fail`);
+  console.log(`check-project-badges: ${records.length} states of the strip at Chromium ${patternsFor('chromium')[0].width} px and WebKit ${patternsFor('webkit')[0].width} px with the local stand-ins (/, /ja/, /v2/, /v2/ja/; light, dark, and light with the external images failing): sizes, left edge, the space above the strip, line counts of the strip and the heading, the stable release link in the status line, keyboard order, and the strip's box kept when the images fail`);
 }
