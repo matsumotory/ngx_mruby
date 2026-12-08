@@ -399,6 +399,26 @@ jobs:
             echo "LD=gcc-11"  >> $GITHUB_ENV
           fi
           $CXX -v
+      # The test of the observability guide (TEST_SH_OTEL of test.sh,
+      # "OpenTelemetry" in docs/test/README.md) builds nginx/nginx-otel
+      # against the nginx of this cell. It runs only in the runs of the full
+      # matrix (the nightly run, the check before a tag, the label
+      # full-matrix and "Run workflow" without "base"), and there only in
+      # the cell of nginx 1.30.8 with the dynamic module, the installed
+      # OpenSSL 3.5.9 and no --with-openssl-src: the build fetches about
+      # 630 MB (gRPC and opentelemetry-cpp) and adds minutes to the cell;
+      # gRPC v1.49.4, which nginx-otel pins, does not build with OpenSSL
+      # 4.1.1; and with --with-openssl-src two OpenSSL libraries would load
+      # into one nginx. The same cell is one of the four cells of a pull
+      # request's run, so the test is chosen by the kind of run (build
+      # full), not by the cell alone: the run of a pull request without the
+      # label full-matrix does not run it. The authors of the changes that
+      # AGENTS.md names run it locally before the pull request is ready.
+      - name: Install the build tools of ngx_otel_module
+        if: needs.changes.outputs.build == 'full' && matrix.NGINX_VERSION == '1.30.8' && matrix.BUILD_DYNAMIC_MODULE == 'TRUE' && matrix.BUILD_WITH_OPENSSL_SRC == '' && matrix.SANITIZER == '' && matrix.NDK_LINKED == ''
+        run: |
+          sudo apt-get -qq install cmake pkg-config libc-ares-dev libre2-dev
+          cmake --version
       - name: before_script
         env:
           NGINX_VERSION: ${{ matrix.NGINX_VERSION }}
@@ -438,6 +458,9 @@ jobs:
           # OpenSSL twice more here, for mruby and for nginx.
           NUM_THREADS_ENV: 4
           VALGRIND: ${{ matrix.SANITIZER == '' && (matrix.VALGRIND_ON_EVERY_RUN != '' || inputs.valgrind) && 'TRUE' || '' }}
+          # The test of the observability guide: the same condition as the
+          # step "Install the build tools of ngx_otel_module" above.
+          TEST_SH_OTEL: ${{ needs.changes.outputs.build == 'full' && matrix.NGINX_VERSION == '1.30.8' && matrix.BUILD_DYNAMIC_MODULE == 'TRUE' && matrix.BUILD_WITH_OPENSSL_SRC == '' && matrix.SANITIZER == '' && matrix.NDK_LINKED == '' && '1' || '' }}
           # NGINX_HEATTIME is left to the default of test.sh: the upper bound of
           # the wait for nginx to listen, which ends as soon as nginx does.
         run: |
@@ -582,6 +605,11 @@ jobs:
         run: |
           if [ -e build/nginx/logs/error.log ]; then cat build/nginx/logs/error.log ; else cat build_dynamic/nginx/logs/error.log; fi
           if [ -e build/nginx/logs/stderr.log ]; then cat build/nginx/logs/stderr.log ; else cat build_dynamic/nginx/logs/stderr.log; fi
+          # The OTLP receiver of the test of the observability guide, in the
+          # cell that runs it.
+          for f in build/nginx/logs/otel_receiver.log build_dynamic/nginx/logs/otel_receiver.log; do
+            if [ -e "$f" ]; then echo "=== $f"; cat "$f"; fi
+          done
           # When nginx could not bind a test port, show who holds it.
           # The test ports lie below the kernel's ephemeral range (32768-60999),
           # so nothing on the runner should hold one; show the holder if it does.
