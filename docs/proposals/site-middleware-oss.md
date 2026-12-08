@@ -108,22 +108,35 @@ above where they differ.
 
 ### 3.1 The home page, from the top
 
-1. Hero: the name; one sentence that says what ngx_mruby is (an nginx module
-   that embeds mruby so that nginx's processing can be written in Ruby); two
-   buttons, install and documentation; one line of versions (stable v2,
-   v2.7.20; v3 in development, v3.0.0-beta.1, with links to their notes).
-2. Quick install: building nginx with ngx_mruby (static and dynamic module),
-   and the Docker route, as real commands that work, large.
-3. What it can do: one line per use, in the order that section 6 supports,
-   each linked to its guide (for example certificates chosen at the SSL
-   handshake, access control, choosing the upstream, header and body
-   changes, TCP and UDP with the stream module, and in v3 the shared
-   dictionary, JSON request bodies, event filters for streamed responses and
-   the parts of an AI gateway).
-4. Samples: three or four real, short pairs of `nginx.conf` and Ruby from the
-   tests or `examples/`, each with one or two sentences, no marks, no legend,
-   no interaction.
-5. v2 and v3: support, state, and what v3 adds, short, with links to the
+1. Hero: the name; one sentence that says what ngx_mruby is (an nginx
+   module, static or dynamic, for unpatched nginx, that runs Ruby (mruby) in
+   the HTTP phases, the header and body filters, the TLS handshake and the
+   stream module: the Ruby counterpart of lua-nginx-module; see 3.5); two
+   buttons, install and documentation; one line of versions that leads with
+   the stable line (v2, v2.7.20, for production) and then the line in
+   development (v3, v3.0.0-beta.1), with links to their notes and the
+   supported nginx versions.
+2. Quick install: how to build ngx_mruby into your own nginx, as a static
+   or a dynamic module, with the nginx versions it supports and where the
+   mrbgems are chosen (`build_config.rb`), as real commands that work,
+   large. There is no distribution package and no maintained official image
+   (section 6), so the page does not promise one; a Dockerfile in the
+   repository can be shown as a way to build.
+3. What it can do: one line per use, in the order of section 6, each linked
+   to its guide: a TLS certificate chosen per server name at the handshake;
+   the backend chosen per request from a store or an API; logic that
+   nginx.conf cannot express (redirect tables, cache rules, headers and
+   cookies); access control in front of an application; stream (TCP and
+   UDP) backend choice and checks; values counted in the log phase. Then
+   what v3 adds (the shared dictionary, waits through nginx, JSON request
+   bodies, event filters for streamed responses).
+4. Samples: three or four real, short pairs of `nginx.conf` and Ruby for the
+   proven jobs (the certificate per server name, the backend choice, the
+   access check, a redirect or header rule), each with one or two sentences,
+   no marks, no legend, no interaction, linked to the tests that run them.
+5. v2 and v3: which line to use (v2 for production, v3 in development), the
+   supported nginx versions, how the per-worker state works and what blocks
+   (one sentence and a link), and what v3 adds, short, with links to the
    release notes and the guides; planned uses as one line and a link.
 6. The way into the documentation: getting started, install, directives, the
    Ruby API, guides, releases.
@@ -160,9 +173,14 @@ request that rebuilds the site rewrites them and records the change in
 
 ### 3.5 Questions for the owner before the build
 
-1. The h1 of the hero (decision of 2026-11-02) speaks of AI applications.
-   Does it stay, or does the hero say first what ngx_mruby is, as the sites
-   of section 5 do? The rebuild proposes a sentence and asks.
+1. The h1 of the hero (decision of 2026-11-02) defines ngx_mruby by AI
+   applications, and the first paragraph places it between an AI
+   application and a model API. Section 6 found no user who uses or asks
+   for it that way; its users choose certificates, backends and rules in
+   nginx with Ruby. Proposal: the hero says what ngx_mruby is (item 1 of
+   3.1), and the AI gateway is one of the things v3 adds, explained in its
+   guide. The owner decides, since it changes the decision of 2026-11-02
+   and the place of the AI gateway in how v3 is presented.
 2. The colors (cool steel neutrals, ruby accent) and the faces (Schibsted
    Grotesk, Geist Mono, Hiragino and Noto Sans JP) were not part of the
    findings of 2026-12-08. They stay unless the owner decides otherwise;
@@ -214,14 +232,103 @@ Caddy, Envoy, Traefik, HAProxy, Varnish, H2O, Apache APISIX, Valkey, Angie.
   short list of features, performance, install commands, one configuration
   sample, help).
 
-## 6. Who uses ngx_mruby, for what, and how
+## 6. Who uses ngx_mruby, for what, and how (research of 2026-12-08)
 
-Research in progress (2026-12-08), from the repository's issues and pull
-requests, Japanese articles and engineering blogs, talks and papers, English
-usage and public configurations, and the comparison with OpenResty, njs and
-other alternatives, each with its sources. The summary is added here before
-this document is merged; the order of item 3 of 3.1 and the choice of
-samples follow it.
+From the repository's issues and pull requests, Japanese articles and
+engineering blogs (2014 to 2021), talks and a peer-reviewed paper on
+certificates loaded at the handshake (J. Inf. Process. 27, 2019), English
+usage and public configurations, and the documentation of the
+alternatives. Company names are left out of this document; the write-ups
+are public, but naming users on the site is a separate decision.
+
+Who:
+
+- Infrastructure and SRE engineers who already run nginx in front of their
+  service, mostly at Japanese web hosting, SaaS and e-commerce companies,
+  most of them multi-tenant with customers' own domains.
+- Platform vendors that compile ngx_mruby into the nginx they ship, so
+  their own users never touch it.
+- Ruby and Rails operators abroad with the same multi-tenant problems, and
+  people who came from OpenResty and prefer Ruby.
+- A niche: in a census of 23,643 public nginx configurations (collected
+  2026-11-27), mruby directives appear in at most 3 (130 for
+  lua_shared_dict, 58 for js_import); most deployments are in private
+  infrastructure (inference). No issue, talk, article or public
+  configuration uses or asks for ngx_mruby as an AI or model-API gateway.
+
+What for, ranked by the evidence:
+
+1. A TLS certificate chosen per server name at the handshake, for thousands
+   to millions of customer domains, without a reload
+   (`mruby_ssl_handshake_handler`, `Nginx::SSL`, a store opened in
+   `mruby_init_worker`). The most written-up use, and the subject of the
+   paper (20,000 certificates in about 3 GB against about 50 GB preloaded).
+   nginx itself has taken variables in `ssl_certificate` since 1.15.9 and
+   has `ssl_certificate_cache` since 1.27.4, so the simple case no longer
+   needs a script; the lookup in a store, the fallback and the logic still
+   do (inference).
+2. The backend chosen per request from a store or an API, without a reload
+   (`mruby_set $backend` with `proxy_pass`, `Nginx::Upstream`). The first
+   example of the README since 2013.
+3. Logic that nginx.conf cannot express: large redirect and rewrite tables,
+   cache rules per customer, headers and cookies (`mruby_set` feeding
+   `proxy_cache_bypass`, `mruby_post_read_handler`, header filters).
+4. Access control in front of existing applications (`mruby_access_handler`
+   with sessions, tokens, Basic authentication, webhook signatures).
+5. Smaller: stream (TCP and UDP) backend choice and checks, counters in the
+   log phase, a small content service carved out of an application.
+
+How they get it and what goes wrong:
+
+- They build it from source into their nginx (`./build.sh`, or
+  `./configure`, `make build_mruby` and `--add-module`), or as a dynamic
+  module when other third-party modules complicate a static build; some
+  build their own RPM and DEB packages. No distribution ships it, no
+  release has a binary, and there is no maintained official Docker image.
+- Building against a given nginx, OpenSSL or OS version is the largest or
+  second-largest group of issues; the most viewed paths of the repository
+  are the releases, the tags and `nginx_version`. Then: the semantics of
+  responses, blocking I/O in handlers, state per worker, testing the Ruby
+  code, `nginx -t` not catching errors in Ruby, and keeping up with mruby.
+
+What the documentation and the site need to give them, in order (inference
+from the above and from how lua-nginx-module, njs, Envoy's Lua filter and
+HAProxy's Lua document themselves):
+
+1. One sentence on what it is (3.1, item 1).
+2. Which line to use (v2 for production, v3 in development) and the
+   supported nginx versions.
+3. How to build it into your nginx, static and dynamic, with notes on
+   OpenSSL and on choosing mrbgems.
+4. The hooks at a glance: nginx phase to directive, with the names of
+   lua-nginx-module and njs for readers who compare.
+5. The execution model: one `mrb_state` per worker shared by its requests,
+   what survives between requests, what blocks and what waits through
+   nginx.
+6. Recipes for the proven jobs of the list above, each with nginx.conf and
+   Ruby.
+7. The directive reference and the Ruby API reference, linked from the top.
+8. Testing the scripts, the measured cost, and safety notes.
+9. Release notes with the behavior changes before upgrading, and v2 and v3.
+10. A fair comparison with OpenResty, njs and H2O's mruby: Ruby, no JIT, no
+    cosocket-style client, the same per-worker state as OpenResty, HTTP and
+    stream in one module, distribution as source. Asked for in issues.
+
+What the home page of 2026-12-08 gets wrong for these readers: it defines
+ngx_mruby by AI applications; the words "certificate" and "handshake" do
+not appear on the English home page; it leads with demos on mock services
+and a trial that needs no provider key; it sends readers to the pre-release
+first, while production runs the stable line; it says nothing on building,
+supported versions, the execution model or the comparison; it gives space
+to uses that are still being designed and to the internals of the tests.
+
+What stays off the home page: an AI-gateway framing as the definition;
+demos on mock providers; long test configurations; uses that are only
+planned (one line and a link); the pre-release as the entry point; the
+table of instruction counts as a headline (it compares two ngx_mruby
+releases and belongs in the release notes); company names or logos; speed
+claims against Lua (the only head-to-head figure is a hello-world run of
+2014, and mruby has no JIT).
 
 ## 7. How the work proceeds
 
