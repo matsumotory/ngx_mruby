@@ -196,6 +196,14 @@ components:
 
 # ngx.mruby.org design
 
+> Under revision. The owner's decisions of 2026-12-08
+> ([docs/proposals/site-middleware-oss.md](../docs/proposals/site-middleware-oss.md))
+> replace "Signature: follow one value through a request", "Traced
+> example", the order of "Home page", the exception `route-confirm` in
+> "Motion", and the widths that put text at a narrower measure than the
+> code beside it. The pull request that rebuilds the site rewrites this
+> file.
+
 This file is the single source of the design rules of ngx.mruby.org: the
 colors, type, layout, shapes, motion and components of every page, the home
 pages and the documentation alike. It follows the format of Google Labs'
