@@ -410,9 +410,11 @@ function inspect(cfg) {
       if (last.length <= 2) fails.push(`${cfg.lastLineStrict ? '' : 'note: '}${name(el)}: the last line holds "${last}", ${last.length} character(s): "${el.textContent.trim().slice(0, 30)}..."`);
     }
   }
-  // The 2026-12-08 reading correction includes Japanese home paragraphs,
-  // not only headings. Inspect rendered lines in each selected font.
-  if (isHome && lang === 'ja') for (const el of document.querySelectorAll('.home-v3 p')) {
+  // The reading correction covers paragraphs and reading lists on the
+  // homepage and its configuration guide, in each selected font.
+  const readingBlocks = isHome ? 'main .home-v3 p, main .capability-list > li'
+    : location.pathname === '/ja/guides/proxy-examples/' ? '.site-markdown-content > p, .site-markdown-content > ol > li' : null;
+  if (readingBlocks && lang === 'ja') for (const el of document.querySelectorAll(readingBlocks)) {
     if (!visible(el) || el.closest('.expressive-code') || getComputedStyle(el).display === 'flex') continue;
     const ls = lines(el);
     const last = ls.at(-1)?.text.trim() ?? '';

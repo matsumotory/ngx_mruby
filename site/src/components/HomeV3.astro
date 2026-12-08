@@ -74,7 +74,7 @@ const docsGroups = [
     <h2 id="capabilities-title">{ja ? 'モデルAPIでできること' : 'What you can do with model APIs'}</h2>
     <p>{ja ? '最初の実装はモデルAPIの中継です。nginxが通信を中継し、Rubyで認証や利用条件を判断します。' : 'The first implementation is a model API proxy, with Ruby rules for access and usage.'}</p>
     <ul class="capability-list">
-      <li><strong>{ja ? '認証と振り分け。' : 'Authenticate and route.'}</strong> {ja ? 'クライアントキーに許可したモデルを確認し、モデル名から転送先を選びます。' : 'Check which models a client key may use, then select the upstream by model name.'}</li>
+      <li><strong>{ja ? '認証と振り分け。' : 'Authenticate and route.'}</strong> {ja ? 'キーに許可したモデルを確認し、モデル名から転送先を選びます。' : 'Check which models a client key may use, then select the upstream by model name.'}</li>
       <li><strong>{ja ? 'ストリームと使用量。' : 'Relay and measure.'}</strong> {ja ? 'SSEストリームを中継しながら使用量を読み、トークン数をログに記録します。' : 'Read usage from SSE events while relaying the stream, and record token counts in the log.'}</li>
       <li><strong>{ja ? 'キーごとの利用制御。' : 'Apply per-key limits.'}</strong> {ja ? '同時リクエスト数を制限できます。リファレンス実装は概算費用を集計し、予算に達したキーの次のリクエストに429を返します。' : 'Limit concurrent requests per key. The reference proxy estimates spending and returns 429 on later requests after a key reaches its budget.'}</li>
     </ul>
