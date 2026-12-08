@@ -102,7 +102,7 @@ const earlierItems = [
   {
     title: ['アクセスログに値を書く', 'Write what Ruby decided into the access log'],
     text: [
-      '3.0では、log handlerが`access_log`より先に動きます。そのため、log handlerがnginxの変数に入れた値は、そのリクエストのアクセスログの行に入ります。',
+      '3.0では、logハンドラが`access_log`より先に動きます。そのため、logハンドラがnginxの変数に入れた値は、そのリクエストのアクセスログの行に入ります。',
       'Log handlers now run before `access_log`, so a variable that a handler assigns reaches the access log line of that request.',
     ],
     href: prefix + '/guides/access-log/',
@@ -120,7 +120,7 @@ const earlierItems = [
   {
     title: ['同じ名前のヘッダを二重に送らず、効果の無い呼び出しで例外を出す', 'Send each header once, and raise on calls that have no effect'],
     text: [
-      '3.0は、同じ名前のヘッダをupstreamへ二重に送りません。log handlerと出力フィルタでリクエストを変えても、その変更は効きません。そのため3.0では、そこでリクエストを変えるメソッドを呼ぶと、`RuntimeError`が発生します。',
+      '3.0は、同じ名前のヘッダをupstreamへ二重に送りません。logハンドラと出力フィルタでリクエストを変えても、その変更は効きません。そのため3.0では、そこでリクエストを変えるメソッドを呼ぶと、`RuntimeError`が発生します。',
       'Prevent duplicate upstream headers and raise on method calls that have no effect.',
     ],
     href: prefix + '/guides/upstream-headers/',

@@ -22,7 +22,7 @@ docker compose logs --no-log-prefix nginx | grep '"req-1"'
 {"id":"req-1","client":"team","model":"mock-claude-large","provider":"a","status":200,"upstream_status":"200","input_tokens":"31","output_tokens":"2","micro_usd":"123"}
 ```
 
-この例の`nginx.conf`では、リクエストの各段階でRubyのコードを呼びます。accessハンドラの`AgentProxy.admit`は、キー、ボディの`model`、キーの予算を確かめて、プロバイダを選びます。ストリームが流れる間は、イベントフィルタが、使用量を含む`message_start`、`message_delta`、最後の`response.*`のイベントを`AgentProxy.read_usage`に渡します。`access_log`が行を書く前に、log handlerの`AgentProxy.charge`が使用量をキーに計上します。
+この例の`nginx.conf`では、リクエストの各段階でRubyのコードを呼びます。accessハンドラの`AgentProxy.admit`は、キー、ボディの`model`、キーの予算を確かめて、プロバイダを選びます。ストリームが流れる間は、イベントフィルタが、使用量を含む`message_start`、`message_delta`、最後の`response.*`のイベントを`AgentProxy.read_usage`に渡します。`access_log`が行を書く前に、logハンドラの`AgentProxy.charge`が使用量をキーに計上します。
 
 ```nginx
 mruby_log_handler_code 'AgentProxy.charge(Nginx::Request.new)';
@@ -58,7 +58,7 @@ MODELS = {
 - クライアントのキーごとに数える`limit_conn`は、同時に1つのリクエストだけを許します。1つ目のレスポンスがストリームで届いている間に同じキーで送った2つ目のリクエストには、JSONのボディと`retry-after`の付いた429が返ります。この429は、どのupstreamも送らないステータス460を経由して返すので、upstream自身の429はそのまま通ります。
 - accessハンドラの`agent_proxy_route.rb`は、JSONのボディの`model`を読んでupstreamブロックを選び、クライアントの認証情報の代わりにupstreamが受け取る認証情報を設定します。upstreamの無いモデルには403を返します。
 - `proxy_buffering off`にした`proxy_pass`は、レスポンスを届くたびに中継します。529のようなupstreamのエラーも、ボディとともにそのままクライアントに届きます。
-- log handlerの`agent_proxy_log.rb`は、リクエストごとに、キーのidと`$upstream_status`を1行に書きます。
+- logハンドラの`agent_proxy_log.rb`は、リクエストごとに、キーのidと`$upstream_status`を1行に書きます。
 
 ```sample
 label: development
@@ -117,7 +117,7 @@ location = /v1/messages {
 
 ### 実装済み：リファレンス実装のプロキシ
 
-[リファレンス実装のプロキシ](#リファレンス実装のプロキシを動かす)は、ここまでの機能を1つの設定にまとめた、Claude CodeとCodexのためのプロキシです。キーごとのトークンと金額の予算をshared dictに記録します。shared dictは、nginxの共有メモリに置くキーバリューストアで、すべてのワーカーが読み書きできます。ストリームから読んだ使用量は、プロンプトキャッシュのトークンも含めて、log handlerがキーに計上します。プロキシは、プロバイダごとのHostと認証情報を設定し、529のときはMessages APIの別のプロバイダへフォールバックします。キーごとに`GET /v1/models`に答え、WebSocketへのUpgradeのリクエストには400を返します。ストリームでないレスポンスの使用量は計上しません。この例で省いたことは、[英語のREADME](../../../examples/agent-proxy/README.md#what-the-example-leaves-out)に挙げています。
+[リファレンス実装のプロキシ](#リファレンス実装のプロキシを動かす)は、ここまでの機能を1つの設定にまとめた、Claude CodeとCodexのためのプロキシです。キーごとのトークンと金額の予算をshared dictに記録します。shared dictは、nginxの共有メモリに置くキーバリューストアで、すべてのワーカーが読み書きできます。ストリームから読んだ使用量は、プロンプトキャッシュのトークンも含めて、logハンドラがキーに計上します。プロキシは、プロバイダごとのHostと認証情報を設定し、529のときはMessages APIの別のプロバイダへフォールバックします。キーごとに`GET /v1/models`に答え、WebSocketへのUpgradeのリクエストには400を返します。ストリームでないレスポンスの使用量は計上しません。この例で省いたことは、[英語のREADME](../../../examples/agent-proxy/README.md#what-the-example-leaves-out)に挙げています。
 
 2026年12月7日に、Claude Code 2.1.221とCodex CLI 0.174.0を、Anthropic APIとOpenAI APIをプロバイダにしたリファレンス実装のプロキシにつないで動かしました。どちらのクライアントも、下の設定で動きました。この試験で、リファレンス実装のプロキシの不具合が2つ見つかり、今は直っています。2つの不具合は、プロンプトキャッシュのトークンを数えていなかったことと、プロバイダが圧縮したストリームのイベントを読めていなかったことです。2026年12月8日に、直した後のプロキシに、同じ方法でClaude Code、Codex、curlをつないで動かしました。クライアントは`Accept-Encoding`で圧縮を受け付けると伝えましたが、どのストリームも圧縮されずにクライアントへ届き、プロキシはその使用量を計上しました。プロキシは、Messages APIでキャッシュへ書き込んだトークンとキャッシュから読んだトークンを、Claude Codeが記録した使用量と同じ数だけ計上しました。Responses APIでキャッシュへ書き込んだトークンも、Codexが記録した数と同じだけ計上しました。Responses APIのキャッシュの読み出しは、実際のクライアントでは観測していないので、モックを使うテストで確かめています。
 
@@ -191,7 +191,7 @@ wire_api = "responses"
 
 2026年12月7日の試験では、Codex CLI 0.174.0は上のプロバイダの設定のままで動きました。Codexは`Accept-Encoding: zstd,gzip`を送り、プロキシはこのヘッダも消します。`GET /v1/models`は送りませんでした。gitのリポジトリの外のディレクトリで`codex exec`を動かすときは、`--skip-git-repo-check`が要ります。Codexは、失敗したリクエストを`request_max_retries`の回数まで送り直し、途中で切れたストリームを`stream_max_retries`の回数まで送り直します。既定の値は、それぞれ4と5です。送り直すたびにプロバイダへのリクエストが増えるので、値を小さくすると、1回の失敗で増えるリクエストの数を抑えられます。
 
-出典は、2026-12-06に読んだCodexの[Advanced configuration](https://learn.chatgpt.com/docs/config-file/config-advanced)と[Configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)、およびコミット[`4a7cc49`](https://github.com/openai/codex/tree/4a7cc49a2350e06aed1fcda8125a043bc18ed36b)のソースコードです。ソースコードでは、次の3つの処理を、それぞれ次のファイルで読みました。
+出典は、2026-12-06に読んだCodexの[Advanced configuration](https://learn.chatgpt.com/docs/config-file/config-advanced)と[Configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)、およびコミット[`4a7cc49`](https://github.com/openai/codex/tree/4a7cc49a2350e06aed1fcda8125a043bc18ed36b)のソースコードです。ソースコードで読んだファイルは、項目ごとに次のとおりです。
 
 - 既定のベースURLの`https://api.openai.com/v1`、`env_key`、`supports_websockets`：`codex-rs/model-provider-info/src/lib.rs`の`ModelProviderInfo`
 - パスの`/responses`と`models`：`codex-rs/codex-api/src/endpoint/responses.rs`と`models.rs`
@@ -223,7 +223,7 @@ http {
 }
 ```
 
-`$otel_trace_id`を`log_format`に入れると、アクセスログの行からそのトレースをたどれます。トークンの数を変数に設定するのは、log handlerです。spanの属性がトークンの数を読めるかどうかは、リクエストの終わりにnginxがこのモジュールのハンドラとngx_mrubyのハンドラをどの順で動かすかによります。この順序は、このリポジトリでは試していません。このリポジトリはこのモジュールをビルドしておらず、この設定を動かすテストもありません。
+`$otel_trace_id`を`log_format`に入れると、アクセスログの行からそのトレースをたどれます。トークンの数を変数に設定するのは、logハンドラです。spanの属性がトークンの数を読めるかどうかは、リクエストの終わりにnginxがこのモジュールのハンドラとngx_mrubyのハンドラをどの順で動かすかによります。この順序は、このリポジトリでは試していません。このリポジトリはこのモジュールをビルドしておらず、この設定を動かすテストもありません。
 
 ## v3.0の<wbr>リクエスト
 
@@ -258,7 +258,7 @@ deadline: レスポンスヘッダを<wbr>送らない<wbr>プロバイダを、
 relay: nginxが<wbr>プロバイダの<wbr>イベントを、<wbr>届くたびに<wbr>変えずに<wbr>中継する<wbr>(`agent_proxy.rb`)
 frame: イベントフィルタが<wbr>Cで<wbr>イベントを<wbr>区切り、<wbr>指定した<wbr>イベントごとに<wbr>Rubyを<wbr>1回<wbr>呼ぶ<wbr>(`event_filter.rb`)
 usage: `AgentProxy.read_usage`が、<wbr>使用量を<wbr>含む<wbr>イベントから、<wbr>入力、<wbr>出力、<wbr>プロンプトキャッシュの<wbr>トークン数を<wbr>読む
-charge: リクエストの<wbr>終わりに、<wbr>log handlerの<wbr>`AgentProxy.charge`が<wbr>キーに<wbr>計上し、<wbr>トークン数と<wbr>金額を<wbr>変数に<wbr>入れる
+charge: リクエストの<wbr>終わりに、<wbr>logハンドラの<wbr>`AgentProxy.charge`が<wbr>キーに<wbr>計上し、<wbr>トークン数と<wbr>金額を<wbr>変数に<wbr>入れる
 cost: その後で<wbr>`access_log`が、<wbr>トークン数と<wbr>金額を<wbr>含む<wbr>行を<wbr>書く<wbr>(`log_before_access_log.rb`)
 ```
 

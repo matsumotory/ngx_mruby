@@ -28,13 +28,18 @@ const states = new Map(ledger.split('\n').filter(line => ROW.test(line)).map(lin
 if (states.size !== ledger.split('\n').filter(line => ROW.test(line)).length) {
   throw new Error('Duplicate use-case ledger id');
 }
+// The Japanese name of each row, as docs/ja/guides/edge-control.md gives it
+// in its link 「<Japanese name>」の行を英語で読む：<row name>, so that the home
+// page and the guide name a row the same way (docs/proposals/site.md).
+const jaGuide = fs.readFileSync(path.resolve(process.cwd(), '../docs/ja/guides/edge-control.md'), 'utf8');
+const jaRowNames = new Map([...jaGuide.matchAll(/\[「([^」]+)」の行を英語で読む：[^\]]*\]\(\.\.\/\.\.\/proposals\/edge-control\.md#row-([^)]+)\)/g)].map((m) => [m[2], m[1]]));
 // The link of each case leads to its row of the use-case ledger, in English:
 // the <a id="row-..."> in the first cell of the row, where the features and
 // the status are. Its text holds the name of that row as the ledger gives
 // it, which the reader finds there; on /ja/ it says that the ledger is in
-// English (check-home.mjs checks both). The guides link every row in their
-// own words: the English guide with the row names, the Japanese guide with
-// 「…」の行を英語で読む：<row name>.
+// English (check-home.mjs checks both). The guides link every row: the
+// English guide with the row names, the Japanese guide with
+// 「…」の行を英語で読む：<row name>, which the Japanese home page takes too.
 const cases = [
   { id: 'mcp-tool-authorization', status: 'designing',
     title: ['MCPツールの呼び出し権限を確認する', 'Check permissions for MCP tool calls'],
@@ -145,10 +150,10 @@ const cases = [
       ],
     ] },
   { id: 'log-handler-telemetry', status: 'direction',
-    title: ['log handlerで記録した値を外部へ送る', 'Export metadata recorded by the log handler'],
+    title: ['logハンドラで記録した値を外部へ送る', 'Export metadata recorded by the log handler'],
     paragraphs: [
       [
-        "サービスの運用者が、ステータス、レスポンスタイム、転送先を外部の集計基盤で確認する構想です。現在のlog handlerは収集先からのレスポンスを待てません。そこで、記録した値を上限付きのワーカーキューに入れ、タイマーで送る処理を計画しています。",
+        "サービスの運用者が、ステータス、レスポンスタイム、転送先を外部の集計基盤で確認する構想です。現在のlogハンドラは収集先からのレスポンスを待てません。そこで、記録した値を上限付きのワーカーキューに入れ、タイマーで送る処理を計画しています。",
         "収集先が遅れても、ワーカーがほかのリクエストを止めないよう、ノンブロッキングな通信を使います。キューの満杯時や送信失敗時の扱いも定めます。",
       ],
       [
@@ -164,6 +169,9 @@ for (const item of cases) {
   if (states.get(item.id) !== item.status) throw new Error(`Review homepage use-case copy: ${item.id} is ${states.get(item.id)} in the ledger, ${item.status} in the copy`);
 }
 if (states.size !== cases.length) throw new Error('Homepage cases and proposal ledger differ');
+for (const item of cases) {
+  if (!jaRowNames.get(item.id)) throw new Error(`docs/ja/guides/edge-control.md has no link to the row ${item.id}`);
+}
 // The release that V3Now.astro presents, which has the parts of step 7 of
 // the plan that are built so far. When the report moves to a newer release,
 // review this paragraph with it.
@@ -187,7 +195,7 @@ const label = status => labels[status][ja ? 0 : 1];
   <div class="direction-list">
     {cases.filter(item => ['mcp-tool-authorization', 'mcp-burst-control', 'mcp-tool-profiles'].includes(item.id)).map(item => <article class="direction-usecase" data-use-case={item.id}>
       <div class="direction-scan"><h3>{item.title[ja ? 0 : 1]}</h3><p class="direction-status"><span class="site-badge">{label(states.get(item.id))}</span></p></div>
-      <div class="direction-body">{item.paragraphs[ja ? 0 : 1].map(text => <p>{text}</p>)}<a href={`${proposal}#row-${item.id}`} hreflang="en">{ja ? `英語のユースケースの一覧表にある行：${rowNames.get(item.id)}` : `${rowNames.get(item.id)} in the use-case ledger`}</a></div>
+      <div class="direction-body">{item.paragraphs[ja ? 0 : 1].map(text => <p>{text}</p>)}<a href={`${proposal}#row-${item.id}`} hreflang="en">{ja ? `「${jaRowNames.get(item.id)}」の行を英語で読む：${rowNames.get(item.id)}` : `${rowNames.get(item.id)} in the use-case ledger`}</a></div>
     </article>)}
   </div>
   <p><a href={ja ? '/ja/guides/edge-control/' : '/guides/edge-control/'}>{ja ? '全10件のユースケースと設計状況を見る' : 'See all 10 use cases and their design status'}</a></p>

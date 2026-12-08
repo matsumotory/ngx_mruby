@@ -833,7 +833,7 @@ keep-aliveのクライアントは、`SOAK_CONCURRENCY`個の接続です。各�
 
 `agent_upstream_reset`は、`error`のレベルの行を2つ許します。どちらも、モックの`/v1/messages`へのupstreamの接続についての行です。1つ目は`recv() failed (104: Connection reset by peer)`です。nginxは、upstreamの接続のエラーを`error`のレベルで、クライアントの接続のエラーを`info`のレベルでログに書きます。2つ目は`upstream prematurely closed connection`です。バッファリングしないモードで、upstreamがレスポンスの途中で接続を閉じると、nginxはこの行を書きます。これまでの実行で現れたのは1つ目だけです。その行の動作の部分は、「while reading upstream」か「while sending to client」でした。`agent_client_abort`は、`warn`以上のレベルでは何もログに書きません。
 
-`agent_first_byte`は、`upstream timed out (110: Connection timed out) while reading response header from upstream`の行を許します。nginxが、リクエストごとに打ち切る試行について書く行です。2 msの期限は、システムがワーカーをその間動かさないと、次のサーバーへの試行でも切れます。そのため、upstreamブロックには次のサーバーを8回書いてあります。aarch64で、22001個のリクエストを送る実行を10回行いました(2026-11-30)。そのうち5回は、別のビルドと同時に動かしました。次のサーバーへの試行が打ち切られたのは、実行ごとに0回から142回です。どのリクエストにもレスポンスが届きました。
+`agent_first_byte`は、`upstream timed out (110: Connection timed out) while reading response header from upstream`の行を許します。nginxが、リクエストごとに打ち切る試行について書く行です。タイムアウトを2 msにすると、その間システムがワーカーを動かさなかったときは、次のサーバーへの試行もタイムアウトします。そのため、upstreamブロックには次のサーバーを8回書いてあります。aarch64で、22001個のリクエストを送る実行を10回行いました(2026-11-30)。そのうち5回は、別のビルドと同時に動かしました。次のサーバーへの試行が打ち切られたのは、実行ごとに0回から142回です。どのリクエストにもレスポンスが届きました。
 
 ### TCPのsleepを測る
 
@@ -943,9 +943,9 @@ $ ONLY_RUN=1 SOAK_SCENARIOS=sleep,disconnect SOAK_N=100000 sh test/soak/run.sh
 
 ### 性能の比較に入れたリファレンス実装のエージェントプロキシのシナリオ
 
-`reference_stream_50`は、計画の第8節にあるとおり、`examples/agent-proxy/`のリファレンス実装のエージェントプロキシを端から端まで測ります。測る処理は次のとおりです。アクセスハンドラが、キーを確かめ、`body_json`で`model`を読み、shared dictで予算を確かめて、転送先を選びます。nginxがストリームを中継します。イベントフィルタが、`message_start`と`message_delta`から使用量を読みます。log handlerが、2回の`incr`で使用量を計上します。shared dictは、nginxの共有メモリに置くキーバリューストアで、すべてのワーカーが読み書きできます。`test/soak/nginx.reference.conf`は、`__SOAK_EXAMPLE_HTTP__`の位置に、例の`nginx.conf`の`http {}`ブロックを入れます。そのとき、`test/soak/scenarios.rb`の`reference_http`が挙げる箇所を変えます。変えるのは、`proxy.rb`と`tables.rb`のパス、シナリオのポートでの`listen`、ほかのテンプレートと同じ`/status`と`/debug/stats`のlocation、`access_log off`、プロバイダaとして使うシナリオのモックのポートです。リクエストは、`proxy_stream_plain_50`と同じ2 KBのMessages APIのボディに`"model": "mock-claude-large"`と`x-api-key: local-key-team`を付けたもので、レスポンスは同じ50のdeltaのストリームです。
+`reference_stream_50`は、計画の第8節にあるとおり、`examples/agent-proxy/`のリファレンス実装のエージェントプロキシを端から端まで測ります。測る処理は次のとおりです。accessハンドラが、キーを確かめ、`body_json`で`model`を読み、shared dictで予算を確かめて、転送先を選びます。nginxがストリームを中継します。イベントフィルタが、`message_start`と`message_delta`から使用量を読みます。logハンドラが、2回の`incr`で使用量を計上します。shared dictは、nginxの共有メモリに置くキーバリューストアで、すべてのワーカーが読み書きできます。`test/soak/nginx.reference.conf`は、`__SOAK_EXAMPLE_HTTP__`の位置に、例の`nginx.conf`の`http {}`ブロックを入れます。そのとき、`test/soak/scenarios.rb`の`reference_http`が挙げる箇所を変えます。変えるのは、`proxy.rb`と`tables.rb`のパス、シナリオのポートでの`listen`、ほかのテンプレートと同じ`/status`と`/debug/stats`のlocation、`access_log off`、プロバイダaとして使うシナリオのモックのポートです。リクエストは、`proxy_stream_plain_50`と同じ2 KBのMessages APIのボディに`"model": "mock-claude-large"`と`x-api-key: local-key-team`を付けたもので、レスポンスは同じ50のdeltaのストリームです。
 
-2026-12-06の測定です。このシナリオを加えたプルリクエスト([#933](https://github.com/matsumotory/ngx_mruby/pull/933))を、nginx 1.31.8、Ubuntu 22.04(gcc 11、valgrind 3.18.1)、aarch64のコンテナで、`PERF_N=20000`で測りました。リクエストあたり249,813 Irで、GCを除くと217,237 Ir、GCとキャッシュに当たらない2回の定数の参照を除くと216,812 Irです。Rubyの実行はリクエストあたり5.00回です。`proxy_stream_plain_50`(54,065 Ir)との差は162,747 Irで、そのうち91,678 Irは`event_filter_50`のイベントフィルタの分、71,069 Irは、アクセスハンドラとlog handlerを実行する分と、`events=`に挙げた名前が多い分です。詳しくは、この例の設計の文書([agent-proxy-example.md](../../proposals/archive/agent-proxy-example.md))の第8節にあります。
+2026-12-06の測定です。このシナリオを加えたプルリクエスト([#933](https://github.com/matsumotory/ngx_mruby/pull/933))を、nginx 1.31.8、Ubuntu 22.04(gcc 11、valgrind 3.18.1)、aarch64のコンテナで、`PERF_N=20000`で測りました。リクエストあたり249,813 Irで、GCを除くと217,237 Ir、GCとキャッシュに当たらない2回の定数の参照を除くと216,812 Irです。Rubyの実行はリクエストあたり5.00回です。`proxy_stream_plain_50`(54,065 Ir)との差は162,747 Irで、そのうち91,678 Irは`event_filter_50`のイベントフィルタの分、71,069 Irは、accessハンドラとlogハンドラを実行する分と、`events=`に挙げた名前が多い分です。詳しくは、この例の設計の文書([agent-proxy-example.md](../../proposals/archive/agent-proxy-example.md))の第8節にあります。
 
 ### しきい値とキャリブレーション
 
@@ -1182,7 +1182,7 @@ Responsesのストリームは、2026年10月19日に測りました。`next`の
 | シナリオ | リクエスト | location |
 |---|---|---|
 | `peer_hook_2k`、`peer_hook_stream_50` | `proxy_plain_2k`、`proxy_stream_plain_50`と同じ | ディレクティブは無い。設定のほかのlocationにディレクティブがある |
-| `first_byte_2k`、`first_byte_stream_50` | 同じ | ディレクティブがあり、期限は切れない |
+| `first_byte_2k`、`first_byte_stream_50` | 同じ | ディレクティブがあり、タイムアウトしない |
 
 最初の測定は2026-11-30です。#899のベースとヘッドを、nginx 1.31.8、Ubuntu 22.04(gcc 11、valgrind 3.18.1)、aarch64のコンテナ、`PERF_N=20000`で測りました。「ディレクティブ無し」は、同じテンプレートから、ディレクティブの2行を除いたものです。ベースも、このテンプレートなら起動します。値はリクエストあたりのIrです。どのシナリオも、RubyとGCを動かしません。
 
@@ -1194,7 +1194,7 @@ Responsesのストリームは、2026年10月19日に測りました。`next`の
 | `first_byte_stream_50` | 52813 | 53449 | 53787 | +974 (+1.85%) |
 
 - ディレクティブの無いlocationからupstreamへ送るリクエストでは、46命令増えます。増えるのは、`peer.init`のラッパーと、logフェーズのハンドラです。このハンドラ自身の命令は12で、この設定のすべてのリクエストで動きます。
-- 期限のあるリクエストでは、264命令増えます。上のフックに、リクエストのプールから確保する構造体、`get`と`free`のラッパー、1つのタイマーの設定と削除が加わります。
+- タイムアウトを設定したlocationのリクエストでは、264命令増えます。上のフックに、リクエストのプールから確保する構造体、`get`と`free`のラッパー、1つのタイマーの設定と削除が加わります。
 - ストリームの差は、レスポンスが届いたタイミングで変わります([エージェントプロキシのシナリオ](#性能の比較に入れたエージェントプロキシのシナリオ))。リクエストあたりの`non_buffered_calls`は、ベースで4.47と4.33、ヘッドで4.80と4.85でした。1回あたり約1000命令です。ディレクティブ無しのヘッドは4.85と4.83回で、ヘッドとの差は-1と+338命令です。
 
 ### 性能の比較に入れたJSONのボディの読み取りのシナリオ
