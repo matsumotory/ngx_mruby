@@ -599,6 +599,7 @@ Phase:
 The filters are used for processing a response. The header filters are for HTTP header, the body filters are for HTTP body.
 
 A filter given in the `http` block, in a `server` block or in a `location` runs in the locations, nested locations and `if` blocks below it that give no filter of the same kind of their own (since 3.0.0; up to 2.x, it ran only at the level of its directive, see [the release notes of 3.0.0](../releases/v3.0.0.md#output-filters-given-at-http-or-server-level-or-in-a-location-run-in-the-locations-below-them-835)).
+
 A level that gives a filter of one kind runs its own filter of that kind instead of the one above it, and still runs the filter of the other kind from above.
 For example, every location of this server runs the header filter, and `/api` also runs its own body filter:
 
