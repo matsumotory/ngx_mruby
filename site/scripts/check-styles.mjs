@@ -702,6 +702,15 @@ async function main() {
                   await held;
                   await route.continue();
                 });
+                const searchControls = await tab.evaluate(() => {
+                  const input = document.querySelector('dialog[open] input');
+                  const cancel = document.querySelector('dialog[open] button[data-close-modal]');
+                  if (!input || !cancel || !cancel.getBoundingClientRect().width) return null;
+                  return { inputRight: input.getBoundingClientRect().right, cancelLeft: cancel.getBoundingClientRect().left };
+                });
+                if (searchControls && searchControls.inputRight + 8 > searchControls.cancelLeft) {
+                  failures.push(`${tag} search open: input and cancel button need an 8 px gap`);
+                }
                 await tab.locator('dialog[open] input').fill('filter');
                 const states = [];
                 const placeholders = tab.locator('#site__search .pagefind-ui__loading');
