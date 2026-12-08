@@ -1,6 +1,6 @@
 # ドキュメント
 
-nginx内のRubyでリクエストの処理を組み立てます。ここは<strong>v3の開発ブランチ<code>next</code></strong>の文書です。実装済みの挙動と今後の計画を区別しています。リリース済みの2.7系は[安定版のドキュメント](https://ngx.mruby.org/v2/ja/)を参照してください。
+nginx内のRubyでリクエストの処理を組み立てます。ここは<strong>v3の開発ブランチ<code>next</code></strong>の文書です。実装済みの挙動と今後の計画を区別しています。リリース済みのv2系は[安定版のドキュメント](https://ngx.mruby.org/v2/ja/)を参照してください。
 
 ## 動く例を<wbr>試す
 
@@ -42,7 +42,7 @@ nginx内のRubyでリクエストの処理を組み立てます。ここは<stro
 ## 運用と<wbr>アップグレード
 
 - [リリースノート](../releases/README.md)：挙動の変更。
-- [2.xからの移行](migration/README.md)：v3へ移る際に必要な変更。
+- [v2系からの移行](migration/README.md)：v3へ移る際に必要な変更。
 - [信頼境界](../security/trust-boundary.md)：モジュールと各スクリプトが検証する範囲。
 - [セキュリティポリシー](../../SECURITY.md)：サポート対象と非公開での脆弱性報告。
 

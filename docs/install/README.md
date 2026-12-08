@@ -1,22 +1,22 @@
-# Installing ngx_mruby 3.x development
+# Installing ngx_mruby v3 development
 
 This guide builds a standalone nginx with ngx_mruby, then serves an inline
 Ruby handler and a cached script on loopback without root privileges.
 It uses the `next` development branch with nginx 1.31.10. This is not a
-stable release. For a released 2.x build, use the
+stable release. For a released v2 build, use the
 [maintenance installation guide](https://ngx.mruby.org/v2/guides/install/).
 Record the source revision and build configuration before comparing results.
 To try the development source in Docker first, see
 [the start example](../../examples/start/README.md).
 Read the [release notes](../releases/README.md) before upgrading an existing installation.
-To run a 3.x release on the official nginx image without building it, see
+To run a v3 release on the official nginx image without building it, see
 [Installing the image](#installing-the-image).
 
 ## Installing the image
 
-The 3.x releases after `v3.0.0-alpha.5` publish images on GitHub Container
-Registry, `ghcr.io/matsumotory/ngx_mruby`. 2.x has no image: build it from
-source with the [2.x guide](https://ngx.mruby.org/v2/guides/install/).
+The v3 releases after `v3.0.0-alpha.5` publish images on GitHub Container
+Registry, `ghcr.io/matsumotory/ngx_mruby`. v2 has no image: build it from
+source with the [v2 guide](https://ngx.mruby.org/v2/guides/install/).
 
 Each image is an official nginx image with two dynamic modules in
 `/usr/lib/nginx/modules/`: `ndk_http_module.so`, the Nginx Development Kit,
@@ -35,7 +35,7 @@ built, on the Debian and the Alpine image of nginx, for `linux/amd64` and
 | `mainline-alpine`, `alpine` | the newest release on `nginx:mainline-alpine` |
 | `stable-alpine` | the newest release on `nginx:stable-alpine` |
 
-The six tags from `mainline` to `stable-alpine` start with 3.0.0, and
+The six tags from `mainline` to `stable-alpine` start with v3.0.0, and
 pre-releases have only the tags with a version. A tag can be pushed again
 for the same release and nginx version with a newer build of the base
 image, as the tags of the official image are. To keep one image, pull it by
@@ -115,11 +115,11 @@ with and without `--with-stream`, completed with nginx 1.28.3 and 1.26.3,
 which CI does not test, and stopped with nginx 1.24.0 while it compiled
 `src/http/ngx_http_mruby_server.c`, with `'ngx_http_listen_opt_t' has no
 member named 'type'`: the code uses the nginx API of 1.25.5 and later. To
-build with nginx 1.28 or 1.26, use 2.x, whose CI builds and tests them,
+build with nginx 1.28 or 1.26, use v2, whose CI builds and tests them,
 and its
 [maintenance installation guide](https://ngx.mruby.org/v2/guides/install/).
-With nginx 1.24, such as the package of Ubuntu 24.04, 2.x builds only
-without the stream module: on 2026-11-11, `build.sh` of 2.x (`master` at
+With nginx 1.24, such as the package of Ubuntu 24.04, v2 builds only
+without the stream module: on 2026-11-11, `build.sh` of v2 (`master` at
 `10c4cd927`) with nginx 1.24.0 stopped with the default options
 (`--with-stream`) while it compiled `src/stream/ngx_stream_mruby_core.c`,
 with `unknown type name 'ngx_stream_listen_opt_t'`, and completed without
@@ -154,7 +154,7 @@ fetch and does not promise byte-for-byte reproducibility.
 
 ### Building from the source tarball
 
-The 3.x releases after `v3.0.0-alpha.5` also carry a source tarball,
+The v3 releases after `v3.0.0-alpha.5` also carry a source tarball,
 `ngx_mruby-<version>.tar.gz`, among the assets of the GitHub release. It
 holds the tree of the release with the third-party mrbgems at the commits
 of `build_config.rb.lock` and the hiredis that mruby-redis builds, so the
@@ -195,7 +195,7 @@ The default build already includes mruby-io. File, socket, sleep and Redis
 operations in a handler can block its worker; inclusion does not make them
 nginx event-driven operations. See the [API reference](../class_and_method/README.md).
 
-ngx_mruby 3.0.0 has no auto-ssl mrbgem; see
+ngx_mruby v3.0.0 has no auto-ssl mrbgem; see
 [The auto-ssl mrbgem and the classes that came with it](#the-auto-ssl-mrbgem-and-the-classes-that-came-with-it).
 
 ### Core gems
@@ -210,7 +210,7 @@ selected, with these differences:
   `#p` come from mruby-io.
 - mruby-env, mruby-process and mruby-signal, new in mruby 4.1, are in.
   `ENV` and `Process` come from them instead of iij/mruby-env and
-  iij/mruby-process of 2.x, and scripts get `Signal` (`Signal.list` and
+  iij/mruby-process of v2, and scripts get `Signal` (`Signal.list` and
   `Signal.signame`), which mruby-process depends on. iij/mruby-process
   also defined `Kernel#sleep`, `#exit`, `#exit!`, `#fork` and `#system`;
   `sleep` now comes from mruby-sleep and `exit` from mruby-exit, and
@@ -231,7 +231,7 @@ Core gems of mruby 4.1.0 that the list leaves out, although
 |---|---|---|
 | mruby-task | `Task`; redefines `Kernel#sleep`; every process that opens an mrb_state gets a SIGALRM interval timer (`setitimer`); at most 8 mrb_states (`MRB_TASK_MAX_VMS`) | the timer and the `sleep` of nginx workers; ngx_mruby has its own `Nginx::Async` |
 | mruby-encoding | defines `MRB_UTF8_STRING` for the whole build: `String#size`, `#[]`, `#index` and others count characters instead of bytes; adds `String#valid_encoding?`, `#encoding` and `#force_encoding` | request and response data are bytes, and a script that computes a `Content-Length` from `String#size` would get another number; the owner decided on 2026-10-04 to leave it out of the default build and keep it opt-in. Cost of leaving it out: `String#valid_encoding?`, which mruby 3.3 defined in mruby-string-ext, raises `NoMethodError` (since mruby 3.4 only mruby-encoding defines it) |
-| mruby-regexp | defines `Regexp` (new in mruby 4.1) | the default build takes `Regexp` from mattn/mruby-onig-regexp, as 2.x does, and both gems would define it. 3.0 keeps mruby-onig-regexp (`docs/proposals/v3-plan.md`, section 7, item 1) |
+| mruby-regexp | defines `Regexp` (new in mruby 4.1) | the default build takes `Regexp` from mattn/mruby-onig-regexp, as v2 does, and both gems would define it. v3 keeps mruby-onig-regexp (`docs/proposals/v3-plan.md`, section 7, item 1) |
 | mruby-string-bitops | adds bit operations on `String` (new in mruby 4.1) | new API; a decision of its own |
 | mruby-strftime | adds `Time#strftime` | new API; a decision of its own |
 | mruby-benchmark | adds `Benchmark` | new API, a development tool |
@@ -257,9 +257,9 @@ does not run with mruby-encoding or mruby-task.
 
 A script that calls `String#valid_encoding?` needs mruby-encoding (with the
 checks above), or has to drop the call. With the default `build_config.rb`
-of ngx_mruby 2.x, which builds mruby 3.3.0 without `MRB_UTF8_STRING`, the
+of ngx_mruby v2, which builds mruby 3.3.0 without `MRB_UTF8_STRING`, the
 method returned `true` for every string, even `"\xfe"`, so dropping the call
-does not change what such a script accepts. A 2.x build whose
+does not change what such a script accepts. A v2 build whose
 `build_config.rb` defines `MRB_UTF8_STRING` got `false` for a string that is
 not valid UTF-8; to keep that check, build with mruby-encoding, which
 defines both `MRB_UTF8_STRING` and the method.
@@ -484,7 +484,7 @@ configured, and load `ndk_http_module.so` before
 
 #### The auto-ssl mrbgem and the classes that came with it
 
-ngx_mruby 3.0.0 does not have the auto-ssl mrbgem (`mrbgems/auto-ssl`, the
+ngx_mruby v3.0.0 does not have the auto-ssl mrbgem (`mrbgems/auto-ssl`, the
 `Nginx::SSL::ACME` classes), and the mruby build no longer reads
 `NGX_MRUBY_AUTO_SSL` ([The auto-ssl mrbgem and `NGX_MRUBY_AUTO_SSL` are removed](../releases/v3.0.0.md#the-auto-ssl-mrbgem-and-ngx_mruby_auto_ssl-are-removed-640)).
 Its `Nginx::SSL::ACME::Client` speaks ACMEv1 (`new-reg`, `new-authz`,
@@ -493,15 +493,15 @@ for TLS, pyama86/mruby-polarssl, has had no commit since 2017-03-03 and does
 not build with mruby 4: it includes `mruby/ext/io.h`, which mruby 4.0 renamed
 to `mruby/io.h`. To get certificates from an ACME server, use nginx's own
 module [ngx_http_acme_module](https://nginx.org/en/docs/http/ngx_http_acme_module.html) (nginx-acme). A server that needs
-`Nginx::SSL::ACME` keeps a 2.x build; the
-[documentation of 2.x](https://github.com/matsumotory/ngx_mruby/blob/v2.7.2/docs/class_and_method/README.md#auto-ssl-mrbgem) describes the gem.
+`Nginx::SSL::ACME` keeps a v2 build; the
+[documentation of v2](https://github.com/matsumotory/ngx_mruby/blob/v2.7.2/docs/class_and_method/README.md#auto-ssl-mrbgem) describes the gem.
 
-ngx_mruby 2.x also built the gems that auto-ssl depends on:
+ngx_mruby v2 also built the gems that auto-ssl depends on:
 pyama86/mruby-acme-client, pyama86/mruby-polarssl, which is licensed under
 the GPL, matsumotory/mruby-httprequest, matsumotory/mruby-simplehttp,
 mattn/mruby-http, mattn/mruby-base64, takahashim/mruby-forwardable and
 iij/mruby-tempfile. No other gem of the default build needs them, so a
-default build of 3.0.0 does not have what they define either:
+default build of v3.0.0 does not have what they define either:
 
 - the classes and modules `Acme`, `CustomHttpRequest`, `OpenSSL`,
   `PolarSSL`, `HttpRequest`, `SimpleHttp`, `HTTP`, `Base64`, `Forwardable`,
@@ -658,7 +658,7 @@ performance or a production rollout.
 
 ## Playing with an example Docker image
 
-For the images of the 3.x releases, see
+For the images of the v3 releases, see
 [Installing the image](#installing-the-image). The separate
 [docker-ngx_mruby repository](https://github.com/matsumotory/docker-ngx_mruby)
 is a historical example, not the version-pinned installation verified here.

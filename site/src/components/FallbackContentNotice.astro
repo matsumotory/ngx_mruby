@@ -7,7 +7,7 @@
 // not there yet. The notice is Japanese inside the English <main>, so it
 // carries lang="ja" (WCAG 3.1.2). site/scripts/check-japanese.mjs checks
 // which notice each fallback page shows, by its data-notice attribute. The
-// 2.x pages under /v2/ja/ (step 6) say that 2.x is documented in English,
+// v2 pages under /v2/ja/ (step 6) say that v2 is documented in English,
 // except for its release notes, which docs/releases/ of master translates.
 import { BASE, GENERATED_REFERENCE, SITE_VERSION } from '../../scripts/lib/site.mjs';
 
@@ -18,7 +18,7 @@ const generated = GENERATED_REFERENCE.includes(route);
 {
   SITE_VERSION === 2 ? (
     <p class="site-notice" lang="ja" data-notice="v2-english">
-      2.xのドキュメントは、リリースノートを除いて英語で載せています。このページにも日本語訳はありません。
+      v2系のドキュメントは、リリースノートを除いて英語で載せています。このページにも日本語訳はありません。
     </p>
   ) : generated ? (
     <p class="site-notice" lang="ja" data-notice="generated-reference">

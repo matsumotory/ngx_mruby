@@ -2,9 +2,9 @@
 // 3.2 and 4.10), in one place. The header has the five section links of
 // 3.2. The version link of the footer leads to the index of the other
 // version (3.4): from
-// a 3.x page to /v2/, from a 2.x page to /docs/, in the same language. The
-// pages of the 2.x build (step 6) are under /v2/ (BASE); their section
-// links stay in 2.x, except Agent proxy, a page of 3.x only.
+// a v3 page to /v2/, from a v2 page to /docs/, in the same language. The
+// pages of the v2 build (step 6) are under /v2/ (BASE); their section
+// links stay in v2, except Agent proxy, a page of v3 only.
 import { BASE, GITHUB_URL, SITE_VERSION } from '../scripts/lib/site.mjs';
 
 export { GITHUB_URL };
@@ -16,7 +16,7 @@ const T = {
     releases: 'Releases',
     security: 'Security',
     contributing: 'Contributing',
-    version: SITE_VERSION === 2 ? '3.x docs' : '2.x docs',
+    version: SITE_VERSION === 2 ? 'v3 docs' : 'v2 docs',
     language: 'Language',
     sections: 'Sections',
     menu: 'Menu',
@@ -28,7 +28,7 @@ const T = {
     releases: 'リリース',
     security: 'セキュリティ',
     contributing: '開発に参加する',
-    version: SITE_VERSION === 2 ? '3.xのドキュメント' : '2.xのドキュメント',
+    version: SITE_VERSION === 2 ? 'v3系のドキュメント' : 'v2系のドキュメント',
     language: '言語',
     sections: 'セクション',
     menu: 'メニュー',
@@ -57,7 +57,7 @@ export function versionLink(lang) {
 }
 
 // The same page in the other language (4.10): /ja/<path> and /<path>, and
-// /v2/ja/<path> and /v2/<path> in the 2.x build.
+// /v2/ja/<path> and /v2/<path> in the v2 build.
 export function otherLanguage(lang, pathname) {
   const rest = BASE && pathname.startsWith(`${BASE}/`) ? pathname.slice(BASE.length) : pathname;
   if (lang === 'ja') {
@@ -70,7 +70,7 @@ export function otherLanguage(lang, pathname) {
 export function currentSection(lang, pathname) {
   const p = lang === 'ja' ? '/ja' : '';
   if (BASE && pathname.startsWith(`${BASE}/`)) {
-    // The index of the 2.x build, /v2/, is its documentation index.
+    // The index of the v2 build, /v2/, is its documentation index.
     pathname = pathname.slice(BASE.length);
     if (pathname === `${p}/`) return 'docs';
   }

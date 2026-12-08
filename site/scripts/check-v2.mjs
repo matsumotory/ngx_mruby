@@ -5,7 +5,7 @@
 //   HTML file under /v2/ is a page of the 2.x build (its canonical URL is
 //   under https://ngx.mruby.org/v2/);
 // - every 2.x page carries the 2.x banner of 3.4 (data-banner="v2"), in
-//   the language of the page, with its link to the 3.x documentation; no
+//   the language of the page, with its link to the v3 documentation; no
 //   3.x page carries it;
 // - the banner of a release that is not out yet (3.4,
 //   data-banner="unreleased"): a 3.x page of the release notes
@@ -219,7 +219,7 @@ for (const file of files2) {
     const want = ja ? '/ja/docs/' : '/docs/';
     if (!link || attr(link, 'href') !== want) problems.push(`${where}: the 2.x banner has no link to ${want}`);
     const text = textContent(banner);
-    if (!/2\.x/.test(text) || !/3\.x/.test(text)) problems.push(`${where}: the 2.x banner does not name 2.x and 3.x: "${text.trim()}"`);
+    if (!/v2(?![.\d])/.test(text) || !/v3(?![.\d])/.test(text)) problems.push(`${where}: the v2 banner does not name the v2 and v3 lines: "${text.trim()}"`);
     if (ja && !/[ぁ-んァ-ン]/.test(text)) problems.push(`${where}: the 2.x banner of a Japanese page is not in Japanese`);
     if (!ja && /[ぁ-んァ-ン]/.test(text)) problems.push(`${where}: the 2.x banner of an English page is not in English`);
     banners++;

@@ -25,10 +25,10 @@ and the check before the tag below are how the sessions carry that out.
 
 ## Branches and support
 
-`master` holds the 2.x line until v3 is promoted to it at v3.0.0, and
+`master` holds the v2 line until v3 is promoted to it at v3.0.0, and
 `next` the development of v3 with its pre-releases;
 [Branch strategy](../../README.md#branch-strategy) says which branch or tag
-to build from to stay on 2.x. 2.x stays supported for twelve months after
+to build from to stay on v2. v2 stays supported for twelve months after
 v3.0.0, and only its latest release is supported
 ([Supported versions](../../SECURITY.md#supported-versions)).
 
@@ -79,12 +79,12 @@ record it as a behavior change.
 
 "Previous release" means the last release tag `vX.Y.Z`, not the previous
 commit. Pre-release tags (`-alpha.N`, `-beta.N`, `-rc.N`) are not releases in
-this sense: `v3.0.0.md` compares 3.0.0 with the latest 2.x release. A behavior
+this sense: `v3.0.0.md` compares v3.0.0 with the latest v2 release. A behavior
 that was added and then changed again between two releases was never
 released: edit its entry instead of adding a second one.
 
 Supported nginx versions: ngx_mruby supports the nginx mainline and stable
-lines that [README.md](../../README.md) names (for 3.x, 1.30 stable and 1.31
+lines that [README.md](../../README.md) names (for v3, 1.30 stable and 1.31
 mainline, raised every April), built as [`docs/install/`](../install/)
 describes. Moving from a superseded mainline version to a newer one (in CI or
 in `nginx_version`) does not drop a supported version: record it under "Build
@@ -122,7 +122,7 @@ documentation changes and refactoring need no entry at all.
   `vX.Y.Z.md` in this directory, so the suite fails on a pull request that
   creates the file without the value. A pull request that renames the files
   to another version (see "File names") changes the value with them. On
-  `next`, `v3.0.0.md` is the one file of the whole 3.0.0 cycle, its alpha,
+  `next`, `v3.0.0.md` is the one file of the whole v3.0.0 cycle, its alpha,
   beta and rc pre-releases included (see "File names"), so the value there
   is `3.0.0`, and the pull request that merges `master` into `next` keeps
   it at `3.0.0`.
@@ -165,17 +165,17 @@ before the tag is created: otherwise `next` still has the notes under the
 old name, without a tag, and the build of the site right after the release
 stops.
 
-- `master`, before v3 is promoted: the next 2.x patch release. After the tag
+- `master`, before v3 is promoted: the next v2 patch release. After the tag
   `v2.<minor>.<patch>`, the file is `v2.<minor>.<patch+1>.md`.
-- `next`: one file, `v3.0.0.md`, for the whole 3.0.0 cycle, including its
-  alpha, beta and rc pre-releases. It compares 3.0.0 with the latest 2.x
+- `next`: one file, `v3.0.0.md`, for the whole v3.0.0 cycle, including its
+  alpha, beta and rc pre-releases. It compares v3.0.0 with the latest v2
   release. Changes that reach `next` by merging `master` are recorded in the
-  2.x file of the release that ships them, not again in `v3.0.0.md` (if 3.0.0
-  is tagged before that 2.x release, copy the entry into `v3.0.0.md`).
-- After v3 is promoted, `master` names its file after the next 3.x release,
-  and `v2.x` after the next 2.x release.
+  v2 file of the release that ships them, not again in `v3.0.0.md` (if v3.0.0
+  is tagged before that v2 release, copy the entry into `v3.0.0.md`).
+- After v3 is promoted, `master` names its file after the next v3 release,
+  and `v2.x` after the next v2 release.
 
-Users who upgrade from 2.x to 3.0.0 read the 2.x files newer than their
+Users who upgrade from v2 to v3.0.0 read the v2 files newer than their
 version, then `v3.0.0.md`.
 
 The Japanese version of `vX.Y.Z.md` is `vX.Y.Z.ja.md` in the same directory,
@@ -189,7 +189,7 @@ entries applies to the Japanese file as well, in the same pull request.
 The v3 migration guide (planned in `docs/proposals/v3-plan.md` on `next`) is
 built on the "Behavior changes" section of `v3.0.0.md`: it covers every entry
 of that section, links to it, and adds the steps and examples. It does not
-keep a second list, so each behavior change of 3.0.0 is recorded once, in
+keep a second list, so each behavior change of v3.0.0 is recorded once, in
 `v3.0.0.md`.
 
 ## Template
@@ -377,21 +377,21 @@ the tip before the fix is merged, and "Security fixes" below says what
 runs locally on the tree with the fix.
 
 On `next`, the range starts at the previous pre-release tag, and for the first
-pre-release at the latest 2.x release tag. A merge of `master` into `next`
+pre-release at the latest v2 release tag. A merge of `master` into `next`
 brings the pull requests merged into `master` with it
 (`git log --first-parent --merges <merge>^1..<merge>^2` lists them). For such a
 merge, the check confirms that each of those pull requests has its entries in
-the 2.x file (see "File names"), and before the 3.0.0 tag it copies into
-`v3.0.0.md` the entries whose 2.x release is not tagged yet.
+the v2 file (see "File names"), and before the v3.0.0 tag it copies into
+`v3.0.0.md` the entries whose v2 release is not tagged yet.
 
 The session publishes the release at the commit where the check ends,
 the merge commit of the check pull request or, without one, the tip of the
 base that the run of every cell built, after the owner has given the go-ahead for that release (the
 session asks for it with the release notes ready;
 `gh release create <tag> --target <commit> --title <title> --notes-file <body>`
-creates the release and its tag; a 3.x release is created as a draft first
+creates the release and its tag; a v3 release is created as a draft first
 and gets its source tarball before it is published, as [The tarball and the
-images of a 3.x release](#the-tarball-and-the-images-of-a-3x-release) says).
+images of a v3 release](#the-tarball-and-the-images-of-a-3x-release) says).
 Pull requests
 merged after it ship in the following release, and the check for that release
 moves their entries to that release's file. If the release is published at a
@@ -404,15 +404,15 @@ after that commit. A release that ships a security fix follows the order in
 When the session publishes a release, its body carries both texts, English
 first: the "Behavior changes: read before upgrading" section copied from the
 English file ("None." when there are none), then the same section copied from
-the Japanese file, then links to the two files. For a pre-release of 3.0.0 and
-for 3.0.0, each text of the body starts with two sections before the behavior
+the Japanese file, then links to the two files. For a pre-release of v3.0.0 and
+for v3.0.0, each text of the body starts with two sections before the behavior
 changes, as "Presenting v3" in AGENTS.md describes: "What <version> brings"
 ("<version>で得られるもの" in the Japanese text) and "What comes next" ("これから入るもの").
 The first gives the changes of the instructions per request that the check
 before the tag measured, with a link to its pull request, the capabilities and
 fixes that a configuration or script can use, and how to try them. Each new
-capability gets a paragraph of its own there: what goes wrong on 2.x without
-it and what it does on 3.0, followed by a link to its example or explanation
+capability gets a paragraph of its own there: what goes wrong on v2 without
+it and what it does on v3, followed by a link to its example or explanation
 (the guide or section of a guide that "Presenting v3" in AGENTS.md asks for).
 The capabilities are not listed in one sentence. The second
 lists the planned capabilities that the release does not have, each written as
@@ -435,9 +435,9 @@ the advisory.
 
 Right after it publishes the release, the same session builds the site
 again, by starting `site.yml` on `next`, and waits for that run to pass.
-For a 3.x release that changes what the home page presents, the merge of
+For a v3 release that changes what the home page presents, the merge of
 the pull request that updates the home page builds the site instead (step
-8 of [The tarball and the images of a 3.x
+8 of [The tarball and the images of a v3
 release](#the-tarball-and-the-images-of-a-3x-release)).
 The home page of ngx.mruby.org names the newest stable release, which the
 build reads from the git tags, and no push starts a build when the release
@@ -476,12 +476,14 @@ builds the page of the release's notes without the banner that the version
 is not released yet, and after a pre-release it makes the banner of its
 version name the new pre-release.
 
-## The tarball and the images of a 3.x release
+<a id="the-tarball-and-the-images-of-a-3x-release"></a>
 
-From the first 3.x pre-release after `v3.0.0-alpha.5`, each 3.x release
+## The tarball and the images of a v3 release
+
+From the first v3 pre-release after `v3.0.0-alpha.5`, each v3 release
 carries the source tarball `ngx_mruby-<version>.tar.gz` and publishes
 images on GHCR ([Images and the source tarball](../test/README.md#images-and-the-source-tarball)
-in the testing guide). 2.x releases have neither. The owner's go-ahead for
+in the testing guide). v2 releases have neither. The owner's go-ahead for
 a release covers its tarball and its first images, since publishing the
 release pushes the tag that starts `images.yml`. After the go-ahead, the
 session:
@@ -561,7 +563,7 @@ merged the fix from the private fork ("Security fixes" below), so the time
 between the public fix and the release grows by the run of `tarball.yml`.
 
 Later, when nginx publishes a new patch or the official image is rebuilt,
-the daily run of `image-rebuilds.yml` builds the images of the newest 3.x
+the daily run of `image-rebuilds.yml` builds the images of the newest v3
 releases again on the new base image and pushes the same tags with new
 digests. These rebuilds publish no new module, so they need no go-ahead,
 and a release asks nothing more of the session for them: [Image
@@ -691,12 +693,12 @@ go through (the sessions' procedure, not a decision of the owner):
   (["Performance comparison with callgrind"](../test/README.md#performance-comparison-with-callgrind)),
   and the checks of the release notes that the pull request changes. The
   last are the checks of
-  ["The 2.x pages of the site"](../test/README.md#the-2x-pages-of-the-site),
+  ["The v2 pages of the site"](../test/README.md#the-2x-pages-of-the-site),
   run with the pull request's `vX.Y.Z.md` and `vX.Y.Z.ja.md` copied into
   `docs/releases/` of a local checkout of `next` and committed there in a
   local commit that is never pushed, as the last paragraph of that list
   says; the copies stay local.
-  The files become 3.x pages of the site when `master` is merged into
+  The files become v3 pages of the site when `master` is merged into
   `next`, and the site's checks of the Japanese pages would otherwise
   first fail on them after they are public, in that merge or in the
   deploy of the site. On the tree that the release will be published from
@@ -738,21 +740,21 @@ the vulnerability (see [AGENTS.md "Security"](../../AGENTS.md#security)).
 
 ## Image rebuilds
 
-The images of a 3.x release (`ghcr.io/matsumotory/ngx_mruby`) are first
+The images of a v3 release (`ghcr.io/matsumotory/ngx_mruby`) are first
 built on the official nginx images by `images.yml`, which the tag of the
-release starts ([The tarball and the images of a 3.x
+release starts ([The tarball and the images of a v3
 release](#the-tarball-and-the-images-of-a-3x-release) above has the steps).
-2.x releases have no images, and nothing below runs for them.
+v2 releases have no images, and nothing below runs for them.
 
-`.github/workflows/image-rebuilds.yml` keeps the images of the 3.x
+`.github/workflows/image-rebuilds.yml` keeps the images of the v3
 releases on the current official images. It is on `master` because GitHub
 runs a schedule only from the default branch, and runs every day at 03:47
-UTC (12:47 JST). Among the 3.x tags that have `images.yml`, it takes two:
+UTC (12:47 JST). Among the v3 tags that have `images.yml`, it takes two:
 the newest, and the newest without a pre-release part, whose images also
 carry the tags that move (`mainline`, `latest`, `stable` and their
-`-alpine` forms). Before 3.0.0 both are the newest pre-release. Decision 3
+`-alpine` forms). Before v3.0.0 both are the newest pre-release. Decision 3
 of `docs/proposals/archive/distribution.md` on `next` (2026-12-03) names
-only the newest 3.x tag; the second tag is added so that a pre-release
+only the newest v3 tag; the second tag is added so that a pre-release
 after a release does not leave the images behind `latest` and `stable` on
 an old base, which is what the decision is for. It reads the nginx
 versions of `nginx:mainline` and `nginx:stable` and the digests of
@@ -764,7 +766,7 @@ rebuilt) or whose image does not exist yet (a new nginx patch), it starts
 cells, waits for the run and fails when the run fails. The run pushes the
 same tags with new digests and their own attestations. It needs no
 go-ahead: the module in the images is the one of the release that was
-already published (decision 3). It starts nothing when no 3.x tag has
+already published (decision 3). It starts nothing when no v3 tag has
 `images.yml`, for a tag while a run of `images.yml` on it has not finished
 (the run of the tag's push among them), and when every image is built on
 the current base. It fails and starts nothing when the newest run of
@@ -794,7 +796,7 @@ after it:
   `dispatch` on it starts the rebuilds at once.
 - The job reads the package with its `GITHUB_TOKEN` (`packages: read`);
   the run on a machine reads GHCR without a token, which works since the
-  package is public (step 6 of [The tarball and the images of a 3.x
+  package is public (step 6 of [The tarball and the images of a v3
   release](#the-tarball-and-the-images-of-a-3x-release)).
 - To stop the rebuilds, disable the workflow (`gh workflow disable
   image-rebuilds.yml`); the images already pushed stay.

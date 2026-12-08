@@ -1,8 +1,8 @@
 # Read one value of a JSON request body
 
-New in 3.0.0; you can try it in the pre-releases since 3.0.0-beta.1. A
+New in v3.0.0; you can try it in the pre-releases since v3.0.0-beta.1. A
 gateway in front of a model API often decides by one value
-of the JSON request body, such as the model. On 2.x, a handler reads the
+of the JSON request body, such as the model. On v2, a handler reads the
 whole body with `Nginx::Request#get_body` and parses it with `JSON.parse`,
 which turns every member, the long `messages` array included, into Ruby
 values that the handler does not use. A body larger than the longest Ruby

@@ -109,7 +109,7 @@ $ docker compose logs --no-log-prefix nginx | grep req-2
 {"id":"req-2","model":"none","upstream":"none","status":403}
 ```
 
-2.xでは、logハンドラが動く前に`access_log`が行を書くため、同じ設定でもID、モデル、転送先は空になります。[3.0で順序がどう変わったか](../../releases/v3.0.0.ja.md#access_logがmrubyのlogハンドラが設定した変数と送ったステータスを書く770)は、リリースノートにあります。
+v2系では、logハンドラが動く前に`access_log`が行を書くため、同じ設定でもID、モデル、転送先は空になります。[v3系で順序がどう変わったか](../../releases/v3.0.0.ja.md#access_logがmrubyのlogハンドラが設定した変数と送ったステータスを書く770)は、リリースノートにあります。
 
 ## 実行する<wbr>ファイル
 

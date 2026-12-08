@@ -8,7 +8,7 @@ that the limit applies to a value that Ruby derives from the request, such
 as an API key, while nginx keeps the counters.
 
 A limit that Ruby reads and decides on, such as a number of requests a day
-or a budget, needs a counter that a script can read. Since 3.0.0 a shared
+or a budget, needs a counter that a script can read. Since v3.0.0 a shared
 dictionary holds it ([below](#count-a-daily-limit-across-workers)).
 
 ## Which one to use
@@ -16,7 +16,7 @@ dictionary holds it ([below](#count-a-daily-limit-across-workers)).
 - `limit_req` limits the rate: requests per second or per minute, with a
   burst that it delays or rejects. nginx counts and rejects, and no Ruby
   runs for the count.
-- A shared dictionary (`mruby_shared_dict`, since 3.0.0) holds numbers that
+- A shared dictionary (`mruby_shared_dict`, since v3.0.0) holds numbers that
   Ruby reads and compares: a limit a day, a budget of tokens or money, a
   different limit for each plan. The script decides what to do when the
   number is over the limit.
@@ -55,11 +55,11 @@ The case sends the request twice. The first answers 200 with the body
 
 ## Count a daily limit across workers
 
-New in 3.0.0; you can try it in the pre-releases since 3.0.0-alpha.4.
+New in v3.0.0; you can try it in the pre-releases since v3.0.0-alpha.4.
 Each worker of nginx has its own mruby state, so a counter in a Ruby global
 variable counts the requests of one worker only, and a limit
 written with it lets through as many requests as there are workers times the
-limit. On 2.x a script has no counter that all workers share. A shared
+limit. On v2 a script has no counter that all workers share. A shared
 dictionary, declared with
 [`mruby_shared_dict`](../directives/README.md#mruby_shared_dict) in the
 `http` block and read with

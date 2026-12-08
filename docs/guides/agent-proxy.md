@@ -1,8 +1,8 @@
 # Relaying model API requests
 
-**Development version.** This page describes ngx_mruby 3.x on the branch
-`next`, published as pre-releases of 3.0.0: the current stable release is
-2.7. The recipes below and the reference proxy run on 3.0.0-beta.1 and on
+**Development version.** This page describes ngx_mruby v3 on the branch
+`next`, published as pre-releases of v3.0.0: the current stable line is
+v2. The recipes below and the reference proxy run on v3.0.0-beta.1 and on
 `next`, and CI checks them. The diagrams show the steps of the model API
 relay that [the v3 plan](../proposals/v3-plan.md#agent-proxy-the-v30-use-case)
 builds for v3.0.0, as they run on `next`.
@@ -136,7 +136,7 @@ The diagrams of the completed v3 design are further down this page, in the secti
 [The streamed response in v3.0](#the-streamed-response-in-v30) and
 [The endpoints in v3.0](#the-endpoints-in-v30).
 Use this status vocabulary when implementing from this page. `implemented`
-means present on `next`, not released in 2.7. `planned` means the agreed plan
+means present on `next`, not released in v2. `planned` means the agreed plan
 names the work, not that an API or executable example is available.
 `under-design` is reserved for unresolved details; no proposal becomes an
 implemented contract merely because it appears in documentation.
@@ -222,8 +222,8 @@ charged as Codex's record shows them; the run saw no cache read of the
 Responses API from a real client, and the tests check that path with the
 mock.
 
-The stable 2.7 documentation describes current behavior. Planned v3 APIs
-must not be copied into a 2.7 configuration. A future API example is not
+The stable v2 documentation describes current behavior. Planned v3 APIs
+must not be copied into a v2 configuration. A future API example is not
 runnable evidence until its implementation and corresponding tests land.
 
 ## The providers' terms for a proxy like this one

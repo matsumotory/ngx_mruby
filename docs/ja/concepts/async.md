@@ -23,10 +23,10 @@ resume: nginxが<wbr>ハンドラを<wbr>もう一度<wbr>呼び、<wbr>ハン�
 - `mruby_set`のハンドラはrewriteモジュールのスクリプトの中で動くので、nginxはこのハンドラをもう一度呼びません。ngx_mrubyがファイバーを再開し、コードが終わると変数に値を入れ、次のハンドラからフェーズを進めます。
 - `Nginx::Async::HTTP.sub_request`は、nginxのサブリクエストを始めてファイバーを中断します。サブリクエストが終わると、nginxがリクエストを起こしてハンドラをもう一度呼び、ハンドラがファイバーを再開します。`sub_request`は、そのファイバーにレスポンスを返します。
 - `mruby_set`とpost-read、server rewrite、rewrite、access、contentのハンドラは待機して再開できます。中断したハンドラは`NGX_DONE`を返します。
-- 2.7.3の修正以降、nginxは`Nginx::Async.sleep`で待つcontentハンドラのリクエストを保持します。3.xもこの修正を含みます。コードの応答や戻り値のステータスでリクエストが完了します。2.7.2までは、sleepの時点で応答せずにリクエストが終わりました。
-- 3.0.0から、`Nginx.redirect`は呼び出したハンドラが終わったときに効くので、リダイレクト先のハンドラも待てます。
-- 3.0.0から、contentハンドラは`Nginx::Async.sleep`の後でも`Nginx::Async::HTTP.sub_request`を待てます。2.7.3は、ここで`RuntimeError`を出します。
-- 3.0.0から、`mruby_set`では`Nginx::Async::HTTP.sub_request`が`RuntimeError`を出します。nginxは、rewriteモジュールのスクリプトのサブリクエストを待たないためです。2.xでは、nginxは変数を待たずにcontentフェーズへ進みました。
+- v2.7.3の修正以降、nginxは`Nginx::Async.sleep`で待つcontentハンドラのリクエストを保持します。v3系もこの修正を含みます。コードの応答や戻り値のステータスでリクエストが完了します。v2.7.2までは、sleepの時点で応答せずにリクエストが終わりました。
+- v3.0.0から、`Nginx.redirect`は呼び出したハンドラが終わったときに効くので、リダイレクト先のハンドラも待てます。
+- v3.0.0から、contentハンドラは`Nginx::Async.sleep`の後でも`Nginx::Async::HTTP.sub_request`を待てます。v2.7.3は、ここで`RuntimeError`を出します。
+- v3.0.0から、`mruby_set`では`Nginx::Async::HTTP.sub_request`が`RuntimeError`を出します。nginxは、rewriteモジュールのスクリプトのサブリクエストを待たないためです。v2系では、nginxは変数を待たずにcontentフェーズへ進みました。
 - ヘッダフィルタ、ボディフィルタ、logハンドラでは、両メソッドが`RuntimeError`を起こします。
 - `Nginx::Stream::Async.sleep`も、streamのセッションのコード（`mruby_stream`、`mruby_stream_code`）で同じように待ちます。タイマーが切れると、nginxがaccessフェーズのハンドラをもう一度呼び、ハンドラがファイバーを再開します。セッションは、コードの結果に従って先へ進みます。セッションはコードを1回だけ実行します。待つ間に届いたUDPのセッションのデータグラムや、TCPのセッションのクライアントからのバイトで、コードがもう一度始まることはありません。
 - コードが待つ間にクライアントが接続を閉じても、コードは先へ進みます。nginxは、ハンドラが動く間はHTTP/1.xのリクエストのクライアントから読まず、コードが待つ間はstreamのセッションのクライアントからも読みません。閉じたことは、レスポンスを書くときか、コードの再開の後に分かります。待つ間にnginxがリクエストかセッションを終えると、ファイバーは再開しません。シャットダウン中のワーカーで`worker_shutdown_timeout`が切れたときがその例で、待ちの後のコードは`ensure`節も含めて動きません。リロードでは、古いワーカーが処理中の待ちを最後まで進めてから終わります。
@@ -36,5 +36,5 @@ resume: nginxが<wbr>ハンドラを<wbr>もう一度<wbr>呼び、<wbr>ハン�
 
 関連する制約の資料：
 
-- [2.7.3の挙動変更](../../releases/v2.7.3.ja.md)
+- [v2.7.3の挙動変更](../../releases/v2.7.3.ja.md)
 - [Nginx::Async#sleep](../../class_and_method/README.md#nginxasyncsleepmsec)

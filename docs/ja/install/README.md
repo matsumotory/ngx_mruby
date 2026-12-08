@@ -2,11 +2,11 @@
 
 ngx_mrubyを組み込んだnginxで、インラインとファイルのRubyを実行します。root権限を使わず、ループバックだけで試します。
 
-対象は`next`開発ブランチとnginx 1.31.10です。安定リリースではありません。リリース済みの2.xには、[安定版の導入手順](https://ngx.mruby.org/v2/guides/install/)を使ってください。結果を比較する前に、ソースのコミットとビルド設定を記録します。Dockerで先に試すには、[はじめにの例](../start/README.md)を使えます。既存環境の更新前には[リリースノート](../../releases/README.md)を確認してください。3.xのリリースをビルドせずに公式のnginxイメージで動かすときは、[イメージで導入する](#イメージで導入する)を使えます。
+対象は`next`開発ブランチとnginx 1.31.10です。安定リリースではありません。リリース済みのv2系には、[安定版の導入手順](https://ngx.mruby.org/v2/guides/install/)を使ってください。結果を比較する前に、ソースのコミットとビルド設定を記録します。Dockerで先に試すには、[はじめにの例](../start/README.md)を使えます。既存環境の更新前には[リリースノート](../../releases/README.md)を確認してください。v3系のリリースをビルドせずに公式のnginxイメージで動かすときは、[イメージで導入する](#イメージで導入する)を使えます。
 
 ## イメージで<wbr>導入する
 
-`v3.0.0-alpha.5`より後の3.xのリリースは、GitHub Container Registryにイメージを公開します。イメージの名前は`ghcr.io/matsumotory/ngx_mruby`です。2.xのイメージはありません。2.xは[2.x向けの導入手順](https://ngx.mruby.org/v2/guides/install/)でソースからビルドしてください。
+`v3.0.0-alpha.5`より後のv3系のリリースは、GitHub Container Registryにイメージを公開します。イメージの名前は`ghcr.io/matsumotory/ngx_mruby`です。v2系のイメージはありません。v2系は[v2系向けの導入手順](https://ngx.mruby.org/v2/guides/install/)でソースからビルドしてください。
 
 各イメージは、公式のnginxイメージの`/usr/lib/nginx/modules/`に、2つの動的モジュールを加えたものです。1つはNginx Development Kitの`ndk_http_module.so`で、もう1つは`ngx_http_mruby_module.so`です。`/etc/nginx/nginx.conf`の先頭の2行が、NDK、ngx_mrubyの順に読み込みます。
 
@@ -21,7 +21,7 @@ ngx_mrubyを組み込んだnginxで、インラインとファイルのRubyを�
 | `mainline-alpine`、`alpine` | 最新のリリースを`nginx:mainline-alpine`でビルドしたイメージ |
 | `stable-alpine` | 最新のリリースを`nginx:stable-alpine`でビルドしたイメージ |
 
-`mainline`から`stable-alpine`までの6つのタグは、3.0.0から付けます。pre-releaseには、バージョンを含むタグだけを付けます。同じリリースとnginxのバージョンのタグを、ベースのイメージの新しいビルドで作り直すことがあります。公式のnginxイメージのタグと同じ扱いです。1つのイメージを使い続けるときは、digestを指定してpullしてください(`ghcr.io/matsumotory/ngx_mruby@sha256:...`)。
+`mainline`から`stable-alpine`までの6つのタグは、v3.0.0から付けます。pre-releaseには、バージョンを含むタグだけを付けます。同じリリースとnginxのバージョンのタグを、ベースのイメージの新しいビルドで作り直すことがあります。公式のnginxイメージのタグと同じ扱いです。1つのイメージを使い続けるときは、digestを指定してpullしてください(`ghcr.io/matsumotory/ngx_mruby@sha256:...`)。
 
 自分の`server`を`conf.d/`に置いて動かします。
 
@@ -70,7 +70,7 @@ gh attestation verify oci://ghcr.io/matsumotory/ngx_mruby:3.0.0-nginx1.31.10 \
 
 C/C++コンパイラ、GNU make、Ruby 3.0以降とrake、bison、git、wget、curlが必要です。同梱のmrubyのビルドは、Ruby 2.xでは`mrbc`をリンクするところで止まります。OpenSSL・PCRE・zlibは開発用ヘッダとライブラリも用意します。OpenSSLは3.0以降が要ります。デフォルトのビルドの`Digest`と`SecureRandom`がOpenSSLの`EVP_MAC`と`RAND_bytes`のAPIを使うので、3.0より古いOpenSSLでは同梱のmrubyのビルドが止まります。ビルドはGitHubからサードパーティのmrbgemsを取得します。Docker Hubのアカウントは不要です。
 
-v3がサポートするnginxは、CIがビルドしてテストする1.30のstableと1.31のmainlineです。サポートする最も古いバージョンは、nginxが新しいstableの系列を出す毎年4月に上がります。ngx_mrubyの`./configure`も`build.sh`も、nginxのバージョンを確かめません。2026年11月11日に、この開発版の`build.sh`を`--with-stream`の有無の両方で実行したところ、CIがテストしないnginx 1.28.3と1.26.3ではビルドが最後まで進みました。nginx 1.24.0では、`src/http/ngx_http_mruby_server.c`のコンパイルが`'ngx_http_listen_opt_t' has no member named 'type'`で止まりました。コードが、nginx 1.25.5以降のAPIを使うためです。nginx 1.28か1.26でビルドするときは、CIがこの2つでビルドしてテストする2.xと、[2.x向けの導入手順](https://ngx.mruby.org/v2/guides/install/)を使ってください。Ubuntu 24.04のパッケージのようなnginx 1.24では、2.xは、streamモジュールを入れないときだけビルドできます。2026年11月11日に、2.x(`master`の`10c4cd927`)の`build.sh`をnginx 1.24.0で実行したところ、既定のオプション(`--with-stream`)では`src/stream/ngx_stream_mruby_core.c`のコンパイルが`unknown type name 'ngx_stream_listen_opt_t'`で止まりました。`--with-stream`を付けないときは、ビルドが最後まで進みました。
+v3がサポートするnginxは、CIがビルドしてテストする1.30のstableと1.31のmainlineです。サポートする最も古いバージョンは、nginxが新しいstableの系列を出す毎年4月に上がります。ngx_mrubyの`./configure`も`build.sh`も、nginxのバージョンを確かめません。2026年11月11日に、この開発版の`build.sh`を`--with-stream`の有無の両方で実行したところ、CIがテストしないnginx 1.28.3と1.26.3ではビルドが最後まで進みました。nginx 1.24.0では、`src/http/ngx_http_mruby_server.c`のコンパイルが`'ngx_http_listen_opt_t' has no member named 'type'`で止まりました。コードが、nginx 1.25.5以降のAPIを使うためです。nginx 1.28か1.26でビルドするときは、CIがこの2つでビルドしてテストするv2系と、[v2系向けの導入手順](https://ngx.mruby.org/v2/guides/install/)を使ってください。Ubuntu 24.04のパッケージのようなnginx 1.24では、v2系は、streamモジュールを入れないときだけビルドできます。2026年11月11日に、v2系(`master`の`10c4cd927`)の`build.sh`をnginx 1.24.0で実行したところ、既定のオプション(`--with-stream`)では`src/stream/ngx_stream_mruby_core.c`のコンパイルが`unknown type name 'ngx_stream_listen_opt_t'`で止まりました。`--with-stream`を付けないときは、ビルドが最後まで進みました。
 
 Ubuntu 22.04では、まず管理者権限でパッケージを入れます。以降のビルドは一般ユーザーで行ってください。
 
@@ -97,7 +97,7 @@ mrubyのソースと、後述するサードパーティgemのロックはリポ
 
 ### ソースのtarballからビルドする
 
-`v3.0.0-alpha.5`より後の3.xのリリースは、GitHubのリリースのassetに、ソースのtarballの`ngx_mruby-<version>.tar.gz`も付けます。tarballには、リリースのツリーに加えて、`build_config.rb.lock`のコミットのサードパーティのmrbgemsと、mruby-redisがビルドするhiredisが入っています。そのため、tarballのビルドはGitHubから何も取得しません。最上位の`bundled_sources.json`が、それらをリポジトリ、コミット、ライセンスとともに挙げます。ビルドする前に、tarballを確かめてください。
+`v3.0.0-alpha.5`より後のv3系のリリースは、GitHubのリリースのassetに、ソースのtarballの`ngx_mruby-<version>.tar.gz`も付けます。tarballには、リリースのツリーに加えて、`build_config.rb.lock`のコミットのサードパーティのmrbgemsと、mruby-redisがビルドするhiredisが入っています。そのため、tarballのビルドはGitHubから何も取得しません。最上位の`bundled_sources.json`が、それらをリポジトリ、コミット、ライセンスとともに挙げます。ビルドする前に、tarballを確かめてください。
 
 ```sh
 gh release download v3.0.0 -R matsumotory/ngx_mruby -p 'ngx_mruby-*.tar.gz'
@@ -118,14 +118,14 @@ mruby-ioはデフォルトに含まれます。ファイル・ソケット・sle
 
 同梱gemでも、nginxのイベント処理に対応するとは限りません。各APIの制約は[リファレンス](../../class_and_method/README.md)にあります。
 
-3.0.0ではauto-sslを除外しました。[auto-sslのmrbgemと、それと一緒に入っていたクラス](#auto-sslのmrbgemとそれと一緒に入っていたクラス)で移行手順を説明します。
+v3.0.0ではauto-sslを除外しました。[auto-sslのmrbgemと、それと一緒に入っていたクラス](#auto-sslのmrbgemとそれと一緒に入っていたクラス)で移行手順を説明します。
 
 ### コアのgem
 
 同梱のmrubyは4.1.0です。ngx_mrubyは、mrubyの`full-core.gembox`ではなく、`NGX_MRUBY_CORE_GEMS`が挙げるコアのgemをビルドします。こうすると、ngx_mrubyのスクリプトのクラスとメソッドは、この一覧を変えたときにだけ変わります。一覧は、mruby 3.3.0の`full-core.gembox`が選んでいたgemの集合で、違いは次のとおりです。
 
 - mruby-printはありません。mruby 3.4で削除されました。`Kernel#print`、`#puts`、`#p`はmruby-ioが定義します。
-- mruby 4.1で加わったmruby-env、mruby-process、mruby-signalを入れます。`ENV`と`Process`は、2.xのiij/mruby-envとiij/mruby-processでなく、これらのgemが定義します。mruby-processはmruby-signalに依存するので、スクリプトは`Signal`の`Signal.list`と`Signal.signame`も使えます。iij/mruby-processは`Kernel#sleep`、`#exit`、`#exit!`、`#fork`、`#system`も定義していました。今は`sleep`をmruby-sleepが、`exit`をmruby-exitが定義し、`fork`と`system`はありません。`test`のビルドは、mruby-envだけを入れます。テストは今はCRubyで動き、このビルドを使いません(`docs/test/README.md`)。
+- mruby 4.1で加わったmruby-env、mruby-process、mruby-signalを入れます。`ENV`と`Process`は、v2系のiij/mruby-envとiij/mruby-processでなく、これらのgemが定義します。mruby-processはmruby-signalに依存するので、スクリプトは`Signal`の`Signal.list`と`Signal.signame`も使えます。iij/mruby-processは`Kernel#sleep`、`#exit`、`#exit!`、`#fork`、`#system`も定義していました。今は`sleep`をmruby-sleepが、`exit`をmruby-exitが定義し、`fork`と`system`はありません。`test`のビルドは、mruby-envだけを入れます。テストは今はCRubyで動き、このビルドを使いません(`docs/test/README.md`)。
 
 mruby 4.1には、hal-*のgemがありません。mruby-io、mruby-dir、mruby-socketが、POSIXのバックエンドをそれぞれ`ports/posix/`に持つので、一覧にはバックエンドの名前がありません。mruby 4.0.0向けに書いた一覧がhal-posix-io、hal-posix-dir、hal-posix-socketを挙げると、ビルドは止まります。`build_config.rb`の`ngx_mruby_core_gems`は、同梱のmrubyに無い名前があるとビルドを止めるためです。
 
@@ -135,7 +135,7 @@ mruby 4.1.0のコアのgemのうち、4.1.0の`full-core.gembox`は入れるの�
 |---|---|---|
 | mruby-task | `Task`を加え、`Kernel#sleep`を定義し直す。`mrb_state`を開くすべてのプロセスに、SIGALRMのインターバルタイマーの`setitimer`がかかる。`mrb_state`は8つまでになる。上限は`MRB_TASK_MAX_VMS` | ワーカーのタイマーと`sleep`に関わる。ngx_mrubyには、`Nginx::Async`がある |
 | mruby-encoding | ビルド全体に`MRB_UTF8_STRING`を定義する。`String#size`、`#[]`、`#index`などが、バイトではなく文字を数える。`String#valid_encoding?`、`#encoding`、`#force_encoding`を加える | リクエストとレスポンスのデータはバイト列で、`String#size`から`Content-Length`を計算するスクリプトは、違う数を得る。オーナーは2026年10月4日に、このgemをデフォルトのビルドから外し、オプトインのままにすると決めた。外したため、mruby 3.3ではmruby-string-extが定義していた`String#valid_encoding?`を呼ぶと、`NoMethodError`が起きる。mruby 3.4からは、mruby-encodingだけがこのメソッドを定義する |
-| mruby-regexp | `Regexp`を定義する。mruby 4.1で加わった | デフォルトのビルドは、2.xと同じく`Regexp`をmattn/mruby-onig-regexpから取る。2つのgemを両方入れると、どちらも`Regexp`を定義する。3.0はmruby-onig-regexpを残す。根拠は`docs/proposals/v3-plan.md`の7節の1項 |
+| mruby-regexp | `Regexp`を定義する。mruby 4.1で加わった | デフォルトのビルドは、v2系と同じく`Regexp`をmattn/mruby-onig-regexpから取る。2つのgemを両方入れると、どちらも`Regexp`を定義する。v3系はmruby-onig-regexpを残す。根拠は`docs/proposals/v3-plan.md`の7節の1項 |
 | mruby-string-bitops | `String`のビット演算を加える。mruby 4.1で加わった | 新しいAPIで、別に決める |
 | mruby-strftime | `Time#strftime`を加える | 新しいAPIで、別に決める |
 | mruby-benchmark | `Benchmark`を加える | 新しいAPIで、開発のツール |
@@ -147,7 +147,7 @@ mruby 4.1は、Rubyのコードを[Prism](https://github.com/ruby/prism)でコ�
 
 一覧に載っていないgemを入れてビルドするには、`build_config.rb`の`NGX_MRUBY_CORE_GEMS`にその名前を足し、`mruby/build`を消してビルドし直してください。mruby-encodingを入れるときはリクエストやレスポンスのデータに`String#size`、`#length`、`#[]`、`#slice`、`#index`、`#reverse`を使うスクリプトをすべて確かめ、バイトを扱うところでは`#bytesize`と`#byteslice`を使ってください。`Nginx::Utils.escape`はもともとバイトを扱います。ngx_mruby自身のテストスイートは、mruby-encodingやmruby-taskを入れたビルドでは実行しません。
 
-`String#valid_encoding?`を呼ぶスクリプトでは、上の確認をしたうえでmruby-encodingを入れるか、その呼び出しを消してください。2.xのデフォルトの`build_config.rb`は、`MRB_UTF8_STRING`を定義せずにmruby 3.3.0をビルドします。そのビルドでは、このメソッドはすべての文字列に`true`を返し、`"\xfe"`にも`true`を返しました。そのため、呼び出しを消しても、そのようなスクリプトが受け付けるものは変わりません。`build_config.rb`で`MRB_UTF8_STRING`を定義した2.xのビルドでは、UTF-8として正しくない文字列に`false`が返りました。その確認を残すには、`MRB_UTF8_STRING`とこのメソッドの両方を定義するmruby-encodingを入れてビルドしてください。
+`String#valid_encoding?`を呼ぶスクリプトでは、上の確認をしたうえでmruby-encodingを入れるか、その呼び出しを消してください。v2系のデフォルトの`build_config.rb`は、`MRB_UTF8_STRING`を定義せずにmruby 3.3.0をビルドします。そのビルドでは、このメソッドはすべての文字列に`true`を返し、`"\xfe"`にも`true`を返しました。そのため、呼び出しを消しても、そのようなスクリプトが受け付けるものは変わりません。`build_config.rb`で`MRB_UTF8_STRING`を定義したv2系のビルドでは、UTF-8として正しくない文字列に`false`が返りました。その確認を残すには、`MRB_UTF8_STRING`とこのメソッドの両方を定義するmruby-encodingを入れてビルドしてください。
 
 ### gemの<wbr>コミットと<wbr>build_config.rb.lock
 
@@ -285,9 +285,9 @@ load_module /absolute/path/to/ngx_mruby/build_dynamic/nginx/modules/ngx_http_mru
 
 #### auto-sslのmrbgemと、それと一緒に入っていたクラス
 
-ngx_mruby 3.0.0には、auto-sslのmrbgemがありません。このgemは`mrbgems/auto-ssl`にあり、`Nginx::SSL::ACME`のクラスを定義していました。mrubyのビルドは、`NGX_MRUBY_AUTO_SSL`をもう読みません。詳しくは[auto-sslのmrbgemと`NGX_MRUBY_AUTO_SSL`が無くなる](../../releases/v3.0.0.ja.md#auto-sslのmrbgemとngx_mruby_auto_sslが無くなる640)にあります。このgemの`Nginx::SSL::ACME::Client`はACMEv1の`new-reg`、`new-authz`、`new-cert`を使いますが、Let's EncryptはACMEv1のサービスを終えています。このgemがTLSのために必要とするpyama86/mruby-polarsslは、2017-03-03からコミットが無く、mruby 4ではビルドできません。`mruby/ext/io.h`をインクルードしますが、mruby 4.0はこのヘッダを`mruby/io.h`に改名しました。ACMEのサーバーから証明書を取得するには、nginx自身のモジュールである[ngx_http_acme_module](https://nginx.org/en/docs/http/ngx_http_acme_module.html)、つまりnginx-acmeを使ってください。`Nginx::SSL::ACME`が必要なサーバーは、2.xのビルドを使い続けてください。詳細は[2.xのドキュメント](https://github.com/matsumotory/ngx_mruby/blob/v2.7.2/docs/class_and_method/README.md#auto-ssl-mrbgem)を参照。
+ngx_mruby v3.0.0には、auto-sslのmrbgemがありません。このgemは`mrbgems/auto-ssl`にあり、`Nginx::SSL::ACME`のクラスを定義していました。mrubyのビルドは、`NGX_MRUBY_AUTO_SSL`をもう読みません。詳しくは[auto-sslのmrbgemと`NGX_MRUBY_AUTO_SSL`が無くなる](../../releases/v3.0.0.ja.md#auto-sslのmrbgemとngx_mruby_auto_sslが無くなる640)にあります。このgemの`Nginx::SSL::ACME::Client`はACMEv1の`new-reg`、`new-authz`、`new-cert`を使いますが、Let's EncryptはACMEv1のサービスを終えています。このgemがTLSのために必要とするpyama86/mruby-polarsslは、2017-03-03からコミットが無く、mruby 4ではビルドできません。`mruby/ext/io.h`をインクルードしますが、mruby 4.0はこのヘッダを`mruby/io.h`に改名しました。ACMEのサーバーから証明書を取得するには、nginx自身のモジュールである[ngx_http_acme_module](https://nginx.org/en/docs/http/ngx_http_acme_module.html)、つまりnginx-acmeを使ってください。`Nginx::SSL::ACME`が必要なサーバーは、v2系のビルドを使い続けてください。詳細は[v2系のドキュメント](https://github.com/matsumotory/ngx_mruby/blob/v2.7.2/docs/class_and_method/README.md#auto-ssl-mrbgem)を参照。
 
-ngx_mruby 2.xは、auto-sslが依存するgemもビルドしていました。pyama86/mruby-acme-client、GPLでライセンスされたpyama86/mruby-polarssl、matsumotory/mruby-httprequest、matsumotory/mruby-simplehttp、mattn/mruby-http、mattn/mruby-base64、takahashim/mruby-forwardable、iij/mruby-tempfileです。デフォルトのビルドのほかのgemはこれらを必要としないので、3.0.0のデフォルトのビルドには、これらが定義するものもありません。
+ngx_mruby v2系は、auto-sslが依存するgemもビルドしていました。pyama86/mruby-acme-client、GPLでライセンスされたpyama86/mruby-polarssl、matsumotory/mruby-httprequest、matsumotory/mruby-simplehttp、mattn/mruby-http、mattn/mruby-base64、takahashim/mruby-forwardable、iij/mruby-tempfileです。デフォルトのビルドのほかのgemはこれらを必要としないので、v3.0.0のデフォルトのビルドには、これらが定義するものもありません。
 
 - クラスとモジュールの`Acme`、`CustomHttpRequest`、`OpenSSL`、`PolarSSL`、`HttpRequest`、`SimpleHttp`、`HTTP`、`Base64`、`Forwardable`、`FORWARDABLE`、`Tempfile`、`TempfilePath`
 - iij/mruby-tempfileが`Dir`に加える`Dir.tmpdir`と`Dir.mktmpdir`、それらの補助の`Dir._tmpname`。`Dir`のクラス自体は、デフォルトのビルドに残ります。
@@ -423,6 +423,6 @@ heredocの引用は、nginxとshellの両方を考慮してください。
 
 ## Dockerの<wbr>参考例
 
-3.xのリリースのイメージは、[イメージで導入する](#イメージで導入する)を参照してください。別リポジトリの[docker-ngx_mruby](https://github.com/matsumotory/docker-ngx_mruby)は過去の例です。ここで検証した版固定のインストールには含まれません。利用する場合は、イメージ・設定・依存を別途確認してください。
+v3系のリリースのイメージは、[イメージで導入する](#イメージで導入する)を参照してください。別リポジトリの[docker-ngx_mruby](https://github.com/matsumotory/docker-ngx_mruby)は過去の例です。ここで検証した版固定のインストールには含まれません。利用する場合は、イメージ・設定・依存を別途確認してください。
 
 このソースビルドに、レジストリのアカウントは不要です。

@@ -2635,6 +2635,23 @@ constraints, with dates. Proposals are identified separately from adopted
 decisions. Conversation quotations and attribution are not a substitute for
 checking whether a decision fits the evidence and requirements.
 
+- **2026-12-08, how the documents write versions.** Adopted decision of
+  the owner. A line of releases is written v2 or v3 in English and v2系 or
+  v3系 in Japanese (安定版のv2系 and 開発中のv3系 where the state is meant),
+  and a single release starts with v (v2.7.20, v3.0.0, v3.0.0-beta.1).
+  "3.0", "2.7", "2.x" and "3.x" alone no longer name a line. File names,
+  tags, branch names, identifiers, command arguments and the versions of
+  other software stay as they are. Scope: `docs/` and `docs/ja/` on `next`
+  (guides, concepts, references, test documents, the glossaries,
+  `docs/releases/v3.0.0.md` and `v3.0.0.ja.md`), `AGENTS.md`, the rules and
+  plans of `docs/proposals/`, the label of v3 samples and diagrams, and the
+  pages of `site/src/` except the home page, which a separate pull request
+  rewrites. Not changed: the release notes of v2 (`docs/releases/v2.*` from
+  `master`), the records of earlier decisions (this section, section 7 of
+  `docs/proposals/v3-plan.md` and of `docs/proposals/site.md`) and
+  `docs/proposals/archive/`. Rationale: "3.0" alone does not tell a reader
+  whether the v3 line or the release v3.0.0 is meant. Written into
+  `docs/glossary.md` and `docs/ja/glossary.md`.
 - **2026-12-08, the Japanese word for the log phase handler.** Adopted
   decision of the owner. The handler of nginx's log phase is written
   logハンドラ in Japanese, in the same form as accessハンドラ and

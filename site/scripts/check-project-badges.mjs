@@ -92,7 +92,7 @@ for (const file of pages) {
   const versionIndex = ref === 'next' ? 1 : 0;
   if (ref === 'next') {
     assert.equal(docsLinks[0]?.properties.href, lang === 'ja' ? '/ja/docs/' : '/docs/', `${file}: the current documentation opens the footer group`);
-    assert.equal(textContent(docsLinks[0]), lang === 'ja' ? '3.xのドキュメント' : '3.x docs', `${file}: the current documentation is labeled by version and language`);
+    assert.equal(textContent(docsLinks[0]), lang === 'ja' ? 'v3系のドキュメント' : 'v3 docs', `${file}: the current documentation is labeled by version and language`);
   }
   assert.ok(docsLinks[versionIndex] && hasClass(docsLinks[versionIndex], 'version-link'), `${file}: the other version follows the current documentation where present`);
   assert.ok(firstLinks[2] && hasClass(firstLinks[2], 'language-link'), `${file}: the language group of the footer holds the language link`);

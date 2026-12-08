@@ -97,7 +97,7 @@ readyのPRは必要なジョブだけを実行し、全体を約15分で終え�
 |---|---|---|
 | `code` | `src/`、`mrbgems/`、`mruby/`、`dependence/`、`build_config.rb`、`build_config.rb.lock`、`configure`、`configure.in`、`config.in`、`Makefile.in`、`build.sh`、`nginx_version`、他の分類にない全パス | `test.yml`の`build`マトリクスのうち下の表の標準の4セル、`soak`、`perf`。`examples`と`codeql`は、それぞれのパスフィルタに従って動く。`nginx-tests`は作者が手元で流す |
 | `tests` | `test/`、`test.sh`、`.github/workflows/test.yml` | `test.yml`の標準の4セル。`soak`が真ならソーク、`perf`が真なら比較。`test.sh`か`test/nginx-tests/`を変えたときは、作者が手元でnginx-testsも流す |
-| `docs` | `docs/`、トップレベルにあるMarkdownのファイル、`AUTHORS`、`LEGAL`、`LICENSE`、`MITL` | ジョブなし。手元で検査：[サイトのCI](#サイトのci)（`next`）、[2.xページの検査](#サイトの2xページ)（`master`） |
+| `docs` | `docs/`、トップレベルにあるMarkdownのファイル、`AUTHORS`、`LEGAL`、`LICENSE`、`MITL` | ジョブなし。手元で検査：[サイトのCI](#サイトのci)（`next`）、[v2系のページの検査](#サイトの2xページ)（`master`） |
 | `site` | `.github/workflows/site.yml`と`site/` | ジョブなし。`docs`と同じ |
 | `examples` | `examples/` | examples。サイトは`docs`と同じ扱い。`examples/agent-proxy`のうちnginxが動かすファイル(`nginx.conf`、`proxy.rb`、`tables.rb`)は、`agent_reference.rb`とシナリオ`reference_stream_50`が動かすので、`tests`、`soak`、`perf`にも数える。examplesは、自分のパスフィルタで、`examples/agent-proxy`のモックのプロバイダである`test/soak/mock_llm.rb`の変更でも動く |
 | `workflows` | `.github/`のうち`test.yml`と`site.yml`を除いたもの | zizmorは全ワークフローを検査。`.github/workflows/`と`.github/codeql/`はCodeQLも対象。`images`と`tarball`は自分のファイルで動く |
@@ -150,7 +150,7 @@ $ gh workflow run test.yml --ref claude/topic -f base=next
 
 この実行のジョブ名は`ci-ok (dry run)`で、`ci-ok`ではありません。`base`は実行する人が選ぶので、その結果は、ルールセットがコミットに求めるチェックにならないからです。同じように、`valgrind`入力のある実行のジョブ名は`ci-ok (valgrind)`です。この実行は始まった時点のブランチの先頭をビルドするので、キャンセルされると、そのコミットに失敗した`ci-ok`が残るからです。そのほかの「Run workflow」のジョブ名は`ci-ok (manual)`です。この実行はPRのマージコミットでなくブランチのheadを検査します。そのため、headに`ci-ok`として付くと、PR自身の実行が成功する前に、PRの必須チェックを満たしてしまいます。`valgrind-nightly.yml`は、ジョブの名前でなく、実行の結果を読みます。
 
-`master`と`next`へのpushでは、`changes`、`files`、`ci-ok`だけが動きます。どちらのブランチも、PRを通してだけ変更を受け付けます。[AGENTS.md](../../../AGENTS.md)の「Review and merge」の条件2により、セッションがPRをマージできるのは、PRの実行がまだそのマージに当てはまる間だけです。baseがその後に進んだときは、PRとbaseの新しいコミットの両方が`code`か`tests`を変えたときだけ、CIを流し直します。ルールセットは`ci-ok`を求めますが、ブランチがbaseに追いついていることは求めません。ブランチの先頭を単独でビルドしてテストするには、`gh workflow run test.yml --ref next`のように「Run workflow」を使います。夜間のvalgrindの実行もこの形の実行で、`master`の`valgrind-nightly.yml`のスケジュールが、`master`と`next`で起動します。説明は[CIのvalgrind](#ciのvalgrind)にあります。ほかのワークフローは、それぞれの条件で動きます。`site`は`next`へのすべてのpushでデプロイします。`codeql`は、`src/`、`mrbgems/`、ワークフロー、CodeQLの設定を変える`master`と`next`へのpushを検査します。説明は[CodeQL](#codeql)にあります。`examples`と`zizmor`はPRと「Run workflow」のときに動き、pushでは動きません。`nginx-tests`は「Run workflow」のときにだけ動き、`master`の`nginx-tests-nightly.yml`が毎晩`next`で起動します。説明は[CIで実行するnginx-tests](#ciで実行するnginx-tests)にあります。GitHubは`master`のワークフローのファイルからしかスケジュールを動かさないので、`image-rebuilds`も`master`から、毎日03:47 UTC(日本時間12:47)と「Run workflow」で動きます。`next`にある同じファイルは、スケジュールでは動きません。このワークフローは、最新の3.xのタグと、プレリリースではない最新の3.xのタグのイメージのうち、ベースの公式nginxイメージが変わったものについて、そのタグで`images.yml`を始めます。2.xについては何もしません。説明は[docs/releases/README.md](../releases/README.md#イメージの作り直し)の「イメージの作り直し」にあります。
+`master`と`next`へのpushでは、`changes`、`files`、`ci-ok`だけが動きます。どちらのブランチも、PRを通してだけ変更を受け付けます。[AGENTS.md](../../../AGENTS.md)の「Review and merge」の条件2により、セッションがPRをマージできるのは、PRの実行がまだそのマージに当てはまる間だけです。baseがその後に進んだときは、PRとbaseの新しいコミットの両方が`code`か`tests`を変えたときだけ、CIを流し直します。ルールセットは`ci-ok`を求めますが、ブランチがbaseに追いついていることは求めません。ブランチの先頭を単独でビルドしてテストするには、`gh workflow run test.yml --ref next`のように「Run workflow」を使います。夜間のvalgrindの実行もこの形の実行で、`master`の`valgrind-nightly.yml`のスケジュールが、`master`と`next`で起動します。説明は[CIのvalgrind](#ciのvalgrind)にあります。ほかのワークフローは、それぞれの条件で動きます。`site`は`next`へのすべてのpushでデプロイします。`codeql`は、`src/`、`mrbgems/`、ワークフロー、CodeQLの設定を変える`master`と`next`へのpushを検査します。説明は[CodeQL](#codeql)にあります。`examples`と`zizmor`はPRと「Run workflow」のときに動き、pushでは動きません。`nginx-tests`は「Run workflow」のときにだけ動き、`master`の`nginx-tests-nightly.yml`が毎晩`next`で起動します。説明は[CIで実行するnginx-tests](#ciで実行するnginx-tests)にあります。GitHubは`master`のワークフローのファイルからしかスケジュールを動かさないので、`image-rebuilds`も`master`から、毎日03:47 UTC(日本時間12:47)と「Run workflow」で動きます。`next`にある同じファイルは、スケジュールでは動きません。このワークフローは、最新のv3系のタグと、プレリリースではない最新のv3系のタグのイメージのうち、ベースの公式nginxイメージが変わったものについて、そのタグで`images.yml`を始めます。v2系については何もしません。説明は[docs/releases/README.md](../releases/README.md#イメージの作り直し)の「イメージの作り直し」にあります。
 
 `build`、`soak`、`perf`、`files`がスキップされたとき、`ci-ok`がそれを成功と数えるのは、`changes`が成功し、その実行にそのジョブは要らないと判定した場合だけです。`perf`はプルリクエストでだけ動くので、`build`が`none`の実行と、プルリクエストではない実行が、これに当たります。`perf`が始まっても、比べるファイルが無いとき、つまり`perf`が`false`でラベル`perf`も無いときは、測らずに成功します。`changes`の失敗のような別の理由でスキップされたジョブがあると、`ci-ok`は失敗します。必要なジョブが成功しなかったときも失敗します。変更したファイルに対して不要なジョブをスキップしたPRは、その実行によって「Review and merge」の条件2を満たします。
 
@@ -206,9 +206,11 @@ check_added_files.sh: 2 added file(s) checked between origin/master and HEAD and
 
 ファイルが失敗したら、そのファイルを変更から外してください。`git rm --cached <path>`で外すと、ファイルはディスクに残ります。そのファイルがリポジトリに要るものなら、同じプルリクエストで`test/forbidden_paths.txt`を変え、プルリクエストの説明に理由を書いてください。空のファイルなら、変えるのはスクリプトです。あるコミットが加え、後のコミットが消したファイルは、履歴に残ります。そのファイルは、加えたコミットから取り除くか、コミットをsquashしてください。取り除くには、たとえば`git rebase -i`のコマンドを使ってください。
 
-## サイトの2.xページ
+<a id="サイトの2xページ"></a>
 
-ngx.mruby.orgは`next`の`site/`でビルドします。`/v2/`の2.xページは`master`の`docs/`から作ります。`master`へのPRでは、2.xページの検査をCIで流しません。
+## サイトのv2系のページ
+
+ngx.mruby.orgは`next`の`site/`でビルドします。`/v2/`のv2系のページは`master`の`docs/`から作ります。`master`へのPRでは、v2系のページの検査をCIで流しません。
 
 ドキュメントやリンク先を変えるPRでは、readyにする前に手元で検査します。PRの「How was this tested」にコマンドと結果を書いてください。
 
@@ -224,25 +226,25 @@ ngx.mruby.orgは`next`の`site/`でビルドします。`/v2/`の2.xページは
 
    `DIR`は、検査するPRをチェックアウトしたディレクトリです。
 
-このコマンドは、`next`の3.xページとPRの2.xページをビルドし、ブラウザの検査も含めて確かめます。表示された`next`のコミットと、PRのheadを結果に添えてください。Rubyのブロックは、`MRBC`で指定したコンパイラか、同梱mrubyの`mruby/build/host/bin/mrbc`でコンパイルします。どちらも無ければ、その検査を省略したことを最後に表示します。
+このコマンドは、`next`のv3系のページとPRのv2系のページをビルドし、ブラウザの検査も含めて確かめます。表示された`next`のコミットと、PRのheadを結果に添えてください。Rubyのブロックは、`MRBC`で指定したコンパイラか、同梱mrubyの`mruby/build/host/bin/mrbc`でコンパイルします。どちらも無ければ、その検査を省略したことを最後に表示します。
 
-検査は、解決できないリンクやアンカー、gitが追跡しないファイルへのリンク、2.xバナーの欠落を検出します。検索結果に別のバージョンのページが混じった場合も失敗します。
+検査は、解決できないリンクやアンカー、gitが追跡しないファイルへのリンク、v2系のバナーの欠落を検出します。検索結果に別のバージョンのページが混じった場合も失敗します。
 
-`docs/releases/`のリリースノート(`vX.Y.Z.md`と`vX.Y.Z.ja.md`)は、`master`を`next`へマージすると、3.xのページ(`/releases/...`と`/ja/releases/...`)にもなります。この検査は3.xのページを`next`のチェックアウトの`docs/`からビルドするので、PRが加えるか変えるリリースノートを、3.xのページとしては検査しません。`next`の日本語のページの検査(和文と英数字の間のスペース、コードブロック、行の折り返し)も、そのファイルを読みません。そのため、リリースノートを加えるか変えるPRは、流す前にそのファイルを`next`のチェックアウトの`docs/releases/`にコピーし、pushしないローカルのコミットにします。
+`docs/releases/`のリリースノート(`vX.Y.Z.md`と`vX.Y.Z.ja.md`)は、`master`を`next`へマージすると、v3系のページ(`/releases/...`と`/ja/releases/...`)にもなります。この検査はv3系のページを`next`のチェックアウトの`docs/`からビルドするので、PRが加えるか変えるリリースノートを、v3系のページとしては検査しません。`next`の日本語のページの検査(和文と英数字の間のスペース、コードブロック、行の折り返し)も、そのファイルを読みません。そのため、リリースノートを加えるか変えるPRは、流す前にそのファイルを`next`のチェックアウトの`docs/releases/`にコピーし、pushしないローカルのコミットにします。
 
 ```console
 $ git add docs/releases/vX.Y.Z.md docs/releases/vX.Y.Z.ja.md
 $ git commit -m 'Release notes to check (local only, not pushed)'
 ```
 
-ジェネレーターはgitが追跡するファイルだけを読みます。また、`site/scripts/export-docs.mjs`は、ソースがコミット`HEAD`に無いページで、`source must exist at HEAD before export`と出して止まります。そのため、ステージするだけでは、新しいファイルでビルドが止まります。`HEAD`にすでにあるファイルの変更なら通りますが、コミットにすれば、どちらの場合も通ります。こうすると、1回の実行で、そのファイルを2.xのページとしても3.xのページとしても検査します。`check:ci`はローカルのコミットを表示するので、その親である`next`のコミットと一緒に結果に書きます。終わったら、そのチェックアウトを消すか、`origin/next`に戻します。こうすると、`master`をマージした後の`next`へのpushで、これらの検査のためにサイトのデプロイが止まることがありません。
+ジェネレーターはgitが追跡するファイルだけを読みます。また、`site/scripts/export-docs.mjs`は、ソースがコミット`HEAD`に無いページで、`source must exist at HEAD before export`と出して止まります。そのため、ステージするだけでは、新しいファイルでビルドが止まります。`HEAD`にすでにあるファイルの変更なら通りますが、コミットにすれば、どちらの場合も通ります。こうすると、1回の実行で、そのファイルをv2系のページとしてもv3系のページとしても検査します。`check:ci`はローカルのコミットを表示するので、その親である`next`のコミットと一緒に結果に書きます。終わったら、そのチェックアウトを消すか、`origin/next`に戻します。こうすると、`master`をマージした後の`next`へのpushで、これらの検査のためにサイトのデプロイが止まることがありません。
 
 公開に関わるワークフローは、次の2つです。
 
-- `.github/workflows/site-dispatch.yml`は`master`へのpushごとに、`next`の`site.yml`を起動します。新しい`master`から2.xページをビルドして検査し、成功したときだけ公開します。
+- `.github/workflows/site-dispatch.yml`は`master`へのpushごとに、`next`の`site.yml`を起動します。新しい`master`からv2系のページをビルドして検査し、成功したときだけ公開します。
 
   dispatchが拒否された場合や、起動した実行を特定できない場合は失敗します。
-- `.github/workflows/site-v2.yml`は「Run workflow」でだけ動きます。`gh workflow run site-v2.yml --ref <branch>`で対象ブランチを選び、`next`のサイトと対象ブランチの2.xページを組み合わせて検査します。成果物は`site-v2`です。
+- `.github/workflows/site-v2.yml`は「Run workflow」でだけ動きます。`gh workflow run site-v2.yml --ref <branch>`で対象ブランチを選び、`next`のサイトと対象ブランチのv2系のページを組み合わせて検査します。成果物は`site-v2`です。
 
 公開時の`site.yml`が検査するMarkdownは`next`のファイルです。サイトに載らない`master`のファイルは、作者が上のリンク検査で確かめます。どちらのワークフローも`ci-ok`の`needs`には含まれません。
 
@@ -306,8 +308,8 @@ $ bash test/gem_heads.sh build_config.rb "" .claude/tmp/gem-heads.tsv
 
 実行が先頭の移動を報告したら、セッションは次のようにします。これはセッションの手順で、オーナーの決定ではありません。
 
-- 比較のリンクの先にあるコミットを読みます。CIを含む`master`のすべてのビルドと、リリースした2.xのタグからのすべてのソースのビルドは、既に新しい先頭を取ります。移動だけではCIは動かないので、`master`で`test`ワークフローを実行し、その結果を読みます。コマンドは、`gh workflow run test.yml --ref master`です。
-- 新しい先頭でビルドかテストスイートが壊れるときや、2.xの設定、スクリプト、ビルドから見える挙動が変わるときは、その実行を添えてオーナーに報告します。そして、`master`へのプルリクエストを提案します。プルリクエストの中身は、修正か、gemを最後の正常なコミットに固定する`checksum_hash:`で、リリースノートのエントリーも入れます。エントリーの書き方は`docs/releases/README.md`にあります。オーナーのgemの`matsumotory/mruby-*`には、`AGENTS.md`の「Other repositories」が当てはまります。
+- 比較のリンクの先にあるコミットを読みます。CIを含む`master`のすべてのビルドと、リリースしたv2系のタグからのすべてのソースのビルドは、既に新しい先頭を取ります。移動だけではCIは動かないので、`master`で`test`ワークフローを実行し、その結果を読みます。コマンドは、`gh workflow run test.yml --ref master`です。
+- 新しい先頭でビルドかテストスイートが壊れるときや、v2系の設定、スクリプト、ビルドから見える挙動が変わるときは、その実行を添えてオーナーに報告します。そして、`master`へのプルリクエストを提案します。プルリクエストの中身は、修正か、gemを最後の正常なコミットに固定する`checksum_hash:`で、リリースノートのエントリーも入れます。エントリーの書き方は`docs/releases/README.md`にあります。オーナーのgemの`matsumotory/mruby-*`には、`AGENTS.md`の「Other repositories」が当てはまります。
 - `next`では`build_config.rb.lock`が各gemを固定するので、移動が`next`に届くのは、固定を動かすプルリクエストを通したときだけです。`perf`ジョブは、ロックのほかの変更と同じく、そのプルリクエストを測ります。
 
 ## テストを実行する
@@ -982,7 +984,7 @@ VmRSSの2つの上限は、2026年10月3日にデフォルトのシナリオを�
 
 ## イメージとソースのtarball
 
-3.xのリリースは、GHCRにイメージを公開し、ソースのtarballを付けます。使い方は、インストールの手順の[イメージで導入する](../install/README.md#イメージで導入する)と[ソースのtarballからビルドする](../install/README.md#ソースのtarballからビルドする)にあります。2.xには、どちらもありません。使うファイルは次のとおりです。
+v3系のリリースは、GHCRにイメージを公開し、ソースのtarballを付けます。使い方は、インストールの手順の[イメージで導入する](../install/README.md#イメージで導入する)と[ソースのtarballからビルドする](../install/README.md#ソースのtarballからビルドする)にあります。v2系には、どちらもありません。使うファイルは次のとおりです。
 
 | ファイル | 役割 |
 |---|---|
@@ -1374,7 +1376,7 @@ PRをreadyにする前に、手元でサイトを検査します。デプロイ�
 
 | ジョブ | 内容 |
 |---|---|
-| `build` | 新しいcloneでビルドし(`check-fresh-clone.sh`)、ネットワークを止めてもう一度ビルドし(`check-offline-build.sh`)、`master`から2.xのページをビルドします(`build-v2.mjs`)。続けて、`npm test`、`check_links.py`、`npm run check`の検査、`contrast.py`、同梱のmrubyの`mrbc`でのRubyのブロックの検査、`check-v2.mjs --no-browser`を流します。ビルドしたサイトを成果物の`site`としてアップロードし、全部のステップが通ったときだけ`github-pages`としてもアップロードします |
+| `build` | 新しいcloneでビルドし(`check-fresh-clone.sh`)、ネットワークを止めてもう一度ビルドし(`check-offline-build.sh`)、`master`からv2系のページをビルドします(`build-v2.mjs`)。続けて、`npm test`、`check_links.py`、`npm run check`の検査、`contrast.py`、同梱のmrubyの`mrbc`でのRubyのブロックの検査、`check-v2.mjs --no-browser`を流します。ビルドしたサイトを成果物の`site`としてアップロードし、全部のステップが通ったときだけ`github-pages`としてもアップロードします |
 | `deploy` | 成果物の`github-pages`をGitHub Pagesに公開します。`next`でだけ、`build`が通った後に動きます |
 | `verify-live` | 公開したサイトを読み直します。成果物のコミットと公開されたコミット、environmentのブランチの制限、公開されたバイト列、HTTPSへのリダイレクト、残したGoogleの検証ファイル、公開したトップページのLighthouse、2つの組み合わせでの公開ページのスクリーンショットです |
 
@@ -1382,12 +1384,12 @@ PRをreadyにする前に、手元でサイトを検査します。デプロイ�
 
 デプロイの前に、ビルドしたサイトをブラウザで検査するジョブはありません。ブラウザの検査は全部、手元の`site/`の`npm run check:ci`(`site/scripts/check-ci.sh`)で流します。`docs/`、`site/`、`examples/`を変えるプルリクエストの作者は、readyにする前にこれを流し、結果を「How was this tested」に書きます。`npm run check:ci`は次を流します。
 
-1. `build`のジョブの検査を流します。`npm run build`、2.xのページのビルド、`npm test`、gitが追跡するMarkdownのファイルへの`check_links.py`、`npm run check`、`contrast.py`、`site/DESIGN.md`の値を`tokens.css`と比べる`check-design-md.mjs`、`mrbc`でのRubyのブロックの検査、`check-v2.mjs --no-browser`です。`check-design-md.mjs`は、`site.yml`のステップにはありません。2.xのページは、`NGX_MRUBY_V2_TREE`のwork treeか、`site/generated/v2-tree`に作る`origin/master`のcloneからビルドします。`mrbc`は、`MRBC`か`mruby/build/host/bin/mrbc`を使い、どちらも無ければ、この検査を飛ばしたと最後に表示します。
-2. 全部のブラウザの検査を、全ページで流します。この部分だけは、前のビルドに対して`npm run check:browser`で流せます。`check-styles.mjs`と`check-japanese-lines.mjs`を`--ja-face noto`でChromiumとWebKitで流し、`/v2/ja/`の`check-japanese-lines.mjs`、`check-copy-idle.mjs`、`check-home-interaction.mjs`、3.xと2.xのページの`check-code-layout.mjs`、`check-focus.mjs`、`check-language-links.mjs`、`check-lighthouse.mjs`、`check-project-badges.mjs --browser`、`check-search-identifiers.mjs`、検索も確かめる`check-v2.mjs`、`test-read-only-browser.mjs`、`screenshots.mjs`、`screenshots-live.mjs --local`、`test-screenshots-live.mjs`を流します。
+1. `build`のジョブの検査を流します。`npm run build`、v2系のページのビルド、`npm test`、gitが追跡するMarkdownのファイルへの`check_links.py`、`npm run check`、`contrast.py`、`site/DESIGN.md`の値を`tokens.css`と比べる`check-design-md.mjs`、`mrbc`でのRubyのブロックの検査、`check-v2.mjs --no-browser`です。`check-design-md.mjs`は、`site.yml`のステップにはありません。v2系のページは、`NGX_MRUBY_V2_TREE`のwork treeか、`site/generated/v2-tree`に作る`origin/master`のcloneからビルドします。`mrbc`は、`MRBC`か`mruby/build/host/bin/mrbc`を使い、どちらも無ければ、この検査を飛ばしたと最後に表示します。
+2. 全部のブラウザの検査を、全ページで流します。この部分だけは、前のビルドに対して`npm run check:browser`で流せます。`check-styles.mjs`と`check-japanese-lines.mjs`を`--ja-face noto`でChromiumとWebKitで流し、`/v2/ja/`の`check-japanese-lines.mjs`、`check-copy-idle.mjs`、`check-home-interaction.mjs`、v3系とv2系のページの`check-code-layout.mjs`、`check-focus.mjs`、`check-language-links.mjs`、`check-lighthouse.mjs`、`check-project-badges.mjs --browser`、`check-search-identifiers.mjs`、検索も確かめる`check-v2.mjs`、`test-read-only-browser.mjs`、`screenshots.mjs`、`screenshots-live.mjs --local`、`test-screenshots-live.mjs`を流します。
 
-`check-v2.mjs`は、ビルドしたサイトのリリースノートのページも検査します。3.xのリリースノートのページ(`/releases/vX.Y.Z/`と`/ja/releases/vX.Y.Z/`)に、その版がまだリリースされていないと伝えるバナー(`data-banner="unreleased"`)があるのは、gitのタグにその版が無いときだけです。検査は、バナーの文がページの言語の決まった文と一致すること、最新の安定版のGitHubのリリースへのリンクがあること、その版のプレリリースがあるときは最新のプレリリースのGitHubのリリースへのリンクがあることを確かめます。安定版のリンク先をサイトのノートにしないのは、そのノートがまだ`next`に無いことがあるからです。3.xと2.xのほかのページには、このバナーがあってはいけません。3.xと2.xの全部のページのサイドバーは、リリースノートを、グループのほかのページの後に、新しい版から順に並べます。リリースノートの各ページの「前へ」と「次へ」のリンクは、サイドバーで隣り合うページに進みます。
+`check-v2.mjs`は、ビルドしたサイトのリリースノートのページも検査します。v3系のリリースノートのページ(`/releases/vX.Y.Z/`と`/ja/releases/vX.Y.Z/`)に、その版がまだリリースされていないと伝えるバナー(`data-banner="unreleased"`)があるのは、gitのタグにその版が無いときだけです。検査は、バナーの文がページの言語の決まった文と一致すること、最新の安定版のGitHubのリリースへのリンクがあること、その版のプレリリースがあるときは最新のプレリリースのGitHubのリリースへのリンクがあることを確かめます。安定版のリンク先をサイトのノートにしないのは、そのノートがまだ`next`に無いことがあるからです。v3系とv2系のほかのページには、このバナーがあってはいけません。v3系とv2系の全部のページのサイドバーは、リリースノートを、グループのほかのページの後に、新しい版から順に並べます。リリースノートの各ページの「前へ」と「次へ」のリンクは、サイドバーで隣り合うページに進みます。
 
-`--repo`は、タグを読むリポジトリを指定します。Chromiumの1440×900では、3.xと2.xの英語と日本語のそれぞれで、いちばん新しいリリースノート、いちばん古いリリースノート、サイドバーの先頭に近い2つのページも開きます。今のページの行がサイドバーの見える範囲にあることと、スクロールしなくても行が見えるページではサイドバーがスクロールしていないことを確かめます。`npm test`が流す`test-release-state.mjs`と`test-own-shell.mjs`は、バナーと並び順の規則を、用意した入力で検査します。
+`--repo`は、タグを読むリポジトリを指定します。Chromiumの1440×900では、v3系とv2系の英語と日本語のそれぞれで、いちばん新しいリリースノート、いちばん古いリリースノート、サイドバーの先頭に近い2つのページも開きます。今のページの行がサイドバーの見える範囲にあることと、スクロールしなくても行が見えるページではサイドバーがスクロールしていないことを確かめます。`npm test`が流す`test-release-state.mjs`と`test-own-shell.mjs`は、バナーと並び順の規則を、用意した入力で検査します。
 
 リリースノートの版にタグが無いのに、同じX.Yの、より新しい安定版にタグがあるときは、タグがそろっていないので、ビルドが止まります。`git fetch --tags`でタグを取得してください。バナーは、ビルドのときのタグから決まります。ビルドの後にタグを作っても、公開したページは、次に`site.yml`が動くまで変わりません。[docs/releases/README.md](../releases/README.md#githubのリリース)の「GitHubのリリース」を参照してください。
 
@@ -1395,7 +1397,7 @@ PRをreadyにする前に、手元でサイトを検査します。デプロイ�
 
 baseで`code`か`tests`が変わると、プルリクエストの手元の実行の後に、`src/`、`test/`、`build_config.rb`(ディレクティブのテーブル、テストのケース、gem)を読むサイトの検査が落ちることがあります。マージのpushで動く`site.yml`が、デプロイの前にこれを見つけます。直しは別のプルリクエストにします。AGENTS.mdの「Review and merge」の条件2を参照してください。
 
-`master`を`next`へマージするプルリクエストも`docs/`を変えるので、作者は、readyにする前に、そのheadの`site/`で`npm run check:ci`を流します。`master`の`docs/test/README.md`にある「The 2.x pages of the site」の検査は、この実行の代わりになりません。その検査は、3.xのページを、マージを含まない`next`のcheckoutからビルドし、マージした後のツリーからはビルドしないからです。マージで、`docs/ja/`に日本語のページがある英語のページの変更が入るときは、同じプルリクエストで日本語のページも直します。`docs/releases/README.md`がその例です。`check-japanese.mjs`が、2つのページのコードブロックを比べるからです。こうすると、マージのpushで動く`site.yml`が、マージした後のツリーの検査で止まり、サイトをデプロイできなくなることを防げます。
+`master`を`next`へマージするプルリクエストも`docs/`を変えるので、作者は、readyにする前に、そのheadの`site/`で`npm run check:ci`を流します。`master`の`docs/test/README.md`にある「The 2.x pages of the site」の検査は、この実行の代わりになりません。その検査は、v3系のページを、マージを含まない`next`のcheckoutからビルドし、マージした後のツリーからはビルドしないからです。マージで、`docs/ja/`に日本語のページがある英語のページの変更が入るときは、同じプルリクエストで日本語のページも直します。`docs/releases/README.md`がその例です。`check-japanese.mjs`が、2つのページのコードブロックを比べるからです。こうすると、マージのpushで動く`site.yml`が、マージした後のツリーの検査で止まり、サイトをデプロイできなくなることを防げます。
 
 サイトのレイアウトと折り返しの検査(`check-styles.mjs`、`check-japanese-lines.mjs`)は、2つの組み合わせだけを測ります。PCの全画面にあたるChromiumの1440pxと、iPhoneのSafariにあたるWebKitの402pxです。`site/scripts/lib/patterns.mjs`がこの2つを持ちます。
 

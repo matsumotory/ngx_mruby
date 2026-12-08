@@ -1,12 +1,12 @@
 # Answer from the response of a subrequest
 
-New in 3.0.0; you can try it in 3.0.0-alpha.5. A handler sometimes needs the answer of another location, such
+New in v3.0.0; you can try it in v3.0.0-alpha.5. A handler sometimes needs the answer of another location, such
 as a stock service or a policy check, before it writes its own response.
-On 2.x, `Nginx::Async::HTTP.sub_request` returned `nil`, the response was
+On v2, `Nginx::Async::HTTP.sub_request` returned `nil`, the response was
 only in `Nginx::Async::HTTP.last_response`, and the use in a content
 handler was not documented: after `Nginx::Async.sleep` it raised.
 
-On 3.0, `sub_request` waits for the subrequest without blocking the worker
+On v3, `sub_request` waits for the subrequest without blocking the worker
 and returns its response, with the status, the headers and the body. A
 content handler can build its own response from it.
 
