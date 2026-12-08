@@ -2,7 +2,7 @@
 
 **開発版です。** このページは、ブランチ`next`で開発し、3.0.0のプレリリースとして公開しているngx_mruby 3.xを説明します。現在の安定版は2.7です。下のレシピとリファレンス実装のプロキシが3.0.0-beta.1と`next`で動くことを、CIで確かめています。図は、[v3の計画](../../proposals/v3-plan.md#agent-proxy-the-v30-use-case)に沿って3.0.0に向けて作るモデルAPIの中継のステップを、`next`で動く順に示します。
 
-このAIゲートウェイの構成では、AIアプリケーションと、それが呼び出すモデルAPIの間にnginxを置きます。扱うのはモデルAPIの通信であり、MCPツールの呼び出しやエージェント間のA2A通信ではありません。Rubyは、リクエストごとに次の3つを決めます。クライアントのキーが既知か、リクエストがどのupstreamとどのプロバイダの認証情報を使うか、`limit_conn`が数えるキーは何かです。バイトを運ぶのはnginxです。nginxはリクエストを読み、プロバイダのレスポンスを届くたびに中継し、nginx自身のモジュールの制限をかけます。このプロキシは、Anthropic Messages APIの`/v1/messages`と、OpenAI Responses APIの`/v1/responses`を、server-sent eventsのストリームのレスポンスも含めてそのまま通します。2つのAPIの間で形式の変換はしません。
+このAIゲートウェイの構成では、AIアプリケーションと、それが呼び出すモデルAPIの間にnginxを置きます。扱うのはモデルAPIの通信であり、MCPツールの呼び出しやエージェント間のA2A通信ではありません。Rubyは、リクエストごとに次の3つを決めます。クライアントのキーが登録済みか、リクエストがどのupstreamとどのプロバイダの認証情報を使うか、`limit_conn`が数えるキーは何かです。バイトを運ぶのはnginxです。nginxはリクエストを読み、プロバイダのレスポンスを届くたびに中継し、nginx自身のモジュールの制限をかけます。このプロキシは、Anthropic Messages APIの`/v1/messages`と、OpenAI Responses APIの`/v1/responses`を、server-sent eventsのストリームのレスポンスも含めてそのまま通します。2つのAPIの間で形式の変換はしません。
 
 ## リファレンス<wbr>実装の<wbr>プロキシを<wbr>動かす
 
@@ -22,7 +22,7 @@ docker compose logs --no-log-prefix nginx | grep '"req-1"'
 {"id":"req-1","client":"team","model":"mock-claude-large","provider":"a","status":200,"upstream_status":"200","input_tokens":"31","output_tokens":"2","micro_usd":"123"}
 ```
 
-この例の`nginx.conf`では、リクエストの各段階でRubyのコードを呼びます。accessハンドラの`AgentProxy.admit`は、キー、ボディの`model`、キーの予算を確かめて、プロバイダを選びます。ストリームが流れる間は、イベントフィルタが、使用量を含む`message_start`、`message_delta`、最後の`response.*`のイベントを`AgentProxy.read_usage`に渡します。`access_log`が行を書く前に、log handlerの`AgentProxy.charge`が使用量をキーに計上します。
+この例の`nginx.conf`では、リクエストの各段階でRubyのコードを呼びます。accessハンドラの`AgentProxy.admit`は、キー、ボディの`model`、キーの予算を確かめて、プロバイダを選びます。ストリームが流れる間は、イベントフィルタが、使用量を含む`message_start`、`message_delta`、最後の`response.*`のイベントを`AgentProxy.read_usage`に渡します。`access_log`が行を書く前に、logハンドラの`AgentProxy.charge`が使用量をキーに計上します。
 
 ```nginx
 mruby_log_handler_code 'AgentProxy.charge(Nginx::Request.new)';
@@ -52,13 +52,13 @@ MODELS = {
 
 ## 現在<wbr>動く<wbr>レシピ
 
-下のレシピは、リファレンス実装のプロキシより小さい設定です。結合テストの`agent_proxy.rb`が、各レシピを確かめます。キーをserver rewriteハンドラで確かめ、キーごとの同時のストリームを`limit_conn`で制限します。予算とフォールバックはありません。この設定は、同じレシピで両方のAPIを処理します。プロキシの後ろには、2つのAPIのモックがあります。モックは`test/soak/mock_llm.rb`で、テストのクライアントがポート12372と12373で起動します。
+下のレシピは、リファレンス実装のプロキシより小さい設定です。各レシピは、結合テストの`agent_proxy.rb`で確かめています。キーをserver rewriteハンドラで確かめ、キーごとの同時のストリームを`limit_conn`で制限します。予算とフォールバックはありません。この設定は、同じレシピで両方のAPIを処理します。プロキシの後ろには、2つのAPIのモックがあります。モックは`test/soak/mock_llm.rb`で、テストのクライアントがポート12372と12373で起動します。
 
-- server rewriteハンドラの`agent_proxy_auth.rb`は、`Authorization`の`Bearer`か`x-api-key`から、クライアントのキーを探します。既知でないキーには401を返します。nginxは、`error_page 401 @agent_proxy_401`に従って、そのレスポンスにAPIのエラーの形式のJSONのボディを付けます。このリクエストはupstreamに届かずに終わります。
+- server rewriteハンドラの`agent_proxy_auth.rb`は、`Authorization`の`Bearer`か`x-api-key`から、クライアントのキーを探します。登録されていないキーには401を返します。nginxは、`error_page 401 @agent_proxy_401`に従って、そのレスポンスにAPIのエラーの形式のJSONのボディを付けます。このリクエストはupstreamに届かずに終わります。
 - クライアントのキーごとに数える`limit_conn`は、同時に1つのリクエストだけを許します。1つ目のレスポンスがストリームで届いている間に同じキーで送った2つ目のリクエストには、JSONのボディと`retry-after`の付いた429が返ります。この429は、どのupstreamも送らないステータス460を経由して返すので、upstream自身の429はそのまま通ります。
 - accessハンドラの`agent_proxy_route.rb`は、JSONのボディの`model`を読んでupstreamブロックを選び、クライアントの認証情報の代わりにupstreamが受け取る認証情報を設定します。upstreamの無いモデルには403を返します。
 - `proxy_buffering off`にした`proxy_pass`は、レスポンスを届くたびに中継します。529のようなupstreamのエラーも、ボディとともにそのままクライアントに届きます。
-- log handlerの`agent_proxy_log.rb`は、リクエストごとに、キーのidと`$upstream_status`を1行に書きます。
+- logハンドラの`agent_proxy_log.rb`は、リクエストごとに、キーのidと`$upstream_status`を1行に書きます。
 
 ```sample
 label: development
@@ -73,7 +73,7 @@ compared: test/html/agent_proxy_limit.expected
 compared: test/html/agent_proxy_log.expected
 ```
 
-テストのクライアントの`test/t/cases/_agent_proxy_client.rb`は、各レシピのリクエストを`/v1/messages`へ送り、値を1行に1つずつ出力します。上のファイルは、Messages APIについてケースが比べる値です。ケースは`/v1/responses`でも同じレシピを比べ、各APIの50個のデルタのストリームが1バイトも違わずに届くことも確かめます。
+テストのクライアントの`test/t/cases/_agent_proxy_client.rb`は、各レシピのリクエストを`/v1/messages`へ送り、値を1行に1つずつ出力します。上の`.expected`のファイルには、Messages APIで比べる値が入っています。結合テストは`/v1/responses`でも同じレシピの値を比べ、各APIの50個のデルタのストリームが1バイトも違わずに届くことも確かめます。
 
 <a id="implementation-status-and-the-v3-target"></a>
 
@@ -89,15 +89,15 @@ v3で完成する予定の構成の図は、このページの後半にある3�
 
 ### 実装済み：認証と振り分け
 
-利用者キーの検査、キーごとの同時リクエスト制限、モデルの振り分け、認証情報の差し替えは実装済みです。[ローカルの試用](../start/README.md#モデルで転送先を選ぶ)で振り分けとキーの差し替えを試せます。上の完全なレシピは[`agent_proxy.rb`](../../../test/t/cases/agent_proxy.rb)が検証します。
+利用者キーの検査、キーごとの同時リクエスト制限、モデルの振り分け、認証情報の差し替えは実装済みです。[ローカルの試用](../start/README.md#モデルで転送先を選ぶ)で振り分けとキーの差し替えを試せます。上の完全なレシピは、[`agent_proxy.rb`](../../../test/t/cases/agent_proxy.rb)で確かめています。
 
 <a id="nextに実装済みストリーム中継"></a>
 
 ### 実装済み：ストリーム中継
 
-結合テストはmock upstreamを使い、Messages APIとResponses APIのバイト列とupstreamエラーを保つ中継を確認します。実プロバイダとの相互運用や、API形式の変換を保証するものではありません。
+結合テストでは、upstreamにモックを置いて、Messages APIとResponses APIのバイト列とupstreamのエラーを変えずに中継することを確かめています。このテストでは、プロバイダの実際のAPIとつないだ動作は確かめていません。このプロキシは、API形式の変換をしません。
 
-### 実装済み：最初のバイトの期限
+### 実装済み：レスポンスの最初のバイトまでのタイムアウト
 
 [`mruby_upstream_first_byte_timeout`](../../directives/README.md#mruby_upstream_first_byte_timeout)は、プロバイダのレスポンスヘッダが届くまでの時間に、`proxy_read_timeout`とは別の上限を設定します。`proxy_read_timeout`は、ストリームの最も長い休止より長くする必要があります。上のレシピのlocationは、upstreamブロックを変数で選びます。そのlocationでは、次のように書きます。
 
@@ -109,15 +109,15 @@ location = /v1/messages {
 }
 ```
 
-リクエストを受け付けたまま何も送らないプロバイダへの接続を、nginxは20秒で打ち切り、クライアントに504を返します。始まったストリームは、600秒まで休止できます。`proxy_next_upstream timeout non_idempotent`を書くと、nginxは504を返す代わりに、リクエストをupstreamブロックの次のサーバーへ送ります。最初のプロバイダが処理を始めていたPOSTは、二重に処理されます。[`upstream_first_byte_timeout.rb`](../../../test/t/cases/upstream_first_byte_timeout.rb)は、遅れて応答するサーバー、途中までしか送らないサーバー、応答しないサーバーを使って、このディレクティブの動作を確かめます。上のレシピと組み合わせたテストはありません。
+リクエストを受け付けたまま何も送らないプロバイダへの接続を、nginxは20秒で打ち切り、クライアントに504を返します。始まったストリームは、600秒まで休止できます。`proxy_next_upstream timeout non_idempotent`を書くと、nginxは504を返す代わりに、リクエストをupstreamブロックの次のサーバーへ送ります。このとき、最初のプロバイダがすでに処理を始めていると、同じPOSTが2回処理されます。このディレクティブの動作は、[`upstream_first_byte_timeout.rb`](../../../test/t/cases/upstream_first_byte_timeout.rb)で、遅れて応答するサーバー、途中までしか送らないサーバー、応答しないサーバーを使って確かめています。上のレシピと組み合わせたテストはありません。
 
 ### 実装済み：イベントのストリームから使用量を読む
 
-[`mruby_output_event_filter`](../../directives/README.md#mruby_output_event_filter-and-mruby_output_event_filter_code)は、プロバイダのストリームをCでイベントに区切り、`events=`に挙げたイベントごとに、nginxの次のフィルタがそのバイトを受け取った後でRubyを1回実行します。バイトは変えずにクライアントへ送ります。そのコードでは、`Nginx::Filter::Event#json`が、`message_start`と`message_delta`、または最後の`response.*`イベントから使用量を読みます。変数の`$mruby_event_count`、`$mruby_event_last`、`$mruby_event_first_time`は、フィルタが数えた値を、Rubyを使わずに`access_log`へ渡します。[`event_filter.rb`](../../../test/t/cases/event_filter.rb)は、mockのMessages APIとResponses APIのストリームで、この動作を確かめます。ディレクティブのリファレンスには、出力のトークン数をログに書くlocationの例があります。フィルタは`Content-Encoding`をデコードしません。ストリームを圧縮するプロバイダの前のlocationでは、`Accept-Encoding`を消します。
+[`mruby_output_event_filter`](../../directives/README.md#mruby_output_event_filter-and-mruby_output_event_filter_code)は、プロバイダのストリームをCでイベントに区切り、`events=`に挙げたイベントごとに、そのイベントのバイトを次のフィルタへ渡した後で、Rubyのコードを1回実行します。バイトは変えずにクライアントへ送ります。そのコードでは、`Nginx::Filter::Event#json`が、`message_start`と`message_delta`、または最後の`response.*`イベントから使用量を読みます。フィルタが数えた値は変数の`$mruby_event_count`、`$mruby_event_last`、`$mruby_event_first_time`に入るので、Rubyを使わずに`access_log`に書けます。この動作は、[`event_filter.rb`](../../../test/t/cases/event_filter.rb)で、モックが返すMessages APIとResponses APIのストリームを使って確かめています。ディレクティブのリファレンスには、出力のトークン数をログに書くlocationの例があります。フィルタは`Content-Encoding`をデコードしません。ストリームを圧縮するプロバイダの前のlocationでは、`Accept-Encoding`を消します。
 
 ### 実装済み：リファレンス実装のプロキシ
 
-[リファレンス実装のプロキシ](#リファレンス実装のプロキシを動かす)は、ここまでの機能を1つの設定にまとめた、Claude CodeとCodexのためのプロキシです。キーごとのトークンと金額の予算をshared dictに記録します。shared dictは、nginxの共有メモリに置くキーバリューストアで、すべてのワーカーが読み書きできます。ストリームから読んだ使用量は、プロンプトキャッシュのトークンも含めて、log handlerがキーに計上します。プロキシは、プロバイダごとのHostと認証情報を設定し、529のときはMessages APIの別のプロバイダへフォールバックします。キーごとに`GET /v1/models`に答え、WebSocketへのUpgradeのリクエストには400を返します。ストリームでないレスポンスの使用量は計上しません。この例で省いたことは、[英語のREADME](../../../examples/agent-proxy/README.md#what-the-example-leaves-out)に挙げています。
+[リファレンス実装のプロキシ](#リファレンス実装のプロキシを動かす)は、ここまでの機能を1つの設定にまとめた、Claude CodeとCodexのためのプロキシです。キーごとのトークンと金額の予算をshared dictに記録します。shared dictは、nginxの共有メモリに置くキーバリューストアで、すべてのワーカーが読み書きできます。ストリームから読んだ使用量は、プロンプトキャッシュのトークンも含めて、logハンドラがキーに計上します。プロキシは、プロバイダごとのHostと認証情報を設定し、529のときはMessages APIの別のプロバイダへフォールバックします。キーごとに`GET /v1/models`に答え、WebSocketへのUpgradeのリクエストには400を返します。ストリームでないレスポンスの使用量は計上しません。この例で省いたことは、[英語のREADME](../../../examples/agent-proxy/README.md#what-the-example-leaves-out)に挙げています。
 
 2026年12月7日に、Claude Code 2.1.221とCodex CLI 0.174.0を、Anthropic APIとOpenAI APIをプロバイダにしたリファレンス実装のプロキシにつないで動かしました。どちらのクライアントも、下の設定で動きました。この試験で、リファレンス実装のプロキシの不具合が2つ見つかり、今は直っています。2つの不具合は、プロンプトキャッシュのトークンを数えていなかったことと、プロバイダが圧縮したストリームのイベントを読めていなかったことです。2026年12月8日に、直した後のプロキシに、同じ方法でClaude Code、Codex、curlをつないで動かしました。クライアントは`Accept-Encoding`で圧縮を受け付けると伝えましたが、どのストリームも圧縮されずにクライアントへ届き、プロキシはその使用量を計上しました。プロキシは、Messages APIでキャッシュへ書き込んだトークンとキャッシュから読んだトークンを、Claude Codeが記録した使用量と同じ数だけ計上しました。Responses APIでキャッシュへ書き込んだトークンも、Codexが記録した数と同じだけ計上しました。Responses APIのキャッシュの読み出しは、実際のクライアントでは観測していないので、モックを使うテストで確かめています。
 
@@ -191,7 +191,11 @@ wire_api = "responses"
 
 2026年12月7日の試験では、Codex CLI 0.174.0は上のプロバイダの設定のままで動きました。Codexは`Accept-Encoding: zstd,gzip`を送り、プロキシはこのヘッダも消します。`GET /v1/models`は送りませんでした。gitのリポジトリの外のディレクトリで`codex exec`を動かすときは、`--skip-git-repo-check`が要ります。Codexは、失敗したリクエストを`request_max_retries`の回数まで送り直し、途中で切れたストリームを`stream_max_retries`の回数まで送り直します。既定の値は、それぞれ4と5です。送り直すたびにプロバイダへのリクエストが増えるので、値を小さくすると、1回の失敗で増えるリクエストの数を抑えられます。
 
-出典：Codexの[Advanced configuration](https://learn.chatgpt.com/docs/config-file/config-advanced)と[Configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)(2026-12-06に読んだもの)、およびコミット[`4a7cc49`](https://github.com/openai/codex/tree/4a7cc49a2350e06aed1fcda8125a043bc18ed36b)のソースコードです。`codex-rs/model-provider-info/src/lib.rs`の`ModelProviderInfo`(既定のベースURLの`https://api.openai.com/v1`、`env_key`、`supports_websockets`)、`codex-rs/codex-api/src/endpoint/responses.rs`と`models.rs`(パスの`/responses`と`models`)、`codex-rs/model-provider/src/auth.rs`と`bearer_auth_provider.rs`(`env_key`の環境変数の値を`Authorization: Bearer`で送ること)を読みました。
+出典は、2026-12-06に読んだCodexの[Advanced configuration](https://learn.chatgpt.com/docs/config-file/config-advanced)と[Configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)、およびコミット[`4a7cc49`](https://github.com/openai/codex/tree/4a7cc49a2350e06aed1fcda8125a043bc18ed36b)のソースコードです。ソースコードで読んだファイルは、項目ごとに次のとおりです。
+
+- 既定のベースURLの`https://api.openai.com/v1`、`env_key`、`supports_websockets`：`codex-rs/model-provider-info/src/lib.rs`の`ModelProviderInfo`
+- パスの`/responses`と`models`：`codex-rs/codex-api/src/endpoint/responses.rs`と`models.rs`
+- `env_key`の環境変数の値を`Authorization: Bearer`で送る処理：`codex-rs/model-provider/src/auth.rs`と`bearer_auth_provider.rs`
 
 ## OpenTelemetryでリクエストを追跡する
 
@@ -219,14 +223,14 @@ http {
 }
 ```
 
-`$otel_trace_id`を`log_format`に入れると、アクセスログの行からそのトレースをたどれます。トークンの数を変数に設定するのは、log handlerです。spanの属性がトークンの数を読めるかどうかは、リクエストの終わりにnginxがこのモジュールのハンドラとngx_mrubyのハンドラをどの順で動かすかによります。この順序は、このリポジトリでは試していません。このリポジトリはこのモジュールをビルドしておらず、この設定を動かすテストもありません。
+`$otel_trace_id`を`log_format`に入れると、アクセスログの行からそのトレースをたどれます。トークンの数を変数に設定するのは、logハンドラです。spanの属性がトークンの数を読めるかどうかは、リクエストの終わりにnginxがこのモジュールのハンドラとngx_mrubyのハンドラをどの順で動かすかによります。この順序は、このリポジトリでは試していません。このリポジトリはこのモジュールをビルドしておらず、この設定を動かすテストもありません。
 
 ## v3.0の<wbr>リクエスト
 
 ```diagram
 agent-proxy-request
 label: development
-caption: モデルAPIの中継を通るリクエストのステップを、`next`で動く順に示します。レシピは`agent_proxy.rb`が、リファレンス実装のプロキシは`agent_reference.rb`が確かめます。
+caption: モデルAPIの中継を通るリクエストのステップを、`next`で動く順に示します。レシピは`agent_proxy.rb`で、リファレンス実装のプロキシは`agent_reference.rb`で確かめています。
 source: docs/proposals/v3-plan.md 414-454 565-583
 source: test/conf/conf.d/60-agent-proxy.conf 14-111
 source: examples/agent-proxy/nginx.conf 13-124
@@ -250,11 +254,11 @@ source: docs/proposals/v3-plan.md 414-454 565-583
 source: test/conf/conf.d/60-agent-proxy.conf 44-55
 source: examples/agent-proxy/nginx.conf 74-102
 at: 48ec46aaa 2026-12-07
-deadline: 最初の<wbr>バイトの<wbr>期限までに<wbr>レスポンスヘッダを<wbr>送らない<wbr>プロバイダを<wbr>打ち切る<wbr>(`upstream_first_byte_timeout.rb`)
+deadline: レスポンスヘッダを<wbr>送らない<wbr>プロバイダを、<wbr>最初の<wbr>バイトまでの<wbr>タイムアウトで<wbr>打ち切る<wbr>(`upstream_first_byte_timeout.rb`)
 relay: nginxが<wbr>プロバイダの<wbr>イベントを、<wbr>届くたびに<wbr>変えずに<wbr>中継する<wbr>(`agent_proxy.rb`)
 frame: イベントフィルタが<wbr>Cで<wbr>イベントを<wbr>区切り、<wbr>指定した<wbr>イベントごとに<wbr>Rubyを<wbr>1回<wbr>呼ぶ<wbr>(`event_filter.rb`)
 usage: `AgentProxy.read_usage`が、<wbr>使用量を<wbr>含む<wbr>イベントから、<wbr>入力、<wbr>出力、<wbr>プロンプトキャッシュの<wbr>トークン数を<wbr>読む
-charge: リクエストの<wbr>終わりに、<wbr>ログの<wbr>ハンドラの<wbr>`AgentProxy.charge`が<wbr>キーに<wbr>計上し、<wbr>トークン数と<wbr>金額を<wbr>変数に<wbr>入れる
+charge: リクエストの<wbr>終わりに、<wbr>logハンドラの<wbr>`AgentProxy.charge`が<wbr>キーに<wbr>計上し、<wbr>トークン数と<wbr>金額を<wbr>変数に<wbr>入れる
 cost: その後で<wbr>`access_log`が、<wbr>トークン数と<wbr>金額を<wbr>含む<wbr>行を<wbr>書く<wbr>(`log_before_access_log.rb`)
 ```
 
@@ -271,7 +275,7 @@ at: 48ec46aaa 2026-12-07
 own-errors: プロキシは<wbr>401と<wbr>429を<wbr>APIの<wbr>形式の<wbr>JSONで<wbr>自分で<wbr>返し、<wbr>リファレンス実装の<wbr>プロキシは<wbr>400と<wbr>403も<wbr>同じ<wbr>形式で<wbr>返す
 models: `GET /v1/models`には、<wbr>プロキシが<wbr>キーの<wbr>モデルの<wbr>一覧を<wbr>自分で<wbr>返す
 pass: `POST /v1/messages`と<wbr>`POST /v1/responses`は、<wbr>ストリームも<wbr>含めて<wbr>そのまま<wbr>通る
-upstream-errors: プロバイダの<wbr>エラーは<wbr>ボディとともに<wbr>届き、<wbr>期限までに<wbr>ヘッダが<wbr>届かなければ<wbr>プロキシが<wbr>504を<wbr>返す
+upstream-errors: プロバイダの<wbr>エラーは<wbr>ボディとともに<wbr>届き、<wbr>タイムアウトの<wbr>時間内に<wbr>ヘッダが<wbr>届かなければ<wbr>プロキシが<wbr>504を<wbr>返す
 upgrade: リファレンス実装の<wbr>プロキシは、<wbr>Responses APIの<wbr>WebSocketへの<wbr>`Upgrade`の<wbr>リクエストを<wbr>400で<wbr>拒否する
 ```
 
@@ -279,7 +283,7 @@ upgrade: リファレンス実装の<wbr>プロキシは、<wbr>Responses APIの
 
 ## リクエスト<wbr>あたりの<wbr>コスト
 
-perfのレーンの`test/perf/compare.sh`は、nginxがリクエストごとに実行する命令の数を、callgrindで数えます。`test/soak/handlers/`にあるレーンのハンドラの`agent_auth.rb`と`agent_route.rb`は、レーン自身の設定で、上のレシピと同じようにクライアントのキーを探し、ボディの`model`で振り分けます。測った日は2026年10月14日です。条件は、`PERF_N=20000`、nginx 1.31.6、aarch64のUbuntu 22.04のコンテナです。測ったのは、`next`のコミット`bc2488a`のツリーに、#561のmruby 4.0.0を入れたものです。結果を次に示します。
+性能を比べるスクリプトの`test/perf/compare.sh`は、nginxがリクエストごとに実行する命令の数を、callgrindで数えます。下の表の2つのシナリオでは、`test/soak/handlers/`にある`agent_auth.rb`と`agent_route.rb`を動かします。この2つは、比較用の設定の中で、上のレシピと同じようにクライアントのキーを探し、ボディの`model`で振り分けます。測った日は2026年10月14日です。条件は、`PERF_N=20000`、nginx 1.31.6、aarch64のUbuntu 22.04のコンテナです。測ったのは、`next`のコミット`bc2488a`のツリーに、#561のmruby 4.0.0を入れたものです。結果を次に示します。
 
 | 測った処理 | リクエストあたりの命令の数。括弧の中はGCを除いた数 |
 |---|---|

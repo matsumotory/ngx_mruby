@@ -1097,11 +1097,12 @@ Known, not fixed here:
 - A numeric column header written as code in the Markdown (`b3df70f` in
   the performance table of `/releases/v2.7.1/`) stays monospace, as code
   (4.3, item 2).
-- On `/v2/ja/`, five failures of `check-japanese-lines.mjs --v2-ja` that
-  predate this section, in the 2.x documents of `master` (a heading that
-  ends with one character on the release notes of 2.7.1 to 2.7.3, an h3
-  of 2.7.1 at 1440 px, the English title of `/v2/ja/reference/ruby/` on two
-  lines); `check:ci` checks `/v2/ja/` itself.
+- On `/v2/ja/`, failures of `check-japanese-lines.mjs --v2-ja` that
+  predate this section, in the Japanese release notes of 2.x on `master`
+  (a heading that ends with one character on the release notes of 2.7.1
+  to 2.7.3, an h3 of 2.7.1 at 1440 px); `check:ci` checks `/v2/ja/`
+  itself. The English pages of 2.x under `/v2/ja/` no longer fail on their
+  English titles: since #952 the check measures only their notice.
 
 Checks:
 
@@ -1116,8 +1117,10 @@ Checks:
   first unit of the next line; the counts of blocks that take it, of lines
   that start with closing punctuation (JLREQ 3.1.7) and of the gaps in the
   middle of blocks by what follows them, printed, not failed (`--middle`
-  lists the gaps that no unit explains); `--v2-ja` measures every page of
-  `/v2/ja/`.
+  lists the gaps that no unit explains); `--v2-ja` measures the Japanese
+  release notes under `/v2/ja/` in full; on the 2.x pages that show the
+  English text under the notice `v2-english`, it measures only that
+  notice, as it does on the English fallback pages of 3.x.
 - `check-code-layout.mjs`: at the text size of the patterns, no continued
   line that the narrow cap puts left of its text; every continued line of a wrapped code line
   starts at least half a character right of the first non-space character

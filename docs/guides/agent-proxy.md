@@ -150,9 +150,10 @@ are checked by [`agent_proxy.rb`](../../test/t/cases/agent_proxy.rb).
 
 ### Implemented on next: streamed relay
 
-The integration case checks byte-for-byte Messages/Responses relay and
-upstream-error passthrough against mock upstreams. This is not a claim of
-real-provider interoperability or conversion between API formats.
+The integration case checks, against mock upstreams, that the relay passes
+Messages API and Responses API streams through byte for byte, upstream
+errors included. It does not test the relay against a provider's real API,
+and the relay does not convert between API formats.
 
 ### Implemented on next: first-byte deadline
 
@@ -170,11 +171,11 @@ location = /v1/messages {
 }
 ```
 
-A provider that accepts the request and sends nothing is given up after 20
-seconds, and the client gets 504. A stream that has begun may pause for up to
+If a provider accepts the request and then sends nothing, nginx gives up
+after 20 seconds, and the client gets 504. A stream that has begun may pause for up to
 600 seconds. With `proxy_next_upstream timeout non_idempotent`, nginx sends
 the request to the next server of the block instead; a POST that the first
-provider has begun to work on is then worked on twice.
+provider has already begun to process is then processed twice.
 [`upstream_first_byte_timeout.rb`](../../test/t/cases/upstream_first_byte_timeout.rb)
 checks the directive against servers that answer late, in parts or never,
 not with the recipes above.
@@ -189,7 +190,7 @@ the usage of `message_start` and `message_delta`, or of the terminal
 `response.*` event, and the variables `$mruby_event_count`,
 `$mruby_event_last` and `$mruby_event_first_time` give `access_log` the
 filter's counts without Ruby. [`event_filter.rb`](../../test/t/cases/event_filter.rb)
-checks it against Messages and Responses streams of a mock; the directive
+checks it against Messages API and Responses API streams from a mock; the directive
 reference has a location that logs the output tokens. The filter does not
 decode `Content-Encoding`, so a location in front of a provider that
 compresses its stream clears `Accept-Encoding`.

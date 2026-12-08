@@ -1,6 +1,6 @@
 # はじめに
 
-手元のプロキシから2つのmock APIへリクエストを送ります。Rubyを編集して、同じリクエストの転送先を変えます。リクエストごとの転送先は、アクセスログで確かめます。プロバイダのアカウントやAPIキーは不要です。mockは転送先と認証情報の確認用で、文章生成やLLMへの接続は行いません。
+手元のプロキシから2つのモックAPIへリクエストを送ります。Rubyを編集して、同じリクエストの転送先を変えます。リクエストごとの転送先は、アクセスログで確かめます。プロバイダのアカウントやAPIキーは不要です。モックは転送先と認証情報の確認用で、文章生成やLLMへの接続は行いません。
 
 これは<strong>v3の開発ブランチ<code>next</code></strong>を試す構成です。リリース済みv3のイメージや本番用の設定ではありません。基本的なRubyのレスポンスハンドラを試す`/hello`も残しています。
 
@@ -8,7 +8,7 @@
 
 Composeプラグイン付きのDocker（`docker compose`）、git、curl、ネットワーク接続が必要です。初回はソースからnginxとmrubyをビルドします。nginxはnginx.orgから、`build_config.rb.lock`で固定したgemはGitHubから取得します。以降はイメージを再利用します。検証済みのv3のイメージは、まだ提供していません。
 
-[`compose.yaml`](../../../examples/start/compose.yaml)のポート8080は`127.0.0.1`だけで公開します。2つのmock APIはコンテナ内のループバックで待ち受け、ホストには公開しません。キーはすべて公開のデモ用文字列です。公開サービスでは使用しないでください。
+[`compose.yaml`](../../../examples/start/compose.yaml)のポート8080は`127.0.0.1`だけで公開します。2つのモックAPIはコンテナ内のループバックで待ち受け、ホストには公開しません。キーはすべて公開のデモ用文字列です。公開サービスでは使用しないでください。
 
 ## ローカルプロキシを<wbr>起動する
 
@@ -24,7 +24,7 @@ $ docker compose up --build --wait
 
 ## モデルで<wbr>転送先を選ぶ
 
-ローカルの利用者キーを付けてモデルAを送ります。nginxはキーを確認し、`route.rb`の対応表からモデルを探し、利用者の認証情報を置き換えてボディを転送します。mockの応答は転送先を示し、利用者キーではなく、その転送先専用の認証情報を受け取ったことを確認します。
+ローカルの利用者キーを付けてモデルAを送ります。nginxはキーを確認し、`route.rb`の対応表からモデルを探し、利用者の認証情報を置き換えてボディを転送します。モックの応答は転送先を示し、利用者キーではなく、その転送先専用の認証情報を受け取ったことを確認します。
 
 `client.conf`にローカルURLとデモ用ヘッダをまとめています。以下のコマンドではモデルを変えます。設定全文は後半にあります。
 
@@ -52,7 +52,7 @@ $ curl -K client.conf -d '{"model": "mock-model-b"}'
 
 ## リクエストを変えずに<wbr>転送先を変える
 
-対応表でモデルAの転送先と上流用の認証情報を**両方**変更します。コマンドは元のファイルを`route.rb.orig`に保存します。マウントされたRubyハンドラには`cache`を指定していないため、次のリクエストで変更を読み取り、nginxの設定のリロードは不要です。
+対応表で、モデルAの転送先と、その転送先へ送る認証情報を**両方**変更します。コマンドは元のファイルを`route.rb.orig`に保存します。マウントされたRubyハンドラには`cache`を指定していないため、次のリクエストで変更を読み取り、nginxの設定のリロードは不要です。
 
 ```console
 $ sed -i.orig 's/local_api_a/local_api_b/;s/upstream-a/upstream-b/' route.rb
@@ -78,7 +78,7 @@ $ curl -K client.conf -d '{"model": "mock-model-a"}'
 
 ## 拒否するリクエストを<wbr>確認する
 
-利用者キーがない、または未知のキーなら401、対応表にないモデルなら403、不正なJSONなら400です。これらのリクエストはプロキシで終了し、mock APIへは届きません。
+利用者キーがない、または未知のキーなら401、対応表にないモデルなら403、不正なJSONなら400です。これらのリクエストはプロキシで終了し、モックAPIへは届きません。
 
 ```console
 $ curl -sS localhost:8080/v1/responses -d '{}' -o /dev/null -w '%{http_code}\n'
@@ -113,7 +113,7 @@ $ docker compose logs --no-log-prefix nginx | grep req-2
 
 ## 実行する<wbr>ファイル
 
-`nginx.conf`はaccessハンドラ、logハンドラ、名前付きupstream、mockのエンドポイントを接続します。基本の`/hello`ハンドラも残しています。このフォルダはコンテナ内へ読み取り専用でマウントされるため、ファイルはホストの側で編集してください。
+`nginx.conf`はaccessハンドラ、logハンドラ、名前付きupstream、モックのエンドポイントを接続します。基本の`/hello`ハンドラも残しています。このフォルダはコンテナ内へ読み取り専用でマウントされるため、ファイルはホストの側で編集してください。
 
 ```text title="client.conf"
 # Local demonstration credentials, not for a public service.
@@ -258,7 +258,7 @@ Nginx.rputs JSON.pretty_generate({
 
 ## 基本のレスポンス<wbr>ハンドラを試す
 
-`hello.rb`はnginxのworker内でRubyを動かし、upstreamを使わずにレスポンスを書きます。挨拶を変更してもう一度リクエストを送り、その後で元へ戻します。
+`hello.rb`はnginxのワーカー内でRubyを動かし、upstreamを使わずにレスポンスを書きます。挨拶を変更してもう一度リクエストを送り、その後で元へ戻します。
 
 ```ruby title="hello.rb"
 # The content handler of the start page (examples/start/nginx.conf).

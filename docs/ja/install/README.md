@@ -114,7 +114,7 @@ tar -xzf ngx_mruby-3.0.0.tar.gz && cd ngx_mruby-3.0.0
 
 `NGX_MRUBY_CORE_GEMS`が挙げるgemが、ビルドするmrubyの`mrbgems`ディレクトリに無いと、mrubyのビルドは止まります。たとえば、`./configure --with-mruby-root`で別のバージョンのmrubyを指定したときです。一覧を書き換えるか、mrubyのビルドの環境で`NGX_MRUBY_ALLOW_MISSING_CORE_GEMS=1`を設定して、通知を出してそれらのgemを飛ばしてください。
 
-mruby-ioはデフォルトに含まれます。ファイル・ソケット・sleep・Redisの処理は、workerをブロックする場合があります。
+mruby-ioはデフォルトに含まれます。ファイル・ソケット・sleep・Redisの処理は、ワーカーをブロックする場合があります。
 
 同梱gemでも、nginxのイベント処理に対応するとは限りません。各APIの制約は[リファレンス](../../class_and_method/README.md)にあります。
 
@@ -193,7 +193,7 @@ make install
 
 デフォルトのprefixは`$PWD/build/nginx`です。ビルドするユーザーが書き込めれば、`sudo`は必要ありません。
 
-上流のgit checkoutを指定すると、nginx.orgのtarball取得に依存せずビルドできます。`NGINX_SRC_ENV`を省略すると、checkout内の`nginx_version`を使います。この開発版の設定は1.31.10です。他の版を選ぶ場合は、`nginx -V`と上流の変更を確認してください。
+nginxのgit checkoutを指定すると、nginx.orgのtarball取得に依存せずビルドできます。`NGINX_SRC_ENV`を省略すると、checkout内の`nginx_version`を使います。この開発版の設定は1.31.10です。他の版を選ぶ場合は、`nginx -V`の出力と、nginxのCHANGESに書かれた変更点を確認してください。
 
 `NGINX_SRC_ENV`は既存のnginxソースを選びます。インストールまで終わる前に、そのツリーを消さないでください。
 
@@ -375,7 +375,7 @@ started=0
 
 `Date`・`Server`は環境依存です。
 
-例はcontentフェーズで動き、リクエストをまたぐRuby状態を使いません。reloadはmasterプロセスを残してworkerを入れ替えます。graceful quitは、この実行用ディレクトリのPIDファイルを使います。
+例はcontentフェーズで動き、リクエストをまたぐRuby状態を使いません。reloadはマスタープロセスを残してワーカーを入れ替えます。graceful quitは、この実行用ディレクトリのPIDファイルを使います。
 
 ### 5-A. スクリプトファイル
 

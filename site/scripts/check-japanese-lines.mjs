@@ -50,7 +50,10 @@
 // places. --ja-face noto sets Japanese in Noto Sans JP on any system, so
 // that a run on macOS sees what CI sees. --pages limits the run to the
 // pages named; --v2-ja runs every Japanese page of the 2.x build under
-// /v2/ja/.
+// /v2/ja/. A 2.x page under /v2/ja/ other than the release notes shows the
+// English page with the notice v2-english (FallbackContentNotice.astro):
+// as on the English fallback pages of 3.x, only its notice is measured,
+// not its English headings and text.
 //
 // --engine runs one engine, and so its pattern only. It exits 1 and lists
 // every failure by page, engine, size and element.
@@ -376,8 +379,10 @@ async function main() {
   }
   const pages = opt.pages ?? loadManifest(opt.manifest).filter((p) => p.lang === 'ja' && !p.home).map((p) => `/${p.route}/`);
   // One page of each kind of notice (its English text is not measured); with
-  // --pages, the English fallback pages among the pages named
-  const noticePages = opt.pages ? japaneseNoticePages(opt.pages) : [GENERATED_REFERENCE[0], NOT_TRANSLATED_YET[0]].filter(Boolean).map((r) => `/ja/${r}/`);
+  // --pages or --v2-ja, the English fallback pages among the pages named, and
+  // the 2.x pages among them whose built page has the notice v2-english.
+  const v2English = (page) => page.startsWith('/v2/ja/') && fs.readFileSync(path.join(opt.dist, page, 'index.html'), 'utf8').includes('data-notice="v2-english"');
+  const noticePages = opt.pages ? [...japaneseNoticePages(opt.pages), ...opt.pages.filter(v2English)] : [GENERATED_REFERENCE[0], NOT_TRANSLATED_YET[0]].filter(Boolean).map((r) => `/ja/${r}/`);
   if (!opt.pages) pages.push(...noticePages);
   if (!pages.length) {
     console.error('check-japanese-lines: no Japanese page to check');

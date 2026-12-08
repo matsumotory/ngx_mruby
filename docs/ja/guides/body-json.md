@@ -22,7 +22,7 @@ response: test/html/guide_body_json.response
 ## 気を<wbr>つけること
 
 - `get_body`と同じく、locationに`mruby_enable_read_request_body on`が要ります。nginxがボディを読み終える前に動くハンドラから呼ぶと、`RuntimeError`になります。
-- ボディ全体が1つの正しいJSONになっていないときと、パスのキーが同じオブジェクトに2回以上あるときは、`Nginx::JSONError`になります。同じキーが繰り返されたときにどちらを使うかは、JSONパーサーによって違います。そのため、ハンドラが確かめたモデルと、上流が使うモデルが食い違うおそれがあります。
+- ボディ全体が1つの正しいJSONになっていないときと、パスのキーが同じオブジェクトに2回以上あるときは、`Nginx::JSONError`になります。同じキーが繰り返されたときにどちらを使うかは、JSONパーサーによって違います。そのため、ハンドラが確かめたモデルと、upstreamが使うモデルが食い違うおそれがあります。
 - リクエストの`Content-Type`は確かめません。どのメディアタイプを受け付けるかは、ハンドラで決めます。
 - 返した値は、ほかのRubyの値と同じです。10 MiBより長いStringは`ArgumentError`になり、大きなArrayやHashはワーカーのメモリを使います。メッセージの配列全体ではなく、ハンドラが使う値だけを読んでください。
 - パスの書き方、JSONの値ごとのRubyのクラス、1回目と2回目以降の呼び出しのコストは、[英語のメソッドのリファレンス](../../class_and_method/README.md#nginxrequestbody_jsonpath---object)にあります。
