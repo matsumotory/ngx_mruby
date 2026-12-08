@@ -1,8 +1,8 @@
 name: image-rebuilds
 
-# The daily rebuild of the images of the 3.x releases on a new base image. The images (ghcr.io/matsumotory/ngx_mruby) are built by
-# .github/workflows/images.yml, which only the 3.x tags have ("The tarball
-# and the images of a 3.x release" in docs/releases/README.md on next).
+# The daily rebuild of the images of the v3 releases on a new base image. The images (ghcr.io/matsumotory/ngx_mruby) are built by
+# .github/workflows/images.yml, which only the v3 tags have ("The tarball
+# and the images of a v3 release" in docs/releases/README.md on next).
 # When nginx publishes a new patch, or the official nginx image is rebuilt
 # for its base, the images of the release are built again on the new base
 # and pushed under the same tags, without a go-ahead: they carry the module

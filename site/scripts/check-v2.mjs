@@ -4,7 +4,7 @@
 // - every page of generated/pages-v2.json is built under /v2/, and every
 //   HTML file under /v2/ is a page of the 2.x build (its canonical URL is
 //   under https://ngx.mruby.org/v2/);
-// - every 2.x page carries the 2.x banner of 3.4 (data-banner="v2"), in
+// - every 2.x page carries the v2 banner of 3.4 (data-banner="v2"), in
 //   the language of the page, with its link to the v3 documentation; no
 //   3.x page carries it;
 // - the banner of a release that is not out yet (3.4,
@@ -212,16 +212,16 @@ for (const file of files2) {
   checkGuideOrder(all, where, ja);
   const found = all.filter((e) => attr(e, 'dataBanner') === 'v2');
   if (found.length !== 1) {
-    problems.push(`${where}: ${found.length} 2.x banners (data-banner="v2"), not 1`);
+    problems.push(`${where}: ${found.length} v2 banners (data-banner="v2"), not 1`);
   } else {
     const banner = found[0];
     const link = elements(banner).find((e) => e.tagName === 'a');
     const want = ja ? '/ja/docs/' : '/docs/';
-    if (!link || attr(link, 'href') !== want) problems.push(`${where}: the 2.x banner has no link to ${want}`);
+    if (!link || attr(link, 'href') !== want) problems.push(`${where}: the v2 banner has no link to ${want}`);
     const text = textContent(banner);
     if (!/v2(?![.\d])/.test(text) || !/v3(?![.\d])/.test(text)) problems.push(`${where}: the v2 banner does not name the v2 and v3 lines: "${text.trim()}"`);
-    if (ja && !/[ぁ-んァ-ン]/.test(text)) problems.push(`${where}: the 2.x banner of a Japanese page is not in Japanese`);
-    if (!ja && /[ぁ-んァ-ン]/.test(text)) problems.push(`${where}: the 2.x banner of an English page is not in English`);
+    if (ja && !/[ぁ-んァ-ン]/.test(text)) problems.push(`${where}: the v2 banner of a Japanese page is not in Japanese`);
+    if (!ja && /[ぁ-んァ-ン]/.test(text)) problems.push(`${where}: the v2 banner of an English page is not in English`);
     banners++;
   }
   const version = all.filter((e) => e.tagName === 'a' && hasClass(e, 'version-link'));
@@ -240,7 +240,7 @@ for (const file of files3) {
   const tree = readHtml(path.join(opt.dist, file));
   const where = urlPath(file);
   const all = elements(tree);
-  if (all.some((e) => attr(e, 'dataBanner') === 'v2')) problems.push(`${where}: a 3.x page carries the 2.x banner`);
+  if (all.some((e) => attr(e, 'dataBanner') === 'v2')) problems.push(`${where}: a v3 page carries the v2 banner`);
   const ja = langOf(tree) === 'ja';
   checkUnreleased(all, where, ja);
   checkReleaseOrder(all, where, ja);
