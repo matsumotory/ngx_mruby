@@ -1,6 +1,6 @@
 # Site review for PR #956
 
-Rendered screenshots for [PR #956](https://github.com/matsumotory/ngx_mruby/pull/956), captured on 2026-12-08 from the committed site at `1fc84623d71a54592d1f67cd9be631ab7aeb4c2b` after incorporating #955.
+Rendered screenshots for [PR #956](https://github.com/matsumotory/ngx_mruby/pull/956), captured on 2026-12-08 from the committed site at `d88ce6ec7d74f3db393b80932b6c78336b883037` after incorporating #955.
 
 This branch stores public visual review evidence only. It is not a deployment branch and is not intended to merge into `next`.
 
