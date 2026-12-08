@@ -79,7 +79,7 @@ when "message_delta"
 end
 ```
 
-The test checks that all four events reach the client unchanged and that the access log contains the expected token counts. The event filter observes the stream; it cannot change or stop events. It does not decode compressed responses. See [reading usage from SSE](event-filter.md) for the complete sample, event-size limits and the configuration for uncompressed responses.
+The test checks that all four events reach the client in order and that the access log contains the expected token counts. The event filter observes the stream; it cannot change or stop events. It does not decode compressed responses. See [reading usage from SSE](event-filter.md) for the complete sample, event-size limits and the configuration for uncompressed responses.
 
 <nav class="example-sources" aria-label="Stream usage sources">
 <a href="https://github.com/matsumotory/ngx_mruby/blob/next/test/conf/conf.d/85-guide-event-filter.conf#L14-L19">nginx configuration</a>
