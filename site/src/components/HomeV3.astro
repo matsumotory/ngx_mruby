@@ -193,9 +193,6 @@ const docsLinks = [
         <p><a href={stableDocs}>{ja ? 'v2系の導入と仕様' : 'v2 install and reference'}</a> · <a href={prefix + '/releases/migration/'}>{ja ? '移行ガイド' : 'Migration guide'}</a></p>
       </div>
     </div>
-    <ul class="documentation-links">
-      {guideLinks.map(([href, name]) => <li><a href={prefix + href}>{name}</a></li>)}
-    </ul>
     <p class="version-plan">{ja ? '今後はMCPのツール認可、クライアントごとのツール制御、AIクローラーへの対応を進めます。' : 'The roadmap covers MCP tool authorization, client-specific tool profiles and AI crawler controls.'} <a href={prefix + '/guides/edge-control/'}>{ja ? '今後の用途と設計状況' : 'Planned uses and design status'}</a></p>
   </section>
 
@@ -204,7 +201,7 @@ const docsLinks = [
       <h2 id="docs-title">{ja ? 'ドキュメント' : 'Documentation'}</h2>
     </div>
     <ul class="documentation-links">
-      {docsLinks.map(([href, name]) => <li><a href={prefix + href}>{name}</a></li>)}
+      {[...docsLinks, ...guideLinks].map(([href, name]) => <li><a href={prefix + href}>{name}</a></li>)}
     </ul>
   </section>
 </div>

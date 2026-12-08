@@ -4,8 +4,8 @@ Status: decided on 2026-10-15 (section 7); the visual choices of step 2
 (2026-10-19) were replaced by the rebrand of 2026-12-08, whose rules are
 in `site/DESIGN.md` (section 4). The decisions of 2026-12-08 on the site as the
 site of a middleware OSS, and the handover of the site, are in
-[site-middleware-oss.md](site-middleware-oss.md), which wins where the two
-differ. Steps 1 and 2 of
+[site-middleware-oss.md](site-middleware-oss.md). The current homepage
+direction below records the later adopted decisions. Steps 1 and 2 of
 section 6 are implemented (#591, #607), and step 3 (#617): the owner
 approved the definition and the first diagram on 2026-10-29 with two small
 fixes (section 7). Step 4 is implemented (#618 to #623), except the
