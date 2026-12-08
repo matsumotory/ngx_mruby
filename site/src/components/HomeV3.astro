@@ -37,7 +37,7 @@ const startCommands = startBlock[1].split('\n').filter(line => line.startsWith('
     <div class="home-copy">
     <p class="lede">{ja ? 'ngx_mrubyはnginxの処理をRubyで拡張するモジュールです。AIアプリケーションとモデルAPIの間に置き、利用者キーをRubyで確認し、モデル別の転送先と、そこへ送る認証情報を選ぶAIゲートウェイを構成できます。' : 'ngx_mruby extends nginx with Ruby. Between an AI application and a model API, it can form an AI gateway whose Ruby rules check client keys and select model routes and upstream credentials.'}</p>
     <p>{ja ? 'ここでのAIアプリケーションは、チャットの画面からエージェントやMCPのホストまで、モデルAPIやMCPサーバーを呼び出すソフトウェア全般です。' : 'Here an AI application is any software that calls a model API or an MCP server, from chat front ends to agents and MCP hosts.'}</p>
-    <p>{ja ? 'shared dictは、nginxの共有メモリに置くキーバリューストアで、すべてのワーカーが読み書きできます。下では、shared dictでAPIキーごとのリクエスト数を制限する例と、AIゲートウェイで2つのモデルAPIを受けてトークンをキーごとに計上する例を紹介します。MCPゲートウェイなどへの拡張は、後半のユースケースで設計状況とともに説明しています。' : 'The examples below use a shared dictionary to limit requests per API key, and an AI gateway that takes two model APIs and charges their tokens to each key. Later use cases describe proposed extensions, including an MCP gateway, with their design status.'}</p>
+    <p>{ja ? 'shared dictは、nginxの共有メモリに置くキーバリューストアで、すべてのワーカーが読み書きできます。下では、shared dictでAPIキーごとのリクエスト数を制限する例と、AIゲートウェイで2つのモデルAPIを受けてトークンを利用者キーごとに計上する例を紹介します。MCPゲートウェイなどへの拡張は、後半のユースケースで設計状況とともに説明しています。' : 'The examples below use a shared dictionary to limit requests per API key, and an AI gateway that takes two model APIs and charges their tokens to each client key. Later use cases describe proposed extensions, including an MCP gateway, with their design status.'}</p>
     </div>
     <p class="actions"><a class="button-primary" href="#try-title">{ja ? '手元で試す' : 'Try it locally'}</a></p>
     <HeroTrace lang={lang} />

@@ -57,8 +57,9 @@ export function agentGatewayExample(repo) {
     '',
     ...lines(proxy, '  def admit(r)', "    dict = Nginx::SharedDict['agent_usage']", "    route(r, spec['provider'])"),
   ]);
-  // The event filter: the kinds of event and the usage it reads.
-  const readUsage = dedent(lines(proxy, '  def read_usage(r)', '    e = Nginx::Filter::Event.new', "      usage = e.json('response', 'usage')"));
+  // The event filter: the kinds of event and the usage it reads, up to the
+  // tokens of the Responses API.
+  const readUsage = dedent(lines(proxy, '  def read_usage(r)', '    e = Nginx::Filter::Event.new', "      store[:output_tokens] = usage['output_tokens'] if usage['output_tokens']"));
   // The log handler: the variables of the log line and the counters.
   const charge = dedent(lines(proxy, '  def charge(r)', '    v = Nginx::Var.new', '    dict.incr("micro_usd:#{store[:client]}", micro_usd, BUDGET_PERIOD)'));
   if (!admit.includes("r.body_json('model')") || !readUsage.includes("when 'message_start'") || !charge.includes('dict.incr("tokens:')) fail('an excerpt of proxy.rb changed');

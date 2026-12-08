@@ -43,14 +43,14 @@ const links = {
 <section class="v3-gateway" aria-labelledby="gateway-title">
   <div class="home-copy">
     <h2 id="gateway-title">{ja
-      ? <>Messages APIと<wbr />Responses APIを<wbr />1つのnginxで<wbr />受け、<wbr />トークンを<wbr />キーごとに<wbr />計上する</>
-      : 'Take the Messages API and the Responses API in one nginx, and charge their tokens to each key'}</h2>
+      ? <>Messages APIと<wbr />Responses APIを<wbr />1つのnginxで<wbr />受け、<wbr />トークンを<wbr />利用者キーごとに<wbr />計上する</>
+      : 'Take the Messages API and the Responses API in one nginx, and charge their tokens to each client key'}</h2>
     <p>{ja
-      ? <>Claude Codeは、AnthropicのMessages APIを<code>{messages.path}</code>へ送ります。Codexは、OpenAIのResponses APIを<code>{responses.path}</code>へ送ります。v3では、1つのnginxが両方のAPIを受け、どちらの形式も変換せずに中継します。Rubyはモデルに合うプロバイダを選び、nginxは、クライアントのキーの代わりに運用者の組織のAPIキーを付けて、そのプロバイダへリクエストを送ります。Rubyは、それぞれのストリームから使用量を読み、同じキーのカウンターに計上します。</>
-      : <>Claude Code sends Anthropic's Messages API to <code>{messages.path}</code>, and Codex sends OpenAI's Responses API to <code>{responses.path}</code>. On v3, one nginx takes both APIs and relays each in its own format, without converting either. Ruby chooses the provider of the model, and nginx sends the request to that provider with an API key of the operator's organization in place of the client's key. Ruby reads the usage from either stream and charges it to the same key's counters.</>}</p>
+      ? <>Claude Codeは、AnthropicのMessages APIのリクエストを<code>{messages.path}</code>へ送ります。Codexは、OpenAIのResponses APIのリクエストを<code>{responses.path}</code>へ送ります。開発中のv3では、1つのnginxが両方のAPIを受け、どちらの形式も変換せずに中継します。Rubyは、リクエストのモデルを提供するプロバイダを選びます。nginxは、利用者キーの代わりに運用者の組織のAPIキーを付けて、そのプロバイダへリクエストを送ります。Rubyは、それぞれのストリームからトークンの使用量を読み、同じ利用者キーのカウンターに計上します。</>
+      : <>Claude Code sends requests of Anthropic's Messages API to <code>{messages.path}</code>, and Codex sends requests of OpenAI's Responses API to <code>{responses.path}</code>. On v3, which is in development, one nginx takes both APIs and relays each in its own format, without converting either. Ruby chooses the provider that serves the model of the request, and nginx sends the request to that provider with an API key of the operator's organization in place of the client key. Ruby reads the token usage from either stream and charges it to the counters of the same client key.</>}</p>
     <p>{ja
-      ? <>下の例は、v3の開発版にあるリファレンス実装のプロキシ、<code>{GATEWAY_DIR}</code>です。値は、READMEの手順どおりに、3つのモックのプロバイダの前でcurlのリクエストを送ったときのものです。2026年12月には、Claude CodeとCodexをこのプロキシにつなぎ、実際のAPIへ送って動かしました。<a href={links.record}>その記録はガイドにあります</a>。</>
-      : <>The example below is the reference proxy of the v3 development branch, <code>{GATEWAY_DIR}</code>. Its values come from the curl requests of its README, sent to three mock providers. In December 2026, Claude Code and Codex were connected to this proxy and run against the real APIs; <a href={links.record}>the guide records the run</a>.</>}</p>
+      ? <>下の例は、v3の開発版にあるリファレンス実装のプロキシ、<code>{GATEWAY_DIR}</code>です。値は、READMEの手順どおりに、モックのプロバイダの前にプロキシを置き、そのプロキシへcurlでリクエストを送ったときのものです。2026年12月には、Claude CodeとCodexをこのプロキシにつなぎ、実際のAPIへ送って動かしました。<a href={links.record}>その記録はガイドにあります</a>。</>
+      : <>The example below is the reference proxy of the v3 development branch, <code>{GATEWAY_DIR}</code>. Its values come from the curl requests of its README, sent to the proxy in front of mock providers. In December 2026, Claude Code and Codex were connected to this proxy and run against the real APIs; <a href={links.record}>the guide records the run</a>.</>}</p>
   </div>
 
   <div class="gateway-compare">
@@ -69,8 +69,8 @@ const links = {
       <div class="home-copy">
         <h3>{ja ? 'accessハンドラが、モデルを読み、プロバイダと認証情報を選び、予算を確かめる' : 'The access handler reads the model, chooses the provider and its credential, and checks the budget'}</h3>
         <p>{ja
-          ? <>accessハンドラは、<code>Nginx::Request#body_json</code>でボディの<code>model</code>だけを読みます。<code>tables.rb</code>の表で、キーがそのモデルを使えるかと、モデルのプロバイダを引き、shared dictにあるキーのカウンターで予算を確かめます。最後に<code>route</code>が、upstreamと、nginxがプロバイダへ送る認証情報を、nginxの変数に入れます。</>
-          : <>The access handler reads only the <code>model</code> of the body with <code>Nginx::Request#body_json</code>. It looks up in the tables of <code>tables.rb</code> whether the key may use the model and which provider serves it, and checks the budget against the key's counters in the shared dictionary. Then <code>route</code> puts the upstream and the credential that nginx sends to the provider into nginx variables.</>}</p>
+          ? <>accessハンドラは、<code>Nginx::Request#body_json</code>でボディの<code>model</code>だけを読みます。<code>tables.rb</code>の表から、利用者キーが使えるモデルと、モデルのプロバイダを引きます。続いて、shared dictにある利用者キーのカウンターで予算を確かめます。最後に<code>route</code>が、upstreamと、nginxがプロバイダへ送る認証情報を、nginxの変数に入れます。</>
+          : <>The access handler reads only the <code>model</code> of the body with <code>Nginx::Request#body_json</code>. It looks up in the tables of <code>tables.rb</code> whether the client key may use the model and which provider serves it, and checks the budget against the counters of the client key in the shared dictionary. Then <code>route</code> puts the upstream and the credential that nginx sends to the provider into nginx variables.</>}</p>
         <p>{ja
           ? <>2.xでは、<code>model</code>を1つ読むにもボディ全体を<code>get_body</code>で読み、<code>JSON.parse</code>します。ボディが<code>client_body_buffer_size</code>を超えてnginxが一時ファイルに書いたときは、<code>get_body</code>が<code>nil</code>を返すので、モデルを読めません。</>
           : <>On 2.x, reading the one <code>model</code> means reading the whole body with <code>get_body</code> and parsing it with <code>JSON.parse</code>, and when nginx has written a body larger than <code>client_body_buffer_size</code> to a temporary file, <code>get_body</code> returns <code>nil</code>.</>}</p>
@@ -101,47 +101,47 @@ const links = {
       <div class="home-copy">
         <h3>{ja ? 'イベントフィルタが、2つの形式のストリームから使用量を読む' : 'The event filter reads the usage from either stream'}</h3>
         <p>{ja
-          ? <><code>mruby_output_event_filter</code>は、プロバイダのストリームをイベントに区切り、<code>events=</code>に挙げたイベントごとにRubyを呼びます。Rubyは、Messages APIでは<code>message_start</code>と<code>message_delta</code>から、Responses APIでは<code>response.*</code>のイベントから使用量を読み、リクエストの<code>store</code>に残します。どのバイトも、nginxが受け取ったときに、そのままクライアントへ送られます。</>
-          : <><code>mruby_output_event_filter</code> splits the provider's stream into events and calls Ruby for each event that <code>events=</code> lists. Ruby reads the usage from <code>message_start</code> and <code>message_delta</code> on the Messages API, and from the <code>response.*</code> event on the Responses API, and keeps it in the request's <code>store</code>. Every byte goes on to the client as soon as nginx has it.</>}</p>
+          ? <><code>mruby_output_event_filter</code>は、プロバイダのストリームをイベントに区切り、<code>events=</code>に挙げたイベントごとにRubyを呼びます。Rubyは、Messages APIでは<code>message_start</code>と<code>message_delta</code>から、Responses APIでは<code>response.*</code>のイベントから、プロンプトキャッシュの分も含めてトークンの使用量を読み、リクエストの<code>store</code>に残します。どのバイトも、nginxが受け取ったときに、そのままクライアントへ送られます。</>
+          : <><code>mruby_output_event_filter</code> splits the provider's stream into events and calls Ruby for each event that <code>events=</code> lists. Ruby reads the usage from <code>message_start</code> and <code>message_delta</code> on the Messages API, and from the <code>response.*</code> event on the Responses API, the tokens of prompt caching included, and keeps it in the request's <code>store</code>. Every byte goes on to the client as soon as nginx has it.</>}</p>
         <p>{ja
-          ? <>2.xで、レスポンスボディを読めるRubyのフィルタは<code>mruby_output_body_filter</code>だけです。このフィルタはストリームを読まずに通すので、Rubyは使用量のイベントを読めません。</>
-          : <>On 2.x, the only Ruby filter of a response body is <code>mruby_output_body_filter</code>, which passes a stream on unread, so Ruby cannot read the events with the usage.</>}</p>
+          ? <>2.xで、レスポンスボディを読めるRubyのフィルタは<code>mruby_output_body_filter</code>だけです。このフィルタは、レスポンスがストリームのときは読まずに通すので、Rubyは使用量のイベントを読めません。</>
+          : <>On 2.x, the only Ruby filter of a response body is <code>mruby_output_body_filter</code>, which lets a streamed response through without reading it, so Ruby cannot read the events with the usage.</>}</p>
       </div>
       <Code code={example.code.readUsage} lang="ruby" title={ja ? 'proxy.rbのAgentProxy.read_usageの一部' : 'Part of AgentProxy.read_usage in proxy.rb'} />
     </li>
 
     <li class="gateway-step" data-step="log">
       <div class="home-copy">
-        <h3>{ja ? 'logハンドラが、キーのカウンターに計上し、トークン数と金額をアクセスログに書く' : 'The log handler charges the key and writes the tokens and the price into the access log'}</h3>
+        <h3>{ja ? 'logハンドラが、利用者キーのカウンターに計上し、トークン数と金額をアクセスログに書く' : 'The log handler charges the client key and writes the tokens and the price into the access log'}</h3>
         <p>{ja
-          ? <>logハンドラは<code>access_log</code>より先に動きます。<code>store</code>の使用量と<code>tables.rb</code>の単価から金額を計算し、トークン数と金額をキーのカウンターに足して、ログの行の変数に入れます。下の2行では、2つのAPIのリクエストが、どちらもキー<code>{example.client}</code>に計上されています。プロキシは、予算を使い切ったキーのリクエストには、どちらのAPIでも<code>retry-after: {example.budgetPeriod}</code>を付けて429を返します。</>
-          : <>The log handler runs before <code>access_log</code>. It prices the usage of <code>store</code> with the prices of <code>tables.rb</code>, adds the tokens and the price to the key's counters, and puts them into the variables of the log line. In the two lines below, the requests of both APIs are charged to the key <code>{example.client}</code>. The proxy answers 429 with <code>retry-after: {example.budgetPeriod}</code> to a key whose budget is used up, on either API.</>}</p>
+          ? <>logハンドラは<code>access_log</code>より先に動きます。<code>store</code>の使用量と<code>tables.rb</code>の単価から金額を計算し、トークン数と金額をキーのカウンターに足して、ログの行の変数に入れます。下の2行では、2つのAPIのリクエストが、どちらも利用者キー<code>{example.client}</code>に計上されています。プロキシは、予算を使い切った利用者キーのリクエストには、どちらのAPIでも<code>retry-after: {example.budgetPeriod}</code>を付けて429を返します。</>
+          : <>The log handler runs before <code>access_log</code>. It prices the usage of <code>store</code> with the prices of <code>tables.rb</code>, adds the tokens and the price to the key's counters, and puts them into the variables of the log line. In the two lines below, the requests of both APIs are charged to the client key <code>{example.client}</code>. The proxy answers 429 with <code>retry-after: {example.budgetPeriod}</code> to a client key whose budget is used up, on either API.</>}</p>
         <p>{ja
-          ? <>2.xでは、logハンドラが<code>access_log</code>の後に動くので、同じ設定でもトークン数と金額の欄は<code>-</code>になります。shared dictも無く、Rubyのグローバル変数に置いたカウンターは、ワーカーごとに別々に数えます。</>
+          ? <>2.xでは、logハンドラが<code>access_log</code>の後に動くので、同じ設定でもトークン数と金額の欄は「<code>-</code>」になります。2.xにはshared dictも無いので、Rubyのグローバル変数に置いたカウンターでは、ワーカーごとに別々に数えることになります。</>
           : <>On 2.x, a log handler runs after <code>access_log</code>, so with the same configuration the fields of the tokens and the price are <code>-</code>. 2.x has no shared dictionary either, and a counter in a Ruby global variable counts for one worker only.</>}</p>
       </div>
       <Code code={example.code.charge} lang="ruby" title={ja ? 'proxy.rbのAgentProxy.chargeの一部' : 'Part of AgentProxy.charge in proxy.rb'} />
       <Code code={example.code.logLines} lang="json" title={ja ? 'アクセスログの2行' : 'Two lines of the access log'} meta="gateway-trace" />
       <p class="caption gateway-mock-note">{ja
-        ? <>値は、モックのプロバイダが返したトークン数と、<code>tables.rb</code>のモックの単価から計算した金額です。金額の単位は100万分の1ドルで、実際の料金ではありません。</>
-        : <>The values are the token counts that the mock providers returned and the prices from the mock prices of <code>tables.rb</code>, in millionths of a dollar; they are not real charges.</>}</p>
+        ? <>値は、モックのプロバイダが返したトークン数と、<code>tables.rb</code>のモックの単価から計算した金額です。金額の単位は100万分の1ドルで、実際の料金ではありません。破線の枠と赤い太字は、1つ目のステップの表と同じ意味です。</>
+        : <>The values are the token counts that the mock providers returned and the prices from the mock prices of <code>tables.rb</code>, in millionths of a dollar; they are not real charges. The dashed box and bold red mean what they mean in the table of the first step.</>}</p>
     </li>
   </ol>
 
   <p class="caption gateway-source">{ja
-    ? <>例のファイルは、<a href={exampleUrl}><code>{GATEWAY_DIR}</code></a>のproxy.rb、tables.rb、nginx.conf、README.mdです。これらを最後に変えたのは、<span class="nowrap">{example.date}</span>の<a href={commitUrl}>この例のコミット</a>です。CIの<a href={workflowUrl}><code>examples.yml</code></a>は、READMEのコマンドを実行し、出力をREADMEと比べます。<a href={testUrl}><code>agent_reference.rb</code></a>は、同じファイルを2つのワーカーとhttpsのプロバイダで動かすテストです。</>
-    : <>The files of the example are proxy.rb, tables.rb, nginx.conf and README.md in <a href={exampleUrl}><code>{GATEWAY_DIR}</code></a>; <a href={commitUrl}>the last commit to them</a> is of <span class="nowrap">{example.date}</span>. The CI workflow <a href={workflowUrl}><code>examples.yml</code></a> runs the commands of the README and compares their output with it. <a href={testUrl}><code>agent_reference.rb</code></a> runs the same files with two workers and a provider on https.</>}</p>
+    ? <>例のファイルは、<a href={exampleUrl}><code>{GATEWAY_DIR}</code></a>のproxy.rb、tables.rb、nginx.conf、README.mdです。これらのファイルを最後に変えたのは、<span class="nowrap">{example.date}</span>の<a href={commitUrl}>この例の最後のコミット</a>です。CIの<a href={workflowUrl}><code>examples.yml</code></a>は、READMEのコマンドを実行し、出力をREADMEと比べます。<a href={testUrl}><code>agent_reference.rb</code></a>は、同じファイルを、2つのワーカーと、httpsで受ける1つのプロバイダで動かすテストです。</>
+    : <>The files of the example are proxy.rb, tables.rb, nginx.conf and README.md in <a href={exampleUrl}><code>{GATEWAY_DIR}</code></a>; <a href={commitUrl}>the last commit to them</a> is of <span class="nowrap">{example.date}</span>. The CI workflow <a href={workflowUrl}><code>examples.yml</code></a> runs the commands of the README and compares their output with it. <a href={testUrl}><code>agent_reference.rb</code></a> runs the same files with two workers and one provider on https.</>}</p>
 
   <div class="home-copy gateway-notes">
     <p>{ja
       ? <>プロキシは、ストリームでないレスポンスの使用量を計上しません。予算はリクエストの前に確かめ、ストリームが終わってから計上するので、1つのリクエストが予算を超えることがあります。受けるパスは、<code>/v1/messages</code>、<code>/v1/responses</code>、<code>GET /v1/models</code>だけです。プロンプトキャッシュのトークンも数えます。ストリームを読むために、プロキシはプロバイダに圧縮しないストリームを求め、クライアントにも圧縮せずに届けます。</>
       : <>The proxy does not charge a response without a stream. It checks the budget before a request and charges after the stream, so one request can go over the budget. It takes only <code>/v1/messages</code>, <code>/v1/responses</code> and <code>GET /v1/models</code>. It counts the tokens of prompt caching too. To read the stream, it asks the providers for an uncompressed stream, and the clients get it uncompressed as well.</>}</p>
     <p>{ja
-      ? <>この構成は、運用者の組織の中で使うためのものです。組織の外の人に提供するには、各プロバイダとの合意か承認が要ります。OpenAIはAPIキーの共有を認めていないので、<code>tables.rb</code>のキーの<code>credentials</code>で、メンバーごとにOpenAIのprojectのキーを送ってください。プロバイダが過負荷を表す529を返したときの送り直し先は、同じAPIで同じモデルを受けるプロバイダに限ります。プロキシはサブスクリプションのトークンではなくAPIキーで動き、プロバイダ自身のゲートウェイの代わりにはなりません。ngx_mrubyは、AnthropicともOpenAIとも提携していません。詳しくは、<a href={links.terms}>ガイドのプロバイダの規約の節</a>にあります。</>
-      : <>This configuration is for use inside the operator's organization; offering it to people outside needs the agreement or the approval of each provider. OpenAI does not allow sharing an API key, so give each member an OpenAI project key of their own through the <code>credentials</code> of their key in <code>tables.rb</code>. When a provider answers 529 (overloaded), the request goes again only to a provider that takes the same API and the same model. The proxy runs on API keys, not on the tokens of a subscription, and it does not replace a provider's own gateway. ngx_mruby is not affiliated with Anthropic or OpenAI. <a href={links.terms}>The providers' terms in the guide</a> give the details.</>}</p>
+      ? <>この構成は、運用者の組織の中で使うためのものです。組織の外の人に提供するには、各プロバイダとの合意か承認が要ります。OpenAIはAPIキーの共有を認めていません。<code>tables.rb</code>では、メンバーの利用者キーごとに<code>credentials</code>を書き、nginxがメンバーごとに別のOpenAIのprojectのキーを送るようにしてください。プロバイダが過負荷を表す529を返したときの送り直し先は、同じAPIで同じモデルを受けるプロバイダに限ります。プロキシが使うのは運用者の組織のAPIキーで、サブスクリプションのサインインではありません。また、プロキシはプロバイダ自身のゲートウェイの代わりにはなりません。ngx_mrubyは、AnthropicともOpenAIとも提携していません。条件の根拠は、<a href={links.terms}>ガイドに挙げたプロバイダの規約</a>で確かめられます。</>
+      : <>This configuration is for use inside the operator's organization; offering it to people outside needs the agreement or the approval of each provider. OpenAI does not allow sharing an API key: in <code>tables.rb</code>, give the client key of each member its <code>credentials</code>, so that nginx sends an OpenAI project key of that member. When a provider answers 529 (overloaded), the request goes again only to a provider that takes the same API and the same model. The proxy uses API keys of the operator's organization, not the sign-in of a subscription, and it does not replace a provider's own gateway. ngx_mruby is not affiliated with Anthropic or OpenAI. <a href={links.terms}>The providers' terms in the guide</a> give the details.</>}</p>
     <p>{ja
-      ? <>upstreamが429や5xxを返したときにプロバイダを切り替えることと、429の後に待つことは、まだ設計中です。<a href={links.fallback}>モデルAPIの切替の設計</a>に、必要な機能をまとめています。クライアントの設定は、ガイドの<a href={links.messages}>Messages APIのクライアントをつなぐ節</a>と<a href={links.responses}>Responses APIのクライアントをつなぐ節</a>にあります。起動からリクエストまでの手順は、<a href={readmeUrl} hreflang="en">起動とリクエストの手順を説明する英語のREADME</a>にあります。</>
-      : <>Switching the provider after an upstream 429 or 5xx, and waiting after a 429, are still designs; <a href={links.fallback}>the model API fallback policy</a> lists what they need. The guide sets up the clients in <a href={links.messages}>Point a Messages API client at the proxy</a> and <a href={links.responses}>Point a Responses API client at the proxy</a>. <a href={readmeUrl}>The README of examples/agent-proxy</a> walks from the start to the requests.</>}</p>
+      ? <>upstreamが429や、529以外の5xxを返したときにプロバイダを切り替えることと、429の後に待つことは、まだ設計中です。必要な機能は、ガイドの<a href={links.fallback}>モデルAPIの切替の設計</a>にまとめています。クライアントの設定は、ガイドの「<a href={links.messages}>Messages APIのクライアントをつなぐ</a>」と「<a href={links.responses}>Responses APIのクライアントをつなぐ</a>」の節にあります。この例もモックで動くので、プロバイダのキーは要りません。起動とリクエストの手順は、<a href={readmeUrl} hreflang="en">examples/agent-proxyの英語のREADME</a>で読めます。</>
+      : <>Switching the provider after an upstream 429 or a 5xx other than 529, and waiting after a 429, are still being designed; <a href={links.fallback}>the model API fallback policy</a> lists what they need. The guide sets up the clients in <a href={links.messages}>Point a Messages API client at the proxy</a> and <a href={links.responses}>Point a Responses API client at the proxy</a>. This example runs with mocks as well, so it needs no provider key. <a href={readmeUrl}>The README of examples/agent-proxy</a> walks from the start to the requests.</>}</p>
   </div>
   <Code code={example.code.start} lang="sh" title={ja ? `${GATEWAY_DIR}を起動する` : `Start ${GATEWAY_DIR}`} />
 </section>
