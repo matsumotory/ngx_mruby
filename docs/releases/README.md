@@ -602,7 +602,7 @@ the vulnerability (see [AGENTS.md "Security"](../../AGENTS.md#security)).
 From the first 3.x release that has `.github/workflows/images.yml`, a 3.x
 release publishes images on GHCR (`ghcr.io/matsumotory/ngx_mruby`), built
 on the official nginx images: publishing the release pushes its tag, and
-the tag starts `images.yml` ("The tarball and the images of a 3.x release"
+the tag starts `images.yml` ("The tarball and the images of a v3 release"
 in `docs/releases/README.md` on `next` has the steps). 2.x releases have no
 images, and nothing below runs for them.
 
@@ -656,7 +656,7 @@ after it:
   `dispatch` on it starts the rebuilds at once.
 - The job reads the package with its `GITHUB_TOKEN` (`packages: read`);
   the run on a machine reads GHCR without a token, which works since the
-  package is public (step 6 of [The tarball and the images of a 3.x
+  package is public (step 6 of [The tarball and the images of a v3
   release](https://github.com/matsumotory/ngx_mruby/blob/next/docs/releases/README.md#the-tarball-and-the-images-of-a-3x-release)
   in `docs/releases/README.md` on `next`).
 - To stop the rebuilds, disable the workflow (`gh workflow disable
