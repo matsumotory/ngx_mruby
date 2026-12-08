@@ -20,7 +20,7 @@ import path from 'node:path';
 import { chromium, webkit } from 'playwright';
 import { serve } from './lib/serve.mjs';
 import { patternsFor } from './lib/patterns.mjs';
-import { loadSample } from './lib/samples.mjs';
+import { examples } from '../src/lib/home-examples.mjs';
 const site = path.resolve(new URL('..', import.meta.url).pathname);
 const dist = path.resolve(process.argv[2] || path.join(site, 'dist'));
 const allPages = fs.readdirSync(dist, { recursive: true }).filter(p => /(^|\/)index\.html$/.test(p)).map(p => '/' + p.replace(/index\.html$/, ''));
@@ -35,8 +35,8 @@ const heights = { chromium: new Map(), webkit: new Map() };
 let compared = 0;
 let otherWidths = 0;
 const server = await serve(dist);
-const sample = loadSample({ case: 'test/t/cases/agent_proxy.rb', conf: 'test/conf/conf.d/60-agent-proxy.conf', script: ['test/html/agent_proxy_route.rb'], compared: ['test/html/agent_proxy_route.expected'] }, path.dirname(site), 'code layout check');
-const canonical = new Set(sample.shown.map(item => item.text.replace(/\n$/, '')));
+const canonical = new Set(Object.values(examples).flatMap(example =>
+  [example.nginx.code.trimEnd(), example.ruby.code.trimEnd()]));
 async function inspect(page, label, enlarged = false) {
   const result = await page.evaluate((enlarged) => {
     const errors = [];

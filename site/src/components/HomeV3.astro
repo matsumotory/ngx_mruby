@@ -27,7 +27,7 @@ const capabilities = [
     title: ja ? '転送前に、認証と利用条件を確認する' : 'Check access before forwarding',
     paragraphs: ja ? [
       'クライアントキーを認証し、そのキーに許可したモデルだけを転送します。JSONボディのモデル名から転送先を選び、転送先ごとの認証情報を使います。',
-      'nginxの設定で、キーごとの同時リクエスト数を制限できます。リファレンス実装は取得した使用量から概算費用を集計し、予算に達したキーの次のリクエストに429を返します。',
+      'nginxでキーごとの同時リクエスト数を制限します。リファレンス実装では使用量から概算費用を集計し、予算に達したキーの次のリクエストに429を返します。',
     ] : [
       'Authenticate the client key and allow only its configured models. Read the model name from the JSON body, choose the upstream and use that upstream’s credentials.',
       'Use nginx configuration to limit concurrent requests per key. The reference proxy estimates spending from reported usage and returns 429 on later requests when the key has reached its budget.',
@@ -41,7 +41,7 @@ const capabilities = [
   {
     title: ja ? 'ストリームを中継し、使用量を記録する' : 'Relay the stream and record usage',
     paragraphs: ja ? [
-      'nginxがSSEストリームを中継します。Rubyでは使用量を含むイベントを読み取り、入力・出力トークン数をログや使用量の集計に使えます。',
+      'nginxがSSEストリームを中継し、Rubyが使用量を含むイベントを読み取ります。入力・出力トークン数は、ログへの記録や使用量の集計に使えます。',
       'レスポンスヘッダが届くまでの待ち時間と、ストリーム中に次のデータが届くまでの待ち時間は、別々に設定できます。',
     ] : [
       'nginx relays the SSE stream. Ruby reads events containing usage so input and output token counts can be logged and used for accounting.',
