@@ -213,8 +213,8 @@ html:has(.home-v3) .site-container { margin-inline: auto; }
    the reading measure; the two APIs as a table of compared values; the
    three phases of nginx as an ordered list, each with its text at the
    measure and its code and results at the outer width; then the line of
-   the sources, the limits and terms, the links, and the commands that
-   start the example. Groups come from spacing alone: --space-8 between the
+   the sources, the limits and terms, and the links, the last of them to
+   the steps that start the example. Groups come from spacing alone: --space-8 between the
    phases, --space-4 between the text of a phase and its evidence, no
    frame, panel or side line (DESIGN.md, Layout). */
 .home-v3 .v3-gateway > * { min-width: 0; margin: 0; }
@@ -241,6 +241,8 @@ html:has(.home-v3) .site-container { margin-inline: auto; }
 .site-markdown-content .gateway-table code { white-space: normal; overflow-wrap: normal; padding: 0; background: transparent; }
 .site-markdown-content .gateway-table code .trace-result { white-space: nowrap; }
 .gateway-table .gateway-item { white-space: nowrap; }
+/* A mark alone in its cell starts at the column's edge. */
+.site-markdown-content .gateway-table td > .trace-input:first-of-type { margin-inline-start: 0; }
 .gateway-table .mobile-label { display: none; }
 @media (max-width: 800px) {
   .home-v3 .v3-gateway > * + * { margin-top: var(--space-5); }
@@ -258,5 +260,8 @@ html:has(.home-v3) .site-container { margin-inline: auto; }
   .site-markdown-content .gateway-table :is(th, td) { padding: 0; border: 0; }
   .gateway-table .mobile-label { display: block; font-family: var(--font-body); font-size: var(--text-caption); line-height: var(--leading-caption); color: var(--color-text-muted); }
   .site-markdown-content .gateway-table code { white-space: normal; overflow-wrap: anywhere; }
-  .site-markdown-content .gateway-table .gateway-item code { white-space: nowrap; }
+  /* An event name keeps its separator; with text at 200 % the name itself
+     may break, so that the table fits its column. */
+  .gateway-table .gateway-item { white-space: normal; }
+  .site-markdown-content .gateway-table .gateway-item code { overflow-wrap: anywhere; }
 }

@@ -47,22 +47,23 @@ export function agentGatewayExample(repo) {
   const readme = read('README.md');
   const message = JSON.parse(read('message.json'));
 
-  // The access handler: the model of the body, the table of the models and
-  // the key's models, then the budgets of the key and the route. The check
-  // of the prices between them is left out; the page calls it a part.
+  // The access handler: the lines that read the model, check it and call
+  // route. The checks of the prices and of the budget between them are left
+  // out; the page calls the block a part and describes the budget.
   const admit = dedent([
     ...lines(proxy, '  def admit(r)', '    model = begin', '    end'),
     '',
     ...lines(proxy, '  def admit(r)', '    spec = MODELS[model]', '    end'),
     '',
-    ...lines(proxy, '  def admit(r)', "    dict = Nginx::SharedDict['agent_usage']", "    route(r, spec['provider'])"),
+    ...lines(proxy, '  def admit(r)', "    route(r, spec['provider'])", "    route(r, spec['provider'])"),
   ]);
-  // The event filter: the kinds of event and the usage it reads, up to the
-  // tokens of the Responses API.
-  const readUsage = dedent(lines(proxy, '  def read_usage(r)', '    e = Nginx::Filter::Event.new', "      store[:output_tokens] = usage['output_tokens'] if usage['output_tokens']"));
+  // The event filter: the branch for each kind of event and the usage that
+  // it reads, without what it keeps of it.
+  const usageBody = lines(proxy, '  def read_usage(r)', '    e = Nginx::Filter::Event.new', "      usage = e.json('response', 'usage')");
+  const readUsage = dedent(usageBody.filter((l) => /^\s*(e = Nginx::Filter::Event\.new|case e\.name|when '|else$|usage = e\.json\()/.test(l)));
   // The log handler: the variables of the log line and the counters.
   const charge = dedent(lines(proxy, '  def charge(r)', '    v = Nginx::Var.new', '    dict.incr("micro_usd:#{store[:client]}", micro_usd, BUDGET_PERIOD)'));
-  if (!admit.includes("r.body_json('model')") || !readUsage.includes("when 'message_start'") || !charge.includes('dict.incr("tokens:')) fail('an excerpt of proxy.rb changed');
+  if (!admit.includes("r.body_json('model')") || readUsage.split('\n').length !== 8 || !readUsage.includes("when 'message_start'") || !charge.includes('dict.incr("tokens:')) fail('an excerpt of proxy.rb changed');
 
   // The events that the filter hands to Ruby, from nginx.conf.
   const events = conf.match(/^\s*events=(\S+)$/m)?.[1]?.split(',');
@@ -112,14 +113,16 @@ export function agentGatewayExample(repo) {
     };
   });
   if (requests[0].client !== requests[1].client) fail('the two log lines are of different clients');
+  // The client key whose id the log lines write, and the file of curl that
+  // sends it in the two requests.
+  const clientKey = tables.match(new RegExp(`'([^']+)' => \\{ 'id' => '${requests[0].client}'`))?.[1];
+  if (!clientKey || !read(`${requests[0].client}.conf`).includes(clientKey) || !readme.includes(`curl -K ${requests[0].client}.conf localhost:8080/v1/responses -H 'x-request-id: req-2'`)) fail(`no client key with the id ${requests[0].client} in tables.rb and ${requests[0].client}.conf`);
   requests[0].events = events.filter((e) => e.startsWith('message_'));
   requests[1].events = events.filter((e) => e.startsWith('response.'));
   if (!requests[0].events.length || !requests[1].events.length) fail(`events= of nginx.conf is ${events.join(',')}`);
 
-  // The commands of "Start the proxy", without the prompt.
-  const start = readme.match(/## Start the proxy\n\n```console\n([\s\S]*?)\n```/)?.[1];
-  if (!start) fail('no block under "Start the proxy" in README.md');
-  const startCommands = start.split('\n').filter((l) => l.startsWith('$ ')).map((l) => l.slice(2)).join('\n');
+  // The README's section that starts the example, which the page links.
+  if (!readme.includes('\n## Start the proxy\n')) fail('no section "Start the proxy" in README.md');
 
   // A key over its budget gets 429 with retry-after BUDGET_PERIOD, on both
   // APIs (the README shows both).
@@ -130,8 +133,8 @@ export function agentGatewayExample(repo) {
   if (!commit) fail('no commit changed the files of the example yet');
 
   return {
-    requests, events, budgetPeriod, client: requests[0].client,
-    code: { admit, readUsage, charge, logLines: requests.map((r) => r.log).join('\n'), start: startCommands },
+    requests, events, budgetPeriod, client: requests[0].client, clientKey,
+    code: { admit, readUsage, charge, logLines: requests.map((r) => r.log).join('\n') },
     commit, date,
   };
 }

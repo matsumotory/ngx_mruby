@@ -9,7 +9,7 @@
 // - no code block and no table of the section or of the trial scrolls
 //   sideways, and the page does not either;
 // - the copy buttons copy the source text: the parts of proxy.rb, the log
-//   lines and the commands of examples/agent-proxy, and the commands and
+//   lines of examples/agent-proxy, and the commands and
 //   the request of examples/start (Chromium, with the real clipboard);
 // - the page sends no request while it is read and its code is copied;
 // - without JavaScript the section shows the same text.
@@ -72,9 +72,9 @@ try {
         assert.ok(steps.every(s => s.size === h3Size), `the headings of the steps take the h3 role (${h3Size}): ${JSON.stringify(steps.map(s => s.size))}`);
         const order = await section.evaluate(el => {
           const top = sel => el.querySelector(sel).getBoundingClientRect().top;
-          return [top('h2'), top('.gateway-apis'), top('.gateway-steps'), top('.gateway-source'), top('.gateway-notes'), el.lastElementChild.getBoundingClientRect().top];
+          return [top('h2'), top('.gateway-apis'), top('.gateway-steps'), top('.gateway-source'), top('.gateway-notes'), top('.gateway-next')];
         });
-        assert.ok(order.every((y, i) => i === 0 || y > order[i - 1]), `the section reads heading, table, steps, sources, notes, commands: ${order}`);
+        assert.ok(order.every((y, i) => i === 0 || y > order[i - 1]), `the section reads heading, table, steps, sources, notes: ${order}`);
         // The input mark only on the models, the result mark only on the
         // providers and their credentials (DESIGN.md, value marks).
         const marks = await section.evaluate(el => ({
@@ -82,14 +82,16 @@ try {
           result: [...new Set([...el.querySelectorAll('.trace-result')].map(m => m.textContent))].sort(),
         }));
         assert.deepEqual(marks.input, gateway.requests.map(r => r.model).sort(), 'the input mark is on the models only');
-        assert.deepEqual(marks.result, gateway.requests.flatMap(r => [r.upstream, r.credential, r.provider]).sort(), 'the result mark is on the providers and their credentials only');
+        // The provider's id is the same token in the table and in the log
+        // line, where the mark takes its quotes.
+        assert.deepEqual(marks.result, gateway.requests.flatMap(r => [r.provider, `"${r.provider}"`, r.credential]).sort(), 'the result mark is on the ids of the providers and their credentials only');
 
         for (const el of await page.locator('.home-v3 :is(pre, table):visible').all()) {
           assert.ok(await el.evaluate(el => el.scrollWidth <= el.clientWidth + 1), `${route} ${width}: a code block or a table scrolls sideways`);
         }
         if (engine === chromium) {
           const buttons = section.locator('.copy button');
-          const expected = [gateway.code.admit, gateway.code.readUsage, gateway.code.charge, gateway.code.logLines, gateway.code.start];
+          const expected = [gateway.code.admit, gateway.code.readUsage, gateway.code.charge, gateway.code.logLines];
           assert.equal(await buttons.count(), expected.length);
           for (const [i, text] of expected.entries()) await copyExact(page, buttons.nth(i), text);
           await copyExact(page, page.locator('.v3-try .copy button').first(), canonicalStart);

@@ -625,9 +625,9 @@ replaced by the rebrand (`site/DESIGN.md`).
   and `clamp(2rem, 1rem + 3.5vw, 3.5rem)` in Japanese. Other text retains
   the existing type scale, gutters and spacing tokens. Controls retain a
   minimum height of 44 px and visible focus rings.
-- `Sample.astro` reads the same case and fixtures as before. Its caption
-  identifies the compared response fields, date and commit; no measured
-  performance or terminal output is invented. 3.x is labelled development
+- The examples of the home page are read from the test files and the
+  files of `examples/`, with the date and commit of their last change; no
+  measured performance or terminal output is invented. 3.x is labelled development
   and the stable 2.x documentation has its own link. The agent proxy guide
   retains the distinction between current implementation and planned work.
 - `check-home.mjs` checks the actual code and fixture text, provenance and
@@ -1174,9 +1174,10 @@ the two APIs differ for the proxy, what each phase of nginx does there and
 what 2.x cannot do in that phase, which values are mocks, what works now
 and what is designed, and what to do next. Its parts:
 
-- the heading, which says what nginx does with the two APIs (the English
-  heading names them; the Japanese one says 2つのAPI, since with the names
-  it takes three lines at 402 px, and `site/DESIGN.md` allows two), and two
+- the heading, which says what nginx does with the two APIs and the client
+  key (the English heading names the APIs; the Japanese one says 2つのAPI,
+  since with the names it takes three lines at 402 px, and `site/DESIGN.md`
+  allows two), and two
   paragraphs: the problem and the answer, then the state (the reference
   proxy of the development branch, the values from the README's curl
   requests to mock providers, and the run with Claude Code and Codex
@@ -1190,21 +1191,27 @@ and what is designed, and what to do next. Its parts:
   the access handler (the model, the provider and its credential, the
   budget), the event filter (the usage from either stream) and the log
   handler (the counters of the key, the tokens and the price in the log
-  line). Each has what v3 does, one sentence on 2.x, the part of
-  `proxy.rb` and its result: the table of the two requests with the model,
-  the upstream and the credential that nginx sends to the provider, and
-  the two lines of the access log, both for the key `team`;
-- the line of the sources, then the limits, the providers' terms in one
-  paragraph (use inside the operator's organization, OpenAI project keys
-  per member through `credentials`, the 529 fallback only to the same API
-  and model, API keys rather than a subscription and no replacement of a
-  provider's own gateway, no affiliation), the next steps with links, and
-  the commands that start `examples/agent-proxy`.
+  line). Each has what v3 does, one sentence on 2.x and the part of
+  `proxy.rb`; the access step shows the table of the two requests with the
+  model, the id of the provider beside its upstream, and the credential
+  that nginx sends to the provider, and the log step the two lines of the
+  access log, which both write `team`, the id of the client key
+  `local-key-team` that both requests send;
+- the line of the sources, then the limits (the 529 fallback only to a
+  provider of the same API and model; switching on 429 and other 5xx
+  designed), the providers' terms in one paragraph (use inside the
+  operator's organization, OpenAI project keys per member through
+  `credentials`, API keys rather than the sign-in of a subscription, not a
+  gateway of Anthropic or OpenAI, no affiliation), the guide's client
+  setup, and last the sentence on how this example differs from the
+  smaller one of the next section, with a link to the steps of the README
+  that start it.
 
-The model that the client sends carries the input mark, and the provider
-and the credential that the model decides carry the result mark, in the
-table and in the log lines; the call of `route` is the deciding line
-(`site/DESIGN.md`, value marks). The section has no control and no
+The model that the client sends carries the input mark. The id of the
+provider that the model decides carries the result mark in the table and
+in the log lines, the same token in both, and so does the credential in
+the table; each legend says what its place shows. The call of `route` is
+the deciding line, and the text says so (`site/DESIGN.md`, value marks). The section has no control and no
 movement: it is static so that both APIs and the one key are seen
 together. The 529 fallback is not one of the steps: 2.x can send a request
 again with `error_page` too, so it is not shown as a v3 capability; the
@@ -2337,7 +2344,7 @@ use cases and links; there are no ornamental cards or blank placeholder
 columns. The established hero, AI gateway section and typography tokens
 remain in use.
 
-### The local trial after the AI gateway, 2026-10-30
+### The local trial with examples/start, 2026-10-30
 
 The local trial runs `examples/start`, a smaller nginx than the reference
 proxy: one Ruby table maps two mock models to two mock APIs and their
@@ -2345,8 +2352,9 @@ keys, and the reader changes the destination and key, repeats the
 request, restores the source and shuts it down. The commands, the request
 and the response on the page are those of `examples/start/README.md`,
 which `examples.yml` runs; `check-home.mjs` compares them. The AI gateway
-section above it ends with the commands that start `examples/agent-proxy`,
-so a reader who wants that example runs it there. Mock routing does not
+section above it ("The AI gateway section of the home page (2026-12-08)")
+ends with a link to the steps that start `examples/agent-proxy` and a
+sentence on how the two examples differ. Mock routing does not
 demonstrate real providers, LLM inference, API normalization or MCP
 interoperability.
 

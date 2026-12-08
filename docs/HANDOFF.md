@@ -1386,14 +1386,17 @@
   requests of `examples/agent-proxy`: a table of the two APIs, then the
   access handler, the event filter and the log handler with the code of
   `proxy.rb`, the routes of the two requests and the two log lines of the
-  client key `team`, then the sources, the limits, the providers' terms
-  and the commands that start the example. No product name in a heading;
+  client key `local-key-team` (id `team`), then the sources, the limits,
+  the providers' terms and a link to the steps of the README that start
+  the example. No product name in a heading;
   no 529 step (2.x can send a request again too). It replaces the model
   switch of `examples/start` and its 180 ms motion; `site/DESIGN.md`
   (item 5 of the home order, the value marks, the motion) and
   `docs/proposals/site.md` (the subsection of 2026-12-08 with the survey)
-  follow. Stage: the local checks, then ready for review; the leader
-  merges.
+  follow. Stage: ready for review; the review of head `0ce0fd021` (no
+  "must fix") and the two reviews of the rendered page that the leader
+  took with it are applied in one commit on top; then `ci-ok` on the new
+  head, and the leader merges.
 - [#951](https://github.com/matsumotory/ngx_mruby/pull/951) (`next`, open,
   ready for review, writes this entry): merges `master` at `ec10e9fce`
   (#950 and #947) into `next`. One file conflicted: in

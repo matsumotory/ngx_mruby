@@ -128,10 +128,11 @@ export const codePresentation = {
       }
       // The marks of the line, with offsets in source. The gateway's marks
       // are matched on the whole line, since the provider of a log line is
-      // known only from the key before it.
+      // known only from the key before it. The provider is the result: the
+      // id that the log writes, as the table of the page shows it.
       const lineMarks = gateway ? [
         ...[...source.matchAll(/mock-claude-large|mock-gpt/g)].map((m) => ({ s: m.index, e: m.index + m[0].length, cls: 'trace-input' })),
-        ...[...source.matchAll(/\bprovider_[ab]\b|\blocal-upstream-[ab]\b(?!-)|(?<="provider":")[ab](?=")/g)].map((m) => ({ s: m.index, e: m.index + m[0].length, cls: 'trace-result' })),
+        ...[...source.matchAll(/(?<="provider":)"[ab]"/g)].map((m) => ({ s: m.index, e: m.index + m[0].length, cls: 'trace-result' })),
       ] : [];
       // Work from an immutable tree. One atomic inline box per lexical unit
       // replaces the nested nowrap/wbr edges used by the v2 phone rendering.
@@ -140,11 +141,15 @@ export const codePresentation = {
       // '...'), with backslash escapes; the quotes count as inside.
       const ruby = /^(ruby|rb|crystal|js|javascript|ts|typescript)$/.test(codeBlock.language);
       const inString = [];
+      // Which characters are inside the code of an interpolation #{...}: a
+      // short expression such as #{r.uri} does not break inside.
+      const inInterp = [];
       // In Ruby, the code of an interpolation #{...} in a double-quoted
       // string is outside the string.
       for (let i = 0, quote = '', interp = 0; i < source.length; i++) {
         const c = source[i];
         if (interp) {
+          inInterp[i] = true;
           if (c === '{') interp++;
           else if (c === '}' && --interp === 0) { inString[i] = true; continue; }
           if (interp) continue;
@@ -172,14 +177,17 @@ export const codePresentation = {
           const at = match.index + i;
           // The character before the break is outside a string; a string
           // may start right after it (after [ or ( or a space).
-          const outside = !inString[at] || (inString[at] && !inString[at + 1] && /["']/.test(word[i]));
-          const methodCall = ruby && !inString[at + 1] && word[i + 1] === '.' && /[A-Za-z_]/.test(word[i + 2] ?? '') && /[\w)\]"'?!]/.test(word[i]) && !/\d/.test(word[i]);
+          const outside = (!inString[at] || (inString[at] && !inString[at + 1] && /["']/.test(word[i]))) && !inInterp[at];
+          // The : that starts a Ruby symbol (:client, [:model]) belongs to
+          // the name after it.
+          const symbol = ruby && word[i] === ':' && /[A-Za-z_]/.test(word[i + 1] ?? '') && !/[\w)\]"'?!:]/.test(word[i - 1] ?? '');
+          const methodCall = ruby && !inString[at + 1] && !inInterp[at] && word[i + 1] === '.' && /[A-Za-z_]/.test(word[i + 2] ?? '') && /[\w)\]"'?!]/.test(word[i]) && !/\d/.test(word[i]);
           const excerptBreak = heroTrace && word.slice(i + 1).startsWith('.incr');
           const boundary = excerptBreak || (outside && (
             /[,;([{]/.test(word[i])
             || methodCall
             || (word[i] === '/' && i > 0 && word[i + 1] !== '/' && word[i - 1] !== ':')
-            || (word[i] === ':' && !/[:/]/.test(word[i + 1] ?? '') && word[i - 1] !== ':')));
+            || (word[i] === ':' && !symbol && !/[:/]/.test(word[i + 1] ?? '') && word[i - 1] !== ':')));
           if (boundary && i + 1 < word.length && (excerptBreak || methodCall || !/[.\]})]/.test(word[i + 1]))) {
             pieces.push({ start: match.index + start, end: match.index + i + 1 });
             start = i + 1;

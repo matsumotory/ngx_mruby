@@ -396,12 +396,16 @@ and 2026-12-08):
    since 2026-12-06).
 5. The AI gateway (`AgentGatewayHome.astro`): one nginx takes the Messages
    API and the Responses API, each in its own format, and charges the
-   tokens of both to one key, shown with the two requests of
+   tokens of both to one client key, shown with the two requests of
    `examples/agent-proxy`. The two APIs side by side in a table, then the
    access handler, the event filter and the log handler in that order, each
-   with what v3 does there, what 2.x cannot do, its code and its result;
-   then the line of the sources, the limits and the providers' terms, the
-   next steps, and the commands that start the example. It is static: both
+   with what v3 does there, what 2.x cannot do and its code; the access
+   step and the log step show their results (the routes of the two
+   requests, the two log lines), which the event filter's reading of the
+   usage leads to. Then the line of the sources, the limits and the
+   providers' terms, the next steps, and a link to the steps of the README
+   that start the example, with one sentence on how it differs from the
+   smaller example of the next section. It is static: both
    APIs and the one key are seen together, which a switch between models
    would hide ("The AI gateway section of the home page", 2026-12-08, in
    `docs/proposals/site.md`). Then trying the small routing example of
@@ -492,6 +496,9 @@ status as the value that `incr` returns, said to be an explanation and not an
 assertion of the test. Every request, Ruby line and response comes from the
 test files (`loadSample`, `shared-dict-example.mjs`): the build fails when the
 test changes shape, so the page cannot show what the test does not check.
+The AI gateway example comes from the files of `examples/agent-proxy` and
+its README, which `examples.yml` runs (`agent-gateway-example.mjs`); the
+build stops when a file no longer has what the page shows.
 
 **Code blocks** (Expressive Code): flat `bg-tertiary`, radius 0, no border, no
 window frame, no line numbers. A title row holds the file name (or "HTTP
@@ -603,7 +610,8 @@ ruby, the light palette, Schibsted Grotesk and the Geist Mono wordmark.
   from the set; durations; the home heading's lines; the right edge of
   Japanese text at 402 px.
 - `scripts/check-home.mjs`: the home pages' order, the traced example from the
-  test files, the measured change with its month and source.
+  test files, the AI gateway example from `examples/agent-proxy`, the
+  measured change with its month and source.
 - `scripts/check-japanese-lines.mjs`, with Hiragino and with `--ja-face noto`.
 - `scripts/check-home-interaction.mjs`, `check-code-layout.mjs`,
   `check-focus.mjs`, `check-project-badges.mjs` and `screenshots.mjs`.

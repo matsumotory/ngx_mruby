@@ -53,7 +53,7 @@ const startCommands = startBlock[1].split('\n').filter(line => line.startsWith('
   <AgentGatewayHome lang={lang} />
 
   <section class="v3-try" aria-labelledby="try-title">
-    <div class="home-copy"><h2 id="try-title">{ja ? 'APIキーなしで、手元で試す' : 'Try it locally without a provider key'}</h2><p>{ja ? 'Docker Compose、git、curlがあれば、モデルで転送先を選ぶ小さなnginxの例と2つのモックAPIを起動できます。プロバイダのアカウントは不要です。初回はソースをダウンロードしてビルドします。モックはテキストを生成しません。' : 'With Docker Compose, git and curl, run a small nginx example that chooses an upstream by model, and two mock APIs. No provider account is needed. The first run downloads and builds from source; the mocks do not generate text.'}</p></div>
+    <div class="home-copy"><h2 id="try-title">{ja ? 'APIキーなしで、手元で試す' : 'Try it locally without a provider key'}</h2><p>{ja ? 'Docker Compose、git、curlがあれば、モデルで転送先を選ぶ小さなnginxの例と2つのモックAPIを起動できます。プロバイダのアカウントは不要です。モックは、毎回決まったテキストを返します。初回は、ソースをダウンロードしてビルドするので時間がかかります。' : 'With Docker Compose, git and curl, run a small nginx example that chooses an upstream by model, and two mock APIs. No provider account is needed. The mocks return fixed text. The first run takes a while, since it downloads and builds from source.'}</p></div>
     <div class="try-workspace">
       <Code code={startCommands} lang="sh" title={ja ? 'ローカルで起動' : 'Start locally'} />
       <div class="try-next">

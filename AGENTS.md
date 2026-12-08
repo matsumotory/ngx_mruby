@@ -1014,8 +1014,9 @@ npm run preview           # serves dist/ at http://localhost:4321/
   language `sample` in `docs/` names a case of `test/t/cases/` and its
   configuration, script, request and response files; the generator writes
   them as code blocks with a line that names the case and the date of the
-  last commit to them (`scripts/lib/samples.mjs`; the home pages use
-  `src/components/Sample.astro`). A block may name several scripts, and,
+  last commit to them (`scripts/lib/samples.mjs`; the home pages read the
+  sample of their shared dict with `loadSample`, and the AI gateway section
+  reads `examples/agent-proxy` through `src/lib/agent-gateway-example.mjs`). A block may name several scripts, and,
   for a case whose client prints values instead of whole responses, files
   of the compared values (`compared:`) in place of the request and the
   response. `label: development` in a sample or diagram block marks a

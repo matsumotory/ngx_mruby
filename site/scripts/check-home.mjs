@@ -4,13 +4,13 @@
 //
 // - the AI gateway (AgentGatewayHome.astro): the section .v3-gateway
 //   follows the shared dictionary; its code blocks are, in order, the parts
-//   of proxy.rb, the log lines of the README and the commands that start
-//   the example, as agentGatewayExample derives them from
-//   examples/agent-proxy; its table of routes gives, for each request of
-//   the README, the model with the input mark and the upstream and the
-//   credential with the result mark; its three steps are an ordered list;
-//   and the line of its sources gives the date of the last change to the
-//   files and links that commit and the test;
+//   of proxy.rb and the log lines of the README, as agentGatewayExample
+//   derives them from examples/agent-proxy; its table of routes gives, for
+//   each request of the README, the model with the input mark and the id of
+//   the provider and the credential with the result mark; its three steps
+//   are an ordered list; the line of its sources gives the date of the last
+//   change to the files and links that commit and the test; and its last
+//   paragraph links the steps of the README that start the example;
 // - the local trial (.v3-try) shows the commands, the request and the
 //   response of examples/start/README.md;
 // - no benchmark image (an <img> whose source or text says bench) and no
@@ -198,18 +198,18 @@ function main() {
       problems.push(e.message);
     }
     if (gatewaySection && gateway) {
-      const expectedCode = [gateway.code.admit, gateway.code.readUsage, gateway.code.charge, gateway.code.logLines, gateway.code.start];
+      const expectedCode = [gateway.code.admit, gateway.code.readUsage, gateway.code.charge, gateway.code.logLines];
       files += expectedCode.length;
       const got = codeBlockTexts(gatewaySection);
-      if (got.join('\0') !== expectedCode.join('\0')) problems.push(`${where}: the code blocks of .v3-gateway are not the parts of proxy.rb, the log lines and the start commands of examples/agent-proxy, in that order`);
+      if (got.join('\0') !== expectedCode.join('\0')) problems.push(`${where}: the code blocks of .v3-gateway are not the parts of proxy.rb and the log lines of examples/agent-proxy, in that order`);
       const steps = elements(gatewaySection).filter((e) => e.tagName === 'ol' && hasClass(e, 'gateway-steps'));
       const items = steps[0] ? (steps[0].children ?? []).filter((e) => e.tagName === 'li') : [];
       if (items.map((e) => e.properties?.dataStep).join(' ') !== 'access event-filter log') problems.push(`${where}: the steps of .v3-gateway are not the access handler, the event filter and the log handler, in an ordered list`);
       for (const req of gateway.requests) {
         const row = elements(gatewaySection).find((e) => e.tagName === 'tr' && e.properties?.dataRequest === req.id);
         const marked = (cls) => (row ? elements(row).filter((e) => hasClass(e, cls)).map((e) => textContent(e)) : []);
-        if (JSON.stringify(marked('trace-input')) !== JSON.stringify([req.model]) || JSON.stringify(marked('trace-result')) !== JSON.stringify([req.upstream, req.credential])) {
-          problems.push(`${where}: the row of ${req.id} in .v3-gateway marks ${marked('trace-input').join(', ')} as input and ${marked('trace-result').join(', ')} as result, not ${req.model}, then ${req.upstream} and ${req.credential}`);
+        if (JSON.stringify(marked('trace-input')) !== JSON.stringify([req.model]) || JSON.stringify(marked('trace-result')) !== JSON.stringify([req.provider, req.credential])) {
+          problems.push(`${where}: the row of ${req.id} in .v3-gateway marks ${marked('trace-input').join(', ')} as input and ${marked('trace-result').join(', ')} as result, not ${req.model}, then ${req.provider} and ${req.credential}`);
         }
         if (row && !textContent(row).includes(`${req.header}: ${req.scheme}${req.credential}`)) problems.push(`${where}: the row of ${req.id} in .v3-gateway does not give ${req.header}: ${req.scheme}${req.credential}`);
       }
@@ -219,6 +219,9 @@ function main() {
       for (const url of [`${GITHUB_URL}/commit/${gateway.commit}`, `${GITHUB_URL}/blob/next/test/t/cases/agent_reference.rb`]) {
         if (!sourceHrefs.includes(url)) problems.push(`${where}: the line of the sources of .v3-gateway does not link ${url}`);
       }
+      const last = elements(gatewaySection).filter((e) => e.tagName === 'p').at(-1);
+      const readme = `${GITHUB_URL}/blob/next/examples/agent-proxy/README.md#start-the-proxy`;
+      if (!last || !elements(last).some((e) => e.tagName === 'a' && e.properties?.href === readme)) problems.push(`${where}: the last paragraph of .v3-gateway does not link ${readme}`);
     } else if (!gatewaySection) problems.push(`${where}: no section .v3-gateway`);
     // The local trial: the commands, the request and the response of the
     // walkthrough of examples/start, which examples.yml runs.
