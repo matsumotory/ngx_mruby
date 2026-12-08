@@ -15,7 +15,9 @@ html:has(.home-v3) h1#_top { margin: 0; max-width: var(--measure); letter-spacin
 .home-v3 .v3-meta :is(p, dl, dt, dd, div, span, a) { margin: 0; }
 .home-v3 .meta-heading { font-size: var(--text-nav); font-weight: var(--weight-current); }
 .home-v3 .v3-status { display: grid; gap: var(--space-4); margin-top: var(--space-3); }
-.home-v3 .release-row { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: var(--space-5); }
+.home-v3 .release-row { display: flex; flex-wrap: wrap; gap: var(--space-5); }
+.home-v3 .release-row dt { flex: 0 0 7rem; }
+.home-v3 .release-row dd { flex: 1 1 12rem; min-width: 0; }
 .home-v3 .release-row dt, .home-v3 .release-row dd { display: flex; flex-wrap: wrap; align-items: baseline; align-content: start; gap: var(--space-1) var(--space-4); }
 .home-v3 .release-line { font-weight: var(--weight-current); }
 .home-v3 .release-state, .home-v3 .release-docs { font-size: var(--text-caption); line-height: var(--leading-caption); }
@@ -49,5 +51,6 @@ html:has(.home-v3) h1#_top { margin: 0; max-width: var(--measure); letter-spacin
   .home-v3 .documentation-groups { grid-template-columns: minmax(0, 1fr); gap: var(--space-subsection); }
 }
 @media (max-width: 480px) {
-  .home-v3 .release-row { grid-template-columns: 5rem minmax(0, 1fr); gap: var(--space-4); }
+  .home-v3 .release-row { gap: var(--space-4); }
+  .home-v3 .release-row dt { flex-basis: 5rem; }
 }

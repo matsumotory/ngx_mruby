@@ -302,7 +302,9 @@ the left edge of the centered 1120px site container, with 24px desktop and
 left aligned; they do not become a separately centered column. The home
 navigation directory uses three equal columns on wider screens and stacks
 below 800px. Related release fields use a compact fixed label column, and
-CI sits next to its label. Neither uses space-between.
+CI sits next to its label. Neither uses space-between. When enlarged text
+leaves too little room for the release links, the whole link group wraps
+below its label instead of splitting a word or overflowing the page.
 
 The home page has three major sections: current capabilities, quick start,
 and documentation. Use 96px between those sections and 12–16px inside each
