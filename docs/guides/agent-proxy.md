@@ -132,9 +132,9 @@ stream of 50 deltas of each API arrives byte for byte.
 ## Implementation status and the v3 target
 
 The diagrams of the completed v3 design are further down this page, in the sections
-[The request in v3](#the-request-in-v3),
-[The streamed response in v3](#the-streamed-response-in-v3) and
-[The endpoints in v3](#the-endpoints-in-v3).
+[The v3 request](#the-v3-request),
+[The v3 streamed response](#the-v3-streamed-response) and
+[The v3 endpoints](#the-v3-endpoints).
 Use this status vocabulary when implementing from this page. `implemented`
 means present on `next`, not released in v2. `planned` means the agreed plan
 names the work, not that an API or executable example is available.
@@ -435,7 +435,7 @@ module, and no test runs this configuration.
 
 <a id="the-request-in-v30"></a>
 
-## The request in v3
+## The v3 request
 
 ```diagram
 agent-proxy-request
@@ -456,7 +456,7 @@ answer: Every other answer of the provider, a stream or an error, reaches the cl
 
 <a id="the-streamed-response-in-v30"></a>
 
-## The streamed response in v3
+## The v3 streamed response
 
 ```diagram
 agent-proxy-stream
@@ -476,7 +476,7 @@ cost: Then `access_log` writes the line of the request with the tokens and the p
 
 <a id="the-endpoints-in-v30"></a>
 
-## The endpoints in v3
+## The v3 endpoints
 
 ```diagram
 agent-proxy-endpoints
