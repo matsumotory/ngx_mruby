@@ -68,7 +68,7 @@ gh attestation verify oci://ghcr.io/matsumotory/ngx_mruby:3.0.0-nginx1.31.10 \
 
 ### 前提
 
-C/C++コンパイラ、GNU make、Ruby 3.0以降とrake、bison、git、wget、curlが必要です。同梱のmrubyのビルドは、Ruby 2.xでは`mrbc`をリンクするところで止まります。OpenSSL・PCRE・zlibは開発用ヘッダとライブラリも用意します。OpenSSLは3.0以降が要ります。デフォルトのビルドの`Digest`と`SecureRandom`がOpenSSLの`EVP_MAC`と`RAND_bytes`のAPIを使うので、3.0より古いOpenSSLでは同梱のmrubyのビルドが止まります。ビルドはGitHubからサードパーティのmrbgemsを取得します。Docker Hubのアカウントは不要です。
+C/C++コンパイラ、GNU make、Ruby 3.0以降とrake、bison、git、wget、curlが必要です。同梱のmrubyのビルドは、Ruby 2.xでは`mrbc`をリンクするところで止まります。OpenSSL・PCRE・zlibは開発用ヘッダとライブラリも用意します。OpenSSLは3.0以降が要ります。デフォルトのビルドの`Digest`と`SecureRandom`がOpenSSLの`EVP_MAC`と`RAND_bytes`のAPIを使うので、3.0より古いOpenSSLでは同梱のmrubyのビルドが止まります。CIがテストし、推奨するのは、LTSのリリースであるOpenSSL 3.5です。CIは、4.xの最新のリリースもテストします。ビルドはGitHubからサードパーティのmrbgemsを取得します。Docker Hubのアカウントは不要です。
 
 v3系がサポートするnginxは、CIがビルドしてテストする1.30のstableと1.31のmainlineです。サポートする最も古いバージョンは、nginxが新しいstableの系列を出す毎年4月に上がります。ngx_mrubyの`./configure`も`build.sh`も、nginxのバージョンを確かめません。2026年11月11日に、この開発版の`build.sh`を`--with-stream`の有無の両方で実行したところ、CIがテストしないnginx 1.28.3と1.26.3ではビルドが最後まで進みました。nginx 1.24.0では、`src/http/ngx_http_mruby_server.c`のコンパイルが`'ngx_http_listen_opt_t' has no member named 'type'`で止まりました。コードが、nginx 1.25.5以降のAPIを使うためです。nginx 1.28か1.26でビルドするときは、CIがこの2つでビルドしてテストするv2系と、[v2系向けの導入手順](https://ngx.mruby.org/v2/guides/install/)を使ってください。Ubuntu 24.04のパッケージのようなnginx 1.24では、v2系は、streamモジュールを入れないときだけビルドできます。2026年11月11日に、v2系(`master`の`10c4cd927`)の`build.sh`をnginx 1.24.0で実行したところ、既定のオプション(`--with-stream`)では`src/stream/ngx_stream_mruby_core.c`のコンパイルが`unknown type name 'ngx_stream_listen_opt_t'`で止まりました。`--with-stream`を付けないときは、ビルドが最後まで進みました。
 
@@ -254,7 +254,7 @@ NGINX_SRC_ENV="$NGINX_SOURCE_DIR" sh ./build.sh --with-openssl-src=/absolute/pat
 make install
 ```
 
-ソースのOpenSSLにも、同じ理由で3.0以降が要ります。CIは、この方法で3.5.9をビルドします。過去のOpenSSL 1.0.2g取得例を、現在の推奨手順として使わないでください。独自のOpenSSLビルドには別途検証が必要です。
+ソースのOpenSSLにも、同じ理由で3.0以降が要ります。CIは、この方法で3.5.9をビルドします。全セルのうち1つのセルでは、4.xの最新のリリースである4.1.1をビルドします([実行するジョブの選択](../test/README.md#実行するジョブの選択))。過去のOpenSSL 1.0.2g取得例を、現在の推奨手順として使わないでください。独自のOpenSSLビルドには別途検証が必要です。
 
 #### 動的モジュールとしてビルドする
 
