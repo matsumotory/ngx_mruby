@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-08 (19:51 JST)
+## State as of 2026-12-08 (20:40 JST)
 
 - Heads: `master` is `1d4ecdb2b`, the merge of
   [#957](https://github.com/matsumotory/ngx_mruby/pull/957) (2026-12-08 17:19 JST),
@@ -287,9 +287,12 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
-  request is [#958](https://github.com/matsumotory/ngx_mruby/pull/958)
+  request is [#961](https://github.com/matsumotory/ngx_mruby/pull/961)
+  (`claude/examples-mac-bind-mount`, `next`), below, which makes the steps
+  of `examples/start` and their check hold on Docker Desktop for Mac.
+  [#958](https://github.com/matsumotory/ngx_mruby/pull/958)
   (`claude/openssl4-cell`, `next`), below, which adds the cell of OpenSSL
-  4.1.1 to the build matrix.
+  4.1.1 to the build matrix, was merged into `next` as `51c59b898`.
   [#959](https://github.com/matsumotory/ngx_mruby/pull/959), the site
   reading-order correction on `codex/site-capabilities-copy` (owned by
   Codex), was merged into `next` on 2026-12-08 at 19:14 JST as
@@ -1415,6 +1418,18 @@
   GHSA-qq6c-wv62-6wjh from the entry of the early-response fix in
   `docs/releases/v2.7.17.md` and `.ja.md`, and shortens its Japanese
   heading. It was merged on 2026-12-01 at 14:58 JST as `629a2b57b`.
+- [#961](https://github.com/matsumotory/ngx_mruby/pull/961) (`next`, wrote
+  this entry): makes the steps of `examples/start` and
+  `examples/check_example.py` hold on Docker Desktop for Mac (the Queue
+  row, a condition of `v3.0.0-rc.1`). The Linux VM of Docker Desktop keeps
+  what it read of a file of the bind mount for a moment after the file
+  changes on the host: right after `sed -i.orig` or `mv`, a request could
+  open the previous file (the old route, or after `mv` a file that no
+  longer exists, an empty reply), and right after a write of another size
+  into the same file, read it with the old size (a 500). Every edit and
+  restore of a mounted script in `examples/start/README.md` and
+  `docs/ja/start/README.md` is now followed by `sleep 1`, with one
+  sentence that says why; the check does not change.
 - [#958](https://github.com/matsumotory/ngx_mruby/pull/958) (`next`, wrote
   this entry): adds to the full `build` matrix of `.github/workflows/test.yml`
   the cell of nginx 1.31.10 with the static module and
@@ -3485,7 +3500,7 @@ Taken up and still open: none.
 | The AI gateway section of the home page | `next` | Closed: [#953](https://github.com/matsumotory/ngx_mruby/pull/953) was closed without merging on 2026-12-08 after the decisions on the site of that day; its branch `claude/home-ai-gateway` holds material for the agent-proxy guide |
 | The site as the site of a middleware OSS ([the proposal](proposals/site-middleware-oss.md), the decisions of 2026-12-08 under "Decisions"): the home page and the layout of every page rebuilt, the footer, and `site/DESIGN.md` rewritten | `next` | Done: [#956](https://github.com/matsumotory/ngx_mruby/pull/956) was merged on 2026-12-08 at 17:59 JST as `0c3ce20b9`, after the owner approved the screens and the deployment; the run of `site.yml` on the merge ([48024889084](https://github.com/matsumotory/ngx_mruby/actions/runs/48024889084)) deployed it, and the last comment on #956 records the checks of the published site. The subsequent reading-order and copy correction, [#959](https://github.com/matsumotory/ngx_mruby/pull/959) (owned by Codex), was merged on 2026-12-08 at 19:14 JST as `9a7efd7ef` and deployed by the run of `site.yml` on the merge ([48037615642](https://github.com/matsumotory/ngx_mruby/actions/runs/48037615642)); the last comment on #959 records the checks of the published site, and no work of it is left |
 | A test build with `ngx_otel_module` (nginx/nginx-otel, built with CMake against the nginx source of `test.sh`) and an OTLP receiver for the case of the observability sample of 3.2 of the site proposal | `next` | Ready to start: the requests from CRuby ([#870](https://github.com/matsumotory/ngx_mruby/pull/870)), the HTTP/2 and HTTP/3 clients ([#871](https://github.com/matsumotory/ngx_mruby/pull/871)) and several workers ([#706](https://github.com/matsumotory/ngx_mruby/pull/706)) that it waited for are merged |
-| `examples/check_example.py` on Docker Desktop for Mac: right after the `sed` of the step "Change the route without changing the request" edits `route.rb` in the bind mount, the request can still get the old route, which a second later is the new one (23 of 50 and 26 of 30 requests with the example of `next` at `d51072294`; the steps pass in a Linux container on a checkout in a Docker volume, and in CI). So the local run that AGENTS.md asks for stops at that step in part of the runs, and a reader who pastes the block sees the old route once. To do: make the steps and the check hold there too, for example by a wait before the request, and say in the README that an edit can take a second to reach the container on macOS | `next` | Ready to start; found in [#889](https://github.com/matsumotory/ngx_mruby/pull/889). A condition of `v3.0.0-rc.1` (the decision of 2026-12-07 under "Decisions") |
+| `examples/check_example.py` on Docker Desktop for Mac: right after the `sed` of the step "Change the route without changing the request" edits `route.rb` in the bind mount, the request can still get the old route, which a second later is the new one (23 of 50 and 26 of 30 requests with the example of `next` at `d51072294`; the steps pass in a Linux container on a checkout in a Docker volume, and in CI). So the local run that AGENTS.md asks for stops at that step in part of the runs, and a reader who pastes the block sees the old route once. To do: make the steps and the check hold there too, for example by a wait before the request, and say in the README that an edit can take a second to reach the container on macOS | `next` | Done in [#961](https://github.com/matsumotory/ngx_mruby/pull/961): the cause is the cache of the Linux VM of Docker Desktop for a file of the bind mount (a file replaced by `sed -i` or `mv` could still be opened, and a file written with another size could be read with the old size); every edit and restore of a mounted script in the README and its Japanese page is followed by `sleep 1` before the next request, and the check does not change. A condition of `v3.0.0-rc.1` (the decision of 2026-12-07 under "Decisions") |
 | The patch of the vendored ngx_devel_kit for nginx's complex value end code (`src/ndk_rewrite.c`, `src/ndk_rewrite.h`, guarded by `NDK_HAVE_HTTP_SCRIPT_COMPLEX_VALUE_END_CODE`; #921, #923) is replaced by upstream's fix: when vision5/ngx_devel_kit ships it, `./update-devkit-subtree` on `master` and on `next` takes the upstream tree, the patch and its exception under "Do not" in `AGENTS.md` are removed, and the release notes say so | `master` and `next` | A commit or release of vision5/ngx_devel_kit that appends the end code in `ndk_http_rewrite_value` |
 | An end-to-end benchmark scenario: throughput and p50 and p99 latency with `oha` or `h2load`, planned in AGENTS.md "Design principles" and in section 8 of the plan, which also records the reference proxy end to end | `next` | Ready to start; where the results are recorded is decided when it is added (AGENTS.md) |
 | Site ([the site proposal](proposals/site.md)): steps 1 to 7 of its section 6 are merged, and the site is built with Astro alone, without Starlight, since [#713](https://github.com/matsumotory/ngx_mruby/pull/713). Left: emptying `NOTES_ONLY` of `site/scripts/check-japanese-lines.mjs`, which lists five pages (`/ja/releases/v2.7.1/` to `/ja/releases/v2.7.4/` and `/ja/releases/v3.0.0/`); the banner of 3.4 of the proposal that says that 3.x is in development (`site/src/components/Banner.astro` makes only the banner of 2.x, the banner `unreleased` and the one that a page sets in its front matter, and the 3.x pages of https://ngx.mruby.org/docs/ show none); and the observability and certificate-lookup guides of 3.2 (the row of `ngx_otel_module` below) | `next` for `site/`; `master` for 2.x sources | Ready to start: `NOTES_ONLY` and the banner. All three are conditions of `v3.0.0-rc.1` (the decision of 2026-12-07 under "Decisions") |
