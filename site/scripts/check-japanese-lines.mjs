@@ -9,8 +9,8 @@
 //   punctuation) on a line of body text (4.4, "Measure");
 // - at 1440 px, the line height of body text 1.75 to 2.0 times its font
 //   size (4.4, "Line height");
-// - a documentation title (h1) on one line at 402 px; the home display
-//   heading, when explicitly included with --pages, on at most two lines;
+// - a documentation title (h1) on at most two lines at 402 px; the home
+//   heading on at most three lines, at the shared readable 30px size;
 // - at 402 px, the right edge of Japanese text blocks of two or more lines:
 //   the longest line ends less than 2 em from the block's right edge; an h2
 //   takes at most two lines and its longest line ends less than 6 em from
@@ -46,8 +46,8 @@
 //
 //   node scripts/check-japanese-lines.mjs [--dist DIR] [--manifest FILE] [--engine chromium|webkit] [--ja-face noto|hiragino] [--pages /ja/a/,/ja/b/ | --v2-ja]
 //
-// The runtime prefers the served Noto Sans JP. Use --ja-face noto to
-// select it explicitly, or --ja-face hiragino to measure the system
+// The runtime prefers system Japanese fonts, with served Noto Sans JP as
+// a fallback. Use --ja-face noto to select it, or --ja-face hiragino for
 // Hiragino Sans on macOS. --pages limits the run to the
 // pages named; --v2-ja runs every Japanese page of the 2.x build under
 // /v2/ja/. A 2.x page under /v2/ja/ other than the release notes shows the
@@ -266,7 +266,7 @@ function inspect(cfg) {
   if (!h1) fails.push('the page has no h1#_top');
   else if (cfg.phone) {
     const n = lines(h1).length;
-    const limit = h1.closest('.home-v3') ? 2 : 1;
+    const limit = h1.closest('.home-v3') ? 3 : 2;
     if (n > limit) fail(h1, `the page title takes ${n} lines at ${cfg.width} px, over ${limit}`);
   }
   // The right edge at the phone width (4.9)

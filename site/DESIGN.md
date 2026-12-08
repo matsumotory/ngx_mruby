@@ -4,7 +4,7 @@ name: ngx.mruby.org
 description: >-
   An open-source nginx module specializing in the application control
   layer of AI gateways. A readable neutral palette, system sans-serif,
-  Noto Sans JP and system monospace support installation, capabilities
+  system Japanese fonts and system monospace support installation, capabilities
   and static configuration examples.
 colors:
   primary: "{colors.light.accent}"
@@ -46,24 +46,24 @@ typography:
   en:
     h1:
       fontFamily: system-ui
-      fontSize: 2rem
+      fontSize: 1.875rem
       fontWeight: 700
-      lineHeight: 1.25
+      lineHeight: 1.5
     h2:
       fontFamily: system-ui
-      fontSize: 1.625rem
+      fontSize: 1.375rem
       fontWeight: 700
-      lineHeight: 1.3
+      lineHeight: 1.6
     h3:
       fontFamily: system-ui
-      fontSize: 1.375rem
-      fontWeight: 600
-      lineHeight: 1.35
+      fontSize: 1.1875rem
+      fontWeight: 700
+      lineHeight: 1.6
     body:
       fontFamily: system-ui
-      fontSize: 1rem
+      fontSize: 1.0625rem
       fontWeight: 400
-      lineHeight: 1.6
+      lineHeight: 2
     nav:
       fontFamily: system-ui
       fontSize: 0.9375rem
@@ -76,32 +76,32 @@ typography:
       lineHeight: 1.5
   ja:
     h1:
-      fontFamily: Noto Sans JP
-      fontSize: 1.625rem
+      fontFamily: Hiragino Kaku Gothic ProN
+      fontSize: 1.875rem
       fontWeight: 700
-      lineHeight: 1.4
+      lineHeight: 1.5
     h2:
-      fontFamily: Noto Sans JP
+      fontFamily: Hiragino Kaku Gothic ProN
       fontSize: 1.375rem
       fontWeight: 700
-      lineHeight: 1.4
+      lineHeight: 1.6
     h3:
-      fontFamily: Noto Sans JP
-      fontSize: 1.125rem
-      fontWeight: 600
-      lineHeight: 1.4
+      fontFamily: Hiragino Kaku Gothic ProN
+      fontSize: 1.1875rem
+      fontWeight: 700
+      lineHeight: 1.6
     body:
-      fontFamily: Noto Sans JP
-      fontSize: 1rem
+      fontFamily: Hiragino Kaku Gothic ProN
+      fontSize: 1.0625rem
       fontWeight: 400
-      lineHeight: 1.8
+      lineHeight: 2
     nav:
-      fontFamily: Noto Sans JP
+      fontFamily: Hiragino Kaku Gothic ProN
       fontSize: 0.9375rem
       fontWeight: 400
       lineHeight: 1.7
     caption:
-      fontFamily: Noto Sans JP
+      fontFamily: Hiragino Kaku Gothic ProN
       fontSize: 0.875rem
       fontWeight: 400
       lineHeight: 1.7
@@ -125,9 +125,11 @@ spacing:
   space-7: 48px
   space-8: 64px
   space-9: 80px
+  space-section: 56px
+  space-subsection: 44px
   gutter: 24px
   gutter-narrow: 20px
-  measure: 38rem
+  measure: 42.5rem
   content-width-home: 1120px
   header-height: 64px
 motion:
@@ -229,7 +231,10 @@ the adopted v3 direction with the priorities of past deployments.
    limits, streamed responses and observation, with links to the individual
    v3 guides. Describe the transport/policy division rather than promising
    unmeasured speed or a complete hosted gateway.
-4. Three static nginx/Ruby pairs show relevant implemented mechanisms.
+4. Three static examples follow request order: choose the upstream, read
+   streamed usage, then charge the client key. Each reads down one column:
+   heading, explanation, nginx configuration, transition sentence, Ruby
+   handler and source links.
    Excerpts identify their source, test and full configuration. No switch,
    traced value, legend or demonstration must be operated to read the page.
 5. Explain released versus development work and the next application-layer
@@ -254,23 +259,26 @@ neutral charcoal page and light text. A restrained ruby accent identifies
 the primary action, current location and focus; it is not an annotation
 system for code. All colors come from `tokens.css` in both themes.
 
-English text uses the platform's `system-ui` sans-serif, then common system
-faces. Japanese uses served Noto Sans JP first, then Hiragino Sans. Code
-uses SFMono-Regular, Menlo, Consolas and the platform monospace fallback;
-Japanese code text uses the Japanese faces. No external font URL is loaded.
-The existing shared type roles remain: body 16px, navigation and code 15px,
-captions 14px; English headings 32/26/22px and Japanese 26/22/18px. Text is
-never made smaller to squeeze a block into its column. Body line heights
-are 1.6 in English and 1.8 in Japanese; code is 1.5.
+English uses the platform's system-ui sans-serif. Japanese prefers the
+platform faces Hiragino Kaku Gothic ProN, Hiragino Sans and Yu Gothic, then
+the bundled Noto Sans JP fallback. No external font URL is loaded. Code
+uses SFMono-Regular, Menlo, Consolas and the platform monospace fallback.
 
-The home heading is a separate shared display role: at most 48px in
-English and 40px in Japanese on desktop, 32px and 26px respectively on
-phones. At 1440px the Japanese heading takes at most one line, and at
-402px at most two; the English limits are two and three respectively.
-Source links below each example use the caption role in a navigation group
-named for that example. Phrase boundaries may group a heading, but no forced break fixes
-an orphaned paragraph. The writer rewords paragraphs whose final line has
-only one or two characters. Check Japanese in both Noto and Hiragino.
+The owner supplied a reading-focused article reference on 2026-12-08.
+Its useful relationships apply to both the home page and documentation:
+17px body text, line height 2, a centered 680px reading column, 24px between
+paragraphs and 56px before sections. The common h1/h2/h3 scale is 30/22/19px,
+with line heights 1.5/1.6/1.6 and weight 700. Subsections have 44px above
+and 16px below. Navigation and code retain 15px, source navigation 14px.
+Code keeps a 1.5 line height. The root font size stays at the browser default
+on phones; all text roles use rem and follow the reader's text enlargement.
+
+Titles wrap naturally within the reading column. Home titles may take two
+lines on desktop and three on phones (one more in English); documentation
+titles may take two on phones. No title or edited paragraph ends in only
+one or two characters. Reword rather than insert a forced paragraph break.
+Check Japanese in both Noto and Hiragino. Source links below each example
+use a named navigation group and the caption role.
 
 Links use an underline; meaning and availability do not depend on color.
 WCAG 2.2 AA contrast is checked in both themes, including text on code
@@ -279,22 +287,32 @@ addition to text and comments. No gradients, shadows, glows or textures.
 
 ## Layout
 
-Header, home sections and footer content share one centered container,
-1120px maximum, with 24px outer gutters, 20px on phones. Every section
-shares its outer edges. Inside a section, text and code have equal widths
-or form explicit side-by-side columns; never a narrow paragraph stranded
-to the left of full-width code. Short introductions can pair a heading
-with its explanation. Unboxed lists and horizontal rules group material.
+The main content reads down one centered column, at most 680px, with
+20px phone gutters. Headings, explanation, code and source navigation
+share its left edge. A reader never has to jump from a left heading to a
+right paragraph, then back down to the left code block. Configuration and
+Ruby are successive steps with a short connecting sentence, not a side-by-side
+comparison. The same order holds on desktop and phones.
 
-Documentation has a common 38rem maximum for prose, code and figures,
-with navigation alongside. The document and both sidebars end before the
-footer. On phones, navigation collapses and paired content stacks in its
-reading order. The footer band itself spans the viewport at every width.
+A section starts with its heading and nearby introduction. Its inner
+subsections use a smaller heading, short paragraphs and separate task-named
+guide links. Capability descriptions are grouped by what happens before
+forwarding and while relaying the response. Do not style them as a table,
+repeated full-width rows or equal-sized cards. Headings need no colored
+label, rule or ornament; size, weight, proximity and the larger space before
+the next section express the hierarchy.
 
-Use the spacing tokens (4, 8, 12, 16, 24, 32, 48, 64, 80px). Space above a
-heading exceeds the space below it. Use proximity and alignment to express
-the hierarchy, without repeated decorative labels, numbered non-sequences,
-side accent bars or identical cards. Keep useful source labels and state.
+Navigation and the full-width footer can use the wider 1120px site container.
+They are navigation regions, outside the continuous reading column.
+Documentation keeps the same 680px measure for prose, code and figures,
+with sidebars alongside on wide screens. The document and both sidebars end
+before the footer. Metadata rows may align related release fields; do not
+spread running prose over independent columns.
+
+Use the spacing tokens, including the 56px section and 44px subsection
+roles. Space above a heading exceeds that below it. Review adjacent sections
+together to ensure the gaps show which explanation, code and sources belong
+to each example. A neat outline or a no-overflow check is insufficient.
 
 ## Components and interactions
 
@@ -302,7 +320,14 @@ Code is real text, with a filename/language title and a copy button. It
 soft-wraps at token boundaries with a hanging indent; copied bytes remain
 the original source. No fake terminal chrome, typing animation, trace
 outlines or red result marks. An excerpt must not imply it runs by itself.
-The complete example and the test remain linked beside it.
+The complete example and test remain linked immediately after it.
+
+The copy icon is 16px inside a compact 32px visible surface and a fixed
+44px touch target. Localized success feedback is anchored over the title
+row and outside normal flow. Clicking must not move or resize the title,
+button, code or following content, including at 200% text size. Inspect the
+visible success state, its disappearance, keyboard activation and copied
+bytes; an idle screenshot or byte-only test cannot establish this.
 
 Controls use 8px radii, small informational frames 4px, code and tables 0,
 and round header controls 999px. Header controls have 44px targets; all
@@ -331,7 +356,9 @@ Render English and Japanese home pages at 1440 and 2000px in Chromium and
 402px in WebKit, light and dark. Also inspect the install/docs journey,
 a guide, a reference and a v2 page. The 2000px capture is the explicit
 2026-12-08 acceptance request; routine checks retain their two patterns.
-Inspect actual screenshots, not just measured boxes. Give a separate
+Inspect actual screenshots, not just measured boxes. Read each section
+from heading through its paragraph, code and sources, then into the next
+section. Check the copy success state as well as the idle state. Give a separate
 reviewer the pages before the implementation rationale and record what
 they understand, where current features stop and what they would do next.
 
@@ -361,3 +388,28 @@ old benchmark charts or distinct decoration.
 WCAG 2.2, JLREQ and UAX #14 guide contrast, focus and Japanese wrapping.
 The previous trace signature, steel/Schibsted/Geist presentation, hero
 copy, ordering and unequal prose/code widths are superseded by this file.
+
+### Reading-order correction, 2026-12-08
+
+The owner found the deployed overview difficult to read: headings and
+paragraphs were disconnected, example reading order was unclear, repeated
+rows left large gaps, and copy feedback shifted the code. The earlier
+acceptance emphasized aligned outer edges, absence of overflow and copied
+bytes; it missed semantic proximity and the transient success state. The
+reading column and interaction checks above replace those insufficient
+criteria, while retaining the checks for links, accessibility and source
+correctness.
+
+[Caddy's reverse-proxy section](https://caddyserver.com/#reverse-proxy) was
+read at 1440px and 402px on 2026-12-08. Its subheadings sit directly above
+their explanations, with one shared configuration example. Adopt that
+proximity, not its animated/hover-dependent code treatment or large visual
+separators. The owner-provided article reference was also rendered at both
+widths; its continuous reading axis and spacing determine this correction.
+The supplied article text and personal screenshots are not site assets.
+
+[Traefik's service guide](https://doc.traefik.io/traefik/expose/overview/)
+and [Agent Router](https://theagentrouter.ai/) were examined through their
+public HTML and CSS on that date. Their task-specific guide destinations
+support separating navigation from running explanations. They were not
+claimed as in-app browser visual reviews.

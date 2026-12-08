@@ -156,7 +156,7 @@ export function captionHtml(block, lang) {
   const at = block.at;
   const ja = lang === 'ja';
   const items = block.sources.map((s) => (ja ? `${code(s.file)}の${linesText(s.ranges, lang)}` : `${code(s.file)} ${linesText(s.ranges, lang)}`));
-  for (const n of block.nginx) items.push(ja ? `nginx ${nowrap(n.version)}のソースツリーにある${code(n.file)}の${linesText(n.ranges, lang)}` : `${code(n.file)} ${linesText(n.ranges, lang)} of nginx ${nowrap(n.version)}`);
+  for (const n of block.nginx) items.push(ja ? `${code(n.file)}の${linesText(n.ranges, lang)}（nginx ${nowrap(n.version)}）` : `${code(n.file)} ${linesText(n.ranges, lang)} of nginx ${nowrap(n.version)}`);
   const lead = ja
     ? block.nginx.length
       ? `ngx_mrubyとnginxのソースの次の行から描きました。ngx_mrubyの行は、${nowrap(at.date)}のコミット${nowrap(code(at.commit))}の行です。`

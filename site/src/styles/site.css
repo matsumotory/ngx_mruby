@@ -10,6 +10,7 @@
 
 /* 4.4 Families and body text */
 html {
+  --site-content-gap-y: var(--space-5);
   font-family: var(--font-body);
 }
 body {
@@ -18,7 +19,7 @@ body {
 }
 
 /* Document prose, code, tables and headings use the same readable column.
-   Home sections assign complete paired columns where a shorter measure helps. */
+   Home content follows that same vertical reading order. */
 :root[data-has-sidebar] {
   --site-content-width: var(--measure);
 }
@@ -93,17 +94,16 @@ h1#_top {
   overflow-wrap: anywhere;
 }
 
-/* 4.5: space above a heading at least twice the space below: h2 48 and 16,
-   h3 32 and 8. The Markdown plugin wraps each heading in .site-heading-wrapper. */
+/* Reading rhythm: sections 56px above / 16px below, subsections 44px / 16px. The Markdown plugin wraps each heading in .site-heading-wrapper. */
 .site-markdown-content .site-heading-wrapper.level-h2,
 .site-markdown-content h2:not(:where(.not-content *, .site-heading-wrapper *)) {
-  margin-top: var(--space-7);
+  margin-top: var(--space-section);
   margin-bottom: var(--space-4);
 }
 .site-markdown-content .site-heading-wrapper.level-h3,
 .site-markdown-content h3:not(:where(.not-content *, .site-heading-wrapper *)) {
-  margin-top: var(--space-6);
-  margin-bottom: var(--space-2);
+  margin-top: var(--space-subsection);
+  margin-bottom: var(--space-4);
 }
 .site-markdown-content :is(.site-heading-wrapper.level-h2, .site-heading-wrapper.level-h3) + *,
 .site-markdown-content :is(h2, h3):not(:where(.not-content *, .site-heading-wrapper *)) + * {
@@ -111,6 +111,13 @@ h1#_top {
 }
 .site-markdown-content .site-heading-wrapper:is(.level-h4, .level-h5, .level-h6) {
   margin-top: var(--space-5);
+}
+
+/* Generated reference pages can retain an inner h1. Use the section
+   spacing role instead of the component's font-relative 1.5em gap. */
+.site-markdown-content .site-heading-wrapper.level-h1 {
+  margin-top: var(--space-section);
+  margin-bottom: var(--space-4);
 }
 
 /* DESIGN.md, "Components": prose links in the text color, underlined 1 px at 0.2em in the
@@ -895,6 +902,7 @@ dialog {
   margin-top: var(--space-4);
 }
 #site__search .pagefind-ui__message {
+  font-size: var(--text-body);
   padding: var(--space-4) 0;
 }
 #site__search .pagefind-ui__result-inner {
@@ -903,6 +911,7 @@ dialog {
   overflow-wrap: anywhere;
 }
 #site__search .pagefind-ui__result-excerpt {
+  font-size: var(--text-body);
   min-width: 0;
 }
 /* Generated API names help indexing, but are not user-facing result tags.
@@ -933,6 +942,7 @@ dialog {
   font-size: var(--text-nav);
 }
 #site__search .pagefind-ui__button {
+  font-size: var(--text-body);
   margin-top: var(--space-6);
   padding: 0 var(--space-3);
   border-radius: var(--radius-control);
@@ -1110,12 +1120,53 @@ html { scrollbar-color: var(--color-border-strong) var(--color-bg-primary); }
 .expressive-code pre { width: 100%; box-sizing: border-box; padding-inline: 0; }
 /* Copy belongs to the title row, including untitled blocks. */
 .expressive-code .frame:has(.copy) { display: block; background: var(--color-bg-tertiary); }
-.expressive-code .frame .header.code-toolbar { position: static; display: flex; align-items: center; min-height: 44px; padding: 0; background: var(--color-bg-tertiary); border-bottom: 1px solid var(--color-border); }
+.expressive-code .frame .header.code-toolbar { position: relative; display: flex; align-items: center; min-height: 44px; padding: 0; background: var(--color-bg-tertiary); border-bottom: 1px solid var(--color-border); }
 .expressive-code .code-toolbar .title { min-width: 0; flex: 1; }
-.expressive-code .frame .code-toolbar .copy { position: relative; inset: auto; align-self: flex-start; flex: 0 0 44px; transform: none; margin: 0 0 0 auto; }
+.expressive-code .frame .code-toolbar .copy { position: static; inset: auto; align-self: flex-start; flex: 0 0 44px; gap: 0; transform: none; margin: 0 0 0 auto; }
 .expressive-code .frame:has(.copy) pre { margin: 0; }
 .expressive-code .frame .ec-line .code { padding-inline-end: var(--space-4); }
-.expressive-code .copy button { width: 44px; height: 44px; opacity: 1; }
+/* Keep the touch target separate from the compact visible control. The
+   library scales its mask with the button; an explicit glyph avoids that. */
+.expressive-code .copy button { flex: 0 0 44px; width: 44px; height: 44px; opacity: 1; }
+.expressive-code .copy button > div,
+.expressive-code .copy button::before {
+  inset: 0;
+  margin: auto;
+  width: var(--space-6);
+  height: var(--space-6);
+}
+.expressive-code .copy button::after {
+  inset: 0;
+  margin: auto;
+  width: var(--space-4);
+  height: var(--space-4);
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+/* Expressive Code inserts its localized success message into aria-live.
+   Anchor that region to the title row, outside its flex layout, so copying
+   cannot squeeze the button or push the code down. The inset bounds the
+   message to the row even when its text wraps at increased text sizes. */
+.expressive-code .code-toolbar .copy > [aria-live] {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: var(--space-2) calc(44px + var(--space-2));
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+.expressive-code .copy .feedback {
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: var(--space-1) var(--space-2);
+  margin-inline-end: 0;
+  border-radius: var(--radius-frame);
+  overflow-wrap: anywhere;
+  transition-duration: var(--duration-short);
+}
+.expressive-code .copy .feedback::after { display: none; }
 .site-markdown-content .expressive-code mark span { color: inherit !important; }
 
 .site-markdown-content .expressive-code mark { color: var(--color-text-primary); background: var(--color-code-mark); }
