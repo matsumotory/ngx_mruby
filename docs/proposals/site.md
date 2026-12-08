@@ -1174,7 +1174,9 @@ the two APIs differ for the proxy, what each phase of nginx does there and
 what 2.x cannot do in that phase, which values are mocks, what works now
 and what is designed, and what to do next. Its parts:
 
-- the heading, which names the two APIs and what nginx does, and two
+- the heading, which says what nginx does with the two APIs (the English
+  heading names them; the Japanese one says 2つのAPI, since with the names
+  it takes three lines at 402 px, and `site/DESIGN.md` allows two), and two
   paragraphs: the problem and the answer, then the state (the reference
   proxy of the development branch, the values from the README's curl
   requests to mock providers, and the run with Claude Code and Codex

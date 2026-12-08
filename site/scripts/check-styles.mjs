@@ -323,7 +323,7 @@ function inspect(cfg) {
   role('h1#_top', isHome ? home : scale.h1, isHome ? 'the home page heading' : 'the page title');
   role('.site-markdown-content h2:not(.not-content *)', scale.h2, 'h2');
   role('.site-markdown-content h3:not(.not-content *)', scale.h3, 'h3');
-  role('.site-markdown-content > p:not(.caption), .site-markdown-content li > p, .home-v3 .flow-description > p', scale.body, 'body text');
+  role('.site-markdown-content > p:not(.caption), .site-markdown-content li > p:not(.caption), .home-v3 .gateway-step .home-copy > p', scale.body, 'body text');
   role('.expressive-code pre, .site-markdown-content :is(td, th)', scale.nav, 'code blocks and tables');
   role('figcaption, .site-markdown-content p.caption', scale.caption, 'captions');
   // Code blocks: line height 1.5 times their size in both languages
@@ -383,7 +383,7 @@ function inspect(cfg) {
       if (!visible(el) || el.closest('.expressive-code, .diagram-grid') || el.querySelector('p, ul, ol')) continue;
       // The rows of a traced result (a label and a value of code on each
       // line, site/DESIGN.md "Traced example") are a table, not running text
-      if (el.closest('.shared-dict-result tr, .hero-trace li')) continue;
+      if (el.closest('.shared-dict-result tr, .hero-trace li, .gateway-table tr')) continue;
       // A row of buttons is not running text
       if (getComputedStyle(el).display === 'flex') continue;
       // A block of Latin text only (such as "server, location" in a table)

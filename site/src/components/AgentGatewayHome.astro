@@ -43,7 +43,7 @@ const links = {
 <section class="v3-gateway" aria-labelledby="gateway-title">
   <div class="home-copy">
     <h2 id="gateway-title">{ja
-      ? <>Messages APIと<wbr />Responses APIを<wbr />1つのnginxで<wbr />受け、<wbr />トークンを<wbr />利用者キーごとに<wbr />計上する</>
+      ? <>2つのAPIを<wbr />1つのnginxで<wbr />受け、<wbr />利用者ごとに<wbr />計上する</>
       : 'Take the Messages API and the Responses API in one nginx, and charge their tokens to each client key'}</h2>
     <p>{ja
       ? <>Claude Codeは、AnthropicのMessages APIのリクエストを<code>{messages.path}</code>へ送ります。Codexは、OpenAIのResponses APIのリクエストを<code>{responses.path}</code>へ送ります。開発中のv3では、1つのnginxが両方のAPIを受け、どちらの形式も変換せずに中継します。Rubyは、リクエストのモデルを提供するプロバイダを選びます。nginxは、利用者キーの代わりに運用者の組織のAPIキーを付けて、そのプロバイダへリクエストを送ります。Rubyは、それぞれのストリームからトークンの使用量を読み、同じ利用者キーのカウンターに計上します。</>
