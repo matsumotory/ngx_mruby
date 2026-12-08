@@ -11,7 +11,7 @@
 //   for the route, or, for a route under /ja/ without a Japanese source,
 //   the English page that the site shows there as its fallback (3.4);
 // - <title> is "<h1> | ngx_mruby", and the h1 in <main> has text;
-// - the <time datetime> in the footer of <main> has the date of the last
+// - the <time datetime> in the site footer has the date of the last
 //   commit that changed the source, which the check reads from git itself
 //   (git log -1 --format=%cs -- <source>), not from the generator.
 //
@@ -61,12 +61,12 @@ for (const file of htmlFiles(dist)) {
   }
 
   const expected = dateOf(page);
-  const footer = main && findElement(main, (e) => e.tagName === 'footer');
+  const footer = findElement(tree, (e) => e.tagName === 'footer');
   const times = footer ? elements(footer).filter((e) => e.tagName === 'time' && e.properties?.dateTime) : [];
   if (!expected) {
     problems.push(`${file}: no commit changed the source ${page.source}, so it has no last-updated date`);
   } else if (times.length !== 1) {
-    problems.push(`${file}: ${times.length} <time datetime> elements in the footer of <main>, expected 1 with ${expected} (source ${page.source})`);
+    problems.push(`${file}: ${times.length} <time datetime> elements in the site footer, expected 1 with ${expected} (source ${page.source})`);
   } else {
     const shown = String(times[0].properties.dateTime).slice(0, 10);
     if (shown !== expected) {

@@ -3359,7 +3359,7 @@ from [#954](https://github.com/matsumotory/ngx_mruby/pull/954) supply the
 middleware-site structure. The later decision above resolves its open
 questions on the hero, palette, faces, shared dictionary and roadmap.
 [#955](https://github.com/matsumotory/ngx_mruby/pull/955) is the separate
-version-naming work. Draft pull request pending. Confirm the current base,
+version-naming work. The rebuild is draft [#956](https://github.com/matsumotory/ngx_mruby/pull/956). Confirm the current base,
 run the site checks, review the rendered pages independently and show them
 to the owner before merging.
 
@@ -3420,7 +3420,7 @@ Taken up and still open: none.
 | The generated reference of the site (Pillar F of the plan): the directives from the `ngx_command_t` tables, the Ruby API with YARD and yard-mruby, the C API with Doxygen. `site/scripts/check-reference.mjs` checks, among other things, that each directive name has a heading in `docs/directives/README.md`; the pages are written by hand | `next` | Ready to start; no step of section 6 of the site proposal produces it yet |
 | ClusterFuzzLite with a fuzzer that drives request headers, variables and SNI through mruby handlers (the Pillar E row of the plan, 3.7); there is no `.clusterfuzzlite/` yet. Without it, no check feeds generated input to the C code that passes these values to mruby, and a defect there is found only by reading the code or by a report | `next` | Ready to start |
 | A nightly build and run of the suite of `next` against the `master` branch of mruby (the Pillar E row of the plan, 3.1 and 3.7); the workflows build only the bundled mruby. Without it, a change of mruby that breaks ngx_mruby, or a fix that ngx_mruby waits for (the conversion of decimal strings in the row above), is seen only when the bundled mruby is updated | `next` | Ready to start |
-| Rebuild the site for the AI gateway specialization and record the adopted direction in the plan and site rules | `next` | In progress on `codex/site-middleware-oss`. Draft pull request pending. The next steps are the local site checks and the review of the rendered pages. Merge waits for the owner's approval of the design and the repository's review and merge conditions. |
+| Rebuild the site for the AI gateway specialization and record the adopted direction in the plan and site rules | `next` | In progress in draft [#956](https://github.com/matsumotory/ngx_mruby/pull/956) on `codex/site-middleware-oss`. The next steps are the local site checks and the review of the rendered pages. Merge waits for the owner's approval of the design and the repository's review and merge conditions. |
 
 ## How a session continues
 
