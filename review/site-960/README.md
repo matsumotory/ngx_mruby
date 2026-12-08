@@ -1,9 +1,14 @@
 # PR #960 screen evidence
 
-Source: [`8b07539d2702256acbe928ce82b7c8f16f7c8a55`](https://github.com/matsumotory/ngx_mruby/commit/8b07539d2702256acbe928ce82b7c8f16f7c8a55).
+Latest capture and source: [`d7cd35ac28a77455c86578a3505a8cdc8a6e1628`](https://github.com/matsumotory/ngx_mruby/commit/d7cd35ac28a77455c86578a3505a8cdc8a6e1628).
 Captured on 2026-12-08. This folder contains 100 screenshots: 96 at normal
 text size and 4 at 200% text size. They show the rendered English and Japanese
 home pages and model API configuration guide, in light and dark themes.
+
+The initial capture used [`8b07539d2`](https://github.com/matsumotory/ngx_mruby/commit/8b07539d2702256acbe928ce82b7c8f16f7c8a55).
+After integrating the latest `next`, all 100 images were captured again from
+`d7cd35ac2`. All 100 recaptured images are byte-identical to the published
+images (SHA-256 checked), so the image files remain unchanged.
 
 | Browser | Viewport | Mode |
 |---|---|---|
