@@ -386,7 +386,7 @@ use case in "Agent proxy: the v3 use case" at the end of this section.
 | Candidate | Impact | Evidence |
 |---|---|---|
 | Dynamic module as the default artifact: `--with-compat`, one `.so` per nginx version (stable and mainline, x86_64 and aarch64), built in CI for Debian and Alpine (musl). Static build remains documented. Done (#926): the `.so` reaches users inside the images of the next row, not as release assets ([distribution.md](archive/distribution.md), decision 1). | none | 3.1, 3.7 |
-| OCI images on GHCR based on the official nginx images (`load_module`), with provenance and SBOM. Done (#926): `images.yml` builds them for each v3 tag ([distribution.md](archive/distribution.md)). | none | 3.1, 2.5 |
+| OCI images on GHCR based on the official nginx images (`load_module`), with provenance and SBOM. Done (#926): `images.yml` builds them for each v3 tag ([distribution.md](archive/distribution.md)). v3.0.0 publishes no `-otel` variant with `ngx_otel_module` (decided on 2026-12-07, decision 2 of that entry under "Decisions" in [HANDOFF](../HANDOFF.md#decisions)): the module is not part of ngx_mruby, nginx.org packages it as `nginx-module-otel`, and [the observability guide](../guides/observability.md) builds it against the nginx that loads it, while each image variant adds builds and checks to every release. | none | 3.1, 2.5 |
 | A `nginx/docker-nginx/modules` definition so users can add `ngx_mruby` with `ENABLED_MODULES`. Not now: it needs a `config` that builds mruby by itself; taken up when a user asks ([distribution.md](archive/distribution.md), section 13). | none | 3.1, 2.5 |
 | Releases: tag `vX.Y.Z`, draft release with source tarball (gems vendored), attestations and SBOM, then publish; Immutable Releases; never rename a tag (#527). Done (#926) without `.so` assets: `tarball.yml` attaches the tarball to the draft ("The tarball and the images of a v3 release" in [docs/releases/README.md](../releases/README.md)); the owner turns on Immutable Releases before the first release that carries it. | none | 3.7, 2.5 |
 | deb/rpm through `pkg-oss` `build_module.sh`; Alpine `_add_module` compatibility by keeping the tarball layout stable. Homebrew out of scope. Not now: both build from `--add-dynamic-module` alone, which ngx_mruby's build does not support ([distribution.md](archive/distribution.md), section 13). | none | 3.7 |
@@ -728,7 +728,8 @@ demand from users.
    schedule): SSL repositioning, read-only TLS facts and stream phases only
    when asked. `v3.0.0-rc.1` when the site and the examples are complete
    (section 7, item 17, decided on 2026-12-07): the v3 development banner,
-   the observability and certificate-lookup guides, an empty `NOTES_ONLY`
+   the observability and certificate-lookup guides (done by #PRNUM and
+   #962), an empty `NOTES_ONLY`
    of the Japanese line check, the examples check on Docker Desktop for
    Mac, and the run of Claude Code and Codex against the reference agent
    proxy, which is among those examples (on parts (a) to (c) of step 7).
@@ -891,8 +892,8 @@ decisions in item 15 were adopted on 2026-10-29. Item 16 was adopted on
 17. What else `v3.0.0-rc.1` waits for, decided on 2026-12-07.
     - The site and the examples are complete: the banner of 3.4 of the
       site proposal that says that 3.x is in development; the
-      observability guide (`ngx_otel_module`) and the certificate-lookup
-      guide; an empty `NOTES_ONLY` in
+      observability guide (`ngx_otel_module`, done by #PRNUM) and the
+      certificate-lookup guide (done by #962); an empty `NOTES_ONLY` in
       `site/scripts/check-japanese-lines.mjs`; `examples/check_example.py`
       that does not stop on Docker Desktop for Mac; and the run of Claude
       Code and Codex against the reference proxy below.

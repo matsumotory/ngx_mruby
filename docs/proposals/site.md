@@ -9,18 +9,18 @@ direction below records the later adopted decisions. Steps 1 and 2 of
 section 6 are implemented (#591, #607), and step 3 (#617): the owner
 approved the definition and the first diagram on 2026-10-29 with two small
 fixes (section 7). Step 4 is implemented (#618 to #623), except the
-observability guide of 3.2, which waits for a test build with
-`ngx_otel_module`, and the narrow drawing of the agent proxy endpoints diagram, which still joins
+narrow drawing of the agent proxy endpoints diagram, which still joins
 the kinds of request with a line (should fix 1 of the review of #622).
 The certificate lookup guide of 3.2 is added by #962, with a sample whose
-case connects with `openssl s_client`.
+case connects with `openssl s_client`, and the observability guide of 3.2
+by #PRNUM, with a sample whose case builds `ngx_otel_module` and runs only
+in the runs of CI with every cell (`ci: full-matrix` of 3.5).
 Step 5, the Japanese pages, is merged (#705, #703; the handoff page stays
 in English with a notice), and the site is built with Astro alone,
 without Starlight, since #713 (5.4, decided on 2026-11-01, section 7).
 Left: emptying `NOTES_ONLY` of `site/scripts/check-japanese-lines.mjs`
-(five release-note pages), the v3 development banner of 3.4, and the observability guide
-of 3.2 above, which `v3.0.0-rc.1` waits for (item 17 of section 7 of the
-v3 plan); the run of Claude Code and Codex of step 8 was done on
+(five release-note pages) and the v3 development banner of 3.4, which
+`v3.0.0-rc.1` waits for (item 17 of section 7 of the v3 plan); the run of Claude Code and Codex of step 8 was done on
 2026-12-08 with the version of #945. The row of the site in
 `docs/HANDOFF.md` has their state.
 
@@ -394,6 +394,13 @@ generator stops the build when a referenced file or case is missing.
 `examples/<use>/` of Pillar F packages the same configuration and script
 with a `compose.yaml` for readers who want to run them, and its CI job
 compares the output with the same expected response.
+
+A sample whose case needs a module that is not part of ngx_mruby, and that
+CI therefore runs only in the runs that build every cell of the matrix,
+says so with the line `ci: full-matrix` in its block: the line under the
+sample then names those runs instead of "every CI run". The observability
+guide is the one such sample ("OpenTelemetry" in
+[docs/test](../test/README.md#opentelemetry)).
 
 **One sample per use case of [docs/use_case](../use_case/README.md):**
 

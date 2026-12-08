@@ -287,7 +287,8 @@ upgrading". New behavior, API cleanups and features go to `next`.
   valgrind, the callgrind comparison (`sh test/perf/compare.sh`), the
   soak (`sh test/soak/run.sh`), the steps of `examples/start` where its
   workflow runs, nginx-tests (`sh test/nginx-tests/run.sh`, which PRs do
-  not run in CI; below), the check of the added files
+  not run in CI; below), the case of the observability guide (`TEST_SH_OTEL=1
+  sh test.sh`, which PRs do not run in CI either; below), the check of the added files
   (`sh test/check_added_files.sh`, the `files` job), the report of the
   heads of the GitHub gems (`bash test/gem_heads.sh`, the `gem-heads`
   workflow) when the change touches `build_config.rb`, `test/gem_heads.sh`
@@ -339,7 +340,33 @@ upgrading". New behavior, API cleanups and features go to `next`.
   ("nginx-tests in CI" in `docs/test/README.md` on `next`; the decision
   is in "Decisions" of `docs/HANDOFF.md` on `next`). The reason: the
   rules above run locally what can run locally and do not repeat it in
-  CI, and nginx-tests runs in Docker. The author runs
+  CI, and nginx-tests runs in Docker. The owner decided on 2026-12-08
+  that the case of the observability guide
+  (`test/t/cases/guide_observability.rb`, which builds nginx's
+  `ngx_otel_module` from nginx/nginx-otel against the nginx of `test.sh`)
+  runs only in the runs of the full matrix (the nightly run, the check
+  before a tag, the label `full-matrix` and "Run workflow" without
+  `base`), in one cell: nginx 1.30.8 with the dynamic module, the
+  installed OpenSSL 3.5.9 and no `--with-openssl-src`. That cell is also
+  one of the four cells of a PR's run, so `test.yml` chooses the case by
+  the kind of run (`build` `full`) and the cell together, and the run of a
+  PR without the label `full-matrix` does not run it. The reasons: the
+  build of the module fetched about 630 MB and took 3 min 39 s of a Linux
+  container on arm64 on 2026-12-08; gRPC v1.49.4, which nginx-otel pins,
+  does not build with OpenSSL 4.1.1; with `--with-openssl-src` two OpenSSL
+  libraries would load into one nginx; and the rules above run locally
+  what can run locally. The author of a change that touches the log
+  phase, the variables or the event filter (`src/http/ngx_http_mruby_module.c`,
+  `src/http/ngx_http_mruby_var.c`, `src/http/ngx_http_mruby_event.c`),
+  `nginx_version` or the nginx versions of the matrix, or the files of the
+  case (the part of `test.sh` under `TEST_SH_OTEL`, `test/otel/`,
+  `test/t/cases/_otel_receiver.py`, `test/t/cases/guide_observability.rb`,
+  `test/conf/conf.d/101-guide-observability.conf`,
+  `test/html/guide_observability*` and the steps of `test.yml` that run
+  it) runs `TEST_SH_OTEL=1 BUILD_DYNAMIC_MODULE=1 sh test.sh` locally
+  before marking the PR ready, in a Linux container on macOS
+  ("OpenTelemetry" in `docs/test/README.md`, with the decision in
+  "Decisions" of `docs/HANDOFF.md`). The author runs
   the checks that the change touches locally before marking the PR ready
   (`sh test/check_added_files.sh` for every PR; when `test/ci/changes.sh`
   gives `build` `standard` or `full`, the suite with the static and with
@@ -724,6 +751,7 @@ ONLY_BUILD_NGX_MRUBY=1 sh test.sh   # fast loop: skip fetch/configure, rebuild c
 BUILD_DYNAMIC_MODULE=1 sh test.sh   # build as a dynamic module (uses build_dynamic/ instead of build/)
 NGINX_RUNNER=valgrind sh test.sh   # run nginx under valgrind (NGINX_HEATTIME, 60 s by default, bounds each wait of test.sh for ports and for nginx); the options of CI are in docs/test/README.md
                                     # the sanitizer build: "Running the tests under AddressSanitizer and UndefinedBehaviorSanitizer" in docs/test/README.md
+TEST_SH_OTEL=1 sh test.sh           # also build ngx_otel_module (nginx/nginx-otel, CMake) and run the case of the observability guide ("OpenTelemetry" in docs/test/README.md)
 sh test/soak/run.sh                 # memory soak test (Linux; own build in build_soak/, ports 12360-12362)
 sh test/perf/compare.sh BASE_DIR    # callgrind Ir per request, BASE_DIR vs this checkout (Linux, valgrind; builds in build_perf/, ports 12370-12372)
 sh test/check_added_files.sh origin/<base> HEAD   # the files job: no added file that does not belong in the repository (commit first)
@@ -749,7 +777,9 @@ sh test/check_added_files.sh origin/<base> HEAD   # the files job: no added file
   ("Running nginx-tests" in `docs/test/README.md`) when it gives `code`
   `true` or the change touches `test.sh` or `test/nginx-tests/` (it exits
   with 1 when a test file fails with ngx_mruby only, and the author fixes
-  the change); `sh test/ci/changes_test.sh` for
+  the change), `TEST_SH_OTEL=1 BUILD_DYNAMIC_MODULE=1 sh test.sh`
+  ("OpenTelemetry" in `docs/test/README.md`) when the change touches the
+  files that "Branches and pull requests" lists for it; `sh test/ci/changes_test.sh` for
   `test/ci/`, `npm run check:ci` in `site/` when it gives `docs`, `site`
   or `examples` (below), the checks of "The 2.x pages of the site"
   in `docs/test/README.md` for `docs/` on `master`, zizmor for `.github/` ("Static analysis of the
@@ -839,7 +869,7 @@ sh test/check_added_files.sh origin/<base> HEAD   # the files job: no added file
   run starts the build matrix, and every
   cell except the sanitizer cell in the nightly run ("valgrind in CI" in `docs/test/README.md` has the options,
   what counts as an error and the suppressions).
-- `test.sh` listens on these ports by default (18080-18199, 18202-18227, 12345-12359, 12363-12366,
+- `test.sh` listens on these ports by default (18080-18199, 18202-18229, 12345-12359, 12363-12366,
   12368-12369, 12372-12398; 18116, 12357 and 12385-12388 belong to the second nginx that
   `test/t/cases/_second_instance.rb` starts, 18180, 18181, 18185, 12379 and
   12393 to the nginx with several workers that `test/t/cases/_workers.rb` starts,
@@ -850,7 +880,9 @@ sh test/check_added_files.sh origin/<base> HEAD   # the files job: no added file
   `test/t/cases/config_hooks.rb` starts, 12398 to the `nginx -t` of
   `test/t/cases/stream_duplicate_hooks.rb`, 12372 and 12373 to the mock LLM
   upstream that `test/t/cases/_agent_proxy_client.rb` starts, 18213 to the
-  raw SSE upstream that `test/t/cases/_event_filter_client.rb` starts, 12399 to a test
+  raw SSE upstream that `test/t/cases/_event_filter_client.rb` starts, 18228 and
+  18229 to the server and the OTLP receiver of the observability case, only with
+  `TEST_SH_OTEL`, 12399 to a test
   in `test/t/ngx_mruby.rb`; 18173 is also a UDP port, for the HTTP/3 of
   `test/t/cases/http2_http3.rb`). `TEST_SH_PORT_OFFSET=N` moves every port of the
   suite by N (from -2345 to 47236): two checkouts can run `test.sh` at the
