@@ -21,8 +21,11 @@ rewrites `site/DESIGN.md`.
 ## 1. The owner's instructions on the site, by date
 
 Each line summarizes a decision recorded in "Decisions" of
-`docs/HANDOFF.md` or in "Presenting v3" of AGENTS.md. Lines marked
-"superseded" no longer hold after the decisions of 2026-12-08 (section 2).
+`docs/HANDOFF.md`, in "Presenting v3" of AGENTS.md or in the introduction of
+[the site proposal](site.md); the requests of 2026-12-07 that no record held
+before (the AI gateway as a topic of v3, the survey of design skills) are
+recorded here. Lines marked "superseded" no longer hold after the decisions
+of 2026-12-08 (section 2).
 
 - 2026-10-04: rebuild the introduction site, unchanged since 2020, as part of
   the documentation work of the v3 plan; a design slightly cyber and leaning
@@ -43,12 +46,14 @@ Each line summarizes a decision recorded in "Decisions" of
 - 2026-11-25: present v3 so that users see what it gives now and where it is
   heading, and do not conclude that 2.x is enough; this is about how the
   work is shown, not its order.
-- 2026-11-27: no Japanese block ends with a last line of one or two
-  characters; the writer rewords, no forced break.
+- 2026-11-27: no Japanese heading (h1 to h4) ends with a last line of one
+  or two characters; body text, lists, captions and table cells may. The
+  size and the measure are adjusted first, then a few characters are
+  reworded; no forced break.
 - 2026-12-06: each capability that only v3 has is explained on its own; the
-  shared dictionary in a section of its own below the hero (superseded in
-  part: the home page follows section 3 now, and the shared dictionary is one
-  item of what v3 adds, explained in its guide).
+  shared dictionary in a section of its own directly below the hero
+  ("Presenting v3" in AGENTS.md). Still in force; whether the rebuilt home
+  page keeps that section is question 3 of 3.5.
 - 2026-12-07: write the AI gateway (routing between Anthropic's Messages API
   and OpenAI's Responses API) as something v3 makes possible; check the
   providers' terms and brand rules before a sample names their APIs or
@@ -61,8 +66,9 @@ Each line summarizes a decision recorded in "Decisions" of
   understands ngx_mruby well enough to use it, and the design should not be
   the median of other sites. Also decided that day and superseded on
   2026-12-08: the hero's primary button "try it locally", and a short traced
-  example in the first screen. Kept: Schibsted Grotesk for English text and
-  the ruby accent (see 3.5).
+  example in the first screen. Still in force: a few representative planned
+  uses on the home page with a link to the full list (see question 4 of
+  3.5), Schibsted Grotesk for English text and the ruby accent (see 3.5).
 - 2026-12-08, morning: the design of prototype v4 is the design of the site
   (#946). Superseded in part by section 2 the same day.
 - 2026-12-08: the handler of nginx's log phase is "logハンドラ" in Japanese;
@@ -116,12 +122,14 @@ above where they differ.
    the stable line (v2, v2.7.20, for production) and then the line in
    development (v3, v3.0.0-beta.1), with links to their notes and the
    supported nginx versions.
-2. Quick install: how to build ngx_mruby into your own nginx, as a static
-   or a dynamic module, with the nginx versions it supports and where the
-   mrbgems are chosen (`build_config.rb`), as real commands that work,
-   large. There is no distribution package and no maintained official image
-   (section 6), so the page does not promise one; a Dockerfile in the
-   repository can be shown as a way to build.
+2. Quick install, large, as real commands that work: for v2, the line that
+   runs in production, how to build ngx_mruby into your own nginx as a
+   static or a dynamic module, with the nginx versions it supports and where
+   the mrbgems are chosen (`build_config.rb`); for v3, the official images
+   on GitHub Container Registry (`ghcr.io/matsumotory/ngx_mruby`, fixed
+   tags per nginx version, rebuilt every day for the newest tag; see
+   "Installing the image" in `docs/install/README.md`) next to the build
+   from source. v2 has no image, and no distribution ships ngx_mruby.
 3. What it can do: one line per use, in the order of section 6, each linked
    to its guide: a TLS certificate chosen per server name at the handshake;
    the backend chosen per request from a store or an API; logic that
@@ -137,7 +145,9 @@ above where they differ.
 5. v2 and v3: which line to use (v2 for production, v3 in development), the
    supported nginx versions, how the per-worker state works and what blocks
    (one sentence and a link), and what v3 adds, short, with links to the
-   release notes and the guides; planned uses as one line and a link.
+   release notes and the guides; the planned uses as the decision of
+   2026-12-07 has them (a few representative items and a link), unless the
+   owner decides otherwise (question 4 of 3.5).
 6. The way into the documentation: getting started, install, directives, the
    Ruby API, guides, releases.
 7. The footer of decision 5.
@@ -185,6 +195,16 @@ request that rebuilds the site rewrites them and records the change in
    Grotesk, Geist Mono, Hiragino and Noto Sans JP) were not part of the
    findings of 2026-12-08. They stay unless the owner decides otherwise;
    changes go through `site/DESIGN.md` first.
+3. The section of the shared dictionary directly below the hero (decision
+   of 2026-12-06, "Presenting v3" in AGENTS.md): does it stay, or does the
+   shared dictionary become one item of what v3 adds, with one of the
+   samples? Today the section holds the full example that the owner found
+   hard to read on 2026-12-08. If it changes, the pull request also changes
+   "Presenting v3" in AGENTS.md and records the change in "Decisions".
+4. The planned uses on the home page (decision 2 of 2026-12-07: a few
+   representative items and a link to the full list): do they stay, or do
+   they become one line and a link? The owner found the section hard to
+   read at wide screens; the layout rules of 3.2 apply either way.
 
 ## 4. Measurements of the live site (2026-12-08)
 
@@ -209,19 +229,22 @@ Read at 1440 px (Chromium) and 402 px (WebKit): nginx, OpenResty, Tengine,
 Caddy, Envoy, Traefik, HAProxy, Varnish, H2O, Apache APISIX, Valkey, Angie.
 
 - None of them has a demo to work out, a traced example or a control that the
-  reader must operate. The only moving parts are tabs that pick the platform
-  of install commands (Varnish), a looping video (Caddy) and a decorative
-  background (Tengine).
+  reader must operate to understand the software. What moves or responds is
+  incidental: tabs that pick the platform of install commands and copy
+  buttons (Varnish), a looping video, a live star counter and a scrolling
+  wall of quotes (Caddy), links to demo videos or hosted demos (Traefik,
+  HAProxy), and a decorative background (Tengine).
 - The hero is short: the name, one sentence on what the software is, one or
-  two buttons (get started, install or download, documentation), often a
-  version or release line (Envoy, Valkey, Varnish).
+  two buttons (get started, install or download, documentation), and on some
+  a version or release line next to them (Envoy, Valkey).
 - Install is a button or link in the hero (Envoy, Valkey, Caddy, APISIX), or a
   section with real commands per platform (Varnish: Docker, Kubernetes, DEB,
   RPM).
 - What the software does is a short list, one line per item, linked to the
-  documentation (Varnish, Envoy, H2O, Tengine), or prose of a few paragraphs
-  (nginx, OpenResty).
-- Samples, where there are any, are real configuration files of 5 to 35
+  documentation (Varnish, H2O, Tengine), short cards and a list of one or
+  two sentences per item (Envoy), or prose of a few paragraphs (nginx,
+  OpenResty).
+- Samples, where there are any, are real configuration files of 4 to 35
   lines with one or two sentences each (Varnish, Caddy).
 - Release news and the supported lines are near the top on several of them
   (nginx, HAProxy, Valkey, Angie), which tells a visitor that the project is
@@ -284,7 +307,9 @@ How they get it and what goes wrong:
   `./configure`, `make build_mruby` and `--add-module`), or as a dynamic
   module when other third-party modules complicate a static build; some
   build their own RPM and DEB packages. No distribution ships it, no
-  release has a binary, and there is no maintained official Docker image.
+  release has a binary. v2 has no image (the image on Docker Hub, last
+  updated in 2019, is not maintained); the v3 pre-releases publish official
+  images on GitHub Container Registry, which the write-ups predate.
 - Building against a given nginx, OpenSSL or OS version is the largest or
   second-largest group of issues; the most viewed paths of the repository
   are the releases, the tags and `nginx_version`. Then: the semantics of
