@@ -281,7 +281,7 @@
   "Decisions").
   [#953](https://github.com/matsumotory/ngx_mruby/pull/953), the AI gateway
   section of the home page, was closed without merging on 2026-12-08 after
-  those decisions.
+  the decisions of 2026-12-08 on the site (#954).
   `v2.x` mirrors `master`.
   The latest pre-release is 3.0.0-beta.1: the tag `v3.0.0-beta.1` is on
   `30a43c357`, the merge of #935, and
