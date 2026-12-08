@@ -46,8 +46,8 @@
 //
 //   node scripts/check-japanese-lines.mjs [--dist DIR] [--manifest FILE] [--engine chromium|webkit] [--ja-face noto|hiragino] [--pages /ja/a/,/ja/b/ | --v2-ja]
 //
-// The runtime prefers the served Noto Sans JP. Use --ja-face noto to
-// select it explicitly, or --ja-face hiragino to measure the system
+// The runtime prefers system Japanese fonts, with served Noto Sans JP as
+// a fallback. Use --ja-face noto to select it, or --ja-face hiragino for
 // Hiragino Sans on macOS. --pages limits the run to the
 // pages named; --v2-ja runs every Japanese page of the 2.x build under
 // /v2/ja/. A 2.x page under /v2/ja/ other than the release notes shows the

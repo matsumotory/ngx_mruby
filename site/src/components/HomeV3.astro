@@ -17,8 +17,7 @@ const sourceBuild = [
   'git clone --branch ' + (prerelease ?? 'next') + ' \\',
   '  ' + GITHUB_URL + '.git',
   'cd ngx_mruby',
-  'NGINX_CONFIG_OPT_ENV="--prefix=$PWD/build/nginx \\',
-  '  --with-http_ssl_module" sh build.sh',
+  'NGINX_CONFIG_OPT_ENV="--prefix=$PWD/build/nginx --with-http_ssl_module" sh build.sh',
   'make install',
 ].join('\n');
 const composeBuild = 'cd examples/agent-proxy\ndocker compose up --build --wait';
