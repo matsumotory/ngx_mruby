@@ -702,6 +702,8 @@ async function main() {
                   await held;
                   await route.continue();
                 });
+                await tab.locator('dialog[open] input').fill('filter');
+                await tab.locator('#site__search .pagefind-ui__search-clear').waitFor({ state: 'visible' });
                 const searchControls = await tab.evaluate(() => {
                   const input = document.querySelector('dialog[open] input');
                   const cancel = document.querySelector('dialog[open] button[data-close-modal]');
@@ -711,7 +713,12 @@ async function main() {
                 if (searchControls && searchControls.inputRight + 8 > searchControls.cancelLeft) {
                   failures.push(`${tag} search open: input and cancel button need an 8 px gap`);
                 }
-                await tab.locator('dialog[open] input').fill('filter');
+                const clearInsideInput = await tab.evaluate(() => {
+                  const input = document.querySelector('dialog[open] input').getBoundingClientRect();
+                  const clear = document.querySelector('#site__search .pagefind-ui__search-clear').getBoundingClientRect();
+                  return clear.left >= input.left - 1 && clear.right <= input.right + 1;
+                });
+                if (!clearInsideInput) failures.push(`${tag} search open: clear button extends outside the input`);
                 const states = [];
                 const placeholders = tab.locator('#site__search .pagefind-ui__loading');
                 // Only a timeout means that a state did not come; any other
