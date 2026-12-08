@@ -226,10 +226,12 @@ html:has(.home-v3) .site-container { margin-inline: auto; }
 .home-v3 .gateway-step h3 { margin: 0; }
 .home-v3 .gateway-step h3::before { content: counter(gateway-step) ". "; color: var(--color-text-muted); }
 .home-v3 .gateway-step .expressive-code { margin: 0; }
-.home-v3 .gateway-source { max-width: var(--measure); }
+.home-v3 .gateway-source { max-width: min(var(--measure), 32rem); }
 .home-v3 .gateway-source a { overflow-wrap: anywhere; }
-.home-v3 .gateway-legend { max-width: var(--measure); margin: 0 0 var(--space-3); }
-.home-v3 .gateway-mock-note { max-width: var(--measure); }
+/* Captions keep 90 characters a line or fewer at 14 px, as the shared
+   dict's line of its sources does. */
+.home-v3 .gateway-legend { max-width: min(var(--measure), 32rem); margin: 0 0 var(--space-3); }
+.home-v3 .gateway-mock-note { max-width: min(var(--measure), 32rem); }
 /* The tables are as wide as their content, with the rules of the
    documentation tables; identifiers stay whole. */
 .home-v3 .gateway-table { display: table; table-layout: auto; width: auto; margin: 0; }
