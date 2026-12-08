@@ -1,21 +1,21 @@
 // Checks of step 6 (docs/proposals/site.md, 3.4 and section 6) on the
-// built site with the 2.x pages of scripts/build-v2.mjs in dist/v2/:
+// built site with the v2 pages of scripts/build-v2.mjs in dist/v2/:
 //
 // - every page of generated/pages-v2.json is built under /v2/, and every
-//   HTML file under /v2/ is a page of the 2.x build (its canonical URL is
+//   HTML file under /v2/ is a page of the v2 build (its canonical URL is
 //   under https://ngx.mruby.org/v2/);
-// - every 2.x page carries the 2.x banner of 3.4 (data-banner="v2"), in
-//   the language of the page, with its link to the 3.x documentation; no
-//   3.x page carries it;
+// - every v2 page carries the v2 banner of 3.4 (data-banner="v2"), in
+//   the language of the page, with its link to the v3 documentation; no
+//   v3 page carries it;
 // - the banner of a release that is not out yet (3.4,
-//   data-banner="unreleased"): a 3.x page of the release notes
+//   data-banner="unreleased"): a v3 page of the release notes
 //   (/releases/vX.Y.Z/ and /ja/releases/vX.Y.Z/) carries it when the git
 //   tags do not have the version, with its exact sentence in the language
 //   of the page, the link to the GitHub release of the newest stable tag
 //   (its notes may not be in this tree yet) and, when the version has a
-//   pre-release, to that of the newest one; no other page, of 3.x or 2.x,
+//   pre-release, to that of the newest one; no other page, of v3 or v2,
 //   carries it;
-// - the sidebar of every page, of 3.x and 2.x, lists the release notes of
+// - the sidebar of every page, of v3 and v2, lists the release notes of
 //   its version and language once each, from the newest version to the
 //   oldest, after the other pages of the group; and the previous and next
 //   links of each page of the release notes lead to its neighbors there;
@@ -29,23 +29,23 @@
 //   in the documentation index of their version and language, the guides
 //   that it does not link after them, and the English and the Japanese
 //   sidebar of a version list them in the same order;
-// - the version link of the footer (4.10) leads from each 3.x page to /v2/
-//   (/v2/ja/ from Japanese pages), and from each 2.x page to /docs/
-//   (/ja/docs/); the language link of each 2.x page leads to the same
+// - the version link of the footer (4.10) leads from each v3 page to /v2/
+//   (/v2/ja/ from Japanese pages), and from each v2 page to /docs/
+//   (/ja/docs/); the language link of each v2 page leads to the same
 //   path under the other language's prefix within /v2/;
-// - 2.x and 3.x search results do not mix: in Chromium, with the built site
-//   served over HTTP, the search of a 3.x page and of a 2.x page, in English
+// - v2 and v3 search results do not mix: in Chromium, with the built site
+//   served over HTTP, the search of a v3 page and of a v2 page, in English
 //   and in Japanese, for a word that both versions document, shows results,
 //   all of them pages of the same version, and the page loads the search
 //   index of its own version only (/pagefind/ or /v2/pagefind/).
 //
-// The links of the 2.x pages are checked by check-built-links.mjs, which
+// The links of the v2 pages are checked by check-built-links.mjs, which
 // reads dist/v2/ too (no broken link under /v2/).
 //
 //   node scripts/check-v2.mjs [--dist DIR] [--manifest FILE] [--repo DIR] [--no-browser]
 //
-// --manifest names the list of the 2.x pages (default
-// generated/pages-v2.json); --repo the git repository of the 3.x pages,
+// --manifest names the list of the v2 pages (default
+// generated/pages-v2.json); --repo the git repository of the v3 pages,
 // whose tags are read (default the parent of site/); --no-browser leaves out the search check.
 //
 // Exit status: 0 when every check passes, 1 otherwise (each problem is
@@ -131,7 +131,7 @@ function checkReleaseOrder(all, where, ja) {
 
 // The order of the guides in the sidebar: the order of the first links to
 // them in the text of the documentation index (docs/README.md, /docs/ and
-// /ja/docs/; /v2/ and /v2/ja/ in the 2.x build), which presents them by
+// /ja/docs/; /v2/ and /v2/ja/ in the v2 build), which presents them by
 // reader task ("Site design acceptance" in docs/proposals/site.md), with
 // the guides that the index does not link after them. The English and the
 // Japanese sidebar of a version list them in the same order, so that the
@@ -173,7 +173,7 @@ function checkUnreleased(all, where, ja) {
   const found = all.filter((e) => attr(e, 'dataBanner') === 'unreleased');
   const m = where.startsWith(`/${V2_DIR}/`) ? null : NOTE.exec(where);
   if (!m || tags.includes(m[2])) {
-    if (found.length) problems.push(`${where}: ${found.length} banners of an unreleased version (data-banner="unreleased") on ${m ? `the page of ${m[2]}, which has its tag` : 'a page that is not a 3.x page of release notes'}`);
+    if (found.length) problems.push(`${where}: ${found.length} banners of an unreleased version (data-banner="unreleased") on ${m ? `the page of ${m[2]}, which has its tag` : 'a page that is not a v3 page of release notes'}`);
     return;
   }
   if (found.length !== 1) {
@@ -212,16 +212,16 @@ for (const file of files2) {
   checkGuideOrder(all, where, ja);
   const found = all.filter((e) => attr(e, 'dataBanner') === 'v2');
   if (found.length !== 1) {
-    problems.push(`${where}: ${found.length} 2.x banners (data-banner="v2"), not 1`);
+    problems.push(`${where}: ${found.length} v2 banners (data-banner="v2"), not 1`);
   } else {
     const banner = found[0];
     const link = elements(banner).find((e) => e.tagName === 'a');
     const want = ja ? '/ja/docs/' : '/docs/';
-    if (!link || attr(link, 'href') !== want) problems.push(`${where}: the 2.x banner has no link to ${want}`);
+    if (!link || attr(link, 'href') !== want) problems.push(`${where}: the v2 banner has no link to ${want}`);
     const text = textContent(banner);
-    if (!/2\.x/.test(text) || !/3\.x/.test(text)) problems.push(`${where}: the 2.x banner does not name 2.x and 3.x: "${text.trim()}"`);
-    if (ja && !/[ぁ-んァ-ン]/.test(text)) problems.push(`${where}: the 2.x banner of a Japanese page is not in Japanese`);
-    if (!ja && /[ぁ-んァ-ン]/.test(text)) problems.push(`${where}: the 2.x banner of an English page is not in English`);
+    if (!/v2(?![.\d])/.test(text) || !/v3(?![.\d])/.test(text)) problems.push(`${where}: the v2 banner does not name the v2 and v3 lines: "${text.trim()}"`);
+    if (ja && !/[ぁ-んァ-ン]/.test(text)) problems.push(`${where}: the v2 banner of a Japanese page is not in Japanese`);
+    if (!ja && /[ぁ-んァ-ン]/.test(text)) problems.push(`${where}: the v2 banner of an English page is not in English`);
     banners++;
   }
   const version = all.filter((e) => e.tagName === 'a' && hasClass(e, 'version-link'));
@@ -240,7 +240,7 @@ for (const file of files3) {
   const tree = readHtml(path.join(opt.dist, file));
   const where = urlPath(file);
   const all = elements(tree);
-  if (all.some((e) => attr(e, 'dataBanner') === 'v2')) problems.push(`${where}: a 3.x page carries the 2.x banner`);
+  if (all.some((e) => attr(e, 'dataBanner') === 'v2')) problems.push(`${where}: a v3 page carries the v2 banner`);
   const ja = langOf(tree) === 'ja';
   checkUnreleased(all, where, ja);
   checkReleaseOrder(all, where, ja);
@@ -378,5 +378,5 @@ if (opt.browser) {
 finish(
   'check-v2',
   problems,
-  `${pages.length} 2.x pages of ${String(commit).slice(0, 12)}, ${files2.length} HTML files under /v2/ with ${banners} banners and version links to /docs/, ${files3.length} 3.x pages without it and with version links to /v2/; ${unreleased} 3.x pages of release notes without a tag carry the banner of an unreleased version (newest stable tag ${stable}); ${sidebars} sidebars list the release notes from the newest; the guides of ${guideOrders.size} sidebars follow their documentation index (${[...guideOrders.values()].map((g) => g.length).join(', ')} guides); ${opt.browser ? `${searched} of ${SEARCHES.length} searches in Chromium showed results, ${rows} of ${ROWS.length} pages open with their row of the sidebar in view, and ${menuRows} of ${ROWS.length} show it in view when the menu opens at ${PHONE.width} px` : 'search and the scroll of the sidebar not checked (--no-browser)'}`,
+  `${pages.length} v2 pages of ${String(commit).slice(0, 12)}, ${files2.length} HTML files under /v2/ with ${banners} banners and version links to /docs/, ${files3.length} v3 pages without it and with version links to /v2/; ${unreleased} v3 pages of release notes without a tag carry the banner of an unreleased version (newest stable tag ${stable}); ${sidebars} sidebars list the release notes from the newest; the guides of ${guideOrders.size} sidebars follow their documentation index (${[...guideOrders.values()].map((g) => g.length).join(', ')} guides); ${opt.browser ? `${searched} of ${SEARCHES.length} searches in Chromium showed results, ${rows} of ${ROWS.length} pages open with their row of the sidebar in view, and ${menuRows} of ${ROWS.length} show it in view when the menu opens at ${PHONE.width} px` : 'search and the scroll of the sidebar not checked (--no-browser)'}`,
 );

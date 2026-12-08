@@ -88,14 +88,14 @@ the commit of each third-party gem
 - `matsumotory/mruby-mutex` ([repository](https://github.com/matsumotory/mruby-mutex)): `Mutex`
 - `mrbgems/ngx_mruby_mrblib` ([source](../../mrbgems/ngx_mruby_mrblib)): the Ruby part of the classes of ngx_mruby
 - `mrbgems/rack-based-api` ([source](../../mrbgems/rack-based-api)): the Rack compatible API (`run`)
-- `mrbgems/digest` ([source](../../mrbgems/digest)): `Digest`, the hashes MD5, RMD160, SHA1, SHA256, SHA384 and SHA512 and `Digest::HMAC`, on the EVP and `EVP_MAC` APIs of OpenSSL 3. The classes and methods are those of iij/mruby-digest, which the default build of 2.x has ([Digest](../class_and_method/README.md#digest))
-- `mrbgems/secure-random` ([source](../../mrbgems/secure-random)): `SecureRandom`, whose bytes come from `RAND_bytes` of OpenSSL. The methods are those of monochromegane/mruby-secure-random, which the default build of 2.x has ([SecureRandom](../class_and_method/README.md#securerandom))
+- `mrbgems/digest` ([source](../../mrbgems/digest)): `Digest`, the hashes MD5, RMD160, SHA1, SHA256, SHA384 and SHA512 and `Digest::HMAC`, on the EVP and `EVP_MAC` APIs of OpenSSL 3. The classes and methods are those of iij/mruby-digest, which the default build of v2 has ([Digest](../class_and_method/README.md#digest))
+- `mrbgems/secure-random` ([source](../../mrbgems/secure-random)): `SecureRandom`, whose bytes come from `RAND_bytes` of OpenSSL. The methods are those of monochromegane/mruby-secure-random, which the default build of v2 has ([SecureRandom](../class_and_method/README.md#securerandom))
 
 `ENV`, `Process` and `Signal` come from the core gems mruby-env,
 mruby-process and mruby-signal, not from iij/mruby-env and
-iij/mruby-process as in 2.x. `Digest` and `SecureRandom` come from the two gems of this repository above, not from iij/mruby-digest and monochromegane/mruby-secure-random as in 2.x; both gems need OpenSSL 3.0 or later. matsumotory/mruby-vedis (`Vedis`) and
-matsumotory/mruby-localmemcache (`Cache`), which the default build of 2.x
-has, are comments in `build_config.rb` since 3.0.0
+iij/mruby-process as in v2. `Digest` and `SecureRandom` come from the two gems of this repository above, not from iij/mruby-digest and monochromegane/mruby-secure-random as in v2; both gems need OpenSSL 3.0 or later. matsumotory/mruby-vedis (`Vedis`) and
+matsumotory/mruby-localmemcache (`Cache`), which the default build of v2
+has, are comments in `build_config.rb` since v3.0.0
 ([the release notes](../releases/v3.0.0.md#behavior-changes-read-before-upgrading)).
 
 The check `site/scripts/check-reference.mjs` compares this list with the
@@ -110,8 +110,8 @@ v3 supports nginx 1.30 (stable) and 1.31 (mainline), which CI builds and
 tests (the table below). The oldest supported versions move up every
 April, when nginx starts a new stable line. The build does not check the
 version of nginx: [Install](../install/README.md#prerequisites) says what
-happens with an older nginx. With nginx 1.28 or 1.26, use 2.x. With nginx
-1.24, 2.x builds only without the stream module (the same page has the
+happens with an older nginx. With nginx 1.28 or 1.26, use v2. With nginx
+1.24, v2 builds only without the stream module (the same page has the
 measurement).
 
 ## Versions that CI builds and tests

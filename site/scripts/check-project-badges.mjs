@@ -82,7 +82,7 @@ for (const file of pages) {
   const header = all.find(el => hasClass(el, 'site-header'));
   const menu = all.find(el => hasClass(el, 'site-menu'));
   assert.ok(header && menu, `${file}: header and menu`);
-  for (const [name, part] of [['header', header], ['menu', menu]]) assert.equal(elements(part).filter(el => el.tagName === 'a' && (hasClass(el, 'version-link') || /\/v2\/(ja\/)?$|^\/(ja\/)?docs\/$/.test(String(el.properties.href)) && /x docs|xのドキュメント/.test(textContent(el)))).length, 0, `${file}: no version link in the ${name}`);
+  for (const [name, part] of [['header', header], ['menu', menu]]) assert.equal(elements(part).filter(el => el.tagName === 'a' && (hasClass(el, 'version-link') || /\/v2\/(ja\/)?$|^\/(ja\/)?docs\/$/.test(String(el.properties.href)) && /(x|v[23]) docs|(x|v[23]系)のドキュメント/.test(textContent(el)))).length, 0, `${file}: no version link in the ${name}`);
   // The footer's groups (4.10): documentation starts with its own 3.x
   // index on 3.x pages, then the other version; project; language.
   const groups = elements(footer).filter(el => el.tagName === 'nav' && hasClass(el, 'footer-group'));
@@ -92,7 +92,7 @@ for (const file of pages) {
   const versionIndex = ref === 'next' ? 1 : 0;
   if (ref === 'next') {
     assert.equal(docsLinks[0]?.properties.href, lang === 'ja' ? '/ja/docs/' : '/docs/', `${file}: the current documentation opens the footer group`);
-    assert.equal(textContent(docsLinks[0]), lang === 'ja' ? '3.xのドキュメント' : '3.x docs', `${file}: the current documentation is labeled by version and language`);
+    assert.equal(textContent(docsLinks[0]), lang === 'ja' ? 'v3系のドキュメント' : 'v3 docs', `${file}: the current documentation is labeled by version and language`);
   }
   assert.ok(docsLinks[versionIndex] && hasClass(docsLinks[versionIndex], 'version-link'), `${file}: the other version follows the current documentation where present`);
   assert.ok(firstLinks[2] && hasClass(firstLinks[2], 'language-link'), `${file}: the language group of the footer holds the language link`);

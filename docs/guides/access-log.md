@@ -1,14 +1,14 @@
 # Write what Ruby decided into the access log
 
-New in 3.0.0; you can try it in 3.0.0-alpha.5. A handler often decides something about a request that the
+New in v3.0.0; you can try it in v3.0.0-alpha.5. A handler often decides something about a request that the
 access log should show: the tenant of an API key, its plan, or the model
-that the request was routed to. On 2.x, nginx ran the mruby log handlers
+that the request was routed to. On v2, nginx ran the mruby log handlers
 after `access_log` had written its line, so a variable that a log handler
 assigned never reached the line. A value from an earlier handler had to be
 turned into a String and assigned to a variable that a `set` of the
 `server` or the `location` declared.
 
-On 3.0, three parts work together:
+On v3, three parts work together:
 
 - [`Nginx::Request#store`](../class_and_method/README.md#nginxrequeststore---hash)
   is a Hash that every handler and filter of the same request reads, so an

@@ -26,14 +26,14 @@ Ruby. It is built as a static or dynamic module of unpatched nginx.
 
 ## Presenting v3
 
-The owner decided on 2026-11-25 that v3 is presented so that users see what it gives them now and where it is heading, and do not conclude that 2.x is enough. This concerns how the work is shown, not its order: the order of work in section 6 of `docs/proposals/v3-plan.md` stays, with stability before new capabilities.
+The owner decided on 2026-11-25 that v3 is presented so that users see what it gives them now and where it is heading, and do not conclude that v2 is enough. This concerns how the work is shown, not its order: the order of work in section 6 of `docs/proposals/v3-plan.md` stays, with stability before new capabilities.
 
 The owner decided on 2026-12-06 that each capability that only v3 has is explained on its own, one by one, and that the shared dictionary is put forward in a section of its own on the home page, directly below the hero, with the text of the hero unchanged.
 
 How sessions apply it (their procedure, not a decision of the owner):
 
-- The GitHub release of every pre-release of 3.0.0, and of 3.0.0, starts with what the release brings and what comes next, before the behavior changes ("The GitHub release" in `docs/releases/README.md` has the form). What it brings: the measured changes against the release that the check before the tag compared it with, the capabilities and fixes that a configuration or script can use, and how to try them. What comes next: the planned capabilities that the release does not have, each written as planned, with links to the plan and to the list of uses (`docs/proposals/edge-control.md`).
-- A pull request to `next` that adds a capability that 2.x does not have writes, in the same pull request, a guide or a section of a guide in English and in Japanese (`docs/guides/`, `docs/ja/guides/`) with four parts: what goes wrong on 2.x without it, how to write it on v3, an example that a test runs (a `sample` block, "Samples" in 3.5 of `docs/proposals/site.md`), and its limits. In the same pull request, the home page links to that explanation: from the paragraph of the parts on `next` in `site/src/components/PlannedUseCases.astro` until a pre-release contains the capability, and from the list of what the newest pre-release gives (`site/src/components/V3Now.astro`) once one does; the shared dictionary is linked from its own section below the hero (`site/src/components/SharedDictHome.astro`) instead.
+- The GitHub release of every pre-release of v3.0.0, and of v3.0.0, starts with what the release brings and what comes next, before the behavior changes ("The GitHub release" in `docs/releases/README.md` has the form). What it brings: the measured changes against the release that the check before the tag compared it with, the capabilities and fixes that a configuration or script can use, and how to try them. What comes next: the planned capabilities that the release does not have, each written as planned, with links to the plan and to the list of uses (`docs/proposals/edge-control.md`).
+- A pull request to `next` that adds a capability that v2 does not have writes, in the same pull request, a guide or a section of a guide in English and in Japanese (`docs/guides/`, `docs/ja/guides/`) with four parts: what goes wrong on v2 without it, how to write it on v3, an example that a test runs (a `sample` block, "Samples" in 3.5 of `docs/proposals/site.md`), and its limits. In the same pull request, the home page links to that explanation: from the paragraph of the parts on `next` in `site/src/components/PlannedUseCases.astro` until a pre-release contains the capability, and from the list of what the newest pre-release gives (`site/src/components/V3Now.astro`) once one does; the shared dictionary is linked from its own section below the hero (`site/src/components/SharedDictHome.astro`) instead.
 - A pull request to `next` that adds a recipe that runs, or a measured change that these texts quote, updates the pages of the site that present v3 (the home page and its use cases) in the same pull request, or names the pull request that will.
 - Nothing planned is written as available: a use stays "designing" or "direction" until a test runs it, as the list of uses defines.
 - A sample, guide or page that names a provider's API or client (the Anthropic API, the OpenAI API, Claude Code, Codex and the like) is checked against that provider's published terms and brand rules before it is merged, and the pull request records the sources it read, with their dates. Product names appear in body text that states a fact of compatibility, not as the subject of a heading.
@@ -80,7 +80,7 @@ file. Read it before you change `src/`, `mrbgems/` or the build.
   - an operator's script blocks its worker when it uses mruby-sleep,
     mruby-socket or mruby-io, which the default build includes on both
     branches, or matsumotory/mruby-redis (a hiredis client), which the
-    default build includes again since 2.7.2. The rule is for ngx_mruby's
+    default build includes again since v2.7.2. The rule is for ngx_mruby's
     own code, not for such scripts.
 - Which changes are measured. A PR that changes an input of the measured
   binary is compared with its base in the callgrind lane ("Performance
@@ -213,18 +213,18 @@ file. Read it before you change `src/`, `mrbgems/` or the build.
 
 | Branch | Role | Who changes it |
 |---|---|---|
-| `master` | 2.x line until v3 is promoted, then 3.x | PRs only; merged as described in "Review and merge" |
+| `master` | v2 line until v3 is promoted, then v3 | PRs only; merged as described in "Review and merge" |
 | `next` | v3 development (pre-release tags `vX.Y.Z-alpha.N`/`-beta.N`/`-rc.N`) | PRs only; merged as described in "Review and merge" |
-| `v2.x` | 2.x maintenance; an automatic mirror of `master` until v3 is promoted | Mirror automation; after promotion, PRs merged as described in "Review and merge" |
+| `v2.x` | v2 maintenance; an automatic mirror of `master` until v3 is promoted | Mirror automation; after promotion, PRs merged as described in "Review and merge" |
 
-The 2.x line (`master` until v3 is promoted, then `v2.x`) puts compatibility
+The v2 line (`master` until v3 is promoted, then `v2.x`) puts compatibility
 first; this is the owner's decision of 2026-10-04. It takes stability fixes
 (crashes, hangs, leaks, build fixes) and security fixes, and changes behavior
 that a configuration, script or build can observe only as far as the fix of a
 defect requires, with its entry under "Behavior changes: read before
 upgrading". New behavior, API cleanups and features go to `next`.
 
-- 2.x fixes: PR with base `master` until v3 is promoted (afterwards: base `v2.x`).
+- v2 fixes: PR with base `master` until v3 is promoted (afterwards: base `v2.x`).
   A fix that also applies to v3 still goes to `master`; it reaches `next` when
   `master` is merged into `next`, so do not open a duplicate PR unless asked.
 - v3 work: PR with base `next`.
@@ -238,7 +238,7 @@ upgrading". New behavior, API cleanups and features go to `next`.
   completion time; avoid duplicate work and idle handoffs. Parallel work does
   not relax the review or merge conditions below. Merge an eligible PR promptly.
 - Topic branches: `claude/<topic>` (other tools: `<tool>/<topic>`).
-  Backports to 2.x: `backport/v2.x/<topic>`.
+  Backports to v2: `backport/v2.x/<topic>`.
 - Never create branches named like tags (`v2.7.1`, `v3.0.0-rc.1`), and never
   create `next/*` or `v2.x/*` branches (they clash with the existing branch refs).
 - Agents open PRs and fill in every section of the PR template. A PR is a
@@ -303,8 +303,8 @@ upgrading". New behavior, API cleanups and features go to `next`.
   `site.yml` runs on the push to `next`, where it builds, checks without a
   browser, deploys and checks the published site ("Site CI" in
   `docs/test/README.md` on `next`). In the same way, a PR to `master`
-  runs no job of `site-v2.yml`: its author checks the 2.x pages locally
-  ("The 2.x pages of the site" in `docs/test/README.md`), and the push to
+  runs no job of `site-v2.yml`: its author checks the v2 pages locally
+  ("The 2.x pages of the site" in `docs/test/README.md` on `master`), and the push to
   `master` starts `site.yml` on `next` through `site-dispatch.yml`, which
   builds `/v2/` from the new `master` before it deploys. The owner
   decided on 2026-11-27 that nginx-tests runs in the same way: the author
@@ -452,7 +452,7 @@ gem's PR, which has its review and the suite results (see "Other
 repositories"); nothing in the diff, the
 commit messages or the PR text discloses an unpublished vulnerability or a
 secret; and `docs/` is updated when a directive, Ruby method, build option or
-the test harness changes; a PR to `next` that adds a capability that 2.x
+the test harness changes; a PR to `next` that adds a capability that v2
 does not have has the explanation of four parts and the link from the home
 page that "Presenting v3" asks for. The reviewer posts the findings as a PR comment,
 split into "must fix" (blocks the merge) and "should fix". A behavior change
@@ -461,7 +461,7 @@ template, and an entry of the PR whose Japanese version is missing or says
 something other than the English entry are each a "must fix" (which entries
 count as the PR's own, also when the PR creates the Japanese file of an
 earlier release file, is in "Who writes the entries, and when" in
-`docs/releases/README.md`). A PR to `next` that adds a capability that 2.x does
+`docs/releases/README.md`). A PR to `next` that adds a capability that v2 does
 not have without that explanation, or without the link from the home page,
 is a "must fix" as well. A missing "New features", "Fixes" or "Build and
 test changes" entry, and a missing or different Japanese version of one, are
@@ -540,8 +540,8 @@ branch table does; step 4 of "Promoting v3 to master" in
 `.gitignore` lists `build_config.rb.lock`), and mruby clones a `github:`
 gem at the head of its `master` branch when no lock pins it. A merge into
 a gem's `master` branch therefore reaches every later build of `master`,
-CI included, and every source build of a released 2.x tag, without a PR
-here. The 2.x policy and the release notes rule above apply to such a
+CI included, and every source build of a released v2 tag, without a PR
+here. The v2 policy and the release notes rule above apply to such a
 merge as to a PR here.
 
 - Each change is a PR on the gem's repository, from a branch of that
@@ -565,12 +565,12 @@ merge as to a PR here.
   them. Most of these gems have no CI of their own, and mruby-userdata has
   no tests, so ngx_mruby's suite is the evidence that counts.
 - The change keeps the behavior that a configuration, script or build of
-  2.x observes, unless it fixes a defect. For a fix that changes such
+  v2 observes, unless it fixes a defect. For a fix that changes such
   behavior, a PR to `master` adds the entry under "Behavior changes: read
   before upgrading" (see `docs/releases/README.md`), naming the gem's PR,
   and is merged before the gem's PR. A change that is not a defect fix,
   such as a new method, an API change or a cleanup, is not merged into the
-  gem's `master` branch, which 2.x builds take: the 2.x policy sends such
+  gem's `master` branch, which v2 builds take: the v2 policy sends such
   changes to `next`, so the session asks the owner. Other fixes and build
   changes that the release notes list get their entry through a PR to
   `master` as well, so that "Before the tag" in `docs/releases/README.md`
@@ -767,7 +767,7 @@ sh test/check_added_files.sh origin/<base> HEAD   # the files job: no added file
   any checks that require the remote environment.
 - `npm run check:ci` (`site/scripts/check-ci.sh`) runs, in one command,
   the checks of the build job of `site.yml` (`npm run
-  build`, the 2.x pages of `origin/master` or of `NGX_MRUBY_V2_TREE`,
+  build`, the v2 pages of `origin/master` or of `NGX_MRUBY_V2_TREE`,
   `npm test`, `check_links.py` on the Markdown files that git tracks,
   `npm run check`, `contrast.py`, then `check-design-md.mjs`, which is
   not a step of `site.yml`, the Ruby blocks with `mrbc`, which it
@@ -776,7 +776,7 @@ sh test/check_added_files.sh origin/<base> HEAD   # the files job: no added file
   which no CI job runs (`npm run check:browser`: the styles and the
   Japanese lines with `--ja-face noto` in Chromium and WebKit, the
   interaction, code layout, focus, language link, Lighthouse, badge,
-  search, 2.x and read-only checks, and the screenshots). It needs the
+  search, v2 and read-only checks, and the screenshots). It needs the
   browsers of "The site" below and takes several minutes; quote its last
   lines under "How was this tested".
 - The first full run takes a few minutes (it clones the third-party mrbgems from
@@ -897,7 +897,7 @@ The site uses Astro with the repository's route, schema, layout and components.
 There is no shell-selection environment flag or Starlight runtime dependency.
 `site/scripts/check-shells.mjs` (HTML and search) and
 `check-layout-parity.mjs` (boxes and computed styles) compare a build of a
-base commit with the head, using the same 2.x input. CI ran them only on the
+base commit with the head, using the same v2 input. CI ran them only on the
 pull request that replaced Starlight (#713); a later change of the site's
 shell runs them locally, from `site/` of the head, with a checkout of the
 base commit (after `npm ci` in its `site/`) and one of `master`:
@@ -921,10 +921,10 @@ user (nvm, fnm, volta, or the archive from nodejs.org), not system-wide.
 cd site
 npm ci --ignore-scripts   # the exact versions of package-lock.json, without install scripts
 npm run build             # scripts/sync-docs.mjs writes docs/ into src/content/docs/, then astro build writes dist/
-npm run build:v2 -- --tree DIR   # the 2.x pages under dist/v2/ from docs/ of DIR, a work tree of master (below)
+npm run build:v2 -- --tree DIR   # the v2 pages under dist/v2/ from docs/ of DIR, a work tree of master (below)
 npm run test              # the generator on its fixtures
 npm run check             # the checks of the built site that need no browser (below; after build:v2)
-npm run check:v2          # the checks of step 6 on the 2.x pages, with the search in Chromium (below)
+npm run check:v2          # the checks of step 6 on the v2 pages, with the search in Chromium (below)
 npm run check:browser     # the checks in Chromium and WebKit (below)
 npm run check:ci          # all of the above, the checks of site.yml among them, before a PR is marked ready
 npm run screenshots       # the screenshots of step 3 (below)
@@ -947,7 +947,7 @@ npm run preview           # serves dist/ at http://localhost:4321/
   complete exported body with the generator's canonical body, metadata and
   source hashes, and checks per-version/fallback links. The generator tests
   verify identifier search, literal code and diagram provenance. Do not
-  maintain separate agent prose or infer missing API contracts from 2.x.
+  maintain separate agent prose or infer missing API contracts from v2.
 - Pages: `scripts/sync-docs.mjs` writes the pages of `docs/` into
   `src/content/docs/` (gitignored), `docs/README.md` as `/docs/`; the home
   pages `/` and `/ja/` are the committed `src/content/docs/index.mdx` and
@@ -988,25 +988,25 @@ npm run preview           # serves dist/ at http://localhost:4321/
   `PageFrame`, `SiteMenu`, `Footer`, `LanguageLink`, and
   `FallbackContentNotice` for the notice above an English page under
   `/ja/`), with their links in `src/site-nav.mjs`.
-- The 2.x pages (3.4 and step 6 of the proposal). `/v2/` holds the
-  documentation of 2.x, built from `docs/` of `master` (`v2.x` after the
+- The v2 pages (3.4 and step 6 of the proposal). `/v2/` holds the
+  documentation of v2, built from `docs/` of `master` (`v2.x` after the
   promotion). `node scripts/build-v2.mjs --tree DIR`, after `npm run
   build`, runs the same build in a copy of `site/` (`generated/v2-site/`)
   with `NGX_MRUBY_SITE_VERSION=2` and `NGX_MRUBY_SITE_REPO=DIR`, which
   `scripts/lib/site.mjs` reads: the pages of `DIR/docs/` (and `SECURITY.md`
   and `CONTRIBUTING.md`) at the routes of `SOURCE_ROUTES` under `/v2/`,
   `docs/README.md` as `/v2/`, links to other files going to GitHub at
-  `master`, the sidebar of the 2.x pages (`src/own/sidebar.mjs`), and the
-  2.x banner of 3.4 on every page (`src/components/Banner.astro`). It
+  `master`, the sidebar of the v2 pages (`src/own/sidebar.mjs`), and the
+  v2 banner of 3.4 on every page (`src/components/Banner.astro`). It
   writes them into `dist/v2/`, with their own search index in
-  `dist/v2/pagefind/` (the 3.x index of `dist/pagefind/` stays without
+  `dist/v2/pagefind/` (the v3 index of `dist/pagefind/` stays without
   them), and their list into `generated/pages-v2.json`. Both builds stop
   when a search index has no file or an empty one; build again. DIR needs the whole
-  history, like the 3.x build; locally, a worktree of `origin/master` does.
-  The version link of the footer leads from 3.x pages to `/v2/` and from
-  2.x pages to `/docs/`. The checks of steps 1 to 5 read the 3.x pages
+  history, like the v3 build; locally, a worktree of `origin/master` does.
+  The version link of the footer leads from v3 pages to `/v2/` and from
+  v2 pages to `/docs/`. The checks of steps 1 to 5 read the v3 pages
   (`htmlFiles()` leaves `dist/v2/` out), except `check-built-links.mjs`,
-  which reads the 2.x pages too, so `npm run check` needs the 2.x build
+  which reads the v2 pages too, so `npm run check` needs the v2 build
   first, and `check-css.mjs`, which walks the HTML of `dist/v2/` as well
   but reads the stylesheets of `dist/_astro/` only (those of
   `dist/v2/_astro/` come from the same sources).
@@ -1019,8 +1019,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
   for a case whose client prints values instead of whole responses, files
   of the compared values (`compared:`) in place of the request and the
   response. `label: development` in a sample or diagram block marks a
-  feature of v3 before v3.0.0 with the label "Development version, New in
-  3.0". A fenced block with the language
+  feature of v3 before v3.0.0 with the label "New in v3, in
+  development". A fenced block with the language
   `diagram` names a drawing `src/diagrams/<name>.svg` (and
   `<name>.narrow.svg`), its caption, the source lines it describes and
   their commit (`at:`), and the labels as `key: text`; the generator
@@ -1113,16 +1113,16 @@ npm run preview           # serves dist/ at http://localhost:4321/
   - `node scripts/check-v2.mjs [--dist DIR] [--manifest FILE]
     [--repo DIR] [--no-browser]` (`npm run check:v2`, not in `npm run check`, because
     it opens Chromium): every page of `generated/pages-v2.json` is built
-    under `/v2/`; every 2.x page carries the 2.x banner (`data-banner="v2"`)
-    in its language with its link to the 3.x documentation, and no 3.x page
-    does; a 3.x page of release notes carries the banner of an unreleased
+    under `/v2/`; every v2 page carries the v2 banner (`data-banner="v2"`)
+    in its language with its link to the v3 documentation, and no v3 page
+    does; a v3 page of release notes carries the banner of an unreleased
     version (`data-banner="unreleased"`), with its sentence and links, when
     the git tags do not have the version, and no other page does; the
     sidebar of every page of both versions lists the release notes from the
     newest version, and their previous and next links follow it; the
-    version links of the footer lead from 3.x to `/v2/` and
-    from 2.x to `/docs/`, and the language links of the 2.x pages stay under `/v2/`;
-    and the search of a 3.x and of a 2.x page, in both languages, shows
+    version links of the footer lead from v3 to `/v2/` and
+    from v2 to `/docs/`, and the language links of the v2 pages stay under `/v2/`;
+    and the search of a v3 and of a v2 page, in both languages, shows
     results of its own version only and loads only its own index; and in
     Chromium at 1440 by 900 px, the release notes open with the row of the
     current page in the visible part of the sidebar;
@@ -1268,12 +1268,12 @@ npm run preview           # serves dist/ at http://localhost:4321/
   (only `next`) and that the latest deployment came from `next`, and
   Lighthouse runs on the live home page with no failed accessibility
   audit (`--no-gh` and `--no-lighthouse` leave those out).
-- Two workflows on `master` serve the 2.x pages (5.3 of the proposal).
+- Two workflows on `master` serve the v2 pages (5.3 of the proposal).
   `site-v2.yml` runs on every pull request to `master` (no path filter:
-  the 2.x pages link to files anywhere in the repository): it builds the
-  site from `site/` of `next`, with the 3.x pages of `next` and
-  the 2.x pages from the pull request, and runs `check_links.py` on the
-  sources of the 2.x pages, `check-built-links.mjs` and `check-v2.mjs`, so
+  the v2 pages link to files anywhere in the repository): it builds the
+  site from `site/` of `next`, with the v3 pages of `next` and
+  the v2 pages from the pull request, and runs `check_links.py` on the
+  sources of the v2 pages, `check-built-links.mjs` and `check-v2.mjs`, so
   a pull request that breaks a `/v2/` link fails there. `site-dispatch.yml`
   runs on every push to `master` and starts `site.yml` on `next` with
   `gh workflow run site.yml --ref next` and the job's `GITHUB_TOKEN`

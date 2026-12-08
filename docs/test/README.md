@@ -282,7 +282,7 @@ of mruby that clone them ([Images and the source tarball](#images-and-the-source
 |---|---|---|
 | `code` | `src/`, `mrbgems/`, `mruby/`, `dependence/`, `build_config.rb`, `build_config.rb.lock`, `configure`, `configure.in`, `config.in`, `Makefile.in`, `build.sh`, `nginx_version`, and every path that no other category names | `test.yml`: the four standard cells of the `build` matrix (below), `soak` and `perf`. `examples` and `codeql` by their own path filters. No run of `nginx-tests`: the author runs it locally ([Running nginx-tests](#running-nginx-tests)) |
 | `tests` | `test/`, `test.sh`, `.github/workflows/test.yml` | `test.yml`: the four standard cells; `soak` when `soak` is `true`; `perf` compares when `perf` is `true`. For a change of `test.sh` or `test/nginx-tests/`, the author also runs nginx-tests locally ([Running nginx-tests](#running-nginx-tests)) |
-| `docs` | `docs/`, the Markdown files at the top, `AUTHORS`, `LEGAL`, `LICENSE`, `MITL` | No job on `next`: the author runs `npm run check:ci` in `site/` ([Site CI](#site-ci)), and `site.yml` checks the merge on the push to `next`. On `master`, the author checks the 2.x pages locally ([The 2.x pages of the site](#the-2x-pages-of-the-site)) |
+| `docs` | `docs/`, the Markdown files at the top, `AUTHORS`, `LEGAL`, `LICENSE`, `MITL` | No job on `next`: the author runs `npm run check:ci` in `site/` ([Site CI](#site-ci)), and `site.yml` checks the merge on the push to `next`. On `master`, the author checks the v2 pages locally ([The v2 pages of the site](#the-2x-pages-of-the-site)) |
 | `site` | `site/`, `.github/workflows/site.yml` | No job: as for `docs` |
 | `examples` | `examples/` | `examples`; the site as for `docs`. The files of `examples/agent-proxy` that nginx runs (`nginx.conf`, `proxy.rb`, `tables.rb`) are also `tests`, `soak` and `perf`, since `agent_reference.rb` and the scenario `reference_stream_50` run them. `examples` also runs for `test/soak/mock_llm.rb`, the mock providers of `examples/agent-proxy`, by its own path filter |
 | `workflows` | `.github/` except `test.yml` and `site.yml` | `zizmor` (all the workflows, these two included); `codeql` for `.github/workflows/` and `.github/codeql/`; `images` and `tarball` for their own files |
@@ -418,9 +418,9 @@ workflow" only, which
 from the workflow files on `master`, so `image-rebuilds` runs from
 `master` too, every day at 03:47 UTC (12:47 JST) and on "Run workflow"
 (its copy on `next` does not run on the schedule): it
-starts `images.yml` on the newest 3.x tag, and on the newest 3.x tag
+starts `images.yml` on the newest v3 tag, and on the newest v3 tag
 without a pre-release part, for the images whose official nginx base
-image changed, and nothing for 2.x ("Image rebuilds" in
+image changed, and nothing for v2 ("Image rebuilds" in
 [docs/releases/README.md](../releases/README.md#image-rebuilds)). After a deploy, the `verify-live` job of `site`
 reads the GitHub Pages environment and deployment through the REST API with
 the job's own `GITHUB_TOKEN` (`contents: read`), so that the requests do not
@@ -526,10 +526,12 @@ request and say why in its description. A file that a commit adds and a later
 commit removes stays in the history: remove it from the commit that added it
 (for example with `git rebase -i`), or squash the commits.
 
-## The 2.x pages of the site
+<a id="the-2x-pages-of-the-site"></a>
+
+## The v2 pages of the site
 
 The site ngx.mruby.org is built on `next` (`site/` there, and
-`docs/proposals/site.md` there for the plan). Its 2.x pages under `/v2/`
+`docs/proposals/site.md` there for the plan). Its v2 pages under `/v2/`
 are built from `docs/` on `master`. A pull request to `master` runs no
 job for them: local verification covers the site before a PR is ready,
 while the push to `next` builds and deploys it. The author of a pull request
@@ -548,28 +550,28 @@ them under "How was this tested":
   $ git ls-files -z -- '*.md' ':!:mruby/' ':!:dependence/' | xargs -0 python3 "$T/check_links.py" .
   ```
 
-- The 2.x pages built from the pull request: in a checkout of `next`,
+- The v2 pages built from the pull request: in a checkout of `next`,
   with the Node.js of `site/.node-version` in that checkout (on a machine
   with another version, a version manager or `npx -p node@<that version>`
   gives it),
   after `npm ci --ignore-scripts` and `npx playwright install chromium
   webkit` in its `site/`, `NGX_MRUBY_V2_TREE=DIR npm run check:ci` with
   `DIR` the top of the checkout of the pull request ("Site CI" in
-  `docs/test/README.md` on `next`). It builds the 3.x pages of `next` and
-  the 2.x pages from `DIR`, and runs the checks of the site on both, the
+  `docs/test/README.md` on `next`). It builds the v3 pages of `next` and
+  the v2 pages from `DIR`, and runs the checks of the site on both, the
   browser checks among them; it compiles the Ruby blocks of the pages
   with `MRBC` or `mruby/build/host/bin/mrbc` of the bundled mruby; when
   neither exists, it says that it skipped them. It prints the commit of `next`; quote it
   with the head of the pull request. The generator stops
   on a link of `docs/` to a file that git does not track, and the checks
-  fail on a broken link of the built site, on a 2.x page without its
+  fail on a broken link of the built site, on a v2 page without its
   banner, and when the search of a version shows pages of the other.
 
   The release notes in `docs/releases/` (`vX.Y.Z.md` and `vX.Y.Z.ja.md`)
-  are also 3.x pages (`/releases/...` and `/ja/releases/...`) once
-  `master` is merged into `next`. This check builds the 3.x pages from
+  are also v3 pages (`/releases/...` and `/ja/releases/...`) once
+  `master` is merged into `next`. This check builds the v3 pages from
   `docs/` of the checkout of `next`, so it does not check a release note
-  that the pull request adds or changes as a 3.x page, and the checks of
+  that the pull request adds or changes as a v3 page, and the checks of
   the Japanese pages of `next` (the spaces between Japanese and Latin
   text, the code blocks, the line breaks) do not read that file. A pull
   request that adds or changes a release note therefore copies that file
@@ -586,29 +588,29 @@ them under "How was this tested":
   before export` on a page whose source is not in the commit `HEAD`, so
   staging alone stops the build for a new file, while a change of a file
   that `HEAD` already has would go through; the commit serves both. One
-  run then checks the file as a 2.x page and as a 3.x page. `check:ci`
+  run then checks the file as a v2 page and as a v3 page. `check:ci`
   prints the local commit: quote it with its parent, the commit of
   `next`. Afterwards, remove that checkout or reset it to `origin/next`.
   This keeps the push
   to `next` after the merge of `master` from stopping the deploy of the
   site on those checks.
 
-Two workflows here serve the 2.x pages:
+Two workflows here serve the v2 pages:
 
 - `.github/workflows/site-dispatch.yml` runs on every push to `master`,
   and starts `site.yml` on `next` with `gh workflow run site.yml --ref
-  next`, so that the site is built again with the new 2.x pages, checked,
+  next`, so that the site is built again with the new v2 pages, checked,
   and deployed only when the checks pass. It fails when GitHub refuses
   the dispatch or it cannot name the run that the dispatch started.
 - `.github/workflows/site-v2.yml` runs only on "Run workflow" (`gh
   workflow run site-v2.yml --ref <branch>`). It checks out `next` beside
-  the branch, builds the site with `site/` and the 3.x pages of `next`
-  and the 2.x pages from the branch's `docs/` (`node
+  the branch, builds the site with `site/` and the v3 pages of `next`
+  and the v2 pages from the branch's `docs/` (`node
   site/scripts/build-v2.mjs --tree DIR` of `next`), and runs the link,
   banner and search checks above. The built site is the workflow
   artifact `site-v2`. It does not run on pull requests or pushes: on a
   push, the run of `site.yml` that `site-dispatch.yml` starts builds and
-  checks the same 2.x pages. That run checks the links of the Markdown
+  checks the same v2 pages. That run checks the links of the Markdown
   files of `next`, not of `master`: the links of the Markdown files of
   `master` that the site does not render (`AGENTS.md`, for example, whose
   links the generator turns into GitHub URLs) are checked only by the
@@ -754,10 +756,10 @@ When a run reports a move, a session does the following. This is the
 sessions' procedure, not a decision of the owner.
 
 - Read the commits behind the comparison link. Every build of `master`, CI
-  included, and every source build of a released 2.x tag already takes the
+  included, and every source build of a released v2 tag already takes the
   new head; CI does not run for a move by itself, so run the `test` workflow
   on `master` (`gh workflow run test.yml --ref master`) and read its result.
-- When the new head breaks the build or the suite, or changes what a 2.x
+- When the new head breaks the build or the suite, or changes what a v2
   configuration, script or build observes, report it to the owner with the
   run, and propose a pull request to `master`: a fix, or a `checksum_hash:`
   that pins the gem to the last good commit, with its release notes entry
@@ -2463,10 +2465,10 @@ for smaller leaks: the noise of the slopes falls with it.
 
 ## Images and the source tarball
 
-The 3.x releases publish images on GHCR and attach a source tarball
+The v3 releases publish images on GHCR and attach a source tarball
 ([Installing the image](../install/README.md#installing-the-image) and
 [Building from the source tarball](../install/README.md#building-from-the-source-tarball)
-in the install guide). 2.x publishes neither. The files:
+in the install guide). v2 publishes neither. The files:
 
 | File | What it does |
 |---|---|
@@ -3608,7 +3610,7 @@ head before it is ready; deployment validates the merged tree.
 
 | Job | What it does |
 |---|---|
-| `build` | Builds a fresh clone (`check-fresh-clone.sh`), builds it again with network access blocked (`check-offline-build.sh`), builds the 2.x pages from `master` (`build-v2.mjs`), and runs `npm test`, `check_links.py`, the checks of `npm run check`, `contrast.py`, the Ruby blocks with the `mrbc` of the bundled mruby and `check-v2.mjs --no-browser`. It uploads the built site as the artifact `site`, and as `github-pages` only when every step passed |
+| `build` | Builds a fresh clone (`check-fresh-clone.sh`), builds it again with network access blocked (`check-offline-build.sh`), builds the v2 pages from `master` (`build-v2.mjs`), and runs `npm test`, `check_links.py`, the checks of `npm run check`, `contrast.py`, the Ruby blocks with the `mrbc` of the bundled mruby and `check-v2.mjs --no-browser`. It uploads the built site as the artifact `site`, and as `github-pages` only when every step passed |
 | `deploy` | Publishes the artifact `github-pages` to GitHub Pages, on `next` only, after `build` passed |
 | `verify-live` | Reads the deployment back: the artifact's commit and the deployed commit, the branch policy of the environment, the published bytes, the redirect to HTTPS, the kept verification file, Lighthouse on the live home page, and screenshots of the published pages in the two patterns (below) |
 
@@ -3645,7 +3647,7 @@ check runs locally instead, in `npm run check:ci` in `site/`
 changes `docs/`, `site/` or `examples/` runs before marking it ready, and
 quotes under "How was this tested". It runs:
 
-1. the checks of the `build` job: `npm run build`, the 2.x
+1. the checks of the `build` job: `npm run build`, the v2
    pages (from `NGX_MRUBY_V2_TREE`, or from a clone of `origin/master` in
    `site/generated/v2-tree`), `npm test`, `check_links.py` on the
    Markdown files that git tracks, `npm run check`, `contrast.py`,
@@ -3661,8 +3663,8 @@ quotes under "How was this tested". It runs:
    `check-home-interaction.mjs`, `check-cta-edges.mjs` (flat primary buttons:
    four borders in the color of the face, no gradient or shadow, at
    rest, hover, keyboard focus and active, including native button/submit
-   probes, in both languages and themes), `check-code-layout.mjs` on the 3.x and
-   2.x pages (no horizontal scroll of code, a continued line of wrapped code
+   probes, in both languages and themes), `check-code-layout.mjs` on the v3 and
+   v2 pages (no horizontal scroll of code, a continued line of wrapped code
    starts right of the text of its own line (at the text size of the
    patterns also when the indent is capped), no visual line of spaces only
    in the middle of a wrapped line, and the same code block has the same
@@ -3686,14 +3688,14 @@ opens the same 16 pages as for the scroll of the sidebar in WebKit at
 402 by 664 px, opens the menu, and asks the row of the current page to be
 inside the visible part of the menu and of the screen.
 
-`check-v2.mjs` also checks the release notes of the built site. A 3.x page
+`check-v2.mjs` also checks the release notes of the built site. A v3 page
 of release notes (`/releases/vX.Y.Z/` and `/ja/releases/vX.Y.Z/`) carries
 the banner that the version is not released yet
 (`data-banner="unreleased"`) when the git tags do not have the version,
 with the exact sentence in its language, the link to the GitHub release of
 the newest stable release (its notes may not be on `next` yet) and, when
 the version has a pre-release, to that of the newest one; no other page of
-3.x or 2.x carries it. The
+v3 or v2 carries it. The
 sidebar of every page of both versions lists the release notes from the
 newest version to the oldest, after the other pages of the group, and the
 previous and next links of each page of release notes lead to its
@@ -3734,7 +3736,7 @@ A pull request that merges `master` into `next` changes `docs/` as well,
 so its author runs `npm run check:ci` in `site/` of its head before
 marking it ready. The check of "The 2.x pages of the site" in
 `docs/test/README.md` on `master` does not stand for this run: it builds
-the 3.x pages from a checkout of `next` without the merge, not from the
+the v3 pages from a checkout of `next` without the merge, not from the
 merged tree. When the merge brings a change to an English page that has a
 Japanese page in `docs/ja/` (`docs/releases/README.md`, for example), the
 same pull request updates the Japanese page, because `check-japanese.mjs`

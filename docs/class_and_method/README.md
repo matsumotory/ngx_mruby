@@ -40,13 +40,13 @@ The ngx_mruby stream module is an optional nginx module to handle TCP and UDP st
 
 ## Where the methods work
 
-Each method works in the handlers that the table names. Since 3.0.0, a
+Each method works in the handlers that the table names. Since v3.0.0, a
 method of the HTTP module called in another handler of a request raises a
 `RuntimeError` whose message names the method and the handler, for example
 `Nginx::Headers_out#[]= is not available in a log handler`; it does not
 return as if it had worked. The handler then ends as after any other
 exception. [Methods that have no effect in a handler raise a `RuntimeError` there](../releases/v3.0.0.md#methods-that-have-no-effect-in-a-handler-raise-a-runtimeerror-there-826)
-in the release notes of 3.0.0 lists what raised before.
+in the release notes of v3.0.0 lists what raised before.
 
 The handlers of a request are `mruby_set` and `mruby_set_code` (an mruby_set
 handler); the post_read, server rewrite, rewrite, access and content handlers
@@ -71,7 +71,7 @@ Outside a request, in the code of `mruby_init*`, `mruby_init_worker*`,
 `mruby_exit_worker*`, `mruby_ssl_handshake_handler*` and
 `mruby_server_context_handler_code`, the methods of the rows that need a
 request raise `this method can only be used while processing a request`, as
-since 2.7.1 (see [Nginx.errlogger](#nginxerrloggerlog_level-string)).
+since v2.7.1 (see [Nginx.errlogger](#nginxerrloggerlog_level-string)).
 `Nginx::SSL` works only in `mruby_ssl_handshake_handler*`, and
 `Nginx::Server#add_listener` only in `mruby_server_context_handler_code`.
 
@@ -90,9 +90,9 @@ It provides [RACK](https://rack.github.io/) (Ruby Webserver Interface) compatibl
 
 ## auto-ssl mrbgem
 
-ngx_mruby 3.0.0 does not have the auto-ssl mrbgem (`Nginx::SSL::ACME::Client`
+ngx_mruby v3.0.0 does not have the auto-ssl mrbgem (`Nginx::SSL::ACME::Client`
 and `Nginx::SSL::ACME::Dehydrated`). The
-[documentation of 2.x](https://github.com/matsumotory/ngx_mruby/blob/v2.7.2/docs/class_and_method/README.md#auto-ssl-mrbgem) describes it, and
+[documentation of v2](https://github.com/matsumotory/ngx_mruby/blob/v2.7.2/docs/class_and_method/README.md#auto-ssl-mrbgem) describes it, and
 [The auto-ssl mrbgem and `NGX_MRUBY_AUTO_SSL` are removed](../releases/v3.0.0.md#the-auto-ssl-mrbgem-and-ngx_mruby_auto_ssl-are-removed-640)
 says why it was removed and what to use instead.
 
@@ -106,7 +106,7 @@ reference lists, with the class of each gem and a link to the repository
 that documents it.
 
 `Dir` comes from the mruby core gem mruby-dir
-([mruby/mrbgems/mruby-dir](../../mruby/mrbgems/mruby-dir)). ngx_mruby 2.x took it from
+([mruby/mrbgems/mruby-dir](../../mruby/mrbgems/mruby-dir)). ngx_mruby v2 took it from
 iij/mruby-dir, which the core gem started from; every method of that gem
 stays. The differences:
 
@@ -120,7 +120,7 @@ stays. The differences:
 
 `ENV` and `Process` come from the mruby core gems mruby-env and
 mruby-process, and `Signal` from mruby-signal, which mruby-process depends
-on. ngx_mruby 2.x took `ENV` and `Process` from iij/mruby-env and
+on. ngx_mruby v2 took `ENV` and `Process` from iij/mruby-env and
 iij/mruby-process. The differences:
 
 - `ENV.to_hash` is gone; `ENV.to_h` returns the variables as a Hash.
@@ -128,20 +128,20 @@ iij/mruby-process. The differences:
 - `Process.fork`, `Kernel#fork` and `Kernel#system` are gone. `Process`
   has `clock_gettime`, `times`, `wait` and `wait2`.
 - `exit` in a handler raises `SystemExit`, and the handler answers 500;
-  with 2.x it ended the worker process. `sleep` without an argument
-  raises `ArgumentError`; with 2.x it waited until a signal came.
+  with v2 it ended the worker process. `sleep` without an argument
+  raises `ArgumentError`; with v2 it waited until a signal came.
 
 `Digest` and `SecureRandom` come from two gems of this repository,
 `mrbgems/digest` and `mrbgems/secure-random`, described below. ngx_mruby
-2.x took them from iij/mruby-digest and monochromegane/mruby-secure-random.
+v2 took them from iij/mruby-digest and monochromegane/mruby-secure-random.
 
 `Vedis` (matsumotory/mruby-vedis) and `Cache`
-(matsumotory/mruby-localmemcache), which the default build of 2.x has, are
-not in the default build of 3.0.0. The entries of these changes are under
+(matsumotory/mruby-localmemcache), which the default build of v2 has, are
+not in the default build of v3.0.0. The entries of these changes are under
 [Behavior changes: read before upgrading](../releases/v3.0.0.md#behavior-changes-read-before-upgrading)
 in the release notes of v3.0.0.
 
-The `Redis` class was left out of the default build in 2.7.1 and is in it again since 2.7.2 (see "Redis is in the default build again" in [the 2.7.2 release notes](../releases/v2.7.2.md)).
+The `Redis` class was left out of the default build in v2.7.1 and is in it again since v2.7.2 (see "Redis is in the default build again" in [the v2.7.2 release notes](../releases/v2.7.2.md)).
 
 You can also use the classes of the mruby core gems that `NGX_MRUBY_CORE_GEMS` in
 [build_config.rb](../../build_config.rb) lists (the gems in [mruby/mrbgems](../../mruby/mrbgems)
@@ -150,14 +150,14 @@ guide says which core gems of mruby 4.1.0 are in the list, which are
 left out and why. The changes that the bundled mruby brings to scripts are listed
 under [Behavior changes: read before upgrading](../releases/v3.0.0.md#behavior-changes-read-before-upgrading)
 in the release notes of v3.0.0, and
-[Migrating from ngx_mruby 2.x to 3.0.0](../migration/README.md) has the
+[Migrating from ngx_mruby v2 to v3.0.0](../migration/README.md) has the
 steps for finding and changing the scripts that they affect.
 
 ### Digest
 
 `mrbgems/digest` computes the hashes with the EVP API of OpenSSL 3 and
 HMAC with its `EVP_MAC` API. It has the classes and methods of
-iij/mruby-digest, the gem of 2.x:
+iij/mruby-digest, the gem of v2:
 
 - `Digest::MD5`, `Digest::RMD160`, `Digest::SHA1`, `Digest::SHA256`,
   `Digest::SHA384` and `Digest::SHA512` are subclasses of `Digest::Base`.
@@ -202,7 +202,7 @@ of the release notes of v3.0.0.
 `mrbgems/secure-random` takes the random bytes from `RAND_bytes` of
 OpenSSL. OpenSSL seeds its generator from the operating system, and seeds
 it again in each worker process that nginx forks. A call opens no file. It
-has the methods of monochromegane/mruby-secure-random, the gem of 2.x, as
+has the methods of monochromegane/mruby-secure-random, the gem of v2, as
 class methods of the class `SecureRandom`. In the first four, `n` is a
 number of bytes, 16 when it is `nil` or not given, and is converted with
 `to_int`:
@@ -258,14 +258,14 @@ end
 
 ### Nginx.rputs(string)
 
-Puts response text. In an `mruby_set*` handler, a log handler and a header filter, `Nginx.rputs` and `Nginx.echo` raise a `RuntimeError` (`Nginx.rputs is not available in a log handler`) before they keep any text (since 3.0.0; on 2.x a log handler converted the argument and wrote no response bytes, and the other two added the text to the output of a later handler; see [Where the methods work](#where-the-methods-work)). Use `Nginx.log` to write to the error log.
+Puts response text. In an `mruby_set*` handler, a log handler and a header filter, `Nginx.rputs` and `Nginx.echo` raise a `RuntimeError` (`Nginx.rputs is not available in a log handler`) before they keep any text (since v3.0.0; on v2 a log handler converted the argument and wrote no response bytes, and the other two added the text to the output of a later handler; see [Where the methods work](#where-the-methods-work)). Use `Nginx.log` to write to the error log.
 If a post-read, server rewrite, rewrite, access or content handler raises an exception afterwards, the request gets 500 and the text is not sent, unless the response was already started, for example by the location that `Nginx.redirect` ran.
-Since 2.7.1 this also holds for a handler that raises before it waits in `Nginx::Async`; in 2.7.0 such a handler sent the text with status 200.
-In an output body filter, the text is not sent after an exception either, and the request goes on as after an exception without output: `Content-Length` does not count the text (since 2.7.1).
-For an `mruby_set*` handler this holds when the code raises before it waits in `Nginx::Async.sleep`. When it raises after the sleep, the request gets 500, as described under [Nginx::Async#sleep](#nginxasyncsleepmsec). `Nginx::Async::HTTP.sub_request` raises a `RuntimeError` in an `mruby_set*` handler (since 3.0.0; on 2.x nginx went on without waiting for the variable, and an exception after the call left the client without a response; see [the release notes of 3.0.0](../releases/v3.0.0.md#nginxasynchttpsub_request-raises-a-runtimeerror-in-an-mruby_set-handler-735)).
+Since v2.7.1 this also holds for a handler that raises before it waits in `Nginx::Async`; in v2.7.0 such a handler sent the text with status 200.
+In an output body filter, the text is not sent after an exception either, and the request goes on as after an exception without output: `Content-Length` does not count the text (since v2.7.1).
+For an `mruby_set*` handler this holds when the code raises before it waits in `Nginx::Async.sleep`. When it raises after the sleep, the request gets 500, as described under [Nginx::Async#sleep](#nginxasyncsleepmsec). `Nginx::Async::HTTP.sub_request` raises a `RuntimeError` in an `mruby_set*` handler (since v3.0.0; on v2 nginx went on without waiting for the variable, and an exception after the call left the client without a response; see [the release notes of v3.0.0](../releases/v3.0.0.md#nginxasynchttpsub_request-raises-a-runtimeerror-in-an-mruby_set-handler-735)).
 To end a content handler early after writing the text, leave it with `return` instead of `raise`.
 
-In a post_read or access handler, the text ends the request: nginx sends the response and does not go on with the phases, with or without `Nginx::Async.sleep` before. Since 3.0.0; on 2.x, such a handler that did not wait sent the response and nginx then went on with the next handlers, and closed the connection when the content phase tried to answer once more (see [the release notes of 3.0.0](../releases/v3.0.0.md#an-access-or-post_read-handler-that-writes-output-ends-the-request-after-the-response-715)).
+In a post_read or access handler, the text ends the request: nginx sends the response and does not go on with the phases, with or without `Nginx::Async.sleep` before. Since v3.0.0; on v2, such a handler that did not wait sent the response and nginx then went on with the next handlers, and closed the connection when the content phase tried to answer once more (see [the release notes of v3.0.0](../releases/v3.0.0.md#an-access-or-post_read-handler-that-writes-output-ends-the-request-after-the-response-715)).
 
 ```ruby
 Nginx.rputs "hello ngx_mruby world!"
@@ -278,14 +278,14 @@ nothing and sets no status answers 200 with an empty body (see
 
 When `to_s` is missing (a `BasicObject`, for example) or raises, `Nginx.rputs`
 raises that exception (`NoMethodError` when `to_s` is missing), and since
-2.7.6 a `to_s` that returns something other than a String makes it raise
-`TypeError`; up to 2.7.5 such a `to_s` could end the worker process. In each
+v2.7.6 a `to_s` that returns something other than a String makes it raise
+`TypeError`; up to v2.7.5 such a `to_s` could end the worker process. In each
 case nothing is written.
 
 ### Nginx.echo(string)
 
 Puts response text with a newline.
-Like `Nginx.rputs`, the text is not sent when the handler raises an exception afterwards (since 2.7.1).
+Like `Nginx.rputs`, the text is not sent when the handler raises an exception afterwards (since v2.7.1).
 An argument that is not a String is converted with `to_s` as for `Nginx.rputs`, which raises the same exceptions when it cannot be converted.
 
 ```ruby
@@ -307,12 +307,12 @@ control nginx request processing flow. The status code consists of nginx interna
 Nginx.return Nginx::HTTP_SERVICE_UNAVAILABLE  # returns HTTP status 503
 ```
 
-The value is the result of the handler that calls it, not of the later handlers of the request (since 3.0.0).
+The value is the result of the handler that calls it, not of the later handlers of the request (since v3.0.0).
 A handler that calls none of `Nginx.return`, `Nginx.send_header` and `Nginx.status_code=` has no result, whatever an earlier handler of the request returned: a content handler of the main request without output answers 200 with an empty body (below), and a post_read or access handler goes on as with `Nginx::OK`.
-On 2.x, a handler without a result returned the value that an earlier handler of the request had set, for example the `Nginx::DECLINED` of a server rewrite handler that runs for every request, so that a content handler without output went on to the next content handler (see [the release notes of 3.0.0](../releases/v3.0.0.md#a-handler-that-sets-no-result-does-not-take-the-result-of-an-earlier-handler-715)).
-A rewrite or server rewrite handler without a result, or with `Nginx::OK`, goes on to the next phase handler, as with `Nginx::DECLINED` (since 3.0.0; on 2.x nginx ended the request without a response, see [the release notes of 3.0.0](../releases/v3.0.0.md#a-rewrite-or-server-rewrite-handler-that-ends-without-a-result-goes-on-to-the-next-phase-handler-720)).
+On v2, a handler without a result returned the value that an earlier handler of the request had set, for example the `Nginx::DECLINED` of a server rewrite handler that runs for every request, so that a content handler without output went on to the next content handler (see [the release notes of v3.0.0](../releases/v3.0.0.md#a-handler-that-sets-no-result-does-not-take-the-result-of-an-earlier-handler-715)).
+A rewrite or server rewrite handler without a result, or with `Nginx::OK`, goes on to the next phase handler, as with `Nginx::DECLINED` (since v3.0.0; on v2 nginx ended the request without a response, see [the release notes of v3.0.0](../releases/v3.0.0.md#a-rewrite-or-server-rewrite-handler-that-ends-without-a-result-goes-on-to-the-next-phase-handler-720)).
 A return code below 0, such as `Nginx::DECLINED`, is the result of the handler only: it does not change the status of the response.
-With a status from 0 up, the method raises a `RuntimeError` in a log handler (`Nginx.return is not available in a log handler`) and in any handler that runs after nginx has sent the response header (`... is not available after the response header is sent`), where the status would not reach the client (since 3.0.0; see [Where the methods work](#where-the-methods-work)). A return code below 0 works there. The status of the response in the log phase stays the one that was sent: when a log handler ends, it is put back, also after an exception (see [mruby_log_handler](../directives/README.md#mruby_log_handler-and-mruby_log_handler_code)).
+With a status from 0 up, the method raises a `RuntimeError` in a log handler (`Nginx.return is not available in a log handler`) and in any handler that runs after nginx has sent the response header (`... is not available after the response header is sent`), where the status would not reach the client (since v3.0.0; see [Where the methods work](#where-the-methods-work)). A return code below 0 works there. The status of the response in the log phase stays the one that was sent: when a log handler ends, it is put back, also after an exception (see [mruby_log_handler](../directives/README.md#mruby_log_handler-and-mruby_log_handler_code)).
 
 A content handler that ends without output answers as nginx's `return 200;`
 does: with the status it set, 200 when it set none, `Content-Length: 0` and an
@@ -350,7 +350,7 @@ logs that line too. A content handler of a subrequest that writes nothing and
 sets no status or another status below 300 ends the subrequest without a
 response body, and the parent request answers.
 
-On the 2.x line, a content handler that ends without output and with no
+On the v2 line, a content handler that ends without output and with no
 status or a status from 200 to 299 that nginx does not answer by itself
 answers 500 instead (see [docs/releases/v3.0.0.md](../releases/v3.0.0.md)).
 
@@ -402,14 +402,14 @@ To answer with nginx's own response for a status, and with the
 `Nginx.return Nginx::HTTP_UNAUTHORIZED` alone answers nginx's 401 page, or
 `/401.html` in the location above.
 
-This is the behavior since 3.0.0 (see
-[the release notes of 3.0.0](../releases/v3.0.0.md#output-is-sent-with-the-status-that-the-handler-set-and-error_page-does-not-apply-to-it-779-783)).
-On the 2.x line, a status set before the first `Nginx.rputs` or
+This is the behavior since v3.0.0 (see
+[the release notes of v3.0.0](../releases/v3.0.0.md#output-is-sent-with-the-status-that-the-handler-set-and-error_page-does-not-apply-to-it-779-783)).
+On the v2 line, a status set before the first `Nginx.rputs` or
 `Nginx.echo` does not apply to the output, which is sent with 200, and only a
 content handler on the main request sends its output with a status set
 after it, for `Nginx::HTTP_OK` and the statuses below 300 other than
 `Nginx::HTTP_CREATED` and `Nginx::HTTP_NO_CONTENT`, a status below 200
-included (since 2.7.2). For `Nginx::HTTP_CREATED`, `Nginx::HTTP_NO_CONTENT`
+included (since v2.7.2). For `Nginx::HTTP_CREATED`, `Nginx::HTTP_NO_CONTENT`
 and the statuses from 300 up, nginx drops the output and sends its own
 response for the status, through the `error_page` of the location. In the
 other handlers and in subrequests, the output is sent only with
@@ -417,10 +417,10 @@ other handlers and in subrequests, the output is sent only with
 
 Don't confuse `Nginx.return` method with mruby's `return` statement.
 ngx_mruby supports `return` statement in handler code as below.
-It just returns from the handler. Since 3.0.0 this holds also for a `return`
+It just returns from the handler. Since v3.0.0 this holds also for a `return`
 inside a block or the body of `for` at the top level of the code: the code
 after it does not run, and the response is the one that the code set before
-it (see [the release notes of 3.0.0](../releases/v3.0.0.md#a-return-inside-a-block-or-a-for-body-of-handler-code-ends-the-code-561)).
+it (see [the release notes of v3.0.0](../releases/v3.0.0.md#a-return-inside-a-block-or-a-for-body-of-handler-code-ends-the-code-561)).
 
 ```nginx
 location /foo {
@@ -433,16 +433,16 @@ location /foo {
 }
 ```
 
-In 2.x, a `return` inside a block or inside the body of `for` at the top
+In v2, a `return` inside a block or inside the body of `for` at the top
 level of handler code does not return from the handler: mruby 3.3.0, which
-2.x bundles, raises `LocalJumpError` (`unexpected return`) there, and
+v2 bundles, raises `LocalJumpError` (`unexpected return`) there, and
 error.log records it as `mrb_run failed`. The handler then fails as after any
 other exception: a rewrite or content handler answers 500, and the output
-that the code wrote before the `return` is not sent (2.7.0 sent it with 200;
+that the code wrote before the `return` is not sent (v2.7.0 sent it with 200;
 see [Nginx.rputs](#nginxrputsstring)). On both versions, calling
 `Nginx.return` in a block does not end the code: it sets the status, and the
 code after the block still runs. To end the handler from a block in code
-that runs on 2.x as well as on 3.0.0, leave the block with `break` and
+that runs on v2 as well as on v3.0.0, leave the block with `break` and
 `return` at the top level of the code, or put the code in a method (or in a
 lambda, `->() do ... end.call`) and call it, so that the `return` returns
 from the method or the lambda:
@@ -501,17 +501,17 @@ You will see an error message in error.log as below.
 ```
 
 The code of `mruby_init*`, `mruby_init_worker*`, `mruby_exit_worker*`, `mruby_ssl_handshake_handler*` and `mruby_server_context_handler_code` runs outside a request.
-There the method writes the message to nginx's error log, without the client and request part (since 2.7.1; 2.7.0 raised a `RuntimeError` when the process had not handled a request yet, and otherwise wrote through the last request that the process had handled).
+There the method writes the message to nginx's error log, without the client and request part (since v2.7.1; v2.7.0 raised a `RuntimeError` when the process had not handled a request yet, and otherwise wrote through the last request that the process had handled).
 
 Code outside a request can also call `Nginx.module_name`, `Nginx.module_version`, `Nginx.nginx_version`, `Nginx.server_version`, `Nginx.configure`, `Nginx.remove_global_variable` and `server_name`, use the constants, and use classes that do not depend on a request, such as `Userdata`.
-Since 2.7.1 the request-scoped methods raise a `RuntimeError` (`this method can only be used while processing a request`) there: the methods of `Nginx::Request`, `Nginx::Var`, `Nginx::Headers_in`, `Nginx::Headers_out`, `Nginx::Connection`, `Nginx::Server`, `Nginx::Filter`, `Nginx::Upstream` and `Nginx::Async`, and `Nginx.rputs`, `Nginx.echo`, `Nginx.return`, `Nginx.send_header`, `Nginx.status_code=` and `Nginx.redirect`.
-In 2.7.0 they crashed the process when it had not handled a request yet, and otherwise returned or changed data of the last request that the process had handled.
+Since v2.7.1 the request-scoped methods raise a `RuntimeError` (`this method can only be used while processing a request`) there: the methods of `Nginx::Request`, `Nginx::Var`, `Nginx::Headers_in`, `Nginx::Headers_out`, `Nginx::Connection`, `Nginx::Server`, `Nginx::Filter`, `Nginx::Upstream` and `Nginx::Async`, and `Nginx.rputs`, `Nginx.echo`, `Nginx.return`, `Nginx.send_header`, `Nginx.status_code=` and `Nginx.redirect`.
+In v2.7.0 they crashed the process when it had not handled a request yet, and otherwise returned or changed data of the last request that the process had handled.
 `Nginx::Server#add_listener` works only in `mruby_server_context_handler_code`, and `Nginx::SSL` only in `mruby_ssl_handshake_handler*`.
 
 ### Nginx.log(log_level, string)
 
 Alias for Nginx.errlogger.
-Outside a request it writes to nginx's error log, as described under `Nginx.errlogger` (since 2.7.1).
+Outside a request it writes to nginx's error log, as described under `Nginx.errlogger` (since v2.7.1).
 
 ### Nginx.module_name -> string
 
@@ -523,7 +523,7 @@ Nginx.echo Nginx.module_name #=> ngx_mruby
 
 ### Nginx.module_version -> string
 
-Returns ngx_mruby version as a string. 2.7.2 to 2.7.8 return `2.7.1`, not their own version; from 2.7.9 on, it is the version of the release ([v2.7.9.md](../releases/v2.7.9.md)). 3.0.0 and its alpha, beta and rc pre-releases return `3.0.0` ([v3.0.0.md](../releases/v3.0.0.md)).
+Returns ngx_mruby version as a string. v2.7.2 to v2.7.8 return `2.7.1`, not their own version; from v2.7.9 on, it is the version of the release ([v2.7.9.md](../releases/v2.7.9.md)). v3.0.0 and its alpha, beta and rc pre-releases return `3.0.0` ([v3.0.0.md](../releases/v3.0.0.md)).
 
 ```ruby
 Nginx.echo Nginx.module_version #=> 3.0.0
@@ -556,13 +556,13 @@ Nginx.echo Nginx.configure #=>  --add-module=/home/matsumoto_r/DEV/ngx_mruby \
 
 Redirects to the URL or the internal location. It is designed to be used in the rewrite handlers.
 
-A `url_or_internal_location` that is not a String is converted with `to_s`. When `to_s` is missing or raises, `Nginx.redirect` raises that exception, and since 2.7.6 a `to_s` that returns something other than a String makes it raise `TypeError`; up to 2.7.5 such a `to_s` could end the worker process. In each case no redirect is made.
+A `url_or_internal_location` that is not a String is converted with `to_s`. When `to_s` is missing or raises, `Nginx.redirect` raises that exception, and since v2.7.6 a `to_s` that returns something other than a String makes it raise `TypeError`; up to v2.7.5 such a `to_s` could end the worker process. In each case no redirect is made.
 
 The URL redirect returns HTTP status codes 3xx like `307 Temporary Redirect` with `Location` header to the client.
 
-The `http_status` of a URL redirect must be an Integer. Since 2.7.8, another value, `nil` included, makes `Nginx.redirect` raise `TypeError` (`String cannot be converted to Integer`, with the class of the value) and no redirect is made; up to 2.7.7 such a value gave a status line without a valid status, or no response for `nil`. An internal redirect has no status code and ignores `http_status`.
+The `http_status` of a URL redirect must be an Integer. Since v2.7.8, another value, `nil` included, makes `Nginx.redirect` raise `TypeError` (`String cannot be converted to Integer`, with the class of the value) and no redirect is made; up to v2.7.7 such a value gave a status line without a valid status, or no response for `nil`. An internal redirect has no status code and ignores `http_status`.
 
-`Nginx.redirect` takes one or two arguments. Since 2.7.8, a third argument makes it raise `ArgumentError` (`wrong number of arguments (given 3, expected 1..2)`) and no redirect is made; up to 2.7.7 a call with three arguments raised no error, and its result was not defined.
+`Nginx.redirect` takes one or two arguments. Since v2.7.8, a third argument makes it raise `ArgumentError` (`wrong number of arguments (given 3, expected 1..2)`) and no redirect is made; up to v2.7.7 a call with three arguments raised no error, and its result was not defined.
 
 ```ruby
 Nginx.redirect "http://ngx.mruby.org/", Nginx::HTTP_MOVED_PERMANENTLY
@@ -574,15 +574,15 @@ See [error_page](http://nginx.org/en/docs/http/ngx_http_core_module.html#error_p
 [internal](http://nginx.org/en/docs/http/ngx_http_core_module.html#internal) directives, and
 [Creating NGINX Rewrite Rules](https://www.nginx.com/blog/creating-nginx-rewrite-rules/) for more about the internal redirect.
 
-In a post_read, server rewrite, rewrite, access or content handler, the internal redirect takes effect when the handler ends (since 3.0.0): the code after the call runs first, and then nginx runs the phases of the other location, whose handlers answer the request and can wait like any handler.
+In a post_read, server rewrite, rewrite, access or content handler, the internal redirect takes effect when the handler ends (since v3.0.0): the code after the call runs first, and then nginx runs the phases of the other location, whose handlers answer the request and can wait like any handler.
 The output and the status that the handler writes or sets are not sent; when the code writes output or sets a status after the call, error.log gets a line at the warn level that ends with `set after Nginx.redirect are not sent`.
 Response headers that the handler sets, and changes that it makes to the request such as its arguments (`Nginx::Request#args=`), stay, also after the call: the answer of the other location carries those headers, and that location sees those arguments.
 When the handler raises an exception, the request gets 500, and the redirect does not take effect.
 When an mruby handler or filter of the other location raises an exception, the exception ends that handler as it does without the redirect: the request gets 500 unless its response was already started.
-On 2.x the internal redirect ran the handlers of the other location before the call returned, and the calling handler went on after the call and could answer the request as well (see [the release notes of 3.0.0](../releases/v3.0.0.md#nginxredirect-with-a-local-uri-takes-effect-when-the-handler-ends-728)).
-In a log handler, `Nginx.redirect` with a local URI raises a `RuntimeError` and makes no internal redirect (since 3.0.0; see [the release notes of 3.0.0](../releases/v3.0.0.md#nginxredirect-with-a-local-uri-raises-a-runtimeerror-in-a-log-handler-770)); a URL works there as before.
-In an `mruby_set*` handler, an output header filter and an output body filter, `Nginx.redirect` with a local URI raises a `RuntimeError` as well (`Nginx.redirect with a local URI is not available in an mruby_set handler`, `... in a header filter`, `... in a body filter`) and makes no internal redirect (since 3.0.0; see [the release notes of 3.0.0](../releases/v3.0.0.md#nginxredirect-with-a-local-uri-raises-a-runtimeerror-in-mruby_set-handlers-and-output-filters-833)); a URL works there as before. On 2.x these handlers ran the handlers of the other location before the call returned. To send the request to another location, call `Nginx.redirect` from a rewrite or access handler.
-Ruby code that ngx_mruby runs for a phase handler outside the handler's fiber, such as an `inspect` or a `backtrace` that an exception class redefines, has no end that could take the redirect, and the call raises there too (`Nginx.redirect with a local URI is not available without a running handler fiber`, since 3.0.0).
+On v2 the internal redirect ran the handlers of the other location before the call returned, and the calling handler went on after the call and could answer the request as well (see [the release notes of v3.0.0](../releases/v3.0.0.md#nginxredirect-with-a-local-uri-takes-effect-when-the-handler-ends-728)).
+In a log handler, `Nginx.redirect` with a local URI raises a `RuntimeError` and makes no internal redirect (since v3.0.0; see [the release notes of v3.0.0](../releases/v3.0.0.md#nginxredirect-with-a-local-uri-raises-a-runtimeerror-in-a-log-handler-770)); a URL works there as before.
+In an `mruby_set*` handler, an output header filter and an output body filter, `Nginx.redirect` with a local URI raises a `RuntimeError` as well (`Nginx.redirect with a local URI is not available in an mruby_set handler`, `... in a header filter`, `... in a body filter`) and makes no internal redirect (since v3.0.0; see [the release notes of v3.0.0](../releases/v3.0.0.md#nginxredirect-with-a-local-uri-raises-a-runtimeerror-in-mruby_set-handlers-and-output-filters-833)); a URL works there as before. On v2 these handlers ran the handlers of the other location before the call returned. To send the request to another location, call `Nginx.redirect` from a rewrite or access handler.
+Ruby code that ngx_mruby runs for a phase handler outside the handler's fiber, such as an `inspect` or a `backtrace` that an exception class redefines, has no end that could take the redirect, and the call raises there too (`Nginx.redirect with a local URI is not available without a running handler fiber`, since v3.0.0).
 
 ```nginx
 location /secret-location {
@@ -693,8 +693,8 @@ Nginx::HTTP_INSUFFICIENT_STORAGE|507
 # Nginx::SSL Class
 
 Nginx::SSL class is designed to be used in the ssl handshake handlers.
-Since 2.7.1 its methods raise a `RuntimeError` when they are called anywhere else, for example in `mruby_content_handler_code`; in 2.7.0 such a call could crash the worker or return meaningless values.
-A handshake whose code sets no certificate, also one whose code does not call `Nginx::SSL.new`, uses the server's `ssl_certificate` and `ssl_certificate_key` (since 2.7.1; in 2.7.0 a handshake whose code did not call `Nginx::SSL.new` could get the certificate that an earlier handshake on the same worker had set, or fail).
+Since v2.7.1 its methods raise a `RuntimeError` when they are called anywhere else, for example in `mruby_content_handler_code`; in v2.7.0 such a call could crash the worker or return meaningless values.
+A handshake whose code sets no certificate, also one whose code does not call `Nginx::SSL.new`, uses the server's `ssl_certificate` and `ssl_certificate_key` (since v2.7.1; in v2.7.0 a handshake whose code did not call `Nginx::SSL.new` could get the certificate that an earlier handshake on the same worker had set, or fail).
 
 ## Instance Methods
 
@@ -969,7 +969,7 @@ handler and filter of the request: the `mruby_set` handlers, the phase
 handlers, the log handlers and the output header and body filters. The
 first call creates it, empty. A handler uses it to pass values to a later
 handler of the same request, without an nginx variable and without
-turning the values into Strings. Since 3.0.0.
+turning the values into Strings. Since v3.0.0.
 
 - The store belongs to the request, not to a location: it stays after an
   internal redirect (`error_page`, `try_files`, a named location,
@@ -1222,7 +1222,7 @@ Alias for Nginx::Request#get_body.
 
 ### Nginx::Request#body_json(*path) -> object
 
-Returns one value of the JSON request body: the value that `path` leads to, as `Hash#dig` of the parsed body would. Since 3.0.0.
+Returns one value of the JSON request body: the value that `path` leads to, as `Hash#dig` of the parsed body would. Since v3.0.0.
 
 The method reads the body in C where nginx keeps it, in memory or in the temporary file that nginx writes when the body is larger than `client_body_buffer_size`. It makes no Ruby String of the whole body and no Ruby objects for the values that it does not return, so it reads bodies that are larger than a Ruby String can be in the default build (10 MiB, `MRB_STR_LENGTH_MAX`), up to `client_max_body_size`. As with `get_body`, the location needs `mruby_enable_read_request_body on`.
 
@@ -1355,8 +1355,8 @@ document_root|/path/to/document
 
 Create a listener on the specified IP address and the port in the hash.
 The method works only in `mruby_server_context_handler_code`, while nginx reads the configuration.
-Anywhere else, for example in a request handler, it raises a `RuntimeError` (`add_listener can only be used in mruby_server_context_handler_code`, since 2.7.1).
-The `:address` must be a String, such as `"127.0.0.1:58101"` or `"58102"`. Since 2.7.8, a missing `:address` or one that is not a String makes it raise `TypeError` (`nil cannot be converted to String` or `Integer cannot be converted to String`, with the class of the value), and nginx stops reading the configuration with that exception; up to 2.7.7 such a value could end nginx while it read the configuration.
+Anywhere else, for example in a request handler, it raises a `RuntimeError` (`add_listener can only be used in mruby_server_context_handler_code`, since v2.7.1).
+The `:address` must be a String, such as `"127.0.0.1:58101"` or `"58102"`. Since v2.7.8, a missing `:address` or one that is not a String makes it raise `TypeError` (`nil cannot be converted to String` or `Integer cannot be converted to String`, with the class of the value), and nginx stops reading the configuration with that exception; up to v2.7.7 such a value could end nginx while it read the configuration.
 
 ```ruby
 s = Nginx::Server.new
@@ -1477,7 +1477,7 @@ Nginx.echo "$backend is #{v.backend}"
 
 Also you can use your own variable.
 
-__Notice__: You must declare the variable in nginx.conf with the `set`, `mruby_set` or `mruby_set_code` directive within the accessible context, or, since 3.0.0, with the [mruby_variable](../directives/README.md#mruby_variable) directive in the `http` block. You can *NOT* add a new variable from mruby code.
+__Notice__: You must declare the variable in nginx.conf with the `set`, `mruby_set` or `mruby_set_code` directive within the accessible context, or, since v3.0.0, with the [mruby_variable](../directives/README.md#mruby_variable) directive in the `http` block. You can *NOT* add a new variable from mruby code.
 
 `mruby_variable` declares a variable for scripts to assign without a `set` that runs in the request, so that a value that a server rewrite handler assigns is not overwritten by a `set` of the server.
 
@@ -1495,7 +1495,7 @@ location /foo {
 }
 ```
 
-A variable that a log handler (`mruby_log_handler`, `mruby_log_handler_code`) assigns is written by an `access_log` whose `log_format` names it: the log handlers run before `access_log` since 3.0.0 (see [mruby_log_handler](../directives/README.md#mruby_log_handler-and-mruby_log_handler_code)).
+A variable that a log handler (`mruby_log_handler`, `mruby_log_handler_code`) assigns is written by an `access_log` whose `log_format` names it: the log handlers run before `access_log` since v3.0.0 (see [mruby_log_handler](../directives/README.md#mruby_log_handler-and-mruby_log_handler_code)).
 
 ## Instance Methods
 
@@ -1505,9 +1505,9 @@ It is designed for providing accessor to nginx variable.
 The method is called when `Nginx::Var#VARNAME` or `Nginx::Var#VARNAME=` is evaluated.
 Set the 2nd arg to the variable if the symbol ends with `=`. Otherwise, returns the value.
 
-The variable is looked up by the name in lowercase. Since 2.7.2, a name that is empty or made only of `=` raises `NoMethodError`, and a setter called without a value raises `ArgumentError` and leaves the variable as it was.
+The variable is looked up by the name in lowercase. Since v2.7.2, a name that is empty or made only of `=` raises `NoMethodError`, and a setter called without a value raises `ArgumentError` and leaves the variable as it was.
 
-Since 3.0.0, the first `v.NAME` or `v.NAME = value` of a name in a worker process also defines the accessor as a method of `Nginx::Var`, and the later accesses of that name in the worker call the method instead of `method_missing`. The method reads and writes the variable as `method_missing` does: the same values, `nil` when it reads a name that is not a variable, the same exceptions and the same lines in `error.log`. A worker defines:
+Since v3.0.0, the first `v.NAME` or `v.NAME = value` of a name in a worker process also defines the accessor as a method of `Nginx::Var`, and the later accesses of that name in the worker call the method instead of `method_missing`. The method reads and writes the variable as `method_missing` does: the same values, `nil` when it reads a name that is not a variable, the same exceptions and the same lines in `error.log`. A worker defines:
 
 - a getter and a setter for each declared variable that scripts use: the variables of nginx and its modules, and the ones that `set` and `mruby_variable` declare;
 - a getter for the first 16 names of prefix variables that scripts use, the variables whose names start with a prefix that nginx defines, such as `arg_`, `http_`, `cookie_` and `upstream_http_`. Any suffix makes such a name, so a worker keeps at most 16 of them.
@@ -1516,13 +1516,13 @@ Only a name in lowercase gets a method: the name has to be made of `a` to `z`, `
 
 The defined methods show in introspection: after the first `v.request_method` in a worker, `v.respond_to?(:request_method)` returns `true` and `Nginx::Var.instance_methods(false)` lists `request_method`. What they show depends on the requests that the worker has served, so two workers can answer differently. To tell whether a variable exists, use `Nginx::Var#exist?`. Once the method exists, a method of the same name that a script defines later on `Object` or `Kernel`, for example with a `def` at the top level of handler code, no longer hides the variable from `v.NAME`.
 
-`Nginx::Connection#remote_ip`, `#remote_port`, `#local_ip` and `#local_port`, `Nginx::Server#document_root`, `#realpath_root` and `#path`, and `Nginx::Request#hostname`, `#authority`, `#filename`, `#user` and `#get_body` read their variables from nginx directly. Since 3.0.0, a method that a script defines on `Nginx::Var` does not change what they return.
+`Nginx::Connection#remote_ip`, `#remote_port`, `#local_ip` and `#local_port`, `Nginx::Server#document_root`, `#realpath_root` and `#path`, and `Nginx::Request#hostname`, `#authority`, `#filename`, `#user` and `#get_body` read their variables from nginx directly. Since v3.0.0, a method that a script defines on `Nginx::Var` does not change what they return.
 
 ### Nginx::Var#set(name, value)
 
 Set the value to the nginx variable.
 
-`name` is looked up in lowercase. Since 2.7.2, `set` does not change the String or Symbol passed as `name`.
+`name` is looked up in lowercase. Since v2.7.2, `set` does not change the String or Symbol passed as `name`.
 
 ```ruby
 v = Nginx::Request.new.var
@@ -1531,13 +1531,13 @@ v.set "backend", "http://192.168.0.9/"  # Set "http://192.168.0.9/" to $backend
 
 A `name` or a `value` that is not a String is converted with `to_s`. When `to_s` is missing, raises, or returns an object that is not a String, `set` raises that exception (a `TypeError` for the object that is not a String), and so does `Nginx::Var#<name>=`.
 
-Since 3.0.0, `set` and `Nginx::Var#<name>=` raise when nginx cannot take the assignment, and the message names the variable as the script wrote it:
+Since v3.0.0, `set` and `Nginx::Var#<name>=` raise when nginx cannot take the assignment, and the message names the variable as the script wrote it:
 
 - `NameError` (`nginx variable $<name> is not defined (declare it with set or mruby_variable)`) for a name that nginx does not know. A name that begins with a prefix of nginx, such as `arg_` or `http_`, counts as one when no `set` or `mruby_set` declares it (`mruby_variable` does not declare such names).
 - `RuntimeError` (`nginx variable $<name> cannot be changed by a script`) for a variable that nginx does not let scripts change, such as `$uri` or `$http_host`. Change the URI and the request headers with the setters of `Nginx::Request` and `Nginx::Headers_in`.
 - `RuntimeError` (`nginx variable $<name> cannot be assigned by a script: the configuration does not refer to it`) for a variable without a set handler, such as one of `map` or `geo`, that nothing in the configuration refers to: nginx keeps no value of it in the request.
 
-A handler that does not rescue the exception ends as after any other exception: its request answers 500, a log handler logs it, and `error.log` has the `mrb_run failed` line of the exception. `nginx -t` cannot find these mistakes, because the code decides the name when it runs; they show at the first request that runs the assignment. On 2.x, the assignment wrote a line at the `error` level to `error.log`, returned `nil`, and the request went on with the variable unchanged.
+A handler that does not rescue the exception ends as after any other exception: its request answers 500, a log handler logs it, and `error.log` has the `mrb_run failed` line of the exception. `nginx -t` cannot find these mistakes, because the code decides the name when it runs; they show at the first request that runs the assignment. On v2, the assignment wrote a line at the `error` level to `error.log`, returned `nil`, and the request went on with the variable unchanged.
 
 The value that `set` and `Nginx::Var#<name>=` assign is the one that nginx's `set` directive would assign: a variable with a set handler, such as `$args` or `$limit_rate`, gets it through that handler. `set` returns the value as a String.
 
@@ -1656,7 +1656,7 @@ request. Each request forwards its own headers (with `proxy_pass` and the like).
 A subrequest does see a change the main request made *before* the subrequest was
 created, because the subrequest copies the headers as they are at that moment.
 
-Before 2.7.13, a change in one request could reach the other. A subrequest's
+Before v2.7.13, a change in one request could reach the other. A subrequest's
 `[]=` add (and the add half of a replace) reached the main request's forwarded
 headers for any header count, because nginx copies the list's `last` pointer into
 the subrequest, so the subrequest's add was written into the main request's part.
@@ -1757,7 +1757,7 @@ Nginx.rputs hout["X-Remove-Header"] #=> nil
 # Nginx::Filter Class
 
 Nginx::Filter class is designed to be used in the output body handlers.
-Outside an output body filter, `Nginx::Filter#body`, `#body=` and `#output` raise a `RuntimeError` (`Nginx::Filter#body can only be used in an output body filter`): `#body=` and `#output` since 2.7.1, `#body` since 3.0.0 (it returned an empty string before the body filter had read the body, in a content handler and in a header filter).
+Outside an output body filter, `Nginx::Filter#body`, `#body=` and `#output` raise a `RuntimeError` (`Nginx::Filter#body can only be used in an output body filter`): `#body=` and `#output` since v2.7.1, `#body` since v3.0.0 (it returned an empty string before the body filter had read the body, in a content handler and in a header filter).
 
 __Notice__: You can *NOT* use `Nginx.rputs` and `Nginx.echo` in the output header and body handlers
 (`mruby_output_header_filter`, `mruby_output_body_filter` and their `_code` forms).
@@ -1819,7 +1819,7 @@ HELLO
 ### Nginx::Filter#body -> string
 
 Returns the response body.
-Outside an output body filter it raises a `RuntimeError` (since 3.0.0). In a header filter, which runs before the body has been read, it returned an empty string from 2.7.1 (2.7.0 returned a string as long as `Content-Length` whose bytes were not the body, or raised an `ArgumentError` when the length was unknown or 10 MB or more).
+Outside an output body filter it raises a `RuntimeError` (since v3.0.0). In a header filter, which runs before the body has been read, it returned an empty string from v2.7.1 (v2.7.0 returned a string as long as `Content-Length` whose bytes were not the body, or raised an `ArgumentError` when the length was unknown or 10 MB or more).
 To learn the length in a header filter, call `Nginx::Var.new.sent_http_content_length`, which reads the variable.
 
 ```ruby
@@ -1830,10 +1830,10 @@ response = f.body.upcase
 ### Nginx::Filter#body=(string)
 
 Sets the string to the response body.
-The response is sent with exactly this body, and `Content-Length` is its length; since 2.7.1 this also holds when the body was written with `Nginx.rputs` or `Nginx.echo`.
+The response is sent with exactly this body, and `Content-Length` is its length; since v2.7.1 this also holds when the body was written with `Nginx.rputs` or `Nginx.echo`.
 A HEAD response with a known content length that is finalized by the output body filter sends its headers without body bytes and keeps an otherwise reusable connection available for the next request. This applies to both empty and nonempty replacement bodies. A 204 or 304 response through the output body filter, and a HEAD response without a known length through it, keep the connection as well, also when nginx needs more than one write for the header.
-It can only be used in an output body filter; anywhere else it raises a `RuntimeError` (since 2.7.1).
-A value that is not a String is converted with `to_s`. When `to_s` is missing or raises, `body=` raises that exception, and since 2.7.6 a `to_s` that returns something other than a String makes it raise `TypeError`; up to 2.7.5 such a `to_s` could end the worker process. In each case the body stays as it was.
+It can only be used in an output body filter; anywhere else it raises a `RuntimeError` (since v2.7.1).
+A value that is not a String is converted with `to_s`. When `to_s` is missing or raises, `body=` raises that exception, and since v2.7.6 a `to_s` that returns something other than a String makes it raise `TypeError`; up to v2.7.5 such a `to_s` could end the worker process. In each case the body stays as it was.
 
 ```ruby
 f = Nginx::Filter.new
@@ -1842,8 +1842,8 @@ f.body = "The original body is removed"
 
 An empty String sends the response with `Content-Length: 0` and no body, and
 so does a body filter that leaves the body of a response without a body
-empty. 2.7.2 and earlier releases closed the connection there without a
-response and logged `zero size buf in writer`; 2.7.3 sends the response as
+empty. v2.7.2 and earlier releases closed the connection there without a
+response and logged `zero size buf in writer`; v2.7.3 sends the response as
 well (see [docs/releases/v3.0.0.md](../releases/v3.0.0.md) and
 [entry 8 of docs/releases/v2.7.3.md](../releases/v2.7.3.md#8-an-output-body-filter-can-send-an-empty-body-664)).
 
@@ -1853,7 +1853,7 @@ Alias for `Nginx::Filter#body=`.
 
 # Nginx::Filter::Event Class
 
-Since 3.0.0. The code of [mruby_output_event_filter](../directives/README.md#mruby_output_event_filter-and-mruby_output_event_filter_code) runs once for each listed event of a `text/event-stream` response, and `Nginx::Filter::Event.new` reads that event. Anywhere else its methods raise a `RuntimeError` (`Nginx::Filter::Event#name can only be used in an output event filter`).
+Since v3.0.0. The code of [mruby_output_event_filter](../directives/README.md#mruby_output_event_filter-and-mruby_output_event_filter_code) runs once for each listed event of a `text/event-stream` response, and `Nginx::Filter::Event.new` reads that event. Anywhere else its methods raise a `RuntimeError` (`Nginx::Filter::Event#name can only be used in an output event filter`).
 
 ```nginx
 location /v1/responses {
@@ -1917,9 +1917,9 @@ http {
 
 Creates and returns an Upstream instance.
 
-The string is the whole name of an `upstream {}` block, compared case-insensitively as nginx compares upstream names. The method raises `RuntimeError` when no upstream has that name, and `TypeError` when the argument is not a String. Up to 2.7.2 the method compared only the length of the argument, so it also found the first upstream whose name started with it, and it did not check the class of the argument.
+The string is the whole name of an `upstream {}` block, compared case-insensitively as nginx compares upstream names. The method raises `RuntimeError` when no upstream has that name, and `TypeError` when the argument is not a String. Up to v2.7.2 the method compared only the length of the argument, so it also found the first upstream whose name started with it, and it did not check the class of the argument.
 
-An object has its upstream only when `initialize` found it. On an object whose `initialize` raised, which a script can keep when it calls `initialize` again with `send` or creates the object with `allocate`, `#keepalive_cache`, `#keepalive_cache=`, `#server` and `#server=` raise `ArgumentError` (`uninitialized Nginx::Upstream`) since 2.7.9. Up to 2.7.8 they returned `nil` or ended the worker process (see [the 2.7.9 release notes](../releases/v2.7.9.md)). An `initialize` that succeeds afterwards gives the object its upstream. A copy made with `dup` or `clone` has no upstream, because mruby copies the instance variables of the object and not its data: these methods raise the same `ArgumentError` on it, and the original object keeps its upstream. Up to 2.7.8 they ended the worker process on a copy. Where a script needs a second object for the same upstream, it creates one with `Nginx::Upstream.new`.
+An object has its upstream only when `initialize` found it. On an object whose `initialize` raised, which a script can keep when it calls `initialize` again with `send` or creates the object with `allocate`, `#keepalive_cache`, `#keepalive_cache=`, `#server` and `#server=` raise `ArgumentError` (`uninitialized Nginx::Upstream`) since v2.7.9. Up to v2.7.8 they returned `nil` or ended the worker process (see [the v2.7.9 release notes](../releases/v2.7.9.md)). An `initialize` that succeeds afterwards gives the object its upstream. A copy made with `dup` or `clone` has no upstream, because mruby copies the instance variables of the object and not its data: these methods raise the same `ArgumentError` on it, and the original object keeps its upstream. Up to v2.7.8 they ended the worker process on a copy. Where a script needs a second object for the same upstream, it creates one with `Nginx::Upstream.new`.
 
 ```ruby
 u = Nginx::Upstream.new "YOUR_UPSTREAM_NAME"
@@ -1956,9 +1956,9 @@ Nginx.echo u.server                           #=> 127.0.0.1:80
 
 Sets the string to the server of the upstream.
 
-The servers of the upstream block that are not `backup` must have one address in all: `Nginx::Upstream.new` raises `RuntimeError` for more, for example for two `server` lines, or for one whose host name nginx resolved to two addresses. `backup` servers are not counted, and the method does not change them. The new server is that peer's for every later request that the worker sends to the upstream, not only for the current request, until the worker exits or the configuration is reloaded; each worker keeps its own. An upstream with a `zone` is not supported: since 2.7.3 the method raises `RuntimeError` for one and leaves its server. Up to 2.7.2 it changed the server, and the change was not valid in the other workers (see "Not changed by this release" of the `Nginx::Upstream#server=` entry in [the 2.7.2 release notes](../releases/v2.7.2.md)).
+The servers of the upstream block that are not `backup` must have one address in all: `Nginx::Upstream.new` raises `RuntimeError` for more, for example for two `server` lines, or for one whose host name nginx resolved to two addresses. `backup` servers are not counted, and the method does not change them. The new server is that peer's for every later request that the worker sends to the upstream, not only for the current request, until the worker exits or the configuration is reloaded; each worker keeps its own. An upstream with a `zone` is not supported: since v2.7.3 the method raises `RuntimeError` for one and leaves its server. Up to v2.7.2 it changed the server, and the change was not valid in the other workers (see "Not changed by this release" of the `Nginx::Upstream#server=` entry in [the v2.7.2 release notes](../releases/v2.7.2.md)).
 
-The string is an IP address and a port: an IPv4 address is four decimal numbers, an IPv6 address goes in brackets, and `unix:` with a path names a UNIX-domain socket. The port is 80 when the string has none. A host name is not resolved, because the worker would serve no other client while it waited; give an IP address. An IPv4 address in a form that only a resolver reads, such as `127.1`, and `255.255.255.255` count as host names here. The method raises `TypeError` when the argument is not a String (since 2.7.3), `ArgumentError` when the string is empty or 256 bytes or longer, when it holds a NUL byte (since 2.7.3), and when it is a host name or anything else that nginx cannot read as an address (since 3.0.0 for these two; see the entries of the 3.0.0 release notes on [a host name](../releases/v3.0.0.md#nginxupstreamserver-raises-argumenterror-for-a-host-name-instead-of-resolving-it-680) and on [the other strings](../releases/v3.0.0.md#nginxupstreamserver-and-nginxstreamconnectionupstream_server-raise-argumenterror-for-a-string-that-cannot-be-a-server-680)), and `RuntimeError` when nginx fails while it reads the string; the server stays as it was then.
+The string is an IP address and a port: an IPv4 address is four decimal numbers, an IPv6 address goes in brackets, and `unix:` with a path names a UNIX-domain socket. The port is 80 when the string has none. A host name is not resolved, because the worker would serve no other client while it waited; give an IP address. An IPv4 address in a form that only a resolver reads, such as `127.1`, and `255.255.255.255` count as host names here. The method raises `TypeError` when the argument is not a String (since v2.7.3), `ArgumentError` when the string is empty or 256 bytes or longer, when it holds a NUL byte (since v2.7.3), and when it is a host name or anything else that nginx cannot read as an address (since v3.0.0 for these two; see the entries of the v3.0.0 release notes on [a host name](../releases/v3.0.0.md#nginxupstreamserver-raises-argumenterror-for-a-host-name-instead-of-resolving-it-680) and on [the other strings](../releases/v3.0.0.md#nginxupstreamserver-and-nginxstreamconnectionupstream_server-raise-argumenterror-for-a-string-that-cannot-be-a-server-680)), and `RuntimeError` when nginx fails while it reads the string; the server stays as it was then.
 
 ```ruby
 u = Nginx::Upstream.new "YOUR_UPSTREAM_NAME"
@@ -1968,7 +1968,7 @@ u.server = "127.0.0.1:8080"                   #=> 127.0.0.1:8080
 
 # Nginx::SharedDict Class
 
-A shared dictionary: keys and values in shared memory that every worker of nginx reads and changes. The directive [mruby_shared_dict](../directives/README.md#mruby_shared_dict) of the `http` block declares it. Since 3.0.0.
+A shared dictionary: keys and values in shared memory that every worker of nginx reads and changes. The directive [mruby_shared_dict](../directives/README.md#mruby_shared_dict) of the `http` block declares it. Since v3.0.0.
 
 ```nginx
 http {
@@ -2071,23 +2071,23 @@ The exception, a `RuntimeError`, that `set` and `incr` raise when the zone has n
 
 Sleeps in non-blocking way.
 It's currently supported in the set, post_read, server rewrite, rewrite, access and content handlers.
-When the sleep ends, nginx calls the handler again, which goes on with the code after the sleep, and the phase of the handler handles its result as for a handler that did not wait (since 3.0.0).
+When the sleep ends, nginx calls the handler again, which goes on with the code after the sleep, and the phase of the handler handles its result as for a handler that did not wait (since v3.0.0).
 An access handler without a result then goes on with the next access handler under `satisfy all` and allows the request under `satisfy any`; a 401 or 403 under `satisfy any` lets nginx try the next access handler; a post_read handler without a result goes on with the next phase.
 While the handler waits, nginx does not run its code again.
 When the client of an HTTP/1.x request closes the connection during the sleep, the code still goes on after it, because nginx does not read from the client while the handlers run.
 When nginx ends the request during the sleep, for example when `worker_shutdown_timeout` expires in a worker that shuts down, the code after the sleep does not run, `ensure` clauses included; see [Waiting without blocking](../concepts/async.md).
-On 2.x the timer ended the handler with the rules of the content phase: an access or post_read handler without a result answered and then closed the connection, and a 401 or 403 under `satisfy any` ended the request (see [the release notes of 3.0.0](../releases/v3.0.0.md#an-access-or-post_read-handler-that-waits-in-nginxasyncsleep-ends-as-without-the-wait-715)).
+On v2 the timer ended the handler with the rules of the content phase: an access or post_read handler without a result answered and then closed the connection, and a 401 or 403 under `satisfy any` ended the request (see [the release notes of v3.0.0](../releases/v3.0.0.md#an-access-or-post_read-handler-that-waits-in-nginxasyncsleep-ends-as-without-the-wait-715)).
 An `mruby_set*` handler that sleeps sets its variable when the code returns, and the request goes on, as described under [mruby_set](../directives/README.md#mruby_set-and-mruby_set_code).
-In a content handler (`mruby_content_handler*`) nginx waits for the handler since 2.7.3: the code after the sleep runs, and the request gets the response that the handler writes or the status that it returns. Up to 2.7.2 the request ended at the sleep without a response (see "Known limitations" in [the 2.7.1 release notes](../releases/v2.7.1.md#known-limitations)).
-A handler of the location that `Nginx.redirect` sends the request to can sleep like any handler, since 3.0.0: the redirect takes effect when the calling handler ends (see [Nginx.redirect](#nginxredirecturl_or_internal_location-http_statusnginxhttp_moved_temporarily)). On 2.x a content handler there ended the request at the sleep.
-After the sleep, a content handler can wait for `Nginx::Async::HTTP.sub_request` as well (since 3.0.0; 2.7.3 raises a `RuntimeError` there).
-A rewrite or access handler that returns `Nginx::DECLINED` after the sleep lets the request go on to the next phase as without the sleep, and a later mruby handler that sets no status does not answer 500 (since 3.0.0 and 2.7.5; up to 2.7.4 the request went on with the status 500, see [the 2.7.5 release notes](../releases/v2.7.5.md)).
+In a content handler (`mruby_content_handler*`) nginx waits for the handler since v2.7.3: the code after the sleep runs, and the request gets the response that the handler writes or the status that it returns. Up to v2.7.2 the request ended at the sleep without a response (see "Known limitations" in [the v2.7.1 release notes](../releases/v2.7.1.md#known-limitations)).
+A handler of the location that `Nginx.redirect` sends the request to can sleep like any handler, since v3.0.0: the redirect takes effect when the calling handler ends (see [Nginx.redirect](#nginxredirecturl_or_internal_location-http_statusnginxhttp_moved_temporarily)). On v2 a content handler there ended the request at the sleep.
+After the sleep, a content handler can wait for `Nginx::Async::HTTP.sub_request` as well (since v3.0.0; v2.7.3 raises a `RuntimeError` there).
+A rewrite or access handler that returns `Nginx::DECLINED` after the sleep lets the request go on to the next phase as without the sleep, and a later mruby handler that sets no status does not answer 500 (since v3.0.0 and v2.7.5; up to v2.7.4 the request went on with the status 500, see [the v2.7.5 release notes](../releases/v2.7.5.md)).
 In a log handler (`mruby_log_handler`, `mruby_log_handler_code`) and in the
 output filters (`mruby_output_header_filter*`, `mruby_output_body_filter*`),
-nginx cannot resume a handler that waits, so it raises a `RuntimeError` (since 2.7.1; in 2.7.0 a sleep in a log handler could crash the worker, and a sleep in a filter stopped the filter there and sent the response unfiltered).
+nginx cannot resume a handler that waits, so it raises a `RuntimeError` (since v2.7.1; in v2.7.0 a sleep in a log handler could crash the worker, and a sleep in a filter stopped the filter there and sent the response unfiltered).
 If the handler raises an exception after the call returns, the request gets 500 and the output of `Nginx.rputs` is not sent, unless the response was already started, for example by the location that `Nginx.redirect` ran.
 Then the 500 is not sent either.
-This holds since 2.7.1; in 2.7.0 the client got no response, the output of `Nginx.rputs` with status 200, or the status that the handler had set before the exception.
+This holds since v2.7.1; in v2.7.0 the client got no response, the output of `Nginx.rputs` with status 200, or the status that the handler had set before the exception.
 
 ```ruby
 Nginx::Async.sleep 3000    # Sleep 3000 millisec
@@ -2099,20 +2099,20 @@ Nginx::Async.sleep 3000    # Sleep 3000 millisec
 
 ### Nginx::Async::HTTP#sub_request(location, string_or_hash=nil)
 
-Sends a sub request in non-blocking way, waits for its end, and returns its response, an `Nginx::Async::HTTP::Response` with the same status, headers and body as `Nginx::Async::HTTP.last_response` (since 3.0.0; 2.x returns `nil`). The location must be a String; a non-String raises `TypeError`.
-It's supported in the post_read, server rewrite, rewrite, access and content handlers. In an `mruby_set*` handler it raises a `RuntimeError`, because nginx does not wait for a subrequest there: call it in a rewrite or access handler and set the variable with [Nginx::Var#set](#nginxvarsetname-value) (since 3.0.0; on 2.x the request went on without waiting for the variable).
+Sends a sub request in non-blocking way, waits for its end, and returns its response, an `Nginx::Async::HTTP::Response` with the same status, headers and body as `Nginx::Async::HTTP.last_response` (since v3.0.0; v2 returns `nil`). The location must be a String; a non-String raises `TypeError`.
+It's supported in the post_read, server rewrite, rewrite, access and content handlers. In an `mruby_set*` handler it raises a `RuntimeError`, because nginx does not wait for a subrequest there: call it in a rewrite or access handler and set the variable with [Nginx::Var#set](#nginxvarsetname-value) (since v3.0.0; on v2 the request went on without waiting for the variable).
 When the subrequest ends, nginx calls the handler again, which goes on with the code after the call, and the phase of the handler handles its result as for a handler that did not wait, as after [Nginx::Async#sleep](#nginxasyncsleepmsec); the code of the handler runs once.
-A content handler can wait for it also after `Nginx::Async.sleep` (since 3.0.0; 2.7.3 raises a `RuntimeError` there, because nginx would not finish the request after the subrequest).
+A content handler can wait for it also after `Nginx::Async.sleep` (since v3.0.0; v2.7.3 raises a `RuntimeError` there, because nginx would not finish the request after the subrequest).
 Like `Nginx::Async.sleep`, it raises a `RuntimeError` in a log handler and in
-the output filters (since 2.7.1; 2.7.0 started the subrequest there).
+the output filters (since v2.7.1; v2.7.0 started the subrequest there).
 If the handler raises an exception after the call returns, the request gets 500 and the output of `Nginx.rputs` is not sent, unless the response was already started, for example by the location that `Nginx.redirect` ran.
 Then the 500 is not sent either.
-This holds since 2.7.1, as for `Nginx::Async.sleep`.
+This holds since v2.7.1, as for `Nginx::Async.sleep`.
 
 ```ruby
 res = Nginx::Async::HTTP.sub_request "/example", "q1=foo&q2=bar" # Send a sub request with the parameters, and get its response
 
-res = Nginx::Async::HTTP.last_response                     # The same response, also on 2.x
+res = Nginx::Async::HTTP.last_response                     # The same response, also on v2
 
 Nginx.rputs res.body                                       #=> "hello world"
 Nginx.rputs res.headers                                    #=> {"Date" => "Thu, 29 Nov 2018 07:55:22 GMT", ...}
@@ -2153,7 +2153,7 @@ See [Nginx::Async::HTTP#sub_request](#nginxasynchttpsub_requestlocation-string_o
 ### Nginx::Async::HTTP::Response#status -> integer
 
 Returns the HTTP response status of the last sub request. 
-When the sub request ended before a response header (an upstream that could not be connected to or did not answer within `proxy_read_timeout`, nginx's own `return 404`/`301`/`503`, a handler that raised or returned a status), this is the status nginx finalized it with (200, the finalization status from 100 up, or 500), and the body is empty (since 3.0.0 and 2.7.18; before, the status was 0).
+When the sub request ended before a response header (an upstream that could not be connected to or did not answer within `proxy_read_timeout`, nginx's own `return 404`/`301`/`503`, a handler that raised or returned a status), this is the status nginx finalized it with (200, the finalization status from 100 up, or 500), and the body is empty (since v3.0.0 and v2.7.18; before, the status was 0).
 See [Nginx::Async::HTTP#sub_request](#nginxasynchttpsub_requestlocation-string_or_hashnil) for usage.
 
 # RACK Compatible API
@@ -2233,8 +2233,8 @@ Nginx::Stream.add_listener({address: "12351"})
 See [Nginx::Server#add_listener()](#nginxserveradd_listenerhash) for an example to create multiple listeners
 
 The method works only in `mruby_stream_server_context_code`, while nginx reads the configuration.
-Anywhere else, for example in `mruby_stream_code` or `mruby_stream_init_worker_code`, it raises a `RuntimeError` (since 2.7.1).
-As for `Nginx::Server#add_listener`, the `:address` must be a String: since 2.7.8, a missing `:address` or one that is not a String raises `TypeError`, and nginx stops reading the configuration.
+Anywhere else, for example in `mruby_stream_code` or `mruby_stream_init_worker_code`, it raises a `RuntimeError` (since v2.7.1).
+As for `Nginx::Server#add_listener`, the `:address` must be a String: since v2.7.8, a missing `:address` or one that is not a String raises `TypeError`, and nginx stops reading the configuration.
 
 ### Nginx::Stream.errlogger(log_level, string)
 
@@ -2324,9 +2324,9 @@ stream {
 
 get the upstream configuration via upstream name
 
-As for `Nginx::Upstream.new`, the string is the whole name of an `upstream {}` block of the `stream {}` block, compared case-insensitively; the method raises `RuntimeError` when no upstream has that name, and `TypeError` when the argument is not a String (since 2.7.3; up to 2.7.2 it also found an upstream whose name started with the argument).
+As for `Nginx::Upstream.new`, the string is the whole name of an `upstream {}` block of the `stream {}` block, compared case-insensitively; the method raises `RuntimeError` when no upstream has that name, and `TypeError` when the argument is not a String (since v2.7.3; up to v2.7.2 it also found an upstream whose name started with the argument).
 
-On an object whose `initialize` raised, one created with `allocate`, or a copy made with `dup` or `clone` (mruby copies the instance variables of the object and not its data), `#upstream_server` and `#upstream_server=` raise `ArgumentError` (`uninitialized Nginx::Stream::Connection`) since 2.7.9; up to 2.7.8 they returned `nil` or ended the worker process (see [the 2.7.9 release notes](../releases/v2.7.9.md)). The original of a copy keeps its upstream; where a script needs a second object for the same upstream, it creates one with `Nginx::Stream::Connection.new`. The other methods do not use the upstream and work on such an object.
+On an object whose `initialize` raised, one created with `allocate`, or a copy made with `dup` or `clone` (mruby copies the instance variables of the object and not its data), `#upstream_server` and `#upstream_server=` raise `ArgumentError` (`uninitialized Nginx::Stream::Connection`) since v2.7.9; up to v2.7.8 they returned `nil` or ended the worker process (see [the v2.7.9 release notes](../releases/v2.7.9.md)). The original of a copy keeps its upstream; where a script needs a second object for the same upstream, it creates one with `Nginx::Stream::Connection.new`. The other methods do not use the upstream and work on such an object.
 
 ```ruby
 # == nginx.conf ==
@@ -2349,9 +2349,9 @@ c.upstream_server #=> "127.0.0.1:58080"
 
 ### Nginx::Stream::Connection#upstream_server=
 
-Sets the server of the upstream that `Nginx::Stream::Connection.new` named. As for `Nginx::Upstream#server=`, the servers of the upstream block that are not `backup` must have one address in all, and `backup` servers are not changed. The new server is that peer's for every later session that the worker sends to the upstream, until the worker exits or the configuration is reloaded; each worker keeps its own. An upstream with a `zone` is not supported: since 2.7.3 the method raises `RuntimeError` for one and leaves its server.
+Sets the server of the upstream that `Nginx::Stream::Connection.new` named. As for `Nginx::Upstream#server=`, the servers of the upstream block that are not `backup` must have one address in all, and `backup` servers are not changed. The new server is that peer's for every later session that the worker sends to the upstream, until the worker exits or the configuration is reloaded; each worker keeps its own. An upstream with a `zone` is not supported: since v2.7.3 the method raises `RuntimeError` for one and leaves its server.
 
-The string is an IP address and a port, such as `127.0.0.1:12345` or `[::1]:12345`, or `unix:` with a path; host names are not resolved and raise. A string without a port is accepted, and the port is then 0. The method raises `TypeError` when the argument is not a String (since 2.7.3), `ArgumentError` when the string is empty or 256 bytes or longer, when it holds a NUL byte, and when it is a host name or anything else that nginx cannot read as an address (since 3.0.0; 2.x raises `RuntimeError` for these, for a NUL byte since 2.7.3; see [the 3.0.0 release notes](../releases/v3.0.0.md#nginxupstreamserver-and-nginxstreamconnectionupstream_server-raise-argumenterror-for-a-string-that-cannot-be-a-server-680)), and `RuntimeError` when nginx fails while it reads the string; the server stays as it was then.
+The string is an IP address and a port, such as `127.0.0.1:12345` or `[::1]:12345`, or `unix:` with a path; host names are not resolved and raise. A string without a port is accepted, and the port is then 0. The method raises `TypeError` when the argument is not a String (since v2.7.3), `ArgumentError` when the string is empty or 256 bytes or longer, when it holds a NUL byte, and when it is a host name or anything else that nginx cannot read as an address (since v3.0.0; v2 raises `RuntimeError` for these, for a NUL byte since v2.7.3; see [the v3.0.0 release notes](../releases/v3.0.0.md#nginxupstreamserver-and-nginxstreamconnectionupstream_server-raise-argumenterror-for-a-string-that-cannot-be-a-server-680)), and `RuntimeError` when nginx fails while it reads the string; the server stays as it was then.
 
 ```ruby
 # == nginx.conf ==
@@ -2437,7 +2437,7 @@ server {
 
 ### Nginx::Stream::Connection.{proxy_protocol_addr,proxy_protocol_ip}
 
-On a `listen ... proxy_protocol`, returns the source address of the PROXY protocol header that nginx read when the connection was accepted, as a String. `proxy_protocol_ip` is another name of the same method, and both are also instance methods. The method returns `nil` when the connection has no such address: on a listen without `proxy_protocol`, and for the headers `PROXY UNKNOWN` (version 1) and `LOCAL` (version 2). This holds since 3.0.0 and 2.7.4.
+On a `listen ... proxy_protocol`, returns the source address of the PROXY protocol header that nginx read when the connection was accepted, as a String. `proxy_protocol_ip` is another name of the same method, and both are also instance methods. The method returns `nil` when the connection has no such address: on a listen without `proxy_protocol`, and for the headers `PROXY UNKNOWN` (version 1) and `LOCAL` (version 2). This holds since v3.0.0 and v2.7.4.
 
 ```nginx
 server {
@@ -2457,15 +2457,15 @@ server {
 Do non-blocking sleep. It works in the code of `mruby_stream` and `mruby_stream_code`, which runs in the access phase of the stream session.
 
 After the sleep, the session goes on as it does when the code does not sleep, by the result of the code: the next handler for `Nginx::Stream::DECLINED` (the default of `Nginx::Stream::Connection.stream_status`), the next phase for `Nginx::Stream::OK`, the wait of the session for `Nginx::Stream::DONE` and `Nginx::Stream::AGAIN`, and the end of the session for `Nginx::Stream::ABORT` or another status, and for an exception, which `error.log` records.
-This holds since 2.7.3; up to 2.7.2 a session whose code raised or set a status other than `Nginx::Stream::DECLINED` after the sleep was neither ended nor continued, and an exception after the sleep also aborted the next session.
+This holds since v2.7.3; up to v2.7.2 a session whose code raised or set a status other than `Nginx::Stream::DECLINED` after the sleep was neither ended nor continued, and an exception after the sleep also aborted the next session.
 
-While the code of a TCP session sleeps, nginx reads nothing from the client, also on a `listen ... proxy_protocol`: the bytes that the client sends then stay for the phase after the code, such as `proxy_pass`, which sends them to the upstream. This holds since 3.0.0 and 2.7.4.
+While the code of a TCP session sleeps, nginx reads nothing from the client, also on a `listen ... proxy_protocol`: the bytes that the client sends then stay for the phase after the code, such as `proxy_pass`, which sends them to the upstream. This holds since v3.0.0 and v2.7.4.
 
-A session runs its code once (since 3.0.0 and 2.7.5): datagrams received while the code sleeps do not start it again or move the deadline of that sleep. The session's first datagram remains available to the phase after the code. Later datagrams received during the wait are discarded: ngx_mruby does not queue them or replay their payloads to `proxy_pass` after the wait. This applies to each sleep when the code waits more than once. In 2.7.4, each such datagram started the code again in another fiber of the session, and only the last run went on after its sleep.
+A session runs its code once (since v3.0.0 and v2.7.5): datagrams received while the code sleeps do not start it again or move the deadline of that sleep. The session's first datagram remains available to the phase after the code. Later datagrams received during the wait are discarded: ngx_mruby does not queue them or replay their payloads to `proxy_pass` after the wait. This applies to each sleep when the code waits more than once. In v2.7.4, each such datagram started the code again in another fiber of the session, and only the last run went on after its sleep.
 
 Once the code has resumed and the session reaches `proxy_pass`, nginx handles subsequent datagrams of that session normally; they do not run the Ruby code again. A configuration that needs every datagram to reach its upstream must avoid sleeping in the UDP stream handler, or arrange retransmission in its application protocol. Use the handler for session-level decisions, not processing that must run once for each datagram.
 
-When `worker_shutdown_timeout` expires in a worker that shuts down, a session whose code waits ends: the code after the sleep does not run, and `error.log` gets `shutdown timeout` at the `info` level (since 3.0.0). In 2.x, a TCP session ends during the wait since 2.7.4, and a UDP session since 2.7.5; the TCP path logs `the session ends during the wait of its code` instead. See the entries ["A UDP stream session runs its code once"](../releases/v3.0.0.md#a-udp-stream-session-runs-its-code-once-datagrams-that-arrive-while-the-code-waits-do-not-start-it-again-727) and ["A stream session that waits when `worker_shutdown_timeout` expires ends then"](../releases/v3.0.0.md#a-stream-session-that-waits-when-worker_shutdown_timeout-expires-ends-then-727) of the release notes of 3.0.0, and [the 2.7.5 release notes](../releases/v2.7.5.md).
+When `worker_shutdown_timeout` expires in a worker that shuts down, a session whose code waits ends: the code after the sleep does not run, and `error.log` gets `shutdown timeout` at the `info` level (since v3.0.0). In v2, a TCP session ends during the wait since v2.7.4, and a UDP session since v2.7.5; the TCP path logs `the session ends during the wait of its code` instead. See the entries ["A UDP stream session runs its code once"](../releases/v3.0.0.md#a-udp-stream-session-runs-its-code-once-datagrams-that-arrive-while-the-code-waits-do-not-start-it-again-727) and ["A stream session that waits when `worker_shutdown_timeout` expires ends then"](../releases/v3.0.0.md#a-stream-session-that-waits-when-worker_shutdown_timeout-expires-ends-then-727) of the release notes of v3.0.0, and [the v2.7.5 release notes](../releases/v2.7.5.md).
 
 ```ruby
 # sleep 3000 millisec

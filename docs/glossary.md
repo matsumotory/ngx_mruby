@@ -29,6 +29,24 @@ The owner chose these rules on 2026-11-02 (section 7 of
 [the site proposal](proposals/site.md#7-decisions-2026-10-15)). Where no
 standard or paper defines a term, its entry says so.
 
+## How to write versions
+
+The documents name a line of releases and a single release differently.
+
+- A line is "v2" or "v3". Where the context does not make clear that a line
+  is meant, write "the v3 line". Do not name a line with "3.0", "2.7",
+  "2.x" or "3.x": write "New in v3" or "New in v3.0.0", not "New in 3.0".
+- A single release starts with v: v2.7.20, v3.0.0, v3.0.0-beta.1. Write
+  "since v3.0.0-alpha.4", not "since 3.0.0-alpha.4".
+- File names, URLs and anchors, tags, branch names (`master`, `next`,
+  `v2.x`), identifiers in code, command arguments and the values that code
+  prints (`3.0.0` from `Nginx.module_version`) stay as they are, and so do
+  the versions of other software, such as mruby and nginx. Dated records of
+  earlier decisions and quotations are not rewritten.
+
+"3.0" alone does not tell the reader whether the v3 line or the release
+v3.0.0 is meant. The owner decided on this way of writing on 2026-12-08.
+
 ## Models
 
 ### model

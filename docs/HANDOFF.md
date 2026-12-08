@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-08 (15:04 JST)
+## State as of 2026-12-08 (16:25 JST)
 
 - Heads: `master` is `ec10e9fce`, the merge of
   [#950](https://github.com/matsumotory/ngx_mruby/pull/950) (2026-12-08 06:19 JST),
@@ -102,8 +102,12 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `095c058c2`, the merge of
-  [#952](https://github.com/matsumotory/ngx_mruby/pull/952) (2026-12-08 13:12 JST),
+  all below. `next` is `d4d8adaf6`, the merge of
+  [#954](https://github.com/matsumotory/ngx_mruby/pull/954) (2026-12-08 16:14 JST),
+  which records the decisions of 2026-12-08 on the site and hands the site
+  over ([the proposal](proposals/site-middleware-oss.md)); before it,
+  `095c058c2`, the merge of
+  [#952](https://github.com/matsumotory/ngx_mruby/pull/952) (13:12 JST),
   the site fixes of the design review of 2026-12-07 and the decision on
   logハンドラ; before it, `e95f5631c`, the merge of
   [#951](https://github.com/matsumotory/ngx_mruby/pull/951) (06:52 JST),
@@ -271,12 +275,13 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
-  request is the one of `claude/site-handoff` (`next`), which records the
-  decisions of 2026-12-08 on the site and hands the site over
-  ([the proposal](proposals/site-middleware-oss.md)).
+  request is [#955](https://github.com/matsumotory/ngx_mruby/pull/955)
+  (`claude/version-naming`, `next`), which writes the versions one way in
+  the documents and the site (the decision of 2026-12-08 under
+  "Decisions").
   [#953](https://github.com/matsumotory/ngx_mruby/pull/953), the AI gateway
   section of the home page, was closed without merging on 2026-12-08 after
-  those decisions.
+  the decisions of 2026-12-08 on the site (#954).
   `v2.x` mirrors `master`.
   The latest pre-release is 3.0.0-beta.1: the tag `v3.0.0-beta.1` is on
   `30a43c357`, the merge of #935, and
@@ -2646,6 +2651,29 @@ constraints, with dates. Proposals are identified separately from adopted
 decisions. Conversation quotations and attribution are not a substitute for
 checking whether a decision fits the evidence and requirements.
 
+- **2026-12-08, how the documents write versions.** Adopted decision of
+  the owner. A line of releases is written as v2 or v3 in English and as
+  v2系 or v3系 in Japanese, also where a Japanese text wrote v2 or v3 alone
+  (安定版のv2系 and 開発中のv3系 where the text says whether it is stable
+  or in development), and a single release
+  starts with v (v2.7.20, v3.0.0, v3.0.0-beta.1). "3.0", "2.7", "2.x" and
+  "3.x" alone no longer name a line. File names, URLs and anchors, tags,
+  branch names, identifiers, command arguments, the values that code
+  prints and the versions of other software stay as they are. Scope:
+  `docs/` and `docs/ja/` on `next` (guides, concepts, references, test
+  documents, the glossaries, `docs/releases/v3.0.0.md` and
+  `v3.0.0.ja.md`), the root `README.md`, the rules of `AGENTS.md`, the rules and plans of
+  `docs/proposals/`, the label of v3 samples and diagrams, the components
+  of `site/src/` that are not only on the home page (the banner, the
+  footer, the notices, the navigation) and the site checks that read their
+  text. Not changed: the home page, which a separate pull request rewrites;
+  the release notes of v2 (`docs/releases/v2.*` from `master`); headings of
+  `master` that `next` quotes; the records of earlier decisions (this
+  section, section 7 of `docs/proposals/v3-plan.md` and of
+  `docs/proposals/site.md`); and `docs/proposals/archive/`. Rationale:
+  "3.0" alone does not tell a reader whether the v3 line or the release
+  v3.0.0 is meant. Recorded in `docs/glossary.md` and
+  `docs/ja/glossary.md`.
 - **2026-12-08, the site as the site of a middleware OSS.** Adopted
   decisions of the owner, taken after the rebranded home page went live.
   ngx_mruby is middleware, and its site is the site of a middleware OSS,

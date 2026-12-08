@@ -64,7 +64,7 @@ for (const spec of [
     if (release && file !== '404.html') {
       const markup = fs.readFileSync(path.join(root, file), 'utf8');
       for (const value of [release.latest_release_tag, ...release.unreleased_versions]) if (!markup.includes(value)) problems.push(`${where}: ${file} misses release context ${value}`);
-      if (markup.includes('2.x, the current release') || markup.includes('2.xは現在のリリース')) problems.push(`${where}: ${file} mislabels a branch as a release`);
+      if (['2.x, the current release', '2.xは現在のリリース', 'v2, the current release', 'v2系は現在のリリース'].some((text) => markup.includes(text))) problems.push(`${where}: ${file} mislabels a branch as a release`);
     }
     if (file === '404.html') continue;
     const route = file === 'index.html' ? '' : file.slice(0, -'/index.html'.length);

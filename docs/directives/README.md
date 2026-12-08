@@ -143,7 +143,7 @@ nginx uses the configured `error_log` only after it has read the configuration. 
 
 A script file that cannot be opened, or an argument that a directive does not accept, is still logged at `emerg`, and nginx stops.
 
-In ngx_mruby 2.x these messages were logged at `notice`, so the startup log wrote them at every start, also with `error_log ... warn;` ([#320](https://github.com/matsumotory/ngx_mruby/issues/320)).
+In ngx_mruby v2 these messages were logged at `notice`, so the startup log wrote them at every start, also with `error_log ... warn;` ([#320](https://github.com/matsumotory/ngx_mruby/issues/320)).
 From v3 on, to see them, run `nginx -t -e stderr`, read the startup log after `nginx -t`, or reload with `error_log` at `info`.
 
 # HTTP module directives
@@ -207,8 +207,8 @@ After initializing nginx master process, it creates worker processes.
 'mruby_init_worker' and 'mruby_init_worker_code' are called when worker processes are created.
 
 The code runs outside any request.
-`Nginx.log` writes to nginx's error log here (since 2.7.1; 2.7.0 raised a `RuntimeError`).
-Request-scoped methods such as `Nginx::Request`, `Nginx::Var` and `Nginx.rputs` raise a `RuntimeError` here (since 2.7.1; in 2.7.0 they crashed the worker).
+`Nginx.log` writes to nginx's error log here (since v2.7.1; v2.7.0 raised a `RuntimeError`).
+Request-scoped methods such as `Nginx::Request`, `Nginx::Var` and `Nginx.rputs` raise a `RuntimeError` here (since v2.7.1; in v2.7.0 they crashed the worker).
 See [Nginx.errlogger](../class_and_method/README.md#nginxerrloggerlog_level-string) for what code outside a request can call.
 
 ## mruby_exit_worker and mruby_exit_worker_code
@@ -230,8 +230,8 @@ Phase:   exit worker process
 'mruby_exit_worker' and 'mruby_exit_worker_code' are called when a worker process is shutdown or terminated.
 
 The code runs outside any request.
-`Nginx.log` writes to nginx's error log here (since 2.7.1).
-Request-scoped methods such as `Nginx::Request`, `Nginx::Var` and `Nginx.rputs` raise a `RuntimeError` here (since 2.7.1; in 2.7.0 they used the last request that the worker had handled, or crashed the worker when it had handled none).
+`Nginx.log` writes to nginx's error log here (since v2.7.1).
+Request-scoped methods such as `Nginx::Request`, `Nginx::Var` and `Nginx.rputs` raise a `RuntimeError` here (since v2.7.1; in v2.7.0 they used the last request that the worker had handled, or crashed the worker when it had handled none).
 See [Nginx.errlogger](../class_and_method/README.md#nginxerrloggerlog_level-string) for what code outside a request can call.
 
 ## mruby_ssl_handshake_handler and mruby_ssl_handshake_handler_code
@@ -254,8 +254,8 @@ Phase:   SSL handshake
 Both are enabled only if ngx_mruby is compiled with OpenSSL.
 
 The code runs for a TLS connection, before any request on it, and uses [Nginx::SSL](../class_and_method/README.md#nginxssl-class) to read the server name and to set the certificate.
-`Nginx::SSL.log` writes to the log of the connection, and `Nginx.log` writes to nginx's error log (since 2.7.1).
-Request-scoped methods such as `Nginx::Request`, `Nginx::Var` and `Nginx.rputs` raise a `RuntimeError` here (since 2.7.1; in 2.7.0 they used the last request that the worker had handled, or crashed the worker when it had handled none).
+`Nginx::SSL.log` writes to the log of the connection, and `Nginx.log` writes to nginx's error log (since v2.7.1).
+Request-scoped methods such as `Nginx::Request`, `Nginx::Var` and `Nginx.rputs` raise a `RuntimeError` here (since v2.7.1; in v2.7.0 they used the last request that the worker had handled, or crashed the worker when it had handled none).
 See [Nginx.errlogger](../class_and_method/README.md#nginxerrloggerlog_level-string) for what code outside a request can call.
 
 ## mruby_server_context_handler_code
@@ -404,15 +404,15 @@ Phase:   NGX_HTTP_LOG_PHASE
 ```
 
 'mruby_log_handler' and 'mruby_log_handler_code' are called at the end of request processing for logging.
-In an HTTP log handler, the methods that change the request, the head of the response or the output, such as `Nginx.rputs`, `Nginx.return` and `Nginx::Headers_out#[]=`, raise a `RuntimeError`, because the response is already sent (since 3.0.0; on 2.x `Nginx.rputs` and `Nginx.echo` wrote no response bytes there; see [Where the methods work](../class_and_method/README.md#where-the-methods-work)). Use `Nginx.log` to write to the error log, and `Nginx::Var` to pass values to `access_log`.
+In an HTTP log handler, the methods that change the request, the head of the response or the output, such as `Nginx.rputs`, `Nginx.return` and `Nginx::Headers_out#[]=`, raise a `RuntimeError`, because the response is already sent (since v3.0.0; on v2 `Nginx.rputs` and `Nginx.echo` wrote no response bytes there; see [Where the methods work](../class_and_method/README.md#where-the-methods-work)). Use `Nginx.log` to write to the error log, and `Nginx::Var` to pass values to `access_log`.
 
-Since 3.0.0, they run first in the log phase, before `access_log`: an `access_log` whose `log_format` names a variable that a log handler assigns with `Nginx::Var` writes the assigned value. When a location has both, the handler of `mruby_log_handler` runs before that of `mruby_log_handler_code`. They also run before the log-phase handlers of the other modules whose postconfiguration runs before that of ngx_mruby; a module whose postconfiguration runs later adds its log-phase handlers after them.
+Since v3.0.0, they run first in the log phase, before `access_log`: an `access_log` whose `log_format` names a variable that a log handler assigns with `Nginx::Var` writes the assigned value. When a location has both, the handler of `mruby_log_handler` runs before that of `mruby_log_handler_code`. They also run before the log-phase handlers of the other modules whose postconfiguration runs before that of ngx_mruby; a module whose postconfiguration runs later adds its log-phase handlers after them.
 
 A log handler does not change the status that `access_log` and the later log-phase handlers write. After each log handler, the status of the response is the one that was sent, also when the handler raised an exception, which still goes to `error.log`.
 
-In a log handler, `Nginx.redirect` with a local URI raises a `RuntimeError` and makes no internal redirect, because the log-phase handlers after it run on the same request (since 3.0.0; see [the release notes of 3.0.0](../releases/v3.0.0.md#nginxredirect-with-a-local-uri-raises-a-runtimeerror-in-a-log-handler-770)).
+In a log handler, `Nginx.redirect` with a local URI raises a `RuntimeError` and makes no internal redirect, because the log-phase handlers after it run on the same request (since v3.0.0; see [the release notes of v3.0.0](../releases/v3.0.0.md#nginxredirect-with-a-local-uri-raises-a-runtimeerror-in-a-log-handler-770)).
 
-On 2.x, the log handlers ran after `access_log`, and the access log line had the values of the variables from before them (see [the release notes of 3.0.0](../releases/v3.0.0.md#access_log-writes-the-variables-that-mruby-log-handlers-set-and-the-status-that-was-sent-770)).
+On v2, the log handlers ran after `access_log`, and the access log line had the values of the variables from before them (see [the release notes of v3.0.0](../releases/v3.0.0.md#access_log-writes-the-variables-that-mruby-log-handlers-set-and-the-status-that-was-sent-770)).
 
 ```nginx
 log_format with_value '$request_uri $status $log_value';
@@ -454,11 +454,11 @@ If the code raises after the sleep, the request gets 500 and the output of `Ngin
 
 The value of the code is converted to a String with `to_s`. When the value has no `to_s`, when `to_s` raises, or when it returns an object that is not a String, ngx_mruby logs the exception (a `TypeError` for the object that is not a String) and the request gets 500, with or without a sleep. Unlike an exception of the code, which leaves the variable empty, such a value ends the request: the code returned a value that the variable cannot hold.
 
-`Nginx::Async::HTTP.sub_request` raises a `RuntimeError` in `mruby_set` and `mruby_set_code`, because nginx does not wait for a subrequest of the rewrite script: call it in a rewrite or access handler, and set the variable there with `Nginx::Var#set`. Since 3.0.0; on 2.x nginx went on without waiting for the variable (see [the release notes of 3.0.0](../releases/v3.0.0.md#nginxasynchttpsub_request-raises-a-runtimeerror-in-an-mruby_set-handler-735)).
+`Nginx::Async::HTTP.sub_request` raises a `RuntimeError` in `mruby_set` and `mruby_set_code`, because nginx does not wait for a subrequest of the rewrite script: call it in a rewrite or access handler, and set the variable there with `Nginx::Var#set`. Since v3.0.0; on v2 nginx went on without waiting for the variable (see [the release notes of v3.0.0](../releases/v3.0.0.md#nginxasynchttpsub_request-raises-a-runtimeerror-in-an-mruby_set-handler-735)).
 
-`Nginx.redirect` with a local URI raises a `RuntimeError` in `mruby_set` and `mruby_set_code` and makes no internal redirect, because the rewrite script goes on after the handler (since 3.0.0; see [the release notes of 3.0.0](../releases/v3.0.0.md#nginxredirect-with-a-local-uri-raises-a-runtimeerror-in-mruby_set-handlers-and-output-filters-833)). The handler ends as after any other exception: the variable is empty and the request goes on. A redirect with a URL works there. To send the request to another location, call `Nginx.redirect` in a rewrite or access handler.
+`Nginx.redirect` with a local URI raises a `RuntimeError` in `mruby_set` and `mruby_set_code` and makes no internal redirect, because the rewrite script goes on after the handler (since v3.0.0; see [the release notes of v3.0.0](../releases/v3.0.0.md#nginxredirect-with-a-local-uri-raises-a-runtimeerror-in-mruby_set-handlers-and-output-filters-833)). The handler ends as after any other exception: the variable is empty and the request goes on. A redirect with a URL works there. To send the request to another location, call `Nginx.redirect` in a rewrite or access handler.
 
-When the code waits in `Nginx::Async.sleep`, the directives of the same rewrite script after the `mruby_set` run before the sleep ends, without the value. When the code returns, the variable is set and the request goes on with the next handler of its phase, as without the sleep, so the later phases (`proxy_pass`, a content handler) read the value. A status that the code sets with `Nginx.return` does not end the request, with or without the sleep. Since 3.0.0; on 2.x, a request whose code slept ended without a response, unless an earlier handler of the request had returned `Nginx::DECLINED`, and a status set after the sleep ended the request with that status (see [the release notes of 3.0.0](../releases/v3.0.0.md#an-mruby_set-handler-that-waits-in-nginxasyncsleep-sets-its-variable-and-the-request-goes-on-715)).
+When the code waits in `Nginx::Async.sleep`, the directives of the same rewrite script after the `mruby_set` run before the sleep ends, without the value. When the code returns, the variable is set and the request goes on with the next handler of its phase, as without the sleep, so the later phases (`proxy_pass`, a content handler) read the value. A status that the code sets with `Nginx.return` does not end the request, with or without the sleep. Since v3.0.0; on v2, a request whose code slept ended without a response, unless an earlier handler of the request had returned `Nginx::DECLINED`, and a status set after the sleep ended the request with that status (see [the release notes of v3.0.0](../releases/v3.0.0.md#an-mruby_set-handler-that-waits-in-nginxasyncsleep-sets-its-variable-and-the-request-goes-on-715)).
 
 ## mruby_variable
 
@@ -469,7 +469,7 @@ Context: http
 Phase:   initialize master process
 ```
 
-Since 3.0.0. Declares the variable `$VARNAME` for scripts to assign with `Nginx::Var`, without a `set` that runs in the request. nginx needs a variable to be declared before a script can assign it, and before `proxy_set_header`, `add_header`, `log_format` and the other directives can read it. A `set` does declare it, but it also runs in its phase: a `set` at the `server` level runs in the server rewrite phase after the handler of `mruby_server_rewrite_handler` or `mruby_server_rewrite_handler_code`, and overwrites the value that the handler assigned.
+Since v3.0.0. Declares the variable `$VARNAME` for scripts to assign with `Nginx::Var`, without a `set` that runs in the request. nginx needs a variable to be declared before a script can assign it, and before `proxy_set_header`, `add_header`, `log_format` and the other directives can read it. A `set` does declare it, but it also runs in its phase: a `set` at the `server` level runs in the server rewrite phase after the handler of `mruby_server_rewrite_handler` or `mruby_server_rewrite_handler_code`, and overwrites the value that the handler assigned.
 
 Until a script, or a `set`, assigns the variable in a request, it reads as `value`, which may contain variables, as the value of `set` may. Without `value`, the variable reads as the empty string. An assignment replaces the value for the rest of the request, as `set` does; the next request starts again from `value`.
 
@@ -528,7 +528,7 @@ Context: http
 Phase:   -
 ```
 
-Since 3.0.0. Declares the shared dictionary `NAME`: a zone of `SIZE` bytes of nginx's shared memory with keys and values that every worker reads and changes. A script gets it with `Nginx::SharedDict["NAME"]`; see [Nginx::SharedDict](../class_and_method/README.md#nginxshareddict-class) for its methods. The directive may appear several times, with different names. Scripts in `stream {}` have no `Nginx::SharedDict`.
+Since v3.0.0. Declares the shared dictionary `NAME`: a zone of `SIZE` bytes of nginx's shared memory with keys and values that every worker reads and changes. A script gets it with `Nginx::SharedDict["NAME"]`; see [Nginx::SharedDict](../class_and_method/README.md#nginxshareddict-class) for its methods. The directive may appear several times, with different names. Scripts in `stream {}` have no `Nginx::SharedDict`.
 
 A Ruby global variable is the variable of one worker, so a counter in it counts the requests of one worker. An entry of a shared dictionary is one for all workers, and `incr` changes it without losing the change of another worker.
 
@@ -598,7 +598,7 @@ Phase:
 
 The filters are used for processing a response. The header filters are for HTTP header, the body filters are for HTTP body.
 
-A filter given in the `http` block, in a `server` block or in a `location` runs in the locations, nested locations and `if` blocks below it that give no filter of the same kind of their own (since 3.0.0; up to 2.x, it ran only at the level of its directive, see [the release notes of 3.0.0](../releases/v3.0.0.md#output-filters-given-at-http-or-server-level-or-in-a-location-run-in-the-locations-below-them-835)).
+A filter given in the `http` block, in a `server` block or in a `location` runs in the locations, nested locations and `if` blocks below it that give no filter of the same kind of their own (since v3.0.0; up to v2, it ran only at the level of its directive, see [the release notes of v3.0.0](../releases/v3.0.0.md#output-filters-given-at-http-or-server-level-or-in-a-location-run-in-the-locations-below-them-835)).
 A level that gives a filter of one kind runs its own filter of that kind instead of the one above it, and still runs the filter of the other kind from above.
 For example, every location of this server runs the header filter, and `/api` also runs its own body filter:
 
@@ -621,21 +621,21 @@ There is no directive that turns an inherited filter off: give the filter in the
 
 A body filter reads the response body with `Nginx::Filter#body` and can replace it with `Nginx::Filter#body=` (or `#output`).
 The response then has exactly that body, and `Content-Length` is its length.
-Since 2.7.1 this also holds when the body was written with `Nginx.rputs` or `Nginx.echo`; in 2.7.0 such a response kept the length that `Nginx.rputs` had produced, so a replacement body of another length was cut or padded.
+Since v2.7.1 this also holds when the body was written with `Nginx.rputs` or `Nginx.echo`; in v2.7.0 such a response kept the length that `Nginx.rputs` had produced, so a replacement body of another length was cut or padded.
 
 In a location that a subrequest runs, such as one that an SSI page includes with `<!--# include virtual=... -->`, the body filter works on the body of the subrequest, and the parent response goes on after it with the rest of the page.
 When the page includes more than one location, nginx sends the body of each include in the order of the page, after the includes before it.
-Since 2.7.10 this also holds for an include that is not the first of the page and has a body filter, when its content handler wrote the body with `Nginx.rputs` or `Nginx.echo`, or when a rewrite handler of the location wrote with them before the request went on to the content; up to 2.7.9 the client got at most the part of the page before such an include, and nginx closed the connection after `send_timeout` (see [the 2.7.10 release notes](../releases/v2.7.10.md)).
+Since v2.7.10 this also holds for an include that is not the first of the page and has a body filter, when its content handler wrote the body with `Nginx.rputs` or `Nginx.echo`, or when a rewrite handler of the location wrote with them before the request went on to the content; up to v2.7.9 the client got at most the part of the page before such an include, and nginx closed the connection after `send_timeout` (see [the v2.7.10 release notes](../releases/v2.7.10.md)).
 
 A header filter runs before the body has been read.
-There `Nginx::Filter#body` and `Nginx::Filter#body=` raise a `RuntimeError` (`#body=` since 2.7.1; `#body` since 3.0.0, it returned an empty string from 2.7.1).
+There `Nginx::Filter#body` and `Nginx::Filter#body=` raise a `RuntimeError` (`#body=` since v2.7.1; `#body` since v3.0.0, it returned an empty string from v2.7.1).
 
 A response that ends at its header, the response to a HEAD request or a 204 or 304, sends no body after the header in a location with an output filter, and nginx keeps an otherwise reusable connection for the next request.
-Up to 2.7.11, nginx closed the connection after such a response when it passed a header filter in a location without a body filter, or a body filter, except a HEAD response with a known length through a body filter, which keeps its connection since 2.7.5 (see [the 2.7.12 release notes](../releases/v2.7.12.md)).
+Up to v2.7.11, nginx closed the connection after such a response when it passed a header filter in a location without a body filter, or a body filter, except a HEAD response with a known length through a body filter, which keeps its connection since v2.7.5 (see [the v2.7.12 release notes](../releases/v2.7.12.md)).
 
-`Nginx::Async.sleep` and `Nginx::Async::HTTP.sub_request` raise a `RuntimeError` in both kinds of filter (since 2.7.1), because nginx cannot resume a filter that waits.
+`Nginx::Async.sleep` and `Nginx::Async::HTTP.sub_request` raise a `RuntimeError` in both kinds of filter (since v2.7.1), because nginx cannot resume a filter that waits.
 
-`Nginx.redirect` with a local URI raises a `RuntimeError` in both kinds of filter and makes no internal redirect, because nginx is sending the response of the request (since 3.0.0; see [the release notes of 3.0.0](../releases/v3.0.0.md#nginxredirect-with-a-local-uri-raises-a-runtimeerror-in-mruby_set-handlers-and-output-filters-833)). A redirect with a URL sets `Location` and the status there, as before.
+`Nginx.redirect` with a local URI raises a `RuntimeError` in both kinds of filter and makes no internal redirect, because nginx is sending the response of the request (since v3.0.0; see [the release notes of v3.0.0](../releases/v3.0.0.md#nginxredirect-with-a-local-uri-raises-a-runtimeerror-in-mruby_set-handlers-and-output-filters-833)). A redirect with a URL sets `Location` and the status there, as before.
 
 ## mruby_output_event_filter and mruby_output_event_filter_code
 
@@ -653,7 +653,7 @@ Context: http, server, location, if in location
 Phase:   
 ```
 
-Since 3.0.0. Reads a response whose media type is `text/event-stream` (Server-Sent Events) as events, and runs the code once for each event whose name is listed in `events=`, with [Nginx::Filter::Event](../class_and_method/README.md#nginxfilterevent-class) reading that event. The filter only reads: every byte of the response goes on unchanged and as soon as nginx has it, and the code runs after nginx's next filter took the bytes of its event. That filter may still hold the bytes, for a slow client or `limit_rate`, when the code runs.
+Since v3.0.0. Reads a response whose media type is `text/event-stream` (Server-Sent Events) as events, and runs the code once for each event whose name is listed in `events=`, with [Nginx::Filter::Event](../class_and_method/README.md#nginxfilterevent-class) reading that event. The filter only reads: every byte of the response goes on unchanged and as soon as nginx has it, and the code runs after nginx's next filter took the bytes of its event. That filter may still hold the bytes, for a slow client or `limit_rate`, when the code runs.
 
 ```nginx
 mruby_variable $llm_output_tokens;
@@ -716,7 +716,7 @@ The directive force to read the request body.
 
 When the body is not complete yet, a post-read, server rewrite, rewrite, access or content handler runs once nginx has read the rest of it, and the request then goes on with the later phases, also with a phase handler that waits for a subrequest, such as `auth_request`.
 If the client closes the connection or `client_body_timeout` expires first, nginx ends the request and the handler does not run; after `client_body_timeout` nginx closes the connection without a response, and the access log records status 408.
-Before 2.7.1, a server rewrite, rewrite or content handler whose body was not complete never ran, and the client got no response; after a post-read or access handler had waited for the body, a later phase handler that waits for a subrequest, such as `auth_request`, was not resumed.
+Before v2.7.1, a server rewrite, rewrite or content handler whose body was not complete never ran, and the client got no response; after a post-read or access handler had waited for the body, a later phase handler that waits for a subrequest, such as `auth_request`, was not resumed.
 
 `mruby_set` and `mruby_set_code` handlers, log handlers and header and body filters cannot wait for the rest of the body, because nginx goes on as soon as they return.
 They see the body only when it is complete before they run: when an earlier handler or module has read it, or, for HTTP/1.x with a `Content-Length` header, when the whole body is in the buffer that nginx read the request headers into (`client_header_buffer_size`, or a buffer of `large_client_header_buffers` when the headers needed one).
@@ -726,7 +726,7 @@ A body that a post-read, server rewrite, rewrite, access or content handler is s
 `Nginx::Request#body` then returns the part of the body that nginx had read before it ended the read, or `nil` when that part did not fit in `client_body_buffer_size` and nginx had written it to a temporary file.
 A later handler that can wait, or a module such as `proxy_pass`, still reads the whole body.
 To give these handlers the whole body, read it first in a handler that can wait and runs before them, such as a server-level `mruby_post_read_handler_code`.
-Before 2.7.1, such a handler did not run its code when the body was not complete, and the body read that it had started ran the phases of the request again when it completed (since 2.7.1 it runs at once, without waiting for the rest of the body, as described above).
+Before v2.7.1, such a handler did not run its code when the body was not complete, and the body read that it had started ran the phases of the request again when it completed (since v2.7.1 it runs at once, without waiting for the rest of the body, as described above).
 
 ## mruby_upstream_keepalive
 
@@ -741,10 +741,10 @@ Activates the cache for connections to upstream servers.
 It's same as ngx_http_upstream_module's [keepalive](http://nginx.org/en/docs/http/ngx_http_upstream_module.html#keepalive).
 
 `sticky learn` with the parameter `header` (nginx 1.29.6 and later) and `least_time header inflight` (nginx 1.31) of the same `upstream {}` block work as they do with nginx's `keepalive`.
-Before 3.0.0-alpha.5, `sticky learn ... header` had to come after `mruby_upstream_keepalive` in the block, and `least_time header inflight` did not count the time of the header.
+Before v3.0.0-alpha.5, `sticky learn ... header` had to come after `mruby_upstream_keepalive` in the block, and `least_time header inflight` did not count the time of the header.
 
-A connection whose request body nginx has not finished sending is not kept, as nginx's `keepalive` does not keep one; before 3.0.0-alpha.5 it was kept and reused for a later request.
-In a module built with `--with-compat` and without `--with-http_ssl_module` and loaded into an nginx that has SSL, a TLS connection to an `https` upstream is not kept, because the module cannot shut the connection's SSL down; nginx opens a new connection for each request. Build the module with `--with-http_ssl_module` to reuse those connections. Before 3.0.0-alpha.5, such a build did not answer the `https` upstream requests of a block with `mruby_upstream_keepalive`.
+A connection whose request body nginx has not finished sending is not kept, as nginx's `keepalive` does not keep one; before v3.0.0-alpha.5 it was kept and reused for a later request.
+In a module built with `--with-compat` and without `--with-http_ssl_module` and loaded into an nginx that has SSL, a TLS connection to an `https` upstream is not kept, because the module cannot shut the connection's SSL down; nginx opens a new connection for each request. Build the module with `--with-http_ssl_module` to reuse those connections. Before v3.0.0-alpha.5, such a build did not answer the `https` upstream requests of a block with `mruby_upstream_keepalive`.
 
 TODO: describe the difference between keepalive and mruby_upstream_keepalive.
 
@@ -757,7 +757,7 @@ Context: http, server, location
 Phase:   -
 ```
 
-Since 3.0.0. Bounds the time in which an upstream server has to send the header of its response. `0` sets no bound. A block without the directive takes the value of the block around it. The directive runs no Ruby.
+Since v3.0.0. Bounds the time in which an upstream server has to send the header of its response. `0` sets no bound. A block without the directive takes the value of the block around it. The directive runs no Ruby.
 
 nginx has one timeout for an upstream that sends nothing, `proxy_read_timeout`, and it counts between two reads, for the header and the body alike. A location that relays the streams of a model API needs it longer than the longest pause of a stream, so that a server that accepts the request and never answers holds it for as long. With the directive, that server is given up after `TIME`, and a response that has begun has all of `proxy_read_timeout` for each pause.
 
@@ -799,7 +799,7 @@ Use [mruby_output_body_filter and mruby_output_header_filter](#mruby_output_body
 The stream module directives run Ruby for TCP and UDP sessions in the `stream {}` block, which has an mruby state of its own.
 nginx compiles the code of each directive once, when it reads the configuration.
 
-Each hook takes one directive in a context: the file and the inline form of a hook are the same hook. `nginx -t` refuses a second one with `"NAME" directive is duplicated`, as for the HTTP directives: `mruby_stream` and `mruby_stream_code` in one `server` or in the `stream` block, either of them twice, and both forms (or one form twice) of `mruby_stream_init`, `mruby_stream_init_worker` or `mruby_stream_exit_worker` in the `stream` block. One `mruby_stream` or `mruby_stream_code` in the `stream` block and one in a `server` are allowed: the one of the server is its handler. `mruby_stream_server_context_code` runs once per directive. Before 3.0.0, the later directive of a hook replaced the earlier one without a message.
+Each hook takes one directive in a context: the file and the inline form of a hook are the same hook. `nginx -t` refuses a second one with `"NAME" directive is duplicated`, as for the HTTP directives: `mruby_stream` and `mruby_stream_code` in one `server` or in the `stream` block, either of them twice, and both forms (or one form twice) of `mruby_stream_init`, `mruby_stream_init_worker` or `mruby_stream_exit_worker` in the `stream` block. One `mruby_stream` or `mruby_stream_code` in the `stream` block and one in a `server` are allowed: the one of the server is its handler. `mruby_stream_server_context_code` runs once per directive. Before v3.0.0, the later directive of a hook replaced the earlier one without a message.
 
 The code of `mruby_stream` and `mruby_stream_code` runs in the session's access phase. When a UDP handler waits in `Nginx::Stream::Async.sleep`, later datagrams of that session do not restart it or extend its current wait. Those later payloads are discarded, not queued for the phase after the code; the first datagram remains available. See [Nginx::Stream::Async#sleep](../class_and_method/README.md#nginxstreamasyncsleep) before using a wait in a UDP proxy.
 

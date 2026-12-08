@@ -4,7 +4,7 @@
 
 Build request policies in Ruby inside nginx. These pages describe the
 **v3 development branch `next`**: implemented behavior and planned work are
-kept separate. For the released 2.7 line, use the [stable documentation](https://ngx.mruby.org/v2/).
+kept separate. For the released v2 line, use the [stable documentation](https://ngx.mruby.org/v2/).
 
 ## Try a working example
 
@@ -59,7 +59,7 @@ kept separate. For the released 2.7 line, use the [stable documentation](https:/
 ## Operate and upgrade
 
 - [Release notes](releases/README.md): read behavior changes before upgrading.
-- [Migration from 2.x](migration/README.md): changes required for v3.
+- [Migration from v2](migration/README.md): changes required for v3.
 - [Trust boundary](security/trust-boundary.md): what the module and each script must validate.
 - [Security policy](../SECURITY.md): supported releases and private vulnerability reporting.
 

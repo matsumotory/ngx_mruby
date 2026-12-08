@@ -45,19 +45,19 @@ resume: nginx calls the handler again, which resumes the fiber; when the code en
   content handlers can wait and resume. A suspended handler returns
   `NGX_DONE`.
 - nginx keeps the request of a content handler while `Nginx::Async.sleep`
-  waits, since the 2.7.3 changes, which 3.x includes. The response or the
-  returned status of the code completes the request. Up to 2.7.2, the
-  request ended at the sleep without a response. Since 3.0.0,
+  waits, since the v2.7.3 changes, which v3 includes. The response or the
+  returned status of the code completes the request. Up to v2.7.2, the
+  request ended at the sleep without a response. Since v3.0.0,
   `Nginx.redirect` takes effect when the calling handler ends, so the
   handlers of its target can wait as well.
 - A content handler can wait for `Nginx::Async::HTTP.sub_request`, also
-  after `Nginx::Async.sleep`, since 3.0.0; 2.7.3 raises `RuntimeError`
+  after `Nginx::Async.sleep`, since v3.0.0; v2.7.3 raises `RuntimeError`
   there. In `mruby_set`, `Nginx::Async::HTTP.sub_request` raises
-  `RuntimeError` since 3.0.0, because nginx does not wait for a subrequest
-  of the rewrite script; 2.x went on to the content phase without waiting
+  `RuntimeError` since v3.0.0, because nginx does not wait for a subrequest
+  of the rewrite script; v2 went on to the content phase without waiting
   for the variable. In header/body filters and the log handler, both async
   methods raise `RuntimeError`.
-  See [the 2.7.3 behavior changes](../releases/v2.7.3.md) and
+  See [the v2.7.3 behavior changes](../releases/v2.7.3.md) and
   [Nginx::Async#sleep](../class_and_method/README.md#nginxasyncsleepmsec).
 - `Nginx::Stream::Async.sleep` waits in the same way in the code of a
   stream session (`mruby_stream`, `mruby_stream_code`): when the timer
