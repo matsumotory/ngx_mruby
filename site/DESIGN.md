@@ -265,7 +265,10 @@ are 1.6 in English and 1.8 in Japanese; code is 1.5.
 
 The home heading is a separate shared display role: at most 48px in
 English and 40px in Japanese on desktop, 32px and 26px respectively on
-phones. Phrase boundaries may group a heading, but no forced break fixes
+phones. At 1440px the Japanese heading takes at most one line, and at
+402px at most two; the English limits are two and three respectively.
+Source links below each example use the caption role in a navigation group
+named for that example. Phrase boundaries may group a heading, but no forced break fixes
 an orphaned paragraph. The writer rewords paragraphs whose final line has
 only one or two characters. Check Japanese in both Noto and Hiragino.
 

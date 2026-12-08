@@ -182,11 +182,11 @@ const docsLinks = [
           <Code code={nginx.code} lang="nginx" title="nginx.conf" />
           <Code code={ruby.code} lang="ruby" title={script} />
         </div>
-        <p class="sample-sources">
+        <nav class="sample-sources" aria-label={title + (ja ? "：出典" : ": Sources")}>
           <a href={nginx.href} aria-label={title + (ja ? "：設定のソース" : ": Configuration source")}>{ja ? '設定のソース' : 'Configuration source'}</a>
           <a href={ruby.href} aria-label={title + (ja ? "：Rubyのソース" : ": Ruby source")}>{ja ? 'Rubyのソース' : 'Ruby source'}</a>
           <a href={test} aria-label={title + (ja ? "：結合テスト" : ": Integration test")}>{ja ? '結合テスト' : 'Integration test'}</a>
-        </p>
+        </nav>
       </section>;
     })}
   </section>

@@ -600,7 +600,7 @@ The filters are used for processing a response. The header filters are for HTTP 
 
 A filter given in the `http` block, in a `server` block or in a `location` runs in the locations, nested locations and `if` blocks below it that give no filter of the same kind of their own (since v3.0.0; up to v2, it ran only at the level of its directive, see [the release notes of v3.0.0](../releases/v3.0.0.md#output-filters-given-at-http-or-server-level-or-in-a-location-run-in-the-locations-below-them-835)).
 
-A level that gives a filter of one kind runs its own filter of that kind instead of the one above it, and still runs the filter of the other kind from above.
+A local header filter replaces the inherited header filter. A local body filter works the same way. The other kind is still inherited.
 For example, every location of this server runs the header filter, and `/api` also runs its own body filter:
 
 ```nginx

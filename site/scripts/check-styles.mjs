@@ -318,7 +318,13 @@ function inspect(cfg) {
   role('.site-markdown-content h3:not(.not-content *)', scale.h3, 'h3');
   role('.site-markdown-content > p:not(.caption), .site-markdown-content li > p, .home-v3 .lede', scale.body, 'body text');
   role('.expressive-code pre, .site-markdown-content :is(td, th)', scale.nav, 'code blocks and tables');
-  role('figcaption, .site-markdown-content p.caption', scale.caption, 'captions');
+  role('figcaption, .site-markdown-content p.caption, .home-v3 .sample-sources', scale.caption, 'captions and sample source navigation');
+  for (const el of document.querySelectorAll('.home-v3 .sample-sources')) {
+    const cs = getComputedStyle(el);
+    const captionLeading = lang === 'ja' ? 1.7 : 1.5;
+    if (Math.abs(parseFloat(cs.lineHeight) / parseFloat(cs.fontSize) - captionLeading) > 0.01) fail(el, `sample source navigation must use the ${lang} caption line height (${captionLeading})`);
+    if (!el.matches('nav[aria-label]') || !el.getAttribute('aria-label').trim()) fail(el, 'sample sources need a named navigation landmark');
+  }
   // Code blocks: line height 1.5 times their size in both languages
   // (--leading-code, 4.4); the title row keeps the navigation line height.
   for (const el of document.querySelectorAll('.expressive-code pre')) {
