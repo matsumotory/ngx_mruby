@@ -25,3 +25,28 @@ This branch stores public visual review evidence only. It is not a deployment br
 | 1440 | [Full page](en-1440-light.png) | [Full page](en-1440-dark.png) |
 | 2000 | [Full page](en-2000-light.png) | [Full page](en-2000-dark.png) |
 | 402 | [Full page](en-402-light.png) | [Full page](en-402-dark.png) |
+
+## Shared documentation layout
+
+The Japanese installation guide was captured at `f643019c5b5869d2586aa08f4cef3841611554ed` with the same viewports and themes. The home is unchanged between that commit and the home capture commit above.
+
+Desktop full-page images cover all 21653 CSS pixels. Mobile is 32448 CSS pixels tall and is split into three consecutive parts: 0–16000, 16000–32000 and 32000–32448. No content or footer is omitted.
+
+| Width | Light first screen | Dark first screen |
+|---|---|---|
+| 1440 | [View](install-first-ja-1440-light.png) | [View](install-first-ja-1440-dark.png) |
+| 2000 | [View](install-first-ja-2000-light.png) | [View](install-first-ja-2000-dark.png) |
+| 402 | [View](install-first-ja-402-light.png) | [View](install-first-ja-402-dark.png) |
+
+Full-page coverage:
+
+- [install-ja-1440-dark.png](install-ja-1440-dark.png)
+- [install-ja-1440-light.png](install-ja-1440-light.png)
+- [install-ja-2000-dark.png](install-ja-2000-dark.png)
+- [install-ja-2000-light.png](install-ja-2000-light.png)
+- [install-ja-402-dark-part-1-of-3-y0-16000.png](install-ja-402-dark-part-1-of-3-y0-16000.png)
+- [install-ja-402-dark-part-2-of-3-y16000-32000.png](install-ja-402-dark-part-2-of-3-y16000-32000.png)
+- [install-ja-402-dark-part-3-of-3-y32000-32448.png](install-ja-402-dark-part-3-of-3-y32000-32448.png)
+- [install-ja-402-light-part-1-of-3-y0-16000.png](install-ja-402-light-part-1-of-3-y0-16000.png)
+- [install-ja-402-light-part-2-of-3-y16000-32000.png](install-ja-402-light-part-2-of-3-y16000-32000.png)
+- [install-ja-402-light-part-3-of-3-y32000-32448.png](install-ja-402-light-part-3-of-3-y32000-32448.png)
