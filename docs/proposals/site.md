@@ -9,15 +9,16 @@ direction below records the later adopted decisions. Steps 1 and 2 of
 section 6 are implemented (#591, #607), and step 3 (#617): the owner
 approved the definition and the first diagram on 2026-10-29 with two small
 fixes (section 7). Step 4 is implemented (#618 to #623), except the
-observability and certificate lookup guides of 3.2, which wait for a test
-build with `ngx_otel_module` and a TLS client in the sample's case, and
-the narrow drawing of the agent proxy endpoints diagram, which still joins
+observability guide of 3.2, which waits for a test build with
+`ngx_otel_module`, and the narrow drawing of the agent proxy endpoints diagram, which still joins
 the kinds of request with a line (should fix 1 of the review of #622).
+The certificate lookup guide of 3.2 is added by #962, with a sample whose
+case connects with `openssl s_client`.
 Step 5, the Japanese pages, is merged (#705, #703; the handoff page stays
 in English with a notice), and the site is built with Astro alone,
 without Starlight, since #713 (5.4, decided on 2026-11-01, section 7).
 Left: emptying `NOTES_ONLY` of `site/scripts/check-japanese-lines.mjs`
-(five release-note pages), the v3 development banner of 3.4, the guides
+(five release-note pages), the v3 development banner of 3.4, and the observability guide
 of 3.2 above, which `v3.0.0-rc.1` waits for (item 17 of section 7 of the
 v3 plan); the run of Claude Code and Codex of step 8 was done on
 2026-12-08 with the version of #945. The row of the site in
