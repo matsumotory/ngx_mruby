@@ -16,6 +16,11 @@
 //   response: test/html/home_example.response
 //   ```
 //
+// `ci: full-matrix` marks a sample whose case CI runs only in the runs that
+// build every cell of the matrix, because it needs a module that is not part
+// of ngx_mruby (the observability guide); the caption then says so instead
+// of "on every CI run".
+//
 // loadSample stops (throws) when a key is missing or unknown, when a file
 // is missing or not tracked by git, and when the code of the case (not
 // only a comment) does not name the request and the response files and the
@@ -25,7 +30,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DEVELOPMENT_LABEL } from './diagrams.mjs';
 
-export const SAMPLE_KEYS = ['case', 'conf', 'script', 'request', 'response', 'compared', 'label'];
+export const SAMPLE_KEYS = ['case', 'conf', 'script', 'request', 'response', 'compared', 'label', 'ci'];
 // A key that a block may give more than once: a sample of several scripts,
 // or of several files of compared values.
 const REPEATED = new Set(['script', 'compared']);
@@ -61,6 +66,7 @@ export function parseSampleBlock(text, where) {
     spec[m[1]] = m[2];
   }
   if (spec.label !== undefined && spec.label !== 'development') throw new Error(`${where}: the label of a sample block is development, not ${spec.label}`);
+  if (spec.ci !== undefined && spec.ci !== 'full-matrix') throw new Error(`${where}: the ci of a sample block is full-matrix, not ${spec.ci}`);
   for (const key of ['case', 'conf']) if (!spec[key]) throw new Error(`${where}: the sample block has no ${key}`);
   if (!spec.script.length) throw new Error(`${where}: the sample block has no script`);
   if (spec.compared.length) {
@@ -148,14 +154,19 @@ export function sampleCaptionHtml(sample, lang) {
   const commit = `<code class="nowrap">${sample.commit}</code>`;
   const count = sample.shown.length + 1;
   const n = { en: ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][count] ?? String(count) };
+  // When CI runs the case: on every run, or only in the runs of the full
+  // matrix (ci: full-matrix).
+  const full = sample.spec.ci === 'full-matrix';
+  const whenJa = full ? 'マトリクスのすべてのセルをビルドするCIの実行(毎晩の実行とリリース前の確認)のたびに' : 'CIが動くたびに';
+  const whenEn = full ? 'In each CI run that builds every cell of the matrix (the nightly run and the check before a release)' : 'On every CI run';
   if (sample.spec.compared.length) {
     return lang === 'ja'
-      ? `CIが動くたびに、ケースの${c}がクライアントでリクエストを送り、クライアントが出力する値を、ここに載せた値と比べます。<span class="nowrap">${count}個</span>のファイルを最後に変えたのは、${date}のコミット<span class="nowrap"><code>${sample.commit}</code>です。</span>`
-      : `On every CI run, the case ${c} sends the requests of its client and compares the values that the client prints with the values shown on this page. The ${n.en} files last changed on ${date} in commit ${commit}.`;
+      ? `${whenJa}、ケースの${c}がクライアントでリクエストを送り、クライアントが出力する値を、ここに載せた値と比べます。<span class="nowrap">${count}個</span>のファイルを最後に変えたのは、${date}のコミット<span class="nowrap"><code>${sample.commit}</code>です。</span>`
+      : `${whenEn}, the case ${c} sends the requests of its client and compares the values that the client prints with the values shown on this page. The ${n.en} files last changed on ${date} in commit ${commit}.`;
   }
   return lang === 'ja'
-    ? `CIが動くたびに、ケースの${c}がこのリクエストを送ります。ケースは、ステータス行、ここに載せたヘッダ、ボディ全体を比べます。<span class="nowrap">${count}個</span>のファイルを最後に変えたのは、${date}のコミット<span class="nowrap"><code>${sample.commit}</code>です。</span>`
-    : `On every CI run, the case ${c} sends this request and compares the status line, the headers shown on this page and the whole body. The ${n.en} files last changed on ${date} in commit ${commit}.`;
+    ? `${whenJa}、ケースの${c}がこのリクエストを送ります。ケースは、ステータス行、ここに載せたヘッダ、ボディ全体を比べます。<span class="nowrap">${count}個</span>のファイルを最後に変えたのは、${date}のコミット<span class="nowrap"><code>${sample.commit}</code>です。</span>`
+    : `${whenEn}, the case ${c} sends this request and compares the status line, the headers shown on this page and the whole body. The ${n.en} files last changed on ${date} in commit ${commit}.`;
 }
 
 // The titles of the code blocks of a sample.
