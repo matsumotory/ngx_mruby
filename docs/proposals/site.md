@@ -2349,6 +2349,15 @@ assets. Motion must help explain a real state or flow and retain its meaning
 when reduced motion is enabled. Do not add decorative left-edge lines.
 Read [Layout and type hierarchy](#layout-and-type-hierarchy) for shared roles.
 
+**Read a continuous section, including temporary states.** The reading-order
+correction of 2026-12-08 in `site/DESIGN.md` supersedes the earlier paired
+heading/description and code columns. Follow heading, explanation,
+configuration, handler and sources without horizontal jumps. Review the gap
+between two complete examples: it must separate examples more clearly than
+it separates an explanation from its code. Click copy and inspect the success
+message while it is visible, then after it disappears, with normal and enlarged
+text. Stable idle boxes and correct clipboard bytes alone do not pass this check.
+
 **Inspect the complete journey.** Follow the home page into installation
 and the documentation. Check the v2 entry when affected. Current entry
 pages must describe current use; do not lead with an old wiki introduction or
@@ -2388,10 +2397,10 @@ No other widths, browsers or font combinations are added. The replacement
 of Starlight (5.4) sets the mobile pattern to 402px. The content area has
 a fixed width, so a correct
 rendering at full screen is what the PC pattern establishes. The runtime
-prefers served Noto Sans JP, which the checks select with `--ja-face noto`.
-Also check the Japanese home page with Hiragino Sans where available using
-`--ja-face hiragino`. Read the current Japanese heading's phrase wrapping
-in both settings with responsive sizing from the shared tokens.
+prefers system Japanese fonts, with bundled Noto Sans JP as a fallback.
+Measure both Hiragino Sans (`--ja-face hiragino`) and Noto Sans JP
+(`--ja-face noto`). Shared rem roles use the browser default root size,
+including on phones, and respect text enlargement.
 `site/scripts/lib/patterns.mjs` holds the two patterns. The scripts measure
 each engine in its own pattern. Use the iPhone pattern to measure the
 narrow-screen guidance of 4.9.

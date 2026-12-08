@@ -605,8 +605,8 @@ tagged files and the release body have them:
   may give the cause of the defect in "Why it changed", within what the
   published advisory and the public fix in `src/` disclose.
 
-A release that ships a security fix is prepared in this order, so that the fix
-is public for as short a time as possible before the release:
+Prepare a release containing a security fix in the following order. This
+keeps the interval between publishing the fix and the release as short as possible:
 
 1. The check of "Before the tag", with its pull request when it needs one,
    and the run of every cell of the build matrix on the tip of the base,

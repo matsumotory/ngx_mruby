@@ -287,7 +287,9 @@ vendoringした`mruby/`と`dependence/`は解析しません。前者にはmruby
 
 CodeQLは、[AGENTS.md](../../../AGENTS.md)の「Branches and pull requests」がCIに残すと決めた、ただ1つの検査です。作者は、PRをreadyにする前にCodeQLを流しません。このジョブは結果をcode scanningへ送り、GitHubは、PRが変えた行に出た新しい警告を、PRの中に注釈として表示します([Triaging code scanning alerts in pull requests](https://docs.github.com/en/code-security/code-scanning/managing-code-scanning-alerts/triaging-code-scanning-alerts-in-pull-requests))。手元で流すには、CodeQLのbundleが要ります。固定したアクションが既定で使う版(2.27.3)では、Linuxのarm64向けが約550MBです。CodeQLの[System requirements](https://codeql.github.com/docs/codeql-overview/system-requirements/)では、Linuxのarm64とApple Siliconへの対応はbetaです。このリポジトリでは、CodeQLを手元で流したことはありません。
 
-### GitHubから取るgemの先頭のコミット
+<a id="githubから取るgemの先頭のコミット"></a>
+
+### GitHubのgemの先頭コミット
 
 `.github/workflows/gem-heads.yml`は、`test/gem_heads.sh`を実行します。動くのは、毎週月曜日、「Run workflow」、`build_config.rb`かスクリプトかワークフローを変えるreadyのプルリクエストです。スクリプトは、`build_config.rb`の`conf.gem github:`の各行について、次のことを報告します。
 
@@ -520,7 +522,9 @@ possibly lostのブロックは、スタックとともに出力されますが�
 
 `test/valgrind.supp`がsuppressするのは、nginx自身の確保と、mrubyの正しい呼び出しへの報告1つだけです。各エントリーには、スタックと、コメントに書いた理由があります。今あるエントリーの1つは、`ngx_set_environment()`が確保する環境変数です。nginxは、終了時にこれをわざと確保したまま残します。この処理は`nginx.c`の`ngx_cleanup_environment()`と`ngx_cleanup_environment_variable()`にあります。環境変数は、配列と、`NAME=value`の形の項目ごとのコピーから成り、コピーを指すのは配列だけです。この項目には、設定の`env NAME=value;`と、nginxが自分で設定する変数があります。配列は、どのセルでもdefinitely lostになります。大きさは8バイトで、1.30の系列では16バイトです。16バイトはnginx 1.30.6で観察したもので、1.30.8までに`src/core/nginx.c`と`src/event/quic/ngx_event_quic_bpf.c`は変わっていません。`test.sh`のように`--with-http_v3_module`を付けてビルドしたnginx 1.30.6は、`quic_bpf`がoffでも、そのような変数`NGINX_BPF_MAPS`を1つ設定します。valgrindは、そのコピーを、`test/t/cases/_workers.rb`のワーカーごとに16バイトのindirectly lostと報告します。この報告は、夜間の実行[45876222175](https://github.com/matsumotory/ngx_mruby/actions/runs/45876222175)と[46049657554](https://github.com/matsumotory/ngx_mruby/actions/runs/46049657554)で出ました。nginx 1.31.8は、`quic_bpf`がoffのあいだ、この変数を設定しません。最後のエントリーはリークではありません。OpenSSLをソースからビルドするセルで、valgrind 3.18.1は、`memcpy`の範囲が重なっていると報告します。その呼び出しは、mrubyの`mrb_float_to_str()`にある`memmove`です。gccは、この`memmove`に`__memmove_chk`の呼び出しを出力し、`memmove`は範囲の重なりを許します。この報告は、夜間の実行[46484983771](https://github.com/matsumotory/ngx_mruby/actions/runs/46484983771)で出ました。エントリーを加えるのは、レポートのスタックと、そのブロックがngx_mrubyのものでない理由か、その呼び出しが正しい理由があるときだけです。ngx_mruby、mruby、gemのフレームを持つリークは、suppressしません。
 
-## 2つのsanitizerの下でテストを実行する
+<a id="2つのsanitizerの下でテストを実行する"></a>
+
+## 2つのsanitizerでテストする
 
 `test/ci/changes.sh`が`build`を`standard`か`full`と判定したら(標準の4セルと同じく、コードかテストを変えるとき)、作者がPRをreadyにする前に、AddressSanitizerとUndefinedBehaviorSanitizerを有効にする`-fsanitize=address,undefined`でビルドしたテストスイートを、手元で流します。CIのマトリクスのsanitizerのセルは、同じフラグでビルドし、x86-64のrunnerでもう一度流します。セルが使うのはOpenSSL 3.5.9です([CIのvalgrind](#ciのvalgrind)のdockerのコマンドの後の説明を参照してください)。手元では、専用のチェックアウトで流してください。たとえば`git archive HEAD | tar -x -C DIR`で作ります。フラグだけを変えても、既存のmrubyのビルドは作り直されないからです。Linuxでは、gccかclangを使い、次のようにします。
 
@@ -657,7 +661,9 @@ PRでは、nginx-testsは動きません。[nginx-testsを実行する](#nginx-t
 
 この結果が確かめるのは、ngx_mrubyが入っていて、ngx_mrubyに何も設定していないnginxです。次の2種類の実行を加えると、もっと広い範囲を確かめられます。どちらもまだ用意していません。1つは、スキップしたファイルが必要とするほかのモジュールを入れたビルドです。モジュールは、`--with-stream_ssl_module`、`--with-mail`と、上に挙げたほかのモジュールです。もう1つは、ngx_mrubyのハンドラかフィルタが、スイートのリクエストに対してRubyのコードを動かすテストの実行です。`docs/proposals/v3-plan.md`のPillar Eには、その手段として`TEST_NGINX_GLOBALS_HTTP`が書いてあります。`docs/HANDOFF.md`のキューには、両方が載っています。
 
-## テストで使うLLMのモックのupstream
+<a id="テストで使うllmのモックのupstream"></a>
+
+## LLMのモックをテストで使う
 
 `test/soak/mock_llm.rb`は、HTTP/1.1のサーバです。`POST /v1/messages`にはAnthropic Messages APIと同じように答え、`POST /v1/responses`にはOpenAI Responses APIと同じように答えます。動かすにはCRuby 3.0以降が要ります。エージェントプロキシは、LLMのAPIの前に置いた、ngx_mrubyを入れたnginxです。このモックは、次の3つの場所で、エージェントプロキシのupstreamの代わりを務めます。
 

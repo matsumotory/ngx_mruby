@@ -118,7 +118,7 @@ for (const name of Object.keys(design.rounded ?? {})) if (!['none', 'frame', 'co
 
 // Spacing
 for (let n = 1; n <= 9; n++) { compared++; same(`spacing.space-${n}`, design.spacing?.[`space-${n}`], root[`--space-${n}`]); }
-for (const [name, value] of [['gutter', root['--gutter']], ['gutter-narrow', narrow['--gutter']], ['measure', root['--measure']], ['content-width-home', root['--content-width-home']], ['header-height', root['--header-height']]]) {
+for (const [name, value] of [['space-section', root['--space-section']], ['space-subsection', root['--space-subsection']], ['gutter', root['--gutter']], ['gutter-narrow', narrow['--gutter']], ['measure', root['--measure']], ['content-width-home', root['--content-width-home']], ['header-height', root['--header-height']]]) {
   compared++;
   same(`spacing.${name}`, design.spacing?.[name], value);
 }
