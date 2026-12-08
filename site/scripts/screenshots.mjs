@@ -81,8 +81,19 @@ async function main() {
                 // Keep long reference pages within the browser's image limit.
                 const pageHeight = await tab.evaluate(() => document.documentElement.scrollHeight);
                 const scale = pageHeight * deviceScaleFactor > 32000 ? 'css' : 'device';
-                const clip = pageHeight > 32000 ? { x: 0, y: 0, width, height: 32000 } : undefined;
-                await take(pagesDir, 'full', { fullPage: true, scale, clip });
+                if (pageHeight <= 32000) {
+                  await take(pagesDir, 'full', { fullPage: true, scale });
+                } else {
+                  const partHeight = 16000;
+                  const parts = Math.ceil(pageHeight / partHeight);
+                  for (let part = 0; part < parts; part++) {
+                    const y = part * partHeight;
+                    const height = Math.min(partHeight, pageHeight - y);
+                    await take(pagesDir, `part-${part + 1}-of-${parts}-y${y}-${y + height}`, {
+                      fullPage: true, scale: 'css', clip: { x: 0, y, width, height },
+                    });
+                  }
+                }
                 if (page.id === 'home') {
                   const box = await tab.locator('section[aria-labelledby="install-title"] h2').evaluate((el) => ({
                     x: 0, y: 0, width: innerWidth, height: Math.ceil(el.getBoundingClientRect().bottom + scrollY + 32),
@@ -123,7 +134,9 @@ async function main() {
     '',
     ...files.filter((file) => file.startsWith('review/')).sort().map((file) => `- ${file}`),
     '',
-    '## First screen and full page',
+    '## First screen and complete page coverage',
+    '',
+    'Pages taller than 32000 CSS px are split into numbered parts. Their filenames give the covered y-coordinate range; together the parts cover the page through its footer.',
     '',
     ...files.filter((file) => file.startsWith('pages/')).sort().map((file) => `- ${file}`),
   ];

@@ -949,7 +949,7 @@ npm run check             # the checks of the built site that need no browser (b
 npm run check:v2          # the checks of step 6 on the 2.x pages, with the search in Chromium (below)
 npm run check:browser     # the checks in Chromium and WebKit (below)
 npm run check:ci          # all of the above, the checks of site.yml among them, before a PR is marked ready
-npm run screenshots       # the screenshots of step 3 (below)
+npm run screenshots       # desktop and mobile evidence for design review (below)
 npm run preview           # serves dist/ at http://localhost:4321/
 ```
 
@@ -1084,18 +1084,18 @@ npm run preview           # serves dist/ at http://localhost:4321/
   a checklist score or passing browser test does not establish comprehension.
   Keep the read paths and the review's answers in the PR checkpoint so a new
   session can repeat the procedure without private memory or installed skills.
-- The checks of the proposal (section 6) are scripts under `site/scripts/`
-  that exit 1 on a failure. `npm run check` runs the ten that need no
-  browser; the first four take `--dist`, `--repo` and `--manifest` to run
-  on a copy, `check-css.mjs` takes `--dist`, `check-home.mjs` `--dist` and
-  `--repo`, and `check-diagrams.mjs` `--repo`:
+- The site's checks are scripts under `site/scripts/` that exit 1 on a
+  failure. `npm run check` runs the static checks listed in
+  `site/package.json`. The scripts document their input and path options.
   - `sh site/scripts/check-fresh-clone.sh [--keep DIR] [REV]`: a clone of
     the commit (default `HEAD`) builds with `npm ci --ignore-scripts` and
     `npm run build`;
   - `node scripts/check-built-links.mjs`: every internal link of the built
     HTML resolves, and no link attribute is empty or broken;
-  - `node scripts/check-pages.mjs`: every page has a title and the
-    last-updated date of its source;
+  - `node scripts/check-pages.mjs`: every listed route is built, the
+    document title matches the h1 in main, and the time element in the
+    site footer matches the git date of the page's source (or the home
+    page's inputs).
   - `node scripts/check-japanese.mjs`: every English page written by hand
     has a Japanese page, outside `GENERATED_REFERENCE` and
     `NOT_TRANSLATED_YET`, whose pages under `/ja/` show their notice; every
@@ -1109,15 +1109,18 @@ npm run preview           # serves dist/ at http://localhost:4321/
     `/ja/` shows the labels of the Japanese source;
   - `node scripts/check-no-js.mjs`: the text of each source is in the HTML
     without running scripts;
-  - `node scripts/check-css.mjs`: the built CSS has no hex color outside
-    the declarations of `tokens.css` and Expressive Code's stylesheet, no
-    `text-wrap: pretty` or `balance`, `keep-all` only on the h2 of Japanese
-    pages and diagram labels, transitions only of the properties of 4.8
-    and for 200 ms or less, no terminal frame and no font from another
-    host, and `site/src/` no hex color outside `tokens.css`;
-  - `node scripts/check-home.mjs`: the home pages show the files that the
-    example's case compares, with the case, the date and the commit, and
-    no benchmark image or performance figure (Q8);
+  - `node scripts/check-css.mjs`: built colors come from the tokens or
+    Expressive Code's stylesheet, and site sources use hex colors only in
+    `tokens.css`. The check covers word breaking and wrapping, permitted
+    transition properties and durations, and the rule that shows the main
+    navigation from 72rem. It rejects terminal frames and external fonts.
+  - `node scripts/check-home.mjs`: installation, capabilities, examples,
+    versions and documentation appear in that order in both languages.
+    It checks install commands, the three visible nginx and Ruby pairs
+    against their source excerpts, links to source and tests, current
+    release links and localized link names. It rejects obsolete traces
+    and route switches, benchmark images and performance figures. It
+    also checks the edge-control guides' links to the use-case ledger.
   - `node scripts/check-samples.mjs [--repo DIR] [--dist DIR]`: every
     sample block of the pages names a case of `test/t/cases/` and files
     that exist, every use case of `docs/use_case/README.md` has a sample,
@@ -1173,13 +1176,11 @@ npm run preview           # serves dist/ at http://localhost:4321/
   runs both.
   `npm run check:browser` (part of `npm run check:ci`) runs them on
   `site/dist/`, with `dist/v2/`, among the other browser checks of
-  `site/scripts/check-ci.sh` (each script takes `--dist`; the first three
-  also `--engine chromium|webkit`). Validate every Japanese page with
-  the served Noto Sans JP; supplement this only with a Hiragino Sans check
-  of the Japanese home page where that face is available. This is a validation
-  scope, not a runtime font change: the existing stack still prefers Hiragino
-  Sans where installed and otherwise uses Noto Sans JP. Do not add further
-  browser/font combinations:
+  `site/scripts/check-ci.sh`. The site serves Noto Sans JP as
+  its first Japanese face and uses Hiragino Sans as a fallback. The
+  routine browser checks select Noto Sans JP with `--ja-face noto`.
+  On macOS also check the Japanese home page with
+  `node scripts/check-styles.mjs --ja-face hiragino --pages /ja/`:
   - `node scripts/check-styles.mjs` (`npm run check:styles`;
     `--pages /,/ja/` limits a local run to known pages, while CI keeps the
     default complete page set): computed
@@ -1192,8 +1193,10 @@ npm run preview           # serves dist/ at http://localhost:4321/
     paddings and gaps from the spacing of `site/DESIGN.md`, radii {0, 4,
     8, 999}, durations of its "Motion", at most 90 characters per English line at
     1440 px, no horizontal scroll, gutters of 20 px or more at 402 px, the
-    line count of the home page heading, the right edge of Japanese text
-    at 402 px and no `text-wrap` pretty or balance on
+    line count of the home page heading, the full-width footer and its
+    centered inner content, the common maximum width for documentation
+    prose and code, the right edge of Japanese text at 402 px and no
+    `text-wrap` pretty or balance on
     English text, no heading whose last line holds one or two characters,
     in both patterns, the
     diagrams (`role="img"` and an `aria-label`, drawings
@@ -1213,6 +1216,10 @@ npm run preview           # serves dist/ at http://localhost:4321/
     page under `/ja/` on one page of each kind; on the release notes of
     `NOTES_ONLY` in the script, failures are notes until step 5 rewrites
     them;
+  - `node scripts/check-home-interaction.mjs`: the install commands
+    and three sample pairs fit and remain visible with JavaScript off.
+    It checks the real clipboard in Chromium and follows the home page
+    links to installation and versioned documentation in both engines.
   - `node scripts/check-focus.mjs`: tabbing through each page in Chromium
     and WebKit (Option-Tab there), every focused element has a focus ring
     and the fixed header does not cover it;
@@ -1226,7 +1233,7 @@ npm run preview           # serves dist/ at http://localhost:4321/
   - `python3 scripts/contrast.py [--tokens FILE]` (`npm run
     check:contrast`): the role pairs of "Colors" in `site/DESIGN.md` and
     the code colors in both themes, read from `tokens.css`, with each code
-    color at least 40 degrees of hue from the result mark;
+    color at least 40 degrees of hue from `accent-text`;
   - `node scripts/check-design-md.mjs [--design FILE] [--tokens FILE]`
     (`npm run check:design`): the colors, radii, spacing, type and motion
     of the front matter of `site/DESIGN.md` are the values of `tokens.css`;
@@ -1235,13 +1242,22 @@ npm run preview           # serves dist/ at http://localhost:4321/
     (`sudo unshare --net` on Linux, `sandbox-exec` on macOS), after a probe
     shows that the sandbox refuses a request;
 - `npm run screenshots` (`node scripts/screenshots.mjs [--dist DIR] [--out
-  DIR]`) writes the screenshots of step 3 to `build-screenshots/`: the
-  home page, the page of the request phases diagram and a reference page,
-  in both languages, light and dark, in the two configured patterns, 1440 by 900 px in Chromium and
-  402 by 664 px in WebKit, and in `review/` the definition and the
-  diagram that the owner reviews, with an `index.md`. No image is
-  committed or attached to a pull request ("Checks" in `site/DESIGN.md`). The browser checks and
-  the screenshots need Chromium and WebKit for the `playwright` of
+  DIR]`) writes visual review evidence to `build-screenshots/` by default.
+  It captures both languages and themes at 1440 by 900 px in Chromium
+  and 402 by 874 px in WebKit. It also captures the home page, install
+  guide and model API proxy guide at 2000 by 1100 px in Chromium. The
+  install and proxy guides, request phases, directives, rate limit guide,
+  start page, docs overview and v2 entry are captured alongside the
+  home page at the first two sizes. `pages/` contains the first screen
+  and complete page captures. Pages taller than 32,000 CSS px are split
+  into numbered parts with their vertical ranges in the filenames.
+  `review/` contains crops of the hero through the install heading, the
+  footer and the request phases diagram. `index.md` lists the captures.
+  These review captures are separate from the routine layout patterns.
+  Attach the evidence to the draft pull request when the owner requests
+  it, and keep generated images out of source history (`site/DESIGN.md`,
+  "Acceptance and evidence"). The browser checks and screenshots need
+  Chromium and WebKit for the `playwright` of
   `package-lock.json`: `npx playwright install chromium webkit` (locally,
   with `PLAYWRIGHT_BROWSERS_PATH` set to a directory under `.claude/tmp/`
   to keep them out of your home directory).
