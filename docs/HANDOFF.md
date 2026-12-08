@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-08 (22:38 JST)
+## State as of 2026-12-09 (00:09 JST)
 
 - Heads: `master` is `1d4ecdb2b`, the merge of
   [#957](https://github.com/matsumotory/ngx_mruby/pull/957) (2026-12-08 17:19 JST),
@@ -104,8 +104,11 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `51c59b898`, the merge of
-  [#958](https://github.com/matsumotory/ngx_mruby/pull/958) (2026-12-08 20:22 JST),
+  all below. `next` is `3e65886c7`, the merge of
+  [#961](https://github.com/matsumotory/ngx_mruby/pull/961) (2026-12-08 22:56 JST),
+  which makes the steps of `examples/start` and their check hold on
+  Docker Desktop for Mac; before it, `51c59b898`, the merge of
+  [#958](https://github.com/matsumotory/ngx_mruby/pull/958) (20:22 JST),
   which adds the cell of OpenSSL 4.1.1 to the build matrix; before it,
   `9a7efd7ef`, the merge of
   [#959](https://github.com/matsumotory/ngx_mruby/pull/959) (19:14 JST),
@@ -290,9 +293,15 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
-  request is [#961](https://github.com/matsumotory/ngx_mruby/pull/961)
+  requests are [#962](https://github.com/matsumotory/ngx_mruby/pull/962)
+  (`claude/certificate-lookup-guide`, `next`, ready), below, which adds
+  the certificate-lookup guide with a sample that a test runs, and the
+  draft [#960](https://github.com/matsumotory/ngx_mruby/pull/960)
+  (`codex/site-reading-groups`, `next`), which shortens the home page.
+  [#961](https://github.com/matsumotory/ngx_mruby/pull/961)
   (`claude/examples-mac-bind-mount`, `next`), below, which makes the steps
-  of `examples/start` and their check hold on Docker Desktop for Mac.
+  of `examples/start` and their check hold on Docker Desktop for Mac, was
+  merged on 2026-12-08 at 22:56 JST as `3e65886c7`.
   [#958](https://github.com/matsumotory/ngx_mruby/pull/958)
   (`claude/openssl4-cell`, `next`), below, which adds the cell of OpenSSL
   4.1.1 to the build matrix, was merged on 2026-12-08 at 20:22 JST as
@@ -1422,6 +1431,20 @@
   GHSA-qq6c-wv62-6wjh from the entry of the early-response fix in
   `docs/releases/v2.7.17.md` and `.ja.md`, and shortens its Japanese
   heading. It was merged on 2026-12-01 at 14:58 JST as `629a2b57b`.
+- [#962](https://github.com/matsumotory/ngx_mruby/pull/962) (`next`, wrote
+  this entry): adds the certificate-lookup guide of 3.2 of the site
+  proposal, a condition of `v3.0.0-rc.1`, in English and Japanese
+  (`docs/guides/certificate-lookup.md`), with the sample that
+  `test/t/cases/guides.rb` runs on port 18227
+  (`test/conf/conf.d/86-guide-certificate.conf`): the server reads the
+  PEM of two names in `mruby_server_context_handler_code`, and its
+  handshake handler sets `certificate_data=` and `certificate_key_data=`
+  for the SNI name; the case compares the subject of the certificate that
+  four `openssl s_client` connections get. `test.sh` makes three more
+  self-signed certificates for it. The guide says that v2 has the same
+  handler, so the sample carries no development label, and that the
+  handler must not be combined with variables in `ssl_certificate`.
+  Ready, reviewed with no must fix; the session that owns it merges it.
 - [#961](https://github.com/matsumotory/ngx_mruby/pull/961) (`next`, wrote
   this entry): makes the steps of `examples/start` and
   `examples/check_example.py` hold on Docker Desktop for Mac (the Queue
@@ -1433,7 +1456,8 @@
   into the same file, read it with the old size (a 500). Every edit and
   restore of a mounted script in `examples/start/README.md` and
   `docs/ja/start/README.md` is now followed by `sleep 1`, with one
-  sentence that says why; the check does not change.
+  sentence that says why; the check does not change. It was merged on
+  2026-12-08 at 22:56 JST as `3e65886c7`.
 - [#958](https://github.com/matsumotory/ngx_mruby/pull/958) (`next`, wrote
   this entry): adds to the full `build` matrix of `.github/workflows/test.yml`
   the cell of nginx 1.31.10 with the static module and

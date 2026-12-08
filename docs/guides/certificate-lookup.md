@@ -6,7 +6,7 @@ the certificate of the name that the client sends in the TLS handshake
 ([`mruby_ssl_handshake_handler`](../directives/README.md#mruby_ssl_handshake_handler-and-mruby_ssl_handshake_handler_code))
 while OpenSSL chooses the certificate of a connection, and
 [`Nginx::SSL`](../class_and_method/README.md#nginxssl-class) there reads
-the server name and sets the certificate. 2.x has the same handler and
+the server name and sets the certificate. v2 has the same handler and
 the same methods. This guide shows the form that reads no file during the
 handshake.
 
@@ -55,7 +55,8 @@ and
 The client chooses the name: look it up, and never build a file path
 from it ([Trust boundary](../security/trust-boundary.md#what-the-operators-code-is-responsible-for)).
 A handshake whose handler sets no certificate gets the one of
-`ssl_certificate`. Give `mruby_ssl_handshake_handler` the argument
+`ssl_certificate`, when `ssl_certificate` names files and not variables
+(the item before the last of "What to keep in mind"). Give `mruby_ssl_handshake_handler` the argument
 `cache`, or write the code with `mruby_ssl_handshake_handler_code`, so
 that the worker does not read the script from disk on each handshake.
 
@@ -101,5 +102,13 @@ and the name in the certificate that nginx sent back.
 - The constants that the code of any server defines are in the one
   `mrb_state` of the `http` block, which all servers share: give the
   table a name that no other script uses.
-- No test covers a handler together with a variable in `ssl_certificate`,
-  or a resumed TLS 1.3 session.
+- Do not combine the handler with variables in `ssl_certificate` or
+  `ssl_certificate_key` in the same `server` block. The source shows why:
+  when a server has a handshake handler, ngx_mruby calls
+  `SSL_CTX_set_cert_cb` on the SSL context of the server while it merges
+  the configuration, and a context has one certificate callback, so this
+  replaces the callback that nginx registers to load a certificate given
+  by variables. nginx then does not load the certificate of the variables,
+  and a handshake whose handler sets nothing does not get it. No test
+  covers this combination.
+- No test covers a resumed TLS 1.3 session.
