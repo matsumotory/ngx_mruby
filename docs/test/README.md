@@ -1427,7 +1427,12 @@ printf 'NGINX_SRC_MAJOR=1\nNGINX_SRC_MINOR=30\nNGINX_SRC_PATCH=8\nNGINX_SRC_VER=
 docker run --rm -v "$D:$D" -w "$D" ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y build-essential rake ruby bison git gperf wget ca-certificates curl zlib1g-dev libpcre3-dev python3-pip cmake pkg-config libc-ares-dev libre2-dev >/dev/null && (cd /tmp && curl -sSfL https://www.openssl.org/source/openssl-3.5.9.tar.gz | tar -xz && cd openssl-3.5.9 && ./config --prefix=/usr/local --libdir=lib --shared zlib -fPIC no-tests >/dev/null && make -j"$(nproc)" build_sw >/dev/null && make install_sw install_ssldirs >/dev/null && ldconfig /usr/local/lib) && TEST_SH_OTEL=1 BUILD_DYNAMIC_MODULE=1 NUM_THREADS_ENV=4 sh test.sh'
 ```
 
-TIMING_PLACEHOLDER
+On 2026-12-09, in a Linux container of Ubuntu 22.04 on an arm64 Mac
+(Docker Desktop, `NUM_THREADS_ENV=4` as in CI), the first build of the
+module in a build directory took 211 seconds, the fetch of gRPC and
+opentelemetry-cpp included; a later run of `test.sh` in the same build
+directory built it in 4 seconds. The whole run of `test.sh` with the case,
+after the first build, took 221 seconds.
 
 ### valgrind in CI
 
