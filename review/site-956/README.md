@@ -1,0 +1,27 @@
+# Site review for PR #956
+
+Rendered screenshots for [PR #956](https://github.com/matsumotory/ngx_mruby/pull/956), captured on 2026-12-08 from the committed site at `1fc84623d71a54592d1f67cd9be631ab7aeb4c2b` after incorporating #955.
+
+This branch stores public visual review evidence only. It is not a deployment branch and is not intended to merge into `next`.
+
+- Desktop: Chromium, 1440 × 900 and 2000 × 1100 CSS pixels.
+- Mobile: WebKit, 402 × 874 CSS pixels.
+- Full-page captures, both languages and themes, after fonts loaded.
+- No browser chrome, local paths, private reference images or raw logs are included. PNG metadata contains only image dimensions and color-space data.
+- The owner's approval of the screens is pending.
+
+## Japanese
+
+| Width | Light | Dark |
+|---|---|---|
+| 1440 | [Full page](ja-1440-light.png) | [Full page](ja-1440-dark.png) |
+| 2000 | [Full page](ja-2000-light.png) | [Full page](ja-2000-dark.png) |
+| 402 | [Full page](ja-402-light.png) | [Full page](ja-402-dark.png) |
+
+## English
+
+| Width | Light | Dark |
+|---|---|---|
+| 1440 | [Full page](en-1440-light.png) | [Full page](en-1440-dark.png) |
+| 2000 | [Full page](en-2000-light.png) | [Full page](en-2000-dark.png) |
+| 402 | [Full page](en-402-light.png) | [Full page](en-402-dark.png) |
