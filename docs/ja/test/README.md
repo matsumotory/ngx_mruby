@@ -95,8 +95,8 @@ readyのPRは必要なジョブだけを実行し、全体を約15分で終え�
 
 | 分類 | パス | readyのPRが実行するワークフロー |
 |---|---|---|
-| `code` | `src/`、`mrbgems/`、`mruby/`、`dependence/`、`build_config.rb`、`build_config.rb.lock`、`configure`、`configure.in`、`config.in`、`Makefile.in`、`build.sh`、`nginx_version`、他の分類にない全パス | `test.yml`の`build`マトリクスのうち下の表の標準の4セル、`soak`、`perf`。`examples`と`codeql`は、それぞれのパスフィルタに従って動く。`nginx-tests`は作者が手元で流す |
-| `tests` | `test/`、`test.sh`、`.github/workflows/test.yml` | `test.yml`の標準の4セル。`soak`が真ならソーク、`perf`が真なら比較。`test.sh`か`test/nginx-tests/`を変えたときは、作者が手元でnginx-testsも流す |
+| `code` | `src/`、`mrbgems/`、`mruby/`、`dependence/`、`build_config.rb`、`build_config.rb.lock`、`configure`、`configure.in`、`config.in`、`Makefile.in`、`build.sh`、`nginx_version`、他の分類にない全パス | `test.yml`の`build`マトリクスのうち下の表の標準の4セル、`soak`、`perf`。`examples`と`codeql`は、それぞれのパスフィルタに従って動く。`nginx-tests`は作者が手元で流す。オブザーバビリティのガイドのケースも、全セルの実行でだけ動くので、[OpenTelemetry](#opentelemetry)が挙げる変更では作者が手元で流す |
+| `tests` | `test/`、`test.sh`、`.github/workflows/test.yml` | `test.yml`の標準の4セル。`soak`が真ならソーク、`perf`が真なら比較。`test.sh`か`test/nginx-tests/`を変えたときは、作者が手元でnginx-testsも流す。オブザーバビリティのガイドのケースは全セルの実行でだけ動くので、[OpenTelemetry](#opentelemetry)が挙げる変更では、作者が手元で流す |
 | `docs` | `docs/`、トップレベルにあるMarkdownのファイル、`AUTHORS`、`LEGAL`、`LICENSE`、`MITL` | ジョブなし。手元で検査：[サイトのCI](#サイトのci)（`next`）、[v2系のページの検査](#サイトの2xページ)（`master`） |
 | `site` | `.github/workflows/site.yml`と`site/` | ジョブなし。`docs`と同じ |
 | `examples` | `examples/` | examples。サイトは`docs`と同じ扱い。`examples/agent-proxy`のうちnginxが動かすファイル(`nginx.conf`、`proxy.rb`、`tables.rb`)は、`agent_reference.rb`とシナリオ`reference_stream_50`が動かすので、`tests`、`soak`、`perf`にも数える。examplesは、自分のパスフィルタで、`examples/agent-proxy`のモックのプロバイダである`test/soak/mock_llm.rb`の変更でも動く |
@@ -426,6 +426,7 @@ test.sh: nginx (pid 374) did not end within 60 seconds (NGINX_STOPTIME) after 6 
 - `test/t/cases/stream_duplicate_hooks.rb`の`nginx -t`が使う12398
 - `test/t/cases/_agent_proxy_client.rb`と`test/t/cases/_agent_reference.rb`が動かすLLMのモックのupstreamが使う、12372と12373
 - `test/t/cases/_event_filter_client.rb`が動かすSSEのupstreamが使う18213
+- `test.sh`が`TEST_SH_OTEL`のときに起動する`test/t/cases/_otel_receiver.py`のOTLPレシーバーが使う18229([OpenTelemetry](#opentelemetry))
 - `test/t/ngx_mruby.rb`にあるstreamだけのテストが使う12399
 - `test/t/cases/http2_http3.rb`のHTTP/3が使うUDPの18173。同じ番号のTCPのポートは、このケースのHTTP/1.1とHTTP/2が使います([HTTP/2とHTTP/3](#http2とhttp3))
 - テストと、`test/html/`にあるフックのスクリプトと期待する出力が挙げるポート
@@ -484,6 +485,54 @@ nginx：`test.sh`は、nginxのconfigureのオプション(`NGINX_DEFAULT_OPT`)�
 | `/handshake` | serverのSSL handshake handlerが、リクエストごとの接続で1回ずつ動き、クライアントが送ったサーバー名とTLS 1.3を受け取った |
 
 このケースで確かめないもの：early data(0-RTT)、Encrypted Client Hello(`docs/proposals/v3-plan.md`の項目「Confirm HTTP/3 and ECH paths call the SSL handshake handler」の残りの半分。nginxの`ssl_ech_file`にはOpenSSL 4.0以降が要ります。4.0以降をビルドするのは、全セルのうちOpenSSL 4.1.1のセルだけです。ほかのセルのOpenSSLは3.5.9で、このページのDockerの手順では3.0.2です)、複数のワーカーでのHTTP/3(nginxは`quic`のlistenに`reuseport`を要します)。
+
+### OpenTelemetry
+
+`test/t/cases/guide_observability.rb`は、オブザーバビリティのガイド([docs/ja/guides/observability.md](../guides/observability.md))のサンプルを動かします。nginxの[`ngx_otel_module`](https://nginx.org/en/docs/ngx_otel_module.html)は、リクエストのspanを送ります。そのspanの属性の変数には、mrubyのlogハンドラが使用量を代入します。ケースは、OTLPレシーバーが受け取ったspanを比べます。このモジュールはngx_mrubyに入っていないので、`test.sh`は、`TEST_SH_OTEL=1`のときだけモジュールをビルドし、ケースを動かします。
+
+```console
+$ TEST_SH_OTEL=1 sh test.sh
+$ TEST_SH_OTEL=1 BUILD_DYNAMIC_MODULE=1 sh test.sh   # the configuration of the cell of CI
+```
+
+モジュール：`test.sh`は、[nginx/nginx-otel](https://github.com/nginx/nginx-otel)を、`test.sh`の`NGX_OTEL_COMMIT`のコミットで`build/nginx-otel/src`に取得します(`BUILD_DYNAMIC_MODULE`では`build_dynamic/...`)。次に、自分でビルドしたnginxの`objs`ディレクトリを`cmake -DNGX_OTEL_NGINX_BUILD_DIR=`に指定し、ターゲット`ngx_otel_module`をビルドして、`ngx_otel_module.so`をインストールしたnginxの`modules/`にコピーします。同じconfigureの`objs`に合わせてビルドしたモジュールは、そのnginxのモジュールのシグネチャを持つので、静的ビルドのnginxも`--with-compat`なしで読み込めます。固定したコミットは、gRPC v1.49.4とopentelemetry-cpp v1.23.0を固定しており、CMakeは初回にそれらを`build/nginx-otel/build/_deps`に取得します(約630MB)。2回目からは、取得したソースからビルドし直します(`FETCHCONTENT_UPDATES_DISCONNECTED`)。そのため、nginxをconfigureし直すと、新しい`objs`に合わせたモジュールになります。ビルドには、CMake 3.16.3以降、C++のコンパイラ、`pkg-config`、c-aresのヘッダ(`libc-ares-dev`。gRPCは、システムのc-aresとOpenSSLを使ってビルドされます)と、nginxのOpenSSLが要ります。制約は2つあります。
+
+- gRPC v1.49.4はOpenSSL 4.1.1でビルドできないので、OpenSSL 4ではこのケースを動かしません。
+- `--with-openssl-src`では、nginxは自分でビルドしたOpenSSLを、モジュールはシステムのOpenSSLをリンクするので、1つのプロセスに2つのOpenSSLのライブラリが読み込まれます。このケースは、システムのOpenSSLでだけ動かします。
+
+ビルドが失敗すると、`test.sh`はcmakeかmakeの出力を出して止まります。`TEST_SH_OTEL=1`のときは、モジュールが無いと実行は失敗し、ケースを飛ばすことはしません。
+
+レシーバー：`test/t/cases/_otel_receiver.py`は、[grpcio](https://pypi.org/project/grpcio/)と[opentelemetry-proto](https://pypi.org/project/opentelemetry-proto/)の生成コードで動くOTLP/gRPCのレシーバーです。受け取ったspanを、1つずつJSONの1行として`build/nginx/logs/otel_spans.jsonl`に書きます。`test.sh`は、HTTP/3のクライアントと同じように([HTTP/2とHTTP/3](#http2とhttp3))、`python3 -m pip install --only-binary :all: --require-hashes --target build/otelreceiver -r test/otel/requirements.txt`でパッケージを入れ、このファイルが変わると入れ直します。`test/otel/requirements.in`がバージョンを固定し、`python3 test/h3/lock.py test/otel`が、そのバージョンでPyPIにあるすべてのファイルのハッシュを付けて`requirements.txt`を書きます。`test.sh`は、nginxより先にレシーバーをポート18229で起動し、listenするまで待ち(上限は`NGINX_HEATTIME`秒)、終わるときにpidで止めます。設定のフラグメントは1秒ごとにspanを送り(`interval 1s`)、ケースは、決まった時間ではなく、自分のトレースのspanが届くまで最大60秒待ちます。
+
+設定：`test/conf/conf.d/101-guide-observability.conf`には、`http`ブロックの`otel_exporter`と、ポート18228のserverがあります。モジュールのディレクティブを含むので、`TEST_SH_OTEL`が無いとき、`test.sh`は設定をインストールする前に、スイートのコピーからこのファイルを消します。ケースは、動かなかったことを表示します。
+
+```text
+guide_observability: not run, because TEST_SH_OTEL is not set ("OpenTelemetry" in docs/test/README.md)
+```
+
+`TEST_SH_OTEL=1`のとき、`test.sh`は`load_module modules/ngx_otel_module.so;`でモジュールを読み込みます。動的ビルドでは、ngx_mrubyのモジュールの後に読み込みます。この順序で、ケースが確かめることは変わりません。ngx_mrubyは、自分のlogハンドラをlogフェーズの先頭に置き、リクエストの終わりにspanの属性を読むモジュールのlogハンドラより先に動かすからです。
+
+ケースが確かめること：1つのリクエストが、イベントフィルタを通って、イベントフィルタのガイドにあるモデルAPIの代わりのserver(ポート18226)へ中継されます。ケースは、クライアントが4つのイベントをそのまま受け取ることと、`X-Trace-Id`にトレースのID(`$otel_trace_id`)があることを確かめます。そのうえで、そのトレースのspanが届くのを待ち、spanの名前、リソースの`service.name`、ステータスと、logハンドラが代入した2つのトークン数を、`test/html/guide_observability.expected`と比べます。
+
+CI：このケースを動かすのは、マトリクスのすべてのセルを動かす実行(毎晩の実行、タグの前の確認、ラベル`full-matrix`、`base`なしの「Run workflow」)だけで、そのうちの1つのセルだけです。そのセルは、nginx 1.30.8の動的モジュールで、インストールしたOpenSSL 3.5.9を使い、`--with-openssl-src`を使いません。`test.yml`のステップ「Install the build tools of ngx_otel_module」が、このセルで`cmake`、`pkg-config`、`libc-ares-dev`、`libre2-dev`を入れ、ステップ`script`が`TEST_SH_OTEL`を設定します。同じセルはPRの標準の4セルの1つでもあるので([実行するジョブの選択](#実行するジョブの選択))、条件には実行の種類(`build`が`full`)とセルの両方を使います。ラベルの無いPRの実行では、このケースは動きません。理由は、ビルドが約630MBを取得してセルの時間を数分延ばすこと(下に計測)と、手元で流せる検査は手元で流すというCIの決まりです。入力`valgrind`を付けた毎晩の実行では、このセルは、モジュールを読み込んだnginxをvalgrindの下で動かします。
+
+手元で流すとき：PRの作者は、変更が次のファイルのどれかを変えるとき、PRをreadyにする前にこのケースを流し、結果を「How was this tested」に引用します。
+
+- `src/http/ngx_http_mruby_module.c`(logフェーズの順序と`mruby_variable`)、`src/http/ngx_http_mruby_var.c`(`Nginx::Var`)、`src/http/ngx_http_mruby_event.c`(イベントフィルタ)
+- `nginx_version`と、`test.yml`のマトリクスのnginxのバージョン
+- このケースのファイル：`test.sh`の`TEST_SH_OTEL`の部分、`test/otel/`、`test/t/cases/_otel_receiver.py`、`test/t/cases/guide_observability.rb`、`test/conf/conf.d/101-guide-observability.conf`、`test/html/guide_observability*`のスクリプトと期待する値、このケースを動かす`test.yml`のステップ
+
+macOSでは、CIのセルと同じようにOpenSSL 3.5.9をインストールしたUbuntu 22.04のLinuxのコンテナで、ツリーのコピーに対して流します。
+
+```sh
+D=$HOME/ngx_mruby-otel   # any directory outside the checkout
+rm -rf "$D" && mkdir -p "$D" && git archive HEAD | tar -x -C "$D"
+# The nginx of the cell, as the step "script" of test.yml writes it.
+printf 'NGINX_SRC_MAJOR=1\nNGINX_SRC_MINOR=30\nNGINX_SRC_PATCH=8\nNGINX_SRC_VER=nginx-1.30.8\n' > "$D/nginx_version"
+docker run --rm -v "$D:$D" -w "$D" ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y build-essential rake ruby bison git gperf wget ca-certificates curl zlib1g-dev libpcre3-dev python3-pip cmake pkg-config libc-ares-dev libre2-dev >/dev/null && (cd /tmp && curl -sSfL https://www.openssl.org/source/openssl-3.5.9.tar.gz | tar -xz && cd openssl-3.5.9 && ./config --prefix=/usr/local --libdir=lib --shared zlib -fPIC no-tests >/dev/null && make -j"$(nproc)" build_sw >/dev/null && make install_sw install_ssldirs >/dev/null && ldconfig /usr/local/lib) && TEST_SH_OTEL=1 BUILD_DYNAMIC_MODULE=1 NUM_THREADS_ENV=4 sh test.sh'
+```
+
+2026年12月9日に、arm64のMacで動かしたUbuntu 22.04のコンテナ(Docker Desktop、CIと同じ`NUM_THREADS_ENV=4`)では、ビルドのディレクトリでの初回のモジュールのビルドに、gRPCとopentelemetry-cppの取得を含めて211秒かかりました。同じビルドのディレクトリでの2回目の`test.sh`では、4秒でした。初回のビルドの後、このケースを含む`test.sh`全体は221秒でした。
 
 ### CIのvalgrind
 

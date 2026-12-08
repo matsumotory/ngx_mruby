@@ -24,7 +24,7 @@ compared: test/html/guide_observability.expected
 ci: full-matrix
 ```
 
-テストケースは、リクエストを1回送り、代わりのserverが返した4つのイベントを、クライアントがそのまま受け取ることを確かめます。次に、`X-Trace-Id`からトレースのIDを取り、そのトレースのspanがOTLPレシーバーに届くのを待ち、spanの値を、上に載せた値と比べます。`service.name`は`otel_service_name`の値で、`http.status_code`は、このモジュールがすべてのspanに付ける属性の1つです。このテストには、ngx_mrubyに入っていないこのモジュールが必要です。そのためCIは、このテストをプルリクエストごとの実行では動かしません。動かすのは、マトリクスのすべてのセルをビルドする実行、つまり毎晩の実行とリリース前の確認だけです。詳しくは、[英語のテストのドキュメントのOpenTelemetryの節](../../test/README.md#opentelemetry)にあります。
+テストケースは、リクエストを1回送り、代わりのserverが返した4つのイベントを、クライアントがそのまま受け取ることを確かめます。次に、`X-Trace-Id`からトレースのIDを取り、そのトレースのspanがOTLPレシーバーに届くのを待ち、spanの値を、上に載せた値と比べます。`service.name`は`otel_service_name`の値で、`http.status_code`は、このモジュールがすべてのspanに付ける属性の1つです。このテストには、ngx_mrubyに入っていないこのモジュールが必要です。そのためCIは、このテストをプルリクエストごとの実行では動かしません。動かすのは、マトリクスのすべてのセルをビルドする実行、つまり毎晩の実行とリリース前の確認だけです。詳しくは、[テストのドキュメントのOpenTelemetryの節](../../test/README.md#opentelemetry)にあります。
 
 ## 使うnginxに<wbr>合わせて<wbr>モジュールを<wbr>ビルドする
 
