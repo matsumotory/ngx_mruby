@@ -5,7 +5,8 @@ html:has(.home-v3) .content-panel:first-of-type { padding-top: var(--space-8); }
 .home-v3 :is(h1, h2, h3, section) { max-width: none; }
 .home-v3 .v3-intro { margin: 0; }
 html:has(.home-v3) h1#_top { margin: 0; max-width: var(--measure); letter-spacing: 0.01em; }
-.headline-line { display: inline; margin: 0; }
+.headline-line { display: inline-block; max-width: 100%; margin: 0; }
+.headline-tail { white-space: nowrap; }
 .home-v3 .v3-hero-body { margin-top: var(--space-4); }
 .home-v3 .v3-message > * { margin: 0; }
 .home-v3 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-5); margin-top: var(--space-5); }

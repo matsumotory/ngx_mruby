@@ -275,8 +275,11 @@ explanation, links and code have 12–16px gaps. Navigation and code retain
 15px. Code keeps a 1.5 line height. The root font
 size stays at the browser default; rem text follows text enlargement.
 
-Titles wrap naturally within the reading column. Home titles may take two
-lines on desktop and three on phones (one more in English); documentation
+Titles wrap naturally within the reading column. Japanese home-title
+phrases stay together when they fit, and can wrap internally when enlarged.
+Short Japanese endings stay together inside those phrases so enlargement
+does not strand one or two final characters.
+Home titles may take two lines on desktop and three on phones (one more in English); documentation
 titles may take two on phones. No title or edited paragraph ends in only
 one or two characters. Reword rather than insert a forced paragraph break.
 Check Japanese in both Noto and Hiragino. Source-only links below each guide example form a named navigation group
