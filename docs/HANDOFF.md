@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-08 (15:04 JST)
+## State as of 2026-12-08 (16:25 JST)
 
 - Heads: `master` is `ec10e9fce`, the merge of
   [#950](https://github.com/matsumotory/ngx_mruby/pull/950) (2026-12-08 06:19 JST),
@@ -102,8 +102,12 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `095c058c2`, the merge of
-  [#952](https://github.com/matsumotory/ngx_mruby/pull/952) (2026-12-08 13:12 JST),
+  all below. `next` is `d4d8adaf6`, the merge of
+  [#954](https://github.com/matsumotory/ngx_mruby/pull/954) (2026-12-08 16:14 JST),
+  which records the decisions of 2026-12-08 on the site and hands the site
+  over ([the proposal](proposals/site-middleware-oss.md)); before it,
+  `095c058c2`, the merge of
+  [#952](https://github.com/matsumotory/ngx_mruby/pull/952) (13:12 JST),
   the site fixes of the design review of 2026-12-07 and the decision on
   logハンドラ; before it, `e95f5631c`, the merge of
   [#951](https://github.com/matsumotory/ngx_mruby/pull/951) (06:52 JST),
@@ -271,9 +275,10 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
-  request is the one of `claude/site-handoff` (`next`), which records the
-  decisions of 2026-12-08 on the site and hands the site over
-  ([the proposal](proposals/site-middleware-oss.md)).
+  request is [#955](https://github.com/matsumotory/ngx_mruby/pull/955)
+  (`claude/version-naming`, `next`), which writes the versions one way in
+  the documents and the site (the decision of 2026-12-08 under
+  "Decisions").
   [#953](https://github.com/matsumotory/ngx_mruby/pull/953), the AI gateway
   section of the home page, was closed without merging on 2026-12-08 after
   those decisions.
