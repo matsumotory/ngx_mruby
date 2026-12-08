@@ -213,7 +213,9 @@ try {
         // Keyboard activation and raw clipboard bytes, checked against source
         // files (not merely against the rendered button's own data attribute).
         if ((route === '/' || route === '/ja/') && !enlarged && engine === chromium) {
-          for (const button of await page.locator('.sample .copy button').all()) {
+          const sampleButtons = await page.locator('.sample-item .copy button').all();
+          assert.equal(sampleButtons.length, 6, 'all six sample blocks receive a keyboard copy check');
+          for (const button of sampleButtons) {
             const raw = (await button.getAttribute('data-code')).replaceAll('\x7f', '\n');
             assert.ok(canonical.has(raw), 'sample copy differs from its canonical source');
             await button.focus();

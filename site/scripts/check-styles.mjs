@@ -81,15 +81,15 @@ const LAST_LINE_STRICT = new Set(PAGES);
 // (tokens.css, ROOT below), and every size of the scale is compared in rem,
 // that is, these values times the root size divided by 16.
 const SCALE = {
-  en: { h1: 32, h2: 26, h3: 22, body: 16, nav: 15, caption: 14 },
-  ja: { h1: 26, h2: 22, h3: 18, body: 16, nav: 15, caption: 14 },
+  en: { h1: 30, h2: 22, h3: 19, body: 17, nav: 15, caption: 14 },
+  ja: { h1: 30, h2: 22, h3: 19, body: 17, nav: 15, caption: 14 },
 };
 // tokens.css: at 640 px and below, the root size keeps the text column
 // between the narrow gutters at 21.875 em, from 100% to 106.25% (16 to
 // 17 px); above 640 px it is 16 px.
-const ROOT = { maxWidth: 640, columnEm: 21.875, min: 16, max: 17 };
+const ROOT = { maxWidth: 640, columnEm: 21.875, min: 16, max: 16 };
 // 4.5: --space-1 to --space-9, and 20 px, the narrow gutter of 4.5.
-const SPACES = [0, 4, 8, 12, 16, 24, 32, 48, 64, 80];
+const SPACES = [0, 4, 8, 12, 16, 24, 32, 44, 48, 56, 64, 80];
 const GUTTER_NARROW = 20;
 // site/DESIGN.md, "Shapes": 0 (code), 4 (frames), 8 (controls), 999 (round
 // controls)
@@ -372,9 +372,6 @@ function inspect(cfg) {
   if (lang === 'en' && cfg.pc) {
     for (const el of document.querySelectorAll('.site-markdown-content :is(p, li)')) {
       if (!visible(el) || el.closest('.expressive-code, .diagram, table')) continue;
-      // The capability heading and its description are distinct columns.
-      // Measure the description as prose without joining it to the heading.
-      if (el.matches('.capability-list > li')) continue;
       for (const l of lines(el)) if (l.chars > 90) fail(el, `a line of ${l.chars} characters, over 90: "${l.text.slice(0, 40)}..."`);
     }
   }
@@ -425,7 +422,7 @@ function inspect(cfg) {
   if (isHome && cfg.width > 0) {
     const h1 = document.querySelector('h1#_top');
     const n = h1 ? lines(h1).length : 0;
-    const max = (cfg.phone ? 2 : 1) + (lang === 'en' ? 1 : 0);
+    const max = (cfg.phone ? 3 : 2) + (lang === 'en' ? 1 : 0);
     if (!n) fails.push('the home page has no visible h1#_top');
     else if (n > max) fail(h1, `the home page heading takes ${n} lines at ${cfg.width} px, over ${max}`);
     cfg.counts.homeHeading = n;
@@ -444,7 +441,7 @@ function inspect(cfg) {
   }
   if (cfg.pc && !isHome) {
     const content = document.querySelector('.site-markdown-content');
-    const maxWidth = 38 * rootPx;
+    const maxWidth = 42.5 * rootPx;
     const widths = [];
     for (const el of content?.querySelectorAll(':scope > p:not(.caption), :scope > .expressive-code') ?? []) {
       if (!visible(el)) continue;

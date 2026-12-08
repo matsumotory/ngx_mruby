@@ -2349,6 +2349,15 @@ assets. Motion must help explain a real state or flow and retain its meaning
 when reduced motion is enabled. Do not add decorative left-edge lines.
 Read [Layout and type hierarchy](#layout-and-type-hierarchy) for shared roles.
 
+**Read a continuous section, including temporary states.** The reading-order
+correction of 2026-12-08 in `site/DESIGN.md` supersedes the earlier paired
+heading/description and code columns. Follow heading, explanation,
+configuration, handler and sources without horizontal jumps. Review the gap
+between two complete examples: it must separate examples more clearly than
+it separates an explanation from its code. Click copy and inspect the success
+message while it is visible, then after it disappears, with normal and enlarged
+text. Stable idle boxes and correct clipboard bytes alone do not pass this check.
+
 **Inspect the complete journey.** Follow the home page into installation
 and the documentation. Check the v2 entry when affected. Current entry
 pages must describe current use; do not lead with an old wiki introduction or

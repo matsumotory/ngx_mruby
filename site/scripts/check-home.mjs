@@ -82,7 +82,7 @@ function checkHome(tree, lang, release, prerelease, problem) {
   }
   const samples = section('samples-title');
   const items = elements(samples).filter((e) => hasClass(e, 'sample-item'));
-  if (items.map((e) => e.properties?.dataExample).join() !== 'route,budget,usage') problem('the examples must show route, budget and usage in that order');
+  if (items.map((e) => e.properties?.dataExample).join() !== 'route,usage,budget') problem('the examples must show routing, streamed usage and charging in request order');
   for (const item of items) {
     const id = item.properties?.dataExample;
     const example = examples[id];

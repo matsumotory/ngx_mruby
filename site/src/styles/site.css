@@ -10,6 +10,7 @@
 
 /* 4.4 Families and body text */
 html {
+  --site-content-gap-y: var(--space-5);
   font-family: var(--font-body);
 }
 body {
@@ -18,7 +19,7 @@ body {
 }
 
 /* Document prose, code, tables and headings use the same readable column.
-   Home sections assign complete paired columns where a shorter measure helps. */
+   Home content follows that same vertical reading order. */
 :root[data-has-sidebar] {
   --site-content-width: var(--measure);
 }
@@ -93,17 +94,16 @@ h1#_top {
   overflow-wrap: anywhere;
 }
 
-/* 4.5: space above a heading at least twice the space below: h2 48 and 16,
-   h3 32 and 8. The Markdown plugin wraps each heading in .site-heading-wrapper. */
+/* Reading rhythm: sections 56px above / 16px below, subsections 44px / 16px. The Markdown plugin wraps each heading in .site-heading-wrapper. */
 .site-markdown-content .site-heading-wrapper.level-h2,
 .site-markdown-content h2:not(:where(.not-content *, .site-heading-wrapper *)) {
-  margin-top: var(--space-7);
+  margin-top: var(--space-section);
   margin-bottom: var(--space-4);
 }
 .site-markdown-content .site-heading-wrapper.level-h3,
 .site-markdown-content h3:not(:where(.not-content *, .site-heading-wrapper *)) {
-  margin-top: var(--space-6);
-  margin-bottom: var(--space-2);
+  margin-top: var(--space-subsection);
+  margin-bottom: var(--space-4);
 }
 .site-markdown-content :is(.site-heading-wrapper.level-h2, .site-heading-wrapper.level-h3) + *,
 .site-markdown-content :is(h2, h3):not(:where(.not-content *, .site-heading-wrapper *)) + * {

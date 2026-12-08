@@ -36,7 +36,8 @@ async function checkHome(page, copy) {
     await checkBlock(pre, commands);
     expected.push(commands);
   }
-  for (const [id, example] of Object.entries(examples)) {
+  for (const id of ['route', 'usage', 'budget']) {
+    const example = examples[id];
     const item = home.locator(`.sample-item[data-example="${id}"]`);
     const blocks = item.locator('.sample-pair pre');
     assert.equal(await blocks.count(), 2, `${id} has two visible blocks`);
@@ -45,6 +46,21 @@ async function checkHome(page, copy) {
       await checkBlock(blocks.nth(i), code);
       expected.push(code);
     }
+  }
+  const reading = await home.evaluate(el => {
+    const bounds = node => { const r = node.getBoundingClientRect(); return {left:r.left, right:r.right, top:r.top, bottom:r.bottom, width:r.width}; };
+    const column = bounds(el);
+    const samples = [...el.querySelectorAll('.sample-item')].map(item => [
+      item.querySelector('h3'), item.querySelector('.sample-intro p'),
+      ...item.querySelectorAll('.sample-pair > *'), item.querySelector('.sample-sources'),
+    ].map(bounds));
+    return {column, viewport:innerWidth, samples};
+  });
+  assert.ok(reading.column.width <= 681, 'the reading column stays within 680px');
+  assert.ok(Math.abs(reading.column.left + reading.column.right - reading.viewport) <= 2, 'the reading column is centered');
+  for (const sequence of reading.samples) for (const [i, box] of sequence.entries()) {
+    assert.ok(Math.abs(box.left - reading.column.left) <= 1, 'heading, explanation, configuration, handler and sources share a reading axis');
+    if (i) assert.ok(box.top >= sequence[i - 1].bottom - 1, 'the next part follows below the previous part without a horizontal jump or overlap');
   }
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'no overall horizontal scroll');
   if (copy) {
