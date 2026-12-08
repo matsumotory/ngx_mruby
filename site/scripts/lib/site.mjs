@@ -34,22 +34,15 @@ export const contentRoot = path.join(siteDir, 'src', 'content', 'docs');
 export const contentDir = contentRoot;
 // The 2.x build has no home pages: docs/README.md is its index, /v2/.
 export const HOME_PAGES = SITE_VERSION === 2 ? [] : ['index.mdx', 'ja/index.mdx'];
-// Homepage rendering and canonical sample dependencies. A commit to one of
+// Homepage rendering and release metadata dependencies. A commit to one of
 // these sources advances the homepage's last-updated date.
 export const HOME_SOURCES = SITE_VERSION === 2 ? [] : [
   'site/src/components/HomeV3.astro',
   'site/src/components/HomeTitle.astro',
   'site/src/components/ProjectBadges.astro',
-  'site/src/lib/home-examples.mjs',
   'site/scripts/lib/release-state.mjs',
   'site/scripts/lib/project-badges.mjs',
   'site/src/styles/home-v3.css',
-  'examples/agent-proxy/nginx.conf',
-  'examples/agent-proxy/proxy.rb',
-  'test/t/cases/agent_reference.rb',
-  'test/conf/conf.d/85-guide-event-filter.conf',
-  'test/html/guide_event_filter.rb',
-  'test/t/cases/guides.rb',
 ];
 export const manifestFile = path.join(siteDir, 'generated', 'pages.json');
 export const distDir = path.join(siteDir, 'dist');
@@ -127,6 +120,7 @@ export function japaneseNoticePages(pages) {
 export const SIDEBAR_ORDER = {
   'guides/install': 1,
   'guides/agent-proxy': 2,
+  'guides/proxy-examples': 2.5,
   'guides/routing': 3,
   'guides/access-control': 4,
   'guides/rate-limit': 5,

@@ -71,7 +71,7 @@ const SITE = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 // a page with a diagram, and reference pages rendered from docs/; in
 // English and Japanese. /ja/docs/ has the h2 with <wbr> of step 1. Step 4
 // adds the pages it writes.
-export const PAGES = ['/', '/ja/', '/concepts/request-phases/', '/ja/concepts/request-phases/', '/reference/directives/', '/guides/install/', '/ja/docs/', '/start/', '/ja/start/', '/guides/mcp-gateway/', '/ja/guides/mcp-gateway/', '/guides/edge-control/', '/ja/guides/edge-control/', '/guides/routing/', '/guides/use-cases/', '/reference/build/', '/reference/ruby/', '/concepts/', '/concepts/filters/', '/concepts/async/', '/concepts/lifetimes/', '/guides/agent-proxy/', '/security/', '/security/trust-boundary/', '/contributing/', '/releases/', '/docs/'];
+export const PAGES = ['/', '/ja/', '/concepts/request-phases/', '/ja/concepts/request-phases/', '/reference/directives/', '/guides/install/', '/ja/docs/', '/start/', '/ja/start/', '/guides/mcp-gateway/', '/ja/guides/mcp-gateway/', '/guides/edge-control/', '/ja/guides/edge-control/', '/guides/routing/', '/guides/use-cases/', '/reference/build/', '/reference/ruby/', '/concepts/', '/concepts/filters/', '/concepts/async/', '/concepts/lifetimes/', '/guides/agent-proxy/', '/guides/proxy-examples/', '/ja/guides/proxy-examples/', '/security/', '/security/trust-boundary/', '/contributing/', '/releases/', '/docs/'];
 // A last line of one or two characters fails on every page of PAGES
 // (step 4 fixed the last ones that were notes).
 const LAST_LINE_STRICT = new Set(PAGES);
@@ -89,7 +89,7 @@ const SCALE = {
 // 17 px); above 640 px it is 16 px.
 const ROOT = { maxWidth: 640, columnEm: 21.875, min: 16, max: 16 };
 // 4.5: --space-1 to --space-9, and 20 px, the narrow gutter of 4.5.
-const SPACES = [0, 4, 8, 12, 16, 24, 32, 44, 48, 56, 64, 80];
+const SPACES = [0, 4, 8, 12, 16, 24, 32, 36, 48, 64, 80, 96];
 const GUTTER_NARROW = 20;
 // site/DESIGN.md, "Shapes": 0 (code), 4 (frames), 8 (controls), 999 (round
 // controls)

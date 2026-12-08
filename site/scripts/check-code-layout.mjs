@@ -24,7 +24,7 @@ import { examples } from '../src/lib/home-examples.mjs';
 const site = path.resolve(new URL('..', import.meta.url).pathname);
 const dist = path.resolve(process.argv[2] || path.join(site, 'dist'));
 const allPages = fs.readdirSync(dist, { recursive: true }).filter(p => /(^|\/)index\.html$/.test(p)).map(p => '/' + p.replace(/index\.html$/, ''));
-const representatives = ['/', '/ja/', '/start/', '/ja/start/', '/guides/agent-proxy/', '/ja/guides/agent-proxy/', '/v2/', '/v2/ja/', '/v2/reference/ruby/', '/v2/ja/reference/ruby/'];
+const representatives = ['/', '/ja/', '/start/', '/ja/start/', '/guides/agent-proxy/', '/ja/guides/agent-proxy/', '/guides/proxy-examples/', '/ja/guides/proxy-examples/', '/v2/', '/v2/ja/', '/v2/reference/ruby/', '/v2/ja/reference/ruby/'];
 const {pages,stressPages} = codePageScope(allPages, representatives, scopedPages(dist), process.env.SITE_CI_VERSION);
 const failures = [];
 let count = 0;
@@ -212,8 +212,8 @@ try {
         await inspect(page, `${engine.name()} ${route} ${width} enlarged=${enlarged}`, enlarged);
         // Keyboard activation and raw clipboard bytes, checked against source
         // files (not merely against the rendered button's own data attribute).
-        if ((route === '/' || route === '/ja/') && !enlarged && engine === chromium) {
-          const sampleButtons = await page.locator('.sample-item .copy button').all();
+        if ((route === '/guides/proxy-examples/' || route === '/ja/guides/proxy-examples/') && !enlarged && engine === chromium) {
+          const sampleButtons = await page.locator('.site-markdown-content .copy button').all();
           assert.equal(sampleButtons.length, 6, 'all six sample blocks receive a keyboard copy check');
           for (const button of sampleButtons) {
             const raw = (await button.getAttribute('data-code')).replaceAll('\x7f', '\n');

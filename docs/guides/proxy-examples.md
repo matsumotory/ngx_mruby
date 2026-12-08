@@ -2,15 +2,13 @@
 
 Follow a request through three stages of a model API proxy:
 
-1. [Route by model name](#route): check the requested model and select its upstream.
-2. [Read streamed usage](#usage): read token counts while nginx relays the response.
-3. [Charge usage to the key](#budget): add the reported usage and check the budget on later requests.
+1. [Route by model name](#1-route-by-model-name): check the requested model and select its upstream.
+2. [Read streamed usage](#2-read-streamed-usage): read token counts while nginx relays the response.
+3. [Charge usage to the key](#3-charge-usage-to-the-key): add the reported usage and check the budget on later requests.
 
 **Development version.** These excerpts come from the `next` branch of ngx_mruby v3. The model API proxy can be tried in v3.0.0-beta.1; `next` also includes prompt-cache accounting and requests uncompressed responses for usage measurement. The stable release line is v2.
 
 The first and third examples use the reference proxy. The second uses a separate Messages API integration test. Each section links to the complete configuration and test; the excerpts omit surrounding declarations and setup. To run the proxy, start with the [reference proxy guide](agent-proxy.md).
-
-<a id="route"></a>
 
 ## 1. Route by model name
 
@@ -44,13 +42,11 @@ end
 route(r, spec['provider'])
 ```
 
-An invalid JSON body or missing string-valued model gets 400. A model that is unknown, belongs to another API path or is not allowed for the key gets 403. nginx forwards an accepted request using the provider's credential in place of the client's.
+An invalid JSON body or missing string-valued model gets 400. A model that is unknown, belongs to another API path or is not allowed for the key gets 403. nginx forwards an accepted request using the credentials configured for the upstream instead of the incoming client key.
 
 - [nginx configuration](https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/nginx.conf#L115-L119)
 - [Ruby source](https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L51-L79)
 - [Integration test](https://github.com/matsumotory/ngx_mruby/blob/next/test/t/cases/agent_reference.rb)
-
-<a id="usage"></a>
 
 ## 2. Read streamed usage
 
@@ -86,8 +82,6 @@ The test checks that all four events reach the client unchanged and that the acc
 - [nginx configuration](https://github.com/matsumotory/ngx_mruby/blob/next/test/conf/conf.d/85-guide-event-filter.conf#L14-L19)
 - [Ruby source](https://github.com/matsumotory/ngx_mruby/blob/next/test/html/guide_event_filter.rb#L5-L13)
 - [Integration test](https://github.com/matsumotory/ngx_mruby/blob/next/test/t/cases/guides.rb)
-
-<a id="budget"></a>
 
 ## 3. Charge usage to the key
 

@@ -2,15 +2,13 @@
 
 モデルAPIを中継する処理を、リクエストが進む順に3つの段階で読みます。
 
-1. [モデル名で転送先を選ぶ](#route)：要求されたモデルを確認し、upstreamを選びます。
-2. [ストリームの使用量を読む](#usage)：nginxがレスポンスを中継する間に、トークン数を読みます。
-3. [使用量をキーに加算する](#budget)：取得した使用量を集計し、次のリクエストで予算を確認します。
+1. [モデル名で転送先を選ぶ](#1-モデル名で転送先を選ぶ)：要求されたモデルを確認し、upstreamを選びます。
+2. [ストリームの使用量を読む](#2-ストリームの使用量を読む)：nginxがレスポンスを中継する間に、トークン数を読みます。
+3. [使用量をキーに加算する](#3-使用量をキーに加算する)：取得した使用量を集計し、次のリクエストで予算を確認します。
 
 **開発版です。** このページは、ngx_mruby v3系の開発ブランチ`next`から抜粋しています。モデルAPIの中継はv3.0.0-beta.1から試せます。`next`ではプロンプトキャッシュの使用量も集計し、使用量を計測するために非圧縮のレスポンスを要求します。現在の安定版はv2系です。
 
 1番目と3番目はリファレンス実装のプロキシ、2番目はMessages APIを中継する独立した結合テストの例です。抜粋では周囲の宣言や初期化を省いています。各節の末尾から完全な設定とテストを確認できます。プロキシを動かす手順は、[モデルAPIの中継](agent-proxy.md)にあります。
-
-<a id="route"></a>
 
 ## 1. モデル名で転送先を選ぶ
 
@@ -44,13 +42,11 @@ end
 route(r, spec['provider'])
 ```
 
-JSONが不正な場合や、文字列のモデル名がない場合は400を返します。未登録のモデル、APIのパスに合わないモデル、キーに許可していないモデルには403を返します。受け付けたリクエストは、クライアントの認証情報をプロバイダの認証情報に置き換えて転送します。
+JSONが不正な場合や、文字列のモデル名がない場合は400を返します。未登録のモデル、APIのパスに合わないモデル、キーに許可していないモデルには403を返します。受け付けたリクエストには、受信したクライアントキーの代わりに、転送先用に設定された認証情報を使います。
 
 - [nginxの設定](https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/nginx.conf#L115-L119)
 - [Rubyのソース](https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L51-L79)
 - [結合テスト](https://github.com/matsumotory/ngx_mruby/blob/next/test/t/cases/agent_reference.rb)
-
-<a id="usage"></a>
 
 ## 2. ストリームの使用量を読む
 
@@ -86,8 +82,6 @@ end
 - [nginxの設定](https://github.com/matsumotory/ngx_mruby/blob/next/test/conf/conf.d/85-guide-event-filter.conf#L14-L19)
 - [Rubyのソース](https://github.com/matsumotory/ngx_mruby/blob/next/test/html/guide_event_filter.rb#L5-L13)
 - [結合テスト](https://github.com/matsumotory/ngx_mruby/blob/next/test/t/cases/guides.rb)
-
-<a id="budget"></a>
 
 ## 3. 使用量をキーに加算する
 
