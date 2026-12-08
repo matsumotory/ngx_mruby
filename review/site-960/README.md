@@ -1,20 +1,18 @@
 # PR #960 screen evidence
 
-Latest capture and source: [`d7cd35ac28a77455c86578a3505a8cdc8a6e1628`](https://github.com/matsumotory/ngx_mruby/commit/d7cd35ac28a77455c86578a3505a8cdc8a6e1628).
-Captured on 2026-12-08. This folder contains 100 screenshots: 96 at normal
-text size and 4 at 200% text size. They show the rendered English and Japanese
-home pages and model API configuration guide, in light and dark themes.
-
-The initial capture used [`8b07539d2`](https://github.com/matsumotory/ngx_mruby/commit/8b07539d2702256acbe928ce82b7c8f16f7c8a55).
-After integrating the latest `next`, all 100 images were captured again from
-`d7cd35ac2`. All 100 recaptured images are byte-identical to the published
-images (SHA-256 checked), so the image files remain unchanged.
+Latest capture and source: [`949003e521bf380bd61c2857dcfaf225b99aa7c8`](https://github.com/matsumotory/ngx_mruby/commit/949003e521bf380bd61c2857dcfaf225b99aa7c8).
+Captured on 2026-12-08. This folder contains 104 screenshots: 96 at normal
+text size, 4 mobile release crops at 200% text size, and 4 heading crops at
+543px width. They show the rendered English and Japanese home pages and
+model API configuration guide, in light and dark themes.
 
 | Browser | Viewport | Mode |
 |---|---|---|
 | Chromium | 1440 × 900 | Desktop |
 | Chromium | 2000 × 900 | Desktop |
 | WebKit | 402 × 664 | Mobile |
+| Chromium | 543 × 900 | Desktop, heading crops |
+| WebKit | 543 × 900 | Mobile, heading crops |
 
 Home routes: `/` and `/ja/`. Guide routes: `/guides/proxy-examples/` and
 `/ja/guides/proxy-examples/`. Filenames name the browser viewport; full-page
@@ -72,3 +70,16 @@ at a 402 × 664 mobile viewport.
 | ja | dark | [200% text](webkit-home-ja-dark-402x664-release-text-200.png) |
 | en | light | [200% text](webkit-home-en-light-402x664-release-text-200.png) |
 | en | dark | [200% text](webkit-home-en-dark-402x664-release-text-200.png) |
+
+## Heading at 543px width
+
+Japanese home-page heading in the light theme, at 100% and 200% text size
+(root font size 16px and 32px). These crops include the header and heading.
+Chromium uses desktop mode; WebKit uses mobile mode. The device scale factor is 1.
+
+| Browser | Text size | Heading |
+|---|---|---|
+| chromium | 100% | [Heading](chromium-home-ja-light-543x900-title-text-100.png) |
+| chromium | 200% | [Heading](chromium-home-ja-light-543x900-title-text-200.png) |
+| webkit | 100% | [Heading](webkit-home-ja-light-543x900-title-text-100.png) |
+| webkit | 200% | [Heading](webkit-home-ja-light-543x900-title-text-200.png) |
