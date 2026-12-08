@@ -77,8 +77,9 @@ async function followLinks(page, route) {
   const destinations = [
     ['.install-row[data-install="source"]', `${prefix}/guides/install/`],
     ['.install-row[data-install="docker"]', `${prefix}/guides/agent-proxy/`],
-    ['.v3-intro', `${prefix}/docs/`],
-    ['.v3-intro', route === '/ja/' ? '/v2/ja/' : '/v2/'],
+    ['.v3-intro .actions', `${prefix}/docs/`],
+    ['.v3-intro .v3-meta', `${prefix}/docs/`],
+    ['.v3-intro .v3-meta', route === '/ja/' ? '/v2/ja/' : '/v2/'],
   ];
   for (const [from, href] of destinations) {
     const link = page.locator(`${from} a[href="${href}"]`);
