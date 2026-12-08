@@ -20,6 +20,12 @@ v3 plan); the run of Claude Code and Codex of step 8 was done on
 2026-12-08 with the version of #945. The row of the site in
 `docs/HANDOFF.md` has their state.
 
+The [current homepage direction](#homepage-direction-adopted-on-2026-12-08)
+records the later decision on the AI gateway and the site rebuild. It
+governs the home page where the dated iterations below or the middleware
+handover in [#954](https://github.com/matsumotory/ngx_mruby/pull/954)
+describe an earlier direction, a different hero or an open design question.
+
 Evidence: the site map and writing plan of 3.2 and 3.3, and 3.5, section
 4, section 6 and section 7 rest on `next` at 73fc9098f and on the source of
 the owner's three sites (4.1), read on 2026-10-15. The rest rests on
@@ -625,6 +631,9 @@ replaced by the rebrand (`site/DESIGN.md`).
 
 ### What the newest pre-release gives now (2026-11-25)
 
+Historical design record. See the [current homepage direction](#homepage-direction-adopted-on-2026-12-08)
+for version links, the presentation of capabilities and performance evidence.
+
 The rebrand (confirmed by the owner on 2026-12-08) changed three parts of
 the layout below, which `site/DESIGN.md` now holds: the capabilities read in
 one column at every width, the three new ones in full and the five earlier
@@ -723,6 +732,9 @@ each kept apart from what is planned:
   a link to its explanation until a pre-release has it.
 
 ### The shared dictionary on the home page, and one explanation per v3 feature (2026-12-06)
+
+Historical design record. The [current homepage direction](#homepage-direction-adopted-on-2026-12-08)
+places the shared dictionary in the usage-budget example and its guide.
 
 The owner decided on 2026-12-06 to put the shared dictionary
 (`mruby_shared_dict`, `Nginx::SharedDict`, since 3.0.0-alpha.4) forward as
@@ -2131,6 +2143,10 @@ MCP conformance, formal v3 release or completed planned API is claimed.
 
 ### Shared homepage layout
 
+This layout records the earlier iteration. The
+[current homepage direction](#homepage-direction-adopted-on-2026-12-08)
+and the site design define the shared layout for the rebuild.
+
 The hero, section headings, examples, use-case groups, documentation links
 and footer share the 1032 px outer container and its left axis. Prose uses
 `--measure` inside that container. The Japanese hero uses its existing text
@@ -2253,6 +2269,40 @@ exception to these three homepage steps; unrelated transitions retain their
 existing limit. Review the real desktop/mobile layout and first-reader
 comprehension before treating the iteration as accepted.
 
+### Homepage direction adopted on 2026-12-08
+
+The site follows middleware OSS documentation patterns. The home page
+leads with the [v3 direction](v3-plan.md#1-purpose), an nginx-based
+gateway for AI applications that combine models, agents and MCP
+components. It states that model API relay is the first implementation,
+names what the pre-release can do now, and links to the design status of
+broader gateway work. The page explains Ruby as the policy mechanism
+and nginx as the transport. The [public beta.1 report](https://research.sakura.ad.jp/blog/ngx-mruby-v3-beta1-report)
+gives context for the reference proxy and its evidence.
+
+1. Use the short heading “An nginx gateway for AI applications.” /
+   「AIアプリケーションのためのnginxゲートウェイ。」 and give
+   installation and documentation clear entry points. Name the
+   pre-release and stable v2, with v-prefixed release tags.
+2. Show source installation commands and the Docker source build
+   alongside links to the build requirements and dynamic module guide.
+   Show the implemented capabilities, then short static nginx and Ruby
+   excerpts with links to their source files and verification.
+3. Give the shared dictionary its place in the usage-budget example.
+   Explain v2 and v3 status, then link from a brief roadmap to the
+   planned uses. Lead the documentation links with common tasks.
+4. Keep the reading order visible without a model switch, a traced
+   request, value marks, a legend or a section about trying the project
+   without a provider API key. Keep measured comparisons in the release
+   evidence and technical guides. Preserve ordinary navigation and code
+   copy controls.
+5. Share the content edges across sections and use the footer and
+   new palette and faces recorded for review in the site design. Keep
+   prose and wide code in a clear reading order on desktop and phone.
+
+The earlier homepage iterations preserve their original evidence. Review
+the new rendered pages under the acceptance procedure below.
+
 ### Site design acceptance
 
 Read this section when starting or resuming site work, before changing content
@@ -2261,8 +2311,9 @@ homepage, trial path, documentation navigation, examples and version entry
 pages. These are the sessions' working procedures; they do not change the
 repository's authorization, security, review or merge rules.
 
-**Choose the references for the job.** "Sources" of `site/DESIGN.md` lists
-the sites of the survey of 2026-12-07 and what was taken from each. When a
+**Choose the references for the job.** The middleware survey in #954
+records the homepage and documentation patterns it observed. "Sources" of
+the site design records the references for the current design. When a
 change needs more, inspect real desktop and mobile pages, recording the URL, date,
 reading order and what the code, illustration or motion helps the reader
 understand. Use the relevant observations, not a collage of their components.
@@ -2281,16 +2332,14 @@ the supported purpose or operation; reject slogans and claims whose meaning
 only becomes clear in a later explanation. A test fixture is evidence, not
 automatically a complete user recipe or a verified external integration.
 
-**Make one use case intelligible.** The overview should connect purpose,
-example, code/result and a matching trial action in one reading sequence.
-Keep detailed contracts and evidence in canonical docs. A trial of a basic
-handler must not imply that it exercises the LLM proxy. v3 is the main product
-direction and remains in development; the released 2.7 entry must be easy to
-find. MCP construction ideas must remain distinct from verified LLM recipes.
-Do not invent API normalization, provider compatibility, OAuth, billing or
-performance benefits. An interactive route example must expose its input,
-decision and selected destination together, including an unambiguous selected
-state. Arrows alone and disconnected nouns are not a diagram.
+**Make the current implementation intelligible.** The home page should
+connect the AI gateway direction to a concrete model API task, the
+installed module, short examples and the corresponding guide. A reader
+should understand the inputs, decisions and observable behavior by reading
+down the page. Give v2 a clear entry and mark the v3 pre-release as such.
+Show planned MCP behavior with its development status, and check the
+bounds of any claim about API formats, provider compatibility, spending
+limits or performance against the canonical guide and evidence.
 
 Follow `site/DESIGN.md` for the colors, type, shapes, motion and components,
 and judge the background, typography, controls and diagrams together. Personal reference photographs are not public
@@ -2298,8 +2347,8 @@ assets. Motion must help explain a real state or flow and retain its meaning
 when reduced motion is enabled. Do not add decorative left-edge lines.
 Read [Layout and type hierarchy](#layout-and-type-hierarchy) for shared roles.
 
-**Inspect the complete journey.** Follow the overview's main action into the
-trial and docs, and check the stable-version entry when affected. Current entry
+**Inspect the complete journey.** Follow the home page into installation
+and the documentation. Check the v2 entry when affected. Current entry
 pages must describe current use; do not lead with an old wiki introduction or
 historical benchmark. Preserve useful historical references and contracts when
 moving old material. Group navigation by reader task, with a clear destination
@@ -2336,16 +2385,22 @@ at 1440 by 900 px in Chromium and iPhone Safari at 402 by 664 px in WebKit.
 No other widths, browsers or font combinations are added. The replacement
 of Starlight (5.4) sets the mobile pattern to 402px. The content area has
 a fixed width, so a correct
-rendering at full screen is what the PC pattern establishes. All Japanese
-pages are validated with the served Noto Sans JP (`--ja-face noto` lets a
-run on macOS see what CI sees), and the Japanese home page also with
-Hiragino Sans where available. This does not change the runtime stack,
-which prefers Hiragino Sans where installed and falls back to Noto Sans JP.
-The Japanese home heading's two-line wording and responsive size from #697
-remain unchanged. `site/scripts/lib/patterns.mjs` holds the two patterns;
-the scripts measure each engine in its own pattern. 4.9 stays the design
-guidance for writers at narrow widths; its measurement is the iPhone
-pattern.
+rendering at full screen is what the PC pattern establishes. The runtime
+prefers served Noto Sans JP, which the checks select with `--ja-face noto`.
+Also check the Japanese home page with Hiragino Sans where available using
+`--ja-face hiragino`. Read the current Japanese heading's phrase wrapping
+in both settings with responsive sizing from the shared tokens.
+`site/scripts/lib/patterns.mjs` holds the two patterns. The scripts measure
+each engine in its own pattern. Use the iPhone pattern to measure the
+narrow-screen guidance of 4.9.
+
+**Get the owner's approval on rendered screens.** Keep the site rebuild as
+a draft during checks and review. Show the ordered English and Japanese
+pages on desktop at 1440 and 2000 px and on a 402 px phone, in light and
+dark modes. Include the affected guide and stable entry when the shared
+layout changes. The owner approves the rendered design before merge.
+The additional desktop screenshot belongs to visual review. The automated
+layout patterns are the two defined above.
 
 **Leave a reproducible checkpoint.** In the PR, record the rule sections read,
 content outline and evidence, reference observations, tested head, actual URLs

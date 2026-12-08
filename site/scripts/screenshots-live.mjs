@@ -97,11 +97,12 @@ async function visitContext(engine, width, height, lang, pages) {
       await page.screenshot({ path: path.join(out, `${base}-footer.png`) });
       await page.screenshot({ path: path.join(out, `${base}-full.png`), fullPage: true });
       if (id === 'home') {
-        await page.locator('.route-controls button[data-model="b"]').click();
-        assert.equal(await page.locator('.v3-flow').getAttribute('data-route'), 'b');
-        await page.waitForFunction(() => document.getAnimations().every(animation => animation.playState !== 'running'));
-        await page.locator('.route-result:visible').scrollIntoViewIfNeeded();
-        await page.screenshot({ path: path.join(out, `${base}-model-b-result.png`) });
+        const samples = page.locator('.sample-item .sample-pair');
+        assert.equal(await samples.count(), 3, 'three static nginx and Ruby examples');
+        for (const sample of await samples.all()) {
+          assert.equal(await sample.locator('pre:visible').count(), 2, 'both sides of the sample are visible');
+        }
+        await page.locator('.sample-item[data-example="route"]').screenshot({ path: path.join(out, `${base}-example.png`) });
       }
       assert.deepEqual(blocked, [], 'unexpected request outside the read-only page boundary was blocked');
       assert.deepEqual(errors, [], 'page exception or failed resource request');

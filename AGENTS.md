@@ -26,14 +26,36 @@ Ruby. It is built as a static or dynamic module of unpatched nginx.
 
 ## Presenting v3
 
-The owner decided on 2026-11-25 that v3 is presented so that users see what it gives them now and where it is heading, and do not conclude that 2.x is enough. This concerns how the work is shown, not its order: the order of work in section 6 of `docs/proposals/v3-plan.md` stays, with stability before new capabilities.
+The owner decided on 2026-12-08 to develop v3 specifically for the AI
+gateway layer of applications that combine models, agents and MCP
+components. The working hypothesis is that HTTP forwarding becomes basic
+infrastructure and that more of the control operators need moves to the
+layer that connects those components. nginx relays the bytes. Ruby in
+ngx_mruby expresses the policies that need to run at that boundary.
+The model API relay in v3.0.0-beta.1 is the first implementation. MCP
+authorization and the wider gateway uses are still planned.
+[The v3 plan](docs/proposals/v3-plan.md#1-purpose) records the direction
+and the existing order of work, with stability before new capabilities.
 
-The owner decided on 2026-12-06 that each capability that only v3 has is explained on its own, one by one, and that the shared dictionary is put forward in a section of its own on the home page, directly below the hero, with the text of the hero unchanged.
+The bilingual home page leads with that direction and the model API use
+that readers can try today. It presents installation, capabilities,
+short static examples with test evidence, release status and links to
+the guides. The shared dictionary appears in the usage-budget example
+and its guide. The roadmap has a brief entry to the planned uses.
+These replace the earlier requirements for a dedicated shared dictionary
+section under the hero and several planned-use entries on the home page.
+Follow [Site design acceptance](docs/proposals/site.md#site-design-acceptance)
+for the rendered review and the owner's approval before merge.
 
 How sessions apply it (their procedure, not a decision of the owner):
 
 - The GitHub release of every pre-release of 3.0.0, and of 3.0.0, starts with what the release brings and what comes next, before the behavior changes ("The GitHub release" in `docs/releases/README.md` has the form). What it brings: the measured changes against the release that the check before the tag compared it with, the capabilities and fixes that a configuration or script can use, and how to try them. What comes next: the planned capabilities that the release does not have, each written as planned, with links to the plan and to the list of uses (`docs/proposals/edge-control.md`).
-- A pull request to `next` that adds a capability that 2.x does not have writes, in the same pull request, a guide or a section of a guide in English and in Japanese (`docs/guides/`, `docs/ja/guides/`) with four parts: what goes wrong on 2.x without it, how to write it on v3, an example that a test runs (a `sample` block, "Samples" in 3.5 of `docs/proposals/site.md`), and its limits. In the same pull request, the home page links to that explanation: from the paragraph of the parts on `next` in `site/src/components/PlannedUseCases.astro` until a pre-release contains the capability, and from the list of what the newest pre-release gives (`site/src/components/V3Now.astro`) once one does; the shared dictionary is linked from its own section below the hero (`site/src/components/SharedDictHome.astro`) instead.
+- A pull request to the development branch that adds a capability that v2
+  does not have writes a guide or a section of a guide in English and in
+  Japanese. Explain the v2 limitation, the v3 configuration, an example
+  that a test runs (a sample block, "Samples" in 3.5 of the site proposal),
+  and the limits. Link to it from the home page in the same pull request.
+  Mark it as development-branch work until a pre-release contains it.
 - A pull request to `next` that adds a recipe that runs, or a measured change that these texts quote, updates the pages of the site that present v3 (the home page and its use cases) in the same pull request, or names the pull request that will.
 - Nothing planned is written as available: a use stays "designing" or "direction" until a test runs it, as the list of uses defines.
 - A sample, guide or page that names a provider's API or client (the Anthropic API, the OpenAI API, Claude Code, Codex and the like) is checked against that provider's published terms and brand rules before it is merged, and the pull request records the sources it read, with their dates. Product names appear in body text that states a fact of compatibility, not as the subject of a heading.

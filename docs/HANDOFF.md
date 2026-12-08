@@ -2672,6 +2672,25 @@ checking whether a decision fits the evidence and requirements.
   3. The accent is ruby (decided on 2026-12-07, against a wine red), which
      ties the site to Ruby. It replaces the copper accent. Written into
      `site/DESIGN.md` by #946.
+- **2026-12-08, AI gateway specialization and the site rebuild.** Adopted
+  decision of the owner. The owner expects HTTP forwarding to become basic
+  infrastructure and operator control to move toward the layer that
+  combines an AI application's models, agents and MCP components. The
+  owner described the goal for ngx_mruby as
+  「それに最適化して支援できるといいなと思ってる」. v3 specializes in
+  that AI gateway layer. The model API relay in v3.0.0-beta.1 is the first
+  implementation, and MCP tool policy remains planned. The
+  [public beta.1 report](https://research.sakura.ad.jp/blog/ngx-mruby-v3-beta1-report)
+  describes the earlier research framing and the measured implementation.
+  [The plan](proposals/v3-plan.md#1-purpose) records the development
+  direction. The site explains that direction, uses the new heading and
+  replaces the earlier dedicated shared dictionary section and planned-use
+  listing with a budget example and a short roadmap entry. The owner
+  authorized replacement of the palette and faces from #946. The rebuild
+  uses the middleware OSS layout, static code samples and documentation
+  paths set out in the [current homepage direction](proposals/site.md#homepage-direction-adopted-on-2026-12-08).
+  The owner reviews the rendered pages before approving a merge. Scope:
+  v3's positioning and the site. The code work follows the existing plan.
 - **2026-12-07, the hero and the planned uses of the home page, and the
   design of the site.** Three decisions of the owner, adopted.
   1. The hero of the home page: its primary button becomes "try it
@@ -3286,6 +3305,18 @@ checking whether a decision fits the evidence and requirements.
 
 ## Work in progress
 
+### Site rebuild for the AI gateway direction
+
+Codex owns the home pages and the shared site layout on
+`codex/site-middleware-oss` with target `next`. The design decisions
+from [#954](https://github.com/matsumotory/ngx_mruby/pull/954) supply the
+middleware-site structure. The later decision above resolves its open
+questions on the hero, palette, faces, shared dictionary and roadmap.
+[#955](https://github.com/matsumotory/ngx_mruby/pull/955) is the separate
+version-naming work. Draft pull request pending. Confirm the current base,
+run the site checks, review the rendered pages independently and show them
+to the owner before merging.
+
 ### Japanese pages of the site
 
 - [#705](https://github.com/matsumotory/ngx_mruby/pull/705) (base `next`,
@@ -3342,6 +3373,7 @@ Taken up and still open: none.
 | The generated reference of the site (Pillar F of the plan): the directives from the `ngx_command_t` tables, the Ruby API with YARD and yard-mruby, the C API with Doxygen. `site/scripts/check-reference.mjs` checks, among other things, that each directive name has a heading in `docs/directives/README.md`; the pages are written by hand | `next` | Ready to start; no step of section 6 of the site proposal produces it yet |
 | ClusterFuzzLite with a fuzzer that drives request headers, variables and SNI through mruby handlers (the Pillar E row of the plan, 3.7); there is no `.clusterfuzzlite/` yet. Without it, no check feeds generated input to the C code that passes these values to mruby, and a defect there is found only by reading the code or by a report | `next` | Ready to start |
 | A nightly build and run of the suite of `next` against the `master` branch of mruby (the Pillar E row of the plan, 3.1 and 3.7); the workflows build only the bundled mruby. Without it, a change of mruby that breaks ngx_mruby, or a fix that ngx_mruby waits for (the conversion of decimal strings in the row above), is seen only when the bundled mruby is updated | `next` | Ready to start |
+| Rebuild the site for the AI gateway specialization and record the adopted direction in the plan and site rules | `next` | In progress on `codex/site-middleware-oss`. Draft pull request pending. The next steps are the local site checks and the review of the rendered pages. Merge waits for the owner's approval of the design and the repository's review and merge conditions. |
 
 ## How a session continues
 

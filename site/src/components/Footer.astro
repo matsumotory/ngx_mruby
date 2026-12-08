@@ -1,13 +1,10 @@
 ---
 import { getSiteRoute } from '../route.mjs';
-// The previous and next links of documentation pages, then the footer of
-// every page (4.10): the project and who leads it, three groups of links
-// (documentation, the project, the language) and a line of the page's
-// metadata (its Markdown, the documents index and the last-updated date).
+// A full-width footer outside the document region. Page metadata and
+// language/version routes stay available on every page.
 import fs from 'node:fs';
 import path from 'node:path';
 import LastUpdated from './LastUpdated.astro';
-import Pagination from './Pagination.astro';
 import LanguageLink from './LanguageLink.astro';
 import { GITHUB_URL, strings, versionLink } from '../site-nav.mjs';
 import { BASE, GITHUB_REF, SITE_VERSION, homeLastCommitDate, pageOfRoute } from '../../scripts/lib/site.mjs';
@@ -40,34 +37,33 @@ if (route.entry.filePath && route.entry.filePath.endsWith('index.mdx')) {
 }
 ---
 
-<Pagination />
 <footer class="site-footer">
+  <div class="footer-inner">
   <div class="footer-main">
     <div class="footer-project">
       <p class="footer-wordmark">ngx_mruby</p>
-      <p>{lang === 'ja' ? 'nginxの処理をRubyで拡張するモジュールです。' : 'A module that extends nginx with Ruby.'}</p>
+      <p>{SITE_VERSION === 3 ? (lang === 'ja' ? 'AIアプリケーションを支えるnginxモジュール。' : 'An nginx module for AI application traffic and control.') : (lang === 'ja' ? 'nginxの処理をRubyで拡張するモジュール。' : 'Extend nginx request processing with Ruby.')}</p>
       <p>{lang === 'ja' ? <>開発：松本亮介（<a href="https://github.com/matsumotory">matsumotory</a>）</> : <>Led by Ryosuke Matsumoto (<a href="https://github.com/matsumotory">matsumotory</a>)</>}</p>
     </div>
     <nav class="footer-group" aria-labelledby="footer-docs">
-      <p class="footer-title" id="footer-docs">{lang === 'ja' ? '文書' : 'Documentation'}</p>
+      <h2 class="footer-title" id="footer-docs">{lang === 'ja' ? 'ドキュメント' : 'Documentation'}</h2>
       <ul>
-        {SITE_VERSION === 3 && <li><a href={`${p}/docs/`}>{lang === 'ja' ? '3.xのドキュメント' : '3.x docs'}</a></li>}
-        <li><a class="version-link" href={version.href}>{version.label}</a></li>
+        {SITE_VERSION === 3 && <li><a href={`${p}/docs/`}>{lang === 'ja' ? 'v3系のドキュメント' : 'v3 docs'}</a></li>}
+        <li><a class="version-link" href={version.href}>{lang === 'ja' ? (SITE_VERSION === 2 ? 'v3系のドキュメント' : 'v2系のドキュメント') : (SITE_VERSION === 2 ? 'v3 docs' : 'v2 docs')}</a></li>
         <li><a href={`${p}/releases/`}>{t.releases}</a></li>
-        <li><a href={`${p}/security/`}>{t.security}</a></li>
         {SITE_VERSION === 3 && <li><a href={`${p}/glossary/`}>{lang === 'ja' ? '用語集' : 'Glossary'}</a></li>}
       </ul>
     </nav>
     <nav class="footer-group" aria-labelledby="footer-project">
-      <p class="footer-title" id="footer-project">{lang === 'ja' ? 'プロジェクト' : 'Project'}</p>
+      <h2 class="footer-title" id="footer-project">{lang === 'ja' ? 'プロジェクト' : 'Project'}</h2>
       <ul>
         <li><a href={GITHUB_URL}>GitHub</a></li>
-        <li>{lang === 'ja' ? 'ライセンス：' : 'License: '}<a href={`${GITHUB_URL}/blob/${GITHUB_REF}/LICENSE`}>MIT</a></li>
+        <li><a href={`${p}/security/`}>{t.security}</a></li>
         <li><a href={`${p}/contributing/`}>{t.contributing}</a></li>
       </ul>
     </nav>
     <nav class="footer-group" aria-labelledby="footer-language">
-      <p class="footer-title" id="footer-language">{lang === 'ja' ? '言語' : 'Language'}</p>
+      <h2 class="footer-title" id="footer-language">{lang === 'ja' ? '言語' : 'Language'}</h2>
       <ul>
         <li><LanguageLink /></li>
       </ul>
@@ -77,5 +73,10 @@ if (route.entry.filePath && route.entry.filePath.endsWith('index.mdx')) {
     {markdown && <a class="doc-markdown" href={markdown}>{fallback ? 'Markdown (English)' : 'Markdown'}</a>}
     <a class="doc-index" href={`${BASE}/docs-index.json`}>{lang === 'ja' ? '文書索引のJSON' : 'Docs index JSON'}</a>
     <LastUpdated />
+  </div>
+  <div class="footer-legal">
+    <p>© 2014 ngx_mruby developers</p>
+    <p>{lang === 'ja' ? 'ライセンス：' : 'License: '}<a href={`${GITHUB_URL}/blob/${GITHUB_REF}/LICENSE`}>MIT</a></p>
+  </div>
   </div>
 </footer>

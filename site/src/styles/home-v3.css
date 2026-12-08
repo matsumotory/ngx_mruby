@@ -1,274 +1,56 @@
-/* The home pages (DESIGN.md, "Layout", home page): full-width heading, then the hero text and the short traced example. */
+/* The middleware overview: purpose, installation, capabilities and real samples. */
 html:has(.home-v3) .content-panel:first-of-type { padding-top: var(--space-8); }
-.home-v3 .v3-intro { display: block; }
-html:has(.home-v3) .brand-title { display: block; }
-html:has(.home-v3) h1#_top { margin: 0; max-width: none; letter-spacing: -0.025em; }
-html[lang="ja"]:has(.home-v3) h1#_top { letter-spacing: -0.03em; }
-.headline-line { display: block; }
-html:has(.home-v3) .brand-title .hero-heading { container-type: inline-size; }
-.headline-box { min-width: 0; container-type: inline-size; }
-@media (min-width: 801px) { .headline-line { display: inline; } }
-.home-v3 .home-copy { display: flex; flex-direction: column; gap: var(--space-4); max-width: var(--measure); }
-.home-v3 .home-copy > * { max-width: none; margin: 0; }
-.home-v3 .home-copy p { color: var(--color-text-primary); }
-
-html[lang="ja"] .home-v3 .v3-hero-body > .home-copy { gap: var(--space-3); }
-
-.home-v3 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-5); margin: 0; }
-.site-markdown-content .home-v3 .button-primary { padding: var(--space-3) var(--space-5); border: 1px solid var(--color-accent); border-radius: var(--radius-control); color: var(--color-bg-primary); background: var(--color-accent); }
-.site-markdown-content .home-v3 .button-primary:hover { text-decoration: underline; }
-/* The status in two lines: the version in development, then the stable
-   version's documentation with its release badge */
-.home-v3 .v3-status { color: var(--color-text-muted); margin: 0; }
-.home-v3 .v3-status p { margin: 0; }
-.home-v3 .v3-status a { color: inherit; }
-.home-v3 > section { margin-top: var(--space-9); }
-
-.home-v3 h2 { padding: 0; margin: 0; }
-/* Steps own their height; neither a disclosure nor a tall response reserves
-   an empty neighbouring column. */
-.home-v3 .v3-flow { display: block; max-width: var(--site-content-width); margin: var(--space-6) 0 0; padding: 0; border: 0; background: transparent; }
-.home-v3 .flow-title { margin: 0; font-size: var(--text-h3); line-height: var(--leading-h3); font-weight: var(--weight-h3); }
-.route-controls:not([hidden]) { display: flex; flex-wrap: wrap; gap: var(--space-2); position: sticky; top: var(--header-height); z-index: 2; margin: 0; padding: var(--space-4) 0; border-bottom: 1px solid var(--color-border-strong); background: var(--color-bg-primary); border-radius: 0; }
-.route-controls button { appearance: none; margin: 0; min-height: 44px; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); background-color: var(--color-bg-primary); color: var(--color-text-primary); font: inherit; cursor: pointer; }
-.route-controls button[aria-pressed="true"] { background: var(--color-code-mark); border-color: var(--color-accent); color: var(--color-text-primary); font-weight: 600; }
-.v3-flow[data-route="b"] button[aria-pressed="true"] { background: var(--color-code-mark); border-color: var(--color-accent); color: var(--color-text-primary); }
-.home-v3 .routing-workspace { margin: 0; padding: 0; list-style: none; counter-reset: route-step; }
-.home-v3 .flow-step { max-width: none; display: grid; grid-template-columns: minmax(0,1fr); gap: var(--space-6); align-items: start; margin: 0; padding: var(--space-6) 0; border-bottom: 1px solid var(--color-border); counter-increment: route-step; }
-.flow-step > div { min-width: 0; margin: 0; }
-.flow-description .flow-title::before { content: counter(route-step) ". "; color: var(--color-text-muted); }
-.home-v3 .flow-description p { color: var(--color-text-primary); margin: var(--space-3) 0 0; }
-.provider-node code { display: block; padding: 0; background: transparent; white-space: pre-wrap; overflow-wrap: normal; margin: var(--space-3) 0 0; }
-.request-payload .expressive-code { margin: 0; }
-.request-payload [hidden] { display: none; }
-.request-model { color: var(--color-text-primary); }
-.v3-flow[data-route="b"] .request-model { color: var(--color-text-primary); }
-.home-v3 .route-source-all { margin: 0; padding: 0; border: 0; background: transparent; }
-.route-source .expressive-code, .route-response .expressive-code { margin: 0; }
-.route-source .expressive-code .frame, .route-result .expressive-code .frame { border: 0; background: transparent; }
-.route-source .expressive-code .header, .route-result .expressive-code .header { background: transparent; }
-.provider-node { margin-top: var(--space-4); }
-.home-v3 .provider-node .provider-label { margin: 0; font-size: var(--text-caption); line-height: var(--leading-caption); color: var(--color-text-muted); }
-.provider-node[hidden], .route-result[hidden] { display: none; }
-.v3-flow[data-route="a"] [data-upstream-title] { color: var(--color-text-primary); }
-.v3-flow[data-route="b"] [data-upstream-title] { color: var(--color-text-primary); }
-.home-v3 .route-result { margin: 0; }
-.home-v3 .v3-flow > figcaption { display: block; font-size: var(--text-caption); line-height: var(--leading-caption); margin: 0; max-width: none; padding: var(--space-4) 0; color: var(--color-text-muted); }
-.home-v3 .routing-explanation { margin-top: var(--space-6); }
-.home-v3 .source-proof { margin-top: var(--space-5); max-width: none; padding: 0; border: 0; background: transparent; }
-.source-proof > summary { cursor: pointer; color: var(--color-text-muted); padding-block: var(--space-3); }
-/* The expanded integration evidence keeps its own file labels. The local
-   trial and routing figure do not inherit this file-list presentation. */
-.home-v3 .sample-focused .sample-files { display: block; border: 0; }
-.home-v3 .sample-file { min-width: 0; margin: 0; border: 0; background: var(--color-bg-tertiary); }
-.home-v3 .sample-file-label { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-border); font-size: var(--text-caption); color: var(--color-text-muted); background: var(--color-bg-tertiary); }
-.home-v3 .sample-file-label > span:first-child { min-width: 0; }
-.home-v3 .sample-file-label strong { font-weight: 500; color: var(--color-text-primary); }
-.home-v3 .sample-filename { display: block; margin-top: var(--space-2); padding: 0; background: transparent; font-family: var(--font-mono); overflow-wrap: anywhere; }
-.home-v3 .sample-file .expressive-code mark { margin: 0; padding: 0; border-radius: 0; background: var(--color-code-mark); }
-.home-v3 .sample-file .expressive-code mark::before { display: none; }
-.home-v3 .sample-file .expressive-code { margin: 0; }
-.home-v3 .sample-file .expressive-code .frame { border: 0; border-radius: 0; }
-.home-v3 .sample-file .expressive-code pre { border-radius: 0; background: var(--color-bg-tertiary); }
-.home-v3 .sample-output, .home-v3 .sample-config { max-width: none; margin-top: var(--space-4); }
-.home-v3 .sample-caption { max-width: min(var(--measure), 32rem); margin-top: var(--space-4); }
-/* The trial is a procedure: startup, request, then interpretation and edit.
-   Its code uses the page width; explanatory prose keeps the shared measure. */
-.home-v3 .try-workspace { display: flex; flex-direction: column; gap: var(--space-6); margin-top: var(--space-6); }
-.home-v3 .try-workspace > *, .home-v3 .try-next > *, .home-v3 .try-result > * { min-width: 0; margin: 0; }
-.home-v3 .try-next, .home-v3 .try-result { display: flex; flex-direction: column; gap: var(--space-4); }
-.protocol-list { max-width: var(--measure); margin-top: var(--space-6); display: grid; grid-template-columns: minmax(0,1fr); gap: var(--space-7); }
-.protocol-list > div { margin: 0; }
-.protocol-list h3 { margin: 0; }
-.protocol-list p { color: var(--color-text-primary); margin-top: var(--space-3); }
-.protocol-list a { display: inline-block; margin-top: var(--space-4); }
-/* Four destinations are a compact list, not a second grid of articles.
-   The shared footer keeps the same outer container and its own boundary. */
-.home-v3 .documentation-links { display: flex; flex-direction: column; gap: var(--space-2); padding: 0; margin: var(--space-4) 0 0; list-style: none; }
+.home-v3 { width: 100%; }
+.home-v3 :is(p, li, h1, h2, h3, ul, section) { max-width: none; }
+.home-v3 .v3-intro { margin: 0; }
+html:has(.home-v3) h1#_top { margin: 0; max-width: none; letter-spacing: -0.02em; }
+.headline-line { display: inline; margin: 0; }
+.home-v3 .v3-hero-body { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: var(--space-4) var(--space-8); margin-top: var(--space-5); }
+.home-v3 .v3-hero-body > * { margin: 0; min-width: 0; }
+.home-v3 .lede, .home-v3 .hero-scope, .home-v3 .actions { grid-column: 1; }
+.home-v3 .v3-meta { grid-column: 2; grid-row: 1 / span 3; align-self: end; padding-block: var(--space-4); border-top: 1px solid var(--color-border); }
+.home-v3 .v3-meta p { margin: 0; }
+.home-v3 .v3-status { display: grid; gap: var(--space-3); }
+.home-v3 .v3-meta .project-quality { margin-top: var(--space-4); }
+.home-v3 .project-quality a { display: inline-flex; align-items: center; min-height: 24px; }
+.home-v3 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-5); padding-top: var(--space-2); }
+.site-markdown-content .home-v3 .button-primary { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: var(--space-3) var(--space-5); border: 1px solid var(--color-button-bg); border-radius: var(--radius-control); color: var(--color-button-text); background: var(--color-button-bg); font-weight: var(--weight-current); text-decoration: none; }
+.home-v3 .button-secondary { display: inline-flex; align-items: center; min-height: 44px; }
+.home-v3 > .home-section { margin-top: var(--space-9); padding-top: var(--space-7); border-top: 1px solid var(--color-border); }
+.home-v3 .section-intro { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: var(--space-7); align-items: start; margin-bottom: var(--space-6); }
+.home-v3 .section-intro > *, .home-v3 .install-row > *, .home-v3 .capability-list > li > * { margin: 0; min-width: 0; }
+.home-v3 h2 { margin: 0; }
+.home-v3 .install-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: var(--space-7); align-items: start; }
+.home-v3 .install-row + .install-row { margin-top: var(--space-7); }
+.home-v3 .install-row h3 { margin: 0 0 var(--space-3); }
+.home-v3 .install-row p { margin: var(--space-3) 0 0; }
+.home-v3 .capability-list { list-style: none; padding: 0; margin: 0; }
+.home-v3 .capability-list > li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: var(--space-7); padding-block: var(--space-5); margin: 0; border-top: 1px solid var(--color-border); }
+.home-v3 .capability-list a { display: inline; }
+.home-v3 .sample-item { margin: var(--space-7) 0 0; }
+.home-v3 .sample-intro { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); margin-bottom: var(--space-5); }
+.home-v3 .sample-intro > * { margin: 0; }
+.home-v3 .sample-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); align-items: start; }
+.home-v3 .sample-pair > * { margin: 0; min-width: 0; }
+.home-v3 .sample-sources { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin-top: var(--space-3); font-size: var(--text-caption); line-height: var(--leading-caption); }
+.home-v3 .sample-sources a { display: inline-flex; align-items: center; min-height: 24px; }
+.home-v3 .release-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-7); }
+.home-v3 .release-grid > *, .home-v3 .release-grid h3 { margin: 0; }
+.home-v3 .release-grid p { margin: var(--space-3) 0 0; }
+.home-v3 .documentation-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2) var(--space-7); padding: 0; margin: var(--space-5) 0 0; list-style: none; }
 .home-v3 .documentation-links li { margin: 0; }
-.documentation-links a { display: inline-block; padding-block: var(--space-1); }
-@keyframes route-confirm { 0%, 100% { background-color: transparent; } 45% { background-color: var(--color-code-mark); } }
-.home-v3 .route-pulse { animation: route-confirm 180ms ease-out; }
-.home-v3 .route-pulse[data-step="rule"] { animation-delay: 180ms; }
-.home-v3 .route-pulse[data-step="response"] { animation-delay: 360ms; }
-@media (prefers-reduced-motion: reduce) { .home-v3 .route-pulse { animation: none; } }
-@media (max-width: 800px) {
-  html:has(.home-v3) .content-panel:first-of-type { padding-top: var(--space-6); }
-  .home-v3 .v3-intro { grid-template-columns: minmax(0,1fr); gap: 0; }
-  html:has(.home-v3) .brand-showcase { display: none; }
-  .home-v3 > section { margin-top: var(--space-7); }
-  .home-v3 .actions { gap: var(--space-4); }
-  .home-v3 .v3-flow { display: block; margin-top: var(--space-5); }
-  .home-v3 .flow-step { grid-template-columns: minmax(0,1fr); gap: var(--space-4); padding: var(--space-5) 0; }
-  .route-controls:not([hidden]) { padding: var(--space-3) 0; }
-  .v3-flow :is(summary, .copy button) { scroll-margin-top: calc(var(--header-height) + var(--space-9)); }
-  .home-v3 .v3-flow > figcaption { padding: var(--space-4) 0; }
-  .protocol-list { grid-template-columns: minmax(0,1fr); gap: var(--space-6); }
-  .home-v3 .try-workspace { gap: var(--space-5); margin-top: var(--space-5); }
-}
-
-/* Keep the code plane inside its frame. Line padding belongs to Expressive
-   Code, not to the outer pre; its canonical copy data is unchanged. */
+.home-v3 .documentation-links a { display: inline-flex; align-items: center; min-height: 24px; padding-block: var(--space-2); }
+.home-v3 .version-plan { max-width: var(--measure); margin-top: var(--space-6); }
+.home-v3 .expressive-code { min-width: 0; max-width: 100%; }
 .home-v3 .expressive-code pre { box-sizing: border-box; width: 100%; max-width: 100%; padding-inline: 0; }
 .home-v3 .expressive-code pre.wrap > code { flex: 1 1 auto; width: 100%; min-width: 0; }
-
-/* Each use case follows the same reading edge, with its status and explanation. */
-.direction-list { max-width: var(--measure); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8) var(--space-7); margin-top: var(--space-6); }
-.home-v3 .direction-usecase { min-width: 0; margin: 0; }
-.direction-usecase > * { min-width: 0; margin: 0; }
-.direction-list h3 { margin: 0; }
-.direction-list .direction-status { margin: var(--space-2) 0 var(--space-4); color: var(--color-text); }
-.direction-list p { color: var(--color-text-primary); margin: 0 0 var(--space-4); }
 @media (max-width: 800px) {
-  .direction-list { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); margin-top: var(--space-5); }
-}
-
-/* The shared dictionary (SharedDictHome.astro): the problem and the
-   answer at the reading measure, the tested handler and its configuration
-   at the outer width without a frame of their own, as the trial's code is,
-   the line of the case under them, then the conditions as a plain list. */
-.home-v3 .shared-dict-code { display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-6); }
-.home-v3 .shared-dict-code > * { min-width: 0; margin: 0; }
-.home-v3 .shared-dict-caption { max-width: min(var(--measure), 32rem); }
-.home-v3 .v3-shared-dict > .home-copy:last-child { margin-top: var(--space-6); }
-.home-v3 .shared-dict-notes { margin: 0; padding-left: var(--space-5); }
-.home-v3 .shared-dict-notes li { color: var(--color-text-primary); margin: 0; }
-.home-v3 .shared-dict-notes li + li { margin-top: var(--space-2); }
-@media (max-width: 800px) {
-  .home-v3 .shared-dict-code { margin-top: var(--space-5); }
-  .home-v3 .v3-shared-dict > .home-copy:last-child { margin-top: var(--space-5); }
-}
-
-/* What the pre-release gives now (V3Now.astro): the introduction at the
-   reading measure, the measured change as a table of compared values beside
-   its month and method, then the capabilities in two lists, what the
-   release adds and what earlier pre-releases added, each introduced by a
-   paragraph and set apart from the other by about twice the gap between
-   the items of a list (--space-9 against --space-7, and --space-8 against
-   --space-6 on narrow screens); each item follows the previous one at every width. */
-.home-v3 .now-measured { max-width: var(--measure); margin-top: var(--space-8); }
-.home-v3 .now-measured > * { max-width: none; margin: 0; }
-.home-v3 .now-measured h2 { margin: 0; }
-.home-v3 .now-measured > p { color: var(--color-text-primary); margin-top: var(--space-3); }
-/* The note keeps about 40 Japanese characters a line at 14 px (4.4) */
-.home-v3 .now-measured .now-method { max-width: 35rem; font-size: var(--text-caption); line-height: var(--leading-caption); margin-top: var(--space-4); }
-.home-v3 .now-list { max-width: var(--measure); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-7); margin: var(--space-6) 0 0; padding: 0; list-style: none; }
-.home-v3 .now-list > li { min-width: 0; margin: 0; }
-.home-v3 .now-list h3 { margin: 0; }
-.home-v3 .now-list p { color: var(--color-text-primary); margin: var(--space-3) 0 var(--space-3); }
-
-@media (max-width: 800px) {
-  .home-v3 .now-measured { margin-top: var(--space-7); }
-
-  .home-v3 .now-list { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); margin-top: var(--space-5); }
-}
-
-/* Each request, script and response has a title row within its code surface. */
-.home-v3 .shared-dict-code { max-width: var(--site-content-width); gap: var(--space-5); }
-.home-v3 .shared-dict-code h3 { margin: 0 0 var(--space-3); }
-.shared-dict-request .expressive-code { margin: 0; }
-.site-markdown-content .value-thread,
-.site-markdown-content .expressive-code mark { background: var(--color-code-mark); color: var(--color-text-primary); font-weight: 600; border-radius: 0; }
-.home-v3 .shared-dict-code .value-thread { padding: 0; }
-.home-v3 .shared-dict-sources { max-width: var(--measure); margin: var(--space-4) 0 0; font-size: var(--text-caption); }
-.home-v3 .shared-dict-sources a { overflow-wrap: anywhere; }
-.home-v3 .now-list > li + li, .direction-list > .direction-usecase + .direction-usecase { border-top: 1px solid var(--color-border); padding-top: var(--space-6); }
-.home-v3 .flow-step .flow-description { max-width: var(--measure); }
-.home-v3 .route-result .expressive-code pre { background: transparent; }
-.home-v3 .try-workspace { max-width: var(--site-content-width); }
-
-.shared-dict-result .result-key { display: table; margin-top: var(--space-1); }
-
-.home-v3 :is(.route-result, .try-result) .expressive-code pre,
-.home-v3 :is(.route-result, .try-result) .expressive-code .frame.has-title:not(.is-terminal) .header { background: transparent; }
-
-/* The value marks of DESIGN.md, "Components": input, deciding line and result as distinct roles. */
-.home-v3 .headline-english { display: block; }
-.home-v3 .project-quality { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-4); font-size: var(--text-caption); color: var(--color-text-muted); }
-.home-v3 .project-quality a { display: inline-flex; align-items: center; min-height: var(--space-5); color: inherit; }
-.home-v3 .direction-status { color: var(--color-text-muted); }
-.site-markdown-content .home-v3 .button-primary { background: var(--color-button-bg); color: var(--color-button-text); border-color: var(--color-button-bg); }
-.home-v3 .shared-dict-result table { display: table; table-layout: auto; width: auto; margin: 0; }
-.shared-dict-result .result-note { text-align: start; font-size: var(--text-caption); color: var(--color-text-muted); margin-bottom: var(--space-3); }
-.site-markdown-content .shared-dict-result :is(th, td) { min-width: 0; padding: var(--space-3) var(--space-6) var(--space-3) 0; vertical-align: top; }
-.site-markdown-content .shared-dict-result :is(th, td):first-child { padding-inline-start: 0; white-space: nowrap; }
-.shared-dict-result th:nth-child(3) { white-space: nowrap; }
-.shared-dict-result th small { display: block; font-size: var(--text-caption); font-weight: 400; }
-.site-markdown-content .shared-dict-result code { white-space: normal; overflow-wrap: normal; padding: 0; background: transparent; }
-.shared-dict-result .mobile-label { display: none; }
-.shared-dict-result .result-count code { white-space: nowrap; }
-.v3-flow .trace-decision[data-trace-route] { background: transparent; }
-.v3-flow[data-route="a"] .trace-decision[data-trace-route="a"],
-.v3-flow[data-route="b"] .trace-decision[data-trace-route="b"] { background: var(--color-decision); }
-.v3-flow[data-route="a"] [data-trace-route="b"] :is(.trace-input, .trace-result),
-.v3-flow[data-route="b"] [data-trace-route="a"] :is(.trace-input, .trace-result) { color: var(--color-text-primary); font-weight: 400; text-decoration: none; outline: 0; }
-@media (max-width: 800px) {
-  .home-v3 .headline-english { display: inline; }
-  .site-markdown-content .shared-dict-result :is(table, tbody) { display: block; }
-  .shared-dict-result thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
-  .shared-dict-result tr { display: grid; grid-template-columns: auto 1fr auto; align-items: start; gap: var(--space-3); padding-block: var(--space-4); border-bottom: 1px solid var(--color-border); }
-  .site-markdown-content .shared-dict-result :is(th, td) { padding: 0; border: 0; }
-  .shared-dict-result .mobile-label { display: block; font-family: var(--font-body); font-size: var(--text-caption); color: var(--color-text-muted); }
-  .shared-dict-result .result-body { grid-column: 1 / -1; width: auto; }
-  .shared-dict-result .result-status { white-space: nowrap; }
-}
-
-.request-payload .trace-input { white-space: nowrap; }
-
-.home-v3 .headline-tail { white-space: nowrap; }
-
-/* Earlier capabilities are short summaries, in source reading order. */
-.home-v3 .now-earlier-list { gap: var(--space-4); }
-.home-v3 .now-earlier-list > li + li { padding-top: var(--space-4); }
-.home-v3 .now-earlier-list h4 { margin: 0; }
-.home-v3 .now-earlier-list p { margin-block: var(--space-2); }
-/* All code toolbars, including outputs, share the enclosing code plane. */
-.home-v3 .expressive-code .frame:has(.copy),
-.home-v3 .expressive-code .frame .header.code-toolbar,
-.home-v3 .expressive-code .frame:has(.copy) pre { background: var(--color-bg-tertiary); }
-
-/* Source order: prose, action, example, then release and CI context. */
-html:has(.home-v3) .site-container { margin-inline: auto; }
-.home-v3 .v3-hero-body { display: grid; grid-template-columns: minmax(0, 1fr); max-width: var(--measure); margin-top: var(--space-5); }
-.home-v3 .v3-hero-body > * { min-width: 0; }
-.home-v3 .v3-hero-body > .actions,
-.home-v3 .hero-trace,
-.home-v3 .v3-meta { margin-top: var(--space-5); }
-.home-v3 .v3-intro + .v3-shared-dict { margin-top: var(--space-7); }
-.site-markdown-content .hero-trace { border: 0; border-top: 1px solid var(--color-border-strong); border-radius: 0; background: var(--color-bg-primary); padding: 0; }
-.home-v3 .hero-trace :is(p, ol, li) { margin: 0; max-width: none; }
-.home-v3 .hero-trace > div { margin: 0; }
-.home-v3 .hero-trace :is(.trace-label, .trace-legend, .trace-note, .trace-ordinal, .trace-detail) { font-size: var(--text-caption); line-height: var(--leading-caption); }
-.hero-trace :is(.trace-label, .trace-legend, .trace-note, .trace-ordinal, .trace-count) { color: var(--color-text-muted); }
-.home-v3 .hero-trace .trace-legend { margin-top: var(--space-1); }
-.home-v3 .hero-trace code { background: transparent; padding: 0; border-radius: 0; line-break: normal; }
-.hero-trace-input { padding-block: var(--space-2); }
-.home-v3 .hero-trace .trace-request { margin-top: var(--space-1); line-height: var(--leading-code); }
-.home-v3 .hero-trace .trace-request code { font-size: var(--text-code); }
-.hero-trace-ruby { background: var(--color-bg-tertiary); padding: var(--space-3) 0; }
-.home-v3 .hero-trace-ruby > .trace-label { padding-inline: var(--space-4); }
-.home-v3 .hero-trace .expressive-code { margin: var(--space-1) 0 0; }
-.home-v3 .hero-trace .expressive-code :is(.frame, pre) { border: 0; border-radius: 0; background: transparent; padding: 0; margin: 0; }
-.home-v3 .hero-trace .expressive-code .trace-decision { background: transparent; }
-.hero-trace-responses { padding-top: var(--space-3); }
-.home-v3 .hero-trace-responses > .trace-label { color: var(--color-text-primary); }
-.home-v3 .hero-trace ol { list-style: none; padding: 0; display: grid; grid-template-columns: max-content max-content minmax(0, 1fr); column-gap: var(--space-4); }
-.home-v3 .hero-trace li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: var(--space-4); align-items: baseline; border-top: 1px solid var(--color-border); padding-block: var(--space-2); }
-.hero-trace .trace-ordinal { white-space: nowrap; }
-.hero-trace .trace-count { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.home-v3 .hero-trace .trace-count { font-size: var(--text-code); line-height: var(--leading-code); }
-.home-v3 .hero-trace :is(.trace-response, .trace-body) { font-size: var(--text-code); line-height: var(--leading-code); color: var(--color-text-primary); }
-.hero-trace .trace-body { grid-column: 1 / -1; margin-top: var(--space-1); }
-.home-v3 .hero-trace .trace-note { margin-top: var(--space-1); }
-.home-v3 .hero-trace .trace-detail { display: flex; align-items: center; min-height: 44px; margin-top: var(--space-2); border-top: 1px solid var(--color-border); color: var(--color-text-primary); text-decoration: underline; text-decoration-thickness: 1px; }
-@media (max-width: 1039px) {
   html:has(.home-v3) .content-panel:first-of-type { padding-top: var(--space-6); }
-}
-@media (min-width: 1040px) {
-  .home-v3 .v3-hero-body { max-width: none; grid-template-columns: minmax(0, 38rem) minmax(0, 1fr); column-gap: var(--space-7); grid-template-rows: auto auto 1fr; }
-  .home-v3 .v3-hero-body > :is(.home-copy, .actions, .v3-meta) { grid-column: 1; }
-  .home-v3 .v3-hero-body > .actions { margin-top: var(--space-6); align-self: start; }
-  .home-v3 .v3-meta { margin-top: var(--space-4); }
-  .home-v3 .hero-trace { grid-column: 2; grid-row: 1 / 4; align-self: start; margin-top: 0; }
-  .home-v3 .v3-intro + .v3-shared-dict { margin-top: var(--space-8); }
+  .home-v3 .v3-hero-body, .home-v3 .section-intro, .home-v3 .install-row, .home-v3 .capability-list > li, .home-v3 .sample-pair, .home-v3 .sample-intro, .home-v3 .release-grid { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+  .home-v3 .v3-meta { grid-column: 1; grid-row: auto; margin-top: var(--space-4); padding-top: var(--space-5); }
+  .home-v3 > .home-section { margin-top: var(--space-7); padding-top: var(--space-6); }
+  .home-v3 .section-intro { margin-bottom: var(--space-5); }
+  .home-v3 .sample-item { margin-top: var(--space-6); }
+  .home-v3 .release-grid { gap: var(--space-6); }
+  .home-v3 .documentation-links { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
 }

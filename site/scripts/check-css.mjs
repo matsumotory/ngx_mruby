@@ -15,8 +15,7 @@
 //   animation of top, left, width or height (4.8);
 // - no element with the class is-terminal on any page (4.6);
 // - no external font URL in the built CSS or HTML (4.4);
-// - the section links stand in the header from 76rem on English pages and
-//   from 88rem on Japanese pages, whose labels are longer (4.10).
+// - the primary links stand in the header from 72rem (4.10).
 //
 //   node scripts/check-css.mjs [--dist DIR]
 import fs from 'node:fs';
@@ -141,30 +140,20 @@ function main() {
         }
       }
       if (/^(transition|transition-duration|animation|animation-duration|transition-delay|animation-delay)$/.test(d.prop)) {
-        // Owner-approved homepage route indication: finite and user-triggered.
-        const limit = (sel === '.home-v3 .route-pulse' && d.prop === 'animation') || (/^\.home-v3 \.route-pulse\[data-step="?(rule|response)"?\]$/.test(sel) && d.prop === 'animation-delay') ? 800 : 200;
-        const long = times(d.value).filter((t) => t > limit);
+        const long = times(d.value).filter((t) => t > 200);
         if (long.length) report(`${long[0]} ms, over 200 ms (4.8)`);
       }
     });
   }
 
-  // 4.10: the switch of the section links, 76rem in English and 88rem in
-  // Japanese (site.css). The layout checks measure only the two patterns of
-  // patterns.mjs, so the widths of the switch are checked here, in the CSS.
-  {
-    const found = { en: false, ja: false };
-    const minAt = (media, rem) => media.includes(`min-width:${rem}`) || media.includes(`width>=${rem}`);
-    const maxAt = (media, rem) => media.includes(`max-width:${rem}`) || media.includes(`width<=${rem}`);
-    for (const { css } of sheets) postcss.parse(css).walkRules((rule) => {
-      const media = rule.parent?.type === 'atrule' && rule.parent.name === 'media' ? rule.parent.params.replace(/\s+/g, '') : '';
-      const display = rule.nodes?.find((d) => d.prop === 'display')?.value;
-      if (rule.selector === '.site-nav' && display === 'block' && minAt(media, '76rem')) found.en = true;
-      if (/^:root\[lang="?ja"?\] \.site-nav$/.test(rule.selector) && display === 'none' && minAt(media, '76rem') && maxAt(media, '87.99rem')) found.ja = true;
-    });
-    if (!found.en) problems.push('the built CSS has no rule that shows .site-nav from 76rem (4.10)');
-    if (!found.ja) problems.push('the built CSS has no rule that keeps the section links of Japanese pages in the menu from 76rem to 87.99rem (4.10)');
-  }
+  // The two layout patterns do not test the exact breakpoint.
+  let navRule = false;
+  for (const { css } of sheets) postcss.parse(css).walkRules('.site-nav', (rule) => {
+    const media = rule.parent?.name === 'media' ? rule.parent.params.replace(/\s+/g, '') : '';
+    if (!media.includes('min-width:72rem') && !media.includes('width>=72rem')) return;
+    if (rule.nodes.some((d) => d.prop === 'display' && d.value === 'block')) navRule = true;
+  });
+  if (!navRule) problems.push('the built CSS has no rule that shows .site-nav from 72rem (4.10)');
 
   // Component CSS: no hex outside tokens.css (4.6)
   for (const f of walk(path.join(SITE_ROOT, 'src'), /\.(css|astro|mjs|js|ts|mdx)$/)) {

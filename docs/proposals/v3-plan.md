@@ -30,10 +30,10 @@ this document. They are tracked in the repository's private security advisory
 
 ## 1. Purpose
 
-ngx_mruby 2.x embeds mruby 3.3.0 into nginx and has not had a release since
-v2.7.0 (2024-11-07). Its build, tests, documentation, examples and default
-dependencies date from 2014 to 2019. The development policy adopted on
-2026-10-03 is:
+When this plan was written on 2026-10-03, ngx_mruby v2 embedded mruby 3.3.0
+into nginx and its newest release was v2.7.0 (2024-11-07). Much of its build,
+tests, documentation, examples and default dependency selection dated from
+2014 to 2019. The development policy adopted on 2026-10-03 is:
 
 - **v3** (branch `next`) is the base for the next generation of ngx_mruby.
   It is aligned with the 2026 technology background: mruby 4.x, nginx
@@ -45,10 +45,22 @@ dependencies date from 2014 to 2019. The development policy adopted on
   compatibility for existing users and receives only security fixes, nginx
   version tracking and build fixes.
 
-The use case adopted on 2026-10-04 for building and measuring v3.0 is an
-agent proxy, a proxy for LLM agents written in Ruby on ngx_mruby
-with good performance (section 4, "Agent proxy: the v3.0 use case"; section
-7, items 12 and 13).
+The owner adopted the v3 direction on 2026-12-08 (section 7, item 18).
+**Develop v3 specifically for the AI gateway layer** of applications that
+combine models, agents and MCP components. The owner's working hypothesis
+is that HTTP forwarding becomes basic infrastructure as more of the
+operator's control moves to the layer that connects those components.
+The gateway is where operators apply authentication, routing, limits and
+observation. nginx handles transport. ngx_mruby runs the policies that need
+to inspect requests, selected events or outcomes.
+
+The model API relay, adopted on 2026-10-04 and implemented in
+v3.0.0-beta.1, is the first part of that direction. It gives v3 a concrete
+configuration to build and measure (section 4, "Agent proxy", and section 7,
+items 12 and 13). MCP tool policy and other uses of the layer remain in
+the [edge-control proposal](edge-control.md). The
+[beta.1 report](https://research.sakura.ad.jp/blog/ngx-mruby-v3-beta1-report)
+describes the implementation and measurements at that release.
 
 This document records the facts the plan rests on, the candidate changes for
 v3 grouped by pillar, the v2 policy, the order of work, and the adopted
@@ -413,20 +425,19 @@ use case in "Agent proxy: the v3.0 use case" at the end of this section.
 
 ### Agent proxy: the v3.0 use case
 
-The use case adopted on 2026-10-04 (section 7, item 12) for building and
-measuring v3.0 is an agent proxy: a complex proxy for LLM agents such as
-Claude Code and Codex, written in Ruby on ngx_mruby with good performance.
-It authenticates the client, checks the client's model
+The agent proxy adopted on 2026-10-04 (section 7, item 12) is the first
+implementation of the AI gateway direction. The reference configuration
+relays model API calls from AI applications and agents such as Claude Code
+and Codex. It authenticates the client, checks the client's model
 allowlist and its token and money budgets, chooses the upstream and the
 provider credential before the first response byte, relays a long streamed
 response as it arrives, reads the token usage from the stream, and charges
 the usage to counters that all workers share when the response ends or is
-cut. Ruby makes these decisions with a number of calls per request that does
-not depend on the length of the stream; nginx's proxy module moves the
-bytes. Good performance is stated in instructions per request against the
-measured baselines below, under the relative gate of the perf lane (Pillar
-E), with throughput, latency and memory per open stream recorded beside them
-(section 8).
+cut. nginx's proxy module moves the bytes, and the event filter calls Ruby
+when a configured event is complete. The reference configuration selects
+the events that carry usage. Section 8 defines instruction-count
+comparisons against the baselines below and covers throughput, latency and
+memory per open stream.
 
 **Protocol scope** (section 7, item 13): pass-through of the Anthropic
 Messages API and the OpenAI Responses API, including their streamed
@@ -728,7 +739,7 @@ Items 1 to 11 were adopted on 2026-10-03, items 12 and 13 on 2026-10-04,
 and item 14 on 2026-10-15. The amendments to items 1 and 6 and the
 decisions in item 15 were adopted on 2026-10-29. Item 16 was adopted on
 2026-12-03. Item 17 and the amendment of item 3 were adopted on
-2026-12-07.
+2026-12-07. Item 18 was adopted on 2026-12-08.
 
 1. mruby target for v3: **4.1.0** (4.1.0-rc2, which contains the
    #7032 fix, until released), not 4.0.0, because 4.1 fixes GC registration counting that the
@@ -903,6 +914,19 @@ decisions in item 15 were adopted on 2026-10-29. Item 16 was adopted on
       list, when rc.1 could be tagged stayed open, the problem that item
       16 avoided by not making (d) a condition. A list can be checked
       item by item, and a later decision can change it.
+
+18. Direction of v3, decided on 2026-12-08: **specialize in the AI
+    gateway layer** for applications that combine models, agents and MCP
+    components. The owner expects HTTP forwarding to become basic
+    infrastructure and more of the decisions that operators need to move
+    to the layer that connects those components. The model API relay in
+    v3.0.0-beta.1 is the first implemented part of the direction. The
+    wider uses, including MCP tool authorization, retain the status and
+    evidence in the edge-control proposal. The gateway owns policy at
+    the boundary. Application orchestration and domain decisions remain
+    with the application and its services. This decision sets the
+    direction of v3 and its public presentation. The order of work and
+    release conditions remain as recorded in section 6 and items 16 and 17.
 
 One question that the 2026-10-04 amendment raises is open. It is not part of
 item 13 or of any decision above. Should a later release add a mode in which

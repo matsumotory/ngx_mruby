@@ -1,60 +1,42 @@
-<div class="lg:site-flex">
-	{
-		Astro.locals.siteRoute.toc && (
-			<aside class="right-sidebar-container print:hidden">
-				<div class="right-sidebar">
-					<slot name="right-sidebar" />
-				</div>
-			</aside>
-		)
-	}
-	<div class="main-pane"><slot /></div>
+<div class="document-columns">
+  {
+    Astro.locals.siteRoute.toc && (
+      <aside class="right-sidebar-container print:hidden">
+        <div class="right-sidebar">
+          <slot name="right-sidebar" />
+        </div>
+      </aside>
+    )
+  }
+  <div class="main-pane"><slot /></div>
 </div>
 
 <style>
-	@layer site.core {
-		.main-pane {
-			isolation: isolate;
-		}
-
-		@media (min-width: 72rem) {
-			.right-sidebar-container {
-				order: 2;
-				position: relative;
-				width: max(
-					var(--site-sidebar-width),
-					calc(
-						var(--site-sidebar-width) + (100% - var(--site-content-width) - var(--site-sidebar-width)) / 2
-					)
-				);
-			}
-
-			.right-sidebar {
-				position: fixed;
-				top: 0;
-
-				padding-top: var(--header-height);
-				width: 100%;
-				height: 100vh;
-				overflow-y: auto;
-				scrollbar-width: none;
-			}
-
-			.main-pane {
-				width: 100%;
-			}
-
-			:global([data-has-sidebar][data-has-toc]) .main-pane {
-				--site-content-margin-inline: auto 0;
-
-				order: 1;
-				width: min(
-					calc(100% - var(--site-sidebar-width)),
-					calc(
-						var(--site-content-width) + (100% - var(--site-content-width) - var(--site-sidebar-width)) / 2
-					)
-				);
-			}
-		}
-	}
+  @layer site.core {
+    .main-pane { min-width: 0; isolation: isolate; }
+    .right-sidebar-container {
+      position: sticky;
+      top: var(--header-height);
+      z-index: var(--site-z-index-toc);
+    }
+    @media (min-width: 72rem) {
+      :global([data-has-toc]) .document-columns {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 12rem;
+      }
+      .right-sidebar-container {
+        position: static;
+        order: 2;
+        min-width: 0;
+      }
+      .right-sidebar {
+        position: sticky;
+        top: var(--header-height);
+        max-height: calc(100vh - var(--header-height));
+        overflow-y: auto;
+        scrollbar-width: thin;
+      }
+      .main-pane { order: 1; }
+    }
+  }
 </style>

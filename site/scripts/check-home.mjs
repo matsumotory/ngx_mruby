@@ -1,61 +1,15 @@
-// The home page checks of step 3 (docs/proposals/site.md, section 6;
-// 3.3 item 8; Q8 of section 7), on the built home pages / and /ja/, read
-// without running scripts:
-//
-// - the example: each file of the <Sample> of the page's source (the
-//   configuration, the script, the request and the response that the case
-//   compares) is the text of one code block of the page, and the line under
-//   it names the case, the date and the commit of the last change to the
-//   five files, as git gives them;
-// - no benchmark image (an <img> whose source or text says bench) and no
-//   performance figure (a number with a unit of throughput or latency, or
-//   a percentage of faster or slower), since performance appears only as
-//   the perf lane's measurements with their date and method (Q8).
-// - the hero (site/DESIGN.md, "Home page"): the heading over the full width,
-//   then .v3-hero-body with the text, one action, the short traced example
-//   and the status, in that order; the one action leads to the section on
-//   trying the example locally (#try-title);
-//   the status has two lines, the second with the release badge, and the
-//   first links to the newest pre-release above the stable release when the
-//   git tags have one (latestPrereleaseTag), and to no other release;
-// - the shared dictionary (SharedDictHome.astro): the section .v3-shared-dict
-//   follows the hero, comes before the section of the pre-release, shows
-//   the request, the Ruby handler and the configuration of
-//   HOME_SHARED_DICT_SAMPLE, in that order, as homeSharedDictBlocks derives
-//   them from the test files,
-//   and its .shared-dict-caption gives the date of the last change to the
-//   files and links the case and that commit on GitHub;
-// - what the pre-release gives now (V3Now.astro): the performance figures
-//   of the page stand only in .now-measured, which gives the month of the
-//   report in src/data/, callgrind, and a link to its pull request, and
-//   whose table has the numbers of the report's rows; the PERFORMANCE
-//   pattern below still applies to the rest of the page.
-//
-// - the links of main (WCAG 2.4.4 and 2.4.9; "Reading the planned use
-//   cases" in docs/proposals/site.md): no two links share a text (or, for a
-//   link without text, the alt of its image) and lead to different
-//   addresses; and on /ja/, a link to a Markdown file of the repository on
-//   GitHub outside docs/ja/, which is in English, says 英語 in its text and
-//   has hreflang="en";
-// - the links of the future use cases (.direction-usecase) lead to the row
-//   of the use case in the ledger of docs/proposals/edge-control.md: an
-//   <a id="row-..."> in the first cell of a row of its table, so that the
-//   reader lands on the row with the features and the status: the row of its
-//   own use case (row-<data-use-case>) in docs/proposals/edge-control.md,
-//   and the text of each link holds the name of that row as the ledger
-//   gives it;
-// - the built guides/edge-control and ja/guides/edge-control link every row
-//   of the ledger: the English text is the name of the row; the Japanese
-//   text is 「…」の行を英語で読む： followed by the name of the row.
+// Check the static home pages and the two edge-control guides
+// (docs/proposals/site.md, section 6). The home page introduces ngx_mruby,
+// then gives installation, capabilities, examples, versions and docs in
+// reading order. Each example shows its nginx and Ruby snippets together.
 //
 //   node scripts/check-home.mjs [--dist DIR] [--repo DIR]
 import fs from 'node:fs';
 import path from 'node:path';
 import { elements, hasClass, readHtml, textContent, visibleText } from './lib/html.mjs';
-import { loadSample, specFromProps } from './lib/samples.mjs';
-import { GITHUB_URL, HOME_PAGES, HOME_SHARED_DICT_SAMPLE, homeSharedDictBlocks } from './lib/site.mjs';
-import { latestPrereleaseTag } from './lib/release-state.mjs';
-import { HOME_PERF_REPORT, measuredMonth, readPerfReport } from './lib/perf-report.mjs';
+import { GITHUB_URL, HOME_PAGES } from './lib/site.mjs';
+import { latestPrereleaseTag, latestReleaseTag } from './lib/release-state.mjs';
+import { examples } from '../src/lib/home-examples.mjs';
 
 const SITE = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 
@@ -85,178 +39,115 @@ function codeBlockTexts(tree) {
     });
 }
 
+const SECTION_IDS = ['install-title', 'capabilities-title', 'samples-title', 'versions-title', 'docs-title'];
+const linksIn = (tree) => elements(tree).filter((e) => e.tagName === 'a' && e.properties?.href);
+const byClass = (tree, name) => elements(tree).find((e) => hasClass(e, name));
+const byId = (tree, id) => elements(tree).find((e) => e.properties?.id === id);
+
+function checkHome(tree, lang, release, prerelease, problem) {
+  const home = byClass(tree, 'home-v3');
+  if (!home) {
+    problem('the home content is missing');
+    return;
+  }
+  const nodes = elements(home);
+  const docIndex = lang === 'ja' ? '/ja/docs/' : '/docs/';
+  const v2Index = lang === 'ja' ? '/v2/ja/' : '/v2/';
+  const sections = home.children.filter((e) => e.tagName === 'section' && String(e.properties?.ariaLabelledBy) !== '_top');
+  const order = sections.map((e) => String(e.properties.ariaLabelledBy));
+  if (order.join() !== SECTION_IDS.join()) problem(`section order is ${order.join(', ')}, expected ${SECTION_IDS.join(', ')}`);
+  const section = (id) => sections.find((e) => String(e.properties.ariaLabelledBy) === id) ?? {};
+  for (const id of SECTION_IDS) {
+    if (byId(section(id), id)?.tagName !== 'h2') problem(`#${id} must name its section`);
+  }
+  const hero = nodes.find((e) => hasClass(e, 'v3-intro')) ?? {};
+  const heroLinks = linksIn(hero);
+  for (const href of ['#install-title', docIndex]) {
+    if (!heroLinks.some((a) => a.properties.href === href)) problem(`the hero has no action for ${href}`);
+  }
+  if (codeBlockTexts(hero).length) problem('the hero includes code before the install section');
+  if (nodes.some((e) => e.properties?.dataModel || ['hero-trace', 'trace-legend', 'trace-input', 'trace-result', 'route-controls', 'v3-flow', 'v3-integration'].some((name) => hasClass(e, name)))) {
+    problem('the home content includes an obsolete trace or interactive route example');
+  }
+
+  const install = section('install-title');
+  for (const method of ['source', 'docker']) {
+    const row = elements(install).find((e) => e.properties?.dataInstall === method);
+    const blocks = codeBlockTexts(row ?? {});
+    const code = blocks[0] ?? '';
+    const commands = method === 'source'
+      ? ['git clone --branch', '--with-http_ssl_module', 'sh build.sh', 'make install']
+      : ['cd examples/agent-proxy', 'docker compose up --build --wait'];
+    if (blocks.length !== 1 || commands.some((command) => !code.includes(command))) problem(`installation from ${method} needs its commands in one code block`);
+  }
+  const samples = section('samples-title');
+  const items = elements(samples).filter((e) => hasClass(e, 'sample-item'));
+  if (items.map((e) => e.properties?.dataExample).join() !== 'route,budget,usage') problem('the examples must show route, budget and usage in that order');
+  for (const item of items) {
+    const id = item.properties?.dataExample;
+    const example = examples[id];
+    const pair = byClass(item, 'sample-pair');
+    const wanted = example && [example.nginx.code, example.ruby.code].map((text) => text.trimEnd());
+    if (!pair || !wanted || codeBlockTexts(pair).join('\0') !== wanted.join('\0')) problem(`${id}: the pair does not match its nginx and Ruby source snippets`);
+    if (example) {
+      const hrefs = linksIn(item).map((a) => a.properties.href);
+      for (const href of [example.nginx.href, example.ruby.href, example.test]) {
+        if (!hrefs.includes(href)) problem(`${id}: no source or integration test link to ${href}`);
+      }
+    }
+    if (elements(item).some((e) => e.tagName === 'details')) problem(`${id}: both snippets must be visible without disclosure`);
+  }
+
+  const versionLinks = [...heroLinks, ...linksIn(section('versions-title'))];
+  if (!versionLinks.some((e) => e.properties.href === v2Index)) problem(`the home version links omit ${v2Index}`);
+  const releaseLinks = versionLinks.filter((e) => e.properties.href.startsWith(`${GITHUB_URL}/releases/tag/`));
+  for (const tag of [prerelease, release].filter(Boolean)) {
+    const link = releaseLinks.find((e) => e.properties.href === `${GITHUB_URL}/releases/tag/${tag}`);
+    if (!link || !textContent(link).includes(tag.slice(1))) problem(`the home version links need a text link to ${tag}`);
+  }
+
+  const main = elements(tree).find((e) => e.tagName === 'main');
+  const links = linksIn(main ?? {});
+  const linkText = (a) => (textContent(a).trim() || elements(a).filter((e) => e.tagName === 'img').map((img) => img.properties?.alt ?? '').join(' ')).replace(/\s+/g, ' ');
+  const byText = new Map();
+  for (const a of links) {
+    const name = a.properties.ariaLabel ?? linkText(a);
+    byText.set(name, new Set([...(byText.get(name) ?? []), String(a.properties.href)]));
+  }
+  for (const [name, hrefs] of byText) if (hrefs.size > 1) problem(`the link text "${name}" leads to ${hrefs.size} different addresses: ${[...hrefs].join(' ')}`);
+  if (lang === 'ja') {
+    for (const a of links) {
+      const md = /^https:\/\/github\.com\/matsumotory\/ngx_mruby\/blob\/[^/]+\/(.+?\.md)(#|$)/.exec(String(a.properties.href));
+      if (!md || md[1].startsWith('docs/ja/')) continue;
+      const lang = a.properties.hrefLang ?? a.properties.hreflang;
+      if (!linkText(a).includes('英語') || lang !== 'en') problem(`the link "${linkText(a)}" leads to ${md[1]}, which is in English, but its text does not say 英語 or it has no hreflang="en" (hreflang ${lang ?? 'none'})`);
+    }
+  }
+  for (const img of nodes.filter((e) => e.tagName === 'img')) {
+    const desc = `${img.properties?.src ?? ''} ${img.properties?.alt ?? ''}`;
+    if (/bench/i.test(desc)) problem(`a benchmark image: <img src="${img.properties?.src}"> (Q8)`);
+  }
+  const text = visibleText(home);
+  const figure = PERFORMANCE.exec(text);
+  if (figure) problem(`a performance figure without its date and method: "${text.slice(Math.max(0, figure.index - 40), figure.index + 40).replace(/\s+/g, ' ')}" (Q8)`);
+}
+
 function main() {
   const opt = args();
   const problems = [];
-  // The text of each use-case link of the home pages, by language and row
   let guideLinks = 0;
-  let files = 0;
-  for (const [i, rel] of HOME_PAGES.entries()) {
-    const route = i === 0 ? '' : 'ja';
+  const release = latestReleaseTag(opt.repo);
+  const prerelease = latestPrereleaseTag(opt.repo);
+  for (const [i] of HOME_PAGES.entries()) {
+    const lang = i === 0 ? 'en' : 'ja';
+    const route = lang === 'en' ? '' : 'ja';
     const html = path.join(opt.dist, route, 'index.html');
-    const where = `/${route ? `${route}/` : ''}`;
+    const where = route ? '/ja/' : '/';
     if (!fs.existsSync(html)) {
       problems.push(`${where}: missing in ${opt.dist}`);
       continue;
     }
-    const tree = readHtml(html);
-    const source = fs.readFileSync(path.join(SITE, 'src', 'content', 'docs', rel), 'utf8');
-    const tags = [...source.matchAll(/<Sample\b([^>]*)\/>/g)];
-    if (!tags.length) problems.push(`${where}: site/src/content/docs/${rel} has no <Sample>: the home page shows an example that CI runs (3.3 item 8)`);
-    const intro = elements(tree).find((e) => hasClass(e, 'v3-intro'));
-    const heroText = intro && elements(intro).find((e) => hasClass(e, 'v3-hero-body'));
-    if (!heroText || !elements(intro).some((e) => e.tagName === 'h1' && e.properties?.id === '_top')) problems.push(`${where}: the hero needs its full-width heading and .v3-hero-body`);
-    const heroOrder = heroText && (heroText.children ?? []).filter((e) => e.type === 'element');
-    const expectedOrder = ['home-copy', 'actions', 'hero-trace', 'v3-meta'];
-    if (!heroOrder || heroOrder.length !== expectedOrder.length || heroOrder.some((e, i) => !hasClass(e, expectedOrder[i]))) problems.push(`${where}: the hero body must contain prose, action, short example, then release/CI context`);
-    const actions = heroText ? elements(heroText).filter((e) => e.tagName === 'a' && (hasClass(e, 'button-primary') || hasClass(e, 'button-secondary') || hasClass(e, 'intro-link'))) : [];
-    if (actions.length !== 1 || actions[0].properties?.href !== '#try-title') problems.push(`${where}: the hero has ${actions.length} action(s) (${actions.map((e) => e.properties?.href).join(', ')}), expected one to #try-title`);
-    if (!elements(tree).some((e) => e.properties?.id === 'try-title')) problems.push(`${where}: no element #try-title for the hero's action`);
-    const status = heroText && elements(heroText).find((e) => hasClass(e, 'v3-status'));
-    const statusLines = status ? (status.children ?? []).filter((e) => e.tagName === 'p') : [];
-    if (statusLines.length !== 2 || !elements(statusLines[1]).some((e) => hasClass(e, 'release-badge'))) problems.push(`${where}: the status of the hero is not two lines with the release badge on the second`);
-    const prerelease = latestPrereleaseTag(opt.repo);
-    const releaseLinks = statusLines[0] ? elements(statusLines[0]).filter((e) => e.tagName === 'a' && /\/releases\/tag\//.test(e.properties?.href ?? '')) : [];
-    const expected = prerelease ? [`https://github.com/matsumotory/ngx_mruby/releases/tag/${prerelease}`] : [];
-    if (JSON.stringify(releaseLinks.map((e) => e.properties.href)) !== JSON.stringify(expected)) problems.push(`${where}: the first line of the status links to ${releaseLinks.map((e) => e.properties?.href).join(', ') || 'no release'}, expected ${expected.join(', ') || 'none'} (the newest pre-release of the git tags)`);
-    if (prerelease && (!statusLines[0] || !textContent(statusLines[0]).includes(prerelease.slice(1)))) problems.push(`${where}: the first line of the status does not name ${prerelease.slice(1)}`);
-    // The measured change: its month, method and source beside the numbers.
-    const report = readPerfReport(path.join(SITE, 'src', 'data', HOME_PERF_REPORT));
-    const measured = elements(tree).find((e) => hasClass(e, 'now-measured'));
-    if (!measured) problems.push(`${where}: no .now-measured with the measured change of ${report.head.tag}`);
-    else {
-      const mtext = visibleText(measured).replace(/\s+/g, ' ');
-      const month = measuredMonth(report, route ? 'ja' : 'en');
-      const heading = elements(measured).find((e) => /^h[23]$/.test(e.tagName));
-      if (!heading || !textContent(heading).includes(month)) problems.push(`${where}: the heading of .now-measured does not give the month ${month}`);
-      if (!mtext.includes('callgrind')) problems.push(`${where}: .now-measured does not name callgrind`);
-      if (!elements(measured).some((e) => e.tagName === 'a' && e.properties?.href === report.source)) problems.push(`${where}: .now-measured does not link to ${report.source}`);
-      const bodyRows = elements(measured).filter((e) => e.tagName === 'tbody').flatMap((b) => elements(b).filter((e) => e.tagName === 'tr'));
-      if (!bodyRows.length) problems.push(`${where}: .now-measured has no table rows`);
-      for (const tr of bodyRows) {
-        const row = report.rows.find((r) => r.scenario === tr.properties?.dataScenario);
-        const cells = elements(tr).filter((e) => e.tagName === 'td').map((e) => textContent(e).trim());
-        const want = row && [row.base.toLocaleString('en-US'), row.head.toLocaleString('en-US'), row.change.replace('-', '\u2212')];
-        if (!want || JSON.stringify(cells) !== JSON.stringify(want)) problems.push(`${where}: the row ${tr.properties?.dataScenario ?? '(no data-scenario)'} of .now-measured is ${cells.join(' | ')}, the report gives ${want ? want.join(' | ') : 'no such row'}`);
-      }
-    }
-    // The shared dictionary: its place, its code and the line under it.
-    const sections = elements(tree).filter((e) => e.tagName === 'section');
-    // The sections of the home page in reading order (site/DESIGN.md,
-    // "Layout", home page): one example after the hero, then the routing
-    // example with its local trial and the integration, then what the
-    // pre-release gives and its measured change, then the rest.
-    const ORDER = ['v3-shared-dict', 'v3-routing', 'v3-try', 'v3-integration', 'v3-now', 'now-measured', 'v3-protocols', 'v3-directions', 'v3-docs'];
-    const order = sections.map((e) => ORDER.find((c) => hasClass(e, c))).filter(Boolean);
-    if (order.join(' ') !== ORDER.join(' ')) problems.push(`${where}: the sections are ${order.join(', ')}, not ${ORDER.join(', ')} (DESIGN.md, home page)`);
-    const dictAt = sections.findIndex((e) => hasClass(e, 'v3-shared-dict'));
-    const nowAt = sections.findIndex((e) => hasClass(e, 'v3-now'));
-    if (dictAt < 0) problems.push(`${where}: no section .v3-shared-dict`);
-    else {
-      if (nowAt >= 0 && dictAt > nowAt) problems.push(`${where}: the section .v3-shared-dict comes after .v3-now; it follows the hero`);
-      let dict;
-      try {
-        dict = loadSample(HOME_SHARED_DICT_SAMPLE, opt.repo, where);
-      } catch (e) {
-        problems.push(e.message);
-      }
-      if (dict) {
-        // In reading order (site/DESIGN.md, "Traced example"): the request
-        // of the case, the Ruby handler, then the configuration.
-        const dictBlocks = codeBlockTexts(sections[dictAt]);
-        const derived = homeSharedDictBlocks(dict);
-        const request = dict.shown.find((item) => item.key === 'request');
-        const expected = [request.text.trimEnd(), ...['script', 'conf'].map((key) => derived.find((item) => item.key === key).text.replace(/\n$/, ''))];
-        files += expected.length;
-        if (dictBlocks.slice(0, expected.length).join('\0') !== expected.join('\0')) {
-          problems.push(`${where}: the code blocks of .v3-shared-dict are not the request of ${dict.spec.request}, the handler of ${dict.spec.script.join(', ')} and then the configuration of ${dict.spec.conf}, as homeSharedDictBlocks derives them`);
-        }
-        const dictCaption = elements(sections[dictAt]).find((e) => hasClass(e, 'shared-dict-caption'));
-        const dictLine = dictCaption ? textContent(dictCaption) : '';
-        const hrefs = dictCaption ? elements(dictCaption).filter((e) => e.tagName === 'a').map((e) => e.attrs?.href ?? e.properties?.href ?? '') : [];
-        if (!dictLine.includes(dict.date)) problems.push(`${where}: the line under the shared dictionary's code does not give the date ${dict.date}: "${dictLine.slice(0, 120)}"`);
-        for (const [what, url] of [['case', `${GITHUB_URL}/blob/next/${dict.spec.case}`], ['commit', `${GITHUB_URL}/commit/${dict.commit}`]]) {
-          if (!hrefs.includes(url)) problems.push(`${where}: the line under the shared dictionary's code does not link the ${what} (${url}); its links: ${hrefs.join(' ')}`);
-        }
-      }
-    }
-    const blocks = codeBlockTexts(tree);
-    // The rest of the page is read without the measured block.
-    const kept = measured?.children;
-    if (measured) measured.children = [];
-    const text = visibleText(tree);
-    if (measured) measured.children = kept;
-    // The prominent interactive table is a verbatim excerpt from the local
-    // walkthrough, not a different fixture presented as the same exercise.
-    const localHandler = fs.readFileSync(path.join(opt.repo, 'examples/start/route.rb'), 'utf8');
-    const localMapping = localHandler.slice(localHandler.indexOf('  routes = {'), localHandler.indexOf('\n  begin')).trimEnd();
-    if (!localMapping || !blocks.includes(localMapping)) problems.push(`${where}: missing canonical local route table`);
-    const walkthrough = fs.readFileSync(path.join(opt.repo, 'examples/start/README.md'), 'utf8');
-    for (const model of ['a', 'b']) {
-      const output = { upstream: model, model: `mock-model-${model}`, credential_replaced: true };
-      if (!blocks.includes(JSON.stringify(output, null, 2).replaceAll('": ', '":'))) problems.push(`${where}: missing mock response ${model}`);
-      if (!walkthrough.includes(JSON.stringify(output, null, 2).replaceAll('": ', '":'))) problems.push(`${where}: mock response ${model} is not checked by the walkthrough`);
-    }
-    for (const tag of tags) {
-      const spec = Object.fromEntries([...tag[1].matchAll(/(\w+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
-      let sample;
-      try {
-        sample = loadSample(specFromProps(spec), opt.repo, where);
-      } catch (e) {
-        problems.push(e.message);
-        continue;
-      }
-      for (const item of sample.shown) {
-        files++;
-        if (!blocks.includes(item.text.replace(/\n$/, ''))) problems.push(`${where}: no code block of the page is the text of ${item.file} (the ${item.key} of the sample)`);
-      }
-      const caption = elements(tree).find((e) => hasClass(e, 'sample-caption'));
-      const line = caption ? textContent(caption) : '';
-      for (const [what, value] of [['case', sample.spec.case], ['date', sample.date], ['commit', sample.commit]]) {
-        if (!line.includes(value)) problems.push(`${where}: the line under the sample does not give the ${what} ${value}: "${line.slice(0, 120)}"`);
-      }
-    }
-    for (const img of elements(tree).filter((e) => e.tagName === 'img')) {
-      const desc = `${img.properties?.src ?? ''} ${img.properties?.alt ?? ''}`;
-      if (/bench/i.test(desc)) problems.push(`${where}: a benchmark image: <img src="${img.properties?.src}"> (Q8)`);
-    }
-    // The links of main: one text, one destination; and the language of an
-    // English document said on the Japanese page.
-    const main = elements(tree).find((e) => e.tagName === 'main');
-    const links = elements(main ?? {}).filter((e) => e.tagName === 'a' && e.properties?.href);
-    const linkText = (a) => (textContent(a).trim() || elements(a).filter((e) => e.tagName === 'img').map((img) => img.properties?.alt ?? '').join(' ')).replace(/\s+/g, ' ');
-    const byText = new Map();
-    for (const a of links) byText.set(linkText(a), new Set([...(byText.get(linkText(a)) ?? []), String(a.properties.href)]));
-    for (const [name, hrefs] of byText) if (hrefs.size > 1) problems.push(`${where}: the link text "${name}" leads to ${hrefs.size} different addresses: ${[...hrefs].join(' ')}`);
-    if (route === 'ja') {
-      for (const a of links) {
-        const md = /^https:\/\/github\.com\/matsumotory\/ngx_mruby\/blob\/[^/]+\/(.+?\.md)(#|$)/.exec(String(a.properties.href));
-        if (!md || md[1].startsWith('docs/ja/')) continue;
-        const lang = a.properties.hrefLang ?? a.properties.hreflang;
-        if (!linkText(a).includes('英語') || lang !== 'en') problems.push(`${where}: the link "${linkText(a)}" leads to ${md[1]}, which is in English, but its text does not say 英語 or it has no hreflang="en" (hreflang ${lang ?? 'none'})`);
-      }
-    }
-    // The links of the future use cases lead to their rows of the ledger
-    const ledger = fs.readFileSync(path.join(opt.repo, 'docs/proposals/edge-control.md'), 'utf8');
-    const rows = new Map();
-    for (const line of ledger.split('\n')) {
-      const m = /^\| <a id="(row-[^"]+)"><\/a>\[([^\]]+)\]\(#/.exec(line);
-      if (m) rows.set(m[1], m[2]);
-    }
-    const cases = elements(main ?? {}).filter((e) => hasClass(e, 'direction-usecase'));
-    if (!cases.length) problems.push(`${where}: no .direction-usecase`);
-    for (const item of cases) {
-      const a = elements(item).find((e) => e.tagName === 'a' && e.properties?.href);
-      const [file, fragment = ''] = a ? String(a.properties.href).split('#') : [''];
-      const row = rows.get(fragment);
-      const own = `row-${item.properties?.dataUseCase}`;
-      if (!row) problems.push(`${where}: the link of the use case ${item.properties?.dataUseCase} leads to #${fragment}, not to the <a id="row-..."> of a row of the ledger in docs/proposals/edge-control.md`);
-      else if (fragment !== own) problems.push(`${where}: the link of the use case ${item.properties?.dataUseCase} leads to #${fragment}, the row of another use case, not to #${own}`);
-      else if (!file.endsWith('/docs/proposals/edge-control.md')) problems.push(`${where}: the link of the use case ${item.properties?.dataUseCase} leads to ${file}, not to docs/proposals/edge-control.md`);
-      else if (!linkText(a).includes(row)) problems.push(`${where}: the link of the use case ${item.properties?.dataUseCase} says "${linkText(a)}", without the name of its row of the ledger, "${row}"`);
-    }
-    const figure = PERFORMANCE.exec(text);
-    if (figure) problems.push(`${where}: a performance figure without its date and method: "${text.slice(Math.max(0, figure.index - 40), figure.index + 40).replace(/\s+/g, ' ')}" (Q8)`);
+    checkHome(readHtml(html), lang, release, prerelease, (message) => problems.push(`${where}: ${message}`));
   }
   // The guides link every row of the ledger once (docs/guides/edge-control.md
   // and docs/ja/guides/edge-control.md): the English guide with the row
@@ -276,8 +167,7 @@ function main() {
       const text = textContent(a).trim().replace(/\s+/g, ' ');
       // The English guide names the row as the ledger does; the Japanese
       // guide reads 「…」の行を英語で読む：<the name of the row in the
-      // ledger>. The home pages show a few rows with a short link that holds
-      // the name of the row (checked above).
+      // ledger>.
       const row = ledgerRows.get(fragment);
       guideLinks++;
       seen.add(fragment);
@@ -292,7 +182,7 @@ function main() {
     console.log(`check-home: ${problems.length} problem(s); ${HOME_PAGES.length} home pages`);
     process.exit(1);
   }
-  console.log(`check-home: ok; ${HOME_PAGES.length} home pages show the ${files} files that their case compares, with the case, the date and the commit; performance figures only in the measured block, with its month, method and source, and none elsewhere; every link text of main leads to one address, and on /ja/ the links to English documents say so; the ${guideLinks} links of the two guides to the rows of the ledger name the rows as the ledger does`);
+  console.log(`check-home: ok; ${HOME_PAGES.length} home pages with static install steps and three nginx/Ruby examples, release status and localized links; ${guideLinks} edge-control guide links match the ledger`);
 }
 
 main();

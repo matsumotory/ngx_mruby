@@ -1,93 +1,210 @@
 ---
-import AgentFlow from './AgentFlow.astro';
+import { Code } from 'astro-expressive-code/components';
 import HomeTitle from './HomeTitle.astro';
-import HeroTrace from './HeroTrace.astro';
 import ProjectBadges from './ProjectBadges.astro';
 import { latestPrereleaseTag, latestReleaseTag } from '../../scripts/lib/release-state.mjs';
-import { releaseBadge } from '../../scripts/lib/project-badges.mjs';
-import { repoDir } from '../../scripts/lib/site.mjs';
-import { Code } from 'astro-expressive-code/components';
-import fs from 'node:fs';
-import path from 'node:path';
+import { GITHUB_URL, repoDir } from '../../scripts/lib/site.mjs';
+import { examples } from '../lib/home-examples.mjs';
 import '../styles/home-v3.css';
-import PlannedUseCases from './PlannedUseCases.astro';
-import SharedDictHome from './SharedDictHome.astro';
-import V3Now from './V3Now.astro';
+
 const ja = Astro.props.lang === 'ja';
-const lang = ja ? 'ja' : 'en';
 const prefix = ja ? '/ja' : '';
-const walkthrough = fs.readFileSync(path.resolve(process.cwd(), '../examples/start/README.md'), 'utf8');
-const startBlock = walkthrough.match(/```console\n([\s\S]*?)\n```/);
-if (!startBlock) throw new Error('The local walkthrough has no start commands');
-const requestBlock = walkthrough.match(/```console\n\$ (curl -K client\.conf[^\n]+)\n(\{[\s\S]*?\})\n```/);
-if (!requestBlock) throw new Error('The local walkthrough has no request and response');
-// The status line names the newest stable release with a badge drawn at
-// build time from the git tags (4.10): no other origin, and the next build
-// after a tag shows it.
-const release = releaseBadge(latestReleaseTag(repoDir), lang);
-// The newest pre-release above that stable release, from the git tags as
-// well: the status line offers it to try, apart from the stable release.
+const stableDocs = '/v2' + prefix + '/';
 const prerelease = latestPrereleaseTag(repoDir);
-const startCommands = startBlock[1].split('\n').filter(line => line.startsWith('$ ')).map(line => line.slice(2)).join('\n');
+const stable = latestReleaseTag(repoDir);
+const releaseUrl = tag => GITHUB_URL + '/releases/tag/' + tag;
+const sourceBuild = [
+  'git clone --branch ' + (prerelease ?? 'next') + ' \\',
+  '  ' + GITHUB_URL + '.git',
+  'cd ngx_mruby',
+  'NGINX_CONFIG_OPT_ENV="--prefix=$PWD/build/nginx --with-http_ssl_module" \\',
+  '  sh build.sh',
+  'make install',
+].join('\n');
+const composeBuild = 'cd examples/agent-proxy\ndocker compose up --build --wait';
+const capabilities = [
+  {
+    title: ja ? 'クライアント認証とモデルの許可' : 'Client authentication and model access',
+    body: ja ? 'クライアントキーを確認し、そのキーに許可したモデルだけをモデルAPIへ送ります。' : 'Check client keys and send only models allowed for each key to the model API.',
+    href: '/guides/agent-proxy/',
+    link: ja ? 'モデルAPIの中継' : 'Model API relay',
+  },
+  {
+    title: ja ? 'モデルによる転送先の選択' : 'Upstream selection by model',
+    body: ja ? 'JSONボディのモデル名で転送先を選び、転送先ごとの認証情報を使います。' : 'Choose the upstream from the model name in the JSON body and send that upstream’s credentials.',
+    href: '/guides/body-json/',
+    link: ja ? 'JSONボディから値を読む' : 'Read a value from a JSON body',
+  },
+  {
+    title: ja ? 'キーごとの利用上限' : 'Usage limits per key',
+    body: ja ? 'キーごとに同時リクエスト数を制限できます。リファレンス実装は、ストリームのトークンと金額を集計し、予算に達したキーに429を返します。' : 'Limit concurrent requests per key. The reference proxy counts tokens and spending from streams and returns 429 when a key has reached its budget.',
+    href: '/guides/rate-limit/',
+    link: ja ? 'キーごとの制限' : 'Limits per key',
+  },
+  {
+    title: ja ? 'ストリームの中継と使用量の記録' : 'Stream relay and usage records',
+    body: ja ? 'nginxでストリームをそのまま中継し、指定したSSEイベントからトークン使用量を読み取ってログに残します。' : 'Relay streams unchanged through nginx, then read token usage from selected server-sent events and record it in the access log.',
+    href: '/guides/event-filter/',
+    link: ja ? 'SSEイベントフィルタ' : 'SSE event filtering',
+  },
+  {
+    title: ja ? '最初のバイトまでのタイムアウト' : 'First-byte timeout',
+    body: ja ? 'レスポンスヘッダを待つ時間と、ストリーム中に次のデータを待つ時間を別々に設定します。' : 'Set separate timeouts for response headers and for pauses within a stream.',
+    href: '/guides/first-byte-deadline/',
+    link: ja ? '最初のバイトまでのタイムアウトの設定' : 'Configure the first-byte timeout',
+  },
+];
+const samples = [
+  {
+    id: 'route',
+    title: ja ? 'モデル名で転送先を選ぶ' : 'Route by model name',
+    body: ja ? 'リクエストボディのmodelを読み、キーに許可されたモデルを設定表と照合します。選んだ転送先は、Rubyからnginxの変数を通じてproxy_passへ渡します。' : 'Read model from the request body and look it up in the configured model table. For a model allowed by the client key, the handler sets the upstream variable that proxy_pass uses.',
+    script: 'proxy.rb',
+  },
+  {
+    id: 'budget',
+    title: ja ? '使用量をキーごとに加算する' : 'Charge usage to the client key',
+    body: ja ? 'shared dictは、nginxの共有メモリに置くキーバリューストアで、すべてのワーカーが読み書きできます。logハンドラがトークン数と金額を加算し、次のリクエストを受け付ける際に予算を確認します。集計は1ホスト内で、処理中のリクエストによって予算を超える場合があります。' : 'The shared dictionary keeps counters in nginx memory accessible to every worker. The log handler adds tokens and cost after a stream, so later requests can check the updated budget. Accounting is per host; requests already in flight can overshoot the budget.',
+    script: 'proxy.rb',
+  },
+  {
+    id: 'usage',
+    title: ja ? 'SSEからトークン使用量を読む' : 'Read token usage from SSE',
+    body: ja ? '開始イベントから入力トークン数、差分イベントからその時点までの出力トークン数を読みます。nginxは各イベントをそのままクライアントへ送ります。' : 'Read the input count from the start event and the cumulative output count from delta events. nginx relays every event to the client unchanged.',
+    script: 'guide_event_filter.rb',
+  },
+];
+const guideLinks = [
+  ['/guides/access-log/', ja ? 'アクセスログ' : 'Access logging'],
+  ['/guides/subrequest/', ja ? 'サブリクエスト' : 'Subrequests'],
+  ['/guides/upstream-headers/', ja ? '転送先に送るヘッダ' : 'Upstream request headers'],
+  ['/guides/pattern-matching/', ja ? 'mruby 4.1のパターンマッチ' : 'Pattern matching in mruby 4.1'],
+];
+const docsLinks = [
+  ['/docs/', ja ? 'ドキュメントの一覧' : 'Documentation overview'],
+  ['/start/', ja ? 'スタートガイド' : 'Getting started'],
+  ['/guides/install/', ja ? 'インストールガイド' : 'Installation guide'],
+  ['/guides/agent-proxy/', ja ? 'モデルAPI中継ガイド' : 'Model API proxy guide'],
+  ['/reference/directives/', ja ? 'ディレクティブ' : 'Directives'],
+  ['/reference/ruby/', ja ? 'Ruby APIリファレンス' : 'Ruby API reference'],
+  ['/releases/', ja ? 'リリースノート' : 'Release notes'],
+];
 ---
+
 <div class="home home-v3">
-  <div class="v3-intro">
+  <section class="v3-intro" aria-labelledby="_top">
     <HomeTitle />
     <div class="v3-hero-body">
-    <div class="home-copy">
-    <p class="lede">{ja ? 'ngx_mrubyはnginxの処理をRubyで拡張するモジュールです。AIアプリケーションとモデルAPIの間に置き、利用者キーをRubyで確認し、モデル別の転送先と、そこへ送る認証情報を選ぶAIゲートウェイを構成できます。' : 'ngx_mruby extends nginx with Ruby. Between an AI application and a model API, it can form an AI gateway whose Ruby rules check client keys and select model routes and upstream credentials.'}</p>
-    <p>{ja ? 'ここでのAIアプリケーションは、チャットの画面からエージェントやMCPのホストまで、モデルAPIやMCPサーバーを呼び出すソフトウェア全般です。' : 'Here an AI application is any software that calls a model API or an MCP server, from chat front ends to agents and MCP hosts.'}</p>
-    <p>{ja ? 'shared dictは、nginxの共有メモリに置くキーバリューストアで、すべてのワーカーが読み書きできます。下では、shared dictでAPIキーごとのリクエスト数を制限する例と、AIゲートウェイでモデルごとに転送先を選ぶ例を紹介します。MCPゲートウェイなどへの拡張は、後半のユースケースで設計状況とともに説明しています。' : 'The examples below use a shared dictionary to limit requests per API key and an AI gateway to select a destination for each model. Later use cases describe proposed extensions, including an MCP gateway, with their design status.'}</p>
-    </div>
-    <p class="actions"><a class="button-primary" href="#try-title">{ja ? '手元で試す' : 'Try it locally'}</a></p>
-    <HeroTrace lang={lang} />
-    <div class="v3-meta"><div class="v3-status"><p>{ja ? 'v3開発中' : 'v3 · In development'}{prerelease && <>{ja ? '・' : ' · '}<a class="prerelease-link" data-prerelease={prerelease} href={`https://github.com/matsumotory/ngx_mruby/releases/tag/${prerelease}`}>{ja ? <>プレリリース<span class="version-label">{prerelease.slice(1)}</span>を試す</> : <>Try the pre-release <span class="version-label">{prerelease.slice(1)}</span></>}</a></>}</p><p><a href={ja ? '/v2/ja/' : '/v2/'}>{ja ? '安定版2.7の導入と仕様' : 'Stable 2.7: install and reference'}</a>{' '}<a class="release-badge" data-badge="release" data-release={release.tag} href={release.href}><img src={release.src} alt={release.alt} width={release.width} height={release.height} decoding="async" /></a></p></div>
-    <ProjectBadges compact />
-    </div>
-    </div>
-  </div>
-
-
-  <SharedDictHome lang={lang} />
-
-  <section class="v3-routing" aria-labelledby="routing">
-    <div class="home-copy"><h2 id="routing">{ja ? 'リクエストされたモデルで、転送先を変える' : 'Route each model to its API'}</h2><p>{ja ? 'チャットと文書要約で別のモデルを使う場合を例にします。アプリには共通のURLと利用者キーだけを設定し、リクエストで指定されたモデルから接続先を選びます。API用のキーを各アプリに配る必要はありません。下のボタンでモデルを切り替えると、リクエスト、転送先とキー、レスポンスがモデルごとにどう変わるかを、順にたどれます。' : 'For example, use different models for chat and document summarization. Configure your apps with the same proxy URL and client key, then select a destination by model. You do not need to distribute upstream API keys to each app. Switch between the models below and follow, step by step, how the request, the upstream and its key, and the response change.'}</p></div>
-    <AgentFlow lang={lang} />
-    <div class="routing-explanation home-copy"><p>{ja ? '利用者キーが不明なら401、対応表にないモデルなら403として、APIへ送る前に拒否します。API形式の変換はしません。アプリは接続するAPIに合ったパスと本文を送ります。Messages APIとResponses APIの中継と同時実行数の制限は、別の結合テストで確かめています。' : 'An unknown client key gets 401; an unmapped model gets 403 before reaching an API. There is no API-format conversion: your app must send the path and body expected by its upstream. Separate integration tests cover the relay of the Messages API and the Responses API, and the concurrency limit.'}</p><a href={prefix + '/guides/agent-proxy/'}>{ja ? '認証・同時実行制限・ストリーム中継の詳細' : 'Authentication, concurrency limits and streamed responses'}</a></div>
-    <details class="source-proof"><summary>{ja ? '別の結合テスト：同時実行数の制限とストリームの中継' : 'Additional integration tests: concurrency and streamed relay'}</summary><slot /></details>
-  </section>
-
-  <section class="v3-try" aria-labelledby="try-title">
-    <div class="home-copy"><h2 id="try-title">{ja ? 'APIキーなしで、手元で試す' : 'Try it locally without a provider key'}</h2><p>{ja ? 'Docker Compose、git、curlがあれば、上の振り分け例のnginxと2つのモックAPIを起動できます。プロバイダのアカウントは不要です。初回はソースをダウンロードしてビルドします。モックはテキストを生成しません。' : 'With Docker Compose, git and curl, run the same nginx proxy and two mock APIs shown above. No provider account is needed. The first run downloads and builds from source; the mocks do not generate text.'}</p></div>
-    <div class="try-workspace">
-      <Code code={startCommands} lang="sh" title={ja ? 'ローカルで起動' : 'Start locally'} />
-      <div class="try-next">
-        <div class="home-copy"><p>{ja ? '起動が完了したら、同じディレクトリでリクエストを送ります。' : 'When startup completes, send a request from the same directory.'}</p></div>
-        <Code code={requestBlock[1]} lang="sh" title={ja ? '起動後にリクエストを送る' : 'Send a request after startup'} />
-      </div>
-      <div class="try-result">
-        <Code code={requestBlock[2]} lang="json" title={ja ? '期待するレスポンス' : 'Expected response'} />
-        <div class="home-copy"><p>{ja ? 'レスポンスを見ると、リクエストがAPI Aへ転送され、利用者キーがAPI A用のキーに置き換わったことを確かめられます。' : 'The response confirms that API A received the request with its own upstream key.'}</p></div>
-      </div>
-      <div class="home-copy">
-        <p>{ja ? 'route.rbの対応表を編集すれば、同じリクエストの転送先を変えられます。編集から再確認、終了までの手順は、実行例で説明します。' : 'Next, edit the mapping in route.rb to change where the same request goes. The complete example covers editing, checking the result and shutting down.'}</p>
-        <p><a class="button-primary" href={prefix + '/start/#model-routing'}>{ja ? '実行と編集の手順へ' : 'Run and customize the example'}</a></p>
+      <p class="lede">{ja
+        ? 'ngx_mrubyのv3系は、AIゲートウェイに特化して開発しています。モデル、エージェント、MCPを組み合わせるアプリケーションの認可や利用制御を支えることを目指します。'
+        : 'We’re developing ngx_mruby v3 specifically as an AI gateway, with the goal of supporting authorization and usage controls across applications that combine models, agents and MCP servers.'}</p>
+      <p class="hero-scope">{ja
+        ? '最初の実装はモデルAPIの中継です。クライアントキーの認証、モデル別の振り分け、予算の確認、ストリームの使用量記録をプレリリースで試せます。'
+        : 'The pre-release starts with a model API proxy that checks client keys, routes by model, checks per-key budgets and records streamed usage.'}</p>
+      <p class="actions">
+        <a class="button-primary" href="#install-title">{ja ? 'インストール' : 'Install'}</a>
+        <a class="button-secondary" href={prefix + '/docs/'}>{ja ? 'ドキュメント' : 'Documentation'}</a>
+      </p>
+      <div class="v3-meta">
+        <div class="v3-status">
+          <p>{ja ? '開発中のv3系' : 'v3 in development'}{prerelease && <> · <a class="prerelease-link" data-prerelease={prerelease} href={releaseUrl(prerelease)}>{prerelease}</a></>}</p>
+          <p>{ja ? '安定版のv2系' : 'Stable v2'} · <a class="stable-release-link" data-release={stable} href={releaseUrl(stable)}>{stable}</a> · <a href={stableDocs}>{ja ? 'v2系の文書' : 'v2 docs'}</a></p>
+        </div>
+        <ProjectBadges compact />
       </div>
     </div>
   </section>
 
-  <section class="v3-integration" aria-labelledby="integration-title"><div class="home-copy"><h2 id="integration-title">{ja ? 'アプリに組み込む' : 'Connect your own application'}</h2><p>{ja ? 'アプリは、AIゲートウェイのうちモデルAPIを中継するプロキシへ、HTTPリクエストを送ります。プロキシではnginx.confに転送先とHTTPの設定を、route.rbに利用者キーの確認とモデルの対応表を書きます。Rubyが選んだ転送先とキーをnginxの変数に渡し、proxy_passとproxy_set_headerで中継します。' : 'Your app sends HTTP requests to the proxy, the part of the AI gateway that relays model API calls. Configure upstreams and HTTP transport in nginx.conf, and client-key checks and model mappings in route.rb. Ruby passes the selected destination and credential through nginx variables; proxy_pass and proxy_set_header handle the relay.'}</p><p>{ja ? '実際のAPIへ接続する際は、そのAPIのパス、認証方式、TLSなどの接続設定を合わせて検証します。このローカルの例を動かしても、プロバイダの実際のAPIと互換であることは確かめられません。公開サービスでは別途、認証情報と運用設定を用意してください。' : 'For a real API, configure and verify its endpoint, authentication and transport requirements, including TLS. The local example does not establish real-provider compatibility. A public deployment also needs its own credentials and operational configuration.'}</p><p><a href={prefix + '/guides/agent-proxy/'}>{ja ? '実装済みの構成と制約を読む' : 'Read the implemented recipe and its limits'}</a></p></div></section>
+  <section class="home-section" aria-labelledby="install-title">
+    <div class="section-intro">
+      <h2 id="install-title">{ja ? 'インストール' : 'Install ngx_mruby'}</h2>
+      <p>{ja ? 'nginx 1.30と1.31を対象に、開発中のv3系をビルドします。' : 'Build the v3 development release for nginx 1.30 or 1.31.'}</p>
+    </div>
+    <div class="install-row" data-install="source">
+      <div>
+        <h3>{ja ? 'nginxに組み込む' : 'Build into nginx'}</h3>
+        <p>{ja ? 'LinuxでTLSに対応した静的モジュールとしてビルドします。組み込むmrbgemはbuild_config.rbで選べます。' : 'Build a static module with TLS support on Linux. Choose the bundled mrbgems in build_config.rb.'}</p>
+        <p><a href={prefix + '/guides/install/'}>{ja ? 'ビルド要件と動的モジュールの手順' : 'Build requirements and dynamic module instructions'}</a></p>
+      </div>
+      <Code code={sourceBuild} lang="sh" title={ja ? 'ソースからインストール' : 'Install from source'} />
+    </div>
+    <div class="install-row" data-install="docker">
+      <div>
+        <h3>{ja ? 'Dockerでビルドする' : 'Build with Docker'}</h3>
+        <p>{ja ? '同じチェックアウトから、モデルAPIを中継するリファレンス実装をDocker Composeで起動できます。' : 'Use the same checkout to build and run the reference model API proxy with Docker Compose.'}</p>
+        <p><a href={prefix + '/guides/agent-proxy/'}>{ja ? 'リファレンス実装の設定と実行手順' : 'Reference proxy configuration and commands'}</a></p>
+      </div>
+      <Code code={composeBuild} lang="sh" title={ja ? 'リポジトリのルートから実行' : 'Run from the repository root'} />
+    </div>
+  </section>
 
-  <V3Now lang={lang} part="capabilities" />
+  <section class="home-section" aria-labelledby="capabilities-title">
+    <div class="section-intro">
+      <h2 id="capabilities-title">{ja ? <>モデルAPIの通信を<wbr />制御する</> : 'Control model API traffic'}</h2>
+      <p>{ja ? '認証、モデルの選択、利用上限を転送前に判断し、レスポンスのストリームを中継しながら使用量を読み取ります。' : 'Check access, choose the upstream and enforce budgets before forwarding. Read usage while nginx relays the response.'}</p>
+    </div>
+    <ul class="capability-list">
+      {capabilities.map(({ title, body, href, link }) => <li>
+        <h3>{title}</h3>
+        <p>{body} <a href={prefix + href}>{link}</a></p>
+      </li>)}
+    </ul>
+  </section>
 
-  <V3Now lang={lang} part="measured" />
+  <section class="home-section" aria-labelledby="samples-title">
+    <div class="section-intro">
+      <h2 id="samples-title">{ja ? '設定とRubyの例' : 'Configuration examples'}</h2>
+      <p>{ja ? '開発ブランチのリファレンス実装と結合テストから、設定とハンドラを抜粋しました。' : 'These excerpts from the development branch’s reference proxy and integration tests show where each policy runs.'}</p>
+    </div>
+    {samples.map(({ id, title, body, script }) => {
+      const { nginx, ruby, test } = examples[id];
+      return <section class="sample-item" data-example={id} aria-labelledby={'sample-' + id}>
+        <div class="sample-intro">
+          <h3 id={'sample-' + id}>{title}</h3>
+          <p>{body}</p>
+        </div>
+        <div class="sample-pair">
+          <Code code={nginx.code} lang="nginx" title="nginx.conf" />
+          <Code code={ruby.code} lang="ruby" title={script} />
+        </div>
+        <p class="sample-sources">
+          <a href={nginx.href} aria-label={title + (ja ? "：設定のソース" : ": Configuration source")}>{ja ? '設定のソース' : 'Configuration source'}</a>
+          <a href={ruby.href} aria-label={title + (ja ? "：Rubyのソース" : ": Ruby source")}>{ja ? 'Rubyのソース' : 'Ruby source'}</a>
+          <a href={test} aria-label={title + (ja ? "：結合テスト" : ": Integration test")}>{ja ? '結合テスト' : 'Integration test'}</a>
+        </p>
+      </section>;
+    })}
+  </section>
 
-  <section class="v3-protocols" aria-labelledby="protocol-title"><div class="home-copy"><h2 id="protocol-title">{ja ? 'HTTPとTCPの判断も、Rubyで書く' : 'Write HTTP and TCP policies in Ruby'}</h2></div><div class="protocol-list">
-    <div class="protocol-http"><div><h3>{ja ? 'リクエストヘッダで転送先を選ぶ' : 'Choose a backend from a request header'}</h3><p>{ja ? 'ヘッダと対応表から転送先を選び、サービスごとに振り分けます。' : 'Select an upstream from a request header and your routing table.'}</p><a href={prefix + '/guides/routing/'}>{ja ? 'HTTPの設定と実行例' : 'HTTP configuration and example'}</a></div></div>
-    <div class="protocol-stream"><div><h3>{ja ? '接続元を確認しTCPを中継する' : 'Check the client before relaying TCP'}</h3><p>{ja ? '接続元のアドレスを許可表と照合し、バックエンドへ接続する前に許可・拒否を決めます。' : 'Check the client address against an allowlist before opening the upstream connection.'}</p><a href={prefix + '/guides/tcp/'}>{ja ? 'TCPの設定と実行例' : 'TCP configuration and example'}</a></div></div>
-  </div></section>
+  <section class="home-section" aria-labelledby="versions-title">
+    <div class="section-intro">
+      <h2 id="versions-title">{ja ? 'リリースと開発状況' : 'Releases and development'}</h2>
+      <p>{ja ? 'nginxがバイトを中継し、Rubyがリクエストや指定したSSEイベントに応じて判断します。各ワーカーでmrubyの実行状態を共有します。' : 'nginx relays the bytes. Ruby makes decisions on requests and selected SSE events, with one mruby state per worker.'} <a href={prefix + '/concepts/lifetimes/'}>{ja ? '実行状態とデータの寿命' : 'Runtime state and lifetimes'}</a></p>
+    </div>
+    <div class="release-grid">
+      <div>
+        <h3>{ja ? '開発中のv3系' : 'v3 in development'}</h3>
+        <p>{ja ? 'モデルAPIの中継を試せるプレリリースです。開発ブランチでは、プロンプトキャッシュのトークン集計を追加し、圧縮されたレスポンスが使用量計測から漏れないように修正しました。' : 'Use the pre-release to evaluate the model API proxy. The development branch adds prompt-cache accounting and updates the proxy to request uncompressed responses for usage measurement.'}</p>
+        {prerelease && <p><a href={releaseUrl(prerelease)}>{prerelease}</a></p>}
+      </div>
+      <div>
+        <h3>{ja ? '安定版のv2系' : 'Stable v2'}</h3>
+        <p>{ja ? '既存の本番構成を運用するための保守ラインです。nginx 1.26、1.28、1.30、1.31をCIで検証しています。' : 'The maintenance line for existing production deployments. The CI matrix covers nginx 1.26, 1.28, 1.30 and 1.31.'}</p>
+        <p><a href={stableDocs}>{ja ? 'v2系の導入と仕様' : 'v2 install and reference'}</a> · <a href={prefix + '/releases/migration/'}>{ja ? '移行ガイド' : 'Migration guide'}</a></p>
+      </div>
+    </div>
+    <ul class="documentation-links">
+      {guideLinks.map(([href, name]) => <li><a href={prefix + href}>{name}</a></li>)}
+    </ul>
+    <p class="version-plan">{ja ? '今後はMCPのツール認可、クライアントごとのツール制御、AIクローラーへの対応を進めます。' : 'The roadmap covers MCP tool authorization, client-specific tool profiles and AI crawler controls.'} <a href={prefix + '/guides/edge-control/'}>{ja ? '今後の用途と設計状況' : 'Planned uses and design status'}</a></p>
+  </section>
 
-  <PlannedUseCases lang={lang} />
-
-  <section class="v3-docs" aria-labelledby="docs-title"><h2 id="docs-title">{ja ? '実装と設計のドキュメント' : 'Documentation for your implementation'}</h2><ul class="documentation-links"><li><a href={prefix + '/docs/'}>{ja ? 'ガイド・API・運用のドキュメント' : 'Guides, API reference and operation'}</a></li><li><a href={prefix + '/guides/mcp-gateway/'}>{ja ? 'MCPへの応用案と未検証の範囲' : 'MCP use-case design and unverified scope'}</a></li><li><a href={prefix + '/guides/agent-proxy/#implementation-status-and-the-v3-target'}>{ja ? 'v3の実装状況と今後の計画' : 'v3 implementation status and plan'}</a></li><li><a href="/docs-index.json">{ja ? 'エージェント向けMarkdown索引' : 'Markdown index for agents'}</a></li></ul></section>
+  <section class="home-section" aria-labelledby="docs-title">
+    <div class="section-intro">
+      <h2 id="docs-title">{ja ? 'ドキュメント' : 'Documentation'}</h2>
+    </div>
+    <ul class="documentation-links">
+      {docsLinks.map(([href, name]) => <li><a href={prefix + href}>{name}</a></li>)}
+    </ul>
+  </section>
 </div>

@@ -17,6 +17,7 @@ const sidebarLabel = routeLabel(Astro.locals, 'sidebarNav.accessibleLabel');
 
 <div class="page site-flex">
   <header class="header"><slot name="header" /></header>
+  <div class="page-body">
   <nav class="sidebar print:hidden" aria-label={hasSidebar ? sidebarLabel : t.menu}>
     <button popovertarget="site__sidebar" class="site-menu-button round-button site-flex">
       <Icon name="bars" class="open-menu" />
@@ -31,6 +32,8 @@ const sidebarLabel = routeLabel(Astro.locals, 'sidebarNav.accessibleLabel');
     </site-sidebar-pane>
   </nav>
   <div class="main-frame"><slot /></div>
+  </div>
+  <slot name="footer" />
 </div>
 
 <script>
@@ -46,7 +49,7 @@ const sidebarLabel = routeLabel(Astro.locals, 'sidebarNav.accessibleLabel');
       desktop.addEventListener('change', reset);
       this.addEventListener('toggle', (e) => {
         const open = (e as ToggleEvent).newState === 'open';
-        document.querySelectorAll<HTMLElement>('.main-frame, .site-skip-link').forEach((el) => el.toggleAttribute('inert', open));
+        document.querySelectorAll<HTMLElement>('.main-frame, .site-footer, .site-skip-link').forEach((el) => el.toggleAttribute('inert', open));
       });
     }
   }
@@ -67,6 +70,12 @@ const sidebarLabel = routeLabel(Astro.locals, 'sidebarNav.accessibleLabel');
       width: 100%;
       height: var(--header-height);
     }
+    .page-body {
+      width: 100%;
+      flex: 1;
+      padding-top: var(--header-height);
+    }
+    .sidebar { height: 0; }
     .sidebar-pane {
       border: unset;
       padding: unset;
@@ -88,13 +97,12 @@ const sidebarLabel = routeLabel(Astro.locals, 'sidebarNav.accessibleLabel');
       gap: var(--space-4);
     }
     .main-frame {
-      padding-top: calc(var(--header-height) + var(--site-mobile-toc-height));
-      padding-inline-start: var(--site-content-inline-start);
+      min-width: 0;
     }
     .site-menu-button {
       position: fixed;
       top: calc((var(--header-height) - 44px) / 2);
-      inset-inline-end: var(--header-pad-x);
+      inset-inline-end: max(var(--gutter), calc((100vw - var(--content-width-home)) / 2));
       z-index: var(--site-z-index-navbar);
       width: 44px;
       height: 44px;
@@ -107,10 +115,26 @@ const sidebarLabel = routeLabel(Astro.locals, 'sidebarNav.accessibleLabel');
       display: none;
     }
     @media (min-width: 50em) {
+      :global([data-has-sidebar]) .page-body {
+        display: grid;
+        grid-template-columns: 15rem minmax(0, 1fr);
+        max-width: calc(var(--content-width-home) + 2 * var(--gutter));
+        margin-inline: auto;
+        padding-inline: var(--gutter);
+      }
+      :global([data-has-sidebar]) .sidebar {
+        height: auto;
+        min-width: 0;
+      }
       :global([data-has-sidebar]) .sidebar-pane {
         display: block;
-        width: var(--site-sidebar-width);
-        background-color: var(--color-bg-tertiary);
+        position: sticky;
+        inset: auto;
+        top: var(--header-height);
+        width: 100%;
+        height: calc(100vh - var(--header-height));
+        margin: 0;
+        background-color: var(--color-bg-primary);
         border-inline-end: 1px solid var(--color-border);
       }
       :global([data-has-sidebar]) .site-menu-button {

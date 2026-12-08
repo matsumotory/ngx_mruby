@@ -43,12 +43,11 @@
 //   on one page of each kind of notice, its last line and, at 402 px, its
 //   right edge.
 //
-//   node scripts/check-japanese-lines.mjs [--dist DIR] [--manifest FILE] [--engine chromium|webkit] [--ja-face noto] [--pages /ja/a/,/ja/b/ | --v2-ja]
+//   node scripts/check-japanese-lines.mjs [--dist DIR] [--manifest FILE] [--engine chromium|webkit] [--ja-face noto|hiragino] [--pages /ja/a/,/ja/b/ | --v2-ja]
 //
-// Japanese text takes Hiragino Sans where the system has it (macOS) and the
-// served Noto Sans JP elsewhere (Linux, CI), so its lines break at other
-// places. --ja-face noto sets Japanese in Noto Sans JP on any system, so
-// that a run on macOS sees what CI sees. --pages limits the run to the
+// The runtime prefers the served Noto Sans JP. Use --ja-face noto to
+// select it explicitly, or --ja-face hiragino to measure the system
+// Hiragino Sans on macOS. --pages limits the run to the
 // pages named; --v2-ja runs every Japanese page of the 2.x build under
 // /v2/ja/. A 2.x page under /v2/ja/ other than the release notes shows the
 // English page with the notice v2-english (FallbackContentNotice.astro):
@@ -65,6 +64,11 @@ import { PC, PHONE, patternsFor } from './lib/patterns.mjs';
 import { GENERATED_REFERENCE, japaneseNoticePages, loadManifest, manifestFile, NOT_TRANSLATED_YET } from './lib/site.mjs';
 
 const SITE = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const JA_FACES = {
+  noto: { name: 'Noto Sans JP', css: '"Noto Sans JP Variable", "Noto Sans JP"' },
+  hiragino: { name: 'Hiragino Sans', css: '"Hiragino Sans"' },
+};
+
 // The release notes in Japanese, longer than any other page, still have
 // headings with a last line of one or two characters and table cells with
 // long names that end far from the right edge. The 2.x notes come from master as released
@@ -85,9 +89,8 @@ function args() {
     else if (a[i] === '--pages') out.pages = a[++i].split(',').filter(Boolean);
     else if (a[i] === '--v2-ja') out.v2ja = true;
     else if (a[i] === '--middle') out.middle = true;
-    else if (a[i] === '--ja-face' && a[i + 1] === 'noto') {
-      out.noto = true;
-      i++;
+    else if (a[i] === '--ja-face' && Object.hasOwn(JA_FACES, a[i + 1])) {
+      out.face = JA_FACES[a[++i]];
     } else {
       console.error(`check-japanese-lines: unknown argument ${a[i]}`);
       process.exit(2);
@@ -364,6 +367,7 @@ function inspect(cfg) {
 
 async function main() {
   const opt = args();
+  if (opt.face === JA_FACES.hiragino && process.platform !== 'darwin') throw new Error('--ja-face hiragino requires the macOS system font');
   if (!fs.existsSync(path.join(opt.dist, 'index.html'))) {
     console.error(`check-japanese-lines: ${opt.dist} has no index.html: run npm run build first`);
     process.exit(2);
@@ -416,7 +420,7 @@ async function main() {
           await tab.close();
           continue;
         }
-        if (opt.noto) await tab.addStyleTag({ content: ':root { --font-ja-faces: "Noto Sans JP Variable", "Noto Sans JP" !important; }' });
+        if (opt.face) await tab.addStyleTag({ content: `:root { --font-ja-faces: ${opt.face.css} !important; }` });
         await tab.evaluate(() => document.fonts.ready);
         const result = await tab.evaluate(inspect, { width: size.width, phone: size.width === PHONE.width, pc: size.width === PC.width, noticeOnly: noticePages.includes(page) });
         // A note leaves out the lines of its block, which only failures need
@@ -449,7 +453,7 @@ async function main() {
   // --middle prints the gaps in the middle of blocks that the unit after
   // them does not explain (not failures, 4.9)
   if (process.argv.includes('--middle')) for (const m of middleOthers) console.log(`middle: ${m}`);
-  const summary = `${loads} page loads of ${pages.length} Japanese pages in ${opt.engines.join(' and ')}${opt.noto ? ' (Noto Sans JP)' : ''} at ${opt.engines.flatMap(patternsFor).map((s) => s.width).join(' and ')} px; ${blocks} blocks of two or more lines measured at ${PHONE.width} px (${nameGaps} of them with a gap before a Latin name at the start of the next line, ${lineStarts} lines that start with closing punctuation, ${nameBreaks} breaks between letters inside names wider than their block; in blocks whose longest line reaches the edge, ${middleGaps} lines other than the last end 2 em or more before it: ${middleExplained} before a Latin unit that did not fit, ${middleKinsoku} before Japanese that does not start a line, ${middleBound} before a name bound to the Japanese before it, ${middleUnexplained} other), ${labels} diagram labels, at most ${maxChars} Japanese characters on a line of body text at 1440 px`;
+  const summary = `${loads} page loads of ${pages.length} Japanese pages in ${opt.engines.join(' and ')}${opt.face ? ` (${opt.face.name})` : ''} at ${opt.engines.flatMap(patternsFor).map((s) => s.width).join(' and ')} px; ${blocks} blocks of two or more lines measured at ${PHONE.width} px (${nameGaps} of them with a gap before a Latin name at the start of the next line, ${lineStarts} lines that start with closing punctuation, ${nameBreaks} breaks between letters inside names wider than their block; in blocks whose longest line reaches the edge, ${middleGaps} lines other than the last end 2 em or more before it: ${middleExplained} before a Latin unit that did not fit, ${middleKinsoku} before Japanese that does not start a line, ${middleBound} before a name bound to the Japanese before it, ${middleUnexplained} other), ${labels} diagram labels, at most ${maxChars} Japanese characters on a line of body text at 1440 px`;
   if (failures.length) {
     console.log(`check-japanese-lines: ${failures.length} failure(s); ${summary}`);
     // exitCode, not process.exit(): stdout to a pipe (CI) is written
