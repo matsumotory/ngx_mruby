@@ -12,7 +12,7 @@ assert.deepEqual(japaneseHeadingTerms, [
   ['start', '始める前に用意するもの'],
   ['guides/install', 'ソースからインストールする'],
   ['reference/build', 'ビルドの組み立て'],
-  ['guides/agent-proxy', '実装状況とv3の完成像'],
+  ['guides/agent-proxy', '実装状況とv3系の完成像'],
 ]);
 assert.ok([...identifierTerms, ...japaneseHeadingTerms.map(([, term]) => term)].every(term => terms.includes(term)));
 assert.equal(new Set(terms).size, terms.length);

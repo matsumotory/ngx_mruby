@@ -28,17 +28,17 @@ ngx_mruby lets you write the decisions of an nginx server in Ruby. You reference
 
 ### What v3 adds
 
-v3 is developed on `next` and published as pre-releases of 3.0.0; for production, build 2.x as "For existing users" below says. v3 adds what 2.x does not have, and each of these has a guide with an example that the tests run:
+v3 is developed on `next` and published as pre-releases of v3.0.0; for production, build v2 as "For existing users" below says. v3 adds what v2 does not have, and each of these has a guide with an example that the tests run:
 
 - [A shared dictionary](docs/guides/rate-limit.md#count-a-daily-limit-across-workers): one counter for all workers, such as a daily limit per API key, where a Ruby global variable counts the requests of one worker.
 - [A deadline for the start of an upstream response](docs/guides/first-byte-deadline.md), apart from the pauses of a stream.
 - [What Ruby decided, in the access log](docs/guides/access-log.md): the log handlers run before `access_log`.
 - [A response built from a subrequest](docs/guides/subrequest.md) in a content handler.
 - [Pattern matching and the other syntax of mruby 4.1](docs/guides/pattern-matching.md).
-- [One value of a JSON request body](docs/guides/body-json.md), read without turning the whole body into Ruby values; since 3.0.0-beta.1.
-- [The usage of a streamed answer](docs/guides/event-filter.md), read from its server-sent events; since 3.0.0-beta.1.
+- [One value of a JSON request body](docs/guides/body-json.md), read without turning the whole body into Ruby values; since v3.0.0-beta.1.
+- [The usage of a streamed answer](docs/guides/event-filter.md), read from its server-sent events; since v3.0.0-beta.1.
 
-3.0 also changes behavior that scripts see. For example, [a request header that a script sets](docs/guides/upstream-headers.md) and that `proxy_set_header` sets as well reaches the upstream in one line, where 2.x sent two. The release notes list each change under "Behavior changes: read before upgrading".
+v3 also changes behavior that scripts see. For example, [a request header that a script sets](docs/guides/upstream-headers.md) and that `proxy_set_header` sets as well reaches the upstream in one line, where v2 sent two. The release notes list each change under "Behavior changes: read before upgrading".
 
 ## Documents
 
@@ -54,38 +54,38 @@ v3 is developed on `next` and published as pre-releases of 3.0.0; for production
 
 ## Branch strategy
 
-ngx_mruby has three long-lived code branches: `master`, `next` and `v2.x`. Their names and roles stay as they are. `master` is the 2.x line until v3 is promoted to it, so that everyone who builds from the default branch keeps receiving the 2.x security fixes. v3 is developed on `next` and becomes `master` at v3.0.0 (the promotion). From then on, `v2.x` carries 2.x. The site, [ngx.mruby.org](https://ngx.mruby.org/), is built from `docs/` by `.github/workflows/site.yml` on `next` and deployed by GitHub Actions: 3.x from `next` at the unprefixed paths, 2.x from `master` under `/v2/`. The `gh-pages` branch keeps the old site as history.
+ngx_mruby has three long-lived code branches: `master`, `next` and `v2.x`. Their names and roles stay as they are. `master` is the v2 line until v3 is promoted to it, so that everyone who builds from the default branch keeps receiving the v2 security fixes. v3 is developed on `next` and becomes `master` at v3.0.0 (the promotion). From then on, `v2.x` carries v2. The site, [ngx.mruby.org](https://ngx.mruby.org/), is built from `docs/` by `.github/workflows/site.yml` on `next` and deployed by GitHub Actions: v3 from `next` at the unprefixed paths, v2 from `master` under `/v2/`. The `gh-pages` branch keeps the old site as history.
 
 ```text
               until the promotion                 |  after the promotion
                                                   |
 next    ---*alpha.1---*beta.1---*rc.1---*rc.N---+ |  - - ?
                                                  \
-master  -*v2.7.0--*v2.7.x-- ... -----------o------M------*------*--- ... --> 3.x
+master  -*v2.7.0--*v2.7.x-- ... -----------o------M------*------*--- ... --> v3
          :        :                        :
-v2.x    -*v2.7.0--*v2.7.x-- ... -----------o----------*------*------ ... --] 2.x
+v2.x    -*v2.7.0--*v2.7.x-- ... -----------o----------*------*------ ... --] v2
 
 *  a release tag (v2.*, v3.*) or a pre-release tag (v3.0.0-*); v2.7.x stands
-   for the 2.x releases after v2.7.0
-o  the last 2.x commit on master
+   for the v2 releases after v2.7.0
+o  the last v2 commit on master
 :  the same commit on both branches
 M  the merge of next into master, tagged v3.0.0
 ?  what next becomes after the promotion is open (see the table below)
-]  the end of 2.x support, twelve months after v3.0.0
+]  the end of v2 support, twelve months after v3.0.0
 The merges of master into next before the promotion are not drawn.
 ```
 
 | Branch | Until the promotion | After the promotion (v3.0.0) |
 |---|---|---|
-| `master` (default branch) | The 2.x line: 2.x fixes, `v2.*` releases | The 3.x line: `v3.*` releases |
-| `v2.x` | The same commits as `master`: a workflow copies every push to `master` to `v2.x` | The 2.x line: stability and security fixes, `v2.*` releases |
+| `master` (default branch) | The v2 line: v2 fixes, `v2.*` releases | The v3 line: `v3.*` releases |
+| `v2.x` | The same commits as `master`: a workflow copies every push to `master` to `v2.x` | The v2 line: stability and security fixes, `v2.*` releases |
 | `next` | Development of v3 and its pre-releases | Open; the recommendation is to keep it for the development of 3.1 (see [Promoting v3 to master](docs/DEVELOPMENT.md#promoting-v3-to-master)) |
 
-Until the promotion, `master` is merged into `next` after 2.x fixes, so v3 has them too.
+Until the promotion, `master` is merged into `next` after v2 fixes, so v3 has them too.
 
 v3 is developed on `next`. Its pre-releases are tagged `v3.0.0-alpha.N`, `v3.0.0-beta.N` and `v3.0.0-rc.N` and are marked as pre-releases on GitHub. Section 6 of the v3 plan ([docs/proposals/v3-plan.md](https://github.com/matsumotory/ngx_mruby/blob/next/docs/proposals/v3-plan.md) on `next`) sets when the first pre-release of each kind is tagged:
 
-- `v3.0.0-alpha.1`: when the 2.x test suite passes on the new core of v3 and the sanitizers report nothing.
+- `v3.0.0-alpha.1`: when the v2 test suite passes on the new core of v3 and the sanitizers report nothing.
 - `v3.0.0-beta.1`: when the migration guide and the examples exist.
 - `v3.0.0-rc.1`: when the site and the examples are complete.
 
@@ -96,21 +96,21 @@ v3 is developed on `next`. Its pre-releases are tagged `v3.0.0-alpha.N`, `v3.0.0
 If you do not want anything to change, build from `v2.x` or from the latest `v2.*` release tag instead of `master`, and switch now:
 
 ```sh
-git clone -b v2.x https://github.com/matsumotory/ngx_mruby.git     # the 2.x branch
+git clone -b v2.x https://github.com/matsumotory/ngx_mruby.git     # the v2 branch
 git clone -b vX.Y.Z https://github.com/matsumotory/ngx_mruby.git   # or the latest v2.* release tag
 ```
 
-A release tag does not receive fixes. If you pin one, move to each new 2.x release, because only the latest 2.x release is supported (see [SECURITY.md](SECURITY.md#supported-versions)), or pin `v2.x`, which receives the 2.x fixes as they are merged.
+A release tag does not receive fixes. If you pin one, move to each new v2 release, because only the latest v2 release is supported (see [SECURITY.md](SECURITY.md#supported-versions)), or pin `v2.x`, which receives the v2 fixes as they are merged.
 
 If you start using ngx_mruby now, the same applies: for production, build from `v2.x` or the latest `v2.*` release tag, and to try v3, track `next`.
 
-Until the promotion, `v2.x` has the same commits as `master`, so pinning it does not change the code you build until then. At the promotion, `master` becomes v3.0.0, a new major version. Section 7 of the [v3 plan](https://github.com/matsumotory/ngx_mruby/blob/next/docs/proposals/v3-plan.md) already decides changes to its build requirements and behavior: mruby 4.1 instead of 3.3; nginx 1.30 (stable) and 1.31 (mainline) as the oldest supported versions, raised every April, so that users of older nginx (1.28, or the 1.26 and 1.24 packages of Linux distributions) stay on 2.x; OpenSSL 3.5 as the baseline with 1.1.1 and 3.0 dropped; the bundled `auto-ssl` mrbgem removed; and the behavior changes of item 8: a Ruby API called outside the phase it is designed for raises an exception, an exception after `rputs` returns 500, `Headers#delete` matches the full header name, `Nginx.return 200` with an empty body is allowed, and a body is sent with any status. The [v3 migration guide](https://github.com/matsumotory/ngx_mruby/blob/next/docs/migration/README.md) on `next` lists each of these changes once it is merged there.
+Until the promotion, `v2.x` has the same commits as `master`, so pinning it does not change the code you build until then. At the promotion, `master` becomes v3.0.0, a new major version. Section 7 of the [v3 plan](https://github.com/matsumotory/ngx_mruby/blob/next/docs/proposals/v3-plan.md) already decides changes to its build requirements and behavior: mruby 4.1 instead of 3.3; nginx 1.30 (stable) and 1.31 (mainline) as the oldest supported versions, raised every April, so that users of older nginx (1.28, or the 1.26 and 1.24 packages of Linux distributions) stay on v2; OpenSSL 3.5 as the baseline with 1.1.1 and v3 dropped; the bundled `auto-ssl` mrbgem removed; and the behavior changes of item 8: a Ruby API called outside the phase it is designed for raises an exception, an exception after `rputs` returns 500, `Headers#delete` matches the full header name, `Nginx.return 200` with an empty body is allowed, and a body is sent with any status. The [v3 migration guide](https://github.com/matsumotory/ngx_mruby/blob/next/docs/migration/README.md) on `next` lists each of these changes once it is merged there.
 
-The 2.x line (`master` until the promotion, then `v2.x`) puts compatibility first. It receives only stability fixes (crashes, hangs, leaks, and build fixes such as those for new nginx, OS, compiler or OpenSSL releases) and security fixes, and it changes behavior only as far as the fix of a defect requires. Since 2.7.1, the release notes in [docs/releases/](docs/releases/) list each such change. 2.x stays supported for twelve months after v3.0.0 (see [SECURITY.md](SECURITY.md#supported-versions)).
+The v2 line (`master` until the promotion, then `v2.x`) puts compatibility first. It receives only stability fixes (crashes, hangs, leaks, and build fixes such as those for new nginx, OS, compiler or OpenSSL releases) and security fixes, and it changes behavior only as far as the fix of a defect requires. Since v2.7.1, the release notes in [docs/releases/](docs/releases/) list each such change. v2 stays supported for twelve months after v3.0.0 (see [SECURITY.md](SECURITY.md#supported-versions)).
 
-v3 (`next` until the promotion) supports nginx 1.30 (stable) and 1.31 (mainline), the lines that its CI builds and tests. The oldest supported versions move up every April, when nginx starts a new stable line. With nginx 1.28 or 1.26, stay on 2.x, whose CI builds and tests them. With nginx 1.24, such as the package of Ubuntu 24.04, 2.x builds only without the stream module. [Install](docs/install/README.md#prerequisites) says what happens when you build v3 or 2.x with an older nginx.
+v3 (`next` until the promotion) supports nginx 1.30 (stable) and 1.31 (mainline), the lines that its CI builds and tests. The oldest supported versions move up every April, when nginx starts a new stable line. With nginx 1.28 or 1.26, stay on v2, whose CI builds and tests them. With nginx 1.24, such as the package of Ubuntu 24.04, v2 builds only without the stream module. [Install](docs/install/README.md#prerequisites) says what happens when you build v3 or v2 with an older nginx.
 
-Releases are tagged `vX.Y.Z`. If you contribute a fix, send 2.x fixes to `master` until the promotion and v3 work to `next` (see [AGENTS.md](AGENTS.md#branches-and-pull-requests)).
+Releases are tagged `vX.Y.Z`. If you contribute a fix, send v2 fixes to `master` until the promotion and v3 work to `next` (see [AGENTS.md](AGENTS.md#branches-and-pull-requests)).
 
 Before upgrading, read the "Behavior changes: read before upgrading" section of every newer release in [docs/releases/](docs/releases/).
 

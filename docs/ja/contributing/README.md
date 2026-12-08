@@ -6,10 +6,10 @@ ngx_mrubyへの変更はGitHubのプルリクエストで受け付けていま�
 
 | 変更 | ベースブランチ |
 |---|---|
-| v2系のクラッシュ、ハング、リーク、ビルド失敗の修正 | v3.0.0でv3が`master`になるまでは`master` |
-| 新しい挙動、ディレクティブやメソッドの追加、APIの整理、その他v3の作業 | `next` |
+| v2系のクラッシュ、ハング、リーク、ビルド失敗の修正 | v3.0.0でv3系が`master`になるまでは`master` |
+| 新しい挙動、ディレクティブやメソッドの追加、APIの整理、その他v3系の作業 | `next` |
 
-v2系では互換性を最優先にし、設定、スクリプト、ビルドから見える挙動は不具合の修正に必要な範囲だけ変えます。v3にも必要な修正は`master`へ送り、`master`から`next`へのマージで取り込みます。各ブランチの役割は、[Branch strategy](../../../README.md#branch-strategy)の説明を参照してください。
+v2系では互換性を最優先にし、設定、スクリプト、ビルドから見える挙動は不具合の修正に必要な範囲だけ変えます。v3系にも必要な修正は`master`へ送り、`master`から`next`へのマージで取り込みます。各ブランチの役割は、[Branch strategy](../../../README.md#branch-strategy)の説明を参照してください。
 
 セキュリティの脆弱性は公開のissueやPRに書かず、[SECURITY.md](../../../SECURITY.md)の手順で非公開で報告してください。修正も非公開で準備します。
 
@@ -28,4 +28,4 @@ PRの作者以外が、AGENTS.mdの「Review and merge」のチェックリス�
 
 ## 質問と提案
 
-質問、セキュリティ以外の不具合、提案はGitHubのissueに投稿してください。v3の大きな計画は[docs/proposals/](../../proposals/)、作業状況は[docs/HANDOFF.md](../../HANDOFF.md)にあります。
+質問、セキュリティ以外の不具合、提案はGitHubのissueに投稿してください。v3系の大きな計画は[docs/proposals/](../../proposals/)、作業状況は[docs/HANDOFF.md](../../HANDOFF.md)にあります。

@@ -22,7 +22,7 @@ response: test/html/guide_routing.response
 
 ### 前提と対象版
 
-実行した版は開発コミット[`6d65a12ec`](https://github.com/matsumotory/ngx_mruby/commit/6d65a12ecf166e11a6ece40d56f0f2efb05ea112)です。その標準gem lockとnginx 1.31.8を使い、Ubuntu 22.04 aarch64・GCC 11.4.0で確認しました。next向けの例であり、v3の正式提供を示すものではありません。この手順をリリース済みのv2.7.2タグでは実行していません。
+実行した版は開発コミット[`6d65a12ec`](https://github.com/matsumotory/ngx_mruby/commit/6d65a12ecf166e11a6ece40d56f0f2efb05ea112)です。その標準gem lockとnginx 1.31.8を使い、Ubuntu 22.04 aarch64・GCC 11.4.0で確認しました。next向けの例であり、v3系の正式提供を示すものではありません。この手順をリリース済みのv2.7.2タグでは実行していません。
 
 ngx_mrubyのHTTPモジュールを組み込んだnginxが必要です。[インストール](../../install/README.md)を参照し、実行ファイルの絶対パスを`NGX_BIN`へ設定します。現在のチェックアウトの`build/nginx`へインストールした場合は、次の設定を使います。
 

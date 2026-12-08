@@ -2637,15 +2637,16 @@ checking whether a decision fits the evidence and requirements.
 
 - **2026-12-08, how the documents write versions.** Adopted decision of
   the owner. A line of releases is written as v2 or v3 in English and as
-  v2系 or v3系 in Japanese (安定版のv2系 and 開発中のv3系 where the text
-  says whether it is stable or in development), and a single release
+  v2系 or v3系 in Japanese, also where a Japanese text wrote v2 or v3 alone
+  (安定版のv2系 and 開発中のv3系 where the text says whether it is stable
+  or in development), and a single release
   starts with v (v2.7.20, v3.0.0, v3.0.0-beta.1). "3.0", "2.7", "2.x" and
   "3.x" alone no longer name a line. File names, URLs and anchors, tags,
   branch names, identifiers, command arguments, the values that code
   prints and the versions of other software stay as they are. Scope:
   `docs/` and `docs/ja/` on `next` (guides, concepts, references, test
   documents, the glossaries, `docs/releases/v3.0.0.md` and
-  `v3.0.0.ja.md`), the rules of `AGENTS.md`, the rules and plans of
+  `v3.0.0.ja.md`), the root `README.md`, the rules of `AGENTS.md`, the rules and plans of
   `docs/proposals/`, the label of v3 samples and diagrams, the components
   of `site/src/` that are not only on the home page (the banner, the
   footer, the notices, the navigation) and the site checks that read their

@@ -16,7 +16,7 @@ export const japaneseHeadingTerms = [
   ['start', '始める前に用意するもの'],
   ['guides/install', 'ソースからインストールする'],
   ['reference/build', 'ビルドの組み立て'],
-  ['guides/agent-proxy', '実装状況とv3の完成像'],
+  ['guides/agent-proxy', '実装状況とv3系の完成像'],
 ];
 // The baseline request-phases page has no content h2. Its h1 is an
 // additional query, not a claim that the first-h2 criterion was measured.

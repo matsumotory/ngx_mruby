@@ -44,7 +44,7 @@ supports this interaction without copying domain policy into its routing layer.
 Reuse the execution-context work and phase validity of
 [core stabilization](archive/core-stabilization.md), plus the shared dictionary, JSON
 field reader, worker timers, sockets and provider-transport work of
-[the v3 plan](v3-plan.md#agent-proxy-the-v30-use-case). Prefer nginx `map`,
+[the v3 plan](v3-plan.md#agent-proxy-the-v3-use-case). Prefer nginx `map`,
 `limit_req` and `limit_conn` where a fixed configuration is enough. New APIs need
 measured evidence that the existing mechanisms cannot express the required policy.
 No second proxy engine, embedded vector database, OAuth implementation or general

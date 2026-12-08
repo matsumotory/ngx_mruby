@@ -4,7 +4,7 @@
 `next`, published as pre-releases of v3.0.0: the current stable line is
 v2. The recipes below and the reference proxy run on v3.0.0-beta.1 and on
 `next`, and CI checks them. The diagrams show the steps of the model API
-relay that [the v3 plan](../proposals/v3-plan.md#agent-proxy-the-v30-use-case)
+relay that [the v3 plan](../proposals/v3-plan.md#agent-proxy-the-v3-use-case)
 builds for v3.0.0, as they run on `next`.
 
 This AI gateway configuration places nginx between an AI application and
@@ -132,9 +132,9 @@ stream of 50 deltas of each API arrives byte for byte.
 ## Implementation status and the v3 target
 
 The diagrams of the completed v3 design are further down this page, in the sections
-[The request in v3.0](#the-request-in-v30),
-[The streamed response in v3.0](#the-streamed-response-in-v30) and
-[The endpoints in v3.0](#the-endpoints-in-v30).
+[The request in v3](#the-request-in-v3),
+[The streamed response in v3](#the-streamed-response-in-v3) and
+[The endpoints in v3](#the-endpoints-in-v3).
 Use this status vocabulary when implementing from this page. `implemented`
 means present on `next`, not released in v2. `planned` means the agreed plan
 names the work, not that an API or executable example is available.
@@ -433,7 +433,9 @@ nginx runs the module's handler and ngx_mruby's at the end of the request,
 which this repository has not tested. This repository does not build the
 module, and no test runs this configuration.
 
-## The request in v3.0
+<a id="the-request-in-v30"></a>
+
+## The request in v3
 
 ```diagram
 agent-proxy-request
@@ -452,7 +454,9 @@ fallback: A 529 of the provider goes to `@fallback` before anything reaches the 
 answer: Every other answer of the provider, a stream or an error, reaches the client unchanged
 ```
 
-## The streamed response in v3.0
+<a id="the-streamed-response-in-v30"></a>
+
+## The streamed response in v3
 
 ```diagram
 agent-proxy-stream
@@ -470,7 +474,9 @@ charge: At the end of the request, the log handler `AgentProxy.charge` charges t
 cost: Then `access_log` writes the line of the request with the tokens and the price (`log_before_access_log.rb`)
 ```
 
-## The endpoints in v3.0
+<a id="the-endpoints-in-v30"></a>
+
+## The endpoints in v3
 
 ```diagram
 agent-proxy-endpoints
@@ -489,7 +495,7 @@ upgrade: The reference proxy refuses a request to upgrade to the WebSocket trans
 
 The plan of this model API relay, its protocol scope and the order of its steps
 are in
-[Agent proxy: the v3.0 use case](../proposals/v3-plan.md#agent-proxy-the-v30-use-case)
+[Agent proxy: the v3 use case](../proposals/v3-plan.md#agent-proxy-the-v3-use-case)
 of the v3 plan. A sample of a planned feature appears on this page when
 the feature and its test merge.
 

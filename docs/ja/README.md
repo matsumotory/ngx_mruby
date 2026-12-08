@@ -1,6 +1,6 @@
 # ドキュメント
 
-nginx内のRubyでリクエストの処理を組み立てます。ここは<strong>v3の開発ブランチ<code>next</code></strong>の文書です。実装済みの挙動と今後の計画を区別しています。リリース済みのv2系は[安定版のドキュメント](https://ngx.mruby.org/v2/ja/)を参照してください。
+nginx内のRubyでリクエストの処理を組み立てます。ここは<strong>v3系の開発ブランチ<code>next</code></strong>の文書です。実装済みの挙動と今後の計画を区別しています。リリース済みのv2系は[安定版のドキュメント](https://ngx.mruby.org/v2/ja/)を参照してください。
 
 ## 動く例を<wbr>試す
 
@@ -23,7 +23,7 @@ nginx内のRubyでリクエストの処理を組み立てます。ここは<stro
 - [レスポンスのフィルタ](guides/body-filter.md)：レスポンスボディの変更。
 - [TCPの中継](guides/tcp.md)：接続元を確認。
 - [MCPゲートウェイの設計案](guides/mcp-gateway.md)：未検証の構成と、未確認の範囲や境界。
-- [v3で広げる用途](guides/edge-control.md)：MCPツールの認可、AIアプリケーション別の連携、モデルAPIの切替、AIクローラーのリクエストの制御、キャッシュとテレメトリの構想。
+- [v3系で広げる用途](guides/edge-control.md)：MCPツールの認可、AIアプリケーション別の連携、モデルAPIの切替、AIクローラーのリクエストの制御、キャッシュとテレメトリの構想。
 - [用語集](glossary.md)：モデル、モデルAPI、エージェント、MCP、A2A、それらの通信、AIゲートウェイを指す語。
 
 ## APIや<wbr>ビルド設定を調べる
@@ -42,7 +42,7 @@ nginx内のRubyでリクエストの処理を組み立てます。ここは<stro
 ## 運用と<wbr>アップグレード
 
 - [リリースノート](../releases/README.md)：挙動の変更。
-- [v2系からの移行](migration/README.md)：v3へ移る際に必要な変更。
+- [v2系からの移行](migration/README.md)：v3系へ移る際に必要な変更。
 - [信頼境界](../security/trust-boundary.md)：モジュールと各スクリプトが検証する範囲。
 - [セキュリティポリシー](../../SECURITY.md)：サポート対象と非公開での脆弱性報告。
 

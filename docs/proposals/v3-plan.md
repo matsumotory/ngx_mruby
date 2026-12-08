@@ -2,12 +2,12 @@
 
 Status: in effect. Section 7 records the eleven decisions adopted on
 2026-10-03, with the priority in section 6. The agent proxy became the
-scheduled use case of v3.0 on 2026-10-04, with the protocol scope in
+scheduled use case of v3 on 2026-10-04, with the protocol scope in
 section 7, items 12 and 13. Written 2026-10-03 from a read of the code at `master` (78e2f89,
 four commits after v2.7.0) and a survey of primary sources dated up to
 2026-10-03. Amended 2026-10-04 for the agent proxy, from measurements on
 `next` and primary sources fetched that day, in these places: the
-introduction of section 4 and its last subsection, "Agent proxy: the v3.0
+introduction of section 4 and its last subsection, "Agent proxy: the v3
 use case"; the Pillar F and Pillar G rows; the heading, the priority
 paragraph and steps 2, 4, 7 and 8 of section 6; the heading and
 introduction of section 7, its items 12 and 13 and the open question after
@@ -45,9 +45,9 @@ dependencies date from 2014 to 2019. The development policy adopted on
   compatibility for existing users and receives only security fixes, nginx
   version tracking and build fixes.
 
-The use case adopted on 2026-10-04 for building and measuring v3.0 is an
+The use case adopted on 2026-10-04 for building and measuring v3 is an
 agent proxy, a proxy for LLM agents written in Ruby on ngx_mruby
-with good performance (section 4, "Agent proxy: the v3.0 use case"; section
+with good performance (section 4, "Agent proxy: the v3 use case"; section
 7, items 12 and 13).
 
 This document records the facts the plan rests on, the candidate changes for
@@ -280,7 +280,7 @@ All claims below were checked against the cited page on 2026-10-03.
   position for ngx_mruby v3 is therefore the small decisions that nginx
   configuration cannot express: authentication, routing, rate limiting,
   observability attributes, and certificate selection from external stores.
-  Not an application platform. The agent proxy adopted as the v3.0 use
+  Not an application platform. The agent proxy adopted as the v3 use
   case on 2026-10-04 (section 4) is a complex proxy built from these
   decisions, for the traffic of LLM agents: Ruby decides per request and per
   listed stream event, and nginx's proxy module moves the bytes.
@@ -331,7 +331,7 @@ Compatibility impact uses four values: **none** (internal), **additive**
 result; needs a migration note), **breaking** (removal or new requirement).
 
 The rows that the agent proxy adds to Pillars B, C and F are listed with the
-use case in "Agent proxy: the v3.0 use case" at the end of this section.
+use case in "Agent proxy: the v3 use case" at the end of this section.
 
 ### Pillar A: runtime and dependencies
 
@@ -407,14 +407,16 @@ use case in "Agent proxy: the v3.0 use case" at the end of this section.
 | Candidate | Impact | Evidence |
 |---|---|---|
 | Adopt `AGENTS.md`, `CLAUDE.md`, `SECURITY.md` and the PR template from PR #531; CI on pull requests with `ci-ok` from #530; mirror from #532. | none | existing PRs; done: #530, #531 and #532 were merged on 2026-10-03 |
-| semver, pre-release tags, migration guide listing every "behavior" and "breaking" row of this section, those of "Agent proxy: the v3.0 use case" below included, deprecation warnings one release before removal. | none | 3.1 (njs precedent) |
+| semver, pre-release tags, migration guide listing every "behavior" and "breaking" row of this section, those of "Agent proxy: the v3 use case" below included, deprecation warnings one release before removal. | none | 3.1 (njs precedent) |
 | Supply chain: SHA-pinned actions, Dependabot, Renovate or a scheduled job for `build_config.rb` gems, `zizmor`, OpenSSF Scorecard recorded, Best Practices badge target. | none | 3.7; done: SHA-pinned actions, Dependabot, the scheduled job for the gem heads, `zizmor` and Scorecard (#530, #599, #611); open: the badge (`docs/HANDOFF.md`, Queue) |
 | Trust boundary stated in docs: ngx_mruby executes code written by the operator; multi-tenant code injection is out of scope (the ingress-nginx snippet lesson). | none | 3.2; done: #598, and `docs/security/trust-boundary.md` on `next` |
 
-### Agent proxy: the v3.0 use case
+<a id="agent-proxy-the-v30-use-case"></a>
+
+### Agent proxy: the v3 use case
 
 The use case adopted on 2026-10-04 (section 7, item 12) for building and
-measuring v3.0 is an agent proxy: a complex proxy for LLM agents such as
+measuring v3 is an agent proxy: a complex proxy for LLM agents such as
 Claude Code and Codex, written in Ruby on ngx_mruby with good performance.
 It authenticates the client, checks the client's model
 allowlist and its token and money budgets, chooses the upstream and the
@@ -625,7 +627,7 @@ capabilities. The evidence in 2.5 shows that users are blocked by builds
 breaking on new nginx and OS releases, by builds that are not reproducible,
 and by behaviour under long-running load, not by missing features. New
 capabilities (Pillar C) are taken up where users ask for them and where the
-agent proxy, the v3.0 use case (section 7, item 12), needs them; the
+agent proxy, the v3 use case (section 7, item 12), needs them; the
 Redis connection pool (#428, #505) is the one item with a demonstrated
 demand from users.
 
@@ -680,7 +682,7 @@ demand from users.
    `30a43c357`, the merge of the check before the tag (#935). The site
    proceeds in the steps of section 6 of `site.md`, which do not wait for
    step 4 of this plan (the site proposal was adopted on 2026-10-15).
-7. **Agent proxy** (section 4, "Agent proxy: the v3.0 use case"), after the
+7. **Agent proxy** (section 4, "Agent proxy: the v3 use case"), after the
    safety net (step 2). By the priority above, it does not delay steps 4, 5
    and 6. Decided on 2026-10-29 (item 15 of section 7): parts (a) and (c)
    start after the safety net, beside step 4 and not after step 3, and they
@@ -927,7 +929,7 @@ nginx spends to relay one more event (section 4).
 - Measure worker RSS and config-load time on mruby 3.3.0 versus 4.1.
 - Run the v2 suite under ASan and UBSan before and after each Pillar B
   change, and record the result in the PR.
-- Agent proxy (section 4, "Agent proxy: the v3.0 use case"). What shows that
+- Agent proxy (section 4, "Agent proxy: the v3 use case"). What shows that
   the use case works and performs:
   - Each feature of step 7 lands with scenarios of its own in the perf lane
     and the soak lane, beside the agent proxy scenarios that exist (`proxy_*`,

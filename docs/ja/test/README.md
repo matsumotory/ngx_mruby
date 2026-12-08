@@ -1281,7 +1281,7 @@ CIのランナーでは、`perf`ジョブを加えたプルリクエストのそ
   - `GC.interval_ratio`を変えても、この動作は変わりません。ヒープを大きくすると、GCの割合は0〜3%になります。大きくするには、`MRB_HEAP_PAGE_SIZE`を4096にするか、起動時に`mrb_gc_add_region()`でページを足します。しかし、多くのシナリオでGCを除いた値が増え、増え方は最大で17%でした。測定は#678にあります。ngx_mrubyは、mrubyのデフォルトのままにします。
 - オーナーは、2026年10月31日にこれらの差を受け入れました。記録は#678と`docs/HANDOFF.md`にあります。
 
-baseが同梱するmrubyがheadより古い比較では、このような差がまた測られます。#678より前の`next`のコミットをbaseにすると、上のmruby 4.0.0との差が出ます。タグの前に前のタグと比べるときも、baseは古くなります。その比較は、AGENTS.mdの「Design principles」にあります。v3の最初のプレリリースの前は、baseはmruby 3.3.0を同梱する`v2.7.2`です。mruby 3.3と4.1の差を扱う行はファイルに無いので、その比較の`WARN`と`FAIL`の行は、規則のとおりオーナーに確かめます。
+baseが同梱するmrubyがheadより古い比較では、このような差がまた測られます。#678より前の`next`のコミットをbaseにすると、上のmruby 4.0.0との差が出ます。タグの前に前のタグと比べるときも、baseは古くなります。その比較は、AGENTS.mdの「Design principles」にあります。v3系の最初のプレリリースの前は、baseはmruby 3.3.0を同梱する`v2.7.2`です。mruby 3.3と4.1の差を扱う行はファイルに無いので、その比較の`WARN`と`FAIL`の行は、規則のとおりオーナーに確かめます。
 
 `test/perf/accepted.txt`には、受け入れ済みの差を1つずつ1行に書きます。行には、条件、シナリオ、判定の値の変化の許容幅を、パーセントで書きます。条件は2つあります。`mruby-version`は、各ビルドのツリーの`mruby/include/mruby/version.h`にある`MRUBY_RELEASE_MAJOR`と`MRUBY_RELEASE_MINOR`から作る`MAJOR.MINOR`を比べます。書式は、ファイルの先頭のコメントにあります。`mruby-version 4.0 4.1 auth 8`は、baseがmruby 4.0.xを、headが4.1.xを同梱するときに当てはまります。
 

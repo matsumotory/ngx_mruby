@@ -2,11 +2,11 @@
 
 手元のプロキシから2つのモックAPIへリクエストを送ります。Rubyを編集して、同じリクエストの転送先を変えます。リクエストごとの転送先は、アクセスログで確かめます。プロバイダのアカウントやAPIキーは不要です。モックは転送先と認証情報の確認用で、文章生成やLLMへの接続は行いません。
 
-これは<strong>v3の開発ブランチ<code>next</code></strong>を試す構成です。リリース済みv3のイメージや本番用の設定ではありません。基本的なRubyのレスポンスハンドラを試す`/hello`も残しています。
+これは<strong>v3系の開発ブランチ<code>next</code></strong>を試す構成です。リリース済みのv3系のイメージや本番用の設定ではありません。基本的なRubyのレスポンスハンドラを試す`/hello`も残しています。
 
 ## 始める前に<wbr>用意するもの
 
-Composeプラグイン付きのDocker（`docker compose`）、git、curl、ネットワーク接続が必要です。初回はソースからnginxとmrubyをビルドします。nginxはnginx.orgから、`build_config.rb.lock`で固定したgemはGitHubから取得します。以降はイメージを再利用します。検証済みのv3のイメージは、まだ提供していません。
+Composeプラグイン付きのDocker（`docker compose`）、git、curl、ネットワーク接続が必要です。初回はソースからnginxとmrubyをビルドします。nginxはnginx.orgから、`build_config.rb.lock`で固定したgemはGitHubから取得します。以降はイメージを再利用します。検証済みのv3系のイメージは、まだ提供していません。
 
 [`compose.yaml`](../../../examples/start/compose.yaml)のポート8080は`127.0.0.1`だけで公開します。2つのモックAPIはコンテナ内のループバックで待ち受け、ホストには公開しません。キーはすべて公開のデモ用文字列です。公開サービスでは使用しないでください。
 
