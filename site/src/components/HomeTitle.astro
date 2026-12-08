@@ -1,13 +1,16 @@
 ---
 import { getSiteRoute } from '../route.mjs';
-// The heading of the home pages, in the first column of the hero
-// (HomeV3.astro) with the text under it; the logo stands in the second
-// column. The Japanese heading takes one line per phrase up to 800 px, as
-// the frontmatter field headline lists them (4.4); the title is their join.
-const ja = getSiteRoute(Astro.locals).locale === 'ja';
+
 const { title, headline } = getSiteRoute(Astro.locals).entry.data;
 const lines = headline ?? [title];
-const englishLines = title.match(/^(Authenticate and route) (.+)$/)?.slice(1) ?? [title];
-if (ja && lines.join('') !== title) throw new Error(`HomeTitle: the headline lines join to "${lines.join('')}", not the title "${title}"`);
+if (headline && lines.join('') !== title) {
+  throw new Error('HomeTitle: the headline phrases must match the page title');
+}
 ---
-<div class="brand-title not-content"><div class="hero-heading">{ja ? <div class="headline-box"><h1 id="_top">{lines.map(line => <span class="headline-line">{line}</span>)}</h1></div> : <h1 id="_top">{englishLines.map((line, i) => <>{i > 0 && ' '}<span class="headline-english">{line.endsWith(' with Ruby.') ? <>{line.slice(0, -11)}{' '}<span class="headline-tail">with Ruby.</span></> : line}</span></>)}</h1>}</div></div>
+<div class="brand-title not-content">
+  <div class="hero-heading">
+    <h1 id="_top">{headline
+      ? lines.map((line, i) => <>{i > 0 && <wbr />}<span class="headline-line">{line}</span></>)
+      : title}</h1>
+  </div>
+</div>

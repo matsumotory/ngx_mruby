@@ -404,7 +404,9 @@ after that commit. A release that ships a security fix follows the order in
 When the session publishes a release, its body carries both texts, English
 first: the "Behavior changes: read before upgrading" section copied from the
 English file ("None." when there are none), then the same section copied from
-the Japanese file, then links to the two files. For a pre-release of v3.0.0 and
+the Japanese file, then links to the two files.
+
+For a pre-release of v3.0.0 and
 for v3.0.0, each text of the body starts with two sections before the behavior
 changes, as "Presenting v3" in AGENTS.md describes: "What <version> brings"
 ("<version>で得られるもの" in the Japanese text) and "What comes next" ("これから入るもの").

@@ -34,75 +34,23 @@ export const contentRoot = path.join(siteDir, 'src', 'content', 'docs');
 export const contentDir = contentRoot;
 // The 2.x build has no home pages: docs/README.md is its index, /v2/.
 export const HOME_PAGES = SITE_VERSION === 2 ? [] : ['index.mdx', 'ja/index.mdx'];
-// The files, beside their MDX, that the home pages show: the components and
-// the style of the home page, the perf report and the sample of V3Now and
-// the example, the walkthrough of examples/start, the ledger of the uses
-// that PlannedUseCases reads, and the scripts that make text of the page.
-// The list is kept by hand: a new import or read of the home components
-// adds its file here, and so does a new <Sample> of the MDX files. The
-// last-updated date of a home page is
-// the date of the last commit to its MDX or to one of these
-// (homeLastCommitDate), so that a change of what the page shows moves it.
+// Homepage rendering and canonical sample dependencies. A commit to one of
+// these sources advances the homepage's last-updated date.
 export const HOME_SOURCES = SITE_VERSION === 2 ? [] : [
   'site/src/components/HomeV3.astro',
   'site/src/components/HomeTitle.astro',
-  'site/src/components/DocTitle.astro',
-  'site/src/components/AgentFlow.astro',
   'site/src/components/ProjectBadges.astro',
-  'site/src/components/SharedDictHome.astro',
-  'site/src/components/V3Now.astro',
-  'site/src/components/PlannedUseCases.astro',
-  'site/src/components/Sample.astro',
+  'site/src/lib/home-examples.mjs',
   'site/scripts/lib/release-state.mjs',
   'site/scripts/lib/project-badges.mjs',
-  'site/scripts/lib/perf-report.mjs',
-  'site/scripts/lib/samples.mjs',
   'site/src/styles/home-v3.css',
-  'site/src/data',
-  'examples/start',
-  'test/t/cases/agent_proxy.rb',
-  'test/conf/conf.d/60-agent-proxy.conf',
-  'test/html/agent_proxy_route.rb',
-  'test/html/agent_proxy_route.expected',
+  'examples/agent-proxy/nginx.conf',
+  'examples/agent-proxy/proxy.rb',
+  'test/t/cases/agent_reference.rb',
+  'test/conf/conf.d/85-guide-event-filter.conf',
+  'test/html/guide_event_filter.rb',
   'test/t/cases/guides.rb',
-  'test/conf/conf.d/78-guide-daily-quota.conf',
-  'test/html/guide_daily_quota.rb',
-  'test/html/guide_daily_quota.request',
-  'test/html/guide_daily_quota.response',
-  'docs/proposals/edge-control.md',
 ];
-// The example of the section on the shared dictionary of the home pages
-// (SharedDictHome.astro): the sample of "Count a daily limit across
-// workers" in docs/guides/rate-limit.md, read with loadSample, and checked
-// on the built pages by check-home.mjs.
-export const HOME_SHARED_DICT_SAMPLE = {
-  case: 'test/t/cases/guides.rb',
-  conf: 'test/conf/conf.d/78-guide-daily-quota.conf',
-  script: ['test/html/guide_daily_quota.rb'],
-  request: 'test/html/guide_daily_quota.request',
-  response: 'test/html/guide_daily_quota.response',
-  compared: [],
-};
-// What the home page shows of that sample: the configuration and then the
-// Ruby handler, as the guides show them, with the labels of their roles.
-// The configuration leaves out what only the test needs: the listen line of
-// the test port, and the path of the test's html directory, which becomes
-// /etc/nginx/mruby/. check-home.mjs compares the blocks of the page with
-// this text of the files.
-export function homeSharedDictBlocks(sample) {
-  const conf = sample.shown.find((item) => item.key === 'conf');
-  const script = sample.shown.find((item) => item.key === 'script');
-  const confText = conf.text
-    .split('\n')
-    .filter((line) => !/^\s*listen\s/.test(line))
-    .join('\n')
-    .replace(/\{\n\n/g, '{\n')
-    .replaceAll('build/nginx/html/', '/etc/nginx/mruby/');
-  return [
-    { key: 'conf', file: conf.file, lang: conf.lang, text: confText, title: { en: 'nginx.conf', ja: 'nginx.conf' } },
-    { key: 'script', file: script.file, lang: script.lang, text: script.text, title: { en: 'The access handler in Ruby', ja: 'Rubyのaccessハンドラ' } },
-  ];
-}
 export const manifestFile = path.join(siteDir, 'generated', 'pages.json');
 export const distDir = path.join(siteDir, 'dist');
 // What scripts/build-v2.mjs leaves beside the 3.x build: the 2.x pages in

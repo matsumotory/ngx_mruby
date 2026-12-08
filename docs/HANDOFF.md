@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-08 (17:39 JST)
+## State as of 2026-12-08 (18:05 JST)
 
 - Heads: `master` is `1d4ecdb2b`, the merge of
   [#957](https://github.com/matsumotory/ngx_mruby/pull/957) (2026-12-08 17:19 JST),
@@ -104,8 +104,11 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `4e27bb372`, the merge of
-  [#955](https://github.com/matsumotory/ngx_mruby/pull/955) (2026-12-08 16:53 JST),
+  all below. `next` is `0c3ce20b9`, the merge of
+  [#956](https://github.com/matsumotory/ngx_mruby/pull/956) (2026-12-08 17:59 JST),
+  which rebuilds the site around the AI gateway direction (the site of a
+  middleware OSS of the Queue); before it, `4e27bb372`, the merge of
+  [#955](https://github.com/matsumotory/ngx_mruby/pull/955) (16:53 JST),
   which writes the v2 and v3 lines and single releases one way in the
   documents and the site (the decision of 2026-12-08 under "Decisions");
   before it, `d4d8adaf6`, the merge of
@@ -281,12 +284,12 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
-  requests are [#958](https://github.com/matsumotory/ngx_mruby/pull/958)
+  request is [#958](https://github.com/matsumotory/ngx_mruby/pull/958)
   (`claude/openssl4-cell`, `next`), below, which adds the cell of OpenSSL
-  4.1.1 to the build matrix, and
+  4.1.1 to the build matrix.
   [#956](https://github.com/matsumotory/ngx_mruby/pull/956)
-  (`codex/site-middleware-oss`, `next`, a draft), the site of a
-  middleware OSS of the Queue.
+  (`codex/site-middleware-oss`), which rebuilds the site around the AI
+  gateway direction, was merged into `next` on 2026-12-08 at 17:59 JST.
   [#953](https://github.com/matsumotory/ngx_mruby/pull/953), the AI gateway
   section of the home page, was closed without merging on 2026-12-08 after
   the decisions of 2026-12-08 on the site (#954).
@@ -2774,6 +2777,33 @@ checking whether a decision fits the evidence and requirements.
   3. The accent is ruby (decided on 2026-12-07, against a wine red), which
      ties the site to Ruby. It replaces the copper accent. Written into
      `site/DESIGN.md` by #946.
+- **2026-12-08, AI gateway specialization and the site rebuild.** Adopted
+  decision of the owner. The owner expects HTTP forwarding to become basic
+  infrastructure and operator control to move toward the layer that
+  combines an AI application's models, agents and MCP components. The
+  owner described the goal for ngx_mruby as
+  「それに最適化して支援できるといいなと思ってる」. v3 specializes in
+  that AI gateway layer. The model API relay in v3.0.0-beta.1 is the first
+  implementation, and MCP tool policy remains planned. The
+  [public beta.1 report](https://research.sakura.ad.jp/blog/ngx-mruby-v3-beta1-report)
+  describes the earlier research framing and the measured implementation.
+  [The plan](proposals/v3-plan.md#1-purpose) records the development
+  direction. The site explains that direction, uses the new heading and
+  replaces the earlier dedicated shared dictionary section and planned-use
+  listing with a budget example and a short roadmap entry. The owner
+  authorized replacement of the palette and faces from #946. The rebuild
+  uses the middleware OSS layout, static code samples and documentation
+  paths set out in the [current homepage direction](proposals/site.md#homepage-direction-adopted-on-2026-12-08).
+  The owner reviews the rendered pages before approving a merge. Scope:
+  v3's positioning and the site. The code work follows the existing plan.
+- **2026-12-08, acceptance and deployment of the rebuilt site.** The owner
+  approved the shown design and requested in-app browser verification and
+  deployment: 「内部ブラウザでしっかりやってくれ。あと一旦良さそうなのでデプロイしてみて」.
+  This supplies the screen approval required for
+  [#956](https://github.com/matsumotory/ngx_mruby/pull/956). Final browser
+  acceptance, independent review and the normal merge checks still apply.
+  Rationale: inspect the real reader journeys before publishing the
+  accepted design. The PR records the verification and deployment result.
 - **2026-12-07, the hero and the planned uses of the home page, and the
   design of the site.** Three decisions of the owner, adopted.
   1. The hero of the home page: its primary button becomes "try it
@@ -3389,6 +3419,24 @@ checking whether a decision fits the evidence and requirements.
 
 ## Work in progress
 
+### Site rebuild for the AI gateway direction
+
+Codex owns the home pages and the shared site layout on
+`codex/site-middleware-oss` with target `next`. The design decisions
+from [#954](https://github.com/matsumotory/ngx_mruby/pull/954) supply the
+middleware-site structure. The later decision above resolves its open
+questions on the hero, palette, faces, shared dictionary and roadmap.
+[#955](https://github.com/matsumotory/ngx_mruby/pull/955), the separate
+version-naming work, is merged into `next` and included in this branch.
+The rebuild is [#956](https://github.com/matsumotory/ngx_mruby/pull/956).
+The owner approved the screens and requested deployment on 2026-12-08.
+In-app browser verification found that search result excerpts inherited
+single-line wrapping from the header; the PR scopes it to the search
+button, reserves space for the Japanese cancel label, and checks both
+result rows and control separation inside the dialog. Finish the
+committed-head checks and independent review, merge when they pass, then
+inspect the public site and record the deployment result on the PR.
+
 ### Japanese pages of the site
 
 - [#705](https://github.com/matsumotory/ngx_mruby/pull/705) (base `next`,
@@ -3428,7 +3476,7 @@ Taken up and still open: none.
 | A pull request to `master` for the 2.x pages of the site (`/v2/`), found in #949, which reaches `next` with the merge of `master` into `next`: three Japanese headings of the 2.x release notes whose last line holds one character at 402 px with Hiragino (`check-japanese-lines` without `--ja-face noto`): in `docs/releases/v2.7.18.ja.md` the headings 1 and 3 under 「更新前に確認する挙動の変更」, in `docs/releases/v2.7.6.ja.md` 「SSIサブリクエストでのmrubyのcontentハンドラやボディフィルタの出力」; the fences of code without a language in `docs/` on `master`, which `/v2/` labels "Text" (per language, en and ja alike: `/v2/reference/directives/` 2, `/v2/reference/ruby/` 9, `/v2/contributing/development/` 7, `/v2/contributing/test/` 2; #949 tags the same fences on `next`); and the nginx example with `mruby_set_code $auth` in `docs/class_and_method/README.md`, which nginx does not load (`set` with three arguments and no `;`, a single quote that ends the quoted code early, and `user`, which the block does not define) | `master` | Done: [#950](https://github.com/matsumotory/ngx_mruby/pull/950) was merged on 2026-12-08 at 06:19 JST as `ec10e9fce`, and reaches `next` with [#951](https://github.com/matsumotory/ngx_mruby/pull/951) |
 | The pull request that records the run of Claude Code and Codex through `examples/agent-proxy` against the real provider APIs and makes the corrections that it showed ([#945](https://github.com/matsumotory/ngx_mruby/pull/945)) | `next` | Done: merged on 2026-12-08 at 02:35 JST as `e033810af`, with the second run of both clients on 2026-12-08 |
 | The AI gateway section of the home page | `next` | Closed: [#953](https://github.com/matsumotory/ngx_mruby/pull/953) was closed without merging on 2026-12-08 after the decisions on the site of that day; its branch `claude/home-ai-gateway` holds material for the agent-proxy guide |
-| The site as the site of a middleware OSS ([the proposal](proposals/site-middleware-oss.md), the decisions of 2026-12-08 under "Decisions"): the home page and the layout of every page rebuilt, the footer, and `site/DESIGN.md` rewritten | `next` | In progress, owner: Codex. Next: settle the four questions of 3.5 of the proposal with the owner, build on a branch, show the screens at 1440, 2000 and 402 px; merged only after the owner approves them |
+| The site as the site of a middleware OSS ([the proposal](proposals/site-middleware-oss.md), the decisions of 2026-12-08 under "Decisions"): the home page and the layout of every page rebuilt, the footer, and `site/DESIGN.md` rewritten | `next` | Implemented in [#956](https://github.com/matsumotory/ngx_mruby/pull/956), owner: Codex. The questions of 3.5 are resolved by the later decision above. The owner approved the screens and requested deployment on 2026-12-08. In-app browser acceptance covers 1440, 2000 and 402 px in both themes; the PR records final checks, review and deployment evidence. Merge follows the repository conditions. |
 | A test build with `ngx_otel_module` (nginx/nginx-otel, built with CMake against the nginx source of `test.sh`) and an OTLP receiver for the case of the observability sample of 3.2 of the site proposal | `next` | Ready to start: the requests from CRuby ([#870](https://github.com/matsumotory/ngx_mruby/pull/870)), the HTTP/2 and HTTP/3 clients ([#871](https://github.com/matsumotory/ngx_mruby/pull/871)) and several workers ([#706](https://github.com/matsumotory/ngx_mruby/pull/706)) that it waited for are merged |
 | `examples/check_example.py` on Docker Desktop for Mac: right after the `sed` of the step "Change the route without changing the request" edits `route.rb` in the bind mount, the request can still get the old route, which a second later is the new one (23 of 50 and 26 of 30 requests with the example of `next` at `d51072294`; the steps pass in a Linux container on a checkout in a Docker volume, and in CI). So the local run that AGENTS.md asks for stops at that step in part of the runs, and a reader who pastes the block sees the old route once. To do: make the steps and the check hold there too, for example by a wait before the request, and say in the README that an edit can take a second to reach the container on macOS | `next` | Ready to start; found in [#889](https://github.com/matsumotory/ngx_mruby/pull/889). A condition of `v3.0.0-rc.1` (the decision of 2026-12-07 under "Decisions") |
 | The patch of the vendored ngx_devel_kit for nginx's complex value end code (`src/ndk_rewrite.c`, `src/ndk_rewrite.h`, guarded by `NDK_HAVE_HTTP_SCRIPT_COMPLEX_VALUE_END_CODE`; #921, #923) is replaced by upstream's fix: when vision5/ngx_devel_kit ships it, `./update-devkit-subtree` on `master` and on `next` takes the upstream tree, the patch and its exception under "Do not" in `AGENTS.md` are removed, and the release notes say so | `master` and `next` | A commit or release of vision5/ngx_devel_kit that appends the end code in `ndk_http_rewrite_value` |

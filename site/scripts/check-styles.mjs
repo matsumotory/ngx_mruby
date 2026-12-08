@@ -32,8 +32,10 @@
 //   box, without overlap;
 // - no horizontal scroll of the page (4.9), and at 402 px every text block
 //   and the ring before h2 at least 20 px from both edges (4.5);
-// - the home page heading takes one line at 1440 px and at most two at
-//   402 px in Japanese, two and three in English (site/DESIGN.md);
+// - the home page heading uses --text-home and takes at most one line at
+//   1440 px and two at 402 px in Japanese, two and three in English;
+// - the footer spans the viewport and has the common inner width; prose and
+//   top-level code in the docs stay within the same 38rem measure;
 // - at 402 px the right edge of Japanese text blocks (4.9), and on English
 //   blocks no computed text-wrap pretty or balance (4.9);
 // - in both patterns, no heading (h1 to h4) whose last line holds only one
@@ -46,13 +48,11 @@
 //   figure fits the screen below the header in both patterns;
 // - with JavaScript off, the OS setting chooses the theme (4.7).
 //
-//   node scripts/check-styles.mjs [--dist DIR] [--engine chromium|webkit] [--ja-face noto] [--pages /,/ja/]
+//   node scripts/check-styles.mjs [--dist DIR] [--engine chromium|webkit] [--ja-face noto|hiragino] [--pages /,/ja/]
 //
-// Japanese text takes Hiragino Sans where the system has it (macOS) and the
-// served Noto Sans JP elsewhere (Linux, CI), so its lines break at other
-// places. --ja-face noto sets Japanese in Noto Sans JP on any system, so
-// that a run on macOS sees what CI sees. --engine runs one engine, and so
-// its pattern only.
+// --ja-face noto selects the served Noto Sans JP explicitly.
+// --ja-face hiragino selects the macOS system font. --engine runs one
+// engine and its pattern.
 //
 // DIR defaults to dist/ (npm run build). It exits 1 and lists every
 // failure by page, engine, theme, size and element.
@@ -84,8 +84,6 @@ const SCALE = {
   en: { h1: 32, h2: 26, h3: 22, body: 16, nav: 15, caption: 14 },
   ja: { h1: 26, h2: 22, h3: 18, body: 16, nav: 15, caption: 14 },
 };
-// The homepage scale of home-v3.css (computed in the page, in rem); reference
-// pages retain the scale above.
 // tokens.css: at 640 px and below, the root size keeps the text column
 // between the narrow gutters at 21.875 em, from 100% to 106.25% (16 to
 // 17 px); above 640 px it is 16 px.
@@ -96,6 +94,10 @@ const GUTTER_NARROW = 20;
 // site/DESIGN.md, "Shapes": 0 (code), 4 (frames), 8 (controls), 999 (round
 // controls)
 const RADII = [0, 4, 8, 999];
+const JA_FACES = {
+  noto: '"Noto Sans JP Variable", "Noto Sans JP"',
+  hiragino: '"Hiragino Sans"',
+};
 
 function args() {
   const a = process.argv.slice(2);
@@ -107,9 +109,8 @@ function args() {
       if (!out.pages.length || out.pages.some(p => !PAGES.includes(p))) throw new Error('--pages must name one or more pages from PAGES');
     }
     else if (a[i] === '--engine') out.engines = [a[++i]];
-    else if (a[i] === '--ja-face' && a[i + 1] === 'noto') {
-      out.noto = true;
-      i++;
+    else if (a[i] === '--ja-face' && Object.hasOwn(JA_FACES, a[i + 1])) {
+      out.jaFace = a[++i];
     }
     else throw new Error(`unknown argument ${a[i]}`);
   }
@@ -131,22 +132,14 @@ function inspect(cfg) {
   const scale = Object.fromEntries(Object.entries(cfg.scale[lang]).map(([k, v]) => [k, v * rem]));
   const sizes = new Set(Object.values(scale));
   const isHome = !!document.querySelector('.home');
-  // Up to 800 px, the home heading: no more than its column divided by
-  // 15.6 em (Japanese, .headline-box) or 11.8 em (English, .hero-heading)
-  // (tokens.css)
-  const headlineBox = document.querySelector('.headline-box');
-  const clampTo = (lo, v, hi) => Math.min(Math.max(lo, v), hi);
-  const homeBase = lang === 'ja' ? clampTo(32 * rem, 16 * rem + 0.035 * cfg.homeVw, 56 * rem) : clampTo(38 * rem, 16 * rem + 0.045 * cfg.homeVw, 72 * rem);
-  // From 801 px the heading takes one line: its size is at most the width
-  // of its column divided by 22.6 em (English) or 23.6 em (Japanese)
-  // (tokens.css)
-  const heroHeading = document.querySelector('.brand-title .hero-heading');
-  const wide = cfg.homeVw > 800;
-  const home = wide && lang === 'en' && heroHeading ? Math.min(homeBase, heroHeading.getBoundingClientRect().width / 22.6)
-    : wide && lang === 'ja' && headlineBox ? Math.min(homeBase, headlineBox.getBoundingClientRect().width / 23.6)
-    : lang === 'ja' && headlineBox ? Math.min(homeBase, headlineBox.getBoundingClientRect().width / 15.6)
-    : lang === 'en' && heroHeading ? Math.min(homeBase, heroHeading.getBoundingClientRect().width / 11.8) : homeBase;
-  if (isHome && lang === 'ja' && !headlineBox) fails.push('the Japanese home page has no .headline-box');
+  let home;
+  if (isHome) {
+    const probe = document.createElement('span');
+    probe.style.cssText = 'position: absolute; font-size: var(--text-home)';
+    document.querySelector('.home').append(probe);
+    home = parseFloat(getComputedStyle(probe).fontSize);
+    probe.remove();
+  }
   const tokens = new Set(cfg.tokens);
   const spans = new Set(cfg.spans);
   const name = (el) => {
@@ -293,7 +286,7 @@ function inspect(cfg) {
     // Durations (4.8)
     const durations = `${cs.transitionDuration},${cs.animationDuration}`.split(',').map((d) => parseFloat(d) * (d.trim().endsWith('ms') ? 1 : 1000));
     const longest = Math.max(...durations.filter((d) => !Number.isNaN(d)));
-    if (longest > (cfg.reduced ? 0 : el.matches('.home-v3 .route-pulse') ? 800 : 200)) fail(el, `a transition or animation of ${longest} ms${cfg.reduced ? ' under reduced motion' : ''}`);
+    if (longest > (cfg.reduced ? 0 : 200)) fail(el, `a transition or animation of ${longest} ms${cfg.reduced ? ' under reduced motion' : ''}`);
     if (parseFloat(cs.transitionDuration) > 0) {
       for (const tp of cs.transitionProperty.split(',').map((x) => x.trim())) {
         if (!cfg.transitions.includes(tp)) fail(el, `transition-property ${tp} is not one of 4.8`);
@@ -323,9 +316,15 @@ function inspect(cfg) {
   role('h1#_top', isHome ? home : scale.h1, isHome ? 'the home page heading' : 'the page title');
   role('.site-markdown-content h2:not(.not-content *)', scale.h2, 'h2');
   role('.site-markdown-content h3:not(.not-content *)', scale.h3, 'h3');
-  role('.site-markdown-content > p:not(.caption), .site-markdown-content li > p, .home-v3 .flow-description > p', scale.body, 'body text');
+  role('.site-markdown-content > p:not(.caption), .site-markdown-content li > p, .home-v3 .lede', scale.body, 'body text');
   role('.expressive-code pre, .site-markdown-content :is(td, th)', scale.nav, 'code blocks and tables');
-  role('figcaption, .site-markdown-content p.caption', scale.caption, 'captions');
+  role('figcaption, .site-markdown-content p.caption, .home-v3 .sample-sources', scale.caption, 'captions and sample source navigation');
+  for (const el of document.querySelectorAll('.home-v3 .sample-sources')) {
+    const cs = getComputedStyle(el);
+    const captionLeading = lang === 'ja' ? 1.7 : 1.5;
+    if (Math.abs(parseFloat(cs.lineHeight) / parseFloat(cs.fontSize) - captionLeading) > 0.01) fail(el, `sample source navigation must use the ${lang} caption line height (${captionLeading})`);
+    if (!el.matches('nav[aria-label]') || !el.getAttribute('aria-label').trim()) fail(el, 'sample sources need a named navigation landmark');
+  }
   // Code blocks: line height 1.5 times their size in both languages
   // (--leading-code, 4.4); the title row keeps the navigation line height.
   for (const el of document.querySelectorAll('.expressive-code pre')) {
@@ -372,18 +371,16 @@ function inspect(cfg) {
   };
   if (lang === 'en' && cfg.pc) {
     for (const el of document.querySelectorAll('.site-markdown-content :is(p, li)')) {
-      // The three homepage flow rows contain separately checked paragraphs beside code.
-      // Do not join these grid columns into one prose line; ordinary list items stay checked.
-      if (!visible(el) || el.closest('.expressive-code, .diagram, table') || el.matches('.home-v3 .routing-workspace > .flow-step')) continue;
+      if (!visible(el) || el.closest('.expressive-code, .diagram, table')) continue;
+      // The capability heading and its description are distinct columns.
+      // Measure the description as prose without joining it to the heading.
+      if (el.matches('.capability-list > li')) continue;
       for (const l of lines(el)) if (l.chars > 90) fail(el, `a line of ${l.chars} characters, over 90: "${l.text.slice(0, 40)}..."`);
     }
   }
   if (lang === 'ja' && cfg.phone) {
     for (const el of document.querySelectorAll('.site-markdown-content :is(p, li, figcaption, figcaption > span, td, th), .site-markdown-content h2')) {
       if (!visible(el) || el.closest('.expressive-code, .diagram-grid') || el.querySelector('p, ul, ol')) continue;
-      // The rows of a traced result (a label and a value of code on each
-      // line, site/DESIGN.md "Traced example") are a table, not running text
-      if (el.closest('.shared-dict-result tr, .hero-trace li')) continue;
       // A row of buttons is not running text
       if (getComputedStyle(el).display === 'flex') continue;
       // A block of Latin text only (such as "server, location" in a table)
@@ -425,17 +422,37 @@ function inspect(cfg) {
       if (/pretty|balance/.test(tw)) fail(el, `text-wrap ${tw.trim()} (4.4, 4.9)`);
     }
   }
-  // The home page heading (site/DESIGN.md, "Typography"): in Japanese one
-  // line at 1440 px and at most two at 402 px; in English two lines at
-  // 1440 px (the heading breaks after "Authenticate and route") and at most
-  // three at 402 px.
   if (isHome && cfg.width > 0) {
     const h1 = document.querySelector('h1#_top');
     const n = h1 ? lines(h1).length : 0;
-    const max = (cfg.width > 800 ? 1 : 2) + (lang === 'en' ? 1 : 0);
-    if (!h1) fails.push('the home page has no h1#_top');
+    const max = (cfg.phone ? 2 : 1) + (lang === 'en' ? 1 : 0);
+    if (!n) fails.push('the home page has no visible h1#_top');
     else if (n > max) fail(h1, `the home page heading takes ${n} lines at ${cfg.width} px, over ${max}`);
     cfg.counts.homeHeading = n;
+  }
+  if (cfg.pc || cfg.phone) {
+    const footer = document.querySelector('.site-footer');
+    const inner = footer?.querySelector(':scope > .footer-inner');
+    if (!inner || footer.closest('main')) fails.push('the shared footer must have its own outer section and centered inner content');
+    else {
+      const outerBox = footer.getBoundingClientRect();
+      const innerBox = inner.getBoundingClientRect();
+      if (Math.abs(outerBox.left) > 1 || Math.abs(outerBox.right - innerWidth) > 1) fail(footer, 'the footer does not span the viewport');
+      if (Math.abs((innerBox.left + innerBox.right) / 2 - innerWidth / 2) > 1) fail(inner, 'the footer content is not centered');
+      if (cfg.pc && Math.abs(innerBox.width - 1120) > 1) fail(inner, `the footer inner width is ${innerBox.width}px, expected 1120px`);
+    }
+  }
+  if (cfg.pc && !isHome) {
+    const content = document.querySelector('.site-markdown-content');
+    const maxWidth = 38 * rootPx;
+    const widths = [];
+    for (const el of content?.querySelectorAll(':scope > p:not(.caption), :scope > .expressive-code') ?? []) {
+      if (!visible(el)) continue;
+      const width = el.getBoundingClientRect().width;
+      if (width > maxWidth + 1) fail(el, `the documentation width ${width}px exceeds the prose and code measure of ${maxWidth}px`);
+      widths.push(width);
+    }
+    if (widths.length && Math.max(...widths) - Math.min(...widths) > 1) fail(content, 'prose and top-level code have different measures');
   }
   // Columns of a table at 402 px: the text of two cells of numbers (class
   // num) side by side in a row stays at least --space-4 (16 px) apart, so
@@ -467,7 +484,7 @@ function inspect(cfg) {
   if (cfg.phone) {
     const W = document.documentElement.clientWidth;
     const scrolls = (el) => el.closest('.expressive-code, pre, table, .sidebar-pane, dialog, header.header, [popover]');
-    for (const el of document.querySelectorAll('main :is(p, li, h1, h2, h3, h4, figcaption, dt, dd, .diagram-label, .site-footer a)')) {
+    for (const el of document.querySelectorAll('main :is(p, li, h1, h2, h3, h4, figcaption, dt, dd, .diagram-label), .site-footer :is(p, a)')) {
       if (!visible(el) || scrolls(el)) continue;
       // The boxes of the text itself (the background of inline code may
       // reach a few pixels further)
@@ -554,8 +571,7 @@ function shadowsOnly() {
 // 4.10: the header at 1440 px in Chromium, on English and Japanese pages
 // with and without the sidebar: the section links are in the header, and
 // every item is on one line, inside the header's content box and apart from
-// its neighbours. check-css.mjs checks the widths of the switch (76rem in
-// English, 88rem in Japanese) in the built CSS.
+// its neighbours. check-css.mjs checks the 72rem switch in the built CSS.
 const HEADER_PAGES = ['/', '/guides/install/', '/ja/', '/ja/guides/install/'];
 function headerFit(cfg) {
   const fails = [];
@@ -593,6 +609,7 @@ function headerFit(cfg) {
 
 async function main() {
   const opt = args();
+  if (opt.jaFace === 'hiragino' && process.platform !== 'darwin') throw new Error('--ja-face hiragino requires the macOS system font');
   if (!fs.existsSync(path.join(opt.dist, 'index.html'))) throw new Error(`${opt.dist} has no index.html: run npm run build first`);
   const server = await serve(opt.dist);
   const failures = [];
@@ -624,7 +641,7 @@ async function main() {
             const context = await browser.newContext({ viewport: size, colorScheme: theme, reducedMotion: reduced ? 'reduce' : 'no-preference' });
             const tab = await context.newPage();
             await tab.goto(server.url + page, { waitUntil: 'load' });
-            if (opt.noto) await tab.addStyleTag({ content: ':root { --font-ja-faces: "Noto Sans JP Variable", "Noto Sans JP" !important; }' });
+            if (opt.jaFace) await tab.addStyleTag({ content: `:root { --font-ja-faces: ${JA_FACES[opt.jaFace]} !important; }` });
             await tab.evaluate(() => document.fonts.ready);
             loads++;
             const tag = `${page} ${engineName} ${theme} ${size.width}x${size.height}${reduced ? ' reduced-motion' : ''}`;
@@ -633,7 +650,6 @@ async function main() {
             const lang = await tab.evaluate(() => document.documentElement.lang);
             const cfg = {
               scale: SCALE,
-              homeVw: size.width,
               root: ROOT,
               tokens,
               syntax,
@@ -655,6 +671,7 @@ async function main() {
                 ['.main-frame', 'padding-left'],
                 ['.main-frame', 'padding-right'],
                 ['.right-sidebar', 'padding-top'],
+                ['.site-header', 'padding-right'],
               ],
             };
             const result = await tab.evaluate(inspect, cfg);
@@ -686,6 +703,22 @@ async function main() {
                   await route.continue();
                 });
                 await tab.locator('dialog[open] input').fill('filter');
+                await tab.locator('#site__search .pagefind-ui__search-clear').waitFor({ state: 'visible' });
+                const searchControls = await tab.evaluate(() => {
+                  const input = document.querySelector('dialog[open] input');
+                  const cancel = document.querySelector('dialog[open] button[data-close-modal]');
+                  if (!input || !cancel || !cancel.getBoundingClientRect().width) return null;
+                  return { inputRight: input.getBoundingClientRect().right, cancelLeft: cancel.getBoundingClientRect().left };
+                });
+                if (searchControls && searchControls.inputRight + 8 > searchControls.cancelLeft) {
+                  failures.push(`${tag} search open: input and cancel button need an 8 px gap`);
+                }
+                const clearInsideInput = await tab.evaluate(() => {
+                  const input = document.querySelector('dialog[open] input').getBoundingClientRect();
+                  const clear = document.querySelector('#site__search .pagefind-ui__search-clear').getBoundingClientRect();
+                  return clear.left >= input.left - 1 && clear.right <= input.right + 1;
+                });
+                if (!clearInsideInput) failures.push(`${tag} search open: clear button extends outside the input`);
                 const states = [];
                 const placeholders = tab.locator('#site__search .pagefind-ui__loading');
                 // Only a timeout means that a state did not come; any other
@@ -711,6 +744,19 @@ async function main() {
                 try {
                   await tab.waitForFunction(() => !document.querySelector('#site__search .pagefind-ui__loading') && document.querySelector('#site__search .pagefind-ui__result-link'), null, { timeout: 10000 });
                   states.push('settled');
+                  // A modal can clip its children without widening the body.
+                  // Check actual result rows, including the nested excerpts.
+                  const clippedResults = await tab.evaluate(() => {
+                    const area = document.querySelector('#site__search .pagefind-ui__results-area');
+                    const bounds = area.getBoundingClientRect();
+                    return [...area.querySelectorAll('.pagefind-ui__result-title, .pagefind-ui__result-excerpt')]
+                      .filter((el) => {
+                        const rect = el.getBoundingClientRect();
+                        return rect.width && (rect.left < bounds.left - 1 || rect.right > bounds.right + 1 || el.scrollWidth > el.clientWidth + 1);
+                      })
+                      .map((el) => `${el.classList[0]}: ${el.textContent.trim().slice(0, 80)}`);
+                  });
+                  for (const row of clippedResults) failures.push(`${tag} search open: result extends outside the search panel: ${row}`);
                   for (const f of await tab.evaluate(shadowsOnly)) failures.push(`${tag} search open: ${f}`);
                   for (const f of (await tab.evaluate(inspect, { ...cfg, width: 0, phone: false, pc: false })).fails.filter((x) => !x.startsWith('note: '))) if (!/scrolls sideways/.test(f)) failures.push(`${tag} search open: ${f}`);
                 } catch (e) {
@@ -757,7 +803,7 @@ async function main() {
         const context = await browser.newContext({ viewport: { width, height: PC.height } });
         const tab = await context.newPage();
         await tab.goto(server.url + page, { waitUntil: 'load' });
-        if (opt.noto) await tab.addStyleTag({ content: ':root { --font-ja-faces: "Noto Sans JP Variable", "Noto Sans JP" !important; }' });
+        if (opt.jaFace) await tab.addStyleTag({ content: `:root { --font-ja-faces: ${JA_FACES[opt.jaFace]} !important; }` });
         await tab.evaluate(() => document.fonts.ready);
         loads++;
         headerLoads++;

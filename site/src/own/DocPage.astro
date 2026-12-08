@@ -1,7 +1,5 @@
 ---
-import '@fontsource-variable/schibsted-grotesk';
 import '@fontsource-variable/noto-sans-jp';
-import '@fontsource-variable/geist-mono';
 import '../styles/tokens.css';
 import '../styles/site.css';
 import '../diagrams/diagrams.css';
@@ -23,6 +21,7 @@ import Banner from '../components/Banner.astro';
 import ContentPanel from './ContentPanel.astro';
 import FallbackContentNotice from '../components/FallbackContentNotice.astro';
 import Footer from '../components/Footer.astro';
+import Pagination from '../components/Pagination.astro';
 import Head from './Head.astro';
 import Header from '../components/Header.astro';
 import MarkdownContent from './MarkdownContent.astro';
@@ -58,9 +57,6 @@ if (pagefindEnabled) mainDataAttributes['data-pagefind-body'] = '';
 			html:not([data-has-toc]) {
 				--site-mobile-toc-height: 0rem;
 			}
-			html:not([data-has-sidebar]) {
-				--site-content-width: 67.5rem;
-			}
 			/* Add scroll padding to ensure anchor headings aren't obscured by nav */
 			html {
 				/* Additional padding is needed to account for the mobile TOC */
@@ -68,11 +64,6 @@ if (pagefindEnabled) mainDataAttributes['data-pagefind-body'] = '';
 			}
 			main {
 				padding: var(--site-main-pad);
-			}
-			@media (min-width: 50em) {
-				[data-has-sidebar] {
-					--site-content-inline-start: var(--site-sidebar-width);
-				}
 			}
 			@media (min-width: 72em) {
 				html {
@@ -98,11 +89,12 @@ if (pagefindEnabled) mainDataAttributes['data-pagefind-body'] = '';
 				>
 					{/* TODO: Revisit how this logic flows. */}
 					<Banner />
-                    {siteRoute.entry.id === '404' ? <ContentPanel><NotFoundHero/><MarkdownContent><slot/></MarkdownContent><Footer/></ContentPanel> : <>
+                    {siteRoute.entry.id === '404' ? <ContentPanel><NotFoundHero/><MarkdownContent><slot/></MarkdownContent><Pagination/></ContentPanel> : <>
                     {siteRoute.entry.data.template !== 'splash' && <ContentPanel><PageTitle />{siteRoute.isFallback && <FallbackContentNotice />}</ContentPanel>}
-                    <ContentPanel><MarkdownContent><slot /></MarkdownContent><Footer /></ContentPanel></>}
+                    <ContentPanel><MarkdownContent><slot /></MarkdownContent><Pagination /></ContentPanel></>}
 				</main>
 			</TwoColumnContent>
+            <Footer slot="footer" />
 		</PageFrame>
 	</body>
 </html>

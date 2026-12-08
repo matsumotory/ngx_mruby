@@ -1,9 +1,9 @@
 ---
-title: AIアプリケーションの認証と転送をRubyで制御する。
+title: AIアプリケーションのためのnginxゲートウェイ。
 headline:
-  - AIアプリケーションの認証と転送を
-  - Rubyで制御する。
-description: nginxをRubyで拡張するngx_mruby。利用者キーを確認し、モデルに応じて転送先のAPIと、そこへ送るキーを選ぶv3開発版の構成を、ローカルのモックで試せます。
+  - AIアプリケーションのための
+  - nginxゲートウェイ。
+description: モデル、エージェント、MCPを組み合わせるAIアプリケーションのためのゲートウェイに特化して開発するngx_mrubyのv3系。プレリリースではまずモデルAPIを中継します。
 template: splash
 sidebar:
   hidden: true
@@ -12,8 +12,5 @@ next: false
 ---
 
 import HomeV3 from '../../../components/HomeV3.astro';
-import Sample from '../../../components/Sample.astro';
 
-<HomeV3 lang="ja">
-<Sample lang="ja" presentation="focused" label="development" case="test/t/cases/agent_proxy.rb" conf="test/conf/conf.d/60-agent-proxy.conf" script="test/html/agent_proxy_route.rb" compared="test/html/agent_proxy_route.expected" />
-</HomeV3>
+<HomeV3 lang="ja" />

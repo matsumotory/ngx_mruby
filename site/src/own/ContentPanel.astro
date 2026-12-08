@@ -1,27 +1,22 @@
 <div class="content-panel">
-	<div class="site-container"><slot /></div>
+  <div class="site-container"><slot /></div>
 </div>
 
 <style>
-	@layer site.core {
-		.content-panel {
-			padding: 1.5rem var(--gutter);
-		}
-		.content-panel + .content-panel {
-			border-top: 1px solid var(--color-border);
-		}
-		.site-container {
-			max-width: var(--site-content-width);
-		}
-
-		.site-container > :global(* + *) {
-			margin-top: 1.5rem;
-		}
-
-		@media (min-width: 72rem) {
-			.site-container {
-				margin-inline: var(--site-content-margin-inline, auto);
-			}
-		}
-	}
+  @layer site.core {
+    .content-panel {
+      padding: var(--space-6) var(--gutter);
+    }
+    .content-panel + .content-panel {
+      padding-top: 0;
+    }
+    .site-container {
+      width: 100%;
+      max-width: var(--site-content-width);
+      margin-inline: auto;
+    }
+    .site-container > :global(* + *) {
+      margin-top: var(--space-6);
+    }
+  }
 </style>
