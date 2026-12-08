@@ -728,7 +728,7 @@ demand from users.
    schedule): SSL repositioning, read-only TLS facts and stream phases only
    when asked. `v3.0.0-rc.1` when the site and the examples are complete
    (section 7, item 17, decided on 2026-12-07): the v3 development banner,
-   the observability and certificate-lookup guides (done by #PRNUM and
+   the observability and certificate-lookup guides (done by #965 and
    #962), an empty `NOTES_ONLY`
    of the Japanese line check, the examples check on Docker Desktop for
    Mac, and the run of Claude Code and Codex against the reference agent
@@ -892,7 +892,7 @@ decisions in item 15 were adopted on 2026-10-29. Item 16 was adopted on
 17. What else `v3.0.0-rc.1` waits for, decided on 2026-12-07.
     - The site and the examples are complete: the banner of 3.4 of the
       site proposal that says that 3.x is in development; the
-      observability guide (`ngx_otel_module`, done by #PRNUM) and the
+      observability guide (`ngx_otel_module`, done by #965) and the
       certificate-lookup guide (done by #962); an empty `NOTES_ONLY` in
       `site/scripts/check-japanese-lines.mjs`; `examples/check_example.py`
       that does not stop on Docker Desktop for Mac; and the run of Claude

@@ -13,7 +13,7 @@ narrow drawing of the agent proxy endpoints diagram, which still joins
 the kinds of request with a line (should fix 1 of the review of #622).
 The certificate lookup guide of 3.2 is added by #962, with a sample whose
 case connects with `openssl s_client`, and the observability guide of 3.2
-by #PRNUM, with a sample whose case builds `ngx_otel_module` and runs only
+by #965, with a sample whose case builds `ngx_otel_module` and runs only
 in the runs of CI with every cell (`ci: full-matrix` of 3.5).
 Step 5, the Japanese pages, is merged (#705, #703; the handoff page stays
 in English with a notice), and the site is built with Astro alone,
