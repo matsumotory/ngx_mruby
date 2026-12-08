@@ -351,6 +351,9 @@ header.header {
 .site-search {
   display: flex;
   margin-inline-start: auto;
+}
+/* Keep the header control on one line without affecting its search dialog. */
+.site-search button[data-open-modal] {
   white-space: nowrap;
 }
 /* The language link: a pill with a 1 px border outline (4.10) */

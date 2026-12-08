@@ -313,7 +313,9 @@ JavaScript; navigation is not counted as a demo control.
 Only state changes transition, for 150ms. No entrance, scroll or routing
 animation. Reduced motion removes transitions. Tables retain readable
 identifiers and may scroll within their own container where needed;
-ordinary code and page content do not require horizontal scrolling.
+ordinary code and page content do not require horizontal scrolling. Search
+result titles and excerpts wrap inside the dialog, including on mobile;
+the header control's single-line label must not affect the results.
 
 ## Acceptance and evidence
 
