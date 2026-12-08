@@ -236,7 +236,9 @@ html:has(.home-v3) .site-container { margin-inline: auto; }
 .gateway-table caption { caption-side: top; text-align: start; font-size: var(--text-caption); line-height: var(--leading-caption); color: var(--color-text-muted); padding-bottom: var(--space-3); }
 .site-markdown-content .gateway-table :is(th, td) { min-width: 0; padding: var(--space-3) var(--space-6) var(--space-3) 0; vertical-align: top; text-align: start; }
 .site-markdown-content .gateway-table :is(th, td):last-child { padding-inline-end: 0; }
-.site-markdown-content .gateway-table code { white-space: nowrap; padding: 0; background: transparent; }
+/* A cell's code breaks only at its spaces, so that a table fits its column
+   with text at 200% (WCAG 1.4.10); each identifier stays whole. */
+.site-markdown-content .gateway-table code { white-space: normal; overflow-wrap: normal; padding: 0; background: transparent; }
 .site-markdown-content .gateway-table code .trace-result { white-space: nowrap; }
 .gateway-table .gateway-item { white-space: nowrap; }
 .gateway-table .mobile-label { display: none; }
