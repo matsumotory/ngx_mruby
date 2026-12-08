@@ -315,7 +315,9 @@ animation. Reduced motion removes transitions. Tables retain readable
 identifiers and may scroll within their own container where needed;
 ordinary code and page content do not require horizontal scrolling. Search
 result titles and excerpts wrap inside the dialog, including on mobile;
-the header control's single-line label must not affect the results.
+the header control's single-line label must not affect the results. The
+mobile input leaves room for the cancel label in each language, including
+the focus outline.
 
 ## Acceptance and evidence
 

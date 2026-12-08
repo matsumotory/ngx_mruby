@@ -34,9 +34,6 @@ const dataAttributes: DOMStringMap = { 'data-translations': JSON.stringify(pagef
 
 	<dialog style="padding:0" aria-label={t(locale, 'search.label')}>
 		<div class="dialog-frame site-flex">
-			{
-				/* TODO: Make the layout of this button flexible to accommodate different word lengths. Currently hard-coded for English: “Cancel” */
-			}
 			<button data-close-modal class="site-flex md:site-hidden">
 				{t(locale, 'search.cancelLabel')}
 			</button>
@@ -271,6 +268,14 @@ const dataAttributes: DOMStringMap = { 'data-translations': JSON.stringify(pagef
 
 		:root[data-theme='light'] #site__search {
 			--pagefind-ui-tag: var(--color-bg-tertiary);
+		}
+
+		/* Five Japanese glyphs, button padding and a gap beside the input.
+		   Pagefind uses this same space for its input and clear button. */
+		@media (max-width: 49.999rem) {
+			#site__search:lang(ja) {
+				--site-search-cancel-space: calc(5em + 1.5rem);
+			}
 		}
 
 		@media (min-width: 50rem) {

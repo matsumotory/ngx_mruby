@@ -3403,7 +3403,8 @@ The rebuild is [#956](https://github.com/matsumotory/ngx_mruby/pull/956).
 The owner approved the screens and requested deployment on 2026-12-08.
 In-app browser verification found that search result excerpts inherited
 single-line wrapping from the header; the PR scopes it to the search
-button and adds a check of result rows inside the dialog. Finish the
+button, reserves space for the Japanese cancel label, and checks both
+result rows and control separation inside the dialog. Finish the
 committed-head checks and independent review, merge when they pass, then
 inspect the public site and record the deployment result on the PR.
 
