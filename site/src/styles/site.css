@@ -133,9 +133,8 @@ h1#_top {
 }
 
 /* Source-only navigation belongs to the preceding example, not its prose. */
-.site-markdown-content .example-sources { margin-top: var(--space-4); font-size: var(--text-caption); line-height: var(--leading-caption); }
-.site-markdown-content .example-sources ul { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin: 0; padding: 0; list-style: none; }
-.site-markdown-content .example-sources li { margin: 0; }
+.site-markdown-content .example-sources { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin-top: var(--space-4); font-size: var(--text-caption); line-height: var(--leading-caption); }
+.site-markdown-content .example-sources > * { margin: 0; }
 .site-markdown-content .example-sources a { display: inline-flex; align-items: center; min-height: 24px; color: var(--color-accent-text); text-decoration: none; }
 .site-markdown-content .example-sources a:hover { text-decoration: underline; text-decoration-color: currentColor; }
 
