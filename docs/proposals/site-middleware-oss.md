@@ -24,7 +24,9 @@ Each line summarizes a decision recorded in "Decisions" of
 `docs/HANDOFF.md`, in "Presenting v3" of AGENTS.md or in the introduction of
 [the site proposal](site.md); the requests of 2026-12-07 that no record held
 before (the AI gateway as a topic of v3, the survey of design skills) are
-recorded here. Lines marked "superseded" no longer hold after the decisions
+recorded here; the uses that v3 aims at are listed in
+[edge-control.md](edge-control.md), and the rule that public text names no
+product of the owner's other businesses is recorded here. Lines marked "superseded" no longer hold after the decisions
 of 2026-12-08 (section 2).
 
 - 2026-10-04: rebuild the introduction site, unchanged since 2020, as part of
@@ -114,6 +116,10 @@ above where they differ.
 
 ### 3.1 The home page, from the top
 
+The section of the shared dictionary stays directly below the hero, before
+item 2, unless the owner decides otherwise (question 3 of 3.5); if it
+stays, item 3 links to it instead of repeating it.
+
 1. Hero: the name; one sentence that says what ngx_mruby is (an nginx
    module, static or dynamic, for unpatched nginx, that runs Ruby (mruby) in
    the HTTP phases, the header and body filters, the TLS handshake and the
@@ -126,8 +132,9 @@ above where they differ.
    runs in production, how to build ngx_mruby into your own nginx as a
    static or a dynamic module, with the nginx versions it supports and where
    the mrbgems are chosen (`build_config.rb`); for v3, the official images
-   on GitHub Container Registry (`ghcr.io/matsumotory/ngx_mruby`, fixed
-   tags per nginx version, rebuilt every day for the newest tag; see
+   on GitHub Container Registry (`ghcr.io/matsumotory/ngx_mruby`, a tag per
+   release and nginx version from v3.0.0-beta.1 on, rebuilt on a new
+   official nginx image, which is checked every day; see
    "Installing the image" in `docs/install/README.md`) next to the build
    from source. v2 has no image, and no distribution ships ngx_mruby.
 3. What it can do: one line per use, in the order of section 6, each linked
@@ -170,13 +177,15 @@ above where they differ.
 software without an API key as a section of its own (its commands join the
 quick install); the walkthrough of the AI gateway that #953 proposed (closed;
 its branch `claude/home-ai-gateway` holds material that can move to the
-agent-proxy guide); the list of planned uses on the home page beyond one line
-and a link.
+agent-proxy guide). The section of the shared dictionary and the planned
+uses stay or change by questions 3 and 4 of 3.5.
 
 ### 3.4 What `site/DESIGN.md` says that no longer holds
 
 "Signature: follow one value through a request", "Traced example", the order
-of "Home page", the exception `route-confirm` in "Motion", and the widths
+of "Home page" (apart from the section of the shared dictionary and the
+planned uses, questions 3 and 4 of 3.5), the exception `route-confirm` in
+"Motion", and the widths
 where they put text at a narrower measure than the code beside it. The pull
 request that rebuilds the site rewrites them and records the change in
 "Decisions" of `docs/HANDOFF.md`.
@@ -232,11 +241,13 @@ Caddy, Envoy, Traefik, HAProxy, Varnish, H2O, Apache APISIX, Valkey, Angie.
   reader must operate to understand the software. What moves or responds is
   incidental: tabs that pick the platform of install commands and copy
   buttons (Varnish), a looping video, a live star counter and a scrolling
-  wall of quotes (Caddy), links to demo videos or hosted demos (Traefik,
-  HAProxy), and a decorative background (Tengine).
+  wall of quotes (Caddy), carousels of participants or reviews (Valkey,
+  Traefik), a toggle on a version table (HAProxy), links to demo videos or
+  hosted demos (Traefik, HAProxy), and a decorative background (Tengine).
 - The hero is short: the name, one sentence on what the software is, one or
   two buttons (get started, install or download, documentation), and on some
-  a version or release line next to them (Envoy, Valkey).
+  a version or release line in or directly below the hero (Envoy, Traefik,
+  Valkey).
 - Install is a button or link in the hero (Envoy, Valkey, Caddy, APISIX), or a
   section with real commands per platform (Varnish: Docker, Kubernetes, DEB,
   RPM).
