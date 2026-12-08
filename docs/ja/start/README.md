@@ -2,11 +2,11 @@
 
 手元のプロキシから2つのモックAPIへリクエストを送ります。Rubyを編集して、同じリクエストの転送先を変えます。リクエストごとの転送先は、アクセスログで確かめます。プロバイダのアカウントやAPIキーは不要です。モックは転送先と認証情報の確認用で、文章生成やLLMへの接続は行いません。
 
-これは<strong>v3の開発ブランチ<code>next</code></strong>を試す構成です。リリース済みv3のイメージや本番用の設定ではありません。基本的なRubyのレスポンスハンドラを試す`/hello`も残しています。
+これは<strong>v3系の開発ブランチ<code>next</code></strong>を試す構成です。リリース済みのv3系のイメージや本番用の設定ではありません。基本的なRubyのレスポンスハンドラを試す`/hello`も残しています。
 
 ## 始める前に<wbr>用意するもの
 
-Composeプラグイン付きのDocker（`docker compose`）、git、curl、ネットワーク接続が必要です。初回はソースからnginxとmrubyをビルドします。nginxはnginx.orgから、`build_config.rb.lock`で固定したgemはGitHubから取得します。以降はイメージを再利用します。検証済みのv3のイメージは、まだ提供していません。
+Composeプラグイン付きのDocker（`docker compose`）、git、curl、ネットワーク接続が必要です。初回はソースからnginxとmrubyをビルドします。nginxはnginx.orgから、`build_config.rb.lock`で固定したgemはGitHubから取得します。以降はイメージを再利用します。検証済みのv3系のイメージは、まだ提供していません。
 
 [`compose.yaml`](../../../examples/start/compose.yaml)のポート8080は`127.0.0.1`だけで公開します。2つのモックAPIはコンテナ内のループバックで待ち受け、ホストには公開しません。キーはすべて公開のデモ用文字列です。公開サービスでは使用しないでください。
 
@@ -109,7 +109,7 @@ $ docker compose logs --no-log-prefix nginx | grep req-2
 {"id":"req-2","model":"none","upstream":"none","status":403}
 ```
 
-2.xでは、logハンドラが動く前に`access_log`が行を書くため、同じ設定でもID、モデル、転送先は空になります。[3.0で順序がどう変わったか](../../releases/v3.0.0.ja.md#access_logがmrubyのlogハンドラが設定した変数と送ったステータスを書く770)は、リリースノートにあります。
+v2系では、logハンドラが動く前に`access_log`が行を書くため、同じ設定でもID、モデル、転送先は空になります。[v3系で順序がどう変わったか](../../releases/v3.0.0.ja.md#access_logがmrubyのlogハンドラが設定した変数と送ったステータスを書く770)は、リリースノートにあります。
 
 ## 実行する<wbr>ファイル
 

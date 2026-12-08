@@ -11,10 +11,10 @@ import { BASE, GITHUB_REF, SITE_VERSION, homeLastCommitDate, pageOfRoute } from 
 
 const lang = getSiteRoute(Astro.locals).locale === 'ja' ? 'ja' : 'en';
 const t = strings(lang);
-// The documentation of the other version (3.4): from 3.x to /v2/, from 2.x
+// The documentation of the other version (3.4): from v3 to /v2/, from v2
 // to /docs/, beside the language link.
 const version = versionLink(lang);
-// The 2.x build (step 6) links to its own Releases and Security pages,
+// The v2 build (step 6) links to its own Releases and Security pages,
 // and to the license on master.
 const p = `${BASE}${lang === 'ja' ? '/ja' : ''}`;
 // The home pages are committed MDX files: their last-updated date is the
@@ -49,7 +49,7 @@ if (route.entry.filePath && route.entry.filePath.endsWith('index.mdx')) {
       <h2 class="footer-title" id="footer-docs">{lang === 'ja' ? 'ドキュメント' : 'Documentation'}</h2>
       <ul>
         {SITE_VERSION === 3 && <li><a href={`${p}/docs/`}>{lang === 'ja' ? 'v3系のドキュメント' : 'v3 docs'}</a></li>}
-        <li><a class="version-link" href={version.href}>{lang === 'ja' ? (SITE_VERSION === 2 ? 'v3系のドキュメント' : 'v2系のドキュメント') : (SITE_VERSION === 2 ? 'v3 docs' : 'v2 docs')}</a></li>
+        <li><a class="version-link" href={version.href}>{version.label}</a></li>
         <li><a href={`${p}/releases/`}>{t.releases}</a></li>
         {SITE_VERSION === 3 && <li><a href={`${p}/glossary/`}>{lang === 'ja' ? '用語集' : 'Glossary'}</a></li>}
       </ul>

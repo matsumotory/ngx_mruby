@@ -1,7 +1,7 @@
 # Routing a document service behind one MCP URL
 
 **Use-case design, not a verified MCP integration.** This page targets ngx_mruby
-3.x on `next`. Its HTTP routing and streamed relay are tested; an MCP-specific
+v3 on `next`. Its HTTP routing and streamed relay are tested; an MCP-specific
 recipe and interoperability suite have not been implemented. MCP protocol
 requirements below target revision **2026-07-28**. They are requirements for the
 service you build, not capabilities supplied automatically by ngx_mruby.

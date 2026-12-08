@@ -111,7 +111,7 @@ for (const route of ['ja/start', 'ja/docs']) {
   const tree = load(file);
   if (!tree) continue; // Missing pages are reported by the translation checks.
   if (textContent(tree).includes('**v3')) problems.push(`${file}: literal Markdown delimiters in the development notice`);
-  if (!elements(tree).some(el => el.tagName === 'strong' && textContent(el) === 'v3の開発ブランチnext')) problems.push(`${file}: development-state notice is not rendered as strong text`);
+  if (!elements(tree).some(el => el.tagName === 'strong' && textContent(el) === 'v3系の開発ブランチnext')) problems.push(`${file}: development-state notice is not rendered as strong text`);
 }
 
 // Languages: lang and reciprocal absolute hreflang on every page

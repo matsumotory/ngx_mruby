@@ -1,10 +1,10 @@
 # Read the usage of a streamed response
 
-New in 3.0.0; you can try it in the pre-releases since 3.0.0-beta.1. A
+New in v3.0.0; you can try it in the pre-releases since v3.0.0-beta.1. A
 model API streams its answer as server-sent events (SSE),
 and the usage of the answer, such as the number of output tokens, comes in
 one of those events. A gateway records it in the access log or counts it
-against a budget. On 2.x, the only Ruby filter of a response body is
+against a budget. On v2, the only Ruby filter of a response body is
 `mruby_output_body_filter`, which reads a response of known length as one
 buffer and passes a stream on unread, so Ruby cannot see the usage of a
 streamed answer.

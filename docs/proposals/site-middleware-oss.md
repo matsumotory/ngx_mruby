@@ -136,8 +136,8 @@ stays, item 3 links to it instead of repeating it.
    the mrbgems are chosen (`build_config.rb`); for v3, the official images
    on GitHub Container Registry (`ghcr.io/matsumotory/ngx_mruby`, from
    v3.0.0-beta.1 on, with a tag per release, nginx version and base image,
-   Debian or Alpine; a daily check rebuilds the images of the newest 3.x
-   tag and of the newest 3.x tag without a pre-release part when the
+   Debian or Alpine; a daily check rebuilds the images of the newest v3
+   tag and of the newest v3 tag without a pre-release part when the
    official nginx image changes; see "Installing the image" in
    `docs/install/README.md` and "Image rebuilds" in
    `docs/releases/README.md`) next to the build from source. v2 has no image, and no distribution ships ngx_mruby.

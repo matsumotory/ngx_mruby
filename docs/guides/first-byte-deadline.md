@@ -1,10 +1,10 @@
 # Give up an upstream that does not start its response
 
-New in 3.0.0; you can try it in 3.0.0-alpha.5. nginx has one timeout for an upstream that sends nothing,
+New in v3.0.0; you can try it in v3.0.0-alpha.5. nginx has one timeout for an upstream that sends nothing,
 `proxy_read_timeout`, and it counts between two reads, for the header of
 the response and for each pause of its body alike. A location that relays
 the streamed responses of a model API needs it longer than the longest
-pause of a stream, often several minutes. On 2.x, a server that accepts the
+pause of a stream, often several minutes. On v2, a server that accepts the
 request and never answers holds the client for that long as well.
 
 [`mruby_upstream_first_byte_timeout`](../directives/README.md#mruby_upstream_first_byte_timeout)

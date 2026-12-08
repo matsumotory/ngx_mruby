@@ -2,12 +2,12 @@
 
 Status: in effect. Section 7 records the eleven decisions adopted on
 2026-10-03, with the priority in section 6. The agent proxy became the
-scheduled use case of v3.0 on 2026-10-04, with the protocol scope in
+scheduled use case of v3 on 2026-10-04, with the protocol scope in
 section 7, items 12 and 13. Written 2026-10-03 from a read of the code at `master` (78e2f89,
 four commits after v2.7.0) and a survey of primary sources dated up to
 2026-10-03. Amended 2026-10-04 for the agent proxy, from measurements on
 `next` and primary sources fetched that day, in these places: the
-introduction of section 4 and its last subsection, "Agent proxy: the v3.0
+introduction of section 4 and its last subsection, "Agent proxy: the v3
 use case"; the Pillar F and Pillar G rows; the heading, the priority
 paragraph and steps 2, 4, 7 and 8 of section 6; the heading and
 introduction of section 7, its items 12 and 13 and the open question after
@@ -56,7 +56,7 @@ to inspect requests, selected events or outcomes.
 
 The model API relay, adopted on 2026-10-04 and implemented in
 v3.0.0-beta.1, is the first part of that direction. It gives v3 a concrete
-configuration to build and measure (section 4, "Agent proxy", and section 7,
+configuration to build and measure (section 4, "Agent proxy: the v3 use case", and section 7,
 items 12 and 13). MCP tool policy and other uses of the layer remain in
 the [edge-control proposal](edge-control.md). The
 [beta.1 report](https://research.sakura.ad.jp/blog/ngx-mruby-v3-beta1-report)
@@ -292,7 +292,7 @@ All claims below were checked against the cited page on 2026-10-03.
   position for ngx_mruby v3 is therefore the small decisions that nginx
   configuration cannot express: authentication, routing, rate limiting,
   observability attributes, and certificate selection from external stores.
-  Not an application platform. The agent proxy adopted as the v3.0 use
+  Not an application platform. The agent proxy adopted as the v3 use
   case on 2026-10-04 (section 4) is a complex proxy built from these
   decisions, for the traffic of LLM agents: Ruby decides per request and per
   listed stream event, and nginx's proxy module moves the bytes.
@@ -343,7 +343,7 @@ Compatibility impact uses four values: **none** (internal), **additive**
 result; needs a migration note), **breaking** (removal or new requirement).
 
 The rows that the agent proxy adds to Pillars B, C and F are listed with the
-use case in "Agent proxy: the v3.0 use case" at the end of this section.
+use case in "Agent proxy: the v3 use case" at the end of this section.
 
 ### Pillar A: runtime and dependencies
 
@@ -352,7 +352,7 @@ use case in "Agent proxy: the v3.0 use case" at the end of this section.
 | Bundle mruby 4.1.0 (4.1.0-rc2, which contains the #7032 fix, until 4.1.0 is tagged). Rewrite `build_config.rb` to select gems explicitly instead of `full-core`; replace `iij/mruby-env`, `-process`, `-dir` with core gems; choose between core `mruby-regexp` and `mruby-onig-regexp`. | breaking (Ruby-level: `private`/`protected`, `initialize` private, regex engine) | 3.3, 2.2 |
 | Pin every third-party gem by commit and commit `build_config.rb.lock`; move toward a source tarball that builds without network. | behavior (same tag now builds the same binary) | 3.7, 2.2 |
 | Update `ngx_devel_kit` to v0.3.4 via `update-devkit-subtree`. | none | 2.2 |
-| Require nginx 1.30 stable and 1.31 mainline; remove `nginx_version` branches older than 1.25.5; raise the floor each April. Done on `next` in [#789](https://github.com/matsumotory/ngx_mruby/pull/789): the full `build` matrix of `.github/workflows/test.yml` builds only the newest patch versions of the two lines (nginx 1.31.10 and 1.30.8 now; 1.31.8 and 1.30.6 when #789 merged), the 13 `nginx_version` branches of `src/` for versions older than 1.25.5 are removed, and `docs/install/`, `docs/reference/build.md`, README and the 3.0.0 release notes state the floor. The yearly raise is left: each April a pull request moves the matrix and the docs to the new stable and mainline lines. | breaking (older nginx) | 3.1, 2.1 |
+| Require nginx 1.30 stable and 1.31 mainline; remove `nginx_version` branches older than 1.25.5; raise the floor each April. Done on `next` in [#789](https://github.com/matsumotory/ngx_mruby/pull/789): the full `build` matrix of `.github/workflows/test.yml` builds only the newest patch versions of the two lines (nginx 1.31.10 and 1.30.8 now; 1.31.8 and 1.30.6 when #789 merged), the 13 `nginx_version` branches of `src/` for versions older than 1.25.5 are removed, and `docs/install/`, `docs/reference/build.md`, README and the v3.0.0 release notes state the floor. The yearly raise is left: each April a pull request moves the matrix and the docs to the new stable and mainline lines. | breaking (older nginx) | 3.1, 2.1 |
 | Require OpenSSL 3.0 or later; test and recommend 3.5 LTS; test the newest 4.x release (4.1.1 now); drop 1.1.1 (item 3 of section 7, amended on 2026-12-07). Check ngx_mruby and bundled gems for ENGINE or removed APIs. | breaking (older OpenSSL) | 3.4 |
 | Replace `mruby-secure-random` with a small gem over `RAND_bytes`/`getrandom`; reimplement `mruby-digest` over OpenSSL 3 EVP or find a maintained one; drop `mruby-vedis` and `mruby-localmemcache` from the default list. Done on `next`: #766 dropped `mruby-vedis` and `mruby-localmemcache`, and #771 replaced the two gems with `mrbgems/secure-random` (`RAND_bytes`) and `mrbgems/digest` (EVP and `EVP_MAC`). | breaking (default gem set) | 3.3 |
 
@@ -360,9 +360,9 @@ use case in "Agent proxy: the v3.0 use case" at the end of this section.
 
 | Candidate | Impact | Evidence |
 |---|---|---|
-| Introduce one execution-context type per request (HTTP) and per connection (stream, SSL handshake) and derive every Ruby API from it. Calling an API outside the phase it is designed for raises a Ruby exception. The [core stabilization](archive/core-stabilization.md) (implemented on `next`, 2026-11-02) keeps the record of a waiting handler in the module context of the request or the stream session; left: the execution-context type, and the exceptions outside the phase other than those of `Nginx::Async` (2.7.1). serves: [`mcp-tool-authorization`](edge-control.md#mcp-tool-authorization). | behavior (code that "worked by accident" in the wrong phase now raises) | 2.1 |
-| Redesign response finalization per phase: allow `Nginx.return 200` with an empty body, allow a body with any status, return 500 when an exception follows `rputs`, make `Nginx.return` type-independent of `headers_out.status`, fix the header-filter recursion. The end of a handler after a wait is implemented by the [core stabilization](archive/core-stabilization.md) (2026-11-02). serves: [`mcp-tool-authorization`](edge-control.md#mcp-tool-authorization), [`mcp-next-step-guidance`](edge-control.md#mcp-next-step-guidance). | behavior (#200 is fixed on `next` by #574; #225 is fixed by #566 on 2.x and by #574; #206 is fixed in 2.7.1; #484 was closed on 2026-10-04 with the answer to use `error_page`; an exception after `rputs` answers 500 since 2.7.1, and output followed by a status below 300 is sent since 2.7.2 (#594); `Nginx.return` is independent of `headers_out.status` since #715 and #720 (Q6 of [core stabilization](archive/core-stabilization.md), 2026-11-01), and a rewrite or server rewrite handler that ends without `Nginx.return` goes on as with `NGX_DECLINED` since #720 (decision (b) of 2026-10-04); left: a body with any status) | 2.1 |
-| One fiber lifecycle for HTTP and stream: register once at start, unregister once in the pool cleanup; `sub_request` returns the response directly (`last_response` kept); clear `mrb->exc` on every exit path of `ngx_mrb_run` and `post_fiber`; raise when async APIs are used outside supported phases; replace the `RProc` mutation with public mruby API. For HTTP, registering once (#547), clearing `mrb->exc` (#550) and refusing async APIs where a handler cannot wait (#551) are in 2.7.1, and `Nginx::Async.sleep` in a content handler in 2.7.3. The rewrite of how resumed handlers end lands here, on `next` (item 15 of section 7). The GC roots: the design adopted on 2026-10-31 keeps the fibers in one holder per mrb_state, registered once, before the update to mruby 4.1.0-rc2 (#678), whose counted GC roots make each registration cost more; #682 does it for HTTP and stream. Done on `next` by the [core stabilization](archive/core-stabilization.md) (#714, #715, #722, #727, #728, #735; 2026-11-02): the stream path, `sub_request` returning the response, the `RProc` prepared once, `mrb->exc` cleared in the one resume function, and the end of resumed handlers by nginx's phase checkers. Left: a wait that starts in a handler that nginx runs inside another mruby call (the location of an internal redirect that an `mruby_set` handler, a log handler or a filter makes inside the Ruby call) is still resumed by its timer or subrequest and ended by `ngx_mrb_post_fiber`. | behavior (async errors become 500; fewer leaks) | 2.1 |
+| Introduce one execution-context type per request (HTTP) and per connection (stream, SSL handshake) and derive every Ruby API from it. Calling an API outside the phase it is designed for raises a Ruby exception. The [core stabilization](archive/core-stabilization.md) (implemented on `next`, 2026-11-02) keeps the record of a waiting handler in the module context of the request or the stream session; left: the execution-context type, and the exceptions outside the phase other than those of `Nginx::Async` (v2.7.1). serves: [`mcp-tool-authorization`](edge-control.md#mcp-tool-authorization). | behavior (code that "worked by accident" in the wrong phase now raises) | 2.1 |
+| Redesign response finalization per phase: allow `Nginx.return 200` with an empty body, allow a body with any status, return 500 when an exception follows `rputs`, make `Nginx.return` type-independent of `headers_out.status`, fix the header-filter recursion. The end of a handler after a wait is implemented by the [core stabilization](archive/core-stabilization.md) (2026-11-02). serves: [`mcp-tool-authorization`](edge-control.md#mcp-tool-authorization), [`mcp-next-step-guidance`](edge-control.md#mcp-next-step-guidance). | behavior (#200 is fixed on `next` by #574; #225 is fixed by #566 on v2 and by #574; #206 is fixed in v2.7.1; #484 was closed on 2026-10-04 with the answer to use `error_page`; an exception after `rputs` answers 500 since v2.7.1, and output followed by a status below 300 is sent since v2.7.2 (#594); `Nginx.return` is independent of `headers_out.status` since #715 and #720 (Q6 of [core stabilization](archive/core-stabilization.md), 2026-11-01), and a rewrite or server rewrite handler that ends without `Nginx.return` goes on as with `NGX_DECLINED` since #720 (decision (b) of 2026-10-04); left: a body with any status) | 2.1 |
+| One fiber lifecycle for HTTP and stream: register once at start, unregister once in the pool cleanup; `sub_request` returns the response directly (`last_response` kept); clear `mrb->exc` on every exit path of `ngx_mrb_run` and `post_fiber`; raise when async APIs are used outside supported phases; replace the `RProc` mutation with public mruby API. For HTTP, registering once (#547), clearing `mrb->exc` (#550) and refusing async APIs where a handler cannot wait (#551) are in v2.7.1, and `Nginx::Async.sleep` in a content handler in v2.7.3. The rewrite of how resumed handlers end lands here, on `next` (item 15 of section 7). The GC roots: the design adopted on 2026-10-31 keeps the fibers in one holder per mrb_state, registered once, before the update to mruby 4.1.0-rc2 (#678), whose counted GC roots make each registration cost more; #682 does it for HTTP and stream. Done on `next` by the [core stabilization](archive/core-stabilization.md) (#714, #715, #722, #727, #728, #735; 2026-11-02): the stream path, `sub_request` returning the response, the `RProc` prepared once, `mrb->exc` cleared in the one resume function, and the end of resumed handlers by nginx's phase checkers. Left: a wait that starts in a handler that nginx runs inside another mruby call (the location of an internal redirect that an `mruby_set` handler, a log handler or a filter makes inside the Ruby call) is still resumed by its timer or subrequest and ended by `ngx_mrb_post_fiber`. | behavior (async errors become 500; fewer leaks) | 2.1 |
 | Common layer for HTTP and stream (code loading, fiber run/resume, sleep, upstream switching, error logging, duplicate directive check) so a fix lands once. The fiber part (run and resume, the sleep timer, the GC root slot) is `src/common/ngx_mruby_fiber.c` since #714 ([core stabilization](archive/core-stabilization.md)), and the checks, the parse and the per-peer store of the two upstream server setters are `src/common/ngx_mruby_upstream.c` by [#788](https://github.com/matsumotory/ngx_mruby/pull/788), and the logging of an exception and the body of `Nginx.log` are `src/common/ngx_mruby_log.c` by [#796](https://github.com/matsumotory/ngx_mruby/pull/796), with the calls of `inspect` and `backtrace` there protected by [#799](https://github.com/matsumotory/ngx_mruby/pull/799), and the code of a directive, its compile and the reload of a file without cache are `src/common/ngx_mruby_code.c` by [#825](https://github.com/matsumotory/ngx_mruby/pull/825), and both modules set the code of a directive and refuse a second one with `ngx_mrb_code_set` in the same file by [#834](https://github.com/matsumotory/ngx_mruby/pull/834). | none | 2.1 |
 | Headers: `delete` matches the full name and removes all matches; builtin headers (`Content-Type`, `Content-Length`, `Location`, `Date`) are kept in sync with `headers_out`; setters accept non-String via `to_s` or raise `TypeError`. | behavior | 2.1 |
 | `Nginx::Var`: one setter implementation shared by `set` and assignment through `method_missing`, built on the execution-context type. | behavior (minor) | 2.1 |
@@ -377,7 +377,7 @@ use case in "Agent proxy: the v3.0 use case" at the end of this section.
 | Non-blocking socket API on the nginx event loop with a per-worker connection pool (Redis, HTTP APIs, certificate stores). Evaluate mruby 4.0 `mruby-task` with an nginx HAL versus extending the Fiber design. This is the prerequisite for Redis, external auth and certificate lookup (#505 and #428 were closed on 2026-10-04 with the answer that connection reuse belongs to the gem). serves: [`mcp-trajectory-logging`](edge-control.md#mcp-trajectory-logging), [`ai-crawler-and-bot-control`](edge-control.md#ai-crawler-and-bot-control), [`semantic-cache`](edge-control.md#semantic-cache), [`log-handler-telemetry`](edge-control.md#log-handler-telemetry). | additive | 3.5, 2.5 |
 | Shared dictionary over nginx slab shared memory (like `lua_shared_dict` and `js_shared_dict_zone`) for rate limiting and caches (done by [#898](https://github.com/matsumotory/ngx_mruby/pull/898), designed in [shared-dict.md](archive/shared-dict.md)). serves: [`mcp-burst-control`](edge-control.md#mcp-burst-control), [`mcp-tool-profiles`](edge-control.md#mcp-tool-profiles), [`mcp-progressive-retrieval`](edge-control.md#mcp-progressive-retrieval), [`llm-api-fallback`](edge-control.md#llm-api-fallback), [`ai-crawler-and-bot-control`](edge-control.md#ai-crawler-and-bot-control). | additive | 3.5 |
 | `Nginx::SSL`: keep for lookups nginx variables cannot express (external stores, tenant logic, ECH outer SNI); chain with nginx's own `cert_cb` or reject the combination at config time; add an in-process certificate cache with TTL; verify behaviour under HTTP/3 and ECH. Replace `auto-ssl` with examples that combine nginx-acme (fixed names) and an external ACME client with store lookup (on-demand). | breaking (`auto-ssl` removed from `next`) | 3.1, 3.4 |
-| Redis: restore as an optional, pinned gem built on the new socket API. mruby-redis is in the default build of `next` again, pinned in `build_config.rb.lock` (#606), and of 2.7.2 (#604); the socket API is not built yet. | additive | 2.5 |
+| Redis: restore as an optional, pinned gem built on the new socket API. mruby-redis is in the default build of `next` again, pinned in `build_config.rb.lock` (#606), and of v2.7.2 (#604); the socket API is not built yet. | additive | 2.5 |
 | Read-only TLS facts for Ruby (`$ssl_curve`, ECH status, protocol). | additive | 3.4 |
 | stream: `preread` and `content` phase handlers, variables, SNI-based routing; stream APIs share their implementation with HTTP through the common layer (Pillar B). | additive / behavior | 2.1 |
 
@@ -386,9 +386,9 @@ use case in "Agent proxy: the v3.0 use case" at the end of this section.
 | Candidate | Impact | Evidence |
 |---|---|---|
 | Dynamic module as the default artifact: `--with-compat`, one `.so` per nginx version (stable and mainline, x86_64 and aarch64), built in CI for Debian and Alpine (musl). Static build remains documented. Done (#926): the `.so` reaches users inside the images of the next row, not as release assets ([distribution.md](archive/distribution.md), decision 1). | none | 3.1, 3.7 |
-| OCI images on GHCR based on the official nginx images (`load_module`), with provenance and SBOM. Done (#926): `images.yml` builds them for each 3.x tag ([distribution.md](archive/distribution.md)). | none | 3.1, 2.5 |
+| OCI images on GHCR based on the official nginx images (`load_module`), with provenance and SBOM. Done (#926): `images.yml` builds them for each v3 tag ([distribution.md](archive/distribution.md)). | none | 3.1, 2.5 |
 | A `nginx/docker-nginx/modules` definition so users can add `ngx_mruby` with `ENABLED_MODULES`. Not now: it needs a `config` that builds mruby by itself; taken up when a user asks ([distribution.md](archive/distribution.md), section 13). | none | 3.1, 2.5 |
-| Releases: tag `vX.Y.Z`, draft release with source tarball (gems vendored), attestations and SBOM, then publish; Immutable Releases; never rename a tag (#527). Done (#926) without `.so` assets: `tarball.yml` attaches the tarball to the draft ("The tarball and the images of a 3.x release" in [docs/releases/README.md](../releases/README.md)); the owner turns on Immutable Releases before the first release that carries it. | none | 3.7, 2.5 |
+| Releases: tag `vX.Y.Z`, draft release with source tarball (gems vendored), attestations and SBOM, then publish; Immutable Releases; never rename a tag (#527). Done (#926) without `.so` assets: `tarball.yml` attaches the tarball to the draft ("The tarball and the images of a v3 release" in [docs/releases/README.md](../releases/README.md)); the owner turns on Immutable Releases before the first release that carries it. | none | 3.7, 2.5 |
 | deb/rpm through `pkg-oss` `build_module.sh`; Alpine `_add_module` compatibility by keeping the tarball layout stable. Homebrew out of scope. Not now: both build from `--add-dynamic-module` alone, which ngx_mruby's build does not support ([distribution.md](archive/distribution.md), section 13). | none | 3.7 |
 
 ### Pillar E: tests and CI
@@ -419,11 +419,13 @@ use case in "Agent proxy: the v3.0 use case" at the end of this section.
 | Candidate | Impact | Evidence |
 |---|---|---|
 | Adopt `AGENTS.md`, `CLAUDE.md`, `SECURITY.md` and the PR template from PR #531; CI on pull requests with `ci-ok` from #530; mirror from #532. | none | existing PRs; done: #530, #531 and #532 were merged on 2026-10-03 |
-| semver, pre-release tags, migration guide listing every "behavior" and "breaking" row of this section, those of "Agent proxy: the v3.0 use case" below included, deprecation warnings one release before removal. | none | 3.1 (njs precedent) |
+| semver, pre-release tags, migration guide listing every "behavior" and "breaking" row of this section, those of "Agent proxy: the v3 use case" below included, deprecation warnings one release before removal. | none | 3.1 (njs precedent) |
 | Supply chain: SHA-pinned actions, Dependabot, Renovate or a scheduled job for `build_config.rb` gems, `zizmor`, OpenSSF Scorecard recorded, Best Practices badge target. | none | 3.7; done: SHA-pinned actions, Dependabot, the scheduled job for the gem heads, `zizmor` and Scorecard (#530, #599, #611); open: the badge (`docs/HANDOFF.md`, Queue) |
 | Trust boundary stated in docs: ngx_mruby executes code written by the operator; multi-tenant code injection is out of scope (the ingress-nginx snippet lesson). | none | 3.2; done: #598, and `docs/security/trust-boundary.md` on `next` |
 
-### Agent proxy: the v3.0 use case
+<a id="agent-proxy-the-v30-use-case"></a>
+
+### Agent proxy: the v3 use case
 
 The agent proxy adopted on 2026-10-04 (section 7, item 12) is the first
 implementation of the AI gateway direction. The reference configuration
@@ -617,7 +619,7 @@ on the rows of Pillars B and C and of the agent proxy name the uses that each ro
   directive changes. mruby stays 3.3.0; evaluate backporting the mruby CVE
   fixes after checking each commit against 3.3.0.
 - `mruby-redis`: v2.7.0 users have `Redis` in the default build. Recommended:
-  restore it in 2.7.1 with `hiredis` pinned to a release tag, or state the
+  restore it in v2.7.1 with `hiredis` pinned to a release tag, or state the
   removal in the release notes as a breaking change. Decided: see section 7,
   item 5.
 - `auto-ssl`: document that the ACMEv1 path no longer works; keep the
@@ -625,8 +627,8 @@ on the rows of Pillars B and C and of the agent proxy name the uses that each ro
 - Support period: recommended until twelve months after v3.0.0, revisited
   when Debian trixie's nginx 1.26 leaves support. Decided: see section 7,
   item 11.
-- Released since this plan: 2.7.1 (2026-10-19) and 2.7.2 (2026-10-29). The next
-  2.x release is 2.7.3 (the pull requests to `master` that need an entry create
+- Released since this plan: v2.7.1 (2026-10-19) and v2.7.2 (2026-10-29). The next
+  v2 release is v2.7.3 (the pull requests to `master` that need an entry create
   its release notes).
 
 ## 6. Order of work (decided 2026-10-03; the priority paragraph and steps 2, 4, 7 and 8 amended 2026-10-04)
@@ -636,13 +638,13 @@ capabilities. The evidence in 2.5 shows that users are blocked by builds
 breaking on new nginx and OS releases, by builds that are not reproducible,
 and by behaviour under long-running load, not by missing features. New
 capabilities (Pillar C) are taken up where users ask for them and where the
-agent proxy, the v3.0 use case (section 7, item 12), needs them; the
+agent proxy, the v3 use case (section 7, item 12), needs them; the
 Redis connection pool (#428, #505) is the one item with a demonstrated
 demand from users.
 
-1. **Finish the infrastructure PRs** (#529 to #532) and the 2.7.1 security
+1. **Finish the infrastructure PRs** (#529 to #532) and the v2.7.1 security
    release through the private fork. Done: #529 to #532 were merged on
-   2026-10-03, and 2.7.1 was released on 2026-10-19.
+   2026-10-03, and v2.7.1 was released on 2026-10-19.
 2. **Safety net first** (Pillar E, parts of G): harness rewrite, ASan+UBSan
    gate, valgrind exit code, GC root test hooks, tests for untested
    directives and methods, pinned gems, nginx-tests recorded. Nothing in the
@@ -677,7 +679,7 @@ demand from users.
 5. **Distribution** (Pillar D): `.so` per nginx version, images, releases
    with attestations. Designed in [distribution.md](archive/distribution.md)
    (decisions of 2026-12-03 and 2026-12-04). Done on `next` by #926: the
-   images on GHCR and the source tarball of each 3.x release, first
+   images on GHCR and the source tarball of each v3 release, first
    published by the first pre-release after `v3.0.0-alpha.5`. The daily
    rebuild workflow on `master` (section 12 of that file) is merged by #927,
    and Immutable Releases was turned on on 2026-12-06, before that release.
@@ -691,7 +693,7 @@ demand from users.
    `30a43c357`, the merge of the check before the tag (#935). The site
    proceeds in the steps of section 6 of `site.md`, which do not wait for
    step 4 of this plan (the site proposal was adopted on 2026-10-15).
-7. **Agent proxy** (section 4, "Agent proxy: the v3.0 use case"), after the
+7. **Agent proxy** (section 4, "Agent proxy: the v3 use case"), after the
    safety net (step 2). By the priority above, it does not delay steps 4, 5
    and 6. Decided on 2026-10-29 (item 15 of section 7): parts (a) and (c)
    start after the safety net, beside step 4 and not after step 3, and they
@@ -725,7 +727,7 @@ demand from users.
 8. **Capabilities on demand** (Pillar C, the rows that step 7 does not
    schedule): SSL repositioning, read-only TLS facts and stream phases only
    when asked. `v3.0.0-rc.1` when the site and the examples are complete
-   (section 7, item 17, decided on 2026-12-07): the 3.x development banner,
+   (section 7, item 17, decided on 2026-12-07): the v3 development banner,
    the observability and certificate-lookup guides, an empty `NOTES_ONLY`
    of the Japanese line check, the examples check on Docker Desktop for
    Mac, and the run of Claude Code and Codex against the reference agent
@@ -951,7 +953,7 @@ nginx spends to relay one more event (section 4).
 - Measure worker RSS and config-load time on mruby 3.3.0 versus 4.1.
 - Run the v2 suite under ASan and UBSan before and after each Pillar B
   change, and record the result in the PR.
-- Agent proxy (section 4, "Agent proxy: the v3.0 use case"). What shows that
+- Agent proxy (section 4, "Agent proxy: the v3 use case"). What shows that
   the use case works and performs:
   - Each feature of step 7 lands with scenarios of its own in the perf lane
     and the soak lane, beside the agent proxy scenarios that exist (`proxy_*`,

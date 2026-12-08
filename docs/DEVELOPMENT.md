@@ -22,7 +22,7 @@ context, not prerequisites for continuing work.
    `codex/*`, before starting a queue item.
    For site, navigation or user-facing documentation work, read
    [Site design acceptance](proposals/site.md#site-design-acceptance) before
-   editing. Follow its complete reader journey, including generated 2.x entry
+   editing. Follow its complete reader journey, including generated v2 entry
    pages when affected; a homepage-only screenshot is not sufficient.
 2. Inspect `git worktree list`, the intended worktree's branch and
    `git status --short`. Reuse the existing task worktree when possible.
@@ -70,13 +70,13 @@ context, not prerequisites for continuing work.
    outcome before retrying. Follow AGENTS for builds, test-port isolation,
    independent review and merge gates; a checkpoint does not waive them.
    Use the harness of the checked-out branch: do not assume the port-offset
-   support on `next` exists on 2.x.
+   support on `next` exists on v2.
    On macOS, use a Linux container for the Linux suite, sanitizer, valgrind
    and callgrind evidence, with the docker forms of
    [docs/test/README.md](test/README.md) and of "Before a tag" in AGENTS.md.
    They build against the OpenSSL of Ubuntu 22.04, where the cells of
    [.github/workflows/test.yml](../.github/workflows/test.yml) build
-   OpenSSL from source (3.5.9 on `next`, 1.1.1w on 2.x), and on 2.x they
+   OpenSSL from source (3.5.9 on `next`, 1.1.1w on v2), and on v2 they
    skip the auto-ssl case, which the cells run ("valgrind in CI" in
    [docs/test/README.md](test/README.md) of each branch). The root Dockerfile is a runtime
    image, not that test environment.
@@ -236,7 +236,7 @@ work ("Where the methods work" in `docs/class_and_method/README.md`).
 `mrb->ud` of the `mrb_state` of the http module and of the stream module
 belongs to ngx_mruby: it points at the holder of the execution context for
 the life of the state. An mrbgem that puts a pointer of its own in `mrb->ud`
-cannot be added to the build. On 2.x only the state of the stream module was
+cannot be added to the build. On v2 only the state of the stream module was
 like that; the http module set `mrb->ud` only while the SSL handshake
 handler or the server context code ran. The context of a push lives on the C
 stack of the function that pushed it: `ngx_mrb_run` goes through
@@ -522,11 +522,11 @@ sh update-devkit-subtree REF
 
 ## Promoting v3 to master
 
-Until v3 is promoted, `master` is the 2.x line, v3 is developed on `next`, and
+Until v3 is promoted, `master` is the v2 line, v3 is developed on `next`, and
 `v2.x` is an automatic copy of `master`: on every push to `master`, the
 workflow [mirror-v2x.yml](../.github/workflows/mirror-v2x.yml) fast-forwards
 `v2.x` to it. The promotion merges `next` into `master` at v3.0.0, so that
-`master` becomes the 3.x line and `v2.x` keeps the 2.x line (see
+`master` becomes the v3 line and `v2.x` keeps the v2 line (see
 [Branch strategy](../README.md#branch-strategy)). This section is the
 procedure.
 
@@ -557,9 +557,9 @@ The owner checks that all of these hold and gives the go before step 1:
    defect reported against it blocks the release. How long the last release
    candidate stays out is open (see "Open questions" below).
 2. The v3 migration guide and the release notes of v3.0.0 are complete.
-3. The last 2.x release before the promotion is tagged on `master`, and the
-   entries of its release notes are recorded. 2.x fixes merged after that tag
-   go out in the next 2.x release from `v2.x`.
+3. The last v2 release before the promotion is tagged on `master`, and the
+   entries of its release notes are recorded. v2 fixes merged after that tag
+   go out in the next v2 release from `v2.x`.
 4. The open questions below are decided and recorded, in the v3 plan or in
    this section. Step 4 describes the branches as they are after the
    promotion, and that text depends on what `next` becomes, how fixes travel
@@ -568,8 +568,8 @@ The owner checks that all of these hold and gives the go before step 1:
 ### Steps
 
 1. **Final merge-up (agent).** Merge `master` into `next` with a pull request,
-   as for every merge-up, so that `next` has every 2.x fix. From here until
-   step 5, merge nothing else into `master`. If a 2.x fix cannot wait, merge it
+   as for every merge-up, so that `next` has every v2 fix. From here until
+   step 5, merge nothing else into `master`. If a v2 fix cannot wait, merge it
    before step 2 and repeat this step.
 2. **Stop the mirror (owner).** Check that `v2.x` and `master` point at the
    same commit: `git ls-remote origin refs/heads/master refs/heads/v2.x`
@@ -580,9 +580,9 @@ The owner checks that all of these hold and gives the go before step 1:
    has commits that are not on `master` or when the push was rejected for the
    `workflows` permission. Do not disable the workflow until the ids match.
    Then disable it with `gh workflow disable mirror-v2x.yml`. From here on,
-   `v2.x` stays at the last 2.x commit. Do this before step 5: the merge
+   `v2.x` stays at the last v2 commit. Do this before step 5: the merge
    commit of step 5 has the tip of `v2.x` as its first parent, so the
-   workflow, if it ran for that push, would fast-forward `v2.x` to 3.x. Step 4
+   workflow, if it ran for that push, would fast-forward `v2.x` to v3. Step 4
    removes the workflow file from the merge commit of step 5, which also keeps
    it from running; disabling it here protects `v2.x` without relying on
    step 4.
@@ -597,7 +597,7 @@ The owner checks that all of these hold and gives the go before step 1:
      describes the branches as they are after the promotion: the branch
      strategy in README.md, the branch table and rules in AGENTS.md, the
      supported versions in SECURITY.md, and "Target branch" in
-     `.github/PULL_REQUEST_TEMPLATE.md` (2.x fixes target `v2.x`, v3 fixes
+     `.github/PULL_REQUEST_TEMPLATE.md` (v2 fixes target `v2.x`, v3 fixes
      target `master`). It points the badges of README.md at `master`:
      their images (`branch=next`) and their links
      (`query=branch%3Anext`). It also adds to `.github/dependabot.yml` a
@@ -605,9 +605,9 @@ The owner checks that all of these hold and gives the go before step 1:
      the file has it on `master` from step 5 on. Dependabot reads that file
      only from the default branch, and an entry without `target-branch`
      updates only the default branch, so without the new entry nothing would update the
-     SHA-pinned actions in the workflows of `v2.x` while 2.x is supported.
+     SHA-pinned actions in the workflows of `v2.x` while v2 is supported.
      It also moves the site with the lines, so that pages of an unreleased
-     3.1 never become the current version (5.2 of
+     v3.1 never become the current version (5.2 of
      [the site proposal](https://github.com/matsumotory/ngx_mruby/blob/next/docs/proposals/site.md#52-repository-layout)):
      `.github/workflows/site.yml` runs on and deploys from `master` and
      builds `/v2/` from `docs/` of `v2.x`, and `site-v2.yml` and
@@ -615,11 +615,11 @@ The owner checks that all of these hold and gives the go before step 1:
    - The check pull request of
      ["Before the tag"](releases/README.md#before-the-tag) for
      `docs/releases/v3.0.0.md`. As that section says for `next`, its range
-     starts at the last `v3.0.0-rc.N` tag, it confirms that the 2.x pull
+     starts at the last `v3.0.0-rc.N` tag, it confirms that the v2 pull
      requests brought by the merges of `master` into `next` since that tag
-     (including step 1) have their entries in the 2.x file, and it copies
-     into `v3.0.0.md` the entries of the 2.x release that is not tagged yet
-     (the 2.x fixes merged after the last 2.x release of condition 3), because
+     (including step 1) have their entries in the v2 file, and it copies
+     into `v3.0.0.md` the entries of the v2 release that is not tagged yet
+     (the v2 fixes merged after the last v2 release of condition 3), because
      v3.0.0 ships them first. After this pull request, merge nothing else into
      `next` until step 5.
 5. **Promote (agent, on the owner's go that day).** A pull request with head
@@ -627,7 +627,7 @@ The owner checks that all of these hold and gives the go before step 1:
    "Review and merge" in [AGENTS.md](../AGENTS.md#review-and-merge) hold, as
    for every pull request, and only after the owner has given the go-ahead
    that day for the release of step 6 right after it, so that `master` is
-   not an untagged 3.x line in between. It has no conflicts, because step 1
+   not an untagged v3 line in between. It has no conflicts, because step 1
    merged `master` into `next`. `master` stays the default branch; nothing about the default
    branch changes. Right before the merge, the owner changes the deployment
    branch rule of the `github-pages` environment from `next` to `master`
@@ -645,14 +645,14 @@ The owner checks that all of these hold and gives the go before step 1:
    tree as `next` and changes nothing that a configuration, script or build can
    observe.
 7. **Announce (agent).** A pull request to `master` that adds the release date
-   of v3.0.0 and the end of 2.x support (twelve months later) to README.md and
+   of v3.0.0 and the end of v2 support (twelve months later) to README.md and
    SECURITY.md. A pull request to `v2.x` that:
-   - describes `v2.x` as the 2.x line in its README.md, AGENTS.md, SECURITY.md
+   - describes `v2.x` as the v2 line in its README.md, AGENTS.md, SECURITY.md
      and pull request template;
    - deletes its copy of `mirror-v2x.yml` (that copy never runs, because only
      pushes to `master` trigger it);
    - points the absolute links to `master` in its files at `v2.x`, because on
-     `v2.x` they would lead to the 3.x files: the `tree/master` and
+     `v2.x` they would lead to the v3 files: the `tree/master` and
      `blob/master` URLs of this repository (24 on 2026-10-04, in README.md,
      `docs/` and the pull request template), the CI badge
      `badge.svg?branch=master` in README.md and the download link
@@ -660,18 +660,18 @@ The owner checks that all of these hold and gives the go before step 1:
    - adds `-b v2.x` to the clones of the default branch
      (`git clone https://github.com/matsumotory/ngx_mruby.git` without `-b`)
      in `docs/install/README.md`, `Dockerfile` and `misc/provision.sh`.
-     Without it, a 2.x user who follows the install guide on `v2.x`, or builds
-     the Dockerfile from a `v2.x` checkout, gets 3.x;
+     Without it, a v2 user who follows the install guide on `v2.x`, or builds
+     the Dockerfile from a `v2.x` checkout, gets v3;
    - points its copies of `site-v2.yml` and `site-dispatch.yml`, which run
      only for `master`, at `v2.x`, and makes the dispatch start `site.yml`
-     with `--ref master`, so that a change to the 2.x documentation still
+     with `--ref master`, so that a change to the v2 documentation still
      reaches `/v2/`.
 
    This command lists the links, the badge and the clones:
    `git grep -n -E 'ngx_mruby/(tree|blob|archive)/master|branch=master|clone https://github\.com/matsumotory/ngx_mruby'`.
-8. **Afterwards.** 2.x fixes target `v2.x`, and v3 fixes target `master`. Each
-   2.x release is published so that it does not become the
-   repository's latest release, which stays with 3.x:
+8. **Afterwards.** v2 fixes target `v2.x`, and v3 fixes target `master`. Each
+   v2 release is published so that it does not become the
+   repository's latest release, which stays with v3:
    `gh release create <tag> --latest=false`. Through the REST API,
    `make_latest` defaults to `true` for a published release; in the web form,
    leave "Set as latest release" unselected.
@@ -682,21 +682,21 @@ The v3 plan does not decide these yet. Each has a recommendation. Condition 4
 requires them to be decided before step 1.
 
 - **What `next` becomes after the promotion.** Recommendation: keep it as the
-  development branch of the next minor release (3.1), with pre-release tags, so
-  that `master` stays the released 3.x line that users of the default branch
-  build, as it is the released 2.x line today. The other choice is to retire
-  `next` and develop 3.1 on `master`.
+  development branch of the next minor release (v3.1), with pre-release tags, so
+  that `master` stays the released v3 line that users of the default branch
+  build, as it is the released v2 line today. The other choice is to retire
+  `next` and develop v3.1 on `master`.
 - **How long the last release candidate stays out before v3.0.0.**
   Recommendation: at least two weeks without a new report that blocks the
   release.
 - **How a fix that both lines need travels after the promotion.**
   Recommendation: fix `master` first and backport the fix to `v2.x` on a
   `backport/v2.x/<topic>` branch, the name AGENTS.md already gives backports.
-  Merging `v2.x` into `master` would also bring changes made only for 2.x.
+  Merging `v2.x` into `master` would also bring changes made only for v2.
 - **Who gives the go for the promotion and changes the repository settings
   in steps 2 and 3.** Recommendation: the owner. Whether condition 1 holds is
   a judgment, the go-ahead for the release of step 6 is the owner's, and
-  the settings need admin rights; a mistake there lets `v2.x` move to 3.x.
+  the settings need admin rights; a mistake there lets `v2.x` move to v3.
   AGENTS.md does not cover the go or the repository settings yet.
 
 The site proposal decides which version the site shows after the
@@ -704,8 +704,8 @@ promotion (Q1 and Q4, decided by the owner on 2026-10-15, in section 7 of
 [`docs/proposals/site.md`](https://github.com/matsumotory/ngx_mruby/blob/next/docs/proposals/site.md#7-decisions-2026-10-15)
 on `next`). The site, ngx.mruby.org, is built from `docs/` by
 `.github/workflows/site.yml` on `next` and deployed by GitHub Actions:
-3.x from `next` at the unprefixed paths, and
-2.x from `master` under `/v2/`. From the promotion on, the unprefixed
-paths show the released 3.x from `master` and `/v2/` shows 2.x from
+v3 from `next` at the unprefixed paths, and
+v2 from `master` under `/v2/`. From the promotion on, the unprefixed
+paths show the released v3 from `master` and `/v2/` shows v2 from
 `v2.x`: steps 4, 5 and 7 move the workflows and the deployment branch
 rule.

@@ -9,7 +9,7 @@ policy inside nginx without moving the byte relay into an application. The
 and relays streams on `next`. The uses below extend the AI gateway in front
 of model APIs and MCP servers, and separately control requests arriving at a
 website from AI crawlers and agents. They also cover log-handler telemetry.
-They are not completed integrations or a promise that every part ships in v3.0.
+They are not completed integrations or a promise that every part ships in v3.0.0.
 
 ## MCP access policy
 

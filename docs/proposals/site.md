@@ -17,7 +17,7 @@ Step 5, the Japanese pages, is merged (#705, #703; the handoff page stays
 in English with a notice), and the site is built with Astro alone,
 without Starlight, since #713 (5.4, decided on 2026-11-01, section 7).
 Left: emptying `NOTES_ONLY` of `site/scripts/check-japanese-lines.mjs`
-(five release-note pages), the 3.x development banner of 3.4, the guides
+(five release-note pages), the v3 development banner of 3.4, the guides
 of 3.2 above, which `v3.0.0-rc.1` waits for (item 17 of section 7 of the
 v3 plan); the run of Claude Code and Codex of step 8 was done on
 2026-12-08 with the version of #945. The row of the site in
@@ -70,7 +70,7 @@ The site has three jobs:
    words.
 2. Take a reader from nothing to nginx running a Ruby handler, on current
    nginx and mruby, in minutes.
-3. Hold the guides, reference and explanations for 2.x and 3.x, in English
+3. Hold the guides, reference and explanations for v2 and v3, in English
    and Japanese, rendered from the Markdown in this repository so that the
    site and GitHub show the same text.
 
@@ -178,7 +178,7 @@ Docs, Agent proxy, Releases, Security, Contributing, GitHub.
 | `/start/` | run nginx with a Ruby handler in Docker, then change it | install 5-A to 5-C | `compose.yaml` and the walk-through |
 | `/guides/install/` | images and packages once Pillar D ships them, dynamic module, build from source | [docs/install](../install/README.md) | tested versions table |
 | `/guides/<task>/` | one task per page: access control, routing, rate limit, observability with `ngx_otel_module`, certificate lookup, TCP and UDP | [docs/use_case](../use_case/README.md), `test/conf/` | rate limit, observability, certificate lookup; a sample per page and per use case (3.5) |
-| `/guides/agent-proxy/` | what Ruby decides and what nginx relays for LLM agent traffic | [v3-plan section 4](./v3-plan.md#agent-proxy-the-v30-use-case), [mock LLM upstream](../test/README.md#mock-llm-upstream) | the page with three v3 diagrams and today's recipes as samples (3.5); the how-to once `examples/agent-proxy/` exists |
+| `/guides/agent-proxy/` | what Ruby decides and what nginx relays for LLM agent traffic | [v3-plan section 4](./v3-plan.md#agent-proxy-the-v3-use-case), [mock LLM upstream](../test/README.md#mock-llm-upstream) | the page with three v3 diagrams and today's recipes as samples (3.5); the how-to once `examples/agent-proxy/` exists |
 | `/reference/directives/` | syntax, context, phase and version per directive | [docs/directives](../directives/README.md); later generated from `ngx_command_t` | missing and stream directives |
 | `/reference/ruby/` | classes and methods | [docs/class_and_method](../class_and_method/README.md); later YARD | missing methods |
 | `/reference/build/` | configure options, default gems, tested nginx, mruby and OpenSSL | docs/install, `build_config.rb`, [test.yml](../../.github/workflows/test.yml) | one version table; the build layout diagram (3.5) |
@@ -186,7 +186,7 @@ Docs, Agent proxy, Releases, Security, Contributing, GitHub.
 | `/releases/` | changes per release, behavior changes first; branches; support periods | `docs/releases/` (#564), [Branch strategy](../../README.md#branch-strategy) | the page; the v3 migration guide |
 | `/security/` | private reporting, supported versions, trust boundary, advisories | [SECURITY.md](../../SECURITY.md), [Pillar G](./v3-plan.md#pillar-g-process) | the trust boundary |
 | `/contributing/` | proposing a change, PR template, tests, agents and people, where to ask | [AGENTS.md](../../AGENTS.md), [PR template](../../.github/PULL_REQUEST_TEMPLATE.md), docs/test | `CONTRIBUTING.md` |
-| `/v2/…` | the 2.x pages, changed only by fixes | `docs/` on `master` (on `v2.x` after the promotion, 5.2) | a banner |
+| `/v2/…` | the v2 pages, changed only by fixes | `docs/` on `master` (on `v2.x` after the promotion, 5.2) | a banner |
 
 ### 3.3 Writing that does not exist yet
 
@@ -211,7 +211,7 @@ Docs, Agent proxy, Releases, Security, Contributing, GitHub.
    clients only after both have run against the reference proxy
    ([v3-plan section 8](./v3-plan.md#8-verification-before-implementation)).
 4. **Releases**: the rule of #564 (each release file starts with the
-   behavior changes), the branch table, and 2.x support for twelve months
+   behavior changes), the branch table, and v2 support for twelve months
    after v3.0.0 (decision 11).
 5. **Security**: `SECURITY.md` plus the trust boundary of Pillar G: ngx_mruby
    executes code written by the operator, and injecting code for tenants is
@@ -233,15 +233,15 @@ Docs, Agent proxy, Releases, Security, Contributing, GitHub.
 
 ### 3.4 Versions and languages
 
-- 3.x at unprefixed paths, 2.x under `/v2/`: Pillar F's "stable URL" with
+- v3 at unprefixed paths, v2 under `/v2/`: Pillar F's "stable URL" with
   "no live version switcher". The footer links each page's version to the
   other version's index (4.10).
-- Until v3.0.0, every 3.x page carries a banner: 3.x is in development, the
-  current release is 2.x, its documentation is under `/v2/`; and every 2.x
-  page carries one that names 2.x the current release and links to the
-  3.x documentation (step 6). Then the 2.x banner gives the end of 2.x
-  support instead, and the 3.x pages carry none.
-- A 3.x page of the release notes (`/releases/vX.Y.Z/` and
+- Until v3.0.0, every v3 page carries a banner: v3 is in development, the
+  current release is v2, its documentation is under `/v2/`; and every v2
+  page carries one that names v2 the current release and links to the
+  v3 documentation (step 6). Then the v2 banner gives the end of v2
+  support instead, and the v3 pages carry none.
+- A v3 page of the release notes (`/releases/vX.Y.Z/` and
   `/ja/releases/vX.Y.Z/`) of a version that the git tags do not have says
   that the version is not released yet (`data-banner="unreleased"`), so
   that a reader does not take it for a release. It links to the
@@ -251,9 +251,9 @@ Docs, Agent proxy, Releases, Security, Contributing, GitHub.
   tagged stable release of the same X.Y stops the build, because the tags
   are incomplete. The versions come from the tags at build time (`site/scripts/lib/release-notes.mjs`, with the
   functions of `release-state.mjs`), so the run of `site.yml` after the
-  release removes the banner. The 2.x banner already names the unreleased
+  release removes the banner. The v2 banner already names the unreleased
   versions.
-- Items added or changed in 3.x say "New in 3.0" or "Changed in 3.0", as
+- Items added or changed in v3 say "New in v3" or "Changed in v3", as
   nginx.org and njs mark the version that introduced each directive.
 - Japanese pages live under `/ja/`, from `docs/ja/<path>.md`. An
   untranslated page shows the English text with the site’s fallback notice.
@@ -283,13 +283,12 @@ Each diagram names the source it describes, at `next` 73fc9098f
 | Non-blocking wait | `Nginx::Async.sleep` in a handler: the handler's fiber yields, a timer goes into nginx's event loop, the worker serves other connections, and the timer's handler resumes the fiber | `src/http/ngx_http_mruby_async.c` lines 356 to 403 (`ngx_mrb_async_sleep`), 309 to 341 (`ngx_mrb_timer_handler`), 240 to 307 (`ngx_mrb_post_fiber`), 186 to 238 (`ngx_mrb_run_fiber`) | Concepts: async |
 | One `mrb_state` per worker | the `mrb_state` that nginx opens for an `http {}` block while it reads the configuration; the copy that each worker has after the fork; `mruby_init_worker` and `mruby_exit_worker`; what persists in a worker between requests (globals, constants, methods, classes); that only `mrb->exc` is cleared; that workers share nothing in Ruby, except the shared dictionary of v3 (`mruby_shared_dict`, #898) | `src/http/ngx_http_mruby_module.c` lines 999 to 1023 (`mrb_open`), 724 to 727 (`ngx_mrb_state_clean`), 601 to 633 (worker start and exit) | Concepts: lifetimes |
 | Build layout | `build_config.rb` and mruby's `rake` producing `libmruby.a`; `./configure` writing `config` and `Makefile` from `config.in` and `Makefile.in`; nginx's `--add-module` or `--add-dynamic-module` producing a static binary or one module file that holds `ngx_http_mruby_module`, `ngx_stream_mruby_module` and ngx_mruby's upstream keepalive module; where `ngx_devel_kit` comes in | `config.in` lines 1 to 81 (the dynamic and the static branch, and `have=NDK_SET_VAR` for `ngx_devel_kit`), `Makefile.in` lines 27 to 28, 103 (nginx's configure with `--add-module=$(NDK_ROOT)`) and 118, `configure.in` lines 190 to 194 (`NDK_ROOT`), `build.sh`, `build_config.rb` | Reference: build |
-| Agent proxy: the request (v3) | a client request through the server rewrite handler (the client key; 401 with a JSON body before any upstream), the access handler (the `model` of the body, the allowlist and the budget; 403 and 429; the upstream and the provider credential), and `proxy_pass` with the `Host` and SNI of the chosen provider; on an upstream 529, `error_page 529 = @name` to the location of another provider | [v3-plan, "Agent proxy: the v3.0 use case"](./v3-plan.md#agent-proxy-the-v30-use-case); for what exists today, `test/conf/conf.d/60-agent-proxy.conf` and `test/t/cases/agent_proxy.rb` | Guides: agent proxy |
+| Agent proxy: the request (v3) | a client request through the server rewrite handler (the client key; 401 with a JSON body before any upstream), the access handler (the `model` of the body, the allowlist and the budget; 403 and 429; the upstream and the provider credential), and `proxy_pass` with the `Host` and SNI of the chosen provider; on an upstream 529, `error_page 529 = @name` to the location of another provider | [v3-plan, "Agent proxy: the v3 use case"](./v3-plan.md#agent-proxy-the-v3-use-case); for what exists today, `test/conf/conf.d/60-agent-proxy.conf` and `test/t/cases/agent_proxy.rb` | Guides: agent proxy |
 | Agent proxy: the streamed response (v3) | the provider's server-sent events relayed to the client byte for byte as they arrive; the event filter framing events in C and calling Ruby once per listed event; the usage read from `message_start` and `message_delta`, or from the terminal `response.*` event; the counters of the shared dictionary charged when the response ends or is cut; the log handlers before `access_log`; the first-byte deadline and `proxy_read_timeout` as the idle timeout | the same section of the plan, its feature rows 7a to 7c, of which 7a and 7c exist on `next` | Guides: agent proxy |
 | Agent proxy: the endpoints (v3) | what the proxy answers itself (`GET /v1/models` from the client's allowlist; its own 401, 403, 429 and 504), what it passes through unchanged (`POST /v1/messages`, `POST /v1/responses`, their streams, upstream errors with their bodies), and that it refuses `Upgrade` | the same section of the plan, "Protocol scope" | Guides: agent proxy |
 
 The three agent proxy diagrams show v3 features of which some are not merged
-yet. Until v3.0.0 they carry the label "Development version" beside "New in
-3.0" and sit under the banner of 3.4. Each element says whether it exists today
+yet. Until v3.0.0 they carry the label "New in v3, in development" and sit under the banner of 3.4. Each element says whether it exists today
 (the recipes of `test/t/cases/agent_proxy.rb`, or the case that the element
 names) or which step of the plan adds it (7b to 7e), with the symbols of the
 owner's practice (4.2): a filled circle for what exists, a dashed ring for a
@@ -433,7 +432,7 @@ and the event filter of step 7b, timers and Redis of 7d, the reference proxy of
 7e) appear when the feature and its test merge; a page never shows a sample
 of a feature that has not merged. The shared dictionary of 7a (#898) and the
 first-byte deadline of 7c (#899) have their samples in the directive reference. Until v3.0.0, each v3 sample carries the
-label "Development version" beside "New in 3.0".
+label "New in v3, in development".
 
 ## 4. Visual direction
 
@@ -501,8 +500,8 @@ API decision:
 1. Keep one documentation source. Generate page-level Markdown and a compact
    machine-readable index from the same source/route/sample pipeline as HTML.
    Include the documentation version, source revision, source path, language,
-   canonical HTML URL and sample provenance. Keep stable 2.x and development
-   3.x in separate indexes. A missing translation must name its English
+   canonical HTML URL and sample provenance. Keep stable v2 and development
+   v3 in separate indexes. A missing translation must name its English
    source instead of pretending to be Japanese documentation.
 2. Present the version and prerequisites before commands. On PC, bring the
    configuration, Ruby, request and expected result together with copyable
@@ -555,7 +554,7 @@ has no misleading link to its old bytes at HEAD. Sources not yet present
 in HEAD stop export. The generator retains full Markdown bodies for the
 build checker, and preserves code while omitting display word breaks and
 SVG. Diagram labels and source provenance remain; label order is not a
-claim about connections. The page footer exposes the outputs. The 2.x channel is
+claim about connections. The page footer exposes the outputs. The v2 channel is
 `maintenance`, not a release guarantee. Its shared banner and machine metadata
 read the latest reachable stable release tag and newer release-note filenames
 from the documented source tree. They name the released tag and unreleased
@@ -623,8 +622,8 @@ replaced by the rebrand (`site/DESIGN.md`).
   minimum height of 44 px and visible focus rings.
 - `Sample.astro` reads the same case and fixtures as before. Its caption
   identifies the compared response fields, date and commit; no measured
-  performance or terminal output is invented. 3.x is labelled development
-  and the stable 2.x documentation has its own link. The agent proxy guide
+  performance or terminal output is invented. v3 is labelled development
+  and the stable v2 documentation has its own link. The agent proxy guide
   retains the distinction between current implementation and planned work.
 - `check-home.mjs` checks the actual code and fixture text, provenance and
   the absence of unsupported performance claims.
@@ -656,7 +655,7 @@ each kept apart from what is planned:
   release); the second keeps the stable documentation and the release badge
   of the newest stable tag. A reader sees in one place which release to try
   and which to run in production.
-- **"What 3.0.0-beta.1 gives you now"** (`V3Now.astro`, the newest pre-release of 3.0) follows the hero,
+- **"What 3.0.0-beta.1 gives you now"** (`V3Now.astro`, the newest pre-release of v3) follows the hero,
   before the routing example, so that the measured change and what a
   configuration or script can use come before the example of one use. It
   has three parts:
@@ -664,15 +663,15 @@ each kept apart from what is planned:
     release;
   - the measured change: a heading that gives the month and the release it
     was compared with, a table of the three largest decreases in percent of
-    the total per request and every row that rose (four rows for 3.0.0-beta.1), and
+    the total per request and every row that rose (four rows for v3.0.0-beta.1), and
     the method under it. The sentence above the table counts the scenarios
     that both releases can run: the four `dict_*` scenarios need
     `mruby_shared_dict`, the two `peer_hook_*` and the two `first_byte_*`
     scenarios need `mruby_upstream_first_byte_timeout`, the three
     `event_*` scenarios, `responses_event_filter_50` and
     `reference_stream_50` need `mruby_output_event_filter` and the other
-    directives of 3.0 that the reference proxy uses, and the four `json_read_*` scenarios need `Nginx::Request#body_json`,
-    which 2.7.19 does not have, so the report gives them as `n/a`, and they
+    directives of v3 that the reference proxy uses, and the four `json_read_*` scenarios need `Nginx::Request#body_json`,
+    which v2.7.19 does not have, so the report gives them as `n/a`, and they
     are not in the count. The table shows the total per request, not the
     column that the comparison judges, so the two rows of that column at
     `FAIL` (`sleep` and `stream_sleep`, accepted on 2026-12-06 for this
@@ -691,8 +690,8 @@ each kept apart from what is planned:
     the English table crosses its 280 px text box by 15 px into the
     gutter (known, not fixed).
     The rows come from `site/src/data/perf-v3.0.0-beta.1.txt`, the table
-    of the comparison of 3.0.0-beta.1 with 2.7.19 copied from #935 (the
-    newest 2.x release as the base, made as "Before a tag" in AGENTS.md
+    of the comparison of v3.0.0-beta.1 with v2.7.19 copied from #935 (the
+    newest v2 release as the base, made as "Before a tag" in AGENTS.md
     describes); `HOME_PERF_REPORT` in `site/scripts/lib/perf-report.mjs`
     names the file for the page and its checks, and `check-home.mjs`
     compares the table with it, so no number is typed by hand;
@@ -700,7 +699,7 @@ each kept apart from what is planned:
     (`Nginx::Request#body_json`, `mruby_output_event_filter` and the
     reference implementation of the agent proxy built on them, with the
     final mruby 4.1.0 in the introduction), then the five that the pre-releases up to
-    3.0.0-alpha.5 changed against 2.x. Each list is a `ul` whose items have
+    v3.0.0-alpha.5 changed against v2. Each list is a `ul` whose items have
     a heading, two to four sentences and one link to the guide of the
     capability, whose text says where it leads; the items are two per row
     from 801 px and one column below, as the use cases are laid out. A
@@ -718,9 +717,9 @@ each kept apart from what is planned:
     makes its theme clear, a heading per item and unique link text instead
     of "read more" (https://designsystem.digital.gov/components/collection/,
     read on 2026-11-25 and again on 2026-12-07). With the three parts of
-    3.0.0-beta.1 one list would have eight items, so the items are grouped
+    v3.0.0-beta.1 one list would have eight items, so the items are grouped
     by the release that brought them, which is also what a reader of
-    2.x or of an earlier pre-release asks first, and each capability keeps
+    v2 or of an earlier pre-release asks first, and each capability keeps
     its own item and guide, as the decision of 2026-12-06 asks. The first
     list belongs to the release that the report names: `V3Now.astro` stops
     the build when the report names another release, so that a new
@@ -920,7 +919,7 @@ Adopted:
   amount, three characters, was chosen by measurement. The examples indent
   by 2 (Ruby, JSON) and 4 (nginx). Images of 1, 2 and 3 characters were
   compared, and the continued lines that start where another line of the
-  same block starts its text were counted on every 3.x page at 402 px: 2
+  same block starts its text were counted on every v3 page at 402 px: 2
   with 1, 560 with 2 and 4 with 3. Two puts a continued line where the
   child lines of a Ruby block start; one moves it by 9 px only. The sh and
   console blocks of the site hold commands and scripts, not terminal
@@ -981,7 +980,7 @@ Adopted:
   inherited the `strict` of their body text, so the same example wrapped
   differently on the two pages; the `word-break: break-all` of inline code
   also reached the code blocks inside list items of the Japanese pages
-  until it was removed. At 402 px on the 3.x pages, `normal` gives
+  until it was removed. At 402 px on the v3 pages, `normal` gives
   9750 visual lines and 568 breaks inside a word, the inherited values 9795
   and 688. The title row of a code block may hold Japanese, so it keeps the
   navigation line height; the frame of a block with a title is therefore
@@ -1009,7 +1008,7 @@ Adopted:
   with the links of the built index. Ordering the same way in both
   languages keeps the previous and next links and the position after a
   language switch the same (WCAG 3.2.3). At 1440 by 900 px in English, the
-  guides below the fold are now edge-control and the use cases of 2.x,
+  guides below the fold are now edge-control and the use cases of v2,
   instead of tcp and upstream-headers; readers miss what is below a long
   list (U.S. Web Design System, side navigation).
 - **The open menu shows the current page.** On a phone the sidebar is a
@@ -1080,9 +1079,9 @@ Known, not fixed here:
   (`3.0.0-|alpha.4`).
 - Lines whose first visual line holds only their indentation, where the
   code area holds fewer than 36 characters: 840 in all the conditions of
-  `check-code-layout.mjs`, of which 692 on the 3.x pages with the code text
+  `check-code-layout.mjs`, of which 692 on the v3 pages with the code text
   at 200% (8 of them at 402 px) and 6 in the two home samples at 402 px
-  (83 lines on the 3.x pages at 402 px before).
+  (83 lines on the v3 pages at 402 px before).
 - Gaps of 2 em or more in the middle of a Japanese block whose longest line
   reaches the edge, which the right-edge check counts and does not fail
   (402 px, Noto): 1066 lines before and 4265 now. Of these, 976 and 4110
@@ -1113,10 +1112,10 @@ Known, not fixed here:
   the performance table of `/releases/v2.7.1/`) stays monospace, as code
   (4.3, item 2).
 - On `/v2/ja/`, failures of `check-japanese-lines.mjs --v2-ja` that
-  predate this section, in the Japanese release notes of 2.x on `master`
-  (a heading that ends with one character on the release notes of 2.7.1
-  to 2.7.3, an h3 of 2.7.1 at 1440 px); `check:ci` checks `/v2/ja/`
-  itself. The English pages of 2.x under `/v2/ja/` no longer fail on their
+  predate this section, in the Japanese release notes of v2 on `master`
+  (a heading that ends with one character on the release notes of v2.7.1
+  to v2.7.3, an h3 of v2.7.1 at 1440 px); `check:ci` checks `/v2/ja/`
+  itself. The English pages of v2 under `/v2/ja/` no longer fail on their
   English titles: since #952 the check measures only their notice.
 
 Checks:
@@ -1133,9 +1132,9 @@ Checks:
   that start with closing punctuation (JLREQ 3.1.7) and of the gaps in the
   middle of blocks by what follows them, printed, not failed (`--middle`
   lists the gaps that no unit explains); `--v2-ja` measures the Japanese
-  release notes under `/v2/ja/` in full; on the 2.x pages that show the
+  release notes under `/v2/ja/` in full; on the v2 pages that show the
   English text under the notice `v2-english`, it measures only that
-  notice, as it does on the English fallback pages of 3.x.
+  notice, as it does on the English fallback pages of v3.
 - `check-code-layout.mjs`: at the text size of the patterns, no continued
   line that the narrow cap puts left of its text; every continued line of a wrapped code line
   starts at least half a character right of the first non-space character
@@ -1167,7 +1166,7 @@ Checks:
 ### 5.1 Requirements and recommendation
 
 The tool must render `docs/` without committed copies, plus a home page;
-serve English and Japanese; hold 2.x and 3.x; search without a hosted
+serve English and Japanese; hold v2 and v3; search without a hosted
 service; offer light and dark themes; highlight nginx configuration and
 Ruby; serve its own fonts; deploy to GitHub Pages from GitHub Actions under
 ngx.mruby.org; read without JavaScript; and be maintainable by one person.
@@ -1228,14 +1227,14 @@ detection, or that pinned versions do not keep Starlight stable.
   rendering are reviewed in one pull request, and its author builds and
   checks the site with `npm run check:ci` before the review. `gh-pages` shows what a separate branch does over
   time: no content change since 2016.
-- **2.x**: the site workflow checks out `master` and builds its `docs/`
+- **v2**: the site workflow checks out `master` and builds its `docs/`
   with the base `/v2/` (`site/scripts/build-v2.mjs`: the build of `site/`
   in a copy of it, with `docs/` of `master` and its own search index),
-  into `dist/v2/` beside the 3.x build.
+  into `dist/v2/` beside the v3 build.
 - **At the promotion** (the procedure is "Promoting v3 to master" in
-  `docs/DEVELOPMENT.md` on `master`), the unprefixed 3.x build moves from
+  `docs/DEVELOPMENT.md` on `master`), the unprefixed v3 build moves from
   `next` to `master` and the `/v2/` build from `master` to `v2.x`, whatever
-  `next` becomes afterwards, so that pages of an unreleased 3.1 never become
+  `next` becomes afterwards, so that pages of an unreleased v3.1 never become
   the current version. The environment rule of 5.3 moves with them. Step 7
   writes this into that procedure: in its step 4, a pull request to `next`
   makes `site.yml` run on and deploy from `master` and build `/v2/` from
@@ -1274,7 +1273,7 @@ detection, or that pinned versions do not keep Starlight stable.
   the settings below and would fail every push to `next`.
 - **A change to `docs/` on `master`.** `.github/workflows/site-dispatch.yml`
   on `master`, on every push (not filtered by path, for the reason above:
-  the 2.x pages link to files outside `docs/`), calls
+  the v2 pages link to files outside `docs/`), calls
   `gh workflow run site.yml --ref next` with the job's token and
   `permissions: actions: write`, and fails when it cannot name the run
   that the dispatch started. A
@@ -1288,13 +1287,13 @@ detection, or that pinned versions do not keep Starlight stable.
   GitHub refused the dispatch with HTTP 403. No token or `site.yml` on
   `master` is needed. `site-dispatch.yml` triggers only for pushes to `master`, so its copy
   merged into `next` does not dispatch on a push there.
-- **The 2.x documentation before it merges.** The author runs
+- **The v2 documentation before it merges.** The author runs
   `NGX_MRUBY_V2_TREE=DIR npm run check:ci` in a checkout of `next`, with
   `DIR` the pull request's checkout, and checks its tracked Markdown
-  links with `check_links.py`. The command builds the 3.x pages too,
-  because the 2.x pages link to them and the search check needs both
+  links with `check_links.py`. The command builds the v3 pages too,
+  because the v2 pages link to them and the search check needs both
   indexes. `.github/workflows/site-v2.yml` runs only on "Run workflow"
-  to build and check the selected branch's 2.x pages; it does not run on
+  to build and check the selected branch's v2 pages; it does not run on
   pull requests or pushes.
   Without `NGX_MRUBY_V2_TREE`, `npm run check:ci` uses `origin/master`, so
   a change to `site/` that breaks `/v2/` fails locally. On a push to
@@ -1394,9 +1393,9 @@ implementation may choose others and says so in its pull request.
 | Piece | Today, Starlight 0.42.6 | Replacement |
 |---|---|---|
 | Page route and layout | Starlight injects the route of every page and renders it with its `Page.astro`, into which the overrides plug | `src/pages/[...slug].astro` renders every entry of the collection through `src/layouts/DocPage.astro`: skip link, the header of 4.10, the frame of `PageFrame.astro` (its own element name and id, no `sl-` names), the content, the table of contents and the footer. The page title is an `h1` with the id `_top`, which the skip link and the first entry of the table of contents link, and which `home-v3.css`, `check-styles.mjs`, `check-japanese-lines.mjs` and `screenshots.mjs` select. The home pages use the same layout without the sidebar and the table of contents, as `template: splash` does today. |
-| Content collection | `docsLoader()` and `docsSchema()`, with the field `headline` added | `glob()` of `astro/loaders` over `src/content/docs/`, and a schema of the fields that the generator of 5.2 and the home pages write today (in the 55 entries at 6bb35b241: `title` 55, `slug` 53, `lastUpdated` 53, `head` 49, the searchable `identifiers` metadata of "Complete API names in search", `sidebar` 25, `description` 2, `template` 2, `prev` 2, `next` 2, `headline` 1), and `banner`, which `Banner.astro` reads for the 3.x banner of 3.4. The schema is strict, so a field outside it stops the build. MDX for the home pages through `@astrojs/mdx` directly. The generator keeps its output and its front matter. |
-| en/ja routing and the fallback | Starlight's locales `root` (English, unprefixed) and `ja`; under `/ja/`, a page without a Japanese source shows the English entry with `<html lang="ja">`, the English text in an element with `lang="en"`, and `FallbackContentNotice.astro` | Astro's `i18n` configuration (`en` default and unprefixed, `ja`) for the locale of each page and its URLs. The fallback pages are made by `getStaticPaths` of the page route, as Starlight makes them: for each English entry with no Japanese one, a `/ja/` path with the English entry, `<html lang="ja">`, the English text under `lang="en"`, the notice component and the Japanese UI. Not `i18n.fallback`: in Astro 7.3.8, its default `i18n.routing.fallbackType: "redirect"` writes redirect pages, and `"rewrite"` renders the English page as it is, without the notice or the Japanese UI (Astro's configuration reference in `astro/dist/types/public/config.d.ts`, read on 2026-11-01). The generated reference (Q2) and the 2.x pages under `/v2/ja/` keep their notices. |
-| Sidebar | `sidebar` of `astro.config.mjs`: two links and six groups (one link and five groups for `/v2/`), each group `autogenerate`d from a folder, ordered by `sidebar.order`, labels translated in the configuration | `src/sidebar.mjs` holds the same groups and labels for each version, and builds the entries of each group from the collection by folder and `sidebar.order`, which the generator takes from `SIDEBAR_ORDER` (the guides in the order of the first links to them in the documentation index, `docs/README.md`, which links every guide, in both languages; `check-v2.mjs` compares the two orders, 2026-12-07); entries with the same order or none follow by id, compared as Starlight compares them (`sortDirEntries` in `utils/navigation.js`), except the release notes, which follow the other pages of their group from the newest version to the oldest, compared as numbers (`compareSlugs` in `site/src/own/sidebar.mjs`), in the 3.x and the 2.x build. `Sidebar.astro` renders each group as `<details open>`, with the current page marked `aria-current="page"`. Starlight's `SidebarPersister`, which keeps the sidebar's state in `sessionStorage` across pages, becomes a script that scrolls the current entry into view, when the page loads and, on a narrow screen, when the menu opens; this is one of the allowed differences of the acceptance below. |
+| Content collection | `docsLoader()` and `docsSchema()`, with the field `headline` added | `glob()` of `astro/loaders` over `src/content/docs/`, and a schema of the fields that the generator of 5.2 and the home pages write today (in the 55 entries at 6bb35b241: `title` 55, `slug` 53, `lastUpdated` 53, `head` 49, the searchable `identifiers` metadata of "Complete API names in search", `sidebar` 25, `description` 2, `template` 2, `prev` 2, `next` 2, `headline` 1), and `banner`, which `Banner.astro` reads for the v3 banner of 3.4. The schema is strict, so a field outside it stops the build. MDX for the home pages through `@astrojs/mdx` directly. The generator keeps its output and its front matter. |
+| en/ja routing and the fallback | Starlight's locales `root` (English, unprefixed) and `ja`; under `/ja/`, a page without a Japanese source shows the English entry with `<html lang="ja">`, the English text in an element with `lang="en"`, and `FallbackContentNotice.astro` | Astro's `i18n` configuration (`en` default and unprefixed, `ja`) for the locale of each page and its URLs. The fallback pages are made by `getStaticPaths` of the page route, as Starlight makes them: for each English entry with no Japanese one, a `/ja/` path with the English entry, `<html lang="ja">`, the English text under `lang="en"`, the notice component and the Japanese UI. Not `i18n.fallback`: in Astro 7.3.8, its default `i18n.routing.fallbackType: "redirect"` writes redirect pages, and `"rewrite"` renders the English page as it is, without the notice or the Japanese UI (Astro's configuration reference in `astro/dist/types/public/config.d.ts`, read on 2026-11-01). The generated reference (Q2) and the v2 pages under `/v2/ja/` keep their notices. |
+| Sidebar | `sidebar` of `astro.config.mjs`: two links and six groups (one link and five groups for `/v2/`), each group `autogenerate`d from a folder, ordered by `sidebar.order`, labels translated in the configuration | `src/sidebar.mjs` holds the same groups and labels for each version, and builds the entries of each group from the collection by folder and `sidebar.order`, which the generator takes from `SIDEBAR_ORDER` (the guides in the order of the first links to them in the documentation index, `docs/README.md`, which links every guide, in both languages; `check-v2.mjs` compares the two orders, 2026-12-07); entries with the same order or none follow by id, compared as Starlight compares them (`sortDirEntries` in `utils/navigation.js`), except the release notes, which follow the other pages of their group from the newest version to the oldest, compared as numbers (`compareSlugs` in `site/src/own/sidebar.mjs`), in the v3 and the v2 build. `Sidebar.astro` renders each group as `<details open>`, with the current page marked `aria-current="page"`. Starlight's `SidebarPersister`, which keeps the sidebar's state in `sessionStorage` across pages, becomes a script that scrolls the current entry into view, when the page loads and, on a narrow screen, when the menu opens; this is one of the allowed differences of the acceptance below. |
 | Table of contents | Starlight's `starlight-toc` from the h2 and h3 of the page (its defaults, levels 2 to 3), after a first entry "Overview" (「概要」) that links `#_top`, with the current section marked by a script, and `mobile-starlight-toc` above the content on narrow screens | `TableOfContents.astro` from the `headings` that `render()` returns, levels 2 and 3, after the same first entry "Overview" (「概要」) linking `#_top`, under the same heading as today ("On this page", 「目次」), linking the heading ids; a script that marks the current section, and the narrow-screen variant as a `<details>` that opens without JavaScript. |
 | Search | Starlight's `Search.astro`: a button with the `magnifier` icon and a `<dialog>` whose `<div id="starlight__search">` holds Pagefind's UI, which loads `@pagefind/default-ui` 1.5.2 with `showSubResults: true`, `showImages: false` and its translations, and imports its `css/ui.css` into the layer `starlight.core`; the index is written in Starlight's `astro:build:done` hook by Pagefind's Node API over `dist/` | `Search.astro` of the site: the same button, dialog, mount element (its own id) and keyboard shortcut, and `@pagefind/default-ui` with the same options, its stylesheet, the Japanese strings, and `baseUrl` and `bundlePath` from `import.meta.env.BASE_URL`, so that `/v2/` keeps `/v2/pagefind/`. `pagefind` and `@pagefind/default-ui` 1.5.2 become direct dependencies. The index is written by the same Node API calls (`createIndex`, `addDirectory` over `dist/`, `writeFiles` into `dist/pagefind/`) in a script that `npm run build` runs right after `astro build` and before `mark-num-cells.mjs`; `build-v2.mjs` runs `npm run build` in its copy, so it needs no change of its own. Pagefind's own segmentation of Japanese follows `<html lang="ja">`, which stays; the `data-pagefind-body`, `data-pagefind-ignore` and `data-pagefind-meta` attributes stay where they are. |
 | Code highlighting | Expressive Code through Starlight (`defineEcConfig` from `@astrojs/starlight/expressive-code`, `useStarlightUiThemeColors: true`), with what Starlight's preprocessor adds: the Japanese texts of the copy button, the locale of each block from the page's path, `defaultLocale: 'en'`, the class `not-content` on every block, `cascadeLayer: 'starlight.components'`, and default `styleOverrides` (`borderWidth: '1px'`, and in `textMarkers` `lineDiffIndicatorMarginLeft: '0.25rem'`, `defaultChroma: '45'`, `backgroundOpacity: '60%'`); `<Code>` from `@astrojs/starlight/components` in `Sample.astro`, `HomeV3.astro` and `AgentFlow.astro` | Expressive Code standalone: `astro-expressive-code` 0.44.2, a direct dependency already, with `ec.config.mjs` importing from it, the themes of `lib/code-themes.mjs`, and the frame colors that `useStarlightUiThemeColors` took from `--sl-color-*` given in `styleOverrides` from the tokens. `ec.config.mjs` also carries what the preprocessor added: `pluginFramesTexts.addLocale('ja', { copyButtonTooltip: 'クリップボードにコピー', copyButtonCopied: 'コピーしました！' })`, a `getBlockLocale` that returns `ja` for files under `src/content/docs/ja/` (the fallback pages keep the English texts of their English entry, as today), `defaultLocale: 'en'`, a plugin that adds `not-content` to every block, a `cascadeLayer` below the site's rules, and the four style values above. `expressiveCode()` comes before `mdx()` in `integrations`. `<Code>` from `astro-expressive-code/components`. Not Astro's built-in Shiki: it has no frames, titles, copy button or display-only wrap that keeps the copied source unwrapped, which the pages and `check-code-layout.mjs` rely on (Site design acceptance). |
@@ -1411,7 +1410,7 @@ implementation may choose others and says so in its pull request.
 | Icons | Starlight's `Icon` (bars, close, magnifier, GitHub and the theme icons) | Inline SVG in the components that use them. |
 | Theme and the attributes of `<html>` | Starlight's `ThemeProvider.astro` (wrapped by the site's): an inline script before paint that sets `data-theme` from the `localStorage` key `starlight-theme`, else from `prefers-color-scheme`; `Page.astro` writes `dir="ltr"`, `data-theme="dark"`, `data-has-sidebar` and `data-has-toc` on `<html>`. `tokens.css`, `site.css`, the `themeCssSelector` of `ec.config.mjs` (`[data-theme='dark'][data-theme-script]`, 4.7), `ThemeToggle.astro` and `PageFrame.astro` key on them | The layout writes the same attributes on `<html>`, and `ThemeProvider.astro` of the site writes the same inline script followed by the `data-theme-script` marker. The storage key stays `starlight-theme`, so that a reader's saved choice survives the change; the `#theme-icons` template, which only Starlight's theme picker reads, goes (an allowed difference of item 2 of the acceptance). |
 | Accessibility defaults | Starlight's skip link, landmark labels, `aria-current` in the sidebar, the focus trap and `inert` of the open menu (the latter already in `PageFrame.astro`) | The same, in the site's components, measured by the checks below. |
-| The `/v2/` build | `build-v2.mjs` with `NGX_MRUBY_SITE_VERSION=2`: base `/v2/`, the 2.x sidebar, the 2.x banner, its own search index | Unchanged; `astro.config.mjs` keeps `base`, and `src/sidebar.mjs` the 2.x groups. |
+| The `/v2/` build | `build-v2.mjs` with `NGX_MRUBY_SITE_VERSION=2`: base `/v2/`, the v2 sidebar, the v2 banner, its own search index | Unchanged; `astro.config.mjs` keeps `base`, and `src/sidebar.mjs` the v2 groups. |
 
 **What stays.** Astro (7.3.8 today, pinned), the generator of 5.2
 (`sync-docs.mjs`) and its tests, the diagrams and samples of 3.5, the
@@ -1545,10 +1544,10 @@ list a difference.
 
 | Risk | How it is checked |
 |---|---|
-| Japanese search gets worse: Pagefind segments by `<html lang>`, so a page that loses `lang="ja"` or its `data-pagefind-*` attributes is indexed differently, and a changed UI option changes the results | items 2 and 4; Pagefind indexes as many HTML files per build as today (66 for 3.x at 6bb35b241) |
+| Japanese search gets worse: Pagefind segments by `<html lang>`, so a page that loses `lang="ja"` or its `data-pagefind-*` attributes is indexed differently, and a changed UI option changes the results | items 2 and 4; Pagefind indexes as many HTML files per build as today (66 for v3 at 6bb35b241) |
 | The fallback notice or its language goes missing: the generated reference under `/ja/` and every page under `/v2/ja/` still depend on it after step 5 | `check-japanese.mjs` (the `data-notice` of each fallback page, `hreflang`), `check-v2.mjs`, and item 2 (the `lang="en"` element and its notice) |
 | The mobile menu breaks: the replacement must preserve the earlier popover behavior | `check-focus.mjs`, `check-home-interaction.mjs`, `check-styles.mjs` with the menu open in both engines, `check-no-js.mjs` (the menu opens through the `popover` attribute), and item 3 at 402 px |
-| The 2.x pages break: they build from another tree with another base and sidebar | `build-v2.mjs` and `check-v2.mjs` (banner, version links, search isolation) in the site workflow, `site-v2.yml` on `master`, and items 2 to 4 on `/v2/` |
+| The v2 pages break: they build from another tree with another base and sidebar | `build-v2.mjs` and `check-v2.mjs` (banner, version links, search isolation) in the site workflow, `site-v2.yml` on `master`, and items 2 to 4 on `/v2/` |
 | A rule of Starlight's base stylesheets that a page relies on is lost | item 3, and `check-styles.mjs` and `check-css.mjs` on the built CSS |
 | A front matter field is dropped without notice | the strict schema of the collection, and item 2 |
 
@@ -1579,7 +1578,7 @@ reviews besides that.
 | 3 | home page with the example's test (3.3, item 8), header, footer, language and version links (4.10); the sample mechanism and the diagram mechanism of 3.5, with the request phases diagram | the home page; the first diagram, as the model for the others | the example's case passes in CI and the home page shows the files it compares, with their date; no benchmark image and no performance figure without its date and method (Q8); Chromium and WebKit screenshots at 320, 390 by 664 and 1440 by 900, light and dark; no horizontal scroll at 390 px; gutters of 20 px or more; the home page heading's line count (4.4); the right-edge measurement of 4.9 on Japanese blocks and the `text-wrap` check on English ones; Lighthouse accessibility with no failed audit on three page types in both languages; visible, uncovered focus; the shadow, gradient and backdrop check of item 5 of 4.3 with the search dialog and the menu open, in both engines; language links answer 200; no redirect for `Accept-Language: ja`; the generator stops on a sample whose file or case is missing; the diagram check fails on a missing file or line range and lists changed lines; the drawings hold no `<text>` element and no color outside the tokens; diagram labels are HTML text of 14 px or more at 390 and 1440 px; the generator stops on a diagram block whose keys differ from those of its drawing; the figure has `role="img"` and an `aria-label`, and the drawing is hidden from screen readers (3.5) | the definition (3.3, item 1) and the first diagram |
 | 4 | Start; Guides with the samples of 3.5; Reference with the build diagram; Concepts with the phases, filter, async and lifetime diagrams; the agent proxy page with its three v3 diagrams and today's recipes, labeled as development content; Releases, Security, Contributing; the fixes of 2.2; `README.md` reduced to the definition, links and the branch table | the pages of 3.2 except the Japanese ones and `/v2/` | no broken relative link or anchor in `docs/` or the built site; every directive in the `ngx_command_t` tables of `src/` has a section in the directive reference; `mruby_output_filter` appears in `docs/` only in a removal note; the default gems listed in the docs equal the uncommented `conf.gem` lines of `build_config.rb`; every Ruby block in the docs compiles with the bundled mruby's `mrbc`; each `examples/<use>/` starts in CI and returns the output its README states; every sample on a page names a case that exists, and every use case of `docs/use_case/` is either a sample or marked untested with the reason of 3.5; every diagram names lines that exist; every v3 diagram and sample carries the development label | nothing |
 | 5 | Japanese pages: every page written by hand translated, the generated reference in English under `/ja/` with a notice (Q2) | `docs/ja/` and the `/ja/` pages | every page written by hand except the handoff page has a file in `docs/ja/`, and every generated reference page and the handoff page under `/ja/` show the notice (Q2); `lang` and reciprocal absolute `hreflang` on every page; no space between Japanese and Latin characters in `docs/ja/` outside code and URLs; at most 40 characters per Japanese body line at 1440 px; line height 1.75 to 2.0; `keep-all` and `auto-phrase` only on `h2` and diagram labels; every h1 on one line at 390 px; no h1, `<title>`, sidebar entry, table-of-contents entry or heading `id` on `/ja/` contains the text `wbr` (4.4); the right-edge measurement on `/ja/` at 390 px in WebKit, with the h2 limit of 4.9; every diagram on `/ja/` takes its labels from `docs/ja/`, with the keys of the English block, and no label overflows its place at 390 and 1440 px | nothing |
-| 6 | 2.x under `/v2/` (Q4); `site-v2.yml` and `site-dispatch.yml` on `master` (5.3) | `/v2/` and its banner; the two workflows on `master` | no broken link under `/v2/`; the banner on every 2.x page; 2.x and 3.x search results do not mix; the author's local `NGX_MRUBY_V2_TREE=DIR npm run check:ci` fails when a pull request to `master` breaks a `/v2/` link; `site-v2.yml` runs only on "Run workflow"; a merge into `master` that changes `docs/` starts a `site.yml` run on `next` (`gh run list --workflow site.yml --branch next --event workflow_dispatch`) | nothing |
+| 6 | v2 under `/v2/` (Q4); `site-v2.yml` and `site-dispatch.yml` on `master` (5.3) | `/v2/` and its banner; the two workflows on `master` | no broken link under `/v2/`; the banner on every v2 page; v2 and v3 search results do not mix; the author's local `NGX_MRUBY_V2_TREE=DIR npm run check:ci` fails when a pull request to `master` breaks a `/v2/` link; `site-v2.yml` runs only on "Run workflow"; a merge into `master` that changes `docs/` starts a `site.yml` run on `next` (`gh run list --workflow site.yml --branch next --event workflow_dispatch`) | nothing |
 | 7 | switch ngx.mruby.org: settings 1 and 2 of 5.3 in that order, then the pull request that adds the deploy job; on `master`, the text that says `gh-pages` holds the site or that the switch is a pull request to it, all from #568: the branch paragraph of `README.md`, and in `docs/DEVELOPMENT.md` the last sentence of promotion step 7 and the open questions "Who gives the go for the promotion and changes the repository settings in steps 2 and 3" and "Which version the site shows after the promotion"; the move of 5.2 added to "Promoting v3 to master"; Google Analytics removed (Q6), the verification file kept (Q5); Discussions turned on and linked from Contributing, the wiki turned off after the launch (Q9) | the live site at https://ngx.mruby.org/ | `https://ngx.mruby.org/` answers 200 with the deployed `index.html`; `http://` redirects to `https://`; `/googleba3435e4002729b6.html` answers 200 with its 54 bytes unchanged; no analytics script in the built site; the `github-pages` environment read back with `gh api` has custom branch policies, and its deployment branch policies list only `next`; the first deployment, and the one after a `docs/` change merged into `master`, come from `next` (`gh api repos/matsumotory/ngx_mruby/deployments?environment=github-pages`); Lighthouse on the live home page | the date of the switch; the owner changes settings 1 and 2 of 5.3 and the custom domain, and gives the go for the session to turn on Discussions and turn off the wiki with `gh api` |
 | 8 | agent proxy how-to with `examples/agent-proxy/` (v3-plan step 7, part (e)); the samples of each planned feature of 3.5 as it merges | the how-to page and its samples | the example starts in CI and answers the requests of its README; each new sample names its case; Claude Code and Codex named only after both have run against the reference proxy; a session runs both before `v3.0.0-rc.1` (item 17 of section 7 of the v3 plan), after stating the keys, the models, the number of requests and the estimated cost and getting the owner's permission for that run (done on 2026-12-08 with the version of #945) | nothing |
 
@@ -1589,7 +1588,7 @@ runs in parallel from its step 4. Step 2 comes before the pages of step 4,
 because the tokens and the four choices of 4.12 change every page. That plan
 tags `v3.0.0-beta.1` when the migration guide and the examples exist, and
 `v3.0.0-rc.1` when the site and the examples are complete. The switch of
-step 7 can come before rc.1, with 3.x pages under the banner of 3.4.
+step 7 can come before rc.1, with v3 pages under the banner of 3.4.
 
 After step 5, a Codex session moves the site from Starlight to Astro alone
 and components of the repository's own, as 5.4 describes (the owner's
@@ -1600,7 +1599,7 @@ Layer 1 of 5.4 was introduced in
 beside Starlight. The final migration removes that temporary dual-shell
 configuration: all routes use Astro and repository-owned components, with no
 Starlight dependency or shell flag. Copied code retains its MIT attribution.
-Acceptance compares a base-commit build with the head using identical 2.x
+Acceptance compares a base-commit build with the head using identical v2
 input, then checks browser behavior and layout in the two configured patterns.
 The acceptance passes; #713 quotes the commits and the results.
 The lockfile now has 417 package entries excluding the root, down from 466
@@ -2096,7 +2095,7 @@ presentation only, not the execution model or machine-readable source.
 ### v3 use-case homepage, 2026-10-30
 
 The owner asked for v3 as the main subject, concrete first-user use cases,
-large diagrams and less introductory text; stable 2.7 keeps a clear secondary
+large diagrams and less introductory text; stable v2 keeps a clear secondary
 entry. The same request permitted metal reflections, depth and motion on
 this homepage; the rebrand replaced them with the flat design of
 `site/DESIGN.md`, so no page has a gradient or a shadow. Decorative
@@ -2454,9 +2453,9 @@ or fix the layout when the answer is none.
 
 ### Sharing and README identity, 2026-10-29
 
-Two product-level sharing cards: `ngx-mruby-share-stable-2.png` for the 2.x
+Two product-level sharing cards: `ngx-mruby-share-stable-2.png` for the v2
 pages under `/v2/` ("Ruby inside nginx. HTTP and stream.") and
-`ngx-mruby-share-v3-4.png` for the 3.x pages and the README ("ngx_mruby
+`ngx-mruby-share-v3-4.png` for the v3 pages and the README ("ngx_mruby
 3.x", in development, "Model API routing in nginx."). They make no
 performance claim; page titles, descriptions and canonical URLs stay
 page-specific. `site/scripts/render-brand.mjs` draws them from the flat C

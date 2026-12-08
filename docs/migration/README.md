@@ -1,16 +1,16 @@
-# Migrating from ngx_mruby 2.x to 3.0.0
+# Migrating from ngx_mruby v2 to v3.0.0
 
 This guide is for moving scripts, configurations and builds from ngx_mruby
-2.x to ngx_mruby 3.0.0. Each change that it covers is described once, under
+v2 to ngx_mruby v3.0.0. Each change that it covers is described once, under
 [Behavior changes: read before upgrading](../releases/v3.0.0.md#behavior-changes-read-before-upgrading)
-in the release notes of v3.0.0: what 2.x did, what 3.0.0 does, what is
+in the release notes of v3.0.0: what v2 did, what v3.0.0 does, what is
 affected and what to do. This guide links to each of those entries and adds
 the steps and examples: how to find the scripts and builds that an entry
 affects, what a change looks like in a script, and how to check the
-result. Read the release notes of the 2.x releases newer than the version
+result. Read the release notes of the v2 releases newer than the version
 you run first ([docs/releases](../releases/)).
 
-ngx_mruby 2.x bundles mruby 3.3.0. The development line of ngx_mruby 3
+ngx_mruby v2 bundles mruby 3.3.0. ngx_mruby v3, in development,
 bundles mruby 4.1.0, which the v3 plan (`docs/proposals/v3-plan.md`,
 section 7, decision 1) sets as the mruby of v3. The pre-releases up to
 `v3.0.0-alpha.5` bundle 4.1.0-rc2, which differs from 4.1.0 only in its
@@ -22,7 +22,7 @@ and, for 4.1, `NEWS.md` in `mruby/`.
 ## Steps
 
 1. Check how you build the module: [Builds](#builds).
-2. Find the directives that 3.0.0 refuses or runs in more locations, and change them: [Configurations](#configurations).
+2. Find the directives that v3.0.0 refuses or runs in more locations, and change them: [Configurations](#configurations).
 3. Find the scripts that an entry affects, and change them: [Scripts](#scripts).
 4. Update log parsers and alerts: [Log monitoring](#log-monitoring).
 5. If you maintain an mrbgem or other C code that uses the mruby C API,
@@ -45,10 +45,10 @@ and, for 4.1, `NEWS.md` in `mruby/`.
   'ngx_http_listen_opt_t' has no member named 'type'
   ```
 
-  To keep nginx 1.28 or 1.26, stay on 2.x (the branch `v2.x` or the
+  To keep nginx 1.28 or 1.26, stay on v2 (the branch `v2.x` or the
   latest `v2.*` tag), which is supported for twelve months after v3.0.0
   ([Supported versions](../../SECURITY.md#supported-versions)). With
-  nginx 1.24, 2.x builds only without `--with-stream`.
+  nginx 1.24, v2 builds only without `--with-stream`.
 - Build with Ruby 3.0 or later: the build of the bundled mruby stops on
   Ruby 2.x
   ([Building the bundled mruby needs Ruby 3.0 or later](../releases/v3.0.0.md#building-the-bundled-mruby-needs-ruby-30-or-later-678)).
@@ -115,7 +115,7 @@ and, for 4.1, `NEWS.md` in `mruby/`.
   effect. A server that gets its certificates with `Nginx::SSL::ACME`
   moves to nginx's
   [ngx_http_acme_module](https://nginx.org/en/docs/http/ngx_http_acme_module.html)
-  (nginx-acme) before the upgrade, or stays on 2.x. This finds the
+  (nginx-acme) before the upgrade, or stays on v2. This finds the
   builds and the configurations that use them:
 
   ```sh
@@ -168,8 +168,8 @@ repository. Builds with `build.sh` do not change.
   `mruby_stream_init_code`, of `mruby_stream_init_worker` and
   `mruby_stream_init_worker_code`, or of `mruby_stream_exit_worker` and
   `mruby_stream_exit_worker_code`. Keep the later directive of each, whose
-  code ran on 2.x, and remove the others. `nginx -t` with the module of
-  3.0.0 names the second directive and its line:
+  code ran on v2, and remove the others. `nginx -t` with the module of
+  v3.0.0 names the second directive and its line:
 
   ```
   nginx: [emerg] "mruby_stream_code" directive is duplicated in /etc/nginx/nginx.conf:42
@@ -194,7 +194,7 @@ repository. Builds with `build.sh` do not change.
   locations and its `if` blocks, unless such a level gives a filter of the
   same kind of its own. Check that the filter can run for every response
   there, such as those of static files and upstreams, and move a filter
-  that should run in some locations only into those locations. On 2.x,
+  that should run in some locations only into those locations. On v2,
   such a filter ran in none of these locations, except that one in a
   `server {}` block ran for the requests that matched no location.
 
@@ -236,7 +236,7 @@ repository. Builds with `build.sh` do not change.
 
   With nginx 1.31 built with `--with-http_ssl_module`, such a block now
   counts the time to the header of each response and prefers the server
-  that sends it sooner, as with nginx's own `keepalive`; 2.x before 2.7.17
+  that sends it sooner, as with nginx's own `keepalive`; v2 before v2.7.17
   sent as many requests to a server that answers after a second as to one that
   answers at once. A block that should not weigh the time of the header
   needs another method, such as `least_conn`.
@@ -244,14 +244,14 @@ repository. Builds with `build.sh` do not change.
   nothing to change. When the upstream answers before nginx has sent the
   whole request body, the connection is closed instead of kept for a later
   request, as nginx's own `keepalive` does, and the next request opens a
-  new connection. 2.7.17 does the same.
+  new connection. v2.7.17 does the same.
 - [`mruby_upstream_keepalive` does not keep an upstream connection it cannot shut down in a module built without SSL](../releases/v3.0.0.md#mruby_upstream_keepalive-does-not-keep-an-upstream-connection-it-cannot-shut-down-in-a-module-built-without-ssl):
   nothing to change in a configuration. A module built with `--with-compat`
   and without `--with-http_ssl_module`, loaded into an nginx that has SSL,
   no longer keeps the connections to an `https` upstream of a block with
   `mruby_upstream_keepalive`: nginx opens one for each request and closes
   it. To reuse them, build the module with `--with-http_ssl_module`.
-  2.7.17 does the same.
+  v2.7.17 does the same.
 - [An `mruby_set` or `mruby_set_code` argument that interpolates a variable no longer ends the worker or leaves the request without a response](../releases/v3.0.0.md#an-mruby_set-or-mruby_set_code-argument-that-interpolates-a-variable-no-longer-ends-the-worker-or-leaves-the-request-without-a-response-921-923):
   nothing to change in a configuration. If you build the module on nginx
   1.31.3, 1.30.4 or 1.30.5, find the directives,
@@ -263,9 +263,9 @@ repository. Builds with `build.sh` do not change.
   and look for those with arguments after `mruby_set $VARNAME
   /PATH/TO/SCRIPT.rb [cache];` or `mruby_set_code $VARNAME 'CODE';`, one
   or more of which interpolate a variable (two or more such extra
-  arguments for `mruby_set`). On 2.x before 2.7.19, on those versions of
+  arguments for `mruby_set`). On v2 before v2.7.19, on those versions of
   nginx, a request to such a location ended the worker or got no response,
-  depending on the memory layout; with 3.0.0 it is answered. On the other
+  depending on the memory layout; with v3.0.0 it is answered. On the other
   versions of nginx the response is the same.
 - [The variables `$mruby_event_count`, `$mruby_event_last`, `$mruby_event_first_time` and `$mruby_event_oversize` belong to ngx_mruby](../releases/v3.0.0.md#the-variables-mruby_event_count-mruby_event_last-mruby_event_first_time-and-mruby_event_oversize-belong-to-ngx_mruby-931):
   look for a configuration that defines one of these names,
@@ -276,7 +276,7 @@ repository. Builds with `build.sh` do not change.
 
   with `set`, `map`, `mruby_set`, `mruby_variable` or the directive of
   another module, and rename that variable there and in the scripts that read it
-  with `Nginx::Var`. `nginx -t` with the module of 3.0.0 refuses such a
+  with `Nginx::Var`. `nginx -t` with the module of v3.0.0 refuses such a
   definition:
 
   ```
@@ -318,7 +318,7 @@ not enough, and show the change.
 
   ```ruby
   h = {"q" => "x"}
-  Nginx.rputs h.to_s               # 2.x: {"q"=>"x"}   3.0.0: {"q" => "x"}
+  Nginx.rputs h.to_s               # v2: {"q"=>"x"}   v3.0.0: {"q" => "x"}
   Nginx.rputs JSON.generate(h)     # {"q":"x"} on both
   ```
 
@@ -326,14 +326,14 @@ not enough, and show the change.
   the same search for a Set; `set.to_a.join(",")` gives the same string on
   both versions. The search above also finds `flatten_merge`:
   `s.flatten_merge(t)` becomes `s.merge(Set.new(t).flatten)`, which gives
-  on both versions the Set that `s.flatten_merge(t)` gave on 2.x, when `t`
+  on both versions the Set that `s.flatten_merge(t)` gave on v2, when `t`
   is a Set or an Array. `s.merge(t.flatten)` gives that Set only when `t`
   is a Set: for an Array `t`, `Array#flatten` flattens the Arrays inside it
   and keeps the Sets, where `flatten_merge` did the opposite:
 
   ```ruby
   t = [2, Set.new([3])]
-  Set.new([1]).flatten_merge(t)            # 2.x: the Set of 1, 2 and 3   3.0.0: NoMethodError
+  Set.new([1]).flatten_merge(t)            # v2: the Set of 1, 2 and 3   v3.0.0: NoMethodError
   Set.new([1]).merge(Set.new(t).flatten)   # the Set of 1, 2 and 3 on both
   Set.new([1]).merge(t.flatten)            # the Set of 1, 2 and a Set that holds 3, on both
   ```
@@ -343,7 +343,7 @@ not enough, and show the change.
   `undefined method` in scripts.
 
   ```ruby
-  e.message == "undefined method 'foo'"   # 2.x: true   3.0.0: false (the message goes on with " for NilClass")
+  e.message == "undefined method 'foo'"   # v2: true   v3.0.0: false (the message goes on with " for NilClass")
   ```
 
   Rescue `NoMethodError` itself instead of comparing the message.
@@ -376,10 +376,10 @@ not enough, and show the change.
     end
   end
 
-  Router.new.pick(r)           # 2.x: works   3.0.0: NoMethodError
+  Router.new.pick(r)           # v2: works   v3.0.0: NoMethodError
   Router.new.send(:pick, r)    # works on both
 
-  1.Integer("3")               # 2.x: 3   3.0.0: NoMethodError (private method 'Integer' called for Integer)
+  1.Integer("3")               # v2: 3   v3.0.0: NoMethodError (private method 'Integer' called for Integer)
   Kernel.Integer("3")          # 3 on both
   Integer("3")                 # 3 on both
   ```
@@ -393,7 +393,7 @@ not enough, and show the change.
 
   ```ruby
   module Plugin
-    def self.append_features(base)   # 3.0.0: never called, and no error
+    def self.append_features(base)   # v3.0.0: never called, and no error
       base.extend(ClassMethods)
       super
     end
@@ -417,7 +417,7 @@ not enough, and show the change.
 
   ```ruby syntax-error
   def setup
-    Table = {}                       # 3.0.0: SyntaxError when the script is compiled
+    Table = {}                       # v3.0.0: SyntaxError when the script is compiled
     Object.const_set(:Table, {})     # works on both
   end
   ```
@@ -432,7 +432,7 @@ not enough, and show the change.
 
   ```ruby
   @id = 7
-  Nginx.rputs "Ticket #@id"     # 2.x: Ticket #@id   3.0.0: Ticket 7
+  Nginx.rputs "Ticket #@id"     # v2: Ticket #@id   v3.0.0: Ticket 7
   Nginx.rputs "Ticket \#@id"    # Ticket #@id on both
   Nginx.rputs 'Ticket #@id'     # Ticket #@id on both
   ```
@@ -443,17 +443,17 @@ not enough, and show the change.
 - [Float values have no bit operations](../releases/v3.0.0.md#float-values-have-no-bit-operations-561):
   look for `<<`, `>>`, `&`, `|`, `^` and `~` applied to a value that can be
   a Float: the result of `to_f`, of `Float()` or of arithmetic with a
-  Float. The entry says how to get the number that 2.x gave.
+  Float. The entry says how to get the number that v2 gave.
 
   ```ruby
   x = 1.5
-  x << 1                # 2.x: 3   3.0.0: NoMethodError
-  (x * 2).to_i          # 3, the number of 2.x for x << 1
+  x << 1                # v2: 3   v3.0.0: NoMethodError
+  (x * 2).to_i          # 3, the number of v2 for x << 1
   x.to_i << 1           # 2, another number
   ```
 
 - [`String#valid_encoding?` is not in the default build](../releases/v3.0.0.md#stringvalid_encoding-is-not-in-the-default-build-561):
-  the search above finds it. With the default `build_config.rb` of 2.x the
+  the search above finds it. With the default `build_config.rb` of v2 the
   method returned `true` for every string, so a check like this one never
   rejected a request and can be removed:
 
@@ -474,7 +474,7 @@ not enough, and show the change.
   nothing to change in the scripts. A `return` inside a block or the body
   of `for` at the top level of handler code no longer raises
   `LocalJumpError`: the handler answers with the response that its code set
-  before the `return`, where 2.x answered 500 (2.7.0 answered 200 with the
+  before the `return`, where v2 answered 500 (v2.7.0 answered 200 with the
   output that a content handler had written before it). Log alerts on
   `unexpected return (LocalJumpError)` no longer fire for it.
 - [A content handler that ends without output answers 200 with an empty body instead of 500](../releases/v3.0.0.md#a-content-handler-that-ends-without-output-answers-200-with-an-empty-body-instead-of-500-574):
@@ -483,13 +483,13 @@ not enough, and show the change.
   when a condition holds, one that passes a value that can be `""` or
   `nil` to `Nginx.rputs`, one that only sets response headers, and one
   that ends with `Nginx.return Nginx::HTTP_OK` or another status from 200
-  to 299 other than 201 and 204. On 3.0.0 they answer that status (200
-  when none is set) with `Content-Length: 0`; on 2.7.1 they answered 500.
+  to 299 other than 201 and 204. On v3.0.0 they answer that status (200
+  when none is set) with `Content-Length: 0`; on v2.7.1 they answered 500.
   A handler that relied on the 500 sets the status that it means:
 
   ```ruby
   body = Nginx::Request.new.headers_in["X-Answer"].to_s
-  Nginx.rputs body                       # body "": 2.7.1 answers 500   3.0.0 answers 200 with Content-Length: 0
+  Nginx.rputs body                       # body "": v2.7.1 answers 500   v3.0.0 answers 200 with Content-Length: 0
 
   if body.empty?
     Nginx.return Nginx::HTTP_NOT_FOUND   # 404 on both
@@ -502,7 +502,7 @@ not enough, and show the change.
   nothing to change. A body filter that sets `""` with
   `Nginx::Filter#body=` or `#output`, or leaves the body of a response
   without a body empty, sends the status with `Content-Length: 0`, where
-  2.7.2 and earlier closed the connection without a byte; 2.7.3 sends it
+  v2.7.2 and earlier closed the connection without a byte; v2.7.3 sends it
   as well.
 - [An mruby body filter no longer runs a second time on the empty buffer at the end of a proxied response](../releases/v3.0.0.md#an-mruby-body-filter-no-longer-runs-a-second-time-on-the-empty-buffer-at-the-end-of-a-proxied-response):
   nothing to change. In a location with an mruby body filter that writes
@@ -511,7 +511,7 @@ not enough, and show the change.
   `Nginx.rputs` or `Nginx.echo` and declined, the filter no longer runs a
   second time on the empty buffer at the end of the response, so no bytes
   follow the response. A guard such as `unless f.body.empty?` can stay or
-  go. 2.7.15 does the same.
+  go. v2.7.15 does the same.
 - [The accessors of `Nginx::Var` become methods of `Nginx::Var` at their first use in a worker](../releases/v3.0.0.md#the-accessors-of-nginxvar-become-methods-of-nginxvar-at-their-first-use-in-a-worker-610):
   the search above finds `respond_to?`, `method_defined?`, `instance_methods`
   and `methods`; look at the ones on an `Nginx::Var` or on `Nginx::Var`
@@ -520,7 +520,7 @@ not enough, and show the change.
 
   ```ruby
   v = Nginx::Var.new
-  v.respond_to?(:request_method)   # 2.x: false   3.0.0: true after the first v.request_method in the worker
+  v.respond_to?(:request_method)   # v2: false   v3.0.0: true after the first v.request_method in the worker
   v.exist?("request_method")       # true on both
   ```
 
@@ -565,7 +565,7 @@ not enough, and show the change.
   d.close
   begin
     d.read
-  rescue RuntimeError            # 2.x: rescued   3.0.0: not rescued (IOError)
+  rescue RuntimeError            # v2: rescued   v3.0.0: not rescued (IOError)
   end
   begin
     d.read
@@ -586,12 +586,12 @@ not enough, and show the change.
   ```
 
   ```ruby
-  ENV.to_hash               # 3.0.0: NoMethodError
-  ENV.to_h                  # 3.0.0: the Hash   2.x: NoMethodError
+  ENV.to_hash               # v3.0.0: NoMethodError
+  ENV.to_h                  # v3.0.0: the Hash   v2: NoMethodError
   ENV.keys.each_with_object({}) { |k, h| h[k] = ENV[k] }   # the Hash on both
-  exit                      # 2.x: ends the worker process   3.0.0: SystemExit, the handler answers 500
+  exit                      # v2: ends the worker process   v3.0.0: SystemExit, the handler answers 500
   Nginx.return Nginx::HTTP_SERVICE_UNAVAILABLE              # 503 on both; the code then runs to its end
-  sleep                     # 2.x: waits until a signal comes   3.0.0: ArgumentError
+  sleep                     # v2: waits until a signal comes   v3.0.0: ArgumentError
   ```
 
   Start other processes outside nginx instead of `fork` and `system`, and
@@ -609,9 +609,9 @@ not enough, and show the change.
 
   ```ruby
   d = Digest::SHA256.new.update("ab")
-  d.dup.update("c").hexdigest   # 2.x: the SHA-256 of "c"   3.0.0: the SHA-256 of "abc"
+  d.dup.update("c").hexdigest   # v2: the SHA-256 of "c"   v3.0.0: the SHA-256 of "abc"
   Digest::SHA256.new.update("c").hexdigest   # the SHA-256 of "c" on both
-  SecureRandom.urlsafe_base64(32).size       # 2.x: 22   3.0.0: 43
+  SecureRandom.urlsafe_base64(32).size       # v2: 22   v3.0.0: 43
   SecureRandom.urlsafe_base64.size           # 22 on both
   ```
 
@@ -623,7 +623,7 @@ not enough, and show the change.
   u = Nginx::Upstream.new "backend"
   begin
     u.server = "192.0.2.1:notaport"
-  rescue RuntimeError                # 2.x: rescued   3.0.0: not rescued (ArgumentError)
+  rescue RuntimeError                # v2: rescued   v3.0.0: not rescued (ArgumentError)
   end
   begin
     u.server = "192.0.2.1:notaport"
@@ -636,7 +636,7 @@ not enough, and show the change.
   when the script reads the value from a request or a file.
 
   ```ruby
-  u.server = "localhost:8080"        # 2.x: resolved while the worker waits   3.0.0: ArgumentError
+  u.server = "localhost:8080"        # v2: resolved while the worker waits   v3.0.0: ArgumentError
   u.server = "127.0.0.1:8080"        # works on both
   ```
 
@@ -660,11 +660,11 @@ not enough, and show the change.
   default build:
 
   ```ruby
-  Base64.encode(s)          # 3.0.0: NameError (uninitialized constant Base64)
+  Base64.encode(s)          # v3.0.0: NameError (uninitialized constant Base64)
   [s].pack('m0')            # the same string on both
-  Base64.decode(b)          # 3.0.0: NameError
+  Base64.decode(b)          # v3.0.0: NameError
   b.unpack1('m')            # the same string on both
-  Dir.tmpdir                # 3.0.0: NoMethodError
+  Dir.tmpdir                # v3.0.0: NoMethodError
   ENV['TMPDIR'] || '/tmp'   # works on both
   ```
 
@@ -680,14 +680,14 @@ not enough, and show the change.
 
   ```ruby
   Nginx::Async.sleep 100
-  # 2.x: without a result, the request reached its content and the connection closed
-  # 3.0.0: without a result, nginx allows the request under satisfy any
+  # v2: without a result, the request reached its content and the connection closed
+  # v3.0.0: without a result, nginx allows the request under satisfy any
   Nginx.return Nginx::HTTP_FORBIDDEN unless allowed?   # on both: denies under satisfy all; under satisfy any nginx tries the other access handlers
   ```
 
 - [An access or post_read handler that writes output ends the request after the response](../releases/v3.0.0.md#an-access-or-post_read-handler-that-writes-output-ends-the-request-after-the-response-715):
   nothing to change. Such a handler answers once and nginx keeps the
-  connection, where 2.x went on with the phases and closed it; log alerts
+  connection, where v2 went on with the phases and closed it; log alerts
   on its `header already sent` lines no longer fire.
 - [A handler that sets no result does not take the result of an earlier handler](../releases/v3.0.0.md#a-handler-that-sets-no-result-does-not-take-the-result-of-an-earlier-handler-715):
   look for a server rewrite, rewrite, post_read or access handler that calls
@@ -700,7 +700,7 @@ not enough, and show the change.
 
   ```ruby
   # mruby_content_handler_code, on a server whose server rewrite handler returns Nginx::DECLINED
-  Nginx.rputs body if body    # no body: 2.x went on to the static module   3.0.0 answers 200 with Content-Length: 0
+  Nginx.rputs body if body    # no body: v2 went on to the static module   v3.0.0 answers 200 with Content-Length: 0
   Nginx.return Nginx::DECLINED unless body   # goes on to the static module on both
   ```
 
@@ -713,13 +713,13 @@ not enough, and show the change.
 - [A rewrite or server rewrite handler that ends without a result goes on to the next phase handler](../releases/v3.0.0.md#a-rewrite-or-server-rewrite-handler-that-ends-without-a-result-goes-on-to-the-next-phase-handler-720):
   look at the `mruby_rewrite_handler*` and `mruby_server_rewrite_handler*`
   handlers that can end without `Nginx.return` or with
-  `Nginx.return Nginx::OK`. On 2.x nginx ended such a request without a
-  response; on 3.0.0 it goes on to the content of the location. A handler
+  `Nginx.return Nginx::OK`. On v2 nginx ended such a request without a
+  response; on v3.0.0 it goes on to the content of the location. A handler
   that should end the request returns the status it means:
 
   ```ruby
   # mruby_rewrite_handler_code
-  Nginx::Var.new.set "backend", "a"          # no result: 2.x sends no response   3.0.0 goes on
+  Nginx::Var.new.set "backend", "a"          # no result: v2 sends no response   v3.0.0 goes on
   Nginx.return Nginx::HTTP_FORBIDDEN if deny # 403 on both
   ```
 
@@ -730,33 +730,33 @@ not enough, and show the change.
 
   ```ruby
   Nginx::Async.sleep 100
-  res = Nginx::Async::HTTP.sub_request "/backend"   # 2.7.3: RuntimeError, 500   3.0.0: the response
+  res = Nginx::Async::HTTP.sub_request "/backend"   # v2.7.3: RuntimeError, 500   v3.0.0: the response
   Nginx.rputs res.body
   ```
 
 - [A handler that waits for `Nginx::Async::HTTP.sub_request` runs its code once and ends as without the wait](../releases/v3.0.0.md#a-handler-that-waits-for-nginxasynchttpsub_request-runs-its-code-once-and-ends-as-without-the-wait-722):
   nothing to change for most scripts. An access or post_read handler that
-  calls `sub_request` runs once for the request on 3.0.0; work that
+  calls `sub_request` runs once for the request on v3.0.0; work that
   counted on the code running again after the subrequest goes after the
   call, where its response is available.
 
 - [A UDP stream session runs its code once: datagrams that arrive while the code waits do not start it again](../releases/v3.0.0.md#a-udp-stream-session-runs-its-code-once-datagrams-that-arrive-while-the-code-waits-do-not-start-it-again-727):
   look for `Nginx::Stream::Async.sleep` in the code of `listen ... udp`
-  servers. On 3.0.0 the code runs once for the session; datagrams that
+  servers. On v3.0.0 the code runs once for the session; datagrams that
   arrive during the sleep do not start it again.
 - [A stream session that waits when `worker_shutdown_timeout` expires ends then](../releases/v3.0.0.md#a-stream-session-that-waits-when-worker_shutdown_timeout-expires-ends-then-727):
   nothing to change; with `worker_shutdown_timeout`, a stream session whose
   code still sleeps when the timeout expires ends without the code after
   the sleep.
 - [`Nginx.redirect` with a local URI takes effect when the handler ends](../releases/v3.0.0.md#nginxredirect-with-a-local-uri-takes-effect-when-the-handler-ends-728):
-  look for `Nginx.redirect` with a path in the handlers. On 3.0.0 the code
+  look for `Nginx.redirect` with a path in the handlers. On v3.0.0 the code
   after the call runs before the target; its output and its status are not
   sent, while the response headers that it sets and the arguments of the
   request that it changes reach the target:
 
   ```ruby
   Nginx.redirect "/backend"
-  Nginx.rputs "fallback"       # 2.x: sent with the answer of /backend   3.0.0: not sent, warn line
+  Nginx.rputs "fallback"       # v2: sent with the answer of /backend   v3.0.0: not sent, warn line
   return                        # leave the handler when the code after the call should not run
   ```
 - [`Nginx.rputs`, `Nginx.echo`, `Nginx.redirect` and `Nginx::Filter#body=` raise `TypeError` when `to_s` of the argument does not return a String](../releases/v3.0.0.md#nginxrputs-nginxecho-nginxredirect-and-nginxfilterbody-raise-typeerror-when-to_s-of-the-argument-does-not-return-a-string-776):
@@ -774,15 +774,15 @@ not enough, and show the change.
   after one that failed. For a subrequest that ends before a response
   header, such as one whose upstream cannot be reached or does not answer
   within `proxy_read_timeout`, or one that nginx answers with `return
-  404;`, 3.0.0 gives the status that nginx finished the subrequest with
+  404;`, v3.0.0 gives the status that nginx finished the subrequest with
   (500 when it has none from 100 up), an empty body and the subrequest's
-  own headers. 2.7.18 does the same.
-- [A second `Nginx::Async` operation after a subrequest, and the response written after a subrequest that follows a sleep, run instead of raising the `RuntimeError` of 2.7.18](../releases/v3.0.0.md#a-second-nginxasync-operation-after-a-subrequest-and-the-response-written-after-a-subrequest-that-follows-a-sleep-run-instead-of-raising-the-runtimeerror-of-2718-722-915):
+  own headers. v2.7.18 does the same.
+- [A second `Nginx::Async` operation after a subrequest, and the response written after a subrequest that follows a sleep, run instead of raising the `RuntimeError` of v2.7.18](../releases/v3.0.0.md#a-second-nginxasync-operation-after-a-subrequest-and-the-response-written-after-a-subrequest-that-follows-a-sleep-run-instead-of-raising-the-runtimeerror-of-v2718-722-915):
   look for a `rescue` of `RuntimeError` around a second
   `Nginx::Async::HTTP.sub_request` or `Nginx::Async.sleep` after a
   `sub_request`, and around `Nginx.rputs` or `Nginx.echo` after a
   `sub_request` that follows `Nginx::Async.sleep` in a rewrite or access
-  handler. 2.7.18 and 2.7.19 raise there; 3.0.0 runs the second operation
+  handler. v2.7.18 and v2.7.19 raise there; v3.0.0 runs the second operation
   and writes the response, so the `rescue` is not reached and the request
   gets the handler's answer instead of 500. Remove such a `rescue`, or keep
   it in a script that runs on both lines. A handler that declined after
@@ -797,11 +797,11 @@ not enough, and show the change.
 - [Output is sent with the status that the handler set, and `error_page` does not apply to it](../releases/v3.0.0.md#output-is-sent-with-the-status-that-the-handler-set-and-error_page-does-not-apply-to-it-779-783):
   look for `Nginx.return`, `Nginx.send_header` and `Nginx.status_code=`
   before and after `Nginx.rputs` or `Nginx.echo` in the handlers, and for
-  `error_page` in the locations of those handlers. On 3.0.0 the output goes
+  `error_page` in the locations of those handlers. On v3.0.0 the output goes
   out with the status, and an `error_page` for that status does not apply:
 
   ```ruby
-  # 2.x: nginx's 401 page, or the page of an error_page for 401   3.0.0: 401 with the JSON
+  # v2: nginx's 401 page, or the page of an error_page for 401   v3.0.0: 401 with the JSON
   Nginx.rputs '{"error":"no key"}'
   Nginx.return Nginx::HTTP_UNAUTHORIZED
   ```
@@ -811,17 +811,17 @@ not enough, and show the change.
   status without output. After output, 301, 302, 303, 307 and 308 get no
   `Location` unless the script sets it with `Nginx::Headers_out`, and a
   status below 200 answers 500. A status set before the first output
-  follows the same rule on 3.0.0, where 2.x sent the output with 200: a
+  follows the same rule on v3.0.0, where v2 sent the output with 200: a
   handler that means 200 calls `Nginx.return Nginx::HTTP_OK` after the
   output. `Nginx::HTTP_CLOSE` (444) with output, before or after it, sends
-  nothing and closes the connection, as 2.x does for 444 after the output;
-  2.x sent output written after 444 with 200.
+  nothing and closes the connection, as v2 does for 444 after the output;
+  v2 sent output written after 444 with 200.
 - [Methods that have no effect in a handler raise a `RuntimeError` there](../releases/v3.0.0.md#methods-that-have-no-effect-in-a-handler-raise-a-runtimeerror-there-826):
   look in the code of `mruby_log_handler*`, `mruby_output_header_filter*`,
   `mruby_output_body_filter*`, `mruby_set` and `mruby_set_code` for the
   methods of the rows below whose handler is in the third column, and for
-  `Nginx::Filter#body` outside a body filter. On 3.0.0 each such call
-  raises a `RuntimeError` that names the method and the handler, where 2.x
+  `Nginx::Filter#body` outside a body filter. On v3.0.0 each such call
+  raises a `RuntimeError` that names the method and the handler, where v2
   returned without an effect on the response. Remove the call, or move it
   to a handler of the second column.
 
@@ -839,21 +839,21 @@ not enough, and show the change.
 
   ```ruby
   # in mruby_log_handler_code
-  Nginx::Request.new.headers_out["X-Cost"] = cost   # 2.x: no effect   3.0.0: RuntimeError
+  Nginx::Request.new.headers_out["X-Cost"] = cost   # v2: no effect   v3.0.0: RuntimeError
   Nginx::Var.new.cost = cost.to_s                   # both: access_log writes $cost
   ```
 - [`Nginx.redirect` with a local URI raises a `RuntimeError` in `mruby_set` handlers and output filters](../releases/v3.0.0.md#nginxredirect-with-a-local-uri-raises-a-runtimeerror-in-mruby_set-handlers-and-output-filters-833):
   look for `Nginx.redirect` with a path in the code of `mruby_set`,
   `mruby_set_code`, `mruby_output_header_filter*` and
-  `mruby_output_body_filter*`. On 3.0.0 the call raises a `RuntimeError`
-  and makes no internal redirect, where 2.x ran the handlers of the other
+  `mruby_output_body_filter*`. On v3.0.0 the call raises a `RuntimeError`
+  and makes no internal redirect, where v2 ran the handlers of the other
   location inside the call. Move the call to a rewrite or access handler,
   where the redirect takes effect when the handler ends:
 
   ```ruby
-  # in mruby_set_code: 2.x: the redirect runs inside the call   3.0.0: RuntimeError, the variable is empty
+  # in mruby_set_code: v2: the redirect runs inside the call   v3.0.0: RuntimeError, the variable is empty
   Nginx.redirect "/backend"
-  # in mruby_rewrite_handler_code: the redirect takes effect when the handler ends, on 3.0.0
+  # in mruby_rewrite_handler_code: the redirect takes effect when the handler ends, on v3.0.0
   Nginx.redirect "/backend"
   ```
 
@@ -861,18 +861,18 @@ not enough, and show the change.
   look for assignments with `Nginx::Var` (`v.<name> =` and `set`), and
   for the `error` lines `is not found`, `not changeable` and
   `is not assinged` of `ngx_mrb_var_set_vector` and `ngx_mrb_var_set_func`
-  in the `error.log` of a 2.x server, which name the variables that such
-  an assignment missed. On 3.0.0 the assignment raises `NameError` for a
+  in the `error.log` of a v2 server, which name the variables that such
+  an assignment missed. On v3.0.0 the assignment raises `NameError` for a
   name that nginx does not know and `RuntimeError` for a variable that
-  nginx does not let scripts change, or keeps no value of, where 2.x
+  nginx does not let scripts change, or keeps no value of, where v2
   logged the line, returned `nil` and went on. Declare the variable with
   `set` or `mruby_variable`, or change the request with the setters of
   `Nginx::Request` and `Nginx::Headers_in`:
 
   ```ruby
   v = Nginx::Var.new
-  v.backend_url = "http://10.0.0.2/"   # no set or mruby_variable declares $backend_url: 2.x: nil and an error line   3.0.0: NameError
-  v.uri = "/other"                      # 2.x: nil and an error line   3.0.0: RuntimeError
+  v.backend_url = "http://10.0.0.2/"   # no set or mruby_variable declares $backend_url: v2: nil and an error line   v3.0.0: NameError
+  v.uri = "/other"                      # v2: nil and an error line   v3.0.0: RuntimeError
   Nginx::Request.new.uri = "/other"     # changes the URI on both
   ```
 
@@ -883,7 +883,7 @@ not enough, and show the change.
   look for `headers_in` and `headers_out` with `delete`, with
   `Content-Type`, `Location`, `Date` or `Server` in any case, and with
   `[]=` before `proxy_pass` or `grpc_pass` in the same location. On
-  3.0.0, `delete` removes every header of the name, where 2.x removed the
+  v3.0.0, `delete` removes every header of the name, where v2 removed the
   first; the four headers of the response are nginx's own, so the
   response has one line of each, `[]` reads nginx's `Content-Type`, a
   `Content-Type` with a `charset=` parameter matches `gzip_types` and the
@@ -892,30 +892,30 @@ not enough, and show the change.
   and deleting `Server` or `Date` gives nginx's own back; and
   `proxy_pass` sends its own value of a header that `proxy_set_header`
   or the proxy module sets, instead of the line that the script added.
-  A value that is not a String is converted with `to_s` where 2.x raised
+  A value that is not a String is converted with `to_s` where v2 raised
   `TypeError`:
 
   ```ruby
   h = Nginx::Request.new.headers_out
-  h["Location"] = "/next"   # 2.x: Location: /next   3.0.0: Location: http://<host>:<port>/next (absolute_redirect off keeps /next)
+  h["Location"] = "/next"   # v2: Location: /next   v3.0.0: Location: http://<host>:<port>/next (absolute_redirect off keeps /next)
   h["Server"] = "edge"
-  h.delete "Server"         # 2.x: no Server line    3.0.0: nginx's own Server line
-  h["X-Count"] = 3          # 2.x: TypeError         3.0.0: X-Count: 3
+  h.delete "Server"         # v2: no Server line    v3.0.0: nginx's own Server line
+  h["X-Count"] = 3          # v2: TypeError         v3.0.0: X-Count: 3
   ```
 
   ```nginx
-  # 3.0.0: the value of a request header that proxy_pass sets itself comes from proxy_set_header
+  # v3.0.0: the value of a request header that proxy_pass sets itself comes from proxy_set_header
   mruby_set_code $backend_host 'Nginx::Request.new.headers_in["X-Tenant"].to_s + ".internal"';
   proxy_set_header Host $backend_host;
   ```
 
 - [`Content-Length` set through `Nginx::Headers_out` is nginx's own length](../releases/v3.0.0.md#content-length-set-through-nginxheaders_out-is-nginxs-own-length-874):
   look for `headers_out` with `Content-Length` in any case. Up to
-  2.7.13, the script's value was a second line next to nginx's, and
-  [2.7.14](../releases/v2.7.14.md#a-content-length-set-through-nginxheaders_out-is-no-longer-sent-as-a-response-header-line)
-  does not send it. On 3.0.0, `[]=` sets the length that nginx frames
+  v2.7.13, the script's value was a second line next to nginx's, and
+  [v2.7.14](../releases/v2.7.14.md#a-content-length-set-through-nginxheaders_out-is-no-longer-sent-as-a-response-header-line)
+  does not send it. On v3.0.0, `[]=` sets the length that nginx frames
   the body by, so the response has one `Content-Length` line. Before the
-  headers go out, 3.0.0 replaces a value that differs from the length of
+  headers go out, v3.0.0 replaces a value that differs from the length of
   the body that nginx sends by that length, with a line in `error.log` at
   the `warn` level, and sends a response whose length is not known
   chunked. `[]` returns the value that the script set, or else the length
@@ -926,18 +926,18 @@ not enough, and show the change.
   ```ruby
   # each line on its own, in a content handler that then writes "hello world" with Nginx.rputs
   h = Nginx::Request.new.headers_out
-  h["Content-Length"] = "3"    # 2.7.13: Content-Length: 11 and Content-Length: 3   2.7.14: Content-Length: 11   3.0.0: Content-Length: 11, and a warn line
-  h["Content-Length"] = "11"   # 2.7.13: two Content-Length: 11 lines              2.7.14 and 3.0.0: Content-Length: 11
-  h["Content-Length"] = "-1"   # 2.7.13: Content-Length: 11 and Content-Length: -1  2.7.14: Content-Length: 11   3.0.0: ArgumentError
+  h["Content-Length"] = "3"    # v2.7.13: Content-Length: 11 and Content-Length: 3   v2.7.14: Content-Length: 11   v3.0.0: Content-Length: 11, and a warn line
+  h["Content-Length"] = "11"   # v2.7.13: two Content-Length: 11 lines              v2.7.14 and v3.0.0: Content-Length: 11
+  h["Content-Length"] = "-1"   # v2.7.13: Content-Length: 11 and Content-Length: -1  v2.7.14: Content-Length: 11   v3.0.0: ArgumentError
   ```
 
   ```ruby
   # in mruby_output_header_filter_code of a location whose proxy_pass upstream sends a Content-Length
-  Nginx::Request.new.headers_out.delete "Content-Length"   # 3.0.0: no Content-Length, Transfer-Encoding: chunked (HTTP/1.1)
+  Nginx::Request.new.headers_out.delete "Content-Length"   # v3.0.0: no Content-Length, Transfer-Encoding: chunked (HTTP/1.1)
   ```
 
 `Dir.children`, `Dir#each_child`, `Dir.empty?` and the methods of
-`Enumerable` on a `Dir` are new to scripts of 2.x; the first two leave out
+`Enumerable` on a `Dir` are new to scripts of v2; the first two leave out
 `.` and `..` (see [New features](../releases/v3.0.0.md#new-features)).
 
 ## Log monitoring
@@ -947,8 +947,8 @@ not enough, and show the change.
   lines, and for an exception class in parentheses at the end of a line.
 
   ```
-  2.x:    mrb_run failed: return 500 HTTP status code to client: error: boom (RuntimeError)
-  3.0.0:  mrb_run failed: return 500 HTTP status code to client: error: #<RuntimeError: boom>
+  v2:     mrb_run failed: return 500 HTTP status code to client: error: boom (RuntimeError)
+  v3.0.0: mrb_run failed: return 500 HTTP status code to client: error: #<RuntimeError: boom>
   ```
 
   A pattern such as `\(RuntimeError\)$` becomes `#<RuntimeError: `.
@@ -967,7 +967,7 @@ not enough, and show the change.
 - [An exception whose `inspect` raises or does not return a String is logged with the name of its class](../releases/v3.0.0.md#an-exception-whose-inspect-raises-or-does-not-return-a-string-is-logged-with-the-name-of-its-class-799):
   nothing to change. For a script that redefines `inspect` of an exception
   class so that it raises or returns an object that is not a String,
-  `error.log` now gets a line for each such exception, where 2.x wrote
+  `error.log` now gets a line for each such exception, where v2 wrote
   none. The line has the level and the text before the exception of the
   other `mrb_run failed` lines (`error`, or `emerg` for
   `mruby_stream_server_context_code`), and names the class in place of
@@ -993,10 +993,10 @@ not enough, and show the change.
   above, so the output of `nginx -t` does not show them.
 
   ```
-  2.x, start:                 [notice] ... ngx_mruby/<version> (mruby/3.3.0) mechanism enabled in ...
-  3.0.0, start:               no such line
-  3.0.0, nginx -t:            [info] ... ngx_mruby/<version> (mruby/4.1.0) mechanism enabled in ...   (startup log only)
-  3.0.0, nginx -t -e stderr:  [info] ... ngx_mruby/<version> (mruby/4.1.0) mechanism enabled in ...   (terminal)
+  v2, start:                  [notice] ... ngx_mruby/<version> (mruby/3.3.0) mechanism enabled in ...
+  v3.0.0, start:              no such line
+  v3.0.0, nginx -t:           [info] ... ngx_mruby/<version> (mruby/4.1.0) mechanism enabled in ...   (startup log only)
+  v3.0.0, nginx -t -e stderr: [info] ... ngx_mruby/<version> (mruby/4.1.0) mechanism enabled in ...   (terminal)
   ```
 
   A check that looks for one of these lines to see that the module is
@@ -1010,8 +1010,8 @@ not enough, and show the change.
 - [`Nginx.module_version` and the `mechanism enabled` line give 3.0.0](../releases/v3.0.0.md#nginxmodule_version-and-the-mechanism-enabled-line-give-300-823):
   look in scripts for `Nginx.module_version`, and in log parsers and alert
   rules for patterns on the version after `ngx_mruby/`. A comparison with a
-  2.x version, such as `2.7.1`, or a pattern such as `ngx_mruby/2\.` no
-  longer matches: 3.0.0 and its pre-releases give `3.0.0`.
+  v2 version, such as `2.7.1`, or a pattern such as `ngx_mruby/2\.` no
+  longer matches: v3.0.0 and its pre-releases give `3.0.0`.
 
 - [Syntax errors have the messages of Prism](../releases/v3.0.0.md#syntax-errors-have-the-messages-of-prism-678):
   a pattern on the text after `syntax error`, such as
@@ -1019,8 +1019,8 @@ not enough, and show the change.
   the file and line instead.
 
   ```
-  2.x:    file (eval) line 1: syntax error, unexpected end of file
-  3.0.0:  file (eval) line 1: syntax error, unexpected end-of-input; expected an expression after the operator
+  v2:     file (eval) line 1: syntax error, unexpected end of file
+  v3.0.0: file (eval) line 1: syntax error, unexpected end-of-input; expected an expression after the operator
   ```
 
 - [A content handler that ends without output answers 200 with an empty body instead of 500](../releases/v3.0.0.md#a-content-handler-that-ends-without-output-answers-200-with-an-empty-body-instead-of-500-574):
@@ -1107,7 +1107,7 @@ grep -rnE 'Data_Wrap_Struct|mrb_data_object_alloc|MRB_SET_INSTANCE_TT|MRB_ARGS_|
 2. Run the parts of a script that do not call the `Nginx` classes with both
    versions of mruby. The entries of mruby 4.0.0 were measured this way
    between 2026-10-04 and 2026-10-14: the same Ruby script ran with two
-   `mruby` binaries, one built from the mruby tree of ngx_mruby 2.x (mruby
+   `mruby` binaries, one built from the mruby tree of ngx_mruby v2 (mruby
    3.3.0) and one from mruby 4.0.0, in Docker (Ubuntu 22.04, gcc 11), with
    mruby's `default` gembox or with the core gems of each version's
    ngx_mruby build (`full-core` and iij/mruby-dir for 3.3.0,

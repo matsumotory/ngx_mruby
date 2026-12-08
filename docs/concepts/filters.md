@@ -6,7 +6,7 @@ filters, whichever handler or upstream produced the response.
 header, and `mruby_output_body_filter` (and `_code`) on the body.
 ngx_mruby adds its header filter when the configuration has either
 directive, and its body filter when it has a body filter. When the
-configuration has `mruby_output_event_filter` (or `_code`, since 3.0.0),
+configuration has `mruby_output_event_filter` (or `_code`, since v3.0.0),
 ngx_mruby also adds the event filter to both chains, in front of its
 header and body filters: it reads a `text/event-stream` response as
 events and does not change it. The diagram shows the header and body
@@ -55,7 +55,7 @@ bw: nginx's write filter sends the body
 - A filter runs at the level of its directive and at the levels below
   it: a filter given in the `http` block or in a `server` block runs in
   the locations below it, and one given in a location runs in its nested
-  locations and its `if` blocks (since 3.0.0). A level with a filter of
+  locations and its `if` blocks (since v3.0.0). A level with a filter of
   its own of one kind runs that filter instead of the one above it, and
   each kind is inherited on its own.
 - When a location has a body filter, ngx_mruby holds the header back
