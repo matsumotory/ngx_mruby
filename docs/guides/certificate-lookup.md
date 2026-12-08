@@ -1,8 +1,8 @@
 # Choose the certificate by server name
 
 An HTTPS server that answers for several names has to send each client
-the certificate of the name that the client asked for in the TLS
-handshake (SNI). ngx_mruby runs a Ruby handshake handler
+the certificate of the name that the client sends in the TLS handshake
+(Server Name Indication, SNI). ngx_mruby runs a Ruby handshake handler
 ([`mruby_ssl_handshake_handler`](../directives/README.md#mruby_ssl_handshake_handler-and-mruby_ssl_handshake_handler_code))
 while OpenSSL chooses the certificate of a connection, and
 [`Nginx::SSL`](../class_and_method/README.md#nginxssl-class) there reads
@@ -92,13 +92,14 @@ and the name in the certificate that nginx sent back.
   OpenSSL, which parses it in each handshake where the handler sets it.
   `ssl_certificate_cache` does not apply to it. The cost per handshake has
   not been measured.
-- The lookup compares the name as the client sent it, including its case.
+- The handler of the sample looks the name up as the client sent it, so
+  the case of the letters matters.
   A client that sends no server name gets an empty string from
   `servername`, and the default certificate.
 - When the handler raises, the handshake fails, and the client gets no
   certificate.
-- The constants of every server's code are in one mruby state of the
-  `http` block, which all servers share: give the table a name that no
-  other script uses.
+- The constants that the code of any server defines are in the one
+  `mrb_state` of the `http` block, which all servers share: give the
+  table a name that no other script uses.
 - No test covers a handler together with a variable in `ssl_certificate`,
   or a resumed TLS 1.3 session.
