@@ -76,7 +76,8 @@ command saves the original as `route.rb.orig`. The mounted Ruby handler has
 no `cache` parameter, so the next request reads the edited file without a reload.
 On Docker Desktop for Mac, the container can still read the previous version
 of a file for a moment after you change it on the host, so each edit below is
-followed by `sleep 1` before the next request; on Linux the edit is visible at once.
+followed by `sleep 1` before the next request. With Docker Engine running
+directly on Linux, the edit is visible at once.
 
 ```console
 $ sed -i.orig 's/local_api_a/local_api_b/;s/upstream-a/upstream-b/' route.rb
