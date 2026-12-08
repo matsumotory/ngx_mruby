@@ -10,7 +10,7 @@ affects, what a change looks like in a script, and how to check the
 result. Read the release notes of the v2 releases newer than the version
 you run first ([docs/releases](../releases/)).
 
-ngx_mruby v2 bundles mruby 3.3.0. The development line of ngx_mruby v3
+ngx_mruby v2 bundles mruby 3.3.0. ngx_mruby v3, in development,
 bundles mruby 4.1.0, which the v3 plan (`docs/proposals/v3-plan.md`,
 section 7, decision 1) sets as the mruby of v3. The pre-releases up to
 `v3.0.0-alpha.5` bundle 4.1.0-rc2, which differs from 4.1.0 only in its
@@ -1007,7 +1007,7 @@ not enough, and show the change.
   nginx -t -e stderr 2>&1 | grep 'mechanism enabled'
   ```
 
-- [`Nginx.module_version` and the `mechanism enabled` line give v3.0.0](../releases/v3.0.0.md#nginxmodule_version-and-the-mechanism-enabled-line-give-v300-823):
+- [`Nginx.module_version` and the `mechanism enabled` line give 3.0.0](../releases/v3.0.0.md#nginxmodule_version-and-the-mechanism-enabled-line-give-300-823):
   look in scripts for `Nginx.module_version`, and in log parsers and alert
   rules for patterns on the version after `ngx_mruby/`. A comparison with a
   v2 version, such as `2.7.1`, or a pattern such as `ngx_mruby/2\.` no

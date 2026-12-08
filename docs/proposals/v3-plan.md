@@ -631,7 +631,7 @@ demand from users.
 
 1. **Finish the infrastructure PRs** (#529 to #532) and the v2.7.1 security
    release through the private fork. Done: #529 to #532 were merged on
-   2026-10-03, and 2.7.1 was released on 2026-10-19.
+   2026-10-03, and v2.7.1 was released on 2026-10-19.
 2. **Safety net first** (Pillar E, parts of G): harness rewrite, ASan+UBSan
    gate, valgrind exit code, GC root test hooks, tests for untested
    directives and methods, pinned gems, nginx-tests recorded. Nothing in the

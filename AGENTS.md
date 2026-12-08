@@ -304,7 +304,7 @@ upgrading". New behavior, API cleanups and features go to `next`.
   browser, deploys and checks the published site ("Site CI" in
   `docs/test/README.md` on `next`). In the same way, a PR to `master`
   runs no job of `site-v2.yml`: its author checks the v2 pages locally
-  ("The v2 pages of the site" in `docs/test/README.md`), and the push to
+  ("The 2.x pages of the site" in `docs/test/README.md` on `master`), and the push to
   `master` starts `site.yml` on `next` through `site-dispatch.yml`, which
   builds `/v2/` from the new `master` before it deploys. The owner
   decided on 2026-11-27 that nginx-tests runs in the same way: the author
@@ -490,7 +490,7 @@ these hold:
    this way (their procedure, not a decision of the owner): the checks of
    those categories are the author's local runs under "How was this
    tested" (`npm run check:ci` in `site/` of `next` for `docs`, `site`
-   and `examples`, on `master` the checks of "The v2 pages of the site"
+   and `examples`, on `master` the checks of "The 2.x pages of the site"
    in `docs/test/README.md`, zizmor for `workflows`; "Build and test"),
    which a run
    on a moved base would only repeat, and on `next` the run of `site.yml`
@@ -729,7 +729,7 @@ sh test/check_added_files.sh origin/<base> HEAD   # the files job: no added file
   with 1 when a test file fails with ngx_mruby only, and the author fixes
   the change); `sh test/ci/changes_test.sh` for
   `test/ci/`, `npm run check:ci` in `site/` when it gives `docs`, `site`
-  or `examples` (below), the checks of "The v2 pages of the site"
+  or `examples` (below), the checks of "The 2.x pages of the site"
   in `docs/test/README.md` for `docs/` on `master`, zizmor for `.github/` ("Static analysis of the
   workflows" in `docs/test/README.md`), and `bash test/gem_heads.sh
   build_config.rb "" .claude/tmp/gem-heads.tsv` (with `gh` and a token;

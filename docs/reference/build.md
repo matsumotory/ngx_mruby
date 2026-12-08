@@ -93,7 +93,7 @@ the commit of each third-party gem
 
 `ENV`, `Process` and `Signal` come from the core gems mruby-env,
 mruby-process and mruby-signal, not from iij/mruby-env and
-iij/mruby-process as in v2. `Digest` and `SecureRandom` come from the two gems of this repository above, not from iij/mruby-digest and monochromegane/mruby-secure-random as in v2; both gems need OpenSSL v3 or later. matsumotory/mruby-vedis (`Vedis`) and
+iij/mruby-process as in v2. `Digest` and `SecureRandom` come from the two gems of this repository above, not from iij/mruby-digest and monochromegane/mruby-secure-random as in v2; both gems need OpenSSL 3.0 or later. matsumotory/mruby-vedis (`Vedis`) and
 matsumotory/mruby-localmemcache (`Cache`), which the default build of v2
 has, are comments in `build_config.rb` since v3.0.0
 ([the release notes](../releases/v3.0.0.md#behavior-changes-read-before-upgrading)).

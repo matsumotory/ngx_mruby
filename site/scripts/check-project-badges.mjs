@@ -82,7 +82,7 @@ for (const file of pages) {
   const header = all.find(el => hasClass(el, 'site-header'));
   const menu = all.find(el => hasClass(el, 'site-menu'));
   assert.ok(header && menu, `${file}: header and menu`);
-  for (const [name, part] of [['header', header], ['menu', menu]]) assert.equal(elements(part).filter(el => el.tagName === 'a' && (hasClass(el, 'version-link') || /\/v2\/(ja\/)?$|^\/(ja\/)?docs\/$/.test(String(el.properties.href)) && /x docs|xのドキュメント/.test(textContent(el)))).length, 0, `${file}: no version link in the ${name}`);
+  for (const [name, part] of [['header', header], ['menu', menu]]) assert.equal(elements(part).filter(el => el.tagName === 'a' && (hasClass(el, 'version-link') || /\/v2\/(ja\/)?$|^\/(ja\/)?docs\/$/.test(String(el.properties.href)) && /(x|v[23]) docs|(x|v[23]系)のドキュメント/.test(textContent(el)))).length, 0, `${file}: no version link in the ${name}`);
   // The footer's groups (4.10): documentation starts with its own 3.x
   // index on 3.x pages, then the other version; project; language.
   const groups = elements(footer).filter(el => el.tagName === 'nav' && hasClass(el, 'footer-group'));

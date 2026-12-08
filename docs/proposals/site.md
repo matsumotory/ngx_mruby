@@ -2080,7 +2080,7 @@ presentation only, not the execution model or machine-readable source.
 ### v3 use-case homepage, 2026-10-30
 
 The owner asked for v3 as the main subject, concrete first-user use cases,
-large diagrams and less introductory text; stable 2.7 keeps a clear secondary
+large diagrams and less introductory text; stable v2 keeps a clear secondary
 entry. The same request permitted metal reflections, depth and motion on
 this homepage; the rebrand replaced them with the flat design of
 `site/DESIGN.md`, so no page has a gradient or a shadow. Decorative

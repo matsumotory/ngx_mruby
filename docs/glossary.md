@@ -34,16 +34,18 @@ standard or paper defines a term, its entry says so.
 The documents name a line of releases and a single release differently.
 
 - A line is "v2" or "v3". Where the context does not make clear that a line
-  is meant, write "the v3 line".
-- A single release starts with v: v2.7.20, v3.0.0, v3.0.0-beta.1.
-- Do not name a line with "3.0", "2.7", "2.x" or "3.x". Write "New in v3",
-  not "New in 3.0", and "since v3.0.0-alpha.4", not "since 3.0.0-alpha.4".
-- File names, tags, branch names (`master`, `next`, `v2.x`), identifiers in
-  code and command arguments stay as they are, and so do the versions of
-  other software, such as mruby and nginx.
+  is meant, write "the v3 line". Do not name a line with "3.0", "2.7",
+  "2.x" or "3.x": write "New in v3" or "New in v3.0.0", not "New in 3.0".
+- A single release starts with v: v2.7.20, v3.0.0, v3.0.0-beta.1. Write
+  "since v3.0.0-alpha.4", not "since 3.0.0-alpha.4".
+- File names, URLs and anchors, tags, branch names (`master`, `next`,
+  `v2.x`), identifiers in code, command arguments and the values that code
+  prints (`3.0.0` from `Nginx.module_version`) stay as they are, and so do
+  the versions of other software, such as mruby and nginx. Dated records of
+  earlier decisions and quotations are not rewritten.
 
 "3.0" alone does not tell the reader whether the v3 line or the release
-v3.0.0 is meant. The owner decided this way of writing on 2026-12-08.
+v3.0.0 is meant. The owner decided on this way of writing on 2026-12-08.
 
 ## Models
 
