@@ -4,7 +4,7 @@ Status: in progress. The owner's decisions of 2026-12-08 (section 2) are
 adopted; the structure and layout of section 3 are a proposal that the owner
 approves on rendered screens before anything is merged. Owner of the work:
 Codex (the site's structure, layout, design and text); Claude works on the
-software. Next action: read sections 1 to 6, settle the two questions of 3.5
+software. Next action: read sections 1 to 6, settle the four questions of 3.5
 with the owner, then build the home page and the page layout on a branch and
 show the screens. Waits for: nothing.
 
@@ -132,11 +132,13 @@ stays, item 3 links to it instead of repeating it.
    runs in production, how to build ngx_mruby into your own nginx as a
    static or a dynamic module, with the nginx versions it supports and where
    the mrbgems are chosen (`build_config.rb`); for v3, the official images
-   on GitHub Container Registry (`ghcr.io/matsumotory/ngx_mruby`, a tag per
-   release and nginx version from v3.0.0-beta.1 on, rebuilt on a new
-   official nginx image, which is checked every day; see
-   "Installing the image" in `docs/install/README.md`) next to the build
-   from source. v2 has no image, and no distribution ships ngx_mruby.
+   on GitHub Container Registry (`ghcr.io/matsumotory/ngx_mruby`, from
+   v3.0.0-beta.1 on, with a tag per release, nginx version and base image,
+   Debian or Alpine; a daily check rebuilds the images of the newest 3.x
+   tag and of the newest tag without a pre-release part when the official
+   nginx image changes; see "Installing the image" in
+   `docs/install/README.md` and "Image rebuilds" in
+   `docs/releases/README.md`) next to the build from source. v2 has no image, and no distribution ships ngx_mruby.
 3. What it can do: one line per use, in the order of section 6, each linked
    to its guide: a TLS certificate chosen per server name at the handshake;
    the backend chosen per request from a store or an API; logic that
@@ -359,12 +361,14 @@ supported versions, the execution model or the comparison; it gives space
 to uses that are still being designed and to the internals of the tests.
 
 What stays off the home page: an AI-gateway framing as the definition;
-demos on mock providers; long test configurations; uses that are only
-planned (one line and a link); the pre-release as the entry point; the
-table of instruction counts as a headline (it compares two ngx_mruby
-releases and belongs in the release notes); company names or logos; speed
-claims against Lua (the only head-to-head figure is a hello-world run of
-2014, and mruby has no JIT).
+demos on mock providers; long test configurations; the pre-release as the
+entry point; the table of instruction counts as a headline (it compares two
+ngx_mruby releases and belongs in the release notes); company names or
+logos; speed claims against Lua (the only head-to-head figure is a
+hello-world run of 2014, and mruby has no JIT). The section of the shared
+dictionary and the planned uses keep the place that the decisions of
+2026-12-06 and 2026-12-07 give them until questions 3 and 4 of 3.5 are
+settled.
 
 ## 7. How the work proceeds
 
