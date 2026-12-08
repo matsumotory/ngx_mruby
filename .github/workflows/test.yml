@@ -85,10 +85,13 @@ defaults:
     shell: bash
 
 env:
-  # The OpenSSL of every cell of the build job: 3.5, the LTS release that
-  # item 3 of section 7 of docs/proposals/v3-plan.md makes the baseline of v3.
-  # mrbgems/digest and mrbgems/secure-random of the default build need 3.0
-  # or later (EVP_MAC).
+  # The OpenSSL of the cells of the build job. Item 3 of section 7 of
+  # docs/proposals/v3-plan.md requires 3.0 or later (mrbgems/digest and
+  # mrbgems/secure-random of the default build use EVP_MAC), tests and
+  # recommends 3.5, the LTS release, and tests the newest release of 4.x.
+  # Every cell builds this version, except the cell of the full matrix that
+  # sets OPENSSL_SRC_VERSION, which builds the newest 4.x release; the steps
+  # that read the version take the cell's value when it has one.
   OPENSSL_SRC_VERSION: 3.5.9
 
 jobs:
@@ -157,7 +160,13 @@ jobs:
           # ndk_http_module.so, as the images do. NDK_LINKED has the one
           # value "" in the combinations, so that the include that sets it
           # makes a cell of its own instead of changing the cell of 1.31.10
-          # with the dynamic module. standard: four cells that
+          # with the dynamic module. OPENSSL_SRC_VERSION has the one value ""
+          # in the same way: the include that sets it to 4.1.1, the newest
+          # release of OpenSSL 4.x, adds the cell of nginx 1.31.10 with the
+          # static module and --with-openssl-src that builds that OpenSSL,
+          # installs it and builds it into nginx; the combinations with ""
+          # build OPENSSL_SRC_VERSION of the workflow's env (3.5.9). The
+          # standard cells do not build 4.x. standard: four cells that
           # build both link modes and both nginx lines once, with both
           # memory checks: nginx 1.31.10 with the static module and
           # --with-openssl-src (the cell under valgrind builds 1.31.10 static
@@ -171,10 +180,12 @@ jobs:
             "BUILD_WITH_OPENSSL_SRC": ["", "TRUE"],
             "SANITIZER": [""],
             "NDK_LINKED": [""],
+            "OPENSSL_SRC_VERSION": [""],
             "include": [
               {"NGINX_VERSION": "1.31.10", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "", "VALGRIND_ON_EVERY_RUN": "valgrind"},
               {"NGINX_VERSION": "1.31.10", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "address,undefined"},
-              {"NGINX_VERSION": "1.31.10", "BUILD_DYNAMIC_MODULE": "TRUE", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "", "NDK_LINKED": "TRUE"}
+              {"NGINX_VERSION": "1.31.10", "BUILD_DYNAMIC_MODULE": "TRUE", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "", "NDK_LINKED": "TRUE"},
+              {"NGINX_VERSION": "1.31.10", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "TRUE", "SANITIZER": "", "OPENSSL_SRC_VERSION": "4.1.1"}
             ]
           }
           JSON
@@ -357,12 +368,14 @@ jobs:
           BUILD_WITH_OPENSSL_SRC: ${{ matrix.BUILD_WITH_OPENSSL_SRC }}
           SANITIZER: ${{ matrix.SANITIZER }}
           NDK_LINKED: ${{ matrix.NDK_LINKED }}
+          OPENSSL_SRC_VERSION: ${{ matrix.OPENSSL_SRC_VERSION || env.OPENSSL_SRC_VERSION }}
         run: |
           echo $NGINX_VERSION
           echo $BUILD_DYNAMIC_MODULE
           echo $BUILD_WITH_OPENSSL_SRC
           echo $SANITIZER
           echo "$NDK_LINKED"
+          echo "$OPENSSL_SRC_VERSION"
       - name: before_install
         env:
           NGINX_VERSION: ${{ matrix.NGINX_VERSION }}
@@ -391,6 +404,8 @@ jobs:
           NGINX_VERSION: ${{ matrix.NGINX_VERSION }}
           BUILD_DYNAMIC_MODULE: ${{ matrix.BUILD_DYNAMIC_MODULE }}
           BUILD_WITH_OPENSSL_SRC: ${{ matrix.BUILD_WITH_OPENSSL_SRC }}
+          # The cell's version, or the workflow's (see the top of this file).
+          OPENSSL_SRC_VERSION: ${{ matrix.OPENSSL_SRC_VERSION || env.OPENSSL_SRC_VERSION }}
         run: |
           # The download fails now and then (HTTP errors; exit code 22 in run
           # 46582244580). Each attempt has an upper bound, curl retries on any
@@ -418,6 +433,7 @@ jobs:
           BUILD_WITH_OPENSSL_SRC: ${{ matrix.BUILD_WITH_OPENSSL_SRC }}
           SANITIZER: ${{ matrix.SANITIZER }}
           NDK_LINKED: ${{ matrix.NDK_LINKED }}
+          OPENSSL_SRC_VERSION: ${{ matrix.OPENSSL_SRC_VERSION || env.OPENSSL_SRC_VERSION }}
           # The CPUs of the runner: the cell with --with-openssl-src compiles
           # OpenSSL twice more here, for mruby and for nginx.
           NUM_THREADS_ENV: 4
