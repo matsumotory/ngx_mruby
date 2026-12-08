@@ -9,8 +9,8 @@
 #   bash .github/scripts/image_rebuilds.sh --tag TAG    # the comparison alone, for TAG
 #   bash .github/scripts/image_rebuilds.sh --dispatch   # start the builds and wait for them
 #
-# The images of a 3.x release are built by .github/workflows/images.yml of
-# its tag ("The tarball and the images of a 3.x release" in
+# The images of a v3 release are built by .github/workflows/images.yml of
+# its tag ("The tarball and the images of a v3 release" in
 # docs/releases/README.md on next). Each image carries the label
 # org.opencontainers.image.base.digest, the digest of the manifest list of
 # the official nginx image that it was built on.
