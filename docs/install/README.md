@@ -104,7 +104,9 @@ curl, OpenSSL 3.0 or later development headers/libraries, PCRE development
 headers/libraries, and zlib development headers/libraries are required. The
 build of the bundled mruby stops on Ruby 2.x, and on an OpenSSL older than
 3.0: `Digest` and `SecureRandom` of the default build use its `EVP_MAC` and
-`RAND_bytes` APIs. The build downloads
+`RAND_bytes` APIs. OpenSSL 3.5, the LTS release, is the version that CI
+tests and that is recommended; CI also tests the newest release of 4.x.
+The build downloads
 third-party mrbgems from GitHub. A Docker Hub account is not required.
 
 v3 supports nginx 1.30 (stable) and 1.31 (mainline), the lines that CI
@@ -446,7 +448,9 @@ make install
 ```
 
 The source tree is OpenSSL 3.0 or later, for the same reason as above. CI
-builds 3.5.9 this way. Do not reuse the historical OpenSSL 1.0.2g download
+builds 3.5.9 this way, and in one cell of its full build matrix 4.1.1, the
+newest release of 4.x ("Which jobs a run starts" in
+[docs/test/README.md](../test/README.md#which-jobs-a-run-starts)). Do not reuse the historical OpenSSL 1.0.2g download
 example as a current installation recommendation. A custom OpenSSL build
 needs its own validation.
 
