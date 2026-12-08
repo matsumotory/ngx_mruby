@@ -728,6 +728,19 @@ async function main() {
                 try {
                   await tab.waitForFunction(() => !document.querySelector('#site__search .pagefind-ui__loading') && document.querySelector('#site__search .pagefind-ui__result-link'), null, { timeout: 10000 });
                   states.push('settled');
+                  // A modal can clip its children without widening the body.
+                  // Check actual result rows, including the nested excerpts.
+                  const clippedResults = await tab.evaluate(() => {
+                    const area = document.querySelector('#site__search .pagefind-ui__results-area');
+                    const bounds = area.getBoundingClientRect();
+                    return [...area.querySelectorAll('.pagefind-ui__result-title, .pagefind-ui__result-excerpt')]
+                      .filter((el) => {
+                        const rect = el.getBoundingClientRect();
+                        return rect.width && (rect.left < bounds.left - 1 || rect.right > bounds.right + 1 || el.scrollWidth > el.clientWidth + 1);
+                      })
+                      .map((el) => `${el.classList[0]}: ${el.textContent.trim().slice(0, 80)}`);
+                  });
+                  for (const row of clippedResults) failures.push(`${tag} search open: result extends outside the search panel: ${row}`);
                   for (const f of await tab.evaluate(shadowsOnly)) failures.push(`${tag} search open: ${f}`);
                   for (const f of (await tab.evaluate(inspect, { ...cfg, width: 0, phone: false, pc: false })).fails.filter((x) => !x.startsWith('note: '))) if (!/scrolls sideways/.test(f)) failures.push(`${tag} search open: ${f}`);
                 } catch (e) {
