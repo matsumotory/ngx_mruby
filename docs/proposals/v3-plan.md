@@ -353,7 +353,7 @@ use case in "Agent proxy: the v3 use case" at the end of this section.
 | Pin every third-party gem by commit and commit `build_config.rb.lock`; move toward a source tarball that builds without network. | behavior (same tag now builds the same binary) | 3.7, 2.2 |
 | Update `ngx_devel_kit` to v0.3.4 via `update-devkit-subtree`. | none | 2.2 |
 | Require nginx 1.30 stable and 1.31 mainline; remove `nginx_version` branches older than 1.25.5; raise the floor each April. Done on `next` in [#789](https://github.com/matsumotory/ngx_mruby/pull/789): the full `build` matrix of `.github/workflows/test.yml` builds only the newest patch versions of the two lines (nginx 1.31.10 and 1.30.8 now; 1.31.8 and 1.30.6 when #789 merged), the 13 `nginx_version` branches of `src/` for versions older than 1.25.5 are removed, and `docs/install/`, `docs/reference/build.md`, README and the v3.0.0 release notes state the floor. The yearly raise is left: each April a pull request moves the matrix and the docs to the new stable and mainline lines. | breaking (older nginx) | 3.1, 2.1 |
-| Require OpenSSL 3.0 or later; test and recommend 3.5 LTS; test the newest 4.x release (4.1.1 now); drop 1.1.1 (item 3 of section 7, amended on 2026-12-07). Check ngx_mruby and bundled gems for ENGINE or removed APIs. | breaking (older OpenSSL) | 3.4 |
+| Require OpenSSL 3.0 or later; test and recommend 3.5 LTS; test the newest 4.x release (4.1.1 now); drop 1.1.1 (item 3 of section 7, amended on 2026-12-07). Check ngx_mruby and bundled gems for ENGINE or removed APIs. Done on `next`: the gems of `mrbgems/` need OpenSSL 3.0 since [#771](https://github.com/matsumotory/ngx_mruby/pull/771), and [#958](https://github.com/matsumotory/ngx_mruby/pull/958) adds the cell of the full `build` matrix that builds OpenSSL 4.1.1; `src/`, `mrbgems/` and `build_config.rb` call no ENGINE API, and the default build, the third-party gems included, compiles and links against 4.1.1 and passes the suite (#958). | breaking (older OpenSSL) | 3.4 |
 | Replace `mruby-secure-random` with a small gem over `RAND_bytes`/`getrandom`; reimplement `mruby-digest` over OpenSSL 3 EVP or find a maintained one; drop `mruby-vedis` and `mruby-localmemcache` from the default list. Done on `next`: #766 dropped `mruby-vedis` and `mruby-localmemcache`, and #771 replaced the two gems with `mrbgems/secure-random` (`RAND_bytes`) and `mrbgems/digest` (EVP and `EVP_MAC`). | breaking (default gem set) | 3.3 |
 
 ### Pillar B: core design
@@ -401,7 +401,7 @@ use case in "Agent proxy: the v3 use case" at the end of this section.
 | nginx-tests run against nginx with ngx_mruby loaded (`TEST_NGINX_MODULES`, `TEST_NGINX_GLOBALS_HTTP`). The author of a change of the nginx binary, `test.sh` or `test/nginx-tests/` runs it locally before the PR is ready, and the run fails on a test file that fails with ngx_mruby and not without it; CI runs it nightly on `next`, not on PRs (the decision of 2026-11-27 in "Decisions" of `docs/HANDOFF.md`). | none | 3.7 |
 | Coverage: tests for the 15 untested directives and ~20 untested methods before touching the core, so v3 refactors are checked against v2 behaviour. | none | 2.3 |
 | ClusterFuzzLite with a fuzzer that drives request headers, variables and SNI through mruby handlers. | none | 3.7 |
-| Matrix: nginx 1.30.x and 1.31.x current patch, OpenSSL 3.5 and the newest 4.x (4.1.1 now), gcc and clang, Ubuntu 24.04, Debian, Alpine, FreeBSD; nightly build against mruby master. Throughput benchmarks recorded with Bencher or github-action-benchmark, not gated. | none | 3.1, 3.7 |
+| Matrix: nginx 1.30.x and 1.31.x current patch, OpenSSL 3.5 and the newest 4.x (4.1.1 now; the 4.1.1 cell of the full `build` matrix since [#958](https://github.com/matsumotory/ngx_mruby/pull/958)), gcc and clang, Ubuntu 24.04, Debian, Alpine, FreeBSD; nightly build against mruby master. Throughput benchmarks recorded with Bencher or github-action-benchmark, not gated. | none | 3.1, 3.7 |
 | Instructions per request (callgrind `Ir`) of the base and the head of each PR that changes the code: release builds, the keep-alive soak scenarios, WARN from 3% and FAIL from 5% more instructions without the GC and without the constant lookups that miss the constant cache of mruby, which depend on where the ireps were allocated, except where the head clears that cache more often (then with the lookups counted) (`test/perf/`, `docs/test/README.md`). Gated through `ci-ok` on `next` (#794) and on `master` (#865): a `FAIL` or `ERROR` row fails it, and a `FAIL` that the owner accepted on the PR passes through a `pull-request` line of `test/perf/accepted.txt`; `master`, whose mruby 3.3.0 has no constant cache, judges the number without GC. | none | 3.7 |
 
 ### Pillar F: documentation, site, examples, video
@@ -770,7 +770,8 @@ decisions in item 15 were adopted on 2026-10-29. Item 16 was adopted on
    from source in the `build` matrix and adds a cell for the newest
    release of 4.x, because a user who builds with OpenSSL 4 takes it and
    the support of 4.0 ends on 2027-05-14 (3.4); decided on 2026-12-07,
-   when it replaced a cell for 4.0.
+   when it replaced a cell for 4.0. #958 adds that cell, which builds
+   4.1.1, to the full `build` matrix.
 4. Default artifact: **dynamic module**; static build documented, not
    released as a binary.
 5. `mruby-redis` in 2.7.1: **restore with pinned `hiredis`**. Carried out

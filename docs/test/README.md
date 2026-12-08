@@ -224,7 +224,8 @@ GitHub gems](#heads-of-the-github-gems)), the site's checks and zizmor.
 The sanitizers, valgrind, the comparison and the soak need Linux; on
 macOS they run in a Linux container, as the sections of this file show.
 CI keeps for itself only what one machine does not hold, the other cells
-of the build matrix (with OpenSSL 3.5.9 built from source), the x86-64
+of the build matrix (with OpenSSL 3.5.9, and in one cell 4.1.1, built
+from source), the x86-64
 runner and a clean environment, to which it spreads the local checks,
 and the checks that "Branches and pull requests" keeps in CI with their
 reason: one, CodeQL ([CodeQL](#codeql)). A failure is then found before the push that
@@ -298,7 +299,7 @@ The four standard cells build each link mode and each line of nginx
 | the sanitizer cell | 1.31.10 | static | the installed OpenSSL | built with AddressSanitizer and UndefinedBehaviorSanitizer ([Running the tests under AddressSanitizer and UndefinedBehaviorSanitizer](#running-the-tests-under-addresssanitizer-and-undefinedbehaviorsanitizer)) |
 | the cell under valgrind | 1.31.10 | static | the installed OpenSSL | under valgrind ([valgrind in CI](#valgrind-in-ci)) |
 
-Pull requests run these four cells. Every cell
+Pull requests run these four cells. Each of them
 builds OpenSSL 3.5.9 and installs it before it builds nginx; the first cell builds it into nginx as well
 (`--with-openssl-src`), the path of `configure.in` and `Makefile.in` that
 the cell under valgrind, the same nginx and module against the installed
@@ -307,7 +308,11 @@ and 1.30.8, the static and the dynamic module, and `--with-openssl-src` or
 not, among them the cell under valgrind, the sanitizer cell, and nginx
 1.31.10 with the dynamic module and NDK linked into nginx, `NDK_LINKED`,
 which [Images and the source tarball](#images-and-the-source-tarball)
-explains) still runs in the nightly run under valgrind, on the push
+explains, and nginx 1.31.10 with the static module and
+`--with-openssl-src` that builds OpenSSL 4.1.1, the newest release of
+4.x, in place of 3.5.9, installs it and builds it into nginx: the cell
+sets `OPENSSL_SRC_VERSION`, and the other cells take the 3.5.9 of the
+workflow's `env`) still runs in the nightly run under valgrind, on the push
 of a tag, before a tag on the tip of the base, in the run of the check
 pull request, which has the label `full-matrix`, or with "Run workflow" on
 the base when the check needs no pull request ("Before the tag" in
@@ -1212,7 +1217,8 @@ With an OpenSSL older than 3.5.1, nginx uses its OpenSSL compatibility
 layer for QUIC, which does not support early data (0-RTT)
 ([QUIC and HTTP/3](https://nginx.org/en/docs/quic.html)). The OpenSSL of
 Ubuntu 22.04 (3.0.2, the docker forms of this file) takes that layer; the
-cells of CI build OpenSSL 3.5.9. The case sends no early data, so both
+cells of CI build OpenSSL 3.5.9, or 4.1.1 in one cell of the full
+matrix, and do not. The case sends no early data, so both
 builds run the same requests. A build directory that was configured
 before these options keeps its old configuration: remove
 `build/nginx-X.Y.Z/objs/Makefile` and run `test.sh` without
@@ -1290,8 +1296,9 @@ then the values that every version must give:
 
 Not covered: early data (0-RTT), Encrypted Client Hello (the other half of
 the item "Confirm HTTP/3 and ECH paths call the SSL handshake handler" of
-`docs/proposals/v3-plan.md`: nginx's `ssl_ech_file` needs OpenSSL 4.0,
-and these builds have 3.5.9 or 3.0.2), and HTTP/3 with several workers, where nginx
+`docs/proposals/v3-plan.md`: nginx's `ssl_ech_file` needs OpenSSL 4.0
+or later, which only the cell of the full matrix with OpenSSL 4.1.1 builds; the
+other cells have 3.5.9 and the docker forms of this file 3.0.2), and HTTP/3 with several workers, where nginx
 needs `reuseport` on the `quic` listen.
 
 ### valgrind in CI
@@ -1366,7 +1373,7 @@ the processes that the tests leave when they exit.
 This form, and the form of the sanitizer section, build against the
 OpenSSL of Ubuntu 22.04 (its `libssl-dev`, OpenSSL 3.0.2), while every
 cell of CI removes `libssl-dev` and builds against OpenSSL 3.5.9 built
-from source ([Which jobs a run starts](#which-jobs-a-run-starts)). The
+from source, one cell of the full matrix against 4.1.1 ([Which jobs a run starts](#which-jobs-a-run-starts)). The
 cells cover that difference.
 
 valgrind counts an error for each memory error that occurs (an invalid

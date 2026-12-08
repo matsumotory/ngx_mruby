@@ -76,7 +76,8 @@ context, not prerequisites for continuing work.
    [docs/test/README.md](test/README.md) and of "Before a tag" in AGENTS.md.
    They build against the OpenSSL of Ubuntu 22.04, where the cells of
    [.github/workflows/test.yml](../.github/workflows/test.yml) build
-   OpenSSL from source (3.5.9 on `next`, 1.1.1w on v2), and on v2 they
+   OpenSSL from source (3.5.9 on `next`, and 4.1.1 in one cell of its
+   full matrix; 1.1.1w on v2), and on v2 they
    skip the auto-ssl case, which the cells run ("valgrind in CI" in
    [docs/test/README.md](test/README.md) of each branch). The root Dockerfile is a runtime
    image, not that test environment.
