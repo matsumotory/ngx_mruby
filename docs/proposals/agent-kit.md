@@ -57,13 +57,21 @@ models other than Claude is not supported.
    input, output and cache tokens, the estimated cost, the first-byte time,
    and the upstream status (429 and 529 included); sets a daily or
    per-session budget, after which the proxy answers 429 with `retry-after`.
-   The key stays in the agent's configuration; ngx_mruby forwards the key
-   header unchanged and stores no key.
-2. **A team with an organization's key.** The proxy runs on a host of the
-   team, holds the organization's key, and gives each developer a budget;
-   developers never receive the provider key (the operator-key model of
-   `docs/guides/agent-proxy.md`). Each developer uses it for their own
-   work under the organization's account; the key is not shared outside it.
+   The key stays in the agent's configuration; ngx_mruby forwards a
+   request that carries an API key with its key header unchanged, and
+   stores no key. A request that carries no API key, or that carries a
+   subscription's OAuth token (an `Authorization` header with the OAuth
+   capability in `anthropic-beta`, which Claude Code sends when only
+   `ANTHROPIC_BASE_URL` is set while signed in), is refused with 401 and
+   leaves no record, as the reference proxy does
+   (`docs/guides/agent-proxy.md`).
+2. **A team with the organization's keys.** The proxy runs on a host of
+   the team, holds the organization's keys, and gives each developer a
+   budget; developers never receive a provider key (the operator-key model
+   of `docs/guides/agent-proxy.md`). Where a provider forbids sharing a
+   credential between users, as OpenAI's Services Agreement 3.1 does, the
+   proxy holds one key per member (a project key, the `credentials` table
+   of the agent-proxy guide).
 3. **An agent in CI.** A job runs the agent with an API key through the
    proxy; the job gets a budget and leaves one JSON line per request as its
    record.
@@ -76,8 +84,11 @@ models other than Claude is not supported.
 
 - Store, log or display a key or a token; log no prompt, response or tool
   input by default; show on the dashboard the fields it records.
-- Change the body: prompt caching and the agent's attribution and safeguard
-  blocks must pass unchanged (`llm-gateway-protocol`).
+- Change the body: prompt caching, the agent's attribution block and the
+  `safeguards` field of the request (with `safeguard_results` in the
+  response) must pass unchanged (`llm-gateway-protocol`).
+- Relay a subscription's credentials: a request without an API key or with
+  an OAuth token is refused (case 1).
 - Help get around a provider's rate or usage limits (no rotation of keys to
   gain quota); the plugin's skills refuse such handlers.
 - Listen elsewhere than 127.0.0.1 in the local cases; reject a request
@@ -88,12 +99,14 @@ models other than Claude is not supported.
 
 ### 3.3 What exists in v3 and what is built
 
-Exists and runs in tests (`test/t/cases/agent_reference.rb`, the
-`reference_stream_50` soak and perf scenarios): usage from the SSE stream of
-the Messages API and the Responses API, `body_json`, budgets in the shared
-dictionary with 429, the first-byte deadline, failover on 529, one JSON line
-per request. To build: a pass-through mode (the key header forwarded, no
-credential table), per-session aggregation, `/api/summary` and a static
+Exists and runs in tests (`test/t/cases/agent_reference.rb` and the
+`reference_stream_50` soak and perf scenarios for the reference proxy;
+`test/t/cases/upstream_first_byte_timeout.rb` for the first-byte deadline):
+usage from the SSE stream of the Messages API and the Responses API,
+`body_json`, budgets in the shared dictionary with 429, the first-byte
+deadline, failover on 529, one JSON line per request. To build: a
+pass-through mode (the key header of a request with an API key forwarded,
+any other request refused, no credential table), per-session aggregation, `/api/summary` and a static
 dashboard, a compose file on the GHCR image, and the plugin (setup, undo,
 add-metric, add-control skills; the shell test that setup and undo restore
 the agent's settings byte for byte).
@@ -114,11 +127,13 @@ answers what the agent is documented to ask.
   default), with `session.id` and `prompt.id`. The protocol is set to
   `http/json` for ngx_mruby (the default is `http/protobuf`); the `OTEL_*`
   variables are read from the shell or the user's `~/.claude/settings.json`,
-  not from project settings. Codex exports OpenTelemetry with
-  `protocol = "json"` and one endpoint per signal
-  (https://developers.openai.com/codex). Neither page excludes a
-  subscription sign-in; Claude Code adds `user.email` to the attributes
-  when signed in with OAuth.
+  not from project settings. Codex exports OpenTelemetry from `[otel]` in
+  its configuration: `exporter` (logs) and `trace_exporter` (traces) take
+  an endpoint and a `protocol` of `binary` or `json`; `metrics_exporter`
+  has no endpoint key
+  (https://learn.chatgpt.com/docs/config-file/config-reference). Neither
+  page excludes a subscription sign-in; Claude Code adds `user.email` to
+  the attributes when signed in with OAuth.
 - **Hooks.** Claude Code has hooks of type `http`, which POST the event as
   JSON; a 2xx answer with `hookSpecificOutput.permissionDecision = "deny"`
   stops a tool call (https://code.claude.com/docs/en/hooks). MCP tools pass
@@ -126,20 +141,23 @@ answers what the agent is documented to ask.
   can stop a prompt. A plugin ships hooks in `hooks/hooks.json`, so
   installing it wires them without editing the user's settings. A failed
   call lets the tool run (fail open) unless `onFailure: "block"` is set; the
-  default timeout is 600 s. Codex has command hooks (and `mcp_tool` hooks),
-  which the user must review and trust before they run, and which also
-  fail open; a command hook can call ngx_mruby with `curl`.
+  default timeout is 600 s. Codex has `command` and `mcp_tool` hooks
+  (https://learn.chatgpt.com/codex/hooks), which must be reviewed and
+  trusted before they run unless they are managed, and which do not stop
+  the tool call when they fail; a command hook can call ngx_mruby with
+  `curl`.
 - **Remote MCP servers.** The agent connects to a remote MCP server over
   Streamable HTTP. A server that authenticates with a token in a header
   can be put behind ngx_mruby; a server protected by OAuth cannot be relayed
   as it is, because the token is bound to the server's resource (RFC 9728
   3.3, RFC 8707) and the MCP specification forbids passing it through.
 
-The terms forbid collecting, storing or intermediating claude.ai
-credentials; no sentence of the legal and compliance page, the Consumer
-Terms (2025-10-08) or OpenAI's terms for signing in with ChatGPT
-(2026-11-04) restricts sending one's own telemetry or hook events to a
-local service.
+Anthropic's terms forbid collecting, storing or intermediating claude.ai
+credentials; no sentence of the legal and compliance page or of the
+Consumer Terms (2025-10-08) restricts sending one's own telemetry or hook
+events to a local service. For Codex signed in with ChatGPT, no OpenAI
+document read for this proposal addresses it; that is confirmed before the
+subscription track supports Codex (section 7).
 
 ### 4.2 Cases
 
@@ -219,15 +237,18 @@ repository (section 7). The name covers both tracks and the Ruby handlers that
 the agent adds; it says neither "monitor", which leaves out the controls,
 nor "gateway", which the subscription track is not.
 
-The names cannot tell the agents apart, because the providers' rules
-forbid their marks in a product name: "you can't use the Claude Code or
-Anthropic names or logos as part of your own product, feature, or company
-name" (https://code.claude.com/docs/en/legal-and-compliance), and OpenAI
-does "not permit our GPT brand to be used in app, product, developer or
-company names" and no model names in app titles
-(https://openai.com/brand/); Claude Code's validator also warns on `claude`
-in a plugin name. Both pages allow saying in plain text which agent a
-product runs with, so the descriptions say it (read on 2026-12-08).
+The names do not name an agent. Anthropic's page says "you can't use the
+Claude Code or Anthropic names or logos as part of your own product,
+feature, or company name", and allows saying accurately, in plain text,
+that a product runs Claude Code
+(https://code.claude.com/docs/en/legal-and-compliance); Claude Code's
+validator rejects a plugin name that starts with `claude-` and warns on
+`claude` elsewhere in it. OpenAI does "not permit our GPT brand to be used
+in app, product, developer or company names", permits no model names in
+app titles, and asks that a reference to a model be "precise and
+accurate" (https://openai.com/brand/); the page says nothing on the name
+Codex. The descriptions of the kit therefore state, in plain and accurate
+text, which agents it works with (read on 2026-12-08 and 2026-12-09).
 
 ## 7. Open points
 
@@ -242,10 +263,17 @@ product runs with, so the descriptions say it (read on 2026-12-08).
   `GOOGLE_GEMINI_BASE_URL` points it at the proxy, but the Gemini API is
   outside the protocols of the v3 plan (item 13 of section 7 of
   `docs/proposals/v3-plan.md`), so the API key track needs a decision to
-  widen that scope; its terms (6(a)) forbid using a Google sign-in's
-  credentials in third-party software, its hooks are command hooks only,
-  and its documentation describes no telemetry export (read on
-  2026-12-08). Its plugin format is to be read when the work starts.
+  widen that scope. Section 6(a) of its terms forbids using rights or
+  credentials that Antigravity's services issue, such as OAuth tokens, in
+  third-party software outside the official Antigravity runtime
+  (https://antigravity.google/terms). Its CLI supports only `command` hooks
+  (https://antigravity.google/docs/hooks), and its OpenTelemetry tracing is
+  described for the SDK, not for the CLI
+  (https://antigravity.google/docs/sdk/observability) (read on
+  2026-12-08 and 2026-12-09). Its plugin format is to be read when the work
+  starts.
+- Whether OpenAI's terms say anything on sending Codex's own telemetry or
+  hook events to a local service when signed in with ChatGPT.
 
 ## 8. What exists already (survey of 2026-12-08)
 
@@ -253,9 +281,9 @@ The survey read the projects' repositories and documentation; each tool is
 described by what it does, not ranked.
 
 - **MCP gateways and proxies.** 57 read one by one: 48 open source (40 with
-  a release in 2026) and 9 commercial. GitHub returns 3142 repositories for
-  "mcp gateway" and 1339 for "mcp proxy" (any repository whose description
-  contains the words). Every capability that the survey looked for (bridging
+  a release in 2026) and 9 commercial. GitHub's repository search returns
+  3142 repositories for "mcp gateway" and 1331 for "mcp proxy" (2026-12-09;
+  the search matches names as well as descriptions). Every capability that the survey looked for (bridging
   stdio and HTTP, aggregating servers, OAuth as a resource server, tool
   allow-lists, pinned tool descriptions, secret checks, audit and
   OpenTelemetry, approvals) is implemented by at least one, and several take
