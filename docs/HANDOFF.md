@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-08 (22:38 JST)
+## State as of 2026-12-09 (00:09 JST)
 
 - Heads: `master` is `1d4ecdb2b`, the merge of
   [#957](https://github.com/matsumotory/ngx_mruby/pull/957) (2026-12-08 17:19 JST),
@@ -104,8 +104,11 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `51c59b898`, the merge of
-  [#958](https://github.com/matsumotory/ngx_mruby/pull/958) (2026-12-08 20:22 JST),
+  all below. `next` is `3e65886c7`, the merge of
+  [#961](https://github.com/matsumotory/ngx_mruby/pull/961) (2026-12-08 22:56 JST),
+  which makes the steps of `examples/start` and their check hold on
+  Docker Desktop for Mac; before it, `51c59b898`, the merge of
+  [#958](https://github.com/matsumotory/ngx_mruby/pull/958) (20:22 JST),
   which adds the cell of OpenSSL 4.1.1 to the build matrix; before it,
   `9a7efd7ef`, the merge of
   [#959](https://github.com/matsumotory/ngx_mruby/pull/959) (19:14 JST),
@@ -290,9 +293,15 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
-  request is [#961](https://github.com/matsumotory/ngx_mruby/pull/961)
+  requests are [#962](https://github.com/matsumotory/ngx_mruby/pull/962)
+  (`claude/certificate-lookup-guide`, `next`, ready), below, which adds
+  the certificate-lookup guide with a sample that a test runs, and the
+  draft [#960](https://github.com/matsumotory/ngx_mruby/pull/960)
+  (`codex/site-reading-groups`, `next`), which shortens the home page.
+  [#961](https://github.com/matsumotory/ngx_mruby/pull/961)
   (`claude/examples-mac-bind-mount`, `next`), below, which makes the steps
-  of `examples/start` and their check hold on Docker Desktop for Mac.
+  of `examples/start` and their check hold on Docker Desktop for Mac, was
+  merged on 2026-12-08 at 22:56 JST as `3e65886c7`.
   [#958](https://github.com/matsumotory/ngx_mruby/pull/958)
   (`claude/openssl4-cell`, `next`), below, which adds the cell of OpenSSL
   4.1.1 to the build matrix, was merged on 2026-12-08 at 20:22 JST as
@@ -1422,6 +1431,20 @@
   GHSA-qq6c-wv62-6wjh from the entry of the early-response fix in
   `docs/releases/v2.7.17.md` and `.ja.md`, and shortens its Japanese
   heading. It was merged on 2026-12-01 at 14:58 JST as `629a2b57b`.
+- [#962](https://github.com/matsumotory/ngx_mruby/pull/962) (`next`, wrote
+  this entry): adds the certificate-lookup guide of 3.2 of the site
+  proposal, a condition of `v3.0.0-rc.1`, in English and Japanese
+  (`docs/guides/certificate-lookup.md`), with the sample that
+  `test/t/cases/guides.rb` runs on port 18227
+  (`test/conf/conf.d/86-guide-certificate.conf`): the server reads the
+  PEM of two names in `mruby_server_context_handler_code`, and its
+  handshake handler sets `certificate_data=` and `certificate_key_data=`
+  for the SNI name; the case compares the subject of the certificate that
+  four `openssl s_client` connections get. `test.sh` makes three more
+  self-signed certificates for it. The guide says that v2 has the same
+  handler, so the sample carries no development label, and that the
+  handler must not be combined with variables in `ssl_certificate`.
+  Ready, reviewed with no must fix; the session that owns it merges it.
 - [#961](https://github.com/matsumotory/ngx_mruby/pull/961) (`next`, wrote
   this entry): makes the steps of `examples/start` and
   `examples/check_example.py` hold on Docker Desktop for Mac (the Queue
@@ -1433,7 +1456,8 @@
   into the same file, read it with the old size (a 500). Every edit and
   restore of a mounted script in `examples/start/README.md` and
   `docs/ja/start/README.md` is now followed by `sleep 1`, with one
-  sentence that says why; the check does not change.
+  sentence that says why; the check does not change. It was merged on
+  2026-12-08 at 22:56 JST as `3e65886c7`.
 - [#958](https://github.com/matsumotory/ngx_mruby/pull/958) (`next`, wrote
   this entry): adds to the full `build` matrix of `.github/workflows/test.yml`
   the cell of nginx 1.31.10 with the static module and
@@ -3507,7 +3531,7 @@ Taken up and still open: none.
 | `examples/check_example.py` on Docker Desktop for Mac: right after the `sed` of the step "Change the route without changing the request" edits `route.rb` in the bind mount, the request can still get the old route, which a second later is the new one (23 of 50 and 26 of 30 requests with the example of `next` at `d51072294`; the steps pass in a Linux container on a checkout in a Docker volume, and in CI). So the local run that AGENTS.md asks for stops at that step in part of the runs, and a reader who pastes the block sees the old route once. To do: make the steps and the check hold there too, for example by a wait before the request, and say in the README that an edit can take a second to reach the container on macOS | `next` | Done in [#961](https://github.com/matsumotory/ngx_mruby/pull/961): the cause is the cache of the Linux VM of Docker Desktop for a file of the bind mount (a file replaced by `sed -i` or `mv` could still be opened, and a file written with another size could be read with the old size); every edit and restore of a mounted script in the README and its Japanese page is followed by `sleep 1` before the next request, and the check does not change. A condition of `v3.0.0-rc.1` (the decision of 2026-12-07 under "Decisions") |
 | The patch of the vendored ngx_devel_kit for nginx's complex value end code (`src/ndk_rewrite.c`, `src/ndk_rewrite.h`, guarded by `NDK_HAVE_HTTP_SCRIPT_COMPLEX_VALUE_END_CODE`; #921, #923) is replaced by upstream's fix: when vision5/ngx_devel_kit ships it, `./update-devkit-subtree` on `master` and on `next` takes the upstream tree, the patch and its exception under "Do not" in `AGENTS.md` are removed, and the release notes say so | `master` and `next` | A commit or release of vision5/ngx_devel_kit that appends the end code in `ndk_http_rewrite_value` |
 | An end-to-end benchmark scenario: throughput and p50 and p99 latency with `oha` or `h2load`, planned in AGENTS.md "Design principles" and in section 8 of the plan, which also records the reference proxy end to end | `next` | Ready to start; where the results are recorded is decided when it is added (AGENTS.md) |
-| Site ([the site proposal](proposals/site.md)): steps 1 to 7 of its section 6 are merged, and the site is built with Astro alone, without Starlight, since [#713](https://github.com/matsumotory/ngx_mruby/pull/713). Left: emptying `NOTES_ONLY` of `site/scripts/check-japanese-lines.mjs`, which lists five pages (`/ja/releases/v2.7.1/` to `/ja/releases/v2.7.4/` and `/ja/releases/v3.0.0/`); the banner of 3.4 of the proposal that says that 3.x is in development (`site/src/components/Banner.astro` makes only the banner of 2.x, the banner `unreleased` and the one that a page sets in its front matter, and the 3.x pages of https://ngx.mruby.org/docs/ show none); and the observability and certificate-lookup guides of 3.2 (the row of `ngx_otel_module` below) | `next` for `site/`; `master` for 2.x sources | Ready to start: `NOTES_ONLY` and the banner. All three are conditions of `v3.0.0-rc.1` (the decision of 2026-12-07 under "Decisions") |
+| Site ([the site proposal](proposals/site.md)): steps 1 to 7 of its section 6 are merged, and the site is built with Astro alone, without Starlight, since [#713](https://github.com/matsumotory/ngx_mruby/pull/713). Left: emptying `NOTES_ONLY` of `site/scripts/check-japanese-lines.mjs`, which lists five pages (`/ja/releases/v2.7.1/` to `/ja/releases/v2.7.4/` and `/ja/releases/v3.0.0/`); the banner of 3.4 of the proposal that says that 3.x is in development (`site/src/components/Banner.astro` makes only the banner of 2.x, the banner `unreleased` and the one that a page sets in its front matter, and the 3.x pages of https://ngx.mruby.org/docs/ show none); and the observability guide of 3.2 (the row of `ngx_otel_module` below). The certificate-lookup guide of 3.2 is [#962](https://github.com/matsumotory/ngx_mruby/pull/962) | `next` for `site/`; `master` for 2.x sources | Ready to start: `NOTES_ONLY` and the banner. All three are conditions of `v3.0.0-rc.1` (the decision of 2026-12-07 under "Decisions") |
 | nginx-tests with the modules that its skipped files need: a build with the options of `test.sh` and `--with-stream_ssl_module`, `--with-mail` and the other modules that "Results of nginx-tests" in `docs/test/README.md` lists (in the CI run of #602, 189 of the 209 skipped files needed a module that `test.sh` did not build; since [#871](https://github.com/matsumotory/ngx_mruby/pull/871), `test.sh` builds `http_v2` and `http_v3`, which 82 of them needed), with and without ngx_mruby, in `test/nginx-tests/run.sh` (run locally by the authors of code changes, and nightly by the `nginx-tests` workflow) | `next` | Ready to start: #602 is merged |
 | nginx-tests with ngx_mruby code configured: runs that add handlers or filters with code for every request through `TEST_NGINX_GLOBALS_HTTP` (the Pillar E row of the plan), compared with the run without code. The pull request decides which code; since [#720](https://github.com/matsumotory/ngx_mruby/pull/720), a rewrite handler that ends without `Nginx.return` goes on to the next phase on `next` | `next` | Ready to start: #602 is merged |
 | Test harness rewrite (step 2 of section 6 of the plan; Pillar E): done by [#635](https://github.com/matsumotory/ngx_mruby/pull/635) (stopping only its own nginx), [#641](https://github.com/matsumotory/ngx_mruby/pull/641) (`TEST_SH_PORT_OFFSET`), [#706](https://github.com/matsumotory/ngx_mruby/pull/706) (several workers and reloads), [#870](https://github.com/matsumotory/ngx_mruby/pull/870) (requests from CRuby) and [#871](https://github.com/matsumotory/ngx_mruby/pull/871) (HTTP/2 and HTTP/3 clients); `docs/test/README.md` describes each. Left: Encrypted Client Hello, the other half of the plan's item on HTTP/3 and ECH | `next` | An OpenSSL with ECH (4.0 or later) in the builds: the cell of the full `build` matrix that [#958](https://github.com/matsumotory/ngx_mruby/pull/958) adds builds 4.1.1; the other cells build 3.5.9, so a test of ECH would run in that cell only |

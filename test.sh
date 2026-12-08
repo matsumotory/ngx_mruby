@@ -306,6 +306,12 @@ done
     cd ${NGINX_INSTALL_DIR}/html || exit 1
     sh -c 'yes "" | openssl req -new -days 365 -x509 -nodes -keyout localhost.key -out localhost.crt' || { echo "test.sh: openssl req failed while making the localhost certificate" >&2; exit 1; }
     sh -c 'yes "" | openssl req -new -days 1 -x509 -nodes -keyout dummy.key -out dummy.crt' || { echo "test.sh: openssl req failed while making the dummy certificate" >&2; exit 1; }
+    # The certificates of the guide "Choose the certificate by server name"
+    # (test/conf/conf.d/86-guide-certificate.conf): one for each name of its
+    # table and the default one, each with the name as the CN of its subject.
+    for n in a b default; do
+        openssl req -new -days 365 -x509 -nodes -subj "/CN=${n}.example.test" -keyout guide_certificate_${n}.key -out guide_certificate_${n}.crt < /dev/null || { echo "test.sh: openssl req failed while making the certificate guide_certificate_${n}" >&2; exit 1; }
+    done
 )
 
 if [ "$NGINX_SRC_VERSION_NUM" -ge 1009006 ]; then

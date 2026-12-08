@@ -149,6 +149,13 @@ HSET /dropbox/aaabbbcccddd file /files/hoge.html
 HSET /dropbox/aaabbbcccddd expire 1900000000
 ```
 
+## Certificate per server name
+
+A handshake handler sends each TLS client the certificate of the server
+name that it asked for, from a table that nginx read with its
+configuration. The sample is on the guide
+[Choose the certificate by server name](../guides/certificate-lookup.md).
+
 ## Articles and other examples
 
 - [Dynamic Image Provider (in Japanese)](https://techhey.hatenablog.com/entry/2014/04/19/162323)

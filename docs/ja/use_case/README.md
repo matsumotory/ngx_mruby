@@ -129,6 +129,10 @@ HSET /dropbox/aaabbbcccddd file /files/hoge.html
 HSET /dropbox/aaabbbcccddd expire 1900000000
 ```
 
+## サーバー名ごとの<wbr>証明書
+
+ハンドシェイクのハンドラは、nginxが設定と一緒に読み込んだテーブルから、TLSのクライアントが求めたサーバー名の証明書を選び、クライアントに送ります。サンプルは、ガイドの[サーバー名で証明書を選ぶ](../guides/certificate-lookup.md)にあります。
+
 ## 記事と<wbr>ほかの例
 
 - 日本語の記事の[Dynamic Image Provider](https://techhey.hatenablog.com/entry/2014/04/19/162323)

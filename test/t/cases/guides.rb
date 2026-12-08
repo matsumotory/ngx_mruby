@@ -11,8 +11,8 @@
 # upstream servers 18216 and 18217), 80-guide-access-log.conf (18218),
 # 81-guide-subrequest.conf (18219), 82-guide-upstream-headers.conf (18221,
 # its upstream 18222), 83-guide-pattern-matching.conf (18223),
-# 84-guide-body-json.conf (18224) and 85-guide-event-filter.conf (18225, the
-# stand-in of its upstream 18226).
+# 84-guide-body-json.conf (18224), 85-guide-event-filter.conf (18225, the
+# stand-in of its upstream 18226) and 86-guide-certificate.conf (18227, TLS).
 
 t = SimpleTest.new "ngx_mruby test: the samples of the guides of the site"
 
@@ -200,6 +200,20 @@ t.assert('guide: event filter', 'the stream and the line of logs/guide_usage.log
   t.assert_equal '{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":12}}', got_body[/^data: (.*message_delta.*)$/, 1]
   lines = File.open(log) { |f| f.seek(offset); f.read.to_s }
   t.assert_equal guide_lines('guide_event_filter.expected').join("\n"), lines
+end
+
+# The certificate chosen by server name: the case connects with the openssl
+# command to port 18227 once with each server name of the table, once with
+# a name that the table does not have, and once without a server name, and
+# writes the CN of the subject of the certificate that nginx sent beside the
+# name (guide_certificate.expected).
+t.assert('guide: certificate lookup', 'the certificate that port 18227 sends for each server name') do
+  lines = ['a.example.test', 'b.example.test', 'c.example.test', nil].map do |name|
+    sni = name ? "-servername #{name}" : '-noservername'
+    subject = `openssl s_client #{sni} -connect 127.0.0.1:18227 < /dev/null 2> /dev/null | openssl x509 -noout -subject -nameopt RFC2253 2> /dev/null`
+    "#{name || '(no server name)'} #{subject[/CN=[^,\n]*/]}\n"
+  end
+  t.assert_equal File.open(html_path('guide_certificate.expected')) { |f| f.read }, lines.join
 end
 
 t.report

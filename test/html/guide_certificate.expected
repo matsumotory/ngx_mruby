@@ -1,0 +1,4 @@
+a.example.test CN=a.example.test
+b.example.test CN=b.example.test
+c.example.test CN=default.example.test
+(no server name) CN=default.example.test
