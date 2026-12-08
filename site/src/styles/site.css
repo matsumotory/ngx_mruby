@@ -899,6 +899,11 @@ dialog {
 }
 #site__search .pagefind-ui__result-inner {
   gap: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#site__search .pagefind-ui__result-excerpt {
+  min-width: 0;
 }
 /* Generated API names help indexing, but are not user-facing result tags.
    Preserve any other metadata tags and hide the wrapper only when empty. */

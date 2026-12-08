@@ -271,10 +271,11 @@ const dataAttributes: DOMStringMap = { 'data-translations': JSON.stringify(pagef
 		}
 
 		/* Five Japanese glyphs, button padding and a gap beside the input.
+		   Use rem because the input and clear button have different font sizes.
 		   Pagefind uses this same space for its input and clear button. */
 		@media (max-width: 49.999rem) {
 			#site__search:lang(ja) {
-				--site-search-cancel-space: calc(5em + 1.5rem);
+				--site-search-cancel-space: 6.5rem;
 			}
 		}
 
