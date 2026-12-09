@@ -217,7 +217,14 @@ t.assert('guide: body reader', 'the answer and the line of logs/guide_mcp_tools.
   t.assert_equal 'chunked', got_fields['transfer-encoding']
   t.assert_equal %w[search fetch], got_body.scan(/"name":"([^"]*)"/).flatten
   t.assert_equal '{"jsonrpc":"2.0","id":1,"result":{"tools":[', got_body[0, 43]
-  lines = File.open(log) { |f| f.seek(offset); f.read.to_s }
+  # nginx can close the connection before it writes the log line, when it
+  # closes with a lingering close after the request body: wait for the line
+  lines = ''
+  50.times do
+    lines = File.open(log) { |f| f.seek(offset); f.read.to_s }
+    break if lines.end_with?("\n")
+    sleep 0.1
+  end
   t.assert_equal guide_lines('guide_body_reader.expected').join("\n"), lines
 end
 
