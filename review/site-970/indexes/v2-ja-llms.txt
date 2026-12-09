@@ -1,0 +1,66 @@
+﻿# ngx_mruby v2系
+
+> nginxの処理をRubyで拡張するモジュール。
+
+Base URL: https://ngx.mruby.org/v2/ja/
+
+v2系の保守ブランチの文書です。未リリースの変更を含む場合があります。release_contextと各例の対象バージョンを確認してください。
+
+文書の版はリリース系統です。特定のリリースタグではありません。必要条件、実行フェーズ、データの寿命、サンプルの出典を確認してください。計画中・設計中の機能を実装済みとして扱わないでください。未翻訳のページは英語の原文を参照します。
+
+Documentation version: 2.x
+Channel: maintenance
+Source revision: 477e90190f7878cdf8d193c40968c15562d0a5f7
+Working tree clean: true
+
+## はじめる
+
+- [2.7のドキュメント](https://ngx.mruby.org/v2/markdown/ja.md): ja
+
+## ガイド
+
+- [Installing ngx_mruby 2.x](https://ngx.mruby.org/v2/markdown/guides/install.md): English; 未翻訳のため英語の原文
+- [Use Case](https://ngx.mruby.org/v2/markdown/guides/use-cases.md): English; 未翻訳のため英語の原文
+
+## リファレンスと概念
+
+- [Overview](https://ngx.mruby.org/v2/markdown/reference/directives.md): English; 未翻訳のため英語の原文
+- [Mruby API documentation for ngx_mruby](https://ngx.mruby.org/v2/markdown/reference/ruby.md): English; 未翻訳のため英語の原文
+
+## リリース
+
+- [ngx_mruby v2.7.1](https://ngx.mruby.org/v2/markdown/ja/releases/v2.7.1.md): ja
+- [ngx_mruby v2.7.10](https://ngx.mruby.org/v2/markdown/ja/releases/v2.7.10.md): ja
+- [ngx_mruby v2.7.11](https://ngx.mruby.org/v2/markdown/ja/releases/v2.7.11.md): ja
+- [ngx_mruby v2.7.12](https://ngx.mruby.org/v2/markdown/ja/releases/v2.7.12.md): ja
+- [ngx_mruby v2.7.13](https://ngx.mruby.org/v2/markdown/ja/releases/v2.7.13.md): ja
+- [ngx_mruby v2.7.14](https://ngx.mruby.org/v2/markdown/ja/releases/v2.7.14.md): ja
+- [ngx_mruby v2.7.15](https://ngx.mruby.org/v2/markdown/ja/releases/v2.7.15.md): ja
+- [ngx_mruby v2.7.16](https://ngx.mruby.org/v2/markdown/ja/releases/v2.7.16.md): ja
+- [ngx_mruby v2.7.17](https://ngx.mruby.org/v2/markdown/ja/releases/v2.7.17.md): ja
+- [ngx_mruby v2.7.18](https://ngx.mruby.org/v2/markdown/ja/releases/v2.7.18.md): ja
+- [ngx_mruby v2.7.19](https://ngx.mruby.org/v2/markdown/ja/releases/v2.7.19.md): ja
+- [ngx_mruby v2.7.2](https://ngx.mruby.org/v2/markdown/ja/releases/v2.7.2.md): ja
+- [ngx_mruby v2.7.20](https://ngx.mruby.org/v2/markdown/ja/releases/v2.7.20.md): ja
+- [ngx_mruby v2.7.3](https://ngx.mruby.org/v2/markdown/ja/releases/v2.7.3.md): ja
+- [ngx_mruby v2.7.4](https://ngx.mruby.org/v2/markdown/ja/releases/v2.7.4.md): ja
+- [ngx_mruby v2.7.5](https://ngx.mruby.org/v2/markdown/ja/releases/v2.7.5.md): ja
+- [ngx_mruby v2.7.6](https://ngx.mruby.org/v2/markdown/ja/releases/v2.7.6.md): ja
+- [ngx_mruby v2.7.7](https://ngx.mruby.org/v2/markdown/ja/releases/v2.7.7.md): ja
+- [ngx_mruby v2.7.8](https://ngx.mruby.org/v2/markdown/ja/releases/v2.7.8.md): ja
+- [ngx_mruby v2.7.9](https://ngx.mruby.org/v2/markdown/ja/releases/v2.7.9.md): ja
+- [Release notes](https://ngx.mruby.org/v2/markdown/releases.md): English; 未翻訳のため英語の原文
+
+## プロジェクト
+
+- [Contributing](https://ngx.mruby.org/v2/markdown/contributing.md): English; 未翻訳のため英語の原文
+- [Developing ngx_mruby](https://ngx.mruby.org/v2/markdown/contributing/development.md): English; 未翻訳のため英語の原文
+- [Add test](https://ngx.mruby.org/v2/markdown/contributing/test.md): English; 未翻訳のため英語の原文
+- [Security Policy](https://ngx.mruby.org/v2/markdown/security.md): English; 未翻訳のため英語の原文
+
+## Optional
+
+- [全文版](https://ngx.mruby.org/v2/ja/llms-full.txt): この言語の文書本文と出典情報。英語へのフォールバックを含みます。
+- [文書索引のJSON](https://ngx.mruby.org/v2/docs-index.json)
+- [English](https://ngx.mruby.org/v2/llms.txt)
+- [v3 の文書](https://ngx.mruby.org/ja/llms.txt)

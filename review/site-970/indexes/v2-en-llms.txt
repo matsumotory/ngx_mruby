@@ -1,0 +1,66 @@
+﻿# ngx_mruby v2
+
+> An nginx module for extending request handling with Ruby.
+
+Base URL: https://ngx.mruby.org/v2/
+
+These are docs of the v2 maintenance branch, which may include unreleased changes. Check release_context and the version targeted by each example.
+
+The documentation version is a release line, not a release tag. Check prerequisites, execution phase, data lifetime and sample provenance. Planned or under-design features are not implemented contracts. Untranslated pages retain their English source.
+
+Documentation version: 2.x
+Channel: maintenance
+Source revision: 477e90190f7878cdf8d193c40968c15562d0a5f7
+Working tree clean: true
+
+## Start here
+
+- [ngx_mruby 2.7 documentation](https://ngx.mruby.org/v2/markdown/index.md): en
+
+## Guides
+
+- [Installing ngx_mruby 2.x](https://ngx.mruby.org/v2/markdown/guides/install.md): en
+- [Use Case](https://ngx.mruby.org/v2/markdown/guides/use-cases.md): en
+
+## Reference and concepts
+
+- [Overview](https://ngx.mruby.org/v2/markdown/reference/directives.md): en
+- [Mruby API documentation for ngx_mruby](https://ngx.mruby.org/v2/markdown/reference/ruby.md): en
+
+## Releases
+
+- [Release notes](https://ngx.mruby.org/v2/markdown/releases.md): en
+- [ngx_mruby v2.7.1](https://ngx.mruby.org/v2/markdown/releases/v2.7.1.md): en
+- [ngx_mruby v2.7.10](https://ngx.mruby.org/v2/markdown/releases/v2.7.10.md): en
+- [ngx_mruby v2.7.11](https://ngx.mruby.org/v2/markdown/releases/v2.7.11.md): en
+- [ngx_mruby v2.7.12](https://ngx.mruby.org/v2/markdown/releases/v2.7.12.md): en
+- [ngx_mruby v2.7.13](https://ngx.mruby.org/v2/markdown/releases/v2.7.13.md): en
+- [ngx_mruby v2.7.14](https://ngx.mruby.org/v2/markdown/releases/v2.7.14.md): en
+- [ngx_mruby v2.7.15](https://ngx.mruby.org/v2/markdown/releases/v2.7.15.md): en
+- [ngx_mruby v2.7.16](https://ngx.mruby.org/v2/markdown/releases/v2.7.16.md): en
+- [ngx_mruby v2.7.17](https://ngx.mruby.org/v2/markdown/releases/v2.7.17.md): en
+- [ngx_mruby v2.7.18](https://ngx.mruby.org/v2/markdown/releases/v2.7.18.md): en
+- [ngx_mruby v2.7.19](https://ngx.mruby.org/v2/markdown/releases/v2.7.19.md): en
+- [ngx_mruby v2.7.2](https://ngx.mruby.org/v2/markdown/releases/v2.7.2.md): en
+- [ngx_mruby v2.7.20](https://ngx.mruby.org/v2/markdown/releases/v2.7.20.md): en
+- [ngx_mruby v2.7.3](https://ngx.mruby.org/v2/markdown/releases/v2.7.3.md): en
+- [ngx_mruby v2.7.4](https://ngx.mruby.org/v2/markdown/releases/v2.7.4.md): en
+- [ngx_mruby v2.7.5](https://ngx.mruby.org/v2/markdown/releases/v2.7.5.md): en
+- [ngx_mruby v2.7.6](https://ngx.mruby.org/v2/markdown/releases/v2.7.6.md): en
+- [ngx_mruby v2.7.7](https://ngx.mruby.org/v2/markdown/releases/v2.7.7.md): en
+- [ngx_mruby v2.7.8](https://ngx.mruby.org/v2/markdown/releases/v2.7.8.md): en
+- [ngx_mruby v2.7.9](https://ngx.mruby.org/v2/markdown/releases/v2.7.9.md): en
+
+## Project
+
+- [Contributing](https://ngx.mruby.org/v2/markdown/contributing.md): en
+- [Developing ngx_mruby](https://ngx.mruby.org/v2/markdown/contributing/development.md): en
+- [Add test](https://ngx.mruby.org/v2/markdown/contributing/test.md): en
+- [Security Policy](https://ngx.mruby.org/v2/markdown/security.md): en
+
+## Optional
+
+- [Full documentation](https://ngx.mruby.org/v2/llms-full.txt): Complete documents and provenance for this language, including English fallbacks.
+- [Document index JSON](https://ngx.mruby.org/v2/docs-index.json)
+- [日本語](https://ngx.mruby.org/v2/ja/llms.txt)
+- [v3 documentation](https://ngx.mruby.org/llms.txt)

@@ -1,0 +1,95 @@
+﻿# ngx_mruby v3
+
+> An nginx module being developed specifically as an AI gateway. The initial implementation is a model API proxy.
+
+Base URL: https://ngx.mruby.org/
+
+v3 is in development. The current stable release is v2. Read the v2 documentation: https://ngx.mruby.org/v2/
+
+The documentation version is a release line, not a release tag. Check prerequisites, execution phase, data lifetime and sample provenance. Planned or under-design features are not implemented contracts. Untranslated pages retain their English source.
+
+Documentation version: 3.x
+Channel: development
+Source revision: eaee392f113d31554c8819710fa718217660f7ee
+Working tree clean: true
+
+## Start here
+
+- [Documents](https://ngx.mruby.org/markdown/docs.md): en
+- [Get started](https://ngx.mruby.org/markdown/start.md): en
+
+## Guides
+
+- [Deny clients listed in a file](https://ngx.mruby.org/markdown/guides/access-control.md): en
+- [Write what Ruby decided into the access log](https://ngx.mruby.org/markdown/guides/access-log.md): en
+- [Relaying model API requests](https://ngx.mruby.org/markdown/guides/agent-proxy.md): en
+- [Change a response body](https://ngx.mruby.org/markdown/guides/body-filter.md): en
+- [Read one value of a JSON request body](https://ngx.mruby.org/markdown/guides/body-json.md): en
+- [Choose the certificate by server name](https://ngx.mruby.org/markdown/guides/certificate-lookup.md): en
+- [AI gateway and site access control](https://ngx.mruby.org/markdown/guides/edge-control.md): en
+- [Read the usage of a streamed response](https://ngx.mruby.org/markdown/guides/event-filter.md): en
+- [Give up an upstream that does not start its response](https://ngx.mruby.org/markdown/guides/first-byte-deadline.md): en
+- [Installing ngx_mruby v3 development](https://ngx.mruby.org/markdown/guides/install.md): en
+- [Routing a document service behind one MCP URL](https://ngx.mruby.org/markdown/guides/mcp-gateway.md): en
+- [Trace requests with OpenTelemetry](https://ngx.mruby.org/markdown/guides/observability.md): en
+- [Match a request with Ruby patterns](https://ngx.mruby.org/markdown/guides/pattern-matching.md): en
+- [Limit the rate per API key](https://ngx.mruby.org/markdown/guides/rate-limit.md): en
+- [Route requests to a backend](https://ngx.mruby.org/markdown/guides/routing.md): en
+- [Answer from the response of a subrequest](https://ngx.mruby.org/markdown/guides/subrequest.md): en
+- [Allow TCP connections in Ruby](https://ngx.mruby.org/markdown/guides/tcp.md): en
+- [Set the request headers that an upstream gets](https://ngx.mruby.org/markdown/guides/upstream-headers.md): en
+- [Use cases](https://ngx.mruby.org/markdown/guides/use-cases.md): en
+
+## Reference and concepts
+
+- [Concepts](https://ngx.mruby.org/markdown/concepts.md): en
+- [Waiting without blocking](https://ngx.mruby.org/markdown/concepts/async.md): en
+- [Filters](https://ngx.mruby.org/markdown/concepts/filters.md): en
+- [Lifetimes](https://ngx.mruby.org/markdown/concepts/lifetimes.md): en
+- [Request phases](https://ngx.mruby.org/markdown/concepts/request-phases.md): en
+- [Build](https://ngx.mruby.org/markdown/reference/build.md): en
+- [Directives](https://ngx.mruby.org/markdown/reference/directives.md): en
+- [Ruby classes and methods](https://ngx.mruby.org/markdown/reference/ruby.md): en
+
+## Releases
+
+- [Release notes](https://ngx.mruby.org/markdown/releases.md): en
+- [Migrating from ngx_mruby v2 to v3.0.0](https://ngx.mruby.org/markdown/releases/migration.md): en
+- [ngx_mruby v2.7.1](https://ngx.mruby.org/markdown/releases/v2.7.1.md): en
+- [ngx_mruby v2.7.10](https://ngx.mruby.org/markdown/releases/v2.7.10.md): en
+- [ngx_mruby v2.7.11](https://ngx.mruby.org/markdown/releases/v2.7.11.md): en
+- [ngx_mruby v2.7.12](https://ngx.mruby.org/markdown/releases/v2.7.12.md): en
+- [ngx_mruby v2.7.13](https://ngx.mruby.org/markdown/releases/v2.7.13.md): en
+- [ngx_mruby v2.7.14](https://ngx.mruby.org/markdown/releases/v2.7.14.md): en
+- [ngx_mruby v2.7.15](https://ngx.mruby.org/markdown/releases/v2.7.15.md): en
+- [ngx_mruby v2.7.16](https://ngx.mruby.org/markdown/releases/v2.7.16.md): en
+- [ngx_mruby v2.7.17](https://ngx.mruby.org/markdown/releases/v2.7.17.md): en
+- [ngx_mruby v2.7.18](https://ngx.mruby.org/markdown/releases/v2.7.18.md): en
+- [ngx_mruby v2.7.19](https://ngx.mruby.org/markdown/releases/v2.7.19.md): en
+- [ngx_mruby v2.7.2](https://ngx.mruby.org/markdown/releases/v2.7.2.md): en
+- [ngx_mruby v2.7.20](https://ngx.mruby.org/markdown/releases/v2.7.20.md): en
+- [ngx_mruby v2.7.3](https://ngx.mruby.org/markdown/releases/v2.7.3.md): en
+- [ngx_mruby v2.7.4](https://ngx.mruby.org/markdown/releases/v2.7.4.md): en
+- [ngx_mruby v2.7.5](https://ngx.mruby.org/markdown/releases/v2.7.5.md): en
+- [ngx_mruby v2.7.6](https://ngx.mruby.org/markdown/releases/v2.7.6.md): en
+- [ngx_mruby v2.7.7](https://ngx.mruby.org/markdown/releases/v2.7.7.md): en
+- [ngx_mruby v2.7.8](https://ngx.mruby.org/markdown/releases/v2.7.8.md): en
+- [ngx_mruby v2.7.9](https://ngx.mruby.org/markdown/releases/v2.7.9.md): en
+- [ngx_mruby v3.0.0](https://ngx.mruby.org/markdown/releases/v3.0.0.md): en; unreleased
+
+## Project
+
+- [Contributing](https://ngx.mruby.org/markdown/contributing.md): en
+- [Developing ngx_mruby](https://ngx.mruby.org/markdown/contributing/development.md): en
+- [Handoff: the state of the work](https://ngx.mruby.org/markdown/contributing/handoff.md): en
+- [Add test](https://ngx.mruby.org/markdown/contributing/test.md): en
+- [Glossary](https://ngx.mruby.org/markdown/glossary.md): en
+- [Security Policy](https://ngx.mruby.org/markdown/security.md): en
+- [Trust boundary](https://ngx.mruby.org/markdown/security/trust-boundary.md): en
+
+## Optional
+
+- [Full documentation](https://ngx.mruby.org/llms-full.txt): Complete documents and provenance for this language, including English fallbacks.
+- [Document index JSON](https://ngx.mruby.org/docs-index.json)
+- [日本語](https://ngx.mruby.org/ja/llms.txt)
+- [v2 documentation](https://ngx.mruby.org/v2/llms.txt)

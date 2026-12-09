@@ -1,0 +1,95 @@
+﻿# ngx_mruby v3系
+
+> AIゲートウェイに特化して開発するnginxモジュール。最初の実装はモデルAPIの中継です。
+
+Base URL: https://ngx.mruby.org/ja/
+
+v3系は開発中です。現在の安定版はv2系です。v2系のドキュメント: https://ngx.mruby.org/v2/ja/
+
+文書の版はリリース系統です。特定のリリースタグではありません。必要条件、実行フェーズ、データの寿命、サンプルの出典を確認してください。計画中・設計中の機能を実装済みとして扱わないでください。未翻訳のページは英語の原文を参照します。
+
+Documentation version: 3.x
+Channel: development
+Source revision: eaee392f113d31554c8819710fa718217660f7ee
+Working tree clean: true
+
+## はじめる
+
+- [ドキュメント](https://ngx.mruby.org/markdown/ja/docs.md): ja
+- [はじめに](https://ngx.mruby.org/markdown/ja/start.md): ja
+
+## ガイド
+
+- [アクセスを拒否する](https://ngx.mruby.org/markdown/ja/guides/access-control.md): ja
+- [アクセスログに値を書く](https://ngx.mruby.org/markdown/ja/guides/access-log.md): ja
+- [モデルAPIの中継](https://ngx.mruby.org/markdown/ja/guides/agent-proxy.md): ja
+- [ボディを書き換える](https://ngx.mruby.org/markdown/ja/guides/body-filter.md): ja
+- [JSONボディから値を読む](https://ngx.mruby.org/markdown/ja/guides/body-json.md): ja
+- [サーバー名で証明書を選ぶ](https://ngx.mruby.org/markdown/ja/guides/certificate-lookup.md): ja
+- [v3系で広げる用途](https://ngx.mruby.org/markdown/ja/guides/edge-control.md): ja
+- [SSEから使用量を読む](https://ngx.mruby.org/markdown/ja/guides/event-filter.md): ja
+- [転送先の応答を待つ時間](https://ngx.mruby.org/markdown/ja/guides/first-byte-deadline.md): ja
+- [インストール](https://ngx.mruby.org/markdown/ja/guides/install.md): ja
+- [文書MCPの振り分け](https://ngx.mruby.org/markdown/ja/guides/mcp-gateway.md): ja
+- [OpenTelemetryでリクエストを追跡する](https://ngx.mruby.org/markdown/ja/guides/observability.md): ja
+- [パターンマッチを使う](https://ngx.mruby.org/markdown/ja/guides/pattern-matching.md): ja
+- [APIキーごとのレート制限](https://ngx.mruby.org/markdown/ja/guides/rate-limit.md): ja
+- [バックエンドを選ぶ](https://ngx.mruby.org/markdown/ja/guides/routing.md): ja
+- [サブリクエストを使う](https://ngx.mruby.org/markdown/ja/guides/subrequest.md): ja
+- [TCPの接続を許可する](https://ngx.mruby.org/markdown/ja/guides/tcp.md): ja
+- [転送ヘッダを設定する](https://ngx.mruby.org/markdown/ja/guides/upstream-headers.md): ja
+- [ユースケース](https://ngx.mruby.org/markdown/ja/guides/use-cases.md): ja
+
+## リファレンスと概念
+
+- [コンセプト](https://ngx.mruby.org/markdown/ja/concepts.md): ja
+- [ブロックせずに待つ](https://ngx.mruby.org/markdown/ja/concepts/async.md): ja
+- [フィルタ](https://ngx.mruby.org/markdown/ja/concepts/filters.md): ja
+- [ライフタイム](https://ngx.mruby.org/markdown/ja/concepts/lifetimes.md): ja
+- [リクエストのフェーズ](https://ngx.mruby.org/markdown/ja/concepts/request-phases.md): ja
+- [ビルド](https://ngx.mruby.org/markdown/ja/reference/build.md): ja
+- [Directives](https://ngx.mruby.org/markdown/reference/directives.md): English; 未翻訳のため英語の原文
+- [Ruby classes and methods](https://ngx.mruby.org/markdown/reference/ruby.md): English; 未翻訳のため英語の原文
+
+## リリース
+
+- [リリースノート](https://ngx.mruby.org/markdown/ja/releases.md): ja
+- [v3.0.0への移行](https://ngx.mruby.org/markdown/ja/releases/migration.md): ja
+- [ngx_mruby v2.7.1](https://ngx.mruby.org/markdown/ja/releases/v2.7.1.md): ja
+- [ngx_mruby v2.7.10](https://ngx.mruby.org/markdown/ja/releases/v2.7.10.md): ja
+- [ngx_mruby v2.7.11](https://ngx.mruby.org/markdown/ja/releases/v2.7.11.md): ja
+- [ngx_mruby v2.7.12](https://ngx.mruby.org/markdown/ja/releases/v2.7.12.md): ja
+- [ngx_mruby v2.7.13](https://ngx.mruby.org/markdown/ja/releases/v2.7.13.md): ja
+- [ngx_mruby v2.7.14](https://ngx.mruby.org/markdown/ja/releases/v2.7.14.md): ja
+- [ngx_mruby v2.7.15](https://ngx.mruby.org/markdown/ja/releases/v2.7.15.md): ja
+- [ngx_mruby v2.7.16](https://ngx.mruby.org/markdown/ja/releases/v2.7.16.md): ja
+- [ngx_mruby v2.7.17](https://ngx.mruby.org/markdown/ja/releases/v2.7.17.md): ja
+- [ngx_mruby v2.7.18](https://ngx.mruby.org/markdown/ja/releases/v2.7.18.md): ja
+- [ngx_mruby v2.7.19](https://ngx.mruby.org/markdown/ja/releases/v2.7.19.md): ja
+- [ngx_mruby v2.7.2](https://ngx.mruby.org/markdown/ja/releases/v2.7.2.md): ja
+- [ngx_mruby v2.7.20](https://ngx.mruby.org/markdown/ja/releases/v2.7.20.md): ja
+- [ngx_mruby v2.7.3](https://ngx.mruby.org/markdown/ja/releases/v2.7.3.md): ja
+- [ngx_mruby v2.7.4](https://ngx.mruby.org/markdown/ja/releases/v2.7.4.md): ja
+- [ngx_mruby v2.7.5](https://ngx.mruby.org/markdown/ja/releases/v2.7.5.md): ja
+- [ngx_mruby v2.7.6](https://ngx.mruby.org/markdown/ja/releases/v2.7.6.md): ja
+- [ngx_mruby v2.7.7](https://ngx.mruby.org/markdown/ja/releases/v2.7.7.md): ja
+- [ngx_mruby v2.7.8](https://ngx.mruby.org/markdown/ja/releases/v2.7.8.md): ja
+- [ngx_mruby v2.7.9](https://ngx.mruby.org/markdown/ja/releases/v2.7.9.md): ja
+- [ngx_mruby v3.0.0](https://ngx.mruby.org/markdown/ja/releases/v3.0.0.md): ja。未リリース
+
+## プロジェクト
+
+- [Handoff: the state of the work](https://ngx.mruby.org/markdown/contributing/handoff.md): English; 未翻訳のため英語の原文
+- [開発に参加する](https://ngx.mruby.org/markdown/ja/contributing.md): ja
+- [ngx_mrubyの開発](https://ngx.mruby.org/markdown/ja/contributing/development.md): ja
+- [テストを追加する](https://ngx.mruby.org/markdown/ja/contributing/test.md): ja
+- [用語集](https://ngx.mruby.org/markdown/ja/glossary.md): ja
+- [セキュリティポリシー](https://ngx.mruby.org/markdown/ja/security.md): ja
+- [信頼境界](https://ngx.mruby.org/markdown/ja/security/trust-boundary.md): ja
+
+## Optional
+
+- [全文版](https://ngx.mruby.org/ja/llms-full.txt): この言語の文書本文と出典情報。英語へのフォールバックを含みます。
+- [文書索引のJSON](https://ngx.mruby.org/docs-index.json)
+- [English](https://ngx.mruby.org/llms.txt)
+- [v2 の文書](https://ngx.mruby.org/v2/ja/llms.txt)
