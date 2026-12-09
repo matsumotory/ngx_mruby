@@ -245,10 +245,12 @@ answers what the agent is documented to ask.
   `~/.codex/config.toml` and ignores `otel` in a project's
   `.codex/config.toml`, with a warning
   (https://learn.chatgpt.com/docs/config-file/config-advanced).
-  `exporter` (logs), `trace_exporter` and `metrics_exporter` take `none`,
-  `otlp-http` or `otlp-grpc` (`metrics_exporter` also `statsig`, its
-  default), each with `endpoint`, `headers`, `protocol` (`binary` or
-  `json`) and TLS keys; `log_user_prompt` is off by default,
+  `exporter` (logs) and `trace_exporter` take `none`, `otlp-http` or
+  `otlp-grpc`, each with `endpoint`, `headers`, `protocol` (`binary` or
+  `json`) and TLS keys; `metrics_exporter` takes `none`, `statsig`,
+  `otlp-http` or `otlp-grpc` (default `statsig`, which follows
+  `analytics.enabled`), and the page lists no endpoint or other key for
+  it; `log_user_prompt` is off by default,
   `tool_result.max_bytes` is 2048 and `log_sse_deltas` is on
   (https://learn.chatgpt.com/docs/config-file/config-reference). Export is
   opt-in, goes to the endpoint that the user sets, and has no condition on
@@ -323,9 +325,14 @@ answers what the agent is documented to ask.
   `transcriptPath`, `lastUserInput` and, for tool events, `toolCall`
   (https://antigravity.google/docs/hooks/). A `PreToolUse` hook denies by
   exiting 0 with `{"decision":"deny"}`; exit codes do not block. User and
-  workspace hooks fail open on errors since 1.5.25, and a deny on a tool
-  without static permission resources is honored only from 1.5.27
+  workspace hooks fail open on errors since 1.5.25. Before 1.5.27, `ask`,
+  `force_ask`, `deny_unless_prior_grant` or `deny` on a tool without static
+  permission resources was silently allowed; from 1.5.27 such a call asks
+  for a one-time approval in an interactive session and is denied in a
+  headless (`-p`) or autonomous run
   (https://github.com/google-antigravity/antigravity-cli/blob/main/CHANGELOG.md).
+  In an interactive session, a deny of the kit's rule on such a tool is
+  therefore a prompt that the user can approve, not a block.
   The documented hook input has no token counts. The CLI documents no
   OpenTelemetry export; the SDK documents tracing hooks with a console
   exporter and suggests an OTLP exporter for production without naming a
@@ -372,14 +379,18 @@ answers what the agent is documented to ask.
   each HTTP server whether it supports 2026-07-28 and uses it where it
   does; `MCP_PROTOCOL_NEGOTIATION=legacy` keeps the earlier handshake
   (https://code.claude.com/docs/en/mcp). Authorization is optional; a
-  server that uses OAuth must accept only tokens issued for it as the
-  audience (RFC 8707) and must not pass the client's token through to an
-  upstream API, and the client must not send the token to anyone else
+  server that uses OAuth must validate that a token was issued for it as
+  the audience (RFC 8707), and "MUST NOT accept or transit any other
+  tokens"; the client's `resource` parameter "MUST identify the MCP server
+  that the client intends to use the token with", and "MCP clients MUST
+  NOT send tokens to the MCP server other than ones issued by the MCP
+  server's authorization server"
   (https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization).
-  A server protected by OAuth therefore cannot be relayed as it is: either
-  a token issued for the upstream would be sent to ngx_mruby, or ngx_mruby
-  would be a resource server of its own and a separate OAuth client of the
-  upstream, with consent per client
+  A server protected by OAuth therefore cannot be relayed as it is: a
+  token bound to the upstream's URI would reach ngx_mruby, which must not
+  accept or pass it on, and a token bound to ngx_mruby is not valid at the
+  upstream; ngx_mruby would have to be a resource server of its own and a
+  separate OAuth client of the upstream, with consent per client
   (https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices).
   These token rules concern OAuth; the non-normative pages say that
   Streamable HTTP servers may use bearer tokens, API keys or custom
@@ -442,9 +453,9 @@ answers what the agent is documented to ask.
 
 - Ask for, store or forward a subscription token; it never stands between
   the agent and the provider in this track. It does not set
-  `ANTHROPIC_BASE_URL`, or a Codex model provider with
-  `requires_openai_auth`: either sends the sign-in to the kit (section
-  4.5).
+  `ANTHROPIC_BASE_URL`, which sends the sign-in to the kit, or a Codex
+  model provider with `requires_openai_auth`, whose documentation does not
+  say which credential reaches the provider's base URL (section 4.5).
 - Log `tool_input` (commands, file contents) or prompts by default; the
   hook's JSON carries them whatever the telemetry settings are.
 - Store `user.email`, `user.account_id`, or the arguments or output of a
@@ -462,7 +473,10 @@ answers what the agent is documented to ask.
   user chooses to block. Blocking does not rely on an undocumented
   setting: when the user chooses it, the kit's own hook command exits 2
   (Claude Code, Codex) or answers `deny` (Antigravity CLI) when ngx_mruby
-  does not answer in time.
+  does not answer in time. For Antigravity CLI, that `deny` blocks in a
+  headless or autonomous run, and on a tool without static permission
+  resources becomes a prompt that the user can approve in an interactive
+  session (section 4.1).
 
 ### 4.4 What exists in v3 and what is built
 
@@ -524,21 +538,26 @@ metrics and traces of Claude Code, which the events make unnecessary.
   going to a destination that the user chooses. The Terms of Use forbid
   extracting data or output by automated or programmatic means, and
   sharing credentials (under "Registration"); whether the first reaches a
-  receiver of the events that Codex itself exports is not stated. A custom
-  model provider with `requires_openai_auth = true` can send a ChatGPT
-  sign-in to a proxy (https://learn.chatgpt.com/codex/auth); the kit does
-  not configure one.
-- **Antigravity.** Section 6 of the Additional Terms forbids using
+  receiver of the events that Codex itself exports is not stated. For a
+  custom model provider, `requires_openai_auth = true` lets the user sign
+  in with ChatGPT or an API key, which the page calls useful when OpenAI
+  models are reached through an LLM proxy server
+  (https://learn.chatgpt.com/codex/auth); the page does not say which
+  credential Codex sends to the provider's base URL, and the kit does not
+  configure such a provider.
+- **Antigravity.** Item 6 of the Additional Terms forbids using
   credentials that Antigravity issues, such as OAuth tokens, in
   third-party software outside its runtime, turning the harness into a raw
   model proxy, and sharing entitlements; it names hooks and plugins among
   the permitted ways to extend the unmodified harness, and says nothing on
   where a hook sends its data (https://antigravity.google/terms; the page
-  shows no date). It does not mention API keys. A Gemini API key falls
+  shows no date). It does not mention API keys. A Gemini API key is issued
   under the Gemini API Additional Terms (effective 2026-03-23;
   https://aistudio.google.com/docs/terms) and the Google APIs Terms of
-  Service, which forbid embedding credentials in open-source projects
-  (https://developers.google.com/terms); neither mentions a proxy.
+  Service, whose 4(b) forbids embedding credentials in open-source projects
+  (https://developers.google.com/terms); neither mentions a proxy, and no
+  page read says which terms govern an Antigravity CLI session that runs
+  on such a key (section 7).
 
 ## 5. Order of work
 

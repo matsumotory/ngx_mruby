@@ -2793,42 +2793,55 @@ checking whether a decision fits the evidence and requirements.
   alike: if either provider forbids this use, the kit drops it for both.
   The kit's README says that the kit uses documented features and that the
   terms do not address a local destination, not that a provider approved
-  it. The receiver drops `user.email`, `user.account_id`, and the arguments
-  and output of tools from Codex's log records before it stores anything,
-  because Codex puts them in every log record and in its tool records. (2)
-  Case 3 (a warning before the limit) uses the plan usage that Claude Code
-  passes to the status line command (`rate_limits`), only when the user
-  chooses it in the setup: the setup shows the exact lines that it would
-  write to `statusLine` in the user's settings, writes them only after the
-  user agrees, keeps the output of a status line that is already there,
-  and the undo restores the file; the kit never changes the status line
-  without that agreement, and the thresholds on tokens and estimated cost
-  stay. Rationale: the status line's input is the only documented source
-  of the plan usage (telemetry and hooks carry none), and a plugin cannot
-  set the status line, which lives in the user's settings file. (3) The
-  plugin for Antigravity CLI starts with the tool rules and the record of
-  tool calls of the subscription track, through its hooks, and needs
-  Antigravity CLI 1.5.27 or later; it shows no token counts or cost.
-  Rationale: the CLI offers `command` hooks and documents no telemetry
-  export, and before 1.5.27 a deny on a tool without static permission
-  resources is not honored. (4) Before deciding whether the protocols of
-  the v3 plan include the Gemini API (the API key track for Antigravity
-  CLI), a session checks with a Gemini API key, in a few calls, whether the
-  CLI accepts `http://127.0.0.1` and a path in `GOOGLE_GEMINI_BASE_URL`; a
-  key of the free tier is allowed for that check. Rationale: the
-  documentation shows only an https origin without a path. Written in
-  section 1 (decisions 7 to 10) of [the proposal](proposals/agent-kit.md),
-  with the sources read on 2026-12-09. These replace the open point of
-  section 7 of the proposal on OpenAI's terms and the one on the status
-  line, and, in the entry of 2026-12-08 below, the statement that the
-  plugin for Antigravity CLI waits for the widening of the protocols: its
-  subscription track goes ahead, and only its API key track waits for
-  that check. The sessions' procedure, not decisions of the owner: the
-  credential of an upstream MCP server stays in the agent's MCP settings
-  and the kit relays it unchanged; the OTLP receiver's refusal of
-  compressed exports stays an open point of the proposal, because the
-  default build of ngx_mruby has nothing that inflates a request body and
-  adding it is a change of the default build that the owner decides.
+  it. The receiver drops `user.email`, `user.account_id`, and the
+  arguments and output of tools from Codex's log records before it stores
+  anything, because Codex puts them in every log record and in its tool
+  records. (2) Case 3 (a warning before the limit) uses the plan usage
+  that Claude Code passes to the status line command (`rate_limits`), only
+  when the user chooses it in the setup: the setup shows the exact lines
+  that it would write to `statusLine` in the user's settings, writes them
+  only after the user agrees, keeps the output of a status line that is
+  already there, and the undo restores the file; the kit never changes the
+  status line without that agreement, and the thresholds on tokens and
+  estimated cost stay. Rationale, the sessions' reading of the sources:
+  the status line's input is the only documented source of the plan usage
+  that the kit can read without standing between the agent and the
+  provider (telemetry and hooks carry none; the
+  `anthropic-ratelimit-unified-*` response headers reach only a gateway
+  between Claude Code and Anthropic, which the subscription track never
+  is), and a plugin cannot set the status line, which lives in the user's
+  settings file. (3) The plugin for Antigravity CLI starts with the tool
+  rules and the record of tool calls of the subscription track, through
+  its hooks, and needs Antigravity CLI 1.5.27 or later; it shows no token
+  counts or cost. Rationale, the sessions' reading of the sources: the CLI
+  offers `command` hooks and documents no telemetry export, and before
+  1.5.27 a deny on a tool without static permission resources is not
+  honored; from 1.5.27 it is a prompt that the user can approve in an
+  interactive session, and a denial in a headless or autonomous run. (4)
+  Before deciding whether the protocols of the v3 plan include the Gemini
+  API (the API key track for Antigravity CLI), a session checks with a
+  Gemini API key, in a few calls, whether the CLI accepts
+  `http://127.0.0.1` and a path in `GOOGLE_GEMINI_BASE_URL`; a key of the
+  free tier is allowed for that check. Rationale, the sessions' reading of
+  the sources: the documentation shows only an https origin without a
+  path. Written in section 1 (decisions 7 to 10) of [the
+  proposal](proposals/agent-kit.md), with the sources read on 2026-12-09.
+  Decision (1) replaces the open point of section 7 of the proposal on
+  OpenAI's terms. The sessions' reading of what the decisions change
+  elsewhere: decision (2) closes the open point of section 7 on the status
+  line, and, in the entry of 2026-12-08 below, the plugin for Antigravity
+  CLI no longer waits as a whole for the two things that it names: its
+  subscription track goes ahead through the hooks, which relay no
+  credential, so item 6(a) of Antigravity's Additional Terms (credentials
+  such as OAuth tokens used outside the official runtime) does not concern
+  it; its API key track still waits for the check of decision (4) and the
+  decision on the protocols that follows it. The sessions' procedure, not
+  decisions of the owner: the credential of an upstream MCP server stays
+  in the agent's MCP settings and the kit relays it unchanged; the OTLP
+  receiver's refusal of compressed exports stays an open point of the
+  proposal, because the default build of ngx_mruby has nothing that
+  inflates a request body and adding it is a change of the default build
+  that the owner decides.
 - **2026-12-08, ngx_mruby beside coding agents (the agent kit).** Adopted
   decisions of the owner. A developer who already runs a coding agent
   installs a plugin that starts ngx_mruby locally and lets them see and
