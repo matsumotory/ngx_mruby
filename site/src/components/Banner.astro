@@ -53,11 +53,11 @@ const note = version && unreleasedNote(version, tags);
       {note ? (
         ja ? (
           <div class="site-banner" data-pagefind-ignore data-banner="unreleased" lang="ja">
-			{note.version}は、まだリリースしていません。{note.prerelease && <>最新のプレリリースは<a href={releaseUrl(note.prerelease)}>{note.prerelease}</a>、</>}最新の安定版は<a href={releaseUrl(note.stable)}>{note.stable}</a>です。
+            {note.version}は、まだリリースしていません。{note.prerelease && <>最新のプレリリースは<a href={releaseUrl(note.prerelease)}>{note.prerelease}</a>、</>}最新の安定版は<a href={releaseUrl(note.stable)}>{note.stable}</a>です。
           </div>
         ) : (
           <div class="site-banner" data-pagefind-ignore data-banner="unreleased">
-			{note.version} is not released yet. The latest {note.prerelease && <>pre-release is <a href={releaseUrl(note.prerelease)}>{note.prerelease}</a>, and the latest </>}stable release is <a href={releaseUrl(note.stable)}>{note.stable}</a>.
+            {note.version} is not released yet. The latest {note.prerelease && <>pre-release is <a href={releaseUrl(note.prerelease)}>{note.prerelease}</a>, and the latest </>}stable release is <a href={releaseUrl(note.stable)}>{note.stable}</a>.
           </div>
         )
       ) : (
@@ -85,7 +85,7 @@ const note = version && unreleasedNote(version, tags);
 			background-color: var(--color-bg-tertiary);
 		}
 		.site-notices .site-banner {
-			max-width: var(--site-content-width);
+			max-width: var(--measure);
 			margin-inline: auto;
 			padding: 0;
 			border: 0;
