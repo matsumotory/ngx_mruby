@@ -23,12 +23,15 @@ context, not prerequisites for continuing work.
 2. Inspect `git worktree list`, the intended worktree's branch and
    `git status --short`. Reuse the existing task worktree when possible.
    Confirm that its previous writer and local build/preview processes have
-   stopped before taking over; external CI may continue and should be
+   stopped before continuing it; external CI may continue and should be
    inspected rather than restarted. Preserve uncommitted work. If another
    task needs a worktree, create its own `<tool>/<topic>` branch from the
    appropriate base under the branch rules in AGENTS. Do not reset a shared
    checkout to make its files match a handoff.
-3. Before pushing to the branch of an existing PR, fetch it and push with
+3. Before continuing an existing PR, read its latest checkpoint (step 4)
+   and confirm that the work stopped at the branch's current head; a head
+   that has moved since means that the work goes on, so do not push to
+   it. Before pushing to the branch of an existing PR, fetch it and push with
    `--force-with-lease=<branch>:<the head that was read>`, so that the push
    fails instead of overwriting commits pushed since. For new work, open a PR as a draft once the scoped changes are
    reviewable, and mark it ready for review when the work and its local
@@ -40,8 +43,9 @@ context, not prerequisites for continuing work.
    with explicit limits when something was not tested.
 4. Before work on a PR stops, put a dated checkpoint in that PR:
    **scope and decisions** (link the accepted decision, distinguish open
-   questions); **state** (branch, head/base, draft or ready and why, whether a
-   CI run of the head exists, stage and remaining diff);
+   questions); **state** (branch, head/base, that the work stopped at that
+   head, draft or ready and why, whether a CI run of the head exists, stage
+   and remaining diff);
    **evidence** (commands, environment/nginx version, tested commits,
    results and run/review links); **unfinished work** (not run, in progress,
    failed, denied or uncertain outcomes); **next step** (the concrete action

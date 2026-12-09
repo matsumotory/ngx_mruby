@@ -186,7 +186,7 @@ upgrading". New behavior, API cleanups and features go to `next`.
 - Never push to `master`, `next` or `v2.x` directly. Until v3 is promoted, `v2.x`
   is written only by the mirror automation: never commit to it or open PRs against it.
 - Independent tasks and pull requests may progress in parallel. Assign one
-  writer per worktree or disjoint file set, and track each PR's owner,
+  writer per worktree or disjoint file set, and track each PR's
   remaining checks, blocker and next action. Serialize dependent changes,
   conflicting edits and expensive checks that compete for the same resources.
   Split investigation, implementation and independent review when it reduces
@@ -245,14 +245,15 @@ upgrading". New behavior, API cleanups and features go to `next`.
   dehydrated client that it downloads, and it skips without them, as in
   the local runs of the suite; every cell of CI starts them ("Testing the
   auto-ssl mrbgem" in `docs/test/README.md`). A change that touches one of
-  those paths runs the case locally ("Build and test"). CI on `next` also builds and deploys the site.
-  The `public-text` workflow runs the check of the published text in CI
-  as well as locally: the title and the body of a PR are on GitHub, not in
-  the commits, and change whenever they are edited, so the workflow checks
-  them again on each edit, and it covers the PRs whose authors did not
-  run it locally. Locally it is the same command; in CI it adds a few
-  tens of seconds, in a job of its own that runs beside `test.yml`.
-  The reasons: when CI is the first place where a check runs, its failure
+  those paths runs the case locally ("Build and test"). One check runs in
+  CI although its author has run it locally, an exception to the rule
+  below that what ran locally is not repeated in CI: the check of the text
+  that the PR publishes (the `public-text` workflow). The title and the
+  body of a PR are on GitHub, not in the commits, and change whenever they
+  are edited, after the local run; the workflow reads them again on each
+  edit. It adds a few tens of seconds, in a job of its own beside
+  `test.yml`. CI on `next` also builds and deploys the site.
+  The reasons for running the checks locally first: when CI is the first place where a check runs, its failure
   is found there, and every fix costs one more push and one more wait for
   CI; and when a run fails for a reason of the runner, only a local result
   of the same check tells whether the code is at fault. The sanitizers,
@@ -261,7 +262,7 @@ upgrading". New behavior, API cleanups and features go to `next`.
   run locally, its reason is written here, and the proposal to add it
   gives that reason (the end of this item). CI is not packed with so many checks that a
   run takes tens of minutes, and what ran locally is not repeated in CI
-  beyond that spread (the decisions of 2026-10-31, 2026-11-02 and
+  beyond that spread and the exception of the published text above (the decisions of 2026-10-31, 2026-11-02 and
   2026-11-12 in "Decisions" of `docs/HANDOFF.md` on `next`). So a PR to `next` runs no
   job of `site.yml`: the author runs `npm run check:ci` in `site/`, and
   `site.yml` runs on the push to `next`, where it builds, checks without a
@@ -381,8 +382,7 @@ test changes" entry, and a missing or different Japanese version of one, are
 a "should fix". The author fixes every "must fix" and asks for a re-review of
 those items only.
 
-The session that owns the PR merges it, with a merge commit, when all of
-these hold:
+A PR is merged, with a merge commit, when all of these hold:
 
 1. The base branch follows the branch table above.
 2. Every CI check on the head commit passed (`ci-ok`, the check that the
@@ -432,8 +432,9 @@ the owner instead of merging.
 ### Other repositories
 
 Sessions may change the mrbgem repositories that the owner maintains
-(`matsumotory/mruby-*`), mruby-uname included, so that a defect of such a
-gem is fixed in the gem itself.
+(`matsumotory/mruby-*`), mruby-uname included, so that what ngx_mruby
+needs from such a gem is changed in the gem itself, under the procedure
+below, instead of being worked around in ngx_mruby.
 
 An owner-maintained gem is updated when that resolves compatibility, rather
 than removed from a build, so that the configurations and scripts that use
@@ -481,9 +482,7 @@ merge as to a PR here.
   changes that the release notes list get their entry through a PR to
   `master` as well, so that "Before the tag" in `docs/releases/README.md`
   finds them.
-- The session that owns the gem's PR (the one that opened it, or one that
-  took it over in a comment on it) merges it, with a merge commit, when all
-  of these hold: the review is recorded on the gem's PR and no "must fix"
+- The gem's PR is merged, with a merge commit, when all of these hold: the review is recorded on the gem's PR and no "must fix"
   item is open; both suite results are for the PR's current head commit,
   which is up to date with the gem's default branch, and pass; every entry
   that the release notes need for the change (a behavior change, a fix or a
@@ -563,8 +562,9 @@ How it is kept:
   that comes first. A release is recorded in the same way by the first
   session that finds its tag missing from the file.
 - It records state. The rules live in this file and in the plan
-  (`docs/proposals/v3-plan.md` on `next`). A decision that is not
-  written there yet is recorded in `docs/HANDOFF.md` with its date. It
+  (`docs/proposals/v3-plan.md` on `next`). A decision that the owner
+  adopted and that is not written there yet is recorded in
+  `docs/HANDOFF.md` with its date. It
   holds over an older text here until a PR writes it here, but only when
   its row records an adopted decision, its date, scope, rationale and
   constraints, and the older rule it replaces. Link public evidence when
@@ -579,8 +579,9 @@ How it is kept:
 - Before work on an open PR stops, its state is checked and written
   down: whether the PR is a draft or ready, and why; the head commit; the
   CI result with the head and base commits it stands for; the review items
-  still open; and what is done, what is left and the next step. Who
-  continues is not written. The top of the PR body (its "State"
+  still open; what is done, what is left and the next step; and that the
+  work stopped at that head, so that the record shows that nobody is
+  pushing to the branch. Who continues is not written. The top of the PR body (its "State"
   paragraph or the dated checkpoint comment that "Continuing shared work"
   in `docs/DEVELOPMENT.md` asks for) and the row in `docs/HANDOFF.md` say
   the same state, and text that the state has left behind (a "WIP"
@@ -601,8 +602,9 @@ How it is kept:
   [Continuing shared work](docs/DEVELOPMENT.md#continuing-shared-work).
 - At the start or resumption of work, check the current branch heads, open
   PRs and their latest comments before starting a queue item. Before
-  continuing work that was started elsewhere, confirm that its previous
-  writer has stopped and preserve its worktree and uncommitted changes. One
+  continuing work that was started elsewhere, confirm from the latest
+  checkpoint of the PR that the work stopped at the branch's current head,
+  and preserve the previous worktree and uncommitted changes. One
   writer owns each task worktree; independent reviewers read it without
   changing it. Before pushing to a branch that another writer has pushed
   to, fetch it and push with `--force-with-lease=<branch>:<the head that

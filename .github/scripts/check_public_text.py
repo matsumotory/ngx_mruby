@@ -3,6 +3,7 @@
 in AGENTS.md).
 
     python3 .github/scripts/check_public_text.py BASE HEAD [--title-file F] [--body-file F]
+    python3 .github/scripts/check_public_text.py BASE HEAD --event-file F
     python3 .github/scripts/check_public_text.py --all
 
 With BASE and HEAD, it reads:
@@ -12,8 +13,9 @@ With BASE and HEAD, it reads:
   files, with the patterns of stage 1;
 - the messages of the commits of BASE..HEAD that are not merges, with the
   patterns of stages 1 and 2;
-- the title and the body of the pull request, from the files given, with
-  the patterns of stages 1 and 2.
+- the title and the body of the pull request, from the files given, or
+  from the event payload of GitHub Actions (--event-file), with the
+  patterns of stages 1 and 2.
 
 With --all, it reads every file that git tracks, outside mruby/,
 dependence/ and configure and outside binary files, with the patterns of stage 1. That
@@ -36,6 +38,7 @@ Only the standard library of Python 3 is used.
 """
 
 import argparse
+import json
 import os
 import re
 import subprocess
@@ -56,8 +59,11 @@ def _j(*parts):
 # A path segment: one or more characters that end at a slash, a space or a
 # quote. "<" starts a placeholder such as /home/<name>/.
 _SEG = r"[^/\\\s<>'\"`()]+"
-# Not preceded by a part of a URL or of another path.
-_START = r"(?<![\w.~/-])"
+# Not preceded by a part of a URL or of another path, except after file://
+# (file:///Users/...) and after a short option written without a space
+# (-v/home/..., -I/Users/...).
+_START = (r"(?:(?<=[Ff][Ii][Ll][Ee]://)|(?<=(?<![\w-])-[A-Za-z])"
+          r"|(?<![\w.~/-]))")
 
 FIX_SECRET = ("make the credentials of a test at run time, and write a "
               "placeholder such as <your API key> in documentation")
@@ -96,15 +102,21 @@ STAGE1 = [
     ("e-mail address", re.compile(
         r"(?<![\w.%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b"),
      FIX_EMAIL),
+    # "resource owner" is a role of OAuth, not a person of this project.
     ("who decided", re.compile(
-        r"\b(?:the )?owner (?:decided|said|asked|chose|told|wants|instructed|prefers)\b",
+        r"\b(?:the )?(?<!resource )owner "
+        r"(?:decided|said|asked|chose|told|wants|instructed|prefers)\b",
         re.I), FIX_ATTRIBUTION),
     ("who decided", re.compile(
-        r"\bowner'?s (?:decision|instruction|request|wish|choice|preference)s?\b", re.I),
-     FIX_ATTRIBUTION),
+        r"(?<!resource )\bowner'?s (?:decision|instruction|request|wish|choice|preference)s?\b",
+        re.I), FIX_ATTRIBUTION),
     ("who decided", re.compile(_j(r"\bdecided by the ", r"owner\b"), re.I), FIX_ATTRIBUTION),
     ("who decided", re.compile(r"本人の(?:指示|決定|発言|意向|希望|判断)"), FIX_ATTRIBUTION),
-    ("who decided", re.compile(r"(?:ユーザー|オーナー)の(?:指示|指摘|発言|決定)"), FIX_ATTRIBUTION),
+    # Not the end of a longer katakana word (エンドユーザー, a user of the
+    # product).
+    ("who decided", re.compile(
+        r"(?<![\u30a1-\u30fa\u30fc])(?:ユーザー|オーナー)の(?:指示|指摘|発言|決定)"),
+     FIX_ATTRIBUTION),
 ]
 
 STAGE2 = [
@@ -157,10 +169,16 @@ def email_allowed(line, match, allowed):
         return True
     if _RESERVED_DOMAIN.search(a.rsplit("@", 1)[1]):
         return True
-    # The user information of a URL (https://user:pass@host/), not an
-    # address; "mailto:" is followed by an address.
+    # The user information of a URL (https://user:pass@host/,
+    # ssh://git@host/), not an address; "mailto:" is followed by an address.
     before = line[:match.start()]
     if before.endswith(":") and not before.lower().endswith("mailto:"):
+        return True
+    if before.endswith("://"):
+        return True
+    # A remote of git in the form of scp (user@host:path).
+    after = line[match.end():match.end() + 2]
+    if len(after) == 2 and after[0] == ":" and not after[1].isspace():
         return True
     return False
 
@@ -201,21 +219,66 @@ def excluded(path):
 
 _HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 
+_ESCAPES = {b"a": 7, b"b": 8, b"t": 9, b"n": 10, b"v": 11, b"f": 12, b"r": 13,
+            b'"': 34, b"\\": 92}
+
+
+def unquote_path(name):
+    """The path of a "+++ " line of a diff, without the prefix "b/". git
+    writes a name with a tab, a newline, a quote or a backslash in double
+    quotes with C escapes (and, without core.quotePath=false, any byte
+    outside ASCII as an octal escape), and adds a tab after a name that has
+    a space. Returns None for /dev/null."""
+    if name.startswith(b'"') and name.endswith(b'"'):
+        body, out, i = name[1:-1], bytearray(), 0
+        while i < len(body):
+            c = body[i:i + 1]
+            if c == b"\\" and i + 1 < len(body):
+                n = body[i + 1:i + 2]
+                if n in _ESCAPES:
+                    out.append(_ESCAPES[n])
+                    i += 2
+                    continue
+                if body[i + 1:i + 4].isdigit():
+                    out.append(int(body[i + 1:i + 4], 8) & 0xff)
+                    i += 4
+                    continue
+            out += c
+            i += 1
+        name = bytes(out)
+    elif name.endswith(b"\t"):
+        name = name[:-1]
+    if not name.startswith(b"b/"):
+        return None
+    return name[2:].decode("utf-8", "replace")
+
 
 def scan_added_lines(root, base, head, allowed, out):
     merge_base = git(root, "merge-base", base, head).decode().strip()
-    diff = git(root, "diff", "--no-color", "--no-ext-diff", "--no-renames",
-               "--no-textconv", "-U0", merge_base, head, "--")
+    diff = git(root, "-c", "core.quotePath=false", "diff", "--no-color",
+               "--no-ext-diff", "--no-renames", "--no-textconv", "-U0",
+               merge_base, head, "--")
     path = None
     number = 0
+    # The header of a file runs from "diff --git" to its first hunk; only
+    # there is a line that starts with "+++ " the name of the file. Inside a
+    # hunk, it is an added line whose text starts with "++ ".
+    in_header = False
     for raw in diff.split(b"\n"):
-        if raw.startswith(b"+++ "):
-            name = raw[4:].decode("utf-8", "replace")
-            path = name[2:] if name.startswith("b/") else None
-            if path is not None and excluded(path):
-                path = None
+        if raw.startswith(b"diff --git "):
+            in_header = True
+            path = None
             continue
-        if raw.startswith(b"--- ") or raw.startswith(b"diff --git "):
+        if in_header:
+            if raw.startswith(b"+++ "):
+                path = unquote_path(raw[4:])
+                if path is not None and excluded(path):
+                    path = None
+                continue
+            m = _HUNK.match(raw.decode("utf-8", "replace"))
+            if m:
+                in_header = False
+                number = int(m.group(1))
             continue
         line = raw.decode("utf-8", "replace")
         m = _HUNK.match(line)
@@ -239,6 +302,20 @@ def scan_commit_messages(root, base, head, allowed, out):
 def scan_file(path, place, allowed, out):
     with open(path, encoding="utf-8", errors="replace") as f:
         scan_text(f.read(), place, STAGE1 + STAGE2, allowed, out)
+
+
+def scan_event(path, allowed, out):
+    """The title and the body of the pull request in the event payload of
+    GitHub Actions ($GITHUB_EVENT_PATH). They are read from the file, not
+    passed through the environment, where Linux limits one string to
+    128 KiB."""
+    with open(path, encoding="utf-8") as f:
+        event = json.load(f)
+    pr = event.get("pull_request") or {}
+    scan_text(pr.get("title") or "", "the title of the pull request",
+              STAGE1 + STAGE2, allowed, out)
+    scan_text(pr.get("body") or "", "the body of the pull request",
+              STAGE1 + STAGE2, allowed, out)
 
 
 def scan_all(root, allowed, out):
@@ -267,6 +344,9 @@ def main(argv=None):
     parser.add_argument("head", nargs="?", help="the head commit")
     parser.add_argument("--title-file", help="a file with the title of the pull request")
     parser.add_argument("--body-file", help="a file with the body of the pull request")
+    parser.add_argument("--event-file",
+                        help="the event payload of GitHub Actions, for the title and the "
+                             "body of the pull request")
     parser.add_argument("--all", action="store_true",
                         help="read every tracked file with the patterns of stage 1")
     args = parser.parse_args(argv)
@@ -287,6 +367,8 @@ def main(argv=None):
         scan_file(args.title_file, "the title of the pull request", allowed, out)
     if args.body_file:
         scan_file(args.body_file, "the body of the pull request", allowed, out)
+    if args.event_file:
+        scan_event(args.event_file, allowed, out)
 
     for line in out:
         print(line)

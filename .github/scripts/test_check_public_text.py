@@ -7,6 +7,7 @@ the check itself.
 """
 
 import importlib.util
+import json
 import os
 import subprocess
 import sys
@@ -71,6 +72,9 @@ class LocalPathTest(unittest.TestCase):
             j("/", "var", "/folders/ab/x"),
             j("/", "tmp", "/claude-502/x"),
             j("C:", "\\", "Users", "\\", "alice", "\\", "x"),
+            j("file://", "/", "Users", "/alice/x"),
+            j("docker run -v", "/", "home", "/alice/src:/src"),
+            j("cc -I", "/", "Users", "/alice/include"),
         ]
         for s in samples:
             with self.subTest(s=samples.index(s)):
@@ -86,6 +90,8 @@ class LocalPathTest(unittest.TestCase):
             j("https://example.com/", "home", "/alice/x"),
             j("https://example.com/", "Users", "/alice/x"),
             "/tmp/ngx_mruby-test/x",
+            j("/srv/", "home", "/alice/x"),
+            j("pre-v", "/", "home", "/alice/x"),
         ]:
             with self.subTest(s=s):
                 self.assertEqual(kinds(s), [])
@@ -95,6 +101,8 @@ class EmailTest(unittest.TestCase):
     def test_address(self):
         self.assertEqual(kinds(j("mail ", "alice", "@", "corp.co.jp")), ["e-mail address"])
         self.assertEqual(kinds(j("mailto:", "alice", "@", "corp.org")), ["e-mail address"])
+        self.assertEqual(kinds(j("write to ", "alice", "@", "corp.org", ": soon")),
+                         ["e-mail address"])
 
     def test_allowed(self):
         for s in [
@@ -105,6 +113,8 @@ class EmailTest(unittest.TestCase):
             j("https://user:pass", "@", "api.example.net:8080/"),
             j("https://user:pass", "@", "host.io/"),
             "x = @ivar.method",
+            j("git clone ", "git", "@", "github.com", ":matsumotory/ngx_mruby.git"),
+            j("ssh://", "git", "@", "github.com", "/matsumotory/ngx_mruby.git"),
         ]:
             with self.subTest(s=s):
                 self.assertEqual(kinds(s), [])
@@ -134,6 +144,10 @@ class WhoDecidedTest(unittest.TestCase):
             "the session asks the owner",
             "after the owner's go-ahead for that release",
             "the owner accepts the difference on the PR",
+            j("the resource ", "owner", "'s choice"),
+            j("the resource ", "owner", "'s request"),
+            j("the resource ", "owner", " decided"),
+            j("エンド", "ユーザー", "の指示に従う"),
         ]:
             with self.subTest(s=s):
                 self.assertEqual(kinds(s), [])
@@ -236,6 +250,45 @@ class CommandTest(unittest.TestCase):
         self.assertNotIn(key, out)
         self.assertNotIn(path, out)
         self.assertEqual(len(out.splitlines()), 3, out)
+
+    def test_added_line_that_starts_with_two_plus_signs(self):
+        # In a hunk, "+++ " is an added line, not the header of a file.
+        path = j("/", "Users", "/alice/x")
+        self.write("src/a.c", "int c;\n")
+        self.commit("src: a")
+        base = self.git("rev-parse", "HEAD").strip()
+        self.write("src/a.c", "int c;\n++ counter;\n// %s\n" % path)
+        self.commit("src: count")
+        result = run([base, "HEAD"], self.repo)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.splitlines(),
+                         ["src/a.c, line 3: local path: " + cpt.FIX_PATH])
+
+    def test_file_names_that_git_quotes(self):
+        path = j("/", "Users", "/alice/x")
+        for name in ["docs/日本語.md", "docs/a b.md", 'docs/q"t.md']:
+            with self.subTest(name=name):
+                self.write(name, "x %s\n" % path)
+                self.commit("docs: add a page")
+                result = run([self.base, "HEAD"], self.repo)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("%s, line 1: local path:" % name, result.stdout)
+
+    def test_event_file(self):
+        event = os.path.join(self.repo, "event.json")
+        with open(event, "w", encoding="utf-8") as f:
+            json.dump({"pull_request": {"title": j("on this ", "Mac"),
+                                        "body": "ok\n" + "\u3042" * 70000 + "\n" +
+                                                j("~", "/x")}}, f)
+        result = run([self.base, "HEAD", "--event-file", event], self.repo)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout.splitlines(), [
+            "the title of the pull request, line 1: developer's machine: " + cpt.FIX_MACHINE,
+            "the body of the pull request, line 3: home path: " + cpt.FIX_HOME])
+        with open(event, "w", encoding="utf-8") as f:
+            json.dump({"pull_request": {"title": "docs: a page", "body": None}}, f)
+        self.assertEqual(run([self.base, "HEAD", "--event-file", event],
+                             self.repo).returncode, 0)
 
     def test_stage2_is_not_for_files(self):
         self.write("docs/a.md", j("run it in Docker ", "Desktop\n"))

@@ -470,8 +470,9 @@ check on the head, which condition 2 of "Review and merge" does not let
 through. The job runs the self-test of the script
 (`python3 .github/scripts/test_check_public_text.py`), then
 `.github/scripts/check_public_text.py` on the merge commit of the pull
-request, with the title and the body written to files. It takes a few
-tens of seconds.
+request, with the title and the body read from the event payload of the
+run (`--event-file`), which has no limit of size such as that of an
+environment variable. It takes a few tens of seconds.
 
 The script reads three things. The lines that the pull request adds,
 outside `mruby/`, `dependence/` and `configure` (vendored or generated),
@@ -485,17 +486,22 @@ Tracked files are not read for these last kinds, because documentation
 for contributors may explain how to run a check on each OS. Addresses
 with `noreply`, the contacts in `SECURITY.md`, addresses at the reserved
 domains of RFC 2606 and RFC 6761 (`example.com`, `.invalid`, `.test` and
-the like), and the user information of a URL are not reported. For each
+the like), the user information of a URL, and the user of a git remote
+(`user@host:path`, `ssh://user@host/path`) are not reported. The added
+lines are read from `git diff` with `core.quotePath=false`, and a line
+that starts with `+++ ` is the name of a file only between `diff --git`
+and the first hunk of that file. For each
 finding it prints the file or text, the line, the kind and how to rewrite
 it, never the matched text, and exits with 1. Nothing turns a finding
 off: the line is rewritten.
 
 The author runs it before marking the pull request ready, after
-committing, with the body in a file (and the title, with `--title-file`):
+committing, with the body in a file (and the title, with `--title-file`);
+here `BODY` is the path of that file:
 
 ```console
 $ git fetch origin master
-$ python3 .github/scripts/check_public_text.py origin/master HEAD --body-file .claude/tmp/pr-body.md
+$ python3 .github/scripts/check_public_text.py origin/master HEAD --body-file "$BODY"
 ```
 
 It prints nothing and exits with 0 when it finds nothing. `--all` reads
