@@ -2,9 +2,10 @@
 
 Status: in progress. The decisions of 2026-12-08 and 2026-12-09
 (section 1, and the name in section 6) are adopted; the cases and the order
-of work (sections 3 to 5) are a proposal. Steps 1 and 2 of section 5 are
-built in the public repository `matsumotory/ngx-mruby-agent-kit`, whose
-first five pull requests are merged. Step 1 (the API key track for one
+of work (sections 3 to 5) are a proposal. Steps 1 to 3 of section 5, and
+what decisions 7 to 10 ask of the kit, are built in the public repository
+`matsumotory/ngx-mruby-agent-kit`, whose ten pull requests are merged; none
+is open. Step 1 (the API key track for one
 developer, with Claude Code and Codex) runs against the real APIs: with
 Codex CLI 0.174.0 and an OpenAI API key, and with Claude Code 2.1.221, run
 from the Claude Agent SDK 0.2.190, and an Anthropic API key, the proxy
@@ -18,14 +19,28 @@ Claude Code) runs with Claude Code 2.1.221 from the Claude Agent SDK
 provider directly: the telemetry arrives as OTLP/HTTP JSON, the hook's
 session equals the telemetry's session, the token counts equal the SDK's
 report, and `no-push-to-main` stops `git push origin main` with its reason
-reaching Claude. It has not been run with a subscription sign-in. Next
-actions: step 3 of section 5 (MCP, case 4 of section 4.2) is being built
-in the kit's pull request 6, a draft; then the
-subscription track for Codex (decision 7), with the option of case 3 that
-reads the plan usage from Claude Code's status line (decision 8); then the
-plugin for Antigravity CLI, with its tool rules and record of tool calls
-through its hooks (decision 9) and its API key track for the Gemini API
-(decision 10; section 3.3 says what it needs).
+reaching Claude. It has not been run with a subscription sign-in. Step 3
+(MCP, case 4 of section 4.2) is built in the kit's pull request 6: with
+Claude Code 2.1.221 from the Claude Agent SDK 0.2.190, connected through
+the kit to its mock MCP server, an allowed tool ran, a tool outside the
+allow-list was stopped with its reason, and a changed description stopped
+the calls of its tool; it has not been run against a real remote MCP
+server. The kit's pull request 7 adds the plugin for Antigravity CLI: the
+tool rules and record of tool calls through its hooks (decision 9) and
+the API key track for the Gemini API (decision 10), checked against the
+mock upstream of the kit's tests and with `agy plugin validate` of
+Antigravity CLI 1.5.27, not against the real Gemini API. Its pull request
+8 adds Codex to the subscription track (decision 7) and the option of
+case 3 that reads the plan usage from Claude Code's status line
+(decision 8); it has not been checked with a real Claude Code session on
+that track, a real subscription's `rate_limits`, or a real Codex session
+with the counts of the merged code. What remains: the reading of a
+chunked JSON answer to `tools/list` with the body reader once an image of
+ngx_mruby has it (step 3 of section 5 says what the kit does until then);
+the check that matches a `tool_use` of the model's stream with the
+`tools/call` that the agent sends, which step 3 keeps for later; the
+skills that add a metric or a control (section 3.3); and the runs with
+real sessions, APIs and servers named above.
 
 ## 1. Decisions of 2026-12-08 and 2026-12-09
 
@@ -176,18 +191,26 @@ file on the GHCR image, and the plugin (setup and undo, with the shell
 test that they restore the agent's settings byte for byte). The skills
 that add a metric or a control are not built yet.
 
-Not built yet: the API key track of Antigravity CLI (decision 10). From
-the check of section 4.1, it needs a route for `POST
-/v1beta/models/<model>:streamGenerateContent?alt=sse` (and
-`generateContent` for a response that is not streamed) that forwards the
-key in `X-Goog-Api-Key` unchanged and removes `Accept-Encoding`, as the
-check's pass-through did, so that the event filter reads uncompressed
-events; the refusal with 401 of a request that carries no
-`X-Goog-Api-Key`, such as one with a bearer token in `Authorization` or
-with the key only in the query parameter `key`, so that the route relays
-no other credential (case 1 and section 3.2); the reading of
-`modelVersion` and `usageMetadata` from each event; and the setup and undo of `modelProvider`, `GEMINI_API_KEY` and
-`GOOGLE_GEMINI_BASE_URL` in the plugin for Antigravity CLI.
+Built in the kit's pull request 7 (2026-12-09, 21:03 JST, `5830e6ecd`):
+the API key track of Antigravity CLI (decision 10). A route for
+`/v1beta/` relays `streamGenerateContent?alt=sse`, `generateContent` and
+the other methods with the body and `X-Goog-Api-Key` unchanged and
+`Accept-Encoding` removed, as the check of section 4.1 did, so that the
+event filter reads uncompressed events. It forwards a request only when
+the request carries `X-Goog-Api-Key` once and no other credential, and
+refuses any other request with 401 before it reaches the provider, among
+them one with a bearer token in `Authorization` and one with the key in
+the query parameter `key` or `$key` (case 1 and section 3.2). The event
+filter reads `modelVersion`, and `usageMetadata` of the last event. The
+setup writes `"modelProvider": "gemini"` to the CLI's settings only with
+`--yes` and prints `GEMINI_API_KEY` and `GOOGLE_GEMINI_BASE_URL` for the
+user to set, because a plugin cannot set them; the undo restores the
+file. The Gemini API sends no session header, so the requests count
+under one row, `gemini-without-session`, and the session budget applies
+to all of the CLI's sessions together. Its tests run the route against a
+mock of the Gemini API (the stream byte for byte, the key header
+unchanged, the refusals by kind); it has not been checked with
+Antigravity CLI against the real Gemini API.
 
 ## 4. Subscription track
 
@@ -533,9 +556,45 @@ sessions, because they measure different things (what passed the proxy,
 what the agent reported). The setup shows the four lines for the `env`
 block of `~/.claude/settings.json` (telemetry enabled, the logs exporter,
 `http/json`, the endpoint), writes them only with `--yes`, and the undo
-restores the file. Not built: Codex and Antigravity CLI on this track
-(decisions 7 and 9), the status line option of case 3 (decision 8), and the
-metrics and traces of Claude Code, which the events make unnecessary.
+restores the file.
+
+Built in the kit's pull request 8 (2026-12-09, 23:40 JST, `7a8f80f6e`),
+for Codex (decision 7): the same receiver reads Codex's log events,
+grouped by `conversation.id`, and copies only the attributes that it
+reads, so that `user.email`, `user.account_id` and the arguments and
+output of tools are dropped before anything is stored; it counts the
+startup warm-up of the WebSocket apart from the session's tokens.
+`/hooks/codex` takes the `PreToolUse` and `UserPromptSubmit` hooks of the
+Codex plugin. The setup adds the exporter to `[otel]` of `config.toml`
+only with `--yes`, and the undo restores the file. The day's thresholds
+compare each agent with its own day. In the same pull request, the option
+of case 3 (decision 8): with `--plan-usage`, the setup shows and, after
+the user agrees, writes `statusLine` in the user's settings, pointing at
+the kit's status line command, which posts the session and the five-hour
+and seven-day windows (`used_percentage`, `resets_at`) to the kit and
+runs the status line command that was there, keeping its output; the
+undo puts `statusLine` back. Its tests use the events of one `codex exec`
+run, in the order and with the attributes that Codex logs; it has not
+been checked with a real Claude Code session on this track, a real
+subscription's `rate_limits`, or a real Codex session with the counts of
+the merged code.
+
+Built in the kit's pull request 7 (2026-12-09, 21:03 JST, `5830e6ecd`),
+for Antigravity CLI (decision 9): `POST /hooks/antigravity` for its
+`PreToolUse` hook, where the same Ruby rules answer `deny` with the
+reason or `allow`. `no-push-to-main` reads the CLI's `run_command`;
+`mcp-allow-list` and `no-write-outside-project` keep to Claude Code's
+tool names, because the CLI's names for writes and MCP tools are not
+documented. The kit records the tool calls and the stopped calls per
+session and day, without the tools' input, and shows no tokens or cost on
+this track. The setup writes the hook's token for the plugin's hook
+command, and the undo removes it. Its tests run the hook input of the
+CLI's hooks page against the rules, and `agy plugin validate` of
+Antigravity CLI 1.5.27 accepts the plugin; it has not been run with a
+real session of Antigravity CLI.
+
+Not built: the metrics and traces of Claude Code, which the events make
+unnecessary.
 
 ### 4.5 What the providers' terms say (read on 2026-12-09)
 
@@ -600,9 +659,11 @@ metrics and traces of Claude Code, which the events make unnecessary.
    my agent send and cost.
 2. **Subscription track, cases 1 to 3.** The OTLP receiver, the hook
    endpoint and the Ruby rules, on the same dashboard, under a heading of
-   their own (built for Claude Code; section 4.4).
-3. **MCP (case 4 of section 4.2).** Being built in the kit's pull request
-   6, a draft. One route per upstream server, serving both revisions: a
+   their own (built for Claude Code in the kit's pull request 5, and for
+   Codex in its pull request 8; section 4.4).
+3. **MCP (case 4 of section 4.2).** Built in the kit's pull request 6,
+   merged on 2026-12-09 at 19:58 JST as `10043f287`. One route per
+   upstream server, serving both revisions: a
    2025-11-25 client's `initialize`, `Mcp-Session-Id`, GET stream and
    DELETE pass unchanged (ngx_mruby mints and rewrites no session id), and
    a 2026-07-28 request is decided from `Mcp-Method` and `Mcp-Name` only
@@ -623,9 +684,13 @@ metrics and traces of Claude Code, which the events make unnecessary.
    read. The pin needs the whole answer to `tools/list`: the event filter reads
    the SSE form, and the body reader (`mruby_output_body_reader`,
    `body_reader.rb`, #968) reads the JSON form of unknown length (chunked),
-   which `mruby_output_body_filter` passes on unread; until an image of
-   ngx_mruby has the body reader, the kit holds the calls of a tool whose
-   JSON answer it could not read.
+   which `mruby_output_body_filter` passes on unread. The body reader is
+   on `next` since 2026-12-10 (05:15 JST, `e4d09540c`), and no
+   pre-release has it yet. Until an image of ngx_mruby has it, the kit
+   reads a `tools/list` answer sent as SSE or as JSON with a
+   `Content-Length`, and after an answer that it could not read, such as
+   JSON in chunks, it stops every call to that server, with the reason,
+   until it reads a list (`--allow-unpinned` lets those calls run).
 
 A capability that a step needs from ngx_mruby has its test in ngx_mruby
 (`test/t/cases/`). Step 1 added none: it uses the SSE event filter
@@ -650,8 +715,11 @@ into two places. What depends on a provider (the handlers that read its
 stream's usage, the setup of its agent, its plugin manifest) lives in a
 directory per provider and follows that provider's changes; the dashboard,
 the record format, the Ruby rules framework and the compose file are one.
-A plugin for Antigravity CLI is planned as a third directory of the same
-repository (decisions 9 and 10). The name covers both tracks and the
+The plugin for Antigravity CLI (decisions 9 and 10), built in the kit's
+pull request 7, is in the same repository: its manifest
+`.antigravity-plugin/plugin.json` and its hook file `hooks.json` at the
+root, beside `.claude-plugin/`, and its skills in `antigravity/skills`.
+The name covers both tracks and the
 Ruby handlers that the agent adds; it says neither "monitor", which leaves out the controls,
 nor "gateway", which the subscription track is not.
 
