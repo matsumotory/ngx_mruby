@@ -121,7 +121,8 @@ typedef struct {
 // body filter holds the header back, the header is not sent yet when the
 // reader runs, and a change there would still reach the client.
 #define NGX_MRB_EXEC_HTTP_RESPONSE_HEAD                                                                                \
-  (NGX_MRB_EXEC_HTTP_REQUEST & ~NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_LOG) & ~NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_BODY_READER))
+  (NGX_MRB_EXEC_HTTP_REQUEST & ~NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_LOG) &                                              \
+   ~NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_BODY_READER))
 
 // Nginx.rputs and Nginx.echo: the phase handlers; a body filter keeps what it
 // does today, which the table of section 2.1 does not change
