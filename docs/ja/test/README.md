@@ -77,13 +77,13 @@ readyのheadへpushすると、前のheadの実行をキャンセルして新し
 
 それ以外の実行では`ci-ok`に`always()`を使います。必要なジョブが終わる前に、新しいpushか「Cancel workflow」で実行がキャンセルされると、`ci-ok`は動いて失敗します。その実行はコミットを最後までテストしていないからです。新しいpushによる失敗は、置き換えられた古いheadに残ります。GitHubの説明では`cancelled()`はワークフローがキャンセルされたことを示しますが、必要なジョブの`timeout-minutes`超過でも真になるかは明記されていません。真になるなら`!cancelled()`の`ci-ok`はスキップされ、そのスキップが必須チェックを満たしてしまいます。`site.yml`は`next`へのpushとdispatchでだけ動き、ルールセットはそのジョブを要求しません。`site.yml`の`deploy`は、`build`が成功したときだけ動きます。[サイトのCI](#サイトのci)を参照してください。
 
-CIは、クリーンな環境での最後の確認です。変更を初めて試す場所ではありません。AGENTS.mdの「Branches and pull requests」にこの決まりがあります。CIが流す検査は、先に手元で流します。対象は、追加したファイルの検査([リポジトリに置かないファイル](#リポジトリに置かないファイル))、静的なモジュールと動的なモジュールでのテストスイート、2つのsanitizerとvalgrindの下でのテストスイート、callgrindの比較、ソークテスト、`examples/start`の手順、nginx-tests、サイトの検査、zizmorです。`build_config.rb`、`test/gem_heads.sh`、`.github/workflows/gem-heads.yml`のどれかを変えるときは、GitHubから取るgemの先頭のコミットのレポートも対象です([GitHubから取るgemの先頭のコミット](#githubから取るgemの先頭のコミット))。sanitizer、valgrind、callgrindの比較、ソークテストにはLinuxが要ります。macOSでは、このページの各節にあるように、Linuxのコンテナで流します。
+CIは、クリーンな環境での最後の確認です。変更を初めて試す場所ではありません。AGENTS.mdの「Branches and pull requests」にこの決まりがあります。CIが流す検査は、先に手元で流します。対象は、追加したファイルの検査([リポジトリに置かないファイル](#リポジトリに置かないファイル))、静的なモジュールと動的なモジュールでのテストスイート、2つのsanitizerとvalgrindの下でのテストスイート、callgrindの比較、ソークテスト、`examples/start`の手順、nginx-tests、サイトの検査、zizmor、プルリクエストが公開する文の検査です([公開する文の検査](#公開する文の検査))。`build_config.rb`、`test/gem_heads.sh`、`.github/workflows/gem-heads.yml`のどれかを変えるときは、GitHubから取るgemの先頭のコミットのレポートも対象です([GitHubから取るgemの先頭のコミット](#githubから取るgemの先頭のコミット))。sanitizer、valgrind、callgrindの比較、ソークテストにはLinuxが要ります。macOSでは、このページの各節にあるように、Linuxのコンテナで流します。
 
-CIが受け持つのは、1台のマシンでは用意しきれないものと、理由を書いてCIに残すと決めた検査だけです。1台のマシンでは用意しきれないものは、`build`マトリクスのほかのセル(ソースからビルドしたOpenSSL 3.5.9と、1つのセルの4.1.1を含みます)、x86-64のrunner、クリーンな環境です。CIは、手元で流した検査をこれらへ広げます。CIに残す検査は、いまはCodeQLの1つだけです([CodeQL](#codeql))。
+CIが受け持つのは、1台のマシンでは用意しきれないものと、理由を書いてCIに残すと決めた検査だけです。1台のマシンでは用意しきれないものは、`build`マトリクスのほかのセル(ソースからビルドしたOpenSSL 3.5.9と、1つのセルの4.1.1を含みます)、x86-64のrunner、クリーンな環境です。CIは、手元で流した検査をこれらへ広げます。CIに残す検査は、いまはCodeQLの1つだけです([CodeQL](#codeql))。公開する文の検査は、手元で流したうえで、CIでもタイトルか本文を編集するたびに流れます。タイトルと本文はGitHubにあってコミットには入らず、手元で流した後にも編集されるからです([公開する文の検査](#公開する文の検査))。
 
 先に手元で流すと、失敗はCIへpushする前に手元で見つかります。runnerの都合で実行が落ちたときも、同じ検査の手元の結果があれば、コードに問題があるかどうかを切り分けられます。#796では、runnerがパッケージのミラーの名前解決に失敗し、3回の試行が`install`のステップで止まりました。
 
-readyにする前に、作者は変更に関係する検査を手元で実行し、PRの「How was this tested」にコマンドと結果を書きます。どのPRでも、`sh test/check_added_files.sh`を流します。`test/ci/changes.sh`が`build`を`standard`か`full`と判定したら、CIの標準の4セルと同じく、静的なモジュールと動的なモジュールでのテストスイートと、sanitizerとvalgrindの下でのテストスイートを流します。テストだけを変えるときも同じです。レビュアーは記録を確認します。手元で流せる検査をCIに任せません。
+readyにする前に、作者は変更に関係する検査を手元で実行し、PRの「How was this tested」にコマンドと結果を書きます。どのPRでも、`sh test/check_added_files.sh`と`python3 .github/scripts/check_public_text.py`を流します。`test/ci/changes.sh`が`build`を`standard`か`full`と判定したら、CIの標準の4セルと同じく、静的なモジュールと動的なモジュールでのテストスイートと、sanitizerとvalgrindの下でのテストスイートを流します。テストだけを変えるときも同じです。レビュアーは記録を確認します。手元で流せる検査をCIに任せません。
 
 readyのPRは必要なジョブだけを実行し、全体を約15分で終えます。2026年10月31日の#678では、buildのセルに6〜14分、マトリクス全体に15分かかりました。[実行41191594773](https://github.com/matsumotory/ngx_mruby/actions/runs/41191594773)がその記録です。CIに検査を加える提案では、その検査をローカルで実行できるか、なぜCIでも要るか、実行が何分延びるかを書きます。
 
@@ -150,7 +150,7 @@ $ gh workflow run test.yml --ref claude/topic -f base=next
 
 この実行のジョブ名は`ci-ok (dry run)`で、`ci-ok`ではありません。`base`は実行する人が選ぶので、その結果は、ルールセットがコミットに求めるチェックにならないからです。同じように、`valgrind`入力のある実行のジョブ名は`ci-ok (valgrind)`です。この実行は始まった時点のブランチの先頭をビルドするので、キャンセルされると、そのコミットに失敗した`ci-ok`が残るからです。そのほかの「Run workflow」のジョブ名は`ci-ok (manual)`です。この実行はPRのマージコミットでなくブランチのheadを検査します。そのため、headに`ci-ok`として付くと、PR自身の実行が成功する前に、PRの必須チェックを満たしてしまいます。`valgrind-nightly.yml`は、ジョブの名前でなく、実行の結果を読みます。
 
-`master`と`next`へのpushでは、`changes`、`files`、`ci-ok`だけが動きます。どちらのブランチも、PRを通してだけ変更を受け付けます。[AGENTS.md](../../../AGENTS.md)の「Review and merge」の条件2により、セッションがPRをマージできるのは、PRの実行がまだそのマージに当てはまる間だけです。baseがその後に進んだときは、PRとbaseの新しいコミットの両方が`code`か`tests`を変えたときだけ、CIを流し直します。ルールセットは`ci-ok`を求めますが、ブランチがbaseに追いついていることは求めません。ブランチの先頭を単独でビルドしてテストするには、`gh workflow run test.yml --ref next`のように「Run workflow」を使います。夜間のvalgrindの実行もこの形の実行で、`master`の`valgrind-nightly.yml`のスケジュールが、`master`と`next`で起動します。説明は[CIのvalgrind](#ciのvalgrind)にあります。ほかのワークフローは、それぞれの条件で動きます。`site`は`next`へのすべてのpushでデプロイします。`codeql`は、`src/`、`mrbgems/`、ワークフロー、CodeQLの設定を変える`master`と`next`へのpushを検査します。説明は[CodeQL](#codeql)にあります。`examples`と`zizmor`はPRと「Run workflow」のときに動き、pushでは動きません。`nginx-tests`は「Run workflow」のときにだけ動き、`master`の`nginx-tests-nightly.yml`が毎晩`next`で起動します。説明は[CIで実行するnginx-tests](#ciで実行するnginx-tests)にあります。GitHubは`master`のワークフローのファイルからしかスケジュールを動かさないので、`image-rebuilds`も`master`から、毎日03:47 UTC(日本時間12:47)と「Run workflow」で動きます。`next`にある同じファイルは、スケジュールでは動きません。このワークフローは、最新のv3系のタグと、プレリリースではない最新のv3系のタグのイメージのうち、ベースの公式nginxイメージが変わったものについて、そのタグで`images.yml`を始めます。v2系については何もしません。説明は[docs/releases/README.md](../releases/README.md#イメージの作り直し)の「イメージの作り直し」にあります。
+`master`と`next`へのpushでは、`changes`、`files`、`ci-ok`だけが動きます。どちらのブランチも、PRを通してだけ変更を受け付けます。[AGENTS.md](../../../AGENTS.md)の「Review and merge」の条件2により、セッションがPRをマージできるのは、PRの実行がまだそのマージに当てはまる間だけです。baseがその後に進んだときは、PRとbaseの新しいコミットの両方が`code`か`tests`を変えたときだけ、CIを流し直します。ルールセットは`ci-ok`を求めますが、ブランチがbaseに追いついていることは求めません。ブランチの先頭を単独でビルドしてテストするには、`gh workflow run test.yml --ref next`のように「Run workflow」を使います。夜間のvalgrindの実行もこの形の実行で、`master`の`valgrind-nightly.yml`のスケジュールが、`master`と`next`で起動します。説明は[CIのvalgrind](#ciのvalgrind)にあります。ほかのワークフローは、それぞれの条件で動きます。`site`は`next`へのすべてのpushでデプロイします。`codeql`は、`src/`、`mrbgems/`、ワークフロー、CodeQLの設定を変える`master`と`next`へのpushを検査します。説明は[CodeQL](#codeql)にあります。`examples`と`zizmor`はPRと「Run workflow」のときに動き、pushでは動きません。`public-text`は、readyのすべてのPRと、そのタイトルか本文を編集したときに動きます。説明は[公開する文の検査](#公開する文の検査)にあります。`nginx-tests`は「Run workflow」のときにだけ動き、`master`の`nginx-tests-nightly.yml`が毎晩`next`で起動します。説明は[CIで実行するnginx-tests](#ciで実行するnginx-tests)にあります。GitHubは`master`のワークフローのファイルからしかスケジュールを動かさないので、`image-rebuilds`も`master`から、毎日03:47 UTC(日本時間12:47)と「Run workflow」で動きます。`next`にある同じファイルは、スケジュールでは動きません。このワークフローは、最新のv3系のタグと、プレリリースではない最新のv3系のタグのイメージのうち、ベースの公式nginxイメージが変わったものについて、そのタグで`images.yml`を始めます。v2系については何もしません。説明は[docs/releases/README.md](../releases/README.md#イメージの作り直し)の「イメージの作り直し」にあります。
 
 `build`、`soak`、`perf`、`files`がスキップされたとき、`ci-ok`がそれを成功と数えるのは、`changes`が成功し、その実行にそのジョブは要らないと判定した場合だけです。`perf`はプルリクエストでだけ動くので、`build`が`none`の実行と、プルリクエストではない実行が、これに当たります。`perf`が始まっても、比べるファイルが無いとき、つまり`perf`が`false`でラベル`perf`も無いときは、測らずに成功します。`changes`の失敗のような別の理由でスキップされたジョブがあると、`ci-ok`は失敗します。必要なジョブが成功しなかったときも失敗します。変更したファイルに対して不要なジョブをスキップしたPRは、その実行によって「Review and merge」の条件2を満たします。
 
@@ -205,6 +205,23 @@ check_added_files.sh: 2 added file(s) checked between origin/master and HEAD and
 ```
 
 ファイルが失敗したら、そのファイルを変更から外してください。`git rm --cached <path>`で外すと、ファイルはディスクに残ります。そのファイルがリポジトリに要るものなら、同じプルリクエストで`test/forbidden_paths.txt`を変え、プルリクエストの説明に理由を書いてください。空のファイルなら、変えるのはスクリプトです。あるコミットが加え、後のコミットが消したファイルは、履歴に残ります。そのファイルは、加えたコミットから取り除くか、コミットをsquashしてください。取り除くには、たとえば`git rebase -i`のコマンドを使ってください。
+
+<a id="public-text"></a>
+
+### 公開する文の検査
+
+`.github/workflows/public-text.yml`は、プルリクエストが公開する文を、[AGENTS.md](../../../AGENTS.md#what-public-records-hold)の「What public records hold」に照らして検査します。動くのは、readyのすべてのプルリクエストで、ベースブランチと変えたファイルは問いません。タイトルか本文を編集したときにも、もう一度動きます。Draftでは何も動きません。このワークフローは`test.yml`のジョブではなく、`ci-ok`の`needs`にもありません。しかし、失敗するとheadのチェックが失敗になり、「Review and merge」の条件2は、その状態でのマージを認めません。ジョブは、まずスクリプトの自己テストの`python3 .github/scripts/test_check_public_text.py`を流し、次にプルリクエストのマージコミットで`.github/scripts/check_public_text.py`を実行します。タイトルと本文は、実行のイベントのペイロードから`--event-file`で読みます。ペイロードには、環境変数のような大きさの上限がありません。所要時間は数十秒です。
+
+スクリプトが読むものは3つです。1つ目は、プルリクエストが加える行です。vendoringした`mruby/`と`dependence/`、生成した`configure`、バイナリファイルは除きます。これらの行からは、シークレット、手元の絶対パス、メールアドレス、だれが決めたかを書いた文を探します。シークレットは、キー、トークン、秘密鍵の形で探します。2つ目はプルリクエストのコミットのメッセージで、マージのコミットは除きます。3つ目はタイトルと本文です。2つ目と3つ目からは、同じものに加えて、ホームディレクトリの下のパス、開発者のマシンの説明、作業者の間での作業の分担、課金の話も探します。追跡しているファイルからは、これらの後の種類を探しません。コントリビューター向けの文書では、OSごとの検査の流し方を説明してよいからです。`noreply`を含むアドレス、`SECURITY.md`の連絡先、RFC 2606とRFC 6761が予約したドメインのアドレス、URLのユーザー情報、gitのリモートのユーザーは報告しません。予約したドメインは`example.com`、`.invalid`、`.test`などで、gitのリモートのユーザーは`user@host:path`と`ssh://user@host/path`の形です。加える行は、`core.quotePath=false`を付けた`git diff`の出力から読みます。`+++ `で始まる行をファイルの名前として読むのは、`diff --git`の行と、そのファイルの最初のhunkの間だけです。見つけたものごとに、ファイルか文、行、種類、書き直し方を出力し、一致した文字列そのものは出力しません。そのうえで、終了コード1で終わります。見つけたものを無効にする目印や設定はありません。行を書き直します。
+
+作者は、プルリクエストをreadyにする前に、コミットしてからこのスクリプトを流します。本文はファイルに書いて渡し、タイトルも渡すときは`--title-file`を使います。次の例の`BODY`は、本文のファイルのパスです。
+
+```console
+$ git fetch origin next
+$ python3 .github/scripts/check_public_text.py origin/next HEAD --body-file "$BODY"
+```
+
+何も見つからなければ、何も出力せずに終了コード0で終わります。`--all`は、追跡しているすべてのファイルを、1つ目の組のパターンで読みます。決まりが認める文にパターンが一致しないかを確かめるのに使います。スクリプトとそのテストは、Python 3の標準ライブラリだけを使います。
 
 <a id="サイトの2xページ"></a>
 
@@ -283,7 +300,7 @@ GitHubは、公開リポジトリで60日間活動が無いと、そのリポジ
 
 vendoringした`mruby/`と`dependence/`は解析しません。前者にはmruby自身がvendoringしたコードも含み、後者はngx_devel_kitです。`init`が`config-file`として読む`.github/codeql/codeql-config.yml`の`paths-ignore`に指定しています。これらはgit subtreeで取り込むupstreamのコードで、手で編集しません。そのため、警告をこのリポジトリでは直さず、upstreamの変更は次のsubtreeの更新で取り込みます。[AGENTS.md](../../../AGENTS.md)の「Do not」を参照してください。
 
-2026年10月31日にオーナーは、この除外、既存警告をvendored upstream codeとしてdismissすること、upstreamへ報告しないことを決めました。GitHubの[Workflow configuration options for code scanning](https://docs.github.com/en/code-security/reference/code-scanning/workflow-configuration-options)では、`paths-ignore`がRubyなどのインタープリタ言語と、ビルドなしで解析するCとC++に適用されると説明しています。
+CodeQLはこれらを解析から外し、code scanningにあったこれらの警告はvendored upstream codeとしてdismissし、upstreamへは何も報告しません。GitHubの[Workflow configuration options for code scanning](https://docs.github.com/en/code-security/reference/code-scanning/workflow-configuration-options)では、`paths-ignore`がRubyなどのインタープリタ言語と、ビルドなしで解析するCとC++に適用されると説明しています。
 
 CodeQLは、[AGENTS.md](../../../AGENTS.md)の「Branches and pull requests」がCIに残すと決めた、ただ1つの検査です。作者は、PRをreadyにする前にCodeQLを流しません。このジョブは結果をcode scanningへ送り、GitHubは、PRが変えた行に出た新しい警告を、PRの中に注釈として表示します([Triaging code scanning alerts in pull requests](https://docs.github.com/en/code-security/code-scanning/managing-code-scanning-alerts/triaging-code-scanning-alerts-in-pull-requests))。手元で流すには、CodeQLのbundleが要ります。固定したアクションが既定で使う版(2.27.3)では、Linuxのarm64向けが約550MBです。CodeQLの[System requirements](https://codeql.github.com/docs/codeql-overview/system-requirements/)では、Linuxのarm64とApple Siliconへの対応はbetaです。このリポジトリでは、CodeQLを手元で流したことはありません。
 
@@ -308,7 +325,7 @@ CodeQLは、[AGENTS.md](../../../AGENTS.md)の「Branches and pull requests」�
 $ bash test/gem_heads.sh build_config.rb "" .claude/tmp/gem-heads.tsv
 ```
 
-実行が先頭の移動を報告したら、セッションは次のようにします。これはセッションの手順で、オーナーの決定ではありません。
+実行が先頭の移動を報告したら、セッションは次のようにします。
 
 - 比較のリンクの先にあるコミットを読みます。CIを含む`master`のすべてのビルドと、リリースしたv2系のタグからのすべてのソースのビルドは、既に新しい先頭を取ります。移動だけではCIは動かないので、`master`で`test`ワークフローを実行し、その結果を読みます。コマンドは、`gh workflow run test.yml --ref master`です。
 - 新しい先頭でビルドかテストスイートが壊れるときや、v2系の設定、スクリプト、ビルドから見える挙動が変わるときは、その実行を添えてオーナーに報告します。そして、`master`へのプルリクエストを提案します。プルリクエストの中身は、修正か、gemを最後の正常なコミットに固定する`checksum_hash:`で、リリースノートのエントリーも入れます。エントリーの書き方は`docs/releases/README.md`にあります。オーナーのgemの`matsumotory/mruby-*`には、`AGENTS.md`の「Other repositories」が当てはまります。
