@@ -4,7 +4,9 @@ import { getSiteRoute } from '../route.mjs';
 // 4.4: no text-wrap: pretty or balance anywhere, because the engines wrap
 // such text differently) and without a shadow (4.3 item 5). The v3
 // development banner of 3.4 uses it until the v3.0.0 tag exists.
-// Line status and unreleased-note status are separate messages in one area;
+// Line status and unreleased-note status are separate messages in one area,
+// on the axis of the page's content (the reading column, or on the not-found
+// page the content width);
 // a page-specific front-matter notice is retained when there is no note status.
 //
 // Every page of the v2 build under /v2/ (step 6) carries the v2 banner of
@@ -44,10 +46,10 @@ const note = version && unreleasedNote(version, tags);
       </div>
     )
   ) : (developing || note || banner) && (
-    <aside class="site-notices" aria-label={ja ? 'バージョンの案内' : 'Version information'} data-pagefind-ignore>
+    <aside class="site-notices" aria-label={ja ? 'バージョンの案内' : 'Version information'} data-page={entry.id === '404' ? 'not-found' : undefined} data-pagefind-ignore>
       {developing && (
         <div class="site-banner" data-pagefind-ignore data-banner="v3" lang={ja ? 'ja' : 'en'}>
-          {ja ? <>v3系は開発中です。現在の安定版はv2系です。<a href="/v2/ja/">v2系のドキュメント</a></> : <>v3 is in development. The current stable release is v2. <a href="/v2/">Read the v2 documentation.</a></>}
+          {ja ? <>v3系は開発中です。現在の安定版はv2系です。安定版は、<a href="/v2/ja/">v2系のドキュメント</a>を読んでください。</> : <>v3 is in development. The current stable release is v2. <a href="/v2/">Read the v2 documentation.</a></>}
         </div>
       )}
       {note ? (
@@ -89,6 +91,12 @@ const note = version && unreleasedNote(version, tags);
 			margin-inline: auto;
 			padding: 0;
 			border: 0;
+		}
+		/* The not-found page has no reading column: its content takes the
+		   page's content width, so the notice takes it too and shares its
+		   left edge (site/DESIGN.md, "Components and interactions"). */
+		.site-notices[data-page="not-found"] .site-banner {
+			max-width: var(--site-content-width);
 		}
 		.site-notices .site-banner + .site-banner {
 			margin-top: var(--space-2);
