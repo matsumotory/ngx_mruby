@@ -21,8 +21,8 @@ reads the body with
 [`Nginx::Filter::Body`](../class_and_method/README.md#nginxfilterbody-class):
 `#data` gives the bytes and `#json(*path)` one value of the body read as
 JSON, as `Nginx::Filter::Event#json` does for an event: the arguments are
-the keys of nested objects, so `b.json("result", "tools")` gives the member
-`tools` of the object `result`. The reader only
+the keys of nested objects: for example, `b.json("result", "tools")` gives
+the value of `tools` in the object `result`. The reader only
 reads: every byte goes on to the client unchanged, and only the last bytes
 of a response wait for the code.
 
@@ -37,9 +37,9 @@ reads the array `result.tools` of the answer, assigns the names of the
 tools, joined with commas, to the variable `$mcp_tools` that
 `mruby_variable` declares, and `access_log` writes it. In place of the
 names, the log shows `truncated` for a body larger than `max_size`,
-`not-json` for a body that is not JSON, and `-`, the value that
-`mruby_variable` gives the variable, when `result.tools` is missing or is
-not an array.
+`not-json` for a body that is not JSON, and `-`, the value that the
+configuration sets for the variable with `mruby_variable`, when
+`result.tools` is missing or is not an array.
 
 ```sample
 label: development
@@ -51,8 +51,8 @@ compared: test/html/guide_body_reader.expected
 ```
 
 The case sends this request once. It checks that the client gets
-`HTTP/1.1 200 OK` with `Transfer-Encoding: chunked`, and a body that begins
-as the answer of the stand-in does and names the tools `search` and
+`HTTP/1.1 200 OK` with `Transfer-Encoding: chunked`, and that the body
+begins as the answer of the stand-in does and names the tools `search` and
 `fetch`. Then it compares the line that nginx appended to the access log
 with the line above.
 
