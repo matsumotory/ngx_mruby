@@ -137,6 +137,15 @@ class WhoDecidedTest(unittest.TestCase):
             j("オーナー", "の決定で"),
             j("プロジェクト", "オーナー", "の指示で"),
             j("リポジトリ", "オーナー", "の決定により"),
+            j("the ", "owner", " answered that"),
+            j("as the ", "owner", " found"),
+            j("オーナー", "は、この語を使うと決めました"),
+            j("本人", "はv3系を先に出すことを選びました"),
+            j("オーナー", "は質問にこう答えた"),
+            j("オーナー", "が決めた範囲"),
+            j("本人", "が選んだ版"),
+            j("as the ", "owner", " clarified"),
+            j("オーナー", "は、2026-10-31に、手元で流せる検査を CI で繰り返さないことと、その理由を書くことを決めました"),
         ]:
             with self.subTest(s=s):
                 self.assertEqual(kinds(s), ["who decided"])
@@ -151,6 +160,13 @@ class WhoDecidedTest(unittest.TestCase):
             j("the resource ", "owner", "'s request"),
             j("the resource ", "owner", " decided"),
             j("エンド", "ユーザー", "の指示に従う"),
+            j("ユーザー", "は設定を選びます"),
+            j("オーナー", "は、リリースを公開するかを決めます"),
+            j("オーナー", "は、FAIL を受け入れるかを判断します"),
+            j("本人", "が質問に答えます"),
+            j("オーナー", "が決めることはありません"),
+            j("リソース", "オーナー", "は同意を求められる"),
+            "the owner accepts the difference on the PR and the run is kept",
         ]:
             with self.subTest(s=s):
                 self.assertEqual(kinds(s), [])

@@ -105,7 +105,9 @@ STAGE1 = [
     # "resource owner" is a role of OAuth, not a person of this project.
     ("who decided", re.compile(
         r"\b(?:the )?(?<!resource )owner "
-        r"(?:decided|said|asked|chose|told|wants|instructed|prefers)\b",
+        r"(?:decided|said|asked|chose|told|wants|instructed|prefers"
+        r"|answered|found|agreed|confirmed|replied|noted|requested|pointed out"
+        r"|clarified|selected|authorized)\b",
         re.I), FIX_ATTRIBUTION),
     ("who decided", re.compile(
         r"(?<!resource )\bowner'?s (?:decision|instruction|request|wish|choice|preference)s?\b",
@@ -117,6 +119,17 @@ STAGE1 = [
     # (プロジェクトオーナー, a person of this project).
     ("who decided", re.compile(
         r"(?:(?<![\u30a1-\u30fa\u30fc])ユーザー|オーナー)の(?:指示|指摘|発言|決定)"),
+     FIX_ATTRIBUTION),
+    # オーナー or 本人, marked by は or が, as the subject of a sentence that
+    # says what that person decided, chose or answered, in the past or the
+    # perfect, anywhere before the end of the sentence. A procedure in the
+    # present tense, which names the role that acts (オーナーは…を判断します),
+    # is not reported. ユーザー is left out: there it is a user of the product,
+    # who chooses settings.
+    ("who decided", re.compile(
+        r"(?:(?<!リソース)オーナー|本人)[はが][^。\n]*?"
+        r"(?:(?:決め|決定し|選び|判断し|答え|指示し|求め)(?:ました|た(?!い)|ている|ています)"
+        r"|選ん(?:だ|でいる|でいます))"),
      FIX_ATTRIBUTION),
 ]
 
