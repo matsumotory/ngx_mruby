@@ -182,8 +182,11 @@ the check of section 4.1, it needs a route for `POST
 `generateContent` for a response that is not streamed) that forwards the
 key in `X-Goog-Api-Key` unchanged and removes `Accept-Encoding`, as the
 check's pass-through did, so that the event filter reads uncompressed
-events; the reading of `modelVersion` and `usageMetadata` from each event;
-and the setup and undo of `modelProvider`, `GEMINI_API_KEY` and
+events; the refusal with 401 of a request that carries no
+`X-Goog-Api-Key`, such as one with a bearer token in `Authorization` or
+with the key only in the query parameter `key`, so that the route relays
+no other credential (case 1 and section 3.2); the reading of
+`modelVersion` and `usageMetadata` from each event; and the setup and undo of `modelProvider`, `GEMINI_API_KEY` and
 `GOOGLE_GEMINI_BASE_URL` in the plugin for Antigravity CLI.
 
 ## 4. Subscription track
@@ -579,10 +582,12 @@ metrics and traces of Claude Code, which the events make unnecessary.
   model proxy, and sharing entitlements; it names hooks and plugins among
   the permitted ways to extend the unmodified harness, and says nothing on
   where a hook sends its data (https://antigravity.google/terms; the page
-  shows no date). It does not mention API keys. A Gemini API key is issued
-  under the Gemini API Additional Terms (effective 2026-03-23;
-  https://aistudio.google.com/docs/terms) and the Google APIs Terms of
-  Service, whose 4(b) forbids embedding credentials in open-source projects
+  shows no date). It does not mention API keys. The use of the Gemini API
+  with a Gemini API key falls under the Gemini API Additional Terms
+  (effective 2026-03-23; https://aistudio.google.com/docs/terms), which a
+  user accepts together with the Google APIs Terms of Service to use the
+  APIs, and under those Terms of Service, whose 4(b) forbids embedding
+  credentials in open-source projects
   (https://developers.google.com/terms); neither mentions a proxy, and no
   page read says which terms govern an Antigravity CLI session that runs
   on such a key (section 7).

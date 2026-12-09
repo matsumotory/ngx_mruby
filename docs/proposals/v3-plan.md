@@ -18,7 +18,8 @@ the condition that step 7 adds for `v3.0.0-rc.1` and v3.0.0 were decided
 on 2026-12-03 (section 7, item 16). The condition that step 8 adds for
 `v3.0.0-rc.1` was decided on 2026-12-07 (section 7, item 17), when item 3
 was amended as well; the targets in section 8 stay proposals. Items 1 and 6 of section 7 were amended and item 15 adopted on
-2026-10-29. The handler-code frame decision of 2026-10-15 is recorded in
+2026-10-29. Item 13 of section 7 and the paragraph "Protocol scope" of
+section 4 were amended on 2026-12-09 to include the Gemini API. The handler-code frame decision of 2026-10-15 is recorded in
 section 7, item 14 (#502). Facts cite a file and line or a URL with its
 date. Statements marked "unverified" come from reading code only and still
 need a build and a test. The state of each step is in `docs/HANDOFF.md`,
@@ -748,7 +749,9 @@ Items 1 to 11 were adopted on 2026-10-03, items 12 and 13 on 2026-10-04,
 and item 14 on 2026-10-15. The amendments to items 1 and 6 and the
 decisions in item 15 were adopted on 2026-10-29. Item 16 was adopted on
 2026-12-03. Item 17 and the amendment of item 3 were adopted on
-2026-12-07. Item 18 was adopted on 2026-12-08.
+2026-12-07. Item 18 was adopted on 2026-12-08. Item 13 was amended on
+2026-12-09 to include the Gemini API, with the paragraph "Protocol scope"
+of section 4.
 
 1. mruby target for v3: **4.1.0** (4.1.0-rc2, which contains the
    #7032 fix, until released), not 4.0.0, because 4.1 fixes GC registration counting that the
@@ -833,9 +836,9 @@ decisions in item 15 were adopted on 2026-10-29. Item 16 was adopted on
     events and error bodies through unchanged. Pass-through keeps
     ngx_mruby's part to decisions on requests and events, and leaves the
     semantics of the APIs to their providers.
-    The Gemini API is in the scope for the API key track of the agent kit
-    (`docs/proposals/agent-kit.md`), which relays it for Antigravity CLI:
-    the owner decided it on 2026-12-09, after a session checked that the CLI
+    The API key track of the agent kit (`docs/proposals/agent-kit.md`)
+    relays the Gemini API for Antigravity CLI. The Gemini API was added to
+    this scope on 2026-12-09, after a session checked that the CLI
     in API key mode sends `POST
     <base>/v1beta/models/<model>:streamGenerateContent?alt=sse` to a local
     `http://127.0.0.1` base URL with the key in `X-Goog-Api-Key`, and that

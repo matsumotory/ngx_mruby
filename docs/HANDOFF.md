@@ -2812,8 +2812,9 @@ checking whether a decision fits the evidence and requirements.
   is), and a plugin cannot set the status line, which lives in the user's
   settings file. (3) The plugin for Antigravity CLI starts with the tool
   rules and the record of tool calls of the subscription track, through
-  its hooks, and needs Antigravity CLI 1.5.27 or later; it shows no token
-  counts or cost. Rationale, the sessions' reading of the sources: the CLI
+  its hooks, and needs Antigravity CLI 1.5.27 or later; on the
+  subscription track it shows no token counts or cost (the API key track
+  of decision (5) shows them). Rationale, the sessions' reading of the sources: the CLI
   offers `command` hooks and documents no telemetry export, and before
   1.5.27 a deny on a tool without static permission resources is not
   honored; from 1.5.27 it is a prompt that the user can approve in an
