@@ -4,7 +4,7 @@ Status: in progress. The owner's decisions of 2026-12-08 (section 1 and
 the name in section 6) are adopted; the cases and the order of work
 (sections 3 to 5) are a proposal. Step 1 of section 5 (the API key track
 for one developer, with Claude Code and Codex) is built in the public
-repository `matsumotory/ngx-mruby-agent-kit`, whose first three pull
+repository `matsumotory/ngx-mruby-agent-kit`, whose first four pull
 requests are merged, and was checked on 2026-12-09 against the real APIs:
 Codex CLI 0.174.0 with an OpenAI API key and Claude Code 2.1.221, run from
 the Claude Agent SDK 0.2.190, with an Anthropic API key. Responses arrived
@@ -12,9 +12,10 @@ and the proxy recorded session, model and tokens; for Claude Code, its
 counts of input, output and prompt cache writes, read from the stream,
 equal what the SDK reported; a request marked as a sign-in was refused
 with 401 and not sent to the provider. The check found that the dashboard
-counts a request refused as a sign-in under "no API key". Next action: fix
-that count in the kit (pull request in progress), then step 2 of section 5
-(the subscription track, cases 1 to 3).
+counted a request refused as a sign-in under "no API key"; the kit's fourth
+pull request counts refusals by their reason (sign-in, no key, another
+credential). Next action: step 2 of section 5 (the subscription track,
+cases 1 to 3).
 
 ## 1. Decisions of 2026-12-08
 
@@ -71,8 +72,10 @@ models other than Claude is not supported.
    of a subscription sign-in (an `Authorization` header with the OAuth
    capability in `anthropic-beta`, which Claude Code sends when only
    `ANTHROPIC_BASE_URL` is set while signed in, or a session token), is
-   refused with 401; the kit decides by these marks, not by the prefix of
-   the key, which the providers do not document, and
+   refused with 401. The kit decides by the marks of a sign-in. For
+   Anthropic, whose key prefixes are not documented, a prefix only helps;
+   for OpenAI, a sign-in is a token in the form of a JWT (it starts with
+   `eyJ` and has two dots) and an API key starts with `sk-`, and
    its token is never logged, as the reference proxy does
    (`docs/guides/agent-proxy.md`); the log line of the refused request
    keeps no credential.
