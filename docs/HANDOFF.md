@@ -312,13 +312,17 @@
   (`codex/site-reading-groups`, `next`), which shortens the home page,
   [#968](https://github.com/matsumotory/ngx_mruby/pull/968)
   (`claude/response-body-reader`, `next`), which adds a reader of the
-  response body, [#969](https://github.com/matsumotory/ngx_mruby/pull/969)
-  (`codex/release-ja-lines-v2`, `next`), which fixes the wrapping of
-  Japanese headings of the release notes,
+  response body, and [#969](https://github.com/matsumotory/ngx_mruby/pull/969)
+  (`codex/release-ja-lines-v2`, `master`, ready for review), which carries
+  to `master` the Japanese headings of the release notes of v2.7.1 and
+  v2.7.4 that #970 commits to `next`, byte for byte.
   [#970](https://github.com/matsumotory/ngx_mruby/pull/970)
   (`codex/site-rc1-readiness`, `next`), which finishes the development
-  banner of the site for rc.1, and the one that records the decisions of
-  2026-12-09 on the agent kit in this file and in its proposal.
+  banner of the site and the empty `NOTES_ONLY` for rc.1, writes its state
+  into this file (the site row under "Queue").
+  [#971](https://github.com/matsumotory/ngx_mruby/pull/971), which records
+  the decisions of 2026-12-09 on the agent kit in this file and in its
+  proposal, was merged on 2026-12-09 at 19:28 JST as `8bd505be3`.
   [#961](https://github.com/matsumotory/ngx_mruby/pull/961)
   (`claude/examples-mac-bind-mount`, `next`), below, which makes the steps
   of `examples/start` and their check hold on Docker Desktop for Mac, was
