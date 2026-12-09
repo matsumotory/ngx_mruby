@@ -420,8 +420,9 @@ answers what the agent is documented to ask.
    The setup shows the exact lines that it would write to `statusLine` in
    the user's `~/.claude/settings.json`, writes them only after the user
    agrees, keeps the output of a status line that is already there, and
-   the undo restores the file. Codex passes no plan usage, and Antigravity
-   CLI exports no telemetry, so this case does not apply to it.
+   the undo restores the file. Codex passes no plan usage, so its
+   thresholds are on tokens and estimated cost; Antigravity CLI exports no
+   telemetry, so this case does not apply to it.
 4. **MCP behind ngx_mruby** (after the model traffic, decision 5). Remote
    MCP servers that authenticate with a header credential are reached
    through ngx_mruby, which keeps a tool allow-list, pins the tool
