@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-09 (03:30 JST)
+## State as of 2026-12-09 (15:20 JST)
 
 - Heads: `master` is `1d4ecdb2b`, the merge of
   [#957](https://github.com/matsumotory/ngx_mruby/pull/957) (2026-12-08 17:19 JST),
@@ -104,8 +104,11 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `8ba42f606`, the merge of
-  [#964](https://github.com/matsumotory/ngx_mruby/pull/964) (2026-12-09 01:20 JST),
+  all below. `next` is `a04f55b74`, the merge of
+  [#965](https://github.com/matsumotory/ngx_mruby/pull/965) (2026-12-09 15:16 JST),
+  which adds the test of `ngx_otel_module` and the observability guide;
+  before it, `8ba42f606`, the merge of
+  [#964](https://github.com/matsumotory/ngx_mruby/pull/964) (01:20 JST),
   below; before it, `364e37e89`, the merge of
   [#963](https://github.com/matsumotory/ngx_mruby/pull/963) (00:50 JST),
   which brings `master` at `1d4ecdb2b` (#957) into `next`; before it,
@@ -301,10 +304,10 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
-  requests are [#965](https://github.com/matsumotory/ngx_mruby/pull/965) (`next`), below, which
-  adds the test of `ngx_otel_module` and the observability guide, and the
-  draft [#960](https://github.com/matsumotory/ngx_mruby/pull/960)
-  (`codex/site-reading-groups`, `next`), which shortens the home page.
+  requests are the draft [#960](https://github.com/matsumotory/ngx_mruby/pull/960)
+  (`codex/site-reading-groups`, `next`), which shortens the home page, and
+  the one that records the state of the agent kit in this file and in its
+  proposal.
   [#961](https://github.com/matsumotory/ngx_mruby/pull/961)
   (`claude/examples-mac-bind-mount`, `next`), below, which makes the steps
   of `examples/start` and their check hold on Docker Desktop for Mac, was
@@ -1438,8 +1441,8 @@
   GHSA-qq6c-wv62-6wjh from the entry of the early-response fix in
   `docs/releases/v2.7.17.md` and `.ja.md`, and shortens its Japanese
   heading. It was merged on 2026-12-01 at 14:58 JST as `629a2b57b`.
-- [#965](https://github.com/matsumotory/ngx_mruby/pull/965) (`next`, open,
-  wrote this entry): adds the case of the observability guide
+- [#965](https://github.com/matsumotory/ngx_mruby/pull/965) (`next`,
+  merged on 2026-12-09 at 15:16 JST as `a04f55b74`, wrote this entry): adds the case of the observability guide
   (`test/t/cases/guide_observability.rb`), which `test.sh` runs with
   `TEST_SH_OTEL=1` after it has built `ngx_otel_module` from
   nginx/nginx-otel at `e3b6c98` against the nginx of the run and started
@@ -3627,7 +3630,7 @@ Taken up and still open: none.
 | The pull request that records the run of Claude Code and Codex through `examples/agent-proxy` against the real provider APIs and makes the corrections that it showed ([#945](https://github.com/matsumotory/ngx_mruby/pull/945)) | `next` | Done: merged on 2026-12-08 at 02:35 JST as `e033810af`, with the second run of both clients on 2026-12-08 |
 | The AI gateway section of the home page | `next` | Closed: [#953](https://github.com/matsumotory/ngx_mruby/pull/953) was closed without merging on 2026-12-08 after the decisions on the site of that day; its branch `claude/home-ai-gateway` holds material for the agent-proxy guide |
 | The site as the site of a middleware OSS ([the proposal](proposals/site-middleware-oss.md), the decisions of 2026-12-08 under "Decisions"): the home page and the layout of every page rebuilt, the footer, and `site/DESIGN.md` rewritten | `next` | Done: [#956](https://github.com/matsumotory/ngx_mruby/pull/956) was merged on 2026-12-08 at 17:59 JST as `0c3ce20b9`, after the owner approved the screens and the deployment; the run of `site.yml` on the merge ([48024889084](https://github.com/matsumotory/ngx_mruby/actions/runs/48024889084)) deployed it, and the last comment on #956 records the checks of the published site. The subsequent reading-order and copy correction, [#959](https://github.com/matsumotory/ngx_mruby/pull/959) (owned by Codex), was merged on 2026-12-08 at 19:14 JST as `9a7efd7ef` and deployed by the run of `site.yml` on the merge ([48037615642](https://github.com/matsumotory/ngx_mruby/actions/runs/48037615642)); the last comment on #959 records the checks of the published site, and no work of it is left |
-| The agent kit ([the proposal](proposals/agent-kit.md), the decisions of 2026-12-08 under "Decisions"): a plugin for coding agents that starts ngx_mruby locally, in the repository `matsumotory/ngx-mruby-agent-kit` | the new repository; `next` for the capabilities and their tests | Ready to start: step 1 of section 5 of the proposal (the API key track for one developer). The repository is created first; whether it is public from its first commit is asked when it is created |
+| The agent kit ([the proposal](proposals/agent-kit.md), the decisions of 2026-12-08 under "Decisions"): a plugin for coding agents that starts ngx_mruby locally, in the repository `matsumotory/ngx-mruby-agent-kit` | the new repository; `next` for the capabilities and their tests | Step 1 of section 5 of the proposal (the API key track for one developer, with Claude Code and Codex) is built in the repository, which is public: its pull requests 1 (rules, README, first check; 2026-12-09 at 03:40 JST, `f3aa8ac25`), 2 (the proxy for API keys, the dashboard, and the setup and undo of both plugins; 2026-12-09 at 03:48 JST, `b2c806d25`), 3 (an Anthropic key of any form is forwarded and a sign-in is refused by its marks; 2026-12-09 at 15:04 JST, `f133abe5f`) and 4 (refusals counted on the dashboard by reason: sign-in, no key, another credential; 2026-12-09 at 15:25 JST, `cbb74288e`) are merged into its `main`. On 2026-12-09 it ran against the real APIs: Codex CLI 0.174.0 with an OpenAI API key, and Claude Code 2.1.221 from the Claude Agent SDK 0.2.190 with an Anthropic API key; the proxy recorded the tokens, which for Claude Code equal the SDK's report, and refused a request marked as a sign-in with 401. Ready to start: step 2 of section 5 (the subscription track, cases 1 to 3) |
 | `examples/check_example.py` on Docker Desktop for Mac: right after the `sed` of the step "Change the route without changing the request" edits `route.rb` in the bind mount, the request can still get the old route, which a second later is the new one (23 of 50 and 26 of 30 requests with the example of `next` at `d51072294`; the steps pass in a Linux container on a checkout in a Docker volume, and in CI). So the local run that AGENTS.md asks for stops at that step in part of the runs, and a reader who pastes the block sees the old route once. To do: make the steps and the check hold there too, for example by a wait before the request, and say in the README that an edit can take a second to reach the container on macOS | `next` | Done in [#961](https://github.com/matsumotory/ngx_mruby/pull/961): the cause is the cache of the Linux VM of Docker Desktop for a file of the bind mount (a file replaced by `sed -i` or `mv` could still be opened, and a file written with another size could be read with the old size); every edit and restore of a mounted script in the README and its Japanese page is followed by `sleep 1` before the next request, and the check does not change. A condition of `v3.0.0-rc.1` (the decision of 2026-12-07 under "Decisions") |
 | The patch of the vendored ngx_devel_kit for nginx's complex value end code (`src/ndk_rewrite.c`, `src/ndk_rewrite.h`, guarded by `NDK_HAVE_HTTP_SCRIPT_COMPLEX_VALUE_END_CODE`; #921, #923) is replaced by upstream's fix: when vision5/ngx_devel_kit ships it, `./update-devkit-subtree` on `master` and on `next` takes the upstream tree, the patch and its exception under "Do not" in `AGENTS.md` are removed, and the release notes say so | `master` and `next` | A commit or release of vision5/ngx_devel_kit that appends the end code in `ndk_http_rewrite_value` |
 | An end-to-end benchmark scenario: throughput and p50 and p99 latency with `oha` or `h2load`, planned in AGENTS.md "Design principles" and in section 8 of the plan, which also records the reference proxy end to end | `next` | Ready to start; where the results are recorded is decided when it is added (AGENTS.md) |

@@ -2,11 +2,20 @@
 
 Status: in progress. The owner's decisions of 2026-12-08 (section 1 and
 the name in section 6) are adopted; the cases and the order of work
-(sections 3 to 5) are a proposal. Next action: create the repository
-`matsumotory/ngx-mruby-agent-kit` and build step 1 of section 5 (the API
-key track for one developer, with Claude Code and Codex). Waits for: the
-owner's choice of whether the repository is public from its first commit,
-asked when it is created.
+(sections 3 to 5) are a proposal. Step 1 of section 5 (the API key track
+for one developer, with Claude Code and Codex) is built in the public
+repository `matsumotory/ngx-mruby-agent-kit`, whose first four pull
+requests are merged, and was checked on 2026-12-09 against the real APIs:
+Codex CLI 0.174.0 with an OpenAI API key and Claude Code 2.1.221, run from
+the Claude Agent SDK 0.2.190, with an Anthropic API key. Responses arrived
+and the proxy recorded session, model and tokens; for Claude Code, its
+counts of input, output and prompt cache writes, read from the stream,
+equal what the SDK reported; a request marked as a sign-in was refused
+with 401 and not sent to the provider. The check found that the dashboard
+counted a request refused as a sign-in under "no API key"; the kit's fourth
+pull request counts refusals by their reason (sign-in, no key, another
+credential). Next action: step 2 of section 5 (the subscription track,
+cases 1 to 3).
 
 ## 1. Decisions of 2026-12-08
 
@@ -59,10 +68,14 @@ models other than Claude is not supported.
    per-session budget, after which the proxy answers 429 with `retry-after`.
    The key stays in the agent's configuration; ngx_mruby forwards a
    request that carries an API key with its key header unchanged, and
-   stores no key. A request that carries no API key, or that carries a
-   subscription's OAuth token (an `Authorization` header with the OAuth
+   stores no key. A request that carries no API key, or that carries the marks
+   of a subscription sign-in (an `Authorization` header with the OAuth
    capability in `anthropic-beta`, which Claude Code sends when only
-   `ANTHROPIC_BASE_URL` is set while signed in), is refused with 401, and
+   `ANTHROPIC_BASE_URL` is set while signed in, or a session token), is
+   refused with 401. The kit decides by the marks of a sign-in. For
+   Anthropic, whose key prefixes are not documented, a prefix only helps;
+   for OpenAI, a sign-in is a token in the form of a JWT (it starts with
+   `eyJ` and has two dots) and an API key starts with `sk-`, and
    its token is never logged, as the reference proxy does
    (`docs/guides/agent-proxy.md`); the log line of the refused request
    keeps no credential.
@@ -105,12 +118,13 @@ Exists and runs in tests (`test/t/cases/agent_reference.rb` and the
 `test/t/cases/upstream_first_byte_timeout.rb` for the first-byte deadline):
 usage from the SSE stream of the Messages API and the Responses API,
 `body_json`, budgets in the shared dictionary with 429, the first-byte
-deadline, failover on 529, one JSON line per request. To build: a
-pass-through mode (the key header of a request with an API key forwarded,
-any other request refused, no credential table), per-session aggregation, `/api/summary` and a static
-dashboard, a compose file on the GHCR image, and the plugin (setup, undo,
-add-metric, add-control skills; the shell test that setup and undo restore
-the agent's settings byte for byte).
+deadline, failover on 529, one JSON line per request. Built in the kit (step 1,
+2026-12-09): a pass-through mode (the key header of a request with an API
+key forwarded, any other request refused, no credential table),
+per-session aggregation, `/api/summary` and a static dashboard, a compose
+file on the GHCR image, and the plugin (setup and undo, with the shell
+test that they restore the agent's settings byte for byte). The skills
+that add a metric or a control are not built yet.
 
 ## 4. Subscription track
 
@@ -218,9 +232,14 @@ after the user agrees.
    with the `tools/call` that the agent sends, which the survey found in
    none of the gateways it read.
 
-Each step has its test in ngx_mruby (`test/t/cases/`), and the plugin's
-setup and undo have a shell test that the agent's settings return byte for
-byte.
+A capability that a step needs from ngx_mruby has its test in ngx_mruby
+(`test/t/cases/`). Step 1 added none: it uses the SSE event filter
+(`event_filter.rb`), the shared dictionary (`shared_dict.rb`), the log
+handler and the reading of usage from the stream (`agent_reference.rb`)
+and the first-byte deadline (`upstream_first_byte_timeout.rb`), which these
+cases already run. The kit's own tests, in its repository, run its proxy
+against mock providers, and its setup and undo have a shell test that the
+agent's settings return byte for byte.
 
 ## 6. Name and repository
 
