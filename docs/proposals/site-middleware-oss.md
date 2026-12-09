@@ -10,8 +10,8 @@ and earlier design requirements below. The implementation is on
 `codex/site-middleware-oss`; the owner's approval of rendered screens is
 still required before merge.
 
-This document hands the site over. It collects what the owner asked for
-since 2026-10-04, what the owner found wrong on 2026-12-08 after the rebrand
+This document hands the site over. It collects the requirements for the site
+since 2026-10-04, what was found wrong on 2026-12-08 after the rebrand
 went live, measurements of the live site, a survey of the home pages of
 twelve middleware projects, what is known about who uses ngx_mruby and how,
 and the state of the work. The rules of the repository (AGENTS.md,
@@ -20,7 +20,7 @@ apply; where this document says that a rule of `site/DESIGN.md` no longer
 holds, this document wins until the pull request that rebuilds the site
 rewrites `site/DESIGN.md`.
 
-## 1. The owner's instructions on the site, by date
+## 1. The requirements for the site, by date
 
 Each line summarizes a decision recorded in "Decisions" of
 `docs/HANDOFF.md`, in "Presenting v3" of AGENTS.md or in the introduction of
@@ -79,7 +79,7 @@ of 2026-12-08 (section 2).
   "log handler" stays in English only in the name of the kind of traffic
   「log handlerのテレメトリ」 (#952).
 
-## 2. The owner's decisions of 2026-12-08
+## 2. The decisions of 2026-12-08
 
 Taken after the rebranded home page went live. They replace the decisions
 above where they differ.

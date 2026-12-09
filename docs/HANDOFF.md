@@ -316,6 +316,13 @@
   (`codex/release-ja-lines-v2`, `master`, ready for review), which carries
   to `master` the Japanese headings of the release notes of v2.7.1 and
   v2.7.4 that #970 commits to `next`, byte for byte.
+  [#972](https://github.com/matsumotory/ngx_mruby/pull/972)
+  (`claude/public-records-rules`, `master`, ready for review) writes what
+  public records hold in `AGENTS.md` and adds the check of the text that a
+  pull request publishes (`public-text`); PRNEXT
+  (`claude/public-records-next`, `next`) carries this text and rewrites the
+  statements of who decided a rule that are only on `next` (the row of
+  2026-12-09 under "Decisions").
   [#970](https://github.com/matsumotory/ngx_mruby/pull/970)
   (`codex/site-rc1-readiness`, `next`), which finishes the development
   banner of the site and the empty `NOTES_ONLY` for rc.1, is merged with
@@ -332,8 +339,7 @@
   4.1.1 to the build matrix, was merged on 2026-12-08 at 20:22 JST as
   `51c59b898`.
   [#959](https://github.com/matsumotory/ngx_mruby/pull/959), the site
-  reading-order correction on `codex/site-capabilities-copy` (owned by
-  Codex), was merged into `next` on 2026-12-08 at 19:14 JST as
+  reading-order correction on `codex/site-capabilities-copy`, was merged into `next` on 2026-12-08 at 19:14 JST as
   `9a7efd7ef` and deployed by
   [site run 48037615642](https://github.com/matsumotory/ngx_mruby/actions/runs/48037615642);
   its verification is recorded on that PR. The prior
@@ -1724,7 +1730,7 @@
   It was merged on 2026-12-07 at 00:20 JST as `30a43c357`, where the tag
   `v3.0.0-beta.1` is.
 - [#934](https://github.com/matsumotory/ngx_mruby/pull/934) (`next`): explains each capability that only v3 has on
-  its own, as the owner decided on 2026-12-06 (see "Decisions"). The home
+  its own, as decided on 2026-12-06 (see "Decisions"). The home
   page gets a section on the shared dictionary below the hero
   (`SharedDictHome.astro`), with the tested example of a daily limit per
   API key; the rate-limit guide gets the section with that example and
@@ -2484,15 +2490,15 @@
 - [#731](https://github.com/matsumotory/ngx_mruby/pull/731) (base
   `master`, 01:51 JST) and [#732](https://github.com/matsumotory/ngx_mruby/pull/732)
   (base `next`, 01:56 JST) are merged: the advisory id of 2.7.4, and the
-  owner's decision of 2026-11-02 that a session publishes the release
-  after the owner's go-ahead, written into AGENTS.md, CLAUDE.md,
+  decision of 2026-11-02 that a release is published after the owner's
+  go-ahead, written into AGENTS.md, CLAUDE.md,
   `docs/releases/README.md` and `docs/DEVELOPMENT.md`.
 - [#734](https://github.com/matsumotory/ngx_mruby/pull/734), the merge of
   `master` at `0f865ed4a` into `next`, is merged (`3dfe8d05f`).
 - [#737](https://github.com/matsumotory/ngx_mruby/pull/737) (base
   `next`) is merged: `site.yml` runs on the push to `next` only, without
   the browser lanes, and `npm run check:ci` in `site/` runs its checks and
-  every browser check locally (the owner's decision of 2026-11-02 under
+  every browser check locally (the decision of 2026-11-02 under
   "Decisions").
 - The core stabilization is done with #735, and its proposal is archived
   (`docs/proposals/archive/core-stabilization.md`).
@@ -2748,7 +2754,7 @@ clone or contributor can continue it: the open pull requests, the decisions
 that are not written down elsewhere yet, the work in progress and the queue.
 
 - It records state, not rules. The rules are in [AGENTS.md](../AGENTS.md).
-  The plan for v3 and the owner's decisions about it are in
+  The plan for v3 and the decisions about it are in
   [docs/proposals/v3-plan.md](proposals/v3-plan.md). Where this file
   disagrees with them, they win, with the one exception that AGENTS.md
   "Session handoff" sets: a dated row under "Decisions" holds over their
@@ -2784,6 +2790,27 @@ constraints, with dates. Proposals are identified separately from adopted
 decisions. Conversation quotations and attribution are not a substitute for
 checking whether a decision fits the evidence and requirements.
 
+- **2026-12-09, what public records hold.** Adopted decision of the owner.
+  Scope: every branch, and everything that the repository publishes (tracked
+  files, commit messages, the text of pull requests and issues and their
+  comments, release notes, CI logs). They hold what changed, why it is
+  correct and how it was checked, and never secrets, the developer's
+  environment (local paths, user and host names, the machine and tools) or
+  information about people (e-mail addresses, quotes, who said or decided
+  something, how the work was divided, keys and billing). Where a result
+  depends on the environment, the record gives the CPU architecture, the OS
+  or container image and the versions. A rule is written with its reason,
+  and the date of the decision stays in this file; a procedure may name the
+  role that acts. Rationale: the work can be continued from anywhere, and a
+  reader who judges or repeats a result needs the content and the reasons;
+  the name of who decided does not show that a rule is right. Constraints:
+  `.github/scripts/check_public_text.py` and the workflow `public-text`
+  check the added lines, the commit messages, and the title and body of
+  every ready pull request, and nothing turns a finding off. It extends the
+  row "2026-11-02, public records" below. Written in "What public records
+  hold" of `AGENTS.md` by [#972](https://github.com/matsumotory/ngx_mruby/pull/972)
+  on `master`, which reaches `next` with the merge of `master` into `next`;
+  PRNEXT rewrites the lines that are only on `next`.
 - **2026-12-09, the agent kit: Codex on the subscription track, the plan
   usage of the status line, the plugin for Antigravity CLI, and the Gemini
   API in the protocols of the v3 plan.** Adopted decisions of the owner. Scope: the agent
@@ -2983,9 +3010,7 @@ checking whether a decision fits the evidence and requirements.
   columns of links under headings and a closing line. Versions are named
   so that the line is clear: 「v2系」 and 「v3系」 in Japanese, "v2" and
   "v3" in English, and releases with a leading v (v2.7.20,
-  v3.0.0-beta.1); "3.0" alone does not name a line. The site's structure,
-  layout, design and text are done by Codex, and Claude works on the
-  software. Scope: every page of the site, the home page first.
+  v3.0.0-beta.1); "3.0" alone does not name a line. Scope: every page of the site, the home page first.
   Rationale: the readers are operators and developers who build nginx
   with the module and write Ruby handlers; the rebranded home page put
   demos and controls before what they need, its text sat in 608 px at the
@@ -3065,12 +3090,12 @@ checking whether a decision fits the evidence and requirements.
   acceptance, independent review and the normal merge checks still apply.
   Rationale: inspect the real reader journeys before publishing the
   accepted design. The PR records the verification and deployment result.
-- **2026-12-08, continuous reading order and copy feedback.** The owner
-  found that the deployed site separated headings from their explanations,
-  made the sample order unclear and used gaps that did not express the
-  content's boundaries. The owner asked to focus on reading and supplied
-  the principle 「階層を色や装飾ではなく、大きさと太さと余白だけで作る」,
-  with an article reference: 17px body, line height 2, a centered 680px
+- **2026-12-08, continuous reading order and copy feedback.** The
+  deployed site separated headings from their explanations, made the
+  sample order unclear and used gaps that did not express the content's
+  boundaries. The site focuses on reading: hierarchy comes from size,
+  weight and spacing only, not from color or decoration, with these values
+  from a reference article: 17px body, line height 2, a centered 680px
   column, system Japanese faces, 30/22/19px headings, 24px paragraph gaps
   and 56px section gaps. These guide the corrected home and document
   typography in `site/DESIGN.md`. The implementation follows one column
@@ -3608,11 +3633,11 @@ checking whether a decision fits the evidence and requirements.
   checks alone does not establish visual quality. The local trial follows
   prerequisites, startup, request, expected result and further instructions.
   The homepage PR can progress independently of the master-to-next merge.
-- **2026-11-02, development coordination.** Codex continues PR preparation,
-  independent review, eligible merges, handoff maintenance, release
-  preparation and contributor work under AGENTS.md. Independent PRs may
-  progress in parallel with explicit ownership, remaining work, blockers and
-  next actions. Serialize dependencies, conflicting edits and competing
+- **2026-11-02, development coordination.** PR preparation, independent
+  review, eligible merges, handoff maintenance, release preparation and
+  contributor work follow AGENTS.md, whoever does them. Independent PRs may
+  progress in parallel with their remaining work, blockers and next
+  actions recorded. Serialize dependencies, conflicting edits and competing
   expensive checks; use agents where they shorten completion time without
   duplicating work. Review and merge gates remain unchanged. Release
   publication needs permission for that release;
@@ -3664,7 +3689,8 @@ checking whether a decision fits the evidence and requirements.
   "Known differences" in the test guide. #696 implements the specific
   4.0-to-4.1 auth allowance in `test/perf/accepted.txt`; it does not authorize
   a 3.3-to-4.1 allowance before the first v3 tag. Other WARN/FAIL results
-  still require the owner's decision.
+  still need the owner's acceptance on the pull request ("Design
+  principles" in AGENTS.md).
 - **2026-10-31, upstream reports.** Report a confirmed mruby defect only
   when it warrants an upstream fix beyond ngx_mruby's convenience and a
   patch can be provided. This belongs in AGENTS.md's other-repository rules
@@ -3687,6 +3713,37 @@ checking whether a decision fits the evidence and requirements.
   while master receives the minimum stability fixes. #715, #722 and #728
   implement the main rewrite; waits inside another mruby call remain queued.
   The plan is updated as the remaining decisions are implemented.
+- **2026-10-29, a fix that changes behavior used as specified.** Adopted
+  decision of the owner. When someone used the behavior being fixed as if
+  it were specified, and the fix changes it, the fix needs an entry under
+  "Behavior changes: read before upgrading", also when the old behavior was
+  the defect itself. Rationale: someone may have built on the old
+  behavior. Written in "What counts as a behavior change" of
+  `docs/releases/README.md`.
+- **2026-10-04, the design principles.** Adopted decision of the owner. One
+  `mrb_state` per worker, shared by the requests of that worker; no
+  blocking; keep the existing performance; measure performance regularly.
+  Rationale: a state per request would be safer but slow, and sharing
+  objects between states is costly. They change only with the owner's
+  agreement. Written in "Design principles" of `AGENTS.md`.
+- **2026-10-04, the 2.x line.** Adopted decision of the owner. The 2.x line
+  puts compatibility first: stability and security fixes, and behavior
+  changes only as far as the fix of a defect requires, with an entry under
+  "Behavior changes: read before upgrading"; new behavior, API cleanups and
+  features go to `next`. Rationale: an upgrade within 2.x keeps what
+  configurations, scripts and builds rely on. Written in "Branches and pull
+  requests" of `AGENTS.md`.
+- **2026-10-04, the owner's gem repositories.** Adopted decision of the
+  owner. The mrbgem repositories that the owner maintains
+  (`matsumotory/mruby-*`), mruby-uname included, may be changed through
+  pull requests on them, under the procedure of "Other repositories" in
+  `AGENTS.md`. Rationale: what ngx_mruby needs from such a gem is changed in
+  the gem itself instead of being worked around in ngx_mruby.
+- **2026-10-04, why a behavior changed.** Adopted decision of the owner.
+  Every entry under "Behavior changes: read before upgrading" says why the
+  fix had to change the behavior, in a form that convinces a reader who
+  built on the old behavior, and the release notes are written precisely,
+  in English and in Japanese. Written in `docs/releases/README.md`.
 - **Earlier recorded decisions.** The mruby steps and bilingual
   "Why it changed" entries are recorded in the v3 plan and release-note
   guide (#561, #575). The Nginx::Var method-lookup and introspection choice
@@ -3703,7 +3760,7 @@ checking whether a decision fits the evidence and requirements.
   `NOT_TRANSLATED_YET` in `site/scripts/lib/site.mjs`: the contributing
   page, development, the test guide, the releases page, security and the
   trust boundary. The handoff page stays in English with a Japanese
-  notice, as the owner decided on 2026-10-29 (Q2 in section 7 of
+  notice, as decided on 2026-10-29 (Q2 in section 7 of
   `docs/proposals/site.md`), so
   `NOT_TRANSLATED_YET` keeps only `contributing/handoff`.
   [#703](https://github.com/matsumotory/ngx_mruby/pull/703) (base
@@ -3736,6 +3793,7 @@ Taken up and still open: none.
 
 | Follow-up | Target branch | Waits for |
 |---|---|---|
+| The merge of `master` into `next` that brings [#972](https://github.com/matsumotory/ngx_mruby/pull/972) (what public records hold). Besides the usual merge, the pull request translates into Japanese what #972 changes in the English pages that have a Japanese page on `next`: the first paragraph, steps 2 to 4 of "Continuing shared work" and the line on Q1 and Q4 of `docs/DEVELOPMENT.md` (`docs/ja/DEVELOPMENT.md`); the first two paragraphs of `docs/releases/README.md` (`docs/ja/releases/README.md`); and the CodeQL paragraph, the procedure for a moved gem head and the new section "Public text" of `docs/test/README.md` (`docs/ja/test/README.md`). It keeps the lines that PRNEXT rewrote on `next` (the opening of "Presenting v3" in `AGENTS.md` and the rows of this file that named the tools doing the work), which `master` does not have. The comment of `build_config.rb` on mruby-encoding that names who decided is rewritten by the next pull request that changes `build_config.rb`, whose build and comparison run anyway. | `next` | #972 merged into `master` |
 | Merge `master` into `next` after each merge into `master`. Model: #573. | `next` | The merge of `master` at `ec10e9fce` (#950, the 2.x pages, after #947) into `next` is [#951](https://github.com/matsumotory/ngx_mruby/pull/951), merged on 2026-12-08 at 06:52 JST as `e95f5631c`; before it, the merge of `master` at `27d595924` (#943, the check of the 2.7.20 notes, where the tag `v2.7.20` is) was [#944](https://github.com/matsumotory/ngx_mruby/pull/944), merged on 2026-12-07 at 22:52 JST as `9f38be6fb`; before it, [#942](https://github.com/matsumotory/ngx_mruby/pull/942) brought `f58d07541` (#941), merged at 21:32 JST as `38641532c`. Next: the merge of `master` at `1d4ecdb2b` (#957, the OpenSSL requirement sentence of the README) into `next`, in [#963](https://github.com/matsumotory/ngx_mruby/pull/963), which also brings into the README of `next` the sentence of `master` on the nginx versions that v2 builds with (an earlier merge had kept the shorter sentence of `next`) |
 | A rebrand of the site after a survey of technology sites and design skills, decided with the owner and written in `site/DESIGN.md` | `next` | Done: [#946](https://github.com/matsumotory/ngx_mruby/pull/946) (the decisions of 2026-12-08 under "Decisions") was merged on 2026-12-08 at 04:02 JST as `27c596524`; the "should fix" items of its last check (the language of code fences, a result mark that broke inside a constant on phones, four sentences of the home page) are fixed in [#949](https://github.com/matsumotory/ngx_mruby/pull/949). It also carries the hero and the planned uses of the home page of the decisions of 2026-12-07, and of the site fixes (the row below) the copy button that covered the first line of code (now in the title row of every block) and the marker of an h2 (removed) |
 | The site fixes from the design review of 2026-12-07: on phones, a JSON key that wraps pulls its ":" onto the line before (the diagrams and the order of the agent-proxy guide are done in #945); the Japanese pages mix terms (参照のプロキシ and リファレンス実装のプロキシ, プロバイダ and プロバイダー) and have parentheses and noun endings against the Japanese copy rules. Done in #946: the sentence on the history of alpha.5 and rc2 on the home page, the copy button, the marker of an h2, the hero and the planned uses | `next` | Done: [#952](https://github.com/matsumotory/ngx_mruby/pull/952) was merged on 2026-12-08 at 13:12 JST as `095c058c2`. |

@@ -50,14 +50,14 @@ text that step 7 updates) and `gh-pages` at 59c923a, on the live site and
 the repository's GitHub settings read on 2026-10-04, and on primary sources
 on design, standards and tools (appendix D, with the date each was read).
 
-On 2026-10-04 the owner asked for the introduction site at
+On 2026-10-04 it was decided that the introduction site at
 https://ngx.mruby.org, unchanged since 2020, to be rebuilt as part of the
 documentation work of the v3 plan
 ([Pillar F](./v3-plan.md#pillar-f-documentation-site-examples-video)), with
 a design tuned to look slightly cyber and to lean towards open source
 software and technology, with the design quality of the owner's other sites
 as the bar, and for the documentation to be reorganized. This document says
-how. The owner's decisions of 2026-10-15 (section 7) set, among others, that
+how. The decisions of 2026-10-15 (section 7) set, among others, that
 the design starts from the owner's corporate site and product landing page,
 with the owner's profile site as a third reference, and is tuned towards
 cyber in colors and atmosphere (section 4), and that the site carries many
@@ -287,8 +287,8 @@ Docs, Agent proxy, Releases, Security, Contributing, GitHub.
 
 ### 3.5 Diagrams and samples
 
-The owner decided on 2026-10-15 that the site carries many diagrams and
-samples, especially for the content towards v3. This section plans them:
+The site carries many diagrams and
+samples (decided on 2026-10-15), especially for the content towards v3. This section plans them:
 which diagrams, the tool, the samples, and how both are kept true.
 
 #### Diagrams
@@ -464,7 +464,7 @@ label "New in v3, in development".
 ## 4. Visual direction
 
 [`site/DESIGN.md`](../../site/DESIGN.md) is the single source of the
-design rules of the site since the rebrand (the owner's decision of
+design rules of the site since the rebrand (the decision of
 2026-12-07 under "Decisions" in `docs/HANDOFF.md`): its colors, type,
 layout, shapes, motion, components and the rules against generated-design
 patterns, each with its source, and the checks that hold them. Its values
@@ -641,7 +641,7 @@ and temporary metadata are not repository assets. Each deployment reviews the ch
 
 ### Homepage revision requested on 2026-10-29
 
-The owner asked on 2026-10-29 for a more technical, engineer-facing site,
+The revision of 2026-10-29 makes the site more technical and engineer-facing,
 with richer code and terminal examples. The site answers with the actual
 HTTP exchange of a test in labelled code blocks, and adds no fictional shell
 prompt or operating-system chrome; this superseded the earlier blanket
@@ -776,10 +776,10 @@ each kept apart from what is planned:
 Historical design record. The [current homepage direction](#homepage-direction-adopted-on-2026-12-08)
 places the shared dictionary in the usage-budget example and its guide.
 
-The owner decided on 2026-12-06 to put the shared dictionary
+The decision of 2026-12-06 put the shared dictionary
 (`mruby_shared_dict`, `Nginx::SharedDict`, since 3.0.0-alpha.4) forward as
 the feature that 3.0 adds, in a section of its own directly below the hero,
-with the hero's text unchanged, and to explain each feature that only v3 has
+with the hero's text unchanged, and explained each feature that only v3 has
 one by one. This section records the sources read for that section and the
 principles taken from them.
 
@@ -804,7 +804,7 @@ Adopted:
 - **The section comes before "What 3.0.0-beta.1 gives you now".** The
   most important point comes first, because many readers read only the
   start of a page (Nielsen Norman Group, inverted pyramid). The shared
-  dictionary is the point that the owner chose, so it follows the hero and
+  dictionary is the point chosen for the start, so it follows the hero and
   its strip of badges, and the list of the pre-release follows it.
 - **The heading says what a reader can do, and the first paragraph states
   the problem and the answer** (the inverted pyramid at the level of a
@@ -859,7 +859,7 @@ continued line of code from a new line, read the numbers of the table of
 instructions per request as separate columns, see the same example the same
 length in both languages, find the guides in the order in which the
 documentation index presents them, and tell the ten links of the future use
-cases apart. The owner decided four of the changes on 2026-12-07: the right
+cases apart. Four of the changes were decided on 2026-12-07: the right
 edge gives way to an identifier, column headers take the text face, code
 takes the same line height in Japanese, and wrapped code takes a hanging
 indent, with the visual lines that it adds ("Decisions" of
@@ -952,8 +952,8 @@ Adopted:
   line.** Expressive Code's `preserveIndent` and `hangingIndent: 3` indent
   the wrapped part from the line's own indentation, and copying keeps the
   original line (Expressive Code, Word Wrap); a continued line is indented
-  further than the body of its block (PEP 8). The owner decided to indent
-  continued lines and to accept the visual lines that this adds; the
+  further than the body of its block (PEP 8). The site indents
+  continued lines and accepts the visual lines that this adds; the
   amount, three characters, was chosen by measurement. The examples indent
   by 2 (Ruby, JSON) and 4 (nginx). Images of 1, 2 and 3 characters were
   compared, and the continued lines that start where another line of the
@@ -1209,9 +1209,9 @@ service; offer light and dark themes; highlight nginx configuration and
 Ruby; serve its own fonts; deploy to GitHub Pages from GitHub Actions under
 ngx.mruby.org; read without JavaScript; and be maintainable by one person.
 Of seven tools (appendix B), Astro with Starlight and Hugo with Hextra
-remain. **Recommendation: Starlight.** The owner decided so on
+remain. **Recommendation: Starlight.** This was decided on
 2026-10-15 (Q1), and the site was built with it from step 1. On
-2026-11-01 the owner replaced it with Astro alone and components of the
+2026-11-01 it was replaced with Astro alone and components of the
 repository's own: see [5.4](#54-astro-without-starlight-decided-2026-11-01).
 This subsection stays as the record of why Starlight was chosen.
 
@@ -1291,8 +1291,8 @@ detection, or that pinned versions do not keep Starlight stable.
 ### 5.3 Deployment and previews
 
 - `.github/workflows/site.yml` on `next` runs on every push to `next` and
-  on `workflow_dispatch`, not on pull requests: the owner decided on
-  2026-11-02 that CI is not relied on for what runs locally ("Decisions"
+  on `workflow_dispatch`, not on pull requests, because since
+  2026-11-02 CI is not relied on for what runs locally ("Decisions"
   of `docs/HANDOFF.md`), and the author of a pull request that touches
   `site/`, `docs/` or `examples/` runs `npm run check:ci` in `site/`,
   which runs the checks of the build job and every browser check ("Site
@@ -1472,7 +1472,7 @@ checker or add more width/browser combinations. The parity baseline of
 
 **Order.** After step 5. [#708](https://github.com/matsumotory/ngx_mruby/pull/708)
 (Codex, the first layer of the site's own components) is merged into `next`.
-The owner decided on 2026-11-01 that the rest is one pull request, not split
+Since the decision of 2026-11-01, the rest is one pull request, not split
 into stages (section 7). The final implementation removes the selector flag
 and Starlight dependency together; parity compares the recorded base-commit
 build with the head, not two modes in the same checkout. The parts below
@@ -1612,7 +1612,7 @@ reviews besides that.
 | Step | Work | What it produces | Check | The owner reviews |
 |---|---|---|---|---|
 | 1 | Starlight pinned in `site/`, the generator, today's `docs/` rendered without design; `check_links.py` moved into `site/scripts/`; AGENTS.md updated: `site/` in the repository layout, and in "Build and test" the Node 22.12 toolchain, `npm ci`, `npm run build` and the checks | `site/`, `site.yml` with the build and the checks (no deployment), the built site as a workflow artifact | a fresh clone builds with `npm ci` and `npm run build`; every internal link of the built HTML resolves; every page has a title and the last-updated date of its source; a test page from `docs/ja/` is served under `/ja/` with `lang="ja"`, and the `<wbr>` in its h2 is an element of the built h2 (4.4); pages read with JavaScript off | nothing |
-| 2 | `tokens.css` from the inherited tokens of 4.2 and the changes of 4.3, both palettes of 4.6, the type of 4.4, the spacing and radii of 4.5, Starlight's colors and Expressive Code's themes and frames set from the tokens; `contrast.py` moved into `site/scripts/`, reading `tokens.css`; the specimens of 4.12 | `tokens.css`, and the specimens: the home page and a reference page with one diagram and one sample, light and dark, at 390 by 664 and 1440 by 900 px, in Chromium and WebKit, one set per choice of 4.12, as screenshots and one contact sheet per set in the workflow artifact `specimens` of the `site` run; after the owner's choice, the site builds only the chosen configuration | the contrast script passes for palette A (for both palettes while they were compared) and the code colors in both themes; computed font sizes equal the scale of each language; no `text-wrap: pretty` or `balance` in the built CSS, and no hex outside `tokens.css` and Expressive Code's stylesheet; every computed color a token value, code blocks included, the span colors of Expressive Code code colors, and no `is-terminal` frame (4.6); monospace only where item 2 of 4.3 puts it; no shadow, gradient or backdrop filter (item 5 of 4.3); margins, paddings, gaps and radii from the sets of 4.5; durations of 4.8; at most 90 characters per English body line at 1440 px; no external font URL in the built site, and the build succeeds with network access blocked after `npm ci` | the specimens of the workflow artifact, in a session: the four choices of 4.12 (decided on 2026-10-19) |
+| 2 | `tokens.css` from the inherited tokens of 4.2 and the changes of 4.3, both palettes of 4.6, the type of 4.4, the spacing and radii of 4.5, Starlight's colors and Expressive Code's themes and frames set from the tokens; `contrast.py` moved into `site/scripts/`, reading `tokens.css`; the specimens of 4.12 | `tokens.css`, and the specimens: the home page and a reference page with one diagram and one sample, light and dark, at 390 by 664 and 1440 by 900 px, in Chromium and WebKit, one set per choice of 4.12, as screenshots and one contact sheet per set in the workflow artifact `specimens` of the `site` run; after the choice, the site builds only the chosen configuration | the contrast script passes for palette A (for both palettes while they were compared) and the code colors in both themes; computed font sizes equal the scale of each language; no `text-wrap: pretty` or `balance` in the built CSS, and no hex outside `tokens.css` and Expressive Code's stylesheet; every computed color a token value, code blocks included, the span colors of Expressive Code code colors, and no `is-terminal` frame (4.6); monospace only where item 2 of 4.3 puts it; no shadow, gradient or backdrop filter (item 5 of 4.3); margins, paddings, gaps and radii from the sets of 4.5; durations of 4.8; at most 90 characters per English body line at 1440 px; no external font URL in the built site, and the build succeeds with network access blocked after `npm ci` | the specimens of the workflow artifact, in a session: the four choices of 4.12 (decided on 2026-10-19) |
 | 3 | home page with the example's test (3.3, item 8), header, footer, language and version links (4.10); the sample mechanism and the diagram mechanism of 3.5, with the request phases diagram | the home page; the first diagram, as the model for the others | the example's case passes in CI and the home page shows the files it compares, with their date; no benchmark image and no performance figure without its date and method (Q8); Chromium and WebKit screenshots at 320, 390 by 664 and 1440 by 900, light and dark; no horizontal scroll at 390 px; gutters of 20 px or more; the home page heading's line count (4.4); the right-edge measurement of 4.9 on Japanese blocks and the `text-wrap` check on English ones; Lighthouse accessibility with no failed audit on three page types in both languages; visible, uncovered focus; the shadow, gradient and backdrop check of item 5 of 4.3 with the search dialog and the menu open, in both engines; language links answer 200; no redirect for `Accept-Language: ja`; the generator stops on a sample whose file or case is missing; the diagram check fails on a missing file or line range and lists changed lines; the drawings hold no `<text>` element and no color outside the tokens; diagram labels are HTML text of 14 px or more at 390 and 1440 px; the generator stops on a diagram block whose keys differ from those of its drawing; the figure has `role="img"` and an `aria-label`, and the drawing is hidden from screen readers (3.5) | the definition (3.3, item 1) and the first diagram |
 | 4 | Start; Guides with the samples of 3.5; Reference with the build diagram; Concepts with the phases, filter, async and lifetime diagrams; the agent proxy page with its three v3 diagrams and today's recipes, labeled as development content; Releases, Security, Contributing; the fixes of 2.2; `README.md` reduced to the definition, links and the branch table | the pages of 3.2 except the Japanese ones and `/v2/` | no broken relative link or anchor in `docs/` or the built site; every directive in the `ngx_command_t` tables of `src/` has a section in the directive reference; `mruby_output_filter` appears in `docs/` only in a removal note; the default gems listed in the docs equal the uncommented `conf.gem` lines of `build_config.rb`; every Ruby block in the docs compiles with the bundled mruby's `mrbc`; each `examples/<use>/` starts in CI and returns the output its README states; every sample on a page names a case that exists, and every use case of `docs/use_case/` is either a sample or marked untested with the reason of 3.5; every diagram names lines that exist; every v3 diagram and sample carries the development label | nothing |
 | 5 | Japanese pages: every page written by hand translated, the generated reference in English under `/ja/` with a notice (Q2) | `docs/ja/` and the `/ja/` pages | every page written by hand except the handoff page has a file in `docs/ja/`, and every generated reference page and the handoff page under `/ja/` show the notice (Q2); `lang` and reciprocal absolute `hreflang` on every page; no space between Japanese and Latin characters in `docs/ja/` outside code and URLs; at most 40 characters per Japanese body line at 1440 px; line height 1.75 to 2.0; `keep-all` and `auto-phrase` only on `h2` and diagram labels; every h1 on one line at 390 px; no h1, `<title>`, sidebar entry, table-of-contents entry or heading `id` on `/ja/` contains the text `wbr` (4.4); the right-edge measurement on `/ja/` at 390 px in WebKit, with the h2 limit of 4.9; every diagram on `/ja/` takes its labels from `docs/ja/`, with the keys of the English block, and no label overflows its place at 390 and 1440 px | nothing |
@@ -1645,7 +1645,7 @@ in the migration base (49 fewer); this count is not a runtime performance claim.
 
 ## 7. Decisions (2026-10-15)
 
-The owner decided each question of the first version of this proposal on
+Each question of the first version of this proposal was decided on
 2026-10-15. The tool of Q1 was replaced on 2026-11-01 (the last entry of
 this section).
 
@@ -1674,8 +1674,8 @@ this section).
   the owner likes the design of the owner's profile site as well. Section 4
   derives the design from the three sites. The means of 4.3 (the teal
   accent, the dark theme rules, monospace for code and numbers, the opaque
-  header, no shadows, gradients or entrance animation) are chosen here; the
-  owner chose them, with the other choices of 4.12, on the specimens of
+  header, no shadows, gradients or entrance animation) are chosen here; they
+  were chosen, with the other choices of 4.12, on the specimens of
   step 2 on 2026-10-19 (below).
 - **Q8. The 2014 benchmark.** Removed with the TechEmpower link; performance
   appears only as perf lane measurements with their date and method, as
@@ -2134,7 +2134,7 @@ presentation only, not the execution model or machine-readable source.
 
 ### v3 use-case homepage, 2026-10-30
 
-The owner asked for v3 as the main subject, concrete first-user use cases,
+The homepage of 2026-10-30 has v3 as the main subject, concrete first-user use cases,
 large diagrams and less introductory text; stable v2 keeps a clear secondary
 entry. The same request permitted metal reflections, depth and motion on
 this homepage; the rebrand replaced them with the flat design of

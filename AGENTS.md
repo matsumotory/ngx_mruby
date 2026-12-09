@@ -26,7 +26,7 @@ Ruby. It is built as a static or dynamic module of unpatched nginx.
 
 ## Presenting v3
 
-The owner decided on 2026-12-08 to develop v3 specifically for the AI
+v3 is developed specifically for the AI
 gateway layer of applications that combine models, agents and MCP
 components. The working hypothesis is that HTTP forwarding becomes basic
 infrastructure and that more of the control operators need moves to the
@@ -47,7 +47,7 @@ section under the hero and several planned-use entries on the home page.
 Follow [Site design acceptance](docs/proposals/site.md#site-design-acceptance)
 for the rendered review and the owner's approval before merge.
 
-How sessions apply it (their procedure, not a decision of the owner):
+How it is applied:
 
 - The GitHub release of every pre-release of v3.0.0, and of v3.0.0, starts with what the release brings and what comes next, before the behavior changes ("The GitHub release" in `docs/releases/README.md` has the form). What it brings: the measured changes against the release that the check before the tag compared it with, the capabilities and fixes that a configuration or script can use, and how to try them. What comes next: the planned capabilities that the release does not have, each written as planned, with links to the plan and to the list of uses (`docs/proposals/edge-control.md`).
 - A pull request to the development branch that adds a capability that v2
@@ -340,8 +340,7 @@ upgrading". New behavior, API cleanups and features go to `next`.
   ("nginx-tests in CI" in `docs/test/README.md` on `next`; the decision
   is in "Decisions" of `docs/HANDOFF.md` on `next`). The reason: the
   rules above run locally what can run locally and do not repeat it in
-  CI, and nginx-tests runs in Docker. The owner decided on 2026-12-08
-  that the case of the observability guide
+  CI, and nginx-tests runs in Docker. The case of the observability guide
   (`test/t/cases/guide_observability.rb`, which builds nginx's
   `ngx_otel_module` from nginx/nginx-otel against the nginx of `test.sh`)
   runs only in the runs of the full matrix (the nightly run, the check

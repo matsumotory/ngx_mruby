@@ -35,9 +35,9 @@
 //   name before them can push to the start of a line, are counted and
 //   printed, not failed;
 // - in both patterns, no heading (h1 to h4) whose last line holds one or
-//   two characters (the owner's rule for titles; the owner decided on
-//   2026-11-27 that it no longer applies to paragraphs, list items,
-//   captions, table cells, definitions or the notice);
+//   two characters (the rule is for titles; since 2026-11-27 it no longer
+//   applies to paragraphs, list items, captions, table cells, definitions
+//   or the notice);
 // - in both patterns, every diagram label is 14 px or more and its text
 //   stays inside its place (3.5);
 // - the notice above an English page under /ja/ (FallbackContentNotice.astro):
