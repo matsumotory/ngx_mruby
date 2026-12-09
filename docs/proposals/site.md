@@ -18,11 +18,23 @@ in the runs of CI with every cell (`ci: full-matrix` of 3.5).
 Step 5, the Japanese pages, is merged (#705, #703; the handoff page stays
 in English with a notice), and the site is built with Astro alone,
 without Starlight, since #713 (5.4, decided on 2026-11-01, section 7).
-Left: emptying `NOTES_ONLY` of `site/scripts/check-japanese-lines.mjs`
-(five release-note pages) and the v3 development banner of 3.4, which
-`v3.0.0-rc.1` waits for (item 17 of section 7 of the v3 plan); the run of Claude Code and Codex of step 8 was done on
-2026-12-08 with the version of #945. The row of the site in
-`docs/HANDOFF.md` has their state.
+The two site conditions of `v3.0.0-rc.1` (item 17 of section 7 of the v3
+plan) are done by [#970](https://github.com/matsumotory/ngx_mruby/pull/970):
+every v3 page carries the development banner of 3.4 until the stable
+`v3.0.0` tag exists, and `NOTES_ONLY` of
+`site/scripts/check-japanese-lines.mjs` is empty, so the release notes of
+2.7.1 to 2.7.4 and 3.0.0 under `/ja/` pass the same line checks as every
+other Japanese page. #970 rewrote the Japanese headings of v2.7.1, v2.7.4
+and v3.0.0 for those checks, and
+[#969](https://github.com/matsumotory/ngx_mruby/pull/969) makes the same
+change to `docs/releases/v2.7.1.ja.md` and `docs/releases/v2.7.4.ja.md` on
+`master`: the two files are the same bytes on both branches, so a later
+change to their wording goes into both, and the merge of `master` into
+`next` brings no difference in them. The run of Claude Code and Codex of
+step 8 was done on 2026-12-08 with the version of #945. #970 also
+generates `llms.txt` and `llms-full.txt`, which the owner requested on
+2026-12-09, from the canonical Markdown pipeline for both versions and
+languages, with development and unreleased-note status.
 
 The [current homepage direction](#homepage-direction-adopted-on-2026-12-08)
 records the later decision on the AI gateway and the site rebuild. It
@@ -254,6 +266,13 @@ Docs, Agent proxy, Releases, Security, Contributing, GitHub.
   functions of `release-state.mjs`), so the run of `site.yml` after the
   release removes the banner. The v2 banner already names the unreleased
   versions.
+  The v3 development notice appears first, followed by the unreleased-note
+  notice in the same neutral area with a small gap. They describe different
+  things: the documentation line and the individual release. A front-matter
+  notice also follows the line notice when no unreleased-note notice replaces
+  it. Neither notice can suppress the development status. `check-v2.mjs`
+  checks every built v3 HTML page, including home, fallback and 404 pages,
+  for the localized notice, its stable documentation link and its order.
 - Items added or changed in v3 say "New in v3" or "Changed in v3", as
   nginx.org and njs mark the version that introduced each directive.
 - Japanese pages live under `/ja/`, from `docs/ja/<path>.md`. An
@@ -511,6 +530,17 @@ API decision:
    canonical HTML URL and sample provenance. Keep stable v2 and development
    v3 in separate indexes. A missing translation must name its English
    source instead of pretending to be Japanese documentation.
+   The machine entry points are `/llms.txt`, `/ja/llms.txt`,
+   `/v2/llms.txt` and `/v2/ja/llms.txt`; each has an `llms-full.txt`
+   sibling. The index follows the [llms.txt format](https://llmstxt.org/)
+   and groups links to canonical page Markdown. Full files retain each
+   complete export, including version, language, source revision/hash,
+   dirty state, development notice and unreleased-note status. Relative
+   links and fragments within a bundled document resolve against its
+   `html_url`, stated before that document body. Missing translations
+   remain explicitly English. HTML advertises the matching index with
+   `rel="describedby"` and the canonical Markdown with
+   `rel="alternate" type="text/markdown"`.
 2. Present the version and prerequisites before commands. On PC, bring the
    configuration, Ruby, request and expected result together with copyable
    code and links to API constraints. On phones, prioritize reading order,
@@ -1106,7 +1136,7 @@ Known, not fixed here:
   name and the mark): at 402 px in WebKit, 9 -> 13 on `/ja/` and 1 -> 3 on
   `/v2/ja/` (`check-japanese-lines.mjs` counts them).
 - Two breaks inside a name that fits the line, on `/ja/releases/v3.0.0/`
-  (a page of `NOTES_ONLY`): `.waitp|id` and `.locatio|n` after 、. UAX #14
+  (a page of `NOTES_ONLY` until #970): `.waitp|id` and `.locatio|n` after 、. UAX #14
   allows no break before the full stop (LB13) and 、 does not start a line,
   so 、 and the name form one unit wider than the room left, and
   `overflow-wrap: anywhere` breaks the name.
@@ -1688,14 +1718,16 @@ On 2026-11-01, step 5 added Japanese sources for Contributing, Development,
 the test guide, the release-note guide, Security and the trust boundary.
 The handoff page stays in English with a Japanese notice (Q2). On these pages, `check-japanese-lines.mjs`
 (Noto Sans JP, Chromium and WebKit, 320, 390, 1000 and 1440 px) and
-`check-styles.mjs` (both engines, light and dark) pass. `NOTES_ONLY` holds the
-release-note pages of 2.7.1 to 2.7.4 and 3.0.0. The 2.x pages are `master`'s
-files with the wording of #703, on `next` since the merge of `master` at
-`0f865ed4a`; in Noto Sans JP at 402 px they still have last lines of one or
-two characters, among them the heading 「アップグレードの前に読む挙動の変更」
-that every release note has. The 2.x pages leave the list when a pull request
-to `master` rewrites them and a merge of `master` brings them to `next`; the
-3.0.0 page leaves it with the pull request of step 5 that rewrites it.
+`check-styles.mjs` (both engines, light and dark) pass. `NOTES_ONLY` is
+empty since #970: the release notes of 2.7.1 to 2.7.4 and 3.0.0 are
+checked like every other Japanese page, and they pass. #970 rewrote the Japanese headings
+of v2.7.1, v2.7.4 and v3.0.0 that left one or two characters on their last
+line, and [#969](https://github.com/matsumotory/ngx_mruby/pull/969) makes
+the same change on `master`. The 2.x release notes under `/ja/` are built
+from the files of `next` and those under `/v2/ja/` from the files of
+`master`; `docs/releases/v2.7.1.ja.md` and `docs/releases/v2.7.4.ja.md` are
+the same bytes on both branches, and a change to them goes into a pull
+request to each branch.
 
 The homepage separates planned v3 uses from working features while keeping
 the routing trial. Its planned-use section describes MCP policy and client

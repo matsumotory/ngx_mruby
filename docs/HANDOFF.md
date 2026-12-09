@@ -308,19 +308,24 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
-  requests are the drafts [#960](https://github.com/matsumotory/ngx_mruby/pull/960)
+  requests are the draft [#960](https://github.com/matsumotory/ngx_mruby/pull/960)
   (`codex/site-reading-groups`, `next`), which shortens the home page, and
   [#968](https://github.com/matsumotory/ngx_mruby/pull/968)
   (`claude/response-body-reader`, `next`), which adds the body reader
   (`mruby_output_body_reader` and `Nginx::Filter::Body`) that step 3 of
   the agent kit needs to read a chunked JSON answer to `tools/list`; its
-  state is at the top of its body; and
-  [#969](https://github.com/matsumotory/ngx_mruby/pull/969)
-  (`codex/release-ja-lines-v2`, `master`), which fixes the wrapping of
-  Japanese headings of the release notes, and
+  state is at the top of its body.
   [#970](https://github.com/matsumotory/ngx_mruby/pull/970)
   (`codex/site-rc1-readiness`, `next`), which finishes the development
-  banner of the site for rc.1.
+  banner of the site and the empty `NOTES_ONLY` for rc.1, and
+  [#969](https://github.com/matsumotory/ngx_mruby/pull/969)
+  (`codex/release-ja-lines-v2`, `master`), which carries to `master` the
+  Japanese headings of the release notes of v2.7.1 and v2.7.4 that #970
+  commits to `next`, byte for byte, are merged; the site row under
+  "Queue" records the state after them.
+  [#971](https://github.com/matsumotory/ngx_mruby/pull/971), which records
+  the decisions of 2026-12-09 on the agent kit in this file and in its
+  proposal, was merged on 2026-12-09 at 19:28 JST as `8bd505be3`.
   [#961](https://github.com/matsumotory/ngx_mruby/pull/961)
   (`claude/examples-mac-bind-mount`, `next`), below, which makes the steps
   of `examples/start` and their check hold on Docker Desktop for Mac, was
@@ -3198,7 +3203,7 @@ checking whether a decision fits the evidence and requirements.
      proposal that says that 3.x is in development; the observability
      guide (`ngx_otel_module`) and the certificate-lookup guide; an empty
      `NOTES_ONLY` in `site/scripts/check-japanese-lines.mjs` (five pages
-     now); `examples/check_example.py` that does not stop on Docker
+     on that day); `examples/check_example.py` that does not stop on Docker
      Desktop for Mac; and the run of item 4. The condition of item 16 of
      the plan (parts (a), (b) and (c) and the reference proxy) holds:
      [#898](https://github.com/matsumotory/ngx_mruby/pull/898), [#930](https://github.com/matsumotory/ngx_mruby/pull/930) and
@@ -3706,10 +3711,18 @@ checking whether a decision fits the evidence and requirements.
   `NOT_TRANSLATED_YET` keeps only `contributing/handoff`.
   [#703](https://github.com/matsumotory/ngx_mruby/pull/703) (base
   `master`, merged as `6eae5a2df`) rewrote the Japanese 2.x release notes.
-  What is left: emptying `NOTES_ONLY` in
-  `site/scripts/check-japanese-lines.mjs`, which lists five release-note
-  pages (the row of the site under "Queue"). The branch `claude/site-step5-last`
-  holds an earlier translation that #705 and #703 drew on.
+  [#970](https://github.com/matsumotory/ngx_mruby/pull/970) (base `next`)
+  emptied `NOTES_ONLY` of `site/scripts/check-japanese-lines.mjs`: the
+  release notes of 2.7.1 to 2.7.4 and 3.0.0 under `/ja/` pass the line
+  checks like every other Japanese page, after #970 rewrote the Japanese
+  headings of v2.7.1, v2.7.4 and v3.0.0 that left one or two characters on
+  their last line. [#969](https://github.com/matsumotory/ngx_mruby/pull/969)
+  (base `master`) carries the same `docs/releases/v2.7.1.ja.md` and
+  `docs/releases/v2.7.4.ja.md`, byte for byte, for `/v2/ja/`; a later change
+  to their wording goes into a pull request to each branch, so that the
+  merge of `master` into `next` brings no difference in them. No work on
+  the Japanese pages is left. The branch `claude/site-step5-last` holds an
+  earlier translation that #705 and #703 drew on.
 
 ### Issue triage of 2026-10-04
 
@@ -3738,7 +3751,7 @@ Taken up and still open: none.
 | `examples/check_example.py` on Docker Desktop for Mac: right after the `sed` of the step "Change the route without changing the request" edits `route.rb` in the bind mount, the request can still get the old route, which a second later is the new one (23 of 50 and 26 of 30 requests with the example of `next` at `d51072294`; the steps pass in a Linux container on a checkout in a Docker volume, and in CI). So the local run that AGENTS.md asks for stops at that step in part of the runs, and a reader who pastes the block sees the old route once. To do: make the steps and the check hold there too, for example by a wait before the request, and say in the README that an edit can take a second to reach the container on macOS | `next` | Done in [#961](https://github.com/matsumotory/ngx_mruby/pull/961): the cause is the cache of the Linux VM of Docker Desktop for a file of the bind mount (a file replaced by `sed -i` or `mv` could still be opened, and a file written with another size could be read with the old size); every edit and restore of a mounted script in the README and its Japanese page is followed by `sleep 1` before the next request, and the check does not change. A condition of `v3.0.0-rc.1` (the decision of 2026-12-07 under "Decisions") |
 | The patch of the vendored ngx_devel_kit for nginx's complex value end code (`src/ndk_rewrite.c`, `src/ndk_rewrite.h`, guarded by `NDK_HAVE_HTTP_SCRIPT_COMPLEX_VALUE_END_CODE`; #921, #923) is replaced by upstream's fix: when vision5/ngx_devel_kit ships it, `./update-devkit-subtree` on `master` and on `next` takes the upstream tree, the patch and its exception under "Do not" in `AGENTS.md` are removed, and the release notes say so | `master` and `next` | A commit or release of vision5/ngx_devel_kit that appends the end code in `ndk_http_rewrite_value` |
 | An end-to-end benchmark scenario: throughput and p50 and p99 latency with `oha` or `h2load`, planned in AGENTS.md "Design principles" and in section 8 of the plan, which also records the reference proxy end to end | `next` | Ready to start; where the results are recorded is decided when it is added (AGENTS.md) |
-| Site ([the site proposal](proposals/site.md)): steps 1 to 7 of its section 6 are merged, and the site is built with Astro alone, without Starlight, since [#713](https://github.com/matsumotory/ngx_mruby/pull/713). Left: emptying `NOTES_ONLY` of `site/scripts/check-japanese-lines.mjs`, which lists five pages (`/ja/releases/v2.7.1/` to `/ja/releases/v2.7.4/` and `/ja/releases/v3.0.0/`); and the banner of 3.4 of the proposal that says that 3.x is in development (`site/src/components/Banner.astro` makes only the banner of 2.x, the banner `unreleased` and the one that a page sets in its front matter, and the 3.x pages of https://ngx.mruby.org/docs/ show none). The certificate-lookup guide of 3.2 is [#962](https://github.com/matsumotory/ngx_mruby/pull/962), and the observability guide of 3.2 [#965](https://github.com/matsumotory/ngx_mruby/pull/965) | `next` for `site/`; `master` for 2.x sources | Ready to start: `NOTES_ONLY` and the banner. Both are conditions of `v3.0.0-rc.1` (the decision of 2026-12-07 under "Decisions") |
+| Site ([the site proposal](proposals/site.md)): steps 1 to 7 are merged, and the two site conditions of `v3.0.0-rc.1` (item 17 of section 7 of the plan) are done by [#970](https://github.com/matsumotory/ngx_mruby/pull/970): every v3 page carries the development notice (`data-banner="v3"`) until the `v3.0.0` tag exists, with the notice of an unreleased version below it in the same area, and `NOTES_ONLY` of `site/scripts/check-japanese-lines.mjs` is empty. #970 also adds `llms.txt` and `llms-full.txt` (requested by the owner on 2026-12-09), generated from the canonical Markdown output, separately for v2 and v3 and for English and Japanese, with release status, full bodies and explicit English fallbacks. The Japanese headings of the release notes of v2.7.1, v2.7.4 and v3.0.0 are rewritten for the line checks with the meaning of the English headings; [#969](https://github.com/matsumotory/ngx_mruby/pull/969) carries the same `docs/releases/v2.7.1.ja.md` and `docs/releases/v2.7.4.ja.md` to `master`, byte for byte, so a later change to them goes into both branches. The certificate and observability guides are done by [#962](https://github.com/matsumotory/ngx_mruby/pull/962) and [#965](https://github.com/matsumotory/ngx_mruby/pull/965) | `next` for `site/`; `master` for v2 sources | Done. With #970, every condition of item 17 of the plan is met (#961, #962, #965, #970, and the run of Claude Code and Codex in #945); `v3.0.0-rc.1` waits for the check of "Before the tag" in `docs/releases/README.md` and the owner's go-ahead for the release |
 | nginx-tests with the modules that its skipped files need: a build with the options of `test.sh` and `--with-stream_ssl_module`, `--with-mail` and the other modules that "Results of nginx-tests" in `docs/test/README.md` lists (in the CI run of #602, 189 of the 209 skipped files needed a module that `test.sh` did not build; since [#871](https://github.com/matsumotory/ngx_mruby/pull/871), `test.sh` builds `http_v2` and `http_v3`, which 82 of them needed), with and without ngx_mruby, in `test/nginx-tests/run.sh` (run locally by the authors of code changes, and nightly by the `nginx-tests` workflow) | `next` | Ready to start: #602 is merged |
 | nginx-tests with ngx_mruby code configured: runs that add handlers or filters with code for every request through `TEST_NGINX_GLOBALS_HTTP` (the Pillar E row of the plan), compared with the run without code. The pull request decides which code; since [#720](https://github.com/matsumotory/ngx_mruby/pull/720), a rewrite handler that ends without `Nginx.return` goes on to the next phase on `next` | `next` | Ready to start: #602 is merged |
 | Test harness rewrite (step 2 of section 6 of the plan; Pillar E): done by [#635](https://github.com/matsumotory/ngx_mruby/pull/635) (stopping only its own nginx), [#641](https://github.com/matsumotory/ngx_mruby/pull/641) (`TEST_SH_PORT_OFFSET`), [#706](https://github.com/matsumotory/ngx_mruby/pull/706) (several workers and reloads), [#870](https://github.com/matsumotory/ngx_mruby/pull/870) (requests from CRuby) and [#871](https://github.com/matsumotory/ngx_mruby/pull/871) (HTTP/2 and HTTP/3 clients); `docs/test/README.md` describes each. Left: Encrypted Client Hello, the other half of the plan's item on HTTP/3 and ECH | `next` | An OpenSSL with ECH (4.0 or later) in the builds: the cell of the full `build` matrix that [#958](https://github.com/matsumotory/ngx_mruby/pull/958) adds builds 4.1.1; the other cells build 3.5.9, so a test of ECH would run in that cell only |

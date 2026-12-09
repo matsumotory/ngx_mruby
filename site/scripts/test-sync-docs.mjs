@@ -288,6 +288,12 @@ function run(fixture) {
     const body = written.replace(/^---\n[\s\S]*?\n---\n\n/, '');
     const machine = fs.readFileSync(path.join(dir, 'site', 'generated', 'markdown', 'docs.md'), 'utf8');
     const machineProblems = [];
+    const fullExport = fs.readFileSync(path.join(dir, 'site', 'dist', 'llms-full.txt'), 'utf8');
+    const perPage = fs.readFileSync(path.join(dir, 'site', 'dist', 'markdown', 'docs.md'), 'utf8');
+    if (!fullExport.includes(perPage.trimEnd())) machineProblems.push('full export lost canonical page bytes or metadata');
+    const jaIndex = fs.readFileSync(path.join(dir, 'site', 'dist', 'ja', 'llms.txt'), 'utf8');
+    if (!jaIndex.includes('v3系は開発中') || !jaIndex.includes('https://ngx.mruby.org/v2/ja/llms.txt')) machineProblems.push('Japanese llms index lost development status or stable entry');
+    if (!jaIndex.includes('English; 未翻訳')) machineProblems.push('Japanese llms index hides its English fallback');
     const front = written.slice(0, written.length - body.length);
     for (const text of fixture.frontContains ?? []) if (!front.includes(text)) machineProblems.push(`front matter lacks: ${text}`);
     for (const text of fixture.machineContains ?? []) if (!machine.includes(text)) machineProblems.push(`machine Markdown lacks: ${text}`);

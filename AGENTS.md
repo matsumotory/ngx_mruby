@@ -990,6 +990,12 @@ npm run preview           # serves dist/ at http://localhost:4321/
   Markdown bodies to ignored `generated/markdown/`. `scripts/export-docs.mjs`
   adds version, channel, language, revision, source hash and canonical URLs
   after the HTML build, under `dist/markdown/` and `dist/docs-index.json`.
+  It also writes `llms.txt` (categorized Markdown links) and `llms-full.txt`
+  (complete page exports), at the version root and under `ja/`. The v2 build
+  writes independent files under `/v2/`. Development and unreleased-note
+  status stay in the exported metadata; untranslated pages keep their
+  English source and label. HTML links to its language/version index with
+  `rel="describedby"` and to the page Markdown with `rel="alternate"`.
   `build:v2` makes independent `/v2/` outputs and retains its canonical bodies
   in ignored `generated/markdown-v2/` for verification. Missing Japanese
   translations link to English Markdown. A release line is not a release tag.
@@ -1246,9 +1252,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
     most two lines and 6 em), no heading with a last line of one or two
     characters in either pattern, and diagram labels of 14 px or more inside their place
     in both, and the notice above an English
-    page under `/ja/` on one page of each kind; on the release notes of
-    `NOTES_ONLY` in the script, failures are notes until step 5 rewrites
-    them;
+    page under `/ja/` on one page of each kind; line failures on release-note
+    pages also fail the check (`NOTES_ONLY` is empty);
   - `node scripts/check-home-interaction.mjs`: the install commands
     and three sample pairs fit and remain visible with JavaScript off.
     It checks the real clipboard in Chromium and follows the home page
