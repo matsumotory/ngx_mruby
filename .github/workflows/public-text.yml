@@ -15,8 +15,12 @@ on:
   pull_request:
     types: [opened, edited, synchronize, reopened, ready_for_review]
 
+# A newer event of the pull request cancels the run of an older one. The
+# group includes whether the event saw a draft: an edit of the body made
+# just before "ready for review" arrives as a draft event, whose run skips
+# the job, and it must not cancel the run that ready for review starts.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}-${{ github.event.pull_request.draft }}
   cancel-in-progress: true
 
 permissions: {}
