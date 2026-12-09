@@ -175,7 +175,7 @@ What this means for the question of #502:
   every later request of the worker, of any client and in any location. A
   method or lambda frame keeps `self` as `main` and therefore changes none
   of this; only another `self` per request would. The one `mrb_state` per
-  worker is a decision of the owner (AGENTS.md, "Design principles").
+  worker is a design principle (AGENTS.md, "Design principles").
 - Each worker has its own copy of the state after the fork, so this is
   shared by the requests of one worker, not between workers. The scenario
   ran one worker.
