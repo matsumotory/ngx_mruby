@@ -990,6 +990,12 @@ npm run preview           # serves dist/ at http://localhost:4321/
   Markdown bodies to ignored `generated/markdown/`. `scripts/export-docs.mjs`
   adds version, channel, language, revision, source hash and canonical URLs
   after the HTML build, under `dist/markdown/` and `dist/docs-index.json`.
+  It also writes `llms.txt` (categorized Markdown links) and `llms-full.txt`
+  (complete page exports), at the version root and under `ja/`. The v2 build
+  writes independent files under `/v2/`. Development and unreleased-note
+  status stay in the exported metadata; untranslated pages keep their
+  English source and label. HTML links to its language/version index with
+  `rel="describedby"` and to the page Markdown with `rel="alternate"`.
   `build:v2` makes independent `/v2/` outputs and retains its canonical bodies
   in ignored `generated/markdown-v2/` for verification. Missing Japanese
   translations link to English Markdown. A release line is not a release tag.

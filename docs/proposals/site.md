@@ -24,6 +24,9 @@ is empty, and every v3 page carries the development banner of 3.4 until
 the stable `v3.0.0` tag exists. The same Japanese v2 release-note wording
 is proposed to `master` on [#969](https://github.com/matsumotory/ngx_mruby/pull/969) (`codex/release-ja-lines-v2`). The run of Claude
 Code and Codex of step 8 was done on 2026-12-08 with the version of #945.
+The owner also requested `llms.txt` and `llms-full.txt` on 2026-12-09;
+the same PR generates them from the canonical Markdown pipeline for both
+versions and languages, with development and unreleased-note status.
 The row of the site in `docs/HANDOFF.md` records the review state; the rc.1
 conditions are not closed until the changes are reviewed and merged.
 
@@ -521,6 +524,17 @@ API decision:
    canonical HTML URL and sample provenance. Keep stable v2 and development
    v3 in separate indexes. A missing translation must name its English
    source instead of pretending to be Japanese documentation.
+   The machine entry points are `/llms.txt`, `/ja/llms.txt`,
+   `/v2/llms.txt` and `/v2/ja/llms.txt`; each has an `llms-full.txt`
+   sibling. The index follows the [llms.txt format](https://llmstxt.org/)
+   and groups links to canonical page Markdown. Full files retain each
+   complete export, including version, language, source revision/hash,
+   dirty state, development notice and unreleased-note status. Relative
+   links and fragments within a bundled document resolve against its
+   `html_url`, stated before that document body. Missing translations
+   remain explicitly English. HTML advertises the matching index with
+   `rel="describedby"` and the canonical Markdown with
+   `rel="alternate" type="text/markdown"`.
 2. Present the version and prerequisites before commands. On PC, bring the
    configuration, Ruby, request and expected result together with copyable
    code and links to API constraints. On phones, prioritize reading order,

@@ -330,6 +330,11 @@ message immediately below the line notice, with 8px between them in one
 neutral area. It still names the latest pre-release and stable tag and links
 to GitHub releases. Other page-specific notices follow the line notice.
 All notices stay out of the search index. The existing v2 notice is unchanged.
+The same development status and the individual unreleased-note status stay
+in the Markdown exports and `llms-full.txt`; `llms.txt` names the release
+line and links to its own version/language documents. These files reuse
+canonical content and source metadata. HTML discovery links are in the head,
+so they do not add controls or interrupt the visible reading order.
 
 Code is real text, with a filename/language title and a copy button. It
 soft-wraps at token boundaries with a hanging indent; copied bytes remain
