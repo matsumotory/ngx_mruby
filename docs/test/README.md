@@ -585,9 +585,28 @@ $ python3 .github/scripts/check_public_text.py origin/next HEAD --body-file "$BO
 ```
 
 It prints nothing and exits with 0 when it finds nothing. `--all` reads
-every tracked file with the first set of patterns, which shows whether a
-pattern matches text that the rules allow. The script and its test use
-only the standard library of Python 3.
+every tracked file with the patterns that it uses for the lines that a
+pull request adds, which shows whether a pattern matches text that the
+rules allow. The script and its test use only the standard library of
+Python 3.
+
+The job is named `check`. GitHub keeps a check run for every run of the
+workflow, and `gh pr checks` shows only the newest check run of each
+name. An edit of the title or the body made just before "Ready for
+review" can arrive as an event that still sees a draft; its run skips the
+job and can start after the run that "Ready for review" started. `gh pr
+checks` then shows `check` as skipping, although the check passed.
+Condition 2 of "Review and merge" counts the run that checked the head;
+this lists the runs of the head commit, with `HEAD_SHA` the head commit:
+
+```console
+$ gh run list --workflow public-text.yml --commit "$HEAD_SHA" --json databaseId,event,conclusion,createdAt
+```
+
+A run whose `conclusion` is `success` checked the head and passed. A
+skipped run checked nothing. An edit of the title or the body of a ready
+pull request starts a run that does not skip, which becomes the newest
+`check`.
 
 <a id="the-2x-pages-of-the-site"></a>
 

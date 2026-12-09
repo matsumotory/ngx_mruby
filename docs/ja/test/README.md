@@ -212,7 +212,7 @@ check_added_files.sh: 2 added file(s) checked between origin/master and HEAD and
 
 `.github/workflows/public-text.yml`は、プルリクエストが公開する文を、[AGENTS.md](../../../AGENTS.md#what-public-records-hold)の「What public records hold」に照らして検査します。動くのは、readyのすべてのプルリクエストで、ベースブランチと変えたファイルは問いません。タイトルか本文を編集したときにも、もう一度動きます。Draftでは何も動きません。このワークフローは`test.yml`のジョブではなく、`ci-ok`の`needs`にもありません。しかし、失敗するとheadのチェックが失敗になり、「Review and merge」の条件2は、その状態でのマージを認めません。ジョブは、まずスクリプトの自己テストの`python3 .github/scripts/test_check_public_text.py`を流し、次にプルリクエストのマージコミットで`.github/scripts/check_public_text.py`を実行します。タイトルと本文は、実行のイベントのペイロードから`--event-file`で読みます。ペイロードには、環境変数のような大きさの上限がありません。所要時間は数十秒です。
 
-スクリプトが読むものは3つです。1つ目は、プルリクエストが加える行です。vendoringした`mruby/`と`dependence/`、生成した`configure`、バイナリファイルは除きます。これらの行からは、シークレット、手元の絶対パス、メールアドレス、だれが決めたかを書いた文を探します。シークレットは、キー、トークン、秘密鍵の形で探します。2つ目はプルリクエストのコミットのメッセージで、マージのコミットは除きます。3つ目はタイトルと本文です。2つ目と3つ目からは、同じものに加えて、ホームディレクトリの下のパス、開発者のマシンの説明、作業者の間での作業の分担、課金の話も探します。追跡しているファイルからは、これらの後の種類を探しません。コントリビューター向けの文書では、OSごとの検査の流し方を説明してよいからです。`noreply`を含むアドレス、`SECURITY.md`の連絡先、RFC 2606とRFC 6761が予約したドメインのアドレス、URLのユーザー情報、gitのリモートのユーザーは報告しません。予約したドメインは`example.com`、`.invalid`、`.test`などで、gitのリモートのユーザーは`user@host:path`と`ssh://user@host/path`の形です。加える行は、`core.quotePath=false`を付けた`git diff`の出力から読みます。`+++ `で始まる行をファイルの名前として読むのは、`diff --git`の行と、そのファイルの最初のhunkの間だけです。見つけたものごとに、ファイルか文、行、種類、書き直し方を出力し、一致した文字列そのものは出力しません。そのうえで、終了コード1で終わります。見つけたものを無効にする目印や設定はありません。行を書き直します。
+スクリプトが読むものは3つです。1つ目は、プルリクエストが加える行です。vendoringした`mruby/`と`dependence/`、生成した`configure`、バイナリファイルは除きます。これらの行からは、シークレット、手元の絶対パス、メールアドレス、だれが決めたかを書いた文を探します。シークレットは、キー、トークン、秘密鍵の形で探します。2つ目はプルリクエストのコミットのメッセージで、マージのコミットは除きます。3つ目はタイトルと本文です。2つ目と3つ目からは、同じものに加えて、次の4種類も探します。ホームディレクトリの下のパス、開発者のマシンの説明、作業者の間での作業の分担、課金の話です。追跡しているファイルからは、この4種類を探しません。コントリビューター向けの文書では、OSごとの検査の流し方を説明してよいからです。`noreply`を含むアドレス、`SECURITY.md`の連絡先、RFC 2606とRFC 6761が予約したドメインのアドレス、URLのユーザー情報、gitのリモートのユーザーは報告しません。予約したドメインは`example.com`、`.invalid`、`.test`などで、gitのリモートのユーザーは`user@host:path`と`ssh://user@host/path`の形です。加える行は、`core.quotePath=false`を付けた`git diff`の出力から読みます。`+++ `で始まる行をファイルの名前として読むのは、`diff --git`の行と、そのファイルの最初のhunkの間だけです。見つけたものごとに、ファイルか文、行、種類、書き直し方を出力し、一致した文字列そのものは出力しません。そのうえで、終了コード1で終わります。見つけたものを無効にする目印や設定はありません。行を書き直します。
 
 作者は、プルリクエストをreadyにする前に、コミットしてからこのスクリプトを流します。本文はファイルに書いて渡し、タイトルも渡すときは`--title-file`を使います。次の例の`BODY`は、本文のファイルのパスです。
 
@@ -221,7 +221,15 @@ $ git fetch origin next
 $ python3 .github/scripts/check_public_text.py origin/next HEAD --body-file "$BODY"
 ```
 
-何も見つからなければ、何も出力せずに終了コード0で終わります。`--all`は、追跡しているすべてのファイルを、1つ目の組のパターンで読みます。決まりが認める文にパターンが一致しないかを確かめるのに使います。スクリプトとそのテストは、Python 3の標準ライブラリだけを使います。
+何も見つからなければ、何も出力せずに終了コード0で終わります。`--all`は、追跡しているすべてのファイルを、プルリクエストが加える行に使うパターンで読みます。決まりが認める文にパターンが一致しないかを確かめるのに使います。スクリプトとそのテストは、Python 3の標準ライブラリだけを使います。
+
+ジョブの名前は`check`です。GitHubはワークフローの実行ごとにcheck runを残し、`gh pr checks`は同じ名前のcheck runのうち最も新しいものだけを表示します。「Ready for review」の直前にタイトルか本文を編集すると、その編集はDraftのときのイベントとして届くことがあります。そのイベントの実行はジョブをスキップし、「Ready for review」で始まった実行より後に始まることがあります。そのときの`gh pr checks`は、検査が成功していても、`check`をスキップとして表示します。「Review and merge」の条件2が数えるのは、headを検査した実行です。headのコミットの実行は、次のコマンドで一覧にします。`HEAD_SHA`は、headのコミットです。
+
+```console
+$ gh run list --workflow public-text.yml --commit "$HEAD_SHA" --json databaseId,event,conclusion,createdAt
+```
+
+`conclusion`が`success`の実行は、headを検査して成功した実行です。スキップした実行は、何も検査していません。readyのプルリクエストのタイトルか本文を編集すると、スキップしない実行が始まり、その実行が最も新しい`check`になります。
 
 <a id="サイトの2xページ"></a>
 
@@ -300,7 +308,7 @@ GitHubは、公開リポジトリで60日間活動が無いと、そのリポジ
 
 vendoringした`mruby/`と`dependence/`は解析しません。前者にはmruby自身がvendoringしたコードも含み、後者はngx_devel_kitです。`init`が`config-file`として読む`.github/codeql/codeql-config.yml`の`paths-ignore`に指定しています。これらはgit subtreeで取り込むupstreamのコードで、手で編集しません。そのため、警告をこのリポジトリでは直さず、upstreamの変更は次のsubtreeの更新で取り込みます。[AGENTS.md](../../../AGENTS.md)の「Do not」を参照してください。
 
-CodeQLはこれらを解析から外し、code scanningにあったこれらの警告はvendored upstream codeとしてdismissし、upstreamへは何も報告しません。GitHubの[Workflow configuration options for code scanning](https://docs.github.com/en/code-security/reference/code-scanning/workflow-configuration-options)では、`paths-ignore`がRubyなどのインタープリタ言語と、ビルドなしで解析するCとC++に適用されると説明しています。
+CodeQLはこれらを解析から外します。code scanningにあったこれらの警告は、vendoringしたupstreamのコードとしてdismissしています。このリポジトリからupstreamへは、これらについて何も報告しません。GitHubの[Workflow configuration options for code scanning](https://docs.github.com/en/code-security/reference/code-scanning/workflow-configuration-options)では、`paths-ignore`がRubyなどのインタープリタ言語と、ビルドなしで解析するCとC++に適用されると説明しています。
 
 CodeQLは、[AGENTS.md](../../../AGENTS.md)の「Branches and pull requests」がCIに残すと決めた、ただ1つの検査です。作者は、PRをreadyにする前にCodeQLを流しません。このジョブは結果をcode scanningへ送り、GitHubは、PRが変えた行に出た新しい警告を、PRの中に注釈として表示します([Triaging code scanning alerts in pull requests](https://docs.github.com/en/code-security/code-scanning/managing-code-scanning-alerts/triaging-code-scanning-alerts-in-pull-requests))。手元で流すには、CodeQLのbundleが要ります。固定したアクションが既定で使う版(2.27.3)では、Linuxのarm64向けが約550MBです。CodeQLの[System requirements](https://codeql.github.com/docs/codeql-overview/system-requirements/)では、Linuxのarm64とApple Siliconへの対応はbetaです。このリポジトリでは、CodeQLを手元で流したことはありません。
 
