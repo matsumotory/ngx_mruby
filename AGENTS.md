@@ -324,8 +324,8 @@ upgrading". New behavior, API cleanups and features go to `next`.
   three attempts of the CI run stopped in the step `install` because the
   runner could not resolve its package mirror, while the suite, the
   sanitizers, valgrind, the comparison, the soak, the steps of
-  `examples/start` and nginx-tests had passed on the same head in Docker
-  on an arm64 Mac. The sanitizers, valgrind, the comparison and the soak
+  `examples/start` and nginx-tests had passed on the same head in
+  containers on linux/arm64. The sanitizers, valgrind, the comparison and the soak
   need Linux; on macOS they run in a Linux container ("Build and test").
   When a check is to stay in CI and not run locally, its reason is written
   here, and the proposal to add it gives that reason (the end of this
@@ -342,8 +342,8 @@ upgrading". New behavior, API cleanups and features go to `next`.
   runs no job of `site-v2.yml`: its author checks the v2 pages locally
   ("The 2.x pages of the site" in `docs/test/README.md` on `master`), and the push to
   `master` starts `site.yml` on `next` through `site-dispatch.yml`, which
-  builds `/v2/` from the new `master` before it deploys. The owner
-  decided on 2026-11-27 that nginx-tests runs in the same way: the author
+  builds `/v2/` from the new `master` before it deploys. nginx-tests runs
+  in the same way: the author
   of a change that touches an input of the nginx binary (`code` `true`
   from `test/ci/changes.sh`), `test.sh` or `test/nginx-tests/` runs `sh
   test/nginx-tests/run.sh` locally before marking the PR ready, in a Linux
