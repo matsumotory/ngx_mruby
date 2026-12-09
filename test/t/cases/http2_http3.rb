@@ -123,6 +123,19 @@ t.assert('http2_http3 - Nginx::Async::HTTP.sub_request from a content handler', 
   end
 end
 
+# A body reader reads the whole body of each version and runs once at its
+# end; the client gets the body unchanged.
+t.assert('http2_http3 - a body reader reads the body', 'GET /body_reader') do
+  HttpVersions::VERSIONS.each do |version|
+    res = HttpVersions.request(version, HTTP2_HTTP3_PORT, '/body_reader')
+    t.assert_equal version, res.version, "HTTP/#{version} answered with HTTP/#{res.version}"
+    t.assert_equal 200, res.code, "status over HTTP/#{version}"
+    t.assert_equal '{"result":{"tools":[{"name":"a"},{"name":"b"}]}}', res.body, "body over HTTP/#{version}"
+    seen = HttpVersions.request(version, HTTP2_HTTP3_PORT, '/body_reader_seen')
+    t.assert_equal '48 false a,b', seen.body, "what the reader saw over HTTP/#{version}"
+  end
+end
+
 # Each request has a connection of its own, so each runs the SSL handshake
 # handler once: the second request of a version sees one handshake more
 # than the first. The handler saw the server name of the client and TLS

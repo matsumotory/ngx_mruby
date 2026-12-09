@@ -620,10 +620,12 @@ metrics and traces of Claude Code, which the events make unnecessary.
    `subscriptions/listen` streams get long read timeouts. Later: the check
    that matches a `tool_use` of the model's stream with the `tools/call`
    that the agent sends, which the survey found in none of the gateways it
-   read. ngx_mruby gets a test for each capability that the step needs and
-   that `test/t/cases/` does not run yet (an upstream `application/json`
-   answer without `Content-Length` read by `body_json`, an SSE answer read
-   event by event).
+   read. The pin needs the whole answer to `tools/list`: the event filter reads
+   the SSE form, and the body reader (`mruby_output_body_reader`,
+   `body_reader.rb`, #968) reads the JSON form of unknown length (chunked),
+   which `mruby_output_body_filter` passes on unread; until an image of
+   ngx_mruby has the body reader, the kit holds the calls of a tool whose
+   JSON answer it could not read.
 
 A capability that a step needs from ngx_mruby has its test in ngx_mruby
 (`test/t/cases/`). Step 1 added none: it uses the SSE event filter
