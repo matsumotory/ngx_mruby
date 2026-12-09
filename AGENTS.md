@@ -1246,9 +1246,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
     most two lines and 6 em), no heading with a last line of one or two
     characters in either pattern, and diagram labels of 14 px or more inside their place
     in both, and the notice above an English
-    page under `/ja/` on one page of each kind; on the release notes of
-    `NOTES_ONLY` in the script, failures are notes until step 5 rewrites
-    them;
+    page under `/ja/` on one page of each kind; line failures on release-note
+    pages also fail the check (`NOTES_ONLY` is empty);
   - `node scripts/check-home-interaction.mjs`: the install commands
     and three sample pairs fit and remain visible with JavaScript off.
     It checks the real clipboard in Chromium and follows the home page

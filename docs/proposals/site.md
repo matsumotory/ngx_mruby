@@ -18,11 +18,14 @@ in the runs of CI with every cell (`ci: full-matrix` of 3.5).
 Step 5, the Japanese pages, is merged (#705, #703; the handoff page stays
 in English with a notice), and the site is built with Astro alone,
 without Starlight, since #713 (5.4, decided on 2026-11-01, section 7).
-Left: emptying `NOTES_ONLY` of `site/scripts/check-japanese-lines.mjs`
-(five release-note pages) and the v3 development banner of 3.4, which
-`v3.0.0-rc.1` waits for (item 17 of section 7 of the v3 plan); the run of Claude Code and Codex of step 8 was done on
-2026-12-08 with the version of #945. The row of the site in
-`docs/HANDOFF.md` has their state.
+The two remaining site conditions for `v3.0.0-rc.1` are implemented on
+`codex/site-rc1-readiness`, awaiting owner review and merge: `NOTES_ONLY`
+is empty, and every v3 page carries the development banner of 3.4 until
+the stable `v3.0.0` tag exists. The same Japanese v2 release-note wording
+is proposed to `master` on `codex/release-ja-lines-v2`. The run of Claude
+Code and Codex of step 8 was done on 2026-12-08 with the version of #945.
+The row of the site in `docs/HANDOFF.md` records the review state; the rc.1
+conditions are not closed until the changes are reviewed and merged.
 
 The [current homepage direction](#homepage-direction-adopted-on-2026-12-08)
 records the later decision on the AI gateway and the site rebuild. It
@@ -254,6 +257,13 @@ Docs, Agent proxy, Releases, Security, Contributing, GitHub.
   functions of `release-state.mjs`), so the run of `site.yml` after the
   release removes the banner. The v2 banner already names the unreleased
   versions.
+  The v3 development notice appears first, followed by the unreleased-note
+  notice in the same neutral area with a small gap. They describe different
+  things: the documentation line and the individual release. A front-matter
+  notice also follows the line notice when no unreleased-note notice replaces
+  it. Neither notice can suppress the development status. `check-v2.mjs`
+  checks every built v3 HTML page, including home, fallback and 404 pages,
+  for the localized notice, its stable documentation link and its order.
 - Items added or changed in v3 say "New in v3" or "Changed in v3", as
   nginx.org and njs mark the version that introduced each directive.
 - Japanese pages live under `/ja/`, from `docs/ja/<path>.md`. An

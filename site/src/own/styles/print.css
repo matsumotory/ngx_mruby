@@ -36,6 +36,7 @@
 		--site-content-width: 100%;
 	}
 	/* components/Banner.astro */
+	.site-notices,
 	.site-banner {
 		--site-color-banner-text: var(--color-text-primary);
 		background-color: transparent;

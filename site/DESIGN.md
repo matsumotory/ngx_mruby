@@ -316,6 +316,21 @@ to each example. A neat outline or a no-overflow check is insufficient.
 
 ## Components and interactions
 
+Until the stable `v3.0.0` tag exists, every v3 page has a localized
+`data-banner="v3"` notice before the title, including the home page,
+untranslated pages and the not-found page. It names v3 as in development,
+v2 as the current stable release, and links to `/v2/` or `/v2/ja/`.
+Use the existing navigation text role on a neutral background, 12px vertical
+padding and the same reading width and gutters as the content. The notice
+scrolls away with the page; no alert role, close button or strong rule
+competes with the hero. Keep the documentation link together on phones.
+
+An unreleased release-note page keeps its separate `data-banner="unreleased"`
+message immediately below the line notice, with 8px between them in one
+neutral area. It still names the latest pre-release and stable tag and links
+to GitHub releases. Other page-specific notices follow the line notice.
+All notices stay out of the search index. The existing v2 notice is unchanged.
+
 Code is real text, with a filename/language title and a copy button. It
 soft-wraps at token boundaries with a hanging indent; copied bytes remain
 the original source. No fake terminal chrome, typing animation, trace
