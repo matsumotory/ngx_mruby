@@ -597,9 +597,13 @@ review" can arrive as an event that still sees a draft; its run skips the
 job and can start after the run that "Ready for review" started. `gh pr
 checks` then shows `check` as skipping, although the check passed.
 Condition 2 of "Review and merge" counts the run that checked the head;
-this lists the runs of the head commit, with `HEAD_SHA` the head commit:
+this lists the runs of the head commit. `--commit` matches the full SHA
+of 40 characters only: a short SHA, such as the heads that PR bodies
+quote, lists nothing (`[]`). So `HEAD_SHA` is the full SHA of the head,
+which `gh pr view` prints:
 
 ```console
+$ HEAD_SHA=$(gh pr view <number> --json headRefOid --jq .headRefOid)
 $ gh run list --workflow public-text.yml --commit "$HEAD_SHA" --json databaseId,event,conclusion,createdAt
 ```
 

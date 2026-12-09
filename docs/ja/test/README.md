@@ -223,9 +223,10 @@ $ python3 .github/scripts/check_public_text.py origin/next HEAD --body-file "$BO
 
 何も見つからなければ、何も出力せずに終了コード0で終わります。`--all`は、追跡しているすべてのファイルを、プルリクエストが加える行に使うパターンで読みます。決まりが認める文にパターンが一致しないかを確かめるのに使います。スクリプトとそのテストは、Python 3の標準ライブラリだけを使います。
 
-ジョブの名前は`check`です。GitHubはワークフローの実行ごとにcheck runを残し、`gh pr checks`は同じ名前のcheck runのうち最も新しいものだけを表示します。「Ready for review」の直前にタイトルか本文を編集すると、その編集はDraftのときのイベントとして届くことがあります。そのイベントの実行はジョブをスキップし、「Ready for review」で始まった実行より後に始まることがあります。そのときの`gh pr checks`は、検査が成功していても、`check`をスキップとして表示します。「Review and merge」の条件2が数えるのは、headを検査した実行です。headのコミットの実行は、次のコマンドで一覧にします。`HEAD_SHA`は、headのコミットです。
+ジョブの名前は`check`です。GitHubはワークフローの実行ごとにcheck runを残し、`gh pr checks`は同じ名前のcheck runのうち最も新しいものだけを表示します。「Ready for review」の直前にタイトルか本文を編集すると、その編集はDraftのときのイベントとして届くことがあります。そのイベントの実行はジョブをスキップし、「Ready for review」で始まった実行より後に始まることがあります。そのときの`gh pr checks`は、検査が成功していても、`check`をスキップとして表示します。「Review and merge」の条件2が数えるのは、headを検査した実行です。headのコミットの実行は、次のコマンドで一覧にします。`--commit`が一致するのは40文字の完全なSHAだけで、PRの本文が書くheadのような短いSHAを渡すと、空の一覧の`[]`だけが出力されます。そのため、`HEAD_SHA`には、`gh pr view`が出力するheadの完全なSHAを入れます。
 
 ```console
+$ HEAD_SHA=$(gh pr view <number> --json headRefOid --jq .headRefOid)
 $ gh run list --workflow public-text.yml --commit "$HEAD_SHA" --json databaseId,event,conclusion,createdAt
 ```
 
