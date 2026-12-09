@@ -70,6 +70,8 @@ fs.writeFileSync(path.join(distDir, 'docs-index.json'), `${JSON.stringify(index,
 for (const [relative, content] of llmsFiles(index, (page) => fs.readFileSync(path.join(distDir, new URL(page.markdown_url).pathname.slice(BASE.length)), 'utf8'), developing)) {
   const file = path.join(distDir, relative);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, content);
+  // Text hosts may omit a charset. The llms.txt format permits a UTF-8
+  // BOM; keep Japanese readable in browsers as well as UTF-8 clients.
+  fs.writeFileSync(file, '\uFEFF' + content);
 }
 console.log(`export-docs: ${pages.length} Markdown pages and 4 llms files; ${version} ${channel}; revision ${revision}; working tree ${clean ? 'clean' : 'dirty'}`);

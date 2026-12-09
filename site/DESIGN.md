@@ -333,7 +333,8 @@ All notices stay out of the search index. The existing v2 notice is unchanged.
 The same development status and the individual unreleased-note status stay
 in the Markdown exports and `llms-full.txt`; `llms.txt` names the release
 line and links to its own version/language documents. These files reuse
-canonical content and source metadata. HTML discovery links are in the head,
+canonical content and source metadata. The llms text files include a UTF-8
+BOM so Japanese stays readable when a static host omits its charset. HTML discovery links are in the head,
 so they do not add controls or interrupt the visible reading order.
 
 Code is real text, with a filename/language title and a copy button. It
