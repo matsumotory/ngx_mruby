@@ -23,8 +23,9 @@
  * The filter only reads. Every buffer goes on to the next filter, unchanged,
  * in the call that brought it; the bytes are copied while the call reads
  * them, and nothing is held back. The code runs in the call that brings the
- * end of the response (the last buffer of the request, or the last buffer of
- * a subrequest), before that call passes its buffers on, so that what the
+ * end of the response (the last byte of a body whose header gave its length,
+ * or else the last buffer of the request or of a subrequest), before that
+ * call passes its buffers on, so that what the
  * code records (a variable, an entry of a shared dictionary) is in place
  * before the client gets the end of the response; the end waits for the
  * code. A response that ends without its last buffer (the upstream closed
@@ -35,6 +36,12 @@
  * not kept, because the filter does not decode it: the code runs, and sees
  * the encoding and no body. A response without a body (to a HEAD request, a
  * 204 or a 304) runs no code.
+ *
+ * The reader sees the body after the range filter, which nginx runs before
+ * it: for a 206, it keeps the bytes of the ranges. For every response that
+ * it keeps, it sets filter_need_in_memory, so nginx does not use sendfile
+ * and the copy filter reads the parts in a file into memory, also those
+ * past max_size.
  */
 
 #define NGX_HTTP_MRUBY_BODY_READER_MAX_SIZE_DEFAULT (1024 * 1024)
@@ -327,8 +334,12 @@ static ngx_int_t ngx_http_mruby_body_reader_body_filter(ngx_http_request_t *r, n
   if (st == NULL || st->done || st->running) {
     return ngx_http_mruby_body_reader_next_body_filter(r, in);
   }
-  if (r->header_only) {
-    // nginx's header filter found a response without a body (HEAD, 204)
+  if (r->header_only || r->headers_out.status == NGX_HTTP_NO_CONTENT ||
+      r->headers_out.status == NGX_HTTP_NOT_MODIFIED) {
+    // a response without a body: nginx's header filter found one (HEAD, a
+    // 204 or 304 of nginx), or a 204 or 304 that nginx relays from an
+    // upstream, whose status line keeps the HTTP/1.1 header filter from
+    // marking it, and for which the upstream sends an empty last buffer
     st->done = 1;
     ngx_http_mruby_body_reader_release(st);
     return ngx_http_mruby_body_reader_next_body_filter(r, in);
@@ -355,6 +366,17 @@ static ngx_int_t ngx_http_mruby_body_reader_body_filter(ngx_http_request_t *r, n
     if (b->last_buf || (r != r->main && b->last_in_chain)) {
       last = 1;
     }
+  }
+
+  // A body whose header gave its length ends with its last byte. nginx
+  // passes the last buffer of a proxied response in a later call
+  // (ngx_http_send_special), and an mruby body filter of the location, which
+  // comes after this filter, sends the whole response as soon as it has the
+  // last byte of that length: the code runs now, before it. A 206 is left
+  // out, because the range filter, which comes before this filter, sends
+  // other bytes than the length that the header gave.
+  if (!last && st->expected >= 0 && st->size >= st->expected && r->headers_out.status != NGX_HTTP_PARTIAL_CONTENT) {
+    last = 1;
   }
 
   if (last) {
