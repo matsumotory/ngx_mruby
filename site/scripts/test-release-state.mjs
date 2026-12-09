@@ -80,3 +80,14 @@ assert.equal(measuredMonth(report, 'en'), 'December 2026');
 assert.equal(measuredMonth(report, 'ja'), '2026年12月');
 assert.throws(() => parsePerfReport('# source: https://example.com/\n'), /no "# measured:" line|not a pull request/);
 console.log('test-release-state: the newest pre-release above the newest stable release, and the perf report of the home pages, pass');
+
+// No stale v2-as-current notice once v3.0.0 exists; maintenance snapshots
+// remain distinct from releases in the Markdown and llms exports.
+import { documentationNotice } from './lib/llms.mjs';
+assert.match(documentationNotice('3.x', 'en', true), /v3 is in development.*stable release is v2.*https:\/\/ngx\.mruby\.org\/v2\//);
+assert.match(documentationNotice('3.x', 'ja', true), /v3系は開発中.*v2系.*\/v2\/ja\//);
+assert.doesNotMatch(documentationNotice('3.x', 'en', false), /stable release is v2/);
+assert.doesNotMatch(documentationNotice('3.x', 'ja', false), /安定版はv2/);
+assert.match(documentationNotice('2.x', 'en', false), /maintenance branch.*unreleased/);
+assert.match(documentationNotice('2.x', 'ja', false), /保守ブランチ.*未リリース/);
+console.log('test-release-state: machine documentation notices distinguish development, stable promotion and maintenance snapshots');

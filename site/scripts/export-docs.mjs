@@ -6,6 +6,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { BASE, distDir, GITHUB_URL, manifestFile, repoDir, SITE_URL, SITE_VERSION } from './lib/site.mjs';
 
+import { documentationNotice, llmsFiles } from './lib/llms.mjs';
+import { noteVersion, repoTags, unreleasedNote } from './lib/release-notes.mjs';
 import { releaseState } from './lib/release-state.mjs';
 const release = SITE_VERSION === 2 ? releaseState(repoDir, 2) : null;
 const git = (...args) => execFileSync('git', ['-C', repoDir, ...args], { encoding: 'utf8' }).trim();
@@ -14,6 +16,8 @@ const clean = git('status', '--porcelain', '--untracked-files=all') === '';
 const version = `${SITE_VERSION}.x`;
 const channel = SITE_VERSION === 2 ? 'maintenance' : 'development';
 const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+const tags = repoTags(repoDir);
+const developing = SITE_VERSION === 3 && !tags.includes('v3.0.0');
 const pages = [];
 for (const page of manifest.filter((p) => !p.home)) {
   const body = fs.readFileSync(path.join(path.dirname(manifestFile), 'markdown', `${page.route || 'index'}.md`), 'utf8');
@@ -31,6 +35,8 @@ for (const page of manifest.filter((p) => !p.home)) {
     documentation_version: version,
     channel,
     release_context: release,
+    documentation_notice: documentationNotice(version, page.lang, developing),
+    unreleased_release: noteVersion(page.route) ? unreleasedNote(noteVersion(page.route), tags) : null,
     source_revision: revision,
     working_tree_clean: clean,
     source_path: page.source,
@@ -53,6 +59,7 @@ const index = {
   documentation_version: version,
   channel,
   release_context: release,
+  documentation_notice: documentationNotice(version, 'en', developing),
   source_revision: revision,
   working_tree_clean: clean,
   note: 'Select the documentation version before implementing. Maintenance documents a branch snapshot and can include unreleased changes; consult release_context and each example target. Development is not a stable release. Check prerequisites, execution phase, lifetime and sample provenance in the linked pages. Version identifies a release line, not a release tag. source_at_revision compares the original source file with HEAD; source_sha256 hashes that original file, not the transformed Markdown. A dirty working-tree preview can differ from its source revision. An untranslated Japanese HTML page links to its English Markdown source; no translation is fabricated.',
@@ -60,4 +67,11 @@ const index = {
   pages,
 };
 fs.writeFileSync(path.join(distDir, 'docs-index.json'), `${JSON.stringify(index, null, 2)}\n`);
-console.log(`export-docs: ${pages.length} Markdown pages; ${version} ${channel}; revision ${revision}; working tree ${clean ? 'clean' : 'dirty'}`);
+for (const [relative, content] of llmsFiles(index, (page) => fs.readFileSync(path.join(distDir, new URL(page.markdown_url).pathname.slice(BASE.length)), 'utf8'), developing)) {
+  const file = path.join(distDir, relative);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  // Text hosts may omit a charset. The llms.txt format permits a UTF-8
+  // BOM; keep Japanese readable in browsers as well as UTF-8 clients.
+  fs.writeFileSync(file, '\uFEFF' + content);
+}
+console.log(`export-docs: ${pages.length} Markdown pages and 4 llms files; ${version} ${channel}; revision ${revision}; working tree ${clean ? 'clean' : 'dirty'}`);

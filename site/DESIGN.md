@@ -316,6 +316,33 @@ to each example. A neat outline or a no-overflow check is insufficient.
 
 ## Components and interactions
 
+Until the stable `v3.0.0` tag exists, every v3 page has a localized
+`data-banner="v3"` notice before the title, including the home page,
+untranslated pages and the not-found page. It names v3 as in development,
+v2 as the current stable release, and links to `/v2/` or `/v2/ja/`.
+Use the existing navigation text role on a neutral background, 12px vertical
+padding and the same width and gutters as the content: the reading column
+on the home and documentation pages, and the content width
+(`--site-content-width`) on the not-found page, which has no reading
+column. The notice and the content share their left and right edges; on
+the not-found page at 1440px the notice and the 404 heading start at the
+same x, and on phones the hero centers its text in the same box. The
+notice scrolls away with the page; no alert role, close button or strong
+rule competes with the hero. Keep the documentation link together on
+phones.
+
+An unreleased release-note page keeps its separate `data-banner="unreleased"`
+message immediately below the line notice, with 8px between them in one
+neutral area. It still names the latest pre-release and stable tag and links
+to GitHub releases. Other page-specific notices follow the line notice.
+All notices stay out of the search index. The existing v2 notice is unchanged.
+The same development status and the individual unreleased-note status stay
+in the Markdown exports and `llms-full.txt`; `llms.txt` names the release
+line and links to its own version/language documents. These files reuse
+canonical content and source metadata. The llms text files include a UTF-8
+BOM so Japanese stays readable when a static host omits its charset. HTML discovery links are in the head,
+so they do not add controls or interrupt the visible reading order.
+
 Code is real text, with a filename/language title and a copy button. It
 soft-wraps at token boundaries with a hanging indent; copied bytes remain
 the original source. No fake terminal chrome, typing animation, trace
