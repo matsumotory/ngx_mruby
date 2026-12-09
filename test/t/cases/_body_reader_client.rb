@@ -298,6 +298,17 @@ def run
   _, _, _, _, seen = exchange('/read', ['{}'], headers: { 'Content-Encoding' => 'identity' })
   check('identity') { |p| expect(p, 'seen', seen, "2|false||#{hex('{}')}|200") }
 
+  # A 204 and a 304 that nginx relays over HTTP/1.1 have no body: the code
+  # does not run, as for a HEAD request.
+  [204, 304].each do |code|
+    status, _, body, _, seen = exchange('/read', [], framing: 'length', status: code)
+    check("status_#{code}") do |p|
+      expect(p, 'status', status, code)
+      expect(p, 'body', body, '')
+      expect(p, 'seen', seen, '')
+    end
+  end
+
   # A HEAD request runs no code.
   id = case_id
   sock = Socket.tcp('127.0.0.1', PORT, connect_timeout: 5)
@@ -354,6 +365,18 @@ def run
     expect(p, 'body', body, 'LOWERCASE')
     expect(p, 'x-body-reader', headers['x-body-reader'], nil)
     expect(p, 'seen', seen, 'lowercase|RuntimeError')
+  end
+  # The reader runs before the mruby body filter sends the response: the
+  # body filter, which reads a body with a Content-Length, sees what the
+  # reader assigned, buffered by nginx and relayed as it arrives.
+  { 'order_buffered' => '/order', 'order_unbuffered' => '/order_unbuffered' }.each do |key, path|
+    status, _, body, ending, seen = exchange(path, %w[lower case], framing: 'length')
+    check(key) do |p|
+      expect(p, 'status', status, 200)
+      expect(p, 'ending', ending, :complete)
+      expect(p, 'body', body, 'lowercase|reader:9')
+      expect(p, 'seen', seen, '9')
+    end
   end
   _, _, body, = get('/outside')
   check('outside') do |p|
