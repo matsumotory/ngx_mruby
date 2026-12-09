@@ -112,8 +112,25 @@ async function followLinks(page, route) {
   }
 }
 
+// The not-found page has no reading column: the development notice takes
+// the content width and shares the edges of the 404 content (DESIGN.md,
+// "Components and interactions").
+async function checkNotFound(page) {
+  const edges = await page.evaluate(() => {
+    const banner = document.querySelector('[data-banner="v3"]');
+    const hero = document.querySelector('.hero');
+    const box = (e) => e && (({ left, right }) => ({ left, right }))(e.getBoundingClientRect());
+    return { banner: box(banner), hero: box(hero) };
+  });
+  if (!edges.banner) return false;
+  assert.ok(edges.hero, 'the not-found page shows its content');
+  assert.ok(Math.abs(edges.banner.left - edges.hero.left) <= 1 && Math.abs(edges.banner.right - edges.hero.right) <= 1, `the notice of the not-found page shares the edges of its content (notice ${edges.banner.left}-${edges.banner.right}, content ${edges.hero.left}-${edges.hero.right})`);
+  return true;
+}
+
 let states = 0;
 let noScriptStates = 0;
+let notFound = 0;
 try {
   for (const engine of [chromium, webkit]) {
     const browser = await engine.launch();
@@ -144,6 +161,20 @@ try {
             await context.close();
           }
         }
+        if (route === routes[0]) {
+          const context = await browser.newContext({ viewport });
+          try {
+            const page = await context.newPage();
+            await page.goto(server.url + '/404.html');
+            await page.evaluate(() => document.fonts.ready);
+            if (await checkNotFound(page)) notFound++;
+          } catch (error) {
+            console.error(`check-home-interaction: ${engine.name()} /404.html ${viewport.width}px`);
+            throw error;
+          } finally {
+            await context.close();
+          }
+        }
         const context = await browser.newContext({ javaScriptEnabled: false, viewport });
         try {
           await serveBadgeFixture(context);
@@ -163,4 +194,4 @@ try {
 } finally {
   await server.close();
 }
-console.log(`check-home-interaction: ${states} Chromium/WebKit states and ${noScriptStates} without JavaScript; samples fit the page, real clipboard bytes match in Chromium, and install and versioned documentation links work`);
+console.log(`check-home-interaction: ${states} Chromium/WebKit states and ${noScriptStates} without JavaScript; samples fit the page, real clipboard bytes match in Chromium, and install and versioned documentation links work; the notice of the not-found page shares the edges of its content in ${notFound} pattern(s)`);

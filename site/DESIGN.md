@@ -321,9 +321,15 @@ Until the stable `v3.0.0` tag exists, every v3 page has a localized
 untranslated pages and the not-found page. It names v3 as in development,
 v2 as the current stable release, and links to `/v2/` or `/v2/ja/`.
 Use the existing navigation text role on a neutral background, 12px vertical
-padding and the same reading width and gutters as the content. The notice
-scrolls away with the page; no alert role, close button or strong rule
-competes with the hero. Keep the documentation link together on phones.
+padding and the same width and gutters as the content: the reading column
+on the home and documentation pages, and the content width
+(`--site-content-width`) on the not-found page, which has no reading
+column. The notice and the content share their left and right edges; on
+the not-found page at 1440px the notice and the 404 heading start at the
+same x, and on phones the hero centers its text in the same box. The
+notice scrolls away with the page; no alert role, close button or strong
+rule competes with the hero. Keep the documentation link together on
+phones.
 
 An unreleased release-note page keeps its separate `data-banner="unreleased"`
 message immediately below the line notice, with 8px between them in one
