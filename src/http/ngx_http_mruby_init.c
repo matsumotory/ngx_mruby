@@ -10,6 +10,7 @@
 #include "ngx_http_mruby_connection.h"
 #include "ngx_http_mruby_core.h"
 #include "ngx_http_mruby_debug.h"
+#include "ngx_http_mruby_body_reader.h"
 #include "ngx_http_mruby_event.h"
 #include "ngx_http_mruby_filter.h"
 #include "ngx_http_mruby_request.h"
@@ -46,6 +47,7 @@ ngx_int_t ngx_mrb_class_init(mrb_state *mrb)
   ngx_mrb_filter_class_init(mrb, class);
   GC_ARENA_RESTORE;
   ngx_mrb_event_class_init(mrb, class);
+  ngx_mrb_body_reader_class_init(mrb, class);
   GC_ARENA_RESTORE;
   ngx_mrb_upstream_class_init(mrb, class);
   GC_ARENA_RESTORE;

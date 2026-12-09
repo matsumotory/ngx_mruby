@@ -8,6 +8,7 @@
 
 #include "ngx_http_mruby_async.h"
 #include "ngx_http_mruby_core.h"
+#include "ngx_http_mruby_body_reader.h"
 #include "ngx_http_mruby_event.h"
 #include "ngx_http_mruby_gc_roots.h"
 #include "ngx_http_mruby_init.h"
@@ -151,19 +152,23 @@ static ngx_int_t ngx_http_mruby_header_filter_inline_handler(ngx_http_request_t 
 
 /*
  * The command entries of a FILTER row: those of a handler, except for the
- * event filter, whose directives take its parameters after the code (the
- * file form "cache" as well) and are read by
- * ngx_http_mruby_event_filter_directive.
+ * event filter and the body reader, whose directives take their parameters
+ * after the code (the file form "cache" as well) and are read by
+ * ngx_http_mruby_event_filter_directive and
+ * ngx_http_mruby_body_reader_directive.
  */
 #define NGX_HTTP_MRUBY_FILTER_FILE_ARGS_HEADER_FILTER NGX_CONF_TAKE12
 #define NGX_HTTP_MRUBY_FILTER_FILE_ARGS_BODY_FILTER NGX_CONF_TAKE12
 #define NGX_HTTP_MRUBY_FILTER_FILE_ARGS_EVENT_FILTER (NGX_CONF_TAKE2 | NGX_CONF_TAKE3 | NGX_CONF_TAKE4)
+#define NGX_HTTP_MRUBY_FILTER_FILE_ARGS_BODY_READER NGX_CONF_TAKE123
 #define NGX_HTTP_MRUBY_FILTER_INLINE_ARGS_HEADER_FILTER NGX_CONF_TAKE1
 #define NGX_HTTP_MRUBY_FILTER_INLINE_ARGS_BODY_FILTER NGX_CONF_TAKE1
 #define NGX_HTTP_MRUBY_FILTER_INLINE_ARGS_EVENT_FILTER NGX_CONF_TAKE23
+#define NGX_HTTP_MRUBY_FILTER_INLINE_ARGS_BODY_READER NGX_CONF_TAKE12
 #define NGX_HTTP_MRUBY_FILTER_SET_HEADER_FILTER ngx_http_mruby_handler_directive
 #define NGX_HTTP_MRUBY_FILTER_SET_BODY_FILTER ngx_http_mruby_handler_directive
 #define NGX_HTTP_MRUBY_FILTER_SET_EVENT_FILTER ngx_http_mruby_event_filter_directive
+#define NGX_HTTP_MRUBY_FILTER_SET_BODY_READER ngx_http_mruby_body_reader_directive
 
 #define NGX_HTTP_MRUBY_FILTER_COMMANDS(KIND, name, file, inline_, contexts)                                            \
   {ngx_string(file),                                                                                                   \
@@ -511,6 +516,9 @@ static char *ngx_http_mruby_merge_loc_conf(ngx_conf_t *cf, void *parent, void *c
   if (conf->event_filter == NULL) {
     conf->event_filter = prev->event_filter;
   }
+  if (conf->body_reader == NULL) {
+    conf->body_reader = prev->body_reader;
+  }
 
   ngx_conf_merge_value(conf->cached, prev->cached, 0);
   ngx_conf_merge_value(conf->add_handler, prev->add_handler, 0);
@@ -578,6 +586,10 @@ static ngx_int_t ngx_http_mruby_init(ngx_conf_t *cf)
   // gave them
   if (ngx_http_mruby_uses(mmcf, NGX_HTTP_MRUBY_CODE_EVENT_FILTER)) {
     ngx_http_mruby_event_filter_init();
+  }
+  // the body reader reads the bytes in the same place
+  if (ngx_http_mruby_uses(mmcf, NGX_HTTP_MRUBY_CODE_BODY_READER)) {
+    ngx_http_mruby_body_reader_init();
   }
 
   if (mmcf->init_code != NGX_CONF_UNSET_PTR) {
@@ -869,6 +881,8 @@ static const char *ngx_mrb_request_body_kind_name(ngx_http_mruby_handler_kind_t 
     return "a body filter";
   case NGX_HTTP_MRUBY_HANDLER_EVENT_FILTER:
     return "an event filter";
+  case NGX_HTTP_MRUBY_HANDLER_BODY_READER:
+    return "a body reader";
   default:
     return "this handler";
   }
@@ -1181,12 +1195,14 @@ resumed:
 
   /*
    * An event filter runs once for each listed event of a stream whose header
-   * is out, and only reads (ngx_http_mruby_event.c): its exception, which
-   * ngx_mrb_start_fiber has logged, changes neither the status nor the
-   * output, and nothing of its result is used. Nginx.redirect, the output
-   * methods and Nginx::Async raise in it, so it has no redirect and no wait.
+   * is out, and only reads (ngx_http_mruby_event.c), as a body reader does
+   * once at the end of a response (ngx_http_mruby_body_reader.c): its
+   * exception, which ngx_mrb_start_fiber has logged, changes neither the
+   * status nor the output, and nothing of its result is used.
+   * Nginx.redirect, the output methods and Nginx::Async raise in it, so it
+   * has no redirect and no wait.
    */
-  if (kind == NGX_HTTP_MRUBY_HANDLER_EVENT_FILTER) {
+  if (kind == NGX_HTTP_MRUBY_HANDLER_EVENT_FILTER || kind == NGX_HTTP_MRUBY_HANDLER_BODY_READER) {
     mrb_gc_arena_restore(state->mrb, ai);
     if (!cached && !code->cache) {
       ngx_mrb_code_clean(r, state, code);
@@ -1943,6 +1959,15 @@ ngx_int_t ngx_http_mruby_event_filter_run(ngx_http_request_t *r, code_type_t for
 
   return ngx_mrb_run(r, mmcf->state, mlcf->code[NGX_HTTP_MRUBY_CODE_EVENT_FILTER][form], mlcf->cached, NULL,
                      NGX_HTTP_MRUBY_HANDLER_EVENT_FILTER);
+}
+
+ngx_int_t ngx_http_mruby_body_reader_run(ngx_http_request_t *r, code_type_t form)
+{
+  ngx_http_mruby_main_conf_t *mmcf = ngx_http_get_module_main_conf(r, ngx_http_mruby_module);
+  ngx_http_mruby_loc_conf_t *mlcf = ngx_http_get_module_loc_conf(r, ngx_http_mruby_module);
+
+  return ngx_mrb_run(r, mmcf->state, mlcf->code[NGX_HTTP_MRUBY_CODE_BODY_READER][form], mlcf->cached, NULL,
+                     NGX_HTTP_MRUBY_HANDLER_BODY_READER);
 }
 
 static ngx_int_t ngx_http_mruby_body_filter_inline_handler(ngx_http_request_t *r, ngx_chain_t *in)

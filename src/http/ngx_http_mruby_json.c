@@ -133,6 +133,8 @@ typedef struct {
   unsigned limit : 1;
   // the text is the data of an event, not the request body (for messages)
   unsigned event : 1;
+  // it reads a response body (Nginx::Filter::Body#json), for the messages
+  unsigned response : 1;
 } ngx_mrb_json_reader_t;
 
 /*
@@ -958,7 +960,9 @@ static ngx_int_t ngx_mrb_json_index_build(ngx_mrb_json_reader_t *rd, ngx_http_mr
 
   c = ngx_mrb_json_ws(rd);
   if (c < 0) {
-    return ngx_mrb_json_fail(rd, rd->event ? "no JSON value in the event data" : "no JSON value in the request body");
+    return ngx_mrb_json_fail(rd, rd->event      ? "no JSON value in the event data"
+                                 : rd->response ? "no JSON value in the response body"
+                                                : "no JSON value in the request body");
   }
   index->top = ngx_mrb_json_offset(rd);
   if (c != '{') {
@@ -1251,7 +1255,8 @@ static struct RClass *ngx_mrb_json_error_class(mrb_state *mrb)
 
 /*
  * What a call reads, for the messages: Nginx::Request#body_json reads the
- * request body, Nginx::Filter::Event#json the data of an event.
+ * request body, Nginx::Filter::Event#json the data of an event and
+ * Nginx::Filter::Body#json the body that a body reader kept.
  */
 typedef struct {
   // the method, for the messages of its arguments
@@ -1271,6 +1276,10 @@ static const ngx_mrb_json_what_t ngx_mrb_json_body = {"Nginx::Request#body_json"
 static const ngx_mrb_json_what_t ngx_mrb_json_event = {"Nginx::Filter::Event#json", "json cannot return the value",
                                                        "the event data is not valid JSON",
                                                        "a repeated name in the event data"};
+
+static const ngx_mrb_json_what_t ngx_mrb_json_response = {"Nginx::Filter::Body#json", "json cannot return the value",
+                                                          "the response body is not valid JSON",
+                                                          "a repeated name in the response body"};
 
 static void ngx_mrb_json_raise_error(mrb_state *mrb, const ngx_mrb_json_what_t *what, const char *error, off_t offset,
                                      ngx_flag_t limit)
@@ -1392,6 +1401,7 @@ static mrb_value ngx_mrb_json_value(mrb_state *mrb, const ngx_mrb_json_what_t *w
   ngx_mrb_json_reader_init(&rd, r, bufs, index->chunk);
   rd.number = index->number;
   rd.event = what == &ngx_mrb_json_event;
+  rd.response = what == &ngx_mrb_json_response;
   if (ngx_mrb_json_resolve(mrb, &rd, index, path, argc, &out, &repeated) != NGX_OK) {
     index->chunk = rd.chunk;
     index->number = rd.number;
@@ -1426,8 +1436,9 @@ static mrb_value ngx_mrb_request_body_json(mrb_state *mrb, mrb_value self)
   return ngx_mrb_json_value(mrb, &ngx_mrb_json_body, r, r->request_body->bufs, index, path, argc);
 }
 
-mrb_value ngx_mrb_json_event_value(mrb_state *mrb, ngx_http_request_t *r, u_char *data, size_t len,
-                                   struct ngx_http_mrb_json_index_s **slot, ngx_flag_t fresh)
+static mrb_value ngx_mrb_json_data_value(mrb_state *mrb, const ngx_mrb_json_what_t *what, ngx_http_request_t *r,
+                                         u_char *data, size_t len, struct ngx_http_mrb_json_index_s **slot,
+                                         ngx_flag_t fresh)
 {
   ngx_mrb_json_path_t path[NGX_MRB_JSON_MAX_PATH];
   ngx_http_mrb_json_index_t *index = *slot;
@@ -1438,7 +1449,7 @@ mrb_value ngx_mrb_json_event_value(mrb_state *mrb, ngx_http_request_t *r, u_char
   u_char **names;
   mrb_int argc;
 
-  argc = ngx_mrb_json_path_args(mrb, &ngx_mrb_json_event, path);
+  argc = ngx_mrb_json_path_args(mrb, what, path);
 
   // the data, as one memory buffer: the reader walks it in place
   ngx_memzero(&b, sizeof(ngx_buf_t));
@@ -1468,14 +1479,27 @@ mrb_value ngx_mrb_json_event_value(mrb_state *mrb, ngx_http_request_t *r, u_char
     index->number = number;
     index->names = names;
     ngx_mrb_json_reader_init(&rd, r, &cl, NULL);
-    rd.event = 1;
+    rd.event = what == &ngx_mrb_json_event;
+    rd.response = what == &ngx_mrb_json_response;
     if (ngx_mrb_json_index_build(&rd, index) != NGX_OK) {
       index->error = rd.error;
       index->error_offset = rd.error_offset;
       index->error_limit = rd.limit;
     }
   }
-  return ngx_mrb_json_value(mrb, &ngx_mrb_json_event, r, &cl, index, path, argc);
+  return ngx_mrb_json_value(mrb, what, r, &cl, index, path, argc);
+}
+
+mrb_value ngx_mrb_json_event_value(mrb_state *mrb, ngx_http_request_t *r, u_char *data, size_t len,
+                                   struct ngx_http_mrb_json_index_s **slot, ngx_flag_t fresh)
+{
+  return ngx_mrb_json_data_value(mrb, &ngx_mrb_json_event, r, data, len, slot, fresh);
+}
+
+mrb_value ngx_mrb_json_response_value(mrb_state *mrb, ngx_http_request_t *r, u_char *data, size_t len,
+                                      struct ngx_http_mrb_json_index_s **slot)
+{
+  return ngx_mrb_json_data_value(mrb, &ngx_mrb_json_response, r, data, len, slot, 0);
 }
 
 void ngx_mrb_json_class_init(mrb_state *mrb, struct RClass *class)
