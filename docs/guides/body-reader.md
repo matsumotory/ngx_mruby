@@ -19,8 +19,8 @@ reads the body with
 [`Nginx::Filter::Body`](../class_and_method/README.md#nginxfilterbody-class):
 `#data` gives the bytes and `#json(*path)` one value of the body read as
 JSON, as `Nginx::Filter::Event#json` does for an event. The reader only
-reads: every byte goes on to the client unchanged and as soon as nginx has
-it.
+reads: every byte goes on to the client unchanged, and only the last bytes
+of a response wait for the code.
 
 ## The sample
 
@@ -55,14 +55,22 @@ to the access log with the line above.
   response said, record it in a shared dictionary and let an access handler
   decide on the next request.
 - `max_size=` bounds the part of the body that the code gets, 1 MiB by
-  default. The reader keeps it in memory for each response from its first
-  byte to its end. A larger body is kept up to that size,
+  default. The reader keeps that part in memory for each response from its
+  first byte to its end, in a buffer of the length of the body, up to
+  `max_size`. A larger body is kept up to that size,
   `Nginx::Filter::Body#truncated?` is `true` and `#json` raises; the client
   still gets every byte.
 - A response that does not end (the upstream closed the connection early,
   the client went away) runs no code, nor does a response without a body
   (to a HEAD request, a 204 or 304). A response of any status runs it,
-  an empty body included.
+  an empty body included. For a 206 (a request with a `Range` header to a
+  static file, for example), the reader keeps the bytes of the ranges that
+  nginx sends, not the whole resource.
+- nginx does not use `sendfile` for a response that the reader keeps: it
+  reads a static file, or a response that it buffered to a temporary file,
+  into memory and writes it from there, also the bytes past `max_size`.
+  Give the reader in the locations whose responses the code reads, not in
+  a `server` block that also serves large files.
 - The reader does not decode `Content-Encoding`. For a compressed response
   `#data` is `nil` and `#content_encoding` names the encoding. In front of
   a server that compresses its answers for a client that accepts gzip,

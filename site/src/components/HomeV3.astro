@@ -48,7 +48,6 @@ const capabilities = [
     ],
     links: [
       ['/guides/event-filter/', ja ? 'SSEイベントから使用量を読む' : 'Reading usage from SSE events'],
-      ['/guides/body-reader/', ja ? '開発中: レスポンスボディ全体を読む' : 'In development: reading whole response bodies'],
       ['/guides/first-byte-deadline/', ja ? 'レスポンスを待つ時間の設定' : 'Configuring response timeouts'],
       ['/guides/observability/', ja ? 'OpenTelemetryのspanへのトークン数の記録' : 'Token counts in OpenTelemetry spans'],
     ],
@@ -208,6 +207,7 @@ const docsLinks = [
       <div>
         <h3>{ja ? '開発中のv3系' : 'v3 in development'}</h3>
         <p>{ja ? 'モデルAPIの中継を試せるプレリリースです。開発ブランチはプロンプトキャッシュの使用量も集計します。使用量を計測するため、プロバイダには非圧縮のストリームを要求します。' : 'Use the pre-release to evaluate the model API proxy. The development branch adds prompt-cache accounting and updates the proxy to request uncompressed responses for usage measurement.'}</p>
+        <p>{ja ? '開発ブランチでは、レスポンスボディ全体をレスポンスの終わりに読めます。たとえば、MCPサーバーがtools/listに返すツールの一覧です。' : 'The development branch also reads a whole response body at its end, such as the list of tools that an MCP server returns for tools/list.'} <a href={prefix + '/guides/body-reader/'}>{ja ? 'レスポンスボディ全体を読む' : 'Reading whole response bodies'}</a></p>
         {prerelease && <p><a href={releaseUrl(prerelease)}>{prerelease}</a></p>}
     <p class="version-plan">{ja ? 'v3系では今後、MCPのツール認可、クライアントごとのツール制御、AIクローラーへの対応を進めます。' : 'The v3 roadmap covers MCP tool authorization, client-specific tool profiles and AI crawler controls.'} <a href={prefix + '/guides/edge-control/'}>{ja ? '今後の用途と設計状況' : 'Planned uses and design status'}</a></p>
       </div>

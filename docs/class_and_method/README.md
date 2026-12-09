@@ -56,15 +56,15 @@ handler); the post_read, server rewrite, rewrite, access and content handlers
 | Methods | Where they work | Elsewhere in a request |
 |---|---|---|
 | Reading the request: the getters of `Nginx::Request` (`uri`, `args`, `method`, `get_body`, `body_json` and the others), `Nginx::Headers_in#[]` and `#all`, `Nginx::Headers_out#[]` and `#all`, the reads of `Nginx::Var`, `Nginx::Connection`, the getters of `Nginx::Server` | every handler and filter of a request | none |
-| Changing the request: `Nginx::Request#uri=`, `#args=`, `#method=`, `#request_line=`, `Nginx::Headers_in#[]=` and `#delete` | an mruby_set handler and the phase handlers | log handlers and output filters raise |
+| Changing the request: `Nginx::Request#uri=`, `#args=`, `#method=`, `#request_line=`, `Nginx::Headers_in#[]=` and `#delete` | an mruby_set handler and the phase handlers | log handlers, output filters and body readers raise |
 | Assigning variables: `Nginx::Var#NAME=`, `Nginx::Var#set` | every handler and filter of a request | none |
 | The head of the response: `Nginx::Headers_out#[]=` and `#delete`, `Nginx.status_code=`, `Nginx.return` and `Nginx.send_header` with a status (a value from 0 up), `Nginx::Request#content_type=` | every handler and filter of a request but a log handler and a body reader, while nginx has not sent the response header | log handlers and body readers raise, and so do the other handlers once nginx has sent the response header (`... is not available after the response header is sent`) |
-| Output: `Nginx.rputs`, `Nginx.echo` | the phase handlers and body filters | mruby_set handlers, log handlers, header filters and event filters raise |
+| Output: `Nginx.rputs`, `Nginx.echo` | the phase handlers and body filters | mruby_set handlers, log handlers, header filters, event filters and body readers raise |
 | The body of a body filter: `Nginx::Filter#body`, `#body=`, `#output` | body filters | every other handler raises (`... can only be used in an output body filter`) |
 | The event of an event filter: `Nginx::Filter::Event#name`, `#data`, `#json` | event filters | every other handler raises (`... can only be used in an output event filter`) |
 | The body of a body reader: `Nginx::Filter::Body#data`, `#json`, `#size`, `#truncated?`, `#content_encoding` | body readers | every other handler raises (`... can only be used in an output body reader`) |
 | `Nginx.redirect` | with a URL, every handler and filter of a request but an event filter and a body reader; with a local URI, the phase handlers (see [Nginx.redirect](#nginxredirecturl_or_internal_location-http_statusnginxhttp_moved_temporarily)) | event filters and body readers raise; a local URI raises in mruby_set handlers, log handlers, header filters and body filters, and in Ruby code of a phase handler that runs outside its fiber |
-| `Nginx::Async.sleep`, `Nginx::Async::HTTP.sub_request` | see [Nginx::Async Class](#nginxasync-class) | log handlers and output filters raise; `sub_request` also in an mruby_set handler |
+| `Nginx::Async.sleep`, `Nginx::Async::HTTP.sub_request` | see [Nginx::Async Class](#nginxasync-class) | log handlers, output filters and body readers raise; `sub_request` also in an mruby_set handler |
 | `Nginx.return` and `Nginx.send_header` with a return code below 0 (`Nginx::DECLINED`), `Nginx::Request#unparsed_uri=`, `#protocol=`, `Nginx::Upstream`, `Nginx::Async::HTTP.last_response`, `Nginx::Request#sub_request?`, `Nginx::Request#store` | every handler and filter of a request | none |
 | `Nginx::SharedDict` | every handler and filter of a request, `mruby_init_worker*`, `mruby_exit_worker*` and `mruby_ssl_handshake_handler*`; while nginx reads the configuration (`mruby_init*`, `mruby_server_context_handler_code`), every method but `[]` raises `RuntimeError` | none |
 | `Nginx.log`, `Nginx.errlogger`, the constants, `Nginx.module_name` and the other methods that need no request | everywhere | none |
@@ -1918,7 +1918,7 @@ The first call checks the whole body; a later call reuses that check.
 
 ### Nginx::Filter::Body#size -> integer
 
-Returns the length of the body in bytes, also the bytes that the reader did not keep.
+Returns the length of the body in bytes, also the bytes that the reader did not keep. For a 206 response, these are the bytes that nginx sends for the requested ranges (see [mruby_output_body_reader](../directives/README.md#mruby_output_body_reader-and-mruby_output_body_reader_code)).
 
 ### Nginx::Filter::Body#truncated? -> true or false
 

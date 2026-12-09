@@ -1027,7 +1027,8 @@ session helper `_udp_wait_session.rb` (12393-12396, including its echo
 upstream; it finishes before the workers case starts), the
 mock LLM upstream of `test/t/cases/_agent_proxy_client.rb` and of
 `test/t/cases/_agent_reference.rb` (12372 and 12373), the raw SSE upstream of `test/t/cases/_event_filter_client.rb`
-(18213), the OTLP receiver of `test/t/cases/_otel_receiver.py` (18229,
+(18213), the raw upstream of `test/t/cases/_body_reader_client.rb` (18232),
+the OTLP receiver of `test/t/cases/_otel_receiver.py` (18229,
 which `test.sh` starts with `TEST_SH_OTEL`; see [OpenTelemetry](#opentelemetry)),
 the stream-only test of `test/t/ngx_mruby.rb` (12399), the UDP port
 18173 of the HTTP/3 of `test/t/cases/http2_http3.rb` (the TCP port of the
