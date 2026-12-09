@@ -1,30 +1,34 @@
 # Proposal: ngx_mruby beside coding agents (2026-12-08)
 
-Status: in progress. The owner's decisions of 2026-12-08 (section 1 and
-the name in section 6) are adopted; the cases and the order of work
-(sections 3 to 5) are a proposal. Steps 1 and 2 of section 5 are built in
-the public repository `matsumotory/ngx-mruby-agent-kit`, whose first five
-pull requests are merged. Step 1 (the API key track for one developer, with
-Claude Code and Codex) was checked on 2026-12-09 against the real APIs:
-Codex CLI 0.174.0 with an OpenAI API key and Claude Code 2.1.221, run from
-the Claude Agent SDK 0.2.190, with an Anthropic API key. Responses arrived
-and the proxy recorded session, model and tokens; for Claude Code, its
-counts of input, output and prompt cache writes, read from the stream,
-equal what the SDK reported; a request marked as a sign-in was refused
-with 401 and not sent to the provider. The check found that the dashboard
-counted a request refused as a sign-in under "no API key"; the kit's fourth
-pull request counts refusals by their reason (sign-in, no key, another
-credential). Step 2 (the subscription track, cases 1 to 3, for Claude Code
-only; its fifth pull request) was checked on 2026-12-09 with Claude Code
-2.1.221 run from the Claude Agent SDK 0.2.190, the kit loaded as a local
-plugin, and an Anthropic API key to the provider directly: the telemetry
-arrived as OTLP/HTTP JSON, the hook's session equals the telemetry's
-session, the token counts equal the SDK's report, and `no-push-to-main`
-stopped `git push origin main` with its reason reaching Claude. It was not
-run with a subscription sign-in. Next action: step 3 of section 5 (MCP,
-case 4 of section 4.2).
+Status: in progress. The owner's decisions of 2026-12-08 and 2026-12-09
+(section 1, and the name in section 6) are adopted; the cases and the order
+of work (sections 3 to 5) are a proposal. Steps 1 and 2 of section 5 are
+built in the public repository `matsumotory/ngx-mruby-agent-kit`, whose
+first five pull requests are merged. Step 1 (the API key track for one
+developer, with Claude Code and Codex) runs against the real APIs: with
+Codex CLI 0.174.0 and an OpenAI API key, and with Claude Code 2.1.221, run
+from the Claude Agent SDK 0.2.190, and an Anthropic API key, the proxy
+records session, model and tokens (for Claude Code, its counts of input,
+output and prompt cache writes equal what the SDK reports), refuses a
+request marked as a sign-in with 401 without sending it to the provider,
+and counts refusals on the dashboard by their reason (sign-in, no key,
+another credential). Step 2 (the subscription track, cases 1 to 3, for
+Claude Code) runs with Claude Code 2.1.221 from the Claude Agent SDK
+0.2.190, the kit loaded as a local plugin, and an Anthropic API key to the
+provider directly: the telemetry arrives as OTLP/HTTP JSON, the hook's
+session equals the telemetry's session, the token counts equal the SDK's
+report, and `no-push-to-main` stops `git push origin main` with its reason
+reaching Claude. It has not been run with a subscription sign-in. Next
+actions: step 3 of section 5 (MCP, case 4 of section 4.2) is being built
+in the kit's pull request 6, a draft; then the
+subscription track for Codex (decision 7), with the option of case 3 that
+reads the plan usage from Claude Code's status line (decision 8); then the
+plugin for Antigravity CLI (decision 9); and the check of
+`GOOGLE_GEMINI_BASE_URL` with a Gemini API key (decision 10).
 
-## 1. Decisions of 2026-12-08
+## 1. Decisions of 2026-12-08 and 2026-12-09
+
+Of 2026-12-08:
 
 1. A developer who already runs a coding agent on their machine (Claude
    Code, Codex CLI) installs a plugin, which starts ngx_mruby locally and
@@ -43,6 +47,38 @@ case 4 of section 4.2).
    subscription track follows.
 5. The model traffic comes first; MCP follows.
 6. It proceeds next to the work for v3.0.0-rc.1 and is not a condition of it.
+
+Of 2026-12-09:
+
+7. The subscription track supports Codex as well as Claude Code. Both
+   agents document, as features of their own, sending their telemetry and
+   their hook events to a destination that the user chooses; neither
+   provider's terms address a local destination (section 4.5); what
+   Anthropic forbids is collecting, storing or intermediating claude.ai
+   credentials, which the kit never does. The two agents are in the same
+   state and are treated alike: if either provider forbids this use, the
+   kit drops it for both. The kit's README does not say that a provider
+   approved it; it says that the kit uses documented features and that the
+   terms do not address a local destination. The receiver drops
+   `user.email`, `user.account_id`, and the arguments and output of tools
+   from Codex's log records before it stores anything.
+8. Case 3 of section 4.2 (a warning before the limit) uses the plan usage
+   that Claude Code passes to the status line command (`rate_limits`),
+   only when the user chooses it in the setup. The setup shows the exact
+   lines it would write to `statusLine` in the user's settings, writes them
+   only after the user agrees, keeps the output of a status line that is
+   already there, and the undo restores the file. The kit never changes the
+   status line without that agreement. The thresholds on tokens and on the
+   estimated cost stay.
+9. The plugin for Antigravity CLI starts with the tool rules and the record
+   of tool calls of the subscription track, through its hooks, and needs
+   Antigravity CLI 1.5.27 or later. It shows no token counts or cost,
+   because the CLI exports no telemetry (section 4.1).
+10. Whether the protocols of the v3 plan include the Gemini API (the API
+    key track for Antigravity CLI) is decided after a session checks, with
+    a Gemini API key in a few calls, whether the CLI accepts
+    `http://127.0.0.1` and a path in `GOOGLE_GEMINI_BASE_URL`. A key of the
+    free tier is allowed for that check.
 
 ## 2. Why the two tracks differ
 
@@ -140,51 +176,227 @@ subscriber's sign-in; ngx_mruby never sees it. ngx_mruby receives what the
 agent itself is documented to send to a service of the user's choice, and
 answers what the agent is documented to ask.
 
-### 4.1 What the agents offer (read on 2026-12-08)
+### 4.1 What the agents offer (read on 2026-12-08 and 2026-12-09)
 
-- **Telemetry.** Claude Code exports OpenTelemetry logs and metrics
+- **Telemetry, Claude Code** (read on 2026-12-09 unless marked). Claude
+  Code exports OpenTelemetry logs and metrics
   (https://code.claude.com/docs/en/monitoring-usage): events such as
-  `api_request` (model, tokens, estimated `cost_usd`, duration, `ttft_ms`),
-  `tool_result`, `tool_decision` and `user_prompt` (its text redacted by
-  default), with `session.id` and `prompt.id`. The protocol is set to
-  `http/json` for ngx_mruby (the default is `http/protobuf`); the `OTEL_*`
-  variables are read from the shell or the user's `~/.claude/settings.json`,
-  not from project settings. Codex exports OpenTelemetry from `[otel]` in
-  its configuration: `exporter` (logs) and `trace_exporter` (traces) take
-  an endpoint and a `protocol` of `binary` or `json`; `metrics_exporter`
-  has no endpoint key
-  (https://learn.chatgpt.com/docs/config-file/config-reference). Neither
-  page excludes a subscription sign-in; Claude Code adds `user.email` to
-  the attributes when signed in with OAuth.
-- **Hooks.** Claude Code has hooks of type `http`, which POST the event as
-  JSON, and of type `command`; an answer with
-  `hookSpecificOutput.permissionDecision = "deny"` stops a tool call
-  (https://code.claude.com/docs/en/hooks). The headers of an `http` hook
-  expand environment variables only, so such a hook cannot read a token
-  kept in the plugin's data directory; a `command` hook in exec form can
-  (`${CLAUDE_PLUGIN_DATA}`), and calls ngx_mruby with `curl`. MCP tools pass
-  through `PreToolUse` as `mcp__<server>__<tool>`, and `UserPromptSubmit`
-  can stop a prompt. A plugin ships hooks in a `hooks.json` that its
-  `plugin.json` names, so installing it wires them without editing the
-  user's settings. A failed
-  call lets the tool run (fail open) unless `onFailure: "block"` is set; the
-  default timeout is 600 s. Codex has `command` and `mcp_tool` hooks
-  (https://learn.chatgpt.com/codex/hooks), which must be reviewed and
-  trusted before they run unless they are managed, and whose error,
-  timeout or malformed answer can let the tool run; a command hook can call ngx_mruby with
-  `curl`.
-- **Remote MCP servers.** The agent connects to a remote MCP server over
-  Streamable HTTP. A server that authenticates with a token in a header
-  can be put behind ngx_mruby; a server protected by OAuth cannot be relayed
-  as it is, because the token is bound to the server's resource (RFC 9728
-  3.3, RFC 8707) and the MCP specification forbids passing it through.
-
-Anthropic's terms forbid collecting, storing or intermediating claude.ai
-credentials; no sentence of the legal and compliance page or of the
-Consumer Terms (2025-10-08) restricts sending one's own telemetry or hook
-events to a local service. For Codex signed in with ChatGPT, no OpenAI
-document read for this proposal addresses it; that is confirmed before the
-subscription track supports Codex (section 7).
+  `api_request` (model, tokens, estimated `cost_usd`, duration,
+  `ttft_ms`), `tool_result`, `tool_decision` and `user_prompt` (its text
+  redacted by default), with `session.id` and `prompt.id`; signed in with
+  OAuth, it adds `user.email` to the attributes (read on 2026-12-08). It
+  accepts `grpc`, `http/json` and `http/protobuf`, and defaults to
+  `http/protobuf` for an `http://` or `https://` endpoint (v2.1.323 or
+  later), so the kit sets `http/json`. A per-signal protocol variable
+  overrides the generic one for its signal; only a generic
+  `OTEL_EXPORTER_OTLP_PROTOCOL` set in managed settings removes the
+  per-signal values. Each `http/json` and `http/protobuf` export carries
+  `Content-Length`. The default export intervals are 5000 ms for logs and
+  for traces, and 60000 ms for metrics. Whether the exports to an endpoint
+  that the user sets are compressed is not documented:
+  `CLAUDE_CODE_GZIP_REQUEST_BODIES` covers only bodies sent to
+  api.anthropic.com (https://code.claude.com/docs/en/env-vars), and the
+  pages do not name the OpenTelemetry package that exports. Enabling
+  telemetry, the exporters, the endpoint, the headers and the protocol are
+  read only from the shell, the user's `~/.claude/settings.json` or managed
+  settings; the interval, timeout and compression variables are read from
+  project settings too
+  (https://code.claude.com/docs/en/settings-reference). Prompt text and
+  tool details are exported only when `OTEL_LOG_USER_PROMPTS`,
+  `OTEL_LOG_TOOL_DETAILS` or `OTEL_LOG_TOOL_CONTENT` is set.
+- **The OTLP specification.** Version 1.12.0 requires every server to
+  accept uncompressed and gzip requests, and a client that compresses with
+  gzip to send `Content-Encoding: gzip`; it defines no 415 answer, bad
+  data gets 400, and the answer has the `Content-Type` of the request
+  (https://opentelemetry.io/docs/specs/otlp/, read on 2026-12-09).
+- **Plan usage, Claude Code** (read on 2026-12-09). The status line
+  command receives `rate_limits.five_hour` and `rate_limits.seven_day`,
+  each with `used_percentage` (0 to 100) and `resets_at` (Unix seconds)
+  (https://code.claude.com/docs/en/statusline). They are present only for
+  Pro, Max and Ultra subscribers (or behind a Claude apps gateway with a
+  spend limit), only after the session's first response, and each window
+  can be missing. The command runs locally on events (the start of a
+  session, each assistant message, the end of `/compact`, a change of
+  permission mode, a window reaching `resets_at`, and an optional
+  `refreshInterval`, among others), debounced at 300 ms; a run still going
+  when the next update comes is cancelled, and only the output of a run
+  that exits 0 is shown. The page neither allows nor forbids a command
+  that passes its input to a local endpoint. OpenTelemetry and hooks carry
+  no usage percentage: hooks report only that a limit was hit
+  (`StopFailure` with `rate_limit`, the `quota_auto_resume_*`
+  notifications; https://code.claude.com/docs/en/hooks). A plugin cannot
+  set the status line: the manifest has no such key
+  (https://code.claude.com/docs/en/plugins-reference), and the one
+  `statusLine` is set in a settings file, which managed settings can turn
+  off or narrow.
+- **Session headers, Claude Code** (API key track; read on 2026-12-09).
+  On requests to a gateway, Claude Code documents
+  `x-claude-code-session-id`, with `x-claude-code-agent-id` for subagents
+  and `x-claude-code-parent-agent-id` for nested agents; for a custom base
+  URL they are sent only with `CLAUDE_CODE_GATEWAY_HINT_HEADERS=1`
+  (v2.1.273 or later)
+  (https://code.claude.com/docs/en/llm-gateway-protocol,
+  https://code.claude.com/docs/en/env-vars). No page says that this id
+  equals the telemetry's `session.id`.
+- **Telemetry, Codex** (read on 2026-12-09; the source at commit
+  `a5a21d4`,
+  https://github.com/openai/codex/tree/a5a21d451a9cbccae5c8221f9ecf7042b8bf7a37).
+  Codex exports OpenTelemetry from `[otel]` in the user's
+  `~/.codex/config.toml` and ignores `otel` in a project's
+  `.codex/config.toml`, with a warning
+  (https://learn.chatgpt.com/docs/config-file/config-advanced).
+  `exporter` (logs), `trace_exporter` and `metrics_exporter` take `none`,
+  `otlp-http` or `otlp-grpc` (`metrics_exporter` also `statsig`, its
+  default), each with `endpoint`, `headers`, `protocol` (`binary` or
+  `json`) and TLS keys; `log_user_prompt` is off by default,
+  `tool_result.max_bytes` is 2048 and `log_sse_deltas` is on
+  (https://learn.chatgpt.com/docs/config-file/config-reference). Export is
+  opt-in, goes to the endpoint that the user sets, and has no condition on
+  how Codex is signed in; the `otlp-http` and `otlp-grpc` exporters are
+  built from the configuration without any credential
+  (`codex-rs/core/src/otel_init.rs`). They set no compression: a body is
+  compressed only when `OTEL_EXPORTER_OTLP_COMPRESSION` or its per-signal
+  variable is set, zstd is compiled in and gzip is not, so asking for gzip
+  fails (the built-in Statsig metrics, which go to OpenAI, use zstd). Logs
+  are batched (1000 ms, 512 records, a 30 s timeout in the pinned
+  `opentelemetry_sdk` 0.31.0) and flushed at shutdown. Every log record
+  carries `user.email` and `user.account_id`
+  (`codex-rs/otel/src/events/shared.rs`), which the documentation does not
+  mention; `codex.tool_result` log records carry the full `arguments` of
+  the tool and up to `tool_result.max_bytes` of its output
+  (`codex-rs/otel/src/tool_result.rs`). `codex.sse_event` of kind
+  `response.completed` carries input, output, cached, cache-write and
+  reasoning tokens and `ttft_ms`; `codex.api_request` carries duration and
+  status. `codex.turn_cost` (`usage.estimated_usd`), which the
+  documentation does not mention, is emitted only with an OTLP exporter;
+  under a ChatGPT sign-in it is the ChatGPT backend's estimate, polled
+  about every 150 s, emitted only when every response of the turn has
+  settled, and absent, not zero, when unknown
+  (`codex-rs/app-server/src/turn_cost_worker.rs`). Anonymous analytics go
+  to OpenAI separately unless `[analytics] enabled = false`.
+- **Hooks, Claude Code** (read on 2026-12-08). Claude Code has hooks of
+  type `http`, which POST the event as JSON, and of type `command`; an
+  answer with `hookSpecificOutput.permissionDecision = "deny"` stops a tool
+  call (https://code.claude.com/docs/en/hooks). The headers of an `http`
+  hook expand environment variables only, so such a hook cannot read a
+  token kept in the plugin's data directory; a `command` hook in exec form
+  can (`${CLAUDE_PLUGIN_DATA}`), and calls ngx_mruby with `curl`. MCP tools
+  pass through `PreToolUse` as `mcp__<server>__<tool>`, and
+  `UserPromptSubmit` can stop a prompt. A plugin ships hooks in a
+  `hooks.json` that its `plugin.json` names, so installing it wires them
+  without editing the user's settings. A failed call lets the tool run
+  (fail open) unless `onFailure: "block"` is set; the default timeout is
+  600 s.
+- **Hooks, Codex** (read on 2026-12-09). Hooks are on by default
+  (`[features] hooks = false` turns them off) and come from `hooks.json`
+  (system, `~/.codex`, a trusted project's `.codex/`), inline `[hooks]`,
+  managed requirements, or a plugin (`hooks/hooks.json` or a `hooks` entry
+  of `.codex-plugin/plugin.json`) (https://learn.chatgpt.com/codex/hooks).
+  Handlers are `command` and `mcp_tool`. A `PreToolUse` hook denies a call
+  by exiting with 2 and writing the reason to stderr, or with
+  `hookSpecificOutput.permissionDecision = "deny"`; `ask` is not
+  supported. `UserPromptSubmit` can block. `PostModelRequest` receives
+  `token_usage`, `response_id` and the attempt number, and cannot block.
+  The default timeout is 600 s (1 s for `SessionEnd` and `Interrupt`). A
+  hook that is not managed runs only after the user reviews and trusts it
+  (`/hooks` in the CLI); trust is recorded against the hook's hash, so a
+  changed hook or a changed script of a plugin is reviewed again. The page
+  states no general rule for a command hook that fails or times out, and a
+  malformed `PreToolUse` answer lets the tool run. The source has a
+  per-handler `onFailure` (`continue` by default, or `block`) that the
+  documentation does not describe (`codex-rs/protocol/src/hooks.rs`); its
+  tests use managed hooks only. The `notify` setting runs a program only at
+  the end of a turn.
+- **Antigravity CLI** (read on 2026-12-09). A plugin is a directory with
+  `plugin.json` (or `.antigravity-plugin/plugin.json`, which takes
+  precedence and can sit beside `.claude-plugin/` in one repository), and
+  optional `mcp_config.json`, `hooks.json`, `skills/`, `agents/` and
+  `rules/`; a root `.mcp.json` is ignored
+  (https://antigravity.google/docs/build-plugins/). It is installed with
+  `agy plugin install` from a GitHub URL or a local path
+  (https://antigravity.google/docs/plugins/). A plugin cannot set
+  `settings.json` keys or environment variables. Hooks are `command` hooks
+  only, loaded from `.agents/hooks.json`, `~/.gemini/config/hooks.json` and
+  plugins, on `SessionStart`, `PreToolUse`, `PostToolUse`,
+  `PreInvocation`, `PostInvocation` and `Stop`, with a default timeout of
+  30 s; the input is JSON in camelCase with `conversationId`,
+  `transcriptPath`, `lastUserInput` and, for tool events, `toolCall`
+  (https://antigravity.google/docs/hooks/). A `PreToolUse` hook denies by
+  exiting 0 with `{"decision":"deny"}`; exit codes do not block. User and
+  workspace hooks fail open on errors since 1.5.25, and a deny on a tool
+  without static permission resources is honored only from 1.5.27
+  (https://github.com/google-antigravity/antigravity-cli/blob/main/CHANGELOG.md).
+  The documented hook input has no token counts. The CLI documents no
+  OpenTelemetry export; the SDK documents tracing hooks with a console
+  exporter and suggests an OTLP exporter for production without naming a
+  transport, endpoint or variable
+  (https://antigravity.google/docs/sdk/observability/), and a request for
+  OTLP export in the CLI is open, labeled and assigned, with no comment
+  from Google (https://github.com/google-antigravity/antigravity-cli/issues/366).
+  In API key mode (`"modelProvider": "gemini"` in
+  `~/.gemini/antigravity-cli/settings.json` and `GEMINI_API_KEY` in the
+  environment), `GOOGLE_GEMINI_BASE_URL` names another endpoint, for the
+  CLI only; the example is an https origin without a path
+  (https://antigravity.google/docs/install/,
+  https://antigravity.google/docs/models/). The CLI's source is not
+  public.
+- **Remote MCP servers** (read on 2026-12-09). The agent connects to a
+  remote MCP server over Streamable HTTP. Two revisions of the protocol are
+  in use, and a server may serve both on one endpoint
+  (https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning).
+  In 2025-11-25, the client starts with `initialize`, may receive
+  `Mcp-Session-Id` and send it on every later request, may open a GET
+  stream that carries server-to-client requests, resumes with
+  `Last-Event-ID`, and ends with DELETE
+  (https://modelcontextprotocol.io/specification/2025-11-25/basic/transports).
+  In 2026-07-28 there is no session and no handshake: every request is its
+  own POST with `MCP-Protocol-Version`, `Mcp-Method` and, for
+  `tools/call`, `resources/read` and `prompts/get`, `Mcp-Name` (Base64 in
+  the form `=?base64?...?=` when not safe ASCII), and the version and
+  capabilities in `params._meta`; a server that processes the body rejects
+  a header that differs from the body with 400, and an intermediary that
+  enforces policy from these headers should trust them only when the
+  version is one that requires that check
+  (https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http).
+  The server answers each POST with `application/json` or an SSE stream,
+  as it chooses; the specification says nothing on `Content-Length` or
+  chunked bodies, and asks servers to send `X-Accel-Buffering: no` on SSE.
+  Changes of the tool list come on a `subscriptions/listen` POST stream;
+  `tools/list` is paginated, must not vary by connection but may vary with
+  the request's authorization, and carries `ttlMs` and `cacheScope`;
+  `tools/call` may answer `input_required`, after which the client sends
+  the same call again with a new id
+  (https://modelcontextprotocol.io/specification/2026-07-28/server/tools,
+  https://modelcontextprotocol.io/specification/2026-07-28/changelog).
+  Claude Code's v2 client runtime, the default on recent versions, asks
+  each HTTP server whether it supports 2026-07-28 and uses it where it
+  does; `MCP_PROTOCOL_NEGOTIATION=legacy` keeps the earlier handshake
+  (https://code.claude.com/docs/en/mcp). Authorization is optional; a
+  server that uses OAuth must accept only tokens issued for it as the
+  audience (RFC 8707) and must not pass the client's token through to an
+  upstream API, and the client must not send the token to anyone else
+  (https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization).
+  A server protected by OAuth therefore cannot be relayed as it is: either
+  a token issued for the upstream would be sent to ngx_mruby, or ngx_mruby
+  would be a resource server of its own and a separate OAuth client of the
+  upstream, with consent per client
+  (https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices).
+  These token rules concern OAuth; the non-normative pages say that
+  Streamable HTTP servers may use bearer tokens, API keys or custom
+  headers, with OAuth recommended
+  (https://modelcontextprotocol.io/docs/2026-07-28/learn/architecture), and
+  no page says whether a separate gateway may forward a header credential
+  that the user configured. Claude Code adds a server with
+  `claude mcp add --transport http NAME URL --header "Name: value"` and
+  has no command that changes the URL of an existing server; `${VAR}` in
+  `url` and `headers` keeps it changeable, and credential names such as
+  `ANTHROPIC_API_KEY` expand to empty there
+  (https://code.claude.com/docs/en/mcp). Codex takes `url`,
+  `bearer_token_env_var`, `http_headers` and `env_http_headers` under
+  `[mcp_servers.NAME]` (https://learn.chatgpt.com/codex/extend/mcp);
+  `codex mcp add --url` sets only the bearer variable and the OAuth
+  options, so other headers are written into `config.toml`
+  (`codex-rs/cli/src/mcp_cmd.rs` at `a5a21d4`).
 
 ### 4.2 Cases
 
@@ -199,25 +411,57 @@ subscription track supports Codex (section 7).
    extend through the plugin's skills; the agent's own permission settings
    stay in force, and the rules add to them.
 3. **A warning before the limit.** From the telemetry, ngx_mruby counts the
-   work of the day; a `UserPromptSubmit` hook answers with a warning, or
-   stops the prompt, when a threshold that the user set is reached.
-4. **MCP behind ngx_mruby** (after the model traffic, decision 5): remote
-   MCP servers with header tokens get a tool allow-list, pinned tool
-   descriptions (a changed description stops the call) and a record of
-   calls, without any model credential.
+   work of the day, in tokens and in estimated cost; a `UserPromptSubmit`
+   hook answers with a warning, or stops the prompt, when a threshold that
+   the user set is reached. For Claude Code, when the user chooses it in
+   the setup, the status line command also passes the plan usage
+   (`rate_limits`, section 4.1) to ngx_mruby, and a threshold can be set on
+   the used share of the five-hour or the seven-day window (decision 8).
+   The setup shows the exact lines that it would write to `statusLine` in
+   the user's `~/.claude/settings.json`, writes them only after the user
+   agrees, keeps the output of a status line that is already there, and
+   the undo restores the file. Codex passes no plan usage, and Antigravity
+   CLI exports no telemetry, so this case does not apply to it.
+4. **MCP behind ngx_mruby** (after the model traffic, decision 5). Remote
+   MCP servers that authenticate with a header credential are reached
+   through ngx_mruby, which keeps a tool allow-list, pins the tool
+   definitions that the user approved (a changed definition stops the call
+   until the user approves it again) and records the calls, without any
+   model credential. The specification does not require clients to pin
+   definitions; the MCP project's guide for local servers names
+   definitions that change after approval as a threat and recommends
+   clients that record them at approval and ask again when they change
+   (https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/local-server-security,
+   read on 2026-12-09). The upstream's credential stays in the agent's MCP
+   settings, and ngx_mruby relays it unchanged (a choice of the sessions,
+   step 3 of section 5). Servers protected by OAuth are out of scope
+   (section 4.1).
 
 ### 4.3 What the companion must not do
 
 - Ask for, store or forward a subscription token; it never stands between
-  the agent and the provider in this track.
+  the agent and the provider in this track. It does not set
+  `ANTHROPIC_BASE_URL`, or a Codex model provider with
+  `requires_openai_auth`: either sends the sign-in to the kit (section
+  4.5).
 - Log `tool_input` (commands, file contents) or prompts by default; the
   hook's JSON carries them whatever the telemetry settings are.
+- Store `user.email`, `user.account_id`, or the arguments or output of a
+  tool from Codex's telemetry: the receiver drops them before it stores
+  anything, whatever `tool_result.max_bytes` is (decision 7).
+- Change the status line without the user's agreement in the setup
+  (decision 8).
+- Store the credential of an upstream MCP server: it stays in the agent's
+  MCP settings and passes through unchanged.
 - Answer anything but its own requests: listen on 127.0.0.1, check Host
   and Origin, and require a token from the hook (the plugin keeps it in its
   data directory).
 - Be slow: each tool call waits for the hook, so the hook has a short
-  timeout (seconds, not the default 600) and fails open unless the user
-  chooses to block.
+  timeout (seconds, not the default of the agent) and fails open unless the
+  user chooses to block. Blocking does not rely on an undocumented
+  setting: when the user chooses it, the kit's own hook command exits 2
+  (Claude Code, Codex) or answers `deny` (Antigravity CLI) when ngx_mruby
+  does not answer in time.
 
 ### 4.4 What exists in v3 and what is built
 
@@ -243,8 +487,57 @@ sessions, because they measure different things (what passed the proxy,
 what the agent reported). The setup shows the four lines for the `env`
 block of `~/.claude/settings.json` (telemetry enabled, the logs exporter,
 `http/json`, the endpoint), writes them only with `--yes`, and the undo
-restores the file. Not built: Codex on this track (section 7), and the
+restores the file. Not built: Codex and Antigravity CLI on this track
+(decisions 7 and 9), the status line option of case 3 (decision 8), and the
 metrics and traces of Claude Code, which the events make unnecessary.
+
+### 4.5 What the providers' terms say (read on 2026-12-09)
+
+- **Anthropic.** The legal and compliance page forbids collecting,
+  storing or intermediating claude.ai credentials or session tokens, and
+  routing requests through a subscriber's credentials on behalf of users
+  (https://code.claude.com/docs/en/legal-and-compliance). With a claude.ai
+  sign-in, setting `ANTHROPIC_BASE_URL` sends the sign-in's token to that
+  URL (https://code.claude.com/docs/en/llm-gateway,
+  https://code.claude.com/docs/en/llm-gateway-protocol), so the
+  subscription track never sets it. The Consumer Terms (effective
+  2025-10-08; https://www.anthropic.com/legal/consumer-terms) forbid
+  access by automated means without an API key or permission, harvesting
+  data from the Services, and sharing credentials. Neither page mentions
+  Claude Code's telemetry, hook events or status line input sent to a
+  local service, and neither says whether that falls under those clauses.
+- **OpenAI.** The Terms of Use (effective 2026-01-01;
+  https://openai.com/policies/terms-of-use/), the Service Terms (updated
+  2026-11-13; https://openai.com/policies/service-terms/), the Usage
+  Policies (effective 2026-11-20;
+  https://openai.com/policies/usage-policies/) and the Codex pages on
+  sign-in, pricing, hooks, MCP, security and configuration
+  (https://learn.chatgpt.com/codex/auth,
+  https://learn.chatgpt.com/codex/pricing,
+  https://learn.chatgpt.com/codex/hooks,
+  https://learn.chatgpt.com/codex/extend/mcp,
+  https://learn.chatgpt.com/codex/security,
+  https://learn.chatgpt.com/docs/config-file/config-advanced) say nothing
+  for or against sending Codex's own telemetry or hook events to a local
+  service while signed in with ChatGPT; Codex's pages describe both as
+  going to a destination that the user chooses. The Terms of Use forbid
+  extracting data or output by automated or programmatic means, and
+  sharing credentials (under "Registration"); whether the first reaches a
+  receiver of the events that Codex itself exports is not stated. A custom
+  model provider with `requires_openai_auth = true` can send a ChatGPT
+  sign-in to a proxy (https://learn.chatgpt.com/codex/auth); the kit does
+  not configure one.
+- **Antigravity.** Section 6 of the Additional Terms forbids using
+  credentials that Antigravity issues, such as OAuth tokens, in
+  third-party software outside its runtime, turning the harness into a raw
+  model proxy, and sharing entitlements; it names hooks and plugins among
+  the permitted ways to extend the unmodified harness, and says nothing on
+  where a hook sends its data (https://antigravity.google/terms; the page
+  shows no date). It does not mention API keys. A Gemini API key falls
+  under the Gemini API Additional Terms (effective 2026-03-23;
+  https://aistudio.google.com/docs/terms) and the Google APIs Terms of
+  Service, which forbid embedding credentials in open-source projects
+  (https://developers.google.com/terms); neither mentions a proxy.
 
 ## 5. Order of work
 
@@ -255,10 +548,29 @@ metrics and traces of Claude Code, which the events make unnecessary.
 2. **Subscription track, cases 1 to 3.** The OTLP receiver, the hook
    endpoint and the Ruby rules, on the same dashboard, under a heading of
    their own (built for Claude Code; section 4.4).
-3. **MCP (case 4 of section 4.2).** Allow-list, pinned descriptions,
-   record; later, the check that matches a `tool_use` of the model's stream
-   with the `tools/call` that the agent sends, which the survey found in
-   none of the gateways it read.
+3. **MCP (case 4 of section 4.2).** Being built in the kit's pull request
+   6, a draft. One route per upstream server, serving both revisions: a
+   2025-11-25 client's `initialize`, `Mcp-Session-Id`, GET stream and
+   DELETE pass unchanged (ngx_mruby mints and rewrites no session id), and
+   a 2026-07-28 request is decided from `Mcp-Method` and `Mcp-Name` only
+   when `MCP-Protocol-Version` is 2026-07-28 or later and `Mcp-Name`,
+   decoded, equals `params.name` of the body (400 otherwise); requests of
+   the earlier revision are decided from the body. The pin reads the whole
+   `tools/list` answer, as JSON of any length or as SSE until the final
+   response, within a stated size limit, compares tool by tool by name
+   across pages, and is kept per upstream and credential. The record joins
+   an `input_required` answer and its repeated call by tool name and
+   arguments, not by id, and does not store arguments or `inputResponses`
+   by default. The upstream's credential stays in the agent's MCP settings
+   and ngx_mruby relays it unchanged, so the kit holds no credential of its
+   own (the sessions' choice). SSE passes without buffering, and
+   `subscriptions/listen` streams get long read timeouts. Later: the check
+   that matches a `tool_use` of the model's stream with the `tools/call`
+   that the agent sends, which the survey found in none of the gateways it
+   read. ngx_mruby gets a test for each capability that the step needs and
+   that `test/t/cases/` does not run yet (an upstream `application/json`
+   answer without `Content-Length` read by `body_json`, an SSE answer read
+   event by event).
 
 A capability that a step needs from ngx_mruby has its test in ngx_mruby
 (`test/t/cases/`). Step 1 added none: it uses the SSE event filter
@@ -281,8 +593,8 @@ stream's usage, the setup of its agent, its plugin manifest) lives in a
 directory per provider and follows that provider's changes; the dashboard,
 the record format, the Ruby rules framework and the compose file are one.
 A plugin for Antigravity CLI is planned as a third directory of the same
-repository (section 7). The name covers both tracks and the Ruby handlers that
-the agent adds; it says neither "monitor", which leaves out the controls,
+repository (decision 9, section 7). The name covers both tracks and the
+Ruby handlers that the agent adds; it says neither "monitor", which leaves out the controls,
 nor "gateway", which the subscription track is not.
 
 The names do not name an agent. Anthropic's page says "you can't use the
@@ -300,28 +612,35 @@ text, which agents it works with (read on 2026-12-08 and 2026-12-09).
 
 ## 7. Open points
 
-- Whether the repository is public from its first commit (asked when it is
-  created, after the conventions of the existing repositories are read).
-- Whether Claude Code and Codex, at the installed versions, send their
-  session headers to a custom base URL (API key track).
-- Whether a statusline command can pass the subscriber's `rate_limits` to a
-  local endpoint (case 3 would use it).
-- The compression and export intervals of the agents' OTLP exporters.
-- Antigravity CLI, planned as the third plugin: in API key mode,
-  `GOOGLE_GEMINI_BASE_URL` points it at the proxy, but the Gemini API is
-  outside the protocols of the v3 plan (item 13 of section 7 of
-  `docs/proposals/v3-plan.md`), so the API key track needs a decision to
-  widen that scope. Section 6(a) of its terms forbids using rights or
-  credentials that Antigravity's services issue, such as OAuth tokens, in
-  third-party software outside the official Antigravity runtime
-  (https://antigravity.google/terms). Its CLI supports only `command` hooks
-  (https://antigravity.google/docs/hooks), and its OpenTelemetry tracing is
-  described for the SDK, not for the CLI
-  (https://antigravity.google/docs/sdk/observability) (read on
-  2026-12-08 and 2026-12-09). Its plugin format is to be read when the work
-  starts.
-- Whether OpenAI's terms say anything on sending Codex's own telemetry or
-  hook events to a local service when signed in with ChatGPT.
+- The OTLP receiver answers 415 to a compressed export, while the OTLP
+  specification requires a server to accept gzip (section 4.1). Claude
+  Code's compression of exports to the user's endpoint is not documented,
+  and Codex compresses only when asked and only with zstd. It stays open
+  because the default build of ngx_mruby has nothing that inflates a
+  request body, and adding it is a change of the default build that the
+  owner decides.
+- Which MCP revision Codex sends to a remote server; Claude Code's is
+  documented (section 4.1).
+- What ngx_mruby answers for a denied MCP call (HTTP status and JSON-RPC
+  body), so that a client that serves both revisions does not take it for
+  an older server and fall back to `initialize`.
+- Which fields a pin compares: the description only, or also the title,
+  `inputSchema`, `outputSchema` and annotations.
+- Whether `codex.turn_cost` reaches sessions of the Codex CLI; the path in
+  the source from the CLI to the worker that emits it was not traced.
+- Whether Codex's undocumented `onFailure` applies to the hooks of a
+  plugin; its tests use managed hooks only. The kit does not rely on it
+  (section 4.3).
+- Antigravity CLI: whether `GOOGLE_GEMINI_BASE_URL` takes an
+  `http://127.0.0.1` origin and a path such as `/v1beta` (decision 10
+  checks it); which terms govern a session that runs only on a Gemini API
+  key; whether hooks shipped in a plugin fail open like user and workspace
+  hooks.
+- Whether `x-claude-code-session-id` equals the telemetry's `session.id`;
+  not documented, and needed only if the dashboard joins the sessions of
+  the two tracks.
+- The MCP Tasks extension (`io.modelcontextprotocol/tasks`), which was not
+  read.
 
 ## 8. What exists already (survey of 2026-12-08)
 
