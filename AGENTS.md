@@ -47,7 +47,8 @@ section under the hero and several planned-use entries on the home page.
 Follow [Site design acceptance](docs/proposals/site.md#site-design-acceptance)
 for the rendered review and the owner's approval before merge.
 
-How it is applied:
+The rest of this section is the procedure that applies it, and it changes
+through pull requests to this file:
 
 - The GitHub release of every pre-release of v3.0.0, and of v3.0.0, starts with what the release brings and what comes next, before the behavior changes ("The GitHub release" in `docs/releases/README.md` has the form). What it brings: the measured changes against the release that the check before the tag compared it with, the capabilities and fixes that a configuration or script can use, and how to try them. What comes next: the planned capabilities that the release does not have, each written as planned, with links to the plan and to the list of uses (`docs/proposals/edge-control.md`).
 - A pull request to the development branch that adds a capability that v2

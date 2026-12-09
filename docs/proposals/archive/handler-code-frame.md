@@ -10,8 +10,8 @@ at acdc82fb1 (mruby 4.0.0, nginx 1.31.6), `master` at 0a1e8acb3 (mruby
 #502](https://github.com/matsumotory/ngx_mruby/issues/502#issuecomment-5977615799)
 (2026-10-04), and measurements made on 2026-10-15 in the container image
 `ngx-mruby-dev:22.04` (Ubuntu 22.04, gcc 11.4.0, valgrind 3.18.1) on
-aarch64. Section 4 holds the question that the owner answered, with the
-recommendation.
+aarch64. Section 4 holds the question, with the recommendation and the
+answer (a).
 
 ## 1. The problem
 

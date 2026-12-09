@@ -211,13 +211,13 @@ request that rebuilds the site rewrites them and records the change in
 3. The section of the shared dictionary directly below the hero (decision
    of 2026-12-06, "Presenting v3" in AGENTS.md): does it stay, or does the
    shared dictionary become one item of what v3 adds, with one of the
-   samples? Today the section holds the full example that the owner found
-   hard to read on 2026-12-08. If it changes, the pull request also changes
+   samples? Today the section holds the full example that was found hard to
+   read on 2026-12-08. If it changes, the pull request also changes
    "Presenting v3" in AGENTS.md and records the change in "Decisions".
 4. The planned uses on the home page (decision 2 of 2026-12-07: a few
    representative items and a link to the full list): do they stay, or do
-   they become one line and a link? The owner found the section hard to
-   read at wide screens; the layout rules of 3.2 apply either way.
+   they become one line and a link? The section was found hard to read at
+   wide screens; the layout rules of 3.2 apply either way.
 
 ## 4. Measurements of the live site (2026-12-08)
 

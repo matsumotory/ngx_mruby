@@ -32,8 +32,8 @@ change to `docs/releases/v2.7.1.ja.md` and `docs/releases/v2.7.4.ja.md` on
 change to their wording goes into both, and the merge of `master` into
 `next` brings no difference in them. The run of Claude Code and Codex of
 step 8 was done on 2026-12-08 with the version of #945. #970 also
-generates `llms.txt` and `llms-full.txt`, which the owner requested on
-2026-12-09, from the canonical Markdown pipeline for both versions and
+generates `llms.txt` and `llms-full.txt` (2026-12-09) from the canonical
+Markdown pipeline for both versions and
 languages, with development and unreleased-note status.
 
 The [current homepage direction](#homepage-direction-adopted-on-2026-12-08)
@@ -50,13 +50,13 @@ text that step 7 updates) and `gh-pages` at 59c923a, on the live site and
 the repository's GitHub settings read on 2026-10-04, and on primary sources
 on design, standards and tools (appendix D, with the date each was read).
 
-On 2026-10-04 it was decided that the introduction site at
-https://ngx.mruby.org, unchanged since 2020, to be rebuilt as part of the
+On 2026-10-04 it was decided to rebuild the introduction site at
+https://ngx.mruby.org, unchanged since 2020, as part of the
 documentation work of the v3 plan
 ([Pillar F](./v3-plan.md#pillar-f-documentation-site-examples-video)), with
 a design tuned to look slightly cyber and to lean towards open source
 software and technology, with the design quality of the owner's other sites
-as the bar, and for the documentation to be reorganized. This document says
+as the bar, and to reorganize the documentation. This document says
 how. The decisions of 2026-10-15 (section 7) set, among others, that
 the design starts from the owner's corporate site and product landing page,
 with the owner's profile site as a third reference, and is tuned towards
@@ -641,9 +641,9 @@ and temporary metadata are not repository assets. Each deployment reviews the ch
 
 ### Homepage revision requested on 2026-10-29
 
-The revision of 2026-10-29 makes the site more technical and engineer-facing,
-with richer code and terminal examples. The site answers with the actual
-HTTP exchange of a test in labelled code blocks, and adds no fictional shell
+The revision of 2026-10-29 made the site more technical and engineer-facing,
+with richer code and terminal examples. It showed the actual
+HTTP exchange of a test in labelled code blocks, and added no fictional shell
 prompt or operating-system chrome; this superseded the earlier blanket
 rejection of terminal motifs. The navy and graphite palette, the copper
 accent and the metallic SVG family that this revision introduced are
@@ -1668,10 +1668,9 @@ this section).
   recommended.
 - **Q6. Analytics.** The site launches without analytics, as recommended.
 - **Q7. Accent, type and how cyber.** Not one of the offered options. The
-  owner answered that the design starts from the design of the owner's
-  corporate site and the owner's product landing page, which the owner
-  likes, and tunes the colors and the atmosphere towards cyber, and that
-  the owner likes the design of the owner's profile site as well. Section 4
+  design starts from the design of the owner's corporate site and the
+  owner's product landing page, and tunes the colors and the atmosphere
+  towards cyber; the owner's profile site is a third reference. Section 4
   derives the design from the three sites. The means of 4.3 (the teal
   accent, the dark theme rules, monospace for code and numbers, the opaque
   header, no shadows, gradients or entrance animation) are chosen here; they
@@ -2102,15 +2101,16 @@ Pages settings, the environments and the default branch
 
 ### Rebrand family iteration, 2026-10-29
 
-The owner requested different inset colors for HTTP and stream, with a
+This iteration gave HTTP and stream different inset colors, with a
 stronger v3 LLM proxy variant. The feature marks under
 `site/public/brand/` keep those colors where the diagrams still use them;
 the rebrand made the flat C mark the identity of the site
 (`site/DESIGN.md`). Names and availability text accompany every feature
 mark; color never carries the distinction alone.
 
-The owner also clarified the documentation scope: "v2.7系は現状をしっかり描きつつ、v3は完成予定の実装や機能をベースに書いていけばよさそう".
-The agent-proxy guide therefore states the completed v3 target while labeling
+The documentation scope was set as well: the v2.7 pages describe the current
+behavior in full, and the v3 pages are written from the implementation and
+capabilities that v3 is to complete. The agent-proxy guide therefore states the completed v3 target while labeling
 current recipes and planned capabilities. The same status table is exported
 as Markdown, and the JSON index defines implemented/planned/under-design.
 Undecided details remain undecided; new art makes no performance claim.
@@ -2124,7 +2124,7 @@ rebrand (`site/DESIGN.md`); the git history of this file keeps the text.
 
 ### Remove decorative start-edge stripes, 2026-10-30
 
-The owner requested removal of the decorative vertical line beside diagrams.
+The decorative vertical line beside diagrams was removed.
 The homepage runtime container now uses an even thin neutral frame, with
 nesting and surface contrast identifying nginx and the embedded VM. The
 roadmap note has no accent rail or compensating left padding. Documentation
@@ -2134,9 +2134,9 @@ presentation only, not the execution model or machine-readable source.
 
 ### v3 use-case homepage, 2026-10-30
 
-The homepage of 2026-10-30 has v3 as the main subject, concrete first-user use cases,
-large diagrams and less introductory text; stable v2 keeps a clear secondary
-entry. The same request permitted metal reflections, depth and motion on
+The homepage of 2026-10-30 had v3 as the main subject, concrete first-user use cases,
+large diagrams and less introductory text; stable v2 kept a clear secondary
+entry. The same revision permitted metal reflections, depth and motion on
 this homepage; the rebrand replaced them with the flat design of
 `site/DESIGN.md`, so no page has a gradient or a shadow. Decorative
 start-edge vertical rails remain prohibited.
