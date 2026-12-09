@@ -1,0 +1,59 @@
+name: public-text
+
+# Checks what a pull request publishes against "What public records hold"
+# in AGENTS.md: the lines that it adds, the messages of its commits, and its
+# title and body (.github/scripts/check_public_text.py; "Public text" in
+# docs/test/README.md). Its author runs the same command before marking the
+# pull request ready; the run here also covers the title and the body,
+# which live on GitHub and change when they are edited, and pull requests
+# whose authors did not run it.
+#
+# It runs on every ready pull request, whatever its base and files, and
+# again when the title or the body is edited. A draft runs nothing (the
+# job's if), and marking it ready for review starts the run.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      # The merge commit of the pull request, with the whole history, so that
+      # the merge base of its two parents (the base and the head) and the
+      # commits of the pull request are there.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Test the check
+        run: python3 .github/scripts/test_check_public_text.py
+
+      # The title and the body come through the environment and are written
+      # to files, so that no text of the pull request becomes part of the
+      # script. The first parent of the merge commit is the base, the second
+      # the head.
+      - name: Check the pull request
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s\n' "$PR_TITLE" > "$RUNNER_TEMP/title.txt"
+          printf '%s\n' "$PR_BODY" > "$RUNNER_TEMP/body.txt"
+          python3 .github/scripts/check_public_text.py HEAD^1 HEAD^2 \
+            --title-file "$RUNNER_TEMP/title.txt" --body-file "$RUNNER_TEMP/body.txt"
