@@ -252,8 +252,8 @@ in the AI application and its services.
 
 ## Color and typography
 
-The owner requested replacement of the steel palette and previous faces
-on 2026-12-08 because they were difficult to read. Light mode now uses a
+The steel palette and the previous faces were replaced on 2026-12-08
+because they were difficult to read. Light mode now uses a
 white page, near-black text and neutral gray surfaces. Dark mode uses a
 neutral charcoal page and light text. A restrained ruby accent identifies
 the primary action, current location and focus; it is not an annotation
@@ -418,7 +418,7 @@ copy, ordering and unequal prose/code widths are superseded by this file.
 
 ### Reading-order correction, 2026-12-08
 
-The owner found the deployed overview difficult to read: headings and
+The deployed overview was difficult to read: headings and
 paragraphs were disconnected, example reading order was unclear, repeated
 rows left large gaps, and copy feedback shifted the code. The earlier
 acceptance emphasized aligned outer edges, absence of overflow and copied

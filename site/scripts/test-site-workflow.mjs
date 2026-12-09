@@ -1,7 +1,7 @@
 // The wiring of .github/workflows/site.yml and its local counterpart
 // scripts/check-ci.sh (npm run check:ci), without a build or a browser.
-// The owner decided on 2026-11-02 that pull requests do not run site.yml:
-// it runs on a push to next and on a dispatch, builds, checks without a
+// Pull requests do not run site.yml ("Decisions" of docs/HANDOFF.md,
+// 2026-11-02): it runs on a push to next and on a dispatch, builds, checks without a
 // browser, deploys and checks the published site, and every check of its
 // build job also runs in npm run check:ci, with the browser checks.
 import assert from 'node:assert/strict';
