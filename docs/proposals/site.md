@@ -576,7 +576,7 @@ API decision:
 7. The visual language is that of `site/DESIGN.md` (the rebrand replaced
    the dark navy/graphite and metallic direction of this item). Publish
    coherent iterations after the normal PR, independent-review and
-   deployment checks; the owner authorized iterative site deployment on
+   deployment checks; iterative deployment of the site is allowed since
    2026-10-29. This is not authorization for a v3 software release. No new external service, account, payment or
    authentication change is needed for these static site capabilities.
 
@@ -624,8 +624,8 @@ The export and first two source corrections are implemented; this is not
 a claim that agent-assisted implementation coverage is complete. The next content pass will connect prerequisites,
 complete examples, errors and verification before broadening the landing page.
 
-The owner selected logo direction C on 2026-10-29, for its balance in black
-and white. The metallic treatment with a gold inset that was chosen the same
+Logo direction C was selected on 2026-10-29, for its balance in black and
+white. The metallic treatment with a gold inset that was chosen the same
 day for large displays is replaced by the rebrand: the site and the sharing
 cards use the flat C mark (`site/DESIGN.md`, "Components"). The favicon uses
 white on an opaque dark tile for visibility in either browser tab theme. The
@@ -639,7 +639,7 @@ and existing links. Source geometry, surface treatment and favicon background
 are distinct. The reference photographs, kit builder, kit README, QA sheet
 and temporary metadata are not repository assets. Each deployment reviews the changed favicon, header and home together.
 
-### Homepage revision requested on 2026-10-29
+### Homepage revision of 2026-10-29
 
 The revision of 2026-10-29 made the site more technical and engineer-facing,
 with richer code and terminal examples. It showed the actual

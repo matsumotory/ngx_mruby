@@ -3072,29 +3072,28 @@ checking whether a decision fits the evidence and requirements.
      ties the site to Ruby. It replaces the copper accent. Written into
      `site/DESIGN.md` by #946.
 - **2026-12-08, AI gateway specialization and the site rebuild.** Adopted
-  decision of the owner. The owner expects HTTP forwarding to become basic
-  infrastructure and operator control to move toward the layer that
-  combines an AI application's models, agents and MCP components. The
-  owner described the goal for ngx_mruby as
-  「それに最適化して支援できるといいなと思ってる」. v3 specializes in
-  that AI gateway layer. The model API relay in v3.0.0-beta.1 is the first
-  implementation, and MCP tool policy remains planned. The
+  decision. The working hypothesis is that HTTP forwarding becomes basic
+  infrastructure and that more of the control operators need moves to the
+  layer that combines an AI application's models, agents and MCP
+  components. ngx_mruby's goal is to be optimized for that layer and to
+  support it, so v3 specializes in that AI gateway layer. The model API
+  relay in v3.0.0-beta.1 is the first implementation, and MCP tool policy
+  remains planned. The
   [public beta.1 report](https://research.sakura.ad.jp/blog/ngx-mruby-v3-beta1-report)
   describes the earlier research framing and the measured implementation.
   [The plan](proposals/v3-plan.md#1-purpose) records the development
   direction. The site explains that direction, uses the new heading and
   replaces the earlier dedicated shared dictionary section and planned-use
-  listing with a budget example and a short roadmap entry. The owner
-  authorized replacement of the palette and faces from #946. The rebuild
-  uses the middleware OSS layout, static code samples and documentation
+  listing with a budget example and a short roadmap entry. The rebuild
+  may replace the palette and faces of #946, and uses the middleware OSS
+  layout, static code samples and documentation
   paths set out in the [current homepage direction](proposals/site.md#homepage-direction-adopted-on-2026-12-08).
   The owner reviews the rendered pages before approving a merge. Scope:
   v3's positioning and the site. The code work follows the existing plan.
-- **2026-12-08, acceptance and deployment of the rebuilt site.** The owner
-  approved the shown design and requested in-app browser verification and
-  deployment: 「内部ブラウザでしっかりやってくれ。あと一旦良さそうなのでデプロイしてみて」.
-  This supplies the screen approval required for
-  [#956](https://github.com/matsumotory/ngx_mruby/pull/956). Final browser
+- **2026-12-08, acceptance and deployment of the rebuilt site.** The shown
+  design was approved, with verification of the pages in a browser and a
+  deployment as the next steps. This supplies the screen approval required
+  for [#956](https://github.com/matsumotory/ngx_mruby/pull/956). Final browser
   acceptance, independent review and the normal merge checks still apply.
   Rationale: inspect the real reader journeys before publishing the
   accepted design. The PR records the verification and deployment result.
@@ -3817,7 +3816,7 @@ Taken up and still open: none.
 | Follow-up | Target branch | Waits for |
 |---|---|---|
 | The merge of `master` into `next` that brings [#972](https://github.com/matsumotory/ngx_mruby/pull/972) (what public records hold). Besides the usual merge, the pull request translates into Japanese what #972 changes in the English pages that have a Japanese page on `next`: the first paragraph, steps 2 to 4 of "Continuing shared work" and the line on Q1 and Q4 of `docs/DEVELOPMENT.md` (`docs/ja/DEVELOPMENT.md`); and, in `docs/test/README.md` (`docs/ja/test/README.md`), the four places that add the check of the published text (the list of local checks, the checks that also run in CI, the commands that every pull request runs, and the workflows and when they run), the new section "Public text", the CodeQL paragraph and the procedure for a moved gem head. The three places of `docs/releases/README.md` that #972 changes (the paragraph on "Why it changed", the paragraph on a fix that changes behavior used as specified, and the line before the steps of the merge from the advisory's fork) already have their Japanese text in `docs/ja/releases/README.md`, written by [#973](https://github.com/matsumotory/ngx_mruby/pull/973). It keeps the lines that #973 rewrote on `next` (the opening of "Presenting v3" in `AGENTS.md` and the rows of this file that named the tools doing the work), which `master` does not have. The comment of `build_config.rb` on mruby-encoding that names who decided is rewritten by the next pull request that changes `build_config.rb`, whose build and comparison run anyway. | `next` | Nothing: #972 was merged into `master` on 2026-12-09 at 23:20 JST as `853b2286e` |
-| `.github/scripts/check_public_text.py` misses some statements of who decided: in Japanese, 「オーナーは」 followed later in the sentence by 決め or 選び (its pattern needs 「オーナーの」 and a noun such as 決定), and in English "the owner answered", "found", "asked", "requested" and "clarified". [#973](https://github.com/matsumotory/ngx_mruby/pull/973) rewrote by reading the lines of this kind that it found on `next`. To do: add the patterns, with cases in `.github/scripts/test_check_public_text.py`, and rewrite what `--all` then reports on `master` | `master` | Ready to start |
+| `.github/scripts/check_public_text.py` misses some statements of who decided: in Japanese, 「オーナーは」 followed later in the sentence by 決め or 選び (its pattern needs 「オーナーの」 and a noun such as 決定), and in English "the owner answered", "found", "asked", "requested", "clarified", "accepted", "selected", "authorized" and "expects". [#973](https://github.com/matsumotory/ngx_mruby/pull/973) rewrote by reading the lines of this kind that it found on `next`. To do: add the patterns, with cases in `.github/scripts/test_check_public_text.py`, and rewrite what `--all` then reports on `master` | `master` | Ready to start |
 | Merge `master` into `next` after each merge into `master`. Model: #573. | `next` | The merge of `master` at `ec10e9fce` (#950, the 2.x pages, after #947) into `next` is [#951](https://github.com/matsumotory/ngx_mruby/pull/951), merged on 2026-12-08 at 06:52 JST as `e95f5631c`; before it, the merge of `master` at `27d595924` (#943, the check of the 2.7.20 notes, where the tag `v2.7.20` is) was [#944](https://github.com/matsumotory/ngx_mruby/pull/944), merged on 2026-12-07 at 22:52 JST as `9f38be6fb`; before it, [#942](https://github.com/matsumotory/ngx_mruby/pull/942) brought `f58d07541` (#941), merged at 21:32 JST as `38641532c`. Next: the merge of `master` at `1d4ecdb2b` (#957, the OpenSSL requirement sentence of the README) into `next`, in [#963](https://github.com/matsumotory/ngx_mruby/pull/963), which also brings into the README of `next` the sentence of `master` on the nginx versions that v2 builds with (an earlier merge had kept the shorter sentence of `next`) |
 | A rebrand of the site after a survey of technology sites and design skills, decided with the owner and written in `site/DESIGN.md` | `next` | Done: [#946](https://github.com/matsumotory/ngx_mruby/pull/946) (the decisions of 2026-12-08 under "Decisions") was merged on 2026-12-08 at 04:02 JST as `27c596524`; the "should fix" items of its last check (the language of code fences, a result mark that broke inside a constant on phones, four sentences of the home page) are fixed in [#949](https://github.com/matsumotory/ngx_mruby/pull/949). It also carries the hero and the planned uses of the home page of the decisions of 2026-12-07, and of the site fixes (the row below) the copy button that covered the first line of code (now in the title row of every block) and the marker of an h2 (removed) |
 | The site fixes from the design review of 2026-12-07: on phones, a JSON key that wraps pulls its ":" onto the line before (the diagrams and the order of the agent-proxy guide are done in #945); the Japanese pages mix terms (参照のプロキシ and リファレンス実装のプロキシ, プロバイダ and プロバイダー) and have parentheses and noun endings against the Japanese copy rules. Done in #946: the sentence on the history of alpha.5 and rc2 on the home page, the copy button, the marker of an h2, the hero and the planned uses | `next` | Done: [#952](https://github.com/matsumotory/ngx_mruby/pull/952) was merged on 2026-12-08 at 13:12 JST as `095c058c2`. |
