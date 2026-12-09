@@ -95,8 +95,8 @@ readyのPRは必要なジョブだけを実行し、全体を約15分で終え�
 
 | 分類 | パス | readyのPRが実行するワークフロー |
 |---|---|---|
-| `code` | `src/`、`mrbgems/`、`mruby/`、`dependence/`、`build_config.rb`、`build_config.rb.lock`、`configure`、`configure.in`、`config.in`、`Makefile.in`、`build.sh`、`nginx_version`、他の分類にない全パス | `test.yml`の`build`マトリクスのうち下の表の標準の4セル、`soak`、`perf`。`examples`と`codeql`は、それぞれのパスフィルタに従って動く。`nginx-tests`は作者が手元で流す。オブザーバビリティのガイドのケースも、全セルの実行でだけ動くので、[OpenTelemetry](#opentelemetry)が挙げる変更では作者が手元で流す |
-| `tests` | `test/`、`test.sh`、`.github/workflows/test.yml` | `test.yml`の標準の4セル。`soak`が真ならソーク、`perf`が真なら比較。`test.sh`か`test/nginx-tests/`を変えたときは、作者が手元でnginx-testsも流す。オブザーバビリティのガイドのケースは全セルの実行でだけ動くので、[OpenTelemetry](#opentelemetry)が挙げる変更では、作者が手元で流す |
+| `code` | `src/`、`mrbgems/`、`mruby/`、`dependence/`、`build_config.rb`、`build_config.rb.lock`、`configure`、`configure.in`、`config.in`、`Makefile.in`、`build.sh`、`nginx_version`、他の分類にない全パス | `test.yml`の`build`マトリクスのうち下の表の標準の4セル、`soak`、`perf`。`examples`と`codeql`は、それぞれのパスフィルタに従って動く。`nginx-tests`は作者が手元で流す。ガイド「OpenTelemetryでリクエストを追跡する」のケースも、全セルの実行でだけ動くので、[OpenTelemetry](#opentelemetry)が挙げる変更では作者が手元で流す |
+| `tests` | `test/`、`test.sh`、`.github/workflows/test.yml` | `test.yml`の標準の4セル。`soak`が真ならソーク、`perf`が真なら比較。`test.sh`か`test/nginx-tests/`を変えたときは、作者が手元でnginx-testsも流す。ガイド「OpenTelemetryでリクエストを追跡する」のケースは全セルの実行でだけ動くので、[OpenTelemetry](#opentelemetry)が挙げる変更では、作者が手元で流す |
 | `docs` | `docs/`、トップレベルにあるMarkdownのファイル、`AUTHORS`、`LEGAL`、`LICENSE`、`MITL` | ジョブなし。手元で検査：[サイトのCI](#サイトのci)（`next`）、[v2系のページの検査](#サイトの2xページ)（`master`） |
 | `site` | `.github/workflows/site.yml`と`site/` | ジョブなし。`docs`と同じ |
 | `examples` | `examples/` | examples。サイトは`docs`と同じ扱い。`examples/agent-proxy`のうちnginxが動かすファイル(`nginx.conf`、`proxy.rb`、`tables.rb`)は、`agent_reference.rb`とシナリオ`reference_stream_50`が動かすので、`tests`、`soak`、`perf`にも数える。examplesは、自分のパスフィルタで、`examples/agent-proxy`のモックのプロバイダである`test/soak/mock_llm.rb`の変更でも動く |
@@ -488,7 +488,7 @@ nginx：`test.sh`は、nginxのconfigureのオプション(`NGINX_DEFAULT_OPT`)�
 
 ### OpenTelemetry
 
-`test/t/cases/guide_observability.rb`は、オブザーバビリティのガイド([docs/ja/guides/observability.md](../guides/observability.md))のサンプルを動かします。nginxの[`ngx_otel_module`](https://nginx.org/en/docs/ngx_otel_module.html)は、リクエストのspanを送ります。そのspanの属性の変数には、mrubyのlogハンドラが使用量を代入します。ケースは、OTLPレシーバーが受け取ったspanを比べます。このモジュールはngx_mrubyに入っていないので、`test.sh`は、`TEST_SH_OTEL=1`のときだけモジュールをビルドし、ケースを動かします。
+`test/t/cases/guide_observability.rb`は、ガイド「OpenTelemetryでリクエストを追跡する」([docs/ja/guides/observability.md](../guides/observability.md))のサンプルを動かします。nginxの[`ngx_otel_module`](https://nginx.org/en/docs/ngx_otel_module.html)は、リクエストのspanを送ります。そのspanの属性の変数には、mrubyのlogハンドラが使用量を代入します。ケースは、OTLPレシーバーが受け取ったspanを比べます。このモジュールはngx_mrubyに入っていないので、`test.sh`は、`TEST_SH_OTEL=1`のときだけモジュールをビルドし、ケースを動かします。
 
 ```console
 $ TEST_SH_OTEL=1 sh test.sh

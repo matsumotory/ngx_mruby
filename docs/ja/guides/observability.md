@@ -12,7 +12,7 @@ v3系では、次の3つを組み合わせます。
 
 ## サンプル
 
-locationは、Messages APIのストリームを中継し、リクエストごとにトレースを送ります。イベントフィルタは、`message_start`の入力トークン数と`message_delta`の出力トークン数をstoreに置きます。logハンドラは、その2つを、spanの属性が読む変数に代入します。どちらかのイベントが届く前にストリームが終わると、届かなかったイベントの値を入れる変数は、既定値の`-`のままです。locationは、トレースのIDの`$otel_trace_id`を、レスポンスヘッダ`X-Trace-Id`でクライアントに返します。テストでは、イベントフィルタのガイドにある、ポート18226のserverがモデルAPIの代わりに応答し、テストのOTLPレシーバーがコレクターの代わりにポート18229で待ち受けます。
+locationは、使用量を`message_start`と`message_delta`のイベントで返すモデルAPIのストリームを中継し、リクエストごとにトレースを送ります。リファレンス実装のプロキシが中継するAPIとその出典は、[モデルAPIの中継のガイド](agent-proxy.md)にあります。イベントフィルタは、`message_start`の入力トークン数と`message_delta`の出力トークン数をstoreに置きます。logハンドラは、その2つを、spanの属性が読む変数に代入します。どちらかのイベントが届く前にストリームが終わると、届かなかったイベントの値を入れる変数は、既定値の`-`のままです。locationは、トレースのIDの`$otel_trace_id`を、レスポンスヘッダ`X-Trace-Id`でクライアントに返します。テストでは、イベントフィルタのガイドにある、ポート18226のserverがモデルAPIの代わりに応答し、テストのOTLPレシーバーがコレクターの代わりにポート18229で待ち受けます。
 
 ```sample
 label: development
@@ -40,7 +40,7 @@ make -j4 ngx_otel_module
 sudo cp ngx_otel_module.so /path/to/nginx/modules/
 ```
 
-`git checkout`で指定したコミットは、このリポジトリのテストがビルドするコミットです。その`CMakeLists.txt`は、`cmake`の実行中にgRPC v1.49.4とopentelemetry-cpp v1.23.0をGitHubから取得します。取得する量は約630MBです。ビルドしたら、`nginx.conf`の先頭でモジュールを読み込みます。ngx_mrubyを動的モジュールにしている場合は、この行を、ngx_mrubyのモジュールを読み込む行の後に書きます。
+`git checkout`で指定したコミットは、このリポジトリのテストがビルドするコミットです。その`CMakeLists.txt`は、`cmake`の実行中にgRPC v1.49.4とopentelemetry-cpp v1.23.0をGitHubから取得します。取得する量は約630MBです。ビルドしたら、`nginx.conf`の先頭でモジュールを読み込みます。ngx_mrubyも動的モジュールにしている場合、2つの`load_module`の行の順序は結果に影響しません。ngx_mrubyは、nginxが設定を読むときに自分のlogハンドラをlogフェーズの先頭へ移すので、どちらの順序でも、`ngx_otel_module`のlogハンドラより先に動きます。
 
 ```nginx
 load_module modules/ngx_otel_module.so;
@@ -51,7 +51,7 @@ load_module modules/ngx_otel_module.so;
 ## 気を<wbr>つけること
 
 - このモジュールが送れるのはOTLP/gRPCだけで、OTLP/HTTPでは送れません。ワーカーごとにスレッドを1つ起動し、そのスレッドがバッチをコレクターへ送ります。
-- ワーカーのすべてのバッチが埋まっているか送信中のときは、このモジュールは次のリクエストのspanを捨てます。バッチは`batch_count`個あり、それぞれに`batch_size`個のspanが入ります。既定値は4と512です。捨てたときは、ワーカーの起動から捨てたspanの数を`OTel dropped records:`としてエラーログにレベル`notice`で書きます。書くのは1秒に1回までで、ほかに捨てたspanを数えるものはありません。コレクターが遅いか遠いサーバーでは、この2つの値を大きくします。
+- ワーカーのすべてのバッチが埋まっているか送信中のときは、このモジュールは次のリクエストのspanを捨てます。バッチは`batch_count`個あり、それぞれに`batch_size`個のspanが入ります。既定値は4と512です。捨てたときは、ワーカーの起動から捨てたspanの数を`OTel dropped records:`としてエラーログにレベル`notice`で書きます。書くのは1秒に1回までで、ほかに捨てたspanを数えるものはありません。コレクターが遅いか遠いサーバーでは、この2つの値を大きくします。`OTel dropped records:`の行が出るのは、`error_log`のレベルが`notice`、`info`、`debug`のどれかのときだけです。既定のレベルの`error`では出ません。
 - `otel_span_attr`は、どの値も文字列として送ります。トークン数は、生成AIのセマンティック規約にある整数ではなく、`"25"`のような文字列としてコレクターに届きます。
 - 属性の変数を読むのは、リクエストの終わりの1回だけです。[モデルAPIの中継のガイド](agent-proxy.md#opentelemetryでリクエストを追跡する)にある、accessフェーズで設定する`$agent_model`のように、先に動くハンドラが代入した値もspanに入ります。
 - このモジュールは、ngx_mrubyにも、v3.0.0のイメージにも入っていません。ngx_mrubyは、このモジュールを入れたイメージも公開しません。上の手順のように、読み込むnginxに合わせてビルドしてください。nginx.orgは、自身のnginxのパッケージ向けに`nginx-module-otel`を配布していますが、そのnginxにngx_mrubyは入っていません。

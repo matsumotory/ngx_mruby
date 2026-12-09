@@ -32,8 +32,10 @@ On v3, three parts work together:
 
 ## The sample
 
-The location relays the stream of the Messages API and traces each
-request. The event filter keeps the input tokens of `message_start` and
+The location relays the stream of a model API that reports the usage in
+the events `message_start` and `message_delta`, and traces each request;
+[the agent proxy guide](agent-proxy.md) has the APIs that the reference
+proxy relays, with their sources. The event filter keeps the input tokens of `message_start` and
 the output tokens of `message_delta` in the store; the log handler
 assigns them to the two variables that the span attributes read. A stream
 that ended before one of the events keeps the default `-` of its
@@ -86,7 +88,10 @@ sudo cp ngx_otel_module.so /path/to/nginx/modules/
 The commit is the one that the test of this repository builds. Its
 `CMakeLists.txt` fetches gRPC v1.49.4 and opentelemetry-cpp v1.23.0 from
 GitHub during `cmake`, about 630 MB. Then load the module at the top of
-`nginx.conf`, after the modules of ngx_mruby when it is a dynamic module:
+`nginx.conf`. When ngx_mruby is a dynamic module too, the order of the two
+`load_module` lines does not matter: ngx_mruby moves its log handlers to
+the front of the log phase when nginx reads the configuration, so they run
+before the log handler of `ngx_otel_module` in either order.
 
 ```nginx
 load_module modules/ngx_otel_module.so;
@@ -107,7 +112,8 @@ seconds.
   records:` with the count since the worker started to the error log at the
   level `notice`, at most once a second; nothing else counts the dropped
   spans. Raise the two values for a server whose collector is slow or far
-  away.
+  away. nginx writes the `OTel dropped records:` line only when the level of `error_log` is
+  `notice`, `info` or `debug`; the default level, `error`, leaves it out.
 - `otel_span_attr` sends each value as a string: the token counts reach
   the collector as `"25"`, not as the integer that the semantic conventions
   of generative AI describe.
