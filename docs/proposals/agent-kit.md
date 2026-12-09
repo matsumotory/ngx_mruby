@@ -191,18 +191,26 @@ file on the GHCR image, and the plugin (setup and undo, with the shell
 test that they restore the agent's settings byte for byte). The skills
 that add a metric or a control are not built yet.
 
-Not built yet: the API key track of Antigravity CLI (decision 10). From
-the check of section 4.1, it needs a route for `POST
-/v1beta/models/<model>:streamGenerateContent?alt=sse` (and
-`generateContent` for a response that is not streamed) that forwards the
-key in `X-Goog-Api-Key` unchanged and removes `Accept-Encoding`, as the
-check's pass-through did, so that the event filter reads uncompressed
-events; the refusal with 401 of a request that carries no
-`X-Goog-Api-Key`, such as one with a bearer token in `Authorization` or
-with the key only in the query parameter `key`, so that the route relays
-no other credential (case 1 and section 3.2); the reading of
-`modelVersion` and `usageMetadata` from each event; and the setup and undo of `modelProvider`, `GEMINI_API_KEY` and
-`GOOGLE_GEMINI_BASE_URL` in the plugin for Antigravity CLI.
+Built in the kit's pull request 7 (2026-12-09, 21:03 JST, `5830e6ecd`):
+the API key track of Antigravity CLI (decision 10). A route for
+`/v1beta/` relays `streamGenerateContent?alt=sse`, `generateContent` and
+the other methods with the body and `X-Goog-Api-Key` unchanged and
+`Accept-Encoding` removed, as the check of section 4.1 did, so that the
+event filter reads uncompressed events. It forwards a request only when
+the request carries `X-Goog-Api-Key` once and no other credential, and
+refuses any other request with 401 before it reaches the provider, among
+them one with a bearer token in `Authorization` and one with the key in
+the query parameter `key` or `$key` (case 1 and section 3.2). The event
+filter reads `modelVersion`, and `usageMetadata` of the last event. The
+setup writes `"modelProvider": "gemini"` to the CLI's settings only with
+`--yes` and prints `GEMINI_API_KEY` and `GOOGLE_GEMINI_BASE_URL` for the
+user to set, because a plugin cannot set them; the undo restores the
+file. The Gemini API sends no session header, so the requests count
+under one row, `gemini-without-session`, and the session budget applies
+to all of the CLI's sessions together. Its tests run the route against a
+mock of the Gemini API (the stream byte for byte, the key header
+unchanged, the refusals by kind); it has not been checked with
+Antigravity CLI against the real Gemini API.
 
 ## 4. Subscription track
 
@@ -548,9 +556,45 @@ sessions, because they measure different things (what passed the proxy,
 what the agent reported). The setup shows the four lines for the `env`
 block of `~/.claude/settings.json` (telemetry enabled, the logs exporter,
 `http/json`, the endpoint), writes them only with `--yes`, and the undo
-restores the file. Not built: Codex and Antigravity CLI on this track
-(decisions 7 and 9), the status line option of case 3 (decision 8), and the
-metrics and traces of Claude Code, which the events make unnecessary.
+restores the file.
+
+Built in the kit's pull request 8 (2026-12-09, 23:40 JST, `7a8f80f6e`),
+for Codex (decision 7): the same receiver reads Codex's log events,
+grouped by `conversation.id`, and copies only the attributes that it
+reads, so that `user.email`, `user.account_id` and the arguments and
+output of tools are dropped before anything is stored; it counts the
+startup warm-up of the WebSocket apart from the session's tokens.
+`/hooks/codex` takes the `PreToolUse` and `UserPromptSubmit` hooks of the
+Codex plugin. The setup adds the exporter to `[otel]` of `config.toml`
+only with `--yes`, and the undo restores the file. The day's thresholds
+compare each agent with its own day. In the same pull request, the option
+of case 3 (decision 8): with `--plan-usage`, the setup shows and, after
+the user agrees, writes `statusLine` in the user's settings, pointing at
+the kit's status line command, which posts the session and the five-hour
+and seven-day windows (`used_percentage`, `resets_at`) to the kit and
+runs the status line command that was there, keeping its output; the
+undo puts `statusLine` back. Its tests use the events of one `codex exec`
+run, in the order and with the attributes that Codex logs; it has not
+been checked with a real Claude Code session on this track, a real
+subscription's `rate_limits`, or a real Codex session with the counts of
+the merged code.
+
+Built in the kit's pull request 7 (2026-12-09, 21:03 JST, `5830e6ecd`),
+for Antigravity CLI (decision 9): `POST /hooks/antigravity` for its
+`PreToolUse` hook, where the same Ruby rules answer `deny` with the
+reason or `allow`. `no-push-to-main` reads the CLI's `run_command`;
+`mcp-allow-list` and `no-write-outside-project` keep to Claude Code's
+tool names, because the CLI's names for writes and MCP tools are not
+documented. The kit records the tool calls and the stopped calls per
+session and day, without the tools' input, and shows no tokens or cost on
+this track. The setup writes the hook's token for the plugin's hook
+command, and the undo removes it. Its tests run the hook input of the
+CLI's hooks page against the rules, and `agy plugin validate` of
+Antigravity CLI 1.5.27 accepts the plugin; it has not been run with a
+real session of Antigravity CLI.
+
+Not built: the metrics and traces of Claude Code, which the events make
+unnecessary.
 
 ### 4.5 What the providers' terms say (read on 2026-12-09)
 
@@ -671,8 +715,11 @@ into two places. What depends on a provider (the handlers that read its
 stream's usage, the setup of its agent, its plugin manifest) lives in a
 directory per provider and follows that provider's changes; the dashboard,
 the record format, the Ruby rules framework and the compose file are one.
-A plugin for Antigravity CLI is planned as a third directory of the same
-repository (decisions 9 and 10). The name covers both tracks and the
+The plugin for Antigravity CLI (decisions 9 and 10), built in the kit's
+pull request 7, is in the same repository: its manifest
+`.antigravity-plugin/plugin.json` and its hook file `hooks.json` at the
+root, beside `.claude-plugin/`, and its skills in `antigravity/skills`.
+The name covers both tracks and the
 Ruby handlers that the agent adds; it says neither "monitor", which leaves out the controls,
 nor "gateway", which the subscription track is not.
 
