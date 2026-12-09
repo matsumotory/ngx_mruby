@@ -115,9 +115,13 @@ typedef struct {
 #define NGX_MRB_EXEC_HTTP_CHANGE_REQUEST (NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_SET) | NGX_MRB_EXEC_HTTP_PHASES)
 
 // what changes the head of the response: every handler and filter of the
-// request but a log handler, and only while nginx has not sent the response
-// header, which the method checks itself (r->header_sent)
-#define NGX_MRB_EXEC_HTTP_RESPONSE_HEAD (NGX_MRB_EXEC_HTTP_REQUEST & ~NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_LOG))
+// request but a log handler and a body reader, and only while nginx has not
+// sent the response header, which the method checks itself
+// (r->header_sent). A body reader only reads: in a location whose mruby
+// body filter holds the header back, the header is not sent yet when the
+// reader runs, and a change there would still reach the client.
+#define NGX_MRB_EXEC_HTTP_RESPONSE_HEAD                                                                                \
+  (NGX_MRB_EXEC_HTTP_REQUEST & ~NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_LOG) & ~NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_BODY_READER))
 
 // Nginx.rputs and Nginx.echo: the phase handlers; a body filter keeps what it
 // does today, which the table of section 2.1 does not change

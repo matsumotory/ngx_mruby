@@ -242,16 +242,17 @@ def run
             'String:["fetch"]', 'NilClass:[null]', 'Integer:[1]'].join('|')
     expect(p, 'seen', seen, want)
   end
-  long = JSON.generate({ text: 'x' * 100 })
+  long = JSON.generate({ text: 'x' * 2000 })
   _, _, body, _, seen = exchange('/json', [long], request_headers: { 'X-Json-Path' => '[["text"]]' })
   check('json_truncated') do |p|
     expect(p, 'body', body, long)
     expect(p, 'seen', seen, '!RuntimeError:Nginx::Filter::Body#json: the response body is larger than max_size ' \
-                            '64; the body reader kept its first 64 bytes')
+                            '1024; the body reader kept its first 1024 bytes')
   end
   _, _, _, _, seen = exchange('/json', ['{"a":'], request_headers: { 'X-Json-Path' => '[["a"]]' })
   check('json_invalid') do |p|
-    expect(p, 'seen', seen[/\A[^:]*:[^:]*/], '!Nginx::JSONError:the response body is not valid JSON')
+    want = '!Nginx::JSONError:the response body is not valid JSON: '
+    p << "seen #{seen.inspect}" unless seen.start_with?(want)
   end
   _, _, body, _, seen = exchange('/json', [], framing: 'length', request_headers: { 'X-Json-Path' => '[["a"]]' })
   check('json_empty') do |p|
