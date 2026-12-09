@@ -160,10 +160,10 @@ def exchange(path, pieces, framing: 'chunked', status: nil, headers: {}, request
 end
 
 # GET path on port; returns [status, headers, body, seen].
-def get(path, port: PORT, method: 'GET')
+def get(path, port: PORT, method: 'GET', request_headers: {})
   id = case_id
   client = Client.new(port, io_timeout: LIMIT)
-  status, headers, body = client.request(method, path, { 'X-Case' => id }, nil, close: true)
+  status, headers, body = client.request(method, path, { 'X-Case' => id }.merge(request_headers), nil, close: true)
   client.close
   [status, headers, body, log_seen(id)]
 end
@@ -332,6 +332,24 @@ def run
     expect(p, 'seen', seen, "#{file.bytesize}|false||#{hex(file)}|200")
   end
 
+  # A Range request to the static file: nginx's range filter, which runs
+  # before the reader, answers 206, and the reader keeps the bytes of the
+  # range, or the multipart/byteranges body of several ranges.
+  status, _, body, seen = get('/body_reader_file.txt', request_headers: { 'Range' => 'bytes=4-13' })
+  check('static_file_range') do |p|
+    expect(p, 'status', status, 206)
+    expect(p, 'body', body, file.byteslice(4, 10))
+    expect(p, 'seen', seen, "10|false||#{hex(file.byteslice(4, 10))}|206")
+  end
+  status, headers, body, seen = get('/body_reader_file.txt', request_headers: { 'Range' => 'bytes=0-3,20-23' })
+  check('static_file_ranges') do |p|
+    expect(p, 'status', status, 206)
+    type = headers['content-type'].to_s
+    p << "content-type #{type.inspect}" unless type.start_with?('multipart/byteranges')
+    p << "body #{body.inspect}" unless body.include?(file.byteslice(0, 4)) && body.include?(file.byteslice(20, 4))
+    expect(p, 'seen', seen, "#{body.bytesize}|false||#{hex(body)}|206")
+  end
+
   # The upstream closes before the end of the body: the code does not run.
   status, _, body, ending, seen = exchange('/unbuffered', %w[abc def], finish: 'close')
   check('upstream_closed') do |p|
@@ -373,6 +391,20 @@ def run
     status, _, body, ending, seen = exchange(path, %w[lower case], framing: 'length')
     check(key) do |p|
       expect(p, 'status', status, 200)
+      expect(p, 'ending', ending, :complete)
+      expect(p, 'body', body, 'lowercase|reader:9')
+      expect(p, 'seen', seen, '9')
+    end
+  end
+  # A 206 that the upstream sends with the length of its part: nginx relays
+  # it as it is, and the reader runs at the last byte of that length, before
+  # the body filter sends the response, as for a 200.
+  { 'order_partial_buffered' => '/order', 'order_partial_unbuffered' => '/order_unbuffered' }.each do |key, path|
+    status, headers, body, ending, seen =
+      exchange(path, %w[lower case], framing: 'length', status: 206, headers: { 'Content-Range' => 'bytes 0-8/20' })
+    check(key) do |p|
+      expect(p, 'status', status, 206)
+      expect(p, 'content-range', headers['content-range'], 'bytes 0-8/20')
       expect(p, 'ending', ending, :complete)
       expect(p, 'body', body, 'lowercase|reader:9')
       expect(p, 'seen', seen, '9')

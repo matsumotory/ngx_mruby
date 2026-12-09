@@ -24,13 +24,14 @@ end
   'a response with Content-Encoding passes unchanged and is not kept' => %w[encoded encoded_json identity],
   'a HEAD response, a relayed 204 or 304 and a response cut by the upstream run no code' =>
     %w[head status_204 status_304 upstream_closed],
-  'a static file is read from the file' => %w[static_file],
+  'a static file is read from the file, and a range of it as nginx sends it' =>
+    %w[static_file static_file_range static_file_ranges],
   'an exception is logged and the response goes on' => %w[raise],
   'what the code may call, and Nginx::Filter::Body outside a body reader' => %w[calls outside],
   'with an mruby body filter, the reader reads the bytes before it and cannot change the head' =>
     %w[with_body_filter],
-  'the reader runs before an mruby body filter sends the response' =>
-    %w[order_buffered order_unbuffered],
+  'the reader runs before an mruby body filter sends the response, also for a relayed 206' =>
+    %w[order_buffered order_unbuffered order_partial_buffered order_partial_unbuffered],
   'the server level, a location of its own and an SSI subrequest' => %w[inherit own ssi],
 }.each do |what, keys|
   keys.each do |key|
