@@ -16,12 +16,13 @@ Releases up to v2.7.0 have no file here: their
 [GitHub release pages](https://github.com/matsumotory/ngx_mruby/releases) list
 the merged pull requests.
 
-The owner decided on 2026-10-04 that every entry under "Behavior changes:
-read before upgrading" also says why the fix had to change the behavior, in a
-form that convinces a reader who built on the old behavior, and that the
-release notes are written precisely, in English and in Japanese. The "Why it
-changed" lines of the template, the Japanese file, the GitHub release body
-and the check before the tag below are how the sessions carry that out.
+Every entry under "Behavior changes: read before upgrading" also says why
+the fix had to change the behavior, in a form that convinces a reader who
+built on the old behavior, and the release notes are written precisely, in
+English and in Japanese: a reader who built on the old behavior decides from
+them whether and how to upgrade. The "Why it changed" lines of the template,
+the Japanese file, the GitHub release body and the check before the tag
+below carry that out.
 
 ## Branches and support
 
@@ -61,12 +62,9 @@ new Ruby class or method, or a new value that a directive accepts. It goes
 under "New features" (additive build changes go under "Build and test
 changes").
 
-The owner said on 2026-10-29:
-「修正対象をしようとして使ってた場合に変更で変わる場合はノート必須」 ("when
-someone used the behavior being fixed as if it were specified, and the fix
-changes it, the note is required"; 「しようとして」 reads as 「仕様として」, "as
-the specification"). The sessions read it as follows. A bug fix is a
-behavior change when a configuration or script that used the code being
+When someone used the behavior being fixed as if it were specified, and
+the fix changes it, the fix needs an entry. A bug fix is a behavior change
+when a configuration or script that used the code being
 fixed sees a difference after the fix: for example, a response whose status
 or headers differ, or a method that returned a value or accepted an argument
 and now raises. This holds also when the old behavior was the defect itself,
@@ -622,7 +620,7 @@ keeps the interval between publishing the fix and the release as short as possib
 
 With the repository's everyday settings, GitHub refuses the merge of step 2.
 The session prepares it, and asks the owner to merge only when the merge will
-go through (the sessions' procedure, not a decision of the owner):
+go through:
 
 - The merge is made on the page of the advisory
   (`https://github.com/matsumotory/ngx_mruby/security/advisories/<id>`): at

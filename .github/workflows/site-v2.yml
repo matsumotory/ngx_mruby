@@ -11,9 +11,8 @@ name: site-v2
 # that do not mix. The built site is uploaded as the workflow artifact
 # site-v2.
 #
-# Pull requests and pushes do not run it. The owner decided on 2026-11-02
-# that CI is not relied on for what runs locally ("Decisions" of
-# docs/HANDOFF.md on next): the author of a pull request to master that
+# Pull requests and pushes do not run it, because CI is not relied on for
+# what runs locally ("Decisions" of docs/HANDOFF.md on next): the author of a pull request to master that
 # changes docs/ runs these checks locally ("The 2.x pages of the site" in
 # docs/test/README.md), and every push to master starts site.yml on next
 # through site-dispatch.yml, which builds /v2/ from the new master, checks
