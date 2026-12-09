@@ -79,7 +79,8 @@ with the line of `guide_body_reader.expected`.
   `Nginx::Filter::Body#truncated?` is `true` and `#json` raises a
   `RuntimeError`, as it does for an encoded body; for a body that is not
   JSON it raises `Nginx::JSONError`. An exception that the code does not
-  rescue is logged at the `error` level. The client still gets every byte.
+  rescue is written to the error log at the `error` level. The client
+  still gets every byte.
 - A response that does not end (the upstream closed the connection early,
   the client went away) runs no code, nor does a response without a body
   (to a HEAD request, a 204 or 304). A response of any status runs it,
