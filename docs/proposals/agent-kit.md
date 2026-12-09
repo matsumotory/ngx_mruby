@@ -23,8 +23,9 @@ actions: step 3 of section 5 (MCP, case 4 of section 4.2) is being built
 in the kit's pull request 6, a draft; then the
 subscription track for Codex (decision 7), with the option of case 3 that
 reads the plan usage from Claude Code's status line (decision 8); then the
-plugin for Antigravity CLI (decision 9); and the check of
-`GOOGLE_GEMINI_BASE_URL` with a Gemini API key (decision 10).
+plugin for Antigravity CLI, with its tool rules and record of tool calls
+through its hooks (decision 9) and its API key track for the Gemini API
+(decision 10; section 3.3 says what it needs).
 
 ## 1. Decisions of 2026-12-08 and 2026-12-09
 
@@ -72,13 +73,19 @@ Of 2026-12-09:
    estimated cost stay.
 9. The plugin for Antigravity CLI starts with the tool rules and the record
    of tool calls of the subscription track, through its hooks, and needs
-   Antigravity CLI 1.5.27 or later. It shows no token counts or cost,
-   because the CLI exports no telemetry (section 4.1).
-10. Whether the protocols of the v3 plan include the Gemini API (the API
-    key track for Antigravity CLI) is decided after a session checks, with
-    a Gemini API key in a few calls, whether the CLI accepts
-    `http://127.0.0.1` and a path in `GOOGLE_GEMINI_BASE_URL`. A key of the
-    free tier is allowed for that check.
+   Antigravity CLI 1.5.27 or later. On this track it shows no token counts
+   or cost, because the CLI exports no telemetry (section 4.1); the API key
+   track of decision 10 shows them.
+10. The protocols in the scope of the v3 plan include the Gemini API
+    (`generateContent` and `streamGenerateContent` of the Gemini Developer
+    API; item 13 of section 7 of `docs/proposals/v3-plan.md`), and the kit
+    builds an API key track for Antigravity CLI, in the same plugin as the
+    tool rules and record of decision 9. It was decided after a session
+    checked, with a Gemini API key of the free tier and one request,
+    whether the CLI can be pointed at a local proxy (section 4.1): the CLI
+    in API key mode points at a local `http://127.0.0.1` base URL, and its
+    stream carries the usage that the kit needs, so the track has the
+    shape of those of Claude Code and Codex.
 
 ## 2. Why the two tracks differ
 
@@ -168,6 +175,16 @@ per-session aggregation, `/api/summary` and a static dashboard, a compose
 file on the GHCR image, and the plugin (setup and undo, with the shell
 test that they restore the agent's settings byte for byte). The skills
 that add a metric or a control are not built yet.
+
+Not built yet: the API key track of Antigravity CLI (decision 10). From
+the check of section 4.1, it needs a route for `POST
+/v1beta/models/<model>:streamGenerateContent?alt=sse` (and
+`generateContent` for a response that is not streamed) that forwards the
+key in `X-Goog-Api-Key` unchanged and removes `Accept-Encoding`, as the
+check's pass-through did, so that the event filter reads uncompressed
+events; the reading of `modelVersion` and `usageMetadata` from each event;
+and the setup and undo of `modelProvider`, `GEMINI_API_KEY` and
+`GOOGLE_GEMINI_BASE_URL` in the plugin for Antigravity CLI.
 
 ## 4. Subscription track
 
@@ -346,7 +363,18 @@ answers what the agent is documented to ask.
   CLI only; the example is an https origin without a path
   (https://antigravity.google/docs/install/,
   https://antigravity.google/docs/models/). The CLI's source is not
-  public.
+  public. A session checked the API key mode on 2026-12-09 with
+  Antigravity CLI 1.5.26 (`modelProvider` `gemini` in the settings of that
+  session only, `GEMINI_API_KEY` and `GOOGLE_GEMINI_BASE_URL`) and one
+  request on a key of the free tier. The CLI accepted `http://127.0.0.1`
+  with and without a path as the base URL, and sent `POST
+  <base>/v1beta/models/<model>:streamGenerateContent?alt=sse` with the key
+  in `X-Goog-Api-Key` and `Accept-Encoding: gzip`. Through a local
+  pass-through that removed `Accept-Encoding`, the Gemini API answered 200
+  with `text/event-stream`, uncompressed; every event carried
+  `modelVersion` and `usageMetadata` (`promptTokenCount`,
+  `candidatesTokenCount`, `totalTokenCount`), and the CLI printed the
+  answer.
 - **Remote MCP servers** (read on 2026-12-09). The agent connects to a
   remote MCP server over Streamable HTTP. Two revisions of the protocol are
   in use, and a server may serve both on one endpoint
@@ -597,7 +625,10 @@ A capability that a step needs from ngx_mruby has its test in ngx_mruby
 (`event_filter.rb`), the shared dictionary (`shared_dict.rb`), the log
 handler and the reading of usage from the stream (`agent_reference.rb`)
 and the first-byte deadline (`upstream_first_byte_timeout.rb`), which these
-cases already run. The kit's own tests, in its repository, run its proxy
+cases already run. The API key track of Antigravity CLI (decision 10)
+needs none either: the event filter reads `usageMetadata` from each event
+of `streamGenerateContent?alt=sse` as it reads the usage of the other two
+APIs. The kit's own tests, in its repository, run its proxy
 against mock providers, and its setup and undo have a shell test that the
 agent's settings return byte for byte.
 
@@ -613,7 +644,7 @@ stream's usage, the setup of its agent, its plugin manifest) lives in a
 directory per provider and follows that provider's changes; the dashboard,
 the record format, the Ruby rules framework and the compose file are one.
 A plugin for Antigravity CLI is planned as a third directory of the same
-repository (decision 9, section 7). The name covers both tracks and the
+repository (decisions 9 and 10). The name covers both tracks and the
 Ruby handlers that the agent adds; it says neither "monitor", which leaves out the controls,
 nor "gateway", which the subscription track is not.
 
@@ -651,11 +682,9 @@ text, which agents it works with (read on 2026-12-08 and 2026-12-09).
 - Whether Codex's undocumented `onFailure` applies to the hooks of a
   plugin; its tests use managed hooks only. The kit does not rely on it
   (section 4.3).
-- Antigravity CLI: whether `GOOGLE_GEMINI_BASE_URL` takes an
-  `http://127.0.0.1` origin and a path such as `/v1beta` (decision 10
-  checks it); which terms govern a session that runs only on a Gemini API
-  key; whether hooks shipped in a plugin fail open like user and workspace
-  hooks.
+- Antigravity CLI: which terms govern a session that runs only on a
+  Gemini API key; whether hooks shipped in a plugin fail open like user
+  and workspace hooks.
 - Whether `x-claude-code-session-id` equals the telemetry's `session.id`;
   not documented, and needed only if the dashboard joins the sessions of
   the two tracks.

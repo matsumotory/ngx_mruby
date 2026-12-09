@@ -2781,8 +2781,8 @@ decisions. Conversation quotations and attribution are not a substitute for
 checking whether a decision fits the evidence and requirements.
 
 - **2026-12-09, the agent kit: Codex on the subscription track, the plan
-  usage of the status line, the plugin for Antigravity CLI and the check
-  of the Gemini API.** Adopted decisions of the owner. Scope: the agent
+  usage of the status line, the plugin for Antigravity CLI, and the Gemini
+  API in the protocols of the v3 plan.** Adopted decisions of the owner. Scope: the agent
   kit (`matsumotory/ngx-mruby-agent-kit`) and its proposal. (1) The
   subscription track supports Codex as well as Claude Code. Rationale:
   both agents document, as features of their own, sending their telemetry
@@ -2824,8 +2824,36 @@ checking whether a decision fits the evidence and requirements.
   `http://127.0.0.1` and a path in `GOOGLE_GEMINI_BASE_URL`; a key of the
   free tier is allowed for that check. Rationale, the sessions' reading of
   the sources: the documentation shows only an https origin without a
-  path. Written in section 1 (decisions 7 to 10) of [the
-  proposal](proposals/agent-kit.md), with the sources read on 2026-12-09.
+  path. (5) After that check, also on 2026-12-09: the protocols in the
+  scope of the v3 plan include the Gemini API (`generateContent` and
+  `streamGenerateContent` of the Gemini Developer API), and the agent kit
+  builds an API key track for Antigravity CLI, in the same plugin as its
+  tool rules and record of decision (3). Scope: item 13 of section 7 of
+  `docs/proposals/v3-plan.md` (the protocols of the plan, and the
+  paragraph "Protocol scope" of its section 4) and the agent kit. The
+  check, run by a session with Antigravity CLI 1.5.26 in API key mode
+  (`modelProvider` `gemini` in the settings of that session only,
+  `GEMINI_API_KEY`, `GOOGLE_GEMINI_BASE_URL`) and one request on a key of
+  the free tier: the CLI accepted `http://127.0.0.1` with and without a
+  path as the base URL, and sent `POST
+  <base>/v1beta/models/<model>:streamGenerateContent?alt=sse` with the key
+  in `X-Goog-Api-Key` and `Accept-Encoding: gzip`; through a local
+  pass-through that removed `Accept-Encoding`, the Gemini API answered 200
+  with `text/event-stream`, uncompressed, every event carried
+  `modelVersion` and `usageMetadata` (the prompt, candidates and total
+  token counts), and the CLI printed the answer. Rationale: the CLI's API
+  key mode points at a local proxy as its documentation describes, and
+  the stream carries the usage that the kit needs, so the API key track
+  of Antigravity CLI has the same shape as those of Claude Code and Codex
+  and reads the usage with the SSE event filter that the API key track
+  already uses; nothing has to be added to ngx_mruby for it. It replaces
+  the exclusion of the Gemini API from the protocols of the plan, and the
+  statements that the API key track of Antigravity CLI waits for that
+  widening (section 7 of the proposal, and the entry of 2026-12-08
+  below). Written in section 1 (decisions 7 to 10; decision 10 holds
+  decisions (4) and (5)) of [the proposal](proposals/agent-kit.md), with
+  the sources read on 2026-12-09 and the facts of the check in its
+  section 4.1.
   Decision (1) replaces the open point of section 7 of the proposal on
   OpenAI's terms. The sessions' reading of what the decisions change
   elsewhere: decision (2) closes the open point of section 7 on the status
@@ -2834,8 +2862,7 @@ checking whether a decision fits the evidence and requirements.
   subscription track goes ahead through the hooks, which relay no
   credential, so item 6(a) of Antigravity's Additional Terms (credentials
   such as OAuth tokens used outside the official runtime) does not concern
-  it; its API key track still waits for the check of decision (4) and the
-  decision on the protocols that follows it. The sessions' procedure, not
+  it; its API key track is decided by decision (5). The sessions' procedure, not
   decisions of the owner: the credential of an upstream MCP server stays
   in the agent's MCP settings and the kit relays it unchanged; the OTLP
   receiver's refusal of compressed exports stays an open point of the
@@ -2851,9 +2878,10 @@ checking whether a decision fits the evidence and requirements.
   name; ngx_mruby keeps the capabilities and their tests. The plugins for
   Claude Code and Codex come first and one for Antigravity CLI follows;
   what depends on a provider lives in a directory per provider. The
-  plugin for Antigravity CLI waits for two things: its API key track needs
-  a decision to widen the protocols of the v3 plan (item 13 of section 7
-  of `docs/proposals/v3-plan.md` leaves the Gemini API out), and section
+  plugin for Antigravity CLI waits for two things, which the entry of
+  2026-12-09 above settles (its decisions (3) and (5)): its API key track
+  needs a decision to widen the protocols of the v3 plan, which then left
+  the Gemini API out, and section
   6(a) of its terms forbids using credentials that Antigravity's services
   issue, such as OAuth tokens, in third-party software outside the official
   runtime, so ngx_mruby does not relay them. Its subscription track has
@@ -3703,7 +3731,7 @@ Taken up and still open: none.
 | The pull request that records the run of Claude Code and Codex through `examples/agent-proxy` against the real provider APIs and makes the corrections that it showed ([#945](https://github.com/matsumotory/ngx_mruby/pull/945)) | `next` | Done: merged on 2026-12-08 at 02:35 JST as `e033810af`, with the second run of both clients on 2026-12-08 |
 | The AI gateway section of the home page | `next` | Closed: [#953](https://github.com/matsumotory/ngx_mruby/pull/953) was closed without merging on 2026-12-08 after the decisions on the site of that day; its branch `claude/home-ai-gateway` holds material for the agent-proxy guide |
 | The site as the site of a middleware OSS ([the proposal](proposals/site-middleware-oss.md), the decisions of 2026-12-08 under "Decisions"): the home page and the layout of every page rebuilt, the footer, and `site/DESIGN.md` rewritten | `next` | Done: [#956](https://github.com/matsumotory/ngx_mruby/pull/956) was merged on 2026-12-08 at 17:59 JST as `0c3ce20b9`, after the owner approved the screens and the deployment; the run of `site.yml` on the merge ([48024889084](https://github.com/matsumotory/ngx_mruby/actions/runs/48024889084)) deployed it, and the last comment on #956 records the checks of the published site. The subsequent reading-order and copy correction, [#959](https://github.com/matsumotory/ngx_mruby/pull/959) (owned by Codex), was merged on 2026-12-08 at 19:14 JST as `9a7efd7ef` and deployed by the run of `site.yml` on the merge ([48037615642](https://github.com/matsumotory/ngx_mruby/actions/runs/48037615642)); the last comment on #959 records the checks of the published site, and no work of it is left |
-| The agent kit ([the proposal](proposals/agent-kit.md), the decisions of 2026-12-08 under "Decisions"): a plugin for coding agents that starts ngx_mruby locally, in the repository `matsumotory/ngx-mruby-agent-kit` | the new repository; `next` for the capabilities and their tests | Step 1 of section 5 of the proposal (the API key track for one developer, with Claude Code and Codex) is built in the repository, which is public: its pull requests 1 (rules, README, first check; 2026-12-09 at 03:40 JST, `f3aa8ac25`), 2 (the proxy for API keys, the dashboard, and the setup and undo of both plugins; 2026-12-09 at 03:48 JST, `b2c806d25`), 3 (an Anthropic key of any form is forwarded and a sign-in is refused by its marks; 2026-12-09 at 15:04 JST, `f133abe5f`) and 4 (refusals counted on the dashboard by reason: sign-in, no key, another credential; 2026-12-09 at 15:25 JST, `cbb74288e`) are merged into its `main`. On 2026-12-09 it ran against the real APIs: Codex CLI 0.174.0 with an OpenAI API key, and Claude Code 2.1.221 from the Claude Agent SDK 0.2.190 with an Anthropic API key; the proxy recorded the tokens, which for Claude Code equal the SDK's report, and refused a request marked as a sign-in with 401. Step 2 of section 5 (the subscription track, cases 1 to 3, for Claude Code only) is built in its pull request 5 (2026-12-09 at 16:34 JST, `18be0bb6d`): the OTLP/HTTP JSON receiver (`POST /otlp/v1/logs`), the hook endpoint and the Ruby rules (`no-push-to-main` in force by default), the day's threshold on `UserPromptSubmit`, the dashboard section and its design document, and the setup and undo. The plugin's hooks are `command` hooks that call the endpoint with `curl`, and the receiver is under `/otlp/`. On 2026-12-09 it ran with Claude Code 2.1.221 from the Claude Agent SDK 0.2.190, the kit as a local plugin and an Anthropic API key: the telemetry arrived as JSON, the hook's session equals the telemetry's, the token counts equal the SDK's report, and `no-push-to-main` stopped `git push origin main`. It was not run with a subscription sign-in. Step 3 of section 5 (MCP, case 4 of section 4.2) is being built in its pull request 6, a draft (`claude/mcp-gateway`). Then, by the decisions of 2026-12-09 under "Decisions": the subscription track for Codex, with the option of case 3 that reads the plan usage from Claude Code's status line; the plugin for Antigravity CLI (the tool rules and the record of tool calls, through its hooks, with Antigravity CLI 1.5.27 or later); and the check of `GOOGLE_GEMINI_BASE_URL` with a Gemini API key, which comes before the decision whether the protocols of the v3 plan include the Gemini API |
+| The agent kit ([the proposal](proposals/agent-kit.md), the decisions of 2026-12-08 under "Decisions"): a plugin for coding agents that starts ngx_mruby locally, in the repository `matsumotory/ngx-mruby-agent-kit` | the new repository; `next` for the capabilities and their tests | Step 1 of section 5 of the proposal (the API key track for one developer, with Claude Code and Codex) is built in the repository, which is public: its pull requests 1 (rules, README, first check; 2026-12-09 at 03:40 JST, `f3aa8ac25`), 2 (the proxy for API keys, the dashboard, and the setup and undo of both plugins; 2026-12-09 at 03:48 JST, `b2c806d25`), 3 (an Anthropic key of any form is forwarded and a sign-in is refused by its marks; 2026-12-09 at 15:04 JST, `f133abe5f`) and 4 (refusals counted on the dashboard by reason: sign-in, no key, another credential; 2026-12-09 at 15:25 JST, `cbb74288e`) are merged into its `main`. On 2026-12-09 it ran against the real APIs: Codex CLI 0.174.0 with an OpenAI API key, and Claude Code 2.1.221 from the Claude Agent SDK 0.2.190 with an Anthropic API key; the proxy recorded the tokens, which for Claude Code equal the SDK's report, and refused a request marked as a sign-in with 401. Step 2 of section 5 (the subscription track, cases 1 to 3, for Claude Code only) is built in its pull request 5 (2026-12-09 at 16:34 JST, `18be0bb6d`): the OTLP/HTTP JSON receiver (`POST /otlp/v1/logs`), the hook endpoint and the Ruby rules (`no-push-to-main` in force by default), the day's threshold on `UserPromptSubmit`, the dashboard section and its design document, and the setup and undo. The plugin's hooks are `command` hooks that call the endpoint with `curl`, and the receiver is under `/otlp/`. On 2026-12-09 it ran with Claude Code 2.1.221 from the Claude Agent SDK 0.2.190, the kit as a local plugin and an Anthropic API key: the telemetry arrived as JSON, the hook's session equals the telemetry's, the token counts equal the SDK's report, and `no-push-to-main` stopped `git push origin main`. It was not run with a subscription sign-in. Step 3 of section 5 (MCP, case 4 of section 4.2) is being built in its pull request 6, a draft (`claude/mcp-gateway`). Then, by the decisions of 2026-12-09 under "Decisions": the subscription track for Codex, with the option of case 3 that reads the plan usage from Claude Code's status line; and the plugin for Antigravity CLI: the tool rules and the record of tool calls, through its hooks, with Antigravity CLI 1.5.27 or later, and the API key track for the Gemini API, whose `streamGenerateContent` stream the check of 2026-12-09 showed to carry `usageMetadata` in every event (the Gemini API is in the protocols of the v3 plan since that day) |
 | `examples/check_example.py` on Docker Desktop for Mac: right after the `sed` of the step "Change the route without changing the request" edits `route.rb` in the bind mount, the request can still get the old route, which a second later is the new one (23 of 50 and 26 of 30 requests with the example of `next` at `d51072294`; the steps pass in a Linux container on a checkout in a Docker volume, and in CI). So the local run that AGENTS.md asks for stops at that step in part of the runs, and a reader who pastes the block sees the old route once. To do: make the steps and the check hold there too, for example by a wait before the request, and say in the README that an edit can take a second to reach the container on macOS | `next` | Done in [#961](https://github.com/matsumotory/ngx_mruby/pull/961): the cause is the cache of the Linux VM of Docker Desktop for a file of the bind mount (a file replaced by `sed -i` or `mv` could still be opened, and a file written with another size could be read with the old size); every edit and restore of a mounted script in the README and its Japanese page is followed by `sleep 1` before the next request, and the check does not change. A condition of `v3.0.0-rc.1` (the decision of 2026-12-07 under "Decisions") |
 | The patch of the vendored ngx_devel_kit for nginx's complex value end code (`src/ndk_rewrite.c`, `src/ndk_rewrite.h`, guarded by `NDK_HAVE_HTTP_SCRIPT_COMPLEX_VALUE_END_CODE`; #921, #923) is replaced by upstream's fix: when vision5/ngx_devel_kit ships it, `./update-devkit-subtree` on `master` and on `next` takes the upstream tree, the patch and its exception under "Do not" in `AGENTS.md` are removed, and the release notes say so | `master` and `next` | A commit or release of vision5/ngx_devel_kit that appends the end code in `ndk_http_rewrite_value` |
 | An end-to-end benchmark scenario: throughput and p50 and p99 latency with `oha` or `h2load`, planned in AGENTS.md "Design principles" and in section 8 of the plan, which also records the reference proxy end to end | `next` | Ready to start; where the results are recorded is decided when it is added (AGENTS.md) |

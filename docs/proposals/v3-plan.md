@@ -442,8 +442,14 @@ comparisons against the baselines below and covers throughput, latency and
 memory per open stream.
 
 **Protocol scope** (section 7, item 13): pass-through of the Anthropic
-Messages API and the OpenAI Responses API, including their streamed
-responses (server-sent events, SSE). The proxy reads requests (headers and
+Messages API, the OpenAI Responses API and the Gemini API
+(`generateContent` and `streamGenerateContent` of the Gemini Developer
+API, in the scope since 2026-12-09), including their streamed responses
+(server-sent events, SSE). The reference proxy below relays the first two;
+the API key track of the agent kit (`docs/proposals/agent-kit.md`) relays
+the Gemini API for Antigravity CLI, whose stream carries `usageMetadata` in
+every event, which the event filter reads as it reads the usage of the
+other two. The proxy reads requests (headers and
 fields of the JSON body) and the events of a stream that its configuration
 lists, one complete SSE event at a time. It changes only what belongs to the
 gateway: it replaces the client's credential with the provider's, sets
@@ -457,7 +463,7 @@ upstream error that the proxy passes to the client keeps its body
 unchanged; on an upstream 529, the proxy may instead send the request to
 the fallback location of another provider (`error_page 529 = @name`,
 section 8). It does not reimplement either API and does not translate
-between them. Other wire formats (Gemini, OpenAI Chat Completions) and
+between them. Other wire formats (OpenAI Chat Completions) and
 upstreams that need translation or request signing (Amazon Bedrock
 InvokeModel, Google Cloud rawPredict, AWS SigV4) are not part of the scope.
 Neither is the WebSocket transport of the Responses API: nginx relays an
@@ -811,20 +817,32 @@ decisions in item 15 were adopted on 2026-10-29. Item 16 was adopted on
     long streamed responses, and the perf and soak lanes on `next` already
     measure its baselines (#554).
 13. Protocol scope of the agent proxy: **pass-through of the Anthropic
-    Messages API and the OpenAI Responses API**, including their streamed
-    (SSE) responses. The proxy reads requests and the events of a stream
-    that it lists. It changes only what belongs to the gateway: the
-    credential, `Host` and SNI of the upstream it chooses, and its own
-    responses (errors and `GET /v1/models`). It forwards the `anthropic-*`
-    request headers, the request body fields and every event unchanged. An
-    upstream error that it passes to the client keeps its body unchanged;
-    on a 529, it may instead send the request to the fallback location of
-    another provider (section 8). It does not reimplement the APIs. These are
-    the APIs that Claude Code sends to a gateway and that Codex speaks
-    (section 4), and Claude Code's gateway guide asks a gateway to pass the
-    headers, body fields, events and error bodies through unchanged.
-    Pass-through keeps ngx_mruby's part to decisions on requests and events,
-    and leaves the semantics of the APIs to their providers.
+    Messages API, the OpenAI Responses API and, since 2026-12-09, the Gemini
+    API** (`generateContent` and `streamGenerateContent` of the Gemini
+    Developer API), including their streamed (SSE) responses. The proxy
+    reads requests and the events of a stream that it lists. It changes only
+    what belongs to the gateway: the credential, `Host` and SNI of the
+    upstream it chooses, and its own responses (errors and `GET
+    /v1/models`). It forwards the `anthropic-*` request headers, the request
+    body fields and every event unchanged. An upstream error that it passes
+    to the client keeps its body unchanged; on a 529, it may instead send
+    the request to the fallback location of another provider (section 8). It
+    does not reimplement the APIs. The first two are the APIs that Claude
+    Code sends to a gateway and that Codex speaks (section 4), and Claude
+    Code's gateway guide asks a gateway to pass the headers, body fields,
+    events and error bodies through unchanged. Pass-through keeps
+    ngx_mruby's part to decisions on requests and events, and leaves the
+    semantics of the APIs to their providers.
+    The Gemini API is in the scope for the API key track of the agent kit
+    (`docs/proposals/agent-kit.md`), which relays it for Antigravity CLI:
+    the owner decided it on 2026-12-09, after a session checked that the CLI
+    in API key mode sends `POST
+    <base>/v1beta/models/<model>:streamGenerateContent?alt=sse` to a local
+    `http://127.0.0.1` base URL with the key in `X-Goog-Api-Key`, and that
+    every event of the uncompressed stream carries `usageMetadata`. The
+    track therefore has the shape of those of Claude Code and Codex, and
+    reads the usage with the SSE event filter, with nothing added to
+    ngx_mruby (the decision is in "Decisions" of `docs/HANDOFF.md`).
 
 14. Frame of handler code (#502), decided on 2026-10-15: **keep the
     top-level frame**. Handler code keeps running as the top-level code of
