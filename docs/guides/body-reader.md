@@ -20,8 +20,10 @@ keeps the body of each response, chunked or with a `Content-Length`, up to
 reads the body with
 [`Nginx::Filter::Body`](../class_and_method/README.md#nginxfilterbody-class):
 `#data` gives the bytes and `#json(*path)` one value of the body read as
-JSON, as `Nginx::Filter::Event#json` does for an event: the arguments are
-the keys of nested objects: for example, `b.json("result", "tools")` gives
+JSON, as
+[`Nginx::Filter::Event#json`](../class_and_method/README.md#nginxfiltereventjsonpath---object)
+does for an event. The arguments are the keys of nested objects. For
+example, `b.json("result", "tools")` gives
 the value of `tools` in the object `result`. The reader only
 reads: every byte goes on to the client unchanged, and only the last bytes
 of a response wait for the code.
@@ -37,7 +39,8 @@ reads the array `result.tools` of the answer, assigns the names of the
 tools, joined with commas, to the variable `$mcp_tools` that
 `mruby_variable` declares, and `access_log` writes it. In place of the
 names, the log shows `truncated` for a body larger than `max_size`,
-`not-json` for a body that is not JSON, and `-`, the value that the
+`not-json` when `#json` raises `Nginx::JSONError`, as it does for a body
+that is not JSON, and `-`, the value that the
 configuration sets for the variable with `mruby_variable`, when
 `result.tools` is missing or is not an array.
 
@@ -54,7 +57,7 @@ The case sends this request once. It checks that the client gets
 `HTTP/1.1 200 OK` with `Transfer-Encoding: chunked`, and that the body
 begins as the answer of the stand-in does and names the tools `search` and
 `fetch`. Then it compares the line that nginx appended to the access log
-with the line above.
+with the line of `guide_body_reader.expected`.
 
 ## What to keep in mind
 
@@ -75,7 +78,8 @@ with the line above.
   `max_size`. A larger body is kept up to that size,
   `Nginx::Filter::Body#truncated?` is `true` and `#json` raises a
   `RuntimeError`, as it does for an encoded body; for a body that is not
-  JSON it raises `Nginx::JSONError`. The client still gets every byte.
+  JSON it raises `Nginx::JSONError`. An exception that the code does not
+  rescue is logged at the `error` level. The client still gets every byte.
 - A response that does not end (the upstream closed the connection early,
   the client went away) runs no code, nor does a response without a body
   (to a HEAD request, a 204 or 304). A response of any status runs it,
