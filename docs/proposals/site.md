@@ -514,12 +514,12 @@ says so.
 
 ### Working design: reading, implementation and agent use (2026-10-29)
 
-The owner's later instruction removes the constraint of retaining the old
-layout: "今の既存のさいとにとらわれなくていい。あなたが良いと思うものに作り直して欲しい。"
-The requested uses are reading and understanding on a phone, implementation
-on a PC, and reliable documentation retrieval and task assistance for agents.
-The owner also requested a logo refresh; the name remains ngx_mruby. The
-homepage preview below is an intermediate comparison, not a finished brand.
+From 2026-10-29, the redesign is not bound to the layout of the old site:
+it is rebuilt to whatever design serves its uses best. The uses are reading
+and understanding on a phone, implementation on a PC, and reliable
+documentation retrieval and task assistance for agents. The logo is renewed
+as part of the redesign; the name remains ngx_mruby. The homepage preview
+below is an intermediate comparison, not a finished brand.
 
 Implementation direction, subject to verification rather than a new runtime
 API decision:
