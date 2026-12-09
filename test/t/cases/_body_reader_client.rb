@@ -348,6 +348,13 @@ def run
             redirect=RuntimeError,uri=\/calls,header_in=set,store=ok,dict=\d+,log=ok\z/x
     p << "seen #{seen.inspect}" unless seen.match?(want)
   end
+  status, headers, body, _, seen = exchange('/with_body_filter', %w[lower case], framing: 'length')
+  check('with_body_filter') do |p|
+    expect(p, 'status', status, 200)
+    expect(p, 'body', body, 'LOWERCASE')
+    expect(p, 'x-body-reader', headers['x-body-reader'], nil)
+    expect(p, 'seen', seen, 'lowercase|RuntimeError')
+  end
   _, _, body, = get('/outside')
   check('outside') do |p|
     expect(p, 'body', body, 'RuntimeError: Nginx::Filter::Body#data can only be used in an output body reader')

@@ -26,6 +26,8 @@ end
   'a static file is read from the file' => %w[static_file],
   'an exception is logged and the response goes on' => %w[raise],
   'what the code may call, and Nginx::Filter::Body outside a body reader' => %w[calls outside],
+  'with an mruby body filter, the reader reads the bytes before it and cannot change the head' =>
+    %w[with_body_filter],
   'the server level, a location of its own and an SSI subrequest' => %w[inherit own ssi],
 }.each do |what, keys|
   keys.each do |key|
