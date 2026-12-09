@@ -72,8 +72,12 @@ for (const spec of [
     const locale = language === 'ja' ? '/ja' : '';
     const llmsPath = `${spec.prefix}${locale}/llms.txt`;
     const fullPath = `${spec.prefix}${locale}/llms-full.txt`;
-    const llms = fs.readFileSync(path.join(distDir, llmsPath), 'utf8');
-    const full = fs.readFileSync(path.join(distDir, fullPath), 'utf8');
+    const texts = [llmsPath, fullPath].map((file) => {
+      const text = fs.readFileSync(path.join(distDir, file), 'utf8');
+      if (text.charCodeAt(0) !== 0xfeff) problems.push(`${file}: missing UTF-8 BOM for text/plain hosts without a charset`);
+      return text.replace(/^\uFEFF/, '');
+    });
+    const [llms, full] = texts;
     const title = `# ngx_mruby ${spec.version === '2.x' ? 'v2' : 'v3'}${language === 'ja' ? '系' : ''}\n`;
     const notice = documentationNotice(spec.version, language, developing);
     for (const [name, text] of [[llmsPath, llms], [fullPath, full]]) {
