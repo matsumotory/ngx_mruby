@@ -113,7 +113,7 @@
   [#968](https://github.com/matsumotory/ngx_mruby/pull/968) (2026-12-10 05:15 JST),
   which adds the body reader, below; before it, `92e65724e`, the merge of
   [#975](https://github.com/matsumotory/ngx_mruby/pull/975) (01:44 JST),
-  which brings `master` at `3d4b7f711` into `next`, below; before it, `3bc65cbe7`, the merge of
+  which brought `master` at `3d4b7f711` into `next`, below; before it, `3bc65cbe7`, the merge of
   [#973](https://github.com/matsumotory/ngx_mruby/pull/973) (00:33 JST),
   below; before it, `f2e003d47`, the merge of
   [#970](https://github.com/matsumotory/ngx_mruby/pull/970) (2026-12-09 20:20 JST),
@@ -323,14 +323,14 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
-  requests are the draft [#960](https://github.com/matsumotory/ngx_mruby/pull/960)
+  request is the draft [#960](https://github.com/matsumotory/ngx_mruby/pull/960)
   (`codex/site-reading-groups`, `next`), which shortens the home page.
   [#968](https://github.com/matsumotory/ngx_mruby/pull/968)
   (`claude/response-body-reader`, `next`), which adds the body reader
   (`mruby_output_body_reader` and `Nginx::Filter::Body`) that step 3 of the
   agent kit needs to read a chunked JSON answer to `tools/list`, was merged
   on 2026-12-10 at 05:15 JST as `e4d09540c`; no tag contains it yet, so the
-  newest pre-release, 3.0.0-beta.1, does not have it.
+  newest pre-release, `v3.0.0-beta.1`, does not have it.
   [#975](https://github.com/matsumotory/ngx_mruby/pull/975)
   (`claude/merge-master-3d4b7f711`, `next`), which merged `master` at
   `3d4b7f711` into `next`, with the Japanese text of what #972 changed in
