@@ -105,7 +105,8 @@ STAGE1 = [
     # "resource owner" is a role of OAuth, not a person of this project.
     ("who decided", re.compile(
         r"\b(?:the )?(?<!resource )owner "
-        r"(?:decided|said|asked|chose|told|wants|instructed|prefers)\b",
+        r"(?:decided|said|asked|chose|told|wants|instructed|prefers"
+        r"|answered|found|agreed|confirmed|replied|noted|requested|pointed out)\b",
         re.I), FIX_ATTRIBUTION),
     ("who decided", re.compile(
         r"(?<!resource )\bowner'?s (?:decision|instruction|request|wish|choice|preference)s?\b",
@@ -117,6 +118,13 @@ STAGE1 = [
     # (プロジェクトオーナー, a person of this project).
     ("who decided", re.compile(
         r"(?:(?<![\u30a1-\u30fa\u30fc])ユーザー|オーナー)の(?:指示|指摘|発言|決定)"),
+     FIX_ATTRIBUTION),
+    # オーナー or 本人 as the subject of a sentence that says what that person
+    # decided, chose or answered, with words between them. ユーザー is left
+    # out: there it is a user of the product, who chooses settings.
+    ("who decided", re.compile(
+        r"(?:(?<!リソース)オーナー|本人)は[^。\n]{0,40}?"
+        r"(?:決め|決定|選び|選ん|判断し|答え|指示し|求め)"),
      FIX_ATTRIBUTION),
 ]
 
