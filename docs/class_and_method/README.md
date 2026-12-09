@@ -348,8 +348,8 @@ It's provided to write portable code for [mod_mruby](https://github.com/matsumot
 Returns nginx build configuration as a string. It's same as output of `nginx -V` configure arguments.
 
 ```ruby
-Nginx.echo Nginx.configure #=>  --add-module=/home/matsumoto_r/DEV/ngx_mruby \
-                           #    --add-module=/home/matsumoto_r/DEV/ngx_mruby/dependence/ngx_devel_kit \
+Nginx.echo Nginx.configure #=>  --add-module=/path/to/ngx_mruby \
+                           #    --add-module=/path/to/ngx_mruby/dependence/ngx_devel_kit \
                            #    --prefix=/usr/local/nginx-1.4.4
 ```
 
@@ -934,10 +934,10 @@ Nginx.echo r.filename #=> /usr/local/nginx-1.4.4/html/hello
 Returns the user name of the Basic authentication.
 
 ```ruby
-# curl http://127.0.0.1/hello?a=1 -u matsumoto_r
+# curl http://127.0.0.1/hello?a=1 -u alice
 
 r = Nginx::Request.new
-Nginx.echo r.user #=> matsumoto_r
+Nginx.echo r.user #=> alice
 ```
 
 ### Nginx::Request#read_body -> integer 

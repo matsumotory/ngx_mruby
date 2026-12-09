@@ -4,8 +4,8 @@ Development procedures for human contributors and coding agents.
 
 Before you change the C module (`src/`), the gems in `mrbgems/` or the
 build, read [Design principles](../AGENTS.md#design-principles) in
-AGENTS.md: the owner's decisions (one `mrb_state` per worker, no blocking,
-keep the existing performance and measure it) and how sessions apply them,
+AGENTS.md: the principles (one `mrb_state` per worker, no blocking, keep
+the existing performance and measure it) and how they are applied,
 including which changes are measured and how.
 
 ## Continuing shared work
@@ -28,8 +28,9 @@ context, not prerequisites for continuing work.
    task needs a worktree, create its own `<tool>/<topic>` branch from the
    appropriate base under the branch rules in AGENTS. Do not reset a shared
    checkout to make its files match a handoff.
-3. Claim an existing PR with a comment naming the head being taken over.
-   For new work, open a PR as a draft once the scoped changes are
+3. Before pushing to the branch of an existing PR, fetch it and push with
+   `--force-with-lease=<branch>:<the head that was read>`, so that the push
+   fails instead of overwriting commits pushed since. For new work, open a PR as a draft once the scoped changes are
    reviewable, and mark it ready for review when the work and its local
    checks are done ("Branches and pull requests" in AGENTS: a draft runs no
    CI, ready starts it, and ready is not approval).
@@ -37,14 +38,14 @@ context, not prerequisites for continuing work.
    update the queue through HANDOFF as AGENTS requires. Use commit messages
    to preserve the problem, reasoning, relevant tradeoffs and validation,
    with explicit limits when something was not tested.
-4. Before stopping or transferring work, put a dated checkpoint in that PR:
+4. Before work on a PR stops, put a dated checkpoint in that PR:
    **scope and decisions** (link the accepted decision, distinguish open
    questions); **state** (branch, head/base, draft or ready and why, whether a
    CI run of the head exists, stage and remaining diff);
    **evidence** (commands, environment/nginx version, tested commits,
    results and run/review links); **unfinished work** (not run, in progress,
    failed, denied or uncertain outcomes); **next step** (the concrete action
-   and its prerequisite). Confirm which writer has stopped. If there is no
+   and its prerequisite). If there is no
    PR yet, record the public scope and next step in HANDOFF via the normal
    documentation PR; preserve unfinished files locally without publishing
    raw scratch data. A successor must not assume unpushed work is available
@@ -322,7 +323,7 @@ requires them to be decided before step 1.
   AGENTS.md does not cover the go or the repository settings yet.
 
 The site proposal decides which version the site shows after the
-promotion (Q1 and Q4, decided by the owner on 2026-10-15, in section 7 of
+promotion (Q1 and Q4, decided on 2026-10-15, in section 7 of
 [`docs/proposals/site.md`](https://github.com/matsumotory/ngx_mruby/blob/next/docs/proposals/site.md#7-decisions-2026-10-15)
 on `next`). The site, ngx.mruby.org, is built from `docs/` by
 `.github/workflows/site.yml` on `next` and deployed by GitHub Actions:
