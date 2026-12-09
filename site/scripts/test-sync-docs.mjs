@@ -122,6 +122,16 @@ const fixtures = [
     contains: ['```nginx title="test/conf/conf.d/99-demo.conf"\nserver {\n    listen 18999;\n}\n```', '```ruby title="test/html/demo.rb"\nNginx.rputs "demo"\n```', 'the case <code>test/t/cases/demo.rb</code> sends this request'],
   },
   {
+    name: 'a sample that CI runs only in the runs of the full matrix says so in its caption',
+    source: `# A sample\n\n${SAMPLE().replace('response: test/html/demo.response\n', 'response: test/html/demo.response\nci: full-matrix\n')}`,
+    contains: ['In each CI run that builds every cell of the matrix (the nightly run and the check before a release), the case <code>test/t/cases/demo.rb</code> sends this request'],
+  },
+  {
+    name: 'a sample block with another value of ci stops the build',
+    source: `# A sample\n\n${SAMPLE().replace('response: test/html/demo.response\n', 'response: test/html/demo.response\nci: nightly\n')}`,
+    error: 'the ci of a sample block is full-matrix, not nightly',
+  },
+  {
     name: 'a sample whose script is missing stops the build',
     source: `# A sample\n\n${SAMPLE('test/html/missing.rb')}`,
     error: 'the script of the sample, test/html/missing.rb, is missing',

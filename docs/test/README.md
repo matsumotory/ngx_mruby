@@ -281,8 +281,8 @@ of mruby that clone them ([Images and the source tarball](#images-and-the-source
 
 | Category | Paths | What a ready pull request runs |
 |---|---|---|
-| `code` | `src/`, `mrbgems/`, `mruby/`, `dependence/`, `build_config.rb`, `build_config.rb.lock`, `configure`, `configure.in`, `config.in`, `Makefile.in`, `build.sh`, `nginx_version`, and every path that no other category names | `test.yml`: the four standard cells of the `build` matrix (below), `soak` and `perf`. `examples` and `codeql` by their own path filters. No run of `nginx-tests`: the author runs it locally ([Running nginx-tests](#running-nginx-tests)) |
-| `tests` | `test/`, `test.sh`, `.github/workflows/test.yml` | `test.yml`: the four standard cells; `soak` when `soak` is `true`; `perf` compares when `perf` is `true`. For a change of `test.sh` or `test/nginx-tests/`, the author also runs nginx-tests locally ([Running nginx-tests](#running-nginx-tests)) |
+| `code` | `src/`, `mrbgems/`, `mruby/`, `dependence/`, `build_config.rb`, `build_config.rb.lock`, `configure`, `configure.in`, `config.in`, `Makefile.in`, `build.sh`, `nginx_version`, and every path that no other category names | `test.yml`: the four standard cells of the `build` matrix (below), `soak` and `perf`. `examples` and `codeql` by their own path filters. No run of `nginx-tests`: the author runs it locally ([Running nginx-tests](#running-nginx-tests)). No run of the case of the observability guide, which runs only with every cell: for the changes that [OpenTelemetry](#opentelemetry) lists, the author runs it locally |
+| `tests` | `test/`, `test.sh`, `.github/workflows/test.yml` | `test.yml`: the four standard cells; `soak` when `soak` is `true`; `perf` compares when `perf` is `true`. For a change of `test.sh` or `test/nginx-tests/`, the author also runs nginx-tests locally ([Running nginx-tests](#running-nginx-tests)). The case of the observability guide runs only with every cell; for the changes that [OpenTelemetry](#opentelemetry) lists, the author runs it locally |
 | `docs` | `docs/`, the Markdown files at the top, `AUTHORS`, `LEGAL`, `LICENSE`, `MITL` | No job on `next`: the author runs `npm run check:ci` in `site/` ([Site CI](#site-ci)), and `site.yml` checks the merge on the push to `next`. On `master`, the author checks the v2 pages locally ([The v2 pages of the site](#the-2x-pages-of-the-site)) |
 | `site` | `site/`, `.github/workflows/site.yml` | No job: as for `docs` |
 | `examples` | `examples/` | `examples`; the site as for `docs`. The files of `examples/agent-proxy` that nginx runs (`nginx.conf`, `proxy.rb`, `tables.rb`) are also `tests`, `soak` and `perf`, since `agent_reference.rb` and the scenario `reference_stream_50` run them. `examples` also runs for `test/soak/mock_llm.rb`, the mock providers of `examples/agent-proxy`, by its own path filter |
@@ -1027,7 +1027,9 @@ session helper `_udp_wait_session.rb` (12393-12396, including its echo
 upstream; it finishes before the workers case starts), the
 mock LLM upstream of `test/t/cases/_agent_proxy_client.rb` and of
 `test/t/cases/_agent_reference.rb` (12372 and 12373), the raw SSE upstream of `test/t/cases/_event_filter_client.rb`
-(18213), the stream-only test of `test/t/ngx_mruby.rb` (12399), the UDP port
+(18213), the OTLP receiver of `test/t/cases/_otel_receiver.py` (18229,
+which `test.sh` starts with `TEST_SH_OTEL`; see [OpenTelemetry](#opentelemetry)),
+the stream-only test of `test/t/ngx_mruby.rb` (12399), the UDP port
 18173 of the HTTP/3 of `test/t/cases/http2_http3.rb` (the TCP port of the
 same number is that of its HTTP/1.1 and HTTP/2; see "HTTP/2 and HTTP/3"
 below), and the
@@ -1300,6 +1302,137 @@ the item "Confirm HTTP/3 and ECH paths call the SSL handshake handler" of
 or later, which only the cell of the full matrix with OpenSSL 4.1.1 builds; the
 other cells have 3.5.9 and the docker forms of this file 3.0.2), and HTTP/3 with several workers, where nginx
 needs `reuseport` on the `quic` listen.
+
+### OpenTelemetry
+
+`test/t/cases/guide_observability.rb` runs the sample of the
+observability guide ([docs/guides/observability.md](../guides/observability.md)):
+nginx's [`ngx_otel_module`](https://nginx.org/en/docs/ngx_otel_module.html)
+exports the span of a request whose usage an mruby log handler assigned to
+the variables of its span attributes, and the case compares the span that
+an OTLP receiver got. The module is not part of ngx_mruby, so `test.sh`
+builds it and runs the case only with `TEST_SH_OTEL=1`:
+
+```console
+$ TEST_SH_OTEL=1 sh test.sh
+$ TEST_SH_OTEL=1 BUILD_DYNAMIC_MODULE=1 sh test.sh   # the configuration of the cell of CI
+```
+
+The module. `test.sh` fetches
+[nginx/nginx-otel](https://github.com/nginx/nginx-otel) at the commit
+`NGX_OTEL_COMMIT` of `test.sh` into `build/nginx-otel/src`
+(`build_dynamic/...` for `BUILD_DYNAMIC_MODULE`), runs `cmake
+-DNGX_OTEL_NGINX_BUILD_DIR=` with the `objs` directory of the nginx that it
+built, builds the target `ngx_otel_module`, and copies
+`ngx_otel_module.so` into `modules/` of the installed nginx. A module built
+against the `objs` of the same configure has the module signature of that
+nginx, so the static build loads it too, without `--with-compat`. The
+pinned commit pins gRPC v1.49.4 and opentelemetry-cpp v1.23.0, which CMake
+fetches into `build/nginx-otel/build/_deps` the first time (about 630 MB);
+later runs build again from those sources
+(`FETCHCONTENT_UPDATES_DISCONNECTED`), so that an nginx configured again
+gets a module built against its new `objs`. The build needs CMake 3.16.3
+or later, a C++ compiler, `pkg-config`, the c-ares headers
+(`libc-ares-dev`; gRPC is built with the c-ares and the OpenSSL of the
+system) and the OpenSSL of nginx. It has two limits:
+
+- gRPC v1.49.4 does not build with OpenSSL 4.1.1, so the case does not run
+  with OpenSSL 4.
+- With `--with-openssl-src`, nginx links the OpenSSL that it built, and the
+  module the OpenSSL of the system: two OpenSSL libraries would load into
+  one process. The case runs only against the OpenSSL of the system.
+
+`test.sh` stops with the output of cmake or make when the build fails;
+with `TEST_SH_OTEL=1`, a missing module fails the run, and nothing is
+skipped.
+
+The receiver. `test/t/cases/_otel_receiver.py` is an OTLP/gRPC receiver
+on [grpcio](https://pypi.org/project/grpcio/) and the generated code of
+[opentelemetry-proto](https://pypi.org/project/opentelemetry-proto/). It
+writes each span that it receives to
+`build/nginx/logs/otel_spans.jsonl` as one JSON line. `test.sh` installs
+its packages, as it installs those of the HTTP/3 client ([HTTP/2 and
+HTTP/3](#http2-and-http3)): `python3 -m pip install --only-binary :all:
+--require-hashes --target build/otelreceiver -r test/otel/requirements.txt`,
+again when the file changes. `test/otel/requirements.in` pins the versions,
+and `python3 test/h3/lock.py test/otel` writes `requirements.txt` with the
+hashes of every file that PyPI has for them. `test.sh` starts the receiver
+on port 18229 before nginx, waits until it listens (up to
+`NGINX_HEATTIME` seconds), and stops it by its pid when it exits; the
+fragment exports every second (`interval 1s`), and the case waits for the
+span of its trace up to 60 seconds, not for a fixed time.
+
+The configuration. `test/conf/conf.d/101-guide-observability.conf` has
+the `otel_exporter` of the `http` block and the server on port 18228. It
+has directives of the module, so without `TEST_SH_OTEL` `test.sh` removes
+it from the copy of the suite before it installs the configuration, and
+the case prints that it did not run:
+
+```text
+guide_observability: not run, because TEST_SH_OTEL is not set ("OpenTelemetry" in docs/test/README.md)
+```
+
+With `TEST_SH_OTEL=1`, `test.sh` loads the module with `load_module
+modules/ngx_otel_module.so;`, after the modules of ngx_mruby in the
+dynamic build. The order does not change what the case checks: ngx_mruby
+puts its log handlers at the front of the log phase, before the handler of
+the module, which reads the span attributes at the end of the request.
+
+What the case checks. One request goes through the event filter to the
+stand-in of the model API of the event filter guide (port 18226). The
+case checks that the client gets the four events unchanged and a
+trace id in `X-Trace-Id` (`$otel_trace_id`), then waits for the span of
+that trace and compares its name, the `service.name` of its resource, its
+status and the two token counts that the log handler assigned with
+`test/html/guide_observability.expected`.
+
+In CI. The case runs only in the runs of the full matrix (the nightly
+run, the check before a tag, the label `full-matrix` and "Run workflow"
+without `base`), and there in one cell: nginx 1.30.8 with the dynamic
+module and the installed OpenSSL 3.5.9, without `--with-openssl-src`. The
+step "Install the build tools of ngx_otel_module" of `test.yml` installs
+`cmake`, `pkg-config`, `libc-ares-dev` and `libre2-dev` in that cell, and
+the step `script` sets `TEST_SH_OTEL`. The same cell is one of the four
+standard cells of a pull request ([Which jobs a run starts](#which-jobs-a-run-starts)),
+so the condition is the kind of run (`build` `full`) and the cell
+together: the run of a pull request without the label does not run the
+case. The reasons: the build fetches about 630 MB and adds minutes to
+the cell (below), and the rules of CI run locally what can run locally.
+In the nightly run with the input `valgrind`, that cell runs nginx under
+valgrind with the module loaded.
+
+Locally. The author of a pull request runs the case before marking it
+ready when the change touches one of these files, and quotes the run
+under "How was this tested":
+
+- `src/http/ngx_http_mruby_module.c` (the order of the log phase, and
+  `mruby_variable`), `src/http/ngx_http_mruby_var.c` (`Nginx::Var`) and
+  `src/http/ngx_http_mruby_event.c` (the event filter);
+- `nginx_version`, and the versions of nginx in the matrix of `test.yml`;
+- the files of the case: the part of `test.sh` under `TEST_SH_OTEL`,
+  `test/otel/`, `test/t/cases/_otel_receiver.py`,
+  `test/t/cases/guide_observability.rb`,
+  `test/conf/conf.d/101-guide-observability.conf`, the scripts and the
+  expected values of `test/html/guide_observability*`, and the steps of
+  `test.yml` that run it.
+
+On macOS, run it in a Linux container of Ubuntu 22.04 with OpenSSL 3.5.9
+installed, as the cell of CI has it, on a copy of the tree:
+
+```sh
+D=$HOME/ngx_mruby-otel   # any directory outside the checkout
+rm -rf "$D" && mkdir -p "$D" && git archive HEAD | tar -x -C "$D"
+# The nginx of the cell, as the step "script" of test.yml writes it.
+printf 'NGINX_SRC_MAJOR=1\nNGINX_SRC_MINOR=30\nNGINX_SRC_PATCH=8\nNGINX_SRC_VER=nginx-1.30.8\n' > "$D/nginx_version"
+docker run --rm -v "$D:$D" -w "$D" ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y build-essential rake ruby bison git gperf wget ca-certificates curl zlib1g-dev libpcre3-dev python3-pip cmake pkg-config libc-ares-dev libre2-dev >/dev/null && (cd /tmp && curl -sSfL https://www.openssl.org/source/openssl-3.5.9.tar.gz | tar -xz && cd openssl-3.5.9 && ./config --prefix=/usr/local --libdir=lib --shared zlib -fPIC no-tests >/dev/null && make -j"$(nproc)" build_sw >/dev/null && make install_sw install_ssldirs >/dev/null && ldconfig /usr/local/lib) && TEST_SH_OTEL=1 BUILD_DYNAMIC_MODULE=1 NUM_THREADS_ENV=4 sh test.sh'
+```
+
+On 2026-12-09, in a Linux container of Ubuntu 22.04 on an arm64 Mac
+(Docker Desktop, `NUM_THREADS_ENV=4` as in CI), the first build of the
+module in a build directory took 211 seconds, the fetch of gRPC and
+opentelemetry-cpp included; a later run of `test.sh` in the same build
+directory built it in 4 seconds. The whole run of `test.sh` with the case,
+after the first build, took 221 seconds.
 
 ### valgrind in CI
 

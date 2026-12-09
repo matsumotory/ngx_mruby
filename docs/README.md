@@ -34,6 +34,8 @@ kept separate. For the released v2 line, use the [stable documentation](https://
   without turning the whole body into Ruby values.
 - [Usage of a stream](guides/event-filter.md): read the usage of a streamed
   answer from its server-sent events.
+- [Tracing with OpenTelemetry](guides/observability.md): put the token counts
+  of a streamed answer into the span of the request.
 - [Response filters](guides/body-filter.md): modify a response body.
 - [TCP connections](guides/tcp.md): check the client before relaying a connection.
 - [Certificates by server name](guides/certificate-lookup.md): choose the TLS

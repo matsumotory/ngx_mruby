@@ -20,6 +20,7 @@ nginx内のRubyでリクエストの処理を組み立てます。ここは<stro
 - [Rubyのパターン](guides/pattern-matching.md)：mruby 4.1のパターンマッチによる、リクエストの振り分け。
 - [JSONのボディ](guides/body-json.md)：ボディ全体をRubyの値にしない、値1つの読み出し。
 - [ストリームの使用量](guides/event-filter.md)：SSEのイベントからの、回答の使用量の読み出し。
+- [OpenTelemetryでの追跡](guides/observability.md)：ストリーミングの回答のトークン数を、リクエストのspanに記録。
 - [レスポンスのフィルタ](guides/body-filter.md)：レスポンスボディの変更。
 - [TCPの中継](guides/tcp.md)：接続元を確認。
 - [サーバー名で選ぶ証明書](guides/certificate-lookup.md)：クライアントが送ったサーバー名による、TLSの証明書の選択。ハンドシェイクの間にファイルを読まない書き方。
