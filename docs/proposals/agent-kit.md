@@ -259,6 +259,11 @@ metrics and traces of Claude Code, which the events make unnecessary.
    record; later, the check that matches a `tool_use` of the model's stream
    with the `tools/call` that the agent sends, which the survey found in
    none of the gateways it read.
+   Pinning the descriptions needs the whole answer to `tools/list`, which
+   an MCP server may send as JSON of unknown length (chunked) or as SSE;
+   the event filter reads the SSE form, and the body reader
+   (`mruby_output_body_reader`, `body_reader.rb`) the JSON form, which
+   `mruby_output_body_filter` passes on unread.
 
 A capability that a step needs from ngx_mruby has its test in ngx_mruby
 (`test/t/cases/`). Step 1 added none: it uses the SSE event filter
