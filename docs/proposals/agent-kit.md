@@ -2,10 +2,10 @@
 
 Status: in progress. The owner's decisions of 2026-12-08 (section 1 and
 the name in section 6) are adopted; the cases and the order of work
-(sections 3 to 5) are a proposal. Step 1 of section 5 (the API key track
-for one developer, with Claude Code and Codex) is built in the public
-repository `matsumotory/ngx-mruby-agent-kit`, whose first four pull
-requests are merged, and was checked on 2026-12-09 against the real APIs:
+(sections 3 to 5) are a proposal. Steps 1 and 2 of section 5 are built in
+the public repository `matsumotory/ngx-mruby-agent-kit`, whose first five
+pull requests are merged. Step 1 (the API key track for one developer, with
+Claude Code and Codex) was checked on 2026-12-09 against the real APIs:
 Codex CLI 0.174.0 with an OpenAI API key and Claude Code 2.1.221, run from
 the Claude Agent SDK 0.2.190, with an Anthropic API key. Responses arrived
 and the proxy recorded session, model and tokens; for Claude Code, its
@@ -14,8 +14,15 @@ equal what the SDK reported; a request marked as a sign-in was refused
 with 401 and not sent to the provider. The check found that the dashboard
 counted a request refused as a sign-in under "no API key"; the kit's fourth
 pull request counts refusals by their reason (sign-in, no key, another
-credential). Next action: step 2 of section 5 (the subscription track,
-cases 1 to 3).
+credential). Step 2 (the subscription track, cases 1 to 3, for Claude Code
+only; its fifth pull request) was checked on 2026-12-09 with Claude Code
+2.1.221 run from the Claude Agent SDK 0.2.190, the kit loaded as a local
+plugin, and an Anthropic API key to the provider directly: the telemetry
+arrived as OTLP/HTTP JSON, the hook's session equals the telemetry's
+session, the token counts equal the SDK's report, and `no-push-to-main`
+stopped `git push origin main` with its reason reaching Claude. It was not
+run with a subscription sign-in. Next action: step 3 of section 5 (MCP,
+case 4 of section 4.2).
 
 ## 1. Decisions of 2026-12-08
 
@@ -150,11 +157,16 @@ answers what the agent is documented to ask.
   page excludes a subscription sign-in; Claude Code adds `user.email` to
   the attributes when signed in with OAuth.
 - **Hooks.** Claude Code has hooks of type `http`, which POST the event as
-  JSON; a 2xx answer with `hookSpecificOutput.permissionDecision = "deny"`
-  stops a tool call (https://code.claude.com/docs/en/hooks). MCP tools pass
+  JSON, and of type `command`; an answer with
+  `hookSpecificOutput.permissionDecision = "deny"` stops a tool call
+  (https://code.claude.com/docs/en/hooks). The headers of an `http` hook
+  expand environment variables only, so such a hook cannot read a token
+  kept in the plugin's data directory; a `command` hook in exec form can
+  (`${CLAUDE_PLUGIN_DATA}`), and calls ngx_mruby with `curl`. MCP tools pass
   through `PreToolUse` as `mcp__<server>__<tool>`, and `UserPromptSubmit`
-  can stop a prompt. A plugin ships hooks in `hooks/hooks.json`, so
-  installing it wires them without editing the user's settings. A failed
+  can stop a prompt. A plugin ships hooks in a `hooks.json` that its
+  `plugin.json` names, so installing it wires them without editing the
+  user's settings. A failed
   call lets the tool run (fail open) unless `onFailure: "block"` is set; the
   default timeout is 600 s. Codex has `command` and `mcp_tool` hooks
   (https://learn.chatgpt.com/codex/hooks), which must be reviewed and
@@ -210,12 +222,29 @@ subscription track supports Codex (section 7).
 ### 4.4 What exists in v3 and what is built
 
 Exists: `body_json`, the shared dictionary, content and access handlers.
-To build: an OTLP/HTTP JSON receiver (`POST /v1/logs`, `/v1/metrics`,
-`/v1/traces`, answering 200 with `{}`), a hook endpoint, the rules
-framework for Ruby, the same dashboard as in section 3, and the plugin's
-setup, which shows the user the lines that it adds to
-`~/.claude/settings.json` (the telemetry variables) and writes them only
-after the user agrees.
+Built in the kit (its fifth pull request), for Claude Code: an OTLP/HTTP
+JSON receiver (`POST /otlp/v1/logs`; `/otlp/v1/metrics` and
+`/otlp/v1/traces` answer 200 with `{}` unread, protobuf and compressed
+exports get 415); the path is under `/otlp/` to keep it apart from the
+model APIs under `/v1/`. A hook endpoint (`POST /hooks/claude-code`) that
+needs the hook token and keeps the Host and Origin checks; the plugin's
+hooks are `command` hooks (exec form, 5 s timeout) that post to it with
+`curl`, fail open when the proxy does not answer, and exit 2 only when the
+user chose to block. The rules framework in Ruby
+(`Kit::Rules.define name, summary { |call| reason or nil }`): the built-in
+`no-push-to-main` is in force by default, `mcp-allow-list` and
+`no-write-outside-project` are off by default, and the user's own files in
+the rules directory of the state directory are always in force. The
+`UserPromptSubmit` threshold on the day's tokens or estimated cost (warn
+once per session and day, or block). A dashboard section "Reported by
+Claude Code" beside the API key track's, with its design and sources in the
+kit's `docs/dashboard-design.md`; the two tracks keep separate lists of
+sessions, because they measure different things (what passed the proxy,
+what the agent reported). The setup shows the four lines for the `env`
+block of `~/.claude/settings.json` (telemetry enabled, the logs exporter,
+`http/json`, the endpoint), writes them only with `--yes`, and the undo
+restores the file. Not built: Codex on this track (section 7), and the
+metrics and traces of Claude Code, which the events make unnecessary.
 
 ## 5. Order of work
 
@@ -224,9 +253,8 @@ after the user agrees.
    It answers the first question of a developer billed per token: what does
    my agent send and cost.
 2. **Subscription track, cases 1 to 3.** The OTLP receiver, the hook
-   endpoint and the Ruby rules, on the same dashboard; the dashboard reads
-   one list of records whatever their source (a proxy log line or a
-   telemetry event).
+   endpoint and the Ruby rules, on the same dashboard, under a heading of
+   their own (built for Claude Code; section 4.4).
 3. **MCP (case 4 of section 4.2).** Allow-list, pinned descriptions,
    record; later, the check that matches a `tool_use` of the model's stream
    with the `tools/call` that the agent sends, which the survey found in
