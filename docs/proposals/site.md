@@ -361,8 +361,7 @@ its own translation (Q2). The generator stops the build when the Japanese
 block lacks a key of the English block or has one that the English block
 does not have. Until a page is translated, the site's fallback route shows the
 English page, labels included. Japanese labels wrap by phrase with `<wbr>`
-and `keep-all`, as the corporate site's figure text does (owner's
-practice). Step 5 checks that every diagram on `/ja/` takes its labels from
+and `keep-all`, as the corporate site's figure text does. Step 5 checks that every diagram on `/ja/` takes its labels from
 `docs/ja/` and that no label overflows its place in the two patterns of
 "Site design acceptance" (402 and 1440 px).
 
@@ -391,7 +390,7 @@ practice). Step 5 checks that every diagram on `/ja/` takes its labels from
 **Keeping them true.** Under a diagram's caption, a note gives the source
 it describes and when: a lead line with the commit and its date, then one
 item per file with its lines, for example "`src/http/ngx_http_mruby_module.c`
-lines 635 to 718", at the caption size of 14 px (step 3, the owner's
+lines 635 to 718", at the caption size of 14 px (step 3, the
 review of 2026-10-29). A check reads these lines: it
 fails when a named file or line range no longer exists, and lists in the
 run summary every diagram whose lines changed since its commit
@@ -1628,8 +1627,8 @@ tags `v3.0.0-beta.1` when the migration guide and the examples exist, and
 `v3.0.0-rc.1` when the site and the examples are complete. The switch of
 step 7 can come before rc.1, with v3 pages under the banner of 3.4.
 
-After step 5, a Codex session moves the site from Starlight to Astro alone
-and components of the repository's own, as 5.4 describes (the owner's
+After step 5, the site moves from Starlight to Astro alone
+and components of the repository's own, as 5.4 describes (the
 decision of 2026-11-01, section 7); 5.4 has its order and its acceptance.
 
 Layer 1 of 5.4 was introduced in

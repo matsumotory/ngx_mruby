@@ -220,7 +220,9 @@ sanitizers and under valgrind, the callgrind comparison, the soak, the
 steps of `examples/start`, nginx-tests, the report of the heads of the
 GitHub gems when the change touches `build_config.rb`,
 `test/gem_heads.sh` or `.github/workflows/gem-heads.yml` ([Heads of the
-GitHub gems](#heads-of-the-github-gems)), the site's checks and zizmor.
+GitHub gems](#heads-of-the-github-gems)), the site's checks, zizmor and
+the check of the text that the pull request publishes ([Public
+text](#public-text)).
 The sanitizers, valgrind, the comparison and the soak need Linux; on
 macOS they run in a Linux container, as the sections of this file show.
 CI keeps for itself only what one machine does not hold, the other cells
@@ -228,13 +230,16 @@ of the build matrix (with OpenSSL 3.5.9, and in one cell 4.1.1, built
 from source), the x86-64
 runner and a clean environment, to which it spreads the local checks,
 and the checks that "Branches and pull requests" keeps in CI with their
-reason: one, CodeQL ([CodeQL](#codeql)). A failure is then found before the push that
+reason: one, CodeQL ([CodeQL](#codeql)). The check of the published text
+also runs in CI, on each edit of the title or the body, which are on
+GitHub and not in the commits ([Public text](#public-text)). A failure is then found before the push that
 would show it in CI, and when a run fails for a reason of the runner (on
 #796, three attempts stopped in the step `install`, where the runner
 could not resolve its package mirror), the local result of the same
 check shows whether the code is at fault. Before marking a pull request
 ready, its author runs the local commands of the checks that the change
-touches: `sh test/check_added_files.sh` for every pull request, and when
+touches: `sh test/check_added_files.sh` and `python3
+.github/scripts/check_public_text.py` for every pull request, and when
 `test/ci/changes.sh` gives `build` `standard` or `full`, the suite with
 the static and the dynamic module, under the sanitizers and under
 valgrind, as the four standard cells run it (this file describes them;
@@ -416,7 +421,9 @@ CI](#valgrind-in-ci)). The other workflows decide on their own when they
 run: `site` deploys on every push to `next`, and `codeql` scans pushes to
 `master` and `next` that change `src/`, `mrbgems/`, the workflows or its
 configuration ([CodeQL](#codeql)); `examples` and `zizmor` run on pull
-requests and on "Run workflow", not on pushes, and `nginx-tests` on "Run
+requests and on "Run workflow", not on pushes, `public-text` on every
+ready pull request and on each edit of its title or body ([Public
+text](#public-text)), and `nginx-tests` on "Run
 workflow" only, which
 `nginx-tests-nightly.yml` on `master` starts on `next` every night
 ([nginx-tests in CI](#nginx-tests-in-ci)). GitHub runs a schedule only
@@ -530,6 +537,80 @@ it on disk), or, if it belongs in the repository, change
 request and say why in its description. A file that a commit adds and a later
 commit removes stays in the history: remove it from the commit that added it
 (for example with `git rebase -i`), or squash the commits.
+
+### Public text
+
+`.github/workflows/public-text.yml` checks the text that a pull request
+publishes against "What public records hold" in
+[AGENTS.md](../../AGENTS.md#what-public-records-hold). It runs on every
+ready pull request, whatever its base and its files, and again when the
+title or the body is edited; a draft runs nothing. It is not a job of
+`test.yml` and `ci-ok` does not need it, but a failure of it is a failed
+check on the head, which condition 2 of "Review and merge" does not let
+through. The job runs the self-test of the script
+(`python3 .github/scripts/test_check_public_text.py`), then
+`.github/scripts/check_public_text.py` on the merge commit of the pull
+request, with the title and the body read from the event payload of the
+run (`--event-file`), which has no limit of size such as that of an
+environment variable. It takes a few tens of seconds.
+
+The script reads three things. The lines that the pull request adds,
+outside `mruby/`, `dependence/` and `configure` (vendored or generated),
+and outside binary files, are read for secrets (the shapes of keys,
+tokens and private keys), local absolute paths, e-mail addresses and
+wording that names who decided something. The messages of its commits
+(merges left out) and its title and body are read for the same, and also
+for paths under the home directory, descriptions of the developer's
+machine, how the work was divided among those who did it, and billing.
+Tracked files are not read for these last kinds, because documentation
+for contributors may explain how to run a check on each OS. Addresses
+with `noreply`, the contacts in `SECURITY.md`, addresses at the reserved
+domains of RFC 2606 and RFC 6761 (`example.com`, `.invalid`, `.test` and
+the like), the user information of a URL, and the user of a git remote
+(`user@host:path`, `ssh://user@host/path`) are not reported. The added
+lines are read from `git diff` with `core.quotePath=false`, and a line
+that starts with `+++ ` is the name of a file only between `diff --git`
+and the first hunk of that file. For each
+finding it prints the file or text, the line, the kind and how to rewrite
+it, never the matched text, and exits with 1. Nothing turns a finding
+off: the line is rewritten.
+
+The author runs it before marking the pull request ready, after
+committing, with the body in a file (and the title, with `--title-file`);
+here `BODY` is the path of that file:
+
+```console
+$ git fetch origin next
+$ python3 .github/scripts/check_public_text.py origin/next HEAD --body-file "$BODY"
+```
+
+It prints nothing and exits with 0 when it finds nothing. `--all` reads
+every tracked file with the patterns that it uses for the lines that a
+pull request adds, which shows whether a pattern matches text that the
+rules allow. The script and its test use only the standard library of
+Python 3.
+
+The job is named `check`. GitHub keeps a check run for every run of the
+workflow, and `gh pr checks` shows only the newest check run of each
+name. An edit of the title or the body made just before "Ready for
+review" can arrive as an event that still sees a draft; its run skips the
+job and can start after the run that "Ready for review" started. `gh pr
+checks` then shows `check` as skipping, although the check passed.
+Condition 2 of "Review and merge" counts the run that checked the head;
+this lists the runs of the head commit. `--commit` matches the full SHA
+of 40 characters only: a short SHA, such as the heads that PR bodies
+quote, lists nothing (`[]`). So `HEAD_SHA` is the full SHA of the head,
+which `gh pr view` prints:
+
+```console
+$ HEAD_SHA=$(gh pr view <number> --json headRefOid --jq .headRefOid)
+$ gh run list --workflow public-text.yml --commit "$HEAD_SHA" --json databaseId,event,conclusion,createdAt
+```
+
+A run whose `conclusion` is `success` checked the head and passed. A
+skipped run checked nothing. An edit of the title or the body of a ready
+pull request starts a run that does not skip, which becomes the newest
+`check`.
 
 <a id="the-2x-pages-of-the-site"></a>
 
@@ -722,9 +803,9 @@ reads (`config-file`), lists them under `paths-ignore`. They are upstream
 code that the repository takes with git subtree and does not edit by hand
 ("Do not" in [AGENTS.md](../../AGENTS.md)), so an alert in them would not
 be fixed here; a change of them comes with the next update of the subtree.
-The owner decided on 2026-10-31 that CodeQL leaves them out, that the
-alerts that code scanning had on them are dismissed as vendored upstream
-code, and that nothing is reported upstream for them. GitHub's
+CodeQL leaves them out, the alerts that code scanning had on them are
+dismissed as vendored upstream code, and nothing is reported upstream for
+them. GitHub's
 documentation says that `paths-ignore` applies to the interpreted
 languages, Ruby among them, and to C and C++ analyzed without a build
 (["Workflow configuration options for code scanning"](https://docs.github.com/en/code-security/reference/code-scanning/workflow-configuration-options)).
@@ -757,8 +838,7 @@ To run the script on a checkout (it needs `gh` with a token):
 $ bash test/gem_heads.sh build_config.rb "" .claude/tmp/gem-heads.tsv
 ```
 
-When a run reports a move, a session does the following. This is the
-sessions' procedure, not a decision of the owner.
+When a run reports a move, a session does the following.
 
 - Read the commits behind the comparison link. Every build of `master`, CI
   included, and every source build of a released v2 tag already takes the

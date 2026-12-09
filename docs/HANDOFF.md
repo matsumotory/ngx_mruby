@@ -1,12 +1,13 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-09 (23:40 JST)
+## State as of 2026-12-10 (01:00 JST)
 
-- Heads: `master` is `853b2286e`, the merge of
+- Heads: `master` is `3d4b7f711`, the merge of
+  [#974](https://github.com/matsumotory/ngx_mruby/pull/974) (2026-12-10 00:47 JST); before it, `853b2286e`, the merge of
   [#972](https://github.com/matsumotory/ngx_mruby/pull/972) (2026-12-09 23:20 JST),
   after `4dc977b13`, the merge of
   [#969](https://github.com/matsumotory/ngx_mruby/pull/969) (20:21 JST),
-  both below; before them, `1d4ecdb2b`, the merge of
+  all below; before them, `1d4ecdb2b`, the merge of
   [#957](https://github.com/matsumotory/ngx_mruby/pull/957) (2026-12-08 17:19 JST),
   below; before it, `ec10e9fce`, the merge of
   [#950](https://github.com/matsumotory/ngx_mruby/pull/950) (06:19 JST),
@@ -108,8 +109,14 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `356af15e1`, the merge of
-  [#967](https://github.com/matsumotory/ngx_mruby/pull/967) (2026-12-09 16:47 JST),
+  all below. `next` is `3bc65cbe7`, the merge of
+  [#973](https://github.com/matsumotory/ngx_mruby/pull/973) (2026-12-10 00:33 JST),
+  below; before it, `f2e003d47`, the merge of
+  [#970](https://github.com/matsumotory/ngx_mruby/pull/970) (2026-12-09 20:20 JST),
+  below; before it, `8bd505be3`, the merge of
+  [#971](https://github.com/matsumotory/ngx_mruby/pull/971) (19:28 JST),
+  below; before it, `356af15e1`, the merge of
+  [#967](https://github.com/matsumotory/ngx_mruby/pull/967) (16:47 JST),
   which records step 2 of the agent kit; before it, `7ab170bd7`, the merge of
   [#966](https://github.com/matsumotory/ngx_mruby/pull/966) (15:47 JST),
   which records step 1 of the agent kit; before it, `a04f55b74`, the merge of
@@ -317,10 +324,20 @@
   [#968](https://github.com/matsumotory/ngx_mruby/pull/968)
   (`claude/response-body-reader`, `next`, ready for review), which adds a
   reader of the response body, and
+  [#975](https://github.com/matsumotory/ngx_mruby/pull/975)
+  (`claude/merge-master-3d4b7f711`, `next`, ready for review), which
+  carries this text and merges `master` at `3d4b7f711` into `next`, with
+  the Japanese text of what #972 changed in the English pages (the rows
+  under "Queue").
+  [#974](https://github.com/matsumotory/ngx_mruby/pull/974)
+  (`claude/public-text-who-decided`, `master`), which makes
+  `check_public_text.py` find statements of who decided with words between
+  the subject and the verb, was merged on 2026-12-10 at 00:47 JST as
+  `3d4b7f711`.
   [#973](https://github.com/matsumotory/ngx_mruby/pull/973)
-  (`claude/public-records-next`, `next`, ready for review), which carries
-  this text and rewrites the statements of who decided a rule that are
-  only on `next` (the row of 2026-12-09 under "Decisions").
+  (`claude/public-records-next`, `next`), which rewrites the statements of
+  who decided a rule that are only on `next` (the row of 2026-12-09 under
+  "Decisions"), was merged on 2026-12-10 at 00:33 JST as `3bc65cbe7`.
   [#972](https://github.com/matsumotory/ngx_mruby/pull/972)
   (`claude/public-records-rules`, `master`), which writes what public
   records hold in `AGENTS.md` and adds the check of the text that a pull
@@ -333,8 +350,8 @@
   as `4dc977b13`.
   [#970](https://github.com/matsumotory/ngx_mruby/pull/970)
   (`codex/site-rc1-readiness`, `next`), which finishes the development
-  banner of the site and the empty `NOTES_ONLY` for rc.1, is merged with
-  this text; the site row under "Queue" records the state after it.
+  banner of the site and the empty `NOTES_ONLY` for rc.1, was merged on
+  2026-12-09 at 20:20 JST as `f2e003d47`; the site row under "Queue" records the state after it.
   [#971](https://github.com/matsumotory/ngx_mruby/pull/971), which records
   the decisions of 2026-12-09 on the agent kit in this file and in its
   proposal, was merged on 2026-12-09 at 19:28 JST as `8bd505be3`.
@@ -2818,7 +2835,9 @@ checking whether a decision fits the evidence and requirements.
   row "2026-11-02, public records" below. Written in "What public records
   hold" of `AGENTS.md` by [#972](https://github.com/matsumotory/ngx_mruby/pull/972)
   on `master`, which reaches `next` with the merge of `master` into `next`;
-  [#973](https://github.com/matsumotory/ngx_mruby/pull/973) rewrites the lines that are only on `next`.
+  [#973](https://github.com/matsumotory/ngx_mruby/pull/973) rewrote the lines that are only on `next`, and
+  [#975](https://github.com/matsumotory/ngx_mruby/pull/975), the merge of `master` into `next`, brings #972 and
+  [#974](https://github.com/matsumotory/ngx_mruby/pull/974) and the Japanese text of what #972 changed.
 - **2026-12-09, the agent kit: Codex on the subscription track, the plan
   usage of the status line, the plugin for Antigravity CLI, and the Gemini
   API in the protocols of the v3 plan.** Adopted decisions of the owner. Scope: the agent
@@ -3815,9 +3834,10 @@ Taken up and still open: none.
 
 | Follow-up | Target branch | Waits for |
 |---|---|---|
-| The merge of `master` into `next` that brings [#972](https://github.com/matsumotory/ngx_mruby/pull/972) (what public records hold). Besides the usual merge, the pull request translates into Japanese what #972 changes in the English pages that have a Japanese page on `next`: the first paragraph, steps 2 to 4 of "Continuing shared work" and the line on Q1 and Q4 of `docs/DEVELOPMENT.md` (`docs/ja/DEVELOPMENT.md`); and, in `docs/test/README.md` (`docs/ja/test/README.md`), the four places that add the check of the published text (the list of local checks, the checks that also run in CI, the commands that every pull request runs, and the workflows and when they run), the new section "Public text", the CodeQL paragraph and the procedure for a moved gem head. The three places of `docs/releases/README.md` that #972 changes (the paragraph on "Why it changed", the paragraph on a fix that changes behavior used as specified, and the line before the steps of the merge from the advisory's fork) already have their Japanese text in `docs/ja/releases/README.md`, written by [#973](https://github.com/matsumotory/ngx_mruby/pull/973). It keeps the lines that #973 rewrote on `next` (the opening of "Presenting v3" in `AGENTS.md` and the rows of this file that named the tools doing the work), which `master` does not have. The comment of `build_config.rb` on mruby-encoding that names who decided is rewritten by the next pull request that changes `build_config.rb`, whose build and comparison run anyway. | `next` | Nothing: #972 was merged into `master` on 2026-12-09 at 23:20 JST as `853b2286e` |
-| `.github/scripts/check_public_text.py` misses some statements of who decided: in Japanese, 「オーナーは」 followed later in the sentence by 決め or 選び (its pattern needs 「オーナーの」 and a noun such as 決定), and in English "the owner answered", "found", "asked", "requested", "clarified", "accepted", "selected", "authorized" and "expects", a change attributed to someone's "instruction" ("the owner's later instruction removes ..."), and a quotation in Japanese inside an English document, which is how a conversation was quoted. [#973](https://github.com/matsumotory/ngx_mruby/pull/973) rewrote by reading the lines of this kind that it found on `next`. To do: add the patterns, with cases in `.github/scripts/test_check_public_text.py`, and rewrite what `--all` then reports on `master` | `master` | Ready to start |
-| Merge `master` into `next` after each merge into `master`. Model: #573. | `next` | The merge of `master` at `ec10e9fce` (#950, the 2.x pages, after #947) into `next` is [#951](https://github.com/matsumotory/ngx_mruby/pull/951), merged on 2026-12-08 at 06:52 JST as `e95f5631c`; before it, the merge of `master` at `27d595924` (#943, the check of the 2.7.20 notes, where the tag `v2.7.20` is) was [#944](https://github.com/matsumotory/ngx_mruby/pull/944), merged on 2026-12-07 at 22:52 JST as `9f38be6fb`; before it, [#942](https://github.com/matsumotory/ngx_mruby/pull/942) brought `f58d07541` (#941), merged at 21:32 JST as `38641532c`. Next: the merge of `master` at `1d4ecdb2b` (#957, the OpenSSL requirement sentence of the README) into `next`, in [#963](https://github.com/matsumotory/ngx_mruby/pull/963), which also brings into the README of `next` the sentence of `master` on the nginx versions that v2 builds with (an earlier merge had kept the shorter sentence of `next`) |
+| The merge of `master` into `next` that brings [#972](https://github.com/matsumotory/ngx_mruby/pull/972) (what public records hold), with the Japanese text of what #972 changed in the English pages that have a Japanese page on `next` | `next` | Done in [#975](https://github.com/matsumotory/ngx_mruby/pull/975), the merge of `master` at `3d4b7f711`, which also brings [#969](https://github.com/matsumotory/ngx_mruby/pull/969) and [#974](https://github.com/matsumotory/ngx_mruby/pull/974). `docs/ja/DEVELOPMENT.md` (the first paragraph, steps 2 to 4 of "Continuing shared work" and the line on Q1 and Q4) and `docs/ja/test/README.md` (the four places of the check of the published text, the section "Public text", the CodeQL paragraph and the procedure for a moved gem head) say what the English pages say; `docs/ja/releases/README.md` has its text from #973. The merge keeps the lines that #973 rewrote on `next`, and #975 rewrites five more places in three files on `next` whose wording breaks across lines (the nginx-tests rule of `AGENTS.md`, the archived handler-code-frame proposal and three phrases of `docs/proposals/site.md`) |
+| The comment of `build_config.rb` on mruby-encoding names who decided to leave the gem out of the default build: rewrite it as the decision and its reason. It is the only finding of `check_public_text.py --all` on `next` after #975 | `next` | The next pull request that changes `build_config.rb`: `test/ci/changes.sh` classifies the file as `code`, so a change of the comment alone would start the build matrix and the callgrind comparison, which such a pull request runs anyway |
+| `.github/scripts/check_public_text.py` misses some statements of who decided | `master` | Done: [#974](https://github.com/matsumotory/ngx_mruby/pull/974), merged on 2026-12-10 at 00:47 JST as `3d4b7f711`, finds a Japanese sentence whose subject is the owner (オーナー or 本人, with は or が) and whose verb of deciding, choosing or answering, in the past or the perfect, comes later in the same sentence, and more English verbs after the owner. It leaves four forms out, each because it matches the text of procedures: the words `accepted` and `approved`, which state the step of the procedure in which the role that acts accepts a `WARN` or `FAIL`; `expects`, which in the present tense states a procedure; a possessive with other words before the noun, which would report procedures that name the role; and a Japanese quotation inside an English document, which a pattern cannot tell from the Japanese terms that the glossary shows on purpose. The lines of these forms that #973 found on `next` are rewritten |
+| Merge `master` into `next` after each merge into `master`. Model: #573. | `next` | The merge of `master` at `3d4b7f711` (#974, after #972 and #969) into `next` is [#975](https://github.com/matsumotory/ngx_mruby/pull/975); before it, the merge of `master` at `1d4ecdb2b` (#957) was [#963](https://github.com/matsumotory/ngx_mruby/pull/963), merged on 2026-12-09 at 00:50 JST as `364e37e89`; before it, the merge of `master` at `ec10e9fce` (#950, the 2.x pages, after #947) into `next` was [#951](https://github.com/matsumotory/ngx_mruby/pull/951), merged on 2026-12-08 at 06:52 JST as `e95f5631c`; before it, the merge of `master` at `27d595924` (#943, the check of the 2.7.20 notes, where the tag `v2.7.20` is) was [#944](https://github.com/matsumotory/ngx_mruby/pull/944), merged on 2026-12-07 at 22:52 JST as `9f38be6fb`; before it, [#942](https://github.com/matsumotory/ngx_mruby/pull/942) brought `f58d07541` (#941), merged at 21:32 JST as `38641532c`. |
 | A rebrand of the site after a survey of technology sites and design skills, decided with the owner and written in `site/DESIGN.md` | `next` | Done: [#946](https://github.com/matsumotory/ngx_mruby/pull/946) (the decisions of 2026-12-08 under "Decisions") was merged on 2026-12-08 at 04:02 JST as `27c596524`; the "should fix" items of its last check (the language of code fences, a result mark that broke inside a constant on phones, four sentences of the home page) are fixed in [#949](https://github.com/matsumotory/ngx_mruby/pull/949). It also carries the hero and the planned uses of the home page of the decisions of 2026-12-07, and of the site fixes (the row below) the copy button that covered the first line of code (now in the title row of every block) and the marker of an h2 (removed) |
 | The site fixes from the design review of 2026-12-07: on phones, a JSON key that wraps pulls its ":" onto the line before (the diagrams and the order of the agent-proxy guide are done in #945); the Japanese pages mix terms (参照のプロキシ and リファレンス実装のプロキシ, プロバイダ and プロバイダー) and have parentheses and noun endings against the Japanese copy rules. Done in #946: the sentence on the history of alpha.5 and rc2 on the home page, the copy button, the marker of an h2, the hero and the planned uses | `next` | Done: [#952](https://github.com/matsumotory/ngx_mruby/pull/952) was merged on 2026-12-08 at 13:12 JST as `095c058c2`. |
 | The Japanese word for the shared dictionary (the decision of 2026-12-07 under "Decisions"): "shared dict" in English with an explanation at its first mention, in `docs/ja/glossary.md` and in the 11 Japanese files on `next` that write 「共有辞書」 (`docs/ja/README.md`, `docs/ja/concepts/lifetimes.md`, `docs/ja/guides/agent-proxy.md`, `docs/ja/guides/edge-control.md`, `docs/ja/guides/event-filter.md`, `docs/ja/guides/rate-limit.md`, `docs/ja/test/README.md`, `docs/releases/v3.0.0.ja.md`, and `PlannedUseCases.astro`, `SharedDictHome.astro` and `V3Now.astro` under `site/src/components/`, which [#946](https://github.com/matsumotory/ngx_mruby/pull/946) already rewrites) | `next` | Done in [#949](https://github.com/matsumotory/ngx_mruby/pull/949): the Japanese texts write "shared dict" with the explanation at its first mention, and `docs/ja/glossary.md` says so; 「共有辞書」 is left only in the decision record above and in an `<a id>` that keeps the old anchor of a renamed heading of `docs/ja/test/README.md` |
