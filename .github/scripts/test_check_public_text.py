@@ -134,6 +134,9 @@ class WhoDecidedTest(unittest.TestCase):
             j("decided by ", "the ", "owner"),
             j("本人", "の指示で"),
             j("ユーザー", "の指摘により"),
+            j("オーナー", "の決定で"),
+            j("プロジェクト", "オーナー", "の指示で"),
+            j("リポジトリ", "オーナー", "の決定により"),
         ]:
             with self.subTest(s=s):
                 self.assertEqual(kinds(s), ["who decided"])

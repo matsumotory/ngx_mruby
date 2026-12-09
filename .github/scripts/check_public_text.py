@@ -112,10 +112,11 @@ STAGE1 = [
         re.I), FIX_ATTRIBUTION),
     ("who decided", re.compile(_j(r"\bdecided by the ", r"owner\b"), re.I), FIX_ATTRIBUTION),
     ("who decided", re.compile(r"本人の(?:指示|決定|発言|意向|希望|判断)"), FIX_ATTRIBUTION),
-    # Not the end of a longer katakana word (エンドユーザー, a user of the
-    # product).
+    # ユーザー not at the end of a longer katakana word (エンドユーザー, a
+    # user of the product). オーナー is found also at the end of one
+    # (プロジェクトオーナー, a person of this project).
     ("who decided", re.compile(
-        r"(?<![\u30a1-\u30fa\u30fc])(?:ユーザー|オーナー)の(?:指示|指摘|発言|決定)"),
+        r"(?:(?<![\u30a1-\u30fa\u30fc])ユーザー|オーナー)の(?:指示|指摘|発言|決定)"),
      FIX_ATTRIBUTION),
 ]
 
