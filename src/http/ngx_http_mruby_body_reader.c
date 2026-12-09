@@ -66,6 +66,10 @@ typedef struct ngx_http_mruby_body_reader_state_s {
 
   // the response has a Content-Encoding other than identity
   unsigned encoded : 1;
+  // the status was 206 when the header filter ran: the range filter, which
+  // comes after this header filter, did not make it, and the body has the
+  // length that the header gave
+  unsigned partial : 1;
   // a buffer could not be allocated: the rest is not kept, and the code
   // runs without a body
   unsigned failed : 1;
@@ -293,6 +297,7 @@ static ngx_int_t ngx_http_mruby_body_reader_header_filter(ngx_http_request_t *r)
   st->r = r;
   st->conf = mlcf->body_reader;
   st->expected = r->headers_out.content_length_n;
+  st->partial = (r->headers_out.status == NGX_HTTP_PARTIAL_CONTENT);
   cln->handler = ngx_http_mruby_body_reader_cleanup;
 
   if (ngx_http_mruby_body_reader_encoded(r)) {
@@ -372,10 +377,14 @@ static ngx_int_t ngx_http_mruby_body_reader_body_filter(ngx_http_request_t *r, n
   // passes the last buffer of a proxied response in a later call
   // (ngx_http_send_special), and an mruby body filter of the location, which
   // comes after this filter, sends the whole response as soon as it has the
-  // last byte of that length: the code runs now, before it. A 206 is left
-  // out, because the range filter, which comes before this filter, sends
-  // other bytes than the length that the header gave.
-  if (!last && st->expected >= 0 && st->size >= st->expected && r->headers_out.status != NGX_HTTP_PARTIAL_CONTENT) {
+  // last byte of that length: the code runs now, before it. A 206 that the
+  // range filter made is left out: its header filter runs after this one,
+  // when the reader has taken the length of the whole resource, and its body
+  // filter, which comes before this filter, sends the bytes of the ranges,
+  // with the last buffer. A 206 that the upstream or the handler gave is not:
+  // the range filter leaves it as it is.
+  if (!last && st->expected >= 0 && st->size >= st->expected &&
+      (r->headers_out.status != NGX_HTTP_PARTIAL_CONTENT || st->partial)) {
     last = 1;
   }
 
