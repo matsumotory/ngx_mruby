@@ -946,8 +946,8 @@ of section 4.
 
 18. Direction of v3, decided on 2026-12-08: **specialize in the AI
     gateway layer** for applications that combine models, agents and MCP
-    components. The owner expects HTTP forwarding to become basic
-    infrastructure and more of the decisions that operators need to move
+    components. Its working hypothesis: HTTP forwarding becomes basic
+    infrastructure, and more of the decisions that operators need move
     to the layer that connects those components. The model API relay in
     v3.0.0-beta.1 is the first implemented part of the direction. The
     wider uses, including MCP tool authorization, retain the status and

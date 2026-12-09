@@ -1,6 +1,6 @@
 # Proposal: ngx_mruby beside coding agents (2026-12-08)
 
-Status: in progress. The owner's decisions of 2026-12-08 and 2026-12-09
+Status: in progress. The decisions of 2026-12-08 and 2026-12-09
 (section 1, and the name in section 6) are adopted; the cases and the order
 of work (sections 3 to 5) are a proposal. Steps 1 and 2 of section 5 are
 built in the public repository `matsumotory/ngx-mruby-agent-kit`, whose
