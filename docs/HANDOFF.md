@@ -318,8 +318,8 @@
   v2.7.4 that #970 commits to `next`, byte for byte.
   [#970](https://github.com/matsumotory/ngx_mruby/pull/970)
   (`codex/site-rc1-readiness`, `next`), which finishes the development
-  banner of the site and the empty `NOTES_ONLY` for rc.1, writes its state
-  into this file (the site row under "Queue").
+  banner of the site and the empty `NOTES_ONLY` for rc.1, is merged with
+  this text; the site row under "Queue" records the state after it.
   [#971](https://github.com/matsumotory/ngx_mruby/pull/971), which records
   the decisions of 2026-12-09 on the agent kit in this file and in its
   proposal, was merged on 2026-12-09 at 19:28 JST as `8bd505be3`.

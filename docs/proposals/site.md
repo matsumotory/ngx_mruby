@@ -1719,8 +1719,8 @@ the test guide, the release-note guide, Security and the trust boundary.
 The handoff page stays in English with a Japanese notice (Q2). On these pages, `check-japanese-lines.mjs`
 (Noto Sans JP, Chromium and WebKit, 320, 390, 1000 and 1440 px) and
 `check-styles.mjs` (both engines, light and dark) pass. `NOTES_ONLY` is
-empty since #970, so the release notes of 2.7.1 to 2.7.4 and 3.0.0 fail the
-check like every other Japanese page. #970 rewrote the Japanese headings
+empty since #970: the release notes of 2.7.1 to 2.7.4 and 3.0.0 are
+checked like every other Japanese page, and they pass. #970 rewrote the Japanese headings
 of v2.7.1, v2.7.4 and v3.0.0 that left one or two characters on their last
 line, and [#969](https://github.com/matsumotory/ngx_mruby/pull/969) makes
 the same change on `master`. The 2.x release notes under `/ja/` are built
