@@ -19,10 +19,10 @@ Step 5, the Japanese pages, is merged (#705, #703; the handoff page stays
 in English with a notice), and the site is built with Astro alone,
 without Starlight, since #713 (5.4, decided on 2026-11-01, section 7).
 The two remaining site conditions for `v3.0.0-rc.1` are implemented on
-`codex/site-rc1-readiness`, awaiting owner review and merge: `NOTES_ONLY`
+[#970](https://github.com/matsumotory/ngx_mruby/pull/970) (`codex/site-rc1-readiness`), awaiting owner review and merge: `NOTES_ONLY`
 is empty, and every v3 page carries the development banner of 3.4 until
 the stable `v3.0.0` tag exists. The same Japanese v2 release-note wording
-is proposed to `master` on `codex/release-ja-lines-v2`. The run of Claude
+is proposed to `master` on [#969](https://github.com/matsumotory/ngx_mruby/pull/969) (`codex/release-ja-lines-v2`). The run of Claude
 Code and Codex of step 8 was done on 2026-12-08 with the version of #945.
 The row of the site in `docs/HANDOFF.md` records the review state; the rc.1
 conditions are not closed until the changes are reviewed and merged.
