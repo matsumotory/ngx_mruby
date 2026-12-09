@@ -117,9 +117,46 @@ const fixtures = [
     error: 'docs/README.md:3: the href and src attributes of this HTML differ between its source and the HTML that the page renders',
   },
   {
+    // The caption counts the four code blocks above it, names the case
+    // apart, and says that the paths and ports are those of the test suite
     name: 'a sample block becomes the code blocks of its files and a caption',
     source: `# A sample\n\n${SAMPLE()}`,
-    contains: ['```nginx title="test/conf/conf.d/99-demo.conf"\nserver {\n    listen 18999;\n}\n```', '```ruby title="test/html/demo.rb"\nNginx.rputs "demo"\n```', 'the case <code>test/t/cases/demo.rb</code> sends this request'],
+    files: { 'docs/ja/README.md': `# サンプル\n\n${SAMPLE()}` },
+    contains: [
+      '```nginx title="test/conf/conf.d/99-demo.conf"\nserver {\n    listen 18999;\n}\n```',
+      '```ruby title="test/html/demo.rb"\nNginx.rputs "demo"\n```',
+      'the case <code>test/t/cases/demo.rb</code> sends this request and compares the status line, the headers shown on this page and the whole body. The four files above and the case last changed on',
+      'The paths and ports in the files are those of the test suite; replace them with your own.</p>',
+    ],
+    others: {
+      'ja/docs.md': [
+        'ケースの<code>test/t/cases/demo.rb</code>がこのリクエストを送ります。ケースは、ステータス行、ここに載せたヘッダ、ボディ全体を比べます。上の<span class="nowrap">4個</span>のファイルとケースを最後に変えたのは、',
+        'ファイルの中のパスとポートはテストスイートのものなので、自分の環境に合わせて置き換えてください。</p>',
+      ],
+    },
+  },
+  {
+    // A case of compared: may compare a log line, a certificate or the
+    // values of a client: the caption says what nginx sent or wrote
+    name: 'a sample block with compared files gets a caption that fits every case of compared files',
+    source: '# A sample\n\n```sample\ncase: test/t/cases/demo.rb\nconf: test/conf/conf.d/99-demo.conf\nscript: test/html/demo.rb\ncompared: test/html/demo.expected\n```\n',
+    files: {
+      'test/t/cases/demo.rb': "# Config: test/conf/conf.d/99-demo.conf (port 18999)\nexpected = html_path('demo.expected')\nport = 18999\n",
+      'test/html/demo.expected': 'GET / 200\n',
+      'docs/ja/README.md': '# サンプル\n\n```sample\ncase: test/t/cases/demo.rb\nconf: test/conf/conf.d/99-demo.conf\nscript: test/html/demo.rb\ncompared: test/html/demo.expected\n```\n',
+    },
+    contains: [
+      '```text title="test/html/demo.expected: the values that the case compares"\nGET / 200\n```',
+      'the case <code>test/t/cases/demo.rb</code> connects to the servers of this configuration and compares what nginx sent or wrote with the values shown on this page. The three files above and the case last changed on',
+      'The paths and ports in the files are those of the test suite; replace them with your own.</p>',
+    ],
+    excludes: ['the client prints'],
+    others: {
+      'ja/docs.md': [
+        'ケースの<code>test/t/cases/demo.rb</code>がこの設定のサーバーに接続し、nginxが送った内容や書いた内容を、ここに載せた値と比べます。上の<span class="nowrap">3個</span>のファイルとケースを最後に変えたのは、',
+        'ファイルの中のパスとポートはテストスイートのものなので、自分の環境に合わせて置き換えてください。</p>',
+      ],
+    },
   },
   {
     name: 'a sample that CI runs only in the runs of the full matrix says so in its caption',
