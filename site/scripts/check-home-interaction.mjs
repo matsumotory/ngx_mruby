@@ -54,10 +54,15 @@ async function checkHome(page, copy) {
       item.querySelector('h3'), item.querySelector('.sample-intro p'),
       ...item.querySelectorAll('.sample-pair > *'), item.querySelector('.sample-sources'),
     ].map(bounds));
-    return {column, viewport:innerWidth, samples};
+    const banner = document.querySelector('[data-banner="v3"]');
+    return {column, viewport:innerWidth, samples, banner:banner ? bounds(banner) : null, title:bounds(el.querySelector('h1'))};
   });
   assert.ok(reading.column.width <= 681, 'the reading column stays within 680px');
   assert.ok(Math.abs(reading.column.left + reading.column.right - reading.viewport) <= 2, 'the reading column is centered');
+  if (reading.banner) {
+    assert.ok(Math.abs(reading.banner.left - reading.column.left) <= 1 && Math.abs(reading.banner.right - reading.column.right) <= 1, 'the development notice shares the content reading width and axis');
+    assert.ok(reading.banner.bottom < reading.title.top, 'the notice precedes the hero without overlap');
+  }
   for (const sequence of reading.samples) for (const [i, box] of sequence.entries()) {
     assert.ok(Math.abs(box.left - reading.column.left) <= 1, 'heading, explanation, configuration, handler and sources share a reading axis');
     if (i) assert.ok(box.top >= sequence[i - 1].bottom - 1, 'the next part follows below the previous part without a horizontal jump or overlap');
@@ -97,6 +102,7 @@ async function followLinks(page, route) {
     ['.v3-intro .v3-meta', `${prefix}/docs/`],
     ['.v3-intro .v3-meta', route === '/ja/' ? '/v2/ja/' : '/v2/'],
   ];
+  if (await page.locator('[data-banner="v3"]').count()) destinations.unshift(['[data-banner="v3"]', route === '/ja/' ? '/v2/ja/' : '/v2/']);
   for (const [from, href] of destinations) {
     const link = page.locator(`${from} a[href="${href}"]`);
     await link.click();
