@@ -892,6 +892,12 @@ ngx_mrubyは、ハンドラで発生した例外を`error`のレベルでログ�
 | `agent_event_filter` | 50個の`response.output_text.delta`のイベントと`response.completed`から成るResponses APIのストリーム(58イベント)。イベントフィルタが`response.created`と`response.completed`について`agent_event_usage.rb`を実行し、ハンドラは`Nginx::Filter::Event#json`でusageを読む | keep-alive。すべてのストリームが1バイトも違わないことを比べる |
 | `agent_event_oversize` | 同じストリームを、`max_size=1k`のフィルタに通す。`response.completed`のデータはこれより大きいので、Rubyを通らずにクライアントへ届く。nginxはこのイベントについて`info`の行を書くが、ソークのエラーログのレベルは`warn`なので、この行は残らない | keep-alive。すべてのストリームが1バイトも違わないことを比べる |
 
+このほかに、`test/soak/nginx.body_reader.conf`の`/v1/read`を使うシナリオが1つあります。`mruby_output_body_reader`を知らないnginxはこのテンプレートで起動できず、このディレクティブはhttpブロックのすべてのレスポンスにフィルタを入れるので、このテンプレートも独立しています。下の「性能の比較に入れたレスポンスボディの読み取りのシナリオ」を参照してください。
+
+| シナリオ | モック | クライアント |
+|---|---|---|
+| `agent_body_reader` | `proxy_plain_2k`と同じ2 KBのリクエストボディに対し、229バイトのJSONのレスポンスを`Content-Length`付きで返す。`mruby_output_body_reader`がこのボディを保持し、最後のバイトで`agent_body_usage.rb`を実行する。このハンドラは、`Nginx::Filter::Body#json`でusageを読んで2つの変数に入れ、usageが無いときは例外を投げる | keep-alive。すべてのレスポンスが1バイトも違わないことを比べる |
+
 このほかに、`test/soak/nginx.reference.conf`の`/v1/messages`を使うシナリオが1つあります。このテンプレートは、`examples/agent-proxy/`のリファレンス実装のエージェントプロキシを動かします(下の「性能の比較に入れたリファレンス実装のエージェントプロキシのシナリオ」)。
 
 | シナリオ | モック | クライアント |
@@ -912,7 +918,7 @@ keep-aliveのクライアントは、`SOAK_CONCURRENCY`個の接続です。各�
 
 `/v1/plain`、`/v1/route`、`/v1/json_read`、`/v1/json_read_file`は、モックの`/v1/messages`へプロキシします。`/v1/responses/plain`と`/v1/responses/route`は、モックの`/v1/responses`へプロキシします。リクエストのボディは、ちょうど2 KBか64 KBのMessagesのリクエストです。`responses_*`と`agent_responses_*`のシナリオでは、ちょうど2 KBのResponsesのリクエストです。ボディは`MockLLM.request_body`が作り、Responsesのボディには`api: :responses`を渡します。`json_read_last_*`と`agent_json_read_file`のボディは`"model"`をmessagesの後に置き(`model_last: true`)、ほかのボディでは`"model"`が最初のキーです。ストリームのボディには`"stream": true`があります。性能の比較の`json_read_*`のシナリオは、2 KB、64 KB、512 KB、4 MBのMessagesのリクエストを送ります。abortとresetのシナリオには、Responsesに対応するシナリオがありません。nginxは、どちらのAPIのバイトも、同じように中継するからです。
 
-各`agent_*`のシナリオで、ソークテストはnginxより先にモックを起動します。モックのポートは、ベースのポートに2を足した番号です。最後のサンプルの後、ソークテストはモックのカウンタを確かめます。モックが読んだリクエストは、ソークテストが送ったリクエストとちょうど同じ数でなければなりません。その数は1 + `SOAK_WARMUP` + `SOAK_N`です。また、そのすべてのリクエストが、シナリオが決める終わり方で終わっていなければなりません。`agent_stream`、`agent_event_filter`、`agent_event_oversize`では、レスポンスを最後まで書き終えることです。`agent_client_abort`では、nginxが接続を閉じるまでストリームを止めておくか、モックがまだ書いている間に接続が閉じていたことです。`agent_first_byte`では、nginxが接続を閉じるまでリクエストを待たせることです。`agent_upstream_reset`では、接続をリセットすることです。モックが出力したものは`logs/mock.<scenario>.log`に書かれます。
+モックを使う各シナリオ(`agent_*`のシナリオと`reference_stream_50`)で、ソークテストはnginxより先にモックを起動します。モックのポートは、ベースのポートに2を足した番号です。最後のサンプルの後、ソークテストはモックのカウンタを確かめます。モックが読んだリクエストは、ソークテストが送ったリクエストとちょうど同じ数でなければなりません。その数は1 + `SOAK_WARMUP` + `SOAK_N`です。また、そのすべてのリクエストが、シナリオが決める終わり方で終わっていなければなりません。keep-aliveのシナリオ(`agent_stream`、`agent_responses_stream`、`agent_json_read_file`、`agent_event_filter`、`agent_event_oversize`、`agent_body_reader`、`reference_stream_50`)では、レスポンスを最後まで書き終えることです。`agent_client_abort`では、nginxが接続を閉じるまでストリームを止めておくか、モックがまだ書いている間に接続が閉じていたことです。`agent_first_byte`では、nginxが接続を閉じるまでリクエストを待たせることです。`agent_upstream_reset`では、接続をリセットすることです。モックが出力したものは`logs/mock.<scenario>.log`に書かれます。
 
 `agent_upstream_reset`は、`error`のレベルの行を2つ許します。どちらも、モックの`/v1/messages`へのupstreamの接続についての行です。1つ目は`recv() failed (104: Connection reset by peer)`です。nginxは、upstreamの接続のエラーを`error`のレベルで、クライアントの接続のエラーを`info`のレベルでログに書きます。2つ目は`upstream prematurely closed connection`です。バッファリングしないモードで、upstreamがレスポンスの途中で接続を閉じると、nginxはこの行を書きます。これまでの実行で現れたのは1つ目だけです。その行の動作の部分は、「while reading upstream」か「while sending to client」でした。`agent_client_abort`は、`warn`以上のレベルでは何もログに書きません。
 
@@ -1023,6 +1029,28 @@ $ ONLY_RUN=1 SOAK_SCENARIOS=sleep,disconnect SOAK_N=100000 sh test/soak/run.sh
 - スキャンの命令の数は、`event_scan_*`から`event_plain_*`を引いた値です。6,667バイトで53,168 Ir、1バイトあたり7.97 Ir(1イベントあたり967 Ir)でした。121,619バイトでは927,514 Ir、1バイトあたり7.63 Ir(1イベントあたり923 Ir)でした。CIの`perf`ジョブのx86-64のランナーでは、50のdeltaで1バイトあたり8.78 Irでした。スキャンは、フィールド名とイベント名を1バイトずつ読み、`data`の行の値ではCRとLFを8バイトずつ探します。モックのイベントは短く(約121バイトで、そのうち26バイトが`event: content_block_delta`)、8バイトずつの探索よりも行ごとの処理の命令の数が大きくなります。50のdeltaのプロファイルでは、リクエストあたり、スキャンの関数が37,326 Ir、各フィールドの始まりと終わりの関数が約7,800 Irでした。
 - Rubyの分の命令の数は、`event_filter_*`から`event_scan_*`を引いた値です。50のdeltaで39,689 Ir、1000のdeltaで46,288 Irでした。計画は`hello`の11,856 IrをHとして目標を決めており、この値はそれぞれ3.3 Hと3.9 Hです。この中には、2回のRubyの実行(上の、Rubyの呼び出しを1回増やしたときの増分では、GCを除いて1回あたり約2,700 Ir)、2つのイベントのデータのコピー、ハンドラの処理が入ります。ハンドラの処理は、`Nginx::Filter::Event.new`、パスの先頭のメンバーだけを読む`#json`、`Nginx::Var`による2つの変数の設定です。
 - Rubyは、どちらの長さでもリクエストあたり2回、指定したイベントでだけ実行されます。aarch64では`ruby_calls`が3.00になります。再利用するfiberのレコードを消す`memset`から、callgrindが`ngx_mrb_start_fiber`への2つ目の入り口(`ngx_mrb_start_fiber'2`、約1,040 Ir)をリクエストごとに1回記録するためです。`ngx_mrb_fiber_init`と`mrb_fiber_new`の呼び出しは2回です。
+
+### 性能の比較に入れたレスポンスボディの読み取りのシナリオ
+
+この節の`body_*`のシナリオは、`proxy_plain_2k`と`proxy_plain_64k`と同じリクエストで、`mruby_output_body_reader`(以下、リーダー。[ディレクティブ](../../directives/README.md#mruby_output_body_reader-and-mruby_output_body_reader_code))を測ります。テンプレートは`test/soak/nginx.body_reader.conf`です。このディレクティブの無いnginxはこの設定で起動しないので、専用のテンプレートにしています。そのため、ディレクティブの無いベースには数値が無く、その行は`n/a (base: unknown directive)`になります。
+
+| シナリオ | location | リーダーがすること |
+|---|---|---|
+| `body_plain_2k`、`body_plain_64k` | `/v1/plain` | 何もしない。このlocationにはリーダーが無いが、設定のほかのlocationにあるので、各レスポンスはリーダーのヘッダフィルタとボディフィルタを通る。どちらのフィルタも、このlocationにリーダーが無いことを確かめて、次のフィルタへ渡す |
+| `body_reader_2k`、`body_reader_64k` | `/v1/read` | モックが`Content-Length`付きで返す229バイトか231バイトのJSONのレスポンスを保持し、最後のバイトでRubyを1回実行する。Rubyのコードは`agent_body_usage.rb`で、`Nginx::Filter::Body#json`でusageを読み、`Nginx::Var`で2つの変数に入れる |
+
+2つのサイズの違いはリクエストのボディで、リーダーはこれを読みません。レスポンスは、どちらも短いJSONのメッセージです。4つのシナリオは、どれもデフォルトのセットに入ります。
+
+最初の測定は2026-12-10です。ベースは`next`の`f67c27f39`、ヘッドはこれらのシナリオを加えたプルリクエスト([#981](https://github.com/matsumotory/ngx_mruby/pull/981))で、バイナリは同じです。nginx 1.31.10、Ubuntu 22.04のgcc 11とvalgrind 3.18.1、aarch64のコンテナで、`PERF_N=20000`で測りました。この表の行では、2つのビルドの差はリクエストあたり2 Ir以下でした。表の値はヘッドのものです。値はリクエストあたりのIrで、GCを除いた値を書き、GCを含む値を括弧に入れて並べます。最後の列は、リクエストあたりの`ngx_mrb_start_fiber`の呼び出し数です。
+
+| リクエスト | `proxy_plain_*` | `body_plain_*` | `body_reader_*` | `body_reader_*`の`ruby_calls` |
+|---|---|---|---|---|
+| 2 KB | 21666 | 21230 | 41655(47147) | 1.00 |
+| 64 KB | 21974 | 21557 | 42161(47654) | 1.00 |
+
+- リーダーの命令の数は、`body_reader_*`から`body_plain_*`を引いた値です。GCを除いて、2 KBで20,425 Ir、64 KBで20,604 Irでした。GCを含むと、25,917 Irと26,097 Irです。計画は`hello`の11,856 IrをHとしており、この値はどちらのサイズでも1.7 Hです。Rubyは、どちらのサイズでもリクエストあたり1回実行されます。
+- `body_reader_2k`から`body_plain_2k`を引いた25,921 Irの内訳を、コードのソースファイルごとに、self costで求めました。使ったのは、ヘッドを別にビルドし、callgrindで測った2つのプロファイルです。このプロファイルの値は、リクエストあたり47,151 Irと21,230 Irでした。`gc.c`以外のmrubyが7,645 Irです。これには、VM、`Nginx::Filter::Body.new`と`#json`と`Nginx::Var`のメソッドの探索、HashとStringの処理が入ります。ngx_mrubyのJSONの読み取り(`src/http/ngx_http_mruby_json.c`)が5,950 Irです。この処理は、`#json`の最初の呼び出しでレスポンスの229バイト全体を検証し、usageのHashを作ります。mrubyの`gc.c`が5,794 Irです。Cライブラリが3,909 Irで、`malloc`と`free`、`memcpy`、`memset`と、gccがインライン展開するヘッダの文字列の関数が入ります。nginxが1,437 Ir、`Nginx::Var`の2つの変数を扱う`src/http/ngx_http_mruby_var.c`が495 Irです。ファイバーでコードを動かす処理など、ngx_mrubyのそのほかのCが440 Irです。リーダー自身のCは252 Irで、この処理は、ボディを専用のバッファに保持し、Rubyのコードを実行した後で解放します。
+- リーダーの無いlocationでは、リーダーのフィルタはリクエストあたり46 Irを使います。そのうち、ヘッダフィルタが20 Irです。ボディフィルタは、レスポンスのバイトを渡す呼び出しと最後のバッファを渡す呼び出しの2回呼ばれ、それぞれ13 Irです。どちらのフィルタも、locationの設定にリーダーが無いことを確かめて、次のフィルタを呼びます。`callgrind_annotate`は、2回のうち1回の命令を、`ngx_http_mruby_body_reader.c`の`ngx_output_chain`という名前で別の行に出します。ディレクティブを外した同じテンプレートでは、nginxはどちらのフィルタも入れません。同じビルドでこの設定を測ると、2 KBは21,467 Ir、64 KBは21,822 Irで、`body_plain_*`より237 Irと265 Ir多くなりました。2 KBだけ別にプロファイルを取ると、差は236 Irで、2つのソースファイルに分かれました。ディレクティブがあるときの`ngx_http_mruby_body_reader.c`の46 Irと、ディレクティブが無いときにCライブラリの`malloc.c`で多く動いた282 Irです。ディレクティブがあると、nginxは起動時に設定をより多く読み込み、ngx_mrubyはリーダーのスクリプトをコンパイルします。そのぶんヒープの状態が変わり、`malloc`の命令の数もその状態で変わります。shared dictのシナリオでも、測らないlocationにハンドラを1つ加えただけで、同じバイナリの差が変わりました。
 
 ### 性能の比較に入れたリファレンス実装のエージェントプロキシのシナリオ
 
@@ -1136,7 +1164,7 @@ Apple siliconでは、これが`arm64`のセルです。`amd64`のセルは、`-
 
 ### 何を測るか
 
-HTTPでは、ソークのkeep-aliveのシナリオ、下の「性能の比較に入れたshared dictを使うシナリオ」の`dict_*`、下のエージェントプロキシのシナリオ、下の「性能の比較に入れた最初のバイトまでのタイムアウトのシナリオ」の`peer_hook_*`と`first_byte_*`、下の「性能の比較に入れたJSONのボディの読み取りのシナリオ」の`json_read_*`、下の「性能の比較に入れたSSEのイベントフィルタのシナリオ」の`event_*`を測ります。ソークのkeep-aliveのシナリオは`hello`、`headers`、`var`、`filter`、`sleep`、`sub_request`、`file`です。
+HTTPでは、ソークのkeep-aliveのシナリオ、下の「性能の比較に入れたshared dictを使うシナリオ」の`dict_*`、下のエージェントプロキシのシナリオ、下の「性能の比較に入れた最初のバイトまでのタイムアウトのシナリオ」の`peer_hook_*`と`first_byte_*`、下の「性能の比較に入れたJSONのボディの読み取りのシナリオ」の`json_read_*`、下の「性能の比較に入れたSSEのイベントフィルタのシナリオ」の`event_*`、下の「性能の比較に入れたレスポンスボディの読み取りのシナリオ」の`body_*`を測ります。ソークのkeep-aliveのシナリオは`hello`、`headers`、`var`、`filter`、`sleep`、`sub_request`、`file`です。
 
 TCPでは`stream_sleep`を測ります。`disconnect`は測りません。
 
