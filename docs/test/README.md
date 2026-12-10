@@ -2338,6 +2338,14 @@ and two in `/v1/responses/events` and `/v1/responses/oversize` of
 | `agent_event_filter` | Responses streams of 50 `response.output_text.delta` events and `response.completed` (58 events). The event filter runs `agent_event_usage.rb` for `response.created` and `response.completed`, and the handler reads the usage with `Nginx::Filter::Event#json` | keep-alive; every stream is compared byte for byte |
 | `agent_event_oversize` | the same streams through a filter with `max_size=1k`, below the data of `response.completed`, which reaches the client without Ruby; the `info` line that nginx logs for it is below the `warn` of the soak's error log | keep-alive; every stream is compared byte for byte |
 
+and one in `/v1/read` of `test/soak/nginx.body_reader.conf`, a template of
+its own for the same reason ("Body reader scenarios in the comparison"
+below):
+
+| Scenario | Mock | Client |
+|---|---|---|
+| `agent_body_reader` | a message for the 2 KB body of `proxy_plain_2k`, 229 bytes with its `Content-Length`. The body reader keeps it and, at its last byte, runs `agent_body_usage.rb`, which reads the usage with `Nginx::Filter::Body#json`, sets two variables, and raises when the answer has no usage | keep-alive; every response is compared byte for byte |
+
 and one in `/v1/messages` of `test/soak/nginx.reference.conf`, which runs
 the reference agent proxy of `examples/agent-proxy/` ("Reference agent
 proxy scenario in the comparison" below):
@@ -2397,11 +2405,14 @@ messages (`model_last: true`), and the bodies of the streams have
 `"stream": true`. The `json_read_*` scenarios of the comparison send
 Messages requests of 2 KB, 64 KB, 512 KB and 4 MB. The abort and reset scenarios have no
 Responses counterpart: nginx relays the bytes of either API the same way.
-In each `agent_*` scenario the soak starts the mock (port base + 2) before
+In each scenario with the mock (the `agent_*` scenarios and
+`reference_stream_50`) the soak starts the mock (port base + 2) before
 nginx, and after the last sample checks its counters: it read exactly the
 requests that the soak sent (1 + `SOAK_WARMUP` + `SOAK_N`), and every one of
-them ended as the scenario makes it end: written in full (`agent_stream`,
-`agent_event_filter` and `agent_event_oversize`),
+them ended as the scenario makes it end: written in full (the keep-alive
+scenarios: `agent_stream`, `agent_responses_stream`, `agent_json_read_file`,
+`agent_event_filter`, `agent_event_oversize`, `agent_body_reader` and
+`reference_stream_50`),
 held until nginx closed the connection or found closed while the mock was
 still writing (`agent_client_abort`), held until nginx closed the connection
 (`agent_first_byte`), or reset (`agent_upstream_reset`).
@@ -2893,9 +2904,10 @@ the table in "Soak test for memory"), the `dict_*` scenarios of "Shared
 dictionary scenarios in the comparison" below, the agent proxy scenarios of "Agent
 proxy scenarios" below, the `peer_hook_*` and `first_byte_*` scenarios of
 "First-byte deadline scenarios in the comparison" below, the `json_read_*`
-scenarios of "JSON body read scenarios in the comparison" below and the
-`event_*` scenarios of "SSE event filter scenarios in the comparison" below,
-plus the TCP `stream_sleep` scenario.
+scenarios of "JSON body read scenarios in the comparison" below, the
+`event_*` scenarios of "SSE event filter scenarios in the comparison" below
+and the `body_*` scenarios of "Body reader scenarios in the comparison"
+below, plus the TCP `stream_sleep` scenario.
 `disconnect` is not measured. For each scenario, and
 for the base and the head in turn, `test/perf/perf.rb`:
 
@@ -3348,6 +3360,68 @@ request:
   `ngx_mrb_start_fiber` (`ngx_mrb_start_fiber'2`, about 1,040 Ir) once per
   request, entered from the `memset` that clears the reused fiber record,
   while `ngx_mrb_fiber_init` and `mrb_fiber_new` are called twice.
+
+### Body reader scenarios in the comparison
+
+These scenarios measure `mruby_output_body_reader` (see
+[the directives](../directives/README.md#mruby_output_body_reader-and-mruby_output_body_reader_code))
+on the requests of `proxy_plain_2k` and `proxy_plain_64k`, with
+`test/soak/nginx.body_reader.conf`, a template of its own because an nginx
+without the directive does not start with it. A base without the directive
+therefore has no number, and its rows are `n/a (base: unknown directive)`.
+
+| Scenario | Location | What the reader does |
+|---|---|---|
+| `body_plain_2k`, `body_plain_64k` | `/v1/plain`, no reader | nothing: the configuration has a reader in another location, so each response passes the reader's header and body filters, which find no reader for the location and pass it on |
+| `body_reader_2k`, `body_reader_64k` | `/v1/read`, `agent_body_usage.rb` | keeps the JSON answer of the mock, 229 or 231 bytes with its `Content-Length`, and at its last byte runs Ruby once: `Nginx::Filter::Body#json` reads the usage, and two variables are set through `Nginx::Var` |
+
+The two sizes differ in the request body, which the reader does not read;
+the answer is a short message at both. All four scenarios are in the
+default set.
+
+First measurement, 2026-12-10: the base `next` at `f67c27f39` and the head
+of the PR that added the scenarios
+([#981](https://github.com/matsumotory/ngx_mruby/pull/981), the same
+binary), nginx 1.31.10, Ubuntu 22.04 (gcc 11, valgrind 3.18.1), container on
+aarch64, `PERF_N=20000`. The two builds differed by at most 2 Ir per request
+in these rows; the table has the numbers of the head. Ir per request
+without the GC (with it in brackets), and the calls of `ngx_mrb_start_fiber`
+per request:
+
+| Request | `proxy_plain_*` | `body_plain_*` | `body_reader_*` | `ruby_calls` of `body_reader_*` |
+|---|---|---|---|---|
+| 2 KB | 21666 | 21230 | 41655 (47147) | 1.00 |
+| 64 KB | 21974 | 21557 | 42161 (47654) | 1.00 |
+
+- The reader, `body_reader_*` minus `body_plain_*`: 20,425 Ir at 2 KB and
+  20,604 at 64 KB without the GC (25,917 and 26,097 with it), 1.7 times the
+  11,856 Ir of `hello` that the plan uses as H. It runs Ruby once per
+  request at both sizes.
+- Where the 25,921 Ir of `body_reader_2k` minus `body_plain_2k` go, from
+  the self cost of each function in the two profiles of another build and
+  run of the head (47,151 and 21,230 Ir per request): 5,950 in ngx_mruby's JSON reader
+  (`src/http/ngx_http_mruby_json.c`), which checks the 229 bytes of the
+  answer at the first call of `#json` and makes the Hash of the usage;
+  5,794 in mruby's GC (`gc.c`); 7,464 in the rest of mruby (the VM,
+  the method lookups of `Nginx::Filter::Body.new`, `#json` and
+  `Nginx::Var`, and the Hash and the Strings); 3,757 in the C library
+  (`malloc`, `free`, `memcpy`, `memset` and the like); 1,437 in nginx; 796 in the two
+  variables of `Nginx::Var`; 470 in the rest of ngx_mruby's C (the run of
+  the code in a fiber, the request's context); and 252 in the reader's own C, which keeps the
+  body in a buffer of its own and frees it after the Ruby code ran.
+- In a location without a reader, the reader's filters run 33 Ir per
+  request (20 in the header filter, 13 in the body filter): each finds no
+  reader in the location's configuration and calls the next filter. The
+  same template without the directive, in which nginx installs neither
+  filter, measured 21,467 and 21,822 Ir per request on the same build, 237
+  and 265 more than `body_plain_*`. In the profiles of the other run at
+  2 KB (236 more), `malloc` and `free` of the C library ran 296 Ir
+  more per request without the directive. With the directive, nginx reads
+  more configuration at startup and ngx_mruby compiles the reader's script,
+  which leaves the heap in another state, and the instructions of `malloc`
+  depend on that state: in the shared dictionary scenarios, one more
+  handler in a location that they do not request moved their numbers on
+  the same binary as well.
 
 ### Reference agent proxy scenario in the comparison
 
