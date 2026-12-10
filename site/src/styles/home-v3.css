@@ -18,6 +18,10 @@ html:has(.home-v3) h1#_top { margin: 0; max-width: var(--measure); letter-spacin
 .home-v3 .v3-status { display: grid; gap: var(--space-4); margin-top: var(--space-3); }
 .home-v3 .release-row { display: flex; flex-wrap: wrap; gap: var(--space-5); }
 .home-v3 .release-row dt { flex: 0 0 7rem; }
+/* The Japanese state label of v3 (プレリリース) is twice as long as the
+   others: the label column fits "v3系 プレリリース" on one line, and the
+   word on a line of its own on phones, so that it never breaks inside. */
+.home-v3:lang(ja) .release-row dt { flex-basis: 9rem; }
 .home-v3 .release-row dd { flex: 1 1 12rem; min-width: 0; }
 .home-v3 .release-row dt, .home-v3 .release-row dd { display: flex; flex-wrap: wrap; align-items: baseline; align-content: start; gap: var(--space-1) var(--space-4); }
 .home-v3 .release-line { font-weight: var(--weight-current); }
@@ -54,4 +58,5 @@ html:has(.home-v3) h1#_top { margin: 0; max-width: var(--measure); letter-spacin
 @media (max-width: 480px) {
   .home-v3 .release-row { gap: var(--space-4); }
   .home-v3 .release-row dt { flex-basis: 5rem; }
+  .home-v3:lang(ja) .release-row dt { flex-basis: 6rem; }
 }

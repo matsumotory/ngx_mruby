@@ -3138,7 +3138,9 @@ checking whether a decision fits the evidence and requirements.
   together when the text is enlarged. Navigation links have no resting
   underline, while links in prose keep a quiet one. The spacing of
   `site/DESIGN.md` is 96px between sections, 36px before subsections
-  and 12px below headings. Rationale: reading down the page, a reader
+  and 12px below headings. Headings keep the weight 700, for which the
+  headings of the Japanese release notes are worded so that no last
+  line holds one or two characters. Rationale: reading down the page, a reader
   sees what the page covers and what comes next, and keeps their place
   without reading through detail that belongs to a guide. This replaces
   the centered home column of #959 and the requirement to show the three
