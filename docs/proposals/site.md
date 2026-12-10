@@ -416,9 +416,13 @@ compares the output with the same expected response.
 A sample whose case needs a module that is not part of ngx_mruby, and that
 CI therefore runs only in the runs that build every cell of the matrix,
 says so with the line `ci: full-matrix` in its block: the line under the
-sample then names those runs instead of "every CI run". The observability
-guide is the one such sample ("OpenTelemetry" in
-[docs/test](../test/README.md#opentelemetry)).
+sample then names those runs. The observability guide is the one such
+sample ("OpenTelemetry" in [docs/test](../test/README.md#opentelemetry)).
+The line under any other sample does not say when its case runs: the test
+suite runs the case in every run of the suite, and CI runs the suite for a
+change of the code or the tests and every night, not for a change of the
+docs or the site alone ("Which jobs a run starts" in
+[docs/test](../test/README.md#which-jobs-a-run-starts)).
 
 **One sample per use case of [docs/use_case](../use_case/README.md):**
 

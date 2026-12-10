@@ -18,8 +18,11 @@
 //
 // `ci: full-matrix` marks a sample whose case CI runs only in the runs that
 // build every cell of the matrix, because it needs a module that is not part
-// of ngx_mruby (the observability guide); the caption then says so instead
-// of "on every CI run".
+// of ngx_mruby (the observability guide); the caption then names those
+// runs. The caption of any other sample does not say when the case runs:
+// the test suite runs it in every run of the suite, which CI starts for a
+// change of the code or the tests and every night, not for a change of the
+// docs or the site alone ("Which jobs a run starts" in docs/test/README.md).
 //
 // loadSample stops (throws) when a key is missing or unknown, when a file
 // is missing or not tracked by git, and when the code of the case (not
@@ -152,31 +155,34 @@ const escapeHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace
 // so the line names it apart. The cases of `compared:` compare different
 // things (the values that a client prints, a line of an access log, the
 // certificate sent for a server name, an exported span), so the line says
-// only what all of them have in common: what nginx sent or wrote. Dates and
-// commits do not break inside (the owner's practice keeps numbers with
-// units together).
+// only what all of them have in common: what nginx sent, or wrote to a log.
+// The line says when the case runs only for ci: full-matrix (see the top of
+// this file). A count in Japanese is written as in docs/ja/: 「4つ」 below
+// ten, 「12個」 from ten on. Dates and commits do not break inside (the
+// owner's practice keeps numbers with units together).
 export function sampleCaptionHtml(sample, lang) {
   const c = `<code>${escapeHtml(sample.spec.case)}</code>`;
   const date = `<span class="nowrap">${sample.date}</span>`;
   const commit = `<code class="nowrap">${sample.commit}</code>`;
   const count = sample.shown.length;
-  const n = { en: ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][count] ?? String(count) };
-  // When CI runs the case: on every run, or only in the runs of the full
-  // matrix (ci: full-matrix).
+  const n = { en: ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][count] ?? String(count), ja: count < 10 ? `${count}つ` : `${count}個` };
+  // The suite runs the case wherever it runs; a case of ci: full-matrix
+  // runs only in the runs of CI that build every cell of the matrix.
   const full = sample.spec.ci === 'full-matrix';
-  const whenJa = full ? 'マトリクスのすべてのセルをビルドするCIの実行(毎晩の実行とリリース前の確認)のたびに' : 'CIが動くたびに';
-  const whenEn = full ? 'In each CI run that builds every cell of the matrix (the nightly run and the check before a release)' : 'On every CI run';
+  const runs = lang === 'ja'
+    ? `${full ? 'マトリクスのすべてのセルをビルドするCIの実行(毎晩の実行とリリース前の確認)で、' : ''}テストスイートは${full ? '' : '、'}ケースの${c}を実行します。`
+    : `${full ? 'In the CI runs that build every cell of the matrix (the nightly run and the check before a release), the' : 'The'} test suite runs the case ${c}, which`;
   const rest = lang === 'ja'
-    ? `上の<span class="nowrap">${count}個</span>のファイルとケースを最後に変えたのは、${date}のコミット<span class="nowrap"><code>${sample.commit}</code>です。</span>ファイルの中のパスとポートはテストスイートのものなので、自分の環境に合わせて置き換えてください。`
-    : `The ${n.en} files above and the case last changed on ${date} in commit ${commit}. The paths and ports in the files are those of the test suite; replace them with your own.`;
+    ? `上の<span class="nowrap">${n.ja}</span>のファイルとケースを最後に変えたのは、${date}のコミット<span class="nowrap"><code>${sample.commit}</code>です。</span>ファイルの中のパスとポートはテストスイートのものなので、自分の環境に合わせて置き換えてください。`
+    : `The last change to the ${n.en} files above and the case was on ${date}, in commit ${commit}. The paths and ports in the files are those of the test suite; replace them with your own.`;
   if (sample.spec.compared.length) {
     return lang === 'ja'
-      ? `${whenJa}、ケースの${c}がこの設定のサーバーに接続し、nginxが送った内容や書いた内容を、ここに載せた値と比べます。${rest}`
-      : `${whenEn}, the case ${c} connects to the servers of this configuration and compares what nginx sent or wrote with the values shown on this page. ${rest}`;
+      ? `${runs}ケースはこの設定のサーバーに接続し、nginxが送った内容やログに書いた内容を、ここに載せた値と比べます。${rest}`
+      : `${runs} connects to the servers of this configuration and compares what nginx sent, or wrote to a log, with the values shown on this page. ${rest}`;
   }
   return lang === 'ja'
-    ? `${whenJa}、ケースの${c}がこのリクエストを送ります。ケースは、ステータス行、ここに載せたヘッダ、ボディ全体を比べます。${rest}`
-    : `${whenEn}, the case ${c} sends this request and compares the status line, the headers shown on this page and the whole body. ${rest}`;
+    ? `${runs}ケースはこのリクエストを送り、ステータス行、ここに載せたヘッダ、ボディ全体を比べます。${rest}`
+    : `${runs} sends this request and compares the status line, the headers shown on this page and the whole body. ${rest}`;
 }
 
 // The titles of the code blocks of a sample.
