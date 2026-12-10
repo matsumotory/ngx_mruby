@@ -346,7 +346,7 @@
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
   request is [#960](https://github.com/matsumotory/ngx_mruby/pull/960)
-  (`codex/site-reading-groups`, `next`), this pull request, which
+  (`codex/site-reading-groups`, `next`), which
   shortens the home page to its current capabilities, one quick start and
   the documentation grouped by task, and moves the three nginx and Ruby
   examples into a guide of their own (the decision of 2026-12-08 on the
