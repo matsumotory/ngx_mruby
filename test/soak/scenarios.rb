@@ -275,6 +275,23 @@ SCENARIOS = [
                  body: agent_stream(AGENT_RESPONSES_STREAM_2K, 50, api: :responses), response_headers: AGENT_SSE)
   end,
 
+  # Body reader scenarios (test/soak/nginx.body_reader.conf), on the requests
+  # of proxy_plain_*. body_plain_*: no reader in the location, in a
+  # configuration that has the directive. body_reader_*: the reader keeps the
+  # JSON answer of the mock (229 or 231 bytes, with its Content-Length) and
+  # runs agent_body_usage.rb at its end, once per request. agent_body_reader
+  # is the soak scenario of the reader, with the request of body_reader_2k.
+  *[['2k', AGENT_BODY_2K], ['64k', AGENT_BODY_64K]].flat_map do |label, request|
+    [%w[plain /v1/plain], %w[reader /v1/read]].map do |kind, path|
+      Scenario.new(name: "body_#{kind}_#{label}", conf: 'nginx.body_reader.conf', mock: [],
+                   method: 'POST', path: path, headers: AGENT_JSON, request_body: request,
+                   body: agent_message(request))
+    end
+  end,
+  Scenario.new(name: 'agent_body_reader', conf: 'nginx.body_reader.conf', mock: [],
+               method: 'POST', path: '/v1/read', headers: AGENT_JSON, request_body: AGENT_BODY_2K,
+               body: agent_message(AGENT_BODY_2K)),
+
   # The reference agent proxy (test/soak/nginx.reference.conf), end to end:
   # the key, the model of the body and the budget in the access handler, the
   # event filter for message_start and message_delta, and the log handler
