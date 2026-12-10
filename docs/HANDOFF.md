@@ -415,9 +415,14 @@
   `--signer-workflow` of `tarball.yml` passed, with one attestation whose
   subject is the SHA-256 of the file (`536ca952d645`); its 1,926 files of
   `git archive 23c19fb0e` have the same contents, byte for byte, and its
-  other 649 files are `bundled_sources.json` and files under 16 of the
-  paths that it names: the 15 clones under `mruby/build/repos/` and the
-  hiredis directory of mruby-redis (`hiredis-v1.5.0`). The push of the tag ran `test.yml`
+  other 649 files are `bundled_sources.json` and the files under 16 of
+  the 18 paths that it names: the 14 clones of gems under
+  `mruby/build/repos/` (8 under `host/` and 6 under `test/`, 475 files),
+  the Onigmo tarball inside the clone of mruby-onig-regexp
+  (`onigmo-6.2.0.tar.gz`, one of those 475 files, which the manifest
+  names as a path of its own), and the hiredis directory of mruby-redis
+  (`hiredis-v1.5.0`, 173 files). The other two paths, `mruby` and
+  `dependence/ngx_devel_kit`, are part of `git archive`. The push of the tag ran `test.yml`
   ([run 48493434412](https://github.com/matsumotory/ngx_mruby/actions/runs/48493434412),
   success, finished at 16:30 JST: the 11 cells of the build
   matrix, `soak` and `files` passed, and `perf` was skipped) and `images.yml`

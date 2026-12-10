@@ -746,8 +746,7 @@ each kept apart from what is planned:
     `HOME_PERF_REPORT` in `site/scripts/lib/perf-report.mjs` names; only
     `site/scripts/test-release-state.mjs` (`npm test`) reads it, and no
     page shows it. `check-home.mjs` now fails a home page that shows a
-    benchmark image, or a performance figure without its date and method
-    (Q8);
+    benchmark image or a performance figure (Q8);
   - the capabilities, in two lists: first the three that the release adds
     (`Nginx::Request#body_json`, `mruby_output_event_filter` and the
     reference implementation of the agent proxy built on them, with the

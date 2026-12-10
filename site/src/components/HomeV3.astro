@@ -114,7 +114,7 @@ const docsLinks = [
         <p class="meta-heading" id="release-overview-title">{ja ? 'リリース' : 'Releases'}</p>
         <dl class="v3-status">
           <div class="release-row">
-            <dt><span class="release-line">{ja ? 'v3系' : 'v3'}</span><span class="release-state">{ja ? '開発版' : 'Pre-release'}</span></dt>
+            <dt><span class="release-line">{ja ? 'v3系' : 'v3'}</span><span class="release-state">{ja ? 'プレリリース' : 'Pre-release'}</span></dt>
             <dd>
               {prerelease && <a class="prerelease-link" data-prerelease={prerelease} href={releaseUrl(prerelease)}>{prerelease}</a>}
               <a class="release-docs" href={prefix + '/docs/'} aria-label={ja ? 'v3系のドキュメント' : 'v3 documentation'}>{ja ? 'ドキュメント' : 'Documentation'}</a>
@@ -136,7 +136,7 @@ const docsLinks = [
   <section class="home-section" aria-labelledby="install-title">
     <div class="section-intro">
       <h2 id="install-title">{ja ? 'インストール' : 'Install ngx_mruby'}</h2>
-      <p>{ja ? 'nginx 1.30と1.31を対象に、開発中のv3系をビルドします。' : 'Build the v3 development release for nginx 1.30 or 1.31.'}</p>
+      <p>{ja ? 'nginx 1.30と1.31を対象に、v3系のプレリリースをビルドします。' : 'Build the v3 pre-release for nginx 1.30 or 1.31.'}</p>
     </div>
     <div class="install-row" data-install="source">
       <div>
@@ -149,7 +149,7 @@ const docsLinks = [
     <div class="install-row" data-install="docker">
       <div>
         <h3>{ja ? 'Dockerでビルドする' : 'Build with Docker'}</h3>
-        <p>{ja ? 'ソースを取得したら、Docker ComposeでモデルAPI中継のリファレンス実装を起動できます。ホスト上でのビルドやmake installは不要です。' : 'After cloning the repository, build and run the reference model API proxy with Docker Compose. No host build or make install is needed.'}</p>
+        <p>{ja ? '上のコマンドでプレリリースを取得したら、Docker ComposeでモデルAPI中継のリファレンス実装をビルドして起動できます。ホスト上でのビルドやmake installは不要です。' : 'After cloning the pre-release with the commands above, build and run the reference model API proxy with Docker Compose. No host build or make install is needed.'}</p>
         <p><a href={prefix + '/guides/agent-proxy/'}>{ja ? 'リファレンス実装の設定と実行手順' : 'Reference proxy configuration and commands'}</a></p>
       </div>
       <Code code={composeBuild} lang="sh" title={ja ? 'リポジトリのルートから実行' : 'Run from the repository root'} />
