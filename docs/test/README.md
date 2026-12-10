@@ -3398,30 +3398,37 @@ per request:
   11,856 Ir of `hello` that the plan uses as H. It runs Ruby once per
   request at both sizes.
 - Where the 25,921 Ir of `body_reader_2k` minus `body_plain_2k` go, from
-  the self cost of each function in the two profiles of another build and
-  run of the head (47,151 and 21,230 Ir per request): 5,950 in ngx_mruby's JSON reader
+  the self cost in the two profiles of another build and run of the head
+  (47,151 and 21,230 Ir per request), by the source file of the code:
+  7,645 in mruby outside `gc.c` (the VM, the method lookups of
+  `Nginx::Filter::Body.new`, `#json` and `Nginx::Var`, the Hash and the
+  Strings); 5,950 in ngx_mruby's JSON reader
   (`src/http/ngx_http_mruby_json.c`), which checks the 229 bytes of the
   answer at the first call of `#json` and makes the Hash of the usage;
-  5,794 in mruby's GC (`gc.c`); 7,464 in the rest of mruby (the VM,
-  the method lookups of `Nginx::Filter::Body.new`, `#json` and
-  `Nginx::Var`, and the Hash and the Strings); 3,757 in the C library
-  (`malloc`, `free`, `memcpy`, `memset` and the like); 1,437 in nginx; 796 in the two
-  variables of `Nginx::Var`; 470 in the rest of ngx_mruby's C (the run of
-  the code in a fiber, the request's context); and 252 in the reader's own C, which keeps the
-  body in a buffer of its own and frees it after the Ruby code ran.
-- In a location without a reader, the reader's filters run 33 Ir per
-  request (20 in the header filter, 13 in the body filter): each finds no
-  reader in the location's configuration and calls the next filter. The
-  same template without the directive, in which nginx installs neither
-  filter, measured 21,467 and 21,822 Ir per request on the same build, 237
-  and 265 more than `body_plain_*`. In the profiles of the other run at
-  2 KB (236 more), `malloc` and `free` of the C library ran 296 Ir
-  more per request without the directive. With the directive, nginx reads
-  more configuration at startup and ngx_mruby compiles the reader's script,
-  which leaves the heap in another state, and the instructions of `malloc`
-  depend on that state: in the shared dictionary scenarios, one more
-  handler in a location that they do not request moved their numbers on
-  the same binary as well.
+  5,794 in mruby's `gc.c`; 3,909 in the C library (`malloc` and `free`,
+  `memcpy`, `memset`, and the string functions of its headers that gcc
+  inlines); 1,437 in nginx; 495 in `src/http/ngx_http_mruby_var.c`, the two
+  variables of `Nginx::Var`; 440 in the rest of ngx_mruby's C (the run of
+  the code in a fiber, the request's context); and 252 in the reader's own
+  C, which keeps the body in a buffer of its own and frees it after the
+  Ruby code ran.
+- In a location without a reader, the reader's filters run 46 Ir per
+  request: 20 in the header filter, and 13 in each of the two calls of the
+  body filter, one with the bytes of the response and one with its last
+  buffer. Each finds no reader in the location's configuration and calls
+  the next filter. `callgrind_annotate` lists the instructions of one of
+  the two calls under the name `ngx_output_chain` in
+  `ngx_http_mruby_body_reader.c`. The same template without the directive,
+  in which nginx installs neither filter, measured 21,467 and 21,822 Ir per
+  request on the same build, 237 and 265 more than `body_plain_*`. In the
+  profiles of the other run at 2 KB, the difference, 236 Ir, is in two
+  source files: the 46 Ir of `ngx_http_mruby_body_reader.c` with the
+  directive, and 282 Ir more in `malloc.c` of the C library without it.
+  With the directive, nginx reads more configuration at startup and
+  ngx_mruby compiles the reader's script, which leaves the heap in another
+  state, and the instructions of `malloc` depend on that state: in the
+  shared dictionary scenarios, one more handler in a location that they do
+  not request moved their numbers on the same binary as well.
 
 ### Reference agent proxy scenario in the comparison
 
