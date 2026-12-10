@@ -544,12 +544,7 @@ session:
    which capabilities the pre-release has and which are only on `next`, and
    the lines that name the release that brought a capability), the session opens, right after the release,
    the pull request to `next` that updates them, and its merge pushes to
-   `next`, which runs `site.yml`. In `site/src/data/`, the same pull
-   request removes the perf report of the previous pre-release and adds the
-   report that compares the new pre-release with the newest 2.x release
-   (`perf-<tag>.txt`), and points `HOME_PERF_REPORT` in
-   `site/scripts/lib/perf-report.mjs` at the new file, which
-   `test-release-state.mjs` checks. `site.yml` is not started before that
+   `next`, which runs `site.yml`. `site.yml` is not started before that
    pull request is merged: a build started before the merge names the new
    pre-release, read from the new tag, in the status line of the hero and
    in the block "v3 in development", while the sentences of that block

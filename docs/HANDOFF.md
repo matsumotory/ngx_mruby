@@ -1,9 +1,11 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-10 (16:30 JST)
+## State as of 2026-12-10 (19:52 JST)
 
-- Heads: `master` is `3d4b7f711`, the merge of
-  [#974](https://github.com/matsumotory/ngx_mruby/pull/974) (2026-12-10 00:47 JST); before it, `853b2286e`, the merge of
+- Heads: `master` is `6d34a18e3`, the merge of
+  [#982](https://github.com/matsumotory/ngx_mruby/pull/982) (2026-12-10 19:47 JST),
+  which adds the release notes of v2.7.21, below; before it, `3d4b7f711`, the merge of
+  [#974](https://github.com/matsumotory/ngx_mruby/pull/974) (00:47 JST); before it, `853b2286e`, the merge of
   [#972](https://github.com/matsumotory/ngx_mruby/pull/972) (2026-12-09 23:20 JST),
   after `4dc977b13`, the merge of
   [#969](https://github.com/matsumotory/ngx_mruby/pull/969) (20:21 JST),
@@ -109,8 +111,14 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `23c19fb0e`, the merge of
-  [#978](https://github.com/matsumotory/ngx_mruby/pull/978) (2026-12-10 16:02 JST)
+  all below. `next` is `baf2e65f9`, the merge of
+  [#980](https://github.com/matsumotory/ngx_mruby/pull/980) (2026-12-10 19:04 JST),
+  which removes the perf report that no page reads, below; before it,
+  `f67c27f39`, the merge of
+  [#979](https://github.com/matsumotory/ngx_mruby/pull/979) (18:16 JST),
+  which records `v3.0.0-rc.1` and presents it on the home pages, below;
+  before it, `23c19fb0e`, the merge of
+  [#978](https://github.com/matsumotory/ngx_mruby/pull/978) (16:02 JST)
   and the tag `v3.0.0-rc.1`, below; before it, `70c821a6e`, the merge of
   [#977](https://github.com/matsumotory/ngx_mruby/pull/977) (2026-12-10 14:08 JST),
   which makes the note under each sample of the site true for every
@@ -333,9 +341,25 @@
   which brought `master` at `2c7e833a0` into `next`. The open pull
   requests are the draft [#960](https://github.com/matsumotory/ngx_mruby/pull/960)
   (`codex/site-reading-groups`, `next`), which shortens the home page,
-  and [#979](https://github.com/matsumotory/ngx_mruby/pull/979)
+  the draft [#981](https://github.com/matsumotory/ngx_mruby/pull/981)
+  (`claude/body-reader-perf-soak`, `next`), which adds the perf and soak
+  scenarios of the body reader (the row of those scenarios under
+  "Queue"), and [#983](https://github.com/matsumotory/ngx_mruby/pull/983)
+  (`claude/merge-master-6d34a18e3`, `next`), which merges `master` at
+  `6d34a18e3` into `next`, below.
+  [#982](https://github.com/matsumotory/ngx_mruby/pull/982)
+  (`claude/v2.7.21-notes`, `master`), which adds the release notes of
+  v2.7.21, was merged on 2026-12-10 at 19:47 JST as `6d34a18e3`, below.
+  [#980](https://github.com/matsumotory/ngx_mruby/pull/980)
+  (`claude/remove-home-perf-report`, `next`), which removes the perf
+  report that no page reads, was merged on 2026-12-10 at 19:04 JST as
+  `baf2e65f9`, below; its merge built and deployed the site
+  ([run 48521095642](https://github.com/matsumotory/ngx_mruby/actions/runs/48521095642),
+  success).
+  [#979](https://github.com/matsumotory/ngx_mruby/pull/979)
   (`claude/after-rc1`, `next`), which records `v3.0.0-rc.1` and presents
-  it on the home pages, below.
+  it on the home pages, was merged on 2026-12-10 at 18:16 JST as
+  `f67c27f39`, below.
   [#978](https://github.com/matsumotory/ngx_mruby/pull/978)
   (`claude/rc1-check`, `next`, label `full-matrix`), the check of "Before
   the tag" in `docs/releases/README.md` for `v3.0.0-rc.1`, was merged on
@@ -445,10 +469,12 @@
   line of the hero and in the block "v3 in development", which read the
   newest tag, while the text of that block on `23c19fb0e` still puts
   prompt-cache accounting (#945) and the body reader (#968), which
-  3.0.0-rc.1 has, on the development branch only. The merge of #979,
-  which rewrites that text, builds the site (step 8 of "The tarball and
-  the images of a v3 release" in `docs/releases/README.md`, as #979
-  writes it).
+  3.0.0-rc.1 has, on the development branch only. The merge of #979
+  (18:16 JST), which rewrites that text, started `site.yml` (step 8 of
+  "The tarball and the images of a v3 release" in
+  `docs/releases/README.md`): [run 48512867085](https://github.com/matsumotory/ngx_mruby/actions/runs/48512867085)
+  on `f67c27f39` built, deployed and verified the published site, all
+  with success.
   The previous pre-release is 3.0.0-beta.1: the tag `v3.0.0-beta.1` is on
   `30a43c357`, the merge of #935, and
   [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v3.0.0-beta.1)
@@ -1561,8 +1587,44 @@
   GHSA-qq6c-wv62-6wjh from the entry of the early-response fix in
   `docs/releases/v2.7.17.md` and `.ja.md`, and shortens its Japanese
   heading. It was merged on 2026-12-01 at 14:58 JST as `629a2b57b`.
-- [#979](https://github.com/matsumotory/ngx_mruby/pull/979) (`next`, open,
-  writes this entry): records `v3.0.0-rc.1` (above) and presents it on the
+- [#983](https://github.com/matsumotory/ngx_mruby/pull/983) (`next`, open,
+  writes this entry): merges `master` at `6d34a18e3` (#982) into `next`,
+  as #975 did for `3d4b7f711`. The merge brings `docs/releases/v2.7.21.md`
+  and `v2.7.21.ja.md`. `src/http/ngx_http_mruby_module.h` conflicted,
+  where #982 set `MODULE_VERSION` to `2.7.21`: the merge keeps `3.0.0`, as
+  "Who writes the entries, and when" in `docs/releases/README.md` asks,
+  and the file is the same as on `next`. `test/t/cases/module_and_request.rb`
+  compares `MODULE_VERSION` with the newest `docs/releases/vX.Y.Z.md`,
+  which on the merged tree is `v3.0.0.md` (2.7.20, 2.7.21, 3.0.0 in its
+  order). `test/ci/changes.sh` gives `docs` only and `build=none`.
+- [#982](https://github.com/matsumotory/ngx_mruby/pull/982) (`master`,
+  merged on 2026-12-10 at 19:47 JST as `6d34a18e3`): creates
+  `docs/releases/v2.7.21.md` and its Japanese version, with "None." under
+  "Behavior changes: read before upgrading", "New features" and "Fixes",
+  and under "Build and test changes" the entry of #972 and #974 (the
+  workflow `public-text` and the command that the author of every pull
+  request runs before marking it ready), and sets `MODULE_VERSION` to
+  `2.7.21` on `master`. Its push started, through `site-dispatch.yml`
+  ([run 48528732778](https://github.com/matsumotory/ngx_mruby/actions/runs/48528732778),
+  success), the run of `site.yml` on `next` that builds `/v2/` from the
+  new `master`, with the pages of v2.7.21
+  ([run 48528791530](https://github.com/matsumotory/ngx_mruby/actions/runs/48528791530): build, deploy and the check of the published site, all with success).
+- [#980](https://github.com/matsumotory/ngx_mruby/pull/980) (`next`, merged
+  on 2026-12-10 at 19:04 JST as `baf2e65f9`): removes `site/src/data/perf-v3.0.0-rc.1.txt`, its
+  reader `site/scripts/lib/perf-report.mjs` (`HOME_PERF_REPORT`) and the
+  assertions of `site/scripts/test-release-state.mjs` on them, which were
+  the only reader left after the home page of 2026-12-08 ("Homepage
+  direction adopted on 2026-12-08" in `docs/proposals/site.md`, item 4:
+  measured comparisons stay in the release evidence and the guides).
+  Step 8 of "The tarball and the images of a v3 release" in
+  `docs/releases/README.md` and its Japanese version no longer ask the
+  pull request after a v3 pre-release to replace the file, and
+  `docs/proposals/site.md` says that the site keeps no perf report. That
+  step was the only one that asked for a comparison of a pre-release
+  with the newest 2.x release; #978 keeps the comparison of rc.1 with
+  `v2.7.20`.
+- [#979](https://github.com/matsumotory/ngx_mruby/pull/979) (`next`, merged
+  on 2026-12-10 at 18:16 JST as `f67c27f39`): records `v3.0.0-rc.1` (above) and presents it on the
   home pages, as [#936](https://github.com/matsumotory/ngx_mruby/pull/936)
   did for `v3.0.0-beta.1`. In the block "v3 in development" of the home
   pages (`site/src/components/HomeV3.astro`), the sentences on
@@ -1571,19 +1633,21 @@
   the body reader stays. The guide of the body reader, in both languages,
   says that it can be tried since `v3.0.0-rc.1`, and the agent proxy guide
   names `v3.0.0-rc.1` as the release that its recipes run on.
-  `site/src/data/perf-v3.0.0-rc.1.txt`, which `HOME_PERF_REPORT` names,
-  replaces the comparison of beta.1 with `v2.7.19`: it holds the header
+  `site/src/data/perf-v3.0.0-rc.1.txt`, which `HOME_PERF_REPORT` named,
+  replaced the comparison of beta.1 with `v2.7.19`: it held the header
   lines and the table of the comparison of `70c821a6e` with `v2.7.20`
   that #978 quoted (15 of the 16 scenarios that both releases can run
   take fewer instructions per request in total; the output body filter
   takes more, +2.83%; `sleep` and `stream_sleep` are `FAIL` in the
-  judged column, accepted on 2026-12-10 under "Decisions"). No page shows
-  it: the home page of 2026-12-08 keeps measured comparisons in the
-  release evidence and the guides, and `test-release-state.mjs` checks the
-  file. Step 8 of "The tarball and the images of a v3 release" in
-  `docs/releases/README.md` and its Japanese version name that block and
-  that file in place of the section on the newest pre-release and the
+  judged column, accepted on 2026-12-10 under "Decisions"). No page
+  showed it: the home page of 2026-12-08 keeps measured comparisons in
+  the release evidence and the guides, and only `test-release-state.mjs`
+  read the file. Step 8 of "The tarball and the images of a v3 release"
+  in `docs/releases/README.md` and its Japanese version named that block
+  and that file in place of the section on the newest pre-release and the
   paragraph of the parts, which the home page of 2026-12-08 no longer has.
+  #980 removes the file, its reader and the sentence of step 8 that named
+  the file.
   Step 3 of `docs/proposals/agent-kit.md`, the row of the agent kit under
   "Queue" and step 8 of section 6 of `docs/proposals/v3-plan.md` record
   the release.
@@ -2922,8 +2986,8 @@ checking whether a decision fits the evidence and requirements.
 
 - **2026-12-10, the performance of the check before `v3.0.0-rc.1`.**
   The two `FAIL` rows of the comparison of `70c821a6e` with `v2.7.20`,
-  which [#978](https://github.com/matsumotory/ngx_mruby/pull/978) quotes
-  and `site/src/data/perf-v3.0.0-rc.1.txt` keeps, are accepted: `sleep`,
+  which [#978](https://github.com/matsumotory/ngx_mruby/pull/978) quotes,
+  are accepted: `sleep`,
   13429 → 14200 Ir per request in the judged column (without the GC and
   the constant lookups that missed the cache), +5.74%, and
   `stream_sleep`, 10699 → 11282 Ir per session, +5.45%. `70c821a6e` and
@@ -3964,7 +4028,7 @@ Taken up and still open: none.
 | The merge of `master` into `next` that brings [#972](https://github.com/matsumotory/ngx_mruby/pull/972) (what public records hold), with the Japanese text of what #972 changed in the English pages that have a Japanese page on `next` | `next` | Done in [#975](https://github.com/matsumotory/ngx_mruby/pull/975), merged on 2026-12-10 at 01:44 JST as `92e65724e`, the merge of `master` at `3d4b7f711`, which also brought [#969](https://github.com/matsumotory/ngx_mruby/pull/969) and [#974](https://github.com/matsumotory/ngx_mruby/pull/974). `docs/ja/DEVELOPMENT.md` (the first paragraph, steps 2 to 4 of "Continuing shared work" and the line on Q1 and Q4) and `docs/ja/test/README.md` (the four places of the check of the published text, the section "Public text", the CodeQL paragraph and the procedure for a moved gem head) say what the English pages say; `docs/ja/releases/README.md` has its text from #973. The merge keeps the lines that #973 rewrote on `next`, and #975 rewrites five more places in three files on `next` whose wording breaks across lines (the nginx-tests rule of `AGENTS.md`, the archived handler-code-frame proposal and three phrases of `docs/proposals/site.md`) |
 | The comment of `build_config.rb` on mruby-encoding names who decided to leave the gem out of the default build: rewrite it as the decision and its reason. It is the only finding of `check_public_text.py --all` on `next` after #975 | `next` | The next pull request that changes `build_config.rb`: `test/ci/changes.sh` classifies the file as `code`, so a change of the comment alone would start the build matrix and the callgrind comparison, which such a pull request runs anyway |
 | `.github/scripts/check_public_text.py` misses some statements of who decided | `master` | Done: [#974](https://github.com/matsumotory/ngx_mruby/pull/974), merged on 2026-12-10 at 00:47 JST as `3d4b7f711`, finds a Japanese sentence whose subject is the owner (オーナー or 本人, with は or が) and whose verb of deciding, choosing or answering, in the past or the perfect, comes later in the same sentence, and more English verbs after the owner. It leaves four forms out, each because it matches the text of procedures: the words `accepted` and `approved`, which state the step of the procedure in which the role that acts accepts a `WARN` or `FAIL`; `expects`, which in the present tense states a procedure; a possessive with other words before the noun, which would report procedures that name the role; and a Japanese quotation inside an English document, which a pattern cannot tell from the Japanese terms that the glossary shows on purpose. The lines of these forms that #973 found on `next` are rewritten |
-| Merge `master` into `next` after each merge into `master`. Model: #573. | `next` | The merge of `master` at `3d4b7f711` (#974, after #972 and #969) into `next` is [#975](https://github.com/matsumotory/ngx_mruby/pull/975), merged on 2026-12-10 at 01:44 JST as `92e65724e`; before it, the merge of `master` at `1d4ecdb2b` (#957) was [#963](https://github.com/matsumotory/ngx_mruby/pull/963), merged on 2026-12-09 at 00:50 JST as `364e37e89`; before it, the merge of `master` at `ec10e9fce` (#950, the 2.x pages, after #947) into `next` was [#951](https://github.com/matsumotory/ngx_mruby/pull/951), merged on 2026-12-08 at 06:52 JST as `e95f5631c`; before it, the merge of `master` at `27d595924` (#943, the check of the 2.7.20 notes, where the tag `v2.7.20` is) was [#944](https://github.com/matsumotory/ngx_mruby/pull/944), merged on 2026-12-07 at 22:52 JST as `9f38be6fb`; before it, [#942](https://github.com/matsumotory/ngx_mruby/pull/942) brought `f58d07541` (#941), merged at 21:32 JST as `38641532c`. |
+| Merge `master` into `next` after each merge into `master`. Model: #573. | `next` | The merge of `master` at `6d34a18e3` (#982, the release notes of v2.7.21) into `next` is [#983](https://github.com/matsumotory/ngx_mruby/pull/983), open; before it, the merge of `master` at `3d4b7f711` (#974, after #972 and #969) into `next` was [#975](https://github.com/matsumotory/ngx_mruby/pull/975), merged on 2026-12-10 at 01:44 JST as `92e65724e`; before it, the merge of `master` at `1d4ecdb2b` (#957) was [#963](https://github.com/matsumotory/ngx_mruby/pull/963), merged on 2026-12-09 at 00:50 JST as `364e37e89`; before it, the merge of `master` at `ec10e9fce` (#950, the 2.x pages, after #947) into `next` was [#951](https://github.com/matsumotory/ngx_mruby/pull/951), merged on 2026-12-08 at 06:52 JST as `e95f5631c`; before it, the merge of `master` at `27d595924` (#943, the check of the 2.7.20 notes, where the tag `v2.7.20` is) was [#944](https://github.com/matsumotory/ngx_mruby/pull/944), merged on 2026-12-07 at 22:52 JST as `9f38be6fb`; before it, [#942](https://github.com/matsumotory/ngx_mruby/pull/942) brought `f58d07541` (#941), merged at 21:32 JST as `38641532c`. |
 | A rebrand of the site after a survey of technology sites and design skills, decided with the owner and written in `site/DESIGN.md` | `next` | Done: [#946](https://github.com/matsumotory/ngx_mruby/pull/946) (the decisions of 2026-12-08 under "Decisions") was merged on 2026-12-08 at 04:02 JST as `27c596524`; the "should fix" items of its last check (the language of code fences, a result mark that broke inside a constant on phones, four sentences of the home page) are fixed in [#949](https://github.com/matsumotory/ngx_mruby/pull/949). It also carries the hero and the planned uses of the home page of the decisions of 2026-12-07, and of the site fixes (the row below) the copy button that covered the first line of code (now in the title row of every block) and the marker of an h2 (removed) |
 | The site fixes from the design review of 2026-12-07: on phones, a JSON key that wraps pulls its ":" onto the line before (the diagrams and the order of the agent-proxy guide are done in #945); the Japanese pages mix terms (参照のプロキシ and リファレンス実装のプロキシ, プロバイダ and プロバイダー) and have parentheses and noun endings against the Japanese copy rules. Done in #946: the sentence on the history of alpha.5 and rc2 on the home page, the copy button, the marker of an h2, the hero and the planned uses | `next` | Done: [#952](https://github.com/matsumotory/ngx_mruby/pull/952) was merged on 2026-12-08 at 13:12 JST as `095c058c2`. |
 | The Japanese word for the shared dictionary (the decision of 2026-12-07 under "Decisions"): "shared dict" in English with an explanation at its first mention, in `docs/ja/glossary.md` and in the 11 Japanese files on `next` that write 「共有辞書」 (`docs/ja/README.md`, `docs/ja/concepts/lifetimes.md`, `docs/ja/guides/agent-proxy.md`, `docs/ja/guides/edge-control.md`, `docs/ja/guides/event-filter.md`, `docs/ja/guides/rate-limit.md`, `docs/ja/test/README.md`, `docs/releases/v3.0.0.ja.md`, and `PlannedUseCases.astro`, `SharedDictHome.astro` and `V3Now.astro` under `site/src/components/`, which [#946](https://github.com/matsumotory/ngx_mruby/pull/946) already rewrites) | `next` | Done in [#949](https://github.com/matsumotory/ngx_mruby/pull/949): the Japanese texts write "shared dict" with the explanation at its first mention, and `docs/ja/glossary.md` says so; 「共有辞書」 is left only in the decision record above and in an `<a id>` that keeps the old anchor of a renamed heading of `docs/ja/test/README.md` |
@@ -3977,9 +4041,9 @@ Taken up and still open: none.
 | The patch of the vendored ngx_devel_kit for nginx's complex value end code (`src/ndk_rewrite.c`, `src/ndk_rewrite.h`, guarded by `NDK_HAVE_HTTP_SCRIPT_COMPLEX_VALUE_END_CODE`; #921, #923) is replaced by upstream's fix: when vision5/ngx_devel_kit ships it, `./update-devkit-subtree` on `master` and on `next` takes the upstream tree, the patch and its exception under "Do not" in `AGENTS.md` are removed, and the release notes say so | `master` and `next` | A commit or release of vision5/ngx_devel_kit that appends the end code in `ndk_http_rewrite_value` |
 | An end-to-end benchmark scenario: throughput and p50 and p99 latency with `oha` or `h2load`, planned in AGENTS.md "Design principles" and in section 8 of the plan, which also records the reference proxy end to end | `next` | Ready to start; where the results are recorded is decided when it is added (AGENTS.md) |
 | Site ([the site proposal](proposals/site.md)): steps 1 to 7 are merged, and the two site conditions of `v3.0.0-rc.1` (item 17 of section 7 of the plan) are done by [#970](https://github.com/matsumotory/ngx_mruby/pull/970): every v3 page carries the development notice (`data-banner="v3"`) until the `v3.0.0` tag exists, with the notice of an unreleased version below it in the same area, and `NOTES_ONLY` of `site/scripts/check-japanese-lines.mjs` is empty. #970 also adds `llms.txt` and `llms-full.txt`, generated from the canonical Markdown output, separately for v2 and v3 and for English and Japanese, with release status, full bodies and explicit English fallbacks. The Japanese headings of the release notes of v2.7.1, v2.7.4 and v3.0.0 are rewritten for the line checks with the meaning of the English headings; [#969](https://github.com/matsumotory/ngx_mruby/pull/969) carries the same `docs/releases/v2.7.1.ja.md` and `docs/releases/v2.7.4.ja.md` to `master`, byte for byte, so a later change to them goes into both branches. The certificate and observability guides are done by [#962](https://github.com/matsumotory/ngx_mruby/pull/962) and [#965](https://github.com/matsumotory/ngx_mruby/pull/965) | `next` for `site/`; `master` for v2 sources | Done. With #970, every condition of item 17 of the plan is met (#961, #962, #965, #970, and the run of Claude Code and Codex in #945); `v3.0.0-rc.1` waits for the check of "Before the tag" in `docs/releases/README.md`, which is [#978](https://github.com/matsumotory/ngx_mruby/pull/978) (the row of rc.1 below), and the owner's go-ahead for the release |
-| `v3.0.0-rc.1`: the check of "Before the tag" in `docs/releases/README.md`, from `v3.0.0-beta.1` to the tip of `next` | `next` | Done: [#978](https://github.com/matsumotory/ngx_mruby/pull/978) (`claude/rc1-check`, label `full-matrix`) lists the 31 pull requests merged into `next` since `v3.0.0-beta.1` and the 9 pull requests of `master` that their merges brought, each with the section of its entry or "no entry" and the reason, and compares the tip of `next` with `v3.0.0-beta.1` (no `WARN` or `FAIL`) and with `v2.7.20` (two `FAIL` rows in the judged column, `sleep` +5.74% and `stream_sleep` +5.45%, accepted for this comparison on 2026-12-10 under "Decisions"). It was merged on 2026-12-10 at 16:02 JST as `23c19fb0e`, and `v3.0.0-rc.1` was published on it at 16:10 JST (the paragraph of the latest pre-release under "State"). [#979](https://github.com/matsumotory/ngx_mruby/pull/979), the pull request right after the release, rewrites the texts that the tag made false and replaces the comparison in `site/src/data/` with the one with `v2.7.20`. What remains of the release: the pull request to `master` that adds `docs/releases/v2.7.21.md` and `.ja.md` with the entry of #972 and #974 (the row of v2.7.21 below) |
+| `v3.0.0-rc.1`: the check of "Before the tag" in `docs/releases/README.md`, from `v3.0.0-beta.1` to the tip of `next` | `next` | Done: [#978](https://github.com/matsumotory/ngx_mruby/pull/978) (`claude/rc1-check`, label `full-matrix`) lists the 31 pull requests merged into `next` since `v3.0.0-beta.1` and the 9 pull requests of `master` that their merges brought, each with the section of its entry or "no entry" and the reason, and compares the tip of `next` with `v3.0.0-beta.1` (no `WARN` or `FAIL`) and with `v2.7.20` (two `FAIL` rows in the judged column, `sleep` +5.74% and `stream_sleep` +5.45%, accepted for this comparison on 2026-12-10 under "Decisions"). It was merged on 2026-12-10 at 16:02 JST as `23c19fb0e`, and `v3.0.0-rc.1` was published on it at 16:10 JST (the paragraph of the latest pre-release under "State"). [#979](https://github.com/matsumotory/ngx_mruby/pull/979), the pull request right after the release, rewrote the texts that the tag made false; it was merged on 2026-12-10 at 18:16 JST as `f67c27f39`, and its merge built and deployed the site. [#980](https://github.com/matsumotory/ngx_mruby/pull/980), which removes the perf report that #979 put in `site/src/data/`, which no page reads, was merged on 2026-12-10 at 19:04 JST as `baf2e65f9`. The release notes of v2.7.21 on `master` are [#982](https://github.com/matsumotory/ngx_mruby/pull/982) (the row of v2.7.21 below), merged on 2026-12-10 at 19:47 JST as `6d34a18e3`. Nothing of the release remains |
 | The perf and soak scenarios of the body reader (`mruby_output_body_reader`, [#968](https://github.com/matsumotory/ngx_mruby/pull/968)) | `next` | Step 7 of section 6 of the plan says that each feature of the agent proxy lands with its perf and soak scenarios (section 8). The body reader is not one of the parts (a) to (e) of that step: it reads a whole response body, such as the JSON answer of unknown length to `tools/list` that step 3 of the agent kit needs, and #968 added no scenario for it, so the comparisons and the soak do not measure a location with a reader. What it needs: a scenario of the comparison (`test/perf/perf.rb`, `test/soak/scenarios.rb`) in which a reader reads the JSON answer of the mock upstream on the requests of `proxy_plain_2k` and `proxy_plain_64k`, the scenarios without Ruby, so that the comparison prints the Ir that the reader adds per request, and a soak scenario that runs a reader for the whole soak, so that memory that the reader keeps after a request shows in the soak's check of the worker's memory (VmRSS and the slope of Pss, "Soak test for memory" in `docs/test/README.md`). It does not hold back `v3.0.0-rc.1`: item 17 of section 7 of the plan lists what rc.1 waits for and says that all of it is met, and the scenarios of a feature are not among those conditions. Waits for: a pull request that adds the two scenarios |
-| The release notes of v2.7.21 on `master`: [#972](https://github.com/matsumotory/ngx_mruby/pull/972) and [#974](https://github.com/matsumotory/ngx_mruby/pull/974) add the workflow `public-text` and a command that the author of every pull request runs, a change of the build and the tests that has no entry yet; `master` has no release file after `v2.7.20.md` | `master` | Ready to start: a pull request to `master` creates `docs/releases/v2.7.21.md` and `v2.7.21.ja.md` with that entry under "Build and test changes" ("None." in the other sections) and sets `MODULE_VERSION` to 2.7.21. It does not hold back `v3.0.0-rc.1`; before the `v3.0.0` tag, the entry is copied into `v3.0.0.md` if v2.7.21 is not tagged by then |
+| The release notes of v2.7.21 on `master`: [#972](https://github.com/matsumotory/ngx_mruby/pull/972) and [#974](https://github.com/matsumotory/ngx_mruby/pull/974) add the workflow `public-text` and a command that the author of every pull request runs, a change of the build and the tests that has no entry yet; `master` has no release file after `v2.7.20.md` | `master` | Done: [#982](https://github.com/matsumotory/ngx_mruby/pull/982), merged on 2026-12-10 at 19:47 JST as `6d34a18e3`, creates `docs/releases/v2.7.21.md` and `v2.7.21.ja.md` with that entry under "Build and test changes" ("None." in the other sections) and sets `MODULE_VERSION` to 2.7.21 on `master`; [#983](https://github.com/matsumotory/ngx_mruby/pull/983) brings the files to `next`. v2.7.21 is not tagged; before the `v3.0.0` tag, the entry is copied into `v3.0.0.md` if v2.7.21 is not tagged by then |
 | nginx-tests with the modules that its skipped files need: a build with the options of `test.sh` and `--with-stream_ssl_module`, `--with-mail` and the other modules that "Results of nginx-tests" in `docs/test/README.md` lists (in the CI run of #602, 189 of the 209 skipped files needed a module that `test.sh` did not build; since [#871](https://github.com/matsumotory/ngx_mruby/pull/871), `test.sh` builds `http_v2` and `http_v3`, which 82 of them needed), with and without ngx_mruby, in `test/nginx-tests/run.sh` (run locally by the authors of code changes, and nightly by the `nginx-tests` workflow) | `next` | Ready to start: #602 is merged |
 | nginx-tests with ngx_mruby code configured: runs that add handlers or filters with code for every request through `TEST_NGINX_GLOBALS_HTTP` (the Pillar E row of the plan), compared with the run without code. The pull request decides which code; since [#720](https://github.com/matsumotory/ngx_mruby/pull/720), a rewrite handler that ends without `Nginx.return` goes on to the next phase on `next` | `next` | Ready to start: #602 is merged |
 | Test harness rewrite (step 2 of section 6 of the plan; Pillar E): done by [#635](https://github.com/matsumotory/ngx_mruby/pull/635) (stopping only its own nginx), [#641](https://github.com/matsumotory/ngx_mruby/pull/641) (`TEST_SH_PORT_OFFSET`), [#706](https://github.com/matsumotory/ngx_mruby/pull/706) (several workers and reloads), [#870](https://github.com/matsumotory/ngx_mruby/pull/870) (requests from CRuby) and [#871](https://github.com/matsumotory/ngx_mruby/pull/871) (HTTP/2 and HTTP/3 clients); `docs/test/README.md` describes each. Left: Encrypted Client Hello, the other half of the plan's item on HTTP/3 and ECH | `next` | An OpenSSL with ECH (4.0 or later) in the builds: the cell of the full `build` matrix that [#958](https://github.com/matsumotory/ngx_mruby/pull/958) adds builds 4.1.1; the other cells build 3.5.9, so a test of ECH would run in that cell only |
