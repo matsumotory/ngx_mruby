@@ -55,7 +55,7 @@ body {
   overflow-wrap: anywhere;
 }
 
-/* 4.4 Headings: one size per role and language, weight 700 (h3 600) */
+/* 4.4 Headings: one size per role and language, weight 700 */
 .site-markdown-content :is(h1, h2, h3, h4, h5, h6):not(:where(.not-content *)),
 h1#_top {
   color: var(--color-text-primary);
