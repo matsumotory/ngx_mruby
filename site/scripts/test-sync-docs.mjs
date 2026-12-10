@@ -132,7 +132,7 @@ const fixtures = [
     ],
     others: {
       'ja/docs.md': [
-        'テストスイートは、ケースの<code>test/t/cases/demo.rb</code>を実行します。ケースはこのリクエストを送り、ステータス行、ここに載せたヘッダ、ボディ全体を比べます。上の<span class="nowrap">4つ</span>のファイルとケースを最後に変えたのは、',
+        'テストスイートは、ケースの<code>test/t/cases/demo.rb</code>を実行します。ケースはこのリクエストを送ります。比べるのは、ステータス行、ここに載せたヘッダ、ボディ全体です。ケースと上の<span class="nowrap">4つ</span>のファイルを最後に変えたのは、',
         'ファイルの中のパスとポートはテストスイートのものなので、自分の環境に合わせて置き換えてください。</p>',
       ],
     },
@@ -156,7 +156,7 @@ const fixtures = [
     excludes: ['the client prints', 'every CI run'],
     others: {
       'ja/docs.md': [
-        'テストスイートは、ケースの<code>test/t/cases/demo.rb</code>を実行します。ケースはこの設定のサーバーに接続し、nginxが送った内容やログに書いた内容を、ここに載せた値と比べます。上の<span class="nowrap">3つ</span>のファイルとケースを最後に変えたのは、',
+        'テストスイートは、ケースの<code>test/t/cases/demo.rb</code>を実行します。ケースはこの設定のサーバーに接続し、nginxが送った内容やログに書いた内容を、ここに載せた値と比べます。ケースと上の<span class="nowrap">3つ</span>のファイルを最後に変えたのは、',
         'ファイルの中のパスとポートはテストスイートのものなので、自分の環境に合わせて置き換えてください。</p>',
       ],
     },
@@ -172,14 +172,14 @@ const fixtures = [
       'docs/ja/README.md': '# サンプル\n\n```sample\ncase: test/t/cases/demo.rb\nconf: test/conf/conf.d/99-demo.conf\nscript: test/html/demo.rb\n' + MANY.map((f) => `compared: test/html/${f}\n`).join('') + '```\n',
     },
     contains: ['The last change to the 11 files above and the case was on'],
-    others: { 'ja/docs.md': ['上の<span class="nowrap">11個</span>のファイルとケースを最後に変えたのは、'] },
+    others: { 'ja/docs.md': ['ケースと上の<span class="nowrap">11個</span>のファイルを最後に変えたのは、'] },
   },
   {
     name: 'a sample that CI runs only in the runs of the full matrix says so in its caption',
     source: `# A sample\n\n${SAMPLE().replace('response: test/html/demo.response\n', 'response: test/html/demo.response\nci: full-matrix\n')}`,
     files: { 'docs/ja/README.md': `# サンプル\n\n${SAMPLE().replace('response: test/html/demo.response\n', 'response: test/html/demo.response\nci: full-matrix\n')}` },
     contains: ['In the CI runs that build every cell of the matrix (the nightly run and the check before a release), the test suite runs the case <code>test/t/cases/demo.rb</code>, which sends this request'],
-    others: { 'ja/docs.md': ['マトリクスのすべてのセルをビルドするCIの実行(毎晩の実行とリリース前の確認)で、テストスイートはケースの<code>test/t/cases/demo.rb</code>を実行します。ケースはこのリクエストを送り、'] },
+    others: { 'ja/docs.md': ['テストスイートがケースの<code>test/t/cases/demo.rb</code>を実行するのは、マトリクスのすべてのセルをビルドするCIの実行、つまり毎晩の実行とリリース前の確認のときです。ケースはこのリクエストを送ります。'] },
   },
   {
     name: 'a sample block with another value of ci stops the build',

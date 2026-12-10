@@ -170,10 +170,10 @@ export function sampleCaptionHtml(sample, lang) {
   // runs only in the runs of CI that build every cell of the matrix.
   const full = sample.spec.ci === 'full-matrix';
   const runs = lang === 'ja'
-    ? `${full ? 'マトリクスのすべてのセルをビルドするCIの実行(毎晩の実行とリリース前の確認)で、' : ''}テストスイートは${full ? '' : '、'}ケースの${c}を実行します。`
+    ? (full ? `テストスイートがケースの${c}を実行するのは、マトリクスのすべてのセルをビルドするCIの実行、つまり毎晩の実行とリリース前の確認のときです。` : `テストスイートは、ケースの${c}を実行します。`)
     : `${full ? 'In the CI runs that build every cell of the matrix (the nightly run and the check before a release), the' : 'The'} test suite runs the case ${c}, which`;
   const rest = lang === 'ja'
-    ? `上の<span class="nowrap">${n.ja}</span>のファイルとケースを最後に変えたのは、${date}のコミット<span class="nowrap"><code>${sample.commit}</code>です。</span>ファイルの中のパスとポートはテストスイートのものなので、自分の環境に合わせて置き換えてください。`
+    ? `ケースと上の<span class="nowrap">${n.ja}</span>のファイルを最後に変えたのは、${date}のコミット<span class="nowrap"><code>${sample.commit}</code>です。</span>ファイルの中のパスとポートはテストスイートのものなので、自分の環境に合わせて置き換えてください。`
     : `The last change to the ${n.en} files above and the case was on ${date}, in commit ${commit}. The paths and ports in the files are those of the test suite; replace them with your own.`;
   if (sample.spec.compared.length) {
     return lang === 'ja'
@@ -181,7 +181,7 @@ export function sampleCaptionHtml(sample, lang) {
       : `${runs} connects to the servers of this configuration and compares what nginx sent, or wrote to a log, with the values shown on this page. ${rest}`;
   }
   return lang === 'ja'
-    ? `${runs}ケースはこのリクエストを送り、ステータス行、ここに載せたヘッダ、ボディ全体を比べます。${rest}`
+    ? `${runs}ケースはこのリクエストを送ります。比べるのは、ステータス行、ここに載せたヘッダ、ボディ全体です。${rest}`
     : `${runs} sends this request and compares the status line, the headers shown on this page and the whole body. ${rest}`;
 }
 
