@@ -111,7 +111,7 @@
      does not override it. The title row of a block keeps --leading-nav. */
   --leading-code: 1.5;
   --weight-heading: 700;
-  --weight-h3: 600;
+  --weight-h3: 700;
   --weight-current: 600;
 
   /* Spacing (4.5): the inherited --space-1 to --space-9 and no others */

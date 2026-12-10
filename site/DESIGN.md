@@ -59,7 +59,7 @@ typography:
     h3:
       fontFamily: system-ui
       fontSize: 1.1875rem
-      fontWeight: 600
+      fontWeight: 700
       lineHeight: 1.6
     body:
       fontFamily: system-ui
@@ -90,7 +90,7 @@ typography:
     h3:
       fontFamily: Hiragino Kaku Gothic ProN
       fontSize: 1.1875rem
-      fontWeight: 600
+      fontWeight: 700
       lineHeight: 1.6
     body:
       fontFamily: Hiragino Kaku Gothic ProN
@@ -269,7 +269,9 @@ Its useful relationships apply to both the home page and documentation:
 feedback retains that measure but aligns the home reading column to the
 site's left edge and shortens the page. Paragraphs in long documents have
 24px between them. The common h1/h2/h3 scale is 30/22/19px, with line heights
-1.5/1.6/1.6; h1/h2 use weight 700 and h3 uses 600. Sections have 96px above,
+1.5/1.6/1.6, and weight 700. The headings of the Japanese release notes
+are worded so that no last line holds one or two characters at that
+weight, in both faces and both patterns. Sections have 96px above,
 subsections 36px, and headings 12px below. Within the short home sections,
 explanation, links and code have 12–16px gaps. Navigation and code retain
 15px. Code keeps a 1.5 line height. The root font
