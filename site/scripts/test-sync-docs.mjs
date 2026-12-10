@@ -48,6 +48,8 @@ const PAGES = {
 
 const SAMPLE = (script = 'test/html/demo.rb', response = 'test/html/demo.response') =>
   `\`\`\`sample\ncase: test/t/cases/demo.rb\nconf: test/conf/conf.d/99-demo.conf\nscript: ${script}\nrequest: test/html/demo.request\nresponse: ${response}\n\`\`\`\n`;
+// Nine files of compared values, for a sample of eleven files
+const MANY = Array.from({ length: 9 }, (_, i) => `demo${i + 1}.expected`);
 const DIAGRAM = (labels) =>
   `\`\`\`diagram\ndemo\ncaption: A demo diagram.\nsource: docs/install/README.md 1\nat: COMMIT DATE\n${labels}\`\`\`\n`;
 
@@ -117,14 +119,67 @@ const fixtures = [
     error: 'docs/README.md:3: the href and src attributes of this HTML differ between its source and the HTML that the page renders',
   },
   {
+    // The caption counts the four code blocks above it, names the case
+    // apart, and says that the paths and ports are those of the test suite
     name: 'a sample block becomes the code blocks of its files and a caption',
     source: `# A sample\n\n${SAMPLE()}`,
-    contains: ['```nginx title="test/conf/conf.d/99-demo.conf"\nserver {\n    listen 18999;\n}\n```', '```ruby title="test/html/demo.rb"\nNginx.rputs "demo"\n```', 'the case <code>test/t/cases/demo.rb</code> sends this request'],
+    files: { 'docs/ja/README.md': `# サンプル\n\n${SAMPLE()}` },
+    contains: [
+      '```nginx title="test/conf/conf.d/99-demo.conf"\nserver {\n    listen 18999;\n}\n```',
+      '```ruby title="test/html/demo.rb"\nNginx.rputs "demo"\n```',
+      'The test suite runs the case <code>test/t/cases/demo.rb</code>, which sends this request and compares the status line, the headers shown on this page and the whole body. The last change to the four files above and the case was on',
+      'The paths and ports in the files are those of the test suite; replace them with your own.</p>',
+    ],
+    others: {
+      'ja/docs.md': [
+        'テストスイートは、ケースの<code>test/t/cases/demo.rb</code>を実行します。ケースはこのリクエストを送ります。比べるのは、ステータス行、ここに載せたヘッダ、ボディ全体です。ケースと上の<span class="nowrap">4つ</span>のファイルを最後に変えたのは、',
+        'ファイルの中のパスとポートはテストスイートのものなので、自分の環境に合わせて置き換えてください。</p>',
+      ],
+    },
+  },
+  {
+    // A case of compared: may compare a log line, a certificate or the
+    // values of a client: the caption says what nginx sent, or wrote to a
+    // log
+    name: 'a sample block with compared files gets a caption that fits every case of compared files',
+    source: '# A sample\n\n```sample\ncase: test/t/cases/demo.rb\nconf: test/conf/conf.d/99-demo.conf\nscript: test/html/demo.rb\ncompared: test/html/demo.expected\n```\n',
+    files: {
+      'test/t/cases/demo.rb': "# Config: test/conf/conf.d/99-demo.conf (port 18999)\nexpected = html_path('demo.expected')\nport = 18999\n",
+      'test/html/demo.expected': 'GET / 200\n',
+      'docs/ja/README.md': '# サンプル\n\n```sample\ncase: test/t/cases/demo.rb\nconf: test/conf/conf.d/99-demo.conf\nscript: test/html/demo.rb\ncompared: test/html/demo.expected\n```\n',
+    },
+    contains: [
+      '```text title="test/html/demo.expected: the values that the case compares"\nGET / 200\n```',
+      'The test suite runs the case <code>test/t/cases/demo.rb</code>, which connects to the servers of this configuration and compares what nginx sent, or wrote to a log, with the values shown on this page. The last change to the three files above and the case was on',
+      'The paths and ports in the files are those of the test suite; replace them with your own.</p>',
+    ],
+    excludes: ['the client prints', 'every CI run'],
+    others: {
+      'ja/docs.md': [
+        'テストスイートは、ケースの<code>test/t/cases/demo.rb</code>を実行します。ケースはこの設定のサーバーに接続し、nginxが送った内容やログに書いた内容を、ここに載せた値と比べます。ケースと上の<span class="nowrap">3つ</span>のファイルを最後に変えたのは、',
+        'ファイルの中のパスとポートはテストスイートのものなので、自分の環境に合わせて置き換えてください。</p>',
+      ],
+    },
+  },
+  {
+    // A Japanese count is written as in docs/ja/: 「4つ」 below ten, 「11個」
+    // from ten on
+    name: 'a sample of eleven files counts them as in docs/ja/',
+    source: '# A sample\n\n```sample\ncase: test/t/cases/demo.rb\nconf: test/conf/conf.d/99-demo.conf\nscript: test/html/demo.rb\n' + MANY.map((f) => `compared: test/html/${f}\n`).join('') + '```\n',
+    files: {
+      'test/t/cases/demo.rb': `# Config: test/conf/conf.d/99-demo.conf (port 18999)\nnames = %w[${MANY.join(' ')}]\nport = 18999\n`,
+      ...Object.fromEntries(MANY.map((f) => [`test/html/${f}`, `${f}\n`])),
+      'docs/ja/README.md': '# サンプル\n\n```sample\ncase: test/t/cases/demo.rb\nconf: test/conf/conf.d/99-demo.conf\nscript: test/html/demo.rb\n' + MANY.map((f) => `compared: test/html/${f}\n`).join('') + '```\n',
+    },
+    contains: ['The last change to the 11 files above and the case was on'],
+    others: { 'ja/docs.md': ['ケースと上の<span class="nowrap">11個</span>のファイルを最後に変えたのは、'] },
   },
   {
     name: 'a sample that CI runs only in the runs of the full matrix says so in its caption',
     source: `# A sample\n\n${SAMPLE().replace('response: test/html/demo.response\n', 'response: test/html/demo.response\nci: full-matrix\n')}`,
-    contains: ['In each CI run that builds every cell of the matrix (the nightly run and the check before a release), the case <code>test/t/cases/demo.rb</code> sends this request'],
+    files: { 'docs/ja/README.md': `# サンプル\n\n${SAMPLE().replace('response: test/html/demo.response\n', 'response: test/html/demo.response\nci: full-matrix\n')}` },
+    contains: ['In the CI runs that build every cell of the matrix (the nightly run and the check before a release), the test suite runs the case <code>test/t/cases/demo.rb</code>, which sends this request'],
+    others: { 'ja/docs.md': ['テストスイートがケースの<code>test/t/cases/demo.rb</code>を実行するのは、マトリクスのすべてのセルをビルドするCIの実行、つまり毎晩の実行とリリース前の確認のときです。ケースはこのリクエストを送ります。'] },
   },
   {
     name: 'a sample block with another value of ci stops the build',
