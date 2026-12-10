@@ -220,7 +220,9 @@ sanitizers and under valgrind, the callgrind comparison, the soak, the
 steps of `examples/start`, nginx-tests, the report of the heads of the
 GitHub gems when the change touches `build_config.rb`,
 `test/gem_heads.sh` or `.github/workflows/gem-heads.yml` ([Heads of the
-GitHub gems](#heads-of-the-github-gems)), the site's checks and zizmor.
+GitHub gems](#heads-of-the-github-gems)), the site's checks, zizmor and
+the check of the text that the pull request publishes ([Public
+text](#public-text)).
 The sanitizers, valgrind, the comparison and the soak need Linux; on
 macOS they run in a Linux container, as the sections of this file show.
 CI keeps for itself only what one machine does not hold, the other cells
@@ -228,13 +230,16 @@ of the build matrix (with OpenSSL 3.5.9, and in one cell 4.1.1, built
 from source), the x86-64
 runner and a clean environment, to which it spreads the local checks,
 and the checks that "Branches and pull requests" keeps in CI with their
-reason: one, CodeQL ([CodeQL](#codeql)). A failure is then found before the push that
+reason: one, CodeQL ([CodeQL](#codeql)). The check of the published text
+also runs in CI, on each edit of the title or the body, which are on
+GitHub and not in the commits ([Public text](#public-text)). A failure is then found before the push that
 would show it in CI, and when a run fails for a reason of the runner (on
 #796, three attempts stopped in the step `install`, where the runner
 could not resolve its package mirror), the local result of the same
 check shows whether the code is at fault. Before marking a pull request
 ready, its author runs the local commands of the checks that the change
-touches: `sh test/check_added_files.sh` for every pull request, and when
+touches: `sh test/check_added_files.sh` and `python3
+.github/scripts/check_public_text.py` for every pull request, and when
 `test/ci/changes.sh` gives `build` `standard` or `full`, the suite with
 the static and the dynamic module, under the sanitizers and under
 valgrind, as the four standard cells run it (this file describes them;
@@ -281,8 +286,8 @@ of mruby that clone them ([Images and the source tarball](#images-and-the-source
 
 | Category | Paths | What a ready pull request runs |
 |---|---|---|
-| `code` | `src/`, `mrbgems/`, `mruby/`, `dependence/`, `build_config.rb`, `build_config.rb.lock`, `configure`, `configure.in`, `config.in`, `Makefile.in`, `build.sh`, `nginx_version`, and every path that no other category names | `test.yml`: the four standard cells of the `build` matrix (below), `soak` and `perf`. `examples` and `codeql` by their own path filters. No run of `nginx-tests`: the author runs it locally ([Running nginx-tests](#running-nginx-tests)) |
-| `tests` | `test/`, `test.sh`, `.github/workflows/test.yml` | `test.yml`: the four standard cells; `soak` when `soak` is `true`; `perf` compares when `perf` is `true`. For a change of `test.sh` or `test/nginx-tests/`, the author also runs nginx-tests locally ([Running nginx-tests](#running-nginx-tests)) |
+| `code` | `src/`, `mrbgems/`, `mruby/`, `dependence/`, `build_config.rb`, `build_config.rb.lock`, `configure`, `configure.in`, `config.in`, `Makefile.in`, `build.sh`, `nginx_version`, and every path that no other category names | `test.yml`: the four standard cells of the `build` matrix (below), `soak` and `perf`. `examples` and `codeql` by their own path filters. No run of `nginx-tests`: the author runs it locally ([Running nginx-tests](#running-nginx-tests)). No run of the case of the observability guide, which runs only with every cell: for the changes that [OpenTelemetry](#opentelemetry) lists, the author runs it locally |
+| `tests` | `test/`, `test.sh`, `.github/workflows/test.yml` | `test.yml`: the four standard cells; `soak` when `soak` is `true`; `perf` compares when `perf` is `true`. For a change of `test.sh` or `test/nginx-tests/`, the author also runs nginx-tests locally ([Running nginx-tests](#running-nginx-tests)). The case of the observability guide runs only with every cell; for the changes that [OpenTelemetry](#opentelemetry) lists, the author runs it locally |
 | `docs` | `docs/`, the Markdown files at the top, `AUTHORS`, `LEGAL`, `LICENSE`, `MITL` | No job on `next`: the author runs `npm run check:ci` in `site/` ([Site CI](#site-ci)), and `site.yml` checks the merge on the push to `next`. On `master`, the author checks the v2 pages locally ([The v2 pages of the site](#the-2x-pages-of-the-site)) |
 | `site` | `site/`, `.github/workflows/site.yml` | No job: as for `docs` |
 | `examples` | `examples/` | `examples`; the site as for `docs`. The files of `examples/agent-proxy` that nginx runs (`nginx.conf`, `proxy.rb`, `tables.rb`) are also `tests`, `soak` and `perf`, since `agent_reference.rb` and the scenario `reference_stream_50` run them. `examples` also runs for `test/soak/mock_llm.rb`, the mock providers of `examples/agent-proxy`, by its own path filter |
@@ -416,7 +421,9 @@ CI](#valgrind-in-ci)). The other workflows decide on their own when they
 run: `site` deploys on every push to `next`, and `codeql` scans pushes to
 `master` and `next` that change `src/`, `mrbgems/`, the workflows or its
 configuration ([CodeQL](#codeql)); `examples` and `zizmor` run on pull
-requests and on "Run workflow", not on pushes, and `nginx-tests` on "Run
+requests and on "Run workflow", not on pushes, `public-text` on every
+ready pull request and on each edit of its title or body ([Public
+text](#public-text)), and `nginx-tests` on "Run
 workflow" only, which
 `nginx-tests-nightly.yml` on `master` starts on `next` every night
 ([nginx-tests in CI](#nginx-tests-in-ci)). GitHub runs a schedule only
@@ -530,6 +537,80 @@ it on disk), or, if it belongs in the repository, change
 request and say why in its description. A file that a commit adds and a later
 commit removes stays in the history: remove it from the commit that added it
 (for example with `git rebase -i`), or squash the commits.
+
+### Public text
+
+`.github/workflows/public-text.yml` checks the text that a pull request
+publishes against "What public records hold" in
+[AGENTS.md](../../AGENTS.md#what-public-records-hold). It runs on every
+ready pull request, whatever its base and its files, and again when the
+title or the body is edited; a draft runs nothing. It is not a job of
+`test.yml` and `ci-ok` does not need it, but a failure of it is a failed
+check on the head, which condition 2 of "Review and merge" does not let
+through. The job runs the self-test of the script
+(`python3 .github/scripts/test_check_public_text.py`), then
+`.github/scripts/check_public_text.py` on the merge commit of the pull
+request, with the title and the body read from the event payload of the
+run (`--event-file`), which has no limit of size such as that of an
+environment variable. It takes a few tens of seconds.
+
+The script reads three things. The lines that the pull request adds,
+outside `mruby/`, `dependence/` and `configure` (vendored or generated),
+and outside binary files, are read for secrets (the shapes of keys,
+tokens and private keys), local absolute paths, e-mail addresses and
+wording that names who decided something. The messages of its commits
+(merges left out) and its title and body are read for the same, and also
+for paths under the home directory, descriptions of the developer's
+machine, how the work was divided among those who did it, and billing.
+Tracked files are not read for these last kinds, because documentation
+for contributors may explain how to run a check on each OS. Addresses
+with `noreply`, the contacts in `SECURITY.md`, addresses at the reserved
+domains of RFC 2606 and RFC 6761 (`example.com`, `.invalid`, `.test` and
+the like), the user information of a URL, and the user of a git remote
+(`user@host:path`, `ssh://user@host/path`) are not reported. The added
+lines are read from `git diff` with `core.quotePath=false`, and a line
+that starts with `+++ ` is the name of a file only between `diff --git`
+and the first hunk of that file. For each
+finding it prints the file or text, the line, the kind and how to rewrite
+it, never the matched text, and exits with 1. Nothing turns a finding
+off: the line is rewritten.
+
+The author runs it before marking the pull request ready, after
+committing, with the body in a file (and the title, with `--title-file`);
+here `BODY` is the path of that file:
+
+```console
+$ git fetch origin next
+$ python3 .github/scripts/check_public_text.py origin/next HEAD --body-file "$BODY"
+```
+
+It prints nothing and exits with 0 when it finds nothing. `--all` reads
+every tracked file with the patterns that it uses for the lines that a
+pull request adds, which shows whether a pattern matches text that the
+rules allow. The script and its test use only the standard library of
+Python 3.
+
+The job is named `check`. GitHub keeps a check run for every run of the
+workflow, and `gh pr checks` shows only the newest check run of each
+name. An edit of the title or the body made just before "Ready for
+review" can arrive as an event that still sees a draft; its run skips the
+job and can start after the run that "Ready for review" started. `gh pr
+checks` then shows `check` as skipping, although the check passed.
+Condition 2 of "Review and merge" counts the run that checked the head;
+this lists the runs of the head commit. `--commit` matches the full SHA
+of 40 characters only: a short SHA, such as the heads that PR bodies
+quote, lists nothing (`[]`). So `HEAD_SHA` is the full SHA of the head,
+which `gh pr view` prints:
+
+```console
+$ HEAD_SHA=$(gh pr view <number> --json headRefOid --jq .headRefOid)
+$ gh run list --workflow public-text.yml --commit "$HEAD_SHA" --json databaseId,event,conclusion,createdAt
+```
+
+A run whose `conclusion` is `success` checked the head and passed. A
+skipped run checked nothing. An edit of the title or the body of a ready
+pull request starts a run that does not skip, which becomes the newest
+`check`.
 
 <a id="the-2x-pages-of-the-site"></a>
 
@@ -722,9 +803,9 @@ reads (`config-file`), lists them under `paths-ignore`. They are upstream
 code that the repository takes with git subtree and does not edit by hand
 ("Do not" in [AGENTS.md](../../AGENTS.md)), so an alert in them would not
 be fixed here; a change of them comes with the next update of the subtree.
-The owner decided on 2026-10-31 that CodeQL leaves them out, that the
-alerts that code scanning had on them are dismissed as vendored upstream
-code, and that nothing is reported upstream for them. GitHub's
+CodeQL leaves them out, the alerts that code scanning had on them are
+dismissed as vendored upstream code, and nothing is reported upstream for
+them. GitHub's
 documentation says that `paths-ignore` applies to the interpreted
 languages, Ruby among them, and to C and C++ analyzed without a build
 (["Workflow configuration options for code scanning"](https://docs.github.com/en/code-security/reference/code-scanning/workflow-configuration-options)).
@@ -757,8 +838,7 @@ To run the script on a checkout (it needs `gh` with a token):
 $ bash test/gem_heads.sh build_config.rb "" .claude/tmp/gem-heads.tsv
 ```
 
-When a run reports a move, a session does the following. This is the
-sessions' procedure, not a decision of the owner.
+When a run reports a move, a session does the following.
 
 - Read the commits behind the comparison link. Every build of `master`, CI
   included, and every source build of a released v2 tag already takes the
@@ -1027,7 +1107,10 @@ session helper `_udp_wait_session.rb` (12393-12396, including its echo
 upstream; it finishes before the workers case starts), the
 mock LLM upstream of `test/t/cases/_agent_proxy_client.rb` and of
 `test/t/cases/_agent_reference.rb` (12372 and 12373), the raw SSE upstream of `test/t/cases/_event_filter_client.rb`
-(18213), the stream-only test of `test/t/ngx_mruby.rb` (12399), the UDP port
+(18213), the raw upstream of `test/t/cases/_body_reader_client.rb` (18232),
+the OTLP receiver of `test/t/cases/_otel_receiver.py` (18229,
+which `test.sh` starts with `TEST_SH_OTEL`; see [OpenTelemetry](#opentelemetry)),
+the stream-only test of `test/t/ngx_mruby.rb` (12399), the UDP port
 18173 of the HTTP/3 of `test/t/cases/http2_http3.rb` (the TCP port of the
 same number is that of its HTTP/1.1 and HTTP/2; see "HTTP/2 and HTTP/3"
 below), and the
@@ -1300,6 +1383,137 @@ the item "Confirm HTTP/3 and ECH paths call the SSL handshake handler" of
 or later, which only the cell of the full matrix with OpenSSL 4.1.1 builds; the
 other cells have 3.5.9 and the docker forms of this file 3.0.2), and HTTP/3 with several workers, where nginx
 needs `reuseport` on the `quic` listen.
+
+### OpenTelemetry
+
+`test/t/cases/guide_observability.rb` runs the sample of the
+observability guide ([docs/guides/observability.md](../guides/observability.md)):
+nginx's [`ngx_otel_module`](https://nginx.org/en/docs/ngx_otel_module.html)
+exports the span of a request whose usage an mruby log handler assigned to
+the variables of its span attributes, and the case compares the span that
+an OTLP receiver got. The module is not part of ngx_mruby, so `test.sh`
+builds it and runs the case only with `TEST_SH_OTEL=1`:
+
+```console
+$ TEST_SH_OTEL=1 sh test.sh
+$ TEST_SH_OTEL=1 BUILD_DYNAMIC_MODULE=1 sh test.sh   # the configuration of the cell of CI
+```
+
+The module. `test.sh` fetches
+[nginx/nginx-otel](https://github.com/nginx/nginx-otel) at the commit
+`NGX_OTEL_COMMIT` of `test.sh` into `build/nginx-otel/src`
+(`build_dynamic/...` for `BUILD_DYNAMIC_MODULE`), runs `cmake
+-DNGX_OTEL_NGINX_BUILD_DIR=` with the `objs` directory of the nginx that it
+built, builds the target `ngx_otel_module`, and copies
+`ngx_otel_module.so` into `modules/` of the installed nginx. A module built
+against the `objs` of the same configure has the module signature of that
+nginx, so the static build loads it too, without `--with-compat`. The
+pinned commit pins gRPC v1.49.4 and opentelemetry-cpp v1.23.0, which CMake
+fetches into `build/nginx-otel/build/_deps` the first time (about 630 MB);
+later runs build again from those sources
+(`FETCHCONTENT_UPDATES_DISCONNECTED`), so that an nginx configured again
+gets a module built against its new `objs`. The build needs CMake 3.16.3
+or later, a C++ compiler, `pkg-config`, the c-ares headers
+(`libc-ares-dev`; gRPC is built with the c-ares and the OpenSSL of the
+system) and the OpenSSL of nginx. It has two limits:
+
+- gRPC v1.49.4 does not build with OpenSSL 4.1.1, so the case does not run
+  with OpenSSL 4.
+- With `--with-openssl-src`, nginx links the OpenSSL that it built, and the
+  module the OpenSSL of the system: two OpenSSL libraries would load into
+  one process. The case runs only against the OpenSSL of the system.
+
+`test.sh` stops with the output of cmake or make when the build fails;
+with `TEST_SH_OTEL=1`, a missing module fails the run, and nothing is
+skipped.
+
+The receiver. `test/t/cases/_otel_receiver.py` is an OTLP/gRPC receiver
+on [grpcio](https://pypi.org/project/grpcio/) and the generated code of
+[opentelemetry-proto](https://pypi.org/project/opentelemetry-proto/). It
+writes each span that it receives to
+`build/nginx/logs/otel_spans.jsonl` as one JSON line. `test.sh` installs
+its packages, as it installs those of the HTTP/3 client ([HTTP/2 and
+HTTP/3](#http2-and-http3)): `python3 -m pip install --only-binary :all:
+--require-hashes --target build/otelreceiver -r test/otel/requirements.txt`,
+again when the file changes. `test/otel/requirements.in` pins the versions,
+and `python3 test/h3/lock.py test/otel` writes `requirements.txt` with the
+hashes of every file that PyPI has for them. `test.sh` starts the receiver
+on port 18229 before nginx, waits until it listens (up to
+`NGINX_HEATTIME` seconds), and stops it by its pid when it exits; the
+fragment exports every second (`interval 1s`), and the case waits for the
+span of its trace up to 60 seconds, not for a fixed time.
+
+The configuration. `test/conf/conf.d/101-guide-observability.conf` has
+the `otel_exporter` of the `http` block and the server on port 18228. It
+has directives of the module, so without `TEST_SH_OTEL` `test.sh` removes
+it from the copy of the suite before it installs the configuration, and
+the case prints that it did not run:
+
+```text
+guide_observability: not run, because TEST_SH_OTEL is not set ("OpenTelemetry" in docs/test/README.md)
+```
+
+With `TEST_SH_OTEL=1`, `test.sh` loads the module with `load_module
+modules/ngx_otel_module.so;`, after the modules of ngx_mruby in the
+dynamic build. The order does not change what the case checks: ngx_mruby
+puts its log handlers at the front of the log phase, before the handler of
+the module, which reads the span attributes at the end of the request.
+
+What the case checks. One request goes through the event filter to the
+stand-in of the model API of the event filter guide (port 18226). The
+case checks that the client gets the four events unchanged and a
+trace id in `X-Trace-Id` (`$otel_trace_id`), then waits for the span of
+that trace and compares its name, the `service.name` of its resource, its
+status and the two token counts that the log handler assigned with
+`test/html/guide_observability.expected`.
+
+In CI. The case runs only in the runs of the full matrix (the nightly
+run, the check before a tag, the label `full-matrix` and "Run workflow"
+without `base`), and there in one cell: nginx 1.30.8 with the dynamic
+module and the installed OpenSSL 3.5.9, without `--with-openssl-src`. The
+step "Install the build tools of ngx_otel_module" of `test.yml` installs
+`cmake`, `pkg-config`, `libc-ares-dev` and `libre2-dev` in that cell, and
+the step `script` sets `TEST_SH_OTEL`. The same cell is one of the four
+standard cells of a pull request ([Which jobs a run starts](#which-jobs-a-run-starts)),
+so the condition is the kind of run (`build` `full`) and the cell
+together: the run of a pull request without the label does not run the
+case. The reasons: the build fetches about 630 MB and adds minutes to
+the cell (below), and the rules of CI run locally what can run locally.
+In the nightly run with the input `valgrind`, that cell runs nginx under
+valgrind with the module loaded.
+
+Locally. The author of a pull request runs the case before marking it
+ready when the change touches one of these files, and quotes the run
+under "How was this tested":
+
+- `src/http/ngx_http_mruby_module.c` (the order of the log phase, and
+  `mruby_variable`), `src/http/ngx_http_mruby_var.c` (`Nginx::Var`) and
+  `src/http/ngx_http_mruby_event.c` (the event filter);
+- `nginx_version`, and the versions of nginx in the matrix of `test.yml`;
+- the files of the case: the part of `test.sh` under `TEST_SH_OTEL`,
+  `test/otel/`, `test/t/cases/_otel_receiver.py`,
+  `test/t/cases/guide_observability.rb`,
+  `test/conf/conf.d/101-guide-observability.conf`, the scripts and the
+  expected values of `test/html/guide_observability*`, and the steps of
+  `test.yml` that run it.
+
+On macOS, run it in a Linux container of Ubuntu 22.04 with OpenSSL 3.5.9
+installed, as the cell of CI has it, on a copy of the tree:
+
+```sh
+D=$HOME/ngx_mruby-otel   # any directory outside the checkout
+rm -rf "$D" && mkdir -p "$D" && git archive HEAD | tar -x -C "$D"
+# The nginx of the cell, as the step "script" of test.yml writes it.
+printf 'NGINX_SRC_MAJOR=1\nNGINX_SRC_MINOR=30\nNGINX_SRC_PATCH=8\nNGINX_SRC_VER=nginx-1.30.8\n' > "$D/nginx_version"
+docker run --rm -v "$D:$D" -w "$D" ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y build-essential rake ruby bison git gperf wget ca-certificates curl zlib1g-dev libpcre3-dev python3-pip cmake pkg-config libc-ares-dev libre2-dev >/dev/null && (cd /tmp && curl -sSfL https://www.openssl.org/source/openssl-3.5.9.tar.gz | tar -xz && cd openssl-3.5.9 && ./config --prefix=/usr/local --libdir=lib --shared zlib -fPIC no-tests >/dev/null && make -j"$(nproc)" build_sw >/dev/null && make install_sw install_ssldirs >/dev/null && ldconfig /usr/local/lib) && TEST_SH_OTEL=1 BUILD_DYNAMIC_MODULE=1 NUM_THREADS_ENV=4 sh test.sh'
+```
+
+On 2026-12-09, in a Linux container of Ubuntu 22.04 on an arm64 Mac
+(Docker Desktop, `NUM_THREADS_ENV=4` as in CI), the first build of the
+module in a build directory took 211 seconds, the fetch of gRPC and
+opentelemetry-cpp included; a later run of `test.sh` in the same build
+directory built it in 4 seconds. The whole run of `test.sh` with the case,
+after the first build, took 221 seconds.
 
 ### valgrind in CI
 
@@ -2124,6 +2338,14 @@ and two in `/v1/responses/events` and `/v1/responses/oversize` of
 | `agent_event_filter` | Responses streams of 50 `response.output_text.delta` events and `response.completed` (58 events). The event filter runs `agent_event_usage.rb` for `response.created` and `response.completed`, and the handler reads the usage with `Nginx::Filter::Event#json` | keep-alive; every stream is compared byte for byte |
 | `agent_event_oversize` | the same streams through a filter with `max_size=1k`, below the data of `response.completed`, which reaches the client without Ruby; the `info` line that nginx logs for it is below the `warn` of the soak's error log | keep-alive; every stream is compared byte for byte |
 
+and one in `/v1/read` of `test/soak/nginx.body_reader.conf`, a template of
+its own for the same reason ("Body reader scenarios in the comparison"
+below):
+
+| Scenario | Mock | Client |
+|---|---|---|
+| `agent_body_reader` | a message for the 2 KB body of `proxy_plain_2k`, 229 bytes with its `Content-Length`. The body reader keeps it and, at its last byte, runs `agent_body_usage.rb`, which reads the usage with `Nginx::Filter::Body#json`, sets two variables, and raises when the answer has no usage | keep-alive; every response is compared byte for byte |
+
 and one in `/v1/messages` of `test/soak/nginx.reference.conf`, which runs
 the reference agent proxy of `examples/agent-proxy/` ("Reference agent
 proxy scenario in the comparison" below):
@@ -2183,11 +2405,14 @@ messages (`model_last: true`), and the bodies of the streams have
 `"stream": true`. The `json_read_*` scenarios of the comparison send
 Messages requests of 2 KB, 64 KB, 512 KB and 4 MB. The abort and reset scenarios have no
 Responses counterpart: nginx relays the bytes of either API the same way.
-In each `agent_*` scenario the soak starts the mock (port base + 2) before
+In each scenario with the mock (the `agent_*` scenarios and
+`reference_stream_50`) the soak starts the mock (port base + 2) before
 nginx, and after the last sample checks its counters: it read exactly the
 requests that the soak sent (1 + `SOAK_WARMUP` + `SOAK_N`), and every one of
-them ended as the scenario makes it end: written in full (`agent_stream`,
-`agent_event_filter` and `agent_event_oversize`),
+them ended as the scenario makes it end: written in full (the keep-alive
+scenarios: `agent_stream`, `agent_responses_stream`, `agent_json_read_file`,
+`agent_event_filter`, `agent_event_oversize`, `agent_body_reader` and
+`reference_stream_50`),
 held until nginx closed the connection or found closed while the mock was
 still writing (`agent_client_abort`), held until nginx closed the connection
 (`agent_first_byte`), or reset (`agent_upstream_reset`).
@@ -2679,9 +2904,10 @@ the table in "Soak test for memory"), the `dict_*` scenarios of "Shared
 dictionary scenarios in the comparison" below, the agent proxy scenarios of "Agent
 proxy scenarios" below, the `peer_hook_*` and `first_byte_*` scenarios of
 "First-byte deadline scenarios in the comparison" below, the `json_read_*`
-scenarios of "JSON body read scenarios in the comparison" below and the
-`event_*` scenarios of "SSE event filter scenarios in the comparison" below,
-plus the TCP `stream_sleep` scenario.
+scenarios of "JSON body read scenarios in the comparison" below, the
+`event_*` scenarios of "SSE event filter scenarios in the comparison" below
+and the `body_*` scenarios of "Body reader scenarios in the comparison"
+below, plus the TCP `stream_sleep` scenario.
 `disconnect` is not measured. For each scenario, and
 for the base and the head in turn, `test/perf/perf.rb`:
 
@@ -3134,6 +3360,75 @@ request:
   `ngx_mrb_start_fiber` (`ngx_mrb_start_fiber'2`, about 1,040 Ir) once per
   request, entered from the `memset` that clears the reused fiber record,
   while `ngx_mrb_fiber_init` and `mrb_fiber_new` are called twice.
+
+### Body reader scenarios in the comparison
+
+These scenarios measure `mruby_output_body_reader` (see
+[the directives](../directives/README.md#mruby_output_body_reader-and-mruby_output_body_reader_code))
+on the requests of `proxy_plain_2k` and `proxy_plain_64k`, with
+`test/soak/nginx.body_reader.conf`, a template of its own because an nginx
+without the directive does not start with it. A base without the directive
+therefore has no number, and its rows are `n/a (base: unknown directive)`.
+
+| Scenario | Location | What the reader does |
+|---|---|---|
+| `body_plain_2k`, `body_plain_64k` | `/v1/plain`, no reader | nothing: the configuration has a reader in another location, so each response passes the reader's header and body filters, which find no reader for the location and pass it on |
+| `body_reader_2k`, `body_reader_64k` | `/v1/read`, `agent_body_usage.rb` | keeps the JSON answer of the mock, 229 or 231 bytes with its `Content-Length`, and at its last byte runs Ruby once: `Nginx::Filter::Body#json` reads the usage, and two variables are set through `Nginx::Var` |
+
+The two sizes differ in the request body, which the reader does not read;
+the answer is a short message at both. All four scenarios are in the
+default set.
+
+First measurement, 2026-12-10: the base `next` at `f67c27f39` and the head
+of the PR that added the scenarios
+([#981](https://github.com/matsumotory/ngx_mruby/pull/981), the same
+binary), nginx 1.31.10, Ubuntu 22.04 (gcc 11, valgrind 3.18.1), container on
+aarch64, `PERF_N=20000`. The two builds differed by at most 2 Ir per request
+in these rows; the table has the numbers of the head. Ir per request
+without the GC (with it in brackets), and the calls of `ngx_mrb_start_fiber`
+per request:
+
+| Request | `proxy_plain_*` | `body_plain_*` | `body_reader_*` | `ruby_calls` of `body_reader_*` |
+|---|---|---|---|---|
+| 2 KB | 21666 | 21230 | 41655 (47147) | 1.00 |
+| 64 KB | 21974 | 21557 | 42161 (47654) | 1.00 |
+
+- The reader, `body_reader_*` minus `body_plain_*`: 20,425 Ir at 2 KB and
+  20,604 at 64 KB without the GC (25,917 and 26,097 with it), 1.7 times the
+  11,856 Ir of `hello` that the plan uses as H. It runs Ruby once per
+  request at both sizes.
+- Where the 25,921 Ir of `body_reader_2k` minus `body_plain_2k` go, from
+  the self cost in the two profiles of another build and run of the head
+  (47,151 and 21,230 Ir per request), by the source file of the code:
+  7,645 in mruby outside `gc.c` (the VM, the method lookups of
+  `Nginx::Filter::Body.new`, `#json` and `Nginx::Var`, the Hash and the
+  Strings); 5,950 in ngx_mruby's JSON reader
+  (`src/http/ngx_http_mruby_json.c`), which checks the 229 bytes of the
+  answer at the first call of `#json` and makes the Hash of the usage;
+  5,794 in mruby's `gc.c`; 3,909 in the C library (`malloc` and `free`,
+  `memcpy`, `memset`, and the string functions of its headers that gcc
+  inlines); 1,437 in nginx; 495 in `src/http/ngx_http_mruby_var.c`, the two
+  variables of `Nginx::Var`; 440 in the rest of ngx_mruby's C (the run of
+  the code in a fiber, the request's context); and 252 in the reader's own
+  C, which keeps the body in a buffer of its own and frees it after the
+  Ruby code ran.
+- In a location without a reader, the reader's filters run 46 Ir per
+  request: 20 in the header filter, and 13 in each of the two calls of the
+  body filter, one with the bytes of the response and one with its last
+  buffer. Each finds no reader in the location's configuration and calls
+  the next filter. `callgrind_annotate` lists the instructions of one of
+  the two calls under the name `ngx_output_chain` in
+  `ngx_http_mruby_body_reader.c`. The same template without the directive,
+  in which nginx installs neither filter, measured 21,467 and 21,822 Ir per
+  request on the same build, 237 and 265 more than `body_plain_*`. In the
+  profiles of the other run at 2 KB, the difference, 236 Ir, is in two
+  source files: the 46 Ir of `ngx_http_mruby_body_reader.c` with the
+  directive, and 282 Ir more in `malloc.c` of the C library without it.
+  With the directive, nginx reads more configuration at startup and
+  ngx_mruby compiles the reader's script, which leaves the heap in another
+  state, and the instructions of `malloc` depend on that state: in the
+  shared dictionary scenarios, one more handler in a location that they do
+  not request moved their numbers on the same binary as well.
 
 ### Reference agent proxy scenario in the comparison
 

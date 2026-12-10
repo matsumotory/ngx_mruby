@@ -89,7 +89,7 @@ function checkHome(tree, lang, release, prerelease, problem) {
   const destinations = [
     ['/start/', '/guides/install/', '/guides/agent-proxy/', '/guides/proxy-examples/'],
     ['/reference/directives/', '/reference/ruby/', '/releases/'],
-    ['/guides/access-log/', '/guides/subrequest/', '/guides/upstream-headers/', '/guides/pattern-matching/'],
+    ['/guides/access-log/', '/guides/observability/', '/guides/subrequest/', '/guides/upstream-headers/', '/guides/body-reader/', '/guides/pattern-matching/'],
   ];
   if (groups?.tagName !== 'nav' || !groups.properties.ariaLabel || categories.length !== 3) problem('documentation needs three task groups in a named navigation region');
   for (const [i, group] of categories.entries()) {

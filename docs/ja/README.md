@@ -21,8 +21,11 @@ nginx内のRubyでリクエストの処理を組み立てます。ここは<stro
 - [Rubyのパターン](guides/pattern-matching.md)：mruby 4.1のパターンマッチによる、リクエストの振り分け。
 - [JSONのボディ](guides/body-json.md)：ボディ全体をRubyの値にしない、値1つの読み出し。
 - [ストリームの使用量](guides/event-filter.md)：SSEのイベントからの、回答の使用量の読み出し。
+- [レスポンスボディ全体](guides/body-reader.md)：chunkedかどうかにかかわらず、レスポンスの終わりでのボディ全体の読み出し。開発中の機能です。
+- [OpenTelemetryでの追跡](guides/observability.md)：ストリーミングの回答のトークン数を、リクエストのspanに記録。
 - [レスポンスのフィルタ](guides/body-filter.md)：レスポンスボディの変更。
 - [TCPの中継](guides/tcp.md)：接続元を確認。
+- [サーバー名で選ぶ証明書](guides/certificate-lookup.md)：クライアントが送ったサーバー名による、TLSの証明書の選択。ハンドシェイクの間にファイルを読まない書き方。
 - [MCPゲートウェイの設計案](guides/mcp-gateway.md)：未検証の構成と、未確認の範囲や境界。
 - [v3系で広げる用途](guides/edge-control.md)：MCPツールの認可、AIアプリケーション別の連携、モデルAPIの切替、AIクローラーのリクエストの制御、キャッシュとテレメトリの構想。
 - [用語集](glossary.md)：モデル、モデルAPI、エージェント、MCP、A2A、それらの通信、AIゲートウェイを指す語。

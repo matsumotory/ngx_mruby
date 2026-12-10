@@ -12,8 +12,8 @@ name: site
 # next) are the owner's; "The site" in AGENTS.md lists them.
 #
 # Pull requests do not run it, and no job runs the browser checks before
-# the deploy. The owner decided on 2026-11-02 that CI does not repeat the
-# checks that run locally: the author of a pull request runs
+# the deploy, because CI does not repeat the checks that run locally
+# ("Decisions" of docs/HANDOFF.md, 2026-11-02): the author of a pull request runs
 # npm run check:ci in site/ (the checks of the build job below and every
 # browser check of site/package.json) and quotes it in the pull request
 # ("Site CI" in docs/test/README.md). Every push to next runs it, without

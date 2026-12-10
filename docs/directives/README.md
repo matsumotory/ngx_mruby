@@ -165,6 +165,7 @@ From v3 on, to see them, run `nginx -t -e stderr`, read the startup log after `n
 * [mruby_shared_dict](#mruby_shared_dict)
 * [mruby_output_body_filter, mruby_output_body_filter_code, mruby_output_header_filter and mruby_output_header_filter_code](#mruby_output_body_filter-mruby_output_body_filter_code-mruby_output_header_filter-and-mruby_output_header_filter_code)
 * [mruby_output_event_filter and mruby_output_event_filter_code](#mruby_output_event_filter-and-mruby_output_event_filter_code)
+* [mruby_output_body_reader and mruby_output_body_reader_code](#mruby_output_body_reader-and-mruby_output_body_reader_code)
 * [mruby_enable_read_request_body](#mruby_enable_read_request_body)
 * [mruby_upstream_keepalive](#mruby_upstream_keepalive)
 * [mruby_upstream_first_byte_timeout](#mruby_upstream_first_byte_timeout)
@@ -700,6 +701,54 @@ The filter sets these variables, which `access_log` and a log handler read at th
 | `$mruby_event_oversize` | The name of the last listed event larger than `max_size`; not found when there was none. |
 
 [The design document](../proposals/archive/sse-event-filter.md) has the reasons for this design and its measurements.
+
+## mruby_output_body_reader and mruby_output_body_reader_code
+
+```
+Syntax:  mruby_output_body_reader /PATH/TO/YOUR/MRUBY/SCRIPT.rb [cache] [max_size=SIZE];
+Default: -
+Context: http, server, location, if in location
+Phase:   
+```
+
+```
+Syntax:  mruby_output_body_reader_code 'YOUR MRUBY CODE HERE' [max_size=SIZE];
+Default: -
+Context: http, server, location, if in location
+Phase:   
+```
+
+Since v3.0.0. Keeps the body of each response, of any length and with either framing (`Content-Length` or chunked), and runs the code once at the end of the response, with [Nginx::Filter::Body](../class_and_method/README.md#nginxfilterbody-class) reading what it kept. The reader only reads: every byte of the response goes on unchanged and in the call of the filter chain that brought it, nothing is held back, and the code cannot change the response; only the last bytes wait for the code (below). [The body reader guide](../guides/body-reader.md) shows what it is for.
+
+```nginx
+mruby_variable $mcp_tools;
+log_format mcp '$remote_addr "$request" $status $mcp_tools';
+
+server {
+    location /mcp {
+        proxy_pass http://mcp_backend;
+        proxy_set_header Accept-Encoding "";
+        mruby_output_body_reader_code '
+          b = Nginx::Filter::Body.new
+          tools = b.json("result", "tools") rescue nil
+          Nginx::Var.new.mcp_tools = tools.map { |t| t["name"] }.join(",") if tools.is_a?(Array)
+        ' max_size=4m;
+        access_log logs/mcp.log mcp;
+    }
+}
+```
+
+- `max_size=` is the largest part of the body that the code gets, 1m (1 MiB) by default, the same as the `max_size=` of the event filter. A larger body is kept up to that size: `Nginx::Filter::Body#truncated?` is `true`, `#data` gives its first `max_size` bytes, `#size` the length of the whole body, and `#json` raises a `RuntimeError`. Every byte still goes on to the client. The kept part is in memory, outside the request pool, from the first byte of the response until the code has run: the length of the body when the header gives it, up to `max_size`, and otherwise a buffer that starts at 4 KiB and doubles as the body grows, up to `max_size`.
+- The reader needs the bytes of a response that it keeps in memory, so nginx does not use `sendfile` for such a response, one without a `Content-Encoding`. nginx reads the parts of the response that are in a file, a static file or a response of an upstream that nginx buffered to a temporary file, into its output buffers (`output_buffers`) and writes them from there, also the bytes past `max_size`, which the reader only counts. A reader given in the `http` or `server` block does this in every location below it, so give it in the locations whose responses the code reads, and not above a location that serves large files.
+- The parameter comes after the code (after `cache` in the file form).
+- The code runs in the call of the filter chain that brings the end of the response, before that call passes its bytes on. The end is the last byte of a body whose length the header gave (`Content-Length`), and otherwise the last buffer of the response: the last bytes reach the client after the code, so a code that takes time delays the end of the response by that time. What the code records (a variable, an entry of a shared dictionary) is in place before the client has the end of the response, for example before an agent that got a list of tools sends its next request.
+- A response that does not end (the upstream closed the connection before the end of the body, the client went away, a timeout) runs no code. A response without a body (to a HEAD request, a 204 or 304, also one that nginx relays from an upstream) runs no code either. Every other response runs it once, of any status, an empty body included (`#data` is an empty String).
+- The reader reads the bytes as the content handler or the upstream gave them, before nginx's own output filters such as `ssi`, `sub_filter` and `gzip` change them. The range filter is the exception, because nginx runs it before the reader: when nginx answers a request with a `Range` header with 206, as it does for a static file, the reader keeps the bytes that nginx sends, the requested range, or a `multipart/byteranges` body with its boundaries for several ranges, and `#size` counts them. Check the status (`Nginx::Var.new.status`) before reading such a body as JSON. It does not decode `Content-Encoding`: a response with a `Content-Encoding` other than `identity` is not kept, its code runs with `#data` `nil` and `#content_encoding` naming the encoding, and `#json` raises a `RuntimeError`. A location that proxies to a server that may compress its response clears the header with `proxy_set_header Accept-Encoding "";`, as the example above does.
+- In a location that a subrequest runs, such as one that an SSI page includes, the reader of that location reads the body of the subrequest and runs at its end; the reader of the page reads the bytes of the page itself.
+- A reader given in the `http` block, in a `server` block or in a `location` runs in the locations below it that give no body reader of their own, as the other output filters do. A location with its own reader runs only its own, with its own `max_size`.
+- It is an output filter of its own: `mruby_output_header_filter`, `mruby_output_body_filter` and `mruby_output_event_filter` of the same location work as before. With `mruby_output_body_filter`, the reader reads the body before the body filter changes it, and its code runs before the body filter sends the response.
+- The code runs as a filter that only reads the response. It may read the request (`Nginx::Request`, `Nginx::Var`, `Nginx::Request#store`), assign variables, use `Nginx::SharedDict` and log with `Nginx.log`. `Nginx.rputs`, changes of `Nginx::Request#headers_out`, `Nginx.redirect`, `Nginx::Filter#body` and `Nginx::Async` raise a `RuntimeError`, also with `mruby_output_body_filter` in the same location, where that filter still holds the response header back when the code runs. An exception in the code is logged at the `error` level, as in the other handlers, and the response goes on.
+- The file form without `cache` and without `mruby_cache on` reads and compiles the script from disk for every response, and the worker waits for the read; give `cache` (or `mruby_cache on`) outside development.
 
 ## mruby_enable_read_request_body
 

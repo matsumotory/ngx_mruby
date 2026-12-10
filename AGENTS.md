@@ -26,7 +26,7 @@ Ruby. It is built as a static or dynamic module of unpatched nginx.
 
 ## Presenting v3
 
-The owner decided on 2026-12-08 to develop v3 specifically for the AI
+v3 is developed specifically for the AI
 gateway layer of applications that combine models, agents and MCP
 components. The working hypothesis is that HTTP forwarding becomes basic
 infrastructure and that more of the control operators need moves to the
@@ -48,7 +48,8 @@ section under the hero and several planned-use entries on the home page.
 Follow [Site design acceptance](docs/proposals/site.md#site-design-acceptance)
 for the rendered review and the owner's approval before merge.
 
-How sessions apply it (their procedure, not a decision of the owner):
+The rest of this section is the procedure that applies it, and it changes
+through pull requests to this file:
 
 - The GitHub release of every pre-release of v3.0.0, and of v3.0.0, starts with what the release brings and what comes next, before the behavior changes ("The GitHub release" in `docs/releases/README.md` has the form). What it brings: the measured changes against the release that the check before the tag compared it with, the capabilities and fixes that a configuration or script can use, and how to try them. What comes next: the planned capabilities that the release does not have, each written as planned, with links to the plan and to the list of uses (`docs/proposals/edge-control.md`).
 - A pull request to the development branch that adds a capability that v2
@@ -63,7 +64,8 @@ How sessions apply it (their procedure, not a decision of the owner):
 
 ## Design principles
 
-The owner decided these on 2026-10-04. They hold on `master` and `next`:
+These hold on `master` and `next`, and change only with the owner's
+agreement:
 
 - One `mrb_state` per worker, shared by the requests of that worker, and no
   `mrb_state` per request. A state per request would be safer, but it would
@@ -73,9 +75,8 @@ The owner decided these on 2026-10-04. They hold on `master` and `next`:
 - Keep the existing performance.
 - Measure performance regularly.
 
-The rest of this section is how sessions apply these decisions. It is their
-procedure, not a decision of the owner, and it changes through PRs to this
-file. Read it before you change `src/`, `mrbgems/` or the build.
+The rest of this section is how these principles are applied. It changes
+through PRs to this file. Read it before you change `src/`, `mrbgems/` or the build.
 
 - Where the state is. nginx creates the `mrb_state` of an `http {}` block
   (and one for each `stream {}` block) while it reads the configuration, and
@@ -123,8 +124,8 @@ file. Read it before you change `src/`, `mrbgems/` or the build.
     performance impact" (see `.github/PULL_REQUEST_TEMPLATE.md`): the table
     with the header lines of `report.txt` above it (the line with `N`,
     `WARMUP` and the thresholds, and the lines on the gems), the base and
-    head commits that were compared, and the machine (its architecture,
-    and the container image on macOS). Once the PR is ready, the author
+    head commits that were compared, and the conditions that the counts
+    depend on (the CPU architecture, and the OS or container image). Once the PR is ready, the author
     adds the run of the `perf` job and the commits that its log prints
     (`base: ..., head: ...`). When the base branch gains a change to a
     measured input before the merge, the comparison is made and quoted
@@ -241,7 +242,8 @@ file. Read it before you change `src/`, `mrbgems/` or the build.
 | `v2.x` | v2 maintenance; an automatic mirror of `master` until v3 is promoted | Mirror automation; after promotion, PRs merged as described in "Review and merge" |
 
 The v2 line (`master` until v3 is promoted, then `v2.x`) puts compatibility
-first; this is the owner's decision of 2026-10-04. It takes stability fixes
+first, so that an upgrade within v2 keeps what configurations, scripts
+and builds rely on. It takes stability fixes
 (crashes, hangs, leaks, build fixes) and security fixes, and changes behavior
 that a configuration, script or build can observe only as far as the fix of a
 defect requires, with its entry under "Behavior changes: read before
@@ -254,7 +256,7 @@ upgrading". New behavior, API cleanups and features go to `next`.
 - Never push to `master`, `next` or `v2.x` directly. Until v3 is promoted, `v2.x`
   is written only by the mirror automation: never commit to it or open PRs against it.
 - Independent tasks and pull requests may progress in parallel. Assign one
-  writer per worktree or disjoint file set, and track each PR's owner,
+  writer per worktree or disjoint file set, and track each PR's
   remaining checks, blocker and next action. Serialize dependent changes,
   conflicting edits and expensive checks that compete for the same resources.
   Split investigation, implementation and independent review when it reduces
@@ -279,7 +281,7 @@ upgrading". New behavior, API cleanups and features go to `next`.
   says. Ready means handed to review, not approved and not allowed to
   merge: the conditions of "Review and merge" decide that. A PR that stays
   a draft says at the top of its body why (what is unfinished or not
-  verified), who continues it, and what ends the draft.
+  verified) and what ends the draft.
 - CI is the final check in a clean environment. The checks that CI runs
   for a change are first run locally by the author, before the PR is
   marked ready, so that their failures are found locally: the suite with
@@ -288,13 +290,17 @@ upgrading". New behavior, API cleanups and features go to `next`.
   valgrind, the callgrind comparison (`sh test/perf/compare.sh`), the
   soak (`sh test/soak/run.sh`), the steps of `examples/start` where its
   workflow runs, nginx-tests (`sh test/nginx-tests/run.sh`, which PRs do
-  not run in CI; below), the check of the added files
+  not run in CI; below), the case of the observability guide (`TEST_SH_OTEL=1
+  sh test.sh`, which PRs do not run in CI either; below), the check of the added files
   (`sh test/check_added_files.sh`, the `files` job), the report of the
   heads of the GitHub gems (`bash test/gem_heads.sh`, the `gem-heads`
   workflow) when the change touches `build_config.rb`, `test/gem_heads.sh`
-  or `.github/workflows/gem-heads.yml`, the site's checks and the static
-  analysis of the workflows. CI keeps for itself only what one machine
-  does not hold and the checks kept in CI with their reason written here.
+  or `.github/workflows/gem-heads.yml`, the site's checks, the static
+  analysis of the workflows and the check of the text that the PR
+  publishes (`python3 .github/scripts/check_public_text.py`, the
+  `public-text` workflow; "What public records hold"). CI keeps for itself
+  only what one machine does not hold and the checks kept in CI with their
+  reason written here.
   What one machine does not hold: the other cells of the build matrix
   (nginx versions, link modes, `--with-openssl-src`, OpenSSL 3.5.9 built
   from source, and 4.1.1 in one cell of the full matrix), the x86-64 runner and a clean environment; CI spreads the
@@ -304,22 +310,30 @@ upgrading". New behavior, API cleanups and features go to `next`.
   need the CodeQL bundle (about 550 MB), whose support for Linux on arm64
   and for Apple Silicon is in beta (the system requirements of CodeQL),
   and CodeQL has not been run locally for this repository ("CodeQL" in
-  `docs/test/README.md`). CI also deploys the site. The
-  reasons: when CI is the first place where a check runs, its failure is
+  `docs/test/README.md`). One check runs in CI although its author has
+  run it locally, an exception to the rule below that what ran locally is
+  not repeated in CI: the check of the text that the PR publishes (the
+  `public-text` workflow). The title and the body of a PR are on GitHub,
+  not in the commits, and change whenever they are edited, after the
+  local run; the workflow reads them again on each edit. It adds a few
+  tens of seconds, in a job of its own beside `test.yml`. CI also deploys
+  the site. The reasons for running the checks locally first: when CI is
+  the first place where a check runs, its failure is
   found there, and every fix costs one more push and one more wait for
   CI; and when a run fails for a reason of the runner, only a local
   result of the same check tells whether the code is at fault. On #796,
   three attempts of the CI run stopped in the step `install` because the
   runner could not resolve its package mirror, while the suite, the
   sanitizers, valgrind, the comparison, the soak, the steps of
-  `examples/start` and nginx-tests had passed on the same head in Docker
-  on an arm64 Mac. The sanitizers, valgrind, the comparison and the soak
+  `examples/start` and nginx-tests had passed on the same head in
+  containers on linux/arm64. The sanitizers, valgrind, the comparison and the soak
   need Linux; on macOS they run in a Linux container ("Build and test").
   When a check is to stay in CI and not run locally, its reason is written
   here, and the proposal to add it gives that reason (the end of this
   item). CI is
   not packed with so many checks that a run takes tens of minutes, and
-  what ran locally is not repeated in CI beyond that spread (the
+  what ran locally is not repeated in CI beyond that spread and the
+  exception of the published text above (the
   decisions of 2026-10-31, 2026-11-02 and 2026-11-12 in "Decisions" of
   `docs/HANDOFF.md` on `next`). So a PR to `next` runs no
   job of `site.yml`: the author runs `npm run check:ci` in `site/`, and
@@ -329,8 +343,8 @@ upgrading". New behavior, API cleanups and features go to `next`.
   runs no job of `site-v2.yml`: its author checks the v2 pages locally
   ("The 2.x pages of the site" in `docs/test/README.md` on `master`), and the push to
   `master` starts `site.yml` on `next` through `site-dispatch.yml`, which
-  builds `/v2/` from the new `master` before it deploys. The owner
-  decided on 2026-11-27 that nginx-tests runs in the same way: the author
+  builds `/v2/` from the new `master` before it deploys. nginx-tests runs
+  in the same way: the author
   of a change that touches an input of the nginx binary (`code` `true`
   from `test/ci/changes.sh`), `test.sh` or `test/nginx-tests/` runs `sh
   test/nginx-tests/run.sh` locally before marking the PR ready, in a Linux
@@ -340,9 +354,36 @@ upgrading". New behavior, API cleanups and features go to `next`.
   ("nginx-tests in CI" in `docs/test/README.md` on `next`; the decision
   is in "Decisions" of `docs/HANDOFF.md` on `next`). The reason: the
   rules above run locally what can run locally and do not repeat it in
-  CI, and nginx-tests runs in Docker. The author runs
+  CI, and nginx-tests runs in Docker. The case of the observability guide
+  (`test/t/cases/guide_observability.rb`, which builds nginx's
+  `ngx_otel_module` from nginx/nginx-otel against the nginx of `test.sh`)
+  runs only in the runs of the full matrix (the nightly run, the check
+  before a tag, the label `full-matrix` and "Run workflow" without
+  `base`), in one cell: nginx 1.30.8 with the dynamic module, the
+  installed OpenSSL 3.5.9 and no `--with-openssl-src`. That cell is also
+  one of the four cells of a PR's run, so `test.yml` chooses the case by
+  the kind of run (`build` `full`) and the cell together, and the run of a
+  PR without the label `full-matrix` does not run it. The reasons: the
+  build of the module fetched about 630 MB and took 3 min 39 s of a Linux
+  container on arm64 on 2026-12-08; gRPC v1.49.4, which nginx-otel pins,
+  does not build with OpenSSL 4.1.1; with `--with-openssl-src` two OpenSSL
+  libraries would load into one nginx; and the rules above run locally
+  what can run locally. The author of a change that touches the log
+  phase, the variables or the event filter (`src/http/ngx_http_mruby_module.c`,
+  `src/http/ngx_http_mruby_var.c`, `src/http/ngx_http_mruby_event.c`),
+  `nginx_version` or the nginx versions of the matrix, or the files of the
+  case (the part of `test.sh` under `TEST_SH_OTEL`, `test/otel/`,
+  `test/t/cases/_otel_receiver.py`, `test/t/cases/guide_observability.rb`,
+  `test/conf/conf.d/101-guide-observability.conf`,
+  `test/html/guide_observability*` and the steps of `test.yml` that run
+  it) runs `TEST_SH_OTEL=1 BUILD_DYNAMIC_MODULE=1 sh test.sh` locally
+  before marking the PR ready, in a Linux container on macOS
+  ("OpenTelemetry" in `docs/test/README.md`, with the decision in
+  "Decisions" of `docs/HANDOFF.md`). The author runs
   the checks that the change touches locally before marking the PR ready
-  (`sh test/check_added_files.sh` for every PR; when `test/ci/changes.sh`
+  (`sh test/check_added_files.sh` and `python3
+  .github/scripts/check_public_text.py origin/<base> HEAD --body-file
+  <the PR body>` for every PR; when `test/ci/changes.sh`
   gives `build` `standard` or `full`, the suite with the static and with
   the dynamic module, under the sanitizers and under valgrind, as the four
   cells of a code change run it; on `master`, also the suite with the
@@ -399,8 +440,8 @@ upgrading". New behavior, API cleanups and features go to `next`.
   release, and with it the tag, after the owner, asked by the session,
   has given the go-ahead for that release, once the check of "Before the
   tag" is done (its PR merged, when it needs one) and, for a security fix,
-  the owner has merged the fix from the advisory's private fork (the
-  owner's decision of 2026-11-02). Before a tag, the session checks the
+  the owner has merged the fix from the advisory's private fork. Before a
+  tag, the session checks the
   release notes against every PR merged since the previous release, in a
   PR when something needs a correction (see "Before the tag" in
   `docs/releases/README.md`), compares the performance with that release
@@ -451,7 +492,8 @@ reviewer has run the suite at both commits (failing, then passing, with
 results matching what the author quoted); expectations assert
 on real responses, not only on "not 500"; "How was this tested" in the PR
 body quotes the local runs of the checks that the change touches (`sh
-test/check_added_files.sh`, and when `test/ci/changes.sh` gives `build`
+test/check_added_files.sh`, `python3 .github/scripts/check_public_text.py`,
+and when `test/ci/changes.sh` gives `build`
 `standard` or `full` the suite with the static and with the dynamic
 module, under the sanitizers and under valgrind, with no sanitizer report
 and every valgrind `ERROR SUMMARY` at 0 errors), with their commands, results and
@@ -491,8 +533,7 @@ test changes" entry, and a missing or different Japanese version of one, are
 a "should fix". The author fixes every "must fix" and asks for a re-review of
 those items only.
 
-The session that owns the PR merges it, with a merge commit, when all of
-these hold:
+A PR is merged, with a merge commit, when all of these hold:
 
 1. The base branch follows the branch table above.
 2. Every CI check on the head commit passed (`ci-ok`, the check that the
@@ -507,11 +548,9 @@ these hold:
    HEAD)" HEAD` (the PR's own files) both give `code` or `tests` `true`
    (one of them in each output is enough, since the build runs the tests
    on the code). An overlap of `docs`, `site`, `examples` or `workflows`
-   alone runs nothing again. The owner decided on 2026-11-02 that CI is
-   not relied on for what runs locally (the decision is summarized in
-   "Decisions" of `docs/HANDOFF.md` on `next`). The sessions apply it
-   this way (their procedure, not a decision of the owner): the checks of
-   those categories are the author's local runs under "How was this
+   alone runs nothing again, because CI is not relied on for what runs
+   locally (the decision and its reason are in "Decisions" of
+   `docs/HANDOFF.md` on `next`): the checks of those categories are the author's local runs under "How was this
    tested" (`npm run check:ci` in `site/` of `next` for `docs`, `site`
    and `examples`, on `master` the checks of "The 2.x pages of the site"
    in `docs/test/README.md`, zizmor for `workflows`; "Build and test"),
@@ -548,16 +587,17 @@ the owner instead of merging.
 
 ### Other repositories
 
-The owner decided on 2026-10-04 that sessions may change the mrbgem
-repositories that the owner maintains (`matsumotory/mruby-*`), mruby-uname
-included.
+Sessions may change the mrbgem repositories that the owner maintains
+(`matsumotory/mruby-*`), mruby-uname included, so that what ngx_mruby
+needs from such a gem is changed in the gem itself, under the procedure
+below, instead of being worked around in ngx_mruby.
 
-The owner decided on 2026-10-29 that an owner-maintained gem should be updated
-when that resolves compatibility rather than removed from a build. Removal
-is acceptable when an underlying library is no longer maintained.
+An owner-maintained gem is updated when that resolves compatibility, rather
+than removed from a build, so that the configurations and scripts that use
+it keep working. Removal is acceptable when an underlying library is no
+longer maintained.
 
-The rest of this subsection is the sessions' procedure, not a decision of
-the owner. It names the branches as they are until v3 is promoted, as the
+The rest of this subsection is the procedure for such changes. It names the branches as they are until v3 is promoted, as the
 branch table does; step 4 of "Promoting v3 to master" in
 `docs/DEVELOPMENT.md` rewrites both. `master` commits no gem lock (its
 `.gitignore` lists `build_config.rb.lock`), and mruby clones a `github:`
@@ -598,9 +638,7 @@ merge as to a PR here.
   changes that the release notes list get their entry through a PR to
   `master` as well, so that "Before the tag" in `docs/releases/README.md`
   finds them.
-- The session that owns the gem's PR (the one that opened it, or one that
-  took it over in a comment on it) merges it, with a merge commit, when all
-  of these hold: the review is recorded on the gem's PR and no "must fix"
+- The gem's PR is merged, with a merge commit, when all of these hold: the review is recorded on the gem's PR and no "must fix"
   item is open; both suite results are for the PR's current head commit,
   which is up to date with the gem's default branch, and pass; every entry
   that the release notes need for the change (a behavior change, a fix or a
@@ -616,17 +654,59 @@ merge as to a PR here.
   other defects, do not rewrite a patch from private material into a gem:
   derive the fix from the symptom (the failing build, test or output).
 
+## What public records hold
+
+This repository is public. Its tracked files, commit messages, the titles,
+bodies and comments of pull requests and issues, release notes and CI logs
+are published, and copies of them remain after an edit or a deletion.
+
+- They hold the content of the development only: what changed, why it is
+  correct, and how it was checked (the commands and their results).
+  Development can happen anywhere, and its environment is made again each
+  time: a reader who judges or repeats a result needs the content and the
+  reasons, nothing else.
+- They never hold these three kinds of information:
+  1. Secrets: keys, tokens, passwords, private keys, and strings that look
+     like them, real or made up, in tests and samples too. A test makes the
+     credentials that it uses at run time, and documentation writes a
+     placeholder such as `<your API key>`. A prefix that code compares with
+     (`sk-ant-oat`) holds no key and may be written.
+  2. The developer's environment: absolute local paths (those that start
+     with `~/` included), user and host names, internal addresses, the
+     developer's machine and tools ("on my Mac", "in Docker Desktop"),
+     where a tool keeps its settings, and the developer's time zone. The
+     conditions that a result depends on are written instead: the CPU
+     architecture, the OS or container image, and the versions ("in an
+     ubuntu:22.04 container on linux/arm64"). Documentation for
+     contributors may explain how to run a check on each OS.
+  3. Information about people: e-mail addresses, quotes of conversations,
+     who said or decided something, how the work was divided among those
+     who did it (sessions, agents, take-overs, who continues), the keys,
+     credits and billing used for the work, and the names of other
+     projects that are not public. A decision is written as what was
+     decided and why. A procedure may name the role that acts (the owner
+     publishes an advisory), but the role is not the reason why a rule is
+     right.
+- `.github/scripts/check_public_text.py` checks the lines that a pull
+  request adds, its commit messages, and its title and body against these
+  rules. The workflow `public-text` runs it on every pull request that is
+  ready for review, and again when the title or body is edited. Run it
+  before marking a pull request ready (`python3
+  .github/scripts/check_public_text.py origin/<base> HEAD --body-file <file
+  with the body>`). When it reports a line, rewrite the line: no marker or
+  setting turns a finding off.
+
 ## Session handoff
 
-The owner decided on 2026-10-04 that the information about the work that
-may be public is kept in the repository, so that another session can
-continue it.
+The information about the work that may be public is kept in the
+repository, so that the work can be continued from the repository alone.
+"What public records hold" above says what such records may hold.
 
-How sessions do it (their procedure, not a decision of the owner):
+How it is kept:
 
 - `docs/HANDOFF.md` on `next` records the state of the work: the heads of
-  the branches, the open PRs and their stage, the owner's decisions with
-  their dates and the place where each will be written, the work in
+  the branches, the open PRs and their stage, the decisions with their
+  dates, reasons and the place where each will be written, the work in
   progress, and the queue. The heads and stages are a snapshot as of the
   date in its heading; check them with `git` and `gh` before you act on
   them.
@@ -638,8 +718,9 @@ How sessions do it (their procedure, not a decision of the owner):
   that comes first. A release is recorded in the same way by the first
   session that finds its tag missing from the file.
 - It records state. The rules live in this file and in the plan
-  (`docs/proposals/v3-plan.md` on `next`). A decision of the owner that is
-  not written there yet is recorded in `docs/HANDOFF.md` with its date. It
+  (`docs/proposals/v3-plan.md` on `next`). A decision that the owner
+  adopted and that is not written there yet is recorded in
+  `docs/HANDOFF.md` with its date. It
   holds over an older text here until a PR writes it here, but only when
   its row records an adopted decision, its date, scope, rationale and
   constraints, and the older rule it replaces. Link public evidence when
@@ -651,16 +732,17 @@ How sessions do it (their procedure, not a decision of the owner):
   that fixed it may be named, as the release notes name them.
 - There is no copy on `master`. From a checkout of `master`, read it with
   `git fetch origin next` and `git show origin/next:docs/HANDOFF.md`.
-- Before a session hands a PR over, to another session, another tool or a
-  person, or stops while the PR is open, it checks and writes down:
-  whether the PR is a draft or ready, and why; the head commit; the CI
-  result with the head and base commits it stands for; the review items
-  still open; and who continues it. The top of the PR body (its "State"
+- Before work on an open PR stops, its state is checked and written
+  down: whether the PR is a draft or ready, and why; the head commit; the
+  CI result with the head and base commits it stands for; the review items
+  still open; what is done, what is left and the next step; and that the
+  work stopped at that head, so that the record shows that nobody is
+  pushing to the branch. Who continues is not written. The top of the PR body (its "State"
   paragraph or the dated checkpoint comment that "Continuing shared work"
   in `docs/DEVELOPMENT.md` asks for) and the row in `docs/HANDOFF.md` say
   the same state, and text that the state has left behind (a "WIP"
   paragraph, "the comparison is not finished", "keep as a draft for X") is
-  rewritten in the same change. The next session reads the state from the
+  rewritten in the same change. The work continues from the state in the
   final diff and the recorded results, not from the names of earlier WIP
   commits; rewriting the branch's history is not how the record is fixed,
   an ordinary commit is.
@@ -675,13 +757,17 @@ How sessions do it (their procedure, not a decision of the owner):
   scope, decisions or validation. Use the repository and the PR, following
   [Continuing shared work](docs/DEVELOPMENT.md#continuing-shared-work).
 - At the start or resumption of work, check the current branch heads, open
-  PRs and their latest comments before claiming a queue item. Before a
-  takeover, confirm that the previous writer has stopped and preserve its
-  worktree and uncommitted changes. One writer owns each task worktree;
-  independent reviewers read it without changing it. Record ownership on
-  the PR before pushing another session's branch.
+  PRs and their latest comments before starting a queue item. Before
+  continuing work that was started elsewhere, confirm from the latest
+  checkpoint of the PR that the work stopped at the branch's current head,
+  and preserve the previous worktree and uncommitted changes. One
+  writer owns each task worktree; independent reviewers read it without
+  changing it. Before pushing to a branch that another writer has pushed
+  to, fetch it and push with `--force-with-lease=<branch>:<the head that
+  was read>`, so that the push fails instead of overwriting commits pushed
+  since; then read the new head and start again from it.
 - Keep the PR body current when its head, scope or verification changes.
-  Before a planned stop or transfer, leave a dated checkpoint in the PR
+  Before work on the PR stops, leave a dated checkpoint in the PR
   with the head and base, completed work, commands and results tied to
   commits, checks still running or not run, unresolved decisions or
   blockers, and the next concrete step. Link to existing review/CI evidence
@@ -725,9 +811,11 @@ ONLY_BUILD_NGX_MRUBY=1 sh test.sh   # fast loop: skip fetch/configure, rebuild c
 BUILD_DYNAMIC_MODULE=1 sh test.sh   # build as a dynamic module (uses build_dynamic/ instead of build/)
 NGINX_RUNNER=valgrind sh test.sh   # run nginx under valgrind (NGINX_HEATTIME, 60 s by default, bounds each wait of test.sh for ports and for nginx); the options of CI are in docs/test/README.md
                                     # the sanitizer build: "Running the tests under AddressSanitizer and UndefinedBehaviorSanitizer" in docs/test/README.md
+TEST_SH_OTEL=1 sh test.sh           # also build ngx_otel_module (nginx/nginx-otel, CMake) and run the case of the observability guide ("OpenTelemetry" in docs/test/README.md)
 sh test/soak/run.sh                 # memory soak test (Linux; own build in build_soak/, ports 12360-12362)
 sh test/perf/compare.sh BASE_DIR    # callgrind Ir per request, BASE_DIR vs this checkout (Linux, valgrind; builds in build_perf/, ports 12370-12372)
 sh test/check_added_files.sh origin/<base> HEAD   # the files job: no added file that does not belong in the repository (commit first)
+python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the PR body>   # the public-text workflow: "What public records hold" (commit first)
 ```
 
 - Run these before a PR is marked ready: CI is the final check in a clean
@@ -736,7 +824,10 @@ sh test/check_added_files.sh origin/<base> HEAD   # the files job: no added file
   "Branches and pull requests"). Run the local commands of the checks that
   the change touches: `sh test/check_added_files.sh` against the base for
   every PR ("Files that do not belong in the repository" in
-  `docs/test/README.md`); when `test/ci/changes.sh` gives `build`
+  `docs/test/README.md`); `python3 .github/scripts/check_public_text.py
+  origin/<base> HEAD --body-file <the PR body>` for every PR, with the
+  title as well (`--title-file`) when it is written in a file ("Public
+  text" in `docs/test/README.md`); when `test/ci/changes.sh` gives `build`
   `standard` or `full`, the suite with the static module and with
   `BUILD_DYNAMIC_MODULE=1`, the suite under AddressSanitizer and
   UndefinedBehaviorSanitizer and the suite under valgrind with the
@@ -750,7 +841,9 @@ sh test/check_added_files.sh origin/<base> HEAD   # the files job: no added file
   ("Running nginx-tests" in `docs/test/README.md`) when it gives `code`
   `true` or the change touches `test.sh` or `test/nginx-tests/` (it exits
   with 1 when a test file fails with ngx_mruby only, and the author fixes
-  the change); `sh test/ci/changes_test.sh` for
+  the change), `TEST_SH_OTEL=1 BUILD_DYNAMIC_MODULE=1 sh test.sh`
+  ("OpenTelemetry" in `docs/test/README.md`) when the change touches the
+  files that "Branches and pull requests" lists for it; `sh test/ci/changes_test.sh` for
   `test/ci/`, `npm run check:ci` in `site/` when it gives `docs`, `site`
   or `examples` (below), the checks of "The 2.x pages of the site"
   in `docs/test/README.md` for `docs/` on `master`, zizmor for `.github/` ("Static analysis of the
@@ -840,7 +933,7 @@ sh test/check_added_files.sh origin/<base> HEAD   # the files job: no added file
   run starts the build matrix, and every
   cell except the sanitizer cell in the nightly run ("valgrind in CI" in `docs/test/README.md` has the options,
   what counts as an error and the suppressions).
-- `test.sh` listens on these ports by default (18080-18199, 18202-18226, 12345-12359, 12363-12366,
+- `test.sh` listens on these ports by default (18080-18199, 18202-18234, 12345-12359, 12363-12366,
   12368-12369, 12372-12398; 18116, 12357 and 12385-12388 belong to the second nginx that
   `test/t/cases/_second_instance.rb` starts, 18180, 18181, 18185, 12379 and
   12393 to the nginx with several workers that `test/t/cases/_workers.rb` starts,
@@ -851,7 +944,11 @@ sh test/check_added_files.sh origin/<base> HEAD   # the files job: no added file
   `test/t/cases/config_hooks.rb` starts, 12398 to the `nginx -t` of
   `test/t/cases/stream_duplicate_hooks.rb`, 12372 and 12373 to the mock LLM
   upstream that `test/t/cases/_agent_proxy_client.rb` starts, 18213 to the
-  raw SSE upstream that `test/t/cases/_event_filter_client.rb` starts, 12399 to a test
+  raw SSE upstream that `test/t/cases/_event_filter_client.rb` starts, 18232 to the
+  raw upstream that `test/t/cases/_body_reader_client.rb` starts, 18234 to the
+  stand-in MCP server of `test/conf/conf.d/103-guide-body-reader.conf`, 18228 and
+  18229 to the server and the OTLP receiver of the observability case, only with
+  `TEST_SH_OTEL`, 12399 to a test
   in `test/t/ngx_mruby.rb`; 18173 is also a UDP port, for the HTTP/3 of
   `test/t/cases/http2_http3.rb`). `TEST_SH_PORT_OFFSET=N` moves every port of the
   suite by N (from -2345 to 47236): two checkouts can run `test.sh` at the
@@ -959,6 +1056,12 @@ npm run preview           # serves dist/ at http://localhost:4321/
   Markdown bodies to ignored `generated/markdown/`. `scripts/export-docs.mjs`
   adds version, channel, language, revision, source hash and canonical URLs
   after the HTML build, under `dist/markdown/` and `dist/docs-index.json`.
+  It also writes `llms.txt` (categorized Markdown links) and `llms-full.txt`
+  (complete page exports), at the version root and under `ja/`. The v2 build
+  writes independent files under `/v2/`. Development and unreleased-note
+  status stay in the exported metadata; untranslated pages keep their
+  English source and label. HTML links to its language/version index with
+  `rel="describedby"` and to the page Markdown with `rel="alternate"`.
   `build:v2` makes independent `/v2/` outputs and retains its canonical bodies
   in ignored `generated/markdown-v2/` for verification. Missing Japanese
   translations link to English Markdown. A release line is not a release tag.
@@ -1215,9 +1318,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
     most two lines and 6 em), no heading with a last line of one or two
     characters in either pattern, and diagram labels of 14 px or more inside their place
     in both, and the notice above an English
-    page under `/ja/` on one page of each kind; on the release notes of
-    `NOTES_ONLY` in the script, failures are notes until step 5 rewrites
-    them;
+    page under `/ja/` on one page of each kind; line failures on release-note
+    pages also fail the check (`NOTES_ONLY` is empty);
   - `node scripts/check-home-interaction.mjs`: the install commands
     and three sample pairs fit and remain visible with JavaScript off.
     It checks the real clipboard in Chromium and follows the home page

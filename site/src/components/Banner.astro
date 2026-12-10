@@ -3,7 +3,11 @@ import { getSiteRoute } from '../route.mjs';
 // The banner avoids text-wrap: balance (docs/proposals/site.md,
 // 4.4: no text-wrap: pretty or balance anywhere, because the engines wrap
 // such text differently) and without a shadow (4.3 item 5). The v3
-// development banner of 3.4 uses it.
+// development banner of 3.4 uses it until the v3.0.0 tag exists.
+// Line status and unreleased-note status are separate messages in one area,
+// on the axis of the page's content (the reading column, or on the not-found
+// page the content width);
+// a page-specific front-matter notice is retained when there is no note status.
 //
 // Every page of the v2 build under /v2/ (step 6) carries the v2 banner of
 // 3.4, whatever its front matter says: the pages of docs/ of master, the
@@ -25,7 +29,9 @@ const { entry, id, locale } = getSiteRoute(Astro.locals);
 const { banner } = entry.data;
 const ja = locale === 'ja';
 const version = SITE_VERSION === 2 ? null : noteVersion(id);
-const note = version && unreleasedNote(version, repoTags(repoDir));
+const tags = SITE_VERSION === 2 ? [] : repoTags(repoDir);
+const developing = SITE_VERSION !== 2 && !tags.includes('v3.0.0');
+const note = version && unreleasedNote(version, tags);
 ---
 
 {
@@ -39,18 +45,27 @@ const note = version && unreleasedNote(version, repoTags(repoDir));
         These are the docs of the v2 maintenance branch. Latest release tag: {release.latest_release_tag}. {release.unreleased_versions.length > 0 && `${release.unreleased_versions.join(', ')} changes are unreleased.`} Check the version targeted by each example. For development, read the <a href="/docs/">v3 documentation</a>.
       </div>
     )
-  ) : note ? (
-    ja ? (
-      <div class="site-banner" data-pagefind-ignore data-banner="unreleased" lang="ja">
-        {note.version}は、まだリリースしていません。{note.prerelease && <>最新のプレリリースは<a href={releaseUrl(note.prerelease)}>{note.prerelease}</a>、</>}最新の安定版は<a href={releaseUrl(note.stable)}>{note.stable}</a>です。
-      </div>
-    ) : (
-      <div class="site-banner" data-pagefind-ignore data-banner="unreleased">
-        {note.version} is not released yet. The latest {note.prerelease && <>pre-release is <a href={releaseUrl(note.prerelease)}>{note.prerelease}</a>, and the latest </>}stable release is <a href={releaseUrl(note.stable)}>{note.stable}</a>.
-      </div>
-    )
-  ) : (
-    banner && <div class="site-banner" data-pagefind-ignore set:html={banner.content} />
+  ) : (developing || note || banner) && (
+    <aside class="site-notices" aria-label={ja ? 'バージョンの案内' : 'Version information'} data-page={entry.id === '404' ? 'not-found' : undefined} data-pagefind-ignore>
+      {developing && (
+        <div class="site-banner" data-pagefind-ignore data-banner="v3" lang={ja ? 'ja' : 'en'}>
+          {ja ? <>v3系は開発中です。現在の安定版はv2系です。安定版は、<a href="/v2/ja/">v2系のドキュメント</a>を読んでください。</> : <>v3 is in development. The current stable release is v2. <a href="/v2/">Read the v2 documentation.</a></>}
+        </div>
+      )}
+      {note ? (
+        ja ? (
+          <div class="site-banner" data-pagefind-ignore data-banner="unreleased" lang="ja">
+            {note.version}は、まだリリースしていません。{note.prerelease && <>最新のプレリリースは<a href={releaseUrl(note.prerelease)}>{note.prerelease}</a>、</>}最新の安定版は<a href={releaseUrl(note.stable)}>{note.stable}</a>です。
+          </div>
+        ) : (
+          <div class="site-banner" data-pagefind-ignore data-banner="unreleased">
+            {note.version} is not released yet. The latest {note.prerelease && <>pre-release is <a href={releaseUrl(note.prerelease)}>{note.prerelease}</a>, and the latest </>}stable release is <a href={releaseUrl(note.stable)}>{note.stable}</a>.
+          </div>
+        )
+      ) : (
+        banner && <div class="site-banner" data-pagefind-ignore set:html={banner.content} />
+      )}
+    </aside>
   )
 }
 
@@ -64,6 +79,31 @@ const note = version && unreleasedNote(version, repoTags(repoDir));
 			font-size: var(--text-nav);
 			line-height: var(--leading-nav);
 			text-align: start;
+		}
+		/* One quiet, non-sticky notice area above the reading column.
+		   The line status comes first; a release note retains its own status. */
+		.site-notices {
+			padding: var(--space-3) var(--gutter);
+			background-color: var(--color-bg-tertiary);
+		}
+		.site-notices .site-banner {
+			max-width: var(--measure);
+			margin-inline: auto;
+			padding: 0;
+			border: 0;
+		}
+		/* A page without a sidebar (the home and the not-found page) lays
+		   its content in the common container of --site-content-width, the
+		   edges that the header and the footer share: the notice takes that
+		   width too (site/DESIGN.md, "Components and interactions"). */
+		:global(:root:not([data-has-sidebar])) .site-notices .site-banner {
+			max-width: var(--site-content-width);
+		}
+		.site-notices .site-banner + .site-banner {
+			margin-top: var(--space-2);
+		}
+		.site-notices .site-banner :global(a) {
+			display: inline-block;
 		}
 		.site-banner :global(a) {
 			color: var(--color-accent-text);

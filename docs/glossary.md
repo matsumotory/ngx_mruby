@@ -25,8 +25,8 @@ English; [用語集](ja/glossary.md) lists which terms stay in English.
   quotation (for example, LiteLLM's "LLM traffic"). Your own sentences use
   the terms of this page.
 
-The owner chose these rules on 2026-11-02 (section 7 of
-[the site proposal](proposals/site.md#7-decisions-2026-10-15)). Where no
+Section 7 of [the site proposal](proposals/site.md#7-decisions-2026-10-15)
+records these rules. Where no
 standard or paper defines a term, its entry says so.
 
 ## How to write versions
@@ -45,7 +45,7 @@ The documents name a line of releases and a single release differently.
   earlier decisions and quotations are not rewritten.
 
 "3.0" alone does not tell the reader whether the v3 line or the release
-v3.0.0 is meant. The owner decided on this way of writing on 2026-12-08.
+v3.0.0 is meant.
 
 ## Models
 

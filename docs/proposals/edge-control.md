@@ -248,7 +248,7 @@ need a separate service and admission policy. Do not claim exactly-once export.
 
 First preserve current correctness and the Pillar B stabilization order. Then add
 mock recipes alongside the existing agent-proxy work, one policy boundary at a
-time. The owner requested these directions; detailed API shapes, compatibility
+time. These are the directions of the work; detailed API shapes, compatibility
 profiles and release placement remain under design. A later implementation PR
 must resolve them and update the corresponding status, not silently promote this
 proposal to a shipped contract.

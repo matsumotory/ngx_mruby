@@ -95,8 +95,8 @@ export const GENERATED_REFERENCE = ['reference/directives', 'reference/ruby'];
 // check-japanese.mjs fails on a page written by hand that is in neither list
 // and has no Japanese source, and on a page of this list that has one, so
 // that each pull request of step 5 removes the pages it translates.
-// The handoff page stays in English with a notice: the owner's choice of
-// 2026-10-29, Q2 in section 7 of docs/proposals/site.md.
+// The handoff page stays in English with a notice: Q2 in section 7 of
+// docs/proposals/site.md, decided on 2026-10-29.
 export const NOT_TRANSLATED_YET = ['contributing/handoff'];
 
 // The pages of a list that are English fallback pages under /ja/ (those of
@@ -131,10 +131,13 @@ export const SIDEBAR_ORDER = {
   'guides/pattern-matching': 10,
   'guides/body-json': 11,
   'guides/event-filter': 12,
-  'guides/body-filter': 13,
-  'guides/tcp': 14,
-  'guides/mcp-gateway': 15,
-  'guides/edge-control': 16,
+  'guides/body-reader': 13,
+  'guides/observability': 14,
+  'guides/body-filter': 15,
+  'guides/tcp': 16,
+  'guides/certificate-lookup': 17,
+  'guides/mcp-gateway': 18,
+  'guides/edge-control': 19,
   'guides/use-cases': 99,
   'reference/directives': 1,
   'reference/ruby': 2,

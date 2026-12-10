@@ -35,9 +35,9 @@
 //   name before them can push to the start of a line, are counted and
 //   printed, not failed;
 // - in both patterns, no heading (h1 to h4) whose last line holds one or
-//   two characters (the owner's rule for titles; the owner decided on
-//   2026-11-27 that it no longer applies to paragraphs, list items,
-//   captions, table cells, definitions or the notice);
+//   two characters (the rule is for titles; since 2026-11-27 it no longer
+//   applies to paragraphs, list items, captions, table cells, definitions
+//   or the notice);
 // - in both patterns, every diagram label is 14 px or more and its text
 //   stays inside its place (3.5);
 // - the notice above an English page under /ja/ (FallbackContentNotice.astro):
@@ -70,15 +70,8 @@ const JA_FACES = {
   hiragino: { name: 'Hiragino Sans', css: '"Hiragino Sans"' },
 };
 
-// The release notes in Japanese, longer than any other page, still have
-// headings with a last line of one or two characters and table cells with
-// long names that end far from the right edge. The 2.x notes come from master as released
-// (2.7.4 included), and their heading 「アップグレードの前に読む挙動の変更」
-// takes two lines at 402 px. Their failures are printed as notes until a
-// rewrite takes a page out of this list: for a 2.x page, a pull request to
-// master and the merge of master into next; for 3.0.0, the pull request of
-// step 5. Every other Japanese page fails.
-const NOTES_ONLY = ['/ja/releases/v2.7.1/', '/ja/releases/v2.7.2/', '/ja/releases/v2.7.3/', '/ja/releases/v2.7.4/', '/ja/releases/v3.0.0/'];
+// No release-note exceptions: all Japanese pages must pass the same checks.
+const NOTES_ONLY = [];
 
 function args() {
   const a = process.argv.slice(2);

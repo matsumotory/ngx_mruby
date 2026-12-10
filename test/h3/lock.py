@@ -1,6 +1,9 @@
-"""Writes test/h3/requirements.txt from test/h3/requirements.in.
+"""Writes requirements.txt from requirements.in in one directory.
 
-    python3 test/h3/lock.py
+    python3 test/h3/lock.py [DIR]
+
+DIR is test/h3 (the HTTP/3 client) when it is left out, or test/otel (the
+OTLP receiver of the OpenTelemetry case).
 
 Each line of requirements.in pins one package (name==version, with an
 optional environment marker after ";"). The output has the same lines, each
@@ -14,7 +17,7 @@ import os
 import sys
 import urllib.request
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.abspath(__file__))
 
 
 def hashes(name, version):
@@ -29,7 +32,7 @@ def hashes(name, version):
 
 def main():
     out = [
-        "# Written by `python3 test/h3/lock.py` from requirements.in; do not edit.",
+        "# Written by `python3 test/h3/lock.py%s` from requirements.in; do not edit." % ("" if len(sys.argv) < 2 else " " + sys.argv[1]),
         "# test.sh installs these with pip --require-hashes.",
     ]
     with open(os.path.join(HERE, "requirements.in")) as f:

@@ -27,8 +27,10 @@ const docsGroups = [
   ] },
   { title: ja ? '機能・トピック' : 'Features and topics', links: [
     ['/guides/access-log/', ja ? 'アクセスログ' : 'Access logging'],
+    ['/guides/observability/', ja ? 'OpenTelemetryのspanへのトークン数の記録' : 'Token counts in OpenTelemetry spans'],
     ['/guides/subrequest/', ja ? 'サブリクエスト' : 'Subrequests'],
     ['/guides/upstream-headers/', ja ? '転送先に送るヘッダ' : 'Upstream request headers'],
+    ['/guides/body-reader/', ja ? 'レスポンスボディを読む' : 'Read a whole response body'],
     ['/guides/pattern-matching/', ja ? 'mruby 4.1のパターンマッチ' : 'Pattern matching in mruby 4.1'],
   ] },
 ];
@@ -51,7 +53,7 @@ const docsGroups = [
         <p class="meta-heading" id="release-overview-title">{ja ? 'リリース' : 'Releases'}</p>
         <dl class="v3-status">
           <div class="release-row">
-            <dt><span class="release-line">{ja ? 'v3系' : 'v3'}</span><span class="release-state">{ja ? '開発版' : 'Pre-release'}</span></dt>
+            <dt><span class="release-line">{ja ? 'v3系' : 'v3'}</span><span class="release-state">{ja ? 'プレリリース' : 'Pre-release'}</span></dt>
             <dd>
               {prerelease && <a class="prerelease-link" data-prerelease={prerelease} href={releaseUrl(prerelease)}>{prerelease}</a>}
               <a class="release-docs" href={prefix + '/docs/'} aria-label={ja ? 'v3系のドキュメント' : 'v3 documentation'}>{ja ? 'ドキュメント' : 'Documentation'}</a>

@@ -1,6 +1,6 @@
 # Proposal: the frame in which handler code runs (#502)
 
-Status: done and archived (decided on 2026-10-15). The owner chose option (a) of section 4:
+Status: done and archived (decided on 2026-10-15). Option (a) of section 4 was chosen:
 keep the top-level frame, with the regression test and the docs. The steps of
 section 5 for (a) are done: the test and the release notes entry in #584
 on `next`, the note in the docs of `master` in #586, and #502 is closed
@@ -10,8 +10,8 @@ at acdc82fb1 (mruby 4.0.0, nginx 1.31.6), `master` at 0a1e8acb3 (mruby
 #502](https://github.com/matsumotory/ngx_mruby/issues/502#issuecomment-5977615799)
 (2026-10-04), and measurements made on 2026-10-15 in the container image
 `ngx-mruby-dev:22.04` (Ubuntu 22.04, gcc 11.4.0, valgrind 3.18.1) on
-aarch64. Section 4 holds the question that the owner answered, with the
-recommendation.
+aarch64. Section 4 holds the question, with the recommendation and the
+answer (a).
 
 ## 1. The problem
 
@@ -175,7 +175,7 @@ What this means for the question of #502:
   every later request of the worker, of any client and in any location. A
   method or lambda frame keeps `self` as `main` and therefore changes none
   of this; only another `self` per request would. The one `mrb_state` per
-  worker is a decision of the owner (AGENTS.md, "Design principles").
+  worker is a design principle (AGENTS.md, "Design principles").
 - Each worker has its own copy of the state after the fork, so this is
   shared by the requests of one worker, not between workers. The scenario
   ran one worker.
@@ -538,7 +538,7 @@ lambda frame (c1 or c2)?
 ## 5. Status and steps
 
 - This proposal changes only docs. Section 7 of the v3 plan records the
-  owner's decision (item 14). The owner answered (a), and the three steps
+  decision (item 14): (a), and the three steps
   for (a) below are done.
 - After an answer of (a):
   1. A pull request to `next` (#584): a fragment and a case file with the two

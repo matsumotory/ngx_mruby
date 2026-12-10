@@ -96,7 +96,7 @@ ngx_mruby v2系は、mruby 3.3.0を同梱しています。開発中のngx_mruby
   ```
 
   `--with-http_ssl_module`付きでビルドしたnginx 1.31では、このようなブロックは、レスポンスごとにヘッダを受け取るまでの時間を集計し、nginx自身の`keepalive`と同じように、ヘッダを早く返すサーバーを優先するようになります。v2.7.17より前のv2系では、1秒後に応答するサーバーにも、すぐに応答するサーバーと同じ数のリクエストを送っていました。ヘッダまでの時間で転送先を選ばせたくないブロックは、`least_conn`のような別の方法に替えてください。
-- [`mruby_upstream_keepalive`は、本文を送り切っていない接続を保持しない](../../releases/v3.0.0.ja.md#mruby_upstream_keepaliveは本文を送り切っていない接続を保持しない)：変えるものはありません。nginxがリクエストボディを送り切る前にupstreamが応答したとき、その接続を後続のリクエストのために保持せず、nginx自身の`keepalive`と同じように閉じます。次のリクエストは、新しい接続を開きます。v2.7.17も同じです。
+- [`mruby_upstream_keepalive`は、リクエストボディを送り切っていないupstreamの接続を保持しない](../../releases/v3.0.0.ja.md#mruby_upstream_keepaliveはリクエストボディを送り切っていないupstreamの接続を保持しない)：変えるものはありません。nginxがリクエストボディを送り切る前にupstreamが応答したとき、その接続を後続のリクエストのために保持せず、nginx自身の`keepalive`と同じように閉じます。次のリクエストは、新しい接続を開きます。v2.7.17も同じです。
 - [`mruby_upstream_keepalive`は、SSL無しでビルドしたモジュールでは、閉じられない接続を保持しない](../../releases/v3.0.0.ja.md#mruby_upstream_keepaliveはssl無しでビルドしたモジュールでは閉じられない接続を保持しない)：設定で変えるものはありません。`--with-compat`付き、`--with-http_ssl_module`無しでビルドしたモジュールを、SSL付きのnginxで使うとき、`mruby_upstream_keepalive`のあるブロックの`https`のupstreamへの接続を保持しなくなります。このビルドは`ngx_ssl_shutdown`を呼べないので、接続を保持せず、閉じる処理をnginxに任せます。nginxは、リクエストごとに接続を開いて閉じます。使い回すには、`--with-http_ssl_module`付きでモジュールをビルドしてください。v2.7.17も同じです。
 - [変数を展開する引数を持つ`mruby_set`と`mruby_set_code`で、ワーカープロセスが終わらず、レスポンスが返る](../../releases/v3.0.0.ja.md#変数を展開する引数を持つmruby_setとmruby_set_codeでワーカープロセスが終わらずレスポンスが返る921-923)：設定で変えるものはありません。nginx 1.31.3、1.30.4、1.30.5でモジュールをビルドする場合は、ディレクティブを探し、
 

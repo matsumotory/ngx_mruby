@@ -395,10 +395,10 @@ function inspect(cfg) {
       } else if (gap >= 2 * fsz) fail(el, `the longest line ends ${gap.toFixed(1)} px from the right edge, 2 em (${2 * fsz} px) or more: "${el.textContent.trim().slice(0, 30)}..."`);
     }
   }
-  // No heading ends with a last line of one or two characters (the owner's
-  // rule for titles: fix it by adding or removing a few characters, not by
+  // No heading ends with a last line of one or two characters (the rule
+  // for titles: fix it by adding or removing a few characters, not by
   // breaking lines). Body text, lists, captions and table cells are not
-  // checked (the owner's decision of 2026-11-27).
+  // checked (since 2026-11-27, "Decisions" of docs/HANDOFF.md).
   if (cfg.width > 0) {
     for (const el of document.querySelectorAll('main :is(h1, h2, h3, h4)')) {
       if (!visible(el) || el.closest('.expressive-code, .diagram-grid') || el.querySelector('p, ul, ol')) continue;

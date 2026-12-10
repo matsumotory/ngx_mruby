@@ -56,6 +56,7 @@ typedef ngx_mrb_exec_kind_t ngx_http_mruby_handler_kind_t;
 #define NGX_HTTP_MRUBY_HANDLER_HEADER_FILTER NGX_MRB_EXEC_HTTP_HEADER_FILTER
 #define NGX_HTTP_MRUBY_HANDLER_BODY_FILTER NGX_MRB_EXEC_HTTP_BODY_FILTER
 #define NGX_HTTP_MRUBY_HANDLER_EVENT_FILTER NGX_MRB_EXEC_HTTP_EVENT_FILTER
+#define NGX_HTTP_MRUBY_HANDLER_BODY_READER NGX_MRB_EXEC_HTTP_BODY_READER
 
 /*
  * The HTTP request of the execution context, or a RuntimeError when the
@@ -92,6 +93,9 @@ struct ngx_http_mrb_json_index_s;
 
 // the state of the event filter of a response (src/http/ngx_http_mruby_event.c)
 struct ngx_http_mruby_event_state_s;
+
+// the state of the body reader of a response (src/http/ngx_http_mruby_body_reader.c)
+struct ngx_http_mruby_body_reader_state_s;
 
 typedef struct ngx_http_mruby_ctx_t {
   ngx_mrb_rputs_chain_list_t *rputs_chain;
@@ -142,6 +146,10 @@ typedef struct ngx_http_mruby_ctx_t {
   // the number of events of a stream
   struct ngx_http_mrb_fiber_s *event_fiber;
   mrb_value event_result;
+  // the state of the body reader of this request's response, once its
+  // header filter took the response; found again in the request pool as
+  // the state of the event filter is
+  struct ngx_http_mruby_body_reader_state_s *body_reader;
 } ngx_http_mruby_ctx_t;
 
 /*

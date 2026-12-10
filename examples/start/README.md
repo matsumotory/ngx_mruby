@@ -74,9 +74,14 @@ read the [agent proxy guide](../../docs/guides/agent-proxy.md).
 Replace model A's destination **and** upstream credential in the mapping. The
 command saves the original as `route.rb.orig`. The mounted Ruby handler has
 no `cache` parameter, so the next request reads the edited file without a reload.
+On Docker Desktop for Mac, the container can still read the previous version
+of a file for a moment after you change it on the host, so each edit below is
+followed by `sleep 1` before the next request. With Docker Engine running
+directly on Linux, the edit is visible at once.
 
 ```console
 $ sed -i.orig 's/local_api_a/local_api_b/;s/upstream-a/upstream-b/' route.rb
+$ sleep 1
 $ curl -K client.conf -d '{"model": "mock-model-a"}'
 {
   "upstream":"b",
@@ -90,6 +95,7 @@ Restore the original mapping and confirm that the same request returns to A.
 
 ```console
 $ mv route.rb.orig route.rb
+$ sleep 1
 $ curl -K client.conf -d '{"model": "mock-model-a"}'
 {
   "upstream":"a",
@@ -298,6 +304,8 @@ Nginx.rputs JSON.pretty_generate({
 
 `hello.rb` runs Ruby inside the nginx worker and writes the response directly,
 without an upstream. Change the greeting, send the request again, then restore it.
+`sleep 1` waits for the edit to reach the container, as in
+[changing the route](#change-the-route-without-changing-the-request).
 
 ```ruby title="hello.rb"
 # The content handler of the start page (examples/start/nginx.conf).
@@ -312,9 +320,13 @@ Nginx.rputs "Hello, #{name}! hello.rb answered #{r.method} #{r.uri}.\n"
 $ curl -sS 'http://localhost:8080/hello?name=Ruby'
 Hello, Ruby! hello.rb answered GET /hello.
 $ sed -i.orig 's/Hello/Good morning/' hello.rb
+$ sleep 1
 $ curl -sS 'http://localhost:8080/hello?name=Ruby'
 Good morning, Ruby! hello.rb answered GET /hello.
 $ mv hello.rb.orig hello.rb
+$ sleep 1
+$ curl -sS 'http://localhost:8080/hello?name=Ruby'
+Hello, Ruby! hello.rb answered GET /hello.
 ```
 
 ## Reload a configuration change

@@ -1,0 +1,16 @@
+# The Python packages of the OTLP receiver of the suite
+# (test/t/cases/_otel_receiver.py): grpcio and the generated code of the
+# OpenTelemetry protocol, each at one version. test.sh installs them only
+# with TEST_SH_OTEL=1, from requirements.txt, which
+# `python3 test/h3/lock.py test/otel` writes from this file with the hashes
+# of every file that PyPI has for these versions ("OpenTelemetry" in
+# docs/test/README.md).
+#
+# The versions run on Python 3.10 (Ubuntu 22.04, the runner of the build
+# job) and later, with wheels for Linux (x86-64 and arm64) and macOS. Each
+# is the newest release older than the seven days that Dependabot waits
+# for a release (.github/dependabot.yml) on 2026-12-09.
+grpcio==1.86.0
+opentelemetry-proto==1.45.3
+protobuf==7.36.2
+typing-extensions==4.16.0

@@ -77,13 +77,13 @@ readyのheadへpushすると、前のheadの実行をキャンセルして新し
 
 それ以外の実行では`ci-ok`に`always()`を使います。必要なジョブが終わる前に、新しいpushか「Cancel workflow」で実行がキャンセルされると、`ci-ok`は動いて失敗します。その実行はコミットを最後までテストしていないからです。新しいpushによる失敗は、置き換えられた古いheadに残ります。GitHubの説明では`cancelled()`はワークフローがキャンセルされたことを示しますが、必要なジョブの`timeout-minutes`超過でも真になるかは明記されていません。真になるなら`!cancelled()`の`ci-ok`はスキップされ、そのスキップが必須チェックを満たしてしまいます。`site.yml`は`next`へのpushとdispatchでだけ動き、ルールセットはそのジョブを要求しません。`site.yml`の`deploy`は、`build`が成功したときだけ動きます。[サイトのCI](#サイトのci)を参照してください。
 
-CIは、クリーンな環境での最後の確認です。変更を初めて試す場所ではありません。AGENTS.mdの「Branches and pull requests」にこの決まりがあります。CIが流す検査は、先に手元で流します。対象は、追加したファイルの検査([リポジトリに置かないファイル](#リポジトリに置かないファイル))、静的なモジュールと動的なモジュールでのテストスイート、2つのsanitizerとvalgrindの下でのテストスイート、callgrindの比較、ソークテスト、`examples/start`の手順、nginx-tests、サイトの検査、zizmorです。`build_config.rb`、`test/gem_heads.sh`、`.github/workflows/gem-heads.yml`のどれかを変えるときは、GitHubから取るgemの先頭のコミットのレポートも対象です([GitHubから取るgemの先頭のコミット](#githubから取るgemの先頭のコミット))。sanitizer、valgrind、callgrindの比較、ソークテストにはLinuxが要ります。macOSでは、このページの各節にあるように、Linuxのコンテナで流します。
+CIは、クリーンな環境での最後の確認です。変更を初めて試す場所ではありません。AGENTS.mdの「Branches and pull requests」にこの決まりがあります。CIが流す検査は、先に手元で流します。対象は、追加したファイルの検査([リポジトリに置かないファイル](#リポジトリに置かないファイル))、静的なモジュールと動的なモジュールでのテストスイート、2つのsanitizerとvalgrindの下でのテストスイート、callgrindの比較、ソークテスト、`examples/start`の手順、nginx-tests、サイトの検査、zizmor、プルリクエストが公開する文の検査です([公開する文の検査](#公開する文の検査))。`build_config.rb`、`test/gem_heads.sh`、`.github/workflows/gem-heads.yml`のどれかを変えるときは、GitHubから取るgemの先頭のコミットのレポートも対象です([GitHubから取るgemの先頭のコミット](#githubから取るgemの先頭のコミット))。sanitizer、valgrind、callgrindの比較、ソークテストにはLinuxが要ります。macOSでは、このページの各節にあるように、Linuxのコンテナで流します。
 
-CIが受け持つのは、1台のマシンでは用意しきれないものと、理由を書いてCIに残すと決めた検査だけです。1台のマシンでは用意しきれないものは、`build`マトリクスのほかのセル(ソースからビルドしたOpenSSL 3.5.9と、1つのセルの4.1.1を含みます)、x86-64のrunner、クリーンな環境です。CIは、手元で流した検査をこれらへ広げます。CIに残す検査は、いまはCodeQLの1つだけです([CodeQL](#codeql))。
+CIが受け持つのは、1台のマシンでは用意しきれないものと、理由を書いてCIに残すと決めた検査だけです。1台のマシンでは用意しきれないものは、`build`マトリクスのほかのセル(ソースからビルドしたOpenSSL 3.5.9と、1つのセルの4.1.1を含みます)、x86-64のrunner、クリーンな環境です。CIは、手元で流した検査をこれらへ広げます。CIに残す検査は、いまはCodeQLの1つだけです([CodeQL](#codeql))。公開する文の検査は、手元で流したうえで、CIでもタイトルか本文を編集するたびに流れます。タイトルと本文はGitHubにあってコミットには入らず、手元で流した後にも編集されるからです([公開する文の検査](#公開する文の検査))。
 
 先に手元で流すと、失敗はCIへpushする前に手元で見つかります。runnerの都合で実行が落ちたときも、同じ検査の手元の結果があれば、コードに問題があるかどうかを切り分けられます。#796では、runnerがパッケージのミラーの名前解決に失敗し、3回の試行が`install`のステップで止まりました。
 
-readyにする前に、作者は変更に関係する検査を手元で実行し、PRの「How was this tested」にコマンドと結果を書きます。どのPRでも、`sh test/check_added_files.sh`を流します。`test/ci/changes.sh`が`build`を`standard`か`full`と判定したら、CIの標準の4セルと同じく、静的なモジュールと動的なモジュールでのテストスイートと、sanitizerとvalgrindの下でのテストスイートを流します。テストだけを変えるときも同じです。レビュアーは記録を確認します。手元で流せる検査をCIに任せません。
+readyにする前に、作者は変更に関係する検査を手元で実行し、PRの「How was this tested」にコマンドと結果を書きます。どのPRでも、`sh test/check_added_files.sh`と`python3 .github/scripts/check_public_text.py`を流します。`test/ci/changes.sh`が`build`を`standard`か`full`と判定したら、CIの標準の4セルと同じく、静的なモジュールと動的なモジュールでのテストスイートと、sanitizerとvalgrindの下でのテストスイートを流します。テストだけを変えるときも同じです。レビュアーは記録を確認します。手元で流せる検査をCIに任せません。
 
 readyのPRは必要なジョブだけを実行し、全体を約15分で終えます。2026年10月31日の#678では、buildのセルに6〜14分、マトリクス全体に15分かかりました。[実行41191594773](https://github.com/matsumotory/ngx_mruby/actions/runs/41191594773)がその記録です。CIに検査を加える提案では、その検査をローカルで実行できるか、なぜCIでも要るか、実行が何分延びるかを書きます。
 
@@ -95,8 +95,8 @@ readyのPRは必要なジョブだけを実行し、全体を約15分で終え�
 
 | 分類 | パス | readyのPRが実行するワークフロー |
 |---|---|---|
-| `code` | `src/`、`mrbgems/`、`mruby/`、`dependence/`、`build_config.rb`、`build_config.rb.lock`、`configure`、`configure.in`、`config.in`、`Makefile.in`、`build.sh`、`nginx_version`、他の分類にない全パス | `test.yml`の`build`マトリクスのうち下の表の標準の4セル、`soak`、`perf`。`examples`と`codeql`は、それぞれのパスフィルタに従って動く。`nginx-tests`は作者が手元で流す |
-| `tests` | `test/`、`test.sh`、`.github/workflows/test.yml` | `test.yml`の標準の4セル。`soak`が真ならソーク、`perf`が真なら比較。`test.sh`か`test/nginx-tests/`を変えたときは、作者が手元でnginx-testsも流す |
+| `code` | `src/`、`mrbgems/`、`mruby/`、`dependence/`、`build_config.rb`、`build_config.rb.lock`、`configure`、`configure.in`、`config.in`、`Makefile.in`、`build.sh`、`nginx_version`、他の分類にない全パス | `test.yml`の`build`マトリクスのうち下の表の標準の4セル、`soak`、`perf`。`examples`と`codeql`は、それぞれのパスフィルタに従って動く。`nginx-tests`は作者が手元で流す。ガイド「OpenTelemetryでリクエストを追跡する」のケースも、全セルの実行でだけ動くので、[OpenTelemetry](#opentelemetry)が挙げる変更では作者が手元で流す |
+| `tests` | `test/`、`test.sh`、`.github/workflows/test.yml` | `test.yml`の標準の4セル。`soak`が真ならソーク、`perf`が真なら比較。`test.sh`か`test/nginx-tests/`を変えたときは、作者が手元でnginx-testsも流す。ガイド「OpenTelemetryでリクエストを追跡する」のケースは全セルの実行でだけ動くので、[OpenTelemetry](#opentelemetry)が挙げる変更では、作者が手元で流す |
 | `docs` | `docs/`、トップレベルにあるMarkdownのファイル、`AUTHORS`、`LEGAL`、`LICENSE`、`MITL` | ジョブなし。手元で検査：[サイトのCI](#サイトのci)（`next`）、[v2系のページの検査](#サイトの2xページ)（`master`） |
 | `site` | `.github/workflows/site.yml`と`site/` | ジョブなし。`docs`と同じ |
 | `examples` | `examples/` | examples。サイトは`docs`と同じ扱い。`examples/agent-proxy`のうちnginxが動かすファイル(`nginx.conf`、`proxy.rb`、`tables.rb`)は、`agent_reference.rb`とシナリオ`reference_stream_50`が動かすので、`tests`、`soak`、`perf`にも数える。examplesは、自分のパスフィルタで、`examples/agent-proxy`のモックのプロバイダである`test/soak/mock_llm.rb`の変更でも動く |
@@ -150,7 +150,7 @@ $ gh workflow run test.yml --ref claude/topic -f base=next
 
 この実行のジョブ名は`ci-ok (dry run)`で、`ci-ok`ではありません。`base`は実行する人が選ぶので、その結果は、ルールセットがコミットに求めるチェックにならないからです。同じように、`valgrind`入力のある実行のジョブ名は`ci-ok (valgrind)`です。この実行は始まった時点のブランチの先頭をビルドするので、キャンセルされると、そのコミットに失敗した`ci-ok`が残るからです。そのほかの「Run workflow」のジョブ名は`ci-ok (manual)`です。この実行はPRのマージコミットでなくブランチのheadを検査します。そのため、headに`ci-ok`として付くと、PR自身の実行が成功する前に、PRの必須チェックを満たしてしまいます。`valgrind-nightly.yml`は、ジョブの名前でなく、実行の結果を読みます。
 
-`master`と`next`へのpushでは、`changes`、`files`、`ci-ok`だけが動きます。どちらのブランチも、PRを通してだけ変更を受け付けます。[AGENTS.md](../../../AGENTS.md)の「Review and merge」の条件2により、セッションがPRをマージできるのは、PRの実行がまだそのマージに当てはまる間だけです。baseがその後に進んだときは、PRとbaseの新しいコミットの両方が`code`か`tests`を変えたときだけ、CIを流し直します。ルールセットは`ci-ok`を求めますが、ブランチがbaseに追いついていることは求めません。ブランチの先頭を単独でビルドしてテストするには、`gh workflow run test.yml --ref next`のように「Run workflow」を使います。夜間のvalgrindの実行もこの形の実行で、`master`の`valgrind-nightly.yml`のスケジュールが、`master`と`next`で起動します。説明は[CIのvalgrind](#ciのvalgrind)にあります。ほかのワークフローは、それぞれの条件で動きます。`site`は`next`へのすべてのpushでデプロイします。`codeql`は、`src/`、`mrbgems/`、ワークフロー、CodeQLの設定を変える`master`と`next`へのpushを検査します。説明は[CodeQL](#codeql)にあります。`examples`と`zizmor`はPRと「Run workflow」のときに動き、pushでは動きません。`nginx-tests`は「Run workflow」のときにだけ動き、`master`の`nginx-tests-nightly.yml`が毎晩`next`で起動します。説明は[CIで実行するnginx-tests](#ciで実行するnginx-tests)にあります。GitHubは`master`のワークフローのファイルからしかスケジュールを動かさないので、`image-rebuilds`も`master`から、毎日03:47 UTC(日本時間12:47)と「Run workflow」で動きます。`next`にある同じファイルは、スケジュールでは動きません。このワークフローは、最新のv3系のタグと、プレリリースではない最新のv3系のタグのイメージのうち、ベースの公式nginxイメージが変わったものについて、そのタグで`images.yml`を始めます。v2系については何もしません。説明は[docs/releases/README.md](../releases/README.md#イメージの作り直し)の「イメージの作り直し」にあります。
+`master`と`next`へのpushでは、`changes`、`files`、`ci-ok`だけが動きます。どちらのブランチも、PRを通してだけ変更を受け付けます。[AGENTS.md](../../../AGENTS.md)の「Review and merge」の条件2により、セッションがPRをマージできるのは、PRの実行がまだそのマージに当てはまる間だけです。baseがその後に進んだときは、PRとbaseの新しいコミットの両方が`code`か`tests`を変えたときだけ、CIを流し直します。ルールセットは`ci-ok`を求めますが、ブランチがbaseに追いついていることは求めません。ブランチの先頭を単独でビルドしてテストするには、`gh workflow run test.yml --ref next`のように「Run workflow」を使います。夜間のvalgrindの実行もこの形の実行で、`master`の`valgrind-nightly.yml`のスケジュールが、`master`と`next`で起動します。説明は[CIのvalgrind](#ciのvalgrind)にあります。ほかのワークフローは、それぞれの条件で動きます。`site`は`next`へのすべてのpushでデプロイします。`codeql`は、`src/`、`mrbgems/`、ワークフロー、CodeQLの設定を変える`master`と`next`へのpushを検査します。説明は[CodeQL](#codeql)にあります。`examples`と`zizmor`はPRと「Run workflow」のときに動き、pushでは動きません。`public-text`は、readyのすべてのPRと、そのタイトルか本文を編集したときに動きます。説明は[公開する文の検査](#公開する文の検査)にあります。`nginx-tests`は「Run workflow」のときにだけ動き、`master`の`nginx-tests-nightly.yml`が毎晩`next`で起動します。説明は[CIで実行するnginx-tests](#ciで実行するnginx-tests)にあります。GitHubは`master`のワークフローのファイルからしかスケジュールを動かさないので、`image-rebuilds`も`master`から、毎日03:47 UTC(日本時間12:47)と「Run workflow」で動きます。`next`にある同じファイルは、スケジュールでは動きません。このワークフローは、最新のv3系のタグと、プレリリースではない最新のv3系のタグのイメージのうち、ベースの公式nginxイメージが変わったものについて、そのタグで`images.yml`を始めます。v2系については何もしません。説明は[docs/releases/README.md](../releases/README.md#イメージの作り直し)の「イメージの作り直し」にあります。
 
 `build`、`soak`、`perf`、`files`がスキップされたとき、`ci-ok`がそれを成功と数えるのは、`changes`が成功し、その実行にそのジョブは要らないと判定した場合だけです。`perf`はプルリクエストでだけ動くので、`build`が`none`の実行と、プルリクエストではない実行が、これに当たります。`perf`が始まっても、比べるファイルが無いとき、つまり`perf`が`false`でラベル`perf`も無いときは、測らずに成功します。`changes`の失敗のような別の理由でスキップされたジョブがあると、`ci-ok`は失敗します。必要なジョブが成功しなかったときも失敗します。変更したファイルに対して不要なジョブをスキップしたPRは、その実行によって「Review and merge」の条件2を満たします。
 
@@ -205,6 +205,32 @@ check_added_files.sh: 2 added file(s) checked between origin/master and HEAD and
 ```
 
 ファイルが失敗したら、そのファイルを変更から外してください。`git rm --cached <path>`で外すと、ファイルはディスクに残ります。そのファイルがリポジトリに要るものなら、同じプルリクエストで`test/forbidden_paths.txt`を変え、プルリクエストの説明に理由を書いてください。空のファイルなら、変えるのはスクリプトです。あるコミットが加え、後のコミットが消したファイルは、履歴に残ります。そのファイルは、加えたコミットから取り除くか、コミットをsquashしてください。取り除くには、たとえば`git rebase -i`のコマンドを使ってください。
+
+<a id="public-text"></a>
+
+### 公開する文の検査
+
+`.github/workflows/public-text.yml`は、プルリクエストが公開する文を、[AGENTS.md](../../../AGENTS.md#what-public-records-hold)の「What public records hold」に照らして検査します。動くのは、readyのすべてのプルリクエストで、ベースブランチと変えたファイルは問いません。タイトルか本文を編集したときにも、もう一度動きます。Draftでは何も動きません。このワークフローは`test.yml`のジョブではなく、`ci-ok`の`needs`にもありません。しかし、失敗するとheadのチェックが失敗になり、「Review and merge」の条件2は、その状態でのマージを認めません。ジョブは、まずスクリプトの自己テストの`python3 .github/scripts/test_check_public_text.py`を流し、次にプルリクエストのマージコミットで`.github/scripts/check_public_text.py`を実行します。タイトルと本文は、実行のイベントのペイロードから`--event-file`で読みます。ペイロードには、環境変数のような大きさの上限がありません。所要時間は数十秒です。
+
+スクリプトが読むものは3つです。1つ目は、プルリクエストが加える行です。vendoringした`mruby/`と`dependence/`、生成した`configure`、バイナリファイルは除きます。これらの行からは、シークレット、手元の絶対パス、メールアドレス、だれが決めたかを書いた文を探します。シークレットは、キー、トークン、秘密鍵の形で探します。2つ目はプルリクエストのコミットのメッセージで、マージのコミットは除きます。3つ目はタイトルと本文です。2つ目と3つ目からは、同じものに加えて、次の4種類も探します。ホームディレクトリの下のパス、開発者のマシンの説明、作業者の間での作業の分担、課金の話です。追跡しているファイルからは、この4種類を探しません。コントリビューター向けの文書では、OSごとの検査の流し方を説明してよいからです。`noreply`を含むアドレス、`SECURITY.md`の連絡先、RFC 2606とRFC 6761が予約したドメインのアドレス、URLのユーザー情報、gitのリモートのユーザーは報告しません。予約したドメインは`example.com`、`.invalid`、`.test`などで、gitのリモートのユーザーは`user@host:path`と`ssh://user@host/path`の形です。加える行は、`core.quotePath=false`を付けた`git diff`の出力から読みます。`+++ `で始まる行をファイルの名前として読むのは、`diff --git`の行と、そのファイルの最初のhunkの間だけです。見つけたものごとに、ファイルか文、行、種類、書き直し方を出力し、一致した文字列そのものは出力しません。そのうえで、終了コード1で終わります。見つけたものを無効にする目印や設定はありません。行を書き直します。
+
+作者は、プルリクエストをreadyにする前に、コミットしてからこのスクリプトを流します。本文はファイルに書いて渡し、タイトルも渡すときは`--title-file`を使います。次の例の`BODY`は、本文のファイルのパスです。
+
+```console
+$ git fetch origin next
+$ python3 .github/scripts/check_public_text.py origin/next HEAD --body-file "$BODY"
+```
+
+何も見つからなければ、何も出力せずに終了コード0で終わります。`--all`は、追跡しているすべてのファイルを、プルリクエストが加える行に使うパターンで読みます。決まりが認める文にパターンが一致しないかを確かめるのに使います。スクリプトとそのテストは、Python 3の標準ライブラリだけを使います。
+
+ジョブの名前は`check`です。GitHubはワークフローの実行ごとにcheck runを残し、`gh pr checks`は同じ名前のcheck runのうち最も新しいものだけを表示します。「Ready for review」の直前にタイトルか本文を編集すると、その編集はDraftのときのイベントとして届くことがあります。そのイベントの実行はジョブをスキップし、「Ready for review」で始まった実行より後に始まることがあります。そのときの`gh pr checks`は、検査が成功していても、`check`をスキップとして表示します。「Review and merge」の条件2が数えるのは、headを検査した実行です。headのコミットの実行は、次のコマンドで一覧にします。`--commit`が一致するのは40文字の完全なSHAだけで、PRの本文が書くheadのような短いSHAを渡すと、空の一覧の`[]`だけが出力されます。そのため、`HEAD_SHA`には、`gh pr view`が出力するheadの完全なSHAを入れます。
+
+```console
+$ HEAD_SHA=$(gh pr view <number> --json headRefOid --jq .headRefOid)
+$ gh run list --workflow public-text.yml --commit "$HEAD_SHA" --json databaseId,event,conclusion,createdAt
+```
+
+`conclusion`が`success`の実行は、headを検査して成功した実行です。スキップした実行は、何も検査していません。readyのプルリクエストのタイトルか本文を編集すると、スキップしない実行が始まり、その実行が最も新しい`check`になります。
 
 <a id="サイトの2xページ"></a>
 
@@ -283,7 +309,7 @@ GitHubは、公開リポジトリで60日間活動が無いと、そのリポジ
 
 vendoringした`mruby/`と`dependence/`は解析しません。前者にはmruby自身がvendoringしたコードも含み、後者はngx_devel_kitです。`init`が`config-file`として読む`.github/codeql/codeql-config.yml`の`paths-ignore`に指定しています。これらはgit subtreeで取り込むupstreamのコードで、手で編集しません。そのため、警告をこのリポジトリでは直さず、upstreamの変更は次のsubtreeの更新で取り込みます。[AGENTS.md](../../../AGENTS.md)の「Do not」を参照してください。
 
-2026年10月31日にオーナーは、この除外、既存警告をvendored upstream codeとしてdismissすること、upstreamへ報告しないことを決めました。GitHubの[Workflow configuration options for code scanning](https://docs.github.com/en/code-security/reference/code-scanning/workflow-configuration-options)では、`paths-ignore`がRubyなどのインタープリタ言語と、ビルドなしで解析するCとC++に適用されると説明しています。
+CodeQLはこれらを解析から外します。code scanningにあったこれらの警告は、vendoringしたupstreamのコードとしてdismissしています。このリポジトリからupstreamへは、これらについて何も報告しません。GitHubの[Workflow configuration options for code scanning](https://docs.github.com/en/code-security/reference/code-scanning/workflow-configuration-options)では、`paths-ignore`がRubyなどのインタープリタ言語と、ビルドなしで解析するCとC++に適用されると説明しています。
 
 CodeQLは、[AGENTS.md](../../../AGENTS.md)の「Branches and pull requests」がCIに残すと決めた、ただ1つの検査です。作者は、PRをreadyにする前にCodeQLを流しません。このジョブは結果をcode scanningへ送り、GitHubは、PRが変えた行に出た新しい警告を、PRの中に注釈として表示します([Triaging code scanning alerts in pull requests](https://docs.github.com/en/code-security/code-scanning/managing-code-scanning-alerts/triaging-code-scanning-alerts-in-pull-requests))。手元で流すには、CodeQLのbundleが要ります。固定したアクションが既定で使う版(2.27.3)では、Linuxのarm64向けが約550MBです。CodeQLの[System requirements](https://codeql.github.com/docs/codeql-overview/system-requirements/)では、Linuxのarm64とApple Siliconへの対応はbetaです。このリポジトリでは、CodeQLを手元で流したことはありません。
 
@@ -308,7 +334,7 @@ CodeQLは、[AGENTS.md](../../../AGENTS.md)の「Branches and pull requests」�
 $ bash test/gem_heads.sh build_config.rb "" .claude/tmp/gem-heads.tsv
 ```
 
-実行が先頭の移動を報告したら、セッションは次のようにします。これはセッションの手順で、オーナーの決定ではありません。
+実行が先頭の移動を報告したら、セッションは次のようにします。
 
 - 比較のリンクの先にあるコミットを読みます。CIを含む`master`のすべてのビルドと、リリースしたv2系のタグからのすべてのソースのビルドは、既に新しい先頭を取ります。移動だけではCIは動かないので、`master`で`test`ワークフローを実行し、その結果を読みます。コマンドは、`gh workflow run test.yml --ref master`です。
 - 新しい先頭でビルドかテストスイートが壊れるときや、v2系の設定、スクリプト、ビルドから見える挙動が変わるときは、その実行を添えてオーナーに報告します。そして、`master`へのプルリクエストを提案します。プルリクエストの中身は、修正か、gemを最後の正常なコミットに固定する`checksum_hash:`で、リリースノートのエントリーも入れます。エントリーの書き方は`docs/releases/README.md`にあります。オーナーのgemの`matsumotory/mruby-*`には、`AGENTS.md`の「Other repositories」が当てはまります。
@@ -426,6 +452,7 @@ test.sh: nginx (pid 374) did not end within 60 seconds (NGINX_STOPTIME) after 6 
 - `test/t/cases/stream_duplicate_hooks.rb`の`nginx -t`が使う12398
 - `test/t/cases/_agent_proxy_client.rb`と`test/t/cases/_agent_reference.rb`が動かすLLMのモックのupstreamが使う、12372と12373
 - `test/t/cases/_event_filter_client.rb`が動かすSSEのupstreamが使う18213
+- `test.sh`が`TEST_SH_OTEL`のときに起動する`test/t/cases/_otel_receiver.py`のOTLPレシーバーが使う18229([OpenTelemetry](#opentelemetry))
 - `test/t/ngx_mruby.rb`にあるstreamだけのテストが使う12399
 - `test/t/cases/http2_http3.rb`のHTTP/3が使うUDPの18173。同じ番号のTCPのポートは、このケースのHTTP/1.1とHTTP/2が使います([HTTP/2とHTTP/3](#http2とhttp3))
 - テストと、`test/html/`にあるフックのスクリプトと期待する出力が挙げるポート
@@ -484,6 +511,54 @@ nginx：`test.sh`は、nginxのconfigureのオプション(`NGINX_DEFAULT_OPT`)�
 | `/handshake` | serverのSSL handshake handlerが、リクエストごとの接続で1回ずつ動き、クライアントが送ったサーバー名とTLS 1.3を受け取った |
 
 このケースで確かめないもの：early data(0-RTT)、Encrypted Client Hello(`docs/proposals/v3-plan.md`の項目「Confirm HTTP/3 and ECH paths call the SSL handshake handler」の残りの半分。nginxの`ssl_ech_file`にはOpenSSL 4.0以降が要ります。4.0以降をビルドするのは、全セルのうちOpenSSL 4.1.1のセルだけです。ほかのセルのOpenSSLは3.5.9で、このページのDockerの手順では3.0.2です)、複数のワーカーでのHTTP/3(nginxは`quic`のlistenに`reuseport`を要します)。
+
+### OpenTelemetry
+
+`test/t/cases/guide_observability.rb`は、ガイド「OpenTelemetryでリクエストを追跡する」([docs/ja/guides/observability.md](../guides/observability.md))のサンプルを動かします。nginxの[`ngx_otel_module`](https://nginx.org/en/docs/ngx_otel_module.html)は、リクエストのspanを送ります。そのspanの属性の変数には、mrubyのlogハンドラが使用量を代入します。ケースは、OTLPレシーバーが受け取ったspanを比べます。このモジュールはngx_mrubyに入っていないので、`test.sh`は、`TEST_SH_OTEL=1`のときだけモジュールをビルドし、ケースを動かします。
+
+```console
+$ TEST_SH_OTEL=1 sh test.sh
+$ TEST_SH_OTEL=1 BUILD_DYNAMIC_MODULE=1 sh test.sh   # the configuration of the cell of CI
+```
+
+モジュール：`test.sh`は、[nginx/nginx-otel](https://github.com/nginx/nginx-otel)を、`test.sh`の`NGX_OTEL_COMMIT`のコミットで`build/nginx-otel/src`に取得します(`BUILD_DYNAMIC_MODULE`では`build_dynamic/...`)。次に、自分でビルドしたnginxの`objs`ディレクトリを`cmake -DNGX_OTEL_NGINX_BUILD_DIR=`に指定し、ターゲット`ngx_otel_module`をビルドして、`ngx_otel_module.so`をインストールしたnginxの`modules/`にコピーします。同じconfigureの`objs`に合わせてビルドしたモジュールは、そのnginxのモジュールのシグネチャを持つので、静的ビルドのnginxも`--with-compat`なしで読み込めます。固定したコミットは、gRPC v1.49.4とopentelemetry-cpp v1.23.0を固定しており、CMakeは初回にそれらを`build/nginx-otel/build/_deps`に取得します(約630MB)。2回目からは、取得したソースからビルドし直します(`FETCHCONTENT_UPDATES_DISCONNECTED`)。そのため、nginxをconfigureし直すと、新しい`objs`に合わせたモジュールになります。ビルドには、CMake 3.16.3以降、C++のコンパイラ、`pkg-config`、c-aresのヘッダ(`libc-ares-dev`。gRPCは、システムのc-aresとOpenSSLを使ってビルドされます)と、nginxのOpenSSLが要ります。制約は2つあります。
+
+- gRPC v1.49.4はOpenSSL 4.1.1でビルドできないので、OpenSSL 4ではこのケースを動かしません。
+- `--with-openssl-src`では、nginxは自分でビルドしたOpenSSLを、モジュールはシステムのOpenSSLをリンクするので、1つのプロセスに2つのOpenSSLのライブラリが読み込まれます。このケースは、システムのOpenSSLでだけ動かします。
+
+ビルドが失敗すると、`test.sh`はcmakeかmakeの出力を出して止まります。`TEST_SH_OTEL=1`のときは、モジュールが無いと実行は失敗し、ケースを飛ばすことはしません。
+
+レシーバー：`test/t/cases/_otel_receiver.py`は、[grpcio](https://pypi.org/project/grpcio/)と[opentelemetry-proto](https://pypi.org/project/opentelemetry-proto/)の生成コードで動くOTLP/gRPCのレシーバーです。受け取ったspanを、1つずつJSONの1行として`build/nginx/logs/otel_spans.jsonl`に書きます。`test.sh`は、HTTP/3のクライアントと同じように([HTTP/2とHTTP/3](#http2とhttp3))、`python3 -m pip install --only-binary :all: --require-hashes --target build/otelreceiver -r test/otel/requirements.txt`でパッケージを入れ、このファイルが変わると入れ直します。`test/otel/requirements.in`がバージョンを固定し、`python3 test/h3/lock.py test/otel`が、そのバージョンでPyPIにあるすべてのファイルのハッシュを付けて`requirements.txt`を書きます。`test.sh`は、nginxより先にレシーバーをポート18229で起動し、listenするまで待ち(上限は`NGINX_HEATTIME`秒)、終わるときにpidで止めます。設定のフラグメントは1秒ごとにspanを送り(`interval 1s`)、ケースは、決まった時間ではなく、自分のトレースのspanが届くまで最大60秒待ちます。
+
+設定：`test/conf/conf.d/101-guide-observability.conf`には、`http`ブロックの`otel_exporter`と、ポート18228のserverがあります。モジュールのディレクティブを含むので、`TEST_SH_OTEL`が無いとき、`test.sh`は設定をインストールする前に、スイートのコピーからこのファイルを消します。ケースは、動かなかったことを表示します。
+
+```text
+guide_observability: not run, because TEST_SH_OTEL is not set ("OpenTelemetry" in docs/test/README.md)
+```
+
+`TEST_SH_OTEL=1`のとき、`test.sh`は`load_module modules/ngx_otel_module.so;`でモジュールを読み込みます。動的ビルドでは、ngx_mrubyのモジュールの後に読み込みます。この順序で、ケースが確かめることは変わりません。ngx_mrubyは、自分のlogハンドラをlogフェーズの先頭に置き、リクエストの終わりにspanの属性を読むモジュールのlogハンドラより先に動かすからです。
+
+ケースが確かめること：1つのリクエストが、イベントフィルタを通って、イベントフィルタのガイドにあるモデルAPIの代わりのserver(ポート18226)へ中継されます。ケースは、クライアントが4つのイベントをそのまま受け取ることと、`X-Trace-Id`にトレースのID(`$otel_trace_id`)があることを確かめます。そのうえで、そのトレースのspanが届くのを待ち、spanの名前、リソースの`service.name`、ステータスと、logハンドラが代入した2つのトークン数を、`test/html/guide_observability.expected`と比べます。
+
+CI：このケースを動かすのは、マトリクスのすべてのセルを動かす実行(毎晩の実行、タグの前の確認、ラベル`full-matrix`、`base`なしの「Run workflow」)だけで、そのうちの1つのセルだけです。そのセルは、nginx 1.30.8の動的モジュールで、インストールしたOpenSSL 3.5.9を使い、`--with-openssl-src`を使いません。`test.yml`のステップ「Install the build tools of ngx_otel_module」が、このセルで`cmake`、`pkg-config`、`libc-ares-dev`、`libre2-dev`を入れ、ステップ`script`が`TEST_SH_OTEL`を設定します。同じセルはPRの標準の4セルの1つでもあるので([実行するジョブの選択](#実行するジョブの選択))、条件には実行の種類(`build`が`full`)とセルの両方を使います。ラベルの無いPRの実行では、このケースは動きません。理由は、ビルドが約630MBを取得してセルの時間を数分延ばすこと(下に計測)と、手元で流せる検査は手元で流すというCIの決まりです。入力`valgrind`を付けた毎晩の実行では、このセルは、モジュールを読み込んだnginxをvalgrindの下で動かします。
+
+手元で流すとき：PRの作者は、変更が次のファイルのどれかを変えるとき、PRをreadyにする前にこのケースを流し、結果を「How was this tested」に引用します。
+
+- `src/http/ngx_http_mruby_module.c`(logフェーズの順序と`mruby_variable`)、`src/http/ngx_http_mruby_var.c`(`Nginx::Var`)、`src/http/ngx_http_mruby_event.c`(イベントフィルタ)
+- `nginx_version`と、`test.yml`のマトリクスのnginxのバージョン
+- このケースのファイル：`test.sh`の`TEST_SH_OTEL`の部分、`test/otel/`、`test/t/cases/_otel_receiver.py`、`test/t/cases/guide_observability.rb`、`test/conf/conf.d/101-guide-observability.conf`、`test/html/guide_observability*`のスクリプトと期待する値、このケースを動かす`test.yml`のステップ
+
+macOSでは、CIのセルと同じようにOpenSSL 3.5.9をインストールしたUbuntu 22.04のLinuxのコンテナで、ツリーのコピーに対して流します。
+
+```sh
+D=$HOME/ngx_mruby-otel   # any directory outside the checkout
+rm -rf "$D" && mkdir -p "$D" && git archive HEAD | tar -x -C "$D"
+# The nginx of the cell, as the step "script" of test.yml writes it.
+printf 'NGINX_SRC_MAJOR=1\nNGINX_SRC_MINOR=30\nNGINX_SRC_PATCH=8\nNGINX_SRC_VER=nginx-1.30.8\n' > "$D/nginx_version"
+docker run --rm -v "$D:$D" -w "$D" ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y build-essential rake ruby bison git gperf wget ca-certificates curl zlib1g-dev libpcre3-dev python3-pip cmake pkg-config libc-ares-dev libre2-dev >/dev/null && (cd /tmp && curl -sSfL https://www.openssl.org/source/openssl-3.5.9.tar.gz | tar -xz && cd openssl-3.5.9 && ./config --prefix=/usr/local --libdir=lib --shared zlib -fPIC no-tests >/dev/null && make -j"$(nproc)" build_sw >/dev/null && make install_sw install_ssldirs >/dev/null && ldconfig /usr/local/lib) && TEST_SH_OTEL=1 BUILD_DYNAMIC_MODULE=1 NUM_THREADS_ENV=4 sh test.sh'
+```
+
+2026年12月9日に、arm64のMacで動かしたUbuntu 22.04のコンテナ(Docker Desktop、CIと同じ`NUM_THREADS_ENV=4`)では、ビルドのディレクトリでの初回のモジュールのビルドに、gRPCとopentelemetry-cppの取得を含めて211秒かかりました。同じビルドのディレクトリでの2回目の`test.sh`では、4秒でした。初回のビルドの後、このケースを含む`test.sh`全体は221秒でした。
 
 ### CIのvalgrind
 
@@ -817,6 +892,12 @@ ngx_mrubyは、ハンドラで発生した例外を`error`のレベルでログ�
 | `agent_event_filter` | 50個の`response.output_text.delta`のイベントと`response.completed`から成るResponses APIのストリーム(58イベント)。イベントフィルタが`response.created`と`response.completed`について`agent_event_usage.rb`を実行し、ハンドラは`Nginx::Filter::Event#json`でusageを読む | keep-alive。すべてのストリームが1バイトも違わないことを比べる |
 | `agent_event_oversize` | 同じストリームを、`max_size=1k`のフィルタに通す。`response.completed`のデータはこれより大きいので、Rubyを通らずにクライアントへ届く。nginxはこのイベントについて`info`の行を書くが、ソークのエラーログのレベルは`warn`なので、この行は残らない | keep-alive。すべてのストリームが1バイトも違わないことを比べる |
 
+このほかに、`test/soak/nginx.body_reader.conf`の`/v1/read`を使うシナリオが1つあります。`mruby_output_body_reader`を知らないnginxはこのテンプレートで起動できず、このディレクティブはhttpブロックのすべてのレスポンスにフィルタを入れるので、このテンプレートも独立しています。下の「性能の比較に入れたレスポンスボディの読み取りのシナリオ」を参照してください。
+
+| シナリオ | モック | クライアント |
+|---|---|---|
+| `agent_body_reader` | `proxy_plain_2k`と同じ2 KBのリクエストボディに対し、229バイトのJSONのレスポンスを`Content-Length`付きで返す。`mruby_output_body_reader`がこのボディを保持し、最後のバイトで`agent_body_usage.rb`を実行する。このハンドラは、`Nginx::Filter::Body#json`でusageを読んで2つの変数に入れ、usageが無いときは例外を投げる | keep-alive。すべてのレスポンスが1バイトも違わないことを比べる |
+
 このほかに、`test/soak/nginx.reference.conf`の`/v1/messages`を使うシナリオが1つあります。このテンプレートは、`examples/agent-proxy/`のリファレンス実装のエージェントプロキシを動かします(下の「性能の比較に入れたリファレンス実装のエージェントプロキシのシナリオ」)。
 
 | シナリオ | モック | クライアント |
@@ -837,7 +918,7 @@ keep-aliveのクライアントは、`SOAK_CONCURRENCY`個の接続です。各�
 
 `/v1/plain`、`/v1/route`、`/v1/json_read`、`/v1/json_read_file`は、モックの`/v1/messages`へプロキシします。`/v1/responses/plain`と`/v1/responses/route`は、モックの`/v1/responses`へプロキシします。リクエストのボディは、ちょうど2 KBか64 KBのMessagesのリクエストです。`responses_*`と`agent_responses_*`のシナリオでは、ちょうど2 KBのResponsesのリクエストです。ボディは`MockLLM.request_body`が作り、Responsesのボディには`api: :responses`を渡します。`json_read_last_*`と`agent_json_read_file`のボディは`"model"`をmessagesの後に置き(`model_last: true`)、ほかのボディでは`"model"`が最初のキーです。ストリームのボディには`"stream": true`があります。性能の比較の`json_read_*`のシナリオは、2 KB、64 KB、512 KB、4 MBのMessagesのリクエストを送ります。abortとresetのシナリオには、Responsesに対応するシナリオがありません。nginxは、どちらのAPIのバイトも、同じように中継するからです。
 
-各`agent_*`のシナリオで、ソークテストはnginxより先にモックを起動します。モックのポートは、ベースのポートに2を足した番号です。最後のサンプルの後、ソークテストはモックのカウンタを確かめます。モックが読んだリクエストは、ソークテストが送ったリクエストとちょうど同じ数でなければなりません。その数は1 + `SOAK_WARMUP` + `SOAK_N`です。また、そのすべてのリクエストが、シナリオが決める終わり方で終わっていなければなりません。`agent_stream`、`agent_event_filter`、`agent_event_oversize`では、レスポンスを最後まで書き終えることです。`agent_client_abort`では、nginxが接続を閉じるまでストリームを止めておくか、モックがまだ書いている間に接続が閉じていたことです。`agent_first_byte`では、nginxが接続を閉じるまでリクエストを待たせることです。`agent_upstream_reset`では、接続をリセットすることです。モックが出力したものは`logs/mock.<scenario>.log`に書かれます。
+モックを使う各シナリオ(`agent_*`のシナリオと`reference_stream_50`)で、ソークテストはnginxより先にモックを起動します。モックのポートは、ベースのポートに2を足した番号です。最後のサンプルの後、ソークテストはモックのカウンタを確かめます。モックが読んだリクエストは、ソークテストが送ったリクエストとちょうど同じ数でなければなりません。その数は1 + `SOAK_WARMUP` + `SOAK_N`です。また、そのすべてのリクエストが、シナリオが決める終わり方で終わっていなければなりません。keep-aliveのシナリオ(`agent_stream`、`agent_responses_stream`、`agent_json_read_file`、`agent_event_filter`、`agent_event_oversize`、`agent_body_reader`、`reference_stream_50`)では、レスポンスを最後まで書き終えることです。`agent_client_abort`では、nginxが接続を閉じるまでストリームを止めておくか、モックがまだ書いている間に接続が閉じていたことです。`agent_first_byte`では、nginxが接続を閉じるまでリクエストを待たせることです。`agent_upstream_reset`では、接続をリセットすることです。モックが出力したものは`logs/mock.<scenario>.log`に書かれます。
 
 `agent_upstream_reset`は、`error`のレベルの行を2つ許します。どちらも、モックの`/v1/messages`へのupstreamの接続についての行です。1つ目は`recv() failed (104: Connection reset by peer)`です。nginxは、upstreamの接続のエラーを`error`のレベルで、クライアントの接続のエラーを`info`のレベルでログに書きます。2つ目は`upstream prematurely closed connection`です。バッファリングしないモードで、upstreamがレスポンスの途中で接続を閉じると、nginxはこの行を書きます。これまでの実行で現れたのは1つ目だけです。その行の動作の部分は、「while reading upstream」か「while sending to client」でした。`agent_client_abort`は、`warn`以上のレベルでは何もログに書きません。
 
@@ -948,6 +1029,28 @@ $ ONLY_RUN=1 SOAK_SCENARIOS=sleep,disconnect SOAK_N=100000 sh test/soak/run.sh
 - スキャンの命令の数は、`event_scan_*`から`event_plain_*`を引いた値です。6,667バイトで53,168 Ir、1バイトあたり7.97 Ir(1イベントあたり967 Ir)でした。121,619バイトでは927,514 Ir、1バイトあたり7.63 Ir(1イベントあたり923 Ir)でした。CIの`perf`ジョブのx86-64のランナーでは、50のdeltaで1バイトあたり8.78 Irでした。スキャンは、フィールド名とイベント名を1バイトずつ読み、`data`の行の値ではCRとLFを8バイトずつ探します。モックのイベントは短く(約121バイトで、そのうち26バイトが`event: content_block_delta`)、8バイトずつの探索よりも行ごとの処理の命令の数が大きくなります。50のdeltaのプロファイルでは、リクエストあたり、スキャンの関数が37,326 Ir、各フィールドの始まりと終わりの関数が約7,800 Irでした。
 - Rubyの分の命令の数は、`event_filter_*`から`event_scan_*`を引いた値です。50のdeltaで39,689 Ir、1000のdeltaで46,288 Irでした。計画は`hello`の11,856 IrをHとして目標を決めており、この値はそれぞれ3.3 Hと3.9 Hです。この中には、2回のRubyの実行(上の、Rubyの呼び出しを1回増やしたときの増分では、GCを除いて1回あたり約2,700 Ir)、2つのイベントのデータのコピー、ハンドラの処理が入ります。ハンドラの処理は、`Nginx::Filter::Event.new`、パスの先頭のメンバーだけを読む`#json`、`Nginx::Var`による2つの変数の設定です。
 - Rubyは、どちらの長さでもリクエストあたり2回、指定したイベントでだけ実行されます。aarch64では`ruby_calls`が3.00になります。再利用するfiberのレコードを消す`memset`から、callgrindが`ngx_mrb_start_fiber`への2つ目の入り口(`ngx_mrb_start_fiber'2`、約1,040 Ir)をリクエストごとに1回記録するためです。`ngx_mrb_fiber_init`と`mrb_fiber_new`の呼び出しは2回です。
+
+### 性能の比較に入れたレスポンスボディの読み取りのシナリオ
+
+この節の`body_*`のシナリオは、`proxy_plain_2k`と`proxy_plain_64k`と同じリクエストで、`mruby_output_body_reader`(以下、リーダー。[ディレクティブ](../../directives/README.md#mruby_output_body_reader-and-mruby_output_body_reader_code))を測ります。テンプレートは`test/soak/nginx.body_reader.conf`です。このディレクティブの無いnginxはこの設定で起動しないので、専用のテンプレートにしています。そのため、ディレクティブの無いベースには数値が無く、その行は`n/a (base: unknown directive)`になります。
+
+| シナリオ | location | リーダーがすること |
+|---|---|---|
+| `body_plain_2k`、`body_plain_64k` | `/v1/plain` | 何もしない。このlocationにはリーダーが無いが、設定のほかのlocationにあるので、各レスポンスはリーダーのヘッダフィルタとボディフィルタを通る。どちらのフィルタも、このlocationにリーダーが無いことを確かめて、次のフィルタへ渡す |
+| `body_reader_2k`、`body_reader_64k` | `/v1/read` | モックが`Content-Length`付きで返す229バイトか231バイトのJSONのレスポンスを保持し、最後のバイトでRubyを1回実行する。Rubyのコードは`agent_body_usage.rb`で、`Nginx::Filter::Body#json`でusageを読み、`Nginx::Var`で2つの変数に入れる |
+
+2つのサイズの違いはリクエストのボディで、リーダーはこれを読みません。レスポンスは、どちらも短いJSONのメッセージです。4つのシナリオは、どれもデフォルトのセットに入ります。
+
+最初の測定は2026-12-10です。ベースは`next`の`f67c27f39`、ヘッドはこれらのシナリオを加えたプルリクエスト([#981](https://github.com/matsumotory/ngx_mruby/pull/981))で、バイナリは同じです。nginx 1.31.10、Ubuntu 22.04のgcc 11とvalgrind 3.18.1、aarch64のコンテナで、`PERF_N=20000`で測りました。この表の行では、2つのビルドの差はリクエストあたり2 Ir以下でした。表の値はヘッドのものです。値はリクエストあたりのIrで、GCを除いた値を書き、GCを含む値を括弧に入れて並べます。最後の列は、リクエストあたりの`ngx_mrb_start_fiber`の呼び出し数です。
+
+| リクエスト | `proxy_plain_*` | `body_plain_*` | `body_reader_*` | `body_reader_*`の`ruby_calls` |
+|---|---|---|---|---|
+| 2 KB | 21666 | 21230 | 41655(47147) | 1.00 |
+| 64 KB | 21974 | 21557 | 42161(47654) | 1.00 |
+
+- リーダーの命令の数は、`body_reader_*`から`body_plain_*`を引いた値です。GCを除いて、2 KBで20,425 Ir、64 KBで20,604 Irでした。GCを含むと、25,917 Irと26,097 Irです。計画は`hello`の11,856 IrをHとしており、この値はどちらのサイズでも1.7 Hです。Rubyは、どちらのサイズでもリクエストあたり1回実行されます。
+- `body_reader_2k`から`body_plain_2k`を引いた25,921 Irの内訳を、コードのソースファイルごとに、self costで求めました。使ったのは、ヘッドを別にビルドし、callgrindで測った2つのプロファイルです。このプロファイルの値は、リクエストあたり47,151 Irと21,230 Irでした。`gc.c`以外のmrubyが7,645 Irです。これには、VM、`Nginx::Filter::Body.new`と`#json`と`Nginx::Var`のメソッドの探索、HashとStringの処理が入ります。ngx_mrubyのJSONの読み取り(`src/http/ngx_http_mruby_json.c`)が5,950 Irです。この処理は、`#json`の最初の呼び出しでレスポンスの229バイト全体を検証し、usageのHashを作ります。mrubyの`gc.c`が5,794 Irです。Cライブラリが3,909 Irで、`malloc`と`free`、`memcpy`、`memset`と、gccがインライン展開するヘッダの文字列の関数が入ります。nginxが1,437 Ir、`Nginx::Var`の2つの変数を扱う`src/http/ngx_http_mruby_var.c`が495 Irです。ファイバーでコードを動かす処理など、ngx_mrubyのそのほかのCが440 Irです。リーダー自身のCは252 Irで、この処理は、ボディを専用のバッファに保持し、Rubyのコードを実行した後で解放します。
+- リーダーの無いlocationでは、リーダーのフィルタはリクエストあたり46 Irを使います。そのうち、ヘッダフィルタが20 Irです。ボディフィルタは、レスポンスのバイトを渡す呼び出しと最後のバッファを渡す呼び出しの2回呼ばれ、それぞれ13 Irです。どちらのフィルタも、locationの設定にリーダーが無いことを確かめて、次のフィルタを呼びます。`callgrind_annotate`は、2回のうち1回の命令を、`ngx_http_mruby_body_reader.c`の`ngx_output_chain`という名前で別の行に出します。ディレクティブを外した同じテンプレートでは、nginxはどちらのフィルタも入れません。同じビルドでこの設定を測ると、2 KBは21,467 Ir、64 KBは21,822 Irで、`body_plain_*`より237 Irと265 Ir多くなりました。2 KBだけ別にプロファイルを取ると、差は236 Irで、2つのソースファイルに分かれました。ディレクティブがあるときの`ngx_http_mruby_body_reader.c`の46 Irと、ディレクティブが無いときにCライブラリの`malloc.c`で多く動いた282 Irです。ディレクティブがあると、nginxは起動時に設定をより多く読み込み、ngx_mrubyはリーダーのスクリプトをコンパイルします。そのぶんヒープの状態が変わり、`malloc`の命令の数もその状態で変わります。shared dictのシナリオでも、測らないlocationにハンドラを1つ加えただけで、同じバイナリの差が変わりました。
 
 ### 性能の比較に入れたリファレンス実装のエージェントプロキシのシナリオ
 
@@ -1061,7 +1164,7 @@ Apple siliconでは、これが`arm64`のセルです。`amd64`のセルは、`-
 
 ### 何を測るか
 
-HTTPでは、ソークのkeep-aliveのシナリオ、下の「性能の比較に入れたshared dictを使うシナリオ」の`dict_*`、下のエージェントプロキシのシナリオ、下の「性能の比較に入れた最初のバイトまでのタイムアウトのシナリオ」の`peer_hook_*`と`first_byte_*`、下の「性能の比較に入れたJSONのボディの読み取りのシナリオ」の`json_read_*`、下の「性能の比較に入れたSSEのイベントフィルタのシナリオ」の`event_*`を測ります。ソークのkeep-aliveのシナリオは`hello`、`headers`、`var`、`filter`、`sleep`、`sub_request`、`file`です。
+HTTPでは、ソークのkeep-aliveのシナリオ、下の「性能の比較に入れたshared dictを使うシナリオ」の`dict_*`、下のエージェントプロキシのシナリオ、下の「性能の比較に入れた最初のバイトまでのタイムアウトのシナリオ」の`peer_hook_*`と`first_byte_*`、下の「性能の比較に入れたJSONのボディの読み取りのシナリオ」の`json_read_*`、下の「性能の比較に入れたSSEのイベントフィルタのシナリオ」の`event_*`、下の「性能の比較に入れたレスポンスボディの読み取りのシナリオ」の`body_*`を測ります。ソークのkeep-aliveのシナリオは`hello`、`headers`、`var`、`filter`、`sleep`、`sub_request`、`file`です。
 
 TCPでは`stream_sleep`を測ります。`disconnect`は測りません。
 

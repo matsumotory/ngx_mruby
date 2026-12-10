@@ -1,9 +1,9 @@
 # Use cases
 
-Each use case below has a sample that CI runs, on this page or on the
-guide it links to, or is marked untested with the reason. A sample shows
-the files of a test of this repository and the response that the test
-compares on every CI run (3.5 of the site proposal).
+Each use case below has a sample that the test suite runs, on this page
+or on the guide it links to, or is marked untested with the reason. A
+sample shows the files of a test of this repository and the response that
+the test compares (3.5 of the site proposal).
 
 ## Hello world
 
@@ -148,6 +148,13 @@ The link is a hash in Redis, for example with `redis-cli`:
 HSET /dropbox/aaabbbcccddd file /files/hoge.html
 HSET /dropbox/aaabbbcccddd expire 1900000000
 ```
+
+## Certificate per server name
+
+A handshake handler sends each TLS client the certificate of the server
+name that it asked for, from a table that nginx read with its
+configuration. The sample is on the guide
+[Choose the certificate by server name](../guides/certificate-lookup.md).
 
 ## Articles and other examples
 

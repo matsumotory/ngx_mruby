@@ -1,6 +1,15 @@
 ---
+import fs from 'node:fs';
+import path from 'node:path';
+import { BASE, pageOfRoute } from '../../scripts/lib/site.mjs';
 import { getHead } from './head.mjs';
 const route = Astro.locals.siteRoute;
+const { page } = pageOfRoute(JSON.parse(fs.readFileSync(path.join(process.cwd(), 'generated/pages.json'), 'utf8')), Astro.url.pathname.slice(BASE.length).replace(/^\/|\/$/g, ''));
+const markdown = page && !page.home ? `${BASE}/markdown/${page.route || 'index'}.md` : null;
+const llms = `${BASE}${route.locale === 'ja' ? '/ja' : ''}/llms.txt`;
 const head = route.head ?? getHead(route, Astro);
 ---
 {head.map(({ tag: Tag, attrs, content }) => <Tag {...attrs} set:html={content} />)}
+
+<link rel="describedby" type="text/plain" href={llms} />
+{markdown && <link rel="alternate" type="text/markdown" href={markdown} />}

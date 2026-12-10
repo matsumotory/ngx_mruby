@@ -2,8 +2,8 @@
 #
 # The checks of the site that a pull request runs locally before it is
 # marked ready ("Site CI" in docs/test/README.md). Pull requests do not run
-# site.yml: the owner decided on 2026-11-02 that CI does not repeat the
-# checks that run locally. This script runs the checks of the build job of
+# site.yml, because CI does not repeat the checks that run locally
+# ("Decisions" of docs/HANDOFF.md, 2026-11-02). This script runs the checks of the build job of
 # site.yml, and every browser check, which no CI job runs, on every page.
 #
 #   npm run check:ci        # in site/: everything below

@@ -2,7 +2,7 @@
 
 **Development version.** This page describes ngx_mruby v3 on the branch
 `next`, published as pre-releases of v3.0.0: the current stable line is
-v2. The recipes below and the reference proxy run on v3.0.0-beta.1 and on
+v2. The recipes below and the reference proxy run on v3.0.0-rc.1 and on
 `next`, and CI checks them. The diagrams show the steps of the model API
 relay that [the v3 plan](../proposals/v3-plan.md#agent-proxy-the-v3-use-case)
 builds for v3.0.0, as they run on `next`.
@@ -428,10 +428,13 @@ http {
 
 `$otel_trace_id` gives the id of the trace to `log_format`, so that a line of
 the access log leads to its trace. The token counts are assigned by the log
-handler; whether a span attribute sees them depends on the order in which
-nginx runs the module's handler and ngx_mruby's at the end of the request,
-which this repository has not tested. This repository does not build the
-module, and no test runs this configuration.
+handler, and a span attribute that reads their variables sees them: the
+mruby log handlers run before the log handler of the module, which reads
+the attributes at the end of the request. The test of
+[the observability guide](observability.md) builds the module against the
+nginx of the test and checks this with an event filter and a log handler;
+it does not run this configuration of the reference proxy. That guide also
+shows how to build the module and its limits.
 
 <a id="the-request-in-v30"></a>
 

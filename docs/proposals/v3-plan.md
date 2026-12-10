@@ -18,7 +18,8 @@ the condition that step 7 adds for `v3.0.0-rc.1` and v3.0.0 were decided
 on 2026-12-03 (section 7, item 16). The condition that step 8 adds for
 `v3.0.0-rc.1` was decided on 2026-12-07 (section 7, item 17), when item 3
 was amended as well; the targets in section 8 stay proposals. Items 1 and 6 of section 7 were amended and item 15 adopted on
-2026-10-29. The handler-code frame decision of 2026-10-15 is recorded in
+2026-10-29. Item 13 of section 7 and the paragraph "Protocol scope" of
+section 4 were amended on 2026-12-09 to include the Gemini API. The handler-code frame decision of 2026-10-15 is recorded in
 section 7, item 14 (#502). Facts cite a file and line or a URL with its
 date. Statements marked "unverified" come from reading code only and still
 need a build and a test. The state of each step is in `docs/HANDOFF.md`,
@@ -386,7 +387,7 @@ use case in "Agent proxy: the v3 use case" at the end of this section.
 | Candidate | Impact | Evidence |
 |---|---|---|
 | Dynamic module as the default artifact: `--with-compat`, one `.so` per nginx version (stable and mainline, x86_64 and aarch64), built in CI for Debian and Alpine (musl). Static build remains documented. Done (#926): the `.so` reaches users inside the images of the next row, not as release assets ([distribution.md](archive/distribution.md), decision 1). | none | 3.1, 3.7 |
-| OCI images on GHCR based on the official nginx images (`load_module`), with provenance and SBOM. Done (#926): `images.yml` builds them for each v3 tag ([distribution.md](archive/distribution.md)). | none | 3.1, 2.5 |
+| OCI images on GHCR based on the official nginx images (`load_module`), with provenance and SBOM. Done (#926): `images.yml` builds them for each v3 tag ([distribution.md](archive/distribution.md)). v3.0.0 publishes no `-otel` variant with `ngx_otel_module` (decided on 2026-12-07, decision 2 of that entry under "Decisions" in [HANDOFF](../HANDOFF.md#decisions)): the module is not part of ngx_mruby, nginx.org packages it as `nginx-module-otel`, and [the observability guide](../guides/observability.md) builds it against the nginx that loads it, while each image variant adds builds and checks to every release. | none | 3.1, 2.5 |
 | A `nginx/docker-nginx/modules` definition so users can add `ngx_mruby` with `ENABLED_MODULES`. Not now: it needs a `config` that builds mruby by itself; taken up when a user asks ([distribution.md](archive/distribution.md), section 13). | none | 3.1, 2.5 |
 | Releases: tag `vX.Y.Z`, draft release with source tarball (gems vendored), attestations and SBOM, then publish; Immutable Releases; never rename a tag (#527). Done (#926) without `.so` assets: `tarball.yml` attaches the tarball to the draft ("The tarball and the images of a v3 release" in [docs/releases/README.md](../releases/README.md)); the owner turns on Immutable Releases before the first release that carries it. | none | 3.7, 2.5 |
 | deb/rpm through `pkg-oss` `build_module.sh`; Alpine `_add_module` compatibility by keeping the tarball layout stable. Homebrew out of scope. Not now: both build from `--add-dynamic-module` alone, which ngx_mruby's build does not support ([distribution.md](archive/distribution.md), section 13). | none | 3.7 |
@@ -442,8 +443,14 @@ comparisons against the baselines below and covers throughput, latency and
 memory per open stream.
 
 **Protocol scope** (section 7, item 13): pass-through of the Anthropic
-Messages API and the OpenAI Responses API, including their streamed
-responses (server-sent events, SSE). The proxy reads requests (headers and
+Messages API, the OpenAI Responses API and the Gemini API
+(`generateContent` and `streamGenerateContent` of the Gemini Developer
+API, in the scope since 2026-12-09), including their streamed responses
+(server-sent events, SSE). The reference proxy below relays the first two;
+the API key track of the agent kit (`docs/proposals/agent-kit.md`) relays
+the Gemini API for Antigravity CLI, whose stream carries `usageMetadata` in
+every event, which the event filter reads as it reads the usage of the
+other two. The proxy reads requests (headers and
 fields of the JSON body) and the events of a stream that its configuration
 lists, one complete SSE event at a time. It changes only what belongs to the
 gateway: it replaces the client's credential with the provider's, sets
@@ -457,7 +464,7 @@ upstream error that the proxy passes to the client keeps its body
 unchanged; on an upstream 529, the proxy may instead send the request to
 the fallback location of another provider (`error_page 529 = @name`,
 section 8). It does not reimplement either API and does not translate
-between them. Other wire formats (Gemini, OpenAI Chat Completions) and
+between them. Other wire formats (OpenAI Chat Completions) and
 upstreams that need translation or request signing (Amazon Bedrock
 InvokeModel, Google Cloud rawPredict, AWS SigV4) are not part of the scope.
 Neither is the WebSocket transport of the Responses API: nginx relays an
@@ -727,11 +734,15 @@ demand from users.
 8. **Capabilities on demand** (Pillar C, the rows that step 7 does not
    schedule): SSL repositioning, read-only TLS facts and stream phases only
    when asked. `v3.0.0-rc.1` when the site and the examples are complete
-   (section 7, item 17, decided on 2026-12-07): the v3 development banner,
-   the observability and certificate-lookup guides, an empty `NOTES_ONLY`
-   of the Japanese line check, the examples check on Docker Desktop for
-   Mac, and the run of Claude Code and Codex against the reference agent
-   proxy, which is among those examples (on parts (a) to (c) of step 7).
+   (section 7, item 17, decided on 2026-12-07): the v3 development banner
+   (done by #970), the observability and certificate-lookup guides (done
+   by #965 and #962), an empty `NOTES_ONLY` of the Japanese line check
+   (done by #970), the examples check on Docker Desktop for Mac (done by
+   #961), and the run of Claude Code and Codex against the reference agent
+   proxy, which is among those examples (on parts (a) to (c) of step 7;
+   done with #945). Every condition was met, and `v3.0.0-rc.1` was
+   published as a pre-release on 2026-12-10, at `23c19fb0e`, the merge of
+   the check of "Before the tag" in `docs/releases/README.md` (#978).
 
 <a id="7-decisions-made-by-the-owner-on-2026-10-03-2026-10-04-and-2026-10-15"></a>
 
@@ -741,7 +752,9 @@ Items 1 to 11 were adopted on 2026-10-03, items 12 and 13 on 2026-10-04,
 and item 14 on 2026-10-15. The amendments to items 1 and 6 and the
 decisions in item 15 were adopted on 2026-10-29. Item 16 was adopted on
 2026-12-03. Item 17 and the amendment of item 3 were adopted on
-2026-12-07. Item 18 was adopted on 2026-12-08.
+2026-12-07. Item 18 was adopted on 2026-12-08. Item 13 was amended on
+2026-12-09 to include the Gemini API, with the paragraph "Protocol scope"
+of section 4.
 
 1. mruby target for v3: **4.1.0** (4.1.0-rc2, which contains the
    #7032 fix, until released), not 4.0.0, because 4.1 fixes GC registration counting that the
@@ -810,20 +823,32 @@ decisions in item 15 were adopted on 2026-10-29. Item 16 was adopted on
     long streamed responses, and the perf and soak lanes on `next` already
     measure its baselines (#554).
 13. Protocol scope of the agent proxy: **pass-through of the Anthropic
-    Messages API and the OpenAI Responses API**, including their streamed
-    (SSE) responses. The proxy reads requests and the events of a stream
-    that it lists. It changes only what belongs to the gateway: the
-    credential, `Host` and SNI of the upstream it chooses, and its own
-    responses (errors and `GET /v1/models`). It forwards the `anthropic-*`
-    request headers, the request body fields and every event unchanged. An
-    upstream error that it passes to the client keeps its body unchanged;
-    on a 529, it may instead send the request to the fallback location of
-    another provider (section 8). It does not reimplement the APIs. These are
-    the APIs that Claude Code sends to a gateway and that Codex speaks
-    (section 4), and Claude Code's gateway guide asks a gateway to pass the
-    headers, body fields, events and error bodies through unchanged.
-    Pass-through keeps ngx_mruby's part to decisions on requests and events,
-    and leaves the semantics of the APIs to their providers.
+    Messages API, the OpenAI Responses API and, since 2026-12-09, the Gemini
+    API** (`generateContent` and `streamGenerateContent` of the Gemini
+    Developer API), including their streamed (SSE) responses. The proxy
+    reads requests and the events of a stream that it lists. It changes only
+    what belongs to the gateway: the credential, `Host` and SNI of the
+    upstream it chooses, and its own responses (errors and `GET
+    /v1/models`). It forwards the `anthropic-*` request headers, the request
+    body fields and every event unchanged. An upstream error that it passes
+    to the client keeps its body unchanged; on a 529, it may instead send
+    the request to the fallback location of another provider (section 8). It
+    does not reimplement the APIs. The first two are the APIs that Claude
+    Code sends to a gateway and that Codex speaks (section 4), and Claude
+    Code's gateway guide asks a gateway to pass the headers, body fields,
+    events and error bodies through unchanged. Pass-through keeps
+    ngx_mruby's part to decisions on requests and events, and leaves the
+    semantics of the APIs to their providers.
+    The API key track of the agent kit (`docs/proposals/agent-kit.md`)
+    relays the Gemini API for Antigravity CLI. The Gemini API was added to
+    this scope on 2026-12-09, after a session checked that the CLI
+    in API key mode sends `POST
+    <base>/v1beta/models/<model>:streamGenerateContent?alt=sse` to a local
+    `http://127.0.0.1` base URL with the key in `X-Goog-Api-Key`, and that
+    every event of the uncompressed stream carries `usageMetadata`. The
+    track therefore has the shape of those of Claude Code and Codex, and
+    reads the usage with the SSE event filter, with nothing added to
+    ngx_mruby (the decision is in "Decisions" of `docs/HANDOFF.md`).
 
 14. Frame of handler code (#502), decided on 2026-10-15: **keep the
     top-level frame**. Handler code keeps running as the top-level code of
@@ -890,12 +915,13 @@ decisions in item 15 were adopted on 2026-10-29. Item 16 was adopted on
       in item 17, and the targets in section 8, which stay proposals.
 17. What else `v3.0.0-rc.1` waits for, decided on 2026-12-07.
     - The site and the examples are complete: the banner of 3.4 of the
-      site proposal that says that 3.x is in development; the
-      observability guide (`ngx_otel_module`) and the certificate-lookup
-      guide; an empty `NOTES_ONLY` in
-      `site/scripts/check-japanese-lines.mjs`; `examples/check_example.py`
-      that does not stop on Docker Desktop for Mac; and the run of Claude
-      Code and Codex against the reference proxy below.
+      site proposal that says that 3.x is in development (done by #970);
+      the observability guide (`ngx_otel_module`, done by #965) and the
+      certificate-lookup guide (done by #962); an empty `NOTES_ONLY` in
+      `site/scripts/check-japanese-lines.mjs` (done by #970);
+      `examples/check_example.py` that does not stop on Docker Desktop for
+      Mac (done by #961); and the run of Claude Code and Codex against the
+      reference proxy below (done with #945). All of them are met.
     - The condition of item 16 holds: (a) by #898, (b) by #930 and #931,
       (c) by #899 and the reference proxy by #933.
     - The target of the Ruby share of the event filter (1 H, section 8) is
@@ -920,8 +946,8 @@ decisions in item 15 were adopted on 2026-10-29. Item 16 was adopted on
 
 18. Direction of v3, decided on 2026-12-08: **specialize in the AI
     gateway layer** for applications that combine models, agents and MCP
-    components. The owner expects HTTP forwarding to become basic
-    infrastructure and more of the decisions that operators need to move
+    components. Its working hypothesis: HTTP forwarding becomes basic
+    infrastructure, and more of the decisions that operators need move
     to the layer that connects those components. The model API relay in
     v3.0.0-beta.1 is the first implemented part of the direction. The
     wider uses, including MCP tool authorization, retain the status and
@@ -1016,7 +1042,16 @@ nginx spends to relay one more event (section 4).
       1 H. The number of Ruby calls meets its condition: two runs per
       request at both lengths. This target is not a condition of
       `v3.0.0-rc.1` (section 7, item 17): the check pull request of rc.1
-      measures the current values and records them.
+      measures the current values and records them. Measured for rc.1 on
+      2026-12-10 on the tip of `next` (`70c821a6e`), in an `ubuntu:22.04`
+      container on linux/arm64 (`PERF_N=20000` at 50 deltas, `PERF_N=4000`
+      at 1000): 39,558 Ir (3.3 H) at 50 deltas and 46,005 (3.9 H) at
+      1000, without the GC; with the `hello` of the 50-delta run (10,537
+      Ir without the GC) as H, 3.8 H and 4.4 H. The target is still missed.
+      `v3.0.0-beta.1`, measured in the same runs, had 39,459 and 46,092.
+      Ruby still runs twice per request (`ruby_calls` 3.00; "SSE event
+      filter scenarios in the comparison" in `docs/test/README.md` says
+      why the count is not 2.00).
     - One dictionary operation: at most 0.1 H.
 
     The reference proxy end to end (2 KB body, 50-event stream) is recorded,

@@ -7,6 +7,10 @@
 // - every v2 page carries the v2 banner of 3.4 (data-banner="v2"), in
 //   the language of the page, with its link to the v3 documentation; no
 //   v3 page carries it;
+// - until the v3.0.0 tag exists, every v3 page (home, fallback and 404
+//   included) has one localized development banner linking to v2 docs,
+//   before its title and before any separate unreleased-note banner;
+//   v2 pages never carry it, and it disappears after the stable tag;
 // - the banner of a release that is not out yet (3.4,
 //   data-banner="unreleased"): a v3 page of the release notes
 //   (/releases/vX.Y.Z/ and /ja/releases/vX.Y.Z/) carries it when the git
@@ -197,6 +201,35 @@ function checkUnreleased(all, where, ja) {
   unreleased++;
 }
 
+// The development status of the documentation line is distinct from the
+// release status of the version described by a release-note page.
+let developmentBanners = 0;
+function checkDevelopment(all, where, ja) {
+  const found = all.filter((e) => attr(e, 'dataBanner') === 'v3');
+  const expected = !where.startsWith(`/${V2_DIR}/`) && !tags.includes('v3.0.0');
+  if (found.length !== (expected ? 1 : 0)) {
+    problems.push(`${where}: ${found.length} v3 development banners, expected ${expected ? 1 : 0}`);
+    return;
+  }
+  if (!expected) return;
+  const [banner] = found;
+  const text = ja
+    ? 'v3系は開発中です。現在の安定版はv2系です。安定版は、v2系のドキュメントを読んでください。'
+    : 'v3 is in development. The current stable release is v2. Read the v2 documentation.';
+  const got = textContent(banner).replace(/\s+/g, ' ').trim();
+  if (got !== text) problems.push(`${where}: development banner says "${got}", not "${text}"`);
+  const links = elements(banner).filter((e) => e.tagName === 'a');
+  const target = ja ? '/v2/ja/' : '/v2/';
+  if (links.length !== 1 || attr(links[0], 'href') !== target) problems.push(`${where}: development banner must link once to ${target}`);
+  if (!hasClass(banner, 'site-banner') || banner.properties?.dataPagefindIgnore === undefined) problems.push(`${where}: development banner must use site-banner and stay out of search`);
+  if (attr(banner, 'lang') !== (ja ? 'ja' : 'en')) problems.push(`${where}: development banner has the wrong language`);
+  const title = all.findIndex((e) => e.tagName === 'h1');
+  const note = all.findIndex((e) => attr(e, 'dataBanner') === 'unreleased');
+  const at = all.indexOf(banner);
+  if (title < 0 || at >= title || (note >= 0 && at >= note)) problems.push(`${where}: development banner must precede the title and unreleased-note banner`);
+  developmentBanners++;
+}
+
 let banners = 0;
 for (const file of files2) {
   const tree = readHtml(path.join(opt.dist, file));
@@ -207,6 +240,7 @@ for (const file of files2) {
   if (!canonical || !attr(canonical, 'href').startsWith(`${SITE_URL}/${prefix}`)) {
     problems.push(`${where}: its canonical URL ${canonical ? attr(canonical, 'href') : '(none)'} is not under ${SITE_URL}/${prefix}`);
   }
+  checkDevelopment(all, where, ja);
   checkUnreleased(all, where, ja);
   checkReleaseOrder(all, where, ja);
   checkGuideOrder(all, where, ja);
@@ -242,6 +276,7 @@ for (const file of files3) {
   const all = elements(tree);
   if (all.some((e) => attr(e, 'dataBanner') === 'v2')) problems.push(`${where}: a v3 page carries the v2 banner`);
   const ja = langOf(tree) === 'ja';
+  checkDevelopment(all, where, ja);
   checkUnreleased(all, where, ja);
   checkReleaseOrder(all, where, ja);
   checkGuideOrder(all, where, ja);
@@ -378,5 +413,5 @@ if (opt.browser) {
 finish(
   'check-v2',
   problems,
-  `${pages.length} v2 pages of ${String(commit).slice(0, 12)}, ${files2.length} HTML files under /v2/ with ${banners} banners and version links to /docs/, ${files3.length} v3 pages without it and with version links to /v2/; ${unreleased} v3 pages of release notes without a tag carry the banner of an unreleased version (newest stable tag ${stable}); ${sidebars} sidebars list the release notes from the newest; the guides of ${guideOrders.size} sidebars follow their documentation index (${[...guideOrders.values()].map((g) => g.length).join(', ')} guides); ${opt.browser ? `${searched} of ${SEARCHES.length} searches in Chromium showed results, ${rows} of ${ROWS.length} pages open with their row of the sidebar in view, and ${menuRows} of ${ROWS.length} show it in view when the menu opens at ${PHONE.width} px` : 'search and the scroll of the sidebar not checked (--no-browser)'}`,
+  `${pages.length} v2 pages of ${String(commit).slice(0, 12)}, ${files2.length} HTML files under /v2/ with ${banners} banners and version links to /docs/, ${files3.length} v3 pages without it and with version links to /v2/, ${developmentBanners} development banners; ${unreleased} v3 pages of release notes without a tag carry the banner of an unreleased version (newest stable tag ${stable}); ${sidebars} sidebars list the release notes from the newest; the guides of ${guideOrders.size} sidebars follow their documentation index (${[...guideOrders.values()].map((g) => g.length).join(', ')} guides); ${opt.browser ? `${searched} of ${SEARCHES.length} searches in Chromium showed results, ${rows} of ${ROWS.length} pages open with their row of the sidebar in view, and ${menuRows} of ${ROWS.length} show it in view when the menu opens at ${PHONE.width} px` : 'search and the scroll of the sidebar not checked (--no-browser)'}`,
 );

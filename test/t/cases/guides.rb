@@ -11,8 +11,9 @@
 # upstream servers 18216 and 18217), 80-guide-access-log.conf (18218),
 # 81-guide-subrequest.conf (18219), 82-guide-upstream-headers.conf (18221,
 # its upstream 18222), 83-guide-pattern-matching.conf (18223),
-# 84-guide-body-json.conf (18224) and 85-guide-event-filter.conf (18225, the
-# stand-in of its upstream 18226).
+# 84-guide-body-json.conf (18224), 85-guide-event-filter.conf (18225, the
+# stand-in of its upstream 18226), 86-guide-certificate.conf (18227, TLS)
+# and 103-guide-body-reader.conf (18233, the stand-in of its upstream 18234).
 
 t = SimpleTest.new "ngx_mruby test: the samples of the guides of the site"
 
@@ -200,6 +201,45 @@ t.assert('guide: event filter', 'the stream and the line of logs/guide_usage.log
   t.assert_equal '{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":12}}', got_body[/^data: (.*message_delta.*)$/, 1]
   lines = File.open(log) { |f| f.seek(offset); f.read.to_s }
   t.assert_equal guide_lines('guide_event_filter.expected').join("\n"), lines
+end
+
+# The body reader: the client gets the answer of the stand-in MCP server
+# unchanged, chunked, and access_log writes the names of the tools that the
+# reader read from it (guide_body_reader.expected).
+t.assert('guide: body reader', 'the answer and the line of logs/guide_mcp_tools.log') do
+  log = File.join(ENV['NGINX_INSTALL_DIR'], 'logs', 'guide_mcp_tools.log')
+  offset = File.exist?(log) ? File.size(log) : 0
+  request = '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+  status, raw = tcp_client(18233, "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:18233\r\nContent-Type: application/json\r\nContent-Length: #{request.bytesize}\r\nConnection: close\r\n\r\n#{request}")
+  got_status, got_fields, got_body = guide_parse(raw)
+  t.assert_equal 'EOF', status
+  t.assert_equal 'HTTP/1.1 200 OK', got_status
+  t.assert_equal 'chunked', got_fields['transfer-encoding']
+  t.assert_equal %w[search fetch], got_body.scan(/"name":"([^"]*)"/).flatten
+  t.assert_equal '{"jsonrpc":"2.0","id":1,"result":{"tools":[', got_body[0, 43]
+  # nginx can close the connection before it writes the log line, when it
+  # closes with a lingering close after the request body: wait for the line
+  lines = ''
+  50.times do
+    lines = File.open(log) { |f| f.seek(offset); f.read.to_s }
+    break if lines.end_with?("\n")
+    sleep 0.1
+  end
+  t.assert_equal guide_lines('guide_body_reader.expected').join("\n"), lines
+end
+
+# The certificate chosen by server name: the case connects with the openssl
+# command to port 18227 once with each server name of the table, once with
+# a name that the table does not have, and once without a server name, and
+# writes the CN of the subject of the certificate that nginx sent beside the
+# name (guide_certificate.expected).
+t.assert('guide: certificate lookup', 'the certificate that port 18227 sends for each server name') do
+  lines = ['a.example.test', 'b.example.test', 'c.example.test', nil].map do |name|
+    sni = name ? "-servername #{name}" : '-noservername'
+    subject = `openssl s_client #{sni} -connect 127.0.0.1:18227 < /dev/null 2> /dev/null | openssl x509 -noout -subject -nameopt RFC2253 2> /dev/null`
+    "#{name || '(no server name)'} #{subject[/CN=[^,\n]*/]}\n"
+  end
+  t.assert_equal File.open(html_path('guide_certificate.expected')) { |f| f.read }, lines.join
 end
 
 t.report

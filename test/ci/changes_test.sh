@@ -56,6 +56,12 @@ expect "shared dictionary template is a shared measurement input" \
 expect "first-byte deadline template is a shared measurement input" \
     "code=false tests=true docs=false site=false examples=false workflows=false dist=false soak=true perf=true build=standard" \
     test/soak/nginx.first_byte.conf
+expect "SSE event filter template is a shared measurement input" \
+    "code=false tests=true docs=false site=false examples=false workflows=false dist=false soak=true perf=true build=standard" \
+    test/soak/nginx.event.conf
+expect "body reader template is a shared measurement input" \
+    "code=false tests=true docs=false site=false examples=false workflows=false dist=false soak=true perf=true build=standard" \
+    test/soak/nginx.body_reader.conf
 expect "reference agent proxy template is a shared measurement input" \
     "code=false tests=true docs=false site=false examples=false workflows=false dist=false soak=true perf=true build=standard" \
     test/soak/nginx.reference.conf

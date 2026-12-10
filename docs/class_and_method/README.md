@@ -25,6 +25,7 @@ __Notice__: `ngx_mruby_mrblib` is a required mrbgem and a part of The HTTP modul
 - [Nginx::Headers_out Class](#nginxheaders_out-class)
 - [Nginx::Filter Class](#nginxfilter-class)
 - [Nginx::Filter::Event Class](#nginxfilterevent-class)
+- [Nginx::Filter::Body Class](#nginxfilterbody-class)
 - [Nginx::Upstream Class](#nginxupstream-class)
 - [Nginx::SharedDict Class](#nginxshareddict-class)
 - [Nginx::Async Class](#nginxasync-class)
@@ -50,19 +51,20 @@ in the release notes of v3.0.0 lists what raised before.
 
 The handlers of a request are `mruby_set` and `mruby_set_code` (an mruby_set
 handler); the post_read, server rewrite, rewrite, access and content handlers
-(the phase handlers); the log handlers; and the output header, body and event filters.
+(the phase handlers); the log handlers; and the output header, body and event filters and body readers.
 
 | Methods | Where they work | Elsewhere in a request |
 |---|---|---|
 | Reading the request: the getters of `Nginx::Request` (`uri`, `args`, `method`, `get_body`, `body_json` and the others), `Nginx::Headers_in#[]` and `#all`, `Nginx::Headers_out#[]` and `#all`, the reads of `Nginx::Var`, `Nginx::Connection`, the getters of `Nginx::Server` | every handler and filter of a request | none |
-| Changing the request: `Nginx::Request#uri=`, `#args=`, `#method=`, `#request_line=`, `Nginx::Headers_in#[]=` and `#delete` | an mruby_set handler and the phase handlers | log handlers and output filters raise |
+| Changing the request: `Nginx::Request#uri=`, `#args=`, `#method=`, `#request_line=`, `Nginx::Headers_in#[]=` and `#delete` | an mruby_set handler and the phase handlers | log handlers, output filters and body readers raise |
 | Assigning variables: `Nginx::Var#NAME=`, `Nginx::Var#set` | every handler and filter of a request | none |
-| The head of the response: `Nginx::Headers_out#[]=` and `#delete`, `Nginx.status_code=`, `Nginx.return` and `Nginx.send_header` with a status (a value from 0 up), `Nginx::Request#content_type=` | every handler and filter of a request but a log handler, while nginx has not sent the response header | log handlers raise, and so do the other handlers once nginx has sent the response header (`... is not available after the response header is sent`) |
-| Output: `Nginx.rputs`, `Nginx.echo` | the phase handlers and body filters | mruby_set handlers, log handlers, header filters and event filters raise |
+| The head of the response: `Nginx::Headers_out#[]=` and `#delete`, `Nginx.status_code=`, `Nginx.return` and `Nginx.send_header` with a status (a value from 0 up), `Nginx::Request#content_type=` | every handler and filter of a request but a log handler and a body reader, while nginx has not sent the response header | log handlers and body readers raise, and so do the other handlers once nginx has sent the response header (`... is not available after the response header is sent`) |
+| Output: `Nginx.rputs`, `Nginx.echo` | the phase handlers and body filters | mruby_set handlers, log handlers, header filters, event filters and body readers raise |
 | The body of a body filter: `Nginx::Filter#body`, `#body=`, `#output` | body filters | every other handler raises (`... can only be used in an output body filter`) |
 | The event of an event filter: `Nginx::Filter::Event#name`, `#data`, `#json` | event filters | every other handler raises (`... can only be used in an output event filter`) |
-| `Nginx.redirect` | with a URL, every handler and filter of a request but an event filter; with a local URI, the phase handlers (see [Nginx.redirect](#nginxredirecturl_or_internal_location-http_statusnginxhttp_moved_temporarily)) | event filters raise; a local URI raises in mruby_set handlers, log handlers, header filters and body filters, and in Ruby code of a phase handler that runs outside its fiber |
-| `Nginx::Async.sleep`, `Nginx::Async::HTTP.sub_request` | see [Nginx::Async Class](#nginxasync-class) | log handlers and output filters raise; `sub_request` also in an mruby_set handler |
+| The body of a body reader: `Nginx::Filter::Body#data`, `#json`, `#size`, `#truncated?`, `#content_encoding` | body readers | every other handler raises (`... can only be used in an output body reader`) |
+| `Nginx.redirect` | with a URL, every handler and filter of a request but an event filter and a body reader; with a local URI, the phase handlers (see [Nginx.redirect](#nginxredirecturl_or_internal_location-http_statusnginxhttp_moved_temporarily)) | event filters and body readers raise; a local URI raises in mruby_set handlers, log handlers, header filters and body filters, and in Ruby code of a phase handler that runs outside its fiber |
+| `Nginx::Async.sleep`, `Nginx::Async::HTTP.sub_request` | see [Nginx::Async Class](#nginxasync-class) | log handlers, output filters and body readers raise; `sub_request` also in an mruby_set handler |
 | `Nginx.return` and `Nginx.send_header` with a return code below 0 (`Nginx::DECLINED`), `Nginx::Request#unparsed_uri=`, `#protocol=`, `Nginx::Upstream`, `Nginx::Async::HTTP.last_response`, `Nginx::Request#sub_request?`, `Nginx::Request#store` | every handler and filter of a request | none |
 | `Nginx::SharedDict` | every handler and filter of a request, `mruby_init_worker*`, `mruby_exit_worker*` and `mruby_ssl_handshake_handler*`; while nginx reads the configuration (`mruby_init*`, `mruby_server_context_handler_code`), every method but `[]` raises `RuntimeError` | none |
 | `Nginx.log`, `Nginx.errlogger`, the constants, `Nginx.module_name` and the other methods that need no request | everywhere | none |
@@ -547,8 +549,8 @@ It's provided to write portable code for [mod_mruby](https://github.com/matsumot
 Returns nginx build configuration as a string. It's same as output of `nginx -V` configure arguments.
 
 ```ruby
-Nginx.echo Nginx.configure #=>  --add-module=/home/matsumoto_r/DEV/ngx_mruby \
-                           #    --add-module=/home/matsumoto_r/DEV/ngx_mruby/dependence/ngx_devel_kit \
+Nginx.echo Nginx.configure #=>  --add-module=/path/to/ngx_mruby \
+                           #    --add-module=/path/to/ngx_mruby/dependence/ngx_devel_kit \
                            #    --prefix=/usr/local/nginx-1.4.4
 ```
 
@@ -1185,10 +1187,10 @@ Nginx.echo r.filename #=> /usr/local/nginx-1.4.4/html/hello
 Returns the user name of the Basic authentication.
 
 ```ruby
-# curl http://127.0.0.1/hello?a=1 -u matsumoto_r
+# curl http://127.0.0.1/hello?a=1 -u alice
 
 r = Nginx::Request.new
-Nginx.echo r.user #=> matsumoto_r
+Nginx.echo r.user #=> alice
 ```
 
 ### Nginx::Request#read_body -> integer 
@@ -1888,6 +1890,43 @@ e = Nginx::Filter::Event.new
 e.json("usage", "output_tokens")  # message_delta of the Messages API
 e.json("message", "usage")        # message_start, a Hash
 ```
+
+# Nginx::Filter::Body Class
+
+Since v3.0.0. The code of [mruby_output_body_reader](../directives/README.md#mruby_output_body_reader-and-mruby_output_body_reader_code) runs once at the end of a response, and `Nginx::Filter::Body.new` reads the body that the reader kept. Anywhere else its methods raise a `RuntimeError` (`Nginx::Filter::Body#data can only be used in an output body reader`).
+
+```ruby
+b = Nginx::Filter::Body.new
+if b.truncated?
+  Nginx.log Nginx::LOG_WARN, "a body of #{b.size} bytes is larger than max_size"
+else
+  Nginx::Var.new.tool_count = (b.json("result", "tools") || []).size.to_s
+end
+```
+
+## Instance Methods
+
+### Nginx::Filter::Body#data -> string or nil
+
+Returns the kept part of the body, as bytes (a String that is not checked as UTF-8): the whole body, or its first `max_size` bytes when `#truncated?` is `true`, and an empty String for an empty body. Returns `nil` for a response with a `Content-Encoding` other than `identity`, which the reader does not keep, and when the reader could not allocate the memory for the body (nginx then logs it at the `error` level).
+
+### Nginx::Filter::Body#json(*path) -> object
+
+Returns one value of the body read as JSON, as [Nginx::Request#body_json](#nginxrequestbody_jsonpath---object) does for the request body: the same forms of the path, values and limits, and `nil` when the body has no value at the path. It raises `Nginx::JSONError` for a body that is not one JSON text, with `the response body is not valid JSON` at the start of the message (an empty body gives `the response body is not valid JSON: no JSON value in the response body at byte 0`), and for a name of the path that appears more than once in its object; a value that the method cannot return gives a message that begins with `json cannot return the value`. It raises a `RuntimeError` when `#truncated?` is `true`, for a response with a `Content-Encoding` other than `identity`, and when `#data` is `nil`.
+
+The first call checks the whole body; a later call reuses that check.
+
+### Nginx::Filter::Body#size -> integer
+
+Returns the length of the body in bytes, also the bytes that the reader did not keep. For a 206 response, these are the bytes that nginx sends for the requested ranges (see [mruby_output_body_reader](../directives/README.md#mruby_output_body_reader-and-mruby_output_body_reader_code)).
+
+### Nginx::Filter::Body#truncated? -> true or false
+
+Returns `true` when the body is longer than `max_size`, so that `#data` has only its first `max_size` bytes. It is `false` for a response with a `Content-Encoding` other than `identity`, whose body is not kept at all.
+
+### Nginx::Filter::Body#content_encoding -> string or nil
+
+Returns the `Content-Encoding` of the response when it is not `identity`, or `nil`.
 
 # Nginx::Upstream Class
 

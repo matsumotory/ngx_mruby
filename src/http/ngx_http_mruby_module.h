@@ -71,7 +71,9 @@ extern ngx_module_t ngx_http_mruby_module;
  *   (EVENT_FILTER) has no handler of its own: its directive takes parameters
  *   after the code (ngx_http_mruby_event_filter_directive) and sets
  *   event_filter of the location, which a location without the directive
- *   takes from the level above it in the same way.
+ *   takes from the level above it in the same way. The body reader
+ *   (BODY_READER) is made the same way, with its settings in body_reader
+ *   (ngx_http_mruby_body_reader_directive).
  *
  * mruby_set and mruby_set_code (a list of codes per location), the SSL
  * handshake handler (one field per form in the server configuration) and
@@ -105,6 +107,8 @@ extern ngx_module_t ngx_http_mruby_module;
   FILTER(BODY_FILTER, body_filter, "mruby_output_body_filter", "mruby_output_body_filter_code",                        \
          NGX_HTTP_MRUBY_LOC_CONTEXTS)                                                                                  \
   FILTER(EVENT_FILTER, event_filter, "mruby_output_event_filter", "mruby_output_event_filter_code",                    \
+         NGX_HTTP_MRUBY_LOC_CONTEXTS)                                                                                  \
+  FILTER(BODY_READER, body_reader, "mruby_output_body_reader", "mruby_output_body_reader_code",                        \
          NGX_HTTP_MRUBY_LOC_CONTEXTS)
 
 #define NGX_HTTP_MRUBY_TABLE_SKIP(...)
@@ -200,6 +204,9 @@ typedef struct ngx_http_mruby_loc_conf_t {
   // the settings of mruby_output_event_filter{,_code} of the location, or,
   // without one, of the level above it; NULL without an event filter
   struct ngx_http_mruby_event_conf_s *event_filter;
+  // the settings of mruby_output_body_reader{,_code} of the location, or,
+  // without one, of the level above it; NULL without a body reader
+  struct ngx_http_mruby_body_reader_conf_s *body_reader;
 } ngx_http_mruby_loc_conf_t;
 
 extern ngx_http_output_header_filter_pt ngx_http_next_header_filter;

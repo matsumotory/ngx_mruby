@@ -199,6 +199,62 @@ if ! cmp -s test/h3/requirements.txt ${H3_PYDIR}/requirements.txt; then
 fi
 export TEST_SH_H3_PYTHONPATH=${H3_PYDIR}
 
+# TEST_SH_OTEL=1 runs the case of the observability guide
+# (test/t/cases/guide_observability.rb): nginx's ngx_otel_module, built here
+# from nginx/nginx-otel at the pinned commit against the objs directory of
+# this nginx, exports a span for each request of its server to an OTLP
+# receiver (test/t/cases/_otel_receiver.py) that test.sh starts before nginx.
+# The build fetches gRPC and opentelemetry-cpp (about 630 MB) the first time
+# and needs CMake, a C++ compiler, pkg-config, the c-ares headers and the
+# OpenSSL that nginx uses; the receiver runs on the packages of
+# test/otel/requirements.txt. Without TEST_SH_OTEL, nothing of this is built
+# or started, test.sh leaves the fragment of the case
+# (test/conf/conf.d/101-guide-observability.conf) out of the configuration,
+# and the case says that it did not run. CI runs it only in one cell of the
+# runs of the full matrix ("OpenTelemetry" in docs/test/README.md).
+# e3b6c98b1556: the head of main on 2026-12-08 (committed 2026-06-04), which
+# pins gRPC v1.49.4 and opentelemetry-cpp v1.23.0 in its CMakeLists.txt. Move
+# it in a pull request of its own, with the run of the case.
+NGX_OTEL_REPO=https://github.com/nginx/nginx-otel
+NGX_OTEL_COMMIT=e3b6c98b1556e4c82cec39acc7be91a62449fa84
+OTEL_DIR=`pwd`/${BUILD_DIR}/nginx-otel
+OTEL_PYDIR=`pwd`/${BUILD_DIR}/otelreceiver
+if [ -n "$TEST_SH_OTEL" ]; then
+    for tool in cmake git pkg-config; do
+        if ! command -v $tool >/dev/null 2>&1; then
+            echo "test.sh: TEST_SH_OTEL needs $tool to build ngx_otel_module (\"OpenTelemetry\" in docs/test/README.md)" >&2
+            exit 1
+        fi
+    done
+    if [ "`git -C ${OTEL_DIR}/src rev-parse HEAD 2>/dev/null`" != "$NGX_OTEL_COMMIT" ]; then
+        echo "test.sh: fetching nginx-otel at ${NGX_OTEL_COMMIT} into ${OTEL_DIR}"
+        rm -rf ${OTEL_DIR}
+        git init -q ${OTEL_DIR}/src
+        git -C ${OTEL_DIR}/src fetch -q --depth 1 ${NGX_OTEL_REPO} ${NGX_OTEL_COMMIT}
+        git -C ${OTEL_DIR}/src -c advice.detachedHead=false checkout -q FETCH_HEAD
+    fi
+    # cmake runs each time with the objs directory of this build, so that a
+    # nginx configured again rebuilds the module; the sources that it fetched
+    # (gRPC, opentelemetry-cpp) are not fetched again.
+    echo "test.sh: building ngx_otel_module against ${BUILD_DIR}/${NGINX_SRC_VER}/objs"
+    otel_start=`date +%s`
+    cmake -S ${OTEL_DIR}/src -B ${OTEL_DIR}/build -DNGX_OTEL_NGINX_BUILD_DIR=`pwd`/${BUILD_DIR}/${NGINX_SRC_VER}/objs -DFETCHCONTENT_UPDATES_DISCONNECTED=ON > ${OTEL_DIR}/cmake.log 2>&1 || { tail -n 40 ${OTEL_DIR}/cmake.log >&2; echo "test.sh: cmake of ngx_otel_module failed (the whole output is in ${OTEL_DIR}/cmake.log)" >&2; exit 1; }
+    $MAKE -C ${OTEL_DIR}/build -j $NUM_THREADS ngx_otel_module > ${OTEL_DIR}/make.log 2>&1 || { tail -n 40 ${OTEL_DIR}/make.log >&2; echo "test.sh: the build of ngx_otel_module failed (the whole output is in ${OTEL_DIR}/make.log)" >&2; exit 1; }
+    mkdir -p ${NGINX_INSTALL_DIR}/modules
+    cp ${OTEL_DIR}/build/ngx_otel_module.so ${NGINX_INSTALL_DIR}/modules/ngx_otel_module.so
+    echo "test.sh: ngx_otel_module built and installed in $((`date +%s` - otel_start)) seconds"
+    if ! cmp -s test/otel/requirements.txt ${OTEL_PYDIR}/requirements.txt; then
+        echo "test.sh: installing the OTLP receiver (grpcio) into ${OTEL_PYDIR}"
+        rm -rf ${OTEL_PYDIR}
+        python3 -m pip install --quiet --disable-pip-version-check --no-cache-dir --only-binary :all: --require-hashes --target ${OTEL_PYDIR} -r test/otel/requirements.txt
+        cp test/otel/requirements.txt ${OTEL_PYDIR}/requirements.txt
+    fi
+    export TEST_SH_OTEL
+    export TEST_SH_OTEL_SPANS=${NGINX_INSTALL_DIR}/logs/otel_spans.jsonl
+else
+    unset TEST_SH_OTEL_SPANS
+fi
+
 # test.sh stops only the nginx processes that it started, by their pid (see
 # "Stopping nginx" in docs/test/README.md). It never signals an nginx by its
 # name, so the nginx processes of other checkouts and of other users stay.
@@ -293,6 +349,12 @@ fi
 STAGE_DIR=${NGINX_INSTALL_DIR}/harness
 STAGED=${STAGE_DIR}/test
 ruby test/t/cases/_stage.rb "${TEST_SH_PORT_OFFSET}" ${STAGE_DIR}
+# The fragment of the OpenTelemetry case has directives of ngx_otel_module,
+# which only a run with TEST_SH_OTEL loads (above).
+OTEL_CONF=${STAGED}/conf/conf.d/101-guide-observability.conf
+if [ -z "$TEST_SH_OTEL" ]; then
+    rm -f ${OTEL_CONF}
+fi
 
 sed -e "s|__NGXDOCROOT__|${NGINX_INSTALL_DIR}/html/|g" ${STAGED}/conf/nginx.conf > ${NGINX_INSTALL_DIR}/conf/nginx.conf
 rm -rf ${NGINX_INSTALL_DIR}/conf/conf.d
@@ -306,6 +368,12 @@ done
     cd ${NGINX_INSTALL_DIR}/html || exit 1
     sh -c 'yes "" | openssl req -new -days 365 -x509 -nodes -keyout localhost.key -out localhost.crt' || { echo "test.sh: openssl req failed while making the localhost certificate" >&2; exit 1; }
     sh -c 'yes "" | openssl req -new -days 1 -x509 -nodes -keyout dummy.key -out dummy.crt' || { echo "test.sh: openssl req failed while making the dummy certificate" >&2; exit 1; }
+    # The certificates of the guide "Choose the certificate by server name"
+    # (test/conf/conf.d/86-guide-certificate.conf): one for each name of its
+    # table and the default one, each with the name as the CN of its subject.
+    for n in a b default; do
+        openssl req -new -days 365 -x509 -nodes -subj "/CN=${n}.example.test" -keyout guide_certificate_${n}.key -out guide_certificate_${n}.crt < /dev/null || { echo "test.sh: openssl req failed while making the certificate guide_certificate_${n}" >&2; exit 1; }
+    done
 )
 
 if [ "$NGINX_SRC_VERSION_NUM" -ge 1009006 ]; then
@@ -319,11 +387,24 @@ if [ -n "$BUILD_DYNAMIC_MODULE" ]; then
         echo "load_module modules/ndk_http_module.so;" >> ${NGINX_INSTALL_DIR}/conf/nginx.conf
     fi
     echo "load_module modules/ngx_http_mruby_module.so;" >> ${NGINX_INSTALL_DIR}/conf/nginx.conf
+    if [ -n "$TEST_SH_OTEL" ]; then
+        echo "load_module modules/ngx_otel_module.so;" >> ${NGINX_INSTALL_DIR}/conf/nginx.conf
+    fi
     cat ${NGINX_INSTALL_DIR}/conf/nginx.conf.tmp >> ${NGINX_INSTALL_DIR}/conf/nginx.conf
     for f in ${NGINX_INSTALL_DIR}/conf/conf.d/*.conf ${NGINX_INSTALL_DIR}/conf/conf.d/stream/*.conf; do
         [ -e "$f" ] || continue
         sed -e "s|build/nginx|build_dynamic/nginx|g" "$f" > "$f.tmp" && mv "$f.tmp" "$f"
     done
+fi
+
+# ngx_otel_module is loaded after ngx_mruby (in the dynamic build, by the
+# lines above), as a configuration would load it. The order of the log phase
+# does not depend on it: ngx_mruby puts its log handlers at the front of the
+# phase, before the log handler of ngx_otel_module, which reads the span
+# attributes.
+if [ -n "$TEST_SH_OTEL" ] && [ -z "$BUILD_DYNAMIC_MODULE" ]; then
+    { echo "load_module modules/ngx_otel_module.so;"; cat ${NGINX_INSTALL_DIR}/conf/nginx.conf; } > ${NGINX_INSTALL_DIR}/conf/nginx.conf.otel
+    mv ${NGINX_INSTALL_DIR}/conf/nginx.conf.otel ${NGINX_INSTALL_DIR}/conf/nginx.conf
 fi
 
 cp -pr ${STAGED}/html/* ${NGINX_INSTALL_DIR}/html/.
@@ -356,6 +437,39 @@ echo ""
 echo "====================================="
 echo ""
 echo ""
+# The OTLP receiver of the OpenTelemetry case listens before nginx starts,
+# so that the first export of ngx_otel_module finds it. It writes the spans
+# that it receives to TEST_SH_OTEL_SPANS, and creates its ready file once it
+# listens; test.sh waits for that file up to NGINX_HEATTIME seconds, and
+# stops the receiver by its pid when it exits.
+otel_pid=
+stop_otel_receiver() {
+    if [ -n "$otel_pid" ]; then
+        kill -TERM "$otel_pid" 2>/dev/null || true
+        wait "$otel_pid" 2>/dev/null || true
+        otel_pid=
+    fi
+}
+if [ -n "$TEST_SH_OTEL" ]; then
+    otel_port=$((18229 + TEST_SH_PORT_OFFSET))
+    otel_ready=${NGINX_INSTALL_DIR}/logs/otel_receiver.ready
+    rm -f ${TEST_SH_OTEL_SPANS} ${otel_ready}
+    PYTHONPATH=${OTEL_PYDIR} python3 ${STAGED}/t/cases/_otel_receiver.py ${otel_port} ${TEST_SH_OTEL_SPANS} ${otel_ready} 2> ${NGINX_INSTALL_DIR}/logs/otel_receiver.log &
+    otel_pid=$!
+    otel_ticks=0
+    while [ ! -e ${otel_ready} ]; do
+        if ! kill -0 "$otel_pid" 2>/dev/null || [ "$otel_ticks" -ge $((NGINX_HEATTIME * 10)) ]; then
+            cat ${NGINX_INSTALL_DIR}/logs/otel_receiver.log >&2
+            echo "test.sh: the OTLP receiver (test/t/cases/_otel_receiver.py) did not listen on ${otel_port} within ${NGINX_HEATTIME} seconds" >&2
+            stop_otel_receiver
+            exit 1
+        fi
+        sleep 0.1
+        otel_ticks=$((otel_ticks + 1))
+    done
+    echo "test.sh: the OTLP receiver (pid $otel_pid) listens on ${otel_port}"
+fi
+
 ${NGINX_RUNNER} ${NGINX_INSTALL_DIR}/sbin/nginx &
 nginx_pid=$!
 # Stop nginx when test.sh exits, also after a failure or a signal, and keep
@@ -372,6 +486,7 @@ on_exit() {
         wait "$nginx_pid" || true
         exit_status=1
     fi
+    stop_otel_receiver
     exit "$exit_status"
 }
 trap 'on_exit $?' EXIT

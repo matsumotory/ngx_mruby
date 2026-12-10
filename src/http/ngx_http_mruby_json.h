@@ -35,4 +35,12 @@ void ngx_mrb_json_class_init(mrb_state *mrb, struct RClass *class);
 mrb_value ngx_mrb_json_event_value(mrb_state *mrb, ngx_http_request_t *r, u_char *data, size_t len,
                                    struct ngx_http_mrb_json_index_s **slot, ngx_flag_t fresh);
 
+/*
+ * Nginx::Filter::Body#json(*path): the same for the body that a body reader
+ * kept (src/http/ngx_http_mruby_body_reader.c), which does not change while
+ * the code runs: the text is checked at the first call, when *slot is NULL.
+ */
+mrb_value ngx_mrb_json_response_value(mrb_state *mrb, ngx_http_request_t *r, u_char *data, size_t len,
+                                      struct ngx_http_mrb_json_index_s **slot);
+
 #endif // NGX_HTTP_MRUBY_JSON_H

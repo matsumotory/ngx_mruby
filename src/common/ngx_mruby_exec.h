@@ -30,7 +30,7 @@
 
 /*
  * What runs. The kinds from NGX_MRB_EXEC_HTTP_SET to
- * NGX_MRB_EXEC_HTTP_EVENT_FILTER are the handlers of an HTTP request, in the
+ * NGX_MRB_EXEC_HTTP_BODY_READER are the handlers of an HTTP request, in the
  * order of ngx_http_mruby_handler_kind_t (src/http/ngx_http_mruby_core.h),
  * which names them.
  */
@@ -48,6 +48,9 @@ typedef enum {
   // mruby_output_event_filter and its inline form, once for each listed
   // event of a stream (src/http/ngx_http_mruby_event.c)
   NGX_MRB_EXEC_HTTP_EVENT_FILTER,
+  // mruby_output_body_reader and its inline form, once at the end of a
+  // response (src/http/ngx_http_mruby_body_reader.c)
+  NGX_MRB_EXEC_HTTP_BODY_READER,
   // mruby_init and mruby_stream_init
   NGX_MRB_EXEC_INIT,
   // mruby_init_worker, mruby_exit_worker and their stream forms
@@ -93,7 +96,13 @@ typedef struct {
    NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_SERVER_REWRITE) | NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_REWRITE) |                  \
    NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_ACCESS) | NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_CONTENT) |                          \
    NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_LOG) | NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_HEADER_FILTER) |                       \
-   NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_BODY_FILTER) | NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_EVENT_FILTER))
+   NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_BODY_FILTER) | NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_EVENT_FILTER) |                \
+   NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_BODY_READER))
+
+// the filters that only read the response, after nginx has sent its header:
+// the event filter and the body reader
+#define NGX_MRB_EXEC_HTTP_READERS                                                                                      \
+  (NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_EVENT_FILTER) | NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_BODY_READER))
 
 // the phase handlers that run before the response, which nginx calls from
 // the checkers of their phases
@@ -106,9 +115,14 @@ typedef struct {
 #define NGX_MRB_EXEC_HTTP_CHANGE_REQUEST (NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_SET) | NGX_MRB_EXEC_HTTP_PHASES)
 
 // what changes the head of the response: every handler and filter of the
-// request but a log handler, and only while nginx has not sent the response
-// header, which the method checks itself (r->header_sent)
-#define NGX_MRB_EXEC_HTTP_RESPONSE_HEAD (NGX_MRB_EXEC_HTTP_REQUEST & ~NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_LOG))
+// request but a log handler and a body reader, and only while nginx has not
+// sent the response header, which the method checks itself
+// (r->header_sent). A body reader only reads: in a location whose mruby
+// body filter holds the header back, the header is not sent yet when the
+// reader runs, and a change there would still reach the client.
+#define NGX_MRB_EXEC_HTTP_RESPONSE_HEAD                                                                                \
+  (NGX_MRB_EXEC_HTTP_REQUEST & ~NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_LOG) &                                              \
+   ~NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_BODY_READER))
 
 // Nginx.rputs and Nginx.echo: the phase handlers; a body filter keeps what it
 // does today, which the table of section 2.1 does not change
