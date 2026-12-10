@@ -1594,19 +1594,21 @@
   the body reader stays. The guide of the body reader, in both languages,
   says that it can be tried since `v3.0.0-rc.1`, and the agent proxy guide
   names `v3.0.0-rc.1` as the release that its recipes run on.
-  `site/src/data/perf-v3.0.0-rc.1.txt`, which `HOME_PERF_REPORT` names,
-  replaces the comparison of beta.1 with `v2.7.19`: it holds the header
+  `site/src/data/perf-v3.0.0-rc.1.txt`, which `HOME_PERF_REPORT` named,
+  replaced the comparison of beta.1 with `v2.7.19`: it held the header
   lines and the table of the comparison of `70c821a6e` with `v2.7.20`
   that #978 quoted (15 of the 16 scenarios that both releases can run
   take fewer instructions per request in total; the output body filter
   takes more, +2.83%; `sleep` and `stream_sleep` are `FAIL` in the
-  judged column, accepted on 2026-12-10 under "Decisions"). No page shows
-  it: the home page of 2026-12-08 keeps measured comparisons in the
-  release evidence and the guides, and `test-release-state.mjs` checks the
-  file. Step 8 of "The tarball and the images of a v3 release" in
-  `docs/releases/README.md` and its Japanese version name that block and
-  that file in place of the section on the newest pre-release and the
+  judged column, accepted on 2026-12-10 under "Decisions"). No page
+  showed it: the home page of 2026-12-08 keeps measured comparisons in
+  the release evidence and the guides, and only `test-release-state.mjs`
+  read the file. Step 8 of "The tarball and the images of a v3 release"
+  in `docs/releases/README.md` and its Japanese version named that block
+  and that file in place of the section on the newest pre-release and the
   paragraph of the parts, which the home page of 2026-12-08 no longer has.
+  #980 removes the file, its reader and the sentence of step 8 that named
+  the file.
   Step 3 of `docs/proposals/agent-kit.md`, the row of the agent kit under
   "Queue" and step 8 of section 6 of `docs/proposals/v3-plan.md` record
   the release.
