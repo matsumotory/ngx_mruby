@@ -679,9 +679,9 @@ the home pages no longer have the section "What 3.0.0-beta.1 gives you
 now" or its measured table, and keep measured comparisons in the release
 evidence and the technical guides (item 4 there). This subsection is a
 historical design record of that section; see the direction for version
-links, the presentation of capabilities and performance evidence. What
-reads the perf report in `site/src/data/` now is written where the table
-is described below.
+links, the presentation of capabilities and performance evidence. The
+paragraph on the rows of the table below says where they came from, and
+that the site keeps no perf report now.
 
 The rebrand (confirmed by the owner on 2026-12-08) changed three parts of
 the layout below, which `site/DESIGN.md` now holds: the capabilities read in
@@ -740,13 +740,11 @@ each kept apart from what is planned:
     in `site/src/data/`, copied from #935 (the newest v2 release as the
     base, made as "Before a tag" in AGENTS.md describes), and
     `check-home.mjs` compared the table with it, so that no number was
-    typed by hand. Since the table left the home pages, the file in
-    `site/src/data/` is the report of the newest pre-release
-    (`perf-v3.0.0-rc.1.txt`, against v2.7.20, from #978), which
-    `HOME_PERF_REPORT` in `site/scripts/lib/perf-report.mjs` names; only
-    `site/scripts/test-release-state.mjs` (`npm test`) reads it, and no
-    page shows it. `check-home.mjs` now fails a home page that shows a
-    benchmark image or a performance figure (Q8);
+    typed by hand. Since the table left the home pages, no page reads a
+    perf report, and the site keeps none: the comparisons are in the pull
+    requests of the checks before the tags, the release evidence of
+    item 4 of the direction. `check-home.mjs` now fails a home page that
+    shows a benchmark image or a performance figure (Q8);
   - the capabilities, in two lists: first the three that the release adds
     (`Nginx::Request#body_json`, `mruby_output_event_filter` and the
     reference implementation of the agent proxy built on them, with the
