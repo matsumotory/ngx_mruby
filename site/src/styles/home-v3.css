@@ -60,6 +60,5 @@ html:has(.home-v3) h1#_top { margin: 0; max-width: var(--measure); letter-spacin
 }
 @media (max-width: 480px) {
   .home-v3 .release-row { gap: var(--space-4); }
-  .home-v3 .release-row dt { flex-basis: 5rem; }
   .home-v3:lang(ja) .release-row dt { flex-basis: 5.5rem; }
 }
