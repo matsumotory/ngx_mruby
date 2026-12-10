@@ -1,15 +1,18 @@
-// A report of sh test/perf/compare.sh kept for the home pages
+// A report of sh test/perf/compare.sh kept in the site's data
 // (src/data/perf-*.txt): the header lines that name the source, the month of
 // the measurement and the two builds, then the report as compare.sh prints
-// it. V3Now.astro shows rows of it, and check-home.mjs compares the page
-// with it, so that no number on the page is typed by hand
+// it. The home pages showed rows of it until the home page of 2026-12-08,
+// which keeps measured comparisons in the release evidence and the guides
+// (docs/proposals/site.md); test-release-state.mjs checks the file, so that
+// a page that quotes it again reads numbers that were not typed by hand
 // (docs/proposals/site.md, Q8: performance only with its date and method).
 import fs from 'node:fs';
 
-// The report that the home pages show: the newest 2.x release against the
-// newest pre-release of 3.0, in src/data/. A new pre-release of 3.0 replaces
-// the file and this name in one pull request.
-export const HOME_PERF_REPORT = 'perf-v3.0.0-beta.1.txt';
+// The comparison of the newest pre-release of 3.0 with the newest 2.x
+// release, in src/data/. A new pre-release of 3.0 replaces the file and
+// this name in one pull request (step 8 of "The tarball and the images of a
+// v3 release" in docs/releases/README.md).
+export const HOME_PERF_REPORT = 'perf-v3.0.0-rc.1.txt';
 
 const ROW = /^(\S+)\s+(\d+)\s+(\d+)\s+([+-]\d+\.\d+%)\s+(\d+)\s+(\d+)\s+([+-]\d+\.\d+%)\s+(\d+)\s+(\d+)\s+([+-]\d+\.\d+%)\s+\S+\s+(w\/o GC\/const|w\/o GC)\s+(\S+)$/;
 

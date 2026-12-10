@@ -2,7 +2,7 @@
 
 **Development version.** This page describes ngx_mruby v3 on the branch
 `next`, published as pre-releases of v3.0.0: the current stable line is
-v2. The recipes below and the reference proxy run on v3.0.0-beta.1 and on
+v2. The recipes below and the reference proxy run on v3.0.0-rc.1 and on
 `next`, and CI checks them. The diagrams show the steps of the model API
 relay that [the v3 plan](../proposals/v3-plan.md#agent-proxy-the-v3-use-case)
 builds for v3.0.0, as they run on `next`.

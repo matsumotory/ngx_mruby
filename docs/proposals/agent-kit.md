@@ -35,8 +35,9 @@ case 3 that reads the plan usage from Claude Code's status line
 (decision 8); it has not been checked with a real Claude Code session on
 that track, a real subscription's `rate_limits`, or a real Codex session
 with the counts of the merged code. What remains: the reading of a
-chunked JSON answer to `tools/list` with the body reader once an image of
-ngx_mruby has it (step 3 of section 5 says what the kit does until then);
+chunked JSON answer to `tools/list` with the body reader, which the images
+of `v3.0.0-rc.1` have (step 3 of section 5 says what the kit does until it
+uses them);
 the check that matches a `tool_use` of the model's stream with the
 `tools/call` that the agent sends, which step 3 keeps for later; the
 skills that add a metric or a control (section 3.3); and the runs with
@@ -685,12 +686,13 @@ unnecessary.
    the SSE form, and the body reader (`mruby_output_body_reader`,
    `body_reader.rb`, #968) reads the JSON form of unknown length (chunked),
    which `mruby_output_body_filter` passes on unread. The body reader is
-   on `next` since 2026-12-10 (05:15 JST, `e4d09540c`), and no
-   pre-release has it yet. Until an image of ngx_mruby has it, the kit
-   reads a `tools/list` answer sent as SSE or as JSON with a
-   `Content-Length`, and after an answer that it could not read, such as
-   JSON in chunks, it stops every call to that server, with the reason,
-   until it reads a list (`--allow-unpinned` lets those calls run).
+   on `next` since 2026-12-10 (05:15 JST, `e4d09540c`), and
+   `v3.0.0-rc.1` and its images, published on 2026-12-10, have it. Until
+   the kit uses an image of `v3.0.0-rc.1` or a later release, it reads a
+   `tools/list` answer sent as SSE or as JSON with a `Content-Length`,
+   and after an answer that it could not read, such as JSON in chunks, it
+   stops every call to that server, with the reason, until it reads a list
+   (`--allow-unpinned` lets those calls run).
 
 A capability that a step needs from ngx_mruby has its test in ngx_mruby
 (`test/t/cases/`). Step 1 added none: it uses the SSE event filter

@@ -207,8 +207,8 @@ const docsLinks = [
       <div>
         <h3>{ja ? '開発中のv3系' : 'v3 in development'}</h3>
         <p>{ja ? 'モデルAPIの中継を試せるプレリリースです。' : 'Use the pre-release to evaluate the model API proxy.'}{prerelease && <>{ja ? '' : ' '}<a href={releaseUrl(prerelease)}>{prerelease}</a></>}</p>
-        <p>{ja ? <>開発中の<code>next</code>ブランチでは、プロンプトキャッシュの使用量も集計します。使用量を計測するため、プロバイダには非圧縮のストリームを要求します。</> : <>The development branch, <code>next</code>, adds prompt-cache accounting and updates the proxy to request uncompressed responses for usage measurement.</>}</p>
-        <p>{ja ? '開発ブランチでは、レスポンスボディ全体をレスポンスの終わりに読めます。たとえば、MCPサーバーがtools/listに返すツールの一覧です。' : 'The development branch also reads a whole response body at its end, such as the list of tools that an MCP server returns for tools/list.'} <a href={prefix + '/guides/body-reader/'}>{ja ? 'レスポンスボディを読む' : 'Read a whole response body'}</a></p>
+        <p>{ja ? 'プレリリースでは、プロンプトキャッシュの使用量も集計します。使用量を計測するため、プロバイダには非圧縮のストリームを要求します。' : 'The pre-release also counts prompt-cache usage, and the proxy requests uncompressed responses to measure usage.'}</p>
+        <p>{ja ? 'レスポンスボディ全体を、レスポンスの終わりに読むこともできます。たとえば、MCPサーバーがtools/listに返すツールの一覧です。' : 'Ruby can also read a whole response body at its end, such as the list of tools that an MCP server returns for tools/list.'} <a href={prefix + '/guides/body-reader/'}>{ja ? 'レスポンスボディを読む' : 'Read a whole response body'}</a></p>
     <p class="version-plan">{ja ? 'v3系では今後、MCPのツール認可、クライアントごとのツール制御、AIクローラーへの対応を進めます。' : 'The v3 roadmap covers MCP tool authorization, client-specific tool profiles and AI crawler controls.'} <a href={prefix + '/guides/edge-control/'}>{ja ? '今後の用途と設計状況' : 'Planned uses and design status'}</a></p>
       </div>
       <div>
