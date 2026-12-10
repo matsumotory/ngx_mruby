@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-10 (23:15 JST)
+## State as of 2026-12-11 (00:50 JST)
 
 - Heads: `master` is `6d34a18e3`, the merge of
   [#982](https://github.com/matsumotory/ngx_mruby/pull/982) (2026-12-10 19:47 JST),
@@ -111,7 +111,9 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `064694b13`, the merge of
+  all below. `next` is `985bc91fb`, the merge of
+  [#960](https://github.com/matsumotory/ngx_mruby/pull/960) (2026-12-11 00:20 JST),
+  which shortens the home page, below; before it, `064694b13`, the merge of
   [#981](https://github.com/matsumotory/ngx_mruby/pull/981) (2026-12-10 21:02 JST),
   which adds the perf and soak scenarios of the body reader; before it,
   `26813890b`, the merge of
@@ -345,12 +347,18 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
-  request is [#960](https://github.com/matsumotory/ngx_mruby/pull/960)
-  (`codex/site-reading-groups`, `next`), which
-  shortens the home page to its current capabilities, one quick start and
-  the documentation grouped by task, and moves the three nginx and Ruby
-  examples into a guide of their own (the decision of 2026-12-08 on the
-  scope of the home page, under "Decisions").
+  request is [#984](https://github.com/matsumotory/ngx_mruby/pull/984)
+  (`claude/site-notice-release-rows`, `next`), which gives the Japanese
+  development notice one sentence for its link to the v2 documentation
+  and keeps the release rows of the English home page on one line on
+  phones.
+  [#960](https://github.com/matsumotory/ngx_mruby/pull/960)
+  (`codex/site-reading-groups`, `next`), which shortens the home page to
+  its current capabilities, one quick start and the documentation grouped
+  by task, and moves the three nginx and Ruby examples into a guide of
+  their own (the decision of 2026-12-08 on the scope of the home page,
+  under "Decisions"), was merged on 2026-12-11 at 00:20 JST as
+  `985bc91fb`.
   [#982](https://github.com/matsumotory/ngx_mruby/pull/982)
   (`claude/v2.7.21-notes`, `master`), which adds the release notes of
   v2.7.21, was merged on 2026-12-10 at 19:47 JST as `6d34a18e3`, below.
