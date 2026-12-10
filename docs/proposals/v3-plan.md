@@ -1042,7 +1042,16 @@ nginx spends to relay one more event (section 4).
       1 H. The number of Ruby calls meets its condition: two runs per
       request at both lengths. This target is not a condition of
       `v3.0.0-rc.1` (section 7, item 17): the check pull request of rc.1
-      measures the current values and records them.
+      measures the current values and records them. Measured for rc.1 on
+      2026-12-10 on the tip of `next` (`70c821a6e`), in an `ubuntu:22.04`
+      container on linux/arm64 (`PERF_N=20000` at 50 deltas, `PERF_N=4000`
+      at 1000): 39,558 Ir (3.3 H) at 50 deltas and 46,005 (3.9 H) at
+      1000, without the GC; with the `hello` of the 50-delta run (10,537
+      Ir without the GC) as H, 3.8 H and 4.4 H. The target is still missed.
+      `v3.0.0-beta.1`, measured in the same runs, had 39,459 and 46,092.
+      Ruby still runs twice per request (`ruby_calls` 3.00; "SSE event
+      filter scenarios in the comparison" in `docs/test/README.md` says
+      why the count is not 2.00).
     - One dictionary operation: at most 0.1 H.
 
     The reference proxy end to end (2 KB body, 50-event stream) is recorded,
