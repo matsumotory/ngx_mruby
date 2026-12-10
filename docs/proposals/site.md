@@ -674,8 +674,14 @@ replaced by the rebrand (`site/DESIGN.md`).
 
 ### What the newest pre-release gives now (2026-11-25)
 
-Historical design record. See the [current homepage direction](#homepage-direction-adopted-on-2026-12-08)
-for version links, the presentation of capabilities and performance evidence.
+Superseded by [Homepage direction adopted on 2026-12-08](#homepage-direction-adopted-on-2026-12-08):
+the home pages no longer have the section "What 3.0.0-beta.1 gives you
+now" or its measured table, and keep measured comparisons in the release
+evidence and the technical guides (item 4 there). This subsection is a
+historical design record of that section; see the direction for version
+links, the presentation of capabilities and performance evidence. What
+reads the perf report in `site/src/data/` now is written where the table
+is described below.
 
 The rebrand (confirmed by the owner on 2026-12-08) changed three parts of
 the layout below, which `site/DESIGN.md` now holds: the capabilities read in
@@ -730,12 +736,18 @@ each kept apart from what is planned:
     `--space-3`, so that the page does not scroll sideways at 320 px, where
     the English table crosses its 280 px text box by 15 px into the
     gutter (known, not fixed).
-    The rows come from `site/src/data/perf-v3.0.0-beta.1.txt`, the table
-    of the comparison of v3.0.0-beta.1 with v2.7.19 copied from #935 (the
-    newest v2 release as the base, made as "Before a tag" in AGENTS.md
-    describes); `HOME_PERF_REPORT` in `site/scripts/lib/perf-report.mjs`
-    names the file for the page and its checks, and `check-home.mjs`
-    compares the table with it, so no number is typed by hand;
+    The rows came from the perf report of v3.0.0-beta.1 against v2.7.19
+    in `site/src/data/`, copied from #935 (the newest v2 release as the
+    base, made as "Before a tag" in AGENTS.md describes), and
+    `check-home.mjs` compared the table with it, so that no number was
+    typed by hand. Since the table left the home pages, the file in
+    `site/src/data/` is the report of the newest pre-release
+    (`perf-v3.0.0-rc.1.txt`, against v2.7.20, from #978), which
+    `HOME_PERF_REPORT` in `site/scripts/lib/perf-report.mjs` names; only
+    `site/scripts/test-release-state.mjs` (`npm test`) reads it, and no
+    page shows it. `check-home.mjs` now fails a home page that shows a
+    benchmark image, or a performance figure without its date and method
+    (Q8);
   - the capabilities, in two lists: first the three that the release adds
     (`Nginx::Request#body_json`, `mruby_output_event_filter` and the
     reference implementation of the agent proxy built on them, with the

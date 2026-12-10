@@ -408,9 +408,16 @@
   ([run 48492714412](https://github.com/matsumotory/ngx_mruby/actions/runs/48492714412),
   success, `make` and `attach`) and attached
   `ngx_mruby-3.0.0-rc.1.tar.gz` (9,634,193 bytes, `sha256:536ca952d645`)
-  to the draft; `gh attestation verify` passed on the asset, and its
-  contents are `git archive 23c19fb0e` with the sources that its
-  `bundled_sources.json` names. The push of the tag ran `test.yml`
+  to the draft. The released asset was checked on 2026-12-10 (step 3 of
+  "The tarball and the images of a v3 release" in
+  `docs/releases/README.md`): `gh attestation verify` with
+  `--source-ref refs/heads/next`, `--source-digest` of `23c19fb0e` and
+  `--signer-workflow` of `tarball.yml` passed, with one attestation whose
+  subject is the SHA-256 of the file (`536ca952d645`); its 1,926 files of
+  `git archive 23c19fb0e` have the same contents, byte for byte, and its
+  other 649 files are `bundled_sources.json` and files under 16 of the
+  paths that it names: the 15 clones under `mruby/build/repos/` and the
+  hiredis directory of mruby-redis (`hiredis-v1.5.0`). The push of the tag ran `test.yml`
   ([run 48493434412](https://github.com/matsumotory/ngx_mruby/actions/runs/48493434412),
   success, finished at 16:30 JST: the 11 cells of the build
   matrix, `soak` and `files` passed, and `perf` was skipped) and `images.yml`
@@ -420,7 +427,14 @@
   `-nginx1.31.11-alpine`, `-nginx1.30.9` and `-nginx1.30.9-alpine`, built
   on the official nginx images of 1.31.11 and 1.30.9, and an anonymous
   token fetches the four manifests with status 200 (step 6, checked on
-  2026-12-10). `site.yml` was not started after the release; its last
+  2026-12-10). `gh attestation verify oci://...` with `--source-ref
+  refs/tags/v3.0.0-rc.1` and `sh dist/check_image.sh` of the tag passed
+  on the two images of nginx 1.31.11 (Debian with glibc and Alpine with
+  musl, pulled as linux/arm64; step 5, checked on 2026-12-10): each
+  attestation names `23c19fb0e` as the source and `images.yml` at the tag
+  as the signer, and in each image the module answered 3.0.0 with mruby
+  4.1.0. The image tags and these commands were then added to the body of
+  the release (step 7). `site.yml` was not started after the release; its last
   run, on the push of the merge of #978 (16:02 JST), built the site before
   the tag existed. A build after the tag names 3.0.0-rc.1 in the status
   line of the hero and in the block "v3 in development", which read the
