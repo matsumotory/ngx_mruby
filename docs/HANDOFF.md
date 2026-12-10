@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-10 (15:05 JST)
+## State as of 2026-12-10 (16:30 JST)
 
 - Heads: `master` is `3d4b7f711`, the merge of
   [#974](https://github.com/matsumotory/ngx_mruby/pull/974) (2026-12-10 00:47 JST); before it, `853b2286e`, the merge of
@@ -109,7 +109,9 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `70c821a6e`, the merge of
+  all below. `next` is `23c19fb0e`, the merge of
+  [#978](https://github.com/matsumotory/ngx_mruby/pull/978) (2026-12-10 16:02 JST)
+  and the tag `v3.0.0-rc.1`, below; before it, `70c821a6e`, the merge of
   [#977](https://github.com/matsumotory/ngx_mruby/pull/977) (2026-12-10 14:08 JST),
   which makes the note under each sample of the site true for every
   sample; before it, `2deab1f39`, the merge of
@@ -331,16 +333,20 @@
   which brought `master` at `2c7e833a0` into `next`. The open pull
   requests are the draft [#960](https://github.com/matsumotory/ngx_mruby/pull/960)
   (`codex/site-reading-groups`, `next`), which shortens the home page,
-  and [#978](https://github.com/matsumotory/ngx_mruby/pull/978)
+  and [#979](https://github.com/matsumotory/ngx_mruby/pull/979)
+  (`claude/after-rc1`, `next`), which records `v3.0.0-rc.1` and presents
+  it on the home pages, below.
+  [#978](https://github.com/matsumotory/ngx_mruby/pull/978)
   (`claude/rc1-check`, `next`, label `full-matrix`), the check of "Before
-  the tag" in `docs/releases/README.md` for `v3.0.0-rc.1` (the row of
-  rc.1 under "Queue").
+  the tag" in `docs/releases/README.md` for `v3.0.0-rc.1`, was merged on
+  2026-12-10 at 16:02 JST as `23c19fb0e`, where the tag `v3.0.0-rc.1` is
+  (the row of rc.1 under "Queue").
   [#968](https://github.com/matsumotory/ngx_mruby/pull/968)
   (`claude/response-body-reader`, `next`), which adds the body reader
   (`mruby_output_body_reader` and `Nginx::Filter::Body`) that step 3 of the
   agent kit needs to read a chunked JSON answer to `tools/list`, was merged
-  on 2026-12-10 at 05:15 JST as `e4d09540c`; no tag contains it yet, so the
-  newest pre-release, `v3.0.0-beta.1`, does not have it.
+  on 2026-12-10 at 05:15 JST as `e4d09540c`; `v3.0.0-rc.1` is the first
+  pre-release that has it.
   [#975](https://github.com/matsumotory/ngx_mruby/pull/975)
   (`claude/merge-master-3d4b7f711`, `next`), which merged `master` at
   `3d4b7f711` into `next`, with the Japanese text of what #972 changed in
@@ -392,7 +398,58 @@
   section of the home page, was closed without merging on 2026-12-08 after
   the decisions of 2026-12-08 on the site (#954).
   `v2.x` mirrors `master`.
-  The latest pre-release is 3.0.0-beta.1: the tag `v3.0.0-beta.1` is on
+  The latest pre-release is 3.0.0-rc.1: the tag `v3.0.0-rc.1` is on
+  `23c19fb0e`, the merge of #978, and
+  [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v3.0.0-rc.1)
+  was published as a pre-release on 2026-12-10 at 16:10 JST, after the
+  go-ahead of the owner, under Immutable Releases (`isImmutable` is
+  true). Before the release, `tarball.yml` ran on `next` at `23c19fb0e`
+  with `release`
+  ([run 48492714412](https://github.com/matsumotory/ngx_mruby/actions/runs/48492714412),
+  success, `make` and `attach`) and attached
+  `ngx_mruby-3.0.0-rc.1.tar.gz` (9,634,193 bytes, `sha256:536ca952d645`)
+  to the draft. The released asset was checked on 2026-12-10 (step 3 of
+  "The tarball and the images of a v3 release" in
+  `docs/releases/README.md`): `gh attestation verify` with
+  `--source-ref refs/heads/next`, `--source-digest` of `23c19fb0e` and
+  `--signer-workflow` of `tarball.yml` passed, with one attestation whose
+  subject is the SHA-256 of the file (`536ca952d645`); its 1,926 files of
+  `git archive 23c19fb0e` have the same contents, byte for byte, and its
+  other 649 files are `bundled_sources.json` and the files under 16 of
+  the 18 paths that it names: the 14 clones of gems under
+  `mruby/build/repos/` (8 under `host/` and 6 under `test/`, 475 files),
+  the Onigmo tarball inside the clone of mruby-onig-regexp
+  (`onigmo-6.2.0.tar.gz`, one of those 475 files, which the manifest
+  names as a path of its own), and the hiredis directory of mruby-redis
+  (`hiredis-v1.5.0`, 173 files). The other two paths, `mruby` and
+  `dependence/ngx_devel_kit`, are part of `git archive`. The push of the tag ran `test.yml`
+  ([run 48493434412](https://github.com/matsumotory/ngx_mruby/actions/runs/48493434412),
+  success, finished at 16:30 JST: the 11 cells of the build
+  matrix, `soak` and `files` passed, and `perf` was skipped) and `images.yml`
+  ([run 48493434286](https://github.com/matsumotory/ngx_mruby/actions/runs/48493434286),
+  success, finished at 16:17 JST). `images.yml` pushed
+  `ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.1-nginx1.31.11`,
+  `-nginx1.31.11-alpine`, `-nginx1.30.9` and `-nginx1.30.9-alpine`, built
+  on the official nginx images of 1.31.11 and 1.30.9, and an anonymous
+  token fetches the four manifests with status 200 (step 6, checked on
+  2026-12-10). `gh attestation verify oci://...` with `--source-ref
+  refs/tags/v3.0.0-rc.1` and `sh dist/check_image.sh` of the tag passed
+  on the two images of nginx 1.31.11 (Debian with glibc and Alpine with
+  musl, pulled as linux/arm64; step 5, checked on 2026-12-10): each
+  attestation names `23c19fb0e` as the source and `images.yml` at the tag
+  as the signer, and in each image the module answered 3.0.0 with mruby
+  4.1.0. The image tags and these commands were then added to the body of
+  the release (step 7). `site.yml` was not started after the release; its last
+  run, on the push of the merge of #978 (16:02 JST), built the site before
+  the tag existed. A build after the tag names 3.0.0-rc.1 in the status
+  line of the hero and in the block "v3 in development", which read the
+  newest tag, while the text of that block on `23c19fb0e` still puts
+  prompt-cache accounting (#945) and the body reader (#968), which
+  3.0.0-rc.1 has, on the development branch only. The merge of #979,
+  which rewrites that text, builds the site (step 8 of "The tarball and
+  the images of a v3 release" in `docs/releases/README.md`, as #979
+  writes it).
+  The previous pre-release is 3.0.0-beta.1: the tag `v3.0.0-beta.1` is on
   `30a43c357`, the merge of #935, and
   [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v3.0.0-beta.1)
   was published as a pre-release on 2026-12-07 at 00:53 JST, after the
@@ -428,7 +485,7 @@
   would show two releases as the newest pre-release. The merge of #936,
   which updates the home page, builds the site (step 8 of the same
   section, as #936 writes it).
-  The previous pre-release is 3.0.0-alpha.5: the tag `v3.0.0-alpha.5` is
+  Before it, 3.0.0-alpha.5: the tag `v3.0.0-alpha.5` is
   on `2829bfdc3`, the merge of the `mruby_upstream_keepalive` fixes from the
   advisory's private fork, and
   [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v3.0.0-alpha.5)
@@ -1504,6 +1561,37 @@
   GHSA-qq6c-wv62-6wjh from the entry of the early-response fix in
   `docs/releases/v2.7.17.md` and `.ja.md`, and shortens its Japanese
   heading. It was merged on 2026-12-01 at 14:58 JST as `629a2b57b`.
+- [#979](https://github.com/matsumotory/ngx_mruby/pull/979) (`next`, open,
+  writes this entry): records `v3.0.0-rc.1` (above) and presents it on the
+  home pages, as [#936](https://github.com/matsumotory/ngx_mruby/pull/936)
+  did for `v3.0.0-beta.1`. In the block "v3 in development" of the home
+  pages (`site/src/components/HomeV3.astro`), the sentences on
+  prompt-cache accounting and on the body reader say that the pre-release
+  has them, in place of the development branch; the link to the guide of
+  the body reader stays. The guide of the body reader, in both languages,
+  says that it can be tried since `v3.0.0-rc.1`, and the agent proxy guide
+  names `v3.0.0-rc.1` as the release that its recipes run on.
+  `site/src/data/perf-v3.0.0-rc.1.txt`, which `HOME_PERF_REPORT` names,
+  replaces the comparison of beta.1 with `v2.7.19`: it holds the header
+  lines and the table of the comparison of `70c821a6e` with `v2.7.20`
+  that #978 quoted (15 of the 16 scenarios that both releases can run
+  take fewer instructions per request in total; the output body filter
+  takes more, +2.83%; `sleep` and `stream_sleep` are `FAIL` in the
+  judged column, accepted on 2026-12-10 under "Decisions"). No page shows
+  it: the home page of 2026-12-08 keeps measured comparisons in the
+  release evidence and the guides, and `test-release-state.mjs` checks the
+  file. Step 8 of "The tarball and the images of a v3 release" in
+  `docs/releases/README.md` and its Japanese version name that block and
+  that file in place of the section on the newest pre-release and the
+  paragraph of the parts, which the home page of 2026-12-08 no longer has.
+  Step 3 of `docs/proposals/agent-kit.md`, the row of the agent kit under
+  "Queue" and step 8 of section 6 of `docs/proposals/v3-plan.md` record
+  the release.
+- [#978](https://github.com/matsumotory/ngx_mruby/pull/978) (`next`, label
+  `full-matrix`): the check of "Before the tag" in
+  `docs/releases/README.md` before `v3.0.0-rc.1` (the row of rc.1 under
+  "Queue"). It was merged on 2026-12-10 at 16:02 JST as `23c19fb0e`,
+  where the tag `v3.0.0-rc.1` is.
 - [#965](https://github.com/matsumotory/ngx_mruby/pull/965) (`next`,
   merged on 2026-12-09 at 15:16 JST as `a04f55b74`, wrote this entry): adds the case of the observability guide
   (`test/t/cases/guide_observability.rb`), which `test.sh` runs with
@@ -2832,6 +2920,28 @@ constraints, with dates. Proposals are identified separately from adopted
 decisions. Conversation quotations and attribution are not a substitute for
 checking whether a decision fits the evidence and requirements.
 
+- **2026-12-10, the performance of the check before `v3.0.0-rc.1`.**
+  The two `FAIL` rows of the comparison of `70c821a6e` with `v2.7.20`,
+  which [#978](https://github.com/matsumotory/ngx_mruby/pull/978) quotes
+  and `site/src/data/perf-v3.0.0-rc.1.txt` keeps, are accepted: `sleep`,
+  13429 → 14200 Ir per request in the judged column (without the GC and
+  the constant lookups that missed the cache), +5.74%, and
+  `stream_sleep`, 10699 → 11282 Ir per session, +5.45%. `70c821a6e` and
+  the tag commit `23c19fb0e` build the same measured binary (`sh
+  test/ci/changes.sh 70c821a6e 23c19fb0e` gives `perf=false`). Scope:
+  this comparison only; a later `perf` job or check before a tag that
+  reports `FAIL` goes to the owner again (AGENTS.md "Design principles").
+  Rationale: in both scenarios the head runs fewer instructions in total
+  (15896 → 15448, −2.82%; 12873 → 12226, −5.03%) and without the GC alone
+  (−6.26%, −6.80%); the judged column grows because only the base, with
+  mruby 3.3.0, which has no constant cache, misses constant lookups (4
+  per request, 1720 and 1406 Ir), which that column subtracts from the
+  base, while mruby 4.1.0 of the head misses none. The same cause is why
+  the same two rows were accepted on 2026-11-25 (against `v2.7.13`) and on
+  2026-12-06 (against `v2.7.19`), each for its comparison only (below).
+  The comparison that "Before a tag" asks for, the head against
+  `v3.0.0-beta.1`, has no `WARN`, `FAIL` or `ERROR`. It replaces no rule.
+  The record is this entry.
 - **2026-12-09, what public records hold.** Adopted decision of the owner.
   Scope: every branch, and everything that the repository publishes (tracked
   files, commit messages, the text of pull requests and issues and their
@@ -3862,12 +3972,12 @@ Taken up and still open: none.
 | The pull request that records the run of Claude Code and Codex through `examples/agent-proxy` against the real provider APIs and makes the corrections that it showed ([#945](https://github.com/matsumotory/ngx_mruby/pull/945)) | `next` | Done: merged on 2026-12-08 at 02:35 JST as `e033810af`, with the second run of both clients on 2026-12-08 |
 | The AI gateway section of the home page | `next` | Closed: [#953](https://github.com/matsumotory/ngx_mruby/pull/953) was closed without merging on 2026-12-08 after the decisions on the site of that day; its branch `claude/home-ai-gateway` holds material for the agent-proxy guide |
 | The site as the site of a middleware OSS ([the proposal](proposals/site-middleware-oss.md), the decisions of 2026-12-08 under "Decisions"): the home page and the layout of every page rebuilt, the footer, and `site/DESIGN.md` rewritten | `next` | Done: [#956](https://github.com/matsumotory/ngx_mruby/pull/956) was merged on 2026-12-08 at 17:59 JST as `0c3ce20b9`, after the owner approved the screens and the deployment; the run of `site.yml` on the merge ([48024889084](https://github.com/matsumotory/ngx_mruby/actions/runs/48024889084)) deployed it, and the last comment on #956 records the checks of the published site. The subsequent reading-order and copy correction, [#959](https://github.com/matsumotory/ngx_mruby/pull/959), was merged on 2026-12-08 at 19:14 JST as `9a7efd7ef` and deployed by the run of `site.yml` on the merge ([48037615642](https://github.com/matsumotory/ngx_mruby/actions/runs/48037615642)); the last comment on #959 records the checks of the published site, and no work of it is left |
-| The agent kit ([the proposal](proposals/agent-kit.md), the decisions of 2026-12-08 under "Decisions"): a plugin for coding agents that starts ngx_mruby locally, in the repository `matsumotory/ngx-mruby-agent-kit` | the new repository; `next` for the capabilities and their tests | Step 1 of section 5 of the proposal (the API key track for one developer, with Claude Code and Codex) is built in the repository, which is public: its pull requests 1 (rules, README, first check; 2026-12-09 at 03:40 JST, `f3aa8ac25`), 2 (the proxy for API keys, the dashboard, and the setup and undo of both plugins; 2026-12-09 at 03:48 JST, `b2c806d25`), 3 (an Anthropic key of any form is forwarded and a sign-in is refused by its marks; 2026-12-09 at 15:04 JST, `f133abe5f`) and 4 (refusals counted on the dashboard by reason: sign-in, no key, another credential; 2026-12-09 at 15:25 JST, `cbb74288e`) are merged into its `main`. On 2026-12-09 it ran against the real APIs: Codex CLI 0.174.0 with an OpenAI API key, and Claude Code 2.1.221 from the Claude Agent SDK 0.2.190 with an Anthropic API key; the proxy recorded the tokens, which for Claude Code equal the SDK's report, and refused a request marked as a sign-in with 401. Step 2 of section 5 (the subscription track, cases 1 to 3, for Claude Code only) is built in its pull request 5 (2026-12-09 at 16:34 JST, `18be0bb6d`): the OTLP/HTTP JSON receiver (`POST /otlp/v1/logs`), the hook endpoint and the Ruby rules (`no-push-to-main` in force by default), the day's threshold on `UserPromptSubmit`, the dashboard section and its design document, and the setup and undo. The plugin's hooks are `command` hooks that call the endpoint with `curl`, and the receiver is under `/otlp/`. On 2026-12-09 it ran with Claude Code 2.1.221 from the Claude Agent SDK 0.2.190, the kit as a local plugin and an Anthropic API key: the telemetry arrived as JSON, the hook's session equals the telemetry's, the token counts equal the SDK's report, and `no-push-to-main` stopped `git push origin main`. It was not run with a subscription sign-in. Step 3 of section 5 (MCP, case 4 of section 4.2) is built in its pull request 6 (2026-12-09 at 19:58 JST, `10043f287`): the relay to a remote MCP server that takes a token in a header (`/mcp/<name>`, both revisions of the protocol, the token passed unchanged and never stored), the allow-list per server, the pinned descriptions and input schemas with `agent-kit-mcp diff` and `accept`, the record of calls per server, tool and day, the dashboard section, and the setup and undo of the URL for Claude Code and Codex. Its body records a run with Claude Code 2.1.221 from the Claude Agent SDK 0.2.190 through the kit to the kit's mock MCP server: an allowed tool ran, a tool outside the allow-list was stopped with its reason, and a changed description stopped the calls of its tool; it was not run against a real remote MCP server. With the image of `v3.0.0-beta.1` that it uses, the kit reads a `tools/list` answer sent as SSE or as JSON with a `Content-Length`; after an answer that it could not read, such as JSON in chunks, it stops every call to that server, with the reason, until it reads a list (`--allow-unpinned` lets those calls run). The body reader, which reads such an answer, is on `next` with [#968](https://github.com/matsumotory/ngx_mruby/pull/968), merged on 2026-12-10 at 05:15 JST as `e4d09540c`; no pre-release has it yet, and the kit uses it once an image of ngx_mruby has it. By the decisions of 2026-12-09 under "Decisions": its pull request 7 (2026-12-09 at 21:03 JST, `5830e6ecd`) adds the plugin for Antigravity CLI, with the tool rules and the record of tool calls through its `PreToolUse` hook, and the API key track for the Gemini API (`/v1beta/`, only a request with `X-Goog-Api-Key` forwarded, the tokens read from `usageMetadata`) with its setup and undo; it was checked against the mock upstream of the kit's tests and with `agy plugin validate` of Antigravity CLI 1.5.27, not against the real Gemini API. Its pull request 8 (2026-12-09 at 23:40 JST, `7a8f80f6e`) adds Codex to the subscription track (its OTLP log events, of which the receiver keeps only the attributes that it reads, so that `user.email`, `user.account_id` and the arguments and output of tools are dropped, and its `PreToolUse` and `UserPromptSubmit` hooks), and the option of case 3 that reads the plan usage from Claude Code's status line, written to `statusLine` only after the user agrees; its tests use the events of one `codex exec` run in the order and with the attributes that Codex logs, and it was not checked with a real Claude Code session on this track, a real subscription's `rate_limits`, or a real Codex session with the counts of the merged code. Its pull request 9 (2026-12-09 at 20:53 JST, `e2412ba58`) lets the reader stop the dashboard's automatic reload (WCAG 2.2 success criterion 2.2.2), keeps what the reader opened and the focus across readings, and marks what needs action with the words "Error:" and "Warning:" instead of color alone; its pull request 10 (2026-12-09 at 22:35 JST, `4a65a4100`) makes the tests' tokens and keys at run time and fails a run when a tracked file holds a value in the form of a key or token, or when the run's output holds a value made for it. Its pull request 11 (2026-12-10 at 06:44 JST, `2032533ac`) adds the section "What public records hold" to its `AGENTS.md` and the check of the text that a pull request publishes, as ngx_mruby has them: `test/check_public_text.py` with its tests, run by the new workflow `public-text` on every pull request that is ready for review. No pull request of the kit is open. What remains: the reading of a chunked `tools/list` answer with the body reader, once an image of ngx_mruby has it; the check that matches a `tool_use` of the model's stream with the `tools/call` that the agent sends, which section 5 of the proposal keeps for later; the skills that add a metric or a control (section 3.3 of the proposal); and the runs that the pull requests name as not done (a subscription sign-in, a real remote MCP server, Antigravity CLI against the real Gemini API, a real subscription's `rate_limits`, and real sessions of Claude Code and Codex with the changes of pull request 8) |
+| The agent kit ([the proposal](proposals/agent-kit.md), the decisions of 2026-12-08 under "Decisions"): a plugin for coding agents that starts ngx_mruby locally, in the repository `matsumotory/ngx-mruby-agent-kit` | the new repository; `next` for the capabilities and their tests | Step 1 of section 5 of the proposal (the API key track for one developer, with Claude Code and Codex) is built in the repository, which is public: its pull requests 1 (rules, README, first check; 2026-12-09 at 03:40 JST, `f3aa8ac25`), 2 (the proxy for API keys, the dashboard, and the setup and undo of both plugins; 2026-12-09 at 03:48 JST, `b2c806d25`), 3 (an Anthropic key of any form is forwarded and a sign-in is refused by its marks; 2026-12-09 at 15:04 JST, `f133abe5f`) and 4 (refusals counted on the dashboard by reason: sign-in, no key, another credential; 2026-12-09 at 15:25 JST, `cbb74288e`) are merged into its `main`. On 2026-12-09 it ran against the real APIs: Codex CLI 0.174.0 with an OpenAI API key, and Claude Code 2.1.221 from the Claude Agent SDK 0.2.190 with an Anthropic API key; the proxy recorded the tokens, which for Claude Code equal the SDK's report, and refused a request marked as a sign-in with 401. Step 2 of section 5 (the subscription track, cases 1 to 3, for Claude Code only) is built in its pull request 5 (2026-12-09 at 16:34 JST, `18be0bb6d`): the OTLP/HTTP JSON receiver (`POST /otlp/v1/logs`), the hook endpoint and the Ruby rules (`no-push-to-main` in force by default), the day's threshold on `UserPromptSubmit`, the dashboard section and its design document, and the setup and undo. The plugin's hooks are `command` hooks that call the endpoint with `curl`, and the receiver is under `/otlp/`. On 2026-12-09 it ran with Claude Code 2.1.221 from the Claude Agent SDK 0.2.190, the kit as a local plugin and an Anthropic API key: the telemetry arrived as JSON, the hook's session equals the telemetry's, the token counts equal the SDK's report, and `no-push-to-main` stopped `git push origin main`. It was not run with a subscription sign-in. Step 3 of section 5 (MCP, case 4 of section 4.2) is built in its pull request 6 (2026-12-09 at 19:58 JST, `10043f287`): the relay to a remote MCP server that takes a token in a header (`/mcp/<name>`, both revisions of the protocol, the token passed unchanged and never stored), the allow-list per server, the pinned descriptions and input schemas with `agent-kit-mcp diff` and `accept`, the record of calls per server, tool and day, the dashboard section, and the setup and undo of the URL for Claude Code and Codex. Its body records a run with Claude Code 2.1.221 from the Claude Agent SDK 0.2.190 through the kit to the kit's mock MCP server: an allowed tool ran, a tool outside the allow-list was stopped with its reason, and a changed description stopped the calls of its tool; it was not run against a real remote MCP server. With the image of `v3.0.0-beta.1` that it uses, the kit reads a `tools/list` answer sent as SSE or as JSON with a `Content-Length`; after an answer that it could not read, such as JSON in chunks, it stops every call to that server, with the reason, until it reads a list (`--allow-unpinned` lets those calls run). The body reader, which reads such an answer, is on `next` with [#968](https://github.com/matsumotory/ngx_mruby/pull/968), merged on 2026-12-10 at 05:15 JST as `e4d09540c`; `v3.0.0-rc.1` and its images have it, and the kit reads such an answer once it uses an image of `v3.0.0-rc.1` or a later release. By the decisions of 2026-12-09 under "Decisions": its pull request 7 (2026-12-09 at 21:03 JST, `5830e6ecd`) adds the plugin for Antigravity CLI, with the tool rules and the record of tool calls through its `PreToolUse` hook, and the API key track for the Gemini API (`/v1beta/`, only a request with `X-Goog-Api-Key` forwarded, the tokens read from `usageMetadata`) with its setup and undo; it was checked against the mock upstream of the kit's tests and with `agy plugin validate` of Antigravity CLI 1.5.27, not against the real Gemini API. Its pull request 8 (2026-12-09 at 23:40 JST, `7a8f80f6e`) adds Codex to the subscription track (its OTLP log events, of which the receiver keeps only the attributes that it reads, so that `user.email`, `user.account_id` and the arguments and output of tools are dropped, and its `PreToolUse` and `UserPromptSubmit` hooks), and the option of case 3 that reads the plan usage from Claude Code's status line, written to `statusLine` only after the user agrees; its tests use the events of one `codex exec` run in the order and with the attributes that Codex logs, and it was not checked with a real Claude Code session on this track, a real subscription's `rate_limits`, or a real Codex session with the counts of the merged code. Its pull request 9 (2026-12-09 at 20:53 JST, `e2412ba58`) lets the reader stop the dashboard's automatic reload (WCAG 2.2 success criterion 2.2.2), keeps what the reader opened and the focus across readings, and marks what needs action with the words "Error:" and "Warning:" instead of color alone; its pull request 10 (2026-12-09 at 22:35 JST, `4a65a4100`) makes the tests' tokens and keys at run time and fails a run when a tracked file holds a value in the form of a key or token, or when the run's output holds a value made for it. Its pull request 11 (2026-12-10 at 06:44 JST, `2032533ac`) adds the section "What public records hold" to its `AGENTS.md` and the check of the text that a pull request publishes, as ngx_mruby has them: `test/check_public_text.py` with its tests, run by the new workflow `public-text` on every pull request that is ready for review. No pull request of the kit is open. What remains: the reading of a chunked `tools/list` answer with the body reader of the images of `v3.0.0-rc.1`; the check that matches a `tool_use` of the model's stream with the `tools/call` that the agent sends, which section 5 of the proposal keeps for later; the skills that add a metric or a control (section 3.3 of the proposal); and the runs that the pull requests name as not done (a subscription sign-in, a real remote MCP server, Antigravity CLI against the real Gemini API, a real subscription's `rate_limits`, and real sessions of Claude Code and Codex with the changes of pull request 8) |
 | `examples/check_example.py` on Docker Desktop for Mac: right after the `sed` of the step "Change the route without changing the request" edits `route.rb` in the bind mount, the request can still get the old route, which a second later is the new one (23 of 50 and 26 of 30 requests with the example of `next` at `d51072294`; the steps pass in a Linux container on a checkout in a Docker volume, and in CI). So the local run that AGENTS.md asks for stops at that step in part of the runs, and a reader who pastes the block sees the old route once. To do: make the steps and the check hold there too, for example by a wait before the request, and say in the README that an edit can take a second to reach the container on macOS | `next` | Done in [#961](https://github.com/matsumotory/ngx_mruby/pull/961): the cause is the cache of the Linux VM of Docker Desktop for a file of the bind mount (a file replaced by `sed -i` or `mv` could still be opened, and a file written with another size could be read with the old size); every edit and restore of a mounted script in the README and its Japanese page is followed by `sleep 1` before the next request, and the check does not change. A condition of `v3.0.0-rc.1` (the decision of 2026-12-07 under "Decisions") |
 | The patch of the vendored ngx_devel_kit for nginx's complex value end code (`src/ndk_rewrite.c`, `src/ndk_rewrite.h`, guarded by `NDK_HAVE_HTTP_SCRIPT_COMPLEX_VALUE_END_CODE`; #921, #923) is replaced by upstream's fix: when vision5/ngx_devel_kit ships it, `./update-devkit-subtree` on `master` and on `next` takes the upstream tree, the patch and its exception under "Do not" in `AGENTS.md` are removed, and the release notes say so | `master` and `next` | A commit or release of vision5/ngx_devel_kit that appends the end code in `ndk_http_rewrite_value` |
 | An end-to-end benchmark scenario: throughput and p50 and p99 latency with `oha` or `h2load`, planned in AGENTS.md "Design principles" and in section 8 of the plan, which also records the reference proxy end to end | `next` | Ready to start; where the results are recorded is decided when it is added (AGENTS.md) |
 | Site ([the site proposal](proposals/site.md)): steps 1 to 7 are merged, and the two site conditions of `v3.0.0-rc.1` (item 17 of section 7 of the plan) are done by [#970](https://github.com/matsumotory/ngx_mruby/pull/970): every v3 page carries the development notice (`data-banner="v3"`) until the `v3.0.0` tag exists, with the notice of an unreleased version below it in the same area, and `NOTES_ONLY` of `site/scripts/check-japanese-lines.mjs` is empty. #970 also adds `llms.txt` and `llms-full.txt`, generated from the canonical Markdown output, separately for v2 and v3 and for English and Japanese, with release status, full bodies and explicit English fallbacks. The Japanese headings of the release notes of v2.7.1, v2.7.4 and v3.0.0 are rewritten for the line checks with the meaning of the English headings; [#969](https://github.com/matsumotory/ngx_mruby/pull/969) carries the same `docs/releases/v2.7.1.ja.md` and `docs/releases/v2.7.4.ja.md` to `master`, byte for byte, so a later change to them goes into both branches. The certificate and observability guides are done by [#962](https://github.com/matsumotory/ngx_mruby/pull/962) and [#965](https://github.com/matsumotory/ngx_mruby/pull/965) | `next` for `site/`; `master` for v2 sources | Done. With #970, every condition of item 17 of the plan is met (#961, #962, #965, #970, and the run of Claude Code and Codex in #945); `v3.0.0-rc.1` waits for the check of "Before the tag" in `docs/releases/README.md`, which is [#978](https://github.com/matsumotory/ngx_mruby/pull/978) (the row of rc.1 below), and the owner's go-ahead for the release |
-| `v3.0.0-rc.1`: the check of "Before the tag" in `docs/releases/README.md`, from `v3.0.0-beta.1` to the tip of `next` | `next` | [#978](https://github.com/matsumotory/ngx_mruby/pull/978) (`claude/rc1-check`, label `full-matrix`), opened on 2026-12-10, whose body lists the 31 pull requests merged into `next` since `v3.0.0-beta.1` and the 9 pull requests of `master` that their merges brought, each with the section of its entry or "no entry" and the reason. It removes from the test line of the entry of #833 under "Behavior changes", in both files, the words that said who approved the removal of the six tests, since that section is copied into the body of the GitHub release. The comparison with `v3.0.0-beta.1` (`ubuntu:22.04` container, linux/arm64) has no `WARN` or `FAIL`; the comparison with `v2.7.20` for the home page and the Ruby share of the event filter (section 8 of the plan) are recorded in its body and in the plan. The comparison with `v2.7.20` has two `FAIL` rows in the judged column (without the GC and the constant lookups that missed the cache): `sleep`, 13,429 → 14,200 Ir per request (+5.74%), while its total falls by 2.82%, and `stream_sleep`, 10,699 → 11,282 Ir per session (+5.45%), while its total falls by 5.03%. Only the base, with mruby 3.3.0, which has no constant cache, has lookups that the judged column subtracts as misses. The same two rows were accepted on 2026-11-25 (against `v2.7.13`) and on 2026-12-06 (against `v2.7.19`) under "Decisions", each for that comparison only, and a later check before a tag that reports `FAIL` goes to the owner again. After the tag, the pull request right after the release, as [#936](https://github.com/matsumotory/ngx_mruby/pull/936) did for `v3.0.0-beta.1`, rewrites the texts that the tag makes false: `docs/guides/body-reader.md` and `docs/ja/guides/body-reader.md`, which say that no pre-release has the body reader; the two paragraphs of `site/src/components/HomeV3.astro`, in both languages, that put prompt-cache accounting (#945) and the body reader (#968) on the development branch only; the paragraph of #968 under "State" in this file and the row of the agent kit in this table, which say that no tag or pre-release has the body reader; and the same sentence in step 3 of `docs/proposals/agent-kit.md`. The same pull request names `v3.0.0-rc.1` where `docs/guides/agent-proxy.md` and its Japanese page name `v3.0.0-beta.1` as the release that the recipes run on, and replaces `site/src/data/perf-v3.0.0-beta.1.txt` with the comparison with `v2.7.20` (step 8 of "The tarball and the images of a v3 release" in `docs/releases/README.md`). `git grep -n -i "no pre-release"` and `git grep -n "プレリリースにも入っていません"` find no other such text; the two hits in `docs/proposals/site.md` are rules for features on `next`, not statements about the body reader. Waits for: the run of every cell and of `soak` on its head, its review and its merge; then the owner's go-ahead for the release, whose request asks about the two `FAIL` rows of the comparison with `v2.7.20` above; the release is published at the merge commit |
+| `v3.0.0-rc.1`: the check of "Before the tag" in `docs/releases/README.md`, from `v3.0.0-beta.1` to the tip of `next` | `next` | Done: [#978](https://github.com/matsumotory/ngx_mruby/pull/978) (`claude/rc1-check`, label `full-matrix`) lists the 31 pull requests merged into `next` since `v3.0.0-beta.1` and the 9 pull requests of `master` that their merges brought, each with the section of its entry or "no entry" and the reason, and compares the tip of `next` with `v3.0.0-beta.1` (no `WARN` or `FAIL`) and with `v2.7.20` (two `FAIL` rows in the judged column, `sleep` +5.74% and `stream_sleep` +5.45%, accepted for this comparison on 2026-12-10 under "Decisions"). It was merged on 2026-12-10 at 16:02 JST as `23c19fb0e`, and `v3.0.0-rc.1` was published on it at 16:10 JST (the paragraph of the latest pre-release under "State"). [#979](https://github.com/matsumotory/ngx_mruby/pull/979), the pull request right after the release, rewrites the texts that the tag made false and replaces the comparison in `site/src/data/` with the one with `v2.7.20`. What remains of the release: the pull request to `master` that adds `docs/releases/v2.7.21.md` and `.ja.md` with the entry of #972 and #974 (the row of v2.7.21 below) |
 | The perf and soak scenarios of the body reader (`mruby_output_body_reader`, [#968](https://github.com/matsumotory/ngx_mruby/pull/968)) | `next` | Step 7 of section 6 of the plan says that each feature of the agent proxy lands with its perf and soak scenarios (section 8). The body reader is not one of the parts (a) to (e) of that step: it reads a whole response body, such as the JSON answer of unknown length to `tools/list` that step 3 of the agent kit needs, and #968 added no scenario for it, so the comparisons and the soak do not measure a location with a reader. What it needs: a scenario of the comparison (`test/perf/perf.rb`, `test/soak/scenarios.rb`) in which a reader reads the JSON answer of the mock upstream on the requests of `proxy_plain_2k` and `proxy_plain_64k`, the scenarios without Ruby, so that the comparison prints the Ir that the reader adds per request, and a soak scenario that runs a reader for the whole soak, so that memory that the reader keeps after a request shows in the soak's check of the worker's memory (VmRSS and the slope of Pss, "Soak test for memory" in `docs/test/README.md`). It does not hold back `v3.0.0-rc.1`: item 17 of section 7 of the plan lists what rc.1 waits for and says that all of it is met, and the scenarios of a feature are not among those conditions. Waits for: a pull request that adds the two scenarios |
 | The release notes of v2.7.21 on `master`: [#972](https://github.com/matsumotory/ngx_mruby/pull/972) and [#974](https://github.com/matsumotory/ngx_mruby/pull/974) add the workflow `public-text` and a command that the author of every pull request runs, a change of the build and the tests that has no entry yet; `master` has no release file after `v2.7.20.md` | `master` | Ready to start: a pull request to `master` creates `docs/releases/v2.7.21.md` and `v2.7.21.ja.md` with that entry under "Build and test changes" ("None." in the other sections) and sets `MODULE_VERSION` to 2.7.21. It does not hold back `v3.0.0-rc.1`; before the `v3.0.0` tag, the entry is copied into `v3.0.0.md` if v2.7.21 is not tagged by then |
 | nginx-tests with the modules that its skipped files need: a build with the options of `test.sh` and `--with-stream_ssl_module`, `--with-mail` and the other modules that "Results of nginx-tests" in `docs/test/README.md` lists (in the CI run of #602, 189 of the 209 skipped files needed a module that `test.sh` did not build; since [#871](https://github.com/matsumotory/ngx_mruby/pull/871), `test.sh` builds `http_v2` and `http_v3`, which 82 of them needed), with and without ngx_mruby, in `test/nginx-tests/run.sh` (run locally by the authors of code changes, and nightly by the `nginx-tests` workflow) | `next` | Ready to start: #602 is merged |

@@ -540,16 +540,20 @@ session:
    of the release body (the notes of a published release stay editable,
    also under Immutable Releases);
 8. rebuilds the site. When the release changes what the home page presents
-   (the section on the newest pre-release and its comparison, the
-   paragraph of the parts on `next`, the lines that name the release of a
-   capability), the session opens, right after the release, the pull
-   request to `next` that updates them, and its merge pushes to `next`,
-   which runs `site.yml`. `site.yml` is not started before that pull
-   request: its build names the new pre-release in the status line of the
-   hero, which reads the newest tag, while the section on the newest
-   pre-release and the paragraph of the parts on `next` still take the
-   previous release's name from the perf report, so the page would name
-   two releases as the newest pre-release. Otherwise the session starts `site.yml`, as "The GitHub release"
+   (two things: the sentences of the block "v3 in development" that say
+   which capabilities the pre-release has and which are only on `next`, and
+   the lines that name the release that brought a capability), the session opens, right after the release,
+   the pull request to `next` that updates them, and its merge pushes to
+   `next`, which runs `site.yml`. In `site/src/data/`, the same pull
+   request removes the perf report of the previous pre-release and adds the
+   report that compares the new pre-release with the newest 2.x release
+   (`perf-<tag>.txt`), and points `HOME_PERF_REPORT` in
+   `site/scripts/lib/perf-report.mjs` at the new file, which
+   `test-release-state.mjs` checks. `site.yml` is not started before that
+   pull request is merged: a build started before the merge names the new
+   pre-release, read from the new tag, in the status line of the hero and
+   in the block "v3 in development", while the sentences of that block
+   still say that the capabilities in the release are only on `next`. Otherwise the session starts `site.yml`, as "The GitHub release"
    above says.
 
 The owner turns on Immutable Releases for the repository before the first

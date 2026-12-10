@@ -61,20 +61,20 @@ console.log('test-release-state: the banner of the release notes without a tag, 
 import { HOME_PERF_REPORT, parsePerfReport, measuredMonth } from './lib/perf-report.mjs';
 import fs from 'node:fs';
 const report = parsePerfReport(fs.readFileSync(new URL(`../src/data/${HOME_PERF_REPORT}`, import.meta.url), 'utf8'));
-assert.equal(report.number, 935);
-assert.equal(report.base.tag, 'v2.7.19');
-assert.equal(report.head.tag, 'v3.0.0-beta.1');
-assert.equal(report.head.commit, '30a43c357');
+assert.equal(report.number, 978);
+assert.equal(report.base.tag, 'v2.7.20');
+assert.equal(report.head.tag, 'v3.0.0-rc.1');
+assert.equal(report.head.commit, '23c19fb0e');
 assert.equal(report.n, 20000);
 assert.equal(report.warmup, 2000);
 assert.equal(report.rows.length, 16);
 // The scenarios that the base cannot run (n/a) have no numbers and no row.
 assert.equal(report.rows.some((r) => /^(dict|peer_hook|first_byte|json_read|event)_|^reference_stream/.test(r.scenario)), false);
 assert.deepEqual(report.units, ['stream_sleep']);
-assert.deepEqual(report.rows.find((r) => r.scenario === 'headers'), { scenario: 'headers', base: 36770, head: 30135, change: '-18.05%', noGcBase: 34799, noGcHead: 24807, judgedBase: 34049, judgedHead: 24807, judgedChange: '-27.14%', result: 'ok' });
+assert.deepEqual(report.rows.find((r) => r.scenario === 'headers'), { scenario: 'headers', base: 36639, head: 30245, change: '-17.45%', noGcBase: 34668, noGcHead: 24916, judgedBase: 33918, judgedHead: 24916, judgedChange: '-26.54%', result: 'ok' });
 assert.equal(report.rows.filter((r) => r.head < r.base).length, 15);
-// The two rows at FAIL on the judged column, which the owner accepted for
-// this comparison (the comment on #935 that the report names).
+// The two rows at FAIL on the judged column, accepted for this comparison
+// on 2026-12-10 ("Decisions" in docs/HANDOFF.md, as the report says).
 assert.deepEqual(report.rows.filter((r) => r.result === 'FAIL').map((r) => r.scenario), ['sleep', 'stream_sleep']);
 assert.equal(measuredMonth(report, 'en'), 'December 2026');
 assert.equal(measuredMonth(report, 'ja'), '2026年12月');

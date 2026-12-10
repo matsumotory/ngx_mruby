@@ -1,0 +1,70 @@
+# The comparison of 3.0.0-rc.1 with 2.7.20: the table of
+# sh test/perf/compare.sh, run as "Before a tag" in AGENTS.md describes,
+# with the newest 2.x release as the base and the newest pre-release of 3.0
+# as the head, which the check before the tag (#978) quoted in its body.
+# The header lines and the table below are copied unchanged from the
+# report of that run; the calls per request of each scenario, which the
+# report prints after the table, are left out. HOME_PERF_REPORT in
+# scripts/lib/perf-report.mjs names this file, and
+# scripts/test-release-state.mjs checks it. The home pages have shown no
+# measured comparison since the home page of 2026-12-08, which keeps
+# measured comparisons in the release evidence and the guides
+# (docs/proposals/site.md, "Homepage direction adopted on 2026-12-08").
+# The rows dict_*, peer_hook_*, first_byte_*, event_* and
+# reference_stream_50 have no numbers, because the base does not know
+# mruby_shared_dict, mruby_upstream_first_byte_timeout and
+# mruby_output_event_filter, and json_read_* have none because the base
+# has no Nginx::Request#body_json and answers 500.
+# The run measured 70c821a6e, the tip of next before #978; the tag
+# v3.0.0-rc.1 is on 23c19fb0e, the merge of #978, which changes no input
+# of the measured binary (sh test/ci/changes.sh 70c821a6e 23c19fb0e gives
+# perf=false). The judged column has FAIL for sleep and stream_sleep,
+# where only the base, with mruby 3.3.0, which has no constant cache,
+# misses constant lookups that the judged column subtracts; both rows were
+# accepted for this comparison only on 2026-12-10 ("Decisions" in
+# docs/HANDOFF.md). Their totals per request fall (-2.82%, -5.03%).
+#
+# source: https://github.com/matsumotory/ngx_mruby/pull/978
+# measured: 2026-12
+# base: v2.7.20 27d595924
+# head: v3.0.0-rc.1 23c19fb0e (measured at 70c821a6e, the same measured binary)
+# where: ubuntu:22.04 container, linux/arm64
+perf: N=20000 WARMUP=2000; Ir per request of nginx; WARN from 3.0%, FAIL from 5.0% on the number in the column judged: w/o GC/const (Ir/req minus the GC and the constant lookups that missed the cache), or w/o GC (minus the GC only) where the head clears the constant cache more often, or clears it and misses more lookups (const_clears, const_misses)
+perf: units: stream_sleep = completed TCP session; other rows = HTTP request
+perf: gems: 8 in both builds, 0 at different commits, 15 only in base, 0 only in head
+perf: mruby: base 3.3.0, head 4.1.0; accepted differences (accepted.txt): none apply
+
+scenario                   base Ir/req  head Ir/req   change  base w/o GC  head w/o GC  change w/o GC  base w/o GC/const  head w/o GC/const  change w/o GC/const     GC share        judged                           result
+hello                            12080        11261   -6.78%        11408        10532         -7.68%              11032              10532               -4.53%    5.6%/6.5%  w/o GC/const                               ok
+headers                          36639        30245  -17.45%        34668        24916        -28.13%              33918              24916              -26.54%   5.4%/17.6%  w/o GC/const                               ok
+var                              21519        20396   -5.22%        20026        17298        -13.62%              19253              17298              -10.15%   6.9%/15.2%  w/o GC/const                               ok
+filter                           14301        14706   +2.83%        13414        12884         -3.95%              13040              12884               -1.20%   6.2%/12.4%  w/o GC/const                               ok
+sleep                            15896        15448   -2.82%        15149        14200         -6.26%              13429              14200               +5.74%    4.7%/8.1%  w/o GC/const                             FAIL
+sub_request                      49254        44126  -10.41%        48087        42432        -11.76%              46169              42432               -8.10%    2.4%/3.8%  w/o GC/const                               ok
+file                             14353        14332   -0.15%        13466        12509         -7.10%              12716              12509               -1.62%   6.2%/12.7%  w/o GC/const                               ok
+dict_base                            -            -        -            -            -              -                  -                  -                    -            -             -    n/a (base: unknown directive)
+dict_lookup                          -            -        -            -            -              -                  -                  -                    -            -             -    n/a (base: unknown directive)
+dict_get                             -            -        -            -            -              -                  -                  -                    -            -             -    n/a (base: unknown directive)
+dict_incr                            -            -        -            -            -              -                  -                  -                    -            -             -    n/a (base: unknown directive)
+proxy_plain_2k                   22090        21803   -1.30%        22090        21803         -1.30%              22090              21803               -1.30%    0.0%/0.0%  w/o GC/const                               ok
+proxy_plain_64k                  22399        22120   -1.25%        22399        22120         -1.25%              22399              22120               -1.25%    0.0%/0.0%  w/o GC/const                               ok
+proxy_stream_plain_50            54477        54084   -0.72%        54477        54084         -0.72%              54477              54084               -0.72%    0.0%/0.0%  w/o GC/const                               ok
+responses_stream_plain_50        55649        55276   -0.67%        55649        55276         -0.67%              55649              55276               -0.67%    0.0%/0.0%  w/o GC/const                               ok
+auth                             49242        48236   -2.04%        47089        41845        -11.14%              44254              41845               -5.44%   4.4%/13.3%  w/o GC/const                               ok
+route_json_2k                   110190       107448   -2.49%       107036        98627         -7.86%             104734              98627               -5.83%    2.9%/8.2%  w/o GC/const                               ok
+json_read_2k                         -            -        -            -            -              -                  -                  -                    -            -             -  n/a (base: unexpected response)
+json_read_64k                        -            -        -            -            -              -                  -                  -                    -            -             -  n/a (base: unexpected response)
+json_read_last_2k                    -            -        -            -            -              -                  -                  -                    -            -             -  n/a (base: unexpected response)
+json_read_last_64k                   -            -        -            -            -              -                  -                  -                    -            -             -  n/a (base: unexpected response)
+ruby_call_1                      11418        10953   -4.08%        10738        10208         -4.94%              10738              10208               -4.94%    6.0%/6.8%  w/o GC/const                               ok
+ruby_call_10                     42656        41835   -1.92%        36270        34354         -5.28%              36270              34354               -5.28%  15.0%/17.9%  w/o GC/const                               ok
+peer_hook_2k                         -            -        -            -            -              -                  -                  -                    -            -             -    n/a (base: unknown directive)
+peer_hook_stream_50                  -            -        -            -            -              -                  -                  -                    -            -             -    n/a (base: unknown directive)
+first_byte_2k                        -            -        -            -            -              -                  -                  -                    -            -             -    n/a (base: unknown directive)
+first_byte_stream_50                 -            -        -            -            -              -                  -                  -                    -            -             -    n/a (base: unknown directive)
+event_plain_50                       -            -        -            -            -              -                  -                  -                    -            -             -    n/a (base: unknown directive)
+event_scan_50                        -            -        -            -            -              -                  -                  -                    -            -             -    n/a (base: unknown directive)
+event_filter_50                      -            -        -            -            -              -                  -                  -                    -            -             -    n/a (base: unknown directive)
+responses_event_filter_50            -            -        -            -            -              -                  -                  -                    -            -             -    n/a (base: unknown directive)
+reference_stream_50                  -            -        -            -            -              -                  -                  -                    -            -             -    n/a (base: unknown directive)
+stream_sleep                     12873        12226   -5.03%        12105        11282         -6.80%              10699              11282               +5.45%    6.0%/7.7%  w/o GC/const                             FAIL

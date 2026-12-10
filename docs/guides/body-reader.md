@@ -1,9 +1,7 @@
 # Read a whole response body
 
-New in v3.0.0, in development on the `next` branch; no pre-release has it
-yet. To try it now, build ngx_mruby from the `next` branch, as
-[Installing from source](../install/README.md#installing-from-source) in
-the installation guide does. A gateway sometimes needs what a response says, not only that it
+New in v3.0.0; you can try it in the pre-releases since v3.0.0-rc.1. A
+gateway sometimes needs what a response says, not only that it
 passed: the names of the tools that an MCP server lists in its answer to
 `tools/list`, or the usage that a JSON API reports at the end of a response
 that is not streamed. Such responses are often sent chunked, without a

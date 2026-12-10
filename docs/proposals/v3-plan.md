@@ -740,9 +740,9 @@ demand from users.
    (done by #970), the examples check on Docker Desktop for Mac (done by
    #961), and the run of Claude Code and Codex against the reference agent
    proxy, which is among those examples (on parts (a) to (c) of step 7;
-   done with #945). Every condition is met; `v3.0.0-rc.1` waits for the
-   check of "Before the tag" in `docs/releases/README.md` and the owner's
-   go-ahead for the release.
+   done with #945). Every condition was met, and `v3.0.0-rc.1` was
+   published as a pre-release on 2026-12-10, at `23c19fb0e`, the merge of
+   the check of "Before the tag" in `docs/releases/README.md` (#978).
 
 <a id="7-decisions-made-by-the-owner-on-2026-10-03-2026-10-04-and-2026-10-15"></a>
 

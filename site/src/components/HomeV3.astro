@@ -114,7 +114,7 @@ const docsLinks = [
         <p class="meta-heading" id="release-overview-title">{ja ? 'リリース' : 'Releases'}</p>
         <dl class="v3-status">
           <div class="release-row">
-            <dt><span class="release-line">{ja ? 'v3系' : 'v3'}</span><span class="release-state">{ja ? '開発版' : 'Pre-release'}</span></dt>
+            <dt><span class="release-line">{ja ? 'v3系' : 'v3'}</span><span class="release-state">{ja ? 'プレリリース' : 'Pre-release'}</span></dt>
             <dd>
               {prerelease && <a class="prerelease-link" data-prerelease={prerelease} href={releaseUrl(prerelease)}>{prerelease}</a>}
               <a class="release-docs" href={prefix + '/docs/'} aria-label={ja ? 'v3系のドキュメント' : 'v3 documentation'}>{ja ? 'ドキュメント' : 'Documentation'}</a>
@@ -136,7 +136,7 @@ const docsLinks = [
   <section class="home-section" aria-labelledby="install-title">
     <div class="section-intro">
       <h2 id="install-title">{ja ? 'インストール' : 'Install ngx_mruby'}</h2>
-      <p>{ja ? 'nginx 1.30と1.31を対象に、開発中のv3系をビルドします。' : 'Build the v3 development release for nginx 1.30 or 1.31.'}</p>
+      <p>{ja ? 'nginx 1.30と1.31を対象に、v3系のプレリリースをビルドします。' : 'Build the v3 pre-release for nginx 1.30 or 1.31.'}</p>
     </div>
     <div class="install-row" data-install="source">
       <div>
@@ -149,7 +149,7 @@ const docsLinks = [
     <div class="install-row" data-install="docker">
       <div>
         <h3>{ja ? 'Dockerでビルドする' : 'Build with Docker'}</h3>
-        <p>{ja ? 'ソースを取得したら、Docker ComposeでモデルAPI中継のリファレンス実装を起動できます。ホスト上でのビルドやmake installは不要です。' : 'After cloning the repository, build and run the reference model API proxy with Docker Compose. No host build or make install is needed.'}</p>
+        <p>{ja ? '上のコマンドでプレリリースを取得したら、Docker ComposeでモデルAPI中継のリファレンス実装をビルドして起動できます。ホストでビルドする必要も、make installを実行する必要もありません。' : 'After cloning the pre-release with the commands above, build and run the reference model API proxy with Docker Compose. No host build or make install is needed.'}</p>
         <p><a href={prefix + '/guides/agent-proxy/'}>{ja ? 'リファレンス実装の設定と実行手順' : 'Reference proxy configuration and commands'}</a></p>
       </div>
       <Code code={composeBuild} lang="sh" title={ja ? 'リポジトリのルートから実行' : 'Run from the repository root'} />
@@ -207,8 +207,8 @@ const docsLinks = [
       <div>
         <h3>{ja ? '開発中のv3系' : 'v3 in development'}</h3>
         <p>{ja ? 'モデルAPIの中継を試せるプレリリースです。' : 'Use the pre-release to evaluate the model API proxy.'}{prerelease && <>{ja ? '' : ' '}<a href={releaseUrl(prerelease)}>{prerelease}</a></>}</p>
-        <p>{ja ? <>開発中の<code>next</code>ブランチでは、プロンプトキャッシュの使用量も集計します。使用量を計測するため、プロバイダには非圧縮のストリームを要求します。</> : <>The development branch, <code>next</code>, adds prompt-cache accounting and updates the proxy to request uncompressed responses for usage measurement.</>}</p>
-        <p>{ja ? '開発ブランチでは、レスポンスボディ全体をレスポンスの終わりに読めます。たとえば、MCPサーバーがtools/listに返すツールの一覧です。' : 'The development branch also reads a whole response body at its end, such as the list of tools that an MCP server returns for tools/list.'} <a href={prefix + '/guides/body-reader/'}>{ja ? 'レスポンスボディを読む' : 'Read a whole response body'}</a></p>
+        <p>{ja ? 'プレリリースでは、プロンプトキャッシュの使用量も集計します。プロキシは、使用量を計測するため、プロバイダに非圧縮のストリームを求めます。' : 'The pre-release also counts prompt-cache usage. The proxy asks the provider for an uncompressed stream, to measure usage.'}</p>
+        <p>{ja ? 'プレリリースでは、Rubyがレスポンスボディ全体をレスポンスの終わりに読むこともできます。たとえば、MCPサーバーがtools/listに返すツールの一覧です。' : 'In the pre-release, Ruby can also read a whole response body at its end, such as the list of tools that an MCP server returns for tools/list.'} <a href={prefix + '/guides/body-reader/'}>{ja ? 'レスポンスボディを読む' : 'Read a whole response body'}</a></p>
     <p class="version-plan">{ja ? 'v3系では今後、MCPのツール認可、クライアントごとのツール制御、AIクローラーへの対応を進めます。' : 'The v3 roadmap covers MCP tool authorization, client-specific tool profiles and AI crawler controls.'} <a href={prefix + '/guides/edge-control/'}>{ja ? '今後の用途と設計状況' : 'Planned uses and design status'}</a></p>
       </div>
       <div>
