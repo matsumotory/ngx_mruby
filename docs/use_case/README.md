@@ -1,9 +1,9 @@
 # Use cases
 
-Each use case below has a sample that CI runs, on this page or on the
-guide it links to, or is marked untested with the reason. A sample shows
-the files of a test of this repository and the response that the test
-compares on every CI run (3.5 of the site proposal).
+Each use case below has a sample that the test suite runs, on this page
+or on the guide it links to, or is marked untested with the reason. A
+sample shows the files of a test of this repository and the response that
+the test compares (3.5 of the site proposal).
 
 ## Hello world
 

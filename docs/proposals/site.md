@@ -241,8 +241,8 @@ Docs, Agent proxy, Releases, Security, Contributing, GitHub.
    compares the whole response body, and the headers the page shows, with a
    file of expected output next to the script. The generator copies the
    configuration, the script and that file into the home page, so the page
-   shows what `test.sh` checks on every CI run, with the date of the last
-   commit to those files.
+   shows what `test.sh` checks, with the date of the last commit to those
+   files.
 
 ### 3.4 Versions and languages
 
