@@ -149,7 +149,7 @@ const docsLinks = [
     <div class="install-row" data-install="docker">
       <div>
         <h3>{ja ? 'Dockerでビルドする' : 'Build with Docker'}</h3>
-        <p>{ja ? '上のコマンドでプレリリースを取得したら、Docker ComposeでモデルAPI中継のリファレンス実装をビルドして起動できます。ホスト上でのビルドやmake installは不要です。' : 'After cloning the pre-release with the commands above, build and run the reference model API proxy with Docker Compose. No host build or make install is needed.'}</p>
+        <p>{ja ? '上のコマンドでプレリリースを取得したら、Docker ComposeでモデルAPI中継のリファレンス実装をビルドして起動できます。ホストでビルドする必要も、make installを実行する必要もありません。' : 'After cloning the pre-release with the commands above, build and run the reference model API proxy with Docker Compose. No host build or make install is needed.'}</p>
         <p><a href={prefix + '/guides/agent-proxy/'}>{ja ? 'リファレンス実装の設定と実行手順' : 'Reference proxy configuration and commands'}</a></p>
       </div>
       <Code code={composeBuild} lang="sh" title={ja ? 'リポジトリのルートから実行' : 'Run from the repository root'} />
