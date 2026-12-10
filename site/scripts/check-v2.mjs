@@ -214,7 +214,7 @@ function checkDevelopment(all, where, ja) {
   if (!expected) return;
   const [banner] = found;
   const text = ja
-    ? 'v3系は開発中です。現在の安定版はv2系です。安定版は、v2系のドキュメントを読んでください。'
+    ? 'v3系は開発中です。安定版のv2系を使う場合は、v2系のドキュメントを読んでください。'
     : 'v3 is in development. The current stable release is v2. Read the v2 documentation.';
   const got = textContent(banner).replace(/\s+/g, ' ').trim();
   if (got !== text) problems.push(`${where}: development banner says "${got}", not "${text}"`);

@@ -7,7 +7,7 @@ export function documentationNotice(version, language, developing) {
     ? 'v2系の保守ブランチの文書です。未リリースの変更を含む場合があります。release_contextと各例の対象バージョンを確認してください。'
     : 'These are docs of the v2 maintenance branch, which may include unreleased changes. Check release_context and the version targeted by each example.';
   if (developing) return language === 'ja'
-    ? `v3系は開発中です。現在の安定版はv2系です。安定版は、v2系のドキュメントを読んでください。${SITE_URL}/v2/ja/`
+    ? `v3系は開発中です。安定版のv2系を使う場合は、v2系のドキュメントを読んでください。${SITE_URL}/v2/ja/`
     : `v3 is in development. The current stable release is v2. Read the v2 documentation: ${SITE_URL}/v2/`;
   return language === 'ja'
     ? 'v3系の開発ブランチの文書です。特定のリリースタグの文書ではありません。'
