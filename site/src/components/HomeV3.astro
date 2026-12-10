@@ -4,7 +4,6 @@ import HomeTitle from './HomeTitle.astro';
 import ProjectBadges from './ProjectBadges.astro';
 import { latestPrereleaseTag, latestReleaseTag } from '../../scripts/lib/release-state.mjs';
 import { GITHUB_URL, repoDir } from '../../scripts/lib/site.mjs';
-import { examples } from '../lib/home-examples.mjs';
 import '../styles/home-v3.css';
 
 const ja = Astro.props.lang === 'ja';
@@ -13,84 +12,27 @@ const stableDocs = '/v2' + prefix + '/';
 const prerelease = latestPrereleaseTag(repoDir);
 const stable = latestReleaseTag(repoDir);
 const releaseUrl = tag => GITHUB_URL + '/releases/tag/' + tag;
-const sourceBuild = [
-  'git clone --branch ' + (prerelease ?? 'next') + ' \\',
-  '  ' + GITHUB_URL + '.git',
-  'cd ngx_mruby',
-  'NGINX_CONFIG_OPT_ENV="--prefix=$PWD/build/nginx --with-http_ssl_module" sh build.sh',
-  'make install',
-].join('\n');
-const composeBuild = 'cd examples/agent-proxy\ndocker compose up --build --wait';
-const capabilities = [
-  {
-    title: ja ? '転送前に、認証と利用条件を確認する' : 'Check access before forwarding',
-    paragraphs: ja ? [
-      'クライアントキーを認証し、そのキーに許可したモデルだけを転送します。JSONボディのモデル名から転送先を選び、転送先ごとの認証情報を使います。',
-      'nginxでキーごとの同時リクエスト数を制限します。リファレンス実装では使用量から概算費用を集計し、予算に達したキーの次のリクエストに429を返します。',
-    ] : [
-      'Authenticate the client key and allow only its configured models. Read the model name from the JSON body, choose the upstream and use that upstream’s credentials.',
-      'Use nginx configuration to limit concurrent requests per key. The reference proxy estimates spending from reported usage and returns 429 on later requests when the key has reached its budget.',
-    ],
-    links: [
-      ['/guides/agent-proxy/', ja ? '認証・モデルの許可・予算の確認' : 'Authentication, model access and budgets'],
-      ['/guides/body-json/', ja ? 'JSONボディの読み取り' : 'Reading JSON request bodies'],
-      [ja ? '/guides/agent-proxy/#現在動くレシピ' : '/guides/agent-proxy/#recipes-that-run-today', ja ? '同時リクエスト数の制限' : 'Limiting concurrent requests'],
-    ],
-  },
-  {
-    title: ja ? 'ストリームを中継し、使用量を記録する' : 'Relay the stream and record usage',
-    paragraphs: ja ? [
-      'nginxがSSEストリームを中継し、Rubyが使用量を含むイベントを読み取ります。入力・出力トークン数は、ログへの記録や使用量の集計に使えます。',
-      'レスポンスヘッダが届くまでの待ち時間と、ストリーム中に次のデータが届くまでの待ち時間は、別々に設定できます。',
-    ] : [
-      'nginx relays the SSE stream. Ruby reads events containing usage so input and output token counts can be logged and used for accounting.',
-      'Set separate timeouts for the response headers to arrive and for pauses between data within the stream.',
-    ],
-    links: [
-      ['/guides/event-filter/', ja ? 'SSEイベントから使用量を読む' : 'Reading usage from SSE events'],
-      ['/guides/first-byte-deadline/', ja ? 'レスポンスを待つ時間の設定' : 'Configuring response timeouts'],
-      ['/guides/observability/', ja ? 'OpenTelemetryのspanへのトークン数の記録' : 'Token counts in OpenTelemetry spans'],
-    ],
-  },
-];
-const samples = [
-  {
-    id: 'route',
-    title: ja ? 'モデル名で転送先を選ぶ' : 'Route by model name',
-    body: ja ? 'JSONボディのmodelを読み、キーに許可したモデルか確認します。Rubyがnginxの変数に転送先を設定すると、proxy_passがそこへ中継します。' : 'Read model from the request body and look it up in the configured model table. For a model allowed by the client key, the handler sets the upstream variable that proxy_pass uses.',
-    script: 'proxy.rb',
-    transition: ja ? 'accessハンドラでmodelを取り出し、許可したモデルの設定から転送先を選びます。' : 'The access handler reads model and selects the upstream from the allowed model’s configuration.',
-  },
-  {
-    id: 'budget',
-    title: ja ? '使用量をキーごとに加算する' : 'Charge usage to the client key',
-    body: ja ? 'shared dictを使い、各ワーカーが取得した使用量を共有メモリに集計します。使用量を取得できたストリームについて、トークン数と設定単価から計算した概算費用を加算します。集計は1ホスト内で、処理中のリクエストによって予算を超える場合があります。' : 'The shared dictionary collects usage from every worker in shared nginx memory. For streams with reported usage, the log handler adds tokens and estimated cost calculated from configured prices. Accounting is per host; requests already in flight can overshoot the budget.',
-    script: 'proxy.rb',
-    transition: ja ? 'logハンドラでそのキーのトークン数と概算費用を加算し、次のリクエストで予算の残りを確認します。' : 'The log handler updates the key’s token and estimated-cost counters. Later requests check the remaining budget.',
-  },
-  {
-    id: 'usage',
-    title: ja ? 'SSEからトークン使用量を読む' : 'Read token usage from SSE',
-    body: ja ? 'Messages APIを中継する結合テストの例です。message_startから入力トークン数、message_deltaからその時点までの出力トークン数を読みます。イベントは変更せずに中継します。' : 'This independent integration test relays the Messages API. Read input tokens from message_start and cumulative output tokens from message_delta. nginx relays the events unchanged.',
-    script: 'guide_event_filter.rb',
-    transition: ja ? 'Rubyのイベントフィルタで、イベント名に応じて使用量を読み取ります。' : 'The Ruby event filter reads the usage fields for each selected event name.',
-  },
-];
-samples.sort((a, b) => ['route', 'usage', 'budget'].indexOf(a.id) - ['route', 'usage', 'budget'].indexOf(b.id));
-const guideLinks = [
-  ['/guides/access-log/', ja ? 'アクセスログ' : 'Access logging'],
-  ['/guides/subrequest/', ja ? 'サブリクエスト' : 'Subrequests'],
-  ['/guides/upstream-headers/', ja ? '転送先に送るヘッダ' : 'Upstream request headers'],
-  ['/guides/pattern-matching/', ja ? 'mruby 4.1のパターンマッチ' : 'Pattern matching in mruby 4.1'],
-];
-const docsLinks = [
-  ['/docs/', ja ? 'ドキュメントの一覧' : 'Documentation overview'],
-  ['/start/', ja ? 'スタートガイド' : 'Getting started'],
-  ['/guides/install/', ja ? 'インストールガイド' : 'Installation guide'],
-  ['/guides/agent-proxy/', ja ? 'モデルAPI中継ガイド' : 'Model API proxy guide'],
-  ['/reference/directives/', ja ? 'ディレクティブ' : 'Directives'],
-  ['/reference/ruby/', ja ? 'Ruby APIリファレンス' : 'Ruby API reference'],
-  ['/releases/', ja ? 'リリースノート' : 'Release notes'],
+const quickStart = 'git clone --branch next https://github.com/matsumotory/ngx_mruby.git\ncd ngx_mruby/examples/agent-proxy\ndocker compose up --build --wait';
+const docsGroups = [
+  { title: ja ? 'はじめる' : 'Get started', links: [
+    ['/start/', ja ? 'スタートガイド' : 'Getting started'],
+    ['/guides/install/', ja ? 'インストールガイド' : 'Installation guide'],
+    ['/guides/agent-proxy/', ja ? 'モデルAPI中継ガイド' : 'Model API proxy guide'],
+    ['/guides/proxy-examples/', ja ? '設定とRubyの例' : 'Configuration and Ruby examples'],
+  ] },
+  { title: ja ? 'リファレンス' : 'Reference', links: [
+    ['/reference/directives/', ja ? 'ディレクティブ' : 'Directives'],
+    ['/reference/ruby/', ja ? 'Ruby APIリファレンス' : 'Ruby API reference'],
+    ['/releases/', ja ? 'リリースノート' : 'Release notes'],
+  ] },
+  { title: ja ? '機能・トピック' : 'Features and topics', links: [
+    ['/guides/access-log/', ja ? 'アクセスログ' : 'Access logging'],
+    ['/guides/observability/', ja ? 'OpenTelemetryでの追跡' : 'Tracing with OpenTelemetry'],
+    ['/guides/subrequest/', ja ? 'サブリクエスト' : 'Subrequests'],
+    ['/guides/upstream-headers/', ja ? '転送先に送るヘッダ' : 'Upstream request headers'],
+    ['/guides/body-reader/', ja ? 'レスポンスボディ全体' : 'Whole response bodies'],
+    ['/guides/pattern-matching/', ja ? 'mruby 4.1のパターンマッチ' : 'Pattern matching in mruby 4.1'],
+  ] },
 ];
 ---
 
@@ -99,16 +41,13 @@ const docsLinks = [
     <HomeTitle />
     <div class="v3-hero-body">
       <div class="v3-message">
-      <p class="lede">{ja
-        ? 'ngx_mrubyのv3系は、AIゲートウェイに特化して開発しています。モデル、エージェント、MCPを組み合わせるAIアプリの認可と利用制御を支えることが目標です。'
-        : 'We’re developing ngx_mruby v3 specifically as an AI gateway, with the goal of supporting authorization and usage controls across applications that combine models, agents and MCP servers.'}</p>
-      <p class="hero-scope">{ja
-        ? '最初の実装はモデルAPIの中継です。クライアントキーの認証、モデル別の振り分け、予算の確認、ストリームの使用量記録をプレリリースで試せます。'
-        : 'The pre-release starts with a model API proxy that checks client keys, routes by model, checks per-key budgets and records streamed usage.'}</p>
-      <p class="actions">
-        <a class="button-primary" href="#install-title">{ja ? 'インストール' : 'Install'}</a>
-        <a class="button-secondary" href={prefix + '/docs/'}>{ja ? 'ドキュメント' : 'Documentation'}</a>
-      </p>
+        <p class="lede">{ja
+          ? 'ngx_mrubyはnginxモジュールです。v3系はAIゲートウェイに特化し、モデル・エージェント・MCPを組み合わせるアプリの認可と利用制御を目指します。'
+          : 'ngx_mruby is an nginx module. We’re developing v3 specifically as an AI gateway, to support authorization and usage controls across applications that combine models, agents and MCP servers.'}</p>
+        <p class="actions">
+          <a class="button-primary" href="#install-title">{ja ? 'クイックスタート' : 'Quick start'}</a>
+          <a class="button-secondary" href={prefix + '/docs/'}>{ja ? 'ドキュメント' : 'Documentation'}</a>
+        </p>
       </div>
       <aside class="v3-meta" aria-labelledby="release-overview-title">
         <p class="meta-heading" id="release-overview-title">{ja ? 'リリース' : 'Releases'}</p>
@@ -133,98 +72,40 @@ const docsLinks = [
     </div>
   </section>
 
-  <section class="home-section" aria-labelledby="install-title">
-    <div class="section-intro">
-      <h2 id="install-title">{ja ? 'インストール' : 'Install ngx_mruby'}</h2>
-      <p>{ja ? 'nginx 1.30と1.31を対象に、v3系のプレリリースをビルドします。' : 'Build the v3 pre-release for nginx 1.30 or 1.31.'}</p>
-    </div>
-    <div class="install-row" data-install="source">
-      <div>
-        <h3>{ja ? 'nginxに組み込む' : 'Build into nginx'}</h3>
-        <p>{ja ? 'LinuxでTLSに対応した静的モジュールとしてビルドします。組み込むmrbgemはbuild_config.rbで選べます。' : 'Build a static module with TLS support on Linux. Choose the bundled mrbgems in build_config.rb.'}</p>
-        <p><a href={prefix + '/guides/install/'}>{ja ? 'ビルド要件と動的モジュールの手順' : 'Build requirements and dynamic module instructions'}</a></p>
-      </div>
-      <Code code={sourceBuild} lang="sh" title={ja ? 'ソースからインストール' : 'Install from source'} />
-    </div>
-    <div class="install-row" data-install="docker">
-      <div>
-        <h3>{ja ? 'Dockerでビルドする' : 'Build with Docker'}</h3>
-        <p>{ja ? '上のコマンドでプレリリースを取得したら、Docker ComposeでモデルAPI中継のリファレンス実装をビルドして起動できます。ホストでビルドする必要も、make installを実行する必要もありません。' : 'After cloning the pre-release with the commands above, build and run the reference model API proxy with Docker Compose. No host build or make install is needed.'}</p>
-        <p><a href={prefix + '/guides/agent-proxy/'}>{ja ? 'リファレンス実装の設定と実行手順' : 'Reference proxy configuration and commands'}</a></p>
-      </div>
-      <Code code={composeBuild} lang="sh" title={ja ? 'リポジトリのルートから実行' : 'Run from the repository root'} />
-    </div>
-  </section>
-
   <section class="home-section" aria-labelledby="capabilities-title">
-    <div class="section-intro">
-      <h2 id="capabilities-title">{ja ? <>モデルAPIの通信を<wbr />制御する</> : 'Control model API traffic'}</h2>
-      <p>{ja ? '認証、モデルの選択、利用上限を転送前に判断し、レスポンスのストリームを中継しながら使用量を読み取ります。' : 'Check access, choose the upstream and enforce budgets before forwarding. Read usage while nginx relays the response.'}</p>
-    </div>
-    <div class="capability-groups">
-      {capabilities.map(({ title, paragraphs, links }) => <section class="capability-group">
-        <h3>{title}</h3>
-        {paragraphs.map(body => <p>{body}</p>)}
-        <nav class="capability-guides" aria-label={title + (ja ? '：ガイド' : ': Guides')}>
-          <ul>{links.map(([href, label]) => <li><a href={prefix + href}>{label}</a></li>)}</ul>
-        </nav>
-      </section>)}
-    </div>
-  </section>
-
-  <section class="home-section" aria-labelledby="samples-title">
-    <div class="section-intro">
-      <h2 id="samples-title">{ja ? '設定とRubyの例' : 'Configuration examples'}</h2>
-      <p>{ja ? '転送先の選択、ストリームの読み取り、使用量の集計を、開発ブランチの実装と結合テストから抜粋しました。各例の完全な設定とテストは、末尾のリンクで確認できます。' : 'These separate excerpts show routing, reading streamed usage and accounting from the development branch’s proxy and integration tests. Each example ends with links to its full configuration and test.'}</p>
-    </div>
-    {samples.map(({ id, title, body, script, transition }) => {
-      const { nginx, ruby, test } = examples[id];
-      return <section class="sample-item" data-example={id} aria-labelledby={'sample-' + id}>
-        <div class="sample-intro">
-          <h3 id={'sample-' + id}>{title}</h3>
-          <p>{body}</p>
-        </div>
-        <div class="sample-pair">
-          <Code code={nginx.code} lang="nginx" title="nginx.conf" />
-          <p>{transition}</p>
-          <Code code={ruby.code} lang="ruby" title={script} />
-        </div>
-        <nav class="sample-sources" aria-label={title + (ja ? "：出典" : ": Sources")}>
-          <a href={nginx.href} aria-label={title + (ja ? "：設定のソース" : ": Configuration source")}>{ja ? '設定のソース' : 'Configuration source'}</a>
-          <a href={ruby.href} aria-label={title + (ja ? "：Rubyのソース" : ": Ruby source")}>{ja ? 'Rubyのソース' : 'Ruby source'}</a>
-          <a href={test} aria-label={title + (ja ? "：結合テスト" : ": Integration test")}>{ja ? '結合テスト' : 'Integration test'}</a>
-        </nav>
-      </section>;
-    })}
-  </section>
-
-  <section class="home-section" aria-labelledby="versions-title">
-    <div class="section-intro">
-      <h2 id="versions-title">{ja ? 'リリースと開発状況' : 'Releases and development'}</h2>
-      <p>{ja ? 'nginxがバイトを中継し、Rubyがリクエストや指定したSSEイベントに応じて判断します。各ワーカーでmrubyの実行状態を共有します。' : 'nginx relays the bytes. Ruby makes decisions on requests and selected SSE events, with one mruby state per worker.'} <a href={prefix + '/concepts/lifetimes/'}>{ja ? '実行状態とデータの寿命' : 'Runtime state and lifetimes'}</a></p>
-    </div>
-    <div class="release-grid">
-      <div>
-        <h3>{ja ? '開発中のv3系' : 'v3 in development'}</h3>
-        <p>{ja ? 'モデルAPIの中継を試せるプレリリースです。' : 'Use the pre-release to evaluate the model API proxy.'}{prerelease && <>{ja ? '' : ' '}<a href={releaseUrl(prerelease)}>{prerelease}</a></>}</p>
-        <p>{ja ? 'プレリリースでは、プロンプトキャッシュの使用量も集計します。プロキシは、使用量を計測するため、プロバイダに非圧縮のストリームを求めます。' : 'The pre-release also counts prompt-cache usage. The proxy asks the provider for an uncompressed stream, to measure usage.'}</p>
-        <p>{ja ? 'プレリリースでは、Rubyがレスポンスボディ全体をレスポンスの終わりに読むこともできます。たとえば、MCPサーバーがtools/listに返すツールの一覧です。' : 'In the pre-release, Ruby can also read a whole response body at its end, such as the list of tools that an MCP server returns for tools/list.'} <a href={prefix + '/guides/body-reader/'}>{ja ? 'レスポンスボディを読む' : 'Read a whole response body'}</a></p>
-    <p class="version-plan">{ja ? 'v3系では今後、MCPのツール認可、クライアントごとのツール制御、AIクローラーへの対応を進めます。' : 'The v3 roadmap covers MCP tool authorization, client-specific tool profiles and AI crawler controls.'} <a href={prefix + '/guides/edge-control/'}>{ja ? '今後の用途と設計状況' : 'Planned uses and design status'}</a></p>
-      </div>
-      <div>
-        <h3>{ja ? '安定版のv2系' : 'Stable v2'}</h3>
-        <p>{ja ? '既存の本番構成を運用するための保守ラインです。nginx 1.26、1.28、1.30、1.31をCIで検証しています。' : 'The maintenance line for existing production deployments. The CI matrix covers nginx 1.26, 1.28, 1.30 and 1.31.'}</p>
-        <p><a href={stableDocs}>{ja ? 'v2系の導入と仕様' : 'v2 install and reference'}</a> · <a href={prefix + '/releases/migration/'}>{ja ? '移行ガイド' : 'Migration guide'}</a></p>
-      </div>
-    </div>
-  </section>
-
-  <section class="home-section" aria-labelledby="docs-title">
-    <div class="section-intro">
-      <h2 id="docs-title">{ja ? 'ドキュメント' : 'Documentation'}</h2>
-    </div>
-    <ul class="documentation-links">
-      {[...docsLinks, ...guideLinks].map(([href, name]) => <li><a href={prefix + href}>{name}</a></li>)}
+    <h2 id="capabilities-title">{ja ? 'モデルAPIでできること' : 'What you can do with model APIs'}</h2>
+    <p>{ja ? '最初の実装はモデルAPIの中継です。nginxが通信を中継し、Rubyで認証や利用条件を判断します。' : 'The first implementation is a model API proxy, with Ruby rules for access and usage.'}</p>
+    <ul class="capability-list">
+      <li><strong>{ja ? '認証と振り分け。' : 'Authenticate and route.'}</strong> {ja ? 'キーに許可したモデルを確認し、モデル名から転送先を選びます。' : 'Check which models a client key may use, then select the upstream by model name.'}</li>
+      <li><strong>{ja ? 'ストリームと使用量。' : 'Relay and measure.'}</strong> {ja ? 'SSEストリームを中継しながら使用量を読み、トークン数をログに記録します。' : 'Read usage from SSE events while relaying the stream, and record token counts in the log.'}</li>
+      <li><strong>{ja ? 'キーごとの利用制御。' : 'Apply per-key limits.'}</strong> {ja ? '同時リクエスト数を制限できます。リファレンス実装は概算費用を集計し、予算に達したキーの次のリクエストに429を返します。' : 'Limit concurrent requests per key. The reference proxy estimates spending and returns 429 on later requests after a key reaches its budget.'}</li>
     </ul>
+    <nav class="capability-guides" aria-label={ja ? 'モデルAPIの設定例と仕様' : 'Model API examples and behavior'}>
+      <a href={prefix + '/guides/proxy-examples/'}>{ja ? '設定とRubyの例を読む' : 'Read the configuration and Ruby examples'}</a>
+      <a href={prefix + '/guides/agent-proxy/'}>{ja ? '対応APIと利用制限を確認する' : 'Check API support and limits'}</a>
+    </nav>
+    <p class="roadmap-note">{ja ? 'MCPのツール認可など、部品をつなぐ制御は計画段階です。' : 'Controls across AI application components, including MCP tool authorization, are planned.'} <a href={prefix + '/guides/edge-control/'}>{ja ? '開発の方針と状況' : 'Direction and development status'}</a></p>
+  </section>
+
+  <section class="home-section" aria-labelledby="install-title">
+    <h2 id="install-title">{ja ? 'クイックスタート' : 'Quick start'}</h2>
+    <p>{ja ? 'gitとDocker Composeがあれば、開発ブランチのモデルAPI中継を試せます。次のコマンドでnginxをビルドし、プロキシとモックを起動します。' : 'With git and Docker Compose, try the model API proxy from the development branch. These commands build nginx and start the proxy and mock providers.'}</p>
+    <Code code={quickStart} lang="sh" title={ja ? 'モデルAPI中継を起動' : 'Start the model API proxy'} />
+    <nav class="quickstart-links" aria-label={ja ? 'クイックスタートの続き' : 'Continue the quick start'}>
+      <a href={prefix + '/guides/agent-proxy/'}>{ja ? 'リクエストを送り、認証と使用量を確かめる' : 'Send a request and check access and usage'}</a>
+      <a href={prefix + '/guides/install/'}>{ja ? 'ソースからのビルド・動的モジュールの導入' : 'Build from source or install a dynamic module'}</a>
+    </nav>
+  </section>
+
+  <section class="home-section home-docs" aria-labelledby="docs-title">
+    <h2 id="docs-title">{ja ? 'ドキュメント' : 'Documentation'}</h2>
+    <nav class="documentation-groups" aria-label={ja ? '目的別のドキュメント' : 'Documentation by task'}>
+      {docsGroups.map(({title, links}) => <div>
+        <h3>{title}</h3>
+        <ul class="documentation-links">
+          {links.map(([href, name]) => <li><a href={prefix + href}>{name}</a></li>)}
+        </ul>
+      </div>)}
+    </nav>
   </section>
 </div>

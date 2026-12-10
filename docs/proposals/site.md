@@ -2388,7 +2388,9 @@ automatically a complete user recipe or a verified external integration.
 
 **Make the current implementation intelligible.** The home page should
 connect the AI gateway direction to a concrete model API task, the
-installed module, short examples and the corresponding guide. A reader
+installed module, a short quick start and the corresponding guides.
+The later reading review of 2026-12-08 keeps detailed builds and code
+examples in their guides, reached through task-named home links. A reader
 should understand the inputs, decisions and observable behavior by reading
 down the page. Give v2 a clear entry and mark the v3 pre-release as such.
 Show planned MCP behavior with its development status, and check the

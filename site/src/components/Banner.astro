@@ -5,8 +5,8 @@ import { getSiteRoute } from '../route.mjs';
 // such text differently) and without a shadow (4.3 item 5). The v3
 // development banner of 3.4 uses it until the v3.0.0 tag exists.
 // Line status and unreleased-note status are separate messages in one area,
-// on the axis of the page's content (the reading column, or on the not-found
-// page the content width);
+// on the axis of the page's content (the reading column, or on the home and
+// not-found pages, which have no sidebar, the content width);
 // a page-specific front-matter notice is retained when there is no note status.
 //
 // Every page of the v2 build under /v2/ (step 6) carries the v2 banner of
@@ -92,10 +92,11 @@ const note = version && unreleasedNote(version, tags);
 			padding: 0;
 			border: 0;
 		}
-		/* The not-found page has no reading column: its content takes the
-		   page's content width, so the notice takes it too and shares its
-		   left edge (site/DESIGN.md, "Components and interactions"). */
-		.site-notices[data-page="not-found"] .site-banner {
+		/* A page without a sidebar (the home and the not-found page) lays
+		   its content in the common container of --site-content-width, the
+		   edges that the header and the footer share: the notice takes that
+		   width too (site/DESIGN.md, "Components and interactions"). */
+		:global(:root:not([data-has-sidebar])) .site-notices .site-banner {
 			max-width: var(--site-content-width);
 		}
 		.site-notices .site-banner + .site-banner {

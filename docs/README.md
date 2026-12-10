@@ -18,6 +18,8 @@ kept separate. For the released v2 line, use the [stable documentation](https://
 
 - [Model API relay](guides/agent-proxy.md): client-key checks, model routing,
   concurrency limits and streamed relay. Each planned extension is marked.
+- [Configuration and Ruby examples](guides/proxy-examples.md): follow model routing,
+  streamed usage and per-key accounting through three source excerpts.
 - [HTTP routing](guides/routing.md): select a backend from request data.
 - [Access control](guides/access-control.md): refuse clients on a local denylist.
 - [Rate limits](guides/rate-limit.md): apply a limit per API key, and count a

@@ -17,6 +17,7 @@ colors:
     accent: "#a41537"
     border-strong: "#73757b"
     border: "#d9dadd"
+    link-underline: "#858891"
     code-mark: "#fbeef1"
     decision: "#e9e9ed"
     button-bg: "#a41537"
@@ -34,6 +35,7 @@ colors:
     accent: "#f08ca2"
     border-strong: "#858991"
     border: "#373a40"
+    link-underline: "#70737b"
     code-mark: "#33252b"
     decision: "#2c2f35"
     button-bg: "#a41537"
@@ -125,8 +127,8 @@ spacing:
   space-7: 48px
   space-8: 64px
   space-9: 80px
-  space-section: 56px
-  space-subsection: 44px
+  space-section: 96px
+  space-subsection: 36px
   gutter: 24px
   gutter-narrow: 20px
   measure: 42.5rem
@@ -217,31 +219,28 @@ the adopted v3 direction with the priorities of past deployments.
 
 ## Reading order
 
-1. A short hero states the AI gateway direction and describes what currently
-   works. Installation and documentation are the primary destinations.
-   Release metadata is a compact panel: aligned rows for the release line,
-   development status, tag and documentation link; CI occupies a separate
-   horizontal row. Avoid a paragraph of adjacent release links or a badge
-   detached below its label. The current v3 pre-release is explicitly in development; stable v2 stays
-   easy to find. Every release has a leading v; Japanese lines are v2系 and v3系.
-2. Quick installation gives actual commands and distinguishes source builds,
-   dynamic modules and the Docker example. Complete prerequisites and
-   operating instructions belong in the installation guide.
-3. Capabilities explain authentication and model selection, shared usage
-   limits, streamed responses and observation, with links to the individual
-   v3 guides. Describe the transport/policy division rather than promising
-   unmeasured speed or a complete hosted gateway.
-4. Three static examples follow request order: choose the upstream, read
-   streamed usage, then charge the client key. Each reads down one column:
-   heading, explanation, nginx configuration, transition sentence, Ruby
-   handler and source links.
-   Excerpts identify their source, test and full configuration. No switch,
-   traced value, legend or demonstration must be operated to read the page.
-5. Explain released versus development work and the next application-layer
-   uses, including MCP, with a link to their design status. Do not present
-   planned authorization, orchestration or API translation as available.
-6. Group documentation destinations by the task they serve.
-7. A full-width footer contains the project identity, headed link columns,
+1. A short hero states the AI gateway direction. Its primary action leads
+   to the quick start; the secondary action opens documentation. The release
+   line, state, tag and documentation stay close together at the left edge,
+   with CI beside its label. Never distribute related fields to opposite
+   ends of a row. Keep the development status of v3 and stable v2 explicit.
+2. Explain what currently works in three short points: authentication and
+   routing, streamed usage, and per-key limits. Link to the configuration
+   examples and the API guide. Mark MCP authorization as planned.
+3. Give one short Docker Compose quick start, with its prerequisites and
+   what it starts. Its next link leads to sending a request and checking
+   access and usage. Source builds and dynamic modules belong in the install
+   guide, not a second tutorial on the home page.
+4. Group documentation by task: getting started, reference, and features.
+   The homepage is an overview and an entry point, not a concatenation of
+   installation, API reference and example tutorials.
+5. The separate configuration examples guide follows request order: choose
+   the upstream, read streamed usage, then charge the client key. Its opening
+   list and section headings name the same three steps. Each section reads
+   down one column: heading, explanation, nginx configuration, transition,
+   Ruby handler, then source and test links. The document's existing outline
+   shows the current section; no custom tabs or extra navigation widget.
+6. A full-width footer contains the project identity, headed link columns,
    metadata, and a closing copyright/license line.
 
 No standalone “without an API key” section, performance leaderboard,
@@ -266,53 +265,67 @@ uses SFMono-Regular, Menlo, Consolas and the platform monospace fallback.
 
 The owner supplied a reading-focused article reference on 2026-12-08.
 Its useful relationships apply to both the home page and documentation:
-17px body text, line height 2, a centered 680px reading column, 24px between
-paragraphs and 56px before sections. The common h1/h2/h3 scale is 30/22/19px,
-with line heights 1.5/1.6/1.6 and weight 700. Subsections have 44px above
-and 16px below. Navigation and code retain 15px, source navigation 14px.
-Code keeps a 1.5 line height. The root font size stays at the browser default
-on phones; all text roles use rem and follow the reader's text enlargement.
+17px body text, line height 2 and a 680px maximum reading measure. The later
+feedback retains that measure but aligns the home reading column to the
+site's left edge and shortens the page. Paragraphs in long documents have
+24px between them. The common h1/h2/h3 scale is 30/22/19px, with line heights
+1.5/1.6/1.6, and weight 700. The headings of the Japanese release notes
+are worded so that no last line holds one or two characters at that
+weight, in both faces and both patterns. Sections have 96px above,
+subsections 36px, and headings 12px below. Within the short home sections,
+explanation, links and code have 12–16px gaps. Navigation and code retain
+15px. Code keeps a 1.5 line height. The root font
+size stays at the browser default; rem text follows text enlargement.
 
-Titles wrap naturally within the reading column. Home titles may take two
-lines on desktop and three on phones (one more in English); documentation
+Titles wrap naturally within the reading column. Japanese home-title
+phrases stay together when they fit, and can wrap internally when enlarged.
+Short Japanese endings stay together inside those phrases so enlargement
+does not strand one or two final characters.
+Home titles may take two lines on desktop and three on phones (one more in English); documentation
 titles may take two on phones. No title or edited paragraph ends in only
 one or two characters. Reword rather than insert a forced paragraph break.
-Check Japanese in both Noto and Hiragino. Source links below each example
-use a named navigation group and the caption role.
+Check Japanese in both Noto and Hiragino. Source-only links below each guide example form a named navigation group
+in the 14px caption role, without bullets or resting underlines. The code
+itself retains its filename title.
 
-Links use an underline; meaning and availability do not depend on color.
+Inline links retain a 1px underline, offset 0.25em from the text, in a subdued neutral
+color (the link-underline token); hover uses the text color. Explicit home navigation,
+release links and grouped footer links have no persistent underline.
+Home navigation uses the accent text color, and link groups have a clear
+navigation role and task labels. Hover underlines them, and keyboard focus
+keeps its visible ring. Do not remove underlines from arbitrary prose lists.
+Meaning and availability do not depend on color alone.
 WCAG 2.2 AA contrast is checked in both themes, including text on code
 surfaces and control boundaries. Syntax uses at most four colors in
 addition to text and comments. No gradients, shadows, glows or textures.
 
 ## Layout
 
-The main content reads down one centered column, at most 680px, with
-20px phone gutters. Headings, explanation, code and source navigation
-share its left edge. A reader never has to jump from a left heading to a
-right paragraph, then back down to the left code block. Configuration and
-Ruby are successive steps with a short connecting sentence, not a side-by-side
-comparison. The same order holds on desktop and phones.
+The header logo, home headings, reading content and footer identity share
+the left edge of the centered 1120px site container, with 24px desktop and
+20px phone gutters. Prose and code inside it remain at most 680px wide and
+left aligned; they do not become a separately centered column. The home
+navigation directory uses three equal columns on wider screens and stacks
+below 800px. Related release fields use a compact fixed label column, and
+CI sits next to its label. Neither uses space-between. When enlarged text
+leaves too little room for the release links, the whole link group wraps
+below its label instead of splitting a word or overflowing the page.
 
-A section starts with its heading and nearby introduction. Its inner
-subsections use a smaller heading, short paragraphs and separate task-named
-guide links. Capability descriptions are grouped by what happens before
-forwarding and while relaying the response. Do not style them as a table,
-repeated full-width rows or equal-sized cards. Headings need no colored
-label, rule or ornament; size, weight, proximity and the larger space before
-the next section express the hierarchy.
+The home page has three major sections: current capabilities, quick start,
+and documentation. Use 96px between those sections and 12–16px inside each
+one. Avoid dividers, enclosing cards and repeated metadata labels. Review
+whole adjacent sections, not isolated component crops. Documentation uses
+the same 680px measure for prose, code and figures, with the existing
+sidebars alongside on wide screens. Its outline and matching introduction
+make the route through long examples visible; all three regions end before
+the footer.
 
-Navigation and the full-width footer can use the wider 1120px site container.
-They are navigation regions, outside the continuous reading column.
-Documentation keeps the same 680px measure for prose, code and figures,
-with sidebars alongside on wide screens. The document and both sidebars end
-before the footer. Metadata rows may align related release fields; do not
-spread running prose over independent columns.
-
-Use the spacing tokens, including the 56px section and 44px subsection
-roles. Space above a heading exceeds that below it. Review adjacent sections
-together to ensure the gaps show which explanation, code and sources belong
-to each example. A neat outline or a no-overflow check is insufficient.
+A reader never has to jump from a left heading to a right paragraph and
+back to a left code block. Configuration and Ruby are successive steps,
+not a comparison. This order holds on desktop and phones. The shared
+section/subsection roles are 96px and 36px, with 12px below headings.
+Chapter gaps must exceed explanation-to-code gaps. A neat outline or a
+no-overflow result is insufficient evidence of readable grouping.
 
 ## Components and interactions
 
@@ -322,9 +335,10 @@ untranslated pages and the not-found page. It names v3 as in development,
 v2 as the current stable release, and links to `/v2/` or `/v2/ja/`.
 Use the existing navigation text role on a neutral background, 12px vertical
 padding and the same width and gutters as the content: the reading column
-on the home and documentation pages, and the content width
-(`--site-content-width`) on the not-found page, which has no reading
-column. The notice and the content share their left and right edges; on
+on the documentation pages, and the common container
+(`--site-content-width`) on the home and not-found pages, which have no
+sidebar and whose header, content and footer share that container's
+edges. The notice and the content share their left and right edges; on
 the not-found page at 1440px the notice and the 404 heading start at the
 same x, and on phones the hero centers its text in the same box. The
 notice scrolls away with the page; no alert role, close button or strong
@@ -440,3 +454,22 @@ and [Agent Router](https://theagentrouter.ai/) were examined through their
 public HTML and CSS on that date. Their task-specific guide destinations
 support separating navigation from running explanations. They were not
 claimed as in-app browser visual reviews.
+
+### Short homepage and visible content groups, 2026-12-08
+
+The next reading review found that the release panel still separated its
+labels and links, every link carried the same strong underline, and the
+long page mixed an overview with detailed build and code tutorials. The
+owner also could not tell the whole structure, current position or what
+would come next while reading. The earlier acceptance checked example
+order but missed the complete page and its metadata/directory regions.
+
+The homepage now keeps the direction, current capabilities, one quick
+start and grouped document destinations. Detailed examples live in
+`docs/guides/proxy-examples.md` and its Japanese translation. The common
+site axis, compact release fields, role-specific links and spacing ratios
+above replace the earlier centered-home and 56/44px spacing rules.
+Reviewers must read the full home-to-guide journey, find the stable release
+and a reference without scanning an undifferentiated list, and identify
+which example they are reading and which follows. Review all three
+viewport widths in both themes; machine checks do not establish this alone.

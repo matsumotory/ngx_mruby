@@ -63,6 +63,7 @@ ROLES = {
     'accent': ('--color-accent', 'focus ring, pressed control'),
     'border-strong': ('--color-border-strong', 'outlines of controls, lines of diagrams'),
     'border': ('--color-border', 'separators, decorative'),
+    'link-underline': ('--color-link-underline', 'inline link affordance'),
     'code-mark': ('--color-code-mark', 'marked code (inline marks), text selection'),
     'decision': ('--color-decision', 'the line of Ruby that decides, the selected row of a mapping'),
     'button-bg': ('--color-button-bg', 'fill of the primary button'),
@@ -93,6 +94,8 @@ PAIRS = [
     ('button-bg', 'bg', 0.0, 'the primary button against the page (information)'),
     ('border-strong', 'bg', 3.0, 'outlines of controls'),
     ('border-strong', 'surface', 3.0, 'outlines of controls on surface'),
+    ('link-underline', 'bg', 3.0, 'inline link underline'),
+    ('link-underline', 'surface', 3.0, 'inline link underline on surface'),
     ('border', 'bg', 0.0, 'decorative separator, no threshold'),
     ('border', 'surface', 0.0, 'decorative separator, no threshold'),
 ]

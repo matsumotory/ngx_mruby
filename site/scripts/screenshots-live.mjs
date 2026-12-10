@@ -1,4 +1,4 @@
-// A small, read-only production smoke check: twelve page visits, no form
+// A small, read-only production smoke check: sixteen page visits, no form
 // submission, provider request, search query or load/performance loop.
 // --local exercises the same code against the artifact in pre-deploy CI.
 // --origin URL checks another server that serves the artifact (the test of
@@ -97,12 +97,15 @@ async function visitContext(engine, width, height, lang, pages) {
       await page.screenshot({ path: path.join(out, `${base}-footer.png`) });
       await page.screenshot({ path: path.join(out, `${base}-full.png`), fullPage: true });
       if (id === 'home') {
-        const samples = page.locator('.sample-item .sample-pair');
-        assert.equal(await samples.count(), 3, 'three static nginx and Ruby examples');
-        for (const sample of await samples.all()) {
-          assert.equal(await sample.locator('pre:visible').count(), 2, 'both sides of the sample are visible');
-        }
-        await page.locator('.sample-item[data-example="route"]').screenshot({ path: path.join(out, `${base}-example.png`) });
+        const quickstart = page.locator('section[aria-labelledby="install-title"]');
+        assert.equal(await page.locator('.home-v3 pre:visible').count(), 1, 'one short quick start is visible');
+        await quickstart.screenshot({ path: path.join(out, `${base}-quickstart.png`) });
+      }
+      if (id === 'proxy-examples') {
+        const snippets = page.locator('.site-markdown-content .expressive-code');
+        assert.equal(await snippets.count(), 6, 'the guide retains all six nginx and Ruby snippets');
+        assert.equal(await snippets.locator('pre:visible').count(), 6, 'all guide snippets are visible without disclosure');
+        await snippets.first().screenshot({ path: path.join(out, `${base}-example.png`) });
       }
       assert.deepEqual(blocked, [], 'unexpected request outside the read-only page boundary was blocked');
       assert.deepEqual(errors, [], 'page exception or failed resource request');
@@ -177,6 +180,7 @@ try {
     for (const lang of ['en', 'ja']) {
       const pages = [
         ['home', lang === 'ja' ? '/ja/' : '/'],
+        ['proxy-examples', lang === 'ja' ? '/ja/guides/proxy-examples/' : '/guides/proxy-examples/'],
         ['v2-entry', lang === 'ja' ? '/v2/ja/' : '/v2/'],
         ...(width === PHONE.width ? [['start', lang === 'ja' ? '/ja/start/' : '/start/'], ['docs', lang === 'ja' ? '/ja/docs/' : '/docs/']] : []),
       ];
@@ -215,6 +219,6 @@ try {
 } finally {
   await browser?.close();
   await server?.close();
-  fs.writeFileSync(path.join(out, 'evidence.json'), JSON.stringify({ origin, source_revision: manifest.source_revision, v2_source_revision: v2Manifest.source_revision, working_tree_clean: manifest.working_tree_clean, captured_at: new Date().toISOString(), complete: complete && records.length === 12, pages: records, retries }, null, 2) + '\n');
+  fs.writeFileSync(path.join(out, 'evidence.json'), JSON.stringify({ origin, source_revision: manifest.source_revision, v2_source_revision: v2Manifest.source_revision, working_tree_clean: manifest.working_tree_clean, captured_at: new Date().toISOString(), complete: complete && records.length === 16, pages: records, retries }, null, 2) + '\n');
 }
 console.log(`screenshots-live: ${records.length} read-only page visits at ${origin}${retries.length ? ` (${new Set(retries.map(r => r.context)).size} context(s) checked again after a 5xx)` : ''}; exact artifact HTML matched; desktop/mobile pixels saved for independent review`);

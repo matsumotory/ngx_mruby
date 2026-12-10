@@ -10,6 +10,7 @@ nginx内のRubyでリクエストの処理を組み立てます。ここは<stro
 ## アプリに<wbr>規則を加える
 
 - [モデルAPIの中継](guides/agent-proxy.md)：利用者キーの検査、モデルの振り分け、同時実行制限、ストリーム中継。計画中の拡張は明示しています。
+- [設定とRubyの例](guides/proxy-examples.md)：モデルの振り分け、ストリームの使用量、キーごとの集計を、処理の順に読む。
 - [HTTPの振り分け](guides/routing.md)：リクエストの情報からバックエンドを選択。
 - [アクセス制御](guides/access-control.md)：ローカルの拒否リストにある接続元を拒否。
 - [レート制限](guides/rate-limit.md)：APIキーごとの制限と、すべてのワーカーのリクエストをshared dictで数えて判定する1日の上限。shared dictは、nginxの共有メモリに置くキーバリューストアで、すべてのワーカーが読み書きできます。
@@ -33,7 +34,7 @@ nginx内のRubyでリクエストの処理を組み立てます。ここは<stro
 
 - [ディレクティブ](../directives/README.md)：nginxがRubyを呼ぶ場所と設定。
 - [Rubyのクラスとメソッド](../class_and_method/README.md)：ハンドラで使えるAPI。
-- [ビルドのリファレンス](reference/build.md)：コンパイルオプションと同梱gem。
+- [ビルドの設定](reference/build.md)：コンパイル時のオプションと組み込むgem。
 
 ## リクエストの流れを<wbr>理解する
 

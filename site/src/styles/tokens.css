@@ -23,6 +23,7 @@
   --color-accent: #a41537;
   --color-border-strong: #73757b;
   --color-border: #d9dadd;
+  --color-link-underline: #858891;
   --color-code-mark: #fbeef1;
   --color-decision: #e9e9ed;
   --color-button-bg: #a41537;
@@ -43,6 +44,7 @@
   --color-accent: #f08ca2;
   --color-border-strong: #858991;
   --color-border: #373a40;
+  --color-link-underline: #70737b;
   --color-code-mark: #33252b;
   --color-decision: #2c2f35;
   --color-button-bg: #a41537;
@@ -63,6 +65,7 @@
   --color-accent: #f08ca2;
   --color-border-strong: #858991;
   --color-border: #373a40;
+  --color-link-underline: #70737b;
   --color-code-mark: #33252b;
   --color-decision: #2c2f35;
   --color-button-bg: #a41537;
@@ -121,8 +124,8 @@
   --space-7: 48px;
   --space-8: 64px;
   --space-9: 80px;
-  --space-section: 56px;
-  --space-subsection: 44px;
+  --space-section: 96px;
+  --space-subsection: 36px;
   /* Gutters (4.5): 24 px above 640 px, 20 px at 640 px and below */
   --gutter: 24px;
   --header-pad-x: 32px;

@@ -55,7 +55,7 @@ body {
   overflow-wrap: anywhere;
 }
 
-/* 4.4 Headings: one size per role and language, weight 700 (h3 600) */
+/* 4.4 Headings: one size per role and language, weight 700 */
 .site-markdown-content :is(h1, h2, h3, h4, h5, h6):not(:where(.not-content *)),
 h1#_top {
   color: var(--color-text-primary);
@@ -94,16 +94,16 @@ h1#_top {
   overflow-wrap: anywhere;
 }
 
-/* Reading rhythm: sections 56px above / 16px below, subsections 44px / 16px. The Markdown plugin wraps each heading in .site-heading-wrapper. */
+/* Reading rhythm: sections 96px above / 12px below, subsections 36px / 12px. The Markdown plugin wraps each heading in .site-heading-wrapper. */
 .site-markdown-content .site-heading-wrapper.level-h2,
 .site-markdown-content h2:not(:where(.not-content *, .site-heading-wrapper *)) {
   margin-top: var(--space-section);
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--space-3);
 }
 .site-markdown-content .site-heading-wrapper.level-h3,
 .site-markdown-content h3:not(:where(.not-content *, .site-heading-wrapper *)) {
   margin-top: var(--space-subsection);
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--space-3);
 }
 .site-markdown-content :is(.site-heading-wrapper.level-h2, .site-heading-wrapper.level-h3) + *,
 .site-markdown-content :is(h2, h3):not(:where(.not-content *, .site-heading-wrapper *)) + * {
@@ -117,19 +117,26 @@ h1#_top {
    spacing role instead of the component's font-relative 1.5em gap. */
 .site-markdown-content .site-heading-wrapper.level-h1 {
   margin-top: var(--space-section);
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--space-3);
 }
 
-/* DESIGN.md, "Components": prose links in the text color, underlined 1 px at 0.2em in the
-   link color */
-.site-markdown-content a:not(:where(.not-content *)),
-.site-markdown-content a:hover:not(:where(.not-content *)) {
+/* Inline links retain a quiet underline; explicit navigation uses its own role. */
+.site-markdown-content a:not(:where(.not-content *)) {
   color: var(--color-text-primary);
   text-decoration-line: underline;
   text-decoration-thickness: 1px;
-  text-underline-offset: 0.2em;
+  text-underline-offset: 0.25em;
+  text-decoration-color: var(--color-link-underline);
+}
+.site-markdown-content a:hover:not(:where(.not-content *)) {
   text-decoration-color: currentColor;
 }
+
+/* Source-only navigation belongs to the preceding example, not its prose. */
+.site-markdown-content .example-sources { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin-top: var(--space-4); font-size: var(--text-caption); line-height: var(--leading-caption); }
+.site-markdown-content .example-sources > * { margin: 0; }
+.site-markdown-content .example-sources a { display: inline-flex; align-items: center; min-height: 24px; color: var(--color-accent-text); text-decoration: none; }
+.site-markdown-content .example-sources a:hover { text-decoration: underline; text-decoration-color: currentColor; }
 
 /* 4.6: the focus ring is a 2 px accent outline */
 :focus-visible {
@@ -549,10 +556,9 @@ button.site-menu-button svg {
   align-items: center;
   min-height: 24px;
   color: var(--color-text-primary);
-  text-decoration-line: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.2em;
+  text-decoration: none;
 }
+.site-footer a:hover { text-decoration: underline; text-underline-offset: 0.25em; }
 .site-footer .meta,
 .footer-legal {
   display: flex;
@@ -641,13 +647,8 @@ button.site-menu-button svg {
   white-space: nowrap;
 }
 
-/*
- * The home page (3.2, 3.3 items 1 and 8, 4.3 item 1): the heading of 4.4,
- * the definition, one primary and one secondary button, the example that
- * CI runs, and three ways in as a list with 1 px separators instead of a
- * row of cards (4.2 "Layout"; 4.3 "Not used"). The sections use the home
- * page's content width of 1032 px (4.5).
- */
+/* The home uses the common site container; home-v3.css limits prose and
+   code to the reading measure and groups the documentation destinations. */
 :root:not([data-has-sidebar]) {
   --site-content-width: var(--content-width-home);
 }

@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-10 (19:52 JST)
+## State as of 2026-12-10 (23:15 JST)
 
 - Heads: `master` is `6d34a18e3`, the merge of
   [#982](https://github.com/matsumotory/ngx_mruby/pull/982) (2026-12-10 19:47 JST),
@@ -111,7 +111,13 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `baf2e65f9`, the merge of
+  all below. `next` is `064694b13`, the merge of
+  [#981](https://github.com/matsumotory/ngx_mruby/pull/981) (2026-12-10 21:02 JST),
+  which adds the perf and soak scenarios of the body reader; before it,
+  `26813890b`, the merge of
+  [#983](https://github.com/matsumotory/ngx_mruby/pull/983) (20:09 JST),
+  which merges `master` at `6d34a18e3` into `next`; before it,
+  `baf2e65f9`, the merge of
   [#980](https://github.com/matsumotory/ngx_mruby/pull/980) (2026-12-10 19:04 JST),
   which removes the perf report that no page reads, below; before it,
   `f67c27f39`, the merge of
@@ -339,14 +345,12 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull
-  requests are the draft [#960](https://github.com/matsumotory/ngx_mruby/pull/960)
-  (`codex/site-reading-groups`, `next`), which shortens the home page,
-  the draft [#981](https://github.com/matsumotory/ngx_mruby/pull/981)
-  (`claude/body-reader-perf-soak`, `next`), which adds the perf and soak
-  scenarios of the body reader (the row of those scenarios under
-  "Queue"), and [#983](https://github.com/matsumotory/ngx_mruby/pull/983)
-  (`claude/merge-master-6d34a18e3`, `next`), which merges `master` at
-  `6d34a18e3` into `next`, below.
+  request is [#960](https://github.com/matsumotory/ngx_mruby/pull/960)
+  (`codex/site-reading-groups`, `next`), which
+  shortens the home page to its current capabilities, one quick start and
+  the documentation grouped by task, and moves the three nginx and Ruby
+  examples into a guide of their own (the decision of 2026-12-08 on the
+  scope of the home page, under "Decisions").
   [#982](https://github.com/matsumotory/ngx_mruby/pull/982)
   (`claude/v2.7.21-notes`, `master`), which adds the release notes of
   v2.7.21, was merged on 2026-12-10 at 19:47 JST as `6d34a18e3`, below.
@@ -3119,6 +3123,32 @@ checking whether a decision fits the evidence and requirements.
   proposal, because the default build of ngx_mruby has nothing that
   inflates a request body and adding it is a change of the default build
   that the owner decides.
+- **2026-12-08, the scope of the home page and its reading groups.**
+  Adopted; the rendered pages of #960 were approved for the merge on
+  2026-12-10. The home page holds the current capabilities, one quick
+  start and the documentation grouped by task: "Get started",
+  "Reference" and "Features and topics". The detailed builds stay in the
+  install guide, and the three nginx and Ruby examples of routing,
+  streamed usage and accounting move to the bilingual guide
+  `docs/guides/proxy-examples.md`, whose introduction and numbered
+  headings follow the order of a request. The header, the home content
+  and the footer share the edges of one container
+  (`--content-width-home`); prose and code keep the reading measure on
+  its left edge. The release labels and their values stay close and wrap
+  together when the text is enlarged. Navigation links have no resting
+  underline, while links in prose keep a quiet one. The spacing of
+  `site/DESIGN.md` is 96px between sections, 36px before subsections
+  and 12px below headings. Headings keep the weight 700, for which the
+  headings of the Japanese release notes are worded so that no last
+  line holds one or two characters. Rationale: reading down the page, a reader
+  sees what the page covers and what comes next, and keeps their place
+  without reading through detail that belongs to a guide. This replaces
+  the centered home column of #959 and the requirement to show the three
+  examples on the home page. The guides that a pull request links from
+  the home page for a capability that v2 does not have (the body reader
+  of #968, the token counts in OpenTelemetry spans of #965) are in the
+  group "Features and topics". The development notice of the home page
+  takes the same container as the home content.
 - **2026-12-08, ngx_mruby beside coding agents (the agent kit).** Adopted
   decisions of the owner. A developer who already runs a coding agent
   installs a plugin that starts ngx_mruby locally and lets them see and

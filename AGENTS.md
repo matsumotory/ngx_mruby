@@ -38,9 +38,10 @@ authorization and the wider gateway uses are still planned.
 and the existing order of work, with stability before new capabilities.
 
 The bilingual home page leads with that direction and the model API use
-that readers can try today. It presents installation, capabilities,
-short static examples with test evidence, release status and links to
-the guides. The shared dictionary appears in the usage-budget example
+that readers can try today. It presents current capabilities, one short quick start, release status
+and document entry points grouped by task. Detailed builds and the three
+static configuration examples with test evidence live in their guides;
+the home page links to them. The shared dictionary appears in the usage-budget example
 and its guide. The roadmap has a brief entry to the planned uses.
 These replace the earlier requirements for a dedicated shared dictionary
 section under the hero and several planned-use entries on the home page.

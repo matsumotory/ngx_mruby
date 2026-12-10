@@ -3,6 +3,11 @@ import { getSiteRoute } from '../route.mjs';
 
 const { title, headline } = getSiteRoute(Astro.locals).entry.data;
 const lines = headline ?? [title];
+// Keep short Japanese endings together when enlarged text wraps inside a phrase.
+const parts = lines.map((line) => {
+  const ending = ['ための', 'ウェイ。'].find((value) => line.endsWith(value));
+  return ending ? [line.slice(0, -ending.length), ending] : [line];
+});
 if (headline && lines.join('') !== title) {
   throw new Error('HomeTitle: the headline phrases must match the page title');
 }
@@ -10,7 +15,7 @@ if (headline && lines.join('') !== title) {
 <div class="brand-title not-content">
   <div class="hero-heading">
     <h1 id="_top">{headline
-      ? lines.map((line, i) => <>{i > 0 && <wbr />}<span class="headline-line">{line}</span></>)
+      ? parts.map((phrase, i) => <>{i > 0 && <wbr />}<span class="headline-line">{phrase.map((part, j) => j === 0 ? part : <span class="headline-tail">{part}</span>)}</span></>)
       : title}</h1>
   </div>
 </div>

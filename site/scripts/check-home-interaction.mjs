@@ -1,6 +1,6 @@
-// The home page's install commands and nginx/Ruby examples are readable
-// with or without JavaScript. Copying keeps the source bytes, and the
-// install and docs links work in Chromium and WebKit.
+// The short home page leads to complete nginx/Ruby examples, with or
+// without JavaScript. Navigation roles, shared axes and release proximity
+// are measured; displayed and copied guide snippets retain source bytes.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,63 +21,140 @@ async function checkBlock(pre, expected) {
   assert.equal(await codeText(pre), expected, 'the code block displays the original source');
 }
 
+async function checkCopies(page, scope, expected, copy) {
+  if (!copy) return;
+  const buttons = scope.locator('.copy button');
+  assert.equal(await buttons.count(), expected.length);
+  for (const [i, code] of expected.entries()) {
+    const button = buttons.nth(i);
+    assert.equal((await button.getAttribute('data-code')).replaceAll('\x7f', '\n'), code, 'the copy payload matches the source');
+    await button.click();
+    await page.waitForFunction(async (source) => (await navigator.clipboard.readText()) === source, code);
+  }
+}
+
 async function checkHome(page, copy) {
-  const install = page.locator('section[aria-labelledby="install-title"] .install-row pre');
   const home = page.locator('.home-v3');
-  const samples = home.locator('.sample-item');
-  assert.equal(await install.count(), 2, 'both installation methods show commands');
-  assert.equal(await samples.count(), 3, 'three static samples');
-  assert.equal(await home.locator('pre').count(), 8, 'only install commands and sample pairs are rendered');
+  const install = home.locator('section[aria-labelledby="install-title"] pre');
+  assert.equal(await install.count(), 1, 'one short quick start is visible');
+  assert.equal(await home.locator('pre').count(), 1, 'detailed configuration belongs in the linked guide');
+  assert.equal(await home.locator('.documentation-groups > div').count(), 3, 'documentation has three task groups');
   assert.deepEqual(await home.locator('a').evaluateAll((links) => links.filter((a) => /[→↓]\s*$/.test(a.textContent)).map((a) => a.textContent)), [], 'links do not carry trailing arrows');
   assert.ok(await page.locator('h1#_top').isVisible());
-  const expected = [];
-  for (const pre of await install.all()) {
-    const commands = await codeText(pre);
-    await checkBlock(pre, commands);
-    expected.push(commands);
-  }
-  for (const id of ['route', 'usage', 'budget']) {
-    const example = examples[id];
-    const item = home.locator(`.sample-item[data-example="${id}"]`);
-    const blocks = item.locator('.sample-pair pre');
-    assert.equal(await blocks.count(), 2, `${id} has two visible blocks`);
-    for (const [i, source] of [example.nginx, example.ruby].entries()) {
-      const code = source.code.trimEnd();
-      await checkBlock(blocks.nth(i), code);
-      expected.push(code);
-    }
-  }
+  const commands = await codeText(install);
+  await checkBlock(install, commands);
   const reading = await home.evaluate(el => {
     const bounds = node => { const r = node.getBoundingClientRect(); return {left:r.left, right:r.right, top:r.top, bottom:r.bottom, width:r.width}; };
-    const column = bounds(el);
-    const samples = [...el.querySelectorAll('.sample-item')].map(item => [
-      item.querySelector('h3'), item.querySelector('.sample-intro p'),
-      ...item.querySelectorAll('.sample-pair > *'), item.querySelector('.sample-sources'),
-    ].map(bounds));
-    const banner = document.querySelector('[data-banner="v3"]');
-    return {column, viewport:innerWidth, samples, banner:banner ? bounds(banner) : null, title:bounds(el.querySelector('h1'))};
+    const textBounds = node => { const range = document.createRange(); range.selectNodeContents(node); return bounds(range); };
+    return {
+      column: bounds(el), viewport: innerWidth,
+      header: bounds(document.querySelector('.site-header')),
+      footer: bounds(document.querySelector('.footer-inner')),
+      prose: [...el.querySelectorAll('.lede, .home-section > p, .capability-list, .expressive-code')].map(bounds),
+      sections: [...el.querySelectorAll(':scope > section')].map(bounds),
+      headings: [...el.querySelectorAll('.home-section > h2')].map(node => ({heading:bounds(node), next:bounds(node.nextElementSibling)})),
+      groups: [...el.querySelectorAll('.documentation-groups > div')].map(node => ({heading:bounds(node.querySelector('h3')), list:bounds(node.querySelector('ul'))})),
+      releases: [...el.querySelectorAll('.release-row')].map(row => ({label:textBounds(row.querySelector('dt')), value:bounds(row.querySelector('dd a'))})),
+      nav: [...el.querySelectorAll('nav a, .v3-meta a')].map(node => ({text:node.textContent, decoration:getComputedStyle(node).textDecorationLine, height:bounds(node).bottom-bounds(node).top})),
+      inline: [...el.querySelectorAll('.roadmap-note a')].map(node => { const s=getComputedStyle(node); return {decoration:s.textDecorationLine, thickness:s.textDecorationThickness, offset:parseFloat(s.textUnderlineOffset), color:s.color, underline:s.textDecorationColor}; }),
+      banner: (node => node ? bounds(node) : null)(document.querySelector('[data-banner="v3"]')),
+      title: bounds(el.querySelector('h1')),
+    };
   });
-  assert.ok(reading.column.width <= 681, 'the reading column stays within 680px');
-  assert.ok(Math.abs(reading.column.left + reading.column.right - reading.viewport) <= 2, 'the reading column is centered');
+  assert.ok(reading.column.width <= 1121, 'the common container stays within 1120px');
   if (reading.banner) {
-    assert.ok(Math.abs(reading.banner.left - reading.column.left) <= 1 && Math.abs(reading.banner.right - reading.column.right) <= 1, 'the development notice shares the content reading width and axis');
+    assert.ok(Math.abs(reading.banner.left - reading.column.left) <= 1 && Math.abs(reading.banner.right - reading.column.right) <= 1, `the development notice shares the edges of the home container (notice ${reading.banner.left}-${reading.banner.right}, home ${reading.column.left}-${reading.column.right})`);
     assert.ok(reading.banner.bottom < reading.title.top, 'the notice precedes the hero without overlap');
   }
-  for (const sequence of reading.samples) for (const [i, box] of sequence.entries()) {
-    assert.ok(Math.abs(box.left - reading.column.left) <= 1, 'heading, explanation, configuration, handler and sources share a reading axis');
-    if (i) assert.ok(box.top >= sequence[i - 1].bottom - 1, 'the next part follows below the previous part without a horizontal jump or overlap');
+  assert.ok(Math.abs(reading.column.left + reading.column.right - reading.viewport) <= 2, 'the outer container is centered');
+  for (const edge of ['left', 'right']) for (const region of ['header', 'footer']) {
+    assert.ok(Math.abs(reading.column[edge] - reading[region][edge]) <= 1, `home and ${region} share the ${edge} edge`);
+  }
+  for (const box of reading.prose) {
+    assert.ok(box.width <= 681, 'continuous prose and code stay within 680px');
+    assert.ok(Math.abs(box.left - reading.column.left) <= 1, 'prose and code follow the common left axis');
+  }
+  for (const [i, section] of reading.sections.entries()) if (i) assert.ok(section.top - reading.sections[i-1].bottom >= 95, 'major sections have the agreed 96px separation');
+  for (const {heading, next} of reading.headings) assert.ok(next.top - heading.bottom >= 11, 'the heading has a visible gap before its content');
+  for (const {heading, list} of reading.groups) assert.ok(Math.abs(list.top - heading.bottom - 12) <= 1, 'documentation headings have 12px below');
+  assert.equal(reading.releases.length, 2);
+  for (const {label, value} of reading.releases) {
+    assert.ok(value.left >= label.right, 'the release value follows its label');
+    assert.ok(value.left - label.right <= 80, `release labels and values stay close (${value.left-label.right}px)`);
+    assert.ok(Math.abs(value.top - label.top) <= 12, 'the version remains on the same release row');
+  }
+  assert.ok(reading.nav.length > 10);
+  for (const link of reading.nav) {
+    assert.equal(link.decoration, 'none', `navigation has no persistent underline: ${link.text}`);
+    assert.ok(link.height >= 24, `navigation has a 24px target: ${link.text}`);
+  }
+  assert.equal(reading.inline.length, 1, 'a prose link remains to verify the distinct inline role');
+  for (const link of reading.inline) {
+    assert.ok(link.decoration.includes('underline'), 'inline prose keeps an underline');
+    assert.equal(link.thickness, '1px');
+    assert.ok(link.offset >= 3, 'the prose underline is offset from the text');
+    assert.notEqual(link.underline, link.color, 'the resting prose underline is subdued');
   }
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'no overall horizontal scroll');
   if (copy) {
-    const buttons = home.locator('.copy button');
-    assert.equal(await buttons.count(), expected.length);
-    for (const [i, code] of expected.entries()) {
-      const button = buttons.nth(i);
-      assert.equal((await button.getAttribute('data-code')).replaceAll('\x7f', '\n'), code, 'the copy payload matches the displayed source');
-      await button.click();
-      await page.waitForFunction(async (source) => (await navigator.clipboard.readText()) === source, code);
-    }
+    const navLink = home.locator('.documentation-links a').first();
+    await navLink.hover();
+    assert.ok((await navLink.evaluate(el => getComputedStyle(el).textDecorationLine)).includes('underline'), 'hover identifies a navigation link');
+    await page.mouse.move(0, 0);
+    await navLink.focus();
+    assert.equal(await navLink.evaluate(el => el === document.activeElement && getComputedStyle(el).outlineStyle !== 'none' && parseFloat(getComputedStyle(el).outlineWidth) >= 2), true, 'navigation retains a visible keyboard focus outline');
   }
+  await checkCopies(page, home, [commands], copy);
+}
+
+async function checkGuide(page, route, copy, scripts = true) {
+  const href = `${route === '/ja/' ? '/ja' : ''}/guides/proxy-examples/`;
+  const link = page.locator(`.capability-guides a[href="${href}"]`);
+  await link.focus();
+  await page.keyboard.press('Enter');
+  await page.waitForURL(server.url + href);
+  const content = page.locator('.site-markdown-content');
+  const blocks = content.locator('pre');
+  const expected = ['route', 'usage', 'budget'].flatMap(id => [examples[id].nginx.code.trimEnd(), examples[id].ruby.code.trimEnd()]);
+  assert.equal(await blocks.count(), 6, 'the linked guide retains all six snippets');
+  for (const [i, code] of expected.entries()) await checkBlock(blocks.nth(i), code);
+  const codeSections = await content.locator('h2, pre').evaluateAll(nodes => {
+    const sections = [];
+    for (const node of nodes) {
+      if (node.tagName === 'H2') sections.push({id:node.id, blocks:0});
+      else if (sections.length) sections.at(-1).blocks++;
+    }
+    return sections.filter(section => section.blocks);
+  });
+  assert.deepEqual(codeSections.map(section => section.blocks), [2, 2, 2], 'the guide has three request stages with an nginx/Ruby pair each');
+  const headings = codeSections.map(section => section.id);
+  const stageLinks = content.locator(':scope > ol').first().locator('a');
+  assert.equal(await stageLinks.count(), 3);
+  const toc = await page.locator('site-toc').isVisible() ? 'site-toc' : 'mobile-site-toc';
+  for (const [i, id] of headings.entries()) {
+    const stage = stageLinks.nth(i);
+    assert.equal(decodeURIComponent((await stage.getAttribute('href')).slice(1)), id, 'the introduction targets the section heading itself');
+    await stage.focus();
+    await page.keyboard.press('Enter');
+    await page.waitForURL(url => decodeURIComponent(url.hash.slice(1)) === id);
+    assert.ok(await page.evaluate(id => {
+      const heading = document.getElementById(id).getBoundingClientRect();
+      const header = document.querySelector('header.header').getBoundingClientRect();
+      return heading.top >= header.bottom - 1 && heading.bottom <= innerHeight;
+    }, id), 'the introduction jump makes its heading visible below the header');
+    if (scripts) await page.waitForFunction(({id, toc}) => {
+      const current = document.querySelector(`${toc} a[aria-current="true"]`);
+      return current && decodeURIComponent(current.hash.slice(1)) === id;
+    }, {id, toc});
+  }
+  const positions = await blocks.evaluateAll(nodes => nodes.map(node => { const r=node.closest('.expressive-code').getBoundingClientRect(); return {left:r.left, top:r.top, bottom:r.bottom, width:r.width}; }));
+  for (const [i, box] of positions.entries()) {
+    assert.ok(box.width <= 681, 'guide code keeps the readable width');
+    assert.ok(Math.abs(box.left - positions[0].left) <= 1, 'the guide snippets share one reading axis');
+    if (i) assert.ok(box.top >= positions[i-1].bottom, 'the guide snippets follow in reading order');
+  }
+  await checkCopies(page, content, expected, copy);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'the guide has no overall horizontal scroll');
 }
 
 async function followLinks(page, route) {
@@ -96,8 +173,8 @@ async function followLinks(page, route) {
   }), 'the install anchor places the heading below the sticky header');
 
   const destinations = [
-    ['.install-row[data-install="source"]', `${prefix}/guides/install/`],
-    ['.install-row[data-install="docker"]', `${prefix}/guides/agent-proxy/`],
+    ['.quickstart-links', `${prefix}/guides/install/`],
+    ['.quickstart-links', `${prefix}/guides/agent-proxy/`],
     ['.v3-intro .actions', `${prefix}/docs/`],
     ['.v3-intro .v3-meta', `${prefix}/docs/`],
     ['.v3-intro .v3-meta', route === '/ja/' ? '/v2/ja/' : '/v2/'],
@@ -149,7 +226,11 @@ try {
             await page.goto(server.url + route);
             await page.evaluate(() => document.fonts.ready);
             await checkHome(page, copy);
-            if (colorScheme === 'light' && reducedMotion === 'reduce') await followLinks(page, route);
+            await checkGuide(page, route, copy);
+            if (colorScheme === 'light' && reducedMotion === 'reduce') {
+              await page.goto(server.url + route);
+              await followLinks(page, route);
+            }
             states++;
           } catch (error) {
             console.error(`check-home-interaction: ${label}`);
@@ -182,6 +263,7 @@ try {
           await page.goto(server.url + route);
           await page.evaluate(() => document.fonts.ready);
           await checkHome(page, false);
+          await checkGuide(page, route, false, false);
           noScriptStates++;
         } finally {
           await context.close();
@@ -194,4 +276,4 @@ try {
 } finally {
   await server.close();
 }
-console.log(`check-home-interaction: ${states} Chromium/WebKit states and ${noScriptStates} without JavaScript; samples fit the page, real clipboard bytes match in Chromium, and install and versioned documentation links work; the notice of the not-found page shares the edges of its content in ${notFound} pattern(s)`);
+console.log(`check-home-interaction: ${states} Chromium/WebKit states and ${noScriptStates} without JavaScript; shared axes, release proximity and link roles checked; home quick start and six relocated source snippets fit and copy exactly; guide entry, install and versioned links work; the development notice shares the edges of the home and of the not-found content (not-found in ${notFound} pattern(s))`);

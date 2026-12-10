@@ -1,7 +1,7 @@
 // Check the static home pages and the two edge-control guides
 // (docs/proposals/site.md, section 6). The home page introduces ngx_mruby,
-// then gives installation, capabilities, examples, versions and docs in
-// reading order. Each example shows its nginx and Ruby snippets together.
+// then gives current capabilities, a short quick start and grouped docs.
+// The linked guide preserves each nginx/Ruby example from its source.
 //
 //   node scripts/check-home.mjs [--dist DIR] [--repo DIR]
 import fs from 'node:fs';
@@ -39,7 +39,7 @@ function codeBlockTexts(tree) {
     });
 }
 
-const SECTION_IDS = ['install-title', 'capabilities-title', 'samples-title', 'versions-title', 'docs-title'];
+const SECTION_IDS = ['capabilities-title', 'install-title', 'docs-title'];
 const linksIn = (tree) => elements(tree).filter((e) => e.tagName === 'a' && e.properties?.href);
 const byClass = (tree, name) => elements(tree).find((e) => hasClass(e, name));
 const byId = (tree, id) => elements(tree).find((e) => e.properties?.id === id);
@@ -71,34 +71,36 @@ function checkHome(tree, lang, release, prerelease, problem) {
   }
 
   const install = section('install-title');
-  for (const method of ['source', 'docker']) {
-    const row = elements(install).find((e) => e.properties?.dataInstall === method);
-    const blocks = codeBlockTexts(row ?? {});
-    const code = blocks[0] ?? '';
-    const commands = method === 'source'
-      ? ['git clone --branch', '--with-http_ssl_module', 'sh build.sh', 'make install']
-      : ['cd examples/agent-proxy', 'docker compose up --build --wait'];
-    if (blocks.length !== 1 || commands.some((command) => !code.includes(command))) problem(`installation from ${method} needs its commands in one code block`);
+  const commands = codeBlockTexts(install);
+  const quickStart = 'git clone --branch next https://github.com/matsumotory/ngx_mruby.git\ncd ngx_mruby/examples/agent-proxy\ndocker compose up --build --wait';
+  if (commands.length !== 1 || commands[0] !== quickStart) problem('the quick start must contain the three complete commands for the development proxy');
+  if (codeBlockTexts(home).length !== 1) problem('the home page must have one quick-start block; detailed configuration belongs in its guide');
+  const prefix = lang === 'ja' ? '/ja' : '';
+  for (const [area, hrefs] of [
+    ['capability-guides', ['/guides/proxy-examples/', '/guides/agent-proxy/']],
+    ['quickstart-links', ['/guides/agent-proxy/', '/guides/install/']],
+  ]) {
+    const nav = byClass(home, area);
+    if (nav?.tagName !== 'nav' || !nav.properties.ariaLabel) problem(`${area} needs a named navigation region`);
+    for (const href of hrefs) if (!linksIn(nav ?? {}).some(a => a.properties.href === prefix + href)) problem(`${area}: missing ${prefix + href}`);
   }
-  const samples = section('samples-title');
-  const items = elements(samples).filter((e) => hasClass(e, 'sample-item'));
-  if (items.map((e) => e.properties?.dataExample).join() !== 'route,usage,budget') problem('the examples must show routing, streamed usage and charging in request order');
-  for (const item of items) {
-    const id = item.properties?.dataExample;
-    const example = examples[id];
-    const pair = byClass(item, 'sample-pair');
-    const wanted = example && [example.nginx.code, example.ruby.code].map((text) => text.trimEnd());
-    if (!pair || !wanted || codeBlockTexts(pair).join('\0') !== wanted.join('\0')) problem(`${id}: the pair does not match its nginx and Ruby source snippets`);
-    if (example) {
-      const hrefs = linksIn(item).map((a) => a.properties.href);
-      for (const href of [example.nginx.href, example.ruby.href, example.test]) {
-        if (!hrefs.includes(href)) problem(`${id}: no source or integration test link to ${href}`);
-      }
-    }
-    if (elements(item).some((e) => e.tagName === 'details')) problem(`${id}: both snippets must be visible without disclosure`);
+  const groups = byClass(section('docs-title'), 'documentation-groups');
+  const categories = groups?.children.filter(e => e.tagName === 'div') ?? [];
+  const destinations = [
+    ['/start/', '/guides/install/', '/guides/agent-proxy/', '/guides/proxy-examples/'],
+    ['/reference/directives/', '/reference/ruby/', '/releases/'],
+    ['/guides/access-log/', '/guides/observability/', '/guides/subrequest/', '/guides/upstream-headers/', '/guides/body-reader/', '/guides/pattern-matching/'],
+  ];
+  if (groups?.tagName !== 'nav' || !groups.properties.ariaLabel || categories.length !== 3) problem('documentation needs three task groups in a named navigation region');
+  for (const [i, group] of categories.entries()) {
+    const title = elements(group).find(e => e.tagName === 'h3');
+    const list = byClass(group, 'documentation-links');
+    if (!title || !textContent(title).trim() || list?.tagName !== 'ul') problem(`documentation group ${i + 1} needs a heading and a list`);
+    const hrefs = linksIn(list ?? {}).map(a => a.properties.href);
+    for (const href of destinations[i] ?? []) if (!hrefs.includes(prefix + href)) problem(`documentation group ${i + 1}: missing ${prefix + href}`);
   }
 
-  const versionLinks = [...heroLinks, ...linksIn(section('versions-title'))];
+  const versionLinks = heroLinks;
   if (!versionLinks.some((e) => e.properties.href === v2Index)) problem(`the home version links omit ${v2Index}`);
   const releaseLinks = versionLinks.filter((e) => e.properties.href.startsWith(`${GITHUB_URL}/releases/tag/`));
   for (const tag of [prerelease, release].filter(Boolean)) {
@@ -132,6 +134,28 @@ function checkHome(tree, lang, release, prerelease, problem) {
   if (figure) problem(`a performance figure without its date and method: "${text.slice(Math.max(0, figure.index - 40), figure.index + 40).replace(/\s+/g, ' ')}" (Q8)`);
 }
 
+function checkExamples(tree, problem) {
+  const content = byClass(tree, 'site-markdown-content') ?? {};
+  const expected = ['route', 'usage', 'budget'].flatMap(id => [examples[id].nginx.code, examples[id].ruby.code].map(code => code.trimEnd()));
+  if (codeBlockTexts(content).join('\0') !== expected.join('\0')) problem('the six visible snippets must match their nginx/Ruby sources in routing, usage and budget order');
+  // A guide may end with a separate next-step heading. The introduction
+  // names the three code examples, each of which owns an nginx/Ruby pair.
+  const sections = [];
+  for (const node of elements(content)) {
+    if (node.tagName === 'h2') sections.push({ id: node.properties?.id, blocks: 0 });
+    else if (node.tagName === 'pre' && sections.length) sections.at(-1).blocks++;
+  }
+  const codeSections = sections.filter(section => section.blocks);
+  const introduction = content.children?.find(e => e.tagName === 'ol') ?? {};
+  const stages = linksIn(introduction).map(a => decodeURIComponent(String(a.properties.href).replace(/^#/, '')));
+  if (codeSections.length !== 3 || codeSections.some(section => section.blocks !== 2) || stages.length !== 3 || stages.join() !== codeSections.map(section => section.id).join()) problem('the three introduction links must target the three nginx/Ruby pair headings in request order');
+  if (elements(content).some(e => e.tagName === 'details')) problem('the guide snippets must be readable without disclosure');
+  const hrefs = linksIn(content).map(a => a.properties.href);
+  for (const [id, example] of Object.entries(examples)) for (const href of [example.nginx.href, example.ruby.href, example.test]) {
+    if (!hrefs.includes(href)) problem(`${id}: missing original source or integration test link to ${href}`);
+  }
+}
+
 function main() {
   const opt = args();
   const problems = [];
@@ -148,6 +172,10 @@ function main() {
       continue;
     }
     checkHome(readHtml(html), lang, release, prerelease, (message) => problems.push(`${where}: ${message}`));
+    const guide = path.join(opt.dist, route, 'guides/proxy-examples/index.html');
+    const guideRoute = `${where}guides/proxy-examples/`;
+    if (!fs.existsSync(guide)) problems.push(`${guideRoute}: missing relocated examples`);
+    else checkExamples(readHtml(guide), message => problems.push(`${guideRoute}: ${message}`));
   }
   // The guides link every row of the ledger once (docs/guides/edge-control.md
   // and docs/ja/guides/edge-control.md): the English guide with the row
@@ -182,7 +210,7 @@ function main() {
     console.log(`check-home: ${problems.length} problem(s); ${HOME_PAGES.length} home pages`);
     process.exit(1);
   }
-  console.log(`check-home: ok; ${HOME_PAGES.length} home pages with static install steps and three nginx/Ruby examples, release status and localized links; ${guideLinks} edge-control guide links match the ledger`);
+  console.log(`check-home: ok; ${HOME_PAGES.length} home pages with one quick start, three documentation groups and localized links; two guides preserve all six source snippets and their source/test links; ${guideLinks} edge-control guide links match the ledger`);
 }
 
 main();
