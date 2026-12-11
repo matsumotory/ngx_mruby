@@ -397,9 +397,10 @@ the advisory.
 
 Right after it publishes the release, the same session builds the site
 again, by starting `site.yml` on `next`, and waits for that run to pass.
-The home page of ngx.mruby.org shows the latest release, which the build
-reads from the git tags, and no push starts a build when the release
-creates its tag: the run that the push of the last merge started through
+The home page of ngx.mruby.org names the newest stable release and the
+newest pre-release of a later version, which the build reads from the git
+tags (`site/src/components/HomeV3.astro` on `next`), and no push starts a
+build when the release creates its tag: the run that the push of the last merge started through
 `site-dispatch.yml` (on `master`) or the push itself (on `next`) built the
 site before the tag existed, so without this run the home page keeps
 naming the previous release as the latest. That earlier run is also a
@@ -424,9 +425,13 @@ gh run watch "${run:?no run of site.yml on next since $since}" --exit-status
 
 The 30 seconds before the dispatch allow for a difference between the
 clocks of the machine and GitHub. The session then checks the published page:
-`curl -s https://ngx.mruby.org/ | grep -o 'Latest release: v[^"<]*'`
-prints the new version (the Japanese home page,
-`https://ngx.mruby.org/ja/`, prints it after `最新のリリースは`).
+`curl -s https://ngx.mruby.org/ | grep -oE 'data-(pre)?release="[^"]*"'`
+prints the stable release that the home page names (`data-release`) and
+the pre-release of a later version (`data-prerelease`); the Japanese home
+page, `https://ngx.mruby.org/ja/`, has the same attributes. After a
+stable release, `data-release` names the new version, and
+`data-prerelease` is missing when no tag is a pre-release of a later
+version.
 
 ## Security fixes
 
