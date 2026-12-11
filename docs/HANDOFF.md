@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-12 (02:45 JST)
+## State as of 2026-12-12 (03:40 JST)
 
 - Heads: `master` is `4dde1c0f0`, the merge of
   [#990](https://github.com/matsumotory/ngx_mruby/pull/990) (2026-12-12 02:33 JST),
@@ -118,7 +118,9 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `fd340397c`, the merge of
+  all below. `next` is `cbadfd60c`, the merge of
+  [#991](https://github.com/matsumotory/ngx_mruby/pull/991) (2026-12-12 03:13 JST),
+  below; before it, `fd340397c`, the merge of
   [#989](https://github.com/matsumotory/ngx_mruby/pull/989) (2026-12-12 02:10 JST)
   and the tag `v3.0.0-rc.2`, the check of "Before the tag" for that tag,
   below; before it, `a8ace3059`, the merge of
@@ -371,10 +373,24 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull request is
+  [#992](https://github.com/matsumotory/ngx_mruby/pull/992)
+  (`claude/check-live-cdn-cache`, `next`), which makes the job "Verify the
+  published site" of `site.yml` fetch the home page again while the CDN
+  answers with its copy of the earlier build: `site/scripts/check-live.mjs`
+  fetches it every 30 seconds while its body differs from the build, for
+  up to 600 seconds (`--wait`), prints each attempt with the headers
+  `x-cache`, `age`, `etag` and `last-modified`, and fails as before when
+  the body still differs after the last one. On 2026-12-12 the home page
+  answered `cache-control: max-age=600` and `x-cache: HIT` although the
+  request sent `cache-control: no-cache`, and a query string that no one
+  else requests answered `x-cache: HIT` with the same
+  `x-github-request-id` as `/`, so a query string does not avoid the
+  cached copy.
   [#991](https://github.com/matsumotory/ngx_mruby/pull/991) (`next`), which merges `master`
   at `4dde1c0f0` (#990) into `next`, corrects the sentence of the release
   notes of v3.0.0 that said that ngx_mruby pins nginx, and records
-  v2.7.21, `v3.0.0-rc.2` and the pull requests below in this file.
+  v2.7.21, `v3.0.0-rc.2` and the pull requests below in this file, was
+  merged on 2026-12-12 at 03:13 JST as `cbadfd60c`.
   [#990](https://github.com/matsumotory/ngx_mruby/pull/990)
   (`claude/v2-docs-release-check`, `master`), which makes
   `docs/releases/v2.7.19.md` and `.ja.md` name the 1.31.8 that
@@ -812,8 +828,9 @@
   its job "Verify the published site" failed in the first attempt,
   because the CDN still served the home page of the earlier build of the
   same commit, which differed only in the release that it names and had
-  the same length; the job passed when it was run again (the row of
-  `check-live.mjs` under "Queue"). Before it, 2.7.20:
+  the same length; the job passed when it was run again
+  ([#992](https://github.com/matsumotory/ngx_mruby/pull/992) makes the
+  check fetch the page again while it differs). Before it, 2.7.20:
   the tag `v2.7.20` is on `27d595924`, the merge of #943, and
   [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v2.7.20)
   was published on 2026-12-07 at 22:24 JST, after the go-ahead of the
@@ -4261,7 +4278,6 @@ rows of the queue below.
 | A nightly build and run of the suite of `next` against the `master` branch of mruby (the Pillar E row of the plan, 3.1 and 3.7); the workflows build only the bundled mruby. Without it, a change of mruby that breaks ngx_mruby, or a fix that ngx_mruby waits for (the conversion of decimal strings in the row above), is seen only when the bundled mruby is updated | `next` | Ready to start |
 | The stable `v3.0.0` and the promotion of v3 to `master` ([Promoting v3 to master](DEVELOPMENT.md#promoting-v3-to-master)): the conditions there (the last release candidate, now `v3.0.0-rc.2`, out for two weeks without a defect that blocks the release; the migration guide and the release notes complete); then the check of "Before the tag" for v3.0.0 on the tip of `next`, from the last `v3.0.0-rc.N` tag (every cell of the build matrix, the comparison with that tag, the release notes of the pull requests merged since it), the tag, and the steps of the promotion | `next`, then `master` | Decided on 2026-12-11 (under "Decisions"): the updates to nginx 1.31.11 and 1.30.9 (#986, #987) and to mruby 4.1.1 (#988), `v3.0.0-rc.2` (2026-12-12 at 02:16 JST) and v2.7.21 on `master` (2026-12-12 at 00:40 JST) are done. Now waits for two weeks of `v3.0.0-rc.2` without a defect that blocks the release, until 2026-12-26 JST; then v3.0.0 and the promotion, each tag after the owner's go-ahead. A defect that blocks the release is fixed in a new release candidate, and the two weeks count from it |
 | Whether the bundled mruby 3.3.0 of `master` has the defects that mruby 4.1.1 fixes ([#988](https://github.com/matsumotory/ngx_mruby/pull/988) moved `next` to 4.1.1): not checked yet | `master` | Ready to start |
-| The job "Verify the published site" of `site.yml` (`site/scripts/check-live.mjs`) compares the bytes of the published home page with those of the build. Right after a rebuild of the same commit, it can read the copy of the earlier build that the CDN still caches (`cache-control: max-age=600` on the home page), although its request sends `cache-control: no-cache`, and it then fails until the job is run again, as in the first attempt of [run 48816226609](https://github.com/matsumotory/ngx_mruby/actions/runs/48816226609) after v2.7.21. A pull request makes the check avoid the cached copy | `next` | Ready to start |
 | The six open alerts of OpenSSF Scorecard on `master` (`gh api 'repos/matsumotory/ngx_mruby/code-scanning/alerts?state=open&ref=refs/heads/master'`: `CodeReviewID`, `SASTID`, `PinnedDependenciesID` for `Dockerfile` and `misc/Dockerfile.travis_emulate`, `VulnerabilitiesID`, `BranchProtectionID`): each one fixed, or closed with its reason | `master` | Ready to start; `next` has no open alert |
 | Rules for `docs/proposals/` in `AGENTS.md`: a pull request that implements a proposal writes it into the specification (the docs) and archives the proposal in the same pull request; a proposal in progress names its next step or what it waits for; a weekly read-only check, with a script of its own, reports the proposals past a date that they name, in progress for 14 days without a change, or without a next step; the session that gets the report decides the same day to finish or to reject each one; the check never fails CI, so that it stops no pull request that does not touch the proposals | `next` (and `master` for `AGENTS.md` where it applies) | Ready to start |
 
