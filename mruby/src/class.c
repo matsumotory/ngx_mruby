@@ -2837,7 +2837,11 @@ mrb_mc_clear_by_class(mrb_state *mrb, struct RClass *c)
   struct mrb_cache_entry *mc = mrb->cache;
 
   for (int i=0; i<MRB_METHOD_CACHE_SIZE; mc++,i++) {
-    if (mc->c == c || mc->c0 == c) mc->c = NULL;
+    if (mc->c == c || mc->c0 == c) {
+      /* the whole entry: its method may be freed once the class is */
+      static const struct mrb_cache_entry ce_zero = {0};
+      *mc = ce_zero;
+    }
   }
 }
 
@@ -2847,7 +2851,10 @@ mc_clear_by_id(mrb_state *mrb, mrb_sym id)
   struct mrb_cache_entry *mc = mrb->cache;
 
   for (int i=0; i<MRB_METHOD_CACHE_SIZE; mc++,i++) {
-    if (mc->mid == id) mc->c = NULL;
+    if (mc->mid == id) {
+      static const struct mrb_cache_entry ce_zero = {0};
+      *mc = ce_zero;
+    }
   }
 }
 #endif // MRB_NO_METHOD_CACHE
@@ -2973,6 +2980,12 @@ mrb_vm_find_method(mrb_state *mrb, struct RClass *c, struct RClass **cp, mrb_sym
 {
   mrb_method_t m;
 #ifndef MRB_NO_METHOD_CACHE
+  /* A cleared entry has a NULL class, so a search from none (`super` in a
+     BasicObject method) would find one, and the method it held. */
+  if (c == NULL) {
+    MRB_METHOD_FROM_PROC(m, NULL);
+    return m;
+  }
   struct RClass *oc = c;
   int h = mrb_int_hash_func(mrb, ((intptr_t)oc >> 4) ^ mid) & (MRB_METHOD_CACHE_SIZE/2-1);
   struct mrb_cache_entry *mc = &mrb->cache[h * 2];
@@ -3196,6 +3209,11 @@ mrb_instance_alloc(mrb_state *mrb, mrb_value cv)
   }
 
   struct RObject *o = (struct RObject*)mrb_obj_alloc(mrb, ttype, c);
+  if (ttype == MRB_TT_STRING) {
+    /* an empty embedded string, so the pointer of an instance that
+       initialize never filled is the embedded buffer, not NULL */
+    RSTR_SET_TYPE((struct RString*)o, EMBED);
+  }
   return mrb_obj_value(o);
 }
 
@@ -4031,6 +4049,9 @@ mrb_mod_const_get(mrb_state *mrb, mrb_value mod)
 
   /* const get with class path string */
   mrb_ensure_string_type(mrb, path);
+  /* const_missing runs Ruby, which can change the string under ptr and
+     reach a copy through ObjectSpace: walk a frozen copy */
+  path = mrb_str_dup_frozen(mrb, path);
 
   char *ptr = RSTRING_PTR(path);
   mrb_int len = RSTRING_LEN(path);

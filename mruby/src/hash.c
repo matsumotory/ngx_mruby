@@ -8,6 +8,7 @@
 #include <mruby.h>
 #include <mruby/array.h>
 #include <mruby/class.h>
+#include <mruby/error.h>
 #include <mruby/hash.h>
 #include <mruby/string.h>
 #include <mruby/variable.h>
@@ -450,6 +451,37 @@ obj_eql(mrb_state *mrb, mrb_value a, mrb_value b, struct RHash *h)
   }
 }
 
+/*
+ * The comparison every keyed lookup makes against the entry it is standing on.
+ * A key that is not a String, Symbol, Integer or Float answers `eql?` itself,
+ * and that call can delete this very entry and insert another: a delete and an
+ * insert that put the size back move no pointer and no capacity, so
+ * H_CHECK_MODIFIED (which watches those and the size) does not report it, and
+ * the entry the search matched has been vacated all the same. Reading its
+ * value or deleting it a second time then works from an entry the table no
+ * longer holds, and once its value has been collected, from freed memory
+ * (CWE-416). So the entry is read again once the comparison says yes, and a
+ * match is answered only while it still holds the key that was compared; a
+ * reallocation that would leave `entry` dangling has already been reported by
+ * the comparison above (it moves the pointer H_CHECK_MODIFIED watches).
+ */
+static void
+entry_check_vacated(mrb_state *mrb, const hash_entry *entry, mrb_value stored)
+{
+  if (!mrb_obj_eq(mrb, entry->key, stored)) {
+    mrb_raise(mrb, E_RUNTIME_ERROR, "hash modified");
+  }
+}
+
+static mrb_bool
+entry_key_eql(mrb_state *mrb, struct RHash *h, hash_entry *entry, mrb_value key)
+{
+  mrb_value stored = entry->key;
+  if (!obj_eql(mrb, key, stored, h)) return FALSE;
+  entry_check_vacated(mrb, entry, stored);
+  return TRUE;
+}
+
 static inline mrb_bool
 entry_deleted_p(const hash_entry* entry)
 {
@@ -509,7 +541,8 @@ ea_resize(mrb_state *mrb, hash_entry *ea, uint32_t old_capa, uint32_t capa)
   return ea;
 }
 
-static void
+/* Move the live entries to the front and answer how many there are. */
+static uint32_t
 ea_compress(hash_entry *ea, uint32_t n_used)
 {
   hash_entry *w_entry = ea;
@@ -521,9 +554,11 @@ ea_compress(hash_entry *ea, uint32_t n_used)
   /* Mark the slots vacated by compaction as deleted; they hold stale copies
      of moved entries, which must not be read as live by a later H_EACH scan
      that overruns the live range (GHSA-jfmr-44fc-gfhg). */
+  uint32_t n = U32(w_entry - ea);
   for (hash_entry *end = ea + n_used; w_entry < end; w_entry++) {
     entry_delete(w_entry);
   }
+  return n;
 }
 
 /*
@@ -552,7 +587,7 @@ ea_get_by_key(mrb_state *mrb, hash_entry *ea, uint32_t ea_capa, uint32_t size,
               mrb_value key, struct RHash *h)
 {
   EA_EACH(ea, ea_capa, size, entry) {
-    if (obj_eql(mrb, key, entry->key, h)) return entry;
+    if (entry_key_eql(mrb, h, entry, key)) return entry;
   }
   return NULL;
 }
@@ -609,7 +644,7 @@ static mrb_bool
 ar_get(mrb_state *mrb, struct RHash *h, mrb_value key, mrb_value *valp)
 {
   EA_EACH(ar_ea(h), ar_ea_capa(h), ar_size(h), entry) {
-    if (!obj_eql(mrb, key, entry->key, h)) continue;
+    if (!entry_key_eql(mrb, h, entry, key)) continue;
     *valp = entry->val;
     return TRUE;
   }
@@ -686,14 +721,20 @@ ar_rehash(mrb_state *mrb, struct RHash *h)
   uint32_t size = ar_size(h), w_size = 0, ea_capa = ar_ea_capa(h);
   hash_entry *ea = ar_ea(h), *w_entry;
   EA_EACH(ea, ea_capa, size, r_entry) {
-    if ((w_entry = ea_get_by_key(mrb, ea, ea_capa, w_size, r_entry->key, h))) {
+    /* the search carries this entry's own key, and the keys already written
+       answer #eql?: Ruby there can vacate the slot the pair is still to be
+       read from */
+    mrb_value key = r_entry->key;
+    w_entry = ea_get_by_key(mrb, ea, ea_capa, w_size, key, h);
+    entry_check_vacated(mrb, r_entry, key);
+    if (w_entry) {
       w_entry->val = r_entry->val;
       ar_set_size(h, --size);
       entry_delete(r_entry);
     }
     else {
       if (w_size != U32(r_entry - ea)) {
-        ea_set(ea, w_size, r_entry->key, r_entry->val);
+        ea_set(ea, w_size, key, r_entry->val);
         entry_delete(r_entry);
       }
       w_size++;
@@ -741,16 +782,22 @@ ib_it_active_p(const index_buckets_iter *it)
 }
 
 static index_buckets_iter
-ib_it_init(mrb_state *mrb, struct RHash *h, mrb_value key)
+ib_it_init_code(struct RHash *h, uint32_t hash_code)
 {
   index_buckets_iter it;
   it.h = h;
   it.bit = ib_bit(h);
   it.mask = ib_bit_to_capa(it.bit) - 1;
-  it.initial_pos = ib_it_pos_for(&it, obj_hash_code(mrb, key, h));
+  it.initial_pos = ib_it_pos_for(&it, hash_code);
   it.pos = it.initial_pos;
   it.step = 0;
   return it;
+}
+
+static index_buckets_iter
+ib_it_init(mrb_state *mrb, struct RHash *h, mrb_value key)
+{
+  return ib_it_init_code(h, obj_hash_code(mrb, key, h));
 }
 
 static void
@@ -802,7 +849,7 @@ ib_it_find_by_key(mrb_state *mrb, index_buckets_iter *it, mrb_value key)
     ib_it_next(it);
     if (ib_it_empty_p(it)) return FALSE;
     if (!ib_it_deleted_p(it) &&
-        obj_eql(mrb, key, ib_it_entry(it)->key, it->h)) {
+        entry_key_eql(mrb, it->h, ib_it_entry(it), key)) {
       return TRUE;
     }
   }
@@ -998,7 +1045,7 @@ ht_set(mrb_state *mrb, struct RHash *h, mrb_value key, mrb_value val)
   mrb_assert(ht_size(h) < ib_bit_to_capa(ib_bit(h)));
   IB_CYCLE_BY_KEY(mrb, h, key, it) {
     if (ib_it_active_p(it)) {
-      if (!obj_eql(mrb, key, ib_it_entry(it)->key, h)) continue;
+      if (!entry_key_eql(mrb, h, ib_it_entry(it), key)) continue;
       ib_it_entry(it)->val = val;
     }
     else if (ib_it_deleted_p(it)) {
@@ -1064,22 +1111,29 @@ ht_rehash(mrb_state *mrb, struct RHash *h)
     ar_rehash(mrb, h);
     return;
   }
-  uint32_t w_size = 0, ea_capa = ht_ea_capa(h);
+  uint32_t w_size = 0, ea_capa = ht_ea_capa(h), ea_n_used = ht_ea_n_used(h);
   hash_entry *ea = ht_ea(h);
   ht_init(mrb, h, 0, ea, ea_capa, h_ht(h), ib_bit_for(size));
   ht_set_size(h, size);
-  ht_set_ea_n_used(h, ht_ea_n_used(h));
+  /* an entry Ruby adds from the loop goes after the ones still to be read */
+  ht_set_ea_n_used(h, ea_n_used);
   EA_EACH(ea, ea_capa, size, r_entry) {
-    IB_CYCLE_BY_KEY(mrb, h, r_entry->key, it) {
+    /* the cycle asks this entry's own key for its hash code, and the key it
+       meets answers #eql?: Ruby in either can vacate the slot the pair is
+       still to be read from, or move the pair out of it with a compress */
+    mrb_value key = r_entry->key;
+    IB_CYCLE_BY_KEY(mrb, h, key, it) {
       if (ib_it_active_p(it)) {
-        if (!obj_eql(mrb, r_entry->key, ib_it_entry(it)->key, h)) continue;
+        if (!entry_key_eql(mrb, h, ib_it_entry(it), key)) continue;
+        entry_check_vacated(mrb, r_entry, key);
         ib_it_entry(it)->val = r_entry->val;
         ht_set_size(h, --size);
         entry_delete(r_entry);
       }
       else {
+        entry_check_vacated(mrb, r_entry, key);
         if (w_size != U32(r_entry - ea)) {
-          ea_set(ea, w_size, r_entry->key, r_entry->val);
+          ea_set(ea, w_size, key, r_entry->val);
           entry_delete(r_entry);
         }
         ib_it_set(it, w_size++);
@@ -1090,6 +1144,122 @@ ht_rehash(mrb_state *mrb, struct RHash *h)
   mrb_assert(size == w_size);
   ht_set_ea_n_used(h, size);
   size <= AR_MAX_SIZE ? ht_to_ar(mrb, h) : ht_adjust_ea(mrb, h, size, ea_capa);
+}
+
+/* Whether obj_hash_code() asks the key itself, that is, calls Ruby. */
+static mrb_bool
+key_hash_calls_p(const struct RHash *h, mrb_value key)
+{
+  switch (mrb_type(key)) {
+  case MRB_TT_STRING:
+  case MRB_TT_TRUE:
+  case MRB_TT_FALSE:
+  case MRB_TT_SYMBOL:
+  case MRB_TT_INTEGER:
+#ifndef MRB_NO_FLOAT
+  case MRB_TT_FLOAT:
+#endif
+    return FALSE;
+  default:
+    return TRUE;
+  }
+}
+
+struct repair_hash {
+  const struct RHash *h;
+  mrb_value key;
+  uint32_t code;
+};
+
+static mrb_value
+repair_hash_body(mrb_state *mrb, void *ud)
+{
+  struct repair_hash *a = (struct repair_hash*)ud;
+  a->code = obj_hash_code(mrb, a->key, (struct RHash*)a->h);
+  return mrb_nil_value();
+}
+
+/* The hash code a key is indexed by while a table is repaired.  A key whose
+   `hash` raises, and once `ask` is false every key that would call Ruby, is
+   put on one fixed probe chain: a lookup no longer finds it, but the table it
+   sits in stays sound. */
+static uint32_t
+repair_hash_code(mrb_state *mrb, const struct RHash *h, mrb_value key, mrb_bool ask)
+{
+  struct repair_hash a = { h, key, 0 };
+  mrb_bool error;
+
+  if (!ask && key_hash_calls_p(h, key)) return 0;
+  mrb_protect_error(mrb, repair_hash_body, &a, &error);
+  return error ? 0 : a.code;
+}
+
+/*
+ * Bring h back in step after a rehash raised partway, leaving the entries the
+ * rehash had not reached unindexed and the size counting entries it had
+ * already merged (#7862, #7864).  The live entries are packed and counted, and
+ * the index is emptied first: every lookup misses then, but nothing else is
+ * out of step, so the Ruby the hash codes call meets a sound table.  The codes
+ * are gathered before any is put in the index; when that Ruby changes the
+ * table, the repair starts over, and after a few rounds it stops asking.
+ */
+static void
+h_repair(mrb_state *mrb, struct RHash *h)
+{
+  for (int round = 0;; round++) {
+    if (h_ar_p(h)) {
+      if (!ar_ea(h)) return;    /* cleared: nothing left out of step */
+      uint32_t n = ea_compress(ar_ea(h), ar_ea_n_used(h));
+      ar_set_size(h, n);
+      ar_set_ea_n_used(h, n);
+      return;
+    }
+
+    hash_entry *ea = ht_ea(h);
+    uint32_t n = ea_compress(ea, ht_ea_n_used(h));
+    ht_set_size(h, n);
+    ht_set_ea_n_used(h, n);
+    if (n <= AR_MAX_SIZE) {
+      ht_to_ar(mrb, h);
+      return;
+    }
+
+    uint32_t bit = ib_bit_for(n);
+    size_t ib_size = ib_byte_size_for(bit);
+    hash_table *ht = (hash_table*)mrb_realloc(mrb, h_ht(h), sizeof(hash_table) + ib_size);
+    h_set_ht(h, ht);
+    memset(ht_ib(h), 0xff, ib_size);
+    ib_set_bit(h, bit);
+
+    uint32_t *codes = (uint32_t*)mrb_malloc(mrb, sizeof(uint32_t) * n);
+    uint32_t i;
+    for (i = 0; i < n; i++) {
+      codes[i] = repair_hash_code(mrb, h, ea[i].key, round < 3);
+      if (h_ar_p(h) || h_ht(h) != ht || ht_ea(h) != ea ||
+          ht_size(h) != n || ht_ea_n_used(h) != n || ib_bit(h) != bit) {
+        break;
+      }
+    }
+    if (i == n) {
+      memset(ht_ib(h), 0xff, ib_size);
+      for (i = 0; i < n; i++) {
+        index_buckets_iter it = ib_it_init_code(h, codes[i]);
+        do {
+          ib_it_next(&it);
+        } while (!ib_it_empty_p(&it));
+        ib_it_set(&it, i);
+      }
+    }
+    mrb_free(mrb, codes);
+    if (i == n) return;
+  }
+}
+
+static mrb_value
+ht_rehash_body(mrb_state *mrb, void *ud)
+{
+  ht_rehash(mrb, (struct RHash*)ud);
+  return mrb_nil_value();
 }
 
 static mrb_value
@@ -1164,8 +1334,26 @@ h_rehash(mrb_state *mrb, struct RHash *h)
    * - To prevent EA from breaking if an exception occurs in the middle,
    *   delete the slot before moving when moving the entry, and update size
    *   at any time when overwriting.
+   *
+   * - That keeps an AR table sound, which has no index.  A hash table is
+   *   reindexed in place, so the entries not yet reached have no index when
+   *   `hash` or `eql?` raises; `h_repair` rebuilds it before the exception
+   *   goes on.
    */
-  (h_size(h) == 0 ? h_clear : h_ar_p(h) ? ar_rehash : ht_rehash)(mrb, h);
+  if (h_size(h) == 0) {
+    h_clear(mrb, h);
+  }
+  else if (h_ar_p(h)) {
+    ar_rehash(mrb, h);
+  }
+  else {
+    mrb_bool error;
+    mrb_value exc = mrb_protect_error(mrb, ht_rehash_body, h, &error);
+    if (error) {
+      h_repair(mrb, h);
+      mrb_exc_raise(mrb, exc);
+    }
+  }
 }
 
 static void
@@ -1196,6 +1384,8 @@ h_replace(mrb_state *mrb, struct RHash *h, struct RHash *orig_h)
 #endif
     ib_set_bit(h, ib_bit(orig_h));
   }
+  /* the entries came in by a copy, past the barrier on each store */
+  mrb_write_barrier(mrb, (struct RBasic*)h);
 }
 
 size_t
@@ -2041,10 +2231,20 @@ mrb_hash_merge(mrb_state *mrb, mrb_value hash1, mrb_value hash2)
 
   if (h1 == h2) return;
   if (h_size(h2) == 0) return;
+  int ai = mrb_gc_arena_save(mrb);
   H_EACH(h2, entry) {
-    H_CHECK_MODIFIED(mrb, h2) {h_set(mrb, h1, entry->key, entry->val);}
-    mrb_field_write_barrier_value(mrb, (struct RBasic*)h1, entry->key);
-    mrb_field_write_barrier_value(mrb, (struct RBasic*)h1, entry->val);
+    mrb_value key = entry->key, val = entry->val;
+    /* On the arena before the set: it asks the key for its hash code and its
+       eql?, and Ruby there can delete this pair from `h2`, after which the
+       pair is owned by this frame's C locals alone, which the GC does not
+       scan (see `ar_shift`). The slot it came from is no place to read it
+       back from either, deleted or filled with another pair by then. */
+    mrb_gc_protect(mrb, key);
+    mrb_gc_protect(mrb, val);
+    H_CHECK_MODIFIED(mrb, h2) {h_set(mrb, h1, key, val);}
+    mrb_field_write_barrier_value(mrb, (struct RBasic*)h1, key);
+    mrb_field_write_barrier_value(mrb, (struct RBasic*)h1, val);
+    mrb_gc_arena_restore(mrb, ai);
   }
 }
 
@@ -2089,6 +2289,23 @@ mrb_hash_rehash(mrb_state *mrb, mrb_value self)
   return self;
 }
 
+/* Mark the buckets whose entry was deleted in place as deleted too.  It
+   walks the buckets rather than looking each key up, which would call its
+   #hash. */
+static void
+ib_delete_vacated(struct RHash *h)
+{
+  index_buckets_iter it = ib_it_init_code(h, 0);
+
+  for (uint32_t pos = 0; pos <= it.mask; pos++) {
+    it.pos = pos;
+    ib_it_next(&it);
+    if (ib_it_active_p(&it) && entry_deleted_p(ib_it_entry(&it))) {
+      ib_it_delete(&it);
+    }
+  }
+}
+
 static mrb_value
 mrb_hash_compact(mrb_state *mrb, mrb_value hash)
 {
@@ -2108,6 +2325,7 @@ mrb_hash_compact(mrb_state *mrb, mrb_value hash)
   size -= dec;
   if (ht_p) {
     ht_set_size(h, size);
+    ib_delete_vacated(h);
   }
   else {
     ar_set_size(h, size);
@@ -2169,17 +2387,26 @@ mrb_hash_except_keys(mrb_state *mrb, mrb_value hash)
      afresh each time, and it can rehash `hash` out from under H_EACH, which
      is what H_CHECK_MODIFIED refuses. */
   H_EACH(h, entry) {
+    mrb_value stored = entry->key;
     mrb_bool found = FALSE;
     for (mrb_int i = 0; i < klen && i < RARRAY_LEN(keys); i++) {
-      mrb_bool eq;
-      H_CHECK_MODIFIED(mrb, h) {eq = mrb_equal(mrb, entry->key, RARRAY_PTR(keys)[i]);}
+      mrb_bool eq = FALSE;
+      H_CHECK_MODIFIED(mrb, h) {eq = mrb_equal(mrb, stored, RARRAY_PTR(keys)[i]);}
+      /* the key answers #== here, and can vacate its own slot */
+      entry_check_vacated(mrb, entry, stored);
       if (eq) {
         found = TRUE;
         break;
       }
     }
     if (!found) {
-      H_CHECK_MODIFIED(mrb, h) {mrb_hash_set(mrb, result, entry->key, entry->val);}
+      /* On the arena for the same reason as in `mrb_hash_merge`: the set asks
+         the key for its hash code and its eql?, and Ruby there can delete the
+         pair from `hash`. */
+      mrb_value val = entry->val;
+      mrb_gc_protect(mrb, stored);
+      mrb_gc_protect(mrb, val);
+      H_CHECK_MODIFIED(mrb, h) {mrb_hash_set(mrb, result, stored, val);}
     }
     mrb_gc_arena_restore(mrb, ai);
   }
@@ -2207,16 +2434,20 @@ mrb_hash_to_s(mrb_state *mrb, mrb_value self)
   mrb_int i = 0;
   struct RHash *h = mrb_hash_ptr(self);
   H_EACH(h, entry) {
+    mrb_value stored = entry->key;
     if (i++ > 0) mrb_str_cat_lit(mrb, ret, ", ");
-    if (mrb_symbol_p(entry->key)) {
-      mrb_str_cat_str(mrb, ret, mrb_obj_as_string(mrb, entry->key));
+    if (mrb_symbol_p(stored)) {
+      mrb_str_cat_str(mrb, ret, mrb_obj_as_string(mrb, stored));
       mrb_gc_arena_restore(mrb, ai);
       mrb_str_cat_lit(mrb, ret, ": ");
     }
     else {
       H_CHECK_MODIFIED(mrb, h) {
-        mrb_str_cat_str(mrb, ret, mrb_inspect(mrb, entry->key));
+        mrb_str_cat_str(mrb, ret, mrb_inspect(mrb, stored));
       }
+      /* the key's own inspect can vacate this slot, and the value below is
+         read from it */
+      entry_check_vacated(mrb, entry, stored);
       mrb_gc_arena_restore(mrb, ai);
       mrb_str_cat_lit(mrb, ret, " => ");
     }
@@ -2260,8 +2491,11 @@ mrb_hash_assoc(mrb_state *mrb, mrb_value hash)
   mrb_value key = mrb_get_arg1(mrb);
   struct RHash *h = mrb_hash_ptr(hash);
   H_EACH(h, entry) {
-    if (obj_eql(mrb, entry->key, key, h)) {
-      return mrb_assoc_new(mrb, entry->key, entry->val);
+    /* the stored key answers eql? here, and can vacate its own slot */
+    mrb_value stored = entry->key;
+    if (obj_eql(mrb, stored, key, h)) {
+      entry_check_vacated(mrb, entry, stored);
+      return mrb_assoc_new(mrb, stored, entry->val);
     }
   }
   return mrb_nil_value();
@@ -2285,8 +2519,10 @@ mrb_hash_rassoc(mrb_state *mrb, mrb_value hash)
   mrb_value value = mrb_get_arg1(mrb);
   struct RHash *h = mrb_hash_ptr(hash);
   H_EACH(h, entry) {
+    mrb_value stored = entry->key;
     if (obj_eql(mrb, entry->val, value, h)) {
-      return mrb_assoc_new(mrb, entry->key, entry->val);
+      entry_check_vacated(mrb, entry, stored);
+      return mrb_assoc_new(mrb, stored, entry->val);
     }
   }
   return mrb_nil_value();
@@ -2317,14 +2553,17 @@ mrb_hash_equal(mrb_state *mrb, mrb_value hash)
 
   H_EACH(h1, entry) {
     mrb_value val2;
+    mrb_value stored = entry->key;
     mrb_bool found;
 
     H_CHECK_MODIFIED(mrb, h1) {
-      found = h_get(mrb, h2, entry->key, &val2);
+      found = h_get(mrb, h2, stored, &val2);
     }
     if (!found) {
       return mrb_false_value();
     }
+    /* the lookup's eql? can vacate this slot of h1 without moving its size */
+    entry_check_vacated(mrb, entry, stored);
     H_CHECK_MODIFIED(mrb, h1) {
       if (!mrb_equal(mrb, entry->val, val2)) {
         return mrb_false_value();
@@ -2366,14 +2605,17 @@ mrb_hash_eql(mrb_state *mrb, mrb_value hash)
 
   H_EACH(h1, entry) {
     mrb_value val2;
+    mrb_value stored = entry->key;
     mrb_bool found;
 
     H_CHECK_MODIFIED(mrb, h1) {
-      found = h_get(mrb, h2, entry->key, &val2);
+      found = h_get(mrb, h2, stored, &val2);
     }
     if (!found) {
       return mrb_false_value();
     }
+    /* the lookup's eql? can vacate this slot of h1 without moving its size */
+    entry_check_vacated(mrb, entry, stored);
     H_CHECK_MODIFIED(mrb, h1) {
       if (!mrb_eql(mrb, entry->val, val2)) {
         return mrb_false_value();

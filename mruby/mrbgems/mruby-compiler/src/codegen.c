@@ -474,6 +474,18 @@ genop_W(mrc_codegen_scope *s, mrc_code i, uint32_t a)
 #define VAL    1
 
 #define nregs_update do {if (s->sp > s->nregs) s->nregs = s->sp;} while (0)
+
+/* An operator instruction answers itself while the operator is the builtin
+   one and sends otherwise, and the send needs the block slot after its two
+   operands: R[a] receiver, R[a+1] operand, R[a+2] block.  Pattern-matching
+   code emits operators at registers the surrounding frame may not reach,
+   so the slot is reserved here rather than by a push the code has no use
+   for. */
+static void
+binop_reserve(mrc_codegen_scope *s, int a)
+{
+  if (s->nregs < a + 3) s->nregs = a + 3;
+}
 static void
 push_n_(mrc_codegen_scope *s, int n)
 {
@@ -581,6 +593,9 @@ scope_new(mrc_ccontext *c, mrc_codegen_scope *prev, mrc_constant_id_list *nlv)
     }
   }
   else {
+    if (nlv->size >= UINT8_MAX) {
+      codegen_error(s, "too many local variables");
+    }
     s->lv = nlv;
     s->sp += nlv->size + 1; /* add self */
     s->nlocals = s->nregs = s->sp;
@@ -2718,7 +2733,32 @@ gen_massignment(mrc_codegen_scope *s, mrc_node *tree, int rhs, int val)
  * known_array_len: -1 if unknown, >= 0 if target is known to be an array of that length
  */
 static void
+codegen_pattern_1(mrc_codegen_scope *s, mrc_node *pattern, int target, uint32_t *fail_pos, int known_array_len);
+
+/* A pattern is walked by codegen_pattern_1() and not by codegen(), so its
+   nesting is not on the count codegen() keeps against MRC_CODEGEN_LEVEL_MAX,
+   and source of any depth would recurse there until the C stack ran out.  It
+   goes on the same count here: the two walks are the same resource, and how
+   deep either may go is a property of the compiler rather than of the machine
+   it was built for, which is what makes a count portable where a measure of
+   the stack in bytes is not.  The walk below has exits of its own, so the
+   count is kept here, where there is one. */
+static void
 codegen_pattern(mrc_codegen_scope *s, mrc_node *pattern, int target, uint32_t *fail_pos, int known_array_len)
+{
+  int rlev = s->rlev;
+
+  s->rlev++;
+  if (s->rlev > MRC_CODEGEN_LEVEL_MAX) {
+    s->rlev = rlev;
+    codegen_error(s, "too complex pattern");
+  }
+  codegen_pattern_1(s, pattern, target, fail_pos, known_array_len);
+  s->rlev = rlev;
+}
+
+static void
+codegen_pattern_1(mrc_codegen_scope *s, mrc_node *pattern, int target, uint32_t *fail_pos, int known_array_len)
 {
   uint32_t tmp;
 
@@ -3007,6 +3047,7 @@ codegen_pattern(mrc_codegen_scope *s, mrc_node *pattern, int target, uint32_t *f
           push();
           gen_int(s, cursp(), -(post_len - i));
           genop_1(s, OP_GETIDX, cursp() - 1);
+          binop_reserve(s, cursp() - 1);
           /* Element is now at cursp-1 */
           codegen_pattern(s, pat_arr->posts.nodes[i], cursp() - 1, fail_pos, -1);
           pop();
@@ -3034,9 +3075,11 @@ codegen_pattern(mrc_codegen_scope *s, mrc_node *pattern, int target, uint32_t *f
           gen_int(s, chk + 1, pre_len + post_len);
           if (pat_arr->rest == NULL) {
             genop_1(s, OP_EQ, chk);
+            binop_reserve(s, chk);
           }
           else {
             genop_1(s, OP_GE, chk);
+            binop_reserve(s, chk);
           }
           tmp = genjmp2(s, OP_JMPNOT, chk, *fail_pos, 1);
           *fail_pos = tmp;
@@ -3085,6 +3128,7 @@ codegen_pattern(mrc_codegen_scope *s, mrc_node *pattern, int target, uint32_t *f
           push();
           gen_int(s, cursp(), -(post_len - i));
           genop_1(s, OP_GETIDX, cursp() - 1);
+          binop_reserve(s, cursp() - 1);
           codegen_pattern(s, pat_arr->posts.nodes[i], cursp() - 1, fail_pos, -1);
           pop();
         }
@@ -3218,6 +3262,7 @@ codegen_pattern(mrc_codegen_scope *s, mrc_node *pattern, int target, uint32_t *f
         genop_3(s, OP_SEND, chk, new_sym(s, MRC_SYM_1(size)), 0);
         gen_int(s, chk + 1, num_keys);
         genop_1(s, OP_EQ, chk);
+        binop_reserve(s, chk);
         tmp = genjmp2(s, OP_JMPNOT, chk, *fail_pos, 1);
         *fail_pos = tmp;
       }
@@ -3291,6 +3336,7 @@ codegen_pattern(mrc_codegen_scope *s, mrc_node *pattern, int target, uint32_t *f
       genop_3(s, OP_SEND, cursp(), new_sym(s, MRC_SYM_1(size)), 0);
       gen_int(s, cursp() + 1, elems_len);
       genop_1(s, OP_GE, cursp());
+      binop_reserve(s, cursp());
       tmp = genjmp2(s, OP_JMPNOT, cursp(), *fail_pos, 1);
       *fail_pos = tmp;
 
@@ -3309,8 +3355,10 @@ codegen_pattern(mrc_codegen_scope *s, mrc_node *pattern, int target, uint32_t *f
       genop_3(s, OP_SEND, cursp(), new_sym(s, MRC_SYM_1(size)), 0);
       gen_int(s, cursp() + 1, elems_len);
       genop_1(s, OP_SUB, cursp());
+      binop_reserve(s, cursp());
       gen_move(s, cursp() + 1, idx_reg, 0);
       genop_1(s, OP_GE, cursp());
+      binop_reserve(s, cursp());
       tmp = genjmp2(s, OP_JMPNOT, cursp(), *fail_pos, 1);
       *fail_pos = tmp;
 
@@ -3326,8 +3374,10 @@ codegen_pattern(mrc_codegen_scope *s, mrc_node *pattern, int target, uint32_t *f
           gen_move(s, cursp(), idx_reg, 0);
           gen_int(s, cursp() + 1, (int)i);
           genop_1(s, OP_ADD, cursp());
+          binop_reserve(s, cursp());
         }
         genop_1(s, OP_GETIDX, cursp() - 1);
+        binop_reserve(s, cursp() - 1);
         int elem_reg = cursp() - 1;
         codegen_pattern(s, pat_find->requireds.nodes[i], elem_reg, &match_fail, -1);
         pop();
@@ -3370,6 +3420,7 @@ codegen_pattern(mrc_codegen_scope *s, mrc_node *pattern, int target, uint32_t *f
             gen_move(s, cursp(), idx_reg, 0);
             gen_int(s, cursp() + 1, elems_len);
             genop_1(s, OP_ADD, cursp());
+            binop_reserve(s, cursp());
             push();
             gen_int(s, cursp(), -1);
             genop_1(s, OP_RANGE_INC, cursp() - 1);
@@ -6095,8 +6146,14 @@ codegen(mrc_codegen_scope *s, mrc_node *tree, int val)
         if (cast->rescue_clause) pop();
         gen_ensure(s, (mrc_node *)cast->ensure_clause, ensure_catch_entry, ensure_begin);
       }
-      else {
-        /* empty ensure ignored */
+      else if (!cast->rescue_clause) {
+        /* With no rescue the begin comes out one register short, which the
+           slot gen_ensure() holds on to makes up for; an empty ensure emits
+           nothing, so the slot is taken here instead. Left short, a begin
+           whose value is used shared its register with whatever came next:
+           the argument after `(begin ensure end)` overwrote it, and a splat
+           after it left the VM reading an array that was not there. */
+        push();
       }
       break;
     }
@@ -6209,10 +6266,12 @@ codegen(mrc_codegen_scope *s, mrc_node *tree, int val)
     }
     case PM_SOURCE_ENCODING_NODE:
     {
-      genop_3(s, OP_SSEND, cursp(), new_sym(s, MRC_SYM_1(__ENCODING__)), 0);
-      push();
-      { // Workaround: increase nregs in case __ENCODING__ called alone
-        // (maybe it is a useless use of a literal in void context)
+      /* a literal, as __FILE__ and __LINE__ are: nothing in void context,
+         where a push would leave the stack one register off */
+      if (val) {
+        genop_3(s, OP_SSEND, cursp(), new_sym(s, MRC_SYM_1(__ENCODING__)), 0);
+        push();
+        /* OP_SSEND uses the register past its result for the block */
         push();
         pop();
       }
