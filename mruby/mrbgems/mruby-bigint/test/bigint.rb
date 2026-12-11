@@ -328,6 +328,26 @@ assert 'Bigint Integer#remainder large operand' do
   assert_equal (2**400) % ((2**130) + 1), (2**400).remainder((2**130) + 1)
 end
 
+assert 'Bigint Integer#remainder takes the sign of the receiver' do
+  n = 1<<70
+  assert_equal 1, n.remainder(3)
+  assert_equal 1, n.remainder(-3)
+  assert_equal(-1, (-n).remainder(3))
+  assert_equal(-1, (-n).remainder(-3))
+  assert_equal 1, (n + 1).remainder(-(1<<65))
+end
+
+assert 'Bigint Integer#pow(e, m) with a negative base or one past m**2' do
+  n = 1<<70
+  assert_equal 6, (-n).pow(3, 7)
+  assert_equal(-1, (-n).pow(3, -7))
+  assert_equal 1180591620717411303181, (-3).pow(5, n)
+  m = (2**300) + 2
+  assert_equal 729, ((2**600) + 5).pow(3, m)
+  assert_equal ((-(2**300) - 12345) ** 3) % m, (-(2**300) - 12345).pow(3, m)
+  assert_equal ((-(2**300) - 12345) ** 3) % (2**300), (-(2**300) - 12345).pow(3, 2**300)
+end
+
 assert 'Bigint Integer#remainder with a non-numeric argument' do
   # The bigint arm of int_remainder() has its own copy of the fallthrough
   # the fixnum arm reaches: re-dispatch through Float where Float exists,
@@ -526,4 +546,38 @@ assert('Bigint Integer#round breaks a tie away from zero') do
   assert_equal big, (big - 5).round(-1)
   assert_equal(-10000000000000000000000010, (-big - 5).round(-1))
   assert_equal(-big, (-big - 4).round(-1))
+end
+
+assert('Bigint#remainder and #pow(e, m) with a negative operand and a mid-sized modulus') do
+  # A modulus of 4 to 16 limbs against a dividend up to twice as wide takes
+  # Barrett reduction, which was handed the signed operands: a negative x
+  # came back unreduced, and a positive x over a negative m never returned.
+  # The answers are checked against the quotient division gives, which does
+  # not take that path.
+  xs = [2**600+5, -(2**600+5), 2**400+12345, -(2**400+12345)]
+  ms = [2**300+2, -(2**300+2), 7**100, -(7**100)]
+  xs.each do |x|
+    ms.each do |m|
+      q = x.abs / m.abs
+      q = -q if (x < 0) != (m < 0)
+      assert_equal x - q * m, x.remainder(m), "#{x < 0 ? '-' : '+'}x.remainder(#{m < 0 ? '-' : '+'}m)"
+      assert_equal x - (x / m) * m, x.pow(1, m), "#{x < 0 ? '-' : '+'}x.pow(1, #{m < 0 ? '-' : '+'}m)"
+    end
+  end
+end
+assert('Bigint result that fits a fixnum leaves no Bigint for ObjectSpace') do
+  skip unless Object.const_defined?(:ObjectSpace)
+  big = (1 << 100) + 1
+  seen = []
+  # each_object collects garbage first, which would take the Bigint away;
+  # what earlier operations left is collected here instead
+  GC.start
+  off = GC.disable
+  begin
+    v = big.pow(1, -2)
+    ObjectSpace.each_object(Integer) { |o| seen << o if o == v }
+  ensure
+    GC.enable unless off
+  end
+  assert_equal [], seen
 end

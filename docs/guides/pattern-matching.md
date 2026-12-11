@@ -1,7 +1,7 @@
 # Match a request with Ruby patterns
 
 New in v3.0.0; you can try it in v3.0.0-alpha.5. ngx_mruby v3.0.0 bundles
-mruby 4.1.0, where v2 bundles mruby 3.3.0. Scripts can use the syntax that
+mruby 4.1.1, where v2 bundles mruby 3.3.0. Scripts can use the syntax that
 mruby added after 3.3.0, among them pattern
 matching (`case` with `in`) and `it` for the parameter of a block, and the
 methods that mruby 3.4 to 4.1 added. On v2, a script that dispatches on the
@@ -35,7 +35,7 @@ gets 404.
 - A script that runs on v2 as well cannot use this syntax: mruby 3.3.0
   stops at it when nginx reads the configuration or the script.
 - mruby 4.1 changes more than the syntax; [the release notes of
-  v3.0.0](../releases/v3.0.0.md#the-bundled-mruby-is-410-instead-of-330-561-678-917)
+  v3.0.0](../releases/v3.0.0.md#the-bundled-mruby-is-411-instead-of-330-561-678-917-988)
   and [Migrating from v2](../migration/README.md#scripts) list what
   scripts see.
 - The pre-releases up to v3.0.0-alpha.5 bundle mruby 4.1.0-rc2, which has

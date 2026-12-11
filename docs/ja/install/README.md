@@ -122,14 +122,14 @@ v3.0.0ではauto-sslを除外しました。[auto-sslのmrbgemと、それと一
 
 ### コアのgem
 
-同梱のmrubyは4.1.0です。ngx_mrubyは、mrubyの`full-core.gembox`ではなく、`NGX_MRUBY_CORE_GEMS`が挙げるコアのgemをビルドします。こうすると、ngx_mrubyのスクリプトのクラスとメソッドは、この一覧を変えたときにだけ変わります。一覧は、mruby 3.3.0の`full-core.gembox`が選んでいたgemの集合で、違いは次のとおりです。
+同梱のmrubyは4.1.1です。ngx_mrubyは、mrubyの`full-core.gembox`ではなく、`NGX_MRUBY_CORE_GEMS`が挙げるコアのgemをビルドします。こうすると、ngx_mrubyのスクリプトのクラスとメソッドは、この一覧を変えたときにだけ変わります。一覧は、mruby 3.3.0の`full-core.gembox`が選んでいたgemの集合で、違いは次のとおりです。
 
 - mruby-printはありません。mruby 3.4で削除されました。`Kernel#print`、`#puts`、`#p`はmruby-ioが定義します。
 - mruby 4.1で加わったmruby-env、mruby-process、mruby-signalを入れます。`ENV`と`Process`は、v2系のiij/mruby-envとiij/mruby-processでなく、これらのgemが定義します。mruby-processはmruby-signalに依存するので、スクリプトは`Signal`の`Signal.list`と`Signal.signame`も使えます。iij/mruby-processは`Kernel#sleep`、`#exit`、`#exit!`、`#fork`、`#system`も定義していました。今は`sleep`をmruby-sleepが、`exit`をmruby-exitが定義し、`fork`と`system`はありません。`test`のビルドは、mruby-envだけを入れます。テストは今はCRubyで動き、このビルドを使いません(`docs/test/README.md`)。
 
 mruby 4.1には、hal-*のgemがありません。mruby-io、mruby-dir、mruby-socketが、POSIXのバックエンドをそれぞれ`ports/posix/`に持つので、一覧にはバックエンドの名前がありません。mruby 4.0.0向けに書いた一覧がhal-posix-io、hal-posix-dir、hal-posix-socketを挙げると、ビルドは止まります。`build_config.rb`の`ngx_mruby_core_gems`は、同梱のmrubyに無い名前があるとビルドを止めるためです。
 
-mruby 4.1.0のコアのgemのうち、4.1.0の`full-core.gembox`は入れるのに、この一覧が入れないものは次のとおりです。
+mruby 4.1.1のコアのgemのうち、4.1.1の`full-core.gembox`は入れるのに、この一覧が入れないものは次のとおりです。
 
 | gem | 入れると変わること | 入れない理由 |
 |---|---|---|
@@ -141,7 +141,7 @@ mruby 4.1.0のコアのgemのうち、4.1.0の`full-core.gembox`は入れるの�
 | mruby-benchmark | `Benchmark`を加える | 新しいAPIで、開発のツール |
 | mruby-bin-mrb | コンパイラを持たずにバイトコードを実行する`mrb`コマンド。mruby 4.1で加わった | 新しいコマンドは入れない。デフォルトのビルドが持つコマンドは、mruby 3.3.0のときと同じ`mrbc`、`mruby`、`mirb`、`mruby-strip`、`mruby-config`の5つ |
 
-4.1.0の`full-core.gembox`は、mruby-sleep、mruby-bin-debugger、mruby-testを入れません。ngx_mrubyは、`Kernel#sleep`と`#usleep`を定義するmruby-sleepを残しています。hw-*は、mruby 4.1のハードウェア用のgemです。`full-core.gembox`にも、この一覧にもありません。
+4.1.1の`full-core.gembox`は、mruby-sleep、mruby-bin-debugger、mruby-testを入れません。ngx_mrubyは、`Kernel#sleep`と`#usleep`を定義するmruby-sleepを残しています。hw-*は、mruby 4.1のハードウェア用のgemです。`full-core.gembox`にも、この一覧にもありません。
 
 mruby 4.1は、Rubyのコードを[Prism](https://github.com/ruby/prism)でコンパイルします。Prismのソースは`mruby/mrbgems/mruby-compiler/lib/prism`にあります。そのため、ngx_mrubyのチェックアウトやソースのアーカイブは、gitのサブモジュールを取ってこなくてもビルドできます。mrubyのビルドは、これまでと同じくRubyを実行し、Prismのテンプレートからソースを生成します。
 

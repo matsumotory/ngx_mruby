@@ -272,18 +272,24 @@ rational_new_b(mrb_state *mrb, mrb_value n, mrb_value d)
   d = mrb_bint_mul(mrb, d, ONE);
   struct RClass *c = mrb_class_get_id(mrb, MRB_SYM(Rational));
   struct RBasic *rat;
-  struct mrb_rational *p = rat_alloc(mrb, c, &rat);
   if (!mrb_bigint_p(n) && !mrb_bigint_p(d)) {
     /* both halves fit mrb_int: store the same layout mrb_rational_new()
        would, so this value hashes the same as one built from fixnums */
+    struct mrb_rational *p = rat_alloc(mrb, c, &rat);
     p->numerator = mrb_integer(n);
     p->denominator = mrb_integer(d);
     rat->frozen = 1;
     return mrb_obj_value(rat);
   }
+  /* Box a half that fits mrb_int before the Rational is allocated, not
+     after: a GC run by that allocation can leave the Rational old, and a
+     young half stored into it has no barrier to keep it alive. */
+  n = mrb_as_bint(mrb, n);
+  d = mrb_as_bint(mrb, d);
+  struct mrb_rational *p = rat_alloc(mrb, c, &rat);
   rat->flags |= RAT_BIGINT;
-  p->b.num = (struct RBasic*)mrb_obj_ptr(mrb_as_bint(mrb, n));
-  p->b.den = (struct RBasic*)mrb_obj_ptr(mrb_as_bint(mrb, d));
+  p->b.num = (struct RBasic*)mrb_obj_ptr(n);
+  p->b.den = (struct RBasic*)mrb_obj_ptr(d);
   rat->frozen = 1;
   return mrb_obj_value(rat);
 }
@@ -799,18 +805,16 @@ rational_minus(mrb_state *mrb, mrb_value x)
 {
   struct mrb_rational *p = rat_ptr(mrb, x);
 #ifdef RAT_BIGINT
-  mrb_value num;
   if (RAT_BIGINT_P(x)) {
-    num = mrb_obj_value(p->b.num);
-  bint:
-    return rational_new_b(mrb, mrb_bint_neg(mrb, num), mrb_obj_value(p->b.den));
+    return rational_new_b(mrb, mrb_bint_neg(mrb, mrb_obj_value(p->b.num)), mrb_obj_value(p->b.den));
   }
 #endif
   mrb_int n = p->numerator;
   if (n == MRB_INT_MIN) {
 #ifdef RAT_BIGINT
-    num = mrb_as_bint(mrb, mrb_int_value(mrb, p->numerator));
-    goto bint;
+    /* x is not bigint-backed: its denominator is the mrb_int one */
+    mrb_value num = mrb_as_bint(mrb, mrb_int_value(mrb, n));
+    return rational_new_b(mrb, mrb_bint_neg(mrb, num), mrb_int_value(mrb, p->denominator));
 #else
     rat_overflow(mrb);
 #endif

@@ -75,6 +75,21 @@ re_check_initialized(mrb_state *mrb, mrb_value re)
   return src;
 }
 
+/* Whether `v` is a Regexp. The constant is not enough: a program can
+   point `Regexp` at another class, and a check through it would hand an
+   Integer or another class's data to DATA_PTR(). An object that went
+   through initialize carries the data type; one that was only allocated
+   carries none and holds nothing, and is told by its class, since nothing
+   in it can be misread. */
+static mrb_bool
+regexp_data_p(mrb_state *mrb, mrb_value v)
+{
+  if (mrb_type(v) != MRB_TT_CDATA) return FALSE;
+  if (DATA_TYPE(v) == &regexp_type) return TRUE;
+  return DATA_TYPE(v) == NULL && DATA_PTR(v) == NULL &&
+         mrb_obj_is_kind_of(mrb, v, mrb_class_get_id(mrb, MRB_SYM(Regexp)));
+}
+
 /* MatchData */
 typedef struct {
   mrb_value source;        /* source string */
@@ -97,7 +112,10 @@ static uint32_t
 get_iflags(mrb_state *mrb, mrb_value self)
 {
   mrb_value v = mrb_iv_get(mrb, self, MRB_IVSYM(flags));
-  return mrb_nil_p(v) ? 0 : (uint32_t)mrb_integer(v);
+  if (mrb_nil_p(v)) return 0;
+  /* a script can set @flags to anything */
+  if (!mrb_integer_p(v)) mrb_raise(mrb, E_TYPE_ERROR, "broken Regexp flags");
+  return (uint32_t)mrb_integer(v);
 }
 
 /* Parse flags from string or integer */
@@ -214,7 +232,7 @@ regexp_init(mrb_state *mrb, mrb_value self)
   mrb_get_args(mrb, "o|o", &pattern, &flags_val);
 
   /* If pattern is a Regexp, copy its source and flags */
-  if (mrb_obj_is_kind_of(mrb, pattern, mrb_class_get_id(mrb, MRB_SYM(Regexp)))) {
+  if (regexp_data_p(mrb, pattern)) {
     flags = get_iflags(mrb, pattern);
     /* Copying is a reading of the argument's source, so an argument that has
        none is refused here rather than compiled from a nil below. */
@@ -970,7 +988,7 @@ regexp_eql(mrb_state *mrb, mrb_value self)
   /* The one object equal to an uninitialized Regexp is itself: identity holds
      without reading either source, which is what CRuby answers first too. */
   if (mrb_obj_eq(mrb, self, other)) return mrb_true_value();
-  if (!mrb_obj_is_kind_of(mrb, other, mrb_class_get_id(mrb, MRB_SYM(Regexp)))) {
+  if (!regexp_data_p(mrb, other)) {
     return mrb_false_value();
   }
   mrb_value src1 = re_check_initialized(mrb, self);
@@ -2372,7 +2390,7 @@ re_scan_ary(mrb_state *mrb, mrb_value re, mrb_value str, mrb_bool literal)
 static mrb_value
 check_pattern(mrb_state *mrb, mrb_value re)
 {
-  if (mrb_obj_is_kind_of(mrb, re, mrb_class_get_id(mrb, MRB_SYM(Regexp)))) return re;
+  if (regexp_data_p(mrb, re)) return re;
   if (mrb_string_p(re)) return re;
 
   const char *name;
@@ -2393,8 +2411,7 @@ check_pattern(mrb_state *mrb, mrb_value re)
 static mrb_bool
 regexp_arg_p(mrb_state *mrb, mrb_value obj)
 {
-  return mrb_type(obj) == MRB_TT_CDATA &&
-         mrb_obj_is_kind_of(mrb, obj, mrb_class_get_id(mrb, MRB_SYM(Regexp)));
+  return regexp_data_p(mrb, obj);
 }
 
 /* The Regexp a literal String pattern compiles into where one is needed:
@@ -3434,6 +3451,9 @@ str_start_with_p(mrb_state *mrb, mrb_value self)
     return mrb_funcall_argv(mrb, self, MRB_SYM_Q(__start_with), argc, argv);
   }
   mrb_value args = mrb_ary_new_from_values(mrb, argc, argv);
+  /* The loop is bounded by argc, so the `__start_with?` it calls must not
+     reach the copy through ObjectSpace and shorten it. */
+  mrb_ary_ptr(args)->c = NULL; /* hide from ObjectSpace.each_object */
   for (mrb_int i = 0; i < argc; i++) {
     mrb_value arg = RARRAY_PTR(args)[i];
     if (regexp_arg_p(mrb, arg)) {

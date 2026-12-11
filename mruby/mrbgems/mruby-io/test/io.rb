@@ -153,6 +153,27 @@ assert('IO#puts with an element that replaces the array') do
   assert_equal "x\n" + "0\n" * 63, File.read($mrbtest_io_wfname)
 end
 
+assert('IO#puts keeps a nested array its element drops') do
+  # The element's #to_s drops the inner array from the outer one and runs GC
+  # while puts is still walking the inner one, which nothing else holds.
+  elem = Class.new do
+    attr_accessor :outer
+    def to_s
+      @outer[0] = nil
+      GC.start
+      $io_puts_keep = Array.new(2000) { ["r"] * 4 }
+      "d"
+    end
+  end
+  e = elem.new
+  e.outer = [[e, "a", "b"] + ["c"] * 30]
+  io = IO.new(IO.sysopen($mrbtest_io_wfname, 'w'), 'w')
+  io.puts e.outer
+  io.close
+  $io_puts_keep = nil
+  assert_equal "d\na\nb\n" + "c\n" * 30, File.read($mrbtest_io_wfname)
+end
+
 assert('IO#read', '15.2.20.5.14') do
   IO.open(IO.sysopen($mrbtest_io_rfname)) do |io|
     assert_raise(ArgumentError) { io.read(-5) }
@@ -410,6 +431,26 @@ assert('IO#ungetc after grow and partial read') do
   end
 end
 
+assert('IO#ungetbyte') do
+  io = IO.new(IO.sysopen($mrbtest_io_rfname))
+  assert_equal 'm', io.getc
+  assert_nil io.ungetbyte(0x4d)
+  assert_equal 'M', io.getc
+  assert_nil io.ungetbyte(-0xbf)
+  assert_equal 'A', io.getc
+  assert_nil io.ungetbyte("B")
+  assert_equal 'B', io.getc
+
+  # nil pushes nothing back, and an object that is neither an Integer nor
+  # a String is refused rather than read as an Integer
+  assert_nil io.ungetbyte(nil)
+  assert_raise(TypeError) { io.ungetbyte([0x41]) }
+  assert_raise(TypeError) { io.ungetbyte(:A) }
+  assert_raise(TypeError) { io.ungetbyte(Object.new) }
+  assert_equal 'r', io.getc
+  io.close
+end
+
 assert('IO#isatty') do
   unless MRubyIOTestUtil.win?
     begin
@@ -464,6 +505,10 @@ assert('IO#gets') do
   # gets with limit
   io.pos = 0
   assert_equal $mrbtest_io_msg[0, 5], io.gets(5), "gets with limit"
+  if Object.const_defined?(:Float)
+    io.pos = 0
+    assert_equal $mrbtest_io_msg[0, 5], io.gets(5.0), "gets with a Float limit"
+  end
 
   # gets with rs
   io.pos = 0
@@ -866,3 +911,11 @@ assert('IO#autoclose?, IO#autoclose=') do
 end
 
 MRubyIOTestUtil.io_test_cleanup
+
+assert('IO#sysread leaves the buffer alone on a stream it cannot read') do
+  r, w = IO.pipe
+  buf = "ab"
+  assert_raise(IOError) { w.sysread(64, buf) }
+  assert_equal "ab", buf
+  r.close; w.close
+end

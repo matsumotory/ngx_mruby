@@ -350,7 +350,7 @@ use case in "Agent proxy: the v3 use case" at the end of this section.
 
 | Candidate | Impact | Evidence |
 |---|---|---|
-| Bundle mruby 4.1.0 (4.1.0-rc2, which contains the #7032 fix, until 4.1.0 is tagged). Rewrite `build_config.rb` to select gems explicitly instead of `full-core`; replace `iij/mruby-env`, `-process`, `-dir` with core gems; choose between core `mruby-regexp` and `mruby-onig-regexp`. Done on `next`: the core gems are selected by name since [#559](https://github.com/matsumotory/ngx_mruby/pull/559), which also takes `Dir` from the core `mruby-dir`; [#678](https://github.com/matsumotory/ngx_mruby/pull/678) bundled 4.1.0-rc2 and [#917](https://github.com/matsumotory/ngx_mruby/pull/917) 4.1.0; `ENV` and `Process` come from the core `mruby-env` and `mruby-process` since [#766](https://github.com/matsumotory/ngx_mruby/pull/766); `mruby-onig-regexp` stays and the core `mruby-regexp` is left out (item 1 of section 7). | breaking (Ruby-level: `private`/`protected`, `initialize` private, regex engine) | 3.3, 2.2 |
+| Bundle mruby 4.1.0 (4.1.0-rc2, which contains the #7032 fix, until 4.1.0 is tagged). Rewrite `build_config.rb` to select gems explicitly instead of `full-core`; replace `iij/mruby-env`, `-process`, `-dir` with core gems; choose between core `mruby-regexp` and `mruby-onig-regexp`. Done on `next`: the core gems are selected by name since [#559](https://github.com/matsumotory/ngx_mruby/pull/559), which also takes `Dir` from the core `mruby-dir`; [#678](https://github.com/matsumotory/ngx_mruby/pull/678) bundled 4.1.0-rc2, [#917](https://github.com/matsumotory/ngx_mruby/pull/917) 4.1.0 and [#988](https://github.com/matsumotory/ngx_mruby/pull/988) 4.1.1, the security release of 4.1; `ENV` and `Process` come from the core `mruby-env` and `mruby-process` since [#766](https://github.com/matsumotory/ngx_mruby/pull/766); `mruby-onig-regexp` stays and the core `mruby-regexp` is left out (item 1 of section 7). | breaking (Ruby-level: `private`/`protected`, `initialize` private, regex engine) | 3.3, 2.2 |
 | Pin every third-party gem by commit and commit `build_config.rb.lock`; move toward a source tarball that builds without network. | behavior (same tag now builds the same binary) | 3.7, 2.2 |
 | Update `ngx_devel_kit` to v0.3.4 via `update-devkit-subtree`. | none | 2.2 |
 | Require nginx 1.30 stable and 1.31 mainline; remove `nginx_version` branches older than 1.25.5; raise the floor each April. Done on `next` in [#789](https://github.com/matsumotory/ngx_mruby/pull/789): the full `build` matrix of `.github/workflows/test.yml` builds only the newest patch versions of the two lines (nginx 1.31.11 and 1.30.9 now; 1.31.8 and 1.30.6 when #789 merged), the 13 `nginx_version` branches of `src/` for versions older than 1.25.5 are removed, and `docs/install/`, `docs/reference/build.md`, README and the v3.0.0 release notes state the floor. The yearly raise is left: each April a pull request moves the matrix and the docs to the new stable and mainline lines. | breaking (older nginx) | 3.1, 2.1 |
@@ -771,7 +771,9 @@ of section 4.
    the tag. Carried out for 4.1.0-rc2 in #678, which keeps
    mruby-onig-regexp, iij/mruby-env and iij/mruby-process (their
    replacement is the Pillar A row), and for 4.1.0 (tagged 2026-12-02) in
-   #917. The build of mruby 4.1 needs Ruby 3.0 or later.
+   #917. `next` then moved to 4.1.1, the security release of 4.1
+   (published 2026-12-09 UTC; item 19), in #988, which keeps the same
+   gems. The build of mruby 4.1 needs Ruby 3.0 or later.
 2. nginx floor for v3: **1.30 stable and 1.31 mainline**, raised every
    April. Distro users on 1.26/1.24 stay on v2. Carried out in #789.
 3. OpenSSL: **3.0 or later required, 3.5 LTS tested and recommended, the

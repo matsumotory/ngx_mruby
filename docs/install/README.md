@@ -202,7 +202,7 @@ ngx_mruby v3.0.0 has no auto-ssl mrbgem; see
 
 ### Core gems
 
-The bundled mruby is 4.1.0. ngx_mruby builds the core gems that
+The bundled mruby is 4.1.1. ngx_mruby builds the core gems that
 `NGX_MRUBY_CORE_GEMS` names, not mruby's `full-core.gembox`, so that the
 classes and methods of ngx_mruby scripts change only when that list
 changes. The list is the set that `full-core.gembox` of mruby 3.3.0
@@ -226,8 +226,8 @@ list written for mruby 4.0.0 that names hal-posix-io, hal-posix-dir and
 hal-posix-socket stops the build, because `ngx_mruby_core_gems` in
 `build_config.rb` stops on a name that the bundled mruby does not have.
 
-Core gems of mruby 4.1.0 that the list leaves out, although
-`full-core.gembox` of 4.1.0 takes them:
+Core gems of mruby 4.1.1 that the list leaves out, although
+`full-core.gembox` of 4.1.1 takes them:
 
 | Gem | What it would change | Why it is left out |
 |---|---|---|
@@ -239,7 +239,7 @@ Core gems of mruby 4.1.0 that the list leaves out, although
 | mruby-benchmark | adds `Benchmark` | new API, a development tool |
 | mruby-bin-mrb | the `mrb` command, which runs compiled bytecode without a compiler (new in mruby 4.1) | a new command; the default build has the commands that it had with mruby 3.3.0 (`mrbc`, `mruby`, `mirb`, `mruby-strip`, `mruby-config`) |
 
-`full-core.gembox` of 4.1.0 leaves out mruby-sleep, mruby-bin-debugger
+`full-core.gembox` of 4.1.1 leaves out mruby-sleep, mruby-bin-debugger
 and mruby-test. ngx_mruby keeps mruby-sleep, which defines `Kernel#sleep`
 and `#usleep`. The hardware gems hw-* of mruby 4.1 are not in
 `full-core.gembox` and not in the list.

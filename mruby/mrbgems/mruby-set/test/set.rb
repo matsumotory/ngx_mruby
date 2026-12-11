@@ -71,6 +71,80 @@ assert("Set#dup") do
   assert_equal(Set[1,2], set2)
 end
 
+assert("Set#initialize_copy keeps the elements of an old receiver alive") do
+  # An old receiver takes young elements in one copy; without a barrier the
+  # next minor GCs free them while the receiver still holds them.
+  origin = [GC.generational_mode, GC.interval_ratio]
+  begin
+    GC.generational_mode = true
+    # A minor GC every GC_STEP_SIZE allocations, in a heap with many more
+    # free slots than that: a small heap runs out first, and the full GC that
+    # reclaims it marks the receiver. Pages stay while any slot is live, so
+    # one object kept in sixteen holds a heap grown with the GC off.
+    GC.interval_ratio = 100
+    GC.disable
+    ballast = Array.new(8192) { |i| s = "b" * 30; s if i % 8 == 0 }
+    GC.enable
+    copy_young = ->(t, n) {
+      s = Set.new
+      n.times { |i| s << "value#{i}" * 4 }
+      t.__send__(:initialize_copy, s)
+    }
+    target = Set.new
+    GC.start
+    copy_young.(target, 20)
+    100_000.times { "garbage" * 4 }
+    assert_equal 20, target.size
+    20.times { |i| assert_include target.to_a, "value#{i}" * 4 }
+    assert_equal 8192, ballast.size
+  ensure
+    GC.enable
+    GC.generational_mode, GC.interval_ratio = origin
+  end
+end
+
+assert("Set#^ keeps the elements of a result its initialize made old") do
+  # Set#^ copies the receiver into a new result in one go; a subclass's
+  # initialize can run GC and leave that result old, so without a barrier the
+  # next minor GCs free the copied elements while the result holds them.
+  origin = [GC.generational_mode, GC.interval_ratio]
+  klass = Class.new(Set) do
+    def initialize(*a)
+      super
+      h = $set_xor_hook
+      $set_xor_hook = nil
+      h.call if h
+    end
+  end
+  begin
+    GC.generational_mode = true
+    GC.interval_ratio = 100
+    GC.disable
+    ballast = Array.new(8192) { |i| s = "b" * 30; s if i % 8 == 0 }
+    GC.enable
+    recv = klass.new
+    recv << 0
+    other = klass.new
+    $set_xor_hook = -> {
+      GC.start
+      young = klass.new
+      20.times { |i| young << "value#{i}" * 4 }
+      recv.__send__(:initialize_copy, young)
+      young.clear
+    }
+    result = recv ^ other
+    recv.clear
+    100_000.times { "garbage" * 4 }
+    assert_equal 20, result.size
+    20.times { |i| assert_include result.to_a, "value#{i}" * 4 }
+    assert_equal 8192, ballast.size
+  ensure
+    $set_xor_hook = nil
+    GC.enable
+    GC.generational_mode, GC.interval_ratio = origin
+  end
+end
+
 assert("Set#size") do
   assert_equal(0, Set[].size)
   assert_equal(1, Set[nil].size)
@@ -804,4 +878,33 @@ assert('Set - adding and deleting past the small-table mode') do
   assert_equal 100, s.size
   assert_true s.include?("seed0")
   assert_false s.include?("fresh0")
+end
+
+assert("Set#flatten keeps a nested set alive while an element's #hash runs") do
+  k = Class.new do
+    attr_accessor :outer
+    def hash
+      if @outer
+        o = @outer
+        @outer = nil
+        o.clear
+        GC.start
+      end
+      1
+    end
+    def eql?(o) = equal?(o)
+  end
+  e = k.new
+  outer = Set[Set.new([e, *(1..20).map { |i| "x#{i}" }])]
+  e.outer = outer
+  assert_equal 21, outer.flatten.size
+end
+
+assert('symbol GC keeps the symbols in a Set') do
+  s = Set["gc-set-element-#{1}".to_sym]
+
+  6000.times { |i| "gc-filler-set-element-#{i}".to_sym }
+  GC.start
+
+  assert_equal ["gc-set-element-1"], s.to_a.map(&:to_s)
 end
