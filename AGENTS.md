@@ -1206,7 +1206,7 @@ npm run preview           # serves dist/ at http://localhost:4321/
   them as code blocks with a line that names the case and the date of the
   last commit to them (`scripts/lib/samples.mjs`; no page uses
   `src/components/Sample.astro` since the home pages dropped their
-  sample in #960). A block may name several scripts, and,
+  sample in #956). A block may name several scripts, and,
   for a case whose client prints values instead of whole responses, files
   of the compared values (`compared:`) in place of the request and the
   response. `label: development` in a sample or diagram block marks a

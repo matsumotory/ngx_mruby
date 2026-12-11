@@ -179,9 +179,10 @@ pull request cancels the run of the previous head and starts a new one. A
 move of the base alone starts no run; updating the branch
 (`gh api -X PUT repos/<owner>/<repo>/pulls/<number>/update-branch`) pushes
 a merge commit to the head and so starts one. The result stands for the
-head commit and the base commit of the merge ref at that time, which is
-what condition 2 of "Review and merge" asks the pull request to record;
-that condition also says when a move of the base makes a new run needed.
+head commit and the base commit of the merge ref at that time, which
+"Branches and pull requests" in `AGENTS.md` asks the pull request to
+record; condition 2 of "Review and merge" says when a move of the base
+makes a new run needed.
 
 A cancelled run of a draft reports no result. Marking a draft ready for
 review starts the run that counts, and cancels the run of the draft when

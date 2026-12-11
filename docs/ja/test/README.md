@@ -71,7 +71,7 @@ CRubyのヘルパー`_udp_wait_session.rb`は、ポート12393から12396で、n
 
 プルリクエストの実行は、作成、再オープン、headへのpush、readyへの変更で始まります。イベントは`pull_request`の`opened`、`synchronize`、`reopened`、`ready_for_review`です。Draftでは`changes`と`ci-ok`以外は動かず、ジョブ名も`ci-ok (draft)`になります。この実行ではテストしません。GitHubはDraftをマージしません。このジョブは別の名前なので、成功してもheadに`ci-ok`は付きません。そのため、readyにして始まる実行が成功するまで、headは必須チェックを満たしません。他のPR用ワークフローもDraftではスキップします。
 
-readyのheadへpushすると、前のheadの実行をキャンセルして新しく実行します。baseが動くだけでは実行されません。`gh api -X PUT repos/<owner>/<repo>/pulls/<number>/update-branch`でブランチを更新すると、headへマージコミットがpushされて実行が始まります。その実行の結果は、そのときのheadのコミットと、merge refのbaseのコミットに対するものです。PRにはこの2つを記録します。[AGENTS.md](../../../AGENTS.md)の「Review and merge」の条件2は、この記録と、baseの更新によって再実行が必要になる条件を定めています。
+readyのheadへpushすると、前のheadの実行をキャンセルして新しく実行します。baseが動くだけでは実行されません。`gh api -X PUT repos/<owner>/<repo>/pulls/<number>/update-branch`でブランチを更新すると、headへマージコミットがpushされて実行が始まります。その実行の結果は、そのときのheadのコミットと、merge refのbaseのコミットに対するものです。PRにはこの2つを記録します。この記録は[AGENTS.md](../../../AGENTS.md)の「Branches and pull requests」が求めています。baseの更新によって再実行が必要になる条件は、「Review and merge」の条件2が定めています。
 
 キャンセルしたDraftの実行は、結果を報告しません。readyにすると、数える対象の実行が始まり、まだ動いているDraftの実行は`cancel-in-progress`でキャンセルされます。キャンセルされた実行の`ci-ok`は動かず、未完了の他のジョブと同様にcancelledになります。cancelledは成功ではありません。[#692](https://github.com/matsumotory/ngx_mruby/pull/692)の[実行41193944190](https://github.com/matsumotory/ngx_mruby/actions/runs/41193944190)がその例です。以前は`always()`で`ci-ok`が動いて失敗し、[#678](https://github.com/matsumotory/ngx_mruby/pull/678)では有効な実行の成功した`ci-ok`の横に、Draftの失敗した`ci-ok (draft)`が残りました。[実行41191594780](https://github.com/matsumotory/ngx_mruby/actions/runs/41191594780)を参照してください。開始前にキャンセルされたジョブの名前には`name`の式がそのまま残り、`gh pr checks`はcancelledを`fail`と表示します。どちらも有効な実行の`ci-ok`ではありません。
 

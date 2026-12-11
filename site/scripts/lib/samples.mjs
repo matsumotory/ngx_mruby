@@ -4,7 +4,7 @@
 // a page with the date of the last commit to them. Nothing is copied by
 // hand. scripts/sync-docs.mjs expands a fenced block with the language
 // `sample` in docs/ with these functions. src/components/Sample.astro shows
-// a sample from its attributes, but no page uses it since #960.
+// a sample from its attributes, but no page uses it since #956.
 //
 // A sample block gives one file per line:
 //
@@ -90,7 +90,7 @@ function withoutLeadingComments(text) {
 }
 
 // The spec of a sample from the attributes of <Sample>
-// (src/components/Sample.astro, which no page uses since #960; one script,
+// (src/components/Sample.astro, which no page uses since #956; one script,
 // a request and a response).
 export function specFromProps(props) {
   return { case: props.case, conf: props.conf, script: [props.script], request: props.request, response: props.response, compared: props.compared ? [props.compared] : [], ...(props.label ? { label: props.label } : {}) };

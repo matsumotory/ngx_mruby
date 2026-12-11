@@ -352,7 +352,8 @@ Meaning and availability do not depend on color alone.
 WCAG 2.2 AA contrast is checked in both themes, including text on code
 surfaces and control boundaries. Syntax uses at most four colors in
 addition to text and comments, each at least 40 degrees of hue (OKLCH)
-from `accent-text` (`contrast.py`). No gradients, shadows, glows or textures.
+from `accent-text` (`contrast.py`). No gradients, shadows, glows, blurred
+backdrops (`backdrop-filter`, which `check-styles.mjs` fails on) or textures.
 No box has a line on one side only, such as a bar on the start or end edge
 of a card, note, quote or marked code line; a rule above or below a block
 is a separator (`check-styles.mjs`: no border on the left or right of a
