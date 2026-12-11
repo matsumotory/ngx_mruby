@@ -221,7 +221,6 @@ assert("Regexp.union") do
 
   # no pattern is a pattern that never matches
   assert_equal(/(?!)/, Regexp.union)
-  assert_nil Regexp.union =~ ""
 
   # one pattern: a Regexp is answered as itself, a String is quoted
   re = /a/i
@@ -237,6 +236,14 @@ assert("Regexp.union") do
   assert_raise(TypeError) { Regexp.union(nil) }
   assert_raise(TypeError) { Regexp.union("a", :b) }
   assert_raise(TypeError) { Regexp.union(["a"], "b") }
+end
+
+assert("Regexp.union of no patterns matches nothing") do
+  need_backtracking_stack
+  # What union answers with there is a lookaround, so the search runs on the
+  # backtracking stack rather than the Pike VM, and the assertion's barrier
+  # is what it asks the build for.
+  assert_nil Regexp.union =~ ""
 end
 
 assert("Regexp#inspect") do
@@ -570,4 +577,29 @@ assert('Regexp - a literal is found wherever the scan on its ends leaves it') do
   assert_nil weave.index(/ab/)
   assert_equal 512, (weave + 'ab').index(/ab/)
   assert_equal 513, (weave + 'zab').index(/ab/)
+end
+
+assert('Regexp reads @flags only as an Integer') do
+  r = /a b/
+  skip unless r.respond_to?(:instance_variable_set)
+  r.instance_variable_set(:@flags, "x" * 3)
+  assert_raise(TypeError) { Regexp.new(r) }
+  assert_raise(TypeError) { r.options }
+end
+
+assert("Regexp is told by its data, not by the constant") do
+  # The constant can name another class; a check through it handed an
+  # Integer to DATA_PTR() and read it as a Regexp.
+  re = Object.send(:remove_const, :Regexp)
+  begin
+    Object.const_set(:Regexp, Integer)
+    assert_raise(TypeError) { re.new(40) }
+    assert_false re.new("a") == 40
+    assert_raise(TypeError) { "abc".match?(40) }
+    assert_raise(TypeError) { "abc".sub(40, "x") }
+    assert_equal "a.c", re.new(re.new("a.c")).source
+  ensure
+    Object.send(:remove_const, :Regexp)
+    Object.const_set(:Regexp, re)
+  end
 end

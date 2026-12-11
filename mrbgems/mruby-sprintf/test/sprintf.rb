@@ -102,6 +102,29 @@ assert("sprintf %g with high precision") do
   assert_equal "7",                                                "%.*g" % [1000, 7.0]
 end
 
+assert("sprintf with a prefix and an integer precision near INT_MAX") do
+  # The prefix takes the width below 0 before the precision comes off it,
+  # which once overflowed an int.  Where mrb_int is 32-bit the precision is
+  # then refused as too big; where it is wider the answer is a 2GB string,
+  # which is not something to build in a test (see the width test below for
+  # how the build is told).
+  assert_equal "0x001", sprintf("%#.3x", 1)
+  narrow =
+    begin
+      [][2 ** 31]
+      false
+    rescue RangeError
+      true
+    end
+  skip "mrb_int holds a precision of 2147483647" unless narrow
+  assert_raise(ArgumentError) { sprintf("%#.2147483647x", 1) }
+  assert_raise(ArgumentError) { sprintf("%+#.2147483647o", 1) }
+end
+
+assert("sprintf %s of String.allocate") do
+  assert_equal "[]", sprintf("[%s]", String.allocate)
+end
+
 assert("sprintf rejects an oversized float precision/width") do
   # A precision/width near INT_MAX used to allocate ~2GB and overflow the
   # formatter's int length into a negative memmove size, segfaulting on input
@@ -213,4 +236,70 @@ assert('what the string sprintf builds claims') do
   # takes the byte reading back off a string that carries it. `"".b << "あ"`
   # is the same cell, answered the same way on purpose.
   assert_equal Encoding::BINARY, ("%s".force_encoding(Encoding::BINARY) % ["あ"]).encoding
+end
+
+assert('sprintf - a width near mrb_int is refused, not wrapped') do
+  # CHECK() grows the output buffer, and it used to ask whether blen+(l)
+  # reached bsiz.  That sum is evaluated in mrb_int, so a width near the
+  # maximum wrapped negative, read as below bsiz, and the resize was skipped:
+  # the FILL that followed then wrote about 2GB into a buffer of some 120
+  # bytes (CVE-2018-14337, fixed once in 180f39bf4 and reintroduced by
+  # b58094c88).  A literal ahead of the directive is what makes blen non-zero
+  # and the sum wrap.
+  #
+  # 2147483647 is the width that wrapped.  Where mrb_int is 32-bit it is past
+  # what a String can hold and has to be refused; where mrb_int is wider it is
+  # an ordinary request and the answer is a 2GB string, which is not something
+  # to allocate in a test.  Asking sprintf which build this is would build that
+  # string to find out, so the width is read off an integer instead: an Array
+  # index has to be an mrb_int, so `[][2**31]` is nil where mrb_int holds the
+  # width, and RangeError where the value is a big integer or, with no wider
+  # integer in the build, cannot be made at all.  Identity is not the question:
+  # under NaN boxing a 64-bit mrb_int past 32 bits is a heap object of its own,
+  # and two of them are never `equal?`.  Spelling the value as a literal would
+  # take the whole file down on the builds this guards, so it is computed.
+  narrow =
+    begin
+      [][2 ** 31]
+      false
+    rescue RangeError
+      true
+    end
+  skip "mrb_int holds a width of 2147483647" unless narrow
+
+  assert_raise(ArgumentError) { sprintf("ab%2147483647c", 65) }
+  assert_raise(ArgumentError) { sprintf("ab%2147483647d", 0) }
+  assert_raise(ArgumentError) { sprintf("ab%2147483647s", "x") }
+  assert_raise(ArgumentError) { sprintf("ab%.2147483647d", 0) }
+  assert_raise(ArgumentError) { sprintf("ab%2147483626f", 1.0) } if Object.const_defined?(:Float)
+end
+
+assert('sprintf - the widths a buffer can still be asked for keep working') do
+  assert_equal "  42", sprintf("%4d", 42)
+  assert_equal "00042", sprintf("%.*d", 5, 42)
+  assert_equal 1000, sprintf("%1000d", 7).size
+  assert_equal 500, sprintf("%500s", "x").size
+  assert_equal "     1.000000", sprintf("%13f", 1.0) if Object.const_defined?(:Float)
+end
+
+assert('sprintf keeps the result it builds out of a callback\'s reach') do
+  # A %s argument's to_s could find the half-built result through ObjectSpace
+  # and replace its buffer with a smaller one, which the next write overran.
+  skip unless Object.const_defined?(:ObjectSpace)
+  other = "B" * 32
+  evil = Object.new
+  def evil.other=(o)
+    @other = o
+  end
+  def evil.to_s
+    o = @other
+    ObjectSpace.each_object(String) do |s|
+      s.replace(o) if s.empty? && !s.frozen? && !s.equal?(o)
+    end
+    "C" * 64
+  end
+  evil.other = other
+  assert_equal "A" * 40 + "C" * 64, sprintf("A" * 40 + "%s", evil)
+  assert_equal "B" * 32, other
+  assert_equal String, sprintf("%s", 1).class
 end

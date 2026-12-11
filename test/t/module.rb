@@ -1092,3 +1092,16 @@ assert('constant lookup #6506') do
     end
   end
 end
+
+assert('Module#const_get keeps the path across const_missing') do
+  path = "ConstGetPathUnknown" + "y" * 40 + "::Bar"
+  $const_get_path = path
+  m = Module.new
+  def m.const_missing(n)
+    $const_get_path.replace("q" * 4000)
+    GC.start
+    self
+  end
+  assert_equal m, m.const_get(path)
+  $const_get_path = nil
+end

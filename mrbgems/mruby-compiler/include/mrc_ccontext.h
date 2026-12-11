@@ -50,6 +50,14 @@ typedef struct mrc_ccontext {
   // TODO
   //size_t parser_nerr;
   struct mrc_diagnostic_list *diagnostic_list;
+  /* diagnostic.c alone keeps the four below; see mrc_diagnostic_list_append().
+     The last entry of diagnostic_list, so an append does not walk the list. */
+  struct mrc_diagnostic_list *diagnostic_tail;
+  /* Where each line of the parsed source begins, built only once a source
+     has had more lines looked up than a scan per lookup can afford. */
+  uint32_t *diagnostic_line_starts;
+  uint32_t diagnostic_line_count;
+  uint16_t diagnostic_lookups;
 
   // For PICOIRB
   uint16_t scope_sp;
@@ -61,6 +69,16 @@ typedef struct mrc_ccontext {
   uint16_t filename_table_length;
   uint16_t current_filename_index;
 #endif
+  /* How deep the brackets stand where the lexer is, so that a nesting Prism
+     would recurse through is refused instead. See src/compile.c. */
+  uint32_t nesting;
+
+  /* The arena everything Prism allocates for this context is taken from, and
+     the arena of the context this one was made inside of, put back when this
+     one is freed. Unused where Prism allocates through libc; see
+     prism_xallocator.h for what the arena is for. */
+  void *prism_arena;
+  void *prism_arena_outer;
 } mrc_ccontext;                 /* compiler context */
 
 #ifdef MRC_TARGET_MRUBY
@@ -68,6 +86,10 @@ static inline int mrc_gc_arena_save(mrc_ccontext *c)
 {
   if (!c->mrb) return 0;
   return mrb_gc_arena_save(c->mrb);
+
+  /* How deep the brackets stand where the lexer is, so that a nesting Prism
+     would recurse through is refused instead. See src/compile.c. */
+  uint32_t nesting;
 }
 static inline void mrc_gc_arena_restore(mrc_ccontext *c, int ai)
 {

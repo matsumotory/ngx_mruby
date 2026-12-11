@@ -1475,6 +1475,10 @@ mrb_ary_delete_at(mrb_state *mrb, mrb_value self)
   ary_modify(mrb, a);
   mrb_value *ptr = ARY_PTR(a);
   mrb_value val = ptr[index];
+  /* the shrink below may collect, and val is then out of the array:
+     protect it while the array still holds it, since growing the arena
+     may collect too */
+  mrb_gc_protect(mrb, val);
 
   ptr += index;
   mrb_int len = alen - index;
@@ -1802,10 +1806,17 @@ join_ary(mrb_state *mrb, mrb_value ary, mrb_value sep)
      Nested results are concatenated verbatim, so appending every element
      into one shared buffer in depth-first order yields the same bytes a
      per-level recursion would.  The stack is a GC-tracked array; an
-     exception unwind reclaims it, so there is no leak. */
+     exception unwind reclaims it, so there is no leak.  It holds every array
+     on the current path, the one being walked last, with the index to resume
+     each parent at between them: a nested array is pinned by the stack while
+     a to_s/to_str/to_ary call runs, since that Ruby code can drop it from its
+     parent and run GC.  It is hidden from ObjectSpace.each_object so that the
+     same code cannot rewrite the frames either. */
   mrb_value stack = mrb_ary_new(mrb);
   mrb_int idx = 0;
 
+  mrb_ary_ptr(stack)->c = NULL; /* hide from ObjectSpace.each_object */
+  mrb_ary_push(mrb, stack, ary);
   for (;;) {
     while (idx < RARRAY_LEN(ary)) {
       mrb_value val = RARRAY_PTR(ary)[idx];
@@ -1842,18 +1853,15 @@ join_ary(mrb_state *mrb, mrb_value ary, mrb_value sep)
       }
 
       if (as_array) {
-        /* check recursive: val must not be an ancestor on the current path */
-        if (mrb_obj_equal(mrb, val, ary)) {
-          mrb_raise(mrb, E_ARGUMENT_ERROR, "recursive array join");
-        }
+        /* check recursive: val must not be on the current path */
         for (mrb_int j = 0; j < RARRAY_LEN(stack); j += 2) {
           if (mrb_obj_equal(mrb, val, RARRAY_PTR(stack)[j])) {
             mrb_raise(mrb, E_ARGUMENT_ERROR, "recursive array join");
           }
         }
-        /* descend: save the current frame and switch to val */
-        mrb_ary_push(mrb, stack, ary);
+        /* descend: save the resume index and switch to val */
         mrb_ary_push(mrb, stack, mrb_fixnum_value(idx));
+        mrb_ary_push(mrb, stack, val);
         ary = val;
         idx = 0;
       }
@@ -1862,10 +1870,11 @@ join_ary(mrb_state *mrb, mrb_value ary, mrb_value sep)
       }
     }
 
+    mrb_ary_pop(mrb, stack);    /* the array just walked */
     if (RARRAY_LEN(stack) == 0) break;
     /* ascend: restore the parent frame */
     idx = mrb_fixnum(mrb_ary_pop(mrb, stack));
-    ary = mrb_ary_pop(mrb, stack);
+    ary = mrb_ary_entry(stack, -1);  /* g++ miscompiles PTR[LEN-1] here */
   }
 
   return result;
@@ -2129,6 +2138,11 @@ mrb_ary_delete(mrb_state *mrb, mrb_value self)
     return mrb_yield(mrb, blk, obj);
   }
 
+  /* the last == can have shrunk the array below what was kept */
+  if (j > ARY_LEN(ary)) {
+    mrb_raise(mrb, E_RUNTIME_ERROR, "array modified during delete");
+  }
+  ary_modify(mrb, ary);
   ARY_SET_LEN(ary, j);
   return ret;
 }
@@ -2313,6 +2327,10 @@ cmpint(mrb_state *mrb, mrb_value c, mrb_value a, mrb_value b)
     return mrb_bint_cmp(mrb, c, mrb_fixnum_value(0));
   }
 #endif
+  /* The block's answer is held nowhere once the block returns, and the
+     two sends below may each run the GC: the arena keeps it over both (the
+     caller restores it). */
+  mrb_gc_protect(mrb, c);
   mrb_value zero = mrb_fixnum_value(0);
   if (mrb_test(mrb_funcall_argv1(mrb, c, MRB_OPSYM(gt), zero))) return 1;
   if (mrb_test(mrb_funcall_argv1(mrb, c, MRB_OPSYM(lt), zero))) return -1;

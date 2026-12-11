@@ -218,9 +218,15 @@ fmt_float(char *buf, size_t buf_size, char fmt, int flags, int width, int prec, 
 }
 #endif
 
+/* Compare by subtracting from bsiz rather than adding to blen: blen+(l) is
+   evaluated in mrb_int and wraps where (l) is near MRB_INT_MAX, which on a
+   32-bit mrb_int leaves a negative sum below bsiz and skips the resize
+   entirely (CVE-2018-14337, fixed in 180f39bf4 and reintroduced here by
+   b58094c88 while cutting redundant mrb_str_resize calls).  bsiz-blen cannot
+   wrap: blen is how much of bsiz is written, so it never exceeds it. */
 #define CHECK(l) do { \
-  if (blen+(l) >= bsiz) {\
-    while (blen+(l) >= bsiz) {\
+  if ((l) >= bsiz - blen) {\
+    while ((l) >= bsiz - blen) {\
       if (bsiz > MRB_INT_MAX/2) mrb_raise(mrb, E_ARGUMENT_ERROR, "too big specifier");\
       bsiz*=2;\
     }\
@@ -419,6 +425,10 @@ mrb_str_format(mrb_state *mrb, mrb_int argc, const mrb_value *argv, mrb_value fm
   }
   if (bsiz > 4096) bsiz = 4096;
   result = mrb_str_new_capa(mrb, bsiz);
+  /* bsiz and buf track result's buffer, so a to_s/inspect callback must not
+     reach it through ObjectSpace and swap that buffer; the class is set back
+     on return. */
+  mrb_str_ptr(result)->c = NULL; /* hide from ObjectSpace.each_object */
   /* The bytes between the specifiers are the format string's own, so what is
      built out of them is read the way the format string was read, ASCII bytes
      and all: the reading a receiver holds, which nothing written into it
@@ -811,7 +821,9 @@ retry:
             if (!prefix && prec == 0 && len == 1 && *s == '0') len = 0;
             prec = len;
           }
-          width -= prec;
+          /* the sign and the prefix may have taken width below 0 already,
+             and prec may be as large as INT_MAX */
+          width = width > prec ? width - prec : 0;
         }
 
         if (!(flags&FMINUS) && width > 0) {
@@ -940,6 +952,7 @@ retry:
 
   sprint_exit:
   mrb_str_resize(mrb, result, blen);
+  mrb_str_ptr(result)->c = mrb->string_class;
 
   return result;
 }

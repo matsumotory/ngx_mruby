@@ -250,3 +250,61 @@ assert('symbol GC keeps the names of live global variables') do
 
   assert_true global_variables.include?("$symbol_gc_eval_global".to_sym)
 end
+
+assert('eval of a nesting Prism would recurse through') do
+  # Prism refuses to parse deeper than PRISM_DEPTH_MAXIMUM where it parses an
+  # expression, but the walk over a pattern carries the count without ever
+  # reading it, so a pattern nested as deep as it is written recursed until
+  # the C stack ran out. The brackets the lexer opens are counted instead,
+  # and the one past the limit is given to the parser as the end of input.
+  assert_raise(SyntaxError) { eval("case 1\nin " + "[" * 100000 + "1" + "]" * 100000 + " then 1\nend") }
+  assert_raise(SyntaxError) { eval("case 1\nin " + "{a: " * 100000 + "1" + "}" * 100000 + " then 1\nend") }
+  # a nesting Prism accepts is parsed as before, and the count is per compile
+  a = eval("[" * 250 + "1" + "]" * 250)
+  250.times { a = a[0] }
+  assert_equal 1, a
+  assert_equal 2, eval("[1].map { |v| eval('[[[2]]]')[0][0][0] }[0]")
+  assert_equal [1, 2], eval("q = [1, 2]; q => [a, b]; [a, b]")
+end
+
+assert('eval of a pattern deeper than the compiler walks') do
+  # A pattern is walked by a recursion of its own, which nothing bounded: a
+  # pattern nested as deep as it is written ran the compiler off the C stack,
+  # and the walk that gave the tree back afterwards would have too. It goes
+  # on the count the rest of the compiler keeps, and the tree comes from an
+  # arena that is given back in one piece rather than walked.
+  #
+  # Deep enough that the walk this replaces would not have survived it on the
+  # megabyte of stack Windows gives a thread.
+  assert_raise(SyntaxError) { eval("SOK  =>_xec" * 60000) }
+  # the compiler is still there afterwards, and an ordinary pattern still
+  # compiles and matches
+  assert_equal [1, 2], eval("q = [1, 2]; q => [a, b]; [a, b]")
+  assert_true eval("({k: 1} in {k:})")
+end
+
+assert('symbol GC keeps the file names of live code') do
+  # The file name of compiled code is a dynamic symbol held by the irep's
+  # debug info alone.
+  eval("def symbol_gc_file_name_method; raise 'x'; end", nil, "symbol-gc-live-file.rb", 1)
+
+  6000.times { |i| "gc-filler-file-name-#{i}".to_sym }
+  GC.start
+
+  bt = begin; symbol_gc_file_name_method; rescue => e; e.backtrace; end
+  assert_equal "symbol-gc-live-file.rb:1:in symbol_gc_file_name_method", bt[0]
+end
+assert('symbol GC keeps the names in a backtrace') do
+  # A backtrace keeps the method name and the irep of each location, and the
+  # irep keeps the file name. Once the method is removed, the backtrace is
+  # the only holder of both.
+  eval("def symbol_gc_backtrace_method; raise 'x'; end", nil, "symbol-gc-backtrace-file.rb", 1)
+  e = begin; symbol_gc_backtrace_method; rescue => e; e; end
+  Object.remove_method(:symbol_gc_backtrace_method)
+  GC.start
+
+  6000.times { |i| "gc-filler-backtrace-name-#{i}".to_sym }
+  GC.start
+
+  assert_equal "symbol-gc-backtrace-file.rb:1:in symbol_gc_backtrace_method", e.backtrace[0]
+end

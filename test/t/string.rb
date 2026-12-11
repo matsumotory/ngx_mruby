@@ -1490,6 +1490,13 @@ assert('String#bytesplice') do
   a = "0123456789"
   assert_equal "0cd23456789", a.bytesplice(1, 1, b, 2, 2)
 
+  # the receiver spliced into itself, from past the range it replaces
+  a = "0123456789"
+  assert_equal "02345678923456789", a.bytesplice(1, 1, a, 2, 8)
+
+  a = "0123456789"
+  assert_equal "034567893456789", a.bytesplice(1..2, a, 3..9)
+
   # check the object type to replace
   assert_raise(TypeError) { "0123456789".bytesplice(1, 1, Object.new) }
 
@@ -1551,4 +1558,18 @@ assert('String#bytesplice on a shared buffer') do
   50.times { d.bytesplice(d.bytesize, 0, "0123456789012345678901234567890123456789"); d[0, 30] }
   assert_equal 2000, d.bytesize
   assert_equal "0123456789012345678901234567890123456789", d.byteslice(-40, 40)
+end
+
+assert('String.allocate is an empty String') do
+  # an instance that initialize never filled holds no buffer; every method
+  # must still read it as ""
+  assert_equal "", String.allocate
+  assert_true String.allocate == ""
+  assert_equal "", String.allocate + ""
+  assert_equal "", "" + String.allocate
+  assert_equal 0, String.allocate.size
+  assert_equal :"", String.allocate.to_sym
+  s = String.allocate
+  s.replace("abc")
+  assert_equal "abc", s
 end
