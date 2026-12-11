@@ -1,4 +1,4 @@
-// The diagram checks of step 3 (docs/proposals/site.md, 3.5 and section 6)
+// The diagram checks (site/README.md, "Diagrams")
 // that need no browser:
 //
 // - every drawing in site/src/diagrams/ holds lines, boxes and symbols
@@ -12,7 +12,7 @@
 // - it lists every diagram whose lines changed since its commit, with the
 //   changed lines, in its output and in the run summary of GitHub Actions
 //   ($GITHUB_STEP_SUMMARY). A listed diagram is not a failure: the session
-//   that redraws or confirms it moves its commit and date (3.5, "Keeping
+//   that redraws or confirms it moves its commit and date (site/README.md, "Diagrams and samples", "Keeping
 //   them true"). `git log -L <start>,<end>:<file>` reads its range at the
 //   newest commit, so the check reads the ranges at the diagram's commit
 //   and compares them with the hunks of `git diff <commit> HEAD`.
@@ -45,10 +45,10 @@ export function checkDrawing(file, svg) {
   const body = svg.replace(/<!--[\s\S]*?-->/g, '');
   for (const m of body.matchAll(/<([a-zA-Z][\w:-]*)\b([^>]*)>/g)) {
     const [, tag, attrs] = m;
-    if (!ELEMENTS.has(tag)) problems.push(`${file}: <${tag}> is not a line, box or symbol (3.5: no <text>, the labels are HTML)`);
+    if (!ELEMENTS.has(tag)) problems.push(`${file}: <${tag}> is not a line, box or symbol (site/README.md, "Diagrams and samples": no <text>, the labels are HTML)`);
     for (const a of attrs.matchAll(/([\w:-]+)\s*=\s*"([^"]*)"/g)) {
       const [, name, value] = a;
-      if (!ATTRIBUTES.has(name)) problems.push(`${file}: <${tag} ${name}="${value.slice(0, 40)}">: the attribute ${name} is not one of a drawing (colors come from the classes and the tokens, 3.5)`);
+      if (!ATTRIBUTES.has(name)) problems.push(`${file}: <${tag} ${name}="${value.slice(0, 40)}">: the attribute ${name} is not one of a drawing (colors come from the classes and the tokens, site/README.md, "Diagrams and samples")`);
       if (name === 'class') for (const c of value.split(/\s+/)) if (c && !CLASSES.has(c)) problems.push(`${file}: <${tag} class="${value}">: the class ${c} is not one of ${[...CLASSES].join(', ')}`);
       if (/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|oklch\(/i.test(value)) problems.push(`${file}: <${tag} ${name}="${value.slice(0, 40)}"> holds a color`);
     }
@@ -155,7 +155,7 @@ function main() {
   const lines = changed.map((c) => `changed: ${c.where}: the diagram ${c.name} describes ${c.file} lines ${c.range[0]} to ${c.range[1]}, which changed since its commit:\n${c.hunk}`);
   for (const l of lines) console.log(l);
   if (process.env.GITHUB_STEP_SUMMARY) {
-    const md = ['### Diagrams whose source changed since their commit (3.5)', ''];
+    const md = ['### Diagrams whose source changed since their commit (site/README.md, "Diagrams and samples")', ''];
     if (!changed.length) md.push(`None of the ${blocks} diagram blocks of docs/.`);
     for (const c of changed) md.push(`- ${c.where}: ${c.name}, ${c.file} lines ${c.range[0]} to ${c.range[1]}`, '', '  ```diff', ...c.hunk.split('\n').map((x) => `  ${x}`), '  ```');
     fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${md.join('\n')}\n`);

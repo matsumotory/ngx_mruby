@@ -1,11 +1,11 @@
-// The checks of the Japanese pages that need no browser: step 1 and step 5
-// of docs/proposals/site.md, section 6 (3.4, 4.4, Q2 of section 7).
+// The checks of the Japanese pages that need no browser (site/README.md,
+// "Versions and languages", and site/DESIGN.md, "Color and typography").
 //
 //   node scripts/check-japanese.mjs [--dist DIR] [--repo DIR] [--manifest FILE]
 //
 // - Translations. Every English page of generated/pages.json written by hand
 //   has a Japanese page (docs/ja/, or docs/<path>.ja.md), except the pages
-//   of NOT_TRANSLATED_YET in scripts/lib/site.mjs, which step 5 empties. The
+//   of NOT_TRANSLATED_YET in scripts/lib/site.mjs (the handoff page). The
 //   generated reference (GENERATED_REFERENCE) has no Japanese page, and
 //   its page under /ja/ shows the notice that says why it stays in English
 //   (data-notice="generated-reference"); a page of NOT_TRANSLATED_YET shows
@@ -26,19 +26,19 @@
 //   those pages holds <wbr>.
 // - Spaces. In the sources of the Japanese pages, outside code, URLs and
 //   HTML, no space between a Japanese character and a Latin letter or digit
-//   (or inline code), in either order (3.4); the labels and captions of
+//   (or inline code), in either order (site/README.md, "Versions and languages"); the labels and captions of
 //   diagram blocks included.
 // - Code. The code blocks of a Japanese page are those of its English page,
 //   in the same order, with the same language, meta and text (sample blocks
-//   included, so that the samples of 3.5 find the same case and files);
+//   included, so that the samples of "Diagrams and samples" in site/README.md find the same case and files);
 //   diagram blocks are compared by the generator (scripts/sync-docs.mjs).
 // - wbr. On every page under /ja/, no <title>, h1, sidebar entry,
-//   table-of-contents entry or heading id contains the text "wbr" (4.4).
+//   table-of-contents entry or heading id contains the text "wbr" (site/DESIGN.md, "Color and typography").
 //   On every page, in the text of the content, a <wbr>, U+200B or U+00AD
 //   between two Latin characters (inside a name) stands only in a heading,
 //   a table cell, a code block or a figure outside its caption, not in
 //   prose or its inline code: a Latin name in prose is a word and breaks
-//   only where the browser breaks it (4.4).
+//   only where the browser breaks it (site/DESIGN.md, "Color and typography").
 // - Diagrams. Every diagram on a page under /ja/ is on a page from docs/ja/
 //   (not on the English page shown in its place), and each of its labels
 //   shows the text of the same key in the diagram block of the Japanese
@@ -87,7 +87,7 @@ for (const page of english) {
   }
   const shown = notices(tree);
   const want = GENERATED_REFERENCE.includes(page.route) ? 'generated-reference' : NOT_TRANSLATED_YET.includes(page.route) ? 'untranslated' : null;
-  if (want === 'generated-reference' && hasJa) problems.push(`${byRoute.get(ja).source}: a translation of the generated reference page /${page.route}/, which stays in English under /ja/ (Q2)`);
+  if (want === 'generated-reference' && hasJa) problems.push(`${byRoute.get(ja).source}: a translation of the generated reference page /${page.route}/, which stays in English under /ja/ (site/README.md, "Versions and languages")`);
   if (want === 'untranslated' && hasJa) problems.push(`${byRoute.get(ja).source} translates /${page.route}/: remove the route from NOT_TRANSLATED_YET in scripts/lib/site.mjs`);
   if (want === null && !hasJa) problems.push(`${page.source}: a page written by hand without a Japanese page (docs/ja/, or the .ja.md beside it) for /${ja}/`);
   if (hasJa) {
@@ -137,7 +137,8 @@ for (const file of htmlFiles(dist)) {
   hreflangPages++;
 }
 
-// The pages from docs/ja/: lang, and the <wbr> of their h2 (step 1)
+// The pages from docs/ja/: lang, and the <wbr> of their h2 (site/DESIGN.md,
+// "Color and typography")
 const isWbr = (node) => node.type === 'html' && /^<wbr\s*\/?>$/i.test(node.value.trim());
 const countWbr = (node) => (isWbr(node) ? 1 : 0) + (node.children ?? []).reduce((n, c) => n + countWbr(c), 0);
 let fromDocsJa = 0;
@@ -293,7 +294,7 @@ for (const file of htmlFiles(dist)) {
       if (child.type === 'text' && !allowed) {
         for (const m of child.value.matchAll(/([!-~])[\u200b\u00ad]([!-~])/g)) {
           proseNames++;
-          if (proseNames <= 20) problems.push(`${file}: U+${m[0].codePointAt(1).toString(16).toUpperCase().padStart(4, '0')} inside a name ("${m[1]}" and "${m[2]}") in a <${node.tagName}>: a name in prose does not break inside (4.4)`);
+          if (proseNames <= 20) problems.push(`${file}: U+${m[0].codePointAt(1).toString(16).toUpperCase().padStart(4, '0')} inside a name ("${m[1]}" and "${m[2]}") in a <${node.tagName}>: a name in prose does not break inside (site/DESIGN.md, "Color and typography")`);
         }
       }
       if (child.type !== 'element') continue;
@@ -305,7 +306,7 @@ for (const file of htmlFiles(dist)) {
         const after = kids[i + 1]?.type === 'text' ? kids[i + 1].value : textContent(kids[i + 1] ?? {});
         if (LATIN.test(before.slice(-1)) && LATIN.test(after.slice(0, 1))) {
           proseNames++;
-          if (proseNames <= 20) problems.push(`${file}: a <wbr> inside the name "${before.split(/\s/).pop()}${after.split(/\s/)[0]}" in a <${node.tagName}>: a name in prose gets no <wbr> (4.4)`);
+          if (proseNames <= 20) problems.push(`${file}: a <wbr> inside the name "${before.split(/\s/).pop()}${after.split(/\s/)[0]}" in a <${node.tagName}>: a name in prose gets no <wbr> (site/DESIGN.md, "Color and typography")`);
         }
       }
       walk(child, here);

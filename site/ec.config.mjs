@@ -1,5 +1,5 @@
 // Expressive Code's options for the site's code blocks
-// (docs/proposals/site.md, 4.6 "Code blocks"). The themes are written from
+// (site/DESIGN.md, "Color and typography"). The themes are written from
 // src/styles/tokens.css by scripts/lib/code-themes.mjs.
 import { defineEcConfig, createRenderer } from 'astro-expressive-code';
 import postcss from 'postcss';
@@ -75,7 +75,7 @@ export default defineEcConfig({
     getBlockLocale: createBlockLocale(new URL('./src/content/docs/', import.meta.url)),
     plugins:[{name:'Site block classes',hooks:{postprocessRenderedBlock:({renderData})=>addClassName(renderData.blockAst,'not-content')}}, indentClasses, codePresentation],
   },
-  // No terminal window (4.3 item 1): every block is a code frame,
+  // No terminal window (site/DESIGN.md, "Components and interactions"): every block is a code frame,
   // and a title such as nginx.conf is one flat row of text.
   // Wrapping is display-only: copy retains the exact unwrapped source.
   // A wrapped line continues HANGING characters right of where its own
@@ -86,7 +86,7 @@ export default defineEcConfig({
   defaultProps: { frame: 'code', wrap: true, preserveIndent: true, hangingIndent: HANGING },
   // Light is the base theme; dark applies under the OS setting
   // without JavaScript, and with data-theme="dark" only once the
-  // theme script ran (4.7, tokens.css).
+  // theme script ran (site/DESIGN.md, "Color and typography", tokens.css).
   themeCssSelector: (theme) =>
     theme.type === 'dark' ? "[data-theme='dark'][data-theme-script]" : "[data-theme='light']",
   useDarkModeMediaQuery: true,

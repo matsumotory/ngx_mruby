@@ -1,4 +1,4 @@
-// The project's state on the site (docs/proposals/site.md, 4.10): the strip
+// The project's state on the site (site/DESIGN.md, "Components and interactions"): the strip
 // of development-practice badges below the hero of the index pages (/, /ja/,
 // /v2/ and /v2/ja/), the release badge of the status line of the home
 // pages, and the star count of the GitHub link of the header.
@@ -110,7 +110,7 @@ export async function serveBadgeFixture(context) {
 // parts follow Verdana at 11 px, as shields.io measures them, and
 // textLength fits each text to its part whatever font draws it.
 // The value part of the site's own badges (release, license): white text on
-// #0077bb is 4.82:1, above the 4.5:1 of WCAG 1.4.3 (4.6), where shields.io's
+// #0077bb is 4.82:1, above the 4.5:1 of WCAG 1.4.3 (site/DESIGN.md, "Color and typography"), where shields.io's
 // #007ec6 gives 4.38:1.
 export const BADGE_BLUE = '#0077bb';
 const VERDANA_11 = { r: 4.3, e: 6.8, l: 3.0, a: 6.7, s: 5.7, v: 6.5, '.': 3.5 };
@@ -130,7 +130,7 @@ export function releaseBadge(tag, lang) {
     height: 20,
     svg,
     // An image, as the badges of the strip are: the page's color checks
-    // and tokens do not apply to the badge's own colors (4.3, item 5).
+    // and tokens do not apply to the badge's own colors (site/DESIGN.md, "Color and typography").
     src: `data:image/svg+xml,${encodeURIComponent(svg)}`,
   };
 }
@@ -138,7 +138,7 @@ export function releaseBadge(tag, lang) {
 // The star count of the GitHub link of the header and the menu. site.yml
 // reads the count from the GitHub API before the builds and passes it in
 // NGX_MRUBY_SITE_STARS, with the day of the reading (YYYY-MM-DD, UTC) in
-// NGX_MRUBY_SITE_STARS_DATE; the builds fetch nothing (4.4). Without the
+// NGX_MRUBY_SITE_STARS_DATE; the builds fetch nothing (site/DESIGN.md, "Color and typography"). Without the
 // two variables, as in a local build or when the API did not answer, the
 // link shows no count.
 export function githubStars(lang, env = process.env) {

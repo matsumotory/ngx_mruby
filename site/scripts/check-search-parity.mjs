@@ -7,7 +7,7 @@ import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { pagefindOptions } from '../src/search-config.mjs';
 
-// Proposal 5.4 acceptance 4: every query from check-search-identifiers,
+// Item 4 of the acceptance of "Astro without Starlight" in the archived site proposal, docs/proposals/archive/site.md: every query from check-search-identifiers,
 // followed by the first content h2 of the specified Japanese pages.
 // Keep these queries fixed across both versions and languages, including
 // the v3 guide query when searching v2. The unknown identifier is deliberate.

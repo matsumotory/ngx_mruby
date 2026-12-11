@@ -1,23 +1,24 @@
 ---
 import { getSiteRoute } from '../route.mjs';
-// The banner avoids text-wrap: balance (docs/proposals/site.md,
-// 4.4: no text-wrap: pretty or balance anywhere, because the engines wrap
-// such text differently) and without a shadow (4.3 item 5). The v3
-// development banner of 3.4 uses it until the v3.0.0 tag exists.
+// The banner avoids text-wrap: balance (site/DESIGN.md,
+// "Color and typography": no text-wrap: pretty or balance anywhere, because the engines wrap
+// such text differently) and without a shadow (site/DESIGN.md, "Color and typography"). The v3
+// development banner (site/DESIGN.md, "Components and interactions") uses
+// it until the v3.0.0 tag exists.
 // Line status and unreleased-note status are separate messages in one area,
 // on the axis of the page's content (the reading column, or on the home and
 // not-found pages, which have no sidebar, the content width);
 // a page-specific front-matter notice is retained when there is no note status.
 //
-// Every page of the v2 build under /v2/ (step 6) carries the v2 banner of
-// 3.4, whatever its front matter says: the pages of docs/ of master, the
+// Every page of the v2 build under /v2/ carries the v2 banner of
+// site/README.md, "Versions and languages", whatever its front matter says: the pages of docs/ of master, the
 // English pages that /v2/ja/ shows with the notice, and the Japanese
 // release notes. scripts/check-v2.mjs finds it by its data-banner
 // attribute.
 //
 // A v3 page of the release notes of a version that the git tags do not
 // have says that the version is not released yet (data-banner="unreleased",
-// 3.4). The run of site.yml after the release builds the page without it.
+// site/README.md, "Versions and languages"). The run of site.yml after the release builds the page without it.
 // It links to the GitHub releases: the notes of a v2 release may not be on
 // next yet when its tag exists, because master is merged into next later.
 import { releaseState } from '../../scripts/lib/release-state.mjs';

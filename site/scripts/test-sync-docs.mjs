@@ -4,7 +4,7 @@
 // where the parser's node.value lacks the "> " and the indentation of the
 // lines after the first; an attribute value that the source and the
 // rendered HTML read differently stops the build. The samples and diagrams
-// of 3.5 (step 3): a sample block becomes code blocks and a caption, and
+// of "Diagrams and samples" in site/README.md: a sample block becomes code blocks and a caption, and
 // the build stops on a sample whose file is missing or whose case does not
 // name what the page shows; a diagram block becomes a figure, and the build
 // stops on a block whose keys differ from those of its drawing (the
@@ -33,7 +33,7 @@ const PAGES = {
   'docs/install/README.md': '# Install\n',
   'docs/directives/README.md': '# Directives\n\n## Anchor\n',
   'misc/logo.png': 'not an image, only a tracked file\n',
-  // The committed home pages beside the generated ones (5.2)
+  // The committed home pages beside the generated ones (site/README.md, "Repository layout and the generator")
   'site/src/content/docs/index.mdx': '---\ntitle: Home\n---\n',
   'site/src/content/docs/ja/index.mdx': '---\ntitle: ホーム\n---\n',
   // A sample: a case that names the request, the response and the port
@@ -338,7 +338,7 @@ function run(fixture) {
     const entry = index.pages.find((page) => page.source_path === 'docs/README.md');
     if (index.working_tree_clean !== false) return ['untracked fixture files must mark the working tree dirty'];
     if (entry.source_at_revision !== !fixture.editedSource || (fixture.editedSource && entry.source_url !== null)) return ['edited-source metadata does not distinguish HEAD'];
-    // docs/README.md is the page /docs/ (5.2: / is the home page)
+    // docs/README.md is the page /docs/ (site/README.md, "Repository layout and the generator": / is the home page)
     const written = fs.readFileSync(path.join(dir, 'site', 'src', 'content', 'docs', 'docs', 'index.md'), 'utf8');
     const body = written.replace(/^---\n[\s\S]*?\n---\n\n/, '');
     const machine = fs.readFileSync(path.join(dir, 'site', 'generated', 'markdown', 'docs.md'), 'utf8');

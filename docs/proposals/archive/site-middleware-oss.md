@@ -8,9 +8,9 @@ on 2026-12-08, deployed by the run of `site.yml` on its merge),
 The open questions of 3.5 are settled by the later decisions of 2026-12-08:
 the specialization of v3 in the AI gateway, the palette and faces of
 `site/DESIGN.md`, the shared dictionary inside the usage-budget example, and
-the roadmap as a brief entry ([homepage direction](../site.md#homepage-direction-adopted-on-2026-12-08)
+the roadmap as a brief entry ([homepage direction](../../../site/DESIGN.md#homepage-direction-adopted-on-2026-12-08)
 and `AGENTS.md` "Presenting v3"). The working procedure of section 7 is in
-[Site design acceptance](../site.md#site-design-acceptance). The survey and
+[Site design acceptance](../../../site/DESIGN.md#site-design-acceptance). The survey and
 measurements below remain the record of the handover.
 
 This document hands the site over. It collects the requirements for the site
@@ -18,7 +18,7 @@ since 2026-10-04, what was found wrong on 2026-12-08 after the rebrand
 went live, measurements of the live site, a survey of the home pages of
 twelve middleware projects, what is known about who uses ngx_mruby and how,
 and the state of the work. The rules of the repository (AGENTS.md,
-`docs/HANDOFF.md`, `site/DESIGN.md`, [the site proposal](../site.md)) still
+`docs/HANDOFF.md`, `site/DESIGN.md`, [the site proposal](site.md)) still
 apply; where this document says that a rule of `site/DESIGN.md` no longer
 holds, this document wins until the pull request that rebuilds the site
 rewrites `site/DESIGN.md`.
@@ -27,7 +27,7 @@ rewrites `site/DESIGN.md`.
 
 Each line summarizes a decision recorded in "Decisions" of
 `docs/HANDOFF.md`, in "Presenting v3" of AGENTS.md or in the introduction of
-[the site proposal](../site.md); the requests of 2026-12-07 that no record held
+[the site proposal](site.md); the requests of 2026-12-07 that no record held
 before (the AI gateway as a topic of v3, the survey of design skills) are
 recorded here; the uses that v3 aims at are listed in
 [edge-control.md](../edge-control.md), and the rule that public text names no
@@ -37,7 +37,7 @@ of 2026-12-08 (section 2).
 - 2026-10-04: rebuild the introduction site, unchanged since 2020, as part of
   the documentation work of the v3 plan; a design slightly cyber and leaning
   towards open source software and technology, with the design quality of
-  the owner's other sites as the bar ([site.md](../site.md), introduction).
+  the owner's other sites as the bar ([site.md](site.md), introduction).
 - 2026-11-01: build the site with Astro and the repository's own components,
   without Starlight; the phone layout is designed at 402 px. Show the uses
   that v3 aims at (MCP gateway and authorization, failover between model

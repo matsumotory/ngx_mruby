@@ -1,4 +1,4 @@
-// The reference checks of step 4 (docs/proposals/site.md, section 6):
+// The reference checks ("The site" in AGENTS.md):
 //
 // - "every directive in the ngx_command_t tables of src/ has a section in
 //   the directive reference": every name of the ngx_command_t tables of

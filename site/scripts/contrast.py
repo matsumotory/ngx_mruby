@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the color tokens of site/src/styles/tokens.css (site/DESIGN.md, "Colors").
+"""Check the color tokens of site/src/styles/tokens.css (site/DESIGN.md, "Color and typography").
 
 The script reads the light block (:root), the dark block of the media query
 (:root:not([data-theme="light"]) inside @media (prefers-color-scheme: dark))
@@ -236,7 +236,7 @@ def main():
         # The result mark (accent-text, weight 600) stands in code beside
         # the syntax colors: each syntax color keeps a hue at least
         # MIN_HUE_APART degrees (OKLCH) from it, so that the mark is not
-        # told by its weight alone (DESIGN.md, "Colors").
+        # told by its weight alone (site/DESIGN.md, "Color and typography").
         for prop in codes:
             d = abs(hue(block[prop]) - hue(hexmap['accent-text'])) % 360
             d = min(d, 360 - d)

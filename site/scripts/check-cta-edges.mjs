@@ -1,5 +1,5 @@
-// The primary button is flat (site/DESIGN.md, "Components" and "Elevation &
-// Depth"): its four borders are present and painted in the color of its
+// The primary button is flat (site/DESIGN.md, "Components and
+// interactions" and "Color and typography"): its four borders are present and painted in the color of its
 // face, with no gradient and no shadow, at rest, hover, keyboard focus and
 // active. The check reads the pixels of the edge and of the face four CSS
 // pixels inward, because computed styles alone missed a 1 px edge painted in

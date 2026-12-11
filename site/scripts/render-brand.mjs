@@ -1,4 +1,4 @@
-// Render the public sharing image (site/DESIGN.md, "Components": sharing
+// Render the public sharing image (site/DESIGN.md, "Sharing and README identity": sharing
 // card) from the flat C mark, the light palette of tokens.css and the faces
 // of the site: Schibsted Grotesk for text, Geist Mono for the wordmark. No
 // gradient, shadow or metallic mark.

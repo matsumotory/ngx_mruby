@@ -1,10 +1,10 @@
-// Builds the 2.x pages under /v2/ (docs/proposals/site.md, 3.4, 5.2 and
-// step 6 of section 6) from docs/ of another git work tree, and puts them
+// Builds the 2.x pages under /v2/ (site/README.md, "Versions and languages" and
+// "Repository layout and the generator") from docs/ of another git work tree, and puts them
 // beside the 3.x build in dist/v2/.
 //
 //   node scripts/build-v2.mjs --tree DIR
 //
-// DIR is a work tree of the 2.x branch (master until the promotion of 5.2,
+// DIR is a work tree of the 2.x branch (master until the promotion, "Repository layout and the generator" in site/README.md,
 // then v2.x) with its whole history, since the last-updated date of a page
 // is the date of the last commit to its source there. The workflow site.yml
 // on next checks out master for it; site-v2.yml on master checks out the
@@ -19,10 +19,10 @@
 // CONTRIBUTING.md of SOURCE_ROUTES), with docs/README.md as the index /v2/,
 // links to files that the site does not render going to GitHub at master,
 // the base /v2/, the sidebar of the 2.x pages (astro.config.mjs) and the
-// banner of 3.4 on every page (src/components/Banner.astro). Pagefind
+// banner of "Versions and languages" in site/README.md on every page (src/components/Banner.astro). Pagefind
 // writes the search index of the 2.x pages into their own build, so 2.x
 // pages search /v2/pagefind/ and 3.x pages /pagefind/, which was written
-// before the 2.x pages were added (3.4: one index per version).
+// before the 2.x pages were added (site/README.md, "Versions and languages": one index per version).
 // Both builds stop when an index has no file or an empty one; build again.
 //
 // Afterwards dist/v2/ holds the 2.x pages, without the 404 page (GitHub

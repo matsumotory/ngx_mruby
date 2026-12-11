@@ -97,7 +97,7 @@ export const codePresentation = {
       }
       // A block without a title gets the name of its language in the title
       // row, so that the row that holds the copy button is not an empty
-      // band (DESIGN.md, "Components", code blocks).
+      // band (site/DESIGN.md, "Components and interactions", code blocks).
       // A fence without a language (plaintext) is Text; another language
       // without a name of its own shows its id.
       const name = LANGUAGE_NAMES[codeBlock.language] ?? (codeBlock.language && codeBlock.language !== 'plaintext' ? codeBlock.language : 'Text');
@@ -153,7 +153,7 @@ export const codePresentation = {
         const word = match[0];
         let start = 0;
         for (let i = 0; i < word.length; i++) {
-          // Code breaks only between tokens (DESIGN.md, "Components", code
+          // Code breaks only between tokens (site/DESIGN.md, "Components and interactions", code
           // blocks): after , ; ( [ {, after / in a path, after the : of a
           // header or key, and in Ruby before the . of a method call. Never
           // inside a string literal (only its spaces break), a name, a

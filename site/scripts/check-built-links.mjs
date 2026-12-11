@@ -1,10 +1,11 @@
-// Check of step 1 (docs/proposals/site.md, section 6): every internal link
+// Check of the site ("The site" in AGENTS.md): every internal link
 // of the built HTML resolves.
 //
 //   node scripts/check-built-links.mjs [--dist DIR]
 //
 // It reads every HTML file of the built site, the 2.x pages of dist/v2/
-// included (step 6: no broken link under /v2/) and every URL in the
+// included (no broken link under /v2/: site/README.md, "Versions and
+// languages") and every URL in the
 // attributes that make a browser load or open something: a and area
 // (href), link (href), script, img, source, iframe, embed, audio, video and
 // track (src, srcset, poster), object (data), form (action), and the

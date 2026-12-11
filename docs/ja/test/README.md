@@ -342,7 +342,7 @@ $ bash test/gem_heads.sh build_config.rb "" .claude/tmp/gem-heads.tsv
 
 ## プロポーザルの点検
 
-`.github/workflows/proposals.yml`は、`next`の`docs/proposals/`に対して`.github/scripts/check_proposals.py`を実行し、レポートをジョブのサマリーに書きます。動くのは、毎週月曜日の00:53 UTCと、「Run workflow」のときです。点検する決まりは、`AGENTS.md`の「Proposals」にあります。GitHubは`master`のワークフローのファイルからしかスケジュールを動かさず、「Run workflow」も`master`にファイルが無いと使えません。ジョブは、どのブランチから動いても`next`をチェックアウトします。そのため、スケジュールは`master`にある同じファイルが動かし、`next`にあるファイルは「Run workflow」のときに動きます(`gh workflow run proposals.yml --ref next`)。ジョブは2つのファイルで同じで、ジョブを変えるときは両方を変えます。プルリクエストでは動かず、`ci-ok`の`needs`にもありません。
+`.github/workflows/proposals.yml`は、`next`の`docs/proposals/`に対して`.github/scripts/check_proposals.py`を実行し、レポートをジョブのサマリーに書きます。動くのは、毎週月曜日の00:53 UTCと、「Run workflow」のときです。点検する決まりは、`AGENTS.md`の「Proposals」にあります。GitHubは`master`のワークフローのファイルからしかスケジュールを動かさず、「Run workflow」も`master`にファイルが無いと使えません。ジョブは、どのブランチから動いても`next`をチェックアウトします。そのため、スケジュールは`master`にあるファイルが動かし、`next`にあるファイルは「Run workflow」のときに動きます(`gh workflow run proposals.yml --ref next`)。ジョブは2つのファイルで同じで、ジョブを変えるときは両方を変えます。プルリクエストでは動かず、`ci-ok`の`needs`にもありません。
 
 スクリプトは、`docs/proposals/`の直下にある各ファイルを、進行中のプロポーザルとして読みます。`archive/`は読みません。各ファイルの最初の`##`の見出しより前から、`Status:`で始まる段落と、`Next step:`か`Waits for:`で始まる段落を読み、後者の中でいちばん新しい日付(`YYYY-MM-DD`)を取ります。gitからは、そのファイルを変えた最後のコミットの日付を、レポートの日と同じUTCで取ります(`TZ=UTC0 git log -1 --date=format-local:%Y-%m-%d --format=%cd`)。そのため、ジョブは履歴をすべてチェックアウトします。コードフェンスの中の行は読みません。フェンスの中の`Next step:`で始まる行は次の作業にならず、フェンスの中の`##`で始まる行は見出しになりません。レポートには、これらの値を並べたプロポーザルのテーブルと、判断が要るプロポーザルの一覧が入ります。一覧の各項目には、次の理由が付きます。
 

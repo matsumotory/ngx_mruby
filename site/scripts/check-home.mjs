@@ -1,5 +1,5 @@
 // Check the static home pages and the two edge-control guides
-// (docs/proposals/site.md, section 6). The home page introduces ngx_mruby,
+// ("The site" in AGENTS.md). The home page introduces ngx_mruby,
 // then gives current capabilities, a short quick start and grouped docs.
 // The linked guide preserves each nginx/Ruby example from its source.
 //
@@ -127,11 +127,11 @@ function checkHome(tree, lang, release, prerelease, problem) {
   }
   for (const img of nodes.filter((e) => e.tagName === 'img')) {
     const desc = `${img.properties?.src ?? ''} ${img.properties?.alt ?? ''}`;
-    if (/bench/i.test(desc)) problem(`a benchmark image: <img src="${img.properties?.src}"> (Q8)`);
+    if (/bench/i.test(desc)) problem(`a benchmark image: <img src="${img.properties?.src}"> (site/README.md, "The home page example")`);
   }
   const text = visibleText(home);
   const figure = PERFORMANCE.exec(text);
-  if (figure) problem(`a performance figure without its date and method: "${text.slice(Math.max(0, figure.index - 40), figure.index + 40).replace(/\s+/g, ' ')}" (Q8)`);
+  if (figure) problem(`a performance figure without its date and method: "${text.slice(Math.max(0, figure.index - 40), figure.index + 40).replace(/\s+/g, ' ')}" (site/README.md, "The home page example")`);
 }
 
 function checkExamples(tree, problem) {

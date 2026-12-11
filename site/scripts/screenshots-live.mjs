@@ -82,7 +82,7 @@ async function visitContext(engine, width, height, lang, pages) {
       const base = `${engine}-${id}-${lang}-${width}`;
       // The badges show the local stand-ins here: the strip of every badge
       // on the 2.x entry, the one badge of the hero's CI line on the home
-      // page (site/DESIGN.md, "Components"). check-live.mjs fetches the real
+      // page (site/DESIGN.md, "Reading order"). check-live.mjs fetches the real
       // images with retries, so this smoke never waits on the services.
       if (id === 'home' || id === 'v2-entry') {
         const selector = id === 'home' ? '.project-quality img' : '.project-badges img';

@@ -13,7 +13,7 @@ export default function themeColors() {
       // Pagefind draws the tick of its filter checkbox in #fff, its
       // default background: the site's background instead.
       // Pagefind animates the width and height of the tick of its filter
-      // checkbox, which 4.8 rules out and the site's search does not show
+      // checkbox, which site/DESIGN.md, "Components and interactions" rules out and the site's search does not show
       // (its index has no filters): the declaration goes.
       if (PAGEFIND.test(file) && /^transition/.test(decl.prop) && /\b(width|height)\b/.test(decl.value)) {
         removed.push(`${file.replace(/^.*node_modules[\\/]/, '')}: ${decl.prop} ${decl.value}`);

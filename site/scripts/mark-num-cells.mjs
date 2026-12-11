@@ -1,5 +1,5 @@
 // Marks the table cells of the built pages that hold only numbers with the
-// class num (docs/proposals/site.md, 4.3 item 2: the numbers of tables and
+// class num (site/DESIGN.md, "Color and typography": the numbers of tables and
 // measurements): versions such as 1.31.6, lists of them, ports, sizes and
 // durations. site.css sets a data cell (td) of the class in the monospace
 // face with tabular figures; a column header (th) keeps the text face with

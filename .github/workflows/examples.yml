@@ -1,7 +1,7 @@
 name: examples
 
-# The examples of examples/ (docs/proposals/site.md, step 4 of section 6:
-# "each examples/<use>/ starts in CI and returns the output its README
+# The examples of examples/ (site/README.md, "Samples": "each
+# examples/<use>/ starts in CI and returns the output its README
 # states"). For each example, examples/check_example.py compares the files
 # that its README shows with the files of the example, runs the commands of
 # the README in order (docker compose builds nginx with ngx_mruby from this

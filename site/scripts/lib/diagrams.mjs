@@ -1,4 +1,4 @@
-// Diagrams of docs/proposals/site.md, 3.5 ("Diagrams"): the lines, boxes
+// Diagrams of site/README.md ("Diagrams"): the lines, boxes
 // and symbols are a drawing in SVG, site/src/diagrams/<name>.svg (and
 // <name>.narrow.svg for the narrow arrangement), and the labels are HTML
 // text from the page, in a fenced block with the language `diagram`:
@@ -21,12 +21,13 @@
 // diagram of a feature of v3 before v3.0.0; the keys are the ones that the drawings
 // list in their data-labels attribute, and the generator stops on a block
 // whose keys differ. In a label, `code` is set in the monospace face and
-// <wbr> marks a phrase boundary (Japanese labels, 4.4).
+// <wbr> marks a phrase boundary (Japanese labels, site/DESIGN.md, "Color and typography").
 import fs from 'node:fs';
 import path from 'node:path';
 
 export const CAPTION_KEYS = ['caption', 'source', 'nginx', 'at', 'label'];
-// The label of a diagram of a feature of v3 before v3.0.0 (3.4, 3.5):
+// The label of a diagram of a feature of v3 before v3.0.0 (site/README.md,
+// "Versions and languages", "Diagrams and samples"):
 // label: development
 export const DEVELOPMENT_LABEL = { en: 'New in v3, in development', ja: '開発中のv3系で追加' };
 
@@ -147,9 +148,9 @@ const linesText = (ranges, lang) => {
 };
 
 // The figcaption: what the diagram shows, then, as a note, the source it
-// describes and when (3.5, "Keeping them true"): a lead line and one list
+// describes and when (site/README.md, "Diagrams and samples", "Keeping them true"): a lead line and one list
 // item per file, so that at 390 px the source does not read as a long
-// paragraph (the owner's review of step 3, 2026-10-29).
+// paragraph (the review of the first diagram, 2026-10-29).
 export function captionHtml(block, lang) {
   const nowrap = (s) => `<span class="nowrap">${s}</span>`;
   const code = (s) => `<code>${escapeHtml(s)}</code>`;
@@ -166,7 +167,7 @@ export function captionHtml(block, lang) {
 }
 
 // The drawing, inlined: comments and line breaks removed, hidden from
-// screen readers (3.5).
+// screen readers (site/README.md, "Diagrams and samples").
 function inlineSvg(svg, arrangement) {
   return svg
     .replace(/<\?xml[^>]*>/, '')
@@ -176,7 +177,7 @@ function inlineSvg(svg, arrangement) {
     .trim();
 }
 
-// The figure of 3.5: the drawing and its labels in a grid with role="img"
+// The figure of site/README.md, "Diagrams and samples": the drawing and its labels in a grid with role="img"
 // and what the caption says the diagram shows as its aria-label, the
 // drawings inlined and hidden from screen readers, and each label as HTML
 // text, which the diagram's CSS places on its grid. The figcaption stays

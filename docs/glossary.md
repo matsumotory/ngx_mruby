@@ -25,7 +25,7 @@ English; [用語集](ja/glossary.md) lists which terms stay in English.
   quotation (for example, LiteLLM's "LLM traffic"). Your own sentences use
   the terms of this page.
 
-Section 7 of [the site proposal](proposals/site.md#7-decisions-2026-10-15)
+Section 7 of the archived [site proposal](proposals/archive/site.md#7-decisions-2026-10-15)
 records these rules. Where no
 standard or paper defines a term, its entry says so.
 

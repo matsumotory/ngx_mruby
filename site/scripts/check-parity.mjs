@@ -1,4 +1,4 @@
-// Semantic HTML parity for the two shells, site proposal 5.4.
+// Semantic HTML parity for the two shells, "Astro without Starlight" in the archived site proposal, docs/proposals/archive/site.md.
 // node scripts/check-parity.mjs --base DIR --head DIR
 // This does not replace browser layout, interaction or search checks.
 import fs from 'node:fs';
@@ -27,7 +27,7 @@ export function isHashedAsset(file) {
 }
 
 // Exact inline programs replaced by the sidebar scroll behavior permitted
-// in proposal 5.4. Digests cover trimmed output from Starlight 0.42.6 and
+// by "Astro without Starlight" in docs/proposals/archive/site.md. Digests cover trimmed output from Starlight 0.42.6 and
 // the own sidebar. A modified program is not exempted by a substring.
 const SIDEBAR_SCRIPTS = new Map([
   ['46558470e9a702e76565bdcf62c954c14d93309f3e641774cdce5e428cd1a9e1', { ariaHidden: 'true' }],

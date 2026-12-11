@@ -1,4 +1,4 @@
-// Project information on the built site (site/DESIGN.md, "Components").
+// Project information on the built site (site/DESIGN.md, "Components and interactions").
 // The home pages keep a compact test-workflow badge and a text link to the
 // newest stable release. The two v2 entry pages keep the full badge strip.
 // Every page has the shared footer and the consistent GitHub star count.
@@ -70,12 +70,12 @@ for (const file of pages) {
   }
   if (!pageMissing) assert.ok(elements(footer).some(el => el.tagName === 'time' && el.properties.dateTime), `${file}: last-updated date`);
   // The version link stands in the footer, and
-  // not in the header or the menu (4.10; check-v2.mjs checks its target).
+  // not in the header or the menu (site/DESIGN.md, "Components and interactions"; check-v2.mjs checks its target).
   const header = all.find(el => hasClass(el, 'site-header'));
   const menu = all.find(el => hasClass(el, 'site-menu'));
   assert.ok(header && menu, `${file}: header and menu`);
   for (const [name, part] of [['header', header], ['menu', menu]]) assert.equal(elements(part).filter(el => el.tagName === 'a' && (hasClass(el, 'version-link') || /\/v2\/(ja\/)?$|^\/(ja\/)?docs\/$/.test(String(el.properties.href)) && /(x|v[23]) docs|(x|v[23]系)のドキュメント/.test(textContent(el)))).length, 0, `${file}: no version link in the ${name}`);
-  // The footer's groups (4.10): documentation starts with its own 3.x
+  // The footer's groups (site/DESIGN.md, "Components and interactions"): documentation starts with its own 3.x
   // index on 3.x pages, then the other version; project; language.
   const groups = elements(footer).filter(el => el.tagName === 'nav' && hasClass(el, 'footer-group'));
   assert.equal(groups.length, 3, `${file}: three groups of links in the footer`);
@@ -125,7 +125,7 @@ for (const file of pages) {
   const quality = all.filter(el => hasClass(el, 'project-quality'));
   // The home pages: no strip, but one quiet line at the end of the hero,
   // after the status line: a text link to the test workflow and its badge
-  // (site/DESIGN.md, "Home page").
+  // (site/DESIGN.md, "Reading order").
   if (HOME_PAGES.includes(file)) {
     assert.equal(rows.length, 0, `${file}: the home page has no strip of badges`);
     assert.equal(quality.length, 1, `${file}: one line of the CI state`);
@@ -266,14 +266,14 @@ if (browserCheck) {
               // column can wrap its full badge strip onto two lines.
               assert.ok(tops.length <= (phone ? 4 : home ? 1 : 2), `${label}: the strip takes ${tops.length} lines at ${width} px`);
               m.links.forEach((link, i) => {
-                assert.ok(link.height >= 24, `${label}: badge link ${i} is ${link.height} px high, under 24 (4.9)`);
+                assert.ok(link.height >= 24, `${label}: badge link ${i} is ${link.height} px high, under 24 (site/DESIGN.md, "Layout")`);
                 const next = m.links[i + 1];
                 if (!home && next && Math.round(next.top) === Math.round(link.top)) assert.ok(Math.abs(next.left - link.right - 8) < 1, `${label}: ${next.left - link.right} px between badges ${i} and ${i + 1}, not 8`);
               });
               assert.ok(m.scrollWidth <= m.innerWidth + 1, `${label}: no horizontal page scroll`);
               // The heading of an index page takes one line at 1440 px and
               // at most two at 402 px; the English home heading two and
-              // three (site/DESIGN.md, "Typography").
+              // three (site/DESIGN.md, "Color and typography").
               const english = home && route === '/';
               assert.ok(m.h1Lines >= 1 && m.h1Lines <= (phone ? 2 : 1) + (english ? 1 : 0), `${label}: the heading takes ${m.h1Lines} lines at ${width} px`);
               if (home) {

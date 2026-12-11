@@ -619,7 +619,7 @@ pull request starts a run that does not skip, which becomes the newest
 ## The v2 pages of the site
 
 The site ngx.mruby.org is built on `next` (`site/` there, and
-`docs/proposals/site.md` there for the plan). Its v2 pages under `/v2/`
+`site/README.md` there for how it is built). Its v2 pages under `/v2/`
 are built from `docs/` on `master`. A pull request to `master` runs no
 job for them: local verification covers the site before a PR is ready,
 while the push to `next` builds and deploys it. The author of a pull request

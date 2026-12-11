@@ -1,4 +1,4 @@
-// Check of step 1 (docs/proposals/site.md, section 6): every page has a
+// Check of the site ("The site" in AGENTS.md): every page has a
 // title and the last-updated date of its source.
 //
 //   node scripts/check-pages.mjs [--dist DIR] [--repo DIR] [--manifest FILE]
@@ -9,7 +9,7 @@
 //
 // - the page has a source: a file of docs/ that generated/pages.json lists
 //   for the route, or, for a route under /ja/ without a Japanese source,
-//   the English page that the site shows there as its fallback (3.4);
+//   the English page that the site shows there as its fallback (site/README.md, "Versions and languages");
 // - <title> is "<h1> | ngx_mruby", and the h1 in <main> has text;
 // - the <time datetime> in the site footer has the date of the last
 //   commit that changed the source, which the check reads from git itself

@@ -1,4 +1,4 @@
-// The check of step 4 (docs/proposals/site.md, section 6): "every Ruby
+// The check ("The site" in AGENTS.md): "every Ruby
 // block in the docs compiles with the bundled mruby's mrbc".
 //
 // It compiles every fenced code block with the language ruby (or rb) of

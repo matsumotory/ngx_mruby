@@ -14,7 +14,7 @@ export function parseMarkdown(source) {
 }
 
 // The heading that gives a page its title: the first heading at the top
-// level of the file (docs/proposals/site.md, 5.2).
+// level of the file (site/README.md, "Repository layout and the generator").
 export function titleHeading(tree) {
   return tree.children.find((node) => node.type === 'heading');
 }
@@ -86,7 +86,7 @@ export function textPieces(tree, source, skip) {
       case 'code':
         // A diagram block shows its labels and caption, not its keys and
         // source lines; a sample block shows the files it names
-        // (scripts/lib/diagrams.mjs, samples.mjs, 3.5).
+        // (scripts/lib/diagrams.mjs, samples.mjs, site/README.md, "Diagrams and samples").
         if (node.lang === 'sample') return;
         if (node.lang === 'diagram') {
           // The labels, in the order of the block, then the caption

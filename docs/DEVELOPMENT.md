@@ -21,7 +21,7 @@ context, not prerequisites for continuing work.
    Search open PRs and all topic branches, including `claude/*` and
    `codex/*`, before starting a queue item.
    For site, navigation or user-facing documentation work, read
-   [Site design acceptance](proposals/site.md#site-design-acceptance) before
+   [Site design acceptance](../site/DESIGN.md#site-design-acceptance) before
    editing. Follow its complete reader journey, including generated v2 entry
    pages when affected; a homepage-only screenshot is not sufficient.
 2. Inspect `git worktree list`, the intended worktree's branch and
@@ -614,8 +614,10 @@ The owner checks that all of these hold and gives the go before step 1:
      updates only the default branch, so without the new entry nothing would update the
      SHA-pinned actions in the workflows of `v2.x` while v2 is supported.
      It also moves the site with the lines, so that pages of an unreleased
-     v3.1 never become the current version (5.2 of
-     [the site proposal](https://github.com/matsumotory/ngx_mruby/blob/next/docs/proposals/site.md#52-repository-layout)):
+     v3.1 never become the current version ("Repository layout and the
+     generator" in
+     [`site/README.md`](https://github.com/matsumotory/ngx_mruby/blob/next/site/README.md#repository-layout-and-the-generator)
+     on `next`):
      `.github/workflows/site.yml` runs on and deploys from `master` and
      builds `/v2/` from `docs/` of `v2.x`, and `site-v2.yml` and
      `site-dispatch.yml` are removed.
@@ -709,10 +711,10 @@ before step 1.
 - **The last v2 release on `master`** (condition 3) is v2.7.21, with the
   update to nginx 1.31.11 and 1.30.9.
 
-The site proposal decides which version the site shows after the
-promotion (Q1 and Q4, decided on 2026-10-15, in section 7 of
-[`docs/proposals/site.md`](https://github.com/matsumotory/ngx_mruby/blob/next/docs/proposals/site.md#7-decisions-2026-10-15)
-on `next`). The site, ngx.mruby.org, is built from `docs/` by
+Which version the site shows after the promotion was decided on
+2026-10-15 (Q1 and Q4 in section 7 of the site proposal, archived as
+[`docs/proposals/archive/site.md`](https://github.com/matsumotory/ngx_mruby/blob/next/docs/proposals/archive/site.md#7-decisions-2026-10-15)
+on `next`; `site/README.md` there describes the site that follows from it). The site, ngx.mruby.org, is built from `docs/` by
 `.github/workflows/site.yml` on `next` and deployed by GitHub Actions:
 v3 from `next` at the unprefixed paths, and
 v2 from `master` under `/v2/`. From the promotion on, the unprefixed

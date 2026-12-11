@@ -1,11 +1,11 @@
-// The checks of step 7 (docs/proposals/site.md, section 6; Q5 and Q6 of
-// section 7) that can run on the built site before it is deployed:
+// The checks of the deployment (site/README.md, "Deployment and previews")
+// that can run on the built site before it is deployed:
 //
 // - the files of VERBATIM_FILES in scripts/lib/site.mjs (the Google site
-//   verification file that Q5 keeps) are in the built site at the path
+//   verification file that site/README.md, "Deployment and previews" keeps) are in the built site at the path
 //   they had on the old site, with the size and the SHA-256 of the copy on
 //   the gh-pages branch, and equal to their copy in public/;
-// - no analytics script (Q6): no <script> of any HTML file loads a script
+// - no analytics script (site/README.md, "Deployment and previews"): no <script> of any HTML file loads a script
 //   from another host, and no HTML or JavaScript file of the built site
 //   names Google Analytics, Google Tag Manager or gtag.
 //

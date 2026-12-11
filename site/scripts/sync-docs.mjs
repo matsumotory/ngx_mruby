@@ -1,5 +1,5 @@
 // Writes the Markdown files of docs/ as site collection pages: the generator of
-// docs/proposals/site.md, 5.2. `npm run build` runs it before `astro
+// site/README.md, "Repository layout and the generator". `npm run build` runs it before `astro
 // build`; `npm run sync-docs` runs it alone.
 //
 // For each Markdown file under docs/ except docs/proposals/, it writes a
@@ -11,18 +11,18 @@
 //   docs/releases/README.md), are Japanese pages at /ja/<path>/. README.md
 //   is the index of its folder, except docs/README.md, which is /docs/
 //   (and docs/ja/README.md /ja/docs/), since / and /ja/ are the committed
-//   home pages (5.2); in the 2.x build (NGX_MRUBY_SITE_VERSION=2, step 6),
+//   home pages (site/README.md, "Repository layout and the generator"); in the 2.x build (NGX_MRUBY_SITE_VERSION=2),
 //   which has no home pages, docs/README.md is the index /v2/. Routes are
 //   lowercase, and the pages of the 2.x build are under /v2/ (BASE of
 //   scripts/lib/site.mjs). The pages of SOURCE_ROUTES
 //   (scripts/lib/site.mjs) take the route given there instead, so that
-//   the site shows the four kinds of page of 3.1 while the files stay
+//   the site shows the four kinds of page of "Kinds of page and routes" in site/README.md while the files stay
 //   where they are; the README of examples/start/ is the one page from
 //   outside docs/. A page whose route SIDEBAR_ORDER lists gets that place
 //   in its group of the sidebar (sidebar.order).
 // - title: the text of the first heading of the file. The build stops when
 //   the file has no heading at the top level, or when that heading contains
-//   HTML (4.4). The heading is removed from the body when it is the first
+//   HTML (site/DESIGN.md, "Color and typography"). The heading is removed from the body when it is the first
 //   block of the file, since the page layout shows the title as the h1; a first
 //   heading further down (docs/test/README.md starts with paragraphs) stays
 //   where it is.
@@ -42,9 +42,9 @@
 //   its class) gets <wbr> where it may break on a narrow screen
 //   (breakName): the rest of the Markdown is copied as it is. A name in a
 //   paragraph or a list item gets none: there it is a word, which the
-//   browser breaks only where it is wider than the line (4.4).
+//   browser breaks only where it is wider than the line (site/DESIGN.md, "Color and typography").
 //
-// - Samples and diagrams (3.5). A fenced block with the language `sample`
+// - Samples and diagrams (site/README.md, "Diagrams and samples"). A fenced block with the language `sample`
 //   becomes the code blocks of the files that a case of test/t/cases/
 //   compares, with a line that names the case and the date of the last
 //   commit to the files (scripts/lib/samples.mjs). A fenced block with the
@@ -112,7 +112,7 @@ function pageOf(source) {
   const parts = rel.slice(0, -'.md'.length).split('/');
   if (parts.at(-1) === 'README') parts.pop();
   // docs/README.md, the index of the documentation, is /docs/: the home
-  // pages of the site are / and /ja/ (5.2). The 2.x build has no home
+  // pages of the site are / and /ja/ (site/README.md, "Repository layout and the generator"). The 2.x build has no home
   // pages, and docs/README.md is its index, /v2/.
   const index = SITE_VERSION === 2 ? '' : 'docs';
   let route = SOURCE_ROUTES[`docs/${rel}`] ?? (parts.length ? parts.join('/').toLowerCase() : index);
@@ -124,7 +124,7 @@ function pageOf(source) {
 }
 
 // A page from outside docs/ that the branch does not have (docs/ of master
-// for /v2/, step 6) is left out with a warning; a link to it still stops
+// for /v2/) is left out with a warning; a link to it still stops
 // the build.
 const outside = Object.keys(SOURCE_ROUTES).filter((source) => {
   if (source.startsWith('docs/')) return false;
@@ -158,7 +158,7 @@ function resolve(url, source, image, where) {
     const page = bySource.get(target) ?? bySource.get(`${target}/README.md`);
     // From a Japanese page, a link to an English page goes to that page
     // under /ja/: its translation, or the English page with the notice of
-    // 3.4 (a generated reference page, or one not translated yet), so that
+    // site/README.md, "Versions and languages" (a generated reference page, or one not translated yet), so that
     // the reader stays on the Japanese pages.
     const fromJapanese = bySource.get(source)?.lang === 'ja';
     if (page) return routeUrl(fromJapanese && page.lang === 'en' ? (page.route ? `ja/${page.route}` : 'ja') : page.route) + query + fragment;
@@ -299,7 +299,7 @@ function render(page) {
   const heading = titleHeading(tree);
   if (!heading) fail(`${page.source}: no heading at the top level to take the title from`);
   if (containsHtml(heading)) {
-    fail(`${page.source}:${lineOf(heading)}: the first heading gives the page title and must not contain HTML (docs/proposals/site.md, 4.4)`);
+    fail(`${page.source}:${lineOf(heading)}: the first heading gives the page title and must not contain HTML (site/README.md, "Repository layout and the generator")`);
   }
   const title = plainText(heading, src);
   if (!title) fail(`${page.source}:${lineOf(heading)}: the first heading has no text to take the title from`);
@@ -316,7 +316,7 @@ function render(page) {
   // A node inside the removed heading needs no edit.
   const inRemoved = (node) =>
     removed !== null && node.position.start.offset >= removed[0] && node.position.end.offset <= removed[1];
-  // Samples and diagrams (3.5), at the top level of the file.
+  // Samples and diagrams (site/README.md, "Diagrams and samples"), at the top level of the file.
   const englishBlocks = page.lang === 'ja' ? englishDiagramBlocks(page) : null;
   const generated = (node) => node.type === 'code' && (node.lang === 'sample' || node.lang === 'diagram');
   const nested = (node, top) => {
@@ -457,8 +457,8 @@ function render(page) {
   front.push('---', '');
   // A page of two or more route segments is the file <route>.md, so that
   // the autogenerated groups of the sidebar list it as a page of its
-  // folder; as <route>/index.md, Starlight made a group of each such page
-  // (step 3). A page of one segment, the index of a group such as
+  // folder; as <route>/index.md, Starlight made a group of each such page.
+  // A page of one segment, the index of a group such as
   // releases/, stays <route>/index.md.
   const out = path.join(contentDir, page.route.includes('/') ? `${page.route}.md` : `${page.route}/index.md`);
   fs.mkdirSync(path.dirname(out), { recursive: true });
@@ -482,11 +482,11 @@ for (const entry of fs.readdirSync(contentRoot, { withFileTypes: true })) {
 }
 fs.rmSync(path.dirname(manifestFile), { recursive: true, force: true });
 const manifest = pages.map(render);
-// The home pages are committed MDX files (5.2): the checks read them from
+// The home pages are committed MDX files (site/README.md, "Repository layout and the generator"): the checks read them from
 // the list too.
 for (const [lang, rel, route] of [['en', HOME_PAGES[0], ''], ['ja', HOME_PAGES[1], 'ja']].filter(([, rel]) => rel)) {
   const file = path.join(contentRoot, rel);
-  if (!fs.existsSync(file)) fail(`site/src/content/docs/${rel}, the home page of 5.2, is missing`);
+  if (!fs.existsSync(file)) fail(`site/src/content/docs/${rel}, the home page of "Repository layout and the generator" in site/README.md, is missing`);
   const title = /^title:\s*(.+)$/m.exec(fs.readFileSync(file, 'utf8'))?.[1]?.replace(/^["']|["']$/g, '');
   if (!title) fail(`site/src/content/docs/${rel} has no title in its front matter`);
   const source = path.relative(repoDir, file).split(path.sep).join('/');

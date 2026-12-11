@@ -1,4 +1,4 @@
-// Samples of docs/proposals/site.md, 3.5 ("Samples") and 3.3 item 8: a
+// Samples of site/README.md ("Samples" and "The home page example"): a
 // server block, its Ruby script, the request that a case of test/t/cases/
 // sends and the response that it compares, copied from the test files into
 // a page with the date of the last commit to them. Nothing is copied by
