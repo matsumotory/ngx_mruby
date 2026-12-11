@@ -439,10 +439,12 @@ For a v3 release that changes what the home page presents, the merge of
 the pull request that updates the home page builds the site instead (step
 8 of [The tarball and the images of a v3
 release](#the-tarball-and-the-images-of-a-3x-release)).
-The home page of ngx.mruby.org names the newest stable release, which the
-build reads from the git tags, and no push starts a build when the release
-creates its tag: the run that the push of the last merge started through
-`site-dispatch.yml` (on `master`) or the push itself (on `next`) built the
+The home page of ngx.mruby.org names the newest stable release and the
+newest pre-release of a later version, which the build reads from the git
+tags (`site/src/components/HomeV3.astro`), and no push starts a build
+when the release creates its tag: the run that the push of the last
+merge started through `site-dispatch.yml` (on `master`) or the push
+itself (on `next`) built the
 site before the tag existed, so without this run the home page keeps
 naming the previous release as the latest. That earlier run is also a
 `workflow_dispatch` run of `site.yml` on `next`, and the new run may not
@@ -466,12 +468,14 @@ gh run watch "${run:?no run of site.yml on next since $since}" --exit-status
 
 The 30 seconds before the dispatch allow for a difference between the
 clocks of the machine and GitHub. The session then checks the published page:
-`curl -s https://ngx.mruby.org/ | grep -o 'Latest release: v[^"<]*'`
-prints the new version (the Japanese home page,
-`https://ngx.mruby.org/ja/`, prints it after `最新のリリースは`).
-The home page names the newest stable release only, so after a
-pre-release it prints the same stable version as before; the session
-still starts the run of `site.yml` and checks that it passes. The run also
+`curl -s https://ngx.mruby.org/ | grep -oE 'data-(pre)?release="[^"]*"'`
+prints the pre-release that the home page names (`data-prerelease`) and
+the stable release (`data-release`); the Japanese home page,
+`https://ngx.mruby.org/ja/`, has the same attributes. After a
+pre-release, `data-prerelease` names the new version and `data-release`
+the same stable version as before. After a stable release,
+`data-release` names the new version, and `data-prerelease` is missing
+when no tag is a pre-release of a later version. The run also
 builds the page of the release's notes without the banner that the version
 is not released yet, and after a pre-release it makes the banner of its
 version name the new pre-release.
