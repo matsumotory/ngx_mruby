@@ -28,14 +28,14 @@ ci: full-matrix
 
 ## 使うnginxに<wbr>合わせて<wbr>モジュールを<wbr>ビルドする
 
-`ngx_otel_module`は、Apache License 2.0で公開されている[nginx-otel](https://github.com/nginx/nginx-otel)の動的モジュールです。nginxがこのモジュールを読み込めるのは、そのnginxをビルドしたソースの`objs`ディレクトリを指定して、同じOSの上でモジュールをビルドしたときだけです。そのため、このモジュールは、ngx_mrubyを入れたnginxと同じソースを使ってビルドします。次の手順は、nginx-otelのREADMEに沿って、Ubuntu 22.04の上でビルドします。nginxのソースは`/path/to/nginx-1.30.8`にあり、`build.sh`か自分の`./configure`で設定済みとします。
+`ngx_otel_module`は、Apache License 2.0で公開されている[nginx-otel](https://github.com/nginx/nginx-otel)の動的モジュールです。nginxがこのモジュールを読み込めるのは、そのnginxをビルドしたソースの`objs`ディレクトリを指定して、同じOSの上でモジュールをビルドしたときだけです。そのため、このモジュールは、ngx_mrubyを入れたnginxと同じソースを使ってビルドします。次の手順は、nginx-otelのREADMEに沿って、Ubuntu 22.04の上でビルドします。nginxのソースは`/path/to/nginx-1.30.9`にあり、`build.sh`か自分の`./configure`で設定済みとします。
 
 ```sh
 sudo apt-get install cmake build-essential pkg-config libc-ares-dev libre2-dev libssl-dev zlib1g-dev
 git clone https://github.com/nginx/nginx-otel
 cd nginx-otel && git checkout e3b6c98b1556e4c82cec39acc7be91a62449fa84
 mkdir build && cd build
-cmake -DNGX_OTEL_NGINX_BUILD_DIR=/path/to/nginx-1.30.8/objs ..
+cmake -DNGX_OTEL_NGINX_BUILD_DIR=/path/to/nginx-1.30.9/objs ..
 make -j4 ngx_otel_module
 sudo cp ngx_otel_module.so /path/to/nginx/modules/
 ```

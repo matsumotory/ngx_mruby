@@ -4,8 +4,8 @@
 #
 # The argument "$host" interpolates a variable, so NDK's ndk_http_rewrite_value
 # compiles it through the nginx complex value script codes
-# (ngx_http_script_complex_value_code). On the pinned nginx (1.31.10 and
-# 1.30.8) the request is answered the same whether or not the vendored NDK
+# (ngx_http_script_complex_value_code). On the pinned nginx (1.31.11 and
+# 1.30.9) the request is answered the same whether or not the vendored NDK
 # carries the complex value end code, because ngx_mruby's set handler ignores
 # the arguments and returns a fixed string. The end code matters on nginx
 # 1.31.3, 1.30.4 and 1.30.5, where the complex value code no longer pushes on

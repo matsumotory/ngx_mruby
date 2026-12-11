@@ -299,21 +299,21 @@ The four standard cells build each link mode and each line of nginx
 
 | Cell | nginx | Module | OpenSSL | nginx runs |
 |---|---|---|---|---|
-| nginx 1.31.10, static module | 1.31.10 | static | `--with-openssl-src` | directly |
-| nginx 1.30.8, dynamic module | 1.30.8 | dynamic | the installed OpenSSL | directly |
-| the sanitizer cell | 1.31.10 | static | the installed OpenSSL | built with AddressSanitizer and UndefinedBehaviorSanitizer ([Running the tests under AddressSanitizer and UndefinedBehaviorSanitizer](#running-the-tests-under-addresssanitizer-and-undefinedbehaviorsanitizer)) |
-| the cell under valgrind | 1.31.10 | static | the installed OpenSSL | under valgrind ([valgrind in CI](#valgrind-in-ci)) |
+| nginx 1.31.11, static module | 1.31.11 | static | `--with-openssl-src` | directly |
+| nginx 1.30.9, dynamic module | 1.30.9 | dynamic | the installed OpenSSL | directly |
+| the sanitizer cell | 1.31.11 | static | the installed OpenSSL | built with AddressSanitizer and UndefinedBehaviorSanitizer ([Running the tests under AddressSanitizer and UndefinedBehaviorSanitizer](#running-the-tests-under-addresssanitizer-and-undefinedbehaviorsanitizer)) |
+| the cell under valgrind | 1.31.11 | static | the installed OpenSSL | under valgrind ([valgrind in CI](#valgrind-in-ci)) |
 
 Pull requests run these four cells. Each of them
 builds OpenSSL 3.5.9 and installs it before it builds nginx; the first cell builds it into nginx as well
 (`--with-openssl-src`), the path of `configure.in` and `Makefile.in` that
 the cell under valgrind, the same nginx and module against the installed
-OpenSSL, does not take. Every cell (the 8 combinations of nginx 1.31.10
-and 1.30.8, the static and the dynamic module, and `--with-openssl-src` or
+OpenSSL, does not take. Every cell (the 8 combinations of nginx 1.31.11
+and 1.30.9, the static and the dynamic module, and `--with-openssl-src` or
 not, among them the cell under valgrind, the sanitizer cell, and nginx
-1.31.10 with the dynamic module and NDK linked into nginx, `NDK_LINKED`,
+1.31.11 with the dynamic module and NDK linked into nginx, `NDK_LINKED`,
 which [Images and the source tarball](#images-and-the-source-tarball)
-explains, and nginx 1.31.10 with the static module and
+explains, and nginx 1.31.11 with the static module and
 `--with-openssl-src` that builds OpenSSL 4.1.1, the newest release of
 4.x, in place of 3.5.9, installs it and builds it into nginx: the cell
 sets `OPENSSL_SRC_VERSION`, and the other cells take the 3.5.9 of the
@@ -324,7 +324,7 @@ the base when the check needs no pull request ("Before the tag" in
 [docs/releases/README.md](../releases/README.md)), and on "Run workflow"
 without the input `base` (the second table). A change that only one of the
 other cells can show (for example a change for the dynamic module with
-nginx 1.31.10) is checked locally with that version (`nginx_version`, or the `NGINX_VERSION` of the
+nginx 1.31.11) is checked locally with that version (`nginx_version`, or the `NGINX_VERSION` of the
 cell, with `BUILD_DYNAMIC_MODULE`), and the pull request can have the
 label `full-matrix` to run every cell.
 
@@ -335,7 +335,7 @@ standard cells do not include that version, and nginx accepts different
 configurations in different versions (before 1.27.1, nginx refuses a
 stream `server` without a content handler). On `next`, the oldest version
 of the list `NGINX_VERSION` of `full_matrix` in
-`.github/workflows/test.yml` is 1.30.8, the nginx of the dynamic standard
+`.github/workflows/test.yml` is 1.30.9, the nginx of the dynamic standard
 cell, so the run of every such pull request builds it, and no local run
 is added. To run the suite with another version of the matrix locally (a
 change that only one of the other cells can show, or the runs of "Security
@@ -346,7 +346,7 @@ checkout of its own (a `git archive` of the head), so that the change of
 `ONLY_BUILD_NGX_MRUBY` ([Testing](#testing) says why):
 
 ```console
-$ V=1.30.8
+$ V=1.30.9
 $ printf 'NGINX_SRC_MAJOR=%s\nNGINX_SRC_MINOR=%s\nNGINX_SRC_PATCH=%s\nNGINX_SRC_VER=nginx-%s\n' $(echo $V | tr . ' ') $V > nginx_version
 $ sh test.sh
 ```
@@ -1469,7 +1469,7 @@ status and the two token counts that the log handler assigned with
 
 In CI. The case runs only in the runs of the full matrix (the nightly
 run, the check before a tag, the label `full-matrix` and "Run workflow"
-without `base`), and there in one cell: nginx 1.30.8 with the dynamic
+without `base`), and there in one cell: nginx 1.30.9 with the dynamic
 module and the installed OpenSSL 3.5.9, without `--with-openssl-src`. The
 step "Install the build tools of ngx_otel_module" of `test.yml` installs
 `cmake`, `pkg-config`, `libc-ares-dev` and `libre2-dev` in that cell, and
@@ -1504,7 +1504,7 @@ installed, as the cell of CI has it, on a copy of the tree:
 D=$HOME/ngx_mruby-otel   # any directory outside the checkout
 rm -rf "$D" && mkdir -p "$D" && git archive HEAD | tar -x -C "$D"
 # The nginx of the cell, as the step "script" of test.yml writes it.
-printf 'NGINX_SRC_MAJOR=1\nNGINX_SRC_MINOR=30\nNGINX_SRC_PATCH=8\nNGINX_SRC_VER=nginx-1.30.8\n' > "$D/nginx_version"
+printf 'NGINX_SRC_MAJOR=1\nNGINX_SRC_MINOR=30\nNGINX_SRC_PATCH=9\nNGINX_SRC_VER=nginx-1.30.9\n' > "$D/nginx_version"
 docker run --rm -v "$D:$D" -w "$D" ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y build-essential rake ruby bison git gperf wget ca-certificates curl zlib1g-dev libpcre3-dev python3-pip cmake pkg-config libc-ares-dev libre2-dev >/dev/null && (cd /tmp && curl -sSfL https://www.openssl.org/source/openssl-3.5.9.tar.gz | tar -xz && cd openssl-3.5.9 && ./config --prefix=/usr/local --libdir=lib --shared zlib -fPIC no-tests >/dev/null && make -j"$(nproc)" build_sw >/dev/null && make install_sw install_ssldirs >/dev/null && ldconfig /usr/local/lib) && TEST_SH_OTEL=1 BUILD_DYNAMIC_MODULE=1 NUM_THREADS_ENV=4 sh test.sh'
 ```
 
@@ -1523,9 +1523,9 @@ cell. Which cells run nginx under valgrind depends on the run:
 - In a run that starts the `build` matrix, every cell or the four
   standard cells ([Which jobs a run starts](#which-jobs-a-run-starts)),
   one cell runs nginx under valgrind:
-  nginx 1.31.10, static module, without `--with-openssl-src` (the matrix
+  nginx 1.31.11, static module, without `--with-openssl-src` (the matrix
   gives it `VALGRIND_ON_EVERY_RUN`; in the whole matrix it is the job
-  `build (1.31.10)`). The other cells without a sanitizer run nginx
+  `build (1.31.11)`). The other cells without a sanitizer run nginx
   directly (`NGINX_RUNNER=exec`), and the sanitizer cell runs nginx built
   with AddressSanitizer and UndefinedBehaviorSanitizer (see the next
   section).
@@ -2722,7 +2722,7 @@ the nginx binary. `NDK_LINKED=1 BUILD_DYNAMIC_MODULE=1 sh test.sh` builds
 that layout: it leaves the make variable at `--add-module`, and the test
 configuration and the helpers load `ngx_http_mruby_module.so` alone. The
 cells of a pull request keep NDK as a dynamic module, the layout of the
-images; one cell of the full matrix, nginx 1.31.10 with the dynamic module,
+images; one cell of the full matrix, nginx 1.31.11 with the dynamic module,
 runs with `NDK_LINKED` (nightly, on a tag, with the label `full-matrix`
 and on "Run workflow"). After the install, `test.sh` reads from `nginx -V`
 how nginx was configured to add NDK, and stops when that is not what the

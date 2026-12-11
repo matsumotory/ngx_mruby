@@ -14,7 +14,7 @@ name: test
 # - a ready pull request: by the kind of the files that its merge commit
 #   changes against the base. A change of the code (or of a file of no
 #   category) runs the four standard cells of the build matrix (nginx
-#   1.31.10 with the static module, 1.30.8 with the dynamic module, the
+#   1.31.11 with the static module, 1.30.9 with the dynamic module, the
 #   sanitizer cell and the cell under valgrind), soak and perf; a change of
 #   the tests alone runs the same four cells (and soak or perf when their
 #   own files changed); any other change runs none of them. The label
@@ -151,7 +151,7 @@ jobs:
           # versions and options below, the cell that runs nginx under
           # valgrind on every run (VALGRIND_ON_EVERY_RUN; GitHub leaves a key
           # that include adds to a combination out of the job name, so it is
-          # the job "build (1.31.10)") and the sanitizer cell: nginx, ngx_mruby
+          # the job "build (1.31.11)") and the sanitizer cell: nginx, ngx_mruby
           # and mruby built with AddressSanitizer (LeakSanitizer included) and
           # UndefinedBehaviorSanitizer, which runs nginx directly, because
           # valgrind does not work with ASan), and the cell that builds the
@@ -159,33 +159,33 @@ jobs:
           # build.sh does; the other dynamic cells build NDK as
           # ndk_http_module.so, as the images do. NDK_LINKED has the one
           # value "" in the combinations, so that the include that sets it
-          # makes a cell of its own instead of changing the cell of 1.31.10
+          # makes a cell of its own instead of changing the cell of 1.31.11
           # with the dynamic module. OPENSSL_SRC_VERSION has the one value ""
           # in the same way: the include that sets it to 4.1.1, the newest
-          # release of OpenSSL 4.x, adds the cell of nginx 1.31.10 with the
+          # release of OpenSSL 4.x, adds the cell of nginx 1.31.11 with the
           # static module and --with-openssl-src that builds that OpenSSL,
           # installs it and builds it into nginx; the combinations with ""
           # build OPENSSL_SRC_VERSION of the workflow's env (3.5.9). The
           # standard cells do not build 4.x. standard: four cells that
           # build both link modes and both nginx lines once, with both
-          # memory checks: nginx 1.31.10 with the static module and
-          # --with-openssl-src (the cell under valgrind builds 1.31.10 static
+          # memory checks: nginx 1.31.11 with the static module and
+          # --with-openssl-src (the cell under valgrind builds 1.31.11 static
           # against the installed OpenSSL, so this cell takes the other
-          # OpenSSL path of configure.in and Makefile.in), 1.30.8 with the
+          # OpenSSL path of configure.in and Makefile.in), 1.30.9 with the
           # dynamic module, the sanitizer cell and the cell under valgrind.
           full_matrix=$(jq -c . <<'JSON'
           {
-            "NGINX_VERSION": ["1.31.10", "1.30.8"],
+            "NGINX_VERSION": ["1.31.11", "1.30.9"],
             "BUILD_DYNAMIC_MODULE": ["", "TRUE"],
             "BUILD_WITH_OPENSSL_SRC": ["", "TRUE"],
             "SANITIZER": [""],
             "NDK_LINKED": [""],
             "OPENSSL_SRC_VERSION": [""],
             "include": [
-              {"NGINX_VERSION": "1.31.10", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "", "VALGRIND_ON_EVERY_RUN": "valgrind"},
-              {"NGINX_VERSION": "1.31.10", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "address,undefined"},
-              {"NGINX_VERSION": "1.31.10", "BUILD_DYNAMIC_MODULE": "TRUE", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "", "NDK_LINKED": "TRUE"},
-              {"NGINX_VERSION": "1.31.10", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "TRUE", "SANITIZER": "", "OPENSSL_SRC_VERSION": "4.1.1"}
+              {"NGINX_VERSION": "1.31.11", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "", "VALGRIND_ON_EVERY_RUN": "valgrind"},
+              {"NGINX_VERSION": "1.31.11", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "address,undefined"},
+              {"NGINX_VERSION": "1.31.11", "BUILD_DYNAMIC_MODULE": "TRUE", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "", "NDK_LINKED": "TRUE"},
+              {"NGINX_VERSION": "1.31.11", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "TRUE", "SANITIZER": "", "OPENSSL_SRC_VERSION": "4.1.1"}
             ]
           }
           JSON
@@ -193,10 +193,10 @@ jobs:
           standard_matrix=$(jq -c . <<'JSON'
           {
             "include": [
-              {"NGINX_VERSION": "1.31.10", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "TRUE", "SANITIZER": ""},
-              {"NGINX_VERSION": "1.30.8", "BUILD_DYNAMIC_MODULE": "TRUE", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": ""},
-              {"NGINX_VERSION": "1.31.10", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "address,undefined"},
-              {"NGINX_VERSION": "1.31.10", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "", "VALGRIND_ON_EVERY_RUN": "valgrind"}
+              {"NGINX_VERSION": "1.31.11", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "TRUE", "SANITIZER": ""},
+              {"NGINX_VERSION": "1.30.9", "BUILD_DYNAMIC_MODULE": "TRUE", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": ""},
+              {"NGINX_VERSION": "1.31.11", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "address,undefined"},
+              {"NGINX_VERSION": "1.31.11", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "", "VALGRIND_ON_EVERY_RUN": "valgrind"}
             ]
           }
           JSON
@@ -404,7 +404,7 @@ jobs:
       # against the nginx of this cell. It runs only in the runs of the full
       # matrix (the nightly run, the check before a tag, the label
       # full-matrix and "Run workflow" without "base"), and there only in
-      # the cell of nginx 1.30.8 with the dynamic module, the installed
+      # the cell of nginx 1.30.9 with the dynamic module, the installed
       # OpenSSL 3.5.9 and no --with-openssl-src: the build fetches about
       # 630 MB (gRPC and opentelemetry-cpp) and adds minutes to the cell;
       # gRPC v1.49.4, which nginx-otel pins, does not build with OpenSSL
@@ -415,7 +415,7 @@ jobs:
       # label full-matrix does not run it. The authors of the changes that
       # AGENTS.md names run it locally before the pull request is ready.
       - name: Install the build tools of ngx_otel_module
-        if: needs.changes.outputs.build == 'full' && matrix.NGINX_VERSION == '1.30.8' && matrix.BUILD_DYNAMIC_MODULE == 'TRUE' && matrix.BUILD_WITH_OPENSSL_SRC == '' && matrix.SANITIZER == '' && matrix.NDK_LINKED == ''
+        if: needs.changes.outputs.build == 'full' && matrix.NGINX_VERSION == '1.30.9' && matrix.BUILD_DYNAMIC_MODULE == 'TRUE' && matrix.BUILD_WITH_OPENSSL_SRC == '' && matrix.SANITIZER == '' && matrix.NDK_LINKED == ''
         run: |
           sudo apt-get -qq install cmake pkg-config libc-ares-dev libre2-dev
           cmake --version
@@ -460,7 +460,7 @@ jobs:
           VALGRIND: ${{ matrix.SANITIZER == '' && (matrix.VALGRIND_ON_EVERY_RUN != '' || inputs.valgrind) && 'TRUE' || '' }}
           # The test of the observability guide: the same condition as the
           # step "Install the build tools of ngx_otel_module" above.
-          TEST_SH_OTEL: ${{ needs.changes.outputs.build == 'full' && matrix.NGINX_VERSION == '1.30.8' && matrix.BUILD_DYNAMIC_MODULE == 'TRUE' && matrix.BUILD_WITH_OPENSSL_SRC == '' && matrix.SANITIZER == '' && matrix.NDK_LINKED == '' && '1' || '' }}
+          TEST_SH_OTEL: ${{ needs.changes.outputs.build == 'full' && matrix.NGINX_VERSION == '1.30.9' && matrix.BUILD_DYNAMIC_MODULE == 'TRUE' && matrix.BUILD_WITH_OPENSSL_SRC == '' && matrix.SANITIZER == '' && matrix.NDK_LINKED == '' && '1' || '' }}
           # NGINX_HEATTIME is left to the default of test.sh: the upper bound of
           # the wait for nginx to listen, which ends as soon as nginx does.
         run: |

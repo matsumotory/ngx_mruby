@@ -7,9 +7,9 @@
 # dist/make_tarball.sh and nothing else:
 #
 #   docker build -f dist/Dockerfile \
-#     --build-arg NGINX_IMAGE=nginx:1.31.10-alpine \
+#     --build-arg NGINX_IMAGE=nginx:1.31.11-alpine \
 #     --build-arg NGX_MRUBY_VERSION=3.0.0 \
-#     -t ngx_mruby:3.0.0-nginx1.31.10-alpine DIR_WITH_THE_TARBALL
+#     -t ngx_mruby:3.0.0-nginx1.31.11-alpine DIR_WITH_THE_TARBALL
 #
 # The builder stage installs the build requirements, downloads the nginx
 # source of the image's version and checks its signature
@@ -23,7 +23,7 @@
 # the builder stage to check the tarball.
 
 # The base: an official nginx image, best with its digest
-# (nginx:1.31.10@sha256:...).
+# (nginx:1.31.11@sha256:...).
 ARG NGINX_IMAGE=nginx:mainline
 
 FROM ${NGINX_IMAGE} AS builder
