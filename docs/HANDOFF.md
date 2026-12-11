@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-12 (06:24 JST)
+## State as of 2026-12-12 (07:31 JST)
 
 - Heads: `master` is `08315ab62`, the merge of
   [#994](https://github.com/matsumotory/ngx_mruby/pull/994) (2026-12-12 05:47 JST),
@@ -121,8 +121,10 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `bd8db128d`, the merge of
-  [#995](https://github.com/matsumotory/ngx_mruby/pull/995) (2026-12-12 06:09 JST),
+  all below. `next` is `11b813e5c`, the merge of
+  [#996](https://github.com/matsumotory/ngx_mruby/pull/996) (2026-12-12 07:26 JST),
+  below; before it, `bd8db128d`, the merge of
+  [#995](https://github.com/matsumotory/ngx_mruby/pull/995) (06:09 JST),
   below; before it, `335dd9487`, the merge of
   [#993](https://github.com/matsumotory/ngx_mruby/pull/993) (05:25 JST),
   below; before it, `689775661`, the merge of
@@ -382,7 +384,20 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull request is
-  the one of `claude/consume-site-proposal` (`next`), which moves the
+  the one of `claude/site-comment-followups` (`next`), which corrects four
+  comments of the site that the review of #996 found wrong, without a
+  change of the built site: the comment of `site/src/site-nav.mjs` says
+  that the menu lists the five section links and the header the first
+  three (Docs, Model API relay and Releases); `site/scripts/check-styles.mjs`
+  cites "Color and typography" of `site/DESIGN.md`, where the rule against
+  `text-wrap: pretty` and `balance` is; `site/scripts/lib/project-badges.mjs`
+  cites "The site" in `AGENTS.md` and `check-offline-build.sh` for the
+  build that needs no network; and `site/src/components/ProjectBadges.astro`
+  says that the home pages show the compact CI line and the `/v2/` index
+  pages the strip of badges.
+  [#996](https://github.com/matsumotory/ngx_mruby/pull/996)
+  (`claude/consume-site-proposal`, `next`), merged on 2026-12-12 at
+  07:26 JST as `11b813e5c`, moves the
   content of the site proposal that is now the specification into
   `site/README.md` (the kinds of page and routes, versions and languages,
   diagrams and samples, search, the repository layout and the generator,
@@ -391,7 +406,14 @@
   rows of the use-case ledger, the sharing cards, "Site design acceptance"
   and "Layout and type hierarchy"), archives the proposal as
   `docs/proposals/archive/site.md`, and points every reference at the new
-  places by name.
+  places by name. Its re-review
+  ([comment](https://github.com/matsumotory/ngx_mruby/pull/996#issuecomment-7636940064))
+  left no "must fix" and four "should fix" items on comments, which the
+  open pull request above fixes. The run of `site.yml` that the merge
+  started on `11b813e5c`
+  ([run 48888963439](https://github.com/matsumotory/ngx_mruby/actions/runs/48888963439))
+  passed: the jobs `build`, "Deploy to GitHub Pages" and "Verify the
+  published site" concluded with success.
   [#995](https://github.com/matsumotory/ngx_mruby/pull/995)
   (`claude/merge-master-proposals`, `next`), merged on 2026-12-12 at
   06:09 JST as `bd8db128d`, merges `master` at `08315ab62` (#994) into
