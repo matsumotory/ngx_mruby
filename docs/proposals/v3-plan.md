@@ -957,6 +957,36 @@ of section 4.
     with the application and its services. This decision sets the
     direction of v3 and its public presentation. The order of work and
     release conditions remain as recorded in section 6 and items 16 and 17.
+19. The stable v3.0.0 and the promotion of v3 to `master`, decided on
+    2026-12-11. These answer the open questions of "Promoting v3 to
+    master" in `docs/DEVELOPMENT.md` (its condition 4).
+    - After the promotion, `next` stays the development branch of the
+      next minor release (v3.1), with pre-release tags. `master` is then
+      the released v3 line that users of the default branch build, as it
+      is the released v2 line today.
+    - nginx 1.31.11 and 1.30.9 and mruby 4.1.1, a security release of
+      mruby, all released on 2026-12-09, change the binary after
+      `v3.0.0-rc.1`. They land on `next` first; then `v3.0.0-rc.2` is
+      tagged, and v3.0.0 follows when the last release candidate has been
+      out for two weeks without a reported defect that blocks the
+      release. The fix of such a defect leads to a new release candidate,
+      and the two weeks count from it. Reason: the updates reach users in
+      a release candidate before the stable tag, and its users have time
+      to report.
+    - v2.7.21 is the last v2 release on `master` (condition 3 of the
+      promotion). It adds the update to nginx 1.31.11 and 1.30.9, goes
+      through the check of "Before the tag", and is tagged after the
+      owner's go-ahead, before step 1 of the promotion.
+    - After the promotion, a fix that both lines need is merged into
+      `master` first and backported to `v2.x` on a
+      `backport/v2.x/<topic>` branch. Merging `v2.x` into `master` would
+      also bring changes made only for v2.
+    - The owner gives the go for the promotion and makes the repository
+      settings of its steps 2 and 3 and the deployment branch rule of the
+      Pages environment: they need admin rights, and a mistake there lets
+      `v2.x` move to v3.
+    - The capabilities that remain after rc.1, such as part (d) of step 7
+      of section 6, are not conditions of v3.0.0 (item 16).
 
 One question that the 2026-10-04 amendment raises is open. It is not part of
 item 13 or of any decision above. Should a later release add a mode in which
