@@ -571,9 +571,9 @@ How it is kept:
   available. Label proposals separately; a proposal changes no rule.
 - The proposals of `docs/proposals/` are on `next` only, and their rules
   are in "Proposals" of `AGENTS.md` on `next`. Their weekly report runs
-  from `.github/workflows/proposals.yml` on this branch, which checks out
-  `next` ([Proposals](docs/test/README.md#proposals) in
-  `docs/test/README.md`).
+  from the copy of `.github/workflows/proposals.yml` on `master`, the
+  default branch, which checks out `next`
+  ([Proposals](docs/test/README.md#proposals) in `docs/test/README.md`).
 - It never holds unpublished vulnerabilities, the ids of advisories that
   are not published, names of private branches, files from outside the
   repository, or which release or work carries the fix of a vulnerability
