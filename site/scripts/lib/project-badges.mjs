@@ -138,7 +138,8 @@ export function releaseBadge(tag, lang) {
 // The star count of the GitHub link of the header and the menu. site.yml
 // reads the count from the GitHub API before the builds and passes it in
 // NGX_MRUBY_SITE_STARS, with the day of the reading (YYYY-MM-DD, UTC) in
-// NGX_MRUBY_SITE_STARS_DATE; the builds fetch nothing (site/DESIGN.md, "Color and typography"). Without the
+// NGX_MRUBY_SITE_STARS_DATE; npm run build needs no network (AGENTS.md,
+// "The site"; check-offline-build.sh checks it). Without the
 // two variables, as in a local build or when the API did not answer, the
 // link shows no count.
 export function githubStars(lang, env = process.env) {

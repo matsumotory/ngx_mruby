@@ -37,7 +37,7 @@
 // - the footer spans the viewport and has the common inner width; prose and
 //   top-level code in the docs stay within the same 42.5rem measure;
 // - at 402 px the right edge of Japanese text blocks (site/DESIGN.md, "Layout"), and on English
-//   blocks no computed text-wrap pretty or balance (site/DESIGN.md, "Layout");
+//   blocks no computed text-wrap pretty or balance (site/DESIGN.md, "Color and typography");
 // - in both patterns, no heading (h1 to h4) whose last line holds only one
 //   or two characters (the owner's rule for titles; since 2026-11-27 it
 //   does not apply to paragraphs, list items, captions or table cells);

@@ -1,7 +1,8 @@
 // The links of the header, the menu and the footer (site/README.md,
 // "Kinds of page and routes", and site/DESIGN.md, "Components and
-// interactions"), in one place. The header has the five section links of
-// the site. The version link of the footer leads to the index of the other
+// interactions"), in one place. sectionLinks gives the five section links
+// of the site: the menu lists all five, and the header the first three
+// (Docs, Model API relay and Releases; Header.astro). The version link of the footer leads to the index of the other
 // version (site/README.md, "Versions and languages"): from
 // a v3 page to /v2/, from a v2 page to /docs/, in the same language. The
 // pages of the v2 build are under /v2/ (BASE); their section
