@@ -1,10 +1,24 @@
 # Proposal: the ngx.mruby.org site and the documentation it is built from
 
-Status: decided on 2026-10-15 (section 7); the visual choices of step 2
+Status: archived on 2026-12-12, with every step of section 6 done. The
+specification of the site is now in
+[`site/README.md`](../../../site/README.md) (the kinds of page and routes,
+versions and languages, diagrams and samples, search, the repository
+layout and the generator, deployment, and the rules for the checks) and in
+[`site/DESIGN.md`](../../../site/DESIGN.md) (the design rules, the homepage
+direction, the rules for code and lists on a phone, and
+[Site design acceptance](../../../site/DESIGN.md#site-design-acceptance)).
+The sections that moved there are replaced below by a link to their new
+place; the decisions of section 7 that still hold are given there as the
+reasons of their rules. The rest of this file records the plan: the state
+of the old site, the tools compared, the steps and their pull requests,
+the dated iterations of the home page and the sources read.
+
+The record of the steps: decided on 2026-10-15 (section 7); the visual choices of step 2
 (2026-10-19) were replaced by the rebrand of 2026-12-08, whose rules are
 in `site/DESIGN.md` (section 4). The decisions of 2026-12-08 on the site as the
 site of a middleware OSS, and the handover of the site, are in the archived
-[site-middleware-oss.md](archive/site-middleware-oss.md). The current homepage
+[site-middleware-oss.md](site-middleware-oss.md). The current homepage
 direction below records the later adopted decisions. Steps 1 and 2 of
 section 6 are implemented (#591, #607), and step 3 (#617): the owner
 approved the definition and the first diagram on 2026-10-29 with two small
@@ -51,7 +65,7 @@ on design, standards and tools (appendix D, with the date each was read).
 On 2026-10-04 it was decided to rebuild the introduction site at
 https://ngx.mruby.org, unchanged since 2020, as part of the
 documentation work of the v3 plan
-([Pillar F](./v3-plan.md#pillar-f-documentation-site-examples-video)), with
+([Pillar F](../v3-plan.md#pillar-f-documentation-site-examples-video)), with
 a design tuned to look slightly cyber and to lean towards open source
 software and technology, with the design quality of the owner's other sites
 as the bar, and to reorganize the documentation. This document says
@@ -92,9 +106,9 @@ The site has three jobs:
 | people building LLM agent infrastructure | a gateway to put in front of Claude Code, Codex or a provider API | what Ruby decides and what nginx relays, the protocol scope, the measured cost per request, a reference proxy that runs |
 
 English is primary and Japanese is a translation (decision 9 in
-[v3-plan section 7](./v3-plan.md#7-decisions-made-by-the-owner-on-2026-10-03-2026-10-04-and-2026-10-15)).
+[v3-plan section 7](../v3-plan.md#7-decisions-made-by-the-owner-on-2026-10-03-2026-10-04-and-2026-10-15)).
 Japanese readers exist (two of the three external articles in
-[docs/use_case](../use_case/README.md) are in Japanese), yet on `next` at
+[docs/use_case](../../use_case/README.md) are in Japanese), yet on `next` at
 ec227408d, before this proposal, no Markdown file outside the vendored trees
 contained a kana or kanji character.
 
@@ -133,18 +147,18 @@ Appendix E lists the files. What the site work has to fix, not only render:
    three different headlines and two statements of the supported nginx
    versions.
 2. **A wrong statement.** The abstract in `README.md` says the server process
-   frees the global variables table; [v3-plan 2.1](./v3-plan.md#21-code)
+   frees the global variables table; [v3-plan 2.1](../v3-plan.md#21-code)
    says only `mrb->exc` is cleared and globals persist in a worker.
 3. **Stale content.** The install page lists `mruby-redis` and
    `mruby-memcached` as default gems, which
-   [build_config.rb](../../build_config.rb) comments out, and starts with a
+   [build_config.rb](../../../build_config.rb) comments out, and starts with a
    2019 Docker image that needs a Docker Hub account. A use case relies on
    `mruby_output_filter`, now a configuration error. One external article
-   answers 404. [v3-plan 2.4](./v3-plan.md#24-documentation) lists more.
+   answers 404. [v3-plan 2.4](../v3-plan.md#24-documentation) lists more.
 4. **Coverage.** The `ngx_command_t` tables in `src/` hold 42 directives:
    32 in `ngx_http_mruby_module.c`, 1 in `ngx_http_mruby_upstream.h` and 9
    in `ngx_stream_mruby_module.c`. 13 of them have no section heading in
-   [docs/directives](../directives/README.md): `mruby_cache` and
+   [docs/directives](../../directives/README.md): `mruby_cache` and
    `mruby_server_context_handler_code` (listed under a TODO),
    `mruby_output_filter` and `mruby_output_filter_code` (configuration
    errors since their removal), and the nine stream directives. Six of the
@@ -164,18 +178,7 @@ Appendix E lists the files. What the site work has to fix, not only render:
 
 ### 3.1 Principles
 
-- **One source per fact.** Markdown under `docs/` (English) and `docs/ja/`
-  (Japanese) is the source; the site renders it and GitHub shows the same
-  files. `README.md` keeps the definition, the branch table and links into
-  the site.
-- **Four kinds of page**, as Pillar F proposes after Diátaxis: Start
-  (tutorial), Guides (how-to), Reference and Concepts (explanation). Section
-  names on comparable sites vary more than
-  [v3-plan 3.6](./v3-plan.md#36-documentation-examples-video) suggests: only
-  nginx.org has a section named How-To (appendix A).
-- **Version and language** appear in the URL and the header of every page.
-- Pages with three or more second-level headings get an on-page table of
-  contents (U.S. Web Design System, in-page navigation).
+Moved to [Kinds of page and routes](../../../site/README.md#kinds-of-page-and-routes) in `site/README.md`.
 
 ### 3.2 Site map
 
@@ -187,16 +190,16 @@ Docs, Agent proxy, Releases, Security, Contributing, GitHub.
 |---|---|---|---|
 | `/` | what it is, who it is for, one example with its real output, three ways in | `README.md`; the example from a test that CI runs (3.3, item 8, which no page shows now) | the definition (3.3); the example's test |
 | `/start/` | run nginx with a Ruby handler in Docker, then change it | install 5-A to 5-C | `compose.yaml` and the walk-through |
-| `/guides/install/` | images and packages once Pillar D ships them, dynamic module, build from source | [docs/install](../install/README.md) | tested versions table |
-| `/guides/<task>/` | one task per page: access control, routing, rate limit, observability with `ngx_otel_module`, certificate lookup, TCP and UDP | [docs/use_case](../use_case/README.md), `test/conf/` | rate limit, observability, certificate lookup; a sample per page and per use case (3.5) |
-| `/guides/agent-proxy/` | what Ruby decides and what nginx relays for LLM agent traffic | [v3-plan section 4](./v3-plan.md#agent-proxy-the-v3-use-case), [mock LLM upstream](../test/README.md#mock-llm-upstream) | the page with three v3 diagrams and today's recipes as samples (3.5); the how-to once `examples/agent-proxy/` exists |
-| `/reference/directives/` | syntax, context, phase and version per directive | [docs/directives](../directives/README.md); later generated from `ngx_command_t` | missing and stream directives |
-| `/reference/ruby/` | classes and methods | [docs/class_and_method](../class_and_method/README.md); later YARD | missing methods |
-| `/reference/build/` | configure options, default gems, tested nginx, mruby and OpenSSL | docs/install, `build_config.rb`, [test.yml](../../.github/workflows/test.yml) | one version table; the build layout diagram (3.5) |
-| `/concepts/` | the mruby VM per configuration and what lives across requests, phases and filters, async, the trust boundary | [v3-plan 2.1, 3.1](./v3-plan.md#21-code) | all pages; four diagrams (3.5) |
-| `/releases/` | changes per release, behavior changes first; branches; support periods | `docs/releases/` (#564), [Branch strategy](../../README.md#branch-strategy) | the page; the v3 migration guide |
-| `/security/` | private reporting, supported versions, trust boundary, advisories | [SECURITY.md](../../SECURITY.md), [Pillar G](./v3-plan.md#pillar-g-process) | the trust boundary |
-| `/contributing/` | proposing a change, PR template, tests, agents and people, where to ask | [AGENTS.md](../../AGENTS.md), [PR template](../../.github/PULL_REQUEST_TEMPLATE.md), docs/test | `CONTRIBUTING.md` |
+| `/guides/install/` | images and packages once Pillar D ships them, dynamic module, build from source | [docs/install](../../install/README.md) | tested versions table |
+| `/guides/<task>/` | one task per page: access control, routing, rate limit, observability with `ngx_otel_module`, certificate lookup, TCP and UDP | [docs/use_case](../../use_case/README.md), `test/conf/` | rate limit, observability, certificate lookup; a sample per page and per use case (3.5) |
+| `/guides/agent-proxy/` | what Ruby decides and what nginx relays for LLM agent traffic | [v3-plan section 4](../v3-plan.md#agent-proxy-the-v3-use-case), [mock LLM upstream](../../test/README.md#mock-llm-upstream) | the page with three v3 diagrams and today's recipes as samples (3.5); the how-to once `examples/agent-proxy/` exists |
+| `/reference/directives/` | syntax, context, phase and version per directive | [docs/directives](../../directives/README.md); later generated from `ngx_command_t` | missing and stream directives |
+| `/reference/ruby/` | classes and methods | [docs/class_and_method](../../class_and_method/README.md); later YARD | missing methods |
+| `/reference/build/` | configure options, default gems, tested nginx, mruby and OpenSSL | docs/install, `build_config.rb`, [test.yml](../../../.github/workflows/test.yml) | one version table; the build layout diagram (3.5) |
+| `/concepts/` | the mruby VM per configuration and what lives across requests, phases and filters, async, the trust boundary | [v3-plan 2.1, 3.1](../v3-plan.md#21-code) | all pages; four diagrams (3.5) |
+| `/releases/` | changes per release, behavior changes first; branches; support periods | `docs/releases/` (#564), [Branch strategy](../../../README.md#branch-strategy) | the page; the v3 migration guide |
+| `/security/` | private reporting, supported versions, trust boundary, advisories | [SECURITY.md](../../../SECURITY.md), [Pillar G](../v3-plan.md#pillar-g-process) | the trust boundary |
+| `/contributing/` | proposing a change, PR template, tests, agents and people, where to ask | [AGENTS.md](../../../AGENTS.md), [PR template](../../../.github/PULL_REQUEST_TEMPLATE.md), docs/test | `CONTRIBUTING.md` |
 | `/v2/…` | the v2 pages, changed only by fixes | `docs/` on `master` (on `v2.x` after the promotion, 5.2) | a banner |
 
 ### 3.3 The writing that the site added
@@ -228,7 +231,7 @@ shown.
    protocol scope of decision 13, and the perf lane's instructions per
    request with their date. Claude Code and Codex are named as supported
    clients only after both have run against the reference proxy
-   ([v3-plan section 8](./v3-plan.md#8-verification-before-implementation)).
+   ([v3-plan section 8](../v3-plan.md#8-verification-before-implementation)).
    Written: `docs/guides/agent-proxy.md`.
 4. **Releases**: the rule of #564 (each release file starts with the
    behavior changes), the branch table, and v2 support for twelve months
@@ -245,7 +248,7 @@ shown.
    constants that persist in a worker, and the diagrams of 3.5. Written:
    `docs/concepts/` (lifetimes, request phases, filters, async).
 8. **The home page example**: a test of its own, written the way
-   [docs/test](../test/README.md#add-a-test-as-a-fragment-and-a-case-file)
+   [docs/test](../../test/README.md#add-a-test-as-a-fragment-and-a-case-file)
    describes: a `server {}` in `test/conf/conf.d/` on a port of its own,
    its Ruby script in `test/html/`, and a case in `test/t/cases/` that
    compares the whole response body, and the headers the page shows, with a
@@ -262,227 +265,15 @@ shown.
 
 ### 3.4 Versions and languages
 
-- v3 at unprefixed paths, v2 under `/v2/`: Pillar F's "stable URL" with
-  "no live version switcher". The footer links each page's version to the
-  other version's index (4.10).
-- Until v3.0.0, every v3 page carries a banner: v3 is in development, the
-  current release is v2, its documentation is under `/v2/`; and every v2
-  page carries one that names v2 the current release and links to the
-  v3 documentation (step 6). Then the v2 banner gives the end of v2
-  support instead, and the v3 pages carry none.
-- A v3 page of the release notes (`/releases/vX.Y.Z/` and
-  `/ja/releases/vX.Y.Z/`) of a version that the git tags do not have says
-  that the version is not released yet (`data-banner="unreleased"`), so
-  that a reader does not take it for a release. It links to the
-  GitHub release of the newest stable release, because the notes of that
-  release may not be on `next` yet, and, when the version has a
-  pre-release, to that of the newest one. A version without a tag below a
-  tagged stable release of the same X.Y stops the build, because the tags
-  are incomplete. The versions come from the tags at build time (`site/scripts/lib/release-notes.mjs`, with the
-  functions of `release-state.mjs`), so the run of `site.yml` after the
-  release removes the banner. The v2 banner already names the unreleased
-  versions.
-  The v3 development notice appears first, followed by the unreleased-note
-  notice in the same neutral area with a small gap. They describe different
-  things: the documentation line and the individual release. A front-matter
-  notice also follows the line notice when no unreleased-note notice replaces
-  it. Neither notice can suppress the development status. `check-v2.mjs`
-  checks every built v3 HTML page, including home, fallback and 404 pages,
-  for the localized notice, its stable documentation link and its order.
-- Items added or changed in v3 say "New in v3" or "Changed in v3", as
-  nginx.org and njs mark the version that introduced each directive.
-- Japanese pages live under `/ja/`, from `docs/ja/<path>.md`. An
-  untranslated page shows the English text with the site’s fallback notice.
-- `<html lang>` on every page, `lang="en"` on English passages in Japanese
-  pages (WCAG 3.1.1, 3.1.2), and `hreflang` links to the page itself and
-  the other language with absolute URLs, English as `x-default` (Google
-  Search Central). Search keeps one index per version and language.
-- Japanese copy has no space typed between Japanese and Latin characters;
-  `text-autospace` in the site stylesheet adds the gap. No em dashes or emoji; parentheses only for identifiers and
-  first uses of abbreviations (owner's practice).
+Moved to [Versions and languages](../../../site/README.md#versions-and-languages) in `site/README.md`.
 
 ### 3.5 Diagrams and samples
 
-The site carries many diagrams and
-samples (decided on 2026-10-15), especially for the content towards v3. This section plans them:
-which diagrams, the tool, the samples, and how both are kept true.
-
-#### Diagrams
-
-Each diagram names the source it describes, at `next` 73fc9098f
-(2026-10-15) unless a later commit is given.
-
-| Diagram | What it shows | Source it describes | Page |
-|---|---|---|---|
-| Request phases | nginx's HTTP phases in order; in which of them ngx_mruby runs a handler from a file and an inline one (post-read, server rewrite, rewrite, access, content, log); `mruby_set` inside the rewrite module's script; where the header and body filters and the SSL handshake handler come; the directive for each; and, for TCP and UDP, the one stream handler | `src/http/ngx_http_mruby_module.c` lines 635 to 718 (`ngx_http_mruby_handler_init`), 1453 to 1525 (`mruby_set` through `ndk_set_var`), 428 (the certificate callback); `src/stream/ngx_stream_mruby_module.c` line 760 (`NGX_STREAM_ACCESS_PHASE`); the `ngx_http_phases` list of nginx 1.31.6 | Concepts: phases |
-| Filter chain | ngx_mruby's header filter and body filter in nginx's two filter chains, after nginx's not-modified header filter and its range and copy body filters and before the filters of nginx's other modules; what each receives; that the body filter reads a response of known length as one buffer and passes a response without `Content-Length` on unread | `src/http/ngx_http_mruby_module.c` lines 1666 to 1676, 1824 to 1844 | Concepts: phases; Reference: directives |
-| Non-blocking wait | `Nginx::Async.sleep` in a handler: the handler's fiber yields, a timer goes into nginx's event loop, the worker serves other connections, and the timer's handler resumes the fiber | `src/http/ngx_http_mruby_async.c` lines 356 to 403 (`ngx_mrb_async_sleep`), 309 to 341 (`ngx_mrb_timer_handler`), 240 to 307 (`ngx_mrb_post_fiber`), 186 to 238 (`ngx_mrb_run_fiber`) | Concepts: async |
-| One `mrb_state` per worker | the `mrb_state` that nginx opens for an `http {}` block while it reads the configuration; the copy that each worker has after the fork; `mruby_init_worker` and `mruby_exit_worker`; what persists in a worker between requests (globals, constants, methods, classes); that only `mrb->exc` is cleared; that workers share nothing in Ruby, except the shared dictionary of v3 (`mruby_shared_dict`, #898) | `src/http/ngx_http_mruby_module.c` lines 999 to 1023 (`mrb_open`), 724 to 727 (`ngx_mrb_state_clean`), 601 to 633 (worker start and exit) | Concepts: lifetimes |
-| Build layout | `build_config.rb` and mruby's `rake` producing `libmruby.a`; `./configure` writing `config` and `Makefile` from `config.in` and `Makefile.in`; nginx's `--add-module` or `--add-dynamic-module` producing a static binary or one module file that holds `ngx_http_mruby_module`, `ngx_stream_mruby_module` and ngx_mruby's upstream keepalive module; where `ngx_devel_kit` comes in | `config.in` lines 1 to 81 (the dynamic and the static branch, and `have=NDK_SET_VAR` for `ngx_devel_kit`), `Makefile.in` lines 27 to 28, 103 (nginx's configure with `--add-module=$(NDK_ROOT)`) and 118, `configure.in` lines 190 to 194 (`NDK_ROOT`), `build.sh`, `build_config.rb` | Reference: build |
-| Agent proxy: the request (v3) | a client request through the server rewrite handler (the client key; 401 with a JSON body before any upstream), the access handler (the `model` of the body, the allowlist and the budget; 403 and 429; the upstream and the provider credential), and `proxy_pass` with the `Host` and SNI of the chosen provider; on an upstream 529, `error_page 529 = @name` to the location of another provider | [v3-plan, "Agent proxy: the v3 use case"](./v3-plan.md#agent-proxy-the-v3-use-case); for what exists today, `test/conf/conf.d/60-agent-proxy.conf` and `test/t/cases/agent_proxy.rb` | Guides: agent proxy |
-| Agent proxy: the streamed response (v3) | the provider's server-sent events relayed to the client byte for byte as they arrive; the event filter framing events in C and calling Ruby once per listed event; the usage read from `message_start` and `message_delta`, or from the terminal `response.*` event; the counters of the shared dictionary charged when the response ends or is cut; the log handlers before `access_log`; the first-byte deadline and `proxy_read_timeout` as the idle timeout | the same section of the plan, its feature rows 7a to 7c, of which 7a and 7c exist on `next` | Guides: agent proxy |
-| Agent proxy: the endpoints (v3) | what the proxy answers itself (`GET /v1/models` from the client's allowlist; its own 401, 403, 429 and 504), what it passes through unchanged (`POST /v1/messages`, `POST /v1/responses`, their streams, upstream errors with their bodies), and that it refuses `Upgrade` | the same section of the plan, "Protocol scope" | Guides: agent proxy |
-
-The three agent proxy diagrams show v3 features of which some are not merged
-yet. Until v3.0.0 they carry the label "New in v3, in development" and sit under the banner of 3.4. Each element says whether it exists today
-(the recipes of `test/t/cases/agent_proxy.rb`, or the case that the element
-names) or which step of the plan adds it (7b to 7e), with the symbols of the
-owner's practice (4.2): a filled circle for what exists, a dashed ring for a
-later step, and a legend beside the diagram. No element is at the next step, so
-none has the ring of that step. They describe the plan until the features
-merge, and then the source lines.
-
-**Tool: labels in HTML, lines and symbols in SVG, as the owner's sites draw
-their figures.** Each diagram has two parts:
-
-- The drawing, `site/src/diagrams/<name>.svg`: lines, boxes, arrows and
-  symbols only, with classes that refer to the tokens and no `<text>`
-  element. A diagram with a narrow arrangement may have a second drawing
-  for it; without one, the narrow arrangement shows the labels alone.
-- The labels: a fenced block with the language `diagram` in the Markdown of
-  the page, which names the drawing on its first line and gives one label
-  per line as `key: text`. The keys are fixed by the drawing.
-
-The generator of 5.2 turns the block into an HTML `figure`. The figure
-holds a grid with `role="img"` and an `aria-label` taken from the caption,
-which holds the drawing, inlined and hidden from screen readers, and each
-label as HTML text, placed over or beside the drawing by the grid; the
-`figcaption` stays outside the element with `role="img"`, whose children
-are presentational, so that screen readers read the source lines too
-(step 3). The
-three ways compared:
-
-| | Labels in HTML, drawing in SVG | SVG with its own text | Mermaid |
-|---|---|---|---|
-| Reading without JavaScript (5.1) | yes: the generator writes HTML and inline SVG | yes | no, unless a browser runs in the build: `astro-mermaid` 2.1.0 does "client-side rendering", and `rehype-mermaid` 3.0.0 "uses Playwright" outside browsers |
-| Colors from the tokens in both themes | yes: the classes refer to the tokens | yes, with the colors repeated inside each file for GitHub | no: Mermaid's theming engine "will only recognize hex colors", and `rehype-mermaid`'s inline SVG output does not support its `dark` option |
-| A vertical arrangement below 640 px (4.9) | yes: the labels move with CSS over a second drawing | a second file per arrangement | no: one layout for every width |
-| Size of the labels | the page's text, 14 px or more at every width, enlarged by 200% text (WCAG 1.4.4) | scales with the drawing, so it depends on the width | scales with the drawing |
-| Japanese labels (Q2) | from the Japanese page itself | a second file per language | a second source per language |
-| On GitHub | the block reads as a list of its labels; the drawing is not shown | shown as an image | rendered |
-
-The site uses the first way. It is the owner's practice: the corporate
-site's design document sets figure text in HTML and draws only lines and
-symbols in SVG, the corporate site's diagram components and the landing
-page's figure components contain no SVG `<text>` element, and the profile
-site's charts are HTML and CSS (4.2). Its cost is a small layout per
-diagram and arrangement, and that GitHub shows the label list instead of
-the picture; the facts of each diagram are also in the text (below), so
-`docs/` reads completely on GitHub. Mermaid becomes the tool if the
-hand-drawn diagrams fall behind the code (the check below lists them).
-
-**Japanese labels.** The diagram block of `docs/ja/<path>.md` gives the
-Japanese text for the same keys, so the Japanese page takes its labels from
-its own translation (Q2). The generator stops the build when the Japanese
-block lacks a key of the English block or has one that the English block
-does not have. Until a page is translated, the site's fallback route shows the
-English page, labels included. Japanese labels wrap by phrase with `<wbr>`
-and `keep-all`, as the corporate site's figure text does. Step 5 checks that every diagram on `/ja/` takes its labels from
-`docs/ja/` and that no label overflows its place in the two patterns of
-"Site design acceptance" (402 and 1440 px).
-
-**Drawing rules**, after the owner's practice (4.2) and 4.11:
-
-- Boxes and lines in `border-strong`, strokes of 1.5 to 2 px with round
-  caps and `vector-effect: non-scaling-stroke`, so that lines keep their
-  width when the drawing scales; labels in `text` or `text-muted`, never in
-  a diagram color; the accent on at most two marks; no shadow, gradient or
-  hover. Directive, function and file names are in the monospace face.
-- A line joins two elements only where the diagram states a relation
-  between them, such as an order or a flow. A diagram of kinds, such as
-  the agent proxy endpoints, draws no line between its items, in either
-  arrangement (chosen here, after the review of #622).
-- Labels are short HTML text at 14 or 15 px (the caption and navigation
-  sizes of 4.4), where the owner's figures go down to 13 px; details go
-  into the text around the diagram.
-- A diagram fits one screen at 402 by 664 and at 1440 by 900 px, so that the
-  reader sees it whole, and takes a vertical arrangement below 640 px
-  instead of scrolling sideways (4.9).
-- Each diagram has a caption that says what it shows, and the facts it
-  shows are also in the text or a table (WCAG 1.1.1). The figure's
-  `aria-label` says what the diagram shows, and the drawing is hidden from
-  screen readers, as on the corporate site.
-
-**Keeping them true.** Under a diagram's caption, a note gives the source
-it describes and when: a lead line with the commit and its date, then one
-item per file with its lines, for example "`src/http/ngx_http_mruby_module.c`
-lines 635 to 718", at the caption size of 14 px (step 3, the
-review of 2026-10-29). A check reads these lines: it
-fails when a named file or line range no longer exists, and lists in the
-run summary every diagram whose lines changed since its commit
-(`git log -L <start>,<end>:<file> <commit>..HEAD`). The session that
-redraws or confirms such a diagram moves the commit and the date.
-
-#### Samples
-
-**How a sample is made.** A sample is a `server {}` fragment in
-`test/conf/conf.d/`, its script in `test/html/`, and a case in
-`test/t/cases/` that compares the whole response body and the headers that
-the page shows, written as
-[docs/test](../test/README.md#add-a-test-as-a-fragment-and-a-case-file)
-describes. The generator copies the configuration, the script, the request
-and the response that the case compares into the page, as it does for the
-home page example (3.3, item 8), with a line that names the case and the
-date of the last commit to those files. Nothing is copied by hand, and the
-generator stops the build when a referenced file or case is missing.
-`examples/<use>/` of Pillar F packages the same configuration and script
-with a `compose.yaml` for readers who want to run them, and its CI job
-compares the output with the same expected response.
-
-A sample whose case needs a module that is not part of ngx_mruby, and that
-CI therefore runs only in the runs that build every cell of the matrix,
-says so with the line `ci: full-matrix` in its block: the line under the
-sample then names those runs. The observability guide is the one such
-sample ("OpenTelemetry" in [docs/test](../test/README.md#opentelemetry)).
-The line under any other sample does not say when its case runs: the test
-suite runs the case in every run of the suite, and CI runs the suite for a
-change of the code or the tests and every night, not for a change of the
-docs or the site alone ("Which jobs a run starts" in
-[docs/test](../test/README.md#which-jobs-a-run-starts)).
-
-**One sample per use case of [docs/use_case](../use_case/README.md):**
-
-| Use case | Today | As a sample |
-|---|---|---|
-| Hello world | `mruby_content_handler` with `Nginx.echo` | a fragment and a case that compares the body |
-| Reverse proxy | `mruby_set` picks a backend for `proxy_pass` at random | a fragment with two backends; the case checks that both answer |
-| Change to maintenance mode with Redis | needs `mruby-redis`, which `build_config.rb` comments out | a sample when `mruby-redis` is back in the default build (the queue of [HANDOFF](../HANDOFF.md#queue)) and the test job runs a Redis server; until then, the page marks the example as untested |
-| Markdown web page | needs `mruby-discount`, which `build_config.rb` comments out | a sample when a CI job builds that gem; until then, the page marks the example as untested |
-| Output filter converting Markdown to HTML | relies on `mruby_output_filter`, a configuration error since its removal | rewritten with `mruby_output_body_filter`; its filter part becomes a sample on the default build, the Markdown part waits as the use case above |
-| File based access list | `mruby_access_handler` reads a deny list | a fragment with a list file in `test/html/` and two locations; the cases expect 403 for a listed client and 200 for another |
-| File server like Dropbox link | needs `mruby-redis` | as the maintenance mode use case |
-
-**Guides.** Each `/guides/<task>/` page of 3.2 carries at least one sample
-with its case. The fragments that already pin such behavior are reused
-where they fit, for example `test/conf/conf.d/stream/40-stream.conf` for
-TCP and UDP.
-
-**v3 samples for the agent proxy.** The agent proxy page starts with the
-recipes that `test/t/cases/agent_proxy.rb` checks today: the client key
-checked in a server rewrite handler with a JSON 401, routing by the `model`
-of the body and the credential replaced in an access handler, a 403 for a
-model without an upstream, `limit_conn` per client key with a JSON 429, an
-upstream 529 passed to the client, and a log handler that reads
-`$upstream_status`. Those cases do not compare whole responses: the client
-of the test, `test/t/cases/_agent_proxy_client.rb`, prints one summary line
-per request, and the case compares that line. For the 401, the 429 and the
-529 the line holds the status, the content type and the whole JSON body; for
-routing, the status, the upstream port and the credential that reached the
-upstream; for the 403, the status alone; and for the log handler, the fields
-of the access log line. The page shows the configuration, the script and
-these compared values, labeled as such, and no other part of a response.
-Step 4 moves the expected values out of the case into files next to the
-scripts, which the case reads and the generator copies, so that nothing on
-the page is copied by hand. The samples of the planned features (`body_json`
-and the event filter of step 7b, timers and Redis of 7d, the reference proxy of
-7e) appear when the feature and its test merge; a page never shows a sample
-of a feature that has not merged. The shared dictionary of 7a (#898) and the
-first-byte deadline of 7c (#899) have their samples in the directive reference. Until v3.0.0, each v3 sample carries the
-label "New in v3, in development".
+Moved to [Diagrams and samples](../../../site/README.md#diagrams-and-samples) in `site/README.md`.
 
 ## 4. Visual direction
 
-[`site/DESIGN.md`](../../site/DESIGN.md) is the single source of the
+[`site/DESIGN.md`](../../../site/DESIGN.md) is the single source of the
 design rules of the site since the rebrand (the decision of
 2026-12-07 under "Decisions" in `docs/HANDOFF.md`): its colors, type,
 layout, shapes, motion, components and the rules against generated-design
@@ -877,355 +668,7 @@ home page, only the roles and the code layout that the page has.
 
 ### Code, identifiers and lists that read the same on a phone (2026-12-07)
 
-Since the rebrand (2026-12-08), the measured table of the home pages is the
-one exception to "Stacked or scrolling tables" under "Not adopted" below:
-it becomes one row per scenario on phones (`site/DESIGN.md`, "Layout").
-
-The review of the screens of #934 found six places where a reader at 402 px
-cannot do what the page asks: read an identifier as one word, tell a
-continued line of code from a new line, read the numbers of the table of
-instructions per request as separate columns, see the same example the same
-length in both languages, find the guides in the order in which the
-documentation index presents them, and tell the ten links of the future use
-cases apart. Four of the changes were decided on 2026-12-07: the right
-edge gives way to an identifier, column headers take the text face, code
-takes the same line height in Japanese, and wrapped code takes a hanging
-indent, with the visual lines that it adds ("Decisions" of
-`docs/HANDOFF.md`). The amount of the indent, three characters, was chosen
-by measurement, below. A review of #939 found the faults that this section
-also records as fixed: the caps of the indent, the lines of spaces in
-wrapped code, the time of a theme switch, the destination and the names of
-the use-case links, and the right-edge exception. This section records the sources
-read, the principles adopted and not adopted, and the measurements; the
-earlier rules that it changes are rewritten where they stand (4.3, 4.4,
-4.6, 4.9, the section of 2026-11-25, "Reading the planned use cases" and
-5.4). Values were measured in WebKit at 402 by 664 px and in Chromium at
-1440 by 900 px (patterns of "Site design acceptance"), with the Japanese
-face set to Noto Sans JP as `check-styles.mjs --ja-face noto` does, and at
-320 px and at 200% code text where reflow was at stake.
-
-Sources read on 2026-12-07:
-
-- W3C, CSS Text Module Level 3, https://www.w3.org/TR/css-text-3/
-  (5.1 `word-break`, 5.3 `hyphens`, 5.4 `overflow-wrap`, 5.5 line breaking
-  details; `white-space: pre-wrap` and `break-spaces`)
-- W3C, Requirements for Japanese Text Layout (JLREQ),
-  https://www.w3.org/TR/jlreq/ (3.1.7 Characters Not Starting a Line,
-  3.1.8 Characters Not Ending a Line, 3.1.10 Unbreakable Character
-  Sequences, item 6, and 3.2.6, item 1: a Western word is not broken across
-  lines except where hyphenation is allowed)
-- Unicode Standard Annex #14, Revision 57,
-  https://www.unicode.org/reports/tr14/ (LB13, LB15d, LB28, HY)
-- W3C WAI, Understanding SC 1.4.10 Reflow,
-  https://www.w3.org/WAI/WCAG22/Understanding/reflow.html
-- W3C WAI, Understanding SC 1.4.8 Visual Presentation,
-  https://www.w3.org/WAI/WCAG22/Understanding/visual-presentation.html
-- W3C WAI, Understanding SC 2.4.4 Link Purpose (In Context) and SC 2.4.9
-  Link Purpose (Link Only),
-  https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context.html,
-  https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-link-only.html
-- W3C WAI, Understanding SC 3.2.3 Consistent Navigation,
-  https://www.w3.org/WAI/WCAG22/Understanding/consistent-navigation.html
-- WHATWG HTML Standard, the `hreflang` attribute,
-  https://html.spec.whatwg.org/multipage/links.html#attr-hyperlink-hreflang
-- Digital Agency design system, typography,
-  https://design.digital.go.jp/dads/foundations/typography/, and table,
-  https://design.digital.go.jp/dads/components/table/usage/
-- GOV.UK Frontend, table mixin,
-  https://raw.githubusercontent.com/alphagov/govuk-frontend/main/packages/govuk-frontend/src/govuk/components/table/_mixin.scss;
-  GOV.UK Design System, spacing,
-  https://design-system.service.gov.uk/styles/spacing/, and tag,
-  https://design-system.service.gov.uk/components/tag/
-- GOV.UK publishing guidance, Add links (the page gives no date),
-  https://guidance.publishing.service.gov.uk/writing-to-gov-uk-standards/writing-guidelines/add-links/
-- U.S. Web Design System, table, collection and side navigation,
-  https://designsystem.digital.gov/components/table/,
-  https://designsystem.digital.gov/components/collection/,
-  https://designsystem.digital.gov/components/side-navigation/
-- Nielsen Norman Group, "Alphabetical Sorting Must (Mostly) Die",
-  https://www.nngroup.com/articles/alphabetical-sorting-must-mostly-die/
-- Expressive Code, Word Wrap,
-  https://expressive-code.com/key-features/word-wrap/
-- PEP 8, indentation, https://peps.python.org/pep-0008/
-- Matthew Butterick, Practical Typography, Tables,
-  https://practicaltypography.com/tables.html
-- MDN, `container-type` and `font-variant-numeric`,
-  https://developer.mozilla.org/en-US/docs/Web/CSS/container-type,
-  https://developer.mozilla.org/en-US/docs/Web/CSS/font-variant-numeric
-
-Adopted:
-
-- **A Latin identifier inside Japanese text is a word.** It breaks only at
-  the browser's own break opportunities (UAX #14), and inside the word only
-  when it is wider than the line (`overflow-wrap: anywhere`, CSS Text 3
-  5.4). Western words are not divided at the end of a line except at
-  hyphenation points (JLREQ 3.1.10 item 6, 3.2.6 item 1). Japanese
-  characters still wrap one by one (`word-break: normal`, `line-break:
-  strict`), and no `keep-all` or `<wbr>` is added to prose. `word-break:
-  break-all`, which allows a break between any two letters (CSS Text 3
-  5.1), is removed from inline code; its selector also reached the code
-  blocks inside list items of the Japanese pages. The generator puts
-  `<wbr>` into long names only in headings and table cells, where a name is
-  often wider than its box; in prose those `<wbr>` added breaks that the
-  reader did not need. Breaks after a hyphen, a slash or a dot remain: CSS
-  keeps a break after U+002D under `hyphens: none` (5.3), and
-  `white-space: nowrap` would overflow at 320 px (WCAG 1.4.10).
-  On the Japanese pages at 402 px, the breaks between two letters or digits
-  inside inline code went from 4254 to 49, and those inside a name that
-  fits the line from 3859 to 2; at 1440 px from 1988 to 5. The breaks
-  after a hyphen, a slash or a dot inside inline code went from 1013 to
-  1353 at 402 px, since a long name now breaks there instead of between
-  letters.
-- **A continued line of code starts to the right of the text of its own
-  line.** Expressive Code's `preserveIndent` and `hangingIndent: 3` indent
-  the wrapped part from the line's own indentation, and copying keeps the
-  original line (Expressive Code, Word Wrap); a continued line is indented
-  further than the body of its block (PEP 8). The site indents
-  continued lines and accepts the visual lines that this adds; the
-  amount, three characters, was chosen by measurement. The examples indent
-  by 2 (Ruby, JSON) and 4 (nginx). Images of 1, 2 and 3 characters were
-  compared, and the continued lines that start where another line of the
-  same block starts its text were counted on every v3 page at 402 px: 2
-  with 1, 560 with 2 and 4 with 3. Two puts a continued line where the
-  child lines of a Ruby block start; one moves it by 9 px only. The sh and
-  console blocks of the site hold commands and scripts, not terminal
-  output, so they keep the indentation too.
-- **The indent stops where a deep line still has room.** Meaningful
-  indentation should shrink when text is enlarged (WCAG 1.4.10,
-  Understanding). The indent stops at 15 characters, and at 5 while the
-  code area holds fewer than 32 characters (200% text, or 320 px, on a
-  phone; the samples of the home page hold 33 and 35 at 402 px, and a
-  narrow cap there put lines indented by 4 left of their text). Both caps
-  are odd, so a capped continued line does not stand where a line indented
-  by 2 or 4 starts its text, and 5 keeps a line indented by 4 continuing
-  right of its text. Capping at half of the code area left about 8
-  characters for the text of a deep line at 200%; with these caps the
-  narrowest room is 9.9 characters in `check-code-layout.mjs` (10.8 at 200%
-  and 18.6 at 320 px on nine code pages; a narrow cap of 3 gave 14.2 and
-  23.4 but put lines indented by 4 left of their text). While the code area holds 36 characters, more
-  than the deepest indent of the examples (27 spaces), the indentation of
-  a line is `white-space: pre`, so that a line does not start with a
-  visual line of spaces alone; below that the indentation wraps and never
-  crosses the edge.
-- **No visual line of spaces in the middle of a line of code.** A run of
-  spaces in a line, such as the spaces before an aligned comment, hangs at
-  the end of a visual line (`white-space: pre-wrap`, CSS Text 3), and the
-  line clips what hangs past its edge (`overflow-x: clip`), which WebKit
-  otherwise counted as overflow at 200% on `/reference/ruby/` and
-  `/releases/migration/`. `break-spaces` on the whole line made such runs
-  a visual line of their own, so that the comment read as a separate line
-  after an empty one (15 such lines at 320 px and 108 at 200% on seven
-  code pages; 0 now). The indentation at the start of a line keeps
-  `break-spaces`.
-- **The indent of a line is a class, not a custom property.** Expressive
-  Code writes `style="--ecIndent:Nch"` on every line; `ec.config.mjs` turns
-  it into the class `ec-indent-K` (K the indent, capped at 15) and
-  `data-ec-indent="N"`, and `site.css` gives each class its padding and
-  text-indent. A custom property on every line, inherited by every token
-  of the line, and a container unit on every line made Chromium resolve
-  every line again when the theme or the width changed. On
-  `/reference/ruby/` (689 lines), Chromium at 402 px with a CPU four times
-  slower, median of 5, a click on the theme button (Event Timing) takes
-  184 to 216 ms before the indent (medians of runs on different hours),
-  264 ms with the first form of the indent, and 200 to 224 ms now (single
-  clicks up to 240 ms); a change of the page width that does not cross the
-  narrow cap 31, 93 and 32 ms, and one from 402 to 320 px, which crosses
-  it, 36 ms before and 64 to 75 ms now. About 16 ms over the base are the
-  rules of the indent classes: without the classes the click took 184 ms.
-  The theme switch of that page stays at or a little above the 200 ms of a
-  responsive interaction on a slowed phone; other pages stay near or below
-  120 ms.
-- **Code blocks are set the same way in both languages.** Their content is
-  monospace Latin text: no line of code on the site has kana or kanji. They
-  take a line height of 1.5 in both languages (`--leading-code`), as the
-  Digital Agency design system sets all of its Mono styles at 150%.
-  Japanese body text keeps 1.8. The value also stays at the 1.5 that WCAG
-  1.4.8 (AAA, paragraphs) asks of text. Code blocks set `line-break:
-  normal` in both languages: WebKit applies one set of break rules for
-  `auto` and another for an explicit value, and the Japanese pages
-  inherited the `strict` of their body text, so the same example wrapped
-  differently on the two pages; the `word-break: break-all` of inline code
-  also reached the code blocks inside list items of the Japanese pages
-  until it was removed. At 402 px on the v3 pages, `normal` gives
-  9750 visual lines and 568 breaks inside a word, the inherited values 9795
-  and 688. The title row of a code block may hold Japanese, so it keeps the
-  navigation line height; the frame of a block with a title is therefore
-  about 3 px taller on a Japanese page, and `check-code-layout.mjs`
-  compares the `pre`.
-- **Column headers of tables are in the text face, and the monospace face
-  is for the numbers of the cells.** A numeric column header is
-  right-aligned like its column, and tabular figures apply to numeric cells
-  only (GOV.UK Frontend, table mixin; the U.S. Web Design System's table
-  asks no monospace face for numbers that are not added up). Header digits
-  still align through `font-variant-numeric: tabular-nums` (MDN). A version
-  number in a data cell stays monospace (4.3, item 2).
-- **Numbers in adjacent columns are visibly apart.** Larger cell margins
-  are the most effective way to make a dense table legible (Butterick).
-  The home table keeps 402 px without scrolling (4.9) and adds `--space-4`
-  before its last column only, which keeps the page free of sideways
-  scrolling at 320 px. At 402 px the numbers of the head release and of
-  the change stand 16 px apart (12 px before), short of GOV.UK's 20 px.
-- **The guides follow the order of the documentation index, in both
-  languages.** Navigation is grouped by reader task ("Site design
-  acceptance"). An alphabetical order helps only readers who already know
-  the exact name (Nielsen Norman Group). The index presents the guides as
-  tasks, install first and the unverified design and the planned uses
-  last. `SIDEBAR_ORDER` holds the order, and `check-v2.mjs` compares it
-  with the links of the built index. Ordering the same way in both
-  languages keeps the previous and next links and the position after a
-  language switch the same (WCAG 3.2.3). At 1440 by 900 px in English, the
-  guides below the fold are now edge-control and the use cases of v2,
-  instead of tcp and upstream-headers; readers miss what is below a long
-  list (U.S. Web Design System, side navigation).
-- **The open menu shows the current page.** On a phone the sidebar is a
-  menu that is closed when the page opens; the sidebar's script scrolls the
-  current row into view when the menu opens, not only on load.
-- **Every link says where it leads, and a Japanese page says when the
-  destination is in English.** The purpose of a link must be clear from its
-  text or its programmatic context, and a preceding heading is not part of
-  that context (WCAG 2.4.4; technique H80 is advisory). Links to different
-  destinations get different text, links to the same destination
-  consistent text (WCAG 2.4.4 and 2.4.9). Link text is not reused for
-  different pages, and a link to a page in another language says so
-  (GOV.UK, Add links). `hreflang="en"` is added, but it is advisory (HTML
-  Standard), so the visible text carries the language. The links of the
-  future use cases lead to the row of the use case in the ledger of
-  `docs/proposals/edge-control.md`, an `<a id="row-...">` in its first
-  cell, which GitHub keeps as `user-content-row-...`. One rule for their
-  text in both languages, on the home page and in the guides: it holds the
-  name of the row as the ledger gives it, which the reader finds there;
-  Japanese adds the name of the Japanese guide and the language,
-  「<Japanese name>」の行を英語で読む：<row name>.
-
-Not adopted:
-
-- **Inline code as `inline-block`.** An atomic inline creates break
-  opportunities on both sides (CSS Text 3 5.5), which put a Japanese comma
-  at the start of a line.
-- **`white-space: nowrap` or U+2011 for identifiers.** nowrap overflows at
-  320 px and 200% (WCAG 1.4.10). U+2011 changes the copied text.
-- **Line numbers for code blocks.** They add a dependency and take three or
-  four of about 38 characters per line at 402 px.
-- **Japanese code at 1.7.** It made the same example about 12% longer on
-  the Japanese page, and English code at 1.7 would be looser than English
-  body text.
-- **The indentation of code as `white-space: pre` at every width, or as an
-  `inline-block` capped at half of the code area.** The first scrolled 6
-  blocks sideways at 200% text; the second left as many lines whose first
-  visual line holds only indentation (79 at 402 px).
-- **The indent capped with viewport units, or steps of the cap set on each
-  block.** The cap of viewport units does not follow text that is
-  enlarged in the code alone; a custom property for the cap, changed by
-  container queries on each block, made the width change take 150 ms.
-- **`hanging-punctuation: allow-end` on Japanese text.** It cut the lines
-  that start with 、 or 。 at 402 px from 13 to 4 in WebKit, but the hanging
-  marks end 6 px from the edge, inside the 20 px gutter of 4.5.
-- **`--space-5` in every column of the home table.** It widened the
-  English table to 327 px and scrolled the page sideways at 320 and 340 px.
-- **Stacked or scrolling tables** (U.S. Web Design System; Digital
-  Agency). 4.9 and the decision of 2026-11-25 keep this table at 402 px
-  without scrolling.
-- **Ordering the guides by their titles.** Sorted with
-  `Intl.Collator('ja')`, the Japanese titles fall into Latin, kana and
-  kanji runs, not into kana order. English titles begin with verbs.
-- **Distinguishing the links only with `aria-label`.** Sighted readers
-  would still see ten identical links.
-- **Removing the status label of a use case or the status word from its
-  first Japanese sentence.** The label is the status (GOV.UK, tag; the
-  decision of 2026-11-25). In Japanese, the word marks what does not exist
-  yet, as "could" and "would" do in English, and the build's check of the
-  ledger depends on it. The repetition is kept on purpose.
-- **The last line of a link or a paragraph as a criterion.** The rule on
-  one or two characters on the last line applies to h1 to h4 only
-  (decision of 2026-11-27).
-
-Known, not fixed here:
-
-- A break after a hyphen, slash or dot inside an identifier
-  (`3.0.0-|alpha.4`).
-- Lines whose first visual line holds only their indentation, where the
-  code area holds fewer than 36 characters: 840 in all the conditions of
-  `check-code-layout.mjs`, of which 692 on the v3 pages with the code text
-  at 200% (8 of them at 402 px) and 6 in the two home samples at 402 px
-  (83 lines on the v3 pages at 402 px before).
-- Gaps of 2 em or more in the middle of a Japanese block whose longest line
-  reaches the edge, which the right-edge check counts and does not fail
-  (402 px, Noto): 1066 lines before and 4265 now. Of these, 976 and 4110
-  stand before a Latin unit that did not fit (names no longer break
-  inside), 64 and 73 before Japanese that does not start a line (small
-  kana, the prolonged sound mark, closing punctuation; JLREQ 3.1.7), 12 and
-  52 before a name that UAX #14 binds to the Japanese before it (no break
-  before a full stop, a quote or a hyphen: LB13, LB19, LB21), and 14 and
-  30 others: lists of quoted names or of versions joined by 、 that move
-  together, and names in table cells (`check-japanese-lines.mjs --middle`
-  lists them).
-- Lines that start with 、 。 or ）, which a name as wide as the line pushes
-  there (the last break of `overflow-wrap: anywhere` falls between the
-  name and the mark): at 402 px in WebKit, 9 -> 13 on `/ja/` and 1 -> 3 on
-  `/v2/ja/` (`check-japanese-lines.mjs` counts them).
-- Two breaks inside a name that fits the line, on `/ja/releases/v3.0.0/`
-  (a page of `NOTES_ONLY` until #970): `.waitp|id` and `.locatio|n` after 、. UAX #14
-  allows no break before the full stop (LB13) and 、 does not start a line,
-  so 、 and the name form one unit wider than the room left, and
-  `overflow-wrap: anywhere` breaks the name.
-- At 320 px in WebKit, the box of inline code (with its padding) crosses
-  the right edge of its paragraph by 2 to 4 px in 8 places on the 57
-  Japanese pages (1 before), as long names no longer break inside; no page
-  scrolls sideways.
-- At 320 px, the home table crosses the 280 px text box by 15 px into the
-  gutter (11 px before the change), without a page scroll.
-- A numeric column header written as code in the Markdown (`b3df70f` in
-  the performance table of `/releases/v2.7.1/`) stays monospace, as code
-  (4.3, item 2).
-- On `/v2/ja/`, failures of `check-japanese-lines.mjs --v2-ja` that
-  predate this section, in the Japanese release notes of v2 on `master`
-  (a heading that ends with one character on the release notes of v2.7.1
-  to v2.7.3, an h3 of v2.7.1 at 1440 px); `check:ci` checks `/v2/ja/`
-  itself. The English pages of v2 under `/v2/ja/` no longer fail on their
-  English titles: since #952 the check measures only their notice.
-
-Checks:
-
-- `check-css.mjs`: no `word-break: break-all` in the built CSS.
-- `check-japanese.mjs`: no `<wbr>`, U+200B or U+00AD between Latin
-  characters outside headings, table cells, code blocks and figures (their
-  captions included in prose).
-- `test-sync-docs.mjs`: `<wbr>` in names of headings and table cells only.
-- `check-japanese-lines.mjs`: at 402 px, no line break between two
-  letters, digits or underscores of a Latin name in inline code or a link
-  that fits its block; the exception of the right edge (4.9), with the
-  first unit of the next line; the counts of blocks that take it, of lines
-  that start with closing punctuation (JLREQ 3.1.7) and of the gaps in the
-  middle of blocks by what follows them, printed, not failed (`--middle`
-  lists the gaps that no unit explains); `--v2-ja` measures the Japanese
-  release notes under `/v2/ja/` in full; on the v2 pages that show the
-  English text under the notice `v2-english`, it measures only that
-  notice, as it does on the English fallback pages of v3.
-- `check-code-layout.mjs`: at the text size of the patterns, no continued
-  line that the narrow cap puts left of its text; every continued line of a wrapped code line
-  starts at least half a character right of the first non-space character
-  of its logical line, measured from the rendered positions, with lines
-  whose first visual line is only indentation, lines at the indentation
-  cap (by `data-ec-indent`) and breaks inside JSON tokens counted
-  separately; no visual line of spaces only after the first of a line; the
-  narrowest room for the text of a continued line is printed; and the same code
-  block, as wide on both pages, has the same height on the English and the
-  Japanese page.
-- `check-styles.mjs`: no `th` starts with the monospace face, and `td.num`
-  does; the line height of code blocks is 1.5 times their font size; at
-  402 px, the text of two cells of numbers side by side in a table row is
-  at least 16 px apart.
-- `check-v2.mjs`: the guides of the sidebar follow the order of the first
-  links to them in the index, and the English and Japanese orders match;
-  at 402 by 664 px in WebKit, the row of the current page is in view once
-  the menu opens.
-- `check-home.mjs`: no two links in `main` share a text with different
-  destinations; on `/ja/`, a link to an English Markdown file on GitHub
-  says 英語 and has `hreflang="en"`; each link of a future use case leads
-  to the `<a id="row-<data-use-case>">` of its row in
-  `docs/proposals/edge-control.md` and holds the name of that row; the
-  built guides link every row of the ledger, the English one with the row
-  name and the Japanese one with the text of the Japanese home page.
+Moved to [Code, identifiers and lists that read the same on a phone](../../../site/DESIGN.md#code-identifiers-and-lists-that-read-the-same-on-a-phone) in `site/DESIGN.md`.
 
 ## 5. Tooling
 
@@ -1267,139 +710,11 @@ detection, or that pinned versions do not keep Starlight stable.
 
 ### 5.2 Repository layout
 
-- `site/` on `next`: `package.json`, `package-lock.json`,
-  `astro.config.mjs`, the home pages `src/content/docs/index.mdx` and
-  `ja/index.mdx`, site-owned layouts and components, `src/styles/tokens.css`, `public/`
-  (logo, favicon, the verification file that Q5 keeps) and `scripts/`
-  (generator and checks).
-- `docs/` stays the English source, `docs/ja/` the Japanese one, both
-  readable on GitHub. The drawings of the diagrams of 3.5 are
-  `site/src/diagrams/<name>.svg`; their labels are in the pages of `docs/`
-  and `docs/ja/`.
-- **The generator** (`site/scripts/sync-docs.mjs`) runs before
-  `astro build`. For each Markdown file under `docs/` except `proposals/`, it
-  writes a page into `site/src/content/docs/`, at the folder of its route,
-  beside the committed home pages, which `.gitignore` keeps tracked while
-  it ignores the rest of the folder: the
-  title from the first heading (a heading with HTML stops the build, 4.4),
-  `lastUpdated` from
-  `git log -1 --format=%cs -- <file>` in the schema’s explicit date field, `README.md` as the folder index, relative
-  links rewritten to site routes, links into `src/` or `test/` turned into
-  GitHub URLs. It turns each diagram block of 3.5 into a figure with HTML
-  labels around the inlined drawing, and copies each sample of 3.5 from the
-  test files that pin it. The generated reference of Pillar
-  F goes the same way. Nothing generated is committed.
-- **Why `next`, not a separate branch**: a documentation change and its
-  rendering are reviewed in one pull request, and its author builds and
-  checks the site with `npm run check:ci` before the review. `gh-pages` shows what a separate branch does over
-  time: no content change since 2016.
-- **v2**: the site workflow checks out `master` and builds its `docs/`
-  with the base `/v2/` (`site/scripts/build-v2.mjs`: the build of `site/`
-  in a copy of it, with `docs/` of `master` and its own search index),
-  into `dist/v2/` beside the v3 build.
-- **At the promotion** (the procedure is "Promoting v3 to master" in
-  `docs/DEVELOPMENT.md` on `master`), the unprefixed v3 build moves from
-  `next` to `master` and the `/v2/` build from `master` to `v2.x`, whatever
-  `next` becomes afterwards, so that pages of an unreleased v3.1 never become
-  the current version. The environment rule of 5.3 moves with them. Step 7
-  writes this into that procedure: in its step 4, a pull request to `next`
-  makes `site.yml` run on and deploy from `master` and build `/v2/` from
-  `v2.x`, and removes `site-v2.yml` and `site-dispatch.yml`; on the day of
-  its step 5, the owner moves the deployment branch rule to `master`; in
-  its step 7, the pull request to `v2.x` points the mirrored copies of
-  those two workflows at `v2.x` and the dispatch at `--ref master`.
-- **Check scripts in Python**:
-  [check_links.py](../../site/scripts/check_links.py) resolves the relative links and
-  heading anchors of Markdown files, and [contrast.py](../../site/scripts/contrast.py)
-  checks the role pairs of "Colors" in `site/DESIGN.md` and the code colors
-  in `tokens.css`. Both
-  run with Python 3 and no packages. The other checks of section 6 are
-  Node.js scripts beside them ("The site" in AGENTS.md).
+Moved to [Repository layout and the generator](../../../site/README.md#repository-layout-and-the-generator) in `site/README.md`.
 
 ### 5.3 Deployment and previews
 
-- `.github/workflows/site.yml` on `next` runs on every push to `next` and
-  on `workflow_dispatch`, not on pull requests, because since
-  2026-11-02 CI is not relied on for what runs locally ("Decisions"
-  of `docs/HANDOFF.md`), and the author of a pull request that touches
-  `site/`, `docs/` or `examples/` runs `npm run check:ci` in `site/`,
-  which runs the checks of the build job and every browser check ("Site
-  CI" in `docs/test/README.md`). Pushes are not filtered by path because
-  `docs/` links to files outside `docs/` and `site/` (`AGENTS.md`,
-  `build_config.rb`, `.github/workflows/test.yml` and others), and the
-  generator stops on a link to a path that git does not track: a merge
-  that removes or renames such a file fails on its push, before it
-  deploys. The build job checks out `next` with full history
-  and `master`, runs `npm ci`, the generator, both builds, Pagefind and the
-  checks of section 6 that need no browser, and uploads the result. The deploy job runs
-  `actions/deploy-pages` (v5.0.1) with `pages: write` and
-  `id-token: write`, one deployment at a time, and only when `github.ref`
-  is `refs/heads/next`; actions are pinned by commit SHA (Pillar G). Step 7
-  adds the deploy job, since a deployment from `next` is refused before
-  the settings below and would fail every push to `next`.
-- **A change to `docs/` on `master`.** `.github/workflows/site-dispatch.yml`
-  on `master`, on every push (not filtered by path, for the reason above:
-  the v2 pages link to files outside `docs/`), calls
-  `gh workflow run site.yml --ref next` with the job's token and
-  `permissions: actions: write`, and fails when it cannot name the run
-  that the dispatch started. A
-  `repository_dispatch` would run on the default branch, where setting 2
-  refuses the deployment; a `workflow_dispatch` runs on the ref it names.
-  GitHub's documentation allows that once the workflow has run, as
-  `site.yml` has on `next` since step 1, but also says that the workflow
-  must be on the default branch (appendix B). The check of step 6 settled
-  it on 2026-10-30 (#656): with `actions: write` the job's token started
-  `site.yml` on `next`, which was not on `master`; with `actions: read`
-  GitHub refused the dispatch with HTTP 403. No token or `site.yml` on
-  `master` is needed. `site-dispatch.yml` triggers only for pushes to `master`, so its copy
-  merged into `next` does not dispatch on a push there.
-- **The v2 documentation before it merges.** The author runs
-  `NGX_MRUBY_V2_TREE=DIR npm run check:ci` in a checkout of `next`, with
-  `DIR` the pull request's checkout, and checks its tracked Markdown
-  links with `check_links.py`. The command builds the v3 pages too,
-  because the v2 pages link to them and the search check needs both
-  indexes. `.github/workflows/site-v2.yml` runs only on "Run workflow"
-  to build and check the selected branch's v2 pages; it does not run on
-  pull requests or pushes.
-  Without `NGX_MRUBY_V2_TREE`, `npm run check:ci` uses `origin/master`, so
-  a change to `site/` that breaks `/v2/` fails locally. On a push to
-  `next`, `site.yml` checks the merged tree before deploying. A push to
-  `master` dispatches that run, which builds from the new `master`.
-- Settings, for the owner, both in step 7 and in this order, which follows
-  the `actions/deploy-pages` README (Security considerations, items 4 and
-  5, quoted in appendix B): with a source branch, the environment's
-  protection rules take precedence over the source branch; with GitHub
-  Actions as the source, GitHub protects the environment by default.
-  1. Switch the Pages source from "Deploy from a branch" to "GitHub
-     Actions" and keep ngx.mruby.org as the custom domain in the settings,
-     since under a custom workflow "no CNAME file is created, and any
-     existing CNAME file is ignored" (GitHub Docs); then enforce HTTPS.
-     `gh-pages` stays as history. The switch may itself add a rule for the
-     default branch, `master`.
-  2. Give the `github-pages` environment a deployment branch rule that
-     allows only `next` (only `master` after the promotion), in place of
-     any rule that setting 1 added. Today the environment has none
-     (`deployment_branch_policy: null`). Without a rule, a workflow pushed
-     on any branch, including the `claude/<topic>` branches that agents
-     push, can publish ngx.mruby.org without the review and the merge
-     conditions of AGENTS.md. The GitHub Pages documentation recommends "a
-     deployment protection rule so that only the default branch can deploy
-     to this environment", but the default branch is `master`, so that rule
-     as written would refuse the deployment from `next`.
-
-  Setting 1 comes first, because a rule for `next` set while the source is
-  still a branch would let a deployment from `next` replace the live site
-  early. The pull request that adds the deploy job passes CI before the
-  settings and merges right after them, since what the site serves in
-  between is not documented.
-- **Previews.** GitHub Pages has no public per-pull-request preview:
-  `actions/deploy-pages` calls its `preview` input "only in alpha currently
-  and is not available to the public". The author of a pull request that
-  touches `site/` or `docs/` builds the site and takes the step 3
-  screenshots locally (`npm run check:ci`, then `npm run preview`), and the
-  run of `site.yml` on the push to `next` uploads the built site as a
-  workflow artifact. A preview on another host needs a token that pull
-  requests from forks cannot use, so it is not proposed now.
+Moved to [Deployment and previews](../../../site/README.md#deployment-and-previews) in `site/README.md`.
 
 ### 5.4 Astro without Starlight (decided 2026-11-01)
 
@@ -1649,7 +964,7 @@ reviews besides that.
 | 8 | agent proxy how-to with `examples/agent-proxy/` (v3-plan step 7, part (e)); the samples of each planned feature of 3.5 as it merges | the how-to page and its samples | the example starts in CI and answers the requests of its README; each new sample names its case; Claude Code and Codex named only after both have run against the reference proxy; a session runs both before `v3.0.0-rc.1` (item 17 of section 7 of the v3 plan), after stating the keys, the models, the number of requests and the estimated cost and getting the owner's permission for that run (done on 2026-12-08 with the version of #945) | nothing |
 
 Steps 1 to 7 are Pillar F's site work, which
-[the v3 plan's step 6](./v3-plan.md#6-order-of-work-decided-2026-10-03-the-priority-paragraph-and-steps-2-4-7-and-8-amended-2026-10-04)
+[the v3 plan's step 6](../v3-plan.md#6-order-of-work-decided-2026-10-03-the-priority-paragraph-and-steps-2-4-7-and-8-amended-2026-10-04)
 runs in parallel from its step 4. Step 2 comes before the pages of step 4,
 because the tokens and the four choices of 4.12 change every page. That plan
 tags `v3.0.0-beta.1` when the migration guide and the examples exist, and
@@ -1762,7 +1077,7 @@ The homepage separates planned v3 uses from working features while keeping
 the routing trial. Its planned-use section describes MCP policy and client
 profiles, model API fallback, AI crawler requests, and cache and telemetry
 hooks, with development status on each item. The bilingual edge-control
-guide and [proposal](edge-control.md) define boundaries and acceptance.
+guide and [proposal](../edge-control.md) define boundaries and acceptance.
 The MCP uses are grouped as protecting, adapting, and guiding/observing; the
 user's AI and the domain backend keep orchestration and the meaning of the
 data. The examples name no product or deployment.
@@ -1775,13 +1090,13 @@ API traffic, MCP traffic, A2A traffic, requests from AI crawlers and agents
 to a site, and the telemetry of the log handler. AI traffic is written only
 where a page needs one term for several kinds, with its scope defined at
 its first use, and LLM only for text language models. [The
-glossary](../glossary.md) holds the terms with their sources.
+glossary](../../glossary.md) holds the terms with their sources.
 
 Japanese text writes AIゲートウェイ, MCPゲートウェイ, AIアプリケーション,
 エージェント, モデル, モデルAPI, リクエスト, AIクローラー and ボット in
 katakana, keeps identifiers (MCP, A2A, API, log handler, JSON field names
 such as `model`) in English, and names Messages API and Responses API in
-full; [用語集](../ja/glossary.md) holds the rule. The home heading is
+full; [用語集](../../ja/glossary.md) holds the rule. The home heading is
 "AIアプリケーションの認証と転送をRubyで制御する。", or "Authenticate and
 route AI applications with Ruby." The paragraph below defines AI applications.
 
@@ -2119,15 +1434,15 @@ Pages settings, the environments and the default branch
 
 | File | Lines | What it holds |
 |---|---|---|
-| [README.md](../../README.md) | 124 | badges, links to `tree/master/docs`, the branch table, a tagline, two samples, the 2014 benchmark, a paper abstract |
-| [docs/README.md](../README.md) | 76 | a copy of the 2018 wiki home page, "Welcome to ngx_mruby Wiki", with a Travis badge |
-| [docs/install](../install/README.md) | 521 | a Docker trial on a 2019 image; the build from source, with nginx 1.15.6 and OpenSSL 1.0.2g in the examples |
-| [docs/directives](../directives/README.md) | 509 | the directive reference |
-| [docs/class_and_method](../class_and_method/README.md) | 1,641 | the Ruby API reference |
-| [docs/use_case](../use_case/README.md) | 311 | seven examples, three external articles |
-| [docs/test](../test/README.md) | 1,066 | the test harness, sanitizers, mock LLM upstream, soak test, callgrind comparison; starts without a heading |
-| [docs/DEVELOPMENT.md](../DEVELOPMENT.md) | 88 | Vagrant on Ubuntu 18.04, subtree updates |
-| [SECURITY.md](../../SECURITY.md) | 56 | supported versions, private reporting |
+| [README.md](../../../README.md) | 124 | badges, links to `tree/master/docs`, the branch table, a tagline, two samples, the 2014 benchmark, a paper abstract |
+| [docs/README.md](../../README.md) | 76 | a copy of the 2018 wiki home page, "Welcome to ngx_mruby Wiki", with a Travis badge |
+| [docs/install](../../install/README.md) | 521 | a Docker trial on a 2019 image; the build from source, with nginx 1.15.6 and OpenSSL 1.0.2g in the examples |
+| [docs/directives](../../directives/README.md) | 509 | the directive reference |
+| [docs/class_and_method](../../class_and_method/README.md) | 1,641 | the Ruby API reference |
+| [docs/use_case](../../use_case/README.md) | 311 | seven examples, three external articles |
+| [docs/test](../../test/README.md) | 1,066 | the test harness, sanitizers, mock LLM upstream, soak test, callgrind comparison; starts without a heading |
+| [docs/DEVELOPMENT.md](../../DEVELOPMENT.md) | 88 | Vagrant on Ubuntu 18.04, subtree updates |
+| [SECURITY.md](../../../SECURITY.md) | 56 | supported versions, private reporting |
 
 ### Rebrand family iteration, 2026-10-29
 
@@ -2249,52 +1564,7 @@ appearance of one isolated section do not establish a coherent reading order.
 
 ### Reading the planned use cases
 
-The lower homepage keeps each use case's heading, status, explanation and
-source link together. Two complete articles share a desktop row; mobile
-uses one column in the same DOM order. A narrow heading-only column does
-not extend beside a long explanation. Each explanation has one paragraph
-for the proposed use and one for its responsibility or constraint. The
-linked design owns the full list of required features.
-
-The link of each use case leads to its row of the use-case ledger in
-`docs/proposals/edge-control.md`: the `<a id="row-<id>">` in the first cell
-of the row, where the features and the status are, not the heading below
-the table. Its text holds the name of that row as the ledger gives it,
-which the reader finds there: "<row name> in the use-case ledger" in
-English, and on `/ja/` 「<Japanese name>」の行を英語で読む：<row name>, with
-the name that `docs/ja/guides/edge-control.md` gives to the row. The
-guides link the rows with the same texts, the English guide with the row
-names, so that links to one place read the same and the ten links read
-differently (WCAG 2.4.4, 2.4.9; GOV.UK, Add links). On `/ja/`, a link
-from the home page to an English Markdown file on GitHub says that the
-destination is in English and has `hreflang="en"`, which is advisory only
-(HTML Standard); the section introduction says once that the ledger is
-in English. This applies to those links of the home page and to the
-links of the guides to the rows of the ledger; the links to release and
-pull request pages, and the other links of the Japanese guides to English
-files, are not changed by it. The U.S. Web Design System's collection asks
-for no generic "read more" link; its advice to keep a collection at six
-items or fewer and to mark it up as a list is not taken here, since the
-ten items are the rows of the ledger and their markup stays as it is. The
-status label stays, and so does the status word at the end of the first
-Japanese sentence of an item (設計です, 構想です): in Japanese it marks what
-does not exist yet, as "could" and "would" do in English, and the check of
-`PlannedUseCases.astro` compares it with the ledger. The repetition
-answers the review of #934 on purpose.
-
-The section introduction uses consecutive paragraphs in one column for its
-scope and the meaning of its statuses. Both `designing` and `direction` remain
-untested as complete use cases; the proposal ledger remains the source of those states. The earlier
-model-routing example is explicitly executable. Japanese explanatory copy
-uses the glossary's terms, including モデル, while code identifiers remain
-unchanged.
-
-The documentation links form a single list with text underlines, without
-individual row borders or another section rule. The shared footer boundary
-and its metadata separator retain the footer structure of 4.10. Spacing groups the
-use cases and links; there are no ornamental cards or blank placeholder
-columns. The established hero, routing illustration and typography tokens
-remain in use.
+Moved to [Reading the planned use cases](../../../site/DESIGN.md#reading-the-planned-use-cases) in `site/DESIGN.md`.
 
 ### One local routing example across the homepage and trial, 2026-10-30
 
@@ -2343,240 +1613,20 @@ comprehension before treating the iteration as accepted.
 
 ### Homepage direction adopted on 2026-12-08
 
-The site follows middleware OSS documentation patterns. The home page
-leads with the [v3 direction](v3-plan.md#1-purpose), an nginx-based
-gateway for AI applications that combine models, agents and MCP
-components. It states that model API relay is the first implementation,
-names what the pre-release can do now, and links to the design status of
-broader gateway work. The page explains Ruby as the policy mechanism
-and nginx as the transport. The [public beta.1 report](https://research.sakura.ad.jp/blog/ngx-mruby-v3-beta1-report)
-gives context for the reference proxy and its evidence.
-
-1. Use the short heading “An nginx gateway for AI applications.” /
-   「AIアプリケーションのためのnginxゲートウェイ。」 and give
-   installation and documentation clear entry points. Name the
-   pre-release and stable v2, with v-prefixed release tags.
-2. Show source installation commands and the Docker source build
-   alongside links to the build requirements and dynamic module guide.
-   Show the implemented capabilities, then short static nginx and Ruby
-   excerpts with links to their source files and verification.
-3. Give the shared dictionary its place in the usage-budget example.
-   Explain v2 and v3 status, then link from a brief roadmap to the
-   planned uses. Lead the documentation links with common tasks.
-4. Keep the reading order visible without a model switch, a traced
-   request, value marks, a legend or a section about trying the project
-   without a provider API key. Keep measured comparisons in the release
-   evidence and technical guides. Preserve ordinary navigation and code
-   copy controls.
-5. Share the content edges across sections and use the footer and
-   new palette and faces recorded for review in the site design. Keep
-   prose and wide code in a clear reading order on desktop and phone.
-
-The earlier homepage iterations preserve their original evidence. Review
-the new rendered pages under the acceptance procedure below.
+Moved to [Homepage direction adopted on 2026-12-08](../../../site/DESIGN.md#homepage-direction-adopted-on-2026-12-08) in `site/DESIGN.md`.
 
 ### Site design acceptance
 
-Read this section when starting or resuming site work, before changing content
-or layout, and before presenting or publishing the result. It applies to the
-homepage, trial path, documentation navigation, examples and version entry
-pages. These are the sessions' working procedures; they do not change the
-repository's authorization, security, review or merge rules.
-
-**Choose the references for the job.** The middleware survey in #954
-records the homepage and documentation patterns it observed. "Sources" of
-the site design records the references for the current design. When a
-change needs more, inspect real desktop and mobile pages, recording the URL, date,
-reading order and what the code, illustration or motion helps the reader
-understand. Use the relevant observations, not a collage of their components.
-Technical sources such as nginx, njs and OpenResty establish capabilities;
-their documentation indexes are not the visual template for this landing page.
-Do not infer a current design from memory or call an unviewed page inspected.
-Reference observations belong in the scoped PR, so they can evolve without
-duplicating this procedure.
-
-**Establish the reader's task before styling.** Read the actual implementation,
-tests and release state. Write a short content outline identifying the user,
-their problem, the concrete input, the Ruby decision, observable output, useful
-consequence and how to try it. Attach source/test evidence and distinguish
-implemented, planned and unverified configurations. A heading must describe
-the supported purpose or operation; reject slogans and claims whose meaning
-only becomes clear in a later explanation. A test fixture is evidence, not
-automatically a complete user recipe or a verified external integration.
-
-**Make the current implementation intelligible.** The home page should
-connect the AI gateway direction to a concrete model API task, the
-installed module, a short quick start and the corresponding guides.
-The later reading review of 2026-12-08 keeps detailed builds and code
-examples in their guides, reached through task-named home links. A reader
-should understand the inputs, decisions and observable behavior by reading
-down the page. Give v2 a clear entry and mark the v3 pre-release as such.
-Show planned MCP behavior with its development status, and check the
-bounds of any claim about API formats, provider compatibility, spending
-limits or performance against the canonical guide and evidence.
-
-Follow `site/DESIGN.md` for the colors, type, shapes, motion and components,
-and judge the background, typography, controls and diagrams together. Personal reference photographs are not public
-assets. Motion must help explain a real state or flow and retain its meaning
-when reduced motion is enabled. Do not add decorative left-edge lines.
-Read [Layout and type hierarchy](#layout-and-type-hierarchy) for shared roles.
-
-**Read a continuous section, including temporary states.** The reading-order
-correction of 2026-12-08 in `site/DESIGN.md` supersedes the earlier paired
-heading/description and code columns. Follow heading, explanation,
-configuration, handler and sources without horizontal jumps. Review the gap
-between two complete examples: it must separate examples more clearly than
-it separates an explanation from its code. Click copy and inspect the success
-message while it is visible, then after it disappears, with normal and enlarged
-text. Stable idle boxes and correct clipboard bytes alone do not pass this check.
-
-**Inspect the complete journey.** Follow the home page into installation
-and the documentation. Check the v2 entry when affected. Current entry
-pages must describe current use; do not lead with an old wiki introduction or
-historical benchmark. Preserve useful historical references and contracts when
-moving old material. Group navigation by reader task, with a clear destination
-per entry, instead of packing many links into a paragraph. A capability/status
-ledger should normally use sections with nearby evidence; reserve tables for
-comparisons that benefit from aligned columns. Do not force horizontal scrolling
-to read examples, status explanations, paths or navigation. Verify each code
-area, inline-code cell and affected table, not only the page's overall width;
-wrap or restructure without clipping or tiny text. Code copies retain the full
-canonical source, independent of visual wrapping.
-
-**Require an independent first reading.** Give the reviewer actual rendered
-pages or full-context screenshots, the routes and supported viewports, but not
-the author's intended answers or an approving summary. Before reading the
-implementation rationale, the reviewer writes what the page visibly tells them:
-what the software does, who would use it and why, what changes in the example,
-what is available now, and the next action. They identify where each answer
-comes from and any point where the reading order or diagram leaves them
-guessing. An answer supplied by the author or inferred only from source code
-does not count. Missing or wrong answers block design acceptance; restructure
-the relevant content rather than adding another label to explain the layout.
-
-The reviewer then checks the source claims, shared type roles and every
-secondary label/arrow for necessary meaning. Inspect desktop and mobile
-overviews with adjacent sections in the two patterns below, plus zoom,
-keyboard focus, code copies and reduced motion. For code width, use the
-existing 320/390/768/1440 px checks in both languages and require each code
-region's `scrollWidth <= clientWidth + 1`. A screenshot cannot establish copy
-correctness or motion behavior. Automated checks and first-reader findings are
-separate evidence, and neither replaces the other.
-
-**Measure two patterns.** The layout and wrapping checks measure only PC
-at 1440 by 900 px in Chromium and iPhone Safari at 402 by 664 px in WebKit.
-No other widths, browsers or font combinations are added. The replacement
-of Starlight (5.4) sets the mobile pattern to 402px. The content area has
-a fixed width, so a correct
-rendering at full screen is what the PC pattern establishes. The runtime
-prefers system Japanese fonts, with bundled Noto Sans JP as a fallback.
-Measure both Hiragino Sans (`--ja-face hiragino`) and Noto Sans JP
-(`--ja-face noto`). Shared rem roles use the browser default root size,
-including on phones, and respect text enlargement.
-`site/scripts/lib/patterns.mjs` holds the two patterns. The scripts measure
-each engine in its own pattern. Use the iPhone pattern to measure the
-narrow-screen guidance of 4.9.
-
-**Get the owner's approval on rendered screens.** Keep the site rebuild as
-a draft during checks and review. Show the ordered English and Japanese
-pages on desktop at 1440 and 2000 px and on a 402 px phone, in light and
-dark modes. Include the affected guide and stable entry when the shared
-layout changes. The owner approves the rendered design before merge.
-The additional desktop screenshot belongs to visual review. The automated
-layout patterns are the two defined above.
-
-**Leave a reproducible checkpoint.** In the PR, record the rule sections read,
-content outline and evidence, reference observations, tested head, actual URLs
-and viewport sizes, contextual images, the reviewer's answers, issues resolved
-and checks not run. No CI job runs the browser checks: the run of `npm run
-check:ci` on the tested head, with its last lines, is the evidence of the
-automated checks, and the reviewer checks that it is quoted for that head. A follow-up review can focus on changed or unresolved
-areas; do not repeat unchanged successful tests just to increase a count.
-Before handoff, confirm AGENTS/CLAUDE/DEVELOPMENT links still reach these rules
-and update HANDOFF's state. Do not mark the whole design complete while known
-reader-comprehension problems remain.
+Moved to [Site design acceptance](../../../site/DESIGN.md#site-design-acceptance) in `site/DESIGN.md`.
 
 ### Layout and type hierarchy
 
-The shared design procedure applies to human, Claude and Codex contributions.
-Relationships and reading order come first from alignment, proximity, whitespace
-and the existing heading hierarchy. Do not add a repeated caption, number or
-arrow to compensate for a layout that does not communicate them. A link does
-not need a trailing arrow. Retain arrows only where their direction adds
-necessary meaning; disclosure chevrons, state indicators and technical mappings
-are functional content. On narrow screens, stack related content closely
-instead of reserving a separate row for a downward arrow.
-
-Typography uses roles from `site/src/styles/tokens.css`, applied by shared styles:
-
-| Role | Token / shared selector |
-|---|---|
-| Homepage title | `--text-home` / `h1#_top` |
-| Section heading | `--text-h2` / `h2` |
-| Item or peer diagram heading | `--text-h3` / `h3` |
-| Body and primary control | `--text-body` |
-| Supporting note, provenance or availability | `--text-caption` |
-| Code | `--text-code` (the existing `--text-nav` size) |
-| Navigation | `--text-nav` |
-
-The same role has the same size within each language and breakpoint. Keep
-responsive title values in the token file, not in component styles. Establish
-importance through placement, spacing and restrained font weight before adding
-a size. A new role or size needs an explicit reason, a shared token and visual
-review; no one-off component size. Removing redundant labels must not remove
-version status, unimplemented limitations, code provenance or useful instructions.
-
-Apply the independent first-reading and actual-page review in
-[Site design acceptance](#site-design-acceptance). During the subsequent type
-review, compare peer heading/control roles and their computed sizes. For every
-arrow or secondary label, identify the information lost without it; remove it
-or fix the layout when the answer is none.
+Moved to [Layout and type hierarchy](../../../site/DESIGN.md#layout-and-type-hierarchy) in `site/DESIGN.md`.
 
 ### Sharing and README identity, 2026-10-29
 
-Two product-level sharing cards: `ngx-mruby-share-stable-2.png` for the v2
-pages under `/v2/` ("Ruby inside nginx. HTTP and stream.") and
-`ngx-mruby-share-v3-4.png` for the v3 pages and the README ("ngx_mruby
-3.x", in development, "Model API routing in nginx."). They make no
-performance claim; page titles, descriptions and canonical URLs stay
-page-specific. `site/scripts/render-brand.mjs` draws them from the flat C
-mark in the ruby accent, the light palette of `tokens.css`, Schibsted
-Grotesk and the Geist Mono wordmark, with no gradient (`site/DESIGN.md`,
-"Components"). Run `node scripts/render-brand.mjs` and `node
-scripts/render-brand.mjs --v3` from `site/` after `npm ci` and the
-Playwright Chromium install; the renderer uses only embedded local assets,
-and the PNGs are committed for offline builds. A new drawing gets a new file
-name, so that services that cached the old card fetch the new one; the old
-files stay for links that name them. `site/scripts/lib/brand.mjs` gives the
-paths, dimensions (1200 by 630, a choice of the card, not an Open Graph
-requirement) and alternative texts, and the deployment check verifies the
-dimensions and the OG and X metadata of every page. The header and the
-favicon use the small monochrome marks; the favicon has an opaque dark tile.
-Historical `misc/logo.png` and `site/public/favicon.png` remain so that
-existing external links do not break.
-
-The [Open Graph protocol](https://ogp.me/) was checked on 2026-10-29 for
-the image URL, type, dimensions and alt properties. How a service renders
-the card, and when it refreshes its cache, is not verified.
-
+Moved to [Sharing and README identity](../../../site/DESIGN.md#sharing-and-readme-identity) in `site/DESIGN.md`.
 
 ### Complete API names in search, 2026-10-30
 
-Pagefind 1.5.2 segments Japanese body text and browser queries differently
-for names such as `mruby_content_handler`. A successful search for an
-unrelated prefix is not evidence that the reference is reachable. The
-canonical-page generator therefore derives a deduplicated identifier list
-from the title and complete Markdown body and emits one searchable
-`identifiers` metadata field in the page head. No manually maintained
-keyword list, visible duplicate text or query rewrite is used. The search UI
-hides only this indexing field, preserving other result metadata. Code and
-machine-readable Markdown remain unchanged.
-
-This uses Pagefind's documented [searchable metadata](https://pagefind.app/docs/metadata/).
-`check-search-identifiers.mjs` checks that English/Japanese searches on both
-versions reach the appropriate directive and Ruby reference pages, and that
-an unknown exact-phrase query returns no result. The existing search UI and
-version-isolation checks remain in place. Generator fixtures check complete
-names in metadata and unchanged canonical code/Markdown. `npm run check:ci`
-runs both checks, and `site.yml` the generator fixtures (`npm test`) on the
-push to `next`.
+Moved to [Complete API names in search](../../../site/README.md#complete-api-names-in-search) in `site/README.md`.

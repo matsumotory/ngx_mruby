@@ -1,18 +1,18 @@
-// The browser checks of steps 2 and 3 (docs/proposals/site.md, section 6),
+// The browser checks of the styles ("The site" in AGENTS.md),
 // on computed styles in Chromium and WebKit (Playwright), for every page of
 // PAGES in light and dark, in the two patterns of lib/patterns.mjs: PC at
 // full screen (1440 by 900 px in Chromium) and iPhone Safari (402 by
 // 664 px in WebKit):
 //
-// - code blocks: their lines 1.5 times their size in both languages (4.4);
+// - code blocks: their lines 1.5 times their size in both languages (site/DESIGN.md, "Color and typography");
 // - font sizes: every visible text has a size of the scale of its page's
-//   language (4.4), the roles take their size, and nothing is below 14 px;
+//   language (site/DESIGN.md, "Color and typography"), the roles take their size, and nothing is below 14 px;
 // - colors: every computed text, background, border, outline, decoration,
 //   fill and stroke color is a token value of the palette or transparent,
-//   code blocks and diagrams included (4.6); the colors in the style
+//   code blocks and diagrams included (site/DESIGN.md, "Color and typography"); the colors in the style
 //   attributes of highlighted spans are code colors, text or text-muted;
-//   in dark, no color is #000000 and surface is lighter than bg (4.7);
-// - monospace only where 4.3, item 2 puts it: the numbers of table cells
+//   in dark, no color is #000000 and surface is lighter than bg (site/DESIGN.md, "Color and typography");
+// - monospace only where site/DESIGN.md, "Color and typography" puts it: the numbers of table cells
 //   (td.num) are monospace, and no column header (th) is;
 // - at 402 px, the text of two cells of numbers side by side in a table
 //   row at least --space-4 (16 px) apart;
@@ -21,32 +21,32 @@
 //   side (site/DESIGN.md, "Elevation & Depth" and "Do's and Don'ts"),
 //   also with the search dialog open (while its results load and after
 //   they have loaded), and at 402 px with the menu open;
-// - margins, paddings, gaps from the set of 4.5 and radii from the set of
+// - margins, paddings, gaps from the set of "Layout" in site/DESIGN.md and radii from the set of
 //   site/DESIGN.md, "Shapes", {0, 4, 8, 999} (computed values
 //   through the CSS Typed OM, so that auto and percentages stay keywords);
-// - durations of 4.8: 200 ms or less, 0 under prefers-reduced-motion, no
+// - durations of site/DESIGN.md, "Components and interactions": 200 ms or less, 0 under prefers-reduced-motion, no
 //   animation running after the load;
-// - at most 90 characters per line of English body text at 1440 px (4.4);
-// - the header (4.10), in Chromium at 1440 px, in English and Japanese:
+// - at most 90 characters per line of English body text at 1440 px (site/DESIGN.md, "Color and typography");
+// - the header (site/DESIGN.md, "Components and interactions"), in Chromium at 1440 px, in English and Japanese:
 //   the section links in it, every item on one line, inside its content
 //   box, without overlap;
-// - no horizontal scroll of the page (4.9), and at 402 px every text block
-//   and the ring before h2 at least 20 px from both edges (4.5);
+// - no horizontal scroll of the page (site/DESIGN.md, "Layout"), and at 402 px every text block
+//   and the ring before h2 at least 20 px from both edges (site/DESIGN.md, "Layout");
 // - the home page heading uses --text-home and takes at most two lines at
 //   1440 px and three at 402 px in Japanese, three and four in English;
 // - the footer spans the viewport and has the common inner width; prose and
 //   top-level code in the docs stay within the same 42.5rem measure;
-// - at 402 px the right edge of Japanese text blocks (4.9), and on English
-//   blocks no computed text-wrap pretty or balance (4.9);
+// - at 402 px the right edge of Japanese text blocks (site/DESIGN.md, "Layout"), and on English
+//   blocks no computed text-wrap pretty or balance (site/DESIGN.md, "Layout");
 // - in both patterns, no heading (h1 to h4) whose last line holds only one
 //   or two characters (the owner's rule for titles; since 2026-11-27 it
 //   does not apply to paragraphs, list items, captions or table cells);
-// - diagrams (3.5): the drawing and its labels have role="img" and an
+// - diagrams (site/README.md, "Diagrams and samples"): the drawing and its labels have role="img" and an
 //   aria-label, the caption is outside them, the
 //   drawings are hidden from screen readers and hold no text, every label
 //   is HTML text of 14 px or more that stays inside its place, and the
 //   figure fits the screen below the header in both patterns;
-// - with JavaScript off, the OS setting chooses the theme (4.7).
+// - with JavaScript off, the OS setting chooses the theme (site/DESIGN.md, "Color and typography").
 //
 //   node scripts/check-styles.mjs [--dist DIR] [--engine chromium|webkit] [--ja-face noto|hiragino] [--pages /,/ja/]
 //
@@ -67,7 +67,7 @@ import { allowedSpanColors } from './lib/code-themes.mjs';
 
 const SITE = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 
-// Three page types (4.3 item 5, 4.6, 4.8): the home page with its sample,
+// Three page types (site/DESIGN.md, "Color and typography", "Components and interactions"): the home page with its sample,
 // a page with a diagram, and reference pages rendered from docs/; in
 // English and Japanese. /ja/docs/ has the h2 with <wbr> of step 1. Step 4
 // adds the pages it writes.
@@ -76,7 +76,7 @@ export const PAGES = ['/', '/ja/', '/concepts/request-phases/', '/ja/concepts/re
 // (step 4 fixed the last ones that were notes).
 const LAST_LINE_STRICT = new Set(PAGES);
 
-// 4.4, table "Scale": the sizes other than the home page heading, at a
+// The type scale of site/DESIGN.md, "Color and typography": the sizes other than the home page heading, at a
 // root size of 16 px. At 640 px and below the root grows with the screen
 // (tokens.css, ROOT below), and every size of the scale is compared in rem,
 // that is, these values times the root size divided by 16.
@@ -88,7 +88,7 @@ const SCALE = {
 // between the narrow gutters at 21.875 em, from 100% to 106.25% (16 to
 // 17 px); above 640 px it is 16 px.
 const ROOT = { maxWidth: 640, columnEm: 21.875, min: 16, max: 16 };
-// 4.5: --space-1 to --space-9, and 20 px, the narrow gutter of 4.5.
+// site/DESIGN.md, "Layout": --space-1 to --space-9, and 20 px, the narrow gutter of "Layout" in site/DESIGN.md.
 const SPACES = [0, 4, 8, 12, 16, 24, 32, 36, 48, 64, 80, 96];
 const GUTTER_NARROW = 20;
 // site/DESIGN.md, "Shapes": 0 (code), 4 (frames), 8 (controls), 999 (round
@@ -127,7 +127,7 @@ function inspect(cfg) {
   const rootPx = parseFloat(getComputedStyle(root).fontSize);
   const expectedRoot = innerWidth > cfg.root.maxWidth ? cfg.root.min
     : Math.min(Math.max(cfg.root.min, (innerWidth - 2 * cfg.gutterNarrow) / cfg.root.columnEm), cfg.root.max);
-  if (Math.abs(rootPx - expectedRoot) > 0.05) fails.push(`:root: font-size ${rootPx}px at ${innerWidth} px, expected ${expectedRoot}px (4.4)`);
+  if (Math.abs(rootPx - expectedRoot) > 0.05) fails.push(`:root: font-size ${rootPx}px at ${innerWidth} px, expected ${expectedRoot}px (site/DESIGN.md, "Color and typography")`);
   const rem = rootPx / 16;
   const scale = Object.fromEntries(Object.entries(cfg.scale[lang]).map(([k, v]) => [k, v * rem]));
   const sizes = new Set(Object.values(scale));
@@ -178,7 +178,7 @@ function inspect(cfg) {
     if (!visible(el)) continue;
     const cs = getComputedStyle(el);
     const isSvg = el instanceof SVGElement;
-    // Colors (4.6)
+    // Colors (site/DESIGN.md, "Color and typography")
     for (const [where, style] of [['', cs], ['::before', getComputedStyle(el, '::before')], ['::after', getComputedStyle(el, '::after')]]) {
       if (where && (style.content === 'none' || style.content === 'normal' || style.display === 'none')) continue;
       if (!isSvg) checkColor(el, 'color', style.color, where);
@@ -212,7 +212,7 @@ function inspect(cfg) {
       }
       continue;
     }
-    // Font sizes (4.4): elements with their own text
+    // Font sizes (site/DESIGN.md, "Color and typography"): elements with their own text
     const ownText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
     if (ownText) {
       const fs = parseFloat(cs.fontSize);
@@ -224,7 +224,7 @@ function inspect(cfg) {
       if (![...allowed].some((s) => Math.abs(s - fs) < 0.05)) fail(el, `font-size ${fs}px is not a size of the ${lang} scale (${[...allowed].join(', ')})`);
       if (fs < 13.95) fail(el, `font-size ${fs}px is below 14 px`);
     }
-    // Spacing and radii (4.5), computed values through the Typed OM
+    // Spacing and radii (site/DESIGN.md, "Layout"), computed values through the Typed OM
     const map = el.computedStyleMap();
     for (const p of ['margin-top', 'margin-right', 'margin-bottom', 'margin-left', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'row-gap', 'column-gap']) {
       // The site's layout reserves the size of its fixed header, its
@@ -239,7 +239,7 @@ function inspect(cfg) {
         continue;
       }
       const n = Math.abs(parseFloat(m[1]));
-      // A step of 4.5 written in px, or in rem (that step times the root size
+      // A step of "Layout" in site/DESIGN.md written in px, or in rem (that step times the root size
       // divided by 16, which differs from px only at 640 px and below).
       // Expressive Code keeps room for the copy button at the end of each
       // line of a wrapped block: its code padding (--space-4) plus 2rem,
@@ -275,7 +275,7 @@ function inspect(cfg) {
         return Math.abs(n - 16 - hang) < 0.5 && Math.abs(chars - Math.round(chars)) < 0.05 && chars <= k + 0.05;
       })();
       const ok = copyRoom || wrapIndent || cfg.spaces.some((s) => Math.abs(s - n) < 0.01 || Math.abs(s * rem - n) < 0.01) || (/(left|right)$/.test(p) && Math.abs(n - cfg.gutterNarrow) < 0.01 && cfg.width <= 640);
-      if (!ok) fail(el, `${p} ${v} is not a value of 4.5`);
+      if (!ok) fail(el, `${p} ${v} is not a value of "Layout" in site/DESIGN.md`);
     }
     for (const p of ['border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius']) {
       const v = map.get(p)?.toString() ?? '';
@@ -283,24 +283,24 @@ function inspect(cfg) {
       const m = v.match(/^([0-9.]+)px$/);
       if (!m || !cfg.radii.some((r) => Math.abs(r - parseFloat(m[1])) < 0.01 || Math.abs(r * rem - parseFloat(m[1])) < 0.01)) fail(el, `${p} ${v} is not 0, 4, 8, 999 px or 50%`);
     }
-    // Durations (4.8)
+    // Durations (site/DESIGN.md, "Components and interactions")
     const durations = `${cs.transitionDuration},${cs.animationDuration}`.split(',').map((d) => parseFloat(d) * (d.trim().endsWith('ms') ? 1 : 1000));
     const longest = Math.max(...durations.filter((d) => !Number.isNaN(d)));
     if (longest > (cfg.reduced ? 0 : 200)) fail(el, `a transition or animation of ${longest} ms${cfg.reduced ? ' under reduced motion' : ''}`);
     if (parseFloat(cs.transitionDuration) > 0) {
       for (const tp of cs.transitionProperty.split(',').map((x) => x.trim())) {
-        if (!cfg.transitions.includes(tp)) fail(el, `transition-property ${tp} is not one of 4.8`);
+        if (!cfg.transitions.includes(tp)) fail(el, `transition-property ${tp} is not one of "Components and interactions" in site/DESIGN.md`);
       }
     }
   }
-  // Highlighted spans of Expressive Code (4.6)
+  // Highlighted spans of Expressive Code (site/DESIGN.md, "Color and typography")
   for (const el of document.querySelectorAll('.expressive-code [style]')) {
     for (const m of el.getAttribute('style').matchAll(/#[0-9a-fA-F]{3,8}\b/g)) {
       if (!spans.has(m[0].toLowerCase())) fail(el, `a highlighted span carries ${m[0]}, not a code color, text or text-muted`);
     }
   }
   if (document.querySelector('.is-terminal')) fail(document.querySelector('.is-terminal'), 'a terminal frame (is-terminal)');
-  // Monospace only where 4.3, item 2 puts it
+  // Monospace only where site/DESIGN.md, "Color and typography" puts it
   const first = (el) => getComputedStyle(el).fontFamily.split(',')[0].trim().replace(/^["']|["']$/g, '');
   const mono = cfg.mono;
   for (const el of document.querySelectorAll('code, pre, kbd, samp, .site-title, td.num')) {
@@ -326,14 +326,14 @@ function inspect(cfg) {
     if (!el.matches('nav[aria-label]') || !el.getAttribute('aria-label').trim()) fail(el, 'sample sources need a named navigation landmark');
   }
   // Code blocks: line height 1.5 times their size in both languages
-  // (--leading-code, 4.4); the title row keeps the navigation line height.
+  // (--leading-code, site/DESIGN.md, "Color and typography"); the title row keeps the navigation line height.
   for (const el of document.querySelectorAll('.expressive-code pre')) {
     if (!visible(el)) continue;
     const cs = getComputedStyle(el.querySelector('.ec-line .code') ?? el);
     const ratio = parseFloat(cs.lineHeight) / parseFloat(cs.fontSize);
     if (Math.abs(ratio - 1.5) > 0.01) fail(el, `the lines of a code block are ${ratio.toFixed(3)} times its size, not 1.5 (--leading-code)`);
   }
-  // Dark: surface lighter than bg (4.7)
+  // Dark: surface lighter than bg (site/DESIGN.md, "Color and typography")
   if (cfg.theme === 'dark') {
     const lum = (h) => {
       const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
@@ -344,9 +344,9 @@ function inspect(cfg) {
     const surface = rs.getPropertyValue('--color-bg-tertiary').trim();
     if (!(lum(surface) > lum(bg))) fails.push(`:root: surface ${surface} is not lighter than bg ${bg}`);
   }
-  // No horizontal scroll of the page (4.9)
+  // No horizontal scroll of the page (site/DESIGN.md, "Layout")
   if (document.scrollingElement.scrollWidth > innerWidth) fails.push(`the page scrolls sideways: ${document.scrollingElement.scrollWidth} px wide at ${innerWidth} px`);
-  // Lines (4.4, 4.9)
+  // Lines (site/DESIGN.md, "Color and typography", "Layout")
   const lines = (el) => {
     const out = new Map();
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -381,7 +381,7 @@ function inspect(cfg) {
       // A row of buttons is not running text
       if (getComputedStyle(el).display === 'flex') continue;
       // A block of Latin text only (such as "server, location" in a table)
-      // wraps between words, as English does (4.9).
+      // wraps between words, as English does (site/DESIGN.md, "Layout").
       if (!/[\u3040-\u30ff\u3400-\u9fff]/.test(el.textContent)) continue;
       const ls = lines(el);
       if (ls.length < 2) continue;
@@ -421,12 +421,12 @@ function inspect(cfg) {
     if (ls.length > 1 && last.length <= 2) fail(el, `the last paragraph line holds "${last}", ${last.length} character(s): "${el.textContent.trim().slice(0, 40)}..."`);
   }
   // English blocks wrap between words; no text-wrap pretty or balance may
-  // apply to them (4.9)
+  // apply to them (site/DESIGN.md, "Layout")
   if (lang === 'en') {
     for (const el of document.querySelectorAll('main :is(p, li, h1, h2, h3, h4, figcaption, td, th, dd, .diagram-label), header :is(a, span)')) {
       if (!visible(el)) continue;
       const tw = `${getComputedStyle(el).textWrapStyle ?? ''} ${getComputedStyle(el).textWrap ?? ''}`;
-      if (/pretty|balance/.test(tw)) fail(el, `text-wrap ${tw.trim()} (4.4, 4.9)`);
+      if (/pretty|balance/.test(tw)) fail(el, `text-wrap ${tw.trim()} (site/DESIGN.md, "Color and typography", "Layout")`);
     }
   }
   if (isHome && cfg.width > 0) {
@@ -464,8 +464,8 @@ function inspect(cfg) {
   // Columns of a table at 402 px: the text of two cells of numbers (class
   // num) side by side in a row stays at least --space-4 (16 px) apart, so
   // that the numbers of adjacent columns do not read as one run ("Code,
-  // identifiers and lists that read the same on a phone" in section 4 of
-  // docs/proposals/site.md).
+  // identifiers and lists that read the same on a phone" in
+  // site/DESIGN.md).
   if (cfg.phone) {
     const min = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--space-4'));
     const ink = (el) => {
@@ -485,7 +485,7 @@ function inspect(cfg) {
       }
     }
   }
-  // Gutters of 20 px or more at 402 px (4.5): every text block, outside
+  // Gutters of 20 px or more at 402 px (site/DESIGN.md, "Layout"): every text block, outside
   // the boxes that scroll on their own (code blocks, tables), and the ring
   // before h2
   if (cfg.phone) {
@@ -515,7 +515,7 @@ function inspect(cfg) {
       if (left < 19.5) fail(h2, `the ring before the h2 starts ${left.toFixed(1)} px from the left edge, under 20 px (4.5)`);
     }
   }
-  // Diagrams (3.5)
+  // Diagrams (site/README.md, "Diagrams and samples")
   for (const fig of document.querySelectorAll('figure.diagram')) {
     cfg.counts.diagrams = (cfg.counts.diagrams ?? 0) + 1;
     const img = fig.querySelector(':scope > .diagram-grid');
@@ -575,7 +575,7 @@ function shadowsOnly() {
   return fails;
 }
 
-// 4.10: the header at 1440 px in Chromium, on English and Japanese pages
+// site/DESIGN.md, "Components and interactions": the header at 1440 px in Chromium, on English and Japanese pages
 // with and without the sidebar: the section links are in the header, and
 // every item is on one line, inside the header's content box and apart from
 // its neighbours. check-css.mjs checks the 72rem switch in the built CSS.
@@ -791,7 +791,7 @@ async function main() {
             await context.close();
           }
         }
-        // 4.7: without JavaScript the OS setting chooses the theme
+        // site/DESIGN.md, "Color and typography": without JavaScript the OS setting chooses the theme
         const context = await browser.newContext({ viewport: patternsFor(engineName)[0], colorScheme: theme, javaScriptEnabled: false });
         const tab = await context.newPage();
         await tab.goto(server.url + page, { waitUntil: 'load' });
@@ -803,7 +803,7 @@ async function main() {
         loads++;
       }
     }
-    // 4.10: the header in Chromium at 1440 px, in light
+    // site/DESIGN.md, "Components and interactions": the header in Chromium at 1440 px, in light
     if (engineName === 'chromium') {
       for (const page of HEADER_PAGES) {
         const width = PC.width;

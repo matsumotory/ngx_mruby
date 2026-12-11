@@ -1,17 +1,17 @@
-// Checks of step 6 (docs/proposals/site.md, 3.4 and section 6) on the
+// Checks of the v2 pages (site/README.md, "Versions and languages") on the
 // built site with the v2 pages of scripts/build-v2.mjs in dist/v2/:
 //
 // - every page of generated/pages-v2.json is built under /v2/, and every
 //   HTML file under /v2/ is a page of the v2 build (its canonical URL is
 //   under https://ngx.mruby.org/v2/);
-// - every v2 page carries the v2 banner of 3.4 (data-banner="v2"), in
+// - every v2 page carries the v2 banner of "Versions and languages" in site/README.md (data-banner="v2"), in
 //   the language of the page, with its link to the v3 documentation; no
 //   v3 page carries it;
 // - until the v3.0.0 tag exists, every v3 page (home, fallback and 404
 //   included) has one localized development banner linking to v2 docs,
 //   before its title and before any separate unreleased-note banner;
 //   v2 pages never carry it, and it disappears after the stable tag;
-// - the banner of a release that is not out yet (3.4,
+// - the banner of a release that is not out yet (site/README.md, "Versions and languages",
 //   data-banner="unreleased"): a v3 page of the release notes
 //   (/releases/vX.Y.Z/ and /ja/releases/vX.Y.Z/) carries it when the git
 //   tags do not have the version, with its exact sentence in the language
@@ -33,7 +33,7 @@
 //   in the documentation index of their version and language, the guides
 //   that it does not link after them, and the English and the Japanese
 //   sidebar of a version list them in the same order;
-// - the version link of the footer (4.10) leads from each v3 page to /v2/
+// - the version link of the footer (site/DESIGN.md, "Components and interactions") leads from each v3 page to /v2/
 //   (/v2/ja/ from Japanese pages), and from each v2 page to /docs/
 //   (/ja/docs/); the language link of each v2 page leads to the same
 //   path under the other language's prefix within /v2/;
@@ -136,7 +136,7 @@ function checkReleaseOrder(all, where, ja) {
 // The order of the guides in the sidebar: the order of the first links to
 // them in the text of the documentation index (docs/README.md, /docs/ and
 // /ja/docs/; /v2/ and /v2/ja/ in the v2 build), which presents them by
-// reader task ("Site design acceptance" in docs/proposals/site.md), with
+// reader task ("Site design acceptance" in site/DESIGN.md), with
 // the guides that the index does not link after them. The English and the
 // Japanese sidebar of a version list them in the same order, so that the
 // previous and next links and the place after a language switch match.

@@ -217,6 +217,41 @@ The historical usage survey in `docs/proposals/archive/site-middleware-oss.md`
 informs compatibility and supporting documentation; it does not replace
 the adopted v3 direction with the priorities of past deployments.
 
+### Homepage direction adopted on 2026-12-08
+
+The site follows middleware OSS documentation patterns. The home page
+leads with the [v3 direction](../docs/proposals/v3-plan.md#1-purpose), an nginx-based
+gateway for AI applications that combine models, agents and MCP
+components. It states that model API relay is the first implementation,
+names what the pre-release can do now, and links to the design status of
+broader gateway work. The page explains Ruby as the policy mechanism
+and nginx as the transport. The public beta.1 report, linked under
+"Direction and reader" above,
+gives context for the reference proxy and its evidence.
+
+1. Use the short heading “An nginx gateway for AI applications.” /
+   「AIアプリケーションのためのnginxゲートウェイ。」 and give
+   installation and documentation clear entry points. Name the
+   pre-release and stable v2, with v-prefixed release tags.
+2. Show source installation commands and the Docker source build
+   alongside links to the build requirements and dynamic module guide.
+   Show the implemented capabilities, then short static nginx and Ruby
+   excerpts with links to their source files and verification.
+3. Give the shared dictionary its place in the usage-budget example.
+   Explain v2 and v3 status, then link from a brief roadmap to the
+   planned uses. Lead the documentation links with common tasks.
+4. Keep the reading order visible without a model switch, a traced
+   request, value marks, a legend or a section about trying the project
+   without a provider API key. Keep measured comparisons in the release
+   evidence and technical guides. Preserve ordinary navigation and code
+   copy controls.
+5. Share the content edges across sections and use the footer and
+   new palette and faces recorded for review in this file. Keep
+   prose and wide code in a clear reading order on desktop and phone.
+
+The earlier homepage iterations preserve their original evidence. Review
+the new rendered pages under the acceptance procedure below.
+
 ## Reading order
 
 1. A short hero states the AI gateway direction. Its primary action leads
@@ -385,10 +420,439 @@ the header control's single-line label must not affect the results. The
 mobile input leaves room for the cancel label in each language, including
 the focus outline.
 
+### Reading the planned use cases
+
+The lower homepage keeps each use case's heading, status, explanation and
+source link together. Two complete articles share a desktop row; mobile
+uses one column in the same DOM order. A narrow heading-only column does
+not extend beside a long explanation. Each explanation has one paragraph
+for the proposed use and one for its responsibility or constraint. The
+linked design owns the full list of required features.
+
+The link of each use case leads to its row of the use-case ledger in
+`docs/proposals/edge-control.md`: the `<a id="row-<id>">` in the first cell
+of the row, where the features and the status are, not the heading below
+the table. Its text holds the name of that row as the ledger gives it,
+which the reader finds there: "<row name> in the use-case ledger" in
+English, and on `/ja/` 「<Japanese name>」の行を英語で読む：<row name>, with
+the name that `docs/ja/guides/edge-control.md` gives to the row. The
+guides link the rows with the same texts, the English guide with the row
+names, so that links to one place read the same and the ten links read
+differently (WCAG 2.4.4, 2.4.9; GOV.UK, Add links). On `/ja/`, a link
+from the home page to an English Markdown file on GitHub says that the
+destination is in English and has `hreflang="en"`, which is advisory only
+(HTML Standard); the section introduction says once that the ledger is
+in English. This applies to those links of the home page and to the
+links of the guides to the rows of the ledger; the links to release and
+pull request pages, and the other links of the Japanese guides to English
+files, are not changed by it. The U.S. Web Design System's collection asks
+for no generic "read more" link; its advice to keep a collection at six
+items or fewer and to mark it up as a list is not taken here, since the
+ten items are the rows of the ledger and their markup stays as it is. The
+status label stays, and so does the status word at the end of the first
+Japanese sentence of an item (設計です, 構想です): in Japanese it marks what
+does not exist yet, as "could" and "would" do in English, and the check of
+`PlannedUseCases.astro` compares it with the ledger. The repetition
+answers the review of #934 on purpose.
+
+The section introduction uses consecutive paragraphs in one column for its
+scope and the meaning of its statuses. Both `designing` and `direction` remain
+untested as complete use cases; the proposal ledger remains the source of those states. The earlier
+model-routing example is explicitly executable. Japanese explanatory copy
+uses the glossary's terms, including モデル, while code identifiers remain
+unchanged.
+
+The documentation links form a single list with text underlines, without
+individual row borders or another section rule. The shared footer boundary
+and its metadata separator retain the footer structure of [Reading order](#reading-order). Spacing groups the
+use cases and links; there are no ornamental cards or blank placeholder
+columns. The established hero, routing illustration and typography tokens
+remain in use.
+
+### Sharing and README identity
+
+Two product-level sharing cards: `ngx-mruby-share-stable-2.png` for the v2
+pages under `/v2/` ("Ruby inside nginx. HTTP and stream.") and
+`ngx-mruby-share-v3-4.png` for the v3 pages and the README ("ngx_mruby
+3.x", in development, "Model API routing in nginx."). They make no
+performance claim; page titles, descriptions and canonical URLs stay
+page-specific. `site/scripts/render-brand.mjs` draws them from the flat C
+mark in the ruby accent, the light palette of `tokens.css`, Schibsted
+Grotesk and the Geist Mono wordmark, with no gradient. Run `node scripts/render-brand.mjs` and `node
+scripts/render-brand.mjs --v3` from `site/` after `npm ci` and the
+Playwright Chromium install; the renderer uses only embedded local assets,
+and the PNGs are committed for offline builds. A new drawing gets a new file
+name, so that services that cached the old card fetch the new one; the old
+files stay for links that name them. `site/scripts/lib/brand.mjs` gives the
+paths, dimensions (1200 by 630, a choice of the card, not an Open Graph
+requirement) and alternative texts, and the deployment check verifies the
+dimensions and the OG and X metadata of every page. The header and the
+favicon use the small monochrome marks; the favicon has an opaque dark tile.
+Historical `misc/logo.png` and `site/public/favicon.png` remain so that
+existing external links do not break.
+
+The [Open Graph protocol](https://ogp.me/) was checked on 2026-10-29 for
+the image URL, type, dimensions and alt properties. How a service renders
+the card, and when it refreshes its cache, is not verified.
+
+## Code, identifiers and lists that read the same on a phone
+
+Adopted on 2026-12-07.
+
+Since the rebrand (2026-12-08), the measured table of the home pages is the
+one exception to "Stacked or scrolling tables" under "Not adopted" below:
+it becomes one row per scenario on phones.
+
+The review of the screens of #934 found six places where a reader at 402 px
+cannot do what the page asks: read an identifier as one word, tell a
+continued line of code from a new line, read the numbers of the table of
+instructions per request as separate columns, see the same example the same
+length in both languages, find the guides in the order in which the
+documentation index presents them, and tell the ten links of the future use
+cases apart. Four of the changes were decided on 2026-12-07: the right
+edge gives way to an identifier, column headers take the text face, code
+takes the same line height in Japanese, and wrapped code takes a hanging
+indent, with the visual lines that it adds ("Decisions" of
+`docs/HANDOFF.md`). The amount of the indent, three characters, was chosen
+by measurement, below. A review of #939 found the faults that this section
+also records as fixed: the caps of the indent, the lines of spaces in
+wrapped code, the time of a theme switch, the destination and the names of
+the use-case links, and the right-edge exception. This section records the sources
+read, the principles adopted and not adopted, and the measurements; the
+earlier rules that it changed were rewritten where they stood in the site
+proposal (now `docs/proposals/archive/site.md`) and in
+[Reading the planned use cases](#reading-the-planned-use-cases). Values were measured in WebKit at 402 by 664 px and in Chromium at
+1440 by 900 px (patterns of [Site design acceptance](#site-design-acceptance)), with the Japanese
+face set to Noto Sans JP as `check-styles.mjs --ja-face noto` does, and at
+320 px and at 200% code text where reflow was at stake.
+
+Sources read on 2026-12-07:
+
+- W3C, CSS Text Module Level 3, https://www.w3.org/TR/css-text-3/
+  (5.1 `word-break`, 5.3 `hyphens`, 5.4 `overflow-wrap`, 5.5 line breaking
+  details; `white-space: pre-wrap` and `break-spaces`)
+- W3C, Requirements for Japanese Text Layout (JLREQ),
+  https://www.w3.org/TR/jlreq/ (3.1.7 Characters Not Starting a Line,
+  3.1.8 Characters Not Ending a Line, 3.1.10 Unbreakable Character
+  Sequences, item 6, and 3.2.6, item 1: a Western word is not broken across
+  lines except where hyphenation is allowed)
+- Unicode Standard Annex #14, Revision 57,
+  https://www.unicode.org/reports/tr14/ (LB13, LB15d, LB28, HY)
+- W3C WAI, Understanding SC 1.4.10 Reflow,
+  https://www.w3.org/WAI/WCAG22/Understanding/reflow.html
+- W3C WAI, Understanding SC 1.4.8 Visual Presentation,
+  https://www.w3.org/WAI/WCAG22/Understanding/visual-presentation.html
+- W3C WAI, Understanding SC 2.4.4 Link Purpose (In Context) and SC 2.4.9
+  Link Purpose (Link Only),
+  https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context.html,
+  https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-link-only.html
+- W3C WAI, Understanding SC 3.2.3 Consistent Navigation,
+  https://www.w3.org/WAI/WCAG22/Understanding/consistent-navigation.html
+- WHATWG HTML Standard, the `hreflang` attribute,
+  https://html.spec.whatwg.org/multipage/links.html#attr-hyperlink-hreflang
+- Digital Agency design system, typography,
+  https://design.digital.go.jp/dads/foundations/typography/, and table,
+  https://design.digital.go.jp/dads/components/table/usage/
+- GOV.UK Frontend, table mixin,
+  https://raw.githubusercontent.com/alphagov/govuk-frontend/main/packages/govuk-frontend/src/govuk/components/table/_mixin.scss;
+  GOV.UK Design System, spacing,
+  https://design-system.service.gov.uk/styles/spacing/, and tag,
+  https://design-system.service.gov.uk/components/tag/
+- GOV.UK publishing guidance, Add links (the page gives no date),
+  https://guidance.publishing.service.gov.uk/writing-to-gov-uk-standards/writing-guidelines/add-links/
+- U.S. Web Design System, table, collection and side navigation,
+  https://designsystem.digital.gov/components/table/,
+  https://designsystem.digital.gov/components/collection/,
+  https://designsystem.digital.gov/components/side-navigation/
+- Nielsen Norman Group, "Alphabetical Sorting Must (Mostly) Die",
+  https://www.nngroup.com/articles/alphabetical-sorting-must-mostly-die/
+- Expressive Code, Word Wrap,
+  https://expressive-code.com/key-features/word-wrap/
+- PEP 8, indentation, https://peps.python.org/pep-0008/
+- Matthew Butterick, Practical Typography, Tables,
+  https://practicaltypography.com/tables.html
+- MDN, `container-type` and `font-variant-numeric`,
+  https://developer.mozilla.org/en-US/docs/Web/CSS/container-type,
+  https://developer.mozilla.org/en-US/docs/Web/CSS/font-variant-numeric
+
+Adopted:
+
+- **A Latin identifier inside Japanese text is a word.** It breaks only at
+  the browser's own break opportunities (UAX #14), and inside the word only
+  when it is wider than the line (`overflow-wrap: anywhere`, CSS Text 3
+  5.4). Western words are not divided at the end of a line except at
+  hyphenation points (JLREQ 3.1.10 item 6, 3.2.6 item 1). Japanese
+  characters still wrap one by one (`word-break: normal`, `line-break:
+  strict`), and no `keep-all` or `<wbr>` is added to prose. `word-break:
+  break-all`, which allows a break between any two letters (CSS Text 3
+  5.1), is removed from inline code; its selector also reached the code
+  blocks inside list items of the Japanese pages. The generator puts
+  `<wbr>` into long names only in headings and table cells, where a name is
+  often wider than its box; in prose those `<wbr>` added breaks that the
+  reader did not need. Breaks after a hyphen, a slash or a dot remain: CSS
+  keeps a break after U+002D under `hyphens: none` (5.3), and
+  `white-space: nowrap` would overflow at 320 px (WCAG 1.4.10).
+  On the Japanese pages at 402 px, the breaks between two letters or digits
+  inside inline code went from 4254 to 49, and those inside a name that
+  fits the line from 3859 to 2; at 1440 px from 1988 to 5. The breaks
+  after a hyphen, a slash or a dot inside inline code went from 1013 to
+  1353 at 402 px, since a long name now breaks there instead of between
+  letters.
+- **A continued line of code starts to the right of the text of its own
+  line.** Expressive Code's `preserveIndent` and `hangingIndent: 3` indent
+  the wrapped part from the line's own indentation, and copying keeps the
+  original line (Expressive Code, Word Wrap); a continued line is indented
+  further than the body of its block (PEP 8). The site indents
+  continued lines and accepts the visual lines that this adds; the
+  amount, three characters, was chosen by measurement. The examples indent
+  by 2 (Ruby, JSON) and 4 (nginx). Images of 1, 2 and 3 characters were
+  compared, and the continued lines that start where another line of the
+  same block starts its text were counted on every v3 page at 402 px: 2
+  with 1, 560 with 2 and 4 with 3. Two puts a continued line where the
+  child lines of a Ruby block start; one moves it by 9 px only. The sh and
+  console blocks of the site hold commands and scripts, not terminal
+  output, so they keep the indentation too.
+- **The indent stops where a deep line still has room.** Meaningful
+  indentation should shrink when text is enlarged (WCAG 1.4.10,
+  Understanding). The indent stops at 15 characters, and at 5 while the
+  code area holds fewer than 32 characters (200% text, or 320 px, on a
+  phone; the samples of the home page hold 33 and 35 at 402 px, and a
+  narrow cap there put lines indented by 4 left of their text). Both caps
+  are odd, so a capped continued line does not stand where a line indented
+  by 2 or 4 starts its text, and 5 keeps a line indented by 4 continuing
+  right of its text. Capping at half of the code area left about 8
+  characters for the text of a deep line at 200%; with these caps the
+  narrowest room is 9.9 characters in `check-code-layout.mjs` (10.8 at 200%
+  and 18.6 at 320 px on nine code pages; a narrow cap of 3 gave 14.2 and
+  23.4 but put lines indented by 4 left of their text). While the code area holds 36 characters, more
+  than the deepest indent of the examples (27 spaces), the indentation of
+  a line is `white-space: pre`, so that a line does not start with a
+  visual line of spaces alone; below that the indentation wraps and never
+  crosses the edge.
+- **No visual line of spaces in the middle of a line of code.** A run of
+  spaces in a line, such as the spaces before an aligned comment, hangs at
+  the end of a visual line (`white-space: pre-wrap`, CSS Text 3), and the
+  line clips what hangs past its edge (`overflow-x: clip`), which WebKit
+  otherwise counted as overflow at 200% on `/reference/ruby/` and
+  `/releases/migration/`. `break-spaces` on the whole line made such runs
+  a visual line of their own, so that the comment read as a separate line
+  after an empty one (15 such lines at 320 px and 108 at 200% on seven
+  code pages; 0 now). The indentation at the start of a line keeps
+  `break-spaces`.
+- **The indent of a line is a class, not a custom property.** Expressive
+  Code writes `style="--ecIndent:Nch"` on every line; `ec.config.mjs` turns
+  it into the class `ec-indent-K` (K the indent, capped at 15) and
+  `data-ec-indent="N"`, and `site.css` gives each class its padding and
+  text-indent. A custom property on every line, inherited by every token
+  of the line, and a container unit on every line made Chromium resolve
+  every line again when the theme or the width changed. On
+  `/reference/ruby/` (689 lines), Chromium at 402 px with a CPU four times
+  slower, median of 5, a click on the theme button (Event Timing) takes
+  184 to 216 ms before the indent (medians of runs on different hours),
+  264 ms with the first form of the indent, and 200 to 224 ms now (single
+  clicks up to 240 ms); a change of the page width that does not cross the
+  narrow cap 31, 93 and 32 ms, and one from 402 to 320 px, which crosses
+  it, 36 ms before and 64 to 75 ms now. About 16 ms over the base are the
+  rules of the indent classes: without the classes the click took 184 ms.
+  The theme switch of that page stays at or a little above the 200 ms of a
+  responsive interaction on a slowed phone; other pages stay near or below
+  120 ms.
+- **Code blocks are set the same way in both languages.** Their content is
+  monospace Latin text: no line of code on the site has kana or kanji. They
+  take a line height of 1.5 in both languages (`--leading-code`), as the
+  Digital Agency design system sets all of its Mono styles at 150%.
+  Japanese body text keeps 1.8. The value also stays at the 1.5 that WCAG
+  1.4.8 (AAA, paragraphs) asks of text. Code blocks set `line-break:
+  normal` in both languages: WebKit applies one set of break rules for
+  `auto` and another for an explicit value, and the Japanese pages
+  inherited the `strict` of their body text, so the same example wrapped
+  differently on the two pages; the `word-break: break-all` of inline code
+  also reached the code blocks inside list items of the Japanese pages
+  until it was removed. At 402 px on the v3 pages, `normal` gives
+  9750 visual lines and 568 breaks inside a word, the inherited values 9795
+  and 688. The title row of a code block may hold Japanese, so it keeps the
+  navigation line height; the frame of a block with a title is therefore
+  about 3 px taller on a Japanese page, and `check-code-layout.mjs`
+  compares the `pre`.
+- **Column headers of tables are in the text face, and the monospace face
+  is for the numbers of the cells.** A numeric column header is
+  right-aligned like its column, and tabular figures apply to numeric cells
+  only (GOV.UK Frontend, table mixin; the U.S. Web Design System's table
+  asks no monospace face for numbers that are not added up). Header digits
+  still align through `font-variant-numeric: tabular-nums` (MDN). A version
+  number in a data cell stays monospace (monospace for code and numbers, [Color and typography](#color-and-typography)).
+- **Numbers in adjacent columns are visibly apart.** Larger cell margins
+  are the most effective way to make a dense table legible (Butterick).
+  The home table keeps 402 px without scrolling ([Layout](#layout)) and adds `--space-4`
+  before its last column only, which keeps the page free of sideways
+  scrolling at 320 px. At 402 px the numbers of the head release and of
+  the change stand 16 px apart (12 px before), short of GOV.UK's 20 px.
+- **The guides follow the order of the documentation index, in both
+  languages.** Navigation is grouped by reader task ("Site design
+  acceptance"). An alphabetical order helps only readers who already know
+  the exact name (Nielsen Norman Group). The index presents the guides as
+  tasks, install first and the unverified design and the planned uses
+  last. `SIDEBAR_ORDER` holds the order, and `check-v2.mjs` compares it
+  with the links of the built index. Ordering the same way in both
+  languages keeps the previous and next links and the position after a
+  language switch the same (WCAG 3.2.3). At 1440 by 900 px in English, the
+  guides below the fold are now edge-control and the use cases of v2,
+  instead of tcp and upstream-headers; readers miss what is below a long
+  list (U.S. Web Design System, side navigation).
+- **The open menu shows the current page.** On a phone the sidebar is a
+  menu that is closed when the page opens; the sidebar's script scrolls the
+  current row into view when the menu opens, not only on load.
+- **Every link says where it leads, and a Japanese page says when the
+  destination is in English.** The purpose of a link must be clear from its
+  text or its programmatic context, and a preceding heading is not part of
+  that context (WCAG 2.4.4; technique H80 is advisory). Links to different
+  destinations get different text, links to the same destination
+  consistent text (WCAG 2.4.4 and 2.4.9). Link text is not reused for
+  different pages, and a link to a page in another language says so
+  (GOV.UK, Add links). `hreflang="en"` is added, but it is advisory (HTML
+  Standard), so the visible text carries the language. The links of the
+  future use cases lead to the row of the use case in the ledger of
+  `docs/proposals/edge-control.md`, an `<a id="row-...">` in its first
+  cell, which GitHub keeps as `user-content-row-...`. One rule for their
+  text in both languages, on the home page and in the guides: it holds the
+  name of the row as the ledger gives it, which the reader finds there;
+  Japanese adds the name of the Japanese guide and the language,
+  「<Japanese name>」の行を英語で読む：<row name>.
+
+Not adopted:
+
+- **Inline code as `inline-block`.** An atomic inline creates break
+  opportunities on both sides (CSS Text 3 5.5), which put a Japanese comma
+  at the start of a line.
+- **`white-space: nowrap` or U+2011 for identifiers.** nowrap overflows at
+  320 px and 200% (WCAG 1.4.10). U+2011 changes the copied text.
+- **Line numbers for code blocks.** They add a dependency and take three or
+  four of about 38 characters per line at 402 px.
+- **Japanese code at 1.7.** It made the same example about 12% longer on
+  the Japanese page, and English code at 1.7 would be looser than English
+  body text.
+- **The indentation of code as `white-space: pre` at every width, or as an
+  `inline-block` capped at half of the code area.** The first scrolled 6
+  blocks sideways at 200% text; the second left as many lines whose first
+  visual line holds only indentation (79 at 402 px).
+- **The indent capped with viewport units, or steps of the cap set on each
+  block.** The cap of viewport units does not follow text that is
+  enlarged in the code alone; a custom property for the cap, changed by
+  container queries on each block, made the width change take 150 ms.
+- **`hanging-punctuation: allow-end` on Japanese text.** It cut the lines
+  that start with 、 or 。 at 402 px from 13 to 4 in WebKit, but the hanging
+  marks end 6 px from the edge, inside the 20 px gutter of [Layout](#layout).
+- **`--space-5` in every column of the home table.** It widened the
+  English table to 327 px and scrolled the page sideways at 320 and 340 px.
+- **Stacked or scrolling tables** (U.S. Web Design System; Digital
+  Agency). [Layout](#layout) and the decision of 2026-11-25 keep this table at 402 px
+  without scrolling.
+- **Ordering the guides by their titles.** Sorted with
+  `Intl.Collator('ja')`, the Japanese titles fall into Latin, kana and
+  kanji runs, not into kana order. English titles begin with verbs.
+- **Distinguishing the links only with `aria-label`.** Sighted readers
+  would still see ten identical links.
+- **Removing the status label of a use case or the status word from its
+  first Japanese sentence.** The label is the status (GOV.UK, tag; the
+  decision of 2026-11-25). In Japanese, the word marks what does not exist
+  yet, as "could" and "would" do in English, and the build's check of the
+  ledger depends on it. The repetition is kept on purpose.
+- **The last line of a link or a paragraph as a criterion.** The rule on
+  one or two characters on the last line applies to h1 to h4 only
+  (decision of 2026-11-27).
+
+Known, not fixed here:
+
+- A break after a hyphen, slash or dot inside an identifier
+  (`3.0.0-|alpha.4`).
+- Lines whose first visual line holds only their indentation, where the
+  code area holds fewer than 36 characters: 840 in all the conditions of
+  `check-code-layout.mjs`, of which 692 on the v3 pages with the code text
+  at 200% (8 of them at 402 px) and 6 in the two home samples at 402 px
+  (83 lines on the v3 pages at 402 px before).
+- Gaps of 2 em or more in the middle of a Japanese block whose longest line
+  reaches the edge, which the right-edge check counts and does not fail
+  (402 px, Noto): 1066 lines before and 4265 now. Of these, 976 and 4110
+  stand before a Latin unit that did not fit (names no longer break
+  inside), 64 and 73 before Japanese that does not start a line (small
+  kana, the prolonged sound mark, closing punctuation; JLREQ 3.1.7), 12 and
+  52 before a name that UAX #14 binds to the Japanese before it (no break
+  before a full stop, a quote or a hyphen: LB13, LB19, LB21), and 14 and
+  30 others: lists of quoted names or of versions joined by 、 that move
+  together, and names in table cells (`check-japanese-lines.mjs --middle`
+  lists them).
+- Lines that start with 、 。 or ）, which a name as wide as the line pushes
+  there (the last break of `overflow-wrap: anywhere` falls between the
+  name and the mark): at 402 px in WebKit, 9 -> 13 on `/ja/` and 1 -> 3 on
+  `/v2/ja/` (`check-japanese-lines.mjs` counts them).
+- Two breaks inside a name that fits the line, on `/ja/releases/v3.0.0/`
+  (a page of `NOTES_ONLY` until #970): `.waitp|id` and `.locatio|n` after 、. UAX #14
+  allows no break before the full stop (LB13) and 、 does not start a line,
+  so 、 and the name form one unit wider than the room left, and
+  `overflow-wrap: anywhere` breaks the name.
+- At 320 px in WebKit, the box of inline code (with its padding) crosses
+  the right edge of its paragraph by 2 to 4 px in 8 places on the 57
+  Japanese pages (1 before), as long names no longer break inside; no page
+  scrolls sideways.
+- At 320 px, the home table crosses the 280 px text box by 15 px into the
+  gutter (11 px before the change), without a page scroll.
+- A numeric column header written as code in the Markdown (`b3df70f` in
+  the performance table of `/releases/v2.7.1/`) stays monospace, as code
+  (monospace for code and numbers, [Color and typography](#color-and-typography)).
+- On `/v2/ja/`, failures of `check-japanese-lines.mjs --v2-ja` that
+  predate this section, in the Japanese release notes of v2 on `master`
+  (a heading that ends with one character on the release notes of v2.7.1
+  to v2.7.3, an h3 of v2.7.1 at 1440 px); `check:ci` checks `/v2/ja/`
+  itself. The English pages of v2 under `/v2/ja/` no longer fail on their
+  English titles: since #952 the check measures only their notice.
+
+Checks:
+
+- `check-css.mjs`: no `word-break: break-all` in the built CSS.
+- `check-japanese.mjs`: no `<wbr>`, U+200B or U+00AD between Latin
+  characters outside headings, table cells, code blocks and figures (their
+  captions included in prose).
+- `test-sync-docs.mjs`: `<wbr>` in names of headings and table cells only.
+- `check-japanese-lines.mjs`: at 402 px, no line break between two
+  letters, digits or underscores of a Latin name in inline code or a link
+  that fits its block; the exception of the right edge ([Layout](#layout)), with the
+  first unit of the next line; the counts of blocks that take it, of lines
+  that start with closing punctuation (JLREQ 3.1.7) and of the gaps in the
+  middle of blocks by what follows them, printed, not failed (`--middle`
+  lists the gaps that no unit explains); `--v2-ja` measures the Japanese
+  release notes under `/v2/ja/` in full; on the v2 pages that show the
+  English text under the notice `v2-english`, it measures only that
+  notice, as it does on the English fallback pages of v3.
+- `check-code-layout.mjs`: at the text size of the patterns, no continued
+  line that the narrow cap puts left of its text; every continued line of a wrapped code line
+  starts at least half a character right of the first non-space character
+  of its logical line, measured from the rendered positions, with lines
+  whose first visual line is only indentation, lines at the indentation
+  cap (by `data-ec-indent`) and breaks inside JSON tokens counted
+  separately; no visual line of spaces only after the first of a line; the
+  narrowest room for the text of a continued line is printed; and the same code
+  block, as wide on both pages, has the same height on the English and the
+  Japanese page.
+- `check-styles.mjs`: no `th` starts with the monospace face, and `td.num`
+  does; the line height of code blocks is 1.5 times their font size; at
+  402 px, the text of two cells of numbers side by side in a table row is
+  at least 16 px apart.
+- `check-v2.mjs`: the guides of the sidebar follow the order of the first
+  links to them in the index, and the English and Japanese orders match;
+  at 402 by 664 px in WebKit, the row of the current page is in view once
+  the menu opens.
+- `check-home.mjs`: no two links in `main` share a text with different
+  destinations; on `/ja/`, a link to an English Markdown file on GitHub
+  says 英語 and has `hreflang="en"`; each link of a future use case leads
+  to the `<a id="row-<data-use-case>">` of its row in
+  `docs/proposals/edge-control.md` and holds the name of that row; the
+  built guides link every row of the ledger, the English one with the row
+  name and the Japanese one with the text of the Japanese home page.
+
 ## Acceptance and evidence
 
-Read this file, AGENTS.md “Presenting v3” and “The site”, the current
-site proposal's “Site design acceptance”, and `docs/ja/glossary.md` before
+Read this file, AGENTS.md “Presenting v3” and “The site”, [Site design acceptance](#site-design-acceptance)
+below, and `docs/ja/glossary.md` before
 editing. The shared interface-design-review procedure is applied with
 these project decisions. The public work record uses repository-relative
 paths, never personal paths or unrelated product names.
@@ -413,6 +877,163 @@ issues in the draft PR. Images may be attached to that PR as requested on
 
 The owner's approval of the rendered screens is required before merge.
 An independent review and green checks do not replace that approval.
+
+## Site design acceptance
+
+Read this section when starting or resuming site work, before changing content
+or layout, and before presenting or publishing the result. It applies to the
+homepage, trial path, documentation navigation, examples and version entry
+pages. These are the sessions' working procedures; they do not change the
+repository's authorization, security, review or merge rules.
+
+**Choose the references for the job.** The middleware survey in #954
+records the homepage and documentation patterns it observed. "Reference observations" in
+this file records the references for the current design. When a
+change needs more, inspect real desktop and mobile pages, recording the URL, date,
+reading order and what the code, illustration or motion helps the reader
+understand. Use the relevant observations, not a collage of their components.
+Technical sources such as nginx, njs and OpenResty establish capabilities;
+their documentation indexes are not the visual template for this landing page.
+Do not infer a current design from memory or call an unviewed page inspected.
+Reference observations belong in the scoped PR, so they can evolve without
+duplicating this procedure.
+
+**Establish the reader's task before styling.** Read the actual implementation,
+tests and release state. Write a short content outline identifying the user,
+their problem, the concrete input, the Ruby decision, observable output, useful
+consequence and how to try it. Attach source/test evidence and distinguish
+implemented, planned and unverified configurations. A heading must describe
+the supported purpose or operation; reject slogans and claims whose meaning
+only becomes clear in a later explanation. A test fixture is evidence, not
+automatically a complete user recipe or a verified external integration.
+
+**Make the current implementation intelligible.** The home page should
+connect the AI gateway direction to a concrete model API task, the
+installed module, a short quick start and the corresponding guides.
+The later reading review of 2026-12-08 keeps detailed builds and code
+examples in their guides, reached through task-named home links. A reader
+should understand the inputs, decisions and observable behavior by reading
+down the page. Give v2 a clear entry and mark the v3 pre-release as such.
+Show planned MCP behavior with its development status, and check the
+bounds of any claim about API formats, provider compatibility, spending
+limits or performance against the canonical guide and evidence.
+
+Follow this file for the colors, type, shapes, motion and components,
+and judge the background, typography, controls and diagrams together. Personal reference photographs are not public
+assets. Motion must help explain a real state or flow and retain its meaning
+when reduced motion is enabled. Do not add decorative left-edge lines.
+Read [Layout and type hierarchy](#layout-and-type-hierarchy) for shared roles.
+
+**Read a continuous section, including temporary states.** The reading-order
+correction of 2026-12-08 in this file supersedes the earlier paired
+heading/description and code columns. Follow heading, explanation,
+configuration, handler and sources without horizontal jumps. Review the gap
+between two complete examples: it must separate examples more clearly than
+it separates an explanation from its code. Click copy and inspect the success
+message while it is visible, then after it disappears, with normal and enlarged
+text. Stable idle boxes and correct clipboard bytes alone do not pass this check.
+
+**Inspect the complete journey.** Follow the home page into installation
+and the documentation. Check the v2 entry when affected. Current entry
+pages must describe current use; do not lead with an old wiki introduction or
+historical benchmark. Preserve useful historical references and contracts when
+moving old material. Group navigation by reader task, with a clear destination
+per entry, instead of packing many links into a paragraph. A capability/status
+ledger should normally use sections with nearby evidence; reserve tables for
+comparisons that benefit from aligned columns. Do not force horizontal scrolling
+to read examples, status explanations, paths or navigation. Verify each code
+area, inline-code cell and affected table, not only the page's overall width;
+wrap or restructure without clipping or tiny text. Code copies retain the full
+canonical source, independent of visual wrapping.
+
+**Require an independent first reading.** Give the reviewer actual rendered
+pages or full-context screenshots, the routes and supported viewports, but not
+the author's intended answers or an approving summary. Before reading the
+implementation rationale, the reviewer writes what the page visibly tells them:
+what the software does, who would use it and why, what changes in the example,
+what is available now, and the next action. They identify where each answer
+comes from and any point where the reading order or diagram leaves them
+guessing. An answer supplied by the author or inferred only from source code
+does not count. Missing or wrong answers block design acceptance; restructure
+the relevant content rather than adding another label to explain the layout.
+
+The reviewer then checks the source claims, shared type roles and every
+secondary label/arrow for necessary meaning. Inspect desktop and mobile
+overviews with adjacent sections in the two patterns below, plus zoom,
+keyboard focus, code copies and reduced motion. For code width, use the
+existing 320/390/768/1440 px checks in both languages and require each code
+region's `scrollWidth <= clientWidth + 1`. A screenshot cannot establish copy
+correctness or motion behavior. Automated checks and first-reader findings are
+separate evidence, and neither replaces the other.
+
+**Measure two patterns.** The layout and wrapping checks measure only PC
+at 1440 by 900 px in Chromium and iPhone Safari at 402 by 664 px in WebKit.
+No other widths, browsers or font combinations are added. The mobile
+pattern is 402px since the replacement of Starlight (#713). The content area has
+a fixed width, so a correct
+rendering at full screen is what the PC pattern establishes. The runtime
+prefers system Japanese fonts, with bundled Noto Sans JP as a fallback.
+Measure both Hiragino Sans (`--ja-face hiragino`) and Noto Sans JP
+(`--ja-face noto`). Shared rem roles use the browser default root size,
+including on phones, and respect text enlargement.
+`site/scripts/lib/patterns.mjs` holds the two patterns. The scripts measure
+each engine in its own pattern. Use the iPhone pattern to measure the
+narrow-screen guidance of [Layout](#layout).
+
+**Get the owner's approval on rendered screens.** Keep the site rebuild as
+a draft during checks and review. Show the ordered English and Japanese
+pages on desktop at 1440 and 2000 px and on a 402 px phone, in light and
+dark modes. Include the affected guide and stable entry when the shared
+layout changes. The owner approves the rendered design before merge.
+The additional desktop screenshot belongs to visual review. The automated
+layout patterns are the two defined above.
+
+**Leave a reproducible checkpoint.** In the PR, record the rule sections read,
+content outline and evidence, reference observations, tested head, actual URLs
+and viewport sizes, contextual images, the reviewer's answers, issues resolved
+and checks not run. No CI job runs the browser checks: the run of `npm run
+check:ci` on the tested head, with its last lines, is the evidence of the
+automated checks, and the reviewer checks that it is quoted for that head. A follow-up review can focus on changed or unresolved
+areas; do not repeat unchanged successful tests just to increase a count.
+Before handoff, confirm AGENTS/CLAUDE/DEVELOPMENT links still reach these rules
+and update HANDOFF's state. Do not mark the whole design complete while known
+reader-comprehension problems remain.
+
+## Layout and type hierarchy
+
+The shared design procedure applies to human, Claude and Codex contributions.
+Relationships and reading order come first from alignment, proximity, whitespace
+and the existing heading hierarchy. Do not add a repeated caption, number or
+arrow to compensate for a layout that does not communicate them. A link does
+not need a trailing arrow. Retain arrows only where their direction adds
+necessary meaning; disclosure chevrons, state indicators and technical mappings
+are functional content. On narrow screens, stack related content closely
+instead of reserving a separate row for a downward arrow.
+
+Typography uses roles from `site/src/styles/tokens.css`, applied by shared styles:
+
+| Role | Token / shared selector |
+|---|---|
+| Homepage title | `--text-home` / `h1#_top` |
+| Section heading | `--text-h2` / `h2` |
+| Item or peer diagram heading | `--text-h3` / `h3` |
+| Body and primary control | `--text-body` |
+| Supporting note, provenance or availability | `--text-caption` |
+| Code | `--text-code` (the existing `--text-nav` size) |
+| Navigation | `--text-nav` |
+
+The same role has the same size within each language and breakpoint. Keep
+responsive title values in the token file, not in component styles. Establish
+importance through placement, spacing and restrained font weight before adding
+a size. A new role or size needs an explicit reason, a shared token and visual
+review; no one-off component size. Removing redundant labels must not remove
+version status, unimplemented limitations, code provenance or useful instructions.
+
+Apply the independent first-reading and actual-page review in
+[Site design acceptance](#site-design-acceptance). During the subsequent type
+review, compare peer heading/control roles and their computed sizes. For every
+arrow or secondary label, identify the information lost without it; remove it
+or fix the layout when the answer is none.
 
 ## Reference observations
 

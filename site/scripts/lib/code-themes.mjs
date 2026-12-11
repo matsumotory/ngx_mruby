@@ -1,5 +1,5 @@
 // The Expressive Code themes of the site, written from the tokens of
-// src/styles/tokens.css (docs/proposals/site.md, 4.6 "Code blocks"): every
+// src/styles/tokens.css (site/DESIGN.md, "Color and typography"): every
 // syntax color is text, text-muted or one of the four code colors. The
 // frame (background, border, title row) comes from the --site-color-*
 // variables and the styleOverrides in ec.config.mjs, not from here.
@@ -63,7 +63,7 @@ export function codeThemeJson(type) {
   };
 }
 
-/** The light and the dark theme, light first: the base theme (4.7). */
+/** The light and the dark theme, light first: the base theme (site/DESIGN.md, "Color and typography"). */
 export function codeThemes() {
   return ['light', 'dark'].map((type) => ExpressiveCodeTheme.fromJSONString(JSON.stringify(codeThemeJson(type))));
 }

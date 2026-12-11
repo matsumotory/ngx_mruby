@@ -1,8 +1,8 @@
 /*
- * The agent proxy endpoints diagram (docs/guides/agent-proxy.md; 3.5 of
- * docs/proposals/site.md, the agent proxy diagrams of v3): the grids that
+ * The agent proxy endpoints diagram (docs/guides/agent-proxy.md; "Diagrams" in
+ * site/README.md, the agent proxy diagrams of v3): the grids that
  * place the labels of the page. The labels are kinds of request, not a
- * sequence, so neither arrangement draws a line between them (3.5, drawing
+ * sequence, so neither arrangement draws a line between them (site/README.md, "Diagrams and samples", drawing
  * rules), and every kind runs on next, so the diagram has no status symbols
  * and no legend. Narrow: no drawing; the labels one below the other in one
  * column. Wide, from a figure width of 36rem: the drawing agent-proxy-endpoints.svg under a

@@ -416,7 +416,7 @@ use case in "Agent proxy: the v3 use case" at the end of this section.
 
 | Candidate | Impact | Evidence |
 |---|---|---|
-| Site built with Astro and repository-owned routing, schema, layouts and components, without Starlight or a shell-selection flag (site proposal 5.4); structured by Diátaxis: Getting Started (runs in Docker in minutes), how-to for the five standard uses (auth, routing, rate limit, observability with `ngx_otel_module`, certificate lookup) and for the agent proxy (below), reference, explanation (lifetimes, phases, what nginx can do without Ruby). English primary, Japanese under `src/content/docs/ja/`. GitHub Pages. | none | 3.6 |
+| Site built with Astro and repository-owned routing, schema, layouts and components, without Starlight or a shell-selection flag (5.4 of the site proposal, archived as `archive/site.md`); structured by Diátaxis: Getting Started (runs in Docker in minutes), how-to for the five standard uses (auth, routing, rate limit, observability with `ngx_otel_module`, certificate lookup) and for the agent proxy (below), reference, explanation (lifetimes, phases, what nginx can do without Ruby). English primary, Japanese under `src/content/docs/ja/`. GitHub Pages. | none | 3.6 |
 | Generated reference: directives extracted from `ngx_command_t` tables and checked against prose in CI; Ruby API from YARD + yard-mruby; C API from Doxygen. | none | 3.6, 2.4 |
 | `examples/<use>/` with `compose.yaml` and README with expected output, each started in CI. Drop the fixtures that reference removed directives or unreachable hosts. The external example that the README linked was dropped by [#623](https://github.com/matsumotory/ngx_mruby/pull/623), which reduced the README. | none | 3.6, 2.4 |
 | Introduction video with Remotion (license depends on who produces it) or HyperFrames; form (length, sound, aspect) decided with the owner before production. | none | 3.6 |
@@ -706,8 +706,10 @@ demand from users.
    Tag `v3.0.0-beta.1` when the migration guide and examples exist.
    `v3.0.0-beta.1` was published as a pre-release on 2026-12-07, at
    `30a43c357`, the merge of the check before the tag (#935). The site
-   proceeds in the steps of section 6 of `site.md`, which do not wait for
-   step 4 of this plan (the site proposal was adopted on 2026-10-15).
+   proceeded in the steps of section 6 of the site proposal (adopted on
+   2026-10-15), which did not wait for step 4 of this plan; every step is
+   done, the proposal is archived as `archive/site.md`, and
+   `site/README.md` describes the site.
 7. **Agent proxy** (section 4, "Agent proxy: the v3 use case"), after the
    safety net (step 2). By the priority above, it does not delay steps 4, 5
    and 6. Decided on 2026-10-29 (item 15 of section 7): parts (a) and (c)
@@ -924,8 +926,8 @@ of section 4.
       when the site and the examples are complete), decided on 2026-12-07
       in item 17, and the targets in section 8, which stay proposals.
 17. What else `v3.0.0-rc.1` waits for, decided on 2026-12-07.
-    - The site and the examples are complete: the banner of 3.4 of the
-      site proposal that says that 3.x is in development (done by #970);
+    - The site and the examples are complete: the banner of "Versions and languages" in
+      `site/README.md` that says that 3.x is in development (done by #970);
       the observability guide (`ngx_otel_module`, done by #965) and the
       certificate-lookup guide (done by #962); an empty `NOTES_ONLY` in
       `site/scripts/check-japanese-lines.mjs` (done by #970);

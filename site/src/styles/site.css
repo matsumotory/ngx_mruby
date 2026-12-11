@@ -1,6 +1,6 @@
 /*
  * The rules that apply the tokens of tokens.css to the site pages
- * (docs/proposals/site.md, 4.3 to 4.8). No color, length or duration here
+ * (site/DESIGN.md). No color, length or duration here
  * is written as a literal: each is a token, except 0, 1 px and 2 px lines,
  * and the hanging indent of wrapped code, which counts
  * characters (0ch when Expressive Code gives none) and stops at half of the
@@ -8,7 +8,7 @@
  * and these rules are not layered, so they win over those defaults.
  */
 
-/* 4.4 Families and body text */
+/* site/DESIGN.md, "Color and typography" Families and body text */
 html {
   --site-content-gap-y: var(--space-5);
   font-family: var(--font-body);
@@ -30,13 +30,13 @@ body {
   max-width: none;
 }
 
-/* 4.4 Wrapping: Japanese text wraps by character, with strict line
+/* site/DESIGN.md, "Color and typography" Wrapping: Japanese text wraps by character, with strict line
    breaking. A Latin name inside Japanese text (a path, a method, a
    commit) is a word: it breaks only where the browser breaks it, and
    inside the word only when it is wider than the line (overflow-wrap:
    anywhere, CSS Text 3 5.4). Western words are not divided at the end of
    a line except at hyphenation points (JLREQ 3.1.10 item 6, 3.2.6 item 1),
-   so a line before a long name may end short of the right edge (4.9). */
+   so a line before a long name may end short of the right edge (site/DESIGN.md, "Layout"). */
 :root[lang="ja"] body {
   word-break: normal;
   line-break: strict;
@@ -46,8 +46,8 @@ body {
 }
 /* Inline code inside text breaks inside a path or a name only when it is
    wider than the line: WebKit does not break overflow-wrap: break-word
-   there, and the text crossed the 20 px gutter at 320 px (4.5, 4.9). In a
-   table cell a name does not break: the table scrolls in its own box (4.9),
+   there, and the text crossed the 20 px gutter at 320 px (site/DESIGN.md, "Layout"). In a
+   table cell a name does not break: the table scrolls in its own box (site/DESIGN.md, "Layout"),
    and a name broken inside a narrow cell left one or two characters on its
    last line. No word-break: break-all, which breaks between any two
    letters (CSS Text 3 5.1): it broke `it` into i and t. */
@@ -55,7 +55,7 @@ body {
   overflow-wrap: anywhere;
 }
 
-/* 4.4 Headings: one size per role and language, weight 700 */
+/* site/DESIGN.md, "Color and typography" Headings: one size per role and language, weight 700 */
 .site-markdown-content :is(h1, h2, h3, h4, h5, h6):not(:where(.not-content *)),
 h1#_top {
   color: var(--color-text-primary);
@@ -82,12 +82,12 @@ h1#_top {
   line-height: var(--leading-body);
   font-weight: var(--weight-h3);
 }
-/* 4.2: "palt" and 0.02em on Japanese headings */
+/* site/DESIGN.md, "Color and typography": "palt" and 0.02em on Japanese headings */
 :root[lang="ja"] :is(h1, h2, h3, h4, h5, h6) {
   font-feature-settings: "palt" 1;
   letter-spacing: 0.02em;
 }
-/* 4.4: phrase wrapping only on the h2 of Japanese pages, through the <wbr>
+/* site/DESIGN.md, "Color and typography": phrase wrapping only on the h2 of Japanese pages, through the <wbr>
    of the source */
 :root[lang="ja"] .site-markdown-content h2 {
   word-break: keep-all;
@@ -138,14 +138,14 @@ h1#_top {
 .site-markdown-content .example-sources a { display: inline-flex; align-items: center; min-height: 24px; color: var(--color-accent-text); text-decoration: none; }
 .site-markdown-content .example-sources a:hover { text-decoration: underline; text-decoration-color: currentColor; }
 
-/* 4.6: the focus ring is a 2 px accent outline */
+/* site/DESIGN.md, "Color and typography": the focus ring is a 2 px accent outline */
 :focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 3px;
 }
 
-/* 4.3 item 2 and 4.4: monospace for code, kbd and the wordmark; inline code
-   at 15 px with radius 0 (4.5) */
+/* site/DESIGN.md, "Color and typography": monospace for code, kbd and the wordmark; inline code
+   at 15 px with radius 0 (site/DESIGN.md, "Layout") */
 code,
 kbd,
 pre,
@@ -165,7 +165,7 @@ samp {
 .site-markdown-content .site-aside code:not(:where(.not-content *)) {
   background-color: var(--color-bg-tertiary);
 }
-/* 4.3 item 2: the numbers of table cells and measurements in the monospace
+/* site/DESIGN.md, "Color and typography" item 2: the numbers of table cells and measurements in the monospace
    face. Column headers keep the text face, version numbers included: a
    numeric header is right-aligned like its column, and its digits align
    through the tabular figures below (GOV.UK Frontend, table mixin). */
@@ -174,12 +174,12 @@ samp {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
-/* 4.2: numbers in prose keep the text face with tabular figures */
+/* site/DESIGN.md, "Color and typography": numbers in prose keep the text face with tabular figures */
 .site-markdown-content :is(td, th) {
   font-variant-numeric: tabular-nums;
 }
 
-/* 4.4: navigation, tables and code blocks 15 px; captions and notes 14 px */
+/* site/DESIGN.md, "Color and typography": navigation, tables and code blocks 15 px; captions and notes 14 px */
 .site-markdown-content :is(table, th, td):not(:where(.not-content *)) {
   font-size: var(--text-nav);
   line-height: var(--leading-nav);
@@ -189,7 +189,7 @@ samp {
   border-bottom: 1px solid var(--color-border);
   border-radius: 0;
 }
-/* 4.9: on narrow screens a table scrolls in its own box, with the cut
+/* site/DESIGN.md, "Layout": on narrow screens a table scrolls in its own box, with the cut
    content at the right edge, instead of squeezing its columns into a few
    characters per line. Cells keep at least 10rem (chosen here): beside the
    16 px paddings on both sides that leaves 128 px, room for 8 Japanese
@@ -218,12 +218,12 @@ figcaption,
   color: var(--color-text-muted);
 }
 /* At 14 px the 38rem column holds more than the 90 characters per English
-   line of 4.4 (91 on Linux in CI): captions take 34rem */
+   line of "Color and typography" in site/DESIGN.md (91 on Linux in CI): captions take 34rem */
 .site-markdown-content :is(figcaption, .caption) {
   max-width: 34rem;
 }
 
-/* Lists use the spacing scale of 4.5. */
+/* Lists use the spacing scale of "Layout" in site/DESIGN.md. */
 .site-markdown-content
   :is(ol, ul):has(> li > :not(a, strong, em, del, span, input, code, br, script, ol, ul))
   > li
@@ -259,7 +259,7 @@ figcaption,
   margin-bottom: var(--space-4);
 }
 
-/* 4.6: asides with a 1 px border-strong border, text on bg, and their text
+/* site/DESIGN.md, "Color and typography": asides with a 1 px border-strong border, text on bg, and their text
    label instead of a color; no colored start edge */
 .site-aside {
   border: 1px solid var(--color-border-strong);
@@ -279,12 +279,12 @@ figcaption,
   margin-top: var(--space-2);
 }
 
-/* Lines inside asides use the border token, not transparency (4.6). */
+/* Lines inside asides use the border token, not transparency (site/DESIGN.md, "Color and typography"). */
 .site-markdown-content .site-aside :is(th, td, hr, blockquote):not(:where(.not-content *)) {
   border-color: var(--color-border-strong);
 }
 
-/* 4.6: badges with a 1 px border-strong border and text on bg */
+/* site/DESIGN.md, "Color and typography": badges with a 1 px border-strong border and text on bg */
 .site-badge {
   border: 1px solid var(--color-border-strong);
   border-radius: 0;
@@ -370,7 +370,7 @@ header.header {
 .site-search button[data-open-modal] {
   white-space: nowrap;
 }
-/* The language link: a pill with a 1 px border outline (4.10) */
+/* The language link: a pill with a 1 px border outline (site/DESIGN.md, "Components and interactions") */
 .header-link.pill {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
@@ -381,7 +381,7 @@ header.header {
   height: 20px;
   flex: none;
 }
-/* 4.10: the star count after "GitHub", in the weight and color of
+/* site/DESIGN.md, "Components and interactions": the star count after "GitHub", in the weight and color of
    secondary text, with a 16 px star (GithubStars.astro) */
 .github-stars {
   display: inline-flex;
@@ -397,7 +397,7 @@ header.header {
   flex: none;
 }
 /* The theme toggle and the menu button: 44 px round buttons with a 1 px
-   border outline that show an icon (4.10) */
+   border outline that show an icon (site/DESIGN.md, "Components and interactions") */
 .round-button,
 button.site-menu-button,
 button.site-menu-button:has(~ :popover-open),
@@ -427,8 +427,8 @@ button.site-menu-button svg {
 :root[data-theme="light"] .theme-icon-light {
   display: none;
 }
-/* The menu (SiteMenu.astro): rows 44 px high (4.9), the language link
-   first under its heading at 640 px and below (4.10) */
+/* The menu (SiteMenu.astro): rows 44 px high (site/DESIGN.md, "Layout"), the language link
+   first under its heading at 640 px and below (site/DESIGN.md, "Components and interactions") */
 .site-menu {
   display: flex;
   flex-direction: column;
@@ -582,7 +582,7 @@ button.site-menu-button svg {
   .footer-project { grid-column: auto; }
 }
 
-/* 4.10: the strip of development practices of the four index pages, one
+/* site/DESIGN.md, "Components and interactions": the strip of development practices of the four index pages, one
    line of badges below the hero (/, /ja/) or the page title (/v2/,
    /v2/ja/). The images keep their services' colors, not a recolored
    certification, and the strip adds no frame, shadow or label. Each image
@@ -590,7 +590,7 @@ button.site-menu-button svg {
    below moves while the images load or when one fails, and a failed
    image's alt text stays inside that box; object-fit keeps a
    badge's aspect ratio if the service draws it wider. The links are 24 px
-   high (4.9), 8 px apart, and 4 px apart between lines where a narrow
+   high (site/DESIGN.md, "Layout"), 8 px apart, and 4 px apart between lines where a narrow
    screen wraps the strip. */
 .hero-heading {
   min-width: 0;
@@ -627,7 +627,7 @@ button.site-menu-button svg {
   overflow: hidden;
   object-fit: contain;
 }
-/* 4.10: the release badge of the status line of the home pages, drawn at
+/* site/DESIGN.md, "Components and interactions": the release badge of the status line of the home pages, drawn at
    build time, in the line of the text */
 .release-badge {
   vertical-align: middle;
@@ -724,7 +724,7 @@ html:has(.home) h1#_top {
 }
 
 /* Sidebar and table of contents: navigation at 15 px; the current item is
-   text at weight 600 with a 2 px accent bottom border (4.6, 4.10) */
+   text at weight 600 with a 2 px accent bottom border (site/DESIGN.md, "Color and typography", "Components and interactions") */
 .sidebar-content {
   font-size: var(--text-nav);
   line-height: var(--leading-nav);
@@ -782,7 +782,7 @@ mobile-site-toc a[aria-current="true"] {
   font-weight: var(--weight-current);
 }
 
-/* 4.3 item 5: the search dialog without shadow or blurred backdrop */
+/* site/DESIGN.md, "Color and typography" item 5: the search dialog without shadow or blurred backdrop */
 dialog::backdrop {
   background-color: transparent;
   -webkit-backdrop-filter: none;
@@ -802,14 +802,14 @@ dialog {
   font-weight: var(--weight-current);
 }
 
-/* 4.8: only color, background color, border color, opacity and transform,
+/* site/DESIGN.md, "Components and interactions": only color, background color, border color, opacity and transform,
    for 200 ms or less, and 0 under reduced motion */
 .caret,
 .site-markdown-content summary::before {
   transition: transform var(--duration-short) ease-in-out;
 }
 
-/* 4.6 "Code blocks": the title of a frame is one flat row of text, without
+/* site/DESIGN.md, "Color and typography": the title of a frame is one flat row of text, without
    Expressive Code's tab (a gradient draws its bottom line) */
 .expressive-code .frame.has-title:not(.is-terminal) .header {
   background: var(--color-bg-tertiary);
@@ -839,7 +839,7 @@ dialog {
 
 /*
  * The components, Expressive Code and Pagefind use spacing, radii, sizes
- * and colors that fall outside the sets of 4.4 to 4.6, as
+ * and colors that fall outside the sets of "Color and typography" in site/DESIGN.md to site/DESIGN.md, "Color and typography", as
  * scripts/check-styles.mjs lists them, set to values of the sets.
  */
 :root {
@@ -875,7 +875,7 @@ mobile-site-toc a {
 mobile-site-toc .dropdown {
   margin-top: 0;
 }
-/* The search dialog (4.3 item 5: no shadow, no blurred backdrop) */
+/* The search dialog (site/DESIGN.md, "Color and typography" item 5: no shadow, no blurred backdrop) */
 dialog {
   color: var(--color-text-primary);
   background-color: var(--color-bg-primary);
@@ -892,7 +892,7 @@ dialog {
 }
 /* Pagefind writes the width of its clear button into the style attribute
    of the input (62 px for "Clear"); 64 px keeps the button clear of the
-   text and is a value of 4.5 */
+   text and is a value of "Layout" in site/DESIGN.md */
 #site__search .pagefind-ui__search-input {
   padding: 0 var(--space-8) 0 var(--space-7) !important;
 }
@@ -928,7 +928,7 @@ dialog {
 /* A result's title, and a nested result's: Pagefind sets both to 21 px.
    While a result loads, its title is a placeholder with text of its own,
    which then showed at 21 px; the titles take the size of the links they
-   hold, sizes of 4.4. Loaded rows take the line height of that text, so
+   hold, sizes of "Color and typography" in site/DESIGN.md. Loaded rows take the line height of that text, so
    they are 8 to 11 px lower than with Pagefind's size. */
 #site__search .pagefind-ui__result-title {
   font-size: var(--text-body);
@@ -948,8 +948,7 @@ dialog {
   padding: 0 var(--space-3);
   border-radius: var(--radius-control);
 }
-/* Expressive Code: the radius of the frame and of its parts (4.5, 4.12
-   item 3), the copy button, and the code padding without the gutter */
+/* Expressive Code: the radius of the frame and of its parts (site/DESIGN.md, "Components and interactions"), the copy button, and the code padding without the gutter */
 .expressive-code .frame {
   border-radius: var(--radius-code);
 }

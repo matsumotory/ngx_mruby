@@ -1,5 +1,5 @@
 #!/bin/sh
-# Check of step 1 (docs/proposals/site.md, section 6): a fresh clone builds
+# Check of the site ("The site" in AGENTS.md): a fresh clone builds
 # with npm ci and npm run build.
 #
 #   sh site/scripts/check-fresh-clone.sh [--keep DIR] [REV]

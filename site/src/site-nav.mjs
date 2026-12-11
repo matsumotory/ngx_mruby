@@ -1,7 +1,8 @@
-// The links of the header, the menu and the footer (docs/proposals/site.md,
-// 3.2 and 4.10), in one place. The header has the five section links of
-// 3.2. The version link of the footer leads to the index of the other
-// version (3.4): from
+// The links of the header, the menu and the footer (site/README.md,
+// "Kinds of page and routes", and site/DESIGN.md, "Components and
+// interactions"), in one place. The header has the five section links of
+// the site. The version link of the footer leads to the index of the other
+// version (site/README.md, "Versions and languages"): from
 // a v3 page to /v2/, from a v2 page to /docs/, in the same language. The
 // pages of the v2 build (step 6) are under /v2/ (BASE); their section
 // links stay in v2, except Agent proxy, a page of v3 only.
@@ -56,7 +57,7 @@ export function versionLink(lang) {
   return { label: strings(lang).version, href: SITE_VERSION === 2 ? `${p}/docs/` : `/v2${p}/` };
 }
 
-// The same page in the other language (4.10): /ja/<path> and /<path>, and
+// The same page in the other language (site/DESIGN.md, "Components and interactions"): /ja/<path> and /<path>, and
 // /v2/ja/<path> and /v2/<path> in the v2 build.
 export function otherLanguage(lang, pathname) {
   const rest = BASE && pathname.startsWith(`${BASE}/`) ? pathname.slice(BASE.length) : pathname;

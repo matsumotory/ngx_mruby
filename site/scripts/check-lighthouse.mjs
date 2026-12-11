@@ -1,4 +1,4 @@
-// The Lighthouse check of step 3 (docs/proposals/site.md, section 6):
+// The Lighthouse check ("The site" in AGENTS.md):
 // Lighthouse's accessibility category with no failed audit on three page
 // types, the home page, a page with a diagram and a reference page, in
 // English and Japanese. Lighthouse runs in Playwright's Chromium, which it

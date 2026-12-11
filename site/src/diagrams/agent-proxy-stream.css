@@ -1,6 +1,6 @@
 /*
- * The agent proxy streamed response diagram (docs/guides/agent-proxy.md; 3.5 of
- * docs/proposals/site.md, the agent proxy diagrams of v3): the grids that
+ * The agent proxy streamed response diagram (docs/guides/agent-proxy.md; "Diagrams" in
+ * site/README.md, the agent proxy diagrams of v3): the grids that
  * place the labels of the page over the drawings agent-proxy-stream.svg (wide) and
  * agent-proxy-stream.narrow.svg (narrow). Every step runs on next, so the diagram has no
  * status symbols and no legend. Narrow: one label below the other beside a

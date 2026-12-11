@@ -1,13 +1,13 @@
 name: site
 
-# The ngx.mruby.org site (docs/proposals/site.md, 5.3 and steps 1 to 7 of
-# section 6): on every push to next, and on a workflow_dispatch such as
+# The ngx.mruby.org site (site/README.md, "Deployment and previews"):
+# on every push to next, and on a workflow_dispatch such as
 # the one that site-dispatch.yml on master starts after every push there,
 # build site/ and docs/ from a fresh clone, and the 2.x pages under /v2/
-# from docs/ of master, run the checks of steps 1 to 6 that need no
-# browser, upload the built site as a workflow artifact, publish it to
-# GitHub Pages at https://ngx.mruby.org/ once every check has passed
-# (step 7), and check the published site. The Pages settings of 5.3 (the
+# from docs/ of master, run the checks that need no browser, upload the
+# built site as a workflow artifact, publish it to GitHub Pages at
+# https://ngx.mruby.org/ once every check has passed, and check the
+# published site. The Pages settings of that section (the
 # source "GitHub Actions", and the github-pages environment limited to
 # next) are the owner's; "The site" in AGENTS.md lists them.
 #
@@ -59,8 +59,8 @@ jobs:
           path: master
           fetch-depth: 0
           persist-credentials: false
-      # The star count of the GitHub link of the header (docs/proposals/
-      # site.md, 4.10), read once before the builds, which fetch nothing:
+      # The star count of the GitHub link of the header (site/DESIGN.md,
+      # "Components and interactions"), read once before the builds, which fetch nothing:
       # the builds below read NGX_MRUBY_SITE_STARS and the day of the reading
       # in NGX_MRUBY_SITE_STARS_DATE. When the API does not answer, the
       # variables stay unset and the pages show GitHub without a count, so
@@ -88,8 +88,8 @@ jobs:
       - name: Build a fresh clone with npm ci --ignore-scripts and npm run build
         id: build
         run: sh site/scripts/check-fresh-clone.sh --keep "$RUNNER_TEMP/fresh"
-      # Check of step 2: the build succeeds with network access blocked after
-      # npm ci (4.4). It builds dist/ again in the clone, so the checks
+      # The build succeeds with network access blocked after npm ci
+      # (site/DESIGN.md, "Color and typography": no external font). It builds dist/ again in the clone, so the checks
       # below and the artifact read a build made without network.
       - name: Build again with network access blocked
         id: offline
@@ -119,7 +119,7 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         working-directory: ${{ runner.temp }}/fresh
         run: git ls-files -z -- '*.md' ':!:mruby/' ':!:dependence/' | xargs -0 python3 site/scripts/check_links.py .
-      # With the 2.x pages: no broken link under /v2/ (step 6).
+      # With the 2.x pages: no broken link under /v2/.
       - name: Check that every internal link of the built HTML resolves, under /v2/ too
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         working-directory: ${{ runner.temp }}/fresh/site
@@ -178,9 +178,10 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         working-directory: ${{ runner.temp }}/fresh/site
         run: node scripts/check-reference.mjs
-      # Step 7: the Google verification file of the old site at its URL,
-      # with the 54 bytes of the gh-pages copy (Q5), and no analytics
-      # script and no script from another host in the built site (Q6).
+      # The Google verification file of the old site at its URL,
+      # with the 54 bytes of the gh-pages copy, and no analytics
+      # script and no script from another host in the built site
+      # (site/README.md, "Deployment and previews").
       - name: Check the files kept from the old site and that no analytics script is built
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         working-directory: ${{ runner.temp }}/fresh/site
@@ -220,7 +221,7 @@ jobs:
   # only in this repository (not in forks), only on next, and only after
   # the build job and all its checks passed.
   # The github-pages environment allows deployments from next only
-  # (setting 2 of 5.3), so a workflow pushed on another branch cannot
+  # (setting 2 of "Deployment and previews" in site/README.md), so a workflow pushed on another branch cannot
   # publish the site even if it names the environment.
   deploy:
     name: Deploy to GitHub Pages
@@ -244,7 +245,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       # Reads the Pages settings; the origin must be the custom domain over
-      # https (setting 1 of 5.3), or the deployment would publish the site
+      # https (setting 1 of "Deployment and previews" in site/README.md), or the deployment would publish the site
       # at another address.
       - name: Read the Pages settings
         id: pages

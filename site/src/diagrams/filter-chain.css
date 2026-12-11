@@ -1,6 +1,6 @@
 /*
- * The filter chain diagram (docs/concepts/filters.md; 3.5 of
- * docs/proposals/site.md): the grids that place the labels of the page
+ * The filter chain diagram (docs/concepts/filters.md; "Diagrams" in
+ * site/README.md): the grids that place the labels of the page
  * over the drawings filter-chain.svg (wide) and filter-chain.narrow.svg
  * (narrow). Narrow: the header filters, then the body filters, one label
  * below the other beside a line in a 1 rem column, the rows as high as

@@ -1,5 +1,5 @@
 // Desktop and mobile screenshots of the home page and reader destinations
-// (docs/proposals/site.md, section 6). The 2000px desktop view records the
+// ("The site" in AGENTS.md). The 2000px desktop view records the
 // wide-screen composition while the layout checks keep their own patterns.
 //
 //   node scripts/screenshots.mjs [--dist DIR] [--out DIR]

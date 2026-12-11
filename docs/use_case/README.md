@@ -3,7 +3,8 @@
 Each use case below has a sample that the test suite runs, on this page
 or on the guide it links to, or is marked untested with the reason. A
 sample shows the files of a test of this repository and the response that
-the test compares (3.5 of the site proposal).
+the test compares ("Samples" in
+[`site/README.md`](../../site/README.md#samples)).
 
 ## Hello world
 

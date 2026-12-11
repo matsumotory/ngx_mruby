@@ -11,7 +11,7 @@ import { BASE, GITHUB_REF, SITE_VERSION, homeLastCommitDate, pageOfRoute } from 
 
 const lang = getSiteRoute(Astro.locals).locale === 'ja' ? 'ja' : 'en';
 const t = strings(lang);
-// The documentation of the other version (3.4): from v3 to /v2/, from v2
+// The documentation of the other version (site/README.md, "Versions and languages"): from v3 to /v2/, from v2
 // to /docs/, beside the language link.
 const version = versionLink(lang);
 // The v2 build (step 6) links to its own Releases and Security pages,

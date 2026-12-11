@@ -1,4 +1,4 @@
-// Check of step 1 (docs/proposals/site.md, section 6): pages read with
+// Check of the site ("The site" in AGENTS.md): pages read with
 // JavaScript off.
 //
 //   node scripts/check-no-js.mjs [--dist DIR] [--repo DIR] [--manifest FILE]
@@ -12,7 +12,7 @@
 // splits that text and the source's text into words (runs of letters,
 // marks and digits), and checks, for every page with a source in
 // generated/pages.json (a route under /ja/ without a Japanese source is
-// the English fallback of 3.4):
+// the English fallback of "Versions and languages" in site/README.md):
 //
 // - the h1 in <main> has the words of the title, the first heading of the
 //   source;
@@ -30,7 +30,7 @@
 //
 // What it does not measure: CSS that hides content (the screenshots of
 // step 3 run in browsers), and what needs scripts besides reading: the
-// search, the language picker and the theme switch (5.1, 4.7).
+// search, the language picker and the theme switch (site/DESIGN.md, "Components and interactions", "Color and typography").
 //
 // Exit status: 0 when every page passes, 1 otherwise (each problem is
 // printed with its page and the line of the source), 2 on a usage error.

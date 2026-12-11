@@ -3,8 +3,8 @@
 
 Usage: check_example.py [--files-only] DIR
 
-The check of step 4 of docs/proposals/site.md, section 6: "each
-examples/<use>/ starts in CI and returns the output its README states".
+The check that "each examples/<use>/ starts in CI and returns the output
+its README states" (site/README.md, "Samples").
 It reads DIR/README.md and:
 
 - compares every fenced code block whose info string has title="FILE"

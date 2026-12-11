@@ -1,20 +1,20 @@
-// The browser checks of the Japanese pages of step 5 (docs/proposals/site.md,
-// section 6; 4.4 and 4.9), in Chromium and WebKit (Playwright), on every
+// The browser checks of the Japanese pages (site/DESIGN.md, "Color and
+// typography" and "Layout"), in Chromium and WebKit (Playwright), on every
 // page under /ja/ that comes from a Japanese source (generated/pages.json),
 // except the home page, whose heading check-styles.mjs checks, in the light
 // theme, in the two patterns of lib/patterns.mjs: PC at full screen (1440 by
 // 900 px in Chromium) and iPhone Safari (402 by 664 px in WebKit):
 //
 // - at 1440 px, at most 40 Japanese characters (kana, kanji and full-width
-//   punctuation) on a line of body text (4.4, "Measure");
+//   punctuation) on a line of body text (site/DESIGN.md, "Color and typography");
 // - at 1440 px, the line height of body text 1.75 to 2.0 times its font
-//   size (4.4, "Line height");
+//   size (site/DESIGN.md, "Color and typography");
 // - a documentation title (h1) on at most two lines at 402 px; the home
 //   heading on at most three lines, at the shared readable 30px size;
 // - at 402 px, the right edge of Japanese text blocks of two or more lines:
 //   the longest line ends less than 2 em from the block's right edge; an h2
 //   takes at most two lines and its longest line ends less than 6 em from
-//   the edge (4.9). When the longest line ends 2 em or more from the edge,
+//   the edge (site/DESIGN.md, "Layout"). When the longest line ends 2 em or more from the edge,
 //   the block passes if each line other than the last that ends that far
 //   is followed by a line whose first unit did not fit: the gap is smaller
 //   than the width of that unit plus 1 em. The unit is an opening bracket
@@ -28,7 +28,7 @@
 //   in the middle are counted, with those that the unit after them
 //   explains (--middle prints the others);
 // - at 402 px, no line break between two letters, digits or underscores of
-//   a Latin name in inline code or a link that fits its block (4.4); the
+//   a Latin name in inline code or a link that fits its block (site/DESIGN.md, "Color and typography"); the
 //   breaks inside names wider than their block are counted;
 // - at 402 px, the lines that start with a closing bracket or a dividing
 //   or closing punctuation mark of Japanese (JLREQ 3.1.7), which a long
@@ -39,7 +39,7 @@
 //   applies to paragraphs, list items, captions, table cells, definitions
 //   or the notice);
 // - in both patterns, every diagram label is 14 px or more and its text
-//   stays inside its place (3.5);
+//   stays inside its place (site/README.md, "Diagrams and samples");
 // - the notice above an English page under /ja/ (FallbackContentNotice.astro):
 //   on one page of each kind of notice, its last line and, at 402 px, its
 //   right edge.
@@ -140,7 +140,7 @@ function inspect(cfg) {
   // The gap at the right edge: the longest line ends less than limit em
   // from the edge, or every line that ends that far, other than the last,
   // is followed by a line whose first unit did not fit: the gap is smaller
-  // than the width of that unit plus 1 em (4.9, "Right edge"). The unit is
+  // than the width of that unit plus 1 em (site/DESIGN.md, "Layout"). The unit is
   // what the browser had to move whole: from the first character of the
   // next line, with an opening bracket or a quote before a name (they do not
   // end a line, JLREQ 3.1.8), through a Latin name up to its end, and the
@@ -262,7 +262,7 @@ function inspect(cfg) {
     const limit = h1.closest('.home-v3') ? 3 : 2;
     if (n > limit) fail(h1, `the page title takes ${n} lines at ${cfg.width} px, over ${limit}`);
   }
-  // The right edge at the phone width (4.9)
+  // The right edge at the phone width (site/DESIGN.md, "Layout")
   if (cfg.phone) {
     for (const el of content.querySelectorAll('p, li, figcaption, figcaption > span, td, th, dd, h2')) {
       if (!visible(el) || el.closest('.expressive-code, .diagram-grid') || el.querySelector('p, ul, ol')) continue;
@@ -284,7 +284,7 @@ function inspect(cfg) {
       }
     }
   }
-  // A break inside a name that fits the line (4.4): in inline code and the
+  // A break inside a name that fits the line (site/DESIGN.md, "Color and typography"): in inline code and the
   // text of links, outside code blocks and figures, at the phone width, a
   // line break between two letters, digits or underscores of a Latin run
   // (characters that are neither spaces nor Japanese) that is no wider than
@@ -446,7 +446,7 @@ async function main() {
   if (distinctNotes.length) console.log(`check-japanese-lines: ${distinctNotes.length} note(s) on the pages of NOTES_ONLY`);
   for (const f of failures) console.log(f);
   // --middle prints the gaps in the middle of blocks that the unit after
-  // them does not explain (not failures, 4.9)
+  // them does not explain (not failures, site/DESIGN.md, "Layout")
   if (process.argv.includes('--middle')) for (const m of middleOthers) console.log(`middle: ${m}`);
   const summary = `${loads} page loads of ${pages.length} Japanese pages in ${opt.engines.join(' and ')}${opt.face ? ` (${opt.face.name})` : ''} at ${opt.engines.flatMap(patternsFor).map((s) => s.width).join(' and ')} px; ${blocks} blocks of two or more lines measured at ${PHONE.width} px (${nameGaps} of them with a gap before a Latin name at the start of the next line, ${lineStarts} lines that start with closing punctuation, ${nameBreaks} breaks between letters inside names wider than their block; in blocks whose longest line reaches the edge, ${middleGaps} lines other than the last end 2 em or more before it: ${middleExplained} before a Latin unit that did not fit, ${middleKinsoku} before Japanese that does not start a line, ${middleBound} before a name bound to the Japanese before it, ${middleUnexplained} other), ${labels} diagram labels, at most ${maxChars} Japanese characters on a line of body text at 1440 px`;
   if (failures.length) {

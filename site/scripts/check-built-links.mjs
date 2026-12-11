@@ -1,4 +1,4 @@
-// Check of step 1 (docs/proposals/site.md, section 6): every internal link
+// Check of the site ("The site" in AGENTS.md): every internal link
 // of the built HTML resolves.
 //
 //   node scripts/check-built-links.mjs [--dist DIR]

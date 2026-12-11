@@ -5,7 +5,7 @@
 // own text: each continued visual line starts at least half a character
 // right of the first character of the line that is not a space, measured
 // from the rendered positions ("Code, identifiers and lists that read the
-// same on a phone" in section 4 of docs/proposals/site.md). Three kinds of
+// same on a phone" in site/DESIGN.md). Three kinds of
 // line are counted apart and printed, not failed: a line whose first visual
 // line holds only its indentation, a line whose indent reached its cap
 // (half of the code area), and a break inside a JSON token that site.css

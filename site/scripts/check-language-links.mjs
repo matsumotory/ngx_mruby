@@ -1,5 +1,5 @@
-// The language checks of step 3 (docs/proposals/site.md, 4.10 and
-// section 6), on the built site served over HTTP:
+// The language checks (site/DESIGN.md, "Components and
+// interactions"), on the built site served over HTTP:
 //
 // - every language link of every page (header, menu and footer) leads to
 //   the same path under the other language's prefix, and that URL answers
@@ -45,7 +45,7 @@ async function main() {
     for (const file of htmlFiles(opt.dist)) {
       const here = pathOf(file);
       const found = elements(readHtml(path.join(opt.dist, file))).filter((e) => e.tagName === 'a' && hasClass(e, 'language-link'));
-      if (!found.length) problems.push(`${here}: no language link (4.10)`);
+      if (!found.length) problems.push(`${here}: no language link (site/DESIGN.md, "Components and interactions")`);
       for (const a of found) {
         links++;
         const href = String(a.properties?.href ?? '');

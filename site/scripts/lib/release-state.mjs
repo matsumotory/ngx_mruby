@@ -22,7 +22,7 @@ export function releaseState(repo, major) {
 }
 
 // The newest stable release of the project (vX.Y.Z of any major), for the
-// release badge of the home pages (docs/proposals/site.md, 4.10). It reads
+// release badge of the home pages (site/DESIGN.md, "Components and interactions"). It reads
 // every tag of the repository, not only those merged into HEAD, because a
 // 2.x release is tagged on master before master is merged into next.
 export function newestStableTag(tags) {

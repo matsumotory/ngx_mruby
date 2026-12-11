@@ -1,4 +1,4 @@
-// The checks of step 7 (docs/proposals/site.md, section 6) on the live
+// The checks of the deployment (site/README.md, "Deployment and previews") on the live
 // site, after the switch of ngx.mruby.org to the deployment from next.
 // The post-deploy CI job runs it against that run's artifact, after the
 // equivalent public GitHub policy/SHA check; a session can also run it by

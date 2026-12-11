@@ -1,7 +1,6 @@
-// The sample checks of step 4 (docs/proposals/site.md, 3.5 "Samples" and
-// section 6): "every sample on a page names a case that exists, and every
+// The sample checks (site/README.md, "Samples"): "every sample on a page names a case that exists, and every
 // use case of docs/use_case/ is either a sample or marked untested with the
-// reason of 3.5".
+// reason of "Diagrams and samples" in site/README.md".
 //
 // - Every ```sample block of the pages (the Markdown files of docs/ outside
 //   docs/proposals/, and the pages of SOURCE_ROUTES outside docs/) names a
@@ -15,7 +14,7 @@
 //   which the examples workflow runs.
 // - "every v3 diagram and sample carries the development label": every
 //   sample and diagram block of the pages of V3_PAGES (the agent proxy page
-//   of 3.2) has `label: development`, and the built page shows the label
+//   of "Kinds of page and routes" in site/README.md) has `label: development`, and the built page shows the label
 //   once for each of them (scripts/lib/samples.mjs and diagrams.mjs write
 //   it as <p class="caption development-label">).
 //
@@ -42,7 +41,7 @@ for (let i = 0; i < argv.length; i += 2) {
     process.exit(2);
   }
 }
-// The pages of features of v3 that are not released (3.4, 3.5), with the
+// The pages of features of v3 that are not released (site/README.md, "Versions and languages", "Diagrams and samples"), with the
 // route of their built page.
 const V3_PAGES = { 'docs/guides/agent-proxy.md': 'guides/agent-proxy' };
 
@@ -128,7 +127,7 @@ if (!fs.existsSync(path.join(repo, USE_CASES))) {
     if (hasSample) kinds.sample++;
     else if (linked) kinds.linked++;
     else if (untested) kinds.untested++;
-    else problems.push(`${where}: the use case "${section.title}" has no sample, no link to a page with a sample, and no "**Untested.**" paragraph with the reason (3.5)`);
+    else problems.push(`${where}: the use case "${section.title}" has no sample, no link to a page with a sample, and no "**Untested.**" paragraph with the reason (site/README.md, "Diagrams and samples")`);
   }
   if (useCases === 0) problems.push(`${USE_CASES} has no use case (no section of the second level)`);
 }

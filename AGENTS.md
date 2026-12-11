@@ -18,7 +18,7 @@ Ruby. It is built as a static or dynamic module of unpatched nginx.
   release notes (`docs/releases/`); `docs/ja/` holds the Japanese pages
 - `site/` (on `next`): the ngx.mruby.org site, Astro and repository-owned components, built
   from `docs/` (see "The site" under "Build and test", and
-  `docs/proposals/site.md`)
+  `site/README.md`)
 - `examples/` (on `next`): examples that run with `docker compose`, each
   with a `README.md` whose commands and outputs the `examples` workflow
   checks (`examples/check_example.py`); `examples/start/` is the start
@@ -45,7 +45,7 @@ the home page links to them. The shared dictionary appears in the usage-budget e
 and its guide. The roadmap has a brief entry to the planned uses.
 These replace the earlier requirements for a dedicated shared dictionary
 section under the hero and several planned-use entries on the home page.
-Follow [Site design acceptance](docs/proposals/site.md#site-design-acceptance)
+Follow [Site design acceptance](site/DESIGN.md#site-design-acceptance)
 for the rendered review and the owner's approval before merge.
 
 The rest of this section is the procedure that applies it, and it changes
@@ -55,7 +55,7 @@ through pull requests to this file:
 - A pull request to the development branch that adds a capability that v2
   does not have writes a guide or a section of a guide in English and in
   Japanese. Explain the v2 limitation, the v3 configuration, an example
-  that a test runs (a sample block, "Samples" in 3.5 of the site proposal),
+  that a test runs (a sample block, "Samples" in `site/README.md`),
   and the limits. Link to it from the home page in the same pull request.
   Mark it as development-branch work until a pre-release contains it.
 - A pull request to `next` that adds a recipe that runs, or a measured change that these texts quote, updates the pages of the site that present v3 (the home page and its use cases) in the same pull request, or names the pull request that will.
@@ -1070,7 +1070,7 @@ evidence for a change of a shared layout, style or generator.
   The patterns are in `site/scripts/lib/patterns.mjs`.
   The iPhone width is 402px (Safari on an iPhone 17 Pro). At 640px and
   below, the root font size grows with the screen so that the text column
-  keeps the 21.875em it has at 390px (4.4 of `docs/proposals/site.md`).
+  keeps the 21.875em it has at 390px ("Color and typography" in `site/DESIGN.md`).
 - The docs, the site and the text of pull requests use the terms of
   `docs/glossary.md` (in Japanese, `docs/ja/glossary.md`).
 
@@ -1093,9 +1093,9 @@ Record both commits and the input in the PR; static HTML parity does not
 replace browser, layout or interaction evidence.
 
 `site/` (on `next`) builds the ngx.mruby.org site from `docs/` with Astro
-and its own components (`docs/proposals/site.md`). It needs git with the whole
+and its own components (`site/README.md`). It needs git with the whole
 history and Node.js at the version in `site/.node-version` (22.23.3), with
-its npm. The proposal says "Node 22.12 or later"; the packages of
+its npm. The archived site proposal says "Node 22.12 or later"; the packages of
 `site/package-lock.json` need 22.22.0 or later. Install Node.js for your
 user (nvm, fnm, volta, or the archive from nodejs.org), not system-wide.
 
@@ -1106,7 +1106,7 @@ npm run build             # scripts/sync-docs.mjs writes docs/ into src/content/
 npm run build:v2 -- --tree DIR   # the v2 pages under dist/v2/ from docs/ of DIR, a work tree of master (below)
 npm run test              # the generator on its fixtures
 npm run check             # the checks of the built site that need no browser (below; after build:v2)
-npm run check:v2          # the checks of step 6 on the v2 pages, with the search in Chromium (below)
+npm run check:v2          # the checks of the v2 pages, with the search in Chromium (below)
 npm run check:browser     # the checks in Chromium and WebKit (below)
 npm run check:ci          # all of the above, the checks of site.yml among them, before a PR is marked ready
 npm run screenshots       # desktop and mobile evidence for design review (below)
@@ -1141,7 +1141,7 @@ npm run preview           # serves dist/ at http://localhost:4321/
   pages `/` and `/ja/` are the committed `src/content/docs/index.mdx` and
   `ja/index.mdx`. A page takes the route of its path under `docs/`, except
   the pages of `SOURCE_ROUTES` in `scripts/lib/site.mjs`, which sort the
-  existing files into the four kinds of page of 3.1 of the proposal
+  existing files into the four kinds of page of "Kinds of page and routes" in `site/README.md`
   (`docs/install/README.md` is `/guides/install/`,
   `docs/directives/README.md` `/reference/directives/`, and so on) and add
   `examples/start/README.md` as `/start/`, `SECURITY.md` as `/security/`
@@ -1151,17 +1151,17 @@ npm run preview           # serves dist/ at http://localhost:4321/
   and that of a page from outside `docs/` is `docs/ja/<route>/README.md`
   (`docs/ja/start/README.md`, `docs/ja/security/README.md`,
   `docs/ja/contributing/README.md`). Every page written by hand has one
-  (Q2 of the proposal), except the generated reference of
+  ("Versions and languages" in `site/README.md`), except the generated reference of
   `GENERATED_REFERENCE` in `scripts/lib/site.mjs` (the directives and the
   Ruby classes and methods), which `/ja/` shows in English with a notice
   that says why (`src/components/FallbackContentNotice.astro`), and the pages
-  of `NOT_TRANSLATED_YET` there, which step 5 empties. A link from a
+  of `NOT_TRANSLATED_YET` there (the handoff page, which stays in English). A link from a
   Japanese page to an English page goes to that page under `/ja/`; to link
   to the English page itself, write its absolute URL
   (`https://ngx.mruby.org/<route>/`), which `check-built-links.mjs` checks
   as an internal link. A
   Japanese page keeps the code blocks of its English page, and its h2 have
-  `<wbr>` at their phrase boundaries (4.4 of the proposal). The sidebar, built by
+  `<wbr>` at their phrase boundaries ("Color and typography" in `site/DESIGN.md`). The sidebar, built by
   `src/own/sidebar.mjs`, has the links Overview (`/docs/`) and Start, then
   the groups Guides, Reference, Concepts, Releases, Security and
   Contributing, each made from the folder of its routes and ordered by
@@ -1169,14 +1169,14 @@ npm run preview           # serves dist/ at http://localhost:4321/
   into each page's `sidebar.order`); the release notes follow the other
   pages of their group, from the newest version to the oldest. A page of
   release notes whose version has no git tag carries the banner of
-  `src/components/Banner.astro` that the version is not released yet (3.4
-  of the proposal), and the build stops when such a version is older than a
+  `src/components/Banner.astro` that the version is not released yet ("Versions
+  and languages" in `site/README.md`), and the build stops when such a version is older than a
   tagged stable release of the same X.Y, because the tags are incomplete. The header, the menu, the footer and
-  the language link of 4.10 are components in `src/components/` (`Header`,
+  the language link of "Components and interactions" in `site/DESIGN.md` are components in `src/components/` (`Header`,
   `PageFrame`, `SiteMenu`, `Footer`, `LanguageLink`, and
   `FallbackContentNotice` for the notice above an English page under
   `/ja/`), with their links in `src/site-nav.mjs`.
-- The v2 pages (3.4 and step 6 of the proposal). `/v2/` holds the
+- The v2 pages ("Versions and languages" in `site/README.md`). `/v2/` holds the
   documentation of v2, built from `docs/` of `master` (`v2.x` after the
   promotion). `node scripts/build-v2.mjs --tree DIR`, after `npm run
   build`, runs the same build in a copy of `site/` (`generated/v2-site/`)
@@ -1185,20 +1185,20 @@ npm run preview           # serves dist/ at http://localhost:4321/
   and `CONTRIBUTING.md`) at the routes of `SOURCE_ROUTES` under `/v2/`,
   `docs/README.md` as `/v2/`, links to other files going to GitHub at
   `master`, the sidebar of the v2 pages (`src/own/sidebar.mjs`), and the
-  v2 banner of 3.4 on every page (`src/components/Banner.astro`). It
+  v2 banner of "Versions and languages" on every page (`src/components/Banner.astro`). It
   writes them into `dist/v2/`, with their own search index in
   `dist/v2/pagefind/` (the v3 index of `dist/pagefind/` stays without
   them), and their list into `generated/pages-v2.json`. Both builds stop
   when a search index has no file or an empty one; build again. DIR needs the whole
   history, like the v3 build; locally, a worktree of `origin/master` does.
   The version link of the footer leads from v3 pages to `/v2/` and from
-  v2 pages to `/docs/`. The checks of steps 1 to 5 read the v3 pages
+  v2 pages to `/docs/`. The checks other than those of the v2 pages read the v3 pages
   (`htmlFiles()` leaves `dist/v2/` out), except `check-built-links.mjs`,
   which reads the v2 pages too, so `npm run check` needs the v2 build
   first, and `check-css.mjs`, which walks the HTML of `dist/v2/` as well
   but reads the stylesheets of `dist/_astro/` only (those of
   `dist/v2/_astro/` come from the same sources).
-- Samples and diagrams (3.5 of the proposal). A fenced block with the
+- Samples and diagrams ("Diagrams and samples" in `site/README.md`). A fenced block with the
   language `sample` in `docs/` names a case of `test/t/cases/` and its
   configuration, script, request and response files; the generator writes
   them as code blocks with a line that names the case and the date of the
@@ -1218,7 +1218,7 @@ npm run preview           # serves dist/ at http://localhost:4321/
   block whose keys differ from those of its drawing.
 - After `astro build`, `npm run build` runs `scripts/mark-num-cells.mjs`,
   which gives the table cells that hold only numbers the class `num`
-  (monospace, 4.3 item 2), because the Markdown processor of Astro 7 runs
+  (monospace, "Color and typography" in `site/DESIGN.md`), because the Markdown processor of Astro 7 runs
   no rehype plugin without another package. The generator puts `<wbr>`
   into long names in the text of a page outside code and outside URLs
   (`breakName` in `scripts/sync-docs.mjs`): after `::`, before `#`, `.`
@@ -1242,7 +1242,7 @@ npm run preview           # serves dist/ at http://localhost:4321/
   design rules, before changing `site/src/styles`, `site/src/components` or
   `site/src/pages`.
 - Before starting or resuming site work, human, Claude and Codex contributors
-  read [Site design acceptance](docs/proposals/site.md#site-design-acceptance),
+  read [Site design acceptance](site/DESIGN.md#site-design-acceptance),
   then its linked layout rules. This applies to content and documentation
   entry pages as well as CSS. Record the intended reader task and its source
   evidence before editing. Independent review must reconstruct the use case
@@ -1291,7 +1291,7 @@ npm run preview           # serves dist/ at http://localhost:4321/
     sample block of the pages names a case of `test/t/cases/` and files
     that exist, every use case of `docs/use_case/README.md` has a sample,
     a link to a page with one, or a paragraph "**Untested.**" with the
-    reason (3.5), and every sample and diagram block of the agent proxy
+    reason ("Samples" in `site/README.md`), and every sample and diagram block of the agent proxy
     page carries `label: development`, shown once for each in the built
     page;
   - `node scripts/check-reference.mjs [--repo DIR]`: every directive of
@@ -1323,11 +1323,11 @@ npm run preview           # serves dist/ at http://localhost:4321/
     whose lines changed since then are listed (also in the run summary);
   - `node scripts/check-deploy.mjs [--dist DIR]`: the files of
     `VERBATIM_FILES` in `scripts/lib/site.mjs`, the Google verification
-    file `googleba3435e4002729b6.html` that Q5 of the proposal keeps from
+    file `googleba3435e4002729b6.html` that "Deployment and previews" in `site/README.md` keeps from
     the old site, are in the built site with the 54 bytes and the SHA-256
     of the `gh-pages` copy and equal to their copy in `public/`, no HTML
     or JavaScript file names Google Analytics, Google Tag Manager or
-    `gtag` (Q6), and no `<script src>` of an HTML file points at another
+    `gtag` (the site has no analytics), and no `<script src>` of an HTML file points at another
     host. It reads names and `src` attributes only: a loader that builds a
     host name at run time, or an `import` from another host inside a
     script, passes it. The checks of pages leave those files out
@@ -1441,7 +1441,7 @@ npm run preview           # serves dist/ at http://localhost:4321/
   It checks out `master` with its whole history and builds `/v2/` from
   it. No job of it runs a browser before the deploy; `verify-live` checks
   the published site after it.
-- Deployment (5.3 of the proposal). The job `deploy` of `site.yml` runs
+- Deployment ("Deployment and previews" in `site/README.md`). The job `deploy` of `site.yml` runs
   after the job `build` passed, on a push to `next` and on a
   `workflow_dispatch` on `next`, in this repository only (not in forks),
   never for a pull request: it reads the
@@ -1477,7 +1477,7 @@ npm run preview           # serves dist/ at http://localhost:4321/
   (only `next`) and that the latest deployment came from `next`, and
   Lighthouse runs on the live home page with no failed accessibility
   audit (`--no-gh` and `--no-lighthouse` leave those out).
-- Two workflows on `master` serve the v2 pages (5.3 of the proposal).
+- Two workflows on `master` serve the v2 pages ("Deployment and previews" in `site/README.md`).
   `site-v2.yml` runs on every pull request to `master` (no path filter:
   the v2 pages link to files anywhere in the repository): it builds the
   site from `site/` of `next`, with the v3 pages of `next` and

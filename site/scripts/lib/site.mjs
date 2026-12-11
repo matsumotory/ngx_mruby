@@ -1,5 +1,5 @@
 // Paths, constants and helpers shared by the generator and the checks of
-// site/scripts (docs/proposals/site.md, 5.2 and step 1 of section 6).
+// site/scripts (site/README.md, "Repository layout and the generator").
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,12 +9,12 @@ import { fileURLToPath } from 'node:url';
 // link check treats URLs on this origin as links into the built site.
 export const SITE_URL = 'https://ngx.mruby.org';
 
-// The version of the documentation that a build makes (docs/proposals/
-// site.md, 3.4 and step 6 of section 6). By default, 3.x at unprefixed
+// The version of the documentation that a build makes (site/README.md,
+// "Versions and languages"). By default, 3.x at unprefixed
 // paths from docs/ of the repository that holds site/ (next). With
 // NGX_MRUBY_SITE_VERSION=2, which scripts/build-v2.mjs sets, 2.x under /v2/
 // from docs/ of the git work tree that NGX_MRUBY_SITE_REPO names (master,
-// v2.x after the promotion of 5.2).
+// v2.x after the promotion of "Repository layout and the generator" in site/README.md).
 export const SITE_VERSION = process.env.NGX_MRUBY_SITE_VERSION === '2' ? 2 : 3;
 // The path prefix of the pages of this build: '' for 3.x, '/v2' for 2.x.
 export const BASE = SITE_VERSION === 2 ? '/v2' : '';
@@ -28,7 +28,7 @@ export const siteDir = path.resolve(path.dirname(fileURLToPath(import.meta.url))
 export const repoDir = SITE_VERSION === 2 && process.env.NGX_MRUBY_SITE_REPO ? path.resolve(process.env.NGX_MRUBY_SITE_REPO) : path.resolve(siteDir, '..');
 // Where scripts/sync-docs.mjs writes the pages and the list of them. The
 // pages go into the site's content collection folder beside the committed home pages
-// index.mdx and ja/index.mdx (docs/proposals/site.md, 5.2), each at the
+// index.mdx and ja/index.mdx (site/README.md, "Repository layout and the generator"), each at the
 // folder of its route; .gitignore ignores everything else there.
 export const contentRoot = path.join(siteDir, 'src', 'content', 'docs');
 export const contentDir = contentRoot;
@@ -51,8 +51,8 @@ export const distDir = path.join(siteDir, 'dist');
 export const V2_DIR = 'v2';
 export const v2ManifestFile = path.join(siteDir, 'generated', 'pages-v2.json');
 
-// The pages whose route is not the path of their source (the site map of
-// docs/proposals/site.md, 3.2, and the four kinds of page of 3.1). The
+// The pages whose route is not the path of their source (site/README.md,
+// "Kinds of page and routes"). The
 // files stay where GitHub and the 2.x branch have them, and the page moves
 // on the site. A source outside docs/ is rendered only when it is listed
 // here: the README of examples/start/, which readers on GitHub read beside
@@ -73,8 +73,7 @@ export const SOURCE_ROUTES = {
   'docs/HANDOFF.md': 'contributing/handoff',
 };
 
-// The Japanese pages (docs/proposals/site.md, 3.4, Q2 of section 7, step 5
-// of section 6). Every page written by hand has a Japanese source:
+// The Japanese pages (site/README.md, "Versions and languages"). Every page written by hand has a Japanese source:
 // docs/ja/<path>.md for docs/<path>.md, docs/<path>.ja.md for the release
 // notes, and docs/ja/<route>/README.md for the pages from outside docs/
 // (docs/ja/start/README.md for examples/start/README.md,
@@ -95,8 +94,8 @@ export const GENERATED_REFERENCE = ['reference/directives', 'reference/ruby'];
 // check-japanese.mjs fails on a page written by hand that is in neither list
 // and has no Japanese source, and on a page of this list that has one, so
 // that each pull request of step 5 removes the pages it translates.
-// The handoff page stays in English with a notice: Q2 in section 7 of
-// docs/proposals/site.md, decided on 2026-10-29.
+// The handoff page stays in English with a notice: "Versions and languages" in
+// site/README.md, decided on 2026-10-29.
 export const NOT_TRANSLATED_YET = ['contributing/handoff'];
 
 // The pages of a list that are English fallback pages under /ja/ (those of
@@ -190,7 +189,7 @@ export function loadManifest(file) {
 
 // Files of public/ that the site serves unchanged at the URL they had on
 // the old site, and that are not pages: the Google site verification file
-// that Q5 of docs/proposals/site.md keeps, with its size in bytes and its
+// that site/README.md ("Deployment and previews") keeps, with its size in bytes and its
 // SHA-256, those of the copy on the gh-pages branch. check-deploy.mjs
 // checks them; htmlFiles leaves them out, so that the checks of pages do
 // not take them for pages.
@@ -235,7 +234,7 @@ export function fileOfRoute(route) {
 
 // The page of the manifest that a built route shows. A route under ja/ that
 // has no Japanese source uses the site's fallback route: the English page shown
-// under /ja/ with a notice (docs/proposals/site.md, 3.4).
+// under /ja/ with a notice (site/README.md, "Versions and languages").
 export function pageOfRoute(pages, route) {
   const page = pages.find((p) => p.route === route);
   if (page) return { page, fallback: false };

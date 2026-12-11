@@ -1,21 +1,21 @@
-// The checks of step 2 (docs/proposals/site.md, section 6) on the built CSS
+// The checks ("The site" in AGENTS.md) on the built CSS
 // and HTML, and on the CSS of site/src/:
 //
 // - no hex color in the built CSS outside the declarations of tokens.css
-//   and Expressive Code's stylesheet (_astro/ec.*.css) (4.6); a hex with
+//   and Expressive Code's stylesheet (_astro/ec.*.css) (site/DESIGN.md, "Color and typography"); a hex with
 //   alpha 0 is the minified `transparent`;
-// - no hex color in site/src/ outside src/styles/tokens.css (4.6);
-// - no text-wrap: pretty or balance (4.4);
+// - no hex color in site/src/ outside src/styles/tokens.css (site/DESIGN.md, "Color and typography");
+// - no text-wrap: pretty or balance (site/DESIGN.md, "Color and typography");
 // - word-break: keep-all or auto-phrase only for the h2 of Japanese pages
-//   and the labels of diagrams (4.4);
+//   and the labels of diagrams (site/DESIGN.md, "Color and typography");
 // - no word-break: break-all, which breaks a name between any two letters
 //   (CSS Text 3, 5.1): a Latin name inside Japanese text is a word (4.4);
 // - transitions only of color, background color, border color, opacity
 //   and transform, for 200 ms or less, no transition-property: all, and no
-//   animation of top, left, width or height (4.8);
-// - no element with the class is-terminal on any page (4.6);
-// - no external font URL in the built CSS or HTML (4.4);
-// - the primary links stand in the header from 72rem (4.10).
+//   animation of top, left, width or height (site/DESIGN.md, "Components and interactions");
+// - no element with the class is-terminal on any page (site/DESIGN.md, "Components and interactions");
+// - no external font URL in the built CSS or HTML (site/DESIGN.md, "Color and typography");
+// - the primary links stand in the header from 72rem (site/DESIGN.md, "Components and interactions").
 //
 //   node scripts/check-css.mjs [--dist DIR]
 import fs from 'node:fs';
@@ -43,7 +43,7 @@ const transparent = (h) => {
   const n = normal(h);
   return n.length === 9 && n.endsWith('00');
 };
-// 4.8: the properties that may move, as computed names
+// site/DESIGN.md, "Components and interactions": the properties that may move, as computed names
 const MOVING = new Set(['color', 'background-color', 'border-color', 'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color', 'outline-color', 'text-decoration-color', 'opacity', 'transform']);
 // Declarations of third-party generated stylesheets that this check
 // lets pass, each with the reason. Nothing that a checked page renders.
@@ -85,7 +85,7 @@ function main() {
   for (const p of pages) {
     const html = fs.readFileSync(p, 'utf8');
     for (const m of html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)) if (!inline.has(m[1])) inline.set(m[1], path.relative(opt.dist, p));
-    if (/class="[^"]*\bis-terminal\b/.test(html)) problems.push(`${path.relative(opt.dist, p)}: an element with the class is-terminal (a terminal frame; 4.3 item 1, 4.6)`);
+    if (/class="[^"]*\bis-terminal\b/.test(html)) problems.push(`${path.relative(opt.dist, p)}: an element with the class is-terminal (a terminal frame; site/DESIGN.md, "Components and interactions")`);
     for (const m of html.matchAll(/<link\b[^>]*>/g)) {
       const tag = m[0];
       if (/rel="(stylesheet|preload|preconnect|dns-prefetch)"/.test(tag) && /href="(https?:)?\/\//.test(tag)) problems.push(`${path.relative(opt.dist, p)}: a link to another host: ${tag}`);
@@ -107,7 +107,7 @@ function main() {
     });
     root.walkAtRules(/keyframes$/, (r) => {
       r.walkDecls((d) => {
-        if (/^(top|left|width|height)$/.test(d.prop)) problems.push(`${name}: @keyframes ${r.params} animates ${d.prop} (4.8)`);
+        if (/^(top|left|width|height)$/.test(d.prop)) problems.push(`${name}: @keyframes ${r.params} animates ${d.prop} (site/DESIGN.md, "Components and interactions")`);
       });
     });
     root.walkDecls((d) => {
@@ -121,27 +121,27 @@ function main() {
       if (!ec) {
         for (const m of d.value.matchAll(HEX)) {
           if (transparent(m[0])) continue;
-          if (!tokenDecls.has(`${d.prop}:${normal(m[0])}`)) report(`hex color ${m[0]} outside tokens.css (4.6)`);
+          if (!tokenDecls.has(`${d.prop}:${normal(m[0])}`)) report(`hex color ${m[0]} outside tokens.css (site/DESIGN.md, "Color and typography")`);
         }
       }
-      if (/^text-wrap(-style)?$/.test(d.prop) && /\b(pretty|balance)\b/.test(d.value)) report('text-wrap pretty or balance (4.4)');
+      if (/^text-wrap(-style)?$/.test(d.prop) && /\b(pretty|balance)\b/.test(d.value)) report('text-wrap pretty or balance (site/DESIGN.md, "Color and typography")');
       if (d.prop === 'word-break' && /keep-all|auto-phrase/.test(d.value)) {
         const ok = sel.split(',').every((s) => /\[lang=["']?ja["']?\][^,]*\bh2\b/.test(s) || /\.diagram-(label|note)\b/.test(s));
-        if (!ok) report(`${d.value} outside the h2 of Japanese pages and diagram labels (4.4)`);
+        if (!ok) report(`${d.value} outside the h2 of Japanese pages and diagram labels (site/DESIGN.md, "Color and typography")`);
       }
-      if (d.prop === 'word-break' && /break-all/.test(d.value)) report('word-break: break-all, which breaks a name inside a word (4.4)');
+      if (d.prop === 'word-break' && /break-all/.test(d.value)) report('word-break: break-all, which breaks a name inside a word (site/DESIGN.md, "Color and typography")');
       if (d.prop === 'transition' || d.prop === 'transition-property') {
         for (const item of d.value.split(',')) {
           const words = item.trim().split(/\s+/);
           const prop = d.prop === 'transition-property' ? words[0] : words.find((w) => !/^(-?[0-9.]+m?s|ease.*|linear|step.*|cubic-bezier\(.*|allow-discrete|normal)$/.test(w));
           if (!prop || /^(none|inherit|initial|unset|var\()/.test(prop)) continue;
-          if (prop === 'all') report('transition of all (4.8)');
-          else if (!MOVING.has(prop)) report(`transition of ${prop}, not one of color, background color, border color, opacity and transform (4.8)`);
+          if (prop === 'all') report('transition of all (site/DESIGN.md, "Components and interactions")');
+          else if (!MOVING.has(prop)) report(`transition of ${prop}, not one of color, background color, border color, opacity and transform (site/DESIGN.md, "Components and interactions")`);
         }
       }
       if (/^(transition|transition-duration|animation|animation-duration|transition-delay|animation-delay)$/.test(d.prop)) {
         const long = times(d.value).filter((t) => t > 200);
-        if (long.length) report(`${long[0]} ms, over 200 ms (4.8)`);
+        if (long.length) report(`${long[0]} ms, over 200 ms (site/DESIGN.md, "Components and interactions")`);
       }
     });
   }
@@ -153,9 +153,9 @@ function main() {
     if (!media.includes('min-width:72rem') && !media.includes('width>=72rem')) return;
     if (rule.nodes.some((d) => d.prop === 'display' && d.value === 'block')) navRule = true;
   });
-  if (!navRule) problems.push('the built CSS has no rule that shows .site-nav from 72rem (4.10)');
+  if (!navRule) problems.push('the built CSS has no rule that shows .site-nav from 72rem (site/DESIGN.md, "Components and interactions")');
 
-  // Component CSS: no hex outside tokens.css (4.6)
+  // Component CSS: no hex outside tokens.css (site/DESIGN.md, "Color and typography")
   for (const f of walk(path.join(SITE_ROOT, 'src'), /\.(css|astro|mjs|js|ts|mdx)$/)) {
     if (path.resolve(f) === path.resolve(TOKENS_CSS)) continue;
     const text = fs.readFileSync(f, 'utf8');
@@ -164,7 +164,7 @@ function main() {
       const lineText = text.split('\n')[line - 1];
       // ids in links and selectors (href="#x", .a#b) are not colors
       if (/href=|id=|slug:|#_top|#[a-z]/i.test(m[0].slice(1)) && !/^#[0-9a-f]+$/i.test(m[0])) continue;
-      if (/(color|background|border|fill|stroke|outline|shadow|:\s*#)/i.test(lineText)) problems.push(`${path.relative(SITE_ROOT, f)}:${line}: hex color ${m[0]} outside tokens.css (4.6)`);
+      if (/(color|background|border|fill|stroke|outline|shadow|:\s*#)/i.test(lineText)) problems.push(`${path.relative(SITE_ROOT, f)}:${line}: hex color ${m[0]} outside tokens.css (site/DESIGN.md, "Color and typography")`);
     }
   }
 

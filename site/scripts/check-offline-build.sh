@@ -1,5 +1,5 @@
 #!/bin/sh
-# Check of step 2 (docs/proposals/site.md, 4.4 and section 6): the site
+# Check of the site (site/DESIGN.md, "Color and typography"): the site
 # builds with network access blocked after npm ci, so that the build fetches
 # no font, script or other file.
 #
@@ -22,7 +22,7 @@ offline() {
   case "$(uname -s)" in
     Linux)
       # sudo starts with an empty environment: pass on the star count of
-      # the header that site.yml read (4.10), empty when it has none.
+      # the header that site.yml read (site/DESIGN.md, "Components and interactions"), empty when it has none.
       sudo -n unshare --net -- sudo -n -u "$(id -un)" env "PATH=$PATH" "HOME=$HOME" ASTRO_TELEMETRY_DISABLED=1 \
         "NGX_MRUBY_SITE_STARS=${NGX_MRUBY_SITE_STARS-}" "NGX_MRUBY_SITE_STARS_DATE=${NGX_MRUBY_SITE_STARS_DATE-}" sh -c "cd '$site' && $1"
       ;;

@@ -1,4 +1,4 @@
-// Base/head browser geometry and computed-style acceptance, proposal 5.4.
+// Base/head browser geometry and computed-style acceptance of "Astro without Starlight" in the archived site proposal, docs/proposals/archive/site.md.
 // node scripts/check-layout-parity.mjs --base DIR --head DIR --out DIR [--ja-face noto] [--pages /,/ja/]
 // Only Chromium 1440px and WebKit 402px. Requires their installed browsers.
 import assert from 'node:assert/strict';
