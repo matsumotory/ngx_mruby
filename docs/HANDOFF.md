@@ -349,7 +349,13 @@
   [#832](https://github.com/matsumotory/ngx_mruby/pull/832) (21:28 JST),
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
-  which brought `master` at `2c7e833a0` into `next`. No pull request is open.
+  which brought `master` at `2c7e833a0` into `next`. The open pull request is
+  [#985](https://github.com/matsumotory/ngx_mruby/pull/985)
+  (`claude/v3-docs-inventory`, `next`), which brings the v3 plan, the
+  ledger of the AI uses, the site and agent kit proposals, two guides
+  and this file in line with `next`, archives the handover of the site
+  rebuild, and adds the stable v3.0.0 and the other work found on
+  2026-12-11 to the queue.
   [#984](https://github.com/matsumotory/ngx_mruby/pull/984)
   (`claude/site-notice-release-rows`, `next`), which gives the Japanese
   development notice one sentence for its link to the v2 documentation
