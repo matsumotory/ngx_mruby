@@ -862,10 +862,12 @@ When a run reports a move, a session does the following.
 on `docs/proposals/` of `next`, every Monday at 00:53 UTC and on "Run
 workflow", and writes its report to the job summary ("Proposals" in
 `AGENTS.md` has the rules that it checks). GitHub runs a schedule only from
-the workflow file on `master`, and the job checks out `next` whichever
-branch the run comes from: the copy on `master` runs the schedule, and the
-copy on `next` runs on "Run workflow" (`gh workflow run proposals.yml --ref
-next`). No pull request runs it, and it is not in the `needs` of `ci-ok`.
+the workflow file on `master`, and "Run workflow" needs the file there as
+well. The job checks out `next` whichever branch the run comes from: the
+copy on `master` runs the schedule, and the copy on `next` runs on "Run
+workflow" (`gh workflow run proposals.yml --ref next`). The job is the same
+in both copies, and a change of it is made in both. No pull request runs
+it, and it is not in the `needs` of `ci-ok`.
 
 The script reads each file directly under `docs/proposals/` as a proposal
 in progress (`archive/` is not read), and, from the text before its first
