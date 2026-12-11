@@ -757,7 +757,9 @@ How it is kept:
   scope, decisions or validation. Use the repository and the PR, following
   [Continuing shared work](docs/DEVELOPMENT.md#continuing-shared-work).
 - At the start or resumption of work, check the current branch heads, open
-  PRs and their latest comments before starting a queue item. Before
+  PRs and their latest comments, and read the latest report of the
+  proposals (the steps are in "Proposals" below), before starting a queue
+  item. Before
   continuing work that was started elsewhere, confirm from the latest
   checkpoint of the PR that the work stopped at the branch's current head,
   and preserve the previous worktree and uncommitted changes. One
@@ -791,6 +793,59 @@ How it is kept:
   An ignore rule does not remove a tracked file. An interruption does not
   justify deleting another session's files, rewriting history or changing
   tests to make a check green.
+
+## Proposals
+
+`docs/proposals/` on `next` holds the proposals: designs and plans that
+are agreed or under discussion and not finished yet. A proposal is worth
+something only when its content reaches the specification (the
+documentation of `docs/` and the code). A proposal left in progress lets
+the documentation and the code drift apart, and a directory where many
+proposals stay in progress with no one on them no longer tells what is
+being done. These rules keep it a list of the work in progress:
+
+- A file directly under `docs/proposals/` is a proposal in progress.
+  `docs/proposals/archive/` holds the finished and the rejected ones. The
+  paragraph under the title that starts with `Status:` says what is decided
+  and what is done.
+- A proposal in progress names, before its first `##` heading, its next
+  step in a paragraph that starts with `Next step:` (the next piece of
+  work), or what it waits for in one that starts with `Waits for:` (what
+  no one can do now: a decision of the owner, a release of another
+  project, the end of a period). It names a date there only for work that
+  can be done only at that time, with the reason: a date without a reason
+  reads as a plan and pushes work that is ready to a later day.
+- The pull request that implements a proposal, or its last step, writes
+  what it built into the specification (the guides, `docs/directives/`,
+  `docs/class_and_method/`, `docs/DEVELOPMENT.md`, `docs/test/README.md`
+  and the like) and moves the proposal to `archive/`, with a `Status:`
+  that says where its content is now, in the same pull request. A pull
+  request that does one step of a proposal updates its `Next step:` or
+  `Waits for:` paragraph.
+- A proposal that no one will take up is rejected: it moves to `archive/`
+  with a `Status:` that says so and why, and does not stay in progress.
+- Every week, `.github/workflows/proposals.yml` runs
+  `.github/scripts/check_proposals.py` on `next`, read-only, and its job
+  summary lists the proposals in progress whose date has passed, that no
+  commit changed for more than 14 days, or that name no next step and no
+  wait, with the reason for each and a warning annotation for each
+  ("Proposals" in `docs/test/README.md`). The session that reads the
+  report decides on the same day, for each proposal in the list, to finish
+  it (do the next step now, or correct its paragraph) or to reject it.
+- A run that succeeds sends no notification, so the report is read at the
+  start or resumption of work ("Session handoff"): `gh run list --workflow
+  proposals.yml --limit 1` gives the latest run, from whichever branch it
+  started, and `gh run view <id>` shows its annotations (`gh run view <id>
+  --log` the whole report). When there is no run, or the latest is more
+  than seven days old (GitHub runs the schedule only once the workflow is
+  on `master`), run `python3 .github/scripts/check_proposals.py` on a
+  checkout of `next` with its whole history instead: it prints the same
+  report.
+- The check never fails because of what it finds, and no pull request
+  runs it: a failing check would stop pull requests that have nothing to
+  do with the proposals. The author of a pull request that changes the
+  script or the workflow runs `python3
+  .github/scripts/test_check_proposals.py` and the script locally.
 
 ## Build and test
 

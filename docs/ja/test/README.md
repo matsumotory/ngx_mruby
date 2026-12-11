@@ -150,7 +150,7 @@ $ gh workflow run test.yml --ref claude/topic -f base=next
 
 この実行のジョブ名は`ci-ok (dry run)`で、`ci-ok`ではありません。`base`は実行する人が選ぶので、その結果は、ルールセットがコミットに求めるチェックにならないからです。同じように、`valgrind`入力のある実行のジョブ名は`ci-ok (valgrind)`です。この実行は始まった時点のブランチの先頭をビルドするので、キャンセルされると、そのコミットに失敗した`ci-ok`が残るからです。そのほかの「Run workflow」のジョブ名は`ci-ok (manual)`です。この実行はPRのマージコミットでなくブランチのheadを検査します。そのため、headに`ci-ok`として付くと、PR自身の実行が成功する前に、PRの必須チェックを満たしてしまいます。`valgrind-nightly.yml`は、ジョブの名前でなく、実行の結果を読みます。
 
-`master`と`next`へのpushでは、`changes`、`files`、`ci-ok`だけが動きます。どちらのブランチも、PRを通してだけ変更を受け付けます。[AGENTS.md](../../../AGENTS.md)の「Review and merge」の条件2により、セッションがPRをマージできるのは、PRの実行がまだそのマージに当てはまる間だけです。baseがその後に進んだときは、PRとbaseの新しいコミットの両方が`code`か`tests`を変えたときだけ、CIを流し直します。ルールセットは`ci-ok`を求めますが、ブランチがbaseに追いついていることは求めません。ブランチの先頭を単独でビルドしてテストするには、`gh workflow run test.yml --ref next`のように「Run workflow」を使います。夜間のvalgrindの実行もこの形の実行で、`master`の`valgrind-nightly.yml`のスケジュールが、`master`と`next`で起動します。説明は[CIのvalgrind](#ciのvalgrind)にあります。ほかのワークフローは、それぞれの条件で動きます。`site`は`next`へのすべてのpushでデプロイします。`codeql`は、`src/`、`mrbgems/`、ワークフロー、CodeQLの設定を変える`master`と`next`へのpushを検査します。説明は[CodeQL](#codeql)にあります。`examples`と`zizmor`はPRと「Run workflow」のときに動き、pushでは動きません。`public-text`は、readyのすべてのPRと、そのタイトルか本文を編集したときに動きます。説明は[公開する文の検査](#公開する文の検査)にあります。`nginx-tests`は「Run workflow」のときにだけ動き、`master`の`nginx-tests-nightly.yml`が毎晩`next`で起動します。説明は[CIで実行するnginx-tests](#ciで実行するnginx-tests)にあります。GitHubは`master`のワークフローのファイルからしかスケジュールを動かさないので、`image-rebuilds`も`master`から、毎日03:47 UTC(日本時間12:47)と「Run workflow」で動きます。`next`にある同じファイルは、スケジュールでは動きません。このワークフローは、最新のv3系のタグと、プレリリースではない最新のv3系のタグのイメージのうち、ベースの公式nginxイメージが変わったものについて、そのタグで`images.yml`を始めます。v2系については何もしません。説明は[docs/releases/README.md](../releases/README.md#イメージの作り直し)の「イメージの作り直し」にあります。
+`master`と`next`へのpushでは、`changes`、`files`、`ci-ok`だけが動きます。どちらのブランチも、PRを通してだけ変更を受け付けます。[AGENTS.md](../../../AGENTS.md)の「Review and merge」の条件2により、セッションがPRをマージできるのは、PRの実行がまだそのマージに当てはまる間だけです。baseがその後に進んだときは、PRとbaseの新しいコミットの両方が`code`か`tests`を変えたときだけ、CIを流し直します。ルールセットは`ci-ok`を求めますが、ブランチがbaseに追いついていることは求めません。ブランチの先頭を単独でビルドしてテストするには、`gh workflow run test.yml --ref next`のように「Run workflow」を使います。夜間のvalgrindの実行もこの形の実行で、`master`の`valgrind-nightly.yml`のスケジュールが、`master`と`next`で起動します。説明は[CIのvalgrind](#ciのvalgrind)にあります。ほかのワークフローは、それぞれの条件で動きます。`site`は`next`へのすべてのpushでデプロイします。`codeql`は、`src/`、`mrbgems/`、ワークフロー、CodeQLの設定を変える`master`と`next`へのpushを検査します。説明は[CodeQL](#codeql)にあります。`examples`と`zizmor`はPRと「Run workflow」のときに動き、pushでは動きません。`public-text`は、readyのすべてのPRと、そのタイトルか本文を編集したときに動きます。説明は[公開する文の検査](#公開する文の検査)にあります。`nginx-tests`は「Run workflow」のときにだけ動き、`master`の`nginx-tests-nightly.yml`が毎晩`next`で起動します。説明は[CIで実行するnginx-tests](#ciで実行するnginx-tests)にあります。GitHubは`master`のワークフローのファイルからしかスケジュールを動かさないので、`image-rebuilds`も`master`から、毎日03:47 UTC(日本時間12:47)と「Run workflow」で動きます。`next`にある同じファイルは、スケジュールでは動きません。このワークフローは、最新のv3系のタグと、プレリリースではない最新のv3系のタグのイメージのうち、ベースの公式nginxイメージが変わったものについて、そのタグで`images.yml`を始めます。v2系については何もしません。説明は[docs/releases/README.md](../releases/README.md#イメージの作り直し)の「イメージの作り直し」にあります。`master`の`proposals.yml`のスケジュールは、毎週月曜日に`next`のプロポーザルを報告します。説明は[プロポーザルの点検](#プロポーザルの点検)にあります。
 
 `build`、`soak`、`perf`、`files`がスキップされたとき、`ci-ok`がそれを成功と数えるのは、`changes`が成功し、その実行にそのジョブは要らないと判定した場合だけです。`perf`はプルリクエストでだけ動くので、`build`が`none`の実行と、プルリクエストではない実行が、これに当たります。`perf`が始まっても、比べるファイルが無いとき、つまり`perf`が`false`でラベル`perf`も無いときは、測らずに成功します。`changes`の失敗のような別の理由でスキップされたジョブがあると、`ci-ok`は失敗します。必要なジョブが成功しなかったときも失敗します。変更したファイルに対して不要なジョブをスキップしたPRは、その実行によって「Review and merge」の条件2を満たします。
 
@@ -339,6 +339,27 @@ $ bash test/gem_heads.sh build_config.rb "" .claude/tmp/gem-heads.tsv
 - 比較のリンクの先にあるコミットを読みます。CIを含む`master`のすべてのビルドと、リリースしたv2系のタグからのすべてのソースのビルドは、既に新しい先頭を取ります。移動だけではCIは動かないので、`master`で`test`ワークフローを実行し、その結果を読みます。コマンドは、`gh workflow run test.yml --ref master`です。
 - 新しい先頭でビルドかテストスイートが壊れるときや、v2系の設定、スクリプト、ビルドから見える挙動が変わるときは、その実行を添えてオーナーに報告します。そして、`master`へのプルリクエストを提案します。プルリクエストの中身は、修正か、gemを最後の正常なコミットに固定する`checksum_hash:`で、リリースノートのエントリーも入れます。エントリーの書き方は`docs/releases/README.md`にあります。オーナーのgemの`matsumotory/mruby-*`には、`AGENTS.md`の「Other repositories」が当てはまります。
 - `next`では`build_config.rb.lock`が各gemを固定するので、移動が`next`に届くのは、固定を動かすプルリクエストを通したときだけです。`perf`ジョブは、ロックのほかの変更と同じく、そのプルリクエストを測ります。
+
+## プロポーザルの点検
+
+`.github/workflows/proposals.yml`は、`next`の`docs/proposals/`に対して`.github/scripts/check_proposals.py`を実行し、レポートをジョブのサマリーに書きます。動くのは、毎週月曜日の00:53 UTCと、「Run workflow」のときです。点検する決まりは、`AGENTS.md`の「Proposals」にあります。GitHubは`master`のワークフローのファイルからしかスケジュールを動かしません。ジョブは、どのブランチから動いても`next`をチェックアウトします。そのため、スケジュールは`master`にある同じファイルが動かし、`next`にあるファイルは「Run workflow」のときに動きます(`gh workflow run proposals.yml --ref next`)。プルリクエストでは動かず、`ci-ok`の`needs`にもありません。
+
+スクリプトは、`docs/proposals/`の直下にある各ファイルを、進行中のプロポーザルとして読みます。`archive/`は読みません。各ファイルの最初の`##`の見出しより前から、`Status:`で始まる段落と、`Next step:`か`Waits for:`で始まる段落を読み、後者の中でいちばん新しい日付(`YYYY-MM-DD`)を取ります。gitからは、そのファイルを変えた最後のコミットの日付を、レポートの日と同じUTCで取ります(`TZ=UTC0 git log -1 --date=format-local:%Y-%m-%d --format=%cd`)。そのため、ジョブは履歴をすべてチェックアウトします。コードフェンスの中の行は読みません。フェンスの中の`Next step:`で始まる行は次の作業にならず、フェンスの中の`##`で始まる行は見出しになりません。レポートには、これらの値を並べたプロポーザルのテーブルと、判断が要るプロポーザルの一覧が入ります。一覧の各項目には、次の理由が付きます。
+
+- プロポーザルが書いた日付を過ぎた(実行した日のUTCの日付より前)
+- 14日を超えて、そのファイルを変えたコミットが無い
+- 次の作業も、待っているものも書いていない
+
+レポートの後のステップは、一覧の各プロポーザルについて、warningの注釈を1つずつ書きます。サマリーを開かなくても、実行のページと`gh run view <id>`に表示されます。成功した実行は通知を送らないので、レポートは作業の開始時に、`AGENTS.md`の「Proposals」の手順で読みます。最新の実行を読むか、最近の実行が無いときは、`next`のチェックアウトでスクリプトを実行します。
+
+スクリプトは、レポートの中身にかかわらず0で終わります。ジョブが失敗するのは、スクリプトかそのテストを実行できないとき(使い方の誤り、ファイルや履歴を読めないとき)だけです。チェックアウトでスクリプトとテストを実行するには、次のようにします。
+
+```console
+$ python3 .github/scripts/test_check_proposals.py
+$ python3 .github/scripts/check_proposals.py
+```
+
+`--today YYYY-MM-DD`はレポートの日を、`--days N`はコミットの無い日数を変えます。特定の日の点検を確かめるときに使います。
 
 ## テストを実行する
 ##### ``./build/nginx``にnginxをビルドし、``./build/nginx``でテストする

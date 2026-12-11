@@ -25,6 +25,13 @@ date. Statements marked "unverified" come from reading code only and still
 need a build and a test. The state of each step is in `docs/HANDOFF.md`,
 Queue.
 
+Waits for: two weeks of `v3.0.0-rc.2` without a defect that blocks the
+release, until 2026-12-26 (item 19 of section 7), before the check of
+"Before the tag" for v3.0.0, the tag and the steps of
+[Promoting v3 to master](../DEVELOPMENT.md#promoting-v3-to-master). The
+date is the end of that period: a defect that blocks the release is fixed
+in a new release candidate, and the two weeks count from it.
+
 Security-relevant details found during the code read are deliberately not in
 this document. They are tracked in the repository's private security advisory
 (see `SECURITY.md`, added by #531).
