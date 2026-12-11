@@ -1,9 +1,9 @@
 ---
-// A sample of site/README.md ("Samples", "The home page example"), on the home
-// pages: the files that a case of test/t/cases/ compares, copied from the
+// A sample of site/README.md ("Samples"): the files that a case of test/t/cases/ compares, copied from the
 // test files at build time (scripts/lib/samples.mjs), with the line that
 // names the case and the date of the last commit to the files. The build
-// stops when a file or the case is missing.
+// stops when a file or the case is missing. No page uses it since the home
+// pages dropped their sample in #960 (site/README.md, "The home page example").
 import { Code } from 'astro-expressive-code/components';
 import path from 'node:path';
 import { loadSample, sampleCaptionHtml, sampleTitle, specFromProps } from '../../scripts/lib/samples.mjs';

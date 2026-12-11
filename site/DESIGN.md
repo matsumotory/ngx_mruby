@@ -289,7 +289,8 @@ in the AI application and its services.
 The steel palette and the previous faces were replaced on 2026-12-08
 because they were difficult to read. Light mode now uses a
 white page, near-black text and neutral gray surfaces. Dark mode uses a
-neutral charcoal page and light text. A restrained ruby accent identifies
+neutral charcoal page and light text; in dark mode no color is `#000000`
+and the surface is lighter than the page (`check-styles.mjs`). A restrained ruby accent identifies
 the primary action, current location and focus; it is not an annotation
 system for code. All colors come from `tokens.css` in both themes.
 
@@ -307,7 +308,10 @@ both color schemes).
 
 The owner supplied a reading-focused article reference on 2026-12-08.
 Its useful relationships apply to both the home page and documentation:
-17px body text, line height 2 and a 680px maximum reading measure. The later
+17px body text, line height 2 and a 680px maximum reading measure.
+At 1440px a line of English body text holds at most 90 characters, and
+one of Japanese body text at most 40 Japanese characters with a line
+height of 1.75 to 2.0 (`check-styles.mjs`, `check-japanese-lines.mjs`). The later
 feedback retains that measure but aligns the home reading column to the
 site's left edge and shortens the page. Paragraphs in long documents have
 24px between them. The common h1/h2/h3 scale is 30/22/19px, with line heights
@@ -347,7 +351,8 @@ keeps its visible ring. Do not remove underlines from arbitrary prose lists.
 Meaning and availability do not depend on color alone.
 WCAG 2.2 AA contrast is checked in both themes, including text on code
 surfaces and control boundaries. Syntax uses at most four colors in
-addition to text and comments. No gradients, shadows, glows or textures.
+addition to text and comments, each at least 40 degrees of hue (OKLCH)
+from `accent-text` (`contrast.py`). No gradients, shadows, glows or textures.
 No box has a line on one side only, such as a bar on the start or end edge
 of a card, note, quote or marked code line; a rule above or below a block
 is a separator (`check-styles.mjs`: no border on the left or right of a
@@ -357,7 +362,9 @@ box without one on the other side).
 
 The header logo, home headings, reading content and footer identity share
 the left edge of the centered 1120px site container, with 24px desktop and
-20px phone gutters. Prose and code inside it remain at most 680px wide and
+20px phone gutters. Margins, paddings and gaps take the `spacing` steps of
+the front matter, and the 20px gutter at 640px and below
+(`check-styles.mjs`). Prose and code inside it remain at most 680px wide and
 left aligned; they do not become a separately centered column. The home
 navigation directory uses three equal columns on wider screens and stacks
 below 800px. Related release fields use a compact fixed label column, and
@@ -381,6 +388,14 @@ section/subsection roles are 96px and 36px, with 12px below headings.
 Chapter gaps must exceed explanation-to-code gaps. A neat outline or a
 no-overflow result is insufficient evidence of readable grouping.
 
+At 402px the longest line of a Japanese text block of two or more lines
+ends less than 2em from the block's right edge, and an h2 takes at most
+two lines and ends less than 6em from it; a line ends farther only when
+the next line starts with a unit that did not fit, and then by less than
+that unit plus 1em, since a name does not break inside
+([Code, identifiers and lists that read the same on a phone](#code-identifiers-and-lists-that-read-the-same-on-a-phone);
+`check-japanese-lines.mjs`, `check-styles.mjs`).
+
 ## Components and interactions
 
 The header holds the logo and wordmark, the section links Docs, Model API
@@ -389,13 +404,16 @@ GitHub link with the repository's star count, which `site.yml` reads at
 build time. From 72rem those section links stand in the header
 (`check-css.mjs`: "the built CSS has no rule that shows .site-nav from
 72rem"); below that they are in the menu. The menu lists the five section
-links, with Security and Contributing, and GitHub. The version link to the other version's documentation is in the
+links, with Security and Contributing, and GitHub. The language link names the other language in that language and leads
+to the same page in it, and `/` answers in English whatever the
+browser's language (`check-language-links.mjs`). The version link to the other version's documentation is in the
 footer, not in the header or the menu (`check-project-badges.mjs`). The
 `/v2/` index pages carry a strip of development-practice badges below the
 title: the workflows that test and check the branch that the page
 describes, OpenSSF Best Practices and the license. The home pages carry
-the CI line of [Reading order](#reading-order) instead, and the release
-badge in the hero's status line. The badges show concrete practices; the
+the CI line of [Reading order](#reading-order) instead, and name the newest
+stable release with a text link in the hero's status line
+(`check-project-badges.mjs`). The badges show concrete practices; the
 strip carries no aggregate score.
 
 Until the stable `v3.0.0` tag exists, every v3 page has a localized
@@ -442,7 +460,9 @@ bytes; an idle screenshot or byte-only test cannot establish this.
 Controls use 8px radii, small informational frames 4px, code and tables 0,
 and round header controls 999px. Header controls have 44px targets; all
 links have at least 24px targets. Navigation, search, language and theme
-selection continue to work with keyboard focus. Pages can be read without
+selection continue to work with keyboard focus. Every element that takes
+the focus shows a focus ring, and the fixed header does not cover it
+(`check-focus.mjs`). Pages can be read without
 JavaScript; navigation is not counted as a demo control.
 
 Only state changes transition, for 150ms. No entrance, scroll or routing
@@ -719,7 +739,7 @@ Adopted:
   number in a data cell stays monospace (monospace for code and numbers, [Color and typography](#color-and-typography)).
 - **Numbers in adjacent columns are visibly apart.** Larger cell margins
   are the most effective way to make a dense table legible (Butterick).
-  The home table keeps 402 px without scrolling ([Layout](#layout)) and adds `--space-4`
+  The home table keeps 402 px without scrolling and adds `--space-4`
   before its last column only, which keeps the page free of sideways
   scrolling at 320 px. At 402 px the numbers of the head release and of
   the change stand 16 px apart (12 px before), short of GOV.UK's 20 px.
@@ -781,7 +801,7 @@ Not adopted:
 - **`--space-5` in every column of the home table.** It widened the
   English table to 327 px and scrolled the page sideways at 320 and 340 px.
 - **Stacked or scrolling tables** (U.S. Web Design System; Digital
-  Agency). [Layout](#layout) and the decision of 2026-11-25 keep this table at 402 px
+  Agency). The decision of 2026-11-25 keeps this table at 402 px
   without scrolling.
 - **Ordering the guides by their titles.** Sorted with
   `Intl.Collator('ja')`, the Japanese titles fall into Latin, kana and

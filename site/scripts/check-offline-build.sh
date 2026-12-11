@@ -1,6 +1,6 @@
 #!/bin/sh
-# Check of the site (site/DESIGN.md, "Color and typography"): the site
-# builds with network access blocked after npm ci, so that the build fetches
+# Check of the site ("The site" in AGENTS.md): the site builds with network
+# access blocked after npm ci, so that the build fetches
 # no font, script or other file.
 #
 #   sh site/scripts/check-offline-build.sh [SITE_DIR]

@@ -266,7 +266,7 @@ if (browserCheck) {
               // column can wrap its full badge strip onto two lines.
               assert.ok(tops.length <= (phone ? 4 : home ? 1 : 2), `${label}: the strip takes ${tops.length} lines at ${width} px`);
               m.links.forEach((link, i) => {
-                assert.ok(link.height >= 24, `${label}: badge link ${i} is ${link.height} px high, under 24 (site/DESIGN.md, "Layout")`);
+                assert.ok(link.height >= 24, `${label}: badge link ${i} is ${link.height} px high, under 24 (site/DESIGN.md, "Components and interactions")`);
                 const next = m.links[i + 1];
                 if (!home && next && Math.round(next.top) === Math.round(link.top)) assert.ok(Math.abs(next.left - link.right - 8) < 1, `${label}: ${next.left - link.right} px between badges ${i} and ${i + 1}, not 8`);
               });

@@ -1,7 +1,9 @@
 // The project's state on the site (site/DESIGN.md, "Components and interactions"): the strip
-// of development-practice badges below the hero of the index pages (/, /ja/,
-// /v2/ and /v2/ja/), the release badge of the status line of the home
-// pages, and the star count of the GitHub link of the header.
+// of development-practice badges below the page title of /v2/ and /v2/ja/,
+// the CI line of the home pages, which shows the badge of the test workflow,
+// and the star count of the GitHub link of the header. releaseBadge below
+// draws a release badge that no page shows now: the home pages name the
+// newest stable release with a text link.
 //
 // The strip holds the badges of the workflows that test and check the
 // branch that the page describes (next for 3.x, master for 2.x), OpenSSF
@@ -103,7 +105,7 @@ export async function serveBadgeFixture(context) {
   });
 }
 
-// The release badge of the status line of / and /ja/: the newest stable tag
+// A release badge (no page shows it now): the newest stable tag
 // (latestReleaseTag in release-state.mjs), drawn at build time in the flat
 // style of the license badge as an image in a data URL, linking to that
 // release. The widths of the two
@@ -130,7 +132,7 @@ export function releaseBadge(tag, lang) {
     height: 20,
     svg,
     // An image, as the badges of the strip are: the page's color checks
-    // and tokens do not apply to the badge's own colors (site/DESIGN.md, "Color and typography").
+    // and tokens do not apply to the badge's own colors.
     src: `data:image/svg+xml,${encodeURIComponent(svg)}`,
   };
 }

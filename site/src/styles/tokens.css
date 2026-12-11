@@ -202,7 +202,7 @@ html[lang]:has(.home) { --text-home: var(--text-h1); --leading-home: var(--leadi
   --pagefind-ui-image-border-radius: var(--radius-control);
   --pagefind-ui-scale: 1;
 
-  /* Layout: 64 px header at every width (site/DESIGN.md, "Components and interactions"), the content column
+  /* Layout: 64 px header at every width (spacing.header-height in the front matter of site/DESIGN.md), the content column
      of 45rem for code blocks, tables and diagrams, with text blocks held to
      the text column of "Color and typography" in site/DESIGN.md by site.css, and the gutters of "Layout" in site/DESIGN.md */
 

@@ -4,7 +4,7 @@ import { githubStars, releaseBadge } from './lib/project-badges.mjs';
 assert.deepEqual(summarizeReleases(['v2.9.0', 'v3.0.0', 'v2.11.0-rc.1', 'v2.10.0'], ['v2.9.0.md', 'v2.10.0.md', 'v2.10.1.md', 'v2.10.1.ja.md', 'v3.0.0.md', 'README.md'], 2), {latest_release_tag:'v2.10.0', unreleased_versions:['v2.10.1']});
 assert.deepEqual(summarizeReleases(['v2.10.1', 'v2.10.0'], ['v2.10.1.md'], 2), {latest_release_tag:'v2.10.1', unreleased_versions:[]});
 assert.throws(()=>summarizeReleases(['v2.11.0-rc.1'], [], 2), /No reachable stable/);
-// The release badge of the home pages: the newest stable tag of any major.
+// newestStableTag: the newest stable tag of any major.
 assert.equal(newestStableTag(['v2.7.3', 'v2.10.0', 'v3.0.0-rc.1', 'v2.9.9', 'v1.20.2']), 'v2.10.0');
 assert.equal(newestStableTag(['v2.7.3', 'v3.0.0', 'v3.0.0-rc.2']), 'v3.0.0');
 assert.throws(() => newestStableTag(['v3.0.0-alpha.1', '']), /No stable release tag/);
