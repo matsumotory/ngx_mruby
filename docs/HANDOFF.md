@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-12 (03:40 JST)
+## State as of 2026-12-12 (04:30 JST)
 
 - Heads: `master` is `4dde1c0f0`, the merge of
   [#990](https://github.com/matsumotory/ngx_mruby/pull/990) (2026-12-12 02:33 JST),
@@ -375,12 +375,19 @@
   which brought `master` at `2c7e833a0` into `next`. The open pull request is
   [#992](https://github.com/matsumotory/ngx_mruby/pull/992)
   (`claude/check-live-cdn-cache`, `next`), which makes the job "Verify the
-  published site" of `site.yml` fetch the home page again while the CDN
-  answers with its copy of the earlier build: `site/scripts/check-live.mjs`
-  fetches it every 30 seconds while its body differs from the build, for
-  up to 600 seconds (`--wait`), prints each attempt with the headers
-  `x-cache`, `age`, `etag` and `last-modified`, and fails as before when
-  the body still differs after the last one. On 2026-12-12 the home page
+  published site" of `site.yml` wait while the CDN answers with its copy
+  of the earlier build: `site/scripts/check-live.mjs` fetches each page
+  that `site/scripts/screenshots-live.mjs` compares (the list of
+  `site/scripts/lib/live-pages.mjs`, which both scripts read) every 30
+  seconds while its body differs from the build, until every page is the
+  build or 600 seconds have passed since the first attempt (`--wait`),
+  prints each attempt with the headers `x-cache`, `age`, `etag` and
+  `last-modified` of the pages that are not the build yet, counts a fetch
+  that fails or takes more than 15 seconds as not the build, and fails as
+  before when a page still differs after the last attempt;
+  `site/scripts/test-check-live.mjs`, which `npm test` runs, checks the
+  wait against a local server. Each page has its own cache entry, so `/`
+  can be the new build while `/ja/` is still the earlier one. On 2026-12-12 the home page
   answered `cache-control: max-age=600` and `x-cache: HIT` although the
   request sent `cache-control: no-cache`, and a query string that no one
   else requests answered `x-cache: HIT` with the same
@@ -830,7 +837,7 @@
   same commit, which differed only in the release that it names and had
   the same length; the job passed when it was run again
   ([#992](https://github.com/matsumotory/ngx_mruby/pull/992) makes the
-  check fetch the page again while it differs). Before it, 2.7.20:
+  check wait while a page that the job compares differs). Before it, 2.7.20:
   the tag `v2.7.20` is on `27d595924`, the merge of #943, and
   [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v2.7.20)
   was published on 2026-12-07 at 22:24 JST, after the go-ahead of the

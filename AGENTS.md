@@ -1403,8 +1403,14 @@ npm run preview           # serves dist/ at http://localhost:4321/
   Without setting 2, a workflow pushed on any branch could publish the
   site. After the first deployment, and after a deployment that should
   change what the site serves, a session builds the deployed commit and
-  runs `node scripts/check-live.mjs` (`npm run check:live`; not in CI):
-  `https://ngx.mruby.org/` answers 200 with the built `index.html`,
+  runs `node scripts/check-live.mjs` (`npm run check:live`; the job
+  `verify-live` of `site.yml` also runs it, with `--no-gh`, after each
+  deploy): the home page and the other pages of
+  `scripts/lib/live-pages.mjs` answer 200 with the built `index.html`
+  of each, which the script waits for, up to 600 seconds (`--wait`),
+  while the CDN still serves its copy of the earlier build (`--wait 0`
+  fetches once; a hand run against a build that is not the deployed
+  commit waits the whole 600 seconds before it fails),
   `http://` redirects to `https://`, the verification file answers 200
   with its 54 bytes, `gh api` reads back the environment's branch policies
   (only `next`) and that the latest deployment came from `next`, and

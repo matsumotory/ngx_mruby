@@ -4,22 +4,31 @@
 // equivalent public GitHub policy/SHA check; a session can also run it by
 // hand ("The site" in AGENTS.md).
 //
-//   node scripts/check-live.mjs [--dist DIR] [--url URL] [--wait SECONDS] [--no-gh] [--no-lighthouse]
+//   node scripts/check-live.mjs [--dist DIR] [--url URL] [--wait SECONDS] [--interval SECONDS] [--only-pages] [--no-gh] [--no-lighthouse]
 //
-// - https://ngx.mruby.org/ answers 200, and its body is the index.html of
-//   the built site in --dist (default site/dist). Build the commit that the
-//   deployment came from first (the last line of the output prints the
-//   commit of the latest deployment), since the last-updated dates and the
-//   example's commit differ between commits. Right after a deploy, the CDN
-//   in front of GitHub Pages can still answer with its copy of the earlier
-//   build: the page carries cache-control: max-age=600, the CDN does not
-//   honor the request's cache-control: no-cache, and it ignores the query
-//   string, so neither reaches the new build. A rebuild of the same commit
-//   (after every release) differs from the cached copy only in a few bytes.
-//   The check therefore fetches the page again every 30 seconds while the
-//   body differs, for up to --wait seconds (default 600, the max-age; 0
-//   fetches once), prints each attempt with the cache headers of the
-//   answer, and fails when the body still differs after the last one;
+// - Each page of LIVE_ROUTES (lib/live-pages.mjs: the home page and the
+//   other pages that screenshots-live.mjs, the next step of the job,
+//   compares, in both languages) answers 200, and its body is the
+//   index.html of that route in the built site in --dist (default
+//   site/dist). Build the commit that the deployment came from first (the
+//   last line of the output prints the commit of the latest deployment),
+//   since the last-updated dates and the example's commit differ between
+//   commits. Right after a deploy, the CDN in front of GitHub Pages can
+//   still answer with its copy of the earlier build: the pages carry
+//   cache-control: max-age=600, the CDN does not honor the request's
+//   cache-control: no-cache, it leaves the query string out of its cache
+//   key, and each URL has its own cache entry, so one page can be the new
+//   build while another is still the earlier one. A rebuild of the same
+//   commit (after every release) differs from the cached copies only in a
+//   few bytes. The check therefore fetches every page that is not the
+//   build yet again every --interval seconds (default 30), until all of
+//   them are the build or --wait seconds (default 600, the max-age) have
+//   passed since the first attempt; --wait 0 fetches once. Each fetch
+//   stops after 15 seconds, and a fetch that fails counts as not the
+//   build. It prints each attempt, with the status and the cache headers
+//   of each page that is not the build, and fails when a page still
+//   differs after the last attempt. A route whose index.html is missing in
+//   --dist fails at once;
 // - http://ngx.mruby.org/ answers with a redirect (301 or 308) to
 //   https://ngx.mruby.org/ (Enforce HTTPS);
 // - each file of VERBATIM_FILES (the Google verification file) answers 200
@@ -39,25 +48,37 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { distDir, finish, VERBATIM_FILES } from './lib/site.mjs';
 import { EXTERNAL_BADGE_URLS } from './lib/project-badges.mjs';
+import { LIVE_ROUTES } from './lib/live-pages.mjs';
 
 const REPO = 'matsumotory/ngx_mruby';
 const BRANCH = 'next';
 
+const USAGE = 'usage: node scripts/check-live.mjs [--dist DIR] [--url URL] [--wait SECONDS] [--interval SECONDS] [--only-pages] [--no-gh] [--no-lighthouse]';
+const usageError = (message) => {
+  console.error(`check-live.mjs: ${message}`);
+  console.error(USAGE);
+  process.exit(2);
+};
+
+// --only-pages runs the check of the pages alone (test-check-live.mjs runs
+// it against a local server); the other checks need the published site.
 function args() {
   const a = process.argv.slice(2);
-  const out = { dist: distDir, url: 'https://ngx.mruby.org', wait: 600, gh: true, lighthouse: true };
+  const out = { dist: distDir, url: 'https://ngx.mruby.org', wait: 600, interval: 30, onlyPages: false, gh: true, lighthouse: true };
   for (let i = 0; i < a.length; i++) {
     if (a[i] === '--dist' && i + 1 < a.length) out.dist = path.resolve(a[++i]);
     else if (a[i] === '--url' && i + 1 < a.length) out.url = a[++i].replace(/\/$/, '');
-    else if (a[i] === '--wait' && i + 1 < a.length && /^\d+$/.test(a[i + 1])) out.wait = Number(a[++i]);
+    else if (a[i] === '--wait' || a[i] === '--interval') {
+      const value = a[i + 1];
+      if (value === undefined || !/^\d+$/.test(value)) usageError(`${a[i]} takes a whole number of seconds, not ${value === undefined ? 'nothing' : JSON.stringify(value)}`);
+      out[a[i].slice(2)] = Number(value);
+      i++;
+    } else if (a[i] === '--only-pages') out.onlyPages = true;
     else if (a[i] === '--no-gh') out.gh = false;
     else if (a[i] === '--no-lighthouse') out.lighthouse = false;
-    else {
-      console.error(`check-live.mjs: unknown argument ${a[i]}`);
-      console.error('usage: node scripts/check-live.mjs [--dist DIR] [--url URL] [--wait SECONDS] [--no-gh] [--no-lighthouse]');
-      process.exit(2);
-    }
+    else usageError(`unknown argument ${a[i]}`);
   }
+  if (out.interval === 0) usageError('--interval takes at least 1 second');
   return out;
 }
 
@@ -70,32 +91,59 @@ const get = async (url, redirect = 'follow') => {
   return { response, body: Buffer.from(await response.arrayBuffer()) };
 };
 
-// The home page and the deployed index.html. While the answer is not the
+// The pages and their index.html in the build. While a page is not the
 // build (a copy of the earlier build that the CDN or the origin still
-// serves), fetch it again every RETRY_INTERVAL until opt.wait seconds have
-// passed since the first attempt (see the top of this file).
-const RETRY_INTERVAL = 30;
+// serves, an error status, or a fetch that failed), fetch it again every
+// opt.interval seconds until opt.wait seconds have passed since the first
+// attempt (see the top of this file).
+const FETCH_TIMEOUT_MS = 15_000;
+const CACHE_HEADERS = ['x-cache', 'age', 'etag', 'last-modified'];
+const fetchPage = async (route) => {
+  try {
+    const response = await fetch(`${opt.url}${route}`, { headers: { 'cache-control': 'no-cache' }, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+    const body = Buffer.from(await response.arrayBuffer());
+    const cache = CACHE_HEADERS.map((h) => `${h} ${response.headers.get(h) ?? '-'}`).join(', ');
+    return { status: response.status, body, text: `${response.status}, ${body.length} bytes, SHA-256 ${sha256(body)} (${cache})` };
+  } catch (error) {
+    return { status: null, body: null, text: `the fetch failed: ${error.cause?.code ?? error.name}: ${error.cause?.message ?? error.message}` };
+  }
+};
 {
-  const local = path.join(opt.dist, 'index.html');
-  const want = fs.existsSync(local) ? fs.readFileSync(local) : null;
-  if (!want) problems.push(`${local} is missing: build the deployed commit first, or pass --dist`);
+  const wants = new Map();
+  for (const route of LIVE_ROUTES) {
+    const local = path.join(opt.dist, route.slice(1), 'index.html');
+    if (fs.existsSync(local)) wants.set(route, { local, bytes: fs.readFileSync(local) });
+    else problems.push(`${local} is missing: build the deployed commit first, or pass --dist`);
+  }
   const started = Date.now();
-  let response, body;
-  for (let attempt = 1; ; attempt++) {
-    ({ response, body } = await get(`${opt.url}/`));
-    const elapsed = Math.round((Date.now() - started) / 1000);
-    const matches = response.status === 200 && want !== null && body.equals(want);
-    const cache = ['x-cache', 'age', 'etag', 'last-modified'].map((h) => `${h} ${response.headers.get(h) ?? '-'}`).join(', ');
-    console.log(`${opt.url}/ attempt ${attempt} at ${elapsed} s: ${response.status}, ${body.length} bytes, SHA-256 ${sha256(body)}, ${want === null ? 'no build to compare' : matches ? 'the build' : 'not the build'} (${cache})`);
-    const left = opt.wait - elapsed;
-    if (matches || want === null || left <= 0) break;
-    await new Promise((resolve) => setTimeout(resolve, Math.min(RETRY_INTERVAL, left) * 1000));
+  const seconds = () => Math.round((Date.now() - started) / 1000);
+  const last = new Map();
+  let pending = [...wants.keys()], attempt = 0;
+  while (pending.length) {
+    attempt++;
+    const at = seconds();
+    const results = await Promise.all(pending.map(fetchPage));
+    pending.forEach((route, i) => last.set(route, results[i]));
+    pending = pending.filter((route) => !(last.get(route).status === 200 && last.get(route).body.equals(wants.get(route).bytes)));
+    console.log(`${opt.url} attempt ${attempt} at ${at} s: ${wants.size - pending.length} of ${wants.size} pages are the build${pending.length ? '; not yet:' : ''}`);
+    for (const route of pending) console.log(`  ${route}: ${last.get(route).text}`);
+    const left = opt.wait - seconds();
+    if (!pending.length || left <= 0) break;
+    await new Promise((resolve) => setTimeout(resolve, Math.min(opt.interval, left) * 1000));
   }
-  if (response.status !== 200) problems.push(`${opt.url}/: status ${response.status}, not 200`);
-  if (want !== null && !body.equals(want)) {
-    problems.push(`${opt.url}/: the body (${body.length} bytes, SHA-256 ${sha256(body)}) differs from ${local} (${want.length} bytes) after ${opt.wait} s of attempts: is --dist the build of the deployed commit?`);
+  for (const route of pending) {
+    const { local, bytes } = wants.get(route);
+    const { status, text } = last.get(route);
+    if (status !== 200) problems.push(`${opt.url}${route}: ${status === null ? text : `status ${status}, not 200`} at the last of ${attempt} attempts, ${seconds()} s after the first`);
+    else problems.push(`${opt.url}${route}: the body (${text}) differs from ${local} (${bytes.length} bytes) at the last of ${attempt} attempts, ${seconds()} s after the first: is --dist the build of the deployed commit?`);
   }
-  notes.push(`${opt.url}/ ${response.status}, ${body.length} bytes`);
+  notes.push(`${opt.url}: ${wants.size - pending.length} of ${LIVE_ROUTES.length} pages are the build after ${attempt} attempt(s) in ${seconds()} s`);
+}
+
+if (opt.onlyPages) {
+  for (const note of notes) console.log(note);
+  finish('check-live', problems, `${opt.url}: the pages only (--only-pages)`);
+  process.exit(0);
 }
 
 // http:// redirects to https://.
