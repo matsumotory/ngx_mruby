@@ -70,7 +70,7 @@
 #              (test/perf/, test/build_release.sh and the scenario files of
 #              test/soak/): the perf job of test.yml compares.
 #   build      the cells of the build matrix of test.yml: standard (four
-#              cells: nginx 1.31.10 with the static module, 1.30.8 with the
+#              cells: nginx 1.31.11 with the static module, 1.30.9 with the
 #              dynamic module, the sanitizer cell and the cell under
 #              valgrind) when code or tests is true; full (every cell) for
 #              the label full-matrix, a tag, and "Run workflow" without

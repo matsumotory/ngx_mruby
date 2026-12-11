@@ -564,7 +564,7 @@ go through:
   with the static module on the oldest nginx of the build matrix and with
   the dynamic module on the nginx of the standard dynamic cell, both taken
   from the matrix of `.github/workflows/test.yml` (on `master` now, nginx
-  1.26.3 static and nginx 1.30.8 dynamic; both run in a Linux container,
+  1.26.3 static and nginx 1.30.9 dynamic; both run in a Linux container,
   and "Which jobs a run starts" in
   [docs/test/README.md](../test/README.md#which-jobs-a-run-starts) says
   how to switch the version). The run of every cell under "Before the

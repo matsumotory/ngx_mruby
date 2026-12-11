@@ -2,7 +2,7 @@
 
 This guide builds a standalone nginx with ngx_mruby, then serves an inline
 Ruby handler and a cached script on loopback without root privileges.
-It uses the released `v2.7.2` tag with nginx 1.31.10, the nginx version
+It uses the released `v2.7.2` tag with nginx 1.31.11, the nginx version
 selected by the current 2.x maintenance branch. `master` is the 2.x maintenance development
 branch until v3 is promoted; it is not a released version. `next` is v3
 and has its own [development documentation](https://ngx.mruby.org/).
@@ -91,7 +91,7 @@ and build it explicitly:
 
 ```sh
 NGINX_SOURCE_DIR="$(mktemp -d)/nginx"
-git clone --depth 1 --branch release-1.31.10 https://github.com/nginx/nginx "$NGINX_SOURCE_DIR"
+git clone --depth 1 --branch release-1.31.11 https://github.com/nginx/nginx "$NGINX_SOURCE_DIR"
 NGINX_SRC_ENV="$NGINX_SOURCE_DIR" sh ./build.sh
 make install
 ./build/nginx/sbin/nginx -V
@@ -105,9 +105,9 @@ nginx.org tarball download used when `NGINX_SRC_ENV` is absent.
 
 Without that variable, the script selects `nginx_version` from the checkout.
 The v2.7.2 tag still selects nginx 1.31.6, while the current maintenance
-branch selects 1.31.10 and records the nginx update in the
-[2.7.20 notes](../releases/v2.7.20.md#build-and-test-changes). A tag does not
-update itself. Use the explicit 1.31.10 source above for this guide; inspect
+branch selects 1.31.11 and records the nginx update in the
+[2.7.21 notes](../releases/v2.7.21.md#build-and-test-changes). A tag does not
+update itself. Use the explicit 1.31.11 source above for this guide; inspect
 `nginx -V` and the upstream changes when choosing another version.
 
 `NGINX_SRC_ENV` selects an existing nginx source tree. Keep that tree until
@@ -209,7 +209,7 @@ installation recommendation. A custom OpenSSL build needs its own validation.
 
 Use a fresh checkout for a different build mode. This avoids reusing an
 nginx configuration from a static build. In that shell, set
-`NGINX_SOURCE_DIR` to a fresh checkout of `release-1.31.10` as in 3-A; do not
+`NGINX_SOURCE_DIR` to a fresh checkout of `release-1.31.11` as in 3-A; do not
 reuse the configured nginx source tree of a static build:
 
 ```sh
