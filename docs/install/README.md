@@ -338,8 +338,8 @@ If the trial fails, check these before changing configuration:
 | Script cannot be opened or a Ruby exception occurs | Read `$RUN_DIR/logs/error.log`; check the absolute file path, permissions and Ruby code. |
 | curl does not return the expected body | Check `nginx -t`, the exact URL/port and the error log; a connection success alone is not verification. |
 
-Validation of this walkthrough on 2026-12-07: ngx_mruby `v2.7.2`, nginx
-1.31.10 (the upstream `release-1.31.10` git tag, selected through
+Validation of this walkthrough on 2026-12-11: ngx_mruby `v2.7.2`, nginx
+1.31.11 (the upstream `release-1.31.11` git tag, selected through
 `NGINX_SRC_ENV`), Ubuntu 22.04 aarch64, GCC 11.4.0 and Ruby 3.0.2/rake
 13.0.6. The static build with four compiler jobs plus `make install`, both HTTP responses
 (status, explicit content type and 16-byte body), configuration validation,
