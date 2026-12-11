@@ -567,8 +567,8 @@ The owner checks that all of these hold and gives the go before step 1:
 3. The last v2 release before the promotion is tagged on `master`, and the
    entries of its release notes are recorded. v2 fixes merged after that tag
    go out in the next v2 release from `v2.x`.
-4. The questions below are decided and recorded, in the v3 plan or in
-   this section: they were decided on 2026-12-11. Step 4 describes the branches as they are after the
+4. The questions of "Decisions on the promotion" below are decided and
+   recorded (2026-12-11). Step 4 describes the branches as they are after the
    promotion, and that text depends on what `next` becomes, how fixes travel
    between the lines and which version the site shows.
 

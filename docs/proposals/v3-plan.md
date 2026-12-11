@@ -965,7 +965,7 @@ of section 4.
       the released v3 line that users of the default branch build, as it
       is the released v2 line today.
     - nginx 1.31.11 and 1.30.9 and mruby 4.1.1, a security release of
-      mruby, all released on 2026-12-09, change the binary after
+      mruby, all released on 2026-12-09 (UTC), change the binary after
       `v3.0.0-rc.1`. They land on `next` first; then `v3.0.0-rc.2` is
       tagged, and v3.0.0 follows when the last release candidate has been
       out for two weeks without a reported defect that blocks the
