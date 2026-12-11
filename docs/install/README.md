@@ -2,7 +2,7 @@
 
 This guide builds a standalone nginx with ngx_mruby, then serves an inline
 Ruby handler and a cached script on loopback without root privileges.
-It uses the `next` development branch with nginx 1.31.10. This is not a
+It uses the `next` development branch with nginx 1.31.11. This is not a
 stable release. For a released v2 build, use the
 [maintenance installation guide](https://ngx.mruby.org/v2/guides/install/).
 Record the source revision and build configuration before comparing results.
@@ -28,7 +28,7 @@ built, on the Debian and the Alpine image of nginx, for `linux/amd64` and
 
 | Tag | Base image |
 |---|---|
-| `<version>-nginx<nginx>`, for example `3.0.0-nginx1.31.10` | `nginx:<nginx>` (Debian) |
+| `<version>-nginx<nginx>`, for example `3.0.0-rc.1-nginx1.31.11` | `nginx:<nginx>` (Debian) |
 | `<version>-nginx<nginx>-alpine` | `nginx:<nginx>-alpine` |
 | `mainline`, `latest` | the newest release on `nginx:mainline` |
 | `stable` | the newest release on `nginx:stable` |
@@ -54,7 +54,7 @@ server {
 EOF
 docker run --rm -d --name ngx-mruby -p 127.0.0.1:8080:80 \
   -v "$PWD/hello.conf:/etc/nginx/conf.d/default.conf:ro" \
-  ghcr.io/matsumotory/ngx_mruby:3.0.0-nginx1.31.10
+  ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.1-nginx1.31.11
 curl http://127.0.0.1:8080/hello
 docker rm -f ngx-mruby
 ```
@@ -64,8 +64,8 @@ image, copy the modules from the ngx_mruby image of the same nginx version
 and libc, and load them in the main context of the configuration:
 
 ```dockerfile
-FROM nginx:1.31.10
-COPY --from=ghcr.io/matsumotory/ngx_mruby:3.0.0-nginx1.31.10 \
+FROM nginx:1.31.11
+COPY --from=ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.1-nginx1.31.11 \
   /usr/lib/nginx/modules/ndk_http_module.so \
   /usr/lib/nginx/modules/ngx_http_mruby_module.so \
   /usr/lib/nginx/modules/
@@ -87,8 +87,8 @@ run, the commit of the release and this repository, and an SPDX SBOM. To
 check them with the GitHub CLI:
 
 ```sh
-gh attestation verify oci://ghcr.io/matsumotory/ngx_mruby:3.0.0-nginx1.31.10 \
-  -R matsumotory/ngx_mruby --source-ref refs/tags/v3.0.0
+gh attestation verify oci://ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.1-nginx1.31.11 \
+  -R matsumotory/ngx_mruby --source-ref refs/tags/v3.0.0-rc.1
 ```
 
 `dist/Dockerfile` builds the images, and
@@ -363,7 +363,7 @@ and build it explicitly:
 
 ```sh
 NGINX_SOURCE_DIR="$(mktemp -d)/nginx"
-git clone --depth 1 --branch release-1.31.10 https://github.com/nginx/nginx "$NGINX_SOURCE_DIR"
+git clone --depth 1 --branch release-1.31.11 https://github.com/nginx/nginx "$NGINX_SOURCE_DIR"
 NGINX_SRC_ENV="$NGINX_SOURCE_DIR" sh ./build.sh
 make install
 ./build/nginx/sbin/nginx -V
@@ -376,7 +376,7 @@ default prefix is `$PWD/build/nginx`, writable by the build user, so no
 nginx.org tarball download used when `NGINX_SRC_ENV` is absent.
 
 Without that variable, the script selects `nginx_version` from the checkout.
-This development snapshot selects 1.31.10. Use the explicit source above for
+This development snapshot selects 1.31.11. Use the explicit source above for
 this walkthrough; inspect `nginx -V` and upstream changes when choosing
 another version.
 
@@ -458,7 +458,7 @@ needs its own validation.
 
 Use a fresh checkout for a different build mode. This avoids reusing an
 nginx configuration from a static build. In that shell, set
-`NGINX_SOURCE_DIR` to a fresh checkout of `release-1.31.10` as in 3-A; do not
+`NGINX_SOURCE_DIR` to a fresh checkout of `release-1.31.11` as in 3-A; do not
 reuse the configured nginx source tree of a static build:
 
 ```sh

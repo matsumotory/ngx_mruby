@@ -400,7 +400,7 @@ upgrading". New behavior, API cleanups and features go to `next`.
   check before a release ("Decisions" in `docs/HANDOFF.md` on `next`):
   four cells keep the run of a PR short, and the scheduled run and the
   check before a release still cover every combination. A change of the
-  code or the tests runs nginx 1.31.10 with the static module, 1.30.8 with the
+  code or the tests runs nginx 1.31.11 with the static module, 1.30.9 with the
   dynamic module, the sanitizer cell and the cell under valgrind; every
   cell runs in the nightly run, on the push of a tag, before a tag on the
   tip of the base (the check PR's label `full-matrix`, or "Run workflow"

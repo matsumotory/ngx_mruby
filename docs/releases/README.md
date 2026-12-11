@@ -705,7 +705,7 @@ go through:
   with the static module on the oldest nginx of the build matrix and with
   the dynamic module on the nginx of the standard dynamic cell, both taken
   from the matrix of `.github/workflows/test.yml` (now nginx 1.26.3 static
-  and nginx 1.30.8 dynamic on `master`, and nginx 1.30.8 static and
+  and nginx 1.30.9 dynamic on `master`, and nginx 1.30.9 static and
   dynamic on `next`; both run in a Linux container,
   and "Which jobs a run starts" in
   [docs/test/README.md](../test/README.md#which-jobs-a-run-starts) says
