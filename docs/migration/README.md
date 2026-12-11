@@ -11,10 +11,13 @@ result. Read the release notes of the v2 releases newer than the version
 you run first ([docs/releases](../releases/)).
 
 ngx_mruby v2 bundles mruby 3.3.0. ngx_mruby v3, in development,
-bundles mruby 4.1.0, which the v3 plan (`docs/proposals/v3-plan.md`,
-section 7, decision 1) sets as the mruby of v3. The pre-releases up to
-`v3.0.0-alpha.5` bundle 4.1.0-rc2, which differs from 4.1.0 only in its
-version string, release date and documentation. The entries of the bundled mruby are the changes
+bundles mruby 4.1.1, a security release of mruby 4.1, which the v3 plan
+(`docs/proposals/v3-plan.md`, section 7, decision 1) sets as the mruby of
+v3. The pre-releases up to `v3.0.0-alpha.5` bundle 4.1.0-rc2, which
+differs from 4.1.0 only in its version string, release date and
+documentation. `v3.0.0-beta.1` and `v3.0.0-rc.1` bundle 4.1.0; mruby's
+release notes of 4.1.1 say that it changes nothing in 4.1.0 but fixes
+for memory-safety bugs. The entries of the bundled mruby are the changes
 that were found and measured for ngx_mruby, not a complete list. mruby's
 own lists of user-visible changes are `doc/mruby3.4.md`, `doc/mruby4.0.md`
 and, for 4.1, `NEWS.md` in `mruby/`.
@@ -75,7 +78,7 @@ and, for 4.1, `NEWS.md` in `mruby/`.
   the same gem names.
 - With the `build_config.rb` of this release, rebuild the module; the
   bundled mruby is built with it
-  ([The bundled mruby is 4.1.0 instead of 3.3.0](../releases/v3.0.0.md#the-bundled-mruby-is-410-instead-of-330-561-678-917)).
+  ([The bundled mruby is 4.1.1 instead of 3.3.0](../releases/v3.0.0.md#the-bundled-mruby-is-411-instead-of-330-561-678-917-988)).
 - With a `build_config.rb` of your own
   ([A `build_config.rb` of your own needs the core gem changes of mruby 4.1](../releases/v3.0.0.md#a-build_configrb-of-your-own-needs-the-core-gem-changes-of-mruby-41-561-678)),
   find the lines that select core gems:
@@ -995,8 +998,8 @@ not enough, and show the change.
   ```
   v2, start:                  [notice] ... ngx_mruby/<version> (mruby/3.3.0) mechanism enabled in ...
   v3.0.0, start:              no such line
-  v3.0.0, nginx -t:           [info] ... ngx_mruby/<version> (mruby/4.1.0) mechanism enabled in ...   (startup log only)
-  v3.0.0, nginx -t -e stderr: [info] ... ngx_mruby/<version> (mruby/4.1.0) mechanism enabled in ...   (terminal)
+  v3.0.0, nginx -t:           [info] ... ngx_mruby/<version> (mruby/4.1.1) mechanism enabled in ...   (startup log only)
+  v3.0.0, nginx -t -e stderr: [info] ... ngx_mruby/<version> (mruby/4.1.1) mechanism enabled in ...   (terminal)
   ```
 
   A check that looks for one of these lines to see that the module is
@@ -1094,7 +1097,7 @@ grep -rnE 'Data_Wrap_Struct|mrb_data_object_alloc|MRB_SET_INSTANCE_TT|MRB_ARGS_|
 
 ## Checking the result
 
-1. Compile every script with the `mrbc` of mruby 4.1.0. After a build of
+1. Compile every script with the `mrbc` of mruby 4.1.1. After a build of
    this release (`sh build.sh` or `sh test.sh`), `mruby/bin/mrbc -c` checks
    the syntax of a script: it prints `Syntax OK`, or the line of the error
    (for a constant assigned in a method body,

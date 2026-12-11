@@ -135,6 +135,6 @@ starts](../test/README.md#which-jobs-a-run-starts)).
 - The sanitizer cell builds ngx_mruby, mruby and nginx with
   AddressSanitizer and UndefinedBehaviorSanitizer.
 - The runner is Ubuntu 22.04 with GCC 11 and Ruby 3.0. The bundled mruby is
-  4.1.0 (`build_config.rb.lock` records its version as 4.1.0).
+  4.1.1 (`build_config.rb.lock` records its version as 4.1.1).
 - `nginx_version` names the version that `build.sh` and `test.sh`
   download, 1.31.11.

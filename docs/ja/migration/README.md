@@ -2,7 +2,7 @@
 
 このガイドは、スクリプト、設定、ビルドを、ngx_mruby v2系からngx_mruby v3.0.0へ移すためのものです。このガイドが扱う変更は、どれもv3.0.0のリリースノートの[更新前に確認する挙動の変更](../../releases/v3.0.0.ja.md#更新前に確認する挙動の変更)に1回ずつ書いてあります。v2系が何をしたか、v3.0.0が何をするか、何に影響するか、何をすればよいかです。このガイドは、そのエントリーのそれぞれにリンクし、手順と例を加えます。エントリーが影響するスクリプトとビルドの見つけ方、スクリプトの変更の形、結果の確かめ方です。先に、動かしているバージョンより新しいv2系のリリースのリリースノートを読んでください。リリースノートは[docs/releases](../../releases/README.md)にあります。
 
-ngx_mruby v2系は、mruby 3.3.0を同梱しています。開発中のngx_mruby v3系は、mruby 4.1.0を同梱しています。v3系の計画の`docs/proposals/v3-plan.md`は、7節の決定1で、mruby 4.1.0をv3系のmrubyとしています。`v3.0.0-alpha.5`までのプレリリースは、4.1.0-rc2を同梱しています。4.1.0-rc2と4.1.0の違いは、バージョンの文字列、リリースの日付、文書だけです。同梱のmrubyのエントリーは、ngx_mrubyについて見つけて測った変更で、すべての変更の一覧ではありません。mruby自身が利用者に見える変更をまとめた一覧は、`mruby/`の`doc/mruby3.4.md`、`doc/mruby4.0.md`と、4.1の`NEWS.md`です。
+ngx_mruby v2系は、mruby 3.3.0を同梱しています。開発中のngx_mruby v3系は、mruby 4.1.1を同梱しています。4.1.1は、mruby 4.1のセキュリティの修正のリリースです。v3系の計画の`docs/proposals/v3-plan.md`は、7節の決定1で、mruby 4.1をv3系のmrubyとしています。`v3.0.0-alpha.5`までのプレリリースは、4.1.0-rc2を同梱しています。4.1.0-rc2と4.1.0の違いは、バージョンの文字列、リリースの日付、文書だけです。`v3.0.0-beta.1`と`v3.0.0-rc.1`は、4.1.0を同梱しています。mrubyの4.1.1のリリースノートによると、4.1.0からの変更は、メモリ安全性の不具合の修正だけです。同梱のmrubyのエントリーは、ngx_mrubyについて見つけて測った変更で、すべての変更の一覧ではありません。mruby自身が利用者に見える変更をまとめた一覧は、`mruby/`の`doc/mruby3.4.md`、`doc/mruby4.0.md`と、4.1の`NEWS.md`です。
 
 ## 手順
 
@@ -31,7 +31,7 @@ ngx_mruby v2系は、mruby 3.3.0を同梱しています。開発中のngx_mruby
   ```
 
   iij/mruby-digestかmonochromegane/mruby-secure-randomを足した自前の`build_config.rb`からは、その行を消してください。既定のgemが同じgemの名前を持ちます。
-- このリリースの`build_config.rb`を使うなら、モジュールをビルドし直してください。同梱のmrubyも一緒にビルドします。詳しくは[同梱のmrubyが3.3.0から4.1.0になる](../../releases/v3.0.0.ja.md#同梱のmrubyが330から410になる561-678-917)にあります。
+- このリリースの`build_config.rb`を使うなら、モジュールをビルドし直してください。同梱のmrubyも一緒にビルドします。詳しくは[同梱のmrubyが3.3.0から4.1.1になる](../../releases/v3.0.0.ja.md#同梱のmrubyが330から411になる561-678-917-988)にあります。
 - 自前の`build_config.rb`を使うなら、コアのgemを選ぶ行を見つけてください。詳しくは[自前の`build_config.rb`は、mruby 4.1のコアgemの変更に合わせる必要がある](../../releases/v3.0.0.ja.md#自前のbuild_configrbはmruby-41のコアgemの変更に合わせる必要がある561-678)にあります。
 
   ```sh
@@ -518,8 +518,8 @@ grep -rnE 'valid_encoding\?|allbits\?|anybits\?|nobits\?|remove_const|module_fun
   ```
   v2, start:                  [notice] ... ngx_mruby/<version> (mruby/3.3.0) mechanism enabled in ...
   v3.0.0, start:              no such line
-  v3.0.0, nginx -t:           [info] ... ngx_mruby/<version> (mruby/4.1.0) mechanism enabled in ...   (startup log only)
-  v3.0.0, nginx -t -e stderr: [info] ... ngx_mruby/<version> (mruby/4.1.0) mechanism enabled in ...   (terminal)
+  v3.0.0, nginx -t:           [info] ... ngx_mruby/<version> (mruby/4.1.1) mechanism enabled in ...   (startup log only)
+  v3.0.0, nginx -t -e stderr: [info] ... ngx_mruby/<version> (mruby/4.1.1) mechanism enabled in ...   (terminal)
   ```
 
   モジュールが読み込まれたことをこれらの行で確かめるには、`nginx -t -e stderr`を実行してその出力を読むか、`nginx -t`の後に起動時のログを読んでください。
@@ -579,7 +579,7 @@ grep -rnE 'Data_Wrap_Struct|mrb_data_object_alloc|MRB_SET_INSTANCE_TT|MRB_ARGS_|
 
 ## 結果を<wbr>確かめる
 
-1. すべてのスクリプトを、mruby 4.1.0の`mrbc`でコンパイルします。このリリースを`sh build.sh`か`sh test.sh`でビルドした後なら、`mruby/bin/mrbc -c`でスクリプトの構文を確かめられます。`mrbc -c`は`Syntax OK`を出力するか、エラーの行を出力して終了ステータス1で終わります。メソッドの本体で定数に代入したときのエラーの行は、`<file>:2:3: syntax error, dynamic constant assignment`です。
+1. すべてのスクリプトを、mruby 4.1.1の`mrbc`でコンパイルします。このリリースを`sh build.sh`か`sh test.sh`でビルドした後なら、`mruby/bin/mrbc -c`でスクリプトの構文を確かめられます。`mrbc -c`は`Syntax OK`を出力するか、エラーの行を出力して終了ステータス1で終わります。メソッドの本体で定数に代入したときのエラーの行は、`<file>:2:3: syntax error, dynamic constant assignment`です。
 
    ```sh
    for f in /path/to/scripts/*.rb; do mruby/bin/mrbc -c "$f" || echo "check: $f"; done

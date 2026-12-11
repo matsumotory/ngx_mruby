@@ -87,5 +87,5 @@ v3系がサポートするnginxは、1.30のstableと1.31のmainlineです。CI�
 
 - 夜間の実行では、sanitizerのセルを除く全部のセルで、nginxをvalgrindの下で動かします。ほかの実行では、1.31.11の静的モジュールでインストールしたOpenSSLを使うセルだけを、valgrindの下で動かします。
 - sanitizerのセルは、ngx_mruby、mruby、nginxをAddressSanitizerとUndefinedBehaviorSanitizerを付けてビルドします。
-- ランナーは、GCC 11とRuby 3.0のUbuntu 22.04です。同梱のmrubyは4.1.0です。`build_config.rb.lock`は、そのバージョンを4.1.0と記録します。
+- ランナーは、GCC 11とRuby 3.0のUbuntu 22.04です。同梱のmrubyは4.1.1です。`build_config.rb.lock`は、そのバージョンを4.1.1と記録します。
 - `nginx_version`は`build.sh`と`test.sh`がダウンロードするバージョン1.31.11を指定します。
