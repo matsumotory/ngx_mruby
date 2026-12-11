@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-12 (04:30 JST)
+## State as of 2026-12-12 (04:50 JST)
 
 - Heads: `master` is `4dde1c0f0`, the merge of
   [#990](https://github.com/matsumotory/ngx_mruby/pull/990) (2026-12-12 02:33 JST),
@@ -118,8 +118,10 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `cbadfd60c`, the merge of
-  [#991](https://github.com/matsumotory/ngx_mruby/pull/991) (2026-12-12 03:13 JST),
+  all below. `next` is `689775661`, the merge of
+  [#992](https://github.com/matsumotory/ngx_mruby/pull/992) (2026-12-12 04:39 JST),
+  below; before it, `cbadfd60c`, the merge of
+  [#991](https://github.com/matsumotory/ngx_mruby/pull/991) (03:13 JST),
   below; before it, `fd340397c`, the merge of
   [#989](https://github.com/matsumotory/ngx_mruby/pull/989) (2026-12-12 02:10 JST)
   and the tag `v3.0.0-rc.2`, the check of "Before the tag" for that tag,
@@ -373,8 +375,20 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull request is
+  [#993](https://github.com/matsumotory/ngx_mruby/pull/993)
+  (`claude/proposals-rules`, `next`), which adds the section "Proposals"
+  to `AGENTS.md` (a proposal in progress names its next step or what it
+  waits for; the pull request that implements it writes it into the
+  specification and archives it; a weekly report lists the proposals
+  whose date has passed, that no commit changed for more than 14 days, or
+  that name no next step and no wait), the script
+  `.github/scripts/check_proposals.py` with its test, and the workflow
+  `proposals.yml`, which writes the report to its job summary and never
+  fails because of what it finds; it writes the wait of the v3 plan and
+  the next step of the agent kit into their proposals.
   [#992](https://github.com/matsumotory/ngx_mruby/pull/992)
-  (`claude/check-live-cdn-cache`, `next`), which makes the job "Verify the
+  (`claude/check-live-cdn-cache`, `next`), merged on 2026-12-12 at 04:39 JST
+  as `689775661`, makes the job "Verify the
   published site" of `site.yml` wait while the CDN answers with its copy
   of the earlier build: `site/scripts/check-live.mjs` fetches each page
   that `site/scripts/screenshots-live.mjs` compares (the list of
@@ -392,7 +406,11 @@
   request sent `cache-control: no-cache`, and a query string that no one
   else requests answered `x-cache: HIT` with the same
   `x-github-request-id` as `/`, so a query string does not avoid the
-  cached copy.
+  cached copy. The run of `site.yml` that the merge started on
+  `689775661`
+  ([run 48860441206](https://github.com/matsumotory/ngx_mruby/actions/runs/48860441206))
+  passed: the jobs `build`, "Deploy to GitHub Pages" and "Verify the
+  published site" concluded with success.
   [#991](https://github.com/matsumotory/ngx_mruby/pull/991) (`next`), which merges `master`
   at `4dde1c0f0` (#990) into `next`, corrects the sentence of the release
   notes of v3.0.0 that said that ngx_mruby pins nginx, and records
@@ -4284,9 +4302,9 @@ rows of the queue below.
 | ClusterFuzzLite with a fuzzer that drives request headers, variables and SNI through mruby handlers (the Pillar E row of the plan, 3.7); there is no `.clusterfuzzlite/` yet. Without it, no check feeds generated input to the C code that passes these values to mruby, and a defect there is found only by reading the code or by a report | `next` | Ready to start |
 | A nightly build and run of the suite of `next` against the `master` branch of mruby (the Pillar E row of the plan, 3.1 and 3.7); the workflows build only the bundled mruby. Without it, a change of mruby that breaks ngx_mruby, or a fix that ngx_mruby waits for (the conversion of decimal strings in the row above), is seen only when the bundled mruby is updated | `next` | Ready to start |
 | The stable `v3.0.0` and the promotion of v3 to `master` ([Promoting v3 to master](DEVELOPMENT.md#promoting-v3-to-master)): the conditions there (the last release candidate, now `v3.0.0-rc.2`, out for two weeks without a defect that blocks the release; the migration guide and the release notes complete); then the check of "Before the tag" for v3.0.0 on the tip of `next`, from the last `v3.0.0-rc.N` tag (every cell of the build matrix, the comparison with that tag, the release notes of the pull requests merged since it), the tag, and the steps of the promotion | `next`, then `master` | Decided on 2026-12-11 (under "Decisions"): the updates to nginx 1.31.11 and 1.30.9 (#986, #987) and to mruby 4.1.1 (#988), `v3.0.0-rc.2` (2026-12-12 at 02:16 JST) and v2.7.21 on `master` (2026-12-12 at 00:40 JST) are done. Now waits for two weeks of `v3.0.0-rc.2` without a defect that blocks the release, until 2026-12-26 JST; then v3.0.0 and the promotion, each tag after the owner's go-ahead. A defect that blocks the release is fixed in a new release candidate, and the two weeks count from it |
+| The copy of `.github/workflows/proposals.yml` on `master`: GitHub runs a schedule only from the workflow files on `master`, and the job checks out `next` whichever branch starts it, so the same file on `master` runs the weekly report of the proposals of `next` ("Proposals" in `AGENTS.md`); the same pull request says in the `AGENTS.md` of `master` that the rules for `docs/proposals/` are in the `AGENTS.md` of `next` | `master` | The merge of [#993](https://github.com/matsumotory/ngx_mruby/pull/993) into `next` |
 | Whether the bundled mruby 3.3.0 of `master` has the defects that mruby 4.1.1 fixes ([#988](https://github.com/matsumotory/ngx_mruby/pull/988) moved `next` to 4.1.1): not checked yet | `master` | Ready to start |
 | The six open alerts of OpenSSF Scorecard on `master` (`gh api 'repos/matsumotory/ngx_mruby/code-scanning/alerts?state=open&ref=refs/heads/master'`: `CodeReviewID`, `SASTID`, `PinnedDependenciesID` for `Dockerfile` and `misc/Dockerfile.travis_emulate`, `VulnerabilitiesID`, `BranchProtectionID`): each one fixed, or closed with its reason | `master` | Ready to start; `next` has no open alert |
-| Rules for `docs/proposals/` in `AGENTS.md`: a pull request that implements a proposal writes it into the specification (the docs) and archives the proposal in the same pull request; a proposal in progress names its next step or what it waits for; a weekly read-only check, with a script of its own, reports the proposals past a date that they name, in progress for 14 days without a change, or without a next step; the session that gets the report decides the same day to finish or to reject each one; the check never fails CI, so that it stops no pull request that does not touch the proposals | `next` (and `master` for `AGENTS.md` where it applies) | Ready to start |
 
 ## How a session continues
 
