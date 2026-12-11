@@ -1,26 +1,28 @@
 name: proposals
 
 # Weekly report of the proposals in progress ("Proposals" in AGENTS.md and
-# in docs/test/README.md). .github/scripts/check_proposals.py reads
-# docs/proposals/ of next and lists, in the job summary, the proposals
-# whose date has passed, that no commit changed for more than 14 days, or
-# that name no next step and no wait, with the reason for each, and adds a
-# warning annotation for each of them. The session that reads the report
-# decides on the same day to finish or to reject each proposal in the list;
-# "Proposals" in AGENTS.md says how the report is read at the start of
-# work.
+# in docs/test/README.md of next). The proposals, the script
+# .github/scripts/check_proposals.py and its test are on next only, not on
+# master: the job checks out next, whichever branch the run comes from, and
+# runs them there. The script reads docs/proposals/ of next and lists, in
+# the job summary, the proposals whose date has passed, that no commit
+# changed for more than 14 days, or that name no next step and no wait,
+# with the reason for each, and adds a warning annotation for each of them.
+# The session that reads the report decides on the same day to finish or
+# to reject each proposal in the list; "Proposals" in AGENTS.md of next
+# says how the report is read at the start of work.
 #
 # The report is information, not a gate: the job fails only when the script
 # or its test cannot run, never because of what the report finds, and no
 # pull request runs it, so that it stops no pull request that has nothing
-# to do with the proposals. Authors of a change to the script or to this
-# file run the test and the script locally.
+# to do with the proposals. Authors of a change to the script run the test
+# and the script locally on a checkout of next.
 #
 # GitHub runs a schedule only from the workflow file on the default branch
-# (master). The job checks out next whichever branch the run comes from,
-# so the copy of this file on master runs the schedule on the proposals of
-# next; the copy on next runs by "Run workflow" (gh workflow run
-# proposals.yml --ref next).
+# (master), and "Run workflow" needs the file there as well, so the copy of
+# this file on master runs the weekly report. The job is the same on master
+# and on next, and a change of the job is made on both branches. The copy
+# on next runs by "Run workflow" (gh workflow run proposals.yml --ref next).
 on:
   schedule:
     # Mondays at 00:53 UTC.

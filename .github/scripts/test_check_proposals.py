@@ -223,6 +223,31 @@ class CheckProposalsTest(unittest.TestCase):
         self.assertEqual(found, {})
         self.assertIn("| `a.md` | in progress. | 2026-12-10 | Next step: the first piece of work. | (none) |", out)
 
+    def test_fence_ends_the_paragraph_before_it(self):
+        # The line after the fence starts a paragraph of its own: joined
+        # to the "Waits for:" line before the fence, its date would be the
+        # date that the proposal names, and that date has passed.
+        self.repo.write(
+            "a.md",
+            """
+            # A proposal
+
+            Status: in progress.
+
+            Waits for: a decision on the design.
+            ```text
+            an example
+            ```
+            The example was written on 2026-11-01.
+
+            ## 1. Body
+            """,
+            "2026-12-10",
+        )
+        out, found = self.check()
+        self.assertEqual(found, {})
+        self.assertIn("| `a.md` | in progress. | 2026-12-10 | Waits for: a decision on the design. | (none) |", out)
+
     def test_days_option(self):
         self.repo.write("a.md", COMPLETE, "2026-12-10")
         result = run(self.repo.dir, "--days", "1")
