@@ -44,6 +44,10 @@ the check that matches a `tool_use` of the model's stream with the
 skills that add a metric or a control (section 3.3); and the runs with
 real sessions, APIs and servers named above.
 
+Next step: the kit's `compose.yaml` moves from the image of
+`v3.0.0-beta.1` to one of `v3.0.0-rc.1` or a later release, whose body
+reader reads a chunked JSON answer to `tools/list` (step 3 of section 5).
+
 ## 1. Decisions of 2026-12-08 and 2026-12-09
 
 Of 2026-12-08:

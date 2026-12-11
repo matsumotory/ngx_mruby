@@ -433,7 +433,9 @@ from the workflow files on `master`, so `image-rebuilds` runs from
 starts `images.yml` on the newest v3 tag, and on the newest v3 tag
 without a pre-release part, for the images whose official nginx base
 image changed, and nothing for v2 ("Image rebuilds" in
-[docs/releases/README.md](../releases/README.md#image-rebuilds)). After a deploy, the `verify-live` job of `site`
+[docs/releases/README.md](../releases/README.md#image-rebuilds)). The
+schedule of `proposals.yml` on `master` reports the proposals of `next`
+every Monday ([Proposals](#proposals)). After a deploy, the `verify-live` job of `site`
 reads the GitHub Pages environment and deployment through the REST API with
 the job's own `GITHUB_TOKEN` (`contents: read`), so that the requests do not
 share the anonymous limit of the runner's IP address; on a rate limit
@@ -853,6 +855,43 @@ When a run reports a move, a session does the following.
 - On `next`, `build_config.rb.lock` pins each gem, so the move reaches `next`
   only through a pull request that moves the pin; the `perf` job measures
   that pull request like any change of the lock.
+
+## Proposals
+
+`.github/workflows/proposals.yml` runs `.github/scripts/check_proposals.py`
+on `docs/proposals/` of `next`, every Monday at 00:53 UTC and on "Run
+workflow", and writes its report to the job summary ("Proposals" in
+`AGENTS.md` has the rules that it checks). GitHub runs a schedule only from
+the workflow file on `master`, and the job checks out `next` whichever
+branch the run comes from: the copy on `master` runs the schedule, and the
+copy on `next` runs on "Run workflow" (`gh workflow run proposals.yml --ref
+next`). No pull request runs it, and it is not in the `needs` of `ci-ok`.
+
+The script reads each file directly under `docs/proposals/` as a proposal
+in progress (`archive/` is not read), and, from the text before its first
+`##` heading, the paragraph that starts with `Status:` and the paragraphs
+that start with `Next step:` or `Waits for:`, with the latest date
+(`YYYY-MM-DD`) in them. From git it takes the date of the last commit that
+changed the file (`git log -1 --format=%cs`), so the job checks out the
+whole history. The report has a table of the proposals with these values,
+and a list of those that need a decision, with the reason for each:
+
+- the date that the proposal names has passed (it is before the day of the
+  run, in UTC);
+- no commit changed it for more than 14 days;
+- it names no next step and no wait.
+
+The script exits with 0 whatever the report finds; the job fails only when
+the script or its test cannot run (a usage error, a file or history that
+cannot be read). To run it and its test on a checkout:
+
+```console
+$ python3 .github/scripts/test_check_proposals.py
+$ python3 .github/scripts/check_proposals.py
+```
+
+`--today YYYY-MM-DD` sets the day of the report and `--days N` the days
+without a commit, for a check of a given day.
 
 ## Testing
 ##### build nginx into ``./build/nginx`` and test on ``./build/nginx``
