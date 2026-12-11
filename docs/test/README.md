@@ -362,6 +362,9 @@ workflow" for the same reason: it starts `images.yml` on the newest 3.x
 tag, and on the newest 3.x tag without a pre-release part, for the images
 whose official nginx base image changed, and nothing for 2.x ("Image rebuilds" in
 [docs/releases/README.md](../releases/README.md#image-rebuilds)).
+`proposals` runs every Monday at 00:53 UTC and on "Run workflow" for the
+same reason: it checks out `next` and reports the proposals of
+`docs/proposals/` there ([Proposals](#proposals)).
 
 `ci-ok` passes a skipped `build`, `perf` or `files` job only when `changes`
 passed and decided that the run does not need it. For `perf`, which runs
@@ -749,6 +752,27 @@ When a run reports a move, a session does the following.
 - On `next`, `build_config.rb.lock` pins each gem, so the move reaches `next`
   only through a pull request that moves the pin; the `perf` job measures
   that pull request like any change of the lock.
+
+## Proposals
+
+`.github/workflows/proposals.yml` reports the proposals of
+`docs/proposals/` of `next` every Monday at 00:53 UTC and on "Run
+workflow". The proposals, the script that reads them
+(`.github/scripts/check_proposals.py`) and its test are on `next` only:
+the job checks out `next` with its whole history and runs the test and the
+script there, and this branch holds only the workflow. GitHub runs a
+schedule only from the workflow file on `master`, and "Run workflow" needs
+the file there as well, so this copy is the one that runs every week; the
+copy on `next` is the same job and runs on "Run workflow" (`gh workflow run
+proposals.yml --ref next`). A change of the job is made in both copies.
+
+The report lists, in the job summary, the proposals whose date has passed,
+that no commit changed for more than 14 days, or that name no next step and
+no wait, with the reason for each, and one warning annotation for each of
+them. It is information, not a gate: the job fails only when the script or
+its test cannot run, no pull request runs it, and it is not in the `needs`
+of `ci-ok`. "Proposals" in `AGENTS.md` and in `docs/test/README.md` on
+`next` say how the report is read and what the script checks.
 
 ## Testing
 ##### build nginx into ``./build/nginx`` and test on ``./build/nginx``

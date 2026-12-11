@@ -569,6 +569,11 @@ How it is kept:
   its row records an adopted decision, its date, scope, rationale and
   constraints, and the older rule it replaces. Link public evidence when
   available. Label proposals separately; a proposal changes no rule.
+- The proposals of `docs/proposals/` are on `next` only, and their rules
+  are in "Proposals" of `AGENTS.md` on `next`. Their weekly report runs
+  from the copy of `.github/workflows/proposals.yml` on `master`, the
+  default branch, which checks out `next`
+  ([Proposals](docs/test/README.md#proposals) in `docs/test/README.md`).
 - It never holds unpublished vulnerabilities, the ids of advisories that
   are not published, names of private branches, files from outside the
   repository, or which release or work carries the fix of a vulnerability
