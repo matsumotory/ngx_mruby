@@ -9,8 +9,12 @@
 //   --wait 0 with /ja/ the earlier build once: exit 1 after one attempt
 //   nothing listens on the port: exit 1 after --wait, every attempt
 //     printed with its error and no stack trace
+//   /ja/ accepted and never answered, with --fetch-timeout 1: exit 1
+//     after --wait and at most one --fetch-timeout more, each attempt of
+//     /ja/ printed as stopped by the timeout (a run that has not ended
+//     after 30 s is killed and fails the test)
 //   a missing index.html: exit 1 at once, without a wait
-//   --wait x: exit 2 with the reason
+//   --wait x, --fetch-timeout 0: exit 2 with the reason
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -28,14 +32,16 @@ for (const route of LIVE_ROUTES) {
 const earlier = (bytes) => Buffer.from(bytes.toString().replace('v9.9.9', 'v9.9.8'));
 
 // stale: { route: times } answers route with the earlier build that many
-// times (Infinity: always).
-async function origin(stale) {
+// times (Infinity: always). silent: routes whose requests are accepted and
+// never answered.
+async function origin(stale, silent = []) {
   const seen = {};
   const server = http.createServer((request, response) => {
     const route = new URL(request.url, 'http://x').pathname;
     const file = path.join(dist, route, 'index.html');
     if (!LIVE_ROUTES.includes(route) || !fs.existsSync(file)) return response.writeHead(404).end();
     seen[route] = (seen[route] ?? 0) + 1;
+    if (silent.includes(route)) return;
     const bytes = fs.readFileSync(file);
     response.writeHead(200, { 'content-type': 'text/html', 'cache-control': 'max-age=600', 'x-cache': seen[route] <= (stale[route] ?? 0) ? 'HIT' : 'MISS' });
     response.end(seen[route] <= (stale[route] ?? 0) ? earlier(bytes) : bytes);
@@ -44,18 +50,23 @@ async function origin(stale) {
   return { url: `http://127.0.0.1:${server.address().port}`, seen, close: () => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); }) };
 }
 
+// A run that has not ended after 30 s is killed (killed: true), so that a
+// fetch without a timeout fails the test instead of stopping it.
 function run(name, url, extra) {
   const started = Date.now();
   return new Promise((resolve) => {
     const p = spawn(process.execPath, [path.join(site, 'scripts/check-live.mjs'), '--only-pages', '--dist', dist, '--url', url, '--interval', '1', ...extra], { cwd: site });
+    let killed = false;
+    const limit = setTimeout(() => { killed = true; p.kill('SIGKILL'); }, 30_000);
     let stdout = '', stderr = '';
     p.stdout.on('data', (d) => { stdout += d; });
     p.stderr.on('data', (d) => { stderr += d; });
     p.on('close', (code) => {
+      clearTimeout(limit);
       const seconds = (Date.now() - started) / 1000;
       const attempts = (stdout.match(/ attempt \d+ at /g) ?? []).length;
-      console.log(`test-check-live: ${name}: exit ${code} in ${seconds.toFixed(1)} s, ${attempts} attempt(s); last line: ${(stdout.trim().split('\n').pop() || stderr.trim().split('\n').pop())}`);
-      resolve({ code, stdout, stderr, seconds, attempts });
+      console.log(`test-check-live: ${name}: ${killed ? 'killed after 30 s' : `exit ${code}`} in ${seconds.toFixed(1)} s, ${attempts} attempt(s); last line: ${(stdout.trim().split('\n').pop() || stderr.trim().split('\n').pop())}`);
+      resolve({ code, stdout, stderr, seconds, attempts, killed });
     });
   });
 }
@@ -102,6 +113,20 @@ try {
     assert.equal(r.stderr, '', 'no stack trace');
   }
   {
+    const server = await origin({}, ['/ja/']);
+    const r = await run('/ja/ never answers', server.url, ['--wait', '3', '--fetch-timeout', '1']);
+    await server.close();
+    assert.equal(r.killed, false, `the run did not end: ${r.stdout}${r.stderr}`);
+    assert.equal(r.code, 1, r.stdout + r.stderr);
+    assert.ok(r.seconds >= 3 && r.seconds < 10, `${r.seconds} s`);
+    assert.ok(r.attempts >= 2, `${r.attempts} attempts`);
+    assert.equal(server.seen['/'], 1, 'a page that is the build is not fetched again');
+    assert.equal(server.seen['/ja/'], r.attempts);
+    assert.match(r.stdout, /attempt 1 at 0 s: 9 of 10 pages are the build; not yet:\n {2}\/ja\/: the fetch failed: TimeoutError/);
+    assert.match(r.stdout, /\/ja\/: the fetch failed: TimeoutError: .* at the last of \d+ attempts, \d+ s after the first/);
+    assert.equal(r.stderr, '', 'no stack trace');
+  }
+  {
     const server = await origin({});
     const route = '/v2/ja/';
     const file = path.join(dist, route, 'index.html');
@@ -118,6 +143,11 @@ try {
     const r = await run('--wait x', 'http://127.0.0.1:9', ['--wait', 'x']);
     assert.equal(r.code, 2);
     assert.match(r.stderr, /--wait takes a whole number of seconds, not "x"/);
+  }
+  {
+    const r = await run('--fetch-timeout 0', 'http://127.0.0.1:9', ['--fetch-timeout', '0']);
+    assert.equal(r.code, 2);
+    assert.match(r.stderr, /--fetch-timeout takes at least 1 second/);
   }
   console.log('test-check-live: ok');
 } finally {

@@ -4,7 +4,7 @@
 // equivalent public GitHub policy/SHA check; a session can also run it by
 // hand ("The site" in AGENTS.md).
 //
-//   node scripts/check-live.mjs [--dist DIR] [--url URL] [--wait SECONDS] [--interval SECONDS] [--only-pages] [--no-gh] [--no-lighthouse]
+//   node scripts/check-live.mjs [--dist DIR] [--url URL] [--wait SECONDS] [--interval SECONDS] [--fetch-timeout SECONDS] [--only-pages] [--no-gh] [--no-lighthouse]
 //
 // - Each page of LIVE_ROUTES (lib/live-pages.mjs: the home page and the
 //   other pages that screenshots-live.mjs, the next step of the job,
@@ -24,8 +24,9 @@
 //   build yet again every --interval seconds (default 30), until all of
 //   them are the build or --wait seconds (default 600, the max-age) have
 //   passed since the first attempt; --wait 0 fetches once. Each fetch
-//   stops after 15 seconds, and a fetch that fails counts as not the
-//   build. It prints each attempt, with the status and the cache headers
+//   stops after --fetch-timeout seconds (default 15), so the check ends
+//   at most that long after --wait, and a fetch that fails or stops
+//   counts as not the build. It prints each attempt, with the status and the cache headers
 //   of each page that is not the build, and fails when a page still
 //   differs after the last attempt. A route whose index.html is missing in
 //   --dist fails at once;
@@ -53,7 +54,7 @@ import { LIVE_ROUTES } from './lib/live-pages.mjs';
 const REPO = 'matsumotory/ngx_mruby';
 const BRANCH = 'next';
 
-const USAGE = 'usage: node scripts/check-live.mjs [--dist DIR] [--url URL] [--wait SECONDS] [--interval SECONDS] [--only-pages] [--no-gh] [--no-lighthouse]';
+const USAGE = 'usage: node scripts/check-live.mjs [--dist DIR] [--url URL] [--wait SECONDS] [--interval SECONDS] [--fetch-timeout SECONDS] [--only-pages] [--no-gh] [--no-lighthouse]';
 const usageError = (message) => {
   console.error(`check-live.mjs: ${message}`);
   console.error(USAGE);
@@ -64,14 +65,14 @@ const usageError = (message) => {
 // it against a local server); the other checks need the published site.
 function args() {
   const a = process.argv.slice(2);
-  const out = { dist: distDir, url: 'https://ngx.mruby.org', wait: 600, interval: 30, onlyPages: false, gh: true, lighthouse: true };
+  const out = { dist: distDir, url: 'https://ngx.mruby.org', wait: 600, interval: 30, fetchTimeout: 15, onlyPages: false, gh: true, lighthouse: true };
   for (let i = 0; i < a.length; i++) {
     if (a[i] === '--dist' && i + 1 < a.length) out.dist = path.resolve(a[++i]);
     else if (a[i] === '--url' && i + 1 < a.length) out.url = a[++i].replace(/\/$/, '');
-    else if (a[i] === '--wait' || a[i] === '--interval') {
+    else if (a[i] === '--wait' || a[i] === '--interval' || a[i] === '--fetch-timeout') {
       const value = a[i + 1];
       if (value === undefined || !/^\d+$/.test(value)) usageError(`${a[i]} takes a whole number of seconds, not ${value === undefined ? 'nothing' : JSON.stringify(value)}`);
-      out[a[i].slice(2)] = Number(value);
+      out[a[i].slice(2).replace(/-(\w)/g, (_, c) => c.toUpperCase())] = Number(value);
       i++;
     } else if (a[i] === '--only-pages') out.onlyPages = true;
     else if (a[i] === '--no-gh') out.gh = false;
@@ -79,6 +80,7 @@ function args() {
     else usageError(`unknown argument ${a[i]}`);
   }
   if (out.interval === 0) usageError('--interval takes at least 1 second');
+  if (out.fetchTimeout === 0) usageError('--fetch-timeout takes at least 1 second');
   return out;
 }
 
@@ -95,12 +97,12 @@ const get = async (url, redirect = 'follow') => {
 // build (a copy of the earlier build that the CDN or the origin still
 // serves, an error status, or a fetch that failed), fetch it again every
 // opt.interval seconds until opt.wait seconds have passed since the first
-// attempt (see the top of this file).
-const FETCH_TIMEOUT_MS = 15_000;
+// attempt (see the top of this file). A fetch that has not ended after
+// opt.fetchTimeout seconds is stopped and counts as failed.
 const CACHE_HEADERS = ['x-cache', 'age', 'etag', 'last-modified'];
 const fetchPage = async (route) => {
   try {
-    const response = await fetch(`${opt.url}${route}`, { headers: { 'cache-control': 'no-cache' }, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+    const response = await fetch(`${opt.url}${route}`, { headers: { 'cache-control': 'no-cache' }, signal: AbortSignal.timeout(opt.fetchTimeout * 1000) });
     const body = Buffer.from(await response.arrayBuffer());
     const cache = CACHE_HEADERS.map((h) => `${h} ${response.headers.get(h) ?? '-'}`).join(', ');
     return { status: response.status, body, text: `${response.status}, ${body.length} bytes, SHA-256 ${sha256(body)} (${cache})` };

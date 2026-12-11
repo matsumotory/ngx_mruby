@@ -274,8 +274,13 @@ jobs:
     runs-on: ubuntu-24.04
     # The install of Chromium and WebKit with their system packages
     # (apt) takes about 90 seconds, and more than 10 minutes when the apt
-    # mirror is slow; 25 minutes leave room for that and still stop a
-    # step that hangs.
+    # mirror is slow. check-live.mjs then waits up to about 615 seconds
+    # while the CDN still serves the earlier build (--wait 600 and one
+    # last fetch of at most 15 seconds), and screenshots-live.mjs retries
+    # the 503 answers of a fresh deploy for up to 240 seconds. With a
+    # mirror of normal speed, the install and these waits at their longest
+    # come to about 16 minutes, and 25 minutes still stop a step that hangs;
+    # a slow mirror together with the longest waits can reach the limit.
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -305,7 +310,11 @@ jobs:
       - name: Check published bytes, HTTPS redirect, retained file and live Lighthouse
         working-directory: site
         # GitHub evidence was checked above through the public API.
-        # The existing live HTTP and Lighthouse checks remain unchanged.
+        # The pages of lib/live-pages.mjs, which the next step compares,
+        # are fetched again every 30 seconds while the CDN still serves
+        # the earlier build, until all of them are the artifact or 600
+        # seconds have passed (about 615 with the last fetch); then the
+        # HTTPS redirect, the retained file and Lighthouse are checked.
         run: node scripts/check-live.mjs --no-gh
       - name: Capture the actual desktop and mobile reader journeys
         working-directory: site
