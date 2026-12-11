@@ -359,7 +359,7 @@ upgrading". New behavior, API cleanups and features go to `next`.
   `ngx_otel_module` from nginx/nginx-otel against the nginx of `test.sh`)
   runs only in the runs of the full matrix (the nightly run, the check
   before a tag, the label `full-matrix` and "Run workflow" without
-  `base`), in one cell: nginx 1.30.8 with the dynamic module, the
+  `base`), in one cell: nginx 1.30.9 with the dynamic module, the
   installed OpenSSL 3.5.9 and no `--with-openssl-src`. That cell is also
   one of the four cells of a PR's run, so `test.yml` chooses the case by
   the kind of run (`build` `full`) and the cell together, and the run of a
@@ -855,7 +855,7 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   `test/ci/changes.sh` gives `build` `standard` or `full` also runs the
   suite with the static module on the oldest nginx of its build matrix,
   which the four cells of a PR there do not include (`AGENTS.md` on
-  `master`). On `next`, the oldest nginx of the build matrix (1.30.8, the
+  `master`). On `next`, the oldest nginx of the build matrix (1.30.9, the
   oldest version of `NGINX_VERSION` of `full_matrix` in
   `.github/workflows/test.yml`) is the nginx of the dynamic cell that
   every such PR runs, so a difference between nginx versions, such as a

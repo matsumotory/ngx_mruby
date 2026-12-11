@@ -107,21 +107,21 @@ readyのPRは必要なジョブだけを実行し、全体を約15分で終え�
 
 | セル | nginx | モジュール | OpenSSL | nginxの動かし方 |
 |---|---|---|---|---|
-| nginx 1.31.10、静的モジュール | 1.31.10 | 静的 | `--with-openssl-src` | 直接動かす |
-| nginx 1.30.8、動的モジュール | 1.30.8 | 動的 | ビルドしてインストールしたOpenSSL | 直接動かす |
-| sanitizerのセル | 1.31.10 | 静的 | ビルドしてインストールしたOpenSSL | AddressSanitizerとUndefinedBehaviorSanitizerを付けてビルドする。[2つのsanitizerの下でテストを実行する](#2つのsanitizerの下でテストを実行する)を参照 |
-| valgrindのセル | 1.31.10 | 静的 | ビルドしてインストールしたOpenSSL | valgrindの下で実行する。[CIのvalgrind](#ciのvalgrind)を参照 |
+| nginx 1.31.11、静的モジュール | 1.31.11 | 静的 | `--with-openssl-src` | 直接動かす |
+| nginx 1.30.9、動的モジュール | 1.30.9 | 動的 | ビルドしてインストールしたOpenSSL | 直接動かす |
+| sanitizerのセル | 1.31.11 | 静的 | ビルドしてインストールしたOpenSSL | AddressSanitizerとUndefinedBehaviorSanitizerを付けてビルドする。[2つのsanitizerの下でテストを実行する](#2つのsanitizerの下でテストを実行する)を参照 |
+| valgrindのセル | 1.31.11 | 静的 | ビルドしてインストールしたOpenSSL | valgrindの下で実行する。[CIのvalgrind](#ciのvalgrind)を参照 |
 
 PRでは、この4セルを実行します。4セルとも、nginxをビルドする前にOpenSSL 3.5.9をビルドしてインストールします。1つ目のセルは、`--with-openssl-src`でOpenSSLをnginxにも組み込み、`configure.in`と`Makefile.in`のこの経路を通ります。
 
 valgrindのセルは、同じnginxとモジュールを、インストール済みのOpenSSLでビルドします。ソースから組み込む経路は通りません。
 
-全セルは、nginx 1.31.10と1.30.8、静的モジュールか動的モジュールか、`--with-openssl-src`を付けるかどうかを組み合わせた8セルに、sanitizerのセルと、NDKをnginxにリンクする動的モジュールのnginx 1.31.10のセル(`NDK_LINKED`、[イメージとソースのtarball](#イメージとソースのtarball)を参照)と、OpenSSL 4.xの最新のリリースである4.1.1をビルドするセルを加えたものです。4.1.1のセルは、静的モジュールのnginx 1.31.10で、3.5.9の代わりに4.1.1をビルドしてインストールし、`--with-openssl-src`でnginxにも組み込みます。このセルは`OPENSSL_SRC_VERSION`を指定し、ほかのセルはワークフローの`env`にある3.5.9を使います。valgrindのセルは8セルの1つです。全セルは引き続き、夜間のvalgrindの実行、タグのpush、`base`入力のない「Run workflow」で実行します。タグの前にも、ベースブランチの先頭で実行します。タグの前のチェックのPRがあるときはそのPRの実行で、このPRにはラベル`full-matrix`を付けます。チェックにPRが要らないときは、ベースブランチで「Run workflow」を実行します。[docs/releases/README.md](../releases/README.md)の「タグの前に」を参照してください。ほかのセルでしか確かめられない変更、たとえばnginx 1.31.10の動的モジュール向けの変更は、そのバージョンでローカルで確かめます。バージョンは`nginx_version`かセルの`NGINX_VERSION`で選び、モジュールは`BUILD_DYNAMIC_MODULE`で選びます。そのPRにラベル`full-matrix`を付けて、全セルを実行することもできます。
+全セルは、nginx 1.31.11と1.30.9、静的モジュールか動的モジュールか、`--with-openssl-src`を付けるかどうかを組み合わせた8セルに、sanitizerのセルと、NDKをnginxにリンクする動的モジュールのnginx 1.31.11のセル(`NDK_LINKED`、[イメージとソースのtarball](#イメージとソースのtarball)を参照)と、OpenSSL 4.xの最新のリリースである4.1.1をビルドするセルを加えたものです。4.1.1のセルは、静的モジュールのnginx 1.31.11で、3.5.9の代わりに4.1.1をビルドしてインストールし、`--with-openssl-src`でnginxにも組み込みます。このセルは`OPENSSL_SRC_VERSION`を指定し、ほかのセルはワークフローの`env`にある3.5.9を使います。valgrindのセルは8セルの1つです。全セルは引き続き、夜間のvalgrindの実行、タグのpush、`base`入力のない「Run workflow」で実行します。タグの前にも、ベースブランチの先頭で実行します。タグの前のチェックのPRがあるときはそのPRの実行で、このPRにはラベル`full-matrix`を付けます。チェックにPRが要らないときは、ベースブランチで「Run workflow」を実行します。[docs/releases/README.md](../releases/README.md)の「タグの前に」を参照してください。ほかのセルでしか確かめられない変更、たとえばnginx 1.31.11の動的モジュール向けの変更は、そのバージョンでローカルで確かめます。バージョンは`nginx_version`かセルの`NGINX_VERSION`で選び、モジュールは`BUILD_DYNAMIC_MODULE`で選びます。そのPRにラベル`full-matrix`を付けて、全セルを実行することもできます。
 
-`master`では、`test/ci/changes.sh`が`build`を`standard`か`full`にするPRは、`build`マトリクスでいちばん古いnginx(`master`では1.26.3)と静的モジュールのスイートも手元で流します。`master`の標準の4セルにそのバージョンが入っていないためで、nginxはバージョンによって受け付ける設定が違います(1.27.1より前のnginxは、コンテンツハンドラの無いstreamの`server`を受け付けません)。`next`では、`.github/workflows/test.yml`の`full_matrix`の`NGINX_VERSION`でいちばん古いバージョンは1.30.8で、これは動的モジュールの標準のセルのnginxです。そのため、そのようなPRの実行がこのバージョンをビルドするので、手元の実行は加えません。マトリクスのほかのバージョンで手元でスイートを流すとき(ほかのセルでしか確かめられない変更や、[docs/releases/README.md](../releases/README.md)の「セキュリティの修正」の実行)は、CIのセルが`NGINX_VERSION`から書くのと同じように`nginx_version`を書きます。`nginx_version`の変更をコミットしないように、専用のチェックアウト(headの`git archive`)で書き、そこで`ONLY_BUILD_NGX_MRUBY`を付けずに`test.sh`を流します。理由は[テストを実行する](#テストを実行する)にあります。
+`master`では、`test/ci/changes.sh`が`build`を`standard`か`full`にするPRは、`build`マトリクスでいちばん古いnginx(`master`では1.26.3)と静的モジュールのスイートも手元で流します。`master`の標準の4セルにそのバージョンが入っていないためで、nginxはバージョンによって受け付ける設定が違います(1.27.1より前のnginxは、コンテンツハンドラの無いstreamの`server`を受け付けません)。`next`では、`.github/workflows/test.yml`の`full_matrix`の`NGINX_VERSION`でいちばん古いバージョンは1.30.9で、これは動的モジュールの標準のセルのnginxです。そのため、そのようなPRの実行がこのバージョンをビルドするので、手元の実行は加えません。マトリクスのほかのバージョンで手元でスイートを流すとき(ほかのセルでしか確かめられない変更や、[docs/releases/README.md](../releases/README.md)の「セキュリティの修正」の実行)は、CIのセルが`NGINX_VERSION`から書くのと同じように`nginx_version`を書きます。`nginx_version`の変更をコミットしないように、専用のチェックアウト(headの`git archive`)で書き、そこで`ONLY_BUILD_NGX_MRUBY`を付けずに`test.sh`を流します。理由は[テストを実行する](#テストを実行する)にあります。
 
 ```console
-$ V=1.30.8
+$ V=1.30.9
 $ printf 'NGINX_SRC_MAJOR=%s\nNGINX_SRC_MINOR=%s\nNGINX_SRC_PATCH=%s\nNGINX_SRC_VER=nginx-%s\n' $(echo $V | tr . ' ') $V > nginx_version
 $ sh test.sh
 ```
@@ -540,7 +540,7 @@ guide_observability: not run, because TEST_SH_OTEL is not set ("OpenTelemetry" i
 
 ケースが確かめること：1つのリクエストが、イベントフィルタを通って、イベントフィルタのガイドにあるモデルAPIの代わりのserver(ポート18226)へ中継されます。ケースは、クライアントが4つのイベントをそのまま受け取ることと、`X-Trace-Id`にトレースのID(`$otel_trace_id`)があることを確かめます。そのうえで、そのトレースのspanが届くのを待ち、spanの名前、リソースの`service.name`、ステータスと、logハンドラが代入した2つのトークン数を、`test/html/guide_observability.expected`と比べます。
 
-CI：このケースを動かすのは、マトリクスのすべてのセルを動かす実行(毎晩の実行、タグの前の確認、ラベル`full-matrix`、`base`なしの「Run workflow」)だけで、そのうちの1つのセルだけです。そのセルは、nginx 1.30.8の動的モジュールで、インストールしたOpenSSL 3.5.9を使い、`--with-openssl-src`を使いません。`test.yml`のステップ「Install the build tools of ngx_otel_module」が、このセルで`cmake`、`pkg-config`、`libc-ares-dev`、`libre2-dev`を入れ、ステップ`script`が`TEST_SH_OTEL`を設定します。同じセルはPRの標準の4セルの1つでもあるので([実行するジョブの選択](#実行するジョブの選択))、条件には実行の種類(`build`が`full`)とセルの両方を使います。ラベルの無いPRの実行では、このケースは動きません。理由は、ビルドが約630MBを取得してセルの時間を数分延ばすこと(下に計測)と、手元で流せる検査は手元で流すというCIの決まりです。入力`valgrind`を付けた毎晩の実行では、このセルは、モジュールを読み込んだnginxをvalgrindの下で動かします。
+CI：このケースを動かすのは、マトリクスのすべてのセルを動かす実行(毎晩の実行、タグの前の確認、ラベル`full-matrix`、`base`なしの「Run workflow」)だけで、そのうちの1つのセルだけです。そのセルは、nginx 1.30.9の動的モジュールで、インストールしたOpenSSL 3.5.9を使い、`--with-openssl-src`を使いません。`test.yml`のステップ「Install the build tools of ngx_otel_module」が、このセルで`cmake`、`pkg-config`、`libc-ares-dev`、`libre2-dev`を入れ、ステップ`script`が`TEST_SH_OTEL`を設定します。同じセルはPRの標準の4セルの1つでもあるので([実行するジョブの選択](#実行するジョブの選択))、条件には実行の種類(`build`が`full`)とセルの両方を使います。ラベルの無いPRの実行では、このケースは動きません。理由は、ビルドが約630MBを取得してセルの時間を数分延ばすこと(下に計測)と、手元で流せる検査は手元で流すというCIの決まりです。入力`valgrind`を付けた毎晩の実行では、このセルは、モジュールを読み込んだnginxをvalgrindの下で動かします。
 
 手元で流すとき：PRの作者は、変更が次のファイルのどれかを変えるとき、PRをreadyにする前にこのケースを流し、結果を「How was this tested」に引用します。
 
@@ -554,7 +554,7 @@ macOSでは、CIのセルと同じようにOpenSSL 3.5.9をインストールし
 D=$HOME/ngx_mruby-otel   # any directory outside the checkout
 rm -rf "$D" && mkdir -p "$D" && git archive HEAD | tar -x -C "$D"
 # The nginx of the cell, as the step "script" of test.yml writes it.
-printf 'NGINX_SRC_MAJOR=1\nNGINX_SRC_MINOR=30\nNGINX_SRC_PATCH=8\nNGINX_SRC_VER=nginx-1.30.8\n' > "$D/nginx_version"
+printf 'NGINX_SRC_MAJOR=1\nNGINX_SRC_MINOR=30\nNGINX_SRC_PATCH=9\nNGINX_SRC_VER=nginx-1.30.9\n' > "$D/nginx_version"
 docker run --rm -v "$D:$D" -w "$D" ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y build-essential rake ruby bison git gperf wget ca-certificates curl zlib1g-dev libpcre3-dev python3-pip cmake pkg-config libc-ares-dev libre2-dev >/dev/null && (cd /tmp && curl -sSfL https://www.openssl.org/source/openssl-3.5.9.tar.gz | tar -xz && cd openssl-3.5.9 && ./config --prefix=/usr/local --libdir=lib --shared zlib -fPIC no-tests >/dev/null && make -j"$(nproc)" build_sw >/dev/null && make install_sw install_ssldirs >/dev/null && ldconfig /usr/local/lib) && TEST_SH_OTEL=1 BUILD_DYNAMIC_MODULE=1 NUM_THREADS_ENV=4 sh test.sh'
 ```
 
@@ -564,7 +564,7 @@ docker run --rm -v "$D:$D" -w "$D" ubuntu:22.04 sh -c 'apt-get -qq update && DEB
 
 `.github/workflows/test.yml`の`build`のマトリクスは、各セルで`test.sh`を実行します。どのセルがvalgrindの下でnginxを動かすかは、実行の種類によって違います。
 
-- `build`マトリクスを実行する場合、全セルを動かす場合も標準の4セルだけの場合も、1つのセルがvalgrindの下でnginxを動かします。[実行するジョブの選択](#実行するジョブの選択)を参照してください。そのセルは、ngx_mrubyを静的なモジュールとして組み込んだnginx 1.31.10を、`--with-openssl-src`なしでビルドします。全マトリクスでは、このセルのジョブの名前は`build (1.31.10)`です。マトリクスは、このセルに`VALGRIND_ON_EVERY_RUN`を与えます。sanitizerを使わないほかのセルは、`NGINX_RUNNER=exec`でnginxを直接動かします。sanitizerのセルは、AddressSanitizerとUndefinedBehaviorSanitizerを付けてビルドしたnginxを動かします。説明は次の節にあります。
+- `build`マトリクスを実行する場合、全セルを動かす場合も標準の4セルだけの場合も、1つのセルがvalgrindの下でnginxを動かします。[実行するジョブの選択](#実行するジョブの選択)を参照してください。そのセルは、ngx_mrubyを静的なモジュールとして組み込んだnginx 1.31.11を、`--with-openssl-src`なしでビルドします。全マトリクスでは、このセルのジョブの名前は`build (1.31.11)`です。マトリクスは、このセルに`VALGRIND_ON_EVERY_RUN`を与えます。sanitizerを使わないほかのセルは、`NGINX_RUNNER=exec`でnginxを直接動かします。sanitizerのセルは、AddressSanitizerとUndefinedBehaviorSanitizerを付けてビルドしたnginxを動かします。説明は次の節にあります。
 - `test.yml`を入力`valgrind`を付けて手動で実行すると、sanitizerのセルを除くすべてのセルが、valgrindでnginxを動かします。
 
   ```console
@@ -1103,7 +1103,7 @@ v3系のリリースは、GHCRにイメージを公開し、ソースのtarball�
 | `dist/check_image.sh IMAGE VERSION` | pushする前のイメージの検査。両方のモジュールの`ldd`が、すべてのライブラリをイメージの中で見つけること。`/etc/nginx/nginx.conf`が2つの`load_module`の行で始まり、`nginx -t`が通ること。スクリプトが書いた`server`の設定でnginxを起動し、2つの応答が`Nginx.module_version`を返すこと。1つは`mruby_content_handler_code`の応答で、もう1つは、NDKを通して`mruby_set_code`が設定した変数を返す応答である。バージョンは、`MODULE_VERSION`と同じく、pre-releaseの部分を除いて比べる |
 | `dist/sbom_add_bundled.rb` | syftがイメージから作るSPDXのSBOMに、`bundled_sources.json`から、mruby、NDK、モジュールにリンクしたgem、hiredis、Onigmoを加える。イメージのパッケージのデータベースには、モジュールに組み込んだものが載っていないので、syftはベースのイメージのパッケージしか挙げない |
 
-これらの検査は、モジュールがイメージの中で読み込まれて応答することを確かめます。ngx_mrubyそのものはテストしません。ngx_mrubyはスイートがテストします。スイートの動的モジュールのセル(`BUILD_DYNAMIC_MODULE`)は、makeの変数`NDK_CONFIG_ADD_MODULE_OPT_NAME=--add-dynamic-module`でNDKも動的モジュールにビルドします。そして、イメージと同じく、`ndk_http_module.so`を`ngx_http_mruby_module.so`より先に読み込みます。自分でnginxを起動するスイートのヘルパーは、この2つの`load_module`の行を`test/t/cases/_dynamic_modules.rb`から取ります。`build.sh`は、これまでどおりNDKをnginxにリンクし、`ngx_http_mruby_module.so`はNDKのシンボルをnginxのバイナリから取ります。`NDK_LINKED=1 BUILD_DYNAMIC_MODULE=1 sh test.sh`は、この構成でビルドします。makeの変数を`--add-module`のままにし、テストの設定とヘルパーは`ngx_http_mruby_module.so`だけを読み込みます。PRのセルは、イメージと同じくNDKを動的モジュールにしたままです。全セルのうち、動的モジュールのnginx 1.31.10の1つのセルが`NDK_LINKED`で動きます(夜間の実行、タグ、ラベル`full-matrix`、「Run workflow」)。`test.sh`は、インストールの後に`nginx -V`でNDKをどう加えてconfigureしたかを読み、実行が求める形と違えば止まります。逆の形でconfigureしたビルドのディレクトリで、ビルドがnginxをconfigureし直さなかったときに、これが起きます。そのときは、`objs/Makefile`を消して`ONLY_BUILD_NGX_MRUBY`なしで流すよう表示します。同じ`build_dynamic/`で`NDK_LINKED`を逆の値にして流すと、前の実行の`ndk_http_module.so`がインストール先に残ります。`NDK_LINKED`のときは、テストの設定もヘルパーも、これを読み込みません。
+これらの検査は、モジュールがイメージの中で読み込まれて応答することを確かめます。ngx_mrubyそのものはテストしません。ngx_mrubyはスイートがテストします。スイートの動的モジュールのセル(`BUILD_DYNAMIC_MODULE`)は、makeの変数`NDK_CONFIG_ADD_MODULE_OPT_NAME=--add-dynamic-module`でNDKも動的モジュールにビルドします。そして、イメージと同じく、`ndk_http_module.so`を`ngx_http_mruby_module.so`より先に読み込みます。自分でnginxを起動するスイートのヘルパーは、この2つの`load_module`の行を`test/t/cases/_dynamic_modules.rb`から取ります。`build.sh`は、これまでどおりNDKをnginxにリンクし、`ngx_http_mruby_module.so`はNDKのシンボルをnginxのバイナリから取ります。`NDK_LINKED=1 BUILD_DYNAMIC_MODULE=1 sh test.sh`は、この構成でビルドします。makeの変数を`--add-module`のままにし、テストの設定とヘルパーは`ngx_http_mruby_module.so`だけを読み込みます。PRのセルは、イメージと同じくNDKを動的モジュールにしたままです。全セルのうち、動的モジュールのnginx 1.31.11の1つのセルが`NDK_LINKED`で動きます(夜間の実行、タグ、ラベル`full-matrix`、「Run workflow」)。`test.sh`は、インストールの後に`nginx -V`でNDKをどう加えてconfigureしたかを読み、実行が求める形と違えば止まります。逆の形でconfigureしたビルドのディレクトリで、ビルドがnginxをconfigureし直さなかったときに、これが起きます。そのときは、`objs/Makefile`を消して`ONLY_BUILD_NGX_MRUBY`なしで流すよう表示します。同じ`build_dynamic/`で`NDK_LINKED`を逆の値にして流すと、前の実行の`ndk_http_module.so`がインストール先に残ります。`NDK_LINKED`のときは、テストの設定もヘルパーも、これを読み込みません。
 
 ワークフローは次の2つです。どちらも、`dist/`か2つのワークフローのファイルを変える`next`へのreadyのPRで動き、ビルドと検査だけをして何も公開しません。`tarball.yml`は、ネットワーク無しでビルドするためにtarballに入れるものを決めるファイルをPRが変えたときにも動きます。そのファイルは、`build_config.rb`、`build_config.rb.lock`、`mrbgems/`の下の`mrbgem.rake`(そこのgemは、ビルドがcloneする依存を加えられます)、gemをcloneしlockを読む`mruby/lib/mruby/`の`load_gems.rb`、`command.rb`、`lockfile.rb`です。このワークフローのジョブは1つで、builderのステージをネットワーク無しでビルドします。そのため、ビルドに取得を加える変更は、リリースの日ではなくPRで失敗します。`images.yml`は、8つのセルに時間がかかるので、狭い条件のままにします。Draftでは何も動きません。
 

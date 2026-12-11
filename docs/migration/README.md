@@ -33,7 +33,7 @@ and, for 4.1, `NEWS.md` in `mruby/`.
 
 - Build with nginx 1.30 (stable) or 1.31 (mainline)
   ([nginx 1.30 (stable) and 1.31 (mainline) are the oldest supported versions](../releases/v3.0.0.md#nginx-130-stable-and-131-mainline-are-the-oldest-supported-versions-789)).
-  CI builds and tests 1.30.8 and 1.31.10, and the oldest supported
+  CI builds and tests 1.30.9 and 1.31.11, and the oldest supported
   versions move up every April, when nginx starts a new stable line.
   Neither `./configure` nor `build.sh` checks the version of nginx: on
   2026-11-11, `build.sh`, with and without `--with-stream`, completed

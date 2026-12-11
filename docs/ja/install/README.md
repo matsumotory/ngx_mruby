@@ -2,7 +2,7 @@
 
 ngx_mrubyを組み込んだnginxで、インラインとファイルのRubyを実行します。root権限を使わず、ループバックだけで試します。
 
-対象は`next`開発ブランチとnginx 1.31.10です。安定リリースではありません。リリース済みのv2系には、[安定版の導入手順](https://ngx.mruby.org/v2/guides/install/)を使ってください。結果を比較する前に、ソースのコミットとビルド設定を記録します。Dockerで先に試すには、[はじめにの例](../start/README.md)を使えます。既存環境の更新前には[リリースノート](../../releases/README.md)を確認してください。v3系のリリースをビルドせずに公式のnginxイメージで動かす手順は、[イメージで導入する](#イメージで導入する)を参照してください。
+対象は`next`開発ブランチとnginx 1.31.11です。安定リリースではありません。リリース済みのv2系には、[安定版の導入手順](https://ngx.mruby.org/v2/guides/install/)を使ってください。結果を比較する前に、ソースのコミットとビルド設定を記録します。Dockerで先に試すには、[はじめにの例](../start/README.md)を使えます。既存環境の更新前には[リリースノート](../../releases/README.md)を確認してください。v3系のリリースをビルドせずに公式のnginxイメージで動かす手順は、[イメージで導入する](#イメージで導入する)を参照してください。
 
 ## イメージで<wbr>導入する
 
@@ -14,7 +14,7 @@ ngx_mrubyを組み込んだnginxで、インラインとファイルのRubyを�
 
 | タグ | ベースのイメージ |
 |---|---|
-| `<version>-nginx<nginx>`。例は`3.0.0-nginx1.31.10` | `nginx:<nginx>`(Debian) |
+| `<version>-nginx<nginx>`。例は`3.0.0-rc.1-nginx1.31.11` | `nginx:<nginx>`(Debian) |
 | `<version>-nginx<nginx>-alpine` | `nginx:<nginx>-alpine` |
 | `mainline`、`latest` | 最新のリリースを`nginx:mainline`でビルドしたイメージ |
 | `stable` | 最新のリリースを`nginx:stable`でビルドしたイメージ |
@@ -36,7 +36,7 @@ server {
 EOF
 docker run --rm -d --name ngx-mruby -p 127.0.0.1:8080:80 \
   -v "$PWD/hello.conf:/etc/nginx/conf.d/default.conf:ro" \
-  ghcr.io/matsumotory/ngx_mruby:3.0.0-nginx1.31.10
+  ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.1-nginx1.31.11
 curl http://127.0.0.1:8080/hello
 docker rm -f ngx-mruby
 ```
@@ -44,8 +44,8 @@ docker rm -f ngx-mruby
 公式のnginxイメージをベースにした自分のイメージにngx_mrubyを加えるときは、2つのモジュールをコピーします。コピー元は、nginxのバージョンとlibcが同じngx_mrubyのイメージです。そのうえで、`nginx.conf`のmainコンテキストに`load_module`を書いて読み込みます。
 
 ```dockerfile
-FROM nginx:1.31.10
-COPY --from=ghcr.io/matsumotory/ngx_mruby:3.0.0-nginx1.31.10 \
+FROM nginx:1.31.11
+COPY --from=ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.1-nginx1.31.11 \
   /usr/lib/nginx/modules/ndk_http_module.so \
   /usr/lib/nginx/modules/ngx_http_mruby_module.so \
   /usr/lib/nginx/modules/
@@ -58,8 +58,8 @@ RUN sed -i '1i load_module modules/ngx_http_mruby_module.so;' /etc/nginx/nginx.c
 イメージの`/usr/share/doc/ngx_mruby/`には、モジュールに組み込んだソースの一覧とライセンスのファイルがあります。一覧の`bundled_sources.json`は、mruby、NDK、サードパーティのmrbgems、hiredisを、リポジトリとコミットとともに挙げます。各イメージには、provenanceのattestationとSPDXのSBOMがあります。attestationは、ビルドしたワークフローの実行、リリースのコミット、このリポジトリを示します。attestationは、GitHub CLIの`gh attestation verify`で検証できます。
 
 ```sh
-gh attestation verify oci://ghcr.io/matsumotory/ngx_mruby:3.0.0-nginx1.31.10 \
-  -R matsumotory/ngx_mruby --source-ref refs/tags/v3.0.0
+gh attestation verify oci://ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.1-nginx1.31.11 \
+  -R matsumotory/ngx_mruby --source-ref refs/tags/v3.0.0-rc.1
 ```
 
 イメージは`dist/Dockerfile`がビルドします。ビルドと検査の方法は、テスト手順の[イメージとソースのtarball](../test/README.md#イメージとソースのtarball)にあります。
@@ -183,7 +183,7 @@ gemを別のコミットに移すには、次のようにします。
 
 ```sh
 NGINX_SOURCE_DIR="$(mktemp -d)/nginx"
-git clone --depth 1 --branch release-1.31.10 https://github.com/nginx/nginx "$NGINX_SOURCE_DIR"
+git clone --depth 1 --branch release-1.31.11 https://github.com/nginx/nginx "$NGINX_SOURCE_DIR"
 NGINX_SRC_ENV="$NGINX_SOURCE_DIR" sh ./build.sh
 make install
 ./build/nginx/sbin/nginx -V
@@ -193,7 +193,7 @@ make install
 
 デフォルトのprefixは`$PWD/build/nginx`です。ビルドするユーザーが書き込めれば、`sudo`は必要ありません。
 
-nginxのgit checkoutを指定すると、nginx.orgのtarball取得に依存せずビルドできます。`NGINX_SRC_ENV`を省略すると、checkout内の`nginx_version`を使います。この開発版の設定は1.31.10です。他の版を選ぶ場合は、`nginx -V`の出力と、nginxのCHANGESに書かれた変更点を確認してください。
+nginxのgit checkoutを指定すると、nginx.orgのtarball取得に依存せずビルドできます。`NGINX_SRC_ENV`を省略すると、checkout内の`nginx_version`を使います。この開発版の設定は1.31.11です。他の版を選ぶ場合は、`nginx -V`の出力と、nginxのCHANGESに書かれた変更点を確認してください。
 
 `NGINX_SRC_ENV`は既存のnginxソースを選びます。インストールまで終わる前に、そのツリーを消さないでください。
 
@@ -258,7 +258,7 @@ make install
 
 #### 動的モジュールとしてビルドする
 
-ビルド方式を変えるときは、新しいcheckoutを使います。静的ビルドのnginx設定を再利用しないためです。そのシェルで、3-Aと同じ`release-1.31.10`の新しいソースツリーを`NGINX_SOURCE_DIR`へ設定してください。
+ビルド方式を変えるときは、新しいcheckoutを使います。静的ビルドのnginx設定を再利用しないためです。そのシェルで、3-Aと同じ`release-1.31.11`の新しいソースツリーを`NGINX_SOURCE_DIR`へ設定してください。
 
 ```sh
 NGINX_SRC_ENV="$NGINX_SOURCE_DIR" BUILD_DYNAMIC_MODULE=TRUE sh ./build.sh

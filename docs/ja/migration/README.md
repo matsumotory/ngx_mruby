@@ -15,7 +15,7 @@ ngx_mruby v2系は、mruby 3.3.0を同梱しています。開発中のngx_mruby
 
 ## ビルド
 
-- nginx 1.30のstableか1.31のmainlineでビルドしてください。詳しくは[nginx 1.30のstableと1.31のmainlineが、サポートする最も古いバージョンになる](../../releases/v3.0.0.ja.md#nginx-130のstableと131のmainlineがサポートする最も古いバージョンになる789)にあります。CIは1.30.8と1.31.10でビルドしてテストします。サポートする最も古いバージョンは、nginxが新しいstableの系列を出す毎年4月に上がります。ngx_mrubyの`./configure`も`build.sh`も、nginxのバージョンを確かめません。2026年11月11日に`build.sh`を`--with-stream`の有無の両方で実行したところ、CIがテストしないnginx 1.28.3と1.26.3ではビルドが最後まで進み、Ubuntu 24.04のパッケージのようなnginx 1.24.0では、`src/http/ngx_http_mruby_server.c`のコンパイルが次のエラーで止まりました。
+- nginx 1.30のstableか1.31のmainlineでビルドしてください。詳しくは[nginx 1.30のstableと1.31のmainlineが、サポートする最も古いバージョンになる](../../releases/v3.0.0.ja.md#nginx-130のstableと131のmainlineがサポートする最も古いバージョンになる789)にあります。CIは1.30.9と1.31.11でビルドしてテストします。サポートする最も古いバージョンは、nginxが新しいstableの系列を出す毎年4月に上がります。ngx_mrubyの`./configure`も`build.sh`も、nginxのバージョンを確かめません。2026年11月11日に`build.sh`を`--with-stream`の有無の両方で実行したところ、CIがテストしないnginx 1.28.3と1.26.3ではビルドが最後まで進み、Ubuntu 24.04のパッケージのようなnginx 1.24.0では、`src/http/ngx_http_mruby_server.c`のコンパイルが次のエラーで止まりました。
 
   ```
   'ngx_http_listen_opt_t' has no member named 'type'

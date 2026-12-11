@@ -73,14 +73,14 @@ it was built against the `objs` directory of the nginx source that the
 loading nginx was built from, on the same operating system: build it next
 to the nginx with ngx_mruby. The steps below follow the README of
 nginx-otel on Ubuntu 22.04, with the nginx source configured by `build.sh`
-or by your own `./configure` in `/path/to/nginx-1.30.8`:
+or by your own `./configure` in `/path/to/nginx-1.30.9`:
 
 ```sh
 sudo apt-get install cmake build-essential pkg-config libc-ares-dev libre2-dev libssl-dev zlib1g-dev
 git clone https://github.com/nginx/nginx-otel
 cd nginx-otel && git checkout e3b6c98b1556e4c82cec39acc7be91a62449fa84
 mkdir build && cd build
-cmake -DNGX_OTEL_NGINX_BUILD_DIR=/path/to/nginx-1.30.8/objs ..
+cmake -DNGX_OTEL_NGINX_BUILD_DIR=/path/to/nginx-1.30.9/objs ..
 make -j4 ngx_otel_module
 sudo cp ngx_otel_module.so /path/to/nginx/modules/
 ```

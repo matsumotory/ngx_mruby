@@ -14,7 +14,7 @@
 set -eu
 
 if [ "$#" -ne 1 ] || [ -z "${NGINX_VERSION:-}" ]; then
-    echo "usage: NGINX_VERSION=1.31.10 sh dist/fetch_nginx.sh DIR" >&2
+    echo "usage: NGINX_VERSION=1.31.11 sh dist/fetch_nginx.sh DIR" >&2
     exit 2
 fi
 dir=$1
