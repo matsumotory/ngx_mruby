@@ -829,23 +829,24 @@ being done. These rules keep it a list of the work in progress:
   `Waits for:` paragraph.
 - A proposal that no one will take up is rejected: it moves to `archive/`
   with a `Status:` that says so and why, and does not stay in progress.
-- Every week, `.github/workflows/proposals.yml` runs
-  `.github/scripts/check_proposals.py` on `next`, read-only, and its job
-  summary lists the proposals in progress whose date has passed, that no
-  commit changed for more than 14 days, or that name no next step and no
-  wait, with the reason for each and a warning annotation for each
+- Every week, the copy of `.github/workflows/proposals.yml` on `master`
+  runs `.github/scripts/check_proposals.py` on a checkout of `next`,
+  read-only, and its job summary lists the proposals in progress whose
+  date has passed, that no commit changed for more than 14 days, or that
+  name no next step and no wait, with the reason for each and a warning
+  annotation for each
   ("Proposals" in `docs/test/README.md`). The session that reads the
   report decides on the same day, for each proposal in the list, to finish
   it (do the next step now, or correct its paragraph) or to reject it.
 - A run that succeeds sends no notification, so the report is read at the
   start or resumption of work ("Session handoff"): `gh run list --workflow
-  proposals.yml --limit 1` gives the latest run, from whichever branch it
-  started, and `gh run view <id>` shows its annotations (`gh run view <id>
-  --log` the whole report). When there is no run, or the latest is more
-  than seven days old (GitHub runs the schedule only once the workflow is
-  on `master`), run `python3 .github/scripts/check_proposals.py` on a
-  checkout of `next` with its whole history instead: it prints the same
-  report.
+  proposals.yml --branch master --limit 1` gives the latest run on
+  `master`, the branch of the schedule, and `gh run view <id>` shows its
+  annotations (`gh run view <id> --log` the whole report). When that
+  command fails (it answers `HTTP 404` when `master` has no copy of the
+  workflow), gives no run, or gives a run more than seven days old, run
+  `python3 .github/scripts/check_proposals.py` in a checkout of `next`
+  with its whole history instead: it prints the same report.
 - The check never fails because of what it finds, and no pull request
   runs it: a failing check would stop pull requests that have nothing to
   do with the proposals. The author of a pull request that changes the

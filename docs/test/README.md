@@ -890,8 +890,8 @@ A step after the report writes one warning annotation for each proposal in
 the list, so that the page of the run and `gh run view <id>` show them
 without the summary. A run that succeeds sends no notification: the report
 is read at the start of work, with the steps of "Proposals" in
-`AGENTS.md` (the latest run, or the script on a checkout of `next` when
-there is no recent run).
+`AGENTS.md` (the latest run on `master`, or the script in a checkout of
+`next` when that run cannot be read or is not recent).
 
 The script exits with 0 whatever the report finds; the job fails only when
 the script or its test cannot run (a usage error, a file or history that
