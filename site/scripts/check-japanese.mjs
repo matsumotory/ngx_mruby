@@ -5,7 +5,7 @@
 //
 // - Translations. Every English page of generated/pages.json written by hand
 //   has a Japanese page (docs/ja/, or docs/<path>.ja.md), except the pages
-//   of NOT_TRANSLATED_YET in scripts/lib/site.mjs, which step 5 empties. The
+//   of NOT_TRANSLATED_YET in scripts/lib/site.mjs (the handoff page). The
 //   generated reference (GENERATED_REFERENCE) has no Japanese page, and
 //   its page under /ja/ shows the notice that says why it stays in English
 //   (data-notice="generated-reference"); a page of NOT_TRANSLATED_YET shows
@@ -137,7 +137,8 @@ for (const file of htmlFiles(dist)) {
   hreflangPages++;
 }
 
-// The pages from docs/ja/: lang, and the <wbr> of their h2 (step 1)
+// The pages from docs/ja/: lang, and the <wbr> of their h2 (site/DESIGN.md,
+// "Color and typography")
 const isWbr = (node) => node.type === 'html' && /^<wbr\s*\/?>$/i.test(node.value.trim());
 const countWbr = (node) => (isWbr(node) ? 1 : 0) + (node.children ?? []).reduce((n, c) => n + countWbr(c), 0);
 let fromDocsJa = 0;

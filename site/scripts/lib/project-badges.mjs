@@ -110,7 +110,7 @@ export async function serveBadgeFixture(context) {
 // parts follow Verdana at 11 px, as shields.io measures them, and
 // textLength fits each text to its part whatever font draws it.
 // The value part of the site's own badges (release, license): white text on
-// #0077bb is 4.82:1, above the 4.5:1 of WCAG 1.4.3 (4.6), where shields.io's
+// #0077bb is 4.82:1, above the 4.5:1 of WCAG 1.4.3 (site/DESIGN.md, "Color and typography"), where shields.io's
 // #007ec6 gives 4.38:1.
 export const BADGE_BLUE = '#0077bb';
 const VERDANA_11 = { r: 4.3, e: 6.8, l: 3.0, a: 6.7, s: 5.7, v: 6.5, '.': 3.5 };

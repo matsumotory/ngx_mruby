@@ -4,7 +4,7 @@
 // the site. The version link of the footer leads to the index of the other
 // version (site/README.md, "Versions and languages"): from
 // a v3 page to /v2/, from a v2 page to /docs/, in the same language. The
-// pages of the v2 build (step 6) are under /v2/ (BASE); their section
+// pages of the v2 build are under /v2/ (BASE); their section
 // links stay in v2, except Agent proxy, a page of v3 only.
 import { BASE, GITHUB_URL, SITE_VERSION } from '../scripts/lib/site.mjs';
 

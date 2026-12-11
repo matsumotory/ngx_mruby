@@ -9,7 +9,8 @@
 // - word-break: keep-all or auto-phrase only for the h2 of Japanese pages
 //   and the labels of diagrams (site/DESIGN.md, "Color and typography");
 // - no word-break: break-all, which breaks a name between any two letters
-//   (CSS Text 3, 5.1): a Latin name inside Japanese text is a word (4.4);
+//   (CSS Text 3, 5.1): a Latin name inside Japanese text is a word
+//   (site/DESIGN.md, "Code, identifiers and lists that read the same on a phone");
 // - transitions only of color, background color, border color, opacity
 //   and transform, for 200 ms or less, no transition-property: all, and no
 //   animation of top, left, width or height (site/DESIGN.md, "Components and interactions");

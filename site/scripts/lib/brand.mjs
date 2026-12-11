@@ -1,4 +1,4 @@
-// The sharing cards (site/DESIGN.md, "Components"): one for the 2.x pages
+// The sharing cards (site/DESIGN.md, "Sharing and README identity"): one for the 2.x pages
 // under /v2/, one for the 3.x pages. scripts/render-brand.mjs draws them.
 // A new drawing gets a new file name, so that services that cached the old
 // card fetch the new one; the old files stay for links that name them.

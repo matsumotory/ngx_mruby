@@ -8,7 +8,7 @@
  * and these rules are not layered, so they win over those defaults.
  */
 
-/* site/DESIGN.md, "Color and typography" Families and body text */
+/* Families and body text (site/DESIGN.md, "Color and typography") */
 html {
   --site-content-gap-y: var(--space-5);
   font-family: var(--font-body);
@@ -30,7 +30,7 @@ body {
   max-width: none;
 }
 
-/* site/DESIGN.md, "Color and typography" Wrapping: Japanese text wraps by character, with strict line
+/* Wrapping (site/DESIGN.md, "Color and typography"): Japanese text wraps by character, with strict line
    breaking. A Latin name inside Japanese text (a path, a method, a
    commit) is a word: it breaks only where the browser breaks it, and
    inside the word only when it is wider than the line (overflow-wrap:
@@ -55,7 +55,7 @@ body {
   overflow-wrap: anywhere;
 }
 
-/* site/DESIGN.md, "Color and typography" Headings: one size per role and language, weight 700 */
+/* Headings (site/DESIGN.md, "Color and typography"): one size per role and language, weight 700 */
 .site-markdown-content :is(h1, h2, h3, h4, h5, h6):not(:where(.not-content *)),
 h1#_top {
   color: var(--color-text-primary);
@@ -165,7 +165,7 @@ samp {
 .site-markdown-content .site-aside code:not(:where(.not-content *)) {
   background-color: var(--color-bg-tertiary);
 }
-/* site/DESIGN.md, "Color and typography" item 2: the numbers of table cells and measurements in the monospace
+/* site/DESIGN.md, "Color and typography": the numbers of table cells and measurements in the monospace
    face. Column headers keep the text face, version numbers included: a
    numeric header is right-aligned like its column, and its digits align
    through the tabular figures below (GOV.UK Frontend, table mixin). */
@@ -782,7 +782,7 @@ mobile-site-toc a[aria-current="true"] {
   font-weight: var(--weight-current);
 }
 
-/* site/DESIGN.md, "Color and typography" item 5: the search dialog without shadow or blurred backdrop */
+/* site/DESIGN.md, "Color and typography": the search dialog without shadow or blurred backdrop */
 dialog::backdrop {
   background-color: transparent;
   -webkit-backdrop-filter: none;
@@ -875,7 +875,7 @@ mobile-site-toc a {
 mobile-site-toc .dropdown {
   margin-top: 0;
 }
-/* The search dialog (site/DESIGN.md, "Color and typography" item 5: no shadow, no blurred backdrop) */
+/* The search dialog (site/DESIGN.md, "Color and typography": no shadow, no blurred backdrop) */
 dialog {
   color: var(--color-text-primary);
   background-color: var(--color-bg-primary);

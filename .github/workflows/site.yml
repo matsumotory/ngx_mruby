@@ -51,7 +51,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      # Step 6: the 2.x pages under /v2/ are built from docs/ of master,
+      # The 2.x pages under /v2/ are built from docs/ of master,
       # with its whole history for their last-updated dates.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -96,7 +96,7 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         working-directory: ${{ runner.temp }}/fresh/site
         run: sh scripts/check-offline-build.sh
-      # Step 6: the 2.x pages, built from docs/ of master into dist/v2/
+      # The 2.x pages, built from docs/ of master into dist/v2/
       # with their own search index, after the 3.x build above, whose
       # index stays without them (scripts/build-v2.mjs).
       - name: Build the 2.x pages under /v2/ from docs/ of master
@@ -112,7 +112,7 @@ jobs:
         if: ${{ !cancelled() && steps.v2.outcome == 'success' }}
         working-directory: ${{ runner.temp }}/fresh/site
         run: node scripts/check-docs-export.mjs
-      # Step 4: the relative links and the heading anchors of the Markdown
+      # The relative links and the heading anchors of the Markdown
       # files that git tracks, outside the vendored trees, as GitHub shows
       # them.
       - name: Check the relative links and anchors of the Markdown files
@@ -130,7 +130,7 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         working-directory: ${{ runner.temp }}/fresh/site
         run: node scripts/check-pages.mjs
-      # Steps 1 and 5: the translations and the notices of the pages under
+      # The translations and the notices of the pages under
       # /ja/ that show an English page, lang and hreflang on every page,
       # no space between Japanese and Latin text in the Japanese sources,
       # the code blocks of the English pages, no "wbr" in titles, ids and
@@ -151,26 +151,26 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         working-directory: ${{ runner.temp }}/fresh/site
         run: node scripts/check-css.mjs
-      # Step 3: the home pages show the files that the example's case
+      # The home pages show the files that the example's case
       # compares, with their date, and no benchmark or performance figure.
       - name: Check the home pages (the example's files and date, no performance figure)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         working-directory: ${{ runner.temp }}/fresh/site
         run: node scripts/check-home.mjs
-      # Step 3: the drawings and the source lines of the diagrams; the
+      # The drawings and the source lines of the diagrams; the
       # diagrams whose lines changed since their commit go to the summary.
       - name: Check the diagrams (drawings, source files and lines; changed lines in the summary)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         working-directory: ${{ runner.temp }}/fresh/site
         run: node scripts/check-diagrams.mjs
-      # Step 4: every sample block of the pages names a case and files that
+      # Every sample block of the pages names a case and files that
       # exist, and every use case of docs/use_case/ has a sample or the
       # reason why it has none.
       - name: Check the samples and the use cases
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         working-directory: ${{ runner.temp }}/fresh/site
         run: node scripts/check-samples.mjs
-      # Step 4: every directive of the ngx_command_t tables has a section
+      # Every directive of the ngx_command_t tables has a section
       # in the directive reference, mruby_output_filter appears only in
       # removal notes, and the default mrbgems of the build reference are
       # those of build_config.rb.
@@ -186,7 +186,7 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         working-directory: ${{ runner.temp }}/fresh/site
         run: node scripts/check-deploy.mjs
-      # Step 4: every Ruby block of the pages compiles with the mrbc of the
+      # Every Ruby block of the pages compiles with the mrbc of the
       # bundled mruby, built alone (about ten seconds).
       - name: Build mrbc from the bundled mruby
         id: mrbc
@@ -217,7 +217,7 @@ jobs:
         with:
           path: ${{ runner.temp }}/fresh/site/dist
 
-  # Step 7: publish the artifact of the build job to GitHub Pages. It runs
+  # Publish the artifact of the build job to GitHub Pages. It runs
   # only in this repository (not in forks), only on next, and only after
   # the build job and all its checks passed.
   # The github-pages environment allows deployments from next only

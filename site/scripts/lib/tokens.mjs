@@ -1,5 +1,5 @@
 // Reads the color tokens of src/styles/tokens.css (site/DESIGN.md,
-// "Colors"), for the Expressive Code themes (code-themes.mjs) and the checks.
+// "Color and typography"), for the Expressive Code themes (code-themes.mjs) and the checks.
 // scripts/contrast.py reads the same file on its own, without Node.js.
 import fs from 'node:fs';
 import path from 'node:path';

@@ -1,4 +1,4 @@
-// Project information on the built site (site/DESIGN.md, "Components").
+// Project information on the built site (site/DESIGN.md, "Components and interactions").
 // The home pages keep a compact test-workflow badge and a text link to the
 // newest stable release. The two v2 entry pages keep the full badge strip.
 // Every page has the shared footer and the consistent GitHub star count.
@@ -125,7 +125,7 @@ for (const file of pages) {
   const quality = all.filter(el => hasClass(el, 'project-quality'));
   // The home pages: no strip, but one quiet line at the end of the hero,
   // after the status line: a text link to the test workflow and its badge
-  // (site/DESIGN.md, "Home page").
+  // (site/DESIGN.md, "Reading order").
   if (HOME_PAGES.includes(file)) {
     assert.equal(rows.length, 0, `${file}: the home page has no strip of badges`);
     assert.equal(quality.length, 1, `${file}: one line of the CI state`);
@@ -273,7 +273,7 @@ if (browserCheck) {
               assert.ok(m.scrollWidth <= m.innerWidth + 1, `${label}: no horizontal page scroll`);
               // The heading of an index page takes one line at 1440 px and
               // at most two at 402 px; the English home heading two and
-              // three (site/DESIGN.md, "Typography").
+              // three (site/DESIGN.md, "Color and typography").
               const english = home && route === '/';
               assert.ok(m.h1Lines >= 1 && m.h1Lines <= (phone ? 2 : 1) + (english ? 1 : 0), `${label}: the heading takes ${m.h1Lines} lines at ${width} px`);
               if (home) {

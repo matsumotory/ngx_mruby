@@ -18,11 +18,11 @@
 //   row at least --space-4 (16 px) apart;
 // - no box-shadow, text-shadow, backdrop-filter or gradient, on any page,
 //   and no border on the left or right of a box without one on the other
-//   side (site/DESIGN.md, "Elevation & Depth" and "Do's and Don'ts"),
+//   side (site/DESIGN.md, "Color and typography"),
 //   also with the search dialog open (while its results load and after
 //   they have loaded), and at 402 px with the menu open;
 // - margins, paddings, gaps from the set of "Layout" in site/DESIGN.md and radii from the set of
-//   site/DESIGN.md, "Shapes", {0, 4, 8, 999} (computed values
+//   site/DESIGN.md, "Components and interactions", {0, 4, 8, 999} (computed values
 //   through the CSS Typed OM, so that auto and percentages stay keywords);
 // - durations of site/DESIGN.md, "Components and interactions": 200 ms or less, 0 under prefers-reduced-motion, no
 //   animation running after the load;
@@ -69,11 +69,11 @@ const SITE = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 
 // Three page types (site/DESIGN.md, "Color and typography", "Components and interactions"): the home page with its sample,
 // a page with a diagram, and reference pages rendered from docs/; in
-// English and Japanese. /ja/docs/ has the h2 with <wbr> of step 1. Step 4
-// adds the pages it writes.
+// English and Japanese. /ja/docs/ has an h2 with <wbr> (site/DESIGN.md, "Color and
+// typography"); the rest are pages of the guides, the reference, the
+// concepts, Releases, Security and Contributing.
 export const PAGES = ['/', '/ja/', '/concepts/request-phases/', '/ja/concepts/request-phases/', '/reference/directives/', '/guides/install/', '/ja/docs/', '/start/', '/ja/start/', '/guides/mcp-gateway/', '/ja/guides/mcp-gateway/', '/guides/edge-control/', '/ja/guides/edge-control/', '/guides/routing/', '/guides/use-cases/', '/reference/build/', '/reference/ruby/', '/concepts/', '/concepts/filters/', '/concepts/async/', '/concepts/lifetimes/', '/guides/agent-proxy/', '/guides/proxy-examples/', '/ja/guides/proxy-examples/', '/security/', '/security/trust-boundary/', '/contributing/', '/releases/', '/docs/'];
-// A last line of one or two characters fails on every page of PAGES
-// (step 4 fixed the last ones that were notes).
+// A last line of one or two characters fails on every page of PAGES.
 const LAST_LINE_STRICT = new Set(PAGES);
 
 // The type scale of site/DESIGN.md, "Color and typography": the sizes other than the home page heading, at a
@@ -91,7 +91,7 @@ const ROOT = { maxWidth: 640, columnEm: 21.875, min: 16, max: 16 };
 // site/DESIGN.md, "Layout": --space-1 to --space-9, and 20 px, the narrow gutter of "Layout" in site/DESIGN.md.
 const SPACES = [0, 4, 8, 12, 16, 24, 32, 36, 48, 64, 80, 96];
 const GUTTER_NARROW = 20;
-// site/DESIGN.md, "Shapes": 0 (code), 4 (frames), 8 (controls), 999 (round
+// site/DESIGN.md, "Components and interactions": 0 (code), 4 (frames), 8 (controls), 999 (round
 // controls)
 const RADII = [0, 4, 8, 999];
 const JA_FACES = {
@@ -188,14 +188,14 @@ function inspect(cfg) {
       }
       if (style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0) checkColor(el, 'outline-color', style.outlineColor, where);
       if (!isSvg && style.textDecorationLine !== 'none') checkColor(el, 'text-decoration-color', style.textDecorationColor, where);
-      // site/DESIGN.md, "Elevation & Depth": no shadow, glow, blur or
+      // site/DESIGN.md, "Color and typography": no shadow, glow, blur or
       // gradient on any page, the home pages included.
       if (style.boxShadow !== 'none') fail(el, `box-shadow${where} ${style.boxShadow}`);
       if (style.textShadow !== 'none') fail(el, `text-shadow${where} ${style.textShadow}`);
       const bf = style.backdropFilter ?? style.webkitBackdropFilter;
       if (bf && bf !== 'none') fail(el, `backdrop-filter${where} ${bf}`);
       if (/gradient/.test(style.backgroundImage)) fail(el, `background-image${where} ${style.backgroundImage.slice(0, 80)}`);
-      // site/DESIGN.md, "Do's and Don'ts": no line on one side of a box
+      // site/DESIGN.md, "Color and typography": no line on one side of a box
       // only (a bar on the start or end edge of a card, note, quote or
       // marked code line). A rule above or below a block is a separator.
       // The one exception is the rule between the sidebar and the content,
@@ -505,14 +505,14 @@ function inspect(cfg) {
         range.selectNodeContents(n);
         bad = [...range.getClientRects()].find((r) => r.width > 0 && (r.left < 19.5 || r.right > W - 19.5));
       }
-      if (bad) fail(el, `text ${bad.left < 19.5 ? `starts ${bad.left.toFixed(1)} px from the left edge` : `ends ${(W - bad.right).toFixed(1)} px from the right edge`}, under the 20 px gutter (4.5)`);
+      if (bad) fail(el, `text ${bad.left < 19.5 ? `starts ${bad.left.toFixed(1)} px from the left edge` : `ends ${(W - bad.right).toFixed(1)} px from the right edge`}, under the 20 px gutter (site/DESIGN.md, "Layout")`);
     }
     for (const h2 of document.querySelectorAll('.site-markdown-content h2:not(.not-content *)')) {
       if (!visible(h2)) continue;
       const b = getComputedStyle(h2, '::before');
       if (b.content === 'none') continue;
       const left = h2.getBoundingClientRect().left + parseFloat(b.left === 'auto' ? '0' : b.left);
-      if (left < 19.5) fail(h2, `the ring before the h2 starts ${left.toFixed(1)} px from the left edge, under 20 px (4.5)`);
+      if (left < 19.5) fail(h2, `the ring before the h2 starts ${left.toFixed(1)} px from the left edge, under 20 px (site/DESIGN.md, "Layout")`);
     }
   }
   // Diagrams (site/README.md, "Diagrams and samples")
@@ -551,7 +551,7 @@ function inspect(cfg) {
       // The drawing with its labels, without the caption below it
       const cap = fig.querySelector('figcaption');
       const grid = fig.getBoundingClientRect().height - (cap ? cap.getBoundingClientRect().height + parseFloat(getComputedStyle(cap).marginTop) : 0);
-      if (grid > innerHeight - header) fail(fig, `the diagram is ${grid.toFixed(0)} px high without its caption, more than the ${innerHeight - header} px of the screen below the header (3.5)`);
+      if (grid > innerHeight - header) fail(fig, `the diagram is ${grid.toFixed(0)} px high without its caption, more than the ${innerHeight - header} px of the screen below the header (site/README.md, "Diagrams and samples")`);
     }
   }
   return { fails, counts: cfg.counts };
@@ -637,7 +637,7 @@ async function main() {
     })());
     for (const page of opt.pages) {
       for (const theme of ['light', 'dark']) {
-        // One palette for every page (site/DESIGN.md, "Colors")
+        // One palette for every page (site/DESIGN.md, "Color and typography")
         const colors = themeColors(theme);
         const tokens = Object.values(colors);
         // Only current-theme shared syntax text may use the documentation palette.
@@ -824,7 +824,7 @@ async function main() {
   // One note per page and element, whatever the engine, theme or size
   const distinctNotes = [...new Set(notes.map((n) => n.replace(/^(\S+) \S+ \S+ \S+( reduced-motion)?: /, '$1: ')))];
   for (const n of distinctNotes) console.log(`note: ${n}`);
-  if (distinctNotes.length) console.log(`check-styles: ${distinctNotes.length} note(s): last lines of one or two characters on pages of docs/ that steps 4 and 5 rewrite`);
+  if (distinctNotes.length) console.log(`check-styles: ${distinctNotes.length} note(s): last lines of one or two characters on pages of docs/ outside PAGES`);
   // One line per distinct failure; the same element fails on many pages.
   const counted = new Map();
   for (const f of failures) {

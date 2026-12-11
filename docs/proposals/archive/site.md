@@ -184,7 +184,9 @@ Moved to [Kinds of page and routes](../../../site/README.md#kinds-of-page-and-ro
 
 Japanese pages have the same paths under `/ja/`. The header has six links:
 Docs, Agent proxy, Releases, Security, Contributing, GitHub.
-`docs/proposals/` stays on GitHub only.
+`docs/proposals/` stays on GitHub only. The header of the site today, with
+three section links and the menu, is in "Components and interactions" of
+[`site/DESIGN.md`](../../../site/DESIGN.md#components-and-interactions).
 
 | Path | One line | Built from | New writing |
 |---|---|---|---|
@@ -286,36 +288,40 @@ the rebrand replaced (palette A and the navy, copper and metallic look of
 before each h2, links in the accent color, gradients and shadows on the
 home pages) are gone. The git history of this file keeps their text.
 
-Comments in `site/`, the other sections of this file and `AGENTS.md`
-still cite the old numbers of this section. Read them as the sections of
-`site/DESIGN.md` below:
+The other sections of this file cite the numbers of this section. The
+comments in `site/` and `AGENTS.md` name the sections of `site/DESIGN.md`
+instead. The numbers map to these sections:
 
 | Cited as | Now in `site/DESIGN.md` |
 |---|---|
-| 4.1, 4.2 (the owner's sites and what the site inherits) | "Sources", and the rules themselves in the sections below |
-| 4.3 (the tone), 4.11 (what is forbidden) | "Overview", "Elevation & Depth", "Do's and Don'ts" |
-| 4.4 (type), 4.12 item 2 (Geist Mono) | "Typography" |
-| 4.5 (spacing and radii), 4.12 item 3 | "Layout", "Shapes" |
-| 4.6 (color), 4.7 (light and dark), 4.12 item 1 | "Colors" |
-| 4.8 (motion) | "Motion" |
-| 4.9 (narrow screens) | "Layout" (phones), "Typography" (Japanese text); its table sentence of 2026-10-31 is replaced by the table rule of "Do's and Don'ts" (a documentation table scrolls in its own box) |
-| 4.10 (header, footer, language link, badges) | "Components" |
-| 4.12 item 4 (how cyber: the means of 4.3) | "Overview" (tone) and "Elevation & Depth" |
-| 4.12, closing rule (specimens and screenshots are not committed or attached) | "Checks" (screenshots) |
+| 4.1, 4.2 (the owner's sites and what the site inherits) | "Reference observations", and the rules themselves in its other sections |
+| 4.3 (the tone), 4.11 (what is forbidden) | "Direction and reader", "Color and typography" (no gradients, shadows, glows or textures, no line on one side of a box) |
+| 4.4 (type), 4.12 item 2 (Geist Mono) | "Color and typography"; a Latin name inside Japanese text in "Code, identifiers and lists that read the same on a phone" |
+| 4.5 (spacing and radii), 4.12 item 3 | "Layout"; the radii in "Components and interactions" |
+| 4.6 (color), 4.7 (light and dark), 4.12 item 1 | "Color and typography" |
+| 4.8 (motion) | "Components and interactions" |
+| 4.9 (narrow screens) | "Layout" (phones), "Color and typography" (Japanese text), "Code, identifiers and lists that read the same on a phone"; its table sentence of 2026-10-31 is replaced by the table rule of "Components and interactions" (a table scrolls in its own container) |
+| 4.10 (header, footer, language link, badges) | "Components and interactions"; the footer in "Reading order" |
+| 4.12 item 4 (how cyber: the means of 4.3) | "Direction and reader", "Color and typography" |
+| 4.12, closing rule (specimens and screenshots are not committed or attached) | "Acceptance and evidence" |
 
-Open work on the design:
+The open work on the design that this section listed was settled when the
+file was archived:
 
-- Measure again with Schibsted Grotesk what was measured with Inter: the
-  widths at which the section links of the header fit (76rem in English,
-  88rem in Japanese) and the caps of the home heading (22.6 and 23.6 em).
-  `check-styles.mjs` passes at 1440 and 402 px with the new face, so the
-  values hold in the two measured patterns; their margins are not measured.
-- The section on the AI gateway of the home page: ready to start, since the
-  pull request on the run of real clients (#945) is merged ("Queue" in
-  `docs/HANDOFF.md`).
+- Measuring again with Schibsted Grotesk the widths at which the section
+  links of the header fit and the caps of the home heading: dropped. The
+  faces of 2026-12-08 replaced Schibsted Grotesk ("Color and typography"
+  in `site/DESIGN.md`); the header now holds three section links from
+  72rem, which `check-css.mjs` checks in the built CSS, and
+  `check-styles.mjs` checks at 1440 px that every item of the header fits
+  on one line inside it, and the line count of the home heading.
+- The section on the AI gateway of the home page: done. #956 rebuilt the
+  site around the AI gateway direction, and #960 shortened the home page
+  to the current capabilities, one quick start and the documentation
+  ("Homepage direction adopted on 2026-12-08" in `site/DESIGN.md`).
 - The indicator of where a documentation page works in the request (a
   phase indicator for pages of one phase), proposed in the rebrand survey
-  and not built.
+  and not built: moved to the queue of `docs/HANDOFF.md`.
 
 The dated subsections that follow record decisions on the content and
 structure of the home pages and the documentation, which `site/DESIGN.md`

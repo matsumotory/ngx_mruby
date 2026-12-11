@@ -28,8 +28,8 @@
 // files are code blocks that check-home.mjs compares on the home pages; and
 // the home pages, MDX with components, are left to check-home.mjs.
 //
-// What it does not measure: CSS that hides content (the screenshots of
-// step 3 run in browsers), and what needs scripts besides reading: the
+// What it does not measure: CSS that hides content (the browser checks
+// and the screenshots run in browsers), and what needs scripts besides reading: the
 // search, the language picker and the theme switch (site/DESIGN.md, "Components and interactions", "Color and typography").
 //
 // Exit status: 0 when every page passes, 1 otherwise (each problem is

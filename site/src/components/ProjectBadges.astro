@@ -11,7 +11,7 @@ import { GITHUB_REF } from '../../scripts/lib/site.mjs';
 import { projectBadges } from '../../scripts/lib/project-badges.mjs';
 // compact: the home pages, where the hero ends with one quiet line, the
 // link to the CI run and the state of the test workflow (site/DESIGN.md,
-// "Home page"); the other index pages keep the strip of every badge.
+// "Reading order"); the other index pages keep the strip of every badge.
 const compact = Astro.props.compact;
 const lang = getSiteRoute(Astro.locals).locale === 'ja' ? 'ja' : 'en';
 const badges = projectBadges(GITHUB_REF, lang);

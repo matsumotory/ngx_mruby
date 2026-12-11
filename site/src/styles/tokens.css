@@ -134,7 +134,7 @@
   --content-width-home: 1120px;
   --header-height: 64px;
 
-  /* Radii (DESIGN.md, "Shapes"): flat code, 4 px frames, 8 px controls,
+  /* Radii (site/DESIGN.md, "Components and interactions"): flat code, 4 px frames, 8 px controls,
      999 px round controls */
   --radius-control: 8px;
   --radius-frame: 4px;
@@ -150,7 +150,8 @@
 html[lang]:has(.home) { --text-home: var(--text-h1); --leading-home: var(--leading-h1); }
 
 /* 20 px is not a step of --space-*: it is the profile site's narrow
-   gutter, which site/DESIGN.md, "Layout" takes ("Gutters: 20 px at 640 px and below"). */
+   gutter, which site/DESIGN.md, "Layout" takes ("24px desktop and 20px phone
+   gutters"). */
 @media (max-width: 640px) {
   :root {
     --gutter: 20px;

@@ -75,7 +75,7 @@ for (const source of sources) {
       } catch (e) {
         problems.push(e.message);
       }
-      if (label !== 'development') problems.push(`${where}: a ${node.lang} of a feature of v3 without "label: development" (3.5: until v3.0.0, each carries the label "Development version")`);
+      if (label !== 'development') problems.push(`${where}: a ${node.lang} of a feature of v3 without "label: development" (site/README.md, "Diagrams and samples": until v3.0.0, each carries the label "Development version")`);
     }
     if (node.type === 'code' && node.lang === 'sample') {
       const where = `${source}:${node.position.start.line}`;

@@ -26,7 +26,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 export const CAPTION_KEYS = ['caption', 'source', 'nginx', 'at', 'label'];
-// The label of a diagram of a feature of v3 before v3.0.0 (3.4, 3.5):
+// The label of a diagram of a feature of v3 before v3.0.0 (site/README.md,
+// "Versions and languages", "Diagrams and samples"):
 // label: development
 export const DEVELOPMENT_LABEL = { en: 'New in v3, in development', ja: '開発中のv3系で追加' };
 
@@ -149,7 +150,7 @@ const linesText = (ranges, lang) => {
 // The figcaption: what the diagram shows, then, as a note, the source it
 // describes and when (site/README.md, "Diagrams and samples", "Keeping them true"): a lead line and one list
 // item per file, so that at 390 px the source does not read as a long
-// paragraph (the owner's review of step 3, 2026-10-29).
+// paragraph (the review of the first diagram, 2026-10-29).
 export function captionHtml(block, lang) {
   const nowrap = (s) => `<span class="nowrap">${s}</span>`;
   const code = (s) => `<code>${escapeHtml(s)}</code>`;

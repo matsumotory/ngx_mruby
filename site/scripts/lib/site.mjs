@@ -88,12 +88,12 @@ export const SOURCE_ROUTES = {
 // page with the notice of src/components/FallbackContentNotice.astro.
 export const GENERATED_REFERENCE = ['reference/directives', 'reference/ruby'];
 // NOT_TRANSLATED_YET: the pages written by hand whose translation is still
-// to come in step 5. /ja/ shows the English page with the notice of
+// to come. /ja/ shows the English page with the notice of
 // src/components/FallbackContentNotice.astro that the translation is not
 // there yet.
 // check-japanese.mjs fails on a page written by hand that is in neither list
 // and has no Japanese source, and on a page of this list that has one, so
-// that each pull request of step 5 removes the pages it translates.
+// that a pull request that translates a page removes it from the list.
 // The handoff page stays in English with a notice: "Versions and languages" in
 // site/README.md, decided on 2026-10-29.
 export const NOT_TRANSLATED_YET = ['contributing/handoff'];
@@ -203,7 +203,7 @@ export const VERBATIM_FILES = [
 
 // The HTML files of the built site, as paths relative to it, without the
 // files of VERBATIM_FILES. The 2.x pages of dist/v2/ are left out unless
-// `v2` is true: the checks of steps 1 to 5 read the 3.x pages of the
+// `v2` is true: the other checks read the 3.x pages of the
 // manifest, and scripts/check-v2.mjs and check-built-links.mjs read the
 // 2.x pages.
 export function htmlFiles(dist, { v2 = false } = {}) {

@@ -297,6 +297,13 @@ English uses the platform's system-ui sans-serif. Japanese prefers the
 platform faces Hiragino Kaku Gothic ProN, Hiragino Sans and Yu Gothic, then
 the bundled Noto Sans JP fallback. No external font URL is loaded. Code
 uses SFMono-Regular, Menlo, Consolas and the platform monospace fallback.
+The monospace face is for code, `kbd`, the wordmark and the numbers of
+table cells and measurements (the class `num`); column headers and numbers
+in prose keep the text face with tabular figures (`check-styles.mjs` fails
+on other text in the monospace face). Without JavaScript the OS setting
+(`prefers-color-scheme`) chooses the theme; the theme button keeps the
+reader's choice (`check-styles.mjs` loads pages with JavaScript off in
+both color schemes).
 
 The owner supplied a reading-focused article reference on 2026-12-08.
 Its useful relationships apply to both the home page and documentation:
@@ -316,6 +323,14 @@ Titles wrap naturally within the reading column. Japanese home-title
 phrases stay together when they fit, and can wrap internally when enlarged.
 Short Japanese endings stay together inside those phrases so enlargement
 does not strand one or two final characters.
+No text uses `text-wrap: pretty` or `balance`, because the engines wrap
+such text differently (`check-css.mjs` fails on either in the built CSS,
+and `check-styles.mjs` on the computed style of English blocks). The h2 of
+Japanese pages carry `<wbr>` at their phrase boundaries in the source and
+break only there (`word-break: keep-all`); `keep-all` and `auto-phrase`
+apply only to those h2 and to diagram labels (`check-css.mjs`), and no
+`<title>`, h1, sidebar or table-of-contents entry or heading `id` under
+`/ja/` holds the text `wbr` (`check-japanese.mjs`).
 Home titles may take two lines on desktop and three on phones (one more in English); documentation
 titles may take two on phones. No title or edited paragraph ends in only
 one or two characters. Reword rather than insert a forced paragraph break.
@@ -333,6 +348,10 @@ Meaning and availability do not depend on color alone.
 WCAG 2.2 AA contrast is checked in both themes, including text on code
 surfaces and control boundaries. Syntax uses at most four colors in
 addition to text and comments. No gradients, shadows, glows or textures.
+No box has a line on one side only, such as a bar on the start or end edge
+of a card, note, quote or marked code line; a rule above or below a block
+is a separator (`check-styles.mjs`: no border on the left or right of a
+box without one on the other side).
 
 ## Layout
 
@@ -363,6 +382,21 @@ Chapter gaps must exceed explanation-to-code gaps. A neat outline or a
 no-overflow result is insufficient evidence of readable grouping.
 
 ## Components and interactions
+
+The header holds the logo and wordmark, the section links Docs, Model API
+relay and Releases, search, the language link, the theme button and the
+GitHub link with the repository's star count, which `site.yml` reads at
+build time. From 72rem those section links stand in the header
+(`check-css.mjs`: "the built CSS has no rule that shows .site-nav from
+72rem"); below that they are in the menu. The menu lists the five section
+links, with Security and Contributing, and GitHub. The version link to the other version's documentation is in the
+footer, not in the header or the menu (`check-project-badges.mjs`). The
+`/v2/` index pages carry a strip of development-practice badges below the
+title: the workflows that test and check the branch that the page
+describes, OpenSSF Best Practices and the license. The home pages carry
+the CI line of [Reading order](#reading-order) instead, and the release
+badge in the hero's status line. The badges show concrete practices; the
+strip carries no aggregate score.
 
 Until the stable `v3.0.0` tag exists, every v3 page has a localized
 `data-banner="v3"` notice before the title, including the home page,
@@ -412,7 +446,9 @@ selection continue to work with keyboard focus. Pages can be read without
 JavaScript; navigation is not counted as a demo control.
 
 Only state changes transition, for 150ms. No entrance, scroll or routing
-animation. Reduced motion removes transitions. Tables retain readable
+animation. A transition moves only color, background color, border color,
+opacity or transform, and none takes more than 200ms (`check-css.mjs`,
+`check-styles.mjs`). Reduced motion removes transitions. Tables retain readable
 identifiers and may scroll within their own container where needed;
 ordinary code and page content do not require horizontal scrolling. Search
 result titles and excerpts wrap inside the dialog, including on mobile;

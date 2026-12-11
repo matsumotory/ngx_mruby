@@ -1068,9 +1068,11 @@ evidence for a change of a shared layout, style or generator.
   at full screen (1440px, Chromium) and iPhone Safari (402px, WebKit);
   no other widths, browsers or font combinations are added to the checks.
   The patterns are in `site/scripts/lib/patterns.mjs`.
-  The iPhone width is 402px (Safari on an iPhone 17 Pro). At 640px and
-  below, the root font size grows with the screen so that the text column
-  keeps the 21.875em it has at 390px ("Color and typography" in `site/DESIGN.md`).
+  The iPhone width is 402px (Safari on an iPhone 17 Pro). The root font
+  size stays at the browser default at every width (`:root { font-size:
+  100%; }` in `tokens.css`; `check-styles.mjs` expects 16px in both
+  patterns), so that rem text follows text enlargement ("Color and
+  typography" in `site/DESIGN.md`).
 - The docs, the site and the text of pull requests use the terms of
   `docs/glossary.md` (in Japanese, `docs/ja/glossary.md`).
 
@@ -1357,7 +1359,7 @@ npm run preview           # serves dist/ at http://localhost:4321/
     with the search dialog open, while its results load and after, and
     with the menu open), no border on one side of a box, margins,
     paddings and gaps from the spacing of `site/DESIGN.md`, radii {0, 4,
-    8, 999}, durations of its "Motion", at most 90 characters per English line at
+    8, 999}, durations of its `motion` values, at most 90 characters per English line at
     1440 px, no horizontal scroll, gutters of 20 px or more at 402 px, the
     line count of the home page heading, the full-width footer and its
     centered inner content, the common maximum width for documentation
@@ -1396,7 +1398,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
     (`lighthouse` of `package-lock.json`, in Playwright's Chromium).
   The others:
   - `python3 scripts/contrast.py [--tokens FILE]` (`npm run
-    check:contrast`): the role pairs of "Colors" in `site/DESIGN.md` and
+    check:contrast`): the pairs of color roles that it lists, for the
+    contrast of "Color and typography" in `site/DESIGN.md`, and
     the code colors in both themes, read from `tokens.css`, with each code
     color at least 40 degrees of hue from `accent-text`;
   - `node scripts/check-design-md.mjs [--design FILE] [--tokens FILE]`
