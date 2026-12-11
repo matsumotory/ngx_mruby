@@ -238,7 +238,7 @@ function inspect(cfg) {
       }
       const n = Math.abs(parseFloat(m[1]));
       // A step of "Layout" in site/DESIGN.md written in px, or in rem (that step times the root size
-      // divided by 16, which differs from px only at 640 px and below).
+      // divided by 16; the root is 16 px at every width, so the two are equal).
       // Expressive Code keeps room for the copy button at the end of each
       // line of a wrapped block: its code padding (--space-4) plus 2rem,
       // 48 px at a root of 16 px.

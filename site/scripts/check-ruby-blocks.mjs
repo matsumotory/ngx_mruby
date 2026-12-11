@@ -1,5 +1,5 @@
-// The check ("The site" in AGENTS.md): "every Ruby
-// block in the docs compiles with the bundled mruby's mrbc".
+// The check ("The site" in AGENTS.md): every Ruby
+// block in the docs compiles with the bundled mruby's mrbc.
 //
 // It compiles every fenced code block with the language ruby (or rb) of
 // the pages (the Markdown files of docs/ outside docs/proposals/, and the

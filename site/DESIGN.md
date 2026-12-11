@@ -309,7 +309,7 @@ both color schemes).
 The owner supplied a reading-focused article reference on 2026-12-08.
 Its useful relationships apply to both the home page and documentation:
 17px body text, line height 2 and a 680px maximum reading measure.
-At 1440px a line of English body text holds at most 90 characters, and
+On documentation pages at 1440px, a line of English body text holds at most 90 characters, and
 one of Japanese body text at most 40 Japanese characters with a line
 height of 1.75 to 2.0 (`check-styles.mjs`, `check-japanese-lines.mjs`). The later
 feedback retains that measure but aligns the home reading column to the
@@ -404,8 +404,8 @@ GitHub link with the repository's star count, which `site.yml` reads at
 build time. From 72rem those section links stand in the header
 (`check-css.mjs`: "the built CSS has no rule that shows .site-nav from
 72rem"); below that they are in the menu. The menu lists the five section
-links, with Security and Contributing, and GitHub. The language link names the other language in that language and leads
-to the same page in it, and `/` answers in English whatever the
+links, with Security and Contributing, and GitHub. The language link leads
+to the same page in the other language, and `/` answers in English whatever the
 browser's language (`check-language-links.mjs`). The version link to the other version's documentation is in the
 footer, not in the header or the menu (`check-project-badges.mjs`). The
 `/v2/` index pages carry a strip of development-practice badges below the

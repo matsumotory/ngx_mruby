@@ -75,7 +75,7 @@ for (const file of pages) {
   const menu = all.find(el => hasClass(el, 'site-menu'));
   assert.ok(header && menu, `${file}: header and menu`);
   for (const [name, part] of [['header', header], ['menu', menu]]) assert.equal(elements(part).filter(el => el.tagName === 'a' && (hasClass(el, 'version-link') || /\/v2\/(ja\/)?$|^\/(ja\/)?docs\/$/.test(String(el.properties.href)) && /(x|v[23]) docs|(x|v[23]系)のドキュメント/.test(textContent(el)))).length, 0, `${file}: no version link in the ${name}`);
-  // The footer's groups (site/DESIGN.md, "Components and interactions"): documentation starts with its own 3.x
+  // The footer's groups, as this check requires them: documentation starts with its own 3.x
   // index on 3.x pages, then the other version; project; language.
   const groups = elements(footer).filter(el => el.tagName === 'nav' && hasClass(el, 'footer-group'));
   assert.equal(groups.length, 3, `${file}: three groups of links in the footer`);
@@ -273,7 +273,9 @@ if (browserCheck) {
               assert.ok(m.scrollWidth <= m.innerWidth + 1, `${label}: no horizontal page scroll`);
               // The heading of an index page takes one line at 1440 px and
               // at most two at 402 px; the English home heading two and
-              // three (site/DESIGN.md, "Color and typography").
+              // three. These are this check's own limits; check-styles.mjs
+              // checks the home heading against "Color and typography" in
+              // site/DESIGN.md.
               const english = home && route === '/';
               assert.ok(m.h1Lines >= 1 && m.h1Lines <= (phone ? 2 : 1) + (english ? 1 : 0), `${label}: the heading takes ${m.h1Lines} lines at ${width} px`);
               if (home) {
