@@ -4,8 +4,9 @@ Status: in progress. The decisions of 2026-12-08 and 2026-12-09
 (section 1, and the name in section 6) are adopted; the cases and the order
 of work (sections 3 to 5) are a proposal. Steps 1 to 3 of section 5, and
 what decisions 7 to 10 ask of the kit, are built in the public repository
-`matsumotory/ngx-mruby-agent-kit`, whose ten pull requests are merged; none
-is open. Step 1 (the API key track for one
+`matsumotory/ngx-mruby-agent-kit`, whose eleven pull requests are merged
+(the last, pull request 11 of 2026-12-10, adds the check of the text that a
+pull request publishes); none is open. Step 1 (the API key track for one
 developer, with Claude Code and Codex) runs against the real APIs: with
 Codex CLI 0.174.0 and an OpenAI API key, and with Claude Code 2.1.221, run
 from the Claude Agent SDK 0.2.190, and an Anthropic API key, the proxy

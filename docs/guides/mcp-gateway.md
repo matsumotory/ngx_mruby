@@ -53,13 +53,27 @@ side effects.
 - [Model API relay recipes](agent-proxy.md): nginx connection limits, credential
   replacement and byte-preserving streaming, tested with mock model APIs.
 - [Request phases](../concepts/request-phases.md): where Ruby runs within nginx.
+- [Read one value of a JSON request body](body-json.md): `Nginx::Request#body_json`
+  reads a value such as `method` or `params.name` of a JSON-RPC request without
+  a Ruby String of the whole body.
+- [Read a whole response body](body-reader.md): the body reader reads a response
+  of unknown length, chunked included, up to a size limit, while its bytes go on
+  to the client unchanged. Its test reads the names of the tools in the answer
+  to `tools/list` of a stand-in MCP server.
+- [Read the usage of a streamed response](event-filter.md): the SSE event filter
+  gives Ruby the listed events of an SSE stream, read only.
+- [The shared dictionary](../directives/README.md#mruby_shared_dict): counters and
+  values that all workers of one host share, which a reload keeps.
+- [Trace requests with OpenTelemetry](observability.md): `ngx_otel_module`
+  sends a span of each request, with values that a log handler set, to a
+  collector.
 
 These tests establish those mechanisms, not MCP compatibility. Connection limits
 are concurrent-work controls, not monthly quotas or token billing. A long-lived
 subscription should not silently consume the same allowance as a short MCP tool call.
 The [first-byte deadline](../directives/README.md#mruby_upstream_first_byte_timeout) of an upstream is on `next`.
-Shared usage accounting and event-level processing remain planned v3 work; see
-the implementation status in the model API relay guide.
+A budget shared by several hosts, worker timers and a non-blocking socket API
+remain planned v3 work; see the implementation status in the model API relay guide.
 
 ## Acceptance test for the first executable recipe
 

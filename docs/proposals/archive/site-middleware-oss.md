@@ -1,21 +1,24 @@
 # Proposal: the site as the site of a middleware OSS (2026-12-08)
 
-Status: handover incorporated in the site rebuild. The historical survey
-and measurements below remain the evidence of this handover. The later
-2026-12-08 decisions settled the direction as AI gateway specialization and
-authorize replacing the palette and fonts for readability. The current
-[homepage direction](site.md#homepage-direction-adopted-on-2026-12-08),
-`AGENTS.md` "Presenting v3" and `site/DESIGN.md` supersede the open questions
-and earlier design requirements below. The implementation is on
-`codex/site-middleware-oss`; the owner's approval of rendered screens is
-still required before merge.
+Status: archived. The rebuild that this handover asked for is merged and
+deployed: [#956](https://github.com/matsumotory/ngx_mruby/pull/956) (merged
+on 2026-12-08, deployed by the run of `site.yml` on its merge),
+[#959](https://github.com/matsumotory/ngx_mruby/pull/959) (2026-12-08) and
+[#960](https://github.com/matsumotory/ngx_mruby/pull/960) (2026-12-11 JST).
+The open questions of 3.5 are settled by the later decisions of 2026-12-08:
+the specialization of v3 in the AI gateway, the palette and faces of
+`site/DESIGN.md`, the shared dictionary inside the usage-budget example, and
+the roadmap as a brief entry ([homepage direction](../site.md#homepage-direction-adopted-on-2026-12-08)
+and `AGENTS.md` "Presenting v3"). The working procedure of section 7 is in
+[Site design acceptance](../site.md#site-design-acceptance). The survey and
+measurements below remain the record of the handover.
 
 This document hands the site over. It collects the requirements for the site
 since 2026-10-04, what was found wrong on 2026-12-08 after the rebrand
 went live, measurements of the live site, a survey of the home pages of
 twelve middleware projects, what is known about who uses ngx_mruby and how,
 and the state of the work. The rules of the repository (AGENTS.md,
-`docs/HANDOFF.md`, `site/DESIGN.md`, [the site proposal](site.md)) still
+`docs/HANDOFF.md`, `site/DESIGN.md`, [the site proposal](../site.md)) still
 apply; where this document says that a rule of `site/DESIGN.md` no longer
 holds, this document wins until the pull request that rebuilds the site
 rewrites `site/DESIGN.md`.
@@ -24,17 +27,17 @@ rewrites `site/DESIGN.md`.
 
 Each line summarizes a decision recorded in "Decisions" of
 `docs/HANDOFF.md`, in "Presenting v3" of AGENTS.md or in the introduction of
-[the site proposal](site.md); the requests of 2026-12-07 that no record held
+[the site proposal](../site.md); the requests of 2026-12-07 that no record held
 before (the AI gateway as a topic of v3, the survey of design skills) are
 recorded here; the uses that v3 aims at are listed in
-[edge-control.md](edge-control.md), and the rule that public text names no
+[edge-control.md](../edge-control.md), and the rule that public text names no
 product of the owner's other businesses is recorded here. Lines marked "superseded" no longer hold after the decisions
 of 2026-12-08 (section 2).
 
 - 2026-10-04: rebuild the introduction site, unchanged since 2020, as part of
   the documentation work of the v3 plan; a design slightly cyber and leaning
   towards open source software and technology, with the design quality of
-  the owner's other sites as the bar ([site.md](site.md), introduction).
+  the owner's other sites as the bar ([site.md](../site.md), introduction).
 - 2026-11-01: build the site with Astro and the repository's own components,
   without Starlight; the phone layout is designed at 402 px. Show the uses
   that v3 aims at (MCP gateway and authorization, failover between model

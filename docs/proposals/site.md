@@ -3,14 +3,12 @@
 Status: decided on 2026-10-15 (section 7); the visual choices of step 2
 (2026-10-19) were replaced by the rebrand of 2026-12-08, whose rules are
 in `site/DESIGN.md` (section 4). The decisions of 2026-12-08 on the site as the
-site of a middleware OSS, and the handover of the site, are in
-[site-middleware-oss.md](site-middleware-oss.md). The current homepage
+site of a middleware OSS, and the handover of the site, are in the archived
+[site-middleware-oss.md](archive/site-middleware-oss.md). The current homepage
 direction below records the later adopted decisions. Steps 1 and 2 of
 section 6 are implemented (#591, #607), and step 3 (#617): the owner
 approved the definition and the first diagram on 2026-10-29 with two small
-fixes (section 7). Step 4 is implemented (#618 to #623), except the
-narrow drawing of the agent proxy endpoints diagram, which still joins
-the kinds of request with a line (should fix 1 of the review of #622).
+fixes (section 7). Step 4 is implemented (#618 to #623).
 The certificate lookup guide of 3.2 is added by #962, with a sample whose
 case connects with `openssl s_client`, and the observability guide of 3.2
 by #965, with a sample whose case builds `ngx_otel_module` and runs only
@@ -187,7 +185,7 @@ Docs, Agent proxy, Releases, Security, Contributing, GitHub.
 
 | Path | One line | Built from | New writing |
 |---|---|---|---|
-| `/` | what it is, who it is for, one example with its real output, three ways in | `README.md`; the example from a test that CI runs (3.3, item 8) | the definition (3.3); the example's test |
+| `/` | what it is, who it is for, one example with its real output, three ways in | `README.md`; the example from a test that CI runs (3.3, item 8, which no page shows now) | the definition (3.3); the example's test |
 | `/start/` | run nginx with a Ruby handler in Docker, then change it | install 5-A to 5-C | `compose.yaml` and the walk-through |
 | `/guides/install/` | images and packages once Pillar D ships them, dynamic module, build from source | [docs/install](../install/README.md) | tested versions table |
 | `/guides/<task>/` | one task per page: access control, routing, rate limit, observability with `ngx_otel_module`, certificate lookup, TCP and UDP | [docs/use_case](../use_case/README.md), `test/conf/` | rate limit, observability, certificate lookup; a sample per page and per use case (3.5) |
@@ -201,9 +199,14 @@ Docs, Agent proxy, Releases, Security, Contributing, GitHub.
 | `/contributing/` | proposing a change, PR template, tests, agents and people, where to ask | [AGENTS.md](../../AGENTS.md), [PR template](../../.github/PULL_REQUEST_TEMPLATE.md), docs/test | `CONTRIBUTING.md` |
 | `/v2/…` | the v2 pages, changed only by fixes | `docs/` on `master` (on `v2.x` after the promotion, 5.2) | a banner |
 
-### 3.3 Writing that does not exist yet
+### 3.3 The writing that the site added
 
-1. **The definition**, a draft for the owner to edit:
+Each item of this list was missing when the proposal was written. Items 1
+to 7 exist now, in the files that each item names; item 8 is no longer
+shown.
+
+1. **The definition**, a draft for the owner to edit (now the section
+   "What it is" of `README.md`):
 
    > ngx_mruby lets you write the decisions of an nginx server in Ruby. You
    > reference a Ruby script from nginx.conf, and nginx runs it with an
@@ -217,23 +220,30 @@ Docs, Agent proxy, Releases, Security, Contributing, GitHub.
 2. **Getting started**: a `compose.yaml` that builds nginx with ngx_mruby,
    with the expected output in its README (Pillar F). Until Pillar D
    publishes images, the first run compiles nginx and mruby, and the page
-   says how long that takes.
+   says how long that takes. Written: `examples/start/README.md` (`/start/`),
+   which still builds from source; the images of Pillar D exist since
+   #926, and "Installing the image" of `docs/install/README.md` describes
+   them.
 3. **Agent proxy**: what Ruby decides per request and what nginx relays, the
    protocol scope of decision 13, and the perf lane's instructions per
    request with their date. Claude Code and Codex are named as supported
    clients only after both have run against the reference proxy
    ([v3-plan section 8](./v3-plan.md#8-verification-before-implementation)).
+   Written: `docs/guides/agent-proxy.md`.
 4. **Releases**: the rule of #564 (each release file starts with the
    behavior changes), the branch table, and v2 support for twelve months
-   after v3.0.0 (decision 11).
+   after v3.0.0 (decision 11). Written: `docs/releases/README.md` and
+   "Supported versions" of `SECURITY.md`.
 5. **Security**: `SECURITY.md` plus the trust boundary of Pillar G: ngx_mruby
    executes code written by the operator, and injecting code for tenants is
-   out of scope.
+   out of scope. Written: `SECURITY.md` and
+   `docs/security/trust-boundary.md`.
 6. **Contributing**: a root `CONTRIBUTING.md`, where GitHub's community
    profile looks for it, pointing to `AGENTS.md`, the PR template and the
-   test documentation.
+   test documentation. Written: `CONTRIBUTING.md`.
 7. **Concepts**: one `mrb_state` per `http {}` block, with globals and
-   constants that persist in a worker, and the diagrams of 3.5.
+   constants that persist in a worker, and the diagrams of 3.5. Written:
+   `docs/concepts/` (lifetimes, request phases, filters, async).
 8. **The home page example**: a test of its own, written the way
    [docs/test](../test/README.md#add-a-test-as-a-fragment-and-a-case-file)
    describes: a `server {}` in `test/conf/conf.d/` on a port of its own,
@@ -242,7 +252,13 @@ Docs, Agent proxy, Releases, Security, Contributing, GitHub.
    file of expected output next to the script. The generator copies the
    configuration, the script and that file into the home page, so the page
    shows what `test.sh` checks, with the date of the last commit to those
-   files.
+   files. No page shows this example now: #668 (2026-10-30) put a sample
+   of the agent proxy in its place, and since #960 the home page shows
+   its capabilities, one quick start and the documentation, and no sample;
+   the nginx and Ruby examples are excerpts with links to their sources
+   and tests in `docs/guides/proxy-examples.md`. The test
+   (`test/t/cases/home_example.rb`, `test/conf/conf.d/70-home-example.conf`)
+   still runs as a test of a content handler.
 
 ### 3.4 Versions and languages
 
@@ -1673,7 +1689,9 @@ this section).
   the generated reference does.
 - **Q3. A live example on the home page.** No live endpoint: the home page
   shows the example that CI compares and its response, with the date of
-  the last change to those files (3.3, item 8), as recommended.
+  the last change to those files (3.3, item 8), as recommended. No live
+  endpoint is still the rule; the home page shows no example now (3.3,
+  item 8).
 - **Q4. URLs before v3.0.0.** 2.x under `/v2/` and 3.x at unprefixed paths,
   with the development banner of 3.4 from the launch, as recommended.
 - **Q5. The Google verification file.** Kept in `site/public/`, as

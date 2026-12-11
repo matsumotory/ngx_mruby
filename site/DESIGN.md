@@ -213,7 +213,7 @@ proxy and verification), `docs/proposals/edge-control.md` (purpose and
 use-case ledger), the 2026-12-08 clarification recorded in
 `docs/HANDOFF.md`, and the public
 [beta.1 design and implementation report](https://research.sakura.ad.jp/blog/ngx-mruby-v3-beta1-report).
-The historical usage survey in `docs/proposals/site-middleware-oss.md`
+The historical usage survey in `docs/proposals/archive/site-middleware-oss.md`
 informs compatibility and supporting documentation; it does not replace
 the adopted v3 direction with the priorities of past deployments.
 
@@ -417,7 +417,7 @@ An independent review and green checks do not replace that approval.
 ## Reference observations
 
 The middleware survey of 2026-12-08 is in
-`docs/proposals/site-middleware-oss.md`. This rebuild also inspected
+`docs/proposals/archive/site-middleware-oss.md`. This rebuild also inspected
 [the existing site](https://ngx.mruby.org/ja/),
 [Varnish](https://varnish.org/) and [H2O](https://h2o.examp1e.net/)
 in actual desktop and phone browsers on that date. Varnish gives direct
