@@ -228,10 +228,10 @@ The four standard cells build each link mode and each line of nginx
 
 | Cell | nginx | Module | OpenSSL | nginx runs |
 |---|---|---|---|---|
-| nginx 1.31.10, static module | 1.31.10 | static | `--with-openssl-src` | directly |
-| nginx 1.30.8, dynamic module | 1.30.8 | dynamic | the installed OpenSSL | directly |
-| the sanitizer cell | 1.31.10 | static | the installed OpenSSL | built with AddressSanitizer and UndefinedBehaviorSanitizer ([Running the tests under AddressSanitizer and UndefinedBehaviorSanitizer](#running-the-tests-under-addresssanitizer-and-undefinedbehaviorsanitizer)) |
-| the cell under valgrind | 1.31.10 | static | the installed OpenSSL | under valgrind ([valgrind in CI](#valgrind-in-ci)) |
+| nginx 1.31.11, static module | 1.31.11 | static | `--with-openssl-src` | directly |
+| nginx 1.30.9, dynamic module | 1.30.9 | dynamic | the installed OpenSSL | directly |
+| the sanitizer cell | 1.31.11 | static | the installed OpenSSL | built with AddressSanitizer and UndefinedBehaviorSanitizer ([Running the tests under AddressSanitizer and UndefinedBehaviorSanitizer](#running-the-tests-under-addresssanitizer-and-undefinedbehaviorsanitizer)) |
+| the cell under valgrind | 1.31.11 | static | the installed OpenSSL | under valgrind ([valgrind in CI](#valgrind-in-ci)) |
 
 The CI policy adopted on 2026-11-01 runs these four cells on pull requests
 instead of every cell. This covers both module modes, mainline and stable
@@ -240,7 +240,7 @@ Every cell builds OpenSSL 1.1.1w and installs it before it builds nginx;
 the first cell builds it into nginx as well (`--with-openssl-src`), the path of
 `configure.in` and `Makefile.in` that the cell under valgrind, the same
 nginx and module against the installed OpenSSL, does not take. Every cell
-(the 16 combinations of nginx 1.31.10, 1.30.8, 1.28.3 and 1.26.3, the
+(the 16 combinations of nginx 1.31.11, 1.30.9, 1.28.3 and 1.26.3, the
 static and the dynamic module, and `--with-openssl-src` or not, among them
 the cell under valgrind, and the sanitizer cell) still runs in the nightly
 run under valgrind, on the push of a tag, before a tag on the tip of the
@@ -262,7 +262,7 @@ version of the list `NGINX_VERSION` of `full_matrix` in
 include that version; only the nightly run and the runs of every cell do.
 nginx accepts different configurations and behaves differently in
 different versions (before 1.27.1, nginx refuses a stream `server` without
-a content handler, which 1.30.8 and 1.31.10 accept). A test configuration
+a content handler, which 1.30.9 and 1.31.11 accept). A test configuration
 under `test/conf/`, a case that writes its own configuration (under
 `test/t/cases/`, for example) and a change of the code can each depend on
 the version, so the run is not limited to some paths: without it, such a
@@ -893,9 +893,9 @@ cell. Which cells run nginx under valgrind depends on the run:
 - In a run that starts the `build` matrix, every cell or the four
   standard cells ([Which jobs a run starts](#which-jobs-a-run-starts)),
   one cell runs nginx under valgrind:
-  nginx 1.31.10, static module, without `--with-openssl-src` (the matrix
+  nginx 1.31.11, static module, without `--with-openssl-src` (the matrix
   gives it `VALGRIND_ON_EVERY_RUN`; in the whole matrix it is the job
-  `build (1.31.10)`). The other
+  `build (1.31.11)`). The other
   cells without a sanitizer run nginx directly (`NGINX_RUNNER=exec`), and
   the sanitizer cell runs nginx built with AddressSanitizer and
   UndefinedBehaviorSanitizer (see

@@ -14,7 +14,7 @@ name: test
 # - a ready pull request: by the kind of the files that its merge commit
 #   changes against the base. A change of the code (or of a file of no
 #   category) runs the four standard cells of the build matrix (nginx
-#   1.31.10 with the static module, 1.30.8 with the dynamic module, the
+#   1.31.11 with the static module, 1.30.9 with the dynamic module, the
 #   sanitizer cell and the cell under valgrind) and perf; a change of the
 #   tests alone runs the same four cells (and perf when its own files
 #   changed); any other change runs none of them. The label full-matrix
@@ -145,25 +145,25 @@ jobs:
           # versions and options below, the cell that runs nginx under
           # valgrind on every run (VALGRIND_ON_EVERY_RUN; GitHub leaves a key
           # that include adds to a combination out of the job name, so it is
-          # the job "build (1.31.10)") and the sanitizer cell: nginx, ngx_mruby
+          # the job "build (1.31.11)") and the sanitizer cell: nginx, ngx_mruby
           # and mruby built with AddressSanitizer (LeakSanitizer included) and
           # UndefinedBehaviorSanitizer, which runs nginx directly, because
           # valgrind does not work with ASan. standard: four cells that
           # build both link modes and both nginx lines once, with both
-          # memory checks: nginx 1.31.10 with the static module and
-          # --with-openssl-src (the cell under valgrind builds 1.31.10 static
+          # memory checks: nginx 1.31.11 with the static module and
+          # --with-openssl-src (the cell under valgrind builds 1.31.11 static
           # against the installed OpenSSL, so this cell takes the other
-          # OpenSSL path of configure.in and Makefile.in), 1.30.8 with the
+          # OpenSSL path of configure.in and Makefile.in), 1.30.9 with the
           # dynamic module, the sanitizer cell and the cell under valgrind.
           full_matrix=$(jq -c . <<'JSON'
           {
-            "NGINX_VERSION": ["1.31.10", "1.30.8", "1.28.3", "1.26.3"],
+            "NGINX_VERSION": ["1.31.11", "1.30.9", "1.28.3", "1.26.3"],
             "BUILD_DYNAMIC_MODULE": ["", "TRUE"],
             "BUILD_WITH_OPENSSL_SRC": ["", "TRUE"],
             "SANITIZER": [""],
             "include": [
-              {"NGINX_VERSION": "1.31.10", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "", "VALGRIND_ON_EVERY_RUN": "valgrind"},
-              {"NGINX_VERSION": "1.31.10", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "address,undefined"}
+              {"NGINX_VERSION": "1.31.11", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "", "VALGRIND_ON_EVERY_RUN": "valgrind"},
+              {"NGINX_VERSION": "1.31.11", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "address,undefined"}
             ]
           }
           JSON
@@ -171,10 +171,10 @@ jobs:
           standard_matrix=$(jq -c . <<'JSON'
           {
             "include": [
-              {"NGINX_VERSION": "1.31.10", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "TRUE", "SANITIZER": ""},
-              {"NGINX_VERSION": "1.30.8", "BUILD_DYNAMIC_MODULE": "TRUE", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": ""},
-              {"NGINX_VERSION": "1.31.10", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "address,undefined"},
-              {"NGINX_VERSION": "1.31.10", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "", "VALGRIND_ON_EVERY_RUN": "valgrind"}
+              {"NGINX_VERSION": "1.31.11", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "TRUE", "SANITIZER": ""},
+              {"NGINX_VERSION": "1.30.9", "BUILD_DYNAMIC_MODULE": "TRUE", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": ""},
+              {"NGINX_VERSION": "1.31.11", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "address,undefined"},
+              {"NGINX_VERSION": "1.31.11", "BUILD_DYNAMIC_MODULE": "", "BUILD_WITH_OPENSSL_SRC": "", "SANITIZER": "", "VALGRIND_ON_EVERY_RUN": "valgrind"}
             ]
           }
           JSON
