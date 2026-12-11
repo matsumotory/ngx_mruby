@@ -4,13 +4,22 @@
 // equivalent public GitHub policy/SHA check; a session can also run it by
 // hand ("The site" in AGENTS.md).
 //
-//   node scripts/check-live.mjs [--dist DIR] [--url URL] [--no-gh] [--no-lighthouse]
+//   node scripts/check-live.mjs [--dist DIR] [--url URL] [--wait SECONDS] [--no-gh] [--no-lighthouse]
 //
 // - https://ngx.mruby.org/ answers 200, and its body is the index.html of
 //   the built site in --dist (default site/dist). Build the commit that the
 //   deployment came from first (the last line of the output prints the
 //   commit of the latest deployment), since the last-updated dates and the
-//   example's commit differ between commits;
+//   example's commit differ between commits. Right after a deploy, the CDN
+//   in front of GitHub Pages can still answer with its copy of the earlier
+//   build: the page carries cache-control: max-age=600, the CDN does not
+//   honor the request's cache-control: no-cache, and it ignores the query
+//   string, so neither reaches the new build. A rebuild of the same commit
+//   (after every release) differs from the cached copy only in a few bytes.
+//   The check therefore fetches the page again every 30 seconds while the
+//   body differs, for up to --wait seconds (default 600, the max-age; 0
+//   fetches once), prints each attempt with the cache headers of the
+//   answer, and fails when the body still differs after the last one;
 // - http://ngx.mruby.org/ answers with a redirect (301 or 308) to
 //   https://ngx.mruby.org/ (Enforce HTTPS);
 // - each file of VERBATIM_FILES (the Google verification file) answers 200
@@ -36,15 +45,16 @@ const BRANCH = 'next';
 
 function args() {
   const a = process.argv.slice(2);
-  const out = { dist: distDir, url: 'https://ngx.mruby.org', gh: true, lighthouse: true };
+  const out = { dist: distDir, url: 'https://ngx.mruby.org', wait: 600, gh: true, lighthouse: true };
   for (let i = 0; i < a.length; i++) {
     if (a[i] === '--dist' && i + 1 < a.length) out.dist = path.resolve(a[++i]);
     else if (a[i] === '--url' && i + 1 < a.length) out.url = a[++i].replace(/\/$/, '');
+    else if (a[i] === '--wait' && i + 1 < a.length && /^\d+$/.test(a[i + 1])) out.wait = Number(a[++i]);
     else if (a[i] === '--no-gh') out.gh = false;
     else if (a[i] === '--no-lighthouse') out.lighthouse = false;
     else {
       console.error(`check-live.mjs: unknown argument ${a[i]}`);
-      console.error('usage: node scripts/check-live.mjs [--dist DIR] [--url URL] [--no-gh] [--no-lighthouse]');
+      console.error('usage: node scripts/check-live.mjs [--dist DIR] [--url URL] [--wait SECONDS] [--no-gh] [--no-lighthouse]');
       process.exit(2);
     }
   }
@@ -60,14 +70,30 @@ const get = async (url, redirect = 'follow') => {
   return { response, body: Buffer.from(await response.arrayBuffer()) };
 };
 
-// The home page and the deployed index.html.
+// The home page and the deployed index.html. While the answer is not the
+// build (a copy of the earlier build that the CDN or the origin still
+// serves), fetch it again every RETRY_INTERVAL until opt.wait seconds have
+// passed since the first attempt (see the top of this file).
+const RETRY_INTERVAL = 30;
 {
-  const { response, body } = await get(`${opt.url}/`);
-  if (response.status !== 200) problems.push(`${opt.url}/: status ${response.status}, not 200`);
   const local = path.join(opt.dist, 'index.html');
-  if (!fs.existsSync(local)) problems.push(`${local} is missing: build the deployed commit first, or pass --dist`);
-  else if (!body.equals(fs.readFileSync(local))) {
-    problems.push(`${opt.url}/: the body (${body.length} bytes, SHA-256 ${sha256(body)}) differs from ${local} (${fs.statSync(local).size} bytes): is --dist the build of the deployed commit?`);
+  const want = fs.existsSync(local) ? fs.readFileSync(local) : null;
+  if (!want) problems.push(`${local} is missing: build the deployed commit first, or pass --dist`);
+  const started = Date.now();
+  let response, body;
+  for (let attempt = 1; ; attempt++) {
+    ({ response, body } = await get(`${opt.url}/`));
+    const elapsed = Math.round((Date.now() - started) / 1000);
+    const matches = response.status === 200 && want !== null && body.equals(want);
+    const cache = ['x-cache', 'age', 'etag', 'last-modified'].map((h) => `${h} ${response.headers.get(h) ?? '-'}`).join(', ');
+    console.log(`${opt.url}/ attempt ${attempt} at ${elapsed} s: ${response.status}, ${body.length} bytes, SHA-256 ${sha256(body)}, ${want === null ? 'no build to compare' : matches ? 'the build' : 'not the build'} (${cache})`);
+    const left = opt.wait - elapsed;
+    if (matches || want === null || left <= 0) break;
+    await new Promise((resolve) => setTimeout(resolve, Math.min(RETRY_INTERVAL, left) * 1000));
+  }
+  if (response.status !== 200) problems.push(`${opt.url}/: status ${response.status}, not 200`);
+  if (want !== null && !body.equals(want)) {
+    problems.push(`${opt.url}/: the body (${body.length} bytes, SHA-256 ${sha256(body)}) differs from ${local} (${want.length} bytes) after ${opt.wait} s of attempts: is --dist the build of the deployed commit?`);
   }
   notes.push(`${opt.url}/ ${response.status}, ${body.length} bytes`);
 }
