@@ -9,7 +9,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium, webkit } from 'playwright';
-import { PATTERNS, PHONE } from './lib/patterns.mjs';
+import { PATTERNS } from './lib/patterns.mjs';
+import { livePagesFor } from './lib/live-pages.mjs';
 import { serve } from './lib/serve.mjs';
 import { readOnlyContext } from './lib/read-only-browser.mjs';
 import { BADGE_FIXTURES, projectBadges } from './lib/project-badges.mjs';
@@ -136,6 +137,9 @@ async function visitContext(engine, width, height, lang, pages) {
 // The URLs to wait for, or null when the failure is not one to retry: any
 // 4xx, page exception, blocked request, HTML that differs from the
 // artifact, error of the request interception, or error of another origin.
+// HTML that differs is not waited for here: in site.yml, check-live.mjs
+// runs before this script and waits, within its own limit, until every
+// page of lib/live-pages.mjs answers the artifact's bytes.
 function retryableUrls({ issues, blocked, htmlDiffers, closeFailed }) {
   if (local || !issues.length || blocked.length || htmlDiffers || closeFailed) return null;
   const sameOrigin = url => new URL(url).origin === origin;
@@ -178,12 +182,7 @@ try {
   for (const { engine, width, height } of PATTERNS) {
     browser = await { chromium, webkit }[engine].launch();
     for (const lang of ['en', 'ja']) {
-      const pages = [
-        ['home', lang === 'ja' ? '/ja/' : '/'],
-        ['proxy-examples', lang === 'ja' ? '/ja/guides/proxy-examples/' : '/guides/proxy-examples/'],
-        ['v2-entry', lang === 'ja' ? '/v2/ja/' : '/v2/'],
-        ...(width === PHONE.width ? [['start', lang === 'ja' ? '/ja/start/' : '/start/'], ['docs', lang === 'ja' ? '/ja/docs/' : '/docs/']] : []),
-      ];
+      const pages = livePagesFor(lang, width);
       const name = `${engine}-${lang}-${width}`;
       let result = await visitContext(engine, width, height, lang, pages);
       const urls = result.failure && retryableUrls(result);
