@@ -11,9 +11,10 @@ result. Read the release notes of the v2 releases newer than the version
 you run first ([docs/releases](../releases/)).
 
 ngx_mruby v2 bundles mruby 3.3.0. ngx_mruby v3, in development,
-bundles mruby 4.1.1, a security release of mruby 4.1, which the v3 plan
-(`docs/proposals/v3-plan.md`, section 7, decision 1) sets as the mruby of
-v3. The pre-releases up to `v3.0.0-alpha.5` bundle 4.1.0-rc2, which
+bundles mruby 4.1.1, a security release of mruby 4.1. The v3 plan
+(`docs/proposals/v3-plan.md`, section 7, decision 1) sets mruby 4.1.0 as
+the mruby of v3, and records that `next` moved to 4.1.1 in #988. The
+pre-releases up to `v3.0.0-alpha.5` bundle 4.1.0-rc2, which
 differs from 4.1.0 only in its version string, release date and
 documentation. `v3.0.0-beta.1` and `v3.0.0-rc.1` bundle 4.1.0; mruby's
 release notes of 4.1.1 say that it changes nothing in 4.1.0 but fixes
