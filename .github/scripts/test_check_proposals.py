@@ -37,7 +37,10 @@ class Repo:
             }
         )
         if date:
-            env["GIT_AUTHOR_DATE"] = env["GIT_COMMITTER_DATE"] = date + "T12:00:00+00:00"
+            # A day alone is noon in UTC; a full time keeps its offset.
+            if "T" not in date:
+                date += "T12:00:00+00:00"
+            env["GIT_AUTHOR_DATE"] = env["GIT_COMMITTER_DATE"] = date
         subprocess.run(["git", "-C", self.root] + list(args), check=True, env=env, capture_output=True)
 
     def write(self, name, text, date):
@@ -166,6 +169,59 @@ class CheckProposalsTest(unittest.TestCase):
         self.repo.write("a.md", COMPLETE, "2026-11-28")
         _, found = self.check()
         self.assertEqual(found, {})
+
+    def test_commit_date_is_in_utc(self):
+        # 00:30 on 2026-11-28 at +09:00 is 15:30 on 2026-11-27 in UTC,
+        # 15 days before TODAY, which is a day in UTC too. The date in the
+        # committer's offset (2026-11-28) would make it 14 days.
+        self.repo.write("a.md", COMPLETE, "2026-11-28T00:30:00+09:00")
+        out, found = self.check()
+        self.assertIn("a.md", found)
+        self.assertIn("no commit changed it for 15 days (the last on 2026-11-27)", found["a.md"])
+        self.assertIn("| `a.md` | in progress. | 2026-11-27 |", out)
+
+    def test_fenced_next_step_does_not_count(self):
+        self.repo.write(
+            "a.md",
+            """
+            # A proposal
+
+            Status: in progress.
+
+            ```text
+            Next step: an example inside a fence, so it does not count.
+            ```
+
+            ## 1. Body
+            """,
+            "2026-12-10",
+        )
+        out, found = self.check()
+        self.assertIn("a.md", found)
+        self.assertIn("it names no next step and no wait", found["a.md"])
+        self.assertNotIn("an example inside a fence", out)
+
+    def test_fenced_heading_does_not_end_the_preamble(self):
+        self.repo.write(
+            "a.md",
+            """
+            # A proposal
+
+            Status: in progress.
+
+            ```markdown
+            ## An example heading inside a fence
+            ```
+
+            Next step: the first piece of work.
+
+            ## 1. Body
+            """,
+            "2026-12-10",
+        )
+        out, found = self.check()
+        self.assertEqual(found, {})
+        self.assertIn("| `a.md` | in progress. | 2026-12-10 | Next step: the first piece of work. | (none) |", out)
 
     def test_days_option(self):
         self.repo.write("a.md", COMPLETE, "2026-12-10")

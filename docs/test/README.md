@@ -872,14 +872,24 @@ in progress (`archive/` is not read), and, from the text before its first
 `##` heading, the paragraph that starts with `Status:` and the paragraphs
 that start with `Next step:` or `Waits for:`, with the latest date
 (`YYYY-MM-DD`) in them. From git it takes the date of the last commit that
-changed the file (`git log -1 --format=%cs`), so the job checks out the
-whole history. The report has a table of the proposals with these values,
+changed the file, in UTC like the day of the report (`TZ=UTC0 git log -1
+--date=format-local:%Y-%m-%d --format=%cd`), so the job checks out the
+whole history. Lines inside a code fence are not read: a fenced line that
+starts with `Next step:` names no next step, and a fenced `##` line is not
+a heading. The report has a table of the proposals with these values,
 and a list of those that need a decision, with the reason for each:
 
 - the date that the proposal names has passed (it is before the day of the
   run, in UTC);
 - no commit changed it for more than 14 days;
 - it names no next step and no wait.
+
+A step after the report writes one warning annotation for each proposal in
+the list, so that the page of the run and `gh run view <id>` show them
+without the summary. A run that succeeds sends no notification: the report
+is read at the start of work, with the steps of "Proposals" in
+`AGENTS.md` (the latest run, or the script on a checkout of `next` when
+there is no recent run).
 
 The script exits with 0 whatever the report finds; the job fails only when
 the script or its test cannot run (a usage error, a file or history that

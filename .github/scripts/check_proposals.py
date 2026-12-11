@@ -16,8 +16,12 @@ the rejected ones, which it does not read. From the text before the first
   in those paragraphs. AGENTS.md lets them name a date only for work that
   can be done only at that time, so every date there is read as such a date;
 
-and from git the date of the last commit that changed the file
-(git log -1 --format=%cs). It prints, in Markdown, a table of the proposals
+and from git the date in UTC of the last commit that changed the file
+(TZ=UTC0 git log -1 --date=format-local:%Y-%m-%d --format=%cd), so that
+it and TODAY are dates of the same time zone. Lines inside a code fence
+(```) are not read: a fenced line that starts with "Next step:" names no
+next step, and a fenced line that starts with "## " is not a heading. It
+prints, in Markdown, a table of the proposals
 and then the list of those that need a decision, each with its reasons:
 
 - its date has passed (the date is before TODAY);
@@ -57,9 +61,18 @@ def preamble_paragraphs(text):
     current = []
     in_code = False
     for line in text.splitlines():
+        # A fenced block is an example, not a part of the proposal's
+        # state: its lines, and the fences, are left out, and a fence ends
+        # the paragraph before it.
         if line.startswith("```"):
             in_code = not in_code
-        if not in_code and line.startswith("## "):
+            if current:
+                paragraphs.append(" ".join(current))
+                current = []
+            continue
+        if in_code:
+            continue
+        if line.startswith("## "):
             break
         stripped = line.strip()
         # A blank line ends a paragraph, and so does a line that starts
@@ -96,12 +109,19 @@ def named_date(paragraphs):
 
 def last_commit(path):
     directory, name = os.path.split(path)
+    # %cs would give the date in the committer's own offset; the date in
+    # UTC is of the same time zone as TODAY.
+    env = dict(os.environ, TZ="UTC0")
     try:
         result = subprocess.run(
-            ["git", "-C", directory or ".", "log", "-1", "--format=%cs", "--", name],
+            [
+                "git", "-C", directory or ".", "log", "-1",
+                "--date=format-local:%Y-%m-%d", "--format=%cd", "--", name,
+            ],
             capture_output=True,
             text=True,
             check=False,
+            env=env,
         )
     except OSError as error:
         raise ReadError("git: %s" % error)
@@ -204,7 +224,7 @@ def parse_args(argv):
         description="Report the proposals that need a decision. Exits with 0 whatever it finds."
     )
     parser.add_argument("--dir", default="docs/proposals", help="the directory of the proposals")
-    parser.add_argument("--today", help="the date of the report (YYYY-MM-DD); default: today in UTC")
+    parser.add_argument("--today", help="the date of the report (YYYY-MM-DD); default: today in UTC, the time zone of the commit dates")
     parser.add_argument("--days", type=int, default=14, help="days without a commit before a proposal is listed")
     args = parser.parse_args(argv)
     if args.today:

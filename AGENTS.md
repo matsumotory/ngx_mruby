@@ -757,7 +757,9 @@ How it is kept:
   scope, decisions or validation. Use the repository and the PR, following
   [Continuing shared work](docs/DEVELOPMENT.md#continuing-shared-work).
 - At the start or resumption of work, check the current branch heads, open
-  PRs and their latest comments before starting a queue item. Before
+  PRs and their latest comments, and read the latest report of the
+  proposals (the steps are in "Proposals" below), before starting a queue
+  item. Before
   continuing work that was started elsewhere, confirm from the latest
   checkpoint of the PR that the work stopped at the branch's current head,
   and preserve the previous worktree and uncommitted changes. One
@@ -826,10 +828,19 @@ being done. These rules keep it a list of the work in progress:
   `.github/scripts/check_proposals.py` on `next`, read-only, and its job
   summary lists the proposals in progress whose date has passed, that no
   commit changed for more than 14 days, or that name no next step and no
-  wait, with the reason for each ("Proposals" in `docs/test/README.md`).
-  The session that reads the report decides on the same day, for each
-  proposal in the list, to finish it (do the next step now, or correct
-  its paragraph) or to reject it.
+  wait, with the reason for each and a warning annotation for each
+  ("Proposals" in `docs/test/README.md`). The session that reads the
+  report decides on the same day, for each proposal in the list, to finish
+  it (do the next step now, or correct its paragraph) or to reject it.
+- A run that succeeds sends no notification, so the report is read at the
+  start or resumption of work ("Session handoff"): `gh run list --workflow
+  proposals.yml --limit 1` gives the latest run, from whichever branch it
+  started, and `gh run view <id>` shows its annotations (`gh run view <id>
+  --log` the whole report). When there is no run, or the latest is more
+  than seven days old (GitHub runs the schedule only once the workflow is
+  on `master`), run `python3 .github/scripts/check_proposals.py` on a
+  checkout of `next` with its whole history instead: it prints the same
+  report.
 - The check never fails because of what it finds, and no pull request
   runs it: a failing check would stop pull requests that have nothing to
   do with the proposals. The author of a pull request that changes the

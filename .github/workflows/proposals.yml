@@ -4,9 +4,11 @@ name: proposals
 # in docs/test/README.md). .github/scripts/check_proposals.py reads
 # docs/proposals/ of next and lists, in the job summary, the proposals
 # whose date has passed, that no commit changed for more than 14 days, or
-# that name no next step and no wait, with the reason for each. The session
-# that reads the report decides on the same day to finish or to reject each
-# proposal in the list.
+# that name no next step and no wait, with the reason for each, and adds a
+# warning annotation for each of them. The session that reads the report
+# decides on the same day to finish or to reject each proposal in the list;
+# "Proposals" in AGENTS.md says how the report is read at the start of
+# work.
 #
 # The report is information, not a gate: the job fails only when the script
 # or its test cannot run, never because of what the report finds, and no
@@ -63,3 +65,13 @@ jobs:
           python3 .github/scripts/check_proposals.py > proposals-report.md
           cat proposals-report.md >> "${GITHUB_STEP_SUMMARY}"
           cat proposals-report.md
+
+      # One warning annotation for each proposal in the list, as gem-heads
+      # does for a moved head: a run that succeeds sends no notification,
+      # and the annotations show on the page of the run and in `gh run
+      # view` without opening the summary. The items of the list are the
+      # only lines of the report that start with "- `"; "%" is escaped as
+      # the syntax of workflow commands asks.
+      - name: Annotate the proposals that need a decision
+        run: |
+          sed -n -e 's/%/%25/g' -e 's/^- `\([^`]*\)`: \(.*\)$/::warning title=proposal needs a decision::\1: \2/p' proposals-report.md
