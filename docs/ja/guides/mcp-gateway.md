@@ -25,8 +25,13 @@ Originを検証し、[MCPの認可契約](https://modelcontextprotocol.io/specif
 - [HTTP振り分け](routing.md): リクエストから設定済みのupstreamを選ぶ。
 - [モデルAPIの中継の実例](agent-proxy.md): nginxの接続制限、認証情報の差し替え、バイトを保つ中継。モデルAPIのモックで検証しています。
 - [リクエストのフェーズ](../concepts/request-phases.md): nginx内でRubyが動く位置。
+- [JSONボディから値を読む](body-json.md): `Nginx::Request#body_json`は、JSON-RPCのリクエストの`method`や`params.name`のような値を、ボディ全体をRubyのStringにせずに読みます。
+- [レスポンスボディを読む](body-reader.md): `mruby_output_body_reader`は、長さが分からないレスポンスを、chunkedのものも含めて`max_size`まで読みます。そのあいだもバイトはそのままクライアントへ送られます。テストでは、MCPサーバーの代わりのserverが返す`tools/list`の応答から、ツールの名前を読みます。
+- [SSEから使用量を読む](event-filter.md): `mruby_output_event_filter`は、SSEのストリームのうち指定した名前のイベントを、読むだけの形でRubyに渡します。
+- [shared dict](../../directives/README.md#mruby_shared_dict): 1台のホストのすべてのワーカーが共有し、リロードの後も残るカウンタや値を置けます。shared dictは、nginxの共有メモリに置くキーバリューストアで、すべてのワーカーが読み書きできます。
+- [OpenTelemetryでリクエストを追跡する](observability.md): `ngx_otel_module`が、logハンドラの設定した値を属性に入れたspanを、リクエストごとにコレクターへ送ります。
 
-これらのテストは個々の仕組みを検証したもので、MCP互換性の証明ではありません。接続制限は同時実行の制御であり、月間利用量やトークン課金ではありません。長時間の購読と短いMCPツール呼び出しを、意図せず同じ枠で数えないようにします。upstreamのレスポンスの[最初のバイトまでのタイムアウト](../../directives/README.md#mruby_upstream_first_byte_timeout)は`next`で使えます。共有利用量集計とイベント単位の処理はv3系の予定です。実装状況はモデルAPIの中継のガイドで確認できます。
+これらのテストは個々の仕組みを検証したもので、MCP互換性の証明ではありません。接続制限は同時実行の制御であり、月間利用量やトークン課金ではありません。長時間の購読と短いMCPツール呼び出しを、意図せず同じ枠で数えないようにします。upstreamのレスポンスの[最初のバイトまでのタイムアウト](../../directives/README.md#mruby_upstream_first_byte_timeout)は`next`で使えます。複数のホストで共有する予算、ワーカータイマー、ノンブロッキングなソケットAPIは、v3系の予定です。実装状況はモデルAPIの中継のガイドで確認できます。
 
 ## 実例の検証項目
 

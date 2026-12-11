@@ -141,7 +141,13 @@ sending prompts or credentials to a collector. Today's log handler can record
 request metadata. It cannot wait for a network response: `Nginx::Async` is
 rejected in the log phase, and a blocking client stalls the worker.
 
-The planned exporter uses a bounded worker queue and a worker timer over a
+What runs today sends a trace without network work in Ruby.
+[Trace requests with OpenTelemetry](observability.md) has the SSE event filter
+read the usage of a streamed answer and a log handler put it into variables
+that `ngx_otel_module` sends as attributes of the request's span; a test checks
+the span that a collector gets.
+
+For events that Ruby collects and sends itself, the planned exporter uses a bounded worker queue and a worker timer over a
 non-blocking transport. Define overflow, sampling, shutdown and delivery-failure
 behavior before implementing it. Metrics may be dropped with a counter; an
 audit trail that requires durable delivery needs a separate explicit contract.
