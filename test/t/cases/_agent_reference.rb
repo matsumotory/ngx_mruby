@@ -18,6 +18,12 @@
 # request with the X-Request-Id ID, and "log_generated_id=LINE" the line of
 # the request without X-Request-Id, whose id nginx generates ($request_id,
 # 32 hexadecimal digits).
+#
+# The proxy charges a stream in its log handler, which runs after the last
+# byte has gone to the client, so the next request can reach the other worker
+# before the charge. nginx writes the line of the access log after the log
+# handlers of ngx_mruby have run: a request that depends on the budget that a
+# stream used up is sent once that line is there (wait_for_charge).
 require 'json'
 require 'net/http'
 require_relative '../../soak/mock_llm'
@@ -74,6 +80,21 @@ def reference_request(port, method, path, headers, body = nil)
   end
 end
 
+# The lines of the access log that nginx has written to the end.
+def log_lines(log)
+  return [] unless File.exist?(log)
+
+  File.readlines(log).select { |line| line.end_with?("\n") }.map(&:chomp)
+end
+
+# Waits until the access log has the line of the request with this id: its
+# log handler has then charged it. Fails after LIMIT seconds (wait_until).
+def wait_for_charge(log, id)
+  wait_until("the line of the request #{id} in the access log") do
+    log_lines(log).any? { |line| JSON.parse(line)['id'] == id }
+  end
+end
+
 def run_agent_reference(nginx)
   port = MODES['agent_reference'][:http][0]
   mock = MockLLM::Server.new([MOCK_A, MOCK_B]).start
@@ -90,6 +111,7 @@ def run_agent_reference(nginx)
   out 'workers', workers.join(',')
   out 'master', nginx.pid
   out 'pid_file', nginx.pid_file
+  log = nginx.prefix_path('agent.log')
 
   ids = []
   # Sends a request with the X-Request-Id key and prints what it got. With
@@ -171,6 +193,7 @@ def run_agent_reference(nginx)
   body = MockLLM.request_body(256, model: 'mock-claude-small', stream: true)
   send.call('budget', '/v1/messages', trial.merge('x-mock-events' => '200'), body,
             expected: MockLLM.stream_body(body, events: 200))
+  wait_for_charge(log, 'budget')
   answered_by = []
   rounds = 0
   until answered_by.uniq.size == 2 || rounds == 25
@@ -198,11 +221,11 @@ def run_agent_reference(nginx)
   send.call('shared_responses', '/v1/responses',
             shared.merge('x-mock-events' => '150', 'x-mock-cache-write' => '300', 'x-mock-cache-write-long' => '100'), body,
             expected: MockLLM.stream_body(body, api: :responses, events: 150, cache: MockLLM::Cache.new(300, 100, 0)))
+  wait_for_charge(log, 'shared_responses')
   send.call('shared_messages', '/v1/messages', shared, MockLLM.request_body(256, model: 'mock-claude-small', stream: true))
 
-  log = nginx.prefix_path('agent.log')
   lines = wait_until('a line in the access log for each request') do
-    all = File.exist?(log) ? File.readlines(log, chomp: true) : []
+    all = log_lines(log)
     all if all.size >= ids.size
   end
   out 'log_lines', lines.size
