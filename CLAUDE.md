@@ -23,4 +23,7 @@
   the conditions in AGENTS.md hold ("Branches and pull requests" in AGENTS.md says
   what a draft, ready and the recorded CI result mean). Publish a release (and
   its tag) only after the owner's go-ahead for that release, as "Branches and
-  pull requests" in AGENTS.md says; never publish an advisory.
+  pull requests" in AGENTS.md says. The merge of a fix from an advisory's private
+  fork and the publication of an advisory need a go-ahead as well: ask for it, then
+  do them yourself in a browser that is signed in to GitHub ("Security fixes" in
+  `docs/releases/README.md`).
