@@ -60,11 +60,12 @@ nginx event-driven operations. See the [API reference](../class_and_method/READM
 
 Here is the list of the mrbgems that the default build_config.rb builds.
 
-- full-core gembox: every core mrbgem of the bundled mruby except mruby-bin-debugger and mruby-test, for example mruby-io, mruby-pack (pack, unpack...), mruby-sleep (sleep, usleep...), mruby-random, mruby-socket, mruby-time and mruby-print
-- mruby-env: use environment value
-- mruby-dir: Dir class
+- [ngx-mruby-core.gembox](https://github.com/matsumotory/ngx_mruby/blob/master/mrbgems/ngx-mruby-core.gembox): the core mrbgems of the bundled mruby that full-core named in mruby 3.3, for example mruby-io, mruby-pack (pack, unpack...), mruby-sleep (sleep, usleep...), mruby-random, mruby-socket, mruby-time and mruby-print
+- [mruby3-compat](https://github.com/matsumotory/ngx_mruby/blob/master/mrbgems/mruby3-compat/README.md): the behavior of mruby 3.3, which ngx_mruby 2.x bundled up to 2.7.21, for scripts and for gems written in C. Its README says how a build_config.rb of your own takes it
+- mruby-env: use environment value (core mrbgem)
+- mruby-dir: Dir class (core mrbgem)
 - mruby-digest: MD5, RMD160, SHA1, SHA256, SHA384, SHA512 and HMAC Digests
-- mruby-process: Process ::fork, ::kill, ::pid, ::ppid, ::waitpid...
+- mruby-process (core mrbgem) and [v2-compat](https://github.com/matsumotory/ngx_mruby/blob/master/mrbgems/v2-compat): Process ::fork, ::kill, ::pid, ::ppid, ::waitpid...
 - mruby-json: JSON::parse, JSON::stringify
 - mruby-onig-regexp: regexp engine
 - mruby-redis: Redis#set, get, [], []=... The build of the gem clones the hiredis library at the tag v1.5.0, checks its commit, and links it statically ([matsumotory/mruby-redis#108](https://github.com/matsumotory/mruby-redis/pull/108)); the build also clones matsumotory/mruby-pointer, which the gem depends on. The default build left the gem out in 2.7.1, because the build of the gem cloned hiredis from an unpinned branch, which broke the build of ngx_mruby, and includes it again since 2.7.2 (see "Redis is in the default build again" in [the 2.7.2 release notes](../releases/v2.7.2.md)). A script that calls Redis needs a running Redis server, and the gem waits for each answer of the server in the worker (it uses the blocking API of hiredis), so the worker serves no other request meanwhile. The examples that use Redis (in the README and in [Use Case](../use_case)) and the client of the auto-ssl mrbgem need the gem.

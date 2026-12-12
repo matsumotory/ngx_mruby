@@ -64,13 +64,13 @@ for APIs.
 You can use the following classes with default build configuration.
 
 - [Cache Class](https://github.com/matsumotory/mruby-localmemcache)
-- [Dir class](https://github.com/iij/mruby-dir)
+- [Dir class](https://github.com/matsumotory/ngx_mruby/tree/master/mruby/mrbgems/mruby-dir)
 - [Digest Class](https://github.com/iij/mruby-digest)
-- [ENV class](https://github.com/iij/mruby-env)
+- [ENV class](https://github.com/matsumotory/ngx_mruby/tree/master/mruby/mrbgems/mruby-env)
 - [JSON Class](https://github.com/mattn/mruby-json)
 - [Mutex class](https://github.com/matsumotory/mruby-mutex)
 - [OnigRegexp Class and Regexp Engine](https://github.com/mattn/mruby-onig-regexp)
-- [Process Class](https://github.com/iij/mruby-process)
+- [Process Class](https://github.com/matsumotory/ngx_mruby/tree/master/mruby/mrbgems/mruby-process)
 - [Redis Class](https://github.com/matsumotory/mruby-redis)
 - [SecureRandom Class](https://github.com/monochromegane/mruby-secure-random)
 - [Userdata Class](https://github.com/matsumotory/mruby-userdata)
@@ -79,9 +79,9 @@ You can use the following classes with default build configuration.
 
 The `Redis` class was left out of the default build in 2.7.1 and is in it again since 2.7.2 (see "Redis is in the default build again" in [the 2.7.2 release notes](../releases/v2.7.2.md)).
 
-You can also use classes embedded by
-[default.gembox](https://github.com/matsumotory/ngx_mruby/blob/master/mruby/mrbgems/default.gembox) and
-[full-core.gembox](https://github.com/matsumotory/ngx_mruby/blob/master/mruby/mrbgems/full-core.gembox).
+You can also use the classes of the core gems that
+[ngx-mruby-core.gembox](https://github.com/matsumotory/ngx_mruby/blob/master/mrbgems/ngx-mruby-core.gembox) names. They behave as in
+mruby 3.3, which 2.x bundled up to 2.7.21; [mruby3-compat](https://github.com/matsumotory/ngx_mruby/blob/master/mrbgems/mruby3-compat/README.md) lists what differs.
 
 # Kernel Module
 
@@ -229,18 +229,13 @@ location /foo {
 }
 ```
 
-In 2.x, a `return` inside a block or inside the body of `for` at the top
-level of handler code does not return from the handler: mruby 3.3.0, which
-2.x bundles, raises `LocalJumpError` (`unexpected return`) there, and
-error.log records it as `mrb_run failed`. The handler then fails as after any
-other exception: a rewrite or content handler answers 500, and the output
-that the code wrote before the `return` is not sent (2.7.0 sent it with 200;
-see [Nginx.rputs](#nginxrputsstring)). Calling `Nginx.return` there does not
-end the code either: it sets the status, and the code after the block still
-runs. To end the handler from a block, leave the block with `break` and
-`return` at the top level of the code, or put the code in a method (or in a
-lambda, `->() do ... end.call`) and call it, so that the `return` returns
-from the method or the lambda:
+A `return` inside a block or inside the body of `for` at the top level of
+handler code ends the code as well since 2.7.22. Up to 2.7.21, which bundled
+mruby 3.3.0, it raised `LocalJumpError` (`unexpected return`), and a rewrite or
+content handler answered 500. Calling `Nginx.return` there does not end the
+code: it sets the status, and the code after the block still runs. Code that
+also has to run on 2.7.21 leaves the block with `break` and calls `return` at
+the top level of the code, or puts the code in a method and calls it:
 
 ```nginx
 location /foo_break {
@@ -271,12 +266,6 @@ location /foo_method {
     ';
 }
 ```
-
-ngx_mruby 3.0.0 handles such a `return` as the end of the handler code; see
-the entry "A `return` inside a block or a `for` body of handler code ends the
-code" in
-[docs/releases/v3.0.0.md](https://github.com/matsumotory/ngx_mruby/blob/next/docs/releases/v3.0.0.md)
-on `next`.
 
 ### Nginx.send_header(nginx_status_code)
 
