@@ -2,7 +2,7 @@ MRuby::Build.new('host') do |conf|
   toolchain :gcc
 
   conf.defines << 'MRB_STR_LENGTH_MAX=10485760'
-  conf.gembox 'full-core'
+  conf.gembox '../../mrbgems/ngx-mruby-core'
 
   conf.cc do |cc|
     cc.flags << ENV['NGX_MRUBY_CFLAGS'] if ENV['NGX_MRUBY_CFLAGS']
@@ -16,10 +16,10 @@ MRuby::Build.new('host') do |conf|
   #
   # Recommended for ngx_mruby
   #
-  conf.gem github: 'iij/mruby-env'
-  conf.gem github: 'iij/mruby-dir'
+  # ENV, Dir and Process come from the core gems mruby-env, mruby-dir and
+  # mruby-process, and the rest of the API that iij/mruby-env, iij/mruby-dir
+  # and iij/mruby-process had comes from mrbgems/v2-compat.
   conf.gem github: 'iij/mruby-digest'
-  conf.gem github: 'iij/mruby-process'
   conf.gem github: 'mattn/mruby-json'
   conf.gem github: 'mattn/mruby-onig-regexp'
   conf.gem github: 'matsumotory/mruby-redis'
@@ -34,6 +34,10 @@ MRuby::Build.new('host') do |conf|
   conf.gem './mrbgems/ngx_mruby_mrblib'
   conf.gem './mrbgems/rack-based-api'
   conf.gem './mrbgems/auto-ssl'
+
+  # Keep it after the other gems: gems are initialized in this order, and it
+  # changes what some of them define (mrbgems/v2-compat/mrbgem.rake).
+  conf.gem './mrbgems/v2-compat'
 
   # use memcached
   # conf.gem :github => 'matsumotory/mruby-memcached'
@@ -74,8 +78,7 @@ MRuby::Build.new('test') do |conf|
   conf.gem github: 'matsumotory/mruby-simpletest'
   conf.gem github: 'mattn/mruby-http'
   conf.gem github: 'mattn/mruby-json'
-  conf.gem github: 'iij/mruby-env'
 
   # include the default GEMs
-  conf.gembox 'full-core'
+  conf.gembox '../../mrbgems/ngx-mruby-core'
 end

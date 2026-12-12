@@ -1,0 +1,44 @@
+# The core gems of mruby in the default build of ngx_mruby 2.x, for
+# build_config.rb:
+#
+#   conf.gembox '../../mrbgems/ngx-mruby-core'
+#
+# It replaces `conf.gembox 'full-core'`, which takes every core gem that the
+# bundled mruby has. This list is the set that full-core was in mruby 3.3,
+# which ngx_mruby 2.x bundled up to 2.7.21, so that scripts keep the classes
+# and methods that they had. Not in it, although full-core of mruby 4.1 has
+# them:
+# - mruby-task redefines Kernel#sleep and sends SIGALRM to the process from
+#   an interval timer;
+# - mruby-encoding makes String#size, #[] and #index count characters
+#   instead of bytes;
+# - mruby-regexp defines Regexp, which ngx_mruby takes from
+#   mattn/mruby-onig-regexp;
+# - mruby-process and mruby-signal come with mrbgems/v2-compat;
+# - mruby-benchmark, mruby-bin-mrb, mruby-strftime and mruby-string-bitops
+#   add what ngx_mruby 2.x did not have.
+# full-core of mruby 4.1 leaves out mruby-sleep, and mruby has no
+# mruby-print since 3.4; both are here.
+
+# Gems written for mruby 3.3 include headers that have another name now.
+cc.include_paths << File.expand_path('include', File.dirname(MRuby::GemBox.path))
+
+MRuby::GemBox.new do |conf|
+  %w[
+    mruby-array-ext mruby-bigint mruby-bin-config mruby-bin-mirb mruby-bin-mrbc
+    mruby-bin-mruby mruby-bin-strip mruby-binding mruby-catch mruby-class-ext
+    mruby-cmath mruby-compar-ext mruby-compiler mruby-complex mruby-data
+    mruby-dir mruby-enum-chain mruby-enum-ext mruby-enum-lazy mruby-enumerator
+    mruby-env mruby-errno mruby-error mruby-eval mruby-exit mruby-fiber
+    mruby-hash-ext mruby-io mruby-kernel-ext mruby-math mruby-metaprog
+    mruby-method mruby-numeric-ext mruby-object-ext mruby-objectspace
+    mruby-os-memsize mruby-pack mruby-proc-binding mruby-proc-ext mruby-random
+    mruby-range-ext mruby-rational mruby-set mruby-sleep mruby-socket
+    mruby-sprintf mruby-string-ext mruby-struct mruby-symbol-ext
+    mruby-test-inline-struct mruby-time mruby-toplevel-ext
+  ].each { |name| conf.gem core: name }
+
+  # The name of a core gem that mruby 3.4 removed, for the gems that depend
+  # on it.
+  conf.gem './mruby-print'
+end
