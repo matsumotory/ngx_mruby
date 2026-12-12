@@ -1681,8 +1681,11 @@ There are two conditions:
   the merge as the record, and applies to no other pull request.
 
 mruby 4.1.1 against the 3.3.0 of v2.7.22 is not in the file. No scenario is at
-`FAIL`, and one is at `WARN`: `var`, 19395 → 20121 Ir per request without the GC
-(+3.7%) on aarch64. The update alone cost more: with the sources of ngx_mruby
+`FAIL`, and one is at `WARN`: `var`, 19395 → 20189 Ir per request without the GC
+(+4.1%) on aarch64. An earlier commit with the same code for this request
+measured 20121 (+3.7%). 50 of the 68 Ir between them are seven methods that were
+found in the second place of their line of the method cache instead of the first,
+which depends on the addresses of the classes. The update alone cost more: with the sources of ngx_mruby
 as they were for 3.3, `var` took 9.8% more and `auth` 9.3%, and the share of the
 GC grew, for example for `headers` from 5.6% to 22.1%. These are the reasons, and
 what ngx_mruby does about each, so that an update of mruby or a change of this
