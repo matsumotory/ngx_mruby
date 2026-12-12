@@ -9,9 +9,11 @@
 #include <mruby/class.h>
 #include <mruby/proc.h>
 
+void ngx_mruby_compat_init_array(mrb_state *mrb);
 void ngx_mruby_compat_init_inspect(mrb_state *mrb);
 void ngx_mruby_compat_init_module(mrb_state *mrb);
 void ngx_mruby_compat_init_numeric(mrb_state *mrb);
+void ngx_mruby_compat_init_proc(mrb_state *mrb);
 void ngx_mruby_compat_init_random(mrb_state *mrb);
 void ngx_mruby_compat_init_string(mrb_state *mrb);
 

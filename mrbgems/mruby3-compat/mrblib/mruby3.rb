@@ -1,6 +1,13 @@
 # The methods that mruby 3.3 had in Ruby, or whose difference from mruby 4.1 is
 # shorter in Ruby than in C.
 
+class Exception
+  # A class that defines to_s gives its message with it.
+  def message
+    to_s
+  end
+end
+
 class Numeric
   # mruby 4.1 has these for Integer only, and only with an Integer as the mask.
   def allbits?(mask)
@@ -86,12 +93,67 @@ class Array
     end
   end
 
+  # Array.new, index and delete with a block: src/array.c continues here, so that
+  # the block can wait in Nginx::Async.
+  def __block_initialize(size = 0, _obj = nil, &block)
+    size = Integer.__ensure(size)
+    clear
+    self[size - 1] = nil if size > 0
+    i = 0
+    while i < size
+      self[i] = block.call(i)
+      i += 1
+    end
+    self
+  end
+
+  def __block_index(_obj = nil, &block)
+    i = 0
+    n = size
+    while i < n
+      return i if block.call(self[i])
+
+      i += 1
+    end
+    nil
+  end
+
+  def __block_delete(obj, &block)
+    found = false
+    while (i = index(obj))
+      delete_at(i)
+      found = true
+    end
+    found ? obj : block.call(obj)
+  end
+
+  # As Enumerable#find and #sort_by, these go through each, which a subclass can
+  # define.
+  [:find, :sort_by].each { |name| remove_method(name) if instance_methods(false).include?(name) }
+
   # Elements of one of these classes that are equal cannot be told apart.
   def __sort_in_core?
     c = first.class
     return false unless c == Integer || c == String || c == Float || c == Array || c == Symbol
 
     all? { |e| e.class == c }
+  end
+end
+
+module Enumerable
+  if instance_methods(false).include?(:sort_by)
+    def sort_by(&block)
+      return to_enum(:sort_by) unless block
+
+      keys = []
+      elems = []
+      each_with_index do |e, i|
+        elems << e
+        keys << [block.call(e), i]
+      end
+      keys.sort! if keys.size > 1
+      keys.map { |_, i| elems[i] }
+    end
   end
 end
 
