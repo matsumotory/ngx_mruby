@@ -1680,13 +1680,13 @@ There are two conditions:
   scenario, the `pull-request` line does. The line stays in the file after
   the merge as the record, and applies to no other pull request.
 
-mruby 4.1.1 against the 3.3.0 of v2.7.21 is not in the file, because no
-scenario is above `WARN`. The update alone was: with the sources of
-ngx_mruby as they were for 3.3, `var` (19714 → 21650 Ir per request without the
-GC, +9.8%) and `auth` (45445 → 49664, +9.3%) were above `FAIL`, and the share of
-the GC grew, for example for `headers` from 5.6% to 22.1%. These are the reasons,
-and what ngx_mruby does about each, so that an update of mruby or a change of
-this code can be judged against them:
+mruby 4.1.1 against the 3.3.0 of v2.7.22 is not in the file. No scenario is at
+`FAIL`, and one is at `WARN`: `var`, 19395 → 20121 Ir per request without the GC
+(+3.7%) on aarch64. The update alone cost more: with the sources of ngx_mruby
+as they were for 3.3, `var` took 9.8% more and `auth` 9.3%, and the share of the
+GC grew, for example for `headers` from 5.6% to 22.1%. These are the reasons, and
+what ngx_mruby does about each, so that an update of mruby or a change of this
+code can be judged against them:
 
 - `Nginx::Var` answers the names of variables in `method_missing`. A name
   without a method is not in the method cache, and mruby 4.1 searches the
