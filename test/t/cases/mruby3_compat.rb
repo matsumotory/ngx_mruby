@@ -80,6 +80,7 @@ mruby3_compat_cases = [
   ['Array.new of a subclass', 'class M3Ary < Array; def initialize(n); super(n) { |i| i.to_s }; end; end; [M3Ary.new(2), M3Ary.new(2).class].inspect', '[["0", "1"], M3Ary]'],
   ['Array#index and #delete with a block', 'a = [3, 4, 3]; [a.index { |x| x == 4 }, a.index(9), a.index(4), a.delete(9) { :none }, a.delete(3) { :none }, a.delete(9), a].inspect', '[1, nil, 1, :none, 3, nil, [4]]'],
   ['find and sort_by of a subclass of Array with its own each', 'class M3Each < Array; def each; super { |x| yield x * 10 }; end; end; a = M3Each.new([3, 1, 2]); [a.find { |x| x > 10 }, a.sort_by { |x| x }].inspect', '[30, [10, 20, 30]]'],
+  ['find and each in the [] of a subclass of Array', 'class M3List < Array; def [](n); n.is_a?(Integer) ? :int : find { |x| x == n }; end; end; a = M3List.new(["a", "b"]); r = []; a.each { |x| r << x }; a.reverse_each { |x| r << x }; [a["b"], r, a.fetch(1), a.index { |x| x == "b" }, a.map! { |x| x + "1" }, a.class].inspect', '["b", ["a", "b", "b", "a"], "b", 1, ["a1", "b1"], M3List]'],
   ['nil as the level of Array#flatten', 'a = [1, [2, [3]]]; [a.flatten(nil), a.flatten(1), a.dup.flatten!(nil), [1].flatten!(nil), {a: [1]}.flatten(nil)].inspect', '[[1, 2, 3], [1, 2, [3]], [1, 2, 3], nil, [:a, 1]]'],
   ['nil as the number of Array#last', '[[1, 2].last(nil), [1, 2].last(1), [1, 2].last, [].last].inspect', '[[], [2], 2, nil]'],
   ['nil as the separator of Set#join', '[Set.new([1, 2]).join(nil), Set.new([1, 2]).join("-"), Set.new([1, 2]).join].join(",")', '12,1-2,12'],
