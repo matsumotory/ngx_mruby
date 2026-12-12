@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-12 (18:57 JST)
+## State as of 2026-12-12 (21:41 JST)
 
 - Heads: `master` is `74ae974c5`, the merge of
   [#999](https://github.com/matsumotory/ngx_mruby/pull/999) (2026-12-12 11:05 JST),
@@ -125,8 +125,13 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `f4c17ee31`, the merge of
-  [#1000](https://github.com/matsumotory/ngx_mruby/pull/1000) (2026-12-12 16:50 JST),
+  all below. `next` is `4ee99ee9e`, the merge of
+  [#1002](https://github.com/matsumotory/ngx_mruby/pull/1002) (2026-12-12 20:44 JST),
+  which rewrites the home page and the two documentation indexes (under
+  "Decisions") and whose run of `site.yml` on the push
+  ([48970266564](https://github.com/matsumotory/ngx_mruby/actions/runs/48970266564))
+  passed; before it, `f4c17ee31`, the merge of
+  [#1000](https://github.com/matsumotory/ngx_mruby/pull/1000) (16:50 JST),
   below; before it, `6f5b3d778`, the merge of
   [#998](https://github.com/matsumotory/ngx_mruby/pull/998) (09:11 JST),
   below; before it, `705f2439e`, the merge of
