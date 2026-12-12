@@ -6,14 +6,18 @@
 
 #include <string.h>
 #include <mruby.h>
-#include <mruby/khash.h>
+#include <mruby/array.h>
 #include <mruby/string.h>
 #include <mruby/dump.h>
 #include <mruby/class.h>
+#include <mruby/hash.h>
+#include <mruby/proc.h>
+#include <mruby/variable.h>
+#include <mruby/gc.h>
+#include <mruby/range.h>
+#include <mruby/error.h>
+#include <mruby/debug.h>
 #include <mruby/internal.h>
-#include <mruby/presym.h>
-
-#ifndef MRB_NO_PRESYM
 
 #ifndef MRB_PRESYM_SCANNING
 /* const uint16_t presym_length_table[]   */
@@ -26,11 +30,10 @@ presym_find(const char *name, size_t len)
 {
   if (presym_length_table[MRB_PRESYM_MAX-1] < len) return 0;
 
-  mrb_sym start, idx, presym_size = MRB_PRESYM_MAX;
-  int cmp;
-  for (start = 0; presym_size != 0; presym_size/=2) {
-    idx = start+presym_size/2;
-    cmp = (int)len-(int)presym_length_table[idx];
+  mrb_sym presym_size = MRB_PRESYM_MAX;
+  for (mrb_sym start = 0; presym_size != 0; presym_size/=2) {
+    mrb_sym idx = start+presym_size/2;
+    int cmp = (int)len-(int)presym_length_table[idx];
     if (cmp == 0) {
       cmp = memcmp(name, presym_name_table[idx], len);
       if (cmp == 0) return idx+1;
@@ -51,9 +54,41 @@ presym_sym2name(mrb_sym sym, mrb_int *lenp)
   return presym_name_table[sym-1];
 }
 
-#endif  /* MRB_NO_PRESYM */
-
 /* ------------------------------------------------------ */
+
+/* Per-symbol flags (stored in mrb->sym_flags[]) */
+#define SYM_FL_DYNAMIC  0x01  /* created at runtime (to_sym, send, etc.) */
+#define SYM_FL_MARK     0x02  /* marked during symbol GC */
+
+#if MRB_SYMBOL_MAX > 0
+static void mrb_symbol_gc(mrb_state *mrb);
+#endif
+
+/* LSB pointer tagging for literal flags */
+#define SYMTBL_LITERAL_FLAG ((uintptr_t)1)
+
+/* Extract clean pointer for memory operations */
+static inline const char*
+symtbl_get_ptr(const char *tagged_ptr)
+{
+  return (const char*)((uintptr_t)tagged_ptr & ~SYMTBL_LITERAL_FLAG);
+}
+
+/* Check if symbol is literal by testing LSB */
+static inline mrb_bool
+symtbl_is_literal(const char *tagged_ptr)
+{
+  return ((uintptr_t)tagged_ptr & SYMTBL_LITERAL_FLAG) != 0;
+}
+
+/* Create tagged pointer for literal string - with alignment verification */
+static inline const char*
+symtbl_tag_literal(const char *ptr)
+{
+  mrb_assert(((uintptr_t)ptr & 1) == 0);  /* Assert alignment */
+  return (const char*)((uintptr_t)ptr | SYMTBL_LITERAL_FLAG);
+}
+
 static void
 sym_validate_len(mrb_state *mrb, size_t len)
 {
@@ -62,39 +97,66 @@ sym_validate_len(mrb_state *mrb, size_t len)
   }
 }
 
+/* Chunk-based string pool for heap-allocated symbol names */
+#define MRB_SYM_POOL_CHUNK_SIZE 4096
+
+struct sym_pool_chunk {
+  struct sym_pool_chunk *next;
+  size_t used;
+  char buf[];  /* flexible array */
+};
+
+static char*
+sym_pool_alloc(mrb_state *mrb, size_t size)
+{
+  /* round up to even size to keep pointers even-aligned (LSB tagging) */
+  size_t asize = (size + 1) & ~(size_t)1;
+  struct sym_pool_chunk *chunk = (struct sym_pool_chunk*)mrb->sym_pool;
+  if (chunk && chunk->used + asize <= MRB_SYM_POOL_CHUNK_SIZE) {
+    char *p = chunk->buf + chunk->used;
+    chunk->used += asize;
+    return p;
+  }
+  size_t csize = asize > MRB_SYM_POOL_CHUNK_SIZE ? asize : MRB_SYM_POOL_CHUNK_SIZE;
+  chunk = (struct sym_pool_chunk*)mrb_malloc(mrb,
+    offsetof(struct sym_pool_chunk, buf) + csize);
+  chunk->next = (struct sym_pool_chunk*)mrb->sym_pool;
+  chunk->used = asize;
+  mrb->sym_pool = (void*)chunk;
+  return chunk->buf;
+}
+
+/* Hash table for symbols (allocated on demand when symbols exceed threshold) */
+struct mrb_sym_hash_table {
+  uint8_t *symlink;         /* collision resolution chains */
+  mrb_sym buckets[256];     /* hash buckets */
+};
+
 #ifdef MRB_USE_ALL_SYMBOLS
 # define SYMBOL_INLINE_P(sym) FALSE
 # define sym_inline_pack(name, len) 0
 # define sym_inline_unpack(sym, buf, lenp) NULL
 #else
-# define SYMBOL_INLINE_P(sym) ((sym) >= (1<<24))
+# define SYMBOL_INLINE_P(sym) ((sym) >= (1<<20))
 
 static const char pack_table[] = "_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
 static mrb_sym
 sym_inline_pack(const char *name, size_t len)
 {
-#if defined(MRB_WORD_BOXING) && defined(MRB_32BIT) && !defined(MRB_WORDBOX_NO_FLOAT_TRUNCATE)
   const size_t pack_length_max = 4;
-#else
-  const size_t pack_length_max = 5;
-#endif
-
-  char c;
-  const char *p;
   mrb_sym sym = 0;
 
   if (len > pack_length_max) return 0; /* too long */
   if (len == 0) return 0; /* empty string */
   for (size_t i=0; i<len; i++) {
-    uint32_t bits;
-
-    c = name[i];
+    char c = name[i];
     if (c == 0) return 0;       /* NUL in name */
-    p = strchr(pack_table, (int)c);
+    const char *p = strchr(pack_table, (int)c);
     if (p == 0) return 0;       /* non alnum char */
-    bits = (uint32_t)(p - pack_table)+1;
-    sym |= bits<<(24-i*6);
+
+    uint32_t bits = (uint32_t)(p - pack_table)+1;
+    sym |= bits<<(20-i*6);
   }
   mrb_assert(SYMBOL_INLINE_P(sym));
   return sym;
@@ -103,12 +165,13 @@ sym_inline_pack(const char *name, size_t len)
 static const char*
 sym_inline_unpack(mrb_sym sym, char *buf, mrb_int *lenp)
 {
-  int i;
+  const size_t pack_length_max = 4;
+  size_t i;
 
   mrb_assert(SYMBOL_INLINE_P(sym));
 
-  for (i=0; i<5; i++) {
-    uint32_t bits = sym>>(24-i*6) & 0x3f;
+  for (i=0; i<pack_length_max; i++) {
+    uint32_t bits = sym>>(20-i*6) & 0x3f;
     if (bits == 0) break;
     buf[i] = pack_table[bits-1];
   }
@@ -118,22 +181,29 @@ sym_inline_unpack(mrb_sym sym, char *buf, mrb_int *lenp)
 }
 #endif
 
-#define sym_lit_p(mrb, i) (mrb->symflags[i>>3]&(1<<(i&7)))
-#define sym_lit_set(mrb, i) mrb->symflags[i>>3]|=(1<<(i&7))
-#define sym_flags_clear(mrb, i) mrb->symflags[i>>3]&=~(1<<(i&7))
+/* Check if using hash table mode */
+static inline mrb_bool
+using_hash_table(mrb_state *mrb)
+{
+  return mrb->symhash != NULL;
+}
 
 static mrb_bool
 sym_check(mrb_state *mrb, const char *name, size_t len, mrb_sym i)
 {
-  const char *symname = mrb->symtbl[i];
+  const char *tagged_ptr = mrb->symtbl[i];
+  if (tagged_ptr == NULL) return FALSE;  /* tombstone (freed by symbol GC) */
+  const char *symname = symtbl_get_ptr(tagged_ptr);  /* Untag for access */
   size_t symlen;
 
-  if (sym_lit_p(mrb, i)) {
+  if (symtbl_is_literal(tagged_ptr)) {
     symlen = strlen(symname);
   }
   else {
     /* length in BER */
-    symlen = mrb_packed_int_decode((const uint8_t*)symname, (const uint8_t**)&symname);
+    const uint8_t *p = (const uint8_t*)symname;
+    symlen = mrb_packed_int_decode(p, &p);
+    symname = (const char*)p;
   }
   if (len == symlen && memcmp(symname, name, len) == 0) {
     return TRUE;
@@ -142,31 +212,36 @@ sym_check(mrb_state *mrb, const char *name, size_t len, mrb_sym i)
 }
 
 static mrb_sym
-find_symbol(mrb_state *mrb, const char *name, size_t len, uint8_t *hashp)
+find_symbol_linear(mrb_state *mrb, const char *name, size_t len)
+{
+  mrb_sym i;
+
+  for (i = 1; i <= mrb->symidx; i++) {
+    if (mrb->symtbl[i] == NULL) continue;  /* skip tombstones */
+    if (sym_check(mrb, name, len, i)) {
+      return (i + MRB_PRESYM_MAX);
+    }
+  }
+  return 0;
+}
+
+static mrb_sym
+find_symbol_hash(mrb_state *mrb, const char *name, size_t len, uint8_t *hashp)
 {
   mrb_sym i;
   uint8_t hash;
-
-#ifndef MRB_NO_PRESYM
-  /* presym */
-  i = presym_find(name, len);
-  if (i > 0) return i;
-#endif
-
-  /* inline symbol */
-  i = sym_inline_pack(name, len);
-  if (i > 0) return i;
+  struct mrb_sym_hash_table *ht = mrb->symhash;
 
   hash = mrb_byte_hash((const uint8_t*)name, len);
   if (hashp) *hashp = hash;
 
-  i = mrb->symhash[hash];
+  i = ht->buckets[hash];
   if (i == 0) return 0;
   for (;;) {
     if (sym_check(mrb, name, len, i)) {
       return (i+MRB_PRESYM_MAX);
     }
-    uint8_t diff = mrb->symlink[i];
+    uint8_t diff = ht->symlink[i];
     if (diff == 0xff) {
       i -= 0xff;
       while (i > 0) {
@@ -184,80 +259,271 @@ find_symbol(mrb_state *mrb, const char *name, size_t len, uint8_t *hashp)
 }
 
 static mrb_sym
-sym_intern(mrb_state *mrb, const char *name, size_t len, mrb_bool lit)
+find_symbol(mrb_state *mrb, const char *name, size_t len, uint8_t *hashp)
+{
+  mrb_sym i;
+
+  /* presym */
+  i = presym_find(name, len);
+  if (i > 0) return i;
+
+  /* inline symbol */
+  i = sym_inline_pack(name, len);
+  if (i > 0) return i;
+
+  if (using_hash_table(mrb)) {
+    /* Hash table mode - O(1) average case */
+    return find_symbol_hash(mrb, name, len, hashp);
+  }
+  else {
+    /* Linear mode - O(n) but fast for small n */
+    if (hashp) *hashp = mrb_byte_hash((const uint8_t*)name, len);
+    return find_symbol_linear(mrb, name, len);
+  }
+}
+
+static void
+migrate_to_hash_table(mrb_state *mrb)
+{
+  struct mrb_sym_hash_table *ht;
+  mrb_sym i;
+
+  mrb_assert(mrb->symhash == NULL);
+  mrb_assert(mrb->symidx >= MRB_SYMBOL_LINEAR_THRESHOLD);
+
+  /* Allocate hash table structure */
+  ht = (struct mrb_sym_hash_table*)mrb_calloc(mrb, 1, sizeof(struct mrb_sym_hash_table));
+  ht->symlink = (uint8_t*)mrb_calloc(mrb, mrb->symcapa, sizeof(uint8_t));
+
+  /* Rebuild hash table from existing linear data */
+  for (i = 1; i <= mrb->symidx; i++) {
+    const char *tagged_ptr = mrb->symtbl[i];
+    if (tagged_ptr == NULL) continue;  /* skip tombstones */
+    const char *name = symtbl_get_ptr(tagged_ptr);
+    size_t len;
+    uint8_t hash;
+
+    /* Get name and length from tagged pointer */
+    if (symtbl_is_literal(tagged_ptr)) {
+      len = strlen(name);
+    }
+    else {
+      /* This is a packed length string */
+      const uint8_t *p = (const uint8_t*)name;
+      len = mrb_packed_int_decode(p, &p);
+      name = (const char*)p;
+    }
+
+    hash = mrb_byte_hash((const uint8_t*)name, len);
+
+    /* Build collision chain */
+    if (ht->buckets[hash] != 0) {
+      mrb_sym diff = i - ht->buckets[hash];
+      ht->symlink[i] = (diff > 0xff) ? 0xff : (uint8_t)diff;
+    }
+    else {
+      ht->symlink[i] = 0;
+    }
+    ht->buckets[hash] = i;
+  }
+
+  mrb->symhash = ht;
+}
+
+static mrb_sym
+sym_intern_common(mrb_state *mrb, const char *name, size_t len, mrb_bool lit)
 {
   mrb_sym sym;
-  uint8_t hash;
 
-  sym_validate_len(mrb, len);
-  sym = find_symbol(mrb, name, len, &hash);
-  if (sym > 0) return sym;
-
-  /* registering a new symbol */
   sym = mrb->symidx + 1;
   if (mrb->symcapa <= sym) {
     size_t symcapa = mrb->symcapa;
     if (symcapa == 0) symcapa = 100;
     else symcapa = (size_t)(symcapa * 6 / 5);
     mrb->symtbl = (const char**)mrb_realloc(mrb, (void*)mrb->symtbl, sizeof(char*)*symcapa);
-    mrb->symflags = (uint8_t*)mrb_realloc(mrb, mrb->symflags, symcapa/8+1);
-    memset(mrb->symflags+mrb->symcapa/8+1, 0, (symcapa-mrb->symcapa)/8);
-    mrb->symlink = (uint8_t*)mrb_realloc(mrb, mrb->symlink, symcapa);
+    mrb->sym_flags = (uint8_t*)mrb_realloc(mrb, mrb->sym_flags, symcapa);
+    memset(mrb->sym_flags + mrb->symcapa, 0, symcapa - mrb->symcapa);
+    if (using_hash_table(mrb)) {
+      struct mrb_sym_hash_table *ht = mrb->symhash;
+      ht->symlink = (uint8_t*)mrb_realloc(mrb, ht->symlink, symcapa);
+    }
     mrb->symcapa = symcapa;
   }
-  sym_flags_clear(mrb, sym);
-  if ((lit || mrb_ro_data_p(name)) && name[len] == 0 && strlen(name) == len) {
-    sym_lit_set(mrb, sym);
-    mrb->symtbl[sym] = name;
+
+  lit = lit || mrb_ro_data_p(name);
+  if (lit && name[len] == 0 && strlen(name) == len) {
+    if (((uintptr_t)name & 1) != 0) {
+      /* Fallback: unaligned literal, allocate heap copy */
+      goto heap_allocation;
+    }
+    mrb->symtbl[sym] = symtbl_tag_literal(name);
   }
   else {
+  heap_allocation:;
     uint32_t ulen = (uint32_t)len;
     size_t ilen = mrb_packed_int_len(ulen);
-    char *p = (char*)mrb_malloc(mrb, len+ilen+1);
+    char *p;
+    if (lit) {
+      /* Static symbol from unaligned literal: use pool (not individually freeable) */
+      p = sym_pool_alloc(mrb, len+ilen+1);
+    }
+    else {
+      /* Dynamic symbol: use individual malloc (freeable by symbol GC) */
+      p = (char*)mrb_malloc(mrb, len+ilen+1);
+    }
     mrb_packed_int_encode(ulen, (uint8_t*)p);
     memcpy(p+ilen, name, len);
     p[ilen+len] = 0;
-    mrb->symtbl[sym] = p;
+    mrb->symtbl[sym] = p;  /* Untagged = heap */
   }
-  if (mrb->symhash[hash]) {
-    mrb_sym i = sym - mrb->symhash[hash];
-    if (i > 0xff)
-      mrb->symlink[sym] = 0xff;
-    else
-      mrb->symlink[sym] = i;
+
+  mrb->symidx = sym;
+  if (!lit) {
+    mrb->sym_flags[sym] = SYM_FL_DYNAMIC;
+    mrb->dynamic_sym_count++;
   }
   else {
-    mrb->symlink[sym] = 0;
+    mrb->sym_flags[sym] = 0;
   }
-  mrb->symhash[hash] = mrb->symidx = sym;
+  return sym;
+}
+
+static mrb_sym
+sym_intern_linear_mode(mrb_state *mrb, const char *name, size_t len, mrb_bool lit)
+{
+  mrb_sym sym = sym_intern_common(mrb, name, len, lit);
+  return (sym+MRB_PRESYM_MAX);
+}
+
+static mrb_sym
+sym_intern_hash_mode(mrb_state *mrb, const char *name, size_t len, mrb_bool lit)
+{
+  mrb_sym sym = sym_intern_common(mrb, name, len, lit);
+  struct mrb_sym_hash_table *ht = mrb->symhash;
+  uint8_t hash = mrb_byte_hash((const uint8_t*)name, len);
+
+  if (ht->buckets[hash]) {
+    mrb_sym i = sym - ht->buckets[hash];
+    if (i > 0xff)
+      ht->symlink[sym] = 0xff;
+    else
+      ht->symlink[sym] = i;
+  }
+  else {
+    ht->symlink[sym] = 0;
+  }
+  ht->buckets[hash] = sym;
 
   return (sym+MRB_PRESYM_MAX);
 }
 
+static mrb_sym
+sym_intern(mrb_state *mrb, const char *name, size_t len, mrb_bool lit)
+{
+  mrb_sym sym;
+
+  sym_validate_len(mrb, len);
+  sym = find_symbol(mrb, name, len, NULL);
+  if (sym > 0) return sym;
+
+#if MRB_SYMBOL_MAX > 0
+  if (!lit && mrb->dynamic_sym_count >= MRB_SYMBOL_MAX) {
+    mrb_symbol_gc(mrb);
+    /* re-check: the symbol might have been reclaimed and re-interned */
+    sym = find_symbol(mrb, name, len, NULL);
+    if (sym > 0) return sym;
+    if (mrb->dynamic_sym_count >= MRB_SYMBOL_MAX) {
+      mrb_raise(mrb, E_RUNTIME_ERROR, "symbol table overflow");
+    }
+  }
+#endif
+
+  /* Check if we need to migrate to hash table */
+  if (!using_hash_table(mrb) && mrb->symidx >= MRB_SYMBOL_LINEAR_THRESHOLD) {
+    migrate_to_hash_table(mrb);
+  }
+
+  /* Add new symbol using current mode */
+  if (using_hash_table(mrb)) {
+    return sym_intern_hash_mode(mrb, name, len, lit);
+  }
+  else {
+    return sym_intern_linear_mode(mrb, name, len, lit);
+  }
+}
+
+/*
+ * Interns a string, creating a symbol from it if it doesn't already exist,
+ * or returning the existing symbol if it does.
+ *
+ * mrb: The mruby state.
+ * name: The string to intern.
+ * len: The length of the string.
+ *
+ * Returns the interned symbol.
+ */
 MRB_API mrb_sym
 mrb_intern(mrb_state *mrb, const char *name, size_t len)
 {
   return sym_intern(mrb, name, len, FALSE);
 }
 
+/*
+ * Interns a static string, creating a symbol from it.
+ * This function is similar to mrb_intern, but it assumes that the given
+ * string is static and will not be freed.
+ *
+ * mrb: The mruby state.
+ * name: The static string to intern.
+ * len: The length of the string.
+ *
+ * Returns the interned symbol.
+ */
 MRB_API mrb_sym
 mrb_intern_static(mrb_state *mrb, const char *name, size_t len)
 {
   return sym_intern(mrb, name, len, TRUE);
 }
 
+/*
+ * Interns a C string (null-terminated), creating a symbol from it.
+ * This function is a convenience wrapper around mrb_intern that
+ * automatically calculates the length of the string.
+ *
+ * mrb: The mruby state.
+ * name: The C string to intern.
+ *
+ * Returns the interned symbol.
+ */
 MRB_API mrb_sym
 mrb_intern_cstr(mrb_state *mrb, const char *name)
 {
   return mrb_intern(mrb, name, strlen(name));
 }
 
+/*
+ * Interns an mruby string value, creating a symbol from it.
+ *
+ * mrb: The mruby state.
+ * str: The mruby string value to intern.
+ *
+ * Returns the interned symbol.
+ */
 MRB_API mrb_sym
 mrb_intern_str(mrb_state *mrb, mrb_value str)
 {
   return mrb_intern(mrb, RSTRING_PTR(str), RSTRING_LEN(str));
 }
 
+/*
+ * Checks if a symbol already exists for the given string.
+ *
+ * mrb: The mruby state.
+ * name: The string to check.
+ * len: The length of the string.
+ *
+ * Returns the symbol if it exists, otherwise 0.
+ */
 MRB_API mrb_sym
 mrb_intern_check(mrb_state *mrb, const char *name, size_t len)
 {
@@ -269,6 +535,15 @@ mrb_intern_check(mrb_state *mrb, const char *name, size_t len)
   return 0;
 }
 
+/*
+ * Checks if a symbol already exists for the given string.
+ *
+ * mrb: The mruby state.
+ * name: The string to check.
+ * len: The length of the string.
+ *
+ * Returns the symbol as an mrb_value if it exists, otherwise a nil value.
+ */
 MRB_API mrb_value
 mrb_check_intern(mrb_state *mrb, const char *name, size_t len)
 {
@@ -277,12 +552,32 @@ mrb_check_intern(mrb_state *mrb, const char *name, size_t len)
   return mrb_symbol_value(sym);
 }
 
+/*
+ * Checks if a symbol already exists for the given C string (null-terminated).
+ * This function is a convenience wrapper around mrb_intern_check that
+ * automatically calculates the length of the string.
+ *
+ * mrb: The mruby state.
+ * name: The C string to check.
+ *
+ * Returns the symbol if it exists, otherwise 0.
+ */
 MRB_API mrb_sym
 mrb_intern_check_cstr(mrb_state *mrb, const char *name)
 {
   return mrb_intern_check(mrb, name, strlen(name));
 }
 
+/*
+ * Checks if a symbol already exists for the given C string (null-terminated).
+ * This function is similar to mrb_intern_check_cstr, but returns the result
+ * as an mrb_value (either the symbol or nil).
+ *
+ * mrb: The mruby state.
+ * name: The C string to check.
+ *
+ * Returns the symbol as an mrb_value if it exists, otherwise a nil value.
+ */
 MRB_API mrb_value
 mrb_check_intern_cstr(mrb_state *mrb, const char *name)
 {
@@ -291,12 +586,30 @@ mrb_check_intern_cstr(mrb_state *mrb, const char *name)
   return mrb_symbol_value(sym);
 }
 
+/*
+ * Checks if a symbol already exists for the given mruby string value.
+ *
+ * mrb: The mruby state.
+ * str: The mruby string value to check.
+ *
+ * Returns the symbol if it exists, otherwise 0.
+ */
 MRB_API mrb_sym
 mrb_intern_check_str(mrb_state *mrb, mrb_value str)
 {
   return mrb_intern_check(mrb, RSTRING_PTR(str), RSTRING_LEN(str));
 }
 
+/*
+ * Checks if a symbol already exists for the given mruby string value.
+ * This function is similar to mrb_intern_check_str, but returns the result
+ * as an mrb_value (either the symbol or nil).
+ *
+ * mrb: The mruby state.
+ * str: The mruby string value to check.
+ *
+ * Returns the symbol as an mrb_value if it exists, otherwise a nil value.
+ */
 MRB_API mrb_value
 mrb_check_intern_str(mrb_state *mrb, mrb_value str)
 {
@@ -311,12 +624,10 @@ sym2name_len(mrb_state *mrb, mrb_sym sym, char *buf, mrb_int *lenp)
   if (sym == 0) goto outofsym;
   if (SYMBOL_INLINE_P(sym)) return sym_inline_unpack(sym, buf, lenp);
 
-#ifndef MRB_NO_PRESYM
   {
     const char *name = presym_sym2name(sym, lenp);
     if (name) return name;
   }
-#endif
   sym -= MRB_PRESYM_MAX;
 
   if (mrb->symidx < sym) {
@@ -325,9 +636,14 @@ sym2name_len(mrb_state *mrb, mrb_sym sym, char *buf, mrb_int *lenp)
     return NULL;
   }
 
-  const char *symname = mrb->symtbl[sym];
-  if (!sym_lit_p(mrb, sym)) {
-    uint32_t len = mrb_packed_int_decode((const uint8_t*)symname, (const uint8_t**)&symname);
+  const char *tagged_ptr = mrb->symtbl[sym];
+  if (tagged_ptr == NULL) goto outofsym;  /* tombstone (freed by symbol GC) */
+  const char *symname = symtbl_get_ptr(tagged_ptr);  /* Untag for access */
+
+  if (!symtbl_is_literal(tagged_ptr)) {
+    const uint8_t *p = (const uint8_t*)symname;
+    uint32_t len = mrb_packed_int_decode(p, &p);
+    symname = (const char*)p;
     if (lenp) *lenp = (mrb_int)len;
   }
   else if (lenp) {
@@ -336,6 +652,19 @@ sym2name_len(mrb_state *mrb, mrb_sym sym, char *buf, mrb_int *lenp)
   return symname;
 }
 
+/*
+ * Retrieves the name and length of a symbol.
+ *
+ * mrb: The mruby state.
+ * sym: The symbol to retrieve the name and length for.
+ * lenp: A pointer to an mrb_int where the length of the symbol name will be stored.
+ *       This can be NULL if the length is not needed.
+ *
+ * Returns a pointer to the C string representing the symbol's name,
+ * or NULL if the symbol is invalid.
+ * For inline symbols, the name is copied to an internal buffer (mrb->symbuf)
+ * unless MRB_USE_ALL_SYMBOLS is defined.
+ */
 MRB_API const char*
 mrb_sym_name_len(mrb_state *mrb, mrb_sym sym, mrb_int *lenp)
 {
@@ -346,39 +675,376 @@ mrb_sym_name_len(mrb_state *mrb, mrb_sym sym, mrb_int *lenp)
 #endif
 }
 
+/*
+ * Tells whether symbol GC may free the buffer holding the symbol's name.
+ *
+ * Only dynamic symbols own an individual allocation. Inline symbols carry
+ * their name in the value, presym names are static data and literal names
+ * come from the symbol pool, so none of those is ever freed and a string
+ * may share them.
+ */
+static mrb_bool
+sym_name_freeable_p(mrb_state *mrb, mrb_sym sym)
+{
+#if MRB_SYMBOL_MAX > 0
+  if (SYMBOL_INLINE_P(sym)) return FALSE;
+  if (sym <= MRB_PRESYM_MAX) return FALSE;
+  sym -= MRB_PRESYM_MAX;
+  if (sym > mrb->symidx) return FALSE;
+  return (mrb->sym_flags[sym] & SYM_FL_DYNAMIC) != 0;
+#else
+  (void)mrb; (void)sym;
+  return FALSE;
+#endif
+}
+
+/*
+ * Symbol GC: mark and sweep unreferenced dynamic symbols.
+ * Called lazily when dynamic symbol count reaches MRB_SYMBOL_MAX.
+ */
+#if MRB_SYMBOL_MAX > 0
+
+/* Mark a runtime symbol as live (skip presym/inline) */
+static void
+sym_gc_mark(mrb_state *mrb, mrb_sym sym)
+{
+  if (sym == 0) return;
+  if (SYMBOL_INLINE_P(sym)) return;
+  if (sym <= MRB_PRESYM_MAX) return;
+  mrb_sym idx = sym - MRB_PRESYM_MAX;
+  if (idx > mrb->symidx) return;
+  mrb->sym_flags[idx] |= SYM_FL_MARK;
+}
+
+/* Callback: mark symbols in method table keys */
+static int
+sym_gc_mark_mt(mrb_state *mrb, mrb_sym sym, mrb_method_t m, void *p)
+{
+  sym_gc_mark(mrb, sym);
+  return 0;
+}
+
+/* Callback: mark symbols in IV table keys */
+static int
+sym_gc_mark_iv(mrb_state *mrb, mrb_sym sym, mrb_value v, void *p)
+{
+  sym_gc_mark(mrb, sym);
+  /* also mark symbol values stored in IV tables */
+  if (mrb_symbol_p(v)) {
+    sym_gc_mark(mrb, mrb_symbol(v));
+  }
+  return 0;
+}
+
+/* Callback: mark symbols in hash keys and values */
+static int
+sym_gc_mark_hash_entry(mrb_state *mrb, mrb_value key, mrb_value val, void *p)
+{
+  if (mrb_symbol_p(key)) sym_gc_mark(mrb, mrb_symbol(key));
+  if (mrb_symbol_p(val)) sym_gc_mark(mrb, mrb_symbol(val));
+  return 0;
+}
+
+#ifdef MRB_USE_SET
+/* Callback: mark a symbol element of a Set */
+static void
+sym_gc_mark_set_elem(mrb_state *mrb, mrb_value v, void *p)
+{
+  if (mrb_symbol_p(v)) sym_gc_mark(mrb, mrb_symbol(v));
+}
+#endif
+
+/* `sym_gc_mark_object` reaches a suspended fiber, whose stack this walks. */
+static void sym_gc_mark_context(mrb_state *mrb, struct mrb_context *c);
+
+/* Mark the symbols an irep holds: the pool the bytecode loads them from, the
+   local variable names, the file names of its debug info, and the same for
+   every irep nested inside it.  An irep is not an object, so the sweep below
+   never reaches one on its own, and a symbol whose only holder is bytecode
+   that has not run yet would be freed out from under the instruction that is
+   going to load it. */
+static void
+sym_gc_mark_irep(mrb_state *mrb, const mrb_irep *irep)
+{
+  if (irep == NULL) return;
+  for (int i = 0; i < irep->slen; i++) {
+    sym_gc_mark(mrb, irep->syms[i]);
+  }
+  if (irep->lv) {
+    for (int i = 0; i + 1 < irep->nlocals; i++) {
+      sym_gc_mark(mrb, irep->lv[i]);
+    }
+  }
+  if (irep->debug_info) {
+    for (int i = 0; i < irep->debug_info->flen; i++) {
+      sym_gc_mark(mrb, irep->debug_info->files[i]->filename_sym);
+    }
+  }
+  for (int i = 0; i < irep->rlen; i++) {
+    sym_gc_mark_irep(mrb, irep->reps[i]);
+  }
+}
+
+/* Mark symbols from a single object */
+static int
+sym_gc_mark_object(mrb_state *mrb, struct RBasic *obj, void *data)
+{
+  if (mrb_object_dead_p(mrb, obj)) return MRB_EACH_OBJ_OK;
+
+  switch (obj->tt) {
+  case MRB_TT_CLASS:
+  case MRB_TT_MODULE:
+  case MRB_TT_SCLASS:
+    mrb_mt_foreach(mrb, (struct RClass*)obj, sym_gc_mark_mt, NULL);
+    /* fall through for IV */
+  case MRB_TT_OBJECT:
+  case MRB_TT_EXCEPTION:
+  case MRB_TT_CDATA:
+    mrb_iv_foreach(mrb, mrb_obj_value(obj), sym_gc_mark_iv, NULL);
+    break;
+  case MRB_TT_ICLASS:
+    if (MRB_FLAG_TEST(obj, MRB_FL_CLASS_IS_ORIGIN)) {
+      mrb_mt_foreach(mrb, (struct RClass*)obj, sym_gc_mark_mt, NULL);
+    }
+    break;
+  case MRB_TT_ENV:
+    {
+      struct REnv *e = (struct REnv*)obj;
+      sym_gc_mark(mrb, e->mid);
+      mrb_int len = MRB_ENV_LEN(e);
+      for (mrb_int i = 0; i < len; i++) {
+        if (mrb_symbol_p(e->stack[i])) {
+          sym_gc_mark(mrb, mrb_symbol(e->stack[i]));
+        }
+      }
+    }
+    break;
+  case MRB_TT_STRUCT:
+  case MRB_TT_ARRAY:
+    {
+      struct RArray *a = (struct RArray*)obj;
+      mrb_int len = ARY_LEN(a);
+      const mrb_value *p = ARY_PTR(a);
+      for (mrb_int i = 0; i < len; i++) {
+        if (mrb_symbol_p(p[i])) {
+          sym_gc_mark(mrb, mrb_symbol(p[i]));
+        }
+      }
+    }
+    break;
+  case MRB_TT_HASH:
+    mrb_iv_foreach(mrb, mrb_obj_value(obj), sym_gc_mark_iv, NULL);
+    mrb_hash_foreach(mrb, (struct RHash*)obj, sym_gc_mark_hash_entry, NULL);
+    break;
+  case MRB_TT_PROC:
+    {
+      struct RProc *p = (struct RProc*)obj;
+      if (MRB_PROC_ALIAS_P(p)) {
+        /* an alias keeps a method name where a proc keeps its irep */
+        sym_gc_mark(mrb, p->body.mid);
+      }
+      else if (!MRB_PROC_CFUNC_P(p)) {
+        sym_gc_mark_irep(mrb, p->body.irep);
+      }
+    }
+    break;
+  case MRB_TT_FIBER:
+    {
+      /* A suspended fiber's stack is a root of its own; `mrb_symbol_gc`
+         reaches only the current and the root context. */
+      struct mrb_context *c = ((struct RFiber*)obj)->cxt;
+      if (c && c != mrb->root_c && c != mrb->c &&
+          c->status != MRB_FIBER_TERMINATED) {
+        sym_gc_mark_context(mrb, c);
+      }
+    }
+    break;
+  case MRB_TT_RANGE:
+    {
+      struct RRange *r = (struct RRange*)obj;
+      if (RANGE_INITIALIZED_P(r)) {
+        if (mrb_symbol_p(RANGE_BEG(r))) sym_gc_mark(mrb, mrb_symbol(RANGE_BEG(r)));
+        if (mrb_symbol_p(RANGE_END(r))) sym_gc_mark(mrb, mrb_symbol(RANGE_END(r)));
+      }
+    }
+    break;
+  case MRB_TT_BREAK:
+    {
+      mrb_value v = mrb_break_value_get((struct RBreak*)obj);
+      if (mrb_symbol_p(v)) sym_gc_mark(mrb, mrb_symbol(v));
+    }
+    break;
+  case MRB_TT_BACKTRACE:
+    {
+      /* A location keeps the method name and the irep it reports, whose
+         file names may have no other holder once the method is gone. */
+      struct RBacktrace *bt = (struct RBacktrace*)obj;
+      for (size_t i = 0; i < bt->len; i++) {
+        sym_gc_mark(mrb, bt->locations[i].method_id);
+        sym_gc_mark_irep(mrb, bt->locations[i].irep);
+      }
+    }
+    break;
+#ifdef MRB_USE_SET
+  case MRB_TT_SET:
+    mrb_set_foreach(mrb, obj, sym_gc_mark_set_elem, NULL);
+    break;
+#endif
+  default:
+    break;
+  }
+  return MRB_EACH_OBJ_OK;
+}
+
+/* Mark symbols from VM stack and callinfo */
+static void
+sym_gc_mark_context(mrb_state *mrb, struct mrb_context *c)
+{
+  if (!c || !c->stbase) return;
+
+  /* Mark symbols on value stack */
+  mrb_value *stend = c->ci ? c->ci->stack + mrb_ci_nregs(c->ci) : c->stbase;
+  if (stend > c->stend) stend = c->stend;
+  for (mrb_value *v = c->stbase; v < stend; v++) {
+    if (mrb_symbol_p(*v)) {
+      sym_gc_mark(mrb, mrb_symbol(*v));
+    }
+  }
+
+  /* Mark method IDs in call stack */
+  if (c->cibase) {
+    for (mrb_callinfo *ci = c->cibase; ci <= c->ci; ci++) {
+      sym_gc_mark(mrb, ci->mid);
+    }
+  }
+}
+
+static void
+mrb_symbol_gc(mrb_state *mrb)
+{
+  static mrb_bool in_symbol_gc = FALSE;
+  mrb_sym i;
+
+  if (mrb->symidx == 0) return;
+  if (in_symbol_gc) return;  /* prevent recursive invocation */
+  in_symbol_gc = TRUE;
+
+  /* Phase 1: clear marks on all dynamic symbols */
+  for (i = 1; i <= mrb->symidx; i++) {
+    mrb->sym_flags[i] &= ~SYM_FL_MARK;
+  }
+
+  /* Phase 2: mark symbols referenced from all objects */
+  /* Note: mrb_objspace_each_objects runs full GC first, then iterates */
+  mrb_objspace_each_objects(mrb, sym_gc_mark_object, NULL);
+
+  /* Mark symbols from root context */
+  sym_gc_mark_context(mrb, mrb->root_c);
+  if (mrb->c != mrb->root_c) {
+    sym_gc_mark_context(mrb, mrb->c);
+  }
+
+  /* Mark symbols from global variable table.
+     `mrb->globals` is a table of its own, not the instance variables of
+     `Object`; walking the latter reaches none of the global names. */
+  mrb_gv_foreach(mrb, sym_gc_mark_iv, NULL);
+
+  /* Phase 3: sweep unmarked dynamic symbols */
+  mrb_sym freed = 0;
+  for (i = 1; i <= mrb->symidx; i++) {
+    if ((mrb->sym_flags[i] & SYM_FL_DYNAMIC) &&
+        !(mrb->sym_flags[i] & SYM_FL_MARK)) {
+      /* Free individually-allocated string */
+      mrb_free(mrb, (void*)mrb->symtbl[i]);
+      mrb->symtbl[i] = NULL;  /* tombstone */
+      mrb->sym_flags[i] = 0;
+      freed++;
+    }
+  }
+  mrb->dynamic_sym_count -= freed;
+
+  /* Phase 4: rebuild hash table if in hash mode (chains may be broken) */
+  if (freed > 0 && using_hash_table(mrb)) {
+    struct mrb_sym_hash_table *ht = mrb->symhash;
+    memset(ht->buckets, 0, sizeof(ht->buckets));
+    memset(ht->symlink, 0, mrb->symcapa);
+    for (i = 1; i <= mrb->symidx; i++) {
+      if (mrb->symtbl[i] == NULL) continue;  /* skip tombstones */
+      const char *name = symtbl_get_ptr(mrb->symtbl[i]);
+      size_t len;
+      if (symtbl_is_literal(mrb->symtbl[i])) {
+        len = strlen(name);
+      }
+      else {
+        const uint8_t *p = (const uint8_t*)name;
+        len = mrb_packed_int_decode(p, &p);
+        name = (const char*)p;
+      }
+      uint8_t hash = mrb_byte_hash((const uint8_t*)name, len);
+      if (ht->buckets[hash] != 0) {
+        mrb_sym diff = i - ht->buckets[hash];
+        ht->symlink[i] = (diff > 0xff) ? 0xff : (uint8_t)diff;
+      }
+      ht->buckets[hash] = i;
+    }
+  }
+  in_symbol_gc = FALSE;
+}
+#endif /* MRB_SYMBOL_MAX > 0 */
+
 void
 mrb_free_symtbl(mrb_state *mrb)
 {
-  mrb_sym i, lim;
-
-  for (i=1,lim=mrb->symidx+1; i<lim; i++) {
-    if (!sym_lit_p(mrb, i)) {
-      mrb_free(mrb, (char*)mrb->symtbl[i]);
+  /* Free individually-allocated dynamic symbol strings */
+  if (mrb->sym_flags) {
+    for (mrb_sym i = 1; i <= mrb->symidx; i++) {
+      if ((mrb->sym_flags[i] & SYM_FL_DYNAMIC) && mrb->symtbl[i] != NULL) {
+        mrb_free(mrb, (void*)mrb->symtbl[i]);
+      }
     }
   }
+
+  /* Free symbol string pool chunks (static symbols) */
+  struct sym_pool_chunk *chunk = (struct sym_pool_chunk*)mrb->sym_pool;
+  while (chunk) {
+    struct sym_pool_chunk *next = chunk->next;
+    mrb_free(mrb, chunk);
+    chunk = next;
+  }
+  mrb->sym_pool = NULL;
+
   mrb_free(mrb, (void*)mrb->symtbl);
-  mrb_free(mrb, (void*)mrb->symlink);
-  mrb_free(mrb, (void*)mrb->symflags);
+  mrb_free(mrb, mrb->sym_flags);
+
+  /* Free hash table if allocated */
+  if (mrb->symhash) {
+    mrb_free(mrb, mrb->symhash->symlink);
+    mrb_free(mrb, mrb->symhash);
+    mrb->symhash = NULL;
+  }
 }
 
 void
 mrb_init_symtbl(mrb_state *mrb)
 {
+  /* Initialize in linear mode - hash table allocated on demand */
+  mrb->symhash = NULL;
+  mrb->sym_pool = NULL;
 }
 
 /**********************************************************************
  * Document-class: Symbol
  *
- *  <code>Symbol</code> objects represent names and some strings
+ *  `Symbol` objects represent names and some strings
  *  inside the Ruby
- *  interpreter. They are generated using the <code>:name</code> and
- *  <code>:"string"</code> literals
- *  syntax, and by the various <code>to_sym</code> methods. The same
- *  <code>Symbol</code> object will be created for a given name or string
+ *  interpreter. They are generated using the `:name` and
+ *  `:"string"` literals
+ *  syntax, and by the various `to_sym` methods. The same
+ *  `Symbol` object will be created for a given name or string
  *  for the duration of a program's execution, regardless of the context
- *  or meaning of that name. Thus if <code>Fred</code> is a constant in
+ *  or meaning of that name. Thus if `Fred` is a constant in
  *  one context, a method in another, and a class in a third, the
- *  <code>Symbol</code> <code>:Fred</code> will be the same object in
+ *  `Symbol` `:Fred` will be the same object in
  *  all three contexts.
  *
  *     module One
@@ -405,7 +1071,7 @@ mrb_init_symtbl(mrb_state *mrb)
  *  call-seq:
  *     sym.to_s      -> string
  *
- *  Returns the name or string corresponding to <i>sym</i>.
+ *  Returns the name or string corresponding to *sym*.
  *
  *     :fred.to_s   #=> "fred"
  */
@@ -419,7 +1085,7 @@ sym_to_s(mrb_state *mrb, mrb_value sym)
  *  call-seq:
  *     sym.name   -> string
  *
- *  Returns the name or string corresponding to <i>sym</i>. Unlike #to_s, the
+ *  Returns the name or string corresponding to *sym*. Unlike #to_s, the
  *  returned string is frozen.
  *
  *     :fred.name         #=> "fred"
@@ -433,7 +1099,7 @@ sym_name(mrb_state *mrb, mrb_value vsym)
   const char *name = mrb_sym_name_len(mrb, sym, &len);
 
   mrb_assert(name != NULL);
-  if (SYMBOL_INLINE_P(sym)) {
+  if (SYMBOL_INLINE_P(sym) || sym_name_freeable_p(mrb, sym)) {
     return mrb_str_new_frozen(mrb, name, len);
   }
   return mrb_str_new_static_frozen(mrb, name, len);
@@ -447,8 +1113,8 @@ sym_name(mrb_state *mrb, mrb_value vsym)
  *   sym.to_sym   -> sym
  *   sym.intern   -> sym
  *
- * In general, <code>to_sym</code> returns the <code>Symbol</code> corresponding
- * to an object. As <i>sym</i> is already a symbol, <code>self</code> is returned
+ * In general, `to_sym` returns the `Symbol` corresponding
+ * to an object. As *sym* is already a symbol, `self` is returned
  * in this case.
  */
 
@@ -457,7 +1123,7 @@ sym_name(mrb_state *mrb, mrb_value vsym)
  *  call-seq:
  *     sym.inspect    -> string
  *
- *  Returns the representation of <i>sym</i> as a symbol literal.
+ *  Returns the representation of *sym* as a symbol literal.
  *
  *     :fred.inspect   #=> ":fred"
  */
@@ -479,15 +1145,15 @@ is_special_global_name(const char* m)
     case ':': case '<': case '>': case '\"':
     case '&': case '`': case '\'': case '+':
     case '0':
-      ++m;
+      m++;
       break;
     case '-':
-      ++m;
+      m++;
       if (is_identchar(*m)) m += 1;
       break;
     default:
       if (!ISDIGIT(*m)) return FALSE;
-      do ++m; while (ISDIGIT(*m));
+      do m++; while (ISDIGIT(*m));
       break;
   }
   return !*m;
@@ -515,7 +1181,7 @@ symname_p(const char *name)
     case '<':
       switch (*++m) {
         case '<': ++m; break;
-        case '=': if (*++m == '>') ++m; break;
+        case '=': if (*++m == '>') m++; break;
         default: break;
       }
       break;
@@ -529,37 +1195,37 @@ symname_p(const char *name)
 
     case '=':
       switch (*++m) {
-        case '~': ++m; break;
-        case '=': if (*++m == '=') ++m; break;
+        case '~': m++; break;
+        case '=': if (*++m == '=') m++; break;
         default: return FALSE;
       }
       break;
 
     case '*':
-      if (*++m == '*') ++m;
+      if (*++m == '*') m++;
       break;
     case '!':
       switch (*++m) {
-        case '=': case '~': ++m;
+        case '=': case '~': m++;
       }
       break;
     case '+': case '-':
-      if (*++m == '@') ++m;
+      if (*++m == '@') m++;
       break;
     case '|':
-      if (*++m == '|') ++m;
+      if (*++m == '|') m++;
       break;
     case '&':
-      if (*++m == '&') ++m;
+      if (*++m == '&') m++;
       break;
 
     case '^': case '/': case '%': case '~': case '`':
-      ++m;
+      m++;
       break;
 
     case '[':
       if (*++m != ']') return FALSE;
-      if (*++m == '=') ++m;
+      if (*++m == '=') m++;
       break;
 
     default:
@@ -569,7 +1235,7 @@ id:
       while (is_identchar(*m)) m += 1;
       if (localid) {
         switch (*m) {
-          case '!': case '?': case '=': ++m;
+          case '!': case '?': case '=': m++;
           default: break;
         }
       }
@@ -581,15 +1247,12 @@ id:
 static mrb_value
 sym_inspect(mrb_state *mrb, mrb_value sym)
 {
-  mrb_value str;
-  const char *name;
-  mrb_int len;
   mrb_sym id = mrb_symbol(sym);
-  char *sp;
+  mrb_int len;
+  const char *name = mrb_sym_name_len(mrb, id, &len);
+  mrb_value str = mrb_str_new(mrb, NULL, len+1);
+  char *sp = RSTRING_PTR(str);
 
-  name = mrb_sym_name_len(mrb, id, &len);
-  str = mrb_str_new(mrb, NULL, len+1);
-  sp = RSTRING_PTR(str);
   sp[0] = ':';
   memcpy(sp+1, name, len);
   mrb_assert_int_fit(mrb_int, len, size_t, SIZE_MAX);
@@ -600,11 +1263,23 @@ sym_inspect(mrb_state *mrb, mrb_value sym)
     sp[1] = '"';
   }
 #ifdef MRB_UTF8_STRING
-  if (SYMBOL_INLINE_P(id)) RSTR_SET_ASCII_FLAG(mrb_str_ptr(str));
+  if (SYMBOL_INLINE_P(id)) RSTR_CODERANGE_SET(mrb_str_ptr(str), MRB_STR_CODERANGE_7BIT);
 #endif
   return str;
 }
 
+/*
+ * Converts a symbol to an mruby string value.
+ *
+ * mrb: The mruby state.
+ * sym: The symbol to convert.
+ *
+ * Returns the mruby string value corresponding to the symbol.
+ * The name is copied for an inline symbol and for a dynamic symbol, whose
+ * name buffer symbol GC may free while the string is still alive.
+ * Otherwise, a static string (sharing the symbol's name buffer) is returned.
+ * Returns an undefined value if the symbol is invalid (though this should not happen).
+ */
 MRB_API mrb_value
 mrb_sym_str(mrb_state *mrb, mrb_sym sym)
 {
@@ -614,8 +1289,11 @@ mrb_sym_str(mrb_state *mrb, mrb_sym sym)
   if (!name) return mrb_undef_value(); /* can't happen */
   if (SYMBOL_INLINE_P(sym)) {
     mrb_value str = mrb_str_new(mrb, name, len);
-    RSTR_SET_ASCII_FLAG(mrb_str_ptr(str));
+    RSTR_CODERANGE_SET(mrb_str_ptr(str), MRB_STR_CODERANGE_7BIT);
     return str;
+  }
+  if (sym_name_freeable_p(mrb, sym)) {
+    return mrb_str_new(mrb, name, len);
   }
   return mrb_str_new_static(mrb, name, len);
 }
@@ -637,12 +1315,36 @@ sym_cstr(mrb_state *mrb, mrb_sym sym, mrb_bool dump)
   }
 }
 
+/*
+ * Retrieves the C string representation of a symbol's name.
+ *
+ * mrb: The mruby state.
+ * sym: The symbol to retrieve the name for.
+ *
+ * Returns a pointer to the C string representing the symbol's name.
+ * Returns NULL if the symbol is invalid.
+ * If the symbol's name contains null bytes or is not a valid identifier
+ * for direct use (based on internal checks in sym_cstr), this function
+ * might return a "dumped" (quoted and escaped) version of the name.
+ */
 MRB_API const char*
 mrb_sym_name(mrb_state *mrb, mrb_sym sym)
 {
   return sym_cstr(mrb, sym, FALSE);
 }
 
+/*
+ * Retrieves the C string representation of a symbol's name, suitable for dumping.
+ * This version is intended for producing a string that can be safely outputted,
+ * for example, in debugging or serialization contexts. It may quote or escape
+ * the symbol name if it's not a simple identifier.
+ *
+ * mrb: The mruby state.
+ * sym: The symbol to retrieve the dump name for.
+ *
+ * Returns a pointer to the C string representing the symbol's name for dumping.
+ * Returns NULL if the symbol is invalid.
+ */
 MRB_API const char*
 mrb_sym_dump(mrb_state *mrb, mrb_sym sym)
 {
@@ -680,6 +1382,17 @@ sym_cmp(mrb_state *mrb, mrb_value s1)
     return mrb_fixnum_value(-1);
   }
 }
+#undef lesser
+
+/* ---------------------------*/
+static const mrb_mt_entry symbol_rom_entries[] = {
+  MRB_MT_ENTRY(sym_to_s,         MRB_SYM(to_s), MRB_ARGS_NONE()),  /* 15.2.11.3.3 */
+  MRB_MT_ENTRY(sym_name,         MRB_SYM(name), MRB_ARGS_NONE()),
+  MRB_MT_ENTRY(mrb_obj_itself,   MRB_SYM(to_sym), MRB_ARGS_NONE()),  /* 15.2.11.3.4 */
+  MRB_MT_ENTRY(sym_inspect,      MRB_SYM(inspect), MRB_ARGS_NONE()),  /* 15.2.11.3.5(x) */
+  MRB_MT_ENTRY(sym_cmp,          MRB_OPSYM(cmp), MRB_ARGS_REQ(1)),
+  MRB_MT_ENTRY(mrb_obj_equal_m,  MRB_OPSYM(eq), MRB_ARGS_REQ(1)),
+};
 
 void
 mrb_init_symbol(mrb_state *mrb)
@@ -690,9 +1403,5 @@ mrb_init_symbol(mrb_state *mrb)
   MRB_SET_INSTANCE_TT(sym, MRB_TT_SYMBOL);
   mrb_undef_class_method_id(mrb,  sym, MRB_SYM(new));
 
-  mrb_define_method_id(mrb, sym, MRB_SYM(to_s),    sym_to_s,    MRB_ARGS_NONE());          /* 15.2.11.3.3 */
-  mrb_define_method_id(mrb, sym, MRB_SYM(name),    sym_name,    MRB_ARGS_NONE());
-  mrb_define_method_id(mrb, sym, MRB_SYM(to_sym),  mrb_obj_itself,  MRB_ARGS_NONE());      /* 15.2.11.3.4 */
-  mrb_define_method_id(mrb, sym, MRB_SYM(inspect), sym_inspect, MRB_ARGS_NONE());          /* 15.2.11.3.5(x) */
-  mrb_define_method_id(mrb, sym, MRB_OPSYM(cmp),   sym_cmp,     MRB_ARGS_REQ(1));
+  MRB_MT_INIT_ROM(mrb, sym, symbol_rom_entries);
 }

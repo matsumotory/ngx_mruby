@@ -10,7 +10,6 @@
 #include <mruby/string.h>
 #include <mruby/class.h>
 #include <mruby/internal.h>
-#include <mruby/presym.h>
 #include <string.h>
 
 #ifndef MRB_NO_FLOAT
@@ -21,12 +20,27 @@
 #endif
 #endif
 
+/**
+ * This function is called to raise a RangeError when an integer operation
+ * results in an overflow. It's marked mrb_noreturn as it always raises an
+ * exception and does not return.
+ *
+ * @param mrb The mruby state.
+ * @param reason A string describing the operation that caused the overflow
+ *               (e.g., "addition", "multiplication").
+ */
 mrb_noreturn void
 mrb_int_overflow(mrb_state *mrb, const char *reason)
 {
   mrb_raisef(mrb, E_RANGE_ERROR, "integer overflow in %s", reason);
 }
 
+/**
+ * This function is called to raise a ZeroDivisionError. It's marked
+ * mrb_noreturn as it always raises an exception and does not return.
+ *
+ * @param mrb The mruby state.
+ */
 mrb_noreturn void
 mrb_int_zerodiv(mrb_state *mrb)
 {
@@ -39,6 +53,60 @@ mrb_int_noconv(mrb_state *mrb, mrb_value y)
   mrb_raisef(mrb, E_TYPE_ERROR, "can't convert %Y into Integer", y);
 }
 
+#ifndef MRB_NO_FLOAT
+/**
+ * Compares an integer with a Float without rounding either operand.
+ *
+ * The usual arithmetic conversions turn the integer into an `mrb_float`, and a
+ * Float holds fewer significant bits than an `mrb_int` does. Every integer past
+ * the significand lands on a neighbouring Float, so it answers equal to a Float
+ * it is not equal to. Compare the integer parts as integers instead, and let
+ * what the Float carries below them break the tie.
+ *
+ * @param x The integer operand.
+ * @param y The Float operand.
+ * @return 1, 0 or -1 as `x` is greater than, equal to or less than `y`, and -2
+ *         when `y` is NaN, which stands in no order with anything.
+ */
+mrb_int
+mrb_int_float_cmp(mrb_int x, mrb_float y)
+{
+  if (isnan(y)) return -2;
+  /* Outside the `mrb_int` range the sign of `y` settles the comparison, and
+     the infinities are answered here as well. Both bounds are built from
+     `MRB_INT_MIN`, whose magnitude is a power of two and so is exact as a
+     Float; `MRB_INT_MAX` cast to a Float would have been rounded up to a value
+     no `mrb_int` reaches. */
+  if (y < (mrb_float)MRB_INT_MIN) return 1;
+  if (y >= -(mrb_float)MRB_INT_MIN) return -1;
+
+  mrb_int yi = (mrb_int)y;      /* truncates toward zero, and exactly */
+  if (x > yi) return 1;
+  if (x < yi) return -1;
+  /* The integer parts are equal, so what the truncation dropped decides.
+     `(mrb_float)yi` is exact: either `yi` fits the significand, or `y` was too
+     large to carry a fraction and `yi` is the value of `y` itself. */
+  if (y > (mrb_float)yi) return -1;
+  if (y < (mrb_float)yi) return 1;
+  return 0;
+}
+#endif
+
+/**
+ * Calculates x raised to the power of y, where x is an integer.
+ * y can be an integer or float. The result type can be Integer,
+ * Float, or BigInt depending on the inputs and intermediate calculations.
+ *
+ * @param mrb The mruby state.
+ * @param x The base (must be an integer type, possibly BigInt).
+ * @param y The exponent (can be Integer or Float).
+ * @return An mrb_value representing the result of the exponentiation.
+ *         This can be an Integer, Float, or BigInt.
+ * Handles potential overflows by promoting to BigInt if MRB_USE_BIGINT is defined,
+ * or by raising RangeError if not.
+ * Handles negative exponents by returning a Float if MRB_NO_FLOAT is not defined,
+ * or raising RangeError if it is.
+ */
 mrb_value
 mrb_int_pow(mrb_state *mrb, mrb_value x, mrb_value y)
 {
@@ -103,7 +171,7 @@ mrb_int_pow(mrb_state *mrb, mrb_value x, mrb_value y)
  *
  *  num ** other  ->  num
  *
- * Raises <code>num</code> the <code>other</code> power.
+ * Raises `num` the `other` power.
  *
  *    2.0**3      #=> 8.0
  */
@@ -113,6 +181,17 @@ int_pow(mrb_state *mrb, mrb_value x)
   return mrb_int_pow(mrb, x, mrb_get_arg1(mrb));
 }
 
+/**
+ * Performs integer division of x by y. This function implements specific
+ * rounding behavior for negative numbers to match Ruby's / operator for
+ * integers (floor division).
+ *
+ * @param x The dividend.
+ * @param y The divisor.
+ * @return The result of the integer division (mrb_int).
+ * Note: This function does not handle division by zero; the caller is
+ *       expected to check for this.
+ */
 mrb_int
 mrb_div_int(mrb_int x, mrb_int y)
 {
@@ -124,6 +203,17 @@ mrb_div_int(mrb_int x, mrb_int y)
   return div;
 }
 
+/**
+ * Performs integer division of x by y and returns the result as an mrb_value.
+ * It uses mrb_div_int for the division logic.
+ *
+ * @param mrb The mruby state.
+ * @param x The dividend.
+ * @param y The divisor.
+ * @return An mrb_value (integer) representing the result of the division.
+ * @raise ZeroDivisionError if y is 0.
+ * @raise RangeError for overflow conditions (specifically MRB_INT_MIN / -1).
+ */
 mrb_value
 mrb_div_int_value(mrb_state *mrb, mrb_int x, mrb_int y)
 {
@@ -146,7 +236,7 @@ mrb_div_int_value(mrb_state *mrb, mrb_int x, mrb_int y)
  *   int / num  ->  num
  *
  * Performs division: the class of the resulting object depends on
- * the class of <code>num</code> and on the magnitude of the
+ * the class of `num` and on the magnitude of the
  * result.
  */
 static mrb_value
@@ -155,31 +245,36 @@ int_div(mrb_state *mrb, mrb_value x)
   mrb_value y = mrb_get_arg1(mrb);
 #ifdef MRB_USE_BIGINT
   if (mrb_bigint_p(x)) {
-    return mrb_bint_div(mrb, x, y);
-  }
+    if (mrb_bigint_p(y) || mrb_integer_p(y)) {
+      return mrb_bint_div(mrb, x, y);
+    }
+  } else
 #endif
- mrb_int a = mrb_integer(x);
-
   if (mrb_integer_p(y)) {
-    return mrb_div_int_value(mrb, a, mrb_integer(y));
+    return mrb_div_int_value(mrb, mrb_integer(x), mrb_integer(y));
   }
   switch (mrb_type(y)) {
 #ifdef MRB_USE_BIGINT
+  case MRB_TT_INTEGER:
   case MRB_TT_BIGINT:
-    return mrb_bint_div(mrb, mrb_bint_new_int(mrb, a), y);
+    return mrb_bint_div(mrb, mrb_as_bint(mrb, x), y);
 #endif
 #ifdef MRB_USE_RATIONAL
   case MRB_TT_RATIONAL:
-    return mrb_rational_div(mrb, mrb_rational_new(mrb, a, 1), y);
+    return mrb_rational_div(mrb, mrb_as_rational(mrb, x), y);
 #endif
 #ifdef MRB_USE_COMPLEX
   case MRB_TT_COMPLEX:
-    x = mrb_complex_new(mrb, (mrb_float)a, 0);
+#ifdef MRB_COMPLEX_FLOAT_ONLY
+    x = mrb_complex_new(mrb, mrb_as_float(mrb, x), 0);
+#else
+    x = mrb_complex_new_value(mrb, x, mrb_fixnum_value(0));
+#endif
     return mrb_complex_div(mrb, x, y);
 #endif
 #ifndef MRB_NO_FLOAT
   case MRB_TT_FLOAT:
-    return mrb_float_value(mrb, mrb_div_float((mrb_float)a, mrb_as_float(mrb, y)));
+    return mrb_float_value(mrb, mrb_div_float(mrb_as_float(mrb, x), mrb_as_float(mrb, y)));
 #endif
   default:
     mrb_int_noconv(mrb, y);
@@ -212,13 +307,10 @@ int_idiv(mrb_state *mrb, mrb_value x)
   return mrb_div_int_value(mrb, mrb_integer(x), y);
 }
 
+#ifndef MRB_NO_FLOAT
 static mrb_value
-int_quo(mrb_state *mrb, mrb_value x)
+int_fdiv(mrb_state *mrb, mrb_value x)
 {
-#ifndef MRB_USE_RATIONAL
-#ifdef MRB_NO_FLOAT
-  return int_idiv(mrb, x);
-#else
   mrb_float y = mrb_as_float(mrb,  mrb_get_arg1(mrb));
 
   if (y == 0) {
@@ -230,7 +322,20 @@ int_quo(mrb_state *mrb, mrb_value x)
   }
 #endif
   return mrb_float_value(mrb, mrb_integer(x) / y);
+}
 #endif
+
+static mrb_value
+int_quo(mrb_state *mrb, mrb_value x)
+{
+#ifndef MRB_USE_RATIONAL
+
+#ifdef MRB_NO_FLOAT
+  return int_idiv(mrb, x);
+#else
+  return int_fdiv(mrb, x);
+#endif
+
 #else
   mrb_int a = mrb_integer(x);
   mrb_value y = mrb_get_arg1(mrb);
@@ -255,17 +360,13 @@ int_quo(mrb_state *mrb, mrb_value x)
 static mrb_value
 coerce_step_counter(mrb_state *mrb, mrb_value self)
 {
-  mrb_value num, step;
-
-  mrb_get_args(mrb, "oo", &num, &step);
-
-#ifndef MRB_NO_FLOAT
   mrb->c->ci->mid = 0;
-  if (mrb_float_p(num) || mrb_float_p(step)) {
+#ifndef MRB_NO_FLOAT
+  mrb_value step = mrb_get_arg1(mrb);
+  if (mrb_float_p(step)) {
     return mrb_ensure_float_type(mrb, self);
   }
 #endif
-
   return self;
 }
 
@@ -274,7 +375,7 @@ coerce_step_counter(mrb_state *mrb, mrb_value self)
  *
  * Document-class: Float
  *
- *  <code>Float</code> objects represent inexact real numbers using
+ *  `Float` objects represent inexact real numbers using
  *  the native architecture's double-precision floating-point
  *  representation.
  */
@@ -293,6 +394,14 @@ flo_idiv(mrb_state *mrb, mrb_value xv)
   mrb_float x = mrb_float(xv);
   mrb_check_num_exact(mrb, x);
   mrb_int y = mrb_as_int(mrb, mrb_get_arg1(mrb));
+  /* (mrb_int)x is UB when x is outside mrb_int range. */
+  if (!FIXABLE_FLOAT(x)) {
+#ifdef MRB_USE_BIGINT
+    return mrb_bint_div(mrb, mrb_bint_new_float(mrb, x), mrb_int_value(mrb, y));
+#else
+    mrb_int_overflow(mrb, "div");
+#endif
+  }
   return mrb_div_int_value(mrb, (mrb_int)x, y);
 }
 
@@ -338,19 +447,32 @@ flo_div(mrb_state *mrb, mrb_value x)
   return mrb_float_value(mrb, a);
 }
 
+static mrb_value
+num_fdiv(mrb_state *mrb, mrb_value x)
+{
+  return flo_div(mrb, mrb_ensure_float_type(mrb, x));
+}
+
+/**
+ * Converts an mrb_value float to a new mrb_value string.
+ * It handles formatting to ensure the string representation includes a
+ * decimal point and fractional part (e.g., ".0" is appended if not present).
+ *
+ * @param mrb The mruby state.
+ * @param flo The float mrb_value to convert.
+ * @param fmt This argument is noted as no longer used and can be NULL.
+ *            The function uses a default format.
+ * @return A new mrb_value string representing the float.
+ */
 /* the argument `fmt` is no longer used; you can pass `NULL` */
 mrb_value
 mrb_float_to_str(mrb_state *mrb, mrb_value flo, const char *fmt)
 {
   char buf[25];
-#ifdef MRB_USE_FLOAT32
-  const int prec =  7;
-#else
-  const int prec =  15;
-#endif
+  char *p;
 
-  mrb_format_float(mrb_float(flo), buf, sizeof(buf), 'g', prec, '\0');
-  for (char *p = buf; *p; p++) {
+  mrb_format_float(mrb_float(flo), buf, sizeof(buf), 'g', -2, '\0');
+  for (p = buf; *p; p++) {
     if (*p == '.') goto exit;
     if (*p == 'e') {
       memmove(p+2, p, strlen(p)+1);
@@ -359,7 +481,7 @@ mrb_float_to_str(mrb_state *mrb, mrb_value flo, const char *fmt)
       goto exit;
     }
   }
-  strcat(buf, ".0");
+  memcpy(p, ".0", sizeof(".0"));   /* `p` points to the terminating NUL */
  exit:
   return mrb_str_new_cstr(mrb, buf);
 }
@@ -372,8 +494,8 @@ mrb_float_to_str(mrb_state *mrb, mrb_value flo, const char *fmt)
  *
  *  Returns a string containing a representation of self. As well as a
  *  fixed or exponential form of the number, the call may return
- *  "<code>NaN</code>", "<code>Infinity</code>", and
- *  "<code>-Infinity</code>".
+ *  "`NaN`", "`Infinity`", and
+ *  "`-Infinity`".
  *
  *     3.0.to_s   #=> 3.0
  *     3.25.to_s  #=> 3.25
@@ -396,7 +518,7 @@ flo_to_s(mrb_state *mrb, mrb_value flt)
     str = mrb_float_to_str(mrb, flt, NULL);
   }
 
-  RSTR_SET_ASCII_FLAG(mrb_str_ptr(str));
+  RSTR_CODERANGE_SET(mrb_str_ptr(str), MRB_STR_CODERANGE_7BIT);
   return str;
 }
 
@@ -405,8 +527,8 @@ flo_to_s(mrb_state *mrb, mrb_value flt)
  * call-seq:
  *   float + other  ->  float
  *
- * Returns a new float which is the sum of <code>float</code>
- * and <code>other</code>.
+ * Returns a new float which is the sum of `float`
+ * and `other`.
  */
 static mrb_value
 flo_add(mrb_state *mrb, mrb_value x)
@@ -431,8 +553,8 @@ flo_add(mrb_state *mrb, mrb_value x)
  * call-seq:
  *   float - other  ->  float
  *
- * Returns a new float which is the difference of <code>float</code>
- * and <code>other</code>.
+ * Returns a new float which is the difference of `float`
+ * and `other`.
  */
 
 static mrb_value
@@ -458,8 +580,8 @@ flo_sub(mrb_state *mrb, mrb_value x)
  * call-seq:
  *   float * other  ->  float
  *
- * Returns a new float which is the product of <code>float</code>
- * and <code>other</code>.
+ * Returns a new float which is the product of `float`
+ * and `other`.
  */
 
 static mrb_value
@@ -523,7 +645,7 @@ flodivmod(mrb_state *mrb, double x, double y, mrb_float *divp, mrb_float *modp)
  *     flt % other        ->  float
  *     flt.modulo(other)  ->  float
  *
- *  Return the modulo after division of <code>flt</code> by <code>other</code>.
+ *  Return the modulo after division of `flt` by `other`.
  *
  *     6543.21.modulo(137)      #=> 104.21
  *     6543.21.modulo(137.24)   #=> 92.9299999999996
@@ -545,7 +667,7 @@ flo_mod(mrb_state *mrb, mrb_value x)
  *  call-seq:
  *     num.eql?(numeric)  ->  true or false
  *
- *  Returns <code>true</code> if <i>num</i> and <i>numeric</i> are the
+ *  Returns `true` if `num` and `numeric` are the
  *  same type and have equal values.
  *
  *     1 == 1.0          #=> true
@@ -559,6 +681,9 @@ num_eql(mrb_state *mrb, mrb_value x)
 
 #ifdef MRB_USE_BIGINT
   if (mrb_bigint_p(x)) {
+    /* `eql?` compares class as well as value, and `mrb_bint_cmp()` compares a
+       Float argument numerically, so reject non-Integer arguments up front. */
+    if (!mrb_bigint_p(y) && !mrb_integer_p(y)) return mrb_false_value();
     return mrb_bool_value(mrb_bint_cmp(mrb, x, y) == 0);
   }
 #endif
@@ -572,6 +697,10 @@ num_eql(mrb_state *mrb, mrb_value x)
     if (!mrb_integer_p(y)) return mrb_false_value();
     return mrb_bool_value(mrb_integer(x) == mrb_integer(y));
   }
+  /* Numeric subclasses such as Rational and Complex land here. Their `==`
+     converts the argument, so `Rational(2,1) == 2` is true; `eql?` must not,
+     because `#hash` does not treat them as the same key either. */
+  if (mrb_type(x) != mrb_type(y)) return mrb_false_value();
   return mrb_bool_value(mrb_equal(mrb, x, y));
 }
 
@@ -581,9 +710,9 @@ num_eql(mrb_state *mrb, mrb_value x)
  *  call-seq:
  *     flt == obj  ->  true or false
  *
- *  Returns <code>true</code> only if <i>obj</i> has the same value
- *  as <i>flt</i>. Contrast this with <code>Float#eql?</code>, which
- *  requires <i>obj</i> to be a <code>Float</code>.
+ *  Returns `true` only if *obj* has the same value
+ *  as *flt*. Contrast this with `Float#eql?`, which
+ *  requires *obj* to be a `Float`.
  *
  *     1.0 == 1   #=> true
  *
@@ -596,9 +725,16 @@ flo_eq(mrb_state *mrb, mrb_value x)
 
   switch (mrb_type(y)) {
   case MRB_TT_INTEGER:
-    return mrb_bool_value(mrb_float(x) == (mrb_float)mrb_integer(y));
+    return mrb_bool_value(mrb_int_float_cmp(mrb_integer(y), mrb_float(x)) == 0);
   case MRB_TT_FLOAT:
     return mrb_bool_value(mrb_float(x) == mrb_float(y));
+#ifdef MRB_USE_BIGINT
+  case MRB_TT_BIGINT:
+    /* `mrb_bint_cmp()` takes the big integer first and compares a Float
+       argument exactly; `int_equal()` makes the same call for the mirror
+       image of this comparison. */
+    return mrb_bool_value(mrb_bint_cmp(mrb, y, x) == 0);
+#endif
 #ifdef MRB_USE_RATIONAL
   case MRB_TT_RATIONAL:
     return mrb_bool_value(mrb_float(x) == mrb_as_float(mrb, y));
@@ -612,136 +748,6 @@ flo_eq(mrb_state *mrb, mrb_value x)
   }
 }
 
-static int64_t
-value_int64(mrb_state *mrb, mrb_value x)
-{
-  switch (mrb_type(x)) {
-  case MRB_TT_INTEGER:
-    return (int64_t)mrb_integer(x);
-  case MRB_TT_FLOAT:
-    {
-      double f = mrb_float(x);
-
-      if ((mrb_float)INT64_MAX >= f && f >= (mrb_float)INT64_MIN)
-        return (int64_t)f;
-    }
-  default:
-    mrb_raise(mrb, E_TYPE_ERROR, "cannot convert to Integer");
-    break;
-  }
-  /* not reached */
-  return 0;
-}
-
-static mrb_value
-int64_value(mrb_state *mrb, int64_t v)
-{
-  if (!TYPED_FIXABLE(v,int64_t)) {
-    mrb_int_overflow(mrb, "bit operation");
-  }
-  return mrb_fixnum_value((mrb_int)v);
-}
-
-static mrb_value
-flo_rev(mrb_state *mrb, mrb_value x)
-{
-  int64_t v1 = value_int64(mrb, x);
-  return int64_value(mrb, ~v1);
-}
-
-static mrb_value
-flo_and(mrb_state *mrb, mrb_value x)
-{
-  mrb_value y = mrb_get_arg1(mrb);
-  int64_t v1, v2;
-
-  v1 = value_int64(mrb, x);
-  v2 = value_int64(mrb, y);
-  return int64_value(mrb, v1 & v2);
-}
-
-static mrb_value
-flo_or(mrb_state *mrb, mrb_value x)
-{
-  mrb_value y = mrb_get_arg1(mrb);
-  int64_t v1, v2;
-
-  v1 = value_int64(mrb, x);
-  v2 = value_int64(mrb, y);
-  return int64_value(mrb, v1 | v2);
-}
-
-static mrb_value
-flo_xor(mrb_state *mrb, mrb_value x)
-{
-  mrb_value y = mrb_get_arg1(mrb);
-  int64_t v1, v2;
-
-  v1 = value_int64(mrb, x);
-  v2 = value_int64(mrb, y);
-  return int64_value(mrb, v1 ^ v2);
-}
-
-static mrb_value
-flo_shift(mrb_state *mrb, mrb_value x, mrb_int width)
-{
-  mrb_float val;
-
-  if (width == 0) {
-    return x;
-  }
-  val = mrb_float(x);
-  if (width < -MRB_INT_BIT/2) {
-    if (val < 0) return mrb_fixnum_value(-1);
-    return mrb_fixnum_value(0);
-  }
-  if (width < 0) {
-    while (width++) {
-      val /= 2;
-      if (val < 1.0) {
-        val = 0;
-        break;
-      }
-    }
-#if defined(_ISOC99_SOURCE)
-    val = trunc(val);
-#else
-    if (val > 0){
-      val = floor(val);
-    }
-    else {
-      val = ceil(val);
-    }
-#endif
-    if (val == 0 && mrb_float(x) < 0) {
-      return mrb_fixnum_value(-1);
-    }
-  }
-  else {
-    while (width--) {
-      val *= 2;
-    }
-  }
-  if (FIXABLE_FLOAT(val))
-    return mrb_int_value(mrb, (mrb_int)val);
-  return mrb_float_value(mrb, val);
-}
-
-static mrb_value
-flo_rshift(mrb_state *mrb, mrb_value x)
-{
-  mrb_int width = mrb_as_int(mrb, mrb_get_arg1(mrb));
-  if (width == MRB_INT_MIN) return flo_shift(mrb, x, -MRB_INT_BIT);
-  return flo_shift(mrb, x, -width);
-}
-
-static mrb_value
-flo_lshift(mrb_state *mrb, mrb_value x)
-{
-  mrb_int width = mrb_as_int(mrb, mrb_get_arg1(mrb));
-  return flo_shift(mrb, x, width);
-}
-
 /* 15.2.9.3.13 */
 /*
  * Document-method: Float#to_f
@@ -749,7 +755,7 @@ flo_lshift(mrb_state *mrb, mrb_value x)
  * call-seq:
  *   flt.to_f  ->  self
  *
- * As <code>flt</code> is already a float, returns +self+.
+ * As `flt` is already a float, returns `self`.
  */
 
 /* 15.2.9.3.11 */
@@ -757,7 +763,7 @@ flo_lshift(mrb_state *mrb, mrb_value x)
  *  call-seq:
  *     flt.infinite?  ->  nil, -1, +1
  *
- *  Returns <code>nil</code>, -1, or +1 depending on whether <i>flt</i>
+ *  Returns `nil`, -1, or +1 depending on whether *flt*
  *  is finite, -infinity, or +infinity.
  *
  *     (0.0).infinite?        #=> nil
@@ -781,9 +787,9 @@ flo_infinite_p(mrb_state *mrb, mrb_value num)
  *  call-seq:
  *     flt.finite?  ->  true or false
  *
- *  Returns <code>true</code> if <i>flt</i> is a valid IEEE floating
- *  point number (it is not infinite, and <code>nan?</code> is
- *  <code>false</code>).
+ *  Returns `true` if *flt* is a valid IEEE floating
+ *  point number (it is not infinite, and `nan?` is
+ *  `false`).
  *
  */
 
@@ -807,6 +813,16 @@ flo_finite_p(mrb_state *mrb, mrb_value num)
  *     FloatDomainError: Infinity
  */
 /* ------------------------------------------------------------------------*/
+/**
+ * Checks if a mrb_float value is Infinity or NaN. If it is, this function
+ * raises a FloatDomainError. This is used to prevent conversions of these
+ * special float values to exact number types like Integer.
+ *
+ * @param mrb The mruby state.
+ * @param num The float value to check.
+ * It does not return a value (void function) but will raise an exception
+ * if the number is not exact.
+ */
 void
 mrb_check_num_exact(mrb_state *mrb, mrb_float num)
 {
@@ -869,13 +885,13 @@ flo_rounding(mrb_state *mrb, mrb_value num, double (*func)(double))
  *  call-seq:
  *     float.floor([ndigits])  ->  integer or float
  *
- *  Returns the largest number less than or equal to +float+ with
- *  a precision of +ndigits+ decimal digits (default: 0).
+ *  Returns the largest number less than or equal to `float` with
+ *  a precision of `ndigits` decimal digits (default: 0).
  *
  *  When the precision is negative, the returned value is an integer
- *  with at least <code>ndigits.abs</code> trailing zeros.
+ *  with at least `ndigits.abs` trailing zeros.
  *
- *  Returns a floating-point number when +ndigits+ is positive,
+ *  Returns a floating-point number when `ndigits` is positive,
  *  otherwise returns an integer.
  *
  *     1.2.floor      #=> 1
@@ -914,13 +930,13 @@ flo_floor(mrb_state *mrb, mrb_value num)
  *  call-seq:
  *     float.ceil([ndigits])  ->  integer or float
  *
- *  Returns the smallest number greater than or equal to +float+ with
- *  a precision of +ndigits+ decimal digits (default: 0).
+ *  Returns the smallest number greater than or equal to `float` with
+ *  a precision of `ndigits` decimal digits (default: 0).
  *
  *  When the precision is negative, the returned value is an integer
- *  with at least <code>ndigits.abs</code> trailing zeros.
+ *  with at least `ndigits.abs` trailing zeros.
  *
- *  Returns a floating-point number when +ndigits+ is positive,
+ *  Returns a floating-point number when `ndigits` is positive,
  *  otherwise returns an integer.
  *
  *     1.2.ceil      #=> 2
@@ -960,7 +976,7 @@ flo_ceil(mrb_state *mrb, mrb_value num)
  *  call-seq:
  *     flt.round([ndigits])  ->  integer or float
  *
- *  Rounds <i>flt</i> to a given precision in decimal digits (default 0 digits).
+ *  Rounds *flt* to a given precision in decimal digits (default 0 digits).
  *  Precision may be negative.  Returns a floating-point number when ndigits
  *  is more than zero.
  *
@@ -991,7 +1007,6 @@ flo_round(mrb_state *mrb, mrb_value num)
 {
   double number, f;
   mrb_int ndigits = 0;
-  mrb_int i;
 
   mrb_get_args(mrb, "|i", &ndigits);
   number = mrb_float(num);
@@ -1003,7 +1018,8 @@ flo_round(mrb_state *mrb, mrb_value num)
 
   f = 1.0;
   if (ndigits < -DBL_DIG-2) return mrb_fixnum_value(0);
-  i = ndigits >= 0 ? ndigits : -ndigits;
+
+  mrb_int i = ndigits >= 0 ? ndigits : -ndigits;
   if (ndigits > DBL_DIG+2) return num;
   while  (--i >= 0)
     f = f*10.0;
@@ -1066,7 +1082,7 @@ flo_to_i(mrb_state *mrb, mrb_value num)
  *     flt.to_i      ->  integer
  *     flt.truncate  ->  integer
  *
- *  Returns <i>flt</i> truncated to an <code>Integer</code>.
+ *  Returns *flt* truncated to an `Integer`.
  */
 
 static mrb_value
@@ -1095,7 +1111,7 @@ flo_abs(mrb_state *mrb, mrb_value num)
 /*
  * Document-class: Integer
  *
- *  <code>Integer</code> is hold whole numbers.
+ *  `Integer` is hold whole numbers.
  *
  */
 
@@ -1108,16 +1124,31 @@ flo_abs(mrb_state *mrb, mrb_value num)
  *     int.to_i      ->  integer
  *     int.to_int    ->  integer
  *
- *  As <i>int</i> is already an <code>Integer</code>, all these
+ *  As *int* is already an `Integer`, all these
  *  methods simply return the receiver.
  */
 
+/**
+ * Multiplies two mrb_values, x and y, where x is expected to be an integer.
+ * y can be an integer, BigInt, Rational, Complex, or Float. The function
+ * handles type promotion and dispatches to appropriate handlers
+ * (e.g., mrb_bint_mul for BigInts).
+ *
+ * @param mrb The mruby state.
+ * @param x The first operand (integer).
+ * @param y The second operand (can be various numeric types).
+ * @return An mrb_value representing the product. The type of the result
+ *         depends on the types of the inputs and the magnitude of the result
+ *         (e.g., could be Integer, BigInt, Float, Rational, Complex).
+ * Handles potential integer overflows by promoting to BigInt if MRB_USE_BIGINT
+ * is defined, or raising RangeError otherwise.
+ * If y is not a recognized numeric type, it raises E_TYPE_ERROR.
+ */
 mrb_value
 mrb_int_mul(mrb_state *mrb, mrb_value x, mrb_value y)
 {
-  mrb_int a;
+  mrb_int a = mrb_integer(x);
 
-  a = mrb_integer(x);
   if (mrb_integer_p(y)) {
     mrb_int b, c;
 
@@ -1170,7 +1201,7 @@ mrb_int_mul(mrb_state *mrb, mrb_value x, mrb_value y)
  *   int * numeric  ->  numeric_result
  *
  * Performs multiplication: the class of the resulting object depends on
- * the class of <code>numeric</code> and on the magnitude of the
+ * the class of `numeric` and on the magnitude of the
  * result.
  */
 
@@ -1214,8 +1245,8 @@ intdivmod(mrb_state *mrb, mrb_int x, mrb_int y, mrb_int *divp, mrb_int *modp)
  *  call-seq:
  *    int % num        ->  num
  *
- *  Returns <code>int</code> modulo <code>other</code>.
- *  See <code>numeric.divmod</code> for more information.
+ *  Returns `int` modulo `other`.
+ *  See `numeric.divmod` for more information.
  */
 
 static mrb_value
@@ -1227,6 +1258,9 @@ int_mod(mrb_state *mrb, mrb_value x)
 #ifdef MRB_USE_BIGINT
   if (mrb_bigint_p(x)) {
     return mrb_bint_mod(mrb, x, y);
+  }
+  if (mrb_bigint_p(y)) {
+    return mrb_bint_mod(mrb, mrb_as_bint(mrb, x), y);
   }
 #endif
   a = mrb_integer(x);
@@ -1259,7 +1293,7 @@ static mrb_value flo_divmod(mrb_state *mrb, mrb_value x);
  *  call-seq:
  *     int.divmod(numeric)  ->  array
  *
- *  See <code>Numeric#divmod</code>.
+ *  See `Numeric#divmod`.
  */
 static mrb_value
 int_divmod(mrb_state *mrb, mrb_value x)
@@ -1276,6 +1310,9 @@ int_divmod(mrb_state *mrb, mrb_value x)
 #endif
     return mrb_bint_divmod(mrb, x, y);
   }
+  if (mrb_bigint_p(y)) {
+    return mrb_bint_divmod(mrb, mrb_as_bint(mrb, x), y);
+  }
 #endif
   if (mrb_integer_p(y)) {
     mrb_int div, mod;
@@ -1286,7 +1323,7 @@ int_divmod(mrb_state *mrb, mrb_value x)
 #ifdef MRB_NO_FLOAT
   mrb_raise(mrb, E_TYPE_ERROR, "non integer divmod");
 #else
-  return flo_divmod(mrb, x);
+  return flo_divmod(mrb, mrb_ensure_float_type(mrb, x));
 #endif
 }
 
@@ -1313,7 +1350,7 @@ flo_divmod(mrb_state *mrb, mrb_value x)
  * call-seq:
  *   int == other  ->  true or false
  *
- * Return <code>true</code> if <code>int</code> equals <code>other</code>
+ * Return `true` if `int` equals `other`
  * numerically.
  *
  *   1 == 2      #=> false
@@ -1325,12 +1362,19 @@ int_equal(mrb_state *mrb, mrb_value x)
 {
   mrb_value y = mrb_get_arg1(mrb);
 
+#ifdef MRB_USE_BIGINT
+  if (mrb_bigint_p(x)) {
+    if (mrb_integer_p(y) || mrb_bigint_p(y) || mrb_float_p(y)) {
+      return mrb_bool_value(mrb_bint_cmp(mrb, x, y) == 0);
+    }
+  }
+#endif
   switch (mrb_type(y)) {
   case MRB_TT_INTEGER:
     return mrb_bool_value(mrb_integer(x) == mrb_integer(y));
 #ifndef MRB_NO_FLOAT
   case MRB_TT_FLOAT:
-    return mrb_bool_value((mrb_float)mrb_integer(x) == mrb_float(y));
+    return mrb_bool_value(mrb_int_float_cmp(mrb_integer(x), mrb_float(y)) == 0);
 #endif
 #ifdef MRB_USE_BIGINT
   case MRB_TT_BIGINT:
@@ -1372,19 +1416,10 @@ int_rev(mrb_state *mrb, mrb_value num)
   return mrb_int_value(mrb, ~val);
 }
 
-#ifdef MRB_NO_FLOAT
 #define bit_op(x,y,op1,op2) do {\
+  if (!mrb_integer_p(y)) mrb_int_noconv(mrb, y);\
   return mrb_int_value(mrb, (mrb_integer(x) op2 mrb_integer(y)));\
 } while(0)
-#else
-static mrb_value flo_and(mrb_state *mrb, mrb_value x);
-static mrb_value flo_or(mrb_state *mrb, mrb_value x);
-static mrb_value flo_xor(mrb_state *mrb, mrb_value x);
-#define bit_op(x,y,op1,op2) do {\
-  if (mrb_integer_p(y)) return mrb_int_value(mrb, (mrb_integer(x) op2 mrb_integer(y))); \
-  return flo_ ## op1(mrb, mrb_float_value(mrb, (mrb_float)mrb_integer(x)));\
-} while(0)
-#endif
 
 /* 15.2.8.3.9 */
 /*
@@ -1455,11 +1490,30 @@ int_xor(mrb_state *mrb, mrb_value x)
     return mrb_bint_xor(mrb, mrb_as_bint(mrb, x), y);
   }
 #endif
-  bit_op(x, y, or, ^);
+  bit_op(x, y, xor, ^);
 }
 
 #define NUMERIC_SHIFT_WIDTH_MAX (MRB_INT_BIT-1)
 
+/**
+ * Performs a bitwise shift operation (left or right) on an mrb_int value
+ * (val) by width positions.
+ *
+ * @param mrb The mruby state (though not directly used in the function
+ *            logic, it's often part of MRB_API signatures).
+ * @param val The integer value to be shifted.
+ * @param width The number of positions to shift. Positive for left shift,
+ *              negative for right shift.
+ * @param num A pointer to an mrb_int where the result of the shift will be
+ *            stored.
+ * @return An mrb_bool indicating whether the shift was successful.
+ *         - TRUE if the shift was performed without overflow.
+ *         - FALSE if the shift would result in an overflow (e.g., shifting
+ *           a large positive number too far left, or a negative number
+ *           too far left).
+ * Special handling for right shifts of negative numbers (arithmetic shift)
+ * and large shift widths.
+ */
 mrb_bool
 mrb_num_shift(mrb_state *mrb, mrb_int val, mrb_int width, mrb_int *num)
 {
@@ -1570,7 +1624,7 @@ static mrb_value
 prepare_int_rounding(mrb_state *mrb, mrb_value x)
 {
   mrb_int nd = 0;
-  size_t bytes;
+  double bytes = (double)sizeof(mrb_int) - 0.125;
 
   mrb_get_args(mrb, "|i", &nd);
   if (nd >= 0) {
@@ -1578,12 +1632,10 @@ prepare_int_rounding(mrb_state *mrb, mrb_value x)
   }
 #ifdef MRB_USE_BIGINT
   if (mrb_bigint_p(x)) {
-    bytes = mrb_bint_memsize(x);
+    bytes = (double)mrb_bint_memsize(x) + 0.125;
   }
-  else
 #endif
-    bytes = sizeof(mrb_int);
-  if (-0.415241 * nd - 0.125 > bytes) {
+  if (-0.415241 * nd > bytes) {
     return mrb_undef_value();
   }
   return mrb_int_pow(mrb, mrb_fixnum_value(10), mrb_fixnum_value(-nd));
@@ -1598,7 +1650,7 @@ prepare_int_rounding(mrb_state *mrb, mrb_value x)
  *  Returns self.
  *
  *  When the precision (ndigits) is negative, the returned value is an integer
- *  with at least <code>ndigits.abs</code> trailing zeros.
+ *  with at least `ndigits.abs` trailing zeros.
  */
 static mrb_value
 int_ceil(mrb_state *mrb, mrb_value x)
@@ -1608,13 +1660,16 @@ int_ceil(mrb_state *mrb, mrb_value x)
   if (mrb_nil_p(f)) return x;
 #ifdef MRB_USE_BIGINT
   if (mrb_bigint_p(x)) {
-    x = mrb_bint_add_d(mrb, x, f);
-    return mrb_bint_sub(mrb, x, mrb_bint_mod(mrb, x, f));
+    mrb_value m = mrb_bint_mod(mrb, x, f);
+    if (mrb_integer_p(m) && mrb_integer(m) == 0) return x;
+    x = mrb_bint_sub_n(mrb, x, m);
+    return mrb_bint_add(mrb, x, f);
   }
 #endif
   mrb_int a = mrb_integer(x);
   mrb_int b = mrb_integer(f);
   mrb_int c = a % b;
+  if (c == 0) return x;
   int neg = a < 0;
   a -= c;
   if (!neg) {
@@ -1640,7 +1695,7 @@ int_ceil(mrb_state *mrb, mrb_value x)
  *  Returns self.
  *
  *  When the precision (ndigits) is negative, the returned value is an integer
- *  with at least <code>ndigits.abs</code> trailing zeros.
+ *  with at least `ndigits.abs` trailing zeros.
  */
 static mrb_value
 int_floor(mrb_state *mrb, mrb_value x)
@@ -1656,6 +1711,7 @@ int_floor(mrb_state *mrb, mrb_value x)
   mrb_int a = mrb_integer(x);
   mrb_int b = mrb_integer(f);
   mrb_int c = a % b;
+  if (c == 0) return x;
   int neg = a < 0;
   a -= c;
   if (neg) {
@@ -1681,7 +1737,7 @@ int_floor(mrb_state *mrb, mrb_value x)
  *  Returns self.
  *
  *  When the precision (ndigits) is negative, the returned value is an integer
- *  with at least <code>ndigits.abs</code> trailing zeros.
+ *  with at least `ndigits.abs` trailing zeros.
  */
 static mrb_value
 int_round(mrb_state *mrb, mrb_value x)
@@ -1705,35 +1761,31 @@ int_round(mrb_state *mrb, mrb_value x)
   mrb_int a = mrb_integer(x);
   mrb_int b = mrb_integer(f);
   mrb_int c = a % b;
+  mrb_int half = b / 2;
   a -= c;
   if (c < 0) {
-    c = -c;
-    if (b/2 < c) {
-      if (mrb_int_sub_overflow(a, b, &c)) {
+    if (-c < half) return mrb_int_value(mrb, a);
+    if (mrb_int_sub_overflow(a, b, &c)) {
 #ifdef MRB_USE_BIGINT
-        x = mrb_bint_new_int(mrb, a);
-        return mrb_bint_sub(mrb, x, f);
+      x = mrb_bint_new_int(mrb, a);
+      return mrb_bint_sub(mrb, x, f);
 #else
-        mrb_int_overflow(mrb, "round");
+      mrb_int_overflow(mrb, "round");
 #endif
-      }
     }
-    a = c;
   }
   else {
-    if (b/2 < c) {
-      if (mrb_int_add_overflow(a, b, &c)) {
+    if (c < half) return mrb_int_value(mrb, a);
+    if (mrb_int_add_overflow(a, b, &c)) {
 #ifdef MRB_USE_BIGINT
-        x = mrb_bint_new_int(mrb, a);
-        return mrb_bint_add(mrb, x, f);
+      x = mrb_bint_new_int(mrb, a);
+      return mrb_bint_add(mrb, x, f);
 #else
-        mrb_int_overflow(mrb, "round");
+      mrb_int_overflow(mrb, "round");
 #endif
-      }
     }
-    a = c;
   }
-  return mrb_int_value(mrb, a);
+  return mrb_int_value(mrb, c);
 }
 
 /* 15.2.8.3.26 Integer#truncate */
@@ -1745,7 +1797,7 @@ int_round(mrb_state *mrb, mrb_value x)
  *  Returns self.
  *
  *  When the precision (ndigits) is negative, the returned value is an integer
- *  with at least <code>ndigits.abs</code> trailing zeros.
+ *  with at least `ndigits.abs` trailing zeros.
  */
 static mrb_value
 int_truncate(mrb_state *mrb, mrb_value x)
@@ -1756,7 +1808,7 @@ int_truncate(mrb_state *mrb, mrb_value x)
 #ifdef MRB_USE_BIGINT
   if (mrb_bigint_p(x)) {
     mrb_value m = mrb_bint_mod(mrb, x, f);
-    x = mrb_bint_sub_d(mrb, x, m);
+    x = mrb_bint_sub_n(mrb, x, m);
     if (mrb_bint_cmp(mrb, x, mrb_fixnum_value(0)) < 0) {
       return mrb_bint_add(mrb, x, f);
     }
@@ -1773,7 +1825,7 @@ int_truncate(mrb_state *mrb, mrb_value x)
  *  call-seq:
  *     int.to_f  ->  float
  *
- *  Converts <i>int</i> to a <code>Float</code>.
+ *  Converts *int* to a `Float`.
  *
  */
 
@@ -1789,6 +1841,15 @@ int_to_f(mrb_state *mrb, mrb_value num)
   return mrb_float_value(mrb, (mrb_float)mrb_integer(num));
 }
 
+/**
+ * Converts an mrb_value float to an mrb_value integer.
+ *
+ * @param mrb The mruby state.
+ * @param x The float mrb_value to convert.
+ * @return An mrb_value integer if the conversion is successful.
+ * @raise E_TYPE_ERROR if the input is not a float.
+ * @raise E_RANGE_ERROR if the float is Infinity or NaN.
+ */
 MRB_API mrb_value
 mrb_float_to_integer(mrb_state *mrb, mrb_value x)
 {
@@ -1803,12 +1864,27 @@ mrb_float_to_integer(mrb_state *mrb, mrb_value x)
 }
 #endif
 
+/**
+ * Adds two mrb_values, x and y, where x is expected to be an integer.
+ * y can be an integer, BigInt, Rational, Complex, or Float. The function
+ * handles type promotion and dispatches to appropriate handlers.
+ *
+ * @param mrb The mruby state.
+ * @param x The first operand (integer).
+ * @param y The second operand (can be various numeric types).
+ * @return An mrb_value representing the sum. The type of the result depends
+ *         on the types of the inputs and the magnitude of the result.
+ * Handles potential integer overflows by promoting to BigInt if MRB_USE_BIGINT
+ * is defined, or raising RangeError otherwise.
+ * If y is not a recognized numeric type and MRB_NO_FLOAT is defined, it
+ * raises E_TYPE_ERROR. If MRB_NO_FLOAT is not defined, it attempts to
+ * convert y to a float.
+ */
 mrb_value
 mrb_int_add(mrb_state *mrb, mrb_value x, mrb_value y)
 {
-  mrb_int a;
+  mrb_int a = mrb_integer(x);
 
-  a = mrb_integer(x);
   if (mrb_integer_p(y)) {
     mrb_int b, c;
 
@@ -1853,7 +1929,7 @@ mrb_int_add(mrb_state *mrb, mrb_value x, mrb_value y)
  *   int + numeric  ->  numeric_result
  *
  * Performs addition: the class of the resulting object depends on
- * the class of <code>numeric</code> and on the magnitude of the
+ * the class of `numeric` and on the magnitude of the
  * result.
  */
 static mrb_value
@@ -1869,12 +1945,27 @@ int_add(mrb_state *mrb, mrb_value self)
   return mrb_int_add(mrb, self, other);
 }
 
+/**
+ * Subtracts mrb_value y from mrb_value x, where x is expected to be an
+ * integer. y can be an integer, BigInt, Rational, Complex, or Float.
+ * The function handles type promotion and dispatches to appropriate handlers.
+ *
+ * @param mrb The mruby state.
+ * @param x The minuend (integer).
+ * @param y The subtrahend (can be various numeric types).
+ * @return An mrb_value representing the difference. The type of the result
+ *         depends on the types of the inputs and the magnitude of the result.
+ * Handles potential integer overflows by promoting to BigInt if MRB_USE_BIGINT
+ * is defined, or raising RangeError otherwise.
+ * If y is not a recognized numeric type and MRB_NO_FLOAT is defined, it
+ * raises E_TYPE_ERROR. If MRB_NO_FLOAT is not defined, it attempts to
+ * convert y to a float.
+ */
 mrb_value
 mrb_int_sub(mrb_state *mrb, mrb_value x, mrb_value y)
 {
-  mrb_int a;
+  mrb_int a = mrb_integer(x);
 
-  a = mrb_integer(x);
   if (mrb_integer_p(y)) {
     mrb_int b, c;
 
@@ -1900,7 +1991,11 @@ mrb_int_sub(mrb_state *mrb, mrb_value x, mrb_value y)
 #endif
 #ifdef MRB_USE_COMPLEX
   case MRB_TT_COMPLEX:
+#ifdef MRB_COMPLEX_FLOAT_ONLY
     return mrb_complex_sub(mrb, mrb_complex_new(mrb, (mrb_float)a, 0), y);
+#else
+    return mrb_complex_sub(mrb, mrb_complex_new_value(mrb, mrb_int_value(mrb, a), mrb_fixnum_value(0)), y);
+#endif
 #endif
   default:
 #ifdef MRB_NO_FLOAT
@@ -1917,7 +2012,7 @@ mrb_int_sub(mrb_state *mrb, mrb_value x, mrb_value y)
  *   int - numeric  ->  numeric
  *
  * Performs subtraction: the class of the resulting object depends on
- * the class of <code>numeric</code> and on the magnitude of the
+ * the class of `numeric` and on the magnitude of the
  * result.
  */
 static mrb_value
@@ -1933,6 +2028,16 @@ int_sub(mrb_state *mrb, mrb_value self)
   return mrb_int_sub(mrb, self, other);
 }
 
+/**
+ * Converts an mrb_int to a C-style string.
+ *
+ * @param buf The buffer to write the string to.
+ * @param len The size of the buffer.
+ * @param n The integer to convert.
+ * @param base The radix for conversion (2-36).
+ * @return A pointer to the beginning of the string in the buffer,
+ *         or NULL if an error occurs (e.g., invalid base, buffer too small).
+ */
 MRB_API char*
 mrb_int_to_cstr(char *buf, size_t len, mrb_int n, mrb_int base)
 {
@@ -1966,6 +2071,15 @@ mrb_int_to_cstr(char *buf, size_t len, mrb_int n, mrb_int base)
   return b;
 }
 
+/**
+ * Converts an mrb_value representing an integer to a new mrb_value string.
+ *
+ * @param mrb The mruby state.
+ * @param x The integer mrb_value to convert.
+ * @param base The radix for conversion (2-36).
+ * @return A new mrb_value string representing the integer,
+ *         or raises an E_ARGUMENT_ERROR if the base is invalid.
+ */
 MRB_API mrb_value
 mrb_integer_to_str(mrb_state *mrb, mrb_value x, mrb_int base)
 {
@@ -1983,7 +2097,7 @@ mrb_integer_to_str(mrb_state *mrb, mrb_value x, mrb_int base)
   const char *p = mrb_int_to_cstr(buf, sizeof(buf), val, base);
   mrb_assert(p != NULL);
   mrb_value str = mrb_str_new_cstr(mrb, p);
-  RSTR_SET_ASCII_FLAG(mrb_str_ptr(str));
+  RSTR_CODERANGE_SET(mrb_str_ptr(str), MRB_STR_CODERANGE_7BIT);
   return str;
 }
 
@@ -1992,8 +2106,8 @@ mrb_integer_to_str(mrb_state *mrb, mrb_value x, mrb_int base)
  *  call-seq:
  *     int.to_s(base=10)  ->  string
  *
- *  Returns a string containing the representation of <i>int</i> radix
- *  <i>base</i> (between 2 and 36).
+ *  Returns a string containing the representation of *int* radix
+ *  *base* (between 2 and 36).
  *
  *     12345.to_s       #=> "12345"
  *     12345.to_s(2)    #=> "11000000111001"
@@ -2017,58 +2131,175 @@ int_to_s(mrb_state *mrb, mrb_value self)
   return mrb_integer_to_str(mrb, self, base);
 }
 
-/* compare two numbers: (1:0:-1; -2 for error) */
+/* `cmpnum()` answers this for a pair that stands in no order, which is what a
+   NaN operand makes of every comparison. It is neither 0, which would say the
+   two are equal, nor -2, which says they cannot be compared at all: `num_cmp()`
+   answers nil for both, but `num_lt()` and its neighbours raise on -2 while a
+   comparison against NaN is false rather than an error. */
+#define CMP_UNORDERED (-3)
+
+#ifndef MRB_NO_FLOAT
+/* An integer wider than the significand rounds when it is cast to `mrb_float`,
+   so a mixed pair is compared exactly rather than as two Floats further down.
+   `mrb_int_float_cmp()` reports a NaN as -2, the only answer it has for a pair
+   it cannot place; report it here as unordered instead, which is the one the
+   callers of `cmpnum()` can tell apart from a type mismatch. */
+static mrb_int
+cmpnum_int_float(mrb_int x, mrb_float y)
+{
+  mrb_int c = mrb_int_float_cmp(x, y);
+  return c == -2 ? CMP_UNORDERED : c;
+}
+
+/* Only 1, 0 and -1 flip when the operands are read the other way round: a pair
+   that cannot be compared, or that stands in no order, is the same pair either
+   way round and its answer has no opposite. */
+static mrb_int
+cmpnum_rev(mrb_int c)
+{
+  return (c == -2 || c == CMP_UNORDERED) ? c : -c;
+}
+
+#ifdef MRB_USE_BIGINT
+/* `mrb_bint_cmp()` answers -2 both for a NaN on the right and for a value it
+   cannot compare with at all. Every call below has settled the types first, so
+   the only -2 left to answer is the NaN. */
+static mrb_int
+cmpnum_bint(mrb_state *mrb, mrb_value x, mrb_value y)
+{
+  mrb_int c = mrb_bint_cmp(mrb, x, y);
+  return c == -2 ? CMP_UNORDERED : c;
+}
+#endif
+#endif
+
+/* compare two numbers: (1:0:-1; -2 for error, -3 for an unordered pair) */
 static mrb_int
 cmpnum(mrb_state *mrb, mrb_value v1, mrb_value v2)
 {
+#ifdef MRB_NO_FLOAT             /* integer version */
+
 #ifdef MRB_USE_BIGINT
-  if (mrb_bigint_p(v1)) {
+  /* A big integer on the left is compared without being narrowed first.
+     Neither path below can carry one: mrb_as_int() raises on a big integer
+     that does not fit, and handing the comparison to the other side asks this
+     same function again, which is what made `(1<<70) <=> (1<<71)` run out of
+     stack. A big integer on the right needs nothing here -- the hand-over
+     below reaches this arm with the two the other way round. */
+  if (mrb_bigint_p(v1) && (mrb_integer_p(v2) || mrb_bigint_p(v2))) {
     return mrb_bint_cmp(mrb, v1, v2);
   }
-  if (mrb_bigint_p(v2)) {
-    return mrb_bint_cmp(mrb, mrb_bint_new_int(mrb, mrb_integer(v1)), v2);
-  }
 #endif
-
-#ifdef MRB_NO_FLOAT
-  mrb_int x, y;
-#else
-  mrb_float x, y;
-#endif
-
-#ifdef MRB_NO_FLOAT
-  x = mrb_integer(v1);
-#else
-  x = mrb_as_float(mrb, v1);
-#endif
-  switch (mrb_type(v2)) {
-  case MRB_TT_INTEGER:
-#ifdef MRB_NO_FLOAT
-    y = mrb_integer(v2);
-#else
-    y = (mrb_float)mrb_integer(v2);
-#endif
-    break;
-#ifndef MRB_NO_FLOAT
-  case MRB_TT_FLOAT:
-    y = mrb_float(v2);
-    break;
-#ifdef MRB_USE_RATIONAL
-  case MRB_TT_RATIONAL:
-    y = mrb_as_float(mrb, v2);
-    break;
-#endif
-#endif
-  default:
+  /* Whether the value on the right is an Integer, which `mrb_fixnum_p()` does
+     not answer: word boxing keeps an Integer in the value itself only while it
+     fits a tagged machine word and allocates an object for a wider one, and
+     only the first of the two is a fixnum. Asking it here handed every Integer
+     past the inline range to the other side, and that hand-over asks this same
+     function again with the pair reversed, so two of them were passed back and
+     forth until the stack ran out. */
+  if (!mrb_integer_p(v2)) {
+    if (!mrb_obj_is_kind_of(mrb, v2, mrb_class_get_id(mrb, MRB_SYM(Numeric)))) {
+      return -2;
+    }
+    v1 = mrb_funcall_argv(mrb, v2, MRB_OPSYM(cmp), 1, &v1);
+    if (mrb_integer_p(v1)) {
+      return -mrb_integer(v1);
+    }
     return -2;
   }
+  mrb_int x = mrb_as_int(mrb, v1);
+  mrb_int y = mrb_integer(v2);
+
+#else                           /* float version */
+
+  mrb_float x, y;
+
+  if (mrb_integer_p(v1) && mrb_float_p(v2)) {
+    return cmpnum_int_float(mrb_integer(v1), mrb_float(v2));
+  }
+  if (mrb_float_p(v1) && mrb_integer_p(v2)) {
+    return cmpnum_rev(cmpnum_int_float(mrb_integer(v2), mrb_float(v1)));
+  }
+
+  /* A pair of Integers is compared as Integers however each of the two is
+     stored: `mrb_integer_p()` takes in the ones word boxing allocates an
+     object for, which are exactly the ones the cast below would round, and a
+     rounded pair reads as equal wherever the two sit inside one significand. */
+  if (mrb_integer_p(v1)) {
+    if (mrb_integer_p(v2)) {
+      mrb_int x = mrb_integer(v1);
+      mrb_int y = mrb_integer(v2);
+
+      if (x > y) return 1;
+      else if (x < y) return -1;
+      return 0;
+    }
+#ifdef MRB_USE_BIGINT
+    if (mrb_bigint_p(v2)) {
+      return -mrb_bint_cmp(mrb, v2, v1);
+    }
+#endif
+    x = (mrb_float)mrb_integer(v1);
+  }
+#ifdef MRB_USE_BIGINT
+  else if (mrb_bigint_p(v1)) {
+    if (mrb_integer_p(v2) || mrb_bigint_p(v2) || mrb_float_p(v2)) {
+      return cmpnum_bint(mrb, v1, v2);
+    }
+    x = mrb_as_float(mrb, v1);
+  }
+#endif
+  else {
+    x = mrb_as_float(mrb, v1);
+  }
+
+#ifdef MRB_USE_BIGINT
+  if (mrb_bigint_p(v2)) {
+    /* The switch below would convert `v2` with `mrb_as_float()` and lose the
+       low bits of a big integer. `mrb_bint_cmp()` keeps it exact. The operands
+       are read the other way round here, so the answer is reversed rather than
+       the pair. */
+    return cmpnum_rev(cmpnum_bint(mrb, v2, mrb_float_value(mrb, x)));
+  }
+#endif
+
+  switch (mrb_type(v2)) {
+#ifdef MRB_USE_RATIONAL
+  case MRB_TT_RATIONAL:
+#endif
+  case MRB_TT_INTEGER:
+    if (mrb_fixnum_p(v2)) {
+      y = (mrb_float)mrb_integer(v2);
+      break;
+    }
+    /* fall through */
+  case MRB_TT_FLOAT:
+    y = mrb_as_float(mrb, v2);
+    break;
+  default:
+    if (!mrb_obj_is_kind_of(mrb, v2, mrb_class_get_id(mrb, MRB_SYM(Numeric)))) {
+      return -2;
+    }
+    /* fall through */
+#ifdef MRB_USE_COMPLEX
+  case MRB_TT_COMPLEX:
+#endif
+    v1 = mrb_funcall_argv(mrb, v2, MRB_OPSYM(cmp), 1, &v1);
+    if (mrb_fixnum_p(v1)) {
+      return -mrb_integer(v1);
+    }
+    return -2;
+  }
+
+  /* Neither test below holds when either side is NaN, and falling out of them
+     would answer 0, which says the two are equal. */
+  if (isnan(x) || isnan(y)) return CMP_UNORDERED;
+#endif
   if (x > y)
     return 1;
-  else {
-    if (x < y)
-      return -1;
-    return 0;
-  }
+  else if (x < y)
+    return -1;
+  return 0;
 }
 
 static mrb_value
@@ -2091,19 +2322,18 @@ int_hash(mrb_state *mrb, mrb_value self)
  *             <  => -1
  *             =  =>  0
  *             >  => +1
- *  Comparison---Returns -1, 0, or +1 depending on whether <i>int</i> is
- *  less than, equal to, or greater than <i>numeric</i>. This is the
- *  basis for the tests in <code>Comparable</code>. When the operands are
+ *  Comparison---Returns -1, 0, or +1 depending on whether *int* is
+ *  less than, equal to, or greater than *numeric*. This is the
+ *  basis for the tests in `Comparable`. When the operands are
  *  not comparable, it returns nil instead of raising an exception.
  */
 static mrb_value
 num_cmp(mrb_state *mrb, mrb_value self)
 {
   mrb_value other = mrb_get_arg1(mrb);
-  mrb_int n;
+  mrb_int n = cmpnum(mrb, self, other);
 
-  n = cmpnum(mrb, self, other);
-  if (n == -2) return mrb_nil_value();
+  if (n == -2 || n == CMP_UNORDERED) return mrb_nil_value();
   return mrb_fixnum_value(n);
 }
 
@@ -2117,9 +2347,11 @@ static mrb_value
 num_lt(mrb_state *mrb, mrb_value self)
 {
   mrb_value other = mrb_get_arg1(mrb);
-  mrb_int n;
+  mrb_int n = cmpnum(mrb, self, other);
 
-  n = cmpnum(mrb, self, other);
+  /* A NaN stands in no order with anything, so every comparison against one is
+     false; an exception is not an answer CRuby gives here either. */
+  if (n == CMP_UNORDERED) return mrb_false_value();
   if (n == -2) cmperr(mrb, self, other);
   if (n < 0) return mrb_true_value();
   return mrb_false_value();
@@ -2129,9 +2361,9 @@ static mrb_value
 num_le(mrb_state *mrb, mrb_value self)
 {
   mrb_value other = mrb_get_arg1(mrb);
-  mrb_int n;
+  mrb_int n = cmpnum(mrb, self, other);
 
-  n = cmpnum(mrb, self, other);
+  if (n == CMP_UNORDERED) return mrb_false_value();
   if (n == -2) cmperr(mrb, self, other);
   if (n <= 0) return mrb_true_value();
   return mrb_false_value();
@@ -2141,9 +2373,9 @@ static mrb_value
 num_gt(mrb_state *mrb, mrb_value self)
 {
   mrb_value other = mrb_get_arg1(mrb);
-  mrb_int n;
+  mrb_int n = cmpnum(mrb, self, other);
 
-  n = cmpnum(mrb, self, other);
+  if (n == CMP_UNORDERED) return mrb_false_value();
   if (n == -2) cmperr(mrb, self, other);
   if (n > 0) return mrb_true_value();
   return mrb_false_value();
@@ -2153,30 +2385,58 @@ static mrb_value
 num_ge(mrb_state *mrb, mrb_value self)
 {
   mrb_value other = mrb_get_arg1(mrb);
-  mrb_int n;
+  mrb_int n = cmpnum(mrb, self, other);
 
-  n = cmpnum(mrb, self, other);
+  if (n == CMP_UNORDERED) return mrb_false_value();
   if (n == -2) cmperr(mrb, self, other);
   if (n >= 0) return mrb_true_value();
   return mrb_false_value();
 }
 
+/* `mrb_cmp()` reports an unordered pair as one it cannot compare. Its callers
+   sort, search and test ranges with the answer, and a NaN belongs at neither
+   end of an order; -2 is the answer they already refuse, which is what CRuby
+   does with a NaN in `Array#sort`. */
+static mrb_int
+cmpnum_total(mrb_state *mrb, mrb_value v1, mrb_value v2)
+{
+  mrb_int n = cmpnum(mrb, v1, v2);
+  return n == CMP_UNORDERED ? -2 : n;
+}
+
+/**
+ * Compares two mrb_value objects (obj1 and obj2).
+ *
+ * @param mrb The mruby state.
+ * @param obj1 The first object.
+ * @param obj2 The second object.
+ * @return An mrb_int indicating the comparison result:
+ *         - 0 if obj1 is equal to obj2.
+ *         - 1 if obj1 is greater than obj2.
+ *         - -1 if obj1 is less than obj2.
+ *         - -2 if the objects are not comparable (error).
+ * It handles comparisons for integers, floats, bigints, and strings directly.
+ * For other types, it attempts to call the <=> (spaceship) operator on obj1
+ * with obj2 as an argument.
+ */
 MRB_API mrb_int
 mrb_cmp(mrb_state *mrb, mrb_value obj1, mrb_value obj2)
 {
   mrb_value v;
 
+  if (mrb_fixnum_p(obj1) || mrb_float_p(obj1)) {
+    return cmpnum_total(mrb, obj1, obj2);
+  }
   switch (mrb_type(obj1)) {
   case MRB_TT_INTEGER:
   case MRB_TT_FLOAT:
   case MRB_TT_BIGINT:
-    return cmpnum(mrb, obj1, obj2);
+    return cmpnum_total(mrb, obj1, obj2);
   case MRB_TT_STRING:
     if (!mrb_string_p(obj2))
       return -2;
     return mrb_str_cmp(mrb, obj1, obj2);
   default:
-    if (!mrb_respond_to(mrb, obj1, MRB_OPSYM(cmp))) return -2;
     v = mrb_funcall_argv(mrb, obj1, MRB_OPSYM(cmp), 1, &obj2);
     if (mrb_nil_p(v) || !mrb_integer_p(v))
       return -2;
@@ -2208,6 +2468,104 @@ flo_hash(mrb_state *mrb, mrb_value flo)
 #endif
 
 /* ------------------------------------------------------------------------*/
+static const mrb_mt_entry numeric_rom_entries[] = {
+  MRB_MT_ENTRY(num_finite_p,   MRB_SYM_Q(finite), MRB_ARGS_NONE()),
+  MRB_MT_ENTRY(num_infinite_p, MRB_SYM_Q(infinite), MRB_ARGS_NONE()),
+  MRB_MT_ENTRY(num_eql,        MRB_SYM_Q(eql), MRB_ARGS_REQ(1)),  /* 15.2.8.3.16 */
+#ifndef MRB_NO_FLOAT
+  MRB_MT_ENTRY(num_fdiv, MRB_SYM(fdiv), MRB_ARGS_REQ(1)),
+#endif
+};
+
+/*
+ * Integer.__ensure(val) -> Integer
+ *
+ * Internal. Converts `val` the way `mrb_ensure_int_type()` does, as a check
+ * ON its argument rather than a dispatch TO it. `val.__to_int` used to be the
+ * mrblib idiom, but `__to_int` was an ordinary public method, so an object
+ * defining one was accepted where an object defining `to_int` is rejected
+ * (#7014).
+ */
+static mrb_value
+int_s_ensure(mrb_state *mrb, mrb_value self)
+{
+  mrb_value val;
+  mrb_get_args(mrb, "o", &val);
+  return mrb_ensure_int_type(mrb, val);
+}
+
+static const mrb_mt_entry integer_rom_entries[] = {
+  MRB_MT_ENTRY(int_pow,              MRB_OPSYM(pow),    MRB_ARGS_REQ(1)),
+  MRB_MT_ENTRY(num_cmp,              MRB_OPSYM(cmp),    MRB_ARGS_REQ(1)),  /* 15.2.8.3.1  */
+  MRB_MT_ENTRY(num_lt,               MRB_OPSYM(lt),     MRB_ARGS_REQ(1)),
+  MRB_MT_ENTRY(num_le,               MRB_OPSYM(le),     MRB_ARGS_REQ(1)),
+  MRB_MT_ENTRY(num_gt,               MRB_OPSYM(gt),     MRB_ARGS_REQ(1)),
+  MRB_MT_ENTRY(num_ge,               MRB_OPSYM(ge),     MRB_ARGS_REQ(1)),
+  MRB_MT_ENTRY(mrb_obj_itself,       MRB_SYM(to_i),                MRB_ARGS_NONE()),  /* 15.2.8.3.24 */
+  MRB_MT_ENTRY(mrb_obj_itself,       MRB_SYM(to_int),              MRB_ARGS_NONE()),
+  MRB_MT_ENTRY(int_add,              MRB_OPSYM(add),    MRB_ARGS_REQ(1)),  /* 15.2.8.3.1 */
+  MRB_MT_ENTRY(int_sub,              MRB_OPSYM(sub),    MRB_ARGS_REQ(1)),  /* 15.2.8.3.2 */
+  MRB_MT_ENTRY(int_mul,              MRB_OPSYM(mul),    MRB_ARGS_REQ(1)),  /* 15.2.8.3.3 */
+  MRB_MT_ENTRY(int_mod,              MRB_OPSYM(mod),    MRB_ARGS_REQ(1)),  /* 15.2.8.3.5 */
+  MRB_MT_ENTRY(int_div,              MRB_OPSYM(div),    MRB_ARGS_REQ(1)),  /* 15.2.8.3.6 */
+  MRB_MT_ENTRY(int_quo,              MRB_SYM(quo),      MRB_ARGS_REQ(1)),  /* 15.2.7.4.5(x) */
+  MRB_MT_ENTRY(int_idiv,             MRB_SYM(div),      MRB_ARGS_REQ(1)),
+  MRB_MT_ENTRY(int_equal,            MRB_OPSYM(eq),     MRB_ARGS_REQ(1)),  /* 15.2.8.3.7 */
+  MRB_MT_ENTRY(int_rev,              MRB_OPSYM(neg),               MRB_ARGS_NONE()),  /* 15.2.8.3.8 */
+  MRB_MT_ENTRY(int_and,              MRB_OPSYM(and),    MRB_ARGS_REQ(1)),  /* 15.2.8.3.9 */
+  MRB_MT_ENTRY(int_or,               MRB_OPSYM(or),     MRB_ARGS_REQ(1)),  /* 15.2.8.3.10 */
+  MRB_MT_ENTRY(int_xor,              MRB_OPSYM(xor),    MRB_ARGS_REQ(1)),  /* 15.2.8.3.11 */
+  MRB_MT_ENTRY(int_lshift,           MRB_OPSYM(lshift), MRB_ARGS_REQ(1)),  /* 15.2.8.3.12 */
+  MRB_MT_ENTRY(int_rshift,           MRB_OPSYM(rshift), MRB_ARGS_REQ(1)),  /* 15.2.8.3.13 */
+  MRB_MT_ENTRY(int_ceil,             MRB_SYM(ceil),     MRB_ARGS_OPT(1)),  /* 15.2.8.3.14 */
+  MRB_MT_ENTRY(int_floor,            MRB_SYM(floor),    MRB_ARGS_OPT(1)),  /* 15.2.8.3.17 */
+  MRB_MT_ENTRY(int_round,            MRB_SYM(round),    MRB_ARGS_OPT(1)),  /* 15.2.8.3.20 */
+  MRB_MT_ENTRY(int_truncate,         MRB_SYM(truncate), MRB_ARGS_OPT(1)),  /* 15.2.8.3.26 */
+  MRB_MT_ENTRY(int_hash,             MRB_SYM(hash),                MRB_ARGS_NONE()),  /* 15.2.8.3.18 */
+  MRB_MT_ENTRY(int_to_s,             MRB_SYM(to_s),     MRB_ARGS_OPT(1)),  /* 15.2.8.3.25 */
+  MRB_MT_ENTRY(int_to_s,             MRB_SYM(inspect),  MRB_ARGS_OPT(1)),
+  MRB_MT_ENTRY(int_divmod,           MRB_SYM(divmod),   MRB_ARGS_REQ(1)),  /* 15.2.8.3.30(x) */
+  MRB_MT_ENTRY(coerce_step_counter,  MRB_SYM(__coerce_step_counter), MRB_ARGS_REQ(1)),
+#ifndef MRB_NO_FLOAT
+  MRB_MT_ENTRY(int_fdiv, MRB_SYM(fdiv), MRB_ARGS_REQ(1)),
+  MRB_MT_ENTRY(int_to_f, MRB_SYM(to_f), MRB_ARGS_NONE()),  /* 15.2.8.3.23 */
+#endif
+};
+
+#ifndef MRB_NO_FLOAT
+static const mrb_mt_entry float_rom_entries[] = {
+  MRB_MT_ENTRY(flo_pow,        MRB_OPSYM(pow), MRB_ARGS_REQ(1)),
+  MRB_MT_ENTRY(flo_div,        MRB_OPSYM(div), MRB_ARGS_REQ(1)),  /* 15.2.9.3.6 */
+  MRB_MT_ENTRY(flo_div,        MRB_SYM(quo), MRB_ARGS_REQ(1)),  /* 15.2.7.4.5(x) */
+  MRB_MT_ENTRY(flo_div,        MRB_SYM(fdiv), MRB_ARGS_REQ(1)),
+  MRB_MT_ENTRY(flo_idiv,       MRB_SYM(div), MRB_ARGS_REQ(1)),
+  MRB_MT_ENTRY(flo_add,        MRB_OPSYM(add), MRB_ARGS_REQ(1)),  /* 15.2.9.3.3 */
+  MRB_MT_ENTRY(flo_sub,        MRB_OPSYM(sub), MRB_ARGS_REQ(1)),  /* 15.2.9.3.4 */
+  MRB_MT_ENTRY(flo_mul,        MRB_OPSYM(mul), MRB_ARGS_REQ(1)),  /* 15.2.9.3.5 */
+  MRB_MT_ENTRY(flo_mod,        MRB_OPSYM(mod), MRB_ARGS_REQ(1)),  /* 15.2.9.3.7 */
+  MRB_MT_ENTRY(num_cmp,        MRB_OPSYM(cmp), MRB_ARGS_REQ(1)),  /* 15.2.8.3.1  */
+  MRB_MT_ENTRY(num_lt,         MRB_OPSYM(lt), MRB_ARGS_REQ(1)),
+  MRB_MT_ENTRY(num_le,         MRB_OPSYM(le), MRB_ARGS_REQ(1)),
+  MRB_MT_ENTRY(num_gt,         MRB_OPSYM(gt), MRB_ARGS_REQ(1)),
+  MRB_MT_ENTRY(num_ge,         MRB_OPSYM(ge), MRB_ARGS_REQ(1)),
+  MRB_MT_ENTRY(flo_eq,         MRB_OPSYM(eq), MRB_ARGS_REQ(1)),  /* 15.2.9.3.2  */
+  MRB_MT_ENTRY(flo_ceil,       MRB_SYM(ceil), MRB_ARGS_OPT(1)),  /* 15.2.9.3.8  */
+  MRB_MT_ENTRY(flo_finite_p,   MRB_SYM_Q(finite), MRB_ARGS_NONE()),  /* 15.2.9.3.9  */
+  MRB_MT_ENTRY(flo_floor,      MRB_SYM(floor), MRB_ARGS_OPT(1)),  /* 15.2.9.3.10 */
+  MRB_MT_ENTRY(flo_infinite_p, MRB_SYM_Q(infinite), MRB_ARGS_NONE()),  /* 15.2.9.3.11 */
+  MRB_MT_ENTRY(flo_round,      MRB_SYM(round), MRB_ARGS_OPT(1)),  /* 15.2.9.3.12 */
+  MRB_MT_ENTRY(mrb_obj_itself, MRB_SYM(to_f),     MRB_ARGS_NONE()),  /* 15.2.9.3.13 */
+  MRB_MT_ENTRY(flo_to_i,       MRB_SYM(to_i),     MRB_ARGS_NONE()),  /* 15.2.9.3.14 */
+  MRB_MT_ENTRY(flo_truncate,   MRB_SYM(truncate), MRB_ARGS_OPT(1)),  /* 15.2.9.3.15 */
+  MRB_MT_ENTRY(flo_divmod,     MRB_SYM(divmod), MRB_ARGS_REQ(1)),
+  MRB_MT_ENTRY(flo_to_s,       MRB_SYM(to_s),     MRB_ARGS_NONE()),  /* 15.2.9.3.16(x) */
+  MRB_MT_ENTRY(flo_to_s,       MRB_SYM(inspect),  MRB_ARGS_NONE()),
+  MRB_MT_ENTRY(flo_nan_p,      MRB_SYM_Q(nan),    MRB_ARGS_NONE()),
+  MRB_MT_ENTRY(flo_abs,        MRB_SYM(abs),      MRB_ARGS_NONE()),  /* 15.2.7.4.3 */
+  MRB_MT_ENTRY(flo_hash,       MRB_SYM(hash),     MRB_ARGS_NONE()),
+};
+#endif /* !MRB_NO_FLOAT */
+
 void
 mrb_init_numeric(mrb_state *mrb)
 {
@@ -2218,51 +2576,15 @@ mrb_init_numeric(mrb_state *mrb)
 
   /* Numeric Class */
   numeric = mrb_define_class_id(mrb, MRB_SYM(Numeric), mrb->object_class);                  /* 15.2.7 */
-  mrb_define_method_id(mrb, numeric, MRB_SYM_Q(finite),  num_finite_p,    MRB_ARGS_NONE());
-  mrb_define_method_id(mrb, numeric, MRB_SYM_Q(infinite),num_infinite_p,  MRB_ARGS_NONE());
-  mrb_define_method_id(mrb, numeric, MRB_SYM_Q(eql),     num_eql,         MRB_ARGS_REQ(1)); /* 15.2.8.3.16 */
+  MRB_MT_INIT_ROM(mrb, numeric, numeric_rom_entries);
 
   /* Integer Class */
   mrb->integer_class = integer = mrb_define_class_id(mrb, MRB_SYM(Integer),  numeric);     /* 15.2.8 */
   MRB_SET_INSTANCE_TT(integer, MRB_TT_INTEGER);
   MRB_UNDEF_ALLOCATOR(integer);
   mrb_undef_class_method_id(mrb, integer, MRB_SYM(new));
-  mrb_define_method_id(mrb, integer, MRB_OPSYM(pow),    int_pow,         MRB_ARGS_REQ(1));
-  mrb_define_method_id(mrb, integer, MRB_OPSYM(cmp),    num_cmp,         MRB_ARGS_REQ(1)); /* 15.2.8.3.1  */
-  mrb_define_method_id(mrb, integer, MRB_OPSYM(lt),     num_lt,          MRB_ARGS_REQ(1));
-  mrb_define_method_id(mrb, integer, MRB_OPSYM(le),     num_le,          MRB_ARGS_REQ(1));
-  mrb_define_method_id(mrb, integer, MRB_OPSYM(gt),     num_gt,          MRB_ARGS_REQ(1));
-  mrb_define_method_id(mrb, integer, MRB_OPSYM(ge),     num_ge,          MRB_ARGS_REQ(1));
-
-  mrb_define_method_id(mrb, integer, MRB_SYM(to_i),     mrb_obj_itself,  MRB_ARGS_NONE()); /* 15.2.8.3.24 */
-  mrb_define_method_id(mrb, integer, MRB_SYM(to_int),   mrb_obj_itself,  MRB_ARGS_NONE());
-
-  mrb_define_method_id(mrb, integer, MRB_OPSYM(add),    int_add,         MRB_ARGS_REQ(1)); /* 15.2.8.3.1 */
-  mrb_define_method_id(mrb, integer, MRB_OPSYM(sub),    int_sub,         MRB_ARGS_REQ(1)); /* 15.2.8.3.2 */
-  mrb_define_method_id(mrb, integer, MRB_OPSYM(mul),    int_mul,         MRB_ARGS_REQ(1)); /* 15.2.8.3.3 */
-  mrb_define_method_id(mrb, integer, MRB_OPSYM(mod),    int_mod,         MRB_ARGS_REQ(1)); /* 15.2.8.3.5 */
-  mrb_define_method_id(mrb, integer, MRB_OPSYM(div),    int_div,         MRB_ARGS_REQ(1)); /* 15.2.8.3.6 */
-  mrb_define_method_id(mrb, integer, MRB_SYM(quo),      int_quo,         MRB_ARGS_REQ(1)); /* 15.2.7.4.5(x) */
-  mrb_define_method_id(mrb, integer, MRB_SYM(div),      int_idiv,        MRB_ARGS_REQ(1));
-  mrb_define_method_id(mrb, integer, MRB_OPSYM(eq),     int_equal,       MRB_ARGS_REQ(1)); /* 15.2.8.3.7 */
-  mrb_define_method_id(mrb, integer, MRB_OPSYM(neg),    int_rev,         MRB_ARGS_NONE()); /* 15.2.8.3.8 */
-  mrb_define_method_id(mrb, integer, MRB_OPSYM(and),    int_and,         MRB_ARGS_REQ(1)); /* 15.2.8.3.9 */
-  mrb_define_method_id(mrb, integer, MRB_OPSYM(or),     int_or,          MRB_ARGS_REQ(1)); /* 15.2.8.3.10 */
-  mrb_define_method_id(mrb, integer, MRB_OPSYM(xor),    int_xor,         MRB_ARGS_REQ(1)); /* 15.2.8.3.11 */
-  mrb_define_method_id(mrb, integer, MRB_OPSYM(lshift), int_lshift,      MRB_ARGS_REQ(1)); /* 15.2.8.3.12 */
-  mrb_define_method_id(mrb, integer, MRB_OPSYM(rshift), int_rshift,      MRB_ARGS_REQ(1)); /* 15.2.8.3.13 */
-  mrb_define_method_id(mrb, integer, MRB_SYM(ceil),     int_ceil,        MRB_ARGS_OPT(1)); /* 15.2.8.3.14 */
-  mrb_define_method_id(mrb, integer, MRB_SYM(floor),    int_floor,       MRB_ARGS_OPT(1)); /* 15.2.8.3.17 */
-  mrb_define_method_id(mrb, integer, MRB_SYM(round),    int_round,       MRB_ARGS_OPT(1)); /* 15.2.8.3.20 */
-  mrb_define_method_id(mrb, integer, MRB_SYM(truncate), int_truncate,    MRB_ARGS_OPT(1)); /* 15.2.8.3.26 */
-  mrb_define_method_id(mrb, integer, MRB_SYM(hash),     int_hash,        MRB_ARGS_NONE()); /* 15.2.8.3.18 */
-#ifndef MRB_NO_FLOAT
-  mrb_define_method_id(mrb, integer, MRB_SYM(to_f),     int_to_f,        MRB_ARGS_NONE()); /* 15.2.8.3.23 */
-#endif
-  mrb_define_method_id(mrb, integer, MRB_SYM(to_s),     int_to_s,        MRB_ARGS_OPT(1)); /* 15.2.8.3.25 */
-  mrb_define_method_id(mrb, integer, MRB_SYM(inspect),  int_to_s,        MRB_ARGS_OPT(1));
-  mrb_define_method_id(mrb, integer, MRB_SYM(divmod),   int_divmod,      MRB_ARGS_REQ(1)); /* 15.2.8.3.30(x) */
-  mrb_define_method_id(mrb, integer, MRB_SYM(__coerce_step_counter), coerce_step_counter, MRB_ARGS_REQ(2));
+  MRB_MT_INIT_ROM(mrb, integer, integer_rom_entries);
+  mrb_define_class_method_id(mrb, integer, MRB_SYM(__ensure), int_s_ensure, MRB_ARGS_REQ(1));
 
   /* Fixnum Class for compatibility */
   mrb_define_const_id(mrb, mrb->object_class, MRB_SYM(Fixnum), mrb_obj_value(integer));
@@ -2273,41 +2595,7 @@ mrb_init_numeric(mrb_state *mrb)
   MRB_SET_INSTANCE_TT(fl, MRB_TT_FLOAT);
   MRB_UNDEF_ALLOCATOR(fl);
   mrb_undef_class_method(mrb,  fl, "new");
-  mrb_define_method_id(mrb, fl,      MRB_OPSYM(pow),     flo_pow,        MRB_ARGS_REQ(1));
-  mrb_define_method_id(mrb, fl,      MRB_OPSYM(div),     flo_div,        MRB_ARGS_REQ(1)); /* 15.2.9.3.6 */
-  mrb_define_method_id(mrb, fl,      MRB_SYM(quo),       flo_div,        MRB_ARGS_REQ(1)); /* 15.2.7.4.5(x) */
-  mrb_define_method_id(mrb, fl,      MRB_SYM(div),       flo_idiv,       MRB_ARGS_REQ(1));
-  mrb_define_method_id(mrb, fl,      MRB_OPSYM(add),     flo_add,        MRB_ARGS_REQ(1)); /* 15.2.9.3.3 */
-  mrb_define_method_id(mrb, fl,      MRB_OPSYM(sub),     flo_sub,        MRB_ARGS_REQ(1)); /* 15.2.9.3.4 */
-  mrb_define_method_id(mrb, fl,      MRB_OPSYM(mul),     flo_mul,        MRB_ARGS_REQ(1)); /* 15.2.9.3.5 */
-  mrb_define_method_id(mrb, fl,      MRB_OPSYM(mod),     flo_mod,        MRB_ARGS_REQ(1)); /* 15.2.9.3.7 */
-  mrb_define_method_id(mrb, fl,      MRB_OPSYM(cmp),     num_cmp,        MRB_ARGS_REQ(1)); /* 15.2.9.3.1 */
-  mrb_define_method_id(mrb, fl,      MRB_OPSYM(lt),      num_lt,         MRB_ARGS_REQ(1));
-  mrb_define_method_id(mrb, fl,      MRB_OPSYM(le),      num_le,         MRB_ARGS_REQ(1));
-  mrb_define_method_id(mrb, fl,      MRB_OPSYM(gt),      num_gt,         MRB_ARGS_REQ(1));
-  mrb_define_method_id(mrb, fl,      MRB_OPSYM(ge),      num_ge,         MRB_ARGS_REQ(1));
-  mrb_define_method_id(mrb, fl,      MRB_OPSYM(eq),      flo_eq,         MRB_ARGS_REQ(1)); /* 15.2.9.3.2 */
-  mrb_define_method_id(mrb, fl,      MRB_OPSYM(neg),     flo_rev,        MRB_ARGS_NONE());
-  mrb_define_method_id(mrb, fl,      MRB_OPSYM(and),     flo_and,        MRB_ARGS_REQ(1));
-  mrb_define_method_id(mrb, fl,      MRB_OPSYM(or),      flo_or,         MRB_ARGS_REQ(1));
-  mrb_define_method_id(mrb, fl,      MRB_OPSYM(xor),     flo_xor,        MRB_ARGS_REQ(1));
-  mrb_define_method_id(mrb, fl,      MRB_OPSYM(rshift),  flo_rshift,     MRB_ARGS_REQ(1));
-  mrb_define_method_id(mrb, fl,      MRB_OPSYM(lshift),  flo_lshift,     MRB_ARGS_REQ(1));
-  mrb_define_method_id(mrb, fl,      MRB_SYM(ceil),      flo_ceil,       MRB_ARGS_OPT(1)); /* 15.2.9.3.8  */
-  mrb_define_method_id(mrb, fl,      MRB_SYM_Q(finite),  flo_finite_p,   MRB_ARGS_NONE()); /* 15.2.9.3.9  */
-  mrb_define_method_id(mrb, fl,      MRB_SYM(floor),     flo_floor,      MRB_ARGS_OPT(1)); /* 15.2.9.3.10 */
-  mrb_define_method_id(mrb, fl,      MRB_SYM_Q(infinite),flo_infinite_p, MRB_ARGS_NONE()); /* 15.2.9.3.11 */
-  mrb_define_method_id(mrb, fl,      MRB_SYM(round),     flo_round,      MRB_ARGS_OPT(1)); /* 15.2.9.3.12 */
-  mrb_define_method_id(mrb, fl,      MRB_SYM(to_f),      mrb_obj_itself, MRB_ARGS_NONE()); /* 15.2.9.3.13 */
-  mrb_define_method_id(mrb, fl,      MRB_SYM(to_i),      flo_to_i,       MRB_ARGS_NONE()); /* 15.2.9.3.14 */
-  mrb_define_method_id(mrb, fl,      MRB_SYM(truncate),  flo_truncate,   MRB_ARGS_OPT(1)); /* 15.2.9.3.15 */
-  mrb_define_method_id(mrb, fl,      MRB_SYM(divmod),    flo_divmod,     MRB_ARGS_REQ(1));
-
-  mrb_define_method_id(mrb, fl,      MRB_SYM(to_s),      flo_to_s,       MRB_ARGS_NONE()); /* 15.2.9.3.16(x) */
-  mrb_define_method_id(mrb, fl,      MRB_SYM(inspect),   flo_to_s,       MRB_ARGS_NONE());
-  mrb_define_method_id(mrb, fl,      MRB_SYM_Q(nan),     flo_nan_p,      MRB_ARGS_NONE());
-  mrb_define_method_id(mrb, fl,      MRB_SYM(abs),       flo_abs,        MRB_ARGS_NONE()); /* 15.2.7.4.3 */
-  mrb_define_method_id(mrb, fl,      MRB_SYM(hash),      flo_hash,       MRB_ARGS_NONE());
+  MRB_MT_INIT_ROM(mrb, fl, float_rom_entries);
 
 #ifdef INFINITY
   mrb_define_const_id(mrb, fl, MRB_SYM(INFINITY), mrb_float_value(mrb, INFINITY));

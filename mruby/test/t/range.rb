@@ -37,6 +37,19 @@ assert('Range#===', '15.2.14.4.2') do
   assert_true c === 0
 end
 
+assert('Range#=== with a NaN') do
+  # A NaN stands in no order with either end, so it falls in no range at all.
+  # `Range` tests the comparison for the answers that hold and takes anything
+  # else for a miss, so this follows from what the comparison itself reports.
+  skip unless Object.const_defined?(:Float)
+  nan = Float::NAN
+
+  assert_false((1..2) === nan)
+  assert_false((1..) === nan)
+  assert_false((..2) === nan)
+  assert_false((1.0..2.0) === nan)
+end
+
 assert('Range#begin', '15.2.14.4.3') do
   assert_equal 1, (1..10).begin
   assert_equal 1, (1..).begin
@@ -107,6 +120,31 @@ assert('Range#initialize', '15.2.14.4.9') do
   assert_true c.exclude_end?
   assert_equal (1..nil), d
   assert_false d.exclude_end?
+end
+
+assert('Range with a NaN for an end') do
+  # A NaN stands in no order with anything, so a range bounded by one holds
+  # nothing and covers nothing. The pair is refused the way a pair that cannot
+  # be compared at all is, rather than built and left to answer nothing.
+  #
+  # One end alone is no pair, and an end left out is nil rather than a number,
+  # so an endless or beginless range bounded by a NaN is still a range. CRuby
+  # draws the line in the same place.
+  skip unless Object.const_defined?(:Float)
+  nan = Float::NAN
+
+  assert_raise(ArgumentError) { (nan..2) }
+  assert_raise(ArgumentError) { (1..nan) }
+  assert_raise(ArgumentError) { (nan..nan) }
+  assert_raise(ArgumentError) { (nan...2) }
+  assert_raise(ArgumentError) { (1.0..nan) }
+  assert_raise(ArgumentError) { Range.new(nan, 2) }
+
+  assert_predicate((nan..).begin, :nan?)
+  assert_nil((nan..).end)
+  assert_predicate((..nan).end, :nan?)
+  assert_nil((..nan).begin)
+  assert_equal(1.0, (1.0..2.0).begin)      # an ordinary pair is untouched
 end
 
 assert('Range#last', '15.2.14.4.10') do
@@ -191,4 +229,70 @@ assert('Range#to_a') do
   assert_equal([1, 2, 3, 4, 5], (1..5).to_a)
   assert_equal([1, 2, 3, 4], (1...5).to_a)
   assert_raise(RangeError) { (1..).to_a }
+end
+
+assert('symbol GC keeps the symbols a Range holds') do
+  # A Range is a container like an Array, and its ends are the only holder of
+  # these two names; re-interning answers the same symbol only if the sweep
+  # left them alone.
+  r = "range_symbol_gc_beg".to_sym.."range_symbol_gc_end".to_sym
+  GC.start
+  i = 0
+  while i < 6000
+    "range-symbol-gc-filler-#{i}".to_sym
+    i += 1
+  end
+  GC.start
+  assert_true r.begin.equal?("range_symbol_gc_beg".to_sym)
+  assert_true r.end.equal?("range_symbol_gc_end".to_sym)
+end
+
+assert('Range#to_a keeps the Integer objects it makes across minor GCs') do
+  # Past the fixnums an Integer is an object of its own, and so is a big
+  # integer.  Range#to_a stored each one into the array it had allocated
+  # with no write barrier: a minor GC run by one of them left the array old,
+  # and the next minor GC freed the elements made after it while the array
+  # still held them.  Every element also stayed on the arena until the call
+  # returned, which a fixed arena cannot hold past about a hundred of them.
+  half = 1 << 30
+  begin
+    k = 62
+    [][1 << k]    # nil for an mrb_int index, RangeError for a big integer
+    half = 1 << k
+  rescue RangeError
+  end
+  max = half - 1 + half
+  bases = [max - 299]
+  begin
+    bases << max + 1
+  rescue RangeError
+  end
+  origin = [GC.generational_mode, GC.interval_ratio]
+  burn = ->(n) { i = 0; while i < n; s = "ab"; i += 1; end }
+  begin
+    GC.generational_mode = true
+    GC.interval_ratio = 100
+    GC.disable
+    ballast = Array.new(8192) { |i| s = "b" * 30; s if i % 8 == 0 }
+    GC.enable
+    bases.each do |base|
+      assert_equal Array.new(300) { |i| base + i }, (base..base + 299).to_a
+      GC.start
+      debt = GC.stat[:debt]
+      (base..base + 15).to_a
+      n = GC.stat[:debt] - debt
+      # a minor GC on each allocation the call makes
+      1.upto(n) do |at|
+        GC.start
+        burn.(-GC.stat[:debt] - at)
+        a = (base..base + 15).to_a
+        burn.(2048)  # twice the credit GC.interval_ratio = 100 leaves
+        assert_equal Array.new(16) { |i| base + i }, a
+      end
+    end
+    assert_equal 8192, ballast.size
+  ensure
+    GC.enable
+    GC.generational_mode, GC.interval_ratio = origin
+  end
 end

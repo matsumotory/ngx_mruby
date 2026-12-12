@@ -1,3 +1,5 @@
+<!-- summary: About Build-time Configurations -->
+
 # mruby configuration macros
 
 ## The configuration file
@@ -59,12 +61,12 @@ end
 `MRB_STACK_EXTEND_DOUBLING`
 
 - If defined doubles the stack size when extending it.
-- Otherwise extends stack with `MRB_STACK_GROWTH`.
+- Otherwise extends stack with 1.5x growth (minimum `MRB_STACK_GROWTH`).
 
 `MRB_STACK_GROWTH`
 
 - Default value is `128`.
-- Used in stack extending.
+- Minimum stack growth size when extending.
 - Ignored when `MRB_STACK_EXTEND_DOUBLING` is defined.
 
 `MRB_STACK_MAX`
@@ -83,6 +85,7 @@ end
 
 - When defined removes floating-point numbers from mruby.
 - It makes mruby easier to handle in "Micro-controller without FPU" and "Kernel Space".
+- A floating-point literal in Ruby source is read as the Integer `0`, with a compiler warning.
 
 `MRB_INT32`
 
@@ -93,6 +96,7 @@ end
 
 - When defined, or `MRB_INT32` are not defined on 64-bit CPU mode, `mrb_int` will be defined as `int64_t`.
 - Conflicts with `MRB_INT32`.
+- On 32-bit platforms, `MRB_INT64` requires `MRB_NO_BOXING` because heap-allocated `RInteger` needs 8-byte alignment that the GC heap may not guarantee with word or NaN boxing.
 
 ## Garbage collector configuration
 
@@ -105,7 +109,7 @@ end
 
 `MRB_GC_TURN_OFF_GENERATIONAL`
 
-- When defined turns generational GC by default.
+- When defined turns generational GC off by default.
 
 `MRB_GC_FIXED_ARENA`
 
@@ -121,13 +125,26 @@ end
 
 `MRB_HEAP_PAGE_SIZE`
 
-- Defines value is `1024`.
+- Default value is `1024`.
 - Specifies number of `RBasic` per each heap page.
-- To calculate the number of bytes per heap page, it is "(size of management data per heap page) + (size per object) \* `MRB_HEAP_PAGE_SIZE`".
-  In mruby 3.1.0, the "size of management data per heap page" is 6 words, also "size per object" is 6 words.
-  For a 32-bit CPU, `(6 * 4) + (6 * 4) * MRB_HEAP_PAGE_SIZE` gives the bytes of size per heap page.
-  Conversely, for example, to keep the size per heap page to 4 Ki bytes,
-  calculate `(4096 - (6 * 4)) / (6 * 4)` to specify `MRB_HEAP_PAGE_SIZE=169`.
+
+`MRB_GC_MALLOC_THRESHOLD`
+
+- Default value is `16777216` (16MiB), the figure CRuby gives `malloc_limit`,
+  or `SIZE_MAX/4` on a target whose `size_t` cannot represent that.
+- Bytes of `mrb_realloc()` growth that schedule a collection, independent of
+  how many objects those bytes belong to.
+- Sets the initial value of `GC.malloc_threshold`, which can be changed at
+  run time; `0` disables byte-driven collection.
+- The counter behind it is cleared at the end of every collection cycle, so it
+  only accumulates while object-count scheduling is idle. A workload made of
+  ordinary objects never gets near the default: two million small allocations
+  peak at 188KB of accumulated growth, `benchmark/bm_ao_render.rb` at 710KB.
+  What reaches it is large buffers, which is what it exists to catch.
+- Lower it on a target whose memory budget is smaller than the default, or the
+  byte axis will never fire there. A figure on the order of the budget is the
+  right scale: on the two million allocation workload above, `65536` leaves
+  the collection count unchanged and `32768` adds 3% more minor collections.
 
 ## Memory pool configuration
 
@@ -171,8 +188,24 @@ end
 
 `MRB_WORD_BOXING`
 
-- If defined represent `mrb_value` as a word.
-- If defined `Float` will be a mruby object with `RBasic`.
+- If defined represent `mrb_value` as a word (natural unit of data for the processor).
+- Default boxing mode when none is specified.
+- On 64-bit platforms, floats are inlined using rotation encoding.
+- On 32-bit platforms, floats are heap-allocated as `RFloat` objects.
+
+`MRB_NO_BOXING`
+
+- If defined represent `mrb_value` as a C struct (occupies 2 words).
+- Most portable but least memory-efficient representation.
+- Required for `MRB_INT64` on 32-bit platforms.
+- Default for `host-debug` configuration.
+
+`MRB_WORDBOX_NO_INLINE_FLOAT`
+
+- If defined disables inline float values in word boxing.
+- All floats are heap-allocated as `RFloat` objects.
+- Automatically defined on 32-bit platforms (64-bit `double` cannot fit in a 32-bit word).
+- Only meaningful with `MRB_WORD_BOXING`.
 
 ## Reduce heap memory configuration
 
@@ -180,7 +213,7 @@ end
 
 - Use `etext` and `edata` section addresses defined by the linker to detect read-only data.
 - Those addresses are widely available, but not portable, nor standardized.
-- This macro is defined by default on User-mode Linux.
+- Defined by default on User-mode Linux.
 
 `MRB_NO_DEFAULT_RO_DATA_P`
 
@@ -188,31 +221,72 @@ end
 
 `MRB_USE_CUSTOM_RO_DATA_P`
 
-- Please try if `MRB_USE_LINK_TIME_RO_DATA_P` is not available.
-- The `mrb_ro_data_p()` function is implemented by the user in an arbitrary file.
+- Define to provide your own `mrb_ro_data_p()` implementation.
 - The prototype declaration is `mrb_bool mrb_ro_data_p(const char *ptr)`.
 - Return `TRUE` if `ptr` is in the read-only section, otherwise return `FALSE`.
 
 ## Other configuration
 
-`MRB_MALLOC_TRIM`
+`MRB_USE_MALLOC_TRIM`
 
-- call malloc_trim(0) for each mrb_full_gc() call
+- Call `malloc_trim(0)` for each `mrb_full_gc()` call.
 
 `MRB_UTF8_STRING`
 
 - Adds UTF-8 encoding support to character-oriented String instance methods.
+- Case conversion follows Unicode: `String#downcase`, `#upcase`, `#capitalize`
+  and `#swapcase` map every character Unicode gives a case, and a mapping may
+  spell several characters (`"ß".upcase` is `"SS"`). `String#casecmp?` folds
+  by the same data rather than converting.
+- A string read as bytes (`String#b`) converts and folds ASCII alone, and one
+  holding bytes that spell no character is refused with `ArgumentError`.
+- The regexp `i` flag reads the same data, folding every character Unicode
+  pairs with one other. Without this macro it folds ASCII letters, and a
+  pattern holding a character that needs one of the Unicode foldings raises
+  `RegexpError` rather than answering as if the character had no case.
+- The regexp POSIX brackets classify by Unicode above ASCII: `[[:alpha:]]`
+  holds a letter of any script and `[[:^alpha:]]` rejects it, as in CRuby.
+  Without this macro a bracket holds its ASCII and no character above it.
+- `String#succ` steps a letter or a digit above ASCII within its own run of
+  them and wraps at the end of it, as in CRuby (`"ת".succ` is `"אא"`).
+  Without this macro nothing above ASCII is a letter or a digit, and the last
+  character steps as a character.
+- `MRB_USE_ASCII_CTYPE` narrows the case, the brackets and `String#succ` back
+  to ASCII, taking the refusal with them and leaving the indexing.
 - If it isn't defined, they only support the US-ASCII encoding.
+
+`MRB_USE_ASCII_CTYPE`
+
+- Narrows the character classification of `MRB_UTF8_STRING` back to ASCII
+  while keeping its indexing: `String#downcase`, `#upcase`, `#capitalize`,
+  `#swapcase` and `#casecmp?` answer for `'A'` to `'Z'` and hand every other
+  character back as it stands, a regexp POSIX bracket holds its ASCII and no
+  character above it, and `String#succ` finds no letter and no digit above
+  ASCII to step.
+- Drops the Unicode tables the build would otherwise carry, core's case table,
+  mruby-regexp's type table and mruby-string-ext's table of the letters and
+  the digits. That is what the option is for: a target counting its bytes buys
+  the UTF-8 indexing of `MRB_UTF8_STRING` without the tables beside it.
+- Bytes that spell no character are handed back as they stand rather than
+  refused with `ArgumentError`. That refusal belongs to the walk over
+  characters, which is the walk this narrows away: what converts instead reads
+  bytes, and reading bytes asks nothing about what they spell.
+- The regexp `i` flag reads that table too, so it narrows with the rest: it
+  folds ASCII letters, and a pattern holding a character that needs one of the
+  Unicode foldings raises `RegexpError` rather than answering as if the
+  character had no case.
+- Nothing to narrow without `MRB_UTF8_STRING`: a build reading its strings as
+  bytes converts ASCII alone whatever this says.
 
 `MRB_STR_LENGTH_MAX`
 
-- The maximum length of strings (default 1MB)
-- set this value to zero to skip the check
+- The maximum length of strings (default 1048576).
+- Set this value to zero to skip the check.
 
 `MRB_ARY_LENGTH_MAX`
 
-- The maximum length of strings (default 1MB)
-- set this value to zero to skip the check
+- The maximum length of arrays (default 131072).
+- Set this value to zero to skip the check.
 
 `MRB_FUNCALL_ARGC_MAX`
 
@@ -220,10 +294,10 @@ end
 - Specifies 4th argument(`argc`) max value of `mrb_funcall`.
 - Raises `ArgumentError` when the `argc` argument is bigger then this value `mrb_funcall`.
 
-`KHASH_DEFAULT_SIZE`
+`KHASH_INITIAL_SIZE`
 
 - Default value is `32`.
-- Specifies default size of khash table bucket.
+- Specifies initial size of khash table bucket.
 - Used in `kh_init_ ## name` function.
 
 `MRB_NO_METHOD_CACHE`
@@ -236,12 +310,6 @@ end
 - Ignored if `MRB_NO_METHOD_CACHE` is defined.
 - Need to be the power of 2.
 
-`MRB_USE_METHOD_T_STRUCT`
-
-- Use C struct to represent `mrb_method_t`
-- No `MRB_USE_METHOD_T_STRUCT` requires highest 2 bits of function pointers to be zero
-- Define this macro on machines that use higher bits of pointers
-
 `MRB_USE_ALL_SYMBOLS`
 
 - Make it available `Symbol.all_symbols` in `mrbgems/mruby-symbol-ext`
@@ -249,4 +317,79 @@ end
 
 `MRB_USE_VM_SWITCH_DISPATCH`
 
-- Turn on switch dispatch in VM loop
+- Turn on switch dispatch in VM loop.
+- Otherwise, computed goto (direct threading) is used when supported by the compiler.
+
+`MRB_SYMBOL_LINEAR_THRESHOLD`
+
+- Default value is `256`.
+- Threshold for switching symbol table from linear search to hash table.
+
+`MRUBY_REVISION`, `MRUBY_FULL_REVISION`
+
+- The revision the build was made from: `MRUBY_FULL_REVISION` the whole commit
+  hash, which is what the `MRUBY_REVISION` constant holds, and `MRUBY_REVISION`
+  the ten characters a version string can name it with.
+- The build reads them for itself, out of the repository the source sits in or
+  out of the `.revision` a source release carries, and writes what it read to a
+  generated `mruby/revision.h`. Define them here where it can read neither and
+  the revision is known anyway, as a package built from a source drop is.
+- What a build config says wins over what the build read.
+- A build with nothing to read and nothing defined here reports `"HEAD"`.
+- Both hold a string, so the value carries quotes of its own:
+
+```ruby
+conf.defines << 'MRUBY_REVISION=\"0123456789\"'
+conf.defines << 'MRUBY_FULL_REVISION=\"0123456789abcdef0123456789abcdef01234567\"'
+```
+
+## Platform name
+
+`MRUBY_PLATFORM`
+
+- The name of the platform the built binary runs on, in the `cpu-os` form
+  CRuby's `RUBY_PLATFORM` uses: `x86_64-linux`, `arm64-darwin`,
+  `x64-mingw-ucrt`. It is what the `MRUBY_PLATFORM` global constant carries.
+- The default is read from the compiler's own predefined macros, so a cross
+  build names its target rather than the machine that ran the build. A target
+  the detection does not know reports `unknown` for the CPU half; one with no
+  operating system under it (bare metal, or an RTOS the compiler does not
+  announce) reports `none`, as a triple would (`arm-none`, `xtensa-none`).
+- Define this to name the platform outright. The value is a C string literal,
+  so its quotes have to reach the compiler:
+
+```ruby
+conf.defines << 'MRUBY_PLATFORM=\"esp32-freertos\"'
+```
+
+`MRUBY_PLATFORM_CPU`, `MRUBY_PLATFORM_OS`
+
+- The two halves `MRUBY_PLATFORM` is built from. Define either one, the same
+  way, to correct one half and leave the other to the detection.
+
+## Tuning profiles
+
+Predefined profiles adjust several macros together for specific
+deployment targets. Define one of the following:
+
+`MRB_CONSTRAINED_BASELINE_PROFILE`
+
+- For micro controllers.
+- Enables `MRB_NO_METHOD_CACHE`, reduces `KHASH_INITIAL_SIZE` to `16`,
+  and `MRB_HEAP_PAGE_SIZE` to `256`.
+
+`MRB_BASELINE_PROFILE`
+
+- Default mruby profile. No additional changes.
+
+`MRB_MAIN_PROFILE`
+
+- For desktop computers or workstations.
+- Increases `MRB_METHOD_CACHE_SIZE` to `1024` and `MRB_HEAP_PAGE_SIZE`
+  to `4096`.
+
+`MRB_HIGH_PROFILE`
+
+- For long-lived server processes.
+- Increases `MRB_METHOD_CACHE_SIZE` to `4096` and `MRB_HEAP_PAGE_SIZE`
+  to `4096`.

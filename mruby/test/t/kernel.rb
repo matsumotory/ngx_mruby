@@ -5,65 +5,24 @@ assert('Kernel', '15.3.1') do
   assert_equal Module, Kernel.class
 end
 
-assert('Kernel.block_given?', '15.3.1.2.2') do
-  def bg_try(&b)
-    if Kernel.block_given?
-      yield
-    else
-      "no block"
-    end
-  end
-
-  assert_false Kernel.block_given?
-  # test without block
-  assert_equal "no block", bg_try
-  # test with block
-  assert_equal "block" do
-    bg_try { "block" }
-  end
-  # test with block
-  assert_equal "block" do
-    bg_try do
-      "block"
-    end
-  end
-end
+# Kernel.block_given? is not provided by mruby. '15.3.1.2.2'
 
 # Kernel.eval is provided by the mruby-eval mrbgem. '15.3.1.2.3'
 
-assert('Kernel.iterator?', '15.3.1.2.5') do
-  assert_false Kernel.iterator?
-end
+# Kernel.iterator? is not provided by mruby. '15.3.1.2.5'
 
-assert('Kernel.lambda', '15.3.1.2.6') do
-  l = Kernel.lambda do
-    true
-  end
+# Kernel.lambda is not provided by mruby. '15.3.1.2.6'
 
-  m = Kernel.lambda(&l)
+# Kernel.loop is not provided by mruby. '15.3.1.2.8'
 
-  assert_true l.call
-  assert_equal Proc, l.class
-  assert_true m.call
-  assert_equal Proc, m.class
-end
+# Kernel.p test is skipped due to the side effect. '15.3.1.2.9'
+#assert('Kernel.p', '15.3.1.2.9') do
+#  assert_equal 1, Kernel.__send__(:p, 1)
+#end
 
-assert('Kernel.loop', '15.3.1.2.8') do
-  i = 0
+# Kernel.print is provided by the mruby-io mrbgem. '15.3.1.2.10'
 
-  Kernel.loop do
-    i += 1
-    break if i == 100
-  end
-
-  assert_equal 100, i
-end
-
-# Kernel.p is provided by the mruby-print mrbgem. '15.3.1.2.9'
-
-# Kernel.print is provided by the mruby-print mrbgem. '15.3.1.2.10'
-
-# Kernel.puts is provided by the mruby-print mrbgem. '15.3.1.2.11'
+# Kernel.puts is provided by the mruby-io mrbgem. '15.3.1.2.11'
 
 assert('Kernel.raise', '15.3.1.2.12') do
   assert_raise RuntimeError do
@@ -346,16 +305,29 @@ assert('Kernel#method_missing', '15.3.1.3.30') do
     end
   end
   no_super_test = NoSuperMethodTestClass.new
-  msg = "no superclass method 'no_super_method_named_this'"
+  msg = "no superclass method 'no_super_method_named_this' for NoSuperMethodTestClass"
   assert_raise_with_message(NoMethodError, msg) do
     no_super_test.no_super_method_named_this
   end
 
   a = String.new
-  msg = "undefined method 'no_method_named_this'"
+  msg = "undefined method 'no_method_named_this' for String"
   assert_raise_with_message(NoMethodError, msg) do
     a.no_method_named_this
   end
+
+  a = Object.new
+  def a.method_missing(mid, *args, **opts, &blk)
+    [mid, args, opts, blk&.call]
+  end
+  assert_equal [:foo, [], {}, nil], a.foo
+  assert_equal [:foo, [1, 2], {}, nil], a.foo(1, 2)
+  assert_equal [:foo, (1..15).to_a, {}, nil], a.foo(*(1..15).to_a)
+  assert_equal [:foo, [], { k: 1 }, nil], a.foo(k: 1)
+  assert_equal [:foo, [1], { k: 2 }, nil], a.foo(1, k: 2)
+  assert_equal [:foo, [1, 2], {}, 3], a.foo(1, 2) { 3 }
+  assert_equal [:foo, [1], { k: 2 }, 3], a.foo(1, k: 2) { 3 }
+  assert_equal [:foo, [], { k: 1 }, 2], a.foo(k: 1) { 2 }
 end
 
 assert('Kernel#nil?', '15.3.1.3.32') do
@@ -377,11 +349,16 @@ assert('Kernel#object_id', '15.3.1.3.33') do
   assert_kind_of Numeric, 1.0.object_id
 end
 
-# Kernel#p is defined in mruby-print mrbgem. '15.3.1.3.34'
+# Kernel#p test is skipped due to the side effect. '15.3.1.3.34'
+#assert('Kernel#p', '15.3.1.3.34') do
+#  assert_equal nil, p
+#  assert_equal nil, p(p)
+#  assert_equal [:a, :b], p(:a, :b)
+#end
 
-# Kernel#print is defined in mruby-print mrbgem. '15.3.1.3.35'
+# Kernel#print is defined in mruby-io mrbgem. '15.3.1.3.35'
 
-# Kernel#puts is defined in mruby-print mrbgem. '15.3.1.3.39'
+# Kernel#puts is defined in mruby-io mrbgem. '15.3.1.3.39'
 
 assert('Kernel#raise', '15.3.1.3.40') do
   assert_raise RuntimeError do
@@ -442,6 +419,71 @@ assert('Kernel#respond_to?', '15.3.1.3.43') do
   assert_false Test4RespondTo.new.respond_to?(:test_method)
 end
 
+assert('Kernel#respond_to? with an unimplemented method') do
+  obj = TestNotImplement.new
+
+  assert_false obj.respond_to?(:gone)
+  assert_false obj.respond_to?(:gone, true)
+  assert_false TestNotImplement.respond_to?(:gone)
+  assert_false TestNotImplement.method_defined?(:gone)
+
+  # The method is defined all the same: calling it says why it is not there,
+  # rather than reporting no such method.
+  assert_raise(NotImplementedError) { obj.gone }
+  assert_raise(NotImplementedError) { TestNotImplement.gone }
+end
+
+assert('Kernel#respond_to? skips respond_to_missing? for an unimplemented method') do
+  cls = Class.new(TestNotImplement) do
+    def respond_to_missing?(name, priv = false)
+      true
+    end
+  end
+
+  # A method that exists leaves respond_to_missing? nothing to answer.
+  assert_false cls.new.respond_to?(:gone)
+  assert_true cls.new.respond_to?(:no_such_method)
+end
+
+assert('an unimplemented method can be overridden, aliased and undefined') do
+  overridden = Class.new(TestNotImplement) do
+    def gone
+      :here
+    end
+  end
+  assert_true overridden.new.respond_to?(:gone)
+  assert_equal :here, overridden.new.gone
+
+  aliased = Class.new(TestNotImplement) do
+    alias_method :also_gone, :gone
+  end
+  assert_false aliased.new.respond_to?(:also_gone)
+  assert_raise(NotImplementedError) { aliased.new.also_gone }
+
+  undefined = Class.new(TestNotImplement) do
+    undef_method :gone
+  end
+  assert_false undefined.new.respond_to?(:gone)
+  assert_raise(NoMethodError) { undefined.new.gone }
+end
+
+assert('an unimplemented method reports itself by name') do
+  assert_raise_with_message(NotImplementedError,
+                            'gone() function is unimplemented on this machine') do
+    TestNotImplement.new.gone
+  end
+end
+
+assert('mrb_notimplement() raises where there is no method name to report') do
+  # The name comes from the frame the call is made on, and a call that does not
+  # come from a method has none. Ruby cannot build such a frame; TestNotImplement
+  # makes the call from its own init function and records what came back.
+  assert_true TestNotImplement::NAMELESS_RAISED
+  assert_kind_of NotImplementedError, TestNotImplement::NAMELESS_RESULT
+  assert_equal 'function is unimplemented on this machine',
+               TestNotImplement::NAMELESS_RESULT.message
+end
+
 assert('Kernel#to_s', '15.3.1.3.46') do
   assert_equal to_s.class, String
 end
@@ -475,6 +517,35 @@ assert('Kernel#!~') do
   assert_false y !~ "y"
   assert_false y !~ "z"
   assert_true  y !~ "not y"
+
+  # the answer is a truth value read off what `=~` returned, not that value
+  z = "z"
+  def z.=~(other)
+    other == "z" ? 0 : nil
+  end
+  assert_false z !~ "z"
+  assert_true  z !~ "not z"
+
+  # an exception raised by `=~` is the answer to `!~`
+  e = "e"
+  def e.=~(other)
+    raise ArgumentError, "no match for you"
+  end
+  assert_raise(ArgumentError) { e !~ "e" }
+
+  # `=~` may ask another object the same question while answering
+  class Test4NotMatchPeer
+    def =~(other)
+      other == "b"
+    end
+  end
+  class Test4NotMatch
+    def =~(other)
+      Test4NotMatchPeer.new !~ other
+    end
+  end
+  assert_true  Test4NotMatch.new !~ "b"
+  assert_false Test4NotMatch.new !~ "c"
 end
 
 assert('Kernel#respond_to_missing?') do
@@ -495,4 +566,84 @@ assert('stack extend') do
   end
 
   assert_equal 6, recurse(0, 5)
+end
+
+assert('Kernel module functions') do
+  # the qualified form reaches the module function
+  assert_raise(ArgumentError) { Kernel.raise ArgumentError }
+  assert_false Kernel.block_given?
+  assert_false Kernel.iterator?
+
+  # while the instance-side copies stay private
+  obj = Object.new
+  assert_raise(NoMethodError) { obj.raise ArgumentError }
+  assert_raise(NoMethodError) { obj.block_given? }
+  assert_raise(NoMethodError) { obj.loop }
+
+  # and unrelated modules do not gain them
+  assert_raise(NoMethodError) { Comparable.raise ArgumentError }
+end
+
+assert('Kernel#inspect survives a callback that grows the object mid-walk (GHSA-j6fq-xj4w-877x)') do
+  # inspect calls each ivar value's own #inspect, which can run arbitrary
+  # Ruby. Adding a new ivar to the object being inspected from in there
+  # used to free its shaped storage (shaped_iv_set growing to a wider
+  # block) out from under the walk still reading the old one.
+  owner_class = Class.new do
+    def initialize(mutator_class)
+      @first = mutator_class.new(self)
+      @second = "kept"
+    end
+
+    def grow
+      @third = :grown
+    end
+  end
+  mutator_class = Class.new do
+    def initialize(owner)
+      @owner = owner
+    end
+
+    def inspect
+      @owner.grow
+      "mutated"
+    end
+  end
+
+  o = owner_class.new(mutator_class)
+  s = o.inspect
+  assert_include s, "@first=mutated"
+  assert_include s, '@second="kept"'
+end
+
+assert('Kernel#inspect survives a callback that removes an ivar mid-walk (GHSA-j6fq-xj4w-877x)') do
+  # remove_instance_variable de-shapes the object (shaped storage to a
+  # plain table), freeing the same shaped block a growing callback frees;
+  # the walk used to keep reading through it for the remaining keys.
+  owner_class = Class.new do
+    def initialize(remover_class)
+      @a = remover_class.new(self)
+      @b = "kept"
+      @c = "also kept"
+    end
+
+    def drop_b
+      remove_instance_variable(:@b)
+    end
+  end
+  remover_class = Class.new do
+    def initialize(owner)
+      @owner = owner
+    end
+
+    def inspect
+      @owner.drop_b
+      "dropped"
+    end
+  end
+
+  o = owner_class.new(remover_class)
+  s = o.inspect
+  assert_include s, "@a=dropped"
+  assert_include s, '@c="also kept"'
 end

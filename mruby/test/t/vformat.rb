@@ -1,4 +1,3 @@
-# coding: utf-8-emacs
 def sclass(v)
   class << v
     self
@@ -22,7 +21,7 @@ assert('mrb_vformat') do
   assert_match '#<Class:#<Class:#<Hash:0x*>>>', vf.v('%t', sclass({}))
   assert_equal 'string and length', vf.l('string %l length', 'andante', 3)
   assert_equal '`n`: sym', vf.n('`n`: %n', :sym)
-  assert_equal '%C文字列����%', vf.s('%s', '%C文字列����%')
+  assert_equal '%C文字列%', vf.s('%s', '%C文字列%')
   assert_equal '`C`: Kernel module', vf.C('`C`: %C module', Kernel)
   assert_equal '`C`: NilClass', vf.C('`C`: %C', nil.class)
   assert_match '#<Class:#<String:0x*>>', vf.C('%C', sclass(""))
@@ -40,11 +39,11 @@ assert('mrb_vformat') do
   assert_equal 'Class', vf.v('%Y', sclass({}))
   assert_match '#<Class:#<String:0x*>>', vf.v('%v', sclass(""))
   assert_equal '`v`: 1...3', vf.v('`v`: %v', 1...3)
-  assert_equal '`S`: {:a=>1, "b"=>"c"}', vf.v('`S`: %S', {a: 1, "b" => ?c})
+  assert_equal '`S`: {a: 1, "b" => "c"}', vf.v('`S`: %S', {a: 1, "b" => ?c})
   assert_equal 'percent: %', vf.z('percent: %%')
   assert_equal '"I": inspect char', vf.c('%!c: inspect char', ?I)
-  assert_equal '709: inspect mrb_int', vf.i('%!d: inspect mrb_int', 709)
-  assert_equal '"a\x00b\xff"', vf.l('%!l', "a\000b\xFFc\000d", 4)
+  assert_equal '709: inspect mrb_int', vf.i('%!i: inspect mrb_int', 709)
+  assert_equal '"a\x00b\xFF"', vf.l('%!l', "a\000b\xFFc\000d", 4)
   assert_equal ':"&.": inspect symbol', vf.n('%!n: inspect symbol', :'&.')
   assert_equal 'inspect "String"', vf.v('inspect %!v', 'String')
   assert_equal 'inspect Array: [1, :x, {}]', vf.v('inspect Array: %!v', [1,:x,{}])

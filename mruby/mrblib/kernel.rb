@@ -18,25 +18,20 @@ module Kernel
 
   ##
   # ISO 15.3.1.2.8 Kernel.loop
-  # provided by Kernel#loop
+  # not provided by mruby
 
   ##
   # Calls the given block repetitively.
   #
   # ISO 15.3.1.3.29
-  def loop(&block)
-    return to_enum :loop unless block
+  module_function def loop(&block)
+    return to_enum(:loop) unless block
 
     while true
       yield
     end
   rescue StopIteration => e
     e.result
-  end
-
-  # 11.4.4 Step c)
-  def !~(y)
-    !(self =~ y)
   end
 
   def to_enum(*a)

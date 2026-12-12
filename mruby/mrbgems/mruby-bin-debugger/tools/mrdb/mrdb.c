@@ -8,8 +8,10 @@
 #include <ctype.h>
 
 #include <mruby.h>
+#include <mruby/compile.h>
 #include <mruby/dump.h>
 #include <mruby/debug.h>
+#include <mruby/error.h>
 #include <mruby/class.h>
 #include <mruby/opcode.h>
 #include <mruby/variable.h>
@@ -62,7 +64,6 @@ static const debug_command debug_command_list[] = {
   {"next",      NULL,           1, 0, 1, DBGCMD_NEXT,           dbgcmd_next},            /* n[ext] */
   {NULL}
 };
-
 
 static void
 usage(const char *name)
@@ -156,6 +157,17 @@ append_srcpath:
       args->rfp = fopen(argv[0], args->mrbfile ? "rb" : "r");
       if (args->rfp == NULL) {
         printf("%s: Cannot open program file. (%s)\n", *origargv, *argv);
+        return EXIT_FAILURE;
+      }
+      if (mrb_stream_is_unreadable(args->rfp)) {
+        /* Without this, the failed read is swallowed: mrb_load_file_cxt() and
+           mrb_load_irep_file() both answer without raising, so a directory
+           argument entered the debugger as an empty program.  The check
+           belongs here rather than in main(), which ends with an
+           unconditional `return 0`; only parse_args()'s EXIT_FAILURE reaches
+           the exit status.  The stream is closed by cleanup() on the way
+           out. */
+        printf("%s: Cannot read program file. (%s)\n", *origargv, *argv);
         return EXIT_FAILURE;
       }
       args->fname = argv[0];
@@ -274,7 +286,7 @@ get_command(mrb_state *mrb, mrdb_state *mrdb)
 
   if (i == 0 && feof(stdin)) {
     clearerr(stdin);
-    strcpy(mrdb->command, "quit");
+    memcpy(mrdb->command, "quit", sizeof("quit"));
     i += sizeof("quit") - 1;
   }
 
@@ -322,12 +334,48 @@ pick_out_word(mrb_state *mrb, char **pp)
   return ps;
 }
 
+/* find first command entry matching word1 (ignoring cmd2) */
+static debug_command*
+find_command_by_word1(const char *word1)
+{
+  debug_command *cmd;
+  size_t wlen = strlen(word1);
+
+  for (cmd=(debug_command*)debug_command_list; cmd->cmd1; cmd++) {
+    if (wlen >= cmd->len1 && strncmp(word1, cmd->cmd1, wlen) == 0) {
+      return cmd;
+    }
+  }
+  return NULL;
+}
+
+/* find command entry matching both word1 and word2 */
+static debug_command*
+find_command_by_words(const char *word1, const char *word2)
+{
+  debug_command *cmd;
+  size_t wlen;
+
+  for (cmd=(debug_command*)debug_command_list; cmd->cmd1; cmd++) {
+    wlen = strlen(word1);
+    if (wlen < cmd->len1 || strncmp(word1, cmd->cmd1, wlen)) {
+      continue;
+    }
+    if (!cmd->cmd2) return cmd;       /* word #1 only match */
+    if (word2 == NULL) continue;      /* word #2 not specified */
+    wlen = strlen(word2);
+    if (wlen >= cmd->len2 && strncmp(word2, cmd->cmd2, wlen) == 0) {
+      return cmd;                     /* word #1 and #2 match */
+    }
+  }
+  return NULL;
+}
+
 static debug_command*
 parse_command(mrb_state *mrb, mrdb_state *mrdb, char *buf)
 {
-  debug_command *cmd = NULL;
+  debug_command *cmd;
   char *p = buf;
-  size_t wlen;
 
   /* get word #1 */
   mrdb->words[0] = pick_out_word(mrb, &p);
@@ -342,51 +390,26 @@ parse_command(mrb_state *mrb, mrdb_state *mrdb, char *buf)
     mrdb->words[mrdb->wcnt++] = p;
   }
 
-  /* check word #1 */
-  for (cmd=(debug_command*)debug_command_list; cmd->cmd1; cmd++) {
-    wlen = strlen(mrdb->words[0]);
-    if (wlen >= cmd->len1 &&
-        strncmp(mrdb->words[0], cmd->cmd1, wlen) == 0) {
-      break;
-    }
-  }
+  cmd = find_command_by_word1(mrdb->words[0]);
+  if (!cmd) return NULL;
 
-  if (cmd->cmd2) {
-    if (mrdb->wcnt > 1) {
-      /* get word #2 */
-      mrdb->words[1] = pick_out_word(mrb, &p);
-      if (mrdb->words[1]) {
-        /* update remain parameter */
-        for (; *p && ISBLANK(*p); p++)
-          ;
-        if (*p) {
-          mrdb->words[mrdb->wcnt++] = p;
-        }
+  /* if matched command has a sub-command, try word #1 + #2 */
+  if (cmd->cmd2 && mrdb->wcnt > 1) {
+    mrdb->words[1] = pick_out_word(mrb, &p);
+    if (mrdb->words[1]) {
+      /* update remain parameter */
+      for (; *p && ISBLANK(*p); p++)
+        ;
+      if (*p) {
+        mrdb->words[mrdb->wcnt++] = p;
       }
     }
-
-    /* check word #1,#2 */
-    for (; cmd->cmd1; cmd++) {
-      wlen = strlen(mrdb->words[0]);
-      if (wlen < cmd->len1 ||
-          strncmp(mrdb->words[0], cmd->cmd1, wlen)) {
-        continue;
-      }
-
-      if (!cmd->cmd2) break;          /* word #1 only */
-
-      if (mrdb->wcnt == 1) continue;  /* word #2 not specified */
-
-      wlen = strlen(mrdb->words[1]);
-      if (wlen >= cmd->len2 &&
-          strncmp(mrdb->words[1], cmd->cmd2, wlen) == 0) {
-        break;  /* word #1 and #2 */
-      }
-    }
+    cmd = find_command_by_words(mrdb->words[0], mrdb->words[1]);
+    if (!cmd) return NULL;
   }
 
   /* divide remain parameters */
-  if (cmd->cmd1 && cmd->div) {
+  if (cmd->div) {
     p = mrdb->words[--mrdb->wcnt];
     for (; mrdb->wcnt<MAX_COMMAND_WORD; mrdb->wcnt++) {
       mrdb->words[mrdb->wcnt] = pick_out_word(mrb, &p);
@@ -396,7 +419,7 @@ parse_command(mrb_state *mrb, mrdb_state *mrdb, char *buf)
     }
   }
 
-  return cmd->cmd1 ? cmd : NULL;
+  return cmd;
 }
 
 static void
@@ -548,6 +571,22 @@ check_method_breakpoint(mrb_state *mrb, const mrb_irep *irep, const mrb_code *pc
   return bpno;
 }
 
+static int32_t
+check_breakpoint_hit(mrb_state *mrb, mrb_debug_context *dbg,
+                     const mrb_irep *irep, const mrb_code *pc,
+                     const char *file, int32_t line, mrb_value *regs)
+{
+  int32_t bpno;
+
+  bpno = check_method_breakpoint(mrb, irep, pc, regs);
+  if (bpno > 0) return bpno;
+  if (dbg->prvfile != file || dbg->prvline != line) {
+    bpno = mrb_debug_check_breakpoint_line(mrb, dbg, file, line);
+    if (bpno > 0) return bpno;
+  }
+  return 0;
+}
+
 static void
 mrb_code_fetch_hook(mrb_state *mrb, const mrb_irep *irep, const mrb_code *pc, mrb_value *regs)
 {
@@ -597,23 +636,16 @@ mrb_code_fetch_hook(mrb_state *mrb, const mrb_irep *irep, const mrb_code *pc, mr
     break;
 
   case DBG_RUN:
-    bpno = check_method_breakpoint(mrb, irep, pc, regs);
+    bpno = check_breakpoint_hit(mrb, dbg, irep, pc, file, line, regs);
     if (bpno > 0) {
       dbg->stopped_bpno = bpno;
       dbg->bm = BRK_BREAK;
       break;
     }
-    if (dbg->prvfile != file || dbg->prvline != line) {
-      bpno = mrb_debug_check_breakpoint_line(mrb, dbg, file, line);
-      if (bpno > 0) {
-        dbg->stopped_bpno = bpno;
-        dbg->bm = BRK_BREAK;
-        break;
-      }
-    }
     dbg->prvfile = file;
     dbg->prvline = line;
     return;
+
   case DBG_INIT:
     dbg->root_irep = irep;
     dbg->bm = BRK_INIT;
@@ -640,6 +672,7 @@ mrb_code_fetch_hook(mrb_state *mrb, const mrb_irep *irep, const mrb_code *pc, mr
 static mrdb_exemode
 mrb_debug_break_hook(mrb_state *mrb, mrb_debug_context *dbg)
 {
+  ptrdiff_t regs_off = dbg->regs - mrb->c->ci->stack;
   debug_command *cmd;
   dbgcmd_state st = DBGST_CONTINUE;
   mrdb_state *mrdb = mrdb_state_get(mrb);
@@ -651,6 +684,7 @@ mrb_debug_break_hook(mrb_state *mrb, mrb_debug_context *dbg)
     mrb_assert(cmd);
 
     st = cmd->func(mrb, mrdb);
+    dbg->regs = mrb->c->ci->stack + regs_off;
 
     if ((st == DBGST_CONTINUE) || (st == DBGST_RESTART)) break;
   }
@@ -662,6 +696,7 @@ main(int argc, char **argv)
 {
   mrb_state *mrb = mrb_open();
   int n = -1;
+  int ret = EXIT_SUCCESS;
   struct _args args;
   mrb_value v;
   mrdb_state *mrdb;
@@ -671,8 +706,9 @@ main(int argc, char **argv)
 
  l_restart:
 
-  if (mrb == NULL) {
-    fputs("Invalid mrb_state, exiting mruby\n", stderr);
+  if (MRB_OPEN_FAILURE(mrb)) {
+    mrb_print_error(mrb);  /* handles NULL */
+    mrb_close(mrb);        /* handles NULL */
     return EXIT_FAILURE;
   }
 
@@ -733,6 +769,19 @@ main(int argc, char **argv)
       goto l_restart;
     }
   }
+  /* How the program ended, taken before anything below can disturb it.  The
+     debugger's own command loop follows and used to decide the exit status by
+     itself, with an unconditional 0, so `mrdb prog.rb` answered success for a
+     program that raised, and for one that would not even compile, where
+     `mruby prog.rb` answers 1.  A later command cannot change this: what the
+     status reports is the program's run, not the debugging session.  Quitting
+     from inside the run is not a failure and returns 0 above, with
+     DebuggerExit. */
+  if (mrb->exc) {
+    ret = MRB_EXC_EXIT_P(mrb->exc)
+            ? MRB_EXC_EXIT_STATUS(mrb, mrb->exc) : EXIT_FAILURE;
+  }
+
   puts("mruby application exited.");
   mrdb->dbg->xphase = DBG_PHASE_AFTER_RUN;
   if (!mrb_undef_p(v)) {
@@ -761,5 +810,5 @@ main(int argc, char **argv)
 
   cleanup(mrb, &args);
 
-  return 0;
+  return ret;
 }
