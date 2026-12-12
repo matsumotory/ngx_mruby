@@ -311,7 +311,8 @@ static mrb_value ary_sample(mrb_state *mrb, mrb_value ary)
   t = random_ptr(mrb, mrb_undef_p(random) ? random_default(mrb) : random);
   len = RARRAY_LEN(ary);
   if (!given) {
-    if (len == 0) return mrb_nil_value();
+    if (len == 0)
+      return mrb_nil_value();
     return RARRAY_PTR(ary)[len == 1 ? 0 : rand_int(t, len)];
   }
   if (n < 0) {

@@ -79,7 +79,8 @@ static inline bool ngx_mruby_prism_utf_8_p(const uint8_t *p, const uint8_t *end)
 {
   while (p < end) {
     size_t width = *p < 0x80 ? 1 : pm_encoding_utf_8_char_width(p, end - p);
-    if (width == 0) return false;
+    if (width == 0)
+      return false;
     p += width;
   }
   return true;
@@ -91,17 +92,19 @@ static inline bool ngx_mruby_prism_accepts_p(const pm_diagnostic_t *e, bool utf_
   case PM_ERR_WRITE_TARGET_IN_METHOD:
     /* `def m; X = 1; end`, but not `Foo::X = 1`, which mruby 3.3 refused. */
     for (const uint8_t *p = e->location.start; p < e->location.end; p++) {
-      if (*p == ':') return false;
-      if (*p == '=') break;
+      if (*p == ':')
+        return false;
+      if (*p == '=')
+        break;
     }
     return true;
   case PM_ERR_INVALID_BLOCK_EXIT: /* break, next or redo outside of a loop or a block */
   case PM_ERR_INVALID_RETRY_WITHOUT_RESCUE:
   case PM_ERR_INVALID_RETRY_AFTER_ELSE:
   case PM_ERR_INVALID_RETRY_AFTER_ENSURE:
-  case PM_ERR_RETURN_INVALID: /* return in the body of a class or a module */
+  case PM_ERR_RETURN_INVALID:    /* return in the body of a class or a module */
   case PM_ERR_BEGIN_LONELY_ELSE: /* begin ... else ... end without rescue */
-  case PM_ERR_INVALID_SYMBOL: /* a symbol with bytes that are not UTF-8 */
+  case PM_ERR_INVALID_SYMBOL:    /* a symbol with bytes that are not UTF-8 */
     return true;
   case PM_ERR_MIXED_ENCODING:
   case PM_ERR_REGEXP_ENCODING_OPTION_MISMATCH:
@@ -115,9 +118,12 @@ static inline bool ngx_mruby_prism_accepts_p(const pm_diagnostic_t *e, bool utf_
 
 static inline pm_node_t *ngx_mruby_pm_parse(pm_parser_t *parser)
 {
-  static const pm_encoding_t bytes = {ngx_mruby_prism_char_width,   ngx_mruby_prism_alpha_char,
-                                      ngx_mruby_prism_alnum_char,   ngx_mruby_prism_isupper_char,
-                                      "UTF-8",                      true};
+  static const pm_encoding_t bytes = {ngx_mruby_prism_char_width,
+                                      ngx_mruby_prism_alpha_char,
+                                      ngx_mruby_prism_alnum_char,
+                                      ngx_mruby_prism_isupper_char,
+                                      "UTF-8",
+                                      true};
   const pm_lex_callback_t *callback = parser->lex_callback;
   pm_lex_callback_t lex = {(void *)callback, ngx_mruby_prism_lex};
   bool utf_8 = ngx_mruby_prism_utf_8_p(parser->start, parser->end);
@@ -139,7 +145,8 @@ static inline pm_node_t *ngx_mruby_pm_parse(pm_parser_t *parser)
     if (ngx_mruby_prism_accepts_p(e, utf_8)) {
       *link = e->node.next;
       parser->error_list.size--;
-      if (e->owned) xfree((void *)e->message);
+      if (e->owned)
+        xfree((void *)e->message);
       xfree(e);
     } else {
       last = *link;

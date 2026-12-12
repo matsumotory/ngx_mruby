@@ -126,10 +126,12 @@ static mrb_value compat_range_size(mrb_state *mrb, mrb_value self)
     err = 0.5;
   }
   if (RANGE_EXCL(r)) {
-    if (n <= 0) return mrb_fixnum_value(0);
+    if (n <= 0)
+      return mrb_fixnum_value(0);
     n = n < 1 ? 0 : floor(n - err);
   } else {
-    if (n < 0) return mrb_fixnum_value(0);
+    if (n < 0)
+      return mrb_fixnum_value(0);
     n = floor(n + err);
   }
   if (!FIXABLE_FLOAT(n + 1)) {

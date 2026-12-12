@@ -95,7 +95,8 @@ static mrb_value downcase_hex(mrb_value str)
     }
     if (p[1] == 'x') {
       for (char *q = p + 2; q < end && q < p + 4; q++) {
-        if (*q >= 'A' && *q <= 'F') *q += 'a' - 'A';
+        if (*q >= 'A' && *q <= 'F')
+          *q += 'a' - 'A';
       }
     }
     p += 2;

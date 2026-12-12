@@ -119,7 +119,8 @@ static mrb_value compat_valid_encoding_p(mrb_state *mrb, mrb_value self)
 
   while (p < end) {
     mrb_int len = mrb_utf8len(p, end);
-    if (len == 1 && (*p & 0x80)) return mrb_false_value();
+    if (len == 1 && (*p & 0x80))
+      return mrb_false_value();
     p += len;
   }
 #else

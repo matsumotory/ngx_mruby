@@ -133,7 +133,8 @@ static int collect_name(mrb_state *mrb, mrb_sym mid, mrb_method_t m, void *data)
 static mrb_bool listed_p(mrb_sym mid, const mrb_sym *list, size_t len)
 {
   for (size_t i = 0; i < len; i++) {
-    if (list[i] == mid) return TRUE;
+    if (list[i] == mid)
+      return TRUE;
   }
   return FALSE;
 }
@@ -144,10 +145,9 @@ static mrb_bool listed_p(mrb_sym mid, const mrb_sym *list, size_t len)
    The names that mruby 3.3 had there stay. */
 static void compat_kernel_singletons(mrb_state *mrb)
 {
-  const mrb_sym kept[] = {MRB_SYM(Array),     MRB_SYM(Float),          MRB_SYM(Hash),  MRB_SYM(Integer),
-                          MRB_SYM(String),    MRB_SYM_Q(block_given),  MRB_SYM(caller), MRB_SYM(eval),
-                          MRB_SYM(fail),      MRB_SYM(format),         MRB_SYM_Q(iterator), MRB_SYM(raise),
-                          MRB_SYM(sprintf)};
+  const mrb_sym kept[] = {MRB_SYM(Array),         MRB_SYM(Float),  MRB_SYM(Hash),   MRB_SYM(Integer), MRB_SYM(String),
+                          MRB_SYM_Q(block_given), MRB_SYM(caller), MRB_SYM(eval),   MRB_SYM(fail),    MRB_SYM(format),
+                          MRB_SYM_Q(iterator),    MRB_SYM(raise),  MRB_SYM(sprintf)};
   struct RClass *kernel = mrb->kernel_module;
   struct RClass *singleton = mrb_class_ptr(mrb_singleton_class(mrb, mrb_obj_value(kernel)));
   mrb_value names = mrb_ary_new(mrb);
@@ -157,8 +157,10 @@ static void compat_kernel_singletons(mrb_state *mrb)
     mrb_sym mid = mrb_symbol(RARRAY_PTR(names)[i]);
     struct RClass *c = kernel;
 
-    if (listed_p(mid, kept, sizeof(kept) / sizeof(kept[0]))) continue;
-    if (MRB_METHOD_UNDEF_P(mrb_method_search_vm(mrb, &c, mid))) continue;
+    if (listed_p(mid, kept, sizeof(kept) / sizeof(kept[0])))
+      continue;
+    if (MRB_METHOD_UNDEF_P(mrb_method_search_vm(mrb, &c, mid)))
+      continue;
     mrb_remove_method(mrb, singleton, mid);
   }
 }
@@ -188,9 +190,11 @@ static void compat_filetest(mrb_state *mrb)
   mrb_value old;
   struct RClass *c;
 
-  if (!mrb_const_defined(mrb, object, MRB_SYM(FileTest))) return;
+  if (!mrb_const_defined(mrb, object, MRB_SYM(FileTest)))
+    return;
   old = mrb_const_get(mrb, object, MRB_SYM(FileTest));
-  if (!mrb_module_p(old)) return;
+  if (!mrb_module_p(old))
+    return;
   mrb_gc_protect(mrb, old);
   mrb_const_remove(mrb, object, MRB_SYM(FileTest));
   c = mrb_define_class_id(mrb, MRB_SYM(FileTest), mrb->object_class);
@@ -220,8 +224,8 @@ void ngx_mruby_compat_init_module(mrb_state *mrb)
   mrb_define_method_id(mrb, mod, MRB_SYM(prepend), compat_mod_prepend, MRB_ARGS_ANY());
   mrb_define_method_id(mrb, mrb->kernel_module, MRB_SYM(extend), compat_obj_extend, MRB_ARGS_ANY());
 
-  mrb_define_method_id(mrb, mrb_class_get_id(mrb, MRB_SYM(BasicObject)), MRB_SYM(method_missing),
-                       compat_method_missing, MRB_ARGS_ANY());
+  mrb_define_method_id(mrb, mrb_class_get_id(mrb, MRB_SYM(BasicObject)), MRB_SYM(method_missing), compat_method_missing,
+                       MRB_ARGS_ANY());
 
   compat_catch(mrb);
   compat_kernel_singletons(mrb);
