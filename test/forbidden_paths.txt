@@ -33,9 +33,9 @@
 # The build of the site (AGENTS.md, "The site"): npm run build writes the
 # list of pages to site/generated/ and the built site to site/dist/, and
 # Astro writes its types and caches to site/.astro/; scripts/screenshots.mjs
-# writes the screenshots of step 3 of the proposal to
-# site/build-screenshots/. site/.gitignore ignores them; these lines also
-# fail a forced add.
+# writes the screenshots for design review ("Acceptance and evidence" in
+# site/DESIGN.md) to site/build-screenshots/. site/.gitignore ignores them;
+# these lines also fail a forced add.
 ^site/(dist|build-screenshots|generated|\.astro)/
 
 # Files that ./configure (Makefile, config, config.status, config.log,

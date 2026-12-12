@@ -1,8 +1,9 @@
-# The example of the home page of the site (docs/proposals/site.md, 3.3
-# item 8). The site copies test/conf/conf.d/70-home-example.conf,
-# test/html/home_example.rb and the two files below into the page, so this
-# case compares the response with what the page shows: the status line, each
-# header that home_example.response lists, and the whole body.
+# The example of the first home page of the rebuilt site ("The home page
+# example" in site/README.md). The site copied
+# test/conf/conf.d/70-home-example.conf, test/html/home_example.rb and the
+# two files below into the page, and no page shows them now; this case still
+# compares the response with those files: the status line, each header that
+# home_example.response lists, and the whole body.
 # Config: test/conf/conf.d/70-home-example.conf (port 18160).
 
 t = SimpleTest.new "ngx_mruby test: the example of the home page of the site"

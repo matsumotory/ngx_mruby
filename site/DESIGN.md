@@ -320,7 +320,8 @@ are worded so that no last line holds one or two characters at that
 weight, in both faces and both patterns. Sections have 96px above,
 subsections 36px, and headings 12px below. Within the short home sections,
 explanation, links and code have 12–16px gaps. Navigation and code retain
-15px. Code keeps a 1.5 line height. The root font
+15px. Tables in the documentation content (the table and its header and
+data cells) take the size and line height of navigation. Code keeps a 1.5 line height. The root font
 size stays at the browser default; rem text follows text enlargement.
 
 Titles wrap naturally within the reading column. Japanese home-title

@@ -1,5 +1,5 @@
-# The samples of the guides and use cases of the site (docs/proposals/site.md,
-# 3.5 "Samples"). The site copies the configuration, the script, the request
+# The samples of the guides and use cases of the site ("Samples" in
+# site/README.md). The site copies the configuration, the script, the request
 # and the response file of each sample into its page, so this case sends each
 # request file and compares the response with the response file: the status
 # line, each header that the file lists, and the whole body.

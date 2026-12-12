@@ -179,7 +179,7 @@ samp {
   font-variant-numeric: tabular-nums;
 }
 
-/* site/DESIGN.md, "Color and typography": navigation and code 15 px; tables take the navigation size */
+/* site/DESIGN.md, "Color and typography": navigation and code 15 px; tables in the documentation content take the size and line height of navigation */
 .site-markdown-content :is(table, th, td):not(:where(.not-content *)) {
   font-size: var(--text-nav);
   line-height: var(--leading-nav);

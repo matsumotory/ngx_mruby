@@ -1,9 +1,13 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-12 (08:00 JST)
+## State as of 2026-12-12 (11:11 JST)
 
-- Heads: `master` is `08315ab62`, the merge of
-  [#994](https://github.com/matsumotory/ngx_mruby/pull/994) (2026-12-12 05:47 JST),
+- Heads: `master` is `74ae974c5`, the merge of
+  [#999](https://github.com/matsumotory/ngx_mruby/pull/999) (2026-12-12 11:05 JST),
+  which pins the Ubuntu base images of `Dockerfile` and
+  `misc/Dockerfile.travis_emulate` by digest and starts the release notes
+  of v2.7.22, below; before it, `08315ab62`, the merge of
+  [#994](https://github.com/matsumotory/ngx_mruby/pull/994) (05:47 JST),
   which adds `.github/workflows/proposals.yml` to `master`, below; before
   it, `4dde1c0f0`, the merge of
   [#990](https://github.com/matsumotory/ngx_mruby/pull/990) (02:33 JST),
@@ -121,8 +125,10 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `705f2439e`, the merge of
-  [#997](https://github.com/matsumotory/ngx_mruby/pull/997) (2026-12-12 07:49 JST),
+  all below. `next` is `6f5b3d778`, the merge of
+  [#998](https://github.com/matsumotory/ngx_mruby/pull/998) (2026-12-12 09:11 JST),
+  below; before it, `705f2439e`, the merge of
+  [#997](https://github.com/matsumotory/ngx_mruby/pull/997) (07:49 JST),
   below, whose run of `site.yml` on the push
   ([48892570433](https://github.com/matsumotory/ngx_mruby/actions/runs/48892570433))
   passed, deployed and checked the published site; before it, `11b813e5c`, the merge of
@@ -388,17 +394,42 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull request is
-  the one of `claude/sweep-design-citations` (`next`). Each review since
-  #996 found more comments and messages that cite a section of
-  `site/DESIGN.md`, `site/README.md` or `AGENTS.md` that does not state
-  the rule they give it, so this pull request lists every such citation
-  (517, with the script and the table in its body) and checks each once:
-  71 do not hold, and each now cites the section that states the rule,
-  or the rule, which a check already enforces, is written into the cited
-  section in one line, or the citation is dropped, or a statement that
-  the code contradicts is corrected (the badges of the home pages, the
-  triggers of `site-v2.yml`, the lines of a page title at 402 px). The
-  built site changes only on the pages whose source it changes.
+  the one of `claude/merge-master-2026-12-12` (`next`), which merges
+  `master` at `74ae974c5` (#999) into `next`, keeps the text of `next` in
+  the five files that conflicted (the comments of `site-dispatch.yml` and
+  `site-v2.yml`, `docs/DEVELOPMENT.md`, `docs/test/README.md`, and
+  `MODULE_VERSION` "3.0.0" in `src/http/ngx_http_mruby_module.h`), adds the
+  pins to the release notes of v3.0.0, writes into "Color and typography"
+  of `site/DESIGN.md` that tables in the documentation content take the
+  size of navigation, and points the comments of five files of `test/`
+  that named `docs/proposals/site.md` at `site/README.md` and
+  `site/DESIGN.md`.
+  [#999](https://github.com/matsumotory/ngx_mruby/pull/999)
+  (`claude/master-scorecard-fixes`, `master`), merged on 2026-12-12 at
+  11:05 JST as `74ae974c5`, names the base image of `Dockerfile` and
+  `misc/Dockerfile.travis_emulate` by its tag and the digest of the tag's
+  multi-platform index, which closed the two Pinned-Dependencies alerts of
+  OpenSSF Scorecard, adds the release notes of v2.7.22 with that entry and
+  `MODULE_VERSION` "2.7.22", and points the comments of `site-dispatch.yml`
+  and `site-v2.yml` and three links of `docs/` of `master` at
+  `site/README.md` and the archived site proposal on `next`. The push of
+  the merge ran `site-dispatch.yml`
+  ([run 48916969466](https://github.com/matsumotory/ngx_mruby/actions/runs/48916969466),
+  success), which started `site.yml` on `next` at `6f5b3d778`
+  ([run 48916991908](https://github.com/matsumotory/ngx_mruby/actions/runs/48916991908),
+  success).
+  [#998](https://github.com/matsumotory/ngx_mruby/pull/998)
+  (`claude/sweep-design-citations`, `next`), merged on 2026-12-12 at
+  09:11 JST as `6f5b3d778`, lists every citation of a section of
+  `site/DESIGN.md`, `site/README.md` or `AGENTS.md` in the repository
+  (527 at its head, with the script and the table in its body), checks
+  each against the section it names, and fixes the 74 that did not hold:
+  the citation names the section that states the rule, or the rule, which
+  a check already enforces, is written into the cited section, or the
+  citation is dropped, or a statement that the code contradicts is
+  corrected. The run of `site.yml` on the push of the merge
+  ([run 48903882850](https://github.com/matsumotory/ngx_mruby/actions/runs/48903882850))
+  passed.
   [#997](https://github.com/matsumotory/ngx_mruby/pull/997)
   (`claude/site-comment-followups`, `next`), merged on 2026-12-12 at
   07:49 JST as `705f2439e`, corrects four
@@ -4385,9 +4416,8 @@ rows of the queue below.
 | Follow-up | Target branch | Waits for |
 |---|---|---|
 | The comment of `build_config.rb` on mruby-encoding names who decided to leave the gem out of the default build: rewrite it as the decision and its reason. It is the only finding of `check_public_text.py --all` on `next` after #975 | `next` | The next pull request that changes `build_config.rb`: `test/ci/changes.sh` classifies the file as `code`, so a change of the comment alone would start the build matrix and the callgrind comparison, which such a pull request runs anyway |
-| Merge `master` into `next` after each merge into `master`. Model: #573. | `next` | [#995](https://github.com/matsumotory/ngx_mruby/pull/995) merged `master` at `08315ab62` (#994) into `next` on 2026-12-12 at 06:09 JST. The next merge into `master` starts the next pull request of this kind |
+| Merge `master` into `next` after each merge into `master`. Model: #573. | `next` | The open pull request of `claude/merge-master-2026-12-12` merges `master` at `74ae974c5` (#999) into `next`. The next merge into `master` starts the next pull request of this kind |
 | The agent kit ([the proposal](proposals/agent-kit.md), the decisions of 2026-12-08 under "Decisions"): a plugin for coding agents that starts ngx_mruby locally, in the repository `matsumotory/ngx-mruby-agent-kit` | the new repository; `next` for the capabilities and their tests | Step 1 of section 5 of the proposal (the API key track for one developer, with Claude Code and Codex) is built in the repository, which is public: its pull requests 1 (rules, README, first check; 2026-12-09 at 03:40 JST, `f3aa8ac25`), 2 (the proxy for API keys, the dashboard, and the setup and undo of both plugins; 2026-12-09 at 03:48 JST, `b2c806d25`), 3 (an Anthropic key of any form is forwarded and a sign-in is refused by its marks; 2026-12-09 at 15:04 JST, `f133abe5f`) and 4 (refusals counted on the dashboard by reason: sign-in, no key, another credential; 2026-12-09 at 15:25 JST, `cbb74288e`) are merged into its `main`. On 2026-12-09 it ran against the real APIs: Codex CLI 0.174.0 with an OpenAI API key, and Claude Code 2.1.221 from the Claude Agent SDK 0.2.190 with an Anthropic API key; the proxy recorded the tokens, which for Claude Code equal the SDK's report, and refused a request marked as a sign-in with 401. Step 2 of section 5 (the subscription track, cases 1 to 3, for Claude Code only) is built in its pull request 5 (2026-12-09 at 16:34 JST, `18be0bb6d`): the OTLP/HTTP JSON receiver (`POST /otlp/v1/logs`), the hook endpoint and the Ruby rules (`no-push-to-main` in force by default), the day's threshold on `UserPromptSubmit`, the dashboard section and its design document, and the setup and undo. The plugin's hooks are `command` hooks that call the endpoint with `curl`, and the receiver is under `/otlp/`. On 2026-12-09 it ran with Claude Code 2.1.221 from the Claude Agent SDK 0.2.190, the kit as a local plugin and an Anthropic API key: the telemetry arrived as JSON, the hook's session equals the telemetry's, the token counts equal the SDK's report, and `no-push-to-main` stopped `git push origin main`. It was not run with a subscription sign-in. Step 3 of section 5 (MCP, case 4 of section 4.2) is built in its pull request 6 (2026-12-09 at 19:58 JST, `10043f287`): the relay to a remote MCP server that takes a token in a header (`/mcp/<name>`, both revisions of the protocol, the token passed unchanged and never stored), the allow-list per server, the pinned descriptions and input schemas with `agent-kit-mcp diff` and `accept`, the record of calls per server, tool and day, the dashboard section, and the setup and undo of the URL for Claude Code and Codex. Its body records a run with Claude Code 2.1.221 from the Claude Agent SDK 0.2.190 through the kit to the kit's mock MCP server: an allowed tool ran, a tool outside the allow-list was stopped with its reason, and a changed description stopped the calls of its tool; it was not run against a real remote MCP server. With the image of `v3.0.0-beta.1` that it uses, the kit reads a `tools/list` answer sent as SSE or as JSON with a `Content-Length`; after an answer that it could not read, such as JSON in chunks, it stops every call to that server, with the reason, until it reads a list (`--allow-unpinned` lets those calls run). The body reader, which reads such an answer, is on `next` with [#968](https://github.com/matsumotory/ngx_mruby/pull/968), merged on 2026-12-10 at 05:15 JST as `e4d09540c`; `v3.0.0-rc.1` and its images have it, and the kit reads such an answer once it uses an image of `v3.0.0-rc.1` or a later release. By the decisions of 2026-12-09 under "Decisions": its pull request 7 (2026-12-09 at 21:03 JST, `5830e6ecd`) adds the plugin for Antigravity CLI, with the tool rules and the record of tool calls through its `PreToolUse` hook, and the API key track for the Gemini API (`/v1beta/`, only a request with `X-Goog-Api-Key` forwarded, the tokens read from `usageMetadata`) with its setup and undo; it was checked against the mock upstream of the kit's tests and with `agy plugin validate` of Antigravity CLI 1.5.27, not against the real Gemini API. Its pull request 8 (2026-12-09 at 23:40 JST, `7a8f80f6e`) adds Codex to the subscription track (its OTLP log events, of which the receiver keeps only the attributes that it reads, so that `user.email`, `user.account_id` and the arguments and output of tools are dropped, and its `PreToolUse` and `UserPromptSubmit` hooks), and the option of case 3 that reads the plan usage from Claude Code's status line, written to `statusLine` only after the user agrees; its tests use the events of one `codex exec` run in the order and with the attributes that Codex logs, and it was not checked with a real Claude Code session on this track, a real subscription's `rate_limits`, or a real Codex session with the counts of the merged code. Its pull request 9 (2026-12-09 at 20:53 JST, `e2412ba58`) lets the reader stop the dashboard's automatic reload (WCAG 2.2 success criterion 2.2.2), keeps what the reader opened and the focus across readings, and marks what needs action with the words "Error:" and "Warning:" instead of color alone; its pull request 10 (2026-12-09 at 22:35 JST, `4a65a4100`) makes the tests' tokens and keys at run time and fails a run when a tracked file holds a value in the form of a key or token, or when the run's output holds a value made for it. Its pull request 11 (2026-12-10 at 06:44 JST, `2032533ac`) adds the section "What public records hold" to its `AGENTS.md` and the check of the text that a pull request publishes, as ngx_mruby has them: `test/check_public_text.py` with its tests, run by the new workflow `public-text` on every pull request that is ready for review. No pull request of the kit is open. What remains: the reading of a chunked `tools/list` answer with the body reader of the images of `v3.0.0-rc.1`; the check that matches a `tool_use` of the model's stream with the `tools/call` that the agent sends, which section 5 of the proposal keeps for later; the skills that add a metric or a control (section 3.3 of the proposal); and the runs that the pull requests name as not done (a subscription sign-in, a real remote MCP server, Antigravity CLI against the real Gemini API, a real subscription's `rate_limits`, and real sessions of Claude Code and Codex with the changes of pull request 8) |
-| The comments of five files of `test/` still name `docs/proposals/site.md`, archived as `docs/proposals/archive/site.md`: `test/t/cases/home_example.rb` and `test/conf/conf.d/70-home-example.conf` (3.3 item 8, now "The home page example" in `site/README.md`), `test/t/cases/guides.rb` and `test/t/cases/guide_observability.rb` (3.5 "Samples", now "Samples" there) and `test/forbidden_paths.txt` (the screenshots of step 3). On `master`, the comments of `.github/workflows/site-dispatch.yml` and `.github/workflows/site-v2.yml` name the same file, with its 5.3 and step 6 (now "Deployment and previews" and "Versions and languages" in `site/README.md`). To do: point them at the new places | `next` for the five files of `test/`; `master` for the two workflows | The next pull request that changes one of the files of `test/`: `test/ci/changes.sh` classifies them as `tests`, so a change of the comments alone would start the build matrix, and a change of a case of a sample moves the date and commit that every sample of that case shows on the site. The two workflows: ready to start, in a pull request to `master` (`test/ci/changes.sh` gives `workflows`, which runs zizmor and no build) |
 | A phase indicator on the documentation pages of one request phase (where in the request the page's handler or directive works), proposed in the rebrand survey and listed as open work of the archived [site proposal](proposals/archive/site.md#4-visual-direction); not built. Without it, a reader of such a page finds the phase only in its text or in the request phases diagram of `/concepts/request-phases/` | `next` | Ready to start: the design goes through [Site design acceptance](../site/DESIGN.md#site-design-acceptance) |
 | The patch of the vendored ngx_devel_kit for nginx's complex value end code (`src/ndk_rewrite.c`, `src/ndk_rewrite.h`, guarded by `NDK_HAVE_HTTP_SCRIPT_COMPLEX_VALUE_END_CODE`; #921, #923) is replaced by upstream's fix: when vision5/ngx_devel_kit ships it, `./update-devkit-subtree` on `master` and on `next` takes the upstream tree, the patch and its exception under "Do not" in `AGENTS.md` are removed, and the release notes say so | `master` and `next` | A commit or release of vision5/ngx_devel_kit that appends the end code in `ndk_http_rewrite_value` |
 | An end-to-end benchmark scenario: throughput and p50 and p99 latency with `oha` or `h2load`, planned in AGENTS.md "Design principles" and in section 8 of the plan, which also records the reference proxy end to end | `next` | Ready to start; where the results are recorded is decided when it is added (AGENTS.md) |
@@ -4402,7 +4432,7 @@ rows of the queue below.
 | ClusterFuzzLite with a fuzzer that drives request headers, variables and SNI through mruby handlers (the Pillar E row of the plan, 3.7); there is no `.clusterfuzzlite/` yet. Without it, no check feeds generated input to the C code that passes these values to mruby, and a defect there is found only by reading the code or by a report | `next` | Ready to start |
 | A nightly build and run of the suite of `next` against the `master` branch of mruby (the Pillar E row of the plan, 3.1 and 3.7); the workflows build only the bundled mruby. Without it, a change of mruby that breaks ngx_mruby, or a fix that ngx_mruby waits for (the conversion of decimal strings in the row above), is seen only when the bundled mruby is updated | `next` | Ready to start |
 | The stable `v3.0.0` and the promotion of v3 to `master` ([Promoting v3 to master](DEVELOPMENT.md#promoting-v3-to-master)): the conditions there (the last release candidate, now `v3.0.0-rc.2`, out for two weeks without a defect that blocks the release; the migration guide and the release notes complete); then the check of "Before the tag" for v3.0.0 on the tip of `next`, from the last `v3.0.0-rc.N` tag (every cell of the build matrix, the comparison with that tag, the release notes of the pull requests merged since it), the tag, and the steps of the promotion | `next`, then `master` | Decided on 2026-12-11 (under "Decisions"): the updates to nginx 1.31.11 and 1.30.9 (#986, #987) and to mruby 4.1.1 (#988), `v3.0.0-rc.2` (2026-12-12 at 02:16 JST) and v2.7.21 on `master` (2026-12-12 at 00:40 JST) are done. Now waits for two weeks of `v3.0.0-rc.2` without a defect that blocks the release, until 2026-12-26 JST; then v3.0.0 and the promotion, each tag after the owner's go-ahead. A defect that blocks the release is fixed in a new release candidate, and the two weeks count from it |
-| The six open alerts of OpenSSF Scorecard on `master` (`gh api 'repos/matsumotory/ngx_mruby/code-scanning/alerts?state=open&ref=refs/heads/master'`: `CodeReviewID`, `SASTID`, `PinnedDependenciesID` for `Dockerfile` and `misc/Dockerfile.travis_emulate`, `VulnerabilitiesID`, `BranchProtectionID`): each one fixed, or closed with its reason | `master` | Ready to start; `next` has no open alert |
+| The four open alerts of OpenSSF Scorecard on `master` (`gh api 'repos/matsumotory/ngx_mruby/code-scanning/alerts?state=open&tool_name=Scorecard'`, read on 2026-12-12; #999 closed the two of Pinned-Dependencies). Branch-Protection (31): the ruleset of `master` and `next` requires a pull request with 0 approvals and the check `ci-ok`, not a branch that is up to date with its base. SAST (38): `codeql.yml` runs on changes of `src/`, `mrbgems/`, `.github/workflows/` and `.github/codeql/` and once a week, not on every commit that Scorecard counts. Code-Review (39): the reviews of the pull requests are pull request comments, and no pull request has an approving review. Vulnerabilities (32): the advisories of webrick 1.7.0 and yard 0.9.28 (GHSA-6f62-3596-g6w7, GHSA-r995-q44h-hr64, GHSA-3jfp-46x4-xgfj, GHSA-8mq4-9jjh-9xrc, GHSA-pxcc-8665-phx8) in `mruby/Gemfile.lock` of the bundled mruby 3.3.0 on `master`, which only `rake doc` of mruby uses. For each: fixed, or closed with its reason | `master` | How to handle each of the four is not decided yet |
 
 ## How a session continues
 
