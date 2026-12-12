@@ -40,9 +40,10 @@ typedef struct {
 /*
  * The fiber of a handler, allocated from the request pool. slot is its slot in
  * the GC root holder of the mrb_state (ngx_http_mruby_gc_roots.h), or
- * NGX_MRB_GC_ROOTS_NONE. The fiber takes the slot once, when it is created, and
- * releases it once: when it ends, normally or with an exception, or when the
- * request pool is destroyed while the fiber is still suspended.
+ * NGX_MRB_GC_ROOTS_NONE. The fiber takes the slot once, when it yields for the
+ * first time, and releases it once: when it ends, normally or with an
+ * exception, or when the request pool is destroyed while the fiber is still
+ * suspended. Most fibers end without a yield and take none.
  * ctx->fiber_proc and re->fiber point to the first member. kind is the handler that runs the fiber, also
  * when a timer or a subrequest resumes it.
  */
@@ -156,6 +157,7 @@ mrb_value ngx_mrb_start_fiber(ngx_http_request_t *r, mrb_state *mrb, struct RPro
   f->kind = kind;
   fiber_proc = &f->fiber;
 
+  ngx_mrb_gc_check_memory(mrb);
   *fiber_proc = mrb_fiber_new(mrb, rproc);
   if (mrb->exc) {
     ngx_log_error(NGX_LOG_NOTICE, r->connection->log, 0,
@@ -163,10 +165,6 @@ mrb_value ngx_mrb_start_fiber(ngx_http_request_t *r, mrb_state *mrb, struct RPro
     return mrb_false_value();
   }
 
-  // keeps the fiber from GC while it can be resumed; ngx_mrb_fiber_unregister
-  // removes it when the fiber ends, and the pool cleanup when the request
-  // ends first
-  f->slot = ngx_mrb_gc_roots_add(mrb, *fiber_proc);
   cln->handler = ngx_mrb_fiber_cleanup;
   cln->data = f;
 
@@ -244,6 +242,13 @@ mrb_value ngx_mrb_run_fiber(mrb_state *mrb, mrb_value *fiber_proc, mrb_value *re
     if (result != NULL) {
       *result = handler_result;
     }
+  } else if (f->slot == NGX_MRB_GC_ROOTS_NONE) {
+    // The first yield. While the fiber ran, the GC marked it as the running
+    // context, and the GC arena holds it until ngx_mrb_run_request restores the
+    // arena. From here the slot keeps it, until the fiber ends
+    // (ngx_mrb_fiber_unregister) or the pool cleanup when the request ends
+    // first.
+    f->slot = ngx_mrb_gc_roots_add(mrb, *fiber_proc);
   }
 
   return aliving;

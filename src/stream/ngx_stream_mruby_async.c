@@ -110,6 +110,7 @@ mrb_value ngx_stream_mrb_start_fiber(ngx_stream_session_t *s, mrb_state *mrb, st
   f->ctx = ctx;
   fiber_proc = &f->fiber;
 
+  ngx_mrb_gc_check_memory(mrb);
   *fiber_proc = mrb_fiber_new(mrb, rproc);
   if (mrb->exc) {
     ngx_log_error(NGX_LOG_NOTICE, s->connection->log, 0,
