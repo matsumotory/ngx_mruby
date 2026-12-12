@@ -214,8 +214,8 @@ function checkDevelopment(all, where, ja) {
   if (!expected) return;
   const [banner] = found;
   const text = ja
-    ? 'v3系は開発中です。安定版のv2系を使う場合は、v2系のドキュメントを読んでください。'
-    : 'v3 is in development. The current stable release is v2. Read the v2 documentation.';
+    ? 'v3系は開発中です。v2系の文書を見る（安定版）'
+    : 'v3 is in development. Stable v2 documentation';
   const got = textContent(banner).replace(/\s+/g, ' ').trim();
   if (got !== text) problems.push(`${where}: development banner says "${got}", not "${text}"`);
   const links = elements(banner).filter((e) => e.tagName === 'a');

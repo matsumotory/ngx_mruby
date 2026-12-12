@@ -1,62 +1,52 @@
-# Documents
+# Documentation
 
 <a id="documents"></a>
 
-Build request policies in Ruby inside nginx. These pages describe the
-**v3 development branch `next`**: implemented behavior and planned work are
-kept separate. For the released v2 line, use the [stable documentation](https://ngx.mruby.org/v2/).
+Install ngx_mruby and write nginx request handlers in Ruby. These guides cover the
+**v3 development branch `next`**. For stable releases, see the [v2 documentation](https://ngx.mruby.org/v2/).
 
 ## Try a working example
 
-- [Model routing with local mocks](../examples/start/README.md#model-routing):
-  choose an upstream by model, verify credential replacement, then edit the
-  Ruby mapping and send the same request again. No provider key is needed.
-- [Install](install/README.md): build the module for your own nginx, with the
-  requirements, build options and upgrade checks.
+- [Try model routing in Docker](../examples/start/README.md#model-routing). Change the Ruby mapping and resend a request to see which upstream receives it.
+- [Install ngx_mruby in your nginx build](install/README.md). Check the requirements and choose a build method.
+
+## Proxy model API requests
+
+- [Run the proxy and check token usage](guides/agent-proxy.md)
+- [Read the routing and budget configuration](guides/proxy-examples.md)
+- [Read token counts from streamed responses](guides/event-filter.md)
+- [Trace requests with OpenTelemetry](guides/observability.md)
 
 ## Add a policy to your application
 
-- [Model API relay](guides/agent-proxy.md): client-key checks, model routing,
-  concurrency limits and streamed relay. Each planned extension is marked.
-- [Configuration and Ruby examples](guides/proxy-examples.md): follow model routing,
-  streamed usage and per-key accounting through three source excerpts.
-- [HTTP routing](guides/routing.md): select a backend from request data.
-- [Access control](guides/access-control.md): refuse clients on a local denylist.
-- [Rate limits](guides/rate-limit.md): apply a limit per API key, and count a
-  daily limit across workers with a shared dictionary.
-- [Give up a silent upstream](guides/first-byte-deadline.md): a deadline for
-  the start of the response, apart from the pauses of a stream.
-- [Access log](guides/access-log.md): write what Ruby decided into the log line.
-- [Subrequests](guides/subrequest.md): answer from the response of another location.
-- [Upstream request headers](guides/upstream-headers.md): set headers that the
-  upstream gets in one line.
-- [Ruby patterns](guides/pattern-matching.md): match a request with the
-  pattern matching of mruby 4.1.
-- [JSON request bodies](guides/body-json.md): read one value of the body
-  without turning the whole body into Ruby values.
-- [Usage of a stream](guides/event-filter.md): read the usage of a streamed
-  answer from its server-sent events.
-- [Whole response bodies](guides/body-reader.md): read a whole response body,
-  chunked or not, once at its end (in development).
-- [Tracing with OpenTelemetry](guides/observability.md): put the token counts
-  of a streamed answer into the span of the request.
-- [Response filters](guides/body-filter.md): modify a response body.
-- [TCP connections](guides/tcp.md): check the client before relaying a connection.
-- [Certificates by server name](guides/certificate-lookup.md): choose the TLS
-  certificate from the name that the client sent, without reading a file
-  during the handshake.
-- [MCP gateway design](guides/mcp-gateway.md): an unverified architecture,
-  with its missing evidence and boundaries stated explicitly.
-- [Planned gateway and site access uses](guides/edge-control.md): MCP policy and client profiles,
-  model API fallback, AI crawler requests, and cache/telemetry boundaries for v3.
-- [Glossary](glossary.md): the terms these pages use for models, model APIs,
-  agents, MCP, A2A, their traffic and the AI gateway.
+### Connections and access control
+
+- [Deny requests by client address](guides/access-control.md)
+- [Limit requests per API key](guides/rate-limit.md)
+- [Check the client before accepting a TCP connection](guides/tcp.md)
+- [Choose a TLS certificate by server name](guides/certificate-lookup.md)
+
+### Request routing
+
+- [Choose a backend for HTTP requests](guides/routing.md)
+- [Route requests with pattern matching in mruby 4.1](guides/pattern-matching.md)
+- [Set headers for the upstream](guides/upstream-headers.md)
+- [Extract one value from a JSON body](guides/body-json.md)
+- [Record a routing decision in the access log](guides/access-log.md)
+
+### Response handling
+
+- [Set a deadline for the first byte](guides/first-byte-deadline.md)
+- [Return a subrequest’s response](guides/subrequest.md)
+- [Change the response body with a filter](guides/body-filter.md)
+- [Read a whole response body](guides/body-reader.md) (since v3.0.0-rc.1)
 
 ## Look up an API or build option
 
 - [Directives](directives/README.md): where nginx calls Ruby and how to configure it.
 - [Ruby classes and methods](class_and_method/README.md): the API available to handlers.
 - [Build reference](reference/build.md): compile options and bundled gems.
+- [Glossary](glossary.md) of model APIs, agents and protocols.
 
 ## Understand the request lifecycle
 
@@ -71,6 +61,11 @@ kept separate. For the released v2 line, use the [stable documentation](https://
 - [Migration from v2](migration/README.md): changes required for v3.
 - [Trust boundary](security/trust-boundary.md): what the module and each script must validate.
 - [Security policy](../SECURITY.md): supported releases and private vulnerability reporting.
+
+## Explore planned features
+
+- [MCP gateway design and unverified assumptions](guides/mcp-gateway.md)
+- [Plans for the AI gateway and site access control](guides/edge-control.md)
 
 ## Contribute or follow development
 

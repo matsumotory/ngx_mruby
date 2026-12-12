@@ -4409,8 +4409,11 @@ checking whether a decision fits the evidence and requirements.
 
 ## Work in progress
 
-Nothing outside the open pull requests named in the state above and the
-rows of the queue below.
+The site refresh on `codex/site-reading-refresh` targets `next`. It
+separates version selection from the gateway introduction, groups the
+English and Japanese documentation by task, and adds page descriptions
+and sitemap discovery for both versions. Publication awaits the
+[rendered design review](../site/DESIGN.md#site-design-acceptance).
 
 ## Queue
 

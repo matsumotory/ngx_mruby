@@ -1,17 +1,24 @@
 # モデルAPIの中継
 
-**開発版です。** このページは、ブランチ`next`で開発し、v3.0.0のプレリリースとして公開しているngx_mruby v3系を説明します。現在の安定版はv2系です。下のレシピとリファレンス実装のプロキシがv3.0.0-rc.1と`next`で動くことを、CIで確かめています。図は、[v3系の計画](../../proposals/v3-plan.md#agent-proxy-the-v3-use-case)に沿ってv3.0.0に向けて作るモデルAPIの中継のステップを、`next`で動く順に示します。
+AIアプリケーションとモデルAPIの間にnginxを置き、Rubyでクライアントのキーを確認して転送先を選びます。まずは手元でプロキシを動かし、リクエストがどこに届いたか、トークンをいくつ使ったかをログで確かめます。
 
-このAIゲートウェイの構成では、AIアプリケーションと、それが呼び出すモデルAPIの間にnginxを置きます。扱うのはモデルAPIの通信であり、MCPツールの呼び出しやエージェント間のA2A通信ではありません。Rubyは、リクエストごとに次の3つを決めます。クライアントのキーが登録済みか、リクエストがどのupstreamとどのプロバイダの認証情報を使うか、`limit_conn`が数えるキーは何かです。バイトを運ぶのはnginxです。nginxはリクエストを読み、プロバイダのレスポンスを届くたびに中継し、nginx自身のモジュールの制限をかけます。このプロキシは、Anthropic Messages APIの`/v1/messages`と、OpenAI Responses APIの`/v1/responses`を、server-sent eventsのストリームのレスポンスも含めてそのまま通します。2つのAPIの間で形式の変換はしません。
+この例は開発中のv3系が対象です。Anthropic Messages APIとOpenAI Responses APIを、それぞれ元の形式で中継します。MCPツールの呼び出しとエージェント間のA2A通信は対象外です。
 
 ## リファレンス<wbr>実装の<wbr>プロキシを<wbr>動かす
 
-[`examples/agent-proxy`](../../../examples/agent-proxy/README.md)は、このページで説明するプロキシを1つの設定にまとめたものです。Messages APIとResponses APIと同じ形式でレスポンスを返す、3つのモックのプロバイダの前で動きます。Composeのプラグインを入れたDockerがあれば動き、プロバイダのアカウントは要りません。
+[`examples/agent-proxy`](../../../examples/agent-proxy/README.md)には、プロキシと3つのモックが入っています。GitとDocker Composeで起動します。プロバイダのアカウントは不要です。
 
 ```sh
 git clone --branch next https://github.com/matsumotory/ngx_mruby.git
 cd ngx_mruby/examples/agent-proxy
 docker compose up --build --wait
+```
+
+### リクエストを送る
+
+起動済みならここから始めます。`examples/agent-proxy`で次のコマンドを実行し、Messages APIのモックにリクエストを送ってログを確認します。
+
+```sh
 curl -K team.conf localhost:8080/v1/messages -H 'x-request-id: req-1' -H 'x-mock-events: 2' --data-binary @message.json
 docker compose logs --no-log-prefix nginx | grep '"req-1"'
 ```
@@ -21,6 +28,10 @@ docker compose logs --no-log-prefix nginx | grep '"req-1"'
 ```json
 {"id":"req-1","client":"team","model":"mock-claude-large","provider":"a","status":200,"upstream_status":"200","input_tokens":"31","output_tokens":"2","micro_usd":"123"}
 ```
+
+### nginxとRubyの役割
+
+nginxは`/v1/messages`と`/v1/responses`のレスポンスを、ストリームのイベントが届くたびに中継します。Rubyは、プロバイダの認証情報と、`limit_conn`が同時リクエストを数えるためのキーを選びます。
 
 この例の`nginx.conf`では、リクエストの各段階でRubyのコードを呼びます。accessハンドラの`AgentProxy.admit`は、キー、ボディの`model`、キーの予算を確かめて、プロバイダを選びます。ストリームが流れる間は、イベントフィルタが、使用量を含む`message_start`、`message_delta`、最後の`response.*`のイベントを`AgentProxy.read_usage`に渡します。`access_log`が行を書く前に、logハンドラの`AgentProxy.charge`が使用量をキーに計上します。
 
@@ -49,6 +60,8 @@ MODELS = {
 ```
 
 例のREADMEには、すべての手順のコマンドと、その出力を載せています。キャッシュのトークン、予算を超えたキー、529のフォールバック、プロキシ自身が返すエラーの手順があります。[`agent_reference.rb`](../../../test/t/cases/agent_reference.rb)は、例と同じ設定ファイルを2つのワーカープロセスで動かし、2つのプロバイダにはhttpsで接続します。
+
+プロキシと次のレシピはv3.0.0-rc.1と`next`で動作を確認しています。後半の図では、[v3系の計画](../../proposals/v3-plan.md#agent-proxy-the-v3-use-case)にある中継処理を順にたどります。
 
 ## 現在<wbr>動く<wbr>レシピ
 

@@ -20,7 +20,7 @@ import { SHARE_IMAGE, V3_SHARE_IMAGE, shareImageForVersion } from './lib/brand.m
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { elements, readHtml } from './lib/html.mjs';
+import { elements, readHtml, textContent } from './lib/html.mjs';
 import { distDir, finish, siteDir, SITE_URL, VERBATIM_FILES } from './lib/site.mjs';
 
 function args() {
@@ -65,6 +65,39 @@ for (const { file, bytes, sha256: want } of VERBATIM_FILES) {
   }
 }
 
+// Both sitemap indexes must be reachable from the single origin-wide policy.
+const robots = fs.readFileSync(path.join(dist, 'robots.txt'), 'utf8');
+for (const file of ['sitemap-index.xml', 'v2/sitemap-index.xml']) {
+  if (!robots.split(/\r?\n/).includes(`Sitemap: ${SITE_URL}/${file}`) || !fs.existsSync(path.join(dist, file))) {
+    problems.push(`robots.txt: missing sitemap or index file for ${file}`);
+  }
+}
+if (fs.existsSync(path.join(dist, 'v2/robots.txt'))) problems.push('unexpected second crawler policy under /v2/');
+
+function checkDiscovery(nodes, rel) {
+  const metadata = key => nodes.filter(n => n.tagName === 'meta' && (n.properties.name === key || n.properties.property === key));
+  if (rel === '404.html') {
+    if (metadata('robots')[0]?.properties.content !== 'noindex') problems.push('404.html: expected noindex');
+    return;
+  }
+  const descriptions = metadata('description');
+  const social = metadata('og:description');
+  const summary = descriptions[0]?.properties.content;
+  if (descriptions.length !== 1 || !summary?.trim() || social.length !== 1 || social[0].properties.content !== summary) {
+    problems.push(`${rel}: expected one description and a matching Open Graph description`);
+  }
+  const expected = `${SITE_URL}/${rel.replace(/index\.html$/, '')}`;
+  const canonical = nodes.filter(n => n.tagName === 'link' && n.properties.rel?.includes('canonical'));
+  if (canonical.length !== 1 || canonical[0].properties.href !== expected || metadata('og:url')[0]?.properties.content !== expected) {
+    problems.push(`${rel}: canonical and Open Graph URLs must both be ${expected}`);
+  }
+  if (rel === 'index.html') {
+    const scripts = nodes.filter(n => n.tagName === 'script' && n.properties.type === 'application/ld+json');
+    const sites = scripts.map(n => JSON.parse(textContent(n))).filter(data => data['@type'] === 'WebSite');
+    if (sites.length !== 1 || sites[0].url !== expected || sites[0].name !== 'ngx_mruby') problems.push('index.html: wrong site identity');
+  }
+}
+
 const files = [];
 const walk = (dir) => {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -96,6 +129,7 @@ for (const full of files) {
   if (!rel.endsWith('.html')) continue;
   const nodes = [...elements(readHtml(full))];
   if (!VERBATIM_FILES.some(v => v.file === rel)) {
+    checkDiscovery(nodes, rel);
     const SHARE_IMAGE = shareImageForVersion(rel.startsWith('v2/') ? 2 : 3);
     const required = {
       'og:image': `${SITE_URL}/${SHARE_IMAGE.file}`,

@@ -14,10 +14,10 @@ const stable = latestReleaseTag(repoDir);
 const releaseUrl = tag => GITHUB_URL + '/releases/tag/' + tag;
 const quickStart = 'git clone --branch next https://github.com/matsumotory/ngx_mruby.git\ncd ngx_mruby/examples/agent-proxy\ndocker compose up --build --wait';
 const docsGroups = [
-  { title: ja ? 'はじめる' : 'Get started', links: [
-    ['/start/', ja ? 'スタートガイド' : 'Getting started'],
+  { title: ja ? '導入と設定' : 'Get started', links: [
+    ['/start/', ja ? 'モデルの振り分けを試す' : 'Try routing with Ruby'],
     ['/guides/install/', ja ? 'インストールガイド' : 'Installation guide'],
-    ['/guides/agent-proxy/', ja ? 'モデルAPI中継ガイド' : 'Model API proxy guide'],
+    ['/guides/agent-proxy/', ja ? 'モデルAPIの中継' : 'Model API proxy guide'],
     ['/guides/proxy-examples/', ja ? '設定とRubyの例' : 'Configuration and Ruby examples'],
   ] },
   { title: ja ? 'リファレンス' : 'Reference', links: [
@@ -25,7 +25,7 @@ const docsGroups = [
     ['/reference/ruby/', ja ? 'Ruby APIリファレンス' : 'Ruby API reference'],
     ['/releases/', ja ? 'リリースノート' : 'Release notes'],
   ] },
-  { title: ja ? '機能・トピック' : 'Features and topics', links: [
+  { title: ja ? '処理の例' : 'Request handling', links: [
     ['/guides/access-log/', ja ? 'アクセスログ' : 'Access logging'],
     ['/guides/observability/', ja ? 'OpenTelemetryでの追跡' : 'Tracing with OpenTelemetry'],
     ['/guides/subrequest/', ja ? 'サブリクエスト' : 'Subrequests'],
@@ -38,62 +38,79 @@ const docsGroups = [
 
 <div class="home home-v3">
   <section class="v3-intro" aria-labelledby="_top">
-    <HomeTitle />
-    <div class="v3-hero-body">
-      <div class="v3-message">
-        <p class="lede">{ja
-          ? 'ngx_mrubyはnginxモジュールです。v3系はAIゲートウェイに特化し、モデル・エージェント・MCPを組み合わせるアプリの認可と利用制御を目指します。'
-          : 'ngx_mruby is an nginx module. We’re developing v3 specifically as an AI gateway, to support authorization and usage controls across applications that combine models, agents and MCP servers.'}</p>
-        <p class="actions">
-          <a class="button-primary" href="#install-title">{ja ? 'クイックスタート' : 'Quick start'}</a>
-          <a class="button-secondary" href={prefix + '/docs/'}>{ja ? 'ドキュメント' : 'Documentation'}</a>
-        </p>
-      </div>
-      <aside class="v3-meta" aria-labelledby="release-overview-title">
-        <p class="meta-heading" id="release-overview-title">{ja ? 'リリース' : 'Releases'}</p>
-        <dl class="v3-status">
-          <div class="release-row">
-            <dt><span class="release-line">{ja ? 'v3系' : 'v3'}</span><span class="release-state">{ja ? 'プレリリース' : 'Pre-release'}</span></dt>
-            <dd>
-              {prerelease && <a class="prerelease-link" data-prerelease={prerelease} href={releaseUrl(prerelease)}>{prerelease}</a>}
-              <a class="release-docs" href={prefix + '/docs/'} aria-label={ja ? 'v3系のドキュメント' : 'v3 documentation'}>{ja ? 'ドキュメント' : 'Documentation'}</a>
-            </dd>
-          </div>
-          <div class="release-row">
-            <dt><span class="release-line">{ja ? 'v2系' : 'v2'}</span><span class="release-state">{ja ? '安定版' : 'Stable'}</span></dt>
-            <dd>
-              <a class="stable-release-link" data-release={stable} href={releaseUrl(stable)}>{stable}</a>
-              <a class="release-docs" href={stableDocs} aria-label={ja ? 'v2系のドキュメント' : 'v2 documentation'}>{ja ? 'ドキュメント' : 'Documentation'}</a>
-            </dd>
-          </div>
-        </dl>
-        <ProjectBadges compact />
-      </aside>
+    <div class="v3-message">
+      <HomeTitle />
+      <p class="lede">{ja
+        ? 'ngx_mrubyは、nginxにRubyを組み込むモジュールです。v3系では、AIアプリのキーごとに、使えるモデルと予算をRubyで設定できます。'
+        : 'ngx_mruby embeds Ruby in nginx. With v3, you can set a budget and choose the permitted models for each client key.'}</p>
+      <p class="actions">
+        <a class="button-primary" href="#install-title">{ja ? 'Dockerで試す' : 'Try with Docker'}</a>
+        <a class="button-secondary" href={prefix + '/docs/'}>{ja ? 'ドキュメント' : 'Documentation'}</a>
+      </p>
     </div>
+    <aside class="v3-meta" aria-labelledby="release-overview-title">
+      <p class="meta-heading" id="release-overview-title">{ja ? 'リリース' : 'Releases'}</p>
+      <dl class="v3-status">
+        <div class="release-row">
+          <dt><span class="release-line">{ja ? 'v3系' : 'v3'}</span><span class="release-state">{ja ? 'プレリリース' : 'Pre-release'}</span></dt>
+          <dd>
+            {prerelease && <a class="prerelease-link" data-prerelease={prerelease} href={releaseUrl(prerelease)}>{prerelease}</a>}
+            <a class="release-docs" href={prefix + '/docs/'} aria-label={ja ? 'v3系のドキュメント' : 'v3 documentation'}>{ja ? '文書' : 'Docs'}</a>
+          </dd>
+        </div>
+        <div class="release-row">
+          <dt><span class="release-line">{ja ? 'v2系' : 'v2'}</span><span class="release-state">{ja ? '安定版' : 'Stable'}</span></dt>
+          <dd>
+            <a class="stable-release-link" data-release={stable} href={releaseUrl(stable)}>{stable}</a>
+            <a class="release-docs" href={stableDocs} aria-label={ja ? 'v2系のドキュメント' : 'v2 documentation'}>{ja ? '文書' : 'Docs'}</a>
+          </dd>
+        </div>
+      </dl>
+      <ProjectBadges compact />
+    </aside>
   </section>
 
   <section class="home-section" aria-labelledby="capabilities-title">
-    <h2 id="capabilities-title">{ja ? 'モデルAPIでできること' : 'What you can do with model APIs'}</h2>
-    <p>{ja ? '最初の実装はモデルAPIの中継です。nginxが通信を中継し、Rubyで認証や利用条件を判断します。' : 'The first implementation is a model API proxy, with Ruby rules for access and usage.'}</p>
+    <h2 id="capabilities-title">{ja ? 'モデルAPIの中継' : 'Model API proxy'}</h2>
+    <p>{ja ? 'nginxでモデルAPIを中継し、キーごとに利用を管理できます。' : 'Manage access and usage per client key as nginx relays the response.'}</p>
     <ul class="capability-list">
-      <li><strong>{ja ? '認証と振り分け。' : 'Authenticate and route.'}</strong> {ja ? 'キーに許可したモデルを確認し、モデル名から転送先を選びます。' : 'Check which models a client key may use, then select the upstream by model name.'}</li>
-      <li><strong>{ja ? 'ストリームと使用量。' : 'Relay and measure.'}</strong> {ja ? 'SSEストリームを中継しながら使用量を読み、トークン数をログに記録します。' : 'Read usage from SSE events while relaying the stream, and record token counts in the log.'}</li>
-      <li><strong>{ja ? 'キーごとの利用制御。' : 'Apply per-key limits.'}</strong> {ja ? '同時リクエスト数を制限できます。リファレンス実装は概算費用を集計し、予算に達したキーの次のリクエストに429を返します。' : 'Limit concurrent requests per key. The reference proxy estimates spending and returns 429 on later requests after a key reaches its budget.'}</li>
+      <li>
+        <svg aria-hidden="true" viewBox="0 0 32 32">
+          <path d="M4 16h6c6 0 5-10 11-10h6M10 16c6 0 5 10 11 10h6M23 2l4 4-4 4m0 12 4 4-4 4" />
+        </svg>
+        <h3>{ja ? 'モデルの振り分け' : 'Model routing'}</h3>
+        <p>{ja ? 'モデル名で転送先を選びます。許可されていないモデルには403を返します。' : 'Route requests by model name. If the key cannot use that model, the proxy returns 403.'}</p>
+      </li>
+      <li>
+        <svg aria-hidden="true" viewBox="0 0 32 32">
+          <path d="M4 26h24M7 20v-6m6 6V5m6 15V9m6 11v-8" />
+        </svg>
+        <h3>{ja ? '使用量の記録' : 'Token usage'}</h3>
+        <p>{ja ? 'ストリームから入出力のトークン数を読み取り、アクセスログに記録します。' : 'Read input and output token counts from the event stream and write them to the access log.'}</p>
+      </li>
+      <li>
+        <svg aria-hidden="true" viewBox="0 0 32 32">
+          <path d="M5 25a13 13 0 1 1 22 0H5Zm11-5 7-9M8 16h1m14 0h1M16 8v1" />
+        </svg>
+        <h3>{ja ? '利用上限の設定' : 'Usage limits'}</h3>
+        <p>{ja ? 'サンプルでは、概算費用が予算に達すると次のリクエストに429を返します。' : 'When estimated costs reach the budget, the example proxy rejects the next request with a 429 response.'}</p>
+      </li>
     </ul>
     <nav class="capability-guides" aria-label={ja ? 'モデルAPIの設定例と仕様' : 'Model API examples and behavior'}>
-      <a href={prefix + '/guides/proxy-examples/'}>{ja ? '設定とRubyの例を読む' : 'Read the configuration and Ruby examples'}</a>
-      <a href={prefix + '/guides/agent-proxy/'}>{ja ? '対応APIと利用制限を確認する' : 'Check API support and limits'}</a>
+      <a href={prefix + '/guides/proxy-examples/'}>{ja ? 'nginxとRubyの設定例' : 'nginx and Ruby examples'}</a>
+      <a href={prefix + '/guides/agent-proxy/'}>{ja ? '対応APIと同時リクエスト数の制限' : 'Supported APIs and concurrency limits'}</a>
     </nav>
-    <p class="roadmap-note">{ja ? 'MCPのツール認可など、部品をつなぐ制御は計画段階です。' : 'Controls across AI application components, including MCP tool authorization, are planned.'} <a href={prefix + '/guides/edge-control/'}>{ja ? '開発の方針と状況' : 'Direction and development status'}</a></p>
+    <p class="roadmap-note">{ja ? 'エージェントが使うMCPツールの認可は計画段階です。' : 'Authorization for agents calling MCP tools is planned.'} <a href={prefix + '/guides/edge-control/'}>{ja ? '開発計画' : 'Gateway roadmap'}</a></p>
   </section>
 
   <section class="home-section" aria-labelledby="install-title">
-    <h2 id="install-title">{ja ? 'クイックスタート' : 'Quick start'}</h2>
-    <p>{ja ? 'gitとDocker Composeがあれば、開発ブランチのモデルAPI中継を試せます。次のコマンドでnginxをビルドし、プロキシとモックを起動します。' : 'With git and Docker Compose, try the model API proxy from the development branch. These commands build nginx and start the proxy and mock providers.'}</p>
-    <Code code={quickStart} lang="sh" title={ja ? 'モデルAPI中継を起動' : 'Start the model API proxy'} />
+    <h2 id="install-title">{ja ? 'Dockerで試す' : 'Try the proxy with Docker'}</h2>
+    <p>{ja ? 'GitとDocker Composeで開発版のプロキシと3つのモックを起動します。初回のビルドにはインターネット接続が必要です。' : 'Use Git and Docker Compose to run the development proxy and three mock providers locally. The first build needs internet access.'}</p>
+    <Code code={quickStart} lang="sh" title={ja ? 'プロキシを起動' : 'Start the model API proxy'} />
+    <p>{ja ? 'curlでリクエストを送り、ログでモデル名、転送先、トークン数を確認します。' : 'From the same directory, send a request with curl. Look for the model, provider and token counts in the access log.'}</p>
     <nav class="quickstart-links" aria-label={ja ? 'クイックスタートの続き' : 'Continue the quick start'}>
-      <a href={prefix + '/guides/agent-proxy/'}>{ja ? 'リクエストを送り、認証と使用量を確かめる' : 'Send a request and check access and usage'}</a>
-      <a href={prefix + '/guides/install/'}>{ja ? 'ソースからのビルド・動的モジュールの導入' : 'Build from source or install a dynamic module'}</a>
+      <a href={prefix + '/guides/agent-proxy/#' + (ja ? 'リクエストを送る' : 'send-a-request')}>{ja ? 'リクエストを送ってログを見る' : 'Send a request and read the log'}</a>
+      <a href={prefix + '/guides/install/'}>{ja ? 'nginxへのインストール方法' : 'Build from source or install a dynamic module'}</a>
     </nav>
   </section>
 

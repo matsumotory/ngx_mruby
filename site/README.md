@@ -121,6 +121,21 @@ OpenResty, and no place for an introduction video until one exists
   `text-autospace` in the site stylesheet adds the gap. No em dashes or emoji; parentheses only for identifiers and
   first uses of abbreviations (owner's practice).
 
+### Search and sharing
+
+The page title, language alternates and canonical URL follow the route.
+`src/own/descriptions.mjs` supplies the short description for search and
+Open Graph. Keep the task in each language in sync with the guide. New
+routes without a summary use the page title with its documentation line.
+English documents under Japanese navigation identify the language of the
+body. Release notes use their target version and mark missing tags as
+unreleased. Home descriptions come from the two index files.
+
+The root page declares the site name with WebSite structured data.
+`public/robots.txt` lists both sitemap indexes. The v2 build omits the
+duplicate policy, and the error page stays out of search.
+`scripts/check-deploy.mjs` checks these declarations on the combined build.
+
 ## Diagrams and samples
 
 The site carries many diagrams and samples (decided on 2026-10-15),

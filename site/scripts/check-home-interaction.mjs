@@ -50,7 +50,10 @@ async function checkHome(page, copy) {
       column: bounds(el), viewport: innerWidth,
       header: bounds(document.querySelector('.site-header')),
       footer: bounds(document.querySelector('.footer-inner')),
-      prose: [...el.querySelectorAll('.lede, .home-section > p, .capability-list, .expressive-code')].map(bounds),
+      prose: [...el.querySelectorAll('.lede, .home-section > p, .expressive-code')].map(bounds),
+      features: [...el.querySelectorAll('.capability-list > li')].map(node => ({
+        item: bounds(node), title: bounds(node.querySelector('h3')), text: bounds(node.querySelector('p')),
+      })),
       sections: [...el.querySelectorAll(':scope > section')].map(bounds),
       headings: [...el.querySelectorAll('.home-section > h2')].map(node => ({heading:bounds(node), next:bounds(node.nextElementSibling)})),
       groups: [...el.querySelectorAll('.documentation-groups > div')].map(node => ({heading:bounds(node.querySelector('h3')), list:bounds(node.querySelector('ul'))})),
@@ -73,6 +76,15 @@ async function checkHome(page, copy) {
   for (const box of reading.prose) {
     assert.ok(box.width <= 681, 'continuous prose and code stay within 680px');
     assert.ok(Math.abs(box.left - reading.column.left) <= 1, 'prose and code follow the common left axis');
+  }
+  assert.equal(reading.features.length, 3);
+  for (const [i, {item, title, text}] of reading.features.entries()) {
+    assert.ok(text.width <= 681 && Math.abs(title.left - text.left) <= 1, 'each description follows its own heading');
+    assert.ok(text.top >= title.bottom && text.top - title.bottom <= 13, 'keep the explanation next to its heading');
+    if (reading.viewport >= 800) {
+      assert.ok(Math.abs(title.top - reading.features[0].title.top) <= 1, 'parallel headings align');
+      if (i) assert.ok(item.left > reading.features[i - 1].item.right, 'peer features are separate columns');
+    } else if (i) assert.ok(item.top > reading.features[i - 1].item.bottom, 'phone features stack in source order');
   }
   for (const [i, section] of reading.sections.entries()) if (i) assert.ok(section.top - reading.sections[i-1].bottom >= 95, 'major sections have the agreed 96px separation');
   for (const {heading, next} of reading.headings) assert.ok(next.top - heading.bottom >= 11, 'the heading has a visible gap before its content');
@@ -174,7 +186,7 @@ async function followLinks(page, route) {
 
   const destinations = [
     ['.quickstart-links', `${prefix}/guides/install/`],
-    ['.quickstart-links', `${prefix}/guides/agent-proxy/`],
+    ['.quickstart-links', `${prefix}/guides/agent-proxy/#${prefix ? 'リクエストを送る' : 'send-a-request'}`],
     ['.v3-intro .actions', `${prefix}/docs/`],
     ['.v3-intro .v3-meta', `${prefix}/docs/`],
     ['.v3-intro .v3-meta', route === '/ja/' ? '/v2/ja/' : '/v2/'],
@@ -183,7 +195,13 @@ async function followLinks(page, route) {
   for (const [from, href] of destinations) {
     const link = page.locator(`${from} a[href="${href}"]`);
     await link.click();
-    await page.waitForURL(server.url + href);
+    await page.waitForURL(new URL(href, server.url).href);
+    if (href.includes('#')) {
+      const target = page.locator('h3:target');
+      assert.ok(await target.evaluate(el => el.getBoundingClientRect().top >= 0 && el.getBoundingClientRect().bottom <= innerHeight), 'the request step is in view');
+      const request = page.locator('.site-markdown-content pre').nth(1);
+      assert.match(await codeText(request), /^curl -K team\.conf [^\n]+\ndocker compose logs /);
+    }
     assert.ok(await page.locator('main h1#_top').isVisible(), `${href} opens a documentation entry`);
     await page.goto(homeUrl);
   }

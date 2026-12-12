@@ -78,7 +78,7 @@ function checkHome(tree, lang, release, prerelease, problem) {
   const prefix = lang === 'ja' ? '/ja' : '';
   for (const [area, hrefs] of [
     ['capability-guides', ['/guides/proxy-examples/', '/guides/agent-proxy/']],
-    ['quickstart-links', ['/guides/agent-proxy/', '/guides/install/']],
+    ['quickstart-links', ['/guides/agent-proxy/#' + (lang === 'ja' ? 'リクエストを送る' : 'send-a-request'), '/guides/install/']],
   ]) {
     const nav = byClass(home, area);
     if (nav?.tagName !== 'nav' || !nav.properties.ariaLabel) problem(`${area} needs a named navigation region`);
@@ -162,6 +162,7 @@ function main() {
   let guideLinks = 0;
   const release = latestReleaseTag(opt.repo);
   const prerelease = latestPrereleaseTag(opt.repo);
+  let indexOutline;
   for (const [i] of HOME_PAGES.entries()) {
     const lang = i === 0 ? 'en' : 'ja';
     const route = lang === 'en' ? '' : 'ja';
@@ -172,6 +173,16 @@ function main() {
       continue;
     }
     checkHome(readHtml(html), lang, release, prerelease, (message) => problems.push(`${where}: ${message}`));
+    // Keep the same tasks in the same heading groups in both indexes.
+    const directory = byClass(readHtml(path.join(opt.dist, route, 'docs/index.html')), 'site-markdown-content');
+    const outline = elements(directory).flatMap(node => {
+      if (/^h[1-6]$/.test(node.tagName)) return [node.tagName];
+      if (node.tagName !== 'a' || !node.properties.href?.startsWith('/')) return [];
+      return [node.properties.href.split('#')[0].replace(/^\/ja\//, '/')];
+    });
+    if (outline.includes('h1') || !outline.includes('h3')) problems.push(`${where}docs/: unexpected task hierarchy`);
+    if (indexOutline && indexOutline.join() !== outline.join()) problems.push('the English and Japanese documentation indexes group different tasks');
+    indexOutline = outline;
     const guide = path.join(opt.dist, route, 'guides/proxy-examples/index.html');
     const guideRoute = `${where}guides/proxy-examples/`;
     if (!fs.existsSync(guide)) problems.push(`${guideRoute}: missing relocated examples`);
