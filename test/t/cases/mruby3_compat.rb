@@ -81,6 +81,16 @@ mruby3_compat_cases = [
   ['Array#index and #delete with a block', 'a = [3, 4, 3]; [a.index { |x| x == 4 }, a.index(9), a.index(4), a.delete(9) { :none }, a.delete(3) { :none }, a.delete(9), a].inspect', '[1, nil, 1, :none, 3, nil, [4]]'],
   ['find and sort_by of a subclass of Array with its own each', 'class M3Each < Array; def each; super { |x| yield x * 10 }; end; end; a = M3Each.new([3, 1, 2]); [a.find { |x| x > 10 }, a.sort_by { |x| x }].inspect', '[30, [10, 20, 30]]'],
   ['find and each in the [] of a subclass of Array', 'class M3List < Array; def [](n); n.is_a?(Integer) ? :int : find { |x| x == n }; end; end; a = M3List.new(["a", "b"]); r = []; a.each { |x| r << x }; a.reverse_each { |x| r << x }; [a["b"], r, a.fetch(1), a.index { |x| x == "b" }, a.map! { |x| x + "1" }, a.class].inspect', '["b", ["a", "b", "b", "a"], "b", 1, ["a1", "b1"], M3List]'],
+  ['the methods of a Hash with a [] of its own', 'class M3Headers < Hash; def [](key); super(key.to_s.downcase); end; end; h = M3Headers.new; h["Host"] = "a"; h["accept"] = "b"; [h.transform_values { |v| v }, h.transform_keys { |k| k.upcase }, h.merge({ "Host" => "c" }) { |k, o, n| [o, n] }, h.fetch("Host"), h.dig("Host"), h >= { "Host" => "a" }, h.to_proc.call("Host")].inspect', '[{"Host"=>"a", "accept"=>"b"}, {"HOST"=>"a", "ACCEPT"=>"b"}, {"Host"=>["a", "c"], "accept"=>"b"}, "a", "a", true, "a"]'],
+  ['a Hash with a [] of its own as the argument', 'class M3Headers < Hash; def [](key); super(key.to_s.downcase); end; end; h = M3Headers.new; h["Host"] = "a"; h["accept"] = "b"; [{ "Host" => "c" }.merge(h) { |k, o, n| [o, n] }, { "Host" => "a" } <= h].inspect', '[{"Host"=>["c", "a"], "accept"=>"b"}, true]'],
+  ['a [] that uses the methods of Hash', 'class M3Table < Hash; def [](k); r = [dig(k), transform_values { |v| v }.fetch(k), to_proc.call(k), merge({ k => 0 }) { |_, o, _| o }.fetch(k)]; r.uniq.size == 1 ? r.first : r; end; end; h = M3Table.new; h[:a] = 1; [h[:a], h.fetch(:a)].inspect', '[1, 1]'],
+  ['a [] that uses Array#combination', 'class M3Pick < Array; def [](i); r = []; combination(1) { |x| r << x.first }; r.at(i); end; end; a = M3Pick.new([5, 6]); r = []; a.combination(1) { |x| r << x }; [a[1], r].inspect', '[6, [[5], [6]]]'],
+  ['a [] of a module and of an object', 'module M3Aref; def [](key); :aref; end; end; class M3Included < Array; include M3Aref; end; class M3Prepended < Hash; prepend M3Aref; end; a = [1, 2]; def a.[](i); :aref; end; b = [3]; b.extend(M3Aref); h = M3Prepended.new; h[:a] = 1; [M3Included.new([1]).map { |x| x }, a.map { |x| x }, b.map { |x| x }, h.dig(:a)].inspect', '[[1], [1, 2], [3], 1]'],
+  ['a [] of a class with a method_added of its own', 'class M3Added < Array; def self.names; @names ||= []; end; def self.method_added(name); names << name; end; def [](i); find { |x| x == i } && :aref; end; def a; end; end; [M3Added.names, M3Added.new([1]).map { |x| x }].inspect', '[[:[], :a], [1]]'],
+  ['a [] that is defined in Array again', 'class Array; alias m3_aref []; def [](*args); :aref; end; end; begin; r = [4, 5].map { |x| x }; ensure; class Array; alias [] m3_aref; end; end; [r, r[1]].inspect', '[[4, 5], 5]'],
+  ['the Method of a [] of a script', 'class M3Method < Hash; def [](key, other = 1); end; end; m = M3Method.instance_method(:[]); n = M3Method.new.method(:[]); [m.arity, m.parameters, n.arity, n.owner].inspect', '[-2, [[:req, :key], [:opt, :other]], -2, M3Method]'],
+  ['Array#fill from behind the end', '[[1].fill(0, 2), [1].fill(5) { 0 }, [].fill(0, 1, 2)].inspect', '[[1], [1], [nil, 0, 0]]'],
+  ['Array#uniq with a block for a subclass', 'class M3Uniq < Array; end; a = M3Uniq.new([1, 2, 3]).uniq { |x| x % 2 }; [a, a.class].inspect', '[[1, 2], Array]'],
   ['nil as the level of Array#flatten', 'a = [1, [2, [3]]]; [a.flatten(nil), a.flatten(1), a.dup.flatten!(nil), [1].flatten!(nil), {a: [1]}.flatten(nil)].inspect', '[[1, 2, 3], [1, 2, [3]], [1, 2, 3], nil, [:a, 1]]'],
   ['nil as the number of Array#last', '[[1, 2].last(nil), [1, 2].last(1), [1, 2].last, [].last].inspect', '[[], [2], 2, nil]'],
   ['nil as the separator of Set#join', '[Set.new([1, 2]).join(nil), Set.new([1, 2]).join("-"), Set.new([1, 2]).join].join(",")', '12,1-2,12'],
@@ -111,6 +121,7 @@ mruby3_compat_cases = [
   ['an exception before else without rescue', 'class M3Deny; def m; begin; raise "denied"; else; :ok; end; end; end; begin; M3Deny.new.m; rescue => e; e.message; end', 'denied'],
   ['else without rescue and with ensure', 'r = []; v = [1, (begin; r << 1; 2; else; r << 2; 3; ensure; r << 3; end), 4]; [v, r].inspect', '[[1, 3, 4], [1, 2, 3]]'],
   ['an exception before else with ensure', 'r = []; begin; begin; raise "x"; else; r << 1; ensure; r << 2; end; rescue => e; r << e.message; end; r.inspect', '[2, "x"]'],
+  ['an exception through an ensure without statements', 'class M3Ensure; def m; raise "x"; ensure; end; def n; [1].each { raise "y" }; ensure; end; end; %w[m n].map { |name| begin; M3Ensure.new.__send__(name); rescue => e; e.message; end }.join', 'xy'],
   ['else without rescue and without statements', '[[1, (begin; 2; else; end), 4], [1, (begin; else; 3; end), 4], [1, (begin; else; end), 4]].inspect', '[[1, nil, 4], [1, 3, 4], [1, nil, 4]]'],
   ['else with rescue', '[1, (begin; 2; rescue; 3; else; 4; end), (begin; raise "x"; rescue; 5; else; 6; end), 7].inspect', '[1, 4, 5, 7]'],
 
@@ -205,6 +216,22 @@ t.assert('mruby 3.3', 'the line of an exception in error.log') do
     f.read
   end
   t.assert_true log.include?('error: mruby3 compat log (ArgumentError)')
+end
+
+# Every public method of Array, Hash and String, for a subclass whose [] raises
+# and for one without a [] of its own
+t.assert('mruby 3.3', 'no method of Array, Hash and String calls the [] of a subclass') do
+  lines = `./mruby/build/test/bin/mruby ./test/t/cases/_mruby3_compat_aref.rb 2>&1`.split("\n")
+  t.assert_true lines.last.to_i > 300
+  t.assert_equal [], lines[0..-2]
+end
+
+# The compiler stops at 256 levels. nginx -t runs in a process of its own.
+t.assert('mruby 3.3', 'an expression with 100000 operators or calls') do
+  ["x = #{'1 + ' * 100_000}1", "x = [1]#{'.dup' * 100_000}"].each do |code|
+    File.open(html_path('mruby3_compat_long.rb'), 'w') { |f| f.write code }
+    t.assert_true mruby3_compat_nginx_t('mruby3_compat_long.rb').include?('too complex expression')
+  end
 end
 
 # Code in the configuration is compiled when nginx reads it.
