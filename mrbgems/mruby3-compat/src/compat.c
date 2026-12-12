@@ -20,6 +20,7 @@ mrb_func_t ngx_mruby_compat_func(mrb_state *mrb, struct RClass *c, mrb_sym mid)
 
 void mrb_mruby3_compat_gem_init(mrb_state *mrb)
 {
+  ngx_mruby_compat_init_aref(mrb);
   ngx_mruby_compat_init_array(mrb);
   ngx_mruby_compat_init_inspect(mrb);
   ngx_mruby_compat_init_module(mrb);

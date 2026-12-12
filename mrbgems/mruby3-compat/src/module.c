@@ -88,6 +88,12 @@ static mrb_value add_modules(mrb_state *mrb, mrb_value self, mrb_sym add, mrb_fu
     }
     mrb_gc_arena_restore(mrb, ai);
   }
+  /* The modules can have a `[]`. */
+  if (core_add == compat_extend_object) {
+    ngx_mruby_compat_guard_aref(mrb, mrb_class(mrb, self), mrb_type(self));
+  } else if (mrb_class_p(self)) {
+    ngx_mruby_compat_guard_aref(mrb, mrb_class_ptr(self), MRB_INSTANCE_TT(mrb_class_ptr(self)));
+  }
   return self;
 }
 

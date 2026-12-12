@@ -6,13 +6,15 @@
 ** the subrequests of Nginx::Async::HTTP raise FiberError in it. With a block,
 ** these methods run the Ruby code of mrblib/mruby3.rb in the place of the
 ** call; without one, the C function of mruby runs as before.
+**
+** Array#fill is here for its arguments.
 */
 
 #include "compat.h"
 #include <mruby/array.h>
 #include <mruby/internal.h>
 
-static mrb_func_t core_initialize, core_index, core_delete;
+static mrb_func_t core_initialize, core_index, core_delete, core_fill_parse_arg;
 
 /* Continues the call of the method in the VM with the method `mid`, which
    takes the same receiver, arguments and block. */
@@ -50,6 +52,21 @@ static mrb_value compat_ary_delete(mrb_state *mrb, mrb_value self)
   return mrb_block_given_p(mrb) ? run_ruby(mrb, self, MRB_SYM(__block_delete)) : core_delete(mrb, self);
 }
 
+/* [start, length] for Array#fill. When start is behind the end, as in
+   [1].fill(0, 2), mruby 4.1 gives a negative length, which raises
+   ArgumentError. Nothing is filled then. */
+static mrb_value compat_ary_fill_parse_arg(mrb_state *mrb, mrb_value self)
+{
+  mrb_value range = core_fill_parse_arg(mrb, self);
+  mrb_value length = mrb_ary_entry(range, 1);
+
+  if (mrb_integer_p(length) && mrb_integer(length) < 0) {
+    mrb_ary_set(mrb, range, 0, mrb_fixnum_value(0));
+    mrb_ary_set(mrb, range, 1, mrb_fixnum_value(0));
+  }
+  return range;
+}
+
 static void replace_array_method(mrb_state *mrb, mrb_sym mid, mrb_func_t *core, mrb_func_t func, mrb_aspec aspec)
 {
   *core = ngx_mruby_compat_func(mrb, mrb->array_class, mid);
@@ -63,4 +80,6 @@ void ngx_mruby_compat_init_array(mrb_state *mrb)
   replace_array_method(mrb, MRB_SYM(initialize), &core_initialize, compat_ary_initialize, MRB_ARGS_OPT(2));
   replace_array_method(mrb, MRB_SYM(index), &core_index, compat_ary_index, MRB_ARGS_OPT(1));
   replace_array_method(mrb, MRB_SYM(delete), &core_delete, compat_ary_delete, MRB_ARGS_REQ(1));
+  replace_array_method(mrb, MRB_SYM(__fill_parse_arg), &core_fill_parse_arg, compat_ary_fill_parse_arg,
+                       MRB_ARGS_OPT(3) | MRB_ARGS_BLOCK());
 }
