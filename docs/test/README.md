@@ -1430,12 +1430,42 @@ bursts: `mrb_obj_alloc` calls the collector when the number of live objects
 passes a threshold, and one cycle (root scan and marking, then sweeping) is a
 few calls. A change that allocates a few objects more or less per request
 moves the cycles against the window, and the total moves by a share of one
-cycle. The number without GC does not have that step, so the thresholds
-apply to it; the total is reported as well. The GC also changes the cost of
-the rest (after a sweep has freed many blocks, the next `malloc` calls take
-longer), so the window has to span many GC cycles, which is why `PERF_N` is
-20000 (the runs that showed it are in "Performance comparison with
+cycle. The number without GC does not have that step. The GC also changes
+the cost of the rest (after a sweep has freed many blocks, the next `malloc`
+calls take longer), so the window has to span many GC cycles, which is why
+`PERF_N` is 20000 (the runs that showed it are in "Performance comparison with
 callgrind" of `docs/test/README.md` on `next`).
+
+**Ir per request without GC and constant lookups** (`w/o GC/const` in the
+report) also leaves out the constant lookups that miss the constant cache of
+mruby: the self cost of `mrb_vm_const_get` and the inclusive cost of its calls
+into `iv_get` (`CONST_LOOKUP_CALLEES` in `test/perf/perf.rb`). A call into any
+other function is not subtracted, and the line of the scenario prints it as
+`not subtracted: <function> <base>/<head> Ir`.
+
+`OP_GETCONST` of mruby's VM calls `mrb_vm_const_get` only when its constant
+cache misses. The cache has 64 entries (`MRB_CONST_CACHE_SIZE`), chosen by a
+hash of the address of the irep and the symbol, so a lookup misses for two
+reasons:
+
+- Two lookups of a request take the same entry, and then both miss on every
+  request. Whether they do depends on where the ireps were allocated, which can
+  differ between two runs of the same binary: on `next`, one scenario measured
+  671 Ir per unit more in one run than in another on the same commits.
+- The whole cache was cleared, and every lookup after it misses once.
+  `mrb_const_set`, `mrb_const_remove`, `mrb_define_const_id`,
+  `mrb_include_module` and `mrb_prepend_module` clear it, so a constant set in
+  Ruby, `include`, `prepend` and `extend` do as well; `Rack.run` of
+  `mrbgems/rack-based-api` calls `Kernel.const_set` on every request. Such
+  misses are the cost of the code that clears.
+
+A scenario is judged on the number that the column `judged` of the report
+names: `w/o GC/const`, or `w/o GC` when its head clears the cache more often
+than its base, or clears it and misses more lookups. It is `w/o GC` as well
+when one of the two builds has an mruby without a constant cache, such as the
+3.3.0 of the releases up to v2.7.21: there every lookup calls
+`mrb_vm_const_get`, and leaving them out on one side would compare two
+different things. The report prints the three numbers.
 
 ### Agent proxy scenarios in the comparison
 
@@ -1498,9 +1528,11 @@ calls more (2 per window in the runs so far). `mruby_set_code` reaches
 always record as a call of `ngx_mrb_run`, so the `ruby_call_*` scenarios
 count the handler, which nginx calls through a pointer.
 
-Two counts per request are printed after the table and kept in
+Four counts per request are printed after the table and kept in
 `report.json`, but not checked: `ruby_calls`, the calls of
-`ngx_mrb_start_fiber`, and `non_buffered_calls`, the calls of
+`ngx_mrb_start_fiber`; `const_misses` and `const_clears`, the misses and the
+clears of mruby's constant cache ("What it measures"); and
+`non_buffered_calls`, the calls of
 `ngx_http_upstream_process_non_buffered_request`, which relays an
 unbuffered response. nginx calls it when the upstream connection becomes
 readable and when the client connection becomes writable. One call reads
@@ -1519,14 +1551,22 @@ says that the change of the scenario may come from when the response
 arrived. For `proxy_stream_plain_50`, about 2 more calls per request reach
 `WARN` and about 3 reach `FAIL`.
 
+The line of a scenario whose `const_misses` differ gives the Ir of those
+lookups in each build, as a share of the base `w/o GC/const`. When the head
+does not clear the cache, this comes from the addresses of the ireps: it does
+not change the verdict and needs no second run. When the head clears the cache
+more often, or clears it and misses more lookups, or when a build has no
+constant cache, the line ends with that reason and `judged w/o GC`.
+
 `proxy_stream_plain_1000` and `route_json_64k` take more than a minute per
 build each, so they are not in `DEFAULT_SCENARIOS`; name them in
 `PERF_SCENARIOS`.
 
 ### Thresholds and calibration
 
-A scenario is `WARN` when its Ir per request without GC is 3% or more above
-the base (`PERF_WARN_PERCENT`), and `FAIL` from 5% (`PERF_FAIL_PERCENT`).
+A scenario is `WARN` when its judged number (the column `judged`; "What it
+measures") is 3% or more above the base (`PERF_WARN_PERCENT`), and `FAIL` from
+5% (`PERF_FAIL_PERCENT`).
 The exit status is 1 when a scenario is `FAIL`, when a measurement fails
 (`ERROR`: an unexpected response, a line at the `error` level or above in
 `error.log`, a timeout, a missing dump, or a window that does not hold the
@@ -1604,7 +1644,7 @@ thresholds compare.
 
 `test/perf/accepted.txt` lists the differences that are accepted, one line
 each: a condition, its values in the base and the head, the scenario, and
-an allowance on the change of Ir per request without GC, in percent; the
+an allowance on the change of the judged number, in percent; the
 comment at the top of the file has the format. When a line applies, a
 `WARN` or `FAIL` row of its scenario within the allowance shows as `ok
 (accepted: ...)`, does not fail the run, and is a notice in the
@@ -1623,8 +1663,7 @@ There are two conditions:
   `MRUBY_RELEASE_MINOR` in `mruby/include/mruby/version.h` of each build's
   tree, and applies only when both builds match it: `mruby-version 3.3 3.4
   auth 8` would apply when the base bundles mruby 3.3.x and the head
-  3.4.x. `master` bundles mruby 3.3.0, and no difference of another mruby
-  is accepted on `master`.
+  3.4.x.
 - `pull-request` is for a `FAIL` that the owner accepted on a pull request
   (see "In CI"). Its line names the base branch and the number of the
   pull request, for example `pull-request master 812 auth 7`, and applies
@@ -1636,14 +1675,6 @@ There are two conditions:
   When a `pull-request` line and a `mruby-version` line apply to one
   scenario, the `pull-request` line does. The line stays in the file after
   the merge as the record, and applies to no other pull request.
-
-On `next`, the number that the thresholds judge also leaves out the
-constant lookups that miss the constant cache of mruby 4 ("What it
-measures" in `docs/test/README.md` on `next`). The mruby 3.3.0 of
-`master` has no such cache: `OP_GETCONST` calls `mrb_vm_const_get` on
-every lookup (`mruby/src/vm.c`), so the cost of a constant lookup does not
-depend on where the ireps were allocated, and the number without GC keeps
-it on `master`.
 
 ### Running it
 
@@ -1698,7 +1729,7 @@ time.
 | `PERF_SCENARIOS` | `DEFAULT_SCENARIOS` of `test/perf/perf.rb` | comma-separated scenario names |
 | `PERF_N` | 20000 | requests in the measured window |
 | `PERF_WARMUP` | 2000 | requests before the window |
-| `PERF_WARN_PERCENT` | 3 | WARN from this change of Ir per request without GC |
+| `PERF_WARN_PERCENT` | 3 | WARN from this change of the judged number |
 | `PERF_FAIL_PERCENT` | 5 | FAIL from this change |
 | `PERF_PORT_BASE` | 12370 | port of the scenarios; the backend of `sub_request` uses the next one, the mock LLM the one after |
 | `PERF_REPORT_DIR` | `build_perf` | where `report.txt` and `report.json` go |
