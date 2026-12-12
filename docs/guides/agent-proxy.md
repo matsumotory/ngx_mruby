@@ -134,6 +134,8 @@ stream of 50 deltas of each API arrives byte for byte.
 
 ## Implementation status and the v3 target
 
+The `next` branch includes the following features and the reference proxy.
+
 The diagrams of the completed v3 design are further down this page, in the sections
 [The v3 request](#the-v3-request),
 [The v3 streamed response](#the-v3-streamed-response) and
@@ -144,21 +146,27 @@ names the work, not that an API or executable example is available.
 `under-design` is reserved for unresolved details; no proposal becomes an
 implemented contract merely because it appears in documentation.
 
-### Implemented on next: request policy
+<a id="implemented-on-next-request-policy"></a>
+
+### Request policy
 
 Client-key checks, a per-key concurrent-request limit, model routing and
 credential replacement are implemented. The [local trial](../../examples/start/README.md#model-routing)
 lets you exercise routing and key replacement; the complete recipes above
 are checked by [`agent_proxy.rb`](../../test/t/cases/agent_proxy.rb).
 
-### Implemented on next: streamed relay
+<a id="implemented-on-next-streamed-relay"></a>
+
+### Streamed relay
 
 The integration case checks, against mock upstreams, that the relay passes
 Messages API and Responses API streams through byte for byte, upstream
 errors included. It does not test the relay against a provider's real API,
 and the relay does not convert between API formats.
 
-### Implemented on next: first-byte deadline
+<a id="implemented-on-next-first-byte-deadline"></a>
+
+### First-byte deadline
 
 [`mruby_upstream_first_byte_timeout`](../directives/README.md#mruby_upstream_first_byte_timeout)
 bounds the wait for the header of a provider's response, apart from
@@ -183,7 +191,9 @@ provider has already begun to process is then processed twice.
 checks the directive against servers that answer late, in parts or never,
 not with the recipes above.
 
-### Implemented on next: usage from the event stream
+<a id="implemented-on-next-usage-from-the-event-stream"></a>
+
+### Reading token usage
 
 [`mruby_output_event_filter`](../directives/README.md#mruby_output_event_filter-and-mruby_output_event_filter_code)
 frames the provider's stream in C and runs Ruby once for each event that
@@ -198,7 +208,9 @@ reference has a location that logs the output tokens. The filter does not
 decode `Content-Encoding`, so a location in front of a provider that
 compresses its stream clears `Accept-Encoding`.
 
-### Implemented on next: the reference proxy
+<a id="implemented-on-next-the-reference-proxy"></a>
+
+### Reference proxy configuration
 
 [The reference proxy](#run-the-reference-proxy) puts these parts together
 in one configuration for Claude Code and Codex: the token and money

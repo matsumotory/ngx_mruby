@@ -94,6 +94,8 @@ compared: test/html/agent_proxy_log.expected
 
 ## 実装状況と<wbr>v3系の完成像
 
+ここで紹介する機能とプロキシの構成は、開発ブランチの`next`で利用できます。
+
 v3系で完成する予定の構成の図は、このページの後半にある3つの節、[v3系のリクエスト](#v3系のリクエスト)、[v3系のストリームのレスポンス](#v3系のストリームのレスポンス)、[v3系のエンドポイント](#v3系のエンドポイント)にあります。状態の意味を次に示します。
 
 - `implemented`：`next`に存在します。v2系でリリース済みとは限りません。
@@ -102,17 +104,23 @@ v3系で完成する予定の構成の図は、このページの後半にある
 
 <a id="nextに実装済みリクエストの規則"></a>
 
-### 実装済み：認証と振り分け
+<a id="実装済み認証と振り分け"></a>
+
+### 認証と振り分け
 
 利用者キーの検査、キーごとの同時リクエスト制限、モデルの振り分け、認証情報の差し替えは実装済みです。[ローカルの試用](../start/README.md#モデルで転送先を選ぶ)で振り分けとキーの差し替えを試せます。上の完全なレシピは、[`agent_proxy.rb`](../../../test/t/cases/agent_proxy.rb)で確かめています。
 
 <a id="nextに実装済みストリーム中継"></a>
 
-### 実装済み：ストリーム中継
+<a id="実装済みストリーム中継"></a>
+
+### ストリーム中継
 
 結合テストでは、upstreamにモックを置いて、Messages APIとResponses APIのバイト列とupstreamのエラーを変えずに中継することを確かめています。このテストでは、プロバイダの実際のAPIとつないだ動作は確かめていません。このプロキシは、API形式の変換をしません。
 
-### 実装済み：レスポンスの最初のバイトまでのタイムアウト
+<a id="実装済みレスポンスの最初のバイトまでのタイムアウト"></a>
+
+### 応答開始の制限時間
 
 [`mruby_upstream_first_byte_timeout`](../../directives/README.md#mruby_upstream_first_byte_timeout)は、プロバイダのレスポンスヘッダが届くまでの時間に、`proxy_read_timeout`とは別の上限を設定します。`proxy_read_timeout`は、ストリームの最も長い休止より長くする必要があります。上のレシピのlocationは、upstreamブロックを変数で選びます。そのlocationでは、次のように書きます。
 
@@ -126,11 +134,15 @@ location = /v1/messages {
 
 リクエストを受け付けたまま何も送らないプロバイダへの接続を、nginxは20秒で打ち切り、クライアントに504を返します。始まったストリームは、600秒まで休止できます。`proxy_next_upstream timeout non_idempotent`を書くと、nginxは504を返す代わりに、リクエストをupstreamブロックの次のサーバーへ送ります。このとき、最初のプロバイダがすでに処理を始めていると、同じPOSTが2回処理されます。このディレクティブの動作は、[`upstream_first_byte_timeout.rb`](../../../test/t/cases/upstream_first_byte_timeout.rb)で、遅れて応答するサーバー、途中までしか送らないサーバー、応答しないサーバーを使って確かめています。上のレシピと組み合わせたテストはありません。
 
-### 実装済み：イベントのストリームから使用量を読む
+<a id="実装済みイベントのストリームから使用量を読む"></a>
+
+### 使用量の読み取り
 
 [`mruby_output_event_filter`](../../directives/README.md#mruby_output_event_filter-and-mruby_output_event_filter_code)は、プロバイダのストリームをCでイベントに区切り、`events=`に挙げたイベントごとに、そのイベントのバイトを次のフィルタへ渡した後で、Rubyのコードを1回実行します。バイトは変えずにクライアントへ送ります。そのコードでは、`Nginx::Filter::Event#json`が、`message_start`と`message_delta`、または最後の`response.*`イベントから使用量を読みます。フィルタが数えた値は変数の`$mruby_event_count`、`$mruby_event_last`、`$mruby_event_first_time`に入るので、Rubyを使わずに`access_log`に書けます。この動作は、[`event_filter.rb`](../../../test/t/cases/event_filter.rb)で、モックが返すMessages APIとResponses APIのストリームを使って確かめています。ディレクティブのリファレンスには、出力のトークン数をログに書くlocationの例があります。フィルタは`Content-Encoding`をデコードしません。ストリームを圧縮するプロバイダの前のlocationでは、`Accept-Encoding`を消します。
 
-### 実装済み：リファレンス実装のプロキシ
+<a id="実装済みリファレンス実装のプロキシ"></a>
+
+### プロキシの構成
 
 [リファレンス実装のプロキシ](#リファレンス実装のプロキシを動かす)は、ここまでの機能を1つの設定にまとめた、Claude CodeとCodexのためのプロキシです。キーごとのトークンと金額の予算をshared dictに記録します。shared dictは、nginxの共有メモリに置くキーバリューストアで、すべてのワーカーが読み書きできます。ストリームから読んだ使用量は、プロンプトキャッシュのトークンも含めて、logハンドラがキーに計上します。プロキシは、プロバイダごとのHostと認証情報を設定し、529のときはMessages APIの別のプロバイダへフォールバックします。キーごとに`GET /v1/models`に答え、WebSocketへのUpgradeのリクエストには400を返します。ストリームでないレスポンスの使用量は計上しません。この例で省いたことは、[英語のREADME](../../../examples/agent-proxy/README.md#what-the-example-leaves-out)に挙げています。
 

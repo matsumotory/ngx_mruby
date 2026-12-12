@@ -23,7 +23,7 @@ nginxにngx_mrubyを組み込み、リクエストの処理をRubyで書く方�
 - [TCPの接続元を確認する](guides/tcp.md)
 - [サーバー名でTLS証明書を選ぶ](guides/certificate-lookup.md)
 
-### リクエストの振り分け
+### 転送先の選択
 
 - [HTTPリクエストの転送先を選ぶ](guides/routing.md)
 - [mruby 4.1のパターンマッチで振り分ける](guides/pattern-matching.md)
@@ -38,14 +38,18 @@ nginxにngx_mrubyを組み込み、リクエストの処理をRubyで書く方�
 - [フィルタでレスポンスボディを書き換える](guides/body-filter.md)
 - [レスポンスボディ全体を読む](guides/body-reader.md)（v3.0.0-rc.1以降）
 
-## APIや<wbr>ビルド設定を調べる
+<a id="apiやビルド設定を調べる"></a>
+
+## APIと<wbr>ビルド設定
 
 - [ディレクティブ](../directives/README.md)：nginxがRubyを呼ぶ場所と設定。
 - [Rubyのクラスとメソッド](../class_and_method/README.md)：ハンドラで使えるAPI。
 - [ビルドの設定](reference/build.md)：コンパイル時のオプションと組み込むgem。
 - [用語集](glossary.md)：モデルAPI、MCP、エージェントと通信の種類。
 
-## リクエストの流れを<wbr>理解する
+<a id="リクエストの流れを理解する"></a>
+
+## リクエストの流れ
 
 - [リクエストのフェーズ](concepts/request-phases.md)：ハンドラの実行順。
 - [ヘッダ・ボディ断片の制約](concepts/filters.md)。
@@ -64,7 +68,9 @@ nginxにngx_mrubyを組み込み、リクエストの処理をRubyで書く方�
 - [MCPゲートウェイの設計案と未検証の範囲](guides/mcp-gateway.md)
 - [AIゲートウェイとサイトのアクセス制御の計画](guides/edge-control.md)
 
-## 開発に参加し<wbr>進捗を追う
+<a id="開発に参加し進捗を追う"></a>
+
+## 開発への参加と進捗
 
 - [開発に参加する](../../CONTRIBUTING.md)：変更の範囲、レビュー、貢献の手順。
 - [テスト](../test/README.md)：テストの種類と実行方法。
