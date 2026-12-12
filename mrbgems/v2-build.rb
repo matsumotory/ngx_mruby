@@ -58,6 +58,11 @@ module MRuby
         # The headers that gems for mruby 3.3 include under their former names.
         # ngx-mruby-core.gembox adds them as well.
         cc.include_paths |= [File.join(mrbgems_dir, 'include')]
+        # mruby 4.1 searches its table of symbols from the start until the table
+        # has 256 of them, and mruby 3.3 always had a hash table. The default
+        # build stays below 256, so each name that C code looks up (a class, a
+        # method) would walk through the whole table, for every request.
+        defines << 'MRB_SYMBOL_LINEAR_THRESHOLD=1' if defines.flatten.grep(/\AMRB_SYMBOL_LINEAR_THRESHOLD\b/).empty?
 
         # `conf.gem './dir'` is relative to the file that calls it. The method
         # of mruby looks at its caller, which is this file.

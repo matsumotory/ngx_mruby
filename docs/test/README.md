@@ -1678,6 +1678,16 @@ There are two conditions:
   scenario, the `pull-request` line does. The line stays in the file after
   the merge as the record, and applies to no other pull request.
 
+mruby 4.1.1 against the 3.3.0 of v2.7.21 is not in the file. Measured on
+aarch64, without the GC, two scenarios are above `FAIL`: `var` (19714 → 21650
+Ir per request, +9.8%) and `auth` (45445 → 49664, +9.3%). Both call a method
+that `Nginx::Var` handles in `method_missing`. A name without a method is not in
+the method cache, and mruby 4.1 searches the method tables of the class and its
+ancestors entry by entry. The share of the GC grows as well, for example
+`hello` 5.7% → 8.2% and `headers` 5.6% → 22.1%: when the heap has no free slot,
+mruby 4.1 runs a full GC before it adds a page. `docs/test/README.md` on `next`
+has the measurements that led to keeping the defaults of the GC.
+
 ### Running it
 
 When the pull request changes an input of the measured binary or the
