@@ -34,3 +34,12 @@ alignment:src/http/ngx_http_parse.c
 # these modules of nginx, which hold no file of ngx_mruby.
 alignment:src/http/v2/
 alignment:src/event/quic/
+
+# Onigmo 6.2.0, which mattn/mruby-onig-regexp builds for Regexp: on x86
+# (UNALIGNED_WORD_ACCESS in its regint.h) the matcher reads the operands of a
+# compiled pattern with word loads at any offset (PLATFORM_GET_INC in
+# match_at). The loads stay inside the pattern buffer; the CPU defines them,
+# the C standard does not. On other CPUs it reads them byte by byte, and there
+# is no report. test/t/cases/regexp_match_variables.rb matches Regexps in
+# nginx. An access outside the buffer is still reported by ASan.
+alignment:onigmo-*/regexec.c

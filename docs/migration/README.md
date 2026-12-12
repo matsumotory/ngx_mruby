@@ -94,6 +94,15 @@ and, for 4.1, `NEWS.md` in `mruby/`.
   in place of `conf.gembox 'full-core'`, as that file does. A build that
   needs fewer gems passes `NGX_MRUBY_CORE_GEMS - %w[...]`. To add a gem that
   the list leaves out, follow [Core gems](../install/README.md#core-gems).
+  Where the file takes mattn/mruby-onig-regexp, add the gem that gives `$1`,
+  `$&` and the like their values after a match; the path is relative to
+  `build_config.rb`
+  ([The match variables `$1`, `$&` and the like are read from `$~`](../releases/v3.0.0.md#the-match-variables-1--and-the-like-are-read-from--678-1001)):
+
+  ```ruby
+  conf.gem github: 'mattn/mruby-onig-regexp'
+  conf.gem './mrbgems/onig-regexp-compat'
+  ```
 - A build from a new checkout or a source archive gets the third-party
   mrbgems at the commits that `build_config.rb.lock` records
   ([The third-party mrbgems are built at the commits that `build_config.rb.lock` records](../releases/v3.0.0.md#the-third-party-mrbgems-are-built-at-the-commits-that-build_configrblock-records-558)).
@@ -439,6 +448,20 @@ not enough, and show the change.
   Nginx.rputs "Ticket #@id"     # v2: Ticket #@id   v3.0.0: Ticket 7
   Nginx.rputs "Ticket \#@id"    # Ticket #@id on both
   Nginx.rputs 'Ticket #@id'     # Ticket #@id on both
+  ```
+
+- [The match variables `$1`, `$&` and the like are read from `$~`](../releases/v3.0.0.md#the-match-variables-1--and-the-like-are-read-from--678-1001):
+  look for assignments to `$~`, and for `$10` and above. A script that only
+  reads the variables after a match needs no change:
+
+  ```sh
+  grep -rnE '\$~ *=[^=~]|\$[1-9][0-9]' /path/to/scripts
+  ```
+
+  ```ruby
+  "ab" =~ /(b)/
+  $~ = nil
+  Nginx.rputs $1.inspect     # v2: "b"   v3.0.0: nil
   ```
 
 - [An `Array`, a `Hash` or a `Struct` that holds itself can be compared](../releases/v3.0.0.md#an-array-a-hash-or-a-struct-that-holds-itself-can-be-compared-678):

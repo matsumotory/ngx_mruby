@@ -133,6 +133,14 @@ iij/mruby-process. The differences:
   with v2 it ended the worker process. `sleep` without an argument
   raises `ArgumentError`; with v2 it waited until a signal came.
 
+`Regexp` and `MatchData` come from mattn/mruby-onig-regexp, as in
+ngx_mruby v2. After a match, `$~` holds the `MatchData`, and `$&`, `$+`,
+`$1` onward and the variables of the text before and after the match are
+read from it. In the block of `String#gsub` or `String#scan`, `$&`, `$1`
+onward, `$+` and `$~[n]` keep the values of the first match when the
+regular expression matches more than once, where CRuby gives those of the
+current match: match the argument of the block again to read its groups.
+
 `Digest` and `SecureRandom` come from two gems of this repository,
 `mrbgems/digest` and `mrbgems/secure-random`, described below. ngx_mruby
 v2 took them from iij/mruby-digest and monochromegane/mruby-secure-random.

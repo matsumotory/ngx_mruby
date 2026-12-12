@@ -27,9 +27,9 @@
 #     mruby-encoding defines it, so a call raises NoMethodError. A script
 #     that needs it has to take mruby-encoding or drop the call; without
 #     MRB_UTF8_STRING, the 3.3 method returned true for every string, even
-#     "\xfe". The owner decided on 2026-10-04 to leave the gem out of the
-#     default build and to keep it opt-in (see "Core gems" in
-#     docs/install/README.md).
+#     "\xfe". The default build leaves the gem out, so that the String
+#     methods of existing scripts keep counting bytes, and a build can add it
+#     (see "Core gems" in docs/install/README.md).
 #   - mruby-strftime (Time#strftime) and mruby-benchmark (Benchmark): new in
 #     mruby 4.0; each would add an API that ngx_mruby has not had, which is
 #     a decision of its own.
@@ -118,6 +118,10 @@ MRuby::Build.new('host') do |conf|
   # monochromegane/mruby-secure-random.
   conf.gem github: 'mattn/mruby-json'
   conf.gem github: 'mattn/mruby-onig-regexp'
+  # $1, $& and the like after a match of mruby-onig-regexp: the compiler of
+  # mruby 4.1 reads them through methods that only mruby's own mruby-regexp
+  # defines. A build_config.rb with mruby-onig-regexp needs this line as well.
+  conf.gem './mrbgems/onig-regexp-compat'
   conf.gem github: 'matsumotory/mruby-redis'
   conf.gem github: 'matsumotory/mruby-userdata'
   # build_config.rb.lock pins mruby-uname (here and in the test build) to the
