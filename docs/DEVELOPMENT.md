@@ -234,8 +234,10 @@ The owner checks that all of these hold and gives the go before step 1:
      default branch, so without the new entry nothing would update the
      SHA-pinned actions in the workflows of `v2.x` while 2.x is supported.
      It also moves the site with the lines, so that pages of an unreleased
-     3.1 never become the current version (5.2 of
-     [the site proposal](https://github.com/matsumotory/ngx_mruby/blob/next/docs/proposals/site.md#52-repository-layout)):
+     3.1 never become the current version ("Repository layout and the
+     generator" in
+     [`site/README.md`](https://github.com/matsumotory/ngx_mruby/blob/next/site/README.md#repository-layout-and-the-generator)
+     on `next`):
      `.github/workflows/site.yml` runs on and deploys from `master` and
      builds `/v2/` from `docs/` of `v2.x`, and `site-v2.yml` and
      `site-dispatch.yml` are removed.
@@ -326,10 +328,10 @@ requires them to be decided before step 1.
   the settings need admin rights; a mistake there lets `v2.x` move to 3.x.
   AGENTS.md does not cover the go or the repository settings yet.
 
-The site proposal decides which version the site shows after the
-promotion (Q1 and Q4, decided on 2026-10-15, in section 7 of
-[`docs/proposals/site.md`](https://github.com/matsumotory/ngx_mruby/blob/next/docs/proposals/site.md#7-decisions-2026-10-15)
-on `next`). The site, ngx.mruby.org, is built from `docs/` by
+Which version the site shows after the promotion was decided on
+2026-10-15 (Q1 and Q4 in section 7 of the site proposal, archived as
+[`docs/proposals/archive/site.md`](https://github.com/matsumotory/ngx_mruby/blob/next/docs/proposals/archive/site.md#7-decisions-2026-10-15)
+on `next`; `site/README.md` there describes the site that follows from it). The site, ngx.mruby.org, is built from `docs/` by
 `.github/workflows/site.yml` on `next` and deployed by GitHub Actions:
 3.x from `next` at the unprefixed paths, and
 2.x from `master` under `/v2/`. From the promotion on, the unprefixed

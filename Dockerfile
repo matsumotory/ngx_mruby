@@ -28,7 +28,9 @@
 #   curl http://127.0.0.1:10080/mruby-hello
 #
 
-FROM ubuntu:18.04
+# The digest is that of the multi-platform index of ubuntu:18.04, so that
+# the pin holds on every platform that the index lists.
+FROM ubuntu:18.04@sha256:152dc042452c496007f07ca9127571cb9c29697f42acbfad72324b2bb2e43c98
 MAINTAINER matsumotory
 
 RUN apt-get -y update

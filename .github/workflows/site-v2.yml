@@ -1,14 +1,15 @@
 name: site-v2
 
 # The 2.x pages of ngx.mruby.org built from the docs/ of a branch of
-# master (docs/proposals/site.md on next, 5.3 and step 6 of section 6),
-# on "Run workflow" only (gh workflow run site-v2.yml --ref <branch>).
+# master ("Deployment and previews" in site/README.md on next), on "Run
+# workflow" only (gh workflow run site-v2.yml --ref <branch>).
 # The site is built from site/ of next, with its 3.x pages from next and
-# its 2.x pages under /v2/ from the branch's docs/, and the checks of step
-# 6 run on it: the relative links and anchors of the sources of the 2.x
-# pages, no broken link in the built site (under /v2/ too), the banner of
-# 3.4 on every 2.x page, the version links, and 2.x and 3.x search results
-# that do not mix. The built site is uploaded as the workflow artifact
+# its 2.x pages under /v2/ from the branch's docs/, and the checks of the
+# 2.x pages run on it: the relative links and anchors of the sources of
+# the 2.x pages, no broken link in the built site (under /v2/ too), the v2
+# banner on every 2.x page ("Versions and languages" in site/README.md on
+# next), the version links, and 2.x and 3.x search results that do not
+# mix. The built site is uploaded as the workflow artifact
 # site-v2.
 #
 # Pull requests and pushes do not run it, because CI is not relied on for
