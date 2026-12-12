@@ -28,7 +28,9 @@
 #   curl http://127.0.0.1:10080/mruby-hello
 #
 
-FROM ubuntu:18.04
+# The digest is that of the multi-platform index of ubuntu:18.04, so that
+# the build gets the same base image on every platform.
+FROM ubuntu:18.04@sha256:152dc042452c496007f07ca9127571cb9c29697f42acbfad72324b2bb2e43c98
 MAINTAINER matsumotory
 
 RUN apt-get -y update
