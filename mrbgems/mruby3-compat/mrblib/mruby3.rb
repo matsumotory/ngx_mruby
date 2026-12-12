@@ -73,6 +73,19 @@ class Array
     replace(from)
   end
 
+  # nil is every level, as no argument is. Array#last(nil) is in src/string.c.
+  if instance_methods(false).include?(:flatten)
+    alias __core_flatten flatten
+    def flatten(level = nil)
+      level.nil? ? __core_flatten : __core_flatten(level)
+    end
+
+    alias __core_flatten! flatten!
+    def flatten!(level = nil)
+      level.nil? ? __core_flatten! : __core_flatten!(level)
+    end
+  end
+
   # Elements of one of these classes that are equal cannot be told apart.
   def __sort_in_core?
     c = first.class
@@ -110,6 +123,11 @@ end
 
 if Object.const_defined?(:Set)
   class Set
+    alias __core_join join
+    def join(separator = nil)
+      separator.nil? ? __core_join : __core_join(separator)
+    end
+
     # Adds the elements of set, and of the Sets in it, to self.
     def flatten_merge(set, seen = Set.new)
       seen.add(set.object_id)
@@ -124,6 +142,29 @@ if Object.const_defined?(:Set)
       end
       seen.delete(set.object_id)
       self
+    end
+  end
+end
+
+if Object.const_defined?(:File) && File.respond_to?(:expand_path)
+  class File
+    class << self
+      alias __core_expand_path expand_path
+      def expand_path(path, default_dir = nil)
+        default_dir.nil? ? __core_expand_path(path) : __core_expand_path(path, default_dir)
+      end
+    end
+  end
+end
+
+if Object.const_defined?(:Complex)
+  class Complex
+    # A division by zero gives infinite parts, as it does in Ruby.
+    alias __core_fdiv fdiv
+    def fdiv(numeric)
+      return __core_fdiv(numeric) unless numeric == 0
+
+      Complex(real.to_f / numeric, imaginary.to_f / numeric)
     end
   end
 end

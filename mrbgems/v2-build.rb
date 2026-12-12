@@ -31,6 +31,12 @@ module MRuby
       end
       private :ngx_mruby_notice
 
+      # A setting of mrbconf.h that a build_config.rb can still choose itself
+      define_method(:ngx_mruby_default_define) do |name, value|
+        defines << "#{name}=#{value}" if defines.flatten.grep(/\A#{name}\b/).empty?
+      end
+      private :ngx_mruby_default_define
+
       # A build_config.rb for mruby 3.3 does not name mrbgems/mruby3-compat,
       # which gives its scripts and its gems the behavior of mruby 3.3. One that
       # takes mrbgems/ngx-mruby-core.gembox decides for itself.
@@ -62,7 +68,12 @@ module MRuby
         # has 256 of them, and mruby 3.3 always had a hash table. The default
         # build stays below 256, so each name that C code looks up (a class, a
         # method) would walk through the whole table, for every request.
-        defines << 'MRB_SYMBOL_LINEAR_THRESHOLD=1' if defines.flatten.grep(/\AMRB_SYMBOL_LINEAR_THRESHOLD\b/).empty?
+        ngx_mruby_default_define('MRB_SYMBOL_LINEAR_THRESHOLD', 1)
+        # mruby 4.1 raises "symbol table overflow" when a script has more than
+        # 4096 symbols that are not in the code of mruby, and mruby 3.3 had no
+        # limit. The symbols that nothing refers to are freed when the limit is
+        # reached, which keeps the table of a worker bounded.
+        ngx_mruby_default_define('MRB_SYMBOL_MAX', 65_536)
 
         # `conf.gem './dir'` is relative to the file that calls it. The method
         # of mruby looks at its caller, which is this file.

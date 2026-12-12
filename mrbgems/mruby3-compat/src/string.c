@@ -1,7 +1,7 @@
 /*
 ** string.c - sprintf with a single "%" at the end of the format, the methods
 ** of String that mruby 3.3 had or that treated a NUL byte in another way, and
-** the methods of Array and Hash that accept no argument
+** the methods of Array and Hash that accept no argument or nil
 */
 
 #include "compat.h"
@@ -10,7 +10,7 @@
 #include <mruby/string.h>
 
 static mrb_func_t core_sprintf, core_strip, core_lstrip, core_strip_bang, core_lstrip_bang;
-static mrb_func_t core_hash_merge;
+static mrb_func_t core_hash_merge, core_ary_last;
 
 /* sprintf("%d%", 50) is "50%": a "%" that nothing follows is text. mruby 4.1
    raises ArgumentError. */
@@ -135,6 +135,15 @@ static mrb_value compat_hash_merge(mrb_state *mrb, mrb_value self)
   return mrb_get_argc(mrb) == 0 ? self : core_hash_merge(mrb, self);
 }
 
+/* ary.last(nil) is [], as ary.last(0) */
+static mrb_value compat_ary_last(mrb_state *mrb, mrb_value self)
+{
+  if (mrb_get_argc(mrb) == 1 && mrb_nil_p(mrb_get_arg1(mrb))) {
+    return mrb_ary_new(mrb);
+  }
+  return core_ary_last(mrb, self);
+}
+
 /* Array#concat and String#concat read any number of arguments and are declared
    with one, which mruby 3.3 did not compare. */
 static void any_arguments(mrb_state *mrb, struct RClass *c, mrb_sym mid)
@@ -173,6 +182,10 @@ void ngx_mruby_compat_init_string(mrb_state *mrb)
 
   any_arguments(mrb, mrb->array_class, MRB_SYM(concat));
   any_arguments(mrb, mrb->string_class, MRB_SYM(concat));
+  core_ary_last = ngx_mruby_compat_func(mrb, mrb->array_class, MRB_SYM(last));
+  if (core_ary_last) {
+    mrb_define_method_id(mrb, mrb->array_class, MRB_SYM(last), compat_ary_last, MRB_ARGS_OPT(1));
+  }
   core_hash_merge = ngx_mruby_compat_func(mrb, mrb->hash_class, MRB_SYM(__merge));
   if (core_hash_merge) {
     mrb_define_method_id(mrb, mrb->hash_class, MRB_SYM(__merge), compat_hash_merge, MRB_ARGS_ANY());
