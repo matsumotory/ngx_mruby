@@ -12,6 +12,8 @@
 
 #include "ngx_mruby_log.h"
 
+#include "ngx_mruby_exec.h"
+
 #include <mruby/array.h>
 #include <mruby/error.h>
 #include <mruby/presym.h>
@@ -51,18 +53,25 @@ static mrb_value ngx_mrb_log_call_body(mrb_state *mrb, void *data)
 // the caller may still hold (the exception that is being logged), is
 // cleared during the call and put back afterwards, so that the exception of
 // the call is not left in it.
+//
+// The call is a run of its own for $~ and $? (ngx_mruby_run_vars.h): inside
+// another mruby call, the method neither reads nor changes those of the code
+// of that call.
 */
 static mrb_bool ngx_mrb_log_call(mrb_state *mrb, mrb_value obj, mrb_sym mid, mrb_bool class_name, mrb_value *result)
 {
   struct RObject *exc = mrb->exc;
   ngx_mrb_log_call_t call;
+  mrb_int outer_vars;
   mrb_bool raised;
 
   call.obj = obj;
   call.mid = mid;
   call.class_name = class_name;
   mrb->exc = NULL;
+  ngx_mrb_run_vars_enter(mrb, &outer_vars);
   *result = mrb_protect_error(mrb, ngx_mrb_log_call_body, &call, &raised);
+  ngx_mrb_run_vars_leave(mrb, &outer_vars);
   mrb->exc = exc;
   return !raised;
 }

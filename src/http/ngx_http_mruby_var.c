@@ -80,7 +80,7 @@ mrb_bool ngx_mrb_var_to_string(mrb_state *mrb, mrb_value o, mrb_value *out)
     *out = o;
     return TRUE;
   }
-  *out = mrb_protect_error(mrb, ngx_mrb_var_to_s, &o, &failed);
+  *out = ngx_mrb_protect(mrb, ngx_mrb_var_to_s, &o, &failed);
   return !failed;
 }
 

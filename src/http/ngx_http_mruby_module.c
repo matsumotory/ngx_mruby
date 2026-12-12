@@ -317,6 +317,7 @@ static void *ngx_http_mruby_create_main_conf(ngx_conf_t *cf)
   if (mmcf->state->mrb->ud == NULL) {
     return NULL;
   }
+  ngx_mrb_run_vars_init(mmcf->state->mrb);
   mmcf->var_class = mrb_class_get_under(mmcf->state->mrb, mrb_class_get(mmcf->state->mrb, "Nginx"), "Var");
   mmcf->shared_dicts = ngx_http_mruby_shared_dicts_create(cf, mmcf->state->mrb);
   if (mmcf->shared_dicts == NULL) {
@@ -732,12 +733,12 @@ static void ngx_mrb_code_clean(ngx_http_request_t *r, ngx_mrb_state_t *state, ng
 ngx_int_t ngx_mrb_run_cycle(ngx_cycle_t *cycle, ngx_mrb_state_t *state, ngx_mrb_code_t *code)
 {
   int ai = mrb_gc_arena_save(state->mrb);
-  ngx_mrb_exec_t exec = {NGX_MRB_EXEC_WORKER, NULL, NULL, NULL, NULL, NULL};
+  ngx_mrb_exec_t exec = {NGX_MRB_EXEC_WORKER, NULL, NULL, NULL, NULL, NULL, NGX_MRB_RUN_VARS_NONE};
   ngx_log_error(NGX_LOG_INFO, cycle->log, 0, "%s INFO %s:%d: mrb_run", MODULE_NAME, __func__, __LINE__);
 
   /* init_worker and exit_worker code runs outside of any request */
   ngx_mrb_exec_push(state->mrb, &exec);
-  mrb_toplevel_run(state->mrb, code->proc);
+  ngx_mrb_toplevel_run(state->mrb, code->proc);
   ngx_mrb_exec_pop(state->mrb, &exec);
   NGX_MRUBY_CODE_MRBC_CONTEXT_FREE(state->mrb, code);
   if (state->mrb->exc) {
@@ -758,10 +759,10 @@ ngx_int_t ngx_mrb_run_conf(ngx_conf_t *cf, ngx_mrb_state_t *state, ngx_mrb_code_
                            void *srv_conf)
 {
   int ai = mrb_gc_arena_save(state->mrb);
-  ngx_mrb_exec_t exec = {kind, cf, srv_conf, NULL, NULL, NULL};
+  ngx_mrb_exec_t exec = {kind, cf, srv_conf, NULL, NULL, NULL, NGX_MRB_RUN_VARS_NONE};
   ngx_log_error(NGX_LOG_INFO, cf->log, 0, "%s INFO %s:%d: mrb_run", MODULE_NAME, __func__, __LINE__);
   ngx_mrb_exec_push(state->mrb, &exec);
-  mrb_toplevel_run(state->mrb, code->proc);
+  ngx_mrb_toplevel_run(state->mrb, code->proc);
   ngx_mrb_exec_pop(state->mrb, &exec);
   NGX_MRUBY_CODE_MRBC_CONTEXT_FREE(state->mrb, code);
   NGX_MRUBY_CODE_MRBC_CONTEXT_FREE(state->mrb, code);
@@ -2475,10 +2476,10 @@ static ngx_int_t ngx_http_mruby_ssl_handshake_run(ngx_http_mruby_srv_conf_t *msc
   /* the handshake handler runs outside of any request, in the execution
      context that ngx_http_mruby_ssl_cert_handler pushes */
   if (mscf->ssl_handshake_code != NGX_CONF_UNSET_PTR) {
-    mrb_toplevel_run(mrb, mscf->ssl_handshake_code->proc);
+    ngx_mrb_toplevel_run(mrb, mscf->ssl_handshake_code->proc);
   }
   if (mscf->ssl_handshake_inline_code != NGX_CONF_UNSET_PTR) {
-    mrb_toplevel_run(mrb, mscf->ssl_handshake_inline_code->proc);
+    ngx_mrb_toplevel_run(mrb, mscf->ssl_handshake_inline_code->proc);
   }
 
   NGX_MRUBY_CODE_MRBC_CONTEXT_FREE(mrb, mscf->ssl_handshake_code);

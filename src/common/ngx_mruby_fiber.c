@@ -16,6 +16,7 @@
 #include "ngx_mruby_fiber.h"
 
 #include "../http/ngx_http_mruby_gc_roots.h"
+#include "ngx_mruby_exec.h"
 
 #include <mruby/error.h>
 #include <mruby/proc.h>
@@ -56,6 +57,7 @@ void ngx_mrb_fiber_init(ngx_mrb_fiber_t *f, mrb_state *mrb, ngx_mrb_fiber_protoc
   f->fiber = mrb_nil_value();
   f->mrb = mrb;
   f->slot = NGX_MRB_GC_ROOTS_NONE;
+  f->run_vars = NGX_MRB_RUN_VARS_NONE;
   f->state = NGX_MRB_FIBER_RUNNING;
   f->protocol = protocol;
 }
@@ -81,13 +83,18 @@ ngx_int_t ngx_mrb_fiber_hold(ngx_mrb_fiber_t *f)
   return NGX_OK;
 }
 
-/* Frees the slot of the fiber, once; a fiber without a slot is left as it is. */
+/*
+// Frees the slot of the fiber, once, and the variables that the run had when
+// it began to wait; a fiber without a slot never waited and has neither.
+*/
 void ngx_mrb_fiber_release(ngx_mrb_fiber_t *f)
 {
   if (f->slot == NGX_MRB_GC_ROOTS_NONE) {
     return;
   }
 
+  ngx_mrb_gc_roots_remove(f->mrb, f->run_vars);
+  f->run_vars = NGX_MRB_RUN_VARS_NONE;
   ngx_mrb_gc_roots_remove(f->mrb, f->slot);
   f->slot = NGX_MRB_GC_ROOTS_NONE;
   ngx_mrb_fiber_debug_count(ngx_mrb_fiber_debug_held_count, f, -1);
@@ -177,6 +184,12 @@ static mrb_value ngx_mrb_fiber_resume_body(mrb_state *mrb, void *data)
 // FAILED) or whose owner ended (CANCELLED) holds no slot any more, and its
 // fiber may have been collected: the function returns NGX_MRB_FIBER_REFUSED
 // without touching the fiber.
+//
+// $~ and $? belong to the run (ngx_mruby_run_vars.h): the ones that it had
+// when it began to wait are put back before the fiber goes on, saved when it
+// yields, and dropped when it ends, before the exception is logged. Inside
+// another mruby call, the caller's ngx_mrb_exec_push and ngx_mrb_exec_pop keep
+// them apart from those of the code of that call.
 */
 ngx_mrb_fiber_outcome_t ngx_mrb_fiber_resume(ngx_mrb_fiber_t *f, const mrb_value *arg, mrb_value *value,
                                              ngx_mrb_fiber_log_raise_pt log_raise, void *log_data)
@@ -191,6 +204,9 @@ ngx_mrb_fiber_outcome_t ngx_mrb_fiber_resume(ngx_mrb_fiber_t *f, const mrb_value
   }
 
   f->state = NGX_MRB_FIBER_RUNNING;
+  if (f->run_vars != NGX_MRB_RUN_VARS_NONE) {
+    ngx_mrb_run_vars_restore(mrb, &f->run_vars);
+  }
   if (mrb->jmp == NULL) {
     v = mrb_fiber_resume(mrb, f->fiber, arg != NULL ? 1 : 0, arg);
   } else {
@@ -205,6 +221,7 @@ ngx_mrb_fiber_outcome_t ngx_mrb_fiber_resume(ngx_mrb_fiber_t *f, const mrb_value
   if (mrb->exc) {
     f->state = NGX_MRB_FIBER_FAILED;
     ngx_mrb_fiber_release(f);
+    ngx_mrb_run_vars_end(mrb);
     if (log_raise != NULL) {
       log_raise(mrb, mrb_obj_value(mrb->exc), log_data);
     }
@@ -214,11 +231,18 @@ ngx_mrb_fiber_outcome_t ngx_mrb_fiber_resume(ngx_mrb_fiber_t *f, const mrb_value
 
   if (mrb_test(mrb_fiber_alive_p(mrb, f->fiber))) {
     f->state = NGX_MRB_FIBER_WAITING;
+    // A fiber without a slot yielded without a wait, so nothing resumes it.
+    if (f->slot != NGX_MRB_GC_ROOTS_NONE) {
+      ngx_mrb_run_vars_save(mrb, &f->run_vars);
+    } else {
+      ngx_mrb_run_vars_end(mrb);
+    }
     return NGX_MRB_FIBER_WAITS;
   }
 
   f->state = NGX_MRB_FIBER_DONE;
   ngx_mrb_fiber_release(f);
+  ngx_mrb_run_vars_end(mrb);
   if (value != NULL) {
     *value = v;
   }

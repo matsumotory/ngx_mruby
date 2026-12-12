@@ -348,7 +348,7 @@ static ngx_mrb_fiber_outcome_t ngx_mrb_run_fiber(mrb_state *mrb, mrb_value *fibe
     ngx_http_mrb_fiber_drop_response(f);
     response.ctx = ctx;
     response.record = f;
-    arg = mrb_protect_error(mrb, ngx_mrb_async_http_response_body, &response, &raised);
+    arg = ngx_mrb_protect(mrb, ngx_mrb_async_http_response_body, &response, &raised);
     if (raised) {
       ngx_mrb_raise_error(mrb, arg, r);
       mrb->exc = NULL;
@@ -434,7 +434,7 @@ typedef struct {
   mrb_value value;
 } ngx_http_mrb_set_assign_t;
 
-// For mrb_protect_error: the assignment at the end of an mruby_set handler
+// For ngx_mrb_protect: the assignment at the end of an mruby_set handler
 static mrb_value ngx_http_mrb_set_assign(mrb_state *mrb, void *userdata)
 {
   ngx_http_mrb_set_assign_t *assign = userdata;
@@ -500,7 +500,7 @@ static void ngx_http_mrb_resume_set(ngx_http_request_t *r, ngx_http_mruby_ctx_t 
     assign.value = value;
     // no Ruby code runs here: an exception of the assignment (the
     // conversion of the value to a String) comes back as the result
-    exc = mrb_protect_error(mrb, ngx_http_mrb_set_assign, &assign, &failed);
+    exc = ngx_mrb_protect(mrb, ngx_http_mrb_set_assign, &assign, &failed);
     if (failed) {
       ngx_mrb_raise_error(mrb, exc, r);
       mrb->exc = NULL;
@@ -1022,7 +1022,7 @@ static mrb_value ngx_mrb_async_http_response_new(mrb_state *mrb, ngx_http_mruby_
   return sub_response_instance;
 }
 
-// For mrb_protect_error: ngx_mrb_run_fiber builds the response outside Ruby
+// For ngx_mrb_protect: ngx_mrb_run_fiber builds the response outside Ruby
 // code, and keeps it in a slot of the GC root holder for last_response.
 // ngx_mrb_gc_roots_add() raises when the holder cannot grow.
 static mrb_value ngx_mrb_async_http_response_body(mrb_state *mrb, void *data)

@@ -27,6 +27,10 @@
 //   fiber or in the GC arena of the call that created it. The slot is freed
 //   when the fiber ends, normally or with an exception, or by the owner
 //   hook.
+// - run_vars has the $~ and $? of the run while its fiber waits
+//   (ngx_mruby_run_vars.h): ngx_mrb_fiber_resume saves them when the fiber
+//   yields, and puts them back before it resumes the fiber. They are dropped
+//   with the slot of the fiber.
 // - timer is the one timer of the record, armed again for each sleep.
 // - The owner hook (a request cleanup in http, a connection pool cleanup in
 //   stream) is added once, at the first wait (hooked), before the wait is
@@ -64,6 +68,7 @@ typedef struct {
   mrb_value fiber;
   mrb_state *mrb;
   mrb_int slot;
+  mrb_int run_vars;
   ngx_mrb_fiber_state_t state;
   ngx_mrb_fiber_protocol_t protocol;
   ngx_event_t timer;
