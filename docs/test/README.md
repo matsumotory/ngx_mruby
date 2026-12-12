@@ -179,9 +179,10 @@ pull request cancels the run of the previous head and starts a new one. A
 move of the base alone starts no run; updating the branch
 (`gh api -X PUT repos/<owner>/<repo>/pulls/<number>/update-branch`) pushes
 a merge commit to the head and so starts one. The result stands for the
-head commit and the base commit of the merge ref at that time, which is
-what condition 2 of "Review and merge" asks the pull request to record;
-that condition also says when a move of the base makes a new run needed.
+head commit and the base commit of the merge ref at that time, which
+"Branches and pull requests" in `AGENTS.md` asks the pull request to
+record; condition 2 of "Review and merge" says when a move of the base
+makes a new run needed.
 
 A cancelled run of a draft reports no result. Marking a draft ready for
 review starts the run that counts, and cancels the run of the draft when
@@ -4103,11 +4104,11 @@ The layout and wrapping checks of the site (`check-styles.mjs`,
 browsers or font combinations are added to the checks.
 `site/scripts/lib/patterns.mjs` holds them.
 
-The badges of the strip of the four index pages (the workflows `test`,
-`nginx-tests`, `valgrind-nightly`, CodeQL and zizmor, from GitHub, and
-OpenSSF Best Practices, from bestpractices.dev) are the only images of the
-site from other origins; the license badge is a file of the site, and the
-release badge of the home pages and the star count of the header are made at
+The badges of the strip of the two v2 index pages and of the CI line of the
+home pages (the workflows `test`, `valgrind-nightly`, CodeQL and zizmor,
+from GitHub, and OpenSSF Best Practices, from bestpractices.dev) are the
+only images of the site from other origins; the license badge is a file of
+the site, and the star count of the header is made at
 build time (`site.yml` reads the star count from the GitHub API before the
 builds and passes it in `NGX_MRUBY_SITE_STARS` and
 `NGX_MRUBY_SITE_STARS_DATE`; a build without them shows no count). The read-only browser context

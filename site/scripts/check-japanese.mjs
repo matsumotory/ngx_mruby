@@ -38,7 +38,7 @@
 //   between two Latin characters (inside a name) stands only in a heading,
 //   a table cell, a code block or a figure outside its caption, not in
 //   prose or its inline code: a Latin name in prose is a word and breaks
-//   only where the browser breaks it (site/DESIGN.md, "Color and typography").
+//   only where the browser breaks it (site/DESIGN.md, "Code, identifiers and lists that read the same on a phone").
 // - Diagrams. Every diagram on a page under /ja/ is on a page from docs/ja/
 //   (not on the English page shown in its place), and each of its labels
 //   shows the text of the same key in the diagram block of the Japanese
@@ -294,7 +294,7 @@ for (const file of htmlFiles(dist)) {
       if (child.type === 'text' && !allowed) {
         for (const m of child.value.matchAll(/([!-~])[\u200b\u00ad]([!-~])/g)) {
           proseNames++;
-          if (proseNames <= 20) problems.push(`${file}: U+${m[0].codePointAt(1).toString(16).toUpperCase().padStart(4, '0')} inside a name ("${m[1]}" and "${m[2]}") in a <${node.tagName}>: a name in prose does not break inside (site/DESIGN.md, "Color and typography")`);
+          if (proseNames <= 20) problems.push(`${file}: U+${m[0].codePointAt(1).toString(16).toUpperCase().padStart(4, '0')} inside a name ("${m[1]}" and "${m[2]}") in a <${node.tagName}>: a name in prose does not break inside (site/DESIGN.md, "Code, identifiers and lists that read the same on a phone")`);
         }
       }
       if (child.type !== 'element') continue;
@@ -306,7 +306,7 @@ for (const file of htmlFiles(dist)) {
         const after = kids[i + 1]?.type === 'text' ? kids[i + 1].value : textContent(kids[i + 1] ?? {});
         if (LATIN.test(before.slice(-1)) && LATIN.test(after.slice(0, 1))) {
           proseNames++;
-          if (proseNames <= 20) problems.push(`${file}: a <wbr> inside the name "${before.split(/\s/).pop()}${after.split(/\s/)[0]}" in a <${node.tagName}>: a name in prose gets no <wbr> (site/DESIGN.md, "Color and typography")`);
+          if (proseNames <= 20) problems.push(`${file}: a <wbr> inside the name "${before.split(/\s/).pop()}${after.split(/\s/)[0]}" in a <${node.tagName}>: a name in prose gets no <wbr> (site/DESIGN.md, "Code, identifiers and lists that read the same on a phone")`);
         }
       }
       walk(child, here);

@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-12 (07:31 JST)
+## State as of 2026-12-12 (08:00 JST)
 
 - Heads: `master` is `08315ab62`, the merge of
   [#994](https://github.com/matsumotory/ngx_mruby/pull/994) (2026-12-12 05:47 JST),
@@ -121,8 +121,12 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `11b813e5c`, the merge of
-  [#996](https://github.com/matsumotory/ngx_mruby/pull/996) (2026-12-12 07:26 JST),
+  all below. `next` is `705f2439e`, the merge of
+  [#997](https://github.com/matsumotory/ngx_mruby/pull/997) (2026-12-12 07:49 JST),
+  below, whose run of `site.yml` on the push
+  ([48892570433](https://github.com/matsumotory/ngx_mruby/actions/runs/48892570433))
+  passed, deployed and checked the published site; before it, `11b813e5c`, the merge of
+  [#996](https://github.com/matsumotory/ngx_mruby/pull/996) (07:26 JST),
   below; before it, `bd8db128d`, the merge of
   [#995](https://github.com/matsumotory/ngx_mruby/pull/995) (06:09 JST),
   below; before it, `335dd9487`, the merge of
@@ -384,7 +388,20 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull request is
-  the one of `claude/site-comment-followups` (`next`), which corrects four
+  the one of `claude/sweep-design-citations` (`next`). Each review since
+  #996 found more comments and messages that cite a section of
+  `site/DESIGN.md`, `site/README.md` or `AGENTS.md` that does not state
+  the rule they give it, so this pull request lists every such citation
+  (517, with the script and the table in its body) and checks each once:
+  71 do not hold, and each now cites the section that states the rule,
+  or the rule, which a check already enforces, is written into the cited
+  section in one line, or the citation is dropped, or a statement that
+  the code contradicts is corrected (the badges of the home pages, the
+  triggers of `site-v2.yml`, the lines of a page title at 402 px). The
+  built site changes only on the pages whose source it changes.
+  [#997](https://github.com/matsumotory/ngx_mruby/pull/997)
+  (`claude/site-comment-followups`, `next`), merged on 2026-12-12 at
+  07:49 JST as `705f2439e`, corrects four
   comments of the site that the review of #996 found wrong, without a
   change of the built site: the comment of `site/src/site-nav.mjs` says
   that the menu lists the five section links and the header the first

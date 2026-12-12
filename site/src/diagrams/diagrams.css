@@ -17,7 +17,8 @@
   font-size: var(--text-caption);
   /* Labels are short (site/README.md, "Diagrams and samples"): one line of 14 px each, so they take the
      English caption line height of 1.5 in Japanese too (chosen here); the
-     1.7 of "Color and typography" in site/DESIGN.md is for running Japanese text */
+     line height of body text in "Color and typography" in site/DESIGN.md is
+     for running text */
   line-height: 1.5;
   color: var(--color-text-primary);
 }
@@ -61,7 +62,7 @@
 }
 /* The label of a diagram or a sample of a feature of v3 before v3.0.0
    (site/README.md, "Versions and languages", "Diagrams and samples"): a text label in a 1 px frame with square corners, as every
-   status badge (site/DESIGN.md, "Components and interactions") */
+   status badge (components.status-badge in the front matter of site/DESIGN.md) */
 .development-label {
   display: inline-block;
   margin: var(--space-4) 0 var(--space-3);
@@ -72,7 +73,7 @@
   line-height: 1.5;
   color: var(--color-text-primary);
 }
-/* At most two marks per diagram take the accent (site/DESIGN.md, "Color and typography") */
+/* At most two marks per diagram take the accent (site/README.md, "Diagrams") */
 .diagram-drawing .d-mark {
   stroke: var(--color-accent);
 }

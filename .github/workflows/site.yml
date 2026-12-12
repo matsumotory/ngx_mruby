@@ -89,7 +89,7 @@ jobs:
         id: build
         run: sh site/scripts/check-fresh-clone.sh --keep "$RUNNER_TEMP/fresh"
       # The build succeeds with network access blocked after npm ci
-      # (site/DESIGN.md, "Color and typography": no external font). It builds dist/ again in the clone, so the checks
+      # ("The site" in AGENTS.md: npm run build needs no network). It builds dist/ again in the clone, so the checks
       # below and the artifact read a build made without network.
       - name: Build again with network access blocked
         id: offline

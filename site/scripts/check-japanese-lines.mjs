@@ -28,7 +28,7 @@
 //   in the middle are counted, with those that the unit after them
 //   explains (--middle prints the others);
 // - at 402 px, no line break between two letters, digits or underscores of
-//   a Latin name in inline code or a link that fits its block (site/DESIGN.md, "Color and typography"); the
+//   a Latin name in inline code or a link that fits its block (site/DESIGN.md, "Code, identifiers and lists that read the same on a phone"); the
 //   breaks inside names wider than their block are counted;
 // - at 402 px, the lines that start with a closing bracket or a dividing
 //   or closing punctuation mark of Japanese (JLREQ 3.1.7), which a long
@@ -284,7 +284,7 @@ function inspect(cfg) {
       }
     }
   }
-  // A break inside a name that fits the line (site/DESIGN.md, "Color and typography"): in inline code and the
+  // A break inside a name that fits the line (site/DESIGN.md, "Code, identifiers and lists that read the same on a phone"): in inline code and the
   // text of links, outside code blocks and figures, at the phone width, a
   // line break between two letters, digits or underscores of a Latin run
   // (characters that are neither spaces nor Japanese) that is no wider than

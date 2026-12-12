@@ -7,8 +7,8 @@ import { BASE } from '../../scripts/lib/site.mjs';
 // HomeV3.astro (HomeTitle.astro), and DocPage.astro gives them no title panel.
 const home = getSiteRoute(Astro.locals).entry.data.template === 'splash';
 // The v2 index pages (/v2/, /v2/ja/) carry the strip of development
-// practices directly below the page title (site/DESIGN.md, "Components and interactions"); the home pages carry it
-// below the hero (HomeV3.astro).
+// practices directly below the page title (site/DESIGN.md, "Components and interactions"); the home pages carry
+// the compact CI line at the end of the release overview of the hero instead (HomeV3.astro).
 const routePath = Astro.url.pathname.slice(BASE.length).replace(/^\/|\/$/g, '');
 const index = !home && (routePath === '' || routePath === 'ja');
 ---

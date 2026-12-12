@@ -30,7 +30,7 @@
 // - the header (site/DESIGN.md, "Components and interactions"), in Chromium at 1440 px, in English and Japanese:
 //   the section links in it, every item on one line, inside its content
 //   box, without overlap;
-// - no horizontal scroll of the page (site/DESIGN.md, "Layout"), and at 402 px every text block
+// - no horizontal scroll of the page (site/DESIGN.md, "Components and interactions"), and at 402 px every text block
 //   and the ring before h2 at least 20 px from both edges (site/DESIGN.md, "Layout");
 // - the home page heading uses --text-home and takes at most two lines at
 //   1440 px and three at 402 px in Japanese, three and four in English;
@@ -67,9 +67,8 @@ import { allowedSpanColors } from './lib/code-themes.mjs';
 
 const SITE = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 
-// Three page types (site/DESIGN.md, "Color and typography", "Components and interactions"): the home page with its sample,
-// a page with a diagram, and reference pages rendered from docs/; in
-// English and Japanese. /ja/docs/ has an h2 with <wbr> (site/DESIGN.md, "Color and
+// The pages that the checks measure: the home pages, pages with a diagram,
+// and pages rendered from docs/, in English and Japanese. /ja/docs/ has an h2 with <wbr> (site/DESIGN.md, "Color and
 // typography"); the rest are pages of the guides, the reference, the
 // concepts, Releases, Security and Contributing.
 export const PAGES = ['/', '/ja/', '/concepts/request-phases/', '/ja/concepts/request-phases/', '/reference/directives/', '/guides/install/', '/ja/docs/', '/start/', '/ja/start/', '/guides/mcp-gateway/', '/ja/guides/mcp-gateway/', '/guides/edge-control/', '/ja/guides/edge-control/', '/guides/routing/', '/guides/use-cases/', '/reference/build/', '/reference/ruby/', '/concepts/', '/concepts/filters/', '/concepts/async/', '/concepts/lifetimes/', '/guides/agent-proxy/', '/guides/proxy-examples/', '/ja/guides/proxy-examples/', '/security/', '/security/trust-boundary/', '/contributing/', '/releases/', '/docs/'];
@@ -77,16 +76,15 @@ export const PAGES = ['/', '/ja/', '/concepts/request-phases/', '/ja/concepts/re
 const LAST_LINE_STRICT = new Set(PAGES);
 
 // The type scale of site/DESIGN.md, "Color and typography": the sizes other than the home page heading, at a
-// root size of 16 px. At 640 px and below the root grows with the screen
-// (tokens.css, ROOT below), and every size of the scale is compared in rem,
+// root size of 16 px. The root stays at 16 px at every width
+// (tokens.css, ROOT below: min and max 16), and every size of the scale is compared in rem,
 // that is, these values times the root size divided by 16.
 const SCALE = {
   en: { h1: 30, h2: 22, h3: 19, body: 17, nav: 15, caption: 14 },
   ja: { h1: 30, h2: 22, h3: 19, body: 17, nav: 15, caption: 14 },
 };
-// tokens.css: at 640 px and below, the root size keeps the text column
-// between the narrow gutters at 21.875 em, from 100% to 106.25% (16 to
-// 17 px); above 640 px it is 16 px.
+// tokens.css keeps the root size at 100%, 16 px at every width; min and max
+// of ROOT are both 16, so the expected root is 16 px in both patterns.
 const ROOT = { maxWidth: 640, columnEm: 21.875, min: 16, max: 16 };
 // site/DESIGN.md, "Layout": --space-1 to --space-9, and 20 px, the narrow gutter of "Layout" in site/DESIGN.md.
 const SPACES = [0, 4, 8, 12, 16, 24, 32, 36, 48, 64, 80, 96];
@@ -224,7 +222,7 @@ function inspect(cfg) {
       if (![...allowed].some((s) => Math.abs(s - fs) < 0.05)) fail(el, `font-size ${fs}px is not a size of the ${lang} scale (${[...allowed].join(', ')})`);
       if (fs < 13.95) fail(el, `font-size ${fs}px is below 14 px`);
     }
-    // Spacing and radii (site/DESIGN.md, "Layout"), computed values through the Typed OM
+    // Spacing and radii (site/DESIGN.md, "Layout", "Components and interactions"), computed values through the Typed OM
     const map = el.computedStyleMap();
     for (const p of ['margin-top', 'margin-right', 'margin-bottom', 'margin-left', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'row-gap', 'column-gap']) {
       // The site's layout reserves the size of its fixed header, its
@@ -240,7 +238,7 @@ function inspect(cfg) {
       }
       const n = Math.abs(parseFloat(m[1]));
       // A step of "Layout" in site/DESIGN.md written in px, or in rem (that step times the root size
-      // divided by 16, which differs from px only at 640 px and below).
+      // divided by 16; the root is 16 px at every width, so the two are equal).
       // Expressive Code keeps room for the copy button at the end of each
       // line of a wrapped block: its code padding (--space-4) plus 2rem,
       // 48 px at a root of 16 px.
@@ -344,7 +342,7 @@ function inspect(cfg) {
     const surface = rs.getPropertyValue('--color-bg-tertiary').trim();
     if (!(lum(surface) > lum(bg))) fails.push(`:root: surface ${surface} is not lighter than bg ${bg}`);
   }
-  // No horizontal scroll of the page (site/DESIGN.md, "Layout")
+  // No horizontal scroll of the page (site/DESIGN.md, "Components and interactions")
   if (document.scrollingElement.scrollWidth > innerWidth) fails.push(`the page scrolls sideways: ${document.scrollingElement.scrollWidth} px wide at ${innerWidth} px`);
   // Lines (site/DESIGN.md, "Color and typography", "Layout")
   const lines = (el) => {
@@ -381,7 +379,7 @@ function inspect(cfg) {
       // A row of buttons is not running text
       if (getComputedStyle(el).display === 'flex') continue;
       // A block of Latin text only (such as "server, location" in a table)
-      // wraps between words, as English does (site/DESIGN.md, "Layout").
+      // wraps between words, as English does.
       if (!/[\u3040-\u30ff\u3400-\u9fff]/.test(el.textContent)) continue;
       const ls = lines(el);
       if (ls.length < 2) continue;
@@ -421,12 +419,12 @@ function inspect(cfg) {
     if (ls.length > 1 && last.length <= 2) fail(el, `the last paragraph line holds "${last}", ${last.length} character(s): "${el.textContent.trim().slice(0, 40)}..."`);
   }
   // English blocks wrap between words; no text-wrap pretty or balance may
-  // apply to them (site/DESIGN.md, "Layout")
+  // apply to them (site/DESIGN.md, "Color and typography")
   if (lang === 'en') {
     for (const el of document.querySelectorAll('main :is(p, li, h1, h2, h3, h4, figcaption, td, th, dd, .diagram-label), header :is(a, span)')) {
       if (!visible(el)) continue;
       const tw = `${getComputedStyle(el).textWrapStyle ?? ''} ${getComputedStyle(el).textWrap ?? ''}`;
-      if (/pretty|balance/.test(tw)) fail(el, `text-wrap ${tw.trim()} (site/DESIGN.md, "Color and typography", "Layout")`);
+      if (/pretty|balance/.test(tw)) fail(el, `text-wrap ${tw.trim()} (site/DESIGN.md, "Color and typography")`);
     }
   }
   if (isHome && cfg.width > 0) {

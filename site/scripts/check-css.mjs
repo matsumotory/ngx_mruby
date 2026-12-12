@@ -130,7 +130,7 @@ function main() {
         const ok = sel.split(',').every((s) => /\[lang=["']?ja["']?\][^,]*\bh2\b/.test(s) || /\.diagram-(label|note)\b/.test(s));
         if (!ok) report(`${d.value} outside the h2 of Japanese pages and diagram labels (site/DESIGN.md, "Color and typography")`);
       }
-      if (d.prop === 'word-break' && /break-all/.test(d.value)) report('word-break: break-all, which breaks a name inside a word (site/DESIGN.md, "Color and typography")');
+      if (d.prop === 'word-break' && /break-all/.test(d.value)) report('word-break: break-all, which breaks a name inside a word (site/DESIGN.md, "Code, identifiers and lists that read the same on a phone")');
       if (d.prop === 'transition' || d.prop === 'transition-property') {
         for (const item of d.value.split(',')) {
           const words = item.trim().split(/\s+/);

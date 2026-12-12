@@ -22,7 +22,7 @@
 //   in its group of the sidebar (sidebar.order).
 // - title: the text of the first heading of the file. The build stops when
 //   the file has no heading at the top level, or when that heading contains
-//   HTML (site/DESIGN.md, "Color and typography"). The heading is removed from the body when it is the first
+//   HTML (site/README.md, "Repository layout and the generator"). The heading is removed from the body when it is the first
 //   block of the file, since the page layout shows the title as the h1; a first
 //   heading further down (docs/test/README.md starts with paragraphs) stays
 //   where it is.
@@ -42,7 +42,8 @@
 //   its class) gets <wbr> where it may break on a narrow screen
 //   (breakName): the rest of the Markdown is copied as it is. A name in a
 //   paragraph or a list item gets none: there it is a word, which the
-//   browser breaks only where it is wider than the line (site/DESIGN.md, "Color and typography").
+//   browser breaks only where it is wider than the line (site/DESIGN.md,
+//   "Code, identifiers and lists that read the same on a phone").
 //
 // - Samples and diagrams (site/README.md, "Diagrams and samples"). A fenced block with the language `sample`
 //   becomes the code blocks of the files that a case of test/t/cases/

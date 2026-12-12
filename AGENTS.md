@@ -1204,8 +1204,9 @@ npm run preview           # serves dist/ at http://localhost:4321/
   language `sample` in `docs/` names a case of `test/t/cases/` and its
   configuration, script, request and response files; the generator writes
   them as code blocks with a line that names the case and the date of the
-  last commit to them (`scripts/lib/samples.mjs`; the home pages use
-  `src/components/Sample.astro`). A block may name several scripts, and,
+  last commit to them (`scripts/lib/samples.mjs`; no page uses
+  `src/components/Sample.astro` since the home pages dropped their
+  sample in #956). A block may name several scripts, and,
   for a case whose client prints values instead of whole responses, files
   of the compared values (`compared:`) in place of the request and the
   response. `label: development` in a sample or diagram block marks a
@@ -1376,8 +1377,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
     every page under `/ja/` from a Japanese source but the home page, in
     the two patterns, 1440 by 900 px in Chromium and 402 by 664 px in
     WebKit: at most 40 Japanese characters on a line of body text and a
-    line height of 1.75 to 2.0 at 1440 px, the page title on one line at
-    402 px, the right edge of Japanese blocks at 402 px (2 em; an h2 at
+    line height of 1.75 to 2.0 at 1440 px, the page title on at most two
+    lines at 402 px, the right edge of Japanese blocks at 402 px (2 em; an h2 at
     most two lines and 6 em), no heading with a last line of one or two
     characters in either pattern, and diagram labels of 14 px or more inside their place
     in both, and the notice above an English
@@ -1481,12 +1482,13 @@ npm run preview           # serves dist/ at http://localhost:4321/
   Lighthouse runs on the live home page with no failed accessibility
   audit (`--no-gh` and `--no-lighthouse` leave those out).
 - Two workflows on `master` serve the v2 pages ("Deployment and previews" in `site/README.md`).
-  `site-v2.yml` runs on every pull request to `master` (no path filter:
-  the v2 pages link to files anywhere in the repository): it builds the
-  site from `site/` of `next`, with the v3 pages of `next` and
-  the v2 pages from the pull request, and runs `check_links.py` on the
-  sources of the v2 pages, `check-built-links.mjs` and `check-v2.mjs`, so
-  a pull request that breaks a `/v2/` link fails there. `site-dispatch.yml`
+  `site-v2.yml` runs on "Run workflow" only (`gh workflow run site-v2.yml
+  --ref <branch>`), not on pull requests or pushes: it builds the site
+  from `site/` of `next`, with the v3 pages of `next` and the v2 pages
+  from the branch, and runs `check_links.py` on the sources of the v2
+  pages, `check-built-links.mjs` and `check-v2.mjs`. The author of a pull
+  request to `master` that changes `docs/` runs these checks locally
+  ("The 2.x pages of the site" in `docs/test/README.md` on `master`). `site-dispatch.yml`
   runs on every push to `master` and starts `site.yml` on `next` with
   `gh workflow run site.yml --ref next` and the job's `GITHUB_TOKEN`
   (`actions: write`); it fails when it cannot name the run that the

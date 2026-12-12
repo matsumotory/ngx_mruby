@@ -1,6 +1,6 @@
-// The sample checks (site/README.md, "Samples"): "every sample on a page names a case that exists, and every
+// The sample checks (site/README.md, "Samples"): every sample on a page names a case that exists, and every
 // use case of docs/use_case/ is either a sample or marked untested with the
-// reason of "Diagrams and samples" in site/README.md".
+// reason ("Diagrams and samples" in site/README.md).
 //
 // - Every ```sample block of the pages (the Markdown files of docs/ outside
 //   docs/proposals/, and the pages of SOURCE_ROUTES outside docs/) names a
@@ -75,7 +75,7 @@ for (const source of sources) {
       } catch (e) {
         problems.push(e.message);
       }
-      if (label !== 'development') problems.push(`${where}: a ${node.lang} of a feature of v3 without "label: development" (site/README.md, "Diagrams and samples": until v3.0.0, each carries the label "Development version")`);
+      if (label !== 'development') problems.push(`${where}: a ${node.lang} of a feature of v3 without "label: development" (site/README.md, "Diagrams and samples": until v3.0.0, each carries the label "New in v3, in development")`);
     }
     if (node.type === 'code' && node.lang === 'sample') {
       const where = `${source}:${node.position.start.line}`;

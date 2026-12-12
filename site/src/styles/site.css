@@ -30,7 +30,7 @@ body {
   max-width: none;
 }
 
-/* Wrapping (site/DESIGN.md, "Color and typography"): Japanese text wraps by character, with strict line
+/* Wrapping (site/DESIGN.md, "Code, identifiers and lists that read the same on a phone"): Japanese text wraps by character, with strict line
    breaking. A Latin name inside Japanese text (a path, a method, a
    commit) is a word: it breaks only where the browser breaks it, and
    inside the word only when it is wider than the line (overflow-wrap:
@@ -47,7 +47,7 @@ body {
 /* Inline code inside text breaks inside a path or a name only when it is
    wider than the line: WebKit does not break overflow-wrap: break-word
    there, and the text crossed the 20 px gutter at 320 px (site/DESIGN.md, "Layout"). In a
-   table cell a name does not break: the table scrolls in its own box (site/DESIGN.md, "Layout"),
+   table cell a name does not break: the table scrolls in its own box (site/DESIGN.md, "Components and interactions"),
    and a name broken inside a narrow cell left one or two characters on its
    last line. No word-break: break-all, which breaks between any two
    letters (CSS Text 3 5.1): it broke `it` into i and t. */
@@ -82,7 +82,7 @@ h1#_top {
   line-height: var(--leading-body);
   font-weight: var(--weight-h3);
 }
-/* site/DESIGN.md, "Color and typography": "palt" and 0.02em on Japanese headings */
+/* "palt" and 0.02em on Japanese headings */
 :root[lang="ja"] :is(h1, h2, h3, h4, h5, h6) {
   font-feature-settings: "palt" 1;
   letter-spacing: 0.02em;
@@ -145,7 +145,7 @@ h1#_top {
 }
 
 /* site/DESIGN.md, "Color and typography": monospace for code, kbd and the wordmark; inline code
-   at 15 px with radius 0 (site/DESIGN.md, "Layout") */
+   at 15 px with radius 0 (site/DESIGN.md, "Components and interactions") */
 code,
 kbd,
 pre,
@@ -179,7 +179,7 @@ samp {
   font-variant-numeric: tabular-nums;
 }
 
-/* site/DESIGN.md, "Color and typography": navigation, tables and code blocks 15 px; captions and notes 14 px */
+/* site/DESIGN.md, "Color and typography": navigation and code 15 px; tables take the navigation size */
 .site-markdown-content :is(table, th, td):not(:where(.not-content *)) {
   font-size: var(--text-nav);
   line-height: var(--leading-nav);
@@ -189,7 +189,7 @@ samp {
   border-bottom: 1px solid var(--color-border);
   border-radius: 0;
 }
-/* site/DESIGN.md, "Layout": on narrow screens a table scrolls in its own box, with the cut
+/* site/DESIGN.md, "Components and interactions": on narrow screens a table scrolls in its own box, with the cut
    content at the right edge, instead of squeezing its columns into a few
    characters per line. Cells keep at least 10rem (chosen here): beside the
    16 px paddings on both sides that leaves 128 px, room for 8 Japanese
@@ -427,8 +427,8 @@ button.site-menu-button svg {
 :root[data-theme="light"] .theme-icon-light {
   display: none;
 }
-/* The menu (SiteMenu.astro): rows 44 px high (site/DESIGN.md, "Layout"), the language link
-   first under its heading at 640 px and below (site/DESIGN.md, "Components and interactions") */
+/* The menu (SiteMenu.astro): rows 44 px high, the language link first under its
+   heading at 640 px and below */
 .site-menu {
   display: flex;
   flex-direction: column;
@@ -582,15 +582,15 @@ button.site-menu-button svg {
   .footer-project { grid-column: auto; }
 }
 
-/* site/DESIGN.md, "Components and interactions": the strip of development practices of the four index pages, one
-   line of badges below the hero (/, /ja/) or the page title (/v2/,
-   /v2/ja/). The images keep their services' colors, not a recolored
+/* site/DESIGN.md, "Components and interactions": the strip of development practices of the v2 index pages, one
+   line of badges below the page title (/v2/, /v2/ja/); the home pages show
+   one badge of it in the CI line of the hero (.project-quality). The images keep their services' colors, not a recolored
    certification, and the strip adds no frame, shadow or label. Each image
    keeps the box of its width attribute and 20 px of height, so nothing
    below moves while the images load or when one fails, and a failed
    image's alt text stays inside that box; object-fit keeps a
    badge's aspect ratio if the service draws it wider. The links are 24 px
-   high (site/DESIGN.md, "Layout"), 8 px apart, and 4 px apart between lines where a narrow
+   high (site/DESIGN.md, "Components and interactions"), 8 px apart, and 4 px apart between lines where a narrow
    screen wraps the strip. */
 .hero-heading {
   min-width: 0;
@@ -627,8 +627,10 @@ button.site-menu-button svg {
   overflow: hidden;
   object-fit: contain;
 }
-/* site/DESIGN.md, "Components and interactions": the release badge of the status line of the home pages, drawn at
-   build time, in the line of the text */
+/* The release badge of releaseBadge() (scripts/lib/project-badges.mjs), drawn at
+   build time, in the line of the text. No page shows it now: the home pages
+   name the newest stable release with a text link (site/DESIGN.md,
+   "Components and interactions"). */
 .release-badge {
   vertical-align: middle;
 }
@@ -839,8 +841,9 @@ dialog {
 
 /*
  * The components, Expressive Code and Pagefind use spacing, radii, sizes
- * and colors that fall outside the sets of "Color and typography" in site/DESIGN.md to site/DESIGN.md, "Color and typography", as
- * scripts/check-styles.mjs lists them, set to values of the sets.
+ * and colors that fall outside the sets of site/DESIGN.md ("Layout",
+ * "Components and interactions", "Color and typography"), which
+ * scripts/check-styles.mjs checks: the rules below set them to values of the sets.
  */
 :root {
   --site-main-pad: 0 0 var(--space-8) 0;

@@ -1,4 +1,4 @@
-// The focus check (site/DESIGN.md, "Layout"):
+// The focus check (site/DESIGN.md, "Components and interactions"):
 // tabbing through each page in Chromium at 1440 by 900 and WebKit at
 // 402 by 664 px, every element that takes the focus shows a focus ring (an
 // outline of 2 px or more, or one that is not none on a focused text
