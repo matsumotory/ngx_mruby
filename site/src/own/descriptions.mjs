@@ -42,7 +42,7 @@ const topics = {
   'guides/pattern-matching': ['Route requests using pattern matching in mruby 4.1.', 'mruby 4.1のパターンマッチを使って、nginxで受け取ったリクエストを振り分けます。'],
   'guides/rate-limit': ['Limit requests per API key and count requests across nginx workers.', 'APIキーごとにリクエスト数を制限し、複数のnginxワーカーでリクエスト数を集計します。'],
   'guides/routing': ['Select a backend from request data using Ruby in nginx.', 'リクエストの情報をRubyで読み、nginxが転送するバックエンドを選びます。'],
-  'guides/subrequest': ['Use a response from another nginx location in a Ruby content handler.', 'Rubyのcontentハンドラから別のlocationにサブリクエストを送り、結果を返します。'],
+  'guides/subrequest': ['Use a response from another nginx location in a Ruby content handler.', 'Rubyのcontentハンドラで別のlocationにサブリクエストを送り、その結果から応答を作ります。'],
   'guides/tcp': ['Check a TCP client in Ruby before proxying a connection with nginx.', 'nginxでTCP接続を中継する前に、Rubyで接続元を確認します。'],
   'guides/upstream-headers': ['Control the request headers nginx sends to an upstream server.', 'nginxから転送先へ送るリクエストヘッダをRubyで設定します。'],
   'guides/use-cases': ['Browse nginx configuration examples and the prerequisites for each use case.', '用途別にnginxの設定例と、実行に必要なライブラリやサービスを確認できます。'],
@@ -74,9 +74,10 @@ export function describe(route) {
   const version = noteVersion(key);
   if (version) {
     const published = tags.has(version);
+    const edition = SITE_VERSION === 2 ? (ja ? 'v2系の文書。' : 'Stable v2 documentation. ') : '';
     return ja
-      ? `ngx_mruby ${version}の${published ? 'リリースノート' : 'リリースノート（未リリース）'}。更新前に確認する挙動の変更、修正内容、ビルドとテストの変更点をまとめています。`
-      : `Release notes for ngx_mruby ${version}${published ? '' : ' (unreleased)'}. Check behavior changes, fixes and build updates before upgrading.`;
+      ? `${edition}ngx_mruby ${version}の${published ? 'リリースノート' : 'リリースノート（未リリース）'}。更新前に確認する挙動の変更、修正内容、ビルドとテストの変更点をまとめています。`
+      : `${edition}Release notes for ngx_mruby ${version}${published ? '' : ' (unreleased)'}. Check behavior changes, fixes and build updates before upgrading.`;
   }
   const text = topics[key]?.[ja ? 1 : 0] ?? title;
   const fallback = route.isFallback ? '本文は英語です。' : '';

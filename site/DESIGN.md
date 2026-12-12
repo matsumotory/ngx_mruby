@@ -467,6 +467,8 @@ the header control's single-line label must not affect the results. The
 mobile input leaves room for the cancel label in each language, including
 the focus outline.
 
+<a id="reading-the-planned-use-cases"></a>
+
 ### Documentation and planned use cases
 
 The home page links to the gateway roadmap. The two edge-control guides
