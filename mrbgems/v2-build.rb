@@ -1,0 +1,137 @@
+# Lets a build_config.rb of ngx_mruby 2.x up to 2.7.22 build with mruby 4.1.
+#
+# The Makefile loads this file into rake (`rake -r`) before mruby's rakefile.
+# It prepends to MRuby::LoadGems, whose methods a build_config.rb calls, and to
+# MRuby::Command, before mruby defines them. A build_config.rb that names what
+# it needs, such as the one of this repository, is read as it is written; the
+# changes apply to names whose meaning changed between mruby 3.3 and 4.1.
+
+module MRuby
+  module LoadGems
+    prepend(Module.new do
+      mrbgems_dir = File.expand_path(__dir__)
+
+      # Core gems of mruby 4.1 that mruby 3.3 did not have. The gemboxes of
+      # mruby 4.1 take some of them, which would replace classes and methods
+      # that scripts of 2.x use (ngx-mruby-core.gembox has the reasons). A
+      # build_config.rb can still name them with `conf.gem core:`.
+      new_core_gems = %w[
+        mruby-benchmark mruby-bin-mrb mruby-encoding mruby-env mruby-process
+        mruby-regexp mruby-signal mruby-strftime mruby-string-bitops mruby-task
+      ].freeze
+
+      # Gems of iij that do not work with mruby 4.1. The core gems of the same
+      # names are built instead, with mrbgems/v2-compat for the rest of the API.
+      iij_gems = %w[mruby-env mruby-dir mruby-process].freeze
+
+      notices = {}
+      define_method(:ngx_mruby_notice) do |text|
+        $stderr.puts "ngx_mruby: build_config.rb (#{name}): #{text}" unless notices[[name, text]]
+        notices[[name, text]] = true
+      end
+      private :ngx_mruby_notice
+
+      # A setting of mrbconf.h that a build_config.rb can still choose itself
+      define_method(:ngx_mruby_default_define) do |name, value|
+        defines << "#{name}=#{value}" if defines.flatten.grep(/\A#{name}\b/).empty?
+      end
+      private :ngx_mruby_default_define
+
+      # A build_config.rb for mruby 3.3 does not name mrbgems/mruby3-compat,
+      # which gives its scripts and its gems the behavior of mruby 3.3. One that
+      # takes mrbgems/ngx-mruby-core.gembox decides for itself.
+      define_method(:ngx_mruby_compat_gem) do
+        return if @ngx_mruby_core_named || gems['mruby3-compat']
+
+        ngx_mruby_notice('mrbgems/mruby3-compat is built, for scripts that were written for mruby 3.3')
+        gem(gemdir: File.join(mrbgems_dir, 'mruby3-compat'))
+      end
+      private :ngx_mruby_compat_gem
+
+      define_method(:gembox) do |box|
+        @ngx_mruby_core_named = true if File.basename(box, '.gembox') == 'ngx-mruby-core'
+        if box == 'full-core'
+          ngx_mruby_notice("gembox 'full-core' is mrbgems/ngx-mruby-core.gembox, the gems that it had in mruby 3.3")
+          super(File.join(mrbgems_dir, 'ngx-mruby-core'))
+        else
+          super(box)
+        end
+        # A gembox of mruby; a path names a file of the user's own.
+        ngx_mruby_compat_gem unless box.include?('/')
+      end
+
+      define_method(:gem) do |src, &block|
+        # The headers that gems for mruby 3.3 include under their former names.
+        # ngx-mruby-core.gembox adds them as well.
+        cc.include_paths |= [File.join(mrbgems_dir, 'include')]
+        # mruby 4.1 searches its table of symbols from the start until the table
+        # has 256 of them, and mruby 3.3 always had a hash table. The default
+        # build stays below 256, so each name that C code looks up (a class, a
+        # method) would walk through the whole table, for every request.
+        ngx_mruby_default_define('MRB_SYMBOL_LINEAR_THRESHOLD', 1)
+        # mruby 4.1 raises "symbol table overflow" when a script has more than
+        # 4096 symbols that are not in the code of mruby, and mruby 3.3 had no
+        # limit. The symbols that nothing refers to are freed when the limit is
+        # reached, which keeps the table of a worker bounded.
+        ngx_mruby_default_define('MRB_SYMBOL_MAX', 65_536)
+
+        # `conf.gem './dir'` is relative to the file that calls it. The method
+        # of mruby looks at its caller, which is this file.
+        dir = src.is_a?(String) ? src : src[:gemdir]
+        if dir && !MRuby::GemBox.path
+          dir = File.expand_path(dir, File.dirname(caller_locations(1, 1)[0].path))
+          src = src.is_a?(String) ? { gemdir: dir } : src.merge(gemdir: dir)
+        end
+        return super(src, &block) unless src.is_a?(Hash)
+
+        if MRuby::GemBox.path.to_s.start_with?("#{MRUBY_ROOT}/mrbgems/") && new_core_gems.include?(src[:core])
+          return nil
+        end
+        if [src[:core], src[:mgem]].include?('mruby-print')
+          return super({ gemdir: File.join(mrbgems_dir, 'mruby-print') }, &block)
+        end
+
+        repo = (src[:github] || src[:git]).to_s.sub(/\.git\z/, '')
+        name = src[:mgem] || repo[%r{(?:\A|/)iij/([^/]+)\z}, 1]
+        if iij_gems.include?(name)
+          ngx_mruby_notice("iij/#{name} does not work with mruby 4.1; the core gem #{name} and mrbgems/v2-compat " \
+                           'are built instead')
+          super({ gemdir: File.join(mrbgems_dir, 'v2-compat') })
+          return super({ core: name }, &block)
+        end
+
+        ngx_mruby_compat_gem if dir && File.basename(dir) == 'ngx_mruby_mrblib'
+
+        spec = super(src, &block)
+        if src[:mgem] == 'mruby-onig-regexp' || repo.end_with?('/mruby-onig-regexp')
+          super({ gemdir: File.join(mrbgems_dir, 'onig-regexp-compat') })
+        end
+        spec
+      end
+    end)
+  end
+
+  # The rake files of mruby 4.1 call filter_map, which Ruby 2.7 added.
+  unless ::Enumerable.method_defined?(:filter_map)
+    ::Enumerable.module_eval do
+      def filter_map(&block)
+        map(&block).select { |e| e }
+      end
+    end
+  end
+
+  # mruby 4.1 calls _run(options, params={}, chdir: nil) with a Hash of Symbol
+  # keys as params. Ruby 2.6 and 2.7 read such a last argument as keywords and
+  # stop with "unknown keywords". Ruby 2.5 does not parse the rake files.
+  if RUBY_VERSION.to_i < 3
+    class Command
+      prepend(Module.new do
+        def _run(options, params = nil, **keywords)
+          chdir = keywords.delete(:chdir)
+          super(options, params || keywords, chdir: chdir)
+        end
+        private :_run
+      end)
+    end
+  end
+end

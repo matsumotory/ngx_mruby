@@ -2,7 +2,7 @@ MRuby::Build.new('host') do |conf|
   toolchain :gcc
 
   conf.defines << 'MRB_STR_LENGTH_MAX=10485760'
-  conf.gembox 'full-core'
+  conf.gembox '../../mrbgems/ngx-mruby-core'
 
   conf.cc do |cc|
     cc.flags << ENV['NGX_MRUBY_CFLAGS'] if ENV['NGX_MRUBY_CFLAGS']
@@ -16,12 +16,17 @@ MRuby::Build.new('host') do |conf|
   #
   # Recommended for ngx_mruby
   #
-  conf.gem github: 'iij/mruby-env'
-  conf.gem github: 'iij/mruby-dir'
+  # mruby3-compat gives scripts the behavior of mruby 3.3, which ngx_mruby had
+  # up to 2.7.22 (mrbgems/mruby3-compat/README.md).
+  conf.gem './mrbgems/mruby3-compat'
+  # ENV, Dir and Process come from the core gems mruby-env, mruby-dir and
+  # mruby-process, and the rest of the API that iij/mruby-env, iij/mruby-dir
+  # and iij/mruby-process had comes from mrbgems/v2-compat.
+  conf.gem './mrbgems/v2-compat'
   conf.gem github: 'iij/mruby-digest'
-  conf.gem github: 'iij/mruby-process'
   conf.gem github: 'mattn/mruby-json'
   conf.gem github: 'mattn/mruby-onig-regexp'
+  conf.gem './mrbgems/onig-regexp-compat'
   conf.gem github: 'matsumotory/mruby-redis'
   conf.gem github: 'matsumotory/mruby-vedis'
   conf.gem github: 'matsumotory/mruby-userdata'
@@ -74,8 +79,8 @@ MRuby::Build.new('test') do |conf|
   conf.gem github: 'matsumotory/mruby-simpletest'
   conf.gem github: 'mattn/mruby-http'
   conf.gem github: 'mattn/mruby-json'
-  conf.gem github: 'iij/mruby-env'
 
   # include the default GEMs
-  conf.gembox 'full-core'
+  conf.gembox '../../mrbgems/ngx-mruby-core'
+  conf.gem './mrbgems/mruby3-compat'
 end

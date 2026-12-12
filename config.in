@@ -11,6 +11,13 @@ fi
 if [ -z "$mruby_incdir" ]; then
     mruby_incdir="$mruby_root/src $mruby_root/include"
 fi
+# build/host/include has the headers that the mruby build generates
+# (mruby/presym/id.h), which mruby.h of mruby 4.x always includes. It is added
+# to a list given with --with-mruby-incdir as well, so that a list written for
+# mruby 3.3 still builds. The "-I<dir>" words that mrbgems_config adds do not
+# give this directory: nginx puts "-I " before each word of CORE_INCS, and
+# they reach the compiler as "-I -I<dir>".
+mruby_incdir="$mruby_incdir $mruby_root/build/host/include"
 if [ -z "$mruby_libdir" ]; then
     mruby_libdir=$mruby_root/build/host/lib
 fi

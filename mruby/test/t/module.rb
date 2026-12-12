@@ -56,20 +56,6 @@ assert('Module#ancestors', '15.2.2.4.9') do
   assert_true r.include?(Object)
 end
 
-assert('Module#append_features', '15.2.2.4.10') do
-  module Test4AppendFeatures
-    def self.append_features(mod)
-      Test4AppendFeatures2.const_set(:Const4AppendFeatures2, mod)
-    end
-  end
-  module Test4AppendFeatures2
-    include Test4AppendFeatures
-  end
-
-  assert_equal Test4AppendFeatures2, Test4AppendFeatures2.const_get(:Const4AppendFeatures2)
-  assert_raise(FrozenError) { Module.new.append_features Class.new.freeze }
-end
-
 assert('Module#attr NameError') do
   %w[
     foo?
@@ -177,6 +163,9 @@ assert('Module#attr_reader', '15.2.2.4.13') do
 
   AttrTestReader.cattr_val = 'test'
   assert_equal 'test', AttrTestReader.cattr
+
+  assert_raise(ArgumentError) { attr_instance.iattr(1) }
+  assert_raise(ArgumentError) { attr_instance.iattr(1, 2, 3) }
 end
 
 assert('Module#attr_writer', '15.2.2.4.14') do
@@ -231,6 +220,18 @@ assert('Module#const_defined?', '15.2.2.4.20') do
   assert_true Test4ConstDefined.const_defined?(:Const4Test4ConstDefined)
   assert_false Test4ConstDefined.const_defined?(:NotExisting)
   assert_wrong_const_name{ Test4ConstDefined.const_defined?(:wrong_name) }
+
+  # shared empty iv_tbl (include)
+  m = Module.new
+  c = Class.new{include m}
+  m::CONST = 1
+  assert_true c.const_defined?(:CONST)
+
+  # shared empty iv_tbl (prepend)
+  m = Module.new
+  c = Class.new{prepend m}
+  m::CONST = 1
+  assert_true c.const_defined?(:CONST)
 end
 
 assert('Module#const_get', '15.2.2.4.21') do
@@ -246,6 +247,18 @@ assert('Module#const_get', '15.2.2.4.21') do
   assert_uninitialized_const{ Test4ConstGet.const_get(:I_DO_NOT_EXIST) }
   assert_uninitialized_const{ Test4ConstGet.const_get("I_DO_NOT_EXIST::ME_NEITHER") }
   assert_wrong_const_name{ Test4ConstGet.const_get(:wrong_name) }
+
+  # shared empty iv_tbl (include)
+  m = Module.new
+  c = Class.new{include m}
+  m::CONST = 1
+  assert_equal 1, c.const_get(:CONST)
+
+  # shared empty iv_tbl (prepend)
+  m = Module.new
+  c = Class.new{prepend m}
+  m::CONST = 1
+  assert_equal 1, c.const_get(:CONST)
 end
 
 assert('Module#const_set', '15.2.2.4.23') do
@@ -264,16 +277,15 @@ assert('Module#remove_const', '15.2.2.4.40') do
   module Test4RemoveConst
     ExistingConst = 23
   end
-
-  assert_equal 23, Test4RemoveConst.remove_const(:ExistingConst)
+  assert_equal 23, Test4RemoveConst.__send__(:remove_const,:ExistingConst)
   assert_false Test4RemoveConst.const_defined?(:ExistingConst)
   assert_raise_with_message_pattern(NameError, "constant * not defined") do
-    Test4RemoveConst.remove_const(:NonExistingConst)
+    Test4RemoveConst.__send__(:remove_const,:NonExistingConst)
   end
   %i[x X!].each do |n|
-    assert_wrong_const_name { Test4RemoveConst.remove_const(n) }
+    assert_wrong_const_name { Test4RemoveConst.__send__(:remove_const,n) }
   end
-  assert_raise(FrozenError) { Test4RemoveConst.freeze.remove_const(:A) }
+  assert_raise(FrozenError) { Test4RemoveConst.freeze.__send__(:remove_const,:A) }
 end
 
 assert('Module#const_missing', '15.2.2.4.22') do
@@ -284,18 +296,6 @@ assert('Module#const_missing', '15.2.2.4.22') do
   end
 
   assert_equal 42, Test4ConstMissing.const_get(:ConstDoesntExist)
-end
-
-assert('Module#extend_object', '15.2.2.4.25') do
-  cls = Class.new
-  mod = Module.new { def foo; end }
-  a = cls.new
-  b = cls.new
-  mod.extend_object(b)
-  assert_false a.respond_to?(:foo)
-  assert_true b.respond_to?(:foo)
-  assert_raise(FrozenError) { mod.extend_object(cls.new.freeze) }
-  assert_raise(FrozenError, TypeError) { mod.extend_object(1) }
 end
 
 assert('Module#include', '15.2.2.4.27') do
@@ -445,15 +445,6 @@ assert('Module#define_method') do
   end
 end
 
-assert 'Module#prepend_features' do
-  mod = Module.new { def m; :mod end }
-  cls = Class.new { def m; :cls end }
-  assert_equal :cls, cls.new.m
-  mod.prepend_features(cls)
-  assert_equal :mod, cls.new.m
-  assert_raise(FrozenError) { Module.new.prepend_features(Class.new.freeze) }
-end
-
 # @!group prepend
   assert('Module#prepend') do
     module M0
@@ -542,8 +533,8 @@ end
 
     bug6662 = '[ruby-dev:45868]'
     c2 = labeled_class("c2", c)
-    anc = c2.ancestors
-    assert_equal([c2, m, c, Object], anc[0..anc.index(Object)], bug6662)
+    as = c2.ancestors
+    assert_equal([c2, m, c, Object], as[0..as.index(Object)], bug6662)
   end
 
   assert 'Module#prepend + Module#ancestors' do
@@ -692,6 +683,49 @@ end
   assert 'Module#prepend to frozen class' do
     assert_raise(FrozenError) { Class.new.freeze.prepend Module.new }
   end
+
+  assert 'Module#prepend leaves a frozen class frozen' do
+    c = Class.new { def bar; :own; end; prepend Module.new }
+    c.freeze
+
+    assert_raise(FrozenError, 'def') { c.class_eval { def baz; :new; end } }
+    assert_raise(FrozenError, 'define_method') { c.class_eval { define_method(:baz) { :new } } }
+    assert_raise(FrozenError, 'alias_method') { c.class_eval { alias_method :baz, :bar } }
+    assert_raise(FrozenError, 'undef_method') { c.class_eval { undef_method :bar } }
+
+    assert_false c.new.respond_to?(:baz), 'no definition may have got through'
+    assert_true c.new.respond_to?(:bar), 'no removal may have got through'
+  end
+
+  assert 'Module#private on a method a prepended module also defines' do
+    m = Module.new { def foo; :prepended; end }
+    c = Class.new { def foo; :own; end; prepend m }
+
+    assert_equal :prepended, c.new.foo
+
+    c.class_eval { private :foo }
+    assert_equal :prepended, c.new.foo, 'private on the origin must not shadow the module ahead of it'
+
+    c.class_eval { public :foo }
+    assert_equal :prepended, c.new.foo
+
+    m.module_eval { def foo; :prepended2; end }
+    assert_equal :prepended2, c.new.foo, 'the origin copy must not freeze what foo answers'
+
+    c.class_eval { def foo; :own2; end }
+    assert_equal :prepended2, c.new.foo
+
+    d = c.dup
+    assert_equal :prepended2, d.new.foo
+
+    # `remove_method` comes from mruby-metaprog, which the core test build
+    # does not have.
+    if c.respond_to?(:remove_method, true)
+      c.class_eval { remove_method :foo }
+      m.module_eval { remove_method :foo }
+      assert_raise(NoMethodError) { c.new.foo }
+    end
+  end
 # @!endgroup prepend
 
 assert('Module#to_s') do
@@ -763,6 +797,174 @@ assert('clone Module') do
   assert_true(B.new.foo)
 end
 
+assert('method visibility') do
+  class CallTypeTest
+    def test_private(&block)
+      func(&block)
+    end
+    def test_protected(&block)
+      self.func(&block)
+    end
+    private
+    def func
+      yield
+    end
+  end
+
+  v = CallTypeTest.new
+
+  assert_raise_with_message_pattern(NameError, "private method 'func' called for CallTypeTest") do
+    v.func { :test }
+  end
+  assert_equal :test, v.test_private { :test }
+
+  class CallTypeTest
+    protected :func
+  end
+
+  assert_raise_with_message_pattern(NameError, "protected method 'func' called for CallTypeTest") do
+    v.func { :test }
+  end
+  assert_equal :test, v.test_protected { :test }
+  assert_equal :test, v.test_private { :test }
+
+  class CallTypeTest
+    public def public_func
+      :test
+    end
+
+    public :func
+  end
+
+  assert_equal :test, v.public_func
+  assert_equal :test, v.func { :test }
+  assert_equal :test, v.test_protected { :test }
+  assert_equal :test, v.test_private { :test }
+end
+
+assert('protected method with an explicit receiver') do
+  class ProtRecvTest
+    def call_other(o)
+      o.val
+    end
+    protected
+    def val
+      42
+    end
+  end
+  class ProtRecvSubTest < ProtRecvTest; end
+  class ProtRecvOtherTest
+    def call_other(o)
+      o.val
+    end
+  end
+  module ProtRecvModTest
+    def call_other(o)
+      o.mval
+    end
+    protected
+    def mval
+      :mod
+    end
+  end
+  class ProtRecvIncTest
+    include ProtRecvModTest
+  end
+
+  # permitted: the caller's `self` belongs to the defining class
+  assert_equal 42, ProtRecvTest.new.call_other(ProtRecvTest.new)
+  assert_equal 42, ProtRecvTest.new.call_other(ProtRecvSubTest.new)
+  assert_equal 42, ProtRecvSubTest.new.call_other(ProtRecvTest.new)
+  assert_equal :mod, ProtRecvIncTest.new.call_other(ProtRecvIncTest.new)
+
+  # rejected: the caller's `self` is unrelated to the defining class
+  assert_raise_with_message_pattern(NoMethodError, "protected method 'val' called for ProtRecvTest") do
+    ProtRecvTest.new.val
+  end
+  assert_raise_with_message_pattern(NoMethodError, "protected method 'val' called for ProtRecvTest") do
+    ProtRecvOtherTest.new.call_other(ProtRecvTest.new)
+  end
+  assert_equal 42, ProtRecvTest.new.__send__(:val)
+end
+
+assert('method_missing is dispatched regardless of its visibility') do
+  class PrivMissingTest
+    private
+    def method_missing(name, *args)
+      [name, args]
+    end
+  end
+
+  assert_equal [:foo, [1, 2]], PrivMissingTest.new.foo(1, 2)
+  assert_equal [:bar, []], PrivMissingTest.new.bar
+
+  class ProtMissingTest
+    protected
+    def method_missing(name, *args)
+      [name, args]
+    end
+  end
+  assert_equal [:baz, [3]], ProtMissingTest.new.baz(3)
+
+  # an explicit call to `method_missing` itself is still checked
+  assert_raise(NoMethodError) { PrivMissingTest.new.method_missing(:x) }
+end
+
+assert('method visibility with meta programming') do
+  assert_equal "GOOD!" do
+    f = nil
+    c = Class.new {
+      private
+      f = ->(&blk) {
+        class_eval(&blk)
+      }
+    }
+    f.call {
+      def good!
+        "GOOD!"
+      end
+    }
+    c.new.good!
+  end
+
+  assert_equal "GOOD!" do
+    c = Class.new
+    c.class_eval {
+      private
+      c.class_eval {
+        def good!
+          "GOOD!"
+        end
+      }
+    }
+    c.new.good!
+  end
+
+  assert_raise NoMethodError do
+    f = nil
+    c = Class.new {
+      private
+      f = -> {
+        def bad!
+          "BAD!"
+        end
+      }
+    }
+    f.call
+    c.new.bad!
+  end
+
+  assert_raise NoMethodError do
+    c = Class.new {
+      -> { private }.call
+      def bad!
+        "BAD!"
+      end
+    }
+    c.new.bad!
+  end
+end
+
 assert('Module#module_function') do
   module M
     def modfunc; end
@@ -770,6 +972,58 @@ assert('Module#module_function') do
   end
 
   assert_true M.respond_to?(:modfunc)
+  assert_equal nil do
+    M.modfunc
+  end
+
+  # the instance-side copy turns private, like the no-argument form
+  mod = Module.new do
+    def foo; 42; end
+    module_function :foo
+    module_function def bar; 43; end
+  end
+  assert_equal 42, mod.foo
+  assert_equal 43, mod.bar
+
+  klass = Class.new do
+    include mod
+    def call_foo; foo; end
+    def call_bar; bar; end
+  end
+  obj = klass.new
+  assert_equal 42, obj.call_foo
+  assert_equal 43, obj.call_bar
+  assert_raise(NoMethodError) { obj.foo }
+  assert_raise(NoMethodError) { obj.bar }
+
+  assert_raise(NameError) { Module.new { module_function :no_such_method } }
+end
+
+assert('Module#module_function with no arguments (toggle mode)') do
+  mod = Module.new do
+    module_function
+    def foo; 42; end
+    def bar; 43; end
+    public
+    def baz; 44; end   # public ends the module_function scope
+  end
+
+  # subsequent defs become module (singleton) methods
+  assert_equal 42, mod.foo
+  assert_equal 43, mod.bar
+  # while public/private turns the toggle off again
+  assert_false mod.respond_to?(:baz)
+
+  # the instance-side methods are private: callable without an explicit
+  # receiver, but not with one; baz stayed public
+  klass = Class.new do
+    include mod
+    def call_foo; foo; end
+  end
+  obj = klass.new
+  assert_equal 42, obj.call_foo
+  assert_equal 44, obj.baz
+  assert_raise(NoMethodError) { obj.foo }
 end
 
 assert('module with non-class/module outer raises TypeError') do
@@ -779,7 +1033,7 @@ end
 
 assert('module to return the last value') do
   m = module M; :m end
-  assert_equal(m, :m)
+  assert_equal(:m, m)
 end
 
 assert('module to return nil if body is empty') do
@@ -795,4 +1049,59 @@ assert('get constant of parent module in singleton class; issue #3568') do
   end
 
   assert_equal("value", actual)
+end
+
+assert('shared empty iv_tbl (include)') do
+  m1 = Module.new
+  m2 = Module.new{include m1}
+  c = Class.new{include m2}
+  m1::CONST1 = 1
+  assert_equal 1, m2::CONST1
+  assert_equal 1, c::CONST1
+  m2::CONST2 = 2
+  assert_equal 2, c::CONST2
+end
+
+assert('shared empty iv_tbl (prepend)') do
+  m1 = Module.new
+  m2 = Module.new{prepend m1}
+  c = Class.new{include m2}
+  m1::CONST1 = 1
+  assert_equal 1, m2::CONST1
+  assert_equal 1, c::CONST1
+  m2::CONST2 = 2
+  assert_equal 2, c::CONST2
+end
+
+assert('constant lookup #6506') do
+  Module.new do
+    module X
+      module A
+        class WWW; end
+      end
+    end
+
+    module X::Y; end
+
+    module X::Y::Z
+      extend X::A
+
+      class << self
+        assert_nothing_raised{WWW}
+      end
+    end
+  end
+end
+
+assert('Module#const_get keeps the path across const_missing') do
+  path = "ConstGetPathUnknown" + "y" * 40 + "::Bar"
+  $const_get_path = path
+  m = Module.new
+  def m.const_missing(n)
+    $const_get_path.replace("q" * 4000)
+    GC.start
+    self
+  end
+  assert_equal m, m.const_get(path)
+  $const_get_path = nil
 end

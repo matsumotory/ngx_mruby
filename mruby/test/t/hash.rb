@@ -761,6 +761,26 @@ assert("Hash#replace", "15.2.13.4.23") do
   end
 end
 
+assert('Hash#replace keeps the entries of an old receiver alive') do
+  # An old receiver takes young entries in one copy; without a barrier the
+  # next minor GCs free them while the receiver still holds them.
+  origin = GC.generational_mode
+  begin
+    GC.generational_mode = true
+    young = ->(n) { s = {}; n.times { |i| s["key#{i}"] = "value#{i}" * 4 }; s }
+    [4, 20].each do |n| # the entry array alone, and with a hash table
+      target = {}
+      GC.start
+      target.replace(young.(n))
+      100_000.times { "garbage" * 4 }
+      assert_equal n, target.size
+      target.each { |k, v| assert_equal "value#{k[3..]}" * 4, v }
+    end
+  ensure
+    GC.generational_mode = origin
+  end
+end
+
 assert('Hash#shift', '15.2.13.4.24') do
   [ar_entries, ht_entries].each do |entries|
     pairs = entries.dup
@@ -845,11 +865,15 @@ end
       assert_equal(pairs, h.to_a)
 
       assert_raise(FrozenError){h.freeze.__send__(meth, &filter)}
+      # A block that leaves every pair where it is never reaches the delete
+      # that carries the frozen check.
+      assert_raise(FrozenError){h.freeze.__send__(meth){meth == :select!}}
     end
 
     h = {}
     assert_nil(h.__send__(meth){})
     assert_predicate(h, :empty?)
+    assert_raise(FrozenError){{}.freeze.__send__(meth){}}
   end
 end
 
@@ -857,16 +881,16 @@ end
   assert("Hash##{meth}") do
     assert_equal('{}', Hash.new.__send__(meth))
 
-    h1 = {:s => 0, :a => [1,2], 37 => :b, :d => "del", "c" => nil}
+    h1 = {s: 0, a: [1,2], 37 => :b, d: "del", "c" => nil}
     h1.shift
     h1.delete(:d)
-    s1 = ':a=>[1, 2], 37=>:b, "c"=>nil'
+    s1 = 'a: [1, 2], 37 => :b, "c" => nil'
     h2 = Hash.new(100)
 
     (1..14).each{h2[_1] = _1 * 2}
     h2 = {**h2, **h1}
-    s2 = "1=>2, 2=>4, 3=>6, 4=>8, 5=>10, 6=>12, 7=>14, 8=>16, " \
-         "9=>18, 10=>20, 11=>22, 12=>24, 13=>26, 14=>28, #{s1}"
+    s2 = "1 => 2, 2 => 4, 3 => 6, 4 => 8, 5 => 10, 6 => 12, 7 => 14, 8 => 16, " \
+         "9 => 18, 10 => 20, 11 => 22, 12 => 24, 13 => 26, 14 => 28, #{s1}"
 
     [[h1, s1], [h2, s2]].each do |h, s|
       assert_equal("{#{s}}", h.__send__(meth))
@@ -874,11 +898,11 @@ end
       hh = {}
       hh[:recur] = hh
       h.each{|k, v| hh[k] = v}
-      assert_equal("{:recur=>{...}, #{s}}", hh.__send__(meth))
+      assert_equal("{recur: {...}, #{s}}", hh.__send__(meth))
 
       hh = h.dup
       hh[hh] = :recur
-      assert_equal("{#{s}, {...}=>:recur}", hh.__send__(meth))
+      assert_equal("{#{s}, {...} => :recur}", hh.__send__(meth))
     end
   end
 end
@@ -903,7 +927,6 @@ assert('Hash#rehash') do
     pairs1 = pairs.dup
     pairs1.delete([:_del, h.delete(:_del)])
     exp_pairs1 = pairs1.hash_for.to_a
-    h.freeze
     assert_same(h, h.rehash)
     assert_equal(exp_pairs1, h.to_a)
     assert_equal(exp_pairs1.size, h.size)
@@ -948,43 +971,357 @@ assert('Hash#rehash') do
   [1, 17].each{assert_equal(_1 * 2, h[_1])}
 end
 
-assert('#eql? receiver should be specified key') do
-  [ar_entries, ht_entries].each do |entries|
-    h = entries.hash_for
-    k0 = HashKey[-99]
-    h[k0] = 1
-
-    k1 = HashKey[-3, error: :eql?]
-    assert_raise{h[k1]}
-    k0.error = :eql?
-    k1.error = false
-    assert_nothing_raised{h[k1]}
-
-    k0.error = false
-    k1.error = :eql?
-    assert_raise{h[k1] = 1}
-    k0.error = :eql?
-    k1.error = false
-    assert_nothing_raised{h[k1] = 1}
-
-    k0.error = false
-    k2 = HashKey[-6, error: :eql?]
-    assert_raise{h.delete(k2)}
-    k0.error = :eql?
-    k2.error = false
-    assert_nothing_raised{h.delete(k2)}
-
-    k0.error = false
-    k3 = HashKey[-9, error: :eql?]
-    %i[has_key? include? key? member?].each do |m|
-      assert_raise{h.__send__(m, k3)}
+assert('Hash#rehash that raises leaves every key findable') do
+  # A hash table is reindexed in place, so the entries a raising rehash had not
+  # reached were left out of the index, and a key Ruby added from #eql? landed
+  # on an entry already moved (#7862, #7864).
+  key = Class.new do
+    attr_accessor :mode
+    def initialize(h) @h, @mode = h, nil end
+    def eql?(o)
+      if @mode == :raise
+        @mode = nil
+        @h[:added] = 0
+        raise "eql"
+      end
+      equal?(o)
     end
-    k0.error = :eql?
-    k3.error = false
-    %i[has_key? include? key? member?].each do |m|
-      assert_nothing_raised{h.__send__(m, k3)}
+    def hash
+      case @mode
+      when :hash then raise "hash"
+      when :grow then @h[Object.new] = 0
+      end
+      1
     end
   end
+
+  h = {}
+  300.times { |i| h[i] = i }
+  k1, k2 = key.new(h), key.new(h)
+  h[k1] = 1; h[k2] = 2
+  k1.mode = :raise
+  assert_raise(RuntimeError) { h.rehash }
+  assert_equal 303, h.size
+  assert_equal h.size, h.keys.size
+  h.keys.each { |x| assert_true(h.key?(x)) }
+  assert_equal [0, 1, 2], [h[0], h[k1], h[k2]]
+  300.times { |i| h[i] = i }
+  assert_equal 303, h.size
+
+  # a key whose hash raises again while the index is rebuilt is no longer
+  # found, but the table holding it stays sound
+  k1.mode = :hash
+  assert_raise(RuntimeError) { h.rehash }
+  assert_equal h.size, h.keys.size
+  h.keys.each { |x| assert_true(h.key?(x)) unless x.equal?(k1) }
+  300.times { |i| h[i] = i }
+  assert_equal 303, h.size
+
+  # nor when its hash adds keys every time it is asked: the rebuild stops
+  # asking then, and only the keys hashed without Ruby are found
+  h = {}
+  300.times { |i| h[i] = i }
+  k = key.new(h)
+  h[k] = 1
+  k.mode = :grow
+  h.rehash rescue nil
+  k.mode = nil
+  assert_equal h.size, h.keys.size
+  300.times { |i| assert_equal i, h[i] }
+  300.times { |i| h[i] = i }
+  assert_equal h.size, h.keys.size
+end
+
+assert('Hash iteration with entries deleted ahead of the cursor') do
+  # Regression for GHSA-jfmr-44fc-gfhg: a block that deletes not-yet-visited
+  # entries during iteration must not let the entry scan run past the end of
+  # the entry array (heap out-of-bounds read / type confusion).
+  h = {}
+  20.times { |i| h[i] = i * 10 }
+  visited = 0
+  h.each do |k, v|
+    visited += 1
+    # On the first call, delete every entry except the current one.
+    h.keys.each { |kk| h.delete(kk) unless kk == k } if visited == 1
+  end
+  assert_true(visited >= 1)   # must have run without crashing
+  assert_equal(1, h.size)     # only the first-visited entry remains
+
+  # Deleting the current entry on every step (delete_if-style) stays correct.
+  g = {}
+  20.times { |i| g[i] = i }
+  g.each { |k, v| g.delete(k) }
+  assert_predicate(g, :empty?)
+end
+
+assert('Hash lookup with entries deleted by an eql? callback') do
+  # Regression for GHSA-2778-fvwg-5m8w: a delete touches the count and the
+  # slot's key and nothing else, so it reallocates nothing and the reentry
+  # guard, which watched the capacity and the pointers, did not see it. A
+  # lookup that had already read the count then walked past the end of the
+  # entry array and handed what it found there to eql? as a key. Each entry
+  # below has to answer with the exception, never by reading out of bounds.
+  evil = Class.new do
+    def initialize(h, keys) @h, @keys = h, keys end
+    def eql?(other) @keys.each { |k| @h.delete(k) }; false end
+    def hash; 0 end
+  end
+  ar = lambda { {"k0" => 0, "k1" => 1, "k2" => 2, "k3" => 3, "k4" => 4} }
+  ar_keys = ["k1", "k2", "k3", "k4"]
+
+  # Hash#[], and the two that reach the same scan through it.
+  h = ar.call
+  assert_raise(RuntimeError) { h[evil.new(h, ar_keys)] }
+  h3 = ar.call
+  assert_raise(RuntimeError) { h3.key?(evil.new(h3, ar_keys)) }
+
+  # A store reads the array the same way before it writes.
+  h4 = ar.call
+  assert_raise(RuntimeError) { h4[evil.new(h4, ar_keys)] = 9 }
+
+  # An HT-form hash reaches it too.
+  t = {}
+  20.times { |i| t["h#{i}"] = i }
+  assert_raise(RuntimeError) { t[evil.new(t, (1...20).map { |i| "h#{i}" })] }
+
+  # A delete and an add together leave the count where it was, which is what
+  # the guard reads, so the bound on the entry array is what has to answer for
+  # this one. Whether the add also moves the array, and so is seen by the
+  # guard after all, is up to the allocator, so the lookup is asked only to
+  # finish: either it raises or it answers, never reads past the end.
+  swapper = Class.new do
+    def initialize(h) @h = h end
+    def eql?(other) @h.delete("k1"); @h["zz"] = 99; false end
+    def hash; 0 end
+  end
+  m = ar.call
+  begin
+    assert_nil(m[swapper.new(m)])
+  rescue RuntimeError
+    # the guard saw the array move; either way nothing was read out of bounds
+  end
+  assert_true(m.size >= 4)
+
+  # A hash nothing touched during the lookup still answers.
+  q = {"a" => 1, "b" => 2}
+  assert_equal(1, q["a"])
+  assert_equal(2, q.size)
+  assert_equal(2, q.rehash.size)
+end
+
+assert('Hash lookup with the matched entry vacated by an eql? callback') do
+  # A companion to the case above, with the callback returning true. It deletes
+  # the very entry the search matched and inserts another, which puts the count
+  # back: the guard watches the count and the pointers and so sees nothing, and
+  # the slot the search is standing on has been vacated all the same. Answering
+  # from it hands #[] the value of an entry the collector no longer keeps and
+  # lets #delete take it a second time, dropping the count below the entries the
+  # table still holds. Each operation has to report the change, not answer from
+  # the vacated slot.
+  swapper = Class.new do
+    def initialize(h) @h, @fired = h, false end
+    def eql?(other)
+      unless @fired
+        @fired = true
+        @h.delete(other)
+        @h[:added] = :added_value
+      end
+      true
+    end
+    def hash; 42 end
+  end
+  # The indexed (HT) shape, and the AR shape with a leading hole: word boxing
+  # reads an AR hash's first slot as the pointer the guard watches, so only a
+  # hole ahead of that slot exposes the AR path the way HT is already exposed.
+  ht = lambda { h = {}; 20.times { |i| h[i] = i }; h }
+  ar = lambda { h = {}; 12.times { |i| h[i] = i }; h.delete(0); h }
+
+  [ht, ar].each do |build|
+    [ lambda { |h, k| h.delete(k) },
+      lambda { |h, k| h[k] },
+      lambda { |h, k| h[k] = :stored },
+      lambda { |h, k| h.key?(k) } ].each do |op|
+      h = build.call
+      assert_raise(RuntimeError) { op.call(h, swapper.new(h)) }
+      # What the table can find and what it iterates stay the same entries.
+      h.keys.each { |k| assert_true(h.key?(k)) }
+      assert_equal(h.key?(:added), h.keys.include?(:added))
+    end
+  end
+end
+
+assert('Hash scans with the matched entry vacated by an eql? callback') do
+  # The same delete-and-reinsert from eql?, reached from the scans that read
+  # the entry after the comparison: #assoc and #rassoc build a pair from it,
+  # #== and #eql? compare its value. In #assoc the STORED key answers eql?,
+  # in #rassoc the stored value does, and in #== / #eql? the key of the
+  # receiver hash does while it is looked up in the other hash.
+  swapper = Class.new do
+    attr_accessor :armed
+    def initialize(h, key) @h, @key, @armed = h, key, false end
+    def eql?(other)
+      if @armed
+        @armed = false
+        @h.delete(@key || self)
+        @h[:added] = :added_value
+      end
+      other.class == self.class
+    end
+    def hash; 42 end
+  end
+
+  h = {}
+  20.times { |i| h[i] = i }
+  k = swapper.new(h, nil)
+  h[k] = "value"
+  k.armed = true
+  assert_raise(RuntimeError) { h.assoc(swapper.new(h, nil)) }
+  h.keys.each { |x| assert_true(h.key?(x)) }
+
+  h = {}
+  20.times { |i| h[i] = i }
+  v = swapper.new(h, :k)
+  h[:k] = v
+  v.armed = true
+  assert_raise(RuntimeError) { h.rassoc(swapper.new(h, nil)) }
+  h.keys.each { |x| assert_true(h.key?(x)) }
+
+  [:==, :eql?].each do |op|
+    h1 = {}
+    20.times { |i| h1[i] = i }
+    k = swapper.new(h1, nil)
+    h1[k] = "value"
+    h2 = {}
+    20.times { |i| h2[i] = i }
+    h2[swapper.new(h2, nil)] = "value"
+    k.armed = true
+    assert_raise(RuntimeError) { h1.__send__(op, h2) }
+    h1.keys.each { |x| assert_true(h1.key?(x)) }
+  end
+end
+
+assert('Hash scans that read the entry back after a callback') do
+  # The same delete-and-reinsert, reached from the scans that read an entry
+  # again once a callback has returned: #inspect prints the value after the
+  # key printed itself, the walk behind `**rest` stores the pair after the key
+  # answered #==, and #rehash moves the pair after the #eql? that asked
+  # whether an earlier key is the same one. A rehash reads two entries, and
+  # the #eql? can vacate either: the one it is moving, or the one it matched.
+  swapper = Class.new do
+    attr_accessor :armed
+    def initialize(h, victim) @h, @victim, @armed = h, victim, false end
+    def fire
+      return false unless @armed
+      @armed = false
+      @h.delete(@victim || self)
+      @h[:added] = :added_value
+      true
+    end
+    def inspect; fire; "swapper" end
+    def ==(other) fire; false end
+    def eql?(other)
+      return true if (@victim.nil? || @victim.equal?(other)) && fire
+      equal?(other)
+    end
+    def hash; 42 end
+  end
+
+  h = {}
+  20.times { |i| h[i] = i }
+  k = swapper.new(h, nil)
+  h[k] = "value"
+  k.armed = true
+  assert_raise(RuntimeError) { h.inspect }
+  h.keys.each { |x| assert_true(h.key?(x)) }
+
+  h = {}
+  20.times { |i| h[i] = i }
+  k = swapper.new(h, nil)
+  h[k] = "value"
+  k.armed = true
+  assert_raise(RuntimeError) { h.__except([:absent]) }
+  h.keys.each { |x| assert_true(h.key?(x)) }
+
+  # The list (AR) shape, where the duplicate is looked for by walking the
+  # entries already moved.
+  h = {first: "value"}
+  k = swapper.new(h, nil)
+  h[k] = "dup"
+  k.armed = true
+  assert_raise(RuntimeError) { h.rehash }
+  h.keys.each { |x| assert_true(h.key?(x)) }
+
+  # The indexed (HT) shape. Only an entry already moved is in the new index,
+  # so that is the one a callback can take away, and it is the entry the
+  # duplicate is about to be written into.
+  h = {}
+  20.times { |i| h[i] = i }
+  first = swapper.new(h, nil)
+  h[first] = "value"
+  k = swapper.new(h, first)
+  h[k] = "dup"
+  k.armed = true
+  assert_raise(RuntimeError) { h.rehash }
+  # What a rehash stopped part way through leaves is what it left before: the
+  # entries it had not reached yet are out of the index it is rebuilding.
+  assert_true(h.key?(:added))
+end
+
+assert('Hash scans that carry a pair into a set the hash no longer holds') do
+  # A scan that stores the pair it is standing on somewhere else hands it to a
+  # set, and the set asks the key for its hash code before it stores anything.
+  # Ruby there can take the pair out of the hash the scan is reading, and the
+  # only reference left is the one the scan holds in C, which the collector
+  # does not scan. The pair has to survive the set that is carrying it.
+  thief = Class.new do
+    attr_accessor :armed
+    def initialize(h) @h, @armed = h, false end
+    def hash
+      if @armed
+        @armed = false
+        @h.delete(self)
+        @h[:added] = :added_value
+        GC.start
+      end
+      42
+    end
+    def eql?(other) equal?(other) end
+    # The value is built here and not in the assertion so that returning drops
+    # it from the arena: what keeps it alive from then on is the entry alone,
+    # which is what the callback takes away.
+    def self.armed_hash
+      h = {}
+      20.times { |i| h[i] = i }
+      k = new(h)
+      h[k] = "the value only that entry holds"
+      k.armed = true
+      [h, k]
+    end
+  end
+
+  # The hash being written into holds enough entries to be indexed, which is
+  # what asks a key for its hash code in the first place. `armed` goes back
+  # down when the callback has run, so the assertion says the set reached it
+  # and the value is not being answered from a walk that never ran Ruby.
+  h2, k = thief.armed_hash
+  h1 = {}
+  20.times { |i| h1[i + 100] = i }
+  merged = h1.merge(h2)
+  assert_false(k.armed)
+  assert_equal("the value only that entry holds", merged[k])
+
+  h, k = thief.armed_hash
+  excepted = h.__except([:absent])
+  assert_false(k.armed)
+  assert_equal("the value only that entry holds", excepted[k])
+end
+
+assert('Hash#assoc, Hash#rassoc') do
+  h = {foo: 0, bar: 1, baz: 2}
+  assert_equal([:bar, 1], h.assoc(:bar))
+  assert_nil(h.assoc(:quux))
+  assert_equal([:foo, 0], h.rassoc(0))
+  assert_nil(h.rassoc(4))
 end
 
 assert('#== receiver should be specified value') do
@@ -1001,8 +1338,88 @@ assert('#== receiver should be specified value') do
   end
 end
 
-assert('test value ommision') do
+assert('test value omission') do
   x = 1
   y = 2
   assert_equal({x:1, y:2}, {x:, y:})
+end
+
+assert('Hash#[] and Hash#[]= redefined on Hash itself reach the redefinition') do
+  # `OP_GETIDX`, `OP_GETIDX0` and `OP_SETIDX` answer from C whenever the
+  # receiver's class is exactly `Hash`, which they may only do while `Hash#[]`
+  # and `Hash#[]=` are still the builtins they reimplement. Each tests the
+  # receiver against `mrb->idx_class[]`, which the method table drops the
+  # moment the operator is replaced, so a redefinition installed on `Hash`
+  # itself is honored as in CRuby.
+  Hash.class_eval do
+    alias_method :__aref_before_test, :[]
+    alias_method :__aset_before_test, :[]=
+    def [](*args)
+      :overridden
+    end
+    def []=(*args)
+      $hash_aset_redefinition_args = args
+    end
+  end
+  begin
+    h = {0 => :zero, 1 => :one}
+    got0 = h[0]
+    got1 = h[1]
+    h[2] = :two
+    seen = $hash_aset_redefinition_args
+    untouched = h.size
+    sub = Class.new(Hash).new
+    got_sub = sub[0]
+  ensure
+    Hash.class_eval do
+      alias_method :[], :__aref_before_test
+      alias_method :[]=, :__aset_before_test
+      # `remove_method` comes from mruby-metaprog, which the core test build
+      # does not have; the saved aliases are harmless where it is missing.
+      if respond_to?(:remove_method, true)
+        remove_method :__aref_before_test
+        remove_method :__aset_before_test
+      end
+    end
+    $hash_aset_redefinition_args = nil
+  end
+  assert_equal :overridden, got0
+  assert_equal :overridden, got1
+  assert_equal :overridden, got_sub
+  assert_equal [2, :two], seen
+  assert_equal 2, untouched
+  # Aliasing the original implementations back re-arms the opcodes.
+  h = {0 => :zero, 1 => :one}
+  h[2] = :two
+  assert_equal :zero, h[0]
+  assert_equal :one, h[1]
+  assert_equal 3, h.size
+end
+
+assert('Hash#[] with a default proc that grows the VM stack') do
+  # The default proc re-enters the VM, and enough frames of it reallocate the
+  # stack. `OP_GETIDX0` and `OP_GETIDX` answer from C, so each has to store its
+  # result through the refreshed registers rather than the ones it came in
+  # with. The corruption is silent without a sanitizer, so this only fails
+  # reliably under `build_config/clang-asan.rb`.
+  def self.deep(n)
+    return 0 if n == 0
+    deep(n - 1)
+  end
+  h = Hash.new { |_, _| deep(50); :from_proc }
+  assert_equal :from_proc, h[0]
+  assert_equal :from_proc, h[1]
+end
+
+assert('Hash#== and #eql? with recursive values') do
+  # see the Array case: the pair under comparison is assumed equal and the
+  # rest of the entries settle it.
+  a = {x: 1}; a[:s] = a
+  b = {x: 1}; b[:s] = b
+  c = {x: 9}; c[:s] = c
+  [:==, :eql?].each do |op|
+    assert_true a.__send__(op, a), op.to_s
+    assert_true a.__send__(op, b), op.to_s
+    assert_false a.__send__(op, c), op.to_s
+  end
 end

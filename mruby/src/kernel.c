@@ -14,8 +14,11 @@
 #include <mruby/error.h>
 #include <mruby/istruct.h>
 #include <mruby/internal.h>
-#include <mruby/presym.h>
 
+/*
+ * Checks if the method `mid` for object `obj` is implemented by
+ * the C function `func`.
+ */
 MRB_API mrb_bool
 mrb_func_basic_p(mrb_state *mrb, mrb_value obj, mrb_sym mid, mrb_func_t func)
 {
@@ -38,15 +41,63 @@ mrb_obj_basic_to_s_p(mrb_state *mrb, mrb_value obj)
   return mrb_func_basic_p(mrb, obj, MRB_SYM(to_s), mrb_any_to_s);
 }
 
+struct inspect_i {
+  mrb_value obj, str;
+};
+
+static int
+inspect_i(mrb_state *mrb, mrb_sym sym, mrb_value v, void *p)
+{
+  struct inspect_i *a = (struct inspect_i*)p;
+  if (mrb_nil_p(a->str)) {
+    const char *cn = mrb_obj_classname(mrb, a->obj);
+    a->str = mrb_str_new_capa(mrb, 30);
+    /* Each value's inspect runs Ruby, which must not reach the string
+       through ObjectSpace: it could swap in a shared buffer, and the first
+       byte below is written in place. mrb_obj_inspect() sets the class back. */
+    mrb_str_ptr(a->str)->c = NULL; /* hide from ObjectSpace.each_object */
+
+    mrb_str_cat_lit(mrb, a->str, "-<");
+    mrb_str_cat_cstr(mrb, a->str, cn);
+    mrb_str_cat_lit(mrb, a->str, ":");
+    mrb_str_cat_str(mrb, a->str, mrb_ptr_to_str(mrb, mrb_obj_ptr(a->obj)));
+
+    if (MRB_RECURSIVE_UNARY_P(mrb, MRB_SYM(inspect), a->obj)) {
+      mrb_str_cat_lit(mrb, a->str, " ...");
+      return 1;
+    }
+  }
+
+  char *sp = RSTRING_PTR(a->str);
+
+  /* need not to show internal data */
+  if (sp[0] == '-') { /* first element */
+    sp[0] = '#';
+    mrb_str_cat_lit(mrb, a->str, " ");
+  }
+  else {
+    mrb_str_cat_lit(mrb, a->str, ", ");
+  }
+
+  mrb_int len;
+  const char *s = mrb_sym_name_len(mrb, sym, &len);
+  mrb_str_cat(mrb, a->str, s, len);
+  mrb_str_cat_lit(mrb, a->str, "=");
+
+  mrb_value ins = mrb_inspect(mrb, v);
+  mrb_str_cat_str(mrb, a->str, ins);
+  return 0;
+}
+
 /* 15.3.1.3.17 */
 /*
  *  call-seq:
  *     obj.inspect   -> string
  *
  *  Returns a string containing a human-readable representation of
- *  <i>obj</i>. If not overridden and no instance variables, uses the
- *  <code>to_s</code> method to generate the string.
- *  <i>obj</i>.  If not overridden, uses the <code>to_s</code> method to
+ *  *obj*. If not overridden and no instance variables, uses the
+ *  `to_s` method to generate the string.
+ *  *obj*.  If not overridden, uses the `to_s` method to
  *  generate the string.
  *
  *     [ 1, 2, 3..4, 'five' ].inspect   #=> "[1, 2, 3..4, \"five\"]"
@@ -56,7 +107,14 @@ MRB_API mrb_value
 mrb_obj_inspect(mrb_state *mrb, mrb_value obj)
 {
   if (mrb_object_p(obj) && mrb_obj_basic_to_s_p(mrb, obj)) {
-    return mrb_obj_iv_inspect(mrb, mrb_obj_ptr(obj));
+    struct inspect_i a = { obj, mrb_nil_value() };
+    mrb_iv_foreach(mrb, obj, inspect_i, &a);
+    if (!mrb_nil_p(a.str)) {
+      mrb_assert(mrb_string_p(a.str));
+      mrb_str_cat_lit(mrb, a.str, ">");
+      mrb_str_ptr(a.str)->c = mrb->string_class;
+      return a.str;
+    }
   }
   return mrb_any_to_s(mrb, obj);
 }
@@ -66,16 +124,50 @@ mrb_obj_inspect(mrb_state *mrb, mrb_value obj)
  *  call-seq:
  *     obj === other   -> true or false
  *
- *  Case Equality---For class <code>Object</code>, effectively the same
- *  as calling  <code>#==</code>, but typically overridden by descendants
- *  to provide meaningful semantics in <code>case</code> statements.
+ *  Case Equality---For class `Object`, effectively the same
+ *  as calling  `#==`, but typically overridden by descendants
+ *  to provide meaningful semantics in `case` statements.
  */
 static mrb_value
 mrb_eqq_m(mrb_state *mrb, mrb_value self)
 {
   mrb_value arg = mrb_get_arg1(mrb);
 
+#ifndef MRB_NO_FLOAT
+  /* Case equality is `==` for an Object, and a NaN is equal to nothing at all,
+     itself included. `mrb_equal()` answers a value that holds what the other
+     one holds before it asks `==` anything, which is the answer a container
+     searching for the object it was handed wants, and the wrong one here. */
+  if (mrb_float_p(self) && isnan(mrb_float(self))) return mrb_false_value();
+#endif
   return mrb_bool_value(mrb_equal(mrb, self, arg));
+}
+
+/* 11.4.4 Step c) */
+/*
+ *  call-seq:
+ *     obj !~ other  -> true or false
+ *
+ *  Returns true when *obj* does not match *other*, which is what `=~`
+ *  answering a false value means.  Overriding `=~` is what gives a class a
+ *  meaning for both operators; overriding this one separately is what makes
+ *  the two disagree, as it does in CRuby.
+ */
+static mrb_value
+mrb_obj_not_match(mrb_state *mrb, mrb_value self)
+{
+  mrb_value arg = mrb_get_arg1(mrb);
+
+  /* Dispatching `=~` is the meaning of this method rather than a convenience,
+     so the VM call belongs here.  What comes back is read as a truth value and
+     then dropped, so nothing has to survive the arena restore, and an exception
+     raised by `=~` unwinds past this frame with nothing left behind to clean
+     up.  Answering from C is also what keeps `=~` writing `$~` into the scope
+     that wrote `!~`, the way CRuby's `rb_obj_not_match()` does. */
+  int ai = mrb_gc_arena_save(mrb);
+  mrb_bool matched = mrb_test(mrb_funcall_argv(mrb, self, MRB_OPSYM(match), 1, &arg));
+  mrb_gc_arena_restore(mrb, ai);
+  return mrb_bool_value(!matched);
 }
 
 static mrb_value
@@ -98,28 +190,63 @@ mrb_cmp_m(mrb_state *mrb, mrb_value self)
   return mrb_nil_value();
 }
 
-static mrb_bool
-inspect_recursive_p(mrb_state *mrb, mrb_value obj, int n)
+MRB_API mrb_bool
+mrb_recursive_method_p(mrb_state *mrb, mrb_sym mid, mrb_value obj1, mrb_value obj2)
 {
-  for (mrb_callinfo *ci=&mrb->c->ci[-1-n]; ci>=mrb->c->cibase; ci--) {
-    if (ci->mid == MRB_SYM(inspect) &&
-        mrb_obj_eq(mrb, obj, ci->stack[0])) {
-      return TRUE;
+  for (mrb_callinfo *ci=&mrb->c->ci[-1]; ci>=mrb->c->cibase; ci--) {
+    if (ci->mid == mid && mrb_obj_eq(mrb, obj1, ci->stack[0])) {
+      /* For unary methods, only check first argument */
+      if (mrb_nil_p(obj2)) return TRUE;
+
+      /* For binary methods, check both arguments */
+      if (mrb_obj_eq(mrb, obj2, ci->stack[1])) return TRUE;
     }
   }
   return FALSE;
 }
 
-mrb_bool
-mrb_inspect_recursive_p(mrb_state *mrb, mrb_value obj)
+/**
+ * Check if a C function call is recursive.
+ *
+ * Like mrb_recursive_method_p, but starts from ci[-2] to skip the immediate
+ * parent frame. Use this from C functions implementing Ruby methods that can
+ * be overridden with super calls.
+ */
+MRB_API mrb_bool
+mrb_recursive_func_p(mrb_state *mrb, mrb_sym mid, mrb_value obj1, mrb_value obj2)
 {
-  return inspect_recursive_p(mrb, obj, 0);
+  /* Start from ci[-2] to skip immediate parent frame which may be a
+     Ruby override calling super */
+  for (mrb_callinfo *ci=&mrb->c->ci[-2]; ci>=mrb->c->cibase; ci--) {
+    if (ci->mid == mid && mrb_obj_eq(mrb, obj1, ci->stack[0])) {
+      /* For unary methods, only check first argument */
+      if (mrb_nil_p(obj2)) return TRUE;
+
+      /* For binary methods, check both arguments */
+      if (mrb_obj_eq(mrb, obj2, ci->stack[1])) return TRUE;
+    }
+  }
+  return FALSE;
 }
 
 static mrb_value
-mrb_obj_inspect_recursive_p(mrb_state *mrb, mrb_value obj)
+mrb_obj_method_recursive_p(mrb_state *mrb, mrb_value obj)
 {
-  return mrb_bool_value(inspect_recursive_p(mrb, obj, 1));
+  mrb_sym mid;
+  mrb_value arg2 = mrb_nil_value();
+  mrb_int argc = mrb_get_args(mrb, "n|o", &mid, &arg2);
+
+  /* Use frame-skipping version for Ruby method calls */
+  for (mrb_callinfo *ci=&mrb->c->ci[-2]; ci>=mrb->c->cibase; ci--) {
+    if (ci->mid == mid && mrb_obj_eq(mrb, obj, ci->stack[0])) {
+      /* For unary methods, only check first argument */
+      if (argc == 1 || mrb_nil_p(arg2)) return mrb_true_value();
+
+      /* For binary methods, check both arguments */
+      if (mrb_obj_eq(mrb, arg2, ci->stack[1])) return mrb_true_value();
+    }
+  }
+  return mrb_false_value();
 }
 
 /* 15.3.1.3.3  */
@@ -132,12 +259,12 @@ mrb_obj_inspect_recursive_p(mrb_state *mrb, mrb_value obj)
  *     obj.__id__       -> int
  *     obj.object_id    -> int
  *
- *  Returns an integer identifier for <i>obj</i>. The same number will
- *  be returned on all calls to <code>id</code> for a given object, and
+ *  Returns an integer identifier for *obj*. The same number will
+ *  be returned on all calls to `id` for a given object, and
  *  no two active objects will share an id.
- *  <code>Object#object_id</code> is a different concept from the
- *  <code>:name</code> notation, which returns the symbol id of
- *  <code>name</code>. Replaces the deprecated <code>Object#id</code>.
+ *  `Object#object_id` is a different concept from the
+ *  `:name` notation, which returns the symbol id of
+ *  `name`. Replaces the deprecated `Object#id`.
  */
 mrb_value
 mrb_obj_id_m(mrb_state *mrb, mrb_value self)
@@ -166,8 +293,8 @@ env_bidx(struct REnv *e)
  *     block_given?   -> true or false
  *     iterator?      -> true or false
  *
- *  Returns <code>true</code> if <code>yield</code> would execute a
- *  block in the current context. The <code>iterator?</code> form
+ *  Returns `true` if `yield` would execute a
+ *  block in the current context. The `iterator?` form
  *  is mildly deprecated.
  *
  *     def try
@@ -232,7 +359,7 @@ mrb_f_block_given_p_m(mrb_state *mrb, mrb_value self)
   }
   else {
     uint8_t n = ci->n == 15 ? 1 : ci->n;
-    uint8_t k = ci->nk == 15 ? 1 : ci->nk*2;
+    uint8_t k = ci->kw;
     bidx = n + k + 1;      /* self + args + kargs => bidx */
     bp = &ci->stack[bidx];
   }
@@ -247,8 +374,8 @@ mrb_f_block_given_p_m(mrb_state *mrb, mrb_value self)
  *  call-seq:
  *     obj.class    -> class
  *
- *  Returns the class of <i>obj</i>. This method must always be
- *  called with an explicit receiver, as <code>class</code> is also a
+ *  Returns the class of *obj*. This method must always be
+ *  called with an explicit receiver, as `class` is also a
  *  reserved word in Ruby.
  *
  *     1.class      #=> Integer
@@ -260,14 +387,18 @@ mrb_obj_class_m(mrb_state *mrb, mrb_value self)
   return mrb_obj_value(mrb_obj_class(mrb, self));
 }
 
+/*
+ * Freezes the object `self`, preventing further modifications.
+ * Immediate values cannot be frozen.
+ */
 MRB_API mrb_value
 mrb_obj_freeze(mrb_state *mrb, mrb_value self)
 {
   if (!mrb_immediate_p(self)) {
     struct RBasic *b = mrb_basic_ptr(self);
     if (!mrb_frozen_p(b)) {
-      MRB_SET_FROZEN_FLAG(b);
-      if (b->c->tt == MRB_TT_SCLASS) MRB_SET_FROZEN_FLAG(b->c);
+      b->frozen = 1;
+      if (b->c->tt == MRB_TT_SCLASS) b->c->frozen = 1;
     }
   }
   return self;
@@ -284,11 +415,11 @@ mrb_obj_frozen(mrb_state *mrb, mrb_value self)
  *  call-seq:
  *     obj.hash    -> int
  *
- *  Generates a <code>Integer</code> hash value for this object. This
- *  function must have the property that <code>a.eql?(b)</code> implies
- *  <code>a.hash == b.hash</code>. The hash value is used by class
- *  <code>Hash</code>. Any hash value that exceeds the capacity of a
- *  <code>Integer</code> will be truncated before being used.
+ *  Generates a `Integer` hash value for this object. This
+ *  function must have the property that `a.eql?(b)` implies
+ *  `a.hash == b.hash`. The hash value is used by class
+ *  `Hash`. Any hash value that exceeds the capacity of a
+ *  `Integer` will be truncated before being used.
  */
 static mrb_value
 mrb_obj_hash(mrb_state *mrb, mrb_value self)
@@ -314,8 +445,11 @@ mrb_obj_init_copy(mrb_state *mrb, mrb_value self)
   return self;
 }
 
+/*
+ * Checks if the object `obj` is an instance of the class `c`.
+ */
 MRB_API mrb_bool
-mrb_obj_is_instance_of(mrb_state *mrb, mrb_value obj, struct RClass* c)
+mrb_obj_is_instance_of(mrb_state *mrb, mrb_value obj, const struct RClass* c)
 {
   if (mrb_obj_class(mrb, obj) == c) return TRUE;
   return FALSE;
@@ -326,8 +460,8 @@ mrb_obj_is_instance_of(mrb_state *mrb, mrb_value obj, struct RClass* c)
  *  call-seq:
  *     obj.instance_of?(class)    -> true or false
  *
- *  Returns <code>true</code> if <i>obj</i> is an instance of the given
- *  class. See also <code>Object#kind_of?</code>.
+ *  Returns `true` if *obj* is an instance of the given
+ *  class. See also `Object#kind_of?`.
  */
 static mrb_value
 obj_is_instance_of(mrb_state *mrb, mrb_value self)
@@ -346,9 +480,9 @@ obj_is_instance_of(mrb_state *mrb, mrb_value self)
  *     obj.is_a?(class)       -> true or false
  *     obj.kind_of?(class)    -> true or false
  *
- *  Returns <code>true</code> if <i>class</i> is the class of
- *  <i>obj</i>, or if <i>class</i> is one of the superclasses of
- *  <i>obj</i> or modules included in <i>obj</i>.
+ *  Returns `true` if *class* is the class of
+ *  *obj*, or if *class* is one of the superclasses of
+ *  *obj* or modules included in *obj*.
  *
  *     module M;    end
  *     class A
@@ -382,7 +516,7 @@ mrb_obj_is_kind_of_m(mrb_state *mrb, mrb_value self)
  *   nil.nil?               -> true
  *   <anything_else>.nil?   -> false
  *
- * Only the object <i>nil</i> responds <code>true</code> to <code>nil?</code>.
+ * Only the object *nil* responds `true` to `nil?`.
  */
 static mrb_value
 mrb_false(mrb_state *mrb, mrb_value self)
@@ -398,15 +532,15 @@ mrb_false(mrb_state *mrb, mrb_value self)
  *     raise(string)
  *     raise(exception [, string])
  *
- *  With no arguments, raises a <code>RuntimeError</code>
- *  With a single +String+ argument, raises a
- *  +RuntimeError+ with the string as a message. Otherwise,
- *  the first parameter should be the name of an +Exception+
- *  class (or an object that returns an +Exception+ object when sent
- *  an +exception+ message). The optional second parameter sets the
+ *  With no arguments, raises a `RuntimeError`
+ *  With a single `String` argument, raises a
+ *  `RuntimeError` with the string as a message. Otherwise,
+ *  the first parameter should be the name of an `Exception`
+ *  class (or an object that returns an `Exception` object when sent
+ *  an `exception` message). The optional second parameter sets the
  *  message associated with the exception, and the third parameter is an
  *  array of callback information. Exceptions are caught by the
- *  +rescue+ clause of <code>begin...end</code> blocks.
+ *  `rescue` clause of `begin...end` blocks.
  *
  *     raise "Failed to create socket"
  *     raise ArgumentError, "No parameters", caller
@@ -415,9 +549,8 @@ mrb_value
 mrb_f_raise(mrb_state *mrb, mrb_value self)
 {
   mrb_value exc, mesg;
-  mrb_int argc;
+  mrb_int argc = mrb_get_args(mrb, "|oo", &exc, &mesg);
 
-  argc = mrb_get_args(mrb, "|oo", &exc, &mesg);
   mrb->c->ci->mid = 0;
   switch (argc) {
   case 0:
@@ -445,7 +578,7 @@ mrb_f_raise(mrb_state *mrb, mrb_value self)
  *  call-seq:
  *     obj.remove_instance_variable(symbol)    -> obj
  *
- *  Removes the named instance variable from <i>obj</i>, returning that
+ *  Removes the named instance variable from *obj*, returning that
  *  variable's value.
  *
  *     class Dummy
@@ -466,11 +599,10 @@ static mrb_value
 mrb_obj_remove_instance_variable(mrb_state *mrb, mrb_value self)
 {
   mrb_sym sym;
-  mrb_value val;
 
   mrb_get_args(mrb, "n", &sym);
   mrb_iv_name_sym_check(mrb, sym);
-  val = mrb_iv_remove(mrb, self, sym);
+  mrb_value val = mrb_iv_remove(mrb, self, sym);
   if (mrb_undef_p(val)) {
     mrb_name_error(mrb, sym, "instance variable %n not defined", sym);
   }
@@ -482,41 +614,43 @@ mrb_obj_remove_instance_variable(mrb_state *mrb, mrb_value self)
  *  call-seq:
  *     obj.respond_to?(symbol, include_private=false) -> true or false
  *
- *  Returns +true+ if _obj_ responds to the given
+ *  Returns `true` if _obj_ responds to the given
  *  method. Private methods are included in the search only if the
- *  optional second parameter evaluates to +true+.
+ *  optional second parameter evaluates to `true`.
  *
- *  If the method is not implemented,
- *  as Process.fork on Windows, File.lchmod on GNU/Linux, etc.,
- *  false is returned.
+ *  If the method is defined but unimplemented on this machine,
+ *  as IO#pread in a build without pread(2), false is returned
+ *  and `respond_to_missing?` is not consulted.
  *
- *  If the method is not defined, <code>respond_to_missing?</code>
+ *  If the method is not defined, `respond_to_missing?`
  *  method is called and the result is returned.
  */
 static mrb_value
 obj_respond_to(mrb_state *mrb, mrb_value self)
 {
   mrb_sym id;
-  mrb_bool priv = FALSE, respond_to_p;
+  mrb_bool priv = FALSE;
 
   mrb_get_args(mrb, "n|b", &id, &priv);
-  respond_to_p = mrb_respond_to(mrb, self, id);
-  if (!respond_to_p) {
+  struct RClass *c = mrb_class(mrb, self);
+  mrb_method_t m = mrb_method_search_vm(mrb, &c, id);
+  if (MRB_METHOD_UNDEF_P(m)) {
     mrb_sym rtm_id = MRB_SYM_Q(respond_to_missing);
     if (!mrb_func_basic_p(mrb, self, rtm_id, mrb_false)) {
-      mrb_value v;
-      v = mrb_funcall_id(mrb, self, rtm_id, 2, mrb_symbol_value(id), mrb_bool_value(priv));
+      mrb_value v = mrb_funcall_argv2(mrb, self, rtm_id, mrb_symbol_value(id), mrb_bool_value(priv));
       return mrb_bool_value(mrb_bool(v));
     }
+    return mrb_false_value();
   }
-  return mrb_bool_value(respond_to_p);
+  /* The method is there, so `respond_to_missing?` has nothing to add, and one
+     that is unimplemented on this machine answers a plain false. */
+  return mrb_bool_value(!MRB_METHOD_NOTIMPL_P(m));
 }
 
 static mrb_value
 mrb_obj_ceqq(mrb_state *mrb, mrb_value self)
 {
   mrb_value v = mrb_get_arg1(mrb);
-  mrb_int i, len;
   mrb_sym eqq = MRB_OPSYM(eqq);
   mrb_value ary;
 
@@ -539,13 +673,201 @@ mrb_obj_ceqq(mrb_state *mrb, mrb_value self)
     }
     mrb_ensure_array_type(mrb, ary);
   }
-  len = RARRAY_LEN(ary);
-  for (i=0; i<len; i++) {
+  /* A pattern's #=== can replace `ary` with a shorter array, which moves the
+     buffer as well as the length, so the next index has to be checked against
+     what RARRAY_PTR() now points at. The saved length stays as the upper
+     bound: a pattern that grows the array does not extend the traversal. */
+  mrb_int len = RARRAY_LEN(ary);
+  for (mrb_int i=0; i<len && i<RARRAY_LEN(ary); i++) {
     mrb_value c = mrb_funcall_argv(mrb, RARRAY_PTR(ary)[i], eqq, 1, &v);
     if (mrb_test(c)) return mrb_true_value();
   }
   return mrb_false_value();
 }
+
+// ISO 15.3.1.2.10 Kernel.print
+// ISO 15.3.1.3.35 Kernel#print
+mrb_value mrb_print_m(mrb_state *mrb, mrb_value self);
+
+#ifndef HAVE_MRUBY_IO_GEM
+// ISO 15.3.1.2.9   Kernel.p
+// ISO 15.3.1.3.34  Kernel#p
+//
+// Print human readable object description
+//
+static mrb_value
+mrb_p_m(mrb_state *mrb, mrb_value self)
+{
+  mrb_int argc;
+  mrb_value *argv;
+
+  mrb_get_args(mrb, "*", &argv, &argc);
+  if (argc == 0) return mrb_nil_value();
+  for (mrb_int i=0; i<argc; i++) {
+    mrb_p(mrb, argv[i]);
+  }
+  if (argc == 1) return argv[0];
+  return mrb_ary_new_from_values(mrb, argc, argv);
+}
+#endif
+
+/* defined? runtime helpers: each returns the CRuby result string, or nil when
+   undefined. The compiler emits calls to these for `defined?(...)` operands
+   whose kind can only be resolved at run time. */
+static mrb_value
+mrb_f_defined_method(mrb_state *mrb, mrb_value self)
+{
+  mrb_sym sym;
+  mrb_get_args(mrb, "n", &sym);
+  struct RClass *c = mrb_class(mrb, self);
+  mrb_method_t m = mrb_method_search_vm(mrb, &c, sym);
+  if (!MRB_METHOD_UNDEF_P(m)) return mrb_str_new_lit(mrb, "method");
+  return mrb_nil_value();
+}
+
+static mrb_value
+mrb_f_defined_ivar(mrb_state *mrb, mrb_value self)
+{
+  mrb_sym sym;
+  mrb_get_args(mrb, "n", &sym);
+  if (mrb_iv_defined(mrb, self, sym)) return mrb_str_new_lit(mrb, "instance-variable");
+  return mrb_nil_value();
+}
+
+static mrb_value
+mrb_f_defined_const(mrb_state *mrb, mrb_value self)
+{
+  mrb_sym sym;
+  mrb_get_args(mrb, "n", &sym);
+  /* resolve in the caller's lexical scope (ci[-1]), not this helper's */
+  mrb_callinfo *ci = &mrb->c->ci[-1];
+  if (ci >= mrb->c->cibase && ci->proc &&
+      mrb_vm_const_defined_p(mrb, ci->proc, sym)) {
+    return mrb_str_new_lit(mrb, "constant");
+  }
+  return mrb_nil_value();
+}
+
+static mrb_value
+mrb_f_defined_yield(mrb_state *mrb, mrb_value self)
+{
+  /* mrb_f_block_given_p_m inspects ci[-1], i.e. the frame that used defined? */
+  if (mrb_test(mrb_f_block_given_p_m(mrb, self))) return mrb_str_new_lit(mrb, "yield");
+  return mrb_nil_value();
+}
+
+static mrb_value
+mrb_f_defined_gvar(mrb_state *mrb, mrb_value self)
+{
+  mrb_sym sym;
+  mrb_get_args(mrb, "n", &sym);
+  if (mrb_gv_defined(mrb, sym)) return mrb_str_new_lit(mrb, "global-variable");
+  return mrb_nil_value();
+}
+
+static mrb_value
+mrb_f_defined_cvar(mrb_state *mrb, mrb_value self)
+{
+  mrb_sym sym;
+  mrb_get_args(mrb, "n", &sym);
+  /* class-variable scope follows the caller's lexical class (ci[-1]) */
+  mrb_callinfo *ci = &mrb->c->ci[-1];
+  if (ci >= mrb->c->cibase && ci->proc &&
+      mrb_vm_cv_defined_p(mrb, ci->proc, sym)) {
+    return mrb_str_new_lit(mrb, "class variable");
+  }
+  return mrb_nil_value();
+}
+
+static mrb_value
+mrb_f_defined_super(mrb_state *mrb, mrb_value self)
+{
+  /* "super" is defined when the caller's method has a super method */
+  mrb_callinfo *ci = &mrb->c->ci[-1];
+  if (ci < mrb->c->cibase) return mrb_nil_value();
+  mrb_sym mid = ci->mid;
+  struct RClass *tc = mrb_vm_ci_target_class(ci);
+  if (mid != 0 && tc != NULL && tc->super != NULL) {
+    struct RClass *c = tc->super;
+    mrb_method_t m = mrb_method_search_vm(mrb, &c, mid);
+    if (!MRB_METHOD_UNDEF_P(m)) return mrb_str_new_lit(mrb, "super");
+  }
+  return mrb_nil_value();
+}
+
+static mrb_value
+mrb_f_defined_const_path(mrb_state *mrb, mrb_value self)
+{
+  mrb_sym parent, child;
+  mrb_get_args(mrb, "nn", &parent, &child);
+  /* resolve the parent constant in the caller's lexical scope (ci[-1]) */
+  mrb_callinfo *ci = &mrb->c->ci[-1];
+  if (ci < mrb->c->cibase || ci->proc == NULL) return mrb_nil_value();
+  mrb_value pv = mrb_vm_const_get_noraise(mrb, ci->proc, parent);
+  if (mrb_undef_p(pv)) return mrb_nil_value();
+  enum mrb_vtype t = mrb_type(pv);
+  if (t != MRB_TT_CLASS && t != MRB_TT_MODULE && t != MRB_TT_SCLASS) {
+    return mrb_nil_value();
+  }
+  if (mrb_const_defined(mrb, pv, child)) return mrb_str_new_lit(mrb, "constant");
+  return mrb_nil_value();
+}
+
+/* ---------------------------*/
+static const mrb_mt_entry kernel_rom_entries[] = {
+  MRB_MT_ENTRY(mrb_f_defined_const_path, MRB_SYM_Q(__defined_const_path), MRB_ARGS_REQ(2) | MRB_MT_PRIVATE),
+  MRB_MT_ENTRY(mrb_f_defined_method, MRB_SYM_Q(__defined_method), MRB_ARGS_REQ(1) | MRB_MT_PRIVATE),
+  MRB_MT_ENTRY(mrb_f_defined_ivar,   MRB_SYM_Q(__defined_ivar),   MRB_ARGS_REQ(1) | MRB_MT_PRIVATE),
+  MRB_MT_ENTRY(mrb_f_defined_const,  MRB_SYM_Q(__defined_const),  MRB_ARGS_REQ(1) | MRB_MT_PRIVATE),
+  MRB_MT_ENTRY(mrb_f_defined_yield,  MRB_SYM_Q(__defined_yield),  MRB_ARGS_NONE() | MRB_MT_PRIVATE),
+  MRB_MT_ENTRY(mrb_f_defined_gvar,   MRB_SYM_Q(__defined_gvar),   MRB_ARGS_REQ(1) | MRB_MT_PRIVATE),
+  MRB_MT_ENTRY(mrb_f_defined_cvar,   MRB_SYM_Q(__defined_cvar),   MRB_ARGS_REQ(1) | MRB_MT_PRIVATE),
+  MRB_MT_ENTRY(mrb_f_defined_super,  MRB_SYM_Q(__defined_super),  MRB_ARGS_NONE() | MRB_MT_PRIVATE),
+  MRB_MT_ENTRY(mrb_eqq_m,                        MRB_OPSYM(eqq),        MRB_ARGS_REQ(1)),  /* 15.3.1.3.2  */
+  MRB_MT_ENTRY(mrb_obj_not_match,                MRB_OPSYM(nmatch),      MRB_ARGS_REQ(1)),  /* 11.4.4 c) */
+  MRB_MT_ENTRY(mrb_cmp_m,                        MRB_OPSYM(cmp),         MRB_ARGS_REQ(1)),
+  MRB_MT_ENTRY(mrb_f_block_given_p_m,    MRB_SYM_Q(block_given),                           MRB_ARGS_NONE() | MRB_MT_PRIVATE),  /* 15.3.1.3.6  */
+  MRB_MT_ENTRY(mrb_obj_class_m,                  MRB_SYM(class),                     MRB_ARGS_NONE()),  /* 15.3.1.3.7  */
+  MRB_MT_ENTRY(mrb_obj_clone,                    MRB_SYM(clone),                     MRB_ARGS_NONE()),  /* 15.3.1.3.8  */
+  MRB_MT_ENTRY(mrb_obj_dup,                      MRB_SYM(dup),                       MRB_ARGS_NONE()),  /* 15.3.1.3.9  */
+  MRB_MT_ENTRY(mrb_obj_equal_m,                  MRB_SYM_Q(eql),          MRB_ARGS_REQ(1)),  /* 15.3.1.3.10 */
+  MRB_MT_ENTRY(mrb_obj_freeze,                   MRB_SYM(freeze),                    MRB_ARGS_NONE()),
+  MRB_MT_ENTRY(mrb_obj_frozen,                   MRB_SYM_Q(frozen),                  MRB_ARGS_NONE()),
+  MRB_MT_ENTRY(mrb_obj_extend,                   MRB_SYM(extend),          MRB_ARGS_ANY()),  /* 15.3.1.3.13 */
+  MRB_MT_ENTRY(mrb_obj_hash,                     MRB_SYM(hash),                      MRB_ARGS_NONE()),  /* 15.3.1.3.15 */
+  MRB_MT_ENTRY(mrb_obj_init_copy,        MRB_SYM(initialize_copy),             MRB_ARGS_REQ(1) | MRB_MT_PRIVATE),  /* 15.3.1.3.16 */
+  MRB_MT_ENTRY(mrb_obj_inspect,                  MRB_SYM(inspect),                   MRB_ARGS_NONE()),  /* 15.3.1.3.17 */
+  MRB_MT_ENTRY(obj_is_instance_of,               MRB_SYM_Q(instance_of),  MRB_ARGS_REQ(1)),  /* 15.3.1.3.19 */
+  MRB_MT_ENTRY(mrb_obj_is_kind_of_m,             MRB_SYM_Q(is_a),         MRB_ARGS_REQ(1)),  /* 15.3.1.3.24 */
+  MRB_MT_ENTRY(mrb_f_block_given_p_m,    MRB_SYM_Q(iterator),                               MRB_ARGS_NONE() | MRB_MT_PRIVATE),  /* 15.3.1.3.25 */
+  MRB_MT_ENTRY(mrb_obj_is_kind_of_m,             MRB_SYM_Q(kind_of),      MRB_ARGS_REQ(1)),  /* 15.3.1.3.26 */
+  MRB_MT_ENTRY(mrb_false,                        MRB_SYM_Q(nil),                     MRB_ARGS_NONE()),  /* 15.3.1.3.32 */
+  MRB_MT_ENTRY(mrb_obj_id_m,                     MRB_SYM(object_id),                 MRB_ARGS_NONE()),  /* 15.3.1.3.33 */
+  MRB_MT_ENTRY(mrb_f_raise,              MRB_SYM(raise),                       MRB_ARGS_OPT(2) | MRB_MT_PRIVATE),  /* 15.3.1.3.40 */
+  MRB_MT_ENTRY(mrb_obj_remove_instance_variable, MRB_SYM(remove_instance_variable), MRB_ARGS_REQ(1)),  /* 15.3.1.3.41 */
+  MRB_MT_ENTRY(obj_respond_to,                   MRB_SYM_Q(respond_to), MRB_ARGS_ARG(1,1)),  /* 15.3.1.3.43 */
+  MRB_MT_ENTRY(mrb_any_to_s,                     MRB_SYM(to_s),                      MRB_ARGS_NONE()),  /* 15.3.1.3.46 */
+  MRB_MT_ENTRY(mrb_obj_ceqq,                     MRB_SYM(__case_eqq),     MRB_ARGS_REQ(1)),  /* internal */
+  MRB_MT_ENTRY(mrb_false,                MRB_SYM_Q(respond_to_missing),      MRB_ARGS_ARG(1,1) | MRB_MT_PRIVATE),
+  MRB_MT_ENTRY(mrb_obj_method_recursive_p,       MRB_SYM_Q(__method_recursive), MRB_ARGS_ARG(1,1)),
+#ifndef HAVE_MRUBY_IO_GEM
+  MRB_MT_ENTRY(mrb_p_m, MRB_SYM(p),     MRB_ARGS_ANY() | MRB_MT_PRIVATE),  /* 15.3.1.3.34 */
+  MRB_MT_ENTRY(mrb_print_m, MRB_SYM(print), MRB_ARGS_ANY() | MRB_MT_PRIVATE),  /* 15.3.1.3.35 */
+#endif
+};
+
+/* Public counterparts on `Kernel` itself, so that the qualified form
+   `Kernel.raise` works while the instance methods above stay private.
+   This is what `module_function` gives these methods in CRuby. */
+static const mrb_mt_entry kernel_module_function_entries[] = {
+  MRB_MT_ENTRY(mrb_f_block_given_p_m, MRB_SYM_Q(block_given), MRB_ARGS_NONE()),  /* 15.3.1.2.2  */
+  MRB_MT_ENTRY(mrb_f_block_given_p_m, MRB_SYM_Q(iterator),    MRB_ARGS_NONE()),  /* 15.3.1.2.5  */
+  MRB_MT_ENTRY(mrb_f_raise,           MRB_SYM(raise),      MRB_ARGS_OPT(2)),  /* 15.3.1.2.12 */
+#ifndef HAVE_MRUBY_IO_GEM
+  MRB_MT_ENTRY(mrb_p_m,               MRB_SYM(p),          MRB_ARGS_ANY()),
+  MRB_MT_ENTRY(mrb_print_m,           MRB_SYM(print),      MRB_ARGS_ANY()),
+#endif
+};
 
 void
 mrb_init_kernel(mrb_state *mrb)
@@ -553,37 +875,10 @@ mrb_init_kernel(mrb_state *mrb)
   struct RClass *krn;
 
   mrb->kernel_module = krn = mrb_define_module_id(mrb, MRB_SYM(Kernel));                                                    /* 15.3.1 */
-  mrb_define_class_method_id(mrb, krn, MRB_SYM_Q(block_given),        mrb_f_block_given_p_m,           MRB_ARGS_NONE());    /* 15.3.1.2.2  */
-  mrb_define_class_method_id(mrb, krn, MRB_SYM_Q(iterator),           mrb_f_block_given_p_m,           MRB_ARGS_NONE());    /* 15.3.1.2.5  */
-  mrb_define_class_method_id(mrb, krn, MRB_SYM(raise),                mrb_f_raise,                     MRB_ARGS_OPT(2));    /* 15.3.1.2.12 */
 
-  mrb_define_method_id(mrb, krn, MRB_OPSYM(eqq),                      mrb_eqq_m,                       MRB_ARGS_REQ(1));    /* 15.3.1.3.2  */
-  mrb_define_method_id(mrb, krn, MRB_OPSYM(cmp),                      mrb_cmp_m,                       MRB_ARGS_REQ(1));
-  mrb_define_method_id(mrb, krn, MRB_SYM_Q(block_given),              mrb_f_block_given_p_m,           MRB_ARGS_NONE());    /* 15.3.1.3.6  */
-  mrb_define_method_id(mrb, krn, MRB_SYM(class),                      mrb_obj_class_m,                 MRB_ARGS_NONE());    /* 15.3.1.3.7  */
-  mrb_define_method_id(mrb, krn, MRB_SYM(clone),                      mrb_obj_clone,                   MRB_ARGS_NONE());    /* 15.3.1.3.8  */
-  mrb_define_method_id(mrb, krn, MRB_SYM(dup),                        mrb_obj_dup,                     MRB_ARGS_NONE());    /* 15.3.1.3.9  */
-  mrb_define_method_id(mrb, krn, MRB_SYM_Q(eql),                      mrb_obj_equal_m,                 MRB_ARGS_REQ(1));    /* 15.3.1.3.10 */
-  mrb_define_method_id(mrb, krn, MRB_SYM(freeze),                     mrb_obj_freeze,                  MRB_ARGS_NONE());
-  mrb_define_method_id(mrb, krn, MRB_SYM_Q(frozen),                   mrb_obj_frozen,                  MRB_ARGS_NONE());
-  mrb_define_method_id(mrb, krn, MRB_SYM(hash),                       mrb_obj_hash,                    MRB_ARGS_NONE());    /* 15.3.1.3.15 */
-  mrb_define_method_id(mrb, krn, MRB_SYM(initialize_copy),            mrb_obj_init_copy,               MRB_ARGS_REQ(1));    /* 15.3.1.3.16 */
-  mrb_define_method_id(mrb, krn, MRB_SYM(inspect),                    mrb_obj_inspect,                 MRB_ARGS_NONE());    /* 15.3.1.3.17 */
-  mrb_define_method_id(mrb, krn, MRB_SYM_Q(instance_of),              obj_is_instance_of,              MRB_ARGS_REQ(1));    /* 15.3.1.3.19 */
-
-  mrb_define_method_id(mrb, krn, MRB_SYM_Q(is_a),                     mrb_obj_is_kind_of_m,            MRB_ARGS_REQ(1));    /* 15.3.1.3.24 */
-  mrb_define_method_id(mrb, krn, MRB_SYM_Q(iterator),                 mrb_f_block_given_p_m,           MRB_ARGS_NONE());    /* 15.3.1.3.25 */
-  mrb_define_method_id(mrb, krn, MRB_SYM_Q(kind_of),                  mrb_obj_is_kind_of_m,            MRB_ARGS_REQ(1));    /* 15.3.1.3.26 */
-  mrb_define_method_id(mrb, krn, MRB_SYM_Q(nil),                      mrb_false,                       MRB_ARGS_NONE());    /* 15.3.1.3.32 */
-  mrb_define_method_id(mrb, krn, MRB_SYM(object_id),                  mrb_obj_id_m,                    MRB_ARGS_NONE());    /* 15.3.1.3.33 */
-  mrb_define_method_id(mrb, krn, MRB_SYM(raise),                      mrb_f_raise,                     MRB_ARGS_ANY());     /* 15.3.1.3.40 */
-  mrb_define_method_id(mrb, krn, MRB_SYM(remove_instance_variable),   mrb_obj_remove_instance_variable,MRB_ARGS_REQ(1));    /* 15.3.1.3.41 */
-  mrb_define_method_id(mrb, krn, MRB_SYM_Q(respond_to),               obj_respond_to,                  MRB_ARGS_ARG(1,1));     /* 15.3.1.3.43 */
-  mrb_define_method_id(mrb, krn, MRB_SYM(to_s),                       mrb_any_to_s,                    MRB_ARGS_NONE());    /* 15.3.1.3.46 */
-  mrb_define_method_id(mrb, krn, MRB_SYM(__case_eqq),                 mrb_obj_ceqq,                    MRB_ARGS_REQ(1));    /* internal */
-  mrb_define_method_id(mrb, krn, MRB_SYM(__to_int),                   mrb_ensure_int_type,             MRB_ARGS_NONE());    /* internal */
-  mrb_define_method_id(mrb, krn, MRB_SYM_Q(respond_to_missing),       mrb_false,                       MRB_ARGS_ARG(1,1));
-  mrb_define_method_id(mrb, krn, MRB_SYM_Q(__inspect_recursive),      mrb_obj_inspect_recursive_p,     MRB_ARGS_NONE());
+  MRB_MT_INIT_ROM(mrb, krn, kernel_rom_entries);
+  MRB_MT_INIT_ROM(mrb, mrb_singleton_class_ptr(mrb, mrb_obj_value(krn)),
+                  kernel_module_function_entries);
 
   mrb_include_module(mrb, mrb->object_class, mrb->kernel_module);
 }

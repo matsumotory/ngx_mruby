@@ -8,6 +8,7 @@
 #define MRUBY_COMPILE_H
 
 #include "common.h"
+#include "mruby/mempool.h"
 
 /**
  * mruby Compiler
@@ -32,6 +33,7 @@ typedef struct mrb_ccontext {
   mrb_bool keep_lv:1;
   mrb_bool no_optimize:1;
   mrb_bool no_ext_ops:1;
+  mrb_bool no_return_value:1;
   const struct RProc *upper;
 
   size_t parser_nerr;
@@ -40,8 +42,8 @@ typedef struct mrb_ccontext {
 MRB_API mrb_ccontext* mrb_ccontext_new(mrb_state *mrb);
 MRB_API void mrb_ccontext_free(mrb_state *mrb, mrb_ccontext *cxt);
 MRB_API const char *mrb_ccontext_filename(mrb_state *mrb, mrb_ccontext *c, const char *s);
-MRB_API void mrb_ccontext_partial_hook(mrb_state *mrb, mrb_ccontext *c, int (*partial_hook)(struct mrb_parser_state*), void*data);
-MRB_API void mrb_ccontext_cleanup_local_variables(mrb_state *mrb, mrb_ccontext *c);
+MRB_API void mrb_ccontext_partial_hook(mrb_ccontext *c, int (*partial_hook)(struct mrb_parser_state*), void*data);
+MRB_API void mrb_ccontext_cleanup_local_variables(mrb_ccontext *c);
 
 /* compatibility macros */
 #define mrbc_context mrb_ccontext
@@ -52,10 +54,7 @@ MRB_API void mrb_ccontext_cleanup_local_variables(mrb_state *mrb, mrb_ccontext *
 #define mrbc_cleanup_local_variables mrb_ccontext_cleanup_local_variables
 
 /* AST node structure */
-typedef struct mrb_ast_node {
-  struct mrb_ast_node *car, *cdr;
-  uint16_t lineno, filename_index;
-} mrb_ast_node;
+typedef struct mrb_ast_node mrb_ast_node;
 
 /* lexer states */
 enum mrb_lex_state_enum {
@@ -80,49 +79,13 @@ struct mrb_parser_message {
   char* message;
 };
 
-#define STR_FUNC_PARSING 0x01
-#define STR_FUNC_EXPAND  0x02
-#define STR_FUNC_REGEXP  0x04
-#define STR_FUNC_WORD    0x08
-#define STR_FUNC_SYMBOL  0x10
-#define STR_FUNC_ARRAY   0x20
-#define STR_FUNC_HEREDOC 0x40
-#define STR_FUNC_XQUOTE  0x80
-
-enum mrb_string_type {
-  str_not_parsing  = (0),
-  str_squote   = (STR_FUNC_PARSING),
-  str_dquote   = (STR_FUNC_PARSING|STR_FUNC_EXPAND),
-  str_regexp   = (STR_FUNC_PARSING|STR_FUNC_REGEXP|STR_FUNC_EXPAND),
-  str_sword    = (STR_FUNC_PARSING|STR_FUNC_WORD|STR_FUNC_ARRAY),
-  str_dword    = (STR_FUNC_PARSING|STR_FUNC_WORD|STR_FUNC_ARRAY|STR_FUNC_EXPAND),
-  str_ssym     = (STR_FUNC_PARSING|STR_FUNC_SYMBOL),
-  str_ssymbols = (STR_FUNC_PARSING|STR_FUNC_SYMBOL|STR_FUNC_ARRAY),
-  str_dsymbols = (STR_FUNC_PARSING|STR_FUNC_SYMBOL|STR_FUNC_ARRAY|STR_FUNC_EXPAND),
-  str_heredoc  = (STR_FUNC_PARSING|STR_FUNC_HEREDOC),
-  str_xquote   = (STR_FUNC_PARSING|STR_FUNC_XQUOTE|STR_FUNC_EXPAND),
-};
-
-/* heredoc structure */
-struct mrb_parser_heredoc_info {
-  mrb_bool allow_indent:1;
-  mrb_bool remove_indent:1;
-  mrb_bool line_head:1;
-  size_t indent;
-  mrb_ast_node *indented;
-  enum mrb_string_type type;
-  const char *term;
-  int term_len;
-  mrb_ast_node *doc;
-};
-
 #define MRB_PARSER_TOKBUF_MAX (UINT16_MAX-1)
 #define MRB_PARSER_TOKBUF_SIZE 256
 
 /* parser structure */
 struct mrb_parser_state {
   mrb_state *mrb;
-  struct mrb_pool *pool;
+  mempool *pool;
   mrb_ast_node *cells;
   const char *s, *send;
 #ifndef MRB_NO_STDIO
@@ -141,7 +104,7 @@ struct mrb_parser_state {
   unsigned int cmdarg_stack;
   int paren_nest;
   int lpar_beg;
-  int in_def, in_single;
+  int in_def, in_single, in_kwarg;
   mrb_bool cmd_start:1;
   mrb_ast_node *locals;
 
@@ -163,6 +126,7 @@ struct mrb_parser_state {
   mrb_bool no_optimize:1;
   mrb_bool capture_errors:1;
   mrb_bool no_ext_ops:1;
+  mrb_bool no_return_value:1;
   const struct RProc *upper;
   struct mrb_parser_message error_buffer[10];
   struct mrb_parser_message warn_buffer[10];
@@ -170,7 +134,9 @@ struct mrb_parser_state {
   mrb_sym* filename_table;
   uint16_t filename_table_length;
   uint16_t current_filename_index;
+  uint16_t prev_file_lineno;    /* saved lineno before partial_hook file switch */
 
+  /* Variable-sized node management */
   mrb_ast_node *nvars;
 };
 
@@ -190,19 +156,45 @@ MRB_API struct mrb_parser_state* mrb_parse_nstring(mrb_state*,const char*,size_t
 MRB_API struct RProc* mrb_generate_code(mrb_state*, struct mrb_parser_state*);
 MRB_API mrb_value mrb_load_exec(mrb_state *mrb, struct mrb_parser_state *p, mrb_ccontext *c);
 
-/** program load functions
-* Please note! Currently due to interactions with the GC calling these functions will
-* leak one RProc object per function call.
-* To prevent this save the current memory arena before calling and restore the arena
-* right after, like so
-* int ai = mrb_gc_arena_save(mrb);
-* mrb_value status = mrb_load_string(mrb, buffer);
-* mrb_gc_arena_restore(mrb, ai);
-*/
+/**
+ * program load functions
+ *
+ * Please note! Currently due to interactions with the GC calling these functions will
+ * leak one RProc object per function call.
+ * To prevent this save the current memory arena before calling and restore the arena
+ * right after, like so
+ *
+ *      int ai = mrb_gc_arena_save(mrb);
+ *      mrb_value status = mrb_load_string(mrb, buffer);
+ *      mrb_gc_arena_restore(mrb, ai);
+ *
+ * Also, when called from a C function defined as a method, the current stack is destroyed.
+ * If processing continues after this function, the objects obtained from the arguments
+ * must be protected as needed before this function.
+ */
 #ifndef MRB_NO_STDIO
 MRB_API mrb_value mrb_load_file(mrb_state*,FILE*);
 MRB_API mrb_value mrb_load_file_cxt(mrb_state*,FILE*, mrb_ccontext *cxt);
 MRB_API mrb_value mrb_load_detect_file_cxt(mrb_state *mrb, FILE *fp, mrb_ccontext *c);
+
+/**
+ * Tests whether a stream that opened can actually be read.
+ *
+ * A directory opens for reading on POSIX systems and then fails every read
+ * with EISDIR, so a successful fopen() says nothing about whether the caller
+ * will get any bytes.  Call this on a freshly opened stream before handing it
+ * to one of the loaders above, to tell a file that cannot be read from one
+ * that is merely empty.
+ *
+ * It reads one byte and pushes it back, so the stream is left where it was
+ * found, and it asks nothing about the kind of file: a character device or a
+ * pipe answers false, the way an ordinary file does.
+ *
+ * @param file an open stream, positioned at the start.
+ * @return TRUE if reading the stream fails, FALSE if it yields bytes or is
+ *         at end of input.
+ */
+MRB_API mrb_bool mrb_stream_is_unreadable(FILE *file);
 #endif
 MRB_API mrb_value mrb_load_string(mrb_state *mrb, const char *s);
 MRB_API mrb_value mrb_load_nstring(mrb_state *mrb, const char *s, size_t len);

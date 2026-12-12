@@ -94,14 +94,13 @@ through PRs to this file. Read it before you change `src/`, `mrbgems/` or the bu
     session, as read from the diff (calls, allocations, copies).
   - The reviewer writes, for the scenario with the largest change and for
     each row that is not plain `ok` (an `ok (accepted: ...)` row
-    included): its base and head Ir per request without GC, and the change
-    in instructions per request and in percent. On `next`, the judged
-    number also leaves out the constant lookups that miss mruby's constant
-    cache; the mruby 3.3.0 of `master` has no such cache, so `master`
-    judges the number without GC ("Known differences" under "Performance
-    comparison with callgrind" in `docs/test/README.md`).
-  - A scenario at `WARN` (3% or more instructions per request without GC
-    than the base) or `FAIL` (5% or more) holds the merge until the owner
+    included): its base and head judged number (the column `judged`:
+    without the GC and the constant lookups that miss mruby's constant
+    cache, or without the GC only; "What it measures" under "Performance
+    comparison with callgrind" in `docs/test/README.md`), and the change in
+    instructions per request and in percent.
+  - A scenario at `WARN` (3% or more instructions per request of the judged
+    number than the base) or `FAIL` (5% or more) holds the merge until the owner
     accepts the difference on the PR; the session asks the owner. `ERROR`
     means that the scenario was not measured: fix the run or run it again.
   - The scenarios with an upstream vary with when the upstream's response
@@ -122,7 +121,7 @@ through PRs to this file. Read it before you change `src/`, `mrbgems/` or the bu
     owner's acceptance is in a comment on the PR, and the comment names the
     run, the scenario and its change. The line has the condition
     `pull-request`, the base branch, the PR's number, the scenario and an
-    allowance at or above the measured change without GC (for example
+    allowance at or above the measured change of the judged number (for example
     `pull-request master 812 auth 7`). The run of that push shows the row
     as accepted and passes ("In CI" under "Performance comparison with
     callgrind" in `docs/test/README.md`).
@@ -178,6 +177,17 @@ and builds rely on. It takes stability fixes
 that a configuration, script or build can observe only as far as the fix of a
 defect requires, with its entry under "Behavior changes: read before
 upgrading". New behavior, API cleanups and features go to `next`.
+
+Security comes before compatibility. A bundled component (mruby,
+ngx_devel_kit, an mrbgem that ngx_mruby builds) with a published
+vulnerability is updated, on every supported line, to a
+maintained version that fixes it. Compatibility is no reason to keep the old
+version, and neither is an analysis that ngx_mruby does not reach the defect:
+which Ruby code the users run cannot be known. On the v2 line, the
+incompatibilities that the update causes are defects of the update and are
+fixed in ngx_mruby (as `mrbgems/mruby3-compat` does for mruby 4.1), without
+bringing a fixed defect back. Only what cannot be restored goes to the
+release notes as a behavior change.
 
 - 2.x fixes: PR with base `master` until v3 is promoted (afterwards: base `v2.x`).
   A fix that also applies to v3 still goes to `master`; it reaches `next` when
@@ -828,6 +838,9 @@ sh test.sh
 - Edit `mruby/` or `dependence/ngx_devel_kit/` by hand. They are vendored with
   git subtree and updated only with `./update-mruby-subtree [ref]` and
   `./update-devkit-subtree [ref]` (see `docs/DEVELOPMENT.md`), in a PR of their own.
+  The Prism sources under `mruby/mrbgems/mruby-compiler/lib/prism`, which
+  mruby's tree has as a submodule, are vendored only with
+  `./vendor-mruby-prism`, right after the merge commit of an mruby update.
   - The one exception is the nginx complex value end code that the vendored
     ngx_devel_kit carries in `src/ndk_rewrite.c` and `src/ndk_rewrite.h`
     (`ndk_http_rewrite_value`), guarded by

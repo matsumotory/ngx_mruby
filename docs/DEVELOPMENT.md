@@ -84,22 +84,16 @@ context, not prerequisites for continuing work.
 
 ## Recommended development environment
 
-We use vagrant for development of ngx_mruby.
-
-You may want to develop in same development environment.
-
-### Setup development environment
+Any Linux or macOS with the packages that [docs/install](install/README.md)
+lists builds ngx_mruby and runs its tests. A container of ubuntu:22.04 gives a
+clean Linux, also on macOS:
 
 ```sh
 cd ngx_mruby
-vagrant up       # run provisioner automatically
-vagrant ssh
-```
-
-### Test in development environment using ubuntu 18.04
-
-```sh
-cd ngx_mruby/
+docker run --rm -it -v "$PWD":/work -w /work ubuntu:22.04 bash
+apt-get update
+apt-get install -y build-essential rake ruby bison git gperf wget \
+    ca-certificates curl zlib1g-dev libpcre3-dev libssl-dev
 sh test.sh
 ```
 
@@ -133,6 +127,104 @@ If you want to update to a specific commit, you can specify a ref.
 ```sh
 sh update-mruby-subtree REF
 ```
+
+The script runs `git subtree pull --prefix=mruby --squash dep-mruby REF`, so
+the merge starts from the last subtree squash in the history of `mruby/`.
+When that squash is old, or when `mruby/` was changed by commits that were
+not subtree pulls, the pull stops with conflicts under `mruby/`. Do not
+resolve them by hand (files under `mruby/` are never edited by hand).
+Instead, inside the merge that stopped, replace the subtree with the exact
+tree of the ref, and commit the merge:
+
+```sh
+git rm -r -q --cached mruby
+rm -rf mruby
+git read-tree --prefix=mruby/ -u REF^{tree}
+```
+
+Use the commit id for `REF` here if the tag was not fetched as a local tag;
+`update-mruby-subtree` fetches the ref only into `FETCH_HEAD`. `git read-tree`
+writes every file of the tree, also the ones that `.gitignore` of this
+repository would keep out of a `git add` (for example `mruby/Makefile` and
+files under `mruby/lib/mruby/build/`). Before you commit, check that the
+index holds the tree of the ref under `mruby/`; the two commands must print
+the same id:
+
+```sh
+git write-tree --prefix=mruby/
+git rev-parse REF^{tree}
+```
+
+Then commit the merge, and put the two ids in the commit message:
+
+```sh
+git commit
+```
+
+After the commit, `git rev-parse HEAD:mruby` prints the same id.
+
+The squash commit that `git subtree` made is the second parent of the merge
+and records `git-subtree-split: <commit of REF>`, so the next update merges
+from that commit instead of the older squash. Commit the merge alone, with
+nothing outside `mruby/`, and make the build changes in the commits that
+follow.
+
+### Prism
+
+Since mruby 4.1, the mruby compiler is built on
+[Prism](https://github.com/ruby/prism), and the tree of mruby has
+`mrbgems/mruby-compiler/lib/prism` as a git submodule. The subtree merge
+brings only the gitlink of that submodule, so after the merge `mruby/` has
+no Prism sources, and the mruby build stops at
+`git submodule update --init lib/prism`. Right after the merge commit, run
+[vendor-mruby-prism](../vendor-mruby-prism) and commit its result alone:
+
+```sh
+sh vendor-mruby-prism
+git commit
+```
+
+The script reads the commit of ruby/prism from the gitlink in `HEAD`,
+fetches that commit, replaces the gitlink with the files of that commit
+that the build of mruby-compiler reads (`src/`, `include/`, `config.yml`,
+`templates/template.rb` with the templates of the files that it renders,
+and `LICENSE.md`), stages them, and stops unless each staged file is the
+same blob as in that commit. Put the commit of ruby/prism in the commit
+message. To vendor another commit of ruby/prism, give it as the argument
+(`sh vendor-mruby-prism COMMIT`).
+
+At the next `update-mruby-subtree`, this repository has files where the
+tree of mruby has the gitlink. When the new ref names the same commit of
+ruby/prism, the merge keeps the vendored files. When it names another
+commit, the merge changes the gitlink on one side and the vendored files on
+the other, and can stop with a conflict at that path. In both cases, finish
+the merge with the `git read-tree` steps above, which give `mruby/` the
+exact tree of the ref with its gitlink, and then run `vendor-mruby-prism`
+again.
+
+The core gems that ngx_mruby builds are named in
+[mrbgems/ngx-mruby-core.gembox](../mrbgems/ngx-mruby-core.gembox), so an
+update does not change them by itself: the mruby build stops when a named gem
+is not in the new `mruby/mrbgems`, and a gem that the new mruby adds is not
+built until it is named there. These files hold what the default build had
+with mruby 3.3 and does not have with the bundled mruby: the gems
+[mrbgems/mruby3-compat](../mrbgems/mruby3-compat) (the behavior of mruby 3.3
+for scripts and for gems written in C; its README lists it),
+[mrbgems/v2-compat](../mrbgems/v2-compat) (`ENV`, `Process` and the methods of
+`Kernel` that came from gems of iij),
+[mrbgems/onig-regexp-compat](../mrbgems/onig-regexp-compat) and
+[mrbgems/mruby-print](../mrbgems/mruby-print), the headers in
+`mrbgems/include`, and
+[mrbgems/v2-build.rb](../mrbgems/v2-build.rb), with which a `build_config.rb`
+written for mruby 3.3 still builds. Check after an update that each part is
+still needed and still works, also with the `build_config.rb` of v2.7.22.
+`mrbgems/mruby3-compat/headers` stands in front of headers of mruby and Prism
+and redefines macros of them: read `mruby/include/mruby/proc.h`,
+`mruby/include/mruby/class.h`, `mruby/mrbgems/mruby-compiler/src/compile.c`
+(its call of `pm_parse()`) and `lex_mode_pop()` of Prism for changes. The cases
+of `test/t/cases/mruby3_compat.rb` fail when one of them no longer applies.
+
+After the update, remove `mruby/build` and build with `sh test.sh`.
 
 ## Updating ngx_devel_kit
 
@@ -288,9 +380,9 @@ The owner checks that all of these hold and gives the go before step 1:
      `archive/master.zip` in `docs/install/README.md`;
    - adds `-b v2.x` to the clones of the default branch
      (`git clone https://github.com/matsumotory/ngx_mruby.git` without `-b`)
-     in `docs/install/README.md`, `Dockerfile` and `misc/provision.sh`.
-     Without it, a 2.x user who follows the install guide on `v2.x`, or builds
-     the Dockerfile from a `v2.x` checkout, gets 3.x;
+     in `docs/install/README.md` and `Dockerfile`. Without it, a 2.x user who
+     follows the install guide on `v2.x`, or builds the Dockerfile from a
+     `v2.x` checkout, gets 3.x;
    - points its copies of `site-v2.yml` and `site-dispatch.yml`, which run
      only for `master`, at `v2.x`, and makes the dispatch start `site.yml`
      with `--ref master`, so that a change to the 2.x documentation still

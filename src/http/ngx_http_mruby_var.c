@@ -12,6 +12,7 @@
 #include <ngx_log.h>
 #include <mruby/array.h>
 #include <mruby/error.h>
+#include <mruby/presym.h>
 #include <mruby/string.h>
 
 /**
@@ -19,18 +20,16 @@
  * http://nginx.org/en/docs/varindex.html
  */
 
-static mrb_value ngx_mrb_var_get(mrb_state *mrb, mrb_value self, const char *c_name, size_t c_len,
+// c_name is the name in lowercase, and key its hash (ngx_hash_strlow)
+static mrb_value ngx_mrb_var_get(mrb_state *mrb, mrb_value self, const char *c_name, size_t c_len, ngx_uint_t key,
                                  ngx_http_request_t *r)
 {
   ngx_http_variable_value_t *var;
   ngx_str_t ngx_name;
 
-  ngx_uint_t key;
-
   ngx_name.len = c_len;
   ngx_name.data = (u_char *)c_name;
 
-  key = ngx_hash_strlow(ngx_name.data, ngx_name.data, ngx_name.len);
   var = ngx_http_get_variable(r, &ngx_name, key);
   if (var == NULL) {
     // c_name has no NUL byte at its end: log c_len bytes of it
@@ -49,7 +48,7 @@ static mrb_value ngx_mrb_var_get(mrb_state *mrb, mrb_value self, const char *c_n
 
 static mrb_value ngx_mrb_var_to_s(mrb_state *mrb, void *userdata)
 {
-  mrb_value v = mrb_funcall(mrb, *(mrb_value *)userdata, "to_s", 0);
+  mrb_value v = mrb_funcall_id(mrb, *(mrb_value *)userdata, MRB_SYM(to_s), 0);
 
   return mrb_ensure_string_type(mrb, v);
 }
@@ -170,21 +169,34 @@ static mrb_value ngx_mrb_var_method_missing(mrb_state *mrb, mrb_value self)
 {
   mrb_sym name;
   mrb_int alen, len, start, end;
-  mrb_value *a, s_name;
+  const mrb_value *a;
   const char *p;
   char *c_name;
+  ngx_uint_t key;
   ngx_http_request_t *r;
 
   r = ngx_mrb_get_request_or_raise(mrb);
 
-  // get var symble from method_missing(sym, *args)
-  mrb_get_args(mrb, "n*", &name, &a, &alen);
+  // get var symble from method_missing(sym, *args). The VM passes the name as
+  // a Symbol, and then the arguments are read where they are: the parser of
+  // mrb_get_args() would cost as much as the rest of this function. Anything
+  // else, such as keywords, goes through mrb_get_args().
+  alen = mrb_get_argc(mrb);
+  a = mrb_get_argv(mrb);
+  if (alen > 0 && !mrb->c->ci->kw && mrb_symbol_p(a[0])) {
+    name = mrb_symbol(a[0]);
+    a++;
+    alen--;
+  } else {
+    mrb_get_args(mrb, "n*!", &name, &a, &alen);
+  }
 
-  s_name = mrb_sym_str(mrb, name);
-  p = RSTRING_PTR(s_name);
-  len = RSTRING_LEN(s_name);
+  // p is the name that the mrb_state keeps for the symbol, or a buffer of the
+  // mrb_state for a short name, which the next call of mrb_sym_name_len()
+  // overwrites: it is copied before any other call of mruby
+  p = mrb_sym_name_len(mrb, name, &len);
 
-  if (len == 0) {
+  if (p == NULL || len == 0) {
     ngx_mrb_var_no_variable_error(mrb, name, a, alen);
   }
 
@@ -196,8 +208,8 @@ static mrb_value ngx_mrb_var_method_missing(mrb_state *mrb, mrb_value self)
                     __LINE__);
       return mrb_nil_value();
     }
-    ngx_memcpy(c_name, p, len);
-    return ngx_mrb_var_get(mrb, self, c_name, len, r);
+    key = ngx_hash_strlow((u_char *)c_name, (u_char *)p, len);
+    return ngx_mrb_var_get(mrb, self, c_name, len, key, r);
   }
 
   /*
@@ -269,7 +281,7 @@ static mrb_value ngx_mrb_var_set_func(mrb_state *mrb, mrb_value self)
   ngx_uint_t hash;
   mrb_value k;
   mrb_value o;
-  u_char *keyp, *lowkey, *valp;
+  u_char *lowkey, *valp;
 
   mrb_get_args(mrb, "oo", &k, &o);
   // a name or a value that cannot be converted to a String raises the
@@ -287,14 +299,6 @@ static mrb_value ngx_mrb_var_set_func(mrb_state *mrb, mrb_value self)
   key.len = RSTRING_LEN(k);
   val.data = (u_char *)RSTRING_PTR(o);
   val.len = RSTRING_LEN(o);
-
-  /* RSTRING_PTR(k) is not always null-terminated */
-  keyp = ngx_palloc(r->pool, key.len + 1);
-  if (keyp == NULL) {
-    ngx_log_error(NGX_LOG_ERR, r->connection->log, 0, "%s ERROR %s:%d: memory allocate failed", MODULE_NAME, __func__,
-                  __LINE__);
-    goto ARENA_RESTOR_AND_ERROR;
-  }
 
   /* RSTRING_PTR(o) is not always null-terminated */
   valp = ngx_palloc(r->pool, val.len + 1);
@@ -317,20 +321,20 @@ static mrb_value ngx_mrb_var_set_func(mrb_state *mrb, mrb_value self)
     goto ARENA_RESTOR_AND_ERROR;
   }
 
-  ngx_cpystrn(keyp, key.data, key.len + 1);
   /* copy the whole value; ngx_cpystrn stops at an embedded NUL and would leave
    * the rest of valp uninitialised while vv->len keeps the full length */
   ngx_memcpy(valp, val.data, val.len);
   valp[val.len] = '\0';
 
+  /* the log lines below end the name at a NUL byte, as "%s" does */
   hash = ngx_hash_strlow(lowkey, key.data, key.len);
   cmcf = ngx_http_get_module_main_conf(r, ngx_http_core_module);
   v = ngx_hash_find(&cmcf->variables_hash, hash, lowkey, key.len);
 
   if (v) {
     if (!(v->flags & NGX_HTTP_VAR_CHANGEABLE)) {
-      ngx_log_error(NGX_LOG_ERR, r->connection->log, 0, "%s ERROR %s:%d: %s not changeable", MODULE_NAME, __func__,
-                    __LINE__, keyp);
+      ngx_log_error(NGX_LOG_ERR, r->connection->log, 0, "%s ERROR %s:%d: %*s not changeable", MODULE_NAME, __func__,
+                    __LINE__, ngx_strnlen(key.data, key.len), key.data);
       goto ARENA_RESTOR_AND_ERROR;
     } else if (v->set_handler) {
       vv = ngx_palloc(r->pool, sizeof(ngx_http_variable_value_t));
@@ -342,8 +346,8 @@ static mrb_value ngx_mrb_var_set_func(mrb_state *mrb, mrb_value self)
     } else if (v->flags & NGX_HTTP_VAR_INDEXED) {
       vv = &r->variables[v->index];
     } else {
-      ngx_log_error(NGX_LOG_ERR, r->connection->log, 0, "%s ERROR %s:%d: %s is not assinged", MODULE_NAME, __func__,
-                    __LINE__, keyp);
+      ngx_log_error(NGX_LOG_ERR, r->connection->log, 0, "%s ERROR %s:%d: %*s is not assinged", MODULE_NAME, __func__,
+                    __LINE__, ngx_strnlen(key.data, key.len), key.data);
       goto ARENA_RESTOR_AND_ERROR;
     }
     vv->valid = 1;
@@ -358,13 +362,13 @@ static mrb_value ngx_mrb_var_set_func(mrb_state *mrb, mrb_value self)
     if (v->set_handler) {
       v->set_handler(r, vv, v->data);
     }
-    ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "%s INFO %s:%d: set variable key:%s val:%s", MODULE_NAME,
-                  __func__, __LINE__, keyp, valp);
+    ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "%s INFO %s:%d: set variable key:%*s val:%s", MODULE_NAME,
+                  __func__, __LINE__, ngx_strnlen(key.data, key.len), key.data, valp);
     return mrb_str_new(mrb, (char *)vv->data, vv->len);
   }
 
-  ngx_log_error(NGX_LOG_ERR, r->connection->log, 0, "%s ERROR %s:%d: %s is not found", MODULE_NAME, __func__, __LINE__,
-                keyp);
+  ngx_log_error(NGX_LOG_ERR, r->connection->log, 0, "%s ERROR %s:%d: %*s is not found", MODULE_NAME, __func__, __LINE__,
+                ngx_strnlen(key.data, key.len), key.data);
 
 ARENA_RESTOR_AND_ERROR:
   return mrb_nil_value();
