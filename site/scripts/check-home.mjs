@@ -62,6 +62,12 @@ function checkHome(tree, lang, release, prerelease, problem) {
   }
   const hero = nodes.find((e) => hasClass(e, 'v3-intro')) ?? {};
   const heroLinks = linksIn(hero);
+  for (const href of [docIndex, v2Index]) {
+    const link = heroLinks.find((e) => hasClass(e, 'release-docs') && e.properties.href === href);
+    if (!link || !link.properties.ariaLabel?.includes(textContent(link).trim())) {
+      problem(`the release link for ${href} must include its visible text in its accessible name`);
+    }
+  }
   for (const href of ['#install-title', docIndex]) {
     if (!heroLinks.some((a) => a.properties.href === href)) problem(`the hero has no action for ${href}`);
   }
