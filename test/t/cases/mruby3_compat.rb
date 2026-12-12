@@ -59,6 +59,8 @@ mruby3_compat_cases = [
   ['srand', 'srand(5); [rand(100), rand(100), Random.rand(10), srand(6)].join(" ")', '79 98 7 548259947'],
   ['shuffle and sample with a seeded Random', '[[1, 2, 3, 4, 5].shuffle(random: Random.new(1)), [1, 2, 3, 4, 5].sample(random: Random.new(1)), [1, 2, 3, 4, 5].sample(3, random: Random.new(7))].inspect', '[[4, 2, 5, 3, 1], 1, [1, 3, 5]]'],
 
+  ['Complex#fdiv of zero', '[Complex(1, 2).fdiv(0), Complex(1, 2).fdiv(4)].join(" ")', 'Infinity+Infinity*i 0.25+0.5i'],
+
   # Strings
   ['sprintf with a % at the end', '[sprintf("100%"), sprintf("%d%", 5), "%d%%" % 6, "%s%" % "a"].join(" ")', '100% 5% 6% a%'],
   ['String#valid_encoding?', '["a", "\xff"].map { |s| s.valid_encoding? }.join(",")', 'true,true'],
@@ -72,7 +74,14 @@ mruby3_compat_cases = [
   ['Array#concat', '[[1].concat([2], [3]), [1].concat].inspect', '[[1, 2, 3], [1]]'],
   ['Hash#merge without an argument', 'h = {a: 1}; [h.merge, h.update, h.merge!].inspect', '[{:a=>1}, {:a=>1}, {:a=>1}]'],
   ['Hash#default_proc= with a Method', 'class M3Call; def call(h, k); "#{k}!"; end; end; h = {}; h.default_proc = M3Call.new; h[:a]', 'a!'],
+  ['nil as the level of Array#flatten', 'a = [1, [2, [3]]]; [a.flatten(nil), a.flatten(1), a.dup.flatten!(nil), [1].flatten!(nil), {a: [1]}.flatten(nil)].inspect', '[[1, 2, 3], [1, 2, [3]], [1, 2, 3], nil, [:a, 1]]'],
+  ['nil as the number of Array#last', '[[1, 2].last(nil), [1, 2].last(1), [1, 2].last, [].last].inspect', '[[], [2], 2, nil]'],
+  ['nil as the separator of Set#join', '[Set.new([1, 2]).join(nil), Set.new([1, 2]).join("-"), Set.new([1, 2]).join].join(",")', '12,1-2,12'],
   ['Set#flatten_merge', 'Set.new([1]).flatten_merge(Set.new([2, Set.new([3])])).to_a.inspect', '[1, 2, 3]'],
+
+  # Symbols and files
+  ['more than 4096 symbols', 's = "m3_symbol_0000"; a = []; 4200.times { a << s.succ!.to_sym }; [a.size, a[0], a[-1]].inspect', '[4200, :m3_symbol_0001, :m3_symbol_4200]'],
+  ['nil as the directory of File.expand_path', '[File.expand_path("/a/../b", nil), File.expand_path("c", "/a")].join(",")', '/b,/a/c'],
 
   # The compiler
   ['a constant in a method', 'class M3Const; def m; LIMIT = 3; end; end; M3Const.new.m; M3Const::LIMIT', '3'],
