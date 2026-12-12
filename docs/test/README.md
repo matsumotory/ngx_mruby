@@ -515,7 +515,7 @@ only the standard library of Python 3.
 ## The 2.x pages of the site
 
 The site ngx.mruby.org is built on `next` (`site/` there, and
-`docs/proposals/site.md` there for the plan). Its 2.x pages under `/v2/`
+`site/README.md` there for how it is built). Its 2.x pages under `/v2/`
 are built from `docs/` of this branch. A pull request to `master` runs no
 job for them. The CI policy adopted on 2026-11-02 keeps checks that run
 locally out of pull request CI; the site's build and deployment run on
