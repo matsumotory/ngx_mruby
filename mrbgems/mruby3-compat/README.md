@@ -131,7 +131,7 @@ and reload), except for code that a script passes to `eval`:
 | `foo(1;)`, `[1;]` | `unexpected ';'` | remove the `;` |
 | `obj[1, b: 2] = 3`, `obj[1, &blk] = 3` | `unexpected keyword arg given in index assignment` | `obj[1, { b: 2 }] = 3` |
 | `foo "a" { }` | `unexpected '{' after a method call without parenthesis` | `foo("a") { }` |
-| 52 blocks in each other (mruby 3.3: 64), 85 conditions with `if` (127) or 85 calls with parentheses (253); an `if` in a block counts for both, so that 32 such pairs fail (43) | `nesting too deep` | fewer levels |
+| from 52 blocks in each other on (mruby 3.3: 64), from 85 conditions with `if` on (127) and from 85 calls with parentheses on (253); an `if` in a block counts for both, so that 32 such pairs fail (43) | `nesting too deep` | fewer levels |
 
 The text of every other syntax error is different as well. The file in it is
 the same, and so is the line, except for code that is not closed: a missing
