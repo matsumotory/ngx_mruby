@@ -53,6 +53,8 @@ protocol client. You can easily get SSL certificates from [Let’s Encrypt](http
 
 `Nginx::SSL::ACME::Client` speaks ACMEv1, which Let’s Encrypt fully turned off on 1 June 2021 ([End of Life Plan for ACMEv1](https://community.letsencrypt.org/t/end-of-life-plan-for-acmev1/88430)), so it gets no certificate from Let’s Encrypt. The helpers for the dehydrated ACME client (`Nginx::SSL::ACME::Dehydrated`) do not use it.
 
+`Nginx::SSL::ACME::Dehydrated#auto_cert_deploy` runs dehydrated for the server name that was given to `.new`. The name has to be a DNS host name: labels of letters, digits and hyphens, separated by dots, with no hyphen at the start or the end of a label, at most 63 characters in a label and 253 in the name; one dot at the end is allowed. For any other name, and when the client sent no server name, the method raises before it runs dehydrated, and the TLS handshake fails unless the handler rescues the exception. It does not ask whether you want a certificate for the name: list your names in the third argument of `.new` and call `#allow_domain?` first, as [test/conf/auto-ssl/nginx.conf.dehydrated_example](https://github.com/matsumotory/ngx_mruby/blob/master/test/conf/auto-ssl/nginx.conf.dehydrated_example) does.
+
 It is still in early development phase.
 See script files in [mrbgems/auto-ssl/mrblib](https://github.com/matsumotory/ngx_mruby/tree/master/mrbgems/auto-ssl/mrblib)
 for APIs.
