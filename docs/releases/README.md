@@ -495,8 +495,8 @@ hand, as a list of the pages to open and what to press on each, the advisory
 page and nothing else.
 
 With the repository's everyday settings, GitHub refuses the merge of step 2.
-The session prepares it, and asks for the go-ahead only when the merge will
-go through:
+The session prepares it, and asks for the go-ahead only when nothing but the
+ruleset stands in the way of the merge:
 
 - The merge is made on the page of the advisory
   (`https://github.com/matsumotory/ngx_mruby/security/advisories/<id>`),
@@ -607,7 +607,8 @@ go through:
 - The publication of the advisory deletes the private fork, and with it the
   pull request whose body holds the local runs and the review. The session
   saves that body first, in a file that is not committed, and quotes the
-  runs and the review in the pull request that adds the advisory id.
+  runs and the review in the pull request that adds the advisory id, within
+  what the published advisory and the public fix disclose.
 - After the release, the session asks for the go-ahead to publish the
   advisory, and whether to request a CVE ID, and publishes it on the same
   page with "Publish advisory" at the bottom
