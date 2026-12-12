@@ -75,6 +75,24 @@ check.call('a match in the block of gsub') { 'a1b2'.gsub(/[a-z]\d/) { |m| m =~ /
 check.call('gsub without a match') { 'zz' =~ /(z)/; 'ab'.gsub(/(\d)/, 'x'); [$~, $1] }
 check.call('scan with a block') { r = []; 'abc'.scan(/(b)/) { r << $1 << $& }; r }
 
+# The blocks of String#gsub and #scan with several matches: each call of the
+# block reads the groups of its own match.
+check.call('gsub, several matches') { 'a1b2'.gsub(/([a-z])(\d)/) { $2 + $1 } }
+check.call('gsub!, several matches') { s = 'a1b2'; s.gsub!(/([a-z])(\d)/) { $2 + $1 }; s }
+check.call('gsub, $& of each match') { 'a1b2'.gsub(/[a-z]\d/) { "<#{$&}>" } }
+check.call('gsub, $+ of each match') { 'a1b2'.gsub(/([a-z])(\d)/) { $+ } }
+check.call('gsub, $10 of each match') { 'abcdefghijklmnopqrst'.gsub(/(.)(.)(.)(.)(.)(.)(.)(.)(.)(.)/) { $10 } }
+check.call('gsub with a lookbehind') { 'a1b2'.gsub(/(?<=[a-z])(\d)/) { "<#{$1}>" } }
+check.call('gsub, a group of some matches') { r = []; 'ab1c'.gsub(/([a-z])|(\d)/) { r << [$1, $2]; '' }; r }
+check.call('gsub, empty matches') { 'ab'.gsub(/(x*)/) { "[#{$1}|#{$&}]" } }
+check.call('gsub, named groups') { '2026-12 2027-01'.gsub(/(?<year>\d+)-(?<month>\d+)/) { "#{$2}/#{$1}" } }
+check.call('gsub, a multibyte string') { 'あ1い2'.gsub(/([あ-ん])(\d)/) { $2 + $1 } == '1あ2い' }
+check.call('gsub, the positions in $~') do
+  'a1b2'.gsub(/(?<=[a-z])(?<digit>\d)/) { m = $~; "<#{m.string.byteslice(m.begin(:digit), m.end(:digit) - m.begin(:digit))}>" }
+end
+check.call('scan, several matches') { r = []; 'a1b2'.scan(/([a-z])(\d)/) { r << [$&, $1, $2, $+, $`, $'] }; r }
+check.call('a new String at each read') { 'ab' =~ /(b)/; $1 << 'X'; $1 }
+
 # The constants.
 check.call('constants') { [re.class == Regexp, re.match(path).class == MatchData] }
 
