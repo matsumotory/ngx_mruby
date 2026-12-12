@@ -54,8 +54,13 @@ Methods:
   Ruby code, so that they can wait in `Nginx::Async.sleep` and
   `Nginx::Async::HTTP.sub_request`. `Array.new(-1)` raises `ArgumentError`.
 - `find` and `sort_by` of a subclass of Array go through the `each` that it
-  defines. `each`, `fetch`, `select!` and the like do not call the `[]` that a
-  subclass of Array defines, and `Hash#fetch` not the one of a subclass of Hash.
+  defines.
+- No method of Array, Hash and String calls the `[]` that a script defines for
+  the object or for an argument, so that such a `[]` can use them: in mruby 4.1
+  itself, `each`, `fetch`, `dig`, `transform_values`, `merge` with a block and
+  others do ("How it works" below). It can be defined in a subclass, in
+  Array, Hash or String, in a module that they include, or for one object. The
+  exception is a module that defines its `[]` after a class has included it.
 - `private` and `protected` change nothing, and every method can be called with
   a receiver: `obj.sprintf(...)`, `Object.remove_const(:X)`, `obj.initialize`.
 - `include`, `prepend` and `extend` call the `append_features`,
@@ -74,6 +79,8 @@ Methods:
   `Hash#update`, `Array#concat` and `String#concat` take any number of
   arguments, also none; `Hash#default_proc=` takes any object with a method
   `call`, and `Hash#default_proc` then returns a Proc that calls it.
+- `Array#fill(obj, start)` changes nothing when `start` is behind the end, and
+  `uniq` with a block gives an Array for a subclass as well.
 - `nil` can stand for an argument that is left out in `flatten(nil)`,
   `flatten!(nil)`, `Set#join(nil)` and `File.expand_path(path, nil)`, and
   `Array#last(nil)` is `[]`. `Complex#fdiv(0)` has infinite parts.
@@ -93,6 +100,8 @@ Syntax (the parser of mruby 4.1 is Prism):
   `x = if a then return 1 else return 2 end`.
 - `/(?<name>...)/ =~ string` makes no local variable `name`, and `it` is the name
   of a method.
+- `ensure` without statements changes nothing: the value or the exception of the
+  body stays.
 - A range and a regular expression in a condition are true (`if 1..3`).
 - A regular expression that the engine refuses raises `RegexpError` when it
   runs, and not a syntax error.
@@ -122,7 +131,7 @@ and reload), except for code that a script passes to `eval`:
 | `foo(1;)`, `[1;]` | `unexpected ';'` | remove the `;` |
 | `obj[1, b: 2] = 3`, `obj[1, &blk] = 3` | `unexpected keyword arg given in index assignment` | `obj[1, { b: 2 }] = 3` |
 | `foo "a" { }` | `unexpected '{' after a method call without parenthesis` | `foo("a") { }` |
-| more than about 80 levels of calls, conditions or blocks in each other (mruby 3.3: 120 or more) | `nesting too deep` | fewer levels |
+| 52 blocks in each other (mruby 3.3: 64), 85 conditions with `if` (127) or 85 calls with parentheses (253); an `if` in a block counts for both, so that 32 such pairs fail (43) | `nesting too deep` | fewer levels |
 
 The text of every other syntax error is different as well. The file in it is
 the same, and so is the line, except for code that is not closed: a missing
@@ -152,13 +161,22 @@ When the script runs:
   `Float::NAN`, bit operations with integers above 64 bits, `-7.divmod(1.5)`,
   `15.round(-1)`, `1e100.to_s`, `Array#flatten(-1)`, `"1.9".succ` (`"2.0"`, and
   not `"1.10"`), `{ |a, | }` with an Array (its first element), `begin ... end
-  until true` (runs once), `x&.n += 1` for `nil`, and `module_function` without
-  arguments.
-- `obj[key]` calls the `[]` that a script defines in Hash, Array, String or a
-  subclass. `include?`, `min`, `max` and `count` of an Array do not go through an
-  `each` that a subclass defines.
+  until true` (runs once), `break` of a `while` loop in `begin ... ensure` (the
+  statements of `ensure` ran twice), `x&.n += 1` for `nil`, `module_function`
+  without arguments, and `to_a`, `entries` and `union` of a subclass of Array
+  and `except` of one of Hash (an Array and a Hash).
+- In the block of `String#gsub`, `#gsub!` and `#scan`, `$1`, `$&` and the like
+  are those of the current match, where they kept the values of the first one,
+  and they follow an assignment to `$~`
+  ([onig-regexp-compat](../onig-regexp-compat/mrblib/onig_regexp.rb)).
+- `obj[key]` in a script calls the `[]` that a script defines in Hash, Array,
+  String or a subclass. `include?`, `min`, `max` and `count` of an Array do not
+  go through an `each` that a subclass defines.
 - `sprintf("%.1f", 4.25)` is `4.2`: a tie is rounded to the even digit, as in C
   and Ruby. mruby 3.3 gave `4.3`, and for other ties the lower digit.
+- `Array#rindex` with an argument and a block uses the block, where it used the
+  argument. `String#partition` and `#rpartition` give a separator of a subclass
+  of String as a String.
 - The order of `instance_variables`, of the instance variables in
   `Object#inspect`, and of `methods` and `constants`.
 - More calls with arguments of a wrong type or number raise, or raise another
@@ -191,7 +209,16 @@ change; see `doc/mruby3.4.md`, `doc/mruby4.0.md` and `NEWS.md` of mruby.
   `pm_parse()` and changes the tree that it returns, and `mruby.h` and
   `mruby/data.h` are for the gems that are not mruby's own. The files include
   the originals with `#include_next`, which GCC and Clang have.
+- `src/aref.c` keeps the `[]` of a script away from the methods of mruby. Many of
+  them are Ruby code, which the VM of mruby 4.1 runs with the `[]` of the object
+  for every `self[key]` and `other[key]`. When a class, a module or an object
+  gets a `[]`, a C function takes its place. It gives the element to `obj[key]`
+  in Ruby code that is compiled into the build, and runs the method of the
+  script for every other caller, which costs such a call about 240 instructions
+  more on arm64. Objects without such a `[]` do not reach it.
 
 The directory `mruby/` is not changed. The tests are in
-`test/t/cases/mruby3_compat.rb`, with a C extension in
+`test/t/cases/mruby3_compat.rb`, which also calls every public method of Array,
+Hash and String for a subclass with a `[]`
+(`test/t/cases/_mruby3_compat_aref.rb`), with a C extension in
 `test/mrbgems/mruby3-compat-ext`.
