@@ -4407,14 +4407,18 @@ checking whether a decision fits the evidence and requirements.
   performance lane brings measurement and CI without Nginx::Debug (#601).
   The selected site specimens are recorded in the site design (#607).
 
+- **2026-12-12.** The English and Japanese site design in
+  [#1002](https://github.com/matsumotory/ngx_mruby/pull/1002) passed the
+  [rendered design review](../site/DESIGN.md#site-design-acceptance).
+  The home page separates version selection from the gateway introduction.
+  Both documentation indexes group guides by task. Both versions have
+  localized page descriptions and links to their sitemaps in `robots.txt`.
+  The pull request tracks the checks and deployment to ngx.mruby.org.
+
 ## Work in progress
 
-The site refresh in [#1002](https://github.com/matsumotory/ngx_mruby/pull/1002)
-(`codex/site-reading-refresh` to `next`) is a draft. It
-separates version selection from the gateway introduction, groups the
-English and Japanese documentation by task, and adds page descriptions
-and sitemap discovery for both versions. Publication awaits the
-[rendered design review](../site/DESIGN.md#site-design-acceptance).
+Nothing outside the open pull requests named in the state above and the
+rows of the queue below.
 
 ## Queue
 
