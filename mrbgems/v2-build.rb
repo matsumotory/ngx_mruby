@@ -111,6 +111,15 @@ module MRuby
     end)
   end
 
+  # The rake files of mruby 4.1 call filter_map, which Ruby 2.7 added.
+  unless ::Enumerable.method_defined?(:filter_map)
+    ::Enumerable.module_eval do
+      def filter_map(&block)
+        map(&block).select { |e| e }
+      end
+    end
+  end
+
   # mruby 4.1 calls _run(options, params={}, chdir: nil) with a Hash of Symbol
   # keys as params. Ruby 2.6 and 2.7 read such a last argument as keywords and
   # stop with "unknown keywords". Ruby 2.5 does not parse the rake files.
