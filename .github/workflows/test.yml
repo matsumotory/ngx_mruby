@@ -579,14 +579,10 @@ jobs:
   # passes once a line of test/perf/accepted.txt with the condition
   # pull-request names the pull request, its scenario and the allowance
   # (PERF_BASE_REF and PERF_PULL_REQUEST below; "Known differences" in the
-  # docs). The job is the one of next, with three differences: master
-  # commits no gem lock, so build_config.rb.lock is never changed here;
+  # docs). The job is the one of next, with two differences: master
+  # commits no gem lock, so build_config.rb.lock is never changed here; and
   # master has no soak job, so this job runs the check of the mock LLM
-  # (test/soak/mock_llm_test.rb) that test/soak/run.sh runs on next; and
-  # test/perf/perf.rb judges the Ir per request without the GC, with the
-  # constant lookups counted, since the mruby 3.3 of master has no constant
-  # cache (on next, the judged number also leaves out the lookups that miss
-  # that cache).
+  # (test/soak/mock_llm_test.rb) that test/soak/run.sh runs on next.
   perf:
     needs: changes
     if: github.event_name == 'pull_request' && (needs.changes.outputs.build == 'full' || needs.changes.outputs.build == 'standard')
