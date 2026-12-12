@@ -828,6 +828,9 @@ sh test.sh
 - Edit `mruby/` or `dependence/ngx_devel_kit/` by hand. They are vendored with
   git subtree and updated only with `./update-mruby-subtree [ref]` and
   `./update-devkit-subtree [ref]` (see `docs/DEVELOPMENT.md`), in a PR of their own.
+  The Prism sources under `mruby/mrbgems/mruby-compiler/lib/prism`, which
+  mruby's tree has as a submodule, are vendored only with
+  `./vendor-mruby-prism`, right after the merge commit of an mruby update.
   - The one exception is the nginx complex value end code that the vendored
     ngx_devel_kit carries in `src/ndk_rewrite.c` and `src/ndk_rewrite.h`
     (`ndk_http_rewrite_value`), guarded by

@@ -134,6 +134,91 @@ If you want to update to a specific commit, you can specify a ref.
 sh update-mruby-subtree REF
 ```
 
+The script runs `git subtree pull --prefix=mruby --squash dep-mruby REF`, so
+the merge starts from the last subtree squash in the history of `mruby/`.
+When that squash is old, or when `mruby/` was changed by commits that were
+not subtree pulls, the pull stops with conflicts under `mruby/`. Do not
+resolve them by hand (files under `mruby/` are never edited by hand).
+Instead, inside the merge that stopped, replace the subtree with the exact
+tree of the ref, and commit the merge:
+
+```sh
+git rm -r -q --cached mruby
+rm -rf mruby
+git read-tree --prefix=mruby/ -u REF^{tree}
+```
+
+Use the commit id for `REF` here if the tag was not fetched as a local tag;
+`update-mruby-subtree` fetches the ref only into `FETCH_HEAD`. `git read-tree`
+writes every file of the tree, also the ones that `.gitignore` of this
+repository would keep out of a `git add` (for example `mruby/Makefile` and
+files under `mruby/lib/mruby/build/`). Before you commit, check that the
+index holds the tree of the ref under `mruby/`; the two commands must print
+the same id:
+
+```sh
+git write-tree --prefix=mruby/
+git rev-parse REF^{tree}
+```
+
+Then commit the merge, and put the two ids in the commit message:
+
+```sh
+git commit
+```
+
+After the commit, `git rev-parse HEAD:mruby` prints the same id.
+
+The squash commit that `git subtree` made is the second parent of the merge
+and records `git-subtree-split: <commit of REF>`, so the next update merges
+from that commit instead of the older squash. Commit the merge alone, with
+nothing outside `mruby/`, and make the build changes in the commits that
+follow.
+
+### Prism
+
+Since mruby 4.1, the mruby compiler is built on
+[Prism](https://github.com/ruby/prism), and the tree of mruby has
+`mrbgems/mruby-compiler/lib/prism` as a git submodule. The subtree merge
+brings only the gitlink of that submodule, so after the merge `mruby/` has
+no Prism sources, and the mruby build stops at
+`git submodule update --init lib/prism`. Right after the merge commit, run
+[vendor-mruby-prism](../vendor-mruby-prism) and commit its result alone:
+
+```sh
+sh vendor-mruby-prism
+git commit
+```
+
+The script reads the commit of ruby/prism from the gitlink in `HEAD`,
+fetches that commit, replaces the gitlink with the files of that commit
+that the build of mruby-compiler reads (`src/`, `include/`, `config.yml`,
+`templates/template.rb` with the templates of the files that it renders,
+and `LICENSE.md`), stages them, and stops unless each staged file is the
+same blob as in that commit. Put the commit of ruby/prism in the commit
+message. To vendor another commit of ruby/prism, give it as the argument
+(`sh vendor-mruby-prism COMMIT`).
+
+At the next `update-mruby-subtree`, this repository has files where the
+tree of mruby has the gitlink. When the new ref names the same commit of
+ruby/prism, the merge keeps the vendored files. When it names another
+commit, the merge changes the gitlink on one side and the vendored files on
+the other, and can stop with a conflict at that path. In both cases, finish
+the merge with the `git read-tree` steps above, which give `mruby/` the
+exact tree of the ref with its gitlink, and then run `vendor-mruby-prism`
+again.
+
+The core gems that ngx_mruby builds are named in
+[mrbgems/ngx-mruby-core.gembox](../mrbgems/ngx-mruby-core.gembox), so an
+update does not change them by itself: the mruby build stops when a named gem
+is not in the new `mruby/mrbgems`, and a gem that the new mruby adds is not
+built until it is named there. [mrbgems/v2-compat](../mrbgems/v2-compat) holds
+what the gems of the default build had with mruby 3.3 and do not have with
+the bundled mruby; check after an update that each of its parts is still
+needed and still works.
+
+After the update, remove `mruby/build` and build with `sh test.sh`.
+
 ## Updating ngx_devel_kit
 
 If you want to update [in-tree ngx_devel_kit](../dependence/ngx_devel_kit) to latest version, you can use [update-devkit-subtree](../update-devkit-subtree) script. It adds the ngx_devel_kit upstream repo as dep-ngx_devel_kit and pull all changes to the current branch.
