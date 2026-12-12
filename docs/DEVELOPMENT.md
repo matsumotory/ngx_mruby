@@ -212,10 +212,15 @@ The core gems that ngx_mruby builds are named in
 [mrbgems/ngx-mruby-core.gembox](../mrbgems/ngx-mruby-core.gembox), so an
 update does not change them by itself: the mruby build stops when a named gem
 is not in the new `mruby/mrbgems`, and a gem that the new mruby adds is not
-built until it is named there. [mrbgems/v2-compat](../mrbgems/v2-compat) holds
-what the gems of the default build had with mruby 3.3 and do not have with
-the bundled mruby; check after an update that each of its parts is still
-needed and still works.
+built until it is named there. These files hold what the default build had
+with mruby 3.3 and does not have with the bundled mruby: the gems
+[mrbgems/v2-compat](../mrbgems/v2-compat),
+[mrbgems/onig-regexp-compat](../mrbgems/onig-regexp-compat) and
+[mrbgems/mruby-print](../mrbgems/mruby-print), `mrbgems/auto-ssl/src`,
+the headers in `mrbgems/include`, and
+[mrbgems/v2-build.rb](../mrbgems/v2-build.rb), with which a `build_config.rb`
+written for mruby 3.3 still builds. Check after an update that each part is
+still needed and still works, also with the `build_config.rb` of v2.7.21.
 
 After the update, remove `mruby/build` and build with `sh test.sh`.
 

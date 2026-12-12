@@ -1,0 +1,95 @@
+# Lets a build_config.rb of ngx_mruby 2.x up to 2.7.21 build with mruby 4.1.
+#
+# The Makefile loads this file into rake (`rake -r`) before mruby's rakefile.
+# It prepends to MRuby::LoadGems, whose methods a build_config.rb calls, and to
+# MRuby::Command, before mruby defines them. A build_config.rb that names what
+# it needs, such as the one of this repository, is read as it is written; the
+# changes apply to names whose meaning changed between mruby 3.3 and 4.1.
+
+module MRuby
+  module LoadGems
+    prepend(Module.new do
+      mrbgems_dir = File.expand_path(__dir__)
+
+      # Core gems of mruby 4.1 that mruby 3.3 did not have. The gemboxes of
+      # mruby 4.1 take some of them, which would replace classes and methods
+      # that scripts of 2.x use (ngx-mruby-core.gembox has the reasons). A
+      # build_config.rb can still name them with `conf.gem core:`.
+      new_core_gems = %w[
+        mruby-benchmark mruby-bin-mrb mruby-encoding mruby-env mruby-process
+        mruby-regexp mruby-signal mruby-strftime mruby-string-bitops mruby-task
+      ].freeze
+
+      # Gems of iij that do not work with mruby 4.1. The core gems of the same
+      # names are built instead, with mrbgems/v2-compat for the rest of the API.
+      iij_gems = %w[mruby-env mruby-dir mruby-process].freeze
+
+      notices = {}
+      define_method(:ngx_mruby_notice) do |text|
+        $stderr.puts "ngx_mruby: build_config.rb (#{name}): #{text}" unless notices[[name, text]]
+        notices[[name, text]] = true
+      end
+      private :ngx_mruby_notice
+
+      define_method(:gembox) do |box|
+        if box == 'full-core'
+          ngx_mruby_notice("gembox 'full-core' is mrbgems/ngx-mruby-core.gembox, the gems that it had in mruby 3.3")
+          return super(File.join(mrbgems_dir, 'ngx-mruby-core'))
+        end
+        super(box)
+      end
+
+      define_method(:gem) do |src, &block|
+        # The headers that gems for mruby 3.3 include under their former names.
+        # ngx-mruby-core.gembox adds them as well.
+        cc.include_paths |= [File.join(mrbgems_dir, 'include')]
+
+        # `conf.gem './dir'` is relative to the file that calls it. The method
+        # of mruby looks at its caller, which is this file.
+        dir = src.is_a?(String) ? src : src[:gemdir]
+        if dir && !MRuby::GemBox.path
+          dir = File.expand_path(dir, File.dirname(caller_locations(1, 1)[0].path))
+          src = src.is_a?(String) ? { gemdir: dir } : src.merge(gemdir: dir)
+        end
+        return super(src, &block) unless src.is_a?(Hash)
+
+        if MRuby::GemBox.path.to_s.start_with?("#{MRUBY_ROOT}/mrbgems/") && new_core_gems.include?(src[:core])
+          return nil
+        end
+        if [src[:core], src[:mgem]].include?('mruby-print')
+          return super({ gemdir: File.join(mrbgems_dir, 'mruby-print') }, &block)
+        end
+
+        repo = (src[:github] || src[:git]).to_s.sub(/\.git\z/, '')
+        name = src[:mgem] || repo[%r{(?:\A|/)iij/([^/]+)\z}, 1]
+        if iij_gems.include?(name)
+          ngx_mruby_notice("iij/#{name} does not work with mruby 4.1; the core gem #{name} and mrbgems/v2-compat " \
+                           'are built instead')
+          super({ gemdir: File.join(mrbgems_dir, 'v2-compat') })
+          return super({ core: name }, &block)
+        end
+
+        spec = super(src, &block)
+        if src[:mgem] == 'mruby-onig-regexp' || repo.end_with?('/mruby-onig-regexp')
+          super({ gemdir: File.join(mrbgems_dir, 'onig-regexp-compat') })
+        end
+        spec
+      end
+    end)
+  end
+
+  # mruby 4.1 calls _run(options, params={}, chdir: nil) with a Hash of Symbol
+  # keys as params. Ruby 2.6 and 2.7 read such a last argument as keywords and
+  # stop with "unknown keywords". Ruby 2.5 does not parse the rake files.
+  if RUBY_VERSION.to_i < 3
+    class Command
+      prepend(Module.new do
+        def _run(options, params = nil, **keywords)
+          chdir = keywords.delete(:chdir)
+          super(options, params || keywords, chdir: chdir)
+        end
+        private :_run
+      end)
+    end
+  end
+end

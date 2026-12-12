@@ -12,8 +12,7 @@
 // which the core gem mruby-sleep calls.
 */
 
-#include "v2_compat.h"
-
+#include <mruby.h>
 #include <mruby/class.h>
 #include <mruby/error.h>
 #include <mruby/string.h>
@@ -139,7 +138,7 @@ static mrb_value v2_sleep(mrb_state *mrb, mrb_value self)
   return mrb_int_value(mrb, (mrb_int)(time(NULL) - start));
 }
 
-void v2_process_init(mrb_state *mrb)
+void mrb_v2_compat_gem_init(mrb_state *mrb)
 {
   struct RClass *process = mrb_module_get(mrb, "Process");
 
@@ -149,4 +148,8 @@ void v2_process_init(mrb_state *mrb)
   mrb_define_method(mrb, mrb->kernel_module, "sleep", v2_sleep, MRB_ARGS_OPT(1));
   mrb_define_method(mrb, mrb->kernel_module, "system", v2_system, MRB_ARGS_ANY());
   mrb_define_class_method(mrb, process, "fork", v2_fork, MRB_ARGS_BLOCK());
+}
+
+void mrb_v2_compat_gem_final(mrb_state *mrb)
+{
 }
