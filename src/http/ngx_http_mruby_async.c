@@ -7,6 +7,7 @@
 #include "ngx_http_mruby_async.h"
 
 #include "ngx_http_mruby_core.h"
+#include "ngx_http_mruby_gc_roots.h"
 #include "ngx_http_mruby_module.h"
 #include "ngx_http_mruby_request.h"
 #include "ngx_http_mruby_var.h"
@@ -37,17 +38,18 @@ typedef struct {
 } ngx_mrb_async_http_ctx_t;
 
 /*
- * The fiber of a handler, allocated from the request pool. It is registered
- * with mrb_gc_register once, when it is created, and unregistered once: when
- * it ends, normally or with an exception, or when the request pool is
- * destroyed while the fiber is still suspended. ctx->fiber_proc and re->fiber
- * point to the first member. kind is the handler that runs the fiber, also
+ * The fiber of a handler, allocated from the request pool. slot is its slot in
+ * the GC root holder of the mrb_state (ngx_http_mruby_gc_roots.h), or
+ * NGX_MRB_GC_ROOTS_NONE. The fiber takes the slot once, when it is created, and
+ * releases it once: when it ends, normally or with an exception, or when the
+ * request pool is destroyed while the fiber is still suspended.
+ * ctx->fiber_proc and re->fiber point to the first member. kind is the handler that runs the fiber, also
  * when a timer or a subrequest resumes it.
  */
 typedef struct {
   mrb_value fiber;
   mrb_state *mrb;
-  ngx_flag_t registered;
+  mrb_int slot;
   ngx_http_mruby_handler_kind_t kind;
 } ngx_mrb_fiber_t;
 
@@ -113,10 +115,8 @@ static void ngx_mrb_fiber_unregister(mrb_value *fiber_proc)
 {
   ngx_mrb_fiber_t *f = (ngx_mrb_fiber_t *)fiber_proc;
 
-  if (f->registered) {
-    f->registered = 0;
-    mrb_gc_unregister(f->mrb, f->fiber);
-  }
+  ngx_mrb_gc_roots_remove(f->mrb, f->slot);
+  f->slot = NGX_MRB_GC_ROOTS_NONE;
 }
 
 static void ngx_mrb_fiber_cleanup(void *data)
@@ -152,6 +152,7 @@ mrb_value ngx_mrb_start_fiber(ngx_http_request_t *r, mrb_state *mrb, struct RPro
     return mrb_false_value();
   }
   f->mrb = mrb;
+  f->slot = NGX_MRB_GC_ROOTS_NONE;
   f->kind = kind;
   fiber_proc = &f->fiber;
 
@@ -165,8 +166,7 @@ mrb_value ngx_mrb_start_fiber(ngx_http_request_t *r, mrb_state *mrb, struct RPro
   // keeps the fiber from GC while it can be resumed; ngx_mrb_fiber_unregister
   // removes it when the fiber ends, and the pool cleanup when the request
   // ends first
-  mrb_gc_register(mrb, *fiber_proc);
-  f->registered = 1;
+  f->slot = ngx_mrb_gc_roots_add(mrb, *fiber_proc);
   cln->handler = ngx_mrb_fiber_cleanup;
   cln->data = f;
 

@@ -1,6 +1,7 @@
 #include "ngx_stream_mruby_core.h"
 #include "ngx_stream_mruby_module.h"
 #include "ngx_stream_mruby_async.h"
+#include "../http/ngx_http_mruby_gc_roots.h"
 
 #include <mruby/array.h>
 #include <mruby/error.h>
@@ -21,9 +22,10 @@ typedef struct {
   ngx_int_t stream_status;
 } ngx_stream_mrb_reentrant_t;
 
-// The fiber of a stream handler, allocated from the connection pool. It is
-// registered with mrb_gc_register once, when it is created in
-// ngx_stream_mrb_start_fiber, and unregistered once: when it ends (normally or
+// The fiber of a stream handler, allocated from the connection pool. slot is
+// its slot in the GC root holder of the mrb_state (ngx_http_mruby_gc_roots.h),
+// or NGX_MRB_GC_ROOTS_NONE. The fiber takes the slot once, when it is created in
+// ngx_stream_mrb_start_fiber, and releases it once: when it ends (normally or
 // with an exception) or when the connection pool is destroyed while it is still
 // suspended. ctx->fiber_proc and re->fiber point to the first member, so a
 // mrb_value * to the fiber is also an ngx_stream_mrb_fiber_t *. A stream
@@ -32,7 +34,7 @@ typedef struct {
 typedef struct {
   mrb_value fiber;
   mrb_state *mrb;
-  ngx_flag_t registered;
+  mrb_int slot;
   ngx_stream_mruby_ctx_t *ctx;
 } ngx_stream_mrb_fiber_t;
 
@@ -42,10 +44,8 @@ static void ngx_stream_mrb_fiber_unregister(mrb_value *fiber_proc)
 {
   ngx_stream_mrb_fiber_t *f = (ngx_stream_mrb_fiber_t *)fiber_proc;
 
-  if (f->registered) {
-    f->registered = 0;
-    mrb_gc_unregister(f->mrb, f->fiber);
-  }
+  ngx_mrb_gc_roots_remove(f->mrb, f->slot);
+  f->slot = NGX_MRB_GC_ROOTS_NONE;
 }
 
 static mrb_value ngx_stream_mrb_run_fiber(mrb_state *mrb, mrb_value *fiber_proc, mrb_value *result)
@@ -106,6 +106,7 @@ mrb_value ngx_stream_mrb_start_fiber(ngx_stream_session_t *s, mrb_state *mrb, st
     return mrb_false_value();
   }
   f->mrb = mrb;
+  f->slot = NGX_MRB_GC_ROOTS_NONE;
   f->ctx = ctx;
   fiber_proc = &f->fiber;
 
@@ -119,8 +120,7 @@ mrb_value ngx_stream_mrb_start_fiber(ngx_stream_session_t *s, mrb_state *mrb, st
   // Keep the fiber from GC while it can be resumed. Registered once here, per
   // fiber; ngx_stream_mrb_run_fiber drops it when the fiber ends, and
   // ngx_stream_mrb_fiber_cleanup when the connection pool is destroyed first.
-  mrb_gc_register(mrb, *fiber_proc);
-  f->registered = 1;
+  f->slot = ngx_mrb_gc_roots_add(mrb, *fiber_proc);
   cln->handler = ngx_stream_mrb_fiber_cleanup;
   cln->data = f;
 

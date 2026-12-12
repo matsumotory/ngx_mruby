@@ -8,6 +8,7 @@
 
 #include "ngx_http_mruby_async.h"
 #include "ngx_http_mruby_core.h"
+#include "ngx_http_mruby_gc_roots.h"
 #include "ngx_http_mruby_init.h"
 #include "ngx_http_mruby_request.h"
 #include "ngx_http_mruby_var.h"
@@ -1286,12 +1287,12 @@ static ngx_int_t ngx_http_mruby_state_reinit_from_file(ngx_mrb_state_t *state, n
   // proc: its proc stays in the request's arena, as before, so that nothing
   // holds it after the request ends.
   if (code->persistent && code->proc_registered) {
-    mrb_gc_unregister(state->mrb, mrb_obj_value(code->proc));
+    ngx_mrb_gc_roots_remove(state->mrb, code->proc_slot);
     code->proc_registered = 0;
   }
   code->proc = mrb_proc_ptr(proc);
   if (code->persistent) {
-    mrb_gc_register(state->mrb, mrb_obj_value(code->proc));
+    code->proc_slot = ngx_mrb_gc_roots_add(state->mrb, proc);
     code->proc_registered = 1;
   }
 
@@ -1360,6 +1361,11 @@ static ngx_int_t ngx_http_mruby_shared_state_init(ngx_conf_t *cf, ngx_mrb_state_
     return NGX_ERROR;
   }
   ngx_mrb_class_init(mrb);
+  if (ngx_mrb_gc_roots_init(mrb) != NGX_OK) {
+    ngx_conf_log_error(NGX_LOG_EMERG, cf, 0, "%s: failed to make the GC root holder of the mrb_state", MODULE_NAME);
+    mrb_close(mrb);
+    return NGX_ERROR;
+  }
 
   state->mrb = mrb;
 
