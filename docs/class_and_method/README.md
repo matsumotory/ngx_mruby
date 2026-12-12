@@ -136,10 +136,27 @@ iij/mruby-process. The differences:
 `Regexp` and `MatchData` come from mattn/mruby-onig-regexp, as in
 ngx_mruby v2. After a match, `$~` holds the `MatchData`, and `$&`, `$+`,
 `$1` onward and the variables of the text before and after the match are
-read from it. In the block of `String#gsub` or `String#scan`, `$&`, `$1`
-onward, `$+` and `$~[n]` keep the values of the first match when the
-regular expression matches more than once, where CRuby gives those of the
-current match: match the argument of the block again to read its groups.
+read from it. In the block of `String#gsub`, `#gsub!` or `#scan`, they are
+those of the match that the block is called for:
+
+```ruby
+"a%20b%2Fc".gsub(/%([0-9A-F]{2})/) { $1.hex.chr }   #=> "a b/c"
+```
+
+`$~[n]`, `$~[:name]`, `$~.captures` and `Regexp.last_match[n]` keep the
+values of the first match in such a block when the regular expression
+matches more than once, where CRuby gives those of the current match. Read
+`$1` onward instead; a named group also has a number, in the order of the
+named groups. The positions in `$~` are those of the current match, so they give
+a group by its name, also for a regular expression that looks at the text
+around the match:
+
+```ruby
+"a1b2".gsub(/(?<=[a-z])(?<digit>\d)/) do
+  m = $~
+  "<#{m.string.byteslice(m.begin(:digit), m.end(:digit) - m.begin(:digit))}>"
+end   #=> "a<1>b<2>"
+```
 
 `Digest` and `SecureRandom` come from two gems of this repository,
 `mrbgems/digest` and `mrbgems/secure-random`, described below. ngx_mruby

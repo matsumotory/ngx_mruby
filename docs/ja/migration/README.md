@@ -226,16 +226,19 @@ grep -rnE 'valid_encoding\?|allbits\?|anybits\?|nobits\?|remove_const|module_fun
   Nginx.rputs 'Ticket #@id'     # Ticket #@id on both
   ```
 
-- [`$1`や`$&`などの特殊変数の値を、`$~`から読む](../../releases/v3.0.0.ja.md#1やなどの特殊変数の値をから読む678-1001)：`$~`への代入と、`$10`以降の参照を探してください。マッチの後に変数を読むだけのスクリプトは、書き換えなくてかまいません。
+- [`$1`や`$&`などの特殊変数の値を、`$~`から読む](../../releases/v3.0.0.ja.md#1やなどの特殊変数の値をから読む678-1001)：`$~`への代入、`$10`以降の参照、`$1`、`$&`、`$+`を読む`String#gsub`、`#gsub!`、`#scan`のブロックを探してください。マッチの後に変数を読むだけのスクリプトは、書き換えなくてかまいません。
 
   ```sh
-  grep -rnE '\$~ *=[^=~]|\$[1-9][0-9]' /path/to/scripts
+  grep -rnE '\$~ *=[^=~]|\$[1-9][0-9]|\.(gsub!?|scan)\b' /path/to/scripts
   ```
 
   ```ruby
   "ab" =~ /(b)/
   $~ = nil
   Nginx.rputs $1.inspect     # v2: "b"   v3.0.0: nil
+
+  # v2: "1a1a", the groups of the first match   v3.0.0: "1a2b"
+  Nginx.rputs "a1b2".gsub(/([a-z])(\d)/) { $2 + $1 }
   ```
 
 - [自分自身を持つ`Array`、`Hash`、`Struct`を比べられる](../../releases/v3.0.0.ja.md#自分自身を持つarrayhashstructを比べられる678)：上の検索は`SystemStackError`を見つけます。書き換える必要があるのは、そうした比較の周りでこの例外を`rescue`するスクリプトだけです。
