@@ -1423,11 +1423,13 @@ per window in the runs so far) fall into the window.
 **Ir per request without GC** leaves out the cost of mruby's garbage
 collector: the inclusive cost of the calls into `mrb_incremental_gc` and
 `mrb_full_gc` made from outside the collector (from `mrb_obj_alloc`, the
-malloc wrappers, `GC.start`). It is the inclusive cost that
-`callgrind_annotate --inclusive=yes` prints for `mrb_incremental_gc` and
-`mrb_full_gc` without a recursion suffix (`'2`), without counting twice a
-full GC that `mrb_incremental_gc` runs; `perf.rb` reads it from the call
-records of the profile (see the comment of `parse_profile`). The GC runs in
+malloc wrappers, `GC.start`). gcc inlines `mrb_incremental_gc` of mruby 4.1
+into the allocator, which then calls its body, `incremental_gc_run`: such a
+call counts as well. It is the inclusive cost that
+`callgrind_annotate --inclusive=yes` prints for these functions without a
+recursion suffix (`'2`), without counting twice a GC that runs inside another;
+`perf.rb` reads it from the call records of the profile (see the comment of
+`parse_profile`). The GC runs in
 bursts: `mrb_obj_alloc` calls the collector when the number of live objects
 passes a threshold, and one cycle (root scan and marking, then sweeping) is a
 few calls. A change that allocates a few objects more or less per request
@@ -1678,15 +1680,34 @@ There are two conditions:
   scenario, the `pull-request` line does. The line stays in the file after
   the merge as the record, and applies to no other pull request.
 
-mruby 4.1.1 against the 3.3.0 of v2.7.21 is not in the file. Measured on
-aarch64, without the GC, two scenarios are above `FAIL`: `var` (19714 → 21650
-Ir per request, +9.8%) and `auth` (45445 → 49664, +9.3%). Both call a method
-that `Nginx::Var` handles in `method_missing`. A name without a method is not in
-the method cache, and mruby 4.1 searches the method tables of the class and its
-ancestors entry by entry. The share of the GC grows as well, for example
-`hello` 5.7% → 8.2% and `headers` 5.6% → 22.1%: when the heap has no free slot,
-mruby 4.1 runs a full GC before it adds a page. `docs/test/README.md` on `next`
-has the measurements that led to keeping the defaults of the GC.
+mruby 4.1.1 against the 3.3.0 of v2.7.21 is not in the file, because no
+scenario is above `WARN`. The update alone was: with the sources of
+ngx_mruby as they were for 3.3, `var` (19714 → 21650 Ir per request without the
+GC, +9.8%) and `auth` (45445 → 49664, +9.3%) were above `FAIL`, and the share of
+the GC grew, for example for `headers` from 5.6% to 22.1%. These are the reasons,
+and what ngx_mruby does about each, so that an update of mruby or a change of
+this code can be judged against them:
+
+- `Nginx::Var` answers the names of variables in `method_missing`. A name
+  without a method is not in the method cache, and mruby 4.1 searches the
+  method tables of the class and its ancestors entry by entry, about 680 Ir
+  more for each access. This cost is still there. A method for each name would
+  remove it, and scripts would see it (`respond_to?`, `methods`, a
+  `method_missing` of their own), so 2.x has none. The rest of an access, which
+  reads the arguments and the name, costs less than before instead.
+- The C code looked fixed names up in the symbol table on every request. It
+  interns them once now (`NGX_HTTP_MRUBY_SYM_LIST` in
+  `src/http/ngx_http_mruby_core.h`).
+- When the heap has no free slot, mruby 4.1 runs a full GC before it adds a
+  page, so a full GC ran every few hundred allocations.
+  `ngx_mrb_gc_settings()` in `src/http/ngx_http_mruby_gc_roots.h` makes the
+  heap grow as in 3.3, and its comment has the details. The cost grows with the
+  number of objects that the scripts keep, which the scenarios do not show:
+  they keep about 1100.
+
+The numbers of this comparison are in
+[#1003](https://github.com/matsumotory/ngx_mruby/pull/1003). `next` keeps the
+defaults of the GC of mruby 4.1 (`docs/test/README.md` there).
 
 ### Running it
 
