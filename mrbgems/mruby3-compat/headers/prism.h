@@ -176,6 +176,12 @@ static inline void ngx_mruby_prism_remove_errors(pm_parser_t *parser, bool utf_8
    `rescue` (or `x rescue y`) there, and a loop or a block */
 enum ngx_mruby_prism_in { NGX_MRUBY_PRISM_BODY, NGX_MRUBY_PRISM_RESCUE, NGX_MRUBY_PRISM_LOOP };
 
+/* How deep ngx_mruby_prism_visit() goes. The code generator stops with `too
+   complex expression` at 256 levels, each of which is a few nodes here, so it
+   refuses a tree that is deeper. Without the limit, a long chain such as
+   `1 + 1 + ...` would use more stack than there is before it gets there. */
+#define NGX_MRUBY_PRISM_DEPTH_MAX 4096
+
 /* Where a node is, for ngx_mruby_prism_visit() */
 typedef struct {
   pm_parser_t *parser;
@@ -183,6 +189,7 @@ typedef struct {
   /* The node gives the value of an expression that mruby 3.3 did not look into
      for a `return` and the like: `x = if a then return 1 else return 2 end` */
   bool hidden;
+  int depth;
 } ngx_mruby_prism_place;
 
 static bool ngx_mruby_prism_visit(const pm_node_t *node, void *data);
@@ -233,6 +240,8 @@ static bool ngx_mruby_prism_visit(const pm_node_t *cnode, void *data)
   ngx_mruby_prism_place place = *(ngx_mruby_prism_place *)data;
   bool hidden = place.hidden;
 
+  if (++place.depth > NGX_MRUBY_PRISM_DEPTH_MAX)
+    return false;
   place.hidden = false;
   switch (PM_NODE_TYPE(node)) {
   case PM_BEGIN_NODE: {
@@ -260,9 +269,19 @@ static bool ngx_mruby_prism_visit(const pm_node_t *cnode, void *data)
     ngx_mruby_prism_visit_in((pm_node_t *)((pm_unless_node_t *)node)->statements, place, true);
     ngx_mruby_prism_visit_in((pm_node_t *)((pm_unless_node_t *)node)->else_clause, place, true);
     return false;
+  case PM_RESCUE_NODE:
+    /* Each `rescue` holds the next one, and they are no levels for the code
+       generator. */
+    for (pm_rescue_node_t *rescue = (pm_rescue_node_t *)node; rescue; rescue = rescue->subsequent) {
+      for (size_t i = 0; i < rescue->exceptions.size; i++) {
+        ngx_mruby_prism_visit_in(rescue->exceptions.nodes[i], place, hidden);
+      }
+      ngx_mruby_prism_visit_in(rescue->reference, place, hidden);
+      ngx_mruby_prism_visit_in((pm_node_t *)rescue->statements, place, hidden);
+    }
+    return false;
   case PM_STATEMENTS_NODE:
   case PM_PARENTHESES_NODE:
-  case PM_RESCUE_NODE:
   case PM_ELSE_NODE:
   case PM_ENSURE_NODE:
   case PM_AND_NODE:
@@ -339,7 +358,7 @@ static inline pm_node_t *ngx_mruby_pm_parse(pm_parser_t *parser)
   ngx_mruby_prism_lex_data lex_data = {parser->lex_callback, parser->version};
   pm_lex_callback_t lex = {&lex_data, ngx_mruby_prism_lex};
   bool utf_8 = ngx_mruby_prism_utf_8_p(parser->start, parser->end);
-  ngx_mruby_prism_place place = {parser, NGX_MRUBY_PRISM_BODY, false};
+  ngx_mruby_prism_place place = {parser, NGX_MRUBY_PRISM_BODY, false, 0};
   pm_node_t *node;
 
   if (!utf_8) {
