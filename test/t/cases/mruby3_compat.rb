@@ -25,6 +25,7 @@ mruby3_compat_cases = [
   ['Set#to_s of an empty Set', 'Set.new.to_s', '#<Set: {}>'],
   ['Exception#inspect', 'begin; raise ArgumentError, "boom"; rescue => e; e.inspect; end', 'boom (ArgumentError)'],
   ['Exception#inspect without a message', 'RuntimeError.new.inspect', 'RuntimeError'],
+  ['Exception#message calls to_s', 'class M3Error < StandardError; def to_s; "code 4"; end; end; begin; raise M3Error, "given"; rescue => e; [e.message, e.to_s, e.inspect].join(", "); end', 'code 4, code 4, given (M3Error)'],
   ['String#inspect', '"\xe3\x82\x8b\\\\xAB\n\xff".inspect', '"\xe3\x82\x8b\\\\xAB\n\xff"'],
   ['String#dump', '"\xAB".dump', '"\xab"'],
   ['Symbol#inspect', ':"\xAB b".inspect', ':"\xab b"'],
@@ -74,10 +75,17 @@ mruby3_compat_cases = [
   ['Array#concat', '[[1].concat([2], [3]), [1].concat].inspect', '[[1, 2, 3], [1]]'],
   ['Hash#merge without an argument', 'h = {a: 1}; [h.merge, h.update, h.merge!].inspect', '[{:a=>1}, {:a=>1}, {:a=>1}]'],
   ['Hash#default_proc= with a Method', 'class M3Call; def call(h, k); "#{k}!"; end; end; h = {}; h.default_proc = M3Call.new; h[:a]', 'a!'],
+  ['Array.new with a block and without', '[Array.new(3) { |i| i * 2 }, Array.new(0) { 1 }, Array.new(2), Array.new(2, 5), Array.new([1]), Array.new].inspect', '[[0, 2, 4], [], [nil, nil], [5, 5], [1], []]'],
+  ['Array.new with a negative size', '[proc { Array.new(-1) }, proc { Array.new(-1) { 1 } }].map { |m| begin; m.call; rescue ArgumentError => e; e.message; end }.inspect', '["negative array size", "negative array size"]'],
+  ['Array.new of a subclass', 'class M3Ary < Array; def initialize(n); super(n) { |i| i.to_s }; end; end; [M3Ary.new(2), M3Ary.new(2).class].inspect', '[["0", "1"], M3Ary]'],
+  ['Array#index and #delete with a block', 'a = [3, 4, 3]; [a.index { |x| x == 4 }, a.index(9), a.index(4), a.delete(9) { :none }, a.delete(3) { :none }, a.delete(9), a].inspect', '[1, nil, 1, :none, 3, nil, [4]]'],
+  ['find and sort_by of a subclass of Array with its own each', 'class M3Each < Array; def each; super { |x| yield x * 10 }; end; end; a = M3Each.new([3, 1, 2]); [a.find { |x| x > 10 }, a.sort_by { |x| x }].inspect', '[30, [10, 20, 30]]'],
   ['nil as the level of Array#flatten', 'a = [1, [2, [3]]]; [a.flatten(nil), a.flatten(1), a.dup.flatten!(nil), [1].flatten!(nil), {a: [1]}.flatten(nil)].inspect', '[[1, 2, 3], [1, 2, [3]], [1, 2, 3], nil, [:a, 1]]'],
   ['nil as the number of Array#last', '[[1, 2].last(nil), [1, 2].last(1), [1, 2].last, [].last].inspect', '[[], [2], 2, nil]'],
   ['nil as the separator of Set#join', '[Set.new([1, 2]).join(nil), Set.new([1, 2]).join("-"), Set.new([1, 2]).join].join(",")', '12,1-2,12'],
   ['Set#flatten_merge', 'Set.new([1]).flatten_merge(Set.new([2, Set.new([3])])).to_a.inspect', '[1, 2, 3]'],
+
+  ['the names of the keywords in Proc#parameters', 'class M3Par; def m(e:, f: 1, **g, &h); end; end; [lambda { |a, b = 1, *c, d, e:, f: 1, **g, &h| }.parameters, M3Par.new.method(:m).parameters].inspect', '[[[:req, :a], [:opt, :b], [:rest, :c], [:req, :d], [:key, :e], [:key, :f], [:keyrest, :g], [:block, :h]], [[:key, :e], [:key, :f], [:keyrest, :g], [:block, :h]]]'],
 
   # Symbols and files
   ['more than 4096 symbols', 's = "m3_symbol_0000"; a = []; 4200.times { a << s.succ!.to_sym }; [a.size, a[0], a[-1]].inspect', '[4200, :m3_symbol_0001, :m3_symbol_4200]'],
@@ -88,7 +96,29 @@ mruby3_compat_cases = [
   ['a constant with :: in a method', 'begin; eval("def m; Object::M3_X = 1; end"); "accepted"; rescue SyntaxError; "SyntaxError"; end', 'SyntaxError'],
   ['# and the name of a variable in a string', '@m3 = 1; $m3 = 2; "a#@m3 b#$m3 c#@@m3 #{@m3}#@m3" ', 'a#@m3 b#$m3 c#@@m3 1#@m3'],
   ['# and $ at the end of a regular expression', '[/^#$/ =~ "#", "a # b\n#\n".gsub(/#$/, "x")].inspect', '[0, "a # b\nx\n"]'],
-  ['next, redo and retry in code that does not run', '(next if false); (redo if false); (retry if false); 1', '1']
+  ['next, redo and retry in code that does not run', '(next if false); (redo if false); (retry if false); 1', '1'],
+  ['break, next and redo outside of a loop', '[proc { eval("break") }, proc { eval("next") }, proc { eval("redo") }, proc { eval("def m3_brk; break 4; end; m3_brk") }].map { |m| begin; m.call; rescue LocalJumpError => e; e.message; end }.join(", ")', 'unexpected break, unexpected next, unexpected redo, unexpected break'],
+  ['return in the body of a class', 'class M3Ret; $m3 = [1]; return 5; $m3 << 2; end; $m3.inspect', '[1]'],
+  ['next in begin with rescue outside of a loop', 'class M3Next; def m(x); begin; raise "x" if x; next 5; rescue; next 6; end; 7; end; end; [M3Next.new.m(false), M3Next.new.m(true)].join(",")', '5,6'],
+  ['a return that Ruby calls void', 'class M3Void; def m(c); x = if c; return 1; else; return 2; end; x; end; def n; x = begin; return 3; ensure; $m3 = 4; end; x; end; end; o = M3Void.new; [o.m(true), o.m(false), o.n, $m3].join(",")', '1,2,3,4'],
+
+  # `begin ... else ... end` without rescue: the value of the expression is that of `else`
+  ['else without rescue', 'x = begin; 1; else; 2; end; x', '2'],
+  ['else without rescue between other values', '[1, (begin; 2; else; 3; end), 4].inspect', '[1, 3, 4]'],
+  ['else without rescue in a block', '[1, 2, 3].map { |x| begin; x; else; x * 2; end }.inspect', '[2, 4, 6]'],
+  ['else without rescue as the value of a method', 'class M3Else; def m; begin; 1; else; 2; end; end; end; M3Else.new.m', '2'],
+  ['an exception before else without rescue', 'class M3Deny; def m; begin; raise "denied"; else; :ok; end; end; end; begin; M3Deny.new.m; rescue => e; e.message; end', 'denied'],
+  ['else without rescue and with ensure', 'r = []; v = [1, (begin; r << 1; 2; else; r << 2; 3; ensure; r << 3; end), 4]; [v, r].inspect', '[[1, 3, 4], [1, 2, 3]]'],
+  ['an exception before else with ensure', 'r = []; begin; begin; raise "x"; else; r << 1; ensure; r << 2; end; rescue => e; r << e.message; end; r.inspect', '[2, "x"]'],
+  ['else without rescue and without statements', '[[1, (begin; 2; else; end), 4], [1, (begin; else; 3; end), 4], [1, (begin; else; end), 4]].inspect', '[[1, nil, 4], [1, 3, 4], [1, nil, 4]]'],
+  ['else with rescue', '[1, (begin; 2; rescue; 3; else; 4; end), (begin; raise "x"; rescue; 5; else; 6; end), 7].inspect', '[1, 4, 5, 7]'],
+
+  # What the parser of mruby 4.1 gives another meaning
+  ['a named group of a regular expression and a method', 'class M3Host; def host; "method"; end; def m; /(?<host>b)/ =~ "abc"; [host, $~[:host]].join(","); end; end; M3Host.new.m', 'method,b'],
+  ['a method it in a block', 'class M3It; def it; 9; end; def m; [1, 2].map { it }; end; end; M3It.new.m.join(",")', '9,9'],
+  ['a range and a regular expression as a condition', '[(1 if 1..3), (2 if /a/), (3 if !(1..3)), (4 unless /#{1}/)].inspect', '[1, 2, nil, nil]'],
+  ['a regular expression that the engine refuses', 'class M3Reg; def m; /[]/; end; end; begin; M3Reg.new.m; rescue RegexpError; "RegexpError"; end', 'RegexpError'],
+  ['# shareable_constant_value', "# shareable_constant_value: literal\nM3_SHARE = [1]; M3_SHARE.frozen?", 'false']
 ]
 
 mruby3_compat_cases.each do |what, code, expected|
@@ -123,6 +153,44 @@ t.assert('mruby 3.3', 'a script file that is not UTF-8') do
     t.assert_equal '164,162,255', mruby3_compat_file('mruby3_compat_bytes.rb')
     t.assert_true mruby3_compat_nginx_t('mruby3_compat_bytes.rb').include?('test is successful')
   end
+end
+
+t.assert('mruby 3.3', 'Nginx::Async in the blocks of Array.new, index and delete') do
+  { '' => '[[0, 1], 1, :none]', 'new' => '["part 1"]', 'index' => '0', 'delete' => '"part 1"' }.each do |part, value|
+    res = mruby3_compat_get("/async?part=#{part}")
+    t.assert_equal 200, res.code
+    t.assert_equal value, res['body']
+  end
+end
+
+t.assert('mruby 3.3', 'next in begin with rescue ends the code of a handler') do
+  res = mruby3_compat_get('/next')
+  t.assert_equal 200, res.code
+  t.assert_equal 'rescued', res['body']
+end
+
+# test/mrbgems/mruby3-compat-ext is in the test build of build_config.rb. A
+# build_config.rb of 2.7.22 does not have it.
+if Object.const_defined?(:Mruby3CompatExt)
+  t.assert('mruby 3.3', 'a C function that is declared with fewer arguments than it reads') do
+    t.assert_equal [[1], [1, 2], [1, 2, 3]], [[1], [1, 2], [1, 2, 3]].map { |a| Mruby3CompatExt.list(*a) }
+    t.assert_raise(ArgumentError) { Mruby3CompatExt.list }
+    t.assert_raise(ArgumentError) { Mruby3CompatExt.nothing(1) }
+  end
+
+  t.assert('mruby 3.3', 'an object of C data whose class does not say so') do
+    boxes = [1, 2].map { |n| Mruby3CompatExt::Box.new(n) }
+    t.assert_equal [1, 2], boxes.map { |box| box.value }
+    t.assert_equal Mruby3CompatExt::Box, boxes[0].class
+  end
+
+  t.assert('mruby 3.3', 'the macros for frozen objects') do
+    s = 'x'.dup
+    t.assert_equal [false, true, false], Mruby3CompatExt.freeze_flag(s)
+    t.assert_equal 'xy', s << 'y'
+  end
+else
+  puts 'mruby3_compat: skipped: the test build has no mruby3-compat-ext mrbgem'
 end
 
 t.assert('mruby 3.3', 'the line of an exception in error.log') do

@@ -83,4 +83,6 @@ MRuby::Build.new('test') do |conf|
   # include the default GEMs
   conf.gembox '../../mrbgems/ngx-mruby-core'
   conf.gem './mrbgems/mruby3-compat'
+  # for test/t/cases/mruby3_compat.rb
+  conf.gem './test/mrbgems/mruby3-compat-ext' if File.directory?(File.join(__dir__, 'test/mrbgems'))
 end
