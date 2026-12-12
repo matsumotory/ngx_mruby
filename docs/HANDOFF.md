@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-13 (01:06 JST)
+## State as of 2026-12-13 (04:15 JST)
 
 - Heads: `master` is `6f20bee98`, the merge of
   [#1004](https://github.com/matsumotory/ngx_mruby/pull/1004) (2026-12-13 00:19 JST),
@@ -131,7 +131,10 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `069337f8d`, the merge of
+  all below. `next` is `9cc5a856c`, the merge of
+  [#1005](https://github.com/matsumotory/ngx_mruby/pull/1005) (2026-12-13 03:53 JST),
+  which brought `master` at `6f20bee98` into `next`, below; before it,
+  `069337f8d`, the merge of
   [#1001](https://github.com/matsumotory/ngx_mruby/pull/1001) (2026-12-13 00:51 JST),
   which makes `$1`, `$&` and the like work after a match, below; before
   it, `4ee99ee9e`, the merge of
@@ -410,18 +413,37 @@
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
   which brought `master` at `2c7e833a0` into `next`. The open pull requests
-  are [#1005](https://github.com/matsumotory/ngx_mruby/pull/1005)
-  (`claude/after-2-7-22`, `next`), which merges `master` at `6f20bee98`
+  are [#1006](https://github.com/matsumotory/ngx_mruby/pull/1006)
+  (`claude/next-regexp-docs-followup`, `next`), which follows the review of
+  #1005: the class reference, the release notes of v3.0.0 and the migration
+  guides say what the match variables and the positions of `$~` give in and
+  after the blocks of `String#gsub`, `#gsub!` and `#scan`; the three
+  sentences that named v2.7.21 as the last v2 release on `master` name
+  v2.8.0; the case `test/t/cases/agent_reference.rb` waits until a stream is
+  charged before it tests the budget of the key; and this section has the
+  state after the merge of #1005; and
+  [#1003](https://github.com/matsumotory/ngx_mruby/pull/1003)
+  (`claude/v2-mruby-4.1.1`, `master`, ready for review), which moves the
+  bundled mruby of the v2 line to 4.1.1 in v2.8.0 ("Decisions",
+  2026-12-12). The independent review of its head `7cb107865`
+  ([comment](https://github.com/matsumotory/ngx_mruby/pull/1003#issuecomment-7657530233),
+  2026-12-13 at 03:34 JST) has ten "must fix" items, among them a `begin`
+  with `else` and without `rescue` that gives a wrong value,
+  `Exception#message` that does not call `to_s`, and builds that stop; the
+  fixes are in progress, and the items need a second review after them.
+  [#1005](https://github.com/matsumotory/ngx_mruby/pull/1005)
+  (`claude/after-2-7-22`, `next`), merged on 2026-12-13 at 03:53 JST as
+  `9cc5a856c`, merges `master` at `6f20bee98`
   (#1004) into `next`, without the case, the server and the script of the
   auto-ssl mrbgem, which `next` does not have, and with the same change of
-  the Japanese release guide and of the two contributing guides; makes
+  the Japanese release guide and of the two contributing guides; and makes
   `$&`, `$+` and `$1` onward give the values of the current match in the
-  blocks of `String#gsub`, `#gsub!` and `#scan` (the review of #1001); and
-  records the state of this section; and
-  [#1003](https://github.com/matsumotory/ngx_mruby/pull/1003)
-  (`claude/v2-mruby-4.1.1`, `master`, a draft), which moves the bundled
-  mruby of the v2 line to 4.1.1 in v2.8.0 ("Decisions", 2026-12-12); its
-  body says what is left.
+  blocks of `String#gsub`, `#gsub!` and `#scan` (the review of #1001). Its
+  review
+  ([comment](https://github.com/matsumotory/ngx_mruby/pull/1005#issuecomment-7657801997))
+  left no "must fix". The run of `site.yml` on the push of the merge
+  ([run 49012755660](https://github.com/matsumotory/ngx_mruby/actions/runs/49012755660))
+  passed.
   [#1004](https://github.com/matsumotory/ngx_mruby/pull/1004)
   (`claude/v2.7.22-advisory-id`, `master`), merged on 2026-12-13 at
   00:19 JST as `6f20bee98`, links
@@ -3502,7 +3524,9 @@ checking whether a decision fits the evidence and requirements.
   `master`" of the row of 2026-12-11 below, of item 19 of section 7 of the
   plan and of "Decisions on the promotion" in `docs/DEVELOPMENT.md`:
   v2.7.22 followed it, and v2.8.0 comes from `master` as well. It is
-  written in `docs/releases/v2.8.0.md` by #1003.
+  written in `docs/releases/v2.8.0.md` by #1003, and these sentences of the
+  plan and of `docs/DEVELOPMENT.md`, with its Japanese page, are changed by
+  [#1006](https://github.com/matsumotory/ngx_mruby/pull/1006).
 - **2026-12-12, bundled components with a known vulnerability.** Adopted: a
   bundled component (mruby, ngx_devel_kit, an mrbgem that the build takes,
   or a library inside one) with a published vulnerability is updated on
@@ -4593,7 +4617,7 @@ rows of the queue below.
 | The generated reference of the site (Pillar F of the plan): the directives from the `ngx_command_t` tables, the Ruby API with YARD and yard-mruby, the C API with Doxygen. `site/scripts/check-reference.mjs` checks, among other things, that each directive name has a heading in `docs/directives/README.md`; the pages are written by hand | `next` | Ready to start; no step of the archived site proposal produced it |
 | ClusterFuzzLite with a fuzzer that drives request headers, variables and SNI through mruby handlers (the Pillar E row of the plan, 3.7); there is no `.clusterfuzzlite/` yet. Without it, no check feeds generated input to the C code that passes these values to mruby, and a defect there is found only by reading the code or by a report | `next` | Ready to start |
 | A nightly build and run of the suite of `next` against the `master` branch of mruby (the Pillar E row of the plan, 3.1 and 3.7); the workflows build only the bundled mruby. Without it, a change of mruby that breaks ngx_mruby, or a fix that ngx_mruby waits for (the conversion of decimal strings in the row above), is seen only when the bundled mruby is updated | `next` | Ready to start |
-| The stable `v3.0.0` and the promotion of v3 to `master` ([Promoting v3 to master](DEVELOPMENT.md#promoting-v3-to-master)): the conditions there (the last release candidate, the one after `v3.0.0-rc.2`, out for two weeks without a defect that blocks the release; the migration guide and the release notes complete); then the check of "Before the tag" for v3.0.0 on the tip of `next`, from the last `v3.0.0-rc.N` tag (every cell of the build matrix, the comparison with that tag, the release notes of the pull requests merged since it), the tag, and the steps of the promotion | `next`, then `master` | Decided on 2026-12-11 (under "Decisions"): the updates to nginx 1.31.11 and 1.30.9 (#986, #987) and to mruby 4.1.1 (#988), `v3.0.0-rc.2` (2026-12-12 at 02:16 JST) and v2.7.21 on `master` (2026-12-12 at 00:40 JST) are done. `v3.0.0-rc.2` has a defect that blocks the release: `$1`, `$&` and the like raise `NoMethodError` after a match, which [#1001](https://github.com/matsumotory/ngx_mruby/pull/1001) fixed on `next` on 2026-12-13. Next: a new release candidate that has the fix (its check of "Before the tag", and its tag after the owner's go-ahead). The two weeks without a defect that blocks the release count from that release candidate; then v3.0.0 and the promotion, each tag after the owner's go-ahead |
+| The stable `v3.0.0` and the promotion of v3 to `master` ([Promoting v3 to master](DEVELOPMENT.md#promoting-v3-to-master)): the conditions there (the last release candidate, the one after `v3.0.0-rc.2`, out for two weeks without a defect that blocks the release; the migration guide and the release notes complete); then the check of "Before the tag" for v3.0.0 on the tip of `next`, from the last `v3.0.0-rc.N` tag (every cell of the build matrix, the comparison with that tag, the release notes of the pull requests merged since it), the tag, and the steps of the promotion | `next`, then `master` | Decided on 2026-12-11 (under "Decisions"): the updates to nginx 1.31.11 and 1.30.9 (#986, #987) and to mruby 4.1.1 (#988), `v3.0.0-rc.2` (2026-12-12 at 02:16 JST) and v2.7.21 on `master` (2026-12-12 at 00:40 JST) are done. `v3.0.0-rc.2` has a defect that blocks the release: `$1`, `$&` and the like raise `NoMethodError` after a match, which [#1001](https://github.com/matsumotory/ngx_mruby/pull/1001) fixed on `next` on 2026-12-13. Next: a new release candidate that has the fix (its check of "Before the tag", and its tag after the owner's go-ahead). The two weeks without a defect that blocks the release count from that release candidate; then v3.0.0 and the promotion, each tag after the owner's go-ahead. Before step 1 of the promotion, v2.8.0 is tagged on `master` (condition 3 there), which waits for [#1003](https://github.com/matsumotory/ngx_mruby/pull/1003) |
 | `$~[n]`, `$~[:name]`, `$~.captures` and `Regexp.last_match[n]` in the block of `String#gsub`, `#gsub!` or `#scan` with a regular expression that matches more than once: they give the groups of the first match, where CRuby gives those of the current match, and nothing raises. mattn/mruby-onig-regexp searches with one `MatchData` in these methods and keeps the Strings of the first `MatchData#to_a` in it. `$&`, `$+`, `$1` onward and the positions of `$~` are those of the current match since [#1005](https://github.com/matsumotory/ngx_mruby/pull/1005), and `docs/class_and_method/README.md` says what to write instead. The place to fix the rest is mruby-onig-regexp: a new `MatchData` for each match, or a cache that each match clears. Two other differences from CRuby are in the same gem: `$+` is the last group of the expression also when that group took no part in the match, and the whole match without a group; and `$~` is `nil` after `gsub` and `scan` | mattn/mruby-onig-regexp, then its commit in `build_config.rb.lock` on `next` | Ready to start, as a pull request on mattn/mruby-onig-regexp. The branch `claude/v2-mruby-4.1.1` (#1003) has `mrbgems/onig-regexp-compat` as #1001 added it, without the change of #1005: the two files have to be the same before that branch reaches `next` |
 | The bundled copies of http_parser and Onigmo have published vulnerabilities whose fixes are only in later sources, in no release of the two projects ("Decisions", 2026-12-12, bundled components with a known vulnerability). http_parser, in mattn/mruby-http, which the default build of `master` takes for the auto-ssl mrbgem and which `next` builds only for the client of the suite: CVE-2020-8287, fixed in the copy of Node.js (commit `fc70ce08f5` of nodejs/node), not in nodejs/http-parser. Onigmo 6.2.0, the archive inside mattn/mruby-onig-regexp, which both default builds take: CVE-2019-16161 and CVE-2019-16162, fixed by the commits `00cc7e28a` and `d4cf99d30` of k-takata/Onigmo, after its last release | `master` and `next` | Ready to start: the update of the copies in the two gems, or a copy of ngx_mruby's own when the gems do not take it |
 | The one open alert of OpenSSF Scorecard on `master` (`gh api 'repos/matsumotory/ngx_mruby/code-scanning/alerts?state=open&tool_name=Scorecard'`, read on 2026-12-12), Vulnerabilities (32): the advisories of webrick 1.7.0 and yard 0.9.28 (GHSA-6f62-3596-g6w7, GHSA-r995-q44h-hr64, GHSA-3jfp-46x4-xgfj, GHSA-8mq4-9jjh-9xrc, GHSA-pxcc-8665-phx8) in `mruby/Gemfile.lock` of the bundled mruby 3.3.0 on `master`, which only `rake doc` of mruby uses. `mruby/Gemfile.lock` of mruby 4.1.1 has yard 0.9.45 and no webrick. The alerts Branch-Protection (31), SAST (38) and Code-Review (39) were dismissed as "won't fix" on 2026-12-12; the comment of each alert has its reason | `master` | The update of the bundled mruby of `master` to 4.1.1, in progress in [#1003](https://github.com/matsumotory/ngx_mruby/pull/1003); the alert closes with the run of `scorecard.yml` after its merge |
