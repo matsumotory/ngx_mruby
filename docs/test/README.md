@@ -482,7 +482,9 @@ outside `mruby/`, `dependence/` and `configure` (vendored or generated),
 and outside binary files, are read for secrets (the shapes of keys,
 tokens and private keys), local absolute paths, e-mail addresses and
 wording that names who decided something. The messages of its commits
-(merges left out) and its title and body are read for the same, and also
+(merges left out, and the commits that `origin/master`, `origin/next` or
+`origin/v2.x` already has: the check stops a text before it is published)
+and its title and body are read for the same, and also
 for paths under the home directory, descriptions of the developer's
 machine, how the work was divided among those who did it, and billing.
 Tracked files are not read for these last kinds, because documentation

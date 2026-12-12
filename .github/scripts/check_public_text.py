@@ -11,8 +11,9 @@ With BASE and HEAD, it reads:
 - the lines that HEAD adds since its merge base with BASE, outside mruby/,
   dependence/ and configure (vendored or generated) and outside binary
   files, with the patterns of stage 1;
-- the messages of the commits of BASE..HEAD that are not merges, with the
-  patterns of stages 1 and 2;
+- the messages of the commits of BASE..HEAD that are not merges and that
+  no published branch has yet (PUBLISHED_BRANCHES), with the patterns of
+  stages 1 and 2;
 - the title and the body of the pull request, from the files given, or
   from the event payload of GitHub Actions (--event-file), with the
   patterns of stages 1 and 2.
@@ -48,6 +49,13 @@ import sys
 # (AGENTS.md, "Do not"): their text is not written in this repository.
 EXCLUDED_DIRS = ("mruby/", "dependence/")
 EXCLUDED_FILES = ("configure",)
+
+# The branches that everybody can read. The check stops a text before it is
+# published, so the message of a commit that one of them already has is not
+# read: the pull request does not publish it, and it cannot be rewritten. For
+# example, master takes the squash commits of mruby/ that next has.
+PUBLISHED_BRANCHES = ("refs/remotes/origin/master", "refs/remotes/origin/next",
+                      "refs/remotes/origin/v2.x")
 
 
 def _j(*parts):
@@ -306,7 +314,10 @@ def scan_added_lines(root, base, head, allowed, out):
 
 
 def scan_commit_messages(root, base, head, allowed, out):
-    commits = git(root, "rev-list", "--no-merges", "%s..%s" % (base, head)).decode().split()
+    refs = git(root, "for-each-ref", "--format=%(refname)", *PUBLISHED_BRANCHES).decode().split()
+    published = [ref for ref in refs if ref in PUBLISHED_BRANCHES]
+    commits = git(root, "rev-list", "--no-merges", "%s..%s" % (base, head),
+                  "--not", *published).decode().split()
     for commit in commits:
         message = git(root, "log", "-1", "--format=%B", commit).decode("utf-8", "replace")
         scan_text(message, "the message of commit %s" % commit[:12],
