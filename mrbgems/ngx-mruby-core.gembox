@@ -20,6 +20,22 @@
 # full-core of mruby 4.1 leaves out mruby-sleep, and mruby has no
 # mruby-print since 3.4; both are here.
 
+# MRuby::Command#_run(options, params={}, chdir: nil) of the rake of mruby
+# 4.1 gets params as a Hash with Symbol keys. Ruby 2.6 and 2.7 read such a
+# last argument as keywords, and the build would stop with "unknown keywords".
+if RUBY_VERSION.to_i < 3 && !MRuby::Command.private_method_defined?(:ngx_mruby_run)
+  MRuby::Command.class_eval do
+    alias_method :ngx_mruby_run, :_run
+    private :ngx_mruby_run
+
+    def _run(options, params = nil, **keywords)
+      chdir = keywords.delete(:chdir)
+      ngx_mruby_run(options, params || keywords, chdir: chdir)
+    end
+    private :_run
+  end
+end
+
 # Gems written for mruby 3.3 include headers that have another name now.
 cc.include_paths << File.expand_path('include', File.dirname(MRuby::GemBox.path))
 
