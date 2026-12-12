@@ -1690,7 +1690,7 @@ code can be judged against them:
 
 - `Nginx::Var` answers the names of variables in `method_missing`. A name
   without a method is not in the method cache, and mruby 4.1 searches the
-  method tables of the class and its ancestors entry by entry, about 680 Ir
+  method tables of the class and its ancestors entry by entry, about 750 Ir
   more for each access. This cost is still there. A method for each name would
   remove it, and scripts would see it (`respond_to?`, `methods`, a
   `method_missing` of their own), so 2.x has none. The rest of an access, which
