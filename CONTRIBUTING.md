@@ -50,8 +50,9 @@ Someone who did not write the pull request reviews it with the checklist
 of "Review and merge" in AGENTS.md and posts the findings as a comment.
 The pull request merges, with a merge commit, when CI passes on its head,
 no "must fix" item of the review is open, and the other conditions listed
-there hold. The owner keeps the tags, the releases and the security
-advisories.
+there hold. A release with its tag, the merge of a security fix from an
+advisory's private fork and the publication of an advisory need the owner's
+go-ahead.
 
 ## Where to ask
 

@@ -475,19 +475,24 @@ is public for as short a time as possible before the release:
    are done before the fix is merged. The check covers the pull requests
    merged until then; the fix's private pull request carries its own
    entries.
-2. With the owner's go-ahead, the session merges the fix from the
+2. With the owner's go-ahead for both, the session merges the fix from the
    advisory's private fork, on the page of the advisory, and publishes the
    release at the fix's merge commit right after. This is the exception to
    publishing at the commit where the check ends. If another pull request
    is merged between the two, its entries are checked before the fix is
    merged.
 
-Two operations here need the owner's go-ahead, each for itself: the merge,
-which makes the fix public, and the publication of the advisory. The
-session asks for the go-ahead and then carries out the operation in a
-browser that is signed in to GitHub as the owner. It hands the steps to the
-owner only when no such browser is at hand, as a list of the pages to open
-and what to press on each, the advisory page and nothing else.
+Three operations here need the owner's go-ahead: the merge, which makes the
+fix public, the release, and the publication of the advisory. The first two
+are asked for together, before the merge, so that the release does not wait
+for an answer while the fix is public. That request names the change of the
+ruleset `protected-lines` that the merge needs (below) and its restoration.
+The go-ahead for the advisory is asked for after the release. With a
+go-ahead, the session carries out the operation, on the page of the advisory
+in a browser that is signed in to GitHub with the rights of an admin of the
+repository. It hands the steps to the owner only when no such browser is at
+hand, as a list of the pages to open and what to press on each, the advisory
+page and nothing else.
 
 With the repository's everyday settings, GitHub refuses the merge of step 2.
 The session prepares it, and asks for the go-ahead only when the merge will
@@ -520,8 +525,8 @@ go through:
   `bypass`, and the merge was made while the bypass mode was `always` (`gh
   api "repos/matsumotory/ngx_mruby/rulesets/rule-suites?ref=refs/heads/master&time_period=month&per_page=100"`
   lists the results of the last month, and the history of the ruleset the
-  modes). So the go-ahead for the merge includes this change, and the
-  session sets the bypass mode to `always` right before it merges. `T`
+  modes). So the session, with the go-ahead that named this change, sets
+  the bypass mode to `always` right before it merges. `T`
   is a new directory for this release, outside the repository or under
   `.claude/tmp/`, and both blocks below need it:
 
@@ -599,13 +604,18 @@ go through:
   written before the version is settled, and a published advisory that
   names another version than the release sends users to the wrong
   upgrade. When something differs, the session corrects the draft first.
+- The publication of the advisory deletes the private fork, and with it the
+  pull request whose body holds the local runs and the review. The session
+  saves that body first, in a file that is not committed, and quotes the
+  runs and the review in the pull request that adds the advisory id.
 - After the release, the session asks for the go-ahead to publish the
   advisory, and whether to request a CVE ID, and publishes it on the same
   page with "Publish advisory" at the bottom
   ([GitHub's documentation](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/fix-reported-vulnerabilities/publish-repository-advisory)).
-  The button reads "Request CVE" at first; the menu beside it switches it to
-  "Publish advisory". The publication deletes the private fork and can be
-  undone only by GitHub's support. It needs no change of the ruleset.
+  The button reads "Request CVE" when "Request CVE ID later" is selected in
+  the form, which it is for a draft made with the API without a CVE ID; the
+  menu beside the button switches it to "Publish advisory". Only GitHub's
+  support can undo the publication. It needs no change of the ruleset.
 
 Until the advisory is published, nothing in the public repository mentions
 the vulnerability (see [AGENTS.md "Security"](../../AGENTS.md#security)).
