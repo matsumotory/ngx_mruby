@@ -143,6 +143,20 @@ those of the match that the block is called for:
 "a%20b%2Fc".gsub(/%([0-9A-F]{2})/) { $1.hex.chr }   #=> "a b/c"
 ```
 
+A match in a method that the block calls replaces them, where CRuby keeps
+those of the block. Read them into variables before the block calls a
+method that matches:
+
+```ruby
+def digit(text)
+  text =~ /(\d)/
+  $1
+end
+
+"a1b2".gsub(/([a-z])(\d)/) { digit("z9"); $1 }                    #=> "99", "ab" with CRuby
+"a1b2".gsub(/([a-z])(\d)/) { letter = $1; digit("z9"); letter }   #=> "ab"
+```
+
 `$~[n]`, `$~[:name]`, `$~.captures` and `Regexp.last_match[n]` keep the
 values of the first match in such a block when the regular expression
 matches more than once, where CRuby gives those of the current match. Read
@@ -157,6 +171,22 @@ around the match:
   "<#{m.string.byteslice(m.begin(:digit), m.end(:digit) - m.begin(:digit))}>"
 end   #=> "a<1>b<2>"
 ```
+
+Both positions of a group that took no part in the match are -1, where
+CRuby gives `nil`. The expression above then gives `""`, as for a group that
+matched the empty text. To tell the two apart, look at the position first:
+
+```ruby
+"ab1".scan(/(?<letter>[a-z])|(?<digit>\d)/) do
+  m = $~
+  from = m.begin(:digit)
+  digit = from < 0 ? nil : m.string.byteslice(from, m.end(:digit) - from)
+end   # digit: nil, nil, "1"
+```
+
+Keep the values of the groups, not `$~`, for the code after the block:
+when `#gsub`, `#gsub!` or `#scan` has ended, the `MatchData` that its block
+read from `$~` has no positions any more, so `$1` is `nil` after `$~ = m`.
 
 `Digest` and `SecureRandom` come from two gems of this repository,
 `mrbgems/digest` and `mrbgems/secure-random`, described below. ngx_mruby
