@@ -994,7 +994,7 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   run starts the build matrix, and every
   cell except the sanitizer cell in the nightly run ("valgrind in CI" in `docs/test/README.md` has the options,
   what counts as an error and the suppressions).
-- `test.sh` listens on these ports by default (18080-18199, 18202-18234, 12345-12359, 12363-12366,
+- `test.sh` listens on these ports by default (18080-18199, 18202-18235, 12345-12359, 12363-12366,
   12368-12369, 12372-12398; 18116, 12357 and 12385-12388 belong to the second nginx that
   `test/t/cases/_second_instance.rb` starts, 18180, 18181, 18185, 12379 and
   12393 to the nginx with several workers that `test/t/cases/_workers.rb` starts,

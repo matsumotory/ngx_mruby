@@ -59,6 +59,7 @@ modules: その中に<wbr>あるもの：<wbr>`ngx_http_mruby_module`、<wbr>ngi
 
 - [`mattn/mruby-json`](https://github.com/mattn/mruby-json)：`JSON`
 - [`mattn/mruby-onig-regexp`](https://github.com/mattn/mruby-onig-regexp)：正規表現の`OnigRegexp`
+- [`mrbgems/onig-regexp-compat`](../../../mrbgems/onig-regexp-compat)：mruby 4.1のコンパイラが`$1`や`$&`などの特殊変数のために呼ぶメソッドを、mruby-onig-regexpの`MatchData`に定義します。mruby-onig-regexpを使う自前の`build_config.rb`には、このgemも加えてください
 - [`matsumotory/mruby-redis`](https://github.com/matsumotory/mruby-redis)：`Redis`。Redisのサーバの応答を、ワーカーの中で1つずつ待つクライアントです。このgemのビルドは、hiredisのライブラリをタグv1.5.0でクローンし、そのコミットを確かめて静的にリンクします。また、このgemが依存するmatsumotory/mruby-pointerもクローンします。`Redis`を呼ぶスクリプトには、動いているRedisのサーバが要ります。
 - [`matsumotory/mruby-userdata`](https://github.com/matsumotory/mruby-userdata)：クラスの`Userdata`
 - [`matsumotory/mruby-uname`](https://github.com/matsumotory/mruby-uname)：`Uname`
