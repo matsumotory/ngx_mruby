@@ -40,7 +40,7 @@ in millionths of a dollar.
 
 ### How nginx and Ruby share the work
 
-nginx relays each server-sent event from `/v1/messages` or `/v1/responses` as it arrives. Ruby selects the provider credential and the key that `limit_conn` uses to count concurrent requests.
+nginx relays each server-sent event from `/v1/messages` or `/v1/responses` as it arrives. Ruby selects the provider credential.
 
 `nginx.conf` of the example gives the parts of the request to Ruby. The
 access handler `AgentProxy.admit` checks the key, the `model` of the body

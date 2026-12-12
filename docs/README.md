@@ -23,7 +23,7 @@ Install ngx_mruby and write nginx request handlers in Ruby. These guides cover t
 
 - [Deny requests by client address](guides/access-control.md)
 - [Limit requests per API key](guides/rate-limit.md)
-- [Check the client before accepting a TCP connection](guides/tcp.md)
+- [Check the client before proxying a TCP connection](guides/tcp.md)
 - [Choose a TLS certificate by server name](guides/certificate-lookup.md)
 
 ### Request routing
@@ -32,12 +32,12 @@ Install ngx_mruby and write nginx request handlers in Ruby. These guides cover t
 - [Route requests with pattern matching in mruby 4.1](guides/pattern-matching.md)
 - [Set headers for the upstream](guides/upstream-headers.md)
 - [Extract one value from a JSON body](guides/body-json.md)
-- [Record a routing decision in the access log](guides/access-log.md)
+- [Log the tenant and plan for each request](guides/access-log.md)
 
 ### Response handling
 
 - [Set a deadline for the first byte](guides/first-byte-deadline.md)
-- [Return a subrequest’s response](guides/subrequest.md)
+- [Build a response from a subrequest](guides/subrequest.md)
 - [Change the response body with a filter](guides/body-filter.md)
 - [Read a whole response body](guides/body-reader.md) (since v3.0.0-rc.1)
 

@@ -31,7 +31,7 @@ docker compose logs --no-log-prefix nginx | grep '"req-1"'
 
 ### nginxとRubyの役割
 
-nginxは`/v1/messages`と`/v1/responses`のレスポンスを、ストリームのイベントが届くたびに中継します。Rubyは、プロバイダの認証情報と、`limit_conn`が同時リクエストを数えるためのキーを選びます。
+nginxは`/v1/messages`と`/v1/responses`のレスポンスを、ストリームのイベントが届くたびに中継します。Rubyはプロバイダの認証情報を選びます。
 
 この例の`nginx.conf`では、リクエストの各段階でRubyのコードを呼びます。accessハンドラの`AgentProxy.admit`は、キー、ボディの`model`、キーの予算を確かめて、プロバイダを選びます。ストリームが流れる間は、イベントフィルタが、使用量を含む`message_start`、`message_delta`、最後の`response.*`のイベントを`AgentProxy.read_usage`に渡します。`access_log`が行を書く前に、logハンドラの`AgentProxy.charge`が使用量をキーに計上します。
 

@@ -43,10 +43,7 @@ export function buildSidebar(entries, { locale, pathname, version = 3, base = ''
   });
   for (const [en, jp, directory] of groups) {
     if (version === 2 && directory === 'concepts') continue;
-    // The current generator writes translated group roots as ja/<group>.md,
-    // rather than <group>/index.md. Starlight's treeify omits that empty
-    // breadcrumb; preserve its sidebar here instead of adding four links.
-    const children = routeEntries.filter(({ slug, entry }) => (slug === directory || slug.startsWith(directory + '/')) && !entry.data.sidebar?.hidden && !(ja && slug === directory && map.has(prefix + slug)));
+    const children = routeEntries.filter(({ slug, entry }) => (slug === directory || slug.startsWith(directory + '/')) && !entry.data.sidebar?.hidden);
     children.sort((a, b) => (a.entry.data.sidebar?.order ?? Number.MAX_VALUE) - (b.entry.data.sidebar?.order ?? Number.MAX_VALUE) || compareSlugs(a.slug, b.slug, prefix));
     sidebar.push({ type: 'group', label: ja ? jp : en, entries: children.map((r) => makeLink(r)), collapsed: false });
   }

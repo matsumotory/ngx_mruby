@@ -29,12 +29,12 @@ nginxにngx_mrubyを組み込み、リクエストの処理をRubyで書く方�
 - [mruby 4.1のパターンマッチで振り分ける](guides/pattern-matching.md)
 - [転送先に送るヘッダを設定する](guides/upstream-headers.md)
 - [JSONボディから値を1つ取り出す](guides/body-json.md)
-- [振り分けの結果をアクセスログに残す](guides/access-log.md)
+- [テナントとプランをアクセスログに残す](guides/access-log.md)
 
 ### レスポンスの処理
 
 - [最初のバイトまでのタイムアウトを設定する](guides/first-byte-deadline.md)
-- [サブリクエストの結果を返す](guides/subrequest.md)
+- [サブリクエストの結果から応答を作る](guides/subrequest.md)
 - [フィルタでレスポンスボディを書き換える](guides/body-filter.md)
 - [レスポンスボディ全体を読む](guides/body-reader.md)（v3.0.0-rc.1以降）
 

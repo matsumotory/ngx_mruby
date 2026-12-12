@@ -55,14 +55,14 @@ const docsGroups = [
           <dt><span class="release-line">{ja ? 'v3系' : 'v3'}</span><span class="release-state">{ja ? 'プレリリース' : 'Pre-release'}</span></dt>
           <dd>
             {prerelease && <a class="prerelease-link" data-prerelease={prerelease} href={releaseUrl(prerelease)}>{prerelease}</a>}
-            <a class="release-docs" href={prefix + '/docs/'} aria-label={ja ? 'v3系のドキュメント' : 'v3 documentation'}>{ja ? '文書' : 'Docs'}</a>
+            <a class="release-docs" href={prefix + '/docs/'} aria-label={ja ? 'v3系の文書' : 'v3 Docs'}>{ja ? '文書' : 'Docs'}</a>
           </dd>
         </div>
         <div class="release-row">
           <dt><span class="release-line">{ja ? 'v2系' : 'v2'}</span><span class="release-state">{ja ? '安定版' : 'Stable'}</span></dt>
           <dd>
             <a class="stable-release-link" data-release={stable} href={releaseUrl(stable)}>{stable}</a>
-            <a class="release-docs" href={stableDocs} aria-label={ja ? 'v2系のドキュメント' : 'v2 documentation'}>{ja ? '文書' : 'Docs'}</a>
+            <a class="release-docs" href={stableDocs} aria-label={ja ? 'v2系の文書' : 'v2 Docs'}>{ja ? '文書' : 'Docs'}</a>
           </dd>
         </div>
       </dl>

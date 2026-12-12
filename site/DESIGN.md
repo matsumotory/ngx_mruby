@@ -539,7 +539,7 @@ the use-case links, and the right-edge exception. This section records the sourc
 read, the principles adopted and not adopted, and the measurements; the
 earlier rules that it changed were rewritten where they stood in the site
 proposal (now `docs/proposals/archive/site.md`) and in
-[Reading the planned use cases](#reading-the-planned-use-cases). Values were measured in WebKit at 402 by 664 px and in Chromium at
+[Documentation and planned use cases](#documentation-and-planned-use-cases). Values were measured in WebKit at 402 by 664 px and in Chromium at
 1440 by 900 px (patterns of [Site design acceptance](#site-design-acceptance)), with the Japanese
 face set to Noto Sans JP as `check-styles.mjs --ja-face noto` does, and at
 320 px and at 200% code text where reflow was at stake.
