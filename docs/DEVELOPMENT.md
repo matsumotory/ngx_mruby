@@ -217,7 +217,7 @@ for scripts and for gems written in C; its README lists it),
 `mrbgems/include`, and
 [mrbgems/v2-build.rb](../mrbgems/v2-build.rb), with which a `build_config.rb`
 written for mruby 3.3 still builds. Check after an update that each part is
-still needed and still works, also with the `build_config.rb` of v2.7.21.
+still needed and still works, also with the `build_config.rb` of v2.7.22.
 `mrbgems/mruby3-compat/headers` stands in front of headers of mruby and Prism
 and redefines macros of them: read `mruby/include/mruby/proc.h`,
 `mruby/include/mruby/class.h`, `mruby/mrbgems/mruby-compiler/src/compile.c`

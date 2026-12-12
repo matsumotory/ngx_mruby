@@ -151,7 +151,9 @@ is published under a different version, rename the file and its Japanese
 version with `git mv` before the release.
 
 - `master`, before v3 is promoted: the next 2.x patch release. After the tag
-  `v2.<minor>.<patch>`, the file is `v2.<minor>.<patch+1>.md`.
+  `v2.<minor>.<patch>`, the file is `v2.<minor>.<patch+1>.md`. A release that
+  raises a build requirement or changes the C API that mrbgems use is a minor
+  release: the file is `v2.<minor+1>.0.md`.
 - `next`: one file, `v3.0.0.md`, for the whole 3.0.0 cycle, including its
   alpha, beta and rc pre-releases. It compares 3.0.0 with the latest 2.x
   release. Changes that reach `next` by merging `master` are recorded in the

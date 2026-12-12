@@ -5,7 +5,7 @@
 #
 # It replaces `conf.gembox 'full-core'`, which takes every core gem that the
 # bundled mruby has. This list is the set that full-core was in mruby 3.3,
-# which ngx_mruby 2.x bundled up to 2.7.21, so that scripts keep the classes
+# which ngx_mruby 2.x bundled up to 2.7.22, so that scripts keep the classes
 # and methods that they had. Not in it, although full-core of mruby 4.1 has
 # them:
 # - mruby-task redefines Kernel#sleep and sends SIGALRM to the process from

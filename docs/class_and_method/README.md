@@ -81,7 +81,7 @@ The `Redis` class was left out of the default build in 2.7.1 and is in it again 
 
 You can also use the classes of the core gems that
 [ngx-mruby-core.gembox](https://github.com/matsumotory/ngx_mruby/blob/master/mrbgems/ngx-mruby-core.gembox) names. They behave as in
-mruby 3.3, which 2.x bundled up to 2.7.21; [mruby3-compat](https://github.com/matsumotory/ngx_mruby/blob/master/mrbgems/mruby3-compat/README.md) lists what differs.
+mruby 3.3, which 2.x bundled up to 2.7.22; [mruby3-compat](https://github.com/matsumotory/ngx_mruby/blob/master/mrbgems/mruby3-compat/README.md) lists what differs.
 
 # Kernel Module
 
@@ -230,11 +230,11 @@ location /foo {
 ```
 
 A `return` inside a block or inside the body of `for` at the top level of
-handler code ends the code as well since 2.7.22. Up to 2.7.21, which bundled
+handler code ends the code as well since 2.8.0. Up to 2.7.22, which bundled
 mruby 3.3.0, it raised `LocalJumpError` (`unexpected return`), and a rewrite or
 content handler answered 500. Calling `Nginx.return` there does not end the
 code: it sets the status, and the code after the block still runs. Code that
-also has to run on 2.7.21 leaves the block with `break` and calls `return` at
+also has to run on 2.7.22 leaves the block with `break` and calls `return` at
 the top level of the code, or puts the code in a method and calls it:
 
 ```nginx

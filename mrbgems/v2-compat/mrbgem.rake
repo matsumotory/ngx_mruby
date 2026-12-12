@@ -1,7 +1,7 @@
-# What ENV and Process had in ngx_mruby 2.x up to 2.7.21 and do not have in
+# What ENV and Process had in ngx_mruby 2.x up to 2.7.22 and do not have in
 # the core gems of mruby 4.1, and Kernel#exit, #fork, #sleep and #system.
 #
-# Up to 2.7.21, ENV, Dir and Process came from iij/mruby-env, iij/mruby-dir
+# Up to 2.7.22, ENV, Dir and Process came from iij/mruby-env, iij/mruby-dir
 # and iij/mruby-process, which have had no commit since 2018 and 2019.
 # mruby-dir does not compile with mruby 4.1, mruby-process ends the process
 # with a segmentation fault in `sleep nil`, and mruby-env passes an object that

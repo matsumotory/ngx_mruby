@@ -17,7 +17,7 @@ MRuby::Build.new('host') do |conf|
   # Recommended for ngx_mruby
   #
   # mruby3-compat gives scripts the behavior of mruby 3.3, which ngx_mruby had
-  # up to 2.7.21 (mrbgems/mruby3-compat/README.md).
+  # up to 2.7.22 (mrbgems/mruby3-compat/README.md).
   conf.gem './mrbgems/mruby3-compat'
   # ENV, Dir and Process come from the core gems mruby-env, mruby-dir and
   # mruby-process, and the rest of the API that iij/mruby-env, iij/mruby-dir

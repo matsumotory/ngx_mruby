@@ -8,8 +8,12 @@
 | v3 pre-releases (`v3.0.0-alpha.N`, `-beta.N`, `-rc.N`) | `next` | Best effort |
 | Older 2.x releases, 1.x | older `v2.*` tags, `v1.*` tags | Not supported: upgrade to the latest 2.x release |
 
-Security fixes for 2.x are released as a new 2.x patch release. 2.x stays
-supported for twelve months after v3.0.0 is released, as decided in the v3 plan
+Security fixes for 2.x are released as a new 2.x patch release, or as a minor
+release when the fix needs a newer version of a bundled component whose build
+requirements or C API differ. A bundled component with a published
+vulnerability is updated to a maintained version that fixes it, as 2.8.0 did
+with mruby. 2.x stays supported for twelve months after v3.0.0 is released, as
+decided in the v3 plan
 ([docs/proposals/v3-plan.md](https://github.com/matsumotory/ngx_mruby/blob/next/docs/proposals/v3-plan.md)
 on `next`, section 7, item 11). When v3.0.0 is released, the end date is added
 here and in the README, and this table gets a row for 3.x. Which branch holds

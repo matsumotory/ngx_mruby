@@ -14,7 +14,9 @@ Read the [release notes](../releases/README.md) before upgrading an existing ins
 
 A C/C++ compiler, GNU make, Ruby with rake, bison, git, wget, curl,
 OpenSSL development headers/libraries, PCRE development headers/libraries,
-and zlib development headers/libraries are required. The build downloads
+and zlib development headers/libraries are required. Ruby is 2.6 or later since
+2.8.0, whose bundled mruby 4.1.1 needs it for its build files; nginx itself
+does not use this Ruby. The build downloads
 third-party mrbgems from GitHub. A Docker Hub account is not required.
 
 For example, on Ubuntu 22.04, install the packages with administrator
@@ -61,7 +63,7 @@ nginx event-driven operations. See the [API reference](../class_and_method/READM
 Here is the list of the mrbgems that the default build_config.rb builds.
 
 - [ngx-mruby-core.gembox](https://github.com/matsumotory/ngx_mruby/blob/master/mrbgems/ngx-mruby-core.gembox): the core mrbgems of the bundled mruby that full-core named in mruby 3.3, for example mruby-io, mruby-pack (pack, unpack...), mruby-sleep (sleep, usleep...), mruby-random, mruby-socket, mruby-time and mruby-print
-- [mruby3-compat](https://github.com/matsumotory/ngx_mruby/blob/master/mrbgems/mruby3-compat/README.md): the behavior of mruby 3.3, which ngx_mruby 2.x bundled up to 2.7.21, for scripts and for gems written in C. Its README says how a build_config.rb of your own takes it
+- [mruby3-compat](https://github.com/matsumotory/ngx_mruby/blob/master/mrbgems/mruby3-compat/README.md): the behavior of mruby 3.3, which ngx_mruby 2.x bundled up to 2.7.22, for scripts and for gems written in C. Its README says how a build_config.rb of your own takes it
 - mruby-env: use environment value (core mrbgem)
 - mruby-dir: Dir class (core mrbgem)
 - mruby-digest: MD5, RMD160, SHA1, SHA256, SHA384, SHA512 and HMAC Digests
@@ -82,6 +84,24 @@ To build one of them, uncomment its line.
 
 - mruby-memcached: Memcached#set, get, [], []=...
 - mruby-file-stat, mruby-discount, mruby-mysql, mruby-geoip, mruby-capability and mruby-cgroup
+
+A build_config.rb that was written for 2.7.22 or earlier builds without a
+change. The Makefile loads
+[mrbgems/v2-build.rb](https://github.com/matsumotory/ngx_mruby/blob/master/mrbgems/v2-build.rb)
+into rake, which reads `full-core` as the core mrbgems that it had in mruby
+3.3, builds the core mrbgems instead of `iij/mruby-env`, `iij/mruby-dir` and
+`iij/mruby-process`, and adds mruby3-compat. It prints a line that starts with
+`ngx_mruby: build_config.rb` for each of these. In a new build_config.rb, name
+the gems as the default one does:
+
+```ruby
+conf.gembox '../../mrbgems/ngx-mruby-core'
+conf.gem './mrbgems/mruby3-compat'
+conf.gem './mrbgems/v2-compat'
+```
+
+Without the mruby3-compat line, scripts get the behavior of mruby 4.1.1. After
+a change of the gems, remove `mruby/build` before the next build.
 
 ## 3. Building a binary
 

@@ -178,6 +178,17 @@ that a configuration, script or build can observe only as far as the fix of a
 defect requires, with its entry under "Behavior changes: read before
 upgrading". New behavior, API cleanups and features go to `next`.
 
+Security comes before compatibility. A bundled component (mruby,
+ngx_devel_kit, an mrbgem that ngx_mruby builds) with a published
+vulnerability is updated, on every supported line, to a
+maintained version that fixes it. Compatibility is no reason to keep the old
+version, and neither is an analysis that ngx_mruby does not reach the defect:
+which Ruby code the users run cannot be known. On the v2 line, the
+incompatibilities that the update causes are defects of the update and are
+fixed in ngx_mruby (as `mrbgems/mruby3-compat` does for mruby 4.1), without
+bringing a fixed defect back. Only what cannot be restored goes to the
+release notes as a behavior change.
+
 - 2.x fixes: PR with base `master` until v3 is promoted (afterwards: base `v2.x`).
   A fix that also applies to v3 still goes to `master`; it reaches `next` when
   `master` is merged into `next`, so do not open a duplicate PR unless asked.

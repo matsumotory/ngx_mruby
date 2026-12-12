@@ -1465,7 +1465,7 @@ A scenario is judged on the number that the column `judged` of the report
 names: `w/o GC/const`, or `w/o GC` when its head clears the cache more often
 than its base, or clears it and misses more lookups. It is `w/o GC` as well
 when one of the two builds has an mruby without a constant cache, such as the
-3.3.0 of the releases up to v2.7.21: there every lookup calls
+3.3.0 of the releases up to v2.7.22: there every lookup calls
 `mrb_vm_const_get`, and leaving them out on one side would compare two
 different things. The report prints the three numbers.
 

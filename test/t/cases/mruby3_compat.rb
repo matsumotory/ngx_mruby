@@ -1,5 +1,5 @@
 # Scripts that were written for mruby 3.3, which ngx_mruby 2.x bundled up to
-# 2.7.21, behave the same with the bundled mruby (mrbgems/mruby3-compat).
+# 2.7.22, behave the same with the bundled mruby (mrbgems/mruby3-compat).
 # Config: test/conf/conf.d/97-mruby3-compat.conf (port 18240). Every expected
 # value is what v2.7.21 answers.
 

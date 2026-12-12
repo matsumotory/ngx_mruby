@@ -1,6 +1,6 @@
 # mruby3-compat
 
-ngx_mruby 2.x bundled mruby 3.3.0 up to v2.7.21 and bundles mruby 4.1.1 now.
+ngx_mruby 2.x bundled mruby 3.3.0 up to v2.7.22 and bundles mruby 4.1.1 now.
 This gem gives scripts, and the gems that a build adds, the behavior that they
 had with mruby 3.3.0. The default build has it.
 
@@ -19,7 +19,7 @@ MRuby::Build.new('host') do |conf|
 end
 ```
 
-A `build_config.rb` that was written for v2.7.21 or earlier needs no change:
+A `build_config.rb` that was written for v2.7.22 or earlier needs no change:
 [v2-build.rb](../v2-build.rb), which the Makefile loads, adds this gem to a
 build that takes one of mruby's own gemboxes (such as `full-core`) or that
 names `ngx_mruby_mrblib` without `ngx-mruby-core.gembox`, and prints a line
@@ -67,6 +67,9 @@ Methods:
   `Hash#update`, `Array#concat` and `String#concat` take any number of
   arguments, also none; `Hash#default_proc=` takes any object with a method
   `call`, and `Hash#default_proc` then returns a Proc that calls it.
+- `nil` can stand for an argument that is left out in `flatten(nil)`,
+  `flatten!(nil)`, `Set#join(nil)` and `File.expand_path(path, nil)`, and
+  `Array#last(nil)` is `[]`. `Complex#fdiv(0)` has infinite parts.
 
 Syntax (the parser of mruby 4.1 is Prism):
 
@@ -92,7 +95,7 @@ and reload), except for code that a script passes to `eval`:
 
 | Code | mruby 4.1.1 | What to write |
 |---|---|---|
-| `yield` outside of a method, also where it never runs | `Invalid yield` | remove it |
+| `yield` outside of a method in code that never runs, such as `(yield 1) if false` | `Invalid yield` | remove it |
 | `def m; ...; else; ...; end` without `rescue` | `unexpected 'else'` | remove the `else` |
 | `_1 = 5` | `_1 is reserved for numbered parameters` | another name |
 | `"\u12"` (fewer than four digits) | `invalid Unicode escape sequence` | `"\u0012"` |
@@ -109,25 +112,27 @@ When the script runs:
   `LocalJumpError`.
 - Results that were wrong in mruby 3.3 are right: comparisons with
   `Float::NAN`, bit operations with integers above 64 bits, `-7.divmod(1.5)`,
-  `15.round(-1)`, `1e100.to_s`, `Array#flatten(-1)`, `(5 ^ 1.5)`. Calculations
+  `15.round(-1)`, `1e100.to_s`, `Array#flatten(-1)`. Calculations
   with Float use all 53 bits, where mruby 3.3 dropped two, so the last of the
   15 digits can be another one.
 - `sprintf("%.1f", 4.25)` is `4.2`: a tie is rounded to the even digit, as in C
   and Ruby. mruby 3.3 gave `4.3`, and for other ties the lower digit.
 - The order of `instance_variables`, of the instance variables in
   `Object#inspect`, and of `methods` and `constants`.
-- `nil` for an optional Integer (`[1].flatten(nil)`, `[1].last(nil)`) raises
-  `TypeError`, and more calls with arguments of a wrong type or number raise,
-  or raise another class of exception, such as an accessor of `attr_reader`
-  with an argument (`ArgumentError`). `Hash#rehash` raises `FrozenError` for a
-  frozen Hash.
+- More calls with arguments of a wrong type or number raise, or raise another
+  class of exception, such as an accessor of `attr_reader` with an argument
+  (`ArgumentError`). `Hash#rehash` raises `FrozenError` for a frozen Hash.
 - `Method#arity` and `Proc#arity` of a function written in C are its number of
   arguments, where they were -1.
+- A state holds at most 65536 symbols that are not part of mruby itself
+  (`MRB_SYMBOL_MAX`, which `v2-build.rb` sets). mruby frees the ones that
+  nothing refers to when the limit is reached, and raises `RuntimeError`
+  (`symbol table overflow`) when all of them are in use. mruby 3.3 had no limit.
 - `MRUBY_VERSION` and the like, and the version in the line `mechanism enabled`
   of the log.
 
 Not restored for safety: `yield` outside of a method stays a syntax error (the
-table above), because the code that mruby 3.3 made for it took the block from a
+table above), because code that the parser let pass would take the block from a
 register that can hold any local variable.
 
 C extensions that use `mrb_open_allocf()`, `mrb_default_allocf()`, the functions

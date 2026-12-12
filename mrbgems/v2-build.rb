@@ -1,4 +1,4 @@
-# Lets a build_config.rb of ngx_mruby 2.x up to 2.7.21 build with mruby 4.1.
+# Lets a build_config.rb of ngx_mruby 2.x up to 2.7.22 build with mruby 4.1.
 #
 # The Makefile loads this file into rake (`rake -r`) before mruby's rakefile.
 # It prepends to MRuby::LoadGems, whose methods a build_config.rb calls, and to

@@ -1,5 +1,5 @@
 # Ruby code that was written for mruby 3.3, which ngx_mruby 2.x had up to
-# 2.7.21, behaves the same with mruby 4.1 (README.md has the list).
+# 2.7.22, behaves the same with mruby 4.1 (README.md has the list).
 #
 # headers/ stands in front of the headers of mruby and of Prism for the whole
 # build, so it is added here, when build_config.rb names this gem: each gem,
