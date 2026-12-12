@@ -82,6 +82,7 @@ the commit of each third-party gem
 
 - `mattn/mruby-json` ([repository](https://github.com/mattn/mruby-json)): `JSON`
 - `mattn/mruby-onig-regexp` ([repository](https://github.com/mattn/mruby-onig-regexp)): `OnigRegexp`
+- `mrbgems/onig-regexp-compat` ([source](../../mrbgems/onig-regexp-compat)): the methods of the `MatchData` of mruby-onig-regexp that the compiler of mruby 4.1 calls for `$1`, `$&` and the other match variables. A `build_config.rb` of your own that takes mruby-onig-regexp takes this gem as well
 - `matsumotory/mruby-redis` ([repository](https://github.com/matsumotory/mruby-redis)): `Redis`, a client that waits for each answer of the Redis server in the worker. Its build clones the hiredis library at the tag v1.5.0, checks its commit and links it statically, and clones matsumotory/mruby-pointer, which the gem depends on. A script that calls it needs a running Redis server
 - `matsumotory/mruby-userdata` ([repository](https://github.com/matsumotory/mruby-userdata)): `Userdata`
 - `matsumotory/mruby-uname` ([repository](https://github.com/matsumotory/mruby-uname)): `Uname`

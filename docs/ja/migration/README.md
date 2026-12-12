@@ -39,6 +39,13 @@ ngx_mruby v2系は、mruby 3.3.0を同梱しています。開発中のngx_mruby
   ```
 
   ngx_mrubyのデフォルトのビルドが入れるコアのgemを残すには、このリリースの`build_config.rb`から`NGX_MRUBY_CORE_GEMS`と`ngx_mruby_core_gems`をコピーし、そのファイルと同じように、`conf.gembox 'full-core'`の代わりに`ngx_mruby_core_gems(conf)`を呼んでください。gemを減らすビルドでは、`NGX_MRUBY_CORE_GEMS - %w[...]`を渡します。一覧に無いgemを加えるには、[コアのgem](../install/README.md#コアのgem)に従ってください。
+
+  mattn/mruby-onig-regexpを使うときは、次のように`mrbgems/onig-regexp-compat`も加えてください。マッチの後に`$1`や`$&`などの値を読めるようにするgemです。パスは、`build_config.rb`からの相対パスです。詳しくは[`$1`や`$&`などの特殊変数の値を、`$~`から読む](../../releases/v3.0.0.ja.md#1やなどの特殊変数の値をから読む678-1001)にあります。
+
+  ```ruby
+  conf.gem github: 'mattn/mruby-onig-regexp'
+  conf.gem './mrbgems/onig-regexp-compat'
+  ```
 - 新しくチェックアウトしたツリーやソースのアーカイブからのビルドは、サードパーティのmrbgemsを、`build_config.rb.lock`が記録するコミットで取ってきます。詳しくは[サードパーティのmrbgemを`build_config.rb.lock`が記録するコミットでビルドする](../../releases/v3.0.0.ja.md#サードパーティのmrbgemをbuild_configrblockが記録するコミットでビルドする558)にあります。`mruby/build`を残しているツリーでは、ロックを変えたら、次のビルドの前に`mruby/build`を消してください。消さないと、クローンに新しいコミットが無いときに、rakeが`fatal: reference is not a tree`で止まります。
 
   ```sh
@@ -217,6 +224,18 @@ grep -rnE 'valid_encoding\?|allbits\?|anybits\?|nobits\?|remove_const|module_fun
   Nginx.rputs "Ticket #@id"     # v2: Ticket #@id   v3.0.0: Ticket 7
   Nginx.rputs "Ticket \#@id"    # Ticket #@id on both
   Nginx.rputs 'Ticket #@id'     # Ticket #@id on both
+  ```
+
+- [`$1`や`$&`などの特殊変数の値を、`$~`から読む](../../releases/v3.0.0.ja.md#1やなどの特殊変数の値をから読む678-1001)：`$~`への代入と、`$10`以降の参照を探してください。マッチの後に変数を読むだけのスクリプトは、書き換えなくてかまいません。
+
+  ```sh
+  grep -rnE '\$~ *=[^=~]|\$[1-9][0-9]' /path/to/scripts
+  ```
+
+  ```ruby
+  "ab" =~ /(b)/
+  $~ = nil
+  Nginx.rputs $1.inspect     # v2: "b"   v3.0.0: nil
   ```
 
 - [自分自身を持つ`Array`、`Hash`、`Struct`を比べられる](../../releases/v3.0.0.ja.md#自分自身を持つarrayhashstructを比べられる678)：上の検索は`SystemStackError`を見つけます。書き換える必要があるのは、そうした比較の周りでこの例外を`rescue`するスクリプトだけです。

@@ -135,7 +135,7 @@ mruby 4.1.1のコアのgemのうち、4.1.1の`full-core.gembox`は入れるの�
 |---|---|---|
 | mruby-task | `Task`を加え、`Kernel#sleep`を定義し直す。`mrb_state`を開くすべてのプロセスに、SIGALRMのインターバルタイマーの`setitimer`がかかる。`mrb_state`は8つまでになる。上限は`MRB_TASK_MAX_VMS` | ワーカーのタイマーと`sleep`に関わる。ngx_mrubyには、`Nginx::Async`がある |
 | mruby-encoding | ビルド全体に`MRB_UTF8_STRING`を定義する。`String#size`、`#[]`、`#index`などが、バイトではなく文字を数える。`String#valid_encoding?`、`#encoding`、`#force_encoding`を加える | リクエストとレスポンスのデータはバイト列で、`String#size`から`Content-Length`を計算するスクリプトは、違う数を得る。そのため、デフォルトのビルドはこのgemを外し、オプトインのままにしている。外したため、mruby 3.3ではmruby-string-extが定義していた`String#valid_encoding?`を呼ぶと、`NoMethodError`が起きる。mruby 3.4からは、mruby-encodingだけがこのメソッドを定義する |
-| mruby-regexp | `Regexp`を定義する。mruby 4.1で加わった | デフォルトのビルドは、v2系と同じく`Regexp`をmattn/mruby-onig-regexpから取る。2つのgemを両方入れると、どちらも`Regexp`を定義する。v3系はmruby-onig-regexpを残す。根拠は`docs/proposals/v3-plan.md`の7節の1項 |
+| mruby-regexp | `Regexp`を定義する。mruby 4.1で加わった | デフォルトのビルドは、v2系と同じく`Regexp`をmattn/mruby-onig-regexpから取る。2つのgemを両方入れると、どちらも`Regexp`を定義する。v3系はmruby-onig-regexpを残し、`$1`や`$&`などのために`mrbgems/onig-regexp-compat`を加える。根拠は`docs/proposals/v3-plan.md`の7節の1項。mruby-regexpを使うビルドでは、この2つのgemを外す |
 | mruby-string-bitops | `String`のビット演算を加える。mruby 4.1で加わった | 新しいAPIで、別に決める |
 | mruby-strftime | `Time#strftime`を加える | 新しいAPIで、別に決める |
 | mruby-benchmark | `Benchmark`を加える | 新しいAPIで、開発のツール |
