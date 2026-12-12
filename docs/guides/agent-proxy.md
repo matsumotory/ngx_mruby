@@ -1,34 +1,31 @@
 # Relaying model API requests
 
-**Development version.** This page describes ngx_mruby v3 on the branch
-`next`, published as pre-releases of v3.0.0: the current stable line is
-v2. The recipes below and the reference proxy run on v3.0.0-rc.1 and on
-`next`, and CI checks them. The diagrams show the steps of the model API
-relay that [the v3 plan](../proposals/v3-plan.md#agent-proxy-the-v3-use-case)
-builds for v3.0.0, as they run on `next`.
+Put nginx between an AI application and its model APIs. Ruby checks the
+client key and selects an upstream. Run the proxy locally to see which
+provider receives a request and how many tokens it uses.
 
-This AI gateway configuration places nginx between an AI application and
-the model API it calls. It covers model API traffic, not MCP tool calls or
-A2A communication between agents. Ruby decides per request: whether the
-client key is known, which upstream and which provider credential the
-request gets, and the key that `limit_conn` counts. nginx moves
-the bytes: it reads the request, relays the response of the provider as it
-arrives, and enforces the limits of its own modules. The proxy passes the
-Anthropic Messages API (`/v1/messages`) and the OpenAI Responses API
-(`/v1/responses`) through, with their streamed responses (server-sent
-events); it does not translate between them.
+This example uses the v3 development branch. It relays Anthropic Messages
+API and OpenAI Responses API requests in their original formats. MCP tool
+calls and A2A communication between agents are outside its scope.
 
 ## Run the reference proxy
 
-[`examples/agent-proxy`](../../examples/agent-proxy/README.md) is the
-proxy of this page in one configuration, in front of three mock providers
-that answer like the two APIs. It needs Docker with the Compose plugin,
-and no provider account:
+[`examples/agent-proxy`](../../examples/agent-proxy/README.md) includes a proxy
+and three mock providers. Start them with Git and Docker Compose. You do
+not need a provider account.
 
 ```sh
 git clone --branch next https://github.com/matsumotory/ngx_mruby.git
 cd ngx_mruby/examples/agent-proxy
 docker compose up --build --wait
+```
+
+### Send a request
+
+If the proxy is already running, start here. In `examples/agent-proxy`,
+send a request to the Messages API mock and check the log.
+
+```sh
 curl -K team.conf localhost:8080/v1/messages -H 'x-request-id: req-1' -H 'x-mock-events: 2' --data-binary @message.json
 docker compose logs --no-log-prefix nginx | grep '"req-1"'
 ```
@@ -40,6 +37,10 @@ in millionths of a dollar.
 ```json
 {"id":"req-1","client":"team","model":"mock-claude-large","provider":"a","status":200,"upstream_status":"200","input_tokens":"31","output_tokens":"2","micro_usd":"123"}
 ```
+
+### How nginx and Ruby share the work
+
+nginx relays each server-sent event from `/v1/messages` or `/v1/responses` as it arrives. Ruby selects the provider credential.
 
 `nginx.conf` of the example gives the parts of the request to Ruby. The
 access handler `AgentProxy.admit` checks the key, the `model` of the body
@@ -82,6 +83,8 @@ The README of the example runs every step and states its output: the
 cache tokens, a key over its budget, the 529 fallback and the errors that
 the proxy answers itself. [`agent_reference.rb`](../../test/t/cases/agent_reference.rb)
 runs the same files with two workers, with two of the providers on https.
+
+The proxy and recipes have been tested on v3.0.0-rc.1 and `next`. The diagrams follow the relay stages in the [v3 plan](../proposals/v3-plan.md#agent-proxy-the-v3-use-case).
 
 ## Recipes that run today
 
@@ -131,6 +134,8 @@ stream of 50 deltas of each API arrives byte for byte.
 
 ## Implementation status and the v3 target
 
+The `next` branch includes the following features and the reference proxy.
+
 The diagrams of the completed v3 design are further down this page, in the sections
 [The v3 request](#the-v3-request),
 [The v3 streamed response](#the-v3-streamed-response) and
@@ -141,21 +146,27 @@ names the work, not that an API or executable example is available.
 `under-design` is reserved for unresolved details; no proposal becomes an
 implemented contract merely because it appears in documentation.
 
-### Implemented on next: request policy
+<a id="implemented-on-next-request-policy"></a>
+
+### Request policy
 
 Client-key checks, a per-key concurrent-request limit, model routing and
 credential replacement are implemented. The [local trial](../../examples/start/README.md#model-routing)
 lets you exercise routing and key replacement; the complete recipes above
 are checked by [`agent_proxy.rb`](../../test/t/cases/agent_proxy.rb).
 
-### Implemented on next: streamed relay
+<a id="implemented-on-next-streamed-relay"></a>
+
+### Streamed relay
 
 The integration case checks, against mock upstreams, that the relay passes
 Messages API and Responses API streams through byte for byte, upstream
 errors included. It does not test the relay against a provider's real API,
 and the relay does not convert between API formats.
 
-### Implemented on next: first-byte deadline
+<a id="implemented-on-next-first-byte-deadline"></a>
+
+### First-byte deadline
 
 [`mruby_upstream_first_byte_timeout`](../directives/README.md#mruby_upstream_first_byte_timeout)
 bounds the wait for the header of a provider's response, apart from
@@ -180,7 +191,9 @@ provider has already begun to process is then processed twice.
 checks the directive against servers that answer late, in parts or never,
 not with the recipes above.
 
-### Implemented on next: usage from the event stream
+<a id="implemented-on-next-usage-from-the-event-stream"></a>
+
+### Reading token usage
 
 [`mruby_output_event_filter`](../directives/README.md#mruby_output_event_filter-and-mruby_output_event_filter_code)
 frames the provider's stream in C and runs Ruby once for each event that
@@ -195,7 +208,9 @@ reference has a location that logs the output tokens. The filter does not
 decode `Content-Encoding`, so a location in front of a provider that
 compresses its stream clears `Accept-Encoding`.
 
-### Implemented on next: the reference proxy
+<a id="implemented-on-next-the-reference-proxy"></a>
+
+### Reference proxy configuration
 
 [The reference proxy](#run-the-reference-proxy) puts these parts together
 in one configuration for Claude Code and Codex: the token and money

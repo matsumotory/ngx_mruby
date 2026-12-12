@@ -1,14 +1,14 @@
 # Model API configuration examples
 
-Follow a request through three stages of a model API proxy:
+See how nginx and Ruby route a model API request and record its usage in three steps.
 
 1. [Route by model name](#1-route-by-model-name): check the requested model and select its upstream.
 2. [Read streamed usage](#2-read-streamed-usage): read token counts while nginx relays the response.
 3. [Charge usage to the key](#3-charge-usage-to-the-key): add the reported usage and check the budget on later requests.
 
-**Development version.** These excerpts come from the `next` branch of ngx_mruby v3. The model API proxy can be tried in v3.0.0-beta.1; `next` also includes prompt-cache accounting and requests uncompressed responses for usage measurement. The stable release line is v2.
+Model API relay has been available since v3.0.0-beta.1. The excerpts use the development branch `next`, where the proxy requests uncompressed responses to read usage and accounts for prompt caching.
 
-The first and third examples use the reference proxy. The second uses a separate Messages API integration test. Each section links to the complete configuration and test; the excerpts omit surrounding declarations and setup. To run the proxy, start with the [reference proxy guide](agent-proxy.md).
+The first and third examples use the reference proxy. The second uses a separate Messages API integration test. Each section links to the full configuration and test, including declarations and setup omitted here.
 
 ## 1. Route by model name
 

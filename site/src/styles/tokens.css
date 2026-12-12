@@ -90,7 +90,7 @@
   --font-body: var(--font-latin), var(--font-sans);
 
   /* Type scale, English (the type scale of site/DESIGN.md, "Color and typography") */
-  --text-home: clamp(2rem, 1.4rem + 2vw, 2.375rem);
+  --text-home: clamp(2.125rem, 1.5rem + 1.65vw, 3rem);
   --text-h1: 1.875rem;
   --text-h2: 1.375rem;
   --text-h3: 1.1875rem;
@@ -146,9 +146,6 @@
   --duration-short: 150ms;
 }
 
-/* One title scale for the homepage and documentation. */
-html[lang]:has(.home) { --text-home: var(--text-h1); --leading-home: var(--leading-h1); }
-
 /* 20 px is not a step of --space-*: it is the profile site's narrow
    gutter, which site/DESIGN.md, "Layout" takes ("24px desktop and 20px phone
    gutters"). */
@@ -166,7 +163,7 @@ html[lang]:has(.home) { --text-home: var(--text-h1); --leading-home: var(--leadi
 /* Japanese uses the same hierarchy with its system font stack. */
 :root[lang="ja"] {
   --font-body: var(--font-sans);
-  --text-home: clamp(1.625rem, 1.2rem + 1.5vw, 2rem);
+  --text-home: clamp(2rem, 1.5rem + 1.5vw, 2.75rem);
   --text-h1: 1.875rem;
   --text-h2: 1.375rem;
   --text-h3: 1.1875rem;

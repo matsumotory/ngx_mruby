@@ -1283,9 +1283,10 @@ npm run preview           # serves dist/ at http://localhost:4321/
     `tokens.css`. The check covers word breaking and wrapping, permitted
     transition properties and durations, and the rule that shows the main
     navigation from 72rem. It rejects terminal frames and external fonts.
-  - `node scripts/check-home.mjs`: installation, capabilities, examples,
-    versions and documentation appear in that order in both languages.
-    It checks install commands, the three visible nginx and Ruby pairs
+  - `node scripts/check-home.mjs`: the home page shows versions, capabilities,
+    the Docker quick start and documentation in both languages. The task
+    indexes have matching heading levels and link groups. The check compares
+    install commands and the linked guide’s three nginx and Ruby pairs
     against their source excerpts, links to source and tests, current
     release links and localized link names. It rejects obsolete traces
     and route switches, benchmark images and performance figures. It
@@ -1387,7 +1388,7 @@ npm run preview           # serves dist/ at http://localhost:4321/
   - `node scripts/check-home-interaction.mjs`: the install commands
     and three sample pairs fit and remain visible with JavaScript off.
     It checks the real clipboard in Chromium and follows the home page
-    links to installation and versioned documentation in both engines.
+    links to the request step, installation and versioned documentation in both engines.
   - `node scripts/check-focus.mjs`: tabbing through each page in Chromium
     and WebKit (Option-Tab there), every focused element has a focus ring
     and the fixed header does not cover it;

@@ -50,7 +50,7 @@ const note = version && unreleasedNote(version, tags);
     <aside class="site-notices" aria-label={ja ? 'バージョンの案内' : 'Version information'} data-page={entry.id === '404' ? 'not-found' : undefined} data-pagefind-ignore>
       {developing && (
         <div class="site-banner" data-pagefind-ignore data-banner="v3" lang={ja ? 'ja' : 'en'}>
-          {ja ? <>v3系は開発中です。安定版のv2系を使う場合は、<a href="/v2/ja/">v2系のドキュメント</a>を読んでください。</> : <>v3 is in development. The current stable release is v2. <a href="/v2/">Read the v2 documentation.</a></>}
+          {ja ? <>v3系は開発中です。<a href="/v2/ja/">v2系の文書を見る（安定版）</a></> : <>v3 is in development. <a href="/v2/">Stable v2 documentation</a></>}
         </div>
       )}
       {note ? (

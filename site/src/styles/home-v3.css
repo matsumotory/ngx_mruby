@@ -1,64 +1,129 @@
-/* A short overview on the site axis; continuous prose and code keep a readable measure. */
+/* A broad overview, with the reading measure reserved for prose and commands. */
 html:has(.home-v3) .content-panel:first-of-type { padding-top: var(--space-8); }
 .home-v3 { width: 100%; max-width: var(--content-width-home); margin-inline: auto; }
-.home-v3 :is(p, ul, .expressive-code) { max-width: var(--measure); }
-.home-v3 :is(h1, h2, h3, section) { max-width: none; }
-.home-v3 .v3-intro { margin: 0; }
-html:has(.home-v3) h1#_top { margin: 0; max-width: var(--measure); letter-spacing: 0.01em; }
+.home-v3 :is(p, .expressive-code) { max-width: var(--measure); }
+.home-v3 :is(h1, h2, h3, section, ul) { max-width: none; }
+.home-v3 .v3-intro {
+  display: grid;
+  align-items: center;
+  gap: var(--space-6);
+  margin: 0;
+}
+.home-v3 .v3-message { min-width: 0; }
+html:has(.home-v3) h1#_top { margin: 0; letter-spacing: -0.025em; }
+html[lang="ja"]:has(.home-v3) h1#_top { letter-spacing: 0; }
 .headline-line { display: inline-block; max-width: 100%; margin: 0; }
 .headline-tail { white-space: nowrap; }
-.home-v3 .v3-hero-body { margin-top: var(--space-4); }
-.home-v3 .v3-message > * { margin: 0; }
-.home-v3 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-5); margin-top: var(--space-5); }
-.site-markdown-content .home-v3 .button-primary { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: var(--space-3) var(--space-5); border: 1px solid var(--color-button-bg); border-radius: var(--radius-control); color: var(--color-button-text); background: var(--color-button-bg); font-weight: var(--weight-current); text-decoration: none; }
-.home-v3 .button-secondary { display: inline-flex; align-items: center; min-height: 44px; }
-.home-v3 .v3-meta { max-width: var(--measure); margin-top: var(--space-6); padding: 0; }
+.home-v3 .lede { margin-top: var(--space-4); }
+.home-v3 .actions { gap: var(--space-3); margin-top: var(--space-5); }
+.site-markdown-content .home-v3 :is(.button-primary, .button-secondary) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-5);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  font-size: var(--text-body);
+  line-height: var(--leading-nav);
+  font-weight: var(--weight-current);
+  text-decoration: none;
+}
+.site-markdown-content .home-v3 .button-primary {
+  color: var(--color-button-text);
+  background: var(--color-button-bg);
+  border-color: var(--color-button-bg);
+}
+
+/* Version choice is independent of the introduction. Keep each pair of
+   links together when enlarged type moves them below their label. */
+.home-v3 .v3-meta { min-width: 0; margin: 0; }
 .home-v3 .v3-meta :is(p, dl, dt, dd, div, span, a) { margin: 0; }
 .home-v3 .meta-heading { font-size: var(--text-nav); font-weight: var(--weight-current); }
-.home-v3 .v3-status { display: grid; gap: var(--space-4); margin-top: var(--space-3); }
-.home-v3 .release-row { display: flex; flex-wrap: wrap; gap: var(--space-5); }
+.home-v3 .v3-status { display: grid; gap: var(--space-2); margin-top: var(--space-3); }
+.home-v3 .release-row,
+.home-v3 .release-row :is(dt, dd) {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
 .home-v3 .release-row dt { flex: 0 0 7rem; }
-/* The Japanese state label of v3 (プレリリース) is twice as long as the
-   others. The label column fits "v3系 プレリリース" on one line, and the
-   word unbroken on a line of its own on phones; the gap of the row is
-   16px, as on phones, so that the shorter label of v2 stays within 80px
-   of its value. */
-.home-v3:lang(ja) .release-row { gap: var(--space-4); }
 .home-v3:lang(ja) .release-row dt { flex-basis: 9rem; }
-.home-v3 .release-row dd { flex: 1 1 12rem; min-width: 0; }
-.home-v3 .release-row dt, .home-v3 .release-row dd { display: flex; flex-wrap: wrap; align-items: baseline; align-content: start; gap: var(--space-1) var(--space-4); }
+.home-v3 .release-row dd { flex: 1 1 11rem; min-width: 0; }
 .home-v3 .release-line { font-weight: var(--weight-current); }
 .home-v3 .release-state, .home-v3 .release-docs { font-size: var(--text-caption); line-height: var(--leading-caption); }
 .home-v3 .release-state { color: var(--color-text-muted); font-weight: normal; }
-.home-v3 .release-row :is(.prerelease-link, .stable-release-link) { font-family: var(--font-mono); font-size: var(--text-nav); }
+.home-v3 .release-row :is(.prerelease-link, .stable-release-link) {
+  min-width: 12ch;
+  font-family: var(--font-mono);
+  font-size: var(--text-nav);
+}
 .home-v3 .release-row a { display: inline-flex; align-items: center; min-height: 24px; }
-.home-v3 .v3-meta .project-quality { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); margin-top: var(--space-4); }
+.home-v3 .v3-meta .project-quality { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-4); }
 .home-v3 .project-quality a { display: inline-flex; align-items: center; min-height: 24px; font-size: var(--text-caption); line-height: var(--leading-caption); }
-.home-v3 > .home-section { margin-top: var(--space-section); padding: 0; border: 0; }
+.home-v3 > .home-section { margin-top: var(--space-section); }
 .home-v3 .home-section > h2 { margin: 0 0 var(--space-3); }
 .home-v3 .home-section > p { margin: 0 0 var(--space-4); }
-.home-v3 .capability-list { list-style: none; padding: 0; margin: var(--space-4) 0; }
-.home-v3 .capability-list li { margin: 0; }
-.home-v3 .capability-list li + li { margin-top: var(--space-3); }
-.home-v3 :is(.capability-guides, .quickstart-links) { display: flex; flex-direction: column; align-items: start; gap: var(--space-2); max-width: var(--measure); margin-top: var(--space-4); }
-.home-v3 :is(.capability-guides, .quickstart-links) a { display: inline-flex; align-items: center; min-height: 24px; }
-.home-v3 .home-section > .roadmap-note { margin: var(--space-5) 0 0; }
-.home-v3 .documentation-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-6); margin-top: var(--space-5); }
-.home-v3 .documentation-groups > * { margin: 0; }
+.home-v3 :is(.capability-list, .documentation-groups) {
+  display: grid;
+  gap: var(--space-6);
+  list-style: none;
+  padding: 0;
+  margin: var(--space-5) 0 0;
+}
+.home-v3 :is(.capability-list, .documentation-groups) > * { margin: 0; min-width: 0; }
+.home-v3 .capability-list svg {
+  display: block;
+  width: var(--space-6);
+  height: var(--space-6);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.home-v3 .capability-list h3 { margin: var(--space-3) 0 var(--space-2); }
+.site-markdown-content .home-v3 .capability-list li > p { margin: 0; line-height: var(--leading-nav); }
+.home-v3 :is(.capability-guides, .quickstart-links) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: var(--space-2) var(--space-5);
+  margin-top: var(--space-5);
+}
+.home-v3 :is(.capability-guides, .quickstart-links) a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  font-weight: var(--weight-current);
+}
+.home-v3 .home-section > .roadmap-note { margin: var(--space-3) 0 0; color: var(--color-text-muted); }
 .home-v3 .documentation-groups h3 { margin: 0 0 var(--space-3); }
 .home-v3 .documentation-links { padding: 0; margin: 0; list-style: none; }
 .home-v3 .documentation-links li { margin: 0; }
 .home-v3 .documentation-links a { display: inline-flex; align-items: center; min-height: 24px; padding-block: var(--space-1); }
-.home-v3 .expressive-code { min-width: 0; margin-top: var(--space-4); }
+.home-v3 .expressive-code { min-width: 0; margin-block: var(--space-4); }
 .home-v3 .expressive-code pre { box-sizing: border-box; width: 100%; max-width: 100%; padding-inline: 0; }
 .home-v3 .expressive-code pre.wrap > code { flex: 1 1 auto; width: 100%; min-width: 0; }
-.site-markdown-content .home-v3 :is(nav, .v3-meta, .actions) a:not(.button-primary) { color: var(--color-accent-text); text-decoration: none; }
-.site-markdown-content .home-v3 :is(nav, .v3-meta, .actions) a:not(.button-primary):hover { text-decoration: underline; text-decoration-color: currentColor; }
-@media (max-width: 800px) {
-  html:has(.home-v3) .content-panel:first-of-type { padding-top: var(--space-6); }
-  .home-v3 .documentation-groups { grid-template-columns: minmax(0, 1fr); gap: var(--space-subsection); }
+.site-markdown-content .home-v3 :is(nav, .v3-meta) a { color: var(--color-accent-text); text-decoration: none; }
+.site-markdown-content .home-v3 :is(nav, .v3-meta) a:hover { text-decoration: underline; text-decoration-color: currentColor; }
+@media (min-width: 65rem) {
+  .home-v3 .v3-intro { grid-template-columns: minmax(0, 1fr) 26rem; gap: var(--space-7); }
+  .home-v3 .v3-meta { background: var(--color-bg-tertiary); padding: var(--space-5); border-radius: var(--radius-frame); }
 }
-@media (max-width: 480px) {
-  .home-v3 .release-row { gap: var(--space-4); }
-  .home-v3:lang(ja) .release-row dt { flex-basis: 5.5rem; }
+@media (min-width: 50rem) {
+  .home-v3 :is(.capability-list, .documentation-groups) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 49.99rem) {
+  html:has(.home-v3) .content-panel:first-of-type { padding-top: var(--space-6); }
+  .home-v3 .capability-list { gap: var(--space-5); }
+  .home-v3 .capability-list li { display: grid; grid-template-columns: auto 1fr; column-gap: var(--space-3); }
+  .home-v3 .capability-list h3 { margin-top: 0; }
+  .home-v3 .capability-list p { grid-column: 2; }
+  .home-v3 :is(.capability-guides, .quickstart-links) { flex-direction: column; }
+}
+@media (max-width: 40rem) {
+  .site-markdown-content .home-v3 :is(.button-primary, .button-secondary) { padding-inline: var(--space-4); }
 }

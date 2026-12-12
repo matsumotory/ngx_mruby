@@ -132,6 +132,20 @@ h1#_top {
   text-decoration-color: currentColor;
 }
 
+/* A task index has shorter groups than a chapter in a guide. */
+[data-doc-index] .site-heading-wrapper.level-h2 { margin-top: var(--space-7); }
+[data-doc-index] .site-heading-wrapper.level-h3 { margin-top: var(--space-5); }
+[data-doc-index] .site-markdown-content > ul {
+  list-style: none;
+  padding: 0;
+}
+[data-doc-index] .site-markdown-content > ul > li { margin-block: var(--space-2); }
+[data-doc-index] .site-markdown-content > ul > li > a:first-child {
+  color: var(--color-accent-text);
+  text-decoration: none;
+}
+[data-doc-index] .site-markdown-content > ul > li > a:first-child:hover { text-decoration: underline; }
+
 /* Source-only navigation belongs to the preceding example, not its prose. */
 .site-markdown-content .example-sources { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin-top: var(--space-4); font-size: var(--text-caption); line-height: var(--leading-caption); }
 .site-markdown-content .example-sources > * { margin: 0; }
@@ -295,7 +309,7 @@ figcaption,
 /* The header shares the home and footer's centered content edges.
    Three primary links fit here; all section links remain in the menu and footer. */
 header.header {
-  background-color: var(--color-bg-tertiary);
+  background-color: var(--color-bg-primary);
   border-bottom: 1px solid var(--color-border);
   padding: var(--space-2) var(--gutter);
 }
@@ -475,6 +489,8 @@ button.site-menu-button svg {
 }
 @media (min-width: 72rem) {
   .site-nav { display: block; }
+  /* The document sidebar already lists all sections on wide screens. */
+  :root[data-has-sidebar] .site-menu { display: none; }
   :root:not([data-has-sidebar]) button.site-menu-button { display: none; }
 }
 /* The header shows the star count from 42.5rem (680 px); from 641 px to
@@ -670,59 +686,14 @@ html:has(.home) h1#_top {
   line-height: var(--leading-home);
   max-width: none;
 }
-.home :is(p, ul) {
-  max-width: var(--measure);
-}
-.home .lede {
-  margin-top: var(--space-5);
-}
 .home .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
-  margin-top: var(--space-5);
-}
-.site-markdown-content .home :is(.button-primary, .button-secondary) {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 var(--space-4);
-  border-radius: var(--radius-control);
-  font-size: var(--text-nav);
-  font-weight: var(--weight-current);
-  text-decoration: none;
-}
-.site-markdown-content .home .button-primary {
-  background-color: var(--color-accent);
-  color: var(--color-bg-primary);
-  border: 1px solid var(--color-accent);
-}
-.site-markdown-content .home .button-secondary {
-  color: var(--color-text-primary);
-  border: 1px solid var(--color-accent-text);
 }
 .site-markdown-content .home :is(.button-primary, .button-secondary):hover {
   text-decoration-line: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
-}
-.home .ways {
-  list-style: none;
-  padding: 0;
-}
-.home .ways li {
-  border-top: 1px solid var(--color-border);
-  padding: var(--space-3) 0;
-  margin: 0;
-}
-.home .ways li:last-child {
-  border-bottom: 1px solid var(--color-border);
-}
-.home .ways a {
-  font-weight: var(--weight-current);
-}
-.home .ways p {
-  margin-top: var(--space-1);
 }
 
 /* Sidebar and table of contents: navigation at 15 px; the current item is

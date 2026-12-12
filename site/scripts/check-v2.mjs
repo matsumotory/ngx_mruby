@@ -119,6 +119,11 @@ function checkReleaseOrder(all, where, ja) {
   const pane = all.find((e) => hasClass(e, 'sidebar-content'));
   const links = elements(pane ?? {}).filter((e) => e.tagName === 'a').map((e) => attr(e, 'href'));
   const start = `${where.startsWith(`/${V2_DIR}/`) ? `/${V2_DIR}/` : '/'}${ja ? 'ja/' : ''}`;
+  if (['security', 'contributing', 'concepts', 'releases'].some((slug) => where === `${start}${slug}/`)) {
+    const list = elements(pane ?? {}).find((e) => hasClass(e, 'top-level'));
+    const current = elements(list ?? {}).filter((e) => attr(e, 'ariaCurrent') === 'page');
+    if (current.length !== 1 || attr(current[0], 'href') !== where) problems.push(`${where}: the sidebar must mark the group index as current`);
+  }
   const group = links.filter((href) => href.startsWith(`${start}releases/`));
   const found = group.filter((href) => NOTE.test(href));
   const want = (notes.get(start) ?? []).map((v) => `${start}releases/${v}/`);
@@ -214,8 +219,8 @@ function checkDevelopment(all, where, ja) {
   if (!expected) return;
   const [banner] = found;
   const text = ja
-    ? 'v3系は開発中です。安定版のv2系を使う場合は、v2系のドキュメントを読んでください。'
-    : 'v3 is in development. The current stable release is v2. Read the v2 documentation.';
+    ? 'v3系は開発中です。v2系の文書を見る（安定版）'
+    : 'v3 is in development. Stable v2 documentation';
   const got = textContent(banner).replace(/\s+/g, ' ').trim();
   if (got !== text) problems.push(`${where}: development banner says "${got}", not "${text}"`);
   const links = elements(banner).filter((e) => e.tagName === 'a');

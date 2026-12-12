@@ -144,7 +144,7 @@ components:
     backgroundColor: "{colors.light.bg-primary}"
     textColor: "{colors.light.text-primary}"
   header:
-    backgroundColor: "{colors.light.bg-tertiary}"
+    backgroundColor: "{colors.light.bg-primary}"
     textColor: "{colors.light.text-primary}"
     height: 64px
   link:
@@ -229,34 +229,15 @@ and nginx as the transport. The public beta.1 report, linked under
 "Direction and reader" above,
 gives context for the reference proxy and its evidence.
 
-1. Use the short heading “An nginx gateway for AI applications.” /
-   「AIアプリケーションのためのnginxゲートウェイ。」 and give
-   installation and documentation clear entry points. Name the
-   pre-release and stable v2, with v-prefixed release tags.
-2. Show source installation commands and the Docker source build
-   alongside links to the build requirements and dynamic module guide.
-   Show the implemented capabilities, then short static nginx and Ruby
-   excerpts with links to their source files and verification.
-3. Give the shared dictionary its place in the usage-budget example.
-   Explain v2 and v3 status, then link from a brief roadmap to the
-   planned uses. Lead the documentation links with common tasks.
-4. Keep the reading order visible without a model switch, a traced
-   request, value marks, a legend or a section about trying the project
-   without a provider API key. Keep measured comparisons in the release
-   evidence and technical guides. Preserve ordinary navigation and code
-   copy controls.
-5. Share the content edges across sections and use the footer and
-   new palette and faces recorded for review in this file. Keep
-   prose and wide code in a clear reading order on desktop and phone.
-
-The earlier homepage iterations preserve their original evidence. Review
-the new rendered pages under the acceptance procedure below.
+The original review covered source builds and sample code on the home
+page. The current entry points below take readers to those guides. Keep
+the earlier review evidence with its original revision.
 
 ## Reading order
 
 1. A short hero states the AI gateway direction. Its primary action leads
    to the quick start; the secondary action opens documentation. The release
-   line, state, tag and documentation stay close together at the left edge,
+   line, state, tag and documentation align within a separate group,
    with CI beside its label. Never distribute related fields to opposite
    ends of a row. Keep the development status of v3 and stable v2 explicit.
 2. Explain what currently works in three short points: authentication and
@@ -314,7 +295,7 @@ one of Japanese body text at most 40 Japanese characters with a line
 height of 1.75 to 2.0 (`check-styles.mjs`, `check-japanese-lines.mjs`). The later
 feedback retains that measure but aligns the home reading column to the
 site's left edge and shortens the page. Paragraphs in long documents have
-24px between them. The common h1/h2/h3 scale is 30/22/19px, with line heights
+24px between them. The document h1/h2/h3 scale is 30/22/19px, with line heights
 1.5/1.6/1.6, and weight 700. The headings of the Japanese release notes
 are worded so that no last line holds one or two characters at that
 weight, in both faces and both patterns. Sections have 96px above,
@@ -324,6 +305,9 @@ explanation, links and code have 12–16px gaps. Navigation and code retain
 data cells) take the size and line height of navigation. Code keeps a 1.5 line height. The root font
 size stays at the browser default; rem text follows text enlargement.
 
+The home title is the first decision point on an overview page. It uses
+the shared `--text-home` role (34–48px in English, 32–44px in Japanese)
+so it leads the release group even when both appear in one row.
 Titles wrap naturally within the reading column. Japanese home-title
 phrases stay together when they fit, and can wrap internally when enlarged.
 Short Japanese endings stay together inside those phrases so enlargement
@@ -368,15 +352,20 @@ the left edge of the centered 1120px site container, with 24px desktop and
 the front matter, and the 20px gutter at 640px and below
 (`check-styles.mjs`). Prose and code inside it remain at most 680px wide and
 left aligned; they do not become a separately centered column. The home
-navigation directory uses three equal columns on wider screens and stacks
-below 800px. Related release fields use a compact fixed label column, and
+page groups releases on a neutral surface next to the introduction from
+65rem. Below that width releases follow the actions in normal flow.
+The three capabilities and the documentation directory use equal columns
+from 50rem and stack below it. Each capability has a symbol, a heading
+and its own short description. Only independent choices share a row.
+An ordered sequence, including commands and their expected effect,
+reads down a single column. Related release fields use a compact fixed label column, and
 CI sits next to its label. Neither uses space-between. When enlarged text
 leaves too little room for the release links, the whole link group wraps
 below its label instead of splitting a word or overflowing the page.
 
 The home page has three major sections: current capabilities, quick start,
-and documentation. Use 96px between those sections and 12–16px inside each
-one. Avoid dividers, enclosing cards and repeated metadata labels. Review
+and documentation. Use 96px between those sections, 8–16px from a heading to its
+explanation and 24–32px between groups. Keep the capabilities unboxed. Review
 whole adjacent sections, not isolated component crops. Documentation uses
 the same 680px measure for prose, code and figures, with the existing
 sidebars alongside on wide screens. Its outline and matching introduction
@@ -478,54 +467,27 @@ the header control's single-line label must not affect the results. The
 mobile input leaves room for the cancel label in each language, including
 the focus outline.
 
-### Reading the planned use cases
+<a id="reading-the-planned-use-cases"></a>
 
-The lower homepage keeps each use case's heading, status, explanation and
-source link together. Two complete articles share a desktop row; mobile
-uses one column in the same DOM order. A narrow heading-only column does
-not extend beside a long explanation. Each explanation has one paragraph
-for the proposed use and one for its responsibility or constraint. The
-linked design owns the full list of required features.
+### Documentation and planned use cases
 
-The link of each use case leads to its row of the use-case ledger in
-`docs/proposals/edge-control.md`: the `<a id="row-<id>">` in the first cell
-of the row, where the features and the status are, not the heading below
-the table. Its text holds the name of that row as the ledger gives it,
-which the reader finds there: "<row name> in the use-case ledger" in
-English, and on `/ja/` 「<Japanese name>」の行を英語で読む：<row name>, with
-the name that `docs/ja/guides/edge-control.md` gives to the row. The
-guides link the rows with the same texts, the English guide with the row
-names, so that links to one place read the same and the ten links read
-differently (WCAG 2.4.4, 2.4.9; GOV.UK, Add links). On `/ja/`, a link
-from the home page to an English Markdown file on GitHub says that the
-destination is in English and has `hreflang="en"`, which is advisory only
-(HTML Standard); the section introduction says once that the ledger is
-in English. This applies to those links of the home page and to the
-links of the guides to the rows of the ledger; the links to release and
-pull request pages, and the other links of the Japanese guides to English
-files, are not changed by it. The U.S. Web Design System's collection asks
-for no generic "read more" link; its advice to keep a collection at six
-items or fewer and to mark it up as a list is not taken here, since the
-ten items are the rows of the ledger and their markup stays as it is. The
-status label stays, and so does the status word at the end of the first
-Japanese sentence of an item (設計です, 構想です): in Japanese it marks what
-does not exist yet, as "could" and "would" do in English, and the check of
-`PlannedUseCases.astro` compares it with the ledger. The repetition
-answers the review of #934 on purpose.
+The home page links to the gateway roadmap. The two edge-control guides
+link each planned use to its own row in the proposal ledger. Their
+status and evidence stay with those links. The home page identifies
+MCP tool authorization as planned.
 
-The section introduction uses consecutive paragraphs in one column for its
-scope and the meaning of its statuses. Both `designing` and `direction` remain
-untested as complete use cases; the proposal ledger remains the source of those states. The earlier
-model-routing example is explicitly executable. Japanese explanatory copy
-uses the glossary's terms, including モデル, while code identifiers remain
-unchanged.
+The documentation index groups links by task. Give these shorter groups
+48px between sections and 24px before a subsection. The English and
+Japanese indexes share their heading levels and destinations. Separate
+planned work from procedures that can be tried. In the example proxy
+guide, starting the containers and sending the request have separate
+copy controls. The link after the home commands goes to the request step.
 
-The documentation links form a single list with text underlines, without
-individual row borders or another section rule. The shared footer boundary
-and its metadata separator retain the footer structure of [Reading order](#reading-order). Spacing groups the
-use cases and links; there are no ornamental cards or blank placeholder
-columns. The established hero, routing illustration and typography tokens
-remain in use.
+The header uses the page background. At 72rem the header and document
+sidebar together cover the site sections, so the sidebar omits the
+duplicate section menu. Open the group containing the current document.
+Other groups are native disclosures, usable with the keyboard and with
+JavaScript off. The footer retains the full project navigation.
 
 ### Sharing and README identity
 
@@ -579,7 +541,7 @@ the use-case links, and the right-edge exception. This section records the sourc
 read, the principles adopted and not adopted, and the measurements; the
 earlier rules that it changed were rewritten where they stood in the site
 proposal (now `docs/proposals/archive/site.md`) and in
-[Reading the planned use cases](#reading-the-planned-use-cases). Values were measured in WebKit at 402 by 664 px and in Chromium at
+[Documentation and planned use cases](#documentation-and-planned-use-cases). Values were measured in WebKit at 402 by 664 px and in Chromium at
 1440 by 900 px (patterns of [Site design acceptance](#site-design-acceptance)), with the Japanese
 face set to Noto Sans JP as `check-styles.mjs --ja-face noto` does, and at
 320 px and at 200% code text where reflow was at stake.
