@@ -31,12 +31,27 @@ module MRuby
       end
       private :ngx_mruby_notice
 
+      # A build_config.rb for mruby 3.3 does not name mrbgems/mruby3-compat,
+      # which gives its scripts and its gems the behavior of mruby 3.3. One that
+      # takes mrbgems/ngx-mruby-core.gembox decides for itself.
+      define_method(:ngx_mruby_compat_gem) do
+        return if @ngx_mruby_core_named || gems['mruby3-compat']
+
+        ngx_mruby_notice('mrbgems/mruby3-compat is built, for scripts that were written for mruby 3.3')
+        gem(gemdir: File.join(mrbgems_dir, 'mruby3-compat'))
+      end
+      private :ngx_mruby_compat_gem
+
       define_method(:gembox) do |box|
+        @ngx_mruby_core_named = true if File.basename(box, '.gembox') == 'ngx-mruby-core'
         if box == 'full-core'
           ngx_mruby_notice("gembox 'full-core' is mrbgems/ngx-mruby-core.gembox, the gems that it had in mruby 3.3")
-          return super(File.join(mrbgems_dir, 'ngx-mruby-core'))
+          super(File.join(mrbgems_dir, 'ngx-mruby-core'))
+        else
+          super(box)
         end
-        super(box)
+        # A gembox of mruby; a path names a file of the user's own.
+        ngx_mruby_compat_gem unless box.include?('/')
       end
 
       define_method(:gem) do |src, &block|
@@ -68,6 +83,8 @@ module MRuby
           super({ gemdir: File.join(mrbgems_dir, 'v2-compat') })
           return super({ core: name }, &block)
         end
+
+        ngx_mruby_compat_gem if dir && File.basename(dir) == 'ngx_mruby_mrblib'
 
         spec = super(src, &block)
         if src[:mgem] == 'mruby-onig-regexp' || repo.end_with?('/mruby-onig-regexp')

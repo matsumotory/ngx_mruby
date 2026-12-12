@@ -214,13 +214,21 @@ update does not change them by itself: the mruby build stops when a named gem
 is not in the new `mruby/mrbgems`, and a gem that the new mruby adds is not
 built until it is named there. These files hold what the default build had
 with mruby 3.3 and does not have with the bundled mruby: the gems
-[mrbgems/v2-compat](../mrbgems/v2-compat),
+[mrbgems/mruby3-compat](../mrbgems/mruby3-compat) (the behavior of mruby 3.3
+for scripts and for gems written in C; its README lists it),
+[mrbgems/v2-compat](../mrbgems/v2-compat) (`ENV`, `Process` and the methods of
+`Kernel` that came from gems of iij),
 [mrbgems/onig-regexp-compat](../mrbgems/onig-regexp-compat) and
-[mrbgems/mruby-print](../mrbgems/mruby-print), `mrbgems/auto-ssl/src`,
-the headers in `mrbgems/include`, and
+[mrbgems/mruby-print](../mrbgems/mruby-print), the headers in
+`mrbgems/include`, and
 [mrbgems/v2-build.rb](../mrbgems/v2-build.rb), with which a `build_config.rb`
 written for mruby 3.3 still builds. Check after an update that each part is
 still needed and still works, also with the `build_config.rb` of v2.7.21.
+`mrbgems/mruby3-compat/headers` stands in front of headers of mruby and Prism
+and redefines macros of them: read `mruby/include/mruby/proc.h`,
+`mruby/include/mruby/class.h`, `mruby/mrbgems/mruby-compiler/src/compile.c`
+(its call of `pm_parse()`) and `lex_mode_pop()` of Prism for changes. The cases
+of `test/t/cases/mruby3_compat.rb` fail when one of them no longer applies.
 
 After the update, remove `mruby/build` and build with `sh test.sh`.
 

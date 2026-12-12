@@ -1,0 +1,148 @@
+# mruby3-compat
+
+ngx_mruby 2.x bundled mruby 3.3.0 up to v2.7.21 and bundles mruby 4.1.1 now.
+This gem gives scripts, and the gems that a build adds, the behavior that they
+had with mruby 3.3.0. The default build has it.
+
+## In a build_config.rb of your own
+
+Name it in each `MRuby::Build` whose scripts were written for mruby 3.3, after
+the gemboxes:
+
+```ruby
+MRuby::Build.new('host') do |conf|
+  toolchain :gcc
+  conf.gembox '../../mrbgems/ngx-mruby-core'
+  conf.gem './mrbgems/mruby3-compat'
+  # ...
+  conf.gem './mrbgems/ngx_mruby_mrblib'
+end
+```
+
+A `build_config.rb` that was written for v2.7.21 or earlier needs no change:
+[v2-build.rb](../v2-build.rb), which the Makefile loads, adds this gem to a
+build that takes one of mruby's own gemboxes (such as `full-core`) or that
+names `ngx_mruby_mrblib` without `ngx-mruby-core.gembox`, and prints a line
+that says so. A build that takes `ngx-mruby-core.gembox` and does not name this
+gem gets the behavior of mruby 4.1.1.
+
+Remove `mruby/build` after you add or remove this gem: it changes how the whole
+of mruby is compiled.
+
+## What it restores
+
+The methods are defined once, when the mrb_state is opened, so a script that
+defines one of them again replaces it as before. The methods that are new in
+mruby 4.1 are there as well.
+
+Strings of `inspect` and `to_s`:
+
+| | With this gem (mruby 3.3) | mruby 4.1.1 |
+|---|---|---|
+| `Exception#inspect`, also in the lines of `error.log` and of `nginx -t` | `boom (RuntimeError)` | `#<RuntimeError: boom>` |
+| `Hash#inspect`, `#to_s` | `{:a=>1, "b"=>2}` | `{a: 1, "b" => 2}` |
+| `Set#inspect`, `#to_s` | `#<Set: {1, 2}>` | `Set[1, 2]` |
+| `String#inspect`, `#dump`, `Symbol#inspect` | `"\xe3"` | `"\xE3"` |
+| `Float#to_s`, `#inspect`, and JSON | `0.3` for `0.1 + 0.2` (15 digits) | `0.30000000000000004` |
+| `NoMethodError#message` | `undefined method 'x'` | `undefined method 'x' for NilClass` |
+| `Complex(1, 2)` | `(1.0+2.0i)` | `(1+2i)` |
+
+Methods:
+
+- `private` and `protected` change nothing, and every method can be called with
+  a receiver: `obj.sprintf(...)`, `Object.remove_const(:X)`, `obj.initialize`.
+- `include`, `prepend` and `extend` call the `append_features`,
+  `prepend_features` and `extend_object` that a module defines.
+- `Kernel.puts` and the like call the method that a script defines in `Kernel`
+  or `Object`. `FileTest` is a class.
+- `&`, `|`, `^`, `~`, `<<`, `>>`, `allbits?`, `anybits?` and `nobits?` work with
+  a Float; `1.step(3.0)` counts in Float; `(1.0..2.5).size` is 2.
+- `Random` and `srand` give the numbers of mruby 3.3 for a seed, and
+  `shuffle` and `sample` the same order and elements.
+- `sort` and `sort!` with a block keep the order of the elements that the block
+  calls equal.
+- `sprintf("%d%", 50)` is `50%`; `String#chars` splits at the characters of
+  UTF-8; `strip` and `lstrip` keep a NUL byte at the beginning;
+  `String#valid_encoding?` and `Set#flatten_merge` exist; `Hash#merge`,
+  `Hash#update`, `Array#concat` and `String#concat` take any number of
+  arguments, also none; `Hash#default_proc=` takes any object with a method
+  `call`, and `Hash#default_proc` then returns a Proc that calls it.
+
+Syntax (the parser of mruby 4.1 is Prism):
+
+- A constant can be assigned in a method (`def m; LIMIT = 1; end`).
+- `#@ivar`, `#@@cvar` and `#$gvar` in a string, a symbol or a regular expression
+  are text: `"Ticket #@id"`, `/^#$/`.
+- `break`, `next`, `redo` and `retry` outside of a loop, `return` in the body of
+  a class and `else` without `rescue` in `begin ... end` are no syntax errors.
+- A script that is not UTF-8 is read byte by byte, with any magic comment.
+
+Gems written in C that are not part of mruby:
+
+- A function that is declared with another number of arguments than it reads can
+  be called as before.
+- An object that wraps C data can have a class without
+  `MRB_SET_INSTANCE_TT(klass, MRB_TT_DATA)`.
+- `MRB_FROZEN_P`, `MRB_SET_FROZEN_FLAG` and `MRB_UNSET_FROZEN_FLAG` exist.
+
+## What differs from mruby 3.3 although this gem is built
+
+Syntax. nginx reports these when it reads the configuration (`nginx -t`, start
+and reload), except for code that a script passes to `eval`:
+
+| Code | mruby 4.1.1 | What to write |
+|---|---|---|
+| `yield` outside of a method, also where it never runs | `Invalid yield` | remove it |
+| `def m; ...; else; ...; end` without `rescue` | `unexpected 'else'` | remove the `else` |
+| `_1 = 5` | `_1 is reserved for numbered parameters` | another name |
+| `"\u12"` (fewer than four digits) | `invalid Unicode escape sequence` | `"\u0012"` |
+
+The text of every other syntax error is different as well; the file and the
+line in it are not.
+
+When the script runs:
+
+- `it` without arguments in a block without parameters is the first argument of
+  the block, and not a call of a method `it` of the script. Write `it()` or
+  `self.it`.
+- `return` in a block of handler code ends the code, where it raised
+  `LocalJumpError`.
+- Results that were wrong in mruby 3.3 are right: comparisons with
+  `Float::NAN`, bit operations with integers above 64 bits, `-7.divmod(1.5)`,
+  `15.round(-1)`, `1e100.to_s`, `Array#flatten(-1)`, `(5 ^ 1.5)`. Calculations
+  with Float use all 53 bits, where mruby 3.3 dropped two, so the last of the
+  15 digits can be another one.
+- `sprintf("%.1f", 4.25)` is `4.2`: a tie is rounded to the even digit, as in C
+  and Ruby. mruby 3.3 gave `4.3`, and for other ties the lower digit.
+- The order of `instance_variables`, of the instance variables in
+  `Object#inspect`, and of `methods` and `constants`.
+- `nil` for an optional Integer (`[1].flatten(nil)`, `[1].last(nil)`) raises
+  `TypeError`, and more calls with arguments of a wrong type or number raise,
+  or raise another class of exception, such as an accessor of `attr_reader`
+  with an argument (`ArgumentError`). `Hash#rehash` raises `FrozenError` for a
+  frozen Hash.
+- `Method#arity` and `Proc#arity` of a function written in C are its number of
+  arguments, where they were -1.
+- `MRUBY_VERSION` and the like, and the version in the line `mechanism enabled`
+  of the log.
+
+Not restored for safety: `yield` outside of a method stays a syntax error (the
+table above), because the code that mruby 3.3 made for it took the block from a
+register that can hold any local variable.
+
+C extensions that use `mrb_open_allocf()`, `mrb_default_allocf()`, the functions
+`mrb_pool_*`, the macros `RSTR_SET_*_FLAG` or the AST of the old parser need a
+change; see `doc/mruby3.4.md`, `doc/mruby4.0.md` and `NEWS.md` of mruby.
+
+## How it works
+
+- `src/` and `mrblib/` hold the methods.
+- `headers/` stands in front of the headers of mruby and Prism in the include
+  path of the build (`mrbgem.rake`): `mruby/proc.h` and `mruby/class.h` make
+  every method public where mruby gives it its visibility, `prism.h` wraps
+  `pm_parse()`, and `mruby.h` and `mruby/data.h` are for the gems that are not
+  mruby's own. The files include the originals with `#include_next`, which GCC
+  and Clang have.
+
+The directory `mruby/` is not changed. The tests are in
+`test/t/cases/mruby3_compat.rb`.

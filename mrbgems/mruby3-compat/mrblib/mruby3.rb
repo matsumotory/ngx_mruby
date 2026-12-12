@@ -1,0 +1,129 @@
+# The methods that mruby 3.3 had in Ruby, or whose difference from mruby 4.1 is
+# shorter in Ruby than in C.
+
+class Numeric
+  # mruby 4.1 has these for Integer only, and only with an Integer as the mask.
+  def allbits?(mask)
+    (self & mask) == mask
+  end
+
+  def anybits?(mask)
+    (self & mask) != 0
+  end
+
+  def nobits?(mask)
+    (self & mask) == 0
+  end
+end
+
+class Integer
+  [:allbits?, :anybits?, :nobits?].each { |name| remove_method(name) if instance_methods(false).include?(name) }
+
+  # 1.step(3.0) counts in Float.
+  alias __core_step step
+  def step(num = nil, step = 1, &block)
+    return __core_step(num, step, &block) if !block || !(Float === num) || Float === step
+
+    to_f.step(num, step, &block)
+    self
+  end
+end
+
+class Array
+  # sort and sort! with a block keep the order of the elements that the block
+  # calls equal. The heap sort of mruby 4.1 does not.
+  alias __core_sort! sort!
+  def sort!(&block)
+    return __core_sort! if !block && __sort_in_core?
+
+    width = 1
+    from = dup
+    n = from.size
+    while width < n
+      to = []
+      left = 0
+      while left < n
+        mid = left + width
+        mid = n if mid > n
+        right = mid + width
+        right = n if right > n
+        i = left
+        j = mid
+        while i < mid && j < right
+          a = from[i]
+          b = from[j]
+          cmp = block ? block.call(a, b) : a <=> b
+          raise ArgumentError, "comparison of #{a.inspect} and #{b.inspect} failed" if cmp.nil?
+
+          if cmp <= 0
+            to << a
+            i += 1
+          else
+            to << b
+            j += 1
+          end
+        end
+        to.concat(from[i, mid - i]) if i < mid
+        to.concat(from[j, right - j]) if j < right
+        left = right
+      end
+      from = to
+      width *= 2
+    end
+    replace(from)
+  end
+
+  # Elements of one of these classes that are equal cannot be told apart.
+  def __sort_in_core?
+    c = first.class
+    return false unless c == Integer || c == String || c == Float || c == Array || c == Symbol
+
+    all? { |e| e.class == c }
+  end
+end
+
+class Hash
+  # Any object with a method `call` can be the default proc, such as a Method.
+  alias __core_default_proc= default_proc=
+  def default_proc=(callable)
+    callable = __call_proc(callable) unless callable.nil? || Proc === callable
+    self.__core_default_proc = callable
+  end
+
+  def __call_proc(callable)
+    proc { |hash, key| callable.call(hash, key) }
+  end
+end
+
+class String
+  # A character of UTF-8 is one element, although size and [] count bytes:
+  # mruby-onig-regexp splits here.
+  alias __core_chars chars
+  def chars(&block)
+    ary = include?("\0") ? __core_chars : split('')
+    return ary unless block
+
+    ary.each(&block)
+    self
+  end
+end
+
+if Object.const_defined?(:Set)
+  class Set
+    # Adds the elements of set, and of the Sets in it, to self.
+    def flatten_merge(set, seen = Set.new)
+      seen.add(set.object_id)
+      set.each do |e|
+        if Set === e
+          raise ArgumentError, 'tried to flatten recursive Set' if seen.include?(e.object_id)
+
+          flatten_merge(e, seen)
+        else
+          add(e)
+        end
+      end
+      seen.delete(set.object_id)
+      self
+    end
+  end
+end
