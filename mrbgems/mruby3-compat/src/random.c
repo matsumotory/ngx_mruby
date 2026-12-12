@@ -32,10 +32,34 @@
 
 typedef struct {
   uint32_t s[NSEEDS];
+#ifndef MRB_32BIT
   uint32_t clock; /* seeded from the clock, and not by the script */
+#endif
 } rand_state;
 
 mrb_static_assert(sizeof(rand_state) <= ISTRUCT_DATA_SIZE);
+
+/* An object of a 32-bit machine has no room for the mark: every generator draws
+   there as one that the script seeded, which is what mruby 3.3 did. */
+static mrb_bool clock_seeded_p(const rand_state *t)
+{
+#ifdef MRB_32BIT
+  (void)t;
+  return FALSE;
+#else
+  return t->clock != 0;
+#endif
+}
+
+static void set_clock_seeded(rand_state *t, mrb_bool seeded)
+{
+#ifdef MRB_32BIT
+  (void)t;
+  (void)seeded;
+#else
+  t->clock = seeded;
+#endif
+}
 
 static uint32_t rand_uint32(rand_state *t)
 {
@@ -70,7 +94,7 @@ static void rand_init(rand_state *t)
 #ifndef MRB_32BIT
   t->s[3] = 88675123;
 #endif
-  t->clock = 0;
+  set_clock_seeded(t, FALSE);
 }
 
 static uint32_t rand_seed(rand_state *t, uint32_t seed)
@@ -116,7 +140,7 @@ static mrb_int rand_int(rand_state *t, mrb_int max)
 {
   if ((uint64_t)max > UINT32_MAX) {
     uint64_t n = rand_uint32(t);
-    if (t->clock) {
+    if (clock_seeded_p(t)) {
       n = n << 32 | rand_uint32(t);
     }
     return (mrb_int)(n % (uint64_t)max);
@@ -211,7 +235,7 @@ static mrb_value random_srand(mrb_state *mrb, mrb_value random)
 
   if (mrb_get_args(mrb, "|i", &seed) == 0) {
     old = rand_seed(t, clock_seed(t) ^ rand_uint32(t));
-    t->clock = 1;
+    set_clock_seeded(t, TRUE);
   } else {
     old = rand_seed(t, (uint32_t)seed);
   }
@@ -284,7 +308,7 @@ static mrb_value ary_shuffle_bang(mrb_state *mrb, mrb_value ary)
   mrb_ary_modify(mrb, mrb_ary_ptr(ary));
   p = RARRAY_PTR(ary);
   for (mrb_int i = RARRAY_LEN(ary) - 1; i > 0; i--) {
-    mrb_int j = rand_int(t, t->clock ? i + 1 : RARRAY_LEN(ary));
+    mrb_int j = rand_int(t, clock_seeded_p(t) ? i + 1 : RARRAY_LEN(ary));
     mrb_value v = p[i];
 
     p[i] = p[j];
@@ -364,5 +388,5 @@ void ngx_mruby_compat_init_random(mrb_state *mrb)
 
   t = random_ptr(mrb, random_default(mrb));
   rand_seed(t, clock_seed(t));
-  t->clock = 1;
+  set_clock_seeded(t, TRUE);
 }

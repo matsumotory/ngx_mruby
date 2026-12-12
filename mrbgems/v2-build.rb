@@ -48,6 +48,31 @@ module MRuby
       end
       private :ngx_mruby_compat_gem
 
+      # mruby 4.1 also takes a directory /a to /z of the root directory for a
+      # drive of Windows, and links mruby-io and mruby-socket with ws2_32. The
+      # condition is the one of mruby 3.3.
+      specification_changed = false
+      define_method(:ngx_mruby_windows_condition) do
+        next if specification_changed
+
+        specification_changed = true
+        MRuby::Gem::Specification.prepend(Module.new do
+          def for_windows?
+            return super if build.is_a?(MRuby::CrossBuild) || !build.is_a?(MRuby::Build)
+
+            ('A'..'Z').any? { |drive| Dir.exist?("#{drive}:") }
+          end
+        end)
+      end
+      private :ngx_mruby_windows_condition
+
+      # mruby 3.3 could number its symbols when it runs, and mruby 4.1 always does
+      # it when it is built.
+      define_method(:disable_presym) do
+        ngx_mruby_notice('disable_presym changes nothing: mruby 4.1 has no build without presym')
+      end
+      define_method(:presym_enabled?) { true }
+
       define_method(:gembox) do |box|
         @ngx_mruby_core_named = true if File.basename(box, '.gembox') == 'ngx-mruby-core'
         if box == 'full-core'
@@ -61,6 +86,7 @@ module MRuby
       end
 
       define_method(:gem) do |src, &block|
+        ngx_mruby_windows_condition
         # The headers that gems for mruby 3.3 include under their former names.
         # ngx-mruby-core.gembox adds them as well.
         cc.include_paths |= [File.join(mrbgems_dir, 'include')]
