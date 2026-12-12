@@ -84,22 +84,16 @@ context, not prerequisites for continuing work.
 
 ## Recommended development environment
 
-We use vagrant for development of ngx_mruby.
-
-You may want to develop in same development environment.
-
-### Setup development environment
+Any Linux or macOS with the packages that [docs/install](install/README.md)
+lists builds ngx_mruby and runs its tests. A container of ubuntu:22.04 gives a
+clean Linux, also on macOS:
 
 ```sh
 cd ngx_mruby
-vagrant up       # run provisioner automatically
-vagrant ssh
-```
-
-### Test in development environment using ubuntu 18.04
-
-```sh
-cd ngx_mruby/
+docker run --rm -it -v "$PWD":/work -w /work ubuntu:22.04 bash
+apt-get update
+apt-get install -y build-essential rake ruby bison git gperf wget \
+    ca-certificates curl zlib1g-dev libpcre3-dev libssl-dev
 sh test.sh
 ```
 
@@ -386,9 +380,9 @@ The owner checks that all of these hold and gives the go before step 1:
      `archive/master.zip` in `docs/install/README.md`;
    - adds `-b v2.x` to the clones of the default branch
      (`git clone https://github.com/matsumotory/ngx_mruby.git` without `-b`)
-     in `docs/install/README.md`, `Dockerfile` and `misc/provision.sh`.
-     Without it, a 2.x user who follows the install guide on `v2.x`, or builds
-     the Dockerfile from a `v2.x` checkout, gets 3.x;
+     in `docs/install/README.md` and `Dockerfile`. Without it, a 2.x user who
+     follows the install guide on `v2.x`, or builds the Dockerfile from a
+     `v2.x` checkout, gets 3.x;
    - points its copies of `site-v2.yml` and `site-dispatch.yml`, which run
      only for `master`, at `v2.x`, and makes the dispatch start `site.yml`
      with `--ref master`, so that a change to the 2.x documentation still
