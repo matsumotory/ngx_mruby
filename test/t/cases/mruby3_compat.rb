@@ -117,8 +117,15 @@ t.assert('mruby 3.3', 'a script file that is not UTF-8') do
 end
 
 t.assert('mruby 3.3', 'the line of an exception in error.log') do
+  # Only what the request adds: the whole log, at debug level, can be longer
+  # than MRB_STR_LENGTH_MAX.
+  path = File.join(ENV['NGINX_INSTALL_DIR'], 'logs', 'error.log')
+  size = File.size(path)
   t.assert_equal 500, mruby3_compat_get('/log').code
-  log = File.open(File.join(ENV['NGINX_INSTALL_DIR'], 'logs', 'error.log')) { |f| f.read }
+  log = File.open(path) do |f|
+    f.seek(size)
+    f.read
+  end
   t.assert_true log.include?('error: mruby3 compat log (ArgumentError)')
 end
 
