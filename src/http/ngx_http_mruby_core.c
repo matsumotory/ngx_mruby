@@ -16,6 +16,62 @@
 #include "mruby/string.h"
 #include "mruby/variable.h"
 #include "mruby/internal.h"
+#include "mruby/presym.h"
+
+ngx_http_mruby_syms_t ngx_http_mruby_syms;
+
+// Interns the names of NGX_HTTP_MRUBY_SYM_LIST in mrb, and makes mrb the state
+// of the table. mrb_intern_cstr() raises when the symbol table cannot grow:
+// the table belongs to no state until every name is in it.
+void ngx_http_mruby_syms_fill(mrb_state *mrb)
+{
+#define NGX_HTTP_MRUBY_SYM_NAME(id, name) name,
+  static const char *const names[NGX_HTTP_MRUBY_SYM_COUNT] = {NGX_HTTP_MRUBY_SYM_LIST(NGX_HTTP_MRUBY_SYM_NAME)};
+#undef NGX_HTTP_MRUBY_SYM_NAME
+  ngx_uint_t i;
+
+  ngx_http_mruby_syms.mrb = NULL;
+  for (i = 0; i < NGX_HTTP_MRUBY_SYM_COUNT; i++) {
+    ngx_http_mruby_syms.sym[i] = mrb_intern_cstr(mrb, names[i]);
+  }
+  ngx_http_mruby_syms.mrb = mrb;
+}
+
+// Called by mrb_close() before it frees the state.
+static void ngx_http_mruby_syms_forget(mrb_state *mrb)
+{
+  if (ngx_http_mruby_syms.mrb == mrb) {
+    ngx_http_mruby_syms.mrb = NULL;
+  }
+}
+
+static mrb_value ngx_http_mruby_syms_array(mrb_state *mrb, void *data)
+{
+  mrb_value ary = mrb_ary_new_capa(mrb, NGX_HTTP_MRUBY_SYM_COUNT);
+  ngx_uint_t i;
+
+  mrb_obj_ptr(ary)->c = NULL; /* no script can reach it, as the GC root holder */
+  ngx_http_mruby_syms_fill(mrb);
+  for (i = 0; i < NGX_HTTP_MRUBY_SYM_COUNT; i++) {
+    mrb_ary_push(mrb, ary, mrb_symbol_value(ngx_http_mruby_syms.sym[i]));
+  }
+  return ary;
+}
+
+ngx_int_t ngx_http_mruby_syms_init(mrb_state *mrb)
+{
+  mrb_value ary;
+  mrb_bool raised;
+  int ai = mrb_gc_arena_save(mrb);
+
+  mrb_state_atexit(mrb, ngx_http_mruby_syms_forget);
+  ary = mrb_protect_error(mrb, ngx_http_mruby_syms_array, NULL, &raised);
+  if (!raised) {
+    ngx_mrb_gc_roots_add(mrb, ary);
+  }
+  mrb_gc_arena_restore(mrb, ai);
+  return raised ? NGX_ERROR : NGX_OK;
+}
 
 /* The longest text that names the class of an exception in place of its
    inspect. */

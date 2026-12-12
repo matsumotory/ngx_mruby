@@ -12,6 +12,7 @@
 #include <ngx_log.h>
 #include <mruby/array.h>
 #include <mruby/error.h>
+#include <mruby/presym.h>
 #include <mruby/string.h>
 
 /**
@@ -49,7 +50,7 @@ static mrb_value ngx_mrb_var_get(mrb_state *mrb, mrb_value self, const char *c_n
 
 static mrb_value ngx_mrb_var_to_s(mrb_state *mrb, void *userdata)
 {
-  mrb_value v = mrb_funcall(mrb, *(mrb_value *)userdata, "to_s", 0);
+  mrb_value v = mrb_funcall_id(mrb, *(mrb_value *)userdata, MRB_SYM(to_s), 0);
 
   return mrb_ensure_string_type(mrb, v);
 }
@@ -170,21 +171,23 @@ static mrb_value ngx_mrb_var_method_missing(mrb_state *mrb, mrb_value self)
 {
   mrb_sym name;
   mrb_int alen, len, start, end;
-  mrb_value *a, s_name;
+  const mrb_value *a;
   const char *p;
   char *c_name;
   ngx_http_request_t *r;
 
   r = ngx_mrb_get_request_or_raise(mrb);
 
-  // get var symble from method_missing(sym, *args)
-  mrb_get_args(mrb, "n*", &name, &a, &alen);
+  // get var symble from method_missing(sym, *args); "!": the arguments are
+  // read where they are, without a copy into an Array
+  mrb_get_args(mrb, "n*!", &name, &a, &alen);
 
-  s_name = mrb_sym_str(mrb, name);
-  p = RSTRING_PTR(s_name);
-  len = RSTRING_LEN(s_name);
+  // p is the name that the mrb_state keeps for the symbol, or a buffer of the
+  // mrb_state for a short name, which the next call of mrb_sym_name_len()
+  // overwrites: it is copied before any other call of mruby
+  p = mrb_sym_name_len(mrb, name, &len);
 
-  if (len == 0) {
+  if (p == NULL || len == 0) {
     ngx_mrb_var_no_variable_error(mrb, name, a, alen);
   }
 
