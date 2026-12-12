@@ -144,8 +144,9 @@ those of the match that the block is called for:
 ```
 
 A match in a method that the block calls replaces them, where CRuby keeps
-those of the block. Read them into variables before the block calls a
-method that matches:
+those of the block. They are `nil` when that match fails, or when the
+method calls `#gsub`, `#scan` or `#split`. Read them into variables before
+the block calls a method that matches:
 
 ```ruby
 def digit(text)

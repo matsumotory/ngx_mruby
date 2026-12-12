@@ -472,8 +472,8 @@ not enough, and show the change.
   that matches something itself: its match replaces `$1` and the others, as
   with v2. For the code after the block, keep these values and not `$~`.
   [The entry](../releases/v3.0.0.md#the-match-variables-1--and-the-like-are-read-from--678-1001)
-  has an example of each, and what `$~.begin` and `$~.end` give for a group
-  that took no part in the match.
+  has the details, and what `$~.begin` and `$~.end` give for a group that
+  took no part in the match.
 
 - [An `Array`, a `Hash` or a `Struct` that holds itself can be compared](../releases/v3.0.0.md#an-array-a-hash-or-a-struct-that-holds-itself-can-be-compared-678):
   the search above finds `SystemStackError`. Only a script that rescues it
