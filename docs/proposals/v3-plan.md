@@ -984,10 +984,15 @@ of section 4.
       and the two weeks count from it. Reason: the updates reach users in
       a release candidate before the stable tag, and its users have time
       to report.
-    - v2.7.21 is the last v2 release on `master` (condition 3 of the
-      promotion). It adds the update to nginx 1.31.11 and 1.30.9, goes
-      through the check of "Before the tag", and is tagged after the
-      owner's go-ahead, before step 1 of the promotion.
+    - The last v2 release on `master` (condition 3 of the promotion) is
+      v2.8.0, or a later v2 release when one is tagged on `master` before
+      step 1 of the promotion. v2.8.0 moves the bundled mruby of the v2
+      line from 3.3.0 to 4.1.1 (decided on 2026-12-12): mruby 3.3.0 has
+      published memory-safety defects, and mruby makes no maintenance
+      releases of 3.x that would fix them. Like every release, it goes
+      through the check of "Before the tag" and is tagged after the
+      owner's go-ahead. v2.7.21, with the update to nginx 1.31.11 and
+      1.30.9, and v2.7.22 came before it.
     - After the promotion, a fix that both lines need is merged into
       `master` first and backported to `v2.x` on a
       `backport/v2.x/<topic>` branch. Merging `v2.x` into `master` would

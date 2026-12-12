@@ -708,8 +708,11 @@ before step 1.
   go-ahead for the release of step 6 is the owner's, and the settings need
   admin rights; a mistake there lets `v2.x` move to v3. AGENTS.md does not
   cover the go or the repository settings yet.
-- **The last v2 release on `master`** (condition 3) is v2.7.21, with the
-  update to nginx 1.31.11 and 1.30.9.
+- **The last v2 release on `master`** (condition 3) is v2.8.0, or a later
+  v2 release when one is tagged on `master` before step 1. v2.8.0 moves the
+  bundled mruby of the v2 line from 3.3.0 to 4.1.1, because mruby 3.3.0 has
+  published memory-safety defects and mruby makes no maintenance releases of
+  3.x (decided on 2026-12-12).
 
 Which version the site shows after the promotion was decided on
 2026-10-15 (Q1 and Q4 in section 7 of the site proposal, archived as
