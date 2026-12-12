@@ -5,7 +5,7 @@ const { title, headline } = getSiteRoute(Astro.locals).entry.data;
 const lines = headline ?? [title];
 // Keep short Japanese endings together when enlarged text wraps inside a phrase.
 const parts = lines.map((line) => {
-  const ending = ['ための', 'ウェイ。'].find((value) => line.endsWith(value));
+  const ending = ['で動く', 'ウェイ'].find((value) => line.endsWith(value));
   return ending ? [line.slice(0, -ending.length), ending] : [line];
 });
 if (headline && lines.join('') !== title) {

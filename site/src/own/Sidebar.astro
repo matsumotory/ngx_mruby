@@ -29,7 +29,7 @@ const { sublist = Astro.locals.siteRoute.sidebar, nested } = Astro.props;
 
 					</a>
 				) : (
-					<details open>
+					<details open={entry.entries.some((child) => child.isCurrent)}>
 						<summary>
 							<span class="group-label">
 								<span class="large">{entry.label}</span>

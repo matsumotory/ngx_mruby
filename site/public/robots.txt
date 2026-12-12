@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://ngx.mruby.org/sitemap-index.xml
+Sitemap: https://ngx.mruby.org/v2/sitemap-index.xml

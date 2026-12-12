@@ -103,7 +103,8 @@ if (run.status !== 0) fail(`npm run build of the 2.x pages failed (exit status $
 const built = path.join(stage, 'dist');
 if (!fs.existsSync(path.join(built, 'index.html'))) fail('the 2.x build wrote no index.html');
 if (!fs.existsSync(path.join(built, 'pagefind'))) fail('the 2.x build wrote no search index (pagefind/)');
-fs.rmSync(path.join(built, '404.html'), { force: true });
+// GitHub Pages uses the root error page and crawler policy for both versions.
+for (const file of ['404.html', 'robots.txt']) fs.rmSync(path.join(built, file), { force: true });
 for (const { file } of VERBATIM_FILES) fs.rmSync(path.join(built, file), { force: true });
 fs.cpSync(built, target, { recursive: true });
 try {

@@ -1,42 +1,55 @@
 # ドキュメント
 
-nginx内のRubyでリクエストの処理を組み立てます。ここは<strong>v3系の開発ブランチ<code>next</code></strong>の文書です。実装済みの挙動と今後の計画を区別しています。リリース済みのv2系は[安定版のドキュメント](https://ngx.mruby.org/v2/ja/)を参照してください。
+nginxにngx_mrubyを組み込み、リクエストの処理をRubyで書く方法を紹介します。対象は<strong>v3系の開発ブランチ<code>next</code></strong>です。[安定版のv2系の文書](https://ngx.mruby.org/v2/ja/)もあります。
 
 ## 動く例を<wbr>試す
 
-- [モデルの振り分けを試す](start/README.md#モデルで転送先を選ぶ)：Rubyの対応表で転送先と認証情報を変え、同じ内容を再送します。プロバイダのキーは不要です。
-- [インストール](install/README.md)：nginxに合わせたビルドと必要な環境、オプション、更新時の確認。
+- [Dockerでモデルの振り分けを試す](start/README.md#モデルで転送先を選ぶ)。Rubyの設定を変えて同じリクエストを送り、転送先の違いを確認できます。
+- [手元のnginxにインストールする](install/README.md)。ライブラリの要件とビルド手順を示します。
+
+## モデルAPIを<wbr>中継する
+
+- [プロキシを起動して使用量を確認する](guides/agent-proxy.md)
+- [モデルの振り分けと予算管理の設定例を読む](guides/proxy-examples.md)
+- [ストリームからトークン数を読み取る](guides/event-filter.md)
+- [OpenTelemetryでリクエストを追跡する](guides/observability.md)
 
 ## アプリに<wbr>規則を加える
 
-- [モデルAPIの中継](guides/agent-proxy.md)：利用者キーの検査、モデルの振り分け、同時実行制限、ストリーム中継。計画中の拡張は明示しています。
-- [設定とRubyの例](guides/proxy-examples.md)：モデルの振り分け、ストリームの使用量、キーごとの集計を、処理の順に読む。
-- [HTTPの振り分け](guides/routing.md)：リクエストの情報からバックエンドを選択。
-- [アクセス制御](guides/access-control.md)：ローカルの拒否リストにある接続元を拒否。
-- [レート制限](guides/rate-limit.md)：APIキーごとの制限と、すべてのワーカーのリクエストをshared dictで数えて判定する1日の上限。shared dictは、nginxの共有メモリに置くキーバリューストアで、すべてのワーカーが読み書きできます。
-- [最初のバイトまでのタイムアウト](guides/first-byte-deadline.md)：ストリームのデータが途切れる間とは別の、レスポンスが始まるまでのタイムアウト。
-- [アクセスログ](guides/access-log.md)：Rubyが決めた値の、ログの行への記録。
-- [サブリクエスト](guides/subrequest.md)：別のlocationのレスポンスを使った、contentハンドラのレスポンス。
-- [転送先へのリクエストヘッダ](guides/upstream-headers.md)：転送先に1行だけ届くヘッダの設定。
-- [Rubyのパターン](guides/pattern-matching.md)：mruby 4.1のパターンマッチによる、リクエストの振り分け。
-- [JSONのボディ](guides/body-json.md)：ボディ全体をRubyの値にしない、値1つの読み出し。
-- [ストリームの使用量](guides/event-filter.md)：SSEのイベントからの、回答の使用量の読み出し。
-- [レスポンスボディ全体](guides/body-reader.md)：chunkedかどうかにかかわらず、レスポンスの終わりでのボディ全体の読み出し。開発中の機能です。
-- [OpenTelemetryでの追跡](guides/observability.md)：ストリーミングの回答のトークン数を、リクエストのspanに記録。
-- [レスポンスのフィルタ](guides/body-filter.md)：レスポンスボディの変更。
-- [TCPの中継](guides/tcp.md)：接続元を確認。
-- [サーバー名で選ぶ証明書](guides/certificate-lookup.md)：クライアントが送ったサーバー名による、TLSの証明書の選択。ハンドシェイクの間にファイルを読まない書き方。
-- [MCPゲートウェイの設計案](guides/mcp-gateway.md)：未検証の構成と、未確認の範囲や境界。
-- [v3系で広げる用途](guides/edge-control.md)：MCPツールの認可、AIアプリケーション別の連携、モデルAPIの切替、AIクローラーのリクエストの制御、キャッシュとテレメトリの構想。
-- [用語集](glossary.md)：モデル、モデルAPI、エージェント、MCP、A2A、それらの通信、AIゲートウェイを指す語。
+### 接続とアクセス制御
 
-## APIや<wbr>ビルド設定を調べる
+- [接続元に応じてアクセスを拒否する](guides/access-control.md)
+- [APIキーごとにリクエスト数を制限する](guides/rate-limit.md)
+- [TCPの接続元を確認する](guides/tcp.md)
+- [サーバー名でTLS証明書を選ぶ](guides/certificate-lookup.md)
+
+### 転送先の選択
+
+- [HTTPリクエストの転送先を選ぶ](guides/routing.md)
+- [mruby 4.1のパターンマッチで振り分ける](guides/pattern-matching.md)
+- [転送先に送るヘッダを設定する](guides/upstream-headers.md)
+- [JSONボディから値を1つ取り出す](guides/body-json.md)
+- [テナントとプランをアクセスログに残す](guides/access-log.md)
+
+### レスポンスの処理
+
+- [最初のバイトまでのタイムアウトを設定する](guides/first-byte-deadline.md)
+- [サブリクエストの結果から応答を作る](guides/subrequest.md)
+- [フィルタでレスポンスボディを書き換える](guides/body-filter.md)
+- [レスポンスボディ全体を読む](guides/body-reader.md)（v3.0.0-rc.1以降）
+
+<a id="apiやビルド設定を調べる"></a>
+
+## APIと<wbr>ビルド設定
 
 - [ディレクティブ](../directives/README.md)：nginxがRubyを呼ぶ場所と設定。
 - [Rubyのクラスとメソッド](../class_and_method/README.md)：ハンドラで使えるAPI。
 - [ビルドの設定](reference/build.md)：コンパイル時のオプションと組み込むgem。
+- [用語集](glossary.md)：モデルAPI、MCP、エージェントと通信の種類。
 
-## リクエストの流れを<wbr>理解する
+<a id="リクエストの流れを理解する"></a>
+
+## リクエストの流れ
 
 - [リクエストのフェーズ](concepts/request-phases.md)：ハンドラの実行順。
 - [ヘッダ・ボディ断片の制約](concepts/filters.md)。
@@ -50,7 +63,14 @@ nginx内のRubyでリクエストの処理を組み立てます。ここは<stro
 - [信頼境界](../security/trust-boundary.md)：モジュールと各スクリプトが検証する範囲。
 - [セキュリティポリシー](../../SECURITY.md)：サポート対象と非公開での脆弱性報告。
 
-## 開発に参加し<wbr>進捗を追う
+## 開発計画を<wbr>確認する
+
+- [MCPゲートウェイの設計案と未検証の範囲](guides/mcp-gateway.md)
+- [AIゲートウェイとサイトのアクセス制御の計画](guides/edge-control.md)
+
+<a id="開発に参加し進捗を追う"></a>
+
+## 開発への参加と進捗
 
 - [開発に参加する](../../CONTRIBUTING.md)：変更の範囲、レビュー、貢献の手順。
 - [テスト](../test/README.md)：テストの種類と実行方法。

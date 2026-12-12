@@ -47,6 +47,7 @@ if (siteRoute.hasSidebar) htmlDataAttributes['data-has-sidebar'] = '';
 if (Boolean(siteRoute.entry.data.hero)) htmlDataAttributes['data-has-hero'] = '';
 
 const mainDataAttributes: DOMStringMap = {};
+if (['docs', 'ja/docs'].includes(siteRoute.id)) mainDataAttributes['data-doc-index'] = '';
 if (pagefindEnabled) mainDataAttributes['data-pagefind-body'] = '';
 ---
 
