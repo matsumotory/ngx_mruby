@@ -435,12 +435,18 @@ upgrading". New behavior, API cleanups and features go to `next`.
   entries, and when" in `docs/releases/README.md`). Users have built on the
   old behavior, so the new release must warn them.
 - Agents never move or delete tags, and create a tag only as part of a
-  release (`gh release create` creates it); they never publish security
-  advisories: the owner publishes the advisory. A session publishes a
+  release (`gh release create` creates it). A session publishes a
   release, and with it the tag, after the owner, asked by the session,
   has given the go-ahead for that release, once the check of "Before the
   tag" is done (its PR merged, when it needs one) and, for a security fix,
-  the owner has merged the fix from the advisory's private fork. Before a
+  the fix is merged from the advisory's private fork. That merge and the
+  publication of an advisory need the owner's go-ahead too, a separate one
+  for each. The go-ahead is a decision, because each operation makes
+  something public; the operation itself is the session's, on the page of
+  the advisory as well ("Security fixes" in `docs/releases/README.md`,
+  which also says what happens without a browser that is signed in to
+  GitHub). Without the go-ahead, agents neither merge such a fix nor
+  publish an advisory. Before a
   tag, the session checks the
   release notes against every PR merged since the previous release, in a
   PR when something needs a correction (see "Before the tag" in
@@ -684,8 +690,8 @@ are published, and copies of them remain after an edit or a deletion.
      who did it (sessions, agents, take-overs, who continues), the keys,
      credits and billing used for the work, and the names of other
      projects that are not public. A decision is written as what was
-     decided and why. A procedure may name the role that acts (the owner
-     publishes an advisory), but the role is not the reason why a rule is
+     decided and why. A procedure may name a role (the owner gives the
+     go-ahead for a release), but the role is not the reason why a rule is
      right.
 - `.github/scripts/check_public_text.py` checks the lines that a pull
   request adds, its commit messages, and its title and body against these

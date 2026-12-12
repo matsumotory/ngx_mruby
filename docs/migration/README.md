@@ -451,17 +451,21 @@ not enough, and show the change.
   ```
 
 - [The match variables `$1`, `$&` and the like are read from `$~`](../releases/v3.0.0.md#the-match-variables-1--and-the-like-are-read-from--678-1001):
-  look for assignments to `$~`, and for `$10` and above. A script that only
-  reads the variables after a match needs no change:
+  look for assignments to `$~`, for `$10` and above, and for the blocks of
+  `String#gsub`, `#gsub!` and `#scan` that read `$1`, `$&` or `$+`. A script
+  that only reads the variables after a match needs no change:
 
   ```sh
-  grep -rnE '\$~ *=[^=~]|\$[1-9][0-9]' /path/to/scripts
+  grep -rnE '\$~ *=[^=~]|\$[1-9][0-9]|\.(gsub!?|scan)\b' /path/to/scripts
   ```
 
   ```ruby
   "ab" =~ /(b)/
   $~ = nil
   Nginx.rputs $1.inspect     # v2: "b"   v3.0.0: nil
+
+  # v2: "1a1a", the groups of the first match   v3.0.0: "1a2b"
+  Nginx.rputs "a1b2".gsub(/([a-z])(\d)/) { $2 + $1 }
   ```
 
 - [An `Array`, a `Hash` or a `Struct` that holds itself can be compared](../releases/v3.0.0.md#an-array-a-hash-or-a-struct-that-holds-itself-can-be-compared-678):

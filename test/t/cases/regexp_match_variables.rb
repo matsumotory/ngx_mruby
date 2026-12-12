@@ -3,10 +3,9 @@ t = SimpleTest.new "ngx_mruby test: $1, $& and the other match variables (test/c
 MATCH_VARIABLES_PORT = 18235
 
 # The lines of test/html/regexp_match_variables.rb, with the values that
-# CRuby gives for the same code. The blocks of String#gsub and #scan that
-# read $1 or $& are run with one match only: mruby-onig-regexp keeps the
-# groups of the first match for the later ones, with the mruby of v2.7.21 as
-# well ($` and $' follow each match).
+# CRuby gives for the same code. No line reads $~[n] in the block of
+# String#gsub or #scan: mruby-onig-regexp keeps the groups of the first match
+# there for the later ones.
 MATCH_VARIABLES_LINES = [
   '$~: ["/v1/chat", "v1", "chat", nil]',
   '$&: "/v1/chat"',
@@ -54,6 +53,19 @@ MATCH_VARIABLES_LINES = [
   'a match in the block of gsub: "1a2b"',
   'gsub without a match: [nil, nil]',
   'scan with a block: ["b", "b"]',
+  'gsub, several matches: "1a2b"',
+  'gsub!, several matches: "1a2b"',
+  'gsub, $& of each match: "<a1><b2>"',
+  'gsub, $+ of each match: "12"',
+  'gsub, $10 of each match: "jt"',
+  'gsub with a lookbehind: "a<1>b<2>"',
+  'gsub, a group of some matches: [["a", nil], ["b", nil], [nil, "1"], ["c", nil]]',
+  'gsub, empty matches: "[|]a[|]b[|]"',
+  'gsub, named groups: "12/2026 01/2027"',
+  'gsub, a multibyte string: true',
+  'gsub, the positions in $~: "a<1>b<2>"',
+  "scan, several matches: [[\"a1\", \"a\", \"1\", \"1\", \"\", \"b2\"], [\"b2\", \"b\", \"2\", \"2\", \"a1\", \"\"]]",
+  'a new String at each read: "b"',
   'constants: [true, true]',
 ].freeze
 
