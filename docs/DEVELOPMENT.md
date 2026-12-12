@@ -223,6 +223,12 @@ and redefines macros of them: read `mruby/include/mruby/proc.h`,
 `mruby/include/mruby/class.h`, `mruby/mrbgems/mruby-compiler/src/compile.c`
 (its call of `pm_parse()`) and `lex_mode_pop()` of Prism for changes. The cases
 of `test/t/cases/mruby3_compat.rb` fail when one of them no longer applies.
+The wrapper of `pm_parse()` also drops errors of Prism. Code that Prism refuses
+can give a syntax tree for which the code generator of mruby is not written, and
+which it compiles to wrong code without an error. For each error that the wrapper
+drops, compare the value of the expression, the values next to it (as in
+`[1, (...), 4]`) and an exception in it with the mruby of v2.7.22, and add them
+to the cases.
 
 After the update, remove `mruby/build` and build with `sh test.sh`.
 

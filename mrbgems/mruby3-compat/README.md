@@ -49,6 +49,13 @@ Strings of `inspect` and `to_s`:
 
 Methods:
 
+- `Exception#message` calls `to_s`, which a class can define.
+- The blocks of `Array.new(n)`, `Array#index` and `Array#delete` are called from
+  Ruby code, so that they can wait in `Nginx::Async.sleep` and
+  `Nginx::Async::HTTP.sub_request`. `Array.new(-1)` raises `ArgumentError`.
+- `find` and `sort_by` of a subclass of Array go through the `each` that it
+  defines. `each`, `fetch`, `select!` and the like do not call the `[]` that a
+  subclass of Array defines, and `Hash#fetch` not the one of a subclass of Hash.
 - `private` and `protected` change nothing, and every method can be called with
   a receiver: `obj.sprintf(...)`, `Object.remove_const(:X)`, `obj.initialize`.
 - `include`, `prepend` and `extend` call the `append_features`,
@@ -70,14 +77,26 @@ Methods:
 - `nil` can stand for an argument that is left out in `flatten(nil)`,
   `flatten!(nil)`, `Set#join(nil)` and `File.expand_path(path, nil)`, and
   `Array#last(nil)` is `[]`. `Complex#fdiv(0)` has infinite parts.
+- `Proc#parameters` and `Method#parameters` name the keywords right.
 
 Syntax (the parser of mruby 4.1 is Prism):
 
 - A constant can be assigned in a method (`def m; LIMIT = 1; end`).
 - `#@ivar`, `#@@cvar` and `#$gvar` in a string, a symbol or a regular expression
   are text: `"Ticket #@id"`, `/^#$/`.
-- `break`, `next`, `redo` and `retry` outside of a loop, `return` in the body of
-  a class and `else` without `rescue` in `begin ... end` are no syntax errors.
+- `break`, `next`, `redo` and `retry` outside of a loop and `return` in the body
+  of a class are no syntax errors. `next` in `begin ... rescue ... end` outside
+  of a loop ends the method or the code of the handler.
+- `begin ... else ... end` without `rescue` runs the statements of `else` after
+  those of the body, and has their value.
+- `return` and `break` in a branch of an expression whose value is used, such as
+  `x = if a then return 1 else return 2 end`.
+- `/(?<name>...)/ =~ string` makes no local variable `name`, and `it` is the name
+  of a method.
+- A range and a regular expression in a condition are true (`if 1..3`).
+- A regular expression that the engine refuses raises `RegexpError` when it
+  runs, and not a syntax error.
+- The comment `# shareable_constant_value:` has no effect.
 - A script that is not UTF-8 is read byte by byte, with any magic comment.
 
 Gems written in C that are not part of mruby:
@@ -96,34 +115,58 @@ and reload), except for code that a script passes to `eval`:
 | Code | mruby 4.1.1 | What to write |
 |---|---|---|
 | `yield` outside of a method in code that never runs, such as `(yield 1) if false` | `Invalid yield` | remove it |
-| `def m; ...; else; ...; end` without `rescue` | `unexpected 'else'` | remove the `else` |
-| `_1 = 5` | `_1 is reserved for numbered parameters` | another name |
-| `"\u12"` (fewer than four digits) | `invalid Unicode escape sequence` | `"\u0012"` |
+| `else` without `rescue` in the body of a method, a class, a module, a lambda or a block with `do` | `unexpected 'else'` | remove the `else` |
+| `_1 = 5`, `def m(_1)` | `_1 is reserved for numbered parameters` | another name |
+| `"\u12"` (fewer than four digits), `/\MA/` | `invalid Unicode escape sequence`, `Invalid escape character syntax` | `"\u0012"` |
+| `defined?` without an operand | `expected an expression after` | remove it |
+| `foo(1;)`, `[1;]` | `unexpected ';'` | remove the `;` |
+| `obj[1, b: 2] = 3`, `obj[1, &blk] = 3` | `unexpected keyword arg given in index assignment` | `obj[1, { b: 2 }] = 3` |
+| `foo "a" { }` | `unexpected '{' after a method call without parenthesis` | `foo("a") { }` |
+| more than about 80 levels of calls, conditions or blocks in each other (mruby 3.3: 120 or more) | `nesting too deep` | fewer levels |
 
-The text of every other syntax error is different as well; the file and the
-line in it are not.
+The text of every other syntax error is different as well. The file in it is
+the same, and so is the line, except for code that is not closed: a missing
+`end` is reported at the last line and at the line of the `def`, `if` or `do`
+(mruby 3.3: the line after the last one), a String without its closing quote at
+the last line, and a heredoc without its end at the line where it begins.
 
 When the script runs:
 
-- `it` without arguments in a block without parameters is the first argument of
-  the block, and not a call of a method `it` of the script. Write `it()` or
-  `self.it`.
+- `next` in `begin ... rescue ... end` in a `while` or `until` loop goes on with
+  the next round, where it ended the method.
 - `return` in a block of handler code ends the code, where it raised
   `LocalJumpError`.
-- Results that were wrong in mruby 3.3 are right: comparisons with
+- Calculations with Float use all 53 bits, where mruby 3.3 dropped two, and give
+  the results of Ruby. Comparisons and roundings change with them:
+
+  | Code | mruby 3.3 | now, and Ruby |
+  |---|---|---|
+  | `1.1 + 2.2 == 3.3` | `true` | `false` |
+  | `2.675.round(2)`, `1.15.round(1)` | `2.67`, `1.1` | `2.68`, `1.2` |
+  | `(0.29 * 100).to_i`, `(0.3 / 0.1).to_i` | `29`, `3` | `28`, `2` |
+  | `(1.1 * 100).ceil`, `(1.1 * 100).floor` | `110`, `109` | `111`, `110` |
+
+  Calculate amounts and limits with Integers, compare with a tolerance, and round
+  before `to_i`. The last of the 15 printed digits can be another one as well.
+- Other results that were wrong in mruby 3.3 are right: comparisons with
   `Float::NAN`, bit operations with integers above 64 bits, `-7.divmod(1.5)`,
-  `15.round(-1)`, `1e100.to_s`, `Array#flatten(-1)`. Calculations
-  with Float use all 53 bits, where mruby 3.3 dropped two, so the last of the
-  15 digits can be another one.
+  `15.round(-1)`, `1e100.to_s`, `Array#flatten(-1)`, `"1.9".succ` (`"2.0"`, and
+  not `"1.10"`), `{ |a, | }` with an Array (its first element), `begin ... end
+  until true` (runs once), `x&.n += 1` for `nil`, and `module_function` without
+  arguments.
+- `obj[key]` calls the `[]` that a script defines in Hash, Array, String or a
+  subclass. `include?`, `min`, `max` and `count` of an Array do not go through an
+  `each` that a subclass defines.
 - `sprintf("%.1f", 4.25)` is `4.2`: a tie is rounded to the even digit, as in C
   and Ruby. mruby 3.3 gave `4.3`, and for other ties the lower digit.
 - The order of `instance_variables`, of the instance variables in
   `Object#inspect`, and of `methods` and `constants`.
 - More calls with arguments of a wrong type or number raise, or raise another
   class of exception, such as an accessor of `attr_reader` with an argument
-  (`ArgumentError`). `Hash#rehash` raises `FrozenError` for a frozen Hash.
+  (`ArgumentError`), `[1, nil].max` (`ArgumentError`) and `"a".center(nil)`
+  (`TypeError`). `Hash#rehash` raises `FrozenError` for a frozen Hash.
 - `Method#arity` and `Proc#arity` of a function written in C are its number of
-  arguments, where they were -1.
+  arguments, where they were -1, and `parameters` has them.
 - A state holds at most 65536 symbols that are not part of mruby itself
   (`MRB_SYMBOL_MAX`, which `v2-build.rb` sets). mruby frees the ones that
   nothing refers to when the limit is reached, and raises `RuntimeError`
@@ -145,9 +188,10 @@ change; see `doc/mruby3.4.md`, `doc/mruby4.0.md` and `NEWS.md` of mruby.
 - `headers/` stands in front of the headers of mruby and Prism in the include
   path of the build (`mrbgem.rake`): `mruby/proc.h` and `mruby/class.h` make
   every method public where mruby gives it its visibility, `prism.h` wraps
-  `pm_parse()`, and `mruby.h` and `mruby/data.h` are for the gems that are not
-  mruby's own. The files include the originals with `#include_next`, which GCC
-  and Clang have.
+  `pm_parse()` and changes the tree that it returns, and `mruby.h` and
+  `mruby/data.h` are for the gems that are not mruby's own. The files include
+  the originals with `#include_next`, which GCC and Clang have.
 
 The directory `mruby/` is not changed. The tests are in
-`test/t/cases/mruby3_compat.rb`.
+`test/t/cases/mruby3_compat.rb`, with a C extension in
+`test/mrbgems/mruby3-compat-ext`.
