@@ -111,7 +111,7 @@ class Array
     i = 0
     n = size
     while i < n
-      return i if block.call(self[i])
+      return i if block.call(slice(i))
 
       i += 1
     end
@@ -130,6 +130,51 @@ class Array
   # As Enumerable#find and #sort_by, these go through each, which a subclass can
   # define.
   [:find, :sort_by].each { |name| remove_method(name) if instance_methods(false).include?(name) }
+
+  # The methods of Array that are Ruby code read an element with self[i]. mruby 3.3
+  # took the element itself, and mruby 4.1 calls the [] of a subclass. One that
+  # searches, such as `def [](name) find { |e| e.name == name } end`, then calls
+  # itself without end. A subclass that defines [] gets this module, whose
+  # methods do not call it, between itself and Array.
+  module ElementsWithoutAref
+    def each(&block)
+      return to_enum(:each) unless block
+
+      i = 0
+      while i < size
+        yield slice(i)
+        i += 1
+      end
+      self
+    end
+
+    def reverse_each(&block)
+      return to_enum(:reverse_each) unless block
+
+      Array.new(self).reverse_each(&block)
+      self
+    end
+
+    Array.instance_methods(false).each do |name|
+      case name
+      when :fetch, :dig, :rfind, :bsearch, :bsearch_index
+        define_method(name) { |*args, &block| Array.new(self).__send__(name, *args, &block) }
+      when :collect!, :map!, :select!, :filter!, :keep_if, :reject!, :delete_if
+        define_method(name) do |&block|
+          return to_enum(name) unless block
+
+          ary = Array.new(self)
+          ret = ary.__send__(name, &block)
+          replace(ary)
+          ret && self
+        end
+      end
+    end
+  end
+
+  def self.method_added(name)
+    include ElementsWithoutAref if name == :[] && self != Array
+  end
 
   # Elements of one of these classes that are equal cannot be told apart.
   def __sort_in_core?
@@ -158,6 +203,19 @@ module Enumerable
 end
 
 class Hash
+  # Hash#fetch reads the value with self[key]: see Array::ElementsWithoutAref.
+  if instance_methods(false).include?(:fetch)
+    module ElementsWithoutAref
+      def fetch(key, *default, &block)
+        {}.replace(self).fetch(key, *default, &block)
+      end
+    end
+
+    def self.method_added(name)
+      include ElementsWithoutAref if name == :[] && self != Hash
+    end
+  end
+
   # Any object with a method `call` can be the default proc, such as a Method.
   alias __core_default_proc= default_proc=
   def default_proc=(callable)
