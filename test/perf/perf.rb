@@ -16,7 +16,7 @@
 # with callgrind_control, and stops nginx. The dump holds the cost of the
 # PERF_N requests and nothing else; Ir per request is its Ir divided by
 # PERF_N. The judged number leaves out the calls into mrb_incremental_gc
-# and mrb_full_gc (the GC) and into mrb_vm_const_get (the misses of mruby's
+# and mrb_full_gc (the GC, see GC_ENTRIES) and into mrb_vm_const_get (the misses of mruby's
 # constant cache; see CONST_LOOKUP_FUNCTIONS). A window with 0 Ir, or without the expected number of
 # calls of the scenario's request function (ngx_mrb_start_fiber for the
 # scenarios of test/soak/nginx.conf; see REQUEST_FUNCTIONS and
@@ -90,13 +90,15 @@ DEFAULT_SCENARIOS = %w[hello headers var filter sleep sub_request file
 
 # The GC: the inclusive cost of the calls into the two entry points of
 # mruby's collector, made from outside the collector. See parse_profile.
-GC_ENTRIES = %w[mrb_incremental_gc mrb_full_gc].freeze
+# incremental_gc_run is the body of mrb_incremental_gc in mruby 4.1: gcc
+# inlines mrb_incremental_gc into the allocator, which then calls the body.
+GC_ENTRIES = %w[mrb_incremental_gc mrb_full_gc incremental_gc_run].freeze
 # The functions of mruby/src/gc.c that are not part of the collector and
-# call an entry point: the allocator (mrb_obj_alloc runs an incremental GC
-# step; the malloc wrappers run a full GC when an allocation fails), GC.start,
+# call an entry point: the allocator (mrb_obj_alloc, and mrb_obj_alloc_core in
+# mruby 4.1, run an incremental GC step; the malloc wrappers run a full GC when an allocation fails), GC.start,
 # mrb_garbage_collect and ObjectSpace.each_object.
-GC_ALLOCATORS = %w[mrb_obj_alloc mrb_malloc mrb_malloc_simple mrb_calloc mrb_realloc mrb_realloc_simple
-                   mrb_alloca gc_start mrb_garbage_collect mrb_objspace_each_objects].freeze
+GC_ALLOCATORS = %w[mrb_obj_alloc mrb_obj_alloc_core mrb_malloc mrb_malloc_simple mrb_calloc mrb_realloc
+                   mrb_realloc_simple mrb_alloca gc_start mrb_garbage_collect mrb_objspace_each_objects].freeze
 GC_SOURCE = 'mruby/src/gc.c'
 
 # The constant lookups that miss mruby's constant cache: OP_GETCONST of
@@ -572,7 +574,7 @@ end
 # cost of that call. Names may be compressed as "(id) name" on first use and
 # "(id)" afterwards. fl= names the file of the functions that follow.
 #
-# Which calls are the GC: a call into mrb_incremental_gc or mrb_full_gc whose
+# Which calls are the GC: a call into a function of GC_ENTRIES whose
 # caller is outside the collector, that is, a function of another file or one
 # of GC_ALLOCATORS, and where neither name has a recursion suffix ('2, '3,
 # ...: callgrind saw the function on the call stack already). A full GC that
@@ -691,7 +693,7 @@ SELF_TEST_PROFILE = <<~PROFILE
   version: 1
   positions: line
   events: Ir
-  summary: 121
+  summary: 146
 
   fl=(1) /b/tree/src/http/ngx_http_mruby_module.c
   fn=(1) ngx_http_mruby_content_handler
@@ -729,11 +731,24 @@ SELF_TEST_PROFILE = <<~PROFILE
   8 40
   fn=(9)
   9 30
+  cfn=(17) incremental_gc_run
+  calls=1 17
+  9 0
   cfn=(10) mrb_full_gc
   calls=1 10
   9 10
   fn=(10)
   10 10
+  fn=(17)
+  17 25
+  cfn=(10)
+  calls=1 10
+  17 0
+  fn=(18) mrb_obj_alloc_core
+  18 0
+  cfn=(17)
+  calls=1 17
+  18 25
   fn=(11) final_marking_phase
   11 1
   cfn=(12) mrb_incremental_gc'2
@@ -763,7 +778,7 @@ SELF_TEST_PROFILE = <<~PROFILE
   fn=(16)
   16 20
 
-  totals: 121
+  totals: 146
 PROFILE
 
 def self_test
@@ -783,15 +798,17 @@ def self_test
     # .part.0 and .cold (copies of the same function, not counted); another
     # handler calls ngx_mrb_run'2 once (counted); ngx_mrb_run_fiber is
     # another function. mrb_obj_alloc calls mrb_incremental_gc.part.0 twice
-    # (40 Ir, the GC); the full GC inside it and final_marking_phase calling
-    # mrb_incremental_gc'2 are not counted again. mrb_vm_exec calls
+    # (40 Ir, the GC), and mrb_obj_alloc_core calls incremental_gc_run (25 Ir,
+    # the GC where mrb_incremental_gc is inlined); the GC inside them and
+    # final_marking_phase calling mrb_incremental_gc'2 are not counted again.
+    # mrb_vm_exec calls
     # mrb_vm_const_get twice: the constant lookups are its self cost and its
     # calls of iv_get (12 Ir); its call of itself is not counted again, and
     # the call of mrb_vm_exec'2 that callgrind can show below it is not
     # subtracted but reported (const_unlisted).
     # The list is given, not taken from REQUEST_FUNCTIONS, so that the
     # self-test does not depend on PERF_REQUEST_FUNCTIONS.
-    expected = { ir: 121, gc_ir: 40, gc_calls: 2, const_ir: 12, const_unlisted: { "mrb_vm_exec'2" => 20 }, request_calls: 4 }
+    expected = { ir: 146, gc_ir: 65, gc_calls: 3, const_ir: 12, const_unlisted: { "mrb_vm_exec'2" => 20 }, request_calls: 4 }
     got = parse_profile(path, %w[ngx_mrb_run])
     failures << "parse_profile returned #{got.inspect}, expected #{expected.inspect}" unless got == expected
     failures << "judged_ir gave #{noconst_ir(got)}, expected 69" unless noconst_ir(got) == 69
