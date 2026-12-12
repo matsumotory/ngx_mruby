@@ -1,5 +1,5 @@
 # The sample of the guide "Trace requests with OpenTelemetry"
-# (docs/guides/observability.md, docs/proposals/site.md 3.5 "Samples").
+# (docs/guides/observability.md, "Samples" in site/README.md).
 # Config: test/conf/conf.d/101-guide-observability.conf (port 18228; the
 # stand-in of the model API is the server on 18226 of
 # 85-guide-event-filter.conf). ngx_otel_module exports the span of each
