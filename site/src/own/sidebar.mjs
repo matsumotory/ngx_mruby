@@ -35,7 +35,10 @@ export function buildSidebar(entries, { locale, pathname, version = 3, base = ''
     href: href(slug), isCurrent: decodeURI(pathname ?? '') === href(slug),
     attrs: entry.data.sidebar?.attrs ?? {}, badge: entry.data.sidebar?.badge,
   });
-  const top = version === 2 ? [['', ja ? '概要' : 'Overview']] : [['docs', ja ? '概要' : 'Overview'], ['start', ja ? 'はじめに' : 'Start']];
+  const top = version === 2 ? [['', ja ? '概要' : 'Overview']] : [
+    ['docs', ja ? '概要' : 'Overview'],
+    ['start', ja ? 'モデルの振り分けを試す' : 'Try model routing'],
+  ];
   const sidebar = top.map(([slug, label]) => {
     const found = routeEntries.find((r) => r.slug === slug);
     if (!found) throw new Error(`Sidebar route missing: ${prefix}${slug}`);

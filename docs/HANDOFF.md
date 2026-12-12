@@ -4409,7 +4409,8 @@ checking whether a decision fits the evidence and requirements.
 
 ## Work in progress
 
-The site refresh on `codex/site-reading-refresh` targets `next`. It
+The site refresh in [#1002](https://github.com/matsumotory/ngx_mruby/pull/1002)
+(`codex/site-reading-refresh` to `next`) is a draft. It
 separates version selection from the gateway introduction, groups the
 English and Japanese documentation by task, and adds page descriptions
 and sitemap discovery for both versions. Publication awaits the
