@@ -475,6 +475,12 @@ not enough, and show the change.
   has the details, and what `$~.begin` and `$~.end` give for a group that
   took no part in the match.
 
+- [The last match and `$?` belong to the run of a handler](../releases/v3.0.0.md#the-last-match-and--belong-to-the-run-of-a-handler):
+  look for handlers that read `$~`, `$1`, `$&`, `Regexp.last_match` or `$?`
+  without a match or a child process of their own, such as a content handler
+  that reads the `$1` of an `mruby_set` handler. Pass the text with
+  [`Nginx::Request#store`](../class_and_method/README.md#nginxrequeststore---hash)
+  or an nginx variable.
 - [An `Array`, a `Hash` or a `Struct` that holds itself can be compared](../releases/v3.0.0.md#an-array-a-hash-or-a-struct-that-holds-itself-can-be-compared-678):
   the search above finds `SystemStackError`. Only a script that rescues it
   around such a comparison needs a change.

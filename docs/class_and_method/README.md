@@ -189,6 +189,23 @@ Keep the values of the groups, not `$~`, for the code after the block:
 when `#gsub`, `#gsub!` or `#scan` has ended, the `MatchData` that its block
 read from `$~` has no positions any more, so `$1` is `nil` after `$~ = m`.
 
+`$~`, the variables that are read from it and `Regexp.last_match` belong to
+the run of a handler, and so does `$?`, the status of the last child
+process. Each run starts with them `nil`: each handler and filter of a
+request or of a stream session, and each hook. A run keeps its own across
+`Nginx::Async.sleep`, `Nginx::Async::HTTP.sub_request` and
+`Nginx::Stream::Async.sleep`, while other handlers of the worker run, and
+they are gone when it ends. The methods that a handler calls belong to its
+run: a match in one of them replaces `$1` of the handler, as it does in a
+block (above). A later handler of the same request gets the text from
+[`Nginx::Request#store`](#nginxrequeststore---hash):
+
+```ruby
+Nginx::Request.new.uri =~ %r{\A/users/(\w+)}
+Nginx::Async.sleep 10
+Nginx::Request.new.store[:user] = $1   # the group of the match above
+```
+
 `Digest` and `SecureRandom` come from two gems of this repository,
 `mrbgems/digest` and `mrbgems/secure-random`, described below. ngx_mruby
 v2 took them from iij/mruby-digest and monochromegane/mruby-secure-random.
@@ -666,9 +683,9 @@ Removes a mruby's global variable.
 
 ```ruby
 $a = 1
-Nginx.echo global_variables #=> [:$stdout, :$$, :$/, :$stdin, :$?, :$a, :$stderr, :$1, :$2, :$3, :$4, :$5, :$6, :$7, :$8, :$9]
+Nginx.echo global_variables #=> [:$$, :$?, :$~, :$stdin, :$stderr, :$stdout, :$a]
 Nginx.remove_global_variable :$a
-Nginx.echo global_variables #=> [:$stdout, :$$, :$/, :$stdin, :$?, :$stderr, :$1, :$2, :$3, :$4, :$5, :$6, :$7, :$8, :$9]
+Nginx.echo global_variables #=> [:$$, :$?, :$~, :$stdin, :$stderr, :$stdout]
 ```
 
 ## Constants

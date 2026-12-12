@@ -81,7 +81,10 @@ can live in files of its own:
   to `test/conf/conf.d/stream/` (ports 12345 to 12399; 12357 and 12385 to
   12388 are taken by the second nginx, and 12379 and 12393 by the nginx of
   `_workers.rb`; 12393-12396 belong to `_udp_wait_session.rb` and its echo
-  upstream, in a separate, sequential case). Write each port as five digits in these ranges, so that
+  upstream, in a separate, sequential case). Every port from 12345 to 12399
+  has a user on one of the branches, so a new stream fragment takes a free
+  one of the other range, as `stream/54-match-state.conf` does (18251 to
+  18254). Write each port as five digits in these ranges, so that
   `TEST_SH_PORT_OFFSET` moves it ("Ports" below). A case of `master`
   reaches `next` by the merge, so a new case takes a port that is free on
   both branches: `git grep` the number on `origin/master` and on
@@ -2959,7 +2962,9 @@ code of nginx, ngx_mruby, mruby and the C library does for a request.
 
 The HTTP scenarios are those of the soak test that use keep-alive clients:
 `hello`, `headers`, `var`, `filter`, `sleep`, `sub_request` and `file` (see
-the table in "Soak test for memory"), the `dict_*` scenarios of "Shared
+the table in "Soak test for memory"), `match`, a content handler that matches
+the path with a regular expression once and writes `$1` (the soak test runs
+it only when `SOAK_SCENARIOS` names it), the `dict_*` scenarios of "Shared
 dictionary scenarios in the comparison" below, the agent proxy scenarios of "Agent
 proxy scenarios" below, the `peer_hook_*` and `first_byte_*` scenarios of
 "First-byte deadline scenarios in the comparison" below, the `json_read_*`
@@ -3099,7 +3104,7 @@ front of the mock LLM (see "Mock LLM upstream"), with `test/soak/nginx.agent.con
 (see "Agent proxy scenarios" in the soak section). The scenarios without
 Ruby are the baselines of the scenarios of the same shape, so that the
 difference between the two is what the Ruby adds. The last row of the table
-is the seven scenarios of `test/soak/nginx.conf`, for their request
+is the eight scenarios of `test/soak/nginx.conf`, for their request
 function.
 
 | Scenario | Request and answer | Ruby per request | Request function (calls per request) |
@@ -3110,9 +3115,9 @@ function.
 | `auth` | `proxy_plain_2k` to the server `auth.agent.test`, whose server rewrite handler `agent_auth.rb` looks up the client key and sets the upstream credential | 1 handler | `ngx_http_log_request` (1) |
 | `route_json_2k`, `route_json_64k` | `proxy_plain_*` to `/v1/route`, whose access handler `agent_route.rb` parses the body with `JSON.parse` and sets the upstream block for `proxy_pass http://$agent_backend` | 1 handler | `ngx_http_log_request` (1) |
 | `ruby_call_1`, `ruby_call_10` | GET of a location with 1 or 10 `mruby_set_code` variables and `return 200`; no upstream | 1 or 10 calls | `ngx_http_mruby_set_inline_handler` (1 or 10) |
-| `hello`, `headers`, `var`, `filter`, `sleep`, `sub_request`, `file` | GET of the locations of `test/soak/nginx.conf` (see "Soak test for memory"); no mock | 1 handler or filter | `ngx_mrb_start_fiber` (1) |
+| `hello`, `headers`, `var`, `filter`, `sleep`, `sub_request`, `file`, `match` | GET of the locations of `test/soak/nginx.conf` (the table in "Soak test for memory", and for `match` "What it measures" of "Performance comparison with callgrind"); no mock | 1 handler or filter | `ngx_mrb_start_fiber` (1) |
 
-The seven scenarios of `test/soak/nginx.conf` count `ngx_mrb_start_fiber`:
+The scenarios of `test/soak/nginx.conf` count `ngx_mrb_start_fiber`:
 `ngx_mrb_run`, which runs the Ruby code of a handler or filter, starts one
 fiber for each run, and nothing else calls `ngx_mrb_start_fiber`. They do
 not count `ngx_mrb_run`, because callgrind does not record its calls the
@@ -3143,7 +3148,7 @@ scenarios therefore count the handler, which nginx calls through a pointer.
 Four counts per request are printed after the table and kept in
 `report.json`, but not checked: `ruby_calls`, the calls of
 `ngx_mrb_start_fiber` (`ngx_mrb_run` starts one fiber per run of Ruby code,
-and nothing else calls it; in the seven scenarios of `test/soak/nginx.conf`
+and nothing else calls it; in the scenarios of `test/soak/nginx.conf`
 the window check counts the same calls), and `non_buffered_calls`, the
 calls of `ngx_http_upstream_process_non_buffered_request`, which relays an
 unbuffered response. nginx calls it when the upstream connection becomes
@@ -3832,7 +3837,7 @@ too, so do not run it at the same time.
 | `PERF_ACCEPTED_FILE` | `test/perf/accepted.txt` | the accepted differences (see "Known differences"); an empty file shows the verdicts without them |
 | `PERF_BASE_REF` | unset | the base branch of the pull request, matched against the `pull-request` lines of the accepted file; set with `PERF_PULL_REQUEST` or not at all |
 | `PERF_PULL_REQUEST` | unset | the number of the pull request; the `perf` job sets both variables |
-| `PERF_REQUEST_FUNCTIONS` | `ngx_mrb_start_fiber` | names of the function counted once per request in the seven scenarios of `test/soak/nginx.conf` (see "In CI") |
+| `PERF_REQUEST_FUNCTIONS` | `ngx_mrb_start_fiber` | names of the function counted once per request in the scenarios of `test/soak/nginx.conf` (see "In CI") |
 
 ### In CI
 
@@ -3880,7 +3885,7 @@ that compared no scenario are annotations; the job fails on `FAIL` and
 a line at the `error` level or above, or the window does not hold the
 requests: 0 Ir, or not the expected calls of the scenario's request
 function: exactly one call of `ngx_mrb_start_fiber` per request in the
-seven scenarios of `test/soak/nginx.conf`, and in the agent proxy scenarios
+scenarios of `test/soak/nginx.conf`, and in the agent proxy scenarios
 the functions and counts of the table in "Agent proxy scenarios in the
 comparison" (`callgrind_control` prints "OK." even when vgdb did not reach
 the process, so an empty window is caught here). Only a base that answers a
@@ -3904,7 +3909,7 @@ because it is defined in `ngx_http_mruby_async.c` and called from
 `ngx_http_mruby_module.c`. A change that lets the compiler inline it (for
 example making it `static` in the file of its single caller, or a build
 with LTO) would leave no call of it in the profile, and every window of the
-seven scenarios would hold 0 calls, so such a change has to list a function
+scenarios of `test/soak/nginx.conf` would hold 0 calls, so such a change has to list a function
 that keeps a real call.
 `PERF_REQUEST_FUNCTIONS` (comma-separated) overrides the list for a local
 run, `REQUEST_FUNCTION_CALLS` sets another number of calls per request
