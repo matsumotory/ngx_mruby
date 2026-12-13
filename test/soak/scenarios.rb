@@ -82,6 +82,8 @@ SCENARIOS = [
   Scenario.new(name: 'sub_request', path: '/sub_request', body: 'static body'),
   Scenario.new(name: 'file', path: '/file', body: 'file:/file'),
   Scenario.new(name: 'disconnect', path: '/disconnect', body: 'late', mode: :disconnect),
+  # a scenario of the performance comparison
+  Scenario.new(name: 'match', path: '/match/soak', body: 'soak'),
 
   # Agent proxy scenarios (test/soak/nginx.agent.conf, the mock LLM).
   # proxy_*: no Ruby; the baselines of the scenarios of the same shape.
