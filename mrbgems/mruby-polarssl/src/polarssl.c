@@ -37,7 +37,6 @@
 
 #if defined(_WIN32)
 #include <winsock2.h>
-#define ioctl ioctlsocket
 #else
 #include <sys/ioctl.h>
 #include <sys/socket.h>
@@ -951,6 +950,28 @@ static mrb_value ps_ssl_close(mrb_state *mrb, mrb_value self)
   return mrb_true_value();
 }
 
+/* The number of bytes that the socket has received and that no read has
+** taken yet, or 0 when the system does not tell it. Winsock names the call
+** ioctlsocket and takes an unsigned long; the others take an int. */
+static int ps_socket_queued_bytes(int fd)
+{
+#if defined(_WIN32)
+  u_long n = 0;
+
+  if (ioctlsocket((SOCKET)fd, FIONREAD, &n) != 0 || n > INT_MAX) {
+    return 0;
+  }
+  return (int)n;
+#else
+  int n = 0;
+
+  if (ioctl(fd, FIONREAD, &n) != 0) {
+    return 0;
+  }
+  return n;
+#endif
+}
+
 static mrb_value ps_ssl_bytes_available(mrb_state *mrb, mrb_value self)
 {
   ps_ssl_t *s;
@@ -961,10 +982,7 @@ static mrb_value ps_ssl_bytes_available(mrb_state *mrb, mrb_value self)
     avail = SSL_pending(s->ssl);
   }
   if (avail == 0 && s->fd >= 0) {
-    int queued = 0;
-    if (ioctl(s->fd, FIONREAD, &queued) == 0) {
-      avail = queued;
-    }
+    avail = ps_socket_queued_bytes(s->fd);
   }
   return mrb_fixnum_value(avail);
 }
