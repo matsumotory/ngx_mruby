@@ -431,6 +431,12 @@
   with `else` and without `rescue` that gives a wrong value,
   `Exception#message` that does not call `to_s`, and builds that stop; the
   fixes are in progress, and the items need a second review after them.
+  [#1007](https://github.com/matsumotory/ngx_mruby/pull/1007)
+  (`claude/screenshots-live-wait-build`, `next`) makes
+  `site/scripts/screenshots-live.mjs` wait, in the browser, for pages that
+  differ from the artifact after a deploy, as in run 49102662142 of
+  `site.yml` on 2026-12-13, which passed only when the job ran again
+  ("Site CI" in `docs/test/README.md`).
   [#1005](https://github.com/matsumotory/ngx_mruby/pull/1005)
   (`claude/after-2-7-22`, `next`), merged on 2026-12-13 at 03:53 JST as
   `9cc5a856c`, merges `master` at `6f20bee98`
