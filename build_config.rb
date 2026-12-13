@@ -93,6 +93,12 @@ MRuby::Build.new('host') do |conf|
   toolchain :gcc
 
   conf.defines << 'MRB_STR_LENGTH_MAX=10485760'
+  # mruby 4.1 raises RuntimeError ("symbol table overflow") when a state has
+  # MRB_SYMBOL_MAX runtime symbols that objects still refer to; its default is
+  # 4096, which a script that keeps a table with Symbol keys reaches. Ruby has
+  # no such limit. At the limit, mruby frees the runtime symbols that nothing
+  # refers to, so the symbol table of a worker stays bounded.
+  conf.defines << 'MRB_SYMBOL_MAX=65536'
   ngx_mruby_core_gems(conf)
 
   conf.cc do |cc|
