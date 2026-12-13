@@ -491,16 +491,17 @@ location /foo {
 }
 ```
 
-In v2, a `return` inside a block or inside the body of `for` at the top
-level of handler code does not return from the handler: mruby 3.3.0, which
-v2 bundles, raises `LocalJumpError` (`unexpected return`) there, and
+Up to v2.7.22, a `return` inside a block or inside the body of `for` at the
+top level of handler code does not return from the handler: mruby 3.3.0,
+which those releases bundle, raises `LocalJumpError` (`unexpected return`) there, and
 error.log records it as `mrb_run failed`. The handler then fails as after any
 other exception: a rewrite or content handler answers 500, and the output
 that the code wrote before the `return` is not sent (v2.7.0 sent it with 200;
-see [Nginx.rputs](#nginxrputsstring)). On both versions, calling
+see [Nginx.rputs](#nginxrputsstring)). v2.8.0, which bundles mruby 4.1.1,
+ends the code there as v3.0.0 does. On every version, calling
 `Nginx.return` in a block does not end the code: it sets the status, and the
 code after the block still runs. To end the handler from a block in code
-that runs on v2 as well as on v3.0.0, leave the block with `break` and
+that also runs on v2.7.22 or earlier, leave the block with `break` and
 `return` at the top level of the code, or put the code in a method (or in a
 lambda, `->() do ... end.call`) and call it, so that the `return` returns
 from the method or the lambda:

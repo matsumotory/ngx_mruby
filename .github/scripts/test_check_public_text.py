@@ -324,6 +324,37 @@ class CommandTest(unittest.TestCase):
         self.git("merge", "-q", "--no-ff", "-m", j("merge on this ", "Mac"), "topic")
         self.assertEqual(run([self.base, "HEAD"], self.repo).returncode, 0)
 
+    def test_published_commits_are_skipped(self):
+        # The message of a commit that a published branch has is not read; the
+        # messages that only the head has are, also after such a commit. The
+        # lines that the published commit adds are read: they are new in BASE.
+        self.git("checkout", "-q", "-b", "topic")
+        self.write("docs/a.md", "a\n")
+        self.commit(j("docs: a, checked on this ", "Mac"))
+        published = self.git("rev-parse", "HEAD").strip()
+        self.assertEqual(run([self.base, "HEAD"], self.repo).returncode, 1)
+        for name in ["other", "next-2", "claude/next"]:
+            self.git("update-ref", "refs/remotes/origin/" + name, published)
+            self.assertEqual(run([self.base, "HEAD"], self.repo).returncode, 1, name)
+        self.git("update-ref", "refs/heads/next", published)
+        self.assertEqual(run([self.base, "HEAD"], self.repo).returncode, 1)
+        for name in ["master", "next", "v2.x"]:
+            with self.subTest(name=name):
+                ref = "refs/remotes/origin/" + name
+                self.git("update-ref", ref, published)
+                result = run([self.base, "HEAD"], self.repo)
+                self.assertEqual(result.returncode, 0, result.stdout)
+                self.git("update-ref", "-d", ref)
+        self.git("update-ref", "refs/remotes/origin/next", published)
+        self.write("docs/b.md", "b %s\n" % j("/", "Users", "/alice/x"))
+        self.commit(j("docs: b, checked on this ", "Mac"))
+        head = self.git("rev-parse", "HEAD").strip()
+        result = run([self.base, "HEAD"], self.repo)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual([line.split(":")[0] for line in result.stdout.splitlines()],
+                         ["docs/b.md, line 1",
+                          "the message of commit %s, line 1" % head[:12]])
+
     def test_all(self):
         self.write("docs/a.md", j("The ", "owner", " decided this.\n"))
         self.commit("docs: add a page")
