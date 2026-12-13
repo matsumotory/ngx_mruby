@@ -13,18 +13,17 @@ end
 class Array
   # Array.new, index and delete with a block: src/core_ext.c continues the
   # call here, so that the block can wait in Nginx::Async (a fiber cannot
-  # leave a block that a C function called).
+  # leave a block that a C function called). The elements are read and
+  # written with the private methods __core_* of src/core_ext.c, which a
+  # subclass that overrides [], []=, size or include? does not change.
+
+  private
 
   def __block_initialize(size = 0, _obj = nil, &block)
-    raise TypeError, "no implicit conversion of #{size.class} into Integer" unless size.respond_to?(:to_int)
-
-    size = size.to_int
-    raise ArgumentError, 'negative array size' if size < 0
-
-    clear
+    size = __core_init_size(size)
     i = 0
     while i < size
-      self[i] = block.call(i)
+      __core_set(i, block.call(i))
       i += 1
     end
     self
@@ -32,8 +31,8 @@ class Array
 
   def __block_index(&block)
     i = 0
-    while i < size
-      return i if block.call(self[i])
+    while i < __core_len
+      return i if block.call(__core_at(i))
 
       i += 1
     end
@@ -41,7 +40,9 @@ class Array
   end
 
   def __block_delete(obj, &block)
-    return delete(obj) if include?(obj)
+    len = __core_len
+    deleted = __core_delete(obj)
+    return deleted if __core_len != len
 
     block.call(obj)
   end

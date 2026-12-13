@@ -9,6 +9,11 @@
 ** block from Ruby; without one, the C function of mruby runs as before.
 ** Array.new also raises ArgumentError for a negative size, as Ruby does.
 **
+** The Ruby code reads and writes the elements with the private methods
+** defined here, and not with [], []=, size or include?, so that a subclass
+** of Array that overrides those does not change the results, as with the C
+** functions of mruby and in Ruby.
+**
 ** See Copyright Notice in ngx_http_mruby_module.c
 */
 
@@ -46,6 +51,53 @@ static mrb_value run_ruby(mrb_state *mrb, mrb_value self, mrb_sym mid)
     mrb_raisef(mrb, E_NOTIMP_ERROR, "%n is not defined", mid);
   }
   return mrb_exec_irep(mrb, self, MRB_METHOD_PROC(m));
+}
+
+/* Array#__core_init_size(size): converts size as mrb_ary_init() of mruby does
+   (a Float is truncated), raises the errors that mrb_ary_init() raises for
+   it before any block runs, empties the receiver with room for size
+   elements, and returns size as an Integer. */
+static mrb_value core_ext_ary_init_size(mrb_state *mrb, mrb_value self)
+{
+  mrb_value size;
+  mrb_int n;
+
+  mrb_get_args(mrb, "o", &size);
+  n = mrb_as_int(mrb, size);
+  if (n < 0) {
+    mrb_raise(mrb, E_ARGUMENT_ERROR, "negative array size");
+  }
+  /* mrb_ary_resize() checks that the receiver can be modified, and raises
+     "array size too big" for the sizes that mrb_ary_init() refuses. */
+  mrb_ary_resize(mrb, self, n);
+  ARY_SET_LEN(mrb_ary_ptr(self), 0);
+  return mrb_int_value(mrb, n);
+}
+
+/* Array#__core_len */
+static mrb_value core_ext_ary_len(mrb_state *mrb, mrb_value self)
+{
+  return mrb_int_value(mrb, RARRAY_LEN(self));
+}
+
+/* Array#__core_at(i) */
+static mrb_value core_ext_ary_at(mrb_state *mrb, mrb_value self)
+{
+  mrb_int i;
+
+  mrb_get_args(mrb, "i", &i);
+  return mrb_ary_entry(self, i);
+}
+
+/* Array#__core_set(i, value) */
+static mrb_value core_ext_ary_set(mrb_state *mrb, mrb_value self)
+{
+  mrb_int i;
+  mrb_value v;
+
+  mrb_get_args(mrb, "io", &i, &v);
+  mrb_ary_set(mrb, self, i, v);
+  return v;
 }
 
 static mrb_value core_ext_ary_initialize(mrb_state *mrb, mrb_value self)
@@ -98,7 +150,13 @@ void mrb_core_ext_gem_init(mrb_state *mrb)
   }
   if (core_delete != NULL) {
     mrb_define_method_id(mrb, a, MRB_SYM(delete), core_ext_ary_delete, MRB_ARGS_REQ(1));
+    /* Array#__core_delete(obj) is the C function of mruby, without a block. */
+    mrb_define_private_method_id(mrb, a, MRB_SYM(__core_delete), core_delete, MRB_ARGS_REQ(1));
   }
+  mrb_define_private_method_id(mrb, a, MRB_SYM(__core_init_size), core_ext_ary_init_size, MRB_ARGS_REQ(1));
+  mrb_define_private_method_id(mrb, a, MRB_SYM(__core_len), core_ext_ary_len, MRB_ARGS_NONE());
+  mrb_define_private_method_id(mrb, a, MRB_SYM(__core_at), core_ext_ary_at, MRB_ARGS_REQ(1));
+  mrb_define_private_method_id(mrb, a, MRB_SYM(__core_set), core_ext_ary_set, MRB_ARGS_REQ(2));
 }
 
 void mrb_core_ext_gem_final(mrb_state *mrb)
