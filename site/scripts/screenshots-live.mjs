@@ -25,22 +25,28 @@ import { BADGE_FIXTURES, projectBadges } from './lib/project-badges.mjs';
 // A context (an engine and a language) whose only errors are 5xx answers of
 // this origin, and request failures of the same URLs, waits until each
 // such URL answers 200 outside the browser, then runs once more.
-// The CDN in front of GitHub Pages can also still answer a page with its
-// copy of the earlier build, and it keeps a copy for each variant of the
-// request (its headers, such as Accept-Encoding), so a browser can get a
-// copy that a fetch from Node does not. The pages differ from one build to
-// the next every day, because the header shows the date on which the
-// build read the star count of the repository. In run 49102662142 of
-// site.yml (2026-12-13), check-live.mjs, the step before this one, saw
-// all 10 pages as the build at its first fetch from Node (11:18:32 UTC),
-// and this step failed at 11:19:04 because the / that Chromium got
-// differed from the artifact; the step passed when the job ran again.
+// The CDN in front of GitHub Pages can also answer a navigation with its
+// copy of the earlier build after a fetch from Node got the new build.
+// The pages differ from one build to the next every day, because the
+// header shows the date on which the build read the star count of the
+// repository. In run 49102662142 of site.yml (2026-12-13), check-live.mjs,
+// the step before this one, saw all 10 pages as the build at its first
+// fetch from Node (11:18:32 UTC), and this step failed at 11:19:04 because
+// the / that Chromium got differed from the artifact; the step passed when
+// the job ran again. The run does not show which of two causes it was: the
+// site answers with vary: Accept-Encoding, which lets the CDN keep a copy
+// for each value of that header, and two requests sent one after the
+// other can reach different cache nodes (their x-served-by differs), which
+// can hold different copies for the same headers.
 // So a context whose only error is HTML that differs from the artifact
 // (with 5xx answers as above or without) opens the pages of the context
 // again, every POLL_MS, in a new read-only context of the same engine,
 // until each of them answers the artifact's bytes, then runs once more.
-// The wait reads the pages through the browser, not with Node, so that it
-// sees the copy of the CDN that the visit gets.
+// The wait reads the pages through the same path as the visit (the
+// route.fetch of readOnlyContext, with the request headers of the engine's
+// navigation), not with Node, so that with either cause it reads what a
+// visit gets. The second visit compares the bytes again: a wait that read
+// another copy than the visit then fails the step, and never passes it.
 // All the waits of a run share WAIT_LIMIT, 240 seconds. The job has
 // timeout-minutes: 25 (its comment in site.yml counts the steps before
 // this one), and this step takes about 25 seconds without a retry.

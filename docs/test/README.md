@@ -3988,21 +3988,28 @@ answers of the site's own origin and failed requests of the same URLs, the
 script fetches each of those URLs with Node every 5 seconds until it
 answers 200, then checks that context again from its first page, once.
 The browser can also get a page that differs from the artifact after
-`check-live.mjs` has seen every page as the build: the CDN keeps a copy
-for each variant of a request (its headers, such as `Accept-Encoding`),
-so the copy that a navigation gets can be the earlier build while the
-copy of a fetch from Node is the new one. The pages differ between builds
-of different days, because the header shows the date on which the build
-read the star count. In run 49102662142 of `site.yml` (2026-12-13),
-`check-live.mjs` saw all 10 pages as the build at its first attempt, and
-this step then failed because the `/` that Chromium got differed from the
-artifact; the same job passed when it ran again. When the only error of a
+`check-live.mjs` has seen every page as the build: the CDN can answer a
+navigation with its copy of the earlier build after a fetch from Node got
+the new one. The pages differ between builds of different days, because
+the header shows the date on which the build read the star count. In run
+49102662142 of `site.yml` (2026-12-13), `check-live.mjs` saw all 10 pages
+as the build at its first attempt, and this step then failed because the
+`/` that Chromium got differed from the artifact; the same job passed
+when it ran again. The run does not show which of two causes it was. The
+site answers with `vary: Accept-Encoding`, which lets the CDN keep a copy
+for each value of that header, and two requests sent one after the other
+can reach different cache nodes (their `x-served-by` differs), which can
+hold different copies for the same headers. When the only error of a
 context is such HTML (with the 5xx answers above or without them), the
 script opens the pages of the context every 5 seconds in a new read-only
 context of the same engine, loading the documents only, until each of
 them answers the artifact's bytes, then checks the context again, once.
-It reads them through the browser, not with Node, so that the wait sees
-the copy that the visit gets. The waits of a run share a limit of 240
+The wait reads the pages through the same path as the visit (the
+`route.fetch` of the read-only context, with the request headers of the
+engine's navigation), not with Node, so that with either cause it reads
+what a visit gets; the second visit compares the bytes again, so a wait
+that read another copy than the visit fails the step, and never passes
+it. The waits of a run share a limit of 240
 seconds; the job's `timeout-minutes: 25` covers them with the steps
 before (the comment of the job in `site.yml`). A URL that does not answer
 200, or a page that is not the artifact, within the limit, a second
@@ -4013,15 +4020,19 @@ of the wait, and the errors of the first attempt), and its
 `evidence.json` lists them under `retries`, with `kind` `status` or
 `html`. `--local` never retries.
 `site/scripts/test-screenshots-live.mjs`, which `npm run check:ci` runs,
-puts a proxy in front of the built site and checks six cases: a 503
-that ends is checked again and passes, a 503 that stays fails at the
-limit, a 404, alone or with a 503 in the same context, fails at once,
-HTML that differs from the artifact for the first three navigations to
-`/` is waited for in the browser and the context passes when checked
-again, and HTML that keeps differing fails at the limit. The proxy gives
-the other HTML only to requests that ask for `text/html`, as a navigation
-does and a fetch from Node does not, so a wait that read the page with
-Node would fail the third case.
+puts a proxy in front of the built site and checks four cases of status:
+a 503 that ends is checked again and passes, a 503 that stays fails at
+the limit, and a 404, alone or with a 503 in the same context, fails at
+once. It then checks two cases of HTML in each engine, Chromium and
+WebKit: HTML that differs from the artifact for the first three
+navigations of the engine to `/` is waited for in the browser and the
+context passes when checked again, and HTML that keeps differing fails at
+the limit. The proxy gives the other HTML only to requests that ask for
+`text/html` and carry the User-Agent of the engine, as a navigation of
+the engine does and a fetch from Node does not. So a navigation and a
+fetch from Node get different pages, as in run 49102662142, and a wait
+that read the page with Node fails the case where the first three
+navigations get other HTML.
 
 No job runs a browser on the built site before the deploy. Every browser
 check runs locally instead, in `npm run check:ci` in `site/`
