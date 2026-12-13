@@ -3970,7 +3970,7 @@ head before it is ready; deployment validates the merged tree.
 |---|---|
 | `build` | Builds a fresh clone (`check-fresh-clone.sh`), builds it again with network access blocked (`check-offline-build.sh`), builds the v2 pages from `master` (`build-v2.mjs`), and runs `npm test`, `check_links.py`, the checks of `npm run check`, `contrast.py`, the Ruby blocks with the `mrbc` of the bundled mruby and `check-v2.mjs --no-browser`. It uploads the built site as the artifact `site`, and as `github-pages` only when every step passed |
 | `deploy` | Publishes the artifact `github-pages` to GitHub Pages, on `next` only, after `build` passed |
-| `verify-live` | Reads the deployment back: the artifact's commit and the deployed commit, the branch policy of the environment, the published bytes of the pages that the screenshots below compare (`check-live.mjs` fetches each page that is not the artifact's bytes again every 30 seconds, until every page is or 600 seconds have passed since the first attempt, and fails then: right after a deploy, the CDN in front of GitHub Pages can still answer with its copy of the earlier build, which `cache-control: max-age=600` lets it keep for 10 minutes; neither the request's `cache-control: no-cache` nor a query string reaches the new build, and each page has its own cache entry, so `/` can be the new build while `/ja/` is still the earlier one; after a release, the rebuild of the same commit differs from that copy only in the release that the pages name. The screenshots then read pages that `check-live.mjs` has seen as the build, from the list of `site/scripts/lib/live-pages.mjs` that both scripts read; `site/scripts/test-check-live.mjs`, which `npm test` runs, checks the wait against a local server), the redirect to HTTPS, the kept verification file, Lighthouse on the live home page, and screenshots of the published pages in the two patterns (below) |
+| `verify-live` | Reads the deployment back: the artifact's commit and the deployed commit, the branch policy of the environment, the published bytes of the pages that the screenshots below compare (`check-live.mjs` fetches each page that is not the artifact's bytes again every 30 seconds, until every page is or 600 seconds have passed since the first attempt, and fails then: right after a deploy, the CDN in front of GitHub Pages can still answer with its copy of the earlier build, which `cache-control: max-age=600` lets it keep for 10 minutes; neither the request's `cache-control: no-cache` nor a query string reaches the new build, and each page has its own cache entry, so `/` can be the new build while `/ja/` is still the earlier one; after a release, the rebuild of the same commit differs from that copy only in the release that the pages name. The screenshots then read the same pages, from the list of `site/scripts/lib/live-pages.mjs` that both scripts read, and wait again when the browser still gets a page that differs from the artifact (below); `site/scripts/test-check-live.mjs`, which `npm test` runs, checks the wait against a local server), the redirect to HTTPS, the kept verification file, Lighthouse on the live home page, and screenshots of the published pages in the two patterns (below) |
 
 The screenshots come from `site/scripts/screenshots-live.mjs`. It opens
 the published pages in one read-only browser context for each engine and
@@ -3986,18 +3986,42 @@ and 289 seconds after the failure and got 200, so the 503 ended within 153
 seconds in the quickest case. When the only errors of a context are 5xx
 answers of the site's own origin and failed requests of the same URLs, the
 script fetches each of those URLs with Node every 5 seconds until it
-answers 200, then checks that context again from its first page, once. The
-waits of a run share a limit of 240 seconds, which keeps the job within its
-`timeout-minutes: 10`. A URL that does not answer 200 within the limit, a
-second failure of the same context, and every other error fail the step at
-once, as before. The script prints each retry (the context, the URL, its
-status, the seconds until it answered 200, and the errors of the first
-attempt), and its `evidence.json` lists them under `retries`. `--local` never retries.
+answers 200, then checks that context again from its first page, once.
+The browser can also get a page that differs from the artifact after
+`check-live.mjs` has seen every page as the build: the CDN keeps a copy
+for each variant of a request (its headers, such as `Accept-Encoding`),
+so the copy that a navigation gets can be the earlier build while the
+copy of a fetch from Node is the new one. The pages differ between builds
+of different days, because the header shows the date on which the build
+read the star count. In run 49102662142 of `site.yml` (2026-12-13),
+`check-live.mjs` saw all 10 pages as the build at its first attempt, and
+this step then failed because the `/` that Chromium got differed from the
+artifact; the same job passed when it ran again. When the only error of a
+context is such HTML (with the 5xx answers above or without them), the
+script opens the pages of the context every 5 seconds in a new read-only
+context of the same engine, loading the documents only, until each of
+them answers the artifact's bytes, then checks the context again, once.
+It reads them through the browser, not with Node, so that the wait sees
+the copy that the visit gets. The waits of a run share a limit of 240
+seconds; the job's `timeout-minutes: 25` covers them with the steps
+before (the comment of the job in `site.yml`). A URL that does not answer
+200, or a page that is not the artifact, within the limit, a second
+failure of the same context, and every other error fail the step at once,
+as before. The script prints each retry (the context, the URL, its status
+or the HTML that differed, the seconds and the number of fetches or polls
+of the wait, and the errors of the first attempt), and its
+`evidence.json` lists them under `retries`, with `kind` `status` or
+`html`. `--local` never retries.
 `site/scripts/test-screenshots-live.mjs`, which `npm run check:ci` runs,
-puts a proxy in front of the built site and checks four cases: a 503
+puts a proxy in front of the built site and checks six cases: a 503
 that ends is checked again and passes, a 503 that stays fails at the
-limit, and a 404, alone or with a 503 in the same context, fails at
-once.
+limit, a 404, alone or with a 503 in the same context, fails at once,
+HTML that differs from the artifact for the first three navigations to
+`/` is waited for in the browser and the context passes when checked
+again, and HTML that keeps differing fails at the limit. The proxy gives
+the other HTML only to requests that ask for `text/html`, as a navigation
+does and a fetch from Node does not, so a wait that read the page with
+Node would fail the third case.
 
 No job runs a browser on the built site before the deploy. Every browser
 check runs locally instead, in `npm run check:ci` in `site/`
