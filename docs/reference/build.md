@@ -88,6 +88,7 @@ the commit of each third-party gem
 - `matsumotory/mruby-uname` ([repository](https://github.com/matsumotory/mruby-uname)): `Uname`
 - `matsumotory/mruby-mutex` ([repository](https://github.com/matsumotory/mruby-mutex)): `Mutex`
 - `mrbgems/ngx_mruby_mrblib` ([source](../../mrbgems/ngx_mruby_mrblib)): the Ruby part of the classes of ngx_mruby
+- `mrbgems/core-ext` ([source](../../mrbgems/core-ext)): methods of the core classes of mruby 4.1 that ngx_mruby changes so that they give what Ruby gives: `Exception#message` returns what `to_s` returns, the blocks of `Array.new`, `Array#index` and `Array#delete` can wait in `Nginx::Async`, and `Array.new` with a negative size raises `ArgumentError`
 - `mrbgems/rack-based-api` ([source](../../mrbgems/rack-based-api)): the Rack compatible API (`run`)
 - `mrbgems/digest` ([source](../../mrbgems/digest)): `Digest`, the hashes MD5, RMD160, SHA1, SHA256, SHA384 and SHA512 and `Digest::HMAC`, on the EVP and `EVP_MAC` APIs of OpenSSL 3. The classes and methods are those of iij/mruby-digest, which the default build of v2 has ([Digest](../class_and_method/README.md#digest))
 - `mrbgems/secure-random` ([source](../../mrbgems/secure-random)): `SecureRandom`, whose bytes come from `RAND_bytes` of OpenSSL. The methods are those of monochromegane/mruby-secure-random, which the default build of v2 has ([SecureRandom](../class_and_method/README.md#securerandom))
