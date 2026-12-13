@@ -243,6 +243,11 @@ CNF
     openssl req -new -days 365 -x509 -nodes -config certverify-badname.cnf \
         -keyout certverify-badname.key -out certverify-badname.crt || { echo "test.sh: openssl req failed while making the certverify-badname certificate" >&2; exit 1; }
     rm -f certverify-good.cnf certverify-badname.cnf
+    # A CA directory for the ca_path check: certverify-good.crt under the
+    # name that OpenSSL looks a CA up by (the hash of its subject).
+    rm -rf certverify-cadir && mkdir certverify-cadir || exit 1
+    cv_hash=$(openssl x509 -hash -noout -in certverify-good.crt) && [ -n "$cv_hash" ] || { echo "test.sh: openssl x509 -hash failed for certverify-good.crt" >&2; exit 1; }
+    cp certverify-good.crt "certverify-cadir/${cv_hash}.0" || exit 1
 )
 
 if [ "$NGINX_SRC_VERSION_NUM" -ge 1009006 ]; then
