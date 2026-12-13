@@ -178,8 +178,10 @@ When the script runs:
   Range that begins before the Array (`RangeError`, where it filled from the
   beginning) or of no element behind the end (`[1].fill(0, 3, 0)` grows the
   Array to 3 elements), with a start before the Array (`[1, 2].fill(0, -5, 2)`
-  fills from the beginning, where it raised `IndexError`), and of a frozen
-  Array that fills no element (`FrozenError`, where it returned the Array).
+  fills from the beginning, where it raised `IndexError`, and so does
+  `[1, 2].fill(-5, 2) { 0 }`, where it returned the Array unchanged), and of a
+  frozen Array that fills no element (`FrozenError`, where it returned the
+  Array).
 - In the block of `String#gsub`, `#gsub!` and `#scan`, `$1`, `$&` and the like
   are those of the current match, where they kept the values of the first one,
   and they follow an assignment to `$~`
