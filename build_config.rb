@@ -89,6 +89,21 @@ def ngx_mruby_core_gems(conf, names = NGX_MRUBY_CORE_GEMS)
   (names - missing).each { |name| conf.gem core: name }
 end
 
+# MRuby::Gem::Specification#for_windows? of mruby 4.1 takes a native build on
+# a machine with a directory /a to /z in its root directory, which is how
+# MSYS2 shows the drives of Windows, for a build for Windows. mruby-io and
+# mruby-socket then link ws2_32 and the other libraries of Windows, and the
+# link of nginx stops: a Linux container whose checkout or work directory is
+# mounted at such a path builds for Windows. A native build here is for
+# Windows when Ruby runs on Windows, or when a drive (C: and the like) exists.
+MRuby::Gem::Specification.prepend(Module.new do
+  def for_windows?
+    return super if build.is_a?(MRuby::CrossBuild) || !build.is_a?(MRuby::Build)
+
+    RbConfig::CONFIG['host_os'].match?(/mswin|mingw|msys|cygwin/) || ('A'..'Z').any? { |drive| Dir.exist?("#{drive}:") }
+  end
+end)
+
 MRuby::Build.new('host') do |conf|
   toolchain :gcc
 
