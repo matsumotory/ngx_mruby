@@ -761,11 +761,16 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   cell except the sanitizer cell in the nightly run ("valgrind in CI" in `docs/test/README.md` has the options,
   what counts as an error and the suppressions).
 - `test.sh` listens on fixed ports (18080-18093, 18096, 18099-18106, 18109-18131,
-  18133-18139, 18141, 18143-18159, 18171-18174, 18187, 18190-18192, 18201-18206, 18210-18212, 18220, 18235-18236, 18240-18242, 18255, 12345-12359,
+  18133-18139, 18141, 18143-18159, 18171-18174, 18187, 18190-18192, 18201-18206, 18210-18212, 18220, 18235-18236, 18240-18242, 18244-18250, 18255, 12345-12359,
   12363-12365, 12368-12369, 12374-12378, 12383-12397; 18116, 12357 and 12385-12388 belong to the second nginx that
   `test/t/cases/_second_instance.rb` starts, 12393-12396 to the independent nginx
   and echo upstream of `test/t/cases/_udp_wait_session.rb`, 18202 to 18204 to the nginx
-  of `test/t/cases/_upstream_notify.rb`, 18205 to the nginx and 18206 to the
+  of `test/t/cases/_upstream_notify.rb`, 18244 to the client server of
+  `test/conf/conf.d/cert_verify.conf`, 18245 to 18247 and 18249 to 18250 to the
+  TLS origins that `test/t/cases/_cert_verify.rb` starts (18245 to 18247 as
+  openssl s_server, 18249 as a TLS server in that script that closes gracefully
+  and 18250 as one that closes without a close_notify), 18248 to the
+  server of `test/conf/conf.d/polarssl_crypto.conf`, 18205 to the nginx and 18206 to the
   mock upstream of `test/t/cases/_upstream_earlyresp.rb`, 18158 to the nginx that
   `test/t/cases/config_hooks.rb` starts, 18241 to the `nginx -t` of
   `test/t/cases/mruby3_compat.rb`, 18173 and 18174 to the nginx that
