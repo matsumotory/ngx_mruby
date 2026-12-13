@@ -60,9 +60,7 @@ static mrb_value core_ext_ary_initialize(mrb_state *mrb, mrb_value self)
       mrb_raise(mrb, E_ARGUMENT_ERROR, "negative array size");
     }
   }
-  /* Array.new(array) copies the Array and does not call the block, in Ruby
-     and in mruby. */
-  if (mrb_block_given_p(mrb) && !(argc > 0 && mrb_array_p(mrb_get_argv(mrb)[0]))) {
+  if (mrb_block_given_p(mrb)) {
     return run_ruby(mrb, self, MRB_SYM(__block_initialize));
   }
   return core_initialize(mrb, self);

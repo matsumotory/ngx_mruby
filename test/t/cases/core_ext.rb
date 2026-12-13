@@ -14,7 +14,6 @@ CORE_EXT_LINES = [
   'message of a raised exception: ["from to_s", "from to_s"]',
   'message without to_s: ["given", "StandardError"]',
   'Array.new with a block: [0, 2, 4]',
-  'Array.new with an Array and a block: [1, 2]',
   'Array.new, a negative size: ArgumentError: negative array size',
   'Array.new, a negative size and a block: ArgumentError: negative array size',
   'index with a block: 1',

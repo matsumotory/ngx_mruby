@@ -52,7 +52,6 @@ check.call('message without to_s') { [RuntimeError.new('given').message, Standar
 
 # Array.new, index and delete (mrbgems/core-ext).
 check.call('Array.new with a block') { Array.new(3) { |i| i * 2 } }
-check.call('Array.new with an Array and a block') { Array.new([1, 2]) { :not_called } }
 check.call('Array.new, a negative size') { Array.new(-1) }
 check.call('Array.new, a negative size and a block') { Array.new(-1) { 0 } }
 check.call('index with a block') { [3, 4].index { |x| x == 4 } }

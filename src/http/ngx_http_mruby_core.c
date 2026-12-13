@@ -48,7 +48,7 @@ void ngx_http_mruby_syms_fill(mrb_state *mrb)
   //
   // When a state has MRB_SYMBOL_MAX runtime symbols, mrb_intern_cstr() frees
   // those that no object refers to, and an id that C code holds does not
-  // count: the id could then name another symbol. The Array of the GC root
+  // count: the id would then name no symbol. The Array of the GC root
   // holder (ngx_mrb_gc_roots_syms) refers to each name from the moment it is
   // interned, so that the ids of this table stay those of the names.
   ngx_http_mruby_syms.mrb = NULL;
