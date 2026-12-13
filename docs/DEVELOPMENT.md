@@ -90,7 +90,9 @@ context, not prerequisites for continuing work.
 ## Recommended development environment
 
 Any Linux or macOS with the packages that [docs/install](install/README.md)
-lists builds ngx_mruby and runs its tests. A container of ubuntu:22.04 gives a
+lists builds ngx_mruby. Its tests also need `gperf`, and python3 3.10 or
+later with pip for the HTTP/3 client ("HTTP/2 and HTTP/3" in
+[docs/test/README.md](test/README.md)). A container of ubuntu:22.04 gives a
 clean Linux, also on macOS:
 
 ```sh
@@ -98,7 +100,7 @@ cd ngx_mruby
 docker run --rm -it -v "$PWD":/work -w /work ubuntu:22.04 bash
 apt-get update
 apt-get install -y build-essential rake ruby bison git gperf wget \
-    ca-certificates curl zlib1g-dev libpcre3-dev libssl-dev
+    ca-certificates curl python3-pip zlib1g-dev libpcre3-dev libssl-dev
 sh test.sh
 ```
 
