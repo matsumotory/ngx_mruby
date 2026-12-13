@@ -177,7 +177,9 @@ When the script runs:
   and `except` of one of Hash (an Array and a Hash), and `Array#fill` with a
   Range that begins before the Array (`RangeError`, where it filled from the
   beginning) or of no element behind the end (`[1].fill(0, 3, 0)` grows the
-  Array to 3 elements).
+  Array to 3 elements), with a start before the Array (`[1, 2].fill(0, -5, 2)`
+  fills from the beginning, where it raised `IndexError`), and of a frozen
+  Array that fills no element (`FrozenError`, where it returned the Array).
 - In the block of `String#gsub`, `#gsub!` and `#scan`, `$1`, `$&` and the like
   are those of the current match, where they kept the values of the first one,
   and they follow an assignment to `$~`
@@ -232,7 +234,7 @@ change; see `doc/mruby3.4.md`, `doc/mruby4.0.md` and `NEWS.md` of mruby.
   methods `method_added` and `singleton_method_added` of Array, Hash and
   String, and their method `singleton_method_added`, find out when such a `[]`
   is defined, and then call the method of the same name that follows them in
-  the ancestors, as `super` does.
+  the ancestors, as `super` does, also when a script calls them by an alias.
 - `headers/prism.h` cuts a string of a heredoc of more than 65535 bytes into
   parts that the code joins when it runs: the code generator of mruby 4.1
   holds the length of a string literal in 16 bits.
