@@ -17,13 +17,13 @@ Cのモジュールの`src/`、`mrbgems/`のgem、ビルドを変える前に、
 
 ## 推奨する開発環境
 
-[docs/install](../install/README.md)に挙げたパッケージがあれば、LinuxでもmacOSでも、ngx_mrubyをビルドできます。テストの実行には、さらに`gperf`と、HTTP/3のクライアントのためにpipを入れたpython3 3.10以降が要ります。詳しくは[docs/test/README.md](../test/README.md)の「HTTP/2とHTTP/3」にあります。ubuntu:22.04のコンテナを使うと、macOSでもまっさらなLinuxで作業できます。
+[docs/install](../install/README.md)に挙げたパッケージがあれば、LinuxでもmacOSでも、ngx_mrubyをビルドできます。テストの実行には、さらに、HTTP/3のクライアントのためにpipを入れたpython3 3.10以降が要ります。詳しくは[docs/test/README.md](../test/README.md)の「HTTP/2とHTTP/3」にあります。ubuntu:22.04のコンテナを使うと、macOSでもまっさらなLinuxで作業できます。
 
 ```sh
 cd ngx_mruby
 docker run --rm -it -v "$PWD":/work -w /work ubuntu:22.04 bash
 apt-get update
-apt-get install -y build-essential rake ruby bison git gperf wget \
+apt-get install -y build-essential rake ruby bison git wget \
     ca-certificates curl python3-pip zlib1g-dev libpcre3-dev libssl-dev
 sh test.sh
 ```
