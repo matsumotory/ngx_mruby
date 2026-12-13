@@ -60,7 +60,12 @@ Methods:
   itself, `each`, `fetch`, `dig`, `transform_values`, `merge` with a block and
   others do ("How it works" below). It can be defined in a subclass, in
   Array, Hash or String, in a module that they include, or for one object. The
-  exception is a module that defines its `[]` after a class has included it.
+  `method_added` and `singleton_method_added` that a script defines for all
+  classes or objects are called for these classes and objects as well. The
+  exceptions: a module that defines its `[]` after a class has included it; an
+  object that gets a `[]` when its class defines a `singleton_method_added`
+  that does not call `super`; and a class that removes `[]` with
+  `undef_method`, whose `map`, `each` and other methods raise `NoMethodError`.
 - `private` and `protected` change nothing, and every method can be called with
   a receiver: `obj.sprintf(...)`, `Object.remove_const(:X)`, `obj.initialize`.
 - `include`, `prepend` and `extend` call the `append_features`,
@@ -79,8 +84,11 @@ Methods:
   `Hash#update`, `Array#concat` and `String#concat` take any number of
   arguments, also none; `Hash#default_proc=` takes any object with a method
   `call`, and `Hash#default_proc` then returns a Proc that calls it.
-- `Array#fill(obj, start)` changes nothing when `start` is behind the end, and
-  `uniq` with a block gives an Array for a subclass as well.
+- `Array#fill(obj, start)`, and `Array#fill(obj, start, length)` with a negative
+  length, change nothing when `start` is behind the end, and `uniq` with a
+  block gives an Array for a subclass as well. A Range that reaches past the
+  end grows the Array, with the fix of mruby that "Do not" in `AGENTS.md`
+  lists.
 - `nil` can stand for an argument that is left out in `flatten(nil)`,
   `flatten!(nil)`, `Set#join(nil)` and `File.expand_path(path, nil)`, and
   `Array#last(nil)` is `[]`. `Complex#fdiv(0)` has infinite parts.
@@ -106,6 +114,8 @@ Syntax (the parser of mruby 4.1 is Prism):
 - A regular expression that the engine refuses raises `RegexpError` when it
   runs, and not a syntax error.
 - The comment `# shareable_constant_value:` has no effect.
+- A heredoc can hold more than 65535 bytes, as with mruby 3.3. A string in
+  quotes cannot, also as with mruby 3.3.
 - A script that is not UTF-8 is read byte by byte, with any magic comment.
 
 Gems written in C that are not part of mruby:
@@ -131,7 +141,7 @@ and reload), except for code that a script passes to `eval`:
 | `foo(1;)`, `[1;]` | `unexpected ';'` | remove the `;` |
 | `obj[1, b: 2] = 3`, `obj[1, &blk] = 3` | `unexpected keyword arg given in index assignment` | `obj[1, { b: 2 }] = 3` |
 | `foo "a" { }` | `unexpected '{' after a method call without parenthesis` | `foo("a") { }` |
-| from 52 blocks in each other on (mruby 3.3: 64), from 85 conditions with `if` on (127) and from 85 calls with parentheses on (253); an `if` in a block counts for both, so that 32 such pairs fail (43) | `nesting too deep` | fewer levels |
+| from 52 blocks in each other on, from 51 when the innermost block has a statement (mruby 3.3: 64); from 85 levels of `if` or of `unless` with `else` on (127), and of `a ? b : c ? ...`, of `x = y = ...` or of calls with parentheses on (253); an `if` in a block counts for both, so that 32 such pairs fail (43) | `nesting too deep` | fewer levels |
 
 The text of every other syntax error is different as well. The file in it is
 the same, and so is the line, except for code that is not closed: a missing
@@ -163,8 +173,11 @@ When the script runs:
   not `"1.10"`), `{ |a, | }` with an Array (its first element), `begin ... end
   until true` (runs once), `break` of a `while` loop in `begin ... ensure` (the
   statements of `ensure` ran twice), `x&.n += 1` for `nil`, `module_function`
-  without arguments, and `to_a`, `entries` and `union` of a subclass of Array
-  and `except` of one of Hash (an Array and a Hash).
+  without arguments, `to_a`, `entries` and `union` of a subclass of Array
+  and `except` of one of Hash (an Array and a Hash), and `Array#fill` with a
+  Range that begins before the Array (`RangeError`, where it filled from the
+  beginning) or of no element behind the end (`[1].fill(0, 3, 0)` grows the
+  Array to 3 elements).
 - In the block of `String#gsub`, `#gsub!` and `#scan`, `$1`, `$&` and the like
   are those of the current match, where they kept the values of the first one,
   and they follow an assignment to `$~`
@@ -215,9 +228,17 @@ change; see `doc/mruby3.4.md`, `doc/mruby4.0.md` and `NEWS.md` of mruby.
   gets a `[]`, a C function takes its place. It gives the element to `obj[key]`
   in Ruby code that is compiled into the build, and runs the method of the
   script for every other caller, which costs such a call about 240 instructions
-  more on arm64. Objects without such a `[]` do not reach it.
+  more on arm64. Objects without such a `[]` do not reach it. The class
+  methods `method_added` and `singleton_method_added` of Array, Hash and
+  String, and their method `singleton_method_added`, find out when such a `[]`
+  is defined, and then call the method of the same name that follows them in
+  the ancestors, as `super` does.
+- `headers/prism.h` cuts a string of a heredoc of more than 65535 bytes into
+  parts that the code joins when it runs: the code generator of mruby 4.1
+  holds the length of a string literal in 16 bits.
 
-The directory `mruby/` is not changed. The tests are in
+The directory `mruby/` has no change of its own: only the commits of upstream
+mruby that "Do not" in `AGENTS.md` lists. The tests are in
 `test/t/cases/mruby3_compat.rb`, which also calls every public method of Array,
 Hash and String for a subclass with a `[]`
 (`test/t/cases/_mruby3_compat_aref.rb`), with a C extension in
