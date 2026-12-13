@@ -36,7 +36,7 @@ end
 
 assert('Exception.exception', '15.2.22.4.1') do
   e = Exception.exception()
-  e.initialize('a')
+  e.__send__(:initialize,'a')
 
   assert_equal 'a', e.message
 end
@@ -46,7 +46,7 @@ assert('NameError', '15.2.31') do
     raise NameError.new
   end
 
-  e = NameError.new "msg", "name"
+  e = NameError.new("msg", "name")
   assert_equal "msg", e.message
   assert_equal "name", e.name
 end
@@ -355,7 +355,7 @@ end
 assert('Exception#inspect') do
   assert_equal "Exception", Exception.new.inspect
   assert_equal "Exception", Exception.new("").inspect
-  assert_equal "error! (Exception)", Exception.new("error!").inspect
+  assert_equal "#<Exception: error!>", Exception.new("error!").inspect
 end
 
 assert('Exception#backtrace') do
@@ -422,4 +422,46 @@ assert('Method call in rescue') do
     assert_equal("#{__FILE__}:#{line}",
                  exception.backtrace.first)
   end
+end
+
+assert('break value from begin/rescue/ensure in while loop') do
+  # https://github.com/mruby/mruby/issues/6927
+  side = []
+  v = while true
+    begin
+      break 123
+    rescue
+      side << :rescue
+    ensure
+      side << :ensure
+    end
+  end
+  assert_equal 123, v
+  assert_equal [:ensure], side
+
+  v = while true
+    begin
+      raise "e"
+    rescue
+      break 9
+    ensure
+      side << :ensure2
+    end
+  end
+  assert_equal 9, v
+  assert_equal [:ensure, :ensure2], side
+end
+
+assert('next inside rescue continues the loop') do
+  i = 0
+  v = while true
+    i += 1
+    begin
+      raise "e" if i < 3
+      break i * 100
+    rescue
+      next
+    end
+  end
+  assert_equal 300, v
 end

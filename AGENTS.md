@@ -94,14 +94,13 @@ through PRs to this file. Read it before you change `src/`, `mrbgems/` or the bu
     session, as read from the diff (calls, allocations, copies).
   - The reviewer writes, for the scenario with the largest change and for
     each row that is not plain `ok` (an `ok (accepted: ...)` row
-    included): its base and head Ir per request without GC, and the change
-    in instructions per request and in percent. On `next`, the judged
-    number also leaves out the constant lookups that miss mruby's constant
-    cache; the mruby 3.3.0 of `master` has no such cache, so `master`
-    judges the number without GC ("Known differences" under "Performance
-    comparison with callgrind" in `docs/test/README.md`).
-  - A scenario at `WARN` (3% or more instructions per request without GC
-    than the base) or `FAIL` (5% or more) holds the merge until the owner
+    included): its base and head judged number (the column `judged`:
+    without the GC and the constant lookups that miss mruby's constant
+    cache, or without the GC only; "What it measures" under "Performance
+    comparison with callgrind" in `docs/test/README.md`), and the change in
+    instructions per request and in percent.
+  - A scenario at `WARN` (3% or more instructions per request of the judged
+    number than the base) or `FAIL` (5% or more) holds the merge until the owner
     accepts the difference on the PR; the session asks the owner. `ERROR`
     means that the scenario was not measured: fix the run or run it again.
   - The scenarios with an upstream vary with when the upstream's response
@@ -122,7 +121,7 @@ through PRs to this file. Read it before you change `src/`, `mrbgems/` or the bu
     owner's acceptance is in a comment on the PR, and the comment names the
     run, the scenario and its change. The line has the condition
     `pull-request`, the base branch, the PR's number, the scenario and an
-    allowance at or above the measured change without GC (for example
+    allowance at or above the measured change of the judged number (for example
     `pull-request master 812 auth 7`). The run of that push shows the row
     as accepted and passes ("In CI" under "Performance comparison with
     callgrind" in `docs/test/README.md`).
@@ -178,6 +177,17 @@ and builds rely on. It takes stability fixes
 that a configuration, script or build can observe only as far as the fix of a
 defect requires, with its entry under "Behavior changes: read before
 upgrading". New behavior, API cleanups and features go to `next`.
+
+Security comes before compatibility. A bundled component (mruby,
+ngx_devel_kit, an mrbgem that ngx_mruby builds) with a published
+vulnerability is updated, on every supported line, to a
+maintained version that fixes it. Compatibility is no reason to keep the old
+version, and neither is an analysis that ngx_mruby does not reach the defect:
+which Ruby code the users run cannot be known. On the v2 line, the
+incompatibilities that the update causes are defects of the update and are
+fixed in ngx_mruby (as `mrbgems/mruby3-compat` does for mruby 4.1), without
+bringing a fixed defect back. Only what cannot be restored goes to the
+release notes as a behavior change.
 
 - 2.x fixes: PR with base `master` until v3 is promoted (afterwards: base `v2.x`).
   A fix that also applies to v3 still goes to `master`; it reaches `next` when
@@ -751,7 +761,7 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   cell except the sanitizer cell in the nightly run ("valgrind in CI" in `docs/test/README.md` has the options,
   what counts as an error and the suppressions).
 - `test.sh` listens on fixed ports (18080-18093, 18096, 18099-18106, 18109-18131,
-  18133-18139, 18141, 18143-18159, 18171-18174, 18187, 18190-18192, 18201-18206, 18210-18212, 18220, 18236, 12345-12359,
+  18133-18139, 18141, 18143-18159, 18171-18174, 18187, 18190-18192, 18201-18206, 18210-18212, 18220, 18235-18236, 12345-12359,
   12363-12365, 12368-12369, 12374-12378, 12383-12397; 18116, 12357 and 12385-12388 belong to the second nginx that
   `test/t/cases/_second_instance.rb` starts, 12393-12396 to the independent nginx
   and echo upstream of `test/t/cases/_udp_wait_session.rb`, 18202 to 18204 to the nginx
@@ -831,9 +841,13 @@ sh test.sh
 
 ## Do not
 
-- Edit `mruby/` or `dependence/ngx_devel_kit/` by hand. They are vendored with
+- Edit `mruby/` or `dependence/ngx_devel_kit/` by hand, except as listed
+  below. They are vendored with
   git subtree and updated only with `./update-mruby-subtree [ref]` and
   `./update-devkit-subtree [ref]` (see `docs/DEVELOPMENT.md`), in a PR of their own.
+  The Prism sources under `mruby/mrbgems/mruby-compiler/lib/prism`, which
+  mruby's tree has as a submodule, are vendored only with
+  `./vendor-mruby-prism`, right after the merge commit of an mruby update.
   - The one exception is the nginx complex value end code that the vendored
     ngx_devel_kit carries in `src/ndk_rewrite.c` and `src/ndk_rewrite.h`
     (`ndk_http_rewrite_value`), guarded by
@@ -846,7 +860,23 @@ sh test.sh
     0.2.15, and `docs/releases/v2.7.19.md` records it. Keep it as a
     minimal, guarded diff so a resync with `./update-devkit-subtree` preserves
     it, and drop it (let the resync overwrite it) once upstream ngx_devel_kit
-    ships the fix. Do not add other hand edits to these trees.
+    ships the fix.
+  - The other exceptions are fixes of upstream mruby, under `mruby/`. Each
+    is a commit of mruby/mruby that upstream has published, applied as it
+    is, with the tests that it changes (`git apply --directory=mruby`), in
+    a commit of its own that names the upstream commit. Each is in this
+    list with the files, the commit and the reason, and goes away at the
+    next update of `mruby/` to a release of mruby that has the commit:
+    `./update-mruby-subtree` replaces the tree, and the update removes the
+    entry. Before that update, check that the release has each commit of
+    the list, and apply again the ones that it does not have.
+    - `mrbgems/mruby-array-ext/src/array.c` and
+      `mrbgems/mruby-array-ext/test/array.rb`: mruby/mruby d26567b5af
+      ("mruby-array-ext: let Array#fill ranges reach past the end"). mruby
+      4.1.1 cuts the Range of `Array#fill` at the end of the Array, so
+      `[].fill(0, 0..4)` gives `[]` and `[1].fill(0, 2..3)` raises
+      `ArgumentError`; mruby 3.3.0 and Ruby grow the Array.
+  - Do not add other hand edits to these trees.
 - Edit generated files: `config`, `Makefile`, `config.status`, `config.log`
   (outputs of `./configure`; edit `config.in` / `Makefile.in` instead).
   `configure` is autoconf output: edit `configure.in`, regenerate with `autoconf`

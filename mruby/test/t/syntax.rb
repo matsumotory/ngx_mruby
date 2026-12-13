@@ -7,6 +7,15 @@ assert('__LINE__') do
   assert_equal 7, __LINE__
 end
 
+assert('__ENCODING__ in void context') do
+  # the value was pushed all the same, so the operands after it were read
+  # one register off: a splat took an Integer or a String for its Array
+  assert_equal "1", (__ENCODING__; 1).to_s(*[])
+  assert_equal "12345", (__ENCODING__; "12345").to_s(*[])
+  assert_equal [1, 2], [(__ENCODING__; 1), *[2]]
+  assert_kind_of String, __ENCODING__
+end
+
 assert('super', '11.3.4') do
   assert_raise NoMethodError do
     super
@@ -48,6 +57,22 @@ assert('yield', '11.3.5') do
   end
 end
 
+assert('yield with keyword arguments') do
+  # keywords must reach the block, alone and mixed with positional/splat args
+  def ky_kw; yield b: true; end
+  assert_equal [{b: true}], ky_kw { |*a| a }
+
+  def ky_pos_kw; yield 1, b: true; end
+  assert_equal [1, {b: true}], ky_pos_kw { |*a| a }
+
+  def ky_splat_kw; yield 1, *[2], b: true; end
+  assert_equal [1, 2, {b: true}], ky_splat_kw { |*a| a }
+
+  # a block declaring keyword parameters receives them as keywords
+  def ky_decl; yield 1, x: 2, y: 3; end
+  assert_equal [1, 2, 3], ky_decl { |a, x:, y:| [a, x, y] }
+end
+
 assert('break', '11.5.2.4.3') do
   n = 0
   a = []
@@ -71,6 +96,148 @@ assert('break', '11.5.2.4.3') do
     end
   end
   assert_equal [1,2,3,4], a
+
+  a = []
+  begin
+    while true
+      a.push 1
+      break
+      a.push "NG"
+    end
+  ensure
+    a.push 2
+  end
+  assert_equal [1, 2], a
+
+  a = []
+  begin
+    while true
+      a.push 1
+      break
+    end
+    a.push 2
+  ensure
+    a.push 3
+  end
+  assert_equal [1, 2, 3], a
+
+  a = []
+  begin
+    while true
+      begin
+        a.push 1
+        break
+      ensure
+        a.push 2
+      end
+      a.push "NG"
+    end
+  ensure
+    a.push 3
+  end
+  assert_equal [1, 2, 3], a
+
+  a = []
+  begin
+    while true
+      begin
+        a.push 1
+        break
+      ensure
+        a.push 2
+      end
+      a.push "NG"
+    end
+    a.push 3
+  ensure
+    a.push 4
+  end
+  assert_equal [1, 2, 3, 4], a
+end
+
+assert('next with value from a block') do
+  def next_yield; yield; end
+  # next v returns v itself, not [v]
+  assert_equal 234, (next_yield { next 234 })
+  # multiple values become an array
+  assert_equal [1, 2], (next_yield { next 1, 2 })
+  # a splat argument is expanded, not double-wrapped
+  assert_equal [7, 8], (next_yield { next *[7, 8] })
+  # bare next yields nil
+  assert_nil (next_yield { next })
+  # next as loop control still discards its value
+  assert_equal [1, 20, 3], [1, 2, 3].map { |x| next x * 10 if x == 2; x }
+end
+
+assert('safe navigation operator-assignment short-circuits on nil') do
+  # a nil receiver yields nil without invoking the read or write method
+  assert_nil (nil&.foo += 5)
+  assert_nil (nil&.foo ||= 5)
+  assert_nil (nil&.foo &&= 5)
+
+  # the right-hand side is not evaluated when the receiver is nil
+  evaluated = false
+  nil&.foo += (evaluated = true; 1)
+  assert_false evaluated
+
+  # a non-nil receiver still performs the operation
+  acc = Class.new { attr_accessor :x }
+  c = acc.new
+  c.x = 10
+  assert_equal 15, (c&.x += 5)
+  assert_equal 15, c.x
+
+  d = acc.new
+  d&.x ||= 7
+  assert_equal 7, d.x
+end
+
+assert('local variable or/and-assignment yields its value') do
+  # gen_assignment_lvar() only moves, so the local-variable branch has to push
+  # the result the way the other branches do. Without it the expression yields
+  # nothing and every later register is off by one, which the VM catches as
+  # `bidx < irep->nregs`.
+  q = 1;   assert_equal 1, (q ||= 7); assert_equal 1, q
+  r = nil; assert_equal 7, (r ||= 7); assert_equal 7, r
+  s = 1;   assert_equal 7, (s &&= 7); assert_equal 7, s
+  t = nil; assert_nil (t &&= 7)
+
+  # in argument position, where the register slip used to assert
+  u = 1
+  assert_equal [1], [].push(u ||= 7)
+  v = 1
+  assert_equal [1, 8], [(v ||= 7), 8]
+
+  # combined with a splat argument (clusterfuzz 6212427713413120)
+  w = 1
+  assert_equal [1, :h], [(w ||= 7), *[:h]]
+
+  # and in a nested scope, through an upvar
+  outer = nil
+  [1].each { outer ||= 5 }
+  assert_equal 5, outer
+end
+
+assert('attribute or/and-assignment persists the write in a value context') do
+  acc = Class.new { attr_accessor :x }
+
+  # ||= writing when the value is used (e.g. as a method argument): the
+  # peephole must not hoist the RHS out of the write's argument register
+  c = acc.new
+  assert_equal 7, (c.x ||= 7)
+  assert_equal 7, c.x
+
+  # ||= skipping when the attribute is already truthy
+  c2 = acc.new
+  c2.x = 5
+  assert_equal 5, (c2.x ||= 7)
+  assert_equal 5, c2.x
+
+  # &&= writing when truthy
+  c3 = acc.new
+  c3.x = 3
+  assert_equal 9, (c3.x &&= 9)
+  assert_equal 9, c3.x
 end
 
 assert('redo', '11.5.2.4.5') do
@@ -95,6 +262,43 @@ assert('redo', '11.5.2.4.5') do
     a.push(n)
   end
   assert_equal [1,3,4], a
+
+  a = []
+  limit = 3
+  e = RuntimeError.new("!")
+  for i in 0...3
+    begin
+      limit -= 1
+      break unless limit > 0
+      a.push i * 3 + 1
+      raise e
+    rescue
+      a.push i * 3 + 2
+      redo
+    ensure
+      a.push i * 3 + 3
+    end
+  end
+  assert_equal [1, 2, 3, 1, 2, 3, 3], a
+
+  a = []
+  limit = 3
+  e = RuntimeError.new("!")
+  for i in 0...3
+    a.push i * 4 + 1
+    begin
+      limit -= 1
+      break unless limit > 0
+      a.push i * 4 + 2
+      raise e
+    rescue
+      a.push i * 4 + 3
+      redo
+    ensure
+      a.push i * 4 + 4
+    end
+  end
+  assert_equal [1, 2, 3, 4, 1, 2, 3, 4, 1, 4], a
 end
 
 assert('Abbreviated variable assignment', '11.4.2.3.2') do
@@ -294,6 +498,23 @@ assert('multiple assignment (rest)') do
   assert_equal [0], a
 end
 
+assert('multiple assignment (index targets)') do
+  a = [1, 2]
+  a[0], a[1] = 9, 8
+  assert_equal [9, 8], a
+
+  a[0], a[1] = a[1], a[0]
+  assert_equal [8, 9], a
+
+  h = {}
+  h[:x], h[:y] = 1, 2
+  assert_equal({:x => 1, :y => 2}, h)
+
+  b = Array.new(4, 0)
+  b[0, 2], b[2, 2] = [1, 2], [3, 4]
+  assert_equal [1, 2, 3, 4], b
+end
+
 assert('multiple assignment (rest+post)') do
   *a, b = 0, 1, 2
   *c, d = 3
@@ -410,6 +631,23 @@ assert('splat object in case statement') do
     1
   end
   assert_equal 1, a
+end
+
+assert('splat in case statement with a pattern that replaces the array') do
+  # #=== runs while the splatted array is being walked, and replacing it with a
+  # shorter one moves the buffer out from under the traversal.
+  pat = Class.new do
+    def initialize(a); @a = a; end
+    def ===(o); @a.replace(Array.new(64, 0)); false; end
+  end
+  a = []
+  400.times { a << pat.new(a) }
+  r = case 1
+      when *a then :matched
+      else :none
+      end
+  assert_equal :none, r
+  assert_equal 64, a.size
 end
 
 assert('splat in case statement') do
@@ -586,6 +824,20 @@ assert 'keyword arguments' do
   assert_equal [{a: 1}, {b: 2}], m({a: 1}, b: 2)
   assert_raise(ArgumentError) { m({a: 1}, {b: 2}) }
 
+  def m1(a: {}) a end
+  assert_equal({}, m1)
+  assert_equal(:abc, m1(a: :abc))
+
+  def m2(a: +1) a end
+  assert_equal(1, m2)
+
+  assert_nothing_raised do
+    def m3 arg:
+      123
+    end
+  end
+  assert_equal(123, m3(arg: 456))
+
   def m(*, a:) a end
   assert_equal 1, m(a: 1)
   assert_equal 3, m(1, 2, a: 3)
@@ -711,11 +963,39 @@ end
 assert('numbered parameters') do
   assert_equal(15, [1,2,3,4,5].reduce {_1+_2})
   assert_equal(45, Proc.new do _1 + _2 + _3 + _4 + _5 + _6 + _7 + _8 + _9 end.call(*[1, 2, 3, 4, 5, 6, 7, 8, 9]))
+  assert_equal(5, -> { _1 }.call(5))
+end
+
+assert('numbered parameter after ordinary local (#6921)') do
+  # a local assigned before the first _1 reference used to steal _1's
+  # register, leaving the numbered parameter nil
+  result = nil
+  [1].each { tmp = _1 + 1; result = tmp }
+  assert_equal(2, result)
+
+  [[1, 2]].each { t = _2; result = [_1, t] }
+  assert_equal([1, 2], result)
 end
 
 assert('_0 is not numbered parameter') do
   _0 = :l
   assert_equal(:l, ->{_0}.call)
+end
+
+assert('numbered parameters in symbol name (https://github.com/mruby/mruby/issues/5295)') do
+  assert_equal([:_1], Array.new(1) {:_1})
+end
+
+assert('numbered parameters as hash key') do
+  h = {_1: 3}
+  assert_equal(3, h[:_1])
+  assert_equal(7, -> { _1 }.call(7))
+end
+
+assert('numbered parameters as singleton') do
+  o = Object.new
+  lambda { def _1.a(b) = "a#{b}" }.call(o)
+  assert_equal('ab', o.a('b'))
 end
 
 assert('argument forwarding') do
@@ -738,12 +1018,16 @@ assert('argument forwarding') do
       assert_equal(a,1)
       b(1,...)
     end
+    def e(...)
+      [1].each { a0(...) }
+    end
   }
   o = c.new
   o.a(1,2,3){}
   o.b(1,2,3){}
   o.c(1,2,3){}
   o.d(1,2,3){}
+  o.e(1,2,3){}   # forwarding from inside a block
 end
 
 assert('endless def') do
@@ -770,4 +1054,703 @@ assert('endless def') do
   assert_equal(45, o.cm3(o.cm2))
   assert_equal(43, c.cs1)
   assert_equal(45, c.cs3(c.cs2))
+end
+
+assert('at-least-once loop') do
+  # basic at-least-once loop that executes once
+  count = 0
+  begin
+    count += 1
+  end while false
+  assert_equal 1, count
+
+  # at-least-once loop with true condition
+  count = 0
+  begin
+    count += 1
+  end while count < 3
+  assert_equal 3, count
+
+  # at-least-once loop with break
+  count = 0
+  begin
+    count += 1
+    break if count == 2
+  end while count < 10
+  assert_equal 2, count
+
+  # at-least-once loop with next
+  count = 0
+  sum = 0
+  begin
+    count += 1
+    if count == 2
+      next
+    end
+    sum += count
+  end while count < 4
+  assert_equal 4, count
+  assert_equal 8, sum  # 1 + 3 + 4 = 8 (skipped 2)
+
+  # nested at-least-once loops
+  outer_count = 0
+  total = 0
+  begin
+    outer_count += 1
+    inner_count = 0
+    begin
+      inner_count += 1
+      total += inner_count
+    end while inner_count < 2
+  end while outer_count < 2
+  assert_equal 2, outer_count
+  assert_equal 6, total  # (1+2) + (1+2) = 6
+
+  # at-least-once loop with exception handling
+  count = 0
+  begin
+    count += 1
+    raise "error" if count == 2
+  rescue
+    count += 10
+  end while count < 5
+  assert_equal 12, count  # 1, then 2+10=12
+end
+
+assert('pattern matching - basic case/in') do
+  # literal patterns
+  result = case 1
+  in 1 then :one
+  in 2 then :two
+  end
+  assert_equal :one, result
+
+  # variable binding
+  case 42
+  in x
+    assert_equal 42, x
+  end
+
+  # else clause
+  result = case 3
+  in 1 then :one
+  in 2 then :two
+  else :other
+  end
+  assert_equal :other, result
+end
+
+assert('pattern matching - string literal patterns') do
+  result = case "hello"
+           in "hello" then :match
+           end
+  assert_equal :match, result
+
+  # double-quoted vs single-quoted should both work
+  result = case 'world'
+           in "world" then :double
+           end
+  assert_equal :double, result
+
+  # alternation with strings
+  result = case "ab"
+           in "ab" | "cd" then :alt
+           end
+  assert_equal :alt, result
+
+  # string interpolation in pattern
+  expected = "lo"
+  result = case "hello"
+           in "hel#{expected}" then :interp
+           end
+  assert_equal :interp, result
+end
+
+assert('pattern matching - array patterns') do
+  # simple array pattern
+  case [1, 2, 3]
+  in [a, b, c]
+    assert_equal 1, a
+    assert_equal 2, b
+    assert_equal 3, c
+  end
+
+  # array pattern with rest
+  case [1, 2, 3, 4, 5]
+  in [first, *rest]
+    assert_equal 1, first
+    assert_equal [2, 3, 4, 5], rest
+  end
+
+  # array pattern with rest in middle
+  case [1, 2, 3, 4, 5]
+  in [first, *middle, last]
+    assert_equal 1, first
+    assert_equal [2, 3, 4], middle
+    assert_equal 5, last
+  end
+
+  # nested array pattern
+  case [[1, 2], [3, 4]]
+  in [[a, b], [c, d]]
+    assert_equal [1, 2, 3, 4], [a, b, c, d]
+  end
+
+  # array pattern with literal match
+  result = case [1, 2, 3]
+  in [1, 2, x]
+    x
+  end
+  assert_equal 3, result
+
+  # array literal with splat as case value (#6854):
+  # the array-literal-length optimization must bail out for splat,
+  # since the runtime length is unknown statically.
+  a = [1, 2]
+  result = case [*a]
+           in [1, 2] then :match
+           else :nomatch
+           end
+  assert_equal :match, result
+
+  # same bug in one-line `in` pattern
+  assert_true ([*a] in [1, 2])
+  assert_false ([*a] in [1, 2, 3])
+  assert_true ([1, *a, 4] in [1, 1, 2, 4])
+end
+
+assert('pattern matching - find patterns') do
+  # find pattern - element at end
+  case [1, 2, 3]
+  in [*pre, 3, *post]
+    assert_equal [1, 2], pre
+    assert_equal [], post
+  end
+
+  # find pattern - element at beginning
+  case [1, 2, 3]
+  in [*pre, 1, *post]
+    assert_equal [], pre
+    assert_equal [2, 3], post
+  end
+
+  # find pattern - element in middle
+  case [1, 2, 3, 4, 5]
+  in [*pre, 3, *post]
+    assert_equal [1, 2], pre
+    assert_equal [4, 5], post
+  end
+
+  # find pattern - multiple middle elements
+  case [1, 2, 3, 4, 5]
+  in [*pre, 2, 3, *post]
+    assert_equal [1], pre
+    assert_equal [4, 5], post
+  end
+
+  # find pattern - anonymous rest
+  result = case [1, 2, 3, 4, 5]
+  in [*, 3, *]
+    :found
+  else
+    :not_found
+  end
+  assert_equal :found, result
+
+  # find pattern - no match
+  result = case [1, 2, 4, 5]
+  in [*pre, 3, *post]
+    :found
+  else
+    :not_found
+  end
+  assert_equal :not_found, result
+
+  # find pattern with literal values
+  case [1, 2, 3, 4, 5]
+  in [*pre, 2, x, *post]
+    assert_equal [1], pre
+    assert_equal 3, x
+    assert_equal [4, 5], post
+  end
+end
+
+assert('pattern matching - a key that moves the subject') do
+  # A key's #== and #eql? run while the pattern helpers are walking the key
+  # array and the subject hash, and both were held as raw storage across the
+  # call. Rehashing the subject is refused by the Hash implementation's own
+  # check; replacing the key array is allowed, so the walk has to keep up.
+  moving = Class.new do
+    attr_accessor :owner, :arr, :armed, :found
+    def initialize(id); @id = id; @armed = false; @found = false; end
+    def hash; @id; end
+    def ==(_)
+      if @armed
+        @armed = false
+        @arr.replace(Array.new(64) { |j| self.class.new(j + 100) }) if @arr
+        2_000.times { |i| @owner[i + 10_000] = i } if @owner
+      end
+      @found
+    end
+    alias eql? ==
+  end
+
+  # `in {a: 1}` reaches __pat_values, which walks the key array. The lookup
+  # keys are separate objects from the stored ones, so the hash has to ask
+  # #eql? rather than settle it by identity.
+  h1 = {}
+  30.times { |i| h1[moving.new(i + 1)] = i }
+  keys = Array.new(30) { |i| moving.new(i + 1) }
+  keys.each { |k| k.arr = keys; k.found = true }
+  keys[0].armed = true
+  # The replacement keys are not in the hash, so the lookup fails; what
+  # matters is that the walk follows the array it was given rather than the
+  # buffer it started with.
+  assert_false h1.__pat_values(keys)
+
+  # `**rest` reaches __except, which walks the subject hash as well
+  h2 = {a: 1}
+  ks = Array.new(30) { |i| k = moving.new(i + 1); h2[k] = k; k }
+  ks.each { |k| k.owner = h2 }
+  ks[0].armed = true
+  assert_raise(RuntimeError) { h2.__except([:a]) }
+end
+
+assert('pattern matching - hash patterns') do
+  # simple hash pattern
+  case {a: 1, b: 2}
+  in {a: x, b: y}
+    assert_equal 1, x
+    assert_equal 2, y
+  end
+
+  # shorthand hash pattern
+  case {a: 1, b: 2}
+  in {a:, b:}
+    assert_equal 1, a
+    assert_equal 2, b
+  end
+
+  # hash pattern with extra keys (partial match)
+  case {a: 1, b: 2, c: 3}
+  in {a: x}
+    assert_equal 1, x
+  end
+
+  # hash pattern with rest (captures unmatched keys)
+  case {a: 1, b: 2, c: 3}
+  in {a:, **rest}
+    assert_equal 1, a
+    assert_equal({b: 2, c: 3}, rest)
+  end
+
+  # hash value extraction
+  h = {user: "Alice"}
+  case h
+  in {user: u}
+    assert_equal "Alice", u
+  end
+end
+
+assert('pattern matching - guard clauses') do
+  # if guard
+  result = case 10
+  in x if x > 5
+    :big
+  in x
+    :small
+  end
+  assert_equal :big, result
+
+  # unless guard
+  result = case 3
+  in x unless x > 5
+    :small
+  in x
+    :big
+  end
+  assert_equal :small, result
+
+  # guard with pattern
+  result = case [1, 2, 3]
+  in [a, b, c] if a + b + c > 5
+    :sum_big
+  in [a, b, c]
+    :sum_small
+  end
+  assert_equal :sum_big, result
+end
+
+assert('pattern matching - alternative patterns') do
+  # simple alternatives
+  result = case 2
+  in 1 | 2 | 3
+    :found
+  else
+    :not_found
+  end
+  assert_equal :found, result
+
+  # alternatives in array
+  result = case [1, 2]
+  in [1, 2] | [3, 4]
+    :match
+  else
+    :no_match
+  end
+  assert_equal :match, result
+
+  # an unimplemented pattern (`self`) on the left of `|` used to corrupt the
+  # bytecode through the JMPNOT->JMPIF peephole and crash the VM; it must just
+  # fail to match and fall through to the right alternative.
+  result = case 42
+  in self | _
+    :matched
+  else
+    :no
+  end
+  assert_equal :matched, result
+end
+
+assert('pattern matching - pin operator') do
+  x = 1
+  # pin matches exact value
+  result = case 1
+  in ^x
+    :matched
+  else
+    :not_matched
+  end
+  assert_equal :matched, result
+
+  # pin in array pattern
+  expected = 42
+  case [42, 100]
+  in [^expected, y]
+    assert_equal 100, y
+  end
+
+  # pin prevents rebinding
+  a = 1
+  result = case 2
+  in ^a
+    :same
+  else
+    :different
+  end
+  assert_equal :different, result
+end
+
+assert('pattern matching - as pattern') do
+  # bind entire match
+  case [1, 2, 3]
+  in [x, *rest] => whole
+    assert_equal 1, x
+    assert_equal [2, 3], rest
+    assert_equal [1, 2, 3], whole
+  end
+
+  # as pattern with hash
+  case {a: 1, b: 2}
+  in {a:} => h
+    assert_equal 1, a
+    assert_equal({a: 1, b: 2}, h)
+  end
+end
+
+assert('pattern matching - one-line in') do
+  # basic true/false
+  assert_true((1 in 1))
+  assert_false((1 in 2))
+
+  # with variable binding
+  assert_true(([1, 2] in [x, y]))
+
+  # in conditional
+  matched = false
+  if [1, 2, 3] in [a, *rest]
+    matched = true
+  end
+  assert_true matched
+
+  # with hash
+  assert_true(({a: 1} in {a: 1}))
+  assert_false(({a: 1} in {a: 2}))
+end
+
+assert('pattern matching - one-line =>') do
+  # simple binding
+  1 => x
+  assert_equal 1, x
+
+  # array destructuring
+  [1, 2, 3] => [a, b, c]
+  assert_equal [1, 2, 3], [a, b, c]
+
+  # hash destructuring
+  {name: "Bob", age: 25} => {name:, age:}
+  assert_equal "Bob", name
+  assert_equal 25, age
+
+  # with rest
+  [1, 2, 3, 4] => [first, *middle, last]
+  assert_equal 1, first
+  assert_equal [2, 3], middle
+  assert_equal 4, last
+end
+
+assert('pattern matching - NoMatchingPatternError') do
+  # => raises on mismatch
+  assert_raise(NoMatchingPatternError) do
+    1 => 2
+  end
+
+  # can be rescued
+  begin
+    [1, 2] => [1, 2, 3]
+  rescue NoMatchingPatternError => e
+    assert_true e.message.is_a?(String)
+  end
+
+  # case/in without else raises NoMatchingPatternError
+  assert_raise(NoMatchingPatternError) do
+    case 5
+    in 1 then :one
+    in 2 then :two
+    end
+  end
+end
+
+assert('pattern matching - complex patterns') do
+  # array of hashes
+  records = [{id: 1, value: "a"}, {id: 2, value: "b"}]
+  case records
+  in [first, second]
+    assert_equal({id: 1, value: "a"}, first)
+    assert_equal({id: 2, value: "b"}, second)
+  end
+
+  # hash with array value
+  data = {items: [1, 2, 3]}
+  case data
+  in {items: [a, *rest]}
+    assert_equal 1, a
+    assert_equal [2, 3], rest
+  end
+end
+
+assert('defined? on statically-decidable operands') do
+  # literals and pure expressions
+  assert_equal 'expression', defined?(1)
+  assert_equal 'expression', defined?("s")
+  assert_equal 'expression', defined?(:sym)
+  assert_equal 'expression', defined?([1, 2])
+  assert_equal 'expression', defined?({a: 1})
+  assert_equal 'expression', defined?(nil)
+  assert_equal 'expression', defined?(true)
+  assert_equal 'expression', defined?(false)
+  assert_equal 'expression', defined?(1..2)
+  assert_equal 'expression', defined?(defined?(x))
+
+  # self
+  assert_equal 'self', defined?(self)
+
+  # a local variable in scope
+  lv = 1
+  assert_equal 'local-variable', defined?(lv)
+
+  # assignments report "assignment" without being evaluated
+  assert_equal 'assignment', defined?(unset = 1)
+  assert_nil unset
+  n = 5
+  assert_equal 'assignment', defined?(n += 100)
+  assert_equal 5, n
+end
+
+DEFINED_TEST_CONST = 1
+
+assert('defined? on operands resolved at run time') do
+  # constants (in the lexical scope of this method)
+  assert_equal 'constant', defined?(DEFINED_TEST_CONST)
+  assert_equal 'constant', defined?(Object)
+  assert_nil defined?(NoSuchConstantHere)
+
+  # methods reachable from self, including private ones
+  assert_equal 'method', defined?(assert)          # available here
+  assert_nil defined?(no_such_method_at_all)
+
+  # instance variables of self
+  o = Object.new
+  o.instance_eval { @ivar_present = 1 }
+  assert_equal 'instance-variable', o.instance_eval { defined?(@ivar_present) }
+  assert_nil o.instance_eval { defined?(@ivar_absent) }
+
+  # yield depends on whether the enclosing method got a block
+  m = Object.new
+  def m.with_block; defined?(yield); end
+  assert_equal 'yield', m.with_block {}
+  assert_nil m.with_block
+
+  # the operand is not evaluated
+  evaluated = false
+  defined?(no_such_method_at_all(evaluated = true))
+  assert_false evaluated
+end
+
+$defined_test_gvar = 1
+
+assert('defined? on global/class variables and super') do
+  # global variables (defined once assigned)
+  assert_equal 'global-variable', defined?($defined_test_gvar)
+  assert_nil defined?($no_such_global_anywhere)
+
+  # class variables, in the lexical class scope
+  cls = Class.new do
+    @@cv_present = 1
+    def read_present; defined?(@@cv_present); end
+    def read_absent;  defined?(@@cv_absent); end
+  end
+  obj = cls.new
+  assert_equal 'class variable', obj.read_present
+  assert_nil obj.read_absent
+
+  # super depends on whether the method has a super method
+  base = Class.new { def greet; end }
+  derived = Class.new(base) { def greet; defined?(super); end }
+  assert_equal 'super', derived.new.greet
+  standalone = Class.new { def solo; defined?(super); end }
+  assert_nil standalone.new.solo
+end
+
+module DefinedPathOuter
+  Inner = 1
+end
+
+class DefinedPathBase; Sub = 2; end
+class DefinedPathChild < DefinedPathBase; end
+
+assert('defined? on constant paths (A::B)') do
+  assert_equal 'constant', defined?(DefinedPathOuter::Inner)
+  assert_nil defined?(DefinedPathOuter::Missing)
+  assert_nil defined?(NoSuchOuter::Inner)      # undefined parent, no raise
+
+  # the ::  lookup follows the ancestor chain of the parent
+  assert_equal 'constant', defined?(DefinedPathChild::Sub)
+
+  # a builtin nested constant
+  assert_equal 'constant', defined?(Float::INFINITY) if Object.const_defined?(:Float)
+end
+
+# NOTE: `&nil` block-forbidding parameters live in syntax_block_forbid.rb,
+# which the build excludes when compiling with mruby-compiler-prism (the
+# Prism parser does not accept `&nil` yet).
+
+assert('brace-less variable interpolation') do
+  # `"#@iv"` is the short form of `"#{@iv}"`. It reaches the codegen as an
+  # EmbeddedVariableNode, which used to be unimplemented.
+  @iv = "IV"
+  $gv = "GV"
+
+  assert_equal "aIVb", "a#@iv" + "b"
+  assert_equal "xGVy", "x#$gv" + "y"
+  assert_equal "IVGV", "#@iv#$gv"
+  assert_equal :sIV, :"s#@iv"
+
+  # a class variable, which is only readable from a class body or method
+  c = Class.new do
+    @@cv = "CV"
+    def self.t; "c#@@cv"; end
+  end
+  assert_equal "cCV", c.t
+
+  # non-string values go through to_s, as with #{}
+  @n = 42
+  @u = nil
+  assert_equal "42", "#@n"
+  assert_equal "", "#@u"
+
+  # `#` not followed by a variable sigil stays literal
+  assert_equal "# x", "# x"
+  assert_equal 3, "#@ ".length
+end
+
+assert('local variable operator-assignment with a non-numeric receiver') do
+  # `x += 1` on a local variable compiles to OP_ADDILV, whose fast path handles
+  # Integer and Float in place.  Anything else has to go through the method,
+  # and that call must not be set up on the local variables: both the argument
+  # register and the callee frame would start at the local being assigned.
+  obj = Class.new { def +(n); [:added, n]; end }.new
+  a = 10
+  b = 20
+  obj += 1
+  assert_equal [:added, 1], obj
+  assert_equal 10, a
+  assert_equal 20, b
+
+  obj2 = Class.new { def -(n); [:subtracted, n]; end }.new
+  c = 30
+  obj2 -= 2
+  assert_equal [:subtracted, 2], obj2
+  assert_equal 30, c
+
+  # the operand is passed as an Integer, and an exception from the method
+  # propagates rather than being swallowed
+  obj3 = Class.new { def +(n); raise ArgumentError, n.to_s; end }.new
+  assert_raise_with_message(ArgumentError, "7") { obj3 += 7 }
+end
+
+assert('pattern matching - operators the frame sends rather than answers') do
+  # An operator instruction answers itself only while the operator is the
+  # builtin one; once it is redefined the instruction sends, and the send
+  # needs a block slot after its two operands. The frames here are as wide
+  # as the pattern's own code declares, so that slot has to be counted.
+  # The overrides are aliased back at the end, which re-arms the fast paths.
+  class Array
+    alias __orig_aref []
+    def [](*a); __orig_aref(*a); end
+  end
+  class Integer
+    alias __orig_ge >=
+    alias __orig_sub -
+    alias __orig_add +
+    alias __orig_eq ==
+    def >=(o); __orig_ge(o); end
+    def -(o); __orig_sub(o); end
+    def +(o); __orig_add(o); end
+    def ==(o); __orig_eq(o); end
+  end
+  begin
+    f = ->(x) { x => [a, *, b]; [a, b] }
+    assert_equal [1, 3], f.call([1, 2, 3])
+
+    f = ->(x) { x => [a, b]; [a, b] }
+    assert_equal [1, 2], f.call([1, 2])
+
+    f = ->(x) { x => [*, a, *]; a }
+    assert_equal 1, f.call([1, 2, 3])
+
+    f = ->(x) { x => [*, a, b, *]; [a, b] }
+    assert_equal [1, 2], f.call([1, 2, 3])
+
+    f = ->(x) { x => [*p, a, *q]; [p, a, q] }
+    assert_equal [[], 1, [2, 3]], f.call([1, 2, 3])
+
+    f = ->(x) { x => {}; true }
+    assert_true f.call({})
+  ensure
+    class Array
+      alias_method :[], :__orig_aref
+      undef_method :__orig_aref
+    end
+    class Integer
+      alias_method :>=, :__orig_ge
+      alias_method :-, :__orig_sub
+      alias_method :+, :__orig_add
+      alias_method :==, :__orig_eq
+      undef_method :__orig_ge
+      undef_method :__orig_sub
+      undef_method :__orig_add
+      undef_method :__orig_eq
+    end
+  end
 end

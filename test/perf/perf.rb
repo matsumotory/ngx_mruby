@@ -15,8 +15,9 @@
 # callgrind_control, sends PERF_N requests over keep-alive, dumps the profile
 # with callgrind_control, and stops nginx. The dump holds the cost of the
 # PERF_N requests and nothing else; Ir per request is its Ir divided by
-# PERF_N. The GC-excluded number leaves out the calls into mrb_incremental_gc
-# and mrb_full_gc. A window with 0 Ir, or without the expected number of
+# PERF_N. The judged number leaves out the calls into mrb_incremental_gc
+# and mrb_full_gc (the GC, see GC_ENTRIES) and into mrb_vm_const_get (the misses of mruby's
+# constant cache; see CONST_LOOKUP_FUNCTIONS). A window with 0 Ir, or without the expected number of
 # calls of the scenario's request function (ngx_mrb_start_fiber for the
 # scenarios of test/soak/nginx.conf; see REQUEST_FUNCTIONS and
 # request_functions), fails the measurement.
@@ -32,7 +33,7 @@
 # process runs the event loop and the request handlers as a worker does.
 #
 # With two builds, the change of head against base is judged per scenario on
-# the GC-excluded number: WARN from PERF_WARN_PERCENT, FAIL from
+# the judged number: WARN from PERF_WARN_PERCENT, FAIL from
 # PERF_FAIL_PERCENT. A line of test/perf/accepted.txt whose condition the
 # comparison matches (see accepted_for: the mruby version of both builds, or
 # the pull request that PERF_PULL_REQUEST and PERF_BASE_REF name) shows a
@@ -89,14 +90,58 @@ DEFAULT_SCENARIOS = %w[hello headers var filter sleep sub_request file
 
 # The GC: the inclusive cost of the calls into the two entry points of
 # mruby's collector, made from outside the collector. See parse_profile.
-GC_ENTRIES = %w[mrb_incremental_gc mrb_full_gc].freeze
+# incremental_gc_run is the body of mrb_incremental_gc in mruby 4.1: gcc
+# inlines mrb_incremental_gc into the allocator, which then calls the body.
+GC_ENTRIES = %w[mrb_incremental_gc mrb_full_gc incremental_gc_run].freeze
 # The functions of mruby/src/gc.c that are not part of the collector and
-# call an entry point: the allocator (mrb_obj_alloc runs an incremental GC
-# step; the malloc wrappers run a full GC when an allocation fails), GC.start,
+# call an entry point: the allocator (mrb_obj_alloc, and mrb_obj_alloc_core in
+# mruby 4.1, run an incremental GC step; the malloc wrappers run a full GC when an allocation fails), GC.start,
 # mrb_garbage_collect and ObjectSpace.each_object.
-GC_ALLOCATORS = %w[mrb_obj_alloc mrb_malloc mrb_malloc_simple mrb_calloc mrb_realloc mrb_realloc_simple
-                   mrb_alloca gc_start mrb_garbage_collect mrb_objspace_each_objects].freeze
+GC_ALLOCATORS = %w[mrb_obj_alloc mrb_obj_alloc_core mrb_malloc mrb_malloc_simple mrb_calloc mrb_realloc
+                   mrb_realloc_simple mrb_alloca gc_start mrb_garbage_collect mrb_objspace_each_objects].freeze
 GC_SOURCE = 'mruby/src/gc.c'
+
+# The constant lookups that miss mruby's constant cache: OP_GETCONST of
+# mruby/src/vm.c calls mrb_vm_const_get only when the entry of the cache for
+# its irep and symbol holds another constant. The cache has
+# MRB_CONST_CACHE_SIZE (64) entries, indexed by a hash of the address of the
+# irep and the symbol, so two lookups that a request makes can share an
+# entry and then miss on every request, and whether they share one depends
+# on where the ireps were allocated. The same binary measured about 700 Ir
+# more per TCP session of stream_sleep in one CI run than in another (#766):
+# 2 misses per session. The number w/o GC/const leaves the cost of these
+# lookups out, and their number per request is reported as const_misses
+# (RECORDED_FUNCTIONS). The cost is the self cost of mrb_vm_const_get and
+# the inclusive cost of its calls into CONST_LOOKUP_CALLEES, the search of
+# the table of each class, which is all that it calls in the profiles of
+# the CI runs. A call into any other function is not subtracted, and the
+# report prints it (const_unlisted): in a profile of auth on aarch64,
+# callgrind shows mrb_vm_const_get calling mrb_vm_exec'2 with most of the
+# request below it, which the code does not do (the VM leaves functions
+# through fibers and non-local exits, and callgrind's call graph does not
+# follow them), and the Ruby code of a const_missing would be such a call
+# as well. Not subtracting keeps such cost in the judged number, where an
+# ERROR would stop the comparison before a tag, which runs on aarch64.
+# mrb_vm_const_get allocates only when it calls const_missing; a GC that such
+# an allocation runs would be left out twice.
+CONST_LOOKUP_FUNCTIONS = %w[mrb_vm_const_get].freeze
+CONST_LOOKUP_CALLEES = %w[iv_get].freeze
+
+# The functions that clear the whole constant cache (mrb_const_cache_clear in
+# mruby/src/variable.c, which mrb_const_set, mrb_const_remove and
+# mrb_define_const_id call, and mrb_include_module and mrb_prepend_module in
+# mruby/src/class.c call; Object#extend and OP_SETCONST reach it through
+# them). After a clear, every lookup of the rest of the request misses once:
+# that cost does not depend on the layout, it is the cost of the code that
+# clears. They are reported as const_clears (calls into the list from a
+# function that is not in it, so a clear counts also where gcc inlines
+# mrb_const_cache_clear into a caller; callgrind recorded 2 per call of
+# Module#const_set on aarch64), and a scenario whose head clears
+# the cache more often than its base, or clears it and misses more lookups
+# than its base, is judged on the number w/o GC, with the constant lookups
+# counted (judged_reason).
+CONST_CACHE_CLEARS = %w[mrb_const_cache_clear mrb_const_set mrb_const_remove mrb_define_const_id
+                        mrb_define_const mrb_include_module mrb_prepend_module].freeze
 
 # The function that the scenarios run a known number of times per request.
 # The window must hold exactly PERF_N times that many calls of it. A window
@@ -165,8 +210,13 @@ SCENARIO_REQUEST_FUNCTIONS = { 'ruby_call_1' => SET_CODE_FUNCTIONS, 'ruby_call_1
 #   time, and writes what it read to the client. How many calls a response
 #   takes depends on how much of it had arrived at each call, that is on
 #   timing, and each call costs Ir (NON_BUFFERED_CALL_IR).
+# - const_misses: the calls of CONST_LOOKUP_FUNCTIONS, the misses of mruby's
+#   constant cache, whose cost the number w/o GC/const leaves out.
+# - const_clears: the clears of the whole constant cache (CONST_CACHE_CLEARS).
 RECORDED_FUNCTIONS = { ruby_calls: %w[ngx_mrb_start_fiber],
-                       non_buffered_calls: %w[ngx_http_upstream_process_non_buffered_request] }.freeze
+                       non_buffered_calls: %w[ngx_http_upstream_process_non_buffered_request],
+                       const_misses: CONST_LOOKUP_FUNCTIONS,
+                       const_clears: CONST_CACHE_CLEARS }.freeze
 
 # About how many Ir per request one more non_buffered_calls costs. Measured
 # on aarch64 with proxy_stream_plain_50 and the mock writing the stream in
@@ -510,7 +560,10 @@ def keepalive_requests(scenario, count)
 end
 
 # Reads a callgrind profile. Returns the total Ir, the Ir and number of the
-# calls into the GC, and the number of calls of the request function: calls
+# calls into the GC, the Ir of the constant lookups that missed the cache
+# (const_ir: see CONST_LOOKUP_FUNCTIONS), the Ir of the other calls of
+# mrb_vm_const_get by callee (const_unlisted), and the number of calls of
+# the request function: calls
 # into one of functions (REQUEST_FUNCTIONS by default; compared by
 # base_name) from a function that is not one of them. With recorded (a Hash
 # of name => functions), also returns recorded_calls, the number of calls of
@@ -521,7 +574,7 @@ end
 # cost of that call. Names may be compressed as "(id) name" on first use and
 # "(id)" afterwards. fl= names the file of the functions that follow.
 #
-# Which calls are the GC: a call into mrb_incremental_gc or mrb_full_gc whose
+# Which calls are the GC: a call into a function of GC_ENTRIES whose
 # caller is outside the collector, that is, a function of another file or one
 # of GC_ALLOCATORS, and where neither name has a recursion suffix ('2, '3,
 # ...: callgrind saw the function on the call stack already). A full GC that
@@ -557,6 +610,8 @@ def parse_profile(path, functions = REQUEST_FUNCTIONS, recorded = {})
   self_ir = 0
   gc_ir = 0
   gc_calls = 0
+  const_ir = 0
+  const_unlisted = Hash.new(0)
   request_calls = 0
   recorded_calls = recorded.transform_values { 0 }
   file = fn = fn_file = cfn = nil
@@ -570,6 +625,13 @@ def parse_profile(path, functions = REQUEST_FUNCTIONS, recorded = {})
           gc_ir += ir
           gc_calls += call_count
         end
+        if CONST_LOOKUP_FUNCTIONS.include?(base_name(fn)) && !CONST_LOOKUP_FUNCTIONS.include?(base_name(cfn))
+          if CONST_LOOKUP_CALLEES.include?(base_name(cfn))
+            const_ir += ir
+          else
+            const_unlisted[cfn] += ir
+          end
+        end
         request_calls += call_count if functions.include?(base_name(cfn)) && !functions.include?(base_name(fn))
         recorded.each do |key, list|
           recorded_calls[key] += call_count if list.include?(base_name(cfn)) && !list.include?(base_name(fn))
@@ -577,6 +639,7 @@ def parse_profile(path, functions = REQUEST_FUNCTIONS, recorded = {})
         call_count = nil
       else
         self_ir += ir
+        const_ir += ir if CONST_LOOKUP_FUNCTIONS.include?(base_name(fn))
       end
     when /\Afl=(.*)\z/ then file = resolve.call(:fl, Regexp.last_match(1))
     when /\A(?:fi|fe|cfi|cfl)=(.*)\z/ then resolve.call(:fl, Regexp.last_match(1))
@@ -593,9 +656,16 @@ def parse_profile(path, functions = REQUEST_FUNCTIONS, recorded = {})
   raise PerfError, "#{path}: no totals line" unless totals
   raise PerfError, "#{path}: totals #{totals} differ from the sum of the costs #{self_ir}" unless totals == self_ir
 
-  result = { ir: totals, gc_ir: gc_ir, gc_calls: gc_calls, request_calls: request_calls }
+  result = { ir: totals, gc_ir: gc_ir, gc_calls: gc_calls, const_ir: const_ir, const_unlisted: const_unlisted.to_h,
+             request_calls: request_calls }
   result[:recorded_calls] = recorded_calls unless recorded.empty?
   result
+end
+
+# The Ir of a profile without the GC and without the constant lookups that
+# missed the cache (CONST_LOOKUP_FUNCTIONS): w/o GC/const.
+def noconst_ir(profile)
+  profile[:ir] - profile[:gc_ir] - profile[:const_ir]
 end
 
 # Fails the measurement unless the window holds the PERF_N requests of the
@@ -623,7 +693,7 @@ SELF_TEST_PROFILE = <<~PROFILE
   version: 1
   positions: line
   events: Ir
-  summary: 86
+  summary: 146
 
   fl=(1) /b/tree/src/http/ngx_http_mruby_module.c
   fn=(1) ngx_http_mruby_content_handler
@@ -661,18 +731,54 @@ SELF_TEST_PROFILE = <<~PROFILE
   8 40
   fn=(9)
   9 30
+  cfn=(17) incremental_gc_run
+  calls=1 17
+  9 0
   cfn=(10) mrb_full_gc
   calls=1 10
   9 10
   fn=(10)
   10 10
+  fn=(17)
+  17 25
+  cfn=(10)
+  calls=1 10
+  17 0
+  fn=(18) mrb_obj_alloc_core
+  18 0
+  cfn=(17)
+  calls=1 17
+  18 25
   fn=(11) final_marking_phase
   11 1
   cfn=(12) mrb_incremental_gc'2
   calls=1 12
   11 0
+  fl=(3) /b/tree/mruby/src/vm.c
+  fn=(13) mrb_vm_exec
+  13 3
+  cfn=(14) mrb_vm_const_get
+  calls=2 14
+  13 32
+  fl=(4) /b/tree/mruby/src/variable.c
+  fn=(14)
+  14 7
+  cfn=(15) iv_get.constprop.1
+  calls=2 15
+  14 5
+  cfn=(14)
+  calls=1 14
+  14 3
+  cfn=(16) mrb_vm_exec'2
+  calls=1 16
+  14 20
+  fn=(15)
+  15 5
+  fl=(3)
+  fn=(16)
+  16 20
 
-  totals: 86
+  totals: 146
 PROFILE
 
 def self_test
@@ -692,13 +798,20 @@ def self_test
     # .part.0 and .cold (copies of the same function, not counted); another
     # handler calls ngx_mrb_run'2 once (counted); ngx_mrb_run_fiber is
     # another function. mrb_obj_alloc calls mrb_incremental_gc.part.0 twice
-    # (40 Ir, the GC); the full GC inside it and final_marking_phase calling
-    # mrb_incremental_gc'2 are not counted again.
+    # (40 Ir, the GC), and mrb_obj_alloc_core calls incremental_gc_run (25 Ir,
+    # the GC where mrb_incremental_gc is inlined); the GC inside them and
+    # final_marking_phase calling mrb_incremental_gc'2 are not counted again.
+    # mrb_vm_exec calls
+    # mrb_vm_const_get twice: the constant lookups are its self cost and its
+    # calls of iv_get (12 Ir); its call of itself is not counted again, and
+    # the call of mrb_vm_exec'2 that callgrind can show below it is not
+    # subtracted but reported (const_unlisted).
     # The list is given, not taken from REQUEST_FUNCTIONS, so that the
     # self-test does not depend on PERF_REQUEST_FUNCTIONS.
-    expected = { ir: 86, gc_ir: 40, gc_calls: 2, request_calls: 4 }
+    expected = { ir: 146, gc_ir: 65, gc_calls: 3, const_ir: 12, const_unlisted: { "mrb_vm_exec'2" => 20 }, request_calls: 4 }
     got = parse_profile(path, %w[ngx_mrb_run])
     failures << "parse_profile returned #{got.inspect}, expected #{expected.inspect}" unless got == expected
+    failures << "judged_ir gave #{noconst_ir(got)}, expected 69" unless noconst_ir(got) == 69
     # Another request function, and recorded functions: the handler calls
     # ngx_mrb_run_fiber twice; nothing calls ngx_http_log_request.
     expected = expected.merge(request_calls: 2, recorded_calls: { ruby_calls: 4, log: 0 })
@@ -717,7 +830,7 @@ def self_test_summary
   failures = []
   builds = [Struct.new(:label).new('base'), Struct.new(:label).new('head')]
   scenario = Scenario.new(name: 'made_up', mock: [])
-  ok = { problems: [], ir_per_request: 50_000.0, nogc_per_request: 50_000.0, gc_ir: 0, ir: 1,
+  ok = { problems: [], ir_per_request: 50_000.0, nogc_per_request: 50_000.0, noconst_per_request: 50_000.0, gc_ir: 0, ir: 1,
          recorded_per_request: { ruby_calls: 0.0, non_buffered_calls: 5.0 } }
   unexpected = 'ResponseError: /v1/plain: unexpected response 502'
   connect = 'error.made_up.log: [error] connect() failed (111: Connection refused) while connecting to upstream'
@@ -747,13 +860,81 @@ def self_test_summary
     failures << "summarize with base problems #{problems.inspect} gave #{got.inspect}, expected #{expected.inspect}" unless got == expected
   end
   {
-    5.0 => '', 5.08 => '+0.08 per request: about +80 Ir, +0.16% of base w/o GC)',
-    6.6 => '+1.60 per request: about +1600 Ir, +3.20% of base w/o GC; the change of this scenario may come from when the response arrived)'
+    5.0 => '', 5.08 => '+0.08 per request: about +80 Ir, +0.16% of base w/o GC/const)',
+    6.6 => '+1.60 per request: about +1600 Ir, +3.20% of base w/o GC/const; the change of this scenario may come from when the response arrived)'
   }.each do |head_calls, expected|
     head = ok.merge(recorded_per_request: { ruby_calls: 0.0, non_buffered_calls: head_calls })
     got = non_buffered_effect([ok, head])
     failures << "non_buffered_effect with #{head_calls} calls gave #{got.inspect}, expected one ending #{expected.inspect}" unless got.end_with?(expected)
   end
+  # The misses of the constant cache: stream_sleep of the two runs of #766
+  # missed 2 lookups per session in one (about 700 Ir) and none in the other.
+  base = ok.merge(recorded_per_request: { const_misses: 0.0 }, const_ir_per_request: 0.0)
+  {
+    [0.0, 0.0] => '', [0.001, 0.4] => '',
+    [2.0, 698.0] => ' (const_misses +2.00 per request: +698 Ir, +1.40% of base w/o GC/const, not judged)',
+    [2.0, 750.0] => ' (const_misses +2.00 per request: +750 Ir, +1.50% of base w/o GC/const, not judged; ' \
+                    'more constant lookups of head miss the constant cache of mruby)',
+    [-2.0, -750.0] => ' (const_misses -2.00 per request: -750 Ir, -1.50% of base w/o GC/const, not judged; ' \
+                      'fewer constant lookups of head miss the constant cache of mruby)'
+  }.each do |(calls, ir), expected|
+    head = ok.merge(recorded_per_request: { const_misses: calls }, const_ir_per_request: ir)
+    got = const_miss_effect([base, head])
+    failures << "const_miss_effect with #{calls} calls and #{ir} Ir gave #{got.inspect}, expected #{expected.inspect}" unless got == expected
+  end
+  # Which number judges a scenario, by the clears and the misses per request
+  # of base and head. The head has 14000 Ir more w/o GC (+28%, a FAIL there)
+  # and the same Ir w/o GC/const (ok).
+  scenario = Scenario.new(name: 'made_up', mock: [])
+  more_often = '; head clears the constant cache of mruby more often: judged w/o GC]'
+  clears_and_misses = '; head clears the constant cache of mruby and misses more lookups: judged w/o GC]'
+  [
+    # base clears, head clears, base misses, head misses, judged on, end of the line
+    [0.0, 1.0, 0.0, 40.0, 'w/o GC', more_often],          # the head adds a clear
+    [1.0, 2.0, 40.0, 40.0, 'w/o GC', more_often],         # the head clears more often, the same misses
+    [1.0, 1.0, 0.0, 40.0, 'w/o GC', clears_and_misses],   # both clear, the head adds lookups after it
+    [0.0, 1.0, 40.0, 40.0, 'w/o GC', more_often],         # the head adds a clear, the same misses
+    [1.0, 1.0, 40.0, 40.0, 'w/o GC/const', 'Ir]'],        # both clear, the same misses
+    [1.0, 1.0, 40.0, 0.0, 'w/o GC/const', 'Ir]'],         # both clear, the head misses fewer
+    [1.0, 0.0, 0.0, 40.0, 'w/o GC/const', 'Ir]'],         # only the base clears: the head's misses are the layout
+    [0.0, 0.0, 0.0, 40.0, 'w/o GC/const', 'Ir]']          # nothing clears: the layout (#766)
+  ].each do |base_clears, head_clears, base_misses, head_misses, judged_on, line_end|
+    base = ok.merge(recorded_per_request: { const_misses: base_misses, const_clears: base_clears },
+                    const_ir_per_request: base_misses * 350)
+    head = ok.merge(nogc_per_request: 64_000.0, recorded_per_request: { const_misses: head_misses, const_clears: head_clears },
+                    const_ir_per_request: head_misses * 350)
+    _header, rows, _notes, failed = summarize(builds, [scenario], { %w[base made_up] => base, %w[head made_up] => head })
+    got = rows.first.values_at(-2, -1)
+    expected = [judged_on, judged_on == 'w/o GC' ? 'FAIL' : 'ok']
+    line = const_cost_line([base, head])
+    next if got == expected && failed == (judged_on == 'w/o GC') && line.end_with?(line_end)
+
+    failures << "clears #{base_clears}/#{head_clears} and misses #{base_misses}/#{head_misses} gave #{got.inspect} " \
+                "(failed #{failed}), line #{line.inspect}; expected #{expected.inspect}, a line ending #{line_end.inspect}"
+  end
+  # The threshold of 0.005 per request, for the clears and for the misses.
+  { [0.004, 0.0] => nil, [0.005, 0.0] => 'more often', [0.0, 0.004] => nil, [0.0, 0.005] => 'misses more' }.each do |(dc, dm), expected|
+    # Exact values: the clears from 0 (the base clears nothing), the misses
+    # with one clear per request in both builds.
+    clears = dc.zero? ? 1.0 : 0.0
+    base = ok.merge(recorded_per_request: { const_misses: 0.0, const_clears: clears })
+    head = ok.merge(recorded_per_request: { const_misses: dm, const_clears: clears + dc })
+    got = judged_reason(base, head)
+    next if expected.nil? ? got.nil? : got.to_s.include?(expected)
+
+    failures << "judged_reason with #{dc} more clears and #{dm} more misses gave #{got.inspect}, expected #{expected.inspect}"
+  end
+  # A base with mruby 3.3, which has no constant cache.
+  got = judged_reason(ok.merge(const_cache: false), ok.merge(const_cache: true))
+  failures << "judged_reason with a base without a constant cache gave #{got.inspect}" unless got.to_s.include?('without a constant cache')
+  # A call of mrb_vm_const_get into a function outside CONST_LOOKUP_CALLEES
+  # is printed, not subtracted.
+  a = ok.merge(const_ir_per_request: 300.0, const_unlisted_per_request: { "mrb_vm_exec'2" => 8000.0 })
+  b = ok.merge(const_ir_per_request: 300.0, const_unlisted_per_request: {})
+  expected = " [const lookups 300/300 Ir; not subtracted: mrb_vm_exec'2 8000/0 Ir]"
+  got = const_cost_line([a, b])
+  failures << "const_cost_line with an unlisted callee gave #{got.inspect}, expected #{expected.inspect}" unless got == expected
+  failures << "const_cost_line without lookups gave #{const_cost_line([ok, ok]).inspect}" unless const_cost_line([ok, ok]) == ''
   {
     'made_up' => 'LOG_REQUEST_FUNCTIONS', 'ruby_call_10' => 'SCENARIO_REQUEST_FUNCTIONS', 'hello' => 'PERF_REQUEST_FUNCTIONS'
   }.each do |name, list|
@@ -816,7 +997,7 @@ def self_test_accepted(builds, ok)
     failures << "mruby_version_from gave #{got.inspect}, expected #{expected.inspect}" unless got == expected
   end
   scenario = Scenario.new(name: 'auth', mock: [])
-  base = ok.merge(nogc_per_request: 42_599.0)
+  base = ok.merge(noconst_per_request: 42_599.0)
   [
     # head w/o GC, base and head mruby, expected verdict, expected failed
     [45_622.0, %w[4.0.0 4.1.0], 'ok (accepted: mruby 4.0.0→4.1.0, +8%)', false],
@@ -826,14 +1007,14 @@ def self_test_accepted(builds, ok)
     [45_622.0, %w[4.1.0 4.1.0], 'FAIL', true],
     [45_622.0, %w[4.0.0 4.0.0], 'FAIL', true],
     [45_622.0, [nil, '4.1.0'], 'FAIL', true]
-  ].each do |head_nogc, versions, expected, expected_failed|
-    head = ok.merge(nogc_per_request: head_nogc)
+  ].each do |head_judged, versions, expected, expected_failed|
+    head = ok.merge(noconst_per_request: head_judged)
     applied = accepted_for(entries, { 'mruby-version' => versions })
     _header, rows, _notes, failed = summarize(builds, [scenario], { %w[base auth] => base, %w[head auth] => head }, applied)
     got = rows.first.last
     next if got == expected && failed == expected_failed
 
-    failures << "auth at #{head_nogc} w/o GC with mruby #{versions.inspect} gave #{got.inspect} (failed #{failed}), " \
+    failures << "auth at #{head_judged} w/o GC with mruby #{versions.inspect} gave #{got.inspect} (failed #{failed}), " \
                 "expected #{expected.inspect} (failed #{expected_failed})"
   end
   # The boundary: a change equal to the allowance is accepted, one above it is not.
@@ -901,7 +1082,7 @@ def self_test_accepted_pull_request(builds, ok, names, file)
     failures << "pull_request_from_env(#{env.inspect}) said #{e.message.inspect}, expected #{(message || expected_pr).inspect}" unless message && e.message.include?(message)
   end
   scenario = Scenario.new(name: 'auth', mock: [])
-  base = ok.merge(nogc_per_request: 11_459.0)
+  base = ok.merge(noconst_per_request: 11_459.0)
   accepted_766 = 'ok (accepted: pull request #766 to next, +6%)'
   [
     # head w/o GC, base and head mruby, the pull request, expected verdict, expected failed
@@ -915,14 +1096,14 @@ def self_test_accepted_pull_request(builds, ok, names, file)
     [12_145.0, %w[4.0.0 4.1.0], %w[next 766], accepted_766, false],              # the pull-request line, not mruby's 8%
     [12_300.0, %w[4.0.0 4.1.0], %w[next 766], 'FAIL', true],                     # +7.34%: within 8%, above 6%
     [12_300.0, %w[4.0.0 4.1.0], %w[next 767], 'ok (accepted: mruby 4.0.0→4.1.0, +8%)', false]
-  ].each do |head_nogc, versions, pr, expected, expected_failed|
-    head = ok.merge(nogc_per_request: head_nogc)
+  ].each do |head_judged, versions, pr, expected, expected_failed|
+    head = ok.merge(noconst_per_request: head_judged)
     applied = accepted_for(entries, { 'mruby-version' => versions, 'pull-request' => pr })
     _header, rows, _notes, failed = summarize(builds, [scenario], { %w[base auth] => base, %w[head auth] => head }, applied)
     got = rows.first.last
     next if got == expected && failed == expected_failed
 
-    failures << "auth at #{head_nogc} w/o GC with mruby #{versions.inspect} and pull request #{pr.inspect} gave " \
+    failures << "auth at #{head_judged} w/o GC with mruby #{versions.inspect} and pull request #{pr.inspect} gave " \
                 "#{got.inspect} (failed #{failed}), expected #{expected.inspect} (failed #{expected_failed})"
   end
   # The pull-request line applies whichever line comes first in the file.
@@ -940,11 +1121,18 @@ def self_test_accepted_pull_request(builds, ok, names, file)
   failures
 end
 
+# Whether the mruby of a build has a constant cache (mruby.h; nil when the
+# header is not there).
+def const_cache?(build)
+  path = File.join(build.dir, 'tree/mruby/include/mruby.h')
+  File.exist?(path) ? File.read(path).include?('MRB_CONST_CACHE_SIZE') : nil
+end
+
 def measure(build, scenario)
   nginx = NginxUnderCallgrind.new(build, scenario)
   mock = scenario.mock && MockLLM::Child.new(MOCK_PORT, scenario.mock,
                                              File.join(build.log_dir, "mock.#{scenario.name}.log"))
-  result = { problems: [] }
+  result = { problems: [], const_cache: const_cache?(build) }
   dump = client = nil
   started = monotonic
   begin
@@ -967,6 +1155,9 @@ def measure(build, scenario)
     result.merge!(profile, wakes: wakes,
                            ir_per_request: profile[:ir].to_f / N,
                            nogc_per_request: (profile[:ir] - profile[:gc_ir]).to_f / N,
+                           noconst_per_request: noconst_ir(profile).to_f / N,
+                           const_unlisted_per_request: profile[:const_unlisted].transform_values { |n| n.to_f / N },
+                           const_ir_per_request: profile[:const_ir].to_f / N,
                            gc_calls_per_1000: profile[:gc_calls] * 1000.0 / N,
                            recorded_per_request: profile[:recorded_calls].transform_values { |n| n.to_f / N })
   rescue PerfError, MockLLM::Child::Error, Client::Timeout, SystemCallError, IOError => e
@@ -1196,10 +1387,10 @@ def summarize(builds, scenarios, results, accepted = {})
     if builds.size == 1
       r = rs.first
       rows << if ok.first
-                [scenario.name, fmt_ir(r[:ir_per_request]), fmt_ir(r[:nogc_per_request]), gc_share(r),
+                [scenario.name, fmt_ir(r[:ir_per_request]), fmt_ir(r[:nogc_per_request]), fmt_ir(r[:noconst_per_request]), gc_share(r),
                  format('%.1f', r[:gc_calls_per_1000]), 'ok']
               else
-                [scenario.name, '-', '-', '-', '-', 'ERROR']
+                [scenario.name, '-', '-', '-', '-', '-', 'ERROR']
               end
       failed ||= !ok.first
       next
@@ -1210,16 +1401,19 @@ def summarize(builds, scenarios, results, accepted = {})
       compared += 1
       total = percent(base[:ir_per_request], head[:ir_per_request])
       nogc = percent(base[:nogc_per_request], head[:nogc_per_request])
-      v = accepted_verdict(nogc, accepted[scenario.name])
+      noconst = percent(base[:noconst_per_request], head[:noconst_per_request])
+      judged_on = judged_key(base, head) == :nogc_per_request ? 'w/o GC' : 'w/o GC/const'
+      v = accepted_verdict(judged_on == 'w/o GC' ? nogc : noconst, accepted[scenario.name])
       failed ||= v == 'FAIL'
       rows << [scenario.name, fmt_ir(base[:ir_per_request]), fmt_ir(head[:ir_per_request]), fmt_change(total),
                fmt_ir(base[:nogc_per_request]), fmt_ir(head[:nogc_per_request]), fmt_change(nogc),
-               "#{gc_share(base)}/#{gc_share(head)}", v]
+               fmt_ir(base[:noconst_per_request]), fmt_ir(head[:noconst_per_request]), fmt_change(noconst),
+               "#{gc_share(base)}/#{gc_share(head)}", judged_on, v]
     elsif ok.last && base[:unexpected_response] && base[:problems].count { |p| !p.match?(MRB_RUN_FAILED_LINE) } == 1
-      rows << [scenario.name, '-', '-', '-', '-', '-', '-', '-', 'n/a (base: unexpected response)']
+      rows << [scenario.name, '-', '-', '-', '-', '-', '-', '-', '-', '-', '-', '-', 'n/a (base: unexpected response)']
     else
       failed = true
-      rows << [scenario.name, '-', '-', '-', '-', '-', '-', '-', 'ERROR']
+      rows << [scenario.name, '-', '-', '-', '-', '-', '-', '-', '-', '-', '-', '-', 'ERROR']
     end
   end
   if builds.size == 2 && compared.zero?
@@ -1227,12 +1421,44 @@ def summarize(builds, scenarios, results, accepted = {})
     notes << 'perf: no scenario was compared'
   end
   header = if builds.size == 1
-             ['scenario', 'Ir/req', 'Ir/req w/o GC', 'GC share', 'GC calls/1000 req', 'result']
+             ['scenario', 'Ir/req', 'Ir/req w/o GC', 'Ir/req w/o GC/const', 'GC share', 'GC calls/1000 req', 'result']
            else
              ['scenario', "#{builds[0].label} Ir/req", "#{builds[1].label} Ir/req", 'change',
-              "#{builds[0].label} w/o GC", "#{builds[1].label} w/o GC", 'change w/o GC', 'GC share', 'result']
+              "#{builds[0].label} w/o GC", "#{builds[1].label} w/o GC", 'change w/o GC',
+              "#{builds[0].label} w/o GC/const", "#{builds[1].label} w/o GC/const", 'change w/o GC/const', 'GC share',
+              'judged', 'result']
            end
   [header, rows, notes, failed]
+end
+
+# The number that judges a scenario: w/o GC/const, or w/o GC where the
+# misses may come from a clear of mruby's constant cache in the head
+# (CONST_CACHE_CLEARS; judged_reason).
+def judged_key(base, head)
+  judged_reason(base, head) ? :nogc_per_request : :noconst_per_request
+end
+
+# Why a scenario is judged w/o GC, or nil when it is judged w/o GC/const.
+# A lookup that a clear made miss costs the code that clears, so the
+# lookups count when the head clears the cache more often than the base,
+# and when the head clears it at all and misses more lookups than the base
+# (a lookup that the head adds after a clear that both builds make misses
+# on every request). Misses without a clear in the head come from the
+# layout of the ireps (CONST_LOOKUP_FUNCTIONS).
+#
+# mruby before 4.0 has no constant cache: every lookup calls mrb_vm_const_get,
+# so the lookups of such a build are not misses, and leaving them out on one
+# side would compare two different things.
+def judged_reason(base, head)
+  return 'one build has an mruby without a constant cache' if [base, head].any? { |r| r[:const_cache] == false }
+
+  clears, misses = %i[const_clears const_misses].map do |key|
+    [base, head].map { |r| (r[:recorded_per_request] || {})[key].to_f }
+  end
+  return 'head clears the constant cache of mruby more often' if clears[1] - clears[0] >= 0.005
+  return 'head clears the constant cache of mruby and misses more lookups' if clears[1] >= 0.005 && misses[1] - misses[0] >= 0.005
+
+  nil
 end
 
 # Lines with the calls per request of RECORDED_FUNCTIONS, which are not
@@ -1249,7 +1475,7 @@ def recorded_lines(builds, scenarios, results)
     values = RECORDED_FUNCTIONS.keys.map do |key|
       "#{key} #{rs.map { |r| format('%.2f', r[:recorded_per_request][key]) }.join('/')}"
     end
-    lines << "perf:   #{scenario.name}: #{values.join(', ')}#{non_buffered_effect(rs)}"
+    lines << "perf:   #{scenario.name}: #{values.join(', ')}#{non_buffered_effect(rs)}#{const_miss_effect(rs)}#{const_cost_line(rs)}"
   end
   lines
 end
@@ -1264,10 +1490,52 @@ def non_buffered_effect(rs)
   return '' if diff.abs < 0.005
 
   ir = diff * NON_BUFFERED_CALL_IR
-  share = ir / rs[0][:nogc_per_request] * 100.0
-  note = format(' (non_buffered_calls %+.2f per request: about %+.0f Ir, %+.2f%% of base w/o GC', diff, ir, share)
+  share = ir / rs[0][:noconst_per_request] * 100.0
+  note = format(' (non_buffered_calls %+.2f per request: about %+.0f Ir, %+.2f%% of base w/o GC/const', diff, ir, share)
   note += '; the change of this scenario may come from when the response arrived' if share.abs >= WARN_PERCENT / 2
   "#{note})"
+end
+
+# The note of recorded_lines on the difference of const_misses between base
+# and head ("" with one build or no difference): the Ir of the constant
+# lookups that the judged number leaves out, as a share of the base w/o
+# GC/const; from half of PERF_WARN_PERCENT on, the line says that more (or
+# fewer) lookups of head miss the constant cache. The misses depend on where
+# the ireps were allocated (CONST_LOOKUP_FUNCTIONS), so a change of the code
+# can move them, as can another run of the same code.
+def const_miss_effect(rs)
+  return '' unless rs.size == 2
+
+  base, head = rs.map { |r| r[:recorded_per_request][:const_misses].to_f }
+  diff = head - base
+  return '' if diff.abs < 0.005
+
+  ir = rs[1][:const_ir_per_request].to_f - rs[0][:const_ir_per_request].to_f
+  share = ir / rs[0][:noconst_per_request] * 100.0
+  note = format(' (const_misses %+.2f per request: %+.0f Ir, %+.2f%% of base w/o GC/const, not judged', diff, ir, share)
+  if share.abs >= WARN_PERCENT / 2
+    note += "; #{share.positive? ? 'more' : 'fewer'} constant lookups of head miss the constant cache of mruby"
+  end
+  "#{note})"
+end
+
+# The part of a line of recorded_lines on the cost of the constant lookups
+# ("" when there is none): the Ir per request that w/o GC/const leaves out
+# in each build, the calls of mrb_vm_const_get that it does not leave out
+# (const_unlisted), and why the scenario is judged w/o GC when the head
+# clears the constant cache more often, or clears it and misses more lookups
+# (judged_reason).
+def const_cost_line(rs)
+  parts = []
+  const = rs.map { |r| r[:const_ir_per_request].to_f }
+  parts << "const lookups #{const.map { |v| format('%.0f', v) }.join('/')} Ir" if const.any?(&:positive?)
+  unlisted = rs.map { |r| r[:const_unlisted_per_request] || {} }
+  unlisted.flat_map(&:keys).uniq.sort.each do |name|
+    parts << "not subtracted: #{name} #{unlisted.map { |u| format('%.0f', u.fetch(name, 0)) }.join('/')} Ir"
+  end
+  reason = rs.size == 2 && judged_reason(*rs)
+  parts << "#{reason}: judged w/o GC" if reason
+  parts.empty? ? '' : " [#{parts.join('; ')}]"
 end
 
 # The reasons of the failed measurements, by scenario: { name => ["base: ...", ...] }.
@@ -1290,7 +1558,9 @@ def write_step_summary(header, rows, notes, reasons, accepted_lines = [])
     f.puts "|#{header.map { '---' }.join('|')}|"
     rows.each { |row| f.puts "| #{row.join(' | ')} |" }
     f.puts
-    f.puts "WARN from #{WARN_PERCENT}% and FAIL from #{FAIL_PERCENT}% more Ir per request without the GC."
+    f.puts "WARN from #{WARN_PERCENT}% and FAIL from #{FAIL_PERCENT}% more Ir per request on the number in the column judged " \
+           '(w/o GC/const, or w/o GC where the head clears the constant cache more often, or clears it and misses ' \
+           'more lookups, or where one build has an mruby without a constant cache).'
     accepted_lines.each { |line| f.puts "\n#{line}" }
     notes.each { |note| f.puts "\n**#{note}**" }
     next if reasons.empty?
@@ -1427,7 +1697,7 @@ scenarios.each do |scenario|
     r = measure(b, scenario)
     results[[b.label, scenario.name]] = r
     detail = if r[:problems].empty?
-               format('%.1f Ir/req, %.1f w/o GC, %s', r[:ir_per_request], r[:nogc_per_request],
+               format('%.1f Ir/req, %.1f w/o GC, %.1f w/o GC/const, %s', r[:ir_per_request], r[:nogc_per_request], r[:noconst_per_request],
                       r[:recorded_per_request].map { |k, v| format('%s %.2f/req', k, v) }.join(', '))
              else
                'ERROR'
@@ -1442,7 +1712,11 @@ problems = results.reject { |_k, r| r[:problems].empty? }.flat_map do |(label, n
   ["#{name} (#{label}):", *r[:problems].map { |p| "  #{p}" }]
 end
 report = ["perf: N=#{N} WARMUP=#{WARMUP}; Ir per request of nginx; " \
-          "WARN from #{WARN_PERCENT}%, FAIL from #{FAIL_PERCENT}% on the number without GC", *gem_lines,
+          "WARN from #{WARN_PERCENT}%, FAIL from #{FAIL_PERCENT}% on the number in the column judged: " \
+          'w/o GC/const (Ir/req minus the GC and the constant lookups that missed the cache), or w/o GC (minus the ' \
+          'GC only) where the head clears the constant cache more often, or clears it and misses more lookups ' \
+          '(const_clears, const_misses), or where one build has an mruby without a constant cache',
+          *gem_lines,
           *accepted_lines, '', *lines]
 report += ['', *notes] unless notes.empty?
 report += ['', *recorded_lines(builds, scenarios, results)]

@@ -9,6 +9,8 @@
 NUM_THREADS?= 1
 MAKEFLAGS=-j $(NUM_THREADS)
 RAKE=rake -j $(NUM_THREADS)
+# Lets a build_config.rb that was written for mruby 3.3 build mruby 4.1.
+RAKE_V2_BUILD=-r $(NGX_MRUBY_ROOT)/mrbgems/v2-build.rb
 
 NGX_MRUBY_ROOT=$(shell pwd)
 NGX_SRC_ROOT=@NGX_SRC_ROOT@
@@ -91,11 +93,11 @@ build_mruby: $(MRUBY_BUILD_DEPEND_TARGETS)
 	elif [ -d .git ]; then \
 		git log -1 --format="%H" mruby > .mruby_version; \
 	fi
-	(cd $(MRUBY_ROOT) && $(RAKE) MRUBY_CONFIG=$(NGX_MRUBY_ROOT)/build_config.rb NGX_MRUBY_CFLAGS="$(NGX_MRUBY_CFLAGS)" NGX_MRUBY_LDFLAGS="$(NGX_MRUBY_LDFLAGS)")
+	(cd $(MRUBY_ROOT) && $(RAKE) $(RAKE_V2_BUILD) MRUBY_CONFIG=$(NGX_MRUBY_ROOT)/build_config.rb NGX_MRUBY_CFLAGS="$(NGX_MRUBY_CFLAGS)" NGX_MRUBY_LDFLAGS="$(NGX_MRUBY_LDFLAGS)")
 
 clean_mruby:
 	rm -f .mruby_version	
-	(cd $(MRUBY_ROOT) && $(RAKE) MRUBY_CONFIG=$(NGX_MRUBY_ROOT)/build_config.rb deep_clean && rm -rf build)
+	(cd $(MRUBY_ROOT) && $(RAKE) $(RAKE_V2_BUILD) MRUBY_CONFIG=$(NGX_MRUBY_ROOT)/build_config.rb deep_clean && rm -rf build)
 
 $(MRUBY_MAK_FILE): build_mruby
 

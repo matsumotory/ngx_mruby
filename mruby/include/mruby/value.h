@@ -55,8 +55,6 @@ typedef uint8_t mrb_bool;
 # endif
 #endif
 
-struct mrb_state;
-
 #if defined _MSC_VER && _MSC_VER < 1800
 # define PRIo64 "llo"
 # define PRId64 "lld"
@@ -94,11 +92,14 @@ struct mrb_state;
 # define MRB_PRIx PRIx32
 #endif
 
-#ifdef MRB_ENDIAN_BIG
-# define MRB_ENDIAN_LOHI(a,b) a b
-#else
-# define MRB_ENDIAN_LOHI(a,b) b a
-#endif
+#define MRB_FLAGS_MASK(shift, width)    (~(~0U << (width)) << (shift))
+#define MRB_FLAGS_GET(b, s, w)          (((b) >> (s)) & MRB_FLAGS_MASK(0, w))
+#define MRB_FLAGS_SET(b, s, w, n)       ((b) = MRB_FLAGS_ZERO(b, s, w) | MRB_FLAGS_MAKE(s, w, n))
+#define MRB_FLAGS_ZERO(b, s, w)         ((b) & ~MRB_FLAGS_MASK(s, w))
+#define MRB_FLAGS_MAKE(s, w, n)         (((n) & MRB_FLAGS_MASK(0, w)) << (s))
+#define MRB_FLAG_ON(b, s)               ((b) |= MRB_FLAGS_MASK(s, 1))
+#define MRB_FLAG_OFF(b, s)              ((b) &= ~MRB_FLAGS_MASK(s, 1))
+#define MRB_FLAG_CHECK(b, s)            (!!((b) & MRB_FLAGS_MASK(s, 1)))
 
 MRB_API mrb_bool mrb_read_int(const char *p, const char *e, char **endp, mrb_int *np);
 /* obsolete; do not use mrb_int_read() */
@@ -112,7 +113,62 @@ MRB_API double mrb_float_read(const char *p, char **endp);
 #else
   typedef double mrb_float;
 #endif
+
+#ifndef MRB_WORD_BOXING
+/* A NaN is equal to nothing at all, its own operand included, so `==` can
+   never find one and a container searching for the NaN it holds has only the
+   object to go by. Where a Float is a value and not an object, which is every
+   boxing but `boxing_word.h`, there is no object to be had: what tells one NaN
+   from another has to be carried by the NaN itself, and the only room for it
+   is the payload, which no arithmetic reads. Each NaN made takes a count
+   there.
+
+   The count is given every bit the payload can spare, which is what puts a
+   wrap out of reach: 51 bits where the boxing leaves that many, 48 where the
+   nan-boxing tag begins. Two NaNs made that far apart do hold the same bits.
+   `MRB_USE_FLOAT32` is the one build where the bound is a near one, its
+   payload being 22 bits and nothing more. `boxing_word.h` needs no count at
+   all: a NaN is an object there, and two objects are never one. */
+#ifdef MRB_NAN_BOXING
+/* bit 48 is where the tag saying which nan-boxed value this is begins */
+# define MRB_NAN_SERIAL_MAX UINT64_C(0xffffffffffff)
+#elif defined(MRB_USE_FLOAT32)
+  typedef uint32_t mrb_float_bits;
+# define MRB_NAN_SERIAL_MAX 0x3fffff  /* the whole payload under the quiet bit */
+# define MRB_NAN_QUIET_BIT  0x400000
+#else
+  typedef uint64_t mrb_float_bits;
+# define MRB_NAN_SERIAL_MAX UINT64_C(0x7ffffffffffff)
+# define MRB_NAN_QUIET_BIT  UINT64_C(0x8000000000000)
 #endif
+
+/* The count lives in `mrb_state`, whose layout is not known here: this header
+   is where `mrb_float_value()` expands the boxing's own float macro, and that
+   is above the definition of the struct. */
+MRB_API uint64_t mrb_nan_serial_next(mrb_state *mrb);
+
+#ifndef MRB_NAN_BOXING
+/* `boxing_nan.h` writes the count into a pattern it builds itself, so what
+   follows is for the boxing that has a whole Float to put it in. */
+static inline mrb_float
+mrb_nan_serialize(mrb_float f, uint64_t n)
+{
+  union { mrb_float f; mrb_float_bits u; } x;
+
+  x.f = f;
+  /* The quiet bit is set as well because that is what keeps the pattern a
+     NaN. A signaling NaN can carry every bit it has inside the field the
+     count takes, and clearing those for a count of zero would leave the
+     exponent alone, which is an infinity. Quieting is what arithmetic reading
+     such a NaN does with it anyway. */
+  x.u = (x.u & ~(mrb_float_bits)MRB_NAN_SERIAL_MAX) |
+        (mrb_float_bits)MRB_NAN_QUIET_BIT |
+        (mrb_float_bits)(n & MRB_NAN_SERIAL_MAX);
+  return x.f;
+}
+#endif  /* MRB_NAN_BOXING */
+#endif  /* MRB_WORD_BOXING */
+#endif  /* MRB_NO_FLOAT */
 
 #if defined _MSC_VER && _MSC_VER < 1900
 MRB_API int mrb_msvc_vsnprintf(char *s, size_t n, const char *format, va_list arg);
@@ -131,7 +187,7 @@ static const unsigned int IEEE754_INFINITY_BITS_SINGLE = 0x7F800000;
 #endif
 
 #define MRB_VTYPE_FOREACH(f) \
-    /* mrb_vtype */     /* c type */        /* ruby class */ \
+    /* mrb_vtype */     /* C type */        /* Ruby class */ \
   f(MRB_TT_FALSE,       void,               "false") \
   f(MRB_TT_TRUE,        void,               "true") \
   f(MRB_TT_SYMBOL,      void,               "Symbol") \
@@ -143,16 +199,16 @@ static const unsigned int IEEE754_INFINITY_BITS_SINGLE = 0x7F800000;
   f(MRB_TT_OBJECT,      struct RObject,     "Object") \
   f(MRB_TT_CLASS,       struct RClass,      "Class") \
   f(MRB_TT_MODULE,      struct RClass,      "Module") \
-  f(MRB_TT_ICLASS,      struct RClass,      "iClass") \
   f(MRB_TT_SCLASS,      struct RClass,      "SClass") \
+  f(MRB_TT_HASH,        struct RHash,       "Hash") \
+  f(MRB_TT_CDATA,       struct RData,       "C data") \
+  f(MRB_TT_EXCEPTION,   struct RException,  "Exception") \
+  f(MRB_TT_ICLASS,      struct RClass,      "iClass") \
   f(MRB_TT_PROC,        struct RProc,       "Proc") \
   f(MRB_TT_ARRAY,       struct RArray,      "Array") \
-  f(MRB_TT_HASH,        struct RHash,       "Hash") \
   f(MRB_TT_STRING,      struct RString,     "String") \
   f(MRB_TT_RANGE,       struct RRange,      "Range") \
-  f(MRB_TT_EXCEPTION,   struct RException,  "Exception") \
   f(MRB_TT_ENV,         struct REnv,        "env") \
-  f(MRB_TT_CDATA,       struct RData,       "C data") \
   f(MRB_TT_FIBER,       struct RFiber,      "Fiber") \
   f(MRB_TT_STRUCT,      struct RArray,      "Struct") \
   f(MRB_TT_ISTRUCT,     struct RIStruct,    "istruct") \
@@ -160,7 +216,9 @@ static const unsigned int IEEE754_INFINITY_BITS_SINGLE = 0x7F800000;
   f(MRB_TT_COMPLEX,     struct RComplex,    "Complex") \
   f(MRB_TT_RATIONAL,    struct RRational,   "Rational") \
   f(MRB_TT_BIGINT,      struct RBigint,     "Integer") \
-  f(MRB_TT_BACKTRACE,   struct RBacktrace,  "backtrace")
+  f(MRB_TT_BACKTRACE,   struct RBacktrace,  "backtrace") \
+  f(MRB_TT_SET,         struct RSet,        "Set") \
+  f(MRB_TT_SVAR,        struct RSvar,       "svar")
 
 enum mrb_vtype {
 #define MRB_VTYPE_DEFINE(tt, type, name) tt,
@@ -312,7 +370,11 @@ struct RCptr {
 #endif
 #define mrb_test(o)   mrb_bool(o)
 #ifndef mrb_bigint_p
+#ifdef MRB_USE_BIGINT
 #define mrb_bigint_p(o) (mrb_type(o) == MRB_TT_BIGINT)
+#else
+#define mrb_bigint_p(o) FALSE
+#endif
 #endif
 
 /**
@@ -321,7 +383,8 @@ struct RCptr {
  * Takes a float and boxes it into an mrb_value
  */
 #ifndef MRB_NO_FLOAT
-MRB_INLINE mrb_value mrb_float_value(struct mrb_state *mrb, mrb_float f)
+MRB_INLINE mrb_value
+mrb_float_value(mrb_state *mrb, mrb_float f)
 {
   mrb_value v;
   (void) mrb;
@@ -331,7 +394,7 @@ MRB_INLINE mrb_value mrb_float_value(struct mrb_state *mrb, mrb_float f)
 #endif
 
 MRB_INLINE mrb_value
-mrb_cptr_value(struct mrb_state *mrb, void *p)
+mrb_cptr_value(mrb_state *mrb, void *p)
 {
   mrb_value v;
   (void) mrb;
@@ -342,14 +405,16 @@ mrb_cptr_value(struct mrb_state *mrb, void *p)
 /**
  * Returns an integer in Ruby.
  */
-MRB_INLINE mrb_value mrb_int_value(struct mrb_state *mrb, mrb_int i)
+MRB_INLINE mrb_value
+mrb_int_value(mrb_state *mrb, mrb_int i)
 {
   mrb_value v;
   SET_INT_VALUE(mrb, v, i);
   return v;
 }
 
-MRB_INLINE mrb_value mrb_fixnum_value(mrb_int i)
+MRB_INLINE mrb_value
+mrb_fixnum_value(mrb_int i)
 {
   mrb_value v;
   SET_FIXNUM_VALUE(v, i);
@@ -378,7 +443,8 @@ mrb_obj_value(void *p)
  * @return
  *      nil mrb_value object reference.
  */
-MRB_INLINE mrb_value mrb_nil_value(void)
+MRB_INLINE mrb_value
+mrb_nil_value(void)
 {
   mrb_value v;
   SET_NIL_VALUE(v);
@@ -388,7 +454,8 @@ MRB_INLINE mrb_value mrb_nil_value(void)
 /**
  * Returns false in Ruby.
  */
-MRB_INLINE mrb_value mrb_false_value(void)
+MRB_INLINE mrb_value
+mrb_false_value(void)
 {
   mrb_value v;
   SET_FALSE_VALUE(v);
@@ -398,7 +465,8 @@ MRB_INLINE mrb_value mrb_false_value(void)
 /**
  * Returns true in Ruby.
  */
-MRB_INLINE mrb_value mrb_true_value(void)
+MRB_INLINE mrb_value
+mrb_true_value(void)
 {
   mrb_value v;
   SET_TRUE_VALUE(v);
@@ -446,10 +514,9 @@ mrb_ro_data_p(const char *p)
   struct mach_header *mhp;
 #endif
   mhp = _NSGetMachExecuteHeader();
-  unsigned long textsize, datasize;
+  unsigned long textsize;
   char *text = (char*)getsegmentdata(mhp, SEG_TEXT, &textsize);
-  char *data = (char*)getsegmentdata(mhp, SEG_DATA, &datasize);
-  return text + textsize < p && p < data + datasize;
+  return text <= p && p < text + textsize;
 }
 #endif  /* Linux or macOS */
 #endif  /* MRB_NO_DEFAULT_RO_DATA_P */

@@ -71,6 +71,80 @@ assert("Set#dup") do
   assert_equal(Set[1,2], set2)
 end
 
+assert("Set#initialize_copy keeps the elements of an old receiver alive") do
+  # An old receiver takes young elements in one copy; without a barrier the
+  # next minor GCs free them while the receiver still holds them.
+  origin = [GC.generational_mode, GC.interval_ratio]
+  begin
+    GC.generational_mode = true
+    # A minor GC every GC_STEP_SIZE allocations, in a heap with many more
+    # free slots than that: a small heap runs out first, and the full GC that
+    # reclaims it marks the receiver. Pages stay while any slot is live, so
+    # one object kept in sixteen holds a heap grown with the GC off.
+    GC.interval_ratio = 100
+    GC.disable
+    ballast = Array.new(8192) { |i| s = "b" * 30; s if i % 8 == 0 }
+    GC.enable
+    copy_young = ->(t, n) {
+      s = Set.new
+      n.times { |i| s << "value#{i}" * 4 }
+      t.__send__(:initialize_copy, s)
+    }
+    target = Set.new
+    GC.start
+    copy_young.(target, 20)
+    100_000.times { "garbage" * 4 }
+    assert_equal 20, target.size
+    20.times { |i| assert_include target.to_a, "value#{i}" * 4 }
+    assert_equal 8192, ballast.size
+  ensure
+    GC.enable
+    GC.generational_mode, GC.interval_ratio = origin
+  end
+end
+
+assert("Set#^ keeps the elements of a result its initialize made old") do
+  # Set#^ copies the receiver into a new result in one go; a subclass's
+  # initialize can run GC and leave that result old, so without a barrier the
+  # next minor GCs free the copied elements while the result holds them.
+  origin = [GC.generational_mode, GC.interval_ratio]
+  klass = Class.new(Set) do
+    def initialize(*a)
+      super
+      h = $set_xor_hook
+      $set_xor_hook = nil
+      h.call if h
+    end
+  end
+  begin
+    GC.generational_mode = true
+    GC.interval_ratio = 100
+    GC.disable
+    ballast = Array.new(8192) { |i| s = "b" * 30; s if i % 8 == 0 }
+    GC.enable
+    recv = klass.new
+    recv << 0
+    other = klass.new
+    $set_xor_hook = -> {
+      GC.start
+      young = klass.new
+      20.times { |i| young << "value#{i}" * 4 }
+      recv.__send__(:initialize_copy, young)
+      young.clear
+    }
+    result = recv ^ other
+    recv.clear
+    100_000.times { "garbage" * 4 }
+    assert_equal 20, result.size
+    20.times { |i| assert_include result.to_a, "value#{i}" * 4 }
+    assert_equal 8192, ballast.size
+  ensure
+    $set_xor_hook = nil
+    GC.enable
+    GC.generational_mode, GC.interval_ratio = origin
+  end
+end
+
 assert("Set#size") do
   assert_equal(0, Set[].size)
   assert_equal(1, Set[nil].size)
@@ -507,6 +581,28 @@ assert("Set#+") do
   ret = set + [2,4,6]
   assert_false set.equal?(ret) # assert_not_same
   assert_equal(Set[1,2,3,4,6], ret)
+  assert_equal(Set[1,2,3], set, "original set should not be modified")
+
+  # Set + Set
+  set2 = Set[3, 4, 5]
+  assert_equal(Set[1, 2, 3, 4, 5], set + set2)
+
+  # Set + empty Set
+  assert_equal(set, set + Set[])
+
+  # empty Set + Set
+  assert_equal(set, Set[] + set)
+
+  # Set + Array with no common elements
+  assert_equal(Set[1, 2, 3, 4, 5], set + [4, 5])
+
+  # Set + self
+  assert_equal(set, set + set)
+
+  # with various object types
+  s1 = Set["a", "b", "c"]
+  s2 = Set["c", "d", "e"]
+  assert_equal(Set["a", "b", "c", "d", "e"], s1 + s2)
 end
 
 assert("Set#-") do
@@ -515,6 +611,28 @@ assert("Set#-") do
   ret = set - [2,4,6]
   assert_false set.equal?(ret) # assert_not_same
   assert_equal(Set[1,3], ret)
+  assert_equal(Set[1,2,3], set, "original set should not be modified")
+
+  # Set - Set
+  set2 = Set[3, 4, 5]
+  assert_equal(Set[1, 2], set - set2)
+
+  # Set - empty Set
+  assert_equal(set, set - Set[])
+
+  # empty Set - Set
+  assert_equal(Set[], Set[] - set)
+
+  # Set - Array with no common elements
+  assert_equal(set, set - [4, 5])
+
+  # Set - self
+  assert_equal(Set[], set - set)
+
+  # with various object types
+  s1 = Set["a", "b", "c"]
+  s2 = Set["b", "c", "d"]
+  assert_equal(Set["a"], s1 - s2)
 end
 
 assert("Set#&") do
@@ -523,6 +641,28 @@ assert("Set#&") do
   ret = set & [2,4,6]
   assert_false set.equal?(ret) # assert_not_same
   assert_equal(Set[2,4], ret)
+  assert_equal(Set[1, 2, 3, 4], set, "original set should not be modified")
+
+  # Set & Set
+  set2 = Set[3, 4, 5]
+  assert_equal(Set[3, 4], set & set2)
+
+  # Set & empty Set
+  assert_equal(Set[], set & Set[])
+
+  # empty Set & Set
+  assert_equal(Set[], Set[] & set)
+
+  # Set & Array with no common elements
+  assert_equal(Set[], set & [5, 6, 7])
+
+  # Set & self
+  assert_equal(set, set & set)
+
+  # with various object types
+  s1 = Set["a", "b", "c"]
+  s2 = Set["b", "c", "d"]
+  assert_equal(Set["b", "c"], s1 & s2)
 end
 
 assert("Set#^") do
@@ -627,6 +767,144 @@ end
 #  end
 #
 assert("Set#inspect") do
-  set = Set[1,2,3]
-  assert_equal("#<Set: {1, 2, 3}>", set.inspect)
+  set = Set[1,1,1]
+  assert_equal("Set[1]", set.inspect)
+end
+
+assert("Set operations with custom objects") do
+  class MySettable
+    attr_reader :val
+    def initialize(val)
+      @val = val
+    end
+
+    def hash
+      @val.hash
+    end
+
+    def eql?(other)
+      other.is_a?(self.class) && self.val.eql?(other.val)
+    end
+
+    def ==(other)
+      eql?(other)
+    end
+
+    def to_s
+      "MySettable(#{@val})"
+    end
+    alias inspect to_s
+  end
+
+  obj1 = MySettable.new(1)
+  obj2 = MySettable.new(2)
+  obj3 = MySettable.new(3)
+  obj4 = MySettable.new(4)
+
+  set1 = Set[obj1, obj2]
+  set2 = Set[obj2, obj3]
+
+  # Test for Set#+
+  set_union = set1 + set2
+  assert_equal(3, set_union.size)
+  assert_true(set_union.include?(obj1))
+  assert_true(set_union.include?(obj2))
+  assert_true(set_union.include?(obj3))
+
+  # Test for Set#-
+  set_diff = set1 - set2
+  assert_equal(1, set_diff.size)
+  assert_equal(obj1, set_diff.to_a[0])
+
+  # Test for Set#&
+  set_intersect = set1 & set2
+  assert_equal(1, set_intersect.size)
+  assert_equal(obj2, set_intersect.to_a[0])
+
+  # Test with an array of objects
+  arr = [obj2, obj4]
+  set_intersect_arr = set1 & arr
+  assert_equal(1, set_intersect_arr.size)
+  assert_equal(obj2, set_intersect_arr.to_a[0])
+end
+
+assert("Set#hash") do
+  set = Set[1, 2, 3]
+  assert_kind_of(Integer, set.hash)
+  hash = set.hash
+  assert_equal(hash, Set[3, 1, 2].hash)
+  assert_not_equal(hash, Set[1, 2, 4].hash)
+  assert_not_equal(hash, Set[].hash)
+end
+
+assert('Set reentrant mutation during #eql? is rejected, not a use-after-free') do
+  # A #hash/#eql? that adds to the same Set can trigger a rehash that frees the
+  # bucket array the probe is walking. The operation must raise rather than
+  # dereference the freed pointers (GHSA-4jw6-mq65-g3c8).
+  cls = Class.new do
+    attr_accessor :target, :armed
+    def hash; 42; end
+    def eql?(other)
+      if @armed
+        @armed = false
+        @target.add(:grow)   # crosses the small-table threshold -> rehash
+      end
+      false
+    end
+  end
+  s = Set.new
+  t = cls.new
+  t.target = s
+  s.add(t); s.add(1); s.add(2); s.add(3)
+  t.armed = true
+  assert_raise(RuntimeError) { s.include?(:probe) }
+end
+
+assert('Set - adding and deleting past the small-table mode') do
+  # The hash a Set is built on marks a deleted bucket rather than emptying
+  # it, and only the live count decides when to rebuild. A set that is grown
+  # and then has members added and removed one at a time therefore keeps its
+  # live count low while spending a fresh bucket on every turn, until no
+  # bucket is empty and the probe that stops on one has nothing to stop at.
+  # Reported for mrb_gc_register/unregister, which is the same table.
+  # Note this fails by not finishing rather than by answering wrongly.
+  s = Set.new
+  100.times { |i| s.add("seed#{i}") }
+  300.times do |i|
+    k = "fresh#{i}"
+    s.add(k)
+    s.delete(k)
+  end
+  assert_equal 100, s.size
+  assert_true s.include?("seed0")
+  assert_false s.include?("fresh0")
+end
+
+assert("Set#flatten keeps a nested set alive while an element's #hash runs") do
+  k = Class.new do
+    attr_accessor :outer
+    def hash
+      if @outer
+        o = @outer
+        @outer = nil
+        o.clear
+        GC.start
+      end
+      1
+    end
+    def eql?(o) = equal?(o)
+  end
+  e = k.new
+  outer = Set[Set.new([e, *(1..20).map { |i| "x#{i}" }])]
+  e.outer = outer
+  assert_equal 21, outer.flatten.size
+end
+
+assert('symbol GC keeps the symbols in a Set') do
+  s = Set["gc-set-element-#{1}".to_sym]
+
+  6000.times { |i| "gc-filler-set-element-#{i}".to_sym }
+  GC.start
+
+  assert_equal ["gc-set-element-1"], s.to_a.map(&:to_s)
 end

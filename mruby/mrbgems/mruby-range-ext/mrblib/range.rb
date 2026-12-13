@@ -4,7 +4,7 @@ class Range
   #    rng.first    -> obj
   #    rng.first(n) -> an_array
   #
-  # Returns the first object in the range, or an array of the first +n+
+  # Returns the first object in the range, or an array of the first `n`
   # elements.
   #
   #   (10..20).first     #=> 10
@@ -16,7 +16,7 @@ class Range
 
     raise ArgumentError, "wrong number of arguments (given #{args.length}, expected 1)" unless args.length == 1
     nv = args[0]
-    n = nv.__to_int
+    n = Integer.__ensure(nv)
     raise ArgumentError, "negative array size (or size too big)" unless 0 <= n
     ary = []
     each do |i|
@@ -33,10 +33,10 @@ class Range
   #    rng.last(n) -> an_array
   #
   # Returns the last object in the range,
-  # or an array of the last +n+ elements.
+  # or an array of the last `n` elements.
   #
-  # Note that with no arguments +last+ will return the object that defines
-  # the end of the range even if #exclude_end? is +true+.
+  # Note that with no arguments `last` will return the object that defines
+  # the end of the range even if #exclude_end? is `true`.
   #
   #   (10..20).last      #=> 20
   #   (10...20).last     #=> 20
@@ -48,11 +48,24 @@ class Range
 
     raise ArgumentError, "wrong number of arguments (given #{args.length}, expected 1)" unless args.length == 1
     nv = args[0]
-    n = nv.__to_int
+    n = Integer.__ensure(nv)
     raise ArgumentError, "negative array size (or size too big)" unless 0 <= n
-    return self.to_a.last(nv)
+    return self.to_a.last(n)
   end
 
+  ##
+  # call-seq:
+  #    rng.max                   -> obj
+  #    rng.max {|a,b| block }    -> obj
+  #
+  # Returns the maximum value in the range. Returns nil if the range is empty
+  # or excludes its end and the end is not an Integer. For non-numeric ranges
+  # or when a block is given, it delegates to Enumerable#max.
+  #
+  #   (10..20).max      #=> 20
+  #   (10...20).max     #=> 19
+  #   ('a'..'z').max    #=> "z"
+  #
   def max(&block)
     val = self.begin
     last = self.end
@@ -61,8 +74,8 @@ class Range
     raise RangeError, "cannot get the maximum of endless range" if last.nil?
 
     # fast path for numerics
-    if val.kind_of?(Numeric) && last.kind_of?(Numeric)
-      raise TypeError if exclude_end? && !last.kind_of?(Integer)
+    if Numeric === val && Numeric === last
+      raise TypeError if exclude_end? && !(Integer === last)
       return nil if val > last
       return nil if val == last && exclude_end?
 
@@ -75,6 +88,17 @@ class Range
     super()
   end
 
+  ##
+  # call-seq:
+  #    rng.min                   -> obj
+  #    rng.min {|a,b| block }    -> obj
+  #
+  # Returns the minimum value in the range. For non-numeric ranges or when
+  # a block is given, it delegates to Enumerable#min.
+  #
+  #   (10..20).min      #=> 10
+  #   ('a'..'z').min    #=> "a"
+  #
   def min(&block)
     val = self.begin
     last = self.end
@@ -85,7 +109,7 @@ class Range
     return val if last.nil?
 
     # fast path for numerics
-    if val.kind_of?(Numeric) && last.kind_of?(Numeric)
+    if Numeric === val && Numeric === last
       return nil if val > last
       return nil if val == last && exclude_end?
 
@@ -97,11 +121,18 @@ class Range
     super()
   end
 
-  # Compare two ranges and see if they overlap each other
-  #  (1..5).overlap?(4..6) # => true
-  #  (1..5).overlap?(7..9) # => false
+  ##
+  # call-seq:
+  #    rng.overlap?(other_range) -> true or false
+  #
+  # Returns true if self and other_range have at least one element in common,
+  # false otherwise.
+  #
+  #   (1..5).overlap?(4..6) #=> true
+  #   (1..5).overlap?(7..9) #=> false
+  #
   def overlap?(other)
-    raise TypeError, "argument must be a range" unless other.kind_of?(Range)
+    raise TypeError, "argument must be a range" unless Range === other
 
     self_begin = self.begin
     other_end = other.end

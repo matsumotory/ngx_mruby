@@ -1,4 +1,6 @@
-MRuby::Build.new do |conf|
+# mrbc only build in a dedicated build directory (build/mrbc) so it does not
+# clobber a normal host build.
+MRuby::Build.new('mrbc') do |conf|
   if ENV['VisualStudioVersion'] || ENV['VSINSTALLDIR']
     conf.toolchain :visualcpp
   else
@@ -7,5 +9,4 @@ MRuby::Build.new do |conf|
 
   conf.build_mrbc_exec
   conf.disable_libmruby
-  conf.disable_presym
 end

@@ -12,7 +12,6 @@
 #include <mruby/array.h>
 #include <mruby/hash.h>
 #include <mruby/internal.h>
-#include <mruby/presym.h>
 
 static const mrb_code call_iseq[] = {
   OP_CALL,
@@ -36,8 +35,9 @@ static const mrb_irep call_irep = {
   0,                                   /* refcnt */
 };
 
+mrb_alignas(8)
 static const struct RProc call_proc = {
-  NULL, NULL, MRB_TT_PROC, MRB_GC_RED, MRB_FL_OBJ_IS_FROZEN | MRB_PROC_SCOPE | MRB_PROC_STRICT,
+  NULL, MRB_TT_PROC, MRB_GC_RED, MRB_OBJ_IS_FROZEN, MRB_PROC_SCOPE | MRB_PROC_STRICT,
   { &call_irep }, NULL, { NULL }
 };
 
@@ -47,7 +47,7 @@ mrb_proc_new(mrb_state *mrb, const mrb_irep *irep)
   struct RProc *p;
   mrb_callinfo *ci = mrb->c->ci;
 
-  p = MRB_OBJ_ALLOC(mrb, MRB_TT_PROC, mrb->proc_class);
+  p = (struct RProc*)mrb_obj_alloc_core(mrb, MRB_TT_PROC, mrb->proc_class);
   if (ci) {
     struct RClass *tc = NULL;
 
@@ -71,20 +71,26 @@ mrb_proc_new(mrb_state *mrb, const mrb_irep *irep)
 struct REnv*
 mrb_env_new(mrb_state *mrb, struct mrb_context *c, mrb_callinfo *ci, int nstacks, mrb_value *stack, struct RClass *tc)
 {
+  /* A frame with an env is one a collection may have to record what it
+     carries for (gc_mark_children()), and that recording cannot allocate.
+     Asked for here, where allocating is allowed. */
+  mrb_svars_reserve(mrb, c);
   struct REnv *e;
-  mrb_int bidx = 1;
+  mrb_int bidx = 1; /* stack: [self, args..., keywords (if any), block] */
   int n = ci->n;
-  int nk = ci->nk;
+  int kw = ci->kw;
 
-  e = MRB_OBJ_ALLOC(mrb, MRB_TT_ENV, NULL);
+  e = (struct REnv*)mrb_obj_alloc_core(mrb, MRB_TT_ENV, NULL);
   e->c = tc;
   MRB_ENV_SET_LEN(e, nstacks);
   bidx += (n == 15) ? 1 : n;
-  bidx += (nk == 15) ? 1 : (2*nk);
+  bidx += kw;
+  mrb_assert(bidx >= 1 && bidx <= 16);
   MRB_ENV_SET_BIDX(e, bidx);
   e->mid = ci->mid;
   e->stack = stack;
   e->cxt = c;
+  MRB_ENV_COPY_FLAGS_FROM_CI(e, ci);
 
   return e;
 }
@@ -96,7 +102,8 @@ closure_setup(mrb_state *mrb, struct RProc *p)
   const struct RProc *up = p->upper;
   struct REnv *e = NULL;
 
-  if (ci && (e = mrb_vm_ci_env(ci)) != NULL) {
+  mrb_assert(ci != NULL);
+  if ((e = mrb_vm_ci_env(ci)) != NULL) {
     /* do nothing, because e is assigned already */
   }
   else if (up) {
@@ -127,6 +134,14 @@ mrb_closure_new(mrb_state *mrb, const mrb_irep *irep)
   return p;
 }
 
+/*
+ * Creates a new Proc object from a C function.
+ *
+ * mrb: The mruby state.
+ * func: The C function to create the Proc from.
+ *
+ * Returns a pointer to the new Proc object.
+ */
 MRB_API struct RProc*
 mrb_proc_new_cfunc(mrb_state *mrb, mrb_func_t func)
 {
@@ -141,6 +156,17 @@ mrb_proc_new_cfunc(mrb_state *mrb, mrb_func_t func)
   return p;
 }
 
+/*
+ * Creates a new Proc object from a C function with a new environment.
+ *
+ * mrb: The mruby state.
+ * func: The C function to create the Proc from.
+ * argc: The number of arguments to be stored in the environment.
+ * argv: The array of mrb_value to be stored in the environment.
+ *       These values are copied into the environment.
+ *
+ * Returns a pointer to the new Proc object.
+ */
 MRB_API struct RProc*
 mrb_proc_new_cfunc_with_env(mrb_state *mrb, mrb_func_t func, mrb_int argc, const mrb_value *argv)
 {
@@ -153,6 +179,9 @@ mrb_proc_new_cfunc_with_env(mrb_state *mrb, mrb_func_t func, mrb_int argc, const
   mrb_field_write_barrier(mrb, (struct RBasic*)p, (struct RBasic*)e);
   MRB_ENV_CLOSE(e);
 
+  /* A C frame owns no Ruby scope, so this env never carries the
+     special-variable slot (MRB_ENV_SVAR_P stays off; see internal.h) and
+     its stack is exactly the locals. */
   e->stack = (mrb_value*)mrb_malloc(mrb, sizeof(mrb_value) * argc);
   MRB_ENV_SET_LEN(e, argc);
 
@@ -169,12 +198,44 @@ mrb_proc_new_cfunc_with_env(mrb_state *mrb, mrb_func_t func, mrb_int argc, const
   return p;
 }
 
+/*
+ * Creates a new closure from a C function.
+ *
+ * This function creates a new Proc object that represents a C function
+ * along with an environment for a specified number of local variables.
+ * The local variables in the environment are initialized to nil.
+ *
+ * mrb: The mruby state.
+ * func: The C function to create the closure from.
+ * nlocals: The number of local variables to allocate space for in the
+ *          closure's environment.
+ *
+ * Returns a pointer to the new Proc object representing the closure.
+ */
 MRB_API struct RProc*
 mrb_closure_new_cfunc(mrb_state *mrb, mrb_func_t func, int nlocals)
 {
   return mrb_proc_new_cfunc_with_env(mrb, func, nlocals, NULL);
 }
 
+/*
+ * Retrieves a value from the environment of the currently executing C function Proc.
+ *
+ * This function is used within a C function that was wrapped into a Proc
+ * (e.g., using mrb_closure_new_cfunc or mrb_proc_new_cfunc_with_env)
+ * to access values stored in its associated environment.
+ *
+ * mrb: The mruby state.
+ * idx: The index of the value to retrieve from the C function's environment.
+ *      The index must be non-negative and less than the number of
+ *      environment entries (argc passed during creation).
+ *
+ * Returns the mrb_value stored at the specified index in the environment.
+ *
+ * Raises E_TYPE_ERROR if the currently executing Proc is not a C function
+ * or if it does not have an associated environment.
+ * Raises E_INDEX_ERROR if the provided index is out of bounds.
+ */
 MRB_API mrb_value
 mrb_proc_cfunc_env_get(mrb_state *mrb, mrb_int idx)
 {
@@ -197,7 +258,7 @@ mrb_proc_cfunc_env_get(mrb_state *mrb, mrb_int idx)
 }
 
 mrb_value
-mrb_proc_get_self(mrb_state *mrb, struct RProc *p, struct RClass **target_class_p)
+mrb_proc_get_self(mrb_state *mrb, const struct RProc *p, struct RClass **target_class_p)
 {
   if (MRB_PROC_CFUNC_P(p)) {
     *target_class_p = mrb->object_class;
@@ -220,7 +281,7 @@ mrb_proc_get_self(mrb_state *mrb, struct RProc *p, struct RClass **target_class_
 }
 
 void
-mrb_proc_copy(mrb_state *mrb, struct RProc *a, struct RProc *b)
+mrb_proc_copy(mrb_state *mrb, struct RProc *a, const struct RProc *b)
 {
   if (a->body.irep) {
     /* already initialized proc */
@@ -240,14 +301,12 @@ static mrb_value
 mrb_proc_s_new(mrb_state *mrb, mrb_value proc_class)
 {
   mrb_value blk;
-  mrb_value proc;
-  struct RProc *p;
 
   /* Calling Proc.new without a block is not implemented yet */
   mrb_get_args(mrb, "&!", &blk);
-  p = MRB_OBJ_ALLOC(mrb, MRB_TT_PROC, mrb_class_ptr(proc_class));
+  struct RProc *p = MRB_OBJ_ALLOC(mrb, MRB_TT_PROC, mrb_class_ptr(proc_class));
   mrb_proc_copy(mrb, p, mrb_proc_ptr(blk));
-  proc = mrb_obj_value(p);
+  mrb_value proc = mrb_obj_value(p);
   mrb_funcall_with_block(mrb, proc, MRB_SYM(initialize), 0, NULL, proc);
   if (!MRB_PROC_STRICT_P(p) &&
       mrb->c->ci > mrb->c->cibase && MRB_PROC_ENV(p) == mrb->c->ci[-1].u.env) {
@@ -271,6 +330,14 @@ mrb_proc_init_copy(mrb_state *mrb, mrb_value self)
 
   check_proc(mrb, proc);
   mrb_proc_copy(mrb, mrb_proc_ptr(self), mrb_proc_ptr(proc));
+  /* A copied Proc is always treated as an orphan block: it cannot
+     `break` / `return` from the original yielding method.  This is
+     stricter than CRuby (which only marks the copy orphan once the
+     original becomes orphan), but matches mruby's memory-first
+     design — tracking the original via a back pointer would grow
+     RProc and the GC mark set.  See limitations.md for the spec
+     divergence note. */
+  mrb_proc_ptr(self)->flags |= MRB_PROC_ORPHAN;
   return self;
 }
 
@@ -286,14 +353,27 @@ mrb_proc_eql(mrb_state *mrb, mrb_value self, mrb_value other)
   if (mrb_type(self) != MRB_TT_PROC) return FALSE;
   if (mrb_type(other) != MRB_TT_PROC) return FALSE;
 
-  struct RProc *p1 = mrb_proc_ptr(self);
-  struct RProc *p2 = mrb_proc_ptr(other);
+  const struct RProc *p1 = mrb_proc_ptr(self);
+  const struct RProc *p2 = mrb_proc_ptr(other);
+
+  /* Follow alias chains to get the real procs */
+  while (p1 && MRB_PROC_ALIAS_P(p1)) {
+    p1 = p1->upper;
+  }
+  while (p2 && MRB_PROC_ALIAS_P(p2)) {
+    p2 = p2->upper;
+  }
+
+  /* If either pointer is NULL after following aliases, they can't be equal */
+  if (!p1 || !p2) return FALSE;
+
   if (MRB_PROC_CFUNC_P(p1)) {
-    if (!MRB_PROC_CFUNC_P(p1)) return FALSE;
+    if (!MRB_PROC_CFUNC_P(p2)) return FALSE;
     if (p1->body.func != p2->body.func) return FALSE;
   }
   else if (MRB_PROC_CFUNC_P(p2)) return FALSE;
   else if (p1->body.irep != p2->body.irep) return FALSE;
+  else if (MRB_PROC_ENV(p1) != MRB_PROC_ENV(p2)) return FALSE;
   return TRUE;
 }
 
@@ -306,8 +386,8 @@ proc_eql(mrb_state *mrb, mrb_value self)
 static mrb_value
 proc_hash(mrb_state *mrb, mrb_value self)
 {
-  struct RProc *p = mrb_proc_ptr(self);
-  return mrb_int_value(mrb, (mrb_int)(((intptr_t)p->body.irep)^MRB_TT_PROC));
+  const struct RProc *p = mrb_proc_ptr(self);
+  return mrb_int_value(mrb, (mrb_int)((intptr_t)p->body.irep^((intptr_t)MRB_PROC_ENV(p)>>2)^MRB_TT_PROC));
 }
 
 /* 15.3.1.2.6  */
@@ -316,21 +396,20 @@ proc_hash(mrb_state *mrb, mrb_value self)
  * call-seq:
  *   lambda { |...| block }  -> a_proc
  *
- * Equivalent to <code>Proc.new</code>, except the resulting Proc objects
+ * Equivalent to `Proc.new`, except the resulting Proc objects
  * check the number of parameters passed when called.
  */
 static mrb_value
 proc_lambda(mrb_state *mrb, mrb_value self)
 {
   mrb_value blk;
-  struct RProc *p;
 
   mrb_get_args(mrb, "&", &blk);
   if (mrb_nil_p(blk)) {
     mrb_raise(mrb, E_ARGUMENT_ERROR, "tried to create Proc object without a block");
   }
   check_proc(mrb, blk);
-  p = mrb_proc_ptr(blk);
+  const struct RProc *p = mrb_proc_ptr(blk);
   if (!MRB_PROC_STRICT_P(p)) {
     struct RProc *p2 = MRB_OBJ_ALLOC(mrb, MRB_TT_PROC, p->c);
     mrb_proc_copy(mrb, p2, p);
@@ -348,8 +427,28 @@ mrb_proc_arity(const struct RProc *p)
   mrb_aspec aspec;
   int ma, op, ra, pa, arity;
 
+  /* Resolve alias procs first: an alias carries body.mid (a symbol), not an
+     irep, with `upper` pointing at the original proc. Without this the irep
+     branch below reads body.mid as an mrb_irep* and dereferences it -> SEGV.
+     Mirrors the guard already present in mrb_proc_source_location / mrb_proc_eql. */
+  while (p && MRB_PROC_ALIAS_P(p)) {
+    p = p->upper;
+  }
+  if (!p) return 0;
+
   if (MRB_PROC_CFUNC_P(p)) {
-    /* TODO cfunc aspec not implemented yet */
+    uint32_t caspec_bits = p->flags & MRB_PROC_CASPEC_MASK;
+    if (caspec_bits != 0) {
+      aspec = mrb_proc_decompress_caspec(caspec_bits);
+      ma = MRB_ASPEC_REQ(aspec);
+      op = MRB_ASPEC_OPT(aspec);
+      ra = MRB_ASPEC_REST(aspec);
+      pa = MRB_ASPEC_POST(aspec);
+      return ra || op ? -(ma + pa + 1) : ma + pa;
+    }
+    if (MRB_PROC_NOARG_P(p)) {
+      return 0;
+    }
     return -1;
   }
 
@@ -377,19 +476,15 @@ mrb_proc_arity(const struct RProc *p)
 mrb_value
 mrb_proc_local_variables(mrb_state *mrb, const struct RProc *proc)
 {
-  const mrb_irep *irep;
-  mrb_value vars;
-  size_t i;
-
   if (proc == NULL || MRB_PROC_CFUNC_P(proc)) {
     return mrb_ary_new(mrb);
   }
-  vars = mrb_hash_new(mrb);
+  mrb_value vars = mrb_hash_new(mrb);
   while (proc) {
     if (MRB_PROC_CFUNC_P(proc)) break;
-    irep = proc->body.irep;
+    const mrb_irep *irep = proc->body.irep;
     if (irep->lv) {
-      for (i = 0; i + 1 < irep->nlocals; i++) {
+      for (size_t i = 0; i + 1 < irep->nlocals; i++) {
         if (irep->lv[i]) {
           mrb_sym sym = irep->lv[i];
           const char *name = mrb_sym_name(mrb, sym);
@@ -460,8 +555,21 @@ mrb_proc_merge_lvar(mrb_state *mrb, mrb_irep *irep, struct REnv *env, int num, c
     mrb_raise(mrb, E_RUNTIME_ERROR, "unavailable local variable names");
   }
 
-  irep->lv = (mrb_sym*)mrb_realloc(mrb, (mrb_sym*)irep->lv, sizeof(mrb_sym) * (irep->nlocals + num));
-  env->stack = (mrb_value*)mrb_realloc(mrb, env->stack, sizeof(mrb_value) * (irep->nlocals + 1 /* self */ + num));
+  /* Only an env carrying the special-variable slot (see internal.h) has one
+     to keep: the new locals take the ground it stood on, so it is read off
+     the old stack and put back past the new ones. An env sized without it
+     grows by the locals alone and stays without it. */
+  mrb_bool has_svar = MRB_ENV_SVAR_P(env);
+  size_t old_len = (size_t)irep->nlocals;
+  size_t new_len = old_len + (size_t)num;
+  mrb_value svar = mrb_nil_value();
+
+  if (has_svar) svar = MRB_ENV_SVAR_SLOT(env->stack, old_len);
+  irep->lv = (mrb_sym*)mrb_realloc(mrb, (mrb_sym*)irep->lv, sizeof(mrb_sym) * (irep->nlocals - 1 /* self */ + num));
+  env->stack = (mrb_value*)mrb_realloc(mrb, env->stack,
+                                       has_svar ? MRB_ENV_SVAR_STACK_SIZE(new_len)
+                                                : sizeof(mrb_value) * new_len);
+  if (has_svar) MRB_ENV_SVAR_SLOT(env->stack, new_len) = svar;
 
   mrb_sym *destlv = (mrb_sym*)irep->lv + irep->nlocals - 1 /* self */;
   mrb_value *destst = env->stack + irep->nlocals;
@@ -484,6 +592,15 @@ mrb_proc_merge_lvar(mrb_state *mrb, mrb_irep *irep, struct REnv *env, int num, c
   MRB_ENV_SET_LEN(env, irep->nlocals);
 }
 
+/* ---------------------------*/
+static const mrb_mt_entry proc_rom_entries[] = {
+  MRB_MT_ENTRY(mrb_proc_init_copy, MRB_SYM(initialize_copy), MRB_ARGS_REQ(1) | MRB_MT_PRIVATE),
+  MRB_MT_ENTRY(proc_arity,         MRB_SYM(arity),        MRB_ARGS_NONE()),  /* 15.2.17.4.2 */
+  MRB_MT_ENTRY(proc_eql,           MRB_OPSYM(eq), MRB_ARGS_REQ(1)),
+  MRB_MT_ENTRY(proc_eql,           MRB_SYM_Q(eql), MRB_ARGS_REQ(1)),
+  MRB_MT_ENTRY(proc_hash,          MRB_SYM(hash),         MRB_ARGS_NONE()),  /* 15.2.17.4.2 */
+};
+
 void
 mrb_init_proc(mrb_state *mrb)
 {
@@ -493,15 +610,11 @@ mrb_init_proc(mrb_state *mrb)
   MRB_SET_INSTANCE_TT(pc, MRB_TT_PROC);
   MRB_UNDEF_ALLOCATOR(pc);
   mrb_define_class_method_id(mrb, pc, MRB_SYM(new), mrb_proc_s_new, MRB_ARGS_NONE()|MRB_ARGS_BLOCK());
-  mrb_define_method_id(mrb, pc, MRB_SYM(initialize_copy), mrb_proc_init_copy, MRB_ARGS_REQ(1));
-  mrb_define_method_id(mrb, pc, MRB_SYM(arity), proc_arity, MRB_ARGS_NONE()); /* 15.2.17.4.2 */
-  mrb_define_method_id(mrb, pc, MRB_OPSYM(eq), proc_eql, MRB_ARGS_REQ(1));
-  mrb_define_method_id(mrb, pc, MRB_SYM_Q(eql), proc_eql, MRB_ARGS_REQ(1));
-  mrb_define_method_id(mrb, pc, MRB_SYM(hash), proc_hash, MRB_ARGS_NONE()); /* 15.2.17.4.2 */
+  MRB_MT_INIT_ROM(mrb, pc, proc_rom_entries);
 
   MRB_METHOD_FROM_PROC(m, &call_proc);
   mrb_define_method_raw(mrb, pc, MRB_SYM(call), m);   /* 15.2.17.4.3 */
   mrb_define_method_raw(mrb, pc, MRB_OPSYM(aref), m); /* 15.2.17.4.1 */
 
-  mrb_define_method(mrb, mrb->kernel_module,       "lambda", proc_lambda, MRB_ARGS_NONE()|MRB_ARGS_BLOCK()); /* 15.3.1.3.27 */
+  mrb_define_module_function_id(mrb, mrb->kernel_module, MRB_SYM(lambda), proc_lambda, MRB_ARGS_NONE()|MRB_ARGS_BLOCK()); /* 15.3.1.3.27 */
 }

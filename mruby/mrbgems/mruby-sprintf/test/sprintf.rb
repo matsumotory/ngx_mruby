@@ -91,7 +91,215 @@ assert("String#% invalid format") do
   end
 end
 
-assert("String#% invalid format shared substring") do
-  fmt = ("x"*30+"%!")[0...-1]
-  assert_equal fmt, sprintf(fmt, "")
+assert("sprintf %g with high precision") do
+  # Regression test: precision values larger than double's significand
+  # used to cause out-of-bounds reads in fp_uscale's fixed_width().
+  skip unless Object.const_defined?(:Float)
+  assert_equal "7",                                                "%.*g" % [51, 7]
+  assert_equal "7.5",                                              "%.*g" % [51, 7.5]
+  assert_equal "7",                                                "%.51g" % 7.0
+  assert_equal "7." + "0" * 50,                                    "%#.51g" % 7.0
+  assert_equal "7",                                                "%.*g" % [1000, 7.0]
+end
+
+assert("sprintf with a prefix and an integer precision near INT_MAX") do
+  # The prefix takes the width below 0 before the precision comes off it,
+  # which once overflowed an int.  Where mrb_int is 32-bit the precision is
+  # then refused as too big; where it is wider the answer is a 2GB string,
+  # which is not something to build in a test (see the width test below for
+  # how the build is told).
+  assert_equal "0x001", sprintf("%#.3x", 1)
+  narrow =
+    begin
+      [][2 ** 31]
+      false
+    rescue RangeError
+      true
+    end
+  skip "mrb_int holds a precision of 2147483647" unless narrow
+  assert_raise(ArgumentError) { sprintf("%#.2147483647x", 1) }
+  assert_raise(ArgumentError) { sprintf("%+#.2147483647o", 1) }
+end
+
+assert("sprintf %s of String.allocate") do
+  assert_equal "[]", sprintf("[%s]", String.allocate)
+end
+
+assert("sprintf rejects an oversized float precision/width") do
+  # A precision/width near INT_MAX used to allocate ~2GB and overflow the
+  # formatter's int length into a negative memmove size, segfaulting on input
+  # like "%.2147483647e" (clusterfuzz). It must raise instead.
+  skip unless Object.const_defined?(:Float)
+  assert_raise(ArgumentError) { sprintf("%.2147483647e", 131072) }
+  assert_raise(ArgumentError) { sprintf("%2147483647e", 1.0) }
+  assert_raise(ArgumentError) { sprintf("%.2147483647f", 1.0) }
+  # ordinary precision/width still work
+  assert_equal "1.31072e+05", sprintf("%.5e", 131072.0)
+  if 1e39.infinite? then
+    # MRB_USE_FLOAT32 in effect: the nearest Float to 3.14 is
+    # 3.1400001049041748046875, and ten fixed digits of it are its own.
+    assert_equal "3.1400001049", sprintf("%.10f", 3.14)
+  else
+    assert_equal "3.1400000000", sprintf("%.10f", 3.14)
+  end
+end
+
+assert("sprintf with to_s mutating format string") do
+  # The to_s callback must not be able to invalidate sprintf's internal
+  # iteration pointers by mutating the format string.
+  fmt = "%s" + "B" * 200
+  mutator = Object.new
+  $sprintf_test_fmt = fmt
+  def mutator.to_s
+    $sprintf_test_fmt.replace("Z")
+    "ok"
+  end
+  result = sprintf(fmt, mutator)
+  assert_equal 202, result.length
+  assert_equal "ok", result[0, 2]
+  assert_equal "B" * 200, result[2..]
+end
+
+assert('sprintf("%c") with an integer that has no UTF-8 encoding') do
+  skip unless __ENCODING__ == "UTF-8"
+  # Nothing was written to the encoder's buffer for these, and %c used to emit
+  # whatever byte the stack happened to hold there.
+  assert_raise(ArgumentError) { sprintf("%c", 0x110000) }
+  assert_raise(ArgumentError) { sprintf("%c", -1) }
+  # A value that would land inside the Unicode range if it were truncated to
+  # 32 bits must not come out as the character it truncates to.
+  # The shift width comes from a variable because `1 << 32` written out is
+  # constant folded, and the fold fails while this file is compiled on
+  # MRB_INT32 without bigint, dropping every test in it.
+  shift = 32
+  wrapping = nil
+  wide = begin
+    wrapping = (1 << shift) + 0x41  # RangeError where mrb_int is 32 bits and bigint is absent
+    [][wrapping]                    # nil for an mrb_int index, RangeError for a big integer
+    true
+  rescue RangeError
+    false
+  end
+  # A big integer is not an mrb_int either: `%c` takes it down the branch for
+  # an argument that is not an integer and refuses it there, so the encoder
+  # never sees the value and the truncation this guards against never runs.
+  assert_raise(ArgumentError) { sprintf("%c", wrapping) } if wide
+end
+
+assert('sprintf("%c") with a UTF-16 surrogate') do
+  skip unless __ENCODING__ == "UTF-8"
+  # A surrogate has a spelling here even though it is not a character: CRuby
+  # writes these three bytes too, and refuses the value in Integer#chr rather
+  # than here. So what the encoder writes is wider than what the character
+  # scanner reads back, and the string it builds is not valid UTF-8.
+  assert_equal "\xED\xA0\x80", sprintf("%c", 0xD800)
+  assert_equal "\xED\xBF\xBF", sprintf("%c", 0xDFFF)
+  assert_equal "\xED\x9F\xBF", sprintf("%c", 0xD7FF)
+  assert_equal "\xEE\x80\x80", sprintf("%c", 0xE000)
+end
+
+assert('what the string sprintf builds claims') do
+  # The bytes go through: a byte-read argument lands in the result whole, and
+  # a byte-read format string lays its own bytes down as they are. The reading
+  # goes with them now: the format string's own reading is what the result is
+  # built with, and an argument read as bytes and going above ASCII hands it
+  # over the way any appended byte-read bytes do. Whether a string is read as
+  # bytes or as UTF-8 is only visible through mruby-encoding, so ask only
+  # where it is present.
+  skip unless "".respond_to?(:encoding)
+  skip unless __ENCODING__ == "UTF-8"
+  bin = 171.chr   # a byte spelling no character, read as bytes
+  assert_equal [171], ("%s" % [bin]).bytes
+  ["%s" % [bin], "[%s]" % [bin], "%10s" % [bin], "%-10s" % [bin],
+   "%s %s" % [bin, "x"], "%<x>s" % {x: bin}, "%{x}" % {x: bin},
+   "%c" % [bin], sprintf("%s", bin)].each do |s|
+    assert_equal Encoding::BINARY, s.encoding
+    assert_true s.valid_encoding?
+  end
+  # what an argument is read as is a property of the argument, so precision
+  # cutting the byte above ASCII off the written part moves nothing
+  assert_equal Encoding::BINARY, ("%.1s" % ["a\xABb".force_encoding(Encoding::BINARY)]).encoding
+  # a byte-read format string, with nothing written into it and with an
+  # argument written into it
+  assert_equal Encoding::BINARY, ("ab".force_encoding(Encoding::BINARY) % []).encoding
+  assert_equal Encoding::BINARY, ("%s".force_encoding(Encoding::BINARY) % ["ab"]).encoding
+  # what says nothing about the reading either way: ASCII bytes read the same
+  # under any reading, an Integer is a code point, and inspect builds a string
+  # of its own
+  assert_equal Encoding::UTF_8, ("%s" % ["ab".force_encoding(Encoding::BINARY)]).encoding
+  assert_equal Encoding::UTF_8, ("%c" % [171]).encoding
+  assert_equal Encoding::UTF_8, ("%d" % [171]).encoding
+  assert_equal Encoding::UTF_8, ("%p" % [bin]).encoding
+  # A byte-read format string of nothing but ASCII keeps the byte reading even
+  # where the argument is UTF-8 and goes above ASCII. CRuby answers UTF-8 here:
+  # its rule lets an all-ASCII side yield to the other one, and this one never
+  # takes the byte reading back off a string that carries it. `"".b << "あ"`
+  # is the same cell, answered the same way on purpose.
+  assert_equal Encoding::BINARY, ("%s".force_encoding(Encoding::BINARY) % ["あ"]).encoding
+end
+
+assert('sprintf - a width near mrb_int is refused, not wrapped') do
+  # CHECK() grows the output buffer, and it used to ask whether blen+(l)
+  # reached bsiz.  That sum is evaluated in mrb_int, so a width near the
+  # maximum wrapped negative, read as below bsiz, and the resize was skipped:
+  # the FILL that followed then wrote about 2GB into a buffer of some 120
+  # bytes (CVE-2018-14337, fixed once in 180f39bf4 and reintroduced by
+  # b58094c88).  A literal ahead of the directive is what makes blen non-zero
+  # and the sum wrap.
+  #
+  # 2147483647 is the width that wrapped.  Where mrb_int is 32-bit it is past
+  # what a String can hold and has to be refused; where mrb_int is wider it is
+  # an ordinary request and the answer is a 2GB string, which is not something
+  # to allocate in a test.  Asking sprintf which build this is would build that
+  # string to find out, so the width is read off an integer instead: an Array
+  # index has to be an mrb_int, so `[][2**31]` is nil where mrb_int holds the
+  # width, and RangeError where the value is a big integer or, with no wider
+  # integer in the build, cannot be made at all.  Identity is not the question:
+  # under NaN boxing a 64-bit mrb_int past 32 bits is a heap object of its own,
+  # and two of them are never `equal?`.  Spelling the value as a literal would
+  # take the whole file down on the builds this guards, so it is computed.
+  narrow =
+    begin
+      [][2 ** 31]
+      false
+    rescue RangeError
+      true
+    end
+  skip "mrb_int holds a width of 2147483647" unless narrow
+
+  assert_raise(ArgumentError) { sprintf("ab%2147483647c", 65) }
+  assert_raise(ArgumentError) { sprintf("ab%2147483647d", 0) }
+  assert_raise(ArgumentError) { sprintf("ab%2147483647s", "x") }
+  assert_raise(ArgumentError) { sprintf("ab%.2147483647d", 0) }
+  assert_raise(ArgumentError) { sprintf("ab%2147483626f", 1.0) } if Object.const_defined?(:Float)
+end
+
+assert('sprintf - the widths a buffer can still be asked for keep working') do
+  assert_equal "  42", sprintf("%4d", 42)
+  assert_equal "00042", sprintf("%.*d", 5, 42)
+  assert_equal 1000, sprintf("%1000d", 7).size
+  assert_equal 500, sprintf("%500s", "x").size
+  assert_equal "     1.000000", sprintf("%13f", 1.0) if Object.const_defined?(:Float)
+end
+
+assert('sprintf keeps the result it builds out of a callback\'s reach') do
+  # A %s argument's to_s could find the half-built result through ObjectSpace
+  # and replace its buffer with a smaller one, which the next write overran.
+  skip unless Object.const_defined?(:ObjectSpace)
+  other = "B" * 32
+  evil = Object.new
+  def evil.other=(o)
+    @other = o
+  end
+  def evil.to_s
+    o = @other
+    ObjectSpace.each_object(String) do |s|
+      s.replace(o) if s.empty? && !s.frozen? && !s.equal?(o)
+    end
+    "C" * 64
+  end
+  evil.other = other
+  assert_equal "A" * 40 + "C" * 64, sprintf("A" * 40 + "%s", evil)
+  assert_equal "B" * 32, other
+  assert_equal String, sprintf("%s", 1).class
 end

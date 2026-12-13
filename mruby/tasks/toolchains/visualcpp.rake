@@ -9,9 +9,14 @@ MRuby::Toolchain.new(:visualcpp) do |conf, _params|
       compiler.command = ENV['CXX'] || 'cl.exe'
       compiler.flags = [*(ENV['CXXFLAGS'] || ENV['CFLAGS'] || compiler_flags + %w(/EHs))]
     end
-    compiler.defines = %w(MRB_STACK_EXTEND_DOUBLING)
+    compiler.internal_defines |= %w(MRB_STACK_EXTEND_DOUBLING)
     compiler.option_include_path = %q[/I"%s"]
     compiler.option_define = '/D%s'
+    # `cl` has no counterpart of `-ffile-prefix-map`: it writes the path it
+    # is given, and `/d1trimfile` only takes a prefix off `__FILE__`. Nor has
+    # it one for the directory it records as the one it compiled in.
+    compiler.option_file_prefix_map = nil
+    compiler.option_compilation_dir = nil
     compiler.compile_options = %Q[/Zi /c /Fo"%{outfile}" %{flags} "%{infile}"]
     compiler.preprocess_options = %Q[/EP %{flags} "%{infile}" > "%{outfile}"]
     compiler.cxx_compile_flag = '/TP'
@@ -33,14 +38,9 @@ MRuby::Toolchain.new(:visualcpp) do |conf, _params|
     archiver.archive_options = '/nologo /OUT:"%{outfile}" %{objs}'
   end
 
-  conf.yacc do |yacc|
-    yacc.command = ENV['YACC'] || 'bison.exe'
-    yacc.compile_options = %q[-o "%{outfile}" "%{infile}"]
-  end
-
   conf.gperf do |gperf|
     gperf.command = 'gperf.exe'
-    gperf.compile_options = %q[-L ANSI-C -C -p -j1 -i 1 -g -o -t -N mrb_reserved_word -k"1,3,$" "%{infile}" > "%{outfile}"]
+    gperf.compile_options = %q[-L ANSI-C -C -j1 -i 1 -o -t -N mrb_reserved_word -k"1,3,$" "%{infile}" > "%{outfile}"]
   end
 
   conf.exts do |exts|

@@ -6,12 +6,9 @@
 
 #ifdef _WIN32
   #define _WIN32_WINNT 0x0501
-
   #include <winsock2.h>
   #include <ws2tcpip.h>
   #include <windows.h>
-  #include <winerror.h>
-
   #define SHUT_RDWR SD_BOTH
   typedef int fsize_t;
 #else
@@ -28,20 +25,105 @@
   typedef size_t fsize_t;
 #endif
 
+#include <limits.h>
 #include <string.h>
 
-#include "mruby.h"
-#include "mruby/array.h"
-#include "mruby/class.h"
-#include "mruby/data.h"
-#include "mruby/numeric.h"
-#include "mruby/string.h"
-#include "mruby/variable.h"
-#include "mruby/error.h"
-#include "mruby/internal.h"
-#include "mruby/presym.h"
+#include <mruby.h>
+#include <mruby/array.h>
+#include <mruby/class.h>
+#include <mruby/data.h>
+#include <mruby/numeric.h>
+#include <mruby/string.h>
+#include <mruby/variable.h>
+#include <mruby/error.h>
+#include <mruby/internal.h>
 
-#include "mruby/ext/io.h"
+#include <mruby/io.h>
+#include "socket_hal.h"
+
+/* Address family information for compact lookup table */
+typedef struct {
+  int family;                 /* AF_INET, AF_INET6, etc. */
+  const char *name;           /* "AF_INET", "AF_INET6", etc. */
+  int port_offset;            /* Offset to port field in sockaddr structure */
+  mrb_bool has_port;          /* TRUE if this family has a port field */
+} af_info_t;
+
+/* Protocol family lookup table for socket option inspection */
+typedef struct {
+  int family;                 /* PF_INET, PF_INET6, etc. */
+  const char *name;           /* "INET", "INET6", etc. */
+} pf_info_t;
+
+/* Compact address family lookup table (memory-efficient) */
+static const af_info_t af_table[] = {
+  /* Internet Protocol families with port numbers */
+  {AF_INET,  "AF_INET",  offsetof(struct sockaddr_in, sin_port),   TRUE},
+  {AF_INET6, "AF_INET6", offsetof(struct sockaddr_in6, sin6_port), TRUE},
+
+  /* Local/Unix domain sockets without port numbers */
+#ifdef AF_UNIX
+  {AF_UNIX,  "AF_UNIX",  -1,                                       FALSE},
+#endif
+#ifdef AF_LOCAL
+  {AF_LOCAL, "AF_LOCAL", -1,                                       FALSE},
+#endif
+
+  /* Additional protocol families (platform-dependent) */
+#ifdef AF_LINK
+  {AF_LINK,  "AF_LINK",  -1,                                       FALSE},
+#endif
+#ifdef AF_ROUTE
+  {AF_ROUTE, "AF_ROUTE", -1,                                       FALSE},
+#endif
+#ifdef AF_UNSPEC
+  {AF_UNSPEC, "AF_UNSPEC", -1,                                     FALSE},
+#endif
+};
+
+#define AF_TABLE_SIZE (sizeof(af_table) / sizeof(af_table[0]))
+
+/* Get address family info for given family constant (compact linear search) */
+static inline const af_info_t *get_af_info(int family) {
+  for (size_t i = 0; i < AF_TABLE_SIZE; i++) {
+    if (af_table[i].family == family) {
+      return &af_table[i];
+    }
+  }
+  return NULL;
+}
+
+/* Compact protocol family lookup table (memory-efficient) */
+static const pf_info_t pf_table[] = {
+  {PF_INET,  "INET"},
+#ifdef PF_INET6
+  {PF_INET6, "INET6"},
+#endif
+#ifdef PF_IPX
+  {PF_IPX,   "IPX"},
+#endif
+#ifdef PF_AX25
+  {PF_AX25,  "AX25"},
+#endif
+#ifdef PF_APPLETALK
+  {PF_APPLETALK, "APPLETALK"},
+#endif
+#ifdef PF_UNIX
+  {PF_UNIX,  "UNIX"},
+#endif
+};
+
+#define PF_TABLE_SIZE (sizeof(pf_table) / sizeof(pf_table[0]))
+
+/* Get protocol family name for given family constant (compact linear search) */
+static inline const char *get_pf_name(int family) {
+  for (size_t i = 0; i < PF_TABLE_SIZE; i++) {
+    if (pf_table[i].family == family) {
+      return pf_table[i].name;
+    }
+  }
+  return NULL;
+}
 
 #if !defined(HAVE_SA_LEN)
 #if (defined(BSD) && (BSD >= 199006))
@@ -53,60 +135,22 @@
 
 #define E_SOCKET_ERROR             mrb_class_get_id(mrb, MRB_SYM(SocketError))
 
-#ifdef _WIN32
-static const char *inet_ntop(int af, const void *src, char *dst, socklen_t cnt)
+/* Raise a SystemCallError for the most recent socket-API failure.
+ * On Windows the HAL translates WSAGetLastError() into errno first;
+ * on POSIX errno is already set, so this is just mrb_sys_fail. */
+static mrb_noreturn void
+sock_sys_fail(mrb_state *mrb, const char *mesg)
 {
-  if (af == AF_INET) {
-    struct sockaddr_in in = {0};
-
-    in.sin_family = AF_INET;
-    memcpy(&in.sin_addr, src, sizeof(struct in_addr));
-    getnameinfo((struct sockaddr*)&in, sizeof(struct sockaddr_in),
-                dst, cnt, NULL, 0, NI_NUMERICHOST);
-    return dst;
-  }
-  else if (af == AF_INET6) {
-    struct sockaddr_in6 in = {0};
-
-    in.sin6_family = AF_INET6;
-    memcpy(&in.sin6_addr, src, sizeof(struct in_addr6));
-    getnameinfo((struct sockaddr*)&in, sizeof(struct sockaddr_in6),
-                dst, cnt, NULL, 0, NI_NUMERICHOST);
-    return dst;
-  }
-  return NULL;
+  mrb_hal_socket_set_errno_from_last_error();
+  mrb_sys_fail(mrb, mesg);
 }
-
-static int inet_pton(int af, const char *src, void *dst)
-{
-  struct addrinfo hints = {0};
-  struct addrinfo *res, *ressave;
-
-  hints.ai_family = af;
-
-  if (getaddrinfo(src, NULL, &hints, &res) != 0) {
-    printf("Couldn't resolve host %s\n", src);
-    return -1;
-  }
-
-  ressave = res;
-
-  while (res) {
-    memcpy(dst, res->ai_addr, res->ai_addrlen);
-    res = res->ai_next;
-  }
-
-  freeaddrinfo(ressave);
-  return 0;
-}
-
-#endif
 
 struct gen_addrinfo_args {
   struct RClass *klass;
   struct addrinfo *addrinfo;
 };
 
+/* Helper to generate array of Addrinfo objects from addrinfo linked list */
 static mrb_value
 gen_addrinfo(mrb_state *mrb, mrb_value args)
 {
@@ -124,6 +168,7 @@ gen_addrinfo(mrb_state *mrb, mrb_value args)
   return ary;
 }
 
+/* Helper to free addrinfo structure - used with mrb_ensure */
 static mrb_value
 free_addrinfo(mrb_state *mrb, mrb_value addrinfo)
 {
@@ -131,18 +176,45 @@ free_addrinfo(mrb_state *mrb, mrb_value addrinfo)
   return mrb_nil_value();
 }
 
+/*
+ * call-seq:
+ *   Addrinfo.getaddrinfo(nodename, servname, family=nil, socktype=nil, protocol=nil, flags=0) -> array
+ *
+ * Returns an array of Addrinfo objects for the given nodename and servname.
+ *
+ *   Addrinfo.getaddrinfo("localhost", "http")
+ *   Addrinfo.getaddrinfo("www.example.com", 80, Socket::AF_INET)
+ */
+static int
+getaddrinfo_hint(mrb_state *mrb, mrb_value val, const char *name)
+{
+  /* getaddrinfo() hint fields are C int; reject values that would not
+     survive the narrowing rather than silently truncating them (#6960).
+     A big integer outgrows mrb_int itself, so it never fits a C int either. */
+  if (mrb_bigint_p(val)) {
+    mrb_raisef(mrb, E_RANGE_ERROR, "getaddrinfo %s out of range: %v", name, val);
+  }
+  mrb_int v = mrb_integer(val);
+#if MRB_INT_MAX > INT_MAX
+  if (v < INT_MIN || v > INT_MAX) {
+    mrb_raisef(mrb, E_RANGE_ERROR, "getaddrinfo %s out of range: %v", name, val);
+  }
+#endif
+  return (int)v;
+}
+
 static mrb_value
 mrb_addrinfo_getaddrinfo(mrb_state *mrb, mrb_value klass)
 {
   struct addrinfo hints = {0}, *addr;
   mrb_value family, protocol, service, socktype;
-  mrb_int flags;
-  const char *hostname, *servname = NULL;
+  mrb_int flags = 0;
+  const char *hostname;
 
   family = socktype = protocol = mrb_nil_value();
-  flags = 0;
   mrb_get_args(mrb, "z!o|oooi", &hostname, &service, &family, &socktype, &protocol, &flags);
 
+  const char *servname = NULL;
   if (mrb_string_p(service)) {
     servname = RSTRING_CSTR(mrb, service);
   }
@@ -156,18 +228,21 @@ mrb_addrinfo_getaddrinfo(mrb_state *mrb, mrb_value klass)
     mrb_raise(mrb, E_TYPE_ERROR, "service must be String, Integer, or nil");
   }
 
-  hints.ai_flags = (int)flags;
+  hints.ai_flags = getaddrinfo_hint(mrb, mrb_int_value(mrb, flags), "flags");
 
-  if (mrb_integer_p(family)) {
-    hints.ai_family = (int)mrb_integer(family);
+  /* an out of range hint reaches here as a big integer wherever bigint is
+     built in, and `mrb_integer_p` alone would leave the field at its default
+     rather than report the value as out of range */
+  if (mrb_integer_p(family) || mrb_bigint_p(family)) {
+    hints.ai_family = getaddrinfo_hint(mrb, family, "family");
   }
 
-  if (mrb_integer_p(socktype)) {
-    hints.ai_socktype = (int)mrb_integer(socktype);
+  if (mrb_integer_p(socktype) || mrb_bigint_p(socktype)) {
+    hints.ai_socktype = getaddrinfo_hint(mrb, socktype, "socktype");
   }
 
-  if (mrb_integer_p(protocol)) {
-    hints.ai_protocol = (int)mrb_integer(protocol);
+  if (mrb_integer_p(protocol) || mrb_bigint_p(protocol)) {
+    hints.ai_protocol = getaddrinfo_hint(mrb, protocol, "protocol");
   }
 
   int error = getaddrinfo(hostname, servname, &hints, &addr);
@@ -179,27 +254,33 @@ mrb_addrinfo_getaddrinfo(mrb_state *mrb, mrb_value klass)
   return mrb_ensure(mrb, gen_addrinfo, mrb_cptr_value(mrb, &args), free_addrinfo, mrb_cptr_value(mrb, addr));
 }
 
+/*
+ * call-seq:
+ *   addrinfo.getnameinfo(flags=0) -> [hostname, service]
+ *
+ * Returns the hostname and service name for the address.
+ *
+ *   addr.getnameinfo  #=> ["localhost", "http"]
+ *   addr.getnameinfo(Socket::NI_NUMERICHOST)  #=> ["127.0.0.1", "80"]
+ */
 static mrb_value
 mrb_addrinfo_getnameinfo(mrb_state *mrb, mrb_value self)
 {
-  mrb_int flags;
-  mrb_value ary, host, sastr, serv;
-  int error;
+  mrb_int flags = 0;
 
-  flags = 0;
   mrb_get_args(mrb, "|i", &flags);
-  host = mrb_str_new_capa(mrb, NI_MAXHOST);
-  serv = mrb_str_new_capa(mrb, NI_MAXSERV);
 
-  sastr = mrb_iv_get(mrb, self, MRB_IVSYM(sockaddr));
+  mrb_value host = mrb_str_new_capa(mrb, NI_MAXHOST);
+  mrb_value serv = mrb_str_new_capa(mrb, NI_MAXSERV);
+  mrb_value sastr = mrb_iv_get(mrb, self, MRB_IVSYM(sockaddr));
   if (!mrb_string_p(sastr)) {
     mrb_raise(mrb, E_SOCKET_ERROR, "invalid sockaddr");
   }
-  error = getnameinfo((struct sockaddr*)RSTRING_PTR(sastr), (socklen_t)RSTRING_LEN(sastr), RSTRING_PTR(host), NI_MAXHOST, RSTRING_PTR(serv), NI_MAXSERV, (int)flags);
+  int error = getnameinfo((struct sockaddr*)RSTRING_PTR(sastr), (socklen_t)RSTRING_LEN(sastr), RSTRING_PTR(host), NI_MAXHOST, RSTRING_PTR(serv), NI_MAXSERV, (int)flags);
   if (error) {
     mrb_raisef(mrb, E_SOCKET_ERROR, "getnameinfo: %s", gai_strerror(error));
   }
-  ary = mrb_ary_new_capa(mrb, 2);
+  mrb_value ary = mrb_ary_new_capa(mrb, 2);
   mrb_str_resize(mrb, host, strlen(RSTRING_PTR(host)));
   mrb_ary_push(mrb, ary, host);
   mrb_str_resize(mrb, serv, strlen(RSTRING_PTR(serv)));
@@ -207,51 +288,56 @@ mrb_addrinfo_getnameinfo(mrb_state *mrb, mrb_value self)
   return ary;
 }
 
-#ifndef _WIN32
+/*
+ * call-seq:
+ *   addrinfo.unix_path -> string
+ *
+ * Returns the Unix domain socket path.
+ *
+ *   addr.unix_path  #=> "/tmp/socket"
+ */
+#ifdef MRB_HAL_SOCKET_HAS_SOCKADDR_UN
 static mrb_value
 mrb_addrinfo_unix_path(mrb_state *mrb, mrb_value self)
 {
-  mrb_value sastr;
+  mrb_value sastr = mrb_iv_get(mrb, self, MRB_IVSYM(sockaddr));
 
-  sastr = mrb_iv_get(mrb, self, MRB_IVSYM(sockaddr));
-  if (!mrb_string_p(sastr) || ((struct sockaddr*)RSTRING_PTR(sastr))->sa_family != AF_UNIX)
-    mrb_raise(mrb, E_SOCKET_ERROR, "need AF_UNIX address");
-  if (RSTRING_LEN(sastr) < (mrb_int)offsetof(struct sockaddr_un, sun_path) + 1) {
-    return mrb_str_new(mrb, "", 0);
+  if (!mrb_string_p(sastr)) {
+    mrb_raise(mrb, E_SOCKET_ERROR, "invalid sockaddr");
   }
-  else {
-    return mrb_str_new_cstr(mrb, ((struct sockaddr_un*)RSTRING_PTR(sastr))->sun_path);
-  }
+
+  return mrb_hal_socket_unix_path(mrb, RSTRING_PTR(sastr), (size_t)RSTRING_LEN(sastr));
 }
+#else
+/* this port has no Unix domain addresses: unimplemented, and named as such
+   so `respond_to?` can answer false */
+# define mrb_addrinfo_unix_path mrb_notimplement_m
 #endif
 
+/* Helper to convert sockaddr to address list array [family, port, host, host] */
 static mrb_value
 sa2addrlist(mrb_state *mrb, const struct sockaddr *sa, socklen_t salen)
 {
-  mrb_value ary, host;
-  unsigned short port;
-  const char *afstr;
-
-  switch (sa->sa_family) {
-  case AF_INET:
-    afstr = "AF_INET";
-    port = ((struct sockaddr_in*)sa)->sin_port;
-    break;
-  case AF_INET6:
-    afstr = "AF_INET6";
-    port = ((struct sockaddr_in6*)sa)->sin6_port;
-    break;
-  default:
+  /* Use lookup table for O(1) address family dispatch */
+  const af_info_t *af_info = get_af_info(sa->sa_family);
+  if (!af_info) {
     mrb_raise(mrb, E_ARGUMENT_ERROR, "bad af");
     return mrb_nil_value();
   }
+
+  /* Extract port using table-driven offset calculation */
+  unsigned short port = 0;
+  if (af_info->has_port) {
+    port = *(unsigned short*)((char*)sa + af_info->port_offset);
+  }
   port = ntohs(port);
-  host = mrb_str_new_capa(mrb, NI_MAXHOST);
+  mrb_value host = mrb_str_new_capa(mrb, NI_MAXHOST);
   if (getnameinfo(sa, salen, RSTRING_PTR(host), NI_MAXHOST, NULL, 0, NI_NUMERICHOST) == -1)
-    mrb_sys_fail(mrb, "getnameinfo");
+    sock_sys_fail(mrb, "getnameinfo");
   mrb_str_resize(mrb, host, strlen(RSTRING_PTR(host)));
-  ary = mrb_ary_new_capa(mrb, 4);
-  mrb_ary_push(mrb, ary, mrb_str_new_cstr(mrb, afstr));
+
+  mrb_value ary = mrb_ary_new_capa(mrb, 4);
+  mrb_ary_push(mrb, ary, mrb_str_new_cstr(mrb, af_info->name));
   mrb_ary_push(mrb, ary, mrb_fixnum_value(port));
   mrb_ary_push(mrb, ary, host);
   mrb_ary_push(mrb, ary, host);
@@ -260,79 +346,109 @@ sa2addrlist(mrb_state *mrb, const struct sockaddr *sa, socklen_t salen)
 
 int mrb_io_fileno(mrb_state *mrb, mrb_value io);
 
+/* Helper to extract file descriptor from socket object */
 static int
 socket_fd(mrb_state *mrb, mrb_value sock)
 {
   return mrb_io_fileno(mrb, sock);
 }
 
+/* Helper to get address family of socket by file descriptor */
 static int
 socket_family(int s)
 {
   struct sockaddr_storage ss;
-  socklen_t salen;
+  socklen_t salen = sizeof(ss);
 
-  salen = sizeof(ss);
   if (getsockname(s, (struct sockaddr*)&ss, &salen) == -1)
     return AF_UNSPEC;
   return ss.ss_family;
 }
 
+#ifdef MRB_HAL_SOCKET_HAS_GETPEEREID
+/*
+ * call-seq:
+ *   basicsocket.getpeereid -> [euid, egid]
+ *
+ * Returns the effective user ID and group ID of the peer process.
+ * Only available on ports that declare getpeereid().
+ *
+ *   euid, egid = sock.getpeereid
+ */
 static mrb_value
 mrb_basicsocket_getpeereid(mrb_state *mrb, mrb_value self)
 {
-#ifdef HAVE_GETPEEREID
-  mrb_value ary;
-  gid_t egid;
-  uid_t euid;
-  int s;
+  mrb_int euid, egid;
+  int s = socket_fd(mrb, self);
+  if (mrb_hal_socket_getpeereid(mrb, s, &euid, &egid) != 0)
+    sock_sys_fail(mrb, "getpeereid");
 
-  s = socket_fd(mrb, self);
-  if (getpeereid(s, &euid, &egid) != 0)
-    mrb_sys_fail(mrb, "getpeereid");
-
-  ary = mrb_ary_new_capa(mrb, 2);
-  mrb_ary_push(mrb, ary, mrb_fixnum_value((mrb_int)euid));
-  mrb_ary_push(mrb, ary, mrb_fixnum_value((mrb_int)egid));
+  mrb_value ary = mrb_ary_new_capa(mrb, 2);
+  mrb_ary_push(mrb, ary, mrb_int_value(mrb, euid));
+  mrb_ary_push(mrb, ary, mrb_int_value(mrb, egid));
   return ary;
-#else
-  mrb_raise(mrb, E_RUNTIME_ERROR, "getpeereid is not available on this system");
-  return mrb_nil_value();
-#endif
 }
+#else
+/* this port has no getpeereid(2): unimplemented, and named as such so
+   `respond_to?` can answer false */
+# define mrb_basicsocket_getpeereid mrb_notimplement_m
+#endif
 
+/*
+ * call-seq:
+ *   basicsocket.getpeername -> string
+ *
+ * Returns the remote socket address as a packed sockaddr string.
+ *
+ *   sockaddr = sock.getpeername
+ */
 static mrb_value
 mrb_basicsocket_getpeername(mrb_state *mrb, mrb_value self)
 {
   struct sockaddr_storage ss;
-  socklen_t salen;
+  socklen_t salen = sizeof(ss);
 
-  salen = sizeof(ss);
   if (getpeername(socket_fd(mrb, self), (struct sockaddr*)&ss, &salen) != 0)
-    mrb_sys_fail(mrb, "getpeername");
+    sock_sys_fail(mrb, "getpeername");
 
   return mrb_str_new(mrb, (char*)&ss, salen);
 }
 
+/*
+ * call-seq:
+ *   basicsocket.getsockname -> string
+ *
+ * Returns the local socket address as a packed sockaddr string.
+ *
+ *   sockaddr = sock.getsockname
+ */
 static mrb_value
 mrb_basicsocket_getsockname(mrb_state *mrb, mrb_value self)
 {
   struct sockaddr_storage ss;
-  socklen_t salen;
+  socklen_t salen = sizeof(ss);
 
-  salen = sizeof(ss);
   if (getsockname(socket_fd(mrb, self), (struct sockaddr*)&ss, &salen) != 0)
-    mrb_sys_fail(mrb, "getsockname");
+    sock_sys_fail(mrb, "getsockname");
 
   return mrb_str_new(mrb, (char*)&ss, salen);
 }
 
+/* Helper to get Socket::Option class reference */
 static struct RClass *
 socket_option_class(mrb_state *mrb)
 {
   return mrb_class_get_under_id(mrb, mrb_class_get_id(mrb, MRB_SYM(Socket)), MRB_SYM(Option));
 }
 
+/*
+ * call-seq:
+ *   Socket::Option.new(family, level, optname, data) -> socket_option
+ *
+ * Creates a new Socket::Option object with the given parameters.
+ *
+ *   opt = Socket::Option.new(Socket::AF_INET, Socket::SOL_SOCKET, Socket::SO_REUSEADDR, [1].pack("i"))
+ */
 static mrb_value
 socket_option_init(mrb_state *mrb, mrb_value self)
 {
@@ -348,69 +464,127 @@ socket_option_init(mrb_state *mrb, mrb_value self)
   return self;
 }
 
+/*
+ * call-seq:
+ *   Socket::Option.bool(family, level, optname, bool) -> socket_option
+ *
+ * Creates a new Socket::Option object from a boolean value.
+ *
+ *   opt = Socket::Option.bool(Socket::AF_INET, Socket::SOL_SOCKET, Socket::SO_REUSEADDR, true)
+ */
 static mrb_value
 socket_option_s_bool(mrb_state *mrb, mrb_value klass)
 {
   mrb_value args[4];
   mrb_bool data;
-  int tmp;
 
   mrb_get_args(mrb, "ooob", &args[0], &args[1], &args[2], &data);
-  tmp = (int)data;
+
+  int tmp = (int)data;
   args[3] = mrb_str_new(mrb, (char*)&tmp, sizeof(int));
   return mrb_obj_new(mrb, mrb_class_ptr(klass), 4, args);
 }
 
+/*
+ * call-seq:
+ *   Socket::Option.int(family, level, optname, integer) -> socket_option
+ *
+ * Creates a new Socket::Option object from an integer value.
+ *
+ *   opt = Socket::Option.int(Socket::AF_INET, Socket::SOL_SOCKET, Socket::SO_KEEPALIVE, 1)
+ */
 static mrb_value
 socket_option_s_int(mrb_state *mrb, mrb_value klass)
 {
   mrb_value args[4];
   mrb_int data;
-  int tmp;
 
   mrb_get_args(mrb, "oooi", &args[0], &args[1], &args[2], &data);
-  tmp = (int)data;
+
+  int tmp = (int)data;
   args[3] = mrb_str_new(mrb, (char*)&tmp, sizeof(int));
   return mrb_obj_new(mrb, mrb_class_ptr(klass), 4, args);
 }
 
+/*
+ * call-seq:
+ *   socket_option.family -> integer
+ *
+ * Returns the address family of the socket option.
+ *
+ *   opt.family  #=> Socket::AF_INET
+ */
 static mrb_value
 socket_option_family(mrb_state *mrb, mrb_value self)
 {
   return mrb_iv_get(mrb, self, MRB_SYM(family));
 }
 
+/*
+ * call-seq:
+ *   socket_option.level -> integer
+ *
+ * Returns the protocol level of the socket option.
+ *
+ *   opt.level  #=> Socket::SOL_SOCKET
+ */
 static mrb_value
 socket_option_level(mrb_state *mrb, mrb_value self)
 {
   return mrb_iv_get(mrb, self, MRB_SYM(level));
 }
 
+/*
+ * call-seq:
+ *   socket_option.optname -> integer
+ *
+ * Returns the option name of the socket option.
+ *
+ *   opt.optname  #=> Socket::SO_REUSEADDR
+ */
 static mrb_value
 socket_option_optname(mrb_state *mrb, mrb_value self)
 {
   return mrb_iv_get(mrb, self, MRB_SYM(optname));
 }
 
+/*
+ * call-seq:
+ *   socket_option.data -> string
+ *
+ * Returns the raw data of the socket option as a string.
+ *
+ *   opt.data  #=> "\x01\x00\x00\x00"
+ */
 static mrb_value
 socket_option_data(mrb_state *mrb, mrb_value self)
 {
   return mrb_iv_get(mrb, self, MRB_SYM(data));
 }
 
+/* Helper to extract integer value from Socket::Option data */
 static int
 option_int(mrb_state *mrb, mrb_value self)
 {
   mrb_value data = mrb_obj_as_string(mrb, mrb_iv_get(mrb, self, MRB_SYM(data)));
-  int tmp;
 
   if (RSTRING_LEN(data) != sizeof(int)) {
     mrb_raisef(mrb, E_TYPE_ERROR, "size differ; expected as sizeof(int)=%i but %i", (mrb_int)sizeof(int), RSTRING_LEN(data));
   }
+
+  int tmp;
   memcpy((char*)&tmp, RSTRING_PTR(data), sizeof(int));
   return tmp;
 }
 
+/*
+ * call-seq:
+ *   socket_option.int -> integer
+ *
+ * Returns the socket option data as an integer value.
+ *
+ *   opt.int  #=> 1
+ */
 static mrb_value
 socket_option_int(mrb_state *mrb, mrb_value self)
 {
@@ -418,6 +592,14 @@ socket_option_int(mrb_state *mrb, mrb_value self)
   return mrb_int_value(mrb, (mrb_int)i);
 }
 
+/*
+ * call-seq:
+ *   socket_option.bool -> true or false
+ *
+ * Returns the socket option data as a boolean value.
+ *
+ *   opt.bool  #=> true
+ */
 static mrb_value
 socket_option_bool(mrb_state *mrb, mrb_value self)
 {
@@ -425,13 +607,14 @@ socket_option_bool(mrb_state *mrb, mrb_value self)
   return mrb_bool_value((mrb_bool)i);
 }
 
-static mrb_value
-socket_option_notimp(mrb_state *mrb, mrb_value self)
-{
-  mrb_notimplement(mrb);
-  return mrb_nil_value();
-}
-
+/*
+ * call-seq:
+ *   socket_option.inspect -> string
+ *
+ * Returns a string representation of the socket option for debugging.
+ *
+ *   opt.inspect  #=> "#<Socket::Option: INET level:1 optname:2 \"\\x01\\x00\\x00\\x00\">"
+ */
 static mrb_value
 socket_option_inspect(mrb_state *mrb, mrb_value self)
 {
@@ -442,32 +625,7 @@ socket_option_inspect(mrb_state *mrb, mrb_value self)
 
   if (mrb_integer_p(family)) {
     mrb_int fm = mrb_integer(family);
-    switch (fm) {
-    case PF_INET:
-      pf = "INET"; break;
-#ifdef PF_INET6
-    case PF_INET6:
-      pf = "INET6"; break;
-#endif
-#ifdef PF_IPX
-    case PF_IPX:
-      pf = "IPX"; break;
-#endif
-#ifdef PF_AX25
-    case PF_AX25:
-      pf = "AX25"; break;
-#endif
-#ifdef PF_APPLETALK
-    case PF_APPLETALK:
-      pf = "APPLETALK"; break;
-#endif
-#ifdef PF_UNIX
-    case PF_UNIX:
-      pf = "UNIX"; break;
-#endif
-    default:
-      break;
-    }
+    pf = get_pf_name((int)fm);
   }
 
   if (pf) {
@@ -488,74 +646,110 @@ socket_option_inspect(mrb_state *mrb, mrb_value self)
   return str;
 }
 
+/*
+ * call-seq:
+ *   basicsocket.getsockopt(level, optname) -> string
+ *
+ * Gets a socket option. Returns the option value as a string.
+ *
+ *   val = sock.getsockopt(Socket::SOL_SOCKET, Socket::SO_REUSEADDR)
+ */
 static mrb_value
 mrb_basicsocket_getsockopt(mrb_state *mrb, mrb_value self)
 {
-  char opt[8];
-  int s;
-  mrb_int family, level, optname;
-  mrb_value data;
-  socklen_t optlen;
+  mrb_int level, optname;
 
   mrb_get_args(mrb, "ii", &level, &optname);
-  s = socket_fd(mrb, self);
-  optlen = sizeof(opt);
+
+  int s = socket_fd(mrb, self);
+  char opt[8];
+  socklen_t optlen = sizeof(opt);
+
   if (getsockopt(s, (int)level, (int)optname, opt, &optlen) == -1)
-    mrb_sys_fail(mrb, "getsockopt");
-  family = socket_family(s);
-  data = mrb_str_new(mrb, opt, optlen);
+    sock_sys_fail(mrb, "getsockopt");
+  mrb_int family = socket_family(s);
+  mrb_value data = mrb_str_new(mrb, opt, optlen);
   mrb_value args[4] = {mrb_fixnum_value(family), mrb_fixnum_value(level), mrb_fixnum_value(optname), data};
   return mrb_obj_new(mrb, socket_option_class(mrb), 4, args);
 }
 
+/*
+ * call-seq:
+ *   basicsocket.recv(maxlen, flags=0) -> string
+ *
+ * Receives data from the socket.
+ *
+ *   data = sock.recv(1024)
+ *   data = sock.recv(512, 0)
+ */
 static mrb_value
 mrb_basicsocket_recv(mrb_state *mrb, mrb_value self)
 {
-  ssize_t n;
   mrb_int maxlen, flags = 0;
-  mrb_value buf;
 
   mrb_get_args(mrb, "i|i", &maxlen, &flags);
-  buf = mrb_str_new_capa(mrb, maxlen);
-  n = recv(socket_fd(mrb, self), RSTRING_PTR(buf), (fsize_t)maxlen, (int)flags);
+  if (maxlen < 0) {
+    mrb_raise(mrb, E_ARGUMENT_ERROR, "negative length");
+  }
+
+  mrb_value buf = mrb_str_new_capa(mrb, maxlen);
+  ssize_t n = recv(socket_fd(mrb, self), RSTRING_PTR(buf), (fsize_t)maxlen, (int)flags);
   if (n == -1)
-    mrb_sys_fail(mrb, "recv");
+    sock_sys_fail(mrb, "recv");
   mrb_str_resize(mrb, buf, (mrb_int)n);
   return buf;
 }
 
+/*
+ * call-seq:
+ *   basicsocket._recvfrom(maxlen, flags=0) -> [data, sockaddr]
+ *
+ * Internal method to receive data and sender address from socket.
+ * Returns data and packed sockaddr.
+ */
 static mrb_value
 mrb_basicsocket_recvfrom(mrb_state *mrb, mrb_value self)
 {
-  ssize_t n;
   mrb_int maxlen, flags = 0;
-  mrb_value ary, buf, sa;
-  socklen_t socklen;
 
   mrb_get_args(mrb, "i|i", &maxlen, &flags);
-  buf = mrb_str_new_capa(mrb, maxlen);
-  socklen = sizeof(struct sockaddr_storage);
-  sa = mrb_str_new_capa(mrb, socklen);
-  n = recvfrom(socket_fd(mrb, self), RSTRING_PTR(buf), (fsize_t)maxlen, (int)flags, (struct sockaddr*)RSTRING_PTR(sa), &socklen);
+  if (maxlen < 0) {
+    mrb_raise(mrb, E_ARGUMENT_ERROR, "negative length");
+  }
+
+  mrb_value buf = mrb_str_new_capa(mrb, maxlen);
+  socklen_t socklen = sizeof(struct sockaddr_storage);
+  mrb_value sa = mrb_str_new_capa(mrb, socklen);
+  ssize_t n = recvfrom(socket_fd(mrb, self), RSTRING_PTR(buf), (fsize_t)maxlen, (int)flags, (struct sockaddr*)RSTRING_PTR(sa), &socklen);
   if (n == -1)
-    mrb_sys_fail(mrb, "recvfrom");
+    sock_sys_fail(mrb, "recvfrom");
   mrb_str_resize(mrb, buf, (mrb_int)n);
   mrb_str_resize(mrb, sa, (mrb_int)socklen);
-  ary = mrb_ary_new_capa(mrb, 2);
+
+  mrb_value ary = mrb_ary_new_capa(mrb, 2);
   mrb_ary_push(mrb, ary, buf);
   mrb_ary_push(mrb, ary, sa);
   return ary;
 }
 
+/*
+ * call-seq:
+ *   basicsocket.send(mesg, flags) -> integer
+ *
+ * Sends data through the socket. Returns the number of bytes sent.
+ *
+ *   bytes_sent = sock.send("Hello", 0)
+ */
 static mrb_value
 mrb_basicsocket_send(mrb_state *mrb, mrb_value self)
 {
-  ssize_t n;
   mrb_int flags;
-  mrb_value dest, mesg;
+  mrb_value mesg;
+  mrb_value dest = mrb_nil_value();
 
-  dest = mrb_nil_value();
   mrb_get_args(mrb, "Si|S", &mesg, &flags, &dest);
+
+  ssize_t n;
   if (mrb_nil_p(dest)) {
     n = send(socket_fd(mrb, self), RSTRING_PTR(mesg), (fsize_t)RSTRING_LEN(mesg), (int)flags);
   }
@@ -563,50 +757,50 @@ mrb_basicsocket_send(mrb_state *mrb, mrb_value self)
     n = sendto(socket_fd(mrb, self), RSTRING_PTR(mesg), (fsize_t)RSTRING_LEN(mesg), (int)flags, (const struct sockaddr*)RSTRING_PTR(dest), (fsize_t)RSTRING_LEN(dest));
   }
   if (n == -1)
-    mrb_sys_fail(mrb, "send");
+    sock_sys_fail(mrb, "send");
   return mrb_fixnum_value((mrb_int)n);
 }
 
+/*
+ * call-seq:
+ *   basicsocket._setnonblock(flag) -> nil
+ *
+ * Internal method to set or unset non-blocking mode on the socket.
+ *
+ *   sock._setnonblock(true)   # enable non-blocking
+ *   sock._setnonblock(false)  # disable non-blocking
+ */
 static mrb_value
 mrb_basicsocket_setnonblock(mrb_state *mrb, mrb_value self)
 {
-  int fd, flags;
   mrb_bool nonblocking;
-#ifdef _WIN32
-  u_long mode = 1;
-#endif
 
   mrb_get_args(mrb, "b", &nonblocking);
-  fd = socket_fd(mrb, self);
-#ifdef _WIN32
-  flags = ioctlsocket(fd, FIONBIO, &mode);
-  if (flags != NO_ERROR)
-    mrb_sys_fail(mrb, "ioctlsocket");
-#else
-  flags = fcntl(fd, F_GETFL, 0);
-  if (flags == 1)
-    mrb_sys_fail(mrb, "fcntl");
-  if (nonblocking)
-    flags |= O_NONBLOCK;
-  else
-    flags &= ~O_NONBLOCK;
-  if (fcntl(fd, F_SETFL, flags) == -1)
-    mrb_sys_fail(mrb, "fcntl");
-#endif
+  int fd = socket_fd(mrb, self);
+
+  if (mrb_hal_socket_set_nonblock(mrb, fd, nonblocking) == -1)
+    sock_sys_fail(mrb, "set_nonblock");
+
   return mrb_nil_value();
 }
 
+/*
+ * call-seq:
+ *   basicsocket.setsockopt(level, optname, optval) -> 0
+ *
+ * Sets a socket option. Level and optname are constants, optval is the value.
+ *
+ *   sock.setsockopt(Socket::SOL_SOCKET, Socket::SO_REUSEADDR, 1)
+ */
 static mrb_value
 mrb_basicsocket_setsockopt(mrb_state *mrb, mrb_value self)
 {
-  int s;
-  mrb_int argc, level = 0, optname;
-  mrb_value optval, so;
+  mrb_int level = 0, optname;
+  mrb_value so, optval;
+  mrb_int argc = mrb_get_args(mrb, "o|io", &so, &optname, &optval);
 
-  argc = mrb_get_args(mrb, "o|io", &so, &optname, &optval);
   if (argc == 3) {
-    mrb_ensure_int_type(mrb, so);
-    level = mrb_integer(so);
+    level = mrb_as_int(mrb, so);
     if (mrb_string_p(optval)) {
       /* that's good */
     }
@@ -640,12 +834,22 @@ mrb_basicsocket_setsockopt(mrb_state *mrb, mrb_value self)
     mrb_argnum_error(mrb, argc, 3, 3);
   }
 
-  s = socket_fd(mrb, self);
+  int s = socket_fd(mrb, self);
   if (setsockopt(s, (int)level, (int)optname, RSTRING_PTR(optval), (socklen_t)RSTRING_LEN(optval)) == -1)
-    mrb_sys_fail(mrb, "setsockopt");
+    sock_sys_fail(mrb, "setsockopt");
   return mrb_fixnum_value(0);
 }
 
+/*
+ * call-seq:
+ *   basicsocket.shutdown(how=Socket::SHUT_RDWR) -> 0
+ *
+ * Shuts down part of the socket connection.
+ *
+ *   sock.shutdown(Socket::SHUT_RD)    # shutdown reading
+ *   sock.shutdown(Socket::SHUT_WR)    # shutdown writing
+ *   sock.shutdown(Socket::SHUT_RDWR)  # shutdown both (default)
+ */
 static mrb_value
 mrb_basicsocket_shutdown(mrb_state *mrb, mrb_value self)
 {
@@ -653,18 +857,18 @@ mrb_basicsocket_shutdown(mrb_state *mrb, mrb_value self)
 
   mrb_get_args(mrb, "|i", &how);
   if (shutdown(socket_fd(mrb, self), (int)how) != 0)
-    mrb_sys_fail(mrb, "shutdown");
+    sock_sys_fail(mrb, "shutdown");
   return mrb_fixnum_value(0);
 }
 
+/* Helper to set socket flag on IO object */
 static mrb_value
 mrb_basicsocket_set_is_socket(mrb_state *mrb, mrb_value self)
 {
   mrb_bool b;
-  struct mrb_io *io_p;
   mrb_get_args(mrb, "b", &b);
 
-  io_p = (struct mrb_io*)DATA_PTR(self);
+  struct mrb_io *io_p = (struct mrb_io*)DATA_PTR(self);
   if (io_p) {
     io_p->is_socket = b;
   }
@@ -672,6 +876,14 @@ mrb_basicsocket_set_is_socket(mrb_state *mrb, mrb_value self)
   return mrb_bool_value(b);
 }
 
+/*
+ * call-seq:
+ *   IPSocket.ntop(af, addr) -> string
+ *
+ * Converts a network address to a string representation.
+ *
+ *   IPSocket.ntop(Socket::AF_INET, "\x7f\x00\x00\x01")  #=> "127.0.0.1"
+ */
 static mrb_value
 mrb_ipsocket_ntop(mrb_state *mrb, mrb_value klass)
 {
@@ -681,9 +893,23 @@ mrb_ipsocket_ntop(mrb_state *mrb, mrb_value klass)
 
   mrb_get_args(mrb, "is", &af, &addr, &n);
   if ((af == AF_INET && n != 4) || (af == AF_INET6 && n != 16) ||
-      inet_ntop((int)af, addr, buf, sizeof(buf)) == NULL)
+      mrb_hal_socket_inet_ntop((int)af, addr, buf, sizeof(buf)) == NULL)
     mrb_raise(mrb, E_ARGUMENT_ERROR, "invalid address");
   return mrb_str_new_cstr(mrb, buf);
+}
+
+/*
+ * call-seq:
+ *   IPSocket.pton(af, hostname) -> string
+ *
+ * Converts a string representation of an address to network format.
+ *
+ *   IPSocket.pton(Socket::AF_INET, "127.0.0.1")  #=> "\x7f\x00\x00\x01"
+ */
+static mrb_noreturn void
+invalid_address_error(mrb_state *mrb)
+{
+  mrb_raise(mrb, E_ARGUMENT_ERROR, "invalid address");
 }
 
 static mrb_value
@@ -694,87 +920,140 @@ mrb_ipsocket_pton(mrb_state *mrb, mrb_value klass)
   char buf[50];
 
   mrb_get_args(mrb, "is", &af, &bp, &n);
-  if ((size_t)n > sizeof(buf) - 1) goto invalid;
+  if ((size_t)n > sizeof(buf) - 1) {
+    invalid_address_error(mrb);
+  }
   memcpy(buf, bp, n);
   buf[n] = '\0';
 
   if (af == AF_INET) {
     struct in_addr in;
-    if (inet_pton(AF_INET, buf, (void*)&in.s_addr) != 1)
-      goto invalid;
+    if (mrb_hal_socket_inet_pton(AF_INET, buf, (void*)&in.s_addr) != 1) {
+      invalid_address_error(mrb);
+    }
     return mrb_str_new(mrb, (char*)&in.s_addr, 4);
   }
   else if (af == AF_INET6) {
     struct in6_addr in6;
-    if (inet_pton(AF_INET6, buf, (void*)&in6.s6_addr) != 1)
-      goto invalid;
+    if (mrb_hal_socket_inet_pton(AF_INET6, buf, (void*)&in6.s6_addr) != 1) {
+      invalid_address_error(mrb);
+    }
     return mrb_str_new(mrb, (char*)&in6.s6_addr, 16);
   }
   else {
     mrb_raise(mrb, E_ARGUMENT_ERROR, "unsupported address family");
   }
-
-invalid:
-  mrb_raise(mrb, E_ARGUMENT_ERROR, "invalid address");
-  return mrb_nil_value(); /* dummy */
+  return mrb_nil_value(); /* not reached */
 }
 
+/*
+ * call-seq:
+ *   ipsocket.recvfrom(maxlen, flags=0) -> [data, [family, port, hostname, ip]]
+ *
+ * Receives data from the socket and returns sender address information.
+ *
+ *   data, addr = sock.recvfrom(1024)
+ *   # addr => ["AF_INET", 12345, "hostname", "192.168.1.1"]
+ */
 static mrb_value
 mrb_ipsocket_recvfrom(mrb_state *mrb, mrb_value self)
 {
-  struct sockaddr_storage ss;
-  socklen_t socklen;
-  mrb_value a, buf, pair;
-  mrb_int flags, maxlen;
-  ssize_t n;
-  int fd;
+  mrb_int maxlen;
+  mrb_int flags = 0;
 
-  fd = socket_fd(mrb, self);
-  flags = 0;
   mrb_get_args(mrb, "i|i", &maxlen, &flags);
-  buf = mrb_str_new_capa(mrb, maxlen);
-  socklen = sizeof(ss);
-  n = recvfrom(fd, RSTRING_PTR(buf), (fsize_t)maxlen, (int)flags,
-               (struct sockaddr*)&ss, &socklen);
+  if (maxlen < 0) {
+    mrb_raise(mrb, E_ARGUMENT_ERROR, "negative length");
+  }
+
+  mrb_value buf = mrb_str_new_capa(mrb, maxlen);
+  struct sockaddr_storage ss;
+  socklen_t socklen = sizeof(ss);
+  int fd = socket_fd(mrb, self);
+  ssize_t n = recvfrom(fd, RSTRING_PTR(buf), (fsize_t)maxlen, (int)flags,
+                       (struct sockaddr*)&ss, &socklen);
   if (n == -1) {
-    mrb_sys_fail(mrb, "recvfrom");
+    sock_sys_fail(mrb, "recvfrom");
   }
   mrb_str_resize(mrb, buf, (mrb_int)n);
-  a = sa2addrlist(mrb, (struct sockaddr*)&ss, socklen);
-  pair = mrb_ary_new_capa(mrb, 2);
+
+  mrb_value a = sa2addrlist(mrb, (struct sockaddr*)&ss, socklen);
+  mrb_value pair = mrb_ary_new_capa(mrb, 2);
   mrb_ary_push(mrb, pair, buf);
   mrb_ary_push(mrb, pair, a);
   return pair;
 }
 
+/*
+ * call-seq:
+ *   Socket.gethostname -> string
+ *
+ * Returns the hostname of the current machine.
+ *
+ *   Socket.gethostname  #=> "localhost"
+ */
 static mrb_value
 mrb_socket_gethostname(mrb_state *mrb, mrb_value cls)
 {
-  mrb_value buf;
-  size_t bufsize;
-
 #ifdef HOST_NAME_MAX
-  bufsize = HOST_NAME_MAX + 1;
+  size_t bufsize = HOST_NAME_MAX + 1;
 #else
-  bufsize = 256;
+  size_t bufsize = 256;
 #endif
-  buf = mrb_str_new_capa(mrb, (mrb_int)bufsize);
+  mrb_value buf = mrb_str_new_capa(mrb, (mrb_int)bufsize);
+
   if (gethostname(RSTRING_PTR(buf), (fsize_t)bufsize) != 0)
-    mrb_sys_fail(mrb, "gethostname");
+    sock_sys_fail(mrb, "gethostname");
   mrb_str_resize(mrb, buf, (mrb_int)strlen(RSTRING_PTR(buf)));
   return buf;
 }
 
+/*
+ * call-seq:
+ *   Socket.ip_address_list -> array
+ *
+ * Returns an array of `Addrinfo` objects representing all local IP addresses
+ * on every network interface (both IPv4 and IPv6).  Loopback and link-local
+ * addresses are included; the caller is responsible for filtering.
+ *
+ *   Socket.ip_address_list
+ *   #=> [#<Addrinfo: 127.0.0.1>, #<Addrinfo: ::1>, #<Addrinfo: 192.0.2.1>, ...]
+ *
+ * Backed by `getifaddrs(3)` on POSIX and `GetAdaptersAddresses` on Windows.
+ */
+static mrb_value
+mrb_socket_ip_address_list(mrb_state *mrb, mrb_value klass)
+{
+  (void)klass;
+  mrb_value sas = mrb_hal_socket_ip_address_list(mrb);
+  struct RClass *ainfo = mrb_class_get_id(mrb, MRB_SYM(Addrinfo));
+  mrb_value result = mrb_ary_new_capa(mrb, RARRAY_LEN(sas));
+  int arena_idx = mrb_gc_arena_save(mrb);
+  for (mrb_int i = 0; i < RARRAY_LEN(sas); i++) {
+    mrb_value sa = RARRAY_PTR(sas)[i];
+    mrb_value addr = mrb_obj_new(mrb, ainfo, 1, &sa);
+    mrb_ary_push(mrb, result, addr);
+    mrb_gc_arena_restore(mrb, arena_idx);
+  }
+  return result;
+}
+
+/*
+ * call-seq:
+ *   Socket._accept(fd) -> [new_fd, sockaddr]
+ *
+ * Internal method to accept a connection on a socket file descriptor.
+ * Returns the new file descriptor and remote address.
+ */
 static mrb_value
 mrb_socket_accept(mrb_state *mrb, mrb_value klass)
 {
-  int s1;
   mrb_int s0;
 
   mrb_get_args(mrb, "i", &s0);
-  s1 = (int)accept(s0, NULL, NULL);
+  int s1 = (int)accept(s0, NULL, NULL);
   if (s1 == -1) {
-    mrb_sys_fail(mrb, "accept");
+    sock_sys_fail(mrb, "accept");
   }
   return mrb_fixnum_value(s1);
 }
@@ -782,26 +1061,31 @@ mrb_socket_accept(mrb_state *mrb, mrb_value klass)
 static mrb_value
 mrb_socket_accept2(mrb_state *mrb, mrb_value klass)
 {
-  mrb_value ary, sastr;
-  int s1;
   mrb_int s0;
-  socklen_t socklen;
 
   mrb_get_args(mrb, "i", &s0);
-  socklen = sizeof(struct sockaddr_storage);
-  sastr = mrb_str_new_capa(mrb, (mrb_int)socklen);
-  s1 = (int)accept(s0, (struct sockaddr*)RSTRING_PTR(sastr), &socklen);
+
+  socklen_t socklen = sizeof(struct sockaddr_storage);
+  mrb_value sastr = mrb_str_new_capa(mrb, (mrb_int)socklen);
+  mrb_value ary = mrb_ary_new_capa(mrb, 2);
+
+  int s1 = (int)accept(s0, (struct sockaddr*)RSTRING_PTR(sastr), &socklen);
   if (s1 == -1) {
-    mrb_sys_fail(mrb, "accept");
+    sock_sys_fail(mrb, "accept");
   }
-  // XXX: possible descriptor leakage here!
+
   mrb_str_resize(mrb, sastr, socklen);
-  ary = mrb_ary_new_capa(mrb, 2);
   mrb_ary_push(mrb, ary, mrb_fixnum_value(s1));
   mrb_ary_push(mrb, ary, sastr);
   return ary;
 }
 
+/*
+ * call-seq:
+ *   Socket._bind(fd, sockaddr) -> 0
+ *
+ * Internal method to bind a socket file descriptor to the given address.
+ */
 static mrb_value
 mrb_socket_bind(mrb_state *mrb, mrb_value klass)
 {
@@ -810,11 +1094,17 @@ mrb_socket_bind(mrb_state *mrb, mrb_value klass)
 
   mrb_get_args(mrb, "iS", &s, &sastr);
   if (bind((int)s, (struct sockaddr*)RSTRING_PTR(sastr), (socklen_t)RSTRING_LEN(sastr)) == -1) {
-    mrb_sys_fail(mrb, "bind");
+    sock_sys_fail(mrb, "bind");
   }
   return mrb_nil_value();
 }
 
+/*
+ * call-seq:
+ *   Socket._connect(fd, sockaddr) -> 0
+ *
+ * Internal method to connect a socket file descriptor to the given address.
+ */
 static mrb_value
 mrb_socket_connect(mrb_state *mrb, mrb_value klass)
 {
@@ -823,19 +1113,25 @@ mrb_socket_connect(mrb_state *mrb, mrb_value klass)
 
   mrb_get_args(mrb, "iS", &s, &sastr);
   if (connect((int)s, (struct sockaddr*)RSTRING_PTR(sastr), (socklen_t)RSTRING_LEN(sastr)) == -1) {
-    mrb_sys_fail(mrb, "connect");
+    sock_sys_fail(mrb, "connect");
   }
   return mrb_nil_value();
 }
 
+/*
+ * call-seq:
+ *   Socket._listen(fd, backlog) -> 0
+ *
+ * Internal method to set a socket file descriptor to listen for connections.
+ */
 static mrb_value
 mrb_socket_listen(mrb_state *mrb, mrb_value klass)
 {
-  mrb_int backlog, s;
+  mrb_int s, backlog;
 
   mrb_get_args(mrb, "ii", &s, &backlog);
   if (listen((int)s, (int)backlog) == -1) {
-    mrb_sys_fail(mrb, "listen");
+    sock_sys_fail(mrb, "listen");
   }
   return mrb_nil_value();
 }
@@ -843,8 +1139,8 @@ mrb_socket_listen(mrb_state *mrb, mrb_value klass)
 static mrb_value
 mrb_socket_sockaddr_family(mrb_state *mrb, mrb_value klass)
 {
-  const struct sockaddr *sa;
   mrb_value str;
+  const struct sockaddr *sa;
 
   mrb_get_args(mrb, "S", &str);
   if ((size_t)RSTRING_LEN(str) < offsetof(struct sockaddr, sa_family) + sizeof(sa->sa_family)) {
@@ -854,69 +1150,84 @@ mrb_socket_sockaddr_family(mrb_state *mrb, mrb_value klass)
   return mrb_fixnum_value(sa->sa_family);
 }
 
+/*
+ * call-seq:
+ *   Socket.sockaddr_un(path) -> string
+ *
+ * Returns a packed sockaddr_un structure for the given Unix socket path.
+ *
+ *   Socket.sockaddr_un("/tmp/socket")
+ *   Socket.sockaddr_un("/var/run/daemon.sock")
+ */
+#ifdef MRB_HAL_SOCKET_HAS_SOCKADDR_UN
 static mrb_value
 mrb_socket_sockaddr_un(mrb_state *mrb, mrb_value klass)
 {
-#ifdef _WIN32
-  mrb_raise(mrb, E_NOTIMP_ERROR, "sockaddr_un unsupported on Windows");
-  return mrb_nil_value();
-#else
-  struct sockaddr_un *sunp;
-  mrb_value path, s;
+  mrb_value path;
 
   mrb_get_args(mrb, "S", &path);
-  if ((size_t)RSTRING_LEN(path) > sizeof(sunp->sun_path) - 1) {
-    mrb_raisef(mrb, E_ARGUMENT_ERROR, "too long unix socket path (max: %d bytes)", (int)sizeof(sunp->sun_path) - 1);
-  }
-  s = mrb_str_new_capa(mrb, sizeof(struct sockaddr_un));
-  sunp = (struct sockaddr_un*)RSTRING_PTR(s);
-#if HAVE_SA_LEN
-  sunp->sun_len = sizeof(struct sockaddr_un);
-#endif
-  sunp->sun_family = AF_UNIX;
-  memcpy(sunp->sun_path, RSTRING_PTR(path), RSTRING_LEN(path));
-  sunp->sun_path[RSTRING_LEN(path)] = '\0';
-  mrb_str_resize(mrb, s, sizeof(struct sockaddr_un));
-  return s;
-#endif
+  return mrb_hal_socket_sockaddr_un(mrb, RSTRING_PTR(path), (size_t)RSTRING_LEN(path));
 }
+#else
+# define mrb_socket_sockaddr_un mrb_notimplement_m
+#endif
 
+/*
+ * call-seq:
+ *   Socket.socketpair(domain, type, protocol=0) -> [socket1, socket2]
+ *   Socket.pair(domain, type, protocol=0) -> [socket1, socket2]
+ *
+ * Creates a pair of connected sockets.
+ *
+ *   sock1, sock2 = Socket.socketpair(Socket::AF_UNIX, Socket::SOCK_STREAM)
+ *   sock1, sock2 = Socket.pair(Socket::AF_UNIX, Socket::SOCK_DGRAM)
+ */
+#ifdef MRB_HAL_SOCKET_HAS_SOCKETPAIR
 static mrb_value
 mrb_socket_socketpair(mrb_state *mrb, mrb_value klass)
 {
-#ifdef _WIN32
-  mrb_raise(mrb, E_NOTIMP_ERROR, "socketpair unsupported on Windows");
-  return mrb_nil_value();
-#else
-  mrb_value ary;
   mrb_int domain, type, protocol;
   int sv[2];
 
   mrb_get_args(mrb, "iii", &domain, &type, &protocol);
-  if (socketpair(domain, type, protocol, sv) == -1) {
-    mrb_sys_fail(mrb, "socketpair");
+
+  if (mrb_hal_socket_socketpair(mrb, (int)domain, (int)type, (int)protocol, sv) == -1) {
+    sock_sys_fail(mrb, "socketpair");
   }
-  // XXX: possible descriptor leakage here!
-  ary = mrb_ary_new_capa(mrb, 2);
+
+  mrb_value ary = mrb_ary_new_capa(mrb, 2);
   mrb_ary_push(mrb, ary, mrb_fixnum_value(sv[0]));
   mrb_ary_push(mrb, ary, mrb_fixnum_value(sv[1]));
   return ary;
-#endif
 }
+#else
+/* this port has no socketpair(2): unimplemented, and named as such so
+   `respond_to?` can answer false */
+# define mrb_socket_socketpair mrb_notimplement_m
+#endif
 
+/*
+ * call-seq:
+ *   Socket._socket(domain, type, protocol) -> fd
+ *
+ * Internal method to create a new socket and return its file descriptor.
+ *
+ *   fd = Socket._socket(Socket::AF_INET, Socket::SOCK_STREAM, 0)
+ */
 static mrb_value
 mrb_socket_socket(mrb_state *mrb, mrb_value klass)
 {
   mrb_int domain, type, protocol;
-  int s;
 
   mrb_get_args(mrb, "iii", &domain, &type, &protocol);
-  s = (int)socket((int)domain, (int)type, (int)protocol);
+
+  int s = (int)socket((int)domain, (int)type, (int)protocol);
   if (s == -1)
-    mrb_sys_fail(mrb, "socket");
+    sock_sys_fail(mrb, "socket");
   return mrb_fixnum_value(s);
 }
 
+/* Helper to allocate TCPSocket object */
 static mrb_value
 mrb_tcpsocket_allocate(mrb_state *mrb, mrb_value klass)
 {
@@ -928,24 +1239,19 @@ mrb_tcpsocket_allocate(mrb_state *mrb, mrb_value klass)
   return mrb_obj_value((struct RObject*)mrb_obj_alloc(mrb, ttype, c));
 }
 
-/* Windows overrides for IO methods on BasicSocket objects.
- * This is because sockets on Windows are not the same as file
- * descriptors, and thus functions which operate on file descriptors
- * will break on socket descriptors.
+/* On a port whose socket is not a file descriptor, IO's read and write
+ * cannot take it; these stand in for them through recv() and send().
  */
-#ifdef _WIN32
+#ifndef MRB_HAL_SOCKET_HAS_FD_IO
+/*
+ * call-seq:
+ *   basicsocket.sysread(maxlen, outbuf=nil) -> string
+ *
+ * Reads from the socket with recv(), in place of IO#sysread.
+ */
 static mrb_value
-mrb_win32_basicsocket_close(mrb_state *mrb, mrb_value self)
+mrb_basicsocket_recv_sysread(mrb_state *mrb, mrb_value self)
 {
-  if (closesocket(socket_fd(mrb, self)) != NO_ERROR)
-    mrb_raise(mrb, E_SOCKET_ERROR, "closesocket unsuccessful");
-  return mrb_nil_value();
-}
-
-static mrb_value
-mrb_win32_basicsocket_sysread(mrb_state *mrb, mrb_value self)
-{
-  int sd, ret;
   mrb_value buf = mrb_nil_value();
   mrb_int maxlen;
 
@@ -954,6 +1260,10 @@ mrb_win32_basicsocket_sysread(mrb_state *mrb, mrb_value self)
     return mrb_nil_value();
   }
 
+  /* take the socket before sizing the buffer: growing a string leaves the
+     new bytes holding whatever the heap left there */
+  int sd = socket_fd(mrb, self);
+
   if (mrb_nil_p(buf)) {
     buf = mrb_str_new(mrb, NULL, maxlen);
   }
@@ -961,8 +1271,7 @@ mrb_win32_basicsocket_sysread(mrb_state *mrb, mrb_value self)
     buf = mrb_str_resize(mrb, buf, maxlen);
   }
 
-  sd = socket_fd(mrb, self);
-  ret = recv(sd, RSTRING_PTR(buf), (int)maxlen, 0);
+  int ret = recv(sd, RSTRING_PTR(buf), (int)maxlen, 0);
 
   switch (ret) {
     case 0: /* EOF */
@@ -970,11 +1279,17 @@ mrb_win32_basicsocket_sysread(mrb_state *mrb, mrb_value self)
         buf = mrb_str_new_cstr(mrb, "");
       }
       else {
+        mrb_str_resize(mrb, buf, 0);
         mrb_raise(mrb, E_EOF_ERROR, "sysread failed: End of File");
       }
       break;
-    case SOCKET_ERROR: /* Error */
-      mrb_sys_fail(mrb, "recv");
+    case -1: /* Error */
+      {
+        int e = errno;
+        mrb_str_resize(mrb, buf, 0);
+        errno = e;
+      }
+      sock_sys_fail(mrb, "recv");
       break;
     default:
       if (RSTRING_LEN(buf) != ret) {
@@ -986,134 +1301,124 @@ mrb_win32_basicsocket_sysread(mrb_state *mrb, mrb_value self)
   return buf;
 }
 
+/*
+ * call-seq:
+ *   basicsocket.syswrite(string) -> integer
+ *
+ * Writes to the socket with send(), in place of IO#syswrite.
+ */
 static mrb_value
-mrb_win32_basicsocket_sysseek(mrb_state *mrb, mrb_value self)
+mrb_basicsocket_send_syswrite(mrb_state *mrb, mrb_value self)
 {
-  mrb_raise(mrb, E_NOTIMP_ERROR, "sysseek not implemented for windows sockets");
-  return mrb_nil_value();
-}
-
-static mrb_value
-mrb_win32_basicsocket_syswrite(mrb_state *mrb, mrb_value self)
-{
-  int n;
-  SOCKET sd;
   mrb_value str;
+  int sd = socket_fd(mrb, self);
 
-  sd = socket_fd(mrb, self);
   mrb_get_args(mrb, "S", &str);
-  n = send(sd, RSTRING_PTR(str), (int)RSTRING_LEN(str), 0);
-  if (n == SOCKET_ERROR)
-    mrb_sys_fail(mrb, "send");
+
+  int n = send(sd, RSTRING_PTR(str), (int)RSTRING_LEN(str), 0);
+  if (n == -1)
+    sock_sys_fail(mrb, "send");
   return mrb_int_value(mrb, n);
 }
 
+#endif /* MRB_HAL_SOCKET_HAS_FD_IO */
+
+/* ---------------------------*/
+static const mrb_mt_entry addrinfo_rom_entries[] = {
+  MRB_MT_ENTRY(mrb_addrinfo_getnameinfo, MRB_SYM(getnameinfo), MRB_ARGS_OPT(1)),
+  MRB_MT_ENTRY(mrb_addrinfo_unix_path,   MRB_SYM(unix_path), MRB_ARGS_NONE()),
+};
+
+static const mrb_mt_entry basicsocket_rom_entries[] = {
+  MRB_MT_ENTRY(mrb_basicsocket_recvfrom,      MRB_SYM(_recvfrom), MRB_ARGS_REQ(1)|MRB_ARGS_OPT(1)),
+  MRB_MT_ENTRY(mrb_basicsocket_setnonblock,   MRB_SYM(_setnonblock), MRB_ARGS_REQ(1)),
+  MRB_MT_ENTRY(mrb_basicsocket_getpeereid,    MRB_SYM(getpeereid), MRB_ARGS_NONE()),
+  MRB_MT_ENTRY(mrb_basicsocket_getpeername,   MRB_SYM(getpeername), MRB_ARGS_NONE()),
+  MRB_MT_ENTRY(mrb_basicsocket_getsockname,   MRB_SYM(getsockname), MRB_ARGS_NONE()),
+  MRB_MT_ENTRY(mrb_basicsocket_getsockopt,    MRB_SYM(getsockopt), MRB_ARGS_REQ(2)),
+  MRB_MT_ENTRY(mrb_basicsocket_recv,          MRB_SYM(recv), MRB_ARGS_REQ(1)|MRB_ARGS_OPT(1)),
+  MRB_MT_ENTRY(mrb_basicsocket_send,          MRB_SYM(send), MRB_ARGS_REQ(2)|MRB_ARGS_OPT(1)),
+  MRB_MT_ENTRY(mrb_basicsocket_setsockopt,    MRB_SYM(setsockopt), MRB_ARGS_REQ(1)|MRB_ARGS_OPT(2)),
+  MRB_MT_ENTRY(mrb_basicsocket_shutdown,      MRB_SYM(shutdown), MRB_ARGS_OPT(1)),
+  MRB_MT_ENTRY(mrb_basicsocket_set_is_socket, MRB_SYM_E(_is_socket), MRB_ARGS_REQ(1)),
+#ifndef MRB_HAL_SOCKET_HAS_FD_IO
+  /* The port's socket is not a file descriptor, so IO's read and write are
+     replaced and there is nothing to seek. `close` stays IO's: on Windows
+     fptr_finalize() closes a socket with closesocket() and then clears the
+     descriptor, which an override here did not, leaving the object open to
+     being closed a second time. That is mruby-io's knowledge of Winsock,
+     not this macro's: a port for another host whose socket is not a
+     descriptor has to teach IO.new and IO#close the same before it leaves
+     MRB_HAL_SOCKET_HAS_FD_IO out. */
+  MRB_MT_ENTRY(mrb_basicsocket_recv_sysread,  MRB_SYM(sysread), MRB_ARGS_REQ(1)|MRB_ARGS_OPT(1)),
+  /* unimplemented, and named as such so `respond_to?` can answer false */
+  MRB_MT_ENTRY(mrb_notimplement_m,            MRB_SYM(sysseek), MRB_ARGS_REQ(1)),
+  MRB_MT_ENTRY(mrb_basicsocket_send_syswrite, MRB_SYM(syswrite), MRB_ARGS_REQ(1)),
+  MRB_MT_ENTRY(mrb_basicsocket_recv_sysread,  MRB_SYM(read), MRB_ARGS_REQ(1)|MRB_ARGS_OPT(1)),
+  MRB_MT_ENTRY(mrb_basicsocket_send_syswrite, MRB_SYM(write), MRB_ARGS_REQ(1)),
 #endif
+};
+
+static const mrb_mt_entry ipsocket_rom_entries[] = {
+  MRB_MT_ENTRY(mrb_ipsocket_recvfrom, MRB_SYM(recvfrom), MRB_ARGS_REQ(1)|MRB_ARGS_OPT(1)),
+};
+
+static const mrb_mt_entry socket_option_rom_entries[] = {
+  MRB_MT_ENTRY(socket_option_init,    MRB_SYM(initialize), MRB_ARGS_REQ(4)),
+  MRB_MT_ENTRY(socket_option_inspect, MRB_SYM(inspect), MRB_ARGS_REQ(0)),
+  MRB_MT_ENTRY(socket_option_family,  MRB_SYM(family),  MRB_ARGS_REQ(0)),
+  MRB_MT_ENTRY(socket_option_level,   MRB_SYM(level),   MRB_ARGS_REQ(0)),
+  MRB_MT_ENTRY(socket_option_optname, MRB_SYM(optname), MRB_ARGS_REQ(0)),
+  MRB_MT_ENTRY(socket_option_data,    MRB_SYM(data),    MRB_ARGS_REQ(0)),
+  MRB_MT_ENTRY(socket_option_bool,    MRB_SYM(bool),    MRB_ARGS_REQ(0)),
+  MRB_MT_ENTRY(socket_option_int,     MRB_SYM(int),     MRB_ARGS_REQ(0)),
+  /* unimplemented, and named as such so `respond_to?` can answer false */
+  MRB_MT_ENTRY(mrb_notimplement_m,    MRB_SYM(linger),  MRB_ARGS_REQ(0)),
+  MRB_MT_ENTRY(mrb_notimplement_m,    MRB_SYM(unpack), MRB_ARGS_REQ(1)),
+};
 
 void
 mrb_mruby_socket_gem_init(mrb_state* mrb)
 {
-  struct RClass *io, *ai, *sock, *bsock, *ipsock, *tcpsock;
-  struct RClass *constants, *option;
+  mrb_hal_socket_init(mrb);
 
-#ifdef _WIN32
-  WSADATA wsaData;
-  int result;
-  result = WSAStartup(MAKEWORD(2,2), &wsaData);
-  if (result != NO_ERROR)
-    mrb_raise(mrb, E_RUNTIME_ERROR, "WSAStartup failed");
-#endif
+  struct RClass *ainfo = mrb_define_class_id(mrb, MRB_SYM(Addrinfo), mrb->object_class);
+  mrb_define_class_method_id(mrb, ainfo, MRB_SYM(getaddrinfo), mrb_addrinfo_getaddrinfo, MRB_ARGS_REQ(2)|MRB_ARGS_OPT(4));
 
-  ai = mrb_define_class(mrb, "Addrinfo", mrb->object_class);
-  mrb_define_class_method(mrb, ai, "getaddrinfo", mrb_addrinfo_getaddrinfo, MRB_ARGS_REQ(2)|MRB_ARGS_OPT(4));
-  mrb_define_method(mrb, ai, "getnameinfo", mrb_addrinfo_getnameinfo, MRB_ARGS_OPT(1));
-#ifndef _WIN32
-  mrb_define_method(mrb, ai, "unix_path", mrb_addrinfo_unix_path, MRB_ARGS_NONE());
-#endif
+  struct RClass *io = mrb_class_get_id(mrb, MRB_SYM(IO));
 
-  io = mrb_class_get_id(mrb, MRB_SYM(IO));
+  struct RClass *bsock = mrb_define_class_id(mrb, MRB_SYM(BasicSocket), io);
 
-  bsock = mrb_define_class(mrb, "BasicSocket", io);
-  mrb_define_method(mrb, bsock, "_recvfrom", mrb_basicsocket_recvfrom, MRB_ARGS_REQ(1)|MRB_ARGS_OPT(1));
-  mrb_define_method(mrb, bsock, "_setnonblock", mrb_basicsocket_setnonblock, MRB_ARGS_REQ(1));
-  mrb_define_method(mrb, bsock, "getpeereid", mrb_basicsocket_getpeereid, MRB_ARGS_NONE());
-  mrb_define_method(mrb, bsock, "getpeername", mrb_basicsocket_getpeername, MRB_ARGS_NONE());
-  mrb_define_method(mrb, bsock, "getsockname", mrb_basicsocket_getsockname, MRB_ARGS_NONE());
-  mrb_define_method(mrb, bsock, "getsockopt", mrb_basicsocket_getsockopt, MRB_ARGS_REQ(2));
-  mrb_define_method(mrb, bsock, "recv", mrb_basicsocket_recv, MRB_ARGS_REQ(1)|MRB_ARGS_OPT(1));
-  // #recvmsg(maxlen, flags=0)
-  mrb_define_method(mrb, bsock, "send", mrb_basicsocket_send, MRB_ARGS_REQ(2)|MRB_ARGS_OPT(1));
-  // #sendmsg
-  // #sendmsg_nonblock
-  mrb_define_method(mrb, bsock, "setsockopt", mrb_basicsocket_setsockopt, MRB_ARGS_REQ(1)|MRB_ARGS_OPT(2));
-  mrb_define_method(mrb, bsock, "shutdown", mrb_basicsocket_shutdown, MRB_ARGS_OPT(1));
-  mrb_define_method(mrb, bsock, "_is_socket=", mrb_basicsocket_set_is_socket, MRB_ARGS_REQ(1));
+  struct RClass *ipsock = mrb_define_class_id(mrb, MRB_SYM(IPSocket), bsock);
+  mrb_define_class_method_id(mrb, ipsock, MRB_SYM(ntop), mrb_ipsocket_ntop, MRB_ARGS_REQ(1));
+  mrb_define_class_method_id(mrb, ipsock, MRB_SYM(pton), mrb_ipsocket_pton, MRB_ARGS_REQ(2));
 
-  ipsock = mrb_define_class(mrb, "IPSocket", bsock);
-  mrb_define_class_method(mrb, ipsock, "ntop", mrb_ipsocket_ntop, MRB_ARGS_REQ(1));
-  mrb_define_class_method(mrb, ipsock, "pton", mrb_ipsocket_pton, MRB_ARGS_REQ(2));
-  mrb_define_method(mrb, ipsock, "recvfrom", mrb_ipsocket_recvfrom, MRB_ARGS_REQ(1)|MRB_ARGS_OPT(1));
+  struct RClass *tcpsock = mrb_define_class_id(mrb, MRB_SYM(TCPSocket), ipsock);
+  mrb_define_class_method_id(mrb, tcpsock, MRB_SYM(_allocate), mrb_tcpsocket_allocate, MRB_ARGS_NONE());
 
-  tcpsock = mrb_define_class(mrb, "TCPSocket", ipsock);
-  mrb_define_class_method(mrb, tcpsock, "_allocate", mrb_tcpsocket_allocate, MRB_ARGS_NONE());
-  mrb_define_class(mrb, "TCPServer", tcpsock);
+  struct RClass *sock = mrb_define_class_id(mrb, MRB_SYM(Socket), bsock);
+  mrb_define_class_method_id(mrb, sock, MRB_SYM(_accept), mrb_socket_accept, MRB_ARGS_REQ(1));
+  mrb_define_class_method_id(mrb, sock, MRB_SYM(_accept2), mrb_socket_accept2, MRB_ARGS_REQ(1));
+  mrb_define_class_method_id(mrb, sock, MRB_SYM(_bind), mrb_socket_bind, MRB_ARGS_REQ(2));
+  mrb_define_class_method_id(mrb, sock, MRB_SYM(_connect), mrb_socket_connect, MRB_ARGS_REQ(2));
+  mrb_define_class_method_id(mrb, sock, MRB_SYM(_listen), mrb_socket_listen, MRB_ARGS_REQ(2));
+  mrb_define_class_method_id(mrb, sock, MRB_SYM(_sockaddr_family), mrb_socket_sockaddr_family, MRB_ARGS_REQ(1));
+  mrb_define_class_method_id(mrb, sock, MRB_SYM(_socket), mrb_socket_socket, MRB_ARGS_REQ(3));
+  mrb_define_class_method_id(mrb, sock, MRB_SYM(gethostname), mrb_socket_gethostname, MRB_ARGS_NONE());
+  mrb_define_class_method_id(mrb, sock, MRB_SYM(ip_address_list), mrb_socket_ip_address_list, MRB_ARGS_NONE());
+  mrb_define_class_method_id(mrb, sock, MRB_SYM(sockaddr_un), mrb_socket_sockaddr_un, MRB_ARGS_REQ(1));
+  mrb_define_class_method_id(mrb, sock, MRB_SYM(socketpair), mrb_socket_socketpair, MRB_ARGS_REQ(3));
 
-  mrb_define_class(mrb, "UDPSocket", ipsock);
-  //#recvfrom_nonblock
+  struct RClass *option = mrb_define_class_under_id(mrb, sock, MRB_SYM(Option), mrb->object_class);
+  mrb_define_class_method_id(mrb, option, MRB_SYM(bool), socket_option_s_bool, MRB_ARGS_REQ(4));
+  mrb_define_class_method_id(mrb, option, MRB_SYM(int), socket_option_s_int, MRB_ARGS_REQ(4));
 
-  sock = mrb_define_class(mrb, "Socket", bsock);
-  mrb_define_class_method(mrb, sock, "_accept", mrb_socket_accept, MRB_ARGS_REQ(1));
-  mrb_define_class_method(mrb, sock, "_accept2", mrb_socket_accept2, MRB_ARGS_REQ(1));
-  mrb_define_class_method(mrb, sock, "_bind", mrb_socket_bind, MRB_ARGS_REQ(3));
-  mrb_define_class_method(mrb, sock, "_connect", mrb_socket_connect, MRB_ARGS_REQ(3));
-  mrb_define_class_method(mrb, sock, "_listen", mrb_socket_listen, MRB_ARGS_REQ(2));
-  mrb_define_class_method(mrb, sock, "_sockaddr_family", mrb_socket_sockaddr_family, MRB_ARGS_REQ(1));
-  mrb_define_class_method(mrb, sock, "_socket", mrb_socket_socket, MRB_ARGS_REQ(3));
-  //mrb_define_class_method(mrb, sock, "gethostbyaddr", mrb_socket_gethostbyaddr, MRB_ARGS_REQ(1)|MRB_ARGS_OPT(1));
-  //mrb_define_class_method(mrb, sock, "gethostbyname", mrb_socket_gethostbyname, MRB_ARGS_REQ(1)|MRB_ARGS_OPT(1));
-  mrb_define_class_method(mrb, sock, "gethostname", mrb_socket_gethostname, MRB_ARGS_NONE());
-  //mrb_define_class_method(mrb, sock, "getservbyname", mrb_socket_getservbyname, MRB_ARGS_REQ(1)|MRB_ARGS_OPT(1));
-  //mrb_define_class_method(mrb, sock, "getservbyport", mrb_socket_getservbyport, MRB_ARGS_REQ(1)|MRB_ARGS_OPT(1));
-  mrb_define_class_method(mrb, sock, "sockaddr_un", mrb_socket_sockaddr_un, MRB_ARGS_REQ(1));
-  mrb_define_class_method(mrb, sock, "socketpair", mrb_socket_socketpair, MRB_ARGS_REQ(3));
-  //mrb_define_method(mrb, sock, "sysaccept", mrb_socket_accept, MRB_ARGS_NONE());
+  MRB_MT_INIT_ROM(mrb, ainfo, addrinfo_rom_entries);
+  MRB_MT_INIT_ROM(mrb, bsock, basicsocket_rom_entries);
+  MRB_MT_INIT_ROM(mrb, ipsock, ipsocket_rom_entries);
+  MRB_MT_INIT_ROM(mrb, option, socket_option_rom_entries);
 
-#ifndef _WIN32
-  mrb_define_class(mrb, "UNIXSocket", bsock);
-  //mrb_define_class_method(mrb, usock, "pair", mrb_unixsocket_open, MRB_ARGS_OPT(2));
-  //mrb_define_class_method(mrb, usock, "socketpair", mrb_unixsocket_open, MRB_ARGS_OPT(2));
-
-  //mrb_define_method(mrb, usock, "recv_io", mrb_unixsocket_peeraddr, MRB_ARGS_NONE());
-  //mrb_define_method(mrb, usock, "recvfrom", mrb_unixsocket_peeraddr, MRB_ARGS_NONE());
-  //mrb_define_method(mrb, usock, "send_io", mrb_unixsocket_peeraddr, MRB_ARGS_NONE());
-#endif
-
-  /* Windows IO Method Overrides on BasicSocket */
-#ifdef _WIN32
-  mrb_define_method(mrb, bsock, "close", mrb_win32_basicsocket_close, MRB_ARGS_NONE());
-  mrb_define_method(mrb, bsock, "sysread", mrb_win32_basicsocket_sysread, MRB_ARGS_REQ(1)|MRB_ARGS_OPT(1));
-  mrb_define_method(mrb, bsock, "sysseek", mrb_win32_basicsocket_sysseek, MRB_ARGS_REQ(1));
-  mrb_define_method(mrb, bsock, "syswrite", mrb_win32_basicsocket_syswrite, MRB_ARGS_REQ(1));
-  mrb_define_method(mrb, bsock, "read", mrb_win32_basicsocket_sysread, MRB_ARGS_REQ(1)|MRB_ARGS_OPT(1));
-  mrb_define_method(mrb, bsock, "write", mrb_win32_basicsocket_syswrite, MRB_ARGS_REQ(1));
-#endif
-
-  option = mrb_define_class_under(mrb, sock, "Option", mrb->object_class);
-  mrb_define_class_method(mrb, option, "bool", socket_option_s_bool, MRB_ARGS_REQ(4));
-  mrb_define_class_method(mrb, option, "int", socket_option_s_int, MRB_ARGS_REQ(4));
-  mrb_define_method(mrb, option, "initialize", socket_option_init, MRB_ARGS_REQ(4));
-  mrb_define_method(mrb, option, "inspect", socket_option_inspect, MRB_ARGS_REQ(0));
-  mrb_define_method(mrb, option, "family", socket_option_family, MRB_ARGS_REQ(0));
-  mrb_define_method(mrb, option, "level", socket_option_level, MRB_ARGS_REQ(0));
-  mrb_define_method(mrb, option, "optname", socket_option_optname, MRB_ARGS_REQ(0));
-  mrb_define_method(mrb, option, "data", socket_option_data, MRB_ARGS_REQ(0));
-  mrb_define_method(mrb, option, "bool", socket_option_bool, MRB_ARGS_REQ(0));
-  mrb_define_method(mrb, option, "int", socket_option_int, MRB_ARGS_REQ(0));
-
-  mrb_define_method(mrb, option, "linger", socket_option_notimp, MRB_ARGS_REQ(0));
-  mrb_define_method(mrb, option, "unpack", socket_option_notimp, MRB_ARGS_REQ(1));
-
-  constants = mrb_define_module_under(mrb, sock, "Constants");
+  struct RClass *constants = mrb_define_module_under_id(mrb, sock, MRB_SYM(Constants));
 
 #define define_const(SYM) \
   do {                                                                \
@@ -1128,7 +1433,5 @@ mrb_mruby_socket_gem_init(mrb_state* mrb)
 void
 mrb_mruby_socket_gem_final(mrb_state* mrb)
 {
-#ifdef _WIN32
-  WSACleanup();
-#endif
+  mrb_hal_socket_final(mrb);
 }

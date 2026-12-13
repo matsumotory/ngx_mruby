@@ -8,6 +8,7 @@
 
 #include "ngx_http_mruby_async.h"
 #include "ngx_http_mruby_core.h"
+#include "ngx_http_mruby_gc_roots.h"
 #include "ngx_http_mruby_init.h"
 #include "ngx_http_mruby_request.h"
 #include "ngx_http_mruby_var.h"
@@ -64,7 +65,7 @@ static ngx_int_t ngx_mrb_run_conf(ngx_conf_t *cf, ngx_mrb_state_t *state, ngx_mr
 static ngx_int_t ngx_http_mruby_state_reinit_from_file(ngx_mrb_state_t *state, ngx_mrb_code_t *code);
 static ngx_mrb_code_t *ngx_http_mruby_mrb_code_from_file(ngx_pool_t *pool, ngx_str_t *code_file_path);
 static ngx_mrb_code_t *ngx_http_mruby_mrb_code_from_string(ngx_pool_t *pool, ngx_str_t *code_s);
-static ngx_int_t ngx_http_mruby_shared_state_init(ngx_mrb_state_t *state);
+static ngx_int_t ngx_http_mruby_shared_state_init(ngx_conf_t *cf, ngx_mrb_state_t *state);
 static ngx_int_t ngx_http_mruby_shared_state_compile(ngx_conf_t *cf, ngx_mrb_state_t *state, ngx_mrb_code_t *code);
 
 /*
@@ -346,7 +347,7 @@ static void *ngx_http_mruby_create_main_conf(ngx_conf_t *cf)
   mmcf->init_worker_code = NGX_CONF_UNSET_PTR;
   mmcf->exit_worker_code = NGX_CONF_UNSET_PTR;
 
-  rc = ngx_http_mruby_shared_state_init(mmcf->state);
+  rc = ngx_http_mruby_shared_state_init(cf, mmcf->state);
   if (rc == NGX_ERROR) {
     return NULL;
   }
@@ -1286,12 +1287,12 @@ static ngx_int_t ngx_http_mruby_state_reinit_from_file(ngx_mrb_state_t *state, n
   // proc: its proc stays in the request's arena, as before, so that nothing
   // holds it after the request ends.
   if (code->persistent && code->proc_registered) {
-    mrb_gc_unregister(state->mrb, mrb_obj_value(code->proc));
+    ngx_mrb_gc_roots_remove(state->mrb, code->proc_slot);
     code->proc_registered = 0;
   }
   code->proc = mrb_proc_ptr(proc);
   if (code->persistent) {
-    mrb_gc_register(state->mrb, mrb_obj_value(code->proc));
+    code->proc_slot = ngx_mrb_gc_roots_add(state->mrb, proc);
     code->proc_registered = 1;
   }
 
@@ -1339,15 +1340,33 @@ static ngx_mrb_code_t *ngx_http_mruby_mrb_code_from_string(ngx_pool_t *pool, ngx
   return code;
 }
 
-static ngx_int_t ngx_http_mruby_shared_state_init(ngx_mrb_state_t *state)
+static ngx_int_t ngx_http_mruby_shared_state_init(ngx_conf_t *cf, ngx_mrb_state_t *state)
 {
   mrb_state *mrb;
 
   mrb = mrb_open();
   if (mrb == NULL) {
+    ngx_conf_log_error(NGX_LOG_EMERG, cf, 0, "%s: mrb_open() failed", MODULE_NAME);
     return NGX_ERROR;
   }
+  /* mruby 4.x returns the state with mrb->exc set, where 3.3 printed the
+     exception and returned NULL, when the initialization of the core or of an
+     mrbgem raised. What comes after the raise is not initialized, so the state
+     is not used. */
+  if (mrb->exc != NULL) {
+    ngx_conf_log_error(NGX_LOG_EMERG, cf, 0, "%s: mrb_open() failed: %s raised while initializing mruby", MODULE_NAME,
+                       mrb_obj_classname(mrb, mrb_obj_value(mrb->exc)));
+    mrb_print_error(mrb);
+    mrb_close(mrb);
+    return NGX_ERROR;
+  }
+  ngx_mrb_gc_settings(mrb);
   ngx_mrb_class_init(mrb);
+  if (ngx_mrb_gc_roots_init(mrb) != NGX_OK || ngx_http_mruby_syms_init(mrb) != NGX_OK) {
+    ngx_conf_log_error(NGX_LOG_EMERG, cf, 0, "%s: failed to make the GC root holder of the mrb_state", MODULE_NAME);
+    mrb_close(mrb);
+    return NGX_ERROR;
+  }
 
   state->mrb = mrb;
 

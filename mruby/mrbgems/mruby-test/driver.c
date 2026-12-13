@@ -18,10 +18,18 @@
 #include <mruby/variable.h>
 #include <mruby/array.h>
 
+#if defined(MRBTEST_COMPILER_PRISM)
+extern mrb_state *global_mrb; /* defined in mruby-compiler (ccontext.c) */
+#endif
+
 extern const uint8_t mrbtest_assert_irep[];
 
 void mrbgemtest_init(mrb_state* mrb);
 void mrb_init_test_vformat(mrb_state* mrb);
+void mrb_init_test_notimplement(mrb_state* mrb);
+void mrb_init_test_sysfail(mrb_state* mrb);
+void mrb_init_test_ary_shared(mrb_state* mrb);
+void mrb_init_test_env(mrb_state* mrb);
 
 /* Print a short remark for the user */
 static void
@@ -52,12 +60,13 @@ t_print(mrb_state *mrb, mrb_value self)
 {
   const mrb_value *argv;
   mrb_int argc;
-  mrb_int i;
 
   mrb_get_args(mrb, "*!", &argv, &argc);
-  for (i = 0; i < argc; i++) {
+  int ai = mrb_gc_arena_save(mrb);
+  for (mrb_int i = 0; i < argc; i++) {
     mrb_value s = mrb_obj_as_string(mrb, argv[i]);
     fwrite(RSTRING_PTR(s), RSTRING_LEN(s), 1, stdout);
+    mrb_gc_arena_restore(mrb, ai);
   }
   fflush(stdout);
 
@@ -154,15 +163,23 @@ str_match_no_brace_p(const char *pat, mrb_int pat_len,
 #define COPY_AND_INC(dst, src, len) \
   do { memcpy(dst, src, len); dst += len; } while (0)
 
+/* Well above any hand-written test pattern, well below a C stack overflow. */
+#define STR_MATCH_MAX_BRACE_DEPTH 100
+
 static mrb_bool
 str_match_p(mrb_state *mrb,
             const char *pat, mrb_int pat_len,
-            const char *str, mrb_int str_len)
+            const char *str, mrb_int str_len,
+            int depth)
 {
   const char *p = pat, *pat_end = pat + pat_len;
   const char *lbrace = NULL, *rbrace = NULL;
   int nest = 0;
   mrb_bool ret = FALSE;
+
+  /* Bound brace-expansion recursion so a pathologically nested pattern
+     cannot exhaust the C stack (#6959). */
+  if (depth > STR_MATCH_MAX_BRACE_DEPTH) return FALSE;
 
   for (; p != pat_end; p++) {
     if (*p == '{' && nest++ == 0) lbrace = p;
@@ -187,7 +204,7 @@ str_match_p(mrb_state *mrb,
       }
       COPY_AND_INC(ex_p, t, p-t);
       COPY_AND_INC(ex_p, rbrace+1, pat_end-rbrace-1);
-      if ((ret = str_match_p(mrb, ex_pat, ex_p-ex_pat, str, str_len))) break;
+      if ((ret = str_match_p(mrb, ex_pat, ex_p-ex_pat, str, str_len, depth + 1))) break;
       ex_p = orig_ex_p;
     }
     mrb_free(mrb, ex_pat);
@@ -206,23 +223,37 @@ m_str_match_p(mrb_state *mrb, mrb_value self)
   mrb_int pat_len, str_len;
 
   mrb_get_args(mrb, "ss", &pat, &pat_len, &str, &str_len);
-  return mrb_bool_value(str_match_p(mrb, pat, pat_len, str, str_len));
+  return mrb_bool_value(str_match_p(mrb, pat, pat_len, str, str_len, 0));
+}
+
+static mrb_value
+mrbtest_nofree_cstr(mrb_state *mrb, mrb_value self)
+{
+  mrb_int len = RSTRING_EMBED_LEN_MAX + 1;
+  char *buf = (char*)mrb_malloc(mrb, (size_t)len);
+  memset(buf, 'x', (size_t)len);
+
+  mrb_value str = mrb_str_new_static(mrb, buf, len);
+  const char *cstr = RSTRING_CSTR(mrb, str);
+  mrb_bool valid = cstr != buf &&
+    memcmp(cstr, buf, (size_t)len) == 0 && cstr[len] == '\0';
+  mrb_free(mrb, buf);
+  return mrb_bool_value(valid);
 }
 
 void
 mrb_init_test_driver(mrb_state *mrb, mrb_bool verbose)
 {
-  struct RClass *krn, *mrbtest;
-
-  krn = mrb->kernel_module;
+  struct RClass *krn = mrb->kernel_module;
   mrb_define_method(mrb, krn, "t_print", t_print, MRB_ARGS_ANY());
   mrb_define_method(mrb, krn, "_str_match?", m_str_match_p, MRB_ARGS_REQ(2));
 
-  mrbtest = mrb_define_module(mrb, "Mrbtest");
+  struct RClass *mrbtest = mrb_define_module(mrb, "Mrbtest");
+  mrb_define_module_function(mrb, mrbtest, "nofree_cstr?", mrbtest_nofree_cstr, MRB_ARGS_NONE());
 
 #ifndef MRB_NO_FLOAT
 #ifdef MRB_USE_FLOAT32
-#ifdef MRB_WORDBOX_NO_FLOAT_TRUNCATE
+#ifdef MRB_WORDBOX_NO_INLINE_FLOAT
   mrb_define_const(mrb, mrbtest, "FLOAT_TOLERANCE", mrb_float_value(mrb, 1e-5));
 #else
   mrb_define_const(mrb, mrbtest, "FLOAT_TOLERANCE", mrb_float_value(mrb, 1e-4));
@@ -230,9 +261,15 @@ mrb_init_test_driver(mrb_state *mrb, mrb_bool verbose)
 #else
   mrb_define_const(mrb, mrbtest, "FLOAT_TOLERANCE", mrb_float_value(mrb, 1e-10));
 #endif
+#else
+  (void)mrbtest;
 #endif
 
   mrb_init_test_vformat(mrb);
+  mrb_init_test_notimplement(mrb);
+  mrb_init_test_sysfail(mrb);
+  mrb_init_test_ary_shared(mrb);
+  mrb_init_test_env(mrb);
 
   if (verbose) {
     mrb_gv_set(mrb, mrb_intern_lit(mrb, "$mrbtest_verbose"), mrb_true_value());
@@ -242,8 +279,6 @@ mrb_init_test_driver(mrb_state *mrb, mrb_bool verbose)
 void
 mrb_t_pass_result(mrb_state *mrb_dst, mrb_state *mrb_src)
 {
-  mrb_value res_src;
-
   if (mrb_src->exc) {
     mrb_print_error(mrb_src);
     exit(EXIT_FAILURE);
@@ -251,7 +286,7 @@ mrb_t_pass_result(mrb_state *mrb_dst, mrb_state *mrb_src)
 
 #define TEST_COUNT_PASS(name)                                           \
   do {                                                                  \
-    res_src = mrb_gv_get(mrb_src, mrb_intern_lit(mrb_src, "$" #name));  \
+    mrb_value res_src = mrb_gv_get(mrb_src, mrb_intern_lit(mrb_src, "$" #name)); \
     if (mrb_integer_p(res_src)) {                                       \
       mrb_value res_dst = mrb_gv_get(mrb_dst, mrb_intern_lit(mrb_dst, "$" #name)); \
       mrb_gv_set(mrb_dst, mrb_intern_lit(mrb_dst, "$" #name), mrb_int_value(mrb_dst, mrb_integer(res_dst) + mrb_integer(res_src))); \
@@ -266,15 +301,17 @@ mrb_t_pass_result(mrb_state *mrb_dst, mrb_state *mrb_src)
 
 #undef TEST_COUNT_PASS
 
-  res_src = mrb_gv_get(mrb_src, mrb_intern_lit(mrb_src, "$asserts"));
+  mrb_value res_src = mrb_gv_get(mrb_src, mrb_intern_lit(mrb_src, "$asserts"));
 
   if (mrb_array_p(res_src)) {
     mrb_int i;
     mrb_value res_dst = mrb_gv_get(mrb_dst, mrb_intern_lit(mrb_dst, "$asserts"));
+    int ai = mrb_gc_arena_save(mrb_dst);
     for (i = 0; i < RARRAY_LEN(res_src); i++) {
       mrb_value val_src = RARRAY_PTR(res_src)[i];
       mrb_ensure_string_type(mrb_dst, val_src);
       mrb_ary_push(mrb_dst, res_dst, mrb_str_new(mrb_dst, RSTRING_PTR(val_src), RSTRING_LEN(val_src)));
+      mrb_gc_arena_restore(mrb_dst, ai);
     }
   }
 }
@@ -283,27 +320,34 @@ int
 main(int argc, char **argv)
 {
   mrb_state *mrb;
-  int ret;
   mrb_bool verbose = FALSE;
 
   print_hint();
 
   /* new interpreter instance */
   mrb = mrb_open();
-  if (mrb == NULL) {
-    fputs("Invalid mrb_state, exiting test driver", stderr);
+  if (MRB_OPEN_FAILURE(mrb)) {
+    mrb_print_error(mrb);  /* handles NULL */
+    mrb_close(mrb);        /* handles NULL */
     return EXIT_FAILURE;
   }
+#if defined(MRBTEST_COMPILER_PRISM)
+  global_mrb = mrb;
+#endif
 
   if (argc == 2 && argv[1][0] == '-' && argv[1][1] == 'v') {
     printf("verbose mode: enable\n\n");
     verbose = TRUE;
   }
 
+  int ai = mrb_gc_arena_save(mrb);
   mrb_init_test_driver(mrb, verbose);
+  mrb_gc_arena_restore(mrb, ai);
   mrb_load_irep(mrb, mrbtest_assert_irep);
+  mrb_gc_arena_restore(mrb, ai);
   mrbgemtest_init(mrb);
-  ret = eval_test(mrb);
+
+  int ret = eval_test(mrb);
   mrb_close(mrb);
 
   return ret;
