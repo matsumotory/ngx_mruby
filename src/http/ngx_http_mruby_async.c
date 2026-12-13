@@ -65,12 +65,22 @@ typedef struct {
  *   stays 200. The caller of ngx_mrb_finalize_rputs passes it, so that a
  *   status set before the output is sent with it (decision 6 of
  *   docs/proposals/core-alpha1.md).
+ * - sub_request is the data of the post handler of the subrequest that the
+ *   record waits for, or NULL.
  *
  * Every wait ends through the wake and nginx's phase checker: the timer only
  * marks the record READY and posts the request with posted, and the end of a
  * subrequest only marks it READY (nginx wakes the parent itself). No timer
  * and no post handler resumes a fiber (section 2.9 of
  * docs/proposals/core-alpha1.md).
+ *
+ * Only the wait that the record began last ends it. Nginx::Async.sleep arms
+ * its timer and Nginx::Async::HTTP.sub_request posts its subrequest before
+ * their Fiber.yield, which raises in a block that a method written in C
+ * calls; the code can rescue that and wait again. Each wait therefore
+ * deletes the timer that an earlier one left pending and takes the record
+ * from the subrequest of an earlier one (ngx_http_mrb_fiber_prepare_wait),
+ * and the timer is deleted when the fiber ends.
  */
 struct ngx_http_mrb_fiber_s {
   ngx_mrb_fiber_t base;
@@ -97,6 +107,7 @@ struct ngx_http_mrb_fiber_s {
   // proposal)
   mrb_value response;
   mrb_int response_slot;
+  ngx_mrb_async_http_ctx_t *sub_request;
 };
 
 // The data of ngx_mrb_async_http_response_body
@@ -233,6 +244,11 @@ static ngx_http_mrb_fiber_t *ngx_http_mrb_fiber_prepare_wait(mrb_state *mrb, ngx
   if (ngx_mrb_fiber_hold(&f->base) != NGX_OK) {
     mrb_raise(mrb, E_RUNTIME_ERROR, "failed to keep the fiber of the handler from the GC");
   }
+
+  // what an earlier wait whose Fiber.yield raised left: its timer, and its
+  // subrequest, whose post handler then leaves the record alone
+  ngx_mrb_fiber_delete_timer(&f->base);
+  f->sub_request = NULL;
 
   return f;
 }
@@ -844,7 +860,9 @@ static ngx_uint_t ngx_mrb_async_http_sub_response_status(ngx_http_request_t *sr,
  * then wakes the parent, whose write event handler runs its phases
  * (ngx_http_mrb_wait_handler), and the handler resumes the fiber in the
  * parent's own run of the phases, after the subrequest has ended. A record
- * whose owner ended (CANCELLED) is left alone.
+ * that does not wait for this subrequest is left alone: its owner ended
+ * (CANCELLED), its fiber ended, or it began another wait after the
+ * Fiber.yield of this one raised.
  */
 static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, void *data, ngx_int_t rc)
 {
@@ -859,9 +877,10 @@ static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, voi
   }
   actx->done = 1;
 
-  if (f->base.state != NGX_MRB_FIBER_WAITING) {
+  if (f->base.state != NGX_MRB_FIBER_WAITING || f->sub_request != actx) {
     return rc;
   }
+  f->sub_request = NULL;
 
   // read mruby context of parent request_rec
   ctx = ngx_mrb_http_get_module_ctx(NULL, sr->parent);
@@ -981,6 +1000,7 @@ static mrb_value ngx_mrb_async_http_sub_request(mrb_state *mrb, mrb_value self)
   actx->record = f;
   actx->done = 0;
   f->has_response = 0;
+  f->sub_request = actx;
 
   ps->handler = ngx_mrb_async_http_sub_request_done;
   ps->data = actx;

@@ -102,10 +102,14 @@ void ngx_mrb_fiber_release(ngx_mrb_fiber_t *f)
 
 /*
 // Arms the timer of the record for one sleep. The owner hook must be in place
-// before the first call, so that the timer never fires on a freed pool.
+// before the first call, so that the timer never fires on a freed pool. A
+// timer that an earlier sleep left pending, because its Fiber.yield raised
+// and the code rescued that, is deleted first: ngx_add_timer would keep it
+// when the two times are less than NGX_TIMER_LAZY_DELAY apart.
 */
 void ngx_mrb_fiber_arm_timer(ngx_mrb_fiber_t *f, ngx_msec_t msec, ngx_event_handler_pt handler, void *data)
 {
+  ngx_mrb_fiber_delete_timer(f);
   f->timer.handler = handler;
   f->timer.data = data;
   f->timer.log = ngx_cycle->log;
@@ -177,7 +181,8 @@ static mrb_value ngx_mrb_fiber_resume_body(mrb_state *mrb, void *data)
 // On every path that raised, the exception is logged once with log_raise and
 // mrb->exc is cleared before this function returns: all requests or
 // sessions share the mrb_state, and a later mrb_fiber_new would fail with an
-// exception left in it. The slot is freed when the fiber ends.
+// exception left in it. The slot is freed, and a timer still pending is
+// deleted, when the fiber ends.
 //
 // Only a fiber that has not started yet (RUNNING after ngx_mrb_fiber_init)
 // or that waits (WAITING, READY) is resumed. A record that ended (DONE,
@@ -220,6 +225,7 @@ ngx_mrb_fiber_outcome_t ngx_mrb_fiber_resume(ngx_mrb_fiber_t *f, const mrb_value
 
   if (mrb->exc) {
     f->state = NGX_MRB_FIBER_FAILED;
+    ngx_mrb_fiber_delete_timer(f);
     ngx_mrb_fiber_release(f);
     ngx_mrb_run_vars_end(mrb);
     if (log_raise != NULL) {
@@ -241,6 +247,7 @@ ngx_mrb_fiber_outcome_t ngx_mrb_fiber_resume(ngx_mrb_fiber_t *f, const mrb_value
   }
 
   f->state = NGX_MRB_FIBER_DONE;
+  ngx_mrb_fiber_delete_timer(f);
   ngx_mrb_fiber_release(f);
   ngx_mrb_run_vars_end(mrb);
   if (value != NULL) {
