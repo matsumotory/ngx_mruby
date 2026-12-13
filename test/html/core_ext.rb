@@ -59,6 +59,84 @@ check.call('index with an argument') { [3, 4].index(3) }
 check.call('delete with a block, found') { [3, 5, 5].delete(5) { :none } }
 check.call('delete with a block, not found') { [3].delete(5) { |x| [:none, x] } }
 
+# The size of Array.new with a block is converted as without one: a Float is
+# truncated, and a size that is NaN, Infinity or too large raises the same
+# error, before the block runs.
+check.call('Array.new, a Float size and a block') { Array.new(2.7) { |i| i } }
+check.call('Array.new, a Float size above -1 and a block') { Array.new(-0.5) { 0 } }
+check.call('Array.new, an error of the size, the same with a block') do
+  [Float::NAN, Float::INFINITY, 1e30, 2**62, 'x'].map do |size|
+    errors = [nil, nil]
+    begin
+      Array.new(size)
+    rescue => e
+      errors[0] = [e.class, e.message]
+    end
+    begin
+      Array.new(size) { 0 }
+    rescue => e
+      errors[1] = [e.class, e.message]
+    end
+    !errors[0].nil? && errors[0] == errors[1]
+  end
+end
+check.call('Array.new, a size too large: the block does not run') do
+  calls = 0
+  begin
+    Array.new(2**62) { calls += 1 }
+  rescue => e
+    [e.class, e.message, calls]
+  end
+end
+
+# A subclass of Array that overrides [], []=, size or include? does not
+# change what Array.new, index and delete with a block return.
+class CoreExtAref < Array
+  def [](_i)
+    :over
+  end
+
+  def size
+    1
+  end
+end
+
+class CoreExtAset < Array
+  def []=(i, v)
+    super(i, v.to_s)
+  end
+end
+
+class CoreExtInclude < Array
+  def include?(_x)
+    false
+  end
+end
+check.call('index with a block, a subclass') { CoreExtAref.new([5, 6, 7]).index { |x| x == 7 } }
+check.call('Array.new with a block, a subclass') { CoreExtAset.new(2) { |i| i } }
+check.call('delete with a block, a subclass') do
+  a = CoreExtInclude.new([1, 5])
+  [a.delete(5) { :none }, a]
+end
+
+# The methods that continue these calls in Ruby cannot be called with a
+# receiver. (respond_to? of mruby counts private methods as well.)
+check.call('helpers are not public') do
+  calls = [
+    -> { [].__block_initialize },
+    -> { [].__block_index },
+    -> { [].__block_delete(1) },
+  ]
+  calls.map do |call|
+    begin
+      call.call
+      :called
+    rescue NoMethodError
+      :no_method
+    end
+  end
+end
+
 # 5000 symbols that a script keeps: mruby 4.1 raised RuntimeError ("symbol
 # table overflow") from 4096 on.
 check.call('5000 symbols kept') do

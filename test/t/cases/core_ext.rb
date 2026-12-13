@@ -20,6 +20,14 @@ CORE_EXT_LINES = [
   'index with an argument: 0',
   'delete with a block, found: 5',
   'delete with a block, not found: [:none, 5]',
+  'Array.new, a Float size and a block: [0, 1]',
+  'Array.new, a Float size above -1 and a block: []',
+  'Array.new, an error of the size, the same with a block: [true, true, true, true, true]',
+  'Array.new, a size too large: the block does not run: [ArgumentError, "array size too big", 0]',
+  'index with a block, a subclass: 2',
+  'Array.new with a block, a subclass: [0, 1]',
+  'delete with a block, a subclass: [5, [1]]',
+  'helpers are not public: [:no_method, :no_method, :no_method]',
   '5000 symbols kept: 5000',
 ].freeze
 
