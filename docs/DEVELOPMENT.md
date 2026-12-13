@@ -117,6 +117,11 @@ TODO: retirement policy
 
 If you want to update [in-tree mruby](../mruby) to latest version, you can use [update-mruby-subtree](../update-mruby-subtree) script. It adds the mruby upstream repo as dep-mruby and pull all changes to the current branch.
 
+Before an update, read the list of upstream commits applied to `mruby/` under
+"Do not" in [AGENTS.md](../AGENTS.md): the update replaces the tree, so check
+that the new release has each of them, apply again those that it does not
+have, and update the list.
+
 ```sh
 git checkout -b BRANCH
 sh update-mruby-subtree
@@ -132,7 +137,8 @@ The script runs `git subtree pull --prefix=mruby --squash dep-mruby REF`, so
 the merge starts from the last subtree squash in the history of `mruby/`.
 When that squash is old, or when `mruby/` was changed by commits that were
 not subtree pulls, the pull stops with conflicts under `mruby/`. Do not
-resolve them by hand (files under `mruby/` are never edited by hand).
+resolve them by hand (files under `mruby/` are not edited by hand, except
+for the upstream commits that AGENTS.md lists, applied again after the update).
 Instead, inside the merge that stopped, replace the subtree with the exact
 tree of the ref, and commit the merge:
 

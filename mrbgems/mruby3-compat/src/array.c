@@ -52,15 +52,28 @@ static mrb_value compat_ary_delete(mrb_state *mrb, mrb_value self)
   return mrb_block_given_p(mrb) ? run_ruby(mrb, self, MRB_SYM(__block_delete)) : core_delete(mrb, self);
 }
 
-/* [start, length] for Array#fill. When start is behind the end, as in
-   [1].fill(0, 2), mruby 4.1 gives a negative length, which raises
-   ArgumentError. Nothing is filled then. */
+/* [start, length] for Array#fill. Two forms that start behind the end leave
+   the Array as it is, as with mruby 3.3 and Ruby, where mruby 4.1 does not:
+   with `fill(obj, start)`, as [1].fill(0, 2), it gives a negative length,
+   which raises ArgumentError; with a negative length, as [1].fill(0, 3, -1),
+   it gives the length 0, and the Array grows to the start. A Range is read by
+   the function of mruby, with the change of mruby/mruby d26567b5af (the list
+   of "Do not" in AGENTS.md). */
 static mrb_value compat_ary_fill_parse_arg(mrb_state *mrb, mrb_value self)
 {
   mrb_value range = core_fill_parse_arg(mrb, self);
   mrb_value length = mrb_ary_entry(range, 1);
+  const mrb_value *argv = mrb_get_argv(mrb);
+  mrb_int argc = mrb_get_argc(mrb);
+  mrb_bool negative = FALSE;
 
-  if (mrb_integer_p(length) && mrb_integer(length) < 0) {
+  /* Array#fill passes (arg0, arg1, arg2, &block); the value form with a length
+     is fill(obj, start, length). */
+  if (argc >= 3 && !mrb_block_given_p(mrb) && !mrb_nil_p(argv[0]) && !mrb_nil_p(argv[1]) && !mrb_range_p(argv[1]) &&
+      (mrb_integer_p(argv[2]) || mrb_float_p(argv[2]))) {
+    negative = mrb_as_int(mrb, argv[2]) < 0;
+  }
+  if (negative || (mrb_integer_p(length) && mrb_integer(length) < 0)) {
     mrb_ary_set(mrb, range, 0, mrb_fixnum_value(0));
     mrb_ary_set(mrb, range, 1, mrb_fixnum_value(0));
   }

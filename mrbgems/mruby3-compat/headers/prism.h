@@ -22,6 +22,8 @@
 **   of mruby 3.3 accepted this code.
 ** - ngx_mruby_prism_visit() gives the code generator of mruby 4.1 nodes that it
 **   compiles to what mruby 3.3 did, where Prism makes others.
+** - A heredoc of more than 65535 bytes is made of strings of at most that
+**   many bytes, which the code joins when it runs: ngx_mruby_prism_heredoc().
 ** - A byte that is not UTF-8 is read as it is, and a magic comment does not
 **   change how the source is read.
 */
@@ -227,6 +229,101 @@ static inline void ngx_mruby_prism_begin(pm_parser_t *parser, pm_begin_node_t *b
   pm_node_destroy(parser, (pm_node_t *)els);
 }
 
+/* The most bytes of a string literal: the code generator of mruby 4.1 refuses
+   a longer one ("string literal too long"), because the compiled code holds
+   its length in 16 bits. */
+#define NGX_MRUBY_PRISM_STRING_MAX 65535
+
+static inline bool ngx_mruby_prism_heredoc_p(const pm_location_t *opening)
+{
+  return opening->start && opening->end - opening->start >= 2 && opening->start[0] == '<' && opening->start[1] == '<';
+}
+
+/* Appends the bytes of `string` to `parts`, in strings of at most
+   NGX_MRUBY_PRISM_STRING_MAX bytes, and frees the node `string` but not its
+   bytes: the first new string takes them over. */
+static inline void ngx_mruby_prism_split_string(pm_node_list_t *parts, pm_string_node_t *string)
+{
+  const uint8_t *source = pm_string_source(&string->unescaped);
+  size_t length = pm_string_length(&string->unescaped);
+
+  for (size_t off = 0; off < length; off += NGX_MRUBY_PRISM_STRING_MAX) {
+    pm_string_node_t *part = (pm_string_node_t *)xcalloc(1, sizeof(pm_string_node_t));
+    size_t n = length - off < NGX_MRUBY_PRISM_STRING_MAX ? length - off : NGX_MRUBY_PRISM_STRING_MAX;
+
+    if (!part)
+      abort(); /* as Prism does */
+    *part = *string;
+    part->base.flags &= (pm_node_flags_t)~PM_NODE_FLAG_NEWLINE;
+    if (off == 0) {
+      part->unescaped.length = n;
+    } else {
+      pm_string_shared_init(&part->unescaped, source + off, source + off + n);
+    }
+    pm_node_list_append(parts, (pm_node_t *)part);
+  }
+  xfree(string);
+}
+
+/* The parser of mruby 3.3 made a heredoc of one string for each line, so a
+   heredoc could be longer than a string literal can be. Prism makes one string
+   of it, or one for each run of text between `#{...}`; such a string of more
+   than NGX_MRUBY_PRISM_STRING_MAX bytes is cut into parts here. A heredoc that
+   is one string becomes an interpolated string of the parts, in the memory of
+   the node, which is large enough. */
+static inline void ngx_mruby_prism_heredoc(pm_node_t *node)
+{
+  if (PM_NODE_TYPE(node) == PM_STRING_NODE) {
+    pm_string_node_t string = *(pm_string_node_t *)node, *copy;
+    pm_interpolated_string_node_t *interpolated = (pm_interpolated_string_node_t *)node;
+    pm_node_list_t parts = {0};
+
+    if (!ngx_mruby_prism_heredoc_p(&string.opening_loc) ||
+        pm_string_length(&string.unescaped) <= NGX_MRUBY_PRISM_STRING_MAX)
+      return;
+    copy = (pm_string_node_t *)xcalloc(1, sizeof(pm_string_node_t));
+    if (!copy)
+      abort(); /* as Prism does */
+    *copy = string;
+    ngx_mruby_prism_split_string(&parts, copy);
+    memset(interpolated, 0, sizeof(*interpolated));
+    interpolated->base = string.base;
+    interpolated->base.type = PM_INTERPOLATED_STRING_NODE;
+    interpolated->base.flags = string.base.flags & PM_NODE_FLAG_NEWLINE;
+    interpolated->opening_loc = string.opening_loc;
+    interpolated->parts = parts;
+    interpolated->closing_loc = string.closing_loc;
+  } else if (PM_NODE_TYPE(node) == PM_INTERPOLATED_STRING_NODE) {
+    pm_interpolated_string_node_t *interpolated = (pm_interpolated_string_node_t *)node;
+    pm_node_list_t parts = {0};
+    bool long_part = false;
+
+    if (!ngx_mruby_prism_heredoc_p(&interpolated->opening_loc))
+      return;
+    for (size_t i = 0; i < interpolated->parts.size; i++) {
+      pm_node_t *part = interpolated->parts.nodes[i];
+      if (PM_NODE_TYPE(part) == PM_STRING_NODE &&
+          pm_string_length(&((pm_string_node_t *)part)->unescaped) > NGX_MRUBY_PRISM_STRING_MAX)
+        long_part = true;
+    }
+    if (!long_part)
+      return;
+    for (size_t i = 0; i < interpolated->parts.size; i++) {
+      pm_node_t *part = interpolated->parts.nodes[i];
+      if (PM_NODE_TYPE(part) == PM_STRING_NODE &&
+          pm_string_length(&((pm_string_node_t *)part)->unescaped) > NGX_MRUBY_PRISM_STRING_MAX) {
+        ngx_mruby_prism_split_string(&parts, (pm_string_node_t *)part);
+      } else {
+        pm_node_list_append(&parts, part);
+      }
+    }
+    pm_node_list_free(&interpolated->parts);
+    interpolated->parts = parts;
+  }
+}
+
+typedef char ngx_mruby_prism_string_fits[sizeof(pm_interpolated_string_node_t) <= sizeof(pm_string_node_t) ? 1 : -1];
+
 static inline void ngx_mruby_prism_visit_in(pm_node_t *node, ngx_mruby_prism_place place, bool hidden)
 {
   place.hidden = hidden;
@@ -323,6 +420,10 @@ static bool ngx_mruby_prism_visit(const pm_node_t *cnode, void *data)
   case PM_RETRY_NODE:
     if (hidden)
       ngx_mruby_prism_remove_errors(place.parser, false, PM_ERR_VOID_EXPRESSION, node);
+    break;
+  case PM_STRING_NODE:
+  case PM_INTERPOLATED_STRING_NODE:
+    ngx_mruby_prism_heredoc(node);
     break;
   /* Prism changes the type of these nodes in a condition. A range and a regular
      expression are true there. */

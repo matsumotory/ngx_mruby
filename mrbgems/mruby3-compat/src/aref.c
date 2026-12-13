@@ -154,11 +154,33 @@ static void class_got_method(mrb_state *mrb, mrb_value self)
   }
 }
 
+/* Continues, as `super` does, with the method that comes after the running C
+   function in the ancestors of `self`: the hook that a script defines for all
+   classes or objects (Module#method_added, Object#singleton_method_added), or
+   the one of mruby, which does nothing. */
+static mrb_value call_next_method(mrb_state *mrb, mrb_value self)
+{
+  mrb_callinfo *ci = mrb->c->ci;
+  struct RClass *c = mrb_vm_ci_target_class(ci);
+  mrb_method_t m;
+
+  if (!c || !c->super)
+    return mrb_nil_value();
+  c = c->super;
+  m = mrb_method_search_vm(mrb, &c, ci->mid);
+  if (MRB_METHOD_UNDEF_P(m))
+    return mrb_nil_value();
+  mrb_vm_ci_target_class_set(ci, c);
+  if (MRB_METHOD_FUNC_P(m))
+    return MRB_METHOD_FUNC(m)(mrb, self);
+  return mrb_exec_irep(mrb, self, MRB_METHOD_PROC(m));
+}
+
 /* method_added of Array, Hash, String and their subclasses */
 static mrb_value compat_method_added(mrb_state *mrb, mrb_value self)
 {
   class_got_method(mrb, self);
-  return mrb_nil_value();
+  return call_next_method(mrb, self);
 }
 
 /* Takes the place of a `method_added` that a subclass defines for itself */
@@ -176,7 +198,7 @@ static mrb_value compat_class_singleton_method_added(mrb_state *mrb, mrb_value s
   if (first_arg_p(mrb, MRB_SYM(method_added))) {
     wrap_method(mrb, mrb_class(mrb, self), MRB_SYM(method_added), compat_own_method_added, compat_method_added);
   }
-  return mrb_nil_value();
+  return call_next_method(mrb, self);
 }
 
 /* singleton_method_added of an Array, a Hash or a String */
@@ -185,7 +207,7 @@ static mrb_value compat_obj_singleton_method_added(mrb_state *mrb, mrb_value sel
   if (first_arg_p(mrb, MRB_OPSYM(aref))) {
     ngx_mruby_compat_guard_aref(mrb, mrb_class(mrb, self), mrb_type(self));
   }
-  return mrb_nil_value();
+  return call_next_method(mrb, self);
 }
 
 /* Kernel#method and Module#instance_method give the method of the script. */

@@ -835,7 +835,8 @@ sh test.sh
 
 ## Do not
 
-- Edit `mruby/` or `dependence/ngx_devel_kit/` by hand. They are vendored with
+- Edit `mruby/` or `dependence/ngx_devel_kit/` by hand, except as listed
+  below. They are vendored with
   git subtree and updated only with `./update-mruby-subtree [ref]` and
   `./update-devkit-subtree [ref]` (see `docs/DEVELOPMENT.md`), in a PR of their own.
   The Prism sources under `mruby/mrbgems/mruby-compiler/lib/prism`, which
@@ -853,7 +854,23 @@ sh test.sh
     0.2.15, and `docs/releases/v2.7.19.md` records it. Keep it as a
     minimal, guarded diff so a resync with `./update-devkit-subtree` preserves
     it, and drop it (let the resync overwrite it) once upstream ngx_devel_kit
-    ships the fix. Do not add other hand edits to these trees.
+    ships the fix.
+  - The other exceptions are fixes of upstream mruby, under `mruby/`. Each
+    is a commit of mruby/mruby that upstream has published, applied as it
+    is, with the tests that it changes (`git apply --directory=mruby`), in
+    a commit of its own that names the upstream commit. Each is in this
+    list with the files, the commit and the reason, and goes away at the
+    next update of `mruby/` to a release of mruby that has the commit:
+    `./update-mruby-subtree` replaces the tree, and the update removes the
+    entry. Before that update, check that the release has each commit of
+    the list, and apply again the ones that it does not have.
+    - `mrbgems/mruby-array-ext/src/array.c` and
+      `mrbgems/mruby-array-ext/test/array.rb`: mruby/mruby d26567b5af
+      ("mruby-array-ext: let Array#fill ranges reach past the end"). mruby
+      4.1.1 cuts the Range of `Array#fill` at the end of the Array, so
+      `[].fill(0, 0..4)` gives `[]` and `[1].fill(0, 2..3)` raises
+      `ArgumentError`; mruby 3.3.0 and Ruby grow the Array.
+  - Do not add other hand edits to these trees.
 - Edit generated files: `config`, `Makefile`, `config.status`, `config.log`
   (outputs of `./configure`; edit `config.in` / `Makefile.in` instead).
   `configure` is autoconf output: edit `configure.in`, regenerate with `autoconf`
