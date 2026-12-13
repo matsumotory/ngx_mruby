@@ -118,6 +118,13 @@ module MRuby
         end
 
         repo = (src[:github] || src[:git]).to_s.sub(/\.git\z/, '')
+        if src[:mgem] == 'mruby-http' || repo.end_with?('/mruby-http')
+          # mattn/mruby-http bundles an http_parser that labels itself 2.9.4
+          # but does not have the fix for CVE-2020-8287: a second
+          # Transfer-Encoding header field no longer keeps the chunked flag.
+          # mrbgems/mruby-http vendors the gem with that fix.
+          return super({ gemdir: File.join(mrbgems_dir, 'mruby-http') }, &block)
+        end
         name = src[:mgem] || repo[%r{(?:\A|/)iij/([^/]+)\z}, 1]
         if iij_gems.include?(name)
           ngx_mruby_notice("iij/#{name} does not work with mruby 4.1; the core gem #{name} and mrbgems/v2-compat " \
