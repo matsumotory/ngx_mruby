@@ -1011,7 +1011,7 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   run starts the build matrix, and every
   cell except the sanitizer cell in the nightly run ("valgrind in CI" in `docs/test/README.md` has the options,
   what counts as an error and the suppressions).
-- `test.sh` listens on these ports by default (18080-18199, 18202-18235, 12345-12359, 12363-12366,
+- `test.sh` listens on these ports by default (18080-18199, 18202-18235, 18237, 12345-12359, 12363-12366,
   12368-12369, 12372-12398; 18116, 12357 and 12385-12388 belong to the second nginx that
   `test/t/cases/_second_instance.rb` starts, 18180, 18181, 18185, 12379 and
   12393 to the nginx with several workers that `test/t/cases/_workers.rb` starts,
@@ -1621,6 +1621,12 @@ npm run preview           # serves dist/ at http://localhost:4321/
       4.1.1 cuts the Range of `Array#fill` at the end of the Array, so
       `[].fill(0, 0..4)` gives `[]` and `[1].fill(0, 2..3)` raises
       `ArgumentError`; mruby 3.3.0 and Ruby grow the Array.
+    - `mrbgems/mruby-compiler/src/codegen.c` and `test/t/ensure.rb`:
+      mruby/mruby 5935ee7950 ("mruby-compiler: give a begin without rescue
+      no rescue entry", mruby/mruby#7883), on `next` only. mruby 4.1.1
+      gives a `begin` without `rescue` an entry that catches the exception
+      of its body, so with an empty `ensure` the code goes on after the
+      `begin` as if the exception had been rescued; Ruby raises it.
   - Do not add other hand edits to these trees.
 - Edit generated files: `config`, `Makefile`, `config.status`, `config.log`
   (outputs of `./configure`; edit `config.in` / `Makefile.in` instead).
