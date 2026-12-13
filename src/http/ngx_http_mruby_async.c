@@ -294,6 +294,7 @@ ngx_mrb_fiber_outcome_t ngx_mrb_start_fiber(ngx_http_request_t *r, mrb_state *mr
   // (ngx_http_mruby_prepare_proc). The fiber takes its slot in the GC root
   // holder at its first wait (ngx_http_mrb_fiber_prepare_wait); a handler
   // that never waits takes none and adds no cleanup.
+  ngx_mrb_gc_check_memory(mrb);
   f->base.fiber = mrb_fiber_new(mrb, rproc);
   if (mrb->exc) {
     ngx_log_error(NGX_LOG_NOTICE, r->connection->log, 0,

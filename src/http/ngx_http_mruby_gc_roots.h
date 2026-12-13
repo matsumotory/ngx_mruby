@@ -36,4 +36,46 @@ ngx_int_t ngx_mrb_gc_roots_init(mrb_state *mrb);
 mrb_int ngx_mrb_gc_roots_add(mrb_state *mrb, mrb_value obj);
 void ngx_mrb_gc_roots_remove(mrb_state *mrb, mrb_int slot);
 
+/*
+// Makes the heap of the state grow when it has no free slot, as it did up to
+// mruby 4.0. Call it right after mrb_open().
+//
+// When no slot of the heap is free, mruby 4.1 runs a full GC, and adds a page
+// of 1024 objects only when that frees none (mruby commit c009f1633, made to
+// bound the heap of small fixed-arena targets). The heap then stays a few
+// hundred objects larger than what the scripts keep, so a full GC runs again
+// after a few hundred allocations, and each marks every object. With a Hash
+// of 200000 Strings kept, 1,000,000 short Strings took 2.4 s instead of
+// 0.09 s with these settings, and building the Hash 0.24 s instead of 0.03 s
+// (the mruby of mruby/ built alone, with its default build_config.rb).
+//
+// With auto_step off, an allocation adds a page at once, and debt_limit makes
+// it run the same incremental GC as before when as many objects have been
+// allocated as were alive after the last one (interval_ratio). GC.start and
+// the settings that Ruby code can change work as usual.
+*/
+static ngx_inline void ngx_mrb_gc_settings(mrb_state *mrb)
+{
+  mrb->gc.auto_step = FALSE;
+  mrb->gc.debt_limit = 1;
+}
+
+/*
+// The other condition of mruby 4.1 for a GC, which an allocation does not test
+// in this mode: the memory behind the objects, such as the bytes of Strings.
+// A few objects can hold much of it, for example the bodies of requests. It is
+// tested before a handler runs: after GC.malloc_threshold bytes (16 MB), and
+// 128 bytes for each object alive, so that the cost of the GC stays small
+// against that of the allocations.
+*/
+static ngx_inline void ngx_mrb_gc_check_memory(mrb_state *mrb)
+{
+  mrb_gc *gc = &mrb->gc;
+
+  if (gc->malloc_increase >= gc->malloc_threshold && gc->malloc_threshold > 0 &&
+      gc->malloc_increase - gc->malloc_threshold >= gc->live * 128) {
+    mrb_full_gc(mrb);
+  }
+}
+
 #endif // NGX_HTTP_MRUBY_GC_ROOTS_H
