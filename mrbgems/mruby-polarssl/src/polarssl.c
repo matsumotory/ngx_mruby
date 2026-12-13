@@ -1172,9 +1172,9 @@ static mrb_value ps_ec_public_key(mrb_state *mrb, mrb_value self)
   EC_KEY *ec;
   const EC_GROUP *grp;
   const EC_POINT *pt;
-  unsigned char buf[300];
+  const unsigned char *oct;
   size_t len, i;
-  mrb_value out;
+  mrb_value octets, out;
   static const char hexd[] = "0123456789ABCDEF";
 
   pkey = ps_ec_pkey(mrb, self);
@@ -1187,14 +1187,25 @@ static mrb_value ps_ec_public_key(mrb_state *mrb, mrb_value self)
   if (grp == NULL || pt == NULL) {
     return mrb_str_new_lit(mrb, "00");
   }
-  len = EC_POINT_point2oct(grp, pt, POINT_CONVERSION_COMPRESSED, buf, sizeof(buf), NULL);
-  if (len == 0) {
+  /* Ask OpenSSL for the length of the encoded point first, then encode it
+  ** into a String of that length. The Strings belong to the GC, so nothing
+  ** leaks when an allocation below raises. */
+  len = EC_POINT_point2oct(grp, pt, POINT_CONVERSION_COMPRESSED, NULL, 0, NULL);
+  if (len == 0 || len > (size_t)(MRB_INT_MAX / 2)) {
+    ERR_clear_error();
     return mrb_str_new_lit(mrb, "00");
   }
-  out = mrb_str_new(mrb, NULL, len * 2);
+  octets = mrb_str_new(mrb, NULL, (mrb_int)len);
+  if (EC_POINT_point2oct(grp, pt, POINT_CONVERSION_COMPRESSED, (unsigned char *)RSTRING_PTR(octets), len, NULL) !=
+      len) {
+    ERR_clear_error();
+    return mrb_str_new_lit(mrb, "00");
+  }
+  out = mrb_str_new(mrb, NULL, (mrb_int)(len * 2));
+  oct = (const unsigned char *)RSTRING_PTR(octets);
   for (i = 0; i < len; i++) {
-    RSTRING_PTR(out)[i * 2] = hexd[buf[i] >> 4];
-    RSTRING_PTR(out)[i * 2 + 1] = hexd[buf[i] & 0x0f];
+    RSTRING_PTR(out)[i * 2] = hexd[oct[i] >> 4];
+    RSTRING_PTR(out)[i * 2 + 1] = hexd[oct[i] & 0x0f];
   }
   return out;
 }
