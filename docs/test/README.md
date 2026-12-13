@@ -3708,8 +3708,14 @@ version string and the release date).
     `GC.interval_ratio` does not change it, and a larger heap
     (`MRB_HEAP_PAGE_SIZE` 4096, or pages that `mrb_gc_add_region()` adds at
     the start) takes the GC share to 0-3% but raises the number without GC
-    in most scenarios, by up to 17%; the measurements are on #678. ngx_mruby keeps mruby's
-    defaults.
+    in most scenarios, by up to 17%; the measurements are on #678. Since
+    #1008, `ngx_mrb_gc_settings()` (`src/http/ngx_http_mruby_gc_roots.h`)
+    turns that full GC off: the heap grows when it is full, as up to mruby
+    4.0, with no page added in advance. In the comparison of #1008 with
+    `next` at `29c0801c6` (linux/arm64), the GC share of `auth` went from
+    13.4% to 4.1% and of `headers` from 17.3% to 5.6%, and no scenario
+    changed by more than 1.4% without GC. The other GC settings are
+    mruby's defaults.
 - The owner accepted these differences on 2026-10-31 (the record on #678
   and in `docs/HANDOFF.md`).
 
