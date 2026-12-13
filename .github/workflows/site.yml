@@ -277,10 +277,12 @@ jobs:
     # (apt) takes about 90 seconds, and more than 10 minutes when the apt
     # mirror is slow. check-live.mjs then waits up to about 615 seconds
     # while the CDN still serves the earlier build (--wait 600 and one
-    # last fetch of at most 15 seconds), and screenshots-live.mjs retries
-    # the 503 answers of a fresh deploy for up to 240 seconds. With a
-    # mirror of normal speed, the install and these waits at their longest
-    # come to about 16 minutes, and 25 minutes still stop a step that hangs;
+    # last fetch of at most 15 seconds), and screenshots-live.mjs waits
+    # for the 503 answers of a fresh deploy to end, and for pages that the
+    # browser still gets from the earlier build, for up to 240 seconds in
+    # all. With a mirror of normal speed, the install and these waits at
+    # their longest come to about 16 minutes, and 25 minutes still stop a
+    # step that hangs;
     # a slow mirror together with the longest waits can reach the limit.
     timeout-minutes: 25
     steps:

@@ -134,7 +134,9 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `29c0801c6`, the merge of
+  all below. `next` is `dee9b1675`, the merge of
+  [#1007](https://github.com/matsumotory/ngx_mruby/pull/1007) (2026-12-13 21:13 JST),
+  below; before it, `29c0801c6`, the merge of
   [#1006](https://github.com/matsumotory/ngx_mruby/pull/1006) (2026-12-13 05:41 JST),
   which follows the review of #1005, below; before it, `9cc5a856c`, the merge of
   [#1005](https://github.com/matsumotory/ngx_mruby/pull/1005) (2026-12-13 03:53 JST),
@@ -428,11 +430,16 @@
   `#index` and `#delete` that wait, the limit of 4096 symbols, the full GC
   before the heap grows (see the row of 2026-12-13 under "Decisions"),
   `for_windows?` of the build, and the GC that `test/perf/perf.rb` did not
-  count where gcc inlines it; and
+  count where gcc inlines it.
   [#1007](https://github.com/matsumotory/ngx_mruby/pull/1007)
-  (`claude/screenshots-live-wait-build`, `next`, draft), which makes
-  `screenshots-live.mjs` wait in the browser for the pages of the new build
-  after a deploy.
+  (`claude/screenshots-live-wait-build`, `next`), merged on 2026-12-13 at
+  21:13 JST as `dee9b1675`, makes `site/scripts/screenshots-live.mjs` wait,
+  in the browser, for pages that differ from the artifact after a deploy,
+  as in run 49102662142 of `site.yml` on 2026-12-13, which passed only when
+  the job ran again ("Site CI" in `docs/test/README.md`). The run of
+  `site.yml` on the push of the merge
+  ([run 49108162213](https://github.com/matsumotory/ngx_mruby/actions/runs/49108162213))
+  passed.
   [#1003](https://github.com/matsumotory/ngx_mruby/pull/1003)
   (`claude/v2-mruby-4.1.1`, `master`), merged on 2026-12-13 at 20:14 JST as
   `92518f4ee`, moves the bundled mruby of the v2 line from 3.3.0 to 4.1.1
