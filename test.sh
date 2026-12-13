@@ -212,6 +212,37 @@ done
     cd ${NGINX_INSTALL_DIR}/html || exit 1
     sh -c 'yes "" | openssl req -new -days 365 -x509 -nodes -keyout localhost.key -out localhost.crt' || { echo "test.sh: openssl req failed while making the localhost certificate" >&2; exit 1; }
     sh -c 'yes "" | openssl req -new -days 1 -x509 -nodes -keyout dummy.key -out dummy.crt' || { echo "test.sh: openssl req failed while making the dummy certificate" >&2; exit 1; }
+    # Certificates for the https client's verification test (test/t/cases/
+    # cert_verify.rb). Each is self-signed and trusted by the client through
+    # ca_file; its subjectAltName is what the name check compares with.
+    # certverify-good matches the host the client connects to (127.0.0.1);
+    # certverify-badname does not. A config file carries the SAN so the form
+    # works with both OpenSSL and LibreSSL.
+    cat > certverify-good.cnf <<'CNF'
+[req]
+distinguished_name = dn
+x509_extensions = ext
+prompt = no
+[dn]
+CN = certverify-good
+[ext]
+subjectAltName = IP:127.0.0.1,DNS:localhost
+CNF
+    openssl req -new -days 365 -x509 -nodes -config certverify-good.cnf \
+        -keyout certverify-good.key -out certverify-good.crt || { echo "test.sh: openssl req failed while making the certverify-good certificate" >&2; exit 1; }
+    cat > certverify-badname.cnf <<'CNF'
+[req]
+distinguished_name = dn
+x509_extensions = ext
+prompt = no
+[dn]
+CN = certverify-badname
+[ext]
+subjectAltName = DNS:wrong.example.invalid
+CNF
+    openssl req -new -days 365 -x509 -nodes -config certverify-badname.cnf \
+        -keyout certverify-badname.key -out certverify-badname.crt || { echo "test.sh: openssl req failed while making the certverify-badname certificate" >&2; exit 1; }
+    rm -f certverify-good.cnf certverify-badname.cnf
 )
 
 if [ "$NGINX_SRC_VERSION_NUM" -ge 1009006 ]; then
