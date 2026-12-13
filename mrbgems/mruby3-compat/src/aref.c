@@ -154,11 +154,14 @@ static void class_got_method(mrb_state *mrb, mrb_value self)
   }
 }
 
-/* Continues, as `super` does, with the method that comes after the running C
-   function in the ancestors of `self`: the hook that a script defines for all
-   classes or objects (Module#method_added, Object#singleton_method_added), or
-   the one of mruby, which does nothing. */
-static mrb_value call_next_method(mrb_state *mrb, mrb_value self)
+/* Continues, as `super` does, with the method `mid` that comes after the
+   running C function in the ancestors of `self`: the hook that a script defines
+   for all classes or objects (Module#method_added,
+   Object#singleton_method_added), or the one of mruby, which does nothing. The
+   caller names the method: when a script calls the C function by an alias, the
+   call info holds the alias name, and a `super` in the next method looks up the
+   name of the call info. */
+static mrb_value call_next_method(mrb_state *mrb, mrb_value self, mrb_sym mid)
 {
   mrb_callinfo *ci = mrb->c->ci;
   struct RClass *c = mrb_vm_ci_target_class(ci);
@@ -167,9 +170,10 @@ static mrb_value call_next_method(mrb_state *mrb, mrb_value self)
   if (!c || !c->super)
     return mrb_nil_value();
   c = c->super;
-  m = mrb_method_search_vm(mrb, &c, ci->mid);
+  m = mrb_method_search_vm(mrb, &c, mid);
   if (MRB_METHOD_UNDEF_P(m))
     return mrb_nil_value();
+  ci->mid = mid;
   mrb_vm_ci_target_class_set(ci, c);
   if (MRB_METHOD_FUNC_P(m))
     return MRB_METHOD_FUNC(m)(mrb, self);
@@ -180,7 +184,7 @@ static mrb_value call_next_method(mrb_state *mrb, mrb_value self)
 static mrb_value compat_method_added(mrb_state *mrb, mrb_value self)
 {
   class_got_method(mrb, self);
-  return call_next_method(mrb, self);
+  return call_next_method(mrb, self, MRB_SYM(method_added));
 }
 
 /* Takes the place of a `method_added` that a subclass defines for itself */
@@ -189,6 +193,7 @@ static mrb_value compat_own_method_added(mrb_state *mrb, mrb_value self)
   mrb_value method = mrb_proc_cfunc_env_get(mrb, 0);
 
   class_got_method(mrb, self);
+  mrb->c->ci->mid = MRB_SYM(method_added); /* also when an alias is called */
   return mrb_exec_irep(mrb, self, mrb_proc_ptr(method));
 }
 
@@ -198,7 +203,7 @@ static mrb_value compat_class_singleton_method_added(mrb_state *mrb, mrb_value s
   if (first_arg_p(mrb, MRB_SYM(method_added))) {
     wrap_method(mrb, mrb_class(mrb, self), MRB_SYM(method_added), compat_own_method_added, compat_method_added);
   }
-  return call_next_method(mrb, self);
+  return call_next_method(mrb, self, MRB_SYM(singleton_method_added));
 }
 
 /* singleton_method_added of an Array, a Hash or a String */
@@ -207,7 +212,7 @@ static mrb_value compat_obj_singleton_method_added(mrb_state *mrb, mrb_value sel
   if (first_arg_p(mrb, MRB_OPSYM(aref))) {
     ngx_mruby_compat_guard_aref(mrb, mrb_class(mrb, self), mrb_type(self));
   }
-  return call_next_method(mrb, self);
+  return call_next_method(mrb, self, MRB_SYM(singleton_method_added));
 }
 
 /* Kernel#method and Module#instance_method give the method of the script. */
