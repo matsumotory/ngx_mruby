@@ -212,6 +212,11 @@ typedef enum { NGX_HTTP_MRUBY_SYM_LIST(NGX_HTTP_MRUBY_SYM_ENUM) NGX_HTTP_MRUBY_S
  * ngx_http_mruby_sym() interns the names again when it is called with
  * another state, and ngx_http_mruby_syms_init() makes mrb_close() forget the
  * state, because a new state may get the address of a closed one.
+ *
+ * mruby 4.1 frees the runtime symbols that no object refers to when a state
+ * has MRB_SYMBOL_MAX of them, and an id that C code holds does not count.
+ * ngx_http_mruby_syms_fill() keeps the symbols in an Array of the GC root
+ * holder of the state, so that they stay as long as the state.
  */
 typedef struct {
   mrb_state *mrb;

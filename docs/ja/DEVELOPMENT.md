@@ -17,22 +17,14 @@ Cのモジュールの`src/`、`mrbgems/`のgem、ビルドを変える前に、
 
 ## 推奨する開発環境
 
-私たちは、ngx_mrubyの開発にvagrantを使っています。
-
-開発するときは、同じ開発環境を使うとよいでしょう。
-
-### 開発環境を用意する
+[docs/install](../install/README.md)に挙げたパッケージがあれば、LinuxでもmacOSでも、ngx_mrubyをビルドできます。テストの実行には、さらに、HTTP/3のクライアントのためにpipを入れたpython3 3.10以降が要ります。詳しくは[docs/test/README.md](../test/README.md)の「HTTP/2とHTTP/3」にあります。ubuntu:22.04のコンテナを使うと、macOSでもまっさらなLinuxで作業できます。
 
 ```sh
 cd ngx_mruby
-vagrant up       # run provisioner automatically
-vagrant ssh
-```
-
-### ubuntu 18.04でテストする
-
-```sh
-cd ngx_mruby/
+docker run --rm -it -v "$PWD":/work -w /work ubuntu:22.04 bash
+apt-get update
+apt-get install -y build-essential rake ruby bison git wget \
+    ca-certificates curl python3-pip zlib1g-dev libpcre3-dev libssl-dev
 sh test.sh
 ```
 
@@ -131,6 +123,8 @@ TODO：古いバージョンのnginxへの対応を終える方針は、まだ�
 
 このリポジトリのツリーにある[mruby](../../mruby)を最新のバージョンに更新するには、スクリプトの[update-mruby-subtree](../../update-mruby-subtree)を使えます。このスクリプトは、mrubyのupstreamのリポジトリをdep-mrubyとして加え、すべての変更を、現在のブランチへpullします。
 
+更新の前に、[AGENTS.md](../../AGENTS.md)の「Do not」にある、`mruby/`に当てた上流のコミットの一覧を読んでください。更新はツリーを置き換えるので、新しいリリースにそれぞれのコミットがあるかを確かめ、無いものは当て直し、一覧を更新します。
+
 ```sh
 git checkout -b BRANCH
 sh update-mruby-subtree
@@ -142,7 +136,7 @@ sh update-mruby-subtree
 sh update-mruby-subtree REF
 ```
 
-このスクリプトは`git subtree pull --prefix=mruby --squash dep-mruby REF`を実行します。そのため、マージは、`mruby/`の履歴にある最後のsubtreeのsquashから始まります。そのsquashが古いときや、subtreeのpullでないコミットが`mruby/`を変えていたときは、pullは`mruby/`の下のコンフリクトで止まります。コンフリクトを手で解決しないでください。`mruby/`の下のファイルは、決して手で編集しません。代わりに、止まったマージの中で、次のコマンドでsubtreeをrefのツリーと同じ内容に置き換え、マージをコミットします。
+このスクリプトは`git subtree pull --prefix=mruby --squash dep-mruby REF`を実行します。そのため、マージは、`mruby/`の履歴にある最後のsubtreeのsquashから始まります。そのsquashが古いときや、subtreeのpullでないコミットが`mruby/`を変えていたときは、pullは`mruby/`の下のコンフリクトで止まります。コンフリクトを手で解決しないでください。`mruby/`の下のファイルは手で編集しません。例外は、AGENTS.mdに挙げた上流のコミットで、更新の後に当て直します。代わりに、止まったマージの中で、次のコマンドでsubtreeをrefのツリーと同じ内容に置き換え、マージをコミットします。
 
 ```sh
 git rm -r -q --cached mruby
@@ -237,7 +231,7 @@ v3系を昇格するまでは、`master`がv2系です。v3系は`next`で開発
    - `v2.x`のREADME.md、AGENTS.md、SECURITY.md、プルリクエストのテンプレートで、`v2.x`をv2系として説明します。
    - `v2.x`にある`mirror-v2x.yml`のコピーを消します。このワークフローを起動するのは`master`へのpushだけなので、そのコピーは動きません。
    - `v2.x`のファイルにある`master`への絶対のリンクを、`v2.x`へ向けます。`v2.x`では、これらのリンクの先がv3系のファイルになるからです。対象は、このリポジトリの`tree/master`と`blob/master`のURL、README.mdにあるCIのバッジの`badge.svg?branch=master`、`docs/install/README.md`にあるダウンロードのリンクの`archive/master.zip`です。URLは、2026-10-04の時点で、README.md、`docs/`、プルリクエストのテンプレートに24個あります。
-   - `docs/install/README.md`、`Dockerfile`、`misc/provision.sh`にある、デフォルトブランチのクローンに`-b v2.x`を加えます。対象は、`-b`の無い`git clone https://github.com/matsumotory/ngx_mruby.git`です。これが無いと、`v2.x`のインストールガイドに従ったv2系の利用者も、`v2.x`のチェックアウトからDockerfileをビルドした利用者も、v3系を得ます。
+   - `docs/install/README.md`と`Dockerfile`にある、デフォルトブランチのクローンに`-b v2.x`を加えます。対象は、`-b`の無い`git clone https://github.com/matsumotory/ngx_mruby.git`です。これが無いと、`v2.x`のインストールガイドに従ったv2系の利用者も、`v2.x`のチェックアウトからDockerfileをビルドした利用者も、v3系を得ます。
    - `master`でだけ実行する`site-v2.yml`と`site-dispatch.yml`のコピーを`v2.x`向けに変え、dispatchで`site.yml`を`--ref master`で起動するようにします。こうすると、v2系のドキュメントを変えたときも、`/v2/`に反映されます。
 
    リンク、バッジ、クローンは、次のコマンドで一覧できます。`git grep -n -E 'ngx_mruby/(tree|blob|archive)/master|branch=master|clone https://github\.com/matsumotory/ngx_mruby'`。

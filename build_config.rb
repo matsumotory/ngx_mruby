@@ -89,10 +89,31 @@ def ngx_mruby_core_gems(conf, names = NGX_MRUBY_CORE_GEMS)
   (names - missing).each { |name| conf.gem core: name }
 end
 
+# MRuby::Gem::Specification#for_windows? of mruby 4.1 takes a native build on
+# a machine with a directory /a to /z in its root directory, which is how
+# MSYS2 shows the drives of Windows, for a build for Windows. mruby-io and
+# mruby-socket then link ws2_32 and the other libraries of Windows, and the
+# link of nginx stops: a Linux container whose checkout or work directory is
+# mounted at such a path builds for Windows. A native build here is for
+# Windows when Ruby runs on Windows, or when a drive (C: and the like) exists.
+MRuby::Gem::Specification.prepend(Module.new do
+  def for_windows?
+    return super if build.is_a?(MRuby::CrossBuild) || !build.is_a?(MRuby::Build)
+
+    RbConfig::CONFIG['host_os'].match?(/mswin|mingw|msys|cygwin/) || ('A'..'Z').any? { |drive| Dir.exist?("#{drive}:") }
+  end
+end)
+
 MRuby::Build.new('host') do |conf|
   toolchain :gcc
 
   conf.defines << 'MRB_STR_LENGTH_MAX=10485760'
+  # mruby 4.1 raises RuntimeError ("symbol table overflow") when a state has
+  # MRB_SYMBOL_MAX runtime symbols that objects still refer to; its default is
+  # 4096, which a script that keeps a table with Symbol keys reaches. Ruby has
+  # no such limit. At the limit, mruby frees the runtime symbols that nothing
+  # refers to, so the symbol table of a worker stays bounded.
+  conf.defines << 'MRB_SYMBOL_MAX=65536'
   ngx_mruby_core_gems(conf)
 
   conf.cc do |cc|
@@ -134,6 +155,9 @@ MRuby::Build.new('host') do |conf|
 
   # ngx_mruby extended class
   conf.gem './mrbgems/ngx_mruby_mrblib'
+  # Exception#message calls to_s, and the blocks of Array.new, #index and
+  # #delete can wait in Nginx::Async, as in Ruby (mrbgems/core-ext).
+  conf.gem './mrbgems/core-ext'
   conf.gem './mrbgems/rack-based-api'
   # Digest and Digest::HMAC on the EVP and EVP_MAC APIs of OpenSSL 3, and
   # SecureRandom on RAND_bytes; both need OpenSSL 3.0 or later.

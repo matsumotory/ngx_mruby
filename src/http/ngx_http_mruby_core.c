@@ -25,6 +25,8 @@
 
 ngx_http_mruby_syms_t ngx_http_mruby_syms;
 
+static mrb_value ngx_mrb_gc_roots_syms(mrb_state *mrb);
+
 // Interns the names of NGX_HTTP_MRUBY_SYM_LIST in mrb, and makes mrb the state
 // of the table. ngx_http_mruby_sym() calls it the first time it is called with
 // mrb. mrb_intern_cstr() is what the request path called before, so the
@@ -36,13 +38,24 @@ void ngx_http_mruby_syms_fill(mrb_state *mrb)
 #undef NGX_HTTP_MRUBY_SYM_NAME
   ngx_uint_t i;
 
-  // mrb_intern_cstr() raises NoMemoryError when the symbol table cannot grow.
-  // The table forgets the previous state before the loop writes ids of mrb, so
-  // that it never names one state while it holds ids of another: after a
-  // raise, the next call with any state fills it again.
+  mrb_value ary;
+
+  // mrb_intern_cstr() raises NoMemoryError when the symbol table cannot grow,
+  // and RuntimeError when the state has MRB_SYMBOL_MAX runtime symbols that
+  // something refers to. The table forgets the previous state before the loop
+  // writes ids of mrb, so that it never names one state while it holds ids of
+  // another: after a raise, the next call with any state fills it again.
+  //
+  // When a state has MRB_SYMBOL_MAX runtime symbols, mrb_intern_cstr() frees
+  // those that no object refers to, and an id that C code holds does not
+  // count: the id would then name no symbol. The Array of the GC root
+  // holder (ngx_mrb_gc_roots_syms) refers to each name from the moment it is
+  // interned, so that the ids of this table stay those of the names.
   ngx_http_mruby_syms.mrb = NULL;
+  ary = ngx_mrb_gc_roots_syms(mrb);
   for (i = 0; i < NGX_HTTP_MRUBY_SYM_COUNT; i++) {
     ngx_http_mruby_syms.sym[i] = mrb_intern_cstr(mrb, names[i]);
+    mrb_ary_set(mrb, ary, (mrb_int)i, mrb_symbol_value(ngx_http_mruby_syms.sym[i]));
   }
   ngx_http_mruby_syms.mrb = mrb;
 }
@@ -913,6 +926,7 @@ typedef struct ngx_mrb_gc_roots_s {
   mrb_state *mrb;
   mrb_value ary;
   mrb_int free;
+  mrb_value syms; /* the Array of ngx_mrb_gc_roots_syms, or nil */
   struct ngx_mrb_gc_roots_s *next;
 } ngx_mrb_gc_roots_t;
 
@@ -978,11 +992,45 @@ ngx_int_t ngx_mrb_gc_roots_init(mrb_state *mrb)
   h->mrb = mrb;
   h->ary = ary;
   h->free = NGX_MRB_GC_ROOTS_NONE;
+  h->syms = mrb_nil_value();
   h->next = ngx_mrb_gc_roots_list;
   ngx_mrb_gc_roots_list = h;
   mrb_state_atexit(mrb, ngx_mrb_gc_roots_forget);
 
   return NGX_OK;
+}
+
+/*
+// The Array that keeps the symbols of NGX_HTTP_MRUBY_SYM_LIST of the state
+// (ngx_http_mruby_syms_fill), made the first time that the names are
+// interned in the state and kept in the holder until mrb_close(). It is
+// hidden from ObjectSpace.each_object as the holder is, and the symbol GC of
+// mruby, which walks every object, still finds the symbols in it. It is made
+// lazily, as the names are interned, so that a configuration whose requests
+// never reach those calls keeps its heap. mrb_ary_new_capa() raises
+// NoMemoryError when it cannot allocate, as mrb_intern_cstr() does.
+*/
+static mrb_value ngx_mrb_gc_roots_syms(mrb_state *mrb)
+{
+  ngx_mrb_gc_roots_t *h = ngx_mrb_gc_roots_find(mrb);
+  mrb_value ary;
+  int ai;
+
+  if (h == NULL) {
+    /* every state gets its holder when it is opened, so this is a bug */
+    mrb_raise(mrb, E_RUNTIME_ERROR, "ngx_mruby: no GC root holder for the mrb_state");
+  }
+  if (mrb_nil_p(h->syms)) {
+    ai = mrb_gc_arena_save(mrb);
+    ary = mrb_ary_new_capa(mrb, NGX_HTTP_MRUBY_SYM_COUNT);
+    mrb_obj_ptr(ary)->c = NULL;
+    if (ngx_mrb_gc_roots_add(mrb, ary) == NGX_MRB_GC_ROOTS_NONE) {
+      mrb_raise(mrb, E_RUNTIME_ERROR, "ngx_mruby: cannot keep the symbols of the module");
+    }
+    h->syms = ary;
+    mrb_gc_arena_restore(mrb, ai);
+  }
+  return h->syms;
 }
 
 mrb_int ngx_mrb_gc_roots_add(mrb_state *mrb, mrb_value obj)

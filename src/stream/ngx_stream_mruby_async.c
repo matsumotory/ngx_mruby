@@ -104,6 +104,7 @@ ngx_mrb_fiber_outcome_t ngx_stream_mrb_start_fiber(ngx_stream_session_t *s, mrb_
   ngx_mrb_fiber_init(&f->base, mrb, NGX_MRB_FIBER_STREAM);
   f->ctx = ctx;
 
+  ngx_mrb_gc_check_memory(mrb);
   f->base.fiber = mrb_fiber_new(mrb, rproc);
   if (mrb->exc) {
     ngx_log_error(NGX_LOG_NOTICE, s->connection->log, 0,

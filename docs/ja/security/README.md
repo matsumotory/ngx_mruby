@@ -8,7 +8,7 @@
 | v3系のプレリリースの`v3.0.0-alpha.N`、`-beta.N`、`-rc.N` | `next` | ベストエフォート |
 | v2系の古いリリースと1.x | 古い`v2.*`のタグと、すべての`v1.*`のタグ | サポートしません。v2系の最新のリリースへアップグレードしてください |
 
-v2系のセキュリティの修正は、v2系の新しいパッチリリースとしてリリースします。v3系の計画で決めたとおり、v3.0.0をリリースした後12か月の間、v2系をサポートします。この決定は、`next`にある[docs/proposals/v3-plan.md](https://github.com/matsumotory/ngx_mruby/blob/next/docs/proposals/v3-plan.md)の7節、項目11にあります。v3.0.0をリリースしたら、サポートが終わる日をこのページとREADMEに加え、この表にv3系を加えます。どのブランチにどの系列があるかは、[Branch strategy](../../../README.md#branch-strategy)に書いてあります。
+v2系のセキュリティの修正は、v2系の新しいパッチリリースとしてリリースします。修正に、ビルドの要件かC APIの違う新しい版の同梱物が要るときは、マイナーリリースとしてリリースします。公開された脆弱性のある同梱物は、それを直した、保守されている版に更新します。2.8.0のmrubyの更新がその例です。v3系の計画で決めたとおり、v3.0.0をリリースした後12か月の間、v2系をサポートします。この決定は、`next`にある[docs/proposals/v3-plan.md](https://github.com/matsumotory/ngx_mruby/blob/next/docs/proposals/v3-plan.md)の7節、項目11にあります。v3.0.0をリリースしたら、サポートが終わる日をこのページとREADMEに加え、この表にv3系を加えます。どのブランチにどの系列があるかは、[Branch strategy](../../../README.md#branch-strategy)に書いてあります。
 
 ## 対象範囲
 

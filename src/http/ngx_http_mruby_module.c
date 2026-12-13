@@ -1418,6 +1418,7 @@ static ngx_int_t ngx_http_mruby_shared_state_init(ngx_conf_t *cf, ngx_mrb_state_
     mrb_close(mrb);
     return NGX_ERROR;
   }
+  ngx_mrb_gc_settings(mrb);
   ngx_http_mruby_syms_init(mrb);
   ngx_mrb_class_init(mrb);
   if (ngx_mrb_gc_roots_init(mrb) != NGX_OK) {

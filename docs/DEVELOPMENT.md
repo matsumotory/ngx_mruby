@@ -89,22 +89,18 @@ context, not prerequisites for continuing work.
 
 ## Recommended development environment
 
-We use vagrant for development of ngx_mruby.
-
-You may want to develop in same development environment.
-
-### Setup development environment
+Any Linux or macOS with the packages that [docs/install](install/README.md)
+lists builds ngx_mruby. Its tests also need python3 3.10 or later with pip
+for the HTTP/3 client ("HTTP/2 and HTTP/3" in
+[docs/test/README.md](test/README.md)). A container of ubuntu:22.04 gives a
+clean Linux, also on macOS:
 
 ```sh
 cd ngx_mruby
-vagrant up       # run provisioner automatically
-vagrant ssh
-```
-
-### Test in development environment using ubuntu 18.04
-
-```sh
-cd ngx_mruby/
+docker run --rm -it -v "$PWD":/work -w /work ubuntu:22.04 bash
+apt-get update
+apt-get install -y build-essential rake ruby bison git wget \
+    ca-certificates curl python3-pip zlib1g-dev libpcre3-dev libssl-dev
 sh test.sh
 ```
 
@@ -408,6 +404,11 @@ TODO: retirement policy
 
 If you want to update [in-tree mruby](../mruby) to latest version, you can use [update-mruby-subtree](../update-mruby-subtree) script. It adds the mruby upstream repo as dep-mruby and pull all changes to the current branch.
 
+Before an update, read the list of upstream commits applied to `mruby/` under
+"Do not" in [AGENTS.md](../AGENTS.md): the update replaces the tree, so check
+that the new release has each of them, apply again those that it does not
+have, and update the list.
+
 ```sh
 git checkout -b BRANCH
 sh update-mruby-subtree
@@ -423,7 +424,8 @@ The script runs `git subtree pull --prefix=mruby --squash dep-mruby REF`, so
 the merge starts from the last subtree squash in the history of `mruby/`.
 When that squash is old, or when `mruby/` was changed by commits that were
 not subtree pulls, the pull stops with conflicts under `mruby/`. Do not
-resolve them by hand (files under `mruby/` are never edited by hand).
+resolve them by hand (files under `mruby/` are not edited by hand, except
+for the upstream commits that AGENTS.md lists, applied again after the update).
 Instead, inside the merge that stopped, replace the subtree with the exact
 tree of the ref, and commit the merge:
 
@@ -668,9 +670,9 @@ The owner checks that all of these hold and gives the go before step 1:
      `archive/master.zip` in `docs/install/README.md`;
    - adds `-b v2.x` to the clones of the default branch
      (`git clone https://github.com/matsumotory/ngx_mruby.git` without `-b`)
-     in `docs/install/README.md`, `Dockerfile` and `misc/provision.sh`.
-     Without it, a v2 user who follows the install guide on `v2.x`, or builds
-     the Dockerfile from a `v2.x` checkout, gets v3;
+     in `docs/install/README.md` and `Dockerfile`. Without it, a v2 user who
+     follows the install guide on `v2.x`, or builds the Dockerfile from a
+     `v2.x` checkout, gets v3;
    - points its copies of `site-v2.yml` and `site-dispatch.yml`, which run
      only for `master`, at `v2.x`, and makes the dispatch start `site.yml`
      with `--ref master`, so that a change to the v2 documentation still

@@ -1,5 +1,5 @@
 #
-# Dockerfile for ngx_mruby on ubuntu 18.04 64bit
+# Dockerfile for ngx_mruby on ubuntu 22.04 64bit
 #
 
 #
@@ -28,9 +28,9 @@
 #   curl http://127.0.0.1:10080/mruby-hello
 #
 
-# The digest is that of the multi-platform index of ubuntu:18.04, so that
+# The digest is that of the multi-platform index of ubuntu:22.04, so that
 # the pin holds on every platform that the index lists.
-FROM ubuntu:18.04@sha256:152dc042452c496007f07ca9127571cb9c29697f42acbfad72324b2bb2e43c98
+FROM ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
 MAINTAINER matsumotory
 
 RUN apt-get -y update

@@ -2999,11 +2999,15 @@ every 0.2 seconds until the command has run. Parts of these requests (two
 per window in the runs so far) fall into the window.
 
 **Ir per request without GC** leaves out the cost of mruby's garbage
-collector: the inclusive cost of the calls into `mrb_incremental_gc` and
-`mrb_full_gc` made from outside the collector (from `mrb_obj_alloc`, the
-malloc wrappers, `GC.start`). It is the inclusive cost that
-`callgrind_annotate --inclusive=yes` prints for `mrb_incremental_gc` and
-`mrb_full_gc` without a recursion suffix (`'2`), without counting twice a
+collector: the inclusive cost of the calls into `mrb_incremental_gc`,
+`mrb_full_gc` and `incremental_gc_run` made from outside the collector (from
+`mrb_obj_alloc` and `mrb_obj_alloc_core`, the malloc wrappers, `GC.start`).
+`incremental_gc_run` is the body of `mrb_incremental_gc`: where gcc inlines
+`mrb_incremental_gc` into `mrb_obj_alloc_core`, the allocator calls the body,
+and `mrb_obj_alloc_core` also calls `mrb_full_gc` before it adds a heap page
+(`GC_ENTRIES` and `GC_ALLOCATORS` in `test/perf/perf.rb`). It is the inclusive cost that
+`callgrind_annotate --inclusive=yes` prints for these functions
+without a recursion suffix (`'2`), without counting twice a
 full GC that `mrb_incremental_gc` runs; `perf.rb` reads it from the call
 records of the profile (see the comment of `parse_profile`). The GC runs in
 bursts: `mrb_obj_alloc` calls the collector when the number of live objects
@@ -3704,8 +3708,14 @@ version string and the release date).
     `GC.interval_ratio` does not change it, and a larger heap
     (`MRB_HEAP_PAGE_SIZE` 4096, or pages that `mrb_gc_add_region()` adds at
     the start) takes the GC share to 0-3% but raises the number without GC
-    in most scenarios, by up to 17%; the measurements are on #678. ngx_mruby keeps mruby's
-    defaults.
+    in most scenarios, by up to 17%; the measurements are on #678. Since
+    #1008, `ngx_mrb_gc_settings()` (`src/http/ngx_http_mruby_gc_roots.h`)
+    turns that full GC off: the heap grows when it is full, as up to mruby
+    4.0, with no page added in advance. In the comparison of #1008 with
+    `next` at `dee9b1675` (linux/arm64), the GC share of `auth` went from
+    13.4% to 4.1% and of `headers` from 17.3% to 5.6%, and no scenario
+    changed by more than 1.4% without GC. The other GC settings are
+    mruby's defaults.
 - The owner accepted these differences on 2026-10-31 (the record on #678
   and in `docs/HANDOFF.md`).
 

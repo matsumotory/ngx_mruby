@@ -249,6 +249,17 @@ that a configuration, script or build can observe only as far as the fix of a
 defect requires, with its entry under "Behavior changes: read before
 upgrading". New behavior, API cleanups and features go to `next`.
 
+Security comes before compatibility. A bundled component (mruby,
+ngx_devel_kit, an mrbgem that ngx_mruby builds) with a published
+vulnerability is updated, on every supported line, to a
+maintained version that fixes it. Compatibility is no reason to keep the old
+version, and neither is an analysis that ngx_mruby does not reach the defect:
+which Ruby code the users run cannot be known. On the v2 line, the
+incompatibilities that the update causes are defects of the update and are
+fixed in ngx_mruby (as `mrbgems/mruby3-compat` on `master` does for mruby 4.1), without
+bringing a fixed defect back. Only what cannot be restored goes to the
+release notes as a behavior change.
+
 - v2 fixes: PR with base `master` until v3 is promoted (afterwards: base `v2.x`).
   A fix that also applies to v3 still goes to `master`; it reaches `next` when
   `master` is merged into `next`, so do not open a duplicate PR unless asked.
@@ -1000,7 +1011,7 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   run starts the build matrix, and every
   cell except the sanitizer cell in the nightly run ("valgrind in CI" in `docs/test/README.md` has the options,
   what counts as an error and the suppressions).
-- `test.sh` listens on these ports by default (18080-18199, 18202-18235, 12345-12359, 12363-12366,
+- `test.sh` listens on these ports by default (18080-18199, 18202-18235, 18237, 12345-12359, 12363-12366,
   12368-12369, 12372-12398; 18116, 12357 and 12385-12388 belong to the second nginx that
   `test/t/cases/_second_instance.rb` starts, 18180, 18181, 18185, 12379 and
   12393 to the nginx with several workers that `test/t/cases/_workers.rb` starts,
@@ -1574,7 +1585,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
 
 ## Do not
 
-- Edit `mruby/` or `dependence/ngx_devel_kit/` by hand. They are vendored with
+- Edit `mruby/` or `dependence/ngx_devel_kit/` by hand, except as listed
+  below. They are vendored with
   git subtree and updated only with `./update-mruby-subtree [ref]` and
   `./update-devkit-subtree [ref]` (see `docs/DEVELOPMENT.md`), in a PR of their own.
   The Prism sources under `mruby/mrbgems/mruby-compiler/lib/prism`, which
@@ -1593,7 +1605,29 @@ npm run preview           # serves dist/ at http://localhost:4321/
     it as a
     minimal, guarded diff so a resync with `./update-devkit-subtree` preserves
     it, and drop it (let the resync overwrite it) once upstream ngx_devel_kit
-    ships the fix. Do not add other hand edits to these trees.
+    ships the fix.
+  - The other exceptions are fixes of upstream mruby, under `mruby/`. Each
+    is a commit of mruby/mruby that upstream has published, applied as it
+    is, with the tests that it changes (`git apply --directory=mruby`), in
+    a commit of its own that names the upstream commit. Each is in this
+    list with the files, the commit and the reason, and goes away at the
+    next update of `mruby/` to a release of mruby that has the commit:
+    `./update-mruby-subtree` replaces the tree, and the update removes the
+    entry. Before that update, check that the release has each commit of
+    the list, and apply again the ones that it does not have.
+    - `mrbgems/mruby-array-ext/src/array.c` and
+      `mrbgems/mruby-array-ext/test/array.rb`: mruby/mruby d26567b5af
+      ("mruby-array-ext: let Array#fill ranges reach past the end"). mruby
+      4.1.1 cuts the Range of `Array#fill` at the end of the Array, so
+      `[].fill(0, 0..4)` gives `[]` and `[1].fill(0, 2..3)` raises
+      `ArgumentError`; mruby 3.3.0 and Ruby grow the Array.
+    - `mrbgems/mruby-compiler/src/codegen.c` and `test/t/ensure.rb`:
+      mruby/mruby 5935ee7950 ("mruby-compiler: give a begin without rescue
+      no rescue entry", mruby/mruby#7883), on `next` only. mruby 4.1.1
+      gives a `begin` without `rescue` an entry that catches the exception
+      of its body, so with an empty `ensure` the code goes on after the
+      `begin` as if the exception had been rescued; Ruby raises it.
+  - Do not add other hand edits to these trees.
 - Edit generated files: `config`, `Makefile`, `config.status`, `config.log`
   (outputs of `./configure`; edit `config.in` / `Makefile.in` instead).
   `configure` is autoconf output: edit `configure.in`, regenerate with `autoconf`
