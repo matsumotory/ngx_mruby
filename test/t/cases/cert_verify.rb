@@ -82,4 +82,8 @@ t.assert('cert_verify', 'a request whose handshake raises closes its socket') do
   t.assert_true v == 'fds=0' || (v == 'skip' && !File.exist?('/proc/self/fd'))
 end
 
+t.assert('cert_verify', 'SSL#bytes_available gives the queued socket bytes before a read, the rest of the record after one byte, and 0 once read and after close') do
+  t.assert_equal 'queued:true|after_one:true|page:true|drained:0|closed:0', out['bytes_available']
+end
+
 t.report

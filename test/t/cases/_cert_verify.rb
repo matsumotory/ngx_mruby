@@ -52,6 +52,7 @@ LOCATIONS = {
   'capath_missing' => '/cv/capath_missing',
   'capath_notdir' => '/cv/capath_notdir',
   'fd_after_fail' => '/cv/fd_after_fail',
+  'bytes_available' => '/cv/bytes_available',
 }.freeze
 
 def now
