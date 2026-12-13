@@ -1009,6 +1009,17 @@ with 11 CPUs:
   ([#600](https://github.com/matsumotory/ngx_mruby/pull/600)), where nginx
   logged the SIGTERM and stayed in `epoll_wait()` for 20 minutes.
 
+On 2026-12-14 the same state was made with `test.sh` itself, with the test
+nginx built from `master` at `df17dbf62` (nginx 1.31.11, static module) in
+an ubuntu:22.04 container on linux/arm64. gdb attached to the test nginx,
+held back the SIGTERM that `test.sh` sends when it exits, and delivered it
+at the next call of `ngx_epoll_process_events()` with `timer=-1`. With the
+earlier `test.sh`, which sent one SIGTERM and waited without a time limit,
+nginx had logged `signal 15 (SIGTERM) received` and `epoll timer: -1`, and
+both nginx and `test.sh` still ran 10 seconds later. With this `test.sh`,
+the SIGTERM that it sent again after 1 second ended nginx, and `test.sh`
+exited 0 (`SIGTERM sent 2 times`).
+
 ### valgrind in CI
 
 The `build` matrix of `.github/workflows/test.yml` runs `test.sh` in each
