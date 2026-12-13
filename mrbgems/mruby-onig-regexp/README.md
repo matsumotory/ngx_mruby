@@ -1,0 +1,39 @@
+# mruby-onig-regexp (vendored)
+
+This directory is [mattn/mruby-onig-regexp](https://github.com/mattn/mruby-onig-regexp)
+at commit `4962d7eb42de079f6b3faec4b40560eb2941eeec`, vendored so that the
+build does not fetch it from GitHub and so that the onigmo it bundles carries
+the upstream fixes for the regexp security defects (see the release notes).
+
+`mrbgems/v2-build.rb` builds this directory in place of
+`conf.gem github: 'mattn/mruby-onig-regexp'` of `build_config.rb`, and adds
+`onig-regexp-compat` after it, as the GitHub build did.
+
+`mrbgem.rake`, `mrblib/onig_regexp.rb`, `src/mruby_onig_regexp.c` and
+`test/mruby_onig_regexp.rb` are mattn's files, unchanged. `mrbgem.rake`
+extracts `onigmo-6.2.0.tar.gz` and builds it with its pre-generated
+`configure` (no autotools are run, because the tarball ships no `autogen.sh`).
+
+`onigmo-6.2.0.tar.gz` is **not** the onigmo 6.2.0 release. It is the onigmo of
+[mrbgems/Onigmo](https://github.com/mrbgems/Onigmo) at commit
+`aecae04baf98`, packaged as a release-style tarball so that it builds the same
+way as the release did:
+
+- the sources are the fork's tree at that commit;
+- the generated autotools files that a release tarball ships and a git tree
+  does not (`configure`, `Makefile.in`, `aclocal.m4`, `config.guess`,
+  `config.sub`, `config.h.in`, `compile`, `depcomp`, `install-sh`,
+  `ltmain.sh`, `m4/*.m4`, `missing`, `test-driver`, `sample/Makefile.in`)
+  are taken from the onigmo 6.2.0 release. `configure.ac` and `Makefile.am`
+  are byte-for-byte identical between the release and the fork at this
+  commit, so the release's generated files are valid for the fork's sources;
+- the fork's `autogen.sh`, `.github/`, `.travis.yml`, `appveyor.yml`,
+  `build_nmake.cmd` and `m4/.gitkeep` are left out, so the build needs no
+  autoconf, automake or libtool and never regenerates `configure`.
+
+The extracted directory is named `onigmo-6.2.0`, the name `mrbgem.rake`
+expects. The internal version string of the fork's sources is unchanged; only
+the tarball and its top directory keep the `6.2.0` name.
+
+The gem keeps the MIT license of mattn/mruby-onig-regexp (see `mrbgem.rake`);
+onigmo keeps its own license (`COPYING` inside the tarball).
