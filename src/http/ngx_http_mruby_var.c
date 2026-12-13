@@ -7,6 +7,7 @@
 #include "ngx_http_mruby_var.h"
 
 #include "ngx_http_mruby_module.h"
+#include "ngx_http_mruby_match_state.h"
 #include "ngx_http_mruby_request.h"
 
 #include <ngx_log.h>
@@ -62,6 +63,9 @@ mrb_bool ngx_mrb_var_to_string(mrb_state *mrb, mrb_value o, mrb_value *out)
     return TRUE;
   }
   *out = mrb_protect_error(mrb, ngx_mrb_var_to_s, &o, &failed);
+  // the to_s of the value of mruby_set runs after the handler; in Ruby code,
+  // this leaves the match to the handler
+  ngx_mrb_match_state_drop(mrb);
   return !failed;
 }
 

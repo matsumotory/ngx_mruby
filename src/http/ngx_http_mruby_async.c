@@ -184,6 +184,7 @@ mrb_value ngx_mrb_run_fiber(mrb_state *mrb, mrb_value *fiber_proc, mrb_value *re
   ngx_http_mruby_ctx_t *ctx;
   ngx_mrb_fiber_t *f = (ngx_mrb_fiber_t *)fiber_proc;
   ngx_http_mruby_handler_kind_t outer_kind;
+  ngx_mrb_match_state_t *ms, *outer_ms;
   mrb_bool raised;
 
   ctx = ngx_mrb_http_get_module_ctx(mrb, r);
@@ -196,6 +197,13 @@ mrb_value ngx_mrb_run_fiber(mrb_state *mrb, mrb_value *fiber_proc, mrb_value *re
   // on the result of mruby_set.
   outer_kind = ctx->handler_kind;
   ctx->handler_kind = f->kind;
+  // The fiber runs with $~, Regexp.last_match and $? of its request, and they
+  // go back to the request when it ends or yields. ms stays the record of
+  // this context also when the fiber runs an internal redirect, which gives
+  // the request a new one.
+  ms = &ctx->match_state;
+  ms->pool = r->pool;
+  outer_ms = ngx_mrb_match_state_enter(mrb, ms);
   // mruby passes an exception that ends a fiber resumed from C by longjmp to
   // the innermost mrb_vm_exec or mrb_protect_error, if one runs (mrb->jmp is
   // set); otherwise it returns with mrb->exc set. When this fiber runs inside
@@ -213,6 +221,9 @@ mrb_value ngx_mrb_run_fiber(mrb_state *mrb, mrb_value *fiber_proc, mrb_value *re
       mrb->exc = mrb_obj_ptr(handler_result);
     }
   }
+  // handler_result is kept in the arena, until the caller restores it, when
+  // ngx_mrb_match_state_leave allocates
+  ngx_mrb_match_state_leave(mrb, ms, outer_ms, &handler_result);
   ctx->handler_kind = outer_kind;
 
   if (mrb->exc) {

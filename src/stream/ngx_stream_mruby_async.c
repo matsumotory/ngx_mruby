@@ -54,12 +54,20 @@ static mrb_value ngx_stream_mrb_run_fiber(mrb_state *mrb, mrb_value *fiber_proc,
   mrb_value handler_result = mrb_nil_value();
   ngx_stream_mruby_ctx_t *ctx;
   ngx_stream_mruby_internal_ctx_t *ictx;
+  ngx_mrb_match_state_t *outer_ms;
 
   ictx = mrb->ud;
   ctx = ngx_stream_mrb_get_module_ctx(mrb, ictx->s);
   ctx->fiber_proc = fiber_proc;
 
+  // the fiber runs with $~, Regexp.last_match and $? of its session
+  // (ngx_http_mruby_match_state.h)
+  ctx->match_state.pool = ictx->s->connection->pool;
+  outer_ms = ngx_mrb_match_state_enter(mrb, &ctx->match_state);
   handler_result = mrb_fiber_resume(mrb, *fiber_proc, 0, NULL);
+  // handler_result is kept in the arena when ngx_mrb_match_state_leave
+  // allocates
+  ngx_mrb_match_state_leave(mrb, &ctx->match_state, outer_ms, &handler_result);
   if (mrb->exc) {
     ngx_log_error(NGX_LOG_NOTICE, ictx->s->connection->log, 0, "%s NOTICE %s:%d: fiber got the raise, leave the fiber",
                   MODULE_NAME, __func__, __LINE__);

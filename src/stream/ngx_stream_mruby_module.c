@@ -194,7 +194,7 @@ static void *ngx_stream_mruby_create_main_conf(ngx_conf_t *cf)
   }
   ngx_mrb_gc_settings(mmcf->ctx->mrb);
   ngx_stream_mrb_class_init(mmcf->ctx->mrb);
-  if (ngx_mrb_gc_roots_init(mmcf->ctx->mrb) != NGX_OK) {
+  if (ngx_mrb_gc_roots_init(mmcf->ctx->mrb) != NGX_OK || ngx_mrb_match_state_init(mmcf->ctx->mrb) != NGX_OK) {
     ngx_conf_log_error(NGX_LOG_EMERG, cf, 0, "%s: failed to make the GC root holder of the mrb_state", MODULE_NAME);
     mrb_close(mmcf->ctx->mrb);
     mmcf->ctx->mrb = NULL;
@@ -301,6 +301,7 @@ static mrb_bool ngx_stream_mrb_log_call(mrb_state *mrb, mrb_value obj, const cha
   call.method = method;
   mrb->exc = NULL;
   *result = mrb_protect_error(mrb, ngx_stream_mrb_log_call_body, &call, &raised);
+  ngx_mrb_match_state_drop(mrb);
   mrb->exc = exc;
   return !raised;
 }
@@ -512,6 +513,7 @@ static ngx_int_t ngx_stream_mrb_run_cycle(ngx_cycle_t *cycle, mrb_state *mrb, ng
     ictx->s = NULL;
   }
   mrb_toplevel_run(mrb, code->proc);
+  ngx_mrb_match_state_drop(mrb);
   if (ictx != NULL) {
     ictx->s = prev_s;
   }
@@ -730,6 +732,7 @@ static char *ngx_stream_mruby_server_context_code(ngx_conf_t *cf, ngx_command_t 
    */
   ictx->server_context_conf = mscf;
   mrb_toplevel_run(mrb, code->proc);
+  ngx_mrb_match_state_drop(mrb);
   ictx->server_context_conf = NULL;
   mscf->ctx->cf = NULL;
   mscf->ctx->cscf = NULL;
