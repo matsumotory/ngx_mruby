@@ -125,6 +125,17 @@ module MRuby
           # mrbgems/mruby-http vendors the gem with that fix.
           return super({ gemdir: File.join(mrbgems_dir, 'mruby-http') }, &block)
         end
+        if src[:mgem] == 'mruby-onig-regexp' || repo.end_with?('/mruby-onig-regexp')
+          # mattn/mruby-onig-regexp bundles onigmo 6.2.0.
+          # mrbgems/mruby-onig-regexp vendors the gem with that onigmo
+          # replaced by the one from mrbgems/Onigmo, which carries the
+          # upstream fixes for the regexp security defects (see that
+          # directory's README.md and the release notes). It then adds
+          # onig-regexp-compat, as the GitHub build did below.
+          spec = super({ gemdir: File.join(mrbgems_dir, 'mruby-onig-regexp') }, &block)
+          super({ gemdir: File.join(mrbgems_dir, 'onig-regexp-compat') })
+          return spec
+        end
         name = src[:mgem] || repo[%r{(?:\A|/)iij/([^/]+)\z}, 1]
         if iij_gems.include?(name)
           ngx_mruby_notice("iij/#{name} does not work with mruby 4.1; the core gem #{name} and mrbgems/v2-compat " \
@@ -135,11 +146,7 @@ module MRuby
 
         ngx_mruby_compat_gem if dir && File.basename(dir) == 'ngx_mruby_mrblib'
 
-        spec = super(src, &block)
-        if src[:mgem] == 'mruby-onig-regexp' || repo.end_with?('/mruby-onig-regexp')
-          super({ gemdir: File.join(mrbgems_dir, 'onig-regexp-compat') })
-        end
-        spec
+        super(src, &block)
       end
     end)
   end
