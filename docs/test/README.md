@@ -2999,11 +2999,15 @@ every 0.2 seconds until the command has run. Parts of these requests (two
 per window in the runs so far) fall into the window.
 
 **Ir per request without GC** leaves out the cost of mruby's garbage
-collector: the inclusive cost of the calls into `mrb_incremental_gc` and
-`mrb_full_gc` made from outside the collector (from `mrb_obj_alloc`, the
-malloc wrappers, `GC.start`). It is the inclusive cost that
-`callgrind_annotate --inclusive=yes` prints for `mrb_incremental_gc` and
-`mrb_full_gc` without a recursion suffix (`'2`), without counting twice a
+collector: the inclusive cost of the calls into `mrb_incremental_gc`,
+`mrb_full_gc` and `incremental_gc_run` made from outside the collector (from
+`mrb_obj_alloc` and `mrb_obj_alloc_core`, the malloc wrappers, `GC.start`).
+`incremental_gc_run` is the body of `mrb_incremental_gc`: where gcc inlines
+`mrb_incremental_gc` into `mrb_obj_alloc_core`, the allocator calls the body,
+and `mrb_obj_alloc_core` also calls `mrb_full_gc` before it adds a heap page
+(`GC_ENTRIES` and `GC_ALLOCATORS` in `test/perf/perf.rb`). It is the inclusive cost that
+`callgrind_annotate --inclusive=yes` prints for these functions
+without a recursion suffix (`'2`), without counting twice a
 full GC that `mrb_incremental_gc` runs; `perf.rb` reads it from the call
 records of the profile (see the comment of `parse_profile`). The GC runs in
 bursts: `mrb_obj_alloc` calls the collector when the number of live objects
