@@ -51,7 +51,8 @@ t.assert('failed wait', 'a sub_request after a sub_request whose Fiber.yield rai
     '/two_sub_requests_then_sub_request' => '200 slow',
     '/slow_sub_request_then_fast_sub_request' => '200 fast',
     '/rewrite_slow_sub_request_then_fast_sub_request' => '200 fast',
-    '/rewrite_sleep_then_sub_request' => '200 slow'
+    '/rewrite_sleep_then_sub_request' => '200 slow',
+    '/rewrite_sleep_then_sub_request_return' => '200 slow'
   }.each do |path, expected|
     t.assert_equal ['EOF', 'HTTP/1.1 200 OK', expected], failed_wait(path), path
   end
@@ -64,7 +65,8 @@ t.assert('failed wait', 'a handler that ends while the subrequest whose Fiber.yi
 end
 
 t.assert('failed wait', 'a sleep after a sub_request whose Fiber.yield raised lasts its own time while that subrequest ends') do
-  %w[/slow_sub_request_then_sleep /rewrite_sub_request_then_sleep].each do |path|
+  %w[/slow_sub_request_then_sleep /rewrite_sub_request_then_sleep
+     /rewrite_slow_sub_request_then_sleep].each do |path|
     t.assert_equal ['EOF', 'HTTP/1.1 200 OK', 'slept'], failed_wait(path), path
   end
 end
