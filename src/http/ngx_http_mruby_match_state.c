@@ -56,6 +56,9 @@ typedef struct ngx_mrb_match_state_conf_s {
   // Regexp.last_match and nothing that marks the values dirty, so each run
   // reads the instance variable
   unsigned watch : 1;
+  // the Regexp of the build is another one, such as mruby's own mruby-regexp,
+  // which keeps $~ in the scope that matched (ngx_mrb_match_state_clear_frame)
+  unsigned frame_match : 1;
   struct ngx_mrb_match_state_conf_s *next;
 } ngx_mrb_match_state_conf_t;
 
@@ -323,6 +326,33 @@ static void ngx_mrb_match_state_restore(mrb_state *mrb, ngx_mrb_match_state_conf
   mrb->exc = exc;
 }
 
+/*
+// mruby-regexp keeps $~ in the scope that matched (mrb_vm_svar_set). The
+// scopes of a handler are in its fiber. The Ruby code that nginx runs outside
+// a request (mrb_toplevel_run) runs in the first frame of the root context,
+// which stays. mrb_vm_run, which starts each such run in that frame, leaves
+// the container of special variables of the frame to the scope of the run
+// before, which the blocks and procs written at the top level of that run
+// keep: they read and write $~ in that container also when a handler calls
+// them later. A block or proc made in a method or a class body keeps the $~ of
+// that scope instead, which nothing here clears.
+// ngx_mrb_match_state_init gives the frame its container before any code
+// runs, so that all these scopes share one container.
+//
+// This sets $~ in that container to nil: after the code outside a request
+// (ngx_mrb_match_state_drop) and when a handler that runs outside the Ruby
+// code of another handler ends or waits (ngx_mrb_match_state_leave), so that
+// each of these runs starts with nil there. When code is still on the frames
+// of the root context, nothing is cleared: the code that ended had a frame of
+// its own. mrb_vm_svar_set writes nil without allocating, and raises nothing.
+*/
+static void ngx_mrb_match_state_clear_frame(mrb_state *mrb)
+{
+  if (mrb->c == mrb->root_c && mrb->c->ci == mrb->c->cibase) {
+    mrb_vm_svar_set(mrb, MRB_SVAR_BACKREF, mrb_nil_value());
+  }
+}
+
 ngx_mrb_match_state_t *ngx_mrb_match_state_enter(mrb_state *mrb, ngx_mrb_match_state_t *ms)
 {
   ngx_mrb_match_state_conf_t *conf = ngx_mrb_match_state_find(mrb);
@@ -357,6 +387,9 @@ void ngx_mrb_match_state_leave(mrb_state *mrb, ngx_mrb_match_state_t *ms, ngx_mr
     return;
   }
   conf->current = prev;
+  if (conf->frame_match && prev == NULL) {
+    ngx_mrb_match_state_clear_frame(mrb);
+  }
   /* a handler that set none of the values, of a request that has none */
   if (!conf->dirty && !conf->watch && !ngx_mrb_match_state_has(ms) && prev == NULL) {
     return;
@@ -371,6 +404,9 @@ void ngx_mrb_match_state_drop(mrb_state *mrb)
 
   if (conf != NULL && conf->current == NULL) {
     ngx_mrb_match_state_save(mrb, conf, NULL, NULL);
+    if (conf->frame_match) {
+      ngx_mrb_match_state_clear_frame(mrb);
+    }
   }
 }
 
@@ -502,6 +538,7 @@ static mrb_value ngx_mrb_match_state_setup(mrb_state *mrb, void *data)
       conf->regexp = regexp;
     }
   }
+  conf->frame_match = conf->regexp == NULL && mrb_class_defined(mrb, "Regexp");
 
   nils[0] = mrb_nil_value();
   nils[1] = mrb_nil_value();
@@ -535,6 +572,15 @@ static mrb_value ngx_mrb_match_state_setup(mrb_state *mrb, void *data)
                                ngx_mrb_match_state_f_clear_global_variables, MRB_ARGS_NONE());
     conf->watch =
         !mrb_test(mrb_obj_iv_get(mrb, (struct RObject *)conf->regexp, mrb_intern_lit(mrb, "@set_global_variables")));
+  }
+  /* The container of the first frame of the root context
+     (ngx_mrb_match_state_clear_frame): the first value that is not nil makes
+     it, and it stays when the value is nil again. No Ruby code runs here, so
+     the frames above the first one, if any, are those of C functions, which
+     have no special variables of their own. */
+  if (conf->frame_match && mrb->c == mrb->root_c) {
+    mrb_vm_svar_set(mrb, MRB_SVAR_BACKREF, mrb_true_value());
+    mrb_vm_svar_set(mrb, MRB_SVAR_BACKREF, mrb_nil_value());
   }
   return mrb_nil_value();
 }

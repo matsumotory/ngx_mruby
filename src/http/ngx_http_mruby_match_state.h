@@ -87,8 +87,25 @@
 // the Array, the handler goes on without the values of its request.
 // global_variables lists $~ and $? always.
 //
-// When the Regexp of the build is not that of mruby-onig-regexp (mruby's own
-// mruby-regexp keeps $~ in the frames of the fiber), only $? is kept here.
+// When the Regexp of the build is another one, such as mruby's own
+// mruby-regexp, only $? is kept here, and a later handler of a request does
+// not read the $~ of the handler before it. mruby-regexp keeps $~ in the
+// scope that matched, as Ruby does: a method, a class body, or the top level
+// of a script, whose blocks share it. The scopes of the Ruby code of a handler
+// are in its fiber and end with it. A block or proc keeps the $~ of the scope
+// that made it, and all the handlers that call it share that $~, as they
+// share a variable that the block or proc closes over:
+//
+// - The code that runs outside a request runs in the first frame of the root
+//   context, which stays. Its matches at the top level, and the blocks and
+//   procs written at its top level, use the $~ of that frame.
+//   ngx_mrb_match_state_drop sets it to nil after that code, and
+//   ngx_mrb_match_state_leave when a handler ends or waits, so that each run
+//   of that code, and of a handler that runs outside the Ruby code of another
+//   handler, starts with nil there.
+// - A block or proc made in a method or a class body of that code, and one
+//   that a handler makes and that a script keeps after the handler ended,
+//   keep the $~ of the scope that made them. Nothing here clears it.
 */
 // The values of a request or a session between its handlers: allocated with
 // the cleanup of the pool that frees its slot, so that the module context,
