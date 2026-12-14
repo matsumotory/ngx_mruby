@@ -86,12 +86,22 @@ class Nginx
     end
   end
 
+  # Each wait below arms its timer or posts its subrequest, then calls
+  # Fiber.yield. Fiber.yield raises FiberError in a block that a method
+  # written in C calls; the wait has not begun then, and __abandon_wait
+  # deletes its timer and stops waiting for its subrequest, so that only a
+  # wait that began resumes the handler.
   class Stream
     class Async
       class << self
         def sleep(*args)
           __sleep(*args)
-          Fiber.yield
+          begin
+            Fiber.yield
+          rescue FiberError => e
+            __abandon_wait
+            raise e
+          end
         end
       end
     end
@@ -101,7 +111,12 @@ class Nginx
     class << self
       def sleep(*args)
         __sleep(*args)
-        Fiber.yield
+        begin
+          Fiber.yield
+        rescue FiberError => e
+          __abandon_wait
+          raise e
+        end
       end
     end
 
@@ -115,7 +130,12 @@ class Nginx
           else
             __sub_request(location)
           end
-          Fiber.yield
+          begin
+            Fiber.yield
+          rescue FiberError => e
+            ::Nginx::Async.__abandon_wait
+            raise e
+          end
         end
       end
 

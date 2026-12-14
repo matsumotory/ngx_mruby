@@ -103,8 +103,8 @@ void ngx_mrb_fiber_release(ngx_mrb_fiber_t *f)
 /*
 // Arms the timer of the record for one sleep. The owner hook must be in place
 // before the first call, so that the timer never fires on a freed pool. A
-// timer that an earlier sleep left pending, because its Fiber.yield raised
-// and the code rescued that, is deleted first: ngx_add_timer would keep it
+// timer that an earlier sleep left pending, because the code called __sleep
+// without the Fiber.yield, is deleted first: ngx_add_timer would keep it
 // when the two times are less than NGX_TIMER_LAZY_DELAY apart.
 */
 void ngx_mrb_fiber_arm_timer(ngx_mrb_fiber_t *f, ngx_msec_t msec, ngx_event_handler_pt handler, void *data)

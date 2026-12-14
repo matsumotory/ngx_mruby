@@ -32,9 +32,9 @@
 //   yields, and puts them back before it resumes the fiber. They are dropped
 //   with the slot of the fiber.
 // - timer is the one timer of the record, armed again for each sleep. A
-//   new wait deletes a timer that an earlier one left pending, because its
-//   Fiber.yield raised and the code rescued that, and so does the end of the
-//   fiber: only the wait that the fiber began last wakes it.
+//   sleep whose Fiber.yield raised deletes its timer (__abandon_wait), a new
+//   wait deletes a timer that an earlier one left pending, and so does the
+//   end of the fiber: only the wait that the fiber began last wakes it.
 // - The owner hook (a request cleanup in http, a connection pool cleanup in
 //   stream) is added once, at the first wait (hooked), before the wait is
 //   armed. It calls ngx_mrb_fiber_cancel, which deletes the timer, frees the
