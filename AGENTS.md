@@ -771,14 +771,18 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   `test/t/cases/auto_ssl.rb` starts, 12399 to a test in
   `test/t/ngx_mruby.rb`; with the services of `test/auto_ssl/deps.sh`, also
   6379, 8053, 8055, 14000, 14001, 15000 and 15001, see "Testing the auto-ssl mrbgem" in
-  `docs/test/README.md`) and
-  kills every running `nginx` process before it starts. Run only one `test.sh` per
-  machine at a time, and wait if an nginx you did not start is running.
+  `docs/test/README.md`). Run only one `test.sh` per machine at a time: a
+  second run fails when it finds the ports taken. `test.sh` stops only the
+  nginx that it started, by its pid, and at the start the nginx that an
+  earlier run in the same build directory left running (the pid in
+  `logs/nginx.pid`); it never stops a process by its name. See "Stopping
+  nginx" in `docs/test/README.md`.
 - `test/perf/compare.sh` builds the base and the head in `build_perf/` (it does not
   touch the `test.sh` build), listens on 12370 and 12371, and starts the mock LLM
   upstream (`test/soak/mock_llm.rb`) on 12372 for the agent proxy scenarios
   (`PERF_PORT_BASE` moves all three). It stops only the processes it started.
-  `test.sh` kills its nginx too, so do not run both at the same time on one
+  Both it and `test.sh` load the machine for minutes and the waits of
+  `test.sh` are bounded, so do not run both at the same time on one
   machine. It needs valgrind's `callgrind_control` and `vgdb`: on macOS, run it
   in a Linux container. See "Performance comparison with callgrind" in
   `docs/test/README.md`.
@@ -881,8 +885,8 @@ sh test.sh
   (outputs of `./configure`; edit `config.in` / `Makefile.in` instead).
   `configure` is autoconf output: edit `configure.in`, regenerate with `autoconf`
   and commit both.
-- Run `killall nginx` or `pkill nginx` yourself (outside `test.sh`): other
-  sessions may own those processes. Stop only processes you started.
+- Run `killall nginx` or `pkill nginx`: other sessions may own those
+  processes. Stop only processes you started, by their pid, as `test.sh` does.
 - Run `make clobber`: it deletes the build directory (including the nginx source
   tree) and the mruby build. Only do it when the owner asks.
 - Reformat code you did not change. Format only your changed lines with the
