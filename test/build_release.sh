@@ -38,7 +38,7 @@
 # its gcc toolchain (-g -O3) and NGX_MRUBY_CFLAGS, without MRB_GC_STRESS.
 #
 # Why build.sh and not test.sh: test.sh always adds -DMRB_GC_STRESS, -O0 and
-# --with-debug, and kills every running nginx. build.sh takes the nginx
+# --with-debug, and runs the integration suite. build.sh takes the nginx
 # configure options from NGINX_CONFIG_OPT_ENV and adds no flags of its own,
 # so this script sets its options without changing either script.
 #
