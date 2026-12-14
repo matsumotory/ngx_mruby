@@ -1,8 +1,11 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-14 (22:21 JST)
+## State as of 2026-12-15 (02:25 JST)
 
-- Heads: `master` is `9f9156709`, the merge of
+- Heads: `master` is `829ad7d80`, the merge of
+  [#1012](https://github.com/matsumotory/ngx_mruby/pull/1012) (2026-12-14 22:16 JST),
+  which vendors mruby-onig-regexp with the onigmo that carries the regexp
+  security fixes for v2.8.0, below; before it, `9f9156709`, the merge of
   [#1010](https://github.com/matsumotory/ngx_mruby/pull/1010) (2026-12-14 14:03 JST),
   which makes the `test.sh` of `master` stop only the nginx that it
   started and send SIGTERM again, below; before it, `df17dbf62`, the merge of
@@ -142,7 +145,13 @@
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
   all below. `next` is the merge of
-  [#1013](https://github.com/matsumotory/ngx_mruby/pull/1013), which
+  [#1015](https://github.com/matsumotory/ngx_mruby/pull/1015), which
+  brings `master` at `829ad7d80` (#1012) into `next`, below; before it,
+  `128b893d7`, the merge of
+  [#1014](https://github.com/matsumotory/ngx_mruby/pull/1014) (2026-12-15 02:17 JST),
+  which builds mruby-onig-regexp of the default build of `next` from
+  `mrbgems/mruby-onig-regexp`, below; before it, `194d65c3b`, the merge of
+  [#1013](https://github.com/matsumotory/ngx_mruby/pull/1013) (2026-12-14 16:31 JST), which
   brought `master` at `9f9156709` (#1009, #1010) into `next`, below; before
   it, `c1ffbcc36`, the merge of
   [#1008](https://github.com/matsumotory/ngx_mruby/pull/1008) (2026-12-14 04:14 JST),
@@ -3525,31 +3534,39 @@
   (CVE-2026-110264, CVE-2026-89078), the queue item on the known-vulnerable
   bundled components below, replaces the onigmo 6.2.0 of
   mattn/mruby-onig-regexp with the onigmo that carries the Ruby regexp
-  security fixes, in two pull requests.
+  security fixes, in two pull requests, both merged.
   [#1012](https://github.com/matsumotory/ngx_mruby/pull/1012) (base
-  `master`) is **merged**: it vendors the gem in `mrbgems/mruby-onig-regexp`
-  and builds it from there for v2.8.0 through `mrbgems/v2-build.rb`, with
-  the entry under "Behavior changes: read before upgrading" of
-  `docs/releases/v2.8.0.md` and its Japanese version. It was merged at head
-  `bffe786aa`, which merged `origin/master` (`9f9156709`) into the branch so
-  that CI ran again on the moved base, as condition 2 of "Review and merge"
-  asks; the merge-ref base was `9f9156709` and `test.yml` passed.
-  [#1014](https://github.com/matsumotory/ngx_mruby/pull/1014) (base `next`)
-  brings the same vendored gem to the default build of `next`:
-  `build_config.rb` takes `mrbgems/mruby-onig-regexp`, and
-  `build_config.rb.lock` drops mattn/mruby-onig-regexp. It adds the entry
-  under "Behavior changes: read before upgrading" of
-  `docs/releases/v3.0.0.md` and `docs/releases/v3.0.0.ja.md`, with the Fixes
-  and build-and-test entries and the updated clone count, and records this
-  state. Its regression test fails at the test commit (`5f0c035aa`) and
-  passes at the fix commit (`0ae86d72e`) (nginx 1.31.11, the static module,
-  in an ubuntu:22.04 container on linux/arm64). It is **ready for review**:
-  head `4a87491e5` passed CI (`ci-ok`, merge-ref base `194d65c3b`, the
-  `test.yml` run), with the suite under the sanitizers and valgrind, the
-  comparison with `next` and the soak quoted in its body; its independent
-  review is being recorded on the PR. The merge of #1014 is for the
-  session that holds it.
-
+  `master`), merged at 2026-12-14 22:16 JST as `829ad7d80`, vendors the
+  gem in `mrbgems/mruby-onig-regexp` and builds it from there for v2.8.0
+  through `mrbgems/v2-build.rb`, with the entry under "Behavior changes:
+  read before upgrading" of `docs/releases/v2.8.0.md` and its Japanese
+  version. It was merged at head `bffe786aa`, which merged `origin/master`
+  (`9f9156709`) into the branch so that CI ran again on the moved base, as
+  condition 2 of "Review and merge" asks; the merge-ref base was
+  `9f9156709` and `test.yml` passed.
+  [#1014](https://github.com/matsumotory/ngx_mruby/pull/1014) (base `next`),
+  merged at 2026-12-15 02:17 JST as `128b893d7`, brings the same vendored
+  gem to the default build of `next`: `build_config.rb` takes
+  `mrbgems/mruby-onig-regexp`, and `build_config.rb.lock` drops
+  mattn/mruby-onig-regexp. It adds the entry under "Behavior changes: read
+  before upgrading" of `docs/releases/v3.0.0.md` and
+  `docs/releases/v3.0.0.ja.md`, with the Fixes and build-and-test entries
+  and the updated clone count. Its regression test fails at the test
+  commit (`5f0c035aa`) and passes at the fix commit (`0ae86d72e`) (nginx
+  1.31.11, the static module, in an ubuntu:22.04 container on
+  linux/arm64). Head `4a87491e5` passed CI (`ci-ok`, merge-ref base
+  `194d65c3b`, the `test.yml` run), with the suite under the sanitizers and
+  valgrind, the comparison with `next` and the soak quoted in its body.
+  The [comparison of the vendored files with their sources](https://github.com/matsumotory/ngx_mruby/pull/1012#issuecomment-7696938714)
+  found the files of both pull requests equal to mattn/mruby-onig-regexp
+  at `4962d7eb42de` and to mrbgems/Onigmo at `aecae04baf98` with the
+  generated files of the onigmo 6.2.0 release, and the same
+  `onigmo-6.2.0.tar.gz` in both.
+  [#1015](https://github.com/matsumotory/ngx_mruby/pull/1015) merges
+  `master` at `829ad7d80` into `next`: the vendored files and the case
+  `onig_regexp_cve` have the same SHA-256 on both branches, so the merge
+  adds only the entries of #1012 to `docs/releases/v2.8.0.md` and
+  `.ja.md`.
 
 ## How to use this file
 
@@ -4724,7 +4741,7 @@ rows of the queue below.
 
 | Follow-up | Target branch | Waits for |
 |---|---|---|
-| Merge `master` into `next` after each merge into `master`. Model: #573. | `next` | The next merge into `master`: `next` has `master` at `9f9156709` (#1010) since [#1013](https://github.com/matsumotory/ngx_mruby/pull/1013) |
+| Merge `master` into `next` after each merge into `master`. Model: #573. | `next` | The next merge into `master`: `next` has `master` at `829ad7d80` (#1012) since [#1015](https://github.com/matsumotory/ngx_mruby/pull/1015) |
 | The agent kit ([the proposal](proposals/agent-kit.md), the decisions of 2026-12-08 under "Decisions"): a plugin for coding agents that starts ngx_mruby locally, in the repository `matsumotory/ngx-mruby-agent-kit` | the new repository; `next` for the capabilities and their tests | Step 1 of section 5 of the proposal (the API key track for one developer, with Claude Code and Codex) is built in the repository, which is public: its pull requests 1 (rules, README, first check; 2026-12-09 at 03:40 JST, `f3aa8ac25`), 2 (the proxy for API keys, the dashboard, and the setup and undo of both plugins; 2026-12-09 at 03:48 JST, `b2c806d25`), 3 (an Anthropic key of any form is forwarded and a sign-in is refused by its marks; 2026-12-09 at 15:04 JST, `f133abe5f`) and 4 (refusals counted on the dashboard by reason: sign-in, no key, another credential; 2026-12-09 at 15:25 JST, `cbb74288e`) are merged into its `main`. On 2026-12-09 it ran against the real APIs: Codex CLI 0.174.0 with an OpenAI API key, and Claude Code 2.1.221 from the Claude Agent SDK 0.2.190 with an Anthropic API key; the proxy recorded the tokens, which for Claude Code equal the SDK's report, and refused a request marked as a sign-in with 401. Step 2 of section 5 (the subscription track, cases 1 to 3, for Claude Code only) is built in its pull request 5 (2026-12-09 at 16:34 JST, `18be0bb6d`): the OTLP/HTTP JSON receiver (`POST /otlp/v1/logs`), the hook endpoint and the Ruby rules (`no-push-to-main` in force by default), the day's threshold on `UserPromptSubmit`, the dashboard section and its design document, and the setup and undo. The plugin's hooks are `command` hooks that call the endpoint with `curl`, and the receiver is under `/otlp/`. On 2026-12-09 it ran with Claude Code 2.1.221 from the Claude Agent SDK 0.2.190, the kit as a local plugin and an Anthropic API key: the telemetry arrived as JSON, the hook's session equals the telemetry's, the token counts equal the SDK's report, and `no-push-to-main` stopped `git push origin main`. It was not run with a subscription sign-in. Step 3 of section 5 (MCP, case 4 of section 4.2) is built in its pull request 6 (2026-12-09 at 19:58 JST, `10043f287`): the relay to a remote MCP server that takes a token in a header (`/mcp/<name>`, both revisions of the protocol, the token passed unchanged and never stored), the allow-list per server, the pinned descriptions and input schemas with `agent-kit-mcp diff` and `accept`, the record of calls per server, tool and day, the dashboard section, and the setup and undo of the URL for Claude Code and Codex. Its body records a run with Claude Code 2.1.221 from the Claude Agent SDK 0.2.190 through the kit to the kit's mock MCP server: an allowed tool ran, a tool outside the allow-list was stopped with its reason, and a changed description stopped the calls of its tool; it was not run against a real remote MCP server. With the image of `v3.0.0-beta.1` that it uses, the kit reads a `tools/list` answer sent as SSE or as JSON with a `Content-Length`; after an answer that it could not read, such as JSON in chunks, it stops every call to that server, with the reason, until it reads a list (`--allow-unpinned` lets those calls run). The body reader, which reads such an answer, is on `next` with [#968](https://github.com/matsumotory/ngx_mruby/pull/968), merged on 2026-12-10 at 05:15 JST as `e4d09540c`; `v3.0.0-rc.1` and its images have it, and the kit reads such an answer once it uses an image of `v3.0.0-rc.1` or a later release. By the decisions of 2026-12-09 under "Decisions": its pull request 7 (2026-12-09 at 21:03 JST, `5830e6ecd`) adds the plugin for Antigravity CLI, with the tool rules and the record of tool calls through its `PreToolUse` hook, and the API key track for the Gemini API (`/v1beta/`, only a request with `X-Goog-Api-Key` forwarded, the tokens read from `usageMetadata`) with its setup and undo; it was checked against the mock upstream of the kit's tests and with `agy plugin validate` of Antigravity CLI 1.5.27, not against the real Gemini API. Its pull request 8 (2026-12-09 at 23:40 JST, `7a8f80f6e`) adds Codex to the subscription track (its OTLP log events, of which the receiver keeps only the attributes that it reads, so that `user.email`, `user.account_id` and the arguments and output of tools are dropped, and its `PreToolUse` and `UserPromptSubmit` hooks), and the option of case 3 that reads the plan usage from Claude Code's status line, written to `statusLine` only after the user agrees; its tests use the events of one `codex exec` run in the order and with the attributes that Codex logs, and it was not checked with a real Claude Code session on this track, a real subscription's `rate_limits`, or a real Codex session with the counts of the merged code. Its pull request 9 (2026-12-09 at 20:53 JST, `e2412ba58`) lets the reader stop the dashboard's automatic reload (WCAG 2.2 success criterion 2.2.2), keeps what the reader opened and the focus across readings, and marks what needs action with the words "Error:" and "Warning:" instead of color alone; its pull request 10 (2026-12-09 at 22:35 JST, `4a65a4100`) makes the tests' tokens and keys at run time and fails a run when a tracked file holds a value in the form of a key or token, or when the run's output holds a value made for it. Its pull request 11 (2026-12-10 at 06:44 JST, `2032533ac`) adds the section "What public records hold" to its `AGENTS.md` and the check of the text that a pull request publishes, as ngx_mruby has them: `test/check_public_text.py` with its tests, run by the new workflow `public-text` on every pull request that is ready for review. No pull request of the kit is open. What remains: the reading of a chunked `tools/list` answer with the body reader of the images of `v3.0.0-rc.1`; the check that matches a `tool_use` of the model's stream with the `tools/call` that the agent sends, which section 5 of the proposal keeps for later; the skills that add a metric or a control (section 3.3 of the proposal); and the runs that the pull requests name as not done (a subscription sign-in, a real remote MCP server, Antigravity CLI against the real Gemini API, a real subscription's `rate_limits`, and real sessions of Claude Code and Codex with the changes of pull request 8) |
 | A phase indicator on the documentation pages of one request phase (where in the request the page's handler or directive works), proposed in the rebrand survey and listed as open work of the archived [site proposal](proposals/archive/site.md#4-visual-direction); not built. Without it, a reader of such a page finds the phase only in its text or in the request phases diagram of `/concepts/request-phases/` | `next` | Ready to start: the design goes through [Site design acceptance](../site/DESIGN.md#site-design-acceptance) |
 | The patch of the vendored ngx_devel_kit for nginx's complex value end code (`src/ndk_rewrite.c`, `src/ndk_rewrite.h`, guarded by `NDK_HAVE_HTTP_SCRIPT_COMPLEX_VALUE_END_CODE`; #921, #923) is replaced by upstream's fix: when vision5/ngx_devel_kit ships it, `./update-devkit-subtree` on `master` and on `next` takes the upstream tree, the patch and its exception under "Do not" in `AGENTS.md` are removed, and the release notes say so | `master` and `next` | A commit or release of vision5/ngx_devel_kit that appends the end code in `ndk_http_rewrite_value` |
@@ -4741,7 +4758,7 @@ rows of the queue below.
 | A nightly build and run of the suite of `next` against the `master` branch of mruby (the Pillar E row of the plan, 3.1 and 3.7); the workflows build only the bundled mruby. Without it, a change of mruby that breaks ngx_mruby, or a fix that ngx_mruby waits for (the conversion of decimal strings in the row above), is seen only when the bundled mruby is updated | `next` | Ready to start |
 | The stable `v3.0.0` and the promotion of v3 to `master` ([Promoting v3 to master](DEVELOPMENT.md#promoting-v3-to-master)): the conditions there (the last release candidate, the one after `v3.0.0-rc.2`, out for two weeks without a defect that blocks the release; the migration guide and the release notes complete); then the check of "Before the tag" for v3.0.0 on the tip of `next`, from the last `v3.0.0-rc.N` tag (every cell of the build matrix, the comparison with that tag, the release notes of the pull requests merged since it), the tag, and the steps of the promotion | `next`, then `master` | Decided on 2026-12-11 (under "Decisions"): the updates to nginx 1.31.11 and 1.30.9 (#986, #987) and to mruby 4.1.1 (#988), `v3.0.0-rc.2` (2026-12-12 at 02:16 JST) and v2.7.21 on `master` (2026-12-12 at 00:40 JST) are done. `v3.0.0-rc.2` has a defect that blocks the release: `$1`, `$&` and the like raise `NoMethodError` after a match, which [#1001](https://github.com/matsumotory/ngx_mruby/pull/1001) fixed on `next` on 2026-12-13. Next: a new release candidate that has the fix (its check of "Before the tag", and its tag after the owner's go-ahead). The two weeks without a defect that blocks the release count from that release candidate; then v3.0.0 and the promotion, each tag after the owner's go-ahead. Before step 1 of the promotion, v2.8.0 is tagged on `master` (condition 3 there): [#1003](https://github.com/matsumotory/ngx_mruby/pull/1003) is merged, and the tag waits for its check of "Before the tag" and the owner's go-ahead |
 | `$~[n]`, `$~[:name]`, `$~.captures` and `Regexp.last_match[n]` in the block of `String#gsub`, `#gsub!` or `#scan` with a regular expression that matches more than once: they give the groups of the first match, where CRuby gives those of the current match, and nothing raises. mattn/mruby-onig-regexp searches with one `MatchData` in these methods and keeps the Strings of the first `MatchData#to_a` in it. `$&`, `$+`, `$1` onward and the positions of `$~` are those of the current match since [#1005](https://github.com/matsumotory/ngx_mruby/pull/1005), and `docs/class_and_method/README.md` says what to write instead. The place to fix the rest is mruby-onig-regexp: a new `MatchData` for each match, or a cache that each match clears. Two other differences from CRuby are in the same gem: `$+` is the last group of the expression also when that group took no part in the match, and the whole match without a group; and `$~` is `nil` after `gsub` and `scan` | mattn/mruby-onig-regexp, then its commit in `build_config.rb.lock` on `next` | Ready to start, as a pull request on mattn/mruby-onig-regexp. `mrbgems/onig-regexp-compat` is the same on `master` (since #1003) and on `next` |
-| The bundled copies of http_parser and Onigmo have published vulnerabilities whose fixes are only in later sources, in no release of the two projects ("Decisions", 2026-12-12, bundled components with a known vulnerability). http_parser, in mattn/mruby-http, which the default build of `master` takes for the auto-ssl mrbgem and which `next` builds only for the client of the suite: CVE-2020-8287, fixed in the copy of Node.js (commit `fc70ce08f5` of nodejs/node), not in nodejs/http-parser. Onigmo 6.2.0, the archive inside mattn/mruby-onig-regexp, which both default builds take: CVE-2019-16161 and CVE-2019-16162, fixed by the commits `00cc7e28a` and `d4cf99d30` of k-takata/Onigmo, after its last release | `master` and `next` | Ready to start: the update of the copies in the two gems, or a copy of ngx_mruby's own when the gems do not take it |
+| The bundled copies of http_parser and Onigmo have published vulnerabilities whose fixes are only in later sources, in no release of the two projects ("Decisions", 2026-12-12, bundled components with a known vulnerability). http_parser, in mattn/mruby-http, which the default build of `master` takes for the auto-ssl mrbgem and which `next` builds only for the client of the suite: CVE-2020-8287, fixed in the copy of Node.js (commit `fc70ce08f5` of nodejs/node), not in nodejs/http-parser. Onigmo 6.2.0, the archive inside mattn/mruby-onig-regexp, which both default builds took: CVE-2019-16161 and CVE-2019-16162, fixed by the commits `00cc7e28a` and `d4cf99d30` of k-takata/Onigmo, after its last release. Onigmo is done: both default builds take `mrbgems/mruby-onig-regexp`, whose archive is mrbgems/Onigmo at `aecae04baf98`, which contains those two commits and the fixes of CVE-2026-110264 and CVE-2026-89078 ([#1012](https://github.com/matsumotory/ngx_mruby/pull/1012) on `master`, [#1014](https://github.com/matsumotory/ngx_mruby/pull/1014) on `next`) | `master` and `next` | Ready to start: the update of the copies in the two gems, or a copy of ngx_mruby's own when the gems do not take it |
 | The one open alert of OpenSSF Scorecard on `master` (`gh api 'repos/matsumotory/ngx_mruby/code-scanning/alerts?state=open&tool_name=Scorecard'`, read on 2026-12-13): Pinned-Dependencies (86), "pipCommand not pinned by hash" in `mruby/Dockerfile` of the bundled mruby 4.1.1, which the build of ngx_mruby does not use. The alert Vulnerabilities (32), on `mruby/Gemfile.lock` of mruby 3.3.0, was closed as fixed by the run of `scorecard.yml` after the merge of #1003. The alerts Branch-Protection (31), SAST (38) and Code-Review (39) were dismissed as "won't fix" on 2026-12-12; the comment of each alert has its reason | `master` | How to handle it is not decided: the file is part of the vendored tree of mruby, which `AGENTS.md` does not let ngx_mruby edit by hand |
 
 ## How a session continues
