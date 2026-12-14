@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-15 (02:25 JST)
+## State as of 2026-12-15 (02:50 JST)
 
 - Heads: `master` is `829ad7d80`, the merge of
   [#1012](https://github.com/matsumotory/ngx_mruby/pull/1012) (2026-12-14 22:16 JST),
@@ -147,7 +147,13 @@
   all below. `next` is the merge of
   [#1015](https://github.com/matsumotory/ngx_mruby/pull/1015), which
   brings `master` at `829ad7d80` (#1012) into `next`, below; before it,
-  `128b893d7`, the merge of
+  `15ac6118b`, the merge of
+  [#1016](https://github.com/matsumotory/ngx_mruby/pull/1016) (2026-12-15 02:48 JST),
+  which names `mrbgems/mruby-onig-regexp` in place of
+  mattn/mruby-onig-regexp in "Default mrbgems" of `docs/reference/build.md`
+  and its Japanese page, so that `site/scripts/check-reference.mjs` passes
+  again (the run of `site.yml` on `128b893d7` stopped at that check and did
+  not deploy); before it, `128b893d7`, the merge of
   [#1014](https://github.com/matsumotory/ngx_mruby/pull/1014) (2026-12-15 02:17 JST),
   which builds mruby-onig-regexp of the default build of `next` from
   `mrbgems/mruby-onig-regexp`, below; before it, `194d65c3b`, the merge of
