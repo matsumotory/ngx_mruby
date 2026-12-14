@@ -66,11 +66,12 @@
  * A method that a handler calls runs in the run of the handler, so its match
  * is the last match of the handler as well, unlike in CRuby.
  *
- * mruby's own mruby-regexp keeps $~ for each method scope, in the frames of
- * the fiber that runs it, which two handlers never share. Where its Regexp is
- * the one of the build, only $? is kept here. The hooks and the SSL handshake
- * handler run without a fiber of their own, on the first frame of the
- * mrb_state, where the $~ of that gem stays from one to the next.
+ * With mruby's own mruby-regexp, $~ belongs to the scope that matched, as
+ * in CRuby, where a block uses the scope that made it, and only $? is kept
+ * here. The hooks and the SSL handshake handler run on the first frame of
+ * the mrb_state: ngx_mrb_toplevel_run and ngx_mrb_protect clear the special
+ * variables of that frame before and after the run, so that the code of a
+ * hook or of the SSL handshake handler starts with $~ nil.
  */
 
 // no Array

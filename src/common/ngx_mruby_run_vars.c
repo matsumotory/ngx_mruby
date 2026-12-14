@@ -217,18 +217,51 @@ mrb_int ngx_mrb_run_vars_take(mrb_state *mrb, ngx_mrb_run_vars_t *vars)
   return live;
 }
 
+/*
+// The special variables that mruby keeps for a frame ($~ of mruby-regexp,
+// and $_), for a run outside Ruby code. Such a run starts on the first frame
+// of the mrb_state, or a C function that it calls does: the code of a hook and
+// of the SSL handshake handler runs there, and a method written in C, which
+// has no scope of its own, reads and writes those of that frame. They would
+// stay there after the run. Between two such runs, a block that the top level
+// of a hook or of the SSL handshake handler made writes them too when a
+// handler calls it, because the block takes the special variables of the
+// frame where it was made. So they are cleared before and after the run.
+// Clearing the pointer leaves the container to the GC; mrb_ci_svar_set
+// neither allocates nor raises when it clears.
+*/
+static void ngx_mrb_run_vars_end_frame(mrb_state *mrb)
+{
+  struct mrb_context *c = mrb->root_c;
+
+  if (mrb_ci_svar(c, c->cibase) != NULL) {
+    mrb_ci_svar_set(mrb, c, c->cibase, NULL);
+  }
+}
+
 void ngx_mrb_toplevel_run(mrb_state *mrb, const struct RProc *proc)
 {
+  if (mrb->jmp == NULL) {
+    ngx_mrb_run_vars_end_frame(mrb);
+  }
   mrb_toplevel_run(mrb, proc);
   ngx_mrb_run_vars_end(mrb);
+  if (mrb->jmp == NULL) {
+    ngx_mrb_run_vars_end_frame(mrb);
+  }
 }
 
 mrb_value ngx_mrb_protect(mrb_state *mrb, mrb_protect_error_func *body, void *data, mrb_bool *raised)
 {
-  mrb_value v = mrb_protect_error(mrb, body, data, raised);
+  mrb_value v;
 
   if (mrb->jmp == NULL) {
+    ngx_mrb_run_vars_end_frame(mrb);
+  }
+  v = mrb_protect_error(mrb, body, data, raised);
+  if (mrb->jmp == NULL) {
     ngx_mrb_run_vars_end(mrb);
+    ngx_mrb_run_vars_end_frame(mrb);
   }
   return v;
 }
