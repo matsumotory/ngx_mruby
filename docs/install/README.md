@@ -346,10 +346,11 @@ The lock does not pin everything that the build fetches:
 
 Because a clone made at a commit has the whole history of the repository,
 the first build fetches more than a build without the lock. The default
-build makes 16 clones: 10 in `mruby/build/repos/host` and 6 in
-`mruby/build/repos/test`. Measured with `du -sk` on 2026-11-09 after a
-build from an empty `mruby/build`, they take about 9.0 MiB (7.4 MiB and
-1.5 MiB). Before
+build makes 13 clones: 8 in `mruby/build/repos/host` and 5 in
+`mruby/build/repos/test`; the `test` build takes mruby-http from
+`mrbgems/mruby-http`, which is in the repository. Measured with `du -sk`
+on 2026-12-14 after a build from an empty `mruby/build`, they take about
+8.1 MiB (7.0 MiB and 1.0 MiB). Before
 the update to mruby 4.0.0, the `test` build also cloned
 luisbebop/mruby-polarssl with its submodule ARMmbed/mbedtls, which made up
 most of the about 178 MiB that the clones of the default build took then.

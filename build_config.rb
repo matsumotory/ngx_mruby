@@ -220,7 +220,9 @@ MRuby::Build.new('test') do |conf|
   # pinned by build_config.rb.lock to the same commit as in the host build
   conf.gem github: 'matsumotory/mruby-uname'
   conf.gem github: 'matsumotory/mruby-simpletest'
-  conf.gem github: 'mattn/mruby-http'
+  # mattn/mruby-http with the http_parser that has the fix for CVE-2020-8287
+  # (mrbgems/mruby-http/README.md). The default build does not take it.
+  conf.gem './mrbgems/mruby-http'
   conf.gem github: 'mattn/mruby-json'
 
   # The core gems listed at the top of this file (ENV comes from mruby-env),

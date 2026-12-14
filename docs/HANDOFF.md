@@ -1,8 +1,11 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-13 (23:42 JST)
+## State as of 2026-12-14 (14:18 JST)
 
-- Heads: `master` is `df17dbf62`, the merge of
+- Heads: `master` is `9f9156709`, the merge of
+  [#1010](https://github.com/matsumotory/ngx_mruby/pull/1010) (2026-12-14 14:03 JST),
+  which makes the `test.sh` of `master` stop only the nginx that it
+  started and send SIGTERM again, below; before it, `df17dbf62`, the merge of
   [#1009](https://github.com/matsumotory/ngx_mruby/pull/1009) (2026-12-13 23:34 JST),
   which builds mruby-http in the v2 build from `mrbgems/mruby-http`, with
   the fix of its http_parser for CVE-2020-8287, below; before it,
@@ -138,7 +141,13 @@
   [#814](https://github.com/matsumotory/ngx_mruby/pull/814) (05:55 JST),
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
-  all below. `next` is `dee9b1675`, the merge of
+  all below. `next` is the merge of
+  [#1013](https://github.com/matsumotory/ngx_mruby/pull/1013), which
+  brought `master` at `9f9156709` (#1009, #1010) into `next`, below; before
+  it, `c1ffbcc36`, the merge of
+  [#1008](https://github.com/matsumotory/ngx_mruby/pull/1008) (2026-12-14 04:14 JST),
+  which brought `master` at `92518f4ee` (#1003) into `next`, below; before
+  it, `dee9b1675`, the merge of
   [#1007](https://github.com/matsumotory/ngx_mruby/pull/1007) (2026-12-13 21:13 JST),
   below; before it, `29c0801c6`, the merge of
   [#1006](https://github.com/matsumotory/ngx_mruby/pull/1006) (2026-12-13 05:41 JST),
@@ -423,9 +432,10 @@
   [#832](https://github.com/matsumotory/ngx_mruby/pull/832) (21:28 JST),
   and `7cbe1664a`, the merge of
   [#830](https://github.com/matsumotory/ngx_mruby/pull/830) (19:30 JST),
-  which brought `master` at `2c7e833a0` into `next`. The open pull requests
-  are [#1008](https://github.com/matsumotory/ngx_mruby/pull/1008)
-  (`claude/next-merge-master-v2.8.0`, `next`), which merges `master` at
+  which brought `master` at `2c7e833a0` into `next`.
+  [#1008](https://github.com/matsumotory/ngx_mruby/pull/1008)
+  (`claude/next-merge-master-v2.8.0`, `next`), merged on 2026-12-14 at
+  04:14 JST as `c1ffbcc36`, merges `master` at
   `92518f4ee` (#1003) into `next` without the gems and tests that keep the
   behavior of mruby 3.3 on the v2 line, applies the fix of upstream mruby
   for an exception lost in a `begin` with an empty `ensure`
@@ -445,15 +455,31 @@
   v10.23.1, which has the fix for CVE-2020-8287 (a second
   `Transfer-Encoding` field that is not `chunked` no longer leaves the
   body read as chunked), and builds it through `mrbgems/v2-build.rb`, with
-  the case `http_parser_dup_te`. `next` needs no pull request of its own:
+  the case `http_parser_dup_te`. `next` needed no pull request of its own:
   its default build has had no mruby-http since
   [#640](https://github.com/matsumotory/ngx_mruby/pull/640), and only its
-  test build takes mattn/mruby-http. The next merge of `master` into `next`
-  leaves out the case `http_parser_dup_te`
+  test build took mattn/mruby-http. The merge of `master` into `next` in
+  [#1013](https://github.com/matsumotory/ngx_mruby/pull/1013) brings
+  `mrbgems/mruby-http` without the case `http_parser_dup_te`
   (`test/conf/conf.d/106-http-parser-dup-transfer-encoding.conf`,
-  `test/html/http_parser_dup_te.rb`, `test/t/cases/http_parser_dup_te.rb`)
-  and points the test build of `build_config.rb` at the fixed gem
-  (`mrbgems/mruby-http`) in place of mattn/mruby-http.
+  `test/html/http_parser_dup_te.rb`, `test/t/cases/http_parser_dup_te.rb`),
+  whose handler parses with `HTTP::Parser` in nginx, and points the test
+  build of `build_config.rb` at `mrbgems/mruby-http` in place of
+  mattn/mruby-http, so that `build_config.rb.lock` of `next` has no entry
+  for mattn/mruby-http.
+  [#1010](https://github.com/matsumotory/ngx_mruby/pull/1010)
+  (`claude/v2-test-sh-stop`, `master`), merged on 2026-12-14 at 14:03 JST as
+  `9f9156709`, makes the `test.sh` of `master` stop only the nginx that it
+  started, by its pid, instead of `killall nginx` (`pkill nginx` on some
+  systems), and send SIGTERM again 1, 3, 7, 15 and 31 seconds after the
+  first while nginx still runs, then SIGKILL after `NGINX_STOPTIME`, because
+  a single nginx process can miss a SIGTERM that arrives right before it
+  waits for events. `next` has had the same stop since `b60dc7da1`, so the
+  merge in #1013 keeps the `test.sh`, `AGENTS.md`, `CLAUDE.md` and
+  `docs/test/README.md` of `next`. No harness test can place the signal
+  in that gap, so the run under gdb that the pull request records was
+  accepted in place of a regression test in a commit of its own
+  ([the comment of the decision](https://github.com/matsumotory/ngx_mruby/pull/1010#issuecomment-7688194003)).
   [#1007](https://github.com/matsumotory/ngx_mruby/pull/1007)
   (`claude/screenshots-live-wait-build`, `next`), merged on 2026-12-13 at
   21:13 JST as `dee9b1675`, makes `site/scripts/screenshots-live.mjs` wait,
@@ -4670,7 +4696,7 @@ rows of the queue below.
 
 | Follow-up | Target branch | Waits for |
 |---|---|---|
-| Merge `master` into `next` after each merge into `master`. Model: #573. | `next` | Ready to start: `next` has `master` at `92518f4ee` (#1003, v2.8.0) since [#1008](https://github.com/matsumotory/ngx_mruby/pull/1008). The merge after it brings `df17dbf62` ([#1009](https://github.com/matsumotory/ngx_mruby/pull/1009)) without the case `http_parser_dup_te`, and points the test build at `mrbgems/mruby-http` (the state above) |
+| Merge `master` into `next` after each merge into `master`. Model: #573. | `next` | The next merge into `master`: `next` has `master` at `9f9156709` (#1010) since [#1013](https://github.com/matsumotory/ngx_mruby/pull/1013) |
 | The agent kit ([the proposal](proposals/agent-kit.md), the decisions of 2026-12-08 under "Decisions"): a plugin for coding agents that starts ngx_mruby locally, in the repository `matsumotory/ngx-mruby-agent-kit` | the new repository; `next` for the capabilities and their tests | Step 1 of section 5 of the proposal (the API key track for one developer, with Claude Code and Codex) is built in the repository, which is public: its pull requests 1 (rules, README, first check; 2026-12-09 at 03:40 JST, `f3aa8ac25`), 2 (the proxy for API keys, the dashboard, and the setup and undo of both plugins; 2026-12-09 at 03:48 JST, `b2c806d25`), 3 (an Anthropic key of any form is forwarded and a sign-in is refused by its marks; 2026-12-09 at 15:04 JST, `f133abe5f`) and 4 (refusals counted on the dashboard by reason: sign-in, no key, another credential; 2026-12-09 at 15:25 JST, `cbb74288e`) are merged into its `main`. On 2026-12-09 it ran against the real APIs: Codex CLI 0.174.0 with an OpenAI API key, and Claude Code 2.1.221 from the Claude Agent SDK 0.2.190 with an Anthropic API key; the proxy recorded the tokens, which for Claude Code equal the SDK's report, and refused a request marked as a sign-in with 401. Step 2 of section 5 (the subscription track, cases 1 to 3, for Claude Code only) is built in its pull request 5 (2026-12-09 at 16:34 JST, `18be0bb6d`): the OTLP/HTTP JSON receiver (`POST /otlp/v1/logs`), the hook endpoint and the Ruby rules (`no-push-to-main` in force by default), the day's threshold on `UserPromptSubmit`, the dashboard section and its design document, and the setup and undo. The plugin's hooks are `command` hooks that call the endpoint with `curl`, and the receiver is under `/otlp/`. On 2026-12-09 it ran with Claude Code 2.1.221 from the Claude Agent SDK 0.2.190, the kit as a local plugin and an Anthropic API key: the telemetry arrived as JSON, the hook's session equals the telemetry's, the token counts equal the SDK's report, and `no-push-to-main` stopped `git push origin main`. It was not run with a subscription sign-in. Step 3 of section 5 (MCP, case 4 of section 4.2) is built in its pull request 6 (2026-12-09 at 19:58 JST, `10043f287`): the relay to a remote MCP server that takes a token in a header (`/mcp/<name>`, both revisions of the protocol, the token passed unchanged and never stored), the allow-list per server, the pinned descriptions and input schemas with `agent-kit-mcp diff` and `accept`, the record of calls per server, tool and day, the dashboard section, and the setup and undo of the URL for Claude Code and Codex. Its body records a run with Claude Code 2.1.221 from the Claude Agent SDK 0.2.190 through the kit to the kit's mock MCP server: an allowed tool ran, a tool outside the allow-list was stopped with its reason, and a changed description stopped the calls of its tool; it was not run against a real remote MCP server. With the image of `v3.0.0-beta.1` that it uses, the kit reads a `tools/list` answer sent as SSE or as JSON with a `Content-Length`; after an answer that it could not read, such as JSON in chunks, it stops every call to that server, with the reason, until it reads a list (`--allow-unpinned` lets those calls run). The body reader, which reads such an answer, is on `next` with [#968](https://github.com/matsumotory/ngx_mruby/pull/968), merged on 2026-12-10 at 05:15 JST as `e4d09540c`; `v3.0.0-rc.1` and its images have it, and the kit reads such an answer once it uses an image of `v3.0.0-rc.1` or a later release. By the decisions of 2026-12-09 under "Decisions": its pull request 7 (2026-12-09 at 21:03 JST, `5830e6ecd`) adds the plugin for Antigravity CLI, with the tool rules and the record of tool calls through its `PreToolUse` hook, and the API key track for the Gemini API (`/v1beta/`, only a request with `X-Goog-Api-Key` forwarded, the tokens read from `usageMetadata`) with its setup and undo; it was checked against the mock upstream of the kit's tests and with `agy plugin validate` of Antigravity CLI 1.5.27, not against the real Gemini API. Its pull request 8 (2026-12-09 at 23:40 JST, `7a8f80f6e`) adds Codex to the subscription track (its OTLP log events, of which the receiver keeps only the attributes that it reads, so that `user.email`, `user.account_id` and the arguments and output of tools are dropped, and its `PreToolUse` and `UserPromptSubmit` hooks), and the option of case 3 that reads the plan usage from Claude Code's status line, written to `statusLine` only after the user agrees; its tests use the events of one `codex exec` run in the order and with the attributes that Codex logs, and it was not checked with a real Claude Code session on this track, a real subscription's `rate_limits`, or a real Codex session with the counts of the merged code. Its pull request 9 (2026-12-09 at 20:53 JST, `e2412ba58`) lets the reader stop the dashboard's automatic reload (WCAG 2.2 success criterion 2.2.2), keeps what the reader opened and the focus across readings, and marks what needs action with the words "Error:" and "Warning:" instead of color alone; its pull request 10 (2026-12-09 at 22:35 JST, `4a65a4100`) makes the tests' tokens and keys at run time and fails a run when a tracked file holds a value in the form of a key or token, or when the run's output holds a value made for it. Its pull request 11 (2026-12-10 at 06:44 JST, `2032533ac`) adds the section "What public records hold" to its `AGENTS.md` and the check of the text that a pull request publishes, as ngx_mruby has them: `test/check_public_text.py` with its tests, run by the new workflow `public-text` on every pull request that is ready for review. No pull request of the kit is open. What remains: the reading of a chunked `tools/list` answer with the body reader of the images of `v3.0.0-rc.1`; the check that matches a `tool_use` of the model's stream with the `tools/call` that the agent sends, which section 5 of the proposal keeps for later; the skills that add a metric or a control (section 3.3 of the proposal); and the runs that the pull requests name as not done (a subscription sign-in, a real remote MCP server, Antigravity CLI against the real Gemini API, a real subscription's `rate_limits`, and real sessions of Claude Code and Codex with the changes of pull request 8) |
 | A phase indicator on the documentation pages of one request phase (where in the request the page's handler or directive works), proposed in the rebrand survey and listed as open work of the archived [site proposal](proposals/archive/site.md#4-visual-direction); not built. Without it, a reader of such a page finds the phase only in its text or in the request phases diagram of `/concepts/request-phases/` | `next` | Ready to start: the design goes through [Site design acceptance](../site/DESIGN.md#site-design-acceptance) |
 | The patch of the vendored ngx_devel_kit for nginx's complex value end code (`src/ndk_rewrite.c`, `src/ndk_rewrite.h`, guarded by `NDK_HAVE_HTTP_SCRIPT_COMPLEX_VALUE_END_CODE`; #921, #923) is replaced by upstream's fix: when vision5/ngx_devel_kit ships it, `./update-devkit-subtree` on `master` and on `next` takes the upstream tree, the patch and its exception under "Do not" in `AGENTS.md` are removed, and the release notes say so | `master` and `next` | A commit or release of vision5/ngx_devel_kit that appends the end code in `ndk_http_rewrite_value` |
