@@ -71,6 +71,13 @@ t.assert('failed wait', 'a sleep after a sub_request whose Fiber.yield raised la
   end
 end
 
+t.assert('failed wait', 'a Fiber.yield outside a wait after a wait whose Fiber.yield raised is handled as one without that wait') do
+  %w[/sleep_then_yield /sub_request_then_yield].each do |path|
+    t.assert_equal ['EOF', '', ''], failed_wait(path), path
+  end
+  t.assert_equal ['EOF', 'HTTP/1.1 200 OK', 'alive'], failed_wait('/alive')
+end
+
 t.assert('failed wait', 'a stream sleep after a sleep whose Fiber.yield raised lasts its own time') do
   t.assert_equal ['EOF', 'slept'], tcp_client(18257)
 end
