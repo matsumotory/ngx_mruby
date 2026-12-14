@@ -5,9 +5,11 @@ at commit `4962d7eb42de079f6b3faec4b40560eb2941eeec`, vendored so that the
 build does not fetch it from GitHub and so that the onigmo it bundles carries
 the upstream fixes for the regexp security defects (see the release notes).
 
-`mrbgems/v2-build.rb` builds this directory in place of
-`conf.gem github: 'mattn/mruby-onig-regexp'` of `build_config.rb`, and adds
-`onig-regexp-compat` after it, as the GitHub build did.
+On `next`, the default build of `build_config.rb` names this directory
+(`conf.gem './mrbgems/mruby-onig-regexp'`) and adds `onig-regexp-compat`
+after it. On the v2 line, `mrbgems/v2-build.rb` builds this directory in
+place of `conf.gem github: 'mattn/mruby-onig-regexp'` of `build_config.rb`
+and adds `onig-regexp-compat` after it, as the GitHub build did.
 
 `mrbgem.rake`, `mrblib/onig_regexp.rb`, `src/mruby_onig_regexp.c` and
 `test/mruby_onig_regexp.rb` are mattn's files, unchanged. `mrbgem.rake`
