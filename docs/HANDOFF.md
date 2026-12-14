@@ -3521,6 +3521,31 @@
   [#749](https://github.com/matsumotory/ngx_mruby/pull/749) brought these
   changes into `next`, retaining its CI guidance and both release-note
   corrections.
+- The open pull requests are
+  [#1012](https://github.com/matsumotory/ngx_mruby/pull/1012) (base
+  `master`) and
+  [#1014](https://github.com/matsumotory/ngx_mruby/pull/1014) (base
+  `next`): they replace the onigmo 6.2.0 of mattn/mruby-onig-regexp with
+  the onigmo that carries the Ruby regexp security fixes
+  (CVE-2026-110264, CVE-2026-89078), the queue item on the known-vulnerable
+  bundled components below. #1012 vendors the gem in
+  `mrbgems/mruby-onig-regexp` and builds it from there for v2.8.0 through
+  `mrbgems/v2-build.rb`, with the entry under "Behavior changes: read
+  before upgrading" of `docs/releases/v2.8.0.md` and its Japanese version.
+  It is ready for review; its head `10acc1650` passed CI (`ci-ok`), its
+  review is recorded with no "must fix" or "should fix" open, and it is
+  mergeable with no conflict. #1014 brings the same vendored gem to the
+  default build of `next`: `build_config.rb` takes
+  `mrbgems/mruby-onig-regexp`, and `build_config.rb.lock` drops
+  mattn/mruby-onig-regexp. It adds the entry under "Behavior changes: read
+  before upgrading" of `docs/releases/v3.0.0.md` and
+  `docs/releases/v3.0.0.ja.md`, with the Fixes and build-and-test entries
+  and the updated clone count, and records this state. Its regression test
+  fails at the test commit and passes at the fix commit (nginx 1.31.11,
+  the static module, in an ubuntu:22.04 container on linux/arm64). It stays
+  a draft until the suite with the static and the dynamic module, under the
+  sanitizers and under valgrind, the comparison with `next` and the soak
+  have run and their results are quoted in its body.
 
 
 ## How to use this file
