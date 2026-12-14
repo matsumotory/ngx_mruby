@@ -52,8 +52,10 @@ typedef struct {
  * ctx->fiber_proc and re->fiber point to the first member. kind is the handler that runs the fiber, also
  * when a timer or a subrequest resumes it. armed counts the timers and
  * subrequests that the handler armed; the last one is what the fiber waits
- * for when it yields. armed_sleep says whether that one is a timer, and
- * yielded is the value of armed at the last yield of the fiber.
+ * for when it yields. armed_sleep says whether that one is a timer, timer is
+ * the event of the last timer, and yielded is the value of armed at the last
+ * yield of the fiber. When the Fiber.yield of a sleep or a subrequest raises,
+ * the fiber waits for none of them (ngx_mrb_async_wait_failed).
  */
 typedef struct {
   mrb_value fiber;
@@ -62,6 +64,7 @@ typedef struct {
   ngx_http_mruby_handler_kind_t kind;
   ngx_uint_t armed;
   ngx_flag_t armed_sleep;
+  ngx_event_t *timer;
   ngx_uint_t yielded;
 } ngx_mrb_fiber_t;
 
@@ -143,11 +146,16 @@ static void ngx_mrb_fiber_cleanup(void *data)
  * Nginx::Async.sleep and Nginx::Async::HTTP.sub_request arm the timer or post
  * the subrequest before they call Fiber.yield, and Fiber.yield can raise
  * there, for example in a block that a method written in C calls ("can't
- * cross C function boundary"). The handler then ends with that exception,
- * and ngx_mrb_run_fiber releases the slot; the timer or the end of the
- * subrequest then resumes nothing. A handler that rescues the exception goes
- * on, and can wait for another timer or subrequest: then only that timer or
- * subrequest resumes it.
+ * cross C function boundary"). They then call ngx_mrb_async_wait_failed,
+ * which deletes the timer of the sleep and moves armed past the number of
+ * the wait, so the timer does not expire. The subrequest still runs to its
+ * end. When the handler has ended, with that exception or after it rescued
+ * it, ngx_mrb_run_fiber has released the slot, and the end of the subrequest
+ * does not resume the fiber. A timer that Nginx::Async.__sleep armed without
+ * the Fiber.yield of Nginx::Async.sleep can still expire after the handler
+ * has ended, and is treated in the same way. A handler that rescues the
+ * exception goes on, and can wait for another timer or subrequest: then only
+ * that timer or subrequest resumes it.
  */
 static ngx_flag_t ngx_mrb_fiber_ended(ngx_mrb_reentrant_t *re)
 {
@@ -161,7 +169,7 @@ static ngx_flag_t ngx_mrb_fiber_waits_for(ngx_mrb_reentrant_t *re)
 
 // For ngx_mrb_fiber_waits_for: the timer (sleep) or subrequest re is the
 // last one that the handler of the fiber armed.
-static void ngx_mrb_fiber_arm(ngx_mrb_reentrant_t *re, ngx_flag_t is_sleep)
+static void ngx_mrb_fiber_arm(ngx_mrb_reentrant_t *re, ngx_event_t *timer)
 {
   ngx_mrb_fiber_t *f = (ngx_mrb_fiber_t *)re->fiber;
 
@@ -170,7 +178,8 @@ static void ngx_mrb_fiber_arm(ngx_mrb_reentrant_t *re, ngx_flag_t is_sleep)
     return;
   }
   re->armed = ++f->armed;
-  f->armed_sleep = is_sleep;
+  f->armed_sleep = timer != NULL;
+  f->timer = timer;
 }
 
 mrb_value ngx_mrb_start_fiber(ngx_http_request_t *r, mrb_state *mrb, struct RProc *rproc, mrb_value *result,
@@ -421,12 +430,12 @@ static void ngx_mrb_timer_handler(ngx_event_t *ev)
   ngx_int_t rc = NGX_OK;
 
   re = ev->data;
-  // the handler ended before the timer, or waits for a later one (see
-  // ngx_mrb_fiber_waits_for); nothing waits for this timer
+  // the handler ended before the timer, or waits for a later one or for none
+  // (see ngx_mrb_fiber_waits_for); nothing waits for this timer
   if (re->fiber != NULL && !ngx_mrb_fiber_waits_for(re)) {
     ngx_log_error(NGX_LOG_NOTICE, re->r->connection->log, 0, "%s NOTICE %s:%d: %s", MODULE_NAME, __func__, __LINE__,
                   ngx_mrb_fiber_ended(re) ? "the handler ended before its timer, nothing to resume"
-                                          : "the handler waits for a later timer or subrequest, nothing to resume");
+                                          : "the handler does not wait for this timer, nothing to resume");
     return;
   }
   // re is allocated from the request pool, which the finalization below can
@@ -502,9 +511,9 @@ static mrb_value ngx_mrb_async_sleep(mrb_state *mrb, mrb_value self)
 
   ctx = ngx_mrb_http_get_module_ctx(mrb, r);
   re->fiber = ctx->fiber_proc;
-  ngx_mrb_fiber_arm(re, 1);
 
   ev = (ngx_event_t *)p;
+  ngx_mrb_fiber_arm(re, ev);
   ngx_memzero(ev, sizeof(ngx_event_t));
   ev->handler = ngx_mrb_timer_handler;
   ev->data = re;
@@ -522,6 +531,49 @@ static mrb_value ngx_mrb_async_sleep(mrb_state *mrb, mrb_value self)
 
   // ngx_mrb_run_fiber sets async_sleep_pending when the fiber yields to this
   // timer
+
+  return self;
+}
+
+/*
+ * Nginx::Async.sleep and Nginx::Async::HTTP.sub_request call this when their
+ * Fiber.yield raised, before they raise the exception again: the wait that
+ * they armed did not begin, and the fiber waits for nothing until its
+ * handler arms another timer or subrequest. armed moves past the number of
+ * that wait, so that its timer or subrequest is not the last one that the
+ * handler armed (ngx_mrb_fiber_waits_for), and the timer is deleted. A
+ * subrequest runs to its end, which resumes nothing.
+ * After a failed sleep, a later Fiber.yield that waits for nothing leaves
+ * the request as the same Fiber.yield does without the failed wait: a
+ * content handler's request is finalized at once without a response, and a
+ * rewrite handler's request stays open without a response. After a failed
+ * subrequest, the end of the subrequest sets the write event handler of the
+ * parent to ngx_mrb_async_http_wait_next_subrequest, which finalizes the
+ * parent without a response once it has no other subrequest: the request of
+ * a content handler or of a rewrite handler then ends when the subrequest
+ * ends, and that of a rewrite handler does not stay open.
+ */
+static mrb_value ngx_mrb_async_wait_failed(mrb_state *mrb, mrb_value self)
+{
+  ngx_http_request_t *r;
+  ngx_http_mruby_ctx_t *ctx;
+  ngx_mrb_fiber_t *f;
+
+  r = ngx_mrb_get_request();
+  if (r == NULL) {
+    return self;
+  }
+  ctx = ngx_mrb_http_get_module_ctx(NULL, r);
+  if (ctx == NULL || ctx->fiber_proc == NULL) {
+    return self;
+  }
+  f = (ngx_mrb_fiber_t *)ctx->fiber_proc;
+  if (f->armed_sleep && f->timer != NULL && f->timer->timer_set) {
+    ngx_del_timer(f->timer);
+  }
+  f->armed++;
+  f->armed_sleep = 0;
+  f->timer = NULL;
 
   return self;
 }
@@ -646,9 +698,11 @@ static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, voi
 
   // The handler ended before the subrequest (see ngx_mrb_fiber_waits_for),
   // and nginx has finalized the parent with the status of that end, or the
-  // handler waits for a later timer or subrequest. The subrequest ends as it
-  // would without a post handler, and leaves the response and the module
-  // context of the parent to what the handler waits for.
+  // handler waits for a later timer or subrequest, or for none because the
+  // Fiber.yield of this subrequest raised (ngx_mrb_async_wait_failed). The
+  // subrequest ends as it would without a post handler, and leaves the
+  // response and the module context of the parent to what the handler waits
+  // for.
   if (re->fiber != NULL && (actx->done || !ngx_mrb_fiber_waits_for(re))) {
     if (ngx_mrb_fiber_ended(re)) {
       ctx->sub_response_more = 0;
@@ -663,13 +717,16 @@ static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, voi
       // handler waits for a sleep, the timer drives the parent from here, as
       // ngx_mrb_post_fiber does after a sleep. When it waits for a later
       // subrequest, ngx_mrb_async_http_wait_next_subrequest leaves the
-      // parent to the end of that subrequest.
+      // parent to the end of that subrequest. When it waits for nothing, the
+      // same function finalizes the parent after the last subrequest, as
+      // ngx_http_writer would, and the parent ends without a response (see
+      // ngx_mrb_async_wait_failed).
       re->r->write_event_handler = ((ngx_mrb_fiber_t *)re->fiber)->armed_sleep
                                        ? ngx_http_request_empty_handler
                                        : ngx_mrb_async_http_wait_next_subrequest;
       ngx_log_error(NGX_LOG_NOTICE, sr->connection->log, 0,
-                    "%s NOTICE %s:%d: the handler waits for a later timer or subrequest, nothing to resume",
-                    MODULE_NAME, __func__, __LINE__);
+                    "%s NOTICE %s:%d: the handler does not wait for this subrequest, nothing to resume", MODULE_NAME,
+                    __func__, __LINE__);
     }
     actx->done = 1;
     return rc;
@@ -779,7 +836,7 @@ static mrb_value ngx_mrb_async_http_sub_request(mrb_state *mrb, mrb_value self)
   re->fiber_prev_status = r->headers_out.status;
   re->sr = NULL;
   re->fiber = ctx->fiber_proc;
-  ngx_mrb_fiber_arm(re, 0);
+  ngx_mrb_fiber_arm(re, NULL);
 
   actx = (ngx_mrb_async_http_ctx_t *)ngx_palloc(r->pool, sizeof(ngx_mrb_async_http_ctx_t));
   actx->uri = uri;
@@ -840,6 +897,7 @@ void ngx_mrb_async_class_init(mrb_state *mrb, struct RClass *class)
 
   class_async = mrb_define_class_under(mrb, class, "Async", mrb->object_class);
   mrb_define_class_method(mrb, class_async, "__sleep", ngx_mrb_async_sleep, MRB_ARGS_REQ(1));
+  mrb_define_class_method(mrb, class_async, "__wait_failed", ngx_mrb_async_wait_failed, MRB_ARGS_NONE());
 
   class_async_http = mrb_define_class_under(mrb, class_async, "HTTP", mrb->object_class);
   mrb_define_class_method(mrb, class_async_http, "__sub_request", ngx_mrb_async_http_sub_request, MRB_ARGS_ARG(1, 1));

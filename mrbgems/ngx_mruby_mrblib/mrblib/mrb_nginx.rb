@@ -86,9 +86,15 @@ class Nginx
   class Stream
     class Async
       class << self
+        # as Nginx::Async.sleep below
         def sleep(*args)
           __sleep(*args)
-          Fiber.yield
+          begin
+            Fiber.yield
+          rescue Exception => e
+            __wait_failed
+            raise e
+          end
         end
       end
     end
@@ -96,9 +102,18 @@ class Nginx
 
   class Async
     class << self
+      # Fiber.yield can raise after the timer or the subrequest has started,
+      # for example in a block that a method written in C calls: the wait
+      # did not begin, and __wait_failed tells nginx so before the exception
+      # goes on.
       def sleep(*args)
         __sleep(*args)
-        Fiber.yield
+        begin
+          Fiber.yield
+        rescue Exception => e
+          __wait_failed
+          raise e
+        end
       end
     end
 
@@ -112,7 +127,12 @@ class Nginx
           else
             __sub_request(location)
           end
-          Fiber.yield
+          begin
+            Fiber.yield
+          rescue Exception => e
+            ::Nginx::Async.__wait_failed
+            raise e
+          end
         end
       end
 
