@@ -9,11 +9,6 @@ builds:
       branch: master
       commit: b9871a463a1c7b7c81a3100aa128a17539ad7e53
       version: 0.0.0
-    https://github.com/mattn/mruby-onig-regexp.git:
-      url: https://github.com/mattn/mruby-onig-regexp.git
-      branch: master
-      commit: 4962d7eb42de079f6b3faec4b40560eb2941eeec
-      version: 0.0.0
     https://github.com/matsumotory/mruby-userdata.git:
       url: https://github.com/matsumotory/mruby-userdata.git
       branch: master

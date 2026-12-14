@@ -138,7 +138,12 @@ MRuby::Build.new('host') do |conf|
   # the gems in mrbgems/ below, in place of iij/mruby-digest and
   # monochromegane/mruby-secure-random.
   conf.gem github: 'mattn/mruby-json'
-  conf.gem github: 'mattn/mruby-onig-regexp'
+  # mattn/mruby-onig-regexp with the onigmo that carries the Ruby regexp
+  # security fixes (CVE-2026-110264, CVE-2026-89078), built from
+  # mrbgems/mruby-onig-regexp in place of GitHub
+  # (mrbgems/mruby-onig-regexp/README.md). build_config.rb.lock has no entry
+  # for mattn/mruby-onig-regexp.
+  conf.gem './mrbgems/mruby-onig-regexp'
   # $1, $& and the like after a match of mruby-onig-regexp: the compiler of
   # mruby 4.1 reads them through methods that only mruby's own mruby-regexp
   # defines. A build_config.rb with mruby-onig-regexp needs this line as well.
