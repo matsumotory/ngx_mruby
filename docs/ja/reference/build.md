@@ -58,7 +58,7 @@ modules: その中に<wbr>あるもの：<wbr>`ngx_http_mruby_module`、<wbr>ngi
 デフォルトの`build_config.rb`は、`NGX_MRUBY_CORE_GEMS`が挙げるmrubyのコアのgemに加えて、次のmrbgemsを`libmruby.a`に入れてビルドします。コアのgemの説明は[コアのgem](../install/README.md#コアのgem)にあります。`build_config.rb.lock`は、サードパーティの各gemのコミットを固定します。詳しくは[gemのコミット](../install/README.md#gemのコミットとbuild_configrblock)にあります。
 
 - [`mattn/mruby-json`](https://github.com/mattn/mruby-json)：`JSON`
-- [`mattn/mruby-onig-regexp`](https://github.com/mattn/mruby-onig-regexp)：正規表現の`OnigRegexp`
+- [`mrbgems/mruby-onig-regexp`](../../../mrbgems/mruby-onig-regexp)：正規表現の`OnigRegexp`。[mattn/mruby-onig-regexp](https://github.com/mattn/mruby-onig-regexp)の`4962d7eb42de`に、mrbgems/Onigmoの`aecae04baf98`のonigmoを同梱したものです。このonigmoには、onigmo 6.2.0の正規表現の脆弱性の修正が入っています([README](../../../mrbgems/mruby-onig-regexp/README.md))
 - [`mrbgems/onig-regexp-compat`](../../../mrbgems/onig-regexp-compat)：mruby 4.1のコンパイラが`$1`や`$&`などの特殊変数のために呼ぶメソッドを、mruby-onig-regexpの`MatchData`に定義します。mruby-onig-regexpを使う自前の`build_config.rb`には、このgemも加えてください
 - [`matsumotory/mruby-redis`](https://github.com/matsumotory/mruby-redis)：`Redis`。Redisのサーバの応答を、ワーカーの中で1つずつ待つクライアントです。このgemのビルドは、hiredisのライブラリをタグv1.5.0でクローンし、そのコミットを確かめて静的にリンクします。また、このgemが依存するmatsumotory/mruby-pointerもクローンします。`Redis`を呼ぶスクリプトには、動いているRedisのサーバが要ります。
 - [`matsumotory/mruby-userdata`](https://github.com/matsumotory/mruby-userdata)：クラスの`Userdata`
