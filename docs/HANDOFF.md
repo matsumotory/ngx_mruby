@@ -152,8 +152,10 @@
   which names `mrbgems/mruby-onig-regexp` in place of
   mattn/mruby-onig-regexp in "Default mrbgems" of `docs/reference/build.md`
   and its Japanese page, so that `site/scripts/check-reference.mjs` passes
-  again (the run of `site.yml` on `128b893d7` stopped at that check and did
-  not deploy); before it, `128b893d7`, the merge of
+  again: the run of `site.yml` on `128b893d7` stopped at that check and did
+  not deploy, and the run on `15ac6118b`
+  ([49352411015](https://github.com/matsumotory/ngx_mruby/actions/runs/49352411015))
+  built, deployed and checked the site; before it, `128b893d7`, the merge of
   [#1014](https://github.com/matsumotory/ngx_mruby/pull/1014) (2026-12-15 02:17 JST),
   which builds mruby-onig-regexp of the default build of `next` from
   `mrbgems/mruby-onig-regexp`, below; before it, `194d65c3b`, the merge of
@@ -3537,10 +3539,18 @@
   changes into `next`, retaining its CI guidance and both release-note
   corrections.
 - The onigmo security fix for the regexp vulnerabilities
-  (CVE-2026-110264, CVE-2026-89078), the queue item on the known-vulnerable
-  bundled components below, replaces the onigmo 6.2.0 of
+  (CVE-2026-110264, CVE-2026-89078) replaces the onigmo 6.2.0 of
   mattn/mruby-onig-regexp with the onigmo that carries the Ruby regexp
-  security fixes, in two pull requests, both merged.
+  security fixes, in two pull requests, both merged. With them, both
+  bundled components with published vulnerabilities ("Decisions",
+  2026-12-12, bundled components with a known vulnerability) are fixed:
+  http_parser by [#1009](https://github.com/matsumotory/ngx_mruby/pull/1009)
+  (the v2 build of `master`, `mrbgems/mruby-http`) and
+  [#1013](https://github.com/matsumotory/ngx_mruby/pull/1013) (the `test`
+  build of `next`), and Onigmo by #1012 (`master`) and #1014 (`next`). On
+  both branches, the default build and the `test` build take each of the
+  two gems that they build from `mrbgems/`, which holds the gem with the
+  fixed sources.
   [#1012](https://github.com/matsumotory/ngx_mruby/pull/1012) (base
   `master`), merged at 2026-12-14 22:16 JST as `829ad7d80`, vendors the
   gem in `mrbgems/mruby-onig-regexp` and builds it from there for v2.8.0
@@ -4764,7 +4774,6 @@ rows of the queue below.
 | A nightly build and run of the suite of `next` against the `master` branch of mruby (the Pillar E row of the plan, 3.1 and 3.7); the workflows build only the bundled mruby. Without it, a change of mruby that breaks ngx_mruby, or a fix that ngx_mruby waits for (the conversion of decimal strings in the row above), is seen only when the bundled mruby is updated | `next` | Ready to start |
 | The stable `v3.0.0` and the promotion of v3 to `master` ([Promoting v3 to master](DEVELOPMENT.md#promoting-v3-to-master)): the conditions there (the last release candidate, the one after `v3.0.0-rc.2`, out for two weeks without a defect that blocks the release; the migration guide and the release notes complete); then the check of "Before the tag" for v3.0.0 on the tip of `next`, from the last `v3.0.0-rc.N` tag (every cell of the build matrix, the comparison with that tag, the release notes of the pull requests merged since it), the tag, and the steps of the promotion | `next`, then `master` | Decided on 2026-12-11 (under "Decisions"): the updates to nginx 1.31.11 and 1.30.9 (#986, #987) and to mruby 4.1.1 (#988), `v3.0.0-rc.2` (2026-12-12 at 02:16 JST) and v2.7.21 on `master` (2026-12-12 at 00:40 JST) are done. `v3.0.0-rc.2` has a defect that blocks the release: `$1`, `$&` and the like raise `NoMethodError` after a match, which [#1001](https://github.com/matsumotory/ngx_mruby/pull/1001) fixed on `next` on 2026-12-13. Next: a new release candidate that has the fix (its check of "Before the tag", and its tag after the owner's go-ahead). The two weeks without a defect that blocks the release count from that release candidate; then v3.0.0 and the promotion, each tag after the owner's go-ahead. Before step 1 of the promotion, v2.8.0 is tagged on `master` (condition 3 there): [#1003](https://github.com/matsumotory/ngx_mruby/pull/1003) is merged, and the tag waits for its check of "Before the tag" and the owner's go-ahead |
 | `$~[n]`, `$~[:name]`, `$~.captures` and `Regexp.last_match[n]` in the block of `String#gsub`, `#gsub!` or `#scan` with a regular expression that matches more than once: they give the groups of the first match, where CRuby gives those of the current match, and nothing raises. mattn/mruby-onig-regexp searches with one `MatchData` in these methods and keeps the Strings of the first `MatchData#to_a` in it. `$&`, `$+`, `$1` onward and the positions of `$~` are those of the current match since [#1005](https://github.com/matsumotory/ngx_mruby/pull/1005), and `docs/class_and_method/README.md` says what to write instead. The place to fix the rest is mruby-onig-regexp: a new `MatchData` for each match, or a cache that each match clears. Two other differences from CRuby are in the same gem: `$+` is the last group of the expression also when that group took no part in the match, and the whole match without a group; and `$~` is `nil` after `gsub` and `scan` | mattn/mruby-onig-regexp, then its commit in `build_config.rb.lock` on `next` | Ready to start, as a pull request on mattn/mruby-onig-regexp. `mrbgems/onig-regexp-compat` is the same on `master` (since #1003) and on `next` |
-| The bundled copies of http_parser and Onigmo have published vulnerabilities whose fixes are only in later sources, in no release of the two projects ("Decisions", 2026-12-12, bundled components with a known vulnerability). http_parser, in mattn/mruby-http, which the default build of `master` takes for the auto-ssl mrbgem and which `next` builds only for the client of the suite: CVE-2020-8287, fixed in the copy of Node.js (commit `fc70ce08f5` of nodejs/node), not in nodejs/http-parser. Onigmo 6.2.0, the archive inside mattn/mruby-onig-regexp, which both default builds took: CVE-2019-16161 and CVE-2019-16162, fixed by the commits `00cc7e28a` and `d4cf99d30` of k-takata/Onigmo, after its last release. Onigmo is done: both default builds take `mrbgems/mruby-onig-regexp`, whose archive is mrbgems/Onigmo at `aecae04baf98`, which contains those two commits and the fixes of CVE-2026-110264 and CVE-2026-89078 ([#1012](https://github.com/matsumotory/ngx_mruby/pull/1012) on `master`, [#1014](https://github.com/matsumotory/ngx_mruby/pull/1014) on `next`) | `master` and `next` | Ready to start: the update of the copies in the two gems, or a copy of ngx_mruby's own when the gems do not take it |
 | The one open alert of OpenSSF Scorecard on `master` (`gh api 'repos/matsumotory/ngx_mruby/code-scanning/alerts?state=open&tool_name=Scorecard'`, read on 2026-12-13): Pinned-Dependencies (86), "pipCommand not pinned by hash" in `mruby/Dockerfile` of the bundled mruby 4.1.1, which the build of ngx_mruby does not use. The alert Vulnerabilities (32), on `mruby/Gemfile.lock` of mruby 3.3.0, was closed as fixed by the run of `scorecard.yml` after the merge of #1003. The alerts Branch-Protection (31), SAST (38) and Code-Review (39) were dismissed as "won't fix" on 2026-12-12; the comment of each alert has its reason | `master` | How to handle it is not decided: the file is part of the vendored tree of mruby, which `AGENTS.md` does not let ngx_mruby edit by hand |
 
 ## How a session continues
