@@ -65,11 +65,6 @@ builds:
       branch: master
       commit: dbc7605ea83260a0a014101faa51bfb953100a13
       version: 0.0.1
-    https://github.com/mattn/mruby-http.git:
-      url: https://github.com/mattn/mruby-http.git
-      branch: master
-      commit: 003c2af0a059c50a3546001860108ff4bf3a2cac
-      version: 0.0.0
     https://github.com/mattn/mruby-json.git:
       url: https://github.com/mattn/mruby-json.git
       branch: master
