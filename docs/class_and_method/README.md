@@ -79,6 +79,61 @@ You can use the following classes with default build configuration.
 - [Uname Class](https://github.com/matsumotory/mruby-uname)
 - [Vedis Class](https://github.com/matsumotory/mruby-vedis)
 
+### The last match and `$?` belong to the request
+
+`$~`, the variables that are read from it (`$1`, `$&` and the like) and
+`Regexp.last_match` belong to the request, and so does `$?`, the status of
+the last child process. In the stream module, they belong to the session.
+
+- A request starts with them `nil`.
+- A handler that waits in `Nginx::Async.sleep` or
+  `Nginx::Async::HTTP.sub_request` has the same ones after the wait as
+  before it, while the worker runs the handlers of other requests. A stream
+  handler that waits in `Nginx::Stream::Async.sleep` keeps them in the same
+  way.
+- A later handler or output filter of the request reads those that the one
+  before it left: the access handler reads `$1` of the match of an
+  `mruby_set` handler, the content handler that of the access handler, and
+  the log handler that of the content handler or of the last output filter,
+  also after the content handler answered with `Nginx.rputs`. In a build
+  that takes `Regexp` from mruby's own mruby-regexp instead of
+  mattn/mruby-onig-regexp, a later handler does not read the `$~` of the
+  handler before it: only `$?` passes from one handler to the next.
+- A subrequest is a request of its own: it starts with `nil`, and its
+  matches do not change those of the handler that runs it.
+- An internal redirect starts the handlers of the new location with `nil`.
+  This applies to `Nginx.redirect` with a path and to the internal
+  redirects of nginx, such as `error_page` and `try_files`. The handler that
+  called `Nginx.redirect` keeps its own after the call. To pass a value to
+  the handlers after an internal redirect, keep the text in a variable of
+  the script before the redirect.
+- The code that nginx runs outside a request leaves none of them to the
+  requests: `mruby_init`, `mruby_init_worker`, `mruby_exit_worker` and the
+  same hooks of the stream module, `mruby_server_context_handler_code`,
+  `mruby_stream_server_context_code`, `mruby_ssl_handshake_handler`, and
+  the `_code` forms of these directives. Each run of that code starts with
+  them `nil`. In a build that takes `Regexp` from mruby's own mruby-regexp,
+  this holds for the matches at the top level of that code and for the
+  blocks and procs written there; the next item says which `$~` the other
+  blocks and procs read.
+- In a build that takes `Regexp` from mruby's own mruby-regexp, `$~` and the
+  variables read from it belong to the scope that matched, as in Ruby: a
+  method, a class body, or the top level of a script, whose blocks share it.
+  A block or proc keeps the `$~` of the scope that made it, and all the
+  handlers that call it share that `$~`, as they share a local variable that
+  the block or proc closes over:
+  - In the code outside a request, the matches at its top level and the
+    blocks and procs written at its top level use one `$~`. It is `nil`
+    whenever that code runs again, and whenever a handler that nginx runs,
+    outside the Ruby code of another handler, starts or resumes after a wait.
+  - A block or proc made in a method or a class body of that code keeps the
+    `$~` of that scope, and so does a block or proc that a handler made and
+    that the script keeps after the handler ended. Nothing sets that `$~` to
+    `nil` between the handlers that call it.
+
+  To use a value of such a block after a wait, keep it in a variable before
+  the wait.
+
 The `Redis` class was left out of the default build in 2.7.1 and is in it again since 2.7.2 (see "Redis is in the default build again" in [the 2.7.2 release notes](../releases/v2.7.2.md)).
 
 You can also use the classes of the core gems that
@@ -462,10 +517,16 @@ Removes a mruby's global variable.
 
 ```ruby
 $a = 1
-Nginx.echo global_variables #=> [:$stdout, :$$, :$/, :$stdin, :$?, :$a, :$stderr, :$1, :$2, :$3, :$4, :$5, :$6, :$7, :$8, :$9]
+Nginx.echo global_variables #=> [:$$, :$?, :$~, :$stdin, :$stderr, :$stdout, :$a]
 Nginx.remove_global_variable :$a
-Nginx.echo global_variables #=> [:$stdout, :$$, :$/, :$stdin, :$?, :$stderr, :$1, :$2, :$3, :$4, :$5, :$6, :$7, :$8, :$9]
+Nginx.echo global_variables #=> [:$$, :$?, :$~, :$stdin, :$stderr, :$stdout]
 ```
+
+`$~` and `$?` belong to the request ([The last match and `$?` belong to
+the request](#the-last-match-and--belong-to-the-request)): they are always
+in the list, and `Nginx.remove_global_variable` sets them to `nil` instead
+of removing them. `$&`, `$1` and the like are in the list once the worker
+has matched; a script reads them from `$~` of its request.
 
 ## Constants
 
