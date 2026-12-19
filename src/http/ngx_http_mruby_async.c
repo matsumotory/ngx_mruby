@@ -65,12 +65,25 @@ typedef struct {
  *   stays 200. The caller of ngx_mrb_finalize_rputs passes it, so that a
  *   status set before the output is sent with it (decision 6 of
  *   docs/proposals/core-alpha1.md).
+ * - sub_request is the data of the post handler of the subrequest that the
+ *   record waits for, or NULL.
  *
  * Every wait ends through the wake and nginx's phase checker: the timer only
  * marks the record READY and posts the request with posted, and the end of a
  * subrequest only marks it READY (nginx wakes the parent itself). No timer
  * and no post handler resumes a fiber (section 2.9 of
  * docs/proposals/core-alpha1.md).
+ *
+ * Only a wait that began ends it, and only the one that the record began
+ * last. Nginx::Async.sleep arms its timer and Nginx::Async::HTTP.sub_request
+ * posts its subrequest before their Fiber.yield, which raises in a block
+ * that a method written in C calls; the code can rescue that, wait again or
+ * call Fiber.yield itself. Such a wait did not begin: when its Fiber.yield
+ * raises, Nginx::Async.__abandon_wait deletes its timer and takes the record
+ * from its subrequest (ngx_mrb_async_abandon_wait). Each wait also does both
+ * for an earlier one (ngx_http_mrb_fiber_prepare_wait), for code that calls
+ * __sleep or __sub_request without the Fiber.yield, and the timer is deleted
+ * when the fiber ends.
  */
 struct ngx_http_mrb_fiber_s {
   ngx_mrb_fiber_t base;
@@ -97,6 +110,7 @@ struct ngx_http_mrb_fiber_s {
   // proposal)
   mrb_value response;
   mrb_int response_slot;
+  ngx_mrb_async_http_ctx_t *sub_request;
 };
 
 // The data of ngx_mrb_async_http_response_body
@@ -234,6 +248,13 @@ static ngx_http_mrb_fiber_t *ngx_http_mrb_fiber_prepare_wait(mrb_state *mrb, ngx
     mrb_raise(mrb, E_RUNTIME_ERROR, "failed to keep the fiber of the handler from the GC");
   }
 
+  // what an earlier wait that did not begin left, when the code called
+  // __sleep or __sub_request without the Fiber.yield (a Fiber.yield that
+  // raises calls __abandon_wait): its timer, and its subrequest, whose post
+  // handler then leaves the record alone
+  ngx_mrb_fiber_delete_timer(&f->base);
+  f->sub_request = NULL;
+
   return f;
 }
 
@@ -348,7 +369,7 @@ static ngx_mrb_fiber_outcome_t ngx_mrb_run_fiber(mrb_state *mrb, mrb_value *fibe
     ngx_http_mrb_fiber_drop_response(f);
     response.ctx = ctx;
     response.record = f;
-    arg = mrb_protect_error(mrb, ngx_mrb_async_http_response_body, &response, &raised);
+    arg = ngx_mrb_protect(mrb, ngx_mrb_async_http_response_body, &response, &raised);
     if (raised) {
       ngx_mrb_raise_error(mrb, arg, r);
       mrb->exc = NULL;
@@ -434,7 +455,7 @@ typedef struct {
   mrb_value value;
 } ngx_http_mrb_set_assign_t;
 
-// For mrb_protect_error: the assignment at the end of an mruby_set handler
+// For ngx_mrb_protect: the assignment at the end of an mruby_set handler
 static mrb_value ngx_http_mrb_set_assign(mrb_state *mrb, void *userdata)
 {
   ngx_http_mrb_set_assign_t *assign = userdata;
@@ -500,7 +521,7 @@ static void ngx_http_mrb_resume_set(ngx_http_request_t *r, ngx_http_mruby_ctx_t 
     assign.value = value;
     // no Ruby code runs here: an exception of the assignment (the
     // conversion of the value to a String) comes back as the result
-    exc = mrb_protect_error(mrb, ngx_http_mrb_set_assign, &assign, &failed);
+    exc = ngx_mrb_protect(mrb, ngx_http_mrb_set_assign, &assign, &failed);
     if (failed) {
       ngx_mrb_raise_error(mrb, exc, r);
       mrb->exc = NULL;
@@ -773,6 +794,39 @@ static mrb_value ngx_mrb_async_sleep(mrb_state *mrb, mrb_value self)
   return self;
 }
 
+/*
+ * Nginx::Async.__abandon_wait, which Nginx::Async.sleep and
+ * Nginx::Async::HTTP.sub_request call when their Fiber.yield raises: the wait
+ * that they armed did not begin. Its timer is deleted, and the record no
+ * longer waits for its subrequest, which nginx runs to its end; the flags
+ * that tell ngx_mrb_run_request that the fiber yields to a timer or to a
+ * subrequest are cleared, so that a later Fiber.yield outside a wait is
+ * handled as one without that wait. It does nothing outside the fiber of a
+ * handler, and raises nothing, so the FiberError goes on.
+ */
+static mrb_value ngx_mrb_async_abandon_wait(mrb_state *mrb, mrb_value self)
+{
+  ngx_mrb_exec_t *exec = ngx_mrb_exec_current(mrb);
+  ngx_http_mrb_fiber_t *f;
+  ngx_http_mruby_ctx_t *ctx;
+
+  if (exec == NULL || exec->record == NULL || !(NGX_MRB_EXEC_BIT(exec->kind) & NGX_MRB_EXEC_HTTP_REQUEST)) {
+    return mrb_nil_value();
+  }
+  f = exec->record;
+  ctx = ngx_http_get_module_ctx((ngx_http_request_t *)exec->on, ngx_http_mruby_module);
+  if (ctx == NULL || (ngx_http_mrb_fiber_t *)ctx->fiber_proc != f || f->base.state != NGX_MRB_FIBER_RUNNING) {
+    return mrb_nil_value();
+  }
+
+  ngx_mrb_fiber_delete_timer(&f->base);
+  f->sub_request = NULL;
+  ctx->async_sleep_pending = 0;
+  ctx->sub_response_more = 0;
+
+  return mrb_nil_value();
+}
+
 static mrb_value build_response_headers_to_hash(mrb_state *mrb, ngx_http_headers_out_t headers_out)
 {
   ngx_list_part_t *part;
@@ -844,7 +898,9 @@ static ngx_uint_t ngx_mrb_async_http_sub_response_status(ngx_http_request_t *sr,
  * then wakes the parent, whose write event handler runs its phases
  * (ngx_http_mrb_wait_handler), and the handler resumes the fiber in the
  * parent's own run of the phases, after the subrequest has ended. A record
- * whose owner ended (CANCELLED) is left alone.
+ * that does not wait for this subrequest is left alone: its owner ended
+ * (CANCELLED), its fiber ended, or it began another wait after the
+ * Fiber.yield of this one raised.
  */
 static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, void *data, ngx_int_t rc)
 {
@@ -859,9 +915,10 @@ static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, voi
   }
   actx->done = 1;
 
-  if (f->base.state != NGX_MRB_FIBER_WAITING) {
+  if (f->base.state != NGX_MRB_FIBER_WAITING || f->sub_request != actx) {
     return rc;
   }
+  f->sub_request = NULL;
 
   // read mruby context of parent request_rec
   ctx = ngx_mrb_http_get_module_ctx(NULL, sr->parent);
@@ -981,6 +1038,7 @@ static mrb_value ngx_mrb_async_http_sub_request(mrb_state *mrb, mrb_value self)
   actx->record = f;
   actx->done = 0;
   f->has_response = 0;
+  f->sub_request = actx;
 
   ps->handler = ngx_mrb_async_http_sub_request_done;
   ps->data = actx;
@@ -1022,7 +1080,7 @@ static mrb_value ngx_mrb_async_http_response_new(mrb_state *mrb, ngx_http_mruby_
   return sub_response_instance;
 }
 
-// For mrb_protect_error: ngx_mrb_run_fiber builds the response outside Ruby
+// For ngx_mrb_protect: ngx_mrb_run_fiber builds the response outside Ruby
 // code, and keeps it in a slot of the GC root holder for last_response.
 // ngx_mrb_gc_roots_add() raises when the holder cannot grow.
 static mrb_value ngx_mrb_async_http_response_body(mrb_state *mrb, void *data)
@@ -1067,6 +1125,7 @@ void ngx_mrb_async_class_init(mrb_state *mrb, struct RClass *class)
 
   class_async = mrb_define_class_under(mrb, class, "Async", mrb->object_class);
   mrb_define_class_method(mrb, class_async, "__sleep", ngx_mrb_async_sleep, MRB_ARGS_REQ(1));
+  mrb_define_class_method(mrb, class_async, "__abandon_wait", ngx_mrb_async_abandon_wait, MRB_ARGS_NONE());
 
   class_async_http = mrb_define_class_under(mrb, class_async, "HTTP", mrb->object_class);
   mrb_define_class_method(mrb, class_async_http, "__sub_request", ngx_mrb_async_http_sub_request, MRB_ARGS_ARG(1, 1));

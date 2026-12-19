@@ -51,7 +51,7 @@ Rubyのコードを持つディレクティブは、すべて`src/common/ngx_mru
 
 ### レコード
 
-ハンドラは、実行のたびにコードを新しいmrubyのファイバーで動かし、そのファイバーのレコードを確保します。HTTPではリクエストのプールから確保し（`ngx_http_mrb_fiber_t`）、サブリクエストはメインのリクエストのプールを使います。streamでは、セッションの接続のプールから確保します（`ngx_stream_mrb_fiber_t`）。どちらのレコードも、プロトコルに依らない部分である`src/common/ngx_mruby_fiber.h`の`ngx_mrb_fiber_t`で始まります。この部分には、ファイバー、`mrb_state`、GCのルートの保持の中のファイバーのスロット（`src/http/ngx_http_mruby_gc_roots.h`）、状態、1つのタイマーのイベントがあります。このタイマーは、sleepを呼ぶたびにセットし直します。
+ハンドラは、実行のたびにコードを新しいmrubyのファイバーで動かし、そのファイバーのレコードを確保します。HTTPではリクエストのプールから確保し（`ngx_http_mrb_fiber_t`）、サブリクエストはメインのリクエストのプールを使います。streamでは、セッションの接続のプールから確保します（`ngx_stream_mrb_fiber_t`）。どちらのレコードも、プロトコルに依らない部分である`src/common/ngx_mruby_fiber.h`の`ngx_mrb_fiber_t`で始まります。この部分には、ファイバー、`mrb_state`、GCのルートの保持の中のファイバーのスロット（`src/http/ngx_http_mruby_gc_roots.h`）、待つ間の`$~`と`$?`のスロット（`run_vars`。下の[最後のマッチと`$?`](#最後のマッチと)を参照）、状態、1つのタイマーのイベントがあります。このタイマーは、sleepを呼ぶたびにセットし直します。
 
 - HTTPのレコードには、ほかにハンドラの種類、sleepの再開のデータ、wakeで使うpostされたリクエストのエントリ、コードが設定した結果、`Nginx.redirect`のローカルのURI、`sub_request`が返した`Nginx::Async::HTTP::Response`があります。サブリクエストのレスポンスのステータス、ヘッダ、ボディは、親のリクエストのモジュールのコンテキスト（`sub_response_*`）に置き、このレコードの中には置きません。
 - モジュールのコンテキストの`ctx->fiber_proc`は、いま動いている実行のレコードを指します。`ctx->wait`（HTTP）と`ctx->sleeping`（stream）は、nginxがハンドラをもう一度呼ぶのを待つレコードを指します。
@@ -69,14 +69,25 @@ Rubyのコードを持つディレクティブは、すべて`src/common/ngx_mru
 
 - リクエストかセッションがレコードを持ちます。レコードは、ファイバーのスロットとタイマーを持ちます。
 - レコードが初めて待つとき、待ちをセットする前に、コードは所有者のフックを足します。HTTPではリクエストのクリーンアップで、nginxはこれをメインのリクエストに置きます。streamでは接続のプールのクリーンアップです。同じときに、postされたリクエストのエントリを確保し（HTTP）、スロットを取ります（`ngx_mrb_fiber_hold`）。失敗したときはRubyのコードで例外を出し、何もセットしません。待たない実行は、スロットを取らず、所有者のクリーンアップも足しません。
-- 所有者のフックは`ngx_mrb_fiber_cancel`を呼びます。この関数は、解放したプールの上でタイマーが切れないように、残っているタイマーを消します。次にスロットを解放し（HTTPでは`sub_request`のレスポンスのスロットも解放します）、`WAITING`か`READY`のレコードを`CANCELLED`にします。
-- スロットは1回だけ解放します。解放するのは、ファイバーが普通に終わるか例外で終わったときか、所有者のフックが動いたときのどちらかです。
+- 所有者のフックは`ngx_mrb_fiber_cancel`を呼びます。この関数は、解放したプールの上でタイマーが切れないように、残っているタイマーを消します。次にファイバーのスロットと`run_vars`のスロットを解放し（HTTPでは`sub_request`のレスポンスのスロットも解放します）、`WAITING`か`READY`のレコードを`CANCELLED`にします。
+- スロットは1回だけ解放します。解放するのは、ファイバーが普通に終わるか例外で終わったときか、所有者のフックが動いたときのどちらかです。`run_vars`がスロットを持つのは、レコードが待つ間だけで、その実行に最後のマッチか`$?`があるときだけです。
 
 ### 再開
 
 `ngx_mrb_fiber_resume`は、ファイバーを始めるか再開し、ファイバーが待つか、返ったか、例外を出したかを返します。ほかのmrubyの呼び出しが動いているとき（`mrb->jmp`がセットされているとき）は、`mrb_protect_error`を通して再開します。レコードが`DONE`、`FAILED`、`CANCELLED`のときは、ファイバーに触れずに断ります。ファイバーが例外を出したときは、そのリクエストかセッションのために例外を1回だけログに書き、返る前に`mrb->exc`を消します。ワーカーのすべてのリクエストが`mrb_state`を共有するためです。コードが動く間、呼び出し側は、リクエストかセッションの実行コンテキストをpushし、終わったら前のコンテキストに戻します。実行コンテキストは、`src/common/ngx_mruby_exec.h`の`ngx_mrb_exec_t`で、stateの`mrb->ud`からたどります。HTTPでは`ngx_mrb_run`と`ngx_http_mrb_resume_set`が、streamでは`ngx_stream_mruby_handler`がpushします。プロトコルの部分である`ngx_mrb_run_fiber`と`ngx_stream_mrb_run_fiber`は、`ctx->fiber_proc`を設定します。HTTPの`ngx_mrb_run_fiber`は、ファイバーが動く間、ハンドラの種類とファイバーのレコードを持つコンテキストもpushします。サブリクエストのレスポンスは、ファイバーの`Fiber.yield`の値として渡します。Rubyのメソッドは`ngx_mrb_exec_require`でコンテキストを読み、メソッドが動かないハンドラでは例外を出します。どのメソッドがどのハンドラで動くかは、`docs/class_and_method/README.md`の「Where the methods work」にあります。
 
 httpモジュールとstreamモジュールの`mrb_state`の`mrb->ud`は、ngx_mrubyのものです。stateがある間、`mrb->ud`は実行コンテキストのholderを指します。そのため、`mrb->ud`に自分のポインタを置くmrbgemは、ビルドに加えられません。v2系でこうなっていたのは、streamモジュールのstateだけでした。httpモジュールは、SSLのハンドシェイクのハンドラとserver contextのコードが動く間だけ、`mrb->ud`を設定していました。pushしたコンテキストは、pushした関数のCのスタックにあります。`ngx_mrb_run`は、ほかのmrubyの呼び出しの中で動くときは`ngx_mrb_exec_run`を通して動きます。`ngx_mrb_exec_run`は、そこで割り当てが失敗したときも、コンテキストを元に戻します。決まりは`src/common/ngx_mruby_exec.h`にあります。ローカルのURIを渡した`Nginx.redirect`が`mruby_set`のハンドラ、logハンドラ、フィルタで例外を出すようになったので、ngx_mrubyがほかのmrubyの呼び出しの中でハンドラを動かすことはありません。設計は[docs/proposals/archive/core-alpha1.md](../proposals/archive/core-alpha1.md)の2.9節に書いてあります。
+
+### 最後のマッチと`$?`
+
+`$~`、コンパイラが`$~`から読む`$1`や`$&`などの特殊変数、`Regexp.last_match`、`$?`は、ハンドラの1回の実行に属します。gemは、どの変数の値も`mrb_state`に1つだけ持ちます。ngx_mrubyがそれを実行ごとに分ける方法は、`src/common/ngx_mruby_run_vars.h`に書いてあります。
+
+- `$~`と`$?`は、仮想のグローバル変数です（`mrb_gv_define_virtual`）。mruby-onig-regexpのマッチは、`Regexp.last_match`のインスタンス変数だけに書きます。`$~`も、その変数を読みます。
+- 値を別の場所に置く必要がある実行には、GCのルートの保持のスロットにArrayを1つ作ります。待つ実行と、スクリプト、子プロセス、`String#split`のどれかがこれらの変数に値を入れた実行です。これらの変数を使わない実行は、何も作りません。
+- `ngx_mrb_fiber_resume`は、ファイバーがyieldしたときにスロットをレコードの`run_vars`に移し、ファイバーを再開する前に戻します。ファイバーが終わったときは、例外をログに書く前に値を捨てます。
+- ほかのmrubyの呼び出しの中（`mrb->jmp`がセットされているとき）では、`ngx_mrb_exec_push`が、その呼び出しのコードの値をコンテキストに取り置き、`ngx_mrb_exec_pop`が元に戻します。それ以外では、どちらもコンテキストを替えるだけです。
+
+nginxが呼ぶ`src/`のCのコードは、`ngx_mrb_fiber_resume`、`ngx_mrb_toplevel_run`、`ngx_mrb_protect`だけを通してRubyのコードを動かします。`ngx_mrb_toplevel_run`はフック、server contextのコード、SSLのハンドシェイクのハンドラに使い、`ngx_mrb_protect`は`to_s`の呼び出しなどに使います。この3つは、Rubyのコードが終わると値を捨てます。そこで`mrb_funcall`や`mrb_toplevel_run`を直接呼ぶと、そのコードの最後のマッチが次の実行に残ります。
 
 ### HTTP：待ちとその終わり
 

@@ -286,8 +286,41 @@ static mrb_value ngx_stream_mrb_async_sleep(mrb_state *mrb, mrb_value self)
   ngx_mrb_fiber_arm_timer(&f->base, (ngx_msec_t)timer, ngx_stream_mrb_timer_handler, re);
   return self;
 }
+
+/*
+ * Nginx::Stream::Async.__abandon_wait, which Nginx::Stream::Async.sleep calls
+ * when its Fiber.yield raises: the sleep that it armed did not begin. Its
+ * timer is deleted, and the session no longer has a record that waits, so
+ * that a later Fiber.yield outside a sleep is handled as one without that
+ * sleep. It does nothing outside the fiber of the session's code, and
+ * raises nothing, so the FiberError goes on.
+ */
+static mrb_value ngx_stream_mrb_async_abandon_wait(mrb_state *mrb, mrb_value self)
+{
+  ngx_mrb_exec_t *exec = ngx_mrb_exec_current(mrb);
+  ngx_stream_mruby_ctx_t *ctx;
+  ngx_stream_mrb_fiber_t *f;
+
+  if (exec == NULL || exec->kind != NGX_MRB_EXEC_STREAM || exec->on == NULL) {
+    return mrb_nil_value();
+  }
+  ctx = ngx_stream_get_module_ctx((ngx_stream_session_t *)exec->on, ngx_stream_mruby_module);
+  f = ctx != NULL ? (ngx_stream_mrb_fiber_t *)ctx->fiber_proc : NULL;
+  if (f == NULL || f->base.state != NGX_MRB_FIBER_RUNNING) {
+    return mrb_nil_value();
+  }
+
+  ngx_mrb_fiber_delete_timer(&f->base);
+  if (ctx->sleeping == f) {
+    ctx->sleeping = NULL;
+  }
+
+  return mrb_nil_value();
+}
+
 void ngx_stream_mrb_async_class_init(mrb_state *mrb, struct RClass *class)
 {
   struct RClass *class_nginx_async = mrb_define_class_under(mrb, class, "Async", mrb->object_class);
   mrb_define_class_method(mrb, class_nginx_async, "__sleep", ngx_stream_mrb_async_sleep, MRB_ARGS_REQ(1));
+  mrb_define_class_method(mrb, class_nginx_async, "__abandon_wait", ngx_stream_mrb_async_abandon_wait, MRB_ARGS_NONE());
 }

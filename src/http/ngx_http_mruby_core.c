@@ -824,7 +824,9 @@ mrb_value ngx_mrb_f_global_remove(mrb_state *mrb, mrb_value self)
 {
   mrb_sym id;
   mrb_get_args(mrb, "n", &id);
-  mrb_gv_remove(mrb, id);
+  if (!ngx_mrb_run_vars_remove(mrb, id)) {
+    mrb_gv_remove(mrb, id);
+  }
 
   return mrb_f_global_variables(mrb, self);
 }
@@ -1073,6 +1075,11 @@ mrb_int ngx_mrb_gc_roots_add(mrb_state *mrb, mrb_value obj)
 #endif
 
   return slot;
+}
+
+mrb_value ngx_mrb_gc_roots_get(mrb_state *mrb, mrb_int slot)
+{
+  return mrb_ary_entry(ngx_mrb_gc_roots_find(mrb)->ary, slot);
 }
 
 void ngx_mrb_gc_roots_remove(mrb_state *mrb, mrb_int slot)

@@ -163,7 +163,9 @@ pool of the session in stream (`ngx_stream_mrb_fiber_t`). Both begin with
 the part that does not depend on the protocol, `ngx_mrb_fiber_t` in
 `src/common/ngx_mruby_fiber.h`: the fiber, the `mrb_state`, the slot of the
 fiber in the GC root holder (`src/http/ngx_http_mruby_gc_roots.h`), the
-state, and one timer event, which each sleep arms again.
+slot of the `$~` and `$?` of the run while it waits (`run_vars`, see
+[The last match and `$?`](#the-last-match-and-)), the state, and one timer
+event, which each sleep arms again.
 
 - The HTTP record also holds the handler kind, the data of the resume of
   a sleep, the entry of the posted request of the wake, the result that the
@@ -208,11 +210,12 @@ The states of a record:
   failure raises in the Ruby code with nothing armed. A run that never
   waits takes no slot and adds no cleanup.
 - The owner hook calls `ngx_mrb_fiber_cancel`: it deletes a pending timer,
-  so that no timer fires on a freed pool, frees the slot (in HTTP also the
-  slot of the response of `sub_request`), and marks a `WAITING` or `READY`
-  record `CANCELLED`.
+  so that no timer fires on a freed pool, frees the slot and that of
+  `run_vars` (in HTTP also the slot of the response of `sub_request`), and
+  marks a `WAITING` or `READY` record `CANCELLED`.
 - The slot is freed when the fiber ends, normally or with an exception, or
-  by the owner hook, once.
+  by the owner hook, once. `run_vars` has a slot only while the record
+  waits, and only when the run has a last match or a `$?`.
 
 ### The resume
 
@@ -248,6 +251,34 @@ context back also when an allocation fails there (the rule is in
 mruby call since `Nginx.redirect` with a local URI raises in `mruby_set`
 handlers, log handlers and filters (section 2.9 of
 [docs/proposals/archive/core-alpha1.md](proposals/archive/core-alpha1.md)).
+
+### The last match and `$?`
+
+`$~`, the variables that the compiler reads from it (`$1`, `$&` and the
+like), `Regexp.last_match` and `$?` belong to one run of a handler, although
+the gems keep one value of each for the `mrb_state`.
+`src/common/ngx_mruby_run_vars.h` describes how ngx_mruby separates them:
+
+- `$~` and `$?` are virtual global variables (`mrb_gv_define_virtual`). A
+  match of mruby-onig-regexp writes only the instance variable of
+  `Regexp.last_match`, and `$~` reads that one.
+- A run that has to keep the values in another place, because it waits or
+  because the script, a child process or `String#split` assigned one of
+  them, gets an Array in a slot of the GC root holder. A run that uses none
+  of the variables makes nothing.
+- `ngx_mrb_fiber_resume` moves the slot to `run_vars` of the record when
+  the fiber yields, puts it back before the fiber goes on, and drops the
+  values when the fiber ends, before it logs the exception.
+- Inside another mruby call (`mrb->jmp` is set), `ngx_mrb_exec_push` sets the
+  values of the code of that call aside in the context, and
+  `ngx_mrb_exec_pop` puts them back. Outside, both only change the context.
+
+C code of `src/` that nginx calls runs Ruby code only through
+`ngx_mrb_fiber_resume`, `ngx_mrb_toplevel_run` (the hooks, the server context
+code and the SSL handshake handler) and `ngx_mrb_protect` (a `to_s`, for
+example), which drop the values when that code has ended. A call of
+`mrb_funcall` or `mrb_toplevel_run` there would leave its last match to the
+next run.
 
 ### HTTP: a wait and its end
 
@@ -404,8 +435,9 @@ TODO: retirement policy
 
 If you want to update [in-tree mruby](../mruby) to latest version, you can use [update-mruby-subtree](../update-mruby-subtree) script. It adds the mruby upstream repo as dep-mruby and pull all changes to the current branch.
 
-Before an update, read the list of upstream commits applied to `mruby/` under
-"Do not" in [AGENTS.md](../AGENTS.md): the update replaces the tree, so check
+Before an update, read the list of fixes applied to `mruby/` under "Do not"
+in [AGENTS.md](../AGENTS.md), the upstream commits and the fixes that
+upstream mruby does not have yet: the update replaces the tree, so check
 that the new release has each of them, apply again those that it does not
 have, and update the list.
 

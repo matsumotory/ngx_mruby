@@ -167,6 +167,7 @@ static void *ngx_stream_mruby_create_main_conf(ngx_conf_t *cf)
   }
   ictx->stream_status = NGX_DECLINED;
   mmcf->ctx->mrb->ud = ictx;
+  ngx_mrb_run_vars_init(mmcf->ctx->mrb);
 
   return mmcf;
 }
@@ -282,11 +283,11 @@ static ngx_int_t ngx_stream_mrb_run_cycle(ngx_cycle_t *cycle, mrb_state *mrb, ng
                                          ngx_mrb_exec_kind_t kind)
 {
   mrb_int ai = mrb_gc_arena_save(mrb);
-  ngx_mrb_exec_t exec = {kind, NULL, NULL, NULL, NULL, NULL};
+  ngx_mrb_exec_t exec = {kind, NULL, NULL, NULL, NULL, NULL, NGX_MRB_RUN_VARS_NONE};
 
   /* init, init_worker and exit_worker code runs outside of any session */
   ngx_mrb_exec_push(mrb, &exec);
-  mrb_toplevel_run(mrb, code->proc);
+  ngx_mrb_toplevel_run(mrb, code->proc);
   ngx_mrb_exec_pop(mrb, &exec);
   if (mrb->exc) {
     ngx_mrb_log_exception(mrb, mrb_obj_value(mrb->exc), cycle->log, NULL, NGX_LOG_ERR, "mrb_run failed. error: ");
@@ -326,7 +327,7 @@ static char *ngx_stream_mruby_server_context_code(ngx_conf_t *cf, ngx_command_t 
   ngx_mrb_code_t *code;
   ngx_int_t rc;
   mrb_int ai;
-  ngx_mrb_exec_t exec = {NGX_MRB_EXEC_STREAM_SERVER_CONTEXT, cf, mscf, NULL, NULL, NULL};
+  ngx_mrb_exec_t exec = {NGX_MRB_EXEC_STREAM_SERVER_CONTEXT, cf, mscf, NULL, NULL, NULL, NGX_MRB_RUN_VARS_NONE};
 
   mscf->ctx->cf = cf;
   mscf->ctx->cscf = ngx_stream_conf_get_module_srv_conf(cf, ngx_stream_core_module);
@@ -354,7 +355,7 @@ static char *ngx_stream_mruby_server_context_code(ngx_conf_t *cf, ngx_command_t 
    * directive, so it is cleared when the code returns.
    */
   ngx_mrb_exec_push(mrb, &exec);
-  mrb_toplevel_run(mrb, code->proc);
+  ngx_mrb_toplevel_run(mrb, code->proc);
   ngx_mrb_exec_pop(mrb, &exec);
   mscf->ctx->cf = NULL;
   mscf->ctx->cscf = NULL;

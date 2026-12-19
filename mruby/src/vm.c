@@ -3990,7 +3990,14 @@ RETRY_TRY_BLOCK:
             mrb_assert(prev_jmp != NULL);
             mrb->exc = (struct RObject*)break_new(mrb, RBREAK_TAG_BREAK, return_ci, v);
             mrb_gc_arena_restore(mrb, ai);
-            mrb->c->vmexec = FALSE;
+            /* c->vmexec stays set. This re-throws the break to the C caller
+               because an intermediate frame was entered from C, and the
+               break's target (return_ci) is in this same context, which the
+               outer mrb_vm_exec still runs from C and which catches the
+               re-thrown break. A later Fiber.yield of this context reads
+               c->vmexec: when it is set, the yield marks the call info
+               CINFO_RESUMED, and mrb_vm_exec returns to the C function that
+               resumed the fiber. */
             mrb->jmp = prev_jmp;
             MRB_THROW(prev_jmp);
           }

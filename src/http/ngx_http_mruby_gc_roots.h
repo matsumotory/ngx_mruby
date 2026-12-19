@@ -27,13 +27,14 @@
 // ngx_mrb_gc_roots_init() returns NGX_ERROR when the holder cannot be made.
 // ngx_mrb_gc_roots_add() returns the slot, or -1 when the object could not
 // be stored (an immediate value needs no slot and also gets -1);
-// ngx_mrb_gc_roots_remove() frees a slot that ngx_mrb_gc_roots_add()
-// returned, and ignores -1.
+// ngx_mrb_gc_roots_get() returns the object of a slot that it returned, and
+// ngx_mrb_gc_roots_remove() frees such a slot, and ignores -1.
 */
 #define NGX_MRB_GC_ROOTS_NONE ((mrb_int)-1)
 
 ngx_int_t ngx_mrb_gc_roots_init(mrb_state *mrb);
 mrb_int ngx_mrb_gc_roots_add(mrb_state *mrb, mrb_value obj);
+mrb_value ngx_mrb_gc_roots_get(mrb_state *mrb, mrb_int slot);
 void ngx_mrb_gc_roots_remove(mrb_state *mrb, mrb_int slot);
 
 /*
