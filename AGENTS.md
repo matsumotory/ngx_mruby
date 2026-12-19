@@ -761,7 +761,7 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   cell except the sanitizer cell in the nightly run ("valgrind in CI" in `docs/test/README.md` has the options,
   what counts as an error and the suppressions).
 - `test.sh` listens on fixed ports (18080-18093, 18096, 18099-18106, 18109-18131,
-  18133-18139, 18141, 18143-18159, 18171-18174, 18187, 18190-18192, 18201-18206, 18210-18212, 18220, 18235-18236, 18240-18242, 18244-18250, 18255, 18258-18266, 12345-12359,
+  18133-18139, 18141, 18143-18159, 18171-18174, 18187, 18190-18192, 18201-18206, 18210-18212, 18220, 18235-18236, 18238, 18240-18242, 18244-18250, 18255, 18258-18266, 12345-12359,
   12363-12365, 12368-12369, 12374-12378, 12383-12397; 18116, 12357 and 12385-12388 belong to the second nginx that
   `test/t/cases/_second_instance.rb` starts, 12393-12396 to the independent nginx
   and echo upstream of `test/t/cases/_udp_wait_session.rb`, 18202 to 18204 to the nginx
@@ -871,21 +871,36 @@ sh test.sh
     minimal, guarded diff so a resync with `./update-devkit-subtree` preserves
     it, and drop it (let the resync overwrite it) once upstream ngx_devel_kit
     ships the fix.
-  - The other exceptions are fixes of upstream mruby, under `mruby/`. Each
-    is a commit of mruby/mruby that upstream has published, applied as it
-    is, with the tests that it changes (`git apply --directory=mruby`), in
-    a commit of its own that names the upstream commit. Each is in this
-    list with the files, the commit and the reason, and goes away at the
-    next update of `mruby/` to a release of mruby that has the commit:
-    `./update-mruby-subtree` replaces the tree, and the update removes the
-    entry. Before that update, check that the release has each commit of
-    the list, and apply again the ones that it does not have.
+  - The other exceptions are fixes of mruby, under `mruby/`. Each is a
+    commit of mruby/mruby that upstream has published, applied as it is,
+    with the tests that it changes (`git apply --directory=mruby`), in a
+    commit of its own that names the upstream commit, or, where its entry
+    says that upstream mruby does not have it yet, a change of this
+    repository in a commit of its own, with its test in the suite of this
+    repository. Each is in this list with the files, the commit and the
+    reason, and goes away at the next update of `mruby/` to a release of
+    mruby that has the fix: `./update-mruby-subtree` replaces the tree,
+    and the update removes the entry. Before that update, check that the
+    release has each fix of the list, and apply again the ones that it does
+    not have.
     - `mrbgems/mruby-array-ext/src/array.c` and
       `mrbgems/mruby-array-ext/test/array.rb`: mruby/mruby d26567b5af
       ("mruby-array-ext: let Array#fill ranges reach past the end"). mruby
       4.1.1 cuts the Range of `Array#fill` at the end of the Array, so
       `[].fill(0, 0..4)` gives `[]` and `[1].fill(0, 2..3)` raises
       `ArgumentError`; mruby 3.3.0 and Ruby grow the Array.
+    - `src/vm.c`: upstream mruby does not have this fix yet; it is the
+      change of the commit of this repository that adds this entry. In
+      `mrb_vm_exec`, the block `CHECKPOINT_MAIN(RBREAK_TAG_BREAK)`
+      re-throws a break to the C caller when an intermediate frame was
+      entered from C, and mruby 4.1.1 clears the context's `vmexec` flag
+      there. The fix keeps the flag set: the target of the break is in the
+      same context, which the outer `mrb_vm_exec` still runs from C, and a
+      later `Fiber.yield` of the context reads the flag to return to the C
+      function that resumed the fiber. ngx_mruby resumes the fiber of each
+      handler from C, and `Nginx::Async` waits with `Fiber.yield`. A
+      release of mruby has the fix when that block no longer clears the
+      flag; the test is `test/t/cases/break_wait.rb`.
   - Do not add other hand edits to these trees.
 - Edit generated files: `config`, `Makefile`, `config.status`, `config.log`
   (outputs of `./configure`; edit `config.in` / `Makefile.in` instead).
