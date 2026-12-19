@@ -73,6 +73,12 @@ class SimpleHttp
     if @use_socket
       # nothing
     elsif @use_uv
+      # A UV connection carries no TLS: refuse https here instead of writing
+      # the request in the clear, as the TCPSocket branch does without
+      # PolarSSL::SSL.
+      if scheme == "https"
+        raise "SimpleHttp: an https request needs TCPSocket, which this build does not include (the UV connection has no TLS)"
+      end
       ip = ""
       UV::getaddrinfo(address, "http", ai_family: :ipv4) do |x, info|
         if info
