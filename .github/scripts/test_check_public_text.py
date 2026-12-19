@@ -127,6 +127,7 @@ class EmailTest(unittest.TestCase):
             j("Signed-off-by: alice <", address, ">"),
             j("Signed-off-by: dependabot[bot] <", "alice", "@", "corp.org", ">"),
             j("see Signed-off-by: dependabot[bot] <", address, ">"),
+            j("Signed-off-by: dependabot[bot] <", address, "> ", "alice", "@", "corp.org"),
         ]:
             with self.subTest(s=s):
                 self.assertEqual(kinds(s), ["e-mail address"])
