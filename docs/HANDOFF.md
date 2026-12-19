@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-19 (19:26 JST)
+## State as of 2026-12-19 (22:17 JST)
 
 - Heads: `master` is `bce7de32f`, the merge of
   [#1018](https://github.com/matsumotory/ngx_mruby/pull/1018) (2026-12-19 17:23 JST),
@@ -890,17 +890,28 @@
   `docs/releases/README.md`) are open as
   [#1024](https://github.com/matsumotory/ngx_mruby/pull/1024) (`master`)
   and [#1023](https://github.com/matsumotory/ngx_mruby/pull/1023)
-  (`next`), both with the label `full-matrix`. Each adds the entry under
+  (`next`), both with the label `full-matrix`. Each adds the entries under
   "Build and test changes" for the test cases and ports that the merged
-  pull requests added without one (18235, 18240, 18242 and 18255 in
-  `v2.8.0.md`; 18255 of #1014 in `v3.0.0.md`), in English and in
-  Japanese; every other merged pull request has its entries or changes
-  nothing that a configuration, script or build can observe, the
-  Japanese files have the same sections and entries as the English ones,
-  and `MODULE_VERSION` is 2.8.0 on `master` and 3.0.0 on `next`. Each
-  pull request records the comparison of performance with the previous
-  tag and the run of every cell. Next step: their review and merge, then
-  the go-ahead for the releases.
+  pull requests added without them (18235, 18240, 18241, 18242 and 18255
+  in `v2.8.0.md`; 18255 of #1014 in `v3.0.0.md`), in English and in
+  Japanese, and the same ports to the list of ports under "Build and test"
+  in `AGENTS.md`. #1024 also corrects the sentence of "Upgrading" in
+  `v2.8.0.md` on the instructions per request, to the numbers of its
+  comparison with v2.7.22. Every other merged pull request has its
+  entries or changes nothing that a configuration, script or build can
+  observe, the Japanese files have the same sections and entries as the
+  English ones, and `MODULE_VERSION` is 2.8.0 on `master` and 3.0.0 on
+  `next`. The comparisons of performance with the previous tags have one
+  row each that is not `ok`: for v2.8.0, `var` at `WARN` (without the GC,
+  19466 to 20235 instructions per request, +3.95%); for v3.0.0-rc.3,
+  `filter` at `FAIL` (without the GC and the constant lookups that missed
+  the cache, 13021 to 14592, +12.06%, from method lookups that miss the
+  method cache of mruby in the head). Both differences were accepted for
+  these releases on 2026-12-19; the acceptance is recorded in
+  [a comment on #1024](https://github.com/matsumotory/ngx_mruby/pull/1024#issuecomment-7867613272)
+  and [a comment on #1023](https://github.com/matsumotory/ngx_mruby/pull/1023#issuecomment-7867612892).
+  The runs of every cell on both pull requests passed. Next step: the
+  merge of both pull requests, then the go-ahead for the releases.
   The latest pre-release is 3.0.0-rc.2: the tag `v3.0.0-rc.2` is on
   `fd340397c`, the merge of #989, and
   [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v3.0.0-rc.2)
