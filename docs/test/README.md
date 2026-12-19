@@ -569,8 +569,11 @@ Tracked files are not read for these last kinds, because documentation
 for contributors may explain how to run a check on each OS. Addresses
 with `noreply`, the contacts in `SECURITY.md`, addresses at the reserved
 domains of RFC 2606 and RFC 6761 (`example.com`, `.invalid`, `.test` and
-the like), the user information of a URL, and the user of a git remote
-(`user@host:path`, `ssh://user@host/path`) are not reported. The added
+the like), the user information of a URL, the user of a git remote
+(`user@host:path`, `ssh://user@host/path`), and the line
+`Signed-off-by: dependabot[bot] <...>` with GitHub's support address, which
+Dependabot puts at the end of each of its commits, alone on its line, are
+not reported. The added
 lines are read from `git diff` with `core.quotePath=false`, and a line
 that starts with `+++ ` is the name of a file only between `diff --git`
 and the first hunk of that file. For each
