@@ -10,11 +10,14 @@
 # $simplehttp_uv_lookups. The answer is one line:
 #   result=raise:<message> or result=returned, then |sent=<first line of the
 #   written bytes, or none>|lookups=<n>
-# /state answers tcpsocket=<defined?>|uv=<defined?>.
+# /state answers tcpsocket=<defined?>|uv=<defined?>|socket_branch=<b>, where b
+# says whether a SimpleHttp made now takes its TCPSocket branch (@use_socket);
+# making the object sends nothing.
 r = Nginx::Request.new
 
 if r.uri == "/state"
-  Nginx.rputs "tcpsocket=#{Object.const_defined?(:TCPSocket)}|uv=#{Object.const_defined?(:UV)}"
+  socket_branch = SimpleHttp.new("http", "127.0.0.1", 18267).instance_variable_get(:@use_socket)
+  Nginx.rputs "tcpsocket=#{Object.const_defined?(:TCPSocket)}|uv=#{Object.const_defined?(:UV)}|socket_branch=#{socket_branch}"
 elsif Object.const_defined?(:UV)
   # A build that has UV of its own: this script would replace it.
   Nginx.rputs "skip=this build defines UV"

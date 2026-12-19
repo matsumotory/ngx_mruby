@@ -21,12 +21,8 @@ t.assert('simplehttp_uv_https', 'an http request is still written through UV') d
   t.assert_true body.include?("|sent=GET / HTTP/1.0|lookups=1"), body
 end
 
-t.assert('simplehttp_uv_https', 'TCPSocket is defined again and UV is not, after both requests') do
-  t.assert_equal 'tcpsocket=true|uv=false', simplehttp_uv('/state')
-end
-
-t.assert('simplehttp_uv_https', 'SimpleHttp makes requests through TCPSocket again') do
-  t.assert_equal 'tcpsocket=true|uv=false', HttpRequest.new.get(base(18267) + '/state').body.to_s
+t.assert('simplehttp_uv_https', 'TCPSocket is defined again and UV is not, and SimpleHttp in nginx takes its TCPSocket branch again') do
+  t.assert_equal 'tcpsocket=true|uv=false|socket_branch=true', simplehttp_uv('/state')
 end
 
 t.report
