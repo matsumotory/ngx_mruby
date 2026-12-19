@@ -1,9 +1,16 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-19 (22:17 JST)
+## State as of 2026-12-20 (04:30 JST)
 
-- Heads: `master` is `bce7de32f`, the merge of
-  [#1018](https://github.com/matsumotory/ngx_mruby/pull/1018) (2026-12-19 17:23 JST),
+- Heads: `master` is `d2370fa80`, the merge of
+  [#1025](https://github.com/matsumotory/ngx_mruby/pull/1025) (2026-12-20 04:17 JST),
+  which links the four published advisories of v2.8.0 from its notes, in
+  English and in Japanese; before it, `4a06c7940`, the fixes of v2.8.0
+  merged from the private fork of GHSA-5wcj-q55x-rvjc (2026-12-20 03:52
+  JST), and the tag `v2.8.0`, below; before it, `10a3761ec`, the merge of
+  [#1024](https://github.com/matsumotory/ngx_mruby/pull/1024) (2026-12-19 23:02 JST),
+  the check before the tag of v2.8.0, below; before it, `bce7de32f`, the merge of
+  [#1018](https://github.com/matsumotory/ngx_mruby/pull/1018) (17:23 JST),
   from Dependabot, which moves `actions/setup-node` to v7.2.0 in
   `.github/workflows/site-v2.yml`; before it, `937e4ada3`, the merge of
   [#1020](https://github.com/matsumotory/ngx_mruby/pull/1020) (16:55 JST),
@@ -153,8 +160,23 @@
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
   all below. `next` is the merge of
-  [#1022](https://github.com/matsumotory/ngx_mruby/pull/1022), which
-  brings `master` at `bce7de32f` (#1018) into `next` and changes no file of
+  [#1026](https://github.com/matsumotory/ngx_mruby/pull/1026), which
+  brings `master` at `d2370fa80` (v2.8.0, #1025) into `next`. `next`
+  keeps its own code and tests for the defects that v2.8.0 fixes, and
+  leaves out the gems of the https client of v2 (mruby-polarssl,
+  mruby-simplehttp, mruby-httprequest) and their cases, which its default
+  build does not have; the body of #1026 lists each file. #1026 also links
+  [GHSA-5wcj-q55x-rvjc](https://github.com/matsumotory/ngx_mruby/security/advisories/GHSA-5wcj-q55x-rvjc) and
+  [GHSA-2v3f-v5p6-xw28](https://github.com/matsumotory/ngx_mruby/security/advisories/GHSA-2v3f-v5p6-xw28) from the
+  notes of v3.0.0, in English and in Japanese. Before it, `601408cc8`,
+  the fixes of v3.0.0-rc.3 merged from the private fork of
+  GHSA-5wcj-q55x-rvjc (2026-12-20 03:52 JST), and the tag `v3.0.0-rc.3`,
+  below; before it, `5734d5265`, the merge of
+  [#1023](https://github.com/matsumotory/ngx_mruby/pull/1023) (2026-12-19 23:02 JST),
+  the check before the tag of v3.0.0-rc.3, below; before it, `d14710e83`,
+  the merge of
+  [#1022](https://github.com/matsumotory/ngx_mruby/pull/1022) (17:46 JST), which
+  brought `master` at `bce7de32f` (#1018) into `next` and changed no file of
   `next`; before it, `da7b8d282`, the merge of
   [#1019](https://github.com/matsumotory/ngx_mruby/pull/1019) (2026-12-19 17:23 JST),
   from Dependabot, which moves `actions/setup-node` to v7.2.0 in
@@ -541,8 +563,7 @@
   judged number in the comparison on linux/arm64 (+4.58% at `97a301bf7`),
   and `sleep`, up to +4.5% in the `perf` job on x86-64 (+3.90%, run
   [49096737328](https://github.com/matsumotory/ngx_mruby/actions/runs/49096737328)).
-  v2.8.0 is not tagged yet: its check of "Before the tag" and the owner's
-  go-ahead come first.
+  v2.8.0 is tagged on `4a06c7940` (below).
   [#1005](https://github.com/matsumotory/ngx_mruby/pull/1005)
   (`claude/after-2-7-22`, `next`), merged on 2026-12-13 at 03:53 JST as
   `9cc5a856c`, merges `master` at `6f20bee98`
@@ -887,10 +908,11 @@
   the decisions of 2026-12-08 on the site (#954).
   `v2.x` mirrors `master`.
   The checks before the tags v2.8.0 and v3.0.0-rc.3 ("Before the tag" in
-  `docs/releases/README.md`) are open as
+  `docs/releases/README.md`) are
   [#1024](https://github.com/matsumotory/ngx_mruby/pull/1024) (`master`)
   and [#1023](https://github.com/matsumotory/ngx_mruby/pull/1023)
-  (`next`), both with the label `full-matrix`. Each adds the entries under
+  (`next`), both with the label `full-matrix`, merged on 2026-12-19 at
+  23:02 JST as `10a3761ec` and `5734d5265`. Each adds the entries under
   "Build and test changes" for the test cases and ports that the merged
   pull requests added without them (18235, 18240, 18241, 18242 and 18255
   in `v2.8.0.md`; 18255 of #1014 in `v3.0.0.md`), in English and in
@@ -910,9 +932,59 @@
   these releases on 2026-12-19; the acceptance is recorded in
   [a comment on #1024](https://github.com/matsumotory/ngx_mruby/pull/1024#issuecomment-7867613272)
   and [a comment on #1023](https://github.com/matsumotory/ngx_mruby/pull/1023#issuecomment-7867612892).
-  The runs of every cell on both pull requests passed. Next step: the
-  merge of both pull requests, then the go-ahead for the releases.
-  The latest pre-release is 3.0.0-rc.2: the tag `v3.0.0-rc.2` is on
+  The runs of every cell on both pull requests passed. The fixes that were
+  merged after them were compared with the same releases again (the rows
+  of 2026-12-19 and 2026-12-20 under "Decisions").
+  The fixes of v2.8.0 and v3.0.0-rc.3 were merged from the private fork
+  of GHSA-5wcj-q55x-rvjc on 2026-12-20 at 03:52 JST, as `4a06c7940` on
+  `master` and `601408cc8` on `next`, and the four advisories were
+  published at 04:01 JST, without CVE ids:
+  - [GHSA-g63m-xgrp-5hxw](https://github.com/matsumotory/ngx_mruby/security/advisories/GHSA-g63m-xgrp-5hxw) (high; v1.19.5 to v2.7.22, fixed in v2.8.0): the https client
+    of `SimpleHttp`, `HttpRequest` and `PolarSSL::SSL` did not verify the
+    server certificate. v2.8.0 verifies it on OpenSSL. The advisory says
+    that the pre-releases of v3.0.0 are not affected: their default build
+    has none of these gems.
+  - [GHSA-5wcj-q55x-rvjc](https://github.com/matsumotory/ngx_mruby/security/advisories/GHSA-5wcj-q55x-rvjc) (medium; v1.0.0 to v2.7.22, fixed in v2.8.0, and
+    v3.0.0-alpha.1 to v3.0.0-rc.2, fixed in v3.0.0-rc.3): `$~`, the
+    match variables, `Regexp.last_match` and `$?` were shared by the
+    requests of a worker. v2.8.0 keeps them for each request (each
+    session in the stream module), v3.0.0-rc.3 for each run of a handler.
+  - [GHSA-2v3f-v5p6-xw28](https://github.com/matsumotory/ngx_mruby/security/advisories/GHSA-2v3f-v5p6-xw28) (high; v2.5.0 to v2.7.22, fixed in v2.8.0, and
+    v3.0.0-alpha.1 to v3.0.0-rc.2, fixed in v3.0.0-rc.3): a handler that
+    left the block of a method written in C with `break` or `return` and
+    then waited ended the worker. Both releases carry one line of
+    `mruby/src/vm.c` that upstream mruby does not have yet (under "Do not"
+    in `AGENTS.md`, and the row of 2026-12-13 under "Decisions").
+  - [GHSA-ff5w-v76m-56wg](https://github.com/matsumotory/ngx_mruby/security/advisories/GHSA-ff5w-v76m-56wg) (high; v2.6.0 to v2.7.22, fixed in v2.8.0): the end of a
+    subrequest after its handler had ended resumed a fiber that the GC may
+    have freed. The advisory says that the pre-releases of v3.0.0 are not
+    affected: they resume the fiber of a handler only while that fiber
+    still waits.
+  The private fork, with the pull requests of the fixes and their
+  records, is deleted with the publication; the comparisons of
+  performance that they recorded are in the body of
+  [#1026](https://github.com/matsumotory/ngx_mruby/pull/1026) and the
+  rows of "Decisions".
+  The latest pre-release is 3.0.0-rc.3: the tag `v3.0.0-rc.3` is on
+  `601408cc8`, and
+  [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v3.0.0-rc.3)
+  was published as a pre-release on 2026-12-20 at 03:58 JST, under
+  Immutable Releases (`isImmutable` is true), with
+  `ngx_mruby-3.0.0-rc.3.tar.gz` (8,977,872 bytes), which `tarball.yml`
+  attached from `601408cc8`
+  ([run 50526336798](https://github.com/matsumotory/ngx_mruby/actions/runs/50526336798),
+  success). The push of the tag ran `test.yml`
+  ([run 50526811469](https://github.com/matsumotory/ngx_mruby/actions/runs/50526811469),
+  16 jobs, success) and `images.yml`
+  ([run 50526811375](https://github.com/matsumotory/ngx_mruby/actions/runs/50526811375),
+  success). The checks of the asset and the images of steps 3 to 7 of "The
+  tarball and the images of a v3 release" in `docs/releases/README.md`
+  are not recorded here. `site.yml` ran on `next` at `601408cc8` after the
+  releases
+  ([run 50526923972](https://github.com/matsumotory/ngx_mruby/actions/runs/50526923972),
+  success), and the home page names both (`data-release="v2.8.0"`,
+  `data-prerelease="v3.0.0-rc.3"`).
+  The previous pre-release is 3.0.0-rc.2: the tag `v3.0.0-rc.2` is on
   `fd340397c`, the merge of #989, and
   [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v3.0.0-rc.2)
   was published as a pre-release on 2026-12-12 at 02:16 JST, under
@@ -970,7 +1042,7 @@
   request changed the sentences of the home page on the pre-releases
   (step 8); the run of `site.yml` that the push of #990 started after the
   release (above) built the site with the new tag.
-  The previous pre-release is 3.0.0-rc.1: the tag `v3.0.0-rc.1` is on
+  Before it, 3.0.0-rc.1: the tag `v3.0.0-rc.1` is on
   `23c19fb0e`, the merge of #978, and
   [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v3.0.0-rc.1)
   was published as a pre-release on 2026-12-10 at 16:10 JST, after the
@@ -1179,7 +1251,19 @@
   ([run 45545779294](https://github.com/matsumotory/ngx_mruby/actions/runs/45545779294)):
   the 9 cells, `soak` and `ci-ok` passed (`perf` runs on pull requests
   only).
-  The latest stable release is 2.7.22:
+  The latest stable release is 2.8.0:
+  the tag `v2.8.0` is on `4a06c7940`, the merge of the fixes from the
+  private fork of GHSA-5wcj-q55x-rvjc, and
+  [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v2.8.0)
+  was published on 2026-12-20 at 03:53 JST, with the release notes
+  `docs/releases/v2.8.0.md` and `.ja.md` (`isImmutable` is true). It
+  bundles mruby 4.1.1 in place of 3.3.0 (#1003), with the gems that keep
+  the behavior of mruby 3.3 for the scripts and builds of v2, the vendored
+  mruby-http (#1009) and mruby-onig-regexp (#1012), the stop of `test.sh`
+  (#1010), and the fixes of the four advisories above. The push of the tag
+  ran `test.yml` on `4a06c7940`
+  ([run 50526303188](https://github.com/matsumotory/ngx_mruby/actions/runs/50526303188),
+  21 jobs, success). Before it, 2.7.22:
   the tag `v2.7.22` is on `d74ef0fbd`, the merge of the fix from the
   advisory's private fork, and
   [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v2.7.22)
@@ -3673,6 +3757,60 @@ constraints, with dates. Proposals are identified separately from adopted
 decisions. Conversation quotations and attribution are not a substitute for
 checking whether a decision fits the evidence and requirements.
 
+- **2026-12-20, the performance of the tree of v2.8.0.** Adopted: the
+  owner accepted both rows for v2.8.0. The comparison of v2.7.22 with
+  `4f9846a30` (the code and tests of the tag `v2.8.0`; `sh
+  test/perf/compare.sh`, N=20000, WARMUP=2000, in an ubuntu:22.04
+  container on linux/arm64, judged without the GC because the mruby 3.3.0
+  of v2.7.22 has no constant cache) has two rows that are not `ok`: `var`
+  at `WARN`, 19431 to 20381 instructions per request (+4.89%), above the
+  +3.95% accepted for the check before the tag (#1024); and `match` at
+  `FAIL`, 33085 to 40904 (+23.63%), a scenario that the fix of
+  GHSA-5wcj-q55x-rvjc added to the comparison, so that #1024 did not
+  measure it. Rationale: of `match`, the fix accounts for +3.43% (the
+  next row); the rest comes from the changes of `master` before the fix,
+  whose cost was not split by function. "Upgrading" in
+  `docs/releases/v2.8.0.md` and `.ja.md` gives these numbers.
+- **2026-12-19, the comparisons before the tags of v2.8.0 and
+  v3.0.0-rc.3, and the fixes of the advisories.** Adopted: the owner
+  accepted each difference for its release.
+  - The check before v2.8.0 (#1024): `var` at `WARN`, 19466 to 20235
+    instructions per request without the GC (+3.95%),
+    [recorded on #1024](https://github.com/matsumotory/ngx_mruby/pull/1024#issuecomment-7867613272).
+  - The check before v3.0.0-rc.3 (#1023): `filter` at `FAIL`, 13021 to
+    14592 without the GC and the constant lookups that missed the cache
+    (+12.06%), from method lookups that miss the method cache of mruby in
+    the head with the same number of lookups,
+    [recorded on #1023](https://github.com/matsumotory/ngx_mruby/pull/1023#issuecomment-7867612892).
+    The comparison of v3.0.0-rc.2 with the tree of the tag (`9ad8f9d58`,
+    in the same container) has every measured row `ok`, `filter` +0.20%
+    (13013 to 13039).
+  - The fix of GHSA-5wcj-q55x-rvjc on `master`, compared with
+    `10a3761ec` (judged without the GC and the constant lookups that
+    missed the cache): `match` at `WARN`, 39536 to 40893 (+3.43%), within
+    the +4.0% accepted for this change on 2026-12-14, and `ruby_call_10`
+    at `WARN`, 33513 to 34728 (+3.63%), within the +4.0% accepted on
+    2026-12-19. Its records were on the pull request of the private fork,
+    which is deleted with the publication; the body of #1026 has them.
+  - The fixes for builds that take `Regexp` from mruby's own
+    mruby-regexp (`68685b093` on `master`, `15bf56669` on `next`) have no
+    commit of a failing test: the suite runs the default build, whose
+    `Regexp` is mattn/mruby-onig-regexp. A comparison before and after
+    each change with a mruby-regexp build was accepted in its place.
+- **2026-12-13, fixes of the bundled mruby that upstream does not have.**
+  Adopted, and written into "Do not" in `AGENTS.md` by the fix of
+  GHSA-2v3f-v5p6-xw28 (`4f9846a30` on `master`, `9ad8f9d58` on `next`).
+  `mruby/` may carry a fix of a defect that was confirmed in ngx_mruby
+  and that upstream mruby does not have yet, as a change of this
+  repository in a commit of its own, with its test in the suite of this
+  repository, and with an entry under "Do not" that names the files, the
+  reason and how to tell that a release of mruby has the fix; the update
+  of `mruby/` to such a release removes it. Published fixes of upstream
+  are applied as they are (mruby/mruby d26567b5af, 5935ee7950).
+  Rationale: a defect that ends a worker cannot wait for a release of
+  mruby, and the entry keeps the change visible for the next update. The
+  public pull request to upstream mruby follows the publication of the
+  advisory (the row in the queue).
 - **2026-12-13, the GC settings of mruby 4.1 on `next`.** Adopted, as
   recorded on [#1008](https://github.com/matsumotory/ngx_mruby/pull/1008#issuecomment-7674523179),
   which implements it. It replaces the first sentence of the row
@@ -4803,7 +4941,7 @@ rows of the queue below.
 
 | Follow-up | Target branch | Waits for |
 |---|---|---|
-| Merge `master` into `next` after each merge into `master`. Model: #573. | `next` | The next merge into `master`: `next` has `master` at `bce7de32f` (#1018) since [#1022](https://github.com/matsumotory/ngx_mruby/pull/1022) |
+| Merge `master` into `next` after each merge into `master`. Model: #573. | `next` | The next merge into `master`: `next` has `master` at `d2370fa80` (#1025) since [#1026](https://github.com/matsumotory/ngx_mruby/pull/1026) |
 | The agent kit ([the proposal](proposals/agent-kit.md), the decisions of 2026-12-08 under "Decisions"): a plugin for coding agents that starts ngx_mruby locally, in the repository `matsumotory/ngx-mruby-agent-kit` | the new repository; `next` for the capabilities and their tests | Step 1 of section 5 of the proposal (the API key track for one developer, with Claude Code and Codex) is built in the repository, which is public: its pull requests 1 (rules, README, first check; 2026-12-09 at 03:40 JST, `f3aa8ac25`), 2 (the proxy for API keys, the dashboard, and the setup and undo of both plugins; 2026-12-09 at 03:48 JST, `b2c806d25`), 3 (an Anthropic key of any form is forwarded and a sign-in is refused by its marks; 2026-12-09 at 15:04 JST, `f133abe5f`) and 4 (refusals counted on the dashboard by reason: sign-in, no key, another credential; 2026-12-09 at 15:25 JST, `cbb74288e`) are merged into its `main`. On 2026-12-09 it ran against the real APIs: Codex CLI 0.174.0 with an OpenAI API key, and Claude Code 2.1.221 from the Claude Agent SDK 0.2.190 with an Anthropic API key; the proxy recorded the tokens, which for Claude Code equal the SDK's report, and refused a request marked as a sign-in with 401. Step 2 of section 5 (the subscription track, cases 1 to 3, for Claude Code only) is built in its pull request 5 (2026-12-09 at 16:34 JST, `18be0bb6d`): the OTLP/HTTP JSON receiver (`POST /otlp/v1/logs`), the hook endpoint and the Ruby rules (`no-push-to-main` in force by default), the day's threshold on `UserPromptSubmit`, the dashboard section and its design document, and the setup and undo. The plugin's hooks are `command` hooks that call the endpoint with `curl`, and the receiver is under `/otlp/`. On 2026-12-09 it ran with Claude Code 2.1.221 from the Claude Agent SDK 0.2.190, the kit as a local plugin and an Anthropic API key: the telemetry arrived as JSON, the hook's session equals the telemetry's, the token counts equal the SDK's report, and `no-push-to-main` stopped `git push origin main`. It was not run with a subscription sign-in. Step 3 of section 5 (MCP, case 4 of section 4.2) is built in its pull request 6 (2026-12-09 at 19:58 JST, `10043f287`): the relay to a remote MCP server that takes a token in a header (`/mcp/<name>`, both revisions of the protocol, the token passed unchanged and never stored), the allow-list per server, the pinned descriptions and input schemas with `agent-kit-mcp diff` and `accept`, the record of calls per server, tool and day, the dashboard section, and the setup and undo of the URL for Claude Code and Codex. Its body records a run with Claude Code 2.1.221 from the Claude Agent SDK 0.2.190 through the kit to the kit's mock MCP server: an allowed tool ran, a tool outside the allow-list was stopped with its reason, and a changed description stopped the calls of its tool; it was not run against a real remote MCP server. With the image of `v3.0.0-beta.1` that it uses, the kit reads a `tools/list` answer sent as SSE or as JSON with a `Content-Length`; after an answer that it could not read, such as JSON in chunks, it stops every call to that server, with the reason, until it reads a list (`--allow-unpinned` lets those calls run). The body reader, which reads such an answer, is on `next` with [#968](https://github.com/matsumotory/ngx_mruby/pull/968), merged on 2026-12-10 at 05:15 JST as `e4d09540c`; `v3.0.0-rc.1` and its images have it, and the kit reads such an answer once it uses an image of `v3.0.0-rc.1` or a later release. By the decisions of 2026-12-09 under "Decisions": its pull request 7 (2026-12-09 at 21:03 JST, `5830e6ecd`) adds the plugin for Antigravity CLI, with the tool rules and the record of tool calls through its `PreToolUse` hook, and the API key track for the Gemini API (`/v1beta/`, only a request with `X-Goog-Api-Key` forwarded, the tokens read from `usageMetadata`) with its setup and undo; it was checked against the mock upstream of the kit's tests and with `agy plugin validate` of Antigravity CLI 1.5.27, not against the real Gemini API. Its pull request 8 (2026-12-09 at 23:40 JST, `7a8f80f6e`) adds Codex to the subscription track (its OTLP log events, of which the receiver keeps only the attributes that it reads, so that `user.email`, `user.account_id` and the arguments and output of tools are dropped, and its `PreToolUse` and `UserPromptSubmit` hooks), and the option of case 3 that reads the plan usage from Claude Code's status line, written to `statusLine` only after the user agrees; its tests use the events of one `codex exec` run in the order and with the attributes that Codex logs, and it was not checked with a real Claude Code session on this track, a real subscription's `rate_limits`, or a real Codex session with the counts of the merged code. Its pull request 9 (2026-12-09 at 20:53 JST, `e2412ba58`) lets the reader stop the dashboard's automatic reload (WCAG 2.2 success criterion 2.2.2), keeps what the reader opened and the focus across readings, and marks what needs action with the words "Error:" and "Warning:" instead of color alone; its pull request 10 (2026-12-09 at 22:35 JST, `4a65a4100`) makes the tests' tokens and keys at run time and fails a run when a tracked file holds a value in the form of a key or token, or when the run's output holds a value made for it. Its pull request 11 (2026-12-10 at 06:44 JST, `2032533ac`) adds the section "What public records hold" to its `AGENTS.md` and the check of the text that a pull request publishes, as ngx_mruby has them: `test/check_public_text.py` with its tests, run by the new workflow `public-text` on every pull request that is ready for review. No pull request of the kit is open. What remains: the reading of a chunked `tools/list` answer with the body reader of the images of `v3.0.0-rc.1`; the check that matches a `tool_use` of the model's stream with the `tools/call` that the agent sends, which section 5 of the proposal keeps for later; the skills that add a metric or a control (section 3.3 of the proposal); and the runs that the pull requests name as not done (a subscription sign-in, a real remote MCP server, Antigravity CLI against the real Gemini API, a real subscription's `rate_limits`, and real sessions of Claude Code and Codex with the changes of pull request 8) |
 | A phase indicator on the documentation pages of one request phase (where in the request the page's handler or directive works), proposed in the rebrand survey and listed as open work of the archived [site proposal](proposals/archive/site.md#4-visual-direction); not built. Without it, a reader of such a page finds the phase only in its text or in the request phases diagram of `/concepts/request-phases/` | `next` | Ready to start: the design goes through [Site design acceptance](../site/DESIGN.md#site-design-acceptance) |
 | The patch of the vendored ngx_devel_kit for nginx's complex value end code (`src/ndk_rewrite.c`, `src/ndk_rewrite.h`, guarded by `NDK_HAVE_HTTP_SCRIPT_COMPLEX_VALUE_END_CODE`; #921, #923) is replaced by upstream's fix: when vision5/ngx_devel_kit ships it, `./update-devkit-subtree` on `master` and on `next` takes the upstream tree, the patch and its exception under "Do not" in `AGENTS.md` are removed, and the release notes say so | `master` and `next` | A commit or release of vision5/ngx_devel_kit that appends the end code in `ndk_http_rewrite_value` |
@@ -4818,7 +4956,10 @@ rows of the queue below.
 | The generated reference of the site (Pillar F of the plan): the directives from the `ngx_command_t` tables, the Ruby API with YARD and yard-mruby, the C API with Doxygen. `site/scripts/check-reference.mjs` checks, among other things, that each directive name has a heading in `docs/directives/README.md`; the pages are written by hand | `next` | Ready to start; no step of the archived site proposal produced it |
 | ClusterFuzzLite with a fuzzer that drives request headers, variables and SNI through mruby handlers (the Pillar E row of the plan, 3.7); there is no `.clusterfuzzlite/` yet. Without it, no check feeds generated input to the C code that passes these values to mruby, and a defect there is found only by reading the code or by a report | `next` | Ready to start |
 | A nightly build and run of the suite of `next` against the `master` branch of mruby (the Pillar E row of the plan, 3.1 and 3.7); the workflows build only the bundled mruby. Without it, a change of mruby that breaks ngx_mruby, or a fix that ngx_mruby waits for (the conversion of decimal strings in the row above), is seen only when the bundled mruby is updated | `next` | Ready to start |
-| The stable `v3.0.0` and the promotion of v3 to `master` ([Promoting v3 to master](DEVELOPMENT.md#promoting-v3-to-master)): the conditions there (the last release candidate, the one after `v3.0.0-rc.2`, out for two weeks without a defect that blocks the release; the migration guide and the release notes complete); then the check of "Before the tag" for v3.0.0 on the tip of `next`, from the last `v3.0.0-rc.N` tag (every cell of the build matrix, the comparison with that tag, the release notes of the pull requests merged since it), the tag, and the steps of the promotion | `next`, then `master` | Decided on 2026-12-11 (under "Decisions"): the updates to nginx 1.31.11 and 1.30.9 (#986, #987) and to mruby 4.1.1 (#988), `v3.0.0-rc.2` (2026-12-12 at 02:16 JST) and v2.7.21 on `master` (2026-12-12 at 00:40 JST) are done. `v3.0.0-rc.2` has a defect that blocks the release: `$1`, `$&` and the like raise `NoMethodError` after a match, which [#1001](https://github.com/matsumotory/ngx_mruby/pull/1001) fixed on `next` on 2026-12-13. Next: a new release candidate that has the fix (its check of "Before the tag", and its tag after the owner's go-ahead). The two weeks without a defect that blocks the release count from that release candidate; then v3.0.0 and the promotion, each tag after the owner's go-ahead. Before step 1 of the promotion, v2.8.0 is tagged on `master` (condition 3 there): [#1003](https://github.com/matsumotory/ngx_mruby/pull/1003) is merged, and the tag waits for its check of "Before the tag" and the owner's go-ahead |
+| The stable `v3.0.0` and the promotion of v3 to `master` ([Promoting v3 to master](DEVELOPMENT.md#promoting-v3-to-master)): the conditions there (the last release candidate out for two weeks without a defect that blocks the release; the migration guide and the release notes complete); then the check of "Before the tag" for v3.0.0 on the tip of `next`, from the last `v3.0.0-rc.N` tag (every cell of the build matrix, the comparison with that tag, the release notes of the pull requests merged since it), the tag, and the steps of the promotion | `next`, then `master` | 2027-01-03, two weeks after `v3.0.0-rc.3`, published on 2026-12-20 at 03:58 JST, as the decision of 2026-12-11 under "Decisions" asks; the date counts again from a later release candidate if a defect that blocks the release needs one. `v3.0.0-rc.3` has the fix of `$1`, `$&` and the like (#1001) and the fixes of GHSA-5wcj-q55x-rvjc and GHSA-2v3f-v5p6-xw28. Condition 3 of the promotion, v2.8.0 tagged on `master`, is met (2026-12-20). The check of "Before the tag" for v3.0.0 can be prepared before that date; the tag of v3.0.0 and each step of the promotion follow the owner's go-ahead |
+| `SimpleHttp` of `mrbgems/mruby-simplehttp` sends an https request without TLS on its path through `UV` (mruby-uv), which it takes in a build that has `UV` and no `TCPSocket`: only the path through `TCPSocket` wraps the connection in `PolarSSL::SSL`. To do: raise an exception for an https URL on the path through `UV`, with its test and its entry in the notes of the next v2 release. The default build of v2 has `TCPSocket`, so it takes the other path; `next` has none of these gems | `master` | Ready to start, as a public pull request |
+| `PolarSSL::SSL#read` of `mrbgems/mruby-polarssl` passes its `limit` to `SSL_read` as an `int` (`ps_ssl_read` in `src/polarssl.c`), so a `limit` above `INT_MAX` is cut to another number. To do: refuse a `limit` above `INT_MAX`, or read at most `INT_MAX` bytes, with its test and its entry in the notes of the next v2 release; `next` has no mruby-polarssl | `master` | Ready to start, as a public pull request |
+| The line of `mruby/src/vm.c` that keeps the context's `vmexec` flag when a `break` or `return` passes a method written in C ([GHSA-2v3f-v5p6-xw28](https://github.com/matsumotory/ngx_mruby/security/advisories/GHSA-2v3f-v5p6-xw28)) is offered to upstream mruby as a public pull request, with a test that mruby's own suite can run. When a release of mruby has it, the update of `mruby/` on `master` and `next` takes it, and its entry under "Do not" in `AGENTS.md` goes away | mruby/mruby, then `master` and `next` | Ready to start: the advisory is published (the row of 2026-12-13 under "Decisions") |
 | `$~[n]`, `$~[:name]`, `$~.captures` and `Regexp.last_match[n]` in the block of `String#gsub`, `#gsub!` or `#scan` with a regular expression that matches more than once: they give the groups of the first match, where CRuby gives those of the current match, and nothing raises. mattn/mruby-onig-regexp searches with one `MatchData` in these methods and keeps the Strings of the first `MatchData#to_a` in it. `$&`, `$+`, `$1` onward and the positions of `$~` are those of the current match since [#1005](https://github.com/matsumotory/ngx_mruby/pull/1005), and `docs/class_and_method/README.md` says what to write instead. The place to fix the rest is mruby-onig-regexp: a new `MatchData` for each match, or a cache that each match clears. Two other differences from CRuby are in the same gem: `$+` is the last group of the expression also when that group took no part in the match, and the whole match without a group; and `$~` is `nil` after `gsub` and `scan` | mattn/mruby-onig-regexp, then its commit in `build_config.rb.lock` on `next` | Ready to start, as a pull request on mattn/mruby-onig-regexp. `mrbgems/onig-regexp-compat` is the same on `master` (since #1003) and on `next` |
 | The one open alert of OpenSSF Scorecard on `master` (`gh api 'repos/matsumotory/ngx_mruby/code-scanning/alerts?state=open&tool_name=Scorecard'`, read on 2026-12-13): Pinned-Dependencies (86), "pipCommand not pinned by hash" in `mruby/Dockerfile` of the bundled mruby 4.1.1, which the build of ngx_mruby does not use. The alert Vulnerabilities (32), on `mruby/Gemfile.lock` of mruby 3.3.0, was closed as fixed by the run of `scorecard.yml` after the merge of #1003. The alerts Branch-Protection (31), SAST (38) and Code-Review (39) were dismissed as "won't fix" on 2026-12-12; the comment of each alert has its reason | `master` | How to handle it is not decided: the file is part of the vendored tree of mruby, which `AGENTS.md` does not let ngx_mruby edit by hand |
 
