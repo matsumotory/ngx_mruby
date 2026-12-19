@@ -149,7 +149,10 @@ over `SimpleHttp`
 Its https goes through `PolarSSL::SSL`
 ([mrbgems/mruby-polarssl](https://github.com/matsumotory/ngx_mruby/tree/v2.x/mrbgems/mruby-polarssl)),
 which uses the OpenSSL that nginx links. A request blocks the worker until
-the response has been read.
+the response has been read. On a build that has a `UV` module and no
+`TCPSocket`, the client makes http requests through `UV`, which has no TLS,
+and `SimpleHttp.new` raises for an https URL instead of sending the request
+(since 2.8.1).
 
 ```ruby
 res = HttpRequest.new.get("https://example.com/")
@@ -207,6 +210,10 @@ body.
 `set_authmode(PolarSSL::SSL::SSL_VERIFY_NONE)` to turn the check off. With
 the check on, `handshake` raises when no host name was set. After
 `handshake` has set up the connection, these setters and `set_socket` raise.
+`read(limit)` returns at most `limit` bytes and at most 16,384 bytes, the
+data of one TLS record, for each call, and `nil` at the end of the data;
+read until it returns `nil`. A call allocates at most 16 KiB (since 2.8.1;
+before, a `limit` above 2147483647 failed).
 
 # Kernel Module
 
