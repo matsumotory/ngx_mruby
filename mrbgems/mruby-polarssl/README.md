@@ -72,7 +72,7 @@ Where v2.7.22 gave another result:
 | 5 | A text that is not Base64 gave NUL bytes, and `""` gave `"\0"` | `""` |
 | 9 | `CtrDrbg.new(entropy)` with no personalization took the one of an earlier call | `nil` |
 | 13 | `set_endpoint(1)` returned `true` | Raises `SSL::Error`; only the client is carried out |
-| 14 | Any value; `SSL_VERIFY_OPTIONAL` continued after a bad certificate | Only 0, 1 and 2; 1 and 2 verify and raise on a bad certificate; the default verifies |
+| 14 | Any value; 1 and 2 made the handshake fail, since no trusted CA could be set | Only 0, 1 and 2; 1 and 2 verify and raise on a bad certificate; the default verifies |
 | 17, 18, 19 | Not defined | New |
 | 20 | No certificate check | Checks the chain and the host name (`docs/class_and_method/README.md`) |
 | 23, 24 | Ended the process on an SSL with no socket | `0` and `-1` |
