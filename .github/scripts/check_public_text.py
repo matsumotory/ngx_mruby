@@ -184,10 +184,17 @@ def allowed_emails(root):
 _RESERVED_DOMAIN = re.compile(
     r"(?:^|\.)(?:example\.(?:com|net|org)|example|invalid|test|localhost)$")
 
+# The trailer that Dependabot puts at the end of the message of each of its
+# commits. The address is GitHub's support address, not that of a person.
+_DEPENDABOT_TRAILER = re.compile(
+    r"^\s*Signed-off-by: dependabot\[bot\] <support@github\.com>\s*$")
+
 
 def email_allowed(line, match, allowed):
     a = match.group(0).lower()
     if "noreply" in a or a in allowed:
+        return True
+    if _DEPENDABOT_TRAILER.match(line):
         return True
     if _RESERVED_DOMAIN.search(a.rsplit("@", 1)[1]):
         return True
