@@ -117,6 +117,7 @@ static mrb_bool ngx_mrb_log_call(mrb_state *mrb, mrb_value obj, const char *meth
   call.method = method;
   mrb->exc = NULL;
   *result = mrb_protect_error(mrb, ngx_mrb_log_call_body, &call, &raised);
+  ngx_mrb_match_state_drop(mrb);
   mrb->exc = exc;
   return !raised;
 }
@@ -382,12 +383,17 @@ ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ct
       if (next == NULL) {
         ngx_log_error(NGX_LOG_ERR, r->connection->log, 0, "failed to allocate memory from r->pool %s:%d", __FUNCTION__,
                       __LINE__);
+        ngx_mrb_match_state_move(&ctx->match_state, NULL, r, r->uri_changes);
         ngx_http_set_ctx(r, NULL, ngx_http_mruby_module);
         return NGX_ERROR;
       }
       next->phase = NGX_HTTP_MRUBY_FILTER_PASS;
     }
 
+    // The request goes on to its log handler, and to the filters when the
+    // response needs more writes: the new context, or the next one that a
+    // handler gets, has $~, Regexp.last_match and $? that the handlers left.
+    ngx_mrb_match_state_move(&ctx->match_state, next != NULL ? &next->match_state : NULL, r, r->uri_changes);
     ngx_http_set_ctx(r, next, ngx_http_mruby_module);
     rc = NGX_OK;
   } else {
@@ -735,6 +741,9 @@ ngx_http_mruby_ctx_t *ngx_mrb_http_get_module_ctx(mrb_state *mrb, ngx_http_reque
       }
     }
     ctx->body = NULL;
+    // the values that the handlers left when ngx_mruby dropped the context
+    // before (ngx_mrb_match_state_move), not across an internal redirect
+    ngx_mrb_match_state_adopt(&ctx->match_state, r->pool, r, r->uri_changes);
     ngx_http_set_ctx(r, ctx, ngx_http_mruby_module);
   }
   return ctx;
@@ -744,7 +753,11 @@ mrb_value ngx_mrb_f_global_remove(mrb_state *mrb, mrb_value self)
 {
   mrb_sym id;
   mrb_get_args(mrb, "n", &id);
-  mrb_gv_remove(mrb, id);
+  // $~ and $? are virtual, and belong to the request
+  // (ngx_http_mruby_match_state.h): they become nil, and stay
+  if (!ngx_mrb_match_state_remove(mrb, id)) {
+    mrb_gv_remove(mrb, id);
+  }
 
   return mrb_f_global_variables(mrb, self);
 }

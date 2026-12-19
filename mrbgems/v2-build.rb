@@ -24,6 +24,12 @@ module MRuby
       # names are built instead, with mrbgems/v2-compat for the rest of the API.
       iij_gems = %w[mruby-env mruby-dir mruby-process].freeze
 
+      # The owners whose mruby-polarssl, mruby-simplehttp and mruby-httprequest
+      # a default 2.x build used. Only a gem of one of these owners is replaced
+      # by the version under mrbgems/ (on OpenSSL); a fork under another owner
+      # is built as the build_config named it.
+      bundled_tls_owners = %w[matsumotory pyama86 luisbebop].freeze
+
       notices = {}
       define_method(:ngx_mruby_notice) do |text|
         $stderr.puts "ngx_mruby: build_config.rb (#{name}): #{text}" unless notices[[name, text]]
@@ -73,6 +79,22 @@ module MRuby
       end
       define_method(:presym_enabled?) { true }
 
+      # The bundled mruby-simplehttp and mruby-httprequest use PolarSSL::SSL for
+      # an https request but do not depend on mruby-polarssl, so a build_config
+      # that replaced them and dropped auto-ssl would have no TLS client. When
+      # one of them is substituted, add the bundled mruby-polarssl so https
+      # still works. The standalone unit-test build (named 'test') has no
+      # OpenSSL by design (mrbgems/mruby-simplehttp/mrbgem.rake), so it is left
+      # alone: an https request there raises instead of linking OpenSSL.
+      define_method(:ngx_mruby_add_polarssl) do
+        return if name == 'test' || @ngx_mruby_added_polarssl || gems['mruby-polarssl']
+
+        @ngx_mruby_added_polarssl = true
+        ngx_mruby_notice('mruby-polarssl (bundled, on OpenSSL) is added so the bundled https client has PolarSSL::SSL')
+        gem(gemdir: File.join(mrbgems_dir, 'mruby-polarssl'))
+      end
+      private :ngx_mruby_add_polarssl
+
       define_method(:gembox) do |box|
         @ngx_mruby_core_named = true if File.basename(box, '.gembox') == 'ngx-mruby-core'
         if box == 'full-core'
@@ -100,6 +122,36 @@ module MRuby
         # limit. The symbols that nothing refers to are freed when the limit is
         # reached, which keeps the table of a worker bounded.
         ngx_mruby_default_define('MRB_SYMBOL_MAX', 65_536)
+
+        # The https of ngx_mruby 2.x goes through mruby-simplehttp and
+        # mruby-httprequest, and they and auto-ssl's acme-client name
+        # mruby-polarssl. The published versions do no certificate check, and
+        # mruby-polarssl carries mbed TLS. The versions under mrbgems/ check the
+        # chain and the host name by default and use the OpenSSL that nginx
+        # links, so a build_config.rb that names one of these gems under an
+        # owner a default 2.x build used (bundled_tls_owners), and acme-client's
+        # dependency on mruby-polarssl, build the bundled ones instead. A fork
+        # under another owner is left as named, with a notice. mruby's
+        # dependency resolution dedups by gem name, so a gem named
+        # mruby-polarssl here satisfies acme-client's dependency without
+        # fetching pyama86's.
+        if src.is_a?(Hash)
+          bundled_repo = (src[:github] || src[:git]).to_s.sub(/\.git\z/, '')
+          bundled_name = src[:mgem] || (bundled_repo.empty? ? nil : File.basename(bundled_repo))
+          if %w[mruby-polarssl mruby-simplehttp mruby-httprequest].include?(bundled_name)
+            # The owner is the part before the gem's name, after a '/' of a URL
+            # or the ':' of git@github.com:owner/name.
+            owner = bundled_repo[%r{(?:\A|[/:])([^/:]+)/[^/:]+\z}, 1]
+            if owner.nil? || bundled_tls_owners.include?(owner)
+              ngx_mruby_notice("#{bundled_name} is built from mrbgems/#{bundled_name} (the bundled version, on OpenSSL)")
+              src = { gemdir: File.join(mrbgems_dir, bundled_name) }
+              ngx_mruby_add_polarssl if %w[mruby-simplehttp mruby-httprequest].include?(bundled_name)
+            else
+              ngx_mruby_notice("#{owner}/#{bundled_name} is NOT replaced by the bundled version on OpenSSL; it is " \
+                               'built as the build_config names it, and its https may do no certificate check')
+            end
+          end
+        end
 
         # `conf.gem './dir'` is relative to the file that calls it. The method
         # of mruby looks at its caller, which is this file.

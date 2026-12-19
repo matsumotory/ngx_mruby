@@ -742,6 +742,7 @@ ngx_int_t ngx_mrb_run_cycle(ngx_cycle_t *cycle, ngx_mrb_state_t *state, ngx_mrb_
   prev_r = ngx_mrb_get_request();
   ngx_mrb_push_request(NULL);
   mrb_toplevel_run(state->mrb, code->proc);
+  ngx_mrb_match_state_drop(state->mrb);
   ngx_mrb_push_request(prev_r);
   NGX_MRUBY_CODE_MRBC_CONTEXT_FREE(state->mrb, code);
   if (state->mrb->exc) {
@@ -759,6 +760,7 @@ ngx_int_t ngx_mrb_run_conf(ngx_conf_t *cf, ngx_mrb_state_t *state, ngx_mrb_code_
   int ai = mrb_gc_arena_save(state->mrb);
   ngx_log_error(NGX_LOG_INFO, cf->log, 0, "%s INFO %s:%d: mrb_run", MODULE_NAME, __func__, __LINE__);
   mrb_toplevel_run(state->mrb, code->proc);
+  ngx_mrb_match_state_drop(state->mrb);
   NGX_MRUBY_CODE_MRBC_CONTEXT_FREE(state->mrb, code);
   NGX_MRUBY_CODE_MRBC_CONTEXT_FREE(state->mrb, code);
   if (state->mrb->exc) {
@@ -1242,6 +1244,8 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
   if (kind == NGX_HTTP_MRUBY_HANDLER_BODY_FILTER && (r->header_sent || mlcf->header_filter_handler != NULL)) {
     if (ctx->rputs_chain != NULL &&
         (r->headers_out.status == NGX_HTTP_OK || !(*ctx->rputs_chain->last)->buf->last_buf)) {
+      // the next context of the request gets the values of its handlers
+      ngx_mrb_match_state_move(&ctx->match_state, NULL, r, r->uri_changes);
       ngx_http_set_ctx(r, NULL, ngx_http_mruby_module);
     }
     return NGX_OK;
@@ -1362,7 +1366,8 @@ static ngx_int_t ngx_http_mruby_shared_state_init(ngx_conf_t *cf, ngx_mrb_state_
   }
   ngx_mrb_gc_settings(mrb);
   ngx_mrb_class_init(mrb);
-  if (ngx_mrb_gc_roots_init(mrb) != NGX_OK || ngx_http_mruby_syms_init(mrb) != NGX_OK) {
+  if (ngx_mrb_gc_roots_init(mrb) != NGX_OK || ngx_http_mruby_syms_init(mrb) != NGX_OK ||
+      ngx_mrb_match_state_init(mrb) != NGX_OK) {
     ngx_conf_log_error(NGX_LOG_EMERG, cf, 0, "%s: failed to make the GC root holder of the mrb_state", MODULE_NAME);
     mrb_close(mrb);
     return NGX_ERROR;
@@ -2135,6 +2140,8 @@ static ngx_int_t ngx_http_mruby_body_filter_handler_inner(ngx_http_request_t *r,
       return NGX_ERROR;
     }
     next->phase = NGX_HTTP_MRUBY_FILTER_PASS;
+    // the record that the run above left with the context it dropped
+    ngx_mrb_match_state_adopt(&next->match_state, r->pool, r, r->uri_changes);
     ngx_http_set_ctx(r, next, ngx_http_mruby_module);
   }
 
@@ -2568,6 +2575,9 @@ static ngx_int_t ngx_http_mruby_ssl_handshake_run(ngx_http_mruby_srv_conf_t *msc
   if (mscf->ssl_handshake_inline_code != NGX_CONF_UNSET_PTR) {
     mrb_toplevel_run(mrb, mscf->ssl_handshake_inline_code->proc);
   }
+  // the handshake handler belongs to no request: what it matched does not go
+  // to the first request of the connection
+  ngx_mrb_match_state_drop(mrb);
   ngx_mrb_push_request(prev_r);
 
   NGX_MRUBY_CODE_MRBC_CONTEXT_FREE(mrb, mscf->ssl_handshake_code);

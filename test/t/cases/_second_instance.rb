@@ -10,12 +10,17 @@
 # master process and a worker process, for stream cases that need the worker
 # to shut down (worker_shutdown_timeout) or a worker process of its own.
 #
-# Usage: ruby test/t/cases/_second_instance.rb http|stream|stream_add_listener|stream_master
+# The mode http_frozen_regexp runs a handler that freezes Regexp, after which
+# no handler of the process can match again, and the mode http_removed_regexp
+# one that removes the constants of that class (test/t/cases/match_state.rb).
+#
+# Usage: ruby test/t/cases/_second_instance.rb http|http_frozen_regexp|http_removed_regexp|stream|stream_add_listener|stream_master
 #
 # NGINX_INSTALL_DIR names the nginx that test.sh installed. The second nginx
 # runs in the foreground, uses the prefix
 # NGINX_INSTALL_DIR/second_instance/MODE/ and listens on 127.0.0.1:18116 for
-# http, on 127.0.0.1:12357 for the modes stream and stream_add_listener, and on
+# the modes whose name starts with http, on 127.0.0.1:12357 for the modes
+# stream and stream_add_listener, and on
 # 127.0.0.1:12385 to 12388 for stream_master. It runs as a single process,
 # except in stream_master, where it has a master process and one worker
 # process. The hook files are the copies of test/html in
@@ -25,6 +30,11 @@
 # The script prints one "key=value" line for each observation:
 #   reply   what the second nginx answered: the HTTP body for http, the bytes
 #           of the stream session for stream
+#   frozen, fresh, match  http_frozen_regexp only: the status line and the
+#           body of GET /freeze, of GET /fresh and of GET /match, in that
+#           order, joined with "|"
+#   removed, string, fresh, match  http_removed_regexp only: the same of GET
+#           /remove, of GET /string, of GET /fresh and of GET /match
 #   trace   stream only: the trace that the session code wrote to error.log
 #   add_listener  stream_add_listener only: what Nginx::Stream.add_listener
 #           did when the session code called it, as the code wrote it to
@@ -54,7 +64,8 @@ require 'socket'
 require 'fileutils'
 
 LIMIT = 30 # seconds for the start, for each exchange and for the stop
-PORTS = { 'http' => 18116, 'stream' => 12357, 'stream_add_listener' => 12357, 'stream_master' => 12385 }.freeze
+PORTS = { 'http' => 18116, 'http_frozen_regexp' => 18116, 'http_removed_regexp' => 18116, 'stream' => 12357,
+          'stream_add_listener' => 12357, 'stream_master' => 12385 }.freeze
 
 HTTP_CONF = <<'CONF'
 http {
@@ -70,6 +81,92 @@ http {
         # The hook files append to $init_order in the order they run.
         location /init_order {
             mruby_content_handler_code 'Nginx.rputs $init_order.join(",")';
+        }
+    }
+}
+CONF
+
+# /freeze matches, freezes Regexp, waits, and prints its last match, so that
+# the wait, the resume and the end of the handler all come after the freeze.
+# /fresh prints the last match without a match of its own. /match matches:
+# mruby-onig-regexp raises, because it cannot store the last match.
+HTTP_FROZEN_REGEXP_CONF = <<'CONF'
+http {
+    access_log off;
+
+    server {
+        listen 127.0.0.1:__PORT__;
+
+        location = /freeze {
+            mruby_content_handler_code '
+                "id=frozen" =~ /id=(\w+)/
+                Regexp.freeze
+                Nginx::Async.sleep 1
+                Nginx.rputs [$~[0], $1, Regexp.last_match[0]].inspect
+            ';
+        }
+
+        location = /fresh {
+            mruby_content_handler_code 'Nginx.rputs [$~, $1, Regexp.last_match].inspect';
+        }
+
+        location = /match {
+            mruby_content_handler_code '
+                begin
+                  /id/.match("id")
+                rescue => e
+                  Nginx.rputs e.class.to_s
+                end
+            ';
+        }
+    }
+}
+CONF
+
+# /remove matches, removes both constants of the class of regular expressions,
+# runs the GC, waits, and prints its last match. No script can name the class
+# after that. /string calls String#gsub, whose C function comes from
+# mruby-onig-regexp, with a String as the pattern, and waits. /fresh prints
+# the last match without a match of its own. /match cannot match any more.
+HTTP_REMOVED_REGEXP_CONF = <<'CONF'
+http {
+    access_log off;
+
+    server {
+        listen 127.0.0.1:__PORT__;
+
+        location = /remove {
+            mruby_content_handler_code '
+                "id=removed" =~ /id=(\w+)/
+                [:Regexp, :OnigRegexp].each { |name| Object.__send__(:remove_const, name) }
+                GC.start
+                Nginx::Async.sleep 1
+                Nginx.rputs [$~[0], $1].inspect
+            ';
+        }
+
+        location = /string {
+            mruby_content_handler_code '
+                text = "a-b".gsub("-", "+")
+                GC.start
+                Nginx::Async.sleep 1
+                Nginx.rputs text
+            ';
+        }
+
+        location = /fresh {
+            mruby_content_handler_code 'Nginx.rputs [$~, $1].inspect';
+        }
+
+        location = /match {
+            mruby_content_handler_code '
+                begin
+                  "id" =~ /id/
+                  Nginx.rputs "no exception"
+                rescue NameError => e
+                  Nginx.rputs e.class.to_s
+                end
+            ';
         }
     }
 }
@@ -196,7 +293,8 @@ def configuration(mode, install, prefix)
   html = File.join(install, 'html')
   port = PORTS.fetch(mode).to_s
   so = File.join(install, 'modules', 'ngx_http_mruby_module.so')
-  body = { 'http' => HTTP_CONF, 'stream' => STREAM_CONF,
+  body = { 'http' => HTTP_CONF, 'http_frozen_regexp' => HTTP_FROZEN_REGEXP_CONF,
+           'http_removed_regexp' => HTTP_REMOVED_REGEXP_CONF, 'stream' => STREAM_CONF,
            'stream_master' => STREAM_MASTER_CONF }.fetch(mode, STREAM_ADD_LISTENER_CONF)
   [
     File.exist?(so) ? "load_module #{so};" : '',
@@ -299,12 +397,25 @@ class SecondInstance
 
   def observe
     return observe_master if @mode == 'stream_master'
+    return observe_paths('frozen' => '/freeze', 'fresh' => '/fresh', 'match' => '/match') if @mode == 'http_frozen_regexp'
+    if @mode == 'http_removed_regexp'
+      return observe_paths('removed' => '/remove', 'string' => '/string', 'fresh' => '/fresh', 'match' => '/match')
+    end
 
     if @mode == 'http'
       raw = exchange(@port, "GET /init_order HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n")
       @result['reply'] = raw.split("\r\n\r\n", 2)[1].to_s
     else
       @result['reply'] = exchange(@port, '')
+    end
+  end
+
+  # http_frozen_regexp and http_removed_regexp: one request for each path, in
+  # this order
+  def observe_paths(paths)
+    paths.each do |key, path|
+      head, body = exchange(@port, "GET #{path} HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n").split("\r\n\r\n", 2)
+      @result[key] = [head.to_s.split("\r\n")[0].to_s, body.to_s].join('|')
     end
   end
 
@@ -397,7 +508,7 @@ class SecondInstance
       end
     end
     log = File.join(@prefix, 'error.log')
-    return unless @mode != 'http' && File.exist?(log)
+    return unless @mode.start_with?('stream') && File.exist?(log)
 
     # error.log also holds the source of the session code, so the patterns
     # accept only the characters of a trace or of a result, not "#{".
@@ -416,6 +527,6 @@ end
 
 instance = SecondInstance.new(mode)
 instance.run
-%w[error reply trace add_listener pp_unknown pp_local pp_none pp_tcp4 pp_values wait_pp wait_plain started quit_seconds worker_signals stdout exit sanitizer].each do |key|
+%w[error reply frozen removed string fresh match trace add_listener pp_unknown pp_local pp_none pp_tcp4 pp_values wait_pp wait_plain started quit_seconds worker_signals stdout exit sanitizer].each do |key|
   puts "#{key}=#{instance.result[key]}" if instance.result.key?(key)
 end

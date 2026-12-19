@@ -39,6 +39,8 @@ typedef struct {
 } ngx_stream_mrb_fiber_t;
 
 static void ngx_stream_mrb_fiber_cleanup(void *data);
+static void ngx_stream_mrb_wait_read_handler(ngx_event_t *rev);
+static void ngx_stream_mrb_cleanup_pending_operation(ngx_stream_mruby_ctx_t *ctx);
 
 static void ngx_stream_mrb_fiber_unregister(mrb_value *fiber_proc)
 {
@@ -48,22 +50,91 @@ static void ngx_stream_mrb_fiber_unregister(mrb_value *fiber_proc)
   f->slot = NGX_MRB_GC_ROOTS_NONE;
 }
 
+// Whether the fiber has ended: ngx_stream_mrb_run_fiber released its slot.
+static ngx_flag_t ngx_stream_mrb_fiber_ended(mrb_value *fiber_proc)
+{
+  return ((ngx_stream_mrb_fiber_t *)fiber_proc)->slot == NGX_MRB_GC_ROOTS_NONE;
+}
+
+// The connection gets back the read handler that it had before the code
+// started to wait (see ngx_stream_mrb_wait_read_handler). A later phase that
+// set a read handler of its own keeps it.
+static void ngx_stream_mrb_restore_read_handler(ngx_stream_session_t *s, ngx_stream_mruby_ctx_t *ctx)
+{
+  if (ctx->read_handler != NULL) {
+    if (s->connection->read->handler == ngx_stream_mrb_wait_read_handler) {
+      s->connection->read->handler = ctx->read_handler;
+    }
+    ctx->read_handler = NULL;
+  }
+}
+
+/*
+ * Nginx::Stream::Async.sleep arms its timer before it calls Fiber.yield, and
+ * Fiber.yield can raise there, for example in a block that a method written
+ * in C calls ("can't cross C function boundary"). The sleep then calls
+ * ngx_stream_mrb_async_wait_failed, which cancels the timer of the sleep of
+ * the fiber here, without a notice, and gives the connection its read
+ * handler back: nothing is left to resume. A handler that rescues the
+ * exception goes on without the wait, or ends, and the session goes on to
+ * its next phase. ngx_stream_mrb_fiber_end calls this too when the fiber
+ * ends, for a timer that is still set then, which Nginx::Stream::Async.__sleep
+ * can arm without the Fiber.yield of the sleep, and logs the notice "the
+ * handler ended before its timer, the timer is cancelled". The timer of
+ * another fiber of the session (a datagram of a UDP session that arrived
+ * while the first one waits) stays. Returns whether a timer was cancelled.
+ */
+static ngx_flag_t ngx_stream_mrb_cancel_sleep(ngx_stream_session_t *s, ngx_stream_mruby_ctx_t *ctx,
+                                              mrb_value *fiber_proc)
+{
+  ngx_stream_mrb_reentrant_t *re;
+
+  if (!ctx->sleep.timer_set) {
+    return 0;
+  }
+  re = ctx->sleep.data;
+  if (re == NULL || re->fiber != fiber_proc) {
+    return 0;
+  }
+  ngx_stream_mrb_cleanup_pending_operation(ctx);
+  ngx_stream_mrb_restore_read_handler(s, ctx);
+  return 1;
+}
+
+static void ngx_stream_mrb_fiber_end(ngx_stream_session_t *s, ngx_stream_mruby_ctx_t *ctx, mrb_value *fiber_proc)
+{
+  if (ngx_stream_mrb_cancel_sleep(s, ctx, fiber_proc)) {
+    ngx_log_error(NGX_LOG_NOTICE, s->connection->log, 0,
+                  "%s NOTICE %s:%d: the handler ended before its timer, the timer is cancelled", MODULE_NAME, __func__,
+                  __LINE__);
+  }
+}
+
 static mrb_value ngx_stream_mrb_run_fiber(mrb_state *mrb, mrb_value *fiber_proc, mrb_value *result)
 {
   mrb_value aliving = mrb_false_value();
   mrb_value handler_result = mrb_nil_value();
   ngx_stream_mruby_ctx_t *ctx;
   ngx_stream_mruby_internal_ctx_t *ictx;
+  ngx_mrb_match_state_t *outer_ms;
 
   ictx = mrb->ud;
   ctx = ngx_stream_mrb_get_module_ctx(mrb, ictx->s);
   ctx->fiber_proc = fiber_proc;
 
+  // the fiber runs with $~, Regexp.last_match and $? of its session
+  // (ngx_http_mruby_match_state.h)
+  ctx->match_state.pool = ictx->s->connection->pool;
+  outer_ms = ngx_mrb_match_state_enter(mrb, &ctx->match_state);
   handler_result = mrb_fiber_resume(mrb, *fiber_proc, 0, NULL);
+  // handler_result is kept in the arena when ngx_mrb_match_state_leave
+  // allocates
+  ngx_mrb_match_state_leave(mrb, &ctx->match_state, outer_ms, &handler_result);
   if (mrb->exc) {
     ngx_log_error(NGX_LOG_NOTICE, ictx->s->connection->log, 0, "%s NOTICE %s:%d: fiber got the raise, leave the fiber",
                   MODULE_NAME, __func__, __LINE__);
     ngx_stream_mrb_fiber_unregister(fiber_proc);
+    ngx_stream_mrb_fiber_end(ictx->s, ctx, fiber_proc);
     return mrb_false_value();
   }
 
@@ -71,6 +142,7 @@ static mrb_value ngx_stream_mrb_run_fiber(mrb_state *mrb, mrb_value *fiber_proc,
 
   if (!mrb_test(aliving)) {
     ngx_stream_mrb_fiber_unregister(fiber_proc);
+    ngx_stream_mrb_fiber_end(ictx->s, ctx, fiber_proc);
     if (result != NULL) {
       *result = handler_result;
     }
@@ -228,11 +300,17 @@ static void ngx_stream_mrb_timer_handler(ngx_event_t *ev)
   // before the wait (ngx_stream_mrb_async_sleep sets it again if the code
   // waits again). A later phase that set a read handler of its own, after
   // code that armed the timer without waiting, keeps it.
-  if (ctx->read_handler != NULL) {
-    if (s->connection->read->handler == ngx_stream_mrb_wait_read_handler) {
-      s->connection->read->handler = ctx->read_handler;
-    }
-    ctx->read_handler = NULL;
+  ngx_stream_mrb_restore_read_handler(s, ctx);
+
+  // ngx_stream_mrb_fiber_end, when the fiber ends, and
+  // ngx_stream_mrb_async_wait_failed, when the Fiber.yield of the sleep
+  // raises, cancel the timer of the sleep, so this check is only a guard: the
+  // timer resumes only a fiber that waits for it
+  if (re->fiber != NULL && ngx_stream_mrb_fiber_ended(re->fiber)) {
+    ngx_log_error(NGX_LOG_NOTICE, s->connection->log, 0,
+                  "%s NOTICE %s:%d: the handler ended before its timer, nothing to resume", MODULE_NAME, __func__,
+                  __LINE__);
+    return;
   }
 
   rc = ngx_stream_mrb_post_fiber(re, ctx);
@@ -348,8 +426,32 @@ static mrb_value ngx_stream_mrb_async_sleep(mrb_state *mrb, mrb_value self)
   ngx_add_timer(&ctx->sleep, (ngx_msec_t)timer);
   return self;
 }
+
+/*
+ * Nginx::Stream::Async.sleep calls this when its Fiber.yield raised, before
+ * it raises the exception again: the wait did not begin. The timer of that
+ * sleep is cancelled, and the connection gets its read handler back, as when
+ * the fiber ends (ngx_stream_mrb_fiber_end). A later Fiber.yield that waits
+ * for nothing then leaves the session as it does without the failed sleep.
+ */
+static mrb_value ngx_stream_mrb_async_wait_failed(mrb_state *mrb, mrb_value self)
+{
+  ngx_stream_mruby_internal_ctx_t *ictx = mrb->ud;
+  ngx_stream_mruby_ctx_t *ctx;
+
+  if (ictx == NULL || ictx->s == NULL) {
+    return self;
+  }
+  ctx = ngx_stream_mrb_get_module_ctx(NULL, ictx->s);
+  if (ctx != NULL && ctx->fiber_proc != NULL) {
+    ngx_stream_mrb_cancel_sleep(ictx->s, ctx, ctx->fiber_proc);
+  }
+  return self;
+}
+
 void ngx_stream_mrb_async_class_init(mrb_state *mrb, struct RClass *class)
 {
   struct RClass *class_nginx_async = mrb_define_class_under(mrb, class, "Async", mrb->object_class);
   mrb_define_class_method(mrb, class_nginx_async, "__sleep", ngx_stream_mrb_async_sleep, MRB_ARGS_REQ(1));
+  mrb_define_class_method(mrb, class_nginx_async, "__wait_failed", ngx_stream_mrb_async_wait_failed, MRB_ARGS_NONE());
 }

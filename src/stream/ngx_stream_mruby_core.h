@@ -13,6 +13,8 @@
 
 #include <mruby.h>
 
+#include "../http/ngx_http_mruby_match_state.h"
+
 void ngx_stream_mrb_core_class_init(mrb_state *mrb, struct RClass *class);
 typedef void (*ngx_stream_mrb_cleanup_pt)(void *data);
 typedef struct ngx_stream_mruby_ctx_t {
@@ -24,6 +26,9 @@ typedef struct ngx_stream_mruby_ctx_t {
   // the read handler of a TCP connection before its code started to wait in
   // Nginx::Stream::Async.sleep, put back when the code resumes
   ngx_event_handler_pt read_handler;
+  // $~, Regexp.last_match and $? of the session while its handler waits
+  // (ngx_http_mruby_match_state.h)
+  ngx_mrb_match_state_t match_state;
 } ngx_stream_mruby_ctx_t;
 
 ngx_stream_mruby_ctx_t *ngx_stream_mrb_get_module_ctx(mrb_state *mrb, ngx_stream_session_t *s);

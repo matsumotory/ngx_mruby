@@ -84,7 +84,7 @@ FAIL_PERCENT = env_float('PERF_FAIL_PERCENT', 5.0)
 # scenarios of test/soak/scenarios.rb. proxy_stream_plain_1000 and
 # route_json_64k are left out for their time (see docs/test/README.md);
 # PERF_SCENARIOS names them.
-DEFAULT_SCENARIOS = %w[hello headers var filter sleep sub_request file
+DEFAULT_SCENARIOS = %w[hello headers var filter sleep sub_request file match
                        proxy_plain_2k proxy_plain_64k proxy_stream_plain_50 auth route_json_2k
                        ruby_call_1 ruby_call_10].freeze
 

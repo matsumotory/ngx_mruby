@@ -79,11 +79,134 @@ You can use the following classes with default build configuration.
 - [Uname Class](https://github.com/matsumotory/mruby-uname)
 - [Vedis Class](https://github.com/matsumotory/mruby-vedis)
 
+### The last match and `$?` belong to the request
+
+`$~`, the variables that are read from it (`$1`, `$&` and the like) and
+`Regexp.last_match` belong to the request, and so does `$?`, the status of
+the last child process. In the stream module, they belong to the session.
+
+- A request starts with them `nil`.
+- A handler that waits in `Nginx::Async.sleep` or
+  `Nginx::Async::HTTP.sub_request` has the same ones after the wait as
+  before it, while the worker runs the handlers of other requests. A stream
+  handler that waits in `Nginx::Stream::Async.sleep` keeps them in the same
+  way.
+- A later handler or output filter of the request reads those that the one
+  before it left: the access handler reads `$1` of the match of an
+  `mruby_set` handler, the content handler that of the access handler, and
+  the log handler that of the content handler or of the last output filter,
+  also after the content handler answered with `Nginx.rputs`. In a build
+  that takes `Regexp` from mruby's own mruby-regexp instead of
+  mattn/mruby-onig-regexp, a later handler does not read the `$~` of the
+  handler before it: only `$?` passes from one handler to the next.
+- A subrequest is a request of its own: it starts with `nil`, and its
+  matches do not change those of the handler that runs it.
+- An internal redirect starts the handlers of the new location with `nil`.
+  This applies to `Nginx.redirect` with a path and to the internal
+  redirects of nginx, such as `error_page` and `try_files`. The handler that
+  called `Nginx.redirect` keeps its own after the call. To pass a value to
+  the handlers after an internal redirect, keep the text in a variable of
+  the script before the redirect.
+- The code that nginx runs outside a request leaves none of them to the
+  requests: `mruby_init`, `mruby_init_worker`, `mruby_exit_worker` and the
+  same hooks of the stream module, `mruby_server_context_handler_code`,
+  `mruby_stream_server_context_code`, `mruby_ssl_handshake_handler`, and
+  the `_code` forms of these directives. Each run of that code starts with
+  them `nil`. In a build that takes `Regexp` from mruby's own mruby-regexp,
+  this holds for the matches at the top level of that code and for the
+  blocks and procs written there; the next item says which `$~` the other
+  blocks and procs read.
+- In a build that takes `Regexp` from mruby's own mruby-regexp, `$~` and the
+  variables read from it belong to the scope that matched, as in Ruby: a
+  method, a class body, or the top level of a script, whose blocks share it.
+  A block or proc keeps the `$~` of the scope that made it, and all the
+  handlers that call it share that `$~`, as they share a local variable that
+  the block or proc closes over:
+  - In the code outside a request, the matches at its top level and the
+    blocks and procs written at its top level use one `$~`. It is `nil`
+    whenever that code runs again, and whenever a handler that nginx runs,
+    outside the Ruby code of another handler, starts or resumes after a wait.
+  - A block or proc made in a method or a class body of that code keeps the
+    `$~` of that scope, and so does a block or proc that a handler made and
+    that the script keeps after the handler ended. Nothing sets that `$~` to
+    `nil` between the handlers that call it.
+
+  To use a value of such a block after a wait, keep it in a variable before
+  the wait.
+
 The `Redis` class was left out of the default build in 2.7.1 and is in it again since 2.7.2 (see "Redis is in the default build again" in [the 2.7.2 release notes](../releases/v2.7.2.md)).
 
 You can also use the classes of the core gems that
 [ngx-mruby-core.gembox](https://github.com/matsumotory/ngx_mruby/blob/master/mrbgems/ngx-mruby-core.gembox) names. They behave as in
 mruby 3.3, which 2.x bundled up to 2.7.22; [mruby3-compat](https://github.com/matsumotory/ngx_mruby/blob/master/mrbgems/mruby3-compat/README.md) lists what differs.
+
+## SimpleHttp and HttpRequest (the https client)
+
+The default build has an HTTP/1.0 client: `HttpRequest`
+([mrbgems/mruby-httprequest](https://github.com/matsumotory/ngx_mruby/tree/v2.x/mrbgems/mruby-httprequest))
+over `SimpleHttp`
+([mrbgems/mruby-simplehttp](https://github.com/matsumotory/ngx_mruby/tree/v2.x/mrbgems/mruby-simplehttp)).
+Its https goes through `PolarSSL::SSL`
+([mrbgems/mruby-polarssl](https://github.com/matsumotory/ngx_mruby/tree/v2.x/mrbgems/mruby-polarssl)),
+which uses the OpenSSL that nginx links. A request blocks the worker until
+the response has been read.
+
+```ruby
+res = HttpRequest.new.get("https://example.com/")
+res.code #=> 200
+res.body
+```
+
+An https request verifies the server certificate: it checks the chain
+against the trusted CAs, and that the certificate was issued for the host of
+the URL. The host is matched against the subjectAltName of the certificate,
+and an IP address in the URL as an IP address. With an OpenSSL older than
+4.1.0, a certificate that has no subjectAltName is matched by its common
+name; OpenSSL 4.1.0 and later do not match the common name by default. When
+the certificate does not pass, the request raises `PolarSSL::SSL::Error`
+with the reason and sends nothing.
+`HttpRequest.new(options)` and `SimpleHttp.new(scheme, host, port, options)`
+take these options for the requests that the object makes:
+
+| Option | Value | Effect |
+|---|---|---|
+| `verify:` | `false` | Turns the check off. |
+| `ca_file:` | The path of a PEM file of CA certificates | Trusts these CAs in the place of the default ones. |
+| `ca_path:` | A directory of CA certificates under their hashed names (as `openssl rehash` makes them), or several separated by `:` | Trusts these CAs in the place of the default ones. |
+
+```ruby
+HttpRequest.new(ca_file: "/etc/nginx/private-ca.pem").get("https://internal.example/")
+HttpRequest.new(verify: false).get("https://self-signed.example/")
+```
+
+A `ca_file:` that cannot be read, and a `ca_path:` directory that is not a
+directory or cannot be read, raise, naming it. Without them, the default CAs
+are chosen as OpenSSL chooses its own: the file is the one that
+`SSL_CERT_FILE` names when the worker's environment has it (the `env`
+directive passes it), else the file that OpenSSL was built with; the
+directories are those that `SSL_CERT_DIR` names when the environment has
+it, else the directory that OpenSSL was built with. The two are chosen
+apart, so `SSL_CERT_FILE` alone still leaves the built-in directory in use.
+A file or directory that one of the variables names and that cannot be read
+raises, naming it; a built-in one is used when it holds certificates. When
+neither variable is set and the built-in file and directory give no
+certificate, the first CA bundle of the common distributions that exists is
+used (`/etc/ssl/certs/ca-certificates.crt`,
+`/etc/pki/tls/certs/ca-bundle.crt` and more). A worker reads them once.
+
+An https response read without a block raises when it is not whole: when it
+is empty, ends inside its header, has `Content-Length` values that disagree
+or one that is not a number, or has a body shorter than its
+`Content-Length`. A response to `HEAD`, the
+1xx, 204 and 304 statuses, a response with `Transfer-Encoding` and a
+response with no `Content-Length` are not checked for the length of their
+body.
+
+`PolarSSL::SSL` sets the same on one connection: `set_hostname(name)`,
+`set_ca_file(path)`, `set_ca_path(path)`, and
+`set_authmode(PolarSSL::SSL::SSL_VERIFY_NONE)` to turn the check off. With
+the check on, `handshake` raises when no host name was set. After
+`handshake` has set up the connection, these setters and `set_socket` raise.
 
 # Kernel Module
 
@@ -394,10 +517,16 @@ Removes a mruby's global variable.
 
 ```ruby
 $a = 1
-Nginx.echo global_variables #=> [:$stdout, :$$, :$/, :$stdin, :$?, :$a, :$stderr, :$1, :$2, :$3, :$4, :$5, :$6, :$7, :$8, :$9]
+Nginx.echo global_variables #=> [:$$, :$?, :$~, :$stdin, :$stderr, :$stdout, :$a]
 Nginx.remove_global_variable :$a
-Nginx.echo global_variables #=> [:$stdout, :$$, :$/, :$stdin, :$?, :$stderr, :$1, :$2, :$3, :$4, :$5, :$6, :$7, :$8, :$9]
+Nginx.echo global_variables #=> [:$$, :$?, :$~, :$stdin, :$stderr, :$stdout]
 ```
+
+`$~` and `$?` belong to the request ([The last match and `$?` belong to
+the request](#the-last-match-and--belong-to-the-request)): they are always
+in the list, and `Nginx.remove_global_variable` sets them to `nil` instead
+of removing them. `$&`, `$1` and the like are in the list once the worker
+has matched; a script reads them from `$~` of its request.
 
 ## Constants
 

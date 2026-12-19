@@ -13,6 +13,8 @@
 
 #include <mruby.h>
 
+#include "ngx_http_mruby_match_state.h"
+
 #define NGX_HTTP_MRUBY_FILTER_START 0
 #define NGX_HTTP_MRUBY_FILTER_READ 1
 #define NGX_HTTP_MRUBY_FILTER_PROCESS 2
@@ -89,6 +91,9 @@ typedef struct ngx_http_mruby_ctx_t {
   // the kind of the handler whose fiber runs now; ngx_mrb_run_fiber sets it
   // for the time a fiber runs
   ngx_http_mruby_handler_kind_t handler_kind;
+  // $~, Regexp.last_match and $? of the request between its handlers
+  // (ngx_http_mruby_match_state.h)
+  ngx_mrb_match_state_t match_state;
 } ngx_http_mruby_ctx_t;
 
 /*
