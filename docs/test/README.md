@@ -44,7 +44,9 @@ can live in files of its own:
   for the https client check: 18245 to 18247 as openssl s_server, 18249 as a
   TLS server in that script that reads a large request body and closes
   gracefully, and 18250 as a TLS server in that script that closes without a
-  close_notify).
+  close_notify, and 18269 by the TLS origin that
+  `test/t/cases/_polarssl_ssl_read_limit.rb` starts in that script for
+  `PolarSSL::SSL#read`).
   Fragments for `stream {}` go
   to `test/conf/conf.d/stream/` (ports 12345 to 12399; 12357 and 12385 to
   12388 are taken by the second nginx; 12393-12396 belong to the independent

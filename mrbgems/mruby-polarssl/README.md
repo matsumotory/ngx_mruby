@@ -34,7 +34,7 @@ the results is uppercase.
 | 19 | `SSL#set_ca_path` | directories of CAs, separated by `:` | `true` |
 | 20 | `SSL#handshake` | none | `true`, or raises `SSL::Error` with the reason; `NetWantRead` or `NetWantWrite` on a socket that is not ready |
 | 21 | `SSL#write` | a String | `true` |
-| 22 | `SSL#read` | the most bytes to read | A String, or `nil` at the end of the data |
+| 22 | `SSL#read` | the most bytes to read | A String of at most that many bytes and at most 16,384, the data of one TLS record; `nil` at the end of the data |
 | 23 | `SSL#bytes_available` | none | The bytes that can be read without waiting |
 | 24 | `SSL#fileno` | none | The descriptor of the socket |
 | 25 | `SSL#close_notify` | none | `true` |

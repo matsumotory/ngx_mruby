@@ -877,6 +877,15 @@ static mrb_value ps_ssl_write(mrb_state *mrb, mrb_value self)
   return mrb_true_value();
 }
 
+/* The most bytes of data that one TLS record holds (2^14, as
+ * SSL3_RT_MAX_PLAIN_LENGTH of OpenSSL). SSL_read returns the data of one
+ * record at most (this module sets up no read pipelining), so a read never
+ * needs a larger area, and the length that it passes to SSL_read stays
+ * within an int. */
+#define PS_SSL_READ_MAX 16384
+
+/* SSL#read(limit): at most limit bytes, and at most PS_SSL_READ_MAX bytes,
+ * of the data that the peer sent; nil at the end of the data. */
 static mrb_value ps_ssl_read(mrb_state *mrb, mrb_value self)
 {
   ps_ssl_t *s;
@@ -894,7 +903,10 @@ static mrb_value ps_ssl_read(mrb_state *mrb, mrb_value self)
     mrb_raise(mrb, E_SSL_ERROR, "no handshake was done");
   }
 
-  area = (char *)mrb_malloc(mrb, limit);
+  if (limit > PS_SSL_READ_MAX) {
+    limit = PS_SSL_READ_MAX;
+  }
+  area = (char *)mrb_malloc(mrb, (size_t)limit);
   ERR_clear_error();
   n = SSL_read(s->ssl, area, (int)limit);
   if (n > 0) {
