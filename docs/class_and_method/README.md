@@ -143,11 +143,11 @@ mruby 3.3, which 2.x bundled up to 2.7.22; [mruby3-compat](https://github.com/ma
 ## SimpleHttp and HttpRequest (the https client)
 
 The default build has an HTTP/1.0 client: `HttpRequest`
-([mrbgems/mruby-httprequest](https://github.com/matsumotory/ngx_mruby/tree/master/mrbgems/mruby-httprequest))
+([mrbgems/mruby-httprequest](https://github.com/matsumotory/ngx_mruby/tree/v2.x/mrbgems/mruby-httprequest))
 over `SimpleHttp`
-([mrbgems/mruby-simplehttp](https://github.com/matsumotory/ngx_mruby/tree/master/mrbgems/mruby-simplehttp)).
+([mrbgems/mruby-simplehttp](https://github.com/matsumotory/ngx_mruby/tree/v2.x/mrbgems/mruby-simplehttp)).
 Its https goes through `PolarSSL::SSL`
-([mrbgems/mruby-polarssl](https://github.com/matsumotory/ngx_mruby/tree/master/mrbgems/mruby-polarssl)),
+([mrbgems/mruby-polarssl](https://github.com/matsumotory/ngx_mruby/tree/v2.x/mrbgems/mruby-polarssl)),
 which uses the OpenSSL that nginx links. A request blocks the worker until
 the response has been read.
 
