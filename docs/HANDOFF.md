@@ -941,8 +941,9 @@
   published at 04:01 JST, without CVE ids:
   - [GHSA-g63m-xgrp-5hxw](https://github.com/matsumotory/ngx_mruby/security/advisories/GHSA-g63m-xgrp-5hxw) (high; v1.19.5 to v2.7.22, fixed in v2.8.0): the https client
     of `SimpleHttp`, `HttpRequest` and `PolarSSL::SSL` did not verify the
-    server certificate. v2.8.0 verifies it on OpenSSL. `next` is not
-    affected: its default build has none of these gems.
+    server certificate. v2.8.0 verifies it on OpenSSL. The advisory says
+    that the pre-releases of v3.0.0 are not affected: their default build
+    has none of these gems.
   - [GHSA-5wcj-q55x-rvjc](https://github.com/matsumotory/ngx_mruby/security/advisories/GHSA-5wcj-q55x-rvjc) (medium; v1.0.0 to v2.7.22, fixed in v2.8.0, and
     v3.0.0-alpha.1 to v3.0.0-rc.2, fixed in v3.0.0-rc.3): `$~`, the
     match variables, `Regexp.last_match` and `$?` were shared by the
@@ -956,9 +957,9 @@
     in `AGENTS.md`, and the row of 2026-12-13 under "Decisions").
   - [GHSA-ff5w-v76m-56wg](https://github.com/matsumotory/ngx_mruby/security/advisories/GHSA-ff5w-v76m-56wg) (high; v2.6.0 to v2.7.22, fixed in v2.8.0): the end of a
     subrequest after its handler had ended resumed a fiber that the GC may
-    have freed. v3.0.0-rc.3 has its own fix for the waits whose
-    `Fiber.yield` raised (`test/t/cases/async_failed_wait.rb`), and the
-    advisory names no version of v3.
+    have freed. The advisory says that the pre-releases of v3.0.0 are not
+    affected: they resume the fiber of a handler only while that fiber
+    still waits.
   The private fork, with the pull requests of the fixes and their
   records, is deleted with the publication; the comparisons of
   performance that they recorded are in the body of
