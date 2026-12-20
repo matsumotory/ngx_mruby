@@ -2203,7 +2203,7 @@ mcp = Nginx::MCP::Request.current
 ok = mcp.check(["2026-07-28"])
 principal = r.store[:principal].to_s   # set by the handler that validated the token
 ok = ok && Nginx::MCP::Limit.new("mcp_limits", 5, 3600).check(principal, mcp)
-ok = ok && Nginx::MCP::Repeat.new("mcp_limits", 2, 60).check(principal, mcp)
+ok = ok && Nginx::MCP::Repeat.new("mcp_repeats", 2, 60).check(principal, mcp)
 Nginx::MCP::Cache.new("mcp_cache").serve(mcp, r.headers_in["Authorization"]) if ok
 ```
 
@@ -2221,7 +2221,7 @@ keeps a SHA-256 of them, and `log_variables` assigns no value of them.
 | `Nginx::MCP::UNSUPPORTED_PROTOCOL_VERSION` | -32022 | `UnsupportedProtocolVersionError` of MCP |
 | `Nginx::MCP::LIMIT_EXCEEDED` | -31001 | `Nginx::MCP::Limit` refused the call |
 | `Nginx::MCP::REPEATED_CALL` | -31002 | `Nginx::MCP::Repeat` refused the call |
-| `Nginx::MCP::SERVICE_UNAVAILABLE` | -31003 | `Nginx::MCP.unavailable` answered: the service did not answer in time, could not be reached, or is taken down |
+| `Nginx::MCP::SERVICE_UNAVAILABLE` | -31003 | `Nginx::MCP.unavailable` answered (the service did not answer in time, could not be reached, or is taken down), or `Nginx::MCP::Limit` could not count the call because its zone was full (503) |
 
 MCP 2026-07-28 reserves the codes from -32020 to -32099 for its own errors
 and asks that other codes be allocated outside the range that JSON-RPC 2.0

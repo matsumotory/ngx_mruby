@@ -138,7 +138,9 @@ class Nginx
         state = store[STORE_CACHE]
         message = begin
                     if r.content_type.to_s.start_with?('text/event-stream')
-                      sse_message(body.data, req.id)
+                      # nil when the reader could not keep the body
+                      data = body.data
+                      data && sse_message(data, req.id)
                     else
                       # The result is read whole only for an answer that the
                       # cache may keep: a JSON-RPC response without an error
