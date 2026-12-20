@@ -762,9 +762,10 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   (for example `sh test.sh --with-openssl-src=/path/to/openssl`).
 - Headers in `src/` are not make dependencies: after editing a `.h`, `touch` the
   `.c` files that include it. The one header that is a dependency of every
-  object is `mruby/presym/id.h`, which the build of mruby writes again when
-  its symbols change (`config.in`): a build directory configured before that
-  dependency was added gets it when nginx is configured again ("Testing" in
+  object of the addons (ngx_mruby and ngx_devel_kit) is `mruby/presym/id.h`,
+  which the build of mruby writes again when its symbols change
+  (`config.in`): a build directory configured before that dependency was
+  added gets it when nginx is configured again ("Testing" in
   `docs/test/README.md`).
 - `test.sh` adds `-DMRB_GC_STRESS` to `NGX_MRUBY_CFLAGS`. An existing mruby build is
   not rebuilt when only these flags change; use a separate worktree/checkout for
