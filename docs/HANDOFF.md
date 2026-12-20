@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-20 (15:08 JST)
+## State as of 2026-12-20 (15:36 JST)
 
 - Heads: `master` is `a09837ce1`, the merge of
   [#1027](https://github.com/matsumotory/ngx_mruby/pull/1027) (2026-12-20 08:00 JST),
@@ -167,7 +167,14 @@
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
   all below. `next` is the merge of
-  [#1031](https://github.com/matsumotory/ngx_mruby/pull/1031), which
+  [#1032](https://github.com/matsumotory/ngx_mruby/pull/1032), which
+  writes the decisions of 2026-12-20 into the plan, `AGENTS.md` and this
+  file: four AI gateway capabilities before `v3.0.0-rc.4` (step 9 of
+  section 6 and item 20 of section 7 of the plan, and the proposal
+  `docs/proposals/mcp-gateway.md`), v3.0.0 two weeks after the last
+  release candidate, and fixes of third-party gems in their copies under
+  `mrbgems/`. Before it, `917af604d`, the merge of
+  [#1031](https://github.com/matsumotory/ngx_mruby/pull/1031) (2026-12-20 15:23 JST), which
   gives in this file the reason why the pull request to mruby/mruby
   prepared for the line of `mruby/src/vm.c` of GHSA-2v3f-v5p6-xw28 waits:
   it is not established that upstream mruby wants the change for its own
