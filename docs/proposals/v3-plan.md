@@ -1293,6 +1293,14 @@ amendment of the last bullet of item 19 were adopted on 2026-12-20.
   JWKS), https://developer.konghq.com/ai-gateway/policies/ai-semantic-cache/,
   https://docs.litellm.ai/docs/proxy/guardrails/quick_start,
   https://zuplo.com/blog/remote-mcp-server-rug-pull (2026-06-16),
+  and the MCP gateway products named in item 20:
+  https://agentgateway.dev/docs/standalone/latest/mcp/mcp-authz/,
+  https://github.com/microsoft/mcp-gateway,
+  https://github.com/IBM/mcp-context-forge,
+  https://developer.konghq.com/plugins/ai-mcp-proxy/,
+  https://developers.cloudflare.com/cloudflare-one/access-controls/ai-controls/mcp-portals/,
+  https://theagentrouter.ai/docs/capabilities/mcp/,
+  https://doc.traefik.io/traefik-hub/mcp-gateway/mcp,
   https://github.com/openresty/lua-nginx-module/blob/master/README.markdown
   (`body_filter_by_lua_block`, `ngx.location.capture`),
   https://nginx.org/en/docs/http/ngx_http_js_module.html (`js_body_filter`),

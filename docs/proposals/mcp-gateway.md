@@ -105,10 +105,16 @@ handler chooses:
 
 ### 3.4 Pinning the answer of `tools/list`
 
-- A body reader reads the answer of `tools/list`. The answer is either
-  `application/json` or an SSE stream (`text/event-stream`); for a stream,
-  the gem takes the JSON-RPC response from the `data:` lines of its event
-  in Ruby. The location sets `proxy_set_header Accept-Encoding "";`, so
+- A body reader reads the answer of `tools/list`. Only an answer counts
+  that the backend gave with 200 to a request that passed the checks of
+  sections 3.1 and 3.3, and whose JSON-RPC response has `result.tools`.
+  Any other response (a refusal of the gem, a 502 of nginx, a JSON-RPC
+  error of the backend) changes no record and no mark, so that a malformed
+  request of one client cannot stop the calls of another.
+- The answer is either `application/json` or an SSE stream
+  (`text/event-stream`). In a stream, notifications may come before the
+  response; the gem takes, from the `data:` lines in Ruby, the event whose
+  JSON-RPC message has `result` or `error` and the `id` of the request. The location sets `proxy_set_header Accept-Encoding "";`, so
   that the answer is not compressed, and a `max_size=` of the body reader
   above the answers that it expects.
 - For each tool it takes the definition (`name`, `title`, `description`,
@@ -125,12 +131,22 @@ handler chooses:
   A tool whose digest changed is marked as stopped.
 - Each page of a paginated answer (`nextCursor`) is read and pinned on its
   own.
-- When an answer cannot be read (larger than `max_size`, compressed, not
-  JSON), the backend is marked as unread, and its `tools/call` requests are
-  refused until an answer of `tools/list` has been read.
-- A `tools/call` of a stopped tool, of a tool that no answer has shown, or
-  of an unread backend is answered with 403 and a JSON-RPC error body, as
-  in section 3.3.
+- When such an answer with 200 cannot be read (larger than `max_size`,
+  compressed, not JSON), the backend is marked as unread, its
+  `tools/call` requests are refused until an answer of `tools/list` has
+  been read, and the gem logs the reason: the configuration
+  (`max_size=`, `Accept-Encoding`) has to be corrected.
+- A `tools/call` of a stopped tool or of an unread backend is answered
+  with 403 and a JSON-RPC error body, as in section 3.3.
+- A `tools/call` of a tool that no answer has shown is answered with 400
+  and -32020 (`HeaderMismatch`): without the definition, the gem cannot
+  check the `Mcp-Param-*` headers, and on that error the specification
+  asks a client to call `tools/list` again and retry. The answer of that
+  `tools/list` records the tool. This is also how the records come back
+  after a restart of nginx, which empties the shared dictionary (a reload
+  keeps a zone of the same name and size). The zone is configured without
+  `evict` and sized for the tools, so that no record is dropped while
+  nginx runs.
 - The operator accepts a change by clearing the mark, with a helper of the
   gem.
 - The body reader runs its code at the end of the response, before the
@@ -182,6 +198,10 @@ tenants and read and write mock tools behind a stand-in MCP server:
   `tools/call` of that tool is refused, with an answer of `tools/list` in
   JSON and with one in an SSE stream.
 - An allowed call reaches the allowed backend, once.
+- A malformed `tools/list` of one client, and an error answer of the
+  backend, do not stop an allowed `tools/call` of another client.
+- After the records are emptied, a `tools/call` is answered with 400 and
+  -32020, and the call succeeds after a new `tools/list`.
 - A 401 carries `resource_metadata`.
 
 ## 6. Documentation and measurement in the implementing pull request
