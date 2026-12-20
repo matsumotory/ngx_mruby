@@ -6,16 +6,23 @@ item 20 of section 7 of [the v3 plan](v3-plan.md) adds before
 groups, built in this order: part A (section 3), for operators who run
 their own MCP service behind nginx, and then part B (section 4), for
 operators who put nginx in front of MCP servers that others run. The form
-and the scope below are decided; nothing of it is implemented. Part A
-serves the uses [loop and burst protection](edge-control.md#mcp-burst-control)
-and [interaction trajectories](edge-control.md#mcp-trajectory-logging) of
-the ledger, part B the use
-[MCP tool authorization and tenant validation](edge-control.md#mcp-tool-authorization);
-their statuses change when a test runs their recipes.
+and the scope below are decided. Part A is on `next` since #1034: the gem
+`mrbgems/mcp`, its test (`test/t/cases/mcp_gateway.rb`), the guide
+[Protect an MCP service with nginx](../guides/mcp-gateway.md) and the
+reference [Nginx::MCP](../class_and_method/README.md#nginxmcp-module),
+which fix the names of the methods and the codes -31001 (the limit of
+section 3.2), -31002 (the repeated calls of section 3.3) and -31003 (the
+answers of section 3.6). The uses
+[loop and burst protection](edge-control.md#mcp-burst-control) and
+[interaction trajectories](edge-control.md#mcp-trajectory-logging) of the
+ledger are at `next`. Part B serves the use
+[MCP tool authorization and tenant validation](edge-control.md#mcp-tool-authorization),
+whose status changes when a test runs its recipe. The proposal moves to
+`archive/` with the pull request of part B.
 
-Next step: the pull request that adds part A, with its test (section
-3.7) and the documents of section 6. It waits for nothing: every feature
-that it builds on is on `next`.
+Next step: the pull request that adds part B (section 4), with its test
+(section 4.5) and the documents of section 6. It waits for nothing: it
+builds on part A and on what `next` has.
 
 ## 1. What it is for
 
@@ -94,7 +101,10 @@ states only the policy.
 - The tool of a request of revision 2026-07-28 is taken from `Mcp-Method`
   and `Mcp-Name`, which section 3.1 has checked; for an older revision it
   is taken from the body. The principal is the subject of the verified
-  token: a variable that `auth_request` set, or `Nginx::Request#store`.
+  token, which a handler before the check keeps in `Nginx::Request#store`
+  or passes on: `auth_request` runs after the mruby access handlers, so its
+  variables are not set when the check runs (the guide validates the token
+  with `Nginx::Async::HTTP.sub_request` in the access handler).
 - The calls are counted per principal and tool in a shared dictionary, so
   that every worker of one nginx counts together.
 - Above the limit, the answer is 429 with the headers `RateLimit` and

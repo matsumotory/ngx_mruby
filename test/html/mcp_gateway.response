@@ -1,0 +1,4 @@
+HTTP/1.1 400 Bad Request
+Content-Type: application/json
+
+{"jsonrpc":"2.0","id":1,"error":{"code":-32020,"message":"Header mismatch: the header Mcp-Name does not match the body"}}

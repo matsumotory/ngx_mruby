@@ -33,8 +33,10 @@ errors and cancellation behavior.
 An MCP gateway is not automatically an OAuth server or an MCP tool-discovery
 aggregator.
 
-[The MCP design](mcp-gateway.md) specifies the first mock recipe and protocol
-revision. Three transports need distinct compatibility tests: Streamable HTTP
+[Protect an MCP service with nginx](mcp-gateway.md) runs the first recipes
+for Streamable HTTP of 2026-07-28: the check of the headers against the
+body, a limit per principal and tool, the refusal of repeated calls, a
+cache of `tools/list` and a record without the values of the arguments. Three transports need distinct compatibility tests: Streamable HTTP
 of 2026-07-28, the Streamable HTTP revisions 2025-03-26 to 2025-11-25 (with
 `Mcp-Session-Id`, a GET stream and `Last-Event-ID`), and the older HTTP+SSE.
 Do not retry a modifying MCP tool call or forward a token to a different audience.
