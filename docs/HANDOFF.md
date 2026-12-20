@@ -180,7 +180,8 @@
   time, and a nightly cell under valgrind measured 175 ms), and the soak
   scenario `agent_first_byte` gives up the silent mock after 10 ms (2 ms
   before, which a busy machine also reached at all eight attempts at the
-  next server), so that its requests take about 30 ms each. Before it,
+  next server); with the deadline and the 15 ms of the response after its
+  header, its requests now take about 30 ms each. Before it,
   `30815b982`, the merge of
   [#1034](https://github.com/matsumotory/ngx_mruby/pull/1034) (2026-12-20 20:03 JST), which
   adds part A of the MCP gateway parts (`docs/proposals/mcp-gateway.md`,
