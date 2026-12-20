@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-20 (14:27 JST)
+## State as of 2026-12-20 (15:08 JST)
 
 - Heads: `master` is `a09837ce1`, the merge of
   [#1027](https://github.com/matsumotory/ngx_mruby/pull/1027) (2026-12-20 08:00 JST),
@@ -167,7 +167,12 @@
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
   all below. `next` is the merge of
-  [#1030](https://github.com/matsumotory/ngx_mruby/pull/1030), which
+  [#1031](https://github.com/matsumotory/ngx_mruby/pull/1031), which
+  gives in this file the reason why the pull request to mruby/mruby
+  prepared for the line of `mruby/src/vm.c` of GHSA-2v3f-v5p6-xw28 waits:
+  it is not established that upstream mruby wants the change for its own
+  users. Before it, `0a8a39d62`, the merge of
+  [#1030](https://github.com/matsumotory/ngx_mruby/pull/1030) (2026-12-20 14:43 JST), which
   records in this file that the line of `mruby/src/vm.c` of
   GHSA-2v3f-v5p6-xw28 stays in `mruby/` until a release of mruby has the
   fix, and that the pull request to mruby/mruby prepared for it waits for
