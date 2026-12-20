@@ -1060,10 +1060,13 @@ amendment of the last bullet of item 19 were adopted on 2026-12-20.
     - Rationale, from a survey of primary sources on 2026-12-20 (section 9):
       - Most model API and MCP gateways offer external guardrails, a
         semantic cache and the validation of tokens. Each needs a call
-        from the gateway to another service or the verification of a
-        signature. On `next`, `sub_request` takes only a location and
-        query arguments, and no bundled gem verifies a JWT, so none of
-        them can be built on it yet.
+        from the gateway to another service with a request body, or the
+        verification of a signature. On `next`, Ruby calls another service
+        only through `sub_request`, a GET with query arguments to a
+        location, and a token is validated only by another service through
+        `auth_request`; no bundled gem verifies a JWT in Ruby. A call from
+        Ruby with a method, a body and headers, and the verification of a
+        signature in Ruby, are what these features miss.
       - The body filters of OpenResty (`body_filter_by_lua`), njs
         (`js_body_filter`), Envoy (the Lua filter's `bodyChunks()`) and
         Pingora (`response_body_filter`) give a script the chunks of the
@@ -1072,8 +1075,11 @@ amendment of the last bullet of item 19 were adopted on 2026-12-20.
         the events in C, so Ruby can change whole events without framing
         them itself.
       - Pinning the answer of `tools/list` and refusing a tool whose
-        definition changed is not a standard feature of the MCP gateway
-        products surveyed.
+        definition changed is not a standard feature in the documentation
+        of the MCP gateway products surveyed (agentgateway, Microsoft
+        mcp-gateway, IBM ContextForge, Kong AI MCP Proxy, Cloudflare MCP
+        Server Portals, Agent Router, Traefik Hub); Zuplo writes that its
+        MCP gateway does not do it today.
       - v2 does not get these capabilities: the v2 line takes no new
         features (section 5), and (a) and (c) build on the request body
         read, the body reader, the event filter and the request store,
@@ -1282,6 +1288,7 @@ amendment of the last bullet of item 19 were adopted on 2026-12-20.
   https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http,
   https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization,
   https://modelcontextprotocol.io/specification/2026-07-28/server/tools,
+  https://modelcontextprotocol.io/specification/2026-07-28/schema,
   https://developer.konghq.com/plugins/ai-mcp-oauth2/ (introspection or
   JWKS), https://developer.konghq.com/ai-gateway/policies/ai-semantic-cache/,
   https://docs.litellm.ai/docs/proxy/guardrails/quick_start,
