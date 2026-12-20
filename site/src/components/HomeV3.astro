@@ -32,6 +32,7 @@ const docsGroups = [
     ['/guides/upstream-headers/', ja ? '転送先に送るヘッダ' : 'Upstream request headers'],
     ['/guides/body-reader/', ja ? 'レスポンスボディ全体' : 'Whole response bodies'],
     ['/guides/mcp-gateway/', ja ? 'MCPのサービスを守る' : 'Protecting an MCP service'],
+    ['/guides/mcp-tool-authorization/', ja ? 'MCPのツールを認可する' : 'Authorizing MCP tools'],
     ['/guides/pattern-matching/', ja ? 'mruby 4.1のパターンマッチ' : 'Pattern matching in mruby 4.1'],
   ] },
 ];
@@ -101,7 +102,7 @@ const docsGroups = [
       <a href={prefix + '/guides/proxy-examples/'}>{ja ? 'nginxとRubyの設定例' : 'nginx and Ruby examples'}</a>
       <a href={prefix + '/guides/agent-proxy/'}>{ja ? '対応APIと同時リクエスト数の制限' : 'Supported APIs and concurrency limits'}</a>
     </nav>
-    <p class="roadmap-note">{ja ? 'エージェントが使うMCPツールの認可は計画段階です。' : 'Authorization for agents calling MCP tools is planned.'} <a href={prefix + '/guides/edge-control/'}>{ja ? '開発計画' : 'Gateway roadmap'}</a></p>
+    <p class="roadmap-note">{ja ? 'エージェントが使うMCPツールの認可は開発版にあり、プレリリースにはまだ入っていません。' : 'Authorization for agents calling MCP tools is in the development branch, not yet in a pre-release.'} <a href={prefix + '/guides/edge-control/'}>{ja ? '開発計画' : 'Gateway roadmap'}</a></p>
   </section>
 
   <section class="home-section" aria-labelledby="install-title">

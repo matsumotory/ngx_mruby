@@ -36,7 +36,12 @@ aggregator.
 [Protect an MCP service with nginx](mcp-gateway.md) runs the first recipes
 for Streamable HTTP of 2026-07-28: the check of the headers against the
 body, a limit per principal and tool, the refusal of repeated calls, a
-cache of `tools/list` and a record without the values of the arguments. Three transports need distinct compatibility tests: Streamable HTTP
+cache of `tools/list` and a record without the values of the arguments.
+[Authorize MCP tools per tenant](mcp-tool-authorization.md) runs the recipe
+of MCP tool authorization in front of the servers of two tenants: the tools
+that each profile may call, the refusal of a request that names another
+tenant, the stop of a tool whose definition changed in the answer of
+`tools/list`, and the gateway's own token toward each server. Three transports need distinct compatibility tests: Streamable HTTP
 of 2026-07-28, the Streamable HTTP revisions 2025-03-26 to 2025-11-25 (with
 `Mcp-Session-Id`, a GET stream and `Last-Event-ID`), and the older HTTP+SSE.
 Do not retry a modifying MCP tool call or forward a token to a different audience.

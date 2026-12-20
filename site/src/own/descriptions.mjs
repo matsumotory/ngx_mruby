@@ -38,6 +38,7 @@ const topics = {
   'guides/event-filter': ['Read token usage from server-sent events while nginx relays a model response.', 'nginxがモデルの応答を中継する間に、SSEのイベントからトークン数を読み取ります。'],
   'guides/first-byte-deadline': ['Set a timeout for an upstream to start responding, independently of gaps in a stream.', 'ストリームの途中で通信が途切れる時間とは別に、転送先が応答を始めるまでの時間を制限します。'],
   'guides/mcp-gateway': ['Check MCP headers, limit calls per caller and tool, cache tools/list and log each call in front of an MCP service.', 'MCPのサービスの前で、ヘッダを照合し、呼ぶ側とツールごとの回数を制限し、tools/listをキャッシュし、呼び出しをログに残します。'],
+  'guides/mcp-tool-authorization': ['Decide which tenant may call which MCP tool, refuse a switch of tenant and stop a tool whose definition changed, in front of MCP servers.', 'MCPサーバーの前で、テナントごとに呼べるツールを判断し、別のテナントの指定を拒否し、定義が変わったツールを止めます。'],
   'guides/observability': ['Trace nginx requests with OpenTelemetry and record token counts on a request span.', 'OpenTelemetryでnginxの処理を追跡し、リクエストのspanにトークン数を記録します。'],
   'guides/pattern-matching': ['Route requests using pattern matching in mruby 4.1.', 'mruby 4.1のパターンマッチを使って、nginxで受け取ったリクエストを振り分けます。'],
   'guides/rate-limit': ['Limit requests per API key and count requests across nginx workers.', 'APIキーごとにリクエスト数を制限し、複数のnginxワーカーでリクエスト数を集計します。'],

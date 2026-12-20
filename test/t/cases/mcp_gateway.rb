@@ -1,5 +1,5 @@
 # The MCP gateway parts, part A (Nginx::MCP, mrbgems/mcp): the acceptance
-# test of section 3.7 of docs/proposals/mcp-gateway.md and the sample of
+# test of section 3.7 of docs/proposals/archive/mcp-gateway.md and the sample of
 # docs/guides/mcp-gateway.md. Config: test/conf/conf.d/104-mcp-gateway.conf
 # (the gateway on port 18239, the stand-in of the MCP service on 18243) and
 # test/conf/workers/mcp_limit.conf (the mode "mcp_limit" of
