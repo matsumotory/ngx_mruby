@@ -813,6 +813,16 @@ test configuration with an "unknown directive" error. After changing
 (`build/nginx-X.Y.Z` of the new version, or `build_dynamic/`), and configures
 nginx there when that file is missing in it.
 
+A build with `ONLY_BUILD_NGX_MRUBY` compiles the sources of ngx_mruby again
+when the build of mruby numbers its symbols again, after a symbol was added
+to or removed from an `mrblib/` of `mrbgems/` for example: `config.in` makes
+the objects depend on `mruby/presym/id.h`, which mruby writes again only
+when its symbols change. Other headers are not dependencies (`touch` the
+`.c` files that include a header that you edited). A build directory whose
+nginx was configured before `config.in` added the dependency does not have
+it in `objs/Makefile`: remove that file as above and run `test.sh` once
+without `ONLY_BUILD_NGX_MRUBY`.
+
 To run nginx under valgrind, set the environment variable `NGINX_RUNNER`:
 
 ```console
