@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-20 (08:40 JST)
+## State as of 2026-12-20 (14:27 JST)
 
 - Heads: `master` is `a09837ce1`, the merge of
   [#1027](https://github.com/matsumotory/ngx_mruby/pull/1027) (2026-12-20 08:00 JST),
@@ -167,7 +167,12 @@
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
   all below. `next` is the merge of
-  [#1029](https://github.com/matsumotory/ngx_mruby/pull/1029), which
+  [#1030](https://github.com/matsumotory/ngx_mruby/pull/1030), which
+  records in this file that the line of `mruby/src/vm.c` of
+  GHSA-2v3f-v5p6-xw28 stays in `mruby/` until a release of mruby has the
+  fix, and that the pull request to mruby/mruby prepared for it waits for
+  a new decision. Before it, `d5d6bcf92`, the merge of
+  [#1029](https://github.com/matsumotory/ngx_mruby/pull/1029) (2026-12-20 08:51 JST), which
   brings `master` at `a09837ce1` (#1027) into `next`: it adds the notes of
   v2.8.1 (`docs/releases/v2.8.1.md` and its Japanese version), keeps
   `MODULE_VERSION` 3.0.0, and leaves out the changes of mruby-simplehttp
