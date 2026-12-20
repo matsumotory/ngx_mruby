@@ -177,7 +177,9 @@
   makes two tests stop depending on how busy the machine is: the cases of
   `test/t/cases/async_failed_wait.rb` take a second sleep of 200 ms as
   slept from 100 ms (180 ms before; nginx arms the timer from its cached
-  time, and a nightly cell under valgrind measured 175 ms), and the soak
+  time, and a nightly cell under valgrind measured 175 ms), and the three
+  that slept 300 ms and took 250 ms as slept now sleep 400 ms and take
+  300 ms, so that each leaves 100 ms for that difference; and the soak
   scenario `agent_first_byte` gives up the silent mock after 10 ms (2 ms
   before, which a busy machine also reached at all eight attempts at the
   next server); with the deadline and the 15 ms of the response after its
