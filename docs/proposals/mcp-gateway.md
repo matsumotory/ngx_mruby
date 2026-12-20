@@ -6,7 +6,7 @@ item 20 of section 7 of [the v3 plan](v3-plan.md) adds before
 groups, built in this order: part A (section 3), for operators who run
 their own MCP service behind nginx, and then part B (section 4), for
 operators who put nginx in front of MCP servers that others run. The form
-and the scope below are decided. Part A is on `next` since #PRNUM: the gem
+and the scope below are decided. Part A is on `next` since #1034: the gem
 `mrbgems/mcp`, its test (`test/t/cases/mcp_gateway.rb`), the guide
 [Protect an MCP service with nginx](../guides/mcp-gateway.md) and the
 reference [Nginx::MCP](../class_and_method/README.md#nginxmcp-module),
