@@ -907,7 +907,7 @@ ngx_mrubyは、ハンドラで発生した例外を`error`のレベルでログ�
 
 | シナリオ | モック | クライアント |
 |---|---|---|
-| `agent_first_byte` | `--silent`。どのリクエストにも応答しない。`mruby_upstream_first_byte_timeout 2ms`がモックへの試行を打ち切り、`proxy_next_upstream timeout`がリクエストをupstreamブロックの次のサーバーへ送る。次のサーバーは同じnginxのserverで、ヘッダを送ってからレスポンスを終えるまでに、2msより長い5msかかる | keep-alive。すべてのレスポンスが1バイトも違わないことを比べる |
+| `agent_first_byte` | `--silent`。どのリクエストにも応答しない。`mruby_upstream_first_byte_timeout 10ms`がモックへの試行を打ち切り、`proxy_next_upstream timeout`がリクエストをupstreamブロックの次のサーバーへ送る。次のサーバーは同じnginxのserverで、ヘッダを送ってからレスポンスを終えるまでに、10msより長い15msかかる | keep-alive。すべてのレスポンスが1バイトも違わないことを比べる |
 
 このほかに、`test/soak/nginx.event.conf`の`/v1/responses/events`と`/v1/responses/oversize`を使うシナリオが2つあります。同じ理由で、このテンプレートも独立しています(下の「性能の比較に入れたSSEのイベントフィルタのシナリオ」を参照してください)。
 
@@ -946,7 +946,7 @@ keep-aliveのクライアントは、`SOAK_CONCURRENCY`個の接続です。各�
 
 `agent_upstream_reset`は、`error`のレベルの行を2つ許します。どちらも、モックの`/v1/messages`へのupstreamの接続についての行です。1つ目は`recv() failed (104: Connection reset by peer)`です。nginxは、upstreamの接続のエラーを`error`のレベルで、クライアントの接続のエラーを`info`のレベルでログに書きます。2つ目は`upstream prematurely closed connection`です。バッファリングしないモードで、upstreamがレスポンスの途中で接続を閉じると、nginxはこの行を書きます。これまでの実行で現れたのは1つ目だけです。その行の動作の部分は、「while reading upstream」か「while sending to client」でした。`agent_client_abort`は、`warn`以上のレベルでは何もログに書きません。
 
-`agent_first_byte`は、`upstream timed out (110: Connection timed out) while reading response header from upstream`の行を許します。nginxが、リクエストごとに打ち切る試行について書く行です。タイムアウトを2 msにすると、その間システムがワーカーを動かさなかったときは、次のサーバーへの試行もタイムアウトします。そのため、upstreamブロックには次のサーバーを8回書いてあります。aarch64で、22001個のリクエストを送る実行を10回行いました(2026-11-30)。そのうち5回は、別のビルドと同時に動かしました。次のサーバーへの試行が打ち切られたのは、実行ごとに0回から142回です。どのリクエストにもレスポンスが届きました。
+`agent_first_byte`は、`upstream timed out (110: Connection timed out) while reading response header from upstream`の行を許します。nginxが、リクエストごとに打ち切る試行について書く行です。次のサーバーは同じワーカーのserverなので、nginxがそのサーバーを選んでからヘッダが届くまでに、ワーカーのイベントループが何回か回ります。nginxは、キャッシュした時刻から期限を数えます。その時刻は、サーバーを選んだ時点より前のことがあります。期限を2 msにしていたときは、混んだマシンで次のサーバーへの8回の試行がすべて打ち切られ、リクエストが504になりました(x86-64のランナーで動いた`test.yml`の夜間のrun 49940202964と、linux/arm64の`ubuntu:22.04`のコンテナでの実行)。いまの期限は10 msです。システムがワーカーを動かさない時間に備えて、upstreamブロックには次のサーバーを8回書いてあります。linux/arm64の`ubuntu:22.04`のコンテナで22001個のリクエストを送った実行では(2026-12-20)、次のサーバーへの試行が6回打ち切られ、6回とも同じ1秒の間でした。どのリクエストにもレスポンスが届きました。次のサーバーのレスポンスは、最初の1 KBをすぐに送り、残りを15 ms後に送ります(`limit_rate 64k`)。そのため、ヘッダの後に期限より長くかかります。
 
 ### TCPのsleepを測る
 
@@ -1010,7 +1010,7 @@ $ ONLY_RUN=1 sh test/soak/run.sh                       # run without building
 $ ONLY_RUN=1 SOAK_SCENARIOS=sleep,disconnect SOAK_N=100000 sh test/soak/run.sh
 ```
 
-最初の実行には数分かかります。gemをクローンし、mrubyとnginxをビルドするからです。シナリオの実行には約2分かかり、aarch64のコンテナでは、そのうち`agent_*`のシナリオが約70秒です。この70秒のうち、`agent_first_byte`が25秒、`agent_event_filter`と`agent_event_oversize`がそれぞれ10秒です。`agent_json_read_file`には、さらに約2分かかります。64 KBのボディが一時ファイルを通るので、ハンドラで`body_json`を呼んでも呼ばなくても、1つのリクエストに約6 msかかります。メモリのテーブルには、シナリオごとに`VmRSS`、`Pss`、`Private_Dirty`の3つのレコードがあり、各サンプルの値をkBで、傾きをリクエストあたりのバイト数で示します。その下の結果のテーブルには、シナリオごとに1つのレコードがあります。ある値がサンプルの間で違うときは、すべての値を`/`で区切って示し、その理由をテーブルの下に挙げます。ログは`build_soak/nginx/soak/logs/`にあり、`error.<scenario>.log`、`stderr.<scenario>.log`、`mock.<scenario>.log`、`soak.log`の4種類です。`mock.<scenario>.log`は、`agent_*`のシナリオでモックのLLMが出力したもので、`soak.log`は`soak.rb`が出力した内容の記録です。
+最初の実行には数分かかります。gemをクローンし、mrubyとnginxをビルドするからです。linux/arm64の`ubuntu:22.04`のコンテナでは(2026-12-20)、シナリオの実行に約3分かかり、そのうち`agent_*`のシナリオが約130秒です。この130秒のうち、`agent_first_byte`が84秒、`agent_event_filter`と`agent_event_oversize`がそれぞれ9秒です。`agent_first_byte`のリクエストは、10 msの期限と15 msのレスポンスのために、1つに約30 msかかります。`agent_json_read_file`には、さらに約2分かかります。64 KBのボディが一時ファイルを通るので、ハンドラで`body_json`を呼んでも呼ばなくても、1つのリクエストに約6 msかかります。メモリのテーブルには、シナリオごとに`VmRSS`、`Pss`、`Private_Dirty`の3つのレコードがあり、各サンプルの値をkBで、傾きをリクエストあたりのバイト数で示します。その下の結果のテーブルには、シナリオごとに1つのレコードがあります。ある値がサンプルの間で違うときは、すべての値を`/`で区切って示し、その理由をテーブルの下に挙げます。ログは`build_soak/nginx/soak/logs/`にあり、`error.<scenario>.log`、`stderr.<scenario>.log`、`mock.<scenario>.log`、`soak.log`の4種類です。`mock.<scenario>.log`は、`agent_*`のシナリオでモックのLLMが出力したもので、`soak.log`は`soak.rb`が出力した内容の記録です。
 
 `test.sh`が止めるのは、自分が起動したnginxだけです。説明は上の「nginxを止める」にあります。また、`test.sh`のポートは、ソークテストのポートとは重なりません。
 

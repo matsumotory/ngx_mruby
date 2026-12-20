@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-20 (16:45 JST)
+## State as of 2026-12-20 (20:20 JST)
 
 - Heads: `master` is `d4bb58cbd`, the merge of
   [#1033](https://github.com/matsumotory/ngx_mruby/pull/1033) (2026-12-20 16:20 JST),
@@ -173,7 +173,16 @@
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
   all below. `next` is the merge of
-  [#1034](https://github.com/matsumotory/ngx_mruby/pull/1034), which
+  [#1035](https://github.com/matsumotory/ngx_mruby/pull/1035), which
+  makes two tests stop depending on how busy the machine is: the cases of
+  `test/t/cases/async_failed_wait.rb` take a second sleep of 200 ms as
+  slept from 100 ms (180 ms before; nginx arms the timer from its cached
+  time, and a nightly cell under valgrind measured 175 ms), and the soak
+  scenario `agent_first_byte` gives up the silent mock after 10 ms (2 ms
+  before, which a busy machine also reached at all eight attempts at the
+  next server), so that its requests take about 30 ms each. Before it,
+  `30815b982`, the merge of
+  [#1034](https://github.com/matsumotory/ngx_mruby/pull/1034) (2026-12-20 20:03 JST), which
   adds part A of the MCP gateway parts (`docs/proposals/mcp-gateway.md`,
   step 9(a) of the plan): `Nginx::MCP`, a gem of Ruby in the default build
   (`mrbgems/mcp`), with the check of the MCP headers against the JSON-RPC
