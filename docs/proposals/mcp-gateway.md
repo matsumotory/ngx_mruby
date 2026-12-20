@@ -101,7 +101,10 @@ states only the policy.
 - The tool of a request of revision 2026-07-28 is taken from `Mcp-Method`
   and `Mcp-Name`, which section 3.1 has checked; for an older revision it
   is taken from the body. The principal is the subject of the verified
-  token: a variable that `auth_request` set, or `Nginx::Request#store`.
+  token, which a handler before the check keeps in `Nginx::Request#store`
+  or passes on: `auth_request` runs after the mruby access handlers, so its
+  variables are not set when the check runs (the guide validates the token
+  with `Nginx::Async::HTTP.sub_request` in the access handler).
 - The calls are counted per principal and tool in a shared dictionary, so
   that every worker of one nginx counts together.
 - Above the limit, the answer is 429 with the headers `RateLimit` and

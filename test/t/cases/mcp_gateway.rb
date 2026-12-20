@@ -73,12 +73,21 @@ MCP_SENT = [File.exist?(MCP_LOG) ? File.read(MCP_LOG).count("\n") : 0]
 def mcp_raw(path, body, fields)
   MCP_SENT[0] += 1
   head = "POST #{path} HTTP/1.1\r\nHost: 127.0.0.1:18239\r\n"
-  fields.each { |name, value| head += "#{name}: #{value}\r\n" unless value.nil? }
+  fields.each { |name, value| Array(value).each { |v| head += "#{name}: #{v}\r\n" } }
   head += "Content-Length: #{body.bytesize}\r\nConnection: close\r\n\r\n"
   started = Time.now
   status, raw = tcp_client(18239, head + body)
   got_status, got_fields, got_body = mcp_parse(raw)
   { conn: status, status: got_status, fields: got_fields, body: got_body, seconds: Time.now - started }
+end
+
+# The limits count in fixed windows that end on the minute and on the hour.
+# A case whose calls must fall into one window starts when at least
+# `needed` seconds of the window are left, so that a slow run (under
+# valgrind) does not cross its end.
+def mcp_wait_for_window(seconds, needed)
+  left = seconds - Time.now.to_i % seconds
+  sleep(left + 1) if left < needed
 end
 
 def mcp_error(res)
@@ -156,6 +165,9 @@ end
   'a missing Mcp-Name' => [{ 'Mcp-Name' => nil }, 'the header Mcp-Name is missing'],
   'an invalid Base64 form of Mcp-Name' => [{ 'Mcp-Name' => '=?base64?not base64?=' }, 'the header Mcp-Name does not match the body'],
   'MCP-Protocol-Version' => [{ 'MCP-Protocol-Version' => '2025-11-25' }, 'the header MCP-Protocol-Version does not match the body'],
+  'Mcp-Name given twice' => [{ 'Mcp-Name' => %w[search_documents search_documents] }, 'the header Mcp-Name appears more than once'],
+  'Mcp-Method given twice' => [{ 'Mcp-Method' => %w[tools/call tools/call] }, 'the header Mcp-Method appears more than once'],
+  'MCP-Protocol-Version given twice' => [{ 'MCP-Protocol-Version' => %w[2026-07-28 2026-07-28] }, 'the header MCP-Protocol-Version appears more than once'],
 }.each do |what, (headers, why)|
   t.assert('mcp gateway: check', "#{what}: 400 and -32020, before the token is checked") do
     res = mcp_request('/mcp', 9, 'tools/call', search, headers: headers)
@@ -171,10 +183,10 @@ t.assert('mcp gateway: check', 'a protocol version that the endpoint does not ac
   t.assert_equal({ 'code' => -32022, 'message' => 'Unsupported protocol version', 'data' => { 'supported' => ['2026-07-28'], 'requested' => '2025-11-25' } }, mcp_error(res))
 end
 
-t.assert('mcp gateway: check', 'a request without any header of the version is of revision 2025-03-26, which the endpoint does not accept') do
+t.assert('mcp gateway: check', 'a request without any version, which only an endpoint that serves 2025-03-26 takes for that revision: 400 and -32020') do
   res = mcp_raw('/mcp', '{"jsonrpc":"2.0","id":11,"method":"tools/list"}', { 'Content-Type' => 'application/json' })
   t.assert_equal 'HTTP/1.1 400 Bad Request', res[:status]
-  t.assert_equal '2025-03-26', mcp_error(res)['data']['requested']
+  t.assert_equal({ 'code' => -32020, 'message' => 'Header mismatch: the header MCP-Protocol-Version is missing' }, mcp_error(res))
 end
 
 t.assert('mcp gateway: check', 'a body that is not JSON: 400 and -32700 without an id') do
@@ -193,6 +205,7 @@ end
 # of search_documents (with other arguments each time, so that it is no
 # repeated call) gets 429 with the RateLimit headers.
 t.assert('mcp gateway: limit', 'the sixth call of a principal to one tool gets 429 with RateLimit, RateLimit-Policy and Retry-After') do
+  mcp_wait_for_window(3600, 60)
   limited = mcp_token('limited')
   answers = (1..6).map do |i|
     mcp_request('/mcp', 20 + i, 'tools/call', search.merge('arguments' => { 'query' => "query #{i}" }), token: limited)
@@ -213,6 +226,7 @@ end
 # minute passes, the third time it gets 429. The access log has the method,
 # the tool and the result, and none of the values of the arguments.
 t.assert('mcp gateway: repeated calls', 'the third identical call gets 429 and -31002, and the log has no value of the arguments') do
+  mcp_wait_for_window(60, 30)
   agent = mcp_token('repeater')
   offset = mcp_log_size
   needle = "needle #{SecureRandom.hex(8)}"
@@ -287,12 +301,49 @@ t.assert('mcp gateway: cache', 'an answer in an SSE stream is kept, and the next
   t.assert_equal before + 1, mcp_backend_count('/mcp/sse tools/list')
 end
 
-t.assert('mcp gateway: cache', 'a tools/call is not cached, and a page of another cursor is another entry') do
+t.assert('mcp gateway: cache', 'a page of another cursor is an entry of its own') do
   agent = mcp_token('pager')
   before = mcp_backend_count('/mcp tools/list')
   mcp_request('/mcp', 70, 'tools/list', { 'cursor' => 'page-2' }, token: agent)
   mcp_request('/mcp', 71, 'tools/list', { 'cursor' => 'page-2' }, token: agent)
-  t.assert_equal before + 1, mcp_backend_count('/mcp tools/list')
+  t.assert_equal 1, mcp_backend_count('/mcp tools/list page-2')
+  t.assert_equal before, mcp_backend_count('/mcp tools/list')
+end
+
+t.assert('mcp gateway: cache', 'a tools/call is not cached') do
+  agent = mcp_token('caller')
+  before = mcp_backend_count('/mcp tools/call')
+  call = search.merge('arguments' => { 'query' => 'not cached' })
+  2.times { |i| t.assert_equal 'HTTP/1.1 200 OK', mcp_request('/mcp', 72 + i, 'tools/call', call, token: agent)[:status] }
+  t.assert_equal before + 2, mcp_backend_count('/mcp tools/call')
+end
+
+# The answers that the cache neither keeps nor returns reach the service
+# each time: a retry with requestState, an interim result (input_required),
+# a result larger than the max_size of the cache (64 KiB), and a request
+# without an id.
+{
+  'a retry with requestState' => ['retry', { 'requestState' => 'opaque' }],
+  'an interim result' => ['input-required', {}],
+  'a result larger than the max_size of the cache' => ['large', {}],
+}.each_with_index do |(what, (cursor, extra)), i|
+  t.assert('mcp gateway: cache', "#{what} is not cached") do
+    agent = mcp_token("uncached#{i}")
+    2.times { |k| t.assert_equal 'HTTP/1.1 200 OK', mcp_request('/mcp', 90 + i * 2 + k, 'tools/list', { 'cursor' => cursor }.merge(extra), token: agent)[:status] }
+    t.assert_equal 2, mcp_backend_count("/mcp tools/list #{cursor}")
+  end
+end
+
+t.assert('mcp gateway: cache', 'a request without an id is not answered from the cache') do
+  agent = mcp_token('noid')
+  mcp_request('/mcp', 96, 'tools/list', { 'cursor' => 'noid' }, token: agent)
+  t.assert_equal 1, mcp_backend_count('/mcp tools/list noid')
+  body = JSON.generate('jsonrpc' => '2.0', 'method' => 'tools/list',
+                       'params' => { 'cursor' => 'noid', '_meta' => { 'io.modelcontextprotocol/protocolVersion' => '2026-07-28' } })
+  res = mcp_raw('/mcp', body, { 'Content-Type' => 'application/json', 'MCP-Protocol-Version' => '2026-07-28',
+                                'Mcp-Method' => 'tools/list', 'Authorization' => "Bearer #{agent}" })
+  t.assert_equal 'HTTP/1.1 200 OK', res[:status]
+  t.assert_equal 2, mcp_backend_count('/mcp tools/list noid')
 end
 
 # A slow, a closed and a stopped service: a JSON-RPC error with Retry-After

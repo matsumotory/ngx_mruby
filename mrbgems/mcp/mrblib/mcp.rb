@@ -31,9 +31,9 @@ class Nginx
     HEADER_MISMATCH = -32020
     UNSUPPORTED_PROTOCOL_VERSION = -32022
 
-    # The errors of these parts. MCP 2026-07-28 reserves -32000 to -32099 and
-    # asks that other codes be allocated outside the range that JSON-RPC 2.0
-    # reserves (-32768 to -32000).
+    # The errors of these parts. JSON-RPC 2.0 reserves -32768 to -32000; MCP
+    # 2026-07-28 keeps -32020 to -32099 of it for its own codes and asks that
+    # other codes be allocated outside the range of JSON-RPC 2.0.
     LIMIT_EXCEEDED = -31001
     REPEATED_CALL = -31002
     SERVICE_UNAVAILABLE = -31003
@@ -128,7 +128,10 @@ class Nginx
         return if v.upstream_status.to_s.empty?
 
         body = Nginx::Filter::Body.new
-        if body.truncated? || body.data.nil?
+        # #data would copy the body into a Ruby String: the JSON path reads
+        # the kept bytes with #json, which raises RuntimeError for a body that
+        # the reader could not keep.
+        if body.truncated? || body.content_encoding
           store[STORE_RESULT] = 'unread'
           return
         end
@@ -143,7 +146,7 @@ class Nginx
                       error = body.json('error')
                       { 'error' => error, 'result' => state ? body.json('result') : error.nil? && {} }
                     end
-                  rescue Nginx::JSONError, ArgumentError
+                  rescue Nginx::JSONError, ArgumentError, RuntimeError
                     nil
                   end
         unless message.is_a?(Hash)
@@ -279,7 +282,8 @@ class Nginx
       # - a protocol version (the header MCP-Protocol-Version, or without it
       #   the version in params._meta) that versions does not hold (-32022,
       #   with the supported versions); a request with neither is of revision
-      #   2025-03-26, as the specification lets a server assume;
+      #   2025-03-26 when versions holds it, as the specification lets such a
+      #   server assume, and is refused with -32020 otherwise;
       # - a header MCP-Protocol-Version that differs from the version in the
       #   body, and for revision 2026-07-28 and later, a header
       #   MCP-Protocol-Version, Mcp-Method or Mcp-Name (for tools/call,
@@ -301,7 +305,14 @@ class Nginx
           return mismatch('the header MCP-Protocol-Version does not match the body')
         end
 
-        requested = header_version || body_version || '2025-03-26'
+        # A request without any version is of revision 2025-03-26 only for an
+        # endpoint that serves it; otherwise the header is missing.
+        requested = header_version || body_version
+        if requested.nil?
+          return mismatch('the header MCP-Protocol-Version is missing') unless versions.include?('2025-03-26')
+
+          requested = '2025-03-26'
+        end
         unless versions.include?(requested)
           return MCP.answer(400, UNSUPPORTED_PROTOCOL_VERSION, 'Unsupported protocol version',
                             { 'supported' => versions, 'requested' => requested })
@@ -313,11 +324,13 @@ class Nginx
 
         method = header(r, 'Mcp-Method')
         return mismatch('the header Mcp-Method is missing') if method.nil?
+        return mismatch('the header Mcp-Method appears more than once') if method == false
         return mismatch('the header Mcp-Method does not match the body') unless method == @rpc_method
         return true unless NAMED_METHODS.include?(@rpc_method)
 
         name = header(r, 'Mcp-Name')
         return mismatch('the header Mcp-Name is missing') if name.nil?
+        return mismatch('the header Mcp-Name appears more than once') if name == false
 
         name = MCP::Request.decode(name)
         return mismatch('the header Mcp-Name does not match the body') unless name && @name.is_a?(String) && name == @name
@@ -355,10 +368,15 @@ class Nginx
     # one nginx shares. The count of a window is an entry whose time to live
     # ends with the window.
     module Counter
+      # The count of the window after this call, and the seconds until the
+      # window ends; nil for the count when the zone has no room for it.
       def count(dict, prefix, seconds, *parts)
         index, reset = MCP.window(seconds)
         key = prefix + index.to_s + ':' + Digest::SHA256.hexdigest(parts.join("\0"))
         [Nginx::SharedDict[dict].incr(key, 1, reset), reset]
+      rescue Nginx::SharedDict::FullError => e
+        Nginx.log Nginx::LOG_ERR, "#{self.class}: the shared dictionary #{dict} is full (#{e.message})"
+        [nil, reset]
       end
     end
 
@@ -388,6 +406,10 @@ class Nginx
       def check(principal, request)
         subject = request.tool_call? ? request.name.to_s : request.rpc_method.to_s
         n, reset = count(@dict, 'mcp-limit:', @window, principal.to_s, subject)
+        # A call that cannot be counted is refused: the limit holds.
+        if n.nil?
+          return MCP.answer(503, SERVICE_UNAVAILABLE, 'The gateway cannot count the call', nil, { 'Retry-After' => reset.to_s })
+        end
         return true if n <= @limit
 
         MCP.answer(429, LIMIT_EXCEEDED, 'Rate limit exceeded', { 'limit' => @limit, 'window' => @window, 'retryAfter' => reset }, {
@@ -422,7 +444,9 @@ class Nginx
         return true unless request.tool_call?
 
         n, reset = count(@dict, 'mcp-repeat:', @window, principal.to_s, request.name.to_s, MCP.canonical_json(request.arguments))
-        return true if n <= @threshold
+        # A call that cannot be counted passes: the detection is a heuristic,
+        # and a zone that callers fill with arguments must not stop others.
+        return true if n.nil? || n <= @threshold
 
         MCP.answer(429, REPEATED_CALL, 'The call repeats an earlier call with the same arguments', { 'retryAfter' => reset },
                    { 'Retry-After' => reset.to_s })
@@ -435,6 +459,9 @@ class Nginx
     # namespace separates the answers of several services in one dictionary.
     class Cache
       METHODS = %w[server/discover tools/list].freeze
+      # The longest time to live of an entry, in milliseconds: a year. A
+      # longer ttlMs is kept for a year.
+      TTL_MS_MAX = 365 * 86_400 * 1000
 
       def initialize(dict, max_size = 65_536, namespace = '')
         @dict = dict
@@ -453,9 +480,11 @@ class Nginx
         store = r.store
         return false unless METHODS.include?(request.rpc_method) && !request.id.nil? && !request.retry?
 
-        # The path of the request names the MCP endpoint, whose answers differ
-        # from those of another endpoint of the same nginx.
-        base = [@namespace, r.uri, request.rpc_method, request.protocol_version.to_s, MCP.canonical_json(request.cursor)].join("\0")
+        # The server and the path of the request name the MCP endpoint, whose
+        # answers differ from those of another endpoint of the same nginx.
+        v = Nginx::Var.new
+        base = [@namespace, v.server_name.to_s, v.server_port.to_s, r.uri, request.rpc_method,
+                request.protocol_version.to_s, MCP.canonical_json(request.cursor)].join("\0")
         public_key = 'mcp-cache:public:' + Digest::SHA256.hexdigest(base)
         token = token.to_s
         private_key = token.empty? ? nil : 'mcp-cache:private:' + Digest::SHA256.hexdigest(base + "\0" + Digest::SHA256.hexdigest(token))
@@ -509,6 +538,7 @@ class Nginx
         json = MCP.canonical_json(rest)
         return if json.bytesize > max_size
 
+        ttl = TTL_MS_MAX if ttl > TTL_MS_MAX
         expires = (Time.now.to_f * 1000).to_i + ttl
         begin
           Nginx::SharedDict[dict].set(key, expires.to_s + "\n" + json, ttl / 1000.0)

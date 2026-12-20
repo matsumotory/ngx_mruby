@@ -128,29 +128,44 @@ POST /mcp 429 method=tools/call tool=search_documents client=example-agent/1.0.0
   does not compare the headers `Mcp-Param-*`, which depend on the
   `x-mcp-header` marks of each tool: the service that reads the body
   checks them. Pass them on unchanged.
-- A request of revision 2025-11-25 or older, or one without the headers,
-  carries headers that no server has checked against its body. With the
-  default versions, `check` refuses it with -32022, as the specification
-  asks of an intermediary that applies a policy on the headers. An
-  endpoint that still serves such clients lists their versions; the parts
-  then decide them from the body alone, and the service keeps its own
-  handling of `Mcp-Session-Id`.
+- A request of revision 2025-11-25 or older carries headers that no
+  server has checked against its body. With the default versions, `check`
+  refuses it with -32022, as the specification asks of an intermediary
+  that applies a policy on the headers, and a request without any version
+  with -32020, as a server that does not serve clients older than
+  2025-06-18 does. An endpoint that still serves such clients lists their
+  versions (2025-03-26 for a request without any version); the parts then
+  decide them from the body alone, and the service keeps its own handling
+  of `Mcp-Session-Id`.
 - The counts and the cache live in the shared memory of one nginx. Several
   nginx servers count apart: a limit across them needs an external store,
   which needs a non-blocking socket API that ngx_mruby does not have yet.
 - The windows of a limit are fixed and end on the hour (or on the minute,
   for a window of 60 seconds): a principal can send up to twice the limit
-  around the end of a window. Declare the zones of the counts with `evict`,
-  so that a full zone drops the oldest counts instead of answering 500.
+  around the end of a window.
+- Size the zone of a limit for one count per principal and tool, and
+  declare it without `evict`, so that no count goes away before its window
+  ends ([mruby_shared_dict](../directives/README.md#mruby_shared_dict)).
+  When the zone has no room, `Limit#check` refuses the call with 503 and
+  -31003 and logs it at the level `error`: the limit holds. The keys of
+  `Repeat` come from the arguments, so its zone is a separate one with
+  `evict`; when that zone has no room, `Repeat#check` lets the call
+  through and logs it.
 - The body reader keeps each answer of the service in memory up to its
   `max_size`, the results of `tools/call` included, to read the code of
-  its error. The location sets `proxy_set_header Accept-Encoding "";`, as
-  the reader does not decode a compressed answer, which it records as
-  `unread`.
+  its error. It reads a JSON answer where nginx keeps it, without a Ruby
+  String of the whole body, but an answer in an SSE stream is parsed in
+  Ruby, event by event. The location sets
+  `proxy_set_header Accept-Encoding "";`, as the reader does not decode a
+  compressed answer, which it records as `unread`.
 - The cache keeps only answers with the status 200 whose result is
-  complete and has a `ttlMs` above 0 and a `cacheScope`. It sets `ttlMs` of
-  an answer from the cache to the milliseconds that are left. A retry with
-  `inputResponses` or `requestState` is not cached.
+  complete and has a `ttlMs` above 0 and a `cacheScope`, and that are not
+  larger than its `max_size` (64 KiB by default). It sets `ttlMs` of an
+  answer from the cache to the milliseconds that are left. A retry with
+  `inputResponses` or `requestState`, and a request without an `id`, are
+  not cached. The key holds the server name and port and the path of the
+  request, so that two services of one nginx can share the dictionary;
+  give `namespace` to tell apart services that share both.
 - `clientInfo` is what the client says of itself. Write it to the log, and
   do not decide with it.
 - The codes -31001, -31002 and -31003 are those of these parts, outside the
@@ -166,5 +181,6 @@ is planned, decides which tenant may call which tool, checks
 `tools/list`, and answers a refusal with the headers that MCP
 authorization asks for. [The design of the parts](../proposals/mcp-gateway.md)
 and [the list of uses](edge-control.md) say what is planned and in which
-order. Routing the tools of one endpoint to several backends is the
-[routing guide](routing.md) with the values of `Nginx::MCP::Request`.
+order. Routing the tools of one endpoint to several backends is not part
+of them, and no test runs it: [the routing guide](routing.md) chooses a
+backend from request data.

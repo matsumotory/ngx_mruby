@@ -24,7 +24,7 @@ end
 # 5 requests per principal and tool in each hour, and the same tools/call
 # with the same arguments twice in each minute, in all workers.
 ok = ok && Nginx::MCP::Limit.new("mcp_limits", 5, 3600).check(principal, mcp)
-ok = ok && Nginx::MCP::Repeat.new("mcp_limits", 2, 60).check(principal, mcp)
+ok = ok && Nginx::MCP::Repeat.new("mcp_repeats", 2, 60).check(principal, mcp)
 
 # server/discover and tools/list from the cache, while an answer is fresh.
 Nginx::MCP::Cache.new("mcp_cache").serve(mcp, r.headers_in["Authorization"]) if ok

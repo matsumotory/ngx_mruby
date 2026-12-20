@@ -2280,11 +2280,15 @@ and returns `true`, or answers it with 400 and returns `false`:
 | A body that is not a JSON-RPC request | -32600 |
 | A header `MCP-Protocol-Version` that differs from the protocol version in the body | -32020 |
 | A protocol version that `versions` does not hold | -32022, with `data` `{"supported": versions, "requested": the version}` |
-| For revision 2026-07-28 and later: the header `MCP-Protocol-Version`, `Mcp-Method`, or for `tools/call`, `resources/read` and `prompts/get` `Mcp-Name`, missing, given twice, or different from the body, or a body without its protocol version | -32020; the message names the header |
+| For revision 2026-07-28 and later: the header `MCP-Protocol-Version`, `Mcp-Method`, or for `tools/call`, `resources/read` and `prompts/get` `Mcp-Name`, missing, given twice, or different from the body | -32020; the message names the header |
+| For revision 2026-07-28 and later: a body without its protocol version in `params._meta` | -32020 (`the protocol version is missing in the body`): the header has no value to match |
+| No protocol version in the header or in the body, while `versions` does not hold 2025-03-26 | -32020 (`the header MCP-Protocol-Version is missing`) |
 
 The protocol version is that of the header `MCP-Protocol-Version`, or,
-without it, that of `params._meta`; a request without either is of revision
-2025-03-26, as the specification lets a server assume. A value of
+without it, that of `params._meta`. A request without either is of revision
+2025-03-26 when `versions` holds it, as the specification lets a server
+that serves clients older than 2025-06-18 assume, and is refused with
+-32020 otherwise, as it asks of a server that does not. A value of
 `Mcp-Name` of the form `=?base64?...?=` is decoded before the comparison,
 and an invalid Base64 form does not match. The headers `Mcp-Param-*` are not
 compared: they depend on the `x-mcp-header` marks of each tool, which the
@@ -2322,10 +2326,13 @@ validated token) to the count of its window. Up to `limit`, it returns
   `{"limit": LIMIT, "window": WINDOW, "retryAfter": SECONDS}`.
 
 The count of a window is an entry of the dictionary that expires with the
-window. When the zone is full, `incr` raises
-[Nginx::SharedDict::FullError](#nginxshareddictfullerror-class) and the
-request gets 500; with `evict` on the zone, the oldest counts are dropped
-instead.
+window. Declare the zone without `evict` and with room for one count per
+principal and tool, so that no count goes away before its window ends.
+When the zone has no room
+([Nginx::SharedDict::FullError](#nginxshareddictfullerror-class)), the
+method logs it at the level `error` and answers 503 with `Retry-After` and
+the error -31003 (`The gateway cannot count the call`): the call is not let
+through uncounted.
 
 ## Nginx::MCP::Repeat
 
@@ -2344,7 +2351,11 @@ only in the order of their keys are the same call. It raises
 Counts a `tools/call` and returns `true` up to `threshold`; above it, it
 answers 429 with `Retry-After` and the error -31002 (`The call repeats an
 earlier call with the same arguments`, `data` `{"retryAfter": SECONDS}`), and
-returns `false`. Another request passes uncounted.
+returns `false`. Another request passes uncounted. The keys come from the
+arguments, so use a zone of its own with `evict`. When that zone has no
+room, the method logs it at the level `error` and returns `true`: the
+detection is a heuristic, and a zone filled with the keys of some callers
+does not stop the calls of others.
 
 ## Nginx::MCP::Cache
 
@@ -2371,14 +2382,15 @@ When the cache does not answer, the method prepares the body reader of the
 location ([Nginx::MCP.read_response](#nginxmcpread_response)) to keep the
 answer of the service. It keeps an answer with the status 200 whose result
 is complete (`resultType` `"complete"`), whose `ttlMs` is above 0, and whose
-`cacheScope` is `"public"`, for every request of the same path (the MCP
-endpoint), method, protocol version and `cursor`, or `"private"`, for the
-requests with the same `token` as well, under a SHA-256 of it; an answer without `cacheScope`, or
+`cacheScope` is `"public"`, for every request of the same server name and
+port, path (the MCP endpoint), method, protocol version and `cursor`, or
+`"private"`, for the requests with the same `token` as well, under a
+SHA-256 of it; an answer without `cacheScope`, or
 with `"private"` for a request without a token, is not kept. A request
 that retries with `inputResponses` or `requestState`, and one without an
 `id`, neither gets nor fills the cache.
 
-The entry of an answer expires after its `ttlMs`. `Nginx::SharedDict::FullError`
+The entry of an answer expires after its `ttlMs`, at most a year. `Nginx::SharedDict::FullError`
 of a full zone is written to the error log at the level `warn`, and the
 answer is not kept.
 
@@ -2394,7 +2406,8 @@ in a JSON body or in an SSE stream (the first event whose `data:` lines hold
 a response with the `id` of the request), records the code of its error, or
 `ok`, for `log_variables`, and keeps the answer that `Cache#serve` prepared.
 A body larger than the `max_size` of the reader, compressed, or without
-such a response records `unread`. The answers that the parts wrote
+such a response records `unread`. A JSON body is read where nginx keeps it,
+without a Ruby String of the whole body; an SSE stream is parsed in Ruby. The answers that the parts wrote
 themselves are not read.
 
 ### Nginx::MCP.log_variables(prefix = "mcp_")
