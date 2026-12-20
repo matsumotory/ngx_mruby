@@ -252,6 +252,15 @@ def first_byte_steps(steps)
   threads.each { |t| t.value.each { |key, value| out key, value } }
 end
 
+# The addresses of a text with the names of the servers in names. A method,
+# not a lambda of run_first_byte: the steps call it from threads of their own,
+# and the threads would share the $~ of one lambda, so that a thread could read
+# the match of another. The block reads only its argument, and split, unlike a
+# regular expression, does not set $~.
+def first_byte_named(text, names)
+  text.to_s.gsub(/127\.0\.0\.1:\d+/) { |m| names[m.split(':').last.to_i] || m }
+end
+
 def run_first_byte(nginx)
   a, b, v = %w[A B V].map { |name| FirstByteServer.new(name) }
   mute = mute_server
@@ -266,7 +275,7 @@ def run_first_byte(nginx)
   before = get(port, '/generation')
   out 'before', before
 
-  named = ->(text) { text.to_s.gsub(/127\.0\.0\.1:(\d+)/) { names[$1.to_i] || $& } }
+  named = ->(text) { first_byte_named(text, names) }
   # the two lines of a request
   send = lambda do |key, path, at: port, **options, &block|
     started = now
