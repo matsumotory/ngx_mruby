@@ -174,8 +174,15 @@
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
   all below. `next` is the merge of
   [#1035](https://github.com/matsumotory/ngx_mruby/pull/1035), which
-  makes two tests stop depending on how busy the machine is: the cases of
-  `test/t/cases/async_failed_wait.rb` take a second sleep of 200 ms as
+  fixes three causes of failures of tests that did not come from the code
+  under test. The helper `test/t/cases/_first_byte.rb` of
+  `upstream_first_byte_timeout.rb` named the upstream addresses with a
+  lambda that the steps called from threads of their own, which shared its
+  `$~`, so that a step could print the address of another step's server in
+  place of a name (the run 50628716852 of the cell of nginx 1.30.9 with
+  the dynamic module); the naming is now a top-level method whose block
+  reads only its argument. Two tests depended on how busy the machine
+  is: the cases of `test/t/cases/async_failed_wait.rb` take a second sleep of 200 ms as
   slept from 100 ms (180 ms before; nginx arms the timer from its cached
   time, and a nightly cell under valgrind measured 175 ms), and the three
   that slept 300 ms and took 250 ms as slept now sleep 400 ms and take
