@@ -22,6 +22,22 @@ if [ -z "$mruby_libdir" ]; then
     mruby_libdir=$mruby_root/build/host/lib
 fi
 
+# Every source of ngx_mruby uses the numbers of MRB_SYM() that
+# mruby/presym/id.h defines, and the build of mruby numbers the symbols again
+# when one is added or removed (in an mrblib/ of mrbgems/, for example). nginx
+# does not know that the objects depend on the header, so a build that reuses
+# them would mix the old numbers with the new ones. The header found first in
+# the include directories, which is the one that the compiler reads, is added
+# to the dependencies of the objects (ADDON_DEPS of nginx's Makefile). The
+# build of mruby writes it again only when the symbols change.
+mruby_presym_h=
+for mruby_dir in $mruby_incdir; do
+    if [ -f "$mruby_dir/mruby/presym/id.h" ]; then
+        mruby_presym_h="$mruby_dir/mruby/presym/id.h"
+        break
+    fi
+done
+
 NGX_MRUBY_SRCS="$ngx_addon_dir/src/http/ngx_http_mruby_module.c \
                 $ngx_addon_dir/src/http/ngx_http_mruby_core.c \
                 $ngx_addon_dir/src/http/ngx_http_mruby_init.c \
@@ -57,6 +73,7 @@ if [ $ngx_module_link = DYNAMIC ] ; then
 
     ngx_module_libs="$LDFLAGS -L$mruby_libdir -lmruby -lm"
     ngx_module_incs="$CORE_INCS $CFLAGS $mruby_incdir"
+    ngx_module_deps="$mruby_presym_h"
 
     if [ -f $ngx_addon_dir/mrbgems_config_dynamic ]; then
         . $ngx_addon_dir/mrbgems_config_dynamic
@@ -73,6 +90,7 @@ else
                     "
     CORE_LIBS="$CORE_LIBS -L$mruby_libdir -lmruby -lm"
     CORE_INCS="$CORE_INCS $mruby_incdir"
+    NGX_ADDON_DEPS="$NGX_ADDON_DEPS $mruby_presym_h"
 
     if [ -f $ngx_addon_dir/mrbgems_config ]; then
         . $ngx_addon_dir/mrbgems_config
