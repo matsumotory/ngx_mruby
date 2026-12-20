@@ -71,9 +71,13 @@ states only the policy.
   with the value in `params.arguments` at the property that the tool's
   `inputSchema` marks with `x-mcp-header: Name`. A header value of the form
   `=?base64?...?=` is decoded before the comparison, as the specification
-  asks of a server that reads the body. The `x-mcp-header` marks of a tool
-  come from the answer of `tools/list`, which section 3.4 reads; a value at
-  a marked property without its header is a disagreement as well.
+  asks of a server that reads the body.
+- Part A compares `Mcp-Method`, `Mcp-Name` and `MCP-Protocol-Version`. The
+  `Mcp-Param-*` headers depend on the `x-mcp-header` marks of each tool,
+  which part A does not keep; part A passes them on, and the operator's
+  service, which reads the body, checks them as the specification asks.
+  Part B adds the check of `Mcp-Param-*` with the marks that section 4.3
+  records.
 - A disagreement, or a required header that is missing, is answered with
   400 and the JSON-RPC error -32020 (`HeaderMismatch`).
 - A protocol version that the operator does not accept is answered with
@@ -95,7 +99,10 @@ states only the policy.
   that every worker of one nginx counts together.
 - Above the limit, the answer is 429 with the headers `RateLimit` and
   `RateLimit-Policy` (draft-ietf-httpapi-ratelimit-headers-12) and
-  `Retry-After`, and a JSON-RPC error body.
+  `Retry-After`, and a JSON-RPC error body. The pull request of part A
+  fixes the code of that error and documents it, as it does for the
+  errors of sections 3.3 and 3.6, and the test of section 3.7 asserts on
+  the status and the body.
 - Limit: the count is kept inside one nginx. Counting across several
   needs an external store, which needs the non-blocking socket API, which
   does not exist yet.
@@ -106,8 +113,8 @@ states only the policy.
   tool and the JSON of the arguments with their keys sorted, and counts it
   in a shared dictionary with a short time to live. The values of the
   arguments are neither stored nor written to a log.
-- Above the threshold, the call is refused with a JSON-RPC error that says
-  that it repeats an earlier call.
+- Above the threshold, the call is refused with 429 and a JSON-RPC error
+  that says that it repeats an earlier call.
 - Reason: AI clients sometimes repeat a call with the same arguments, and
   the address of the client is that of the server that hosts the AI, so a
   limit per address cannot tell the callers apart.
@@ -116,17 +123,30 @@ states only the policy.
 
 - A body reader reads the answers of `server/discover` and `tools/list`,
   and keeps them in a shared dictionary as their `ttlMs` and `cacheScope`
-  of revision 2026-07-28 allow. While an answer is fresh, nginx returns it
-  without asking the service.
+  of revision 2026-07-28 allow. Only an answer of the service with 200
+  whose result is complete (`resultType: "complete"`) is kept; an error
+  and an interim `input_required` result, which carries no caching hints,
+  are not. Of an answer in an SSE stream, the gem keeps the JSON-RPC
+  response, which it takes from the `data:` lines as section 4.3 does.
+- While an answer is fresh, nginx returns it as `application/json` without
+  asking the service, with the `id` of the current request written into
+  the response.
 - Only an answer whose `cacheScope` allows it is shared between callers.
-  An answer with `cacheScope: "private"` is not used across authorization
-  contexts (the subject and the scopes of the token), as the specification
-  requires (MUST).
+  An answer with `cacheScope: "private"` is kept per access token (under a
+  digest of the token) and returned only to requests with the same token:
+  the specification gives a different access token as a different
+  authorization context, which a private answer must not cross (MUST).
 - The key holds the method and the parameters that change the result
   (the `cursor` of a page), as the specification asks; a retry that
   carries `inputResponses` or `requestState` is not cached.
 - An answer larger than the size that the configuration gives for a cached
   value is not cached.
+- In a location that also pins `tools/list` (part B, section 4.3), the
+  cache keeps only answers that the pinning has read, and a `tools/list`
+  skips the cache while the pinning has no record of the backend or marks
+  it as unread. A change of a definition is then found when the cached
+  answer expires and the next answer reaches the pinning, within the
+  `ttlMs` that the service gives.
 
 ### 3.5 A5. A record of MCP without the values of the arguments
 
@@ -142,9 +162,12 @@ states only the policy.
 
 - `mruby_upstream_first_byte_timeout` gives up on a service that sends no
   response header in time.
-- 502, 503 and 504 are answered with a JSON-RPC error body and
-  `Retry-After`, with the HTTP status that revision 2026-07-28 asks of an
-  intermediary.
+- Each case keeps its HTTP status: 504 when the first-byte deadline or
+  another upstream timeout passes, nginx's 502 when the service cannot be
+  reached, and 503 when the operator's handler refuses calls, for example
+  while the service is taken down. Each is answered with a JSON-RPC error
+  body and `Retry-After`. Revision 2026-07-28 does not say which status an
+  intermediary returns in these cases.
 
 ### 3.7 The acceptance test of part A
 
@@ -156,9 +179,9 @@ states only the policy.
 - Two requests of `tools/list` within the time to live reach the backend
   once, and a private answer is not returned for another token.
 - A slow backend gets a JSON-RPC error with `Retry-After`.
-- A disagreement between the headers and the body is answered with 400 and
-  -32020; a protocol version that the endpoint does not accept with 400
-  and -32022.
+- A disagreement between `Mcp-Method`, `Mcp-Name` or
+  `MCP-Protocol-Version` and the body is answered with 400 and -32020; a
+  protocol version that the endpoint does not accept with 400 and -32022.
 
 ## 4. Part B: for operators who put nginx in front of other MCP servers
 
@@ -216,7 +239,8 @@ handler chooses:
   profile or the tenant when the operator's policy gives them different
   sets of tools: tool names are unique only within one server, and the set
   of tools may vary with the authorization of the request. A tool seen for
-  the first time is recorded, with its `x-mcp-header` marks (section 3.1).
+  the first time is recorded, with its `x-mcp-header` marks, with which
+  part B checks the `Mcp-Param-*` headers of its calls (section 3.1).
   A tool whose digest changed is marked as stopped.
 - Each page of a paginated answer (`nextCursor`) is read and pinned on its
   own.
