@@ -2391,7 +2391,7 @@ own because an nginx without the directive does not start with it:
 
 | Scenario | Mock | Client |
 |---|---|---|
-| `agent_first_byte` | `--silent`: answers no request. `mruby_upstream_first_byte_timeout 2ms` gives each up, and `proxy_next_upstream timeout` sends it to the next server of the block, a server of the same nginx whose response takes 5 ms after its header, longer than the deadline | keep-alive; every response is compared byte for byte |
+| `agent_first_byte` | `--silent`: answers no request. `mruby_upstream_first_byte_timeout 10ms` gives each up, and `proxy_next_upstream timeout` sends it to the next server of the block, a server of the same nginx whose response takes 15 ms after its header, longer than the deadline | keep-alive; every response is compared byte for byte |
 
 and two in `/v1/responses/events` and `/v1/responses/oversize` of
 `test/soak/nginx.event.conf`, a template of its own for the same reason
@@ -2493,11 +2493,19 @@ as the action. `agent_client_abort` logs nothing at `warn` or above.
 
 `agent_first_byte` allows the line `upstream timed out (110: Connection timed
 out) while reading response header from upstream` of the attempt that each
-request gives up. The deadline of 2 ms also ends for an attempt at the next
-server when the system does not run the worker for that time, so the block lists
-that server eight times: in ten runs of 22001 requests on aarch64 (2026-11-30),
-five of them beside another build, between 0 and 142 attempts at it were given
-up, and every request had its response.
+request gives up. The next server is a server of the same worker, and its
+header takes a few turns of the worker's event loop after nginx chose it.
+nginx arms the deadline from its cached time, which can be earlier than that
+moment. With a deadline of 2 ms, a busy machine gave up all eight attempts at
+that server, and the request got 504 (the nightly run 49940202964 of
+`test.yml` on the x86-64 runner, and runs in an `ubuntu:22.04` container on
+linux/arm64). The deadline is 10 ms, and the block still lists that server
+eight times for a moment in which the system does not run the worker: in a
+run of 22001 requests in an `ubuntu:22.04` container on linux/arm64
+(2026-12-20), 6 attempts at it were given up, all in the same second, and
+every request had its response. The response of that server sends its first
+1 KB at once and the rest 15 ms later (`limit_rate 64k`), so it takes longer
+than the deadline after its header.
 
 ### TCP stream sleep
 
@@ -2641,10 +2649,12 @@ $ ONLY_RUN=1 SOAK_SCENARIOS=sleep,disconnect SOAK_N=100000 sh test/soak/run.sh
 ```
 
 The first run takes a few minutes (it clones the gems and builds mruby and
-nginx); the scenarios themselves take about two minutes (the `agent_*`
-ones about 70 seconds of it, 25 of them `agent_first_byte` and 10 each
-`agent_event_filter` and `agent_event_oversize`, on the aarch64 container),
-and `agent_json_read_file` about two minutes more: each of its
+nginx); the scenarios themselves take about three minutes (the `agent_*`
+ones about 130 seconds of it, 84 of them `agent_first_byte`, whose requests
+take about 30 ms each for the deadline of 10 ms and the 15 ms of the
+response, and 9 each `agent_event_filter` and `agent_event_oversize`, in an
+`ubuntu:22.04` container on linux/arm64, 2026-12-20), and
+`agent_json_read_file` about two minutes more: each of its
 requests takes about 6 ms, with or without `body_json` in its handler, for
 the 64 KB body that goes through the temporary file. The memory table has
 three rows per scenario (`VmRSS`, `Pss`, `Private_Dirty`) with the value of
