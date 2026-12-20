@@ -144,10 +144,13 @@ static mrb_value compat_flo_to_s(mrb_state *mrb, mrb_value self)
       return mrb_str_new_cstr(mrb, buf);
     }
     if (*p == 'e') {
-      memmove(p + 2, p, strlen(p) + 1);
-      p[0] = '.';
-      p[1] = '0';
-      return mrb_str_new_cstr(mrb, buf);
+      /* "1e+20" is "1.0e+20". The string is built from the two parts, not by
+         moving the exponent in buf: valgrind takes the memmove of a build
+         with _FORTIFY_SOURCE for a memcpy, and reports the overlap. */
+      mrb_value str = mrb_str_new(mrb, buf, p - buf);
+      mrb_str_cat_lit(mrb, str, ".0");
+      mrb_str_cat_cstr(mrb, str, p);
+      return str;
     }
   }
   memcpy(p, ".0", sizeof(".0"));
