@@ -6,7 +6,7 @@
 # cases run test/t/cases/_second_instance.rb (see "Several workers and
 # reloads" in docs/test/README.md).
 #
-# Usage: ruby test/t/cases/_workers.rb isolation|reload|shutdown|shared_dict|first_byte|agent_reference
+# Usage: ruby test/t/cases/_workers.rb isolation|reload|shutdown|shared_dict|first_byte|agent_reference|mcp_limit
 #
 # NGINX_INSTALL_DIR names the nginx that test.sh installed. The nginx of a
 # mode uses the prefix NGINX_INSTALL_DIR/workers/MODE/ and the configuration
@@ -40,6 +40,8 @@
 # agent_reference: two workers, the reference agent proxy of
 #   examples/agent-proxy in front of the mock providers. The requests and the
 #   keys that it prints are in _agent_reference.rb.
+# mcp_limit: four workers and a limit of Nginx::MCP::Limit. The requests and
+#   the keys that it prints are in _mcp_limit.rb.
 #
 # The script prints one "key=value" line for each observation; the key
 # response comes once for each request. The keys:
@@ -130,6 +132,7 @@ MODES = {
   'shared_dict' => { workers: 4, http: [18180, 18181], stream: [] },
   'first_byte' => { workers: 1, http: [18180, 18181, 18185], stream: [], connections: 256 },
   'agent_reference' => { workers: 2, http: [18180, 18185], stream: [] },
+  'mcp_limit' => { workers: 4, http: [18180], stream: [] },
 }.freeze
 
 ERROR_LEVEL = /\[(error|crit|alert|emerg)\]/.freeze
@@ -612,6 +615,9 @@ begin
   when 'agent_reference'
     require_relative '_agent_reference'
     run_agent_reference(nginx)
+  when 'mcp_limit'
+    require_relative '_mcp_limit'
+    run_mcp_limit(nginx)
   else
     require_relative '_first_byte'
     run_first_byte(nginx)

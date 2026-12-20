@@ -28,6 +28,7 @@ __Notice__: `ngx_mruby_mrblib` is a required mrbgem and a part of The HTTP modul
 - [Nginx::Filter::Body Class](#nginxfilterbody-class)
 - [Nginx::Upstream Class](#nginxupstream-class)
 - [Nginx::SharedDict Class](#nginxshareddict-class)
+- [Nginx::MCP Module](#nginxmcp-module)
 - [Nginx::Async Class](#nginxasync-class)
 - [Nginx::Async::HTTP Class](#nginxasync-class)
 
@@ -2175,6 +2176,256 @@ The exception, a `RuntimeError`, that `set` and `incr` raise when the zone has n
 - An entry needs memory of its size class (128, 256, 512 bytes and so on) or whole pages, and a page that holds an entry of another size class is no room for it. A zone of entries of different sizes may thus have no room for an entry although the free memory in all is large enough; with `evict`, each call that raises has removed up to 30 live entries. One zone for each size of entry avoids it.
 - For an entry that is larger than the zone, the method raises and removes no entry to make room. (Each `set` and `incr` removes up to 2 expired entries, whatever its result.)
 - `set` writes a String into the memory of the entry when it fits there. Otherwise it needs room for the new value beside the old one, and an entry keeps the memory of its largest value until it is deleted or a larger value replaces it.
+
+# Nginx::MCP Module
+
+The parts of an MCP gateway, for an operator who runs an MCP service behind
+nginx: the check of the headers of a request against its JSON-RPC body, a
+limit per principal and tool, the detection of repeated calls, a cache of
+the answers of `server/discover` and `tools/list`, a record for
+`access_log`, and the answers when the service is slow or down. Since
+v3.0.0. They come from `mrbgems/mcp`, a gem of Ruby in the default build
+([Default mrbgems](../reference/build.md#default-mrbgems)), and target the
+Streamable HTTP transport of MCP revision 2026-07-28.
+[Protect an MCP service with nginx](../guides/mcp-gateway.md) is the guide.
+
+The operator's handlers call them. A method that refuses a request answers
+it, with the HTTP status, a JSON-RPC error body (`Content-Type:
+application/json`, with the `id` of the request when it has one) and the
+headers of the refusal, and returns `false`; the handler then does nothing
+more. Such a method works where `Nginx.rputs` and `Nginx.return` do, in a
+phase handler (see [Where the methods work](#where-the-methods-work)).
+
+```ruby
+# the access handler of the location that relays the MCP service
+r = Nginx::Request.new
+mcp = Nginx::MCP::Request.current
+ok = mcp.check(["2026-07-28"])
+principal = r.store[:principal].to_s   # set by the handler that validated the token
+ok = ok && Nginx::MCP::Limit.new("mcp_limits", 5, 3600).check(principal, mcp)
+ok = ok && Nginx::MCP::Repeat.new("mcp_limits", 2, 60).check(principal, mcp)
+Nginx::MCP::Cache.new("mcp_cache").serve(mcp, r.headers_in["Authorization"]) if ok
+```
+
+The values of the arguments of a call are never kept or written: `Repeat`
+keeps a SHA-256 of them, and `log_variables` assigns no value of them.
+
+## Constants
+
+| Constant | Value | Meaning |
+|---|---|---|
+| `Nginx::MCP::PROTOCOL_VERSION` | `"2026-07-28"` | The revision whose requests carry `Mcp-Method` and `Mcp-Name` |
+| `Nginx::MCP::PARSE_ERROR` | -32700 | The body is not JSON (JSON-RPC 2.0) |
+| `Nginx::MCP::INVALID_REQUEST` | -32600 | The body is not a JSON-RPC request (JSON-RPC 2.0) |
+| `Nginx::MCP::HEADER_MISMATCH` | -32020 | `HeaderMismatch` of MCP: a header is missing or does not match the body |
+| `Nginx::MCP::UNSUPPORTED_PROTOCOL_VERSION` | -32022 | `UnsupportedProtocolVersionError` of MCP |
+| `Nginx::MCP::LIMIT_EXCEEDED` | -31001 | `Nginx::MCP::Limit` refused the call |
+| `Nginx::MCP::REPEATED_CALL` | -31002 | `Nginx::MCP::Repeat` refused the call |
+| `Nginx::MCP::SERVICE_UNAVAILABLE` | -31003 | `Nginx::MCP.unavailable` answered: the service did not answer in time, could not be reached, or is taken down |
+
+MCP 2026-07-28 reserves the codes from -32020 to -32099 for its own errors
+and asks that other codes be allocated outside the range that JSON-RPC 2.0
+reserves, -32768 to -32000. The last three codes are therefore in -31001 to
+-31003.
+
+## Nginx::MCP::Request
+
+The JSON-RPC request of the current HTTP request. The location needs
+[`mruby_enable_read_request_body on`](../directives/README.md#mruby_enable_read_request_body):
+the values come from [Nginx::Request#body_json](#nginxrequestbody_jsonpath---object),
+without a Ruby String of the whole body.
+
+### Nginx::MCP::Request.current -> request
+
+Returns the request, read at the first call and kept in
+[Nginx::Request#store](#nginxrequeststore---hash), so that every handler of
+the HTTP request, after an internal redirect too, gets the same object. A
+body that is not JSON, or that is not a JSON-RPC request (no `"jsonrpc":
+"2.0"`, a `method` that is not a String, an `id` that is not a String or an
+Integer), is answered by `#check`. A location that does not read the body
+raises a `RuntimeError`, as `body_json` does.
+
+### Nginx::MCP::Request#id, #rpc_method, #name, #protocol_version, #client_name, #client_version, #cursor
+
+The `id`, the `method`, for `tools/call` and `prompts/get` the
+`params.name` and for `resources/read` the `params.uri`, the protocol version in
+`params._meta` (`io.modelcontextprotocol/protocolVersion`), the `name` and
+the `version` of `io.modelcontextprotocol/clientInfo` there, and
+`params.cursor`. A value that the body does not have is `nil`.
+`clientInfo` is what the client says of itself: use it in a record, not in
+a decision.
+
+### Nginx::MCP::Request#arguments -> object
+
+The `params.arguments` of a `tools/call`, read from the body at the first
+call.
+
+### Nginx::MCP::Request#tool_call? -> true or false
+
+`true` for a `tools/call`.
+
+### Nginx::MCP::Request#retry? -> true or false
+
+`true` for a request that retries an earlier one with `inputResponses` or
+`requestState` in its `params`.
+
+### Nginx::MCP::Request#check(versions = ["2026-07-28"]) -> true or false
+
+Checks the request against the protocol versions of the Array `versions`,
+and returns `true`, or answers it with 400 and returns `false`:
+
+| What | Error |
+|---|---|
+| A body that is not JSON | -32700, without an `id` |
+| A body that is not a JSON-RPC request | -32600 |
+| A header `MCP-Protocol-Version` that differs from the protocol version in the body | -32020 |
+| A protocol version that `versions` does not hold | -32022, with `data` `{"supported": versions, "requested": the version}` |
+| For revision 2026-07-28 and later: the header `MCP-Protocol-Version`, `Mcp-Method`, or for `tools/call`, `resources/read` and `prompts/get` `Mcp-Name`, missing, given twice, or different from the body, or a body without its protocol version | -32020; the message names the header |
+
+The protocol version is that of the header `MCP-Protocol-Version`, or,
+without it, that of `params._meta`; a request without either is of revision
+2025-03-26, as the specification lets a server assume. A value of
+`Mcp-Name` of the form `=?base64?...?=` is decoded before the comparison,
+and an invalid Base64 form does not match. The headers `Mcp-Param-*` are not
+compared: they depend on the `x-mcp-header` marks of each tool, which the
+service that reads the body checks.
+
+A request of an earlier revision that `versions` holds is not checked: its
+headers are not trusted, and the other parts use its body. With the
+default, such a request is refused with -32022, as the specification asks
+of an intermediary that applies a policy on the headers.
+
+## Nginx::MCP::Limit
+
+### Nginx::MCP::Limit.new(dict, limit, window, policy = "mcp") -> limit
+
+A limit of `limit` calls of a principal to one tool in each window of
+`window` seconds, counted in the shared dictionary named `dict`
+([mruby_shared_dict](../directives/README.md#mruby_shared_dict)), which every
+worker of one nginx shares. The tool is the `name` of a `tools/call`, and
+the `method` of another request. `policy` names the policy in the
+`RateLimit` headers; it may not hold a quote, a backslash or a control
+character. The windows are fixed, aligned on the epoch: the window of an
+hour ends on the hour. It raises `ArgumentError` for a `limit` below 0, a
+`window` below 1 and an invalid `policy`.
+
+### Nginx::MCP::Limit#check(principal, request) -> true or false
+
+Adds the call of `principal` (a String, for example the subject of the
+validated token) to the count of its window. Up to `limit`, it returns
+`true`. Above it, it answers 429 and returns `false`, with:
+
+- the headers `RateLimit-Policy: "mcp";q=LIMIT;w=WINDOW`,
+  `RateLimit: "mcp";a=0;w=SECONDS` (draft-ietf-httpapi-ratelimit-headers-12)
+  and `Retry-After: SECONDS`, the seconds until the window ends;
+- the error -31001 with the message `Rate limit exceeded` and `data`
+  `{"limit": LIMIT, "window": WINDOW, "retryAfter": SECONDS}`.
+
+The count of a window is an entry of the dictionary that expires with the
+window. When the zone is full, `incr` raises
+[Nginx::SharedDict::FullError](#nginxshareddictfullerror-class) and the
+request gets 500; with `evict` on the zone, the oldest counts are dropped
+instead.
+
+## Nginx::MCP::Repeat
+
+### Nginx::MCP::Repeat.new(dict, threshold, window) -> repeat
+
+The detection of a `tools/call` that a principal repeats with the same tool
+and the same arguments more than `threshold` times in a window of `window`
+seconds, counted in the shared dictionary named `dict`. The count is kept
+under the SHA-256 of the principal, the name of the tool and the arguments
+as JSON with the keys of every object sorted, so that arguments that differ
+only in the order of their keys are the same call. It raises
+`ArgumentError` for a `threshold` or a `window` below 1.
+
+### Nginx::MCP::Repeat#check(principal, request) -> true or false
+
+Counts a `tools/call` and returns `true` up to `threshold`; above it, it
+answers 429 with `Retry-After` and the error -31002 (`The call repeats an
+earlier call with the same arguments`, `data` `{"retryAfter": SECONDS}`), and
+returns `false`. Another request passes uncounted.
+
+## Nginx::MCP::Cache
+
+A cache of the answers of `server/discover` and `tools/list` of the
+service, which keeps each answer for the `ttlMs` that it gives, and shares
+it as its `cacheScope` allows (MCP 2026-07-28, "Caching").
+
+### Nginx::MCP::Cache.new(dict, max_size = 65536, namespace = "") -> cache
+
+The cache in the shared dictionary named `dict`. A result whose JSON is
+longer than `max_size` bytes is not kept. `namespace` separates the
+answers of several services that share the dictionary.
+
+### Nginx::MCP::Cache#serve(request, token) -> true or false
+
+In an access handler: answers a `server/discover` or a `tools/list` from
+the cache and returns `true`, or returns `false`. `token` is the credential
+of the request, the value of its `Authorization` header. The answer is the
+kept `result` in a JSON-RPC response with the `id` of the request, with
+`ttlMs` set to the milliseconds that are left, and `Content-Type:
+application/json`, also when the service sent it in an SSE stream.
+
+When the cache does not answer, the method prepares the body reader of the
+location ([Nginx::MCP.read_response](#nginxmcpread_response)) to keep the
+answer of the service. It keeps an answer with the status 200 whose result
+is complete (`resultType` `"complete"`), whose `ttlMs` is above 0, and whose
+`cacheScope` is `"public"`, for every request of the same path (the MCP
+endpoint), method, protocol version and `cursor`, or `"private"`, for the
+requests with the same `token` as well, under a SHA-256 of it; an answer without `cacheScope`, or
+with `"private"` for a request without a token, is not kept. A request
+that retries with `inputResponses` or `requestState`, and one without an
+`id`, neither gets nor fills the cache.
+
+The entry of an answer expires after its `ttlMs`. `Nginx::SharedDict::FullError`
+of a full zone is written to the error log at the level `warn`, and the
+answer is not kept.
+
+## Module Methods
+
+### Nginx::MCP.read_response
+
+The code of a body reader of the location that relays the service
+([mruby_output_body_reader_code](../directives/README.md#mruby_output_body_reader-and-mruby_output_body_reader_code)
+`'Nginx::MCP.read_response'`). For an answer of the service to a request
+that `Nginx::MCP::Request.current` has read, it reads the JSON-RPC response,
+in a JSON body or in an SSE stream (the first event whose `data:` lines hold
+a response with the `id` of the request), records the code of its error, or
+`ok`, for `log_variables`, and keeps the answer that `Cache#serve` prepared.
+A body larger than the `max_size` of the reader, compressed, or without
+such a response records `unread`. The answers that the parts wrote
+themselves are not read.
+
+### Nginx::MCP.log_variables(prefix = "mcp_")
+
+In a log handler: assigns the variables `PREFIXmethod`, `PREFIXtool`,
+`PREFIXclient`, `PREFIXclient_version`, `PREFIXresult` and `PREFIXcache`,
+which [mruby_variable](../directives/README.md#mruby_variable) declares,
+for `access_log`: the method, the name of the tool (or the URI of the
+resource), the name and the version of the client, the result (`ok`, the
+code of a JSON-RPC error, or `unread`) and the state of the cache (`hit` or
+`miss` for `server/discover` and `tools/list`). A value that the request does
+not have leaves its variable as it is; a value is cut to 256 bytes. The
+method assigns nothing for a request that `Nginx::MCP::Request.current` has
+not read.
+
+### Nginx::MCP.unavailable(status = nil, retry_after = 5) -> false
+
+Answers the request with `status`, `Retry-After: retry_after` and the error
+-31003. With `status` `nil`, in the location of `error_page 502 504`, it
+answers with the status of the error: 504 when the service did not send the
+header of its response in time (`proxy_read_timeout`, or
+[mruby_upstream_first_byte_timeout](../directives/README.md#mruby_upstream_first_byte_timeout)),
+502 when nginx could not reach it. A status below 500 answers 503. The
+messages are `The MCP service did not answer in time` (504), `The MCP
+service cannot be reached` (502) and `The MCP service is not available`
+(any other status, such as the 503 of a handler that refuses calls while
+the service is taken down).
+
+### Nginx::MCP.canonical_json(value) -> string
+
+The JSON of `value` with the keys of every object sorted.
 
 # Nginx::Async Class
 

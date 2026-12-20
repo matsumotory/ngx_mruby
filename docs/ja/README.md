@@ -38,6 +38,10 @@ nginxにngx_mrubyを組み込み、リクエストの処理をRubyで書く方�
 - [フィルタでレスポンスボディを書き換える](guides/body-filter.md)
 - [レスポンスボディ全体を読む](guides/body-reader.md)（v3.0.0-rc.1以降）
 
+### MCPのサービス
+
+- [nginxでMCPのサービスを守る](guides/mcp-gateway.md)：ヘッダの照合、上限、`tools/list`のキャッシュ、ログ（開発中）
+
 <a id="apiやビルド設定を調べる"></a>
 
 ## APIと<wbr>ビルド設定
@@ -65,7 +69,6 @@ nginxにngx_mrubyを組み込み、リクエストの処理をRubyで書く方�
 
 ## 開発計画を<wbr>確認する
 
-- [MCPゲートウェイの設計案と未検証の範囲](guides/mcp-gateway.md)
 - [AIゲートウェイとサイトのアクセス制御の計画](guides/edge-control.md)
 
 <a id="開発に参加し進捗を追う"></a>

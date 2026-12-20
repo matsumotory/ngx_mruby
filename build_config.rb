@@ -168,6 +168,9 @@ MRuby::Build.new('host') do |conf|
   # SecureRandom on RAND_bytes; both need OpenSSL 3.0 or later.
   conf.gem './mrbgems/digest'
   conf.gem './mrbgems/secure-random'
+  # Nginx::MCP, the parts of an MCP gateway, in Ruby on the classes of
+  # ngx_mruby, JSON, Digest and Time (docs/guides/mcp-gateway.md).
+  conf.gem './mrbgems/mcp'
 
   # Left out of the default build since 3.0.0 (docs/releases/v3.0.0.md):
   # Vedis, an embedded key-value store; its build clones symisc/vedis at the

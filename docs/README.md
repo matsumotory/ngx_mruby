@@ -41,6 +41,10 @@ Install ngx_mruby and write nginx request handlers in Ruby. These guides cover t
 - [Change the response body with a filter](guides/body-filter.md)
 - [Read a whole response body](guides/body-reader.md) (since v3.0.0-rc.1)
 
+### MCP services
+
+- [Protect an MCP service with nginx](guides/mcp-gateway.md): header checks, limits, a cache of `tools/list` and logs (in development)
+
 ## Look up an API or build option
 
 - [Directives](directives/README.md): where nginx calls Ruby and how to configure it.
@@ -64,7 +68,6 @@ Install ngx_mruby and write nginx request handlers in Ruby. These guides cover t
 
 ## Explore planned features
 
-- [MCP gateway design and unverified assumptions](guides/mcp-gateway.md)
 - [Plans for the AI gateway and site access control](guides/edge-control.md)
 
 ## Contribute or follow development

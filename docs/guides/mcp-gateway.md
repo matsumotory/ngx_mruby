@@ -1,101 +1,170 @@
-# Routing a document service behind one MCP URL
+# Protect an MCP service with nginx
 
-**Use-case design, not a verified MCP integration.** This page targets ngx_mruby
-v3 on `next`. Its HTTP routing and streamed relay are tested; an MCP-specific
-recipe and interoperability suite have not been implemented. MCP protocol
-requirements below target revision **2026-07-28**. They are requirements for the
-service you build, not capabilities supplied automatically by ngx_mruby.
+New in v3.0.0, on `next`; no pre-release has it yet. An operator who runs
+an MCP service behind nginx wants the same checks in front of every tool:
+that the request is what its headers say, a limit per caller, a stop to an
+agent that repeats a call in a loop, a cache of the tool list, a log line
+per call without what the user typed, and an answer that an MCP client
+understands when the service is slow or down. `Nginx::MCP`, a gem of Ruby in
+the default build, gives these parts to the operator's handlers, for the
+Streamable HTTP transport of MCP revision 2026-07-28.
 
-## Who this helps
+## What v2 cannot do
 
-A service offers document search, text retrieval and expensive source processing.
-AI applications should keep one MCP endpoint while the operator separates those workloads.
-An MCP gateway would select a configured backend using service-specific rules and an
-allowlist. Ruby is useful when several conditions or service rules determine the
-choice; a fixed header-to-backend mapping may only need nginx `map`.
+On v2, a script reads the JSON-RPC body only as a Ruby String of the whole
+body (`Nginx::Request#body`, at most 10 MiB, and `nil` once nginx has
+written the body to a temporary file), and parses it whole with
+`JSON.parse`. Ruby globals count the calls of one worker only, so a limit
+per caller is as many limits as there are workers. A log handler runs after
+`access_log`, so it cannot put the tool into the line of the request. A
+chunked answer of `tools/list` passes the body filter unread. A refusal is
+nginx's HTML page, or a JSON body from an `error_page` location for each
+status.
 
-The proposed path is **AI application → one `/mcp` endpoint → nginx with Ruby rules →
-search, text or source-processing backend → original response**. Separate workers
-can keep source processing from consuming the search workers, but this arrangement
-is not itself a latency or capacity guarantee. Measure the deployed workload.
+## What v3 gives
 
-Keep the protocols separate: model API traffic uses formats such as Messages
-or Responses; MCP traffic connects AI applications to servers offering MCP
-tools and resources. An AI gateway can host both locations without
-translating either protocol. This is not a stdio-to-HTTP converter, an MCP server,
-an MCP tool-discovery aggregator or an OAuth implementation.
+The location that relays the service reads the body, runs the checks in an
+access handler, reads the answers of the service with a body reader, and
+writes the log line after a log handler:
 
-## Responsibilities before deploying
+- `Nginx::MCP::Request#check` compares the headers `MCP-Protocol-Version`,
+  `Mcp-Method` and `Mcp-Name` with the JSON-RPC body, as the specification
+  asks of a server that reads the body, and answers a disagreement with 400
+  and the error -32020 (`HeaderMismatch`). A protocol version that the
+  endpoint does not accept gets 400 and -32022 with the versions that it
+  accepts. The values come from `Nginx::Request#body_json`, without a Ruby
+  String of the whole body.
+- `Nginx::MCP::Limit` counts the calls of a principal to one tool in a
+  [shared dictionary](../directives/README.md#mruby_shared_dict), so that
+  every worker of one nginx counts together, and answers 429 with
+  `RateLimit`, `RateLimit-Policy` and `Retry-After`
+  (draft-ietf-httpapi-ratelimit-headers-12).
+- `Nginx::MCP::Repeat` refuses a `tools/call` that a principal repeats with
+  the same tool and arguments too often, with 429. It counts a SHA-256 of
+  them: the arguments are not kept.
+- `Nginx::MCP::Cache` answers `server/discover` and `tools/list` while an
+  earlier answer of the service is fresh, for the `ttlMs` of that answer.
+  An answer with `cacheScope: "private"` is returned only to requests with
+  the same token. `Nginx::MCP.read_response`, the code of the body reader,
+  keeps the answers, in JSON or in an SSE stream.
+- `Nginx::MCP.log_variables`, in a log handler, assigns the method, the
+  tool, the client and the result to variables that `access_log` writes.
+  The values of the arguments and the content of the results are not
+  among them.
+- `Nginx::MCP.unavailable` answers a JSON-RPC error with `Retry-After`:
+  504 when the service sends no response header within
+  [the first-byte timeout](first-byte-deadline.md), 502 when it cannot be
+  reached, and 503 when the operator takes it down.
 
-Use the [Streamable HTTP specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)
-and [versioning rules](https://modelcontextprotocol.io/specification/versioning)
-as the contract. Declare which versions your endpoint accepts; older clients need
-an explicit compatibility strategy. The 2026-07-28 revision removed protocol
-sessions and the GET stream endpoint; an SSE disconnect now signals cancellation.
+[Nginx::MCP](../class_and_method/README.md#nginxmcp-module) in the Ruby
+reference has every method, its arguments and the codes of the errors.
 
-Routing metadata (`Mcp-Method`, `Mcp-Name`, `MCP-Protocol-Version`) must agree with
-the JSON-RPC body after the specified decoding. The destination MCP service must
-validate that agreement before executing an MCP tool. Headers alone do not establish
-permission. Keep a service responsible for discovery and the complete MCP tool list;
-refuse unknown MCP tools and unsupported versions without selecting an arbitrary
-backend. Preserve JSON and SSE responses and required error headers.
+## The sample
 
-Validate Origin and apply the [MCP authorization contract](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization).
-A lookup of a Bearer string in a Ruby hash is not OAuth. The resource server must
-validate the issuer, intended audience and granted scope; never repurpose a token
-for another service. Avoid logging bodies or secret identifiers. Do not enable
-unconditional retries for `tools/call`: repeating a modifying MCP tool can repeat its
-side effects.
+The gateway listens on 18239 in front of an MCP service on 18243; in the
+test, a stand-in of a document service with the read tool
+`search_documents` and the write tool `write_note` answers there
+(`mcp_backend.rb` in the test files). The access handler checks the
+request, takes the principal from the subject of the token, applies a limit
+of 5 requests per principal and tool in each hour and refuses a third
+identical call within a minute, then answers `tools/list` from the cache
+while it can. `/_validate` stands in for the introspection endpoint of an
+authorization server; in a deployment, that location proxies to it.
 
-## What can be reused today
+```sample
+label: development
+case: test/t/cases/mcp_gateway.rb
+conf: test/conf/conf.d/104-mcp-gateway.conf
+script: test/html/mcp_gateway_access.rb
+script: test/html/mcp_validate.rb
+request: test/html/mcp_gateway.request
+response: test/html/mcp_gateway.response
+```
 
-- [HTTP routing](routing.md): request data selects a configured upstream.
-- [Model API relay recipes](agent-proxy.md): nginx connection limits, credential
-  replacement and byte-preserving streaming, tested with mock model APIs.
-- [Request phases](../concepts/request-phases.md): where Ruby runs within nginx.
-- [Read one value of a JSON request body](body-json.md): `Nginx::Request#body_json`
-  reads a value such as `method` or `params.name` of a JSON-RPC request without
-  a Ruby String of the whole body.
-- [Read a whole response body](body-reader.md): the body reader reads a response
-  of unknown length, chunked included, up to a size limit, while its bytes go on
-  to the client unchanged. Its test reads the names of the tools in the answer
-  to `tools/list` of a stand-in MCP server.
-- [Read the usage of a streamed response](event-filter.md): the SSE event filter
-  gives Ruby the listed events of an SSE stream, read only.
-- [The shared dictionary](../directives/README.md#mruby_shared_dict): counters and
-  values that all workers of one host share, which a reload keeps.
-- [Trace requests with OpenTelemetry](observability.md): `ngx_otel_module`
-  sends a span of each request, with values that a log handler set, to a
-  collector.
+The request names `write_note` in `Mcp-Name` and calls `search_documents`
+in its body, as a gateway that routed or authorized on the header alone
+would let through: the gateway answers 400 with the error -32020 before it
+asks for the token. The case sends this request and compares the answer
+with the response above. It also checks, on the same configuration:
 
-These tests establish those mechanisms, not MCP compatibility. Connection limits
-are concurrent-work controls, not monthly quotas or token billing. A long-lived
-subscription should not silently consume the same allowance as a short MCP tool call.
-The [first-byte deadline](../directives/README.md#mruby_upstream_first_byte_timeout) of an upstream is on `next`.
-A budget shared by several hosts, worker timers and a non-blocking socket API
-remain planned v3 work; see the implementation status in the model API relay guide.
+- A call whose headers agree with its body reaches the service, also with
+  `Mcp-Name` in the Base64 form `=?base64?...?=`. A missing or different
+  `Mcp-Method`, `Mcp-Name` or `MCP-Protocol-Version` gets 400 and -32020,
+  a version other than 2026-07-28 400 and -32022, and a body that is not
+  JSON 400 and -32700.
+- The sixth call of a principal to one tool gets 429 with
+  `RateLimit-Policy: "mcp";q=5;w=3600`, `RateLimit: "mcp";a=0;w=SECONDS`,
+  `Retry-After` and the error -31001. The limit holds across the four
+  workers of one nginx: of 40 calls sent at the same time, 10 pass.
+- The third call with the same tool and arguments, also in another order
+  of their keys, gets 429 and -31002, and the access log has a line for
+  each call with the method, the tool, the client and the result, and no
+  value of the arguments.
+- Two requests of `tools/list` within the `ttlMs` of the answer reach the
+  service once, and the second gets the result of the first with its own
+  `id`. An answer with `cacheScope: "private"` is not returned for another
+  token, and an answer in an SSE stream is returned as JSON from the cache.
+- A service that sends nothing for 5 seconds gets 504 after the first-byte
+  timeout of 1 second, a service that closes the connection 502, and the
+  location that takes the service down 503, each with `Retry-After` and the
+  error -31003.
 
-## Acceptance test for the first executable recipe
+The access log of the sample writes, for a call that the gateway refused
+as repeated:
 
-A follow-up recipe should use two localhost mock MCP backends and one endpoint,
-with no provider account or real credentials. Its test must cover:
+```text
+POST /mcp 429 method=tools/call tool=search_documents client=example-agent/1.0.0 result=-31002 cache=-
+```
 
-1. Discovery and a complete MCP tool list, known and unknown MCP tool names, supported and
-   unknown protocol versions, and header/body disagreements.
-2. Search versus source-processing routing, with the original request body and
-   response bytes preserved. Editing the Ruby rule must change the destination.
-3. Origin rejection, authorization failures and their response headers, JSON and
-   SSE, cancellation on disconnect, and a modifying call sent only once.
-4. Any supported older client version in a separate case, rather than applying
-   the new cancellation/session rules to it.
+## What to keep in mind
 
-Until that recipe runs, use this page to design the boundary and the HTTP recipe
-to learn routing. Do not advertise an MCP-conformance result from the model API relay tests.
+- The principal comes from the token, never from a header that the client
+  sets. `auth_request` runs after the mruby access handlers, so its
+  variables are not set yet when the checks run: validate the token in the
+  access handler, with `Nginx::Async::HTTP.sub_request` to a location that
+  asks the authorization server, as the sample does, or in an earlier
+  handler that keeps the subject in `Nginx::Request#store`.
+- `check` compares `Mcp-Method`, `Mcp-Name` and `MCP-Protocol-Version`. It
+  does not compare the headers `Mcp-Param-*`, which depend on the
+  `x-mcp-header` marks of each tool: the service that reads the body
+  checks them. Pass them on unchanged.
+- A request of revision 2025-11-25 or older, or one without the headers,
+  carries headers that no server has checked against its body. With the
+  default versions, `check` refuses it with -32022, as the specification
+  asks of an intermediary that applies a policy on the headers. An
+  endpoint that still serves such clients lists their versions; the parts
+  then decide them from the body alone, and the service keeps its own
+  handling of `Mcp-Session-Id`.
+- The counts and the cache live in the shared memory of one nginx. Several
+  nginx servers count apart: a limit across them needs an external store,
+  which needs a non-blocking socket API that ngx_mruby does not have yet.
+- The windows of a limit are fixed and end on the hour (or on the minute,
+  for a window of 60 seconds): a principal can send up to twice the limit
+  around the end of a window. Declare the zones of the counts with `evict`,
+  so that a full zone drops the oldest counts instead of answering 500.
+- The body reader keeps each answer of the service in memory up to its
+  `max_size`, the results of `tools/call` included, to read the code of
+  its error. The location sets `proxy_set_header Accept-Encoding "";`, as
+  the reader does not decode a compressed answer, which it records as
+  `unread`.
+- The cache keeps only answers with the status 200 whose result is
+  complete and has a `ttlMs` above 0 and a `cacheScope`. It sets `ttlMs` of
+  an answer from the cache to the milliseconds that are left. A retry with
+  `inputResponses` or `requestState` is not cached.
+- `clientInfo` is what the client says of itself. Write it to the log, and
+  do not decide with it.
+- The codes -31001, -31002 and -31003 are those of these parts, outside the
+  range that JSON-RPC 2.0 reserves, as MCP 2026-07-28 asks of codes that it
+  does not define.
 
-## Wider v3 direction
+## What comes next
 
-[MCP access policy](edge-control.md#mcp-access-policy) expands this routing design
-into MCP tool authorization and user data-access checks, AI application-specific
-profiles, progressive retrieval, recovery guidance and privacy-conscious observation. These remain planned uses;
-the domain backend and the agent in the user’s AI application retain their own
-responsibilities.
+These parts are for an operator who runs the MCP service. For an operator
+who puts nginx in front of MCP servers that others run, the next part, which
+is planned, decides which tenant may call which tool, checks
+`Mcp-Param-*`, stops a tool whose definition changed in the answer of
+`tools/list`, and answers a refusal with the headers that MCP
+authorization asks for. [The design of the parts](../proposals/mcp-gateway.md)
+and [the list of uses](edge-control.md) say what is planned and in which
+order. Routing the tools of one endpoint to several backends is the
+[routing guide](routing.md) with the values of `Nginx::MCP::Request`.

@@ -1025,7 +1025,7 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   run starts the build matrix, and every
   cell except the sanitizer cell in the nightly run ("valgrind in CI" in `docs/test/README.md` has the options,
   what counts as an error and the suppressions).
-- `test.sh` listens on these ports by default (18080-18199, 18202-18235, 18237-18238, 18250-18257, 12345-12359, 12363-12366,
+- `test.sh` listens on these ports by default (18080-18199, 18202-18235, 18237-18239, 18243, 18250-18257, 12345-12359, 12363-12366,
   12368-12369, 12372-12398; 18116, 12357 and 12385-12388 belong to the second nginx that
   `test/t/cases/_second_instance.rb` starts, 18180, 18181, 18185, 12379 and
   12393 to the nginx with several workers that `test/t/cases/_workers.rb` starts,
@@ -1038,7 +1038,8 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   upstream that `test/t/cases/_agent_proxy_client.rb` starts, 18213 to the
   raw SSE upstream that `test/t/cases/_event_filter_client.rb` starts, 18232 to the
   raw upstream that `test/t/cases/_body_reader_client.rb` starts, 18234 to the
-  stand-in MCP server of `test/conf/conf.d/103-guide-body-reader.conf`, 18228 and
+  stand-in MCP server of `test/conf/conf.d/103-guide-body-reader.conf`, 18243 to
+  the stand-in MCP service of `test/conf/conf.d/104-mcp-gateway.conf`, 18228 and
   18229 to the server and the OTLP receiver of the observability case, only with
   `TEST_SH_OTEL`, 12399 to a test
   in `test/t/ngx_mruby.rb`; 18173 is also a UDP port, for the HTTP/3 of

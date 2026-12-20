@@ -92,6 +92,7 @@ the commit of each third-party gem
 - `mrbgems/rack-based-api` ([source](../../mrbgems/rack-based-api)): the Rack compatible API (`run`)
 - `mrbgems/digest` ([source](../../mrbgems/digest)): `Digest`, the hashes MD5, RMD160, SHA1, SHA256, SHA384 and SHA512 and `Digest::HMAC`, on the EVP and `EVP_MAC` APIs of OpenSSL 3. The classes and methods are those of iij/mruby-digest, which the default build of v2 has ([Digest](../class_and_method/README.md#digest))
 - `mrbgems/secure-random` ([source](../../mrbgems/secure-random)): `SecureRandom`, whose bytes come from `RAND_bytes` of OpenSSL. The methods are those of monochromegane/mruby-secure-random, which the default build of v2 has ([SecureRandom](../class_and_method/README.md#securerandom))
+- `mrbgems/mcp` ([source](../../mrbgems/mcp)): `Nginx::MCP`, the parts of an MCP gateway in Ruby: the check of the MCP headers against the JSON-RPC body, a limit per principal and tool, the detection of repeated calls, a cache of the answers of `tools/list`, a record for `access_log` and the answers when the service is slow or down ([Nginx::MCP](../class_and_method/README.md#nginxmcp-module))
 
 `ENV`, `Process` and `Signal` come from the core gems mruby-env,
 mruby-process and mruby-signal, not from iij/mruby-env and
