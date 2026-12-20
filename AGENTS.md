@@ -614,7 +614,21 @@ than removed from a build, so that the configurations and scripts that use
 it keep working. Removal is acceptable when an underlying library is no
 longer maintained.
 
-The rest of this subsection is the procedure for such changes. It names the branches as they are until v3 is promoted, as the
+Except for mruby itself (below), the gems and libraries that the owner
+does not maintain (such as mattn/mruby-onig-regexp and mattn/mruby-json)
+get no pull requests from sessions. When ngx_mruby needs a fix in such a
+gem, the fix goes into a copy of the gem under `mrbgems/`, which the build
+uses in place of the upstream repository, through a pull request here;
+the copy's `README.md` says where it comes from and what this repository
+changed. Whether such an upstream is maintained is not known, and the
+copy lets ngx_mruby fix a defect when it decides to and in the release
+that it chooses. mruby itself (mruby/mruby) gets a pull request only for
+the fix of a serious defect, and the session asks the owner, for each
+fix, whether to offer it; until a release of mruby has the fix, it stays
+in `mruby/` as the exceptions under "Do not" allow.
+
+The rest of this subsection is the procedure for changes of the owner's
+gems. It names the branches as they are until v3 is promoted, as the
 branch table does; step 4 of "Promoting v3 to master" in
 `docs/DEVELOPMENT.md` rewrites both. `master` commits no gem lock (its
 `.gitignore` lists `build_config.rb.lock`), and mruby clones a `github:`
