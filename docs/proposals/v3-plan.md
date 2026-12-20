@@ -27,8 +27,9 @@ date. Statements marked "unverified" come from reading code only and still
 need a build and a test. The state of each step is in `docs/HANDOFF.md`,
 Queue.
 
-Next step: the MCP gateway parts ([mcp-gateway.md](mcp-gateway.md)), the
-first of the four capabilities of step 9 of section 6. `v3.0.0-rc.4` is
+Next step: part A of the MCP gateway parts ([mcp-gateway.md](mcp-gateway.md)),
+for operators who run their own MCP service, the first of the four
+capabilities of step 9 of section 6. `v3.0.0-rc.4` is
 tagged when the four are on `next`, and v3.0.0 follows when rc.4, or a
 later release candidate, has been out for two weeks without a defect that
 blocks the release (items 19 and 20 of section 7); then the steps of
@@ -766,7 +767,9 @@ demand from users.
    7, decided on 2026-12-20). They are implemented one after another, in
    this order, each with its tests, its guide in English and in Japanese
    and the performance comparison of `AGENTS.md`:
-   (a) the MCP gateway parts, `Nginx::MCP` ([mcp-gateway.md](mcp-gateway.md));
+   (a) the MCP gateway parts, `Nginx::MCP` ([mcp-gateway.md](mcp-gateway.md)),
+   first part A, for operators who run their own MCP service, then part
+   B, for operators who put nginx in front of MCP servers that others run;
    (b) `Nginx::Async::HTTP.sub_request` with a method, a body and headers;
    (c) the event filter that changes events;
    (d) the signature verification API.
@@ -1032,9 +1035,23 @@ amendment of the last bullet of item 19 were adopted on 2026-12-20.
     - (a) The MCP gateway parts: `Nginx::MCP`, a Ruby library bundled as
       an mrbgem of the default build of `next`, for MCP revision
       2026-07-28, built without new C on `Nginx::Request#body_json`, the
-      body reader, `Nginx::Request#store`, the shared dictionary and the
-      output of a handler with any status. [mcp-gateway.md](mcp-gateway.md)
-      has its form and its scope.
+      body reader, `Nginx::Request#store`, the shared dictionary, the
+      output of a handler with any status, log handlers before
+      `access_log` and `mruby_upstream_first_byte_timeout`. It comes in two
+      parts, in this order. Part A is for operators who run their own MCP
+      service behind nginx: the check of a request (the headers against
+      the body and the version, -32020 and -32022), a limit per principal
+      and tool with 429 and the `RateLimit` headers, the detection of
+      repeated calls without keeping the values of the arguments, a cache
+      of the answers of `server/discover` and `tools/list` that follows
+      their `ttlMs` and `cacheScope`, a record without the values of the
+      arguments, and JSON-RPC errors with `Retry-After` when the service
+      is slow or down. Part B is for operators who put nginx in front of
+      MCP servers that others run: the refusals with 401, 403 and 404, the
+      authorization of a tool per tenant, the pinning of the answer of
+      `tools/list`, and the replacement of the client's token toward the
+      backend with the protected resource metadata.
+      [mcp-gateway.md](mcp-gateway.md) has the form and the scope of both.
     - (b) `Nginx::Async::HTTP.sub_request` with a method, a body and
       headers. The handler calls an external HTTP API through a location
       whose `proxy_pass` names it, so that nginx's upstream module does
@@ -1289,6 +1306,9 @@ amendment of the last bullet of item 19 were adopted on 2026-12-20.
   https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization,
   https://modelcontextprotocol.io/specification/2026-07-28/server/tools,
   https://modelcontextprotocol.io/specification/2026-07-28/schema,
+  https://modelcontextprotocol.io/specification/2026-07-28/server/utilities/caching,
+  https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/
+  (-12 of 2026-11-20),
   https://developer.konghq.com/plugins/ai-mcp-oauth2/ (introspection or
   JWKS), https://developer.konghq.com/ai-gateway/policies/ai-semantic-cache/,
   https://docs.litellm.ai/docs/proxy/guardrails/quick_start,
