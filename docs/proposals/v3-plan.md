@@ -30,7 +30,7 @@ Queue.
 Next step: (b) of step 9 of section 6, `Nginx::Async::HTTP.sub_request`
 with a method, a body and headers; (a), the MCP gateway parts
 ([mcp-gateway.md](archive/mcp-gateway.md)), is on `next`, part A since
-#1034 and part B since #PRNUM.
+#1034 and part B since #1038.
 `v3.0.0-rc.4` is
 tagged when the four are on `next`, and v3.0.0 follows when rc.4, or a
 later release candidate, has been out for two weeks without a defect that
@@ -773,7 +773,7 @@ demand from users.
    first part A, for operators who run their own MCP service (on `next`
    since #1034, [the guide](../guides/mcp-gateway.md)), then part B, for
    operators who put nginx in front of MCP servers that others run (on
-   `next` since #PRNUM, [the guide](../guides/mcp-tool-authorization.md));
+   `next` since #1038, [the guide](../guides/mcp-tool-authorization.md));
    (b) `Nginx::Async::HTTP.sub_request` with a method, a body and headers;
    (c) the event filter that changes events;
    (d) the signature verification API.

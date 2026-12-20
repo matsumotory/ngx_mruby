@@ -5,7 +5,7 @@ that item 20 of section 7 of [the v3 plan](../v3-plan.md) adds before
 `v3.0.0-rc.4` (step 9 of section 6 of the plan), and built in two parts.
 Part A (section 3), for operators who run their own MCP service behind
 nginx, is on `next` since #1034; part B (section 4), for operators who put
-nginx in front of MCP servers that others run, is on `next` since #PRNUM,
+nginx in front of MCP servers that others run, is on `next` since #1038,
 which moved this proposal here. The content is now in the gem
 `mrbgems/mcp`; in its tests, `test/t/cases/mcp_gateway.rb` (section 3.7)
 and `test/t/cases/mcp_tool_authorization.rb` (section 4.5); in the guides
