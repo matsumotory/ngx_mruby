@@ -9,10 +9,12 @@ should enable, not completed features or a commitment to ship every recipe in
 v3.0. The public [use-case guide](../guides/edge-control.md) and homepage distinguish
 this direction from the tested agent-proxy mechanisms on `next`.
 Next step: the first mock recipe, MCP tool authorization with two tenants and
-read/write mock tools ("Tool authorization and tenant validation" below), the
-row [`mcp-tool-authorization`](#mcp-tool-authorization) of the ledger below. It
-waits for nothing: the Pillar B rows that it needs (the execution-context type,
-a body with any status) and the JSON body read are on `next`.
+read/write mock tools, the row [`mcp-tool-authorization`](#mcp-tool-authorization)
+of the ledger below, built on the MCP gateway parts of
+[mcp-gateway.md](mcp-gateway.md) ("Tool authorization and tenant validation"
+below). It waits for nothing: the Pillar B rows that it needs (the
+execution-context type, a body with any status), the JSON body read and the
+body reader are on `next`.
 
 ## Purpose
 
@@ -74,7 +76,7 @@ reading of this repository has checked.
 
 | Use case | Whose pain | What nginx does | What Ruby (ngx_mruby) decides | Features needed | Status | Recipe |
 |---|---|---|---|---|---|---|
-| <a id="row-mcp-tool-authorization"></a>[MCP tool authorization and tenant validation](#mcp-tool-authorization) | The operator of several MCP services: an agent can reach a write tool or another tenant's data by changing a header, a tool name or an argument, and each service repeats the checks. | TLS; the identity check through `auth_request` to the resource server's validation, or through a trusted front proxy; reading the body; `proxy_pass` to the allowlisted backend; relaying JSON and SSE responses. | From the validated principal and tenant: whether `tools/call` of the named tool is allowed, whether `Mcp-Method` and `Mcp-Name` agree with the JSON-RPC body and the tenant-bearing arguments with the tenant, which backend, and the protocol-correct rejection. | Today, on both branches: `mruby_enable_read_request_body` and `Nginx::Request#body` in an access handler (POST and PUT only; `nil` when nginx wrote the body to a temporary file; a Ruby String of at most 10 MiB, `MRB_STR_LENGTH_MAX`), `JSON.parse` of the bundled mattn/mruby-json, `headers_in`, and `proxy_pass` with a variable; on `next` the agent proxy test runs this routing (`test/t/cases/agent_proxy.rb`). A JSON error body comes from an `error_page` location, as the agent proxy's 401 does. No bundled gem validates a JWT or an OAuth token (`build_config.rb`); the bundled `mrbgems/digest` has `Digest::HMAC`. On `next`: `Nginx::Request#body_json` reads one value of the JSON body without a Ruby String of the whole body ([body JSON guide](../guides/body-json.md), `body_json.rb`), `Nginx::Request#store` keeps the validated principal and tenant across the phases of a request (`request_store.rb`), the Ruby API raises outside the phases it is made for (the execution-context type), and output that a handler writes is sent with the status that it set (`body_with_status.rb`), so a rejection needs no `error_page` location. v3: no further row of the plan. | `designing`: the first recipe and what it must show, in [Tool authorization and tenant validation](#tool-authorization-and-tenant-validation) | None |
+| <a id="row-mcp-tool-authorization"></a>[MCP tool authorization and tenant validation](#mcp-tool-authorization) | The operator of several MCP services: an agent can reach a write tool or another tenant's data by changing a header, a tool name or an argument, and each service repeats the checks. | TLS; the identity check through `auth_request` to the resource server's validation, or through a trusted front proxy; reading the body; `proxy_pass` to the allowlisted backend; relaying JSON and SSE responses. | From the validated principal and tenant: whether `tools/call` of the named tool is allowed, whether `Mcp-Method` and `Mcp-Name` agree with the JSON-RPC body and the tenant-bearing arguments with the tenant, which backend, and the protocol-correct rejection. | Today, on both branches: `mruby_enable_read_request_body` and `Nginx::Request#body` in an access handler (POST and PUT only; `nil` when nginx wrote the body to a temporary file; a Ruby String of at most 10 MiB, `MRB_STR_LENGTH_MAX`), `JSON.parse` of the bundled mattn/mruby-json, `headers_in`, and `proxy_pass` with a variable; on `next` the agent proxy test runs this routing (`test/t/cases/agent_proxy.rb`). A JSON error body comes from an `error_page` location, as the agent proxy's 401 does. No bundled gem validates a JWT or an OAuth token (`build_config.rb`); the bundled `mrbgems/digest` has `Digest::HMAC`. On `next`: `Nginx::Request#body_json` reads one value of the JSON body without a Ruby String of the whole body ([body JSON guide](../guides/body-json.md), `body_json.rb`), `Nginx::Request#store` keeps the validated principal and tenant across the phases of a request (`request_store.rb`), the Ruby API raises outside the phases it is made for (the execution-context type), and output that a handler writes is sent with the status that it set (`body_with_status.rb`), so a rejection needs no `error_page` location. v3: the MCP gateway parts, `Nginx::MCP` ([mcp-gateway.md](mcp-gateway.md), step 9 of the plan), and the signature verification API for the validation of a JWT (step 9d). | `designing`: the first recipe and what it must show, in [Tool authorization and tenant validation](#tool-authorization-and-tenant-validation) | None |
 | <a id="row-mcp-burst-control"></a>[Loop and burst protection for agents](#mcp-burst-control) | An MCP service whose agent clients repeat calls in bursts or hold many streams open, while legitimate repeated reads must still pass. | `limit_req` and `limit_conn` counters in shared memory, `client_max_body_size`, the rejection status through `limit_req_status`, `limit_conn_status` and `error_page`. | The nonempty key (tenant, principal) and the class of the call (tool, short call or stream) that selects a configured limit; truthful retry guidance in the rejection. | Today: a key from `mruby_set` for `limit_req` ([rate-limit guide](../guides/rate-limit.md), run on `next` by `test/t/cases/guides.rb`), and `limit_conn` per client key with a JSON 429 through `error_page` (`agent_proxy.rb` on `next`). The shared dictionary ([`mruby_shared_dict`](../directives/README.md#mruby_shared_dict), `shared_dict.rb` on `next`) has counters that all workers share (Ruby globals count the requests of one worker only). `mruby_set` does not wait for the body, so a class taken from the JSON-RPC body needs the body read by an earlier handler that can wait ([`mruby_enable_read_request_body`](../directives/README.md#mruby_enable_read_request_body)). On `next`, [`mruby_variable`](../directives/README.md#mruby_variable) declares the variable that this handler assigns, without a `set` that runs after it (`mruby_variable.rb`); no test uses such a variable as the key of `limit_req`. v3: no further row of the plan. | `direction` | None |
 | <a id="row-mcp-tool-profiles"></a>[Client-specific tool profiles](#mcp-tool-profiles) | The provider of one domain service whose clients expect different tool surfaces (granular tools, or `search` and `fetch`), without a second service for each client. | Separate configured routes (locations, `map`), the proxy to the backend MCP server of each profile, the relay. | Which configured profile a verified request gets, the rejection of an unknown profile, the policy of the profile, and the key of the discovery cache (tenant, permission set, profile, version). | Today: routing by request data ([routing guide](../guides/routing.md), run on `next` by `guides.rb`). An mruby output body filter replaces only a response of known length, which it reads whole into memory; a response of unknown length (chunked, SSE) passes on unread (`ngx_http_mruby_body_filter` in `src/http/ngx_http_mruby_module.c`). The mapping of arguments and results belongs to a versioned backend MCP server. Read from the source: in a location with an mruby body filter, the header of a response of unknown length goes on with the first call of the body filter, and the body then passes on as it arrives (`ngx_http_mruby_header_filter` and `ngx_http_mruby_body_filter`, the same on `master`); no test runs a stream through such a location. On `next`, the body reader ([`mruby_output_body_reader`](../directives/README.md#mruby_output_body_reader-and-mruby_output_body_reader_code)) reads a response of unknown length, chunked included, up to its size limit, while the bytes go on to the client unchanged; [the body reader guide](../guides/body-reader.md) reads the names of the tools in the answer to an MCP `tools/list` that a stand-in server sends in chunks (`guides.rb`, `body_reader.rb`). The SSE event filter ([event filter guide](../guides/event-filter.md), `event_filter.rb`) gives Ruby the listed events of an SSE stream, read only. The shared dictionary ([`mruby_shared_dict`](../directives/README.md#mruby_shared_dict), `shared_dict.rb` on `next`) can hold the discovery cache; no test runs that cache. | `designing`: the first recipe and what it must show, in [Client-specific tool profiles](#client-specific-tool-profiles) | None |
 | <a id="row-mcp-progressive-retrieval"></a>[Progressive document retrieval](#mcp-progressive-retrieval) | The user of an AI application that gets whole documents larger than it can use, and the service whose tool responses are too large. | The relay, `client_max_body_size` and the proxy timeouts. | The retrieval profile of the request and its budgets per tenant. The backend owns passages, versions and continuation tokens; Ruby does not cut JSON or SSE. | Today: routing and `limit_req` keys as in the rows above, and the shared dictionary ([`mruby_shared_dict`](../directives/README.md#mruby_shared_dict), `shared_dict.rb` on `next`) for budgets that all workers share. Budgets per key in a shared dictionary are run by `agent_reference.rb` (token and money budgets of the reference implementation of the agent proxy) and by `guides.rb` (a daily limit per API key); no test runs a budget per tenant of retrieval. | `designing`: what the mock must show, in [Progressive document retrieval](#progressive-document-retrieval) | None |
@@ -142,8 +144,18 @@ must fail closed under a defined protocol-correct response.
 
 The first planned recipe uses two tenants and read/write mock tools. A read-only
 agent is denied a write tool, and a caller cannot switch tenants in arguments.
-The permitted call reaches only its allowlisted backend, once. This is a recipe
-outline, not copyable Ruby for an authorization API that does not exist yet.
+The permitted call reaches only its allowlisted backend, once.
+
+[mcp-gateway.md](mcp-gateway.md) designs the parts that the recipe uses:
+`Nginx::MCP`, a Ruby library bundled in the default build of `next`, which
+checks the MCP headers against the JSON-RPC body, answers refusals as MCP
+revision 2026-07-28 asks, decides `tools/call` from a set of tools per
+principal, tenant or profile that the operator gives, checks the argument that
+carries the tenant, and refuses a tool whose definition changed in the answer
+of `tools/list`. The operator's script states the policy; the backend still
+enforces object-level authorization. The proposal also lists what the parts
+leave out (an OAuth server, the validation of a JWT, sessions of the older
+revisions, combining servers) and the acceptance test of the recipe.
 
 ### Loop and burst protection
 
@@ -278,6 +290,19 @@ Every recipe must pass the following before it is advertised as verified:
 
 - [MCP transport, 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)
 - [MCP authorization, 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization)
+- Read on 2026-12-20, for [mcp-gateway.md](mcp-gateway.md) and item 20 of
+  section 7 of the plan:
+  [MCP Streamable HTTP, 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)
+  (the headers `Mcp-Method`, `Mcp-Name` and `Mcp-Param-*`, their check
+  against the body, the errors -32020 and -32022);
+  [MCP authorization server discovery, 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/authorization-server-discovery)
+  (`resource_metadata` and the well-known URIs);
+  [MCP tools, 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
+  (the tool definition, and when the set of tools may change);
+  [Zuplo, rug pulls of remote MCP servers (2026-06-16)](https://zuplo.com/blog/remote-mcp-server-rug-pull)
+  (gateways do not pin tool definitions today);
+  [Kong AI MCP OAuth2](https://developer.konghq.com/plugins/ai-mcp-oauth2/)
+  (token validation by introspection or JWKS)
 - [nginx retry rules](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream)
   and [request buffering](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_request_buffering)
 - [nginx request limiting](https://nginx.org/en/docs/http/ngx_http_limit_req_module.html)

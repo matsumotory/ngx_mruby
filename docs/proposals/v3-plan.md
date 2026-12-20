@@ -20,17 +20,19 @@ on 2026-12-03 (section 7, item 16). The condition that step 8 adds for
 was amended as well; the targets in section 8 stay proposals. Items 1 and 6 of section 7 were amended and item 15 adopted on
 2026-10-29. Item 13 of section 7 and the paragraph "Protocol scope" of
 section 4 were amended on 2026-12-09 to include the Gemini API. The handler-code frame decision of 2026-10-15 is recorded in
-section 7, item 14 (#502). Facts cite a file and line or a URL with its
+section 7, item 14 (#502). Item 20 of section 7, adopted on 2026-12-20,
+adds step 9 of section 6, four AI gateway capabilities before
+`v3.0.0-rc.4`, with their rows in section 4. Facts cite a file and line or a URL with its
 date. Statements marked "unverified" come from reading code only and still
 need a build and a test. The state of each step is in `docs/HANDOFF.md`,
 Queue.
 
-Waits for: two weeks of `v3.0.0-rc.2` without a defect that blocks the
-release, until 2026-12-26 (item 19 of section 7), before the check of
-"Before the tag" for v3.0.0, the tag and the steps of
-[Promoting v3 to master](../DEVELOPMENT.md#promoting-v3-to-master). The
-date is the end of that period: a defect that blocks the release is fixed
-in a new release candidate, and the two weeks count from it.
+Next step: the MCP gateway parts ([mcp-gateway.md](mcp-gateway.md)), the
+first of the four capabilities of step 9 of section 6. `v3.0.0-rc.4` is
+tagged when the four are on `next`, and v3.0.0 follows when rc.4, or a
+later release candidate, has been out for two weeks without a defect that
+blocks the release (items 19 and 20 of section 7); then the steps of
+[Promoting v3 to master](../DEVELOPMENT.md#promoting-v3-to-master).
 
 Security-relevant details found during the code read are deliberately not in
 this document. They are tracked in the repository's private security advisory
@@ -66,7 +68,10 @@ The model API relay, adopted on 2026-10-04 and implemented in
 v3.0.0-beta.1, is the first part of that direction. It gives v3 a concrete
 configuration to build and measure (section 4, "Agent proxy: the v3 use case", and section 7,
 items 12 and 13). MCP tool policy and other uses of the layer remain in
-the [edge-control proposal](edge-control.md). The
+the [edge-control proposal](edge-control.md). Item 20 of section 7 adds
+four capabilities for those uses before v3.0.0: the MCP gateway parts,
+`sub_request` with a method, a body and headers, an event filter that
+changes events, and an API that verifies signatures. The
 [beta.1 report](https://research.sakura.ad.jp/blog/ngx-mruby-v3-beta1-report)
 describes the implementation and measurements at that release.
 
@@ -587,7 +592,8 @@ What the measurements show:
   (x86_64), below the 3% of `WARN`.
 
 The features, in the order of section 6 (step 4 is Pillar B, step 7 the
-agent proxy):
+agent proxy, step 9 the capabilities that item 20 of section 7 adds before
+`v3.0.0-rc.4`):
 
 | Feature | What it adds for the proxy | Pillar | Impact | Step |
 |---|---|---|---|---|
@@ -602,7 +608,10 @@ agent proxy):
 | Worker timers: a repeating timer per worker, stopped when the worker exits. serves: [`mcp-trajectory-logging`](edge-control.md#mcp-trajectory-logging), [`log-handler-telemetry`](edge-control.md#log-handler-telemetry). | Sends the queued charges, and refreshes the local copy of the shared budgets and the key and price tables without a reload. | C | additive | 7d |
 | Reference agent proxy (done by [#933](https://github.com/matsumotory/ngx_mruby/pull/933), designed in [agent-proxy-example.md](archive/agent-proxy-example.md); Claude Code and Codex ran through it on 2026-12-07 against the version before [#945](https://github.com/matsumotory/ngx_mruby/pull/945), which fixed the two defects that the run found, and through the fixed version on 2026-12-08, see the last item of section 8): `examples/agent-proxy/` with `compose.yaml` and a README with the expected output, started in CI; `GET /v1/models` answered by a content handler from the client's model allowlist; a how-to page with trace export through `ngx_otel_module` by configuration; the client settings for Claude Code (`ANTHROPIC_BASE_URL`) and Codex (a custom provider). | The demonstration of the use case, and the configuration that the end-to-end perf and soak scenarios measure. | F | none | 7e |
 | Ruby balancer API: `mruby_upstream_balancer` in `upstream {}`, on the peer hook, chooses the peer and rebuilds the request headers for each attempt. When it exists, the documentation of `Nginx::Upstream#server=` and `Nginx::Stream::Connection#upstream_server=` points at it for a script that chooses a server per request (the decision of 2026-10-30 in [the proposal on these setters](archive/upstream-server-setters.md#4-questions-for-the-owner-with-recommendations)). serves: [`llm-api-fallback`](edge-control.md#llm-api-fallback). | Another credential of the same provider on a retry inside one location. A fallback to another provider on 529 does not need it: 529 is not a `proxy_next_upstream` status, and `error_page 529 = @name` sends the request to a named location with its own credential, Host and SNI. | C | additive | after v3.0.0, unless the fallback through a named location fails its test (section 8) |
-| `sub_request` with a method, a body and headers, and several at once. serves: [`semantic-cache`](edge-control.md#semantic-cache). | Calls from a handler to a key service or a ledger over HTTP. | C | additive | after v3.0.0 |
+| `Nginx::Async::HTTP.sub_request` with a method, a body and headers: the handler calls an external HTTP API through a location whose `proxy_pass` names it, so that nginx's upstream module does TLS, keepalive and the timeouts, as OpenResty's `ngx.location.capture` does. serves: [`semantic-cache`](edge-control.md#semantic-cache), [`ai-crawler-and-bot-control`](edge-control.md#ai-crawler-and-bot-control). | Calls from a handler to a key service, a ledger, an external guardrail or a cache over HTTP, before the request goes upstream. | C | additive | 9b, before `v3.0.0-rc.4` |
+| Event filter that changes events: the code of a listed event of an SSE stream replaces the event, removes it, or ends the stream after a last event that the code gives. Today the filter only reads; a location keeps that unless its configuration asks for changes. serves: guardrails on streamed responses of model APIs and MCP servers, which the ledger of uses does not list yet; the pull request of this row adds it there. | A guardrail that checks each listed event and replaces, removes or ends what it refuses. The reference proxy does not use it and forwards every event unchanged (item 13 of section 7). | C, on the SSE event filter | additive | 9c, before `v3.0.0-rc.4` |
+| Signature verification API: Ruby methods over the OpenSSL that nginx links, which verify a JWT (JWS), an Ed25519 signature and an HTTP Message Signature of RFC 9421. serves: [`mcp-tool-authorization`](edge-control.md#mcp-tool-authorization), [`ai-crawler-and-bot-control`](edge-control.md#ai-crawler-and-bot-control). | The validation of a client's JWT in the handler, without `auth_request` to another service, and the verification of agents that sign their requests (the Web Bot Auth drafts build on RFC 9421). | C | additive | 9d, before `v3.0.0-rc.4` |
+| Several `sub_request` calls at once. serves: [`semantic-cache`](edge-control.md#semantic-cache). | A lookup in several services before the request goes upstream, without waiting for one after the other. | C | additive | after v3.0.0 |
 
 The proxy also needs four existing Pillar B rows: the execution-context type
 (a per-request store across phases, and variable assignment from a filter),
@@ -753,6 +762,18 @@ demand from users.
    done with #945). Every condition was met, and `v3.0.0-rc.1` was
    published as a pre-release on 2026-12-10, at `23c19fb0e`, the merge of
    the check of "Before the tag" in `docs/releases/README.md` (#978).
+9. **AI gateway capabilities before `v3.0.0-rc.4`** (item 20 of section
+   7, decided on 2026-12-20). They are implemented one after another, in
+   this order, each with its tests, its guide in English and in Japanese
+   and the performance comparison of `AGENTS.md`:
+   (a) the MCP gateway parts, `Nginx::MCP` ([mcp-gateway.md](mcp-gateway.md));
+   (b) `Nginx::Async::HTTP.sub_request` with a method, a body and headers;
+   (c) the event filter that changes events;
+   (d) the signature verification API.
+   Their rows are in section 4, "Agent proxy: the v3 use case", except
+   (a), whose design is in its proposal. `v3.0.0-rc.4` is tagged when the
+   four are on `next`, and v3.0.0 follows two weeks after the last release
+   candidate (item 19).
 
 <a id="7-decisions-made-by-the-owner-on-2026-10-03-2026-10-04-and-2026-10-15"></a>
 
@@ -764,7 +785,8 @@ decisions in item 15 were adopted on 2026-10-29. Item 16 was adopted on
 2026-12-03. Item 17 and the amendment of item 3 were adopted on
 2026-12-07. Item 18 was adopted on 2026-12-08. Item 13 was amended on
 2026-12-09 to include the Gemini API, with the paragraph "Protocol scope"
-of section 4.
+of section 4. Item 19 was adopted on 2026-12-11. Item 20 and the
+amendment of the last bullet of item 19 were adopted on 2026-12-20.
 
 1. mruby target for v3: **4.1.0** (4.1.0-rc2, which contains the
    #7032 fix, until released), not 4.0.0, because 4.1 fixes GC registration counting that the
@@ -1002,17 +1024,60 @@ of section 4.
       Pages environment: they need admin rights, and a mistake there lets
       `v2.x` move to v3.
     - The capabilities that remain after rc.1, such as part (d) of step 7
-      of section 6, are not conditions of v3.0.0 (item 16).
-
-One question that the 2026-10-04 amendment raises is open. It is not part of
-item 13 or of any decision above. Should a later release add a mode in which
-Ruby rewrites or drops events of a stream, or changes the request body?
-Recommendation: not in v3.0, whose event filter only reads (section 4). Take
-it up after v3.0.0 only for a use case that Claude Code's gateway guide does
-not cover, since the guide asks for every event and every body field
-unchanged, and only after the perf and soak scenarios of the event filter
-have measured its cost per Ruby call: one Ruby call costs about 8 times what
-nginx spends to relay one more event (section 4).
+      of section 6, are not conditions of v3.0.0 (item 16), except the four
+      of item 20 (amended on 2026-12-20).
+20. Four AI gateway capabilities before v3.0.0, decided on 2026-12-20.
+    They are implemented on `next` one after another, in this order (step
+    9 of section 6, with their rows in section 4):
+    - (a) The MCP gateway parts: `Nginx::MCP`, a Ruby library bundled as
+      an mrbgem of the default build of `next`, for MCP revision
+      2026-07-28, built without new C on `Nginx::Request#body_json`, the
+      body reader, `Nginx::Request#store`, the shared dictionary and the
+      output of a handler with any status. [mcp-gateway.md](mcp-gateway.md)
+      has its form and its scope.
+    - (b) `Nginx::Async::HTTP.sub_request` with a method, a body and
+      headers. The handler calls an external HTTP API through a location
+      whose `proxy_pass` names it, so that nginx's upstream module does
+      TLS, keepalive and the timeouts, as OpenResty's
+      `ngx.location.capture` does. Its row in section 4 was planned for
+      after v3.0.0; calling several at once stays there.
+    - (c) The event filter that changes events: the code of a listed SSE
+      event can replace the event, remove it, or end the stream after a
+      last event. This answers the question that the amendment of
+      2026-10-04 left open, whether Ruby may change the events of a
+      stream: yes, before v3.0.0. The reference agent proxy keeps
+      forwarding every event unchanged, as item 13 and Claude Code's
+      gateway guide ask, so the filter changes events only where the
+      configuration asks for it. Changing the request body stays out of
+      the scope.
+    - (d) An API that verifies signatures with the OpenSSL that nginx
+      links: a JWT (JWS), an Ed25519 signature and an HTTP Message
+      Signature of RFC 9421.
+    - `v3.0.0-rc.4` is tagged when the four are on `next`. v3.0.0 follows
+      when rc.4, or a later release candidate, has been out for two weeks
+      without a defect that blocks the release, the condition of item 19.
+      The date two weeks after `v3.0.0-rc.3` no longer applies.
+    - Rationale, from a survey of primary sources on 2026-12-20 (section 9):
+      - Most model API and MCP gateways offer external guardrails, a
+        semantic cache and the validation of tokens. Each needs a call
+        from the gateway to another service or the verification of a
+        signature. On `next`, `sub_request` takes only a location and
+        query arguments, and no bundled gem verifies a JWT, so none of
+        them can be built on it yet.
+      - The body filters of OpenResty (`body_filter_by_lua`), njs
+        (`js_body_filter`), Envoy (the Lua filter's `bodyChunks()`) and
+        Pingora (`response_body_filter`) give a script the chunks of the
+        body as they arrive, not SSE events; Kong and APISIX frame the
+        events in their own Lua code. The event filter of `next` frames
+        the events in C, so Ruby can change whole events without framing
+        them itself.
+      - Pinning the answer of `tools/list` and refusing a tool whose
+        definition changed is not a standard feature of the MCP gateway
+        products surveyed.
+      - v2 does not get these capabilities: the v2 line takes no new
+        features (section 5), and (a) and (c) build on the request body
+        read, the body reader, the event filter and the request store,
+        which are only on `next`.
 
 ## 8. Verification before implementation
 
@@ -1213,6 +1278,27 @@ nginx spends to relay one more event (section 4).
   https://html.spec.whatwg.org/multipage/server-sent-events.html,
   https://www.rfc-editor.org/rfc/rfc8259 (section 4),
   https://github.com/nginx/nginx/blob/release-1.31.6/src/http/ngx_http_upstream.c
+- AI gateway capabilities of item 20 (read 2026-12-20):
+  https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http,
+  https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization,
+  https://modelcontextprotocol.io/specification/2026-07-28/server/tools,
+  https://developer.konghq.com/plugins/ai-mcp-oauth2/ (introspection or
+  JWKS), https://developer.konghq.com/ai-gateway/policies/ai-semantic-cache/,
+  https://docs.litellm.ai/docs/proxy/guardrails/quick_start,
+  https://zuplo.com/blog/remote-mcp-server-rug-pull (2026-06-16),
+  https://github.com/openresty/lua-nginx-module/blob/master/README.markdown
+  (`body_filter_by_lua_block`, `ngx.location.capture`),
+  https://nginx.org/en/docs/http/ngx_http_js_module.html (`js_body_filter`),
+  https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/lua_filter
+  (`bodyChunks()`),
+  https://github.com/cloudflare/pingora/blob/main/pingora-proxy/src/proxy_trait.rs
+  (`response_body_filter`),
+  https://github.com/Kong/kong/blob/master/kong/llm/drivers/shared.lua
+  (`frame_to_events`),
+  https://github.com/apache/apisix/blob/master/apisix/plugins/ai-transport/sse.lua,
+  https://datatracker.ietf.org/doc/draft-ietf-webbotauth-httpsig-protocol/
+  (-01 of 2026-10-29, built on RFC 9421, with Ed25519 keys in its
+  examples)
 - Process: https://github.com/google/oss-fuzz/tree/master/projects/mruby,
   https://google.github.io/clusterfuzzlite/,
   https://docs.github.com/en/actions/concepts/security/artifact-attestations,
