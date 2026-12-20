@@ -63,8 +63,8 @@ states only the policy.
 
 ### 3.1 A1. The check of a request
 
-- It compares the headers with the JSON-RPC body: `Mcp-Method` with
-  `method`; `Mcp-Name` with `params.name` (`params.uri` for
+- The check compares the headers with the JSON-RPC body (the next item
+  says which of them part A compares): `Mcp-Method` with `method`; `Mcp-Name` with `params.name` (`params.uri` for
   `resources/read`) for `tools/call`, `resources/read` and `prompts/get`;
   `MCP-Protocol-Version` with the protocol version in `params._meta`
   (`io.modelcontextprotocol/protocolVersion`); and each `Mcp-Param-{Name}`
