@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-20 (08:40 JST)
+## State as of 2026-12-20 (14:27 JST)
 
 - Heads: `master` is `a09837ce1`, the merge of
   [#1027](https://github.com/matsumotory/ngx_mruby/pull/1027) (2026-12-20 08:00 JST),
@@ -167,7 +167,12 @@
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
   all below. `next` is the merge of
-  [#1029](https://github.com/matsumotory/ngx_mruby/pull/1029), which
+  [#1030](https://github.com/matsumotory/ngx_mruby/pull/1030), which
+  records in this file that the line of `mruby/src/vm.c` of
+  GHSA-2v3f-v5p6-xw28 stays in `mruby/` until a release of mruby has the
+  fix, and that the pull request to mruby/mruby prepared for it waits for
+  a new decision. Before it, `d5d6bcf92`, the merge of
+  [#1029](https://github.com/matsumotory/ngx_mruby/pull/1029) (2026-12-20 08:51 JST), which
   brings `master` at `a09837ce1` (#1027) into `next`: it adds the notes of
   v2.8.1 (`docs/releases/v2.8.1.md` and its Japanese version), keeps
   `MODULE_VERSION` 3.0.0, and leaves out the changes of mruby-simplehttp
@@ -3824,8 +3829,10 @@ checking whether a decision fits the evidence and requirements.
   are applied as they are (mruby/mruby d26567b5af, 5935ee7950).
   Rationale: a defect that ends a worker cannot wait for a release of
   mruby, and the entry keeps the change visible for the next update. The
-  public pull request to upstream mruby follows the publication of the
-  advisory (the row in the queue).
+  pull request to upstream mruby with the fix and a test of mruby's own
+  suite was prepared on 2026-12-20, after the publication of the
+  advisory, and was not submitted: the fix stays in `mruby/` until a
+  release of mruby has it (the row in the queue).
 - **2026-12-13, the GC settings of mruby 4.1 on `next`.** Adopted, as
   recorded on [#1008](https://github.com/matsumotory/ngx_mruby/pull/1008#issuecomment-7674523179),
   which implements it. It replaces the first sentence of the row
@@ -4972,7 +4979,7 @@ rows of the queue below.
 | ClusterFuzzLite with a fuzzer that drives request headers, variables and SNI through mruby handlers (the Pillar E row of the plan, 3.7); there is no `.clusterfuzzlite/` yet. Without it, no check feeds generated input to the C code that passes these values to mruby, and a defect there is found only by reading the code or by a report | `next` | Ready to start |
 | A nightly build and run of the suite of `next` against the `master` branch of mruby (the Pillar E row of the plan, 3.1 and 3.7); the workflows build only the bundled mruby. Without it, a change of mruby that breaks ngx_mruby, or a fix that ngx_mruby waits for (the conversion of decimal strings in the row above), is seen only when the bundled mruby is updated | `next` | Ready to start |
 | The stable `v3.0.0` and the promotion of v3 to `master` ([Promoting v3 to master](DEVELOPMENT.md#promoting-v3-to-master)): the conditions there (the last release candidate out for two weeks without a defect that blocks the release; the migration guide and the release notes complete); then the check of "Before the tag" for v3.0.0 on the tip of `next`, from the last `v3.0.0-rc.N` tag (every cell of the build matrix, the comparison with that tag, the release notes of the pull requests merged since it), the tag, and the steps of the promotion | `next`, then `master` | 2027-01-03, two weeks after `v3.0.0-rc.3`, published on 2026-12-20 at 03:58 JST, as the decision of 2026-12-11 under "Decisions" asks; the date counts again from a later release candidate if a defect that blocks the release needs one. `v3.0.0-rc.3` has the fix of `$1`, `$&` and the like (#1001) and the fixes of GHSA-5wcj-q55x-rvjc and GHSA-2v3f-v5p6-xw28. Condition 3 of the promotion, v2.8.0 tagged on `master`, is met (2026-12-20). The check of "Before the tag" for v3.0.0 can be prepared before that date; the tag of v3.0.0 and each step of the promotion follow the owner's go-ahead |
-| The line of `mruby/src/vm.c` that keeps the context's `vmexec` flag when a `break` or `return` passes a method written in C ([GHSA-2v3f-v5p6-xw28](https://github.com/matsumotory/ngx_mruby/security/advisories/GHSA-2v3f-v5p6-xw28)) is offered to upstream mruby as a public pull request, with a test that mruby's own suite can run. When a release of mruby has it, the update of `mruby/` on `master` and `next` takes it, and its entry under "Do not" in `AGENTS.md` goes away | mruby/mruby, then `master` and `next` | Ready to start: the advisory is published (the row of 2026-12-13 under "Decisions") |
+| The line of `mruby/src/vm.c` that keeps the context's `vmexec` flag when a `break` or `return` passes a method written in C ([GHSA-2v3f-v5p6-xw28](https://github.com/matsumotory/ngx_mruby/security/advisories/GHSA-2v3f-v5p6-xw28)) stays in `mruby/` until a release of mruby has the fix; the update of `mruby/` on `master` and `next` that takes such a release removes it and its entry under "Do not" in `AGENTS.md`. A pull request to mruby/mruby with the fix and a test in `mrbgems/mruby-fiber/test/fiber2.rb`, which resumes a fiber from C after a `break` or a `return` through `Proc.c_tunnel`, was prepared on 2026-12-20 and not submitted: on the `master` of mruby/mruby at `7aa431f9d277` (2026-12-19), the test ended `mrbtest` with a segmentation fault, and with the fix every test of `build_config/default.rb` passed (3433 in all, 3305 OK, 0 KO, 0 crashes), in an ubuntu:22.04 container on linux/arm64 | `master` and `next` | A release of mruby whose `mrb_vm_exec` no longer clears `vmexec` where it throws a break to the C caller; until then, each update of `mruby/` applies the line again, as "Do not" in `AGENTS.md` asks. Submitting the pull request to mruby/mruby is not ready to start: it waits for a new decision under "Decisions" |
 | `$~[n]`, `$~[:name]`, `$~.captures` and `Regexp.last_match[n]` in the block of `String#gsub`, `#gsub!` or `#scan` with a regular expression that matches more than once: they give the groups of the first match, where CRuby gives those of the current match, and nothing raises. mattn/mruby-onig-regexp searches with one `MatchData` in these methods and keeps the Strings of the first `MatchData#to_a` in it. `$&`, `$+`, `$1` onward and the positions of `$~` are those of the current match since [#1005](https://github.com/matsumotory/ngx_mruby/pull/1005), and `docs/class_and_method/README.md` says what to write instead. The place to fix the rest is mruby-onig-regexp: a new `MatchData` for each match, or a cache that each match clears. Two other differences from CRuby are in the same gem: `$+` is the last group of the expression also when that group took no part in the match, and the whole match without a group; and `$~` is `nil` after `gsub` and `scan` | mattn/mruby-onig-regexp, then its commit in `build_config.rb.lock` on `next` | Ready to start, as a pull request on mattn/mruby-onig-regexp. `mrbgems/onig-regexp-compat` is the same on `master` (since #1003) and on `next` |
 | The one open alert of OpenSSF Scorecard on `master` (`gh api 'repos/matsumotory/ngx_mruby/code-scanning/alerts?state=open&tool_name=Scorecard'`, read on 2026-12-13): Pinned-Dependencies (86), "pipCommand not pinned by hash" in `mruby/Dockerfile` of the bundled mruby 4.1.1, which the build of ngx_mruby does not use. The alert Vulnerabilities (32), on `mruby/Gemfile.lock` of mruby 3.3.0, was closed as fixed by the run of `scorecard.yml` after the merge of #1003. The alerts Branch-Protection (31), SAST (38) and Code-Review (39) were dismissed as "won't fix" on 2026-12-12; the comment of each alert has its reason | `master` | How to handle it is not decided: the file is part of the vendored tree of mruby, which `AGENTS.md` does not let ngx_mruby edit by hand |
 
