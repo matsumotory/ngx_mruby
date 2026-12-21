@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-21 (08:00 JST)
+## State as of 2026-12-21 (15:01 JST)
 
 - Heads: `master` is `d55740021`, the merge of
   [#1036](https://github.com/matsumotory/ngx_mruby/pull/1036) (2026-12-21 04:03 JST),
@@ -16,7 +16,8 @@
   the build of mruby numbers its symbols again; before, such a build linked
   objects with the old numbers of `MRB_SYM()`, and nginx could fail at
   startup. Both are entries of the notes of v2.8.1 under "Build and test
-  changes", and the second one also of the notes of v3.0.0. Before it,
+  changes", and the second one also of the notes of v3.0.0. The tag
+  `v2.8.1` is on this commit (2026-12-21 at 14:43 JST), below. Before it,
   `d4bb58cbd`, the merge of
   [#1033](https://github.com/matsumotory/ngx_mruby/pull/1033) (2026-12-20 16:20 JST),
   which writes into "Other repositories" of `AGENTS.md` on `master` the
@@ -1356,7 +1357,24 @@
   ([run 45545779294](https://github.com/matsumotory/ngx_mruby/actions/runs/45545779294)):
   the 9 cells, `soak` and `ci-ok` passed (`perf` runs on pull requests
   only).
-  The latest stable release is 2.8.0:
+  The latest stable release is 2.8.1:
+  the tag `v2.8.1` is on `d55740021`, the merge of #1036, and
+  [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v2.8.1)
+  was published on 2026-12-21 at 14:43 JST, with the release notes
+  `docs/releases/v2.8.1.md` and `.ja.md` (`isImmutable` is true, and
+  GitHub marks it as the latest release). It has two behavior changes
+  (#1027: an https request of `SimpleHttp` on its `UV` branch raises, and
+  `PolarSSL::SSL#read` returns at most 16,384 bytes a call) and, under
+  "Build and test changes", the new cases of #1027 and the two changes of
+  #1036 (the dependency of the objects on `mruby/presym/id.h`, and
+  `compat_flo_to_s`). The check before the tag needed no pull request
+  (below). The push of the tag ran `test.yml` on `d55740021`
+  ([run 50737457070](https://github.com/matsumotory/ngx_mruby/actions/runs/50737457070),
+  21 jobs, success), and `site.yml` ran on `next` after the release
+  ([run 50737491770](https://github.com/matsumotory/ngx_mruby/actions/runs/50737491770),
+  success); the home page names v2.8.1 (`data-release="v2.8.1"`) and the
+  latest pre-release v3.0.0-rc.3 (`data-prerelease="v3.0.0-rc.3"`).
+  Before it, 2.8.0:
   the tag `v2.8.0` is on `4a06c7940`, the merge of the fixes from the
   private fork of GHSA-5wcj-q55x-rvjc, and
   [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v2.8.0)
@@ -1578,6 +1596,70 @@
   instead). Right after the release, `site.yml` ran on `next`
   ([run 43726844028](https://github.com/matsumotory/ngx_mruby/actions/runs/43726844028), success: the build, the deploy and the check of the published site), and the home page of ngx.mruby.org names v2.7.9 (`Latest release: v2.7.9`). The push of the tag ran the whole build matrix
   ([run 43726820701](https://github.com/matsumotory/ngx_mruby/actions/runs/43726820701)): 17 cells and `ci-ok` passed.
+- The check before the 2.8.1 tag, recorded here because it needed no
+  pull request ("Before the tag" in `docs/releases/README.md`), on
+  `master` at `d55740021`, which is the tag. Nothing needed a
+  correction. The pull requests merged into `master` after `v2.8.0`
+  (`git log --first-parent --merges v2.8.0..origin/master`, which ends at
+  `d55740021`) are:
+  - [#1025](https://github.com/matsumotory/ngx_mruby/pull/1025): no entry;
+    it links the four published advisories from the notes of v2.8.0 in
+    both languages and changes no code.
+  - [#1027](https://github.com/matsumotory/ngx_mruby/pull/1027): two entries
+    under "Behavior changes: read before upgrading" (an https request of
+    `SimpleHttp` on its `UV` branch raises; `PolarSSL::SSL#read` returns at
+    most 16,384 bytes a call), and one under "Build and test changes" (the
+    new cases and the ports 18267, 18268 and 18269).
+  - [#1033](https://github.com/matsumotory/ngx_mruby/pull/1033): no entry;
+    it changes `AGENTS.md` only.
+  - [#1036](https://github.com/matsumotory/ngx_mruby/pull/1036): two entries
+    under "Build and test changes" (the dependency of the objects on
+    `mruby/presym/id.h`; `compat_flo_to_s` builds the string of a number
+    with an exponent from its parts, and returns the same strings).
+
+  Both entries under "Behavior changes: read before upgrading" have every
+  line of the template, "Why it changed" included. `v2.8.1.ja.md` has the
+  same sections as `v2.8.1.md`, and the same entries in the same order,
+  each saying what its English entry says. `MODULE_VERSION` is 2.8.1.
+
+  The comparison of performance with v2.8.0 (`sh test/perf/compare.sh`,
+  base `4a06c7940` from the tag `v2.8.0`, head `d55740021`, in an
+  ubuntu:22.04 container on linux/arm64) has every row at `ok`; the largest
+  change of the judged number is `auth`, 45588 to 45529 instructions per
+  request (-0.13%):
+
+  ```
+  perf: N=20000 WARMUP=2000; Ir per request of nginx; WARN from 3.0%, FAIL from 5.0% on the number in the column judged: w/o GC/const (Ir/req minus the GC and the constant lookups that missed the cache), or w/o GC (minus the GC only) where the head clears the constant cache more often, or clears it and misses more lookups (const_clears, const_misses), or where one build has an mruby without a constant cache
+  perf: gems: 15 in both builds, 0 at different commits, 0 only in base, 0 only in head
+  perf: mruby: base 4.1.1, head 4.1.1; accepted differences (accepted.txt): none apply
+
+  scenario               base Ir/req  head Ir/req  change  base w/o GC  head w/o GC  change w/o GC  base w/o GC/const  head w/o GC/const  change w/o GC/const   GC share        judged  result
+  hello                        11029        11029  +0.00%        10691        10691         +0.00%              10691              10691               +0.00%  3.1%/3.1%  w/o GC/const      ok
+  headers                      27890        27889  -0.00%        26319        26319         -0.00%              26319              26319               -0.00%  5.6%/5.6%  w/o GC/const      ok
+  var                          21430        21430  -0.00%        20376        20376         -0.00%              20376              20376               -0.00%  4.9%/4.9%  w/o GC/const      ok
+  filter                       13790        13790  -0.00%        13155        13155         -0.00%              13155              13155               -0.00%  4.6%/4.6%  w/o GC/const      ok
+  sleep                        14594        14595  +0.00%        14114        14114         +0.00%              14114              14114               +0.00%  3.3%/3.3%  w/o GC/const      ok
+  sub_request                  43825        43825  +0.00%        43052        43052         +0.00%              43052              43052               +0.00%  1.8%/1.8%  w/o GC/const      ok
+  file                         13344        13344  +0.00%        12707        12707         +0.00%              12707              12707               +0.00%  4.8%/4.8%  w/o GC/const      ok
+  match                        43185        43184  -0.00%        40909        40909         -0.00%              40909              40909               -0.00%  5.3%/5.3%  w/o GC/const      ok
+  proxy_plain_2k               22042        22042  +0.00%        22042        22042         +0.00%              22042              22042               +0.00%  0.0%/0.0%  w/o GC/const      ok
+  proxy_plain_64k              22351        22351  +0.00%        22351        22351         +0.00%              22351              22351               +0.00%  0.0%/0.0%  w/o GC/const      ok
+  proxy_stream_plain_50        54460        54393  -0.12%        54460        54393         -0.12%              54460              54393               -0.12%  0.0%/0.0%  w/o GC/const      ok
+  auth                         47927        47991  +0.13%        46101        46165         +0.14%              45588              45529               -0.13%  3.8%/3.8%  w/o GC/const      ok
+  route_json_2k               105019       105019  -0.00%       102368       102368         -0.00%             102368             102368               -0.00%  2.5%/2.5%  w/o GC/const      ok
+  ruby_call_1                  10871        10871  +0.00%        10531        10531         +0.00%              10531              10531               +0.00%  3.1%/3.1%  w/o GC/const      ok
+  ruby_call_10                 37948        37946  -0.00%        34736        34734         -0.00%              34736              34734               -0.00%  8.5%/8.5%  w/o GC/const      ok
+  ```
+
+  The run of every cell on `d55740021` is
+  [run 50690159711](https://github.com/matsumotory/ngx_mruby/actions/runs/50690159711)
+  (`gh workflow run test.yml --ref master`, without the input `base`),
+  whose `ci-ok (manual)` passed, with every cell of the build matrix
+  (nginx 1.31.11, 1.30.9, 1.28.3 and 1.26.3, static and dynamic, with
+  `--with-openssl-src`, and the sanitizer cell). v2.8.1 is tagged on `d55740021` (2026-12-21 at 14:43 JST).
+  After the release, `https://ngx.mruby.org/` and `https://ngx.mruby.org/ja/`
+  both have `data-release="v2.8.1"` and `data-prerelease="v3.0.0-rc.3"`
+  (checked on 2026-12-21 at 14:51 JST, after the run of `site.yml`).
 - The check before the 2.7.22 tag, recorded here because it needed no
   pull request ("Before the tag" and "Security fixes" in
   `docs/releases/README.md`), on `master` at `74ae974c5`, the tip before
