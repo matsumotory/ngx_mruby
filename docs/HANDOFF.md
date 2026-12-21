@@ -1372,7 +1372,9 @@
   ([run 50737457070](https://github.com/matsumotory/ngx_mruby/actions/runs/50737457070),
   21 jobs, success), and `site.yml` ran on `next` after the release
   ([run 50737491770](https://github.com/matsumotory/ngx_mruby/actions/runs/50737491770),
-  success); the home page names both (`data-release="v2.8.1"`, `data-prerelease="v3.0.0-rc.3"`). Before it, 2.8.0:
+  success); the home page names v2.8.1 (`data-release="v2.8.1"`) and the
+  latest pre-release v3.0.0-rc.3 (`data-prerelease="v3.0.0-rc.3"`).
+  Before it, 2.8.0:
   the tag `v2.8.0` is on `4a06c7940`, the merge of the fixes from the
   private fork of GHSA-5wcj-q55x-rvjc, and
   [the release](https://github.com/matsumotory/ngx_mruby/releases/tag/v2.8.0)
@@ -1596,8 +1598,8 @@
   ([run 43726820701](https://github.com/matsumotory/ngx_mruby/actions/runs/43726820701)): 17 cells and `ci-ok` passed.
 - The check before the 2.8.1 tag, recorded here because it needed no
   pull request ("Before the tag" in `docs/releases/README.md`), on
-  `master` at `d55740021`, which is the tag. Nothing needed a correction. The pull requests merged
-  into `master` after `v2.8.0`
+  `master` at `d55740021`, which is the tag. Nothing needed a
+  correction. The pull requests merged into `master` after `v2.8.0`
   (`git log --first-parent --merges v2.8.0..origin/master`, which ends at
   `d55740021`) are:
   - [#1025](https://github.com/matsumotory/ngx_mruby/pull/1025): no entry;
@@ -1652,7 +1654,9 @@
   The run of every cell on `d55740021` is
   [run 50690159711](https://github.com/matsumotory/ngx_mruby/actions/runs/50690159711)
   (`gh workflow run test.yml --ref master`, without the input `base`),
-  whose `ci-ok (manual)` passed, with every cell of the build matrix (nginx 1.31.11, 1.30.9, 1.28.3 and 1.26.3, static and dynamic, with `--with-openssl-src`, and the sanitizer cell). v2.8.1 is tagged on `d55740021` (2026-12-21 at 14:43 JST).
+  whose `ci-ok (manual)` passed, with every cell of the build matrix
+  (nginx 1.31.11, 1.30.9, 1.28.3 and 1.26.3, static and dynamic, with
+  `--with-openssl-src`, and the sanitizer cell). v2.8.1 is tagged on `d55740021` (2026-12-21 at 14:43 JST).
   After the release, `https://ngx.mruby.org/` and `https://ngx.mruby.org/ja/`
   both have `data-release="v2.8.1"` and `data-prerelease="v3.0.0-rc.3"`
   (checked on 2026-12-21 at 14:51 JST, after the run of `site.yml`).
