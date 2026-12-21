@@ -1,8 +1,24 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-21 (15:01 JST)
+## State as of 2026-12-21 (20:15 JST)
 
-- Heads: `master` is `d55740021`, the merge of
+- Heads: `master` is `198052695`, the merge of
+  [#1040](https://github.com/matsumotory/ngx_mruby/pull/1040) (2026-12-21 20:00 JST),
+  which makes the post handler of `Nginx::Async::HTTP.sub_request` read
+  the body of a subrequest with an upstream from the buffer that nginx's
+  postpone filter fills (`sr->out`), as it already did for a subrequest
+  without an upstream. `last_response.body` is now the whole body that
+  the location of the subrequest sends, after the output body filters of
+  that location, through `proxy_buffering` on and off; before, it was what
+  nginx had read from the upstream last, so a body that arrived in more
+  than one read, or that was larger than `proxy_buffer_size`, came cut or
+  empty. It starts the notes of v2.8.2 (`docs/releases/v2.8.2.md` and its
+  Japanese version, `MODULE_VERSION` 2.8.2) with that entry under
+  "Behavior changes: read before upgrading", describes the body and
+  `subrequest_output_buffer_size` in `docs/class_and_method/README.md`,
+  and adds a case whose mock upstream writes each body in two parts
+  (`test/t/cases/async_sub_request_body.rb`, ports 18273 and 18275).
+  Before it, `d55740021`, the merge of
   [#1036](https://github.com/matsumotory/ngx_mruby/pull/1036) (2026-12-21 04:03 JST),
   which fixes two things of the 2.x build. `Float#to_s` and `Float#inspect`
   of `mrbgems/mruby3-compat` built the string of a number with an exponent
@@ -189,7 +205,20 @@
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
   all below. `next` is the merge of
-  [#1038](https://github.com/matsumotory/ngx_mruby/pull/1038), which
+  [#1041](https://github.com/matsumotory/ngx_mruby/pull/1041), which
+  brings `master` at `198052695` (#1040) into `next`. `next` read the body
+  of a subrequest with an upstream from the upstream's buffer as well
+  (`v3.0.0-rc.3` has the same code), so the change of the post handler
+  applies to `next` as it is: it changes the body of the response that
+  `sub_request` returns and of `last_response`. The merge adds the entry
+  of #1040 to the notes of v3.0.0, in English and in Japanese, an item to
+  the migration guide, and the port 18275 to the test guides; the case
+  runs its helper through `suite_path`, and `MODULE_VERSION` stays 3.0.0.
+  The body of #1041 lists each file. Before it, `59635a434`, the merge of
+  [#1039](https://github.com/matsumotory/ngx_mruby/pull/1039) (2026-12-21 15:37 JST), which
+  records the release of v2.8.1 and the check before its tag in this
+  file. Before it, `59a2d85ea`, the merge of
+  [#1038](https://github.com/matsumotory/ngx_mruby/pull/1038) (2026-12-21 14:46 JST), which
   adds part B of the MCP gateway parts (step 9(a) of the plan, the
   proposal now in `docs/proposals/archive/mcp-gateway.md`): in
   `Nginx::MCP`, the refusals with 401 and `resource_metadata`, 403 and
@@ -5185,7 +5214,7 @@ rows of the queue below.
 
 | Follow-up | Target branch | Waits for |
 |---|---|---|
-| Merge `master` into `next` after each merge into `master`. Model: #573. | `next` | The next merge into `master`: `next` has `master` at `d55740021` (#1036) since [#1037](https://github.com/matsumotory/ngx_mruby/pull/1037) |
+| Merge `master` into `next` after each merge into `master`. Model: #573. | `next` | The next merge into `master`: `next` has `master` at `198052695` (#1040) since [#1041](https://github.com/matsumotory/ngx_mruby/pull/1041) |
 | The agent kit ([the proposal](proposals/agent-kit.md), the decisions of 2026-12-08 under "Decisions"): a plugin for coding agents that starts ngx_mruby locally, in the repository `matsumotory/ngx-mruby-agent-kit` | the new repository; `next` for the capabilities and their tests | Step 1 of section 5 of the proposal (the API key track for one developer, with Claude Code and Codex) is built in the repository, which is public: its pull requests 1 (rules, README, first check; 2026-12-09 at 03:40 JST, `f3aa8ac25`), 2 (the proxy for API keys, the dashboard, and the setup and undo of both plugins; 2026-12-09 at 03:48 JST, `b2c806d25`), 3 (an Anthropic key of any form is forwarded and a sign-in is refused by its marks; 2026-12-09 at 15:04 JST, `f133abe5f`) and 4 (refusals counted on the dashboard by reason: sign-in, no key, another credential; 2026-12-09 at 15:25 JST, `cbb74288e`) are merged into its `main`. On 2026-12-09 it ran against the real APIs: Codex CLI 0.174.0 with an OpenAI API key, and Claude Code 2.1.221 from the Claude Agent SDK 0.2.190 with an Anthropic API key; the proxy recorded the tokens, which for Claude Code equal the SDK's report, and refused a request marked as a sign-in with 401. Step 2 of section 5 (the subscription track, cases 1 to 3, for Claude Code only) is built in its pull request 5 (2026-12-09 at 16:34 JST, `18be0bb6d`): the OTLP/HTTP JSON receiver (`POST /otlp/v1/logs`), the hook endpoint and the Ruby rules (`no-push-to-main` in force by default), the day's threshold on `UserPromptSubmit`, the dashboard section and its design document, and the setup and undo. The plugin's hooks are `command` hooks that call the endpoint with `curl`, and the receiver is under `/otlp/`. On 2026-12-09 it ran with Claude Code 2.1.221 from the Claude Agent SDK 0.2.190, the kit as a local plugin and an Anthropic API key: the telemetry arrived as JSON, the hook's session equals the telemetry's, the token counts equal the SDK's report, and `no-push-to-main` stopped `git push origin main`. It was not run with a subscription sign-in. Step 3 of section 5 (MCP, case 4 of section 4.2) is built in its pull request 6 (2026-12-09 at 19:58 JST, `10043f287`): the relay to a remote MCP server that takes a token in a header (`/mcp/<name>`, both revisions of the protocol, the token passed unchanged and never stored), the allow-list per server, the pinned descriptions and input schemas with `agent-kit-mcp diff` and `accept`, the record of calls per server, tool and day, the dashboard section, and the setup and undo of the URL for Claude Code and Codex. Its body records a run with Claude Code 2.1.221 from the Claude Agent SDK 0.2.190 through the kit to the kit's mock MCP server: an allowed tool ran, a tool outside the allow-list was stopped with its reason, and a changed description stopped the calls of its tool; it was not run against a real remote MCP server. With the image of `v3.0.0-beta.1` that it uses, the kit reads a `tools/list` answer sent as SSE or as JSON with a `Content-Length`; after an answer that it could not read, such as JSON in chunks, it stops every call to that server, with the reason, until it reads a list (`--allow-unpinned` lets those calls run). The body reader, which reads such an answer, is on `next` with [#968](https://github.com/matsumotory/ngx_mruby/pull/968), merged on 2026-12-10 at 05:15 JST as `e4d09540c`; `v3.0.0-rc.1` and its images have it, and the kit reads such an answer once it uses an image of `v3.0.0-rc.1` or a later release. By the decisions of 2026-12-09 under "Decisions": its pull request 7 (2026-12-09 at 21:03 JST, `5830e6ecd`) adds the plugin for Antigravity CLI, with the tool rules and the record of tool calls through its `PreToolUse` hook, and the API key track for the Gemini API (`/v1beta/`, only a request with `X-Goog-Api-Key` forwarded, the tokens read from `usageMetadata`) with its setup and undo; it was checked against the mock upstream of the kit's tests and with `agy plugin validate` of Antigravity CLI 1.5.27, not against the real Gemini API. Its pull request 8 (2026-12-09 at 23:40 JST, `7a8f80f6e`) adds Codex to the subscription track (its OTLP log events, of which the receiver keeps only the attributes that it reads, so that `user.email`, `user.account_id` and the arguments and output of tools are dropped, and its `PreToolUse` and `UserPromptSubmit` hooks), and the option of case 3 that reads the plan usage from Claude Code's status line, written to `statusLine` only after the user agrees; its tests use the events of one `codex exec` run in the order and with the attributes that Codex logs, and it was not checked with a real Claude Code session on this track, a real subscription's `rate_limits`, or a real Codex session with the counts of the merged code. Its pull request 9 (2026-12-09 at 20:53 JST, `e2412ba58`) lets the reader stop the dashboard's automatic reload (WCAG 2.2 success criterion 2.2.2), keeps what the reader opened and the focus across readings, and marks what needs action with the words "Error:" and "Warning:" instead of color alone; its pull request 10 (2026-12-09 at 22:35 JST, `4a65a4100`) makes the tests' tokens and keys at run time and fails a run when a tracked file holds a value in the form of a key or token, or when the run's output holds a value made for it. Its pull request 11 (2026-12-10 at 06:44 JST, `2032533ac`) adds the section "What public records hold" to its `AGENTS.md` and the check of the text that a pull request publishes, as ngx_mruby has them: `test/check_public_text.py` with its tests, run by the new workflow `public-text` on every pull request that is ready for review. No pull request of the kit is open. What remains: the reading of a chunked `tools/list` answer with the body reader of the images of `v3.0.0-rc.1`; the check that matches a `tool_use` of the model's stream with the `tools/call` that the agent sends, which section 5 of the proposal keeps for later; the skills that add a metric or a control (section 3.3 of the proposal); and the runs that the pull requests name as not done (a subscription sign-in, a real remote MCP server, Antigravity CLI against the real Gemini API, a real subscription's `rate_limits`, and real sessions of Claude Code and Codex with the changes of pull request 8) |
 | A phase indicator on the documentation pages of one request phase (where in the request the page's handler or directive works), proposed in the rebrand survey and listed as open work of the archived [site proposal](proposals/archive/site.md#4-visual-direction); not built. Without it, a reader of such a page finds the phase only in its text or in the request phases diagram of `/concepts/request-phases/` | `next` | Ready to start: the design goes through [Site design acceptance](../site/DESIGN.md#site-design-acceptance) |
 | The patch of the vendored ngx_devel_kit for nginx's complex value end code (`src/ndk_rewrite.c`, `src/ndk_rewrite.h`, guarded by `NDK_HAVE_HTTP_SCRIPT_COMPLEX_VALUE_END_CODE`; #921, #923) is replaced by upstream's fix: when vision5/ngx_devel_kit ships it, `./update-devkit-subtree` on `master` and on `next` takes the upstream tree, the patch and its exception under "Do not" in `AGENTS.md` are removed, and the release notes say so | `master` and `next` | A commit or release of vision5/ngx_devel_kit that appends the end code in `ndk_http_rewrite_value` |
