@@ -1686,7 +1686,7 @@ Nginx::Async.sleep 3000    # Sleep 3000 millisec
 
 ### Nginx::Async::HTTP#sub_request(location, string_or_hash=nil)
 
-Sends a sub request in non-blocking way. The location must be a String; a non-String raises `TypeError`.
+Sends a sub request in non-blocking way. The location must be a String; a non-String raises `TypeError`. The subrequest is a GET that carries no request body and no Content-Length, whatever the client sent, so an upstream that the subrequest's location proxies to receives neither (since 2.8.2).
 A query given as a String that contains a CR, an LF or a NUL raises `ArgumentError` (since 2.8.2); a query given as a Hash is URL-encoded.
 It's currently supported in the `set`, `rewrite` and `access` handlers.
 In a content handler that has waited in `Nginx::Async.sleep`, it raises a `RuntimeError` (since 2.7.3), because nginx would not finish the request after the subrequest.
