@@ -306,7 +306,8 @@ t.assert('mcp tool authorization: pinning', 'a tool that the server does not lis
 end
 
 # A changed definition stops the tool, in an answer in JSON (tenant-a) and
-# in an SSE stream (tenant-b).
+# in an SSE stream (tenant-b, whose mark is on a property of the type
+# ["string", "null"]).
 t.assert('mcp tool authorization: pinning', 'after its description changes in a JSON answer of tools/list, the tool is refused') do
   mcp_setup('X-Key' => 'describe:tenant-a', 'X-Value' => 'changed')
   before = mcp_count('/backend/tenant-a tools/call search_documents')

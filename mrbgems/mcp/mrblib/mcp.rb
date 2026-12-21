@@ -914,7 +914,9 @@ class Nginx
       # path of its property, reached through properties only, as the
       # specification allows; nil when a mark is not valid: not a token of
       # RFC 9110, the same as another mark in another case, or on a property
-      # whose type is not integer, string or boolean.
+      # whose type names another type than integer, string, boolean and
+      # null (a property without a type is accepted; a call whose value is
+      # not of those types then gets -32020).
       def self.marks(schema, path, out)
         properties = schema.is_a?(Hash) ? schema['properties'] : nil
         return out unless properties.is_a?(Hash)
@@ -925,7 +927,7 @@ class Nginx
           if property.key?('x-mcp-header')
             mark = property['x-mcp-header']
             return nil unless mark.is_a?(String) && !mark.empty? && Pin.token?(mark)
-            return nil unless %w[integer string boolean].include?(property['type'])
+            return nil unless Pin.primitive?(property['type'])
             return nil if out.keys.any? { |m| m.downcase == mark.downcase }
 
             out[mark] = path + [key]
@@ -933,6 +935,16 @@ class Nginx
           return nil if Pin.marks(property, path + [key], out).nil?
         end
         out
+      end
+
+      # true for the type of a property that a mark may be on: integer,
+      # string or boolean, also with null, or no type.
+      def self.primitive?(type)
+        types = type.is_a?(Array) ? type : [type]
+        named = types.reject { |t| t.nil? || t == 'null' }
+        return type.nil? if named.empty?
+
+        named.size == 1 && %w[integer string boolean].include?(named[0])
       end
 
       # true for a token of RFC 9110 (the characters of a header name).

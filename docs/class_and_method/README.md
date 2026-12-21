@@ -2523,13 +2523,16 @@ answer has been read from its first page (a `tools/list` without a
 backend does not list gets 403, so that a client does not call
 `tools/list` again for a tool that the backend does not have; a last page
 read alone, as a client in the middle of its pages sends it after a
-restart, does not count. Each page of a paginated answer is pinned on its
-own.
+restart, does not count. A backend of three pages or more can still get a
+403 for a tool of a middle page, when one client reads the first page and
+another the last after the records were emptied, before any client reads
+that middle page. Each page of a paginated answer is pinned on its own.
 
 A mark is valid, as Streamable HTTP 2026-07-28 ("Schema Extension") asks,
 when it is a token of RFC 9110, differs from the other marks of the tool
 also when the case is ignored, and is on a property of the type
-`integer`, `string` or `boolean`; the pinning finds the marks through
+`integer`, `string` or `boolean`, also with `null` (`["string", "null"]`),
+or on a property without `type`; the pinning finds the marks through
 `properties` only. A client excludes a tool with a mark that is not valid,
 so the pinning records such a tool as not valid, logs it at the level
 `warn`, and refuses its calls.
