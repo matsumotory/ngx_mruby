@@ -1,28 +1,29 @@
 # Proposal: the MCP gateway parts (`Nginx::MCP`)
 
-Status: decided on 2026-12-20 as the first of the four capabilities that
-item 20 of section 7 of [the v3 plan](v3-plan.md) adds before
-`v3.0.0-rc.4` (step 9 of section 6 of the plan). The parts come in two
-groups, built in this order: part A (section 3), for operators who run
-their own MCP service behind nginx, and then part B (section 4), for
-operators who put nginx in front of MCP servers that others run. The form
-and the scope below are decided. Part A is on `next` since #1034: the gem
-`mrbgems/mcp`, its test (`test/t/cases/mcp_gateway.rb`), the guide
-[Protect an MCP service with nginx](../guides/mcp-gateway.md) and the
-reference [Nginx::MCP](../class_and_method/README.md#nginxmcp-module),
-which fix the names of the methods and the codes -31001 (the limit of
-section 3.2), -31002 (the repeated calls of section 3.3) and -31003 (the
-answers of section 3.6). The uses
-[loop and burst protection](edge-control.md#mcp-burst-control) and
-[interaction trajectories](edge-control.md#mcp-trajectory-logging) of the
-ledger are at `next`. Part B serves the use
-[MCP tool authorization and tenant validation](edge-control.md#mcp-tool-authorization),
-whose status changes when a test runs its recipe. The proposal moves to
-`archive/` with the pull request of part B.
-
-Next step: the pull request that adds part B (section 4), with its test
-(section 4.5) and the documents of section 6. It waits for nothing: it
-builds on part A and on what `next` has.
+Status: done. Decided on 2026-12-20 as the first of the four capabilities
+that item 20 of section 7 of [the v3 plan](../v3-plan.md) adds before
+`v3.0.0-rc.4` (step 9 of section 6 of the plan), and built in two parts.
+Part A (section 3), for operators who run their own MCP service behind
+nginx, is on `next` since #1034; part B (section 4), for operators who put
+nginx in front of MCP servers that others run, is on `next` since #1038,
+which moved this proposal here. The content is now in the gem
+`mrbgems/mcp`; in its tests, `test/t/cases/mcp_gateway.rb` (section 3.7)
+and `test/t/cases/mcp_tool_authorization.rb` (section 4.5); in the guides
+[Protect an MCP service with nginx](../../guides/mcp-gateway.md) and
+[Authorize MCP tools per tenant](../../guides/mcp-tool-authorization.md);
+and in the reference
+[Nginx::MCP](../../class_and_method/README.md#nginxmcp-module), which fixes
+the names of the methods and the codes of the errors: -31001 (the limit of
+section 3.2), -31002 (the repeated calls of section 3.3), -31003 (the
+answers of section 3.6), -31004 and -31005 (the 401 and the 403 with
+`insufficient_scope` of section 4.1), -31006 (the refusals of the policy
+and of the tenant check of section 4.2) and -31007 (the refusals of the
+pinning of section 4.3). The uses
+[loop and burst protection](../edge-control.md#mcp-burst-control),
+[interaction trajectories](../edge-control.md#mcp-trajectory-logging) and
+[MCP tool authorization and tenant validation](../edge-control.md#mcp-tool-authorization)
+of the ledger are at `next`. This document keeps the design and its
+reasons.
 
 ## 1. What it is for
 
@@ -235,8 +236,9 @@ handler chooses:
 - The answer is either `application/json` or an SSE stream
   (`text/event-stream`). In a stream, notifications may come before the
   response; the gem takes, from the `data:` lines in Ruby, the event whose
-  JSON-RPC message has `result` or `error` and the `id` of the request.
-  The location sets `proxy_set_header Accept-Encoding "";`, so that the
+  JSON-RPC message has `result` or `error` and the `id` of the request; a
+  stream without that event changes no record and no mark. The location
+  sets `proxy_set_header Accept-Encoding "";`, so that the
   answer is not compressed, and a `max_size=` of the body reader above the
   answers that it expects.
 - For each tool it takes the definition (`name`, `title`, `description`,
@@ -269,10 +271,16 @@ handler chooses:
   retry. The answer of that `tools/list` records the tools of the backend.
   This is how the records come back after a restart of nginx, which
   empties the shared dictionary (a reload keeps a zone of the same name
-  and size). Once an answer of the backend has been read, a tool that it
-  does not list is answered with 403, as in section 4.2, so that a client
-  does not call `tools/list` again for a tool that the backend does not
-  have.
+  and size). Once an answer of the backend has been read from its first
+  page (a request without a cursor) to its last (the page without
+  `nextCursor`), a tool that it does not list is
+  answered with 403, as in section 4.2, so that a client does not call
+  `tools/list` again for a tool that the backend does not have; before
+  that, such a tool may be on a page not read yet, and gets 400 and
+  -32020, also after a last page that a client reads alone when it is in
+  the middle of its pages at a restart. A tool with an `x-mcp-header`
+  mark that the specification makes invalid, which a client excludes, is
+  recorded as not valid and its calls get 403, as a stopped tool's do.
 - The zone is configured without `evict` and sized for the tools, so that
   no record is dropped while nginx runs. When the zone is full and a
   record cannot be written, the gem logs it and marks the backend as
@@ -317,15 +325,16 @@ mock tools behind a stand-in MCP server:
 
 - An OAuth authorization server and the issue of tokens.
 - The validation of a JWT. Until the signature verification API (step 9d
-  of section 6 of the plan) exists, the configuration validates a token
-  through `auth_request`, with a location that asks the authorization
-  server to validate or to introspect it.
+  of section 6 of the plan) exists, the access handler validates a token
+  with `Nginx::Async::HTTP.sub_request` to a location that asks the
+  authorization server to validate or to introspect it (`auth_request`
+  runs after the mruby access handlers, section 3.2).
 - Routing by the sessions of the revisions up to 2025-11-25
   (`Mcp-Session-Id`): such a request, once the operator has decided it
   (section 3.1), is relayed without routing by its session.
 - Combining several MCP servers into one and renaming their tools: that
   would rewrite the body of `tools/list`, which the ledger of
-  [edge-control.md](edge-control.md) leaves to a backend MCP server.
+  [edge-control.md](../edge-control.md) leaves to a backend MCP server.
 - The inspection of the results of `tools/call` and of the responses
   other than the answers that sections 3.4 and 4.3 read. It comes after
   steps 9b and 9c of the plan (`sub_request` with a method, a body and

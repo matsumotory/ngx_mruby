@@ -27,10 +27,11 @@ date. Statements marked "unverified" come from reading code only and still
 need a build and a test. The state of each step is in `docs/HANDOFF.md`,
 Queue.
 
-Next step: part B of the MCP gateway parts ([mcp-gateway.md](mcp-gateway.md)),
-for operators who put nginx in front of MCP servers that others run; part
-A is on `next` (#1034). They are the first of the four capabilities of
-step 9 of section 6. `v3.0.0-rc.4` is
+Next step: (b) of step 9 of section 6, `Nginx::Async::HTTP.sub_request`
+with a method, a body and headers; (a), the MCP gateway parts
+([mcp-gateway.md](archive/mcp-gateway.md)), is on `next`, part A since
+#1034 and part B since #1038.
+`v3.0.0-rc.4` is
 tagged when the four are on `next`, and v3.0.0 follows when rc.4, or a
 later release candidate, has been out for two weeks without a defect that
 blocks the release (items 19 and 20 of section 7); then the steps of
@@ -768,10 +769,11 @@ demand from users.
    7, decided on 2026-12-20). They are implemented one after another, in
    this order, each with its tests, its guide in English and in Japanese
    and the performance comparison of `AGENTS.md`:
-   (a) the MCP gateway parts, `Nginx::MCP` ([mcp-gateway.md](mcp-gateway.md)),
+   (a) the MCP gateway parts, `Nginx::MCP` ([mcp-gateway.md](archive/mcp-gateway.md)),
    first part A, for operators who run their own MCP service (on `next`
    since #1034, [the guide](../guides/mcp-gateway.md)), then part B, for
-   operators who put nginx in front of MCP servers that others run;
+   operators who put nginx in front of MCP servers that others run (on
+   `next` since #1038, [the guide](../guides/mcp-tool-authorization.md));
    (b) `Nginx::Async::HTTP.sub_request` with a method, a body and headers;
    (c) the event filter that changes events;
    (d) the signature verification API.
@@ -1053,7 +1055,7 @@ amendment of the last bullet of item 19 were adopted on 2026-12-20.
       authorization of a tool per tenant, the pinning of the answer of
       `tools/list`, and the replacement of the client's token toward the
       backend with the protected resource metadata.
-      [mcp-gateway.md](mcp-gateway.md) has the form and the scope of both.
+      [mcp-gateway.md](archive/mcp-gateway.md) has the form and the scope of both.
     - (b) `Nginx::Async::HTTP.sub_request` with a method, a body and
       headers. The handler calls an external HTTP API through a location
       whose `proxy_pass` names it, so that nginx's upstream module does

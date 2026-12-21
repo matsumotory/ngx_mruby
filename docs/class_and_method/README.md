@@ -2179,15 +2179,21 @@ The exception, a `RuntimeError`, that `set` and `incr` raise when the zone has n
 
 # Nginx::MCP Module
 
-The parts of an MCP gateway, for an operator who runs an MCP service behind
+The parts of an MCP gateway. For an operator who runs an MCP service behind
 nginx: the check of the headers of a request against its JSON-RPC body, a
 limit per principal and tool, the detection of repeated calls, a cache of
 the answers of `server/discover` and `tools/list`, a record for
-`access_log`, and the answers when the service is slow or down. Since
-v3.0.0. They come from `mrbgems/mcp`, a gem of Ruby in the default build
+`access_log`, and the answers when the service is slow or down. For an
+operator who puts nginx in front of MCP servers that others run, in
+addition: the refusals that MCP authorization asks for, the tools that each
+principal, tenant or profile may call, the check of the tenant that a
+request names, and the pinning of the definitions of the tools from the
+answers of `tools/list`. Since v3.0.0. They come from `mrbgems/mcp`, a gem
+of Ruby in the default build
 ([Default mrbgems](../reference/build.md#default-mrbgems)), and target the
-Streamable HTTP transport of MCP revision 2026-07-28.
-[Protect an MCP service with nginx](../guides/mcp-gateway.md) is the guide.
+Streamable HTTP transport of MCP revision 2026-07-28. The guides are
+[Protect an MCP service with nginx](../guides/mcp-gateway.md) and
+[Authorize MCP tools per tenant](../guides/mcp-tool-authorization.md).
 
 The operator's handlers call them. A method that refuses a request answers
 it, with the HTTP status, a JSON-RPC error body (`Content-Type:
@@ -2217,16 +2223,23 @@ keeps a SHA-256 of them, and `log_variables` assigns no value of them.
 | `Nginx::MCP::PROTOCOL_VERSION` | `"2026-07-28"` | The revision whose requests carry `Mcp-Method` and `Mcp-Name` |
 | `Nginx::MCP::PARSE_ERROR` | -32700 | The body is not JSON (JSON-RPC 2.0) |
 | `Nginx::MCP::INVALID_REQUEST` | -32600 | The body is not a JSON-RPC request (JSON-RPC 2.0) |
+| `Nginx::MCP::METHOD_NOT_FOUND` | -32601 | `Nginx::MCP.method_not_found`: the endpoint does not serve the method (JSON-RPC 2.0) |
 | `Nginx::MCP::HEADER_MISMATCH` | -32020 | `HeaderMismatch` of MCP: a header is missing or does not match the body |
 | `Nginx::MCP::UNSUPPORTED_PROTOCOL_VERSION` | -32022 | `UnsupportedProtocolVersionError` of MCP |
 | `Nginx::MCP::LIMIT_EXCEEDED` | -31001 | `Nginx::MCP::Limit` refused the call |
 | `Nginx::MCP::REPEATED_CALL` | -31002 | `Nginx::MCP::Repeat` refused the call |
 | `Nginx::MCP::SERVICE_UNAVAILABLE` | -31003 | `Nginx::MCP.unavailable` answered (the service did not answer in time, could not be reached, or is taken down), or `Nginx::MCP::Limit` could not count the call because its zone was full (503) |
+| `Nginx::MCP::AUTHORIZATION_REQUIRED` | -31004 | `Nginx::MCP.unauthorized`: the request has no token, or one that the validation refused (401) |
+| `Nginx::MCP::INSUFFICIENT_SCOPE` | -31005 | `Nginx::MCP.insufficient_scope`: the token lacks a scope that the request needs (403) |
+| `Nginx::MCP::TOOL_NOT_ALLOWED` | -31006 | `Nginx::MCP::Policy#check` refused the tool, or `Nginx::MCP::Request#check_tenant` refused a request that names another tenant (403) |
+| `Nginx::MCP::TOOL_NOT_PINNED` | -31007 | `Nginx::MCP::Pin#check` refused the call: the definition of the tool changed, the backend does not list the tool, or the answer of `tools/list` of the backend could not be read (403) |
 
 MCP 2026-07-28 reserves the codes from -32020 to -32099 for its own errors
 and asks that other codes be allocated outside the range that JSON-RPC 2.0
-reserves, -32768 to -32000. The last three codes are therefore in -31001 to
--31003.
+reserves, -32768 to -32000. The codes of these parts are therefore from
+-31001 on, one for each kind of refusal, so that the `$mcp_result` of
+[Nginx::MCP.log_variables](#nginxmcplog_variablesprefix--mcp_) tells
+them apart.
 
 ## Nginx::MCP::Request
 
@@ -2298,6 +2311,24 @@ A request of an earlier revision that `versions` holds is not checked: its
 headers are not trusted, and the other parts use its body. With the
 default, such a request is refused with -32022, as the specification asks
 of an intermediary that applies a policy on the headers.
+
+### Nginx::MCP::Request#check_tenant(tenant, *sources) -> true or false
+
+Checks that each place of `sources` that names a tenant names `tenant`, the
+tenant of the validated principal, so that an agent cannot switch tenants
+through an argument or a header, and returns `true`; otherwise it answers
+403 with the error -31006 (`The request names another tenant`) and returns
+`false`. A source is the name of a header, a String (for example
+`"Mcp-Param-Tenant"`; a value of the form `=?base64?...?=` is decoded), or
+the path of a value under `params` of the JSON-RPC body, an Array (for
+example `["arguments", "tenant"]`). A source that the request does not have
+passes; a header given twice, an invalid Base64 form, a value that is not a
+String, and a body whose value at the path cannot be read are refused. It
+raises `ArgumentError` for a source of another class.
+
+```ruby
+mcp.check_tenant(tenant, ["arguments", "tenant"], "Mcp-Param-Tenant")
+```
 
 ## Nginx::MCP::Limit
 
@@ -2390,11 +2421,173 @@ with `"private"` for a request without a token, is not kept. A request
 that retries with `inputResponses` or `requestState`, and one without an
 `id`, neither gets nor fills the cache.
 
+In a location that also pins `tools/list`, call `#serve` after
+[Nginx::MCP::Pin#check](#nginxmcppincheckrequest---true-or-false). A
+`tools/list` then skips the cache until the pinning has read an answer of
+the backend from its first page to its last, and while it marks the
+backend as unread, and
+the cache keeps only answers that the pinning has read: a change of a
+definition is found when the cached answer expires and the next answer
+reaches the pinning.
+
 The entry of an answer expires after its `ttlMs`, at most a year. `Nginx::SharedDict::FullError`
 of a full zone is written to the error log at the level `warn`, and the
 answer is not kept.
 
+## Nginx::MCP::Policy
+
+### Nginx::MCP::Policy.new(tools) -> policy
+
+The tools that each principal, tenant or profile may call. `tools` is a
+Hash from a name (converted to a String) to an Array of the names of its
+tools. A name that the Hash does not have may call no tool. It raises
+`ArgumentError` for a `tools` that is not a Hash, or a value that is not an
+Array of Strings. Build it once per worker, for example in
+[mruby_init_worker_code](../directives/README.md#mruby_init_worker-and-mruby_init_worker_code)
+into a constant, not in each request.
+
+```ruby
+POLICY = Nginx::MCP::Policy.new(
+  "reader" => ["search_documents"],
+  "writer" => ["search_documents", "write_note"],
+)
+```
+
+### Nginx::MCP::Policy#allow?(name, tool) -> true or false
+
+`true` when the policy lets `name` call `tool`.
+
+### Nginx::MCP::Policy#check(name, request) -> true or false
+
+For a `tools/call`, returns `true` when the policy lets `name` (the
+principal, the tenant or the profile of the validated request) call its
+tool, or answers 403 with the error -31006 (`The tool is not allowed`) and
+returns `false`. Another request passes. The answer of `tools/list` is not
+filtered: it still lists the tools that the name may not call. When the
+name comes from the scopes of the token, and another scope would allow the
+tool, answer with `Nginx::MCP.insufficient_scope` and that scope instead,
+as MCP authorization asks, so that the client can ask for it: `#allow?`
+tells which name would.
+
+## Nginx::MCP::Pin
+
+The pinning of the definitions of the tools of one backend, so that a tool
+whose definition the backend changes after the tools were approved is not
+called. For each tool in an answer of `tools/list`, the body reader
+([Nginx::MCP.read_response](#nginxmcpread_response)) computes a SHA-256 of
+its `name`, `title`, `description`, `icons`, `inputSchema`, `outputSchema`
+and `annotations`, as JSON with the keys of every object sorted, and keeps
+it in a shared dictionary with the `x-mcp-header` marks of its
+`inputSchema`. A tool seen for the first time is recorded; a tool whose
+digest differs from its record is marked as stopped, and the reader logs it
+at the level `warn`. The answer itself goes on unchanged.
+
+### Nginx::MCP::Pin.new(dict, backend, scope = "") -> pin
+
+The pinning in the shared dictionary named `dict` for the backend named
+`backend`, a non-empty String that the operator chooses (for example the
+tenant whose server it is). `scope` separates the sets of tools of one
+backend when it gives different sets to different profiles or tenants: tool
+names are unique only within one server, and the set may change with the
+authorization of the request. It raises `ArgumentError` for an empty or
+non-String `backend`.
+
+Declare the zone without `evict` and with room for every tool, so that no
+record goes away while nginx runs
+([mruby_shared_dict](../directives/README.md#mruby_shared_dict)). A
+restart of nginx empties the records; a reload keeps a zone of the same
+name and size.
+
+### Nginx::MCP::Pin#check(request) -> true or false
+
+In an access handler, after the checks of the request and of the policy.
+For a `tools/list`, it prepares the body reader to pin the tools of the
+answer, and returns `true`. For a `tools/call`, it returns `true` when the
+tool is pinned and the headers `Mcp-Param-*` agree with its marks, or
+answers and returns `false`:
+
+| What | Answer |
+|---|---|
+| The backend is marked as unread | 403, -31007 (`The answer of tools/list of the backend could not be read`) |
+| The definition of the tool changed | 403, -31007 (`The definition of the tool changed`) |
+| The definition of the tool has an `x-mcp-header` mark that is not valid | 403, -31007 (`The definition of the tool is not valid`) |
+| The tool is not in an answer of the backend that the pinning has read from its first page to its last | 403, -31007 (`The backend does not list the tool`) |
+| No answer of `tools/list` of the backend has been read from its first page to its last since the records were emptied | 400, -32020 (`Header mismatch: the gateway has no definition of the tool; call tools/list`) |
+| A header `Mcp-Param-NAME` of a mark of the tool is missing while the arguments have a value at its property, is given without such a value, is given twice, or does not match the value | 400, -32020; the message names the header |
+
+Another request passes. On -32020, MCP 2026-07-28 asks a client to call
+`tools/list` again and retry, and the answer of that `tools/list` records
+the tools: this is how the records come back after a restart. Once an
+answer has been read from its first page (a `tools/list` without a
+`cursor`) to its last (a page without `nextCursor`), a tool that the
+backend does not list gets 403, so that a client does not call
+`tools/list` again for a tool that the backend does not have; a last page
+read alone, as a client in the middle of its pages sends it after a
+restart, does not count. A backend of three pages or more can still get a
+403 for a tool of a middle page, when one client reads the first page and
+another the last after the records were emptied, before any client reads
+that middle page. Each page of a paginated answer is pinned on its own.
+
+A mark is valid, as Streamable HTTP 2026-07-28 ("Schema Extension") asks,
+when it is a token of RFC 9110, differs from the other marks of the tool
+also when the case is ignored, and is on a property of the type
+`integer`, `string` or `boolean`, also with `null` (`["string", "null"]`),
+or on a property without `type`; the pinning finds the marks through
+`properties` only. A client excludes a tool with a mark that is not valid,
+so the pinning records such a tool as not valid, logs it at the level
+`warn`, and refuses its calls.
+
+A value of a mark compares as the specification gives it: a String as it
+is, an Integer in decimal, `true` and `false` in lower case, after the
+Base64 form `=?base64?...?=` is decoded. The headers `Mcp-Param-*` of a
+request of an earlier revision than 2026-07-28 are not checked.
+
+The body reader changes the records only for an answer of the backend with
+the status 200 to a `tools/list` that `#check` prepared. When its JSON-RPC
+response has `result.tools`, the tools are pinned, and the mark "unread" of
+the backend goes away. When the answer cannot be read (larger than the
+`max_size` of the reader, compressed, or not JSON), or a record cannot be
+written because the zone is full, the backend is marked as unread and the
+reason goes to the error log at the level `error`: correct the
+configuration (`max_size=`, `proxy_set_header Accept-Encoding "";`, the
+size of the zone). Any other answer (a refusal of the parts, a 502 of
+nginx, a JSON-RPC error of the backend, an SSE stream without the response)
+changes nothing, so that a malformed request of one client cannot stop the
+calls of another.
+
 ## Module Methods
+
+### Nginx::MCP.unauthorized(resource_metadata, scope = nil) -> false
+
+Answers 401 with the error -31004 and `WWW-Authenticate: Bearer
+resource_metadata="URL"`, which tells the client where the protected
+resource metadata (RFC 9728) is, as MCP authorization asks. With `scope`,
+the header has `scope="SCOPE"` as well. When the request carried a Bearer
+token in its `Authorization` header, the message is `The access token is
+not valid` and the header has `error="invalid_token"`; without one, and
+for a header of another scheme, the message is `Authorization required`
+and the header has no error code (RFC 6750, section 3.1). It raises `ArgumentError` for a value that is not a String or
+that holds a quote, a backslash, a control character or a byte outside
+ASCII.
+
+```ruby
+Nginx::MCP.unauthorized("https://mcp.example.com/.well-known/oauth-protected-resource/mcp", "mcp:read")
+```
+
+### Nginx::MCP.insufficient_scope(scope, resource_metadata, description = nil) -> false
+
+Answers 403 with `WWW-Authenticate: Bearer error="insufficient_scope",
+scope="SCOPE", resource_metadata="URL"`, with `error_description` when
+`description` is given, and the error -31005 with `data` `{"scope":
+SCOPE}`. `scope` holds the scopes that the request needs, separated by
+spaces: the specification asks for all of them in one answer. The message
+is `description`, or `The access token does not have the scope that the
+request needs`. It raises `ArgumentError` as `unauthorized` does.
+
+### Nginx::MCP.method_not_found -> false
+
+Answers 404 with the error -32601 (`Method not found`), as MCP 2026-07-28
+asks of a server that does not serve the method of the request.
 
 ### Nginx::MCP.read_response
 
@@ -2404,9 +2597,11 @@ The code of a body reader of the location that relays the service
 that `Nginx::MCP::Request.current` has read, it reads the JSON-RPC response,
 in a JSON body or in an SSE stream (the first event whose `data:` lines hold
 a response with the `id` of the request), records the code of its error, or
-`ok`, for `log_variables`, and keeps the answer that `Cache#serve` prepared.
-A body larger than the `max_size` of the reader, compressed, or without
-such a response records `unread`. A JSON body is read where nginx keeps it,
+`ok`, for `log_variables`, pins the tools of an answer of `tools/list` that
+`Pin#check` prepared, and keeps the answer that `Cache#serve` prepared; in
+a location that pins, only an answer that the pinning has read. A body
+larger than the `max_size` of the reader, compressed, or without such a
+response records `unread`. A JSON body is read where nginx keeps it,
 without a Ruby String of the whole body; an SSE stream is parsed in Ruby. The answers that the parts wrote
 themselves are not read.
 

@@ -15,7 +15,10 @@ On v2, a script reads the JSON-RPC body only as a Ruby String of the whole
 body (`Nginx::Request#body`, at most 10 MiB, and `nil` once nginx has
 written the body to a temporary file), and parses it whole with
 `JSON.parse`. Ruby globals count the calls of one worker only, so a limit
-per caller is as many limits as there are workers. A log handler runs after
+per caller is as many limits as there are workers; a count that every
+worker shares needs mruby-localmemcache of the default build of v2, a
+store of its own in a memory-mapped file, outside nginx's shared memory
+and configuration. A log handler runs after
 `access_log`, so it cannot put the tool into the line of the request. A
 chunked answer of `tools/list` passes the body filter unread. A refusal is
 nginx's HTML page, or a JSON body from an `error_page` location for each
@@ -175,12 +178,13 @@ POST /mcp 429 method=tools/call tool=search_documents client=example-agent/1.0.0
 ## What comes next
 
 These parts are for an operator who runs the MCP service. For an operator
-who puts nginx in front of MCP servers that others run, the next part, which
-is planned, decides which tenant may call which tool, checks
-`Mcp-Param-*`, stops a tool whose definition changed in the answer of
-`tools/list`, and answers a refusal with the headers that MCP
-authorization asks for. [The design of the parts](../proposals/mcp-gateway.md)
-and [the list of uses](edge-control.md) say what is planned and in which
+who puts nginx in front of MCP servers that others run,
+[Authorize MCP tools per tenant](mcp-tool-authorization.md) adds the parts
+that decide which tenant may call which tool, check `Mcp-Param-*`, stop a
+tool whose definition changed in the answer of `tools/list`, and answer a
+refusal with the headers that MCP authorization asks for.
+[The design of the parts](../proposals/archive/mcp-gateway.md) and
+[the list of uses](edge-control.md) say what is planned and in which
 order. Routing the tools of one endpoint to several backends is not part
 of them, and no test runs it: [the routing guide](routing.md) chooses a
 backend from request data.
