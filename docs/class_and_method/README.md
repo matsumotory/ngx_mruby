@@ -2682,11 +2682,11 @@ If the handler raises an exception after the call returns, the request gets 500 
 Then the 500 is not sent either.
 This holds since v2.7.1, as for `Nginx::Async.sleep`.
 
-The body of the response is the whole body that the location of the subrequest sends, after the output body filters of that location (`mruby_output_body_filter`, `sub_filter` or `gunzip`, for example), also when it is a `proxy_pass` with `proxy_buffering` on or off (since 2.8.2).
+The body of the response is the whole body that the location of the subrequest sends, after the output body filters of that location (`mruby_output_body_filter`, `sub_filter` or `gunzip`, for example), also when it is a `proxy_pass` with `proxy_buffering` on or off (since v3.0.0 and v2.8.2).
 nginx copies the body into one buffer of `subrequest_output_buffer_size`, which the location of the subrequest sets, and which is one memory page of the system by default.
 When the response is larger than that buffer, nginx logs `too big subrequest response` at level `error`, and the client gets no response: the handler resumes, with the status of the response and the part of the body that fit in the buffer (none when the response has a `Content-Length` larger than the buffer), and nginx then closes the client's connection. A handler that stores the body should not take it as complete in that case.
 Raise `subrequest_output_buffer_size` in the location of the subrequest for larger responses.
-Up to 2.8.1, the body of a subrequest with an upstream was only what nginx had read from the upstream last: with `proxy_buffering off`, the last part of a body that arrived in more than one read, or nothing when the upstream sent no `Content-Length`; with `proxy_buffering on`, a body larger than `proxy_buffer_size` came cut; and the body did not go through the output body filters of the location.
+In v2.8.1 and earlier, and in v3.0.0-rc.3 and earlier, the body of a subrequest with an upstream was only what nginx had read from the upstream last: with `proxy_buffering off`, the last part of a body that arrived in more than one read, or nothing when the upstream sent no `Content-Length`; with `proxy_buffering on`, a body larger than `proxy_buffer_size` came cut; and the body did not go through the output body filters of the location.
 
 ```ruby
 res = Nginx::Async::HTTP.sub_request "/example", "q1=foo&q2=bar" # Send a sub request with the parameters, and get its response

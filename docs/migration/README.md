@@ -821,6 +821,17 @@ not enough, and show the change.
   404;`, v3.0.0 gives the status that nginx finished the subrequest with
   (500 when it has none from 100 up), an empty body and the subrequest's
   own headers. v2.7.18 does the same.
+- [`Nginx::Async::HTTP.sub_request` and `Nginx::Async::HTTP.last_response` have the whole body of a subrequest to an upstream](../releases/v3.0.0.md#nginxasynchttpsub_request-and-nginxasynchttplast_response-have-the-whole-body-of-a-subrequest-to-an-upstream-1040):
+  look for code that reads the body of the response of
+  `Nginx::Async::HTTP.sub_request`, or of `Nginx::Async::HTTP.last_response`,
+  for a location with `proxy_pass` or another upstream, and joins, retries
+  or checks the length of that body because it came cut or empty. v3.0.0
+  gives the whole body, after the output body filters of that location, so
+  such code can go. A handler that needs the bytes that the upstream sent,
+  from a location with an output body filter, sends its subrequest to a
+  location without the filter. For responses larger than one memory page,
+  raise `subrequest_output_buffer_size` in the location of the subrequest.
+  v2.8.2 does the same.
 - [A second `Nginx::Async` operation after a subrequest, and the response written after a subrequest that follows a sleep, run instead of raising the `RuntimeError` of v2.7.18](../releases/v3.0.0.md#a-second-nginxasync-operation-after-a-subrequest-and-the-response-written-after-a-subrequest-that-follows-a-sleep-run-instead-of-raising-the-runtimeerror-of-v2718-722-915):
   look for a `rescue` of `RuntimeError` around a second
   `Nginx::Async::HTTP.sub_request` or `Nginx::Async.sleep` after a
