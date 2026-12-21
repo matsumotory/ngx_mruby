@@ -271,12 +271,16 @@ handler chooses:
   retry. The answer of that `tools/list` records the tools of the backend.
   This is how the records come back after a restart of nginx, which
   empties the shared dictionary (a reload keeps a zone of the same name
-  and size). Once an answer of the backend has been read to its last page
-  (the page without `nextCursor`), a tool that it does not list is
+  and size). Once an answer of the backend has been read from its first
+  page (a request without a cursor) to its last (the page without
+  `nextCursor`), a tool that it does not list is
   answered with 403, as in section 4.2, so that a client does not call
-  `tools/list` again for a tool that the backend does not have; before the
-  last page, such a tool may be on a page not read yet, and gets 400 and
-  -32020.
+  `tools/list` again for a tool that the backend does not have; before
+  that, such a tool may be on a page not read yet, and gets 400 and
+  -32020, also after a last page that a client reads alone when it is in
+  the middle of its pages at a restart. A tool with an `x-mcp-header`
+  mark that the specification makes invalid, which a client excludes, is
+  recorded as not valid and its calls get 403, as a stopped tool's do.
 - The zone is configured without `evict` and sized for the tools, so that
   no record is dropped while nginx runs. When the zone is full and a
   record cannot be written, the gem logs it and marks the backend as
@@ -321,9 +325,10 @@ mock tools behind a stand-in MCP server:
 
 - An OAuth authorization server and the issue of tokens.
 - The validation of a JWT. Until the signature verification API (step 9d
-  of section 6 of the plan) exists, the configuration validates a token
-  through `auth_request`, with a location that asks the authorization
-  server to validate or to introspect it.
+  of section 6 of the plan) exists, the access handler validates a token
+  with `Nginx::Async::HTTP.sub_request` to a location that asks the
+  authorization server to validate or to introspect it (`auth_request`
+  runs after the mruby access handlers, section 3.2).
 - Routing by the sessions of the revisions up to 2025-11-25
   (`Mcp-Session-Id`): such a request, once the operator has decided it
   (section 3.1), is relayed without routing by its session.

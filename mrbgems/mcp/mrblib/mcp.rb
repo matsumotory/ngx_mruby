@@ -137,14 +137,17 @@ class Nginx
 
       # Answers 401 with WWW-Authenticate: Bearer resource_metadata="URL",
       # with scope="SCOPE" when scope is given, and with
-      # error="invalid_token" when the request carried an Authorization
-      # header (RFC 6750, section 3.1: a request without credentials gets no
-      # error code), and the error -31004. resource_metadata is the URL of
-      # the protected resource metadata (RFC 9728). Returns false.
+      # error="invalid_token" when the request carried a Bearer token in
+      # its Authorization header (RFC 6750, section 3.1: a request without
+      # credentials gets no error code), and the error -31004. resource_metadata is the URL of
+      # the protected resource metadata (RFC 9728). A header of another
+      # scheme than Bearer counts as no credentials, as RFC 6750 says of an
+      # unsupported authentication method. Returns false.
       def unauthorized(resource_metadata, scope = nil)
         challenge = 'Bearer resource_metadata=' + MCP.quoted(resource_metadata, 'resource_metadata')
         challenge += ', scope=' + MCP.quoted(scope, 'scope') unless scope.nil?
-        given = !Nginx::Request.new.headers_in['Authorization'].nil?
+        authorization = Nginx::Request.new.headers_in['Authorization']
+        given = authorization.is_a?(String) && authorization.downcase.start_with?('bearer ')
         challenge += ', error="invalid_token"' if given
         Request.current rescue nil
         answer(401, AUTHORIZATION_REQUIRED, given ? 'The access token is not valid' : 'Authorization required', nil,
@@ -753,17 +756,19 @@ class Nginx
       # returns false:
       #
       # - 403 and -31007 when the backend is marked as unread, when the
-      #   definition of the tool changed, and when the tool is not in an
-      #   answer of the backend that the pinning has read to its last page;
+      #   definition of the tool changed or is not valid, and when the tool
+      #   is not in an answer of the backend that the pinning has read from
+      #   its first page to its last;
       # - 400 and -32020 when no answer of tools/list of the backend has
-      #   been read to its last page since the records were emptied (the
-      #   client then calls tools/list again and retries), and when a header
-      #   Mcp-Param-* is missing or does not match the arguments.
+      #   been read from its first page to its last since the records were
+      #   emptied (the client then calls tools/list again and retries), and
+      #   when a header Mcp-Param-* is missing or does not match the
+      #   arguments.
       #
       # Another request passes.
       def check(request)
         if request.rpc_method == 'tools/list'
-          Nginx::Request.new.store[STORE_PIN] = [@dict, @prefix, @backend]
+          Nginx::Request.new.store[STORE_PIN] = [@dict, @prefix, @backend, request.cursor.nil?]
           return true
         end
         return true unless request.tool_call?
@@ -781,6 +786,7 @@ class Nginx
           return MCP.answer(400, HEADER_MISMATCH, 'Header mismatch: the gateway has no definition of the tool; call tools/list')
         end
         return MCP.answer(403, TOOL_NOT_PINNED, 'The definition of the tool changed') if record[0] == 's'
+        return MCP.answer(403, TOOL_NOT_PINNED, 'The definition of the tool is not valid') if record[0] == 'i'
 
         marks = record.bytesize > 65 ? JSON.parse(record.byteslice(65, record.bytesize - 65)) : nil
         return true unless marks.is_a?(Hash)
@@ -839,8 +845,8 @@ class Nginx
       end
 
       # true when a tools/list of the pinning may be answered from a cache:
-      # the last page of an answer has been read, and the backend is not
-      # marked as unread.
+      # an answer has been read from its first page to its last, and the
+      # backend is not marked as unread.
       def self.ready?(state)
         dict_name, prefix, = state
         dict = Nginx::SharedDict[dict_name]
@@ -849,12 +855,16 @@ class Nginx
 
       # Pins the tools of the result of an answer of tools/list with 200
       # (state from #check). Returns true when it read them, false when the
-      # result has no list of tools or a record could not be written.
+      # result has no list of tools or a record could not be written. The
+      # mark of a whole answer (":l") needs its first page (a request
+      # without a cursor, ":f") and its last page (no nextCursor): a last
+      # page read alone after the records were emptied does not show every
+      # tool of the backend.
       def self.read(state, result)
         tools = result['tools']
         return false unless tools.is_a?(Array)
 
-        dict_name, prefix, backend = state
+        dict_name, prefix, backend, first = state
         dict = Nginx::SharedDict[dict_name]
         tools.each do |tool|
           next unless tool.is_a?(Hash) && tool['name'].is_a?(String)
@@ -866,15 +876,23 @@ class Nginx
           record = dict.get(key)
           if record.nil?
             marks = Pin.marks(tool['inputSchema'], [], {})
-            dict.set(key, 'p' + digest + (marks.empty? ? '' : MCP.canonical_json(marks)))
+            if marks.nil?
+              # A client excludes such a tool (Streamable HTTP, "Schema
+              # Extension"), so the gateway refuses its calls.
+              dict.set(key, 'i' + digest)
+              Nginx.log Nginx::LOG_WARN, "Nginx::MCP::Pin: the tool #{tool['name']} of the backend #{backend} has an x-mcp-header mark that is not valid; its calls are refused"
+            else
+              dict.set(key, 'p' + digest + (marks.empty? ? '' : MCP.canonical_json(marks)))
+            end
           elsif record[0] == 'p' && record.byteslice(1, 64) != digest
             dict.set(key, 's' + record.byteslice(1, record.bytesize - 1))
             Nginx.log Nginx::LOG_WARN, "Nginx::MCP::Pin: the definition of the tool #{tool['name']} of the backend #{backend} changed; its calls are refused"
           end
         end
         dict.delete(prefix + ':u')
+        dict.set(prefix + ':f', 1) if first
         cursor = result['nextCursor']
-        dict.set(prefix + ':l', 1) if cursor.nil? || cursor == ''
+        dict.set(prefix + ':l', 1) if (cursor.nil? || cursor == '') && (first || !dict.get(prefix + ':f').nil?)
         true
       rescue Nginx::SharedDict::FullError => e
         Pin.unread(state, "the shared dictionary #{dict_name} is full (#{e.message})")
@@ -894,7 +912,9 @@ class Nginx
 
       # The x-mcp-header marks of an inputSchema: the name of each to the
       # path of its property, reached through properties only, as the
-      # specification allows.
+      # specification allows; nil when a mark is not valid: not a token of
+      # RFC 9110, the same as another mark in another case, or on a property
+      # whose type is not integer, string or boolean.
       def self.marks(schema, path, out)
         properties = schema.is_a?(Hash) ? schema['properties'] : nil
         return out unless properties.is_a?(Hash)
@@ -902,9 +922,15 @@ class Nginx
         properties.each do |key, property|
           next unless property.is_a?(Hash)
 
-          mark = property['x-mcp-header']
-          out[mark] = path + [key] if mark.is_a?(String) && !mark.empty? && Pin.token?(mark) && !out.key?(mark)
-          Pin.marks(property, path + [key], out)
+          if property.key?('x-mcp-header')
+            mark = property['x-mcp-header']
+            return nil unless mark.is_a?(String) && !mark.empty? && Pin.token?(mark)
+            return nil unless %w[integer string boolean].include?(property['type'])
+            return nil if out.keys.any? { |m| m.downcase == mark.downcase }
+
+            out[mark] = path + [key]
+          end
+          return nil if Pin.marks(property, path + [key], out).nil?
         end
         out
       end

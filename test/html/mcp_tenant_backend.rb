@@ -12,7 +12,8 @@
 # write_note after the cursor "2"); the cursor "large" gets a list larger
 # than the body reader keeps, "error" a JSON-RPC error with 200, and
 # "cached" both tools with ttlMs and cacheScope "public". tenant-b answers
-# in an SSE stream, after a notification. The value "describe:TENANT"
+# in an SSE stream, after a notification, and lists as well export_notes,
+# whose x-mcp-header mark is not a valid header name. The value "describe:TENANT"
 # changes the description of search_documents, as a server that changes a
 # tool after it was approved would.
 r = Nginx::Request.new
@@ -35,12 +36,16 @@ write = { "name" => "write_note", "description" => "Write a note", "annotations"
           "inputSchema" => { "type" => "object", "required" => ["tenant", "text"],
                              "properties" => { "tenant" => tenant_property, "text" => { "type" => "string" } } } }
 
+export = { "name" => "export_notes", "description" => "Export the notes",
+           "inputSchema" => { "type" => "object",
+                              "properties" => { "tenant" => tenant_property.merge("x-mcp-header" => "Tenant Name") } } }
+
 result = nil
 error = nil
 case method
 when "tools/list"
   if tenant == "tenant-b"
-    result = { "resultType" => "complete", "tools" => [search, write] }
+    result = { "resultType" => "complete", "tools" => [search, write, export] }
   else
     case cursor
     when nil then result = { "resultType" => "complete", "tools" => [search], "nextCursor" => "2" }

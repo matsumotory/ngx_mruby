@@ -2423,8 +2423,9 @@ that retries with `inputResponses` or `requestState`, and one without an
 
 In a location that also pins `tools/list`, call `#serve` after
 [Nginx::MCP::Pin#check](#nginxmcppincheckrequest---true-or-false). A
-`tools/list` then skips the cache until the pinning has read the last page
-of an answer of the backend, and while it marks the backend as unread, and
+`tools/list` then skips the cache until the pinning has read an answer of
+the backend from its first page to its last, and while it marks the
+backend as unread, and
 the cache keeps only answers that the pinning has read: a change of a
 definition is found when the cached answer expires and the next answer
 reaches the pinning.
@@ -2462,7 +2463,11 @@ For a `tools/call`, returns `true` when the policy lets `name` (the
 principal, the tenant or the profile of the validated request) call its
 tool, or answers 403 with the error -31006 (`The tool is not allowed`) and
 returns `false`. Another request passes. The answer of `tools/list` is not
-filtered: it still lists the tools that the name may not call.
+filtered: it still lists the tools that the name may not call. When the
+name comes from the scopes of the token, and another scope would allow the
+tool, answer with `Nginx::MCP.insufficient_scope` and that scope instead,
+as MCP authorization asks, so that the client can ask for it: `#allow?`
+tells which name would.
 
 ## Nginx::MCP::Pin
 
@@ -2505,17 +2510,29 @@ answers and returns `false`:
 |---|---|
 | The backend is marked as unread | 403, -31007 (`The answer of tools/list of the backend could not be read`) |
 | The definition of the tool changed | 403, -31007 (`The definition of the tool changed`) |
-| The tool is not in the answers of the backend, which the pinning has read to their last page | 403, -31007 (`The backend does not list the tool`) |
-| No answer of `tools/list` of the backend has been read to its last page since the records were emptied | 400, -32020 (`Header mismatch: the gateway has no definition of the tool; call tools/list`) |
+| The definition of the tool has an `x-mcp-header` mark that is not valid | 403, -31007 (`The definition of the tool is not valid`) |
+| The tool is not in an answer of the backend that the pinning has read from its first page to its last | 403, -31007 (`The backend does not list the tool`) |
+| No answer of `tools/list` of the backend has been read from its first page to its last since the records were emptied | 400, -32020 (`Header mismatch: the gateway has no definition of the tool; call tools/list`) |
 | A header `Mcp-Param-NAME` of a mark of the tool is missing while the arguments have a value at its property, is given without such a value, is given twice, or does not match the value | 400, -32020; the message names the header |
 
 Another request passes. On -32020, MCP 2026-07-28 asks a client to call
 `tools/list` again and retry, and the answer of that `tools/list` records
-the tools: this is how the records come back after a restart. Once the
-last page of an answer has been read, a tool that the backend does not list
-gets 403, so that a client does not call `tools/list` again for a tool that
-the backend does not have. Each page of a paginated answer (`nextCursor`)
-is pinned on its own.
+the tools: this is how the records come back after a restart. Once an
+answer has been read from its first page (a `tools/list` without a
+`cursor`) to its last (a page without `nextCursor`), a tool that the
+backend does not list gets 403, so that a client does not call
+`tools/list` again for a tool that the backend does not have; a last page
+read alone, as a client in the middle of its pages sends it after a
+restart, does not count. Each page of a paginated answer is pinned on its
+own.
+
+A mark is valid, as Streamable HTTP 2026-07-28 ("Schema Extension") asks,
+when it is a token of RFC 9110, differs from the other marks of the tool
+also when the case is ignored, and is on a property of the type
+`integer`, `string` or `boolean`; the pinning finds the marks through
+`properties` only. A client excludes a tool with a mark that is not valid,
+so the pinning records such a tool as not valid, logs it at the level
+`warn`, and refuses its calls.
 
 A value of a mark compares as the specification gives it: a String as it
 is, an Integer in decimal, `true` and `false` in lower case, after the
@@ -2542,11 +2559,11 @@ calls of another.
 Answers 401 with the error -31004 and `WWW-Authenticate: Bearer
 resource_metadata="URL"`, which tells the client where the protected
 resource metadata (RFC 9728) is, as MCP authorization asks. With `scope`,
-the header has `scope="SCOPE"` as well. When the request carried an
-`Authorization` header, the message is `The access token is not valid` and
-the header has `error="invalid_token"`; without one, the message is
-`Authorization required` and the header has no error code (RFC 6750,
-section 3.1). It raises `ArgumentError` for a value that is not a String or
+the header has `scope="SCOPE"` as well. When the request carried a Bearer
+token in its `Authorization` header, the message is `The access token is
+not valid` and the header has `error="invalid_token"`; without one, and
+for a header of another scheme, the message is `Authorization required`
+and the header has no error code (RFC 6750, section 3.1). It raises `ArgumentError` for a value that is not a String or
 that holds a quote, a backslash, a control character or a byte outside
 ASCII.
 

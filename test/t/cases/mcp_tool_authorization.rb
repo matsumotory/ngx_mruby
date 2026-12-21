@@ -162,6 +162,14 @@ t.assert('mcp tool authorization: refusals', 'a token that the validation refuse
   t.assert_equal({ 'code' => -31004, 'message' => 'The access token is not valid' }, mcp_error(res))
 end
 
+t.assert('mcp tool authorization: refusals', 'a header of another scheme than Bearer: 401 without an error code') do
+  res = mcp_request(5, 'tools/list', {}, headers: { 'Authorization' => 'Basic ' + ['user:secret'].pack('m0') })
+  t.assert_equal 'HTTP/1.1 401 Unauthorized', res[:status]
+  t.assert_equal 'Bearer resource_metadata="http://127.0.0.1:18270/.well-known/oauth-protected-resource/mcp", scope="mcp:read"',
+                 res[:fields]['www-authenticate']
+  t.assert_equal({ 'code' => -31004, 'message' => 'Authorization required' }, mcp_error(res))
+end
+
 t.assert('mcp tool authorization: refusals', 'a token without the scope mcp:read: 403 with error="insufficient_scope" and -31005') do
   res = mcp_request(3, 'tools/list', {}, token: mcp_token('none', 'tenant-a'))
   t.assert_equal forbidden, res[:status]
@@ -223,11 +231,21 @@ t.assert('mcp tool authorization: allowed call', 'an allowed call reaches the se
 end
 
 # B2: the tools of each profile, and the tenant of the token.
-t.assert('mcp tool authorization: policy', 'an agent that may only read is refused the write tool with 403 and -31006') do
+t.assert('mcp tool authorization: policy', 'an agent that may only read is refused the write tool, with the scope that it lacks') do
   before = mcp_count('/backend/tenant-a tools/call write_note')
   res = mcp_request(30, 'tools/call', mcp_write('tenant-a'), token: reader_a)
-  t.assert_true mcp_refusal(res, forbidden, -31006, 'The tool is not allowed'), res.inspect
+  t.assert_equal forbidden, res[:status]
+  t.assert_equal 'Bearer error="insufficient_scope", scope="mcp:read mcp:write", resource_metadata="http://127.0.0.1:18270/.well-known/oauth-protected-resource/mcp"',
+                 res[:fields]['www-authenticate']
+  t.assert_equal({ 'code' => -31005, 'message' => 'The access token does not have the scope that the request needs', 'data' => { 'scope' => 'mcp:read mcp:write' } },
+                 mcp_error(res))
   t.assert_equal before, mcp_count('/backend/tenant-a tools/call write_note')
+end
+
+t.assert('mcp tool authorization: policy', 'a tool that no profile may call: 403 and -31006') do
+  res = mcp_request(38, 'tools/call', { 'name' => 'delete_tenant', 'arguments' => { 'tenant' => 'tenant-a' } }, token: writer_a)
+  t.assert_true mcp_refusal(res, forbidden, -31006, 'The tool is not allowed'), res.inspect
+  t.assert_equal 0, mcp_count('/backend/tenant-a tools/call delete_tenant')
 end
 
 t.assert('mcp tool authorization: policy', 'an argument cannot switch the tenant') do
@@ -306,6 +324,11 @@ t.assert('mcp tool authorization: pinning', 'the same in an SSE stream') do
   list = mcp_request(53, 'tools/list', {}, token: reader_b)
   t.assert_equal 'text/event-stream', list[:fields]['content-type']
   t.assert_equal ok, mcp_request(54, 'tools/call', mcp_search('tenant-b'), token: reader_b)[:status]
+  # a tool whose x-mcp-header mark is not a valid header name is refused, as
+  # a client excludes it
+  res = mcp_request(57, 'tools/call', { 'name' => 'export_notes', 'arguments' => { 'tenant' => 'tenant-b' } }, token: writer_b)
+  t.assert_true mcp_refusal(res, forbidden, -31007, 'The definition of the tool is not valid'), res.inspect
+  t.assert_equal 0, mcp_count('/backend/tenant-b tools/call export_notes')
   mcp_setup('X-Key' => 'describe:tenant-b', 'X-Value' => 'changed')
   t.assert_equal ok, mcp_request(55, 'tools/list', {}, token: reader_b)[:status]
   before = mcp_count('/backend/tenant-b tools/call search_documents')
@@ -317,11 +340,19 @@ end
 # After the records are emptied: -32020, then tools/list, then the call.
 t.assert('mcp tool authorization: pinning', 'after the records are emptied, the call succeeds after a new tools/list') do
   mcp_empty_records
+  no_definition = 'Header mismatch: the gateway has no definition of the tool; call tools/list'
   res = mcp_request(60, 'tools/call', mcp_search('tenant-a'), token: reader_a)
-  t.assert_true mcp_refusal(res, bad, -32020, 'Header mismatch: the gateway has no definition of the tool; call tools/list'), res.inspect
+  t.assert_true mcp_refusal(res, bad, -32020, no_definition), res.inspect
+  # the last page alone, as a client in the middle of its pages sends it
+  # after a restart, does not show every tool: -32020, not 403
+  t.assert_equal ok, mcp_request(65, 'tools/list', { 'cursor' => '2' }, token: reader_a)[:status]
+  res = mcp_request(66, 'tools/call', mcp_search('tenant-a'), token: reader_a)
+  t.assert_true mcp_refusal(res, bad, -32020, no_definition), res.inspect
+  res = mcp_request(67, 'tools/call', { 'name' => 'archive_notes', 'arguments' => { 'tenant' => 'tenant-a' } }, token: writer_a)
+  t.assert_true mcp_refusal(res, bad, -32020, no_definition), res.inspect
   t.assert_equal ok, mcp_request(61, 'tools/list', {}, token: reader_a)[:status]
-  t.assert_equal ok, mcp_request(62, 'tools/list', { 'cursor' => '2' }, token: reader_a)[:status]
   t.assert_equal ok, mcp_request(63, 'tools/call', mcp_search('tenant-a'), token: reader_a)[:status]
+  t.assert_equal ok, mcp_request(62, 'tools/list', { 'cursor' => '2' }, token: reader_a)[:status]
   res = mcp_request(64, 'tools/call', { 'name' => 'archive_notes', 'arguments' => { 'tenant' => 'tenant-a' } }, token: writer_a)
   t.assert_true mcp_refusal(res, forbidden, -31007, 'The backend does not list the tool'), res.inspect
 end
@@ -336,8 +367,14 @@ t.assert('mcp tool authorization: cache', 'tools/list comes from the cache only 
   second = mcp_request(71, 'tools/list', { 'cursor' => 'cached' }, token: reader_a)
   t.assert_equal 71, JSON.parse(second[:body])['id']
   t.assert_equal before + 1, mcp_count(key)
-  # tenant-b has a cache of its own
-  t.assert_equal 'text/event-stream', mcp_request(72, 'tools/list', { 'cursor' => 'cached' }, token: reader_b)[:fields]['content-type']
+  # tenant-b has a cache of its own: once its pinning has read its server,
+  # its request of the same cursor reaches its server, not the answer that
+  # the cache keeps for tenant-a
+  t.assert_equal ok, mcp_request(74, 'tools/list', {}, token: reader_b)[:status]
+  before_b = mcp_count('/backend/tenant-b tools/list')
+  res = mcp_request(72, 'tools/list', { 'cursor' => 'cached' }, token: reader_b)
+  t.assert_equal 'text/event-stream', res[:fields]['content-type']
+  t.assert_equal before_b + 1, mcp_count('/backend/tenant-b tools/list')
   mcp_empty_records
   t.assert_equal ok, mcp_request(73, 'tools/list', { 'cursor' => 'cached' }, token: reader_a)[:status]
   t.assert_equal before + 2, mcp_count(key)

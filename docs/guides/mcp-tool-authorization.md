@@ -18,8 +18,10 @@ the tenant argument costs a copy of each call. A refusal is nginx's HTML
 page, or a JSON body from an `error_page` location for each status, and
 the `WWW-Authenticate` header of a 401 or 403 is written by hand. A chunked
 answer of `tools/list` passes the body filter unread, so a change of the
-definition of a tool is not seen, and Ruby globals keep a record per worker
-only.
+definition of a tool is not seen. Ruby globals keep a record per worker;
+a record that every worker shares needs mruby-localmemcache of the default
+build of v2, a store of its own in a memory-mapped file, outside nginx's
+shared memory and configuration.
 
 ## What v3 gives
 
@@ -66,9 +68,12 @@ them, each with the read tool `search_documents` and the write tool
 `Mcp-Param-Tenant` (`mcp_tenant_backend.rb` in the test files). The
 stand-in of `tenant-a` answers `tools/list` in JSON in two pages, and that
 of `tenant-b` in an SSE stream. A reader may call `search_documents`, and
-a writer `write_note` as well. `/_validate` stands in for the introspection
+a writer `write_note` as well; a reader that calls `write_note` gets 403
+with `insufficient_scope` and the scopes `mcp:read mcp:write`, so that its
+client can ask for them. `/_validate` stands in for the introspection
 endpoint of an authorization server, which answers with the tenant and the
-scopes of the token; in a deployment, that location proxies to it.
+scopes of the token; it validates nothing, and no test runs a real
+authorization server.
 
 ```sample
 label: development
@@ -94,24 +99,29 @@ on the same configuration:
   `error="insufficient_scope"` and -31005, and a method other than
   `tools/list` and `tools/call` 404 and -32601. Both locations of the
   protected resource metadata answer it.
-- A reader is refused `write_note` with 403 and -31006, and so is a
-  request whose argument `tenant` or header `Mcp-Param-Tenant`, also in its
-  Base64 form, names another tenant.
+- A reader is refused `write_note` with 403, `error="insufficient_scope"`,
+  `scope="mcp:read mcp:write"` and -31005. A tool that no profile may call
+  gets 403 and -31006, and so does a request whose argument `tenant` or
+  header `Mcp-Param-Tenant`, also in its Base64 form, names another
+  tenant. An `Authorization` header of another scheme than Bearer gets the
+  401 of a request without a token.
 - An allowed call reaches the server of its tenant once, and the server
   gets the token of the gateway, never the client's.
 - After the description of `search_documents` changes in an answer of
   `tools/list`, in JSON for `tenant-a` and in an SSE stream for
   `tenant-b`, its calls get 403 and -31007, while `write_note` still
-  passes.
+  passes. A tool whose `x-mcp-header` mark is not a valid header name gets
+  403 and -31007 as well, as a client excludes such a tool.
 - A malformed `tools/list` of one client and an error answer of the server
   do not stop an allowed call of another client. An answer larger than the
   `max_size` of the body reader marks the server as unread, its calls get
   403 and -31007, and the next answer that can be read lets them pass
   again.
 - After the records are emptied, as a restart of nginx does, a call gets
-  400 and -32020 until `tools/list` has been read to its last page, and
-  passes after it; a tool that the server does not list then gets 403 and
-  -31007. A missing or different `Mcp-Param-Tenant` gets 400 and -32020.
+  400 and -32020 until `tools/list` has been read from its first page to
+  its last, also after the last page alone, and passes after it; a tool
+  that the server does not list then gets 403 and -31007. A missing or
+  different `Mcp-Param-Tenant` gets 400 and -32020.
 - The cache of `tools/list` of [the first guide](mcp-gateway.md), with a
   namespace for each tenant, answers only while the pinning has read the
   server.
@@ -121,7 +131,15 @@ on the same configuration:
 - The tenant and the scopes come from the token, never from a header or an
   argument that the client sets. Validate the token in the access handler,
   as the sample does with `Nginx::Async::HTTP.sub_request`, before the
-  policy and the pinning.
+  policy and the pinning (`auth_request` runs after the mruby access
+  handlers). The validation also checks that the token was issued for this
+  gateway, its audience against the `resource` of the protected resource
+  metadata, as MCP authorization requires: the gateway then sends its own
+  token, so a token of another resource must not pass. The stand-in of the
+  sample checks neither. An introspection endpoint (RFC 7662) takes the
+  token in a POST, with the credentials of the gateway: a location that
+  `proxy_pass`es to it sets the method and the body, which no test of this
+  repository runs.
 - The policy decides at the gateway, from the name of the tool. The server
   still decides which objects a call may read or change: the refusal of the
   gateway does not replace that.

@@ -3,7 +3,9 @@
 # tokens at run time as PROFILE.TENANT.RANDOM; this stand-in answers as an
 # introspection endpoint would: a reader gets the scope mcp:read, a writer
 # mcp:read and mcp:write, and the profile none no scope. It validates
-# nothing.
+# nothing: a deployment checks the signature or asks the authorization
+# server, and checks that the token was issued for this gateway (its
+# audience), which this stand-in skips.
 token = Nginx::Request.new.headers_in["Authorization"].to_s.sub("Bearer ", "")
 profile, tenant, random = token.split(".", 3)
 scopes = { "reader" => "mcp:read", "writer" => "mcp:read mcp:write", "none" => "" }

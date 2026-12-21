@@ -15,7 +15,10 @@ On v2, a script reads the JSON-RPC body only as a Ruby String of the whole
 body (`Nginx::Request#body`, at most 10 MiB, and `nil` once nginx has
 written the body to a temporary file), and parses it whole with
 `JSON.parse`. Ruby globals count the calls of one worker only, so a limit
-per caller is as many limits as there are workers. A log handler runs after
+per caller is as many limits as there are workers; a count that every
+worker shares needs mruby-localmemcache of the default build of v2, a
+store of its own in a memory-mapped file, outside nginx's shared memory
+and configuration. A log handler runs after
 `access_log`, so it cannot put the tool into the line of the request. A
 chunked answer of `tools/list` passes the body filter unread. A refusal is
 nginx's HTML page, or a JSON body from an `error_page` location for each
