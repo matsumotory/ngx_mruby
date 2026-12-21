@@ -46,7 +46,9 @@ can live in files of its own:
   gracefully, and 18250 as a TLS server in that script that closes without a
   close_notify, and 18269 by the TLS origin that
   `test/t/cases/_polarssl_ssl_read_limit.rb` starts in that script for
-  `PolarSSL::SSL#read`).
+  `PolarSSL::SSL#read`, and 18275 by the mock upstream that
+  `test/t/cases/_sub_request_body.rb` starts for the subrequests of
+  `test/conf/conf.d/111-async-sub-request-body.conf`).
   Fragments for `stream {}` go
   to `test/conf/conf.d/stream/` (ports 12345 to 12399; 12357 and 12385 to
   12388 are taken by the second nginx; 12393-12396 belong to the independent
@@ -67,7 +69,7 @@ can live in files of its own:
   with `SimpleTest.new` and ends with `t.report`. Files whose name starts
   with `_` are helpers and are not run as cases; `_tcp_client.rb`,
   `_filter_connection_client.rb`, `_request_body_client.rb`,
-  `_second_instance.rb`, `_udp_wait_session.rb`, `_upstream_notify.rb`, `_upstream_earlyresp.rb` and `_redis_client.rb` are CRuby scripts that the
+  `_second_instance.rb`, `_udp_wait_session.rb`, `_upstream_notify.rb`, `_upstream_earlyresp.rb`, `_sub_request_body.rb` and `_redis_client.rb` are CRuby scripts that the
   prelude helpers and the cases run with `ruby`, and `_wait_for_listen.rb`
   is the CRuby script that test.sh runs to wait for nginx (see "Waiting for
   nginx to listen" below).

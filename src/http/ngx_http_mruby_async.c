@@ -742,20 +742,24 @@ static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, voi
   // resumes, so that nothing of the response of an earlier subrequest stays:
   // the status, the headers the subrequest set (also without a response
   // header), and the body it has in memory. A subrequest that ended before a
-  // response header has an empty body; what an upstream buffer holds then is
-  // the part of the upstream's header that nginx did not parse, not a body, so
-  // the body is read only for a subrequest that reached a response.
+  // response header has an empty body, so the body is read only for a
+  // subrequest that reached a response.
+  //
+  // The body is in sr->out, for a subrequest with an upstream as for one
+  // without: nginx passes the body of a subrequest in memory through the
+  // output filters, and its postpone filter copies it into one buffer of
+  // subrequest_output_buffer_size (ngx_http_postpone_filter_in_memory).
+  // The upstream's own buffer holds only what nginx read last: an upstream
+  // with proxy_buffering on reads the rest of a body into the same buffer or
+  // into others, and one with proxy_buffering off empties it after it has
+  // passed each part on.
   ctx->sub_response_status = ngx_mrb_async_http_sub_response_status(sr, rc);
   ctx->sub_response_headers = sr->headers_out;
   ctx->sub_response_body = NULL;
   ctx->sub_response_body_length = 0;
 
-  if (sr->headers_out.status != 0 || rc == NGX_OK) {
-    if (sr->upstream) {
-      buffer = &sr->upstream->buffer;
-    } else if (sr->out) {
-      buffer = sr->out->buf;
-    }
+  if ((sr->headers_out.status != 0 || rc == NGX_OK) && sr->out) {
+    buffer = sr->out->buf;
   }
 
   if (buffer != NULL && buffer->pos != buffer->last) {
