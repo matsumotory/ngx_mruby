@@ -131,15 +131,13 @@ NGX_MRUBY_DEFINE_METHOD_NGX_SET_REQUEST_MEMBER_STR(request_request_line, r->requ
 /*
  * uri= sets the decoded request path r->uri. A CR and an LF can be part of it:
  * a client sends such a byte percent-encoded and nginx stores the decoded byte.
- * A NUL cannot reach a parsed request URI (nginx rejects a request whose URI
- * holds %00), but a value set here may still hold one. nginx's proxy module
- * copies r->uri onto the request line it sends to an upstream as it is, and
- * escapes it only when r->quoted_uri (which the parser sets for a request URI
- * that had a percent-encoded byte) or r->internal is set; the grpc module
- * always escapes it. A value with a CR, an LF or a NUL is therefore marked
- * quoted here, so the proxy module escapes it to %0D, %0A or %00 as the grpc
- * module already does. A value without one of these bytes does not change how
- * the URI is sent.
+ * They are accepted and the URI is marked quoted, so nginx's proxy module
+ * escapes them to %0D and %0A on the request line it sends to an upstream (the
+ * grpc module always escapes them); the parser sets r->quoted_uri for a request
+ * URI that had a percent-encoded byte, and a value without a CR or an LF does
+ * not change how the URI is sent. A NUL is rejected with ArgumentError and the
+ * URI is left unchanged: r->uri is a parsed request path, which nginx reads
+ * both by length and as a C string.
  */
 static mrb_value ngx_mrb_set_request_uri(mrb_state *mrb, mrb_value self);
 static mrb_value ngx_mrb_set_request_uri(mrb_state *mrb, mrb_value self)
@@ -155,14 +153,17 @@ static mrb_value ngx_mrb_set_request_uri(mrb_state *mrb, mrb_value self)
   arg = mrb_ensure_string_type(mrb, arg);
   len = RSTRING_LEN(arg);
   p = (const u_char *)RSTRING_PTR(arg);
+  if (len > 0 && memchr(p, '\0', len) != NULL) {
+    mrb_raise(mrb, E_ARGUMENT_ERROR, "the URI must not contain NUL");
+  }
   r->uri.data = (u_char *)ngx_palloc(r->pool, len);
   if (r->uri.data == NULL) {
     mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");
   }
   ngx_memcpy(r->uri.data, p, len);
   r->uri.len = len;
-  // mark the URI quoted so the proxy module escapes a CR, an LF or a NUL that
-  // it would otherwise copy onto the request line as it is
+  // mark the URI quoted so the proxy module escapes a CR or an LF that it would
+  // otherwise copy onto the request line as it is
   if (ngx_mrb_has_control_char(p, len)) {
     r->quoted_uri = 1;
   }
