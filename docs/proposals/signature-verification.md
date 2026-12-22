@@ -227,7 +227,8 @@ $c = Nginx::Signature::Keys.new(text)         # the same formats in a String
 - A key of a JWK Set that cannot verify a signature here is left out, as
   RFC 7517 asks: an unknown `kty` or curve, `use` other than `sig`,
   `key_ops` without `verify`, an `alg` that is not one of the key's type, an
-  RSA key of another size, a symmetric key
+  RSA key of another size, a point that is not on its curve, an Ed25519 key
+  of small order or in another encoding (4.2), a symmetric key
   (`oct`), and a key with its private part (`d`), which must not be
   published. `ArgumentError` when no key remains, when the text is not
   one of the formats, when an object has the same name twice, or when it
@@ -471,9 +472,19 @@ they then work in `stream {}` as well, and in a build without
 - A JWK becomes an `EVP_PKEY` with `EVP_PKEY_fromdata`: `n` and `e` for
   RSA; the group name and the uncompressed point for EC; the 32 bytes for
   Ed25519. `EVP_PKEY_public_check` then validates it, which includes that
-  a point is on its curve (RFC 8725, section 3.4). The size of an RSA key
-  and of `e` is checked before, as the check of a very large key takes
-  long.
+  a point of an EC key is on its curve (RFC 8725, section 3.4). The size of
+  an RSA key and of `e` is checked before, as the check of a very large key
+  takes long.
+- For Ed25519, `EVP_PKEY_public_check` looks only at the length of the key
+  (the default provider of OpenSSL 3.0.2, 3.5.9 and 4.1.1), and the
+  verification takes a point of small order and a `y` of p = 2^255 - 19 or
+  more. With such a point anyone can sign: with the identity as the key, the
+  signature of R = the identity and S = 0 is good for every text. So the gem
+  checks the key itself when it reads it, with the numbers (`BIGNUM`) of
+  OpenSSL: `y` is below p, a point of the curve has it, and it is not one of
+  the five values of `y` of the points whose order divides 8. These are the
+  values of `ge25519_has_small_order` in libsodium, and the suite computes
+  them again from the curve.
 - The keys are in a C object that the Ruby object holds. nginx creates the
   `mrb_state` while it reads the configuration, and each worker gets its
   copy by `fork`, so keys that `mruby_init` loads are parsed once, not in
@@ -889,7 +900,8 @@ In the suite, over HTTP with real answers:
 8. `JWT.new` without `algorithms:`, `issuer:` or `audience:`, and with
    `none` or `HS256`: `nginx -t` fails and names the argument.
 9. `Keys`: PEM and JWK of each type; RSA of 1024 bits, a point that is not
-   on its curve, a set with an unknown `kty`, a set in which every key
+   on its curve, the Ed25519 keys of small order and with a `y` of 2^255 - 19
+   or more, a set with an unknown `kty`, a set in which every key
    carries a private part, 65 keys, two keys with one `kid`.
 10. `RemoteKeys`, with a key server that counts its requests: one fetch
     for 50 requests at once and two workers at the start; no second fetch

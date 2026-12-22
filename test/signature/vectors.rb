@@ -140,9 +140,11 @@ def wycheproof_cases(files)
           keys = [group['publicKeyPem'], group['publicKeyJwk'] && JSON.generate(group['publicKeyJwk'])].compact
           call.merge!('keys' => keys, 'algorithm' => RAW[file], 'signature' => test['sig'], 'data' => test['msg'])
           expected = { 'valid' => 'accepted', 'invalid' => 'refused', 'acceptable' => 'any' }.fetch(test['result'])
+          # Wycheproof leaves the result of these open; Keys leaves out the key.
+          expected = 'refused' if test['flags'].include?('SmallOrderPublicKey')
         else
           # A group with an HMAC key has only a private part, whose keys this
-          # gem leaves out.
+          # gem leaves out: refused, also where the published result is valid.
           call.merge!('keys' => JSON.generate(group['public'] || group['private']), 'jws' => test['jws'])
           expected = group['public'] && test['result'] == 'valid' ? 'accepted' : 'refused'
           expected = DIFFERENT[file][test['tcId']]&.first || expected
@@ -174,11 +176,13 @@ end
 abort "#{results.size} results for #{cases.size} cases" unless results.size == cases.size
 
 failed = 0
+open = 0
 counts = Hash.new { |hash, file| hash[file] = Hash.new(0) }
 cases.zip(results) do |c, result|
   outcome = result.is_a?(String) ? 'refused' : 'accepted'
   file = c['file'] || 'RFC 7515 and RFC 8037'
   counts[file][outcome] += 1
+  open += 1 if c['expected'] == 'any'
   next if c['expected'] == 'any' || c['expected'] == result || (c['file'] && c['expected'] == outcome)
 
   failed += 1
@@ -186,5 +190,5 @@ cases.zip(results) do |c, result|
 end
 counts.each { |file, count| puts "#{file}: #{count['accepted']} accepted, #{count['refused']} refused" }
 DIFFERENT.each { |file, list| list.each { |id, (outcome, reason)| puts "#{file} #{id}: #{outcome}, because #{reason}" } }
-puts "#{cases.size} cases, #{failed} failed"
+puts "#{cases.size} cases, #{failed} failed; #{open} not compared, whose published result is \"acceptable\""
 exit 1 unless failed.zero?

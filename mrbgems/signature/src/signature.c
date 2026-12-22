@@ -53,6 +53,7 @@
  * and OpenSSL refuses it for a modulus above 3072 bits. */
 #define SIG_RSA_MAX_E_BITS 64
 #define SIG_EC_MAX_FIELD 66
+#define SIG_ED25519_KEY 32
 /* The DER form of an ECDSA signature on P-521: two INTEGERs of at most 67
  * bytes in a SEQUENCE. */
 #define SIG_EC_MAX_DER 144
@@ -68,7 +69,7 @@ static const struct {
   size_t field;
 } sig_key_types[SIG_KEY_TYPES] = {
     {"RSA", NULL, 0},      {"P-256", SN_X9_62_prime256v1, 32}, {"P-384", SN_secp384r1, 48}, {"P-521", SN_secp521r1, 66},
-    {"Ed25519", NULL, 32},
+    {"Ed25519", NULL, SIG_ED25519_KEY},
 };
 
 /* The hashes of the algorithms, and their names in OpenSSL. */
@@ -258,9 +259,82 @@ static EVP_PKEY *sig_pkey_pem(const char *text, size_t len)
   return pkey;
 }
 
+/* Whether bytes, little endian and without the sign of x, are the y of a point
+ * of Ed25519 and below p = 2^255 - 19. The curve (RFC 8032, section 5.1) is
+ * -x^2 + y^2 = 1 + d * x^2 * y^2 with d = -121665 / 121666, so
+ * x^2 = 121666 * (y^2 - 1) / (121666 - 121665 * y^2). The quotient of two
+ * numbers modulo p is a square when their product is one. */
+static int sig_ed25519_on_curve(const unsigned char *bytes)
+{
+  BN_CTX *ctx = BN_CTX_new();
+  BIGNUM *p, *y, *t, *n;
+  int ok;
+
+  if (ctx == NULL) {
+    return 0;
+  }
+  BN_CTX_start(ctx);
+  p = BN_CTX_get(ctx);
+  y = BN_CTX_get(ctx);
+  t = BN_CTX_get(ctx);
+  n = BN_CTX_get(ctx);
+  ok = n != NULL && BN_set_bit(p, 255) && BN_sub_word(p, 19) && BN_lebin2bn(bytes, SIG_ED25519_KEY, y) != NULL &&
+       BN_cmp(y, p) < 0 &&
+       /* y = y^2, t = 121666 * (121666 - 121665 * y^2) */
+       BN_mod_sqr(y, y, p, ctx) && BN_copy(t, y) != NULL && BN_mul_word(t, 121665) && BN_set_word(n, 121666) &&
+       BN_sub(t, n, t) && BN_mul_word(t, 121666) &&
+       /* t = t * (y^2 - 1), which is 0 for the two points with x = 0 */
+       BN_sub_word(y, 1) && BN_mod_mul(t, t, y, p, ctx) && BN_kronecker(t, p, ctx) == 1;
+  BN_CTX_end(ctx);
+  BN_CTX_free(ctx);
+  return ok;
+}
+
+/* Whether the 32 bytes are the key of a signer: the one encoding of a point of
+ * Ed25519 whose order does not divide 8. EVP_PKEY_public_check looks only at
+ * their number. The verification of OpenSSL refuses bytes that are no point,
+ * and takes a y of p or more and a point of small order. */
+static int sig_ed25519_key_ok(EVP_PKEY *pkey)
+{
+  /* The y of the eight points A with 8 * A = 0. A verification compares
+   * s * B with R + h * A, so with such a key, a signature of any text is found
+   * without a private key, and that of the identity (y = 1) with R = A and
+   * s = 0 is good for every text. ge25519_has_small_order of libsodium has the
+   * same values; test/t/cases/signature.rb computes them. */
+  static const unsigned char small_order[][SIG_ED25519_KEY] = {
+      /* 0 */
+      {0},
+      /* 1 */
+      {1},
+      /* the points of order 8 */
+      {0x26, 0xe8, 0x95, 0x8f, 0xc2, 0xb2, 0x27, 0xb0, 0x45, 0xc3, 0xf4, 0x89, 0xf2, 0xef, 0x98, 0xf0,
+       0xd5, 0xdf, 0xac, 0x05, 0xd3, 0xc6, 0x33, 0x39, 0xb1, 0x38, 0x02, 0x88, 0x6d, 0x53, 0xfc, 0x05},
+      {0xc7, 0x17, 0x6a, 0x70, 0x3d, 0x4d, 0xd8, 0x4f, 0xba, 0x3c, 0x0b, 0x76, 0x0d, 0x10, 0x67, 0x0f,
+       0x2a, 0x20, 0x53, 0xfa, 0x2c, 0x39, 0xcc, 0xc6, 0x4e, 0xc7, 0xfd, 0x77, 0x92, 0xac, 0x03, 0x7a},
+      /* p - 1 */
+      {0xec, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+       0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f},
+  };
+  unsigned char y[SIG_ED25519_KEY];
+  size_t len = sizeof(y), i;
+
+  if (EVP_PKEY_get_raw_public_key(pkey, y, &len) != 1 || len != sizeof(y)) {
+    return 0;
+  }
+  /* The highest bit is the sign of x. */
+  y[len - 1] &= 0x7f;
+  for (i = 0; i < sizeof(small_order) / sizeof(small_order[0]); i++) {
+    if (memcmp(y, small_order[i], len) == 0) {
+      return 0;
+    }
+  }
+  return sig_ed25519_on_curve(y);
+}
+
 /* The type of a key that verifies a signature here, or -1: RSA of 2048 to
- * 8192 bits, one of the three curves, or Ed25519. The size of an RSA key is
- * checked before EVP_PKEY_public_check, which takes long for a large one. */
+ * 8192 bits, a point of one of the three curves, or one of Ed25519. The size of
+ * an RSA key is checked before EVP_PKEY_public_check, which takes long for a
+ * large one. */
 static int sig_key_type(EVP_PKEY *pkey)
 {
   EVP_PKEY_CTX *ctx;
@@ -287,7 +361,7 @@ static int sig_key_type(EVP_PKEY *pkey)
         }
       }
     }
-  } else if (EVP_PKEY_is_a(pkey, "ED25519")) {
+  } else if (EVP_PKEY_is_a(pkey, "ED25519") && sig_ed25519_key_ok(pkey)) {
     type = SIG_KEY_ED25519;
   }
   if (type < 0) {

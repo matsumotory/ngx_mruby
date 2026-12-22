@@ -2705,8 +2705,11 @@ A key of a JWK Set that cannot verify a signature here is left out, as RFC
 7517 asks: an unknown `kty` or `crv`, a symmetric key (`oct`), `use` other
 than `sig`, `key_ops` without `verify`, an `alg` that is not an algorithm of
 the key's type, an RSA key of another size, a point that is not on its
-curve, and a key with its private part (`d`), which must not be in a set
-that is published. `x5c`, `x5t`, `x5u` and `jku` are not read.
+curve, an Ed25519 key of small order (one of the few points for which anyone
+can make a signature) or not in the form of RFC 8032, and a key with its
+private part (`d`), which must not be in a set that is published. `x5c`,
+`x5t`, `x5u` and `jku` are not read. A key in PEM has to pass the same checks
+of its size and its point.
 
 Raises `ArgumentError`, whose message starts with the path, when no key
 remains, the text is not one of the formats, an object has the same name

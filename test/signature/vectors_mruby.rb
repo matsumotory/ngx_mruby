@@ -43,7 +43,12 @@ def carry_out(c)
     # the key in each of its forms, which give the same result
     results = c['keys'].map do |text|
       begin
-        { 'verified' => Nginx::Signature::Keys.new(text).verify(c['algorithm'], hex(c['signature']), hex(c['data'])) }
+        keys = Nginx::Signature::Keys.new(text)
+      rescue ArgumentError
+        next 'no key'
+      end
+      begin
+        { 'verified' => keys.verify(c['algorithm'], hex(c['signature']), hex(c['data'])) }
       rescue Nginx::Signature::Error => e
         e.reason.to_s
       end
