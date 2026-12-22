@@ -28,10 +28,10 @@
 # port base + 2, started before nginx and stopped after it. The scenarios of
 # a feature whose directive an older base does not know have a template of
 # their own: dict_* (test/soak/nginx.dict.conf), peer_hook_* and first_byte_*
-# (nginx.first_byte.conf), event_* (nginx.event.conf) and body_plain_* and
-# body_reader_* (nginx.body_reader.conf). reference_stream_50 runs the
-# reference agent proxy of examples/agent-proxy with the mock as its
-# provider (test/soak/nginx.reference.conf).
+# (nginx.first_byte.conf), event_* (nginx.event.conf), body_plain_* and
+# body_reader_* (nginx.body_reader.conf), and jwt_* (nginx.signature.conf).
+# reference_stream_50 runs the reference agent proxy of examples/agent-proxy
+# with the mock as its provider (test/soak/nginx.reference.conf).
 #
 # Why master_process off: callgrind_control reaches a process through
 # valgrind's gdbserver (vgdb), and vgdb does not serve a process that valgrind
@@ -96,6 +96,7 @@ FAIL_PERCENT = env_float('PERF_FAIL_PERCENT', 5.0)
 # docs/test/README.md); PERF_SCENARIOS names them.
 DEFAULT_SCENARIOS = %w[hello headers var filter sleep sub_request sub_request_post file match
                        dict_base dict_lookup dict_get dict_incr
+                       jwt_es256 jwt_ed25519
                        proxy_plain_2k proxy_plain_64k proxy_stream_plain_50 responses_stream_plain_50 auth
                        route_json_2k json_read_2k json_read_64k json_read_last_2k json_read_last_64k
                        ruby_call_1 ruby_call_10 peer_hook_2k peer_hook_stream_50 first_byte_2k
@@ -370,6 +371,7 @@ class Build
                  .gsub('__SOAK_BACKEND_PORT__', BACKEND_PORT.to_s)
                  .gsub('__SOAK_MOCK_PORT__', MOCK_PORT.to_s)
                  .gsub('__SOAK_HANDLERS__', HANDLERS_DIR)
+                 .gsub('__SOAK_SIGNATURE_KEYS__') { JwtTokens.keys_file }
       File.write(conf_path(scenario), conf)
     end
   end
@@ -708,21 +710,36 @@ def noconst_ir(profile)
   profile[:ir] - profile[:gc_ir] - profile[:const_ir]
 end
 
-# Fails the measurement unless the window holds the PERF_N requests of the
-# scenario: Ir above 0 and PERF_N times REQUEST_FUNCTION_CALLS calls of the
-# request function (for LOG_REQUEST_FUNCTIONS, up to wakes more).
+# The requests of the window of a scenario: PERF_N, or a part of it for a
+# scenario whose request takes many instructions (perf_divisor in
+# test/soak/scenarios.rb).
+def window_requests(scenario)
+  [N / (scenario.perf_divisor || 1), 1].max
+end
+
+# The line of the report on the scenarios whose window is a part of PERF_N.
+def window_lines(scenarios)
+  scenarios.select(&:perf_divisor).group_by { |s| window_requests(s) }.map do |n, list|
+    "perf: N=#{n} for #{list.map(&:name).join(', ')}"
+  end
+end
+
+# Fails the measurement unless the window holds the window_requests of the
+# scenario: Ir above 0 and that number times REQUEST_FUNCTION_CALLS calls of
+# the request function (for LOG_REQUEST_FUNCTIONS, up to wakes more).
 def check_window(scenario, dump, profile, wakes)
   raise PerfError, "#{dump}: the window is empty (0 Ir); the instrumentation was not switched on" if profile[:ir].zero?
 
   functions = request_functions(scenario)
   per_request = REQUEST_FUNCTION_CALLS[scenario.name]
-  expected = N * per_request
+  n = window_requests(scenario)
+  expected = n * per_request
   extra = functions.equal?(LOG_REQUEST_FUNCTIONS) ? wakes : 0
   return if profile[:request_calls].between?(expected, expected + extra)
 
   range = extra.zero? ? expected.to_s : "#{expected} to #{expected + extra} (#{wakes} wake requests)"
   raise PerfError, "#{dump}: #{profile[:request_calls]} calls of #{functions.join('/')} in the window, " \
-                   "expected #{range} (#{per_request} per request, PERF_N=#{N}); " \
+                   "expected #{range} (#{per_request} per request, #{n} requests); " \
                    "if the function was renamed, see #{request_functions_source(scenario)}"
 end
 
@@ -1227,24 +1244,25 @@ def measure(build, scenario)
       client.close
       check_response(scenario, status, headers, body)
     end
-    scenario_requests(scenario, WARMUP)&.close
+    scenario_requests(scenario, [WARMUP / (scenario.perf_divisor || 1), 1].max)&.close
     wait_quiet
 
     # The window: from here to the dump, on connections of its own.
     wakes = nginx.control('--instr=on')
-    client = scenario_requests(scenario, N)
+    n = window_requests(scenario)
+    client = scenario_requests(scenario, n)
     wakes += nginx.control('--dump')
     dump = nginx.dump_file
     profile = parse_profile(dump, request_functions(scenario), RECORDED_FUNCTIONS)
     check_window(scenario, dump, profile, wakes)
     result.merge!(profile, wakes: wakes,
-                           ir_per_request: profile[:ir].to_f / N,
-                           nogc_per_request: (profile[:ir] - profile[:gc_ir]).to_f / N,
-                           noconst_per_request: noconst_ir(profile).to_f / N,
-                           const_unlisted_per_request: profile[:const_unlisted].transform_values { |n| n.to_f / N },
-                           const_ir_per_request: profile[:const_ir].to_f / N,
-                           gc_calls_per_1000: profile[:gc_calls] * 1000.0 / N,
-                           recorded_per_request: profile[:recorded_calls].transform_values { |n| n.to_f / N })
+                           ir_per_request: profile[:ir].to_f / n,
+                           nogc_per_request: (profile[:ir] - profile[:gc_ir]).to_f / n,
+                           noconst_per_request: noconst_ir(profile).to_f / n,
+                           const_unlisted_per_request: profile[:const_unlisted].transform_values { |calls| calls.to_f / n },
+                           const_ir_per_request: profile[:const_ir].to_f / n,
+                           gc_calls_per_1000: profile[:gc_calls] * 1000.0 / n,
+                           recorded_per_request: profile[:recorded_calls].transform_values { |calls| calls.to_f / n })
   rescue PerfError, StreamClient::Error, MockLLM::Child::Error, Client::Timeout, SystemCallError, IOError => e
     result[:problems] << "#{e.class}: #{e.message}"
     result[:unexpected_response] = e.is_a?(ResponseError)
@@ -1808,8 +1826,8 @@ report = ["perf: N=#{N} WARMUP=#{WARMUP}; Ir per request of nginx; " \
           'w/o GC/const (Ir/req minus the GC and the constant lookups that missed the cache), or w/o GC (minus the ' \
           'GC only) where the head clears the constant cache more often, or clears it and misses more lookups ' \
           '(const_clears, const_misses)',
-          "perf: units: stream_sleep = completed TCP session; other rows = HTTP request", *gem_lines,
-          *accepted_lines, '', *lines]
+          "perf: units: stream_sleep = completed TCP session; other rows = HTTP request", *window_lines(scenarios),
+          *gem_lines, *accepted_lines, '', *lines]
 report += ['', *notes] unless notes.empty?
 report += ['', *recorded_lines(builds, scenarios, results)]
 report += ['', *problems] unless problems.empty?
