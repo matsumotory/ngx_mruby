@@ -837,7 +837,7 @@ not enough, and show the change.
   location without the filter. For responses larger than one memory page,
   raise `subrequest_output_buffer_size` in the location of the subrequest.
   v2.8.2 does the same.
-- [A query Hash with the key `:method`, `:body` or `:headers` is the options of `Nginx::Async::HTTP.sub_request`](../releases/v3.0.0.md#a-query-hash-with-the-key-method-body-or-headers-is-the-options-of-nginxasynchttpsub_request):
+- [A query Hash with the key `:method`, `:body` or `:headers` is the options of `Nginx::Async::HTTP.sub_request`](../releases/v3.0.0.md#a-query-hash-with-the-key-method-body-or-headers-is-the-options-of-nginxasynchttpsub_request-1047):
   look for calls of `Nginx::Async::HTTP.sub_request` whose second argument
   is a Hash with the Symbol key `:method`, `:body` or `:headers`, also
   without braces. Write the key as a String, or give the query as a String;
