@@ -2,7 +2,9 @@
 # docs/proposals/signature-verification.md). Config:
 # test/conf/conf.d/112-signature.conf (port 18287), and
 # test/conf/workers/signature.conf for keys that mruby_init reads, workers, a
-# reload and a stream session.
+# reload and a stream session. The sample of the guide
+# docs/guides/verify-tokens.md: test/conf/conf.d/113-guide-verify-tokens.conf
+# (port 18284).
 #
 # The openssl command makes every key and token at run time
 # (test/t/cases/_signature_tokens.rb).
@@ -500,6 +502,41 @@ t.assert('signature: log', 'a refusal writes its reason, and nothing of the toke
       t.assert_false lines.include?(secret), "#{reason}: the log holds #{secret}"
       [res, unrescued].each { |r| t.assert_false (r.header.to_s + r['body'].to_s).include?(secret), "#{reason}: the answer holds #{secret}" }
     end
+  end
+end
+
+# The sample of the guide "Verify access tokens in nginx". The issuer's key
+# pair comes from test.sh, and the case puts a token made at run time in place
+# of ACCESS_TOKEN.
+guide_key = new_key.call('P-256', 'key-1', html_path('guide_verify_tokens.key'))
+guide_token = lambda do |members = {}, header = {}|
+  now = Time.now.to_i
+  payload = { 'iss' => ISSUER, 'aud' => AUDIENCE, 'sub' => 'user-1', 'scope' => 'profile reports:read', 'iat' => now, 'exp' => now + 300 }
+  guide_key.token('ES256', payload.merge(members).compact, { 'typ' => 'at+jwt' }.merge(header))
+end
+t.assert('signature: guide', 'guide_verify_tokens.request to 18284 gets guide_verify_tokens.response') do
+  request = File.read(html_path('guide_verify_tokens.request')).sub('ACCESS_TOKEN', guide_token.call)
+  status, raw = tcp_client(18284, request.split("\n").join("\r\n") + "\r\n\r\n")
+  t.assert_equal 'EOF', status
+  head, body = raw.split("\r\n\r\n", 2)
+  body = body.split("\r\n")[1] if head =~ /^Transfer-Encoding: chunked/i
+  expected_head, expected_body = File.read(html_path('guide_verify_tokens.response')).split("\n\n", 2)
+  t.assert_equal expected_head, head.split("\r\n")[0]
+  t.assert_equal expected_body, body
+end
+
+t.assert('signature: guide', 'what the sample refuses, with the status and WWW-Authenticate of RFC 6750') do
+  invalid = [401, 'Bearer error="invalid_token"']
+  {
+    nil => [401, 'Bearer'],
+    guide_token.call('scope' => 'profile') => [403, 'Bearer error="insufficient_scope", scope="reports:read"'],
+    guide_token.call('exp' => Time.now.to_i - 120) => invalid,
+    guide_token.call('aud' => 'https://other.example.com') => invalid,
+    guide_token.call({}, 'typ' => 'JWT') => invalid,
+    SignatureTokens.flip(guide_token.call, 2, 0) => invalid,
+  }.each do |token, expected|
+    res = HttpRequest.new.get(base(18284) + '/reports/2026', nil, token ? { 'Authorization' => "Bearer #{token}" } : {})
+    t.assert_equal expected, [res.code, res['www-authenticate']]
   end
 end
 

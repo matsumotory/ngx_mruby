@@ -374,6 +374,11 @@ done
     for n in a b default; do
         openssl req -new -days 365 -x509 -nodes -subj "/CN=${n}.example.test" -keyout guide_certificate_${n}.key -out guide_certificate_${n}.crt < /dev/null || { echo "test.sh: openssl req failed while making the certificate guide_certificate_${n}" >&2; exit 1; }
     done
+    # The key pair of the issuer of the guide "Verify access tokens in nginx"
+    # (test/conf/conf.d/113-guide-verify-tokens.conf). nginx reads the public
+    # key when it starts, and the case signs its tokens with the private one.
+    openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out guide_verify_tokens.key || { echo "test.sh: openssl genpkey failed while making guide_verify_tokens.key" >&2; exit 1; }
+    openssl pkey -in guide_verify_tokens.key -pubout -out guide_verify_tokens.pem || { echo "test.sh: openssl pkey failed while making guide_verify_tokens.pem" >&2; exit 1; }
 )
 
 if [ "$NGINX_SRC_VERSION_NUM" -ge 1009006 ]; then

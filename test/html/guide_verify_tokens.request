@@ -1,0 +1,4 @@
+GET /reports/2026 HTTP/1.1
+Host: 127.0.0.1:18284
+Authorization: Bearer ACCESS_TOKEN
+Connection: close

@@ -67,7 +67,8 @@ module SignatureTokens
     parts.join('.')
   end
 
-  # A key pair: RSA with a size, or a curve (P-256, P-384, P-521, Ed25519).
+  # A key pair: RSA with a size, or a curve (P-256, P-384, P-521, Ed25519). path
+  # names the private key of a pair that exists.
   class Key
     DIGESTS = { 'P-256' => 'sha256', 'P-384' => 'sha384', 'P-521' => 'sha512' }.freeze
     FIELDS = { 'P-256' => 32, 'P-384' => 48, 'P-521' => 66 }.freeze
@@ -81,10 +82,12 @@ module SignatureTokens
       File.join(SignatureTokens.dir, "key#{@count}.pem")
     end
 
-    def initialize(type, kid = nil)
+    def initialize(type, kid = nil, path = nil)
       @type = type
       @kid = kid
-      @path = Key.next_path
+      @path = path || Key.next_path
+      return if path
+
       options = if type.is_a?(Integer)
                   ['RSA', '-pkeyopt', "rsa_keygen_bits:#{type}"]
                 elsif type == 'Ed25519'
