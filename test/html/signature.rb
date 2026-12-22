@@ -19,41 +19,45 @@ class SignatureTestJWT < Nginx::Signature::JWT
   end
 end
 
-# The keys of the last "jwt" by their text. A configuration makes its keys once
-# and verifies many tokens with them, so good and refused tokens go through one
-# object here too; parsing them for each token would also take most of the time
-# of the case under valgrind.
-SIGNATURE_TEST_KEYS = {} unless Object.const_defined?(:SIGNATURE_TEST_KEYS)
+# The objects that "verify" and "jwt" use, by what they are made of. A
+# configuration makes its Keys and its JWT once and verifies many tokens with
+# them, so good and refused tokens go through one object here too. "keys" and
+# "path" make their Keys for each request.
+SIGNATURE_TEST_OBJECTS = {} unless Object.const_defined?(:SIGNATURE_TEST_OBJECTS)
 
+kept = lambda do |name, &make|
+  SIGNATURE_TEST_OBJECTS[name] || begin
+    made = make.call
+    SIGNATURE_TEST_OBJECTS.clear if SIGNATURE_TEST_OBJECTS.size >= 64
+    SIGNATURE_TEST_OBJECTS[name] = made
+  end
+end
 any = lambda { |value| value == [":any"] ? :any : value }
 q = JSON.parse(Nginx::Request.new.body)
 bytes = lambda { |name| q[name] && q[name].unpack1("m") }
 
+new_keys = lambda { Nginx::Signature::Keys.new(bytes.call("keys"), kid: q["kid"]) }
+keys_name = JSON.generate([q["keys"], q["kid"]])
+
 answer = begin
-  keys = if q["path"]
-           Nginx::Signature::Keys.load(q["path"], kid: q["kid"])
-         elsif q["do"] == "jwt" && !q["kid"]
-           SIGNATURE_TEST_KEYS[q["keys"]] || begin
-             made = Nginx::Signature::Keys.new(bytes.call("keys"))
-             SIGNATURE_TEST_KEYS.clear
-             SIGNATURE_TEST_KEYS[q["keys"]] = made
-           end
-         else
-           Nginx::Signature::Keys.new(bytes.call("keys"), kid: q["kid"])
-         end
   case q["do"]
   when "keys"
+    keys = q["path"] ? Nginx::Signature::Keys.load(q["path"], kid: q["kid"]) : new_keys.call
     { "size" => keys.size, "kids" => keys.kids }
   when "verify"
+    keys = kept.call(keys_name, &new_keys)
     { "result" => keys.verify(q["algorithm"], bytes.call("signature"), bytes.call("data"), q["key_id"]) }
   when "jwt"
     rules = q["rules"]
-    options = {}
-    options[:type] = rules["type"] if rules.key?("type")
-    options[:leeway] = rules["leeway"] if rules.key?("leeway")
-    options[:max_size] = rules["max_size"] if rules.key?("max_size")
-    tokens = SignatureTestJWT.new(keys, algorithms: rules["algorithms"], issuer: any.call(rules["issuer"]),
-                                        audience: any.call(rules["audience"]), **options)
+    tokens = kept.call(keys_name + JSON.generate(rules)) do
+      options = {}
+      options[:type] = rules["type"] if rules.key?("type")
+      options[:leeway] = rules["leeway"] if rules.key?("leeway")
+      options[:max_size] = rules["max_size"] if rules.key?("max_size")
+      SignatureTestJWT.new(kept.call(keys_name, &new_keys),
+                           algorithms: rules["algorithms"], issuer: any.call(rules["issuer"]),
+                           audience: any.call(rules["audience"]), **options)
+    end
     tokens.clock = q["now"]
     { "claims" => tokens.verify(bytes.call("token")) }
   end
