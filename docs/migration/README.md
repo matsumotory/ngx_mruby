@@ -821,6 +821,10 @@ not enough, and show the change.
   404;`, v3.0.0 gives the status that nginx finished the subrequest with
   (500 when it has none from 100 up), an empty body and the subrequest's
   own headers. v2.7.18 does the same.
+- [`Nginx::Async::HTTP.sub_request` sends a GET without a body and without `Content-Length`](../releases/v3.0.0.md#nginxasynchttpsub_request-sends-a-get-without-a-body-and-without-content-length):
+  nothing to change in a handler. If the service behind the location of a
+  subrequest reads the `Content-Length` of the client's request, pass the
+  value in the query of `sub_request`. v2.8.2 does the same.
 - [`Nginx::Async::HTTP.sub_request` and `Nginx::Async::HTTP.last_response` have the whole body of a subrequest to an upstream](../releases/v3.0.0.md#nginxasynchttpsub_request-and-nginxasynchttplast_response-have-the-whole-body-of-a-subrequest-to-an-upstream-1040):
   look for code that reads the body of the response of
   `Nginx::Async::HTTP.sub_request`, or of `Nginx::Async::HTTP.last_response`,
@@ -962,6 +966,25 @@ not enough, and show the change.
   # v3.0.0: the value of a request header that proxy_pass sets itself comes from proxy_set_header
   mruby_set_code $backend_host 'Nginx::Request.new.headers_in["X-Tenant"].to_s + ".internal"';
   proxy_set_header Host $backend_host;
+  ```
+
+- [Headers and request values set from Ruby raise `ArgumentError` for a CR, an LF or a NUL](../releases/v3.0.0.md#headers-and-request-values-set-from-ruby-raise-argumenterror-for-a-cr-an-lf-or-a-nul):
+  look for handlers that build a header, a redirect URL, the query, the
+  method or the unparsed URI of a request from a value of the client, and for
+  `mruby_set $args`. Where such a value can contain a CR, an LF or a NUL,
+  remove these bytes first, or rescue the `ArgumentError` and answer with a
+  status of your own. v2.8.2 does the same, except that a request whose
+  `mruby_set $args` returns such a value goes on without arguments there and
+  gets 500 on v3.0.0:
+
+  ```ruby
+  r = Nginx::Request.new
+  tenant = tenant_of(r)   # your own code; the value comes from the client
+  begin
+    r.headers_in["X-Tenant"] = tenant   # v2.8.1: accepted   v2.8.2 and v3.0.0: ArgumentError for a CR, an LF or a NUL
+  rescue ArgumentError
+    Nginx.return Nginx::HTTP_BAD_REQUEST
+  end
   ```
 
 - [`Content-Length` set through `Nginx::Headers_out` is nginx's own length](../releases/v3.0.0.md#content-length-set-through-nginxheaders_out-is-nginxs-own-length-874):
