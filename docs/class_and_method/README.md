@@ -961,7 +961,7 @@ r.scheme #=> https
 
 ### Nginx::Request#content_type=(string)
 
-Set the content type to the *response*.
+Set the content type to the *response*. A value that contains a CR, an LF or a NUL raises `ArgumentError` (since v3.0.0).
 
 __Notice__: Unlike the name suggests, `Nginx::Request#content_type=()` and `Nginx::Request#content_type()` handle HTTP response, not request.
 
@@ -1671,7 +1671,7 @@ other headers that it sets itself, instead of the value of the script
 the script in such a header, put it in a variable and give the variable to
 `proxy_set_header`. nginx's handling of the well-known request headers,
 such as the `$host` and the choice of the server that come from `Host`,
-does not run for a header that `[]=` adds.
+does not run for a header that `[]=` adds. A name or value that contains a CR, an LF or a NUL raises `ArgumentError` (since v3.0.0); an array value is rejected as a whole, so a control character in a later element leaves the headers unchanged.
 
 ```ruby
 hin = Nginx::Headers_in.new
@@ -1789,7 +1789,7 @@ Nginx.rputs hout["X-NGX-MRUBY"] #=> support
 
 ### Nginx::Headers_out#[]=(name, value)
 
-Removes every response header of the name, then adds the value.
+Removes every response header of the name, then adds the value. A name or value that contains a CR, an LF or a NUL raises `ArgumentError` (since v3.0.0); an array value is rejected as a whole, so a control character in a later element leaves the headers unchanged.
 
 ```ruby
 hout = Nginx::Headers_out.new

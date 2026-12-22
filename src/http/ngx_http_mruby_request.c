@@ -111,8 +111,9 @@ NGX_MRUBY_DEFINE_METHOD_NGX_GET_REQUEST_HEADERS_HASH(out);
 
 // TODO:this declation should be moved to headers_(in|out)
 NGX_MRUBY_DEFINE_METHOD_NGX_GET_REQUEST_MEMBER_STR(content_type, r->headers_out.content_type);
-NGX_MRUBY_DEFINE_METHOD_NGX_SET_REQUEST_MEMBER_STR(content_type, r->headers_out.content_type,
-                                                   ngx_http_mrb_response_head(mrb, "Nginx::Request#"));
+/* content_type= is defined below as ngx_mrb_set_content_type, with the same
+ * control-character check as the header []= path, instead of the generic
+ * member setter macro. */
 
 static mrb_value ngx_mrb_get_request_body(mrb_state *mrb, mrb_value self)
 {
@@ -238,9 +239,26 @@ static void ngx_mrb_header_name(mrb_state *mrb, mrb_value name, ngx_str_t *out)
 }
 
 /*
+ * Raise ArgumentError when a header name or value holds a CR, an LF or a NUL.
+ * A name or a value is one value, and these bytes are not part of it. msg names
+ * the part.
+ */
+static void ngx_mrb_header_reject_control_chars(mrb_state *mrb, ngx_str_t *s, const char *msg)
+{
+  size_t i;
+
+  for (i = 0; i < s->len; i++) {
+    if (s->data[i] == '\r' || s->data[i] == '\n' || s->data[i] == '\0') {
+      mrb_raise(mrb, E_ARGUMENT_ERROR, msg);
+    }
+  }
+}
+
+/*
  * A value of []= as a String copied into the pool. A value that is not a
  * String is converted with its to_s, and *ran tells the caller that Ruby code
- * ran; a to_s that fails raises its exception.
+ * ran; a to_s that fails raises its exception. A value with a CR, an LF or a
+ * NUL is rejected before the copy.
  */
 static void ngx_mrb_header_value(mrb_state *mrb, ngx_pool_t *pool, mrb_value o, ngx_str_t *out, mrb_bool *ran)
 {
@@ -258,6 +276,7 @@ static void ngx_mrb_header_value(mrb_state *mrb, ngx_pool_t *pool, mrb_value o, 
     mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");
   }
   ngx_memcpy(out->data, RSTRING_PTR(s), out->len);
+  ngx_mrb_header_reject_control_chars(mrb, out, "a header value must not contain CR, LF or NUL");
 }
 
 /* The value of every header of the name: nil, a String, or an Array. */
@@ -624,6 +643,31 @@ static void ngx_mrb_header_set_content_type(ngx_http_request_t *r, ngx_str_t *va
   }
 }
 
+/* content_type= sets r->headers_out.content_type, which nginx sends as the
+ * Content-Type of the response. It rejects a value that contains CR, LF or
+ * NUL. The crude copy matches the generic member setter this replaces;
+ * parsing the charset is left to the Headers_out["Content-Type"]= path. */
+static mrb_value ngx_mrb_set_content_type(mrb_state *mrb, mrb_value self)
+{
+  mrb_value arg;
+  size_t len;
+  ngx_str_t ct;
+  ngx_http_request_t *r = ngx_http_mrb_response_head(mrb, "Nginx::Request#");
+  mrb_get_args(mrb, "o", &arg);
+  if (mrb_nil_p(arg)) {
+    return self;
+  }
+  arg = mrb_ensure_string_type(mrb, arg);
+  len = RSTRING_LEN(arg);
+  ct.len = len;
+  ct.data = (u_char *)RSTRING_PTR(arg);
+  ngx_mrb_header_reject_control_chars(mrb, &ct, "a header value must not contain CR, LF or NUL");
+  r->headers_out.content_type.len = len;
+  r->headers_out.content_type.data = (u_char *)ngx_palloc(r->pool, len);
+  ngx_memcpy(r->headers_out.content_type.data, RSTRING_PTR(arg), len);
+  return self;
+}
+
 /* The request whose headers the method reads or changes. */
 static ngx_http_request_t *ngx_mrb_headers_request(mrb_state *mrb, ngx_uint_t out, ngx_uint_t change)
 {
@@ -692,6 +736,7 @@ static mrb_value ngx_mrb_headers_set(mrb_state *mrb, mrb_value self, ngx_uint_t 
   r = ngx_mrb_headers_request(mrb, out, 1);
   mrb_get_args(mrb, "oo", &name, &val);
   ngx_mrb_header_name(mrb, name, &n);
+  ngx_mrb_header_reject_control_chars(mrb, &n, "a header name must not contain CR, LF or NUL");
 
   /* Copy the name before a to_s of a value runs, which could change the
    * String of the name. */
