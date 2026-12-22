@@ -785,9 +785,9 @@ demand from users.
    ([signature-verification.md](signature-verification.md)), in three
    parts. The first is on `next`: `Nginx::Signature::Keys` and
    `Nginx::Signature::JWT`, with keys from a file
-   ([the guide](../guides/verify-tokens.md)). The keys of an issuer
-   fetched from its URL, which need (b), and signed requests (RFC 9421)
-   follow.
+   ([the guide](../guides/verify-tokens.md)). It needs neither (b) nor
+   (c). The keys of an issuer fetched from its URL, which need (b), and
+   signed requests (RFC 9421) follow.
    Their rows are in section 4, "Agent proxy: the v3 use case", except
    (a), whose design is in its proposal, as is that of (b). `v3.0.0-rc.5` is tagged when the
    four are on `next`, and v3.0.0 follows two weeks after the last release
