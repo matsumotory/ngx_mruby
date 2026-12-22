@@ -124,7 +124,7 @@ them. The case checks, besides the response above and the refusals, that
   answers with the status 200 and no key that can be used, the keys of before
   stay in use. A smaller `stale:` refuses tokens sooner, also when only the
   network to the issuer is down. To drop a key at once, restart nginx, and not
-  earlier than 10 seconds after the issuer has changed its set, because the cache
+  earlier than 15 seconds after the issuer has changed its set, because the cache
   of `/_jwks` outlives a restart.
 - **Keep the cache of `/_jwks`, and call `verify` first.** Over HTTP/2, a client
   can cancel the request that fetches the keys, and nginx then runs no more code
@@ -134,6 +134,11 @@ them. The case checks, besides the response above and the refusals, that
   location has no cache, or when the handler waits for something else before it
   calls `verify`, the client can keep new keys away for as long as it goes on,
   and a withdrawn key in use for up to ten minutes and a day.
+- **HTTP/3 has no such protection.** A client that closes its HTTP/3 connection
+  ends the fetch, and the cache gets no response. A client that goes on doing so
+  can keep new keys away in the same way, until the keys are fetched for the
+  request of another client. Where that is too long, do not accept HTTP/3 in this
+  server, or give a smaller `stale:`.
 - **Verify the certificate of the issuer.** Whoever answers in its name
   chooses the keys, and `proxy_pass` does not check the certificate unless
   `proxy_ssl_verify on` is written.

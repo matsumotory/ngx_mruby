@@ -164,7 +164,11 @@ http {
             subrequest_output_buffer_size 64k;
             proxy_cache signature_keys_cache;
             proxy_cache_valid 200 10s;
-            proxy_ignore_headers X-Accel-Expires Cache-Control Expires Set-Cookie Vary;
+            proxy_cache_key $proxy_host$uri;
+            proxy_cache_use_stale off;
+            proxy_buffering on;
+            aio off;
+            proxy_ignore_headers X-Accel-Expires X-Accel-Buffering Cache-Control Expires Set-Cookie Vary;
         }
 
         location /mcp {
@@ -632,12 +636,15 @@ of the request runs after the fetch:
   samples set it to 64k, the limit of `Keys`.
 - The client of an HTTP/1.1 request closed its connection, and the location does
   not have `proxy_ignore_client_abort on`, which the samples have.
-- The client canceled an HTTP/2 request, or closed its HTTP/2 or HTTP/3
-  connection. nginx 1.31.11 receives the response of the subrequest and then ends
-  the request, also with `proxy_ignore_client_abort on`.
+- The client canceled an HTTP/2 request, or closed its HTTP/2 connection. nginx
+  1.31.11 receives the response of the subrequest and then ends the request, also
+  with `proxy_ignore_client_abort on`.
+- The client closed its HTTP/3 connection. nginx 1.31.11 ends the request at
+  once, and the subrequest with it, before the response has arrived.
 
 The entry of the fetch then ends by itself after its 5 seconds. A client can
-cancel requests on purpose, so three things keep it from holding a new set back:
+cancel requests on purpose, so three things keep it from holding a new set back
+over HTTP/2:
 
 - The location has a cache of 10 seconds. The response of the canceled fetch is
   in it, so the first request that comes 5 to 10 seconds after that fetch began
@@ -647,6 +654,13 @@ cancel requests on purpose, so three things keep it from holding a new set back:
   `Nginx::Async.sleep`, but nginx ends it after a subrequest, also after one that
   the cache answers.
 - The timeouts of the location are below the 5 seconds.
+
+The location of the samples also has the directives that keep its cache working
+with the default value, because it takes over those of `http` and `server`:
+`proxy_buffering off`, `aio threads` or a `proxy_cache_key` with `$request_uri`
+there, and `X-Accel-Buffering: no` from the issuer, each kept the first set away
+for the whole 20 seconds of a run with canceled requests. An inherited
+`proxy_cache_use_stale` makes an old response count as a new set.
 
 Without the cache, a client that sent about 20 or 70 requests per second and
 canceled them kept a withdrawn key in use, and the first set away, for the whole
@@ -665,6 +679,14 @@ requests per second and one request to the issuer. What is left:
   the set is `max_age` and `stale` old.
 - A handler that waits before it calls `verify` calls it for canceled requests as
   well, and the cache does not help. The reference says to call `verify` first.
+- Over HTTP/3, the cache does not help either. With about 100 connections per
+  second that a client closed during its request, and another client that sent 1
+  or 10 requests per second, a new set took 15 and 25 seconds for a withdrawn
+  key; the first set took 30 seconds in one run and was not there after 30
+  seconds in another. The new set arrives when the request that fetches is one of
+  the other client. A fetch that no client's request holds would end this; it
+  needs a way to run Ruby code outside of a request, which ngx_mruby does not
+  have. The reference and the guide name what is left and what an operator can do.
 
 The requests with an unknown `kid` wait for a fetch that has started, instead
 of being refused at once, because a new key of the issuer arrives this way:

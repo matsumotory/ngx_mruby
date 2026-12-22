@@ -196,8 +196,10 @@ class Nginx
       # fetch when its client canceled it over HTTP/2 or closed the connection
       # (with HTTP/1.1, only without proxy_ignore_client_abort), or when the
       # response was larger than subrequest_output_buffer_size. The next request
-      # gets the response of a canceled fetch from the cache of the location,
-      # which has to keep it for longer than this.
+      # gets the response of a fetch that was canceled over HTTP/2 from the cache
+      # of the location, which has to keep it for longer than this. Over HTTP/3,
+      # a closed connection ends the fetch as well, and the next request sends
+      # another.
       FETCH_LIMIT = 5
 
       # The value of the entry of the fetch after it has ended, so far below 0

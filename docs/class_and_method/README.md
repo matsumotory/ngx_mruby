@@ -2842,7 +2842,11 @@ http {
             proxy_ignore_client_abort on;
             proxy_cache issuer_keys_cache;
             proxy_cache_valid 200 10s;
-            proxy_ignore_headers X-Accel-Expires Cache-Control Expires Set-Cookie Vary;
+            proxy_cache_key $proxy_host$uri;
+            proxy_cache_use_stale off;
+            proxy_buffering on;
+            aio off;
+            proxy_ignore_headers X-Accel-Expires X-Accel-Buffering Cache-Control Expires Set-Cookie Vary;
         }
     }
 }
@@ -2903,32 +2907,43 @@ a set is not used, and the log says so at the level `warn`.
 can be used has been fetched, for `max_age` and `stale` at most. A response with
 the status 200 that has no keys, only keys of types that are not supported, or
 no set at all does not remove the keys of before. To drop them at once, restart
-nginx, and not earlier than 10 seconds after the issuer has changed its set: the
+nginx, and not earlier than 15 seconds after the issuer has changed its set: the
 cache of the location is on the disk and outlives a restart.
 
 **When a client cancels its requests.** When the client of the request that
 fetches cancels it over HTTP/2, or closes its HTTP/2 or HTTP/3 connection, nginx
 runs no Ruby code of the request after the fetch. The set is not stored, and no
 other request fetches until 5 seconds after the fetch began. Meanwhile the keys
-of before stay in use, and without any, `verify` raises `Unavailable`. With the
-cache of the location as above, the first request in the 5 seconds after that
-gets the response at once, before its client can cancel it. A client that goes
-on canceling requests thus delays a new set by about 5 seconds, except in these
-cases:
+of before stay in use, and without any, `verify` raises `Unavailable`.
 
-- No request comes in the second 5 seconds. The next fetch then goes to the
-  issuer, and the client can cancel it again.
+Over HTTP/2, nginx still receives the response and puts it into the cache of the
+location. The first request that comes 5 to 10 seconds after the fetch began gets
+it from the cache at once, before its client can cancel it. A client that goes on
+canceling HTTP/2 requests thus delays a new set by about 5 seconds, except in
+these cases:
+
+- No request comes in that time. The next fetch then goes to the issuer, and the
+  client can cancel it again.
 - The handler waits for something else before it calls `verify`
   (`Nginx::Async.sleep`, `sub_request`). The request can then be canceled before
   it fetches, and the cache does not help. Call `verify` first.
-- The location has no cache.
+- The location has no cache, or not the directives below that keep it working.
 
-In these cases, the client can keep a new set away for as long as it goes on. The
-keys of before then stay in use until they are `max_age` and `stale` old, and
-after that `verify` raises `Unavailable`.
+Over HTTP/3, a client that closes its connection ends the fetch itself, so the
+cache gets no response. A new set arrives when the request that fetches comes
+from another client. With about 100 connections per second that were closed in
+this way, this took 15 to more than 30 seconds.
+
+In these cases and over HTTP/3, the client can keep a new set away for as long
+as it goes on. The keys of before then stay in use until they are `max_age` and
+`stale` old, and after that `verify` raises `Unavailable`. Where a withdrawn key
+must not be accepted for so long, do not accept HTTP/3 in the servers whose
+handlers call `verify`, or give a smaller `stale:`.
 
 **The location.** The request to the issuer has no header and no body of the
-client. Write these directives as above:
+client. Write these directives as above, also those with the default value: a
+location takes over what `http` and `server` set, for example
+`proxy_buffering off` for streams.
 
 - `proxy_ssl_verify on`, `proxy_ssl_trusted_certificate` and
   `proxy_ssl_server_name on`: whoever can answer in the name of the issuer
@@ -2942,13 +2957,21 @@ client. Write these directives as above:
   the client of the request that fetches closes its connection.
 - `proxy_cache` with `proxy_cache_valid 200 10s`: nginx keeps the response for
   the next request, as described above. The time has to be longer than the 5
-  seconds after which another request may fetch. With a `retry_after:` below 10,
+  seconds after which another request may fetch. With a `retry_after:` below 11,
   a fetch can get the same response again. nginx makes the directory of
   `proxy_cache_path`, but not the one above it.
+- `proxy_cache_key $proxy_host$uri`: a key with a variable of the client's
+  request, such as `$request_uri`, gives each URL a response of its own.
+- `proxy_cache_use_stale off`: otherwise nginx can answer with an old response
+  when the issuer fails. It would count as a new set, and `stale:` would not end
+  its use.
+- `proxy_buffering on` and `aio off`: without buffering, nginx caches nothing,
+  and with `aio threads` a request waits for the cache and can be canceled
+  meanwhile.
 - `proxy_ignore_headers`: with `X-Accel-Expires`, `Cache-Control` or
-  `Expires`, the issuer would choose the time. nginx does not cache a
-  response with `Set-Cookie`, which a load balancer may add, or with
-  `Vary: *`.
+  `Expires`, the issuer would choose the time, and with `X-Accel-Buffering` it
+  could turn the buffering off. nginx does not cache a response with
+  `Set-Cookie`, which a load balancer may add, or with `Vary: *`.
 - `proxy_connect_timeout`, `proxy_read_timeout` and
   `proxy_next_upstream_timeout`, so that a fetch ends within 5 seconds also when
   the name of the issuer has several addresses that do not answer. They are not
@@ -2958,7 +2981,10 @@ client. Write these directives as above:
 nginx resolves the name in `proxy_pass` when it starts and when it reloads its
 configuration, and not again. When the addresses of the issuer change, reload
 nginx, or name an `upstream` whose `server` has the parameter
-[`resolve`](https://nginx.org/en/docs/http/ngx_http_upstream_module.html#resolve).
+[`resolve`](https://nginx.org/en/docs/http/ngx_http_upstream_module.html#resolve),
+which also needs a `zone` and a `resolver`. Name the `upstream` after the host of
+the issuer: nginx verifies the certificate for the name in `proxy_pass` and sends
+it as `Host`, unless `proxy_ssl_name` and `proxy_set_header Host` say otherwise.
 When you change the URL of the location, give the location another name as well,
 or restart nginx: the dictionary has the set under the name of the location, and
 a reload keeps it.
