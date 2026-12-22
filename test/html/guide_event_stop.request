@@ -1,0 +1,7 @@
+POST /v1/chat/completions HTTP/1.1
+Host: chat-gateway.example.com
+Content-Type: application/json
+Content-Length: 133
+Connection: close
+
+{"model":"example-model","stream":true,"messages":[{"role":"user","content":"The project is| called Blue|bird.| It starts in May."}]}

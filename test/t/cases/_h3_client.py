@@ -11,8 +11,9 @@ The request on stdin is a JSON object with "method", "path", "authority",
 the response, without the pseudo-headers), "body" (base64) and "alpn" (the
 protocol that the TLS handshake chose). The certificate of the server is
 not verified: the test nginx has a self-signed one. SERVERNAME is sent as
-the TLS server name (SNI). The exit status is 1 when the request failed or
-did not end within 30 seconds, with the reason on stderr.
+the TLS server name (SNI). The exit status is 1 when the request failed,
+when the server reset its stream, or when it did not end within 30 seconds,
+with the reason on stderr.
 
 test.sh installs aioquic (test/h3/requirements.txt) and passes its
 directory to the tests in TEST_SH_H3_PYTHONPATH ("HTTP/2 and HTTP/3" in
@@ -30,7 +31,7 @@ from aioquic.asyncio.protocol import QuicConnectionProtocol
 from aioquic.h3.connection import H3_ALPN, H3Connection
 from aioquic.h3.events import DataReceived, HeadersReceived
 from aioquic.quic.configuration import QuicConfiguration
-from aioquic.quic.events import ConnectionTerminated, QuicEvent
+from aioquic.quic.events import ConnectionTerminated, QuicEvent, StreamReset
 
 TIMEOUT = 30
 
@@ -46,6 +47,9 @@ class Client(QuicConnectionProtocol):
     def quic_event_received(self, event: QuicEvent) -> None:
         if isinstance(event, ConnectionTerminated) and self.waiter and not self.waiter.done():
             self.waiter.set_exception(RuntimeError("connection closed: %s" % event.reason_phrase))
+            return
+        if isinstance(event, StreamReset) and event.stream_id == self.stream_id and not self.waiter.done():
+            self.waiter.set_exception(RuntimeError("the server reset the stream (error code %d)" % event.error_code))
             return
         for h3_event in self.h3.handle_event(event):
             if getattr(h3_event, "stream_id", None) != self.stream_id:

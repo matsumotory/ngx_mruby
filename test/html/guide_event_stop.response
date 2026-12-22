@@ -1,0 +1,13 @@
+HTTP/1.1 200 OK
+Content-Type: text/event-stream
+
+data: {"id":"chatcmpl-1","object":"chat.completion.chunk","created":1766361600,"model":"example-model","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-1","object":"chat.completion.chunk","created":1766361600,"model":"example-model","choices":[{"index":0,"delta":{"content":"The project is"},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-1","object":"chat.completion.chunk","created":1766361600,"model":"example-model","choices":[{"index":0,"delta":{"content":" called Blue"},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-1","object":"chat.completion.chunk","created":1766361600,"model":"example-model","choices":[{"index":0,"delta":{},"finish_reason":"content_filter"}]}
+
+data: [DONE]
+

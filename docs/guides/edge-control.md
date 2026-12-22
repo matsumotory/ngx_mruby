@@ -141,6 +141,19 @@ distributed quota service.
 
 The ledger row [Dynamic control of AI crawlers and bots](../proposals/edge-control.md#row-ai-crawler-and-bot-control) lists the features this use needs and its status.
 
+## Guardrails on streamed responses
+
+A gateway that must not let some text reach the client has to act before the
+event with that text goes on. This part runs today:
+[Apply a guardrail to a streamed response](event-guardrail.md) masks a card
+number in the stream of an MCP server, ends the answer of a model API at a
+refused word, and holds text back until a phrase is ruled out; its tests use
+stand-ins for the services. The Ruby code decides by itself: it cannot ask an
+external guardrail for each event. A handler can ask one about the request,
+before the request goes upstream.
+
+The ledger row [Guardrails on streamed responses](../proposals/edge-control.md#row-streamed-response-guardrails) lists the features this use needs and its status.
+
 ## Cache and telemetry hooks
 
 A team wants to observe request status, latency and routing decisions without

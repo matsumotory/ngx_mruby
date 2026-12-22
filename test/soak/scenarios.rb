@@ -31,9 +31,11 @@
 #   mock              options of test/soak/mock_llm.rb, which the drivers
 #                     start with --port __SOAK_MOCK_PORT__ for the scenario
 #                     (no mock when nil)
-#   held              true when the mock answers no request of the scenario and
-#                     holds each until nginx closes the connection (--silent);
-#                     the response comes from another server
+#   held              true when nginx closes each connection to the mock
+#                     before the mock ends its answer: the mock answers
+#                     nothing (--silent) and the response comes from another
+#                     server, or it holds the stream (--hold-after) that the
+#                     event filter ended
 #   allowed_log       regular expressions for error.log lines that do not
 #                     fail the scenario although they match a failing pattern
 #   perf_divisor      the comparison (test/perf/perf.rb) sends PERF_N and
@@ -79,6 +81,19 @@ def agent_stream(request_body, deltas, events: nil, api: :messages)
   list = MockLLM.stream_events(request_body, api: api, events: deltas)
   (events ? list.first(events) : list).join
 end
+
+# What the client of agent_event_change and agent_event_change_slow gets:
+# the stream up to its 19th content_block_delta event, with "HELLO " in place
+# of "hello ", and the events of test/soak/handlers/agent_event_finish.rb.
+AGENT_EVENT_CHANGE_BODY = begin
+  events = MockLLM.stream_events(AGENT_STREAM_2K, events: 50)
+  first = events.index { |e| e.start_with?("event: content_block_delta\n") }
+  last = [%w[content_block_stop {"type":"content_block_stop","index":0}],
+          ['message_delta', '{"type":"message_delta","delta":{"stop_reason":"refusal","stop_sequence":null}}'],
+          %w[message_stop {"type":"message_stop"}]]
+  events.first(first + 19).join.gsub('"hello ', '"HELLO ') +
+    last.map { |name, data| "event: #{name}\ndata: #{data}\n\n" }.join
+end.freeze
 
 # nginx logs one of these at the error level when the upstream resets or
 # closes its connection in the middle of a response: the recv() error of an
@@ -332,6 +347,26 @@ SCENARIOS = [
     Scenario.new(name: name, conf: 'nginx.event.conf', mock: %w[--events 50],
                  method: 'POST', path: path, headers: AGENT_JSON, request_body: AGENT_RESPONSES_STREAM_2K,
                  body: agent_stream(AGENT_RESPONSES_STREAM_2K, 50, api: :responses), response_headers: AGENT_SSE)
+  end,
+
+  # Scenarios of the event filter with the parameter change
+  # (test/soak/nginx.event_change.conf), on the stream of event_*_50.
+  # event_change_pass_50: Ruby for each content_block_delta event, which goes
+  # on as it came. event_change_data_50: Ruby replaces the data of each.
+  # agent_event_change: the same, and the filter ends the response at the 20th
+  # while the mock holds the stream after 30 events; nginx closes the
+  # connection to the mock and keeps the client's. agent_event_change_slow:
+  # the same while nginx writes the response in parts, so that output waits.
+  Scenario.new(name: 'event_change_pass_50', conf: 'nginx.event_change.conf', mock: %w[--events 50],
+               method: 'POST', path: '/v1/pass', headers: AGENT_JSON, request_body: AGENT_STREAM_2K,
+               body: agent_stream(AGENT_STREAM_2K, 50), response_headers: AGENT_SSE),
+  Scenario.new(name: 'event_change_data_50', conf: 'nginx.event_change.conf', mock: %w[--events 50],
+               method: 'POST', path: '/v1/data', headers: AGENT_JSON, request_body: AGENT_STREAM_2K,
+               body: agent_stream(AGENT_STREAM_2K, 50).gsub('"hello ', '"HELLO '), response_headers: AGENT_SSE),
+  *[%w[agent_event_change /v1/finish], %w[agent_event_change_slow /v1/finish_slow]].map do |name, path|
+    Scenario.new(name: name, conf: 'nginx.event_change.conf', mock: %w[--events 50 --hold-after 30],
+                 method: 'POST', path: path, headers: AGENT_JSON, request_body: AGENT_STREAM_2K,
+                 body: AGENT_EVENT_CHANGE_BODY, response_headers: AGENT_SSE, held: true)
   end,
 
   # Body reader scenarios (test/soak/nginx.body_reader.conf), on the requests

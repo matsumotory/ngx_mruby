@@ -78,8 +78,8 @@ EXACT_KEYS = %i[gc_live gc_root gc_root_fibers gc_arena_idx timers stream_timers
 # when SOAK_SCENARIOS names it.
 DEFAULT_SCENARIOS = %w[hello headers var filter sleep sub_request file disconnect shared_dict
                        agent_stream agent_client_abort agent_upstream_reset agent_responses_stream agent_first_byte
-                       agent_json_read_file agent_event_filter agent_event_oversize agent_body_reader
-                       reference_stream_50 stream_sleep].freeze
+                       agent_json_read_file agent_event_filter agent_event_oversize agent_event_change
+                       agent_event_change_slow agent_body_reader reference_stream_50 stream_sleep].freeze
 
 class SoakError < StandardError; end
 
@@ -358,8 +358,8 @@ def stub_status
 end
 
 # Whether nginx may keep idle connections to the mock open between requests:
-# in :abort and :cut scenarios, and when the mock holds every request, no
-# response of the mock ends normally, so nginx closes every connection to it.
+# in :abort and :cut scenarios, and in those with held, no response of the
+# mock ends normally, so nginx closes every connection to it.
 def idle_upstream?(scenario)
   scenario.mode == :keepalive && !scenario.held
 end

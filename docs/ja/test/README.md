@@ -475,10 +475,11 @@ test.sh: nginx (pid 374) did not end within 60 seconds (NGINX_STOPTIME) after 6 
 - UDPのセッションのヘルパーの`_udp_wait_session.rb`が、エコーのupstreamを含めて使う、12393から12396。このヘルパーは、ワーカーのケースが始まる前に終わります
 - `test/t/cases/_agent_proxy_client.rb`と`test/t/cases/_agent_reference.rb`が動かすLLMのモックのupstreamが使う、12372と12373
 - `test/t/cases/_event_filter_client.rb`が動かすSSEのupstreamが使う18213
+- `test/t/cases/_event_change_client.rb`が動かすSSEのupstreamが使う18296
 - `test/t/cases/_body_reader_client.rb`が動かすupstreamが使う18232
 - `test.sh`が`TEST_SH_OTEL`のときに起動する`test/t/cases/_otel_receiver.py`のOTLPレシーバーが使う18229([OpenTelemetry](#opentelemetry))
 - `test/t/ngx_mruby.rb`にあるstreamだけのテストが使う12399
-- `test/t/cases/http2_http3.rb`のHTTP/3が使うUDPの18173。同じ番号のTCPのポートは、このケースのHTTP/1.1とHTTP/2が使います([HTTP/2とHTTP/3](#http2とhttp3))
+- `test/t/cases/http2_http3.rb`のHTTP/3が使うUDPの18173と、`test/t/cases/event_change.rb`のHTTP/3が使うUDPの18286。同じ番号のTCPのポートは、それぞれのケースのHTTP/1.1とHTTP/2が使います([HTTP/2とHTTP/3](#http2とhttp3))
 - テストと、`test/html/`にあるフックのスクリプトと期待する出力が挙げるポート
 
 `test/t/cases/_first_byte.rb`のupstreamのサーバーは、システムが選ぶ空きポートでlistenします。そのポートは、上の2つの範囲より大きい番号です。
@@ -942,6 +943,13 @@ ngx_mrubyは、ハンドラで発生した例外を`error`のレベルでログ�
 | `agent_event_filter` | 50個の`response.output_text.delta`のイベントと`response.completed`から成るResponses APIのストリーム(58イベント)。イベントフィルタが`response.created`と`response.completed`について`agent_event_usage.rb`を実行し、ハンドラは`Nginx::Filter::Event#json`でusageを読む | keep-alive。すべてのストリームが1バイトも違わないことを比べる |
 | `agent_event_oversize` | 同じストリームを、`max_size=1k`のフィルタに通す。`response.completed`のデータはこれより大きいので、Rubyを通らずにクライアントへ届く。nginxはこのイベントについて`info`の行を書くが、ソークのエラーログのレベルは`warn`なので、この行は残らない | keep-alive。すべてのストリームが1バイトも違わないことを比べる |
 
+このほかに、`test/soak/nginx.event_change.conf`の`/v1/finish`と`/v1/finish_slow`を使うシナリオが2つあります。イベントフィルタが`change`を知らないnginxはこのテンプレートで起動できないので、このテンプレートも独立しています。
+
+| シナリオ | モック | クライアント |
+|---|---|---|
+| `agent_event_change` | Messages APIのストリーム。モックは、最初の30イベントを書いた後、ストリームを止めておく。`change`を付けたイベントフィルタが、`content_block_delta`ごとに`agent_event_finish.rb`を実行する。ハンドラは19個のデータを置き換え、20個目で、最後の3つのイベントを送ってレスポンスを終える(`Nginx::Filter::Event#finish`)。nginxはモックとの接続を閉じる | keep-alive。すべてのストリームが1バイトも違わないことを比べる |
+| `agent_event_change_slow` | 同じ処理を、`sendfile_max_chunk 512`のlocationで行う。nginxはイベントループの1回に512バイトずつ書くので、レスポンスが終わるときに、出力がフィルタに残っている | keep-alive。すべてのストリームが1バイトも違わないことを比べる |
+
 このほかに、`test/soak/nginx.body_reader.conf`の`/v1/read`を使うシナリオが1つあります。`mruby_output_body_reader`を知らないnginxはこのテンプレートで起動できず、このディレクティブはhttpブロックのすべてのレスポンスにフィルタを入れるので、このテンプレートも独立しています。下の「性能の比較に入れたレスポンスボディの読み取りのシナリオ」を参照してください。
 
 | シナリオ | モック | クライアント |
@@ -968,7 +976,7 @@ keep-aliveのクライアントは、`SOAK_CONCURRENCY`個の接続です。各�
 
 `/v1/plain`、`/v1/route`、`/v1/json_read`、`/v1/json_read_file`は、モックの`/v1/messages`へプロキシします。`/v1/responses/plain`と`/v1/responses/route`は、モックの`/v1/responses`へプロキシします。リクエストのボディは、ちょうど2 KBか64 KBのMessagesのリクエストです。`responses_*`と`agent_responses_*`のシナリオでは、ちょうど2 KBのResponsesのリクエストです。ボディは`MockLLM.request_body`が作り、Responsesのボディには`api: :responses`を渡します。`json_read_last_*`と`agent_json_read_file`のボディは`"model"`をmessagesの後に置き(`model_last: true`)、ほかのボディでは`"model"`が最初のキーです。ストリームのボディには`"stream": true`があります。性能の比較の`json_read_*`のシナリオは、2 KB、64 KB、512 KB、4 MBのMessagesのリクエストを送ります。abortとresetのシナリオには、Responsesに対応するシナリオがありません。nginxは、どちらのAPIのバイトも、同じように中継するからです。
 
-モックを使う各シナリオ(`agent_*`のシナリオと`reference_stream_50`)で、ソークテストはnginxより先にモックを起動します。モックのポートは、ベースのポートに2を足した番号です。最後のサンプルの後、ソークテストはモックのカウンタを確かめます。モックが読んだリクエストは、ソークテストが送ったリクエストとちょうど同じ数でなければなりません。その数は1 + `SOAK_WARMUP` + `SOAK_N`です。また、そのすべてのリクエストが、シナリオが決める終わり方で終わっていなければなりません。keep-aliveのシナリオ(`agent_stream`、`agent_responses_stream`、`agent_json_read_file`、`agent_event_filter`、`agent_event_oversize`、`agent_body_reader`、`reference_stream_50`)では、レスポンスを最後まで書き終えることです。`agent_client_abort`では、nginxが接続を閉じるまでストリームを止めておくか、モックがまだ書いている間に接続が閉じていたことです。`agent_first_byte`では、nginxが接続を閉じるまでリクエストを待たせることです。`agent_upstream_reset`では、接続をリセットすることです。モックが出力したものは`logs/mock.<scenario>.log`に書かれます。
+モックを使う各シナリオ(`agent_*`のシナリオと`reference_stream_50`)で、ソークテストはnginxより先にモックを起動します。モックのポートは、ベースのポートに2を足した番号です。最後のサンプルの後、ソークテストはモックのカウンタを確かめます。モックが読んだリクエストは、ソークテストが送ったリクエストとちょうど同じ数でなければなりません。その数は1 + `SOAK_WARMUP` + `SOAK_N`です。また、そのすべてのリクエストが、シナリオが決める終わり方で終わっていなければなりません。keep-aliveのシナリオ(`agent_stream`、`agent_responses_stream`、`agent_json_read_file`、`agent_event_filter`、`agent_event_oversize`、`agent_body_reader`、`reference_stream_50`)では、レスポンスを最後まで書き終えることです。`agent_client_abort`では、nginxが接続を閉じるまでストリームを止めておくか、モックがまだ書いている間に接続が閉じていたことです。`agent_first_byte`、`agent_event_change`、`agent_event_change_slow`では、nginxが接続を閉じるまでリクエストを待たせることです。`agent_upstream_reset`では、接続をリセットすることです。モックが出力したものは`logs/mock.<scenario>.log`に書かれます。
 
 `agent_upstream_reset`は、`error`のレベルの行を2つ許します。どちらも、モックの`/v1/messages`へのupstreamの接続についての行です。1つ目は`recv() failed (104: Connection reset by peer)`です。nginxは、upstreamの接続のエラーを`error`のレベルで、クライアントの接続のエラーを`info`のレベルでログに書きます。2つ目は`upstream prematurely closed connection`です。バッファリングしないモードで、upstreamがレスポンスの途中で接続を閉じると、nginxはこの行を書きます。これまでの実行で現れたのは1つ目だけです。その行の動作の部分は、「while reading upstream」か「while sending to client」でした。`agent_client_abort`は、`warn`以上のレベルでは何もログに書きません。
 
@@ -1036,7 +1044,7 @@ $ ONLY_RUN=1 sh test/soak/run.sh                       # run without building
 $ ONLY_RUN=1 SOAK_SCENARIOS=sleep,disconnect SOAK_N=100000 sh test/soak/run.sh
 ```
 
-最初の実行には数分かかります。gemをクローンし、mrubyとnginxをビルドするからです。linux/arm64の`ubuntu:22.04`のコンテナでは(2026-12-20)、シナリオの実行に約3分かかり、そのうち`agent_*`のシナリオが約130秒です。この130秒のうち、`agent_first_byte`が84秒、`agent_event_filter`と`agent_event_oversize`がそれぞれ9秒です。`agent_first_byte`のリクエストは、10 msの期限と15 msのレスポンスのために、1つに約30 msかかります。`agent_json_read_file`には、さらに約2分かかります。64 KBのボディが一時ファイルを通るので、ハンドラで`body_json`を呼んでも呼ばなくても、1つのリクエストに約6 msかかります。メモリのテーブルには、シナリオごとに`VmRSS`、`Pss`、`Private_Dirty`の3つのレコードがあり、各サンプルの値をkBで、傾きをリクエストあたりのバイト数で示します。その下の結果のテーブルには、シナリオごとに1つのレコードがあります。ある値がサンプルの間で違うときは、すべての値を`/`で区切って示し、その理由をテーブルの下に挙げます。ログは`build_soak/nginx/soak/logs/`にあり、`error.<scenario>.log`、`stderr.<scenario>.log`、`mock.<scenario>.log`、`soak.log`の4種類です。`mock.<scenario>.log`は、`agent_*`のシナリオでモックのLLMが出力したもので、`soak.log`は`soak.rb`が出力した内容の記録です。
+最初の実行には数分かかります。gemをクローンし、mrubyとnginxをビルドするからです。linux/arm64の`ubuntu:22.04`のコンテナでは(2026-12-20)、シナリオの実行に約3分かかり、そのうち`agent_*`のシナリオが約130秒です。この130秒のうち、`agent_first_byte`が84秒、`agent_event_filter`と`agent_event_oversize`がそれぞれ9秒です。この測定は、`agent_event_change`と`agent_event_change_slow`を加える前のものです。`agent_first_byte`のリクエストは、10 msの期限と15 msのレスポンスのために、1つに約30 msかかります。`agent_json_read_file`には、さらに約2分かかります。64 KBのボディが一時ファイルを通るので、ハンドラで`body_json`を呼んでも呼ばなくても、1つのリクエストに約6 msかかります。メモリのテーブルには、シナリオごとに`VmRSS`、`Pss`、`Private_Dirty`の3つのレコードがあり、各サンプルの値をkBで、傾きをリクエストあたりのバイト数で示します。その下の結果のテーブルには、シナリオごとに1つのレコードがあります。ある値がサンプルの間で違うときは、すべての値を`/`で区切って示し、その理由をテーブルの下に挙げます。ログは`build_soak/nginx/soak/logs/`にあり、`error.<scenario>.log`、`stderr.<scenario>.log`、`mock.<scenario>.log`、`soak.log`の4種類です。`mock.<scenario>.log`は、`agent_*`のシナリオでモックのLLMが出力したもので、`soak.log`は`soak.rb`が出力した内容の記録です。
 
 `test.sh`が止めるのは、自分が起動したnginxだけです。説明は上の「nginxを止める」にあります。また、`test.sh`のポートは、ソークテストのポートとは重なりません。
 
@@ -1066,7 +1074,16 @@ $ ONLY_RUN=1 SOAK_SCENARIOS=sleep,disconnect SOAK_N=100000 sh test/soak/run.sh
 | `event_filter_*` | `/v1/events` | `message_start`と`message_delta`を指定して`agent_event_usage.rb`を実行する。スキャンに加えて、この2つのイベントでRubyを実行し、Rubyは`Nginx::Filter::Event#json`でusageを読んで2つの変数に入れる |
 | `responses_event_filter_50` | `/v1/responses/events` | 同じハンドラを、Responsesのストリーム(58のイベント)の`response.created`と最後の`response.*`のイベントで実行する。`response.completed`のデータは1,184バイト |
 
-デフォルトのセットには、50のdeltaの4つのシナリオが入ります。`_1000`のシナリオは、`PERF_SCENARIOS`で指定し、`PERF_N`を小さくして測ります。`PERF_N`が4000のとき、シナリオ1つに、ビルドごとに約33秒かかりました。
+次の2つのシナリオは、50のdeltaのストリームで、`change`を付けたフィルタを測ります。テンプレートは`test/soak/nginx.event_change.conf`です。フィルタが`change`を知らないnginxはこの設定で起動しないので、専用のテンプレートにしています。そのようなベースとの比較では、上と同じように`n/a`になります。
+
+| シナリオ | location | フィルタがすること |
+|---|---|---|
+| `event_change_pass_50` | `/v1/pass` | `events=content_block_delta change`で`agent_event_text.rb`を実行する。50のdeltaを1つずつ止め、Rubyが`Nginx::Filter::Event#json`でテキストを読んだ後、届いたまま送る |
+| `event_change_data_50` | `/v1/data` | 同じ指定で`agent_event_replace.rb`を実行する。加えて、Rubyがdeltaごとにデータを置き換える(`#data=`) |
+
+`event_scan_50`との差が、50回のRubyの実行と、イベントを止めておく処理の分になります。測定した値は、まだここに記録していません。
+
+デフォルトのセットには、この2つと、上の50のdeltaの4つのシナリオが入ります。`_1000`のシナリオは、`PERF_SCENARIOS`で指定し、`PERF_N`を小さくして測ります。`PERF_N`が4000のとき、シナリオ1つに、ビルドごとに約33秒かかりました。
 
 2026-12-06の測定です。このフィルタを加えたプルリクエスト([#931](https://github.com/matsumotory/ngx_mruby/pull/931))を、レビューの指摘を直した後に、nginx 1.31.8、Ubuntu 22.04(gcc 11、valgrind 3.18.1)、aarch64のコンテナで測りました。50のdeltaは`PERF_N=20000`、1000のdeltaは`PERF_N=4000`です。値は、GCを除いたリクエストあたりのIrと、リクエストあたりの`ngx_mrb_start_fiber`の呼び出し数です。
 
@@ -1392,7 +1409,7 @@ Responsesのストリームは、2026年10月19日に測りました。`next`の
 
 ### しきい値とキャリブレーション
 
-判定の値がベースより3%以上多いと、シナリオは`WARN`になり、5%以上多いと`FAIL`になります。3%は`PERF_WARN_PERCENT`の値で、5%は`PERF_FAIL_PERCENT`の値です。終了ステータスは、シナリオが`FAIL`のとき、測定が失敗して`ERROR`になったとき、比べたシナリオが1つも無いときに1になります。測定が失敗するのは、次のどれかがあったときです。期待しないレスポンス、`error.log`の`error`以上のレベルの行、タイムアウト、ダンプが無いこと、リクエストを含まないウィンドウです。詳しくは「CIで実行する」にあります。例外は2つで、どちらもヘッドの機能を必要とするシナリオです。1つ目は、ヘッドが通るのにベースが期待しないレスポンスを返す場合です。2つ目は、ベースがngx_mrubyのディレクティブを知らない場合です。どちらの場合も、レポートはシナリオを`n/a`と示し、実行は失敗になりません。ただし、1つ目の例外になるのは、ベースの測定でほかに何も問題が起きなかったときだけです。ベースの`error.log`には、リクエストのRubyのコードが例外を起こしたときにngx_mrubyが出す行があってもかまいません。その行は`mrb_run failed: return 500 HTTP status code to client: error: ...`で、ヘッドのRubyのメソッドやクラスを持たないベースは、`NoMethodError`や`NameError`でこの行を出します。`error`以上のレベルのほかの行があると、シナリオは`ERROR`になります。たとえば、LLMのモックが失敗してnginxが502を返したときに、nginxがログに出す`connect()`や`recv()`のエラーです。モックの問題と、1つのログにそのレベルの行が5つより多くあることも、`ERROR`になります。レポートはログごとに5行を示し、残りは読まないからです。2つ目の例外になるのは、ベースが`unknown directive "mruby_..."`を出して起動のときに止まり、ベースの問題がこれだけのときです。ただし、どのベースも起動できるテンプレートの`nginx.conf`、`nginx.agent.conf`、`nginx.stream.conf`では、`n/a`にせず`ERROR`にします。この3つは`test/perf/perf.rb`の`BASE_TEMPLATES`です。これらのテンプレートに新しいディレクティブを書くと、そのテンプレートのすべてのシナリオが`n/a`になってしまうからです。新しいディレクティブを使うシナリオには、専用のテンプレートを作ります。ほかの理由で起動に失敗すると`ERROR`になります。
+判定の値がベースより3%以上多いと、シナリオは`WARN`になり、5%以上多いと`FAIL`になります。3%は`PERF_WARN_PERCENT`の値で、5%は`PERF_FAIL_PERCENT`の値です。終了ステータスは、シナリオが`FAIL`のとき、測定が失敗して`ERROR`になったとき、比べたシナリオが1つも無いときに1になります。測定が失敗するのは、次のどれかがあったときです。期待しないレスポンス、`error.log`の`error`以上のレベルの行、タイムアウト、ダンプが無いこと、リクエストを含まないウィンドウです。詳しくは「CIで実行する」にあります。例外は2つで、どちらもヘッドの機能を必要とするシナリオです。1つ目は、ヘッドが通るのにベースが期待しないレスポンスを返す場合です。2つ目は、ベースがngx_mrubyのディレクティブを知らない場合です。どちらの場合も、レポートはシナリオを`n/a`と示し、実行は失敗になりません。ただし、1つ目の例外になるのは、ベースの測定でほかに何も問題が起きなかったときだけです。ベースの`error.log`には、リクエストのRubyのコードが例外を起こしたときにngx_mrubyが出す行があってもかまいません。その行は`mrb_run failed: return 500 HTTP status code to client: error: ...`で、ヘッドのRubyのメソッドやクラスを持たないベースは、`NoMethodError`や`NameError`でこの行を出します。`error`以上のレベルのほかの行があると、シナリオは`ERROR`になります。たとえば、LLMのモックが失敗してnginxが502を返したときに、nginxがログに出す`connect()`や`recv()`のエラーです。モックの問題と、1つのログにそのレベルの行が5つより多くあることも、`ERROR`になります。レポートはログごとに5行を示し、残りは読まないからです。2つ目の例外になるのは、ベースが`unknown directive "mruby_..."`を出して起動のときに止まり、ベースの問題がこれだけのときです。イベントフィルタが`change`を知らないベースが`invalid parameter "change"`を出して止まるときも同じです。ただし、どのベースも起動できるテンプレートの`nginx.conf`、`nginx.agent.conf`、`nginx.stream.conf`では、`n/a`にせず`ERROR`にします。この3つは`test/perf/perf.rb`の`BASE_TEMPLATES`です。これらのテンプレートに新しいディレクティブを書くと、そのテンプレートのすべてのシナリオが`n/a`になってしまうからです。新しいディレクティブを使うシナリオには、専用のテンプレートを作ります。ほかの理由で起動に失敗すると`ERROR`になります。
 
 しきい値は、2026年10月3日に、ビルドの入力を変えない変更で確かめました。ビルドの入力が同じ2つのチェックアウトで、`compare.sh`を3回実行しました。チェックアウトは、`next`の`f713d4e`と、`test/`とドキュメントだけを変えるブランチです。環境は、aarch64のコンテナの中のUbuntu 22.04で、gcc 11、valgrind 3.18.1、nginx 1.31.6です。1回目の実行は両方のツリーをビルドし、残りの2回は`ONLY_RUN=1`で同じビルドをもう一度測りました。次のテーブルは、ベースに対するヘッドの変化を、合計とGCを除いた値の順に示します。
 

@@ -112,10 +112,10 @@ ngx_mruby v2系は、mruby 3.3.0を同梱しています。開発中のngx_mruby
   ```
 
   `mruby_set $VARNAME /PATH/TO/SCRIPT.rb [cache];`か`mruby_set_code $VARNAME 'CODE';`より後に引数が続き、そのうち1つ以上が変数を展開するディレクティブがあるかを確かめてください。`mruby_set`では、そうした追加の引数が2つ以上のときが対象です。v2.7.19より前のv2系では、これらのnginxで、そのようなlocationにリクエストが来ると、メモリの配置によって、ワーカープロセスが終わるか、レスポンスが返らないかのどちらかになりました。v3.0.0ではレスポンスを返します。これ以外のnginxでは、レスポンスは同じです。
-- [変数`$mruby_event_count`、`$mruby_event_last`、`$mruby_event_first_time`、`$mruby_event_oversize`をngx_mrubyが定義する](../../releases/v3.0.0.ja.md#変数mruby_event_countmruby_event_lastmruby_event_first_timemruby_event_oversizeをngx_mrubyが定義する931)：これらの名前を定義している設定を探してください。
+- [SSEのイベントフィルタの変数(`$mruby_event_count`など)と同じ名前の変数を設定で定義すると、`nginx -t`が失敗する](../../releases/v3.0.0.ja.md#sseのイベントフィルタの変数mruby_event_countなどと同じ名前の変数を設定で定義するとnginx--tが失敗する931)：`$mruby_event_count`、`$mruby_event_last`、`$mruby_event_first_time`、`$mruby_event_oversize`、`$mruby_event_end`(v3.0.0-rc.5以降)のどれかを定義している設定を探してください。
 
   ```sh
-  grep -rnE '\$mruby_event_(count|last|first_time|oversize)' /etc/nginx
+  grep -rnE '\$mruby_event_(count|last|first_time|oversize|end)' /etc/nginx
   ```
 
   `set`、`map`、`mruby_set`、`mruby_variable`、ほかのモジュールのディレクティブで定義している変数があれば、設定と、`Nginx::Var`でその変数を読むスクリプトで、名前を変えてください。v3.0.0のモジュールでは、そうした定義を`nginx -t`が受け付けません。

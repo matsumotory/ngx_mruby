@@ -64,6 +64,7 @@ handler); the post_read, server rewrite, rewrite, access and content handlers
 | Output: `Nginx.rputs`, `Nginx.echo` | the phase handlers and body filters | mruby_set handlers, log handlers, header filters, event filters and body readers raise |
 | The body of a body filter: `Nginx::Filter#body`, `#body=`, `#output` | body filters | every other handler raises (`... can only be used in an output body filter`) |
 | The event of an event filter: `Nginx::Filter::Event#name`, `#data`, `#json` | event filters | every other handler raises (`... can only be used in an output event filter`) |
+| Changing the stream: `Nginx::Filter::Event#data=`, `#delete`, `#insert`, `#finish` (since v3.0.0-rc.5) | event filters with the parameter `change` | an event filter without it raises (`... changes the stream and needs the parameter "change" of mruby_output_event_filter`), and every other handler as in the row above |
 | The body of a body reader: `Nginx::Filter::Body#data`, `#json`, `#size`, `#truncated?`, `#content_encoding` | body readers | every other handler raises (`... can only be used in an output body reader`) |
 | `Nginx.redirect` | with a URL, every handler and filter of a request but an event filter and a body reader; with a local URI, the phase handlers (see [Nginx.redirect](#nginxredirecturl_or_internal_location-http_statusnginxhttp_moved_temporarily)) | event filters and body readers raise; a local URI raises in mruby_set handlers, log handlers, header filters and body filters, and in Ruby code of a phase handler that runs outside its fiber |
 | `Nginx::Async.sleep`, `Nginx::Async::HTTP.sub_request` | see [Nginx::Async Class](#nginxasync-class) | log handlers, output filters and body readers raise; `sub_request` also in an mruby_set handler |
@@ -1967,6 +1968,41 @@ The first call for an event checks the whole data; a later call for the same eve
 e = Nginx::Filter::Event.new
 e.json("usage", "output_tokens")  # message_delta of the Messages API
 e.json("message", "usage")        # message_start, a Hash
+```
+
+The next four methods change the stream, since v3.0.0-rc.5. They need the parameter [`change`](../directives/README.md#the-parameter-change) of the directive; in a filter without it they raise a `RuntimeError`. `#data=`, `#delete` and `#finish` decide what becomes of the event, and the last of them that the code calls counts. `#insert` works with each of them and with none. `#name`, `#data` and `#json` keep giving the event as it came.
+
+### Nginx::Filter::Event#data=(string) -> string
+
+Replaces the data of the event. Its name and its `id` and `retry` fields stay. The data is split at CR LF, LF and CR into lines, and the client gets it as one event with these lines joined with LF. An argument that is not a String raises `TypeError`.
+
+```ruby
+e = Nginx::Filter::Event.new
+masked = e.data.gsub(/\d{4}-\d{4}-\d{4}-\d{4}/, "****")
+e.data = masked if masked != e.data
+```
+
+### Nginx::Filter::Event#delete -> nil
+
+Leaves the event out of the response.
+
+### Nginx::Filter::Event#insert(*events) -> nil
+
+Sends these events before the event. A second call adds its events after those of the first. An event is a String, the data of an event without a name (a client gives it the name `message`), or an Array `[name, data]`; `nil` or an empty String as the name also gives an event without a name.
+
+A name with CR, LF or NUL or of more than 256 bytes raises `ArgumentError`, and so does an Array without exactly two elements. A value of another type raises `TypeError`. The method checks all of its events first, so after an exception none of them is sent.
+
+### Nginx::Filter::Event#finish(*events) -> nil
+
+Sends these events in the place of the event, and ends the response: the client gets a complete response, and nothing more of the upstream's. The events have the forms of `#insert`. Without an argument, the response ends after the event before this one. The filter knows no API and adds nothing: the events are what a client of the API needs to end normally ([the guide on guardrails](../guides/event-guardrail.md#the-last-events-of-each-api) has them for several APIs).
+
+```ruby
+# The events of the Chat Completions API have no name. The last one is [DONE].
+e = Nginx::Filter::Event.new
+last = { "id" => e.json("id"), "object" => "chat.completion.chunk", "created" => e.json("created"),
+         "model" => e.json("model"),
+         "choices" => [{ "index" => 0, "delta" => {}, "finish_reason" => "content_filter" }] }
+e.finish JSON.generate(last), "[DONE]"
 ```
 
 # Nginx::Filter::Body Class

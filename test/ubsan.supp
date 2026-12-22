@@ -23,6 +23,12 @@ nonnull-attribute:ngx_http_variable_request_body
 nonnull-attribute:ngx_http_proxy_create_request
 nonnull-attribute:ngx_http_proxy_v2_create_request
 
+# nginx core: a response of an upstream without an ETag leaves the ETag of its
+# cache entry empty (data == NULL, len == 0), and
+# ngx_http_file_cache_set_header() passes that NULL to memcpy() with a length
+# of 0 (/cached of test/t/cases/event_change.rb).
+nonnull-attribute:ngx_http_file_cache_set_header
+
 # nginx core: the compiled form of a value with a short text on both sides of
 # a variable, such as "[$args]" in a return of
 # test/conf/conf.d/112-sub-request-options.conf, is rounded up to more bytes

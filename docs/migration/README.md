@@ -280,11 +280,13 @@ repository. Builds with `build.sh` do not change.
   nginx, a request to such a location ended the worker or got no response,
   depending on the memory layout; with v3.0.0 it is answered. On the other
   versions of nginx the response is the same.
-- [The variables `$mruby_event_count`, `$mruby_event_last`, `$mruby_event_first_time` and `$mruby_event_oversize` belong to ngx_mruby](../releases/v3.0.0.md#the-variables-mruby_event_count-mruby_event_last-mruby_event_first_time-and-mruby_event_oversize-belong-to-ngx_mruby-931):
-  look for a configuration that defines one of these names,
+- [`nginx -t` refuses a configuration that defines a variable of the SSE event filter itself, such as `$mruby_event_count`](../releases/v3.0.0.md#nginx--t-refuses-a-configuration-that-defines-a-variable-of-the-sse-event-filter-itself-such-as-mruby_event_count-931):
+  look for a configuration that defines `$mruby_event_count`,
+  `$mruby_event_last`, `$mruby_event_first_time`, `$mruby_event_oversize`
+  or `$mruby_event_end` (since v3.0.0-rc.5),
 
   ```sh
-  grep -rnE '\$mruby_event_(count|last|first_time|oversize)' /etc/nginx
+  grep -rnE '\$mruby_event_(count|last|first_time|oversize|end)' /etc/nginx
   ```
 
   with `set`, `map`, `mruby_set`, `mruby_variable` or the directive of

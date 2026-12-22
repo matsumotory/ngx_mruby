@@ -28,8 +28,9 @@
 # port base + 2, started before nginx and stopped after it. The scenarios of
 # a feature whose directive an older base does not know have a template of
 # their own: dict_* (test/soak/nginx.dict.conf), peer_hook_* and first_byte_*
-# (nginx.first_byte.conf), event_* (nginx.event.conf), body_plain_* and
-# body_reader_* (nginx.body_reader.conf), and jwt_* (nginx.signature.conf).
+# (nginx.first_byte.conf), event_* (nginx.event.conf), event_change_*
+# (nginx.event_change.conf), body_plain_* and body_reader_*
+# (nginx.body_reader.conf), and jwt_* (nginx.signature.conf).
 # reference_stream_50 runs the reference agent proxy of examples/agent-proxy
 # with the mock as its provider (test/soak/nginx.reference.conf).
 #
@@ -101,7 +102,8 @@ DEFAULT_SCENARIOS = %w[hello headers var filter sleep sub_request sub_request_po
                        route_json_2k json_read_2k json_read_64k json_read_last_2k json_read_last_64k
                        ruby_call_1 ruby_call_10 peer_hook_2k peer_hook_stream_50 first_byte_2k
                        first_byte_stream_50 event_plain_50 event_scan_50 event_filter_50
-                       responses_event_filter_50 body_plain_2k body_reader_2k body_plain_64k body_reader_64k
+                       responses_event_filter_50 event_change_pass_50 event_change_data_50
+                       body_plain_2k body_reader_2k body_plain_64k body_reader_64k
                        reference_stream_50 stream_sleep].freeze
 
 # The GC: the inclusive cost of the calls into the entry points of mruby's
@@ -296,13 +298,14 @@ end
 MRB_RUN_FAILED_LINE = /\Aerror\.\S+\.log: \S+ \S+ \[error\] \d+#\d+: (?:\*\d+ )?mrb_run failed: /
 
 # The problems of a build that stopped at startup because it does not have an
-# ngx_mruby directive of the scenario's template, and nothing else: what
-# nginx prints, its exit status, and the same line in its two logs (see
-# summarize). They make a scenario n/a only where its template is not one of
+# ngx_mruby directive of the scenario's template, or the parameter "change"
+# of mruby_output_event_filter, and nothing else: what nginx prints, its exit
+# status, and the same line in its two logs (see summarize). They make a scenario n/a only where its template is not one of
 # BASE_TEMPLATES, with which every base starts: a new directive in one of
 # those would otherwise turn all of its scenarios to n/a.
 BASE_TEMPLATES = %w[nginx.conf nginx.agent.conf nginx.stream.conf].freeze
-UNKNOWN_DIRECTIVE = /\[emerg\] (?:\d+#\d+: )?unknown directive "mruby_\w+" in \S+:\d+\s*\z/
+UNKNOWN_DIRECTIVE =
+  /\[emerg\] (?:\d+#\d+: )?(?:unknown directive "mruby_\w+"|invalid parameter "change") in \S+:\d+\s*\z/
 UNKNOWN_DIRECTIVE_PROBLEMS = [
   /\A(?:PerfError: nginx exited at startup:\n|stderr\.\S+\.log: )nginx: #{UNKNOWN_DIRECTIVE}/,
   /\Aerror\.\S+\.log: \S+ \S+ #{UNKNOWN_DIRECTIVE}/,
@@ -918,8 +921,11 @@ def self_test_summary
              "error.made_up.log: 2026/11/29 22:26:53 [emerg] 60490#0: #{directive}",
              "stderr.made_up.log: nginx: [emerg] #{directive}"]
   other_module = startup.map { |p| p.sub('mruby_made_up', 'made_up') }
+  parameter = startup.map { |p| p.sub('unknown directive "mruby_made_up"', 'invalid parameter "change"') }
+  other_parameter = startup.map { |p| p.sub('unknown directive "mruby_made_up"', 'invalid parameter "made_up"') }
   {
     startup => 'n/a (base: unknown directive)', other_module => 'ERROR', startup + [connect] => 'ERROR',
+    parameter => 'n/a (base: unknown directive)', other_parameter => 'ERROR',
     startup.drop(1) => 'ERROR', startup.map { |p| p.sub('exit 1', 'SIGABRT (signal 6)') } => 'ERROR',
     [startup[0] + "nginx: [emerg] host not found in upstream\n"] => 'ERROR'
   }.each do |problems, expected|
@@ -1491,8 +1497,9 @@ def gc_share(result)
   format('%.1f%%', result[:gc_ir] * 100.0 / result[:ir])
 end
 
-# Whether the problems of a build are those of an ngx_mruby directive that it
-# does not know (UNKNOWN_DIRECTIVE_PROBLEMS), and no others.
+# Whether the problems of a build are those of an ngx_mruby directive, or a
+# parameter of one, that it does not know (UNKNOWN_DIRECTIVE_PROBLEMS), and no
+# others.
 def lacks_directive?(problems)
   problems.first.to_s.match?(UNKNOWN_DIRECTIVE_PROBLEMS.first) &&
     problems.all? { |p| UNKNOWN_DIRECTIVE_PROBLEMS.any? { |pattern| p.match?(pattern) } }
@@ -1503,14 +1510,14 @@ end
 # failed, with an unexpected response, and its other problems are only
 # MRB_RUN_FAILED_LINE lines (a scenario that needs a feature of the head,
 # such as a Ruby method or class), or when only the base failed, because it
-# does not know an ngx_mruby directive of the scenario's template
-# (lacks_directive?) and the template is not one of BASE_TEMPLATES. Any other
-# failure is an ERROR and fails
-# the run, also an unexpected response of the base that came with other
-# error.log lines (connect() or recv() errors of the upstream, the line
-# saying that a log has more than LOG_LINES_KEPT lines) or with a problem of
-# the mock, and so does a run in which no scenario was compared. accepted
-# has the accepted differences that apply (accepted_for), by scenario.
+# does not know an ngx_mruby directive of the scenario's template, or a
+# parameter of one (lacks_directive?) and the template is not one of
+# BASE_TEMPLATES. Any other failure is an ERROR and fails the run, also an
+# unexpected response of the base that came with other error.log lines
+# (connect() or recv() errors of the upstream, the line saying that a log has
+# more than LOG_LINES_KEPT lines) or with a problem of the mock, and so does a
+# run in which no scenario was compared. accepted has the accepted differences
+# that apply (accepted_for), by scenario.
 def summarize(builds, scenarios, results, accepted = {})
   rows = []
   notes = []

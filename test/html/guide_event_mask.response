@@ -1,0 +1,12 @@
+HTTP/1.1 200 OK
+Content-Type: text/event-stream
+
+id: 1
+data:
+
+id: 2
+data: {"jsonrpc":"2.0","method":"notifications/progress","params":{"progressToken":7,"progress":1}}
+
+id: 3
+data: {"jsonrpc":"2.0","id":7,"result":{"content":[{"type":"text","text":"Paid with ****-****-****-3456."}]}}
+

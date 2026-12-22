@@ -644,20 +644,20 @@ Up to v2.7.11, nginx closed the connection after such a response when it passed 
 ## mruby_output_event_filter and mruby_output_event_filter_code
 
 ```
-Syntax:  mruby_output_event_filter /PATH/TO/YOUR/MRUBY/SCRIPT.rb [cache] events=NAME[,NAME...] [max_size=SIZE];
+Syntax:  mruby_output_event_filter /PATH/TO/YOUR/MRUBY/SCRIPT.rb [cache] events=NAME[,NAME...] [max_size=SIZE] [change] [on_error=stop|pass];
 Default: -
 Context: http, server, location, if in location
 Phase:   
 ```
 
 ```
-Syntax:  mruby_output_event_filter_code 'YOUR MRUBY CODE HERE' events=NAME[,NAME...] [max_size=SIZE];
+Syntax:  mruby_output_event_filter_code 'YOUR MRUBY CODE HERE' events=NAME[,NAME...] [max_size=SIZE] [change] [on_error=stop|pass];
 Default: -
 Context: http, server, location, if in location
 Phase:   
 ```
 
-Since v3.0.0. Reads a response whose media type is `text/event-stream` (Server-Sent Events) as events, and runs the code once for each event whose name is listed in `events=`, with [Nginx::Filter::Event](../class_and_method/README.md#nginxfilterevent-class) reading that event. The filter only reads: every byte of the response goes on unchanged and as soon as nginx has it, and the code runs after nginx's next filter took the bytes of its event. That filter may still hold the bytes, for a slow client or `limit_rate`, when the code runs.
+Since v3.0.0. Reads a response whose media type is `text/event-stream` (Server-Sent Events) as events, and runs the code once for each event whose name is listed in `events=`, with [Nginx::Filter::Event](../class_and_method/README.md#nginxfilterevent-class) reading that event. Without the parameter `change`, the filter only reads: every byte of the response goes on unchanged and as soon as nginx has it, and the code runs after nginx's next filter took the bytes of its event. That filter may still hold the bytes, for a slow client or `limit_rate`, when the code runs. With `change` (since v3.0.0-rc.5), the code runs before its event goes on and can change the stream: [The parameter change](#the-parameter-change) says what is different then.
 
 ```nginx
 mruby_variable $llm_output_tokens;
@@ -679,6 +679,7 @@ server {
 
 - `events=` lists the names of the events for the code, separated by commas, each 1 to 256 bytes. An event without an `event` field is named `message`, as in a browser. The parameter is required.
 - `max_size=` is the largest data of a listed event that the code gets, 1m (1 MiB) by default. The data of a larger event is not kept past that size, the code does not run for it, `$mruby_event_oversize` names it, and nginx logs a line at the `info` level. Its bytes go on to the client unchanged. The terminal events of the OpenAI Responses API (`response.completed` and the like) carry the whole response with its output, so a location that lists them sets the size above the responses that it expects.
+- `change` and `on_error=` are described [below](#the-parameter-change).
 - The parameters come after the code (after `cache` in the file form), in any order.
 - The file form without `cache` and without `mruby_cache on` reads and compiles the script from disk for every listed event, not once per request, and the worker waits for the read. A stream of many listed events reads it as often, so give `cache` (or `mruby_cache on`) outside development.
 - Each read and each assignment of `Nginx::Var` takes memory from the request's pool, which nginx gives back only when the request ends. Code that reads or assigns a variable for every listed event makes the memory of one response grow with its number of listed events. For an event that comes many times in a stream, keep the running value in `Nginx::Request#store` and assign the variable once, at the last event. The example above assigns once per response, because a Messages stream has one `message_delta`.
@@ -701,8 +702,71 @@ The filter sets these variables, which `access_log` and a log handler read at th
 | `$mruby_event_last` | The name of the last event (at most 256 bytes). |
 | `$mruby_event_first_time` | The time from the start of the upstream attempt that served the response to its first event, in seconds with milliseconds (`0.250`); not found without an upstream or an event. |
 | `$mruby_event_oversize` | The name of the last listed event larger than `max_size`; not found when there was none. |
+| `$mruby_event_end` | Since v3.0.0-rc.5, for a filter with `change`: `finish` when the code ended the response with `Nginx::Filter::Event#finish`, `error` when the filter ended or refused it because it could not check it; not found otherwise. |
 
-[The design document](../proposals/archive/sse-event-filter.md) has the reasons for this design and its measurements.
+### The parameter change
+
+Since v3.0.0-rc.5. With `change`, the code of a listed event runs before the event goes on to the client, and can replace its data (`Nginx::Filter::Event#data=`), leave it out (`#delete`), send events before it (`#insert`), or send last events in its place and end the response (`#finish`). Code that calls none of them sends the event on byte for byte. [The guide on guardrails](../guides/event-guardrail.md) has samples that the tests run.
+
+```nginx
+location /mcp {
+    proxy_pass http://mcp_backend;
+    proxy_buffering off;
+    proxy_set_header Accept-Encoding "";
+    proxy_set_header Range "";
+    proxy_set_header If-Range "";
+    mruby_output_event_filter_code '
+      e = Nginx::Filter::Event.new
+      masked = e.data.gsub(/\d{4}-\d{4}-\d{4}-\d{4}/, "****")
+      e.data = masked if masked != e.data
+    ' events=message change;
+}
+```
+
+These parts of a response reach the client without a check, so a filter that has to enforce a rule needs more than this directive:
+
+- a response that is not `text/event-stream`, such as the one JSON body with which a model API answers a request without `"stream": true`, or with which an MCP server may answer any request;
+- an event whose name `events=` does not list, comments, and whatever the code does not look at.
+
+When the filter cannot check an event, or the whole response, `on_error=` decides:
+
+| Why | `on_error=stop` (default) | `on_error=pass` |
+|---|---|---|
+| The response has a `Content-Encoding` other than `identity`, is a part of a stream (status 206), or has several ranges (status 206 with the media type `multipart/byteranges`) | The client gets 502, which `error_page` can handle, and nothing of the response, its headers included. For the output of a handler, nginx closes the connection without a response (below). | The response goes on unchecked. |
+| The code raised an exception that it did not rescue, or called `Fiber.yield` | The response ends as an incomplete one. | The event goes on as it came, without the events of `#insert`, and the filter goes on with the next event. |
+| A listed event is larger than `max_size` | The same. | The same. |
+| An event that went on under a name that is not listed gets a listed name in a later `event` field | The same; the event has no empty line then, and a client discards it. | The same. |
+| There is no memory to hold the event or to write what the code sends | The same. | The same. |
+
+An incomplete response is one that the client can tell from a complete one: nginx closes an HTTP/1.1 connection without the last chunk, and resets the stream of HTTP/2 and HTTP/3. The events before the failure go out first; a client of HTTP/3 may drop those that it had not read before the reset. A client of HTTP/1.0, or of a location with `chunked_transfer_encoding off`, cannot tell, because a stream to it ends with the connection in both cases. nginx reads no more of the upstream's response, as after `#finish` (below). It logs every case of the table at the `error` level with its reason. `on_error=` without `change` is a configuration error.
+
+About the responses that the filter refuses:
+
+- The media type of a response with several ranges is that of its parts only in its body, so the filter cannot tell whether they are parts of a stream. With `change`, it refuses every such response of the location, also one that is not a stream. A client can ask for ranges with the header `Range`; `proxy_set_header Range "";` and `proxy_set_header If-Range "";`, as in the example, make the upstream send the whole response. nginx itself cuts no range out of a stream that a filter with `change` reads, so a client that asks for one gets the whole stream, checked.
+- The 502 has none of the headers that the response had so far: those of the upstream, and those that a handler set before. The headers of `add_header` with the parameter `always` are set later, and it has them.
+- Of the output of a handler (`Nginx.rputs`, `Nginx.echo`) that the filter refuses, the client gets nothing, and no 502: nginx closes an HTTP/1.1 connection without a response and resets the stream of HTTP/2 and HTTP/3, and `error_page` does not apply. This also holds for a handler that relays the response of a `Nginx::Async::HTTP.sub_request`. In a subrequest, such as a part of an SSI page or the location of a `sub_request`, the client's own response ends there, as an incomplete one when its header was sent. In the access log, `$status` is not 502 but 000 or 200, and `$mruby_event_end` is `error`, except when it was the response of a subrequest.
+- The filter sees the headers of the upstream or of the handler that made the response. A `Content-Encoding` that `add_header` sets comes after it and is not refused.
+- The page of `error_page` is a response like any other. When its location has a filter with `change` and the page is a stream itself, that filter reads it, and refuses it when it cannot check it; the client then gets the 502 page of nginx, or no response when a handler wrote the page.
+
+What is different from a filter that only reads:
+
+- An event is held from its first field line until the filter knows that the code does not run for it. An `event` field with a name that is not listed lets it go on from the end of that line, however large it is. Any other event is held until its empty line, or, when it has no name so far and `events=` does not list `message`, until it is larger than `max_size`. A comment before the first field goes on at once.
+- `max_size=` bounds the whole event with its field names and line ends, not its data alone.
+- An event that the response ends without an empty line is not sent, and nginx logs it at the `info` level. A client that follows the HTML Standard discards such an event.
+- The filter writes an event with the line end of the first line of the event for which the code runs, and a space after the colon of each field. It splits the data at CR LF, LF and CR into one `data` field for each line, so that no value from Ruby starts a field or an event of its own. A replaced event keeps its name and its `id` and `retry` fields, and loses its comments and other fields.
+- The header of the response goes out without `Content-Length`, `Last-Modified`, `ETag` and `Accept-Ranges`, which describe the stream of the upstream. Another header that does so, such as `Content-Digest`, is left to the operator (`proxy_hide_header`).
+- While a slow client still has to take what the filter sent, the filter takes no new input, and nginx reads no more of the upstream (with `proxy_buffering on`, nginx goes on writing the response to its temporary file, as without the filter).
+- The memory of a response is the held event, its data (each at most `max_size`), what one run of the code sends, and what the code keeps itself, in `Nginx::Request#store` for example. `max_size` does not bound the last one.
+- `$mruby_event_count` and `$mruby_event_last` count and name the events of the upstream that the filter read, also those that the code left out, and not those that it added. `$status` stays the status of the header that was sent.
+
+What `#finish` does to the rest of the response:
+
+- The client gets a complete response: the last chunk of HTTP/1.1, whose connection it can use again, or the end of the stream of HTTP/2 and HTTP/3. The code runs for no later event.
+- nginx reads no more of the upstream's response and closes the connection to it. When nginx had already read that response to its end, the connection goes back to `keepalive`.
+- Without an upstream (a content handler, a file, a hit of the cache), the filter drops the rest until the handler ends the response. In a subrequest, such as a part of an SSI page, the subrequest ends and not the page.
+- `proxy_cache` stores the response of the upstream, not the changed one, and only when nginx had read it to its end before `#finish`, or before a failure. The filter runs again for each hit, so code that fails for an event of the stored response fails for each hit too. A refusal (502) stores nothing. `proxy_store` stores no response of a filter with `change`.
+
+[The design document](../proposals/archive/sse-event-filter.md) has the reasons for the design of the filter and its measurements, and [that of `change`](../proposals/archive/sse-event-edit.md) those of the changing form.
 
 ## mruby_output_body_reader and mruby_output_body_reader_code
 
