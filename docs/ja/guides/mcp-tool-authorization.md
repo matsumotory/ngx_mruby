@@ -55,4 +55,6 @@ response: test/html/mcp_tool_authorization.response
 
 ## この後に<wbr>来るもの
 
-ゲートウェイでJWTを検証するには、計画にある署名の検証のAPIを待ちます。それまでは、サンプルのように、locationから認可サーバーに問い合わせます。複数のMCPサーバーを1つのエンドポイントにまとめてツール名を付け替えることと、`tools/call`の結果を読むことは、これらの部品に含まれません。何を計画しているかは、[部品の設計](../../proposals/archive/mcp-gateway.md)と[用途の一覧](edge-control.md)にあります。
+サンプルは、トークンごとに認可サーバーへ問い合わせます。発行元の公開鍵がファイルにあれば、問い合わせずに、ゲートウェイでJWTを検証できます。書き方は、[nginxでアクセストークンを検証する](verify-tokens.md)にあります。発行元のURLから鍵を取得する機能は、計画しています([設計の文書](../../proposals/signature-verification.md))。
+
+複数のMCPサーバーを1つのエンドポイントにまとめてツール名を付け替えることと、`tools/call`の結果を読むことは、これらの部品に含まれません。何を計画しているかは、[部品の設計](../../proposals/archive/mcp-gateway.md)と[用途の一覧](edge-control.md)にあります。

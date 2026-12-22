@@ -175,9 +175,11 @@ on the same configuration:
 
 ## What comes next
 
-The validation of a JWT in the gateway waits for the signature
-verification API of the plan; until then, a location asks the authorization
-server, as the sample does. Combining several MCP servers into one endpoint
+The sample asks the authorization server about each token. A gateway that has
+the issuer's public keys in a file can verify a JWT itself, without that
+question: [Verify access tokens in nginx](verify-tokens.md). The keys fetched
+from the issuer's URL are planned ([the design](../proposals/signature-verification.md)).
+Combining several MCP servers into one endpoint
 and renaming their tools, and reading the results of `tools/call`, are not
 part of these parts. [The design of the parts](../proposals/archive/mcp-gateway.md)
 and [the list of uses](edge-control.md) say what is planned.
