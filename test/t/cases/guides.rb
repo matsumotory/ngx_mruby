@@ -12,8 +12,11 @@
 # 81-guide-subrequest.conf (18219), 82-guide-upstream-headers.conf (18221,
 # its upstream 18222), 83-guide-pattern-matching.conf (18223),
 # 84-guide-body-json.conf (18224), 85-guide-event-filter.conf (18225, the
-# stand-in of its upstream 18226), 86-guide-certificate.conf (18227, TLS)
-# and 103-guide-body-reader.conf (18233, the stand-in of its upstream 18234).
+# stand-in of its upstream 18226), 86-guide-certificate.conf (18227, TLS),
+# 103-guide-body-reader.conf (18233, the stand-in of its upstream 18234), and
+# 115-guide-event-mask.conf, 116-guide-event-stop.conf and
+# 117-guide-event-phrase.conf (18297, their stand-ins in
+# 118-guide-event-stand-in.conf on the same port).
 
 t = SimpleTest.new "ngx_mruby test: the samples of the guides of the site"
 
@@ -201,6 +204,98 @@ t.assert('guide: event filter', 'the stream and the line of logs/guide_usage.log
   t.assert_equal '{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":12}}', got_body[/^data: (.*message_delta.*)$/, 1]
   lines = File.open(log) { |f| f.seek(offset); f.read.to_s }
   t.assert_equal guide_lines('guide_event_filter.expected').join("\n"), lines
+end
+
+# The filters that change a stream (docs/guides/event-guardrail.md). The
+# stand-ins answer with the text of the request, split into deltas at each
+# "|"; guardrail_events sends a request file with another text and returns the
+# data of the events that the client gets.
+guide_compare(t, 'guide: guardrail, mask', 18297, 'guide_event_mask.request', 'guide_event_mask.response')
+guide_compare(t, 'guide: guardrail, stop', 18297, 'guide_event_stop.request', 'guide_event_stop.response')
+guide_compare(t, 'guide: guardrail, phrase', 18297, 'guide_event_phrase.request', 'guide_event_phrase.response')
+
+def guardrail_send(request_name)
+  head, body = File.read(html_path(request_name)).split("\n\n", 2)
+  request = JSON.parse(body)
+  yield request
+  body = JSON.generate(request)
+  head = head.sub(/^Content-Length: .*$/, "Content-Length: #{body.bytesize}")
+  status, raw = tcp_client(18297, head.split("\n").join("\r\n") + "\r\n\r\n" + body)
+  [status] + guide_parse(raw)
+end
+
+def guardrail_events(request_name, text)
+  _, got_status, _, got_body = guardrail_send(request_name) { |request| request['messages'][0]['content'] = text }
+  [got_status, got_body.scan(/^data: (.*)$/).flatten.map { |data| data == '[DONE]' ? data : JSON.parse(data) }]
+end
+
+t.assert('guide: guardrail, stop', 'an answer without the word reaches the client whole') do
+  got_status, events = guardrail_events('guide_event_stop.request', 'A blue| bird| sings.')
+  t.assert_equal 'HTTP/1.1 200 OK', got_status
+  t.assert_equal '[DONE]', events.pop
+  t.assert_equal ['', 'A blue', ' bird', ' sings.', nil], events.map { |e| e['choices'][0]['delta']['content'] }
+  t.assert_equal 'stop', events.last['choices'][0]['finish_reason']
+end
+
+t.assert('guide: guardrail, stop', 'the word in one delta, and in a delta for each of its letters') do
+  _, events = guardrail_events('guide_event_stop.request', 'It is |BLUEBIRD| now.')
+  t.assert_equal ['', 'It is ', nil], events[0..-2].map { |e| e['choices'][0]['delta']['content'] }
+  t.assert_equal '[DONE]', events.last
+  _, events = guardrail_events('guide_event_stop.request', "It is |#{'bluebird'.split('').join('|')}| now.")
+  t.assert_equal ['', 'It is ', 'b', 'l', 'u', 'e', 'b', 'i', 'r', nil], events[0..-2].map { |e| e['choices'][0]['delta']['content'] }
+  t.assert_equal 'content_filter', events[-2]['choices'][0]['finish_reason']
+end
+
+t.assert('guide: guardrail, phrase', 'an answer without the phrase reaches the client whole and in order') do
+  texts = ['The project', ' is', ' called', ' something else;', ' ', 'a bird,', ' blue', ' as', ' the sky.']
+  got_status, events = guardrail_events('guide_event_phrase.request', texts.join('|'))
+  t.assert_equal 'HTTP/1.1 200 OK', got_status
+  t.assert_equal %w[message_start content_block_start] + ['content_block_delta'] * texts.size +
+                 %w[content_block_stop message_delta message_stop], events.map { |e| e['type'] }
+  t.assert_equal texts, events[2, texts.size].map { |e| e['delta']['text'] }
+  t.assert_equal 'end_turn', events[-2]['delta']['stop_reason']
+end
+
+t.assert('guide: guardrail, phrase', 'the client gets no letter of the phrase, however it is split, and not the text held before it') do
+  phrase = 'project bluebird'
+  [phrase, phrase.split('').join('|'), 'proj|ect| blue|bird'].each do |split|
+    _, events = guardrail_events('guide_event_phrase.request', "Today I talk about |a thing that has a name: |#{split}| and more.")
+    t.assert_equal ['Today I talk about '], events.map { |e| e['delta'] && e['delta']['text'] }.compact
+    t.assert_equal %w[content_block_stop message_delta message_stop], events[-3..-1].map { |e| e['type'] }
+    t.assert_equal 'refusal', events[-2]['delta']['stop_reason']
+  end
+end
+
+t.assert('guide: guardrail, phrase', 'a delta of another type between the parts of the phrase') do
+  text = 'Today I talk about |a thing that has a name: |proj|^|ect blue|^|^|bird| and more.'
+  _, events = guardrail_events('guide_event_phrase.request', text)
+  t.assert_equal ['Today I talk about '], events.map { |e| e['delta'] && e['delta']['text'] }.compact
+  t.assert_equal 0, events.count { |e| e['delta'] && e['delta']['type'] == 'citations_delta' }
+  t.assert_equal 'refusal', events[-2]['delta']['stop_reason']
+end
+
+t.assert('guide: guardrail, phrase', 'deltas of another type keep their place in an answer without the phrase') do
+  texts = ['^', 'The project', '^', ' is', ' called', '^', '^', ' something else;', ' a bird,', ' blue', '^']
+  _, events = guardrail_events('guide_event_phrase.request', texts.join('|'))
+  t.assert_equal %w[message_start content_block_start] + ['content_block_delta'] * texts.size +
+                 %w[content_block_stop message_delta message_stop], events.map { |e| e['type'] }
+  t.assert_equal texts, events[2, texts.size].map { |e| e['delta']['type'] == 'citations_delta' ? '^' : e['delta']['text'] }
+end
+
+t.assert('guide: guardrail', 'a request that does not ask for a stream gets 400') do
+  %w[guide_event_stop.request guide_event_phrase.request].each do |name|
+    [[:delete, nil], [:set, false], [:set, 'true'], [:set, 1]].each do |change, value|
+      got = guardrail_send(name) { |request| change == :delete ? request.delete('stream') : request['stream'] = value }
+      t.assert_equal ['EOF', 'HTTP/1.1 400 Bad Request'], got[0, 2]
+    end
+  end
+end
+
+t.assert('guide: guardrail, stop', 'a request for more than one choice gets 400') do
+  { 1 => 200, nil => 200, 2 => 400, 0 => 400, '1' => 400, [1] => 400 }.each do |n, status|
+    got = guardrail_send('guide_event_stop.request') { |request| request['n'] = n }
+    t.assert_equal [n, status], [n, got[1][/ (\d+) /, 1].to_i]
+  end
 end
 
 # The body reader: the client gets the answer of the stand-in MCP server
