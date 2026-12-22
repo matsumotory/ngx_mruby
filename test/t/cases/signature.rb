@@ -510,7 +510,9 @@ t.assert('signature: keys', 'a text that is not a set of keys is refused as a wh
   not_keys = 'ArgumentError: the keys are neither a JWK Set, a JWK nor one public key in PEM (BEGIN PUBLIC KEY)'
   bad_pem = 'ArgumentError: the public key in PEM cannot be read, or is not RSA of 2048 to 8192 bits, EC on P-256, P-384 or P-521, or Ed25519'
   one = JSON.generate(P256_KEY.jwk)
-  { '{' => not_json, "#{JWKS}x" => not_json, one.sub('{', '{"kid":"p256",') => not_json, "{\"keys\":[#{one.sub('{', '{"kty":"EC",')}]}" => not_json,
+  # the same object with one more name at its start
+  with = ->(name, value) { "{\"#{name}\":\"#{value}\",#{one[1..]}" }
+  { '{' => not_json, "#{JWKS}x" => not_json, with.call('kid', 'p256') => not_json, "{\"keys\":[#{with.call('kty', 'EC')}]}" => not_json,
     '{"keys":{}}' => not_set, '{"keys":[1]}' => not_set, "{\"keys\":[#{one},null]}" => not_set,
     '' => not_keys, 'text' => not_keys, "[#{one}]" => not_keys,
     P256_KEY.pem + RSA_KEY.pem => not_keys, File.read(P256_KEY.path) => not_keys,
