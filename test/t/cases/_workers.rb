@@ -6,7 +6,7 @@
 # cases run test/t/cases/_second_instance.rb (see "Several workers and
 # reloads" in docs/test/README.md).
 #
-# Usage: ruby test/t/cases/_workers.rb isolation|reload|shutdown|shared_dict|first_byte|agent_reference|mcp_limit|signature
+# Usage: ruby test/t/cases/_workers.rb isolation|reload|shutdown|shared_dict|first_byte|agent_reference|mcp_limit|signature|remote_keys
 #
 # NGINX_INSTALL_DIR names the nginx that test.sh installed. The nginx of a
 # mode uses the prefix NGINX_INSTALL_DIR/workers/MODE/ and the configuration
@@ -45,6 +45,9 @@
 # signature: two workers with the keys of Nginx::Signature that mruby_init
 #   reads from a file, and a reload. The requests and the keys that it prints
 #   are in _signature_workers.rb.
+# remote_keys: two workers that share the keys of
+#   Nginx::Signature::RemoteKeys, and two reloads. The requests and the keys
+#   that it prints are in _remote_keys_workers.rb.
 #
 # The script prints one "key=value" line for each observation; the key
 # response comes once for each request. The keys:
@@ -137,6 +140,7 @@ MODES = {
   'agent_reference' => { workers: 2, http: [18180, 18185], stream: [] },
   'mcp_limit' => { workers: 4, http: [18180], stream: [] },
   'signature' => { workers: 2, http: [18288], stream: [18289] },
+  'remote_keys' => { workers: 2, http: [18180, 18181], stream: [], connections: 256 },
 }.freeze
 
 ERROR_LEVEL = /\[(error|crit|alert|emerg)\]/.freeze
@@ -625,6 +629,9 @@ begin
   when 'signature'
     require_relative '_signature_workers'
     run_signature(nginx)
+  when 'remote_keys'
+    require_relative '_remote_keys_workers'
+    run_remote_keys(nginx)
   else
     require_relative '_first_byte'
     run_first_byte(nginx)
