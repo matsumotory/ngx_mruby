@@ -567,6 +567,16 @@ assert('MatchData#post_match and #pre_match for a split that did not match') do
   assert_nil m.pre_match
 end
 
+# sub and gsub bound a numbered (\1) and a named (\k<name>) backref in the
+# replacement string to the subject. The replacement here is "<" + the group
+# + ">", so the result is three bytes longer than the subject.
+assert('OnigRegexp#sub and #gsub bound a backref to the subject') do
+  s = 'a' * 60 + "\xF0"
+  assert_equal s.bytesize + 3, s.sub(/(?=([^a]+))/, '<\1>').bytesize
+  assert_equal s.bytesize + 3, s.sub(/(?=(?<g>[^a]+))/, '<\k<g>>').bytesize
+  assert_equal s.bytesize + 3, s.gsub(/(?=([^a]+))/, '<\1>').bytesize
+end
+
 assert('default OnigRegexp.set_global_variables?') do
   assert_true OnigRegexp.set_global_variables?
 end
