@@ -3152,8 +3152,10 @@ Returns an [Nginx::Signature::Verified](#nginxsignatureverified), or raises.
 
 A request can have several signatures. Those with the `tag` of the rules are
 candidates, and the first two of them are verified; the first good one is
-returned. When none is good, the error is that of the first one. For each
-candidate, in this order:
+returned. When none is good, `verify` raises the first `Invalid`, and the first
+of the other errors only when none is `Invalid`: a signature that is wrong is
+not hidden by one before it that cannot be judged. For each candidate, in this
+order:
 
 1. The fields are Dictionaries of Structured Fields (RFC 9651) of at most 8192
    bytes, with at most 32 members, 32 components in a signature and 16
@@ -3197,10 +3199,15 @@ signature does not cover. Send `$host` or a fixed name to the upstream
 `on`; without it, `verify` raises `RuntimeError`. A body that nginx wrote to a
 temporary file is refused with `:too_large`, because reading the file would
 block the worker: set `client_body_buffer_size` to the largest body that the
-location accepts. nginx does not keep a body that it passes on while it
-arrives (`proxy_request_buffering off`, the same directive for FastCGI, uwsgi
-and SCGI, and `grpc_pass`). A filter or a log handler that verifies such a
-request gets `RuntimeError`, also when the signature is good.
+location accepts.
+
+nginx does not keep a body that it passes on while it arrives
+(`proxy_request_buffering off`, the same directive for FastCGI, uwsgi and SCGI,
+and `grpc_pass`), or that it throws away, for example because it is larger than
+`client_max_body_size`. `verify` then raises `RuntimeError`, also when the
+signature is good. This concerns filters and log handlers, and every handler of
+a location that nginx goes to after that, by `error_page` or by
+`X-Accel-Redirect`.
 
 **The same request twice.** A signature can be sent again until it expires. To
 refuse the second one, ask the clients for a `nonce` and keep it, after

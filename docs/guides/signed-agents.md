@@ -61,8 +61,9 @@ compares the response. It also checks that
   nginx;
 - a request of the agent is still answered when its address has used up the
   limit for clients without a signature;
-- a bad signature gets 403. After ten of them in a minute, nginx verifies nothing
-  more for that address, and its requests count as those without a signature;
+- a bad signature gets 403, also when one that cannot be judged comes before it.
+  After ten of them in a minute, nginx verifies nothing more for that address, and
+  its requests count as those without a signature;
 - a client that asks for `/_agents/example` itself gets 404, because the location
   is `internal`.
 
@@ -84,7 +85,10 @@ compares the response. It also checks that
   request twice.
 - **List the agents yourself.** nginx fetches no keys from a URL that a request
   names, and treats an agent that is not in the list as a client without a
-  signature. The URL is compared byte for byte with the one in
+  signature. A signature that has expired or is for another server gets 403
+  whoever made it, because `verify` checks this before it looks up the agent. To
+  add an agent, write a location for its keys, a `RemoteKeys` with the name of
+  that location, and its URL. The URL is compared byte for byte with the one in
   `Signature-Agent`. The draft uses the URL of the directory itself; some agents
   write only the first part, `https://agent.example`. When an agent uses both,
   list both with the same `RemoteKeys`.
@@ -95,16 +99,19 @@ compares the response. It also checks that
   chooses the keys, and `proxy_pass` does not check the certificate unless
   `proxy_ssl_verify on` is written.
 - **Keep the count of the refused signatures.** `limit_req` runs after the
-  rewrite handler, so it does not see a request that the handler refuses. Each
-  bad signature costs one or two verifications, and without the count a client
-  can send as many as it likes. The count is for an address: when a client of
-  the same address sends bad signatures, an agent behind that address is treated
-  as unsigned as well for the rest of the minute. Behind another proxy, let the
+  rewrite handler, so it does not see a request that the handler refuses. A
+  request costs one verification for each of its signatures, at most two, and
+  without the count a client can send as many as it likes. The count is for an
+  address: when a client of the same address sends bad signatures, an agent
+  behind that address is treated as unsigned as well for the rest of the minute.
+  Over IPv6, a client often has many addresses, and a count for each address
+  holds it back less. Behind another proxy, let the
   [realip module](https://nginx.org/en/docs/http/ngx_http_realip_module.html) set
   the address of the client first.
 - **Put the handler into the location and not into the `server` block.** nginx
   runs a rewrite handler of the `server` block also for the request that fetches
-  the keys, which would then wait for itself.
+  the keys. `verify` raises `RuntimeError` in that request, so a handler that
+  calls it there makes the fetch fail, and there are no keys.
 - **Where TLS ends in front of nginx**, `Host` has to arrive as the agent sent it,
   and `scheme: "https"` tells the class which scheme the agent used.
 - **A key that the agent withdraws** is accepted until nginx has fetched a new

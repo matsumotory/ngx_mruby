@@ -1202,11 +1202,19 @@ and 4.5:
 - **The body** is compared only when it is in memory. A body that nginx has
   written to a temporary file is `:too_large`, because the worker would block on
   the file. A body that nginx passed on without keeping it
-  (`proxy_request_buffering off`) raises `RuntimeError` in a filter or a log
-  handler: there it would look like an empty one.
+  (`proxy_request_buffering off`) or threw away raises `RuntimeError`: it would
+  look like an empty one in a filter, in a log handler and, after an internal
+  redirect, in every handler. So the size of what nginx has is compared with the
+  size that the client sent.
 - **A request that ended early** raises `RuntimeError` in a log handler. nginx
   has freed the buffer with its target then.
 - **A field** has at most 32 members, besides the limits of 4.5.
 - **The count of refusals** in the guide counts every `Invalid` but `:missing`,
-  not only `:signature` (4.6). The error is that of the first of two signatures,
-  so a client could put one without a verification before the bad one.
+  not only `:signature` (4.6). The error is the first `Invalid` of the two
+  signatures of a request, so a client could put an expired one before the bad
+  one.
+- **The error of a request with two signatures** is an `Invalid`, when one of
+  them is, before an `Unverified` or an `Unavailable`. With that of the first
+  one, as in section 4.5, a client could put a signature of an unknown agent
+  before a bad one, and no handler would refuse or count the verification of the
+  bad one.
