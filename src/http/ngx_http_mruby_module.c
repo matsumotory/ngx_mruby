@@ -15,6 +15,7 @@
 
 #include <mruby/proc.h>
 #include <mruby/string.h>
+#include <mruby/error.h>
 
 #define ON 1
 #define OFF 0
@@ -1115,6 +1116,18 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
   if (result != NULL && state->mrb->exc == NULL && !mrb_nil_p(*mrb_result) &&
       !ngx_mrb_var_to_string(state->mrb, *mrb_result, mrb_result)) {
     state->mrb->exc = mrb_obj_ptr(*mrb_result);
+  }
+
+  // The result of mruby_set $args is written to r->args, which nginx sends on
+  // the request line to an upstream, so a CR, an LF or a NUL in it is rejected,
+  // as Nginx::Request#args= does. This runs after the handler returned, where
+  // mrb->jmp can be NULL, so it does not raise: it sets the exception that the
+  // block below logs. NDK stores the empty result in r->args, so the client's
+  // query is gone and $args reads back nil, and the request goes on.
+  if (result != NULL && state->mrb->exc == NULL && !mrb_nil_p(*mrb_result) &&
+      ngx_mrb_set_var_target_is_args(&ctx->set_var_target) &&
+      ngx_mrb_has_control_char((u_char *)RSTRING_PTR(*mrb_result), RSTRING_LEN(*mrb_result))) {
+    state->mrb->exc = mrb_obj_ptr(ngx_mrb_args_control_char_error(state->mrb));
   }
 
   if (state->mrb->exc) {
