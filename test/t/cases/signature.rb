@@ -461,6 +461,35 @@ t.assert('signature: keys', 'Keys#verify checks one signature over bytes') do
   t.assert_equal({ 'result' => true }, ask.call('ES256', P256_KEY.sign('ES256', data)))
 end
 
+# The sample of the reference, whose code is test/html/signature_webhook.rb.
+t.assert('signature: webhook', 'the sample of Keys#verify takes a signed request, and none whose time and body are cut at another place') do
+  sample = File.read(html_path('signature_webhook.rb')).split("\n\n", 2)[1]
+  t.assert_true File.read('docs/class_and_method/README.md').include?("```ruby\n#{sample}```\n"), 'the reference has the lines of test/html/signature_webhook.rb'
+  file = File.join(SignatureTokens.dir, 'webhook.jwks')
+  File.write(file, jwks(ED_KEY.jwk))
+  send = lambda do |time, body, signature|
+    fields = { 'X-Keys' => file, 'X-Example-Timestamp' => time && time.to_s, 'X-Example-Signature' => signature }
+    res = HttpRequest.new.post(base(18287) + '/webhook', body, fields.compact)
+    res.code == 200 ? res['body'] : res.code
+  end
+  sign = ->(text) { [ED_KEY.sign('Ed25519', text)].pack('m0') }
+  now = Time.now.to_i
+  signature = sign.call("#{now}.v=1.5&id=7")
+  t.assert_equal 'received', send.call(now, 'v=1.5&id=7', signature)
+  # the same signed text, cut at the second dot; to_i gives the same time
+  t.assert_equal 401, send.call("#{now}.v=1", '5&id=7', signature)
+  # signed as they are, so that only the time is wrong
+  ["#{now}x", "+#{now}", '', now - 1000, now + 1000].each do |time|
+    t.assert_equal 401, send.call(time, 'a', sign.call("#{time}.a")), time.inspect
+  end
+  t.assert_equal 'received', send.call(now - 100, 'a', sign.call("#{now - 100}.a"))
+  t.assert_equal 401, send.call(now, 'v=1.5&id=8', signature)
+  # without the padding of base64, and without the fields
+  t.assert_equal 401, send.call(now, 'v=1.5&id=7', signature.delete('='))
+  t.assert_equal 401, send.call(now, 'v=1.5&id=7', nil)
+  t.assert_equal 401, send.call(nil, 'v=1.5&id=7', signature)
+end
+
 t.assert('signature: bearer', 'JWT.bearer takes the token of the scheme Bearer') do
   { 'Bearer abc.def' => '"abc.def"', 'bearer abc' => '"abc"', 'BEARER   abc' => '"abc"', 'Bearer' => 'nil', 'Bearer ' => 'nil',
     'Basic abc' => 'nil', 'Bearerabc' => 'nil', 'abc' => 'nil', nil => 'nil' }.each do |value, expected|

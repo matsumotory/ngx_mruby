@@ -251,11 +251,19 @@ stale: 86400, wait: 2000)`:
 ### 3.3 An Ed25519 signature over bytes
 
 ```ruby
-# A webhook whose sender signs "timestamp.body". The location has
+# A webhook whose sender signs "timestamp.body" with Ed25519 and sends the
+# signature in base64 with its padding (=). The location has
 # mruby_enable_read_request_body on.
 r = Nginx::Request.new
 time = r.headers_in["X-Example-Timestamp"].to_s
 signature = r.headers_in["X-Example-Signature"].to_s.unpack("m")[0]
+# Digits only: the signature covers the joined text and does not say where the
+# time ends, so a part of the body could be moved into the time. And at most
+# five minutes from now, so that a copy of the request is refused after that.
+unless time =~ /\A[0-9]+\z/ && (Time.now.to_i - time.to_i).abs <= 300
+  Nginx.return Nginx::HTTP_UNAUTHORIZED
+  return
+end
 begin
   $hook_keys.verify "Ed25519", signature, "#{time}.#{r.body}"          # new
 rescue Nginx::Signature::Error
@@ -267,7 +275,11 @@ end
 raises. The script names the algorithm; the names are those of
 `algorithms:` in 3.1. The signature is the bytes of the JWS form (64 bytes
 for Ed25519; `r` and `s` one after the other for ECDSA). A script that uses
-this method checks the time and everything else itself.
+this method checks the time and everything else itself. Where the signed text
+joins several parts, as here, it also checks the form of the parts: a request
+whose time is `1700000000` and whose body is `v=1.5&id=7` has the signed text
+of one whose time is `1700000000.v=1` and whose body is `5&id=7`, and
+`to_i` gives the same number for both times.
 
 ### 3.4 A signed request
 

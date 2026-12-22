@@ -2733,14 +2733,24 @@ the length of the modulus for RSA.
 
 With `kid`, only the keys with that id are looked at. Exactly one of them
 must fit the algorithm: the keys are never tried one after another. The
-script checks the time and everything else that the data says.
+script checks the time and everything else that the data says. When the
+sender signs several parts joined to one text, the script first checks the
+form of the parts, so that the same text cannot be cut in another way.
 
 ```ruby
-# A webhook whose sender signs "timestamp.body" with Ed25519. The location
-# has mruby_enable_read_request_body on.
+# A webhook whose sender signs "timestamp.body" with Ed25519 and sends the
+# signature in base64 with its padding (=). The location has
+# mruby_enable_read_request_body on.
 r = Nginx::Request.new
 time = r.headers_in["X-Example-Timestamp"].to_s
 signature = r.headers_in["X-Example-Signature"].to_s.unpack("m")[0]
+# Digits only: the signature covers the joined text and does not say where the
+# time ends, so a part of the body could be moved into the time. And at most
+# five minutes from now, so that a copy of the request is refused after that.
+unless time =~ /\A[0-9]+\z/ && (Time.now.to_i - time.to_i).abs <= 300
+  Nginx.return Nginx::HTTP_UNAUTHORIZED
+  return
+end
 begin
   $hook_keys.verify "Ed25519", signature, "#{time}.#{r.body}"
 rescue Nginx::Signature::Error
