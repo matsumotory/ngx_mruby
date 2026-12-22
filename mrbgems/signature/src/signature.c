@@ -13,7 +13,8 @@
 // C values and call only OpenSSL.
 //
 // The rules for a token and for the members of a JWK are in
-// mrblib/signature.rb, the readers of untrusted text in text.c.
+// mrblib/signature.rb, the readers of untrusted text in text.c, and what a
+// signed request needs in message.c, fields.c and mrblib/http_message.rb.
 */
 
 #define OPENSSL_API_COMPAT 30000
@@ -34,15 +35,18 @@
 #error "the signature gem of ngx_mruby needs OpenSSL 3.0 or later (EVP_PKEY_fromdata)"
 #endif
 
+#include <math.h>
 #include <string.h>
 
 #include <mruby.h>
 #include <mruby/array.h>
 #include <mruby/class.h>
 #include <mruby/data.h>
+#include <mruby/numeric.h>
 #include <mruby/presym.h>
 #include <mruby/string.h>
 
+#include "message.h"
 #include "text.h"
 
 /* The keys of one Nginx::Signature::Keys; mrblib/signature.rb has the same
@@ -109,6 +113,13 @@ typedef struct {
   /* NULL for a key without an id. */
   char *kid;
   size_t kid_len;
+  /* The SHA-256 thumbprint of the key itself (RFC 7638) in base64url. */
+  char thumbprint[SIG_THUMBPRINT_LEN];
+  /* From when and until when the key may be used, in seconds since the epoch:
+   * the members nbf and exp of the JWK. Only WebBotAuth reads them, whose key
+   * directories have them; RFC 7517 has no such member. */
+  double nbf;
+  double exp;
 } sig_key;
 
 typedef struct {
@@ -374,6 +385,67 @@ static int sig_key_type(EVP_PKEY *pkey)
   return ok ? type : -1;
 }
 
+/* Adds a member of a JWK to the hash of its thumbprint: the text before the
+ * value, and the value in base64url. */
+static int sig_thumbprint_member(EVP_MD_CTX *ctx, const char *name, const unsigned char *value, size_t len)
+{
+  char text[(SIG_RSA_MAX_BITS / 8 * 4 + 2) / 3];
+
+  return EVP_DigestUpdate(ctx, name, strlen(name)) == 1 &&
+         EVP_DigestUpdate(ctx, text, sig_base64url_encode(value, len, text)) == 1;
+}
+
+/* An integer of the key: a coordinate has the bytes of the field, and an integer
+ * of an RSA key (field is 0) none before its first one (RFC 7518, sections
+ * 6.2.1 and 6.3.1). */
+static int sig_thumbprint_bn(EVP_MD_CTX *ctx, const char *name, EVP_PKEY *pkey, const char *param, size_t field)
+{
+  unsigned char bytes[SIG_RSA_MAX_BITS / 8];
+  BIGNUM *bn = NULL;
+  int ok = 0, len;
+
+  if (EVP_PKEY_get_bn_param(pkey, param, &bn) == 1 && BN_num_bytes(bn) <= (int)sizeof(bytes)) {
+    len = BN_bn2binpad(bn, bytes, field > 0 ? (int)field : BN_num_bytes(bn));
+    ok = len >= 0 && sig_thumbprint_member(ctx, name, bytes, (size_t)len);
+  }
+  BN_free(bn);
+  return ok;
+}
+
+/* The SHA-256 thumbprint of a key (RFC 7638, and RFC 8037 for Ed25519): the hash
+ * of its JWK with the required members only, in the order of their names,
+ * without white space. */
+static int sig_key_thumbprint(EVP_MD_CTX *ctx, const EVP_MD *md, sig_key *key)
+{
+  unsigned char x[SIG_ED25519_KEY], hash[SIG_THUMBPRINT_SIZE];
+  const char *crv = sig_key_types[key->type].name;
+  size_t field = sig_key_types[key->type].field, len = sizeof(x);
+  unsigned int hash_len = 0;
+  int ok;
+
+  ok = md != NULL && EVP_DigestInit_ex(ctx, md, NULL) == 1;
+  if (ok && key->type == SIG_KEY_RSA) {
+    ok = sig_thumbprint_bn(ctx, "{\"e\":\"", key->pkey, OSSL_PKEY_PARAM_RSA_E, 0) &&
+         sig_thumbprint_bn(ctx, "\",\"kty\":\"RSA\",\"n\":\"", key->pkey, OSSL_PKEY_PARAM_RSA_N, 0);
+  } else if (ok) {
+    ok = EVP_DigestUpdate(ctx, "{\"crv\":\"", 8) == 1 && EVP_DigestUpdate(ctx, crv, strlen(crv)) == 1;
+    if (ok && key->type == SIG_KEY_ED25519) {
+      ok = EVP_PKEY_get_raw_public_key(key->pkey, x, &len) == 1 &&
+           sig_thumbprint_member(ctx, "\",\"kty\":\"OKP\",\"x\":\"", x, len);
+    } else if (ok) {
+      ok = sig_thumbprint_bn(ctx, "\",\"kty\":\"EC\",\"x\":\"", key->pkey, OSSL_PKEY_PARAM_EC_PUB_X, field) &&
+           sig_thumbprint_bn(ctx, "\",\"y\":\"", key->pkey, OSSL_PKEY_PARAM_EC_PUB_Y, field);
+    }
+  }
+  ok = ok && EVP_DigestUpdate(ctx, "\"}", 2) == 1 && EVP_DigestFinal_ex(ctx, hash, &hash_len) == 1 &&
+       hash_len == sizeof(hash);
+  if (ok) {
+    sig_base64url_encode(hash, sizeof(hash), key->thumbprint);
+  }
+  EVP_MD_CTX_reset(ctx);
+  return ok;
+}
+
 /* The DER form of the ECDSA signature sig, r and s of field bytes each.
  * Returns its length, or 0. */
 static size_t sig_ecdsa_der(const unsigned char *sig, size_t field, unsigned char *der)
@@ -474,6 +546,8 @@ static sig_key *sig_keys_next(mrb_state *mrb, sig_keys *k, mrb_value kid)
     mrb_raise(mrb, E_ARGUMENT_ERROR, "too many keys");
   }
   key = &k->keys[k->len];
+  key->nbf = -INFINITY;
+  key->exp = INFINITY;
   if (!mrb_nil_p(kid)) {
     /* One byte more, so that an empty id is not a NULL. */
     key->kid = mrb_malloc(mrb, (size_t)RSTRING_LEN(kid) + 1);
@@ -506,24 +580,43 @@ static int sig_keys_commit(mrb_state *mrb, sig_keys *k, sig_key *key, EVP_PKEY *
   } else {
     key->sig_len = 2 * sig_key_types[found].field;
   }
+  if (!sig_key_thumbprint(k->ctx, k->md[SIG_SHA256], key)) {
+    /* No keyid is the thumbprint of this key; the others still find it. */
+    memset(key->thumbprint, 0, sizeof(key->thumbprint));
+  }
+  ERR_clear_error();
   k->len++;
   return 1;
 }
 
-/* __add(type, a, b, alg, kid): a key of a JWK. a and b are the bytes of n and
- * e, of x and y, or of x and nil. Returns false for a key that is left out. */
+/* A time of a JWK in seconds, or none when it has no such member. A value that
+ * is no number leaves no time at which the key may be used. */
+static double sig_key_time(mrb_value value, double none, double never)
+{
+  if (mrb_nil_p(value)) {
+    return none;
+  }
+  if (mrb_integer_p(value)) {
+    return (double)mrb_integer(value);
+  }
+  return mrb_float_p(value) ? mrb_float(value) : never;
+}
+
+/* __add(type, a, b, alg, kid, nbf, exp): a key of a JWK. a and b are the bytes of
+ * n and e, of x and y, or of x and nil. Returns false for a key that is left
+ * out. */
 static mrb_value sig_keys_add(mrb_state *mrb, mrb_value self)
 {
   sig_keys *k;
   sig_key *key;
   const sig_alg *alg = NULL;
-  mrb_value type, a, b, alg_name, kid;
+  mrb_value type, a, b, alg_name, kid, nbf, exp;
   EVP_PKEY *pkey;
   const unsigned char *pa, *pb;
   size_t la, lb;
   int t;
 
-  mrb_get_args(mrb, "SSS!S!S!", &type, &a, &b, &alg_name, &kid);
+  mrb_get_args(mrb, "SSS!S!S!oo", &type, &a, &b, &alg_name, &kid, &nbf, &exp);
   k = sig_keys_get(mrb, self);
   for (t = 0; t < SIG_KEY_TYPES; t++) {
     if (strlen(sig_key_types[t].name) == (size_t)RSTRING_LEN(type) &&
@@ -541,6 +634,8 @@ static mrb_value sig_keys_add(mrb_state *mrb, mrb_value self)
     }
   }
   key = sig_keys_next(mrb, k, kid);
+  key->nbf = sig_key_time(nbf, -INFINITY, INFINITY);
+  key->exp = sig_key_time(exp, INFINITY, -INFINITY);
 
   /* No call of mruby until the key is in the set. */
   pa = (const unsigned char *)RSTRING_PTR(a);
@@ -596,6 +691,41 @@ static mrb_value sig_keys_kids(mrb_state *mrb, mrb_value self)
   return ary;
 }
 
+/* Whether sig is a signature of data by the key. */
+static int sig_keys_check(mrb_state *mrb, sig_keys *k, const sig_key *key, const sig_alg *alg, mrb_value sig,
+                          mrb_value data)
+{
+  int ret = sig_check(k, key, alg, (const unsigned char *)RSTRING_PTR(sig), (size_t)RSTRING_LEN(sig),
+                      (const unsigned char *)RSTRING_PTR(data), (size_t)RSTRING_LEN(data));
+
+  /* The next verification starts from an empty context, and nginx must not
+   * find the error of this one when it looks at a TLS connection. */
+  EVP_MD_CTX_reset(k->ctx);
+  ERR_clear_error();
+  if (ret < 0) {
+    mrb_raise(mrb, E_RUNTIME_ERROR, "Nginx::Signature: OpenSSL could not start the verification");
+  }
+  return ret;
+}
+
+static const sig_alg *sig_alg_get(mrb_state *mrb, mrb_value name)
+{
+  const sig_alg *alg;
+
+  mrb_ensure_string_type(mrb, name);
+  alg = sig_alg_find(RSTRING_PTR(name), (size_t)RSTRING_LEN(name));
+  if (alg == NULL) {
+    mrb_raise(mrb, E_ARGUMENT_ERROR, "unknown signature algorithm");
+  }
+  return alg;
+}
+
+static int sig_key_has_kid(const sig_key *key, mrb_value kid)
+{
+  return key->kid != NULL && key->kid_len == (size_t)RSTRING_LEN(kid) &&
+         memcmp(key->kid, RSTRING_PTR(kid), key->kid_len) == 0;
+}
+
 /* __verify(algorithm, signature, data, kid): true, or the reason as a Symbol.
  * Exactly one key may fit: several keys are never tried in turn. */
 static mrb_value sig_keys_verify(mrb_state *mrb, mrb_value self)
@@ -605,18 +735,14 @@ static mrb_value sig_keys_verify(mrb_state *mrb, mrb_value self)
   const sig_alg *alg;
   mrb_value name, sig, data, kid;
   size_t i;
-  int known = 0, ret;
+  int known = 0;
 
   mrb_get_args(mrb, "SSSS!", &name, &sig, &data, &kid);
   k = sig_keys_get(mrb, self);
-  alg = sig_alg_find(RSTRING_PTR(name), (size_t)RSTRING_LEN(name));
-  if (alg == NULL) {
-    mrb_raise(mrb, E_ARGUMENT_ERROR, "unknown signature algorithm");
-  }
+  alg = sig_alg_get(mrb, name);
   for (i = 0; i < k->len; i++) {
     key = &k->keys[i];
-    if (!mrb_nil_p(kid) && (key->kid == NULL || key->kid_len != (size_t)RSTRING_LEN(kid) ||
-                            memcmp(key->kid, RSTRING_PTR(kid), key->kid_len) != 0)) {
+    if (!mrb_nil_p(kid) && !sig_key_has_kid(key, kid)) {
       continue;
     }
     known = 1;
@@ -634,17 +760,75 @@ static mrb_value sig_keys_verify(mrb_state *mrb, mrb_value self)
   if (match == NULL) {
     return mrb_symbol_value(MRB_SYM(key));
   }
+  return sig_keys_check(mrb, k, match, alg, sig, data) ? mrb_true_value() : mrb_symbol_value(MRB_SYM(signature));
+}
 
-  ret = sig_check(k, match, alg, (const unsigned char *)RSTRING_PTR(sig), (size_t)RSTRING_LEN(sig),
-                  (const unsigned char *)RSTRING_PTR(data), (size_t)RSTRING_LEN(data));
-  /* The next verification starts from an empty context, and nginx must not
-   * find the error of this one when it looks at a TLS connection. */
-  EVP_MD_CTX_reset(k->ctx);
-  ERR_clear_error();
-  if (ret < 0) {
-    mrb_raise(mrb, E_RUNTIME_ERROR, "Nginx::Signature: OpenSSL could not start the verification");
+/*
+ * __verify_one_of(algorithms, signature, data, keyid, now, leeway): the index of
+ * the algorithm whose signature this is and the id of the key, or the reason as a
+ * Symbol. A signed request need not name its algorithm: one key and one of the
+ * algorithms have to fit each other, and the signature is verified once.
+ *
+ * Without now, keyid is the id of the key, or nil for any key. With now, keyid is
+ * the thumbprint of the key, and a key before its nbf or after its exp is not
+ * there. The id of the key is returned because a request need not name it. It is
+ * nil for a key without one.
+ */
+static mrb_value sig_keys_verify_one_of(mrb_state *mrb, mrb_value self)
+{
+  sig_keys *k;
+  const sig_key *key, *match = NULL;
+  const sig_alg *alg;
+  mrb_value names, sig, data, keyid, now, id = mrb_nil_value();
+  mrb_float at = 0, leeway;
+  mrb_int a, found = 0;
+  size_t i;
+  int known = 0;
+
+  mrb_get_args(mrb, "ASSS!of", &names, &sig, &data, &keyid, &now, &leeway);
+  k = sig_keys_get(mrb, self);
+  if (!mrb_nil_p(now)) {
+    at = mrb_as_float(mrb, now);
   }
-  return ret ? mrb_true_value() : mrb_symbol_value(MRB_SYM(signature));
+  for (i = 0; i < k->len; i++) {
+    key = &k->keys[i];
+    if (mrb_nil_p(now)) {
+      if (!mrb_nil_p(keyid) && !sig_key_has_kid(key, keyid)) {
+        continue;
+      }
+    } else if (mrb_nil_p(keyid) || RSTRING_LEN(keyid) != SIG_THUMBPRINT_LEN ||
+               memcmp(RSTRING_PTR(keyid), key->thumbprint, SIG_THUMBPRINT_LEN) != 0 || !(at + leeway >= key->nbf) ||
+               !(at - leeway < key->exp)) {
+      continue;
+    }
+    known = 1;
+    for (a = 0; a < RARRAY_LEN(names); a++) {
+      alg = sig_alg_get(mrb, RARRAY_PTR(names)[a]);
+      if (key->type != alg->type || (key->alg != NULL && key->alg != alg)) {
+        continue;
+      }
+      if (match != NULL) {
+        return mrb_symbol_value(match == key ? MRB_SYM(algorithm) : MRB_SYM(key));
+      }
+      match = key;
+      found = a;
+    }
+  }
+  if (!known) {
+    return mrb_symbol_value(MRB_SYM(unknown_key));
+  }
+  if (match == NULL) {
+    return mrb_symbol_value(MRB_SYM(key));
+  }
+  if (!sig_keys_check(mrb, k, match, sig_alg_get(mrb, RARRAY_PTR(names)[found]), sig, data)) {
+    return mrb_symbol_value(MRB_SYM(signature));
+  }
+  if (!mrb_nil_p(now)) {
+    id = mrb_str_new(mrb, match->thumbprint, SIG_THUMBPRINT_LEN);
+  } else if (match->kid != NULL) {
+    id = mrb_str_new(mrb, match->kid, (mrb_int)match->kid_len);
+  }
+  return mrb_assoc_new(mrb, mrb_int_value(mrb, found), id);
 }
 
 static mrb_value sig_keys_initialize_copy(mrb_state *mrb, mrb_value self)
@@ -728,7 +912,7 @@ static mrb_value sig_jwt_header(mrb_state *mrb, mrb_value self)
 
 /* __algorithm(name): whether the OpenSSL of the process provides the
  * algorithm, or nil when the gem does not know the name. */
-static mrb_value sig_jwt_algorithm(mrb_state *mrb, mrb_value self)
+static mrb_value sig_algorithm(mrb_state *mrb, mrb_value self)
 {
   mrb_value name;
   const sig_alg *alg;
@@ -765,9 +949,10 @@ void mrb_mruby_ngx_signature_gem_init(mrb_state *mrb)
   mrb_define_method(mrb, keys, "kids", sig_keys_kids, MRB_ARGS_NONE());
   mrb_define_private_method(mrb, keys, "initialize_copy", sig_keys_initialize_copy, MRB_ARGS_REQ(1));
   mrb_define_private_method(mrb, keys, "__open", sig_keys_open, MRB_ARGS_NONE());
-  mrb_define_private_method(mrb, keys, "__add", sig_keys_add, MRB_ARGS_REQ(5));
+  mrb_define_private_method(mrb, keys, "__add", sig_keys_add, MRB_ARGS_REQ(7));
   mrb_define_private_method(mrb, keys, "__add_pem", sig_keys_add_pem, MRB_ARGS_REQ(2));
   mrb_define_private_method(mrb, keys, "__verify", sig_keys_verify, MRB_ARGS_REQ(4));
+  mrb_define_private_method(mrb, keys, "__verify_one_of", sig_keys_verify_one_of, MRB_ARGS_REQ(6));
   mrb_define_private_method(mrb, keys, "__base64url", sig_base64url, MRB_ARGS_REQ(1));
   mrb_define_private_method(mrb, keys, "__json_object?", sig_json_object_p, MRB_ARGS_REQ(1));
 
@@ -775,7 +960,11 @@ void mrb_mruby_ngx_signature_gem_init(mrb_state *mrb)
   mrb_define_private_method(mrb, jwt, "__base64url", sig_base64url, MRB_ARGS_REQ(1));
   mrb_define_private_method(mrb, jwt, "__json_object?", sig_json_object_p, MRB_ARGS_REQ(1));
   mrb_define_private_method(mrb, jwt, "__header", sig_jwt_header, MRB_ARGS_REQ(1));
-  mrb_define_private_method(mrb, jwt, "__algorithm", sig_jwt_algorithm, MRB_ARGS_REQ(1));
+  mrb_define_private_method(mrb, jwt, "__algorithm", sig_algorithm, MRB_ARGS_REQ(1));
+
+  sig_message_init(mrb, signature);
+  mrb_define_private_method(mrb, mrb_class_get_under(mrb, signature, "HTTPMessage"), "__algorithm", sig_algorithm,
+                            MRB_ARGS_REQ(1));
 }
 
 void mrb_mruby_ngx_signature_gem_final(mrb_state *mrb)

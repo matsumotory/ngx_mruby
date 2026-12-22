@@ -77,6 +77,28 @@ int sig_base64url_decode(const unsigned char *in, size_t len, unsigned char *out
   return 1;
 }
 
+size_t sig_base64url_encode(const unsigned char *in, size_t len, char *out)
+{
+  static const char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+  uint32_t bits;
+  size_t i, n = 0;
+
+  for (i = 0; i < len; i += 3) {
+    bits = (uint32_t)in[i] << 16;
+    bits |= i + 1 < len ? (uint32_t)in[i + 1] << 8 : 0;
+    bits |= i + 2 < len ? in[i + 2] : 0;
+    out[n++] = alphabet[bits >> 18];
+    out[n++] = alphabet[bits >> 12 & 0x3f];
+    if (i + 1 < len) {
+      out[n++] = alphabet[bits >> 6 & 0x3f];
+    }
+    if (i + 2 < len) {
+      out[n++] = alphabet[bits & 0x3f];
+    }
+  }
+  return n;
+}
+
 /* JSON */
 
 typedef struct {
@@ -148,9 +170,7 @@ static int32_t json_hex4(const unsigned char *p)
   return v;
 }
 
-/* The length of the UTF-8 sequence at p, or 0: no overlong form, no
- * surrogate, nothing above U+10FFFF (RFC 3629, section 4). */
-static size_t utf8_len(const unsigned char *p, const unsigned char *end)
+size_t sig_utf8_len(const unsigned char *p, const unsigned char *end)
 {
   unsigned char c = p[0], low = 0x80, high = 0xbf;
   size_t n, i;
@@ -199,7 +219,7 @@ static int json_string(json_reader *r, json_name *raw, int *escaped)
       return 0;
     }
     if (*p >= 0x80) {
-      n = utf8_len(p, r->end);
+      n = sig_utf8_len(p, r->end);
       if (n == 0) {
         return 0;
       }

@@ -1139,6 +1139,264 @@ static mrb_value ngx_mrb_get_request_store(mrb_state *mrb, mrb_value self)
   return store->hash;
 }
 
+/*
+ * What Nginx::Signature::HTTPMessage reads of a request (sections 3.4 and 4.5 of
+ * docs/proposals/archive/signature-verification.md): the values that a signature
+ * of RFC 9421 covers, as nginx received them.
+ *
+ * r->uri, r->args, r->unparsed_uri and r->request_line do not do for it: nginx
+ * decodes and merges the first, and a directive or a method of Nginx::Request
+ * changes each of them. What nginx's parsers leave in r->uri_start, r->uri_end,
+ * r->schema_start, r->host_start and r->host_end stays, for every version of
+ * HTTP. The methods are no part of the documented API.
+ */
+static ngx_http_request_t *ngx_mrb_received_request(mrb_state *mrb)
+{
+  ngx_http_request_t *r = NGX_MRB_REQUEST_ANY(mrb);
+
+  /* A subrequest has a URI of its own, which nobody signed. */
+  if (r != r->main) {
+    mrb_raise(mrb, E_RUNTIME_ERROR, "Nginx::Signature: the signature of a request is not verified in a subrequest");
+  }
+  return r;
+}
+
+#define NGX_MRB_NO_TARGET "Nginx::Signature: nginx does not have the target of this request"
+
+/* CONNECT of HTTP/1.1 names a host and a port and no URI. The method itself can
+ * have been changed. */
+static ngx_flag_t ngx_mrb_received_connect(ngx_http_request_t *r)
+{
+  return r->http_version < NGX_HTTP_VERSION_20 && r->host_start != NULL && r->schema_start == NULL;
+}
+
+/* The target without a scheme and an authority before it: "/a?b", "?b" or "". */
+static void ngx_mrb_received_target(mrb_state *mrb, ngx_http_request_t *r, ngx_str_t *target)
+{
+  /* When nginx ends a request early (r->terminated), it stores something else in
+   * these two fields (ngx_http_ephemeral), and then a log handler runs. A log
+   * handler also runs for a request line that nginx could not read to its end. */
+  if (r->terminated || r->uri_start == NULL || r->uri_end == NULL || r->uri_end < r->uri_start) {
+    mrb_raise(mrb, E_RUNTIME_ERROR, NGX_MRB_NO_TARGET);
+  }
+  target->data = r->uri_start;
+  target->len = r->uri_end - r->uri_start;
+  if (r->http_version < NGX_HTTP_VERSION_20 && r->schema_start != NULL && r->uri_start < r->host_end) {
+    /* "http://host" without a path: nginx takes a "/" of "http://" for it. */
+    target->len = 0;
+  }
+}
+
+static ngx_int_t ngx_mrb_received_https(ngx_http_request_t *r, mrb_value scheme)
+{
+  if (!mrb_nil_p(scheme)) {
+    return RSTRING_LEN(scheme) == 5;
+  }
+#if (NGX_HTTP_SSL)
+  return r->connection->ssl != NULL;
+#else
+  return 0;
+#endif
+}
+
+/* The authority in lower case and without the default port of the scheme, or
+ * nil. */
+static mrb_value ngx_mrb_received_authority(mrb_state *mrb, ngx_http_request_t *r, ngx_int_t https)
+{
+  ngx_str_t authority;
+  const char *port = https ? ":443" : ":80";
+  size_t port_len = ngx_strlen(port);
+  mrb_value value;
+
+  if (r->host_start != NULL && r->host_end != NULL) {
+    authority.data = r->host_start;
+    authority.len = r->host_end - r->host_start;
+  } else if (r->headers_in.host != NULL) {
+    authority = r->headers_in.host->value;
+  } else {
+    return mrb_nil_value();
+  }
+  if (authority.len > port_len && ngx_memcmp(authority.data + authority.len - port_len, port, port_len) == 0) {
+    authority.len -= port_len;
+  } else if (authority.len > 0 && authority.data[authority.len - 1] == ':') {
+    authority.len--;
+  }
+  value = mrb_str_new(mrb, (const char *)authority.data, authority.len);
+  ngx_strlow((u_char *)RSTRING_PTR(value), authority.data, authority.len);
+  return value;
+}
+
+/*
+ * __received(name, scheme): the value of a derived component of RFC 9421
+ * (section 2.2), nil when the request does not have it, and false for a name
+ * that is not supported. scheme is that of the client when TLS ends in front of
+ * this nginx, or nil for the one of the connection.
+ */
+static mrb_value ngx_mrb_request_received(mrb_state *mrb, mrb_value self)
+{
+  ngx_http_request_t *r;
+  ngx_str_t name, target, path, query;
+  mrb_value name_arg, scheme, value;
+  ngx_int_t https;
+  u_char *p;
+
+#define NGX_MRB_RECEIVED_IS(text) (name.len == sizeof(text) - 1 && ngx_memcmp(name.data, text, sizeof(text) - 1) == 0)
+
+  mrb_get_args(mrb, "SS!", &name_arg, &scheme);
+  r = ngx_mrb_received_request(mrb);
+  name.data = (u_char *)RSTRING_PTR(name_arg);
+  name.len = RSTRING_LEN(name_arg);
+  https = ngx_mrb_received_https(r, scheme);
+
+  if (NGX_MRB_RECEIVED_IS("@method")) {
+    return mrb_str_new(mrb, (const char *)r->method_name.data, r->method_name.len);
+  }
+  if (NGX_MRB_RECEIVED_IS("@scheme")) {
+    return https ? mrb_str_new_lit(mrb, "https") : mrb_str_new_lit(mrb, "http");
+  }
+  if (NGX_MRB_RECEIVED_IS("@authority")) {
+    return ngx_mrb_received_authority(mrb, r, https);
+  }
+  if (NGX_MRB_RECEIVED_IS("@status")) {
+    /* of a response */
+    return mrb_nil_value();
+  }
+  if (!NGX_MRB_RECEIVED_IS("@request-target") && !NGX_MRB_RECEIVED_IS("@target-uri") && !NGX_MRB_RECEIVED_IS("@path") &&
+      !NGX_MRB_RECEIVED_IS("@query")) {
+    return mrb_false_value();
+  }
+
+  if (ngx_mrb_received_connect(r)) {
+    if (r->host_end == NULL || r->host_end < r->host_start) {
+      mrb_raise(mrb, E_RUNTIME_ERROR, NGX_MRB_NO_TARGET);
+    }
+    return NGX_MRB_RECEIVED_IS("@request-target")
+               ? mrb_str_new(mrb, (const char *)r->host_start, r->host_end - r->host_start)
+               : mrb_nil_value();
+  }
+  ngx_mrb_received_target(mrb, r, &target);
+  if (NGX_MRB_RECEIVED_IS("@request-target")) {
+    if (r->http_version < NGX_HTTP_VERSION_20 && r->schema_start != NULL) {
+      p = target.len > 0 ? target.data + target.len : r->host_end;
+      return mrb_str_new(mrb, (const char *)r->schema_start, p - r->schema_start);
+    }
+    return mrb_str_new(mrb, (const char *)target.data, target.len);
+  }
+
+  path = target;
+  p = target.len > 0 ? ngx_strlchr(target.data, target.data + target.len, '?') : NULL;
+  if (p != NULL) {
+    path.len = p - target.data;
+    query.data = p;
+    query.len = target.len - path.len;
+  } else {
+    ngx_str_null(&query);
+  }
+  if (path.len == 0) {
+    ngx_str_set(&path, "/");
+  }
+  if (NGX_MRB_RECEIVED_IS("@path")) {
+    return mrb_str_new(mrb, (const char *)path.data, path.len);
+  }
+  if (NGX_MRB_RECEIVED_IS("@query")) {
+    return query.len > 0 ? mrb_str_new(mrb, (const char *)query.data, query.len) : mrb_str_new_lit(mrb, "?");
+  }
+
+  value = ngx_mrb_received_authority(mrb, r, https);
+  if (mrb_nil_p(value)) {
+    return value;
+  }
+  scheme = https ? mrb_str_new_lit(mrb, "https://") : mrb_str_new_lit(mrb, "http://");
+  mrb_str_cat_str(mrb, scheme, value);
+  mrb_str_cat(mrb, scheme, (const char *)path.data, path.len);
+  return query.len > 0 ? mrb_str_cat(mrb, scheme, (const char *)query.data, query.len) : scheme;
+
+#undef NGX_MRB_RECEIVED_IS
+}
+
+/* __received_field(name): the value of a header field of the request as RFC 9421
+ * (section 2.1) writes it, without white space at both ends, and the lines of a
+ * field that comes several times joined. nil when there is no such field. */
+static mrb_value ngx_mrb_request_received_field(mrb_state *mrb, mrb_value self)
+{
+  ngx_http_request_t *r;
+  ngx_list_part_t *part;
+  ngx_table_elt_t *header;
+  ngx_str_t line;
+  ngx_uint_t i;
+  mrb_value name, value = mrb_nil_value();
+
+  mrb_get_args(mrb, "S", &name);
+  r = ngx_mrb_received_request(mrb);
+  for (part = &r->headers_in.headers.part; part != NULL; part = part->next) {
+    header = part->elts;
+    for (i = 0; i < part->nelts; i++) {
+      if (header[i].key.len != (size_t)RSTRING_LEN(name) ||
+          ngx_strncasecmp(header[i].key.data, (u_char *)RSTRING_PTR(name), header[i].key.len) != 0) {
+        continue;
+      }
+      line = header[i].value;
+      while (line.len > 0 && (line.data[0] == ' ' || line.data[0] == '\t')) {
+        line.data++;
+        line.len--;
+      }
+      while (line.len > 0 && (line.data[line.len - 1] == ' ' || line.data[line.len - 1] == '\t')) {
+        line.len--;
+      }
+      if (mrb_nil_p(value)) {
+        value = mrb_str_new(mrb, (const char *)line.data, line.len);
+      } else {
+        mrb_str_cat_lit(mrb, value, ", ");
+        mrb_str_cat(mrb, value, (const char *)line.data, line.len);
+      }
+    }
+  }
+  return value;
+}
+
+/* __received_body(read): the body of the request, with any method, or nil when
+ * nginx wrote it to a temporary file: a file is not read while requests are
+ * served. Without read, true in place of the body. */
+static mrb_value ngx_mrb_request_received_body(mrb_state *mrb, mrb_value self)
+{
+  ngx_http_request_t *r;
+  ngx_http_request_body_t *rb;
+  ngx_chain_t *cl;
+  mrb_bool read;
+  mrb_value body;
+  size_t len = 0;
+
+  mrb_get_args(mrb, "b", &read);
+  r = ngx_mrb_received_request(mrb);
+  rb = r->request_body;
+  if (rb == NULL) {
+    mrb_raise(mrb, E_RUNTIME_ERROR,
+              "Nginx::Signature: the request body has not been read (mruby_enable_read_request_body on reads it)");
+  }
+  if (r->request_body_no_buffering) {
+    /* rb->bufs has what nginx has not sent yet: nothing at the end */
+    mrb_raise(mrb, E_RUNTIME_ERROR,
+              "Nginx::Signature: nginx did not keep the request body (proxy_request_buffering off)");
+  }
+  if (!rb->last_saved && (rb->rest > 0 || r->headers_in.chunked)) {
+    mrb_raise(mrb, E_RUNTIME_ERROR, "Nginx::Signature: the request body is not complete");
+  }
+  for (cl = rb->bufs; cl != NULL; cl = cl->next) {
+    if (cl->buf->in_file) {
+      return mrb_nil_value();
+    }
+    len += cl->buf->last - cl->buf->pos;
+  }
+  if (!read) {
+    return mrb_true_value();
+  }
+  body = mrb_str_new_capa(mrb, len);
+  for (cl = rb->bufs; cl != NULL; cl = cl->next) {
+    mrb_str_cat(mrb, body, (const char *)cl->buf->pos, cl->buf->last - cl->buf->pos);
+  }
+  return body;
+}
+
 void ngx_mrb_request_class_init(mrb_state *mrb, struct RClass *class)
 {
   struct RClass *class_request;
@@ -1167,6 +1425,9 @@ void ngx_mrb_request_class_init(mrb_state *mrb, struct RClass *class)
 
   mrb_define_method(mrb, class_request, "sub_request?", ngx_mrb_sub_request_check, MRB_ARGS_NONE());
   mrb_define_method(mrb, class_request, "store", ngx_mrb_get_request_store, MRB_ARGS_NONE());
+  mrb_define_method(mrb, class_request, "__received", ngx_mrb_request_received, MRB_ARGS_REQ(2));
+  mrb_define_method(mrb, class_request, "__received_field", ngx_mrb_request_received_field, MRB_ARGS_REQ(1));
+  mrb_define_method(mrb, class_request, "__received_body", ngx_mrb_request_received_body, MRB_ARGS_REQ(1));
 
   mrb_define_method(mrb, class_request, "hostname", ngx_mrb_get_request_var_hostname, MRB_ARGS_NONE());
   mrb_define_method(mrb, class_request, "authority", ngx_mrb_get_request_var_authority, MRB_ARGS_NONE());
