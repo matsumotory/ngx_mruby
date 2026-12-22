@@ -3,16 +3,18 @@
 Status: in progress, for (d) of step 9 of section 6 of
 [the v3 plan](v3-plan.md), which item 20 of section 7 decided on
 2026-12-20. The form of the API (section 3) and the choices of section 5 are
-agreed. The first of the three pull requests of section 8 is on `next`:
-`Nginx::Signature::Keys` and `Nginx::Signature::JWT`, with
-[the reference](../class_and_method/README.md#nginxsignature-module) and
-[the guide](../guides/verify-tokens.md). `RemoteKeys`, `HTTPMessage` and
-`WebBotAuth` are not implemented; what this document says about them is the
-design.
+agreed. The first two of the three pull requests of section 8 are on `next`:
+`Nginx::Signature::Keys` and `Nginx::Signature::JWT`, and
+`Nginx::Signature::RemoteKeys`, with
+[the reference](../class_and_method/README.md#nginxsignature-module) and the
+guides [Verify access tokens in nginx](../guides/verify-tokens.md) and
+[Authorize MCP tools per tenant](../guides/mcp-tool-authorization.md).
+`HTTPMessage` and `WebBotAuth` are not implemented; what this document says
+about them is the design.
 
-Next step: the second pull request of section 8, `RemoteKeys` with its test
-of section 7 (10) and the guide of the MCP tools. It builds on the options of
-`Nginx::Async::HTTP.sub_request`, (b) of the same step, which are on `next`.
+Next step: the third pull request of section 8, `HTTPMessage` and
+`WebBotAuth`, with their tests of section 7 (1, 3, 4, 11 to 13) and the guide
+for signed agents.
 
 ## 1. What it is for
 
@@ -113,7 +115,7 @@ Everything of this section is new, under `Nginx::Signature`.
 |---|---|---|---|
 | `Nginx::Signature::Keys` | a set of public keys, parsed once; verifies one signature over bytes | HTTP and stream | on `next` |
 | `Nginx::Signature::JWT` | the rules for a token | HTTP and stream | on `next` |
-| `Nginx::Signature::RemoteKeys` | a JWK Set that a location serves, fetched again when it is old | HTTP | planned |
+| `Nginx::Signature::RemoteKeys` | a JWK Set that a location serves, fetched again when it is old | HTTP | on `next` |
 | `Nginx::Signature::HTTPMessage` | the rules for a request signed with RFC 9421 | HTTP | planned |
 | `Nginx::Signature::WebBotAuth` | `HTTPMessage` with the rules of Web Bot Auth and a list of agents | HTTP | planned |
 
@@ -124,12 +126,13 @@ the signature and every rule hold, and raises otherwise.
 
 ### 3.1 A JWT
 
-The sample takes the keys from `RemoteKeys`; with `Keys.load` in its place,
-it works on `next` today.
+The sample takes the keys from `RemoteKeys`; `Keys.load` in its place reads
+them from a file.
 
 ```nginx
 http {
     mruby_shared_dict signature_keys 256k;
+    proxy_cache_path /var/cache/nginx/signature_keys keys_zone=signature_keys_cache:1m;
 
     mruby_init_code '
         $tokens = Nginx::Signature::JWT.new(
@@ -151,13 +154,17 @@ http {
         location = /_jwks {
             internal;
             proxy_pass https://auth.example.com/jwks.json;
-            proxy_pass_request_headers off;
+            proxy_ignore_client_abort on;
             proxy_ssl_server_name on;
             proxy_ssl_verify on;
             proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
             proxy_connect_timeout 2s;
             proxy_read_timeout 2s;
+            proxy_next_upstream_timeout 3s;
             subrequest_output_buffer_size 64k;
+            proxy_cache signature_keys_cache;
+            proxy_cache_valid 200 10s;
+            proxy_ignore_headers Cache-Control Expires Set-Cookie Vary;
         }
 
         location /mcp {
@@ -245,9 +252,12 @@ stale: 86400, wait: 2000)`:
 | `location` | An `internal` location of the server, which names the URL with `proxy_pass`. The set is stored under this name, so two sets in one dictionary need two names, also in two servers. |
 | `dict` | The name of an `mruby_shared_dict`. |
 | `max_age:` | Seconds after which the set is fetched again. |
-| `retry_after:` | The shortest time between two fetches, for an unknown `kid` and after a failure. |
-| `stale:` | Seconds for which the set stays in use when fetching it fails. |
-| `wait:` | Milliseconds that a request waits for the first set while another request fetches it. |
+| `retry_after:` | The time after a fetch, good or not, in which there is no other (4.4). |
+| `stale:` | Seconds after `max_age` for which the set stays in use while no new one can be fetched. |
+| `wait:` | Milliseconds that a request that has no key for its token waits while another request fetches the set. |
+
+`RemoteKeys#verify(algorithm, signature, data, kid = nil)` is that of `Keys`
+(3.3), and is what `JWT` calls.
 
 ### 3.3 An Ed25519 signature over bytes
 
@@ -362,7 +372,7 @@ server {
     location = /_agents/example {
         internal;
         proxy_pass https://agent.example/.well-known/http-message-signatures-directory;
-        proxy_pass_request_headers off;
+        proxy_ignore_client_abort on;
         proxy_ssl_server_name on;
         proxy_ssl_verify on;
         proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
@@ -419,7 +429,7 @@ In addition to `HTTPMessage`:
 Nginx::Signature::Error < StandardError   #reason, a Symbol
   Nginx::Signature::Invalid               the token or signature is refused
   Nginx::Signature::Unverified            what is known here cannot judge it
-  Nginx::Signature::Unavailable           the keys could not be had
+  Nginx::Signature::Unavailable           there are no keys
 ```
 
 | Class | `reason` |
@@ -428,8 +438,8 @@ Nginx::Signature::Error < StandardError   #reason, a Symbol
 | `Unverified` | `:unknown_key`, `:unknown_agent`, `:unsupported` (a component or parameter that section 6 leaves out) |
 | `Unavailable` | `:no_keys` |
 
-The reasons from `:coverage` to `:digest`, `:unknown_agent`, `:unsupported`
-and `:no_keys` come with the planned classes. Until then, nothing raises
+The reasons from `:coverage` to `:digest`, `:unknown_agent` and
+`:unsupported` come with the planned classes. Only `RemoteKeys` raises
 `Unavailable`.
 
 The three classes are the three outcomes that a policy treats differently.
@@ -577,39 +587,100 @@ The pitfalls of RFC 8725 and of its successor draft, and what stops each:
 
 ### 4.4 A JWK Set from a URL
 
-The dictionary holds, for each location, the text of the set, a version
-and the times of the last success and the last attempt. Each worker holds
-the parsed keys with their version.
+The dictionary holds three entries for each location: the text of the set,
+the time at which its fetch began, and the entry of the fetch. The time is the
+version of the set as well. Each worker holds the parsed keys with their time.
 
-1. `verify` reads the version from the dictionary. When it differs from
-   that of the worker, the worker parses the new text once.
-2. When the set is older than `max_age`, or the `kid` is not in it, and
-   the last attempt is at least `retry_after` ago, one request of all
-   workers takes a lock (`incr` of a key with a time to live of a few
-   seconds returns 1) and fetches. The others go on with the keys that
-   they have.
+1. `verify` reads the time from the dictionary. When it differs from that
+   of the worker, the worker reads the text, and parses it once unless it is
+   the text that it has.
+2. When there is no set, when the set is older than `max_age`, or when the
+   `kid` is not in it, the request adds 1 to the entry of the fetch
+   (`incr`, which gives a new entry 5 seconds to live), once. The one request
+   of all workers that gets 1 fetches. When it has ended, with or without a new
+   set, it sets the entry to a number far below 0 for `retry_after`. A
+   request that gets such a number does not fetch, and one that gets more
+   than 1 knows that another request is fetching now.
 3. The request that fetches waits in `sub_request`, as any subrequest:
    the worker serves others meanwhile. The call sets its own headers
    (part (b) of step 9), so nothing of the client reaches the key server.
 4. Only status 200 with a body that `Keys.new` accepts replaces the set.
    Every other outcome keeps the old one, up to `stale`, and logs an
-   error with the name of the location and the status.
-5. When there is no set yet, the other requests wait in
-   `Nginx::Async.sleep`, up to `wait`, and then raise `Unavailable`.
+   error with the name of the location and the reason. So a key that the
+   issuer has withdrawn is accepted until a new set with a key that can be
+   used has been fetched, for `max_age` and `stale` at most: an answer 200
+   with no keys, or with keys of unsupported types only, does not remove it,
+   because a broken answer of the issuer would otherwise refuse every token.
+   A restart of nginx drops the keys. A fetch that lasts longer than 5 seconds
+   can end after a later one: its response is not used when the dictionary has
+   a set whose fetch began later, and the entry of the fetch stays as the later
+   one has left it.
+5. While another request fetches, a request that has a key for its token,
+   from a set older than `max_age`, goes on with it. One that has none,
+   because there is no set or none of its keys has the `kid`, waits in
+   `Nginx::Async.sleep`, up to `wait`, for the new set. It only reads the entry
+   of the fetch, and goes on when the fetch has ended or the entry has expired;
+   it never fetches itself. Without a set after that, it raises `Unavailable`.
 
-An unknown `kid` therefore costs at most one fetch per `retry_after` for
-all workers, whatever a client sends, and no verification. A client that
-closes its connection during the fetch leaves only the lock, which ends by
-itself. A response above `subrequest_output_buffer_size` ends the request
-that fetched it (section 2), so the sample sets 64k, the limit of `Keys`.
+An unknown `kid` therefore costs one fetch per `retry_after` for all workers,
+whatever a client sends as `kid`, and no verification.
+
+**A fetch that does not end.** The last step of 2 is missing when no Ruby code
+of the request runs after the fetch:
+
+- The response is above `subrequest_output_buffer_size` (section 2). The
+  samples set it to 64k, the limit of `Keys`.
+- The client of an HTTP/1.1 request closed its connection, and the location does
+  not have `proxy_ignore_client_abort on`, which the samples have.
+- The client canceled an HTTP/2 request, or closed its HTTP/2 or HTTP/3
+  connection. nginx 1.31.11 receives the response of the subrequest and then ends
+  the request, also with `proxy_ignore_client_abort on`.
+
+The entry of the fetch then ends by itself after its 5 seconds. A client can
+cancel requests on purpose, so three things keep it from holding a new set back:
+
+- The location has a cache of 10 seconds. The response of the canceled fetch is
+  in it, so the first request that comes 5 to 10 seconds after that fetch began
+  gets it without a wait for the network, in the same event of nginx. A cancel
+  that follows this request comes after its fetch has ended.
+- A request that waits does not fetch (step 5). A canceled request goes on after
+  `Nginx::Async.sleep`, but nginx ends it after a subrequest, also after one that
+  the cache answers.
+- The timeouts of the location are below the 5 seconds.
+
+Without the cache, a client that sent about 20 or 70 requests per second and
+canceled them kept a withdrawn key in use, and the first set away, for the whole
+40 seconds of each run, although another client asked for the set all the time.
+With the cache and waiting requests that can fetch, a new set took 20 and 40
+seconds in two runs with canceled requests only. With the cache and waiting
+requests that do not fetch, it was there after 4.9 to 5.2 seconds in 12 runs,
+for a withdrawn key and for the first set, with about 20 to 130 canceled
+requests per second and one request to the issuer. What is left:
+
+- For these 5 seconds, a withdrawn key stays in use, and without a set `verify`
+  raises `Unavailable`.
+- When no request comes in the second 5 seconds, the next fetch goes to the
+  issuer and can be canceled again. When a client sends the only requests, it
+  can thus go on using a withdrawn key for up to about half of the time, until
+  the set is `max_age` and `stale` old.
+- A handler that waits before it calls `verify` calls it for canceled requests as
+  well, and the cache does not help. The reference says to call `verify` first.
+
+The requests with an unknown `kid` wait for a fetch that has started, instead
+of being refused at once, because a new key of the issuer arrives this way:
+when it starts to sign with the key, many requests bring the new `kid` at the
+same time, and all but the one that fetches would get 401 for a good token.
 
 In a handler that cannot wait for a subrequest (`mruby_set`, log handlers,
-filters), `RemoteKeys` uses the keys that are there and raises
-`Unavailable` when there are none.
+filters, the handler of the TLS handshake, and a block that a method in C
+calls), `RemoteKeys` uses the keys that are there and raises `Unavailable`
+when there are none. It takes its entry of the fetch away again, so that the
+next request can fetch.
 
 The URL is in the configuration, so a client cannot choose where nginx
-connects. nginx does not follow redirects for `proxy_pass`, resolves and
-verifies the host, and bounds the time.
+connects. nginx does not follow redirects for `proxy_pass`, verifies the host,
+and bounds the time. It resolves the name only when it reads its configuration,
+unless the location names an `upstream` whose `server` has `resolve`.
 
 ### 4.5 A signed request
 
@@ -796,7 +867,9 @@ of its form.
 
 `proxy_cache` on the location could hold the text as well. It was not
 chosen, because each worker still has to learn that the text changed, and
-a fetch for an unknown `kid` has to go around that cache under a limit.
+a fetch for an unknown `kid` has to go around that cache under a limit. The
+location has a cache for another reason, the fetches of canceled requests
+(4.4), and only for 10 seconds, less than `retry_after`.
 
 ### 5.6 The operator lists the agents
 
@@ -874,8 +947,10 @@ the TLS cases do; the repository holds none, also not those of an RFC.
 `test/signature/vectors.rb` runs 1 and 2, without the thumbprints of 1, which
 come with `WebBotAuth`; and `test/signature/random_inputs.rb` gives the random
 inputs of 16 to the code for base64url and JSON
-([docs/test](../test/README.md#published-vectors-for-nginxsignature)). The
-others wait for the planned classes.
+([docs/test](../test/README.md#published-vectors-for-nginxsignature)).
+`test/t/cases/signature_remote_keys.rb` runs 10 and the part of `RemoteKeys` of
+15, with two workers and two reloads in a mode of
+`test/t/cases/_workers.rb`. The others wait for the planned classes.
 
 With the published vectors, a script that downloads them by URL, compares
 their SHA-256, runs them, and skips when it cannot reach the site:
@@ -917,10 +992,16 @@ In the suite, over HTTP with real answers:
 10. `RemoteKeys`, with a key server that counts its requests: one fetch
     for 50 requests at once and two workers at the start; no second fetch
     until `max_age`; a new key is found by its `kid`; 1000 unknown ids
-    cause one fetch in `retry_after`; 500, a timeout, broken JSON and a
-    redirect keep the old keys, and `Unavailable` comes after `stale`; a
+    cause one fetch in `retry_after`; requests that bring the `kid` of a new
+    key at the same time all pass with one fetch; 500, a timeout, broken JSON,
+    a redirect, and a set with no keys or none that can be used keep the old
+    keys, and `Unavailable` comes after `stale`; a
     client that closes its connection during the fetch does not stop the
-    next request; a set above `subrequest_output_buffer_size` leaves the old
+    next request, and with `proxy_ignore_client_abort` the fetch itself; a
+    client that goes on canceling HTTP/2 requests keeps neither the first set
+    away nor a withdrawn key in use; of two fetches at a time, the set of the
+    one that began later stays; a
+    set above `subrequest_output_buffer_size` leaves the old
     keys in use for the other requests; the key server sees no
     `Authorization` and no `Cookie`.
 11. `HTTPMessage` over HTTP/1.1, HTTP/2 and HTTP/3: a target with percent
@@ -958,7 +1039,7 @@ with its tests, reference, Japanese text and release notes:
    [Verify access tokens in nginx](../guides/verify-tokens.md). It needs
    nothing of the other parts of step 9. Done.
 2. `RemoteKeys`, after part (b) of step 9, with the guide of MCP tools
-   changed from its stand-in to a token that the gateway verifies.
+   changed from its stand-in to a token that the gateway verifies. Done.
 3. `HTTPMessage` and `WebBotAuth`, with a guide for signed agents.
 
 Documentation:
@@ -1063,5 +1144,3 @@ Not confirmed:
 - Which algorithms a validated FIPS module approves.
 - Whether the agents that announce Web Bot Auth sign as their pages say;
   no signed request of theirs was examined.
-- How a client that closes its connection during the fetch of 4.4 ends the
-  subrequest. Test 10 decides it.

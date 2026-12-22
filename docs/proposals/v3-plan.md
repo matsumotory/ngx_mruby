@@ -620,7 +620,7 @@ v3.0.0):
 | Ruby balancer API: `mruby_upstream_balancer` in `upstream {}`, on the peer hook, chooses the peer and rebuilds the request headers for each attempt. When it exists, the documentation of `Nginx::Upstream#server=` and `Nginx::Stream::Connection#upstream_server=` points at it for a script that chooses a server per request (the decision of 2026-10-30 in [the proposal on these setters](archive/upstream-server-setters.md#4-questions-for-the-owner-with-recommendations)). serves: [`llm-api-fallback`](edge-control.md#llm-api-fallback). | Another credential of the same provider on a retry inside one location. A fallback to another provider on 529 does not need it: 529 is not a `proxy_next_upstream` status, and `error_page 529 = @name` sends the request to a named location with its own credential, Host and SNI. | C | additive | after v3.0.0, unless the fallback through a named location fails its test (section 8) |
 | `Nginx::Async::HTTP.sub_request` with a method, a body and headers (done, designed in [sub-request-options.md](archive/sub-request-options.md)): the handler calls an external HTTP API through a location whose `proxy_pass` names it, so that nginx's upstream module does TLS, keepalive and the timeouts, as OpenResty's `ngx.location.capture` does. serves: [`semantic-cache`](edge-control.md#semantic-cache), [`ai-crawler-and-bot-control`](edge-control.md#ai-crawler-and-bot-control). | Calls from a handler to a key service, a ledger, an external guardrail or a cache over HTTP, before the request goes upstream. | C | additive | 9b, before `v3.0.0-rc.5` |
 | Event filter that changes events (done, designed in [sse-event-edit.md](archive/sse-event-edit.md)): the code of a listed event of an SSE stream replaces the event, removes it, or ends the stream after a last event that the code gives. A location asks for it with the parameter `change`; without it the filter only reads. serves: [`streamed-response-guardrails`](edge-control.md#streamed-response-guardrails). | A guardrail that checks each listed event and replaces, removes or ends what it refuses. The reference proxy does not use it and forwards every event unchanged (item 13 of section 7). | C, on the SSE event filter | additive | 9c, before `v3.0.0-rc.5` |
-| Signature verification API: Ruby methods over the OpenSSL that nginx links, which verify a JWT (JWS), an Ed25519 signature and an HTTP Message Signature of RFC 9421. Design: [signature-verification.md](signature-verification.md), whose first part, a JWT and a signature over bytes with keys from a file, is on `next`. serves: [`mcp-tool-authorization`](edge-control.md#mcp-tool-authorization), [`ai-crawler-and-bot-control`](edge-control.md#ai-crawler-and-bot-control). | The validation of a client's JWT in the handler, without `auth_request` to another service, and the verification of agents that sign their requests (the Web Bot Auth drafts build on RFC 9421). | C | additive | 9d, before `v3.0.0-rc.5` |
+| Signature verification API: Ruby methods over the OpenSSL that nginx links, which verify a JWT (JWS), an Ed25519 signature and an HTTP Message Signature of RFC 9421. Design: [signature-verification.md](signature-verification.md), whose first two parts, a JWT and a signature over bytes with keys from a file or from the issuer's URL, are on `next`. serves: [`mcp-tool-authorization`](edge-control.md#mcp-tool-authorization), [`ai-crawler-and-bot-control`](edge-control.md#ai-crawler-and-bot-control). | The validation of a client's JWT in the handler, without `auth_request` to another service, and the verification of agents that sign their requests (the Web Bot Auth drafts build on RFC 9421). | C | additive | 9d, before `v3.0.0-rc.5` |
 | Several `sub_request` calls at once. serves: [`semantic-cache`](edge-control.md#semantic-cache). | A lookup in several services before the request goes upstream, without waiting for one after the other. | C | additive | after v3.0.0 |
 
 The proxy also needs four existing Pillar B rows: the execution-context type
@@ -789,11 +789,12 @@ demand from users.
    [the guide](../guides/event-guardrail.md));
    (d) the signature verification API
    ([signature-verification.md](signature-verification.md)), in three
-   parts. The first is on `next`: `Nginx::Signature::Keys` and
-   `Nginx::Signature::JWT`, with keys from a file
-   ([the guide](../guides/verify-tokens.md)). It needs neither (b) nor
-   (c). The keys of an issuer fetched from its URL, which need (b), and
-   signed requests (RFC 9421) follow.
+   parts. The first two are on `next`: `Nginx::Signature::Keys` and
+   `Nginx::Signature::JWT`, with keys from a file, and
+   `Nginx::Signature::RemoteKeys`, with the keys of an issuer fetched
+   from its URL ([the guide](../guides/verify-tokens.md)); the sample of
+   the MCP guide verifies the client's token with them. Signed requests
+   (RFC 9421) follow.
    Their rows are in section 4, "Agent proxy: the v3 use case", except
    (a), whose design is in its proposal, as are those of (b) and (c). `v3.0.0-rc.5` is tagged when the
    four are on `next`, and v3.0.0 follows two weeks after the last release

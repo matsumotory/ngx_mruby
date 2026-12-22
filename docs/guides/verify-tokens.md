@@ -20,6 +20,9 @@ leaves the check to each service behind nginx.
 - [`Nginx::Signature::Keys`](../class_and_method/README.md#nginxsignaturekeys)
   reads the public keys of the issuer from a file, a JWK Set or a key in
   PEM: RSA, ECDSA on P-256, P-384 and P-521, and Ed25519.
+- [`Nginx::Signature::RemoteKeys`](../class_and_method/README.md#nginxsignatureremotekeys)
+  fetches the JWK Set from the URL of the issuer, keeps it in a shared
+  dictionary for all workers, and finds a new key of the issuer by itself.
 - `Nginx::Signature::JWT.new` takes the keys and the rules: which algorithms
   are accepted, who issued the token (`issuer:`) and for whom (`audience:`).
   These three have no default, so a check that is left out is visible in the
@@ -29,7 +32,7 @@ leaves the check to each service behind nginx.
   not hold. A handler that does not rescue it ends the request with 500, so a
   mistake in the handler does not let a request through.
 
-## The sample
+## The sample with the keys in a file
 
 The server makes the rules in
 [`mruby_server_context_handler_code`](../directives/README.md#mruby_server_context_handler_code),
@@ -63,6 +66,34 @@ compares the response. The token is of the user `user-1` and has the scope
   `error="invalid_token"`. The reason is in the error log only;
 - a good token without the scope gets 403 with `error="insufficient_scope"`.
 
+## The sample with the keys from the issuer's URL
+
+Most issuers publish their JWK Set at a URL, which their metadata names as
+`jwks_uri`. `RemoteKeys` takes the name of a location that fetches it and the
+name of a shared dictionary, and takes the place of `Keys` in the rules.
+
+```sample
+label: development
+case: test/t/cases/signature_remote_keys.rb
+conf: test/conf/conf.d/116-guide-remote-keys.conf
+script: test/html/guide_remote_keys.rb
+request: test/html/guide_remote_keys.request
+response: test/html/guide_remote_keys.response
+```
+
+nginx starts without asking the issuer, and the first request with a token
+fetches the keys. When many requests come at once, one of them fetches and
+the others wait for it. After that, the keys are in memory, and no request
+waits until they are ten minutes old or a token names a key that is not among
+them. The case checks, besides the response above and the refusals, that
+
+- while the issuer has given no keys, a request with a token gets 503 with
+  `Retry-After` and not 401: nothing is known about its token;
+- a token signed with a key that the issuer has added is accepted, without a
+  reload of nginx;
+- a client that asks for `/_jwks` itself gets 404, because the location is
+  `internal`.
+
 ## What to keep in mind
 
 - **Write the audience of your service.** An authorization server issues
@@ -79,13 +110,37 @@ compares the response. The token is of the user `user-1` and has the scope
 - **Name the key.** Most issuers write a `kid` into the token. `kid:` gives a
   key in PEM its id; a JWK Set has them. A token whose `kid` no key has is
   refused, and a key without an id is used only for tokens without a `kid`.
-- **When the issuer changes its keys**, replace the file and run
-  `nginx -s reload`. Issuers publish the new key before they sign with it: a
-  JWK Set with both keys accepts the tokens of both. nginx does not fetch
-  the keys from the issuer's URL in this version.
+- **When the issuer changes its keys**, a file has to be replaced, and
+  `nginx -s reload` reads it. Issuers publish the new key before they sign
+  with it: a JWK Set with both keys accepts the tokens of both. `RemoteKeys`
+  needs neither: a token with a `kid` that no key has makes it fetch the set,
+  once in 30 seconds however many such tokens a client sends. When the issuer
+  signs with a new key right after a fetch, its tokens get 401 for up to these
+  30 seconds.
+- **A key that the issuer withdraws** is accepted by `RemoteKeys` until it has
+  fetched a new set with a key that can be used, for up to ten minutes and a
+  day (`max_age:` and `stale:`). It fetches after ten minutes, or when a token
+  names a key that it does not have. While the issuer cannot be reached, or
+  answers with the status 200 and no key that can be used, the keys of before
+  stay in use. A smaller `stale:` refuses tokens sooner, also when only the
+  network to the issuer is down. To drop a key at once, restart nginx, and not
+  earlier than 10 seconds after the issuer has changed its set, because the cache
+  of `/_jwks` outlives a restart.
+- **Keep the cache of `/_jwks`, and call `verify` first.** Over HTTP/2, a client
+  can cancel the request that fetches the keys, and nginx then runs no more code
+  of it. The cache has the response for the requests that come 5 to 10 seconds
+  after such a fetch began, so a client that goes on canceling requests delays
+  new keys by about 5 seconds. When no request comes in that time, when the
+  location has no cache, or when the handler waits for something else before it
+  calls `verify`, the client can keep new keys away for as long as it goes on,
+  and a withdrawn key in use for up to ten minutes and a day.
+- **Verify the certificate of the issuer.** Whoever answers in its name
+  chooses the keys, and `proxy_pass` does not check the certificate unless
+  `proxy_ssl_verify on` is written.
 - **A token stays good until it expires**, also after the issuer revoked it.
-  Where a revoked token must be refused at once, ask the issuer
-  (introspection, RFC 7662), as before.
+  Where a revoked token must be refused at once, ask the issuer about each
+  token instead (introspection, RFC 7662):
+  [Call an HTTP API from a handler](http-api.md) has that call.
 - **Do not pass the token on** to a service that does not need it:
   `proxy_set_header Authorization "";`. To tell the service who the user is,
   set a header of your own from the claims, so that the client's header of
@@ -104,9 +159,9 @@ compares the response. The token is of the user `user-1` and has the scope
 
 ## What comes next
 
-The keys of an issuer fetched from its URL, and the verification of requests
-that an agent signs (HTTP Message Signatures, RFC 9421), are planned; [the
-design](../proposals/signature-verification.md) says how. The MCP guide,
-[Authorize MCP tools per tenant](mcp-tool-authorization.md), asks an
-authorization server about each token; its sample does not use
-`Nginx::Signature` yet.
+An MCP server or a gateway in front of one has more to check than the token:
+[Authorize MCP tools per tenant](mcp-tool-authorization.md) verifies the
+token in the same way and then decides about the tool and the tenant. The
+verification of requests that an agent signs (HTTP Message Signatures, RFC
+9421) is planned; [the design](../proposals/signature-verification.md) says
+how.

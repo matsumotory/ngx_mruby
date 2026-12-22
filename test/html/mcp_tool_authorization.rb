@@ -20,19 +20,25 @@ $mcp_caches ||= $mcp_servers.map { |t, _| [t, Nginx::MCP::Cache.new("mcp_tool_ca
 ok = mcp.check(["2026-07-28"])
 ok = ok && (%w[tools/list tools/call].include?(mcp.rpc_method) || Nginx::MCP.method_not_found)
 
-# The principal, its tenant and its scopes, which /_validate answers as the
-# introspection endpoint of an authorization server does.
+# The access token, its tenant and its scopes. MCP_TOKENS verifies the
+# signature with the keys of the authorization server, and that the token is an
+# access token for this gateway that has not expired.
 if ok
-  res = Nginx::Async::HTTP.sub_request "/_validate"
-  info = res.status == 200 ? JSON.parse(res.body) : {}
-  scopes = info["scope"].to_s.split(" ")
-  tenant = info["tenant"].to_s
-  if info["active"] != true
+  begin
+    claims = MCP_TOKENS.verify(Nginx::Signature::JWT.bearer(r.headers_in["Authorization"]))
+    scopes = claims["scope"].to_s.split(" ")
+    tenant = claims["tenant"].to_s
+    if !scopes.include?("mcp:read")
+      ok = Nginx::MCP.insufficient_scope("mcp:read", metadata)
+    elsif !$mcp_servers.key?(tenant)
+      ok = Nginx::MCP.answer(403, Nginx::MCP::TOOL_NOT_ALLOWED, "The tenant has no MCP server")
+    end
+  rescue Nginx::Signature::Unavailable
+    # No keys: nothing is known about the token, so the answer is not 401.
+    ok = Nginx::MCP.unavailable(503)
+  rescue Nginx::Signature::Error => e
+    Nginx.log Nginx::LOG_INFO, "token refused: #{e.reason}"
     ok = Nginx::MCP.unauthorized(metadata, "mcp:read")
-  elsif !scopes.include?("mcp:read")
-    ok = Nginx::MCP.insufficient_scope("mcp:read", metadata)
-  elsif !$mcp_servers.key?(tenant)
-    ok = Nginx::MCP.answer(403, Nginx::MCP::TOOL_NOT_ALLOWED, "The tenant has no MCP server")
   end
 end
 

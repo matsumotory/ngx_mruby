@@ -1,7 +1,9 @@
 # Nginx::Signature::RemoteKeys (mrbgems/signature,
 # docs/proposals/signature-verification.md). Config:
-# test/conf/conf.d/115-signature-remote-keys.conf (ports 18271 and 18298), and
-# test/conf/workers/remote_keys.conf for several workers and a reload.
+# test/conf/conf.d/115-signature-remote-keys.conf (ports 18271 and 18298),
+# test/conf/workers/remote_keys.conf for several workers and a reload, and
+# test/conf/conf.d/116-guide-remote-keys.conf (port 18294), the second sample
+# of docs/guides/verify-tokens.md.
 #
 # Each test takes a set of a name of its own, so that the requests that the key
 # server counts for it are those of the test. The openssl command makes every
@@ -16,10 +18,11 @@ FIRST = SignatureTokens::Key.new('P-256', 'key-1')
 SECOND = SignatureTokens::Key.new('Ed25519', 'key-2')
 REMOTE_LOG = File.join(ENV['NGINX_INSTALL_DIR'], 'logs', 'error.log')
 
-def remote_token(key, algorithm)
+def remote_token(key, algorithm, members = {}, header = {})
   now = Time.now.to_i
-  key.token(algorithm, 'iss' => 'https://auth.example.com', 'aud' => 'https://api.example.com', 'sub' => "user of #{key.kid}",
-                       'iat' => now, 'exp' => now + 3600)
+  claims = { 'iss' => 'https://auth.example.com', 'aud' => 'https://api.example.com', 'sub' => "user of #{key.kid}",
+             'iat' => now, 'exp' => now + 3600 }
+  key.token(algorithm, claims.merge(members), header)
 end
 
 def remote_jwks(*keys)
@@ -78,7 +81,7 @@ end
 # The responses that nginx keeps for 10 seconds, for the locations that have the
 # directives of the samples.
 def remote_cached
-  Dir[File.join(ENV['NGINX_INSTALL_DIR'], 'remote_keys_cache', '*')]
+  Dir[File.join(ENV['NGINX_INSTALL_DIR'], '{remote,issuer}_keys_cache', '*')]
 end
 
 # Removes them, so that no test has to wait for the 10 seconds.
@@ -545,6 +548,51 @@ t.assert('remote keys: configuration', 'nginx -t shows a wrong dictionary or arg
   end
   out = nginx_t("stream { mruby_stream_init_code 'Nginx::Signature::RemoteKeys.new(\"/_jwks\", \"sets\")'; }")
   t.assert_include out, 'RuntimeError: Nginx::Signature::RemoteKeys is not available in the stream module'
+end
+
+# The second sample of the guide "Verify access tokens in nginx".
+guide_get = lambda do |token|
+  res = HttpRequest.new.get(base(18294) + '/reports/2026', nil, token ? { 'Authorization' => "Bearer #{token}" } : {})
+  [res.code, res['www-authenticate'], res['retry-after']]
+end
+guide_token = remote_token(FIRST, 'ES256', { 'sub' => 'user-1' }, 'typ' => 'at+jwt')
+t.assert('remote keys: guide', 'guide_remote_keys.request to 18294 gets guide_remote_keys.response, and 503 while there are no keys') do
+  remote_empty_cache
+  # the stand-in answers 404
+  t.assert_equal [503, nil, '5'], guide_get.call(guide_token)
+  remote_answer('guide', ONE)
+  remote_retry('guide')
+  request = File.read(html_path('guide_remote_keys.request')).sub('ACCESS_TOKEN', guide_token)
+  status, raw = tcp_client(18294, request.split("\n").join("\r\n") + "\r\n\r\n")
+  t.assert_equal 'EOF', status
+  head, body = raw.split("\r\n\r\n", 2)
+  body = body.split("\r\n")[1] if head =~ /^Transfer-Encoding: chunked/i
+  expected_head, expected_body = File.read(html_path('guide_remote_keys.response')).split("\n\n", 2)
+  t.assert_equal expected_head, head.split("\r\n")[0]
+  t.assert_equal expected_body, body
+end
+
+t.assert('remote keys: guide', 'what the sample refuses, and the token of a key that the issuer has added') do
+  invalid = [401, 'Bearer error="invalid_token"', nil]
+  t.assert_equal [401, 'Bearer', nil], guide_get.call(nil)
+  t.assert_equal invalid, guide_get.call(SignatureTokens.flip(guide_token, 2, 0))
+  t.assert_equal invalid, guide_get.call(remote_token(FIRST, 'ES256', { 'aud' => 'https://other.example.com' }, 'typ' => 'at+jwt'))
+  new_token = remote_token(SECOND, 'Ed25519', {}, 'typ' => 'at+jwt')
+  remote_empty_cache
+  remote_retry('guide')
+  t.assert_equal invalid, guide_get.call(new_token)
+  t.assert_equal 3, remote_fetches('guide')
+  remote_answer('guide', BOTH)
+  remote_empty_cache
+  remote_retry('guide')
+  t.assert_equal [200, nil, nil], guide_get.call(new_token)
+  t.assert_equal [200, nil, nil], guide_get.call(guide_token)
+  t.assert_equal 4, remote_fetches('guide')
+end
+
+t.assert('remote keys: guide', 'a client gets 404 for the location of the keys') do
+  t.assert_equal 404, HttpRequest.new.get(base(18294) + '/_jwks').code
+  t.assert_equal 4, remote_fetches('guide')
 end
 
 # Several workers and a reload (test/t/cases/_remote_keys_workers.rb)

@@ -2,20 +2,29 @@
 # test of section 4.5 of docs/proposals/archive/mcp-gateway.md and the
 # sample of docs/guides/mcp-tool-authorization.md. Config:
 # test/conf/conf.d/111-mcp-tool-authorization.conf (the gateway on port
-# 18270, the stand-ins of the MCP servers of tenant-a and tenant-b on 18272).
+# 18270, the stand-ins of the MCP servers of tenant-a and tenant-b and of the
+# JWK Set of the authorization server on 18272).
 #
 # The tokens of the clients and those of the gateway toward the servers are
-# made at run time. A client token is PROFILE.TENANT.RANDOM; the stand-in of
-# the validation (test/html/mcp_tenant_validate.rb) answers with the tenant
-# and with the scopes of the profile.
+# made at run time. A client token is a JWT with the tenant and with the scopes
+# of the profile, signed with a key that the openssl command makes
+# (test/t/cases/_signature_tokens.rb).
 
 require 'json'
 require 'securerandom'
+require suite_path('test/t/cases/_signature_tokens.rb')
 
 t = SimpleTest.new "ngx_mruby test: the MCP gateway parts, part B"
 
-def mcp_token(profile, tenant)
-  "#{profile}.#{tenant}.#{SecureRandom.hex(16)}"
+MCP_ISSUER_KEY = SignatureTokens::Key.new('P-256', 'key-1')
+MCP_SCOPES = { 'reader' => 'mcp:read', 'writer' => 'mcp:read mcp:write', 'none' => '' }.freeze
+
+# members and header replace or remove (nil) claims and header parameters.
+def mcp_token(profile, tenant, members = {}, header = {}, key = MCP_ISSUER_KEY)
+  now = Time.now.to_i
+  payload = { 'iss' => 'https://auth.example.com', 'aud' => 'http://127.0.0.1:18270/mcp', 'sub' => "#{profile}-agent",
+              'tenant' => tenant, 'scope' => MCP_SCOPES.fetch(profile), 'iat' => now, 'exp' => now + 3600 }
+  key.token('ES256', payload.merge(members).compact, { 'typ' => 'at+jwt' }.merge(header))
 end
 
 # Splits raw response bytes into the status line, the header fields (names in
@@ -94,7 +103,7 @@ def mcp_setup(fields)
   mcp_http(18272, head + "Connection: close\r\n\r\n")
 end
 
-# Empties the records of the pinning, as a restart of nginx does.
+# Empties the records of the pinning and the keys, as a restart of nginx does.
 def mcp_empty_records
   mcp_http(18272, "GET /_empty HTTP/1.1\r\nHost: 127.0.0.1:18272\r\nConnection: close\r\n\r\n")
 end
@@ -124,6 +133,19 @@ writer_b = mcp_token('writer', 'tenant-b')
 forbidden = 'HTTP/1.1 403 Forbidden'
 bad = 'HTTP/1.1 400 Bad Request'
 ok = 'HTTP/1.1 200 OK'
+
+# Without the keys of the authorization server, which answers 404 for them, the
+# gateway cannot tell a good signature from a bad one, and refuses both.
+t.assert('mcp tool authorization: keys', 'without the keys: 503 with Retry-After, also for a good token') do
+  [reader_a, SignatureTokens.flip(reader_a, 2, 0)].each do |token|
+    res = mcp_request(6, 'tools/list', {}, token: token)
+    t.assert_equal 'HTTP/1.1 503 Service Temporarily Unavailable', res[:status]
+    t.assert_equal ['5', nil], res[:fields].values_at('retry-after', 'www-authenticate')
+    t.assert_equal({ 'code' => -31003, 'message' => 'The MCP service is not available' }, mcp_error(res))
+  end
+end
+mcp_setup('X-Key' => 'jwks', 'X-Value' => JSON.generate('keys' => [MCP_ISSUER_KEY.jwk]))
+mcp_empty_records
 
 # The sample of the guide: a reader of tenant-a names tenant-b in the
 # argument tenant and in Mcp-Param-Tenant. The case puts a token made at run
@@ -162,6 +184,26 @@ t.assert('mcp tool authorization: refusals', 'a token that the validation refuse
   t.assert_equal({ 'code' => -31004, 'message' => 'The access token is not valid' }, mcp_error(res))
 end
 
+# What the validation asks of a token: each of these differs from the token of
+# reader_a, which passes, in one thing.
+t.assert('mcp tool authorization: refusals', 'a token for another audience, issuer or time, no access token, or with another signature: invalid_token') do
+  # with the token of reader_a, the answer is that of the pinning (below)
+  t.assert_equal bad, mcp_request(7, 'tools/call', mcp_search('tenant-a'), token: reader_a)[:status]
+  {
+    'audience' => mcp_token('reader', 'tenant-a', 'aud' => 'http://127.0.0.1:18270/other'),
+    'issuer' => mcp_token('reader', 'tenant-a', 'iss' => 'https://other.example.com'),
+    'expired' => mcp_token('reader', 'tenant-a', 'exp' => Time.now.to_i - 120),
+    'type' => mcp_token('reader', 'tenant-a', {}, 'typ' => 'JWT'),
+    'signature' => SignatureTokens.flip(reader_a, 2, 0),
+    'unknown_key' => mcp_token('reader', 'tenant-a', {}, 'kid' => 'key-2'),
+  }.each do |reason, token|
+    res = mcp_request(8, 'tools/list', {}, token: token)
+    t.assert_equal 'HTTP/1.1 401 Unauthorized', res[:status], reason
+    t.assert_equal 'Bearer resource_metadata="http://127.0.0.1:18270/.well-known/oauth-protected-resource/mcp", scope="mcp:read", error="invalid_token"',
+                   res[:fields]['www-authenticate']
+  end
+end
+
 t.assert('mcp tool authorization: refusals', 'a header of another scheme than Bearer: 401 without an error code') do
   res = mcp_request(5, 'tools/list', {}, headers: { 'Authorization' => 'Basic ' + ['user:secret'].pack('m0') })
   t.assert_equal 'HTTP/1.1 401 Unauthorized', res[:status]
@@ -183,6 +225,10 @@ t.assert('mcp tool authorization: refusals', 'a method that the endpoint does no
   res = mcp_request(4, 'prompts/list', {}, token: reader_a)
   t.assert_equal 'HTTP/1.1 404 Not Found', res[:status]
   t.assert_equal({ 'jsonrpc' => '2.0', 'id' => 4, 'error' => { 'code' => -32601, 'message' => 'Method not found' } }, JSON.parse(res[:body]))
+end
+
+t.assert('mcp tool authorization: refusals', 'a client gets 404 for the location of the keys') do
+  t.assert_equal 'HTTP/1.1 404 Not Found', mcp_http(18270, "GET /_jwks HTTP/1.1\r\nHost: 127.0.0.1:18270\r\nConnection: close\r\n\r\n")[0]
 end
 
 t.assert('mcp tool authorization: resource metadata', 'the protected resource metadata at the path of the endpoint and at the root') do
