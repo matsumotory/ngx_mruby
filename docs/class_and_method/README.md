@@ -72,6 +72,7 @@ handler); the post_read, server rewrite, rewrite, access and content handlers
 | `Nginx::SharedDict` | every handler and filter of a request, `mruby_init_worker*`, `mruby_exit_worker*` and `mruby_ssl_handshake_handler*`; while nginx reads the configuration (`mruby_init*`, `mruby_server_context_handler_code`), every method but `[]` raises `RuntimeError` | none |
 | `Nginx::Signature` | everywhere, in the stream module too, except for `RemoteKeys`; make the objects in `mruby_init*` or `mruby_init_worker*` | none |
 | `Nginx::Signature::RemoteKeys` | `new` in `mruby_init*`, `mruby_server_context_handler_code` and `mruby_init_worker*`; `verify` in every handler and filter of a request and in `mruby_ssl_handshake_handler*` | a handler that cannot run `Nginx::Async::HTTP.sub_request` uses the keys that are there, and does not fetch them |
+| `Nginx::Signature::HTTPMessage` and `WebBotAuth` | the HTTP module only: `new` as above, and `verify` where a request can be read, best in a rewrite or an access handler | `verify` in a subrequest raises |
 | `Nginx.log`, `Nginx.errlogger`, the constants, `Nginx.module_name` and the other methods that need no request | everywhere | none |
 
 Outside a request, in the code of `mruby_init*`, `mruby_init_worker*`,
@@ -2679,8 +2680,12 @@ The JSON of `value` with the keys of every object sorted.
 
 Verifies tokens and signatures with public keys, with the OpenSSL that
 nginx uses: a JWT, usually the access token of an authorization server
-([Nginx::Signature::JWT](#nginxsignaturejwt)), and a signature over bytes,
-for example that of a webhook
+([Nginx::Signature::JWT](#nginxsignaturejwt)); the signature of a request
+(RFC 9421, HTTP Message Signatures;
+[Nginx::Signature::HTTPMessage](#nginxsignaturehttpmessage)), also that of a
+crawler or an agent
+([Nginx::Signature::WebBotAuth](#nginxsignaturewebbotauth)); and a signature
+over bytes, for example that of a webhook
 ([Nginx::Signature::Keys#verify](#nginxsignaturekeysverifyalgorithm-signature-data-kid--nil---true)).
 It runs in the worker, without a call to another service for each token. The
 public keys come from a file
@@ -2689,10 +2694,12 @@ public keys come from a file
 comes from `mrbgems/signature`, a gem in C and Ruby in the default build
 ([Default mrbgems](../reference/build.md#default-mrbgems)), needs OpenSSL
 3.0 or later, and works in the HTTP and in the stream module, also in an
-nginx without `--with-http_ssl_module`; `RemoteKeys` works in the HTTP module
-only. The guides are
-[Verify access tokens in nginx](../guides/verify-tokens.md) and, for an MCP
-gateway, [Authorize MCP tools per tenant](../guides/mcp-tool-authorization.md).
+nginx without `--with-http_ssl_module`; `RemoteKeys` and a signed request are
+for the HTTP module only. The guides are
+[Verify access tokens in nginx](../guides/verify-tokens.md), for an MCP
+gateway [Authorize MCP tools per tenant](../guides/mcp-tool-authorization.md),
+and for crawlers and agents
+[Tell signed agents apart](../guides/signed-agents.md).
 
 ```ruby
 # mruby_init: read when nginx starts and when it reloads its configuration
@@ -2810,8 +2817,8 @@ end
 ## Nginx::Signature::RemoteKeys
 
 The JWK Set that an issuer publishes at a URL, which a location of nginx
-fetches. It takes the place of a `Keys` in `JWT.new`, or its `verify` is
-called directly. Only in `http {}`.
+fetches. It takes the place of a `Keys` in `JWT.new`, `HTTPMessage.new` and
+`WebBotAuth.new`, or its `verify` is called directly. Only in `http {}`.
 
 ```nginx
 http {
@@ -2884,7 +2891,10 @@ and the worker serves other requests meanwhile. It is fetched
 - when no key has the `kid` of the token, because the issuer may have added
   one. The other requests with a `kid` that no key has wait up to `wait`, and
   requests whose key is there do not. A token without a `kid` and a signature
-  that does not verify fetch nothing.
+  that does not verify fetch nothing. For a signed request, the `keyid` of the
+  signature takes the place of the `kid`. For `WebBotAuth` it is the thumbprint
+  of a key, and a key outside of its `nbf` and `exp` counts as one that is not
+  there.
 
 After a fetch there is no other for `retry_after`, so a client that sends
 tokens with made-up ids causes one fetch in this time. It also means that a
@@ -2893,7 +2903,7 @@ up to `retry_after` when the set was fetched right before. The workers share
 the set and the fetches in the dictionary, which a reload of nginx keeps.
 
 The number of requests that wait has no limit of its own. `limit_req` or
-`limit_conn` bounds it.
+`limit_conn` bounds it. A request with two signatures can wait twice.
 
 **When a fetch fails.** A status other than 200 and a response without a key
 that `Keys.load` would take leave the set of before in use, until it is
@@ -3068,6 +3078,279 @@ of a surrogate pair, or when more than 32 arrays and objects are inside of
 each other, so that a service behind nginx cannot read another value from
 the same token. An Integer above the range of mruby becomes a Float.
 
+## Nginx::Signature::HTTPMessage
+
+The rules for a signed request (RFC 9421, HTTP Message Signatures). The
+client sends the fields `Signature-Input`, which names what it signed, and
+`Signature`.
+
+```ruby
+# mruby_init: the partners of this API sign their requests
+$partners = Nginx::Signature::HTTPMessage.new(
+  Nginx::Signature::Keys.load("/etc/nginx/keys/partners.jwks"),
+  algorithms: ["ed25519"],
+  authority: "api.example.com",
+  components: ["@method", "@target-uri", "content-digest"],
+  tag: "example-partner-api",
+  max_age: 300)
+```
+
+```ruby
+# an access handler; the location has mruby_enable_read_request_body on, because
+# components: lists content-digest
+r = Nginx::Request.new
+begin
+  partner = $partners.verify(r).keyid
+rescue Nginx::Signature::Error => e
+  Nginx.log Nginx::LOG_INFO, "request refused: #{e.reason}"
+end
+# nil: the request is refused, or its key has no id
+if partner
+  r.store["partner"] = partner
+else
+  Nginx.return Nginx::HTTP_FORBIDDEN
+end
+```
+
+### Nginx::Signature::HTTPMessage.new(keys, algorithms:, authority:, components:, tag:, max_age:, leeway: 10, scheme: nil) -> message
+
+| Argument | Type | What it does |
+|---|---|---|
+| `keys` | `Nginx::Signature::Keys` or `Nginx::Signature::RemoteKeys` | The keys of the clients. `keyid` of the signature is the `kid` of the key |
+| `algorithms:` | Array of Strings, required | The algorithms that are accepted, by their names in RFC 9421: `ed25519`, `ecdsa-p256-sha256`, `ecdsa-p384-sha384`, `rsa-pss-sha512` and `rsa-v1_5-sha256` |
+| `authority:` | String, Array of Strings or `:any`, required | The names under which clients reach this server, with the port when it is not the default one of the scheme: `"api.example.com"`, `"api.example.com:8443"` |
+| `components:` | Array of Strings, required | What a signature must cover at least: names of header fields in lower case, `@method`, `@target-uri`, `@authority`, `@scheme`, `@request-target`, `@path` and `@query`. `[]` asks for nothing but the authority |
+| `tag:` | String, required | The parameter `tag` of the signature, which names the application |
+| `max_age:` | Integer, seconds, required | How long after its `created` a signature is accepted. An earlier `expires` ends it earlier |
+| `leeway:` | Integer, seconds | The difference of the clocks that `created` and `expires` allow |
+| `scheme:` | `"https"` or `"http"` | The scheme that the client used, when TLS ends in front of this nginx. The scheme of the connection when left out |
+
+A required argument has no default, so that a check that is left out shows in
+the configuration. `authority:` matters even when every client is honest: a
+signature that covers only `@authority` is good for any request to that name.
+A server that receives such a request can send it on to this one with its own
+name in `Host`, and nginx serves it from the default server of the port. The
+list refuses that request.
+
+`:any` compares the name with nothing, so a request that was signed for
+another server is accepted. A signature then need not cover a name at all
+unless `components:` lists `@authority` or `@target-uri`: with `[]`, one that
+covers nothing is accepted, and whoever has seen it can put it on any request.
+
+`@target-uri` covers `@scheme`, `@authority`, `@path` and `@query` as well.
+Unless `authority:` is `:any`, a signature must cover `@authority` or
+`@target-uri`.
+
+Raises `ArgumentError`, `NotImplementedError` and `TypeError` as
+[Nginx::Signature::JWT.new](#nginxsignaturejwtnewkeys-algorithms-issuer-audience-type-nil-leeway-60-max_size-8192---jwt)
+does, and `RuntimeError` in the stream module.
+
+### Nginx::Signature::HTTPMessage#verify(request) -> verified
+
+Returns an [Nginx::Signature::Verified](#nginxsignatureverified), or raises.
+`request` is an `Nginx::Request`.
+
+A request can have several signatures. Those with the `tag` of the rules are
+candidates, and the first two of them are verified; the first good one is
+returned. When none is good, the error is that of the first one. For each
+candidate, in this order:
+
+1. The fields are Dictionaries of Structured Fields (RFC 9651) of at most 8192
+   bytes, with at most 32 members, 32 components in a signature and 16
+   parameters. The signature has `created`, and no component twice.
+2. `created` is not in the future and not more than `max_age` seconds ago,
+   and `expires` is not over.
+3. It covers what `components:` lists, and everything that it covers is in
+   the request.
+4. The authority of the request is one of `authority:`.
+5. `alg`, when it is there, is one of `algorithms:`. With a `keyid`, the key
+   is one with that id; without, any key of the set. Exactly one key and one
+   algorithm fit. `keyid` of the result is the id of that key in both cases.
+6. The signature is good.
+7. When `components:` lists `content-digest`: `Content-Digest` (RFC 9530) has
+   a `sha-256` or a `sha-512`, and those that it has are the digests of the
+   body.
+
+The values that the signature covers are those that nginx received, and not
+`uri` or `args`, which nginx decodes and a rewrite changes. A header field is
+its value in the request without the white space around it, and the lines of a
+field that comes several times are joined by a comma and a space. So verify in
+a rewrite or an access handler, before a script changes a request header or
+the method, and not behind an `error_page`, which changes the method to `GET`.
+A field that nginx drops ([ignore_invalid_headers](https://nginx.org/en/docs/http/ngx_http_core_module.html#ignore_invalid_headers))
+is not in the request.
+
+**What is signed.** Only what `components` of the result lists. A header that
+is not in the list can be changed by anyone between the client and nginx, so
+name the fields that a decision uses in `components:`. A signature that covers
+`content-digest` says nothing about the body unless `components:` lists it
+too: only then is the body compared.
+
+In HTTP/1.1, the request line can have a whole URI
+(`GET http://api.example.com/a HTTP/1.1`). The authority is then that of the
+URI, as it is for `$host` of nginx, and `Host` can have another name, which the
+signature does not cover. Send `$host` or a fixed name to the upstream
+(`proxy_set_header Host $host;`), and not `$http_host`.
+
+**The body.** With `content-digest` in `components:`, the location needs
+[mruby_enable_read_request_body](../directives/README.md#mruby_enable_read_request_body)
+`on`; without it, `verify` raises `RuntimeError`. A body that nginx wrote to a
+temporary file is refused with `:too_large`, because reading the file would
+block the worker: set `client_body_buffer_size` to the largest body that the
+location accepts. nginx does not keep a body that it passes on while it
+arrives (`proxy_request_buffering off`, the same directive for FastCGI, uwsgi
+and SCGI, and `grpc_pass`). A filter or a log handler that verifies such a
+request gets `RuntimeError`, also when the signature is good.
+
+**The same request twice.** A signature can be sent again until it expires. To
+refuse the second one, ask the clients for a `nonce` and keep it, after
+`verify`, so that only signed requests fill the dictionary:
+
+```ruby
+# nginx.conf: mruby_shared_dict nonces 4m; without evict, so that incr raises
+# and the request ends with 500 when the dictionary is full
+begin
+  s = $partners.verify(Nginx::Request.new)
+  # 320 is max_age and twice leeway
+  first = s.nonce && Nginx::SharedDict["nonces"].incr("#{s.keyid} #{s.nonce}", 1, 320) == 1
+rescue Nginx::Signature::Error => e
+  Nginx.log Nginx::LOG_INFO, "request refused: #{e.reason}"
+end
+Nginx.return Nginx::HTTP_FORBIDDEN unless first
+```
+
+A nonce of 88 characters with a short `keyid` takes 256 bytes of the
+dictionary. So 1m holds about 4000 of them, which is 12 requests in a second
+for 320 seconds. When it is full, good requests end with 500 as well: choose
+the size for the most requests that you expect.
+
+**What is not supported.** `@query-param`, and the parameters `sf`, `bs` and
+`tr` of a component: `verify` of a signature that covers one of them raises
+`Unverified` with `:unsupported`. `hmac-sha256`, which needs a secret that both
+sides have, is not one of the algorithms. The module verifies no response and
+signs nothing.
+
+## Nginx::Signature::Verified
+
+What `verify` of a signed request returns.
+
+| Method | Value |
+|---|---|
+| `label` | The label of the signature in the two fields. It has no meaning |
+| `keyid` | The id of the key that verified the signature, also when the signature has no `keyid`: the `kid` of the key, or `nil` when it has none. For `WebBotAuth`, the thumbprint of the key. A handler that tells the clients apart by it refuses `nil` |
+| `algorithm` | The name of the algorithm in RFC 9421 |
+| `created`, `expires` | The times in seconds, Integers; `expires` may be `nil` |
+| `nonce` | The parameter `nonce`, or `nil` |
+| `tag` | The parameter `tag` |
+| `components` | What the signature covers, an Array of Strings: `["@method", "@target-uri"]`. The member `a` of the field `x-b` is `x-b;key="a"` |
+| `agent` | The URL of the agent for `WebBotAuth`, and `nil` for `HTTPMessage` |
+
+## Nginx::Signature::WebBotAuth
+
+The rules for the request of a crawler or an agent that signs as the draft of
+Web Bot Auth says. The class follows revision
+[-01](https://www.ietf.org/archive/id/draft-ietf-webbotauth-httpsig-protocol-01.html)
+of 2026-10-29. Until the draft is an RFC, the class follows its later
+revisions, also in a minor release of v3.
+
+```nginx
+mruby_variable $agent "";
+
+mruby_init_code '
+    $agents = Nginx::Signature::WebBotAuth.new(
+      { "https://agent.example" => Nginx::Signature::Keys.load("/etc/nginx/keys/agent.jwks") },
+      authority: "www.example.com")
+';
+
+# one limit for the clients without a good signature, by their address, and
+# one for each agent: limit_req counts no request whose key is empty
+map $agent $unsigned_client {
+    default "";
+    ""      $binary_remote_addr;
+}
+limit_req_zone $unsigned_client zone=unsigned:1m rate=2r/s;
+limit_req_zone $agent           zone=agents:1m   rate=20r/s;
+
+server {
+    listen 443 ssl;
+    server_name www.example.com;
+    ssl_certificate     /etc/nginx/tls/server.pem;
+    ssl_certificate_key /etc/nginx/tls/server.key;
+
+    location / {
+        mruby_rewrite_handler /etc/nginx/ruby/identify_agent.rb cache;
+        limit_req zone=unsigned burst=5;
+        limit_req zone=agents burst=20;
+        proxy_pass http://127.0.0.1:8080;
+    }
+}
+```
+
+```ruby
+# /etc/nginx/ruby/identify_agent.rb
+r = Nginx::Request.new
+if r.headers_in["Signature-Input"]
+  begin
+    Nginx::Var.new.set "agent", $agents.verify(r).agent
+  rescue Nginx::Signature::Invalid => e
+    Nginx.log Nginx::LOG_INFO, "agent signature refused: #{e.reason}"
+    Nginx.return Nginx::HTTP_FORBIDDEN unless e.reason == :missing
+  rescue Nginx::Signature::Error
+    # An agent or a key that is not known here. The request goes on as one
+    # without a signature.
+  end
+end
+```
+
+Take signed requests over TLS only, as the draft recommends: whoever reads a
+signature on its way can send it again until it expires.
+
+The verification chooses the limit, so it runs before `limit_req`, and a
+request that the handler refuses counts for neither limit. Each bad signature
+costs one or two verifications. To bound them, count the refusals of each
+address in a shared dictionary. Above a limit, verify nothing for the address and
+treat its requests as unsigned. The guide
+[Tell signed agents apart](../guides/signed-agents.md) has that handler, and
+fetches the keys from the URL of the agent.
+
+### Nginx::Signature::WebBotAuth.new(agents, authority:, algorithms: ["ed25519"], components: ["@authority"], max_age: 86400, leeway: 10, scheme: nil) -> agents
+
+`agents` is a Hash from the URL of an agent, as the agent writes it in
+`Signature-Agent`, to its `Keys` or `RemoteKeys`. The operator lists the agents:
+the class does not fetch keys from a URL that a request names. The other
+arguments are those of
+[Nginx::Signature::HTTPMessage.new](#nginxsignaturehttpmessagenewkeys-algorithms-authority-components-tag-max_age-leeway-10-scheme-nil---message),
+and the tag is `web-bot-auth`.
+
+`verify` is that of
+[Nginx::Signature::HTTPMessage](#nginxsignaturehttpmessageverifyrequest---verified)
+with these rules besides:
+
+- The signature has `expires` and `keyid`. `keyid` is the thumbprint (RFC
+  7638, SHA-256) of the key, which `Keys` computes from the key itself; the
+  `kid` in the file does not count.
+- It covers the member of `Signature-Agent` with its own label
+  (`"signature-agent";key="sig1"` for the signature `sig1`). The older form of
+  the field, one String, is accepted when the signature covers the field. A
+  proxy that gives the signature another label, which RFC 9421 allows, makes it
+  one that is refused with `:coverage`.
+- The URL in `Signature-Agent` is one of `agents`, compared byte for byte: a `/`
+  at the end makes it another URL. It is the URL of the key directory, usually
+  `https://agent.example/.well-known/http-message-signatures-directory`, and
+  some agents write only `https://agent.example`. A signature of another agent is
+  `Unverified`, whatever its `alg` says.
+- The key is looked up among the keys of that agent only, so that an agent
+  cannot sign in the name of another one.
+- A key with `nbf` or `exp` in its JWK is used only between these times, with
+  `leeway`. The keys that RFC 9421 publishes with their private part for
+  tests are refused.
+
+A signature of `@authority` alone, which `components:` asks for by default as
+the draft does, is good for every URL and method of the server until it
+expires: whoever sees it can use it. Take it for the name of a client that a
+limit is for, and not for access to data. An agent that signs more can be
+asked for more, for example `["@authority", "@method", "@path"]`.
+
 ## Failures of Nginx::Signature
 
 ```
@@ -3100,18 +3383,48 @@ token, every failure means no access. Answer 401 to `Invalid` and `Unverified`,
 and 503 to `Unavailable`, which says nothing about the token: a client that
 gets 401 would ask for a new token, which cannot be verified either.
 
+For a signed request:
+
+| Class | `reason` | When |
+|---|---|---|
+| `Invalid` | `:missing` | The request has no signature with the tag |
+| | `:malformed` | `Signature-Input`, `Signature` or a Dictionary that a component names is not one, the label has no signature, a component comes twice, `created` is missing (for `WebBotAuth` also `expires` or `keyid`), or a parameter is not of its type |
+| | `:too_large` | A field has more bytes, members, components or parameters than step 1 allows, or the body is in a temporary file |
+| | `:not_yet_valid` | `created` is in the future |
+| | `:expired` | `created` is more than `max_age` seconds ago, or `expires` is over |
+| | `:coverage` | The signature does not cover what it must, or it covers a field that the request does not have or a component of a response (`@status`, `req`) |
+| | `:authority` | The request is for a name that is not one of `authority:` |
+| | `:algorithm` | `alg` is not one of `algorithms:`, or the signature has none and several of them fit the key |
+| | `:key` | The key with this `keyid` is not for the algorithm, more than one key fits, or, for `WebBotAuth`, the key is one that RFC 9421 publishes |
+| | `:signature` | The signature does not verify |
+| | `:digest` | `Content-Digest` has no digest that is known here, or one that is not of the body |
+| `Unverified` | `:unknown_key` | No key has the `keyid`; for `WebBotAuth` also when the key is outside of its `nbf` and `exp` |
+| | `:unknown_agent` | The agent is not one of `agents` |
+| | `:unsupported` | The signature covers a component that this module does not support |
+| `Unavailable` | `:no_keys` | As above, for `RemoteKeys` |
+
+A request that has to be signed is refused for every failure. Where a signature
+is optional, as for the agents above, `Invalid` is a reason to refuse the
+request. `Unverified` and `Unavailable` are none: the signature may be good.
+
 A wrong use raises other exceptions: a token or a text that is not a String
 raises `TypeError`, an unknown algorithm in `Keys#verify` `ArgumentError`,
-and a verification that OpenSSL cannot start `RuntimeError`.
+and a verification that OpenSSL cannot start `RuntimeError`. `verify` of a
+signed request raises `RuntimeError` in a subrequest, which has a URI that
+nobody signed, when the body is needed and was not read or not kept, and in a
+log handler for a request that nginx ended early (the client closed the
+connection), whose target nginx does not keep.
 
 **What a script may log.** The message of an exception is the reason in
-words. It never has a part of the token, the claims, the signature, the
-`kid` of the client or the text of an OpenSSL error, so `reason` and
+words. It never has a part of the token, the claims, the signature, a header,
+the `kid` or `keyid` of the client or the text of an OpenSSL error, so `reason` and
 `message` may go to a log, and so may `kids`, the ids of the operator's own
 keys. Do not log the token: whoever reads the log could use it until it
 expires. The claims can hold personal data; log the ones that are needed.
 nginx itself writes the headers of a request, `Authorization` included, to
-the error log at the level `debug` when it is built with `--with-debug`. Do
+the error log at the level `debug` when it is built with `--with-debug`. For a
+signed request, log the `agent` and the ids of your own keys, and neither the
+fields of the signature nor the nonce. Do
 not send the reason to the client, which needs only that the token is
 invalid (RFC 6750).
 
@@ -3133,8 +3446,11 @@ At 100 µs, 1000 verifications in a second take a tenth of the time of a
 worker. Prefer RS256, ES256 or Ed25519 where you choose the algorithm, and
 run `openssl speed rsa2048 ecdsap256 ed25519` on your machine for numbers of
 your own. A client can send tokens with a bad signature on purpose; each
-costs at most one verification, and `limit_req` bounds the requests of a
-client before an access handler runs.
+costs at most one verification, a signed request at most two, and `limit_req`
+bounds the requests of a client before an access handler runs. In the
+configuration of [Nginx::Signature::WebBotAuth](#nginxsignaturewebbotauth) the
+verification chooses the limit and so runs before it, and the handler has to
+bound the bad signatures itself.
 
 The module keeps no result. When a profile says that the verification is the
 main cost, a script can keep the claims of good tokens in a shared dictionary:

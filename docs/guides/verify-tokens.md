@@ -166,7 +166,7 @@ them. The case checks, besides the response above and the refusals, that
 
 An MCP server or a gateway in front of one has more to check than the token:
 [Authorize MCP tools per tenant](mcp-tool-authorization.md) verifies the
-token in the same way and then decides about the tool and the tenant. The
-verification of requests that an agent signs (HTTP Message Signatures, RFC
-9421) is planned; [the design](../proposals/signature-verification.md) says
-how.
+token in the same way and then decides about the tool and the tenant. Some
+clients sign the request itself (HTTP Message Signatures, RFC 9421):
+[Tell signed agents apart](signed-agents.md) verifies the signature of a crawler
+or an agent.

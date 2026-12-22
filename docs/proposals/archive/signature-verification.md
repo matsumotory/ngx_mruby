@@ -1,20 +1,22 @@
 # Proposal: verify JWTs, Ed25519 signatures and HTTP Message Signatures in Ruby
 
-Status: in progress, for (d) of step 9 of section 6 of
-[the v3 plan](v3-plan.md), which item 20 of section 7 decided on
-2026-12-20. The form of the API (section 3) and the choices of section 5 are
-agreed. The first two of the three pull requests of section 8 are on `next`:
-`Nginx::Signature::Keys` and `Nginx::Signature::JWT`, and
-`Nginx::Signature::RemoteKeys`, with
-[the reference](../class_and_method/README.md#nginxsignature-module) and the
-guides [Verify access tokens in nginx](../guides/verify-tokens.md) and
-[Authorize MCP tools per tenant](../guides/mcp-tool-authorization.md).
-`HTTPMessage` and `WebBotAuth` are not implemented; what this document says
-about them is the design.
-
-Next step: the third pull request of section 8, `HTTPMessage` and
-`WebBotAuth`, with their tests of section 7 (1, 3, 4, 11 to 13) and the guide
-for signed agents.
+Status: done. Decided on 2026-12-20 as the fourth of the four capabilities
+of item 20 of section 7 of [the v3 plan](../v3-plan.md) (step 9(d) of
+section 6 of the plan), and implemented in three pull requests to `next`:
+`Nginx::Signature::Keys` and `Nginx::Signature::JWT`; then
+`Nginx::Signature::RemoteKeys`; then `Nginx::Signature::HTTPMessage` and
+`Nginx::Signature::WebBotAuth`, which moved this proposal here. The content is
+now in [the reference](../../class_and_method/README.md#nginxsignature-module),
+in the guides [Verify access tokens in nginx](../../guides/verify-tokens.md),
+[Authorize MCP tools per tenant](../../guides/mcp-tool-authorization.md) and
+[Tell signed agents apart](../../guides/signed-agents.md), and in the entries
+of [the release notes of v3.0.0](../../releases/v3.0.0.md); the tests are in
+`test/t/cases/signature.rb`, `signature_remote_keys.rb`,
+`signature_http_message.rb` and `guide_signed_agents.rb` and in
+`test/signature/`, and the performance comparison has the scenarios
+`jwt_es256`, `jwt_ed25519` and `http_signature`. This document keeps the design
+and its reasons. Section 10 says where the signed requests of the third pull
+request differ from sections 3.4, 3.5 and 4.5.
 
 ## 1. What it is for
 
@@ -39,7 +41,7 @@ JWT. A script can also use it directly, for example for a webhook whose
 sender signs the body.
 
 These serve the rows `mcp-tool-authorization` and
-`ai-crawler-and-bot-control` of [edge-control.md](edge-control.md).
+`ai-crawler-and-bot-control` of [edge-control.md](../edge-control.md).
 
 ## 2. What `next` has now
 
@@ -47,7 +49,7 @@ As of `next` at `82f7e2240`, before the first pull request (read on
 2026-12-22):
 
 - No bundled gem verifies a public-key signature in Ruby. The guide
-  [Authorize MCP tools per tenant](../guides/mcp-tool-authorization.md)
+  [Authorize MCP tools per tenant](../../guides/mcp-tool-authorization.md)
   validates the token with a subrequest to a location that stands in for
   the authorization server, on every request.
 - `mrbgems/digest` computes hashes and HMAC with the EVP and `EVP_MAC`
@@ -116,8 +118,8 @@ Everything of this section is new, under `Nginx::Signature`.
 | `Nginx::Signature::Keys` | a set of public keys, parsed once; verifies one signature over bytes | HTTP and stream | on `next` |
 | `Nginx::Signature::JWT` | the rules for a token | HTTP and stream | on `next` |
 | `Nginx::Signature::RemoteKeys` | a JWK Set that a location serves, fetched again when it is old | HTTP | on `next` |
-| `Nginx::Signature::HTTPMessage` | the rules for a request signed with RFC 9421 | HTTP | planned |
-| `Nginx::Signature::WebBotAuth` | `HTTPMessage` with the rules of Web Bot Auth and a list of agents | HTTP | planned |
+| `Nginx::Signature::HTTPMessage` | the rules for a request signed with RFC 9421 | HTTP | on `next` |
+| `Nginx::Signature::WebBotAuth` | `HTTPMessage` with the rules of Web Bot Auth and a list of agents | HTTP | on `next` |
 
 An object of these classes is made once, in `mruby_init` or
 `mruby_init_worker`, and holds the rules and the parsed keys. A handler
@@ -443,7 +445,7 @@ Nginx::Signature::Error < StandardError   #reason, a Symbol
 | `Unavailable` | `:no_keys` |
 
 The reasons from `:coverage` to `:digest`, `:unknown_agent` and
-`:unsupported` come with the planned classes. Only `RemoteKeys` raises
+`:unsupported` are for signed requests. Only `RemoteKeys` raises
 `Unavailable`.
 
 The three classes are the three outcomes that a policy treats differently.
@@ -794,7 +796,7 @@ Neither source names its processor, and the 3.3.2 build is optimized for
 size, so these give the order of magnitude and not a capacity. ngx_mruby has
 not measured these times; the comparison with callgrind counts instructions
 ("JWT scenarios in the comparison" in
-[docs/test](../test/README.md#jwt-scenarios-in-the-comparison)). What follows
+[docs/test](../../test/README.md#jwt-scenarios-in-the-comparison)). What follows
 from them:
 
 - With RS256, ES256 or Ed25519 a verification takes 20 to 150 µs. At 1000
@@ -967,13 +969,16 @@ tokens and signatures are made at run time with the `openssl` command, as
 the TLS cases do; the repository holds none, also not those of an RFC.
 
 `test/t/cases/signature.rb` runs 5 to 9, 14 and 15 for `Keys` and `JWT`;
-`test/signature/vectors.rb` runs 1 and 2, without the thumbprints of 1, which
-come with `WebBotAuth`; and `test/signature/random_inputs.rb` gives the random
-inputs of 16 to the code for base64url and JSON
-([docs/test](../test/README.md#published-vectors-for-nginxsignature)).
+`test/signature/vectors.rb` runs 1 to 4; and `test/signature/random_inputs.rb`
+gives the random inputs of 16 to the code for base64url, JSON and Structured
+Fields
+([docs/test](../../test/README.md#published-vectors-for-nginxsignature)).
 `test/t/cases/signature_remote_keys.rb` runs 10 and the part of `RemoteKeys` of
 15, with two workers and two reloads in a mode of
-`test/t/cases/_workers.rb`. The others wait for the planned classes.
+`test/t/cases/_workers.rb`. `test/t/cases/signature_http_message.rb` runs 11 to
+14 for `HTTPMessage` and `WebBotAuth`, and
+`test/t/cases/guide_signed_agents.rb` the limits of 13 with the sample of the
+guide.
 
 With the published vectors, a script that downloads them by URL, compares
 their SHA-256, runs them, and skips when it cannot reach the site:
@@ -1059,26 +1064,27 @@ It does not fit in one pull request. Three to `next`, in this order, each
 with its tests, reference, Japanese text and release notes:
 
 1. The gem with `Keys` and `JWT`, and the guide
-   [Verify access tokens in nginx](../guides/verify-tokens.md). It needs
+   [Verify access tokens in nginx](../../guides/verify-tokens.md). It needs
    nothing of the other parts of step 9. Done.
 2. `RemoteKeys`, after part (b) of step 9, with the guide of MCP tools
    changed from its stand-in to a token that the gateway verifies. Done.
-3. `HTTPMessage` and `WebBotAuth`, with a guide for signed agents.
+3. `HTTPMessage` and `WebBotAuth`, with the guide
+   [Tell signed agents apart](../../guides/signed-agents.md). Done.
 
 Documentation:
 
 - `docs/class_and_method/README.md`: a section for each class, the row in
   "Where the methods work", the reasons, what may be logged, the times of
   4.6 and the example of a cache.
-- [Authorize MCP tools per tenant](../guides/mcp-tool-authorization.md)
+- [Authorize MCP tools per tenant](../../guides/mcp-tool-authorization.md)
   and its Japanese version: the validation in the gateway, the audience
   against the `resource` of the metadata, and what the introspection still
   does better (a token that was revoked is refused at once).
-- A new guide in English and in Japanese, "Tell signed agents apart", with
-  the configuration of 3.5.
+- [Tell signed agents apart](../../guides/signed-agents.md) and its Japanese
+  version, with the configuration of 3.5.
 - `docs/reference/build.md` (the gem and OpenSSL), `docs/releases/v3.0.0.md`
   and `v3.0.0.ja.md` under "New features", `docs/HANDOFF.md`, the plan and
-  the rows of [edge-control.md](edge-control.md); this proposal moves to
+  the rows of [edge-control.md](../edge-control.md); this proposal moves to
   `archive/` with the last one.
 
 Measurement, under "Design principles" of `AGENTS.md`:
@@ -1167,3 +1173,40 @@ Not confirmed:
 - Which algorithms a validated FIPS module approves.
 - Whether the agents that announce Web Bot Auth sign as their pages say;
   no signed request of theirs was examined.
+
+## 10. What the implementation of signed requests changed
+
+What the third pull request found, and how it differs from sections 3.4, 3.5
+and 4.5:
+
+- **The keys of a policy** are a `Keys` or a `RemoteKeys`, for `HTTPMessage` as
+  well as for each agent of `WebBotAuth`. A `RemoteKeys` fetches again when no
+  key has the `keyid` of the signature. For an agent, it fetches when no key that
+  can be used now, by its `nbf` and `exp`, has the thumbprint.
+- **`keyid` of the result** is the id of the key that verified the signature,
+  also when the signature does not name it, and `nil` only for a key without an
+  id. With the parameter of the signature, as designed, a client could leave it
+  out and so escape a limit or a refusal that a handler applies by `keyid`.
+- **The agent before the algorithm.** A signature of an agent that is not in the
+  list is `Unverified` whatever its `alg` says. For a known agent, an algorithm
+  that the policy does not accept is `:algorithm`.
+- **Components of a response**, `@status` and the parameter `req`, are
+  `:coverage`, and not `:unsupported` as in section 6: a request never has them,
+  so the signature is not one of this request. `@query-param`, `sf`, `bs` and
+  `tr` are `:unsupported`.
+- **An ambiguous key**: without `keyid` and `alg`, a set in which more than one
+  key or algorithm fits is `:key` or `:algorithm`. Nothing is tried in turn.
+- **`Signature-Agent`** is compared byte for byte with the URLs of the list; the
+  draft compares normalized URLs without the query. A member of the field that
+  has parameters is `:coverage`.
+- **The body** is compared only when it is in memory. A body that nginx has
+  written to a temporary file is `:too_large`, because the worker would block on
+  the file. A body that nginx passed on without keeping it
+  (`proxy_request_buffering off`) raises `RuntimeError` in a filter or a log
+  handler: there it would look like an empty one.
+- **A request that ended early** raises `RuntimeError` in a log handler. nginx
+  has freed the buffer with its target then.
+- **A field** has at most 32 members, besides the limits of 4.5.
+- **The count of refusals** in the guide counts every `Invalid` but `:missing`,
+  not only `:signature` (4.6). The error is that of the first of two signatures,
+  so a client could put one without a verification before the bad one.
