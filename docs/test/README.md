@@ -1182,12 +1182,14 @@ session helper `_udp_wait_session.rb` (12393-12396, including its echo
 upstream; it finishes before the workers case starts), the
 mock LLM upstream of `test/t/cases/_agent_proxy_client.rb` and of
 `test/t/cases/_agent_reference.rb` (12372 and 12373), the raw SSE upstream of `test/t/cases/_event_filter_client.rb`
-(18213), the raw upstream of `test/t/cases/_body_reader_client.rb` (18232),
+(18213), that of `test/t/cases/_event_change_client.rb` (18296), the raw
+upstream of `test/t/cases/_body_reader_client.rb` (18232),
 the OTLP receiver of `test/t/cases/_otel_receiver.py` (18229,
 which `test.sh` starts with `TEST_SH_OTEL`; see [OpenTelemetry](#opentelemetry)),
-the stream-only test of `test/t/ngx_mruby.rb` (12399), the UDP port
-18173 of the HTTP/3 of `test/t/cases/http2_http3.rb` (the TCP port of the
-same number is that of its HTTP/1.1 and HTTP/2; see "HTTP/2 and HTTP/3"
+the stream-only test of `test/t/ngx_mruby.rb` (12399), the UDP ports
+18173 and 18286 of the HTTP/3 of `test/t/cases/http2_http3.rb` and
+`test/t/cases/event_change.rb` (the TCP ports of the
+same numbers are those of their HTTP/1.1 and HTTP/2; see "HTTP/2 and HTTP/3"
 below), and the
 ports that the tests, the hook scripts and the expected outputs of
 `test/html/` name. The upstream servers of `test/t/cases/_first_byte.rb` listen
@@ -2478,6 +2480,16 @@ and two in `/v1/responses/events` and `/v1/responses/oversize` of
 | `agent_event_filter` | Responses streams of 50 `response.output_text.delta` events and `response.completed` (58 events). The event filter runs `agent_event_usage.rb` for `response.created` and `response.completed`, and the handler reads the usage with `Nginx::Filter::Event#json` | keep-alive; every stream is compared byte for byte |
 | `agent_event_oversize` | the same streams through a filter with `max_size=1k`, below the data of `response.completed`, which reaches the client without Ruby; the `info` line that nginx logs for it is below the `warn` of the soak's error log | keep-alive; every stream is compared byte for byte |
 
+and two in `/v1/finish` and `/v1/finish_slow` of
+`test/soak/nginx.event_change.conf`, a template of its own because an nginx
+whose event filter does not know the parameter `change` does not start with
+it:
+
+| Scenario | Mock | Client |
+|---|---|---|
+| `agent_event_change` | Messages streams whose first 30 events the mock writes before it holds the stream. The event filter with `change` runs `agent_event_finish.rb` for each `content_block_delta`: it replaces the data of 19 of them, and ends the response at the 20th with three last events (`Nginx::Filter::Event#finish`). nginx then closes the connection to the mock | keep-alive; every stream is compared byte for byte |
+| `agent_event_change_slow` | the same in a location with `sendfile_max_chunk 512`: nginx writes 512 bytes in one turn of its event loop, so that output waits in the filters when the response ends | keep-alive; every stream is compared byte for byte |
+
 and one in `/v1/read` of `test/soak/nginx.body_reader.conf`, a template of
 its own for the same reason ("Body reader scenarios in the comparison"
 below):
@@ -2555,7 +2567,7 @@ scenarios: `agent_stream`, `agent_responses_stream`, `agent_json_read_file`,
 `reference_stream_50`),
 held until nginx closed the connection or found closed while the mock was
 still writing (`agent_client_abort`), held until nginx closed the connection
-(`agent_first_byte`), or reset (`agent_upstream_reset`).
+(`agent_first_byte`, `agent_event_change` and `agent_event_change_slow`), or reset (`agent_upstream_reset`).
 The mock's output goes to `logs/mock.<scenario>.log`.
 
 `agent_upstream_reset` allows two lines at the `error` level, both about the
@@ -2729,7 +2741,8 @@ nginx); the scenarios themselves take about three minutes (the `agent_*`
 ones about 130 seconds of it, 84 of them `agent_first_byte`, whose requests
 take about 30 ms each for the deadline of 10 ms and the 15 ms of the
 response, and 9 each `agent_event_filter` and `agent_event_oversize`, in an
-`ubuntu:22.04` container on linux/arm64, 2026-12-20), and
+`ubuntu:22.04` container on linux/arm64, 2026-12-20, before
+`agent_event_change` and `agent_event_change_slow` were added), and
 `agent_json_read_file` about two minutes more: each of its
 requests takes about 6 ms, with or without `body_json` in its handler, for
 the 64 KB body that goes through the temporary file. The memory table has
@@ -3060,8 +3073,8 @@ dictionary scenarios in the comparison" below, the agent proxy scenarios of "Age
 proxy scenarios" below, the `peer_hook_*` and `first_byte_*` scenarios of
 "First-byte deadline scenarios in the comparison" below, the `json_read_*`
 scenarios of "JSON body read scenarios in the comparison" below, the
-`event_*` scenarios of "SSE event filter scenarios in the comparison" below
-and the `body_*` scenarios of "Body reader scenarios in the comparison"
+`event_*` and `responses_event_filter_50` scenarios of "SSE event filter
+scenarios in the comparison" below and the `body_*` scenarios of "Body reader scenarios in the comparison"
 below, the `jwt_*` scenarios of "JWT scenarios in the comparison" below, plus
 the TCP `stream_sleep` scenario.
 `disconnect` is not measured. For each scenario, and
@@ -3516,9 +3529,22 @@ therefore has no number, and its rows are `n/a (base: unknown directive)`.
 | `event_filter_50`, `event_filter_1000` | `/v1/events`, `agent_event_usage.rb` with `events=message_start,message_delta` | the scan, and Ruby for the two listed events, which reads the usage with `Nginx::Filter::Event#json` and sets two variables |
 | `responses_event_filter_50` | `/v1/responses/events`, the same handler for `response.created` and the terminal `response.*` events | the same on a Responses stream (58 events); the data of `response.completed` is 1,184 bytes |
 
-The default set has the four scenarios of 50 deltas. Name the `_1000`
-ones in `PERF_SCENARIOS`, with a smaller `PERF_N` (with 4000, a scenario
-took about 33 seconds per build).
+Two scenarios measure the filter with the parameter `change`, on the stream
+of 50 deltas, with `test/soak/nginx.event_change.conf`, a template of its own
+because an nginx whose filter does not know the parameter does not start with
+it (`n/a` in the comparison, as above):
+
+| Scenario | Location | What the filter does |
+|---|---|---|
+| `event_change_pass_50` | `/v1/pass`, `agent_event_text.rb` with `events=content_block_delta change` | holds each of the 50 deltas, runs Ruby for it, which reads its text with `Nginx::Filter::Event#json`, and sends it on as it came |
+| `event_change_data_50` | `/v1/data`, `agent_event_replace.rb` with the same parameters | the same, and Ruby replaces the data of each delta (`#data=`) |
+
+Their difference to `event_scan_50` is the work of 50 runs of Ruby and of
+the filter that holds the events. They have no recorded measurement here yet.
+
+The default set has these two and the four scenarios of 50 deltas above. Name
+the `_1000` ones in `PERF_SCENARIOS`, with a smaller `PERF_N` (with 4000, a
+scenario took about 33 seconds per build).
 
 Measurement of 2026-12-06: the PR that added the filter
 ([#931](https://github.com/matsumotory/ngx_mruby/pull/931)) after its
@@ -3677,8 +3703,9 @@ scenario `ERROR`, for example the `connect()` or `recv()` error that nginx
 logs when the mock LLM failed and nginx answered 502. So do a problem of
 the mock, and more than five lines at those levels in one log: the report
 shows five lines per log and does not read the rest. The second is a base
-that stops at startup with `unknown directive "mruby_..."`, when that is its
-only problem. It does not hold for the templates with which every base starts
+that stops at startup with `unknown directive "mruby_..."`, or with
+`invalid parameter "change"` for a base whose event filter does not know the
+parameter, when that is its only problem. It does not hold for the templates with which every base starts
 (`nginx.conf`, `nginx.agent.conf` and `nginx.stream.conf`, `BASE_TEMPLATES` in
 `test/perf/perf.rb`): a new directive in one of them would turn all of its
 scenarios to `n/a`, so it stays `ERROR`, and a scenario with a new directive
