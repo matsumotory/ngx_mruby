@@ -855,6 +855,18 @@ match_data_to_s(mrb_state* mrb, mrb_value self) {
   return onig_str_substr(mrb, str, reg->beg[0], reg->end[0] - reg->beg[0]);
 }
 
+/* Append src[beg, end) to result, with beg and end bounded to src. A group
+ * that did not participate has beg == end == -1; the bounds bring an index
+ * that falls outside src into range before the copy. */
+static void
+onig_cat_region(mrb_state* mrb, mrb_value result, mrb_value src, mrb_int beg, mrb_int end)
+{
+  mrb_int const slen = RSTRING_LEN(src);
+  if (beg < 0) { beg = 0; } else if (beg > slen) { beg = slen; }
+  if (end < beg) { end = beg; } else if (end > slen) { end = slen; }
+  mrb_str_cat(mrb, result, RSTRING_PTR(src) + beg, end - beg);
+}
+
 static void
 append_replace_str(mrb_state* mrb, mrb_value result, mrb_value replace,
                    mrb_value src, OnigRegex reg, OnigRegion* match)
@@ -888,7 +900,7 @@ append_replace_str(mrb_state* mrb, mrb_value result, mrb_value replace,
           mrb_raisef(mrb, E_INDEX_ERROR, "undefined group name reference: %S",
                      onig_str_substr(mrb, replace, name_beg - RSTRING_PTR(replace), ch - name_beg));
         }
-        mrb_str_cat(mrb, result, RSTRING_PTR(src) + match->beg[idx], match->end[idx] - match->beg[idx]);
+        onig_cat_region(mrb, result, src, match->beg[idx], match->end[idx]);
       } break;
 
       case '\\': // escaped back slash
@@ -899,7 +911,7 @@ append_replace_str(mrb_state* mrb, mrb_value result, mrb_value replace,
         if (isdigit(*ch)) { // group number 0-9
           int const idx = *ch - '0';
           if (idx < match->num_regs) {
-            mrb_str_cat(mrb, result, RSTRING_PTR(src) + match->beg[idx], match->end[idx] - match->beg[idx]);
+            onig_cat_region(mrb, result, src, match->beg[idx], match->end[idx]);
           }
         } else {
           char const str[] = { '\\', *ch };
