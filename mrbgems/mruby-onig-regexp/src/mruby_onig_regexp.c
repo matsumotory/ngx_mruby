@@ -165,6 +165,21 @@ static mrb_value
 onig_str_substr(mrb_state *mrb, mrb_value str, mrb_int beg, mrb_int len)
 {
 #ifdef MRB_UTF8_STRING
+  /* Clamp beg and len to the string's range. A region that did not match
+     leaves ONIG_REGION_NOTPOS (-1) in its beg/end; the clamp brings such an
+     index into range. The non-UTF-8 path below goes through mrb_str_substr,
+     which already clamps. */
+  mrb_int const slen = RSTRING_LEN(str);
+  if (beg < 0) {
+    beg = 0;
+  } else if (beg > slen) {
+    beg = slen;
+  }
+  if (len < 0) {
+    len = 0;
+  } else if (len > slen - beg) {
+    len = slen - beg;
+  }
   if (len > 0) {
     return mrb_str_new(mrb, RSTRING_PTR(str) + beg, len);
   } else {
@@ -771,6 +786,11 @@ match_data_post_match(mrb_state* mrb, mrb_value self) {
   OnigRegion* reg;
   Data_Get_Struct(mrb, self, &mrb_onig_region_type, reg);
   mrb_value str = mrb_iv_get(mrb, self, MRB_SYM(string));
+  /* A region that did not match leaves ONIG_REGION_NOTPOS (-1); there is no
+     text after a match that did not happen, so return nil as Ruby does. */
+  if (reg->end[0] == ONIG_REGION_NOTPOS) {
+    return mrb_nil_value();
+  }
   return onig_str_substr(mrb, str, reg->end[0], RSTRING_LEN(str) - reg->end[0]);
 }
 
@@ -780,6 +800,11 @@ match_data_pre_match(mrb_state* mrb, mrb_value self) {
   OnigRegion* reg;
   Data_Get_Struct(mrb, self, &mrb_onig_region_type, reg);
   mrb_value str = mrb_iv_get(mrb, self, MRB_SYM(string));
+  /* As in match_data_post_match: nil when the region did not match
+     (ONIG_REGION_NOTPOS). */
+  if (reg->beg[0] == ONIG_REGION_NOTPOS) {
+    return mrb_nil_value();
+  }
   return onig_str_substr(mrb, str, 0, reg->beg[0]);
 }
 
