@@ -519,7 +519,9 @@ they then work in `stream {}` as well, and in a build without
    serialization of JWS is `:malformed`.
 2. base64url as RFC 7515 defines it: no padding, no whitespace, no other
    character, no length that cannot occur, and no set bits after the last
-   byte, so that one token has one spelling.
+   byte, so that one token has one spelling. Each part is decoded when its
+   step needs it: the header in step 3, the signature before the key is chosen
+   in step 5, and the payload in step 7.
 3. The header: a C function walks the JSON text once. It refuses text that
    is not valid UTF-8 or JSON, a name that occurs twice in one object or
    holds U+0000, half of a surrogate pair, and more than 32 levels. It also
@@ -533,7 +535,8 @@ they then work in `stream {}` as well, and in a build without
 4. `alg` must be in the list. A `crit` of any content gives `:critical`,
    because this verifier implements no extension. `jku`, `jwk`, `x5u` and
    `x5c` are never used as a source of a key (RFC 8725, section 3.10). A
-   `kid` that is not a String is `:malformed`.
+   `kid` that is not a String is `:malformed`. The `typ` of `type:` comes
+   last.
 5. The key: with a `kid`, the keys with that id; without, all keys. Those
    whose type, curve, `alg`, `use` and `key_ops` do not fit the algorithm
    drop out. Exactly one must remain. The verifier never tries several

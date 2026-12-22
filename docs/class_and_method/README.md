@@ -2810,20 +2810,21 @@ configuration can decide (a FIPS provider).
 
 Returns the claims, a Hash with String keys, or raises. In this order:
 
-1. The token is not longer than `max_size` and has three parts in base64url
-   as RFC 7515 defines it: no padding, no white space, no other character,
-   and no bits after the last byte.
-2. The header is one JSON object. `alg` is one of `algorithms:`, `crit` is
-   not there, and `typ` is that of `type:`. A key or a URL of a key in the
-   header (`jwk`, `jku`, `x5c`, `x5u`) is not used.
-3. With a `kid`, the key is one with that id; without, it is any key of the
-   set. Exactly one of them fits the algorithm. A key without an id, for
-   example one in PEM without `kid:`, verifies only a token without a
-   `kid`.
+1. The token is at most `max_size` bytes, and three parts joined by two
+   dots, the first two not empty.
+2. The header is base64url as RFC 7515 defines it (no padding, no white
+   space, no other character, and no bits after the last byte) and one JSON
+   object. `alg` is one of `algorithms:`, `crit` is not there, `kid` is a
+   String when it is there, and `typ` is that of `type:`. A key or a URL of a
+   key in the header (`jwk`, `jku`, `x5c`, `x5u`) is not used.
+3. The signature is base64url. With a `kid`, the key is one with that id;
+   without, it is any key of the set. Exactly one of them fits the
+   algorithm. A key without an id, for example one in PEM without `kid:`,
+   verifies only a token without a `kid`.
 4. The signature is good.
-5. The payload is one JSON object. `exp` is there and not over; `nbf` and
-   `iat`, when they are there, are not in the future; the three are numbers.
-   `iss` and `aud` are compared byte for byte.
+5. The payload is base64url and one JSON object. Then `exp` is there and not
+   over; `nbf` and `iat`, when they are there, are not in the future; each of
+   the three is a number. Last, `iss` and `aud` are compared byte for byte.
 
 The JSON of the header and of the payload is refused when it is not UTF-8,
 when an object has the same name twice, a name has U+0000 or a String half
@@ -2844,7 +2845,7 @@ Nginx::Signature::Error < StandardError   # reason -> symbol
 |---|---|---|
 | `Invalid` | `:missing` | `verify(nil)`: the request has no token |
 | | `:too_large` | The token is longer than `max_size` |
-| | `:malformed` | The token is not of the form of steps 1, 2 and 5, `exp` is missing, or `exp`, `nbf` or `iat` is not a number |
+| | `:malformed` | A part of the token does not have the form of steps 1 to 3 and 5, `kid` is not a String, `exp` is missing, or `exp`, `nbf` or `iat` is not a number |
 | | `:encrypted` | The token has the five parts of an encrypted one (JWE) |
 | | `:algorithm` | `alg` is missing or not one of `algorithms:` |
 | | `:critical` | The header has `crit` |
