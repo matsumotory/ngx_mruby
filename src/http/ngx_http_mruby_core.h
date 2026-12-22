@@ -256,4 +256,24 @@ ngx_http_mruby_ctx_t *ngx_mrb_http_get_module_ctx(mrb_state *mrb, ngx_http_reque
 
 void ngx_mrb_core_class_init(mrb_state *mrb, struct RClass *class);
 
+/* Raise ArgumentError when the bytes hold a CR, an LF or a NUL. nginx writes a
+ * header, and a request line to an upstream, as CRLF-delimited lines, so a
+ * value that reaches such a line is rejected before it is stored. msg names
+ * the part. */
+void ngx_mrb_reject_control_chars(mrb_state *mrb, const u_char *data, size_t len, const char *msg);
+
+/* Return 1 when the bytes hold a CR, an LF or a NUL. Code that runs outside
+ * Ruby (where mrb->jmp can be NULL) uses this instead of
+ * ngx_mrb_reject_control_chars, which raises. */
+ngx_uint_t ngx_mrb_has_control_char(const u_char *data, size_t len);
+
+/* Return, without raising, an ArgumentError exception object for a request
+ * arguments value that holds a CR, an LF or a NUL, for the mruby_set $args
+ * paths that run where a raise cannot. */
+mrb_value ngx_mrb_args_control_char_error(mrb_state *mrb);
+
+/* Return 1 when the target of an mruby_set handler is $args (the dollar name,
+ * compared without case). */
+ngx_uint_t ngx_mrb_set_var_target_is_args(ngx_str_t *target);
+
 #endif // NGX_HTTP_MRUBY_CORE_H

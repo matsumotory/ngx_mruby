@@ -1022,6 +1022,11 @@ static mrb_value ngx_mrb_async_http_sub_request(mrb_state *mrb, mrb_value self)
   ngx_memcpy(uri->data, RSTRING_PTR(path), uri->len);
 
   if (argc == 2) {
+    /* The query becomes the subrequest's arguments, which nginx appends to the
+     * request line it sends to an upstream, a CRLF-delimited line, so a CR, an
+     * LF or a NUL in it is rejected before it is stored. */
+    ngx_mrb_reject_control_chars(mrb, (const u_char *)RSTRING_PTR(query_params), (size_t)RSTRING_LEN(query_params),
+                                 "the query must not contain CR, LF or NUL");
     args = ngx_pcalloc(r->pool, sizeof(ngx_str_t));
     if (args == NULL) {
       mrb_raise(mrb, E_RUNTIME_ERROR, "ngx_pcalloc failed on ngx_mrb_async_http_sub_request");

@@ -21,6 +21,7 @@
 #include <mruby/presym.h>
 #include <mruby/proc.h>
 #include <mruby/string.h>
+#include <mruby/error.h>
 
 #define ON 1
 #define OFF 0
@@ -1253,6 +1254,21 @@ resumed:
       // get the value that the code returned.
       if (!ngx_mrb_var_to_string(state->mrb, *mrb_result, mrb_result)) {
         ngx_mrb_raise_error(state->mrb, *mrb_result, r);
+        mrb_gc_arena_restore(state->mrb, ai);
+        if (!cached && !code->cache) {
+          ngx_mrb_code_clean(r, state, code);
+        }
+        return NGX_ERROR;
+      }
+      // The result of mruby_set $args is written to r->args, which nginx sends
+      // on the request line to an upstream, so a CR, an LF or a NUL in it is
+      // rejected, as Nginx::Request#args= does. This runs after the handler
+      // returned, where mrb->jmp can be NULL, so it does not raise: it logs the
+      // exception and the request gets 500, as a value that cannot be converted
+      // to a String does above.
+      if (ngx_mrb_set_var_target_is_args(&ctx->set_var_target) &&
+          ngx_mrb_has_control_char((u_char *)RSTRING_PTR(*mrb_result), RSTRING_LEN(*mrb_result))) {
+        ngx_mrb_raise_error(state->mrb, ngx_mrb_args_control_char_error(state->mrb), r);
         mrb_gc_arena_restore(state->mrb, ai);
         if (!cached && !code->cache) {
           ngx_mrb_code_clean(r, state, code);

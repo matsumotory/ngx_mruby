@@ -635,7 +635,7 @@ Redirects to the URL or the internal location. It is designed to be used in the 
 
 A `url_or_internal_location` that is not a String is converted with `to_s`. When `to_s` is missing or raises, `Nginx.redirect` raises that exception, and since v2.7.6 a `to_s` that returns something other than a String makes it raise `TypeError`; up to v2.7.5 such a `to_s` could end the worker process. In each case no redirect is made.
 
-The URL redirect returns HTTP status codes 3xx like `307 Temporary Redirect` with `Location` header to the client.
+The URL redirect returns HTTP status codes 3xx like `307 Temporary Redirect` with `Location` header to the client. An external URL (one that starts with `http://`, `https://` or `$scheme`) that contains a CR, an LF or a NUL raises `ArgumentError` (since v3.0.0) and no redirect is made.
 
 The `http_status` of a URL redirect must be an Integer. Since v2.7.8, another value, `nil` included, makes `Nginx.redirect` raise `TypeError` (`String cannot be converted to Integer`, with the class of the value) and no redirect is made; up to v2.7.7 such a value gave a status line without a valid status, or no response for `nil`. An internal redirect has no status code and ignores `http_status`.
 
@@ -1099,7 +1099,7 @@ Nginx.echo r.uri #=> /hello
 
 ### Nginx::Request#uri=(string)
 
-Set the string to uri. An argument that is not a String raises `TypeError`. The other Request setters that share this behavior are `#args=`, `#content_type=`, `#method=`, `#protocol=`, `#request_line=` and `#unparsed_uri=`.
+Set the string to uri. An argument that is not a String raises `TypeError`. The other Request setters that share this behavior are `#args=`, `#content_type=`, `#method=`, `#protocol=`, `#request_line=` and `#unparsed_uri=`. Since v3.0.0, a value that contains a CR, an LF or a NUL marks the request quoted, so that nginx's proxy module escapes the URI (to `%0D`, `%0A` or `%00`) before it sends it to an upstream; the grpc module always escapes it. The variable `$uri` has the value as it was set, so a `proxy_pass` with `$uri` sends it without escaping. Other values are sent as before.
 
 ```ruby
 r = Nginx::Request.new
@@ -1119,7 +1119,7 @@ Nginx.echo r.unparsed_uri #=> /hello?a=1
 
 ### Nginx::Request#unparsed_uri=(string)
 
-Sets the string to unparsed_uri.
+Sets the string to unparsed_uri. A value that contains a CR, an LF or a NUL raises `ArgumentError` (since v3.0.0).
 
 ```ruby
 r = Nginx::Request.new
@@ -1139,7 +1139,7 @@ Nginx.echo r.method #=> GET
 
 ### Nginx::Request#method=(string)
 
-Sets the string to method.
+Sets the string to method. A value that contains a CR, an LF or a NUL raises `ArgumentError` (since v3.0.0).
 
 ```ruby
 r = Nginx::Request.new
@@ -1182,7 +1182,7 @@ Nginx.echo r.args #=> a=1&b=2
 
 ### Nginx::Request#args=(string)
 
-Sets the string to args.
+Sets the string to args. A value that contains a CR, an LF or a NUL raises `ArgumentError` (since v3.0.0).
 
 ```ruby
 r = Nginx::Request.new
@@ -1613,6 +1613,7 @@ Since v3.0.0, `set` and `Nginx::Var#<name>=` raise when nginx cannot take the as
 - `NameError` (`nginx variable $<name> is not defined (declare it with set or mruby_variable)`) for a name that nginx does not know. A name that begins with a prefix of nginx, such as `arg_` or `http_`, counts as one when no `set` or `mruby_set` declares it (`mruby_variable` does not declare such names).
 - `RuntimeError` (`nginx variable $<name> cannot be changed by a script`) for a variable that nginx does not let scripts change, such as `$uri` or `$http_host`. Change the URI and the request headers with the setters of `Nginx::Request` and `Nginx::Headers_in`.
 - `RuntimeError` (`nginx variable $<name> cannot be assigned by a script: the configuration does not refer to it`) for a variable without a set handler, such as one of `map` or `geo`, that nothing in the configuration refers to: nginx keeps no value of it in the request.
+- `ArgumentError` (`the request arguments must not contain CR, LF or NUL`) for an assignment to `$args` whose value contains one of these bytes. Its set handler writes the request arguments that nginx sends on the request line to an upstream, as `Nginx::Request#args=` does. Another variable may hold such a byte, as nginx's own `set` directive stores one.
 
 A handler that does not rescue the exception ends as after any other exception: its request answers 500, a log handler logs it, and `error.log` has the `mrb_run failed` line of the exception. `nginx -t` cannot find these mistakes, because the code decides the name when it runs; they show at the first request that runs the assignment. On v2, the assignment wrote a line at the `error` level to `error.log`, returned `nil`, and the request went on with the variable unchanged.
 
@@ -2673,6 +2674,7 @@ Nginx::Async.sleep 3000    # Sleep 3000 millisec
 ### Nginx::Async::HTTP#sub_request(location, string_or_hash=nil)
 
 Sends a sub request in non-blocking way, waits for its end, and returns its response, an `Nginx::Async::HTTP::Response` with the same status, headers and body as `Nginx::Async::HTTP.last_response` (since v3.0.0; v2 returns `nil`). The location must be a String; a non-String raises `TypeError`.
+A query given as a String that contains a CR, an LF or a NUL raises `ArgumentError` (since v3.0.0); a query given as a Hash is URL-encoded.
 It's supported in the post_read, server rewrite, rewrite, access and content handlers. In an `mruby_set*` handler it raises a `RuntimeError`, because nginx does not wait for a subrequest there: call it in a rewrite or access handler and set the variable with [Nginx::Var#set](#nginxvarsetname-value) (since v3.0.0; on v2 the request went on without waiting for the variable).
 When the subrequest ends, nginx calls the handler again, which goes on with the code after the call, and the phase of the handler handles its result as for a handler that did not wait, as after [Nginx::Async#sleep](#nginxasyncsleepmsec); the code of the handler runs once.
 A content handler can wait for it also after `Nginx::Async.sleep` (since v3.0.0; v2.7.3 raises a `RuntimeError` there, because nginx would not finish the request after the subrequest).
