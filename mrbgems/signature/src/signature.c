@@ -40,6 +40,7 @@
 #include <mruby/array.h>
 #include <mruby/class.h>
 #include <mruby/data.h>
+#include <mruby/presym.h>
 #include <mruby/string.h>
 
 #include "text.h"
@@ -623,15 +624,15 @@ static mrb_value sig_keys_verify(mrb_state *mrb, mrb_value self)
       continue;
     }
     if (match != NULL) {
-      return mrb_symbol_value(mrb_intern_lit(mrb, "key"));
+      return mrb_symbol_value(MRB_SYM(key));
     }
     match = key;
   }
   if (!known) {
-    return mrb_symbol_value(mrb_intern_lit(mrb, "unknown_key"));
+    return mrb_symbol_value(MRB_SYM(unknown_key));
   }
   if (match == NULL) {
-    return mrb_symbol_value(mrb_intern_lit(mrb, "key"));
+    return mrb_symbol_value(MRB_SYM(key));
   }
 
   ret = sig_check(k, match, alg, (const unsigned char *)RSTRING_PTR(sig), (size_t)RSTRING_LEN(sig),
@@ -643,7 +644,7 @@ static mrb_value sig_keys_verify(mrb_state *mrb, mrb_value self)
   if (ret < 0) {
     mrb_raise(mrb, E_RUNTIME_ERROR, "Nginx::Signature: OpenSSL could not start the verification");
   }
-  return ret ? mrb_true_value() : mrb_symbol_value(mrb_intern_lit(mrb, "signature"));
+  return ret ? mrb_true_value() : mrb_symbol_value(MRB_SYM(signature));
 }
 
 static mrb_value sig_keys_initialize_copy(mrb_state *mrb, mrb_value self)
