@@ -14,6 +14,24 @@ nonnull-attribute:src/core/ngx_string.c
 # (POST /body of test/t/cases/http2_http3.rb).
 nonnull-attribute:ngx_http_variable_request_body
 
+# nginx core: a proxy_pass without a URI part has an empty URI (data == NULL,
+# len == 0). For a subrequest, whose request line is not the client's, nginx
+# builds the request line from that URI and from r->uri, and
+# ngx_http_proxy_create_request() (HTTP/1) and
+# ngx_http_proxy_v2_create_request() (HTTP/2) pass the NULL to memcpy() with
+# a length of 0 (/service/ of test/t/cases/sub_request_options.rb).
+nonnull-attribute:ngx_http_proxy_create_request
+nonnull-attribute:ngx_http_proxy_v2_create_request
+
+# nginx core: the compiled form of a value with a short text on both sides of
+# a variable, such as "[$args]" in a return of
+# test/conf/conf.d/112-sub-request-options.conf, is rounded up to more bytes
+# than nginx reserved for it, so the array of its codes grows while nginx
+# reads the configuration. ngx_http_script_add_code() then moves the pointer
+# sc->main by the distance, also when it is NULL, as without a regular
+# expression.
+pointer-overflow:ngx_http_script_add_code
+
 # nginx core: on x86 (NGX_HAVE_NONALIGNED) ngx_http_parse_request_line()
 # compares the method with one uint32_t load (ngx_str3_cmp and friends). A
 # request line that starts at an odd offset of the buffer, as the one after
