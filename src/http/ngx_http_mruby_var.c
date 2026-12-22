@@ -140,6 +140,18 @@ mrb_value ngx_mrb_var_assign(mrb_state *mrb, ngx_http_request_t *r, const u_char
   }
 
   /*
+   * The set_handler of $args writes r->args, which nginx sends on the request
+   * line to an upstream, as Nginx::Request#args= does, so a CR, an LF or a NUL
+   * in a value assigned to $args is rejected the same way. Other variables may
+   * hold such a byte: nginx's own set directive stores it, and where the value
+   * then goes is the configuration's choice.
+   */
+  if (len == sizeof("args") - 1 && ngx_strncmp(low, (u_char *)"args", len) == 0) {
+    ngx_mrb_reject_control_chars(mrb, (const u_char *)RSTRING_PTR(value), (size_t)RSTRING_LEN(value),
+                                 "the request arguments must not contain CR, LF or NUL");
+  }
+
+  /*
    * The value lives as long as the request: a copy in its pool, with a NUL
    * byte after it for the line of the info level below. The whole value is
    * copied, also past a NUL byte in it.

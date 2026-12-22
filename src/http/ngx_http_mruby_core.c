@@ -685,6 +685,56 @@ static mrb_value ngx_http_mruby_get_nginx_configure(mrb_state *mrb, mrb_value se
   return mrb_str_new_lit(mrb, NGX_CONFIGURE);
 }
 
+/* Return 1 when the bytes hold a CR, an LF or a NUL, else 0, without raising.
+ * The mruby_set code paths run where mrb->jmp can be NULL (see
+ * ngx_mrb_set_var_target_is_args), so they test a value with this instead of
+ * ngx_mrb_reject_control_chars. */
+ngx_uint_t ngx_mrb_has_control_char(const u_char *data, size_t len)
+{
+  size_t i;
+
+  for (i = 0; i < len; i++) {
+    if (data[i] == '\r' || data[i] == '\n' || data[i] == '\0') {
+      return 1;
+    }
+  }
+  return 0;
+}
+
+/* Raise ArgumentError when the bytes hold a CR, an LF or a NUL. nginx writes a
+ * header, and a request line to an upstream, as CRLF-delimited lines, so a
+ * value that reaches such a line is rejected before it is stored. msg names
+ * the part. */
+void ngx_mrb_reject_control_chars(mrb_state *mrb, const u_char *data, size_t len, const char *msg)
+{
+  if (ngx_mrb_has_control_char(data, len)) {
+    mrb_raise(mrb, E_ARGUMENT_ERROR, msg);
+  }
+}
+
+/* Return (without raising) an ArgumentError for a request-arguments value that
+ * holds a CR, an LF or a NUL. The mruby_set $args paths run where mrb->jmp can
+ * be NULL (see ngx_mrb_set_var_target_is_args), so they cannot raise; the
+ * caller records this on mrb->exc or passes it to ngx_mrb_raise_error. */
+mrb_value ngx_mrb_args_control_char_error(mrb_state *mrb)
+{
+  return mrb_exc_new_lit(mrb, E_ARGUMENT_ERROR, "the request arguments must not contain CR, LF or NUL");
+}
+
+/*
+ * $args is the only variable whose set_handler writes r->args, which nginx
+ * sends on the request line. The mruby_set code paths run outside Ruby (the
+ * no-wait result is stringified after the handler returns, and the assignment
+ * after a wait runs in an nginx timer), where mrb->jmp can be NULL, so they do
+ * not call ngx_mrb_reject_control_chars; they test the target with this and
+ * then log the exception as a value that cannot be converted to a String does.
+ */
+ngx_uint_t ngx_mrb_set_var_target_is_args(ngx_str_t *target)
+{
+  return target->len == sizeof("$args") - 1 && target->data[0] == '$' &&
+         ngx_strncasecmp(target->data + 1, (u_char *)"args", sizeof("args") - 1) == 0;
+}
+
 // like Nginx rewrite keywords
 // used like this:
 // => http code 3xx location in browser
@@ -736,6 +786,10 @@ static mrb_value ngx_mrb_redirect(mrb_state *mrb, mrb_value self)
   if ((ns.len >= sizeof("http://") - 1 && ngx_strncmp(ns.data, "http://", sizeof("http://") - 1) == 0) ||
       (ns.len >= sizeof("https://") - 1 && ngx_strncmp(ns.data, "https://", sizeof("https://") - 1) == 0) ||
       (ns.len >= sizeof("$scheme") - 1 && ngx_strncmp(ns.data, "$scheme", sizeof("$scheme") - 1) == 0)) {
+
+    /* The value is set as the Location header, a CRLF-delimited line, so a
+     * CR, an LF or a NUL in it is rejected before the header is set. */
+    ngx_mrb_reject_control_chars(mrb, ns.data, ns.len, "a redirect URL must not contain CR, LF or NUL");
 
     // a status code that is not an Integer raises TypeError before the
     // response is changed; nil, a String or a Float is not converted

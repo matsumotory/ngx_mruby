@@ -46,6 +46,33 @@
     return self;                                                                                                       \
   }
 
+/* Like the generic member setter, and in addition rejects a CR, an LF or a NUL
+ * in the value before it is stored. It is used for the members that nginx
+ * sends verbatim on the request line to an upstream (the method, the unparsed
+ * URI and the request arguments). */
+#define NGX_MRUBY_DEFINE_METHOD_NGX_SET_REQUEST_MEMBER_STR_CHECKED(method_suffix, member, lookup, msg)                 \
+  static mrb_value ngx_mrb_set_##method_suffix(mrb_state *mrb, mrb_value self);                                        \
+  static mrb_value ngx_mrb_set_##method_suffix(mrb_state *mrb, mrb_value self)                                         \
+  {                                                                                                                    \
+    mrb_value arg;                                                                                                     \
+    size_t len;                                                                                                        \
+    ngx_http_request_t *r = lookup;                                                                                    \
+    mrb_get_args(mrb, "o", &arg);                                                                                      \
+    if (mrb_nil_p(arg)) {                                                                                              \
+      return self;                                                                                                     \
+    }                                                                                                                  \
+    arg = mrb_ensure_string_type(mrb, arg);                                                                            \
+    ngx_mrb_reject_control_chars(mrb, (const u_char *)RSTRING_PTR(arg), (size_t)RSTRING_LEN(arg), msg);                \
+    len = RSTRING_LEN(arg);                                                                                            \
+    member.data = (u_char *)ngx_palloc(r->pool, len);                                                                  \
+    if (member.data == NULL) {                                                                                         \
+      mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");                                                   \
+    }                                                                                                                  \
+    ngx_memcpy(member.data, RSTRING_PTR(arg), len);                                                                    \
+    member.len = len;                                                                                                  \
+    return self;                                                                                                       \
+  }
+
 #define NGX_MRUBY_DEFINE_METHOD_NGX_GET_REQUEST_HEADERS_HASH(direction)                                                \
   static mrb_value ngx_mrb_get_request_headers_##direction##_hash(mrb_state *mrb, mrb_value self);                     \
   static mrb_value ngx_mrb_get_request_headers_##direction##_hash(mrb_state *mrb, mrb_value self)                      \
@@ -100,19 +127,63 @@ NGX_MRUBY_DEFINE_METHOD_NGX_GET_REQUEST_MEMBER_STR(request_args, r->args);
 
 // request member setter
 NGX_MRUBY_DEFINE_METHOD_NGX_SET_REQUEST_MEMBER_STR(request_request_line, r->request_line, NGX_MRB_REQUEST_CHANGE(mrb));
-NGX_MRUBY_DEFINE_METHOD_NGX_SET_REQUEST_MEMBER_STR(request_uri, r->uri, NGX_MRB_REQUEST_CHANGE(mrb));
-NGX_MRUBY_DEFINE_METHOD_NGX_SET_REQUEST_MEMBER_STR(request_unparsed_uri, r->unparsed_uri, NGX_MRB_REQUEST_ANY(mrb));
-NGX_MRUBY_DEFINE_METHOD_NGX_SET_REQUEST_MEMBER_STR(request_method, r->method_name, NGX_MRB_REQUEST_CHANGE(mrb));
+
+/*
+ * uri= sets the decoded request path r->uri. A CR and an LF can be part of it:
+ * a client sends such a byte percent-encoded and nginx stores the decoded byte.
+ * A NUL cannot reach a parsed request URI (nginx rejects a request whose URI
+ * holds %00), but a value set here may still hold one. nginx's proxy module
+ * copies r->uri onto the request line it sends to an upstream as it is, and
+ * escapes it only when r->quoted_uri (which the parser sets for a request URI
+ * that had a percent-encoded byte) or r->internal is set; the grpc module
+ * always escapes it. A value with a CR, an LF or a NUL is therefore marked
+ * quoted here, so the proxy module escapes it to %0D, %0A or %00 as the grpc
+ * module already does. A value without one of these bytes does not change how
+ * the URI is sent.
+ */
+static mrb_value ngx_mrb_set_request_uri(mrb_state *mrb, mrb_value self);
+static mrb_value ngx_mrb_set_request_uri(mrb_state *mrb, mrb_value self)
+{
+  mrb_value arg;
+  size_t len;
+  const u_char *p;
+  ngx_http_request_t *r = NGX_MRB_REQUEST_CHANGE(mrb);
+  mrb_get_args(mrb, "o", &arg);
+  if (mrb_nil_p(arg)) {
+    return self;
+  }
+  arg = mrb_ensure_string_type(mrb, arg);
+  len = RSTRING_LEN(arg);
+  p = (const u_char *)RSTRING_PTR(arg);
+  r->uri.data = (u_char *)ngx_palloc(r->pool, len);
+  if (r->uri.data == NULL) {
+    mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");
+  }
+  ngx_memcpy(r->uri.data, p, len);
+  r->uri.len = len;
+  // mark the URI quoted so the proxy module escapes a CR, an LF or a NUL that
+  // it would otherwise copy onto the request line as it is
+  if (ngx_mrb_has_control_char(p, len)) {
+    r->quoted_uri = 1;
+  }
+  return self;
+}
+NGX_MRUBY_DEFINE_METHOD_NGX_SET_REQUEST_MEMBER_STR_CHECKED(request_unparsed_uri, r->unparsed_uri, NGX_MRB_REQUEST_ANY(mrb),
+                                                          "the unparsed URI must not contain CR, LF or NUL");
+NGX_MRUBY_DEFINE_METHOD_NGX_SET_REQUEST_MEMBER_STR_CHECKED(request_method, r->method_name, NGX_MRB_REQUEST_CHANGE(mrb),
+                                                          "the method must not contain CR, LF or NUL");
 NGX_MRUBY_DEFINE_METHOD_NGX_SET_REQUEST_MEMBER_STR(request_protocol, r->http_protocol, NGX_MRB_REQUEST_ANY(mrb));
-NGX_MRUBY_DEFINE_METHOD_NGX_SET_REQUEST_MEMBER_STR(request_args, r->args, NGX_MRB_REQUEST_CHANGE(mrb));
+NGX_MRUBY_DEFINE_METHOD_NGX_SET_REQUEST_MEMBER_STR_CHECKED(request_args, r->args, NGX_MRB_REQUEST_CHANGE(mrb),
+                                                          "the request arguments must not contain CR, LF or NUL");
 
 NGX_MRUBY_DEFINE_METHOD_NGX_GET_REQUEST_HEADERS_HASH(in);
 NGX_MRUBY_DEFINE_METHOD_NGX_GET_REQUEST_HEADERS_HASH(out);
 
 // TODO:this declation should be moved to headers_(in|out)
 NGX_MRUBY_DEFINE_METHOD_NGX_GET_REQUEST_MEMBER_STR(content_type, r->headers_out.content_type);
-NGX_MRUBY_DEFINE_METHOD_NGX_SET_REQUEST_MEMBER_STR(content_type, r->headers_out.content_type,
-                                                   ngx_http_mrb_response_head(mrb, "Nginx::Request#"));
+/* content_type= is defined below as ngx_mrb_set_content_type, with the same
+ * control-character check as the header []= path, instead of the generic
+ * member setter macro. */
 
 static mrb_value ngx_mrb_get_request_body(mrb_state *mrb, mrb_value self)
 {
@@ -238,9 +309,19 @@ static void ngx_mrb_header_name(mrb_state *mrb, mrb_value name, ngx_str_t *out)
 }
 
 /*
+ * Raise ArgumentError when a header name or value holds a CR, an LF or a NUL.
+ * msg names the part.
+ */
+static void ngx_mrb_header_reject_control_chars(mrb_state *mrb, ngx_str_t *s, const char *msg)
+{
+  ngx_mrb_reject_control_chars(mrb, s->data, s->len, msg);
+}
+
+/*
  * A value of []= as a String copied into the pool. A value that is not a
  * String is converted with its to_s, and *ran tells the caller that Ruby code
- * ran; a to_s that fails raises its exception.
+ * ran; a to_s that fails raises its exception. A value with a CR, an LF or a
+ * NUL is rejected before the copy.
  */
 static void ngx_mrb_header_value(mrb_state *mrb, ngx_pool_t *pool, mrb_value o, ngx_str_t *out, mrb_bool *ran)
 {
@@ -252,6 +333,8 @@ static void ngx_mrb_header_value(mrb_state *mrb, ngx_pool_t *pool, mrb_value o, 
       mrb_exc_raise(mrb, s);
     }
   }
+  ngx_mrb_reject_control_chars(mrb, (const u_char *)RSTRING_PTR(s), (size_t)RSTRING_LEN(s),
+                               "a header value must not contain CR, LF or NUL");
   out->len = (size_t)RSTRING_LEN(s);
   out->data = ngx_pnalloc(pool, out->len);
   if (out->data == NULL) {
@@ -624,6 +707,34 @@ static void ngx_mrb_header_set_content_type(ngx_http_request_t *r, ngx_str_t *va
   }
 }
 
+/* content_type= sets r->headers_out.content_type, which nginx sends as the
+ * Content-Type of the response. It rejects a value that contains CR, LF or
+ * NUL. The crude copy matches the generic member setter this replaces;
+ * parsing the charset is left to the Headers_out["Content-Type"]= path. */
+static mrb_value ngx_mrb_set_content_type(mrb_state *mrb, mrb_value self)
+{
+  mrb_value arg;
+  size_t len;
+  ngx_str_t ct;
+  ngx_http_request_t *r = ngx_http_mrb_response_head(mrb, "Nginx::Request#");
+  mrb_get_args(mrb, "o", &arg);
+  if (mrb_nil_p(arg)) {
+    return self;
+  }
+  arg = mrb_ensure_string_type(mrb, arg);
+  len = RSTRING_LEN(arg);
+  ct.len = len;
+  ct.data = (u_char *)RSTRING_PTR(arg);
+  ngx_mrb_header_reject_control_chars(mrb, &ct, "a header value must not contain CR, LF or NUL");
+  r->headers_out.content_type.len = len;
+  r->headers_out.content_type.data = (u_char *)ngx_palloc(r->pool, len);
+  if (r->headers_out.content_type.data == NULL) {
+    mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");
+  }
+  ngx_memcpy(r->headers_out.content_type.data, RSTRING_PTR(arg), len);
+  return self;
+}
+
 /* The request whose headers the method reads or changes. */
 static ngx_http_request_t *ngx_mrb_headers_request(mrb_state *mrb, ngx_uint_t out, ngx_uint_t change)
 {
@@ -692,6 +803,7 @@ static mrb_value ngx_mrb_headers_set(mrb_state *mrb, mrb_value self, ngx_uint_t 
   r = ngx_mrb_headers_request(mrb, out, 1);
   mrb_get_args(mrb, "oo", &name, &val);
   ngx_mrb_header_name(mrb, name, &n);
+  ngx_mrb_header_reject_control_chars(mrb, &n, "a header name must not contain CR, LF or NUL");
 
   /* Copy the name before a to_s of a value runs, which could change the
    * String of the name. */
