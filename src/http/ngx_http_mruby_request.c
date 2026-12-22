@@ -131,7 +131,9 @@ NGX_MRUBY_DEFINE_METHOD_NGX_GET_REQUEST_HEADERS_HASH(out);
 
 // TODO:this declation should be moved to headers_(in|out)
 NGX_MRUBY_DEFINE_METHOD_NGX_GET_REQUEST_MEMBER_STR(content_type, r->headers_out.content_type);
-NGX_MRUBY_DEFINE_METHOD_NGX_SET_REQUEST_MEMBER_STR(content_type, r->headers_out.content_type);
+/* content_type= is defined below as ngx_mrb_set_content_type, with the same
+ * control-character check as the header []= path, instead of the generic
+ * member setter macro. */
 
 static mrb_value ngx_mrb_get_request_body(mrb_state *mrb, mrb_value self)
 {
@@ -323,6 +325,23 @@ static ngx_int_t ngx_mrb_unshare_headers_in(ngx_http_request_t *r)
   return NGX_OK;
 }
 
+/*
+ * Raise ArgumentError when a header name or value holds a CR, an LF or a NUL.
+ * A name or a value is one value, and these bytes are not part of it. s must be
+ * a String; msg names the part.
+ */
+static void ngx_mrb_header_reject_control_chars(mrb_state *mrb, mrb_value s, const char *msg)
+{
+  const char *p = RSTRING_PTR(s);
+  mrb_int len = RSTRING_LEN(s), i;
+
+  for (i = 0; i < len; i++) {
+    if (p[i] == '\r' || p[i] == '\n' || p[i] == '\0') {
+      mrb_raise(mrb, E_ARGUMENT_ERROR, msg);
+    }
+  }
+}
+
 static ngx_int_t ngx_mrb_set_request_header(mrb_state *mrb, ngx_list_t *headers, ngx_pool_t *pool, mrb_value mrb_key,
                                             mrb_value mrb_val, mrb_int update)
 {
@@ -330,6 +349,14 @@ static ngx_int_t ngx_mrb_set_request_header(mrb_state *mrb, ngx_list_t *headers,
   size_t key_len, val_len;
   ngx_table_elt_t *new_header;
   ngx_http_request_t *r = ngx_mrb_get_request_or_raise(mrb);
+
+  /* Reject a CR, an LF or a NUL in the name or the value before any header
+   * changes below, so a value that raises leaves the headers as they were. */
+  ngx_mrb_header_reject_control_chars(mrb, mrb_key, "a header name must not contain CR, LF or NUL");
+  if (!mrb_nil_p(mrb_val)) {
+    mrb_val = mrb_ensure_string_type(mrb, mrb_val);
+    ngx_mrb_header_reject_control_chars(mrb, mrb_val, "a header value must not contain CR, LF or NUL");
+  }
 
   if (headers == &r->headers_in.headers && ngx_mrb_unshare_headers_in(r) != NGX_OK) {
     return NGX_ERROR;
@@ -564,16 +591,28 @@ static mrb_value ngx_mrb_set_request_headers_in(mrb_state *mrb, mrb_value self)
   key = mrb_ensure_string_type(mrb, key);
 
   if (mrb_type(val) == MRB_TT_ARRAY) {
-    mrb_value v;
+    mrb_value v, strs;
     mrb_int len, i;
+    /* Convert and check the name and every value before a header is removed or
+     * added, so a control character in any element leaves the headers
+     * unchanged. */
+    ngx_mrb_header_reject_control_chars(mrb, key, "a header name must not contain CR, LF or NUL");
+    len = RARRAY_LEN(val);
+    strs = mrb_ary_new_capa(mrb, len);
+    for (i = 0; i < len; ++i) {
+      v = mrb_ary_ref(mrb, val, i);
+      if (!mrb_nil_p(v)) {
+        v = mrb_ensure_string_type(mrb, v);
+        ngx_mrb_header_reject_control_chars(mrb, v, "a header value must not contain CR, LF or NUL");
+      }
+      mrb_ary_push(mrb, strs, v);
+    }
     while (!mrb_nil_p(
         ngx_mrb_get_request_header(mrb, &r->headers_in.headers, (char *)RSTRING_PTR(key), RSTRING_LEN(key)))) {
       ngx_mrb_del_request_header(mrb, &r->headers_in.headers, (char *)RSTRING_PTR(key), RSTRING_LEN(key));
     }
-    len = RARRAY_LEN(val);
     for (i = 0; i < len; ++i) {
-      v = mrb_ary_ref(mrb, val, i);
-      ngx_mrb_set_request_header(mrb, &r->headers_in.headers, r->pool, key, v, 0);
+      ngx_mrb_set_request_header(mrb, &r->headers_in.headers, r->pool, key, mrb_ary_ref(mrb, strs, i), 0);
     }
   } else {
     ngx_mrb_set_request_header(mrb, &r->headers_in.headers, r->pool, key, val, 1);
@@ -591,20 +630,53 @@ static mrb_value ngx_mrb_set_request_headers_out(mrb_state *mrb, mrb_value self)
   key = mrb_ensure_string_type(mrb, key);
 
   if (mrb_type(val) == MRB_TT_ARRAY) {
-    mrb_value v;
+    mrb_value v, strs;
     mrb_int len, i;
+    /* Convert and check the name and every value before a header is removed or
+     * added, so a control character in any element leaves the headers
+     * unchanged. */
+    ngx_mrb_header_reject_control_chars(mrb, key, "a header name must not contain CR, LF or NUL");
+    len = RARRAY_LEN(val);
+    strs = mrb_ary_new_capa(mrb, len);
+    for (i = 0; i < len; ++i) {
+      v = mrb_ary_ref(mrb, val, i);
+      if (!mrb_nil_p(v)) {
+        v = mrb_ensure_string_type(mrb, v);
+        ngx_mrb_header_reject_control_chars(mrb, v, "a header value must not contain CR, LF or NUL");
+      }
+      mrb_ary_push(mrb, strs, v);
+    }
     while (!mrb_nil_p(
         ngx_mrb_get_request_header(mrb, &r->headers_out.headers, (char *)RSTRING_PTR(key), RSTRING_LEN(key)))) {
       ngx_mrb_del_request_header(mrb, &r->headers_out.headers, (char *)RSTRING_PTR(key), RSTRING_LEN(key));
     }
-    len = RARRAY_LEN(val);
     for (i = 0; i < len; ++i) {
-      v = mrb_ary_ref(mrb, val, i);
-      ngx_mrb_set_request_header(mrb, &r->headers_out.headers, r->pool, key, v, 0);
+      ngx_mrb_set_request_header(mrb, &r->headers_out.headers, r->pool, key, mrb_ary_ref(mrb, strs, i), 0);
     }
   } else {
     ngx_mrb_set_request_header(mrb, &r->headers_out.headers, r->pool, key, val, 1);
   }
+  return self;
+}
+
+/* content_type= sets r->headers_out.content_type, which nginx sends as the
+ * Content-Type of the response. It rejects a value that contains CR, LF or
+ * NUL. */
+static mrb_value ngx_mrb_set_content_type(mrb_state *mrb, mrb_value self)
+{
+  mrb_value arg;
+  size_t len;
+  ngx_http_request_t *r = ngx_mrb_get_request_or_raise(mrb);
+  mrb_get_args(mrb, "o", &arg);
+  if (mrb_nil_p(arg)) {
+    return self;
+  }
+  arg = mrb_ensure_string_type(mrb, arg);
+  ngx_mrb_header_reject_control_chars(mrb, arg, "a header value must not contain CR, LF or NUL");
+  len = RSTRING_LEN(arg);
+  r->headers_out.content_type.data = (u_char *)ngx_palloc(r->pool, len);
+  ngx_memcpy(r->headers_out.content_type.data, RSTRING_PTR(arg), len);
+  r->headers_out.content_type.len = len;
   return self;
 }
 

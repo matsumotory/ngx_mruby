@@ -807,7 +807,7 @@ r.scheme #=> https
 
 ### Nginx::Request#content_type=(string)
 
-Set the content type to the *response*.
+Set the content type to the *response*. A value that contains a CR, an LF or a NUL raises `ArgumentError` (since 2.8.2).
 
 __Notice__: Unlike the name suggests, `Nginx::Request#content_type=()` and `Nginx::Request#content_type()` handle HTTP response, not request.
 
@@ -1359,7 +1359,7 @@ Nginx.rputs hin["User-Agent"] #=> curl/7.29.0
 
 ### Nginx::Headers_in#[]=(string, string)
 
-Sets the value to the http request header. The name and the value must each be a String; a non-String raises `TypeError`.
+Sets the value to the http request header. The name and the value must each be a String; a non-String raises `TypeError`. A name or value that contains a CR, an LF or a NUL raises `ArgumentError` (since 2.8.2); an array value is rejected as a whole, so a control character in a later element leaves the existing header unchanged.
 
 ```ruby
 hin = Nginx::Headers_in.new
@@ -1447,7 +1447,7 @@ Nginx.rputs hout["X-NGX-MRUBY"] #=> support
 
 ### Nginx::Headers_out#[]=(string, string)
 
-Sets the value to the http response header. The name and the value must each be a String; a non-String raises `TypeError`.
+Sets the value to the http response header. The name and the value must each be a String; a non-String raises `TypeError`. A name or value that contains a CR, an LF or a NUL raises `ArgumentError` (since 2.8.2); an array value is rejected as a whole, so a control character in a later element leaves the existing header unchanged.
 
 ```ruby
 hout = Nginx::Headers_out.new
