@@ -1013,7 +1013,7 @@ In the suite, over HTTP with real answers:
    or more, a set with an unknown `kty`, a set in which every key
    carries a private part, 65 keys, two keys with one `kid`.
 10. `RemoteKeys`, with a key server that counts its requests: one fetch
-    for 50 requests at once and two workers at the start; no second fetch
+    for 20 requests at once and two workers at the start; no second fetch
     until `max_age`; a new key is found by its `kid`; 1000 unknown ids
     cause one fetch in `retry_after`; requests that bring the `kid` of a new
     key at the same time all pass with one fetch; 500, a timeout, broken JSON,

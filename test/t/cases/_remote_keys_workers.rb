@@ -4,7 +4,7 @@
 # reloads, the second with another max_age. The key server answers the set of a
 # file. Case: test/t/cases/signature_remote_keys.rb. The keys that it prints:
 #
-#   start, rotated  "STATUS|BODY" of each of 50 requests at once: with the
+#   start, rotated  "STATUS|BODY" of each of 20 requests at once: with the
 #                   first token and no set in the dictionary, and with the
 #                   token of a key that the key server has added since
 #   reloaded        the same for requests one after the other, until each of
@@ -58,7 +58,8 @@ def run_remote_keys(nginx)
   token1 = first.token('ES256', claims.merge('sub' => 'key-1'))
   token2 = second.token('Ed25519', claims.merge('sub' => 'key-2'))
   write = ->(*keys) { File.write(nginx.prefix_path('keys.jwks'), JSON.generate('keys' => keys.map(&:jwk))) }
-  at_once = ->(token) { Array.new(50) { Thread.new { remote_keys_get(token) } }.map(&:value) }
+  # as many as in signature_remote_keys.rb, which says why not more
+  at_once = ->(token) { Array.new(20) { Thread.new { remote_keys_get(token) } }.map(&:value) }
 
   out 'workers', nginx.start(1) { write.call(first) }.join(',')
   remote_keys_out 'start', at_once.call(token1)

@@ -137,9 +137,13 @@ t.assert('remote keys: fetch', 'the key server gets a GET with no header and no 
   t.assert_equal ['GET', '/_server/private', ['Host']], [method, uri, fields - ['Connection']]
 end
 
-t.assert('remote keys: fetch', '50 requests at once without a set: one fetches it, and the others wait for it') do
+# 20 at once and not more: they share the worker with the fetch, and another
+# request may fetch when a fetch takes longer than FETCH_LIMIT, 5 seconds. Under
+# valgrind on one CPU, a fetch beside 50 requests took more than 4 seconds, and
+# beside 20 less than 1.5.
+t.assert('remote keys: fetch', '20 requests at once without a set: one fetches it, and the others wait for it') do
   remote_answer('start', 'body' => ONE, 'delay' => 500)
-  answers = Array.new(50) { Thread.new { remote_verify('start', TOKEN1) } }.map(&:value)
+  answers = Array.new(20) { Thread.new { remote_verify('start', TOKEN1) } }.map(&:value)
   t.assert_equal [OK1], answers.uniq
   t.assert_equal 1, remote_fetches('start')
 end
@@ -602,11 +606,11 @@ t.assert('remote keys: workers', 'the workers share the set and the fetches, als
   one = ->(key) { (workers[key] || [])[0] }
   t.assert_nil one.call('error')
   t.assert_equal ['200|key-1'], (workers['start'] || []).uniq
-  t.assert_equal 50, (workers['start'] || []).size
+  t.assert_equal 20, (workers['start'] || []).size
   t.assert_equal '2', one.call('start_workers')
   t.assert_equal '1', one.call('start_fetches')
   t.assert_equal ['200|key-2'], (workers['rotated'] || []).uniq
-  t.assert_equal 50, (workers['rotated'] || []).size
+  t.assert_equal 20, (workers['rotated'] || []).size
   t.assert_equal '2', one.call('rotated_workers')
   t.assert_equal '2', one.call('rotated_fetches')
   # the workers of the new configuration have the set of before
