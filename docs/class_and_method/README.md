@@ -2778,7 +2778,7 @@ The token of the value of an `Authorization` header with the scheme
 |---|---|---|
 | `keys` | `Nginx::Signature::Keys` | The keys of the issuer |
 | `algorithms:` | Array of Strings, required | The values of `alg` that are accepted, compared byte for byte: `RS256`, `RS384`, `RS512`, `PS256`, `PS384`, `PS512`, `ES256`, `ES384`, `ES512`, `Ed25519` and `EdDSA`. `EdDSA` is the older name of `Ed25519` (RFC 9864) and is accepted only with an Ed25519 key; list both when the issuer may use either |
-| `issuer:` | String, Array of Strings or `:any`, required | `iss` is one of them |
+| `issuer:` | String, Array of Strings or `:any`, required | `iss` is one of them. An Array is for one issuer with several names, not for several issuers (below) |
 | `audience:` | String, Array of Strings or `:any`, required | `aud`, a String or an Array, holds one of them |
 | `type:` | String | `typ`, compared without case and without the prefix `application/`: `"at+jwt"` for the access tokens of RFC 9068. Not checked when left out |
 | `leeway:` | Integer, seconds | The difference of the clocks that `exp`, `nbf` and `iat` allow |
@@ -2787,6 +2787,18 @@ The token of the value of an `Authorization` header with the scheme
 `algorithms:`, `issuer:` and `audience:` have no default. A gateway that
 does not compare the audience accepts a token that was issued for another
 service, so a configuration that does not want the check says `:any`.
+
+**Several issuers.** Nothing ties a key of `keys` to a value of `issuer:`: a
+token that any of the keys signed is accepted with any `iss` of the Array. So
+give an Array only for one issuer that uses more than one name. For issuers
+that do not trust each other, make a `Keys` and a `JWT` for each (RFC 8725,
+section 3.8). In one `JWT` with the keys of both, the first issuer could sign
+a token that says it is from the second. A handler that accepts both asks the
+second `JWT` when the first raises `Unverified`, which means that none of its
+keys has the `kid` of the token. The first refuses a token without a `kid`,
+or with a `kid` that both issuers use, as `Invalid`. `:any` with the keys of
+several issuers has the same limit: `iss` in the claims does not show which
+of them signed.
 
 Raises `ArgumentError` for an argument that is missing or not of its type,
 and for an algorithm that is not in the list, `none` and `HS256` included;

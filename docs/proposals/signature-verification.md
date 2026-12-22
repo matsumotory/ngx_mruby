@@ -190,7 +190,7 @@ end
 |---|---|---|---|
 | `keys` | `Keys` or `RemoteKeys` | required | Where the key comes from. |
 | `algorithms:` | Array of Strings | `ArgumentError` | The values of `alg` that are accepted, compared byte for byte: `RS256`, `RS384`, `RS512`, `PS256`, `PS384`, `PS512`, `ES256`, `ES384`, `ES512`, `Ed25519`, `EdDSA`. Any other name raises `ArgumentError`, `none` and `HS256` included. |
-| `issuer:` | String, Array of Strings or `:any` | `ArgumentError` | `iss` must be one of them. |
+| `issuer:` | String, Array of Strings or `:any` | `ArgumentError` | `iss` must be one of them. An Array is for one issuer with several names: nothing ties a key to one of them (4.3). |
 | `audience:` | String, Array of Strings or `:any` | `ArgumentError` | `aud`, a String or an Array, must hold one of them. |
 | `type:` | String | not checked | `typ`, compared without case and without the prefix `application/`. `"at+jwt"` for the access tokens of RFC 9068. |
 | `leeway:` | Integer, seconds | 60 | The difference of clocks that `exp`, `nbf` and `iat` allow. |
@@ -559,6 +559,7 @@ The pitfalls of RFC 8725 and of its successor draft, and what stops each:
 | A `kid` as a path, a query or a trigger for fetches | `kid` is only compared with ids in memory; 4.4 limits the fetches. |
 | Clocks | `leeway`, 60 seconds; a token without `exp` is refused. |
 | A forgotten `iss` or `aud` | Both have no default; `:any` is visible in the configuration. |
+| An issuer that signs for another one (RFC 8725, section 3.8) | One `Keys` and one `JWT` for each issuer. The reference and the guide say it, because `JWT` cannot see whose keys it has. |
 | An ID token or another JWT used as an access token | `audience:`, and `type: "at+jwt"` where the issuer follows RFC 9068. |
 | JWE and nested tokens | Step 1; a nested token's payload is not a JSON object. |
 | Very large input, deep nesting, many names | `max_size`, 32 levels, limits of a JWK Set, step 3. |

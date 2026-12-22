@@ -68,6 +68,14 @@ compares the response. The token is of the user `user-1` and has the scope
 - **Write the audience of your service.** An authorization server issues
   tokens for many services. With `audience: :any`, your service accepts a
   token that a user gave to another one, which can then use it at yours.
+- **Make a `Keys` and a `JWT` for each issuer.** `issuer:` takes an Array, but
+  nothing ties a key to one of its names: with the keys of two issuers in one
+  `JWT`, the first could sign a token that says it is from the second. An
+  Array is for one issuer that uses more than one name. A handler that accepts
+  two issuers asks the second `JWT` when the first raises
+  `Nginx::Signature::Unverified`, which means that no key has the `kid` of the
+  token. This tells the issuers apart only when each token has a `kid` and
+  they do not use the same one.
 - **Name the key.** Most issuers write a `kid` into the token. `kid:` gives a
   key in PEM its id; a JWK Set has them. A token whose `kid` no key has is
   refused, and a key without an id is used only for tokens without a `kid`.
