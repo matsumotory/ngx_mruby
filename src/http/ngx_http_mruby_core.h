@@ -266,6 +266,14 @@ void ngx_mrb_reject_control_chars(mrb_state *mrb, const u_char *data, size_t len
  * Ruby (where mrb->jmp can be NULL) uses this instead of
  * ngx_mrb_reject_control_chars, which raises. */
 ngx_uint_t ngx_mrb_has_control_char(const u_char *data, size_t len);
+/* Return 1 when the bytes are a token of RFC 9110 (section 5.6.2), which the
+ * name of a header is: at least one byte, and none outside tchar. */
+ngx_uint_t ngx_mrb_is_token(const u_char *data, size_t len);
+/* Return 1 when RFC 9110 (section 5.5) allows every byte in the value of a
+ * header: no control character but the horizontal tab, and no DEL. It refuses
+ * more than ngx_mrb_has_control_char finds, and suits a header that a script
+ * writes for a request of its own. */
+ngx_uint_t ngx_mrb_is_field_value(const u_char *data, size_t len);
 
 /* Return, without raising, an ArgumentError exception object for a request
  * arguments value that holds a CR, an LF or a NUL, for the mruby_set $args

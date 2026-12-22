@@ -122,19 +122,53 @@ class Nginx
 
     class HTTP
       class << self
-        def sub_request(location, query_param = nil)
+        # sub_request(location, query = nil, method: nil, body: nil, headers: nil)
+        #
+        # The options are the last positional Hash, not keyword arguments: a
+        # method with keyword arguments gets a new Hash from mruby on every
+        # call that passes none. A Hash in the place of the query that has the
+        # key :method, :body or :headers is the options, and any other Hash is
+        # the query, also one written without braces.
+        def sub_request(location, query_param = nil, options = nil)
           if query_param.is_a?(Hash)
-            __sub_request(location, ::Nginx::Utils.encode_parameters(query_param))
-          elsif query_param.is_a?(String)
+            if options.nil? && (query_param.key?(:method) || query_param.key?(:body) || query_param.key?(:headers))
+              options = query_param
+              query_param = nil
+            else
+              query_param = ::Nginx::Utils.encode_parameters(query_param)
+            end
+          elsif !query_param.is_a?(String)
+            query_param = nil
+          end
+
+          if options.nil?
             __sub_request(location, query_param)
           else
-            __sub_request(location)
+            __sub_request_with_options(location, query_param, options)
           end
           begin
             Fiber.yield
           rescue FiberError => e
             ::Nginx::Async.__abandon_wait
             raise e
+          end
+        end
+
+        # Posts the subrequest of a call with options. An empty Hash states
+        # nothing, so that call is one without options.
+        def __sub_request_with_options(location, query_param, options)
+          raise ArgumentError, "the options of Nginx::Async::HTTP.sub_request are a Hash, not #{options.class}" unless options.is_a?(Hash)
+
+          options.each_key do |name|
+            next if name == :method || name == :body || name == :headers
+
+            raise ArgumentError, "#{name.inspect} is not an option of Nginx::Async::HTTP.sub_request, which takes method:, body: and headers:; give a query with such a name as a String or with String keys"
+          end
+
+          if options.empty?
+            __sub_request(location, query_param)
+          else
+            __sub_request(location, query_param, options[:method], options[:body], options[:headers])
           end
         end
       end

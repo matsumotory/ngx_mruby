@@ -177,6 +177,13 @@ typedef struct ngx_http_mruby_main_conf_t {
    * is none. Read while nginx reads the configuration only.
    */
   ngx_array_t *variables;
+  /*
+   * The index of $request_id in r->variables, or NGX_ERROR when nothing in
+   * the configuration uses the variable: ngx_http_mruby_init_module looks it
+   * up once, for the subrequests of Nginx::Async::HTTP.sub_request with
+   * options.
+   */
+  ngx_int_t request_id_index;
   // the dictionaries of mruby_shared_dict
   ngx_http_mruby_shared_dicts_t *shared_dicts;
   // mruby_upstream_first_byte_timeout sets a time anywhere, so that
