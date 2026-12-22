@@ -147,6 +147,7 @@ def write_confs(scenarios)
                 .gsub('__SOAK_BACKEND_PORT__', BACKEND_PORT.to_s)
                 .gsub('__SOAK_MOCK_PORT__', MOCK_PORT.to_s)
                 .gsub('__SOAK_HANDLERS__', File.join(__dir__, 'handlers'))
+                .gsub('__SOAK_SIGNATURE_KEYS__') { JwtTokens.keys_file }
     File.write(File.join(CONF_DIR, template), conf)
   end
 end

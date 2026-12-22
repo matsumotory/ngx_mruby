@@ -18,7 +18,8 @@
 #                     without the end of the chunked body
 #
 # Fields besides name, path and mode:
-#   headers           request headers
+#   headers           request headers, or a Proc that makes them when a run
+#                     first needs them
 #   method            request method (GET when nil)
 #   request_body      request body (none when nil), sent with Content-Length
 #   body              the expected response body (:abort: the body up to
@@ -35,10 +36,20 @@
 #                     the response comes from another server
 #   allowed_log       regular expressions for error.log lines that do not
 #                     fail the scenario although they match a failing pattern
+#   perf_divisor      the comparison (test/perf/perf.rb) sends PERF_N and
+#                     PERF_WARMUP requests divided by this number (1 when
+#                     nil): for a request of so many instructions that a
+#                     shorter window holds enough GC cycles
 Scenario = Struct.new(:name, :path, :headers, :body, :response_headers, :mode, :method, :request_body,
-                      :conf, :mock, :held, :allowed_log, keyword_init: true)
+                      :conf, :mock, :held, :allowed_log, :perf_divisor, keyword_init: true) do
+  def headers
+    self[:headers] = self[:headers].call if self[:headers].is_a?(Proc)
+    self[:headers]
+  end
+end
 
 require_relative 'mock_llm'
+require_relative '../t/cases/_signature_tokens'
 
 ABORT_AFTER_EVENTS = 3
 
@@ -124,6 +135,41 @@ def reference_http
   inner
 end
 
+# The keys and the tokens of the jwt_* scenarios, made with the openssl command
+# when a run first needs them: the repository holds no key and no token. A
+# module, so that the keys in the file and those that sign are the same,
+# whichever object asks for them.
+module JwtTokens
+  def self.keys
+    @keys ||= { 'ES256' => SignatureTokens::Key.new('P-256', 'es256-1'),
+                'Ed25519' => SignatureTokens::Key.new('Ed25519', 'ed25519-1') }
+  end
+
+  # The path of the JWK Set for the template test/soak/nginx.signature.conf. The
+  # worker, which may run as another user, reads it, so it is not in the
+  # directory of the private keys.
+  def self.keys_file
+    @keys_file ||= begin
+      dir = Dir.mktmpdir('ngx_mruby_jwks').tap { |d| at_exit { FileUtils.rm_rf(d) } }
+      file = File.join(dir, 'keys.jwks')
+      File.write(file, JSON.generate('keys' => keys.values.map(&:jwk)))
+      File.chmod(0o644, file)
+      File.chmod(0o755, dir)
+      file
+    end
+  end
+
+  # A token has the claims of an access token of RFC 9068 and is good for a
+  # day.
+  def self.headers(algorithm)
+    now = Time.now.to_i
+    claims = { 'iss' => 'https://auth.example.com', 'aud' => 'https://api.example.com', 'sub' => 'user-1',
+               'client_id' => 'client-1', 'scope' => 'tools:read tools:write', 'jti' => 'token-1',
+               'iat' => now, 'exp' => now + 86_400 }
+    { 'Authorization' => "Bearer #{keys.fetch(algorithm).token(algorithm, claims, 'typ' => 'at+jwt')}" }
+  end
+end
+
 # The line of an attempt that mruby_upstream_first_byte_timeout gave up.
 UPSTREAM_GIVEN_UP_LOG = [
   %r{\[error\] .* upstream timed out \(110: Connection timed out\) while reading response header from upstream, .* upstream: "http://127\.0\.0\.1:\d+/v1/messages"}
@@ -157,6 +203,14 @@ SCENARIOS = [
   Scenario.new(name: 'dict_get', conf: 'nginx.dict.conf', path: '/dict_get', body: 'found'),
   Scenario.new(name: 'dict_incr', conf: 'nginx.dict.conf', path: '/dict_incr', body: 'found'),
   Scenario.new(name: 'shared_dict', conf: 'nginx.dict.conf', path: '/shared_dict', body: 'TypeError bounded'),
+
+  # JWT scenarios (test/soak/nginx.signature.conf): Nginx::Signature::JWT
+  # verifies the token of the request. Performance comparison; the soak runs
+  # them only by name.
+  *%w[ES256 Ed25519].map do |algorithm|
+    Scenario.new(name: "jwt_#{algorithm.downcase}", conf: 'nginx.signature.conf', path: '/jwt',
+                 headers: -> { JwtTokens.headers(algorithm) }, body: 'user-1', perf_divisor: 10)
+  end,
 
   # Agent proxy scenarios (test/soak/nginx.agent.conf, the mock LLM).
   # proxy_*: no Ruby; the baselines of the scenarios of the same shape.
@@ -309,7 +363,7 @@ SCENARIOS = [
 ].each do |s|
   s.mode ||= :keepalive
   s.method ||= 'GET'
-  s.headers ||= {}
+  s[:headers] ||= {}
   s.response_headers ||= {}
   s.conf ||= 'nginx.conf'
   s.allowed_log ||= []

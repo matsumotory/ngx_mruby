@@ -29,6 +29,7 @@ __Notice__: `ngx_mruby_mrblib` is a required mrbgem and a part of The HTTP modul
 - [Nginx::Upstream Class](#nginxupstream-class)
 - [Nginx::SharedDict Class](#nginxshareddict-class)
 - [Nginx::MCP Module](#nginxmcp-module)
+- [Nginx::Signature Module](#nginxsignature-module)
 - [Nginx::Async Class](#nginxasync-class)
 - [Nginx::Async::HTTP Class](#nginxasync-class)
 
@@ -68,6 +69,7 @@ handler); the post_read, server rewrite, rewrite, access and content handlers
 | `Nginx::Async.sleep`, `Nginx::Async::HTTP.sub_request` | see [Nginx::Async Class](#nginxasync-class) | log handlers, output filters and body readers raise; `sub_request` also in an mruby_set handler |
 | `Nginx.return` and `Nginx.send_header` with a return code below 0 (`Nginx::DECLINED`), `Nginx::Request#unparsed_uri=`, `#protocol=`, `Nginx::Upstream`, `Nginx::Async::HTTP.last_response`, `Nginx::Request#sub_request?`, `Nginx::Request#store` | every handler and filter of a request | none |
 | `Nginx::SharedDict` | every handler and filter of a request, `mruby_init_worker*`, `mruby_exit_worker*` and `mruby_ssl_handshake_handler*`; while nginx reads the configuration (`mruby_init*`, `mruby_server_context_handler_code`), every method but `[]` raises `RuntimeError` | none |
+| `Nginx::Signature` | everywhere, in the stream module too; make the objects in `mruby_init*` or `mruby_init_worker*` | none |
 | `Nginx.log`, `Nginx.errlogger`, the constants, `Nginx.module_name` and the other methods that need no request | everywhere | none |
 
 Outside a request, in the code of `mruby_init*`, `mruby_init_worker*`,
@@ -1272,9 +1274,9 @@ Nginx.echo r.user #=> alice
 
 Does nothing and always returns Nginx::OK. It is only for backward compatibility. 
 
-### Nginx::Request#get_body -> string
+### Nginx::Request#get_body -> string or nil
 
-Returns the request body as a string.
+Returns the request body as a string, or `nil` when it is not in memory: nginx writes a body that is larger than `client_body_buffer_size` to a temporary file. A script that has to see the whole body, such as one that verifies a signature over it, refuses `nil`, and the location sets `client_body_buffer_size` to the largest body that it accepts.
 
 __Notice__: If you want to use the the method, you must use `mruby_enable_read_request_body` directive in nginx.conf to force reading the request body as below.
 
@@ -1293,7 +1295,7 @@ location /foo {
 }
 ```
 
-### Nginx::Request#body -> string
+### Nginx::Request#body -> string or nil
 
 Alias for Nginx::Request#get_body.
 
@@ -2635,6 +2637,277 @@ the service is taken down).
 ### Nginx::MCP.canonical_json(value) -> string
 
 The JSON of `value` with the keys of every object sorted.
+
+# Nginx::Signature Module
+
+Verifies tokens and signatures with public keys, with the OpenSSL that
+nginx uses: a JWT, usually the access token of an authorization server
+([Nginx::Signature::JWT](#nginxsignaturejwt)), and a signature over bytes,
+for example that of a webhook
+([Nginx::Signature::Keys#verify](#nginxsignaturekeysverifyalgorithm-signature-data-kid--nil---true)).
+It runs in the worker, without a call to another service. Since v3.0.0. It
+comes from `mrbgems/signature`, a gem in C and Ruby in the default build
+([Default mrbgems](../reference/build.md#default-mrbgems)), needs OpenSSL
+3.0 or later, and works in the HTTP and in the stream module, also in an
+nginx without `--with-http_ssl_module`. The guide is
+[Verify access tokens in nginx](../guides/verify-tokens.md).
+
+```ruby
+# mruby_init: read when nginx starts and when it reloads its configuration
+$tokens = Nginx::Signature::JWT.new(
+  Nginx::Signature::Keys.load("/etc/nginx/keys/issuer.jwks"),
+  algorithms: ["RS256", "ES256"],
+  issuer: "https://auth.example.com",
+  audience: "https://api.example.com",
+  type: "at+jwt")
+```
+
+```ruby
+# an access handler
+r = Nginx::Request.new
+begin
+  token = Nginx::Signature::JWT.bearer(r.headers_in["Authorization"])
+  r.store["claims"] = $tokens.verify(token)
+rescue Nginx::Signature::Unavailable => e
+  Nginx.log Nginx::LOG_ERR, "token not checked: #{e.reason}"
+  Nginx.return Nginx::HTTP_SERVICE_UNAVAILABLE
+rescue Nginx::Signature::Error => e
+  Nginx.log Nginx::LOG_INFO, "token refused: #{e.reason}"
+  Nginx.return Nginx::HTTP_UNAUTHORIZED
+end
+```
+
+Every `verify` returns when the signature and every rule hold, and raises
+otherwise ([Failures](#failures-of-nginxsignature)). An exception that no
+code rescues ends the request with 500, so a script that forgets the
+`rescue` refuses the request. Make the objects once, in `mruby_init` or
+`mruby_init_worker` (`mruby_stream_init` or `mruby_stream_init_worker` in
+the stream module), and call only `verify` in a handler: `nginx -t` then
+shows a mistake in the rules or the keys, and no request parses a key.
+
+The module creates no signature. It has no HMAC algorithm (`HS256`), no
+`none`, no encrypted token (JWE), and does not fetch keys from a URL: a new
+key of the issuer needs its file replaced and a reload of nginx.
+
+## Nginx::Signature::Keys
+
+A set of public keys: RSA of 2048 to 8192 bits, EC on P-256, P-384 and
+P-521, and Ed25519.
+
+### Nginx::Signature::Keys.load(path, kid: nil) -> keys
+
+Reads the keys of a file. The formats are a JWK Set or one JWK in JSON (RFC
+7517), and one public key in PEM (`BEGIN PUBLIC KEY`). `kid:` gives a key in
+PEM its id; a JWK has its own. The worker, or the master in `mruby_init`,
+waits for the disk.
+
+A key of a JWK Set that cannot verify a signature here is left out, as RFC
+7517 asks: an unknown `kty` or `crv`, a symmetric key (`oct`), `use` other
+than `sig`, `key_ops` without `verify`, an `alg` that is not an algorithm of
+the key's type, an RSA key of another size, a point that is not on its
+curve, an Ed25519 key of small order (one of the few points for which anyone
+can make a signature) or not in the form of RFC 8032, and a key with its
+private part (`d`), which must not be in a set that is published. `x5c`,
+`x5t`, `x5u` and `jku` are not read. A key in PEM has to pass the same checks
+of its size and its point.
+
+Raises `ArgumentError`, whose message starts with the path, when no key
+remains, the text is not one of the formats, an object has the same name
+twice, or the text is longer than 65536 bytes or has more than 64 keys. The
+message has no part of the text. A file that cannot be opened raises the
+exception of `File.open`.
+
+### Nginx::Signature::Keys.new(text, kid: nil) -> keys
+
+The same for the text of such a file in a String.
+
+### Nginx::Signature::Keys#size, #kids
+
+The number of the keys, and an Array of the ids of those that have one.
+
+### Nginx::Signature::Keys#verify(algorithm, signature, data, kid = nil) -> true
+
+Returns `true` when `signature` is a signature of the String `data` by a key
+of the set, and raises otherwise. `algorithm` is one of the names of
+`algorithms:` [below](#nginxsignaturejwtnewkeys-algorithms-issuer-audience-type-nil-leeway-60-max_size-8192---jwt).
+`signature` holds the bytes of the form that JWS uses: 64 bytes for Ed25519,
+`r` and `s` one after the other for ECDSA (64, 96 or 132 bytes, not DER),
+the length of the modulus for RSA.
+
+With `kid`, only the keys with that id are looked at. Exactly one of them
+must fit the algorithm: the keys are never tried one after another. The
+script checks the time and everything else that the data says. When the
+sender signs several parts joined to one text, the script first checks the
+form of the parts, so that the same text cannot be cut in another way.
+
+```ruby
+# A webhook whose sender signs "timestamp.body" with Ed25519 and sends the
+# signature in base64 with its padding (=). The location has
+# mruby_enable_read_request_body on, and client_body_buffer_size is at least
+# the largest body that the sender may send.
+r = Nginx::Request.new
+body = r.body
+time = r.headers_in["X-Example-Timestamp"].to_s
+signature = r.headers_in["X-Example-Signature"].to_s.unpack("m")[0]
+# Digits only: the signature covers the joined text and does not say where the
+# time ends, so a part of the body could be moved into the time. And at most
+# five minutes from now, so that a copy of the request is refused after that.
+# The body is nil when nginx wrote it to a temporary file, because it is larger
+# than client_body_buffer_size: without the check, "#{body}" would be empty and
+# the signature of an empty body would do for it.
+unless body && time =~ /\A[0-9]+\z/ && (Time.now.to_i - time.to_i).abs <= 300
+  Nginx.return Nginx::HTTP_UNAUTHORIZED
+  return
+end
+begin
+  $hook_keys.verify "Ed25519", signature, "#{time}.#{body}"
+rescue Nginx::Signature::Error
+  Nginx.return Nginx::HTTP_UNAUTHORIZED
+end
+```
+
+## Nginx::Signature::JWT
+
+The rules for a token, in the compact form of a signed JWT (RFC 7519, RFC
+7515).
+
+### Nginx::Signature::JWT.bearer(value) -> string or nil
+
+The token of the value of an `Authorization` header with the scheme
+`Bearer`, in any case, or `nil`. `verify(nil)` raises with the reason
+`:missing`, so the result goes to `verify` as it is.
+
+### Nginx::Signature::JWT.new(keys, algorithms:, issuer:, audience:, type: nil, leeway: 60, max_size: 8192) -> jwt
+
+| Argument | Type | What it does |
+|---|---|---|
+| `keys` | `Nginx::Signature::Keys` | The keys of the issuer |
+| `algorithms:` | Array of Strings, required | The values of `alg` that are accepted, compared byte for byte: `RS256`, `RS384`, `RS512`, `PS256`, `PS384`, `PS512`, `ES256`, `ES384`, `ES512`, `Ed25519` and `EdDSA`. `EdDSA` is the older name of `Ed25519` (RFC 9864) and is accepted only with an Ed25519 key; list both when the issuer may use either |
+| `issuer:` | String, Array of Strings or `:any`, required | `iss` is one of them. An Array is for one issuer with several names, not for several issuers (below) |
+| `audience:` | String, Array of Strings or `:any`, required | `aud`, a String or an Array, holds one of them |
+| `type:` | String | `typ`, compared without case and without the prefix `application/`: `"at+jwt"` for the access tokens of RFC 9068. Not checked when left out |
+| `leeway:` | Integer, seconds | The difference of the clocks that `exp`, `nbf` and `iat` allow |
+| `max_size:` | Integer, bytes | A longer token is refused before anything is decoded |
+
+`algorithms:`, `issuer:` and `audience:` have no default. A gateway that
+does not compare the audience accepts a token that was issued for another
+service, so a configuration that does not want the check says `:any`.
+
+**Several issuers.** Nothing ties a key of `keys` to a value of `issuer:`: a
+token that any of the keys signed is accepted with any `iss` of the Array. So
+give an Array only for one issuer that uses more than one name. For issuers
+that do not trust each other, make a `Keys` and a `JWT` for each (RFC 8725,
+section 3.8). In one `JWT` with the keys of both, the first issuer could sign
+a token that says it is from the second. A handler that accepts both asks the
+second `JWT` when the first raises `Unverified`, which means that none of its
+keys has the `kid` of the token. The first refuses a token without a `kid`,
+or with a `kid` that both issuers use, as `Invalid`. `:any` with the keys of
+several issuers has the same limit: `iss` in the claims does not show which
+of them signed.
+
+Raises `ArgumentError` for an argument that is missing or not of its type,
+and for an algorithm that is not in the list, `none` and `HS256` included;
+the message names the argument. Raises `NotImplementedError` for an
+algorithm that the OpenSSL of the process does not provide, which its
+configuration can decide (a FIPS provider).
+
+### Nginx::Signature::JWT#verify(token) -> hash
+
+Returns the claims, a Hash with String keys, or raises. In this order:
+
+1. The token is at most `max_size` bytes, and three parts joined by two
+   dots, the first two not empty.
+2. The header is base64url as RFC 7515 defines it (no padding, no white
+   space, no other character, and no bits after the last byte) and one JSON
+   object. `alg` is one of `algorithms:`, `crit` is not there, `kid` is a
+   String when it is there, and `typ` is that of `type:`. A key or a URL of a
+   key in the header (`jwk`, `jku`, `x5c`, `x5u`) is not used.
+3. The signature is base64url. With a `kid`, the key is one with that id;
+   without, it is any key of the set. Exactly one of them fits the
+   algorithm. A key without an id, for example one in PEM without `kid:`,
+   verifies only a token without a `kid`.
+4. The signature is good.
+5. The payload is base64url and one JSON object. Then `exp` is there and not
+   over; `nbf` and `iat`, when they are there, are not in the future; each of
+   the three is a number. Last, `iss` and `aud` are compared byte for byte.
+
+The JSON of the header and of the payload is refused when it is not UTF-8,
+when an object has the same name twice, a name has U+0000 or a String half
+of a surrogate pair, or when more than 32 arrays and objects are inside of
+each other, so that a service behind nginx cannot read another value from
+the same token. An Integer above the range of mruby becomes a Float.
+
+## Failures of Nginx::Signature
+
+```
+Nginx::Signature::Error < StandardError   # reason -> symbol
+  Nginx::Signature::Invalid               # the token or signature is refused
+  Nginx::Signature::Unverified            # what is known here cannot judge it
+  Nginx::Signature::Unavailable           # the keys could not be had
+```
+
+| Class | `reason` | When |
+|---|---|---|
+| `Invalid` | `:missing` | `verify(nil)`: the request has no token |
+| | `:too_large` | The token is longer than `max_size` |
+| | `:malformed` | A part of the token does not have the form of steps 1 to 3 and 5, `kid` is not a String, `exp` is missing, or `exp`, `nbf` or `iat` is not a number |
+| | `:encrypted` | The token has the five parts of an encrypted one (JWE) |
+| | `:algorithm` | `alg` is missing or not one of `algorithms:` |
+| | `:critical` | The header has `crit` |
+| | `:type` | `typ` is missing or not that of `type:` |
+| | `:key` | The key with this `kid` is not for the algorithm, or more than one key fits |
+| | `:signature` | The signature does not verify |
+| | `:expired` | `exp` is over |
+| | `:not_yet_valid` | `nbf` or `iat` is in the future |
+| | `:issuer` | `iss` is missing or not one of `issuer:` |
+| | `:audience` | `aud` is missing or holds none of `audience:` |
+| `Unverified` | `:unknown_key` | No key has the `kid` of the token |
+
+Nothing raises `Unavailable` in this version, because `Keys` has its keys in
+memory. The class is there so that a handler can already answer 503 for it.
+For an access token, every failure means no access: 401.
+
+A wrong use raises other exceptions: a token or a text that is not a String
+raises `TypeError`, an unknown algorithm in `Keys#verify` `ArgumentError`,
+and a verification that OpenSSL cannot start `RuntimeError`.
+
+**What a script may log.** The message of an exception is the reason in
+words. It never has a part of the token, the claims, the signature, the
+`kid` of the client or the text of an OpenSSL error, so `reason` and
+`message` may go to a log, and so may `kids`, the ids of the operator's own
+keys. Do not log the token: whoever reads the log could use it until it
+expires. The claims can hold personal data; log the ones that are needed.
+nginx itself writes the headers of a request, `Authorization` included, to
+the error log at the level `debug` when it is built with `--with-debug`. Do
+not send the reason to the client, which needs only that the token is
+invalid (RFC 6750).
+
+**The time of a verification.** It is computation: the worker serves nothing
+else meanwhile. ngx_mruby has not measured these times. Published results of
+`openssl speed` for one core, of processors that their authors do not name,
+give the order of magnitude:
+
+| Algorithm | [OpenSSL 3.3.2](https://gist.github.com/calvinbui/4d135393004e43a4d67a16869c7dd10d), x86-64 | [OpenSSL 1.1.1f](https://www.feistyduck.com/library/openssl-cookbook/online/openssl-command-line/performance.html), x86-64 |
+|---|---|---|
+| RSA 2048 | 21 µs | 45 µs |
+| RSA 4096 | 68 µs | - |
+| ECDSA P-256 | 80 µs | 152 µs |
+| ECDSA P-384 | 817 µs | - |
+| ECDSA P-521 | 799 µs | - |
+| Ed25519 | 147 µs | - |
+
+At 100 µs, 1000 verifications in a second take a tenth of the time of a
+worker. Prefer RS256, ES256 or Ed25519 where you choose the algorithm, and
+run `openssl speed rsa2048 ecdsap256 ed25519` on your machine for numbers of
+your own. A client can send tokens with a bad signature on purpose; each
+costs at most one verification, and `limit_req` bounds the requests of a
+client before an access handler runs.
+
+The module keeps no result. When a profile says that the verification is the
+main cost, a script can keep the claims of good tokens in a shared dictionary:
+the SHA-256 of the token as the key, the claims as JSON as the value, and a
+time to live of at most 60 seconds and at most the rest of the token's life.
+A token in it stays accepted for that time after its key was withdrawn.
 
 # Nginx::Async Class
 

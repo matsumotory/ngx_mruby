@@ -43,6 +43,7 @@ nginxにngx_mrubyを組み込み、リクエストの処理をRubyで書く方�
 
 - [nginxでMCPのサービスを守る](guides/mcp-gateway.md)：ヘッダの照合、呼び出し回数の上限、`tools/list`のキャッシュ、ログ（v3.0.0-rc.4以降）
 - [MCPのツールをテナントごとに認可する](guides/mcp-tool-authorization.md)：MCPサーバーの前での、プロファイルごとのツールの判断、テナントの照合、`tools/list`のピン留め（v3.0.0-rc.4以降）
+- [nginxでアクセストークンを検証する](guides/verify-tokens.md)：accessハンドラでの、発行元の公開鍵を使ったJWTの署名、発行元、audienceの検証（開発中）
 
 <a id="apiやビルド設定を調べる"></a>
 

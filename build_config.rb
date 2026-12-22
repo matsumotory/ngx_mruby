@@ -171,6 +171,9 @@ MRuby::Build.new('host') do |conf|
   # Nginx::MCP, the parts of an MCP gateway, in Ruby on the classes of
   # ngx_mruby, JSON, Digest and Time (docs/guides/mcp-gateway.md).
   conf.gem './mrbgems/mcp'
+  # Nginx::Signature, the verification of JWTs and signatures with public keys
+  # on the EVP API of OpenSSL 3, which needs OpenSSL 3.0 or later, and JSON.
+  conf.gem './mrbgems/signature'
 
   # Left out of the default build since 3.0.0 (docs/releases/v3.0.0.md):
   # Vedis, an embedded key-value store; its build clones symisc/vedis at the
