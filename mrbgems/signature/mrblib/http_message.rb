@@ -92,8 +92,11 @@ class Nginx
         refuse :too_large if @digest && !request.__received_body(false)
 
         # The first good signature counts, so that a bad one that somebody adds
-        # does not refuse the request. No block here: RemoteKeys may wait for
-        # its keys, and another request of this worker verifies meanwhile.
+        # does not refuse the request. Without a good one, a wrong one counts
+        # more than one that could not be judged: a client could otherwise hide
+        # it, and the verification that it cost, behind the other. No block here:
+        # RemoteKeys may wait for its keys, and another request of this worker
+        # verifies meanwhile.
         fields = {}
         first = nil
         i = 0
@@ -101,7 +104,7 @@ class Nginx
           begin
             return check(request, inputs[i], fields)
           rescue Error => e
-            first ||= e
+            first = e if first.nil? || (e.is_a?(Invalid) && !first.is_a?(Invalid))
           end
           i += 1
         end

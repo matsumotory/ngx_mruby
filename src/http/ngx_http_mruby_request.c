@@ -1354,6 +1354,24 @@ static mrb_value ngx_mrb_request_received_field(mrb_state *mrb, mrb_value self)
   return value;
 }
 
+/* The size of the body that nginx has received, as it counts it in
+ * content_length_n, or -1 when it does not know it, as for a body that came over
+ * HTTP/2 without Content-Length and was passed on. Over HTTP/1.x, nginx counts
+ * down to 0 when it throws a body away: Content-Length tells that from a body
+ * that was empty. */
+static off_t ngx_mrb_received_body_size(ngx_http_request_t *r)
+{
+  ngx_table_elt_t *length = r->headers_in.content_length;
+
+  if (r->headers_in.chunked || r->headers_in.content_length_n > 0) {
+    return r->headers_in.content_length_n;
+  }
+  if (length != NULL && ngx_atoof(length->value.data, length->value.len) != 0) {
+    return -1;
+  }
+  return 0;
+}
+
 /* __received_body(read): the body of the request, with any method, or nil when
  * nginx wrote it to a temporary file: a file is not read while requests are
  * served. Without read, true in place of the body. */
@@ -1386,6 +1404,12 @@ static mrb_value ngx_mrb_request_received_body(mrb_state *mrb, mrb_value self)
       return mrb_nil_value();
     }
     len += cl->buf->last - cl->buf->pos;
+  }
+  if ((off_t)len != ngx_mrb_received_body_size(r)) {
+    /* After an internal redirect, the next handler that reads the body clears
+     * request_body_no_buffering and finds no body. */
+    mrb_raise(mrb, E_RUNTIME_ERROR,
+              "Nginx::Signature: nginx did not keep the request body (it passed the body on or threw it away)");
   }
   if (!read) {
     return mrb_true_value();
