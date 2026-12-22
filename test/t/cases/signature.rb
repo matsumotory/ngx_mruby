@@ -551,7 +551,7 @@ t.assert('signature: keys', 'Keys#verify checks one signature over bytes') do
 end
 
 # The sample of the reference, whose code is test/html/signature_webhook.rb.
-t.assert('signature: webhook', 'the sample of Keys#verify takes a signed request, and none whose time and body are cut at another place') do
+t.assert('signature: webhook', 'the sample of Keys#verify takes a signed request, and none whose time and body are cut at another place or whose body is in a temporary file') do
   sample = File.read(html_path('signature_webhook.rb')).split("\n\n", 2)[1]
   t.assert_true File.read('docs/class_and_method/README.md').include?("```ruby\n#{sample}```\n"), 'the reference has the lines of test/html/signature_webhook.rb'
   file = File.join(SignatureTokens.dir, 'webhook.jwks')
@@ -577,6 +577,12 @@ t.assert('signature: webhook', 'the sample of Keys#verify takes a signed request
   t.assert_equal 401, send.call(now, 'v=1.5&id=7', signature.delete('='))
   t.assert_equal 401, send.call(now, 'v=1.5&id=7', nil)
   t.assert_equal 401, send.call(nil, 'v=1.5&id=7', signature)
+  # a body above client_body_buffer_size, which Ruby gets as nil: neither its
+  # own signature nor that of an empty body does
+  large = 'a' * 100_000
+  t.assert_equal 401, send.call(now, large, sign.call("#{now}."))
+  t.assert_equal 401, send.call(now, large, sign.call("#{now}.#{large}"))
+  t.assert_equal 'received', send.call(now, '', sign.call("#{now}."))
 end
 
 t.assert('signature: bearer', 'JWT.bearer takes the token of the scheme Bearer') do

@@ -11,8 +11,8 @@ agreed. The first of the three pull requests of section 8 is on `next`:
 design.
 
 Next step: the second pull request of section 8, `RemoteKeys` with its test
-of section 7 (10) and the guide of the MCP tools. It needs the options of
-`Nginx::Async::HTTP.sub_request` of (b) of the same step.
+of section 7 (10) and the guide of the MCP tools. It builds on the options of
+`Nginx::Async::HTTP.sub_request`, (b) of the same step, which are on `next`.
 
 ## 1. What it is for
 
@@ -61,8 +61,8 @@ As of `next` at `82f7e2240`, before the first pull request (read on
   and gives the whole body of the response, up to
   `subrequest_output_buffer_size` of that location (one memory page by
   default). A larger response ends the client's request without an answer.
-  Part (b) of step 9 adds a method, headers and a body; a call with
-  options carries no header of the client.
+  Since part (b) of step 9, a call can have a method, headers and a body,
+  and such a call carries no header of the client.
 - `Nginx::SharedDict` keeps Strings and numbers with a time to live in
   shared memory, and `incr` adds to a counter atomically. It cannot be
   read or written while nginx reads the configuration.
@@ -254,19 +254,24 @@ stale: 86400, wait: 2000)`:
 ```ruby
 # A webhook whose sender signs "timestamp.body" with Ed25519 and sends the
 # signature in base64 with its padding (=). The location has
-# mruby_enable_read_request_body on.
+# mruby_enable_read_request_body on, and client_body_buffer_size is at least
+# the largest body that the sender may send.
 r = Nginx::Request.new
+body = r.body
 time = r.headers_in["X-Example-Timestamp"].to_s
 signature = r.headers_in["X-Example-Signature"].to_s.unpack("m")[0]
 # Digits only: the signature covers the joined text and does not say where the
 # time ends, so a part of the body could be moved into the time. And at most
 # five minutes from now, so that a copy of the request is refused after that.
-unless time =~ /\A[0-9]+\z/ && (Time.now.to_i - time.to_i).abs <= 300
+# The body is nil when nginx wrote it to a temporary file, because it is larger
+# than client_body_buffer_size: without the check, "#{body}" would be empty and
+# the signature of an empty body would do for it.
+unless body && time =~ /\A[0-9]+\z/ && (Time.now.to_i - time.to_i).abs <= 300
   Nginx.return Nginx::HTTP_UNAUTHORIZED
   return
 end
 begin
-  $hook_keys.verify "Ed25519", signature, "#{time}.#{r.body}"          # new
+  $hook_keys.verify "Ed25519", signature, "#{time}.#{body}"          # new
 rescue Nginx::Signature::Error
   Nginx.return Nginx::HTTP_UNAUTHORIZED
 end
@@ -280,7 +285,9 @@ this method checks the time and everything else itself. Where the signed text
 joins several parts, as here, it also checks the form of the parts: a request
 whose time is `1700000000` and whose body is `v=1.5&id=7` has the signed text
 of one whose time is `1700000000.v=1` and whose body is `5&id=7`, and
-`to_i` gives the same number for both times.
+`to_i` gives the same number for both times. And it refuses a body that is
+`nil`, which `Nginx::Request#body` returns for one that nginx wrote to a
+temporary file: joined to the text, `nil` is an empty body.
 
 ### 3.4 A signed request
 
