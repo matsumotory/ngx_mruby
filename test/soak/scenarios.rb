@@ -144,6 +144,9 @@ SCENARIOS = [
   Scenario.new(name: 'disconnect', path: '/disconnect', body: 'late', mode: :disconnect),
   # a scenario of the performance comparison; the soak runs it only by name
   Scenario.new(name: 'match', path: '/match/soak', body: 'soak'),
+  # sub_request with method:, body: and headers:; the soak runs it only by
+  # name as well
+  Scenario.new(name: 'sub_request_post', path: '/sub_request_post', body: 'POST 2048 alpha'),
 
   # Shared dictionary scenarios (test/soak/nginx.dict.conf). dict_base has no
   # dictionary, dict_lookup finds one; the difference of dict_get and
