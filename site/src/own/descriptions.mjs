@@ -36,6 +36,7 @@ const topics = {
   'guides/certificate-lookup': ['Select a TLS certificate from the server name in the client handshake.', 'TLSハンドシェイクでクライアントが送ったサーバー名に合わせて証明書を選びます。'],
   'guides/edge-control': ['Check which AI gateway and site access policies work today and which are planned.', 'AIゲートウェイとサイトのアクセス制御について、利用できる機能と計画中の機能を確認できます。'],
   'guides/event-filter': ['Read token usage from server-sent events while nginx relays a model response.', 'nginxがモデルの応答を中継する間に、SSEのイベントからトークン数を読み取ります。'],
+  'guides/event-guardrail': ['Mask a value in a streamed response, or end the stream at a refused word, before the client gets the event.', 'クライアントに届く前に、ストリーミングのレスポンスの値を伏せたり、禁止した語でストリームを終えたりします。'],
   'guides/first-byte-deadline': ['Set a timeout for an upstream to start responding, independently of gaps in a stream.', 'ストリームの途中で通信が途切れる時間とは別に、転送先が応答を始めるまでの時間を制限します。'],
   'guides/http-api': ['Call an HTTP API from a Ruby handler with a method, a body and headers of its own, such as token introspection.', 'Rubyのハンドラから、メソッド、ボディ、ヘッダを決めてHTTPのAPIを呼びます。トークンイントロスペクションを例に説明します。'],
   'guides/mcp-gateway': ['Check MCP headers, limit calls per caller and tool, cache tools/list and log each call in front of an MCP service.', 'MCPのサービスの前で、ヘッダを照合し、呼ぶ側とツールごとの回数を制限し、tools/listをキャッシュし、呼び出しをログに残します。'],

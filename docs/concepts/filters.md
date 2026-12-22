@@ -9,7 +9,8 @@ directive, and its body filter when it has a body filter. When the
 configuration has `mruby_output_event_filter` (or `_code`, since v3.0.0),
 ngx_mruby also adds the event filter to both chains, in front of its
 header and body filters: it reads a `text/event-stream` response as
-events and does not change it. The diagram shows the header and body
+events, and does not change it unless the directive has the parameter
+`change`. The diagram shows the header and body
 filters; the last item of the list below describes the event filter.
 
 ```diagram
@@ -69,7 +70,10 @@ bw: nginx's write filter sends the body
   upstream gave them, before `mruby_output_body_filter` collects them. It
   passes every buffer on unchanged in the same call, and runs Ruby once
   for each event that `events=` lists, after the next filter took the
-  bytes. A response with `Content-Length` and a body filter therefore
+  bytes. With the parameter `change` (since v3.0.0-rc.5) it holds each
+  event until it has run Ruby for it, and passes on what the code made of
+  the event ([Apply a guardrail to a streamed response](../guides/event-guardrail.md)).
+  A response with `Content-Length` and a body filter therefore
   goes through the event filter first, and a stream without
   `Content-Length` passes the body filter unread after the event filter
   read it. [The directive reference](../directives/README.md#mruby_output_event_filter-and-mruby_output_event_filter_code)

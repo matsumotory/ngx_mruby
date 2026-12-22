@@ -14,8 +14,10 @@ reads a response whose media type is `text/event-stream` as events, and
 runs its code once for each event whose name `events=` lists. The code
 reads the event with
 [`Nginx::Filter::Event`](../class_and_method/README.md#nginxfilterevent-class).
-The filter only reads: every byte goes on to the client unchanged and as
-soon as nginx has it.
+The filter of this guide only reads: every byte goes on to the client
+unchanged and as soon as nginx has it. A filter that masks, removes or stops
+what the client gets has the parameter `change`:
+[Apply a guardrail to a streamed response](event-guardrail.md).
 
 ## The sample
 
@@ -43,7 +45,8 @@ access log with the line above.
 
 - The code runs after nginx's next filter took the bytes of its event. That
   filter may still hold them, for a slow client or `limit_rate`, so the
-  code cannot change or hold back the event. To limit a key by its usage,
+  code cannot change or hold back the event; with the parameter
+  [`change`](event-guardrail.md) it can. To limit a key by its usage,
   add the usage to a counter of a shared dictionary in the filter, and let
   an access handler refuse the next request of the key.
 - `max_size=` bounds the data of an event that the code gets, 1 MiB by

@@ -36,6 +36,7 @@ nginxにngx_mrubyを組み込み、リクエストの処理をRubyで書く方�
 - [最初のバイトまでのタイムアウトを設定する](guides/first-byte-deadline.md)
 - [サブリクエストの結果から応答を作る](guides/subrequest.md)
 - [ハンドラからHTTPのAPIを呼ぶ](guides/http-api.md)（v3.0.0-rc.5以降）
+- [ストリーミングのレスポンスにガードレールを付ける](guides/event-guardrail.md)（v3.0.0-rc.5以降）
 - [フィルタでレスポンスボディを書き換える](guides/body-filter.md)
 - [レスポンスボディ全体を読む](guides/body-reader.md)（v3.0.0-rc.1以降）
 
