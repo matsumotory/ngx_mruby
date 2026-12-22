@@ -837,6 +837,15 @@ not enough, and show the change.
   location without the filter. For responses larger than one memory page,
   raise `subrequest_output_buffer_size` in the location of the subrequest.
   v2.8.2 does the same.
+- [A query Hash with the key `:method`, `:body` or `:headers` is the options of `Nginx::Async::HTTP.sub_request`](../releases/v3.0.0.md#a-query-hash-with-the-key-method-body-or-headers-is-the-options-of-nginxasynchttpsub_request):
+  look for calls of `Nginx::Async::HTTP.sub_request` whose second argument
+  is a Hash with the Symbol key `:method`, `:body` or `:headers`, also
+  without braces. Write the key as a String, or give the query as a String;
+  v2 sends the same query for both:
+
+  ```ruby
+  Nginx::Async::HTTP.sub_request "/x", { "method" => "a" }   # /x?method=a on v2 and v3.0.0
+  ```
 - [A second `Nginx::Async` operation after a subrequest, and the response written after a subrequest that follows a sleep, run instead of raising the `RuntimeError` of v2.7.18](../releases/v3.0.0.md#a-second-nginxasync-operation-after-a-subrequest-and-the-response-written-after-a-subrequest-that-follows-a-sleep-run-instead-of-raising-the-runtimeerror-of-v2718-722-915):
   look for a `rescue` of `RuntimeError` around a second
   `Nginx::Async::HTTP.sub_request` or `Nginx::Async.sleep` after a

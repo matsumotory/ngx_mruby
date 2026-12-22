@@ -38,6 +38,7 @@ Install ngx_mruby and write nginx request handlers in Ruby. These guides cover t
 
 - [Set a deadline for the first byte](guides/first-byte-deadline.md)
 - [Build a response from a subrequest](guides/subrequest.md)
+- [Call an HTTP API from a handler](guides/http-api.md) (since v3.0.0-rc.5)
 - [Change the response body with a filter](guides/body-filter.md)
 - [Read a whole response body](guides/body-reader.md) (since v3.0.0-rc.1)
 

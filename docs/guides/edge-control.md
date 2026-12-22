@@ -162,7 +162,8 @@ Neither path should quietly turn collector failure into a stalled response.
 
 Semantic caching is a separate request-time decision, not a log-phase feature.
 An external service owns embedding, similarity search and cached answers; the
-AI gateway may consult it through a future non-blocking hook. Partition by the
+AI gateway may consult it from a handler before the request goes upstream,
+[with a method, a body and headers](http-api.md); no test runs such a lookup yet. Partition by the
 user or group whose data is accessible, authorization scope, model, prompt
 version and policy version, and define expiry and invalidation. On a timeout
 or an uncertain match, use the original upstream. Do not cache MCP tool side effects or

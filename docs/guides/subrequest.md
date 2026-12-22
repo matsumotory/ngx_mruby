@@ -40,5 +40,8 @@ subrequest reaches it.
   the body.
 - The body of the subrequest is held in memory. Use it for small answers,
   not to relay a large response.
+- This call is a GET with the headers of the client's request.
+  [Call an HTTP API from a handler](http-api.md) sends a method, a body and
+  headers of its own instead.
 - [Waiting without blocking](../concepts/async.md) explains how the handler
   waits and is resumed.

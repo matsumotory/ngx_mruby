@@ -138,9 +138,9 @@ on the same configuration:
   metadata, as MCP authorization requires: the gateway then sends its own
   token, so a token of another resource must not pass. The stand-in of the
   sample checks neither. An introspection endpoint (RFC 7662) takes the
-  token in a POST, with the credentials of the gateway: a location that
-  `proxy_pass`es to it sets the method and the body, which no test of this
-  repository runs.
+  token in a POST, with the credentials of the gateway:
+  [Call an HTTP API from a handler](http-api.md) has that call, which its
+  test runs against a stand-in.
 - The policy decides at the gateway, from the name of the tool. The server
   still decides which objects a call may read or change: the refusal of the
   gateway does not replace that.
