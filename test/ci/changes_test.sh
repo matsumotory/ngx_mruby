@@ -74,6 +74,9 @@ expect "JWT template is a shared measurement input" \
 expect "the tokens of the JWT scenarios are a test and a measurement input" \
     "code=false tests=true docs=false site=false examples=false workflows=false dist=false soak=true perf=true build=standard" \
     test/t/cases/_signature_tokens.rb
+expect "the signature of the scenario http_signature is a test and a measurement input" \
+    "code=false tests=true docs=false site=false examples=false workflows=false dist=false soak=true perf=true build=standard" \
+    test/t/cases/_http_signatures.rb
 expect "another helper of the cases is a test only" \
     "code=false tests=true docs=false site=false examples=false workflows=false dist=false soak=false perf=false build=standard" \
     test/t/cases/_signature_workers.rb
