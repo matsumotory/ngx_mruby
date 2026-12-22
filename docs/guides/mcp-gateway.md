@@ -1,6 +1,6 @@
 # Protect an MCP service with nginx
 
-New in v3.0.0, on `next`; no pre-release has it yet. An operator who runs
+New in v3.0.0; you can try it since v3.0.0-rc.4. An operator who runs
 an MCP service behind nginx wants the same checks in front of every tool:
 that the request is what its headers say, a limit per caller, a stop to an
 agent that repeats a call in a loop, a cache of the tool list, a log line

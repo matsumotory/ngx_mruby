@@ -40,8 +40,8 @@ nginxにngx_mrubyを組み込み、リクエストの処理をRubyで書く方�
 
 ### MCPのサービス
 
-- [nginxでMCPのサービスを守る](guides/mcp-gateway.md)：ヘッダの照合、呼び出し回数の上限、`tools/list`のキャッシュ、ログ（開発中）
-- [MCPのツールをテナントごとに認可する](guides/mcp-tool-authorization.md)：MCPサーバーの前での、プロファイルごとのツールの判断、テナントの照合、`tools/list`のピン留め（開発中）
+- [nginxでMCPのサービスを守る](guides/mcp-gateway.md)：ヘッダの照合、呼び出し回数の上限、`tools/list`のキャッシュ、ログ
+- [MCPのツールをテナントごとに認可する](guides/mcp-tool-authorization.md)：MCPサーバーの前での、プロファイルごとのツールの判断、テナントの照合、`tools/list`のピン留め
 
 <a id="apiやビルド設定を調べる"></a>
 
