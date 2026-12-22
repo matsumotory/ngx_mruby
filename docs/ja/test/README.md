@@ -43,7 +43,7 @@ end
 
 `test/conf/nginx.conf`と`test/t/ngx_mruby.rb`を編集する代わりに、テストを専用のファイルに置くこともできます。
 
-- `test/conf/conf.d/<name>.conf`：`http {}`ブロックの最後でインクルードするフラグメントです。フラグメントは、専用のポートの`server {}`を持ちます。ポートは18080から18299で、18199までの番号はすべて使われています。18116は`test/t/cases/_second_instance.rb`が起動する2つ目のnginxが、18180、18181、18185は`test/t/cases/_workers.rb`のnginxが使います。18202から18204は`test/t/cases/_upstream_notify.rb`のnginxが、18205と18206は`test/t/cases/_upstream_earlyresp.rb`のnginxとモックのupstreamが使います。18275は、`test/conf/conf.d/111-async-sub-request-body.conf`のサブリクエストのために`test/t/cases/_sub_request_body.rb`が起動するモックのupstreamが使います。`stream {}`のフラグメントは`test/conf/conf.d/stream/`に置きます。そのポートは12345から12399です。12357と12385から12388は2つ目のnginxが、12379と12393は`_workers.rb`のnginxが使います。12393から12396は、別に順番に動くケースの`_udp_wait_session.rb`とそのエコーのupstreamが使います。12345から12399のポートは、どれもどちらかのブランチで使われています。そのため、新しいstreamのフラグメントは、`stream/54-match-state.conf`の18251から18254のように、もう一方の範囲の空いているポートを使います。各ポートは、これらの範囲の5桁の数で書いてください。そう書くと、`TEST_SH_PORT_OFFSET`で、そのポートがずれます。説明は下の「ポート」にあります。`master`のケースはマージで`next`に入るので、新しいケースには、両方のブランチで空いているポートを選んでください。`origin/master`と`origin/next`で、その番号を`git grep`して確かめます。18110より小さいポートも使えます。
+- `test/conf/conf.d/<name>.conf`：`http {}`ブロックの最後でインクルードするフラグメントです。フラグメントは、専用のポートの`server {}`を持ちます。ポートは18080から18299で、18199までの番号はすべて使われています。18116は`test/t/cases/_second_instance.rb`が起動する2つ目のnginxが、18180、18181、18185、18288、18289は`test/t/cases/_workers.rb`のnginxが使います。18202から18204は`test/t/cases/_upstream_notify.rb`のnginxが、18205と18206は`test/t/cases/_upstream_earlyresp.rb`のnginxとモックのupstreamが使います。18275は、`test/conf/conf.d/111-async-sub-request-body.conf`のサブリクエストのために`test/t/cases/_sub_request_body.rb`が起動するモックのupstreamが使います。`stream {}`のフラグメントは`test/conf/conf.d/stream/`に置きます。そのポートは12345から12399です。12357と12385から12388は2つ目のnginxが、12379と12393は`_workers.rb`のnginxが使います。12393から12396は、別に順番に動くケースの`_udp_wait_session.rb`とそのエコーのupstreamが使います。12345から12399のポートは、どれもどちらかのブランチで使われています。そのため、新しいstreamのフラグメントは、`stream/54-match-state.conf`の18251から18254のように、もう一方の範囲の空いているポートを使います。各ポートは、これらの範囲の5桁の数で書いてください。そう書くと、`TEST_SH_PORT_OFFSET`で、そのポートがずれます。説明は下の「ポート」にあります。`master`のケースはマージで`next`に入るので、新しいケースには、両方のブランチで空いているポートを選んでください。`origin/master`と`origin/next`で、その番号を`git grep`して確かめます。18110より小さいポートも使えます。
 - `test/t/cases/<name>.rb`：`test/t/ngx_mruby.rb`の後に実行するテストのファイルです。`test.sh`は、このファイルの先頭に`test/t/cases/_prelude.rb`を付けて実行します。`_prelude.rb`は、`base`、`base_ssl`、`http_host`、`html_path`、`nginx_t`、`tcp_client`、`second_instance`、`suite_path`を定義します。`nginx_t`は、生成した設定で`nginx -t`を実行します。`suite_path`は、`test.sh`が実行するスイートのコピーの中で、スイートのファイルのパスを返します。CRubyのヘルパーは、`` `ruby #{suite_path('test/t/cases/_x.rb')}` ``のように実行してください。説明は下の「ポート」にあります。ケースのファイルは`SimpleTest.new`で始まり、`t.report`で終わります。名前が`_`で始まるファイルはヘルパーで、ケースとしては実行しません。`_tcp_client.rb`、`_filter_connection_client.rb`、`_request_body_client.rb`、`_second_instance.rb`は、`_prelude.rb`のヘルパーとケースが`ruby`で実行するCRubyのスクリプトです。`_wait_for_listen.rb`は、test.shがnginxを待つために実行するCRubyのスクリプトです。説明は下の「nginxがlistenするまで待つ」にあります。`_h3_client.py`は、`test/t/client.rb`の`HttpVersions`がHTTP/3でリクエストを送るために実行するPythonのスクリプトです。説明は下の「HTTP/2とHTTP/3」にあります。`_agent_proxy_client.rb`は、`agent_proxy.rb`が自分で実行するCRubyのスクリプトで、CRuby 3.0以降が要ります。このスクリプトは`test/soak/mock_llm.rb`と`test/soak/http_client.rb`を読み込み、リクエストを送る間、LLMのモックのupstreamを12372と12373で動かします。説明は下の「LLMのモックのupstream」にあります。このスクリプトは、`key=value`の行を出力します。
 - フックのスクリプトは、これまでどおり`test/html/`に置きます。フラグメントは、そのスクリプトを`build/nginx/html/<name>.rb`として参照します。
 
@@ -471,7 +471,7 @@ test.sh: nginx (pid 374) did not end within 60 seconds (NGINX_STOPTIME) after 6 
 - `test/t/cases/_second_instance.rb`が起動する2つ目のnginxが使う、18116、12357、12385から12388
 - `test/t/cases/config_hooks.rb`が起動するnginxが使う18158
 - `test/t/cases/stream_duplicate_hooks.rb`の`nginx -t`が使う12398
-- `test/conf/workers/`の設定で`test/t/cases/_workers.rb`が起動する、複数のワーカーのnginxが使う、18180、18181、18185、12379、12393
+- `test/conf/workers/`の設定で`test/t/cases/_workers.rb`が起動する、複数のワーカーのnginxが使う、18180、18181、18185、18288、18289、12379、12393
 - UDPのセッションのヘルパーの`_udp_wait_session.rb`が、エコーのupstreamを含めて使う、12393から12396。このヘルパーは、ワーカーのケースが始まる前に終わります
 - `test/t/cases/_agent_proxy_client.rb`と`test/t/cases/_agent_reference.rb`が動かすLLMのモックのupstreamが使う、12372と12373
 - `test/t/cases/_event_filter_client.rb`が動かすSSEのupstreamが使う18213
@@ -818,6 +818,30 @@ $ ruby test/soak/mock_llm.rb --port 12362 --events 50 --hold-after 10
 | `held_closed` | `--hold-after`か`--silent`で待っている間に、相手が接続を閉じたリクエストの数 |
 | `reset` | `--reset-after`でリセットした接続数 |
 | `write_failed` | 相手が接続を閉じていたために、途中で切れた答えの数 |
+
+## 署名の検証とテストベクトル
+
+`test/signature/vectors.rb`は、公開されているテストベクトルを[Nginx::Signature](../../class_and_method/README.md#nginxsignature-module)に渡します。使うのは、RFC 7515(JWS)とRFC 8037(Ed25519)の例と、[Wycheproof](https://github.com/C2SP/wycheproof)の8つのファイルです。Wycheproofは、よく知られた誤りを含む署名と鍵を集めたものです。このスクリプトは、nginxを使わず、ngx_mrubyのビルドが作る`mruby`コマンドでgemを動かします。
+
+```console
+$ sh test.sh                          # or any build of this checkout
+$ ruby test/signature/vectors.rb      # CRuby 3.0 or later
+```
+
+スクリプトは、バージョンを固定した10個のファイルをダウンロードし、SHA-256をスクリプトに書いた値と比べます。その後、受け付けたケースと拒否したケースの数を、ファイルごとに出力します。公開されている結果と違うケースがあれば、1で終わります。ただし、スクリプトの表`DIFFERENT`にあるケースは除きます。表には、ケースごとに理由を書いています。空のペイロードを持つJWSはJWTではないこと、鍵の`alg`がトークンの`alg`と違うかアルゴリズムの名前ではないこと、gemがROCAの弱さを持つRSAの鍵を調べないことの3つです。サイトにつながらないときは、`skipped`と出力して0で終わります。`SIGNATURE_VECTORS_DIR=DIR`を設定すると、ダウンロードせずに`DIR`のファイルを読みます。
+
+`test.sh`とCIは、このスクリプトを実行しません。スイートのケースは、外のサイトを必要としないようにしているからです。テストベクトルは鍵とトークンを含むので、リポジトリには置きません。`mrbgems/signature/`を変えた後に、このスクリプトを実行してください。サニタイザを付けたビルドの`mruby`でも実行し、結果をプルリクエストに書いてください。
+
+## 署名の検証とランダムな入力
+
+`test/signature/random_inputs.rb`は、信頼できないテキストを読むgemの2つの処理(`mrbgems/signature/src/text.c`)を確かめます。base64urlのデコードと、JSONのテキストの検査です。入力は、ランダムなバイト列と、正しいテキストを途中で切ったものや数か所を変えたものです。スクリプトは、mrubyとnginxを使わず、このCのファイルをAddressSanitizerとUndefinedBehaviorSanitizerを付けてコンパイルします。そして、それぞれの答えを、RFCを基にRubyで書いた読み取りの処理の答えと比べます。このRubyの処理は、gemとコードを共有しません。
+
+```console
+$ ruby test/signature/random_inputs.rb              # 200000 inputs, another seed each time
+$ ruby test/signature/random_inputs.rb 3000000 7    # the number of inputs and the seed
+```
+
+答えが違うか、サニタイザが何かを報告すると、1で終わります。スクリプトはシードを出力し、同じシードを渡すと同じ入力をもう一度作ります。`CC`でコンパイラを指定できます。`test.sh`とCIは、このスクリプトを実行しません。`text.c`を変えた後に実行してください。
 
 ## メモリのソークテスト
 
@@ -1188,7 +1212,7 @@ Apple siliconでは、これが`arm64`のセルです。`amd64`のセルは、`-
 
 ### 何を測るか
 
-HTTPでは、ソークのkeep-aliveのシナリオ、`match`、`sub_request_post`、下の「性能の比較に入れたshared dictを使うシナリオ」の`dict_*`、下のエージェントプロキシのシナリオ、下の「性能の比較に入れた最初のバイトまでのタイムアウトのシナリオ」の`peer_hook_*`と`first_byte_*`、下の「性能の比較に入れたJSONのボディの読み取りのシナリオ」の`json_read_*`、下の「性能の比較に入れたSSEのイベントフィルタのシナリオ」の`event_*`、下の「性能の比較に入れたレスポンスボディの読み取りのシナリオ」の`body_*`を測ります。ソークのkeep-aliveのシナリオは`hello`、`headers`、`var`、`filter`、`sleep`、`sub_request`、`file`です。`match`は、パスを正規表現と1回マッチさせ、`$1`を出力するcontentハンドラです。`sub_request_post`は、`Nginx::Async::HTTP.sub_request`に`method:`、`body:`、`headers:`を渡すrewriteハンドラです。2つ目のserverへプロキシするlocationに、2 KBの`POST`を2つのヘッダと一緒に送ります。ソークのテストは、`SOAK_SCENARIOS`で指定したときだけ、この2つを実行します。
+HTTPでは、ソークのkeep-aliveのシナリオ、`match`、`sub_request_post`、下の「性能の比較に入れたshared dictを使うシナリオ」の`dict_*`、下のエージェントプロキシのシナリオ、下の「性能の比較に入れた最初のバイトまでのタイムアウトのシナリオ」の`peer_hook_*`と`first_byte_*`、下の「性能の比較に入れたJSONのボディの読み取りのシナリオ」の`json_read_*`、下の「性能の比較に入れたSSEのイベントフィルタのシナリオ」の`event_*`、下の「性能の比較に入れたレスポンスボディの読み取りのシナリオ」の`body_*`、下の「性能の比較に入れたJWTのシナリオ」の`jwt_*`を測ります。ソークのkeep-aliveのシナリオは`hello`、`headers`、`var`、`filter`、`sleep`、`sub_request`、`file`です。`match`は、パスを正規表現と1回マッチさせ、`$1`を出力するcontentハンドラです。`sub_request_post`は、`Nginx::Async::HTTP.sub_request`に`method:`、`body:`、`headers:`を渡すrewriteハンドラです。2つ目のserverへプロキシするlocationに、2 KBの`POST`を2つのヘッダと一緒に送ります。ソークのテストは、`SOAK_SCENARIOS`で指定したときだけ、この2つを実行します。
 
 TCPでは`stream_sleep`を測ります。`disconnect`は測りません。
 
@@ -1202,6 +1226,8 @@ TCPでは`stream_sleep`を測ります。`disconnect`は測りません。
 4. HTTPではkeep-aliveを使い、`PERF_N`回の応答を確認します。`keepalive_requests`の1000回ごとに接続し直します。
 
    `stream_sleep`では、接続ごとに1セッションを完了し、合計`PERF_N`回の本文とEOFを確認します。
+
+   `jwt_*`のシナリオでは、`PERF_WARMUP`と`PERF_N`の10分の1の回数だけ送ります(`test/soak/scenarios.rb`の`perf_divisor`)。レポートには、このシナリオのNを出力します。
 5. `callgrind_control --dump`でプロファイルを書き出し、nginxを止めます。
 
 ステップ5のプロファイルは、ステップ4の処理量を記録します。起動、設定、ウォームアップ、終了は含みません。Irの合計を`PERF_N`で割ると、HTTPではリクエストあたり、TCPではセッションあたりの値になります。
@@ -1309,6 +1335,21 @@ Responsesのストリームは、2026年10月19日に測りました。`next`の
 この差は、ヒープの配置で変わります。テンプレートの`/shared_dict`のハンドラを別の内容にすると、同じバイナリで+733、+968、+731になりました。これらのシナリオは、そのlocationへリクエストを送りません。
 
 プロファイルでは、`dict_get`の1010のうち293は2つのStringに使われます。2つのStringは、キーのリテラルと結果です。192は、ツリーの探索とキーの比較に使われます。スクリプトに`Nginx::SharedDict["perf"].get`と書くと、`dict_lookup`の分も加わり、合わせて1740命令です。`dict_lookup`のうち201は、定数`Nginx::SharedDict`を探す`mrb_const_get`です。この定数はmrubyの定数キャッシュに入りません。1つのハンドラで何度も操作するスクリプトでは、shared dictを変数に入れてください。
+
+### 性能の比較に入れたJWTのシナリオ
+
+`jwt_es256`と`jwt_ed25519`は、contentハンドラで[Nginx::Signature::JWT](../../class_and_method/README.md#nginxsignaturejwt)がアクセストークンを検証するリクエストを測ります(`test/soak/nginx.signature.conf`)。ドライバは、起動するときに`openssl`コマンドで鍵とトークンを1組作り、ベースとヘッドの両方に使います。このgemの無いベースは500を返すので、その行は`n/a`になります。
+
+最初の測定は2026-12-23です。nginx 1.31.11、Ubuntu 22.04(gcc 11、OpenSSL 3.0.2、valgrind 3.18.1)、linux/arm64のコンテナで、`PERF_N=20000`で測りました。そのため、各シナリオのリクエストは2000回です。
+
+| シナリオ | リクエストあたりのIr(GCを除いた値) | `libcrypto`の中 | nginxとmrubyとlibcの中 |
+|---|---|---|---|
+| `jwt_es256` | 737736(732109) | 617143 | 120594 |
+| `jwt_ed25519` | 915772(910166) | 808407 | 107365 |
+
+同じ実行で、`hello`は10954(10604)でした。命令の84%と88%は、`libcrypto`での検証です。そのため、残りの部分が3%変わっても、このシナリオには表れません。`libcrypto`はシステムのもので、ベースとヘッドで同じです。残りの部分の変化は、`ruby_call_10`とプロファイルで分かります。`libcrypto`の命令の数は、実行のたびに新しく作る鍵と署名によって変わります。`jwt_ed25519`のGCを除いた値は、4回の実行で898386から910166でした。ベースとヘッドは、同じ実行の値だけを比べてください。
+
+回数が`PERF_N`の10分の1のとき、2つのシナリオに、ビルドごとに17秒かかります。このウィンドウは十分に長いものです。コレクタの呼び出しは、`hello`では1000リクエストに1.3回、このシナリオでは36回あり、1回のコレクションはこれだけ多い命令の中の小さな部分だからです。
 
 ### 性能の比較に入れた最初のバイトまでのタイムアウトのシナリオ
 
@@ -1452,8 +1493,8 @@ $ sh test/perf/run.sh                                  # measure this checkout o
 | `ONLY_RUN` | 未設定 | 設定するとビルドを飛ばす |
 | `NUM_THREADS_ENV` | CPUの数の半分 | ビルドの並列数。`build.sh`へそのまま渡す |
 | `PERF_SCENARIOS` | `test/perf/perf.rb`にある`DEFAULT_SCENARIOS` | カンマで区切ったシナリオの名前 |
-| `PERF_N` | 20000 | 計測窓のリクエスト数またはTCPセッション数 |
-| `PERF_WARMUP` | 2000 | 計測窓の前のリクエスト数またはTCPセッション数 |
+| `PERF_N` | 20000 | 計測窓のリクエスト数またはTCPセッション数。`jwt_*`のシナリオでは、この10分の1 |
+| `PERF_WARMUP` | 2000 | 計測窓の前のリクエスト数またはTCPセッション数。`jwt_*`のシナリオでは、この10分の1 |
 | `PERF_WARN_PERCENT` | 3 | 判定の値がこの割合以上変わるとWARN |
 | `PERF_FAIL_PERCENT` | 5 | この割合以上変わるとFAIL |
 | `PERF_PORT_BASE` | 12370 | HTTP制御のポート。次はHTTPバックエンドかTCP測定用。3つ目はモデルAPIのモック用で、streamのGC制御には接続しない |

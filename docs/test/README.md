@@ -1173,7 +1173,7 @@ to 18299: the `listen` directives of `test/conf/`, the addresses of
 (18116, 12357, and 12385 to 12388), the nginx of `test/t/cases/config_hooks.rb` (18158), the
 `nginx -t` of `test/t/cases/stream_duplicate_hooks.rb` (12398), the
 nginx with several workers of `test/t/cases/_workers.rb` (18180, 18181,
-18185, 12379 and 12393, in `test/conf/workers/`), the independent UDP
+18185, 18288, 18289, 12379 and 12393, in `test/conf/workers/`), the independent UDP
 session helper `_udp_wait_session.rb` (12393-12396, including its echo
 upstream; it finishes before the workers case starts), the
 mock LLM upstream of `test/t/cases/_agent_proxy_client.rb` and of
@@ -1267,8 +1267,9 @@ other cases keep the single process, and the test nginx of `test.sh` does
 not change. `test/t/cases/workers.rb` has the first three modes of the
 table, `test/t/cases/shared_dict.rb` the mode `shared_dict`, and
 `test/t/cases/upstream_first_byte_timeout.rb` the mode `first_byte`,
-`test/t/cases/agent_reference.rb` the mode `agent_reference`, and
-`test/t/cases/mcp_gateway.rb` the mode `mcp_limit`:
+`test/t/cases/agent_reference.rb` the mode `agent_reference`,
+`test/t/cases/mcp_gateway.rb` the mode `mcp_limit`, and
+`test/t/cases/signature.rb` the mode `signature`:
 
 | Mode | Configuration | Workers | Ports | What the case asserts |
 |---|---|---|---|---|
@@ -1279,6 +1280,7 @@ table, `test/t/cases/shared_dict.rb` the mode `shared_dict`, and
 | `first_byte` | `test/conf/workers/first_byte.conf` | 1 | 18180, 18181, 18185 | `mruby_upstream_first_byte_timeout` in front of upstream servers that `test/t/cases/_first_byte.rb` runs on free ports (the configuration has `__A__` and the like in their place): HTTP servers that answer late, in parts or never, a server that reads and never writes, and a listening socket with a full queue. About 50 requests run at the same time, so that the waits of 1 second (the deadline) and of 3.5 seconds (the waits without one) add up to about 9 seconds. The case asserts on the status, the body, `$upstream_status`, `$upstream_addr` and the seconds of each, and on the lines of the log. The lower bounds of the seconds say that a time does not end early. The upper bound, 20 seconds, only tells a 504 of the deadline from a 504 of nginx's own timeouts (30 seconds), so that a slow machine does not reach it. A request whose address comes from a variable fills the cache, and the next one is answered from it. Then a client goes away while nginx waits, nginx reloads while a request waits that its upstream answers after the reload, and it stops with SIGQUIT while a request waits. The requests are logged at the level `info` in `http.log` of the prefix, not in the error log of the mode, because nginx logs each attempt that it gives up at the level `error`. |
 | `agent_reference` | `test/conf/workers/agent_reference.conf` | 2 | 18180, 18185 | The reference agent proxy of `examples/agent-proxy/`: `test/t/cases/_agent_reference.rb` puts the `http {}` block of the example's `nginx.conf` into the configuration (the paths of `proxy.rb` and `tables.rb`, the access log in the prefix, the mock providers of `test/soak/mock_llm.rb` on 12372 and 12373, `listen 127.0.0.1:18180` with the TLS server name of the README's "Real providers" and a header with the pid of the worker); each replaced text must be in the block once. The requests of providers b and c go over https to a TLS server of the configuration on 18185, which adds the server name and `Host` it got to the response and passes the request to the mock on 12373. The case compares the model lists of two keys, Messages and Responses streams byte for byte with the credential of each provider, a 529 with a body of 2 MB sent on to provider c, an error of the provider passed on unchanged, the proxy's own 400, 401, 403 and 404 in the error format of each API, and the access log line of each request field by field. Streams of both APIs carry the tokens of prompt caching (`x-mock-cache-*`), and the log line has their count and price. A request that accepts gzip and asks the mock to compress (`x-mock-gzip: on`) arrives uncompressed, because the proxy clears `accept-encoding` (the mock reports `identity`), and is charged. A request without `X-Request-Id` gets the id that nginx generates in its log line. A key with the models, the budgets and the credentials of `trial` uses up its budget with a Responses stream, sent with its own credential for provider b and with tokens written to the cache for both lifetimes (`cache_write_tokens_details`), and its next Messages request gets 429. A key over its budget gets 429 with `retry-after` from both workers: the requests go in rounds of 8 at the same time until both workers have answered, at most 25 rounds. The proxy charges a stream in its log handler, after the last byte has gone to the client, so the script sends the request that follows a stream that uses up a budget only once the access log has the line of that stream, which nginx writes after the log handler (at most `NGINX_HEATTIME` seconds, 60 by default). |
 | `mcp_limit` | `test/conf/workers/mcp_limit.conf` | 4 | 18180 | `Nginx::MCP::Limit` with 10 calls per principal and tool in each hour, counted in a shared dictionary. `test/t/cases/_mcp_limit.rb` sends 40 `tools/call` requests of one principal to one tool, eight at a time, each on a connection of its own (`reuseport`). The case asserts that 10 answer 200 and 30 answer 429 with `RateLimit-Policy: "mcp";q=10;w=3600`, that the answers came from more than one worker, and on the stop, the error log and the reports of the sanitizers and valgrind. When the requests ran across the end of an hour, the helper sends them again once, with another principal. |
+| `signature` | `test/conf/workers/signature.conf` | 2 | 18288, stream 18289 | `Nginx::Signature::JWT` with the keys of a file that `mruby_init` and `mruby_stream_init` read once, in the master. `test/t/cases/_signature_workers.rb` makes two keys and their tokens with the `openssl` command, writes the first key into the file and starts nginx. 40 requests with a token of the first key, each on a connection of its own (`reuseport`), are accepted by both workers; a request without a token and one with a token of the second key get 401. A stream session accepts the first token and refuses the same one with another signature and that of the second key. Then the file gets the second key instead of the first, and nginx reloads: once the old workers have ended, the second token is accepted and the first refused, on both protocols. |
 
 The modes also assert on the end of the run: the stop gives `master
 exited 0` with every worker of every generation ended, the error log has
@@ -2229,6 +2231,54 @@ counters of `GET /_mock/stats`:
 | `reset` | connections reset by `--reset-after` |
 | `write_failed` | answers cut short because the other side had closed the connection |
 
+## Published vectors for Nginx::Signature
+
+`test/signature/vectors.rb` gives published test vectors to
+[Nginx::Signature](../class_and_method/README.md#nginxsignature-module): the
+examples of RFC 7515 (JWS) and RFC 8037 (Ed25519), and eight files of
+[Wycheproof](https://github.com/C2SP/wycheproof), a collection of signatures
+and keys with known mistakes. It runs the gem in the `mruby` command that the
+build of ngx_mruby writes, without nginx:
+
+```console
+$ sh test.sh                          # or any build of this checkout
+$ ruby test/signature/vectors.rb      # CRuby 3.0 or later
+```
+
+The script downloads the ten files, each at a fixed version, compares their
+SHA-256 with those in the script, and prints the number of the accepted and
+the refused cases of each file. It exits with 1 when a result differs from
+the published one, except for the cases of the table `DIFFERENT` in the
+script, each with its reason: a JWS with an empty payload, which is no JWT; a
+key whose `alg` is not that of the token or no algorithm; and an RSA key with
+the ROCA weakness, which the gem does not look for. When it cannot reach a
+site, it says `skipped` and exits with 0. `SIGNATURE_VECTORS_DIR=DIR` reads
+the files from `DIR` instead.
+
+`test.sh` and CI do not run it, because the suite needs no other site for its
+cases. The repository holds no vector: they contain keys and tokens. Run it
+after a change of `mrbgems/signature/`, also with the `mruby` of a build with
+the sanitizers, and quote the result in the pull request.
+
+## Random inputs for Nginx::Signature
+
+`test/signature/random_inputs.rb` tests the two readers of untrusted text of
+the gem (`mrbgems/signature/src/text.c`), base64url and the check of a JSON
+text, with inputs that nobody wrote by hand: random bytes, and good texts that
+are cut or changed in a few places. It compiles the C file with
+AddressSanitizer and UndefinedBehaviorSanitizer, without mruby and nginx, and
+compares each answer with that of readers in Ruby which were written from the
+RFCs and share no code with the gem.
+
+```console
+$ ruby test/signature/random_inputs.rb              # 200000 inputs, another seed each time
+$ ruby test/signature/random_inputs.rb 3000000 7    # the number of inputs and the seed
+```
+
+It exits with 1 when an answer differs or a sanitizer reports something, and
+prints the seed, which gives the same inputs again. `CC` names the compiler.
+`test.sh` and CI do not run it; run it after a change of `text.c`.
+
 ## Soak test for memory
 
 An nginx worker serves requests for days. Anything that a finished request
@@ -2999,7 +3049,8 @@ proxy scenarios" below, the `peer_hook_*` and `first_byte_*` scenarios of
 scenarios of "JSON body read scenarios in the comparison" below, the
 `event_*` scenarios of "SSE event filter scenarios in the comparison" below
 and the `body_*` scenarios of "Body reader scenarios in the comparison"
-below, plus the TCP `stream_sleep` scenario.
+below, the `jwt_*` scenarios of "JWT scenarios in the comparison" below, plus
+the TCP `stream_sleep` scenario.
 `disconnect` is not measured. For each scenario, and
 for the base and the head in turn, `test/perf/perf.rb`:
 
@@ -3014,7 +3065,9 @@ for the base and the head in turn, `test/perf/perf.rb`:
 4. sends `PERF_N` requests over keep-alive and checks every response. nginx
    closes a connection after 1000 requests (`keepalive_requests`), and the
    client then opens the next one. For `stream_sleep`, it instead completes
-   `PERF_N` TCP sessions, one per connection, checking exact bytes and EOF;
+   `PERF_N` TCP sessions, one per connection, checking exact bytes and EOF.
+   The `jwt_*` scenarios send a tenth of `PERF_WARMUP` and of `PERF_N`
+   (`perf_divisor` in `test/soak/scenarios.rb`), and the report names their N;
 5. writes the profile with `callgrind_control --dump`, and stops nginx.
 
 The profile of step 5 holds the cost of the requests of step 4: not the
@@ -3325,6 +3378,37 @@ comparisons. A script that writes `Nginx::SharedDict["perf"].get` pays
 `Nginx::SharedDict`, which mruby's constant cache does not hold (`mrb_const_get`).
 A script with several operations in one handler keeps the dictionary in a
 variable.
+
+### JWT scenarios in the comparison
+
+`jwt_es256` and `jwt_ed25519` measure a request whose access token
+[Nginx::Signature::JWT](../class_and_method/README.md#nginxsignaturejwt)
+verifies in the content handler (`test/soak/nginx.signature.conf`). The
+driver makes the keys and the tokens with the `openssl` command when it
+starts, one set for the base and the head. A base without the gem answers 500
+and is `n/a`.
+
+First measurement, on 2026-12-23, nginx 1.31.11, an ubuntu:22.04 container on
+linux/arm64 (gcc 11, OpenSSL 3.0.2, valgrind 3.18.1), `PERF_N=20000`, so 2000
+requests of each scenario:
+
+| Scenario | Ir/req (w/o GC) | in `libcrypto` | in nginx, mruby and libc |
+|---|---|---|---|
+| `jwt_es256` | 737736 (732109) | 617143 | 120594 |
+| `jwt_ed25519` | 915772 (910166) | 808407 | 107365 |
+
+`hello` measured 10954 (10604) in the same run. The verification in
+`libcrypto` is 84 and 88 percent of the instructions, so a change of 3 percent
+of the rest does not show here: `libcrypto` is the one of the system, the
+same for the base and the head, and such a change is seen in `ruby_call_10`
+and in the profile. The count of `libcrypto` depends on the key and the
+signature, which are new in each run: four runs gave 898386 to 910166 for
+`jwt_ed25519` without GC. Compare the base and the head of one run only.
+
+At a tenth of `PERF_N`, the two scenarios take 17 seconds per build. The
+window is long enough: the collector is called 36 times in 1000 requests, 1.3
+times for `hello`, and one collection is a small part of so many
+instructions.
 
 ### First-byte deadline scenarios in the comparison
 
@@ -3856,8 +3940,8 @@ too, so do not run it at the same time.
 | `ONLY_RUN` | unset | set to skip the builds |
 | `NUM_THREADS_ENV` | half of the CPUs | build parallelism (passed to `build.sh`) |
 | `PERF_SCENARIOS` | `DEFAULT_SCENARIOS` of `test/perf/perf.rb` | comma-separated scenario names |
-| `PERF_N` | 20000 | requests or TCP sessions in the measured window |
-| `PERF_WARMUP` | 2000 | requests or TCP sessions before the window |
+| `PERF_N` | 20000 | requests or TCP sessions in the measured window (the `jwt_*` scenarios: a tenth of it) |
+| `PERF_WARMUP` | 2000 | requests or TCP sessions before the window (the `jwt_*` scenarios: a tenth of it) |
 | `PERF_WARN_PERCENT` | 3 | WARN from this change of the judged number (the column `judged`) |
 | `PERF_FAIL_PERCENT` | 5 | FAIL from this change |
 | `PERF_PORT_BASE` | 12370 | HTTP port; the next is the HTTP backend or TCP data port, the third is the mock LLM or unused stream GC control port |
