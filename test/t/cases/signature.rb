@@ -415,6 +415,95 @@ t.assert('signature: keys', 'a key that cannot verify a signature here is left o
   t.assert_equal NO_KEY, keys_of('keys' => jwks)
 end
 
+# The curve of Ed25519 (RFC 8032, section 5.1), computed here so that the keys
+# below do not come from the table of mrbgems/signature/src/signature.c. A
+# point is [x, y].
+module Ed25519Curve
+  P = 2**255 - 19
+  D = -121_665 * 121_666.pow(P - 2, P) % P
+  # the order of the base point
+  L = 2**252 + 27_742_317_777_372_353_535_851_937_790_883_648_493
+  IDENTITY = [0, 1].freeze
+
+  module_function
+
+  def inverse(a)
+    a.pow(P - 2, P)
+  end
+
+  def add(a, b)
+    t = D * a[0] * b[0] * a[1] * b[1]
+    [(a[0] * b[1] + b[0] * a[1]) * inverse(1 + t) % P, (a[1] * b[1] + a[0] * b[0]) * inverse(1 - t) % P]
+  end
+
+  def multiply(n, point)
+    result = IDENTITY
+    while n > 0
+      result = add(result, point) if n.odd?
+      point = add(point, point)
+      n >>= 1
+    end
+    result
+  end
+
+  # An x for y, or nil when no point of the curve has this y.
+  def x(y)
+    square = (y * y - 1) * inverse(D * y * y + 1) % P
+    x = square.pow((P + 3) / 8, P)
+    x = x * 2.pow((P - 1) / 4, P) % P unless x * x % P == square
+    x * x % P == square ? x : nil
+  end
+
+  # The points whose order divides 8, the cofactor: the multiples of a point
+  # of order 8, which L times most points of the curve is.
+  def small_order
+    (2..200).each do |y|
+      x = x(y)
+      point = x && multiply(L, [x, y])
+      return (0..7).map { |n| multiply(n, point) } if point && multiply(4, point) != IDENTITY
+    end
+  end
+
+  # The 32 bytes of a key: y, and the lowest bit of x in the highest bit.
+  def encode(y, sign)
+    [(y | sign << 255).to_s(16).rjust(64, '0')].pack('H*').reverse
+  end
+end
+
+t.assert('signature: keys', 'an Ed25519 key for which anyone can sign, or that is not the one encoding of a point, is left out') do
+  curve = Ed25519Curve
+  jwk = ->(bytes, kid) { { 'kty' => 'OKP', 'crv' => 'Ed25519', 'x' => SignatureTokens.b64(bytes), 'kid' => kid } }
+  pem = ->(bytes) { "-----BEGIN PUBLIC KEY-----\n#{[['302a300506032b6570032100'].pack('H*') + bytes].pack('m0')}\n-----END PUBLIC KEY-----\n" }
+  points = curve.small_order
+  t.assert_equal [curve::IDENTITY], points.map { |point| curve.multiply(8, point) }.uniq
+  t.assert_equal 8, points.uniq.size
+  small = points.map { |_, y| y }.uniq
+  t.assert_equal 5, small.size
+
+  # With the identity as the key, R the identity and s 0 would be a signature
+  # of every text: s * B is R + h * A for every hash h.
+  identity = curve.encode(1, 0)
+  t.assert_equal NO_KEY, keys_of('keys' => jwks(jwk.call(identity, 'a')))
+  answer = signature_call('do' => 'verify', 'keys' => jwks(jwk.call(identity, 'a')), 'algorithm' => 'Ed25519',
+                          'signature' => identity + "\0" * 32, 'data' => 'any text')
+  t.assert_equal({ 'error' => 'ArgumentError', 'message' => NO_KEY.sub('ArgumentError: ', '') }, answer)
+
+  # each y with both signs of x, also in the second spelling, y + P, that the
+  # 255 bits leave room for when y is below 19
+  bad = small + (0..18).map { |y| curve::P + y }
+  bad = bad.product([0, 1]).map { |y, sign| curve.encode(y, sign) }
+  t.assert_equal [1, ['p384']], keys_of('keys' => jwks(*bad.map { |bytes| jwk.call(bytes, 'bad') }, P384_KEY.jwk))
+  bad.values_at(0, 2, 4, 6, 8, 12, 16).each do |bytes|
+    t.assert_equal 'ArgumentError: the public key in PEM cannot be read, or is not RSA of 2048 to 8192 bits, EC on P-256, P-384 or P-521, or Ed25519',
+                   keys_of('keys' => pem.call(bytes)), bytes.unpack1('H*')
+  end
+
+  # of the other small values of y, those that a point has
+  ys = (2..60).to_a
+  t.assert_equal ys.select { |y| curve.x(y) }.map(&:to_s), keys_of('keys' => jwks(*ys.map { |y| jwk.call(curve.encode(y, y & 1), y.to_s) }))[1]
+  t.assert_equal [1, []], keys_of('keys' => pem.call(SignatureTokens.unb64(ED_KEY.jwk['x'])))
+end
+
 t.assert('signature: keys', 'a text that is not a set of keys is refused as a whole') do
   not_json = 'ArgumentError: the keys are not JSON, or an object of it has a name twice'
   not_set = 'ArgumentError: the keys are not a JWK Set or a JWK'
