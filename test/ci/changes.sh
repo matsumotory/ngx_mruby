@@ -71,14 +71,17 @@
 #              tarball; test.yml runs nothing for them. Authors build the
 #              cells that their machine runs and run dist/check_image.sh
 #              locally first.
-#   soak       code, test/soak/, test/build_release.sh or the files of
-#              examples/agent-proxy that nginx runs: on next, test.yml
+#   soak       code, test/soak/, test/build_release.sh, the files of
+#              examples/agent-proxy that nginx runs or
+#              test/t/cases/_signature_tokens.rb, which
+#              test/soak/scenarios.rb requires: on next, test.yml
 #              runs the soak job. master has no soak job, so soak starts
 #              nothing there. A run with build full gives soak true.
 #   perf       code, or the measurement of the performance comparison
 #              (test/perf/, test/build_release.sh, the scenario files of
-#              test/soak/ and the files of examples/agent-proxy that nginx
-#              runs): the perf job of test.yml compares.
+#              test/soak/, the files of examples/agent-proxy that nginx
+#              runs and test/t/cases/_signature_tokens.rb): the perf job of
+#              test.yml compares.
 #   build      the cells of the build matrix of test.yml: standard (four
 #              cells: nginx 1.31.11 with the static module, 1.30.9 with the
 #              dynamic module, the sanitizer cell and the cell under
@@ -195,13 +198,19 @@ classify() {
         examples/agent-proxy/nginx.conf | examples/agent-proxy/proxy.rb | examples/agent-proxy/tables.rb)
             tests=true soak=true perf=true ;;
     esac
+    # The keys and the tokens of the jwt_* scenarios: test/soak/scenarios.rb,
+    # which the soak test and the comparison read, requires this file.
+    case "$1" in
+        test/t/cases/_signature_tokens.rb) soak=true perf=true ;;
+    esac
     case "$1" in
         test/soak/* | test/build_release.sh) soak=true ;;
     esac
     case "$1" in
         test/perf/* | test/build_release.sh | test/soak/nginx.conf | test/soak/nginx.agent.conf | \
             test/soak/scenarios.rb | test/soak/http_client.rb | test/soak/tcp_client.rb | test/soak/nginx.stream.conf | test/soak/nginx.dict.conf | test/soak/nginx.first_byte.conf | test/soak/nginx.event.conf | \
-            test/soak/nginx.body_reader.conf | test/soak/nginx.reference.conf | test/soak/mock_llm.rb | test/soak/handlers/*)
+            test/soak/nginx.body_reader.conf | test/soak/nginx.reference.conf | test/soak/nginx.signature.conf | \
+            test/soak/mock_llm.rb | test/soak/handlers/*)
             perf=true ;;
     esac
 }

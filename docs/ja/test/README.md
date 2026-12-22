@@ -126,7 +126,7 @@ $ printf 'NGINX_SRC_MAJOR=%s\nNGINX_SRC_MINOR=%s\nNGINX_SRC_PATCH=%s\nNGINX_SRC_
 $ sh test.sh
 ```
 
-`soak`は`code`が真か、`test/soak/`または`test/build_release.sh`の変更時に真になります。`perf`は`code`が真か、性能測定に使う`test/perf/`、`test/build_release.sh`、`test/soak/`のシナリオファイルの変更時に真になります。未分類のファイルは`code`として全検査を実行し、理由を記載したPRで分類を追加するまでそのままです。複数の分類のファイルを変えるPRは、それぞれの分類に必要なジョブを、すべて実行します。
+`soak`は`code`が真か、`test/soak/`または`test/build_release.sh`の変更時に真になります。`perf`は`code`が真か、性能測定に使う`test/perf/`、`test/build_release.sh`、`test/soak/`のシナリオファイルの変更時に真になります。シナリオが使う、これらのディレクトリの外のファイルを変えたときは、両方が真になります。`examples/agent-proxy/`の`nginx.conf`と`proxy.rb`と`tables.rb`、そして`jwt_*`のシナリオの鍵とトークンを作る`test/t/cases/_signature_tokens.rb`です。未分類のファイルは`code`として全検査を実行し、理由を記載したPRで分類を追加するまでそのままです。複数の分類のファイルを変えるPRは、それぞれの分類に必要なジョブを、すべて実行します。
 
 | 実行の種類 | 3つのジョブ`build`、`soak`、`perf` |
 |---|---|
@@ -1508,7 +1508,7 @@ $ sh test/perf/run.sh                                  # measure this checkout o
 
 `perf`ジョブは、作者がPRをreadyにする前に手元で流した比較を、runnerでもう一度流します。こうして、結果が1台のマシンだけに頼らないようにします。手元の流し方は[実行する](#実行する-1)にあります。`.github/workflows/test.yml`の`perf`ジョブは、ビルドするreadyのPRで始まります。ビルドするのは、[実行するジョブの選択](#実行するジョブの選択)で`build`が`standard`か`full`になるPRです。比べるのは、`test/ci/changes.sh`が`perf`を`true`にするときです。つまり、PRが測るバイナリの入力か測定を変えるときか、PRにラベル`perf`があるときです。ラベルはジョブが動くときに読むので、ラベルを付けてジョブを再実行すれば足ります。これらのファイルのうち`test.yml`だけを変えるPRは、ラベルがあるときだけ比べます。コードとテストのどれも変えないPRは、ラベルがあってもジョブをスキップします。バイナリの入力は、`test/build_release.sh`がコピーするものです。`src/`、`mrbgems/`、`mruby/`、`dependence/`、トップレベルのビルドのファイルの`build_config.rb`、`configure`、`config.in`、`Makefile.in`、`build.sh`、`nginx_version`と、gemのロックの`build_config.rb.lock`です。`dependence/`は、`Makefile.in`がnginxに加えるngx_devel_kitです。
 
-測定は、`test/perf/`、`test/build_release.sh`、`test/soak/`のシナリオのファイルです。シナリオのファイルは、`nginx.conf`、`nginx.agent.conf`、`nginx.stream.conf`、`nginx.dict.conf`、`scenarios.rb`、`http_client.rb`、`tcp_client.rb`、`mock_llm.rb`、`handlers/`です。
+測定は、`test/perf/`、`test/build_release.sh`、`test/soak/`のシナリオのファイルと、シナリオが使うほかのファイルです。`test/soak/`のシナリオのファイルは、テンプレートの`nginx.conf`と`nginx.*.conf`、`scenarios.rb`、`http_client.rb`、`tcp_client.rb`、`mock_llm.rb`、`handlers/`です。ほかのファイルは、`examples/agent-proxy/`の`nginx.conf`と`proxy.rb`と`tables.rb`、`test/t/cases/_signature_tokens.rb`です。
 
 `master`のジョブも同じで、違いは2つです。`master`はgemのロックをコミットしないので、`master`ではロックは入力ではありません。また、`master`にはソークのジョブが無いので、`master`の`perf`ジョブは、`next`では`test/soak/run.sh`が実行するLLMのモックのチェックを最初に実行します。そのチェックは`ruby test/soak/mock_llm_test.rb`です。
 

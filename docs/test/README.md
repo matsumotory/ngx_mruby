@@ -361,7 +361,11 @@ $ sh test.sh
 `soak` is `true` when `code` is, or when `test/soak/` or
 `test/build_release.sh` changed; `perf` when `code` is, or when the
 measurement of the performance comparison changed (`test/perf/`,
-`test/build_release.sh` and the scenario files of `test/soak/`). A file of
+`test/build_release.sh` and the scenario files of `test/soak/`). Files
+outside these directories that the scenarios use give both: `nginx.conf`,
+`proxy.rb` and `tables.rb` of `examples/agent-proxy/`, and
+`test/t/cases/_signature_tokens.rb`, which makes the keys and the tokens of
+the `jwt_*` scenarios. A file of
 no category counts as `code`, so a file of a new kind runs everything until
 a pull request names it in the script, with the reason. A pull request
 that changes several categories runs what each of them runs.
@@ -3970,9 +3974,12 @@ the tests skips the job, with the label too. The inputs of the binary are what
 files `build_config.rb`, `configure`, `config.in`, `Makefile.in`,
 `build.sh` and `nginx_version`, and the gem lock `build_config.rb.lock`. The
 measurement is `test/perf/`,
-`test/build_release.sh` and the scenario files in `test/soak/`
-(`nginx.conf`, `nginx.agent.conf`, `nginx.stream.conf`, `nginx.dict.conf`, `scenarios.rb`, `http_client.rb`, `tcp_client.rb`,
-`mock_llm.rb`, `handlers/`). The job of `master` is the same, with two
+`test/build_release.sh`, the scenario files in `test/soak/` (the
+templates `nginx.conf` and `nginx.*.conf`, `scenarios.rb`,
+`http_client.rb`, `tcp_client.rb`, `mock_llm.rb`, `handlers/`), and the
+files outside of it that the scenarios use (`nginx.conf`, `proxy.rb` and
+`tables.rb` of `examples/agent-proxy/`, and
+`test/t/cases/_signature_tokens.rb`). The job of `master` is the same, with two
 differences: `master` commits no gem lock, so the lock is not an input
 there, and `master` has no soak job, so its `perf` job runs the check of
 the mock LLM (`ruby test/soak/mock_llm_test.rb`), which `test/soak/run.sh`

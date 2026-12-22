@@ -65,6 +65,15 @@ expect "body reader template is a shared measurement input" \
 expect "reference agent proxy template is a shared measurement input" \
     "code=false tests=true docs=false site=false examples=false workflows=false dist=false soak=true perf=true build=standard" \
     test/soak/nginx.reference.conf
+expect "JWT template is a shared measurement input" \
+    "code=false tests=true docs=false site=false examples=false workflows=false dist=false soak=true perf=true build=standard" \
+    test/soak/nginx.signature.conf
+expect "the tokens of the JWT scenarios are a test and a measurement input" \
+    "code=false tests=true docs=false site=false examples=false workflows=false dist=false soak=true perf=true build=standard" \
+    test/t/cases/_signature_tokens.rb
+expect "another helper of the cases is a test only" \
+    "code=false tests=true docs=false site=false examples=false workflows=false dist=false soak=false perf=false build=standard" \
+    test/t/cases/_signature_workers.rb
 expect "the files of examples/agent-proxy that nginx runs are tests and measurement inputs" \
     "code=false tests=true docs=false site=false examples=true workflows=false dist=false soak=true perf=true build=standard" \
     examples/agent-proxy/proxy.rb
