@@ -3,9 +3,8 @@ t = SimpleTest.new "ngx_mruby test: $1, $& and the other match variables (test/c
 MATCH_VARIABLES_PORT = 18235
 
 # The lines of test/html/regexp_match_variables.rb, with the values that
-# CRuby gives for the same code. No line reads $~[n] in the block of
-# String#gsub or #scan: mruby-onig-regexp keeps the groups of the first match
-# there for the later ones.
+# CRuby gives for the same code. test/t/cases/regexp_block_match_data.rb reads
+# $~[n] in the block of String#gsub and #scan.
 MATCH_VARIABLES_LINES = [
   '$~: ["/v1/chat", "v1", "chat", nil]',
   '$&: "/v1/chat"',
