@@ -439,6 +439,7 @@ grep -rnE 'valid_encoding\?|allbits\?|anybits\?|nobits\?|remove_const|module_fun
 - [引数の`to_s`がString以外を返すと、`Nginx.rputs`、`Nginx.echo`、`Nginx.redirect`、`Nginx::Filter#body=`が`TypeError`を出す](../../releases/v3.0.0.ja.md#引数のto_sがstring以外を返すとnginxrputsnginxechonginxredirectnginxfilterbodyがtypeerrorを出す776)：これらのメソッドと`Nginx::Filter#output`に、Stringでない引数を渡す呼び出しを探してください。その引数は、String、`nil`、`to_s`がStringを返す値のどれかに替えてください。
 - [`mruby_set`のハンドラでは`Nginx::Async::HTTP.sub_request`が`RuntimeError`を出す](../../releases/v3.0.0.ja.md#mruby_setのハンドラではnginxasynchttpsub_requestがruntimeerrorを出す735)：`mruby_set`と`mruby_set_code`で、`Nginx::Async::HTTP.sub_request`を探してください。サブリクエストを待てるrewriteかaccessのハンドラで呼び、`Nginx::Var#set`で変数を設定してください。
 - [`Nginx::Async::HTTP.last_response`が、レスポンスヘッダの前に終わったサブリクエストのステータスと空のボディを返す](../../releases/v3.0.0.ja.md#nginxasynchttplast_responseがレスポンスヘッダの前に終わったサブリクエストのステータスと空のボディを返す915)：`Nginx::Async::HTTP.last_response`、または`Nginx::Async::HTTP.sub_request`が返すレスポンスを読み、ステータスが0かを調べているコードや、失敗したサブリクエストの後に前のサブリクエストのステータス、ヘッダ、ボディを使っているコードを探してください。upstreamに接続できないか`proxy_read_timeout`までに応答が無いサブリクエストや、nginxが`return 404;`で応答するサブリクエストのように、レスポンスヘッダの前に終わったサブリクエストについて、v3.0.0は、nginxがそのサブリクエストを終えたときのステータス、空のボディ、サブリクエスト自身のヘッダを返します。nginxがそのサブリクエストを100以上のステータスで終えていないときは、500を返します。v2.7.18も同じです。
+- [`Nginx::Async::HTTP.sub_request`が、ボディも`Content-Length`も無いGETを送る](../../releases/v3.0.0.ja.md#nginxasynchttpsub_requestがボディもcontent-lengthも無いgetを送る)：サブリクエストのlocationの先のサービスが、サブリクエストからクライアントのボディか`Content-Length`を読んでいなければ、対応は不要です。読んでいるときは、どちらも届かなくなるので、必要な値を`sub_request`のクエリで渡してください。v2.8.2も同じです。
 - [`Nginx::Async::HTTP.sub_request`と`Nginx::Async::HTTP.last_response`が、upstreamへのサブリクエストのボディ全体を持つ](../../releases/v3.0.0.ja.md#nginxasynchttpsub_requestとnginxasynchttplast_responseがupstreamへのサブリクエストのボディ全体を持つ1040)：`proxy_pass`などのupstreamを使うlocationについて、`Nginx::Async::HTTP.sub_request`が返すレスポンスか`Nginx::Async::HTTP.last_response`のボディを読み、そのボディが切れたり空だったりするために、つなぎ合わせたり、やり直したり、長さを調べたりしているコードを探してください。v3.0.0は、そのlocationの出力のボディフィルタを通った後のボディ全体を返すので、そのようなコードは外せます。出力のボディフィルタがあるlocationから、upstreamが送ったバイト列を受け取りたいハンドラは、そのフィルタの無いlocationへサブリクエストを送ってください。メモリページ1つ分より大きいレスポンスには、サブリクエストのlocationで`subrequest_output_buffer_size`を大きくしてください。v2.8.2も同じです。
 - [サブリクエストの後の2回目の`Nginx::Async`の処理と、sleepに続くサブリクエストの後のレスポンスの書き込みが、v2.7.18の`RuntimeError`を出さずに動く](../../releases/v3.0.0.ja.md#サブリクエストの後の2回目のnginxasyncの処理とsleepに続くサブリクエストの後のレスポンスの書き込みがv2718のruntimeerrorを出さずに動く722-915)：`sub_request`の後の2回目の`Nginx::Async::HTTP.sub_request`か`Nginx::Async.sleep`と、rewriteハンドラかaccessハンドラで`Nginx::Async.sleep`に続く`sub_request`の後の`Nginx.rputs`か`Nginx.echo`を囲む、`RuntimeError`の`rescue`を探してください。v2.7.18とv2.7.19はそこで例外を出しますが、v3.0.0は2回目の処理を動かし、レスポンスを書きます。そのため`rescue`には入らず、リクエストは500でなくハンドラの応答を受け取ります。その`rescue`は削除してください。両方の系列で動かすスクリプトでは残してもかまいません。例外を避けるためだけにサブリクエストの後で処理を次へ渡していたハンドラは、自分でレスポンスを書けます。
 - [`mruby_set`の値をStringに変換できないと500で応答する](../../releases/v3.0.0.ja.md#mruby_setの値をstringに変換できないと500で応答する735)：コードがString以外の値を返しうる`mruby_set`と`mruby_set_code`を探し、Stringを返すようにしてください。
@@ -500,6 +501,18 @@ grep -rnE 'valid_encoding\?|allbits\?|anybits\?|nobits\?|remove_const|module_fun
   # v3.0.0: the value of a request header that proxy_pass sets itself comes from proxy_set_header
   mruby_set_code $backend_host 'Nginx::Request.new.headers_in["X-Tenant"].to_s + ".internal"';
   proxy_set_header Host $backend_host;
+  ```
+
+- [Rubyから設定するヘッダとリクエストの値にCR・LF・NULが含まれると、`ArgumentError`になる](../../releases/v3.0.0.ja.md#rubyから設定するヘッダとリクエストの値にcrlfnulが含まれるとargumenterrorになる)：クライアントの値から、ヘッダ、リダイレクト先のURL、リクエストのクエリ、メソッド、`unparsed_uri`を組み立てるハンドラと、`mruby_set $args`を探してください。その値にCR・LF・NULが含まれうるときは、先に取り除くか、`ArgumentError`を`rescue`して、自分で決めたステータスを返してください。`mruby_set $args`のコードでは`rescue`できないので、返す値から取り除いてください。v2.8.2も同じです。ただし、`mruby_set $args`がこのような値を返したとき、v2.8.2ではリクエストがクエリの無い状態で進み（コードが`Nginx::Async.sleep`で待ったときは500）、v3.0.0では必ず500になります。
+
+  ```ruby
+  r = Nginx::Request.new
+  tenant = tenant_of(r)   # your own code; the value comes from the client
+  begin
+    r.headers_in["X-Tenant"] = tenant   # v2.8.1: accepted   v2.8.2 and v3.0.0: ArgumentError for a CR, an LF or a NUL
+  rescue ArgumentError
+    Nginx.return Nginx::HTTP_BAD_REQUEST
+  end
   ```
 
 - [`Nginx::Headers_out`で設定した`Content-Length`が、nginx自身の長さになる](../../releases/v3.0.0.ja.md#nginxheaders_outで設定したcontent-lengthがnginx自身の長さになる874)：大文字と小文字を問わず、`Content-Length`を扱う`headers_out`の呼び出しを探してください。v2.7.13までは、スクリプトの値がnginxの行とは別の2行目になりました。[v2.7.14](../../releases/v2.7.14.ja.md#nginxheaders_outで設定したcontent-lengthを応答のヘッダ行として送らなくなりました)は、スクリプトの値を送りません。v3.0.0では、`[]=`はnginxがボディを区切る長さを設定するので、レスポンスの`Content-Length`は1行だけになります。v3.0.0は、ヘッダを送る前に、nginxが送るボディの長さと違う値をその長さに置き換え、`error.log`に`warn`の行を出します。長さが分からないレスポンスは、chunkedで送ります。`[]`は、スクリプトが設定した値を返し、設定が無ければ、nginxがそのレスポンスに持つ長さを返します。`delete`は長さを外すので、レスポンスはchunkedになります。`[]=`に非負の十進でない値を渡すと、`ArgumentError`になります。

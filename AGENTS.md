@@ -33,8 +33,8 @@ infrastructure and that more of the control operators need moves to the
 layer that connects those components. nginx relays the bytes. Ruby in
 ngx_mruby expresses the policies that need to run at that boundary.
 The model API relay in v3.0.0-beta.1 is the first implementation. The MCP
-gateway parts, MCP tool authorization included, are on `next` and in no
-pre-release yet; the wider gateway uses are still planned.
+gateway parts, MCP tool authorization included, are in the pre-releases
+since v3.0.0-rc.4; the wider gateway uses are still planned.
 [The v3 plan](docs/proposals/v3-plan.md#1-purpose) records the direction
 and the existing order of work, with stability before new capabilities.
 

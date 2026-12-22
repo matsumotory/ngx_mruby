@@ -37,6 +37,7 @@ v3 is developed on `next` and published as pre-releases of v3.0.0; for productio
 - [Pattern matching and the other syntax of mruby 4.1](docs/guides/pattern-matching.md).
 - [One value of a JSON request body](docs/guides/body-json.md), read without turning the whole body into Ruby values; since v3.0.0-beta.1.
 - [The usage of a streamed answer](docs/guides/event-filter.md), read from its server-sent events; since v3.0.0-beta.1.
+- [Checks and limits in front of an MCP service](docs/guides/mcp-gateway.md), and [the authorization of MCP tools per tenant](docs/guides/mcp-tool-authorization.md); since v3.0.0-rc.4.
 
 v3 also changes behavior that scripts see. For example, [a request header that a script sets](docs/guides/upstream-headers.md) and that `proxy_set_header` sets as well reaches the upstream in one line, where v2 sent two. The release notes list each change under "Behavior changes: read before upgrading".
 
@@ -89,7 +90,7 @@ v3 is developed on `next`. Its pre-releases are tagged `v3.0.0-alpha.N`, `v3.0.0
 - `v3.0.0-beta.1`: when the migration guide and the examples exist.
 - `v3.0.0-rc.1`: when the site and the examples are complete.
 
-`v3.0.0` is tagged when `next` is promoted to `master`, under the conditions in [Promoting v3 to master](docs/DEVELOPMENT.md#promoting-v3-to-master). No date is set. At least one `v3.0.0-rc.N` comes first, and how long the last one stays out before v3.0.0 is still open. The pre-releases and releases appear on the [releases page](https://github.com/matsumotory/ngx_mruby/releases); to be notified of them, watch the repository with "Custom" and "Releases" selected.
+`v3.0.0` is tagged when `next` is promoted to `master`, under the conditions in [Promoting v3 to master](docs/DEVELOPMENT.md#promoting-v3-to-master). No date is set. At least one `v3.0.0-rc.N` comes first, and the last one stays out for at least two weeks without a report that blocks the release. The pre-releases and releases appear on the [releases page](https://github.com/matsumotory/ngx_mruby/releases); to be notified of them, watch the repository with "Custom" and "Releases" selected.
 
 ### For existing users
 

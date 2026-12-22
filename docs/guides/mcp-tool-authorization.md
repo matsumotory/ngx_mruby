@@ -1,7 +1,8 @@
 # Authorize MCP tools per tenant
 
-New in v3.0.0, on `next`; no pre-release has it yet. An operator who puts
-nginx in front of MCP servers that others run wants to decide, before a call
+New in v3.0.0; you can try it in the pre-releases since v3.0.0-rc.4. An
+operator who puts nginx in front of MCP servers that others run wants to
+decide, before a call
 reaches a server, which tenant may call which tool, to stop an agent that
 names another tenant in an argument, to stop a tool whose definition the
 server changed after the tools were approved, and to keep the clients'
