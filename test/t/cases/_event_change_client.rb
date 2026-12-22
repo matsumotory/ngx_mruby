@@ -464,19 +464,16 @@ def exchange(path, ops: {}, port: PORT, headers: {}, method: 'GET', client: nil,
              error_log_from)
 end
 
-# A request whose response is the output of a handler, which the filter
-# refuses: the client gets no byte, and nginx closes the connection. log_end
-# is $mruby_event_end in the access log, not found when the filter refused
-# the response of a subrequest.
-def closed(path, headers, log_end = 'error', &answer)
-  id = next_id
-  done = UPSTREAM.plan(id, &answer) if answer
-  lines = { 'Host' => 'localhost', 'X-Case' => id, 'Connection' => 'close' }.merge(headers)
-  got = raw_request("GET #{path} HTTP/1.1\r\n#{lines.map { |k, v| "#{k}: #{v}\r\n" }.join}\r\n")
-  upstream_value(done) if answer
-  log = log_line(id)
-  first_problem(expect('what the client got', ''.b, got), expect('$mruby_event_end', log_end.to_s, log.end),
-                expect('seen', '', log.seen))
+# A request whose response is the output of a handler that a filter cannot
+# check: the client gets 502, as it does for a response from upstream, with
+# nothing of the refused output; error_page can handle it. The filter acts
+# before the first event, so seen is empty and $mruby_event_end is error.
+def refused_502(path, headers, &answer)
+  result = exchange(path, headers: headers, &answer)
+  first_problem(expect('status', 502, result.status),
+                result.body.include?('<title>502 Bad Gateway</title>') ? nil : "body #{result.body.inspect}",
+                expect('ending', :complete, result.ending),
+                expect('$mruby_event_end', 'error', result.log.end), expect('seen', '', result.log.seen))
 end
 
 def upstream_value(done)
@@ -1060,16 +1057,22 @@ def run_errors
                   expect('ending', :complete, result.ending))
   end
 
-  # The output of a handler that the filter refuses: nginx closes the
-  # connection, and the client gets nothing, of the output or of a page.
+  # The output of a handler that a filter cannot check: the client gets 502,
+  # as it does for a response from upstream, which error_page can handle.
   test('error_page_handler_refused') do
-    closed('/fallback_stream', { 'X-Encoding' => 'br' }, &answer_with('x', **encoded))
+    refused_502('/fallback_stream', { 'X-Encoding' => 'br' }, &answer_with('x', **encoded))
   end
   { 'encoding' => { 'X-Encoding' => 'br' }, 'status' => { 'X-Status' => '206' },
     'status_first' => { 'X-Status-First' => '206' },
     'parts' => { 'X-Status' => '206', 'X-Type' => 'multipart/byteranges; boundary=1' } }.each do |key, headers|
-    %w[/handler /access_handler /handler_fallback].each do |path|
-      test("#{path.delete('/')}_#{key}_stop") { closed(path, given.merge(headers)) }
+    %w[/handler /access_handler].each do |path|
+      test("#{path.delete('/')}_#{key}_stop") { refused_502(path, given.merge(headers)) }
+    end
+    # error_page catches the 502 and sends its page in its place.
+    test("handler_fallback_#{key}_stop") do
+      result = exchange('/handler_fallback', headers: given.merge(headers))
+      first_problem(expect('status', 503, result.status), expect('body', '{"error":"unchecked"}', result.body),
+                    expect('ending', :complete, result.ending))
     end
     test("handler_#{key}_pass") do
       result = exchange('/handler_pass', headers: given.merge(headers))
@@ -1077,16 +1080,24 @@ def run_errors
                     expect('the ETag', '"handler"', result.headers['etag']), expect('body', text.b, result.body),
                     expect('ending', :complete, result.ending), expect('$mruby_event_end', '', result.log.end))
     end
-    # in a subrequest: of a page, and of the handler of a request
-    %w[/page_handler.shtml /sub_request_handler].each do |path|
-      test("#{path[/\w+/]}_#{key}_stop") { closed(path, given.merge(headers), nil) }
+    # In a subrequest the 502 reaches the parent: a page embeds its body, and
+    # the handler of a request sends its status and a bar.
+    test("page_handler_#{key}_stop") do
+      result = exchange('/page_handler.shtml', headers: given.merge(headers))
+      first_problem(expect('status', 200, result.status),
+                    result.body.start_with?('before|') && result.body.end_with?('|after') ? nil : "body #{result.body.inspect}",
+                    result.body.include?('<title>502 Bad Gateway</title>') ? nil : "body #{result.body.inspect}")
+    end
+    test("sub_request_handler_#{key}_stop") do
+      result = exchange('/sub_request_handler', headers: given.merge(headers))
+      first_problem(expect('status', 200, result.status), expect('body', '502|', result.body))
     end
   end
   { 'encoding' => ['200 OK', { headers: { 'Content-Encoding' => 'br' } }], 'status' => ['206 Partial Content', part],
     'parts' => ['206 Partial Content', parts] }.each do |key, (status, options)|
     test("relay_#{key}_stop") do
-      closed('/relay', options[:type] ? { 'X-Type' => options[:type] } : {},
-             &answer_with(key == 'parts' ? ranges : text, status, **options))
+      refused_502('/relay', options[:type] ? { 'X-Type' => options[:type] } : {},
+                  &answer_with(key == 'parts' ? ranges : text, status, **options))
     end
   end
   test('relay') do
@@ -1680,9 +1691,12 @@ def run_http23
                       key == 'finish' ? expect('the upstream saw its connection closed', true, closed) : nil)
       end
     end
-    # The output of a handler that the filter refuses: no response, and the
-    # connection of HTTP/1.1 is closed or the stream is reset.
+    # A failure in mid-stream: the client sees that the response is not
+    # complete. The connection of HTTP/1.1 is closed, the stream of HTTP/2 or
+    # HTTP/3 is reset.
     message = { '1.1' => /curl: \((?:18|52|56)\)/, '2' => /curl: \(92\)/, '3' => /reset/ }[version]
+    # The output of a handler that a filter cannot check: the client gets 502,
+    # before the header of the response, over every version.
     test("http#{version}_refused_handler") do
       id = next_id
       begin
@@ -1691,8 +1705,13 @@ def run_http23
       rescue StandardError => e
         res = e
       end
-      first_problem(res.is_a?(Exception) && message.match?(res.message) ? nil : "the client got #{res.inspect}",
-                    expect('$mruby_event_end', 'error', log_line(id).end))
+      got = if res.is_a?(Exception)
+              "the client got #{res.message}"
+            else
+              first_problem(expect('status', 502, res.code),
+                            res.body.include?('<title>502 Bad Gateway</title>') ? nil : "body #{res.body.inspect}")
+            end
+      first_problem(got, expect('$mruby_event_end', 'error', log_line(id).end))
     end
     # A failure: the client sees that the response is not complete.
     test("http#{version}_error") do
