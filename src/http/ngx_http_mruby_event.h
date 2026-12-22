@@ -18,7 +18,8 @@
 /*
  * The SSE event filter: mruby_output_event_filter{,_code}, Nginx::Filter::Event
  * and the variables $mruby_event_* (docs/proposals/archive/sse-event-filter.md has
- * the design, docs/directives and docs/class_and_method the specification).
+ * the design, docs/proposals/archive/sse-event-edit.md that of the parameter
+ * change, docs/directives and docs/class_and_method the specification).
  */
 
 // The longest event name that the filter keeps, in bytes: a listed name is at
@@ -35,6 +36,11 @@ typedef struct ngx_http_mruby_event_conf_s {
   code_type_t form;
   // "message", the name of an event without an event field, is listed
   unsigned message : 1;
+  // change: the code runs before its event goes on, and may change the stream
+  unsigned change : 1;
+  // on_error=pass: an event that the filter cannot check goes on as it came;
+  // otherwise it stops the response (on_error=stop)
+  unsigned pass_unchecked : 1;
 } ngx_http_mruby_event_conf_t;
 
 char *ngx_http_mruby_event_filter_directive(ngx_conf_t *cf, ngx_command_t *cmd, void *conf);

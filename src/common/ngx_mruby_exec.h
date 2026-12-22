@@ -109,8 +109,9 @@ typedef struct {
    NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_BODY_FILTER) | NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_EVENT_FILTER) |                \
    NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_BODY_READER))
 
-// the filters that only read the response, after nginx has sent its header:
-// the event filter and the body reader
+// the filters that read the response after nginx has sent its header: the
+// event filter, which with the parameter change also changes the events, and
+// the body reader
 #define NGX_MRB_EXEC_HTTP_READERS                                                                                      \
   (NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_EVENT_FILTER) | NGX_MRB_EXEC_BIT(NGX_MRB_EXEC_HTTP_BODY_READER))
 

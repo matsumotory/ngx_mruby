@@ -401,13 +401,20 @@ static ngx_mrb_fiber_outcome_t ngx_mrb_run_fiber(mrb_state *mrb, mrb_value *fibe
   if (outcome == NGX_MRB_FIBER_WAITS && !ngx_mrb_handler_can_wait(f->kind)) {
     // Only a direct Fiber.yield gets here, since Nginx::Async raises in this
     // handler. Nothing would resume the fiber, so it holds no slot in the GC
-    // root, and the handler ends as a finished one with status 500, which
-    // ngx_mrb_finalize_rputs returns as it does after an exception.
+    // root.
     ngx_log_error(NGX_LOG_ERR, r->connection->log, 0,
                   "%s ERROR %s:%d: %s yielded its fiber, but nginx cannot resume it there", MODULE_NAME, __func__,
                   __LINE__, ngx_mrb_exec_kind_name(f->kind));
     ngx_mrb_fiber_release(&f->base);
     f->base.state = NGX_MRB_FIBER_FAILED;
+    if (f->kind == NGX_HTTP_MRUBY_HANDLER_EVENT_FILTER) {
+      // The header is out, and $status stays that of it, as after an
+      // exception. With the parameter change, the filter has to know that its
+      // code did not run to its end; without it, the two are the same.
+      return NGX_MRB_FIBER_RAISED;
+    }
+    // the handler ends as a finished one with status 500, which
+    // ngx_mrb_finalize_rputs returns as it does after an exception
     r->headers_out.status = NGX_HTTP_INTERNAL_SERVER_ERROR;
     f->result = NGX_HTTP_INTERNAL_SERVER_ERROR;
     f->has_result = 1;

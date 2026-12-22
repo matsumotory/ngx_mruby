@@ -161,11 +161,13 @@ static ngx_int_t ngx_http_mruby_header_filter_inline_handler(ngx_http_request_t 
  */
 #define NGX_HTTP_MRUBY_FILTER_FILE_ARGS_HEADER_FILTER NGX_CONF_TAKE12
 #define NGX_HTTP_MRUBY_FILTER_FILE_ARGS_BODY_FILTER NGX_CONF_TAKE12
-#define NGX_HTTP_MRUBY_FILTER_FILE_ARGS_EVENT_FILTER (NGX_CONF_TAKE2 | NGX_CONF_TAKE3 | NGX_CONF_TAKE4)
+#define NGX_HTTP_MRUBY_FILTER_FILE_ARGS_EVENT_FILTER                                                                   \
+  (NGX_CONF_TAKE2 | NGX_CONF_TAKE3 | NGX_CONF_TAKE4 | NGX_CONF_TAKE5 | NGX_CONF_TAKE6)
 #define NGX_HTTP_MRUBY_FILTER_FILE_ARGS_BODY_READER NGX_CONF_TAKE123
 #define NGX_HTTP_MRUBY_FILTER_INLINE_ARGS_HEADER_FILTER NGX_CONF_TAKE1
 #define NGX_HTTP_MRUBY_FILTER_INLINE_ARGS_BODY_FILTER NGX_CONF_TAKE1
-#define NGX_HTTP_MRUBY_FILTER_INLINE_ARGS_EVENT_FILTER NGX_CONF_TAKE23
+#define NGX_HTTP_MRUBY_FILTER_INLINE_ARGS_EVENT_FILTER                                                                 \
+  (NGX_CONF_TAKE2 | NGX_CONF_TAKE3 | NGX_CONF_TAKE4 | NGX_CONF_TAKE5)
 #define NGX_HTTP_MRUBY_FILTER_INLINE_ARGS_BODY_READER NGX_CONF_TAKE12
 #define NGX_HTTP_MRUBY_FILTER_SET_HEADER_FILTER ngx_http_mruby_handler_directive
 #define NGX_HTTP_MRUBY_FILTER_SET_BODY_FILTER ngx_http_mruby_handler_directive
@@ -1225,10 +1227,11 @@ resumed:
 
   /*
    * An event filter runs once for each listed event of a stream whose header
-   * is out, and only reads (ngx_http_mruby_event.c), as a body reader does
-   * once at the end of a response (ngx_http_mruby_body_reader.c): its
-   * exception, which ngx_mrb_start_fiber has logged, changes neither the
-   * status nor the output, and nothing of its result is used.
+   * is out (ngx_http_mruby_event.c), as a body reader does once at the end of
+   * a response (ngx_http_mruby_body_reader.c): its exception, which
+   * ngx_mrb_start_fiber has logged, does not change the status, and nothing
+   * of its result is used. The caller gets NGX_ERROR for it: an event filter
+   * with the parameter change then stops the response or passes the event on.
    * Nginx.redirect, the output methods and Nginx::Async raise in it, so it
    * has no redirect and no wait.
    */
