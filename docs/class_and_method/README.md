@@ -2842,7 +2842,7 @@ http {
             proxy_ignore_client_abort on;
             proxy_cache issuer_keys_cache;
             proxy_cache_valid 200 10s;
-            proxy_ignore_headers Cache-Control Expires Set-Cookie Vary;
+            proxy_ignore_headers X-Accel-Expires Cache-Control Expires Set-Cookie Vary;
         }
     }
 }
@@ -2945,9 +2945,10 @@ client. Write these directives as above:
   seconds after which another request may fetch. With a `retry_after:` below 10,
   a fetch can get the same response again. nginx makes the directory of
   `proxy_cache_path`, but not the one above it.
-- `proxy_ignore_headers`: with `Cache-Control` or `Expires`, the issuer would
-  choose the time. nginx does not cache a response with `Set-Cookie`, which a
-  load balancer may add, or with `Vary: *`.
+- `proxy_ignore_headers`: with `X-Accel-Expires`, `Cache-Control` or
+  `Expires`, the issuer would choose the time. nginx does not cache a
+  response with `Set-Cookie`, which a load balancer may add, or with
+  `Vary: *`.
 - `proxy_connect_timeout`, `proxy_read_timeout` and
   `proxy_next_upstream_timeout`, so that a fetch ends within 5 seconds also when
   the name of the issuer has several addresses that do not answer. They are not

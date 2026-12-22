@@ -343,7 +343,7 @@ end
 # runs no code of the request after a fetch, but the code goes on after
 # Nginx::Async.sleep. The locations /_keys/cached-* have the directives of the
 # samples. The headers of the key server forbid a cache to keep the response.
-no_store = { 'Cache-Control' => 'no-store', 'Expires' => '0', 'Set-Cookie' => 'a=b', 'Vary' => '*' }
+no_store = { 'X-Accel-Expires' => '0', 'Cache-Control' => 'no-store', 'Expires' => '0', 'Set-Cookie' => 'a=b', 'Vary' => '*' }
 # A good form and an accepted algorithm, and a key id that no set has.
 stranger = { 'Authorization' => "Bearer #{remote_token(SignatureTokens::Key.new('P-256', 'key-0'), 'ES256')}" }
 

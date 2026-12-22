@@ -164,7 +164,7 @@ http {
             subrequest_output_buffer_size 64k;
             proxy_cache signature_keys_cache;
             proxy_cache_valid 200 10s;
-            proxy_ignore_headers Cache-Control Expires Set-Cookie Vary;
+            proxy_ignore_headers X-Accel-Expires Cache-Control Expires Set-Cookie Vary;
         }
 
         location /mcp {
