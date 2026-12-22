@@ -352,14 +352,32 @@ ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ct
     if (!r->header_sent && ngx_http_discard_request_body(r) != NGX_OK) {
       r->keepalive = 0;
     }
-    ngx_http_send_header(r);
+    rc = ngx_http_send_header(r);
+
+    // A header filter can refuse the response while it sends the header,
+    // before the header goes out, by returning an error from
+    // ngx_http_send_header. Drop this handler's output and give the result to
+    // the phase, as ngx_mrb_send_empty_body does: nginx then sends its own
+    // response for the status, which error_page can replace, or closes the
+    // connection for an error, so the output does not reach the client without
+    // a header. Content-Length loses the length of the dropped output
+    // (chain->content_length_n held it before the output was added), and the
+    // chain is not left for a later handler of the request to send.
+    if ((rc == NGX_ERROR || rc > NGX_OK) && !r->header_sent) {
+      r->headers_out.content_length_n = chain->content_length_n;
+      ctx->rputs_chain = NULL;
+      return rc;
+    }
 
     // A HEAD request must receive the headers only; nginx sets r->header_only.
     // Do not send the body chain for it, as nginx's own content handlers skip
     // the body after ngx_http_send_header when r->header_only is set. The
     // headers, Content-Length included, are already set, so the HEAD response
-    // still reports the length the body would have had.
-    if (ctx->phase != NGX_HTTP_MRUBY_FILTER_PROCESS && !r->header_only) {
+    // still reports the length the body would have had. The body is skipped as
+    // well when a header filter already sent another response as it ran in
+    // ngx_http_send_header (r->header_sent is set and send_header returned an
+    // error), so this handler's body does not follow it.
+    if (ctx->phase != NGX_HTTP_MRUBY_FILTER_PROCESS && !r->header_only && rc != NGX_ERROR && rc <= NGX_OK) {
       ngx_http_output_filter(r, chain->out);
     }
 
