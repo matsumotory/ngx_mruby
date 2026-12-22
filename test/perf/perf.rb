@@ -717,7 +717,8 @@ def window_requests(scenario)
   [N / (scenario.perf_divisor || 1), 1].max
 end
 
-# The line of the report on the scenarios whose window is a part of PERF_N.
+# The lines on the scenarios whose window is a part of PERF_N, for the report
+# and the step summary.
 def window_lines(scenarios)
   scenarios.select(&:perf_divisor).group_by { |s| window_requests(s) }.map do |n, list|
     "perf: N=#{n} for #{list.map(&:name).join(', ')}"
@@ -1050,7 +1051,28 @@ def self_test_summary
   rescue PerfError => e
     failures << "stream window rejected exactly N sessions: #{e.message}"
   end
-  failures + self_test_accepted(builds, ok)
+  failures + self_test_window_lines(scenario) + self_test_accepted(builds, ok)
+end
+
+# The check of self_test that the step summary names the N of a scenario whose
+# window is a part of PERF_N, and of no other.
+def self_test_window_lines(scenario)
+  tenth = Scenario.new(name: 'made_up_tenth', perf_divisor: 10)
+  expected = ["perf: N=#{[N / 10, 1].max} for made_up_tenth"]
+  got = window_lines([scenario, tenth])
+  return ["window_lines gave #{got.inspect}, expected #{expected.inspect}"] unless got == expected
+
+  path = File.join(Dir.tmpdir, "perf-self-test-summary-#{Process.pid}.md")
+  saved = ENV['GITHUB_STEP_SUMMARY']
+  begin
+    ENV['GITHUB_STEP_SUMMARY'] = path
+    write_step_summary(%w[scenario], [%w[made_up_tenth]], [], {}, got)
+    text = File.read(path)
+  ensure
+    ENV['GITHUB_STEP_SUMMARY'] = saved
+    FileUtils.rm_f(path)
+  end
+  text.include?("\n\n#{expected[0]}\n\n| scenario |\n") ? [] : ["the step summary has no paragraph #{expected[0].inspect}: #{text.inspect}"]
 end
 
 # The checks of self_test on the accepted differences: the reading of
@@ -1656,13 +1678,14 @@ def reasons_by_scenario(results)
   reasons
 end
 
-def write_step_summary(header, rows, notes, reasons, accepted_lines = [])
+def write_step_summary(header, rows, notes, reasons, window_lines, accepted_lines = [])
   path = ENV['GITHUB_STEP_SUMMARY']
   return if path.nil? || path.empty?
 
   File.open(path, 'a') do |f|
     f.puts "### Instructions per request or TCP session (callgrind, N=#{N})"
     f.puts "`stream_sleep` uses one completed TCP session; other rows use an HTTP request."
+    window_lines.each { |line| f.puts "\n#{line}" }
     f.puts
     f.puts "| #{header.join(' | ')} |"
     f.puts "|#{header.map { '---' }.join('|')}|"
@@ -1840,10 +1863,13 @@ json = {
   n: N, warmup: WARMUP, warn_percent: WARN_PERCENT, fail_percent: FAIL_PERCENT,
   builds: builds.map { |b| { label: b.label, dir: b.dir, mruby_version: mruby_version(b) } },
   accepted: accepted.map { |name, a| { scenario: name }.merge(a) },
-  results: results.map { |(label, name), r| { build: label, scenario: name }.merge(r) }
+  # requests: the N of the scenario, which is n or a part of it
+  results: results.map do |(label, name), r|
+    { build: label, scenario: name, requests: window_requests(scenarios.find { |s| s.name == name }) }.merge(r)
+  end
 }
 File.write(File.join(REPORT_DIR, 'report.json'), "#{JSON.pretty_generate(json)}\n")
 reasons = reasons_by_scenario(results)
-write_step_summary(header, rows, notes, reasons, accepted_lines)
+write_step_summary(header, rows, notes, reasons, window_lines(scenarios), accepted_lines)
 annotate(header, rows, notes, reasons)
 exit(failed ? 1 : 0)

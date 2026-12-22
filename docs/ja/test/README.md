@@ -1229,7 +1229,7 @@ TCPでは`stream_sleep`を測ります。`disconnect`は測りません。
 
    `stream_sleep`では、接続ごとに1セッションを完了し、合計`PERF_N`回の本文とEOFを確認します。
 
-   `jwt_*`のシナリオでは、`PERF_WARMUP`と`PERF_N`の10分の1の回数だけ送ります(`test/soak/scenarios.rb`の`perf_divisor`)。レポートには、このシナリオのNを出力します。
+   `jwt_*`のシナリオでは、`PERF_WARMUP`と`PERF_N`の10分の1の回数だけ送ります(`test/soak/scenarios.rb`の`perf_divisor`)。レポートとCIのジョブの要約には、このシナリオのNを出力します。`report.json`では、結果ごとの`requests`がそのNです。
 5. `callgrind_control --dump`でプロファイルを書き出し、nginxを止めます。
 
 ステップ5のプロファイルは、ステップ4の処理量を記録します。起動、設定、ウォームアップ、終了は含みません。Irの合計を`PERF_N`で割ると、HTTPではリクエストあたり、TCPではセッションあたりの値になります。

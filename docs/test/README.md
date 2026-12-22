@@ -3080,7 +3080,9 @@ for the base and the head in turn, `test/perf/perf.rb`:
    client then opens the next one. For `stream_sleep`, it instead completes
    `PERF_N` TCP sessions, one per connection, checking exact bytes and EOF.
    The `jwt_*` scenarios send a tenth of `PERF_WARMUP` and of `PERF_N`
-   (`perf_divisor` in `test/soak/scenarios.rb`), and the report names their N;
+   (`perf_divisor` in `test/soak/scenarios.rb`). The report and the summary
+   of the CI job name their N, and `report.json` has it as `requests` of each
+   result;
 5. writes the profile with `callgrind_control --dump`, and stops nginx.
 
 The profile of step 5 holds the cost of the requests of step 4: not the
