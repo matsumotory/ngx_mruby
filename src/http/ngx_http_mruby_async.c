@@ -1058,6 +1058,21 @@ static mrb_value ngx_mrb_async_http_sub_request(mrb_state *mrb, mrb_value self)
     mrb_raise(mrb, E_RUNTIME_ERROR, "ngx_http_subrequest failed for http_sub_rquest method");
   }
 
+  /* Make the subrequest a body-less GET. ngx_http_subrequest sets its method
+   * to GET but copies headers_in from the main request and shares its
+   * request_body, so the subrequest still carries the Content-Length of the
+   * client's body (sr->headers_in.content_length_n), which it does not read.
+   * Detach the body and clear the length, so the subrequest carries neither a
+   * body nor a Content-Length. A chunked client already has content_length_n
+   * -1 here, because the proxy's chunked branch needs r->reading_body, which a
+   * subrequest does not set; clearing the chunked flag and the headers keeps
+   * that explicit. */
+  sr->request_body = NULL;
+  sr->headers_in.content_length_n = -1;
+  sr->headers_in.content_length = NULL;
+  sr->headers_in.chunked = 0;
+  sr->headers_in.transfer_encoding = NULL;
+
   ctx->sub_response_more = 1;
 
   return self;
