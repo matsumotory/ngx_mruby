@@ -43,8 +43,8 @@ Install ngx_mruby and write nginx request handlers in Ruby. These guides cover t
 
 ### MCP services
 
-- [Protect an MCP service with nginx](guides/mcp-gateway.md): header checks, limits, a cache of `tools/list` and logs
-- [Authorize MCP tools per tenant](guides/mcp-tool-authorization.md): the tools of each profile, the tenant check and the pinning of `tools/list` in front of MCP servers
+- [Protect an MCP service with nginx](guides/mcp-gateway.md): header checks, limits, a cache of `tools/list` and logs (since v3.0.0-rc.4)
+- [Authorize MCP tools per tenant](guides/mcp-tool-authorization.md): the tools of each profile, the tenant check and the pinning of `tools/list` in front of MCP servers (since v3.0.0-rc.4)
 
 ## Look up an API or build option
 

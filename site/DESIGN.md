@@ -242,7 +242,8 @@ the earlier review evidence with its original revision.
    ends of a row. Keep the development status of v3 and stable v2 explicit.
 2. Explain what currently works in three short points: authentication and
    routing, streamed usage, and per-key limits. Link to the configuration
-   examples and the API guide. Mark MCP authorization as planned.
+   examples and the API guide. Say that the pre-release also has the parts
+   for MCP tools, and link to the roadmap for the planned uses.
 3. Give one short Docker Compose quick start, with its prerequisites and
    what it starts. Its next link leads to sending a request and checking
    access and usage. Source builds and dynamic modules belong in the install
@@ -473,8 +474,8 @@ the focus outline.
 
 The home page links to the gateway roadmap. The two edge-control guides
 link each planned use to its own row in the proposal ledger. Their
-status and evidence stay with those links. The home page identifies
-MCP tool authorization as planned.
+status and evidence stay with those links. The home page says that the
+pre-release has the parts for MCP tools.
 
 The documentation index groups links by task. Give these shorter groups
 48px between sections and 24px before a subsection. The English and

@@ -3977,13 +3977,13 @@ checking whether a decision fits the evidence and requirements.
   complete.** Adopted: `v3.0.0-rc.4` is published with the first of the four
   capabilities, the MCP gateway parts (#1034, #1038), and the other changes
   since `v3.0.0-rc.3`, and `v3.0.0-rc.5` is the release candidate that has
-  all four. It replaces part 2 of the decision of 2026-12-20 below where
-  that part names `v3.0.0-rc.4`; v3.0.0 still follows two weeks after the
+  all four. It replaces parts 1 and 2 of the decision of 2026-12-20 below
+  where they name `v3.0.0-rc.4`; v3.0.0 still follows two weeks after the
   last release candidate, now `v3.0.0-rc.5` or a later one. Rationale: the
   capabilities that are left change the binary and take their own reviews
   and measurements, and the changes that are ready should reach users
-  without waiting for them. Written in step 9 of section 6 and item 20 of
-  section 7 of the plan and in the rows of the queue.
+  without waiting for them. Written in the rows of section 4, step 9 of
+  section 6 and item 20 of section 7 of the plan and in the rows of the queue.
 - **2026-12-20, four AI gateway capabilities before v3.0.0, the release
   candidate that precedes v3.0.0, and fixes of third-party gems.**
   Adopted, in three parts:
