@@ -480,7 +480,7 @@ Redirects to the URL or the internal location. It is designed to be used in the 
 
 A `url_or_internal_location` that is not a String is converted with `to_s`. When `to_s` is missing or raises, `Nginx.redirect` raises that exception, and since 2.7.6 a `to_s` that returns something other than a String makes it raise `TypeError`; up to 2.7.5 such a `to_s` could end the worker process. In each case no redirect is made.
 
-The URL redirect returns HTTP status codes 3xx like `307 Temporary Redirect` with `Location` header to the client.
+The URL redirect returns HTTP status codes 3xx like `307 Temporary Redirect` with `Location` header to the client. An external URL (one that starts with `http://`, `https://` or `$scheme`) that contains a CR, an LF or a NUL raises `ArgumentError` (since 2.8.2) and no redirect is made.
 
 The `http_status` of a URL redirect must be an Integer. Since 2.7.8, another value, `nil` included, makes `Nginx.redirect` raise `TypeError` (`String cannot be converted to Integer`, with the class of the value) and no redirect is made; up to 2.7.7 such a value gave a status line without a valid status, or no response for `nil`. An internal redirect has no status code and ignores `http_status`.
 
@@ -898,7 +898,7 @@ Nginx.echo r.uri #=> /hello
 
 ### Nginx::Request#uri=(string)
 
-Set the string to uri. An argument that is not a String raises `TypeError`. The other Request setters that share this behavior are `#args=`, `#content_type=`, `#method=`, `#protocol=`, `#request_line=` and `#unparsed_uri=`.
+Set the string to uri. An argument that is not a String raises `TypeError`. The other Request setters that share this behavior are `#args=`, `#content_type=`, `#method=`, `#protocol=`, `#request_line=` and `#unparsed_uri=`. Since 2.8.2, a value that contains a CR, an LF or a NUL marks the request quoted, so that nginx's proxy module escapes the URI (to `%0D`, `%0A` or `%00`) before it sends it to an upstream; the grpc module always escapes it. The variable `$uri` has the value as it was set, so a `proxy_pass` with `$uri` sends it without escaping. Other values are sent as before.
 
 ```ruby
 r = Nginx::Request.new
@@ -918,7 +918,7 @@ Nginx.echo r.unparsed_uri #=> /hello?a=1
 
 ### Nginx::Request#unparsed_uri=(string)
 
-Sets the string to unparsed_uri.
+Sets the string to unparsed_uri. A value that contains a CR, an LF or a NUL raises `ArgumentError` (since 2.8.2).
 
 ```ruby
 r = Nginx::Request.new
@@ -938,7 +938,7 @@ Nginx.echo r.method #=> GET
 
 ### Nginx::Request#method=(string)
 
-Sets the string to method.
+Sets the string to method. A value that contains a CR, an LF or a NUL raises `ArgumentError` (since 2.8.2).
 
 ```ruby
 r = Nginx::Request.new
@@ -981,7 +981,7 @@ Nginx.echo r.args #=> a=1&b=2
 
 ### Nginx::Request#args=(string)
 
-Sets the string to args.
+Sets the string to args. A value that contains a CR, an LF or a NUL raises `ArgumentError` (since 2.8.2).
 
 ```ruby
 r = Nginx::Request.new
@@ -1325,6 +1325,8 @@ Set the value to the nginx variable.
 `name` is looked up in lowercase. Since 2.7.2, `set` does not change the String or Symbol passed as `name`.
 
 `name` and `value` that are not Strings are converted with their `to_s`, as the setter above converts its value: a `to_s` that is missing or raises makes `set` raise that exception, and since 2.7.6 a `to_s` that returns something other than a String makes it raise `TypeError` (up to 2.7.5 such a `to_s` could end the worker process). The variable keeps its value.
+
+Since 2.8.2, an assignment to `$args` whose value contains a CR, an LF or a NUL raises `ArgumentError` (`the request arguments must not contain CR, LF or NUL`), through `set` and through `Nginx::Var#<name>=`. Its set handler writes the request arguments that nginx sends on the request line to an upstream, as `Nginx::Request#args=` does. Another variable may hold such a byte, as nginx's own `set` directive stores one.
 
 ```ruby
 v = Nginx::Request.new.var
@@ -1685,6 +1687,7 @@ Nginx::Async.sleep 3000    # Sleep 3000 millisec
 ### Nginx::Async::HTTP#sub_request(location, string_or_hash=nil)
 
 Sends a sub request in non-blocking way. The location must be a String; a non-String raises `TypeError`.
+A query given as a String that contains a CR, an LF or a NUL raises `ArgumentError` (since 2.8.2); a query given as a Hash is URL-encoded.
 It's currently supported in the `set`, `rewrite` and `access` handlers.
 In a content handler that has waited in `Nginx::Async.sleep`, it raises a `RuntimeError` (since 2.7.3), because nginx would not finish the request after the subrequest.
 In a rewrite or access handler that has waited in `Nginx::Async.sleep`, the subrequest is allowed and the handler can return `Nginx::DECLINED` after it to let a later phase answer (since 2.7.6); writing the response with `Nginx.rputs` or `Nginx.echo` after it instead raises a `RuntimeError` (since 2.7.18), because nginx would otherwise run the handler again when the subrequest ends. The 3.0 line writes the response there.

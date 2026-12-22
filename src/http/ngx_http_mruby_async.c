@@ -388,6 +388,15 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
         // the request gets 500
         ngx_mrb_raise_error(re->mrb, value, re->r);
         rc = NGX_HTTP_INTERNAL_SERVER_ERROR;
+      } else if (ngx_mrb_set_var_target_is_args(&ctx->set_var_target) &&
+                 ngx_mrb_has_control_char((u_char *)RSTRING_PTR(value), RSTRING_LEN(value))) {
+        // $args is written to r->args, which nginx sends on the request line to
+        // an upstream, so a CR, an LF or a NUL in it is rejected, as
+        // Nginx::Request#args= does. This runs in an nginx timer, where
+        // mrb->jmp is NULL, so it does not raise: it logs and the request gets
+        // 500, as a value that cannot be converted to a String does above.
+        ngx_mrb_raise_error(re->mrb, ngx_mrb_args_control_char_error(re->mrb), re->r);
+        rc = NGX_HTTP_INTERNAL_SERVER_ERROR;
       } else {
         // Delete the leading dollar(ctx->set_var_target.data+1)
         ngx_mrb_var_set_vector(re->mrb, mrb_top_self(re->mrb), (char *)ctx->set_var_target.data + 1,
@@ -829,6 +838,11 @@ static mrb_value ngx_mrb_async_http_sub_request(mrb_state *mrb, mrb_value self)
   ngx_memcpy(uri->data, RSTRING_PTR(path), uri->len);
 
   if (argc == 2) {
+    /* The query becomes the subrequest's arguments, which nginx appends to the
+     * request line it sends to an upstream, a CRLF-delimited line, so a CR, an
+     * LF or a NUL in it is rejected before it is stored. */
+    ngx_mrb_reject_control_chars(mrb, (const u_char *)RSTRING_PTR(query_params), (size_t)RSTRING_LEN(query_params),
+                                 "the query must not contain CR, LF or NUL");
     args = ngx_pcalloc(r->pool, sizeof(ngx_str_t));
     args->len = RSTRING_LEN(query_params);
     args->data = (u_char *)ngx_palloc(r->pool, RSTRING_LEN(query_params));

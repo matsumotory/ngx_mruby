@@ -6,6 +6,7 @@
 
 #include "ngx_http_mruby_var.h"
 
+#include "ngx_http_mruby_core.h"
 #include "ngx_http_mruby_module.h"
 #include "ngx_http_mruby_match_state.h"
 #include "ngx_http_mruby_request.h"
@@ -76,6 +77,15 @@ mrb_value ngx_mrb_var_set(mrb_state *mrb, mrb_value self, char *k, mrb_value o, 
   if (!ngx_mrb_var_to_string(mrb, o, &o)) {
     mrb_exc_raise(mrb, o);
   }
+  // The set_handler of $args writes r->args, which nginx sends on the request
+  // line to an upstream, as Nginx::Request#args= does, so a CR, an LF or a NUL
+  // in a value for $args is rejected the same way. This runs in Ruby, so it
+  // may raise. Other variables may hold such a byte: nginx's own set directive
+  // stores it, and where the value then goes is the configuration's choice.
+  if (ngx_strlen(k) == sizeof("args") - 1 && ngx_strncasecmp((u_char *)k, (u_char *)"args", sizeof("args") - 1) == 0) {
+    ngx_mrb_reject_control_chars(mrb, (const u_char *)RSTRING_PTR(o), (size_t)RSTRING_LEN(o),
+                                 "the request arguments must not contain CR, LF or NUL");
+  }
   return ngx_mrb_var_set_vector(mrb, self, k, strlen(k), o, r);
 }
 
@@ -116,6 +126,13 @@ mrb_value ngx_mrb_var_set_vector(mrb_state *mrb, mrb_value self, char *k, int le
   hash = ngx_hash_strlow(key.data, key.data, key.len);
   cmcf = ngx_http_get_module_main_conf(r, ngx_http_core_module);
   v = ngx_hash_find(&cmcf->variables_hash, hash, key.data, key.len);
+
+  /*
+   * This runs from Ruby (Nginx::Var#<name>=) and, after a wait, from an nginx
+   * timer (ngx_mrb_post_fiber). A CR, an LF or a NUL in a value for $args is
+   * rejected by the callers, which know whether they may raise: raising here
+   * would abort the worker when mrb->jmp is NULL (the timer).
+   */
 
   if (v) {
     if (!(v->flags & NGX_HTTP_VAR_CHANGEABLE)) {
@@ -334,6 +351,17 @@ static mrb_value ngx_mrb_var_set_func(mrb_state *mrb, mrb_value self)
   hash = ngx_hash_strlow(lowkey, key.data, key.len);
   cmcf = ngx_http_get_module_main_conf(r, ngx_http_core_module);
   v = ngx_hash_find(&cmcf->variables_hash, hash, lowkey, key.len);
+
+  /*
+   * The set_handler of $args writes r->args, which nginx sends on the request
+   * line to an upstream, as Nginx::Request#args= does, so a CR, an LF or a NUL
+   * in a value assigned to $args is rejected the same way. Other variables may
+   * hold such a byte: nginx's own set directive stores it, and where the value
+   * then goes is the configuration's choice.
+   */
+  if (key.len == sizeof("args") - 1 && ngx_strncmp(lowkey, (u_char *)"args", key.len) == 0) {
+    ngx_mrb_reject_control_chars(mrb, val.data, val.len, "the request arguments must not contain CR, LF or NUL");
+  }
 
   if (v) {
     if (!(v->flags & NGX_HTTP_VAR_CHANGEABLE)) {
