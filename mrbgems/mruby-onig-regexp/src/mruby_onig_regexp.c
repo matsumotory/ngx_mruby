@@ -139,6 +139,17 @@ utf8len(const char* p, const char* e)
   return len;
 }
 
+// The number of bytes of the character of str at the byte position pos: 1 at
+// the end of str, and for a byte that does not start a whole character of str.
+static int
+char_len_at(mrb_value str, mrb_int pos)
+{
+  const char* const s = RSTRING_PTR(str);
+  mrb_int const len = RSTRING_LEN(str);
+
+  return pos < len ? (int)utf8len(s + pos, s + len) : 1;
+}
+
 static void
 onig_regexp_free(mrb_state *mrb, void *p) {
   onig_free((OnigRegex) p);
@@ -982,16 +993,14 @@ string_gsub(mrb_state* mrb, mrb_value self) {
        * Always consume at least one character of the input string
        * in order to prevent infinite loops.
        */
-      char* p = RSTRING_PTR(self) + last_end_pos;
-      char* e = p + RSTRING_LEN(self);
-      int len = utf8len(p, e);
+      int const len = char_len_at(self, last_end_pos);
       if (RSTRING_LEN(self) < last_end_pos + len) {
         // $~ keeps this match. When one MatchData made all the searches, its
         // cache has the groups of the first match.
         if (!runs_ruby) { mrb_iv_remove(mrb, match_value, MRB_SYM(cache)); }
         break;
       }
-      mrb_str_cat(mrb, result, p, len);
+      mrb_str_cat(mrb, result, RSTRING_PTR(self) + last_end_pos, len);
       last_end_pos += len;
     }
 
@@ -1060,14 +1069,7 @@ string_scan(mrb_state* mrb, mrb_value self) {
       /*
       * Always consume at least one character of the input string
       */
-      if (RSTRING_LEN(self) > m->end[0]) {
-        char* p = RSTRING_PTR(self) + last_end_pos;
-        char* e = p + RSTRING_LEN(self);
-        int len = utf8len(p, e);
-        last_end_pos = m->end[0] + len;
-      } else {
-        last_end_pos = m->end[0] + 1;
-      }
+      last_end_pos = m->end[0] + char_len_at(self, m->end[0]);
     } else {
       last_end_pos = m->end[0];
     }
