@@ -2259,6 +2259,15 @@ the ROCA weakness, which the gem does not look for. When it cannot reach a
 site, it says `skipped` and exits with 0. `SIGNATURE_VECTORS_DIR=DIR` reads
 the files from `DIR` instead.
 
+Two kinds of cases are not compared with the published result as it is. For
+the 14 cases with an HMAC key whose published result is `valid`, the script
+expects a refusal, because the gem has no HMAC. The published result of 30
+cases is `acceptable`, which leaves it to the implementation: the script
+expects a refusal for the 8 with an Ed25519 key of small order, which `Keys`
+leaves out, and does not compare the other 22 (21 with an Ed25519 key of mixed
+order, one RSA signature without the NULL of its `DigestInfo`). It prints that
+number.
+
 `test.sh` and CI do not run it, because the suite needs no other site for its
 cases. The repository holds no vector: they contain keys and tokens. Run it
 after a change of `mrbgems/signature/`, also with the `mruby` of a build with
