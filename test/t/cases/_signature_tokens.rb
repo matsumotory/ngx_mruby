@@ -1,9 +1,11 @@
 # encoding: ascii-8bit
 # Keys, JWKs and signed tokens for the tests of Nginx::Signature
-# (test/t/cases/signature.rb and the mode "signature" of _workers.rb) and for
-# the scenarios jwt_* of test/perf/perf.rb. Everything is made at run time with
-# the openssl command, in a directory that is removed at the end: the
-# repository holds no key and no token.
+# (test/t/cases/signature.rb and signature_http_message.rb, and the mode
+# "signature" of _workers.rb) and for the scenarios jwt_* and http_signature of
+# test/perf/perf.rb. Everything is made at run time with the openssl command, in
+# a directory that is removed at the end: the repository holds no key and no
+# token.
+require 'digest'
 require 'fileutils'
 require 'json'
 require 'open3'
@@ -107,6 +109,14 @@ module SignatureTokens
     def jwk(members = {})
       @jwk ||= public_members.merge(@kid ? { 'kid' => @kid } : {})
       @jwk.merge(members)
+    end
+
+    # The SHA-256 thumbprint of the public key (RFC 7638).
+    def thumbprint
+      @thumbprint ||= begin
+        names = { 'RSA' => %w[e kty n], 'EC' => %w[crv kty x y], 'OKP' => %w[crv kty x] }[jwk['kty']]
+        SignatureTokens.b64(Digest::SHA256.digest("{#{names.map { |name| %("#{name}":"#{jwk[name]}") }.join(',')}}"))
+      end
     end
 
     # The signature of data in the JWS form of the algorithm.
