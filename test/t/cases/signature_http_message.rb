@@ -383,6 +383,22 @@ t.assert('signature: refusals', 'several signatures: two are verified, and a goo
   t.assert_equal 'ok', outcome_raw(HttpSignatures.join(duplicate, good))
 end
 
+t.assert('signature: refusals', 'several signatures: one that is wrong is the error, also after one that is not verified') do
+  bad = signed([['"@method"', 'POST']], label: 'bad')
+  { 'unsupported' => signed([['"@query-param";name="a"', '1']], label: 'a'),
+    'unknown_key' => signed([METHOD], 'keyid' => 'none', label: 'a') }.each do |reason, other|
+    t.assert_equal "Unverified #{reason}", outcome_raw(other)
+    t.assert_equal 'Invalid signature', outcome_raw(HttpSignatures.join(other, bad))
+    t.assert_equal 'Invalid signature', outcome_raw(HttpSignatures.join(bad, other))
+    answer = verify_raw(HttpSignatures.join(other, signed([METHOD], label: 'good')))
+    t.assert_equal %w[ok good], [outcome(answer), answer['label']]
+  end
+  # none is wrong: the first one
+  pair = [signed([METHOD], 'keyid' => 'none', label: 'a'), signed([['"@query-param";name="a"', '1']], label: 'b')]
+  t.assert_equal 'Unverified unknown_key', outcome_raw(HttpSignatures.join(*pair))
+  t.assert_equal 'Unverified unsupported', outcome_raw(HttpSignatures.join(*pair.reverse))
+end
+
 t.assert('signature: body', 'the digest that the signature covers is compared with the body') do
   rules = { 'components' => ['content-digest'] }
   verify = lambda do |body, digest, headers = {}, line: 'POST /a HTTP/1.1', policy: rules|
@@ -445,6 +461,91 @@ t.assert('signature: body', 'verify in a log handler: a body that nginx kept, an
     t.assert_equal [true, 'Nginx::Signature::Invalid: the body is not that of Content-Digest'], ask.call('/logged/', empty, chunked)
     t.assert_equal [true, not_kept], ask.call('/streamed/', empty, chunked)
     t.assert_equal [true, not_kept], ask.call('/streamed/', good, chunked)
+  end
+end
+
+# Sends a body to a location from which nginx goes on to another one, where
+# verify runs in the content handler and in the log handler. Returns the size of
+# the body that the upstream got, what verify gave in the content handler, and
+# whether it gave the same in the log handler.
+NOT_KEPT = 'RuntimeError Nginx::Signature: nginx did not keep the request body (it passed the body on or threw it away)'
+def moved(version, path, body, digest, headers = {})
+  fields = signed([['"content-digest"', digest]]).merge(rules_header('components' => ['content-digest']), 'Content-Digest' => digest, **headers)
+  logged = log_watcher
+  if version == '1.1' && body && body.bytesize < 100
+    # one write, so that nginx has the whole body when it begins with it
+    status, text = raw_request("POST #{path} HTTP/1.1", { 'Host' => 'a' }.merge(fields), body)
+  else
+    res = HttpVersions.request(version, 18274, path, method: 'POST', body: body, headers: fields)
+    raise "#{path}: HTTP/#{res.version}" unless res.version == version
+
+    status, text, size = res.code, res.body, res.headers['x-got']
+  end
+  raise "#{path}: #{status}" unless status == 200
+
+  answer = JSON.parse(text)
+  in_log = logged.call(/signature after the end: [^;]*/).delete_prefix('signature after the end: ')
+  [size, outcome(answer), in_log == (answer['error'] ? "#{answer['error']}: #{answer['message']}" : 'ok')]
+end
+
+HttpVersions::VERSIONS.each do |version|
+  t.assert('signature: body', "HTTP/#{version}: verify in the location that nginx went to after it passed the body on, or kept it") do
+    # Larger than what nginx reads before it asks the upstream: the buffers of the
+    # header and of the body, and over HTTP/2 the first window of the stream.
+    body = 'b' * { '1.1' => 40_000, '2' => 100_000, '3' => 10_000 }[version]
+    size = body.bytesize.to_s
+    good = HttpSignatures.content_digest(body, 'sha-256')
+    empty = HttpSignatures.content_digest('', 'sha-256')
+    # with Content-Length, and without: chunked, or only the end of the stream
+    without = { '1.1' => { 'Transfer-Encoding' => 'chunked' }, '2' => { 'Content-Length' => '' }, '3' => {} }[version]
+    [{ 'Content-Length' => size }, without].each do |headers|
+      # by a named location of error_page, and by X-Accel-Redirect
+      %w[a accel].each do |by|
+        t.assert_equal [size, NOT_KEPT, true], moved(version, "/passed_on/#{by}", body, empty, headers), [by, headers]
+        t.assert_equal [size, NOT_KEPT, true], moved(version, "/passed_on/#{by}", body, good, headers), [by, headers]
+        t.assert_equal [size, 'ok', true], moved(version, "/kept/#{by}", body, good, headers), [by, headers]
+        t.assert_equal [size, 'Invalid digest', true], moved(version, "/kept/#{by}", body, empty, headers), [by, headers]
+      end
+    end
+  end
+
+  t.assert('signature: body', "HTTP/#{version}: verify in the location that nginx went to with a request without a body") do
+    t.assert_equal ['0', 'ok', true], moved(version, '/passed_on/a', nil, HttpSignatures.content_digest('', 'sha-256'))
+    t.assert_equal ['0', 'Invalid digest', true], moved(version, '/passed_on/a', nil, HttpSignatures.content_digest('a', 'sha-256'))
+  end
+
+  t.assert('signature: body', "HTTP/#{version}: verify in the location that nginx went to after it threw the body away") do
+    # raw_request writes Content-Length itself
+    length = version == '1.1' ? {} : { 'Content-Length' => '5' }
+    good = moved(version, '/thrown_away/a', 'hello', HttpSignatures.content_digest('hello', 'sha-256'), length)
+    empty = moved(version, '/thrown_away/a', 'hello', HttpSignatures.content_digest('', 'sha-256'), length)
+    # Over HTTP/3, nginx throws nothing away before the next location reads it.
+    t.assert_equal version == '3' ? [nil, 'ok', true] : [nil, NOT_KEPT, true], good
+    t.assert_equal version == '3' ? [nil, 'Invalid digest', true] : [nil, NOT_KEPT, true], empty
+  end
+end
+
+t.assert('signature: body', 'proxy_request_buffering off: a body that nginx has whole before it asks the upstream is kept') do
+  ['hello', ''].each do |body|
+    good = HttpSignatures.content_digest(body, 'sha-256')
+    t.assert_equal [nil, 'ok', true], moved('1.1', '/passed_on/a', body, good), body
+    t.assert_equal [nil, 'Invalid digest', true], moved('1.1', '/passed_on/a', body, HttpSignatures.content_digest('a', 'sha-256')), body
+  end
+end
+
+t.assert('signature: body', 'a body is compared also after a script changed Content-Length') do
+  { 'hello' => 'ok', 'other' => 'Invalid digest' }.each do |signed_body, expected|
+    digest = HttpSignatures.content_digest(signed_body, 'sha-256')
+    fields = signed([['"content-digest"', digest]]).merge(rules_header('components' => ['content-digest']), 'Content-Digest' => digest)
+    # Content-Length is the last field: nginx then keeps the new one where the
+    # one of the client was.
+    lines = { 'Host' => 'a', 'Connection' => 'close' }.merge(fields, 'Content-Length' => '5').map { |name, value| "#{name}: #{value}\r\n" }
+    status, text = exchange(18200, "POST /length/a HTTP/1.1\r\n#{lines.join}\r\nhello")
+    t.assert_equal [200, expected], [status, outcome(JSON.parse(text))]
+    %w[2 3].each do |version|
+      res = HttpVersions.request(version, 18274, '/length/a', method: 'POST', body: 'hello', headers: fields.merge('Content-Length' => '5'))
+      t.assert_equal [version, 200, expected], [res.version, res.code, outcome(JSON.parse(res.body))]
+    end
   end
 end
 

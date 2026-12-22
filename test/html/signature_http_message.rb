@@ -71,9 +71,10 @@ rescue StandardError, NotImplementedError => e
   { "error" => e.class.to_s, "message" => e.message }
 end
 
-if ["/ended/", "/logged/", "/streamed/"].any? { |prefix| r.var.uri.start_with?(prefix) }
+if r.store["signature_answered"] || ["/ended/", "/logged/", "/streamed/"].any? { |prefix| r.var.uri.start_with?(prefix) }
   # a log handler
   Nginx.log Nginx::LOG_NOTICE, "signature after the end: #{answer["error"] ? "#{answer["error"]}: #{answer["message"]}" : "ok"};"
 else
+  r.store["signature_answered"] = true
   Nginx.rputs JSON.generate(answer)
 end

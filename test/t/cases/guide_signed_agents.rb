@@ -28,11 +28,11 @@ def agent_directory(*keys)
 end
 
 # The fields that the agent adds to a request.
-def agent_fields(key, keyid: key.thumbprint, agent: AGENT)
+def agent_fields(key, keyid: key.thumbprint, agent: AGENT, label: 'sig1', covered: [])
   now = Time.now.to_i
-  components = [['"@authority"', 'www.example.com'], ['"signature-agent";key="sig1"', "\"#{agent}\""]]
+  components = [['"@authority"', 'www.example.com'], ["\"signature-agent\";key=\"#{label}\"", "\"#{agent}\""]] + covered
   members = { 'created' => now, 'expires' => now + 300, 'keyid' => keyid, 'tag' => 'web-bot-auth' }
-  HttpSignatures.sign(key, 'ed25519', components, members).merge('Signature-Agent' => "sig1=\"#{agent}\"")
+  HttpSignatures.sign(key, 'ed25519', components, members, label).merge('Signature-Agent' => "#{label}=\"#{agent}\"")
 end
 
 def search(fields = {})
@@ -76,6 +76,22 @@ t.assert('guide: signed agents', 'the limits, and the ten bad signatures of an a
   t.assert_equal 10, refused
   # Nothing is verified for the address any more.
   t.assert_not_equal SIGNED, search(agent_fields(KEY))
+end
+
+t.assert('guide: signed agents', 'a bad signature after one that is not verified is refused and counted, and a good one is found') do
+  bad = agent_fields(KEY, keyid: NEXT_KEY.thumbprint)
+  # an agent that is not in the list, a key that the agent does not have, and a
+  # component that is not supported
+  [agent_fields(KEY, agent: 'https://other.example/keys', label: 'first'),
+   agent_fields(KEY, keyid: 'none', label: 'first'),
+   agent_fields(KEY, label: 'first', covered: [['"@query-param";name="q"', 'nginx']])].each do |other|
+    HttpRequest.new.get(base(18283) + '/_forget_refusals')
+    t.assert_equal SIGNED, search(HttpSignatures.join(other, agent_fields(KEY)))
+    refused = 0
+    refused += 1 while refused < 20 && search(HttpSignatures.join(other, bad))[0] == 403
+    t.assert_equal 10, refused
+    t.assert_not_equal SIGNED, search(HttpSignatures.join(other, agent_fields(KEY)))
+  end
 end
 
 t.report
