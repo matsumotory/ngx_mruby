@@ -550,6 +550,23 @@ assert('$1 to $9') do
   assert_nil $9
 end
 
+# A split with no match leaves the global match data holding a region whose
+# beg[0] and end[0] are ONIG_REGION_NOTPOS (-1). There is no text before or
+# after a match that did not happen, so post_match and pre_match are nil.
+assert('MatchData#post_match and #pre_match for a split that did not match') do
+  assert_equal ['abc'], 'abc'.split(/z/)
+  m = $~
+  assert_true m != nil
+  assert_nil m.post_match
+  assert_nil m.pre_match
+
+  long = 'a' * 64
+  assert_equal [long], long.split(/z/)
+  m = $~
+  assert_nil m.post_match
+  assert_nil m.pre_match
+end
+
 assert('default OnigRegexp.set_global_variables?') do
   assert_true OnigRegexp.set_global_variables?
 end
