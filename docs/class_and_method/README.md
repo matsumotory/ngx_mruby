@@ -2985,9 +2985,9 @@ nginx, or name an `upstream` whose `server` has the parameter
 which also needs a `zone` and a `resolver`. Name the `upstream` after the host of
 the issuer: nginx verifies the certificate for the name in `proxy_pass` and sends
 it as `Host`, unless `proxy_ssl_name` and `proxy_set_header Host` say otherwise.
-When you change the URL of the location, give the location another name as well,
-or restart nginx: the dictionary has the set under the name of the location, and
-a reload keeps it.
+When you change the URL of the location, give the location another name as well:
+the dictionary and the cache have the set of the earlier URL under the name of
+the location. A reload keeps both, and a restart keeps the cache.
 
 **Where `verify` can fetch.** The phase handlers can. An mruby_set handler,
 the log handlers, the filters, the handler of the TLS handshake and a block

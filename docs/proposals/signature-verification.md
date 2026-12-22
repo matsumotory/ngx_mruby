@@ -685,8 +685,9 @@ requests per second and one request to the issuer. What is left:
   key; the first set took 30 seconds in one run and was not there after 30
   seconds in another. The new set arrives when the request that fetches is one of
   the other client. A fetch that no client's request holds would end this; it
-  needs a way to run Ruby code outside of a request, which ngx_mruby does not
-  have. The reference and the guide name what is left and what an operator can do.
+  needs a subrequest without a request of a client, for example from a timer,
+  which ngx_mruby does not have. The reference and the guide name what is left and
+  what an operator can do.
 
 The requests with an unknown `kid` wait for a fetch that has started, instead
 of being refused at once, because a new key of the issuer arrives this way:
