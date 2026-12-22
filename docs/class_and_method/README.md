@@ -2671,9 +2671,9 @@ Nginx::Async.sleep 3000    # Sleep 3000 millisec
 
 ## Instance Methods
 
-### Nginx::Async::HTTP#sub_request(location, string_or_hash=nil)
+### Nginx::Async::HTTP#sub_request(location, query=nil, method: nil, body: nil, headers: nil)
 
-Sends a sub request in non-blocking way, waits for its end, and returns its response, an `Nginx::Async::HTTP::Response` with the same status, headers and body as `Nginx::Async::HTTP.last_response` (since v3.0.0; v2 returns `nil`). The location must be a String; a non-String raises `TypeError`. The subrequest is a GET that carries no request body and no Content-Length, whatever the client sent, so an upstream that the subrequest's location proxies to receives neither (since v3.0.0).
+Sends a sub request in non-blocking way, waits for its end, and returns its response, an `Nginx::Async::HTTP::Response` with the same status, headers and body as `Nginx::Async::HTTP.last_response` (since v3.0.0; v2 returns `nil`). The location must be a String; a non-String raises `TypeError`. Without the options `method:`, `body:` and `headers:`, the subrequest is a GET with the client's request headers that carries no request body and no Content-Length, whatever the client sent, so an upstream that the subrequest's location proxies to receives neither (since v3.0.0). With one of them, it is the request that the call states; see [the options](#the-options-of-sub_request) below.
 A query given as a String that contains a CR, an LF or a NUL raises `ArgumentError` (since v3.0.0); a query given as a Hash is URL-encoded.
 It's supported in the post_read, server rewrite, rewrite, access and content handlers. In an `mruby_set*` handler it raises a `RuntimeError`, because nginx does not wait for a subrequest there: call it in a rewrite or access handler and set the variable with [Nginx::Var#set](#nginxvarsetname-value) (since v3.0.0; on v2 the request went on without waiting for the variable).
 When the subrequest ends, nginx calls the handler again, which goes on with the code after the call, and the phase of the handler handles its result as for a handler that did not wait, as after [Nginx::Async#sleep](#nginxasyncsleepmsec); the code of the handler runs once.
@@ -2700,42 +2700,93 @@ Nginx.rputs res.headers                                    #=> {"Date" => "Thu, 
 Nginx.rputs res.status                                     #=> 200
 ```
 
-You can pass a hash instead of the string.
-
-TODO: do we really need Utils.encode_parameters? It is called in sub_request().
-Also is the following comment in test/conf/nginx.conf still true?
-"# BUG?: using Nginx::Utils.encode_parameters is sometimes missing call method for fiber_proc"
+The query is a String, or a Hash that `Nginx::Utils.encode_parameters` turns into one:
 
 ```ruby
-Nginx::Async::HTTP.sub_request "/example", Nginx::Utils.encode_parameters({q1: "foo", q2: "bar"})
+Nginx::Async::HTTP.sub_request "/example", { "q1" => "foo", "q2" => "a b" }   # q1=foo&q2=a%20b
 ```
+
+#### The options of sub_request
+
+Since v3.0.0-rc.5, a call can give the subrequest a method, a body and headers, for example to call an HTTP API through a location whose `proxy_pass` names it.
+The guide [Call an HTTP API from a handler](../guides/http-api.md) has a sample.
+
+```ruby
+res = Nginx::Async::HTTP.sub_request "/_introspect",
+        method: "POST",
+        body: Nginx::Utils.encode_parameters({ "token" => token }),
+        headers: { "Content-Type" => "application/x-www-form-urlencoded",
+                   "Authorization" => "Basic #{credentials}" }
+
+Nginx::Async::HTTP.sub_request "/_ledger", "tenant=#{tenant}",
+  method: "PUT", body: JSON.generate(usage), headers: { "Content-Type" => "application/json" }
+```
+
+| Option | Type | When omitted | What it does |
+|---|---|---|---|
+| `method:` | String | `"GET"` | The method of the subrequest: `GET`, `HEAD`, `POST`, `PUT`, `DELETE`, `OPTIONS`, `PATCH`, `MKCOL`, `COPY`, `MOVE`, `PROPFIND`, `PROPPATCH`, `LOCK` or `UNLOCK`, in capitals. |
+| `body:` | String | no body | The request body, sent with its `Content-Length`. A `POST`, `PUT` or `PATCH` without a body has `Content-Length: 0`, and the other methods have no `Content-Length`. |
+| `headers:` | Hash | no header | The request headers. A key is a String or a Symbol. A value is a String, an Array of Strings (one header line for each), or `nil` (no line). |
+
+A call with at least one option states the whole request: the subrequest has the method, the body and the headers of the call, and no header and no body of the client's request, also when the option that is given is only one of the three.
+To pass a header of the client on, read it: `"X-Request-Id" => r.headers_in["X-Request-Id"]`, which adds nothing when the client did not send it.
+The body is copied once into the memory of the request, which nginx frees when the request ends.
+The response is as without options; that of a `HEAD` has the status and the headers, and an empty body.
+
+A Hash in the place of the query is the options when it has the key `:method`, `:body` or `:headers`, and the query otherwise, also without braces (`sub_request "/x", q1: "foo"`).
+Give a query parameter with one of these names as a String key or in a query String: `{ "method" => "x" }`.
+
+A mistake raises before the subrequest starts, so that nothing is sent:
+
+- `ArgumentError` for a method outside the list, for a header name that is empty or not a token of [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#section-5.6.2), for a header value with a control character other than the horizontal tab (a CR, an LF and a NUL among them), for the headers `Content-Length` and `Transfer-Encoding`, which `body:` decides, for an option with another name, and for options that are not a Hash. The message names the header and never holds its value, which can be a credential.
+- `TypeError` for a method or a body that is not a String, for headers that are not a Hash, and for a header name or value of another type than those of the table.
+
+A subrequest whose service cannot be reached or does not answer in time raises nothing: `status` is the status that nginx ended it with, for example 502 or 504, and the body is empty.
+
+The location of the subrequest is a location like any other, and its directives apply to the request:
+
+- `proxy_pass` sends the method, the headers and the body of the call. By default the proxy module sets `Host` to the name in `proxy_pass` and `Connection` itself, and leaves out `Keep-Alive`, `TE`, `Expect` and `Upgrade` (nginx 1.31.11 also `Proxy-Connection`, which nginx 1.30.9 sends): set another `Host` with `proxy_set_header Host`, not in `headers:`. `proxy_method`, `proxy_set_header`, `proxy_set_body`, `proxy_pass_request_headers off` and `proxy_pass_request_body off` replace or drop what the call gives.
+- `client_max_body_size` of that location (1m by default) applies to `body:`: a larger body ends the subrequest with 413.
+- `$request_method` is the method of the client's request in a subrequest as well, also in the parameters that `fastcgi_params`, `uwsgi_params` and `scgi_params` send. `Nginx::Request#method` in a handler of the location is that of the call.
+- nginx sends a `POST`, a `PATCH` or a `LOCK` that a server may have received to the next server of the `upstream` block only with `proxy_next_upstream ... non_idempotent`.
+
+The subrequest of a call with options has variables of its own, so the call and the client's request do not change the variables of each other:
+
+- A variable that nginx computes from the headers or the body of a request (`$http_cookie`, `$http_host`, `$proxy_add_x_forwarded_for`, `$content_type`) comes from the call, also when the client's request or an earlier call used it before. The variables of the connection and of the request line, such as `$remote_addr` and `$request_uri`, are those of the client.
+- The address of the client is the exception, in an nginx with the realip module: the module writes it to the connection, which the subrequest shares with the client's request, not to a variable. When `set_real_ip_from` trusts the address of the connection in the location of the service, also inherited from the `server` or `http` block, and `headers:` has the header that `real_ip_header` names, the module takes the address from the call, unless it already took one from the client's request. The new address stays for the rest of the client's request: for the `allow` and `deny` that nginx checks after the call, and for its `$remote_addr`, unless something read that variable before the call. The access log can then still show the old address. To send that header, turn the module off in the location of the service: `real_ip_header X-Not-Sent` there, with the name of a header that no call sends.
+- A variable that the configuration or a script gives its value (`set`, `mruby_set`, `mruby_variable`, `map`, `auth_request_set`, a named capture) has the value that it has at the call, so the location can use what `Nginx::Var` assigned. This holds as well for a `map` of a header that the client's request used before the call: its value then comes from the client's header, and reaches the service when a directive of the location names the variable. The `set`, `if` and `mruby_set` directives of the `server` block itself run again for a subrequest, also for one without options, and replace the value: declare a variable that a script assigns with `mruby_variable`, not with a `set` in the `server` block. A variable that `set` declares under a name that begins like nginx's own families, such as `$http_NAME` or `$cookie_NAME`, does not keep its value: nginx computes it from the headers of the call.
+- A value that the location or its handlers give a variable stays in the subrequest.
+- `$request_id` is that of the client's request, so `proxy_set_header X-Request-Id $request_id` sends the service the id that the access log of the client's request has.
+
+A call without options shares the variables with the client's request, as nginx does for its own subrequests.
+
 ### Nginx::Async::last_response -> http_response
 
 Returns the response of the last sub request. 
-See [Nginx::Async::HTTP#sub_request](#nginxasynchttpsub_requestlocation-string_or_hashnil) for usage.
+See [Nginx::Async::HTTP#sub_request](#nginxasynchttpsub_requestlocation-querynil-method-nil-body-nil-headers-nil) for usage.
 
 # Nginx::Async::HTTP::Response Class
 
 Response class returned from Nginx::Async::last_response.
-See [Nginx::Async::HTTP#sub_request](#nginxasynchttpsub_requestlocation-string_or_hashnil) for usage.
+See [Nginx::Async::HTTP#sub_request](#nginxasynchttpsub_requestlocation-querynil-method-nil-body-nil-headers-nil) for usage.
 
 ## Instance Methods
 
 ### Nginx::Async::HTTP::Response#body -> string
 
 Returns the response body of the last sub request. 
-See [Nginx::Async::HTTP#sub_request](#nginxasynchttpsub_requestlocation-string_or_hashnil) for usage.
+See [Nginx::Async::HTTP#sub_request](#nginxasynchttpsub_requestlocation-querynil-method-nil-body-nil-headers-nil) for usage.
 
 ### Nginx::Async::HTTP::Response#headers -> hash
 
 Returns the response headers of the last sub request. 
-See [Nginx::Async::HTTP#sub_request](#nginxasynchttpsub_requestlocation-string_or_hashnil) for usage.
+See [Nginx::Async::HTTP#sub_request](#nginxasynchttpsub_requestlocation-querynil-method-nil-body-nil-headers-nil) for usage.
 
 ### Nginx::Async::HTTP::Response#status -> integer
 
 Returns the HTTP response status of the last sub request. 
 When the sub request ended before a response header (an upstream that could not be connected to or did not answer within `proxy_read_timeout`, nginx's own `return 404`/`301`/`503`, a handler that raised or returned a status), this is the status nginx finalized it with (200, the finalization status from 100 up, or 500), and the body is empty (since v3.0.0 and v2.7.18; before, the status was 0).
-See [Nginx::Async::HTTP#sub_request](#nginxasynchttpsub_requestlocation-string_or_hashnil) for usage.
+See [Nginx::Async::HTTP#sub_request](#nginxasynchttpsub_requestlocation-querynil-method-nil-body-nil-headers-nil) for usage.
 
 # RACK Compatible API
 

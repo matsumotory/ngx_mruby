@@ -712,6 +712,38 @@ void ngx_mrb_reject_control_chars(mrb_state *mrb, const u_char *data, size_t len
   }
 }
 
+ngx_uint_t ngx_mrb_is_token(const u_char *data, size_t len)
+{
+  // one bit for each byte: the letters, the digits and !#$%&'*+-.^_`|~
+  static const uint32_t tchar[] = {
+      0x00000000, /* control characters */
+      0x03ff6cfa, /* 0x20 to 0x3f */
+      0xc7fffffe, /* 0x40 to 0x5f */
+      0x57ffffff, /* 0x60 to 0x7f */
+      0x00000000, 0x00000000, 0x00000000, 0x00000000,
+  };
+  size_t i;
+
+  for (i = 0; i < len; i++) {
+    if (!(tchar[data[i] >> 5] & (1U << (data[i] & 0x1f)))) {
+      return 0;
+    }
+  }
+  return len > 0;
+}
+
+ngx_uint_t ngx_mrb_is_field_value(const u_char *data, size_t len)
+{
+  size_t i;
+
+  for (i = 0; i < len; i++) {
+    if ((data[i] < 0x20 && data[i] != '\t') || data[i] == 0x7f) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
 /* Return (without raising) an ArgumentError for a request-arguments value that
  * holds a CR, an LF or a NUL. The mruby_set $args paths run where mrb->jmp can
  * be NULL (see ngx_mrb_set_var_target_is_args), so they cannot raise; the

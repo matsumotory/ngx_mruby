@@ -973,6 +973,350 @@ static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, voi
   return rc;
 }
 
+/*
+ * The options method:, body: and headers: of Nginx::Async::HTTP.sub_request
+ * (docs/proposals/archive/sub-request-options.md). A subrequest of a call
+ * with options carries what the call gives, and no header and no body of the
+ * client's request. ngx_mrb_async_http_prepare_options checks the options and
+ * allocates everything from them before the subrequest is posted, and raises
+ * for a mistake; ngx_mrb_async_http_set_options then only assigns the fields
+ * of the subrequest, which nginx runs after the handler returns.
+ */
+
+// A method that method: takes. The name is static, so that r->method_name
+// needs no allocation and no name of a script reaches a request line;
+// has_content is set for the methods whose request sends Content-Length: 0
+// without a body (section 8.6 of RFC 9110).
+typedef struct {
+  ngx_str_t name;
+  ngx_uint_t method;
+  ngx_uint_t has_content;
+} ngx_mrb_async_http_method_t;
+
+static const ngx_mrb_async_http_method_t ngx_mrb_async_http_methods[] = {
+    {ngx_string("GET"), NGX_HTTP_GET, 0},           {ngx_string("POST"), NGX_HTTP_POST, 1},
+    {ngx_string("PUT"), NGX_HTTP_PUT, 1},           {ngx_string("PATCH"), NGX_HTTP_PATCH, 1},
+    {ngx_string("DELETE"), NGX_HTTP_DELETE, 0},     {ngx_string("HEAD"), NGX_HTTP_HEAD, 0},
+    {ngx_string("OPTIONS"), NGX_HTTP_OPTIONS, 0},   {ngx_string("MKCOL"), NGX_HTTP_MKCOL, 0},
+    {ngx_string("COPY"), NGX_HTTP_COPY, 0},         {ngx_string("MOVE"), NGX_HTTP_MOVE, 0},
+    {ngx_string("PROPFIND"), NGX_HTTP_PROPFIND, 0}, {ngx_string("PROPPATCH"), NGX_HTTP_PROPPATCH, 0},
+    {ngx_string("LOCK"), NGX_HTTP_LOCK, 0},         {ngx_string("UNLOCK"), NGX_HTTP_UNLOCK, 0},
+};
+
+// What the options of a call give the subrequest. It lives on the stack of
+// ngx_mrb_async_http_sub_request; what it points to is in the request pool.
+typedef struct {
+  const ngx_mrb_async_http_method_t *method;
+  ngx_http_request_body_t *request_body;
+  ngx_http_variable_value_t *variables;
+  ngx_http_headers_in_t headers_in;
+} ngx_mrb_async_http_options_t;
+
+// The data of ngx_mrb_async_http_add_header
+typedef struct {
+  ngx_http_request_t *r;
+  ngx_http_headers_in_t *headers_in;
+} ngx_mrb_async_http_headers_t;
+
+/*
+ * Adds one field line to the header list of the subrequest, with the name and
+ * the value copied into the request pool, each with a terminating NUL as the
+ * headers that nginx parses have. A name that nginx keeps a field of
+ * ngx_http_headers_in_t for (Host, Cookie, Authorization) is put there as
+ * ngx_http_process_header_line does, chained for a repeated name, so that
+ * $http_cookie and the modules of nginx read it. The handlers of
+ * headers_in_hash are not called, because some of them finalize the request;
+ * an entry with the offset 0 (Proxy-Connection since nginx 1.31) has no
+ * field.
+ */
+static void ngx_mrb_async_http_push_header(mrb_state *mrb, ngx_mrb_async_http_headers_t *headers, mrb_value key,
+                                           ngx_str_t *name, mrb_value value)
+{
+  ngx_pool_t *pool = headers->r->pool;
+  ngx_http_core_main_conf_t *cmcf;
+  ngx_http_header_t *hh;
+  ngx_table_elt_t *h, **ph;
+  size_t len = (size_t)RSTRING_LEN(value);
+  u_char *p;
+
+  // the message names the header, not its value, which can be a credential
+  if (!ngx_mrb_is_field_value((const u_char *)RSTRING_PTR(value), len)) {
+    mrb_raisef(mrb, E_ARGUMENT_ERROR, "the value of the header %!v holds a control character", key);
+  }
+
+  h = ngx_list_push(&headers->headers_in->headers);
+  p = ngx_pnalloc(pool, 2 * (name->len + 1) + len + 1);
+  if (h == NULL || p == NULL) {
+    mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate a header of Nginx::Async::HTTP.sub_request");
+  }
+
+  h->key.data = p;
+  h->key.len = name->len;
+  p = ngx_cpymem(p, name->data, name->len);
+  *p++ = '\0';
+
+  h->lowcase_key = p;
+  h->hash = ngx_hash_strlow(p, name->data, name->len);
+  p += name->len;
+  *p++ = '\0';
+
+  h->value.data = p;
+  h->value.len = len;
+  p = ngx_cpymem(p, RSTRING_PTR(value), len);
+  *p = '\0';
+
+  h->next = NULL;
+
+  cmcf = ngx_http_get_module_main_conf(headers->r, ngx_http_core_module);
+  hh = ngx_hash_find(&cmcf->headers_in_hash, h->hash, h->lowcase_key, h->key.len);
+  if (hh != NULL && hh->offset != 0) {
+    ph = (ngx_table_elt_t **)((char *)headers->headers_in + hh->offset);
+    while (*ph != NULL) {
+      ph = &(*ph)->next;
+    }
+    *ph = h;
+  }
+}
+
+// One entry of headers:, for mrb_hash_foreach. No Ruby code runs here before
+// an error, so the Hash does not change during the iteration.
+static int ngx_mrb_async_http_add_header(mrb_state *mrb, mrb_value key, mrb_value value, void *data)
+{
+  ngx_mrb_async_http_headers_t *headers = data;
+  ngx_str_t name;
+  const char *p;
+  mrb_int i, len;
+
+  if (mrb_symbol_p(key)) {
+    p = mrb_sym_name_len(mrb, mrb_symbol(key), &len);
+  } else if (mrb_string_p(key)) {
+    p = RSTRING_PTR(key);
+    len = RSTRING_LEN(key);
+  } else {
+    mrb_raisef(mrb, E_TYPE_ERROR, "a header name of Nginx::Async::HTTP.sub_request is a String or a Symbol, not %T",
+               key);
+  }
+  name.data = (u_char *)p;
+  name.len = (size_t)len;
+
+  if (!ngx_mrb_is_token(name.data, name.len)) {
+    mrb_raisef(mrb, E_ARGUMENT_ERROR, "the header name %!v is not a token of RFC 9110", key);
+  }
+  if ((name.len == sizeof("Content-Length") - 1 &&
+       ngx_strncasecmp(name.data, (u_char *)"Content-Length", name.len) == 0) ||
+      (name.len == sizeof("Transfer-Encoding") - 1 &&
+       ngx_strncasecmp(name.data, (u_char *)"Transfer-Encoding", name.len) == 0)) {
+    mrb_raisef(mrb, E_ARGUMENT_ERROR, "the header %!v is set from body:, not from headers:", key);
+  }
+
+  if (mrb_nil_p(value)) {
+    return 0;
+  }
+  if (mrb_string_p(value)) {
+    ngx_mrb_async_http_push_header(mrb, headers, key, &name, value);
+    return 0;
+  }
+  if (!mrb_array_p(value)) {
+    mrb_raisef(mrb, E_TYPE_ERROR, "the value of the header %!v is a String, an Array of Strings or nil, not %T", key,
+               value);
+  }
+  for (i = 0; i < RARRAY_LEN(value); i++) {
+    if (!mrb_string_p(RARRAY_PTR(value)[i])) {
+      mrb_raisef(mrb, E_TYPE_ERROR, "a value in the Array of the header %!v is a String, not %T", key,
+                 RARRAY_PTR(value)[i]);
+    }
+    ngx_mrb_async_http_push_header(mrb, headers, key, &name, RARRAY_PTR(value)[i]);
+  }
+
+  return 0;
+}
+
+static const ngx_mrb_async_http_method_t *ngx_mrb_async_http_find_method(mrb_state *mrb, mrb_value method)
+{
+  ngx_uint_t i;
+
+  if (mrb_nil_p(method)) {
+    return &ngx_mrb_async_http_methods[0]; // GET
+  }
+  if (!mrb_string_p(method)) {
+    mrb_raisef(mrb, E_TYPE_ERROR, "method: of Nginx::Async::HTTP.sub_request is a String, not %T", method);
+  }
+
+  for (i = 0; i < sizeof(ngx_mrb_async_http_methods) / sizeof(ngx_mrb_async_http_methods[0]); i++) {
+    if (ngx_mrb_async_http_methods[i].name.len == (size_t)RSTRING_LEN(method) &&
+        ngx_memcmp(ngx_mrb_async_http_methods[i].name.data, RSTRING_PTR(method), RSTRING_LEN(method)) == 0) {
+      return &ngx_mrb_async_http_methods[i];
+    }
+  }
+
+  mrb_raisef(mrb, E_ARGUMENT_ERROR, "method: of Nginx::Async::HTTP.sub_request does not take %!v", method);
+  return NULL; // not reached
+}
+
+/*
+ * The variables of the subrequest, or NULL when the allocation fails. nginx
+ * gives a subrequest the array of its parent (r->variables, with one value
+ * for each element of cmcf->variables) and keeps the first value of a
+ * variable there. Shared, a variable of the request headers would have the
+ * value of the client's request in the subrequest, or that of the call in
+ * the client's request.
+ *
+ * - A changeable variable (those of set, mruby_set, mruby_variable, map and
+ *   auth_request_set, and the named captures) starts with the value that the
+ *   parent has at the call, so that the location can use what the
+ *   configuration and Ruby decided. nginx still computes one that is not
+ *   cacheable again where a directive uses it.
+ * - Any other variable has no value yet, and nginx computes it from the
+ *   subrequest. So does a variable that set gives under a name of nginx's
+ *   own families ($http_NAME, $cookie_NAME), whose element has the flags of
+ *   the family.
+ * - $request_id is not changeable, but with a value of its own a service
+ *   would log another id than the client's request has. The subrequest gets
+ *   that of the parent, which nginx computes here when nothing has used it
+ *   yet.
+ */
+static ngx_http_variable_value_t *ngx_mrb_async_http_copy_variables(ngx_http_request_t *r)
+{
+  ngx_http_mruby_main_conf_t *mmcf = ngx_http_get_module_main_conf(r, ngx_http_mruby_module);
+  ngx_http_core_main_conf_t *cmcf = ngx_http_get_module_main_conf(r, ngx_http_core_module);
+  ngx_http_variable_t *v = cmcf->variables.elts;
+  ngx_http_variable_value_t *variables, *id;
+  ngx_uint_t i;
+
+  variables = ngx_pcalloc(r->pool, cmcf->variables.nelts * sizeof(ngx_http_variable_value_t));
+  if (variables == NULL) {
+    return NULL;
+  }
+
+  for (i = 0; i < cmcf->variables.nelts; i++) {
+    if (v[i].flags & NGX_HTTP_VAR_CHANGEABLE) {
+      variables[i] = r->variables[i];
+    }
+  }
+
+  if (mmcf->request_id_index != NGX_ERROR) {
+    id = ngx_http_get_indexed_variable(r, (ngx_uint_t)mmcf->request_id_index);
+    if (id == NULL) {
+      return NULL;
+    }
+    variables[mmcf->request_id_index] = *id;
+  }
+
+  return variables;
+}
+
+/*
+ * Checks the options (nil for one that the call omits) and fills o from them.
+ * Raises for a mistake and for a failed allocation; what it allocated until
+ * then stays in the request pool, unused.
+ */
+static void ngx_mrb_async_http_prepare_options(mrb_state *mrb, ngx_http_request_t *r, mrb_value method, mrb_value body,
+                                               mrb_value headers, ngx_mrb_async_http_options_t *o)
+{
+  ngx_mrb_async_http_headers_t data;
+  ngx_buf_t *b;
+  size_t len;
+  ngx_uint_t n;
+
+  o->method = ngx_mrb_async_http_find_method(mrb, method);
+
+  if (!mrb_nil_p(body) && !mrb_string_p(body)) {
+    mrb_raisef(mrb, E_TYPE_ERROR, "body: of Nginx::Async::HTTP.sub_request is a String, not %T", body);
+  }
+  if (!mrb_nil_p(headers) && !mrb_hash_p(headers)) {
+    mrb_raisef(mrb, E_TYPE_ERROR, "headers: of Nginx::Async::HTTP.sub_request is a Hash, not %T", headers);
+  }
+
+  // as ngx_http_alloc_request initializes headers_in; the list has its first
+  // part also without a header, so that a handler of the subrequest can add
+  // one
+  ngx_memzero(&o->headers_in, sizeof(ngx_http_headers_in_t));
+  o->headers_in.content_length_n = -1;
+  o->headers_in.keep_alive_n = -1;
+  n = mrb_nil_p(headers) ? 0 : (ngx_uint_t)mrb_hash_size(mrb, headers);
+  if (ngx_list_init(&o->headers_in.headers, r->pool, n > 0 ? n : 1, sizeof(ngx_table_elt_t)) != NGX_OK) {
+    mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate the headers of Nginx::Async::HTTP.sub_request");
+  }
+  if (n > 0) {
+    data.r = r;
+    data.headers_in = &o->headers_in;
+    mrb_hash_foreach(mrb, mrb_hash_ptr(headers), ngx_mrb_async_http_add_header, &data);
+  }
+
+  o->variables = ngx_mrb_async_http_copy_variables(r);
+  if (o->variables == NULL) {
+    mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate the variables of Nginx::Async::HTTP.sub_request");
+  }
+
+  o->request_body = NULL;
+  if (mrb_nil_p(body)) {
+    if (o->method->has_content) {
+      o->headers_in.content_length_n = 0;
+    }
+    return;
+  }
+
+  // One buffer in memory, whose start the upstream module goes back to when
+  // proxy_next_upstream sends the body again, and with last_buf set, as nginx
+  // sets it on the last buffer of a body that it read. An empty body has no
+  // buffer, because nginx logs an alert for a buffer of size 0.
+  len = (size_t)RSTRING_LEN(body);
+  o->headers_in.content_length_n = (off_t)len;
+  o->request_body = ngx_pcalloc(r->pool, sizeof(ngx_http_request_body_t));
+  if (o->request_body == NULL) {
+    mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate the body of Nginx::Async::HTTP.sub_request");
+  }
+  if (len == 0) {
+    return;
+  }
+
+  b = ngx_create_temp_buf(r->pool, len);
+  o->request_body->bufs = ngx_alloc_chain_link(r->pool);
+  if (b == NULL || o->request_body->bufs == NULL) {
+    mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate the body of Nginx::Async::HTTP.sub_request");
+  }
+  b->last = ngx_cpymem(b->last, RSTRING_PTR(body), len);
+  b->last_buf = 1;
+  o->request_body->buf = b;
+  o->request_body->bufs->buf = b;
+  o->request_body->bufs->next = NULL;
+}
+
+/*
+ * Sets the subrequest that ngx_http_subrequest made from the parent to what
+ * the options give. It only assigns, so nothing fails once the subrequest is
+ * posted.
+ *
+ * - The host that nginx matched the client's request with stays, for $host.
+ * - The list of headers was made in o, which ends with the call, so a last
+ *   that points to the part embedded there is moved to the one in sr.
+ * - discard_body says that the parent discards the client's body: the proxy
+ *   module would send Content-Length: 0 before the body of the call.
+ * - header_only, for a HEAD: nginx's header filter sets it only for the main
+ *   request, and without it a location that serves files gives the body, and
+ *   the Content-Length of a HEAD response counts against
+ *   subrequest_output_buffer_size. The auth_request and mirror modules set
+ *   it on their subrequests as well.
+ */
+static void ngx_mrb_async_http_set_options(ngx_http_request_t *sr, ngx_mrb_async_http_options_t *o)
+{
+  ngx_str_t server = sr->headers_in.server;
+
+  sr->method = o->method->method;
+  sr->method_name = o->method->name;
+  sr->header_only = o->method->method == NGX_HTTP_HEAD;
+
+  sr->headers_in = o->headers_in;
+  sr->headers_in.server = server;
+  if (sr->headers_in.headers.last == &o->headers_in.headers.part) {
+    sr->headers_in.headers.last = &sr->headers_in.headers.part;
+  }
+
+  sr->variables = o->variables;
+  sr->request_body = o->request_body;
+  sr->discard_body = 0;
+}
+
 static mrb_value ngx_mrb_async_http_sub_request(mrb_state *mrb, mrb_value self)
 {
   ngx_http_request_t *r, *sr;
@@ -982,11 +1326,19 @@ static mrb_value ngx_mrb_async_http_sub_request(mrb_state *mrb, mrb_value self)
   ngx_http_mruby_ctx_t *ctx;
   ngx_http_mrb_fiber_t *f;
   ngx_mrb_exec_t *exec;
-  mrb_value path, query_params;
+  mrb_value path, query_params, method, body, headers;
+  ngx_mrb_async_http_options_t options;
   ngx_str_t *args = NULL;
-  int argc;
+  mrb_int argc;
 
-  argc = mrb_get_args(mrb, "S|S", &path, &query_params);
+  // __sub_request(location, query = nil) or, for a call with options,
+  // __sub_request(location, query, method, body, headers), with nil for what
+  // the call omits
+  query_params = method = body = headers = mrb_nil_value();
+  argc = mrb_get_args(mrb, "S|oooo", &path, &query_params, &method, &body, &headers);
+  if (!mrb_nil_p(query_params)) {
+    mrb_ensure_string_type(mrb, query_params);
+  }
 
   exec = ngx_mrb_async_request(mrb, "Nginx::Async::HTTP.sub_request");
   r = exec->on;
@@ -1021,7 +1373,7 @@ static mrb_value ngx_mrb_async_http_sub_request(mrb_state *mrb, mrb_value self)
   }
   ngx_memcpy(uri->data, RSTRING_PTR(path), uri->len);
 
-  if (argc == 2) {
+  if (!mrb_nil_p(query_params)) {
     /* The query becomes the subrequest's arguments, which nginx appends to the
      * request line it sends to an upstream, a CRLF-delimited line, so a CR, an
      * LF or a NUL in it is rejected before it is stored. */
@@ -1041,6 +1393,10 @@ static mrb_value ngx_mrb_async_http_sub_request(mrb_state *mrb, mrb_value self)
     }
   }
 
+  if (argc > 2) {
+    ngx_mrb_async_http_prepare_options(mrb, r, method, body, headers, &options);
+  }
+
   f = ngx_http_mrb_fiber_prepare_wait(mrb, r, ctx);
 
   actx->uri = uri;
@@ -1056,6 +1412,13 @@ static mrb_value ngx_mrb_async_http_sub_request(mrb_state *mrb, mrb_value self)
 
   if (ngx_http_subrequest(r, actx->uri, args, &sr, ps, NGX_HTTP_SUBREQUEST_IN_MEMORY) != NGX_OK) {
     mrb_raise(mrb, E_RUNTIME_ERROR, "ngx_http_subrequest failed for http_sub_rquest method");
+  }
+
+  if (argc > 2) {
+    ngx_mrb_async_http_set_options(sr, &options);
+    ctx->sub_response_more = 1;
+
+    return self;
   }
 
   /* Make the subrequest a body-less GET. ngx_http_subrequest sets its method
@@ -1152,6 +1515,6 @@ void ngx_mrb_async_class_init(mrb_state *mrb, struct RClass *class)
   mrb_define_class_method(mrb, class_async, "__abandon_wait", ngx_mrb_async_abandon_wait, MRB_ARGS_NONE());
 
   class_async_http = mrb_define_class_under(mrb, class_async, "HTTP", mrb->object_class);
-  mrb_define_class_method(mrb, class_async_http, "__sub_request", ngx_mrb_async_http_sub_request, MRB_ARGS_ARG(1, 1));
+  mrb_define_class_method(mrb, class_async_http, "__sub_request", ngx_mrb_async_http_sub_request, MRB_ARGS_ARG(1, 4));
   mrb_define_class_method(mrb, class_async_http, "last_response", ngx_mrb_async_http_last_response, MRB_ARGS_NONE());
 }

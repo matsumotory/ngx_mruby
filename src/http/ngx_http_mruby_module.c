@@ -46,6 +46,7 @@ static char *ngx_http_mruby_merge_loc_conf(ngx_conf_t *cf, void *parent, void *c
 static ngx_int_t ngx_http_mruby_preinit(ngx_conf_t *cf);
 static ngx_int_t ngx_http_mruby_init(ngx_conf_t *cf);
 static ngx_int_t ngx_http_mruby_handler_init(ngx_http_core_main_conf_t *cmcf, ngx_http_mruby_main_conf_t *mmcf);
+static ngx_int_t ngx_http_mruby_init_module(ngx_cycle_t *cycle);
 static ngx_int_t ngx_http_mruby_init_worker(ngx_cycle_t *cycle);
 static void ngx_http_mruby_exit_worker(ngx_cycle_t *cycle);
 
@@ -266,7 +267,7 @@ ngx_module_t ngx_http_mruby_module = {NGX_MODULE_V1,
                                       ngx_http_mruby_commands,    /* module directives */
                                       NGX_HTTP_MODULE,            /* module type */
                                       NULL,                       /* init master */
-                                      NULL,                       /* init module */
+                                      ngx_http_mruby_init_module, /* init module */
                                       ngx_http_mruby_init_worker, /* init process */
                                       NULL,                       /* init thread */
                                       NULL,                       /* exit thread */
@@ -307,6 +308,7 @@ static void *ngx_http_mruby_create_main_conf(ngx_conf_t *cf)
   mmcf->init_code = NGX_CONF_UNSET_PTR;
   mmcf->init_worker_code = NGX_CONF_UNSET_PTR;
   mmcf->exit_worker_code = NGX_CONF_UNSET_PTR;
+  mmcf->request_id_index = NGX_ERROR;
 
   rc = ngx_http_mruby_shared_state_init(cf, mmcf->state);
   if (rc == NGX_ERROR) {
@@ -596,6 +598,32 @@ static ngx_int_t ngx_http_mruby_init(ngx_conf_t *cf)
 
   if (mmcf->init_code != NGX_CONF_UNSET_PTR) {
     return ngx_mrb_run_conf(cf, mmcf->state, mmcf->init_code, NGX_MRB_EXEC_INIT, NULL);
+  }
+
+  return NGX_OK;
+}
+
+// Runs once for each configuration, before the workers start. nginx gives the
+// variables their index after the postconfiguration of the modules
+// (ngx_http_variables_init_vars), so the index is not known there.
+static ngx_int_t ngx_http_mruby_init_module(ngx_cycle_t *cycle)
+{
+  static ngx_str_t name = ngx_string("request_id");
+  ngx_http_mruby_main_conf_t *mmcf;
+  ngx_http_core_main_conf_t *cmcf;
+  ngx_http_variable_t *v;
+
+  mmcf = ngx_http_cycle_get_module_main_conf(cycle, ngx_http_mruby_module);
+
+  /* the configuration has no http {} block */
+  if (mmcf == NULL) {
+    return NGX_OK;
+  }
+
+  cmcf = ngx_http_cycle_get_module_main_conf(cycle, ngx_http_core_module);
+  v = ngx_hash_find(&cmcf->variables_hash, ngx_hash_key(name.data, name.len), name.data, name.len);
+  if (v != NULL && (v->flags & NGX_HTTP_VAR_INDEXED)) {
+    mmcf->request_id_index = (ngx_int_t)v->index;
   }
 
   return NGX_OK;

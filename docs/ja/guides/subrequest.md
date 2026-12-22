@@ -24,4 +24,5 @@ response: test/html/guide_subrequest.response
 - `sub_request`は、post_read、server rewrite、rewrite、access、contentの各ハンドラで使えます。`mruby_set`のハンドラ、logハンドラ、出力のフィルタではnginxが待てないため、`RuntimeError`になります。
 - locationのupstreamが応答しなかったときのように、サブリクエストがレスポンスのヘッダの前に終わると、`status`はnginxがサブリクエストを終えたときのステータスになり、ボディは空です。ボディを読む前に`status`を確かめてください。
 - サブリクエストのレスポンスのボディはメモリに置かれます。小さなレスポンスに使い、大きなレスポンスの中継には使わないでください。
+- この呼び出しは、クライアントのリクエストのヘッダを付けたGETです。メソッド、ボディ、ヘッダを自分で決めて送る方法は、[ハンドラからHTTPのAPIを呼ぶ](http-api.md)にあります。
 - ハンドラが待ってから再開する仕組みは、[ブロックせずに待つ](../concepts/async.md)にあります。

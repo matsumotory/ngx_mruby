@@ -1188,7 +1188,7 @@ Apple siliconでは、これが`arm64`のセルです。`amd64`のセルは、`-
 
 ### 何を測るか
 
-HTTPでは、ソークのkeep-aliveのシナリオ、`match`、下の「性能の比較に入れたshared dictを使うシナリオ」の`dict_*`、下のエージェントプロキシのシナリオ、下の「性能の比較に入れた最初のバイトまでのタイムアウトのシナリオ」の`peer_hook_*`と`first_byte_*`、下の「性能の比較に入れたJSONのボディの読み取りのシナリオ」の`json_read_*`、下の「性能の比較に入れたSSEのイベントフィルタのシナリオ」の`event_*`、下の「性能の比較に入れたレスポンスボディの読み取りのシナリオ」の`body_*`を測ります。ソークのkeep-aliveのシナリオは`hello`、`headers`、`var`、`filter`、`sleep`、`sub_request`、`file`です。`match`は、パスを正規表現と1回マッチさせ、`$1`を出力するcontentハンドラです。ソークのテストは、`SOAK_SCENARIOS`で指定したときだけ`match`を実行します。
+HTTPでは、ソークのkeep-aliveのシナリオ、`match`、`sub_request_post`、下の「性能の比較に入れたshared dictを使うシナリオ」の`dict_*`、下のエージェントプロキシのシナリオ、下の「性能の比較に入れた最初のバイトまでのタイムアウトのシナリオ」の`peer_hook_*`と`first_byte_*`、下の「性能の比較に入れたJSONのボディの読み取りのシナリオ」の`json_read_*`、下の「性能の比較に入れたSSEのイベントフィルタのシナリオ」の`event_*`、下の「性能の比較に入れたレスポンスボディの読み取りのシナリオ」の`body_*`を測ります。ソークのkeep-aliveのシナリオは`hello`、`headers`、`var`、`filter`、`sleep`、`sub_request`、`file`です。`match`は、パスを正規表現と1回マッチさせ、`$1`を出力するcontentハンドラです。`sub_request_post`は、`Nginx::Async::HTTP.sub_request`に`method:`、`body:`、`headers:`を渡すrewriteハンドラです。2つ目のserverへプロキシするlocationに、2 KBの`POST`を2つのヘッダと一緒に送ります。ソークのテストは、`SOAK_SCENARIOS`で指定したときだけ、この2つを実行します。
 
 TCPでは`stream_sleep`を測ります。`disconnect`は測りません。
 
@@ -1237,7 +1237,7 @@ GCが動くと、残りの部分のコストも変わります。スイープが
 | `auth` | `proxy_plain_2k`のリクエストをサーバの`auth.agent.test`へ送る。このサーバのserver rewriteハンドラの`agent_auth.rb`が、クライアントのキーを探し、upstreamの認証情報を差し替える | ハンドラ1つ | `ngx_http_log_request` (1) |
 | `route_json_2k`, `route_json_64k` | `proxy_plain_*`のリクエストを`/v1/route`へ送る。そのaccessハンドラの`agent_route.rb`が、`JSON.parse`でボディをパースし、`proxy_pass http://$agent_backend`のupstreamブロックを選んで設定する | ハンドラ1つ | `ngx_http_log_request` (1) |
 | `ruby_call_1`, `ruby_call_10` | `mruby_set_code`の変数を1つか10個持ち、`return 200`で応答するlocationへのGET。upstreamは無し | 1回か10回のハンドラの呼び出し | `ngx_http_mruby_set_inline_handler` (1か10) |
-| `hello`, `headers`, `var`, `filter`, `sleep`, `sub_request`, `file`, `match` | `test/soak/nginx.conf`のlocationへのGET。`match`のlocationは「callgrindで性能を比べる」の「何を測るか」に、ほかのlocationは「メモリのソークテスト」にある。モックは無し | ハンドラかフィルタ1つ | `ngx_mrb_start_fiber` (1) |
+| `hello`, `headers`, `var`, `filter`, `sleep`, `sub_request`, `sub_request_post`, `file`, `match` | `test/soak/nginx.conf`のlocationへのGET。`sub_request_post`と`match`のlocationは「callgrindで性能を比べる」の「何を測るか」に、ほかのlocationは「メモリのソークテスト」にある。モックは無し | ハンドラかフィルタ1つ | `ngx_mrb_start_fiber` (1) |
 
 `test/soak/nginx.conf`のシナリオは、`ngx_mrb_start_fiber`の呼び出しを数えます。ハンドラやフィルタのRubyのコードを実行する`ngx_mrb_run`は、実行のたびにfiberを1つ始めます。ほかに`ngx_mrb_start_fiber`を呼ぶものはありません。これらのシナリオが`ngx_mrb_run`を数えないのは、callgrindがその呼び出しをどのビルドでも同じようには記録しないからです。2026年10月4日に`next`の`45c9e52`をaarch64でビルドしたものでは、callgrindは、リクエストごとに`ngx_mrb_run`の2つ目の呼び出しを記録しました。`filter`では、`ngx_mrb_run`から`ngx_mrb_run'2`への呼び出しとして記録し、この呼び出しは1回と数えます。ほかの6つのシナリオでは、`ngx_mrb_http_get_module_ctx.part.0`から`ngx_mrb_run'2`への呼び出しとして記録しました。`ngx_mrb_http_get_module_ctx`は`ngx_mrb_run`を呼ばないにもかかわらず、そう記録しました。そのため、6つのシナリオのウィンドウにはリクエストごとに2回の呼び出しが入り、チェックに失敗しました。`ngx_mrb_start_fiber`の呼び出しは、7つのすべてで、リクエストごとに1回と記録しました。CIのランナーで動かしたx86_64のビルドと同じです。
 

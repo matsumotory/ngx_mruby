@@ -2988,8 +2988,11 @@ code of nginx, ngx_mruby, mruby and the C library does for a request.
 The HTTP scenarios are those of the soak test that use keep-alive clients:
 `hello`, `headers`, `var`, `filter`, `sleep`, `sub_request` and `file` (see
 the table in "Soak test for memory"), `match`, a content handler that matches
-the path with a regular expression once and writes `$1` (the soak test runs
-it only when `SOAK_SCENARIOS` names it), the `dict_*` scenarios of "Shared
+the path with a regular expression once and writes `$1`, `sub_request_post`,
+a rewrite handler that calls `Nginx::Async::HTTP.sub_request` with `method:`,
+`body:` (a `POST` of 2 KB) and `headers:` (two), to a location that proxies
+to the second server (the soak test runs these two only when
+`SOAK_SCENARIOS` names them), the `dict_*` scenarios of "Shared
 dictionary scenarios in the comparison" below, the agent proxy scenarios of "Agent
 proxy scenarios" below, the `peer_hook_*` and `first_byte_*` scenarios of
 "First-byte deadline scenarios in the comparison" below, the `json_read_*`
@@ -3129,7 +3132,7 @@ front of the mock LLM (see "Mock LLM upstream"), with `test/soak/nginx.agent.con
 (see "Agent proxy scenarios" in the soak section). The scenarios without
 Ruby are the baselines of the scenarios of the same shape, so that the
 difference between the two is what the Ruby adds. The last row of the table
-is the eight scenarios of `test/soak/nginx.conf`, for their request
+is the nine scenarios of `test/soak/nginx.conf`, for their request
 function.
 
 | Scenario | Request and answer | Ruby per request | Request function (calls per request) |
@@ -3140,7 +3143,7 @@ function.
 | `auth` | `proxy_plain_2k` to the server `auth.agent.test`, whose server rewrite handler `agent_auth.rb` looks up the client key and sets the upstream credential | 1 handler | `ngx_http_log_request` (1) |
 | `route_json_2k`, `route_json_64k` | `proxy_plain_*` to `/v1/route`, whose access handler `agent_route.rb` parses the body with `JSON.parse` and sets the upstream block for `proxy_pass http://$agent_backend` | 1 handler | `ngx_http_log_request` (1) |
 | `ruby_call_1`, `ruby_call_10` | GET of a location with 1 or 10 `mruby_set_code` variables and `return 200`; no upstream | 1 or 10 calls | `ngx_http_mruby_set_inline_handler` (1 or 10) |
-| `hello`, `headers`, `var`, `filter`, `sleep`, `sub_request`, `file`, `match` | GET of the locations of `test/soak/nginx.conf` (the table in "Soak test for memory", and for `match` "What it measures" of "Performance comparison with callgrind"); no mock | 1 handler or filter | `ngx_mrb_start_fiber` (1) |
+| `hello`, `headers`, `var`, `filter`, `sleep`, `sub_request`, `sub_request_post`, `file`, `match` | GET of the locations of `test/soak/nginx.conf` (the table in "Soak test for memory", and for `sub_request_post` and `match` "What it measures" of "Performance comparison with callgrind"); no mock | 1 handler or filter | `ngx_mrb_start_fiber` (1) |
 
 The scenarios of `test/soak/nginx.conf` count `ngx_mrb_start_fiber`:
 `ngx_mrb_run`, which runs the Ruby code of a handler or filter, starts one

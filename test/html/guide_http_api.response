@@ -1,0 +1,4 @@
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{"path":"/documents/42","subject":"agent-7","authorization":""}
