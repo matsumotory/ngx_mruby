@@ -4,11 +4,6 @@ mruby:
   release_no: 40101
 builds:
   host:
-    https://github.com/mattn/mruby-json.git:
-      url: https://github.com/mattn/mruby-json.git
-      branch: master
-      commit: b9871a463a1c7b7c81a3100aa128a17539ad7e53
-      version: 0.0.0
     https://github.com/matsumotory/mruby-userdata.git:
       url: https://github.com/matsumotory/mruby-userdata.git
       branch: master
@@ -60,8 +55,3 @@ builds:
       branch: master
       commit: dbc7605ea83260a0a014101faa51bfb953100a13
       version: 0.0.1
-    https://github.com/mattn/mruby-json.git:
-      url: https://github.com/mattn/mruby-json.git
-      branch: master
-      commit: b9871a463a1c7b7c81a3100aa128a17539ad7e53
-      version: 0.0.0

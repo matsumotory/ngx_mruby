@@ -6,7 +6,7 @@
 # http {} and in stream {}. Only the signature of a request, whose values
 # src/http/ngx_http_mruby_request.c gives, is for http {} alone.
 #
-# It calls JSON.parse of mattn/mruby-json, which the default build has: a
+# It calls JSON.parse of mrbgems/mruby-json, which the default build has: a
 # build_config.rb of your own that takes this gem takes that one as well.
 MRuby::Gem::Specification.new('mruby-ngx-signature') do |spec|
   spec.license = 'MIT'

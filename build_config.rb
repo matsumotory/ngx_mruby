@@ -137,7 +137,10 @@ MRuby::Build.new('host') do |conf|
   # iij/mruby-process and iij/mruby-dir. Digest and SecureRandom come from
   # the gems in mrbgems/ below, in place of iij/mruby-digest and
   # monochromegane/mruby-secure-random.
-  conf.gem github: 'mattn/mruby-json'
+  # mattn/mruby-json at a fixed commit, with the fixes that
+  # mrbgems/mruby-json/README.md lists. build_config.rb.lock has no entry for
+  # it.
+  conf.gem './mrbgems/mruby-json'
   # mattn/mruby-onig-regexp with the onigmo that carries the Ruby regexp
   # security fixes (CVE-2026-110264, CVE-2026-89078), built from
   # mrbgems/mruby-onig-regexp in place of GitHub
@@ -234,7 +237,8 @@ MRuby::Build.new('test') do |conf|
   # mattn/mruby-http with the http_parser that has the fix for CVE-2020-8287
   # (mrbgems/mruby-http/README.md). The default build does not take it.
   conf.gem './mrbgems/mruby-http'
-  conf.gem github: 'mattn/mruby-json'
+  # as in the host build
+  conf.gem './mrbgems/mruby-json'
 
   # The core gems listed at the top of this file (ENV comes from mruby-env),
   # without Process and Signal: the test client has never had Process, and
