@@ -360,13 +360,14 @@ If the trial fails, check these before changing configuration:
 | Script cannot be opened or a Ruby exception occurs | Read `$RUN_DIR/logs/error.log`; check the absolute file path, permissions and Ruby code. |
 | curl does not return the expected body | Check `nginx -t`, the exact URL/port and the error log; a connection success alone is not verification. |
 
-Validation of this walkthrough on 2026-12-11: ngx_mruby `v2.7.2`, nginx
+Validation of this walkthrough on 2026-12-23: ngx_mruby `v2.8.2`, nginx
 1.31.11 (the upstream `release-1.31.11` git tag, selected through
-`NGINX_SRC_ENV`), Ubuntu 22.04 aarch64, GCC 11.4.0 and Ruby 3.0.2/rake
-13.0.6. The static build with four compiler jobs plus `make install`, both HTTP responses
+`NGINX_SRC_ENV`), in an ubuntu:22.04 container on linux/arm64, with GCC 11.4.0
+and Ruby 3.0.2/rake 13.0.6. The commands of the prerequisites, section 1, the
+first block of 3-A and section 5 were taken from this page and run as written,
+as an ordinary user. The static build and `make install`, both HTTP responses
 (status, explicit content type and 16-byte body), configuration validation,
-reload and quit passed. The script was extracted from section 5, not
-rewritten for the test. The custom-prefix, direct-nginx, dynamic and custom
+reload and quit passed. The custom-prefix, direct-nginx, dynamic and custom
 OpenSSL alternatives above are configuration guidance, not additional
 executed results from that run.
 
