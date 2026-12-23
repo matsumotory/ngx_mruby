@@ -491,6 +491,49 @@ end
   end
 end
 
+# A header filter that sends the request to another location in place of the
+# 101: the client gets the response of that location with its own status line,
+# and the connection closes after it, as after a status of the filter.
+[
+  ['/status/target/return', '', 'HTTP/1.1 200 OK', 'target'],
+  ['/status/target/denied', '', 'HTTP/1.1 403 Forbidden', 'denied'],
+  ['/status/target/handler', '', 'HTTP/1.1 200 OK', 'target'],
+  ['/status/target/upstream', '', 'HTTP/1.1 200 OK', 'upstream!'],
+  ['/status/target/denied', "X-Status: 0\r\n", 'HTTP/1.1 403 Forbidden', 'denied'],
+].each do |target, set, expected_line, expected_body|
+  ['/status/header_filter/switch', '/status/header_filter/switch_length'].each do |path|
+    t.assert('response framing', "#{path} with a redirect to #{target}#{' after Nginx::OK' unless set.empty?}") do
+      headers = "#{set}X-Target: #{target}\r\n"
+      status, _ms, raw, _methods = framing_exchange(['GET', path, FRAMING_UPGRADE + headers])
+      responses, rest = framing_split(raw, ['GET'])
+      line, fields, body = responses[0]
+      t.assert_equal 'EOF', status
+      t.assert_equal expected_line, line
+      t.assert_equal expected_body.bytesize.to_s, fields['content-length']
+      t.assert_equal 'close', fields['connection']
+      t.assert_equal expected_body, body
+      t.assert_equal '', rest
+
+      first = framing_next_through_front(t, path, "Upgrade: x\r\n" + headers, 'GET', '', false)
+      t.assert_equal expected_line, first[0]
+      t.assert_equal expected_body, first[2]
+    end
+  end
+end
+
+# A value below 200 before the redirect is no status, and the status line of a
+# response without a body does not stay for the one of the other location.
+['no_content', 'not_modified', 'not_modified_length'].each do |from|
+  ['', "X-Status: 0\r\n", "X-Status: -5\r\n"].each do |set|
+    t.assert('response framing', "a redirect in place of /#{from}#{", after #{set.strip}" unless set.empty?}") do
+      line, fields, body = framing_first(t, 'GET', "/status/header_filter/#{from}", "#{set}X-Target: /status/target/return\r\n")
+      t.assert_equal 'HTTP/1.1 200 OK', line
+      t.assert_equal '6', fields['content-length']
+      t.assert_equal 'target', body
+    end
+  end
+end
+
 t.assert('response framing', 'an exception in the header filter for a 101') do
   headers = "X-Status: raise\r\n"
   status, _ms, raw, _methods = framing_exchange(['GET', '/status/header_filter/switch', FRAMING_UPGRADE + headers])
@@ -517,9 +560,10 @@ end
 # The same for the 200 to CONNECT, with an nginx that has tunnel_pass.
 if File.exist?(File.join(ENV['NGINX_INSTALL_DIR'], 'conf', 'conf.d', '131-response-framing-tunnel.conf'))
   [[nil, 'HTTP/1.1 200 OK', "HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\nupstream!"],
-   ['403', 'HTTP/1.1 403 Forbidden', '']].each do |set, expected_line, expected_after|
-    t.assert('response framing', "CONNECT with #{set ? "the status #{set}" : 'no status'} from the header filter") do
-      payload = "CONNECT localhost:443 HTTP/1.1\r\nHost: localhost:443\r\n#{"X-Status: #{set}\r\n" if set}\r\n" \
+   ['X-Status: 403', 'HTTP/1.1 403 Forbidden', ''],
+   ['X-Target: /target/denied', 'HTTP/1.1 403 Forbidden', 'denied']].each do |set, expected_line, expected_after|
+    t.assert('response framing', "CONNECT with #{set || 'no status'} for the header filter") do
+      payload = "CONNECT localhost:443 HTTP/1.1\r\nHost: localhost:443\r\n#{"#{set}\r\n" if set}\r\n" \
                 "GET /ok HTTP/1.1\r\nHost: localhost\r\n\r\n"
       out = `ruby ./test/t/cases/_response_framing_client.rb #{payload.unpack('H*')[0]} tunnel`.chomp
       status, _ms, hex = out.split(':', 3)
@@ -527,7 +571,8 @@ if File.exist?(File.join(ENV['NGINX_INSTALL_DIR'], 'conf', 'conf.d', '131-respon
       t.assert_equal 'EOF', status
       t.assert_equal expected_line, head.to_s.split("\r\n")[0]
       t.assert_equal expected_after, after
-      t.assert_equal set ? '0' : nil, framing_field(head, 'content-length')
+      t.assert_equal set ? expected_after.bytesize.to_s : nil, framing_field(head, 'content-length')
+      t.assert_true set.nil? || framing_field(head, 'connection') == 'close'
     end
   end
 end
