@@ -112,6 +112,10 @@ typedef struct ngx_http_mruby_ctx_t {
   // set when ngx_http_mruby_body_filter has given the header of a response
   // without a known length to the next header filter
   unsigned header_passed : 1;
+  // set for a response that the slice module of nginx puts together from
+  // several parts, while the body filter collects them
+  // (ngx_http_mruby_read_slice)
+  unsigned body_slices : 1;
   // set when the body filter sent the response before the last buffer of
   // nginx came, which must not end the response a second time
   // (ngx_http_mruby_read_body_done)
