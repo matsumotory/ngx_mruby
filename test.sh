@@ -44,7 +44,11 @@ escape_spaces() {
 # http_realip changes the address of the client between two of them
 # (test/t/cases/client_address.rb), and with http_v2 a request can have a body
 # without a header that says so (test/t/cases/rack_env.rb).
-NGINX_DEFAULT_OPT="--with-debug --with-http_stub_status_module --with-http_ssl_module --with-http_auth_request_module --with-http_realip_module --with-http_v2_module --with-cc-opt=`escape_spaces "$NGINX_CC_OPT"`"
+# http_slice, http_dav, http_addition, http_sub and http_gunzip make or change
+# responses that the output filters of ngx_mruby run on
+# (test/t/cases/response_framing.rb).
+NGINX_FILTER_MODULES="--with-http_slice_module --with-http_dav_module --with-http_addition_module --with-http_sub_module --with-http_gunzip_module"
+NGINX_DEFAULT_OPT="--with-debug --with-http_stub_status_module --with-http_ssl_module --with-http_auth_request_module --with-http_realip_module --with-http_v2_module $NGINX_FILTER_MODULES --with-cc-opt=`escape_spaces "$NGINX_CC_OPT"`"
 if [ -n "`escape_spaces "$NGINX_LD_OPT"`" ]; then
     NGINX_DEFAULT_OPT="$NGINX_DEFAULT_OPT --with-ld-opt=`escape_spaces "$NGINX_LD_OPT"`"
 fi
