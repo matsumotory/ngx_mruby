@@ -66,22 +66,14 @@ module Kernel
     # that the script cannot get is an exception when the application reads
     # rack.input, so that it does not look like an empty one.
     def self.request_body r
+      if r.__body_unread?
+        raise "rack.input: nginx has not read the request body (mruby_enable_read_request_body on)"
+      end
       v = r.var
       body = v.request_body
       return body unless body.nil?
       if v.request_body_file
         raise "rack.input: the request body is larger than client_body_buffer_size, and nginx keeps it in a file"
-      end
-
-      # Once nginx has read the body, $content_length is the length of a
-      # chunked body as well.
-      length = v.content_length
-      return "" if length == "0"
-      # Over HTTP/2 and HTTP/3, nothing says that there is a body when nginx
-      # has not read it and the client sent no Content-Length.
-      unknown = r.protocol.to_s.start_with?("HTTP/2", "HTTP/3") && ["POST", "PUT", "PATCH"].include?(r.method)
-      if length || r.headers_in["Transfer-Encoding"] || unknown
-        raise "rack.input: nginx has not read the request body (mruby_enable_read_request_body on)"
       end
       ""
     end
