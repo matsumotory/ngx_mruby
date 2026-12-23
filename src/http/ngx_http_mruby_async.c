@@ -124,6 +124,22 @@ static ngx_flag_t ngx_mrb_handler_before_realip(ngx_http_mruby_handler_kind_t ki
   }
 }
 
+// Makes nginx evaluate $request_body and $request_body_file again at their next
+// use when it has kept "no value" of them. nginx keeps the value of a variable
+// that something in the configuration refers to, and "no value" is the value
+// of a time before nginx has read the body, or of a subrequest without a body,
+// which shares the variables of the request that made it.
+static void ngx_mrb_forget_missing_body(ngx_http_request_t *r, ngx_http_mruby_main_conf_t *mmcf)
+{
+  ngx_uint_t i;
+
+  for (i = 0; i < NGX_HTTP_MRUBY_BODY_VARIABLES; i++) {
+    if (mmcf->body_indexes[i] != NGX_ERROR && r->variables[mmcf->body_indexes[i]].not_found) {
+      ngx_http_mruby_forget_variable(r, mmcf->body_indexes[i]);
+    }
+  }
+}
+
 // The name of a handler that cannot wait, for messages.
 static const char *ngx_mrb_handler_kind_name(ngx_http_mruby_handler_kind_t kind)
 {
@@ -368,17 +384,9 @@ mrb_value ngx_mrb_run_fiber(mrb_state *mrb, mrb_value *fiber_proc, mrb_value *re
   ctx = ngx_mrb_http_get_module_ctx(mrb, r);
   ctx->fiber_proc = fiber_proc;
 
-  // A subrequest without a request body, of Nginx::Async::HTTP.sub_request or
-  // of nginx's auth_request, shares the variables of the request that made it.
-  // When something in it read $request_body, nginx has kept "no value", which
-  // is not the value of a request whose body has been read.
-  if (ctx->read_request_body_done && r == r->main) {
-    for (i = 0; i < NGX_HTTP_MRUBY_BODY_VARIABLES; i++) {
-      if (mmcf->body_indexes[i] != NGX_ERROR && r->variables[mmcf->body_indexes[i]].not_found) {
-        ngx_http_mruby_forget_variable(r, mmcf->body_indexes[i]);
-      }
-    }
-  }
+  // The set directive of nginx or a subrequest, for example, may have read the
+  // variables of the body before nginx had read it.
+  ngx_mrb_forget_missing_body(r, mmcf);
 
   // Nginx::Async reads the kind of the handler whose fiber runs now. The kind
   // that was set before comes back when this fiber ends or yields, so Ruby
@@ -415,9 +423,11 @@ mrb_value ngx_mrb_run_fiber(mrb_state *mrb, mrb_value *fiber_proc, mrb_value *re
   ngx_mrb_match_state_leave(mrb, ms, outer_ms, &handler_result);
   ctx->handler_kind = outer_kind;
 
-  // nginx keeps the value of a variable that something in the configuration
-  // refers to. The code may have read the address of the peer, which must not
-  // stay the value of $remote_addr after the realip module has run.
+  // What the code read must not stay the value for the rest of the request:
+  // proxy_pass, for example, may read the body after this handler, for the
+  // access log and for the handlers that do not wait for the body, and the
+  // realip module may replace the address of the peer.
+  ngx_mrb_forget_missing_body(r, mmcf);
   if (ngx_mrb_handler_before_realip(f->kind)) {
     for (i = 0; i < NGX_HTTP_MRUBY_ADDRESS_VARIABLES; i++) {
       ngx_http_mruby_forget_variable(r, mmcf->address_indexes[i]);
