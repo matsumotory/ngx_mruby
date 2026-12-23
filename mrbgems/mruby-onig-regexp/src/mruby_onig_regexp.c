@@ -295,12 +295,20 @@ static int
 onig_search_str(mrb_state* mrb, OnigRegex reg, mrb_value str, mrb_int pos, OnigRegion* region) {
   mrb_assert(mrb_string_p(str));
   OnigUChar const* str_ptr = (OnigUChar const*)RSTRING_PTR(str);
-  int const result = onig_search(reg, str_ptr, str_ptr + RSTRING_LEN(str),
-                                 str_ptr + pos, str_ptr + RSTRING_LEN(str), region, 0);
+  mrb_int const len = RSTRING_LEN(str);
+  int const result = onig_search(reg, str_ptr, str_ptr + len, str_ptr + pos, str_ptr + len, region, 0);
   if (result != ONIG_MISMATCH && result < 0) {
     char err[ONIG_MAX_ERROR_MESSAGE_LEN] = "";
     onig_error_code_to_str((OnigUChar*)err, result);
     mrb_raise(mrb, E_REGEXP_ERROR, err);
+  }
+  // When str ends inside of a character, onigmo can take the whole length of
+  // the character and end a match after the end of str.
+  if (region && result >= 0 && len > 0 && str_ptr[len - 1] >= 0x80) {
+    for (int i = 0; i < region->num_regs; ++i) {
+      if (region->beg[i] > len) { region->beg[i] = len; }
+      if (region->end[i] > len) { region->end[i] = len; }
+    }
   }
   return result;
 }
@@ -1115,7 +1123,7 @@ string_split(mrb_state* mrb, mrb_value self) {
   Data_Get_Struct(mrb, pattern, &mrb_onig_regexp_type, reg);
   mrb_value const match_value = create_onig_region(mrb, self, pattern);
   OnigRegion* const match = (OnigRegion*)DATA_PTR(match_value);
-  char *ptr = mrb_str_to_cstr(mrb, self);
+  char const* const ptr = RSTRING_PTR(self);
   mrb_int len = RSTRING_LEN(self);
   mrb_int start = 0, beg = 0, end = 0;
   mrb_int idx = 0, i = 0;
@@ -1126,11 +1134,7 @@ string_split(mrb_state* mrb, mrb_value self) {
   // When the method raises here, they keep the values that they had.
   while ((end = onig_search_str(mrb, reg, self, start, match)) >= 0) {
     if (start == end && match->beg[0] == match->end[0]) {
-      if (!ptr) {
-        mrb_ary_push(mrb, result, mrb_str_new_lit(mrb, ""));
-        break;
-      }
-      else if (last_null == 1) {
+      if (last_null == 1) {
         mrb_ary_push(mrb, result, onig_str_substr(mrb, self, beg, utf8len(ptr+beg, ptr+len)));
         beg = start;
       }
