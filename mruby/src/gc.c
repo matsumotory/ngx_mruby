@@ -241,7 +241,9 @@ struct RVALUE {
 typedef struct mrb_heap_page {
   RVALUE *freelist;
   struct mrb_heap_page *next;
-  struct mrb_heap_page *free_next;
+  struct mrb_heap_page *free_next; /* in the list free_heaps, while */
+  struct mrb_heap_page *free_prev; /* free_linked is set */
+  mrb_bool free_linked:1;
   mrb_bool old:1;
   mrb_bool region:1;             /* from contiguous region, not malloc */
   RVALUE objects[MRB_HEAP_PAGE_SIZE];
@@ -461,13 +463,32 @@ mrb_object_dead_p(mrb_state *mrb, struct RBasic *object)
   return is_dead(gc, object);
 }
 
+/* free_heaps lists the pages that have a free slot. */
+static void
+link_free_heap_page(mrb_gc *gc, mrb_heap_page *page)
+{
+  page->free_linked = TRUE;
+  page->free_prev = NULL;
+  page->free_next = gc->free_heaps;
+  if (gc->free_heaps) gc->free_heaps->free_prev = page;
+  gc->free_heaps = page;
+}
+
+static void
+unlink_free_heap_page(mrb_gc *gc, mrb_heap_page *page)
+{
+  if (page->free_prev) page->free_prev->free_next = page->free_next;
+  else gc->free_heaps = page->free_next;
+  if (page->free_next) page->free_next->free_prev = page->free_prev;
+  page->free_linked = FALSE;
+}
+
 static void
 link_heap_page(mrb_gc *gc, mrb_heap_page *page)
 {
   page->next = gc->heaps;
   gc->heaps = page;
-  page->free_next = gc->free_heaps;
-  gc->free_heaps = page;
+  link_free_heap_page(gc, page);
 }
 
 static void
@@ -828,7 +849,7 @@ mrb_obj_alloc_core(mrb_state *mrb, enum mrb_vtype ttype, struct RClass *cls)
   RVALUE *p = gc->free_heaps->freelist;
   gc->free_heaps->freelist = p->as.free.next;
   if (gc->free_heaps->freelist == NULL) {
-    gc->free_heaps = gc->free_heaps->free_next;
+    unlink_free_heap_page(gc, gc->free_heaps);
   }
 
   gc->live++;
@@ -1681,6 +1702,7 @@ incremental_sweep_phase(mrb_state *mrb, mrb_gc *gc, size_t limit)
       if (prev) prev->next = next;
       if (gc->heaps == page)
         gc->heaps = page->next;
+      if (page->free_linked) unlink_free_heap_page(gc, page);
 
       mrb_free(mrb, page);
       page = next;
@@ -1690,6 +1712,7 @@ incremental_sweep_phase(mrb_state *mrb, mrb_gc *gc, size_t limit)
         page->old = TRUE;
       else
         page->old = FALSE;
+      if (page->freelist && !page->free_linked) link_free_heap_page(gc, page);
       prev = page;
       page = page->next;
     }
@@ -1699,12 +1722,15 @@ incremental_sweep_phase(mrb_state *mrb, mrb_gc *gc, size_t limit)
   }
   gc->sweeps = prev;
 
-  /* rebuild free_heaps link */
-  gc->free_heaps = NULL;
-  for (mrb_heap_page *p = gc->heaps; p; p=p->next) {
-    if (p->freelist) {
-      p->free_next = gc->free_heaps;
-      gc->free_heaps = p;
+  /* rebuild free_heaps link, in the order of the heap, once the sweep has
+     come to its end. The steps before that keep the list up to date page by
+     page: a walk of the whole heap in each of them, for the two pages that a
+     step covers, would make the time of a sweep grow with the square of the
+     number of pages. */
+  if (page == NULL && tried_sweep > 0) {
+    gc->free_heaps = NULL;
+    for (mrb_heap_page *p = gc->heaps; p; p=p->next) {
+      if (p->freelist) link_free_heap_page(gc, p);
     }
   }
 
