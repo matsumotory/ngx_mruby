@@ -15,4 +15,9 @@ t.assert('JSON documents', 'an array with more elements than an Array can hold')
   end
 end
 
+t.assert('JSON documents', 'an object with many names, and with a name more than once') do
+  t.assert_equal [200, 'grows with the number of names'], json_documents('many-names')
+  t.assert_equal [200, '[["a", 5], ["b", [["x", [2]]]], ["c", 4]]'], json_documents('same-names')
+end
+
 t.report
