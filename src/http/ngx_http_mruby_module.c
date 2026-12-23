@@ -1237,6 +1237,11 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
     // filter started, which counts the earlier output.
     if (ctx->rputs_chain != NULL) {
       if (kind == NGX_HTTP_MRUBY_HANDLER_HEADER_FILTER && ctx->rputs_chain == rputs_chain) {
+        // the marks of the end that Nginx.rputs moved
+        if (rputs_chain->last != rputs_last) {
+          (*rputs_last)->buf->last_buf = (*rputs_chain->last)->buf->last_buf;
+          (*rputs_last)->buf->last_in_chain = (*rputs_chain->last)->buf->last_in_chain;
+        }
         (*rputs_last)->next = NULL;
         rputs_chain->last = rputs_last;
         rputs_chain->length = rputs_length;

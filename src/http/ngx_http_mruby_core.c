@@ -596,7 +596,7 @@ static mrb_value ngx_mrb_send_header(mrb_state *mrb, mrb_value self)
 static mrb_value ngx_mrb_rputs_inner(mrb_state *mrb, mrb_value self, int with_lf)
 {
   mrb_value argv;
-  ngx_buf_t *b;
+  ngx_buf_t *b, *last = NULL;
   ngx_mrb_rputs_chain_list_t *chain;
   ngx_http_mruby_ctx_t *ctx;
   u_char *str;
@@ -655,6 +655,7 @@ static mrb_value ngx_mrb_rputs_inner(mrb_state *mrb, mrb_value self, int with_lf
     chain->last = &chain->out;
   } else {
     chain = ctx->rputs_chain;
+    last = (*chain->last)->buf;
     (*chain->last)->next = ngx_alloc_chain_link(r->pool);
     if ((*chain->last)->next == NULL) {
       mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");
@@ -675,6 +676,19 @@ static mrb_value ngx_mrb_rputs_inner(mrb_state *mrb, mrb_value self, int with_lf
   (*chain->last)->buf->pos = str;
   (*chain->last)->buf->last = str + ns.len;
   (*chain->last)->buf->memory = 1;
+  // The buffer before this one can be marked as the last one: a status set
+  // after its text marks it (ngx_mrb_send_header), and the filters of nginx
+  // end the body there. It is not the last one any more. When a header filter
+  // adds to the output that is being sent, the new buffer gets the mark. The
+  // text of a body filter is not sent.
+  if (last != NULL && ctx->handler_kind != NGX_HTTP_MRUBY_HANDLER_BODY_FILTER) {
+    if (ctx->handler_kind == NGX_HTTP_MRUBY_HANDLER_HEADER_FILTER) {
+      b->last_buf = last->last_buf;
+      b->last_in_chain = last->last_in_chain;
+    }
+    last->last_buf = 0;
+    last->last_in_chain = 0;
+  }
   ctx->rputs_chain = chain;
   ngx_http_set_ctx(r, ctx, ngx_http_mruby_module);
 
