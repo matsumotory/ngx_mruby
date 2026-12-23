@@ -75,37 +75,6 @@
     return self;                                                                                                       \
   }
 
-#define NGX_MRUBY_DEFINE_METHOD_NGX_GET_REQUEST_HEADERS_HASH(direction)                                                \
-  static mrb_value ngx_mrb_get_request_headers_##direction##_hash(mrb_state *mrb, mrb_value self);                     \
-  static mrb_value ngx_mrb_get_request_headers_##direction##_hash(mrb_state *mrb, mrb_value self)                      \
-  {                                                                                                                    \
-    ngx_list_part_t *part;                                                                                             \
-    ngx_table_elt_t *header;                                                                                           \
-    ngx_http_request_t *r;                                                                                             \
-    ngx_uint_t i;                                                                                                      \
-    mrb_value hash;                                                                                                    \
-    mrb_value key;                                                                                                     \
-    mrb_value value;                                                                                                   \
-    r = ngx_http_mrb_request(mrb, NGX_MRB_EXEC_HTTP_REQUEST, "Nginx::Headers_" #direction "#");                        \
-    hash = mrb_hash_new(mrb);                                                                                          \
-    part = &(r->headers_##direction.headers.part);                                                                     \
-    header = part->elts;                                                                                               \
-    for (i = 0; /* void */; i++) {                                                                                     \
-      if (i >= part->nelts) {                                                                                          \
-        if (part->next == NULL) {                                                                                      \
-          break;                                                                                                       \
-        }                                                                                                              \
-        part = part->next;                                                                                             \
-        header = part->elts;                                                                                           \
-        i = 0;                                                                                                         \
-      }                                                                                                                \
-      key = mrb_str_new(mrb, (const char *)header[i].key.data, header[i].key.len);                                     \
-      value = mrb_str_new(mrb, (const char *)header[i].value.data, header[i].value.len);                               \
-      mrb_hash_set(mrb, hash, key, value);                                                                             \
-    }                                                                                                                  \
-    return hash;                                                                                                       \
-  }
-
 /*
  * The methods find their request in the execution context
  * (src/common/ngx_mruby_exec.h), with the mask of the handlers where each
@@ -310,9 +279,6 @@ NGX_MRUBY_DEFINE_METHOD_NGX_SET_REQUEST_MEMBER_STR(request_protocol, r->http_pro
 NGX_MRUBY_DEFINE_METHOD_NGX_SET_REQUEST_MEMBER_STR_CHECKED(request_args, r->args, NGX_MRB_REQUEST_CHANGE(mrb),
                                                            "the request arguments must not contain CR, LF or NUL",
                                                            ngx_mrb_request_target_changed(mrb, r, r->uri.data));
-
-NGX_MRUBY_DEFINE_METHOD_NGX_GET_REQUEST_HEADERS_HASH(in);
-NGX_MRUBY_DEFINE_METHOD_NGX_GET_REQUEST_HEADERS_HASH(out);
 
 // TODO:this declation should be moved to headers_(in|out)
 NGX_MRUBY_DEFINE_METHOD_NGX_GET_REQUEST_MEMBER_STR(content_type, r->headers_out.content_type);
@@ -519,6 +485,58 @@ static mrb_value ngx_mrb_header_list_get(mrb_state *mrb, ngx_list_t *headers, ng
       mrb_ary_push(mrb, ary, v);
     }
     n++;
+  }
+}
+
+/*
+ * A Hash of all the headers of the list. The headers whose names differ in
+ * case only have one entry, under the name of the first of them, and their
+ * values are what [] returns: a String, or an Array of the values. names has
+ * the name of each entry under its lowercase form, so that the time grows with
+ * the number of headers, which the client chooses, and not with its square.
+ */
+static mrb_value ngx_mrb_header_list_all(mrb_state *mrb, ngx_list_t *headers)
+{
+  ngx_uint_t i;
+  ngx_list_part_t *part;
+  ngx_table_elt_t *header;
+  mrb_value all, names, name, low, value, values;
+  int ai;
+
+  all = mrb_hash_new(mrb);
+  names = mrb_hash_new(mrb);
+  part = &headers->part;
+  header = part->elts;
+  ai = mrb_gc_arena_save(mrb);
+
+  for (i = 0; /* void */; i++) {
+    while (i >= part->nelts) {
+      if (part->next == NULL) {
+        return all;
+      }
+      part = part->next;
+      header = part->elts;
+      i = 0;
+    }
+
+    low = mrb_str_new(mrb, NULL, header[i].key.len);
+    ngx_strlow((u_char *)RSTRING_PTR(low), header[i].key.data, header[i].key.len);
+    value = mrb_str_new(mrb, (const char *)header[i].value.data, header[i].value.len);
+    name = mrb_hash_fetch(mrb, names, low, mrb_nil_value());
+
+    if (mrb_nil_p(name)) {
+      name = mrb_str_new(mrb, (const char *)header[i].key.data, header[i].key.len);
+      mrb_hash_set(mrb, names, low, name);
+      mrb_hash_set(mrb, all, name, value);
+    } else {
+      values = mrb_hash_fetch(mrb, all, name, mrb_nil_value());
+      if (mrb_array_p(values)) {
+        mrb_ary_push(mrb, values, value);
+      } else {
+        mrb_hash_set(mrb, all, name, mrb_assoc_new(mrb, values, value));
+      }
+    }
+    mrb_gc_arena_restore(mrb, ai);
   }
 }
 
@@ -1193,6 +1211,16 @@ static ngx_http_request_t *ngx_mrb_headers_request(mrb_state *mrb, ngx_uint_t ou
     return ngx_http_mrb_response_head(mrb, "Nginx::Headers_out#");
   }
   return ngx_http_mrb_request(mrb, NGX_MRB_EXEC_HTTP_CHANGE_REQUEST, "Nginx::Headers_in#");
+}
+
+static mrb_value ngx_mrb_get_request_headers_in_hash(mrb_state *mrb, mrb_value self)
+{
+  return ngx_mrb_header_list_all(mrb, &ngx_mrb_headers_request(mrb, 0, 0)->headers_in.headers);
+}
+
+static mrb_value ngx_mrb_get_request_headers_out_hash(mrb_state *mrb, mrb_value self)
+{
+  return ngx_mrb_header_list_all(mrb, &ngx_mrb_headers_request(mrb, 1, 0)->headers_out.headers);
 }
 
 static mrb_value ngx_mrb_headers_get(mrb_state *mrb, ngx_uint_t out)
