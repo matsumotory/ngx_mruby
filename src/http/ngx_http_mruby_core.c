@@ -547,6 +547,7 @@ static mrb_value ngx_mrb_send_header(mrb_state *mrb, mrb_value self)
   ngx_http_mruby_ctx_t *ctx;
   ngx_mrb_exec_t *exec;
   ngx_http_request_t *r;
+  ngx_flag_t filter;
 
   mrb_int status = NGX_HTTP_OK;
   mrb_get_args(mrb, "i", &status);
@@ -563,23 +564,34 @@ static mrb_value ngx_mrb_send_header(mrb_state *mrb, mrb_value self)
   // handler only (below), not the status of the response
   if (status >= 0) {
     r->headers_out.status = status;
+    // An output filter can run on the response of an upstream, whose status
+    // line nginx would send whatever the status is
+    if (status >= NGX_HTTP_OK) {
+      r->headers_out.status_line.len = 0;
+    }
     // as the code gave it, for output that follows (the 500 below is the
     // result of a handler without output)
     ngx_http_mrb_fiber_set_status(exec, (ngx_int_t)status);
   }
 
   ctx = ngx_mrb_http_get_module_ctx(mrb, r);
+  filter = exec->kind == NGX_HTTP_MRUBY_HANDLER_HEADER_FILTER || exec->kind == NGX_HTTP_MRUBY_HANDLER_BODY_FILTER;
 
+  // ngx_mrb_finalize_rputs reads the mark when the handler ends. It does not
+  // run for a header filter, whose request may be sending this chain: there,
+  // the mark would end the response of the main request at the output of a
+  // subrequest.
   chain = ctx->rputs_chain;
-  if (chain) {
+  if (chain && exec->kind != NGX_HTTP_MRUBY_HANDLER_HEADER_FILTER) {
     (*chain->last)->buf->last_buf = 1;
   }
 
   // In a content handler of the main request, ngx_mrb_finalize_rputs answers
   // 200 without output with an empty body when the handler ends, so the
-  // status stays 200 there. The other handlers and subrequests answer 500, as
-  // the 2.x line does.
-  if (status >= 0 && r->headers_out.status == NGX_HTTP_OK &&
+  // status stays 200 there. It stays in a filter as well, which runs on a
+  // response that has a body of its own. The other handlers and subrequests
+  // answer 500, as the 2.x line does.
+  if (status >= 0 && r->headers_out.status == NGX_HTTP_OK && !filter &&
       !(exec->kind == NGX_HTTP_MRUBY_HANDLER_CONTENT && r == r->main)) {
     if (chain == NULL) {
       r->headers_out.status = NGX_HTTP_INTERNAL_SERVER_ERROR;
@@ -893,6 +905,7 @@ static mrb_value ngx_mrb_redirect(mrb_state *mrb, mrb_value self)
     // set location and response code for headers
     r->headers_out.location = location;
     r->headers_out.status = rc;
+    r->headers_out.status_line.len = 0;
     ngx_http_mrb_fiber_set_result(exec, rc);
     // output after it keeps its handling: a status set before with
     // Nginx.return does not apply to it
