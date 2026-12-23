@@ -262,6 +262,8 @@ end
   ['/dropped/declined', 'HTTP/1.1 403 Forbidden', 'error page'],
   ['/dropped/redirect', 'HTTP/1.1 200 OK', 'target'],
   ['/kept/declined', 'HTTP/1.1 200 OK', 'one two'],
+  ['/kept/declined_filtered', 'HTTP/1.1 200 OK', 'one two!'],
+  ['/kept/status_between', 'HTTP/1.1 200 OK', 'one two!'],
 ].each do |path, expected_line, expected_body|
   t.assert('response framing', path) do
     line, fields, body = framing_first(t, 'GET', path)
