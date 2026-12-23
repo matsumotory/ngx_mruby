@@ -176,6 +176,9 @@ function inspect(cfg) {
   };
   const all = [document.body, ...document.querySelectorAll('body *')];
   for (const el of all) {
+    // Before the test of visibility: a gradient has no box of its own, and
+    // the shape that it paints may be anywhere on the page.
+    if (/Gradient$/.test(el.tagName) && !el.closest('.home .art')) fail(el, 'an SVG gradient outside the pictures of the home page');
     if (!visible(el)) continue;
     const cs = getComputedStyle(el);
     const isSvg = el instanceof SVGElement;
@@ -209,7 +212,6 @@ function inspect(cfg) {
       }
     }
     if (isSvg) {
-      if (/Gradient$/.test(el.tagName) && !el.closest('.home .art')) fail(el, 'an SVG gradient outside the pictures of the home page');
       for (const p of ['fill', 'stroke']) {
         const v = cs[p];
         if (v && v !== 'none' && !v.startsWith('url(')) checkColor(el, p, v);

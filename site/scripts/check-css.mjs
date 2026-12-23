@@ -19,8 +19,8 @@
 //   pictures of the home page"): animations that follow the scroll position,
 //   only in rules of the scenes and of the lines above the prompt, only of
 //   transform, opacity and stroke-dashoffset, without a duration or a
-//   repeat, on screens without reduced motion; and gradients as masks only
-//   there. The motion of the first picture is a script, whose limits
+//   repeat, on screens without reduced motion; gradients as masks only
+//   there, and SVG gradients only in the drawings, on every built page. The motion of the first picture is a script, whose limits
 //   check-home-interaction.mjs checks in the browsers;
 // - no element with the class is-terminal on any page (site/DESIGN.md, "Components and interactions");
 // - no external font URL in the built CSS or HTML (site/DESIGN.md, "Color and typography").
@@ -29,6 +29,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import postcss from 'postcss';
+import { hasClass, readHtml } from './lib/html.mjs';
 import { TOKENS_CSS, SITE_ROOT } from './lib/tokens.mjs';
 
 function args() {
@@ -74,6 +75,15 @@ function mediaOf(node) {
   return found.join(' and ').replace(/\s+/g, ' ');
 }
 
+// The SVG gradients of a page that are not in a picture of the home page
+function strayGradients(node, home = false, art = false) {
+  return (node.children ?? []).filter((e) => e.type === 'element').flatMap((e) => {
+    if (/^(linear|radial)gradient$/i.test(e.tagName)) return art ? [] : [e.properties?.id ?? 'without an id'];
+    const inHome = home || hasClass(e, 'home');
+    return strayGradients(e, inHome, art || (inHome && e.tagName === 'svg' && hasClass(e, 'art')));
+  });
+}
+
 function walk(dir, ext, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
@@ -110,6 +120,7 @@ function main() {
       if (/rel="(stylesheet|preload|preconnect|dns-prefetch)"/.test(tag) && /href="(https?:)?\/\//.test(tag)) problems.push(`${path.relative(opt.dist, p)}: a link to another host: ${tag}`);
     }
     if (/fonts\.(googleapis|gstatic)\.com|use\.typekit|fonts\.bunny/.test(html)) problems.push(`${path.relative(opt.dist, p)}: names a hosted font service`);
+    if (/Gradient\b/.test(html)) for (const id of strayGradients(readHtml(p))) problems.push(`${path.relative(opt.dist, p)}: the SVG gradient "${id}" outside the pictures of the home pages (site/DESIGN.md, "The pictures of the home page")`);
   }
   for (const [css, page] of inline) sheets.push({ name: `<style> of ${page}`, css });
 
