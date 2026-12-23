@@ -512,6 +512,12 @@ ngx_int_t ngx_mrb_finalize_body_filter(ngx_http_request_t *r, ngx_http_mruby_ctx
 
   r->headers_out.content_length = NULL;
 
+  // The range filter of nginx decides on a range when the header goes out
+  // below, but cuts the body before this filter, which has made a new one from
+  // the whole body: no range, as in nginx's own filters that make a new body
+  // (ngx_http_xslt_filter_module, ngx_http_image_filter_module).
+  r->allow_ranges = 0;
+
   out.buf = b;
   out.next = NULL;
   ctx->phase = NGX_HTTP_MRUBY_FILTER_PASS;
