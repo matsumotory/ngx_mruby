@@ -952,10 +952,12 @@ static ngx_uint_t ngx_mrb_async_http_sub_response_status(ngx_http_request_t *sr,
  * and rc is returned unchanged, as ngx_http_auth_request_done does. nginx
  * then wakes the parent, whose write event handler runs its phases
  * (ngx_http_mrb_wait_handler), and the handler resumes the fiber in the
- * parent's own run of the phases, after the subrequest has ended. A record
- * that does not wait for this subrequest is left alone: its owner ended
- * (CANCELLED), its fiber ended, or it began another wait after the
- * Fiber.yield of this one raised.
+ * parent's own run of the phases, after the subrequest has ended. nginx does
+ * not wake the parent of a subrequest in the background
+ * (ngx_mrb_async_http_sub_request), so it is posted here. A record that does
+ * not wait for this subrequest is left alone: its owner ended (CANCELLED), its
+ * fiber ended, or it began another wait after the Fiber.yield of this one
+ * raised.
  */
 static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, void *data, ngx_int_t rc)
 {
@@ -1024,6 +1026,10 @@ static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, voi
   }
   f->has_response = 1;
   f->base.state = NGX_MRB_FIBER_READY;
+
+  if (sr->background) {
+    ngx_http_post_request(sr->parent, f->posted);
+  }
 
   return rc;
 }
@@ -1384,6 +1390,7 @@ static mrb_value ngx_mrb_async_http_sub_request(mrb_state *mrb, mrb_value self)
   mrb_value path, query_params, method, body, headers;
   ngx_mrb_async_http_options_t options;
   ngx_str_t *args = NULL;
+  ngx_uint_t flags;
   mrb_int argc;
 
   // __sub_request(location, query = nil) or, for a call with options,
@@ -1466,7 +1473,17 @@ static mrb_value ngx_mrb_async_http_sub_request(mrb_state *mrb, mrb_value self)
 
   ngx_log_debug1(NGX_LOG_DEBUG_HTTP, r->connection->log, 0, "http_sub_request send to %V", actx->uri);
 
-  if (ngx_http_subrequest(r, actx->uri, args, &sr, ps, NGX_HTTP_SUBREQUEST_IN_MEMORY) != NGX_OK) {
+  // nginx takes a subrequest that has ended out of r->postponed when it makes
+  // the parent the active request of the connection. A request in the
+  // background, such as the copy that the mirror module makes, never is: it
+  // and its connection would stay. Its subrequest runs in the background as
+  // well, outside r->postponed; the response is in memory.
+  flags = NGX_HTTP_SUBREQUEST_IN_MEMORY;
+  if (r->background) {
+    flags |= NGX_HTTP_SUBREQUEST_BACKGROUND;
+  }
+
+  if (ngx_http_subrequest(r, actx->uri, args, &sr, ps, flags) != NGX_OK) {
     mrb_raise(mrb, E_RUNTIME_ERROR, "ngx_http_subrequest failed for http_sub_rquest method");
   }
 
