@@ -4,7 +4,8 @@
 # tool, write_note, whose argument tenant is mirrored into the header
 # Mcp-Param-Tenant (x-mcp-header). They count in the shared dictionary
 # mcp_tenant_backend each request under "PATH METHOD", each tools/call
-# under "PATH tools/call TOOL", and the token that they got under
+# under "PATH tools/call TOOL", each request with a query under
+# "PATH args", and the token that they got under
 # "PATH auth-ok" when it is the token of the gateway for the tenant, and
 # "PATH auth-other" otherwise.
 #
@@ -24,6 +25,7 @@ id = r.body_json("id")
 method = r.body_json("method")
 cursor = r.body_json("params", "cursor")
 dict.incr "#{r.uri} #{method}"
+dict.incr "#{r.uri} args" unless r.args.to_s.empty?
 redirect = dict.get("redirect:#{tenant}").to_s
 r.headers_out["X-Accel-Redirect"] = redirect unless redirect.empty?
 expected = "Bearer " + Nginx::SharedDict["mcp_backend_tokens"].get(tenant).to_s
