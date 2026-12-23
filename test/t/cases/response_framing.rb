@@ -306,4 +306,15 @@ t.assert('response framing', 'an SSI include whose body ends early') do
   t.assert_true ms < 10000, "#{ms} ms"
 end
 
+# A range past the end of a file through a header filter alone: nginx answers
+# 416, with the size of the file, as it does without the filter, and the
+# filter runs for that response too.
+t.assert('response framing', 'a range past the end through a header filter alone') do
+  line, fields, body = framing_first(t, 'GET', '/range/header_filter', "Range: bytes=900-\r\n")
+  t.assert_equal 'HTTP/1.1 416 Requested Range Not Satisfiable', line
+  t.assert_equal 'bytes */27', fields['content-range']
+  t.assert_equal 'ran', fields['x-header-filter']
+  t.assert_true body.include?('416 Requested Range Not Satisfiable')
+end
+
 t.report
