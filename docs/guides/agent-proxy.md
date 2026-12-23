@@ -218,9 +218,9 @@ budgets of each key in a shared dictionary, charged by the log handler
 from the usage of the stream, the tokens of prompt caching included, the
 Host and credential of each provider, a fallback provider of the Messages
 API on 529, `GET /v1/models` for each key, and 400 for a request to
-upgrade to WebSocket. It does not charge a response without a stream, or
-the output of a stream that the client closes before its last event;
-[the README](../../examples/agent-proxy/README.md#what-the-example-leaves-out)
+upgrade to WebSocket. It does not charge a response without a stream, and
+charges a stream that the client closes before its last event only for the
+usage that had arrived; [the README](../../examples/agent-proxy/README.md#what-the-example-leaves-out)
 lists what it leaves out.
 
 On 2026-12-07, Claude Code 2.1.221 and Codex CLI 0.174.0 were run through

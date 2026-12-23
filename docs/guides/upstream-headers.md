@@ -19,12 +19,12 @@ such a header in Ruby, assign a variable and name it in `proxy_set_header`.
 ## The sample
 
 The rewrite handler looks the API key up in a table of tenants, and answers
-401 for a key that is not listed. It sets `X-Tenant`, which no `proxy_set_header` of the location sets, and assigns
-the Host of the tenant to `$backend_host`, which `proxy_set_header Host`
-names. It also sets `X-Gateway`, which `proxy_set_header` sets as well, to
-show the change of v3. The upstream answers with the three headers that it
-received; a `$http_` variable joins the values of several lines of one name
-with commas.
+401 for a key that is not listed. It sets `X-Tenant`, which no
+`proxy_set_header` of the location sets, and assigns the Host of the tenant
+to `$backend_host`, which `proxy_set_header Host` names. It also sets
+`X-Gateway`, which `proxy_set_header` sets as well, to show the change of
+v3. The upstream answers with the three headers that it received; a `$http_`
+variable joins the values of several lines of one name with commas.
 
 ```sample
 label: development
