@@ -227,7 +227,8 @@ class Nginx
         algorithm, key_id = verify_signature(keys, alg, signature, base, keyid)
         check_digest(request, fields) if @digest
         Verified.new(label, key_id, algorithm, created, expires, nonce, @tag,
-                     components.map { |identifier, name, key| key ? identifier.delete_prefix('"').sub('"', '') : name }, agent)
+                     # name, or name;key="..." without the quotes of the name
+                     components.map { |identifier, name, key| key ? name + identifier[(name.size + 2)..-1] : name }, agent)
       end
 
       # Whether the signature has the parameters that are needed besides

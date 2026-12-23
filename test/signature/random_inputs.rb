@@ -266,7 +266,8 @@ class ReferenceFields
   end
 
   def string
-    text = @s.scan(/"(?:[ !#-\[\]-~]|\\["\\])*"/) || bad
+    text = @s.scan(/"[^"\\]*(?:\\["\\][^"\\]*)*"/n) || bad
+    bad if text.match?(/[^ -~]/n)
     @value = text[1..-2].gsub(/\\(.)/, '\1')
     text
   end
