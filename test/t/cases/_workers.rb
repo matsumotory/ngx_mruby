@@ -6,7 +6,7 @@
 # cases run test/t/cases/_second_instance.rb (see "Several workers and
 # reloads" in docs/test/README.md).
 #
-# Usage: ruby test/t/cases/_workers.rb isolation|reload|shutdown|shared_dict|first_byte|agent_reference|mcp_limit|signature|remote_keys
+# Usage: ruby test/t/cases/_workers.rb isolation|reload|shutdown|shared_dict|first_byte|agent_reference|mcp_limit|signature|remote_keys|content_length
 #
 # NGINX_INSTALL_DIR names the nginx that test.sh installed. The nginx of a
 # mode uses the prefix NGINX_INSTALL_DIR/workers/MODE/ and the configuration
@@ -48,6 +48,8 @@
 # remote_keys: two workers that share the keys of
 #   Nginx::Signature::RemoteKeys, and two reloads. The requests and the keys
 #   that it prints are in _remote_keys_workers.rb.
+# content_length: one worker of a configuration without an mruby output
+#   filter. The script sends each request and GET /next on one connection.
 #
 # The script prints one "key=value" line for each observation; the key
 # response comes once for each request. The keys:
@@ -117,6 +119,8 @@
 #                   the dictionary whose size the reload changes
 #   sum_after, requests_after  shared_dict: the counter after the reload, and
 #                   the answer of one more /incr
+#   exchange PATH   content_length: what nginx sent for the request to PATH
+#                   and GET /next, encoded as hex
 #   seconds         the time of the whole run
 #   error           only when a step failed; the keys of the later steps are
 #                   then missing
@@ -141,6 +145,7 @@ MODES = {
   'mcp_limit' => { workers: 4, http: [18180], stream: [] },
   'signature' => { workers: 2, http: [18288], stream: [18289] },
   'remote_keys' => { workers: 2, http: [18180, 18181], stream: [], connections: 256 },
+  'content_length' => { workers: 1, http: [18302], stream: [] },
 }.freeze
 
 ERROR_LEVEL = /\[(error|crit|alert|emerg)\]/.freeze
@@ -606,6 +611,16 @@ def run_shared_dict(nginx)
   out 'resized_after', get(port, '/size?dict=resized')
 end
 
+def run_content_length(nginx)
+  port = MODES['content_length'][:http][0]
+  nginx.start
+  %w[/short /long /delete /proxied].each do |path|
+    payload = "GET #{path} HTTP/1.1\r\nHost: localhost\r\n\r\n" \
+              "GET /next HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
+    out "exchange #{path}", exchange(port, payload).unpack1('H*')
+  end
+end
+
 mode = ARGV[0]
 unless MODES.key?(mode)
   out 'error', "unknown mode #{mode.inspect}"
@@ -620,6 +635,7 @@ begin
   when 'reload' then run_reload(nginx)
   when 'shutdown' then run_shutdown(nginx)
   when 'shared_dict' then run_shared_dict(nginx)
+  when 'content_length' then run_content_length(nginx)
   when 'agent_reference'
     require_relative '_agent_reference'
     run_agent_reference(nginx)
