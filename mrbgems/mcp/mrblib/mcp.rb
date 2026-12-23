@@ -75,6 +75,9 @@ class Nginx
     LINE_ENDS = ["\v", "\f", "\x1c", "\x1d", "\x1e", "\u0085", "\u2028", "\u2029"].freeze
     LINE_ENDS_LATIN = (LINE_ENDS + ["\x85"]).freeze
 
+    # The byte order mark of UTF-8, which an SSE stream may start with.
+    BYTE_ORDER_MARK = "\xEF\xBB\xBF".freeze
+
     # The charsets of an answer whose JSON the pinning compares. The others than
     # UTF-8 have the bytes of ASCII, so that they change no more than letters
     # inside the strings.
@@ -357,7 +360,7 @@ class Nginx
       # stream: the first event whose data is an object with "result" or
       # "error" and that id. Notifications before it are skipped.
       def sse_message(data, id)
-        each_event(data) do |text, _name|
+        each_event(without_bom(data)) do |text, _name|
           message = event_json(text)
           return message if response?(message, id)
         end
@@ -373,17 +376,29 @@ class Nginx
       # that also ends a line at one of line_ends could find an event in a line
       # that is not data, or in the data of an event that is left out; in the
       # data of a message, these characters are inside the strings of its JSON.
+      # Clients also differ at a CR alone, which ends a line for some only, at a
+      # line with a field that a stream does not have, which is data for one that
+      # leaves out a second byte order mark, or its bytes as the characters
+      # U+00EF U+00BB U+00BF, and after a byte order mark, whose line a client
+      # that leaves out none does not have.
       def read_events(data, id, line_ends)
         response = nil
         results = []
+        marked = data.start_with?(BYTE_ORDER_MARK)
         data = without_bom(data)
         # a client can go by another media type in the Content-Type
         unread = 'it is JSON in place of a stream' if data.lstrip.start_with?('{', '[')
+        if data.include?("\r")
+          data = data.gsub("\r\n", "\n")
+          unread ||= 'a line ends with a CR alone' if data.include?("\r")
+        end
+        unread ||= 'the data after a byte order mark has more than one line' if marked && split_data?(data)
         line_ends = nil unless line_end?(data, line_ends)
         if line_ends && data.gsub("\r", "\n").split("\n").any? { |line| !line.start_with?('data:') && line_end?(line, line_ends) }
           unread ||= 'a line has a character at which some clients end it'
         end
-        each_event(data) do |text, name|
+        others = []
+        each_event(data, others) do |text, name|
           message = event_json(text)
           case message
           when Hash
@@ -393,15 +408,31 @@ class Nginx
           when Array
             unread ||= 'an event has an array'
           when nil
-            first = text.lstrip[0]
-            if name.empty? || name == 'message' || first == '{' || first == '['
+            if name.empty? || name == 'message' || object?(text)
               unread ||= 'an event is not JSON that the gateway reads' if definitions?(text)
             elsif line_ends && line_end?(text, line_ends)
               unread ||= 'a line has a character at which some clients end it'
             end
           end
         end
+        unread ||= 'a line has a field that a stream does not have' unless others.empty?
         [response, results, unread]
+      end
+
+      # true when the first event of a stream starts with a line of data and has
+      # another one.
+      def split_data?(data)
+        first, *rest = data[0, data.index("\n\n") || data.size].split("\n")
+        !first.nil? && first.start_with?('data:') && rest.any? { |line| line.start_with?('data:') }
+      end
+
+      # true when the data of an event, which is no JSON, has an object or an
+      # array after white space, also after that outside ASCII, which some
+      # clients leave out.
+      def object?(text)
+        i = 0
+        i += 1 while (byte = text.getbyte(i)) && (byte <= 0x20 || byte >= 0x7f)
+        [0x7b, 0x5b].include?(byte)
       end
 
       def line_end?(text, marks)
@@ -448,12 +479,12 @@ class Nginx
       end
 
       # Yields the data and the name ('' without one) of each event of an SSE
-      # stream that has data, as the HTML Standard reads a stream: it may
-      # start with a byte order mark, a line ends with CR LF, LF or CR, and
-      # the lines "data" of an event are joined with LF. An event at the end
-      # of the stream without the blank line after it is yielded as well.
-      def each_event(data)
-        data = without_bom(data)
+      # stream that has data, as the HTML Standard reads a stream after its byte
+      # order mark: a line ends with CR LF, LF or CR, and the lines "data" of an
+      # event are joined with LF. An event at the end of the stream without the
+      # blank line after it is yielded as well. others gets the lines with
+      # another field than those of a stream.
+      def each_event(data, others = [])
         data = data.gsub("\r\n", "\n").gsub("\r", "\n") if data.include?("\r")
         data.split("\n\n").each do |event|
           name = ''
@@ -468,6 +499,8 @@ class Nginx
               name = line.byteslice(line.getbyte(6) == 0x20 ? 7 : 6, line.bytesize)
             elsif line == 'event'
               name = ''
+            elsif !line.empty? && !line.start_with?(':', 'id:', 'retry:') && line != 'id' && line != 'retry'
+              others << line
             end
           end
           yield text, name unless text.nil? || text.strip.empty?
@@ -476,7 +509,7 @@ class Nginx
 
       # data without the byte order mark of UTF-8
       def without_bom(data)
-        data.start_with?("\xEF\xBB\xBF") ? data.byteslice(3, data.bytesize - 3) : data
+        data.start_with?(BYTE_ORDER_MARK) ? data.byteslice(3, data.bytesize - 3) : data
       end
 
       # Assigns, in a log handler, the variables PREFIXmethod, PREFIXtool,
