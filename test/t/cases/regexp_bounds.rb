@@ -19,4 +19,9 @@ t.assert('regexp bounds', 'the match variables after a String#split that raised'
   t.assert_equal [200, '[["a", "1", "b", "2", "c"], OnigMatchData, nil]'], regexp_bounds('split')
 end
 
+t.assert('regexp bounds', 'the expressions with a value in them that a worker keeps') do
+  t.assert_equal [200, '[6000, true, true, 0, true]'], regexp_bounds('compiled')
+  t.assert_equal [200, 'true'], regexp_bounds('compiled-long')
+end
+
 t.report
