@@ -55,6 +55,9 @@
 // Arrays and objects that may enclose a value, as JSON.parse of CRuby allows
 // by default (max_nesting)
 #define NGX_MRB_JSON_MAX_DEPTH 100
+// The same for a value that json_member? only checks: an answer can have a
+// value of the request, of up to NGX_MRB_JSON_MAX_DEPTH, inside others
+#define NGX_MRB_JSON_SCAN_DEPTH 200
 // Elements of a path
 #define NGX_MRB_JSON_MAX_PATH 32
 // Names of body_json_members
@@ -146,6 +149,8 @@ typedef struct {
   unsigned variant : 1;
   // a number that a Float cannot hold is an error (Nginx.read_json)
   unsigned finite : 1;
+  // the arrays and objects that may enclose a value that is only checked
+  ngx_uint_t max_depth;
 } ngx_mrb_json_reader_t;
 
 /*
@@ -347,6 +352,7 @@ static void ngx_mrb_json_reader_init(ngx_mrb_json_reader_t *rd, ngx_http_request
   rd->r = r;
   rd->bufs = bufs;
   rd->chunk = chunk;
+  rd->max_depth = NGX_MRB_JSON_MAX_DEPTH;
   ngx_mrb_json_seek(rd, 0);
 }
 
@@ -780,14 +786,14 @@ static ngx_int_t ngx_mrb_json_name(ngx_mrb_json_reader_t *rd, int c, ngx_mrb_jso
  */
 static ngx_int_t ngx_mrb_json_skip(ngx_mrb_json_reader_t *rd, ngx_uint_t depth)
 {
-  u_char stack[NGX_MRB_JSON_MAX_DEPTH];
+  u_char stack[NGX_MRB_JSON_SCAN_DEPTH];
   ngx_uint_t n = 0;
   int c;
 
 value:
   c = ngx_mrb_json_ws(rd);
   if (c == '{' || c == '[') {
-    if (depth + n + 1 > NGX_MRB_JSON_MAX_DEPTH) {
+    if (depth + n + 1 > rd->max_depth) {
       return ngx_mrb_json_fail(rd, "arrays and objects nested more than 100 deep");
     }
     rd->p++;
@@ -1674,7 +1680,7 @@ static mrb_int ngx_mrb_json_name_args(mrb_state *mrb, const mrb_value *argv, mrb
   mrb_int i;
 
   if (argc > max) {
-    mrb_raisef(mrb, E_ARGUMENT_ERROR, "Nginx::Request#body_json_members: more than %i names", max);
+    mrb_raisef(mrb, E_ARGUMENT_ERROR, "more than %i names", max);
   }
   for (i = 0; i < argc; i++) {
     mrb_ensure_string_type(mrb, argv[i]);
@@ -1831,6 +1837,18 @@ mrb_value ngx_mrb_json_response_value(mrb_state *mrb, ngx_http_request_t *r, u_c
   return ngx_mrb_json_data_value(mrb, &ngx_mrb_json_response, r, data, len, slot, 0);
 }
 
+// A reader of the text, a String, without a request
+static void ngx_mrb_json_text_init(ngx_mrb_json_reader_t *rd, ngx_chain_t *cl, ngx_buf_t *b, mrb_value text)
+{
+  ngx_memzero(b, sizeof(ngx_buf_t));
+  b->pos = b->start = (u_char *)RSTRING_PTR(text);
+  b->last = b->end = b->pos + RSTRING_LEN(text);
+  b->memory = 1;
+  cl->buf = b;
+  cl->next = NULL;
+  ngx_mrb_json_reader_init(rd, NULL, cl, NULL);
+}
+
 /*
  * Nginx.read_json(text): the value of the JSON text, a String, as body_json
  * reads it: a text that is not valid JSON, a repeated name in any object, a
@@ -1850,16 +1868,9 @@ static mrb_value ngx_mrb_json_read_text(mrb_state *mrb, mrb_value self)
 
   mrb_get_args(mrb, "S", &text);
 
-  ngx_memzero(&b, sizeof(ngx_buf_t));
-  b.pos = b.start = (u_char *)RSTRING_PTR(text);
-  b.last = b.end = b.pos + RSTRING_LEN(text);
-  b.memory = 1;
-  cl.buf = &b;
-  cl.next = NULL;
-
-  // without a request: the text is in memory, and number has the token of a
-  // number, which are all that the reader takes from the pool of a request
-  ngx_mrb_json_reader_init(&rd, NULL, &cl, NULL);
+  // number has the token of a number, which the reader takes from the pool of
+  // the request otherwise
+  ngx_mrb_json_text_init(&rd, &cl, &b, text);
   rd.number = number;
   rd.finite = 1;
   if (ngx_mrb_json_build(mrb, &rd, 0, &out) != NGX_OK ||
@@ -1867,6 +1878,57 @@ static mrb_value ngx_mrb_json_read_text(mrb_state *mrb, mrb_value self)
     ngx_mrb_json_raise_error(mrb, &ngx_mrb_json_text, rd.error, rd.error_offset, rd.limit);
   }
   return out;
+}
+
+/*
+ * Nginx.json_member?(text, path): whether a receiver of the JSON text, a
+ * String, could find a value at the path, an Array of Strings: false when an
+ * object of the path does not have the name, also not twice or in another
+ * case, or when a value of the path is no object. An array counts as true, as
+ * a receiver could look into its elements. It makes no value, so that one that
+ * read_json cannot return, such as a lone surrogate escape, does not matter; a
+ * text that is not valid JSON raises Nginx::JSONError. Nginx::MCP asks it
+ * whether an answer that it cannot read has a list of tools; it is not in the
+ * reference.
+ */
+static mrb_value ngx_mrb_json_text_member_p(mrb_state *mrb, mrb_value self)
+{
+  ngx_mrb_json_path_t path[NGX_MRB_JSON_MAX_PATH];
+  ngx_mrb_json_reader_t rd;
+  const mrb_value *argv;
+  ngx_chain_t cl;
+  ngx_buf_t b;
+  mrb_value text;
+  mrb_int n, i;
+  off_t value = 0;
+  ngx_int_t rc;
+  int c;
+
+  mrb_get_args(mrb, "Sa", &text, &argv, &n);
+  n = ngx_mrb_json_name_args(mrb, argv, n, path, NGX_MRB_JSON_MAX_PATH);
+
+  ngx_mrb_json_text_init(&rd, &cl, &b, text);
+  rd.max_depth = NGX_MRB_JSON_SCAN_DEPTH;
+  rd.strict = 1;
+  if (ngx_mrb_json_skip(&rd, 0) != NGX_OK ||
+      (ngx_mrb_json_ws(&rd) >= 0 && ngx_mrb_json_fail(&rd, "data after the JSON value") != NGX_OK)) {
+    ngx_mrb_json_raise_error(mrb, &ngx_mrb_json_text, rd.error, rd.error_offset, rd.limit);
+  }
+
+  ngx_mrb_json_seek(&rd, 0);
+  for (i = 0; i < n; i++) {
+    c = ngx_mrb_json_ws(&rd);
+    if (c != '{') {
+      return mrb_bool_value(c == '[');
+    }
+    rc = ngx_mrb_json_member(&rd, (ngx_uint_t)i, path[i].name, path[i].len, &value);
+    if (rc != NGX_OK) {
+      // the text is valid, so an error is a repeated name or one in another case
+      return mrb_bool_value(rc == NGX_ERROR);
+    }
+    ngx_mrb_json_seek(&rd, value);
+  }
+  return mrb_true_value();
 }
 
 void ngx_mrb_json_class_init(mrb_state *mrb, struct RClass *class)
@@ -1877,4 +1939,5 @@ void ngx_mrb_json_class_init(mrb_state *mrb, struct RClass *class)
   mrb_define_method(mrb, class_request, "body_json", ngx_mrb_request_body_json, MRB_ARGS_ANY());
   mrb_define_method(mrb, class_request, "body_json_members", ngx_mrb_request_body_json_members, MRB_ARGS_REQ(2));
   mrb_define_class_method(mrb, class, "read_json", ngx_mrb_json_read_text, MRB_ARGS_REQ(1));
+  mrb_define_class_method(mrb, class, "json_member?", ngx_mrb_json_text_member_p, MRB_ARGS_REQ(2));
 }

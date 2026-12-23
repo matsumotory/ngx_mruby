@@ -62,6 +62,9 @@ class Nginx
     # The methods whose name or URI the client mirrors into Mcp-Name.
     NAMED_METHODS = %w[tools/call resources/read prompts/get].freeze
 
+    # The list of tools in a JSON-RPC response of tools/list.
+    TOOLS_PATH = %w[result tools].freeze
+
     # The longest value that log_variables assigns, in bytes.
     LOG_VALUE_MAX = 256
 
@@ -268,15 +271,17 @@ class Nginx
           begin
             # The result is read whole only for an answer that the cache may
             # keep or the pinning reads: a JSON-RPC response without an error
-            # has a result.
+            # has a result. The error, which can have values of the request, is
+            # for the log alone, so it is read after the result.
+            whole = pin || store[STORE_CACHE]
+            results << body.json('result', reject_case_variants: true) if whole
             error = body.json('error', reject_case_variants: true)
-            result = pin || store[STORE_CACHE] ? body.json('result', reject_case_variants: true) : error.nil? && {}
+            result = whole ? results[0] : error.nil? && {}
             message = { 'error' => error, 'result' => result }
-            results << result
             unread = 'it is an array' if pin && error.nil? && result.nil? && body.data.lstrip.start_with?('[')
           rescue Nginx::JSONError, ArgumentError, RuntimeError => e
             # An empty body has nothing that a client could read either.
-            unread = body.size > 0 && e.message
+            unread = e.message if pin && results.empty? && body.size > 0 && definitions?(body.data)
           end
         end
         read = pin.nil? || Pin.read(pin, results, unread)
@@ -327,10 +332,22 @@ class Nginx
             unread ||= 'an event has an array'
           when nil
             first = text.lstrip[0]
-            unread ||= 'an event is not JSON that the gateway reads' if name.empty? || name == 'message' || first == '{' || first == '['
+            if (name.empty? || name == 'message' || first == '{' || first == '[') && definitions?(text)
+              unread ||= 'an event is not JSON that the gateway reads'
+            end
           end
         end
         [response, results, unread]
+      end
+
+      # Whether a text that could not be read has a list of tools for a
+      # client: false for valid JSON without one, such as an error whose data
+      # has a value of the request that the gateway cannot read. A request of
+      # one client could otherwise stop the calls of the others.
+      def definitions?(text)
+        text.nil? || Nginx.json_member?(text, TOOLS_PATH)
+      rescue Nginx::JSONError
+        true
       end
 
       # true for the JSON-RPC response with the id.
@@ -973,8 +990,14 @@ class Nginx
       # The longest name of a tool that gets a record, in bytes. MCP asks for
       # names of up to 128 characters.
       NAME_MAX = 1024
-      # The largest body of a tools/list, in bytes.
-      LIST_MAX = 65_536
+      # The largest body of a tools/list, in bytes. An error can have the text
+      # of the request, in which JSON may take 6 bytes for one: a max_size of
+      # the body reader of 256k has room for it.
+      LIST_MAX = 32_768
+      # The headers of a tools/list with which a client asks for a part of the
+      # answer or for another charset than UTF-8. The transport of MCP has
+      # none of them.
+      LIST_HEADERS = %w[Range If-Range Accept-Charset].freeze
       # The most marks of a tool: each call compares every one.
       MARKS_MAX = 64
       # The most properties that lead to a mark: body_json reads its value with
@@ -1016,14 +1039,18 @@ class Nginx
       # A tools/list is refused, with 400 or 413 and -32600, when its own
       # values could make the answer one that the body reader cannot read:
       # the calls of every client would then be refused until it reads the
-      # next answer.
+      # next answer. For the same reason, it goes on without the headers of
+      # LIST_HEADERS.
       #
       # Another request passes.
       def check(request)
         if request.rpc_method == 'tools/list'
           return false unless Pin.check_list(request)
 
-          Nginx::Request.new.store[STORE_PIN] = [@dict, @prefix, @backend, request.cursor.nil?, @max_size]
+          r = Nginx::Request.new
+          headers = r.headers_in
+          LIST_HEADERS.each { |name| headers.delete(name) }
+          r.store[STORE_PIN] = [@dict, @prefix, @backend, request.cursor.nil?, @max_size]
           return true
         end
         return true unless request.tool_call?
