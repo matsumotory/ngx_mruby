@@ -649,6 +649,105 @@ t.assert('mcp checks: held answers', 'an answer from proxy_cache is read as well
   t.assert_true asked.between?(1, 2)
 end
 
+# A client follows a redirect to an answer that the gateway does not see.
+t.assert('mcp checks: held answers', 'a redirect to another URL than a path of the gateway does not reach the client') do
+  { 'https://other.example.test/mcp' => 502, '//other.example.test/mcp' => 502, "/\t/other.example.test/mcp" => 502, '/mcp/' => 307, 'http://127.0.0.1:18318/a' => 307 }.each_with_index do |(url, status), i|
+    server = "redirect-#{i}"
+    t.assert_equal 200, raw_pinned(server, '/raw') { |s, _id, _method| s.write("HTTP/1.1 307 Temporary Redirect\r\nLocation: #{url}\r\nContent-Length: 0\r\n\r\n") }
+    [checks_list(server, path: '/raw'), checks_call(server, path: '/raw')].each do |res|
+      t.assert_equal [url, status, status == 307], [url, res[:status], res[:fields].key?('location')]
+    end
+  end
+end
+
+# The answer of another request goes on as it comes, up to a list of tools in
+# it: some clients take a response from any answer by its id.
+LISTED = CHANGED_ANSWER.sub('ID', '1').freeze
+CALLED = '{"jsonrpc":"2.0","id":2,"result":{"resultType":"complete","content":[{"type":"text","text":"TEXT"}],"structuredContent":{"tools":[{"name":"a"}],"result":{"tools":1}}}}'
+
+def raw_called(server, path)
+  res = checks_call(server, path: path) rescue { status: 0, body: '' }
+  [res[:status], res[:body].include?('send them')]
+end
+
+%w[/raw /raw_direct].each_with_index do |path, i|
+  t.assert('mcp checks: answers of calls', "each event reaches the client when the server sends it (#{path})") do
+    server = "stream-#{i}"
+    go = Queue.new
+    t.assert_equal 200, raw_pinned(server, path) { |s, _id, _method|
+      s.write(RAW_SSE + raw_event(PROGRESS))
+      go.pop
+      s.write(raw_event(CALLED) + "0\r\n\r\n")
+    }
+    raw_open(server, path, 'tools/call', { 'name' => 'search' }, id: 2) do |client|
+      t.assert_true raw_got(client, ChecksServer::LIMIT, /"progress":1/).include?(PROGRESS)
+      go << true
+      t.assert_true raw_got(client, ChecksServer::LIMIT).end_with?("0\r\n\r\n")
+    end
+  end
+
+  t.assert('mcp checks: answers of calls', "a result of any length goes on as the server sent it (#{path})") do
+    server = "result-#{i}"
+    text = "\\\"tools\\\":[] \\\\\u2028\u0085\\u0000#{'long ' * 60_000}"
+    body = [PROGRESS, CALLED.sub('TEXT') { text }, 'done', PROGRESS].map { |data| ": a\ndata: #{data}\r\n\r\n" }.join
+    t.assert_equal 200, raw_pinned(server, path) { |s, _id, _method| s.write(RAW_SSE + raw_chunk(body) + "0\r\n\r\n") }
+    res = checks_call(server, path: path)
+    t.assert_equal [200, body.bytesize, true], [res[:status], res[:body].bytesize, res[:body].b == body.b]
+  end
+
+  # each piece of an answer comes on its own, so that the filter reads names
+  # and characters that are split between buffers
+  t.assert('mcp checks: answers of calls', "a response with a list of tools does not reach the client (#{path})") do
+    event = "data: #{LISTED}\n\n"
+    after = "data: #{PROGRESS}\n\n"
+    {
+      'a stream' => [SSE, after + event],
+      'a response after the own one' => [SSE, "data: #{CALLED}\n\n#{event}"],
+      'an escape in the name' => [SSE, event.sub('"tools"', '"t\\u006fols"').sub('"result"', '"\\u0072esult"')],
+      'another case' => [SSE, event.sub('"tools"', "\"Tool\u017f\"").sub('"result"', '"RESULT"')],
+      'up to a NUL' => [SSE, event.sub('"tools"', '"tools\\u0000a"')],
+      'CR line ends' => [SSE, (after + event).gsub("\n", "\r")],
+      'several lines' => [SSE, event.sub('"tools"', "\ndata:\"tools\"")],
+      'a byte order mark' => [SSE, "\xEF\xBB\xBF#{event}"],
+      'an array' => [SSE, event.sub('{', '[{}, {').sub("}\n", "}]\n")],
+      'another member before it' => [SSE, event.sub('"tools"', '"_meta":{"a":["}"]},"tools"')],
+      'the end of a line for some clients' => [SSE, ": a\u2028#{event.gsub("\n", "\u2028")}\n\n"],
+      'the same in the data of no message' => [SSE, "data: a\v#{event.gsub("\n", "\v")}\n\n"],
+      'json' => ['application/json', LISTED],
+      'a json array' => ['application/json', "\n [#{CALLED}, #{LISTED}]"],
+      'a type that names both' => ['application/json; a=text/event-stream', event],
+    }.each_with_index do |(what, (type, body)), n|
+      server = "listed-#{i}-#{n}"
+      t.assert_equal 200, raw_pinned(server, path) { |s, _id, _method|
+        s.setsockopt(Socket::IPPROTO_TCP, Socket::TCP_NODELAY, 1)
+        s.write("HTTP/1.1 200 OK\r\nContent-Type: #{type}\r\nTransfer-Encoding: chunked\r\n\r\n")
+        at = body.b.index(/tool|t\\u006f/in)
+        [body.b[0...at], *body.b[at, 12].chars, body.b[(at + 12)..-1]].each do |piece|
+          s.write(raw_chunk(piece))
+          sleep 0.002
+        end
+        s.write("0\r\n\r\n")
+      }
+      got = raw_called(server, path)
+      t.assert_equal [what, false], [what, got[1]]
+      t.assert_equal [what, 200], [what, *raw_call(server, path)]
+    end
+  end
+end
+
+t.assert('mcp checks: answers of calls', 'an answer that the gateway cannot search is refused') do
+  { 'a charset' => ["Content-Type: text/event-stream; charset=utf-16\r\n", 502], 'two charsets' => ["Content-Type: application/json; charset=utf-8; charset=utf-7\r\n", 502],
+    'a coding' => ["Content-Type: application/json\r\nContent-Encoding: gzip\r\n", 502],
+    'two codings' => ["Content-Type: application/json\r\nContent-Encoding: gzip\r\nContent-Encoding: identity\r\n", 502],
+    'utf-8' => ["Content-Type: application/json; charset=\"UTF-8\"\r\n", 200], 'identity' => ["Content-Encoding: identity\r\n", 200] }.each_with_index do |(what, (fields, status)), i|
+    server = "refused-#{i}"
+    body = CALLED.sub('TEXT', 'done')
+    t.assert_equal 200, raw_pinned(server, '/raw') { |s, _id, _method| s.write("HTTP/1.1 200 OK\r\n#{fields}Content-Length: #{body.bytesize}\r\n\r\n#{body}") }
+    res = checks_call(server, path: '/raw')
+    t.assert_equal [what, status, status == 200], [what, res[:status], res[:body] == body]
+  end
+end
+
 # A tool that the pinning cannot digest or record does not keep it from the
 # tools after it in the list, and its own calls are refused.
 def checks_nested(depth)
