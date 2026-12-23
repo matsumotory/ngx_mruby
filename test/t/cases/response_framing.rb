@@ -411,4 +411,24 @@ t.assert('response framing', 'a FastCGI server that ends the response after its 
   end
 end
 
+# The dav module sends the header of the response to a PUT and no body, for
+# which a body filter would run: the header goes out at once.
+t.assert('response framing', 'PUT through a body filter') do
+  framing_first(t, 'DELETE', '/dav/file')
+  [['/dav/file', 'HTTP/1.1 201 Created', nil], ['/dav/file', 'HTTP/1.1 204 No Content', nil],
+   ['/dav/both/file', 'HTTP/1.1 204 No Content', 'ran']].each do |path, expected_line, header_filter|
+    line, fields, body = framing_first(t, 'PUT', path, "Content-Length: 4\r\n", 'text')
+    t.assert_equal expected_line, line
+    t.assert_equal header_filter, fields['x-header-filter']
+    t.assert_equal '', body
+  end
+  line, _fields, body = framing_next_through_front(t, '/dav/file', "Content-Length: 5\r\n", 'PUT', 'other')
+  t.assert_equal 'HTTP/1.1 204 No Content', line
+  t.assert_equal '', body
+  _line, _fields, body = framing_first(t, 'GET', '/dav/file')
+  t.assert_equal 'other!', body
+  line, _fields, _body = framing_first(t, 'DELETE', '/dav/file')
+  t.assert_equal 'HTTP/1.1 204 No Content', line
+end
+
 t.report
