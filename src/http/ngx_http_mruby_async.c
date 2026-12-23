@@ -1277,6 +1277,19 @@ static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, voi
     return rc;
   }
 
+  // A server rewrite or rewrite handler that waited in Nginx::Async.sleep
+  // before the subrequest, and whose output, written before the sleep, is the
+  // response: ngx_mrb_finalize_rputs has sent it, and dropped the module
+  // context. nginx runs the write event handler of the parent after this
+  // subrequest, and that is the one of the phases here (ngx_mrb_post_fiber put
+  // it back), which would run the handler again. The request ends here, as the
+  // checker of these phases ends it after a handler that did not wait.
+  if (kind != NGX_HTTP_MRUBY_HANDLER_CONTENT && re->r->write_event_handler == ngx_http_core_run_phases &&
+      ngx_http_get_module_ctx(re->r, ngx_http_mruby_module) != ctx) {
+    ngx_http_finalize_request(re->r, rc);
+    return NGX_DONE;
+  }
+
   // The handler ended without output and without a status. nginx runs the
   // write event handler of the parent after this subrequest. When that is the
   // one of the phases (ngx_mrb_post_fiber put it back for an access or
