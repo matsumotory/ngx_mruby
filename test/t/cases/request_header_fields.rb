@@ -207,14 +207,44 @@ CLIENT_USER, SCRIPT_USER = %w(client script).map { |user| 'Basic ' + ["#{user}:"
   ['headers deleted', '-X-Forwarded-For&-User-Agent&-Cookie&-Authorization', ['X-Forwarded-For: 192.0.2.1', 'Cookie: a=1', "Authorization: #{CLIENT_USER}"],
    'before=192.0.2.1, 127.0.0.1;client;1;client;;declared seen=127.0.0.1;;;;;declared', 'agent=- added=-'],
   ['headers replaced', "User-Agent:script&Cookie:a=2&Authorization:#{SCRIPT_USER}", ['Cookie: a=1', "Authorization: #{CLIENT_USER}"],
-   'before=127.0.0.1;client;1;client;;declared seen=127.0.0.1;script;2;script;;declared', 'agent=script added=-'],
+   'before=127.0.0.1;client;1;client;;declared seen=127.0.0.1;script;2;client;;declared', 'agent=script added=-'],
   ['headers added', "X-Forwarded-For:198.51.100.1&Cookie:a=2&Authorization:#{SCRIPT_USER}&X-Added:script", [],
-   'before=127.0.0.1;client;;;;declared seen=198.51.100.1, 127.0.0.1;client;2;script;script;declared', 'agent=client added=script'],
+   'before=127.0.0.1;client;;;;declared seen=198.51.100.1, 127.0.0.1;client;2;;script;declared', 'agent=client added=script'],
 ].each do |what, changes, headers, expected, log|
   t.assert('request header fields', "variables evaluated before the change: #{what}") do
     _, body = header_fields("/evaluated?#{changes.gsub(' ', '+')}", ['Host: localhost', 'User-Agent: client', 'X-Declared: client'] + headers)
     t.assert_equal expected, body
     t.assert_equal log, last_log_line
+  end
+end
+
+# auth_basic checks the credentials that the client sent, and $remote_user is
+# their user, also when a script puts those of an upstream in their place. A
+# client whose credentials the script deleted has none.
+def credentials(user, password)
+  'Basic ' + ["#{user}:#{password}"].pack('m').delete("\n")
+end
+RIGHT, WRONG, SCRIPT = credentials('client', 'client'), credentials('client', 'other'), credentials('script', 'script')
+[
+  ['no change, the right password', '', ["Authorization: #{RIGHT}"], '200', "user=client authorization=#{RIGHT}"],
+  ['no change, a wrong password', '', ["Authorization: #{WRONG}"], '401', nil],
+  ['replaced, the right password', "Authorization:#{SCRIPT}", ["Authorization: #{RIGHT}", 'X-Last: last'], '200', "user=client authorization=#{SCRIPT}"],
+  ['replaced, the right password in the last header', "Authorization:#{SCRIPT}", ['X-First: first', "Authorization: #{RIGHT}"], '200', "user=client authorization=#{SCRIPT}"],
+  ['replaced, a wrong password', "Authorization:#{SCRIPT}", ["Authorization: #{WRONG}", 'X-Last: last'], '401', nil],
+  ['replaced, a wrong password in the last header', "Authorization:#{SCRIPT}", ['X-First: first', "Authorization: #{WRONG}"], '401', nil],
+  ['replaced twice, a wrong password', "Authorization:#{RIGHT}&Authorization:#{SCRIPT}", ["Authorization: #{WRONG}", 'X-Last: last'], '401', nil],
+  ['replaced and deleted, the right password', "Authorization:#{SCRIPT}&-Authorization", ["Authorization: #{RIGHT}", 'X-Last: last'], '401', nil],
+  ['added, no credentials of the client', "Authorization:#{SCRIPT}", ['X-First: first'], '401', nil],
+  ['deleted, the right password', '-Authorization', ["Authorization: #{RIGHT}", 'X-Last: last'], '401', nil],
+  ['deleted and added, the right password', "-Authorization&Authorization:#{SCRIPT}", ["Authorization: #{RIGHT}", 'X-Last: last'], '401', nil],
+].each do |what, changes, headers, status, expected|
+  t.assert('request header fields', "auth_basic: Authorization, #{what}") do
+    File.open(File.join(ENV['NGINX_INSTALL_DIR'], 'html', 'request_header_fields.users'), 'w') do |f|
+      f.write "client:{PLAIN}client\nscript:{PLAIN}script\n"
+    end
+    head, body = header_fields("/auth_basic?#{changes.gsub(' ', '+')}", ['Host: localhost'] + headers)
+    t.assert_equal expected, body if expected
+    t.assert_equal status, head.split(' ')[1]
   end
 end
 
