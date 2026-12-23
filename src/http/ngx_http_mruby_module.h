@@ -76,6 +76,8 @@ typedef struct {
 
 // $request_body and $request_body_file
 #define NGX_HTTP_MRUBY_BODY_VARIABLES 2
+// $remote_addr, $binary_remote_addr and $remote_port
+#define NGX_HTTP_MRUBY_ADDRESS_VARIABLES 3
 
 typedef struct ngx_http_mruby_main_conf_t {
   ngx_mrb_state_t *state;
@@ -95,6 +97,8 @@ typedef struct ngx_http_mruby_main_conf_t {
   // NGX_ERROR for one that nothing in the configuration refers to
   // (ngx_http_mruby_init_module)
   ngx_int_t body_indexes[NGX_HTTP_MRUBY_BODY_VARIABLES];
+  // the same of the variables of the address of the client
+  ngx_int_t address_indexes[NGX_HTTP_MRUBY_ADDRESS_VARIABLES];
 } ngx_http_mruby_main_conf_t;
 
 typedef struct ngx_http_mruby_loc_conf_t {
