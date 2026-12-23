@@ -113,6 +113,7 @@ void mrb_gc_free_hash(mrb_state*, struct RHash*);
 mrb_value mrb_hash_first_key(mrb_state*, mrb_value);
 uint32_t mrb_obj_hash_code(mrb_state *mrb, mrb_value key);
 uint32_t mrb_obj_hash_value(mrb_state *mrb, mrb_value key);
+void mrb_init_enum_hash(mrb_state *mrb);
 
 /* irep */
 struct mrb_insn_data mrb_decode_insn(const mrb_code *pc);
@@ -378,6 +379,7 @@ size_t mrb_gc_mark_range(mrb_state *mrb, struct RRange *r);
 
 void mrb_gc_free_str(mrb_state*, struct RString*);
 uint32_t mrb_str_hash(mrb_state *mrb, mrb_value str);
+mrb_value mrb_str_hash_m(mrb_state *mrb, mrb_value str);
 mrb_value mrb_str_dump(mrb_state *mrb, mrb_value str);
 mrb_value mrb_str_inspect(mrb_state *mrb, mrb_value str);
 mrb_bool mrb_str_beg_len(mrb_int str_len, mrb_int *begp, mrb_int *lenp);

@@ -46,6 +46,7 @@ init_gc_and_core(mrb_state *mrb, void *opaque)
   mrb->root_c = mrb->c;
 
   mrb_init_core(mrb);
+  mrb_init_enum_hash(mrb);
 }
 
 /* Fill buf with random bytes of the operating system. Neither way waits: with

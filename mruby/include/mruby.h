@@ -462,6 +462,7 @@ struct mrb_state {
   /* The key of the hash function that places the String keys of a Hash (see
      str_key_code() in hash.c), drawn by mrb_open_core() for each state. */
   uint64_t hash_key[2];
+  const struct mrb_irep *enum_hash;       /* Enumerable#hash of mrblib (see enum_hash_p() in hash.c) */
 
 #ifdef MRB_USE_TASK_SCHEDULER
   mrb_task_state task;                    /* Task scheduler state */

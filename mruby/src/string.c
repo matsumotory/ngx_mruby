@@ -2810,7 +2810,7 @@ mrb_str_hash(mrb_state *mrb, mrb_value str)
  *
  * Return a hash based on the string's length and content.
  */
-static mrb_value
+mrb_value
 mrb_str_hash_m(mrb_state *mrb, mrb_value self)
 {
   mrb_int key = mrb_str_hash(mrb, self);
