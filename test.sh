@@ -47,8 +47,11 @@ escape_spaces() {
 # http_v2 and http_v3 let the tests send the same requests over HTTP/2 and
 # HTTP/3 (test/t/cases/http2_http3.rb), where a request can have a body without
 # a header that says so (test/t/cases/rack_env.rb); http_v3 needs OpenSSL 1.1.1 or later
-# ("HTTP/2 and HTTP/3" in docs/test/README.md).
-NGINX_DEFAULT_OPT="--with-debug --with-http_stub_status_module --with-http_ssl_module --with-http_auth_request_module --with-http_realip_module --with-http_v2_module --with-http_v3_module --with-cc-opt=`escape_spaces "$NGINX_CC_OPT"`"
+# ("HTTP/2 and HTTP/3" in docs/test/README.md). http_slice, http_dav,
+# http_addition, http_sub and http_gunzip make or change responses that the
+# output filters of ngx_mruby run on (test/t/cases/response_framing.rb).
+NGINX_FILTER_MODULES="--with-http_slice_module --with-http_dav_module --with-http_addition_module --with-http_sub_module --with-http_gunzip_module"
+NGINX_DEFAULT_OPT="--with-debug --with-http_stub_status_module --with-http_ssl_module --with-http_auth_request_module --with-http_realip_module --with-http_v2_module --with-http_v3_module $NGINX_FILTER_MODULES --with-cc-opt=`escape_spaces "$NGINX_CC_OPT"`"
 if [ -n "`escape_spaces "$NGINX_LD_OPT"`" ]; then
     NGINX_DEFAULT_OPT="$NGINX_DEFAULT_OPT --with-ld-opt=`escape_spaces "$NGINX_LD_OPT"`"
 fi
@@ -150,12 +153,12 @@ if [ -n "$TEST_SH_SKIP_TESTS" ]; then
 fi
 
 # A build directory whose nginx was configured before test.sh added the
-# http_v2 and http_v3 modules keeps that configuration: the Makefile
+# http_v2, http_v3 and later modules keeps that configuration: the Makefile
 # configures nginx again only when objs/Makefile is missing, and the test
 # configuration would stop nginx with "unknown directive". nginx -V lists
 # the configure options; LeakSanitizer is off for this run, as for nginx -t.
 nginx_v=`ASAN_OPTIONS=detect_leaks=0 ${NGINX_INSTALL_DIR}/sbin/nginx -V 2>&1` || true
-for m in --with-http_v2_module --with-http_v3_module; do
+for m in --with-http_v2_module --with-http_v3_module $NGINX_FILTER_MODULES; do
     case "$nginx_v" in
         *"$m"*) ;;
         *)
