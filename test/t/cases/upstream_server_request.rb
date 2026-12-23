@@ -80,6 +80,26 @@ t.assert('upstream server request', 'a subrequest that sets no server goes to th
   t.assert_equal 'GET /unset/wait/subrequest', value.split(' ', 5)[4]
 end
 
+t.assert('upstream server request', 'a request goes to its server after a subrequest has set another one') do
+  value, read = upsreq['both'].to_s.split(' read ', 2)
+  t.assert_equal 'a GET /both/one via a', upsreq_without_conn(value)
+  t.assert_equal 'b GET /set/subrequest', upsreq_without_conn(read)
+end
+
+t.assert('upstream server request', 'a subrequest that sets no server goes to the one of its request, not to that of another subrequest') do
+  t.assert_equal 'a GET /unset/page/before', upsreq_without_conn(upsreq['page_before'])
+  t.assert_equal 'a GET /unset/page/after', upsreq_without_conn(upsreq['page_after'])
+end
+
+t.assert('upstream server request', 'a subrequest of a subrequest goes to the server of the nearest request that set one') do
+  t.assert_equal 'b GET /unset/page/in_set', upsreq_without_conn(upsreq['page_in_set'])
+  t.assert_equal 'a GET /unset/page/in_unset', upsreq_without_conn(upsreq['page_in_unset'])
+end
+
+t.assert('upstream server request', 'a subrequest that sets no server reads the one of its request') do
+  t.assert_equal 'a', upsreq['page_read']
+end
+
 t.assert('upstream server request', 'nginx goes on to the backup server when the server that the request set refuses the connection') do
   t.assert_equal 'b GET /backup/one via closed, b', upsreq_without_conn(upsreq['backup'])
 end
