@@ -20,7 +20,7 @@ end
 
 # test.sh configures nginx with the module of ssl_preread; a build directory
 # that was configured before it did does not have the directive.
-out = nginx_t("http {\n}\nstream { server { listen 127.0.0.1:18376; ssl_preread on; return \"\"; } }")
+out = nginx_t("stream { server { listen 127.0.0.1:18376; ssl_preread on; return \"\"; } }")
 if out.include?('unknown directive "ssl_preread"')
   puts 'stream_server_name: skipped: this nginx was configured without --with-stream_ssl_preread_module'
 else

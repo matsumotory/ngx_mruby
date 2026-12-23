@@ -19,8 +19,7 @@ class PrivateNginx
 
   attr_reader :dir, :log
 
-  # blocks is the configuration after the events block. It has an http block,
-  # because nginx built with ngx_mruby 2.x does not start without one.
+  # blocks is the configuration after the events block.
   def initialize(name, blocks)
     install = ENV.fetch('NGINX_INSTALL_DIR')
     @nginx = File.join(install, 'sbin', 'nginx')

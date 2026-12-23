@@ -137,15 +137,12 @@ def stream_names
         return "a server";
     }
   CONF
-  puts PrivateNginx.new('stream_names', "http {\n}\n\nstream {\n#{server * 2}}").check
+  puts PrivateNginx.new('stream_names', "stream {\n#{server * 2}}").check
 end
 
 def stream_server_name
   code = ->(name) { %(mruby_stream_code 'Nginx::Stream.log Nginx::Stream::LOG_NOTICE, "code of [#{name}]"';) }
   private_nginx('stream_server_name', <<~CONF) do |nginx, result|
-    http {
-    }
-
     stream {
         # One listen for two names. The block with default_server is the
         # server of the session until nginx has read the name.
