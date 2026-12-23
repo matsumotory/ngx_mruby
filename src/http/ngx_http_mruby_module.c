@@ -2260,21 +2260,17 @@ static ngx_int_t ngx_http_mruby_body_filter_inline_handler(ngx_http_request_t *r
  * 304: nginx sets r->header_only) returns the result of sending it, as
  * ngx_mrb_finalize_body_filter does: nginx's handler then sends no body, as
  * it does after r->header_only, and keeps the connection for the next
- * request.
+ * request. A status that a filter of nginx answers instead of sending the
+ * header, such as the 416 of the range filter, goes back to the caller of
+ * ngx_http_send_header, which makes the response for it.
  */
 static ngx_int_t ngx_http_mruby_header_filter_send(ngx_http_request_t *r, ngx_http_mruby_loc_conf_t *mlcf)
 {
-  ngx_int_t rc;
-
   if (mlcf->body_filter_handler != NULL) {
     return NGX_OK;
   }
 
-  rc = ngx_http_next_header_filter(r);
-  if (rc == NGX_ERROR || rc > NGX_OK) {
-    return NGX_ERROR;
-  }
-  return rc;
+  return ngx_http_next_header_filter(r);
 }
 
 static ngx_int_t ngx_http_mruby_header_filter_handler(ngx_http_request_t *r, ngx_chain_t *in)
