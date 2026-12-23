@@ -102,6 +102,37 @@
     return hash;                                                                                                       \
   }
 
+/*
+ * Nginx::Headers_in#__list, for the env of rack-based-api: the name and the
+ * value of each request header, one after the other in an Array, in the order
+ * of the request. Nginx::Headers_in#all has only the last of the headers of
+ * one name, and a lookup of each name would take a time that grows with the
+ * square of the number of headers, which the client chooses.
+ */
+static mrb_value ngx_mrb_get_request_headers_in_list(mrb_state *mrb, mrb_value self)
+{
+  ngx_http_request_t *r = ngx_mrb_get_request_or_raise(mrb);
+  ngx_list_part_t *part = &r->headers_in.headers.part;
+  ngx_table_elt_t *header = part->elts;
+  ngx_uint_t i;
+  mrb_value list = mrb_ary_new(mrb);
+  int ai = mrb_gc_arena_save(mrb);
+
+  for (i = 0; /* void */; i++) {
+    if (i >= part->nelts) {
+      if (part->next == NULL) {
+        return list;
+      }
+      part = part->next;
+      header = part->elts;
+      i = 0;
+    }
+    mrb_ary_push(mrb, list, mrb_str_new(mrb, (const char *)header[i].key.data, header[i].key.len));
+    mrb_ary_push(mrb, list, mrb_str_new(mrb, (const char *)header[i].value.data, header[i].value.len));
+    mrb_gc_arena_restore(mrb, ai);
+  }
+}
+
 ngx_http_request_t *ngx_mruby_request = NULL;
 
 static mrb_value ngx_mrb_get_request_header(mrb_state *mrb, ngx_list_t *headers, char *mkey, mrb_int mlen);
@@ -1363,6 +1394,7 @@ void ngx_mrb_request_class_init(mrb_state *mrb, struct RClass *class)
   mrb_define_method(mrb, class_headers_in, "[]=", ngx_mrb_set_request_headers_in, MRB_ARGS_ANY());
   mrb_define_method(mrb, class_headers_in, "delete", ngx_mrb_del_request_headers_in, MRB_ARGS_ANY());
   mrb_define_method(mrb, class_headers_in, "all", ngx_mrb_get_request_headers_in_hash, MRB_ARGS_ANY());
+  mrb_define_method(mrb, class_headers_in, "__list", ngx_mrb_get_request_headers_in_list, MRB_ARGS_NONE());
 
   class_headers_out = mrb_define_class_under(mrb, class, "Headers_out", mrb->object_class);
   mrb_define_method(mrb, class_headers_out, "[]", ngx_mrb_get_request_headers_out, MRB_ARGS_ANY());

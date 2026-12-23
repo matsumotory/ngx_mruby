@@ -86,6 +86,27 @@ module Kernel
       ""
     end
 
+    # Adds the request headers to env. The headers of one name are one value,
+    # as RFC 3875 (4.1.18) asks and as the $http_ variables of nginx have it.
+    def self.add_headers env, headers
+      list = headers.__list
+      i = 0
+      while i < list.size
+        k = list[i].upcase.gsub('-', '_')
+        v = list[i + 1]
+        i += 2
+        # also X-Name and X_Name, with underscores_in_headers on
+        if env.key?("HTTP_#{k}")
+          env["HTTP_#{k}"] << (k == 'COOKIE' ? '; ' : ', ') << v
+          next
+        end
+        env["HTTP_#{k}"] = v
+        # Rack spec doesn't allow env contains HTTP_CONTENT_TYPE or HTTP_CONTENT_LENGTH,
+        # but don't want to break backward compatibility.
+        env[k] = v if k == 'CONTENT_TYPE' || k == 'CONTENT_LENGTH'
+      end
+    end
+
     def self.build_env r, c
       env = {
         "REQUEST_METHOD"    => r.method,
@@ -109,15 +130,7 @@ module Kernel
         "server.version"    => Server.server_version,
       }
 
-      # add rquest headers into env
-      r.headers_in.all.each do |k, v|
-        k = k.upcase.gsub('-', '_')
-        env["HTTP_#{k}"] = v 
-        # Rack spec doesn't allow env contains HTTP_CONTENT_TYPE or HTTP_CONTENT_LENGTH,
-        # but don't want to break backward compatibility.
-        env[k] = v if k == 'CONTENT_TYPE' || k == 'CONTENT_LENGTH'
-      end
-
+      add_headers env, r.headers_in
       env
     end
 
