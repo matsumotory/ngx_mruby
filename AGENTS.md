@@ -902,6 +902,7 @@ mruby is built with
 sh test.sh                          # full run: fetch nginx (version in ./nginx_version), configure, build, test
 ONLY_BUILD_NGX_MRUBY=1 sh test.sh   # fast loop: skip fetch/configure, rebuild changed sources, re-run tests
 BUILD_DYNAMIC_MODULE=1 sh test.sh   # build as a dynamic module (uses build_dynamic/ instead of build/)
+TEST_SH_KEEP_GOING=1 sh test.sh     # run every file of tests after one fails, name the failed ones at the end, and exit 1 ("Testing" in docs/test/README.md)
 NGINX_RUNNER=valgrind sh test.sh   # run nginx under valgrind (NGINX_HEATTIME, 60 s by default, bounds each wait of test.sh for ports and for nginx); the options of CI are in docs/test/README.md
                                     # the sanitizer build: "Running the tests under AddressSanitizer and UndefinedBehaviorSanitizer" in docs/test/README.md
 TEST_SH_OTEL=1 sh test.sh           # also build ngx_otel_module (nginx/nginx-otel, CMake) and run the case of the observability guide ("OpenTelemetry" in docs/test/README.md)
@@ -1674,7 +1675,10 @@ npm run preview           # serves dist/ at http://localhost:4321/
       function that resumed the fiber. ngx_mruby resumes the fiber of each
       handler from C, and `Nginx::Async` waits with `Fiber.yield`. A
       release of mruby has the fix when that block no longer clears the
-      flag; the test is `test/t/cases/break_wait.rb`.
+      flag; the test is `test/t/cases/break_wait.rb`. The nightly run
+      against the `master` of mruby/mruby applies the same line with
+      `test/mruby-master/vm-break-vmexec.patch`, which goes away with this
+      entry.
   - Do not add other hand edits to these trees.
 - Edit generated files: `config`, `Makefile`, `config.status`, `config.log`
   (outputs of `./configure`; edit `config.in` / `Makefile.in` instead).
