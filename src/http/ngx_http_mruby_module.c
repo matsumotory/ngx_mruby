@@ -2012,6 +2012,23 @@ static char *ngx_http_mruby_set_inline(ngx_conf_t *cf, ngx_command_t *cmd, void 
 // ngx_mruby mruby handler functions
 */
 
+/*
+ * The rewrite handlers, which run in every location, call this before the
+ * others of the phase. When Nginx::Request#uri= has cleared r->valid_location
+ * (ngx_mrb_request_uri_check_location) and "rewrite ... last" has made nginx
+ * select another location since, the URI begins with the name of the new
+ * location, and nginx maps it there as any other.
+ */
+static ngx_inline void ngx_http_mruby_location_selected(ngx_http_request_t *r)
+{
+  ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
+
+  if (ctx != NULL && ctx->uri_outside_location && ctx->uri_outside_changes != r->uri_changes) {
+    ctx->uri_outside_location = 0;
+    r->valid_location = 1;
+  }
+}
+
 #define NGX_MRUBY_DEFINE_METHOD_NGX_HANDLER(handler_name, _code, _kind)                                                \
   static ngx_int_t ngx_http_mruby_##handler_name##_handler(ngx_http_request_t *r)                                      \
   {                                                                                                                    \
@@ -2019,6 +2036,9 @@ static char *ngx_http_mruby_set_inline(ngx_conf_t *cf, ngx_command_t *cmd, void 
     ngx_http_mruby_loc_conf_t *mlcf = ngx_http_get_module_loc_conf(r, ngx_http_mruby_module);                          \
     if (mmcf->state == NGX_CONF_UNSET_PTR) {                                                                           \
       return NGX_DECLINED;                                                                                             \
+    }                                                                                                                  \
+    if (_kind == NGX_HTTP_MRUBY_HANDLER_REWRITE) {                                                                     \
+      ngx_http_mruby_location_selected(r);                                                                             \
     }                                                                                                                  \
     if (_code == NGX_CONF_UNSET_PTR) {                                                                                 \
       return NGX_DECLINED;                                                                                             \
@@ -2083,6 +2103,9 @@ static ngx_int_t ngx_http_mruby_content_handler(ngx_http_request_t *r)
     ngx_http_mruby_loc_conf_t *mlcf = ngx_http_get_module_loc_conf(r, ngx_http_mruby_module);                          \
     if (mmcf->state == NGX_CONF_UNSET_PTR) {                                                                           \
       return NGX_DECLINED;                                                                                             \
+    }                                                                                                                  \
+    if (_kind == NGX_HTTP_MRUBY_HANDLER_REWRITE) {                                                                     \
+      ngx_http_mruby_location_selected(r);                                                                             \
     }                                                                                                                  \
     if (_code == NGX_CONF_UNSET_PTR) {                                                                                 \
       return NGX_DECLINED;                                                                                             \

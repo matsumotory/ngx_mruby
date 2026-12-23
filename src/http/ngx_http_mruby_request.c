@@ -152,6 +152,45 @@ NGX_MRUBY_DEFINE_METHOD_NGX_GET_REQUEST_MEMBER_STR(request_args, r->args);
 NGX_MRUBY_DEFINE_METHOD_NGX_SET_REQUEST_MEMBER_STR(request_request_line, r->request_line);
 
 /*
+ * nginx cuts the name of the location off r->uri for "alias" and for a
+ * "proxy_pass" with a URI, as long as r->valid_location is set. Its rewrite
+ * module clears the flag when "rewrite ... break" changes the URI. uri= clears
+ * it for a URI that does not begin with the name, so that nginx takes such a
+ * URI whole instead of cutting the length of the name off it; a URI that begins
+ * with the name is mapped as the one of the client. The last value of uri=
+ * counts, so a flag that uri= cleared is set again.
+ *
+ * The name is empty in a post-read or server rewrite handler, where nginx
+ * selects the location afterwards, for the new URI. An alias of a location with
+ * a regular expression (NGX_MAX_SIZE_T_VALUE) is a whole path, for which
+ * nothing is cut off the URI.
+ */
+static void ngx_mrb_request_uri_check_location(mrb_state *mrb, ngx_http_request_t *r, u_char *uri, size_t len)
+{
+  ngx_http_mruby_ctx_t *ctx;
+  ngx_http_core_loc_conf_t *clcf = ngx_http_get_module_loc_conf(r, ngx_http_core_module);
+
+  if (clcf->alias == NGX_MAX_SIZE_T_VALUE ||
+      (len >= clcf->name.len && ngx_filename_cmp(uri, clcf->name.data, clcf->name.len) == 0)) {
+    if (!r->valid_location) {
+      ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
+      if (ctx != NULL && ctx->uri_outside_location) {
+        ctx->uri_outside_location = 0;
+        r->valid_location = 1;
+      }
+    }
+    return;
+  }
+
+  if (r->valid_location) {
+    ctx = ngx_mrb_http_get_module_ctx(mrb, r);
+    ctx->uri_outside_location = 1;
+    ctx->uri_outside_changes = r->uri_changes;
+    r->valid_location = 0;
+  }
+}
+
+/*
  * uri= sets the decoded request path r->uri. A CR and an LF can be part of it:
  * a client sends such a byte percent-encoded and nginx stores the decoded byte.
  * They are accepted and the URI is marked quoted, so nginx's proxy module
@@ -168,6 +207,7 @@ static mrb_value ngx_mrb_set_request_uri(mrb_state *mrb, mrb_value self)
   mrb_value arg;
   size_t len;
   const u_char *p;
+  u_char *uri;
   ngx_http_request_t *r = ngx_mrb_get_request_or_raise(mrb);
   mrb_get_args(mrb, "o", &arg);
   if (mrb_nil_p(arg)) {
@@ -177,11 +217,13 @@ static mrb_value ngx_mrb_set_request_uri(mrb_state *mrb, mrb_value self)
   len = RSTRING_LEN(arg);
   p = (const u_char *)RSTRING_PTR(arg);
   ngx_mrb_reject_nul_in_path(mrb, p, len);
-  r->uri.data = (u_char *)ngx_palloc(r->pool, len);
-  if (r->uri.data == NULL) {
+  uri = (u_char *)ngx_palloc(r->pool, len);
+  if (uri == NULL) {
     mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");
   }
-  ngx_memcpy(r->uri.data, p, len);
+  ngx_memcpy(uri, p, len);
+  ngx_mrb_request_uri_check_location(mrb, r, uri, len);
+  r->uri.data = uri;
   r->uri.len = len;
   // mark the URI quoted so the proxy module escapes a CR or an LF that it would
   // otherwise copy onto the request line as it is

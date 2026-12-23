@@ -137,6 +137,12 @@ typedef struct ngx_http_mruby_ctx_t {
   // $~, Regexp.last_match and $? of the request between its handlers
   // (ngx_http_mruby_match_state.h)
   ngx_mrb_match_state_t match_state;
+  // set while r->valid_location is 0 because Nginx::Request#uri= gave a URI
+  // that does not begin with the name of the location, with r->uri_changes of
+  // that location: ngx_http_mruby_location_selected sets the flag of nginx
+  // again when nginx has selected another location for the URI
+  unsigned uri_outside_location : 1;
+  unsigned uri_outside_changes : 4;
 } ngx_http_mruby_ctx_t;
 
 /*
