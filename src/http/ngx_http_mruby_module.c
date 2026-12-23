@@ -819,11 +819,6 @@ static void ngx_mrb_state_clean(ngx_http_request_t *r, ngx_mrb_state_t *state)
   state->mrb->exc = 0;
 }
 
-static void ngx_mrb_code_clean(ngx_http_request_t *r, ngx_mrb_state_t *state, ngx_mrb_code_t *code)
-{
-  NGX_MRUBY_CODE_MRBC_CONTEXT_FREE(state->mrb, code);
-}
-
 ngx_int_t ngx_mrb_run_cycle(ngx_cycle_t *cycle, ngx_mrb_state_t *state, ngx_mrb_code_t *code)
 {
   int ai = mrb_gc_arena_save(state->mrb);
@@ -1373,9 +1368,6 @@ resumed:
    */
   if (kind == NGX_HTTP_MRUBY_HANDLER_EVENT_FILTER || kind == NGX_HTTP_MRUBY_HANDLER_BODY_READER) {
     mrb_gc_arena_restore(state->mrb, ai);
-    if (!cached && !code->cache) {
-      ngx_mrb_code_clean(r, state, code);
-    }
     ngx_mrb_state_clean(r, state);
     return outcome == NGX_MRB_FIBER_RAISED ? NGX_ERROR : NGX_OK;
   }
@@ -1422,9 +1414,6 @@ resumed:
       if (!ngx_mrb_var_to_string(state->mrb, *mrb_result, mrb_result)) {
         ngx_mrb_raise_error(state->mrb, *mrb_result, r);
         mrb_gc_arena_restore(state->mrb, ai);
-        if (!cached && !code->cache) {
-          ngx_mrb_code_clean(r, state, code);
-        }
         return NGX_ERROR;
       }
       // The result of mruby_set $args is written to r->args, which nginx sends
@@ -1437,17 +1426,12 @@ resumed:
           ngx_mrb_has_control_char((u_char *)RSTRING_PTR(*mrb_result), RSTRING_LEN(*mrb_result))) {
         ngx_mrb_raise_error(state->mrb, ngx_mrb_args_control_char_error(state->mrb), r);
         mrb_gc_arena_restore(state->mrb, ai);
-        if (!cached && !code->cache) {
-          ngx_mrb_code_clean(r, state, code);
-        }
         return NGX_ERROR;
       }
       result_len = RSTRING_LEN(*mrb_result);
       result->data = ngx_palloc(r->pool, result_len);
       if (result->data == NULL) {
-        if (!cached && !code->cache) {
-          ngx_mrb_code_clean(r, state, code);
-        }
+        mrb_gc_arena_restore(state->mrb, ai);
         return NGX_ERROR;
       }
       ngx_memcpy(result->data, RSTRING_PTR(*mrb_result), RSTRING_LEN(*mrb_result));
@@ -1455,16 +1439,10 @@ resumed:
       ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "%s INFO %s:%d: mrb_run info: return value=(%*s)", MODULE_NAME,
                     __func__, __LINE__, result->len, result->data);
       mrb_gc_arena_restore(state->mrb, ai);
-      if (!cached && !code->cache) {
-        ngx_mrb_code_clean(r, state, code);
-      }
       return NGX_OK;
     }
   }
   mrb_gc_arena_restore(state->mrb, ai);
-  if (!cached && !code->cache) {
-    ngx_mrb_code_clean(r, state, code);
-  }
   ngx_mrb_state_clean(r, state);
 
   /*
