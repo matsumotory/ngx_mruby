@@ -39,16 +39,85 @@ them. By hand: patch -p1 < onigmo-6.2.0-step-limit.patch
  #if 0
 --- a/regexec.c
 +++ b/regexec.c
-@@ -1112,13 +1112,30 @@
+@@ -740,6 +740,7 @@
+       level--;\
+     }\
+   }\
++  COUNT_STACK_AS_STEPS(k);\
+ } while(0)
+ 
+ #define STACK_GET_MEM_RANGE(k, mnum, start, end) do {\
+@@ -936,6 +937,7 @@
+       break;\
+     }\
+   }\
++  COUNT_STACK_AS_STEPS(k);\
+ } while(0)
+ 
+ #define STACK_STOP_BT_END do {\
+@@ -951,6 +953,7 @@
+       break;\
+     }\
+   }\
++  COUNT_STACK_AS_STEPS(k);\
+ } while(0)
+ 
+ #define STACK_NULL_CHECK(isnull,id,s) do {\
+@@ -965,6 +968,7 @@
+       }\
+     }\
+   }\
++  COUNT_STACK_AS_STEPS(k);\
+ } while(0)
+ 
+ #define STACK_NULL_CHECK_REC(isnull,id,s) do {\
+@@ -986,6 +990,7 @@
+       level++;\
+     }\
+   }\
++  COUNT_STACK_AS_STEPS(k);\
+ } while(0)
+ 
+ #define STACK_NULL_CHECK_MEMST(isnull,id,s,reg) do {\
+@@ -995,6 +1000,7 @@
+     STACK_BASE_CHECK(k, "STACK_NULL_CHECK_MEMST"); \
+     if (k->type == STK_NULL_CHECK_START) {\
+       if (k->u.null_check.num == (id)) {\
++        COUNT_STACK_AS_STEPS(k);\
+         if (k->u.null_check.pstr != (s)) {\
+           (isnull) = 0;\
+           break;\
+@@ -1036,6 +1042,7 @@
+     if (k->type == STK_NULL_CHECK_START) {\
+       if (k->u.null_check.num == (id)) {\
+         if (level == 0) {\
++          COUNT_STACK_AS_STEPS(k);\
+           if (k->u.null_check.pstr != (s)) {\
+             (isnull) = 0;\
+             break;\
+@@ -1091,6 +1098,7 @@
+     else if (k->type == STK_CALL_FRAME) level--;\
+     else if (k->type == STK_RETURN)     level++;\
+   }\
++  COUNT_STACK_AS_STEPS(k);\
+ } while(0)
+ 
+ #define STACK_RETURN(addr)  do {\
+@@ -1109,18 +1117,43 @@
+     else if (k->type == STK_RETURN)\
+       level++;\
+   }\
++  COUNT_STACK_AS_STEPS(k);\
  } while(0)
  
  
 +#define NO_SEARCH_STEP_LIMIT   (~0ULL)
 +
 +/* A step is one alternative that the matcher goes back to, one jump back in a
-+ * loop, or one character that ".*" takes. A comparison with a group, and the
-+ * way back to the head of a character over bytes that are not valid, count
-+ * one step for 8 bytes. */
++ * loop, one call of a group, one character that ".*" takes, or one byte that is
++ * the same in a comparison with a group. A way down the stack that does not
++ * take the elements off, and the way back to the head of a character over bytes
++ * that are not valid, count one step for 8 elements or bytes. */
 +#define COUNT_SEARCH_STEPS(n) do {\
 +  if (steps_left < (unsigned long long )(n)) goto step_limit_over;\
 +  steps_left -= (unsigned long long )(n);\
@@ -58,35 +127,119 @@ them. By hand: patch -p1 < onigmo-6.2.0-step-limit.patch
 +  if ((n) >= 8) COUNT_SEARCH_STEPS((n) >> 3);\
 +} while(0)
 +
++/* The elements of the stack from the top down to k */
++#define COUNT_STACK_AS_STEPS(k)  COUNT_BYTES_AS_STEPS(stk - (k))
++
  #define STRING_CMP(s1,s2,len) do {\
-+  COUNT_BYTES_AS_STEPS(len);\
-   while (len-- > 0) {\
-     if (*s1++ != *s2++) goto fail;\
+-  while (len-- > 0) {\
+-    if (*s1++ != *s2++) goto fail;\
++  const UChar* cmp_start = s2;\
++  while (len > 0 && *s1 == *s2) {\
++    s1++; s2++; len--;\
    }\
++  COUNT_SEARCH_STEPS(s2 - cmp_start);\
++  if (len > 0) goto fail;\
  } while(0)
  
  #define STRING_CMP_IC(case_fold_flag,s1,ps2,len,text_end) do {\
-+  COUNT_BYTES_AS_STEPS(len);\
-   if (string_cmp_ic(encode, case_fold_flag, s1, ps2, len, text_end) == 0) \
-     goto fail; \
+-  if (string_cmp_ic(encode, case_fold_flag, s1, ps2, len, text_end) == 0) \
+-    goto fail; \
++  const UChar* cmp_start = *(ps2);\
++  int is_same = string_cmp_ic(encode, case_fold_flag, s1, ps2, len, text_end);\
++  COUNT_SEARCH_STEPS(*(ps2) - cmp_start);\
++  if (is_same == 0) goto fail; \
  } while(0)
-@@ -1152,6 +1169,7 @@
+ 
+ static int string_cmp_ic(OnigEncoding enc, int case_fold_flag,
+@@ -1134,6 +1167,7 @@
+   s2   = *ps2;
+   end1 = s1 + mblen;
+   while (s1 < end1) {
++    *ps2 = s2;
+     if (s2 >= text_end) return 0;
+     len1 = ONIGENC_MBC_CASE_FOLD(enc, case_fold_flag, &s1, text_end, buf1);
+     len2 = ONIGENC_MBC_CASE_FOLD(enc, case_fold_flag, &s2, text_end, buf2);
+@@ -1152,19 +1186,18 @@
  }
  
  #define STRING_CMP_VALUE(s1,s2,len,is_fail) do {\
-+  COUNT_BYTES_AS_STEPS(len);\
-   is_fail = 0;\
-   while (len-- > 0) {\
-     if (*s1++ != *s2++) {\
-@@ -1161,6 +1179,7 @@
+-  is_fail = 0;\
+-  while (len-- > 0) {\
+-    if (*s1++ != *s2++) {\
+-      is_fail = 1; break;\
+-    }\
++  const UChar* cmp_start = s2;\
++  while (len > 0 && *s1 == *s2) {\
++    s1++; s2++; len--;\
+   }\
++  COUNT_SEARCH_STEPS(s2 - cmp_start);\
++  is_fail = (len > 0);\
  } while(0)
  
  #define STRING_CMP_VALUE_IC(case_fold_flag,s1,ps2,len,text_end,is_fail) do {\
-+  COUNT_BYTES_AS_STEPS(len);\
-   if (string_cmp_ic(encode, case_fold_flag, s1, ps2, len, text_end) == 0) \
-     is_fail = 1; \
-   else \
-@@ -1449,6 +1468,7 @@
+-  if (string_cmp_ic(encode, case_fold_flag, s1, ps2, len, text_end) == 0) \
+-    is_fail = 1; \
+-  else \
+-    is_fail = 0; \
++  const UChar* cmp_start = *(ps2);\
++  is_fail = (string_cmp_ic(encode, case_fold_flag, s1, ps2, len, text_end) == 0);\
++  COUNT_SEARCH_STEPS(*(ps2) - cmp_start);\
+ } while(0)
+ 
+ 
+@@ -1245,13 +1278,15 @@
+ static int backref_match_at_nested_level(regex_t* reg,
+ 	 OnigStackType* top, OnigStackType* stk_base,
+ 	 int ignore_case, int case_fold_flag,
+-	 int nest, int mem_num, UChar* memp, UChar** s, const UChar* send)
++	 int nest, int mem_num, UChar* memp, UChar** s, const UChar* send,
++	 OnigDistance* steps)
+ {
+   UChar *ss, *p, *pstart, *pend = NULL_UCHARP;
+   int level;
+   OnigStackType* k;
+ 
+   level = 0;
++  ss = *s;
+   k = top;
+   k--;
+   while (k >= stk_base) {
+@@ -1266,21 +1301,21 @@
+ 	if (mem_is_in_memp(k->u.mem.num, mem_num, memp)) {
+ 	  pstart = k->u.mem.pstr;
+ 	  if (pend != NULL_UCHARP) {
+-	    if (pend - pstart > send - *s) return 0; /* or goto next_mem; */
++	    if (pend - pstart > send - *s) goto differ; /* or goto next_mem; */
+ 	    p  = pstart;
+-	    ss = *s;
+ 
+ 	    if (ignore_case != 0) {
+ 	      if (string_cmp_ic(reg->enc, case_fold_flag,
+ 				pstart, &ss, pend - pstart, send) == 0)
+-		return 0; /* or goto next_mem; */
++		goto differ; /* or goto next_mem; */
+ 	    }
+ 	    else {
+ 	      while (p < pend) {
+-		if (*p++ != *ss++) return 0; /* or goto next_mem; */
++		if (*p++ != *ss++) goto differ; /* or goto next_mem; */
+ 	      }
+ 	    }
+ 
++	    *steps = ((top - k) >> 3) + (ss - *s);
+ 	    *s = ss;
+ 	    return 1;
+ 	  }
+@@ -1295,6 +1330,8 @@
+     k--;
+   }
+ 
++ differ:
++  *steps = ((top - k) >> 3) + (ss - *s);
+   return 0;
+ }
+ #endif /* USE_BACKREF_WITH_LEVEL */
+@@ -1449,6 +1486,7 @@
    OnigStackIndex si;
    OnigStackIndex *repeat_stk;
    OnigStackIndex *mem_start_stk, *mem_end_stk;
@@ -94,7 +247,7 @@ them. By hand: patch -p1 < onigmo-6.2.0-step-limit.patch
  #ifdef USE_COMBINATION_EXPLOSION_CHECK
    int scv;
    unsigned char* state_check_buff = msa->state_check_buff;
-@@ -2151,6 +2171,7 @@
+@@ -2151,6 +2189,7 @@
  
      CASE(OP_ANYCHAR_STAR)  MOP_IN(OP_ANYCHAR_STAR);
        while (DATA_ENSURE_CHECK1) {
@@ -102,7 +255,7 @@ them. By hand: patch -p1 < onigmo-6.2.0-step-limit.patch
  	STACK_PUSH_ALT(p, s, sprev, pkeep);
  	n = enclen(encode, s, end);
  	DATA_ENSURE(n);
-@@ -2163,6 +2184,7 @@
+@@ -2163,6 +2202,7 @@
  
      CASE(OP_ANYCHAR_ML_STAR)  MOP_IN(OP_ANYCHAR_ML_STAR);
        while (DATA_ENSURE_CHECK1) {
@@ -110,7 +263,7 @@ them. By hand: patch -p1 < onigmo-6.2.0-step-limit.patch
  	STACK_PUSH_ALT(p, s, sprev, pkeep);
  	n = enclen(encode, s, end);
  	if (n > 1) {
-@@ -2180,6 +2202,7 @@
+@@ -2180,6 +2220,7 @@
  
      CASE(OP_ANYCHAR_STAR_PEEK_NEXT)  MOP_IN(OP_ANYCHAR_STAR_PEEK_NEXT);
        while (DATA_ENSURE_CHECK1) {
@@ -118,7 +271,7 @@ them. By hand: patch -p1 < onigmo-6.2.0-step-limit.patch
  	if (*p == *s) {
  	  STACK_PUSH_ALT(p + 1, s, sprev, pkeep);
  	}
-@@ -2195,6 +2218,7 @@
+@@ -2195,6 +2236,7 @@
  
      CASE(OP_ANYCHAR_ML_STAR_PEEK_NEXT)MOP_IN(OP_ANYCHAR_ML_STAR_PEEK_NEXT);
        while (DATA_ENSURE_CHECK1) {
@@ -126,15 +279,31 @@ them. By hand: patch -p1 < onigmo-6.2.0-step-limit.patch
  	if (*p == *s) {
  	  STACK_PUSH_ALT(p + 1, s, sprev, pkeep);
  	}
-@@ -2700,6 +2724,7 @@
+@@ -2691,17 +2733,20 @@
+ #ifdef USE_BACKREF_WITH_LEVEL
+     CASE(OP_BACKREF_WITH_LEVEL)
+       {
+-	int len;
++	int len, is_same;
+ 	OnigOptionType ic;
+ 	LengthType level;
++	OnigDistance level_steps;
+ 
+ 	GET_OPTION_INC(ic,    p);
+ 	GET_LENGTH_INC(level, p);
  	GET_LENGTH_INC(tlen,  p);
  
  	sprev = s;
-+	COUNT_BYTES_AS_STEPS((stk - stk_base) + (end - s));
- 	if (backref_match_at_nested_level(reg, stk, stk_base, ic,
- 		  case_fold_flag, (int )level, (int )tlen, p, &s, end)) {
+-	if (backref_match_at_nested_level(reg, stk, stk_base, ic,
+-		  case_fold_flag, (int )level, (int )tlen, p, &s, end)) {
++	is_same = backref_match_at_nested_level(reg, stk, stk_base, ic,
++		  case_fold_flag, (int )level, (int )tlen, p, &s, end, &level_steps);
++	COUNT_SEARCH_STEPS(level_steps);
++	if (is_same) {
  	  while (sprev + (len = enclen(encode, sprev, end)) < s)
-@@ -3024,7 +3049,9 @@
+ 	    sprev += len;
+ 
+@@ -3024,9 +3069,12 @@
  
      CASE(OP_LOOK_BEHIND)  MOP_IN(OP_LOOK_BEHIND);
        GET_LENGTH_INC(tlen, p);
@@ -143,8 +312,11 @@ them. By hand: patch -p1 < onigmo-6.2.0-step-limit.patch
 +      COUNT_BYTES_AS_STEPS(q - (IS_NULL(s) ? str : s));
        if (IS_NULL(s)) goto fail;
        sprev = (UChar* )onigenc_get_prev_char_head(encode, str, s, end);
++      COUNT_BYTES_AS_STEPS(s - (IS_NULL(sprev) ? str : sprev));
        MOP_OUT;
-@@ -3034,6 +3061,7 @@
+       JUMP;
+ 
+@@ -3034,6 +3082,7 @@
        GET_RELADDR_INC(addr, p);
        GET_LENGTH_INC(tlen, p);
        q = (UChar* )ONIGENC_STEP_BACK(encode, str, s, end, (int )tlen);
@@ -152,7 +324,23 @@ them. By hand: patch -p1 < onigmo-6.2.0-step-limit.patch
        if (IS_NULL(q)) {
  	/* too short case -> success. ex. /(?<!XXX)a/.match("a")
  	   If you want to change to fail, replace following line. */
-@@ -3144,6 +3172,7 @@
+@@ -3044,6 +3093,7 @@
+ 	STACK_PUSH_LOOK_BEHIND_NOT(p + addr, s, sprev, pkeep);
+ 	s = q;
+ 	sprev = (UChar* )onigenc_get_prev_char_head(encode, str, s, end);
++	COUNT_BYTES_AS_STEPS(s - (IS_NULL(sprev) ? str : sprev));
+       }
+       MOP_OUT;
+       JUMP;
+@@ -3111,6 +3161,7 @@
+ #ifdef USE_SUBEXP_CALL
+     CASE(OP_CALL)  MOP_IN(OP_CALL);
+       GET_ABSADDR_INC(addr, p);
++      COUNT_SEARCH_STEPS(1);
+       STACK_PUSH_CALL_FRAME(p);
+       p = reg->p + addr;
+       MOP_OUT;
+@@ -3144,6 +3195,7 @@
  	MOP_OUT;
        }
        MOP_IN(OP_FAIL);
@@ -160,7 +348,7 @@ them. By hand: patch -p1 < onigmo-6.2.0-step-limit.patch
        STACK_POP;
        p     = stk->u.state.pcode;
        s     = stk->u.state.pstr;
-@@ -3167,8 +3196,15 @@
+@@ -3167,8 +3219,15 @@
   finish:
    STACK_SAVE;
    if (xmalloc_base) xfree(xmalloc_base);
@@ -176,7 +364,7 @@ them. By hand: patch -p1 < onigmo-6.2.0-step-limit.patch
  #ifdef ONIG_DEBUG
   stack_error:
    STACK_SAVE;
-@@ -3523,6 +3559,7 @@
+@@ -3523,6 +3582,7 @@
    OnigMatchArg msa;
  
    MATCH_ARG_INIT(msa, option, region, at, at);
@@ -184,7 +372,7 @@ them. By hand: patch -p1 < onigmo-6.2.0-step-limit.patch
  #ifdef USE_COMBINATION_EXPLOSION_CHECK
    {
      int offset = at - str;
-@@ -3790,10 +3827,11 @@
+@@ -3790,10 +3850,11 @@
    return onig_search_gpos(reg, str, end, start, start, range, region, option);
  }
  
@@ -199,7 +387,7 @@ them. By hand: patch -p1 < onigmo-6.2.0-step-limit.patch
  {
    ptrdiff_t r;
    UChar *s, *prev;
-@@ -3863,6 +3901,18 @@
+@@ -3863,6 +3924,18 @@
  # endif /* USE_FIND_LONGEST_SEARCH_ALL_OF_RANGE */
  #endif /* USE_MATCH_RANGE_MUST_BE_INSIDE_OF_SPECIFIED_RANGE */
  
@@ -218,7 +406,7 @@ them. By hand: patch -p1 < onigmo-6.2.0-step-limit.patch
  
    /* anchor optimize: resume search range */
    if (reg->anchor != 0 && str < end) {
-@@ -3972,6 +4022,7 @@
+@@ -3972,6 +4045,7 @@
        prev = (UChar* )NULL;
  
        MATCH_ARG_INIT(msa, option, region, start, start);
@@ -226,7 +414,7 @@ them. By hand: patch -p1 < onigmo-6.2.0-step-limit.patch
  #ifdef USE_COMBINATION_EXPLOSION_CHECK
        msa.state_check_buff = (void* )0;
        msa.state_check_buff_size = 0;   /* NO NEED, for valgrind */
-@@ -3988,6 +4039,7 @@
+@@ -3988,6 +4062,7 @@
  #endif
  
    MATCH_ARG_INIT(msa, option, region, start, global_pos);
@@ -234,7 +422,7 @@ them. By hand: patch -p1 < onigmo-6.2.0-step-limit.patch
  #ifdef USE_COMBINATION_EXPLOSION_CHECK
    {
      int offset = (MIN(start, range) - str);
-@@ -3997,8 +4049,10 @@
+@@ -3997,8 +4072,10 @@
  
    s = (UChar* )start;
    if (range > start) {   /* forward search */
@@ -246,7 +434,7 @@ them. By hand: patch -p1 < onigmo-6.2.0-step-limit.patch
      else
        prev = (UChar* )NULL;
  
-@@ -4022,6 +4076,7 @@
+@@ -4022,6 +4099,7 @@
  	do {
  	  if (! forward_search_range(reg, str, end, s, sch_range,
  				     &low, &high, &low_prev)) goto mismatch;
@@ -254,7 +442,7 @@ them. By hand: patch -p1 < onigmo-6.2.0-step-limit.patch
  	  if (s < low) {
  	    s    = low;
  	    prev = low_prev;
-@@ -4136,6 +4191,7 @@
+@@ -4136,6 +4214,7 @@
  
   finish:
    MATCH_ARG_FREE(msa);
@@ -262,7 +450,7 @@ them. By hand: patch -p1 < onigmo-6.2.0-step-limit.patch
  
    /* If result is mismatch and no FIND_NOT_EMPTY option,
       then the region is not set in match_at(). */
-@@ -4160,7 +4216,26 @@
+@@ -4160,7 +4239,26 @@
  
   match:
    MATCH_ARG_FREE(msa);
