@@ -37,5 +37,9 @@ value =
     parser = HTTP::Parser.new
     parser.parse_request("GET / HTTP/1.1\r\n\r\n")
     [[1], 1, :a].map { |v| [http_raised { parser.parse_request(v) }, http_raised { parser.execute(v) }].map { |m| m.split(':')[0] } }.inspect
+  when 'part-of-a-string'
+    # The part ends before the empty line that ends the headers.
+    part = ("HTTP/1.1 100 Continue\r\nX-Pad: " + 'p' * 100 + "\r\n\r\n")[0, 90]
+    http_raised { HTTP::Parser.new.parse_response(part) }
   end
 puts value

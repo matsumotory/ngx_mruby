@@ -13,6 +13,7 @@ HTTP_PARSER_VALUES = {
   'request-with-3' => '["GET", "/abcd3", [["Host", "a"]]]',
   'first-response' => '[[201, "ok"], [201, "ok"], [201, "ok"]]',
   'not-a-string' => '[["TypeError", "TypeError"], ["TypeError", "TypeError"], ["TypeError", "TypeError"]]',
+  'part-of-a-string' => 'nothing raised',
 }.freeze
 
 HTTP_PARSER_VALUES.each do |check, value|
