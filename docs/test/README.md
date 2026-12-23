@@ -350,12 +350,15 @@ check of a pull request before the pull request's own run has passed.
 `valgrind-nightly.yml` reads the result of the run, not the name of the
 job.
 
-A push to `master` or `next` runs only `changes`, `files` and `ci-ok`. Both
-branches take changes only through pull requests, and condition 2 of
+A push to `master`, `next` or `v2.x` runs only `changes`, `files` and
+`ci-ok`. Until v3 is promoted, `v2.x` gets only the commits of `master`,
+right after each merge. `master` and `next` take changes only through pull
+requests, and condition 2 of
 "Review and merge" in [AGENTS.md](../../AGENTS.md) has the session merge a
 pull request only while the run of the pull request still stands for the
 merge: when the base has moved since that run, CI runs again only when both
-the pull request and the base's new commits change `code` or `tests`. The rulesets require `ci-ok`, but not that the
+the pull request and the base's new commits change `code` or `tests`. The
+rulesets require `ci-ok` and one approval, but not that the
 branch is up to date with its base. To build and test the tip of a branch
 by itself, use "Run workflow" (`gh workflow run test.yml --ref master`), as
 after a move of the head of a GitHub gem ([Heads of the GitHub

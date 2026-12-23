@@ -257,9 +257,11 @@ sh update-devkit-subtree REF
 ## Promoting v3 to master
 
 Until v3 is promoted, `master` is the 2.x line, v3 is developed on `next`, and
-`v2.x` is an automatic copy of `master`: on every push to `master`, the
-workflow [mirror-v2x.yml](../.github/workflows/mirror-v2x.yml) fast-forwards
-`v2.x` to it. The promotion merges `next` into `master` at v3.0.0, so that
+`v2.x` is a copy of `master`: whoever merges into `master` updates `v2.x`
+right after the merge ([AGENTS.md](../AGENTS.md#branches-and-pull-requests)
+has the command), and the workflow
+[mirror-v2x.yml](../.github/workflows/mirror-v2x.yml) fails when `v2.x` does
+not follow. The promotion merges `next` into `master` at v3.0.0, so that
 `master` becomes the 3.x line and `v2.x` keeps the 2.x line (see
 [Branch strategy](../README.md#branch-strategy)). This section is the
 procedure.
@@ -270,18 +272,25 @@ go-ahead, publish the releases with their tags, as
 also give the owner the go for the promotion and the repository settings of
 steps 2 and 3; those parts are recommendations (see "Open questions" below).
 
-The repository has four rulesets (as of 2026-10-04). Step 3 changes the first
-two:
+The repository has six rulesets (as of 2026-12-23). Step 3 changes the first
+three:
 
 - `protected-lines`, on `master` and `next`: changes only through pull
-  requests, the `ci-ok` check must pass, no deletion, no force push.
-- `v2x-mirror`, on `v2.x`: no deletion, no force push. It has no pull request
-  rule, because that rule would reject the pushes of the mirror workflow.
+  requests, one approval by someone other than the author and the last person
+  who pushed, the `ci-ok` check must pass, no deletion, no force push. Admins
+  can pass over it for a pull request ("Review and merge" in
+  [AGENTS.md](../AGENTS.md#review-and-merge) says when a session does).
+- `v2x-mirror`, on `v2.x`: no deletion, no force push.
+- `v2x-update-by-admin`, on `v2.x`: only repository admins update it. No
+  workflow can be an exception: a ruleset of a repository that a personal
+  account owns cannot exempt GitHub Actions.
 - `release-tags`, on `v*` tags: only repository admins create, move or delete
   them.
 - `no-branch-shaped-tags`, on the tags `v*.x`, `next`, `master` and `main`:
   nobody can create them, so that a name such as `v2.x` always means the
   branch.
+- `no-tag-shaped-branches`, on the branches `v*` other than `v2.x`: nobody
+  can create them, so that a name such as `v2.8.2` always means the tag.
 
 ### Conditions
 
@@ -305,26 +314,26 @@ The owner checks that all of these hold and gives the go before step 1:
    as for every merge-up, so that `next` has every 2.x fix. From here until
    step 5, merge nothing else into `master`. If a 2.x fix cannot wait, merge it
    before step 2 and repeat this step.
-2. **Stop the mirror (owner).** Check that `v2.x` and `master` point at the
-   same commit: `git ls-remote origin refs/heads/master refs/heads/v2.x`
-   prints one id twice. If the ids differ, run the workflow on `master`
-   (`gh workflow run mirror-v2x.yml --ref master`), wait until the run has
-   finished (`gh run list --workflow=mirror-v2x.yml`), and check again. If the
-   run fails, its job log says how to repair `v2.x`, for example when `v2.x`
-   has commits that are not on `master` or when the push was rejected for the
-   `workflows` permission. Do not disable the workflow until the ids match.
-   Then disable it with `gh workflow disable mirror-v2x.yml`. From here on,
-   `v2.x` stays at the last 2.x commit. Do this before step 5: the merge
-   commit of step 5 has the tip of `v2.x` as its first parent, so the
-   workflow, if it ran for that push, would fast-forward `v2.x` to 3.x. Step 4
-   removes the workflow file from the merge commit of step 5, which also keeps
-   it from running; disabling it here protects `v2.x` without relying on
-   step 4.
+2. **Stop the updates of `v2.x` (owner).** Check that `v2.x` and `master`
+   point at the same commit: `git ls-remote origin refs/heads/master
+   refs/heads/v2.x` prints one id twice. If the ids differ, update `v2.x`
+   (`git fetch origin && git push origin origin/master:refs/heads/v2.x`) and
+   check again. When `v2.x` has commits that are not on `master`, git refuses
+   that push, and the job log of the workflow (`gh workflow run mirror-v2x.yml
+   --ref master`) says how to repair `v2.x`. When the ids match, disable the
+   workflow with `gh workflow disable mirror-v2x.yml`. From here on, `v2.x`
+   stays at the last 2.x commit, and nobody pushes `master` to it. Do this
+   before step 5: the merge commit of step 5 has the tip of `v2.x` as its
+   first parent, so an update of `v2.x` after that merge would fast-forward it
+   to 3.x, and the workflow, if it still ran for that push, would ask for that
+   update. Step 3 makes GitHub refuse such a push, and step 4 removes the
+   workflow file from the merge commit of step 5.
 3. **Protect `v2.x` like the other lines (owner).** Add `refs/heads/v2.x` to
-   the targets of `protected-lines` and delete `v2x-mirror`. From then on,
-   `v2.x` changes only through pull requests that passed `ci-ok`. CI needs no
-   change: [test.yml](../.github/workflows/test.yml) already runs on pushes and
-   pull requests to `v*.x`.
+   the targets of `protected-lines`, and delete `v2x-mirror` and
+   `v2x-update-by-admin`. From then on, `v2.x` changes only through pull
+   requests, under the same rules as `master`. CI needs no change:
+   [test.yml](../.github/workflows/test.yml) already runs on pushes and pull
+   requests to `v*.x`.
 4. **Prepare `next` (agent).** Two pull requests to `next`, merged in this
    order:
    - A pull request that deletes `.github/workflows/mirror-v2x.yml` and
