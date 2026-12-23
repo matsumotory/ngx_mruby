@@ -396,4 +396,29 @@ t.assert('mcp checks: limit', 'a principal with many names of tools leaves the r
   t.assert_equal [200, 200, 200, 429], (1..4).map { checks_limited('second', 'search') }
 end
 
+# The cache of tools/list keeps the answers of each host and each query of a
+# server {} block apart, as the service behind can answer them differently.
+def checks_cached(host, args = '', **options)
+  res = checks_list('unused', path: args.empty? ? '/mcp' : "/mcp?#{args}", port: 18388, headers: { 'Host' => host }, **options)
+  JSON.parse(res[:body])['result']['tools'].map { |tool| tool['name'] }
+end
+
+t.assert('mcp checks: cache', 'the answers of two hosts, and of two queries, of one server are kept apart') do
+  names = { ['a.example.test', ''] => 'tool-a', ['a.example.test', 'set=x'] => 'tool-a-x', ['b.example.test', ''] => 'tool-b' }
+  names.each do |(host, args), name|
+    checks_set("list #{host}:#{args}", checks_tools({ 'name' => name }, ttlMs: 60_000, cacheScope: 'public'))
+  end
+  2.times { names.each { |(host, args), name| t.assert_equal [name], checks_cached(host, args) } }
+  # the name of a host in another case is the same host
+  t.assert_equal ['tool-a'], checks_cached('A.Example.Test')
+  names.each_key { |host, args| t.assert_equal 1, checks_count("#{host}:#{args}", 'tools/list') }
+end
+
+t.assert('mcp checks: cache', 'a tools/list whose cursor is not a String is not cached') do
+  server = 'c.example.test:'
+  checks_set("list #{server}", checks_tools({ 'name' => 'tool-c' }, ttlMs: 60_000, cacheScope: 'public'))
+  2.times { t.assert_equal ['tool-c'], checks_cached('c.example.test', params: { 'cursor' => { 'page' => 2 } }) }
+  t.assert_equal 2, checks_count(server, 'tools/list')
+end
+
 t.report
