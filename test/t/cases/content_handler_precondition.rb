@@ -74,6 +74,20 @@ end
   end
 end
 
+# Over TLS, the connection ends with a close_notify alert, which tells the
+# client that the response is complete; openssl s_client prints "closed" when
+# it receives the alert. The server is that of
+# test/conf/conf.d/70-module-and-request.conf.
+["static", "content", "async", "rewrite", "access"].each do |name|
+  t.assert('content handler precondition', "/precondition/#{name} over TLS: 412 only, and close_notify at the end") do
+    request = "GET /precondition/#{name} HTTP/1.1\\r\\nHost: localhost\\r\\n#{IF_MATCH}\\r\\nConnection: close\\r\\n\\r\\n"
+    out = `printf '#{request}' | openssl s_client -connect 127.0.0.1:18156 -servername localhost -ign_eof 2>/dev/null`
+    t.assert_true out.include?("HTTP/1.1 412 "), "no 412 in the output"
+    t.assert_true !out.include?("HELLO_TLS_BODY_ZZZ"), "handler body present in the response"
+    t.assert_equal "closed", out.split("\n").last.to_s.strip
+  end
+end
+
 # A HEAD request receives the headers and no body.
 t.assert('content handler precondition', "HEAD /rputs with a precondition header: headers only") do
   status, _content_length, body = precond_request.call("/rputs", IF_UNMODIFIED, "HEAD")
