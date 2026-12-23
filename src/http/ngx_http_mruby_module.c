@@ -33,6 +33,7 @@
 
 ngx_http_output_header_filter_pt ngx_http_next_header_filter;
 ngx_http_output_body_filter_pt ngx_http_next_body_filter;
+static ngx_http_output_body_filter_pt ngx_http_next_refused_body_filter;
 
 // set conf
 static void *ngx_http_mruby_create_srv_conf(ngx_conf_t *cf);
@@ -124,6 +125,8 @@ static ngx_int_t ngx_http_mruby_read_body(ngx_http_request_t *r, ngx_chain_t *in
 static void ngx_http_mruby_reconcile_content_length(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx);
 static void ngx_http_mruby_header_filter_init(void);
 static void ngx_http_mruby_body_filter_init(void);
+static ngx_int_t ngx_http_mruby_refused_body_filter(ngx_http_request_t *r, ngx_chain_t *in);
+static void ngx_http_mruby_refused_body_filter_init(void);
 static ngx_int_t ngx_http_mruby_body_filter_handler_inner(ngx_http_request_t *r, ngx_chain_t *in, code_type_t type);
 static ngx_int_t ngx_http_mruby_body_filter_handler(ngx_http_request_t *r, ngx_chain_t *in);
 static ngx_int_t ngx_http_mruby_body_filter_inline_handler(ngx_http_request_t *r, ngx_chain_t *in);
@@ -650,6 +653,10 @@ static ngx_int_t ngx_http_mruby_init(ngx_conf_t *cf)
   if (ngx_http_mruby_uses(mmcf, NGX_HTTP_MRUBY_CODE_BODY_FILTER)) {
     ngx_http_mruby_body_filter_init();
   }
+  if (ngx_http_mruby_uses(mmcf, NGX_HTTP_MRUBY_CODE_HEADER_FILTER) ||
+      ngx_http_mruby_uses(mmcf, NGX_HTTP_MRUBY_CODE_BODY_FILTER)) {
+    ngx_http_mruby_refused_body_filter_init();
+  }
   // the event filter comes before the mruby filters above in the calls of
   // nginx, so that it reads the bytes as the content handler or the upstream
   // gave them
@@ -1100,16 +1107,15 @@ static void ngx_mrb_filter_settle_status(ngx_http_request_t *r, ngx_uint_t statu
 
 // kind is the kind of handler that calls ngx_mrb_run; it decides whether
 // Nginx::Async may suspend the fiber (see ngx_http_mruby_handler_kind_t).
+// For an output filter, NGX_OK means that its code ran to its end, also when
+// it set a status, which is in r->headers_out.status then. NGX_ERROR closes
+// the connection. With another result, the code raised or did not run.
 static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *state, ngx_mrb_code_t *code,
                                      ngx_flag_t cached, ngx_str_t *result, ngx_http_mruby_handler_kind_t kind)
 {
   int result_len;
   int ai = 0;
   ngx_flag_t raised = 0;
-  ngx_mrb_rputs_chain_list_t *rputs_chain;
-  ngx_chain_t **rputs_last;
-  off_t rputs_length;
-  off_t content_length_n;
   ngx_uint_t status;
   mrb_value *mrb_result;
   ngx_mrb_fiber_outcome_t outcome;
@@ -1140,10 +1146,6 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
   // waited. A request without a waiting handler skips this.
   if (ctx->wait != NULL) {
     ai = mrb_gc_arena_save(state->mrb);
-    rputs_chain = ctx->rputs_chain;
-    rputs_last = rputs_chain != NULL ? rputs_chain->last : NULL;
-    rputs_length = rputs_chain != NULL ? rputs_chain->length : 0;
-    content_length_n = r->headers_out.content_length_n;
     status = r->headers_out.status;
     ctx->sub_response_more = 0;
     ctx->async_sleep_pending = 0;
@@ -1301,12 +1303,6 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
   ctx->sub_response_more = 0;
   ctx->async_sleep_pending = 0;
 
-  // The chain of Nginx.rputs and the length of the response before the code
-  // runs, for an exception in a header filter (see below).
-  rputs_chain = ctx->rputs_chain;
-  rputs_last = rputs_chain != NULL ? rputs_chain->last : NULL;
-  rputs_length = rputs_chain != NULL ? rputs_chain->length : 0;
-  content_length_n = r->headers_out.content_length_n;
   status = r->headers_out.status;
 
   outcome = ngx_mrb_start_fiber(r, state->mrb, code->proc, mrb_result, kind, &record);
@@ -1379,24 +1375,11 @@ resumed:
     r->headers_out.status_line.len = 0;
     // drop the output of Nginx.rputs: with it, ngx_mrb_finalize_rputs would
     // send that output as a 200 response; without it, the function returns
-    // the 500. The response, that of the request that goes on after an
-    // mruby_set handler or a filter included, does not count it.
-    // A header filter runs inside ngx_http_send_header. A chain that already
-    // existed when the filter started is an earlier handler's: the handler
-    // that started the response calls ngx_http_send_header from
-    // ngx_mrb_finalize_rputs and sends that chain after the header through
-    // its own pointer. Only the strings that the header filter added are
-    // taken out of it, and the length gets back the value it had when the
-    // filter started, which counts the earlier output.
+    // the 500. The response of the request that goes on after an mruby_set
+    // handler does not count it, and neither does the one that takes the place
+    // of the response of a filter, also when a handler wrote the output.
     if (ctx->rputs_chain != NULL) {
-      if (kind == NGX_HTTP_MRUBY_HANDLER_HEADER_FILTER && ctx->rputs_chain == rputs_chain) {
-        (*rputs_last)->next = NULL;
-        rputs_chain->last = rputs_last;
-        rputs_chain->length = rputs_length;
-        r->headers_out.content_length_n = content_length_n;
-      } else {
-        ngx_mrb_rputs_chain_uncount(r, ctx->rputs_chain);
-      }
+      ngx_mrb_rputs_chain_uncount(r, ctx->rputs_chain);
       ctx->rputs_chain = NULL;
     }
     mrb_gc_arena_restore(state->mrb, ai);
@@ -1487,6 +1470,12 @@ resumed:
     return NGX_OK;
   }
 
+  // An output filter whose code raised has not checked or changed the whole
+  // response: its caller refuses the response (ngx_http_mruby_filter_stop).
+  if (raised && (kind == NGX_HTTP_MRUBY_HANDLER_HEADER_FILTER || kind == NGX_HTTP_MRUBY_HANDLER_BODY_FILTER)) {
+    return NGX_HTTP_INTERNAL_SERVER_ERROR;
+  }
+
   // Logging runs at request teardown. Even if a previous handler left an
   // output chain in the context, it must never be flushed from this phase.
   if (kind == NGX_HTTP_MRUBY_HANDLER_LOG) {
@@ -1559,6 +1548,8 @@ resumed:
     rc = ngx_mrb_finalize_rputs(r, ctx, kind, has_result, handler_result, ngx_http_mrb_fiber_status(record));
     if (kind == NGX_HTTP_MRUBY_HANDLER_BODY_FILTER) {
       ngx_mrb_filter_settle_status(r, status);
+      // the status of the code is that of the response now
+      return rc == NGX_ERROR ? NGX_ERROR : NGX_OK;
     }
     return rc;
   }
@@ -2059,11 +2050,108 @@ static void ngx_http_mruby_body_filter_init(void)
   ngx_http_top_body_filter = ngx_http_mruby_body_filter;
 }
 
+static void ngx_http_mruby_refused_body_filter_init(void)
+{
+  ngx_http_next_refused_body_filter = ngx_http_top_body_filter;
+  ngx_http_top_body_filter = ngx_http_mruby_refused_body_filter;
+}
+
 static void ngx_http_mruby_filter_cleanup(void *data)
 {
   ngx_http_mruby_ctx_t *ctx;
   ctx = (ngx_http_mruby_ctx_t *)data;
   ngx_memzero(ctx, sizeof(ngx_http_mruby_ctx_t));
+}
+
+// Clears the header of a response that an output filter refused.
+static void ngx_http_mruby_filter_clean_header(ngx_http_request_t *r)
+{
+  ngx_http_clean_header(r);
+  r->headers_out.status = NGX_HTTP_INTERNAL_SERVER_ERROR;
+}
+
+/*
+ * Refuses a response whose output filter did not run to its end: the filter
+ * has not checked or changed what the response holds, so neither its header
+ * nor its body goes out, as with on_error=stop of mruby_output_event_filter.
+ * The client gets 500 instead, which error_page can handle.
+ *
+ * The caller of ngx_http_send_header or ngx_http_output_filter gets the 500,
+ * and ngx_http_finalize_request makes the response for it, as for the status
+ * with which nginx's image filter refuses a header. That filter refuses a body
+ * with ngx_http_filter_finalize_request, which makes the response inside the
+ * call, and nginx closes the connection when the call returns: the client then
+ * loses what nginx had not written yet, and a page of error_page that comes
+ * from an upstream does not arrive at all.
+ *
+ * The module context stays and marks the request. The response that nginx
+ * makes itself passes the filters of the location without running their code
+ * again (ngx_http_mruby_header_filter). The location of an error_page starts
+ * with a new context and runs its own filters. When they raise too, nginx
+ * answers itself, because it takes error_page once, or, with
+ * recursive_error_pages, as often as it lets a request change its URI.
+ */
+static void ngx_http_mruby_filter_stop(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx)
+{
+  if (ctx->rputs_chain != NULL) {
+    ngx_mrb_rputs_chain_uncount(r, ctx->rputs_chain);
+    ctx->rputs_chain = NULL;
+  }
+
+  ngx_http_mruby_filter_clean_header(r);
+  ctx->content_length_action = 0;
+  ctx->phase = NGX_HTTP_MRUBY_FILTER_STOP;
+
+  // the filter ran on the response of another header filter, such as the 412
+  // of nginx: see ngx_mrb_end_replaced_response
+  if (r->filter_finalize) {
+    r->filter_finalize = 0;
+    r->internal = 1;
+  }
+}
+
+/*
+ * A call for the body of a response that an output filter refused. The buffers
+ * are marked as sent, so that nginx goes on with the rest. The response of an
+ * upstream ends first, so that nginx can keep the connection to it and a cache
+ * gets the whole response: ngx_http_upstream_finalize_request then sends a
+ * last buffer, and gives the 500 to ngx_http_finalize_request.
+ */
+static ngx_int_t ngx_http_mruby_filter_refuse_body(ngx_http_request_t *r, ngx_chain_t *in)
+{
+  ngx_chain_t *cl;
+
+  for (cl = in; cl != NULL; cl = cl->next) {
+    cl->buf->pos = cl->buf->last;
+    cl->buf->file_pos = cl->buf->file_last;
+  }
+
+  if (r->upstream != NULL && r->upstream->header_sent && r->upstream->cleanup != NULL) {
+    return NGX_OK;
+  }
+
+  // nginx added the trailers of the upstream when it was done with it
+  ngx_http_mruby_filter_clean_header(r);
+
+  return NGX_HTTP_INTERNAL_SERVER_ERROR;
+}
+
+/*
+ * Runs before the mruby body filter, also in a configuration with header
+ * filters alone. After the 500 that ngx_http_send_header returns for a
+ * response that a header filter refused, most callers send no body, but nginx
+ * sends that of its own response for a status
+ * (ngx_http_send_special_response).
+ */
+static ngx_int_t ngx_http_mruby_refused_body_filter(ngx_http_request_t *r, ngx_chain_t *in)
+{
+  ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
+
+  if (ctx != NULL && ctx->phase == NGX_HTTP_MRUBY_FILTER_STOP) {
+    return ngx_http_mruby_filter_refuse_body(r, in);
+  }
+
+  return ngx_http_next_refused_body_filter(r, in);
 }
 
 static ngx_int_t ngx_http_mruby_body_filter_handler_inner(ngx_http_request_t *r, ngx_chain_t *in, code_type_t type)
@@ -2133,6 +2221,11 @@ static ngx_int_t ngx_http_mruby_body_filter_handler_inner(ngx_http_request_t *r,
 
   if (rc == NGX_ERROR) {
     return NGX_ERROR;
+  }
+
+  if (rc != NGX_OK) {
+    ngx_http_mruby_filter_stop(r, ctx);
+    return ngx_http_mruby_filter_refuse_body(r, in);
   }
 
   // Nginx.rputs adds the length of its text, which is not in the body that
@@ -2281,9 +2374,25 @@ static void ngx_http_mruby_reconcile_content_length(ngx_http_request_t *r, ngx_h
  * request. A status that a filter of nginx answers instead of sending the
  * header, such as the 416 of the range filter, goes back to the caller of
  * ngx_http_send_header, which makes the response for it.
+ *
+ * rc is the result of the code. When the code did not run to its end, the
+ * response is refused. Nobody gets the response of a request in the
+ * background, with which nginx updates a cache
+ * (proxy_cache_background_update): it goes on, so that the cache keeps the
+ * response of the upstream.
  */
-static ngx_int_t ngx_http_mruby_header_filter_send(ngx_http_request_t *r, ngx_http_mruby_loc_conf_t *mlcf)
+static ngx_int_t ngx_http_mruby_header_filter_send(ngx_http_request_t *r, ngx_http_mruby_loc_conf_t *mlcf, ngx_int_t rc)
 {
+  if (rc != NGX_OK && !(r->background && r->header_only)) {
+    ngx_http_mruby_ctx_t *ctx = ngx_mrb_http_get_module_ctx(NULL, r);
+
+    if (ctx == NULL) {
+      return NGX_ERROR;
+    }
+    ngx_http_mruby_filter_stop(r, ctx);
+    return NGX_HTTP_INTERNAL_SERVER_ERROR;
+  }
+
   if (mlcf->body_filter_handler != NULL) {
     return NGX_OK;
   }
@@ -2306,11 +2415,8 @@ static ngx_int_t ngx_http_mruby_header_filter_handler(ngx_http_request_t *r)
 
   rc = ngx_mrb_run(r, mmcf->state, mlcf->code[NGX_HTTP_MRUBY_CODE_HEADER_FILTER][NGX_MRB_CODE_TYPE_FILE],
                    mlcf->cached, NULL, NGX_HTTP_MRUBY_HANDLER_HEADER_FILTER);
-  if (rc == NGX_ERROR) {
-    return NGX_ERROR;
-  }
 
-  return ngx_http_mruby_header_filter_send(r, mlcf);
+  return ngx_http_mruby_header_filter_send(r, mlcf, rc);
 }
 
 static ngx_int_t ngx_http_mruby_header_filter_inline_handler(ngx_http_request_t *r)
@@ -2321,11 +2427,8 @@ static ngx_int_t ngx_http_mruby_header_filter_inline_handler(ngx_http_request_t 
 
   rc = ngx_mrb_run(r, mmcf->state, mlcf->code[NGX_HTTP_MRUBY_CODE_HEADER_FILTER][NGX_MRB_CODE_TYPE_STRING],
                    mlcf->cached, NULL, NGX_HTTP_MRUBY_HANDLER_HEADER_FILTER);
-  if (rc == NGX_ERROR) {
-    return NGX_ERROR;
-  }
 
-  return ngx_http_mruby_header_filter_send(r, mlcf);
+  return ngx_http_mruby_header_filter_send(r, mlcf, rc);
 }
 
 static ngx_int_t ngx_http_mruby_header_filter(ngx_http_request_t *r)
@@ -2362,6 +2465,11 @@ static ngx_int_t ngx_http_mruby_header_filter(ngx_http_request_t *r)
     ngx_log_error(NGX_LOG_ERR, r->connection->log, 0, "failed to allocate memory from r->pool %s:%d", __FUNCTION__,
                   __LINE__);
     return NGX_ERROR;
+  }
+  // nginx's own response for one that the filters of the location refused
+  if (ctx->phase == NGX_HTTP_MRUBY_FILTER_STOP) {
+    ctx->phase = NGX_HTTP_MRUBY_FILTER_PASS;
+    return ngx_http_next_header_filter(r);
   }
   /* once the body filter has a body buffer, body_length is that buffer's length */
   if (ctx->body == NULL) {

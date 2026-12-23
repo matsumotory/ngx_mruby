@@ -413,6 +413,10 @@ static ngx_mrb_fiber_outcome_t ngx_mrb_run_fiber(mrb_state *mrb, mrb_value *fibe
       // code did not run to its end; without it, the two are the same.
       return NGX_MRB_FIBER_RAISED;
     }
+    if (f->kind == NGX_HTTP_MRUBY_HANDLER_HEADER_FILTER || f->kind == NGX_HTTP_MRUBY_HANDLER_BODY_FILTER) {
+      // the response does not go out, as after an exception
+      return NGX_MRB_FIBER_RAISED;
+    }
     // the handler ends as a finished one with status 500, which
     // ngx_mrb_finalize_rputs returns as it does after an exception
     r->headers_out.status = NGX_HTTP_INTERNAL_SERVER_ERROR;

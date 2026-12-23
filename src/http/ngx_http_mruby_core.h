@@ -20,6 +20,9 @@
 #define NGX_HTTP_MRUBY_FILTER_PROCESS 2
 #define NGX_HTTP_MRUBY_FILTER_PASS 3
 #define NGX_HTTP_MRUBY_FILTER_DONE 4
+// The code of an output filter did not run to its end: nothing of the
+// response goes out (ngx_http_mruby_filter_stop)
+#define NGX_HTTP_MRUBY_FILTER_STOP 5
 
 // The size of a response body up to which the body filter allocates its
 // buffer at once

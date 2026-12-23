@@ -1701,9 +1701,16 @@ static ngx_int_t ngx_http_mruby_event_header_filter(ngx_http_request_t *r)
   }
   st = ngx_http_mruby_event_find(r);
   if (st != NULL) {
-    // the header of the 502, or of a page of error_page, whose location can
-    // have another filter, also one without change
+    // The header of another response: the 502, the 500 for a response that an
+    // output filter refused, or a page of error_page, whose location can have
+    // another filter, also one without change. The state reads no more, and
+    // keeps what the variables give.
     st->refused = 0;
+    st->failed = 1;
+    if (st->edit != NULL) {
+      ngx_http_mruby_event_edit_free(st->edit);
+      st->edit = NULL;
+    }
   }
   stream = ngx_http_mruby_event_is_stream(r);
   if (r->header_only || !(stream || (mlcf->event_filter->change && ngx_http_mruby_event_edit_is_ranges(r)))) {

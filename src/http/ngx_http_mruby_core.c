@@ -297,7 +297,12 @@ static ngx_int_t ngx_mrb_send_empty_body(ngx_http_request_t *r)
     return NGX_OK;
   }
 
-  ngx_http_output_filter(r, &out);
+  rc = ngx_http_output_filter(r, &out);
+
+  // the body filter refused the response (ngx_http_mruby_filter_stop)
+  if (rc > NGX_OK && !r->header_sent) {
+    return rc;
+  }
 
   return NGX_OK;
 }
@@ -512,7 +517,17 @@ ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ct
     // error.
     if (ctx->phase != NGX_HTTP_MRUBY_FILTER_PROCESS && !r->header_only && !replaced && rc != NGX_ERROR &&
         rc <= NGX_OK) {
-      ngx_http_output_filter(r, chain->out);
+      rc = ngx_http_output_filter(r, chain->out);
+
+      // The body filter of the location refused the response while it held
+      // the header back (ngx_http_mruby_filter_stop): the phase gets its
+      // status, as from a header filter above. The module context stays,
+      // because it marks the request.
+      if (rc > NGX_OK && !r->header_sent) {
+        ngx_mrb_rputs_chain_uncount(r, chain);
+        ctx->rputs_chain = NULL;
+        return rc;
+      }
     }
 
     // A later handler of the request starts with a new module context, so
