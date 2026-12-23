@@ -28,8 +28,11 @@
 typedef struct ngx_mrb_rputs_chain_list_t {
   ngx_chain_t **last;
   ngx_chain_t *out;
-  // r->headers_out.content_length_n before Nginx.rputs added the length of
-  // the first string of this chain to it
+  // the length of the strings of this chain
+  off_t length;
+  // set while r->headers_out.content_length_n has that length
+  // (ngx_mrb_rputs_chain_count); content_length_n is the value before it
+  unsigned counted : 1;
   off_t content_length_n;
 } ngx_mrb_rputs_chain_list_t;
 
@@ -251,6 +254,9 @@ static ngx_inline mrb_sym ngx_http_mruby_sym(mrb_state *mrb, ngx_http_mruby_sym_
 #define NGX_HTTP_MRUBY_SYM(mrb, id) ngx_http_mruby_sym((mrb), NGX_HTTP_MRUBY_SYM_##id)
 
 void ngx_mrb_raise_error(mrb_state *mrb, mrb_value obj, ngx_http_request_t *r);
+
+void ngx_mrb_rputs_chain_count(ngx_http_request_t *r, ngx_mrb_rputs_chain_list_t *chain);
+void ngx_mrb_rputs_chain_uncount(ngx_http_request_t *r, ngx_mrb_rputs_chain_list_t *chain);
 
 // kind is the handler that ran: a content handler of the main request that
 // ends without output answers there, with an empty body for no status and the

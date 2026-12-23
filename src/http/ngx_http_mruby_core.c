@@ -251,6 +251,32 @@ static ngx_int_t ngx_mrb_send_empty_body(ngx_http_request_t *r)
 }
 
 /*
+ * Makes the output of Nginx.rputs in chain the body that Content-Length
+ * describes. A handler that ends without sending its output takes the length
+ * back with ngx_mrb_rputs_chain_uncount, because something else makes the
+ * response: an error page, a module of nginx or the target of a redirect. The
+ * chain of a handler that let the request go on stays in the module context
+ * for the next mruby handler of the request, which sends it with its own
+ * output and counts it again.
+ */
+void ngx_mrb_rputs_chain_count(ngx_http_request_t *r, ngx_mrb_rputs_chain_list_t *chain)
+{
+  if (!chain->counted) {
+    chain->content_length_n = r->headers_out.content_length_n;
+    r->headers_out.content_length_n = chain->length;
+    chain->counted = 1;
+  }
+}
+
+void ngx_mrb_rputs_chain_uncount(ngx_http_request_t *r, ngx_mrb_rputs_chain_list_t *chain)
+{
+  if (chain->counted) {
+    r->headers_out.content_length_n = chain->content_length_n;
+    chain->counted = 0;
+  }
+}
+
+/*
  * Ends a handler: sends its output, or returns its result to the phase.
  *
  * The result is the one that the handler set itself (has_result and result):
@@ -340,6 +366,7 @@ ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ct
     // a return code such as Nginx::DECLINED after the output (it marked the
     // last buffer): the output is not sent, and the phase gets the code, as
     // before. A code before the output does not apply to it.
+    ngx_mrb_rputs_chain_uncount(r, chain);
     rc = result;
   } else if (output_status == NGX_HTTP_CLOSE && ngx_mrb_handler_sends_output(r, ctx, kind)) {
     // Nginx::HTTP_CLOSE with the output, before or after it (decision 7 of
@@ -347,7 +374,7 @@ ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ct
     // connection without a response, not a status. The output is dropped,
     // as in the branch below, and the phase gets NGX_HTTP_CLOSE, which
     // ngx_http_finalize_request answers by closing the connection.
-    r->headers_out.content_length_n = chain->content_length_n;
+    ngx_mrb_rputs_chain_uncount(r, chain);
     ctx->rputs_chain = NULL;
     r->headers_out.status = NGX_HTTP_CLOSE;
     rc = NGX_HTTP_CLOSE;
@@ -360,7 +387,7 @@ ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ct
                   "%s ERROR %s: status code %i with the output is not the status of a final response."
                   " return NGX_HTTP_INTERNAL_SERVER_ERROR",
                   MODULE_NAME, __func__, output_status);
-    r->headers_out.content_length_n = chain->content_length_n;
+    ngx_mrb_rputs_chain_uncount(r, chain);
     ctx->rputs_chain = NULL;
     r->headers_out.status = NGX_HTTP_INTERNAL_SERVER_ERROR;
     rc = NGX_HTTP_INTERNAL_SERVER_ERROR;
@@ -392,6 +419,11 @@ ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ct
       (*chain->last)->buf->last_in_chain = 1;
     }
     ngx_mrb_discard_unread_body(r);
+    // A body filter gets here with the text of a handler before it, or with
+    // its own, and sends the body that it read (ngx_mrb_finalize_body_filter).
+    if (kind != NGX_HTTP_MRUBY_HANDLER_BODY_FILTER) {
+      ngx_mrb_rputs_chain_count(r, chain);
+    }
     rc = ngx_http_send_header(r);
 
     // A header filter can refuse the response while it sends the header,
@@ -400,11 +432,10 @@ ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ct
     // the phase, as ngx_mrb_send_empty_body does: nginx then sends its own
     // response for the status, which error_page can replace, or closes the
     // connection for an error, so the output does not reach the client without
-    // a header. Content-Length loses the length of the dropped output
-    // (chain->content_length_n held it before the output was added), and the
+    // a header. Content-Length loses the length of the dropped output, and the
     // chain is not left for a later handler of the request to send.
     if ((rc == NGX_ERROR || rc > NGX_OK) && !r->header_sent) {
-      r->headers_out.content_length_n = chain->content_length_n;
+      ngx_mrb_rputs_chain_uncount(r, chain);
       ctx->rputs_chain = NULL;
       return rc;
     }
@@ -465,6 +496,8 @@ ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ct
       rc = NGX_OK;
     }
   } else {
+    // the output does not go out with this status
+    ngx_mrb_rputs_chain_uncount(r, chain);
     rc = r->headers_out.status;
   }
 
@@ -668,7 +701,6 @@ static mrb_value ngx_mrb_rputs_inner(mrb_state *mrb, mrb_value self, int with_lf
       mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");
     }
     chain->last = &chain->out;
-    chain->content_length_n = r->headers_out.content_length_n;
   } else {
     chain = ctx->rputs_chain;
     (*chain->last)->next = ngx_alloc_chain_link(r->pool);
@@ -694,10 +726,13 @@ static mrb_value ngx_mrb_rputs_inner(mrb_state *mrb, mrb_value self, int with_lf
   ctx->rputs_chain = chain;
   ngx_http_set_ctx(r, ctx, ngx_http_mruby_module);
 
-  if (r->headers_out.content_length_n == -1) {
-    r->headers_out.content_length_n += ns.len + 1;
-  } else {
+  // A body filter runs on a response that has its body: its text counts only
+  // in the output of Nginx.rputs that is being sent
+  chain->length += ns.len;
+  if (chain->counted) {
     r->headers_out.content_length_n += ns.len;
+  } else if (exec->kind != NGX_HTTP_MRUBY_HANDLER_BODY_FILTER) {
+    ngx_mrb_rputs_chain_count(r, chain);
   }
 
   return self;
