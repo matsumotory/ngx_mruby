@@ -57,6 +57,12 @@ value =
      regexp_raised { "aaa\xF0" =~ /[^a]+/ && [$~.end(0), $~.post_match] },
      regexp_raised { "ab\xF0".split(/[^a-b]+/, 2) },
      regexp_raised { "ab\xF0".scan(/[^a-b]+/).map(&:bytesize) }].join(' ')
+  when 'last-character'
+    # A class, and an anchor after it, at the end of the same String
+    text = 'a' * 40 + "\xF0"
+    [/[^a]\z/, /[^a]$/, /[^a]\Z/, /(?:[^a]|b)+\z/, /[^a](?<=[^a])\z/].map do |regexp|
+      regexp_raised { text =~ regexp }
+    end.join(' ')
   when 'nul'
     [regexp_raised { "a\0b,c\0".split(/,/).map(&:bytes) }, regexp_raised { "a\0b".split('').size }].join(' ')
   when 'truncated-pattern'

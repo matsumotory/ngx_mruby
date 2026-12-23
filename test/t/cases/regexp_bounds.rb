@@ -28,6 +28,10 @@ t.assert('regexp bounds', 'a String that ends inside of a character') do
   t.assert_equal [200, '"aaax" "aaa<1>" "aaax" 1 [4, ""] ["ab", ""] [1]'], regexp_bounds('truncated-character')
 end
 
+t.assert('regexp bounds', 'the end of a String that ends inside of a character') do
+  t.assert_equal [200, '40 40 40 40 40'], regexp_bounds('last-character')
+end
+
 t.assert('regexp bounds', 'String#split of a String with a NUL') do
   t.assert_equal [200, '[[97, 0, 98], [99, 0]] 3'], regexp_bounds('nul')
 end
