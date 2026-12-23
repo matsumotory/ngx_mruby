@@ -32,4 +32,19 @@ t.assert('request arguments', 'a handler that decides by an argument') do
   t.assert_equal [200, 'args=x&debug=0'], [res.code, res['body']]
 end
 
+t.assert('Nginx::Utils.escape', 'the escaped form of each byte') do
+  escaped = (0..255).map do |byte|
+    char = byte.chr
+    'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~'.include?(char) ? char : '%%%02X' % byte
+  end
+  res = HttpRequest.new.get base(18395) + '/escape?bytes'
+  t.assert_equal 200, res.code
+  t.assert_equal [escaped.join, 'a%2Fb%2Fc', '12', 'a%20b', '', '', 'k%201=v%2F1&k2=2'], res['body'].split("\n")
+end
+
+t.assert('Nginx::Utils.escape', 'the time for a long String') do
+  res = HttpRequest.new.get base(18395) + '/escape?long'
+  t.assert_equal [200, 'less than a loop'], [res.code, res['body']]
+end
+
 t.report
