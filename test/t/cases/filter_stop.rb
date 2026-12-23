@@ -97,7 +97,8 @@ def filter_stop_log_size
   File.size(File.join(ENV['NGINX_INSTALL_DIR'], 'logs', 'error.log'))
 end
 
-%w[static return not_found proxy unbuffered fastcgi handler handler_empty handler_async rewrite access].each do |source|
+%w[static return not_found moved unauthorized unreachable proxy unbuffered fastcgi handler handler_empty handler_async
+   rewrite access].each do |source|
   %w[header body].each do |filter|
     t.assert('filter stop', "a #{filter} filter that raises, on the response of #{source}") do
       offset = filter_stop_log_size
@@ -130,16 +131,31 @@ end
 # A response that nginx cuts to a range, answers with 304 or replaces with 412
 # before the filter runs on it.
 [
-  ['Range: bytes=1-2', 'a range'],
-  ['If-Modified-Since: Fri, 31 Dec 2100 00:00:00 GMT', 'a 304'],
-  ['If-Match: "another"', 'a 412'],
-  ['If-Unmodified-Since: Sat, 01 Jan 2000 00:00:00 GMT', 'a 412']
-].each do |header, what|
+  ['Range: bytes=1-2', '206 Partial Content'],
+  ['If-None-Match: *', '304 Not Modified'],
+  ['If-Match: "another"', '412 Precondition Failed'],
+  ['If-Unmodified-Since: Sat, 01 Jan 2000 00:00:00 GMT', '412 Precondition Failed']
+].each do |header, status|
   %w[header body].each do |filter|
-    t.assert('filter stop', "a #{filter} filter that raises, on #{what} (#{header.split(':')[0]})") do
+    # a body filter does not run on the 304 of nginx, which has no
+    # Content-Length
+    next if filter == 'body' && status.start_with?('304')
+
+    t.assert('filter stop', "a #{filter} filter that raises, on a #{status[0, 3]} (#{header.split(':')[0]})") do
       filter_stop_refused(t, 'GET', "/#{filter}/static", "#{header}\r\n")
     end
   end
+
+  t.assert('filter stop', "the response without the exception is a #{status[0, 3]} (#{header.split(':')[0]})") do
+    _end, raw = filter_stop_exchange('GET', '/rescued/header/static', "#{header}\r\n")
+    line, fields, = filter_stop_split(raw)
+    t.assert_equal ["HTTP/1.1 #{status}", 'rescued'], [line, fields['x-filter']]
+  end
+end
+
+t.assert('filter stop', 'a 304 in a location with a body filter that raises') do
+  line, _fields, body = filter_stop_sent(t, 'GET', '/body/static', "If-None-Match: *\r\n")
+  t.assert_equal ['HTTP/1.1 304 Not Modified', ''], [line, body]
 end
 
 %w[static proxy handler].each do |source|
@@ -316,6 +332,26 @@ t.assert('filter stop', 'a header filter that raises on a stream of an event fil
   line, _fields, body = filter_stop_sent(t, 'GET', '/event')
   t.assert_equal ['HTTP/1.1 200 OK', "event: message\ndata: changed\n\n"], [line, body]
   filter_stop_refused(t, 'GET', '/event', "X-Fail: yes\r\n")
+end
+
+# mruby_output_body_reader comes before the body filter, so its code runs for
+# the response that the body filter refused, and again for nginx's page. A
+# header filter that raises keeps nginx from reading the body: the code runs
+# for nginx's page only.
+{ 'header' => [], 'body' => ['200 origin'] }.each do |filter, before|
+  t.assert('filter stop', "a body reader before a #{filter} filter that raises") do
+    offset = filter_stop_log_size
+    filter_stop_refused(t, 'GET', "/reader/#{filter}")
+    read = filter_stop_log(offset).map { |l| l[/filter stop reader: (\d+ (origin|<html>))/, 1] }.compact
+    t.assert_equal before + ['500 <html>'], read
+  end
+end
+
+# For the response to HEAD of an upstream, nginx has no body for the filter.
+t.assert('filter stop', 'a body filter that raises for an empty body, on the response of an upstream to HEAD') do
+  line, _fields, body = filter_stop_sent(t, 'GET', '/json')
+  t.assert_equal ['HTTP/1.1 200 OK', '{"origin":1}'], [line, body]
+  filter_stop_refused(t, 'HEAD', '/json')
 end
 
 # Nginx::Filter#body raises for a body above MRB_STR_LENGTH_MAX.
