@@ -604,73 +604,77 @@ to_hex(char code) {
   return hex[code & 15];
 }
 
+/* The bytes that HTTP::URL.encode writes as they are */
+static mrb_bool
+url_unreserved_p(char c) {
+  return ('a' <= c && c <= 'z') || ('A' <= c && c <= 'Z') || ('0' <= c && c <= '9') ||
+         c == '-' || c == '_' || c == '.' || c == '~';
+}
+
 static mrb_value
 mrb_http_url_encode(mrb_state *mrb, mrb_value self) {
-  mrb_value arg;
-  char* str;
-  char *pstr, *buf, *pbuf;
-  size_t len;
+  mrb_value arg, result;
+  const char *p, *end;
+  char *out;
+  mrb_int len = 0;
 
   mrb_get_args(mrb, "S", &arg);
-  str = RSTRING_PTR(arg);
-  len = RSTRING_LEN(arg);
+  end = RSTRING_PTR(arg) + RSTRING_LEN(arg);
 
-  pstr = str;
-  buf = malloc(strlen(str) * 3 + 1);
-  pbuf = buf;
-  while (pstr - str < len) {
-    char c = *pstr;
-    if ((('a' <= c && c <= 'z') ||
-         ('A' <= c && c <= 'Z') ||
-         ('0' <= c && c <= '9')) ||
-        c == '-' || c == '_' || c == '.' || c == '~') 
-      *pbuf++ = *pstr;
-    else if (c == ' ') 
-      *pbuf++ = '+';
-    else 
-      *pbuf++ = '%', *pbuf++ = to_hex(*pstr >> 4), *pbuf++ = to_hex(*pstr & 15);
-    pstr++;
+  /* a String holds at most MRB_STR_LENGTH_MAX bytes, but that can be the
+     largest mrb_int */
+  for (p = RSTRING_PTR(arg); p < end; p++) {
+    len += url_unreserved_p(*p) || *p == ' ' ? 1 : 3;
+    if (len > MRB_INT_MAX - 3) {
+      mrb_raise(mrb, E_ARGUMENT_ERROR, "string too long");
+    }
   }
-  *pbuf = '\0';
-  arg = mrb_str_new(mrb, buf, pbuf - buf);
-  free(buf);
-  return arg;
+
+  result = mrb_str_new(mrb, NULL, len);
+  out = RSTRING_PTR(result);
+  for (p = RSTRING_PTR(arg); p < end; p++) {
+    if (url_unreserved_p(*p)) {
+      *out++ = *p;
+    } else if (*p == ' ') {
+      *out++ = '+';
+    } else {
+      *out++ = '%';
+      *out++ = to_hex(*p >> 4);
+      *out++ = to_hex(*p & 15);
+    }
+  }
+  return result;
 }
 
 static mrb_value
 mrb_http_url_decode(mrb_state *mrb, mrb_value self) {
-  mrb_value arg;
-  char* str;
-  char *pstr, *buf, *pbuf;
-  size_t len;
+  mrb_value arg, result;
+  const char *p, *end;
+  char *out;
 
   mrb_get_args(mrb, "S", &arg);
-  str = RSTRING_PTR(arg);
-  len = RSTRING_LEN(arg);
+  p = RSTRING_PTR(arg);
+  end = p + RSTRING_LEN(arg);
 
-  pstr = str;
-  buf = malloc(len + 1);
-  pbuf = buf;
-  while (pstr - str < len) {
-    if (*pstr == '%' && pstr - str + 2 < len) {
-      int newc  = from_hex(pstr[1]) << 4 | from_hex(pstr[2]);
+  result = mrb_str_new(mrb, NULL, RSTRING_LEN(arg));
+  out = RSTRING_PTR(result);
+  while (p < end) {
+    if (*p == '%' && end - p > 2) {
+      int newc = from_hex(p[1]) << 4 | from_hex(p[2]);
       if (newc > 255)
-        *pbuf++ = '%';
+        *out++ = '%';
       else {
-        *pbuf++ = newc;
-        pstr += 2;
+        *out++ = newc;
+        p += 2;
       }
-    } else if (*pstr == '+') { 
-      *pbuf++ = ' ';
+    } else if (*p == '+') {
+      *out++ = ' ';
     } else {
-      *pbuf++ = *pstr;
+      *out++ = *p;
     }
-    pstr++;
+    p++;
   }
-  *pbuf = '\0';
-  arg = mrb_str_new(mrb, buf, pbuf - buf);
-  free(buf);
-  return arg;
+  return mrb_str_resize(mrb, result, out - RSTRING_PTR(result));
 }
 
 /*********************************************************

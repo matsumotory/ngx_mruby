@@ -10,8 +10,9 @@ On `next`, the `test` build of `build_config.rb` names this directory
 mruby-http. On the v2 line, `mrbgems/v2-build.rb` builds this directory in
 place of `conf.gem github: 'mattn/mruby-http'` of `build_config.rb`.
 
-`src/mrb_http.c`, `include/mrb_http.h`, `include/http_parser.h` and
-`mrbgem.rake` are mattn's files, unchanged. `src/http_parser.c` is
+`include/mrb_http.h`, `include/http_parser.h` and `mrbgem.rake` are mattn's
+files, unchanged, and `src/mrb_http.c` is mattn's file with changes of this
+repository: `git log -- mrbgems/mruby-http` shows them. `src/http_parser.c` is
 `http_parser.c` from node v10.23.1's `deps/http_parser`. It is the same file
 as mattn's with one addition: when a second `Transfer-Encoding` header field
 is read, the parser clears its chunked flag, so a request with two
