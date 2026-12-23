@@ -41,7 +41,10 @@ var SiteTOC = class extends HTMLElement {
 		};
 		/** Handle intersections and set the current link to the heading for the current intersection. */
 		const setCurrent = (entries) => {
-			for (const { isIntersecting, target } of entries) {
+			// Two jumps in a row can arrive in one call: only the last state of
+			// each element counts, not the place that the reader has left.
+			const latest = new Map(entries.map((entry) => [entry.target, entry]));
+			for (const { isIntersecting, target } of latest.values()) {
 				if (!isIntersecting) continue;
 				const heading = getElementHeading(target);
 				if (!heading) continue;
