@@ -29,6 +29,18 @@ t.assert('number-strings', 'to_f and Float read all the characters of a String')
   t.assert_equal (long + short).map { |pair| pair.join('|') }, body.split("\n")
 end
 
+t.assert('number-strings', 'Float reads a String of zeros') do
+  status, body = number_strings_get('/zeros')
+  t.assert_equal 'EOF', status
+  t.assert_equal '0.0,0.0,-0.0,0.0,0.0,0.0,0.0,0.0,x,x,x,x', body
+end
+
+t.assert('number-strings', 'to_f counts all the digits that an exponent takes back') do
+  status, body = number_strings_get('/exponents')
+  t.assert_equal 'EOF', status
+  t.assert_equal 'Infinity,0.0,10.0,5.0', body
+end
+
 [[16, 128, 16], [8, 128, 16], [10, 512, 8]].each do |base, thousands, part|
   t.assert('number-strings', "the time of to_i(#{base}) for #{thousands}000 digits") do
     status, body = number_strings_get("/digits?#{base},#{thousands}")
