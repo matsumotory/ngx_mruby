@@ -183,6 +183,8 @@ who puts nginx in front of MCP servers that others run,
 that decide which tenant may call which tool, check `Mcp-Param-*`, stop a
 tool whose definition changed in the answer of `tools/list`, and answer a
 refusal with the headers that MCP authorization asks for.
+[Show each MCP client its own tools](mcp-tool-profiles.md) lists other tools of
+one service for each client.
 [The design of the parts](../proposals/archive/mcp-gateway.md) and
 [the list of uses](edge-control.md) say what is planned and in which
 order. Routing the tools of one endpoint to several backends is not part

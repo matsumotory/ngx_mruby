@@ -169,8 +169,9 @@ on the same configuration:
   still decides which objects a call may read or change: the refusal of the
   gateway does not replace that.
 - The answer of `tools/list` is not changed: it still lists the tools that
-  a profile may not call, which then get 403. A gateway that lists only the
-  allowed tools would rewrite the body, which these parts do not do.
+  a profile may not call, which then get 403.
+  [Show each MCP client its own tools](mcp-tool-profiles.md) has a gateway that
+  lists only the tools of the profile.
 - The pinning keeps the first definition of each tool that it reads after
   nginx starts. A server that is already malicious then is not detected;
   the pinning detects a change. A stopped tool stays stopped until the
