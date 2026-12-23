@@ -2203,6 +2203,7 @@ static ngx_int_t ngx_http_mruby_body_filter_handler_inner(ngx_http_request_t *r,
   ngx_http_mruby_ctx_t *next;
   ngx_mrb_code_t *code;
   off_t content_length_n;
+  ngx_flag_t last_buf_due;
 
   ngx_int_t rc;
 
@@ -2250,6 +2251,12 @@ static ngx_int_t ngx_http_mruby_body_filter_handler_inner(ngx_http_request_t *r,
   r->connection->buffered &= ~0x08;
   content_length_n = r->headers_out.content_length_n;
 
+  // The last buffer that is due comes after this call. The one that the
+  // addition filter of nginx sends from inside it, after the part that it
+  // adds, ends the response.
+  last_buf_due = ctx->last_buf_due;
+  ctx->last_buf_due = 0;
+
   code = mlcf->code[NGX_HTTP_MRUBY_CODE_BODY_FILTER][type];
   if (type == NGX_MRB_CODE_TYPE_FILE) {
     ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "hooked mruby file-based body_filter_handler code: %s",
@@ -2280,6 +2287,8 @@ static ngx_int_t ngx_http_mruby_body_filter_handler_inner(ngx_http_request_t *r,
 
   rc = ngx_mrb_finalize_body_filter(r, ctx);
 
+  ctx->last_buf_due = last_buf_due;
+
   // When an earlier handler's Nginx.rputs chain is still in the module ctx,
   // the run of the code above drops the ctx, so that a later handler does not
   // send that chain after the response. ngx_mrb_run_request drops it when the
@@ -2297,10 +2306,11 @@ static ngx_int_t ngx_http_mruby_body_filter_handler_inner(ngx_http_request_t *r,
   // one) has its output in r->postponed, which nginx sends through the same
   // calls once the subrequest is active. The request gets a new, empty ctx
   // with that phase instead, as ngx_mrb_finalize_rputs does: it holds no
-  // chain, and the filter passes the writer's calls on. A response that went
-  // out in one write leaves no ctx, as before.
+  // chain, and the filter passes the writer's calls on. It also says that the
+  // last buffer of nginx is still due. A response that went out in one write
+  // leaves no ctx otherwise, as before.
   if (rc != NGX_ERROR && ngx_http_get_module_ctx(r, ngx_http_mruby_module) == NULL &&
-      (r->buffered || r->connection->buffered || r->postponed)) {
+      (last_buf_due || r->buffered || r->connection->buffered || r->postponed)) {
     next = ngx_pcalloc(r->pool, sizeof(ngx_http_mruby_ctx_t));
     if (next == NULL) {
       ngx_log_error(NGX_LOG_ERR, r->connection->log, 0, "failed to allocate memory from r->pool %s:%d", __FUNCTION__,
@@ -2308,6 +2318,7 @@ static ngx_int_t ngx_http_mruby_body_filter_handler_inner(ngx_http_request_t *r,
       return NGX_ERROR;
     }
     next->phase = NGX_HTTP_MRUBY_FILTER_PASS;
+    next->last_buf_due = last_buf_due;
     ngx_http_set_ctx(r, next, ngx_http_mruby_module);
   }
 
@@ -2550,6 +2561,25 @@ static ngx_int_t ngx_http_mruby_body_filter(ngx_http_request_t *r, ngx_chain_t *
   ngx_int_t rc;
 
   mlcf = ngx_http_get_module_loc_conf(r, ngx_http_mruby_module);
+  // The body filter has ended the response, and the last buffer of nginx comes
+  // after that: the chunked filter would write the last chunk again for it.
+  // No buffer goes on any more, not even one without the mark of the end: the
+  // postpone filter can still hold the end of the response, and the chunked
+  // filter looks for the mark at the last buffer of a chain only. The next
+  // filters get the call without buffers, with which the write filter sends
+  // what it still has.
+  ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
+  if (ctx != NULL && ctx->last_buf_due) {
+    for (cl = in; cl != NULL; cl = cl->next) {
+      if (cl->buf->last_buf) {
+        ctx->last_buf_due = 0;
+      }
+      cl->buf->pos = cl->buf->last;
+      cl->buf->file_pos = cl->buf->file_last;
+    }
+    return ngx_http_next_body_filter(r, NULL);
+  }
+
   if (mlcf->body_filter_handler == NULL || r->headers_out.content_length_n < 0) {
     if (r->headers_out.content_length_n < 0) {
       ngx_log_error(NGX_LOG_NOTICE, r->connection->log, 0,
@@ -2632,6 +2662,18 @@ static ngx_int_t ngx_http_mruby_read_body_done(ngx_http_request_t *r, ngx_http_m
   ctx->last = last;
 
   return NGX_OK;
+}
+
+// Ends the read of a body that has all the bytes that the header announced,
+// before the last buffer of nginx: the response does not wait for the end of
+// the upstream, which can come later (a FastCGI server ends a request with a
+// record of its own).
+static ngx_int_t ngx_http_mruby_read_body_early(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, u_char *last)
+{
+  // the end of a subrequest does not end the response
+  ctx->last_buf_due = r == r->main;
+
+  return ngx_http_mruby_read_body_done(r, ctx, last);
 }
 
 /*
@@ -2734,7 +2776,7 @@ static ngx_int_t ngx_http_mruby_read_body(ngx_http_request_t *r, ngx_chain_t *in
     if (r->upstream && size == rest) {
       ngx_log_error(NGX_LOG_DEBUG, r->connection->log, 0,
                     "%s DEBUG %s:%d: is not last buffer, but upstream buffer reached", MODULE_NAME, __func__, __LINE__);
-      return ngx_http_mruby_read_body_done(r, ctx, p);
+      return ngx_http_mruby_read_body_early(r, ctx, p);
     }
   }
 
