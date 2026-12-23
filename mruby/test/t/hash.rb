@@ -1082,6 +1082,9 @@ assert('Hash lookup with entries deleted by an eql? callback') do
   # An HT-form hash reaches it too.
   t = {}
   20.times { |i| t["h#{i}"] = i }
+  # Where the String keys are differs from one run to the next, so the lookup
+  # is given an entry that it is sure to meet: one with its own hash code.
+  t[Class.new { def hash; 0 end }.new] = 20
   assert_raise(RuntimeError) { t[evil.new(t, (1...20).map { |i| "h#{i}" })] }
 
   # A delete and an add together leave the count where it was, which is what
