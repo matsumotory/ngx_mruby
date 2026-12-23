@@ -230,6 +230,14 @@
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
   all below. `next` is the merge of
+  [#1071](https://github.com/matsumotory/ngx_mruby/pull/1071), which makes
+  the examples of the v3 documentation and `examples/agent-proxy` decide by
+  the key, the token and the path that they checked, writes what a wait, a
+  subrequest and an exception of an init_worker hook do in nginx, and adds
+  how to upgrade and how to verify the tarball and the SBOM to the
+  installation guide. The sentences that `master` gets from
+  [#1069](https://github.com/matsumotory/ngx_mruby/pull/1069) are the same,
+  for the merge of `master` into `next`. Before it, `3ae11b94e`, the merge of
   [#1058](https://github.com/matsumotory/ngx_mruby/pull/1058), which runs
   nginx's own test suite (`test/nginx-tests/run.sh`) with the modules of
   nginx that its files need, and a third time with ngx_mruby handlers and
