@@ -35,6 +35,7 @@ REQUESTS = {
   'url_header_crlf' => '/url-header/bob%0D%0AX-Added:%201',
   'post' => '/post/a%0D%0AbNULc',
   'url_post' => '/url-post/a%0D%0AbNULc',
+  'same_headers' => '/same-headers/bob',
   'response' => '/response/plain',
   'response_names' => '/response/names',
   'response_blank' => '/response/blank',

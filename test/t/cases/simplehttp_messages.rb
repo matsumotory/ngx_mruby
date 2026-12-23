@@ -35,6 +35,16 @@ end
   end
 end
 
+# A Hash of headers that a script uses for more than one request stays as the
+# script made it, so a request has nothing of the request before it.
+t.assert('SimpleHttp and HttpRequest, the request', 'same_headers') do
+  common = 'Accept: */*\r\nConnection: close\r\n'
+  first = 'POST /first HTTP/1.0\r\n' + common +
+          'Content-length: 17\r\nHost: 127.0.0.1\r\nX-user: bob\r\n\r\nbody of the first'
+  second = 'GET /second HTTP/1.0\r\n' + common + 'Host: 127.0.0.1\r\nX-user: bob\r\n\r\n'
+  t.assert_equal '["200", "X-User", ["' + first + '", "' + second + '"]]', got['same_headers']
+end
+
 # A CR, an LF or a NUL would end the line. The method raises, and the server
 # gets nothing.
 %w[path_crlf path_cr path_lf path_nul method_crlf header_name_crlf header_value_crlf header_value_cr header_value_lf

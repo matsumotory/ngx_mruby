@@ -18,6 +18,11 @@ result = begin
   when "url-header"    then http.get(url, nil, { "X-User" => value }).body
   when "post"          then simple.post("/post", { "Body" => value, "X-Number" => 1 }).body
   when "url-post"      then http.post(url + "post?a=1", { "k" => value }, { "X-Number" => 1 }).body
+  when "same-headers"
+    headers = { "X-User" => value }
+    http.post(url + "first", "body of the first", headers)
+    http.get(url + "second", nil, headers)
+    headers.keys.join(",")
   when "response"
     r = http.get(url + value)
     [[r.code, r.status, r.body, r["code"], r["body"], r.header.class, r["x-server"]],
