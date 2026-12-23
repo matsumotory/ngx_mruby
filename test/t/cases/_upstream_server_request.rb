@@ -30,6 +30,14 @@
 #   wait_body, wait_named, wait_sleep, wait_subrequest
 #     a request that sets a and waits before nginx connects, while another
 #     request sets b
+#   both
+#     a request that sets a, after its subrequest has set b; the answer to the
+#     subrequest is the value that is read
+#   page_before, page_in_set, page_after, page_in_unset, page_read
+#     the parts of a page that sets a, each from a subrequest, without " via ":
+#     one before and one after the subrequest that sets b, one that the latter
+#     sends itself, one from a subrequest that sets none, and the server that
+#     a subrequest reads
 #   backup
 #     a request that sets a server that refuses the connection, in front of a
 #     backup server
@@ -151,6 +159,23 @@ def get(path)
   answer(send_get(path))
 end
 
+# The parts of the page at path. Its response has no length, and nginx closes
+# the connection of an HTTP/1.0 request after it.
+def get_page(path)
+  sock = connect
+  sock.write("GET #{path} HTTP/1.0\r\nHost: localhost\r\n\r\n")
+  page = nil
+  begin
+    read_until(sock) do |data|
+      page = data
+      nil # goes on to the end of the connection
+    end
+  rescue EOFError
+    sock.close
+  end
+  names(page.split("\r\n\r\n", 2)[1]).split(';')
+end
+
 def report(key, value)
   puts "#{key}=#{value}"
 end
@@ -207,6 +232,9 @@ begin
   wait_body('wait_named', '/wait/named')
   wait_handler('wait_sleep', '/wait/sleep')
   wait_handler('wait_subrequest', '/wait/subrequest')
+
+  report 'both', get('/both/one')
+  %w[before in_set after in_unset read].zip(get_page('/page')) { |key, value| report "page_#{key}", value }
 
   report 'backup', get('/backup/one')
 rescue StandardError => e
