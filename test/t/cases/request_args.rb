@@ -52,4 +52,9 @@ t.assert('HttpRequest#escape', 'the same escaped form, and the time for a long S
   t.assert_equal [200, 'true a%20b%2Bc less than a loop'], [res.code, res['body']]
 end
 
+t.assert('HttpRequest#escape', 'a value with many spaces') do
+  res = HttpRequest.new.get base(18395) + '/escape?http-request-spaces'
+  t.assert_equal [200, 'true 280005'], [res.code, res['body']]
+end
+
 t.report

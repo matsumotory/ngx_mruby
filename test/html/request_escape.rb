@@ -27,5 +27,10 @@ value =
   when 'http-request'
     [HttpRequest.new.escape(bytes) == Nginx::Utils.escape(bytes), HttpRequest.new.escape(:'a b+c'),
      escape_faster_than_a_loop(1_000_000) { HttpRequest.new.escape(long) }].join(' ')
+  when 'http-request-spaces'
+    # more spaces than the half of the elements that an Array can have
+    text = 'a ' * 70_000
+    [HttpRequest.new.escape(text) == 'a%20' * 70_000,
+     HttpRequest.new.create_http_request('POST', { 'text' => text }, {})['Content-Length']].join(' ')
   end
 Nginx.rputs value
