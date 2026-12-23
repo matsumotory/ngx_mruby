@@ -945,10 +945,9 @@ static ngx_flag_t ngx_http_mruby_upstream_without_body(ngx_http_request_t *r, ng
  * nginx sends the status line that an upstream gave, and looks at the status
  * for the rest of the header (Transfer-Encoding, whether there is a body). A
  * status that the code set (Nginx.return, Nginx.redirect, an exception) took
- * the place of that line. While the line is there, the code set none, and the
- * response keeps its status when ngx_mrb_finalize_rputs stored the one of
- * text that a body filter wrote. A value below 200, such as Nginx::OK or
- * Nginx::DECLINED, is no status of a response either.
+ * the place of that line. While the line is there, the code set none. A value
+ * below 200, such as Nginx::OK or Nginx::DECLINED, is no status of a response
+ * either.
  *
  * nginx reads no body for a 204 or a 304 of an upstream, whose
  * Content-Length says how long the body of another response would be: with

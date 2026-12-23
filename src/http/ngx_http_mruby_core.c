@@ -352,8 +352,9 @@ ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ct
     // would end the request without a response for another status below 300:
     // the output goes out with that status, as nginx's own "return 202 text"
     // sends it. 0 is no status, and the output gets 200, as when the status
-    // was set before the output.
-    if (!(*chain->last)->buf->last_buf || r->headers_out.status == 0) {
+    // was set before the output. The text of a body filter is not in the
+    // response that the filter runs on, which keeps its status.
+    if (kind != NGX_HTTP_MRUBY_HANDLER_BODY_FILTER && (!(*chain->last)->buf->last_buf || r->headers_out.status == 0)) {
       r->headers_out.status = NGX_HTTP_OK;
     }
     // A subrequest keeps the response of its parent going: its last buffer
