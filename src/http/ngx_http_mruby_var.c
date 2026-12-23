@@ -153,8 +153,7 @@ mrb_value ngx_mrb_var_assign(mrb_state *mrb, ngx_http_request_t *r, const u_char
 
   /*
    * The value lives as long as the request: a copy in its pool, with a NUL
-   * byte after it for the line of the info level below. The whole value is
-   * copied, also past a NUL byte in it.
+   * byte after it. The whole value is copied, also past a NUL byte in it.
    */
   vlen = RSTRING_LEN(value);
   data = ngx_pnalloc(r->pool, vlen + 1);
@@ -189,8 +188,11 @@ mrb_value ngx_mrb_var_assign(mrb_state *mrb, ngx_http_request_t *r, const u_char
     v->set_handler(r, vv, v->data);
   }
 
-  ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "%s INFO %s:%d: set variable key:%*s val:%s", MODULE_NAME,
-                __func__, __LINE__, len, copy, data);
+  // the value can be a credential for an upstream or a value of the client:
+  // only the level debug has it, as for the set directive of nginx
+  ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "%s INFO %s:%d: set variable key:%*s len:%uz", MODULE_NAME,
+                __func__, __LINE__, len, copy, vlen);
+  ngx_log_debug4(NGX_LOG_DEBUG_HTTP, r->connection->log, 0, "mruby set $%*s: \"%*s\"", len, copy, vlen, data);
 
   return mrb_str_new(mrb, (char *)vv->data, vv->len);
 }

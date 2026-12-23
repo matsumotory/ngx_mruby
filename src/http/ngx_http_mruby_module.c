@@ -1447,8 +1447,10 @@ resumed:
       }
       ngx_memcpy(result->data, RSTRING_PTR(*mrb_result), RSTRING_LEN(*mrb_result));
       result->len = result_len;
-      ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "%s INFO %s:%d: mrb_run info: return value=(%*s)", MODULE_NAME,
-                    __func__, __LINE__, result->len, result->data);
+      // see ngx_mrb_var_assign for why the value is not in the line
+      ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "%s INFO %s:%d: mrb_run info: return value len:%uz",
+                    MODULE_NAME, __func__, __LINE__, result->len);
+      ngx_log_debug1(NGX_LOG_DEBUG_HTTP, r->connection->log, 0, "mruby_set return value: \"%V\"", result);
       mrb_gc_arena_restore(state->mrb, ai);
       return NGX_OK;
     }
@@ -1991,7 +1993,8 @@ static ngx_inline ngx_int_t ngx_http_mruby_phase_handler(ngx_http_request_t *r, 
   if (form == NGX_MRB_CODE_TYPE_FILE) {
     ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "hooked mruby file-based %s code: %s", name, code->code.file);
   } else {
-    ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "hooked mruby inline %s code: %s", name, code->code.string);
+    ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "hooked mruby inline %s code: %uz bytes", name,
+                  ngx_strlen(code->code.string));
   }
 
   /*
@@ -2056,8 +2059,8 @@ static ngx_int_t ngx_http_mruby_set_inline_handler(ngx_http_request_t *r, ngx_st
   ngx_http_mruby_ctx_t *ctx = ngx_mrb_http_get_module_ctx(filter_data->state->mrb, r);
   ctx->set_var_target = &filter_data->target;
 
-  ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "hooked mruby inline set_handler code: %s",
-                filter_data->code->code.string);
+  ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "hooked mruby inline set_handler code: %uz bytes",
+                ngx_strlen(filter_data->code->code.string));
   return ngx_mrb_run(r, filter_data->state, filter_data->code, 1, val, NGX_HTTP_MRUBY_HANDLER_SET);
 }
 #endif
@@ -2242,8 +2245,8 @@ static ngx_int_t ngx_http_mruby_body_filter_handler_inner(ngx_http_request_t *r,
     ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "hooked mruby file-based body_filter_handler code: %s",
                   code->code.file);
   } else {
-    ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "hooked mruby inline body_filter_inline_handler code: %s",
-                  code->code.string);
+    ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "hooked mruby inline body_filter_inline_handler code: %uz bytes",
+                  ngx_strlen(code->code.string));
   }
   rc = ngx_mrb_run(r, mmcf->state, code, mlcf->cached, NULL, NGX_HTTP_MRUBY_HANDLER_BODY_FILTER);
 
