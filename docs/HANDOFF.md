@@ -1780,7 +1780,8 @@
   runtime symbols (`NGX_MRUBY_SYMBOL_MAX`) so that the case of the symbols
   makes thousands instead of tens of thousands, and the waits of the case
   `event_change.rb` are bounded by 180 seconds instead of 60. No check is
-  removed.
+  removed; the case of the symbols now also asserts that the limit was
+  reached and that a name of the C code kept its id.
 - The check before the 2.8.2 tag, recorded here because it needed no
   pull request ("Before the tag" in `docs/releases/README.md`), on
   `master` at `198052695`, before the fixes of the two advisories.

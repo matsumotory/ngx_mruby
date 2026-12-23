@@ -49,12 +49,13 @@ t.assert('core methods', 'the blocks of Array.new, index and delete wait for a s
   end
 end
 
-# The last value is false when the symbols were not freed: the mruby build has
+# The fifth value is false when the name of an instance variable of the C code
+# was freed. The last value is false when the symbols were not freed: the mruby build has
 # a higher limit than test.sh sets (remove mruby/build and build again).
 t.assert('core methods', 'the names of the C code stay after the symbols that nothing keeps are freed') do
   2.times do |i|
     res = HttpRequest.new.get base(CORE_EXT_PORT) + "/symbols?q=#{i}", nil, { 'X-Check' => "c#{i}" }
-    t.assert_equal [200, "[\"c#{i}\", \"#{i}\", 200, \"part 2\", true]"], [res.code, res['body']]
+    t.assert_equal [200, "[\"c#{i}\", \"#{i}\", 200, \"part 2\", true, true]"], [res.code, res['body']]
     t.assert_equal '127.0.0.1', res['x-host']
   end
 end
