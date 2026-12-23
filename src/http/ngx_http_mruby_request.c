@@ -1110,13 +1110,75 @@ static mrb_value ngx_mrb_set_request_headers_out(mrb_state *mrb, mrb_value self)
   return self;
 }
 
+/*
+ * Sets nginx's type of the response, as ngx_http_upstream_copy_content_type()
+ * does for the Content-Type of an upstream: content_type_len ends before a
+ * "; charset=" parameter, whose value (without quotes) becomes the charset,
+ * so that nginx's filters (gzip_types, charset_types, sub_filter_types and
+ * the others) test the type without the parameter. Unlike nginx's function,
+ * it stops at the end of the value. The fields that nginx derived from the
+ * type before (the lowercase type, its hash and the charset) are reset.
+ */
+static void ngx_mrb_set_response_content_type(ngx_http_request_t *r, ngx_str_t *value)
+{
+  u_char *p, *last, *end;
+
+  r->headers_out.content_type = *value;
+  r->headers_out.content_type_len = value->len;
+  r->headers_out.content_type_hash = 0;
+  r->headers_out.content_type_lowcase = NULL;
+  ngx_str_null(&r->headers_out.charset);
+
+  end = value->data + value->len;
+
+  for (p = value->data; p < end; p++) {
+    if (*p != ';') {
+      continue;
+    }
+
+    last = p;
+
+    do {
+      p++;
+    } while (p < end && *p == ' ');
+
+    if (p == end) {
+      return;
+    }
+
+    if (end - p < (ptrdiff_t)(sizeof("charset=") - 1) ||
+        ngx_strncasecmp(p, (u_char *)"charset=", sizeof("charset=") - 1) != 0) {
+      continue;
+    }
+
+    p += sizeof("charset=") - 1;
+
+    r->headers_out.content_type_len = last - value->data;
+
+    if (p < end && *p == '"') {
+      p++;
+    }
+
+    last = end;
+
+    if (last > p && *(last - 1) == '"') {
+      last--;
+    }
+
+    r->headers_out.charset.len = last - p;
+    r->headers_out.charset.data = p;
+
+    return;
+  }
+}
+
 /* content_type= sets r->headers_out.content_type, which nginx sends as the
  * Content-Type of the response. It rejects a value that contains CR, LF or
  * NUL. */
 static mrb_value ngx_mrb_set_content_type(mrb_state *mrb, mrb_value self)
 {
   mrb_value arg;
-  size_t len;
+  ngx_str_t value;
   ngx_http_request_t *r = ngx_mrb_get_request_or_raise(mrb);
   mrb_get_args(mrb, "o", &arg);
   if (mrb_nil_p(arg)) {
@@ -1124,13 +1186,13 @@ static mrb_value ngx_mrb_set_content_type(mrb_state *mrb, mrb_value self)
   }
   arg = mrb_ensure_string_type(mrb, arg);
   ngx_mrb_header_reject_control_chars(mrb, arg, "a header value must not contain CR, LF or NUL");
-  len = RSTRING_LEN(arg);
-  r->headers_out.content_type.data = (u_char *)ngx_palloc(r->pool, len);
-  if (r->headers_out.content_type.data == NULL) {
+  value.len = RSTRING_LEN(arg);
+  value.data = (u_char *)ngx_palloc(r->pool, value.len);
+  if (value.data == NULL) {
     mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");
   }
-  ngx_memcpy(r->headers_out.content_type.data, RSTRING_PTR(arg), len);
-  r->headers_out.content_type.len = len;
+  ngx_memcpy(value.data, RSTRING_PTR(arg), value.len);
+  ngx_mrb_set_response_content_type(r, &value);
   return self;
 }
 
