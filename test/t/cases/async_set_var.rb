@@ -74,6 +74,19 @@ ASYNC_SET_VAR_WAITS = {
    %w[nowait], ['HTTP/1.1 200 OK', 'value=', true]],
   ['/set/WAIT/var_set_not_string', 'whose Nginx::Var#set gets a value that cannot be converted after the sleep answers 500',
    %w[sleep], ['HTTP/1.1 500 Internal Server Error', '<title>500 Internal Server Error</title>', false]],
+  # two handlers of a location
+  ['/two/first_ends_first', 'and a longer one each set their variable for the content handler', %w[sleep],
+   ['HTTP/1.1 200 OK', 'value=first second', true]],
+  ['/two/second_ends_first', 'and a shorter one each set their variable for the content handler', %w[sleep],
+   ['HTTP/1.1 200 OK', 'value=first second', true]],
+  ['/two/proxy', 'and another one each set their variable for proxy_pass', %w[sleep],
+   ['HTTP/1.1 200 OK', 'echo=v=first-second', true]],
+  ['/two/second_raises', 'and one that raises without a wait, which leaves its variable empty', %w[sleep],
+   ['HTTP/1.1 200 OK', 'value=first ', true]],
+  ['/two/second_raises_after_a_sleep', 'and one that raises answer 500', %w[sleep],
+   ['HTTP/1.1 500 Internal Server Error', '<title>500 Internal Server Error</title>', false]],
+  ['/two/second_has_no_string', 'and one whose value cannot be converted answer 500', %w[sleep],
+   ['HTTP/1.1 500 Internal Server Error', 'page', false]],
 ].each do |path, what, waits, expected|
   line, body, keeps = expected
   waits.each do |wait|
