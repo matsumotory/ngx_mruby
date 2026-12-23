@@ -55,8 +55,8 @@ typedef struct {
  * for when it yields. armed_sleep says whether that one is a timer, timer is
  * the event of the last timer, and yielded is the value of armed at the last
  * yield of the fiber. When the Fiber.yield of a sleep or a subrequest raises,
- * the fiber waits for none of them (ngx_mrb_async_wait_failed). phase_handler
- * and ignores_events are for an mruby_set handler that waits
+ * the fiber waits for none of them (ngx_mrb_async_wait_failed). phase_handler,
+ * ignores_events and ctx are for an mruby_set handler that waits
  * (ngx_mrb_fiber_holds_request).
  */
 typedef struct {
@@ -73,6 +73,10 @@ typedef struct {
   ngx_int_t phase_handler;
   // the write event handler that ignores events was installed for this fiber
   ngx_flag_t ignores_events;
+  // the module context of the location whose handler runs the fiber
+  ngx_http_mruby_ctx_t *ctx;
+  // nginx does not wait for the fiber (ngx_mrb_fiber_holds_request)
+  ngx_flag_t detached;
   // the local URI of Nginx.redirect, until the handler has ended, or NULL
   ngx_http_mruby_redirect_t *redirect;
 } ngx_mrb_fiber_t;
@@ -200,9 +204,10 @@ static void ngx_mrb_fiber_arm(ngx_mrb_reentrant_t *re, ngx_event_t *timer)
  * the Ruby code of the handler: no handler of that location could wait, and
  * nginx would get the result of this handler as well.
  *
- * The first call of a handler counts. An mruby_set handler and a log handler
- * make the internal redirect inside the call. The output filters have a
- * redirect of their own (ngx_mrb_filter_redirect).
+ * The first call of a handler counts. An mruby_set handler that nginx does not
+ * wait for, whose request is elsewhere, cannot end with an internal redirect.
+ * A log handler makes the internal redirect inside the call. The output
+ * filters have a redirect of their own (ngx_mrb_filter_redirect).
  */
 void ngx_mrb_async_defer_redirect(mrb_state *mrb, ngx_http_request_t *r, ngx_str_t *uri)
 {
@@ -210,7 +215,7 @@ void ngx_mrb_async_defer_redirect(mrb_state *mrb, ngx_http_request_t *r, ngx_str
   ngx_mrb_fiber_t *f = (ngx_mrb_fiber_t *)ctx->fiber_proc;
   ngx_http_mruby_redirect_t *redirect;
 
-  if (f == NULL || ctx->handler_kind == NGX_HTTP_MRUBY_HANDLER_SET || !ngx_mrb_handler_can_wait(ctx->handler_kind)) {
+  if (f == NULL || !ngx_mrb_handler_can_wait(ctx->handler_kind)) {
     // the target makes the response
     if (ctx->rputs_chain != NULL) {
       ngx_mrb_rputs_chain_uncount(r, ctx->rputs_chain);
@@ -218,6 +223,10 @@ void ngx_mrb_async_defer_redirect(mrb_state *mrb, ngx_http_request_t *r, ngx_str
     }
     ngx_http_internal_redirect(r, uri, &r->args);
     return;
+  }
+  if (f->detached) {
+    mrb_raise(mrb, E_RUNTIME_ERROR,
+              "Nginx.redirect with a local URI is not available in an mruby_set handler that nginx does not wait for");
   }
   if (f->redirect != NULL) {
     return;
@@ -289,6 +298,7 @@ mrb_value ngx_mrb_start_fiber(ngx_http_request_t *r, mrb_state *mrb, struct RPro
   f->slot = NGX_MRB_GC_ROOTS_NONE;
   f->kind = kind;
   f->phase_handler = NGX_CONF_UNSET;
+  f->ctx = ctx;
   fiber_proc = &f->fiber;
 
   ngx_mrb_gc_check_memory(mrb);
@@ -487,7 +497,8 @@ void ngx_mrb_async_handler_waits(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ct
  * is not an mruby_set handler. It goes on without an mruby_set handler that
  * waits for a subrequest. Of several mruby_set handlers of one location that
  * sleep, the first that ends decides: the request then stands at another
- * phase handler, or is finalized, which replaces the write event handler.
+ * phase handler, or is finalized, which replaces the write event handler, or
+ * has gone to another location, where it has another module context.
  */
 static ngx_flag_t ngx_mrb_fiber_holds_request(ngx_http_request_t *r, ngx_mrb_fiber_t *f)
 {
@@ -495,7 +506,7 @@ static ngx_flag_t ngx_mrb_fiber_holds_request(ngx_http_request_t *r, ngx_mrb_fib
     return 1;
   }
 
-  return f->phase_handler == r->phase_handler &&
+  return f->phase_handler == r->phase_handler && f->ctx == ngx_http_get_module_ctx(r, ngx_http_mruby_module) &&
          (!f->ignores_events || r->write_event_handler == ngx_mrb_async_wait_event_handler);
 }
 
@@ -541,8 +552,8 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
     // before re->fiber is cleared
     f = (ngx_mrb_fiber_t *)re->fiber;
     kind = f->kind;
-    // read before the handler runs: it can run an internal redirect
     holds = ngx_mrb_fiber_holds_request(re->r, f);
+    f->detached = !holds;
     ngx_mrb_push_request(re->r);
     status = re->r->headers_out.status;
     header_sent = re->r->header_sent;
@@ -558,7 +569,10 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
     }
     armed = f->armed;
 
-    alive = mrb_test(ngx_mrb_run_fiber(re->mrb, re->fiber, ctx->async_handler_result));
+    // the result and the variable of ctx are of another handler when an
+    // internal redirect has sent the request to another location since then,
+    // which only happens to an mruby_set handler that nginx does not wait for
+    alive = mrb_test(ngx_mrb_run_fiber(re->mrb, re->fiber, f->ctx == ctx ? ctx->async_handler_result : NULL));
     if (!holds) {
       // the handler that ran last before, for
       // ngx_mrb_async_http_keep_next_subrequest
@@ -566,10 +580,8 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
     }
     if (alive) {
       // can resume the fiber and wait the epoll timer
-      // The handler waits for another sleep or for a subrequest, unless it
-      // ran an internal redirect, which gave the request a new module
-      // context.
-      if (ignored && f->armed != armed && ngx_http_get_module_ctx(re->r, ngx_http_mruby_module) == ctx) {
+      // The handler waits for another sleep or for a subrequest.
+      if (ignored && f->armed != armed) {
         ngx_mrb_async_ignore_events(re->r, f);
       }
       mrb_gc_arena_restore(re->mrb, ai);
@@ -579,7 +591,9 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
       // can not resume the fiber, the fiber was finished (ngx_mrb_run_fiber
       // has unregistered it)
       re->fiber = NULL;
-      redirect = f->redirect;
+      if (holds) {
+        redirect = f->redirect;
+      }
     }
 
     if (re->mrb->exc) {
@@ -589,7 +603,7 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
       // with it
       re->mrb->exc = NULL;
       rc = NGX_HTTP_INTERNAL_SERVER_ERROR;
-    } else if (re->sr == NULL && ctx->set_var_target.len > 1) {
+    } else if (re->sr == NULL && ctx->set_var_target.len > 1 && f->ctx == ctx) {
       if (ctx->set_var_target.data[0] != '$') {
         ngx_log_error(NGX_LOG_NOTICE, re->r->connection->log, 0,
                       "%s NOTICE %s:%d: invalid variable name error name: %s", MODULE_NAME, __func__, __LINE__,

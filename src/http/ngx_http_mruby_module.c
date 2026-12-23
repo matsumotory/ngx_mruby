@@ -45,7 +45,7 @@ static char *ngx_http_mruby_merge_loc_conf(ngx_conf_t *cf, void *parent, void *c
 // set init function
 static ngx_int_t ngx_http_mruby_preinit(ngx_conf_t *cf);
 static ngx_int_t ngx_http_mruby_init(ngx_conf_t *cf);
-static ngx_int_t ngx_http_mruby_handler_init(ngx_http_core_main_conf_t *cmcf);
+static ngx_int_t ngx_http_mruby_handler_init(ngx_http_core_main_conf_t *cmcf, ngx_flag_t enabled_set);
 static ngx_int_t ngx_http_mruby_init_module(ngx_cycle_t *cycle);
 static ngx_int_t ngx_http_mruby_init_worker(ngx_cycle_t *cycle);
 static void ngx_http_mruby_exit_worker(ngx_cycle_t *cycle);
@@ -143,6 +143,7 @@ static int ngx_http_mruby_ssl_cert_handler(ngx_ssl_conn_t *ssl_conn, void *data)
 #if defined(NDK) && NDK
 static ngx_int_t ngx_http_mruby_set_handler(ngx_http_request_t *r, ngx_str_t *val, ngx_http_variable_value_t *v,
                                             void *data);
+static ngx_int_t ngx_http_mruby_set_redirect_handler(ngx_http_request_t *r);
 static ngx_int_t ngx_http_mruby_set_inline_handler(ngx_http_request_t *r, ngx_str_t *val, ngx_http_variable_value_t *v,
                                                    void *data);
 #endif
@@ -645,7 +646,7 @@ static ngx_int_t ngx_http_mruby_init(ngx_conf_t *cf)
   ngx_conf_log_error(NGX_LOG_NOTICE, cf, 0, "%s/%s (%s/%s) mechanism enabled", MODULE_NAME, MODULE_VERSION,
                      MRUBY_RUBY_ENGINE, MRUBY_VERSION);
 
-  if (ngx_http_mruby_handler_init(cmcf) != NGX_OK) {
+  if (ngx_http_mruby_handler_init(cmcf, mmcf->enabled_set) != NGX_OK) {
     return NGX_ERROR;
   }
 
@@ -709,7 +710,7 @@ static void ngx_http_mruby_exit_worker(ngx_cycle_t *cycle)
   }
 }
 
-static ngx_int_t ngx_http_mruby_handler_init(ngx_http_core_main_conf_t *cmcf)
+static ngx_int_t ngx_http_mruby_handler_init(ngx_http_core_main_conf_t *cmcf, ngx_flag_t enabled_set)
 {
   ngx_int_t i;
   ngx_http_handler_pt *h;
@@ -790,6 +791,25 @@ static ngx_int_t ngx_http_mruby_handler_init(ngx_http_core_main_conf_t *cmcf)
       break;
     }
   }
+
+#if defined(NDK) && NDK
+  // nginx runs the handlers of a phase from the last one of the array to the
+  // first: the first one runs after the one of the rewrite module
+  if (enabled_set) {
+    for (i = 0; i < phases_c; i++) {
+      phase = phases[i];
+      if (phase != NGX_HTTP_SERVER_REWRITE_PHASE && phase != NGX_HTTP_REWRITE_PHASE) {
+        continue;
+      }
+      if (ngx_array_push(&cmcf->phases[phase].handlers) == NULL) {
+        return NGX_ERROR;
+      }
+      h = cmcf->phases[phase].handlers.elts;
+      ngx_memmove(h + 1, h, (cmcf->phases[phase].handlers.nelts - 1) * sizeof(ngx_http_handler_pt));
+      *h = ngx_http_mruby_set_redirect_handler;
+    }
+  }
+#endif
 
   return NGX_OK;
 }
@@ -1278,6 +1298,16 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
     ngx_mrb_rputs_chain_uncount(r, ctx->rputs_chain);
   }
 
+  // Nginx.redirect with a local URI. An mruby_set handler runs inside the
+  // script of the rewrite module: its value is set as without the call, the
+  // script ends after it (ngx_http_mruby_set_redirect_code), and
+  // ngx_http_mruby_set_redirect_handler makes the internal redirect. Every
+  // other handler makes it below.
+  redirect = ngx_mrb_async_take_redirect(ctx);
+  if (redirect != NULL && result != NULL) {
+    ctx->redirect = redirect;
+  }
+
   // The value of an mruby_set handler as a String (ngx_mrb_var_to_string;
   // nil stays nil and gives an empty string below). A value whose to_s is
   // missing, raises or does not return a String ends the handler as an
@@ -1375,8 +1405,10 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
   // after the call: the other location answers the request, and nginx gets no
   // result of this handler, whose location the request has left. The request
   // can be freed in the calls, so nothing of it is used afterwards.
-  redirect = ngx_mrb_async_take_redirect(ctx);
   if (redirect != NULL) {
+    if (result != NULL) {
+      return NGX_OK;
+    }
     ngx_mrb_internal_redirect(r, ctx, redirect);
     if (kind != NGX_HTTP_MRUBY_HANDLER_CONTENT) {
       ngx_http_finalize_request(r, NGX_DONE);
@@ -2016,9 +2048,53 @@ static char *ngx_http_mruby_header_filter_inline(ngx_conf_t *cf, ngx_command_t *
 }
 
 #if defined(NDK) && NDK
+/*
+ * Runs in the script of the rewrite module after the code of each mruby_set
+ * handler. When that handler called Nginx.redirect with a local URI, it ends
+ * the script, as the code of "return" does: the directives after mruby_set
+ * are of the location that the request leaves. The result NGX_DECLINED of the
+ * script takes the request to the next handler of the phase,
+ * ngx_http_mruby_set_redirect_handler.
+ */
+static void ngx_http_mruby_set_redirect_code(ngx_http_script_engine_t *e)
+{
+  ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(e->request, ngx_http_mruby_module);
+
+  e->ip += sizeof(ngx_http_script_code_pt);
+
+  if (ctx != NULL && ctx->redirect != NULL) {
+    e->ip = ndk_http_script_exit;
+    e->status = NGX_DECLINED;
+  }
+}
+
+/*
+ * The last handler of the server rewrite and rewrite phases, behind the one of
+ * the rewrite module, in a configuration with mruby_set: makes the internal
+ * redirect of an mruby_set handler that called Nginx.redirect. The redirect
+ * cannot be made in the script of the rewrite module, because nginx would
+ * take the result of the script for one of the other location.
+ */
+static ngx_int_t ngx_http_mruby_set_redirect_handler(ngx_http_request_t *r)
+{
+  ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
+
+  if (ctx == NULL || ctx->redirect == NULL) {
+    return NGX_DECLINED;
+  }
+
+  ngx_mrb_internal_redirect(r, ctx, ctx->redirect);
+  ngx_http_finalize_request(r, NGX_DONE);
+
+  return NGX_DONE;
+}
+
 static char *ngx_http_mruby_set_inner(ngx_conf_t *cf, ngx_command_t *cmd, void *conf, code_type_t type)
 {
+  char *msg;
   ngx_str_t *value;
+  ndk_http_rewrite_loc_conf_t *rlcf;
+  ngx_http_script_code_pt *redirect_code;
   ndk_set_var_t filter;
   ngx_http_mruby_set_var_data_t *filter_data;
   ngx_http_mruby_main_conf_t *mmcf = ngx_http_conf_get_module_main_conf(cf, ngx_http_mruby_module);
@@ -2087,7 +2163,19 @@ static char *ngx_http_mruby_set_inner(ngx_conf_t *cf, ngx_command_t *cmd, void *
   ngx_conf_log_error(NGX_LOG_NOTICE, cf, 0, "%s NOTICE %s:%d: target variable=(%s)", MODULE_NAME, __FUNCTION__,
                      __LINE__, filter_data->target.data);
 
-  return ndk_set_var_multi_value_core(cf, &filter_data->target, &value[3], &filter);
+  if ((msg = ndk_set_var_multi_value_core(cf, &filter_data->target, &value[3], &filter)) != NGX_CONF_OK) {
+    return msg;
+  }
+
+  rlcf = ngx_http_conf_get_module_loc_conf(cf, ngx_http_rewrite_module);
+  redirect_code = ngx_http_script_start_code(cf->pool, &rlcf->codes, sizeof(ngx_http_script_code_pt));
+  if (redirect_code == NULL) {
+    return NGX_CONF_ERROR;
+  }
+  *redirect_code = ngx_http_mruby_set_redirect_code;
+  mmcf->enabled_set = 1;
+
+  return NGX_CONF_OK;
 }
 
 static char *ngx_http_mruby_set(ngx_conf_t *cf, ngx_command_t *cmd, void *conf)

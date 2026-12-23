@@ -4,11 +4,11 @@
 # of Strings. The line names the class of the exception in place of an
 # inspect that raised or did not return a String, the Strings of the
 # backtrace are logged and its other elements skipped, and the worker goes
-# on to answer the next request or session: when the handler runs directly
-# under nginx, and when it runs inside another mruby call (the target of
-# Nginx.redirect from an mruby_set handler). There, an exception of #inspect
-# or #backtrace that went on to the outer call left nginx without finishing
-# the request, and the client waited for the response.
+# on to answer the next request or session: in the location of the request,
+# and in the target of Nginx.redirect from an mruby_set handler. Up to 2.8.2
+# that target ran inside the call; there, an exception of #inspect or
+# #backtrace that went on to the outer call left nginx without finishing the
+# request, and the client waited for the response.
 # Config: test/conf/conf.d/94-exception-log-script-methods.conf (port 18091)
 # and test/conf/conf.d/stream/52-exception-log-script-methods.conf (ports
 # 12389 and 12383).
@@ -152,11 +152,11 @@ t.assert('exception log', 'a redefined backtrace that returns nil: a line at the
   t.assert_equal 'hello', HttpRequest.new.get(base(18091) + '/script_methods/hello')["body"]
 end
 
-# Inside another mruby call: the content handler of the target of
-# Nginx.redirect from an mruby_set handler raises. The client gets the 500 of
-# that exception, nginx closes the connection, and the line of the exception
-# is the one of the original exception.
-t.assert('exception log', 'inside another mruby call, an exception whose inspect raises: the line names its class, and the worker answers the next request') do
+# In the target of Nginx.redirect from an mruby_set handler: its content
+# handler raises. The client gets the 500 of that exception, nginx closes the
+# connection, and the line of the exception is the one of the original
+# exception.
+t.assert('exception log', 'in the target of Nginx.redirect from mruby_set, an exception whose inspect raises: the line names its class, and the worker answers the next request') do
   before = script_methods_active
   offset = File.size(script_methods_log_path)
   status, raw = tcp_client(18091, "GET /script_methods/set_redirect_inspect_raises HTTP/1.0\r\nHost: localhost\r\n\r\n")
@@ -174,7 +174,7 @@ t.assert('exception log', 'inside another mruby call, an exception whose inspect
   t.assert_equal 'hello', HttpRequest.new.get(base(18091) + '/script_methods/hello')["body"]
 end
 
-t.assert('exception log', 'inside another mruby call, an exception whose backtrace raises: the line of the exception and a line at the debug level') do
+t.assert('exception log', 'in the target of Nginx.redirect from mruby_set, an exception whose backtrace raises: the line of the exception and a line at the debug level') do
   before = script_methods_active
   offset = File.size(script_methods_log_path)
   status, raw = tcp_client(18091, "GET /script_methods/set_redirect_backtrace_raises HTTP/1.0\r\nHost: localhost\r\n\r\n")
@@ -193,11 +193,11 @@ t.assert('exception log', 'inside another mruby call, an exception whose backtra
   t.assert_equal 'hello', HttpRequest.new.get(base(18091) + '/script_methods/hello')["body"]
 end
 
-# The same path with an #inspect or a #backtrace that does not raise. Before
-# the fix, these left the request unfinished as well: the method ran while
-# the exception was still pending, and so returned it by a jump to the
-# outer call.
-t.assert('exception log', 'inside another mruby call, an exception whose inspect returns a String: the line has that String, and the worker answers the next request') do
+# The same path with an #inspect or a #backtrace that does not raise. These
+# once left the request unfinished as well, when the target ran inside the
+# call: the method ran while the exception was still pending, and so returned
+# it by a jump to the outer call.
+t.assert('exception log', 'in the target of Nginx.redirect from mruby_set, an exception whose inspect returns a String: the line has that String, and the worker answers the next request') do
   before = script_methods_active
   offset = File.size(script_methods_log_path)
   status, raw = tcp_client(18091, "GET /script_methods/set_redirect_inspect_string HTTP/1.0\r\nHost: localhost\r\n\r\n")
@@ -213,7 +213,7 @@ t.assert('exception log', 'inside another mruby call, an exception whose inspect
   t.assert_equal 'hello', HttpRequest.new.get(base(18091) + '/script_methods/hello')["body"]
 end
 
-t.assert('exception log', 'inside another mruby call, a redefined backtrace that returns an Array: its Strings are logged, and the worker answers the next request') do
+t.assert('exception log', 'in the target of Nginx.redirect from mruby_set, a redefined backtrace that returns an Array: its Strings are logged, and the worker answers the next request') do
   before = script_methods_active
   offset = File.size(script_methods_log_path)
   status, raw = tcp_client(18091, "GET /script_methods/set_redirect_backtrace_types HTTP/1.0\r\nHost: localhost\r\n\r\n")

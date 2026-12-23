@@ -86,6 +86,8 @@ typedef struct ngx_http_mruby_main_conf_t {
   ngx_array_t header_variables;
   // the upstreams whose server this worker has set (ngx_http_mruby_upstream.h)
   struct ngx_mrb_upstream_server_store_s *upstream_servers;
+  // the configuration has mruby_set or mruby_set_code
+  ngx_flag_t enabled_set;
 } ngx_http_mruby_main_conf_t;
 
 typedef struct ngx_http_mruby_loc_conf_t {

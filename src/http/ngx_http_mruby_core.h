@@ -150,8 +150,10 @@ typedef struct ngx_http_mruby_ctx_t {
   // the kind of the handler whose fiber runs now; ngx_mrb_run_fiber sets it
   // for the time a fiber runs
   ngx_http_mruby_handler_kind_t handler_kind;
-  // the internal redirect of a handler that ended when a subrequest resumed
-  // it, until ngx_mrb_async_redirect_event_handler makes it
+  // the internal redirect of a handler that has ended, where the handler
+  // itself cannot make it: an mruby_set handler, which runs inside the script
+  // of the rewrite module (ngx_http_mruby_set_redirect_handler), and a
+  // handler that a subrequest resumed (ngx_mrb_async_redirect_event_handler)
   ngx_http_mruby_redirect_t *redirect;
   // $~, Regexp.last_match and $? of the request between its handlers
   // (ngx_http_mruby_match_state.h)
