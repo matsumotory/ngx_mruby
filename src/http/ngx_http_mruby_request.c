@@ -171,11 +171,11 @@ static void ngx_mrb_request_uri_check_location(mrb_state *mrb, ngx_http_request_
 
 /*
  * proxy_pass without a URI and grpc_pass send r->unparsed_uri, the request
- * target of the client, as long as r->valid_unparsed_uri is set. args= clears
- * the flag, as nginx does for "set $args", so that they send r->uri with the
- * new arguments. unparsed_uri= gives the whole target, so it sets the flag
- * again when args= had cleared it. A flag that nginx has cleared, because it
- * changed the URI itself, stays as it is.
+ * target of the client, as long as r->valid_unparsed_uri is set. uri= and args=
+ * clear the flag, as nginx does for "rewrite" and "set $args", so that they
+ * send r->uri and r->args. unparsed_uri= gives the whole target, so it sets the
+ * flag again when uri= or args= had cleared it. A flag that nginx has cleared,
+ * because it changed the URI itself, stays as it is.
  *
  * This record says that a method cleared the flag, for the URI that begins at
  * uri: when nginx changes the URI, r->uri begins elsewhere. The record is a
@@ -210,16 +210,19 @@ static ngx_http_mrb_changed_target_t *ngx_http_mrb_changed_target(ngx_http_reque
   return NULL;
 }
 
-static void ngx_mrb_request_target_of_args(mrb_state *mrb, ngx_http_request_t *r)
+// For uri= and args=. uri is the r->uri.data that the request has afterwards.
+static void ngx_mrb_request_target_changed(mrb_state *mrb, ngx_http_request_t *r, u_char *uri)
 {
   ngx_pool_cleanup_t *cln;
-  ngx_http_mrb_changed_target_t *target;
+  ngx_http_mrb_changed_target_t *target = ngx_http_mrb_changed_target(r);
 
   if (!r->valid_unparsed_uri) {
+    if (target != NULL && target->uri == r->uri.data) {
+      target->uri = uri;
+    }
     return;
   }
 
-  target = ngx_http_mrb_changed_target(r);
   if (target == NULL) {
     cln = ngx_pool_cleanup_add(r->pool, sizeof(ngx_http_mrb_changed_target_t));
     if (cln == NULL) {
@@ -229,7 +232,7 @@ static void ngx_mrb_request_target_of_args(mrb_state *mrb, ngx_http_request_t *r
     target->r = r;
     cln->handler = ngx_http_mrb_changed_target_cleanup;
   }
-  target->uri = r->uri.data;
+  target->uri = uri;
   r->valid_unparsed_uri = 0;
 }
 
@@ -249,17 +252,18 @@ static void ngx_mrb_request_target_of_unparsed_uri(ngx_http_request_t *r)
 }
 
 /*
- * uri= sets the decoded request path r->uri. A CR and an LF can be part of it:
- * a client sends such a byte percent-encoded and nginx stores the decoded byte.
- * They are accepted and the URI is marked quoted, so nginx's proxy module
- * escapes them to %0D and %0A on the request line it sends to an upstream (the
- * grpc module always escapes them); the parser sets r->quoted_uri for a request
- * URI that had a percent-encoded byte, and a value without a CR or an LF does
- * not change how the URI is sent. A NUL is rejected with ArgumentError and the
- * URI is left unchanged: r->uri is a parsed request path, which nginx reads
- * both by length and as a C string. An empty value is the path "/", as nginx
- * reads the empty path of a client's URI: nginx's modules read the last
- * character of r->uri, which has one in every request.
+ * uri= sets the decoded request path r->uri, which nginx sends to an upstream
+ * from then on (ngx_mrb_request_target_changed). The URI is marked quoted, so
+ * that nginx's proxy module encodes the path for the request line, as it does
+ * after "rewrite" and for a URI of the client that had a percent-encoded byte
+ * (the parser sets r->quoted_uri then); the grpc module always encodes it. So a
+ * space, a "%" or a "?" of the value is a part of the path for the upstream too.
+ * A CR and an LF can be part of it as well: a client sends such a byte
+ * percent-encoded and nginx stores the decoded byte. A NUL is rejected with
+ * ArgumentError and the URI is left unchanged: r->uri is a parsed request path,
+ * which nginx reads both by length and as a C string. An empty value is the path
+ * "/", as nginx reads the empty path of a client's URI: nginx's modules read the
+ * last character of r->uri, which has one in every request.
  */
 static mrb_value ngx_mrb_set_request_uri(mrb_state *mrb, mrb_value self);
 static mrb_value ngx_mrb_set_request_uri(mrb_state *mrb, mrb_value self)
@@ -287,15 +291,12 @@ static mrb_value ngx_mrb_set_request_uri(mrb_state *mrb, mrb_value self)
   }
   ngx_memcpy(uri, p, len);
   ngx_mrb_request_uri_check_location(mrb, r, uri, len);
+  ngx_mrb_request_target_changed(mrb, r, uri);
   r->uri.data = uri;
   r->uri.len = len;
+  r->quoted_uri = 1;
   // the extension, from which nginx takes the type of a file
   ngx_http_set_exten(r);
-  // mark the URI quoted so the proxy module escapes a CR or an LF that it would
-  // otherwise copy onto the request line as it is
-  if (ngx_mrb_has_control_char(p, len)) {
-    r->quoted_uri = 1;
-  }
   return self;
 }
 
@@ -308,7 +309,7 @@ NGX_MRUBY_DEFINE_METHOD_NGX_SET_REQUEST_MEMBER_STR_CHECKED(request_method, r->me
 NGX_MRUBY_DEFINE_METHOD_NGX_SET_REQUEST_MEMBER_STR(request_protocol, r->http_protocol, NGX_MRB_REQUEST_ANY(mrb));
 NGX_MRUBY_DEFINE_METHOD_NGX_SET_REQUEST_MEMBER_STR_CHECKED(request_args, r->args, NGX_MRB_REQUEST_CHANGE(mrb),
                                                            "the request arguments must not contain CR, LF or NUL",
-                                                           ngx_mrb_request_target_of_args(mrb, r));
+                                                           ngx_mrb_request_target_changed(mrb, r, r->uri.data));
 
 NGX_MRUBY_DEFINE_METHOD_NGX_GET_REQUEST_HEADERS_HASH(in);
 NGX_MRUBY_DEFINE_METHOD_NGX_GET_REQUEST_HEADERS_HASH(out);
