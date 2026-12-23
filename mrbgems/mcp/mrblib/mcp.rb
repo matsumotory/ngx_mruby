@@ -1258,9 +1258,12 @@ class Nginx
         case value
         when String then header == value
         when Integer
-          return true if header == value.to_s
+          # As text: a Float has fewer digits than an Integer can have, and
+          # to_f reads a number up to the first character that is none.
+          whole, zeros, rest = header.split('.', 3)
+          return header == value.to_s if zeros.nil?
 
-          header.include?('.') && header.delete('-.0123456789').empty? && header.to_f == value.to_f
+          rest.nil? && !zeros.empty? && zeros.delete('0').empty? && (whole == value.to_s || (value == 0 && whole == '-0'))
         when true, false then header == value.to_s
         else false
         end
