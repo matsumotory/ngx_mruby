@@ -60,6 +60,18 @@ typedef struct ngx_mrb_rputs_chain_list_t {
 } ngx_mrb_rputs_chain_list_t;
 
 /*
+ * The local URI of Nginx.redirect, until the handler that called it has
+ * ended and ngx_mrb_internal_redirect makes the internal redirect. args and
+ * status are the arguments of the request and the status of the response at
+ * the call.
+ */
+typedef struct {
+  ngx_str_t uri;
+  ngx_str_t args;
+  ngx_uint_t status;
+} ngx_http_mruby_redirect_t;
+
+/*
  * The kind of mruby handler whose fiber runs. Nginx::Async.sleep and
  * Nginx::Async::HTTP.sub_request suspend that fiber, and nginx resumes it
  * later from a timer or from the end of a subrequest. That works for mruby_set
@@ -138,6 +150,9 @@ typedef struct ngx_http_mruby_ctx_t {
   // the kind of the handler whose fiber runs now; ngx_mrb_run_fiber sets it
   // for the time a fiber runs
   ngx_http_mruby_handler_kind_t handler_kind;
+  // the internal redirect of a handler that ended when a subrequest resumed
+  // it, until ngx_mrb_async_redirect_event_handler makes it
+  ngx_http_mruby_redirect_t *redirect;
   // $~, Regexp.last_match and $? of the request between its handlers
   // (ngx_http_mruby_match_state.h)
   ngx_mrb_match_state_t match_state;
@@ -249,6 +264,7 @@ ngx_int_t ngx_mrb_filter_redirect_drop_body(ngx_http_request_t *r, ngx_chain_t *
 // answers 500 there (see ngx_mrb_content_ends_without_response)
 ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, ngx_http_mruby_handler_kind_t kind);
 ngx_int_t ngx_mrb_finalize_body_filter(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx);
+void ngx_mrb_internal_redirect(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, ngx_http_mruby_redirect_t *redirect);
 ngx_http_mruby_ctx_t *ngx_mrb_http_get_module_ctx(mrb_state *mrb, ngx_http_request_t *r);
 
 void ngx_mrb_core_class_init(mrb_state *mrb, struct RClass *class);

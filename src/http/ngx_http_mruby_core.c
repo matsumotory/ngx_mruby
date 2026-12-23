@@ -6,6 +6,7 @@
 
 #include "ngx_http_mruby_core.h"
 
+#include "ngx_http_mruby_async.h"
 #include "ngx_http_mruby_gc_roots.h"
 #include "ngx_http_mruby_module.h"
 #include "ngx_http_mruby_request.h"
@@ -258,9 +259,7 @@ void ngx_mrb_raise_conf_error(mrb_state *mrb, mrb_value exc, ngx_conf_t *cf)
  * Only the main request: a subrequest, with or without output, does not leave the
  * client without a response, because its parent answers. Nothing changes
  * either when the header was already sent, or when the module context is no
- * longer the one the handler ran with: Nginx.redirect makes an internal
- * redirect, which clears the module contexts, and the location it ran answers
- * the request.
+ * longer the one the handler ran with.
  */
 static ngx_flag_t ngx_mrb_content_ends_without_response(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx,
                                                         ngx_http_mruby_handler_kind_t kind)
@@ -584,6 +583,29 @@ ngx_int_t ngx_mrb_finalize_body_filter(ngx_http_request_t *r, ngx_http_mruby_ctx
   }
 
   return ngx_http_next_body_filter(r, &out);
+}
+
+/*
+ * Makes the internal redirect of Nginx.redirect after the handler that called
+ * it has ended, so that the handlers of the other location run as they do in
+ * a request to it: they can wait, nginx takes the result of each of them, and
+ * the location answers the request. Of the handler that ended, its output
+ * and its status are not sent.
+ *
+ * ngx_http_internal_redirect takes a reference to the request, which the other
+ * location drops when it has answered. The caller drops the one that the
+ * handler has, with ngx_http_finalize_request(r, NGX_DONE), or, in a content
+ * handler, lets the checker of the content phase do so with NGX_DONE.
+ */
+void ngx_mrb_internal_redirect(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, ngx_http_mruby_redirect_t *redirect)
+{
+  if (ctx->rputs_chain != NULL) {
+    ngx_mrb_rputs_chain_uncount(r, ctx->rputs_chain);
+    ctx->rputs_chain = NULL;
+  }
+  r->headers_out.status = redirect->status;
+
+  ngx_http_internal_redirect(r, &redirect->uri, &redirect->args);
 }
 
 static mrb_value ngx_mrb_send_header(mrb_state *mrb, mrb_value self)
@@ -1109,6 +1131,12 @@ static mrb_value ngx_mrb_redirect(mrb_state *mrb, mrb_value self)
       rc = mrb_integer(code);
     }
 
+    // the internal redirect that the handler asked for before decides where
+    // the request goes
+    if (ngx_mrb_async_redirect_deferred(ngx_mrb_http_get_module_ctx(mrb, r))) {
+      return self;
+    }
+
     // build redirect location
     location = ngx_list_push(&r->headers_out.headers);
     if (location == NULL) {
@@ -1129,17 +1157,17 @@ static mrb_value ngx_mrb_redirect(mrb_state *mrb, mrb_value self)
   } else {
     ngx_mrb_reject_nul_in_path(mrb, ns.data, ns.len);
 
-    // the target makes the response
     ctx = ngx_mrb_http_get_module_ctx(mrb, r);
-    if (ctx->rputs_chain != NULL) {
-      ngx_mrb_rputs_chain_uncount(r, ctx->rputs_chain);
-      ctx->rputs_chain = NULL;
-    }
     if (ctx->handler_kind == NGX_HTTP_MRUBY_HANDLER_HEADER_FILTER ||
         ctx->handler_kind == NGX_HTTP_MRUBY_HANDLER_BODY_FILTER) {
+      // the target makes the response
+      if (ctx->rputs_chain != NULL) {
+        ngx_mrb_rputs_chain_uncount(r, ctx->rputs_chain);
+        ctx->rputs_chain = NULL;
+      }
       ngx_mrb_filter_redirect(mrb, r, ctx, &ns);
     } else {
-      ngx_http_internal_redirect(r, &ns, &r->args);
+      ngx_mrb_async_defer_redirect(mrb, r, &ns);
     }
   }
 

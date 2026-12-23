@@ -1043,6 +1043,7 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
   mrb_value *mrb_result = (mrb_value *)ngx_palloc(r->pool, sizeof(mrb_value));
   *mrb_result = mrb_nil_value();
   ngx_http_mruby_ctx_t *ctx;
+  ngx_http_mruby_redirect_t *redirect;
   ngx_http_mruby_loc_conf_t *mlcf = ngx_http_get_module_loc_conf(r, ngx_http_mruby_module);
 
   if (state == NGX_CONF_UNSET_PTR || code == NGX_CONF_UNSET_PTR) {
@@ -1368,6 +1369,19 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
     result->data = NULL;
     result->len = 0;
     return NGX_OK;
+  }
+
+  // The internal redirect of Nginx.redirect, also when the handler raised
+  // after the call: the other location answers the request, and nginx gets no
+  // result of this handler, whose location the request has left. The request
+  // can be freed in the calls, so nothing of it is used afterwards.
+  redirect = ngx_mrb_async_take_redirect(ctx);
+  if (redirect != NULL) {
+    ngx_mrb_internal_redirect(r, ctx, redirect);
+    if (kind != NGX_HTTP_MRUBY_HANDLER_CONTENT) {
+      ngx_http_finalize_request(r, NGX_DONE);
+    }
+    return NGX_DONE;
   }
 
   // Logging runs at request teardown. Even if a previous handler left an

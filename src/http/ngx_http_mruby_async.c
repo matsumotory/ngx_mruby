@@ -73,6 +73,8 @@ typedef struct {
   ngx_int_t phase_handler;
   // the write event handler that ignores events was installed for this fiber
   ngx_flag_t ignores_events;
+  // the local URI of Nginx.redirect, until the handler has ended, or NULL
+  ngx_http_mruby_redirect_t *redirect;
 } ngx_mrb_fiber_t;
 
 #define NGX_MRB_NO_PHASE_WAITS -2
@@ -191,6 +193,69 @@ static void ngx_mrb_fiber_arm(ngx_mrb_reentrant_t *re, ngx_event_t *timer)
   f->timer = timer;
 }
 
+/*
+ * Nginx.redirect with a local URI. The internal redirect is made when the
+ * handler has ended (ngx_mrb_internal_redirect), and this keeps what it needs.
+ * Made inside the call, it would run the phases of the other location inside
+ * the Ruby code of the handler: no handler of that location could wait, and
+ * nginx would get the result of this handler as well.
+ *
+ * The first call of a handler counts. An mruby_set handler and a log handler
+ * make the internal redirect inside the call. The output filters have a
+ * redirect of their own (ngx_mrb_filter_redirect).
+ */
+void ngx_mrb_async_defer_redirect(mrb_state *mrb, ngx_http_request_t *r, ngx_str_t *uri)
+{
+  ngx_http_mruby_ctx_t *ctx = ngx_mrb_http_get_module_ctx(mrb, r);
+  ngx_mrb_fiber_t *f = (ngx_mrb_fiber_t *)ctx->fiber_proc;
+  ngx_http_mruby_redirect_t *redirect;
+
+  if (f == NULL || ctx->handler_kind == NGX_HTTP_MRUBY_HANDLER_SET || !ngx_mrb_handler_can_wait(ctx->handler_kind)) {
+    // the target makes the response
+    if (ctx->rputs_chain != NULL) {
+      ngx_mrb_rputs_chain_uncount(r, ctx->rputs_chain);
+      ctx->rputs_chain = NULL;
+    }
+    ngx_http_internal_redirect(r, uri, &r->args);
+    return;
+  }
+  if (f->redirect != NULL) {
+    return;
+  }
+
+  redirect = ngx_palloc(r->pool, sizeof(ngx_http_mruby_redirect_t));
+  if (redirect == NULL) {
+    mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");
+  }
+  redirect->uri = *uri;
+  redirect->args = r->args;
+  redirect->status = r->headers_out.status;
+  f->redirect = redirect;
+}
+
+// Whether the handler whose fiber ran last has called Nginx.redirect with a
+// local URI.
+ngx_flag_t ngx_mrb_async_redirect_deferred(ngx_http_mruby_ctx_t *ctx)
+{
+  return ctx->fiber_proc != NULL && ((ngx_mrb_fiber_t *)ctx->fiber_proc)->redirect != NULL;
+}
+
+// The internal redirect of the handler that has ended, or NULL. It is given
+// once.
+ngx_http_mruby_redirect_t *ngx_mrb_async_take_redirect(ngx_http_mruby_ctx_t *ctx)
+{
+  ngx_mrb_fiber_t *f = (ngx_mrb_fiber_t *)ctx->fiber_proc;
+  ngx_http_mruby_redirect_t *redirect;
+
+  if (f == NULL) {
+    return NULL;
+  }
+
+  redirect = f->redirect;
+  f->redirect = NULL;
+  return redirect;
+}
+
 mrb_value ngx_mrb_start_fiber(ngx_http_request_t *r, mrb_state *mrb, struct RProc *rproc, mrb_value *result,
                               ngx_http_mruby_handler_kind_t kind)
 {
@@ -202,6 +267,8 @@ mrb_value ngx_mrb_start_fiber(ngx_http_request_t *r, mrb_state *mrb, struct RPro
 
   ctx = ngx_mrb_http_get_module_ctx(mrb, r);
   ctx->async_handler_result = result;
+  // no fiber of an earlier handler when this one does not start
+  ctx->fiber_proc = NULL;
 
   handler_proc = rproc;
   handler_proc->upper = NULL;
@@ -432,10 +499,30 @@ static ngx_flag_t ngx_mrb_fiber_holds_request(ngx_http_request_t *r, ngx_mrb_fib
          (!f->ignores_events || r->write_event_handler == ngx_mrb_async_wait_event_handler);
 }
 
+/*
+ * The write event handler of a request whose handler called Nginx.redirect and
+ * ended when a subrequest resumed it (ngx_mrb_async_http_sub_request_done).
+ * nginx posts the request at the end of the finalization of that subrequest,
+ * so the other location starts when the subrequest is gone. The send_timeout
+ * that nginx set when it began to wait for the subrequest is not for the
+ * response of the other location, which has not started.
+ */
+static void ngx_mrb_async_redirect_event_handler(ngx_http_request_t *r)
+{
+  ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
+
+  if (r == r->main && r->connection->write->timer_set) {
+    ngx_del_timer(r->connection->write);
+  }
+  ngx_mrb_internal_redirect(r, ctx, ctx->redirect);
+  ngx_http_finalize_request(r, NGX_DONE);
+}
+
 static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_t *ctx)
 {
   ngx_int_t rc = NGX_OK;
   ngx_mrb_fiber_t *f;
+  ngx_http_mruby_redirect_t *redirect = NULL;
   ngx_uint_t armed, status = 0;
   ngx_flag_t alive, holds = 1, ignored = 0, header_sent = 0;
   ngx_http_request_t *prev_r;
@@ -492,6 +579,7 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
       // can not resume the fiber, the fiber was finished (ngx_mrb_run_fiber
       // has unregistered it)
       re->fiber = NULL;
+      redirect = f->redirect;
     }
 
     if (re->mrb->exc) {
@@ -527,6 +615,23 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
         ngx_mrb_var_set_vector(re->mrb, mrb_top_self(re->mrb), (char *)ctx->set_var_target.data + 1,
                                ctx->set_var_target.len - 1, value, re->r);
       }
+    }
+
+    // Nginx.redirect with a local URI: the other location answers, also when
+    // the handler raised after the call, and this handler has no result. The
+    // end of a subrequest leaves the redirect to
+    // ngx_mrb_async_redirect_event_handler.
+    if (redirect != NULL) {
+      mrb_gc_arena_restore(re->mrb, ai);
+      ngx_mrb_push_request(prev_r);
+      if (re->sr != NULL) {
+        ctx->redirect = redirect;
+        re->r->write_event_handler = ngx_mrb_async_redirect_event_handler;
+      } else {
+        ngx_mrb_internal_redirect(re->r, ctx, redirect);
+        ngx_http_finalize_request(re->r, NGX_DONE);
+      }
+      return NGX_DONE;
     }
 
     // ngx_mrb_finalize_rputs would replace a 500 set above with the status
@@ -613,10 +718,10 @@ static void ngx_mrb_timer_handler(ngx_event_t *ev)
   // nginx's ngx_http_file_cache_lock_wait_handler does. Every outcome above
   // can post requests:
   // - the finalization: the parent of a finalized subrequest, or, when the
-  //   response was already sent (for example by the location that
-  //   Nginx.redirect ran), the request that ngx_http_terminate_request posts
-  //   to close the connection;
-  // - NGX_DONE: the resumed fiber called Nginx::Async::HTTP.sub_request;
+  //   response was already sent, the request that ngx_http_terminate_request
+  //   posts to close the connection;
+  // - NGX_DONE: the resumed fiber called Nginx::Async::HTTP.sub_request, or
+  //   Nginx.redirect, and a handler of the other location called it;
   // - NGX_DECLINED: ngx_mrb_post_fiber ran the next phases, and a handler
   //   there called it.
   // Without this, the subrequest started only at the next event of the
@@ -990,6 +1095,10 @@ static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, voi
   ctx->async_subrequest_resuming = 1;
   rc = ngx_mrb_post_fiber(re, ctx);
   ctx->async_subrequest_resuming = 0;
+  // Nginx.redirect: nginx posts the parent after this subrequest
+  if (ctx->redirect != NULL) {
+    return NGX_DONE;
+  }
   // An mruby_set handler that slept before the subrequest ends the request, as
   // it does when it ends after the sleep: no phase handler takes its result.
   if (rc != NGX_DECLINED && (rc != NGX_OK || kind == NGX_HTTP_MRUBY_HANDLER_SET)) {
