@@ -215,6 +215,15 @@ t.assert('filter stop', 'error_page with a status of its own') do
   t.assert_equal '', rest
 end
 
+# nginx uses error_page once for a request: a page that it made itself, such as
+# a 404, counts, unless recursive_error_pages is on.
+t.assert('filter stop', "error_page 500 for a body filter that raises on nginx's own page for a 404") do
+  filter_stop_refused(t, 'GET', '/own_page/not_found')
+  status, raw = filter_stop_exchange('GET', '/own_page/recursive')
+  line, _fields, body, rest = filter_stop_split(raw)
+  t.assert_equal ['EOF', 'HTTP/1.1 500 Internal Server Error', 'page of a file', ''], [status, line, body, rest]
+end
+
 # A filter of the server runs on the page of error_page as well, and raises
 # there too: nginx answers with its own page, and the filter does not run on
 # that one. With recursive_error_pages, nginx asks for the page again, up to
