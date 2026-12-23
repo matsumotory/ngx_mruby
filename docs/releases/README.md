@@ -460,13 +460,13 @@ a security fix is published after the release, with a go-ahead of its own
 
 Right after it publishes the release, the same session builds the site
 again, by starting `site.yml` on `next`, and waits for that run to pass.
-For a v3 release that changes what the home page presents, the merge of
-the pull request that updates the home page builds the site instead (step
-8 of [The tarball and the images of a v3
+For a v3 release that changes what the documentation index says of a
+capability, the merge of the pull request that updates the index builds the
+site instead (step 8 of [The tarball and the images of a v3
 release](#the-tarball-and-the-images-of-a-3x-release)).
 The home page of ngx.mruby.org names the newest stable release and the
 newest pre-release of a later version, which the build reads from the git
-tags (`site/src/components/HomeV3.astro`), and no push starts a build
+tags (`site/src/components/Banner.astro`), and no push starts a build
 when the release creates its tag: the run that the push of the last
 merge started through `site-dispatch.yml` (on `master`) or the push
 itself (on `next`) built the
@@ -568,16 +568,16 @@ session:
 7. adds the image tags and the commands of step 3 and step 5 to both texts
    of the release body (the notes of a published release stay editable,
    also under Immutable Releases);
-8. rebuilds the site. When the release changes what the home page presents
-   (two things: the sentences of the block "v3 in development" that say
-   which capabilities the pre-release has and which are only on `next`, and
-   the lines that name the release that brought a capability), the session opens, right after the release,
-   the pull request to `next` that updates them, and its merge pushes to
+8. rebuilds the site. When the release contains a capability that the
+   documentation index (`docs/README.md` and `docs/ja/README.md`) and its
+   guide mark as "in development" (開発中), the session opens, right after
+   the release, the pull request to `next` that names the release instead
+   ("since v3.0.0-rc.N", v3.0.0-rc.N以降), and its merge pushes to
    `next`, which runs `site.yml`. `site.yml` is not started before that
    pull request is merged: a build started before the merge names the new
-   pre-release, read from the new tag, in the status line of the hero and
-   in the block "v3 in development", while the sentences of that block
-   still say that the capabilities in the release are only on `next`. Otherwise the session starts `site.yml`, as "The GitHub release"
+   pre-release, read from the new tag, on the home page, while the index
+   still says that the capabilities in the release are in development.
+   Otherwise the session starts `site.yml`, as "The GitHub release"
    above says.
 
 The owner turns on Immutable Releases for the repository before the first

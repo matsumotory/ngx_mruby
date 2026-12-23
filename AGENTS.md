@@ -38,14 +38,17 @@ since v3.0.0-rc.4; the wider gateway uses are still planned.
 [The v3 plan](docs/proposals/v3-plan.md#1-purpose) records the direction
 and the existing order of work, with stability before new capabilities.
 
-The bilingual home page leads with that direction and the model API use
-that readers can try today. It presents current capabilities, one short quick start, release status
-and document entry points grouped by task. Detailed builds and the three
-static configuration examples with test evidence live in their guides;
-the home page links to them. The shared dictionary appears in the usage-budget example
-and its guide. The roadmap has a brief entry to the planned uses.
-These replace the earlier requirements for a dedicated shared dictionary
-section under the hero and several planned-use entries on the home page.
+The bilingual home page shows that direction in pictures: requests of AI
+applications and agents pass a decision in Ruby inside nginx on their way
+to model APIs and MCP servers. It holds the title, the pictures, the status
+of the versions, a prompt that hands the documentation to the reader's
+agent, and one command. It explains nothing in sentences and lists no
+documents: capabilities, builds, configuration examples, limits and the
+planned uses are in the documentation, whose entry is the documentation
+index (`docs/README.md` and `docs/ja/README.md`, `/docs/` and `/ja/docs/`
+on the site), and which agents read through `llms.txt`.
+[The home page](site/DESIGN.md#the-home-page) has its rules: the number of
+words, what each part of a picture means, and the motion.
 Follow [Site design acceptance](site/DESIGN.md#site-design-acceptance)
 for the rendered review and the owner's approval before merge.
 
@@ -57,9 +60,12 @@ through pull requests to this file:
   does not have writes a guide or a section of a guide in English and in
   Japanese. Explain the v2 limitation, the v3 configuration, an example
   that a test runs (a sample block, "Samples" in `site/README.md`),
-  and the limits. Link to it from the home page in the same pull request.
+  and the limits. Link to it from the documentation index in both languages
+  in the same pull request (`docs/README.md` and `docs/ja/README.md`;
+  `check-home.mjs` fails without the link), not from the home page.
   Mark it as development-branch work until a pre-release contains it.
-- A pull request to `next` that adds a recipe that runs, or a measured change that these texts quote, updates the pages of the site that present v3 (the home page and its use cases) in the same pull request, or names the pull request that will.
+- A pull request to `next` that adds a recipe that runs, or a measured change that these texts quote, updates the documentation index and the guides that present v3 in the same pull request, or names the pull request that will.
+- The pictures of the home page show only what the newest pre-release does. A pull request that changes the behavior behind one of them (the table in [The pictures of the home page](site/DESIGN.md#the-pictures-of-the-home-page) names the sources) redraws it.
 - Nothing planned is written as available: a use stays "designing" or "direction" until a test runs it, as the list of uses defines.
 - A sample, guide or page that names a provider's API or client (the Anthropic API, the OpenAI API, Claude Code, Codex and the like) is checked against that provider's published terms and brand rules before it is merged, and the pull request records the sources it read, with their dates. Product names appear in body text that states a fact of compatibility, not as the subject of a heading.
 
@@ -554,8 +560,8 @@ something other than the English entry are each a "must fix" (which entries
 count as the PR's own, also when the PR creates the Japanese file of an
 earlier release file, is in "Who writes the entries, and when" in
 `docs/releases/README.md`). A PR to `next` that adds a capability that v2 does
-not have without that explanation, or without the link from the home page,
-is a "must fix" as well. A missing "New features", "Fixes" or "Build and
+not have without that explanation, or without the link from the
+documentation index, is a "must fix" as well. A missing "New features", "Fixes" or "Build and
 test changes" entry, and a missing or different Japanese version of one, are
 a "should fix". The author fixes every "must fix" and asks for a re-review of
 those items only.
@@ -1145,7 +1151,10 @@ evidence for a change of a shared layout, style or generator.
 
 - The layout and wrapping checks of the site measure two patterns only, PC
   at full screen (1440px, Chromium) and iPhone Safari (402px, WebKit);
-  no other widths, browsers or font combinations are added to the checks.
+  no other widths, browsers or font combinations are added to the checks,
+  but for the words inside the pictures of the home page, which
+  `check-home-interaction.mjs` measures at four more widths ("Measure two
+  patterns" in `site/DESIGN.md`).
   The patterns are in `site/scripts/lib/patterns.mjs`.
   The iPhone width is 402px (Safari on an iPhone 17 Pro). The root font
   size stays at the browser default at every width (`:root { font-size:
@@ -1287,6 +1296,14 @@ npm run preview           # serves dist/ at http://localhost:4321/
   first, and `check-css.mjs`, which walks the HTML of `dist/v2/` as well
   but reads the stylesheets of `dist/_astro/` only (those of
   `dist/v2/_astro/` come from the same sources).
+- The home pages. `src/components/Home.astro` builds `/` and `/ja/` from
+  `src/home-page/`: the words (`text.mjs`), the pictures as inline SVG drawn at
+  build time (`art.mjs`, `geom.js`), their style and the motion that follows
+  the scroll position (`home.css`, `motion.css`), and the script of the
+  motion of the first picture (`play.js`), which stands inline directly
+  after the picture, so that it starts before the first paint. The band of
+  versions above them is in `src/components/Banner.astro`. The rules are in
+  [The home page](site/DESIGN.md#the-home-page).
 - Samples and diagrams ("Diagrams and samples" in `site/README.md`). A fenced block with the
   language `sample` in `docs/` names a case of `test/t/cases/` and its
   configuration, script, request and response files; the generator writes
@@ -1350,8 +1367,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
     HTML resolves, and no link attribute is empty or broken;
   - `node scripts/check-pages.mjs`: every listed route is built, the
     document title matches the h1 in main, and the time element in the
-    site footer matches the git date of the page's source (or the home
-    page's inputs).
+    site footer matches the git date of the page's source (the home pages
+    show no date).
   - `node scripts/check-japanese.mjs`: every English page written by hand
     has a Japanese page, outside `GENERATED_REFERENCE` and
     `NOT_TRANSLATED_YET`, whose pages under `/ja/` show their notice; every
@@ -1368,16 +1385,21 @@ npm run preview           # serves dist/ at http://localhost:4321/
   - `node scripts/check-css.mjs`: built colors come from the tokens or
     Expressive Code's stylesheet, and site sources use hex colors only in
     `tokens.css`. The check covers word breaking and wrapping, permitted
-    transition properties and durations, and the rule that shows the main
-    navigation from 72rem. It rejects terminal frames and external fonts.
-  - `node scripts/check-home.mjs`: the home page shows versions, capabilities,
-    the Docker quick start and documentation in both languages. The task
-    indexes have matching heading levels and link groups. The check compares
-    install commands and the linked guide’s three nginx and Ruby pairs
-    against their source excerpts, links to source and tests, current
-    release links and localized link names. It rejects obsolete traces
-    and route switches, benchmark images and performance figures. It
-    also checks the edge-control guides' links to the use-case ledger.
+    transition properties and durations, and the animations of the scenes
+    of the home page, which follow the scroll position, move three
+    properties only and stop under reduced motion. It rejects terminal
+    frames and external fonts.
+  - `node scripts/check-home.mjs`: the home page in both languages: the
+    number of characters of the first screen and of the page, no sentence
+    besides the prompt, at most 20 links, the versions of the git tags, the
+    prompt and its URL, the command (that of the model API proxy guide), and
+    a wide and a tall drawing of each picture with the same names and a
+    description. It rejects performance figures and SVG animation elements.
+    The documentation indexes have matching heading levels and link groups
+    and link every guide, reference and concept. The check also compares
+    the three nginx and Ruby pairs of the configuration examples guide
+    with their source excerpts and links, and the edge-control guides'
+    links with the use-case ledger.
   - `node scripts/check-page-actions.mjs [--dist DIR] [--browser]`: every
     page of both versions and languages that has a Markdown source has the
     row under its title, with the request of `scripts/lib/page-actions.mjs`
@@ -1455,13 +1477,15 @@ npm run preview           # serves dist/ at http://localhost:4321/
     styles in the two patterns, 1440 by 900 px in Chromium and 402 by
     664 px in WebKit: font sizes of the scale of each language, token colors (code
     blocks and the colors of highlighted spans included), monospace only
-    for code and numbers, no shadow, gradient or backdrop filter (also
+    for code and numbers, no shadow, gradient, filter or backdrop filter
+    but the gradients inside the pictures of the home page (also
     with the search dialog open, while its results load and after, and
     with the menu open), no border on one side of a box, margins,
     paddings and gaps from the spacing of `site/DESIGN.md`, radii {0, 4,
     8, 999}, durations of its `motion` values, at most 90 characters per English line at
     1440 px, no horizontal scroll, gutters of 20 px or more at 402 px, the
-    line count of the home page heading, the full-width footer and its
+    line count of the home page headings, the items of the header, the
+    full-width footer and its
     centered inner content, the common maximum width for documentation
     prose and code, the right edge of Japanese text at 402 px and no
     `text-wrap` pretty or balance on
@@ -1483,10 +1507,18 @@ npm run preview           # serves dist/ at http://localhost:4321/
     in both, and the notice above an English
     page under `/ja/` on one page of each kind; line failures on release-note
     pages also fail the check (`NOTES_ONLY` is empty);
-  - `node scripts/check-home-interaction.mjs`: the install commands
-    and three sample pairs fit and remain visible with JavaScript off.
-    It checks the real clipboard in Chromium and follows the home page
-    links to the request step, installation and versioned documentation in both engines.
+  - `node scripts/check-home-interaction.mjs`: the home page in both
+    engines: the title, the buttons and the first picture in the first
+    screen, the height of the page and the share of the pictures, the
+    shared edges, words of 14 px or more inside their places in the
+    pictures; the motion (once
+    after the load and within five seconds in the first picture, with the
+    scroll position in the scenes, none under reduced motion, in print and
+    without JavaScript), which ends in the picture of the HTML; the three
+    copy buttons with the mouse and the keyboard, at 100% and 200% text and
+    with a refused clipboard, which move nothing; and every link of the
+    page. It then checks the six snippets of the configuration examples
+    guide, with the real clipboard in Chromium.
   - `node scripts/check-focus.mjs`: tabbing through each page in Chromium
     and WebKit (Option-Tab there), every focused element has a focus ring
     and the fixed header does not cover it;
@@ -1510,7 +1542,9 @@ npm run preview           # serves dist/ at http://localhost:4321/
     color at least 40 degrees of hue from `accent-text`;
   - `node scripts/check-design-md.mjs [--design FILE] [--tokens FILE]`
     (`npm run check:design`): the colors, radii, spacing, type and motion
-    of the front matter of `site/DESIGN.md` are the values of `tokens.css`;
+    of the front matter of `site/DESIGN.md` are the values of `tokens.css`,
+    and the length of the motion of the first picture that of
+    `src/home-page/play.js`;
   - `sh scripts/check-offline-build.sh [SITE_DIR]` (`npm run
     check:offline`): `npm run build` succeeds with network access blocked
     (`sudo unshare --net` on Linux, `sandbox-exec` on macOS), after a probe
@@ -1525,7 +1559,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
   home page at the first two sizes. `pages/` contains the first screen
   and complete page captures. Pages taller than 32,000 CSS px are split
   into numbered parts with their vertical ranges in the filenames.
-  `review/` contains crops of the hero through the install heading, the
+  `review/` contains crops of the first picture through the first scene
+  heading, the prompt with the command, the
   footer and the request phases diagram. `index.md` lists the captures.
   These review captures are separate from the routine layout patterns.
   Attach the evidence to the draft pull request when the owner requests
