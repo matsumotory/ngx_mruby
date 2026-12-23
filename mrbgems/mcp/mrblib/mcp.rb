@@ -271,7 +271,7 @@ class Nginx
         end
 
         type = r.content_type.to_s.downcase
-        if pin && !charset?(type, CHARSETS)
+        if pin && body.size > 0 && !charset?(type, CHARSETS)
           store[STORE_RESULT] = 'unread'
           return Pin.unread(pin, 'its Content-Type has another charset than UTF-8')
         end
@@ -304,8 +304,13 @@ class Nginx
             message = { 'error' => error, 'result' => result }
             unread = 'it is an array' if pin && error.nil? && result.nil? && body.data.lstrip.start_with?('[')
           rescue Nginx::JSONError, ArgumentError, RuntimeError => e
-            # An empty body has nothing that a client could read either.
-            unread = e.message if pin && results.empty? && body.size > 0 && definitions?(body.data)
+            # An empty body, and a page of HTML with which a filter in front of
+            # the server refuses the request of one client, have nothing that a
+            # client could read either.
+            if pin && results.empty? && body.size > 0
+              data = body.data
+              unread = e.message if definitions?(data) && !html?(type, data)
+            end
           end
         end
         read = pin.nil? || Pin.read(pin, results, unread)
@@ -395,6 +400,12 @@ class Nginx
         text.nil? || Nginx.json_member?(text, TOOLS_PATH)
       rescue Nginx::JSONError
         true
+      end
+
+      # true for a page of HTML that is neither JSON nor a stream, also for a
+      # client that looks for the media type anywhere in the Content-Type.
+      def html?(type, text)
+        !text.nil? && type.start_with?('text/html') && !type.include?('text/event-stream') && text.lstrip.start_with?('<')
       end
 
       # true for the JSON-RPC response with the id.
