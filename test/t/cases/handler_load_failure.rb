@@ -93,4 +93,11 @@ t.assert('handler load failure', 'a script of mruby_add_handler that waits answe
   end
 end
 
+# nginx calls the handler again after the wait. The code goes on where it
+# waited, whatever file the URI names by then.
+t.assert('handler load failure', 'a script of mruby_add_handler that changes the URI and waits goes on') do
+  status, head, body = handler_load_failure_get('/handler_load_failure/wait_uri.rb')
+  t.assert_equal ['EOF', 'HTTP/1.1 200 OK', 'slept'], [status, head[0], body]
+end
+
 t.report
