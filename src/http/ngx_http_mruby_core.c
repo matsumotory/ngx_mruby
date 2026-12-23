@@ -236,6 +236,11 @@ static ngx_int_t ngx_mrb_send_empty_body(ngx_http_request_t *r)
     return rc;
   }
 
+  // a header filter sent another response (see ngx_mrb_finalize_rputs)
+  if (rc == NGX_ERROR && r->filter_finalize) {
+    return NGX_ERROR;
+  }
+
   if (rc == NGX_ERROR || rc > NGX_OK || r->header_only) {
     return NGX_OK;
   }
@@ -445,6 +450,15 @@ ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ct
     }
 
     ngx_http_set_ctx(r, next, ngx_http_mruby_module);
+
+    // When a header filter sent another response, the phase gets the error, as
+    // from nginx's own handlers: after NGX_OK, ngx_http_finalize_request would
+    // mark the connection as failed, and nginx would end the stream of HTTP/3
+    // with a reset and TLS without a close_notify alert.
+    if (rc == NGX_ERROR && r->filter_finalize) {
+      return NGX_ERROR;
+    }
+
     if (kind == NGX_HTTP_MRUBY_HANDLER_POST_READ || kind == NGX_HTTP_MRUBY_HANDLER_ACCESS) {
       rc = NGX_HTTP_OK;
     } else {
