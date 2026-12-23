@@ -437,16 +437,17 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
   ngx_int_t rc = NGX_OK;
   ngx_mrb_fiber_t *f;
   ngx_uint_t armed, status = 0;
-  ngx_flag_t holds = 1, ignored = 0, header_sent = 0;
+  ngx_flag_t alive, holds = 1, ignored = 0, header_sent = 0;
   ngx_http_request_t *prev_r;
   ngx_http_mruby_handler_kind_t kind;
-  mrb_value value;
+  mrb_value value, *fiber_proc;
   int ai;
 
   ai = mrb_gc_arena_save(re->mrb);
 
   // re->r is the current request only until this function returns (see ngx_mrb_run())
   prev_r = ngx_mrb_get_request();
+  fiber_proc = ctx->fiber_proc;
 
   if (re->fiber != NULL) {
     // the handler that runs the fiber, for ngx_mrb_finalize_rputs below; read
@@ -470,7 +471,13 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
     }
     armed = f->armed;
 
-    if (mrb_test(ngx_mrb_run_fiber(re->mrb, re->fiber, ctx->async_handler_result))) {
+    alive = mrb_test(ngx_mrb_run_fiber(re->mrb, re->fiber, ctx->async_handler_result));
+    if (!holds) {
+      // the handler that ran last before, for
+      // ngx_mrb_async_http_keep_next_subrequest
+      ctx->fiber_proc = fiber_proc;
+    }
+    if (alive) {
       // can resume the fiber and wait the epoll timer
       // The handler waits for another sleep or for a subrequest, unless it
       // ran an internal redirect, which gave the request a new module
@@ -815,6 +822,28 @@ static void ngx_mrb_async_http_wait_next_subrequest(ngx_http_request_t *r)
   ngx_http_finalize_request(r, NGX_AGAIN);
 }
 
+/*
+ * Leaves the parent r of a subrequest that ends to the later subrequest that a
+ * rewrite or content handler of r waits for, if one does.
+ */
+static void ngx_mrb_async_http_keep_next_subrequest(ngx_http_request_t *r)
+{
+  ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
+  ngx_mrb_fiber_t *f;
+
+  if (ctx == NULL || ctx->fiber_proc == NULL) {
+    return;
+  }
+
+  // the last handler that ran, when it has yielded to a subrequest
+  f = (ngx_mrb_fiber_t *)ctx->fiber_proc;
+  if (f->slot != NGX_MRB_GC_ROOTS_NONE && f->armed != 0 && !f->armed_sleep &&
+      (f->kind == NGX_HTTP_MRUBY_HANDLER_SERVER_REWRITE || f->kind == NGX_HTTP_MRUBY_HANDLER_REWRITE ||
+       f->kind == NGX_HTTP_MRUBY_HANDLER_CONTENT)) {
+    r->write_event_handler = ngx_mrb_async_http_wait_next_subrequest;
+  }
+}
+
 static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, void *data, ngx_int_t rc)
 {
   ngx_mrb_async_http_ctx_t *actx = data;
@@ -835,6 +864,7 @@ static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, voi
   // still waits, it sets the write event handler of the parent below, as
   // the end of a subrequest that the handler does not wait for does.
   if (actx->done && (re->fiber == NULL || ngx_mrb_fiber_ended(re))) {
+    ngx_mrb_async_http_keep_next_subrequest(sr->parent);
     return rc;
   }
 
@@ -875,14 +905,14 @@ static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, voi
       // handler that waited for a subrequest, so the parent is elsewhere, and
       // keeps the write event handler that it has there.
       f = (ngx_mrb_fiber_t *)re->fiber;
-      if (ngx_mrb_fiber_holds_request(re->r, f)) {
-        if (!f->armed_sleep) {
-          re->r->write_event_handler = ngx_mrb_async_http_wait_next_subrequest;
-        } else if (f->kind == NGX_HTTP_MRUBY_HANDLER_CONTENT) {
-          re->r->write_event_handler = ngx_http_request_empty_handler;
-        } else {
-          ngx_mrb_async_ignore_events(re->r, f);
-        }
+      if (!ngx_mrb_fiber_holds_request(re->r, f)) {
+        ngx_mrb_async_http_keep_next_subrequest(re->r);
+      } else if (!f->armed_sleep) {
+        re->r->write_event_handler = ngx_mrb_async_http_wait_next_subrequest;
+      } else if (f->kind == NGX_HTTP_MRUBY_HANDLER_CONTENT) {
+        re->r->write_event_handler = ngx_http_request_empty_handler;
+      } else {
+        ngx_mrb_async_ignore_events(re->r, f);
       }
       ngx_log_error(NGX_LOG_NOTICE, sr->connection->log, 0,
                     "%s NOTICE %s:%d: the handler does not wait for this subrequest, nothing to resume", MODULE_NAME,
@@ -951,6 +981,16 @@ static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, voi
   if (rc != NGX_DECLINED && (rc != NGX_OK || kind == NGX_HTTP_MRUBY_HANDLER_SET)) {
     ngx_http_finalize_request(re->r, rc);
     return NGX_DONE;
+  }
+
+  // The handler let the request go on, and ngx_mrb_post_fiber ran the next
+  // phases. When a handler there waits for a subrequest of its own and the
+  // checker of its phase installed ngx_http_writer (see
+  // ngx_mrb_async_handler_waits), nginx runs that for the parent after this
+  // subrequest, and it would finalize the parent before that handler ends.
+  if (rc == NGX_DECLINED) {
+    ngx_mrb_async_http_keep_next_subrequest(re->r);
+    return rc;
   }
 
   // The handler ended without output and without a status. nginx runs the
