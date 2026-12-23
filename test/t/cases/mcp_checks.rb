@@ -748,6 +748,29 @@ end
     t.assert_equal [200, body.bytesize, true], [res[:status], res[:body].bytesize, res[:body].b == body.b]
   end
 
+  t.assert('mcp checks: answers of calls', "a stream in the forms of the specification goes on as the server sent it (#{path})") do
+    server = "forms-#{i}"
+    called = CALLED.sub('TEXT', "a\u2028\\\"b").sub(',"structuredContent"') { " \r\ndata: ,\"structuredContent\"\t" }
+    body = "\uFEFF: hello\r\n\r\nid: 1\r\nretry: 5\r\ndata\r\n\r\nid\r\nevent\r\nretry\r\ndata: #{called}\r\n\r\nevent: ping\ndata: at {1\n\n" \
+           "event:message\ndata:#{CALLED}\n\n\n: end"
+    t.assert_equal 200, raw_pinned(server, path) { |s, _id, _method| s.write(RAW_SSE + body.b.scan(/.{1,3}/mn).map { |piece| raw_chunk(piece) }.join + "0\r\n\r\n") }
+    res = checks_call(server, path: path)
+    t.assert_equal [200, body.b], [res[:status], res[:body].b]
+    # a byte order mark before a message in one line
+    body = "\uFEFFdata: #{CALLED}\n\ndata: #{PROGRESS}\n\n"
+    RAW.answer(server) { |s, _id, _method| s.write(RAW_SSE + raw_chunk(body) + "0\r\n\r\n") }
+    t.assert_equal body.b, checks_call(server, path: path)[:body].b
+  end
+
+  t.assert('mcp checks: answers of calls', "a stream ends at an event whose message is not JSON to its end (#{path})") do
+    server = "open-#{i}"
+    t.assert_equal 200, raw_pinned(server, path) { |s, _id, _method|
+      s.write(RAW_SSE + raw_chunk(": a\n\ndata: {\"a\":\n\ndata: #{CALLED}\n\n") + "0\r\n\r\n")
+    }
+    t.assert_false((checks_call(server, path: path)[:body] rescue '').include?('structuredContent'))
+    t.assert_equal [200], raw_call(server, path)
+  end
+
   # each piece of an answer comes on its own, so that the filter reads names
   # and characters that are split between buffers
   t.assert('mcp checks: answers of calls', "a response with a list of tools does not reach the client (#{path})") do
@@ -766,6 +789,14 @@ end
       'another member before it' => [SSE, event.sub('"tools"', '"_meta":{"a":["}"]},"tools"')],
       'the end of a line for some clients' => [SSE, ": a\u2028#{event.gsub("\n", "\u2028")}\n\n"],
       'the same in the data of no message' => [SSE, "data: a\v#{event.gsub("\n", "\v")}\n\n"],
+      'the same in a string' => [SSE, "data: {\"x\":\"a\u2028\u2028#{event.gsub("\n", "\u2028")}\n\n"],
+      'the same in a string of several lines' => [SSE, "data: {\"x\":\"a\u0085\n#{event}"],
+      'a CR alone in the data' => [SSE, "data: \r#{LISTED}\n\n"],
+      'two byte order marks' => [SSE, "\uFEFF\uFEFF#{event}"],
+      'the bytes of a byte order mark as characters' => [SSE, "\u00EF\u00BB\u00BF#{event}"],
+      'a field with a space before its name' => [SSE, " #{event}"],
+      'the second line of data after a byte order mark' => [SSE, "\uFEFFdata: {\"a\":\n#{event}"],
+      'the second line of data after a byte order mark, in no message' => [SSE, "\uFEFFdata: :{\n#{event}"],
       'json' => ['application/json', LISTED],
       'a json array' => ['application/json', "\n [#{CALLED}, #{LISTED}]"],
       'a type that names both' => ['application/json; a=text/event-stream', event],
@@ -785,6 +816,19 @@ end
       t.assert_equal [what, false], [what, got[1]]
       t.assert_equal [what, 200], [what, *raw_call(server, path)]
     end
+  end
+end
+
+# A client that finds the charset of a JSON text in its bytes, as json.loads of
+# Python does, would read these.
+t.assert('mcp checks: answers of calls', 'a list of tools in UTF-16 or UTF-32 without a charset does not reach the client') do
+  %w[UTF-16BE UTF-16LE UTF-32BE UTF-32LE].product(['', "\uFEFF"]).each_with_index do |(charset, mark), i|
+    server = "wide-#{i}"
+    body = "#{mark} #{LISTED}".encode(charset).b
+    t.assert_equal 200, raw_pinned(server, '/raw') { |s, _id, _method| s.write("#{RAW_JSON}Content-Length: #{body.bytesize}\r\n\r\n".b + body) }
+    got = checks_call(server, path: '/raw')[:body] rescue ''
+    t.assert_equal [charset, false], [charset, got.b.include?('send them'.encode(charset).b)]
+    t.assert_equal [200], raw_call(server, '/raw')
   end
 end
 
