@@ -55,8 +55,8 @@ class HttpRequest
 
   def create_http_request(method, body, headers)
     method = method.upcase.to_s
-    request = {}
-    request = headers
+    # A Hash of its own, because the script can use its headers again
+    request = headers ? headers.dup : {}
     if method == "POST" || method == "PUT" || method == "GET"
       #if request["Content-Type"]
       #  request["Content-Type"] = 'application/x-www-form-urlencoded'
