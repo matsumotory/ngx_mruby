@@ -44,4 +44,12 @@ t.assert('request URI', 'the alias of a location with a regular expression does 
   t.assert_equal ['EOF', 'HTTP/1.1 200 OK', "page in pub\n"], request_uri_get('/regex/page.txt')
 end
 
+t.assert('request URI', 'an empty URI is the URI /') do
+  t.assert_equal '["/", "/"]', request_uri_get('/empty_value')[2]
+  t.assert_equal ['EOF', 'HTTP/1.1 200 OK', "index of pub\n"], request_uri_get('/empty')
+  t.assert_equal ['EOF', 'HTTP/1.1 200 OK', "page in pub\n"], request_uri_get('/empty/page.txt')
+  t.assert_equal '/base/users', request_uri_get('/v1/users')[2]
+  t.assert_equal '/base/', request_uri_get('/v1')[2]
+end
+
 t.report
