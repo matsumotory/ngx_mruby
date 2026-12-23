@@ -11,6 +11,12 @@
 #                gave in each of three sessions, joined with "|"
 #     reply      what the client of the last session got
 #     ssl        local_port that Nginx::SSL gave in a handshake
+#   add_listener  addresses that Nginx::Server#add_listener adds
+#                (test/t/cases/add_listener_addresses.rb): the body of a
+#                request through each of them
+#     ipv4       127.0.0.1:18370
+#     ipv6       [::1]:18370, or "no address ::1" on a system without it
+#     unix       unix:add_listener_http.sock
 #
 # Every mode also prints the lines that private_nginx describes.
 
@@ -69,7 +75,40 @@ def unix_ports
   end
 end
 
-MODES = %w[unix_ports].freeze
+def ipv6_loopback?
+  TCPServer.new('::1', 0).close
+  true
+rescue SystemCallError
+  false
+end
+
+def add_listener
+  ipv6 = ipv6_loopback?
+  private_nginx('add_listener', <<~CONF) do |nginx, result|
+    http {
+        server {
+            mruby_server_context_handler_code '
+                s = Nginx::Server.new
+                s.add_listener({address: "127.0.0.1:18370"})
+                #{'s.add_listener({address: "[::1]:18370"})' if ipv6}
+                s.add_listener({address: "unix:add_listener_http.sock"})
+            ';
+            location / {
+                return 200 "$server_addr $server_port";
+            }
+        }
+    }
+  CONF
+    body = lambda do |sock|
+      nginx.exchange(sock, "GET / HTTP/1.0\r\nHost: localhost\r\n\r\n").split("\r\n\r\n", 2)[1]
+    end
+    result['ipv4'] = body.call(nginx.tcp(18370))
+    result['ipv6'] = ipv6 ? body.call(nginx.tcp(18370, '::1')) : 'no address ::1'
+    result['unix'] = body.call(nginx.unix('add_listener_http.sock'))
+  end
+end
+
+MODES = %w[unix_ports add_listener].freeze
 
 unless MODES.include?(ARGV[0])
   puts "error=unknown mode #{ARGV[0].inspect}"
