@@ -114,6 +114,7 @@ function main() {
   for (const [css, page] of inline) sheets.push({ name: `<style> of ${page}`, css });
 
   let timelines = 0;
+  let following = 0;
   for (const { name, css } of sheets) {
     const ec = /^_astro\/ec\.[^/]+\.css$/.test(name);
     const root = postcss.parse(css);
@@ -168,6 +169,7 @@ function main() {
       const timeline = /^(animation|scroll|view)-timeline/.test(d.prop) || (d.prop === 'animation-name' && HOME_KEYFRAMES.test(d.value));
       if (timeline || (scenes && /^animation/.test(d.prop))) {
         timelines++;
+        if (d.prop === 'animation-timeline') following++;
         if (!scenes) report('an animation that follows the scroll position outside the scenes of the home pages (site/DESIGN.md, "The pictures of the home page")');
         const media = mediaOf(d.parent);
         if (!/\bscreen\b/.test(media) || !/prefers-reduced-motion: ?no-preference/.test(media)) report('not inside @media screen and (prefers-reduced-motion: no-preference) (site/DESIGN.md, "The pictures of the home page")');
@@ -178,7 +180,7 @@ function main() {
   }
 
   // The minifier of the build once dropped the timeline of these rules.
-  if (!timelines) problems.push('the built CSS has no animation of the scenes of the home pages (src/home-page/motion.css)');
+  if (!following) problems.push('the built CSS has no animation-timeline of the scenes of the home pages (src/home-page/motion.css)');
 
   // Component CSS: no hex outside tokens.css (site/DESIGN.md, "Color and typography")
   for (const f of walk(path.join(SITE_ROOT, 'src'), /\.(css|astro|mjs|js|ts|mdx)$/)) {
