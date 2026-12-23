@@ -112,6 +112,10 @@ typedef struct ngx_http_mruby_ctx_t {
   // set when ngx_http_mruby_body_filter has given the header of a response
   // without a known length to the next header filter
   unsigned header_passed : 1;
+  // set when the body filter sent the response before the last buffer of
+  // nginx came, which must not end the response a second time
+  // (ngx_http_mruby_read_body_done)
+  unsigned last_buf_due : 1;
   // the redirect that the code of an output filter asked for
   ngx_mrb_filter_redirect_t *filter_redirect;
   unsigned request_body_more : 1;
