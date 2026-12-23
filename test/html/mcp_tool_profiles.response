@@ -1,0 +1,4 @@
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{"jsonrpc":"2.0","id":1,"result":{"resultType":"complete","ttlMs":0,"tools":[{"name":"search","description":"Search the documents","inputSchema":{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}},{"name":"fetch","description":"Get a document by the id that search gave","inputSchema":{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}}],"cacheScope":"private"}}
