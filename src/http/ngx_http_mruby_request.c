@@ -133,6 +133,33 @@ static mrb_value ngx_mrb_get_request_headers_in_list(mrb_state *mrb, mrb_value s
   }
 }
 
+/*
+ * Nginx::Request#__body_unread?, for rack.input of rack-based-api: whether the
+ * request has a body that $request_body and $request_body_file do not give,
+ * because nginx has not read it, has read a part of it only (an error_page
+ * for 413), or has passed it on to an upstream (proxy_request_buffering off).
+ * The method and the headers do not say it: when the client sends a body
+ * without its length over HTTP/2 or HTTP/3, nginx sets chunked.
+ */
+static mrb_value ngx_mrb_request_body_unread(mrb_state *mrb, mrb_value self)
+{
+  ngx_http_request_t *r = ngx_mrb_get_request_or_raise(mrb);
+  ngx_http_request_body_t *rb = r->request_body;
+  ngx_table_elt_t *length = r->headers_in.content_length;
+
+  if (rb == NULL) {
+    // content_length_n is 0 when nginx has discarded the body, which leaves
+    // the header as it was
+    return mrb_bool_value(r->headers_in.chunked || r->headers_in.content_length_n > 0 ||
+                          (length != NULL && ngx_atoof(length->value.data, length->value.len) > 0));
+  }
+
+  // nginx gives the subrequest of auth_request an empty body
+  return mrb_bool_value(r == r->main &&
+                        (r->reading_body || rb->rest > 0 ||
+                         (rb->bufs == NULL && rb->temp_file == NULL && r->headers_in.content_length_n > 0)));
+}
+
 ngx_http_request_t *ngx_mruby_request = NULL;
 
 static mrb_value ngx_mrb_get_request_header(mrb_state *mrb, ngx_list_t *headers, char *mkey, mrb_int mlen);
@@ -1364,6 +1391,7 @@ void ngx_mrb_request_class_init(mrb_state *mrb, struct RClass *class)
 
   class_request = mrb_define_class_under(mrb, class, "Request", mrb->object_class);
   mrb_define_method(mrb, class_request, "get_body", ngx_mrb_get_request_body, MRB_ARGS_NONE());
+  mrb_define_method(mrb, class_request, "__body_unread?", ngx_mrb_request_body_unread, MRB_ARGS_NONE());
   mrb_define_method(mrb, class_request, "content_type=", ngx_mrb_set_content_type, MRB_ARGS_ANY());
   mrb_define_method(mrb, class_request, "content_type", ngx_mrb_get_content_type, MRB_ARGS_NONE());
   mrb_define_method(mrb, class_request, "request_line", ngx_mrb_get_request_request_line, MRB_ARGS_NONE());
