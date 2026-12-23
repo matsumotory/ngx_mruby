@@ -730,6 +730,13 @@ void ngx_mrb_reject_control_chars(mrb_state *mrb, const u_char *data, size_t len
   }
 }
 
+void ngx_mrb_reject_nul_in_path(mrb_state *mrb, const u_char *data, size_t len)
+{
+  if (memchr(data, '\0', len) != NULL) {
+    mrb_raise(mrb, E_ARGUMENT_ERROR, "the URI must not contain NUL");
+  }
+}
+
 ngx_uint_t ngx_mrb_is_token(const u_char *data, size_t len)
 {
   // one bit for each byte: the letters, the digits and !#$%&'*+-.^_`|~
@@ -884,6 +891,7 @@ static mrb_value ngx_mrb_redirect(mrb_state *mrb, mrb_value self)
     // call raises there (decision 1 of docs/proposals/core-alpha1.md): no
     // handler of a request runs inside the Ruby call of another one.
     ngx_mrb_exec_require(mrb, NGX_MRB_EXEC_HTTP_PHASES, "Nginx.redirect with a local URI");
+    ngx_mrb_reject_nul_in_path(mrb, ns.data, ns.len);
 
     switch (ngx_http_mrb_fiber_defer_redirect(exec, &ns)) {
     case NGX_OK:

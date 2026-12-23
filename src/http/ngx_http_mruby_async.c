@@ -1362,6 +1362,7 @@ static mrb_value ngx_mrb_async_http_sub_request(mrb_state *mrb, mrb_value self)
   if (RSTRING_LEN(path) == 0) {
     mrb_raise(mrb, E_RUNTIME_ERROR, "http_sub_request path len is 0");
   }
+  ngx_mrb_reject_nul_in_path(mrb, (const u_char *)RSTRING_PTR(path), (size_t)RSTRING_LEN(path));
 
   // Every allocation of the wait is made and checked, and the owner hook and
   // the slot are in place, before the subrequest is posted, so that a failure
