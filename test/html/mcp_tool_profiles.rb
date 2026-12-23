@@ -40,7 +40,7 @@ if ok
     end
   rescue Nginx::Signature::Error => e
     Nginx.log Nginx::LOG_INFO, "token refused: #{e.reason}"
-    ok = Nginx::MCP.unauthorized("http://127.0.0.1:18280" \
+    ok = Nginx::MCP.unauthorized("http://127.0.0.1:18245" \
       "/.well-known/oauth-protected-resource#{r.uri}")
   end
 end

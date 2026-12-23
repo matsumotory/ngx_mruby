@@ -40,7 +40,7 @@ client has to come from another service.
 
 ## The sample
 
-The gateway listens on 18280 in front of one MCP service, which has seven
+The gateway listens on 18245 in front of one MCP service, which has seven
 tools, and gives them out in two profiles:
 
 - `search` has the tools `search` and `fetch`. A client gets it at the route
@@ -51,7 +51,7 @@ tools, and gives them out in two profiles:
   `desk-agent`.
 
 No profile has the other two tools, `write_note` and `purge_documents`. In the
-test, a stand-in on 18276 answers for the service
+test, a stand-in on 18244 answers for the service
 (`123-mcp-document-service.conf` in the test files); no test runs a real MCP
 client, service or authorization server.
 

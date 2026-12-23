@@ -1,8 +1,8 @@
 # The sample of the guide "Show each MCP client its own tools"
 # (docs/guides/mcp-tool-profiles.md): one MCP service behind a gateway that
 # shows each client the tools of its profile. Configs:
-# test/conf/conf.d/122-mcp-tool-profiles.conf (the gateway on port 18280) and
-# 123-mcp-document-service.conf (the stand-in of the service on 18276).
+# test/conf/conf.d/122-mcp-tool-profiles.conf (the gateway on port 18245) and
+# 123-mcp-document-service.conf (the stand-in of the service on 18244).
 #
 # The access tokens are made at run time, with the key pair of the issuer that
 # test.sh makes (guide_verify_tokens.key).
@@ -23,7 +23,7 @@ module McpProfiles
   # members replaces or removes (nil) claims.
   def token(client, endpoint = '/mcp', members = {}, key = KEY)
     now = Time.now.to_i
-    claims = { 'iss' => 'https://auth.example.com', 'aud' => "http://127.0.0.1:18280#{endpoint}", 'sub' => 'user-1',
+    claims = { 'iss' => 'https://auth.example.com', 'aud' => "http://127.0.0.1:18245#{endpoint}", 'sub' => 'user-1',
                'client_id' => client, 'iat' => now, 'exp' => now + 3600 }
     key.token('ES256', claims.merge(members).compact, 'typ' => 'at+jwt')
   end
@@ -78,7 +78,7 @@ module McpProfiles
                'MCP-Protocol-Version' => '2026-07-28', 'Mcp-Method' => method }
     fields['Mcp-Name'] = params['name'] if method == 'tools/call'
     fields['Authorization'] = "Bearer #{token}" if token
-    http(18280, 'POST', path, fields.merge(headers).compact,
+    http(18245, 'POST', path, fields.merge(headers).compact,
          JSON.generate('jsonrpc' => '2.0', 'id' => id, 'method' => method, 'params' => params))
   end
 
@@ -88,7 +88,7 @@ module McpProfiles
 
   # What the stand-in keeps under key; an empty String when it has nothing.
   def value(key)
-    http(18276, 'GET', '/count', 'X-Key' => key)[:body]
+    http(18244, 'GET', '/count', 'X-Key' => key)[:body]
   end
 
   def count(key)
@@ -98,10 +98,10 @@ module McpProfiles
   # Sets the answers of the stand-in to tools/list for the block, and takes
   # them back after it.
   def with(values)
-    values.each { |key, value| http(18276, 'POST', '/_setup', { 'X-Key' => key }, value) }
+    values.each { |key, value| http(18244, 'POST', '/_setup', { 'X-Key' => key }, value) }
     yield
   ensure
-    values.each_key { |key| http(18276, 'POST', '/_setup', 'X-Key' => key) }
+    values.each_key { |key| http(18244, 'POST', '/_setup', 'X-Key' => key) }
   end
 
   def json(res)
@@ -130,11 +130,11 @@ search_tools = %w[search fetch]
 document_tools = %w[search_documents get_document list_versions]
 unreadable = { 'code' => -31003, 'message' => 'The answer of the MCP service cannot be read' }
 
-t.assert('mcp tool profiles: sample', 'mcp_tool_profiles.request to 18280 gets mcp_tool_profiles.response') do
+t.assert('mcp tool profiles: sample', 'mcp_tool_profiles.request to 18245 gets mcp_tool_profiles.response') do
   lines = File.binread(html_path('mcp_tool_profiles.request')).split("\n", -1)
   blank = lines.index('')
   head = lines[0...blank].map { |l| l.sub('RESEARCH_APP_TOKEN', research) }.join("\r\n") + "\r\n\r\n"
-  got = McpProfiles.parse(McpProfiles.exchange(18280, head + lines[(blank + 1)..-1].join("\n").chomp))
+  got = McpProfiles.parse(McpProfiles.exchange(18245, head + lines[(blank + 1)..-1].join("\n").chomp))
   expected = File.binread(html_path('mcp_tool_profiles.response')).split("\n", -1)
   eblank = expected.index('')
   t.assert_equal expected[0], got[:status]
@@ -147,7 +147,7 @@ end
 
 t.assert('mcp tool profiles: list', 'the client of the token decides the tools at /mcp') do
   # the service itself lists more than either
-  direct = McpProfiles.http(18276, 'POST', '/mcp', {}, '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}')
+  direct = McpProfiles.http(18244, 'POST', '/mcp', {}, '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}')
   t.assert_equal McpProfiles::SURFACE, McpProfiles.names(direct)
   { research => search_tools, desk => document_tools }.each do |token, tools|
     res = McpProfiles.request(1, 'tools/list', token: token)
@@ -198,7 +198,7 @@ t.assert('mcp tool profiles: list', 'an answer in JSON or in an SSE stream, of a
   { {} => ['application/json', nil], { 'chunked' => '1' } => ['application/json', 'chunked'],
     { 'sse' => '1' } => ['text/event-stream', nil], { 'sse' => '1', 'chunked' => '1' } => ['text/event-stream', 'chunked'] }.each do |answer, sent|
     McpProfiles.with(answer) do
-      direct = McpProfiles.http(18276, 'POST', '/mcp', {}, request)
+      direct = McpProfiles.http(18244, 'POST', '/mcp', {}, request)
       t.assert_equal sent, direct[:fields].values_at('content-type', 'transfer-encoding')
       res = McpProfiles.request(3, 'tools/list', token: desk)
       t.assert_equal [ok, 'application/json'], [res[:status], res[:fields]['content-type']], answer.inspect
@@ -298,7 +298,7 @@ t.assert('mcp tool profiles: profile', 'without a token, or with one that is not
   requests.each do |reason, (path, token)|
     res = McpProfiles.request(22, 'tools/list', token: token, path: path)
     t.assert_equal ['HTTP/1.1 401 Unauthorized', -31004], [res[:status], McpProfiles.json(res)['error']['code']], reason
-    challenge = "Bearer resource_metadata=\"http://127.0.0.1:18280/.well-known/oauth-protected-resource#{path}\""
+    challenge = "Bearer resource_metadata=\"http://127.0.0.1:18245/.well-known/oauth-protected-resource#{path}\""
     challenge += ', error="invalid_token"' if token
     t.assert_equal challenge, res[:fields]['www-authenticate'], reason
   end
@@ -307,11 +307,11 @@ end
 
 t.assert('mcp tool profiles: profile', 'the protected resource metadata names the endpoint, for the endpoints only') do
   %w[/mcp /mcp/search /mcp/documents].each do |path|
-    res = McpProfiles.http(18280, 'GET', "/.well-known/oauth-protected-resource#{path}")
-    t.assert_equal [ok, "http://127.0.0.1:18280#{path}"], [res[:status], McpProfiles.json(res)['resource']]
+    res = McpProfiles.http(18245, 'GET', "/.well-known/oauth-protected-resource#{path}")
+    t.assert_equal [ok, "http://127.0.0.1:18245#{path}"], [res[:status], McpProfiles.json(res)['resource']]
   end
   %w[/mcp/admin /mcp/ /mcp/search/x].each do |path|
-    t.assert_equal 'HTTP/1.1 404 Not Found', McpProfiles.http(18280, 'GET', "/.well-known/oauth-protected-resource#{path}")[:status]
+    t.assert_equal 'HTTP/1.1 404 Not Found', McpProfiles.http(18245, 'GET', "/.well-known/oauth-protected-resource#{path}")[:status]
   end
 end
 
