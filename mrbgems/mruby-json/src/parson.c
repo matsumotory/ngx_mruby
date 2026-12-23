@@ -718,8 +718,10 @@ static JSON_Value * parse_object_value(const char **string, size_t nesting) {
             json_value_free(output_value);
             return NULL;
         }
-        /* A later duplicate name replaces the earlier value */
-        if (json_object_set_value(output_object, new_key, new_value) == JSONFailure) {
+        /* A name can be in the object more than once: to look for it here would
+           compare each name with all those before it. mrb_json.c puts the pairs
+           into a Hash in this order, where the last value of a name counts. */
+        if (json_object_append(output_object, new_key, new_value) == JSONFailure) {
             parson_free(new_key);
             json_value_free(new_value);
             json_value_free(output_value);
