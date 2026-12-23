@@ -290,6 +290,7 @@ _http_parser_parse(mrb_state *mrb, mrb_value self, int type)
   mrb_value value_context;
   mrb_http_parser_context* context;
   mrb_value b = mrb_nil_value();
+  mrb_value instance;
   struct RClass* _class_http;
   struct RClass* clazz;
   char* data;
@@ -312,11 +313,14 @@ _http_parser_parse(mrb_state *mrb, mrb_value self, int type)
   _class_http = mrb_module_get(mrb, "HTTP");
   if (type == HTTP_REQUEST) {
     clazz = mrb_class_ptr(mrb_const_get(mrb, mrb_obj_value(_class_http), mrb_intern_cstr(mrb, "Request")));
-    context->instance = mrb_obj_new(mrb, clazz, 0, NULL);
   } else {
     clazz = mrb_class_ptr(mrb_const_get(mrb, mrb_obj_value(_class_http), mrb_intern_cstr(mrb, "Response")));
-    context->instance = mrb_obj_new(mrb, clazz, 0, NULL);
   }
+  instance = mrb_obj_new(mrb, clazz, 0, NULL);
+  /* the parser writes to the message until it ends, also when execute gives it
+     the rest and nothing else refers to it */
+  OBJECT_SET(mrb, value_context, "message", instance);
+  context->instance = instance;
   context->was_header_value = TRUE;
   /* a message without a URL has no parts of one, whatever was parsed before */
   memset(&context->handle, 0, sizeof(context->handle));
@@ -397,6 +401,9 @@ mrb_http_parser_execute(mrb_state *mrb, mrb_value self)
   mrb_get_args(mrb, "S!", &arg_data);
   if (mrb_nil_p(arg_data)) {
     mrb_raise(mrb, E_ARGUMENT_ERROR, "invalid argument");
+  }
+  if (mrb_nil_p(context->instance)) {
+    mrb_raise(mrb, E_ARGUMENT_ERROR, "no message to continue");
   }
 
   done = http_parser_execute(&context->parser, &context->settings, (char*) RSTRING_PTR(arg_data), RSTRING_LEN(arg_data));
