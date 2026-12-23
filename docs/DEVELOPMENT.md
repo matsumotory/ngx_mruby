@@ -655,6 +655,43 @@ The owner checks that all of these hold and gives the go before step 1:
      `.github/workflows/site.yml` runs on and deploys from `master` and
      builds `/v2/` from `docs/` of `v2.x`, and `site-v2.yml` and
      `site-dispatch.yml` are removed.
+
+     Other workflows, scripts and documents name a branch as well, and the
+     same pull request changes them. The list comes from reading every
+     workflow and script of `next` on 2026-12-23; search again before the
+     promotion, because the files change until then:
+     - `examples.yml`, `images.yml` and `tarball.yml` run on ready pull
+       requests to `next` only. They also run on those to `master`, which v3
+       fixes target after the promotion.
+     - `codeql.yml` runs on pull requests and pushes to `master` and `next`.
+       It also runs on those to `v*.x`, because the v2 code leaves `master`
+       and the weekly run scans only the default branch.
+     - The schedules run from the files on `master`. `valgrind-nightly.yml`
+       lists `master`, `next` and, while v2 is supported, `v2.x`, and
+       `nginx-tests-nightly.yml` starts `nginx-tests.yml` on `master` and on
+       `next`. The copies on `next` name only `next`: merged as they are in
+       step 5, they would end the nightly runs of `master` and of the v2
+       code.
+     - `gem-heads.yml` checks out `v2.x` for its weekly report. The report
+       is there because the v2 line commits no gem lock, and the default
+       branch of step 5 has one.
+     - `site/scripts/check-ci.sh` builds the v2 pages from `origin/v2.x`,
+       not from `origin/master`, whose `docs/` are those of v3 from step 5
+       on.
+     - The commands and links for users that name `next` point at `master`:
+       the quick start of the home page and its check
+       (`site/src/components/HomeV3.astro`, `site/scripts/check-home.mjs`),
+       `examples/`, `docs/install/README.md`, `docs/guides/agent-proxy.md`
+       and `docs/guides/proxy-examples.md` with their Japanese pages, and
+       SECURITY.md. This command lists them, with the badges:
+       `git grep -n -E 'ngx_mruby/(tree|blob|raw)/next|branch%3Anext|--branch next'`.
+     - The home page and the guides present v3 as a pre-release ("you can
+       try it in the pre-releases since ..."), and AGENTS.md says that
+       `docs/HANDOFF.md` and `docs/proposals/` are only on `next`. After
+       step 5, `master` has both as of the last merge of `next`, and the
+       current ones stay on `next`.
+     - `docs/releases/README.md` and `docs/test/README.md` say which branch
+       a release is cut from and which branch a workflow runs on.
    - The check pull request of
      ["Before the tag"](releases/README.md#before-the-tag) for
      `docs/releases/v3.0.0.md`. As that section says for `next`, its range
@@ -675,7 +712,10 @@ The owner checks that all of these hold and gives the go before step 1:
    branch changes. Right before the merge, the owner changes the deployment
    branch rule of the `github-pages` environment from `next` to `master`
    (Settings, Environments, `github-pages`, "Deployment branches"), so that
-   the push of the merge deploys the site from `master`.
+   the push of the merge deploys the site from `master`. No other pull
+   request to `master` is open at that point: move the v2 ones to `v2.x`
+   first (`gh pr list --base master`, then `gh pr edit <number> --base
+   v2.x`), because after the merge they would target the v3 line.
 6. **Tag and release (agent, after the owner's go-ahead), right after step
    5.** Publish the GitHub release `v3.0.0` at the merge commit of step 5
    (`gh release create`, which creates the tag), not marked as a
