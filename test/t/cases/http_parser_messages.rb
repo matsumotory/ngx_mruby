@@ -15,6 +15,9 @@ HTTP_PARSER_VALUES = {
   'not-a-string' => '[["TypeError", "TypeError"], ["TypeError", "TypeError"], ["TypeError", "TypeError"]]',
   'part-of-a-string' => 'nothing raised',
   'request-then-response' => '[200, nil, "ok"]',
+  'execute' => '[12, [nil]]',
+  'execute-kept' => '[5, 200, "hello"]',
+  'execute-first' => 'ArgumentError: no message to continue',
 }.freeze
 
 HTTP_PARSER_VALUES.each do |check, value|

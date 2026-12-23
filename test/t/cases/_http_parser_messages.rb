@@ -46,5 +46,20 @@ value =
     parser.parse_request("GET /x?y=1 HTTP/1.1\r\nHost: a\r\n\r\n")
     r = parser.parse_response("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok")
     [r.status_code, r.path, r.body].inspect
+  when 'execute'
+    # nothing but the parser refers to the message after the block
+    parser = HTTP::Parser.new
+    parser.parse_response("HTTP/1.1 200 OK\r\nContent-Length: 12\r\n\r\n") { |r| r.status_code }
+    GC.start
+    others = Array.new(2000) { HTTP::Response.new }
+    done = parser.execute('hello, world')
+    [done, others.map(&:body).uniq].inspect
+  when 'execute-kept'
+    parser = HTTP::Parser.new
+    r = parser.parse_response("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\n")
+    done = parser.execute('hello')
+    [done, r.status_code, r.body].inspect
+  when 'execute-first'
+    http_raised { HTTP::Parser.new.execute('hello') }
   end
 puts value
