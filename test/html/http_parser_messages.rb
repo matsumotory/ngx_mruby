@@ -41,5 +41,10 @@ value =
     # The part ends before the empty line that ends the headers.
     part = ("HTTP/1.1 100 Continue\r\nX-Pad: " + 'p' * 100 + "\r\n\r\n")[0, 90]
     http_raised { HTTP::Parser.new.parse_response(part) }
+  when 'request-then-response'
+    parser = HTTP::Parser.new
+    parser.parse_request("GET /x?y=1 HTTP/1.1\r\nHost: a\r\n\r\n")
+    r = parser.parse_response("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok")
+    [r.status_code, r.path, r.body].inspect
   end
 Nginx.rputs value

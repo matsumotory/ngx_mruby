@@ -13,6 +13,7 @@ HTTP_PARSER_VALUES = {
   'first-response' => '[[201, "ok"], [201, "ok"], [201, "ok"]]',
   'not-a-string' => '[["TypeError", "TypeError"], ["TypeError", "TypeError"], ["TypeError", "TypeError"]]',
   'part-of-a-string' => 'nothing raised',
+  'request-then-response' => '[200, nil, "ok"]',
 }.freeze
 
 HTTP_PARSER_VALUES.each do |check, value|
