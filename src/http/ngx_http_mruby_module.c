@@ -803,11 +803,6 @@ static void ngx_mrb_state_clean(ngx_http_request_t *r, ngx_mrb_state_t *state)
   state->mrb->exc = 0;
 }
 
-static void ngx_mrb_code_clean(ngx_http_request_t *r, ngx_mrb_state_t *state, ngx_mrb_code_t *code)
-{
-  NGX_MRUBY_CODE_MRBC_CONTEXT_FREE(state->mrb, code);
-}
-
 ngx_int_t ngx_mrb_run_cycle(ngx_cycle_t *cycle, ngx_mrb_state_t *state, ngx_mrb_code_t *code)
 {
   int ai = mrb_gc_arena_save(state->mrb);
@@ -1333,9 +1328,7 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
       result_len = RSTRING_LEN(*mrb_result);
       result->data = ngx_palloc(r->pool, result_len);
       if (result->data == NULL) {
-        if (!cached && !code->cache) {
-          ngx_mrb_code_clean(r, state, code);
-        }
+        mrb_gc_arena_restore(state->mrb, ai);
         return NGX_ERROR;
       }
       ngx_memcpy(result->data, RSTRING_PTR(*mrb_result), RSTRING_LEN(*mrb_result));
@@ -1343,16 +1336,10 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
       ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "%s INFO %s:%d: mrb_run info: return value=(%*s)", MODULE_NAME,
                     __func__, __LINE__, result->len, result->data);
       mrb_gc_arena_restore(state->mrb, ai);
-      if (!cached && !code->cache) {
-        ngx_mrb_code_clean(r, state, code);
-      }
       return NGX_OK;
     }
   }
   mrb_gc_arena_restore(state->mrb, ai);
-  if (!cached && !code->cache) {
-    ngx_mrb_code_clean(r, state, code);
-  }
   ngx_mrb_state_clean(r, state);
 
   // Only the mruby_set handlers pass a result. After an exception the
@@ -1459,10 +1446,14 @@ static ngx_int_t ngx_http_mruby_state_reinit_from_file(ngx_mrb_state_t *state, n
   code->ctx->no_exec = TRUE;
   proc = mrb_load_file_cxt(state->mrb, mrb_file, code->ctx);
   fclose(mrb_file);
+  // The proc does not use the compiler context. Free it here, and not after
+  // the run: ngx_mrb_run_request returns early when the handler waits, and
+  // the code of mruby_add_handler, which is made for one request, is gone when
+  // the handler ends.
+  NGX_MRUBY_CODE_MRBC_CONTEXT_FREE(state->mrb, code);
 
   if (!mrb_proc_p(proc)) {
     // the caller logs and clears the exception in mrb->exc
-    NGX_MRUBY_CODE_MRBC_CONTEXT_FREE(state->mrb, code);
     return NGX_ERROR;
   }
 
