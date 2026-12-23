@@ -49,8 +49,9 @@
 /* Like the generic member setter, and in addition rejects a CR, an LF or a NUL
  * in the value before it is stored. It is used for the members that nginx
  * sends verbatim on the request line to an upstream (the method, the unparsed
- * URI and the request arguments). */
-#define NGX_MRUBY_DEFINE_METHOD_NGX_SET_REQUEST_MEMBER_STR_CHECKED(method_suffix, member, lookup, msg)                 \
+ * URI and the request arguments). change is a statement that runs before the
+ * member changes. */
+#define NGX_MRUBY_DEFINE_METHOD_NGX_SET_REQUEST_MEMBER_STR_CHECKED(method_suffix, member, lookup, msg, change)         \
   static mrb_value ngx_mrb_set_##method_suffix(mrb_state *mrb, mrb_value self);                                        \
   static mrb_value ngx_mrb_set_##method_suffix(mrb_state *mrb, mrb_value self)                                         \
   {                                                                                                                    \
@@ -63,10 +64,11 @@
     }                                                                                                                  \
     arg = mrb_ensure_string_type(mrb, arg);                                                                            \
     ngx_mrb_reject_control_chars(mrb, (const u_char *)RSTRING_PTR(arg), (size_t)RSTRING_LEN(arg), msg);                \
+    change;                                                                                                            \
     len = RSTRING_LEN(arg);                                                                                            \
     member.data = (u_char *)ngx_palloc(r->pool, len);                                                                  \
     if (member.data == NULL) {                                                                                         \
-      mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");                                                   \
+      mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");                                                    \
     }                                                                                                                  \
     ngx_memcpy(member.data, RSTRING_PTR(arg), len);                                                                    \
     member.len = len;                                                                                                  \
@@ -217,13 +219,43 @@ static mrb_value ngx_mrb_set_request_uri(mrb_state *mrb, mrb_value self)
   }
   return self;
 }
-NGX_MRUBY_DEFINE_METHOD_NGX_SET_REQUEST_MEMBER_STR_CHECKED(request_unparsed_uri, r->unparsed_uri, NGX_MRB_REQUEST_ANY(mrb),
-                                                          "the unparsed URI must not contain CR, LF or NUL");
+
+/*
+ * proxy_pass without a URI and grpc_pass send r->unparsed_uri, the request
+ * target of the client, as long as r->valid_unparsed_uri is set. args= clears
+ * the flag, as nginx does for "set $args", so that they send r->uri with the
+ * new arguments. unparsed_uri= gives the whole target, so it sets the flag
+ * again when args= had cleared it. A flag that nginx has cleared, because it
+ * changed the URI itself, stays as it is.
+ */
+static void ngx_mrb_request_target_of_args(mrb_state *mrb, ngx_http_request_t *r)
+{
+  if (r->valid_unparsed_uri) {
+    ngx_mrb_http_get_module_ctx(mrb, r)->unparsed_uri_replaced = 1;
+    r->valid_unparsed_uri = 0;
+  }
+}
+
+static void ngx_mrb_request_target_of_unparsed_uri(ngx_http_request_t *r)
+{
+  ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
+
+  if (ctx != NULL && ctx->unparsed_uri_replaced) {
+    ctx->unparsed_uri_replaced = 0;
+    r->valid_unparsed_uri = 1;
+  }
+}
+
+NGX_MRUBY_DEFINE_METHOD_NGX_SET_REQUEST_MEMBER_STR_CHECKED(request_unparsed_uri, r->unparsed_uri,
+                                                           NGX_MRB_REQUEST_ANY(mrb),
+                                                           "the unparsed URI must not contain CR, LF or NUL",
+                                                           ngx_mrb_request_target_of_unparsed_uri(r));
 NGX_MRUBY_DEFINE_METHOD_NGX_SET_REQUEST_MEMBER_STR_CHECKED(request_method, r->method_name, NGX_MRB_REQUEST_CHANGE(mrb),
-                                                          "the method must not contain CR, LF or NUL");
+                                                           "the method must not contain CR, LF or NUL", (void)0);
 NGX_MRUBY_DEFINE_METHOD_NGX_SET_REQUEST_MEMBER_STR(request_protocol, r->http_protocol, NGX_MRB_REQUEST_ANY(mrb));
 NGX_MRUBY_DEFINE_METHOD_NGX_SET_REQUEST_MEMBER_STR_CHECKED(request_args, r->args, NGX_MRB_REQUEST_CHANGE(mrb),
-                                                          "the request arguments must not contain CR, LF or NUL");
+                                                           "the request arguments must not contain CR, LF or NUL",
+                                                           ngx_mrb_request_target_of_args(mrb, r));
 
 NGX_MRUBY_DEFINE_METHOD_NGX_GET_REQUEST_HEADERS_HASH(in);
 NGX_MRUBY_DEFINE_METHOD_NGX_GET_REQUEST_HEADERS_HASH(out);
