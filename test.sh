@@ -61,8 +61,10 @@ export NGINX_INSTALL_DIR # for test/t/ngx_mruby.rb
 # that versions are compared as a whole instead of minor and patch separately.
 NGINX_SRC_VERSION_NUM=$((NGINX_SRC_MAJOR * 1000000 + NGINX_SRC_MINOR * 1000 + NGINX_SRC_PATCH))
 
+# stream_ssl_preread lets a test choose a stream server by the name in the TLS
+# handshake (test/t/cases/stream_server_name.rb).
 if [ "$NGINX_SRC_VERSION_NUM" -ge 1011005 ]; then
-    NGINX_CONFIG_OPT="--prefix=${NGINX_INSTALL_DIR} ${NGINX_DEFAULT_OPT} --with-stream"
+    NGINX_CONFIG_OPT="--prefix=${NGINX_INSTALL_DIR} ${NGINX_DEFAULT_OPT} --with-stream --with-stream_ssl_preread_module"
 elif [ "$NGINX_SRC_VERSION_NUM" -ge 1009006 ]; then
     NGINX_CONFIG_OPT="--prefix=${NGINX_INSTALL_DIR} ${NGINX_DEFAULT_OPT} --with-stream --without-stream_access_module"
 else
