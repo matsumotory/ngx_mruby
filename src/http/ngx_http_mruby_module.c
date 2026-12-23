@@ -1227,6 +1227,9 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
     if (ctx->sub_response_more) {
       ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "%s INFO %s:%d: more sub request processing", MODULE_NAME,
                     __func__, __LINE__);
+      // An access or post_read handler: the end of the subrequest of an
+      // earlier handler would run the phases, and this handler, again too.
+      ngx_mrb_async_handler_waits(r, ctx, 1);
       return NGX_AGAIN;
     }
 
@@ -1255,11 +1258,11 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
       r->main->count++;
       r->write_event_handler = ngx_http_request_empty_handler;
       ctx->async_content_waiting = 1;
-    } else if (ctx->async_sleep_pending && state->mrb->jmp == NULL) {
+    } else if (kind != NGX_HTTP_MRUBY_HANDLER_CONTENT && ctx->async_sleep_pending) {
       // A handler of an earlier phase: a write event, or nginx that makes a
       // subrequest the active request of the connection, would run the
       // phases, and this handler, again while the fiber waits.
-      ngx_mrb_async_sleep_ignore_events(r);
+      ngx_mrb_async_handler_waits(r, ctx, 0);
     }
 
     return NGX_DONE;
