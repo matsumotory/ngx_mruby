@@ -1,0 +1,24 @@
+# The tests that fail because mruby master behaves differently from the
+# bundled mruby. run.sh does not fail for them, so that the nightly run fails
+# only for something new. The next update of mruby/ decides each of them and
+# empties this list.
+#
+# One test per line: the line that the report of its case prints for it
+# (assertion_string of test/t/client.rb), "Fail: title [iso]" for a failed
+# assertion and "ExceptionClass: title [iso]" (without " => message") for an
+# exception. The line stands for the whole test: another assertion of a
+# listed test that begins to fail is not seen. A line starting with "#" is a
+# comment; above each entry, the commit of mruby, what changed, and what the
+# update decides.
+
+# mruby d5c27922d463 (2026-11-04, "mruby-process: add Process.fork"):
+# Process.fork and Kernel#fork exist, and the case expects neither.
+# To decide: whether handlers of the default build keep them.
+Fail: mruby-env, mruby-process [ENV, Process, Signal and Kernel#sleep from a handler]
+
+# mruby 757217c2aa94 ("pack.c (unpack_base64): decode unpadded tail base64
+# groups"): String#unpack("m") decodes base64 without its padding, as Ruby
+# does, and the case expects the webhook sample to refuse such a signature.
+# To decide: whether the sample keeps refusing it, or the reference and the
+# case say that it takes it.
+Fail: signature: webhook [the sample of Keys#verify takes a signed request, and none whose time and body are cut at another place or whose body is in a temporary file]

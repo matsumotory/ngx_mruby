@@ -959,6 +959,12 @@ nginx was configured before `config.in` added the dependency does not have
 it in `objs/Makefile`: remove that file as above and run `test.sh` once
 without `ONLY_BUILD_NGX_MRUBY`.
 
+The suite stops at the first file of tests that fails
+(`test/t/ngx_mruby.rb`, then each case of `test/t/cases/`). With
+`TEST_SH_KEEP_GOING=1`, the files after it run as well: `test.sh` prints a
+line `ngx_mruby testing failed:` for each file that failed, names them all
+at the end and exits with 1.
+
 To run nginx under valgrind, set the environment variable `NGINX_RUNNER`:
 
 ```console
@@ -2130,14 +2136,34 @@ and leaves the checkout as it is:
   `build_config.rb.lock`, so that the only thing that differs from the
   suite of the checkout is mruby; rake writes the mruby section of the
   lock of the copy, and the script prints the difference.
-- It runs the suite with `ONLY_BUILD_NGX_MRUBY=1 sh test.sh`.
+- It runs the whole suite with `TEST_SH_KEEP_GOING=1
+  ONLY_BUILD_NGX_MRUBY=1 sh test.sh` ([Testing](#testing)), keeps the
+  output in `build/mruby-master/test.log`, and reads it with
+  `test/mruby-master/judge.sh`.
+
+`test/mruby-master/known.txt` lists the tests that fail because mruby
+master behaves differently from the bundled mruby, each with the commit of
+mruby, what changed, and what the next update of `mruby/` decides: it is
+the list of those decisions. The expectations of the tests stay as they
+are. The run does not fail for a listed test, so that it fails only for
+something new. It fails for a test that is not listed (`summary.md` has
+its line, with `Expected` and `Actual`), and when the output cannot
+account for what happened: the test nginx ended or did not exit with 0, a
+file of tests ended without its report or with another status than that of
+a failed test, or the suite did not run to its end. A listed test that did
+not fail is named in `summary.md` and does not fail the run: its line is
+removed. A line stands for the whole test, so another assertion of a
+listed test that begins to fail is not seen. To read a log again against a
+changed list, without a build: `sh test/mruby-master/judge.sh
+build/mruby-master/test.log STATUS test/mruby-master/known.txt`, where
+`STATUS` is the content of `build/mruby-master/test.status`.
 
 The result is in `build/mruby-master/summary.md` and in the exit status:
 
 | Status | What it means |
 |---|---|
-| 0 | mruby and ngx_mruby built, and the suite passed |
-| 1 | the suite failed (the logs of nginx are in `build/mruby-master/tree/build/nginx/logs`) |
+| 0 | mruby and ngx_mruby built, and the suite passed, or only listed tests failed (`summary.md` counts them) |
+| 1 | a test that is not listed failed, or the run of the suite cannot be accounted for (the logs of nginx are in `build/mruby-master/tree/build/nginx/logs`) |
 | 2 | ngx_mruby or nginx did not build against this mruby |
 | 3 | mruby did not build |
 | 4 | the run stopped before the build: the fetch of mruby or of nginx, or the copy of the checkout |
@@ -2167,7 +2193,8 @@ runs of `test.yml` is meant to be mruby alone. No pull request runs it and
 
 When it fails, the summary of the job names the commit of mruby and the
 result of the table above, an error annotation repeats both, and the
-artifact `mruby-master` has the summary and the logs of nginx. The job
+artifact `mruby-master` has the summary, the output of the suite and the
+logs of nginx. The job
 runs code of mruby/mruby as it is that day, with a token that can only
 read the repository, without credentials in the checkout and without a
 cache.

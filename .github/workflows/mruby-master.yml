@@ -13,10 +13,14 @@ name: mruby-master
 # script and the suite are those of next. The file is the same on master and
 # on next, and a change of the job is made in both.
 #
+# The tests that fail because mruby master behaves differently, listed in
+# test/mruby-master/known.txt of next, do not fail the job.
+#
 # When it fails: the summary of the job names the commit of mruby and what
-# failed (the fetch, the build of mruby, the build of ngx_mruby or the
-# suite), and the artifact mruby-master has the logs of nginx. A failure is
-# a finding about the next update of mruby/, not about a pull request.
+# failed (the fetch, the build of mruby, the build of ngx_mruby or a test
+# that the list does not have), and the artifact mruby-master has the logs.
+# A failure is a finding about the next update of mruby/, not about a pull
+# request.
 on:
   schedule:
     # Every day at 20:23 UTC (05:23 JST), an hour after
@@ -59,8 +63,8 @@ jobs:
       - name: Run the suite with mruby master
         run: sh test/mruby-master/run.sh
       # run.sh writes summary.md for a pass and for each kind of failure.
-      # The annotation repeats the two lines that name the result, so that
-      # they show without opening the summary.
+      # The annotation repeats the result and the commit, so that they show
+      # without opening the summary.
       - name: Write the job summary
         if: ${{ !cancelled() }}
         run: |
@@ -70,7 +74,7 @@ jobs:
             exit 1
           fi
           cat "$summary" >> "$GITHUB_STEP_SUMMARY"
-          if ! grep -qF 'Result: **the suite passed**' "$summary"; then
+          if ! grep -q '^- Result: \*\*the suite passed' "$summary"; then
             commit=$(cat build/mruby-master/mruby-commit 2>/dev/null || echo unknown)
             result=$(sed -n 's/^- Result: \*\*\(.*\)\*\*$/\1/p' "$summary")
             echo "::error title=mruby-master::${result} (mruby ${commit})"
@@ -82,6 +86,7 @@ jobs:
           name: mruby-master
           path: |
             build/mruby-master/summary.md
+            build/mruby-master/test.log
             build/mruby-master/tree/build/nginx/logs
             build/mruby-master/tree/build/nginx/second_instance/**/*.log
           if-no-files-found: ignore

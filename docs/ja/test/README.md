@@ -369,6 +369,8 @@ sh test.sh
 
 `test.sh`は、`--with-debug`、`--with-http_stub_status_module`、`--with-http_ssl_module`、`--with-http_auth_request_module`、`--with-http_v2_module`、`--with-http_v3_module`、`--with-stream`を付けて、nginxをconfigureします。これらのオプションは、`test.sh`の`NGINX_DEFAULT_OPT`と`NGINX_CONFIG_OPT`にあります。http3のモジュールに要るOpenSSLは、[HTTP/2とHTTP/3](#http2とhttp3)にあります。そのため、テストの設定は、これらのモジュールのディレクティブを使えます。CIは、新しいチェックアウトで同じ`test.sh`を実行します。手元のビルドのディレクトリは、nginxを最初にconfigureしたときのオプションを保ちます。Makefileがnginxを再びconfigureするのは、`build/nginx-X.Y.Z/objs/Makefile`が無いときだけだからです。`BUILD_DYNAMIC_MODULE`のビルドでは、このファイルは`build_dynamic/...`にあります。これらのオプションを変えたら、そのファイルを消し、`ONLY_BUILD_NGX_MRUBY`を付けずに`test.sh`を1回実行してください。そうしないと、nginxは、テストの設定で「unknown directive」のエラーを出して止まります。`nginx_version`、`BUILD_DYNAMIC_MODULE`、`NDK_LINKED`のどれかを変えた後も、`ONLY_BUILD_NGX_MRUBY`を付けずに`test.sh`を1回実行してください。そのとき`test.sh`は、新しいバージョンの`build/nginx-X.Y.Z`か`build_dynamic/`という、別のビルドのディレクトリを使います。そのディレクトリにそのファイルが無ければ、そこでnginxをconfigureします。
 
+テストは、最初に失敗したテストのファイル(`test/t/ngx_mruby.rb`、次に`test/t/cases/`の各ケース)で止まります。`TEST_SH_KEEP_GOING=1`を付けると、その後ろのファイルも実行します。`test.sh`は、失敗したファイルごとに`ngx_mruby testing failed:`の行を出力し、最後にそれらをまとめて出して、1で終了します。
+
 valgrindの下でnginxを動かすには、環境変数`NGINX_RUNNER`に値を設定します。
 
 ```console
@@ -773,14 +775,16 @@ PRでは、nginx-testsは動きません。[nginx-testsを実行する](#nginx-t
 - コミットしていない変更も含めてソースをコピーし、`mruby/`を取得したツリーに置き換えます。
 - 同梱のツリーに当てているmrubyの修正(`AGENTS.md`の「Do not」)のうち、mruby/mrubyが公開した修正は、その`master`に含まれています。上流のmrubyに無い修正(`test/mruby-master/vm-break-vmexec.patch`、`src/vm.c`)は、`mruby/`の更新のときと同じく当てます。分かっている不具合で毎晩失敗しないようにするためです。サマリーには、パッチを当てたかどうかを書きます。当たらないときはパッチなしで続けるので、そのmrubyの`mrb_vm_exec`を読みます。mrubyが独自に修正していればこのリポジトリのパッチを消し、周りのコードが動いただけなら作り直します。上流に無い修正を「Do not」に足すときは、ここにもパッチが要ります。
 - `test.sh`でビルドします。静的モジュール、`nginx_version`のnginx、`test.sh`のオプション(`-DMRB_GC_STRESS`を含む)です。`build_config.rb`はチェックアウトのものなので、このmrubyに無くなったコアのgemがあるとビルドが止まります(同じファイルの`NGX_MRUBY_CORE_GEMS`)。サードパーティのgemは`build_config.rb.lock`のコミットでビルドするので、チェックアウトのテストと違うのはmrubyだけです。rakeはコピーのlockのmrubyの節を書き直し、スクリプトはその差分を出力します。
-- `ONLY_BUILD_NGX_MRUBY=1 sh test.sh`でテストを実行します。
+- `TEST_SH_KEEP_GOING=1 ONLY_BUILD_NGX_MRUBY=1 sh test.sh`で、テストを最後まで実行します([テストを実行する](#テストを実行する))。出力は`build/mruby-master/test.log`に残し、`test/mruby-master/judge.sh`で読みます。
+
+`test/mruby-master/known.txt`は、mrubyのmasterが同梱のmrubyと違う動きをするために落ちるテストの一覧です。1件ごとに、mrubyのコミット、変わった内容、次の`mruby/`の更新で決めることを書きます。つまり、次の更新で決めることの一覧です。テストの期待値は変えません。一覧にあるテストが落ちても実行は失敗にせず、新しい差があるときだけ失敗にします。失敗になるのは、一覧に無いテストが落ちたとき(`summary.md`に、その行と`Expected`、`Actual`が出ます)と、出力で説明がつかないときです。テスト用のnginxが終了していたか0で終わらなかったとき、テストのファイルが報告を出さずに、またはテストの失敗とは違うステータスで終わったとき、テストが最後まで流れなかったときが当たります。一覧にあるのに落ちなかったテストは`summary.md`に出るだけで、失敗にはしません。その行を消します。1行はテスト全体を指すので、一覧にあるテストの別のアサーションが新しく落ちても分かりません。一覧を変えてログを読み直すには、ビルドせずに`sh test/mruby-master/judge.sh build/mruby-master/test.log STATUS test/mruby-master/known.txt`を実行します。`STATUS`は`build/mruby-master/test.status`の中身です。
 
 結果は`build/mruby-master/summary.md`と終了ステータスに出ます。
 
 | ステータス | 意味 |
 |---|---|
-| 0 | mrubyとngx_mrubyがビルドでき、テストが通った |
-| 1 | テストが失敗した(nginxのログは`build/mruby-master/tree/build/nginx/logs`) |
+| 0 | mrubyとngx_mrubyがビルドでき、テストが通った。または、一覧にあるテストだけが落ちた(件数は`summary.md`に出る) |
+| 1 | 一覧に無いテストが落ちた。または、テストの実行が出力で説明できない(nginxのログは`build/mruby-master/tree/build/nginx/logs`) |
 | 2 | このmrubyでは、ngx_mrubyかnginxがビルドできない |
 | 3 | mrubyがビルドできない |
 | 4 | ビルドの前に止まった(mrubyかnginxの取得、チェックアウトのコピー) |
@@ -795,7 +799,7 @@ $ docker run --rm --init -v "$PWD":/work -w /work ubuntu:22.04 sh -c 'apt-get -q
 
 `.github/workflows/mruby-master.yml`は、毎日20:23 UTC(日本時間05:23)と「Run workflow」のときに、`ubuntu-22.04`とディストリビューションのOpenSSLで、`next`に対してこのスクリプトを実行します。GitHubがスケジュールを動かすのは`master`のワークフローのファイルだけです。[プロポーザルの点検](#プロポーザルの点検)と同じく、どのブランチから実行してもジョブは`next`をチェックアウトします。ファイルは両方のブランチで同じで、ジョブを変えるときは両方を変えます(`gh workflow run mruby-master.yml --ref next`)。セルは1つで、sanitizerもvalgrindも使わない静的モジュールの実行です。`test.yml`の実行との違いをmrubyだけにするためです。PRでは動かず、`ci-ok`もこのジョブを必要としません。
 
-失敗すると、ジョブのサマリーにmrubyのコミットと上の表の結果が出て、errorのアノテーションでも同じ内容が出ます。アーティファクト`mruby-master`には、サマリーとnginxのログが入ります。このジョブは、その日のmruby/mrubyのコードを、リポジトリを読むことだけができるトークンで実行し、チェックアウトに資格情報を残さず、キャッシュも使いません。
+失敗すると、ジョブのサマリーにmrubyのコミットと上の表の結果が出て、errorのアノテーションでも同じ内容が出ます。アーティファクト`mruby-master`には、サマリー、テストの出力、nginxのログが入ります。このジョブは、その日のmruby/mrubyのコードを、リポジトリを読むことだけができるトークンで実行し、チェックアウトに資格情報を残さず、キャッシュも使いません。
 
 ## LLMのモックをテストで使う
 

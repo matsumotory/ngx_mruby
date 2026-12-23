@@ -21,13 +21,16 @@
 # Output, in MRUBY_OUT:
 #   mruby-commit  the commit of mruby that was fetched
 #   summary.md    that commit and the result
+#   test.log      the output of the run of the suite
 #   tree/         the copy, with the build in tree/build and the logs of
 #                 nginx in tree/build/nginx/logs
 #
 # The exit status says how far the run got:
 #
-#   0  mruby and ngx_mruby built, and the suite passed
-#   1  the suite failed
+#   0  mruby and ngx_mruby built, and the suite passed, or only the tests of
+#      test/mruby-master/known.txt failed (summary.md counts them)
+#   1  a test that is not in known.txt failed, or the run of the suite cannot
+#      be accounted for (nginx ended, a file stopped without its report)
 #   2  ngx_mruby (or nginx) did not build against this mruby
 #   3  mruby did not build
 #   4  the run stopped before the build: the fetch of mruby or of nginx, or
@@ -51,7 +54,7 @@ TREE="$OUT/tree"
 SRC="$OUT/mruby"
 
 mkdir -p "$OUT"
-rm -rf "$TREE" "$SRC" "$OUT/mruby-commit" "$OUT/summary.md"
+rm -rf "$TREE" "$SRC" "$OUT/mruby-commit" "$OUT/summary.md" "$OUT/test.log" "$OUT/test.status" "$OUT/judge.txt"
 
 mruby_commit=unknown
 fix_note=
@@ -66,6 +69,7 @@ finish() {
         echo "- mruby/mruby (\`$MRUBY_REF\`): \`$mruby_commit\`"
         if [ -n "$fix_note" ]; then echo "- $fix_note"; fi
         echo "- Result: **$result**"
+        if [ -s "$OUT/judge.txt" ]; then sed 1d "$OUT/judge.txt"; fi
     } > "$OUT/summary.md"
     echo "run.sh: mruby $mruby_commit: $result"
     exit "$status"
@@ -135,7 +139,15 @@ fi
 echo "run.sh: build_config.rb.lock against the checkout:"
 diff "$TOP/build_config.rb.lock" build_config.rb.lock || true
 
+# All the files run, so that a difference after a known one is seen.
 echo "run.sh: running the suite (test.sh)"
-ONLY_BUILD_NGX_MRUBY=1 sh ./test.sh "$@" || finish 1 "the suite failed"
+{
+    st=0
+    TEST_SH_KEEP_GOING=1 ONLY_BUILD_NGX_MRUBY=1 sh ./test.sh "$@" || st=$?
+    echo "$st" > "$OUT/test.status"
+} 2>&1 | tee "$OUT/test.log"
 
-finish 0 "the suite passed"
+judged=0
+sh "$TOP/test/mruby-master/judge.sh" "$OUT/test.log" "$(cat "$OUT/test.status")" "$TOP/test/mruby-master/known.txt" > "$OUT/judge.txt" || judged=1
+sed 1d "$OUT/judge.txt"
+finish "$judged" "$(sed -n 1p "$OUT/judge.txt")"
