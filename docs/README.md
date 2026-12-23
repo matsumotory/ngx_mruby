@@ -35,6 +35,8 @@ switching to v3 when `master` changes, use `v2.x`; see
 - [Release notes](releases/README.md): read the behavior changes for every release
   newer than yours. A note in this branch does not by itself mean a release was
   published; confirm its tag on GitHub releases.
+- [Upgrading](install/README.md#upgrading): replace the module, restart nginx
+  and check the version that runs.
 - [Trust boundary](#trust-boundary): the configuration and Ruby scripts are trusted
   code; client input is not. ngx_mruby is not a sandbox for untrusted scripts.
 - [Security policy](../SECURITY.md): supported versions and private reporting.

@@ -8,7 +8,7 @@ that the tag selects. Earlier 2.x releases are affected by published
 `master` is the 2.x maintenance development
 branch until v3 is promoted; it is not a released version. `next` is v3
 and has its own [development documentation](https://ngx.mruby.org/).
-Read the [release notes](../releases/README.md) before upgrading an existing installation.
+Read the [release notes](../releases/README.md) and [Upgrading](#upgrading) before upgrading an existing installation.
 
 ## Installing from source
 
@@ -45,6 +45,14 @@ first.
 git clone --branch v2.8.2 https://github.com/matsumotory/ngx_mruby.git
 cd ngx_mruby
 git rev-parse HEAD
+```
+
+With the [GitHub CLI](https://cli.github.com/), check the signature that GitHub
+made for the release. The command prints the commit of the tag, which must be
+the commit that `git rev-parse HEAD` printed:
+
+```sh
+gh release verify v2.8.2 -R matsumotory/ngx_mruby
 ```
 
 The tag selects ngx_mruby's source and its vendored mruby. It does not pin
@@ -363,8 +371,8 @@ If the trial fails, check these before changing configuration:
 Validation of this walkthrough on 2026-12-23: ngx_mruby `v2.8.2`, nginx
 1.31.11 (the upstream `release-1.31.11` git tag, selected through
 `NGINX_SRC_ENV`), in an ubuntu:22.04 container on linux/arm64, with GCC 11.4.0
-and Ruby 3.0.2/rake 13.0.6. The commands of the prerequisites, section 1, the
-first block of 3-A and section 5 were taken from this page and run as written,
+and Ruby 3.0.2/rake 13.0.6. The commands of the prerequisites, the first
+blocks of section 1 and 3-A, and section 5 were taken from this page and run as written,
 as an ordinary user. The static build and `make install`, both HTTP responses
 (status, explicit content type and 16-byte body), configuration validation,
 reload and quit passed. The custom-prefix, direct-nginx, dynamic and custom
@@ -375,6 +383,39 @@ For the full module integration suite, sanitizers and supported test nginx
 versions, see [Testing](../test/README.md). This walkthrough verifies a
 small HTTP example; it does not certify custom modules, TLS, stream,
 performance or a production rollout.
+
+## Upgrading
+
+`nginx -s reload` does not start a new ngx_mruby: the master process keeps the
+nginx binary and the dynamic module that it started with, and its new workers
+run the same code. Stop nginx and start it again:
+
+1. Build the new release and put its files in place. `make install` renames
+   the old binary and module to `*.old` first. When you copy a module
+   yourself, give it another name and rename it with `mv`. Do not copy it over
+   the old file: that changes the code of the running workers, and they crash.
+
+   ```sh
+   cp ngx_http_mruby_module.so /path/to/modules/ngx_http_mruby_module.so.new
+   mv /path/to/modules/ngx_http_mruby_module.so.new /path/to/modules/ngx_http_mruby_module.so
+   nginx -t
+   ```
+
+2. Stop nginx and start it. To replace the running process without closing
+   the listening sockets, follow nginx's
+   [Upgrading Executable on the Fly](https://nginx.org/en/docs/control.html#upgrade)
+   instead. It needs an nginx that was started with its absolute path; check
+   that the new master process runs before you stop the old one.
+3. Read the version that runs from a location such as this one. `nginx -t`
+   does not show it, because it loads the new files in a process of its own.
+
+   ```nginx
+   location = /ngx_mruby_version {
+       allow 127.0.0.1;
+       deny all;
+       mruby_content_handler_code 'Nginx.rputs Nginx.module_version';
+   }
+   ```
 
 ## Playing with an example Docker image
 
