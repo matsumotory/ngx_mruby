@@ -1873,9 +1873,12 @@ static ngx_int_t ngx_http_mruby_run_add_handler(ngx_http_request_t *r, ngx_mrb_s
   ngx_str_t path;
 
   if (ngx_http_map_uri_to_path(r, &path, &root, 0) == NULL) {
-    ngx_log_error(NGX_LOG_ERR, r->connection->log, 0, "%s:%d request_file(%s) map failed", __FUNCTION__, __LINE__,
-                  path.data);
-    return NGX_ERROR;
+    // path is not set: nginx returns NULL before it writes to it, for example
+    // for an alias when the URI was rewritten. 500 is what nginx's static
+    // module answers then.
+    ngx_log_error(NGX_LOG_ERR, r->connection->log, 0, "%s:%d request_file(%V) map failed", __FUNCTION__, __LINE__,
+                  &r->uri);
+    return NGX_HTTP_INTERNAL_SERVER_ERROR;
   }
   if (access((const char *)path.data, F_OK) != 0) {
     ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "%s:%d request_file(%s) not found", __FUNCTION__, __LINE__,
