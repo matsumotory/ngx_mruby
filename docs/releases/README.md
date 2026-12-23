@@ -334,6 +334,16 @@ suffix.
 This catches pull requests merged before this convention, pull requests
 whose author did not follow it, and entries that a review missed.
 
+The installation guide and the examples name a version to install: the tag
+of `git clone --branch` or of `--source-ref`, the name of a tarball, the tag
+of an image. The check raises them to the version that is about to be
+released, in [docs/install](../install/README.md), its Japanese page and
+wherever else `git grep -F <previous version>` finds such a command (release
+notes and sentences about an earlier version stay). This counts as a
+correction. After the tag, `site/scripts/check-reference.mjs` (`npm run
+check` in `site/`) fails on a command of `README.md`, `docs/` or `examples/`
+that installs a v3 version older than the newest v3 tag.
+
 When something needs a correction, a pull request (the check pull request)
 makes it: it adds the missing entries, completes the entries that lack a
 line of the template, creates the Japanese file by translating the English

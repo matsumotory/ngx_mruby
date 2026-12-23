@@ -28,7 +28,7 @@ built, on the Debian and the Alpine image of nginx, for `linux/amd64` and
 
 | Tag | Base image |
 |---|---|
-| `<version>-nginx<nginx>`, for example `3.0.0-rc.1-nginx1.31.11` | `nginx:<nginx>` (Debian) |
+| `<version>-nginx<nginx>`, for example `3.0.0-rc.4-nginx1.31.11` | `nginx:<nginx>` (Debian) |
 | `<version>-nginx<nginx>-alpine` | `nginx:<nginx>-alpine` |
 | `mainline`, `latest` | the newest release on `nginx:mainline` |
 | `stable` | the newest release on `nginx:stable` |
@@ -54,7 +54,7 @@ server {
 EOF
 docker run --rm -d --name ngx-mruby -p 127.0.0.1:8080:80 \
   -v "$PWD/hello.conf:/etc/nginx/conf.d/default.conf:ro" \
-  ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.1-nginx1.31.11
+  ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.4-nginx1.31.11
 curl http://127.0.0.1:8080/hello
 docker rm -f ngx-mruby
 ```
@@ -65,7 +65,7 @@ and libc, and load them in the main context of the configuration:
 
 ```dockerfile
 FROM nginx:1.31.11
-COPY --from=ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.1-nginx1.31.11 \
+COPY --from=ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.4-nginx1.31.11 \
   /usr/lib/nginx/modules/ndk_http_module.so \
   /usr/lib/nginx/modules/ngx_http_mruby_module.so \
   /usr/lib/nginx/modules/
@@ -87,8 +87,8 @@ run, the commit of the release and this repository, and an SPDX SBOM. To
 check them with the GitHub CLI:
 
 ```sh
-gh attestation verify oci://ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.1-nginx1.31.11 \
-  -R matsumotory/ngx_mruby --source-ref refs/tags/v3.0.0-rc.1
+gh attestation verify oci://ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.4-nginx1.31.11 \
+  -R matsumotory/ngx_mruby --source-ref refs/tags/v3.0.0-rc.4
 ```
 
 `dist/Dockerfile` builds the images, and
@@ -165,10 +165,10 @@ at its top lists them with their repositories, commits and licenses.
 Check the tarball before you build it:
 
 ```sh
-gh release download v3.0.0 -R matsumotory/ngx_mruby -p 'ngx_mruby-*.tar.gz'
-gh attestation verify ngx_mruby-3.0.0.tar.gz -R matsumotory/ngx_mruby \
+gh release download v3.0.0-rc.4 -R matsumotory/ngx_mruby -p 'ngx_mruby-*.tar.gz'
+gh attestation verify ngx_mruby-3.0.0-rc.4.tar.gz -R matsumotory/ngx_mruby \
   --signer-workflow matsumotory/ngx_mruby/.github/workflows/tarball.yml
-tar -xzf ngx_mruby-3.0.0.tar.gz && cd ngx_mruby-3.0.0
+tar -xzf ngx_mruby-3.0.0-rc.4.tar.gz && cd ngx_mruby-3.0.0-rc.4
 ```
 
 Then build as in the steps below, from step 3. The tree has no `.git`, so

@@ -18,14 +18,20 @@
 //   (github: 'owner/name' or :github => 'owner/name' as owner/name, mgem:
 //   'name' as name, git: '.../owner/name.git' as owner/name, and
 //   './mrbgems/name' as mrbgems/name); a conf.gem line of another form is
-//   a problem, so that no gem escapes the comparison.
+//   a problem, so that no gem escapes the comparison;
+// - "the commands install the newest release": no command of README.md, of
+//   docs/ (outside docs/releases/, docs/proposals/ and docs/HANDOFF.md) or
+//   of examples/ names a v3 version older than the newest v3 tag of the
+//   repository (lib/release-state.mjs has the forms that it reads).
 //
 //   node scripts/check-reference.mjs [--repo DIR]
 //
-// It needs no build. It exits 1 and lists every problem.
+// It needs no build, only the git tags. It exits 1 and lists every problem.
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseMarkdown } from './lib/markdown.mjs';
+import { newestTagOfMajor, outdatedCommandVersions } from './lib/release-state.mjs';
 import { finish, repoDir } from './lib/site.mjs';
 
 const argv = process.argv.slice(2);
@@ -153,8 +159,21 @@ else {
   for (const g of listed) if (!gems.has(g)) problems.push(`${BUILD}: "Default mrbgems" lists ${g}, which build_config.rb does not build (or names in a comment)`);
 }
 
+// 4. The versions that the commands install
+const git = (...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' });
+const newest = newestTagOfMajor(git('tag', '--list', 'v3.*').split('\n'), 3);
+const NOT_COMMANDS = /^docs\/(releases\/|ja\/releases\/|proposals\/|HANDOFF\.md$)|^docs\/releases$/;
+const guides = git('ls-files', '-z', '--', 'README.md', 'docs', 'examples')
+  .split('\0')
+  .filter((file) => file && !NOT_COMMANDS.test(file));
+for (const file of guides) {
+  for (const { line, version } of outdatedCommandVersions(read(file), newest)) {
+    problems.push(`${file}:${line}: installs ${version}, which is older than the newest release ${newest}`);
+  }
+}
+
 finish(
   'check-reference',
   problems,
-  `${directives.size} directives of the ngx_command_t tables have a heading in ${DIRECTIVES}; ${mentions} mention(s) of mruby_output_filter in docs/, each in a removal note; the ${listed.size} default mrbgems of ${BUILD} are the ${gems.size} conf.gem lines of build_config.rb`,
+  `${directives.size} directives of the ngx_command_t tables have a heading in ${DIRECTIVES}; ${mentions} mention(s) of mruby_output_filter in docs/, each in a removal note; the ${listed.size} default mrbgems of ${BUILD} are the ${gems.size} conf.gem lines of build_config.rb; no command installs a release older than ${newest}`,
 );
