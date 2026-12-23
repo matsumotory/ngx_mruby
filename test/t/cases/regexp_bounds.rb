@@ -36,4 +36,19 @@ t.assert('regexp bounds', 'an expression that ends inside of a character') do
   t.assert_equal [200, 'nil nil'], regexp_bounds('truncated-pattern')
 end
 
+t.assert('regexp bounds', 'a search over the limit of its steps') do
+  code, body = regexp_bounds('over-the-limit')
+  t.assert_equal 200, code
+  lines = body.to_s.split("\n")
+  t.assert_equal 14, lines.size
+  t.assert_equal([], lines.reject { |line| line.end_with?(': RegexpError') })
+  t.assert_equal [200, "gsub: RegexpError\nscan: RegexpError\nsplit: RegexpError\nsub: 16119"], regexp_bounds('one-limit-for-a-call')
+  t.assert_equal [200, "any: RegexpError\natomic: RegexpError\ngroup: RegexpError\nbehind: RegexpError\nnested: RegexpError"], regexp_bounds('other-loops')
+end
+
+t.assert('regexp bounds', 'searches within the limit, and other limits') do
+  t.assert_equal [200, '[20000, 220000, nil, 20000]'], regexp_bounds('within-the-limit')
+  t.assert_equal [200, '["RegexpError", "nil", "ArgumentError", "TypeError", 100000000, 5, 100000000]'], regexp_bounds('step-limit')
+end
+
 t.report
