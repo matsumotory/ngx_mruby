@@ -17,13 +17,14 @@ name: tarball
 #   commit is the target commit of the draft, so the session starts the
 #   run while the head of next is that commit;
 # - "Run workflow" without release: made and built, nothing attached;
-# - a ready pull request to next that changes the files of the build, or
-#   a file that decides what the tarball must carry so that it builds
+# - a ready pull request to next that changes the files of the build, a
+#   file that decides what the tarball must carry so that it builds
 #   without network (the gems of build_config.rb and their lock, the
 #   mrbgem.rake of the gems of mrbgems/, which can add dependencies, and
-#   the files of mruby's build that clone gems and read the lock): the
-#   same, nothing attached. A draft runs nothing, and marking it ready for
-#   review starts the run.
+#   the files of mruby's build that clone gems and read the lock), or
+#   Prism or a gem of another author in mrbgems/, which
+#   dist/vendored_sources.json lists: the same, nothing attached. A draft
+#   runs nothing, and marking it ready for review starts the run.
 #
 # The job make has contents: read only. The job attach, which has the
 # write permissions, does not run on pull_request: the GITHUB_TOKEN of a
@@ -50,9 +51,12 @@ on:
       - 'build_config.rb.lock'
       - 'mrbgems/**/mrbgem.rake'
       - 'mruby/lib/mruby/build/load_gems.rb'
+      - 'mrbgems/mruby-http/**'
+      - 'mrbgems/mruby-onig-regexp/**'
       - 'mruby/lib/mruby/build/command.rb'
       - 'mruby/lib/mruby/lockfile.rb'
 
+      - 'mruby/mrbgems/mruby-compiler/lib/prism/**'
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

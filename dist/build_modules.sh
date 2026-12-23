@@ -61,6 +61,13 @@ ruby -rjson -rfileutils -e '
     next unless b["license_file"]
     dest = File.join(ARGV[0], "licenses", b["license_file"])
     FileUtils.mkdir_p(File.dirname(dest))
-    FileUtils.cp(b["license_file"], dest)
+    if File.file?(b["license_file"])
+      FileUtils.cp(b["license_file"], dest)
+    else
+      # In the archive of the entry (dist/make_tarball.sh).
+      member = b["license_file"].delete_prefix("#{File.dirname(b["path"])}/")
+      system("tar", "-xzOf", b["path"], member, out: dest, err: File::NULL) or
+        abort "build_modules.sh: no #{member} in #{b["path"]}"
+    end
   end' "$out/doc"
 ls -l "$out/modules"

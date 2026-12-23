@@ -1,0 +1,58 @@
+[
+  {
+    "path": "mruby/mrbgems/mruby-compiler/lib/prism",
+    "repository": "https://github.com/ruby/prism",
+    "commit": "c0e37816e97e23e92524a4070e1b99a4025bc63f",
+    "version": "1.9.0",
+    "license": "MIT",
+    "license_file": "mruby/mrbgems/mruby-compiler/lib/prism/LICENSE.md",
+    "linked": true
+  },
+  {
+    "path": "mruby/src/string.c",
+    "repository": "https://github.com/WojciechMula/sse4-strstr",
+    "license": "BSD-2-Clause",
+    "license_file": "mruby/LEGAL",
+    "linked": true
+  },
+  {
+    "path": "mrbgems/mruby-onig-regexp",
+    "repository": "https://github.com/mattn/mruby-onig-regexp",
+    "commit": "4962d7eb42de079f6b3faec4b40560eb2941eeec",
+    "license": "MIT",
+    "license_file": "mrbgems/mruby-onig-regexp/src/mruby_onig_regexp.c",
+    "linked": true
+  },
+  {
+    "path": "mrbgems/mruby-onig-regexp/onigmo-6.2.0.tar.gz",
+    "repository": "https://github.com/mrbgems/Onigmo",
+    "commit": "aecae04baf98c372a10874e2099eb688a5a5d149",
+    "license": "BSD-2-Clause",
+    "license_file": "mrbgems/mruby-onig-regexp/onigmo-6.2.0/COPYING",
+    "linked": true
+  },
+  {
+    "path": "mruby/build/repos/host/mruby-json/src/parson.c",
+    "repository": "https://github.com/kgabis/parson",
+    "license": "MIT",
+    "license_file": "mruby/build/repos/host/mruby-json/src/parson.c",
+    "linked": true
+  },
+  {
+    "path": "mrbgems/mruby-http",
+    "repository": "https://github.com/mattn/mruby-http",
+    "commit": "003c2af0a059c50a3546001860108ff4bf3a2cac",
+    "license": "MIT",
+    "license_file": "mrbgems/mruby-http/README.md",
+    "linked": false
+  },
+  {
+    "path": "mrbgems/mruby-http/src/http_parser.c",
+    "repository": "https://github.com/nodejs/http-parser",
+    "commit": "b89c40dee9817e0ceb53e12937f7609b217278ed",
+    "version": "2.9.4",
+    "license": "MIT",
+    "license_file": "mrbgems/mruby-http/src/http_parser.c",
+    "linked": false
+  }
+]
