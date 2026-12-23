@@ -131,19 +131,32 @@ MRuby::Gem::Specification.new('mruby-onig-regexp') do |spec|
     file "#{dir}/src/mruby_onig_regexp.c" => oniguruma_lib
   end
 
-  if spec.respond_to? :search_package and spec.search_package 'onigmo'
-    spec.cc.defines += ['HAVE_ONIGMO_H']
-    spec.linker.libraries << 'onigmo'
-  elsif spec.respond_to? :search_package and spec.search_package 'oniguruma'
-    spec.cc.defines += ['HAVE_ONIGURUMA_H']
-    spec.linker.libraries << 'onig'
-  elsif build.cc.respond_to? :search_header_path and build.cc.search_header_path 'onigmo.h'
-    spec.cc.defines += ['HAVE_ONIGMO_H']
-    spec.linker.libraries << 'onigmo'
-  elsif build.cc.respond_to? :search_header_path and build.cc.search_header_path 'oniguruma.h'
-    spec.cc.defines += ['HAVE_ONIGURUMA_H']
-    spec.linker.libraries << 'onig'
-  else
-    spec.bundle_onigmo
+  # The library that the machine has for development, when there is one. The
+  # block of a build_config.rb can call bundle_onigmo instead, so this runs
+  # after it.
+  spec.post_user_config do
+    next if @onigmo_bundled
+
+    if spec.search_package 'onigmo'
+      spec.cc.defines += ['HAVE_ONIGMO_H']
+      spec.linker.libraries << 'onigmo'
+    elsif spec.search_package 'oniguruma'
+      spec.cc.defines += ['HAVE_ONIGURUMA_H']
+      spec.linker.libraries << 'onig'
+    elsif build.cc.search_header_path 'onigmo.h'
+      spec.cc.defines += ['HAVE_ONIGMO_H']
+      spec.linker.libraries << 'onigmo'
+    elsif build.cc.search_header_path 'oniguruma.h'
+      spec.cc.defines += ['HAVE_ONIGURUMA_H']
+      spec.linker.libraries << 'onig'
+    else
+      spec.bundle_onigmo
+      next
+    end
+
+    # It does not have the changes of the diffs above.
+    library = spec.linker.libraries.include?('onig') ? 'Oniguruma' : 'Onigmo'
+    $stderr.puts "ngx_mruby: mruby-onig-regexp is built with the #{library} of this machine, without the fixes and " \
+                 "the limit of the steps that the onigmo of mrbgems/mruby-onig-regexp has (docs/install/README.md)"
   end
 end
