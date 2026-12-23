@@ -111,6 +111,7 @@ t.assert('agent reference', 'the proxy answers a request that it does not send o
         '"message":"the request body is not valid JSON with one model"}}'
   t.assert_equal bad, reference('bad_json')
   t.assert_equal bad, reference('duplicate_model')
+  t.assert_equal bad, reference('variant_model')
   t.assert_equal '400|{"type":"error","error":{"type":"invalid_request_error","message":"the request body has no model"}}',
                  reference('no_model')
   t.assert_equal '400|{"error":{"message":"the WebSocket transport is not supported",' \

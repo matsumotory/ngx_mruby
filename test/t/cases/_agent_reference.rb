@@ -268,6 +268,8 @@ def run_agent_reference(nginx)
     wait_for_charge(log, key)
     out "log_#{key}", log_lines(log).find { |line| JSON.parse(line)['id'] == key }
   end
+  # a body whose model appears in another case as well
+  send.call('variant_model', '/v1/messages', team, '{"model":"mock-claude-small","Model":"mock-claude-large"}')
   send.call('left_budget', '/v1/messages', left, MockLLM.request_body(256, model: 'mock-claude-large', stream: true))
 ensure
   mock&.stop

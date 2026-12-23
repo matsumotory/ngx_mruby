@@ -177,10 +177,12 @@ t.assert('guide: pattern matching', 'a request that no pattern matches answers 4
 end
 
 # body_json: a listed model passes and the content handler reads it from the
-# store; a model that is not listed gets 403, and a body that is not JSON 400.
+# store; a model that is not listed gets 403, and a body that is not JSON, or
+# that has the name in another case as well, 400.
 guide_compare(t, 'guide: body_json', 18224, 'guide_body_json.request', 'guide_body_json.response')
 [['{"model":"other-model","messages":[]}', 'HTTP/1.1 403 Forbidden'],
- ['{"model":"claude-opus-5-5",', 'HTTP/1.1 400 Bad Request']].each do |body, expected|
+ ['{"model":"claude-opus-5-5",', 'HTTP/1.1 400 Bad Request'],
+ ['{"model":"claude-opus-5-5","Model":"other-model"}', 'HTTP/1.1 400 Bad Request']].each do |body, expected|
   t.assert('guide: body_json', "#{body} answers #{expected}") do
     status, raw = tcp_client(18224, "POST /v1/messages HTTP/1.1\r\nHost: 127.0.0.1:18224\r\nContent-Type: application/json\r\nContent-Length: #{body.bytesize}\r\nConnection: close\r\n\r\n#{body}")
     got_status, = guide_parse(raw)
@@ -288,6 +290,13 @@ t.assert('guide: guardrail', 'a request that does not ask for a stream gets 400'
       got = guardrail_send(name) { |request| change == :delete ? request.delete('stream') : request['stream'] = value }
       t.assert_equal ['EOF', 'HTTP/1.1 400 Bad Request'], got[0, 2]
     end
+  end
+end
+
+t.assert('guide: guardrail', 'a request that has a checked name in another case as well gets 400') do
+  [['guide_event_stop.request', 'Stream', false], ['guide_event_stop.request', 'N', 2], ['guide_event_phrase.request', 'STREAM', false]].each do |name, key, value|
+    got = guardrail_send(name) { |request| request[key] = value }
+    t.assert_equal ['EOF', 'HTTP/1.1 400 Bad Request'], got[0, 2]
   end
 end
 
