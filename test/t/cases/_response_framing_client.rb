@@ -11,8 +11,8 @@
 # ":KILOBYTES" follows: how much the resident memory of the test nginx (the
 # pid in logs/nginx.pid) grew during the exchange at most.
 #
-# The upstream answers each request with the bytes of ANSWERS for its path and
-# closes the connection.
+# The upstream answers each request with the bytes of ANSWERS for its path, the
+# pieces of an Array one after the other, and closes the connection.
 
 require 'socket'
 
@@ -27,6 +27,7 @@ ANSWERS = {
   '/ok' => "HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\nupstream!",
   '/empty' => "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n",
   '/chunked' => "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n9\r\nupstream!\r\n0\r\n\r\n",
+  '/pieces' => ["HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n", *["5\r\npiece\r\n"] * 20, "0\r\n\r\n"],
   '/not_found' => "HTTP/1.1 404 Nothing Here\r\nContent-Length: 9\r\n\r\nupstream!",
   '/long' => "HTTP/1.1 200 OK\r\nContent-Length: #{LONG.bytesize}\r\n\r\n#{LONG}",
   '/huge' => "HTTP/1.1 200 OK\r\nContent-Length: 200000000\r\n\r\nabc",
@@ -51,10 +52,14 @@ def answer(sock)
   head = +''
   head << sock.readpartial(65_536) until head.include?("\r\n\r\n")
   method, path = head.split(' ', 3)
-  data = ANSWERS.fetch(path)
+  pieces = Array(ANSWERS.fetch(path))
   # a response to HEAD ends at its header
-  data = data[0, data.index("\r\n\r\n") + 4] if method == 'HEAD'
-  sock.write(data)
+  pieces = [pieces[0][0, pieces[0].index("\r\n\r\n") + 4]] if method == 'HEAD'
+  sock.setsockopt(Socket::IPPROTO_TCP, Socket::TCP_NODELAY, 1)
+  pieces.each_with_index do |piece, i|
+    sleep 0.01 if i > 0
+    sock.write(piece)
+  end
 rescue IOError, SystemCallError
   nil
 ensure

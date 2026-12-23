@@ -268,4 +268,18 @@ t.assert('response framing', '/dropped/listing_declined/') do
   t.assert_true body.include?('</html>')
 end
 
+# A body filter on a response without a length: the header filters of nginx
+# run once for the response, not for each piece of its body.
+t.assert('response framing', 'a response without a length in pieces through a body filter') do
+  log = File.join(ENV['NGINX_INSTALL_DIR'], 'logs', 'error.log')
+  count = "grep -c 'http script copy: \"header filters of ' #{log}"
+  before = `#{count}`.to_i
+  line, fields, body = framing_first(t, 'GET', '/passes/pieces')
+  t.assert_equal 'HTTP/1.1 200 OK', line
+  t.assert_equal 'chunked', fields['transfer-encoding']
+  t.assert_equal 'header filters of /passes/pieces', fields['x-pass']
+  t.assert_equal 'piece' * 20, body
+  t.assert_equal 1, `#{count}`.to_i - before
+end
+
 t.report
