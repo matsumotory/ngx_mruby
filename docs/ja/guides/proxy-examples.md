@@ -20,7 +20,7 @@
 location = /v1/responses {
     mruby_enable_read_request_body on;
     mruby_access_handler_code 'AgentProxy.admit(Nginx::Request.new)';
-    proxy_pass $agent_upstream;
+    proxy_pass $agent_upstream$uri$is_args$args;
 }
 ```
 
@@ -45,8 +45,8 @@ route(r, spec['provider'])
 JSONが不正な場合や、文字列のモデル名がない場合は400を返します。未登録のモデル、APIのパスに合わないモデル、キーに許可していないモデルには403を返します。受け付けたリクエストには、受信したクライアントキーの代わりに、転送先用に設定された認証情報を使います。
 
 <nav class="example-sources" aria-label="振り分けの出典">
-<a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/nginx.conf#L115-L119">nginxの設定</a>
-<a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L51-L79">Rubyのソース</a>
+<a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/nginx.conf#L118-L122">nginxの設定</a>
+<a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L55-L83">Rubyのソース</a>
 <a href="https://github.com/matsumotory/ngx_mruby/blob/next/test/t/cases/agent_reference.rb">結合テスト</a>
 </nav>
 
@@ -106,11 +106,11 @@ dict.incr("tokens:#{store[:client]}", total_input + output, BUDGET_PERIOD)
 dict.incr("micro_usd:#{store[:client]}", micro_usd, BUDGET_PERIOD)
 ```
 
-次のリクエストでは、accessハンドラがカウンタを確認します。トークン数か金額の予算に達したキーには429を返します。集計は1ホスト内で、使用量のイベントを取得できたリクエストが対象です。処理中のリクエストによって予算を超える場合があります。金額は設定単価から計算した概算で、プロバイダの請求額ではありません。
+次のリクエストでは、accessハンドラがカウンタを確認します。トークン数か金額の予算に達したキーには429を返します。集計は1ホスト内で、使用量のイベントを取得できたリクエストが対象です。クライアントが最後のイベントの前に閉じたストリームには、それまでに届いた使用量だけを加算します。処理中のリクエストによって予算を超える場合があります。金額は設定単価から計算した概算で、プロバイダの請求額ではありません。
 
 <nav class="example-sources" aria-label="集計の出典">
 <a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/nginx.conf">nginxの設定</a>
-<a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L193-L196">Rubyのソース</a>
+<a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L197-L200">Rubyのソース</a>
 <a href="https://github.com/matsumotory/ngx_mruby/blob/next/test/t/cases/agent_reference.rb">結合テスト</a>
 </nav>
 

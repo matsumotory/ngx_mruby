@@ -8,7 +8,7 @@ v2系の`Nginx::Async::HTTP.sub_request`は、locationとクエリを受け取�
 
 ## サンプル
 
-`/documents/`のaccessハンドラは、リクエストごとに、Bearerトークンが有効かを認可サーバーのトークンイントロスペクションのエンドポイント([RFC 7662](https://www.rfc-editor.org/rfc/rfc7662))に尋ねます。トークンを入れたフォームを、ゲートウェイの資格情報を`Authorization`に付けて`POST`で送ります。トークンが有効なら、トークンの`sub`を`X-Subject`に入れ、トークンは外して、リクエストをAPIへ送ります。
+`/documents/`のaccessハンドラは、リクエストごとに、Bearerトークンが有効かを認可サーバーのトークンイントロスペクションのエンドポイント([RFC 7662](https://www.rfc-editor.org/rfc/rfc7662))に尋ねます。トークンを入れたフォームを、ゲートウェイの資格情報を`Authorization`に付けて`POST`で送ります。トークンが有効で、`aud`がこのAPIを指し、scopeの`documents`を持っていれば、トークンの`sub`を`X-Subject`に入れ、トークンは外して、リクエストをAPIへ送ります。
 
 ```sample
 label: development
@@ -22,7 +22,7 @@ response: test/html/guide_http_api.response
 
 テストでは、認可サーバーとAPIの代わりに、18278番ポートのserverが応答します。本物の認可サーバーを使うテストはありません。テストケースは、トークンと資格情報を実行時に作り、`ACCESS_TOKEN`をトークンに置き換えてリクエストを送り、応答を上のレスポンスと比べます。同じ設定で、次のことも確かめます。
 
-- Bearerトークンの無いリクエストには、401と`WWW-Authenticate: Bearer realm="documents"`を返します。有効でないトークンには、これに`error="invalid_token"`を加えて返します。
+- Bearerトークンの無いリクエストには、401と`WWW-Authenticate: Bearer realm="documents"`を返します。有効でないトークンと、`aud`がこのAPIを指さないトークンには、これに`error="invalid_token"`を加えて返します。scopeの無いトークンには、403と`error="insufficient_scope"`を返します。
 - `&`、`=`、`+`を含むトークンは、エスケープされ、フォームの1つの項目として認可サーバーに届きます。
 - 認可サーバーがゲートウェイの資格情報を拒否したときや、JSONでない応答を返したときは、クライアントに503を返し、リクエストをAPIへ送りません。有効なトークンでも、`sub`が無いか空のとき、文字列でないとき、制御文字を含むときは、同じく503を返します。
 
@@ -30,6 +30,7 @@ response: test/html/guide_http_api.response
 
 - ボディに入れる値はエスケープします。フォームには`Nginx::Utils.encode_parameters`、JSONには`JSON.generate`を使います。ヘッダの値にCRやLFなどの制御文字があると、何も送らないうちに`ArgumentError`になります。
 - ボディを読む前に`status`を確かめます。サービスに接続できないときや、時間内に応答が無いときは、例外ではなく、502か504と空のボディになります。そのときクライアントに何を返すかを決めておきます。サンプルは、リクエストを通しません。
+- トークンが有効かだけでなく、だれに向けたものかも確かめます。認可サーバーは多くのサービスのトークンを発行するので、`active`だけを見ると、ほかのサービスのトークンも通ります。`aud`の比較を省けるのは、認可サーバーが`aud`を返さず、自分のサービスに向けたものでないトークンに`"active": false`を返す設定のときだけです([RFC 7662の4節](https://www.rfc-editor.org/rfc/rfc7662#section-4))。
 - 応答の値を次のリクエストのヘッダに入れるときは、先に値を確かめます。`proxy_set_header`は変数の値をそのまま書くため、`sub`に制御文字があると`X-Subject`の行が途中で終わることがあり、`sub`が空だと、だれのリクエストかがAPIに伝わりません。
 - タイムアウトは、サービスのlocationに設定します。クライアントは、サービスの応答を待ち、その後でAPIの応答を待ちます。
 - メモリの1ページより大きい応答を受け取るには、サンプルのように`subrequest_output_buffer_size`を大きくします。1MBより大きいボディを送るには、`client_max_body_size`を大きくします。どちらもサービスのlocationに書きます。
