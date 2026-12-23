@@ -2563,6 +2563,41 @@ static ngx_flag_t ngx_http_mruby_starts_tunnel(ngx_http_request_t *r)
 }
 
 /*
+ * Answers with the status that the code of an mruby header filter set in place
+ * of the one after which nginx would connect the client with the upstream. The
+ * response has the headers of the header filter and an empty body, for which
+ * the body filter does not run, and the connection closes after it: nothing of
+ * the upstream follows the header, and no later request goes to the upstream.
+ * For a result above NGX_OK, ngx_http_upstream_send_response ends the request
+ * to the upstream instead of connecting the two, and ngx_http_finalize_request
+ * takes NGX_HTTP_OK as the end of a request that is answered, as from the
+ * access phase.
+ */
+static ngx_int_t ngx_http_mruby_refuse_tunnel(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx)
+{
+  ngx_int_t rc;
+
+  r->keepalive = 0;
+  r->allow_ranges = 0;
+  ngx_http_clear_content_length(r);
+  r->headers_out.content_length_n = 0;
+  ctx->phase = NGX_HTTP_MRUBY_FILTER_PASS;
+
+  rc = ngx_http_next_header_filter(r);
+  if (rc == NGX_ERROR || rc > NGX_OK) {
+    return NGX_ERROR;
+  }
+
+  // Not ngx_http_next_body_filter, which is not set when the configuration
+  // has no body filter.
+  if (!r->header_only && ngx_http_send_special(r, NGX_HTTP_LAST) == NGX_ERROR) {
+    return NGX_ERROR;
+  }
+
+  return NGX_HTTP_OK;
+}
+
+/*
  * Whether the header goes on at once in a location with an mruby body filter,
  * because the body filter gets no body for it to wait for:
  * - nginx sends the header alone, and calls no body filter (r->header_only is
@@ -2603,6 +2638,10 @@ static ngx_int_t ngx_http_mruby_header_filter_send(ngx_http_request_t *r, ngx_ht
 
   if (ctx->filter_redirect != NULL) {
     return ngx_mrb_filter_redirect_start(r, ctx, NGX_HTTP_MRUBY_HANDLER_HEADER_FILTER);
+  }
+
+  if (ngx_http_mruby_starts_tunnel(r) && r->headers_out.status != r->upstream->headers_in.status_n) {
+    return ngx_http_mruby_refuse_tunnel(r, ctx);
   }
 
   if (mlcf->body_filter_handler != NULL) {
