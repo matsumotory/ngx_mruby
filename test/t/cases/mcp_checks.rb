@@ -992,6 +992,26 @@ t.assert('mcp checks: tools', 'a tool with marks in more than 8 objects is not v
   t.assert_equal [403, -31007, 'The definition of the tool is not valid'], checks_refusal(checks_call('objects', 'objects-9', path: '/pin'))
 end
 
+# An Integer can have more digits than a Float, and a server can read the header
+# up to its first ".".
+t.assert('mcp checks: tools', 'the header of an Integer has all of its digits, and no fraction but zeros') do
+  tool = { 'name' => 'account', 'inputSchema' => { 'type' => 'object', 'properties' => { 'id' => { 'type' => 'integer', 'x-mcp-header' => 'Id' } } } }
+  checks_set('list integers', checks_tools(tool))
+  t.assert_equal 200, checks_list('integers', path: '/pin')[:status]
+  {
+    200 => [['5', 5], ['5.0', 5], ['5.000', 5], ['-5.0', -5], ['0', 0], ['0.0', 0], ['-0.0', 0], ['9007199254740991.0', 9007199254740991],
+            ['9007199254740993', 9007199254740993]],
+    400 => [['5.99999999999999999999', 6], ['5.00000000000000000001', 5], ['5.0.9', 5], ['5.0.0', 5], ['5.-7', 5], ['5.', 5], ['05.0', 5], ['5.1', 5],
+            ['.', 0], ['-.', 0], ['.0', 0], ['-0.1', 0], ['9007199254740992.0', 9007199254740993], ['100000000000000001.0', 100000000000000000]],
+  }.each do |status, values|
+    values.each do |header, value|
+      res = checks_call('integers', 'account', { 'id' => value }, path: '/pin', headers: { 'Mcp-Param-Id' => header })
+      expected = status == 200 ? [200] : [400, -32020, 'Header mismatch: the header Mcp-Param-Id does not match the body']
+      t.assert_equal [header, value, *expected], [header, value, *checks_refusal(res)]
+    end
+  end
+end
+
 t.assert('mcp checks: tools', 'the value of a mark whose name appears twice, or in another case, is refused') do
   tool = { 'name' => 'nested', 'inputSchema' => { 'type' => 'object', 'properties' =>
     checks_marked('one').merge('in' => { 'type' => 'object', 'properties' => checks_marked('two', 'three') }) } }
