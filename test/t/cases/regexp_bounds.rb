@@ -32,4 +32,8 @@ t.assert('regexp bounds', 'String#split of a String with a NUL') do
   t.assert_equal [200, '[[97, 0, 98], [99, 0]] 3'], regexp_bounds('nul')
 end
 
+t.assert('regexp bounds', 'an expression that ends inside of a character') do
+  t.assert_equal [200, 'nil nil'], regexp_bounds('truncated-pattern')
+end
+
 t.report
