@@ -1489,6 +1489,7 @@ Nginx.rputs hout["X-Remove-Header"] #=> nil
 Nginx::Filter class is designed to be used in the output body handlers.
 Before the body filter has read the body, `Nginx::Filter#body` returns an empty string: in a content handler, as before, and in a header filter (since 2.7.1).
 Outside an output body filter, `Nginx::Filter#body=` and `#output` raise a `RuntimeError` (since 2.7.1).
+A response without a known length, such as a chunked one, does not run the body filter; see [the directives](../directives/README.md#mruby_output_body_filter-mruby_output_body_filter_code-mruby_output_header_filter-and-mruby_output_header_filter_code).
 
 __Notice__: You can *NOT* use `Nginx.rputs` and `Nginx.echo` in the output header and body handlers
 (`mruby_output_header_filter`, `mruby_output_body_filter` and their `_code` forms).
@@ -1661,6 +1662,7 @@ u.server = "127.0.0.1:8080"                   #=> 127.0.0.1:8080
 
 Sleeps in non-blocking way.
 It's currently supported in the set, rewrite, access and content handlers.
+nginx applies `limit_conn` and `limit_req` after the rewrite phase and before the access phase. While a handler that runs before them (`mruby_set`, post-read, server rewrite or rewrite) waits here or in `Nginx::Async::HTTP.sub_request`, `limit_conn` does not count the request, and `limit_req` rejects it only after the wait. To limit how many requests of a client wait, wait in an access or content handler and set `limit_conn` for its location.
 In a content handler (`mruby_content_handler*`) nginx waits for the handler since 2.7.3: the code after the sleep runs, and the request gets the response that the handler writes or the status that it returns. Up to 2.7.2 the request ended at the sleep without a response (see "Known limitations" in [the 2.7.1 release notes](../releases/v2.7.1.md#known-limitations)).
 A content handler that runs in the location that `Nginx.redirect` runs from Ruby code still ends the request at the sleep, because the handler that called `Nginx.redirect` goes on after the call and may answer the request itself.
 After `Nginx::Async.sleep`, a `Nginx::Async::HTTP.sub_request` in the same rewrite or access handler can be followed by `Nginx.return Nginx::DECLINED` to let a later phase answer (since 2.7.6), but writing the response with `Nginx.rputs` or `Nginx.echo` after it raises a `RuntimeError` (since 2.7.18); in a content handler the subrequest itself raises (since 2.7.3). See [Nginx::Async::HTTP#sub_request](#nginxasynchttpsub_requestlocation-string_or_hashnil).
@@ -1686,7 +1688,8 @@ Nginx::Async.sleep 3000    # Sleep 3000 millisec
 
 Sends a sub request in non-blocking way. The location must be a String; a non-String raises `TypeError`. The subrequest is a GET that carries no request body and no Content-Length, whatever the client sent, so an upstream that the subrequest's location proxies to receives neither (since 2.8.2).
 A query given as a String that contains a CR, an LF or a NUL raises `ArgumentError` (since 2.8.2); a query given as a Hash is URL-encoded.
-It's currently supported in the `set`, `rewrite` and `access` handlers.
+It's currently supported in the `set`, `rewrite` and `access` handlers. [Nginx::Async#sleep](#nginxasyncsleepmsec) says when `limit_conn` and `limit_req` count a request that waits.
+nginx does not run the access checks of the location in the subrequest, so do not take the location from client input (see [mruby_access_handler](../directives/README.md#mruby_access_handler-and-mruby_access_handler_code)).
 In a content handler that has waited in `Nginx::Async.sleep`, it raises a `RuntimeError` (since 2.7.3), because nginx would not finish the request after the subrequest.
 In a rewrite or access handler that has waited in `Nginx::Async.sleep`, the subrequest is allowed and the handler can return `Nginx::DECLINED` after it to let a later phase answer (since 2.7.6); writing the response with `Nginx.rputs` or `Nginx.echo` after it instead raises a `RuntimeError` (since 2.7.18), because nginx would otherwise run the handler again when the subrequest ends. The 3.0 line writes the response there.
 Like `Nginx::Async.sleep`, it raises a `RuntimeError` in a log handler and in
@@ -2061,4 +2064,21 @@ Once the code has resumed and the session reaches `proxy_pass`, nginx handles su
 ```ruby
 # sleep 3000 millisec
 Nginx::Stream::Async.sleep 3000
+```
+
+A UDP session holds one of the `worker_connections` while its code waits, and two while `proxy_pass` waits for the upstream; the HTTP connections of the worker need them too. A sender can forge the source address of a datagram, so limit the sessions of the whole server with `limit_conn`, not those of each address:
+
+```nginx
+stream {
+    limit_conn_zone $server_port zone=udp_wait:1m;
+
+    server {
+        listen 12345 udp;
+        limit_conn udp_wait 200;
+        mruby_stream_code 'Nginx::Stream::Async.sleep 100';
+        proxy_pass 127.0.0.1:12346;
+        proxy_responses 1;
+        proxy_timeout 1s;
+    }
+}
 ```
