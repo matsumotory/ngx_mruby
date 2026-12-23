@@ -937,12 +937,24 @@ static void ngx_mrb_filter_redirect_event(ngx_event_t *ev)
  * of nginx ends there; after a body filter,
  * ngx_mrb_filter_redirect_drop_body takes the rest. The posted event runs
  * after the event of nginx that this call is part of.
+ *
+ * When a filter of nginx made the response in place of another one, such as
+ * the 412 for If-Match, ngx_http_filter_finalize_request turns the NGX_OK of
+ * the filters into an error, which ends the request at once. It gives NGX_AGAIN
+ * on, with which nginx keeps the request as for a response that is not written
+ * yet. r->filter_finalize would close the connection after the target.
  */
 ngx_int_t ngx_mrb_filter_redirect_start(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx,
                                         ngx_http_mruby_handler_kind_t kind)
 {
   ngx_mrb_filter_redirect_t *redirect = ctx->filter_redirect;
   ngx_http_upstream_t *u = r->upstream;
+  ngx_int_t rc = NGX_OK;
+
+  if (r->filter_finalize) {
+    r->filter_finalize = 0;
+    rc = NGX_AGAIN;
+  }
 
   // nginx sets header_only for some subrequests before they run
   // (auth_request)
@@ -974,7 +986,7 @@ ngx_int_t ngx_mrb_filter_redirect_start(ngx_http_request_t *r, ngx_http_mruby_ct
 
   ngx_post_event(&redirect->event, &ngx_posted_events);
 
-  return NGX_OK;
+  return rc;
 }
 
 // The rest of a response that ngx_mrb_filter_redirect_start has ended: the
