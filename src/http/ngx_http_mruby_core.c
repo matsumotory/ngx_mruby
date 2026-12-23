@@ -357,12 +357,12 @@ ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ct
     // A header filter can refuse the response while it sends the header,
     // before the header goes out, by returning an error from
     // ngx_http_send_header. Drop this handler's output and give the result to
-    // the phase, as ngx_mrb_send_empty_body does: nginx then sends its own
-    // response for the status, which error_page can replace, or closes the
-    // connection for an error, so the output does not reach the client without
-    // a header. Content-Length loses the length of the dropped output
-    // (chain->content_length_n held it before the output was added), and the
-    // chain is not left for a later handler of the request to send.
+    // the phase: nginx then sends its own response for the status, which
+    // error_page can replace, or closes the connection for an error, so the
+    // output does not reach the client without a header. Content-Length loses
+    // the length of the dropped output (chain->content_length_n held it before
+    // the output was added), and the chain is not left for a later handler of
+    // the request to send.
     if ((rc == NGX_ERROR || rc > NGX_OK) && !r->header_sent) {
       r->headers_out.content_length_n = chain->content_length_n;
       ctx->rputs_chain = NULL;
@@ -413,6 +413,15 @@ ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ct
     // handler gets, has $~, Regexp.last_match and $? that the handlers left.
     ngx_mrb_match_state_move(&ctx->match_state, next != NULL ? &next->match_state : NULL, r, r->uri_changes);
     ngx_http_set_ctx(r, next, ngx_http_mruby_module);
+
+    // When a header filter sent another response, the phase gets the error, as
+    // from nginx's own handlers: after NGX_OK, ngx_http_finalize_request would
+    // mark the connection as failed, and nginx would end the stream of HTTP/3
+    // with a reset and TLS without a close_notify alert.
+    if (rc == NGX_ERROR && r->filter_finalize) {
+      return NGX_ERROR;
+    }
+
     rc = NGX_OK;
   } else {
     rc = r->headers_out.status;
