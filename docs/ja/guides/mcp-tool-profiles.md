@@ -10,7 +10,7 @@ v2系のボディフィルタがレスポンスを置き換えられるのは、
 
 - [`Nginx::MCP::Policy`](../../class_and_method/README.md#nginxmcppolicy)は、プロファイルごとのツールを持ちます。一覧に載せるツールも、呼び出しの可否も、同じオブジェクトで決めます。`#allow?`で一覧に載せるツールを選び、`#check`で、それ以外のツールの`tools/call`を403とJSON-RPCのエラー-31006で拒否します。
 - [`method:`、`body:`、`headers:`を渡した`sub_request`](../../class_and_method/README.md#the-options-of-sub_request)で、accessハンドラからサービスに一覧を問い合わせます。chunkedかどうかなどの送り方によらず、クライアントに何かを返す前に、ハンドラがレスポンス全体を受け取ります。そのため、読めないレスポンスはクライアントに渡さず、エラーを返せます。
-- [`Nginx::Signature::JWT`](../../class_and_method/README.md#nginxsignaturejwt)は、アクセストークンをゲートウェイで検証します。プロファイルは、クライアントが書いたヘッダではなく、検証したトークンのクレームから決めます。
+- [`Nginx::Signature::JWT`](../../class_and_method/README.md#nginxsignaturejwt)は、アクセストークンをゲートウェイで検証します。プロファイルは、クライアントが書いたヘッダではなく、ルートか、検証したトークンのクレームから決めます。
 - [`Nginx::MCP::Cache`](../../class_and_method/README.md#nginxmcpcache)は、サービスが返した一覧をそのままの形で、サービスが許した時間だけ[shared dict](../../directives/README.md#mruby_shared_dict)に置きます。shared dictは、nginxの共有メモリに置くキーバリューストアで、すべてのワーカーが読み書きできます。ツールは、キャッシュから読んだ後に、リクエストごとに選びます。
 
 ## サンプル

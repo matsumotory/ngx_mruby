@@ -31,8 +31,8 @@ client has to come from another service.
   whole answer before the client gets anything, whatever its framing, so an
   answer that it cannot read is refused and not passed on.
 - [`Nginx::Signature::JWT`](../class_and_method/README.md#nginxsignaturejwt)
-  verifies the access token in the gateway. The profile comes from a claim of
-  a good token, and not from a header that the client writes.
+  verifies the access token in the gateway. The profile comes from the route or
+  from a claim of a good token, and not from a header that the client writes.
 - [`Nginx::MCP::Cache`](../class_and_method/README.md#nginxmcpcache) keeps the
   list in a [shared dictionary](../directives/README.md#mruby_shared_dict) as
   the service gave it, for as long as the service allows. The handler selects
