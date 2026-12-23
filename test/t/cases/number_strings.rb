@@ -1,0 +1,31 @@
+# The numbers that a script reads from a String.
+# Config: test/conf/conf.d/145-numbers.conf (port 18315), script:
+# test/html/number_strings.rb.
+
+t = SimpleTest.new "ngx_mruby test: numbers in Strings"
+
+def number_strings_get(path)
+  status, raw = tcp_client(18315, "GET #{path} HTTP/1.0\r\nHost: localhost\r\n\r\n")
+  [status, raw.split("\r\n\r\n", 2)[1].to_s]
+end
+
+t.assert('number-strings', 'to_i, hex and oct give the number that the digits stand for') do
+  status, body = number_strings_get('/to_i')
+  t.assert_equal 'EOF', status
+  t.assert_equal (['true'] * 14 + ['0', '0']).join(','), body
+end
+
+[[16, 128, 16], [8, 128, 16], [10, 512, 8]].each do |base, thousands, part|
+  t.assert('number-strings', "the time of to_i(#{base}) for #{thousands}000 digits") do
+    status, body = number_strings_get("/digits?#{base},#{thousands}")
+    t.assert_equal 'EOF', status
+    whole, pieces, right = body.split(',')
+    t.assert_equal 'true', right
+    # The limit is a multiple of the time for the pieces, with room for the
+    # noise of a busy machine.
+    limit = pieces.to_f * thousands / part + 100
+    t.assert_true whole.to_f <= limit, "#{whole} ms, limit #{limit} ms (in pieces: #{pieces} ms)"
+  end
+end
+
+t.report
