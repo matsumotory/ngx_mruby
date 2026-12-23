@@ -19,6 +19,8 @@ const scenes = [['route', route], ['budget', budget], ['tools', tools]].map(([na
 // gzip of the page does the rest.
 const motion = `{\n${[geom, play].join('\n').split('\n').map((line) => line.trim()).filter((line) => line && !line.startsWith('//') && !line.startsWith('export ')).join('\n')}\n}`;
 const phrases = t.prompt.split('|');
+const icon = (name, path) => `<svg class="icon icon-${name}" viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`;
+const ICONS = icon('copy', '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4V4h11v1"/>') + icon('done', '<path d="m5 13 5 5 9-11"/>');
 ---
 
 <div class="home">
@@ -27,8 +29,7 @@ const phrases = t.prompt.split('|');
     <div class="home-wrap">
       <div class="home-actions">
         <button type="button" class="button" data-copy="home-prompt" data-shown="home-shown">
-          <svg class="icon icon-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15H4V4h11v1" /></svg>
-          <svg class="icon icon-done" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 5 5 9-11" /></svg>
+          <Fragment set:html={ICONS} />
           <span>{t.copy}</span>
         </button>
         <a class="button copy-link" href="#agent">{t.copy}</a>
@@ -52,8 +53,7 @@ const phrases = t.prompt.split('|');
       <div class="home-box">
         <p class="home-prompt" id="home-prompt" tabindex="-1">{phrases.map((phrase, i) => <>{i > 0 && <wbr />}{phrase}</>)}</p>
         <button type="button" class="button" data-copy="home-prompt">
-          <svg class="icon icon-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15H4V4h11v1" /></svg>
-          <svg class="icon icon-done" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 5 5 9-11" /></svg>
+          <Fragment set:html={ICONS} />
           <span>{t.copy}</span>
         </button>
       </div>
@@ -64,8 +64,7 @@ const phrases = t.prompt.split('|');
     <div class="home-command">
       <code id="home-command" tabindex="-1">{COMMAND.map((line, i) => <span class="command-line">{i > 0 && ' '}{line.split(/(--\w+)/).map((part) => part.startsWith('--') ? <span class="option">{part}</span> : part.split(/(?<=\/)(?=\w)/).map((piece, j) => <>{j > 0 && <wbr />}{piece}</>))}</span>)}</code>
       <button type="button" data-copy="home-command" aria-label={t.copyCommand}>
-        <svg class="icon icon-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15H4V4h11v1" /></svg>
-        <svg class="icon icon-done" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 5 5 9-11" /></svg>
+        <Fragment set:html={ICONS} />
       </button>
     </div>
     <a class="home-next" href={`${prefix}/guides/agent-proxy/#${t.nextAnchor}`}>{t.next}</a>

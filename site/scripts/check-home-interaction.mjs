@@ -357,12 +357,14 @@ try {
             await page.evaluate(() => document.fonts.ready);
             await checkLayout(page, phone);
             await checkCopy(page, engine);
+            // Read before the page is left: WebKit reports the prefetches of
+            // Astro that a navigation ends as errors.
+            assert.deepEqual(errors, [], 'no page exception');
             if (reduced) {
               await page.goto(server.url + route);
               await checkGuide(page, route, copy);
             }
             if (colorScheme === 'light' && reduced) await followLinks(page, route);
-            assert.deepEqual(errors, [], 'no page exception');
             states++;
           } catch (error) {
             await failed(`${engine.name()} ${route} ${viewport.width}px ${colorScheme} ${reducedMotion}`, page, error);
