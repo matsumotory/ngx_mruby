@@ -51,6 +51,30 @@ t.assert('request URI', 'nginx selects the location of a URI after uri=') do
   t.assert_equal '/base/page.txt', request_uri_get('/last_px/x')[2]
 end
 
+t.assert('request URI', 'a location inside a location with an alias uses the alias for a URI of the outer one') do
+  page = ['EOF', 'HTTP/1.1 200 OK', "page in pub\n"]
+  t.assert_equal page, request_uri_get('/outer/page.txt')
+  t.assert_equal page, request_uri_get('/outer/regex/page.txt')
+  t.assert_equal page, request_uri_get('/outer/regex_twice/page.txt')
+  t.assert_equal page, request_uri_get('/outer/regex_if/page.txt')
+  t.assert_equal page, request_uri_get('/outer/regex_if/page.txt?block=1')
+  t.assert_equal page, request_uri_get('/outer/prefix/page.txt')
+  file = '/request_uri/pub/page.txt'
+  t.assert_equal file, request_uri_get('/outer/filename/page.txt')[2].to_s[-file.size, file.size]
+end
+
+t.assert('request URI', 'a location inside a location with an alias does not use it for another URI') do
+  ['/outer/regex_out/page.txt', '/outer/prefix_out/page.txt'].each do |path|
+    t.assert_equal 'HTTP/1.1 500 Internal Server Error', request_uri_get(path)[1]
+  end
+end
+
+t.assert('request URI', 'proxy_pass uses its own location inside a location with an alias') do
+  t.assert_equal '/base/page', request_uri_get('/outer/px/v1/page?from=/v1')[2].split('?')[0]
+  t.assert_equal '/outer/page', request_uri_get('/outer/px/page?from=/px')[2].split('?')[0]
+  t.assert_equal '/page', request_uri_get('/outer/px/page?from=/outer/px')[2].split('?')[0]
+end
+
 t.assert('request URI', 'the alias of a location with a regular expression does not depend on uri=') do
   t.assert_equal ['EOF', 'HTTP/1.1 200 OK', "page in pub\n"], request_uri_get('/regex/page.txt')
 end
