@@ -2217,7 +2217,8 @@ static ngx_int_t ngx_http_mruby_body_filter_handler_inner(ngx_http_request_t *r,
   }
   // The response is already framed and sent once r->header_sent is set, which
   // the header of a location with a body filter reaches only through
-  // ngx_mrb_finalize_body_filter (the mruby header filter holds it until then).
+  // ngx_mrb_finalize_body_filter (the mruby header filter holds it until then,
+  // or marks a ctx whose header goes on at once with PASS).
   // So r->header_sent is 0 on every legitimate first or read-continuation call
   // and 1 only on a spurious later call with a fresh ctx: the empty last buffer
   // that an upstream's ngx_http_send_special sends after the body, when an
@@ -2412,18 +2413,31 @@ static void ngx_http_mruby_reconcile_content_length(ngx_http_request_t *r, ngx_h
 }
 
 /*
+ * Whether the header goes on at once in a location with an mruby body filter,
+ * because the body filter gets no body for it to wait for: nginx sends the
+ * header alone, and calls no body filter (r->header_only is set before the
+ * header: the response of the dav module to PUT, the subrequests of
+ * auth_request). The body filter does not run for these responses.
+ */
+static ngx_flag_t ngx_http_mruby_header_goes_first(ngx_http_request_t *r)
+{
+  return r->header_only;
+}
+
+/*
  * Passes the header on after the code of an mruby header filter has run,
  * unless an mruby body filter is configured too. The body filter can change
  * the length of the body, so the header then waits, as it does in a location
  * with only a body filter (ngx_http_mruby_header_filter), and
  * ngx_mrb_finalize_body_filter sends it with the length of the body that the
  * body filter produced; ngx_http_mruby_body_filter sends it for a response
- * without a known length. The changes that the header filter code made to
- * headers_out go out with it. A response that ends at that header (HEAD, 204,
- * 304: nginx sets r->header_only) returns the result of sending it, as
- * ngx_mrb_finalize_body_filter does: nginx's handler then sends no body, as
- * it does after r->header_only, and keeps the connection for the next
- * request. A status that a filter of nginx answers instead of sending the
+ * without a known length. A header that the body filter gets no body for goes
+ * on at once (ngx_http_mruby_header_goes_first). The changes that the header
+ * filter code made to headers_out go out with it. A response that ends at that
+ * header (HEAD, 204, 304: nginx sets r->header_only) returns the result of
+ * sending it, as ngx_mrb_finalize_body_filter does: nginx's handler then sends
+ * no body, as it does after r->header_only, and keeps the connection for the
+ * next request. A status that a filter of nginx answers instead of sending the
  * header, such as the 416 of the range filter, goes back to the caller of
  * ngx_http_send_header, which makes the response for it.
  *
@@ -2435,26 +2449,25 @@ static void ngx_http_mruby_reconcile_content_length(ngx_http_request_t *r, ngx_h
  */
 static ngx_int_t ngx_http_mruby_header_filter_send(ngx_http_request_t *r, ngx_http_mruby_loc_conf_t *mlcf, ngx_int_t rc)
 {
-  if (rc != NGX_OK && !(r->background && r->header_only)) {
-    ngx_http_mruby_ctx_t *ctx = ngx_mrb_http_get_module_ctx(NULL, r);
+  ngx_http_mruby_ctx_t *ctx = ngx_mrb_http_get_module_ctx(NULL, r);
 
-    if (ctx == NULL) {
-      return NGX_ERROR;
-    }
+  if (ctx == NULL) {
+    return NGX_ERROR;
+  }
+
+  if (rc != NGX_OK && !(r->background && r->header_only)) {
     ngx_http_mruby_filter_stop(r, ctx);
     return NGX_HTTP_INTERNAL_SERVER_ERROR;
   }
 
   if (mlcf->body_filter_handler != NULL) {
-    return NGX_OK;
+    if (!ngx_http_mruby_header_goes_first(r)) {
+      return NGX_OK;
+    }
+    ctx->phase = NGX_HTTP_MRUBY_FILTER_PASS;
   }
 
-  {
-    ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
-    if (ctx != NULL) {
-      ngx_http_mruby_reconcile_content_length(r, ctx);
-    }
-  }
+  ngx_http_mruby_reconcile_content_length(r, ctx);
 
   return ngx_http_next_header_filter(r);
 }
@@ -2538,7 +2551,7 @@ static ngx_int_t ngx_http_mruby_header_filter(ngx_http_request_t *r)
   cln->data = ctx;
 
   if (mlcf->header_filter_handler == NULL) {
-    return NGX_OK;
+    return ngx_http_mruby_header_filter_send(r, mlcf, NGX_OK);
   }
 
   rc = mlcf->header_filter_handler(r);
