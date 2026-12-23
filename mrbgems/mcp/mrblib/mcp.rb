@@ -202,10 +202,12 @@ class Nginx
         v = Nginx::Var.new
         return if v.upstream_status.to_s.empty?
 
-        # Only an answer of the backend with 200 changes the records of the
-        # pinning: a 502 of nginx or another status changes none of them.
+        status = v.status.to_s
+        # Only an answer of the backend with a status of success changes the
+        # records of the pinning: a 502 of nginx or another status, which a
+        # client takes for an error, changes none of them.
         pin = store[STORE_PIN]
-        pin = nil unless v.status.to_s == '200'
+        pin = nil unless status.start_with?('2')
         body = Nginx::Filter::Body.new
         # #data would copy the body into a Ruby String: the JSON path reads
         # the kept bytes with #json, which raises RuntimeError for a body that
@@ -217,41 +219,48 @@ class Nginx
           end
           return
         end
-        state = store[STORE_CACHE]
-        unreadable = false
-        message = begin
-                    if r.content_type.to_s.start_with?('text/event-stream')
-                      # nil when the reader could not keep the body; a
-                      # stream without the response changes no record of
-                      # the pinning
-                      data = body.data
-                      unreadable = data.nil?
-                      data && sse_message(data, req.id)
-                    else
-                      # The result is read whole only for an answer that the
-                      # cache may keep or the pinning reads: a JSON-RPC
-                      # response without an error has a result.
-                      error = body.json('error')
-                      { 'error' => error, 'result' => state || pin ? body.json('result') : error.nil? && {} }
-                    end
-                  rescue Nginx::JSONError, ArgumentError, RuntimeError
-                    unreadable = true
-                    nil
-                  end
-        unless message.is_a?(Hash)
-          store[STORE_RESULT] = 'unread'
-          Pin.unread(pin, 'it is not JSON') if pin && unreadable
-          return
+
+        # The response, for the log and the cache; the results that the
+        # pinning compares, and what it could not read.
+        message = nil
+        results = []
+        unread = nil
+        if r.content_type.to_s.downcase.start_with?('text/event-stream')
+          # nil when the reader could not keep the body
+          data = body.data
+          if data.nil?
+            unread = 'the body reader could not keep it'
+          elsif pin
+            message, results, unread = read_events(data, req.id)
+          else
+            message = sse_message(data, req.id)
+          end
+        else
+          begin
+            # The result is read whole only for an answer that the cache may
+            # keep or the pinning reads: a JSON-RPC response without an error
+            # has a result.
+            error = body.json('error', reject_case_variants: true)
+            result = pin || store[STORE_CACHE] ? body.json('result', reject_case_variants: true) : error.nil? && {}
+            message = { 'error' => error, 'result' => result }
+            results << result
+            unread = 'it is an array' if pin && error.nil? && result.nil? && body.data.lstrip.start_with?('[')
+          rescue Nginx::JSONError, ArgumentError, RuntimeError => e
+            # An empty body has nothing that a client could read either.
+            unread = body.size > 0 && e.message
+          end
         end
-        error = message['error']
-        if error.is_a?(Hash)
-          store[STORE_RESULT] = error['code'].to_s
+        read = pin.nil? || Pin.read(pin, results, unread)
+
+        if !message.is_a?(Hash) || unread
+          store[STORE_RESULT] = 'unread'
+        elsif message['error'].is_a?(Hash)
+          store[STORE_RESULT] = message['error']['code'].to_s
         elsif message['result'].is_a?(Hash)
           store[STORE_RESULT] = 'ok'
           # In a location that pins tools/list, the cache keeps only the
           # answers that the pinning has read.
-          read = pin.nil? || Pin.read(pin, message['result'])
-          Cache.keep(state, v.status.to_s, message['result']) if read
+          Cache.keep(store[STORE_CACHE], status, message['result']) if read
         end
       end
 
@@ -259,16 +268,85 @@ class Nginx
       # stream: the first event whose data is an object with "result" or
       # "error" and that id. Notifications before it are skipped.
       def sse_message(data, id)
-        data.gsub("\r\n", "\n").split("\n\n").each do |event|
-          lines = event.split("\n").select { |l| l.start_with?('data:') }
-          next if lines.empty?
-
-          text = lines.map { |l| l[5] == ' ' ? l[6, l.size] : l[5, l.size] }.join("\n")
-          message = JSON.parse(text) rescue nil
-          next unless message.is_a?(Hash) && message['id'] == id
-          return message if message.key?('result') || message.key?('error')
+        each_event(data) do |text, _name|
+          message = event_json(text)
+          return message if response?(message, id)
         end
         nil
+      end
+
+      # What an SSE stream has for the pinning: the response for the request
+      # id, the result of every event that has one, whatever its id and the
+      # name of the event, as clients differ in the events that they take, and
+      # the reason why an event could not be read, or nil. An event that no
+      # client takes for a message, of another name than "message" and without
+      # an object or array in its data, is left out (a keep-alive).
+      def read_events(data, id)
+        response = nil
+        results = []
+        data = without_bom(data)
+        # a client can go by another media type in the Content-Type
+        unread = 'it is JSON in place of a stream' if data.lstrip.start_with?('{', '[')
+        each_event(data) do |text, name|
+          message = event_json(text)
+          case message
+          when Hash
+            response ||= message if response?(message, id)
+            unread ||= 'an event has a result in another case' if case_variant?(message, 'result')
+            results << message['result']
+          when Array
+            unread ||= 'an event has an array'
+          when nil
+            first = text.lstrip[0]
+            unread ||= 'an event is not JSON that the gateway reads' if name.empty? || name == 'message' || first == '{' || first == '['
+          end
+        end
+        [response, results, unread]
+      end
+
+      # true for the JSON-RPC response with the id.
+      def response?(message, id)
+        message.is_a?(Hash) && message['id'] == id && (message.key?('result') || message.key?('error'))
+      end
+
+      # The value of the data of an event, or nil when it cannot be read as
+      # JSON (also for null, which is no message).
+      def event_json(text)
+        Nginx.read_json(text)
+      rescue Nginx::JSONError, ArgumentError
+        nil
+      end
+
+      # Yields the data and the name ('' without one) of each event of an SSE
+      # stream that has data, as the HTML Standard reads a stream: it may
+      # start with a byte order mark, a line ends with CR LF, LF or CR, and
+      # the lines "data" of an event are joined with LF. An event at the end
+      # of the stream without the blank line after it is yielded as well.
+      def each_event(data)
+        data = without_bom(data)
+        data = data.gsub("\r\n", "\n").gsub("\r", "\n") if data.include?("\r")
+        data.split("\n\n").each do |event|
+          name = ''
+          text = nil
+          event.split("\n").each do |line|
+            if line.start_with?('data:')
+              value = line.byteslice(line.getbyte(5) == 0x20 ? 6 : 5, line.bytesize)
+              text ? text << "\n" << value : text = value
+            elsif line == 'data'
+              text ? text << "\n" : text = ''
+            elsif line.start_with?('event:')
+              name = line.byteslice(line.getbyte(6) == 0x20 ? 7 : 6, line.bytesize)
+            elsif line == 'event'
+              name = ''
+            end
+          end
+          yield text, name unless text.nil? || text.strip.empty?
+        end
+      end
+
+      # data without the byte order mark of UTF-8
+      def without_bom(data)
+        data.start_with?("\xEF\xBB\xBF") ? data.byteslice(3, data.bytesize - 3) : data
       end
 
       # Assigns, in a log handler, the variables PREFIXmethod, PREFIXtool,
@@ -294,6 +372,20 @@ class Nginx
           value = value.byteslice(0, LOG_VALUE_MAX) if value.bytesize > LOG_VALUE_MAX
           v.set(prefix + name, value)
         end
+      end
+
+      # true when hash has a name that differs from name only in case, as
+      # reject_case_variants: true of Nginx::Request#body_json compares them:
+      # the two characters outside ASCII that fold to a letter included.
+      def case_variant?(hash, name)
+        size = name.size
+        hash.keys.any? { |key| key.size == size && key != name && fold(key) == fold(name) }
+      end
+
+      # name with its case removed
+      def fold(name)
+        name = name.gsub("\u017f", 's').gsub("\u212a", 'k') unless name.ascii_only?
+        name.downcase
       end
 
       # The window of a count: its number since the epoch and the seconds
@@ -794,7 +886,8 @@ class Nginx
     # description, icons, inputSchema, outputSchema and annotations, as JSON
     # with the keys sorted, and its x-mcp-header marks. A tool whose
     # definition changes in a later answer is marked as stopped, and its
-    # calls are refused. backend names the backend, and scope the set of
+    # calls are refused; after an answer that cannot be read, those of every
+    # tool of the backend are, until an answer is read. backend names the backend, and scope the set of
     # tools within it when the backend gives different sets to different
     # profiles or tenants: tool names are unique only within one server, and
     # the set may change with the authorization of the request. Declare the
@@ -802,6 +895,7 @@ class Nginx
     # goes away while nginx runs; a restart of nginx empties it.
     class Pin
       DEFINITION = %w[name title description icons inputSchema outputSchema annotations].freeze
+      DEFINITION_FOLDED = DEFINITION.map { |name| name.downcase }.freeze
       # The largest body of a tools/list, in bytes.
       LIST_MAX = 65_536
       # The most properties that lead to a mark: body_json reads its value with
@@ -956,24 +1050,57 @@ class Nginx
         dict.get(prefix + ':u').nil? && !dict.get(prefix + ':l').nil?
       end
 
-      # Pins the tools of the result of an answer of tools/list with 200
-      # (state from #check). Returns true when it read them, false when the
-      # result has no list of tools or a record could not be written. The
-      # mark of a whole answer (":l") needs its first page (a request
-      # without a cursor, ":f") and its last page (no nextCursor): a last
-      # page read alone after the records were emptied does not show every
-      # tool of the backend.
-      def self.read(state, result)
+      # Reads the results of an answer of tools/list with a status of success
+      # (state from #check): compares every tool that they have with its
+      # record, and marks the backend as unread when unread names what could
+      # not be read, or when a list or a tool cannot be read. Returns true
+      # when it read a list and nothing was left. An answer without a list of
+      # tools, such as an error, changes no record.
+      def self.read(state, results, unread)
+        lists = []
+        results.each do |result|
+          case Pin.tools(result)
+          when Array
+            lists << result
+            unread ||= 'a tool has no name' unless Pin.record(state, result['tools'])
+          when false
+            unread ||= 'its tools are no list'
+          end
+        end
+        if unread
+          Pin.unread(state, unread)
+          return false
+        end
+        lists.each { |result| Pin.complete(state, result) }
+        !lists.empty?
+      rescue Nginx::SharedDict::FullError => e
+        Pin.unread(state, "the shared dictionary #{state[0]} is full (#{e.message})")
+        false
+      end
+
+      # The list of tools of a result; nil when it has none, and false when a
+      # client could find a list there that the gateway does not read.
+      def self.tools(result)
+        return result.is_a?(Array) ? false : nil unless result.is_a?(Hash)
+        return false if MCP.case_variant?(result, 'tools')
+
         tools = result['tools']
-        return false unless tools.is_a?(Array)
+        tools.nil? || tools.is_a?(Array) ? tools : false
+      end
 
-        dict_name, prefix, backend, first = state
+      # Compares each tool with its record, or records it. Returns false when
+      # one of them has no name to find its record with.
+      def self.record(state, tools)
+        dict_name, prefix, backend = state
         dict = Nginx::SharedDict[dict_name]
+        named = true
         tools.each do |tool|
-          next unless tool.is_a?(Hash) && tool['name'].is_a?(String)
+          definition = tool.is_a?(Hash) && tool['name'].is_a?(String) ? Pin.definition(tool) : nil
+          if definition.nil?
+            named = false
+            next
+          end
 
-          definition = {}
-          DEFINITION.each { |k| definition[k] = tool[k] if tool.key?(k) }
           digest = Digest::SHA256.hexdigest(MCP.canonical_json(definition))
           key = prefix + ':t:' + tool['name']
           record = dict.get(key)
@@ -992,14 +1119,38 @@ class Nginx
             Nginx.log Nginx::LOG_WARN, "Nginx::MCP::Pin: the definition of the tool #{tool['name']} of the backend #{backend} changed; its calls are refused"
           end
         end
+        named
+      end
+
+      # The members of a tool that its digest covers: those of DEFINITION, and
+      # any whose name differs from one of them only in case, which a client
+      # that ignores the case of names takes for it; nil for a tool that also
+      # has its name in another case.
+      def self.definition(tool)
+        others = tool.keys - DEFINITION
+        return tool if others.empty?
+
+        definition = tool.dup
+        others.each do |name|
+          folded = MCP.fold(name)
+          return nil if folded == 'name'
+
+          definition.delete(name) unless DEFINITION_FOLDED.include?(folded)
+        end
+        definition
+      end
+
+      # Notes that a page of tools/list was read. The mark of a whole answer
+      # (":l") needs its first page (a request without a cursor, ":f") and its
+      # last page (no nextCursor): a last page read alone after the records
+      # were emptied does not show every tool of the backend.
+      def self.complete(state, result)
+        dict_name, prefix, _backend, first = state
+        dict = Nginx::SharedDict[dict_name]
         dict.delete(prefix + ':u')
         dict.set(prefix + ':f', 1) if first
         cursor = result['nextCursor']
         dict.set(prefix + ':l', 1) if (cursor.nil? || cursor == '') && (first || !dict.get(prefix + ':f').nil?)
-        true
-      rescue Nginx::SharedDict::FullError => e
-        Pin.unread(state, "the shared dictionary #{dict_name} is full (#{e.message})")
-        false
       end
 
       # Marks the backend as unread: its tools/call requests are refused

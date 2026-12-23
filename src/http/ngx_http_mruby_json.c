@@ -144,6 +144,8 @@ typedef struct {
   unsigned strict : 1;
   // the error is such a name
   unsigned variant : 1;
+  // a number that a Float cannot hold is an error (Nginx.read_json)
+  unsigned finite : 1;
 } ngx_mrb_json_reader_t;
 
 /*
@@ -1158,6 +1160,7 @@ static ngx_int_t ngx_mrb_json_build_number(mrb_state *mrb, ngx_mrb_json_reader_t
   u_char *number;
   ngx_flag_t integer;
   size_t len, i;
+  off_t off = ngx_mrb_json_offset(rd);
   mrb_int n = 0, d;
   ngx_flag_t negative;
   mrb_value v;
@@ -1205,6 +1208,9 @@ static ngx_int_t ngx_mrb_json_build_number(mrb_state *mrb, ngx_mrb_json_reader_t
   if (!mrb_read_float((const char *)number, &end, &f)) {
     // the grammar above has been checked, so this is an overflow
     f = number[0] == '-' ? -HUGE_VAL : HUGE_VAL;
+  }
+  if (rd->finite && isinf(f)) {
+    return ngx_mrb_json_limit_at(rd, off, "a number out of the range of a Float");
   }
   *out = mrb_float_value(mrb, f);
   return NGX_OK;
@@ -1440,6 +1446,9 @@ static const ngx_mrb_json_what_t ngx_mrb_json_event = {"Nginx::Filter::Event#jso
 static const ngx_mrb_json_what_t ngx_mrb_json_response = {"Nginx::Filter::Body#json", "json cannot return the value",
                                                           "the response body is not valid JSON",
                                                           "a repeated name in the response body"};
+
+static const ngx_mrb_json_what_t ngx_mrb_json_text = {"Nginx.read_json", "read_json cannot return the value",
+                                                      "the text is not valid JSON", "a repeated name in the text"};
 
 static mrb_noreturn void ngx_mrb_json_raise_error(mrb_state *mrb, const ngx_mrb_json_what_t *what, const char *error,
                                                   off_t offset, ngx_flag_t limit)
@@ -1822,6 +1831,44 @@ mrb_value ngx_mrb_json_response_value(mrb_state *mrb, ngx_http_request_t *r, u_c
   return ngx_mrb_json_data_value(mrb, &ngx_mrb_json_response, r, data, len, slot, 0);
 }
 
+/*
+ * Nginx.read_json(text): the value of the JSON text, a String, as body_json
+ * reads it: a text that is not valid JSON, a repeated name in any object, a
+ * lone surrogate escape and a number of more than 1024 bytes raise
+ * Nginx::JSONError, and here also a number that a Float cannot hold, which
+ * JSON.generate could not write again. JSON.parse of the default build keeps
+ * the last of repeated names and ends a name at a NUL. Nginx::MCP reads the
+ * events of a stream with it; it is not in the reference.
+ */
+static mrb_value ngx_mrb_json_read_text(mrb_state *mrb, mrb_value self)
+{
+  u_char number[NGX_MRB_JSON_NUMBER_MAX + 1];
+  ngx_mrb_json_reader_t rd;
+  ngx_chain_t cl;
+  ngx_buf_t b;
+  mrb_value text, out = mrb_nil_value();
+
+  mrb_get_args(mrb, "S", &text);
+
+  ngx_memzero(&b, sizeof(ngx_buf_t));
+  b.pos = b.start = (u_char *)RSTRING_PTR(text);
+  b.last = b.end = b.pos + RSTRING_LEN(text);
+  b.memory = 1;
+  cl.buf = &b;
+  cl.next = NULL;
+
+  // without a request: the text is in memory, and number has the token of a
+  // number, which are all that the reader takes from the pool of a request
+  ngx_mrb_json_reader_init(&rd, NULL, &cl, NULL);
+  rd.number = number;
+  rd.finite = 1;
+  if (ngx_mrb_json_build(mrb, &rd, 0, &out) != NGX_OK ||
+      (ngx_mrb_json_ws(&rd) >= 0 && ngx_mrb_json_fail(&rd, "data after the JSON value") != NGX_OK)) {
+    ngx_mrb_json_raise_error(mrb, &ngx_mrb_json_text, rd.error, rd.error_offset, rd.limit);
+  }
+  return out;
+}
+
 void ngx_mrb_json_class_init(mrb_state *mrb, struct RClass *class)
 {
   struct RClass *class_request = mrb_class_get_under(mrb, class, "Request");
@@ -1829,4 +1876,5 @@ void ngx_mrb_json_class_init(mrb_state *mrb, struct RClass *class)
   mrb_define_class_under(mrb, class, "JSONError", E_STANDARD_ERROR);
   mrb_define_method(mrb, class_request, "body_json", ngx_mrb_request_body_json, MRB_ARGS_ANY());
   mrb_define_method(mrb, class_request, "body_json_members", ngx_mrb_request_body_json_members, MRB_ARGS_REQ(2));
+  mrb_define_class_method(mrb, class, "read_json", ngx_mrb_json_read_text, MRB_ARGS_REQ(1));
 }
