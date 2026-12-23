@@ -69,6 +69,9 @@ class Nginx
     # The list of tools in a JSON-RPC response of tools/list.
     TOOLS_PATH = %w[result tools].freeze
 
+    # The error in a JSON-RPC response.
+    ERROR_PATH = %w[error].freeze
+
     # The characters at which some clients end a line of an SSE stream besides
     # CR and LF, as String#splitlines of Python does: VT, FF, FS, GS, RS, NEL,
     # LS and PS. NEL of ISO-8859-1 is one byte, which UTF-8 has inside others.
@@ -284,8 +287,10 @@ class Nginx
         Nginx::Filter::Body.new.release if compared
       end
 
-      # Reads the answer. Returns false when the pinning has marked the backend
-      # as unread for it, and true otherwise.
+      # Reads the answer. Returns false when the client does not get it: the
+      # pinning has marked the backend as unread for it, or found in a stream
+      # neither a response to the request nor a list of tools. Returns true
+      # otherwise.
       def read_answer(r, store, req, status, pin)
         body = Nginx::Filter::Body.new
         # #data would copy the body into a Ruby String: the JSON path reads
@@ -309,13 +314,14 @@ class Nginx
         message = nil
         results = []
         unread = nil
+        answered = true
         if type.start_with?('text/event-stream')
           # nil when the reader could not keep the body
           data = body.data
           if data.nil?
             unread = 'the body reader could not keep it'
           elsif pin
-            message, results, unread = read_events(data, req.id, charset?(type, CHARSETS_UTF_8) ? LINE_ENDS : LINE_ENDS_LATIN)
+            message, results, unread, answered = read_events(data, req.id, charset?(type, CHARSETS_UTF_8) ? LINE_ENDS : LINE_ENDS_LATIN)
           else
             message = sse_message(data, req.id)
           end
@@ -353,7 +359,11 @@ class Nginx
           # answers that the pinning has read.
           Cache.keep(store[STORE_CACHE], status, message['result']) if read
         end
-        !read.nil?
+        return false if read.nil?
+        return true if read || answered
+
+        Nginx.log Nginx::LOG_ERR, "Nginx::MCP::Pin: the answer of tools/list of the backend #{pin[2]} has no response to the request"
+        false
       end
 
       # The JSON-RPC response for the request id in the events of an SSE
@@ -369,8 +379,10 @@ class Nginx
 
       # What an SSE stream has for the pinning: the response for the request
       # id, the result of every event that has one, whatever its id and the
-      # name of the event, as clients differ in the events that they take, and
-      # the reason why an event could not be read, or nil. An event that no
+      # name of the event, as clients differ in the events that they take,
+      # the reason why an event could not be read, or nil, and whether the
+      # stream has an answer to the request: the response, or an error with a
+      # value that the gateway cannot read. An event that no
       # client takes for a message, of another name than "message" and without
       # an object or array in its data, is left out (a keep-alive). A client
       # that also ends a line at one of line_ends could find an event in a line
@@ -384,6 +396,7 @@ class Nginx
       def read_events(data, id, line_ends)
         response = nil
         results = []
+        failed = false
         marked = data.start_with?(BYTE_ORDER_MARK)
         data = without_bom(data)
         # a client can go by another media type in the Content-Type
@@ -409,14 +422,18 @@ class Nginx
             unread ||= 'an event has an array'
           when nil
             if name.empty? || name == 'message' || object?(text)
-              unread ||= 'an event is not JSON that the gateway reads' if definitions?(text)
+              if definitions?(text)
+                unread ||= 'an event is not JSON that the gateway reads'
+              else
+                failed ||= Nginx.json_member?(text, ERROR_PATH)
+              end
             elsif line_ends && line_end?(text, line_ends)
               unread ||= 'a line has a character at which some clients end it'
             end
           end
         end
         unread ||= 'a line has a field that a stream does not have' unless others.empty?
-        [response, results, unread]
+        [response, results, unread, !response.nil? || failed]
       end
 
       # true when the first event of a stream starts with a line of data and has
