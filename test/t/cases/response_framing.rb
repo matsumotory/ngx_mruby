@@ -688,6 +688,14 @@ end
   end
 end
 
+# The response to the first part is that of the request, and error_page applies
+# to it.
+t.assert('response framing', 'an error_page for the first part') do
+  line, _fields, body = framing_first(t, 'GET', '/slice_elsewhere/parts_none')
+  t.assert_equal 'HTTP/1.1 502 Bad Gateway', line
+  t.assert_equal 'the page of another location', body
+end
+
 # The first part gives way to another location as well: its response is a whole
 # body, and the body filter of that location runs on it.
 t.assert('response framing', 'a page in place of a response in parts') do

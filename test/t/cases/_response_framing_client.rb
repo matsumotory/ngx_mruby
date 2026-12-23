@@ -66,7 +66,10 @@ PARTS = '0123456789abcdefghijABCDEFGHIJ'
 # those of /parts_accel and /parts_accel_filtered name another location. The
 # first part of /parts_long_first and the second of /parts_long_second are longer
 # than their range: the first has the whole body, the second the rest of it.
+# No part of /parts_none comes.
 def part(path, head)
+  return [] if path == '/parts_none'
+
   first = head[/^Range: bytes=(\d+)-/i, 1].to_i
   body = PARTS[first, 10]
   body = PARTS[first..-1] if path == (first == 0 ? '/parts_long_first' : '/parts_long_second')
