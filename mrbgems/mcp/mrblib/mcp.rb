@@ -801,11 +801,15 @@ class Nginx
         r = Nginx::Request.new
         store = r.store
         return false unless METHODS.include?(request.rpc_method) && !request.id.nil? && !request.retry?
+        return false unless request.cursor.nil? || request.cursor.is_a?(String)
 
-        # The server and the path of the request name the MCP endpoint, whose
-        # answers differ from those of another endpoint of the same nginx.
+        # The server, the host, the path and the query of the request name the
+        # MCP endpoint, whose answers differ from those of another endpoint
+        # of the same nginx. One server {} block can serve several hosts:
+        # $server_name is its first name, $host the one of the request, in
+        # lower case.
         v = Nginx::Var.new
-        base = [@namespace, v.server_name.to_s, v.server_port.to_s, r.uri, request.rpc_method,
+        base = [@namespace, v.server_name.to_s, v.server_port.to_s, v.host.to_s, r.uri, v.args.to_s, request.rpc_method,
                 request.protocol_version.to_s, MCP.canonical_json(request.cursor)].join("\0")
         public_key = 'mcp-cache:public:' + Digest::SHA256.hexdigest(base)
         token = token.to_s
