@@ -931,6 +931,8 @@ static void ngx_mrb_filter_redirect_event(ngx_event_t *ev)
     r->headers_out.content_range->hash = 0;
     r->headers_out.content_range = NULL;
   }
+  // the mark of the slice module, whose parts do not go on
+  r->subrequest_ranges = 0;
   // "none", as in ngx_mrb_internal_redirect
   r->headers_out.status = 0;
   r->headers_out.status_line = redirect->status_line;
