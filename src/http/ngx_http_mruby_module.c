@@ -664,13 +664,37 @@ static ngx_int_t ngx_http_mruby_init(ngx_conf_t *cf)
   return NGX_OK;
 }
 
+// The index of a variable in r->variables, or NGX_ERROR when nothing in the
+// configuration refers to it.
+static ngx_int_t ngx_http_mruby_variable_index(ngx_http_core_main_conf_t *cmcf, ngx_str_t *name)
+{
+  ngx_http_variable_t *v;
+
+  v = ngx_hash_find(&cmcf->variables_hash, ngx_hash_key(name->data, name->len), name->data, name->len);
+
+  return v != NULL && (v->flags & NGX_HTTP_VAR_INDEXED) ? (ngx_int_t)v->index : NGX_ERROR;
+}
+
 // Runs once for each configuration, before the workers start. nginx gives the
 // variables their index after the postconfiguration of the modules.
 static ngx_int_t ngx_http_mruby_init_module(ngx_cycle_t *cycle)
 {
+  static ngx_str_t bodies[NGX_HTTP_MRUBY_BODY_VARIABLES] = {ngx_string("request_body"),
+                                                            ngx_string("request_body_file")};
+  ngx_http_mruby_main_conf_t *mmcf;
+  ngx_http_core_main_conf_t *cmcf;
+  ngx_uint_t i;
+
+  mmcf = ngx_http_cycle_get_module_main_conf(cycle, ngx_http_mruby_module);
+
   /* the configuration has no http {} block */
-  if (ngx_http_cycle_get_module_main_conf(cycle, ngx_http_mruby_module) == NULL) {
+  if (mmcf == NULL) {
     return NGX_OK;
+  }
+
+  cmcf = ngx_http_cycle_get_module_main_conf(cycle, ngx_http_core_module);
+  for (i = 0; i < NGX_HTTP_MRUBY_BODY_VARIABLES; i++) {
+    mmcf->body_indexes[i] = ngx_http_mruby_variable_index(cmcf, &bodies[i]);
   }
 
   return ngx_mrb_header_variables_init(cycle);
@@ -968,7 +992,19 @@ static ngx_flag_t ngx_http_mruby_request_body_complete(ngx_http_request_t *r)
 
 void ngx_http_mruby_read_request_body_cb(ngx_http_request_t *r)
 {
+  ngx_http_mruby_main_conf_t *mmcf = ngx_http_get_module_main_conf(r, ngx_http_mruby_module);
   ngx_http_mruby_ctx_t *ctx = ngx_mrb_http_get_module_ctx(NULL, r);
+  ngx_uint_t i;
+
+  // When something read $request_body or $request_body_file before the body
+  // was complete, nginx has kept "no value" for it. nginx reads the body for
+  // the main request only; a subrequest, which shares the variables of its
+  // parent, gets here at once.
+  if (r == r->main) {
+    for (i = 0; i < NGX_HTTP_MRUBY_BODY_VARIABLES; i++) {
+      ngx_http_mruby_forget_variable(r, mmcf->body_indexes[i]);
+    }
+  }
 
   // The reference to the request that ngx_http_read_client_request_body
   // took is dropped by ngx_mrb_run_request, not here (see there).

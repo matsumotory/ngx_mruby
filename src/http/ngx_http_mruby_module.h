@@ -74,6 +74,9 @@ typedef struct {
 #endif
 } ngx_http_mruby_srv_conf_t;
 
+// $request_body and $request_body_file
+#define NGX_HTTP_MRUBY_BODY_VARIABLES 2
+
 typedef struct ngx_http_mruby_main_conf_t {
   ngx_mrb_state_t *state;
   ngx_mrb_code_t *init_code;
@@ -88,6 +91,10 @@ typedef struct ngx_http_mruby_main_conf_t {
   struct ngx_mrb_upstream_server_store_s *upstream_servers;
   // the configuration has mruby_set or mruby_set_code
   ngx_flag_t enabled_set;
+  // the indexes in r->variables of the variables of the request body, or
+  // NGX_ERROR for one that nothing in the configuration refers to
+  // (ngx_http_mruby_init_module)
+  ngx_int_t body_indexes[NGX_HTTP_MRUBY_BODY_VARIABLES];
 } ngx_http_mruby_main_conf_t;
 
 typedef struct ngx_http_mruby_loc_conf_t {
@@ -121,6 +128,19 @@ typedef struct ngx_http_mruby_loc_conf_t {
   ngx_http_handler_pt header_filter_handler;
   ngx_http_output_body_filter_pt body_filter_handler;
 } ngx_http_mruby_loc_conf_t;
+
+/*
+ * nginx evaluates the variable of this index again at its next use, also when
+ * it had no value (not_found). An index of NGX_ERROR is a variable that
+ * nothing in the configuration refers to: nginx keeps no value of it.
+ */
+static ngx_inline void ngx_http_mruby_forget_variable(ngx_http_request_t *r, ngx_int_t index)
+{
+  if (index != NGX_ERROR) {
+    r->variables[index].valid = 0;
+    r->variables[index].not_found = 0;
+  }
+}
 
 extern ngx_http_output_header_filter_pt ngx_http_next_header_filter;
 extern ngx_http_output_body_filter_pt ngx_http_next_body_filter;

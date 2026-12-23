@@ -338,6 +338,8 @@ static mrb_value ngx_mrb_fiber_resume_body(mrb_state *mrb, void *fiber_proc)
 mrb_value ngx_mrb_run_fiber(mrb_state *mrb, mrb_value *fiber_proc, mrb_value *result)
 {
   ngx_http_request_t *r = ngx_mrb_get_request();
+  ngx_http_mruby_main_conf_t *mmcf = ngx_http_get_module_main_conf(r, ngx_http_mruby_module);
+  ngx_uint_t i;
   mrb_value aliving = mrb_false_value();
   mrb_value handler_result = mrb_nil_value();
   ngx_http_mruby_ctx_t *ctx;
@@ -348,6 +350,18 @@ mrb_value ngx_mrb_run_fiber(mrb_state *mrb, mrb_value *fiber_proc, mrb_value *re
 
   ctx = ngx_mrb_http_get_module_ctx(mrb, r);
   ctx->fiber_proc = fiber_proc;
+
+  // A subrequest without a request body, of Nginx::Async::HTTP.sub_request or
+  // of nginx's auth_request, shares the variables of the request that made it.
+  // When something in it read $request_body, nginx has kept "no value", which
+  // is not the value of a request whose body has been read.
+  if (ctx->read_request_body_done && r == r->main) {
+    for (i = 0; i < NGX_HTTP_MRUBY_BODY_VARIABLES; i++) {
+      if (mmcf->body_indexes[i] != NGX_ERROR && r->variables[mmcf->body_indexes[i]].not_found) {
+        ngx_http_mruby_forget_variable(r, mmcf->body_indexes[i]);
+      }
+    }
+  }
 
   // Nginx::Async reads the kind of the handler whose fiber runs now. The kind
   // that was set before comes back when this fiber ends or yields, so Ruby
