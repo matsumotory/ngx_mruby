@@ -441,7 +441,9 @@ ready pull request and on each edit of its title or body ([Public
 text](#public-text)), and `nginx-tests` on "Run
 workflow" only, which
 `nginx-tests-nightly.yml` on `master` starts on `next` every night
-([nginx-tests in CI](#nginx-tests-in-ci)). GitHub runs a schedule only
+([nginx-tests in CI](#nginx-tests-in-ci)). `mruby-master` runs on its own
+schedule and on "Run workflow" ([The suite against mruby
+master](#the-suite-against-mruby-master)). GitHub runs a schedule only
 from the workflow files on `master`, so `image-rebuilds` runs from
 `master` too, every day at 03:47 UTC (12:47 JST) and on "Run workflow"
 (its copy on `next` does not run on the schedule): it
@@ -2092,6 +2094,83 @@ the other modules that the skipped files need (`--with-stream_ssl_module`,
 code on the requests of the suite (`TEST_NGINX_GLOBALS_HTTP`, as Pillar E
 of `docs/proposals/v3-plan.md` names). `docs/HANDOFF.md` lists both in its
 queue.
+
+## The suite against mruby master
+
+`sh test/mruby-master/run.sh` builds ngx_mruby with the head of the
+`master` branch of [mruby/mruby](https://github.com/mruby/mruby) in place
+of the bundled `mruby/`, and runs the suite. It tells early what the next
+update of `mruby/` will meet: a change that breaks ngx_mruby, or a fix
+that ngx_mruby waits for. It is not a check of a pull request, and nothing
+that it finds changes what is bundled.
+
+The script works on a copy of the checkout in `build/mruby-master/tree`
+and leaves the checkout as it is:
+
+- It fetches one commit of mruby, without history, with the submodules
+  that its tree names (the Prism sources of the compiler), and prints the
+  commit.
+- It copies the sources, the uncommitted changes included, and puts the
+  fetched tree in place of `mruby/`.
+- Of the fixes of mruby that the bundled tree carries ("Do not" in
+  `AGENTS.md`), those that mruby/mruby has published are in its `master`
+  already. It applies the one that upstream mruby does not have
+  (`test/mruby-master/vm-break-vmexec.patch`, `src/vm.c`), as an update of
+  `mruby/` would, so that the run does not fail every night for a defect
+  that is already known. The summary says whether the patch applied. When
+  it does not, the run goes on without it, and someone reads `mrb_vm_exec`
+  of that mruby: the patch is removed here when mruby has a fix of its
+  own, and made again when the code around the line moved. A fix added to "Do not" that upstream mruby lacks needs its patch
+  here as well.
+- It builds with `test.sh`: the static module, the nginx version of
+  `nginx_version`, the options of `test.sh` (`-DMRB_GC_STRESS` included).
+  `build_config.rb` is the one of the checkout, so a core gem that this
+  mruby no longer has stops the build (see `NGX_MRUBY_CORE_GEMS` there).
+  The third-party gems are built at the commits of
+  `build_config.rb.lock`, so that the only thing that differs from the
+  suite of the checkout is mruby; rake writes the mruby section of the
+  lock of the copy, and the script prints the difference.
+- It runs the suite with `ONLY_BUILD_NGX_MRUBY=1 sh test.sh`.
+
+The result is in `build/mruby-master/summary.md` and in the exit status:
+
+| Status | What it means |
+|---|---|
+| 0 | mruby and ngx_mruby built, and the suite passed |
+| 1 | the suite failed (the logs of nginx are in `build/mruby-master/tree/build/nginx/logs`) |
+| 2 | ngx_mruby or nginx did not build against this mruby |
+| 3 | mruby did not build |
+| 4 | the run stopped before the build: the fetch of mruby or of nginx, or the copy of the checkout |
+
+A failure may also come from a change of the checkout itself. Run
+`sh test.sh` on the same commit to tell the two apart. `MRUBY_REF` takes a
+branch, a tag or a full commit id, to find the commit of mruby from which
+a failure starts. On macOS, run it in a Linux container, from the top of a
+checkout:
+
+```console
+$ docker run --rm --init -v "$PWD":/work -w /work ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y build-essential rake ruby bison git gperf wget ca-certificates curl zlib1g-dev libpcre3-dev libssl-dev python3-pip >/dev/null && sh test/mruby-master/run.sh'
+```
+
+### The nightly run
+
+`.github/workflows/mruby-master.yml` runs the script every day at 20:23
+UTC (05:23 JST) on `next`, on `ubuntu-22.04` with the OpenSSL of the
+distribution, and on "Run workflow". GitHub runs a schedule only from the
+workflow file on `master`; as for [Proposals](#proposals), the job checks
+out `next` whichever branch the run comes from, the file is the same on
+both branches, and a change of the job is made in both (`gh workflow run
+mruby-master.yml --ref next`). It has one cell: a plain run of the static
+module, without a sanitizer or valgrind, because what differs from the
+runs of `test.yml` is meant to be mruby alone. No pull request runs it and
+`ci-ok` does not need it.
+
+When it fails, the summary of the job names the commit of mruby and the
+result of the table above, an error annotation repeats both, and the
+artifact `mruby-master` has the summary and the logs of nginx. The job
+runs code of mruby/mruby as it is that day, with a token that can only
+read the repository, without credentials in the checkout and without a
+cache.
 
 ## Mock LLM upstream
 
