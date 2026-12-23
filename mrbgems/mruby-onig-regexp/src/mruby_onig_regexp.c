@@ -231,9 +231,18 @@ onig_regexp_initialize(mrb_state *mrb, mrb_value self) {
     mrb_raisef(mrb, E_ARGUMENT_ERROR, "unknown regexp flag: %S", flag);
   }
 
+  // onigmo reads the whole length of the last character of the source, also
+  // when str ends inside of it: the bytes that are missing are NULs then.
+  mrb_int const len = RSTRING_LEN(str);
+  mrb_value source = str;
+  if (len > 0 && (unsigned char)RSTRING_PTR(str)[len - 1] >= 0x80) {
+    source = mrb_str_new(mrb, RSTRING_PTR(str), len);
+    mrb_str_cat_lit(mrb, source, "\0\0\0");
+  }
+
   OnigErrorInfo einfo;
   OnigRegex reg;
-  int result = onig_new(&reg, (OnigUChar*)RSTRING_PTR(str), (OnigUChar*) RSTRING_PTR(str) + RSTRING_LEN(str),
+  int result = onig_new(&reg, (OnigUChar*)RSTRING_PTR(source), (OnigUChar*)RSTRING_PTR(source) + len,
                         cflag, enc, ONIG_SYNTAX_RUBY, &einfo);
   if (result != ONIG_NORMAL) {
     char err[ONIG_MAX_ERROR_MESSAGE_LEN] = "";
