@@ -435,4 +435,32 @@ t.assert('response framing', 'PUT through a body filter') do
   t.assert_equal 'HTTP/1.1 204 No Content', line
 end
 
+# After a 101, nginx passes the bytes of the client and of the upstream
+# between the two connections: the header goes out first, also through a body
+# filter and with a Content-Length, and the body filter does not run.
+FRAMING_UPGRADE = "Connection: upgrade\r\nUpgrade: x\r\n"
+
+[
+  ['/status/header_filter/switch', nil],
+  ['/status/header_filter/switch_length', nil],
+  ['/body/add/switch', nil],
+  ['/body/add/switch_length', nil],
+  ['/status/body_filter/switch_length', nil],
+  ['/switch/both/switch', 'ran'],
+  ['/switch/both/switch_length', 'ran'],
+].each do |path, header_filter|
+  t.assert('response framing', "#{path}, a 101 of the upstream") do
+    status, _ms, raw, _methods = framing_exchange(['GET', path, FRAMING_UPGRADE])
+    head, after = raw.split("\r\n\r\n", 2)
+    t.assert_equal 'EOF', status
+    t.assert_equal 'HTTP/1.1 101 Switching Protocols', head.to_s.split("\r\n")[0]
+    t.assert_equal header_filter, framing_field(head, 'x-header-filter')
+    t.assert_equal nil, framing_field(head, 'x-body-size')
+    t.assert_equal "0\r\n\r\ngot GET /next HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n", after
+
+    first = framing_next_through_front(t, path, "Upgrade: x\r\n", 'GET', '', false)
+    t.assert_equal 'HTTP/1.1 101 Switching Protocols', first[0]
+  end
+end
+
 t.report
