@@ -64,12 +64,19 @@ export function latestPrereleaseTag(repo) {
 
 // The versions that the commands of the guides and the examples install:
 // an image tag (3.0.0-rc.1-nginx1.31.11), a tag of git clone --branch, of
-// gh release download or of --source-ref, and the name of a source tarball.
-// A sentence about an earlier version is none of these forms.
+// git checkout, of gh release download or of --source-ref, the URL of a
+// release asset or of an archive that wget or curl fetches, and the name of a
+// source tarball. A sentence about an earlier version, or a link to its tag,
+// is none of these forms. A command on two lines is not read.
 const VERSION = String.raw`(\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?)`;
 const COMMAND_VERSIONS = [
   String.raw`${VERSION}-nginx\d`,
-  String.raw`(?:--branch[ =]|\s-b |gh release download |refs/tags/|releases/download/)v${VERSION}`,
+  String.raw`(?:--branch[ =]|\s-b )["']?v${VERSION}`,
+  String.raw`git checkout (?:-\S+ )*["']?(?:tags/)?v${VERSION}`,
+  String.raw`gh release download\b[^|;&]*?\s["']?v${VERSION}`,
+  String.raw`--source-ref[ =]["']?refs/tags/v${VERSION}`,
+  String.raw`(?:wget|curl)\b.*archive/refs/tags/v${VERSION}`,
+  String.raw`releases/download/v${VERSION}`,
   String.raw`ngx_mruby-${VERSION}`,
 ].map((source) => new RegExp(source, 'g'));
 const versionKey = (v) => {
@@ -82,15 +89,20 @@ const olderThan = (a, b) => {
   return false;
 };
 
-// The newest tag of a major version, pre-releases included.
-export function newestTagOfMajor(tags, major) {
+// The tag of a major version that the commands are compared with: the newest
+// stable release, or, while the major has none, the newest pre-release. A
+// pre-release tagged after a stable release does not replace it.
+export function guideTagOfMajor(tags, major) {
   const own = tags.filter((t) => new RegExp(`^v${major}\\.\\d+\\.\\d+(-(alpha|beta|rc)\\.\\d+)?$`).test(t));
   if (!own.length) throw new Error(`No v${major} release tag; fetch the tags before checking`);
-  return own.reduce((best, t) => (olderThan(best, t) ? t : best));
+  const stable = own.filter((t) => !t.includes('-'));
+  return (stable.length ? stable : own).reduce((best, t) => (olderThan(best, t) ? t : best));
 }
 
 // The lines of a text whose command installs a version of the major of
-// `newest` that is older than `newest`.
+// `newest` that is older than `newest`. The check cannot tell that a newer
+// version exists: a command that names a version without a tag, the one that
+// is about to be released or one that never is, passes.
 export function outdatedCommandVersions(text, newest) {
   const major = versionKey(newest)[0];
   const found = [];
