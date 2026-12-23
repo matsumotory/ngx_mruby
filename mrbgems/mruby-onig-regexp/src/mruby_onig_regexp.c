@@ -1019,6 +1019,9 @@ string_gsub(mrb_state* mrb, mrb_value self) {
   mrb_value const result = mrb_str_new(mrb, NULL, 0);
   mrb_value const match_value = create_onig_region(mrb, self, match_expr);
   OnigRegion* const match = (OnigRegion*)DATA_PTR(match_value);
+  // The values of a match are let go of before the next one, so that a text with
+  // many matches does not keep them all until the end.
+  int const ai = mrb_gc_arena_save(mrb);
   int last_end_pos = 0;
   unsigned long long steps = onig_steps_for(mrb, self);
 
@@ -1049,6 +1052,8 @@ string_gsub(mrb_state* mrb, mrb_value self) {
       mrb_str_cat(mrb, result, p, len);
       last_end_pos += len;
     }
+
+    mrb_gc_arena_restore(mrb, ai);
   }
 
   if (RSTRING_LEN(self) < last_end_pos) {
@@ -1074,6 +1079,7 @@ string_scan(mrb_state* mrb, mrb_value self) {
   mrb_value const result = mrb_nil_p(blk)? mrb_ary_new(mrb) : self;
   mrb_value m_value = create_onig_region(mrb, self, match_expr);
   OnigRegion* const m = (OnigRegion*)DATA_PTR(m_value);
+  int const ai = mrb_gc_arena_save(mrb);
   int last_end_pos = 0;
   int i;
   unsigned long long steps = onig_steps_for(mrb, self);
@@ -1120,6 +1126,8 @@ string_scan(mrb_state* mrb, mrb_value self) {
     } else {
       last_end_pos = m->end[0];
     }
+
+    mrb_gc_arena_restore(mrb, ai);
   }
 
   return result;
