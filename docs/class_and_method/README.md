@@ -1074,9 +1074,9 @@ Nginx.echo r.user #=> alice
 
 Does nothing and always returns Nginx::OK. It is only for backward compatibility. 
 
-### Nginx::Request#get_body -> string
+### Nginx::Request#get_body -> string or nil
 
-Returns the request body as a string.
+Returns the request body as a string, or `nil` when it is not in memory: nginx writes a body that does not fit in `client_body_buffer_size` to a temporary file.
 
 __Notice__: If you want to use the the method, you must use `mruby_enable_read_request_body` directive in nginx.conf to force reading the request body as below.
 
@@ -1085,12 +1085,12 @@ location /foo {
   mruby_enable_read_request_body on;          # Force reading the request body 
   mruby_content_handler_code '
     body = Nginx::Request.new.get_body        # Get the body of a POST or a PUT
-    Nginx.rputs "#{body.to_s.bytesize} bytes"
+    Nginx.rputs body ? "#{body.bytesize} bytes" : "no body in memory"
   ';
 }
 ```
 
-### Nginx::Request#body -> string
+### Nginx::Request#body -> string or nil
 
 Alias for Nginx::Request#get_body.
 
@@ -1662,7 +1662,7 @@ u.server = "127.0.0.1:8080"                   #=> 127.0.0.1:8080
 
 Sleeps in non-blocking way.
 It's currently supported in the set, rewrite, access and content handlers.
-nginx applies `limit_conn` and `limit_req` after the rewrite phase and before the access phase. While a handler that runs before them (`mruby_set`, post-read, server rewrite or rewrite) waits here or in `Nginx::Async::HTTP.sub_request`, `limit_conn` does not count the request, and `limit_req` rejects it only after the wait. To limit how many requests of a client wait, wait in an access or content handler and set `limit_conn` for its location.
+nginx applies `limit_conn` and `limit_req` after the rewrite phase and before the access phase. While a handler that runs before them (`mruby_set`, post-read, server rewrite or rewrite) waits here, `limit_conn` does not count the request, and `limit_req` rejects it only after the wait. To limit how many requests of a client wait, wait in an access or content handler and set `limit_conn` for its location.
 In a content handler (`mruby_content_handler*`) nginx waits for the handler since 2.7.3: the code after the sleep runs, and the request gets the response that the handler writes or the status that it returns. Up to 2.7.2 the request ended at the sleep without a response (see "Known limitations" in [the 2.7.1 release notes](../releases/v2.7.1.md#known-limitations)).
 A content handler that runs in the location that `Nginx.redirect` runs from Ruby code still ends the request at the sleep, because the handler that called `Nginx.redirect` goes on after the call and may answer the request itself.
 After `Nginx::Async.sleep`, a `Nginx::Async::HTTP.sub_request` in the same rewrite or access handler can be followed by `Nginx.return Nginx::DECLINED` to let a later phase answer (since 2.7.6), but writing the response with `Nginx.rputs` or `Nginx.echo` after it raises a `RuntimeError` (since 2.7.18); in a content handler the subrequest itself raises (since 2.7.3). See [Nginx::Async::HTTP#sub_request](#nginxasynchttpsub_requestlocation-string_or_hashnil).
@@ -1688,7 +1688,8 @@ Nginx::Async.sleep 3000    # Sleep 3000 millisec
 
 Sends a sub request in non-blocking way. The location must be a String; a non-String raises `TypeError`. The subrequest is a GET that carries no request body and no Content-Length, whatever the client sent, so an upstream that the subrequest's location proxies to receives neither (since 2.8.2).
 A query given as a String that contains a CR, an LF or a NUL raises `ArgumentError` (since 2.8.2); a query given as a Hash is URL-encoded.
-It's currently supported in the `set`, `rewrite` and `access` handlers. [Nginx::Async#sleep](#nginxasyncsleepmsec) says when `limit_conn` and `limit_req` count a request that waits.
+It's currently supported in the `set`, `rewrite` and `access` handlers.
+When only the location of the request has `limit_conn` or `limit_req`, they do not bound a wait for a subrequest before the access phase, as with [Nginx::Async#sleep](#nginxasyncsleepmsec). When the location of the subrequest has the limit, its own or that of the `server` or `http` block, nginx applies it to the subrequest, and no longer to the request itself. The request goes on after a rejected subrequest; to reject it too, call `Nginx.return` with the status of `Nginx::Async::HTTP.last_response`.
 nginx does not run the access checks of the location in the subrequest, so do not take the location from client input (see [mruby_access_handler](../directives/README.md#mruby_access_handler-and-mruby_access_handler_code)).
 In a content handler that has waited in `Nginx::Async.sleep`, it raises a `RuntimeError` (since 2.7.3), because nginx would not finish the request after the subrequest.
 In a rewrite or access handler that has waited in `Nginx::Async.sleep`, the subrequest is allowed and the handler can return `Nginx::DECLINED` after it to let a later phase answer (since 2.7.6); writing the response with `Nginx.rputs` or `Nginx.echo` after it instead raises a `RuntimeError` (since 2.7.18), because nginx would otherwise run the handler again when the subrequest ends. The 3.0 line writes the response there.
