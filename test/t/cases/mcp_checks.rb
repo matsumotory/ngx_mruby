@@ -572,6 +572,14 @@ t.assert('mcp checks: cache', 'the answers of two servers with other names are k
   addresses.each_value { |name| t.assert_equal 1, checks_count(name, 'tools/list') }
 end
 
+t.assert('mcp checks: cache', 'the members of an answer from the cache have the order of the service') do
+  tool = '{"name":"tool","inputSchema":{"type":"object","properties":{"to":{"type":"string"},"from":{"type":"string"},"at":{"maximum":2,"minimum":1}}},"annotations":{}}'
+  checks_set('list f.example.test:', '{"jsonrpc":"2.0","id":ID,"result":{"tools":[' + tool + '],"ttlMs":60000,"cacheScope":"public"}}')
+  bodies = 2.times.map { checks_list('unused', port: 18388, headers: { 'Host' => 'f.example.test' })[:body] }
+  t.assert_equal [true, true], bodies.map { |body| body.include?("\"tools\":[#{tool}],") }
+  t.assert_equal 1, checks_count('f.example.test:', 'tools/list')
+end
+
 t.assert('mcp checks: cache', 'a tools/list whose cursor is not a String is not cached') do
   server = 'c.example.test:'
   checks_set("list #{server}", checks_tools({ 'name' => 'tool-c' }, ttlMs: 60_000, cacheScope: 'public'))
