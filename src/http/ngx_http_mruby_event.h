@@ -52,4 +52,8 @@ void ngx_mrb_event_class_init(mrb_state *mrb, struct RClass *class);
 // form (ngx_http_mruby_module.c). NGX_ERROR when the code raised.
 ngx_int_t ngx_http_mruby_event_filter_run(ngx_http_request_t *r, code_type_t form);
 
+// Ends the response of the upstream before it is read to its end: nginx then
+// sends the last buffer of the request.
+void ngx_http_mruby_end_upstream(ngx_http_request_t *r);
+
 #endif // NGX_HTTP_MRUBY_EVENT_H

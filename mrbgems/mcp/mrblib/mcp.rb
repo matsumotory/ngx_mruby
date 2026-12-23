@@ -27,9 +27,10 @@
 #   call, and Nginx::MCP::Request#check_tenant refuses a request that names
 #   another tenant in an argument or a header;
 # - Nginx::MCP::Pin pins the definition of each tool from the answers of
-#   tools/list, which Nginx::MCP.read_response reads, refuses the calls of a
-#   tool whose definition changed, and checks the headers Mcp-Param-* of a
-#   call with the x-mcp-header marks of its definition.
+#   tools/list, which Nginx::MCP.read_response reads before the client gets
+#   them, refuses the calls of a tool whose definition changed, and checks the
+#   headers Mcp-Param-* of a call with the x-mcp-header marks of its
+#   definition.
 #
 # A method that refuses a request writes the answer (the status, a JSON-RPC
 # error body, and the headers of the refusal) and returns false; the handler
@@ -245,33 +246,43 @@ class Nginx
       # SSE stream: it records the code of its error, or "ok", for
       # log_variables, pins the tools of an answer of tools/list that
       # Pin#check prepared, and keeps an answer that Cache#serve prepared.
+      # nginx holds the answer that Pin#check prepared back until this method
+      # has compared its definitions and releases it; the client gets 502 for
+      # one that it could not read.
       def read_response
         r = Nginx::Request.new
         store = r.store
         req = store[STORE_REQUEST]
-        return if req.nil? || store[STORE_ANSWERED]
-
+        pin = store[STORE_PIN]
+        held = pin && Nginx::Filter::Body.new.held?
         v = Nginx::Var.new
-        return if v.upstream_status.to_s.empty?
+        # An answer from proxy_cache has no $upstream_status: the pinning
+        # reads it as well.
+        if req.nil? || store[STORE_ANSWERED] || (!held && v.upstream_status.to_s.empty?)
+          Nginx::Filter::Body.new.release if held
+          return
+        end
 
         status = v.status.to_s
         # Only an answer of the backend with a status of success changes the
         # records of the pinning: a 502 of nginx or another status, which a
         # client takes for an error, changes none of them.
-        pin = store[STORE_PIN]
         pin = nil unless status.start_with?('2')
         return read_answer(r, store, req, status, nil) if pin.nil?
 
         begin
-          read_answer(r, store, req, status, pin)
+          compared = read_answer(r, store, req, status, pin)
         rescue Exception => e # rubocop:disable Lint/RescueException
-          # The answer goes on to the client, so the calls stop when the
-          # pinning does not see it to the end, whatever kept it from that.
+          # The calls stop when the pinning does not see the answer to its
+          # end, whatever kept it from that.
           store[STORE_RESULT] = 'unread'
-          Pin.unread(pin, "#{e.class}: #{e.message}")
+          compared = Pin.unread(pin, "#{e.class}: #{e.message}")
         end
+        Nginx::Filter::Body.new.release if compared
       end
 
+      # Reads the answer. Returns false when the pinning has marked the backend
+      # as unread for it, and true otherwise.
       def read_answer(r, store, req, status, pin)
         body = Nginx::Filter::Body.new
         # #data would copy the body into a Ruby String: the JSON path reads
@@ -279,10 +290,9 @@ class Nginx
         # the reader could not keep.
         if body.truncated? || body.content_encoding
           store[STORE_RESULT] = 'unread'
-          if pin
-            Pin.unread(pin, body.truncated? ? 'it is larger than the max_size of the body reader' : 'it is compressed (Content-Encoding: ' + body.content_encoding.to_s + ')')
-          end
-          return
+          return true if pin.nil?
+
+          return Pin.unread(pin, body.truncated? ? 'it is larger than the max_size of the body reader' : 'it is compressed (Content-Encoding: ' + body.content_encoding.to_s + ')')
         end
 
         type = r.content_type.to_s.downcase
@@ -340,6 +350,7 @@ class Nginx
           # answers that the pinning has read.
           Cache.keep(store[STORE_CACHE], status, message['result']) if read
         end
+        !read.nil?
       end
 
       # The JSON-RPC response for the request id in the events of an SSE
@@ -1137,7 +1148,8 @@ class Nginx
       # next answer. For the same reason, it goes on without the headers of
       # LIST_HEADERS.
       #
-      # Another request passes.
+      # nginx holds the answer of a tools/list back until the pinning has
+      # compared it. Another request passes.
       def check(request)
         if request.rpc_method == 'tools/list'
           return false unless Pin.check_list(request)
@@ -1146,6 +1158,7 @@ class Nginx
           headers = r.headers_in
           LIST_HEADERS.each { |name| headers.delete(name) }
           r.store[STORE_PIN] = [@dict, @prefix, @backend, request.cursor.nil?, @max_size]
+          Nginx::Filter::Body.hold
           return true
         end
         return true unless request.tool_call?
@@ -1260,23 +1273,25 @@ class Nginx
       # (state from #check): compares every tool that they have with its
       # record, and marks the backend as unread when unread names what could
       # not be read, or when a list or a tool cannot be read. Returns true
-      # when it read a list and nothing was left. An answer without a list of
-      # tools, such as an error, changes no record.
+      # when it read a list and nothing was left, nil when it marked the
+      # backend, and false for an answer without a list of tools, such as an
+      # error, which changes no record.
       def self.read(state, results, unread)
+        # Without room, the backend has no record, and gets no call.
         room = Pin.reserve(state)
         lists = []
         results.each do |result|
           case Pin.tools(result)
           when Array
             lists << result
-            unread ||= 'a tool has no name' unless Pin.record(state, result['tools'])
+            unread ||= 'a tool has no name' if room && !Pin.record(state, result['tools'])
           when false
             unread ||= 'its tools are no list'
           end
         end
         if unread
           Pin.unread(state, unread)
-          return false
+          return nil
         end
         return false unless room
 
@@ -1433,14 +1448,16 @@ class Nginx
 
       # Marks the backend as unread: its tools/call requests are refused
       # until an answer of tools/list is read. The reason goes to the error
-      # log, as the configuration has to be corrected.
+      # log, as the configuration has to be corrected. Returns false.
       def self.unread(state, reason)
         dict_name, prefix, backend = state
         Nginx.log Nginx::LOG_ERR, "Nginx::MCP::Pin: the answer of tools/list of the backend #{backend} cannot be read: #{reason}; its tools/call requests are refused until an answer is read"
         Nginx::SharedDict[dict_name].set(prefix + ':u', 1)
+        false
       rescue Nginx::SharedDict::FullError => e
         # Only a backend without a record has no such mark yet (see reserve).
         Nginx.log Nginx::LOG_ERR, "Nginx::MCP::Pin: the backend #{backend} has no record and cannot get one (#{e.message})"
+        false
       end
 
       # The x-mcp-header marks of an inputSchema: for each object whose

@@ -7,6 +7,7 @@
 #include "ngx_http_mruby_body_reader.h"
 
 #include "ngx_http_mruby_core.h"
+#include "ngx_http_mruby_event.h"
 #include "ngx_http_mruby_json.h"
 #include "ngx_http_mruby_module.h"
 
@@ -42,11 +43,30 @@
  * it keeps, it sets filter_need_in_memory, so nginx does not use sendfile
  * and the copy filter reads the parts in a file into memory, also those
  * past max_size.
+ *
+ * A method that is not in the reference changes this for the answer of an
+ * upstream to one request. A handler calls it before nginx sends the request
+ * on, and Nginx::MCP::Pin#check does, so that a client gets no definition of a
+ * tool that Nginx::MCP.read_response has not compared:
+ *
+ * - Nginx::Filter::Body.hold: the header and the body of an answer with a
+ *   status of success wait here until the code has run, and go on when it
+ *   called Nginx::Filter::Body#release. Otherwise the client gets 502, which
+ *   error_page can handle, and nothing of the answer, also when the answer is
+ *   larger than max_size, or ends before its last byte. The code runs as soon
+ *   as the answer is larger than max_size.
  */
 
 #define NGX_HTTP_MRUBY_BODY_READER_MAX_SIZE_DEFAULT (1024 * 1024)
 // the first size of the buffer of a body whose length is not known
 #define NGX_HTTP_MRUBY_BODY_READER_FIRST 4096
+
+// What a handler asked for the answer of the upstream to a request
+typedef struct {
+  ngx_http_request_t *r;
+  // Nginx::Filter::Body.hold
+  unsigned hold : 1;
+} ngx_http_mruby_body_reader_plan_t;
 
 typedef struct ngx_http_mruby_body_reader_state_s {
   ngx_http_request_t *r;
@@ -77,6 +97,11 @@ typedef struct ngx_http_mruby_body_reader_state_s {
   unsigned running : 1;
   // the code ran, or the response has no body: the rest passes unread
   unsigned done : 1;
+  // the header and the body wait for the code; it let them go on
+  unsigned held : 1;
+  unsigned released : 1;
+  // what the caller gets in place of a held response that does not go on
+  ngx_int_t refusal;
 
   // the check of the JSON text of the body, at the first call of #json
   struct ngx_http_mrb_json_index_s *json;
@@ -264,6 +289,27 @@ static void ngx_http_mruby_body_reader_keep(ngx_http_mruby_body_reader_state_t *
   st->len += take;
 }
 
+// keeps the bytes of a buffer of the response
+static void ngx_http_mruby_body_reader_take(ngx_http_mruby_body_reader_state_t *st, ngx_buf_t *b)
+{
+  if (ngx_buf_in_memory(b)) {
+    ngx_http_mruby_body_reader_keep(st, b->pos, b->last - b->pos);
+  } else if (b->in_file && b->file_last > b->file_pos) {
+    // not reached for a body that is kept: filter_need_in_memory makes the
+    // copy filter read it; a body that is not kept is only counted
+    st->size += b->file_last - b->file_pos;
+    if (!st->encoded && !st->failed) {
+      ngx_log_error(NGX_LOG_ERR, st->r->connection->log, 0,
+                    "%s ERROR: the body reader got a part of the response in a file; the code runs without the "
+                    "body",
+                    MODULE_NAME);
+      ngx_http_mruby_body_reader_release(st);
+      st->len = 0;
+      st->failed = 1;
+    }
+  }
+}
+
 // whether the response has a Content-Encoding other than identity
 static ngx_flag_t ngx_http_mruby_body_reader_encoded(ngx_http_request_t *r)
 {
@@ -274,12 +320,66 @@ static ngx_flag_t ngx_http_mruby_body_reader_encoded(ngx_http_request_t *r)
            ngx_strncasecmp(h->value.data, (u_char *)"identity", h->value.len) == 0);
 }
 
+/* What a handler asked for */
+
+// marks the plan in the cleanups of the request pool, as the state
+static void ngx_http_mruby_body_reader_plan_cleanup(void *data)
+{
+  (void)data;
+}
+
+static ngx_http_mruby_body_reader_plan_t *ngx_http_mruby_body_reader_plan(ngx_http_request_t *r)
+{
+  ngx_http_mruby_body_reader_plan_t *plan;
+  ngx_pool_cleanup_t *cln;
+
+  // the newest cleanup comes first
+  for (cln = r->pool->cleanup; cln != NULL; cln = cln->next) {
+    if (cln->handler == ngx_http_mruby_body_reader_plan_cleanup) {
+      plan = cln->data;
+      if (plan->r == r) {
+        return plan;
+      }
+    }
+  }
+  return NULL;
+}
+
+// Prepares the state for what a handler asked for
+static void ngx_http_mruby_body_reader_apply(ngx_http_mruby_body_reader_state_t *st,
+                                             ngx_http_mruby_body_reader_plan_t *plan)
+{
+  ngx_http_request_t *r = st->r;
+
+  if (r->headers_out.status < NGX_HTTP_OK || r->headers_out.status >= NGX_HTTP_SPECIAL_RESPONSE ||
+      r->headers_out.status == NGX_HTTP_NO_CONTENT || !plan->hold) {
+    return;
+  }
+  // the code sees a Content-Encoding
+  st->held = 1;
+  st->refusal = NGX_HTTP_BAD_GATEWAY;
+  // the range filter would take a range for the header, after the body passed
+  // it
+  r->allow_ranges = 0;
+}
+
 /* The filters */
+
+// nginx makes the response for the 502, which error_page can replace. The
+// headers of the refused response are not those of the 502, and a cache does
+// not keep it.
+static ngx_int_t ngx_http_mruby_body_reader_refuse(ngx_http_request_t *r)
+{
+  ngx_http_clean_header(r);
+  r->upstream->cacheable = 0;
+  return NGX_HTTP_BAD_GATEWAY;
+}
 
 static ngx_int_t ngx_http_mruby_body_reader_header_filter(ngx_http_request_t *r)
 {
   ngx_http_mruby_loc_conf_t *mlcf = ngx_http_get_module_loc_conf(r, ngx_http_mruby_module);
   ngx_http_mruby_body_reader_state_t *st;
+  ngx_http_mruby_body_reader_plan_t *plan;
   ngx_http_mruby_ctx_t *ctx;
   ngx_pool_cleanup_t *cln;
   ngx_table_elt_t *h;
@@ -321,7 +421,119 @@ static ngx_int_t ngx_http_mruby_body_reader_header_filter(ngx_http_request_t *r)
   }
   ctx->body_reader = st;
 
+  // an answer of nginx or of a handler has nothing that a handler asked to
+  // check
+  plan = r->upstream != NULL ? ngx_http_mruby_body_reader_plan(r) : NULL;
+  if (plan != NULL) {
+    ngx_http_mruby_body_reader_apply(st, plan);
+    if (st->held) {
+      return NGX_OK;
+    }
+  }
+
   return ngx_http_mruby_body_reader_next_header_filter(r);
+}
+
+// Sends a held response on: its header, and the body that was kept
+static ngx_int_t ngx_http_mruby_body_reader_send(ngx_http_mruby_body_reader_state_t *st, ngx_flag_t last_buf,
+                                                 ngx_flag_t last_in_chain)
+{
+  ngx_http_request_t *r = st->r;
+  ngx_chain_t out;
+  ngx_buf_t *b;
+  ngx_int_t rc;
+
+  rc = ngx_http_mruby_body_reader_next_header_filter(r);
+  if (rc == NGX_ERROR || rc > NGX_OK || r->header_only) {
+    // the response that another filter wants in its place, as the caller of
+    // ngx_http_send_header gets it
+    st->held = 1;
+    st->refusal = rc;
+    return rc == NGX_ERROR ? NGX_ERROR : NGX_OK;
+  }
+  if (st->len == 0 && !last_buf && !last_in_chain) {
+    return NGX_OK;
+  }
+
+  b = ngx_calloc_buf(r->pool);
+  if (b == NULL) {
+    return NGX_ERROR;
+  }
+  // the bytes stay until the request ends, and the cleanup of the state frees
+  // them
+  b->start = b->pos = st->data;
+  b->last = b->end = st->data + st->len;
+  b->memory = st->len > 0;
+  b->last_buf = last_buf;
+  b->last_in_chain = last_in_chain;
+  out.buf = b;
+  out.next = NULL;
+
+  return ngx_http_mruby_body_reader_next_body_filter(r, &out);
+}
+
+/*
+ * The body of a held response. nginx gets its buffers back at once, so that it
+ * reads on. The refusal goes to the caller when nginx is done with the
+ * upstream: ngx_http_upstream_finalize_request sends a last buffer, or, for an
+ * answer that ended early, one that only flushes, and gives what it gets to
+ * ngx_http_finalize_request, which makes the response for it.
+ */
+static ngx_int_t ngx_http_mruby_body_reader_hold(ngx_http_mruby_body_reader_state_t *st, ngx_chain_t *in)
+{
+  ngx_http_request_t *r = st->r;
+  ngx_flag_t last_buf = 0, last_in_chain = 0, flush = 0;
+  ngx_int_t rc;
+  ngx_chain_t *cl;
+  ngx_buf_t *b;
+
+  for (cl = in; cl != NULL; cl = cl->next) {
+    b = cl->buf;
+    if (!st->done) {
+      ngx_http_mruby_body_reader_take(st, b);
+    }
+    b->pos = b->last;
+    b->file_pos = b->file_last;
+    last_buf |= b->last_buf;
+    last_in_chain |= b->last_in_chain;
+    flush |= b->flush;
+  }
+
+  if (!st->done && (last_buf || (r != r->main && last_in_chain) || (st->expected >= 0 && st->size >= st->expected) ||
+                    st->encoded || st->failed || st->size > (off_t)st->conf->max_size)) {
+    st->done = 1;
+    st->running = 1;
+    (void)ngx_http_mruby_body_reader_run(r, st->conf->form);
+    st->running = 0;
+    if (st->released && !st->encoded && !st->failed && st->size <= (off_t)st->conf->max_size) {
+      st->held = 0;
+      rc = ngx_http_mruby_body_reader_send(st, last_buf, last_in_chain);
+      if (!st->held || rc == NGX_ERROR) {
+        return rc;
+      }
+    } else {
+      ngx_log_error(NGX_LOG_ERR, r->connection->log, 0,
+                    "%s ERROR: the code of the body reader did not let the response go on; the client gets 502",
+                    MODULE_NAME);
+      r->upstream->cacheable = 0;
+    }
+    ngx_http_mruby_body_reader_release(st);
+    ngx_http_mruby_end_upstream(r);
+  }
+
+  if (r->upstream->cleanup != NULL || !(last_buf || last_in_chain || flush)) {
+    return NGX_OK;
+  }
+  if (!st->done) {
+    ngx_log_error(NGX_LOG_ERR, r->connection->log, 0,
+                  "%s ERROR: the response ended early, before the body reader could check it; the client gets 502",
+                  MODULE_NAME);
+    st->done = 1;
+    ngx_http_mruby_body_reader_release(st);
+  }
+  st->held = 0;
+  // the header is that of the answer still, unless another filter refused it
+  return st->refusal == NGX_HTTP_BAD_GATEWAY ? ngx_http_mruby_body_reader_refuse(r) : st->refusal;
 }
 
 static ngx_int_t ngx_http_mruby_body_reader_body_filter(ngx_http_request_t *r, ngx_chain_t *in)
@@ -336,6 +548,9 @@ static ngx_int_t ngx_http_mruby_body_reader_body_filter(ngx_http_request_t *r, n
     return ngx_http_mruby_body_reader_next_body_filter(r, in);
   }
   st = ngx_http_mruby_body_reader_find(r);
+  if (st != NULL && !st->running && st->held) {
+    return ngx_http_mruby_body_reader_hold(st, in);
+  }
   if (st == NULL || st->done || st->running) {
     return ngx_http_mruby_body_reader_next_body_filter(r, in);
   }
@@ -352,22 +567,7 @@ static ngx_int_t ngx_http_mruby_body_reader_body_filter(ngx_http_request_t *r, n
 
   for (cl = in; cl != NULL; cl = cl->next) {
     b = cl->buf;
-    if (ngx_buf_in_memory(b)) {
-      ngx_http_mruby_body_reader_keep(st, b->pos, b->last - b->pos);
-    } else if (b->in_file && b->file_last > b->file_pos) {
-      // not reached for a body that is kept: filter_need_in_memory makes the
-      // copy filter read it; a body that is not kept is only counted
-      st->size += b->file_last - b->file_pos;
-      if (!st->encoded && !st->failed) {
-        ngx_log_error(NGX_LOG_ERR, r->connection->log, 0,
-                      "%s ERROR: the body reader got a part of the response in a file; the code runs without the "
-                      "body",
-                      MODULE_NAME);
-        ngx_http_mruby_body_reader_release(st);
-        st->len = 0;
-        st->failed = 1;
-      }
-    }
+    ngx_http_mruby_body_reader_take(st, b);
     if (b->last_buf || (r != r->main && b->last_in_chain)) {
       last = 1;
     }
@@ -479,6 +679,45 @@ static mrb_value ngx_mrb_body_reader_content_encoding(mrb_state *mrb, mrb_value 
   return mrb_str_new(mrb, (char *)st->encoding.data, st->encoding.len);
 }
 
+// Whether the response is an answer of an upstream that a handler asked to
+// hold, also one from the cache of nginx
+static mrb_value ngx_mrb_body_reader_held(mrb_state *mrb, mrb_value self)
+{
+  return mrb_bool_value(ngx_mrb_body_reader_current(mrb)->held);
+}
+
+// Lets a held response go on, once the code has run
+static mrb_value ngx_mrb_body_reader_release(mrb_state *mrb, mrb_value self)
+{
+  ngx_mrb_body_reader_current(mrb)->released = 1;
+  return mrb_nil_value();
+}
+
+// The plan of the request whose handler runs
+static ngx_http_mruby_body_reader_plan_t *ngx_mrb_body_reader_plan(mrb_state *mrb)
+{
+  ngx_http_request_t *r = ngx_http_mrb_request(mrb, NGX_MRB_EXEC_HTTP_REQUEST, "Nginx::Filter::Body.");
+  ngx_http_mruby_body_reader_plan_t *plan = ngx_http_mruby_body_reader_plan(r);
+  ngx_pool_cleanup_t *cln;
+
+  if (plan == NULL) {
+    cln = ngx_pool_cleanup_add(r->pool, sizeof(ngx_http_mruby_body_reader_plan_t));
+    if (cln == NULL) {
+      mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");
+    }
+    plan = cln->data;
+    plan->r = r;
+    cln->handler = ngx_http_mruby_body_reader_plan_cleanup;
+  }
+  return plan;
+}
+
+static mrb_value ngx_mrb_body_reader_hold(mrb_state *mrb, mrb_value self)
+{
+  ngx_mrb_body_reader_plan(mrb)->hold = 1;
+  return mrb_nil_value();
+}
+
 void ngx_mrb_body_reader_class_init(mrb_state *mrb, struct RClass *class)
 {
   struct RClass *class_filter = mrb_class_get_under(mrb, class, "Filter");
@@ -489,4 +728,8 @@ void ngx_mrb_body_reader_class_init(mrb_state *mrb, struct RClass *class)
   mrb_define_method(mrb, class_body, "size", ngx_mrb_body_reader_size, MRB_ARGS_NONE());
   mrb_define_method(mrb, class_body, "truncated?", ngx_mrb_body_reader_truncated, MRB_ARGS_NONE());
   mrb_define_method(mrb, class_body, "content_encoding", ngx_mrb_body_reader_content_encoding, MRB_ARGS_NONE());
+  // for the parts of ngx_mruby, not in the reference
+  mrb_define_method(mrb, class_body, "held?", ngx_mrb_body_reader_held, MRB_ARGS_NONE());
+  mrb_define_method(mrb, class_body, "release", ngx_mrb_body_reader_release, MRB_ARGS_NONE());
+  mrb_define_class_method(mrb, class_body, "hold", ngx_mrb_body_reader_hold, MRB_ARGS_NONE());
 }
