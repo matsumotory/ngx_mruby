@@ -13,8 +13,9 @@
 # time. test/ci/part_test.sh checks this.
 module SuitePart
   # Seconds under valgrind, in the cell of nginx 1.31.11 with the static module
-  # (CI run 51270130107; core_ext.rb measured again after its symbol test was
-  # made smaller). Only the cases that take 10 seconds or more are listed.
+  # (CI run 51270130107). Only the cases that took 10 seconds or more there are
+  # listed, without core_ext.rb: its symbol test is smaller since that run, so
+  # it counts as the default until a run of CI has measured it.
   WEIGHTS = {
     'event_change.rb' => 1052,
     'shared_dict.rb' => 236,
