@@ -87,6 +87,10 @@ FILTER_REDIRECT_TARGETS = {
     t.assert_equal filter_redirect_answer('HTTP/1.1 200 OK', 'target'), r["sub_request #{filter}"]
   end
 
+  t.assert('filter redirect', "#{filter} filter, two more redirects after the call") do
+    t.assert_equal filter_redirect_answer('HTTP/1.1 200 OK', 'target'), r["more #{filter}"]
+  end
+
   # A filter that redirects its own location ends as a cycle of nginx's own
   # internal redirects does, with a 500 that closes the connection.
   t.assert('filter redirect', "#{filter} filter, a location that redirects to itself") do

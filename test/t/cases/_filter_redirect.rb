@@ -22,13 +22,17 @@
 #                    of the second one, the bytes after it, and how the
 #                    connection ended, joined with "|". An HTML page is
 #                    printed as "a page", a body of more than 100 bytes as its
-#                    size, and a response that did not come as "none".
+#                    size, and a response that did not come as "none". The
+#                    status line of a response with a Location header has
+#                    " and Location" after it.
 #   page FILTER      the same for a page with two SSI includes of such
 #                    locations
 #   auth FILTER, sub_request FILTER  the same for a location that asks such a
 #                    location with auth_request, and for a handler that prints
 #                    the body of its Nginx::Async::HTTP.sub_request
 #   self FILTER      the same for a location that redirects to itself
+#   more FILTER      the same for a filter that calls Nginx.redirect with
+#                    another path and with a URL after the first call
 #   precondition FILTER FROM TO   the same as FILTER FROM TO for a request whose
 #                    If-Match does not hold: nginx answers 412 in place of the
 #                    response, and the filter runs on that answer
@@ -129,6 +133,7 @@ def split(raw)
   return ['none', '', raw] if rest.nil?
 
   line = head.split("\r\n")[0]
+  line += ' and Location' if head =~ /^location:/i
   body = +''.b
   if line =~ %r{\AHTTP/1.1 (204|304)}
     nil
@@ -209,7 +214,7 @@ class FilterRedirect
             exchange("/from/#{filter}/#{from}", "/to/#{to}", "If-Match: \"none\"\r\n")
         end
       end
-      %w[page auth sub_request].each do |name|
+      %w[page auth sub_request more].each do |name|
         @result["#{name} #{filter}"] = exchange("/#{name}/#{filter}", '/to/return')
       end
     end
@@ -245,6 +250,9 @@ class FilterRedirect
       locations << "location = /sub_request/#{filter} { mruby_rewrite_handler_code '" \
                    "Nginx::Async::HTTP.sub_request \"/from/#{filter}/static\"; " \
                    "Nginx.rputs Nginx::Async::HTTP.last_response.body'; }"
+      locations << "location = /more/#{filter} { alias __PREFIX__original.txt; mruby_output_#{filter}_filter_code '" \
+                   'Nginx.redirect "/to/return"; Nginx.redirect "/to/no_content"; ' \
+                   "Nginx.redirect \"http://127.0.0.1/\"'; }"
     end
     conf = <<~CONF
       #{File.exist?(so) ? "load_module #{so};" : ''}
