@@ -118,7 +118,8 @@ static const char *ngx_mrb_handler_kind_name(ngx_http_mruby_handler_kind_t kind)
 
 /*
  * Returns the current request, or raises a RuntimeError when there is no
- * current request or the handler that runs now cannot wait.
+ * current request or the handler that runs now cannot wait, as an mruby_set
+ * handler that has called Nginx.redirect with a local URI.
  * Nginx::Async.sleep and Nginx::Async::HTTP.sub_request call it before they
  * arm a timer or post a subrequest, so a refused call leaves nothing behind
  * that could touch the request later.
@@ -136,6 +137,12 @@ static ngx_http_request_t *ngx_mrb_async_request(mrb_state *mrb, const char *met
   }
   if (!ngx_mrb_handler_can_wait(ctx->handler_kind)) {
     mrb_raisef(mrb, E_RUNTIME_ERROR, "%s is not available in %s", method, ngx_mrb_handler_kind_name(ctx->handler_kind));
+  }
+  // nginx goes on with the directives after mruby_set while the handler waits,
+  // and one of them could answer the request in the place of the other location
+  if (ctx->handler_kind == NGX_HTTP_MRUBY_HANDLER_SET && ngx_mrb_async_redirect_deferred(ctx)) {
+    mrb_raisef(mrb, E_RUNTIME_ERROR,
+               "%s is not available in an mruby_set handler after Nginx.redirect with a local URI", method);
   }
 
   return r;
@@ -388,6 +395,14 @@ mrb_value ngx_mrb_run_fiber(mrb_state *mrb, mrb_value *fiber_proc, mrb_value *re
     ngx_mrb_fiber_unregister(fiber_proc);
     r->headers_out.status = NGX_HTTP_INTERNAL_SERVER_ERROR;
     r->headers_out.status_line.len = 0;
+    return mrb_false_value();
+  }
+
+  if (mrb_test(aliving) && f->redirect != NULL && f->yielded == f->armed) {
+    // A direct Fiber.yield after Nginx.redirect with a local URI, which waits
+    // for no sleep and no subrequest: nothing would resume the fiber, and the
+    // handler ends here with the internal redirect.
+    ngx_mrb_fiber_unregister(fiber_proc);
     return mrb_false_value();
   }
 
