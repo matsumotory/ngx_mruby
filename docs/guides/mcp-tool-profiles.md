@@ -72,15 +72,14 @@ response: test/html/mcp_tool_profiles.response
 
 The request asks for the tools at `/mcp` with a token of `research-app`, and
 the answer has two of the seven. The case makes the token when it runs, puts it
-in place of `RESEARCH_APP_TOKEN`, and compares the response. It also checks, on
-the same configuration:
+in place of `RESEARCH_APP_TOKEN`, and compares the response. It also checks:
 
 - **The list.** Each client and each route gets its own tools, in the order of
   the service and with their definitions unchanged, whether the service answers
   in JSON or in an SSE stream, with a `Content-Length` or chunked. Each page of
   a list is cut, its `nextCursor` goes on, and a page without a tool of the
-  profile is an empty page. MCP wants `ttlMs` in the result, so the gateway adds
-  0 when the service gives none.
+  profile is an empty page. A result needs `ttlMs`, so the gateway adds 0 when
+  the service gives none.
 - **The calls.** A call of a tool of the profile reaches the service once, and
   its answer goes on as it is, also an SSE stream. A call of a tool of another
   profile, of no profile, or that the service does not have gets the same
@@ -117,8 +116,9 @@ the same configuration:
   `private` is kept for each token, and one without `ttlMs` is not kept.
 - **Several gateways in one nginx.** A copy of the server on another port, and a
   copy of the location in front of another service, keep their own profiles,
-  clients, tokens and lists. nginx does not start with a copy whose rules have
-  the URLs of the original.
+  clients, tokens and lists (`124-mcp-tool-profiles-copies.conf` in the test
+  files). nginx does not start with a copy whose rules have the URLs of the
+  original.
 
 ## What to keep in mind
 
@@ -152,6 +152,8 @@ the same configuration:
   endpoint. In front of servers that others run, send them a token of the
   gateway, as [Authorize MCP tools per tenant](mcp-tool-authorization.md)
   shows.
+- The `WWW-Authenticate` of the service goes on unchanged. The
+  `resource_metadata` in it has to be a URL that the client can reach.
 - `origins` names the web pages that may send requests. A request without
   `Origin` passes, as clients outside a browser send it. The gateway adds no CORS
   headers, which a page in a browser needs as well.
