@@ -374,4 +374,26 @@ t.assert('mcp checks: records', 'the tools of one server leave the room of anoth
   t.assert_equal [200], checks_refusal(checks_call('server-few', path: '/pin_shared'))
 end
 
+# The counts of a limit: a principal chooses the names that it calls, so the
+# names that count apart in a window have a bound, and the room of the zone
+# is left for the other principals.
+def checks_limited(principal, name)
+  checks_call('limits', name, path: '/limit', headers: { 'X-Principal' => principal })[:status]
+end
+
+t.assert('mcp checks: limit', 'a principal with many names of tools leaves the room of the others') do
+  # the counts are in windows of an hour
+  left = 3600 - Time.now.to_i % 3600
+  sleep(left + 1) if left < 120
+  t.assert_equal [200, 200, 200, 429], (1..4).map { checks_limited('first', 'search') }
+  # 100 names count apart, and the names after them share 3 calls
+  t.assert_equal [200] * 100, (1..100).map { |i| checks_limited('many', "tool-#{i}") }
+  t.assert_equal [200, 200, 200], (101..103).map { |i| checks_limited('many', "tool-#{i}") }
+  t.assert_equal [429] * 200, (104..303).map { |i| checks_limited('many', "tool-#{i}") }
+  # a name that has a count of its own goes on with it
+  t.assert_equal [200, 200, 429], (1..3).map { checks_limited('many', 'tool-1') }
+  # another principal is counted as before
+  t.assert_equal [200, 200, 200, 429], (1..4).map { checks_limited('second', 'search') }
+end
+
 t.report
