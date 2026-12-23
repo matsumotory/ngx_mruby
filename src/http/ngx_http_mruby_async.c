@@ -169,10 +169,11 @@ static void ngx_mrb_forget_missing_body(ngx_http_request_t *r, ngx_http_mruby_ma
  * access log would get that value.
  * - The body: proxy_pass, for example, may read it after the handler.
  * - The address of the client: nginx's realip module replaces that of the peer
- *   in the post_read phase, after the handlers of ngx_mruby, which are
- *   registered later, and in the preaccess phase of a location with a
- *   set_real_ip_from of its own. A redirect, error_page or try_files can lead
- *   to such a location after any handler, until the response header is sent.
+ *   in the post_read phase, before the handlers of ngx_mruby
+ *   (ngx_http_mruby_handler_init), and in the preaccess phase of a location
+ *   with a set_real_ip_from of its own. A redirect, error_page or try_files
+ *   can lead to such a location after any handler, until the response header
+ *   is sent.
  */
 static void ngx_mrb_forget_early_values(ngx_http_request_t *r, ngx_http_mruby_main_conf_t *mmcf)
 {

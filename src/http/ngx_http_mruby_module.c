@@ -791,7 +791,8 @@ static ngx_int_t ngx_http_mruby_handler_init(ngx_http_core_main_conf_t *cmcf, ng
     handlers = &cmcf->phases[ngx_http_mruby_phase_handlers[i].phase].handlers;
     uses = mmcf->uses[ngx_http_mruby_phase_handlers[i].kind];
 
-    if (ngx_http_mruby_phase_handlers[i].phase != NGX_HTTP_LOG_PHASE) {
+    if (ngx_http_mruby_phase_handlers[i].phase != NGX_HTTP_LOG_PHASE &&
+        ngx_http_mruby_phase_handlers[i].phase != NGX_HTTP_POST_READ_PHASE) {
       for (form = 0; form < NGX_MRB_CODE_FORMS; form++) {
         if (!uses[form]) {
           continue;
@@ -816,12 +817,18 @@ static ngx_int_t ngx_http_mruby_handler_init(ngx_http_core_main_conf_t *cmcf, ng
     }
 
     /*
-     * The mruby log handlers go to the front of the log phase, before the
-     * log handlers that were registered before this postconfiguration,
-     * ngx_http_log_handler (access_log) among them, so that access_log
-     * writes what they set. The modules whose postconfiguration runs later
-     * append after them. The new elements are at the end of the array after
-     * the push: move the others behind them.
+     * The mruby handlers of these two phases go to the front of the array.
+     * - nginx runs the log handlers from the front. The mruby ones run before
+     *   those that were registered before this postconfiguration,
+     *   ngx_http_log_handler (access_log) among them, so that access_log
+     *   writes what they set.
+     * - nginx runs the post_read handlers from the end. The mruby ones run
+     *   after the realip module of nginx, which replaces the address of the
+     *   peer with that of the client in this phase, before other modules use
+     *   it.
+     * The modules whose postconfiguration runs later append after them. The
+     * new elements are at the end of the array after the push: move the
+     * others behind them.
      */
     if (ngx_array_push_n(handlers, n) == NULL) {
       return NGX_ERROR;
