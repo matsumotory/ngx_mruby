@@ -24,6 +24,11 @@ t.assert('request arguments', 'the later of args= and unparsed_uri= counts') do
   t.assert_equal '/args_last/a?new=1', request_args_target('/args_last/a?old=1')
 end
 
+t.assert('request arguments', 'the arguments and unparsed_uri= count in a named location') do
+  t.assert_equal '/named/a?new=1', request_args_target('/named/a?old=1')
+  t.assert_equal '/target?z=9', request_args_target('/named_unparsed_uri/a?old=1')
+end
+
 t.assert('request arguments', 'unparsed_uri= does not change the target that nginx has made of the URI') do
   t.assert_equal '/other/?old=1', request_args_target('/rewritten/a?old=1')
 end
