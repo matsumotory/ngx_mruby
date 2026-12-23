@@ -3050,11 +3050,12 @@ in the install guide). v2 publishes neither. The files:
 
 | File | What it does |
 |---|---|
-| `dist/make_tarball.sh COMMIT VERSION OUT_DIR` | Makes `ngx_mruby-VERSION.tar.gz`: `git archive` of the commit, each third-party gem of `build_config.rb.lock` as a git repository that holds its locked commit in `mruby/build/repos/<build>/`, and the hiredis of mruby-redis at the tag and commit of its `mrbgem.rake` in `mruby/build/host/mrbgems/mruby-redis/`. mruby's build and the gem then find their checkouts and clone nothing. `bundled_sources.json` at the top lists the bundled sources with their repositories, commits, licenses and license files. Needs git, ruby, GNU tar and access to GitHub |
+| `dist/make_tarball.sh COMMIT VERSION OUT_DIR` | Makes `ngx_mruby-VERSION.tar.gz`: `git archive` of the commit, each third-party gem of `build_config.rb.lock` as a git repository that holds its locked commit in `mruby/build/repos/<build>/`, and the hiredis of mruby-redis at the tag and commit of its `mrbgem.rake` in `mruby/build/host/mrbgems/mruby-redis/`. mruby's build and the gem then find their checkouts and clone nothing. `bundled_sources.json` at the top lists the bundled sources with their repositories, commits, licenses and license files, and whether the modules contain them (`linked`). Needs git, ruby, GNU tar and access to GitHub |
+| `dist/vendored_sources.json` | The sources of other projects that are inside the tree of ngx_mruby or of a gem and that no lock records, with their commits and licenses: Prism, mruby-onig-regexp, Onigmo and others. `make_tarball.sh` adds them to `bundled_sources.json`. A change of such a source changes its entry: the script stops when a gem of another author in `mrbgems/` has no entry, and when an entry does not fit the tree |
 | `dist/Dockerfile` | Builds an image on an official nginx image (`NGINX_IMAGE`, Debian or Alpine) from a directory that holds the tarball. The builder stage installs the build requirements, gets the nginx source of the image's `NGINX_VERSION` (`dist/fetch_nginx.sh`, which checks its signature against the keys of the nginx developers), and runs `dist/build_modules.sh` with `RUN --network=none`, so a source that the tarball lacks fails the build |
 | `dist/build_modules.sh` | Configures nginx with the arguments of `nginx -V` of the image plus `--add-dynamic-module` for NDK and ngx_mruby, builds mruby as the release builds do (`-O3 -g`, no `MRB_GC_STRESS`) and runs `make modules` |
-| `dist/check_image.sh IMAGE VERSION` | The check of an image before it is pushed: `ldd` of both modules finds every library in the image, `/etc/nginx/nginx.conf` starts with the two `load_module` lines and `nginx -t` passes, and nginx started with a server of the script answers `Nginx.module_version` from `mruby_content_handler_code` and from a variable that `mruby_set_code` sets through NDK. The version is compared without its pre-release part, as `MODULE_VERSION` is written |
-| `dist/sbom_add_bundled.rb` | Adds mruby, NDK, the gems linked into the module, hiredis and Onigmo, from `bundled_sources.json`, to the SPDX SBOM that syft makes from the image: syft lists only the packages of the base image, since nothing in the image's package databases names what the modules compiled in |
+| `dist/check_image.sh IMAGE VERSION` | The check of an image before it is pushed: `ldd` of both modules finds every library in the image, `/etc/nginx/nginx.conf` starts with the two `load_module` lines and `nginx -t` passes, and nginx started with a server of the script answers `Nginx.module_version` from `mruby_content_handler_code` and from a variable that `mruby_set_code` sets through NDK. `bundled_sources.json` in the image lists what the default build links into the modules, and the image has every license file that it names. The version is compared without its pre-release part, as `MODULE_VERSION` is written |
+| `dist/sbom_add_bundled.rb` | Adds the sources that the modules contain (mruby, Prism, NDK, the gems, hiredis, Onigmo and others), from `bundled_sources.json`, to the SPDX SBOM that syft makes from the image: syft lists only the packages of the base image, since nothing in the image's package databases names what the modules compiled in |
 
 These checks show that the modules load and answer in their image; they
 do not test ngx_mruby. The suite does: its dynamic module cell (`BUILD_DYNAMIC_MODULE`)
@@ -3086,7 +3087,9 @@ that decides what the tarball must carry to build without network:
 `build_config.rb`, `build_config.rb.lock`, an `mrbgem.rake` under
 `mrbgems/` (a gem there can add a dependency that the build would clone),
 or `load_gems.rb`, `command.rb` and `lockfile.rb` of `mruby/lib/mruby/`,
-which clone the gems and read the lock. Its one job builds the builder
+which clone the gems and read the lock; and when it changes Prism or a gem
+of another author in `mrbgems/`, which `dist/vendored_sources.json` lists.
+Its one job builds the builder
 stage without network, so a change that makes the build download
 something fails in the pull request instead of on the day of a release.
 `images.yml` keeps its narrower filter, since its eight cells take longer.
@@ -3096,11 +3099,10 @@ A draft runs nothing.
   `nginx:stable` when the run starts, on Debian and Alpine, for `amd64` (on
   `ubuntu-24.04`) and `arm64` (on `ubuntu-24.04-arm`), eight in all, each
   on the base image by its digest. The job `source` gets the tarball: on a
-  tag whose release has it, the asset, after `gh attestation verify` with
-  the tarball workflow and the commit of the tag; otherwise it makes it from
-  the checkout. On a tag it makes it only when the tag has no release or
-  the release has no tarball, and says so in a notice (a warning for a tag
-  after `v3.0.0-alpha.5`); a failed lookup of the release fails the job.
+  tag, the asset of its release, after `gh attestation verify` with the
+  tarball workflow and the commit of the tag, and a release without the
+  tarball fails the job; in a pull request and on a branch, it makes it from
+  the checkout.
   Each job `build` builds its cell into an archive in the OCI
   layout (the docker exporter of buildx with OCI media types), loads it, checks
   it with `dist/check_image.sh` and makes its SBOM. On the push of a `v3.*`
@@ -3109,15 +3111,18 @@ A draft runs nothing.
   and its SBOM attested and pushed to GHCR), `manifest` (the manifest list
   of the two architectures for each tag, and the tags that move for the
   newest release without a pre-release part) and `attest-lists` (the
-  provenance of each list) run. The inputs `lines` and `libcs` of "Run
+  provenance of each list) run. `manifest` reads which release is the newest
+  right before it moves the tags, and the `manifest` jobs of all tags run
+  one after another, so that a run of an older release does not move them
+  back. The inputs `lines` and `libcs` of "Run
   workflow" select cells, for the rebuilds of the images of a release on a
   new base image.
 - `tarball.yml`: makes the tarball and builds the builder stage of
   `dist/Dockerfile` from it on `nginx:mainline`, which runs the build
   without network. "Run workflow" on `next` with the input `release`, the
   tag of a draft release, then runs the job `attach`: it stops unless the
-  draft targets the commit of the run, attests the tarball and uploads it
-  to the draft ("The GitHub release" in
+  draft targets the commit of the run and is marked as a pre-release exactly
+  when its tag is one, attests the tarball and uploads it to the draft ("The GitHub release" in
   [docs/releases/README.md](../releases/README.md)).
 
 The jobs that build and check have `contents: read` only (`source` also
@@ -3157,6 +3162,16 @@ slower, and the run of the pull request builds all eight on their own
 runners. zizmor runs as in [Static analysis of the
 workflows](#static-analysis-of-the-workflows), and `sh
 test/ci/changes_test.sh` for a change of `test/ci/`.
+
+What a pull request does not run (the tags that move, a tag whose release
+has no tarball, the check of the draft, and the comparison of
+`image_rebuilds.sh`) has tests of its own, which run the shell of those
+steps with fake `docker`, `gh` and `curl`. They need Ruby, bash 4 or newer,
+git and jq, so on macOS they run in a Linux container:
+
+```sh
+ruby .github/scripts/test_release_workflows.rb
+```
 
 ## Release builds
 

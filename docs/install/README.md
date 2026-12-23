@@ -80,9 +80,9 @@ distribution's package, a custom build, another version), build from
 source as below.
 
 `/usr/share/doc/ngx_mruby/` of the image lists what the modules have
-compiled in (`bundled_sources.json`: mruby, NDK, the third-party mrbgems
-and hiredis, with their repositories and commits) and holds their license
-files. Each image has a provenance attestation, which names the workflow
+compiled in (the entries of `bundled_sources.json` with `"linked": true`:
+mruby, Prism, NDK, the third-party mrbgems, Onigmo, hiredis and others, with
+their repositories and commits) and holds their license files. Each image has a provenance attestation, which names the workflow
 run, the commit of the release and this repository, and an SPDX SBOM. To
 check them with the GitHub CLI:
 
@@ -161,7 +161,8 @@ The v3 releases after `v3.0.0-alpha.5` also carry a source tarball,
 holds the tree of the release with the third-party mrbgems at the commits
 of `build_config.rb.lock` and the hiredis that mruby-redis builds, so the
 build of the tarball downloads nothing from GitHub. `bundled_sources.json`
-at its top lists them with their repositories, commits and licenses.
+at its top lists them, and the sources of other projects inside the tree,
+with their repositories, commits and licenses.
 Check the tarball before you build it:
 
 ```sh
