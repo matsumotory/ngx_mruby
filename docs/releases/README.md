@@ -322,11 +322,18 @@ This catches pull requests merged before this convention, pull requests
 whose author did not follow it, and entries that a review missed.
 
 The installation guide and the examples name a version to install: the tag
-of `git clone --branch`, the URL or name of a tarball, the tag of an image.
-The check raises them to the version that is about to be released, in
-[docs/install](../install/README.md) and wherever else
-`git grep -F <previous tag>` finds such a command (release notes and
-sentences about an earlier version stay). This counts as a correction.
+of `git clone --branch` or of `--source-ref`, the name of a tarball, the tag
+of an image. The check raises them to the version that is about to be
+released, in [docs/install](../install/README.md) (and its Japanese page,
+where the branch has one) and wherever else `git grep -F <previous version>`
+finds such a command (release notes and sentences about an earlier version
+stay). This counts as a correction. The check pull request that raises them
+is merged right before the tag, and the tag and the release are published
+right after it, so that the site names a version that does not exist yet only
+for a short time; if the tag is delayed, put the previous version back. The
+record of a validation run at the end of the guide is not such a command: it
+keeps the version and the date of that run until the walkthrough is run
+again.
 
 When something needs a correction, a pull request (the check pull request)
 makes it: it adds the missing entries, completes the entries that lack a
