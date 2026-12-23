@@ -146,6 +146,34 @@ A script file that cannot be opened, or an argument that a directive does not ac
 In ngx_mruby v2 these messages were logged at `notice`, so the startup log wrote them at every start, also with `error_log ... warn;` ([#320](https://github.com/matsumotory/ngx_mruby/issues/320)).
 From v3 on, to see them, run `nginx -t -e stderr`, read the startup log after `nginx -t`, or reload with `error_log` at `info`.
 
+## Messages logged around the code of a handler
+
+When the code of a handler or filter runs for a request, or `mruby_stream_code` for a session, ngx_mruby logs messages around it at the `info` level.
+They are in the log when `error_log` is at `info` or `debug`, and not at `notice` or above, the default level `error` included.
+For an access handler with `Nginx.return Nginx::DECLINED`, they are these, each followed by the client, the server and the request:
+
+```
+hooked mruby inline access code: Nginx.return Nginx::DECLINED
+ngx_mruby INFO ngx_mrb_run_request:1225: already finish this fiber, can not resume
+ngx_mruby INFO ngx_mrb_finalize_rputs:328: mrb_run info: rputs_chain is null and return NGX_OK
+```
+
+The messages are:
+
+* `hooked mruby file-based NAME code: ...` and `hooked mruby inline NAME code: ...`, with the path of the script or the code of the directive, before the code of a phase handler, of `mruby_set` or of the body filter runs. `NAME` is the phase (`post_read`, `server_rewrite`, `rewrite`, `access`, `content` or `log`), `set_handler`, or `body_filter_handler` (inline `body_filter_inline_handler`). The other filters, the body reader and `mruby_stream_code` have no such message
+* `mrb_run info: ai=...` when the request reads and compiles the script file again, without the parameter `cache` and without `mruby_cache on`
+* `set variable key:... val:...` for each nginx variable that the code sets through `Nginx::Var`
+* `already can resume this fiber` when the code waits (`Nginx::Async`). When nginx calls a phase handler again after the wait, it logs its `hooked` message again
+* `already finish this fiber, can not resume` when the code has ended, also with an exception, which is logged at `error`
+* `fiber done in request phase` and `mrb_run info: return value=(...)` for the result of `mruby_set`
+* `mrb_run info: rputs_chain is null and return NGX_OK`, in most cases, when a phase handler or the body filter has ended without output
+
+The name and the number before the message are the function and the line of the source, so they change between versions.
+In stream, the messages start with `ngx_mruby-stream-module` instead of `ngx_mruby`.
+A program that counts the messages of nginx at the `info` level counts these as well: this is why `error_log.t` and `syslog.t` of nginx's own test suite fail when every request runs handlers ([Results of nginx-tests](../test/README.md#results-of-nginx-tests)).
+
+Other messages at the `info` level are described with their directives, for example [mruby_enable_read_request_body](#mruby_enable_read_request_body) and [mruby_output_event_filter](#mruby_output_event_filter-and-mruby_output_event_filter_code).
+
 # HTTP module directives
 
 * [mruby_init and mruby_init_code](#mruby_init-and-mruby_init_code)

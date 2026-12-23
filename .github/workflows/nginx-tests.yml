@@ -5,11 +5,12 @@ name: nginx-tests
 # configure options with ngx_mruby, and against the latter with ngx_mruby
 # code in every configuration of the suite ("nginx-tests" in
 # docs/test/README.md). The job records the results in its summary and in
-# the artifact nginx-tests. It fails when a test file fails with ngx_mruby
-# and not without it, or with the code and not without the code, and when a
-# build, the fetch of the suite or prove itself fails; a file that fails in
-# every run does not fail it. The required check ci-ok (test.yml) does not
-# need it.
+# the artifact nginx-tests. It fails when there is a finding, such as a test
+# file that fails with ngx_mruby and not without it, or with the code and not
+# without the code, also when run.sh repeats it alone, and when the
+# self-test, a build, the fetch of the suite or prove itself fails; a file
+# that fails in every run does not fail it. The required check ci-ok
+# (test.yml) does not need it.
 #
 # Pull requests do not run it. The author of a change of an input of the
 # nginx binary (test/ci/changes.sh gives code true), of test.sh or of
@@ -55,9 +56,9 @@ jobs:
           xargs -a test/nginx-tests/packages.txt sudo apt-get -qq install --no-install-recommends
           perl -v | sed -n 2p
           prove --version
-      # results.pl and compare.pl on the output of prove for the small test
-      # files of test/nginx-tests/self-test/, so that a change of them that
-      # misreads a result fails here.
+      # results.pl, compare.pl and run.sh on the small test files of
+      # test/nginx-tests/self-test/, so that a change of them that misreads a
+      # result fails here.
       - name: Check the reading of the results
         run: sh test/nginx-tests/self-test.sh
       - name: nginx-tests
@@ -82,10 +83,14 @@ jobs:
             build_nginxtests/plain/*.log
             build_nginxtests/plain/*.txt
             build_nginxtests/plain/*.tsv
+            build_nginxtests/plain/tap/
             build_nginxtests/mruby/*.log
             build_nginxtests/mruby/*.txt
             build_nginxtests/mruby/*.tsv
+            build_nginxtests/mruby/tap/
             build_nginxtests/code/*.log
             build_nginxtests/code/*.txt
             build_nginxtests/code/*.tsv
+            build_nginxtests/code/tap/
+            build_nginxtests/repeat/
           if-no-files-found: ignore

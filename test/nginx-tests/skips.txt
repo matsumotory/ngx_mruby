@@ -1,0 +1,37 @@
+# The test files of nginx-tests that skip themselves with and without
+# ngx_mruby on Ubuntu 22.04 with packages.txt, in CI and in a container, each
+# with the reason that it prints. A skipped file checks nothing, so
+# compare.pl counts a file that is skipped with and without ngx_mruby as a
+# finding, and run.sh exits with 1, unless it is listed here with that
+# reason. Such a finding means as a rule that the machine lacks a package, or
+# nginx a module (NGINX_MODULES in run.sh). A listed file that runs is no
+# finding.
+#
+# file | reason
+
+# run.sh runs as a user other than root.
+h3_bpf.t | must be root
+proxy_bind_transparent.t | must be root
+proxy_bind_transparent_capability.t | must be root
+
+# nginx-tests runs these only with TEST_NGINX_UNSAFE=1.
+binary_upgrade.t | can leave orphaned process group
+control_api_upgrade.t | can leave orphaned process group
+h3_bpf_upgrade.t | can leave orphaned process group
+http_listen_wildcard.t | listen on wildcard address
+proxy_cache_manager.t | long test
+ssl_engine_keys.t | may not work, leaves coredump
+ssl_provider_keys.t | may not work, incompatible with sanitizers
+stream_udp_wildcard.t | listen on wildcard address
+
+# For Windows.
+autoindex_win32.t | Win32API::File not installed
+http_location_win32.t | not win32
+
+# The IO::Socket::SSL and the OpenSSL of Ubuntu 22.04 are older than these
+# files need.
+ssl_certificate_compression.t | no set_msg_callback, old IO::Socket::SSL
+ssl_sigalg.t | no openssl:3.5 available
+
+# A kernel without TLS in the kernel, as that of a container on macOS.
+ssl_ktls.t | no Linux KTLS

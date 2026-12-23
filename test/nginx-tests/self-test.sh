@@ -1,9 +1,9 @@
 #!/bin/sh
 
-# Checks results.pl and compare.pl on real output of prove, without nginx
-# or the suite. The test files in self-test/ read NT_SELF_TEST_RUN and
-# end, for each of the three runs, as this table says; prove runs them in
-# parallel, as run.sh runs nginx-tests:
+# Checks results.pl, compare.pl and run.sh without nginx, ngx_mruby or the
+# suite. The first part reads real output of prove: the test files in
+# self-test/ read NT_SELF_TEST_RUN and end, for each of the three runs, as
+# this table says; prove runs them in parallel, as run.sh runs nginx-tests:
 #
 #   file                                  plain       mruby                  code
 #   pass.t                                fails       passes                 passes
@@ -21,13 +21,19 @@
 #   known.t                               passes      passes                 1, 4-5 fail
 #
 # The long name makes prove pad the other names of its Test Summary Report.
-# The check covers the results of results.pl, and the lists, the counts, the
-# findings and the exit status of compare.pl: for these results, where files
-# fail with ngx_mruby only and with the code only, for copies in which the
-# runs are equal, in which known.txt does or does not fit the results, in
-# which the code raised an exception or did not run, and in which a run had
-# other files; the status 3 of run.sh when it stops before the comparison,
-# and the stops of results.pl on a log that is not a complete run of prove.
+# This part checks the results of results.pl, and the lists, the counts, the
+# findings and the exit status of compare.pl for these results and for copies
+# of them: equal runs, a known.txt or a skips.txt that does or does not fit,
+# an exception in the code or code that did not run, a process of nginx that
+# a signal ended, a message of nginx, and what compare.pl cannot compare
+# (status 2). It also checks that results.pl stops on a log that is not a
+# complete run of prove.
+#
+# The second part runs run.sh in a stub checkout, whose test.sh and nginx
+# build nothing, on a stub suite: the three runs, the order of the test
+# files, the repeat of the files that differ, and each stop before the
+# comparison (status 3).
+#
 # The nginx-tests job runs it before run.sh. It writes to
 # NGINX_TESTS_OUT/self-test (default build_nginxtests/self-test).
 #
@@ -40,8 +46,8 @@ OUT=${NGINX_TESTS_OUT:-build_nginxtests}/self-test
 case "$OUT" in /*) ;; *) OUT="$(pwd)/$OUT" ;; esac
 rm -rf "$OUT"
 mkdir -p "$OUT/plain" "$OUT/mruby" "$OUT/code"
-# compare.pl reads it: the results below stand for a run of the whole suite.
-unset NGINX_TESTS_FILES
+# The results below stand for a run of the whole suite with the defaults.
+unset NGINX_TESTS_FILES NGINX_TESTS_JOBS NGINX_TESTS_SRC
 
 fail() {
     echo "self-test.sh: $1" >&2
@@ -50,10 +56,15 @@ fail() {
 
 for run in plain mruby code; do
     # prove exits with 1 here: test files fail on purpose.
-    (cd "$HERE/self-test" && NT_SELF_TEST_RUN=$run prove -j 2 .) > "$OUT/$run/prove.log" 2>&1 || true
-    echo "configure arguments: --with-debug" > "$OUT/$run/nginx-V.txt"
+    (cd "$HERE/self-test" && NT_SELF_TEST_RUN=$run PERL_TEST_HARNESS_DUMP_TAP="$OUT/$run/tap" prove -j 2 .) > "$OUT/$run/prove.log" 2>&1 || true
     perl "$HERE/results.pl" "$OUT/$run/prove.log" > "$OUT/$run/results.tsv"
 done
+
+# The nginx of the three runs: the same options, and the two modules of
+# ngx_mruby in front of them.
+echo "configure arguments: --with-debug --with-cc-opt='-g -O0'" > "$OUT/plain/nginx-V.txt"
+echo "configure arguments: --add-module=/ngx_mruby --add-module=/ngx_mruby/dependence/ngx_devel_kit --with-debug --with-cc-opt='-g -O0'" > "$OUT/mruby/nginx-V.txt"
+cp "$OUT/mruby/nginx-V.txt" "$OUT/code/nginx-V.txt"
 
 check_results() {
     run=$1
@@ -106,30 +117,35 @@ todo.t passed"
 grep -q "^skip.t	skipped	no http_v2 available$" "$OUT/mruby/results.tsv" || fail "results.pl: the reason of the skip of skip.t is missing"
 grep -q "^todo.t	passed	TODO passed: " "$OUT/mruby/results.tsv" || fail "results.pl: the TODO subtests of todo.t are missing"
 
-# The code of the comparison: two blocks, and a list of known differences.
-mkdir -p "$OUT/conf"
-cat > "$OUT/conf/http.conf" <<'EOF'
+# The directory of the code and the lists of the comparison: two blocks of
+# code, a file that fails with it, and one that is skipped in every run.
+mkdir -p "$OUT/conf/code"
+cat > "$OUT/conf/code/http.conf" <<'EOF'
 mruby_access_handler_code 'CodeRun.run("access") { }';
 EOF
-cat > "$OUT/conf/stream.conf" <<'EOF'
+cat > "$OUT/conf/code/stream.conf" <<'EOF'
 mruby_stream_code 'CodeRun.run("stream session") { }';
 EOF
-cat > "$OUT/conf/known.txt" <<'EOF'
+cat > "$OUT/conf/code/known.txt" <<'EOF'
 # file | failed subtests | reason
 known.t | 1, 4-5 | by design: a reason
 EOF
+cat > "$OUT/conf/skips.txt" <<'EOF'
+# file | reason
+skip.t | no http_v2 available
+EOF
 printf 'access\t2\nstream session\t1\naccess\t3\n' > "$OUT/code/ran.tsv"
 
-# compare DIR CONF STATUS TEXT: compare.pl on the runs in DIR with the code
-# directory CONF exits with STATUS.
+# compare DIR CONF STATUS TEXT: compare.pl on the runs in DIR with the code and
+# the lists in CONF exits with STATUS.
 compare() {
     status=0
     perl "$HERE/compare.pl" "$1" "$2" 0000000 nginx-0.0.0 0000000 > "$1/compare.out" 2> "$1/compare.err" || status=$?
     [ "$status" = "$3" ] || fail "compare.pl: exit status $status for $4, expected $3 (see $1/compare.out and $1/compare.err)"
 }
-# list FILE LINES: a list that compare.pl wrote has these lines.
+# list FILE LINES: a file that the scripts wrote has these lines.
 list() {
-    [ "$(cat "$1")" = "$2" ] || fail "compare.pl: $1 is not: $(echo "$2" | tr '\n' ' ')"
+    [ "$(cat "$1")" = "$2" ] || fail "$1 is not: $(echo "$2" | tr '\n' ' ')"
 }
 # copy DIR PLAIN MRUBY CODE: the results of the named runs as those of
 # plain, mruby and code in DIR.
@@ -138,7 +154,7 @@ copy() {
     shift
     for run in plain mruby code; do
         mkdir -p "$dir/$run"
-        cp "$OUT/$1/prove.log" "$OUT/$1/results.tsv" "$OUT/$1/nginx-V.txt" "$dir/$run/"
+        cp -R "$OUT/$1/prove.log" "$OUT/$1/results.tsv" "$OUT/$1/tap" "$OUT/$run/nginx-V.txt" "$dir/$run/"
         shift
     done
     cp "$OUT/code/ran.tsv" "$dir/code/"
@@ -167,13 +183,13 @@ grep -q '^| nginx with ngx_mruby | 13 | 5 | 6 | 2 | [0-9][0-9]* |$' "$OUT/summar
 grep -q '^| nginx with ngx_mruby and the code | 13 | 2 | 8 | 3 | [0-9][0-9]* |$' "$OUT/summary.md" || fail "compare.pl: wrong counts of the run with the code"
 grep -q '^- `known.t`, subtests 1, 4-5: by design: a reason$' "$OUT/summary.md" || fail "compare.pl: the reason of known.t is missing"
 grep -q '^access 5, stream session 1$' "$OUT/summary.md" || fail "compare.pl: the counts of the blocks of the code are missing"
+grep -q '^### Messages of nginx .*: 0$' "$OUT/summary.md" || fail "compare.pl: messages of nginx in runs without any"
 
 # Three equal runs: more.t, noplan.t and pass.t fail in each. A listed file
 # that passes with the code is a finding, and so is one that the suite does
 # not have, so known.txt is empty here.
-mkdir -p "$OUT/conf-empty"
-cp "$OUT/conf/http.conf" "$OUT/conf/stream.conf" "$OUT/conf-empty/"
-: > "$OUT/conf-empty/known.txt"
+cp -R "$OUT/conf" "$OUT/conf-empty"
+: > "$OUT/conf-empty/code/known.txt"
 copy "$OUT/same" plain plain plain
 compare "$OUT/same" "$OUT/conf-empty" 0 "three equal runs"
 [ ! -s "$OUT/same/only-mruby.txt" ] || fail "compare.pl: only-mruby.txt of equal runs is not empty"
@@ -199,18 +215,49 @@ copy "$OUT/known" plain plain plain
 grep -v '^known.t	' "$OUT/plain/results.tsv" > "$OUT/known/code/results.tsv"
 grep '^known.t	' "$OUT/code/results.tsv" >> "$OUT/known/code/results.tsv"
 compare "$OUT/known" "$OUT/conf" 0 "a file that fails as known.txt says"
+cp -R "$OUT/conf" "$OUT/conf-other"
 for subtests in "1, 4" "1, 4-6"; do
-    mkdir -p "$OUT/conf-other"
-    cp "$OUT/conf/http.conf" "$OUT/conf/stream.conf" "$OUT/conf-other/"
-    echo "known.t | $subtests | by design: a reason" > "$OUT/conf-other/known.txt"
+    echo "known.t | $subtests | by design: a reason" > "$OUT/conf-other/code/known.txt"
     compare "$OUT/known" "$OUT/conf-other" 1 "a file that fails in other subtests than known.txt says"
     list "$OUT/known/only-code.txt" "known.t"
 done
 sed 's/^known.t	.*/&; Non-zero wait status: 15/' "$OUT/known/code/results.tsv" > "$OUT/known/code/results.new"
 mv "$OUT/known/code/results.new" "$OUT/known/code/results.tsv"
 compare "$OUT/known" "$OUT/conf" 1 "a file of known.txt that a signal ended"
-echo "known.t: a reason without subtests" > "$OUT/conf-other/known.txt"
+echo "known.t: a reason without subtests" > "$OUT/conf-other/code/known.txt"
 compare "$OUT/known" "$OUT/conf-other" 2 "a line of known.txt that is not in its form"
+
+# A file that is skipped with and without ngx_mruby is a finding, unless
+# skips.txt lists it with the reason that it prints.
+cp -R "$OUT/conf-empty" "$OUT/conf-skips"
+for line in "" "skip.t | no http_v3 available" "pass.t | no http_v2 available"; do
+    echo "$line" > "$OUT/conf-skips/skips.txt"
+    compare "$OUT/same" "$OUT/conf-skips" 1 "a skipped file and the line '$line' in skips.txt"
+    grep -q '^- `skip.t`: no http_v2 available$' "$OUT/same/summary.md" || fail "compare.pl: the skip of skip.t is missing with the line '$line' in skips.txt"
+done
+echo "skip.t: no http_v2 available" > "$OUT/conf-skips/skips.txt"
+compare "$OUT/same" "$OUT/conf-skips" 2 "a line of skips.txt that is not in its form"
+
+# A process of nginx that a signal ended, in a test file that passes because
+# it expects alerts: a finding when it happens more often than in the run it
+# is compared with.
+copy "$OUT/signal" plain plain plain
+alert="#          got: '1970/01/01 00:00:00 [alert] 1#1: worker process 2 exited on signal 11'"
+echo "$alert" >> "$OUT/signal/code/tap/todo.t"
+compare "$OUT/signal" "$OUT/conf-empty" 1 "a worker that a signal ended with the code"
+grep -q '^- worker process exited on signal 11: 1 times with the code (code/tap/todo.t), 0 times without$' "$OUT/signal/summary.md" || fail "compare.pl: the signal is missing in the summary"
+echo "$alert" >> "$OUT/signal/mruby/tap/todo.t"
+compare "$OUT/signal" "$OUT/conf-empty" 1 "a worker that a signal ended with ngx_mruby"
+echo "$alert" >> "$OUT/signal/plain/tap/todo.t"
+compare "$OUT/signal" "$OUT/conf-empty" 0 "a worker that a signal ended in every run"
+
+# A message that nginx prints with ngx_mruby only is listed, and is no
+# finding. The directory of the test file does not make it another message.
+copy "$OUT/message" plain plain plain
+echo "nginx: [warn] a message in /tmp/nginx-test-AbC123/nginx.conf:8" >> "$OUT/message/mruby/prove.log"
+echo "nginx: [warn] a message in /tmp/nginx-test-DeF456/nginx.conf:8" >> "$OUT/message/code/prove.log"
+compare "$OUT/message" "$OUT/conf-empty" 0 "a message that nginx prints with ngx_mruby only"
+grep -q '^- `nginx: \[warn\] a message in TESTDIR/nginx.conf:8`: 0 times without ngx_mruby, 1 with it, 1 with the code$' "$OUT/message/summary.md" || fail "compare.pl: the message of nginx is missing in the summary"
 
 # The blocks of the code: an exception that one of them raised and a block
 # that never ran are findings, the latter only in a run of the whole suite.
@@ -239,11 +286,21 @@ copy "$OUT/differ" plain mruby mruby
 grep -v '^todo.t	' "$OUT/mruby/results.tsv" > "$OUT/differ/mruby/results.tsv"
 compare "$OUT/differ" "$OUT/conf" 2 "runs of different test files"
 
-# run.sh stops with 3, not with the 1 of a result, when it fails before the
-# comparison: here, run from a directory that is not an ngx_mruby checkout.
-status=0
-(cd "$OUT" && sh "$HERE/run.sh") > "$OUT/run-outside.out" 2>&1 || status=$?
-[ "$status" = 3 ] || fail "run.sh: exit status $status outside a checkout, expected 3 (see $OUT/run-outside.out)"
+# Neither can it compare without the results of a run, and nothing when the
+# two nginx are the same or differ by another option.
+copy "$OUT/empty" plain mruby code
+: > "$OUT/empty/code/results.tsv"
+compare "$OUT/empty" "$OUT/conf" 2 "an empty result file"
+mv "$OUT/empty/code/results.tsv" "$OUT/empty/code/results.other"
+compare "$OUT/empty" "$OUT/conf" 2 "a missing result file"
+copy "$OUT/builds" plain plain plain
+cp "$OUT/mruby/nginx-V.txt" "$OUT/builds/plain/nginx-V.txt"
+compare "$OUT/builds" "$OUT/conf-empty" 2 "a run without ngx_mruby that had the nginx with it"
+echo "configure arguments: --with-debug" > "$OUT/builds/plain/nginx-V.txt"
+compare "$OUT/builds" "$OUT/conf-empty" 2 "two nginx with different options"
+cp "$OUT/plain/nginx-V.txt" "$OUT/builds/plain/nginx-V.txt"
+cp "$OUT/plain/nginx-V.txt" "$OUT/builds/code/nginx-V.txt"
+compare "$OUT/builds" "$OUT/conf-empty" 2 "a run with the code that had the nginx without ngx_mruby"
 
 # Logs that are not a complete run of prove: results.pl has to stop.
 files=$(sed -n 's/^Files=\([0-9]*\),.*/\1/p' "$OUT/mruby/prove.log")
@@ -256,4 +313,161 @@ for log in truncated count no-result; do
     fi
 done
 
-echo "self-test.sh: results.pl and compare.pl gave the expected results and exit statuses"
+# More files that differ than run.sh repeats: compare.pl --repeats writes no
+# names for that comparison, and the names of the files for the other one.
+copy "$OUT/many" plain mruby code
+mkdir -p "$OUT/many/repeat"
+perl "$HERE/compare.pl" --repeats "$OUT/many" "$OUT/conf" 0000000 nginx-0.0.0 0000000
+list "$OUT/many/repeat/mruby.txt" "$(cat "$OUT/only-mruby.txt")"
+list "$OUT/many/repeat/code.txt" "$(cat "$OUT/only-code.txt")"
+for n in 1 2 3 4 5; do
+    printf 'x%s.t\tpassed\t\n' "$n" >> "$OUT/many/plain/results.tsv"
+    for run in mruby code; do
+        printf 'x%s.t\tfailed\tFailed test: 1\n' "$n" >> "$OUT/many/$run/results.tsv"
+    done
+done
+perl "$HERE/compare.pl" --repeats "$OUT/many" "$OUT/conf" 0000000 nginx-0.0.0 0000000
+list "$OUT/many/repeat/mruby.txt" ""
+list "$OUT/many/repeat/code.txt" "$(cat "$OUT/only-code.txt")"
+
+# run.sh stops with 3, not with the 1 of a result, when it fails before the
+# comparison: here, run from a directory that is not an ngx_mruby checkout.
+status=0
+(cd "$OUT" && sh "$HERE/run.sh") > "$OUT/run-outside.out" 2>&1 || status=$?
+[ "$status" = 3 ] || fail "run.sh: exit status $status outside a checkout, expected 3 (see $OUT/run-outside.out)"
+
+# run.sh in a stub checkout, on a stub suite (self-test/stub.pl). test.sh only
+# writes the Makefile that run.sh reads the configure options from, and nginx
+# only prints its configure arguments. The stub of id says which user runs
+# run.sh, so that this part also works when root runs the self-test.
+stub="$OUT/checkout"
+suite="$OUT/suite"
+state="$OUT/state"
+mkdir -p "$stub/bin" "$stub/build/nginx-0.0.0" "$stub/test/nginx-tests/code" "$suite" "$state"
+cp "$HERE/results.pl" "$HERE/compare.pl" "$HERE/rules.yml" "$stub/test/nginx-tests/"
+cat > "$stub/test/nginx-tests/code/http.conf" <<'EOF'
+mruby_init_code 'RAN = "@RAN@"';
+mruby_access_handler_code 'CodeRun.run("access") { }';
+EOF
+cp "$OUT/conf/code/stream.conf" "$stub/test/nginx-tests/code/"
+: > "$stub/test/nginx-tests/code/known.txt"
+: > "$stub/test/nginx-tests/skips.txt"
+echo 'NGINX_SRC_VER=nginx-0.0.0' > "$stub/nginx_version"
+cat > "$stub/bin/id" <<'EOF'
+#!/bin/sh
+echo "${NT_SELF_TEST_UID:-1000}"
+EOF
+cat > "$stub/test.sh" <<'EOF'
+[ -z "$NT_SELF_TEST_NO_BUILD" ] || exit 2
+echo "NGX_CONFIG_OPT=--with-debug --with-cc-opt='-g -O0'" > Makefile
+EOF
+cat > "$stub/build/nginx-0.0.0/configure" <<'EOF'
+#!/bin/sh
+mkdir -p objs
+cat > objs/nginx <<END
+#!/bin/sh
+echo "configure arguments: $*" >&2
+END
+chmod +x objs/nginx
+echo 'all:' > Makefile
+EOF
+chmod +x "$stub/bin/id" "$stub/build/nginx-0.0.0/configure"
+for file in http_listen pass once twice once_code; do
+    cp "$HERE/self-test/stub.pl" "$suite/$file.t"
+done
+git init -q "$suite"
+commit_suite() {
+    git -C "$suite" add -A
+    git -C "$suite" -c user.name=self-test -c user.email=self-test -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -q -m "$1"
+}
+commit_suite "The stub suite"
+sed "s/^NGINX_TESTS_COMMIT=.*/NGINX_TESTS_COMMIT=$(git -C "$suite" rev-parse HEAD)/" "$HERE/run.sh" > "$stub/test/nginx-tests/run.sh"
+
+# run STATUS TEXT: run.sh in the stub checkout exits with STATUS.
+run() {
+    status=0
+    (
+        cd "$stub"
+        PATH="$stub/bin:$PATH"
+        NGINX_TESTS_OUT="$stub/out"
+        NGINX_TESTS_SRC="$suite"
+        NT_SELF_TEST_STATE="$state"
+        export PATH NGINX_TESTS_OUT NGINX_TESTS_SRC NT_SELF_TEST_STATE
+        sh test/nginx-tests/run.sh
+    ) > "$OUT/run.out" 2>&1 || status=$?
+    [ "$status" = "$1" ] || fail "run.sh: exit status $status for $2, expected $1 (see $OUT/run.out)"
+}
+# in_summary LINE: the summary of run.sh has a line that matches LINE.
+in_summary() {
+    grep -q "^$1\$" "$stub/out/summary.md" || fail "run.sh: $stub/out/summary.md has no line '$1'"
+}
+
+# A file that differs counts when it differs again, repeated alone.
+run 1 "a test file that fails each time with ngx_mruby"
+list "$stub/out/only-mruby.txt" "twice.t"
+list "$stub/out/once-mruby.txt" "once.t"
+list "$stub/out/only-code.txt" ""
+list "$stub/out/once-code.txt" "once_code.t"
+in_summary '- `twice.t`: with ngx_mruby failed (.*); without passed. Repeated alone: with ngx_mruby failed (.*); without passed'
+in_summary '- `once.t`: with ngx_mruby failed (.*); without passed. Repeated alone: with ngx_mruby passed; without passed'
+in_summary 'access 1, stream session 1'
+grep -q '^compare.pl: no finding, differed with ngx_mruby, and not when it was repeated alone: `once.t`: ' "$OUT/run.out" || fail "run.sh: no message on once.t (see $OUT/run.out)"
+# In each run, http_listen.t starts and ends before the other files start.
+# The three runs of five files wrote 30 lines; those of the repeats follow,
+# and show one file after the other.
+for run in plain mruby code; do
+    grep "^$run " "$state/log" | sed -n '1,2p' > "$state/first"
+    list "$state/first" "$run http_listen starts
+$run http_listen ends"
+done
+sed -n '31,$p' "$state/log" > "$state/repeats"
+list "$state/repeats" "mruby once starts
+mruby once ends
+mruby twice starts
+mruby twice ends
+plain once starts
+plain once ends
+plain twice starts
+plain twice ends
+code once_code starts
+code once_code ends
+mruby once_code starts
+mruby once_code ends"
+
+# The files that failed once pass now. Nothing is repeated, and compare.pl
+# does not read the repeats of the run before, which get a signal here.
+echo "$alert" >> "$stub/out/repeat/mruby/mruby/tap/once.t"
+(
+    NGINX_TESTS_FILES="http_listen.t pass.t once.t once_code.t"
+    export NGINX_TESTS_FILES
+    run 0 "test files that pass in every run"
+)
+for list in only-mruby only-code once-mruby once-code; do
+    list "$stub/out/$list.txt" ""
+done
+in_summary 'access 1, stream session 1'
+
+# stops TEXT: run.sh exits with 3, and the results of the run before cannot be
+# taken for its own.
+stops() {
+    echo "the results of an earlier run" > "$stub/out/summary.md"
+    run 3 "$1"
+    in_summary 'No results: .*'
+}
+(
+    NT_SELF_TEST_UID=0
+    export NT_SELF_TEST_UID
+    stops "root"
+)
+(
+    NT_SELF_TEST_NO_BUILD=1
+    export NT_SELF_TEST_NO_BUILD
+    stops "a failed build"
+)
+echo "# a change" >> "$suite/pass.t"
+stops "a suite with a change"
+grep -q 'pass\.t$' "$OUT/run.out" || fail "run.sh: the changed file is not in its message (see $OUT/run.out)"
+commit_suite "Another commit"
+stops "the suite at another commit"
+
+echo "self-test.sh: results.pl, compare.pl and run.sh gave the expected results and exit statuses"

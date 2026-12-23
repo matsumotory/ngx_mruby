@@ -24,42 +24,54 @@
 #
 # Environment:
 #   NGINX_TESTS_OUT   output directory (default build_nginxtests)
-#   NGINX_TESTS_SRC   an nginx-tests checkout at NGINX_TESTS_COMMIT to use
-#                     instead of fetching it (for example when github.com is
-#                     unreachable)
+#   NGINX_TESTS_SRC   an nginx-tests checkout at NGINX_TESTS_COMMIT, without
+#                     changes, to use instead of fetching it (for example
+#                     when github.com is unreachable)
 #   NGINX_TESTS_JOBS  parallel test files of each prove (default: three times
-#                     the number of CPUs, at most 12)
+#                     the number of CPUs that run.sh may use, at most 12)
 #   NGINX_TESTS_FILES test files to run instead of all (for example "access.t")
 #   NGX_MRUBY_COMMIT  the ngx_mruby commit that the summary names (default:
 #                     GITHUB_SHA in GitHub Actions, else HEAD of the checkout)
 #
 # Output, in NGINX_TESTS_OUT:
 #   plain/, mruby/, code/  for each run: prove.log (the output of prove),
+#                          tap/ (what each test file printed to prove),
 #                          results.tsv (one line per test file: file, result,
 #                          detail) and nginx-V.txt
 #   code/ran.tsv           how often each block of the code ran, by worker
+#   repeat/                the files that differed between two runs, once
+#                          more: mruby.txt and code.txt have their names,
+#                          mruby/ and code/ the two runs of each comparison
 #   summary.md             the counts and the lists of files below
 #   only-mruby.txt, both.txt, only-plain.txt  the files that fail with
-#                          ngx_mruby only, with and without it, and without
-#                          it only
+#                          ngx_mruby only (findings), with and without it,
+#                          and without it only
 #   only-code.txt, known-code.txt  the files that fail with the code only:
 #                          the findings, and those of code/known.txt
+#   once-mruby.txt, once-code.txt  the files that differed, and not when they
+#                          were repeated
+#
+# When summary.md and the lists are there from an earlier run, run.sh first
+# writes into them that there are no results, so that they are not taken for
+# those of a run that stopped.
 #
 # The exit status:
 #
-#   0  the three runs were made, their results were read, and there is no
-#      finding; a file that fails in every run does not change it
-#   1  a test file fails with ngx_mruby and not without it
-#      (only-mruby.txt), or with the code and not without the code
-#      (only-code.txt): the check fails, and the author of the change fixes
-#      it. compare.pl says what counts. The files above are written, as for
-#      0.
-#   2  compare.pl could not compare the results (a missing or empty result
-#      file, runs of different test files, a line of code/known.txt that is
-#      not in its form, or code that never ran)
+#   0  the three runs were made, their results were compared, and there is
+#      no finding; a file that fails in every run, one that failed as
+#      code/known.txt says, and one that did not differ again when it was
+#      repeated do not change it
+#   1  there is a finding, for example a test file that fails with ngx_mruby
+#      and not without it, or with the code and not without the code: the
+#      check fails, and the author of the change fixes it. compare.pl says
+#      what counts. The files above are written, as for 0.
+#   2  compare.pl could not compare the results: a missing or empty result
+#      file, runs of different test files, two nginx that do not differ by
+#      ngx_mruby alone, a line of code/known.txt or skips.txt that is not in
+#      its form, or code that never ran
 #   3  run.sh stopped before it compared: run from the wrong directory or as
-#      root, the suite at another commit, a failed fetch or build of either
-#      nginx, or a log that is not a complete run of prove
+#      root, the suite at another commit or with changes, a failed fetch or
+#      build of either nginx, or a log that is not a complete run of prove
 
 set -e
 
@@ -96,24 +108,40 @@ if [ ! -f ./nginx_version ] || [ ! -f ./test.sh ]; then
     echo "run.sh: run it from the top of the ngx_mruby checkout" >&2
     exit 1
 fi
+
+. ./nginx_version
+
+TOP=$(pwd)
+HERE="$TOP/test/nginx-tests"
+OUT=${NGINX_TESTS_OUT:-build_nginxtests}
+case "$OUT" in /*) ;; *) OUT="$TOP/$OUT" ;; esac
+for file in summary.md only-mruby.txt both.txt only-plain.txt only-code.txt known-code.txt once-mruby.txt once-code.txt; do
+    if [ -e "$OUT/$file" ]; then
+        echo "No results: the last run.sh has not compared its runs. It is still running, or it stopped, and its messages say why." > "$OUT/$file"
+    fi
+done
+
 if [ "$(id -u)" = 0 ]; then
     echo "run.sh: run it as a user other than root (see the comment at the top)" >&2
     exit 1
 fi
 
-. ./nginx_version
-
-TOP=$(pwd)
-OUT=${NGINX_TESTS_OUT:-build_nginxtests}
-case "$OUT" in /*) ;; *) OUT="$TOP/$OUT" ;; esac
+# The CPUs that run.sh may use: those of the machine, or fewer in a container
+# with a limit, which cgroup v2 writes as "QUOTA PERIOD", both in
+# microseconds, or as "max PERIOD" without a limit.
 CPUS=$(getconf _NPROCESSORS_ONLN)
+if [ -r /sys/fs/cgroup/cpu.max ]; then
+    read -r quota period < /sys/fs/cgroup/cpu.max
+    if [ "$quota" != max ] && [ $(((quota + period - 1) / period)) -lt "$CPUS" ]; then
+        CPUS=$(((quota + period - 1) / period))
+    fi
+fi
+mkdir -p "$OUT"
 # The test files wait (for timeouts, and for nginx to start and to stop) far
 # more than they compute, so more of them than CPUs run at a time. The bound
 # is for the ports: the suite takes them from 8000 to 8999, and a test file
 # dies when ten tries find no free one.
 JOBS=${NGINX_TESTS_JOBS:-$((CPUS * 3 < 12 ? CPUS * 3 : 12))}
-HERE="$TOP/test/nginx-tests"
-mkdir -p "$OUT"
 
 # nginx-tests at the pinned commit.
 if [ -n "$NGINX_TESTS_SRC" ]; then
@@ -130,6 +158,12 @@ fi
 suite_commit=$(git -C "$SUITE" rev-parse HEAD)
 if [ "$suite_commit" != "$NGINX_TESTS_COMMIT" ]; then
     echo "run.sh: $SUITE is at $suite_commit, expected $NGINX_TESTS_COMMIT" >&2
+    exit 1
+fi
+suite_changes=$(git -C "$SUITE" status --porcelain)
+if [ -n "$suite_changes" ]; then
+    echo "run.sh: $SUITE is not the commit that the summary would name; it has changes:" >&2
+    echo "$suite_changes" >&2
     exit 1
 fi
 
@@ -184,46 +218,54 @@ fi
 echo "run.sh: building nginx with ngx_mruby and the modules of the suite"
 build_nginx "$OUT/mruby" "--add-module=$TOP" "--add-module=$TOP/dependence/ngx_devel_kit"
 
-# run_suite NAME BINARY: prove with that nginx. The test files read
-# TEST_NGINX_BINARY; each file starts its own nginx in a temporary directory,
-# on ports that it locks, so files run in parallel.
-run_suite() {
-    "$2" -V > "$OUT/$1/nginx-V.txt" 2>&1
-    echo "run.sh: prove for the run $1, $JOBS jobs"
+# The code of a run, without its comments, and with the file in the directory
+# DIR that the workers add their counts to.
+code_conf() {
+    sed -e '/^#/d' -e "s|@RAN@|$2/ran.tsv|" "$HERE/code/$1.conf"
+}
+
+# run_suite DIR RUN JOBS FILE...: the test files with the nginx of RUN, and
+# with the code when RUN is code; the results go to OUT/DIR. Each file starts
+# its own nginx (TEST_NGINX_BINARY) in a temporary directory, on ports that it
+# locks, so files run in parallel, but for those that rules.yml puts first.
+run_suite() (
+    dir="$OUT/$1"
+    run=$2
+    jobs=$3
+    shift 3
+    mkdir -p "$dir"
+    if [ "$run" = plain ]; then
+        TEST_NGINX_BINARY="$OUT/plain/src/objs/nginx"
+    else
+        TEST_NGINX_BINARY="$OUT/mruby/src/objs/nginx"
+    fi
+    "$TEST_NGINX_BINARY" -V > "$dir/nginx-V.txt" 2>&1
+    if [ "$run" = code ]; then
+        : > "$dir/ran.tsv"
+        TEST_NGINX_GLOBALS_HTTP="$(code_conf http "$dir")
+"
+        TEST_NGINX_GLOBALS_STREAM="$(code_conf stream "$dir")
+"
+        export TEST_NGINX_GLOBALS_HTTP TEST_NGINX_GLOBALS_STREAM
+    fi
+    HARNESS_RULESFILE="$HERE/rules.yml"
+    PERL_TEST_HARNESS_DUMP_TAP="$dir/tap"
+    export TEST_NGINX_BINARY HARNESS_RULESFILE PERL_TEST_HARNESS_DUMP_TAP
+    echo "run.sh: prove for the run $run, $jobs jobs: $*"
     start=$(date +%s)
     status=0
-    (
-        cd "$SUITE"
-        # shellcheck disable=SC2086
-        TEST_NGINX_BINARY="$2" prove -j "$JOBS" ${NGINX_TESTS_FILES:-.}
-    ) > "$OUT/$1/prove.log" 2>&1 || status=$?
-    echo "run.sh: prove for the run $1 exited with $status after $(($(date +%s) - start)) seconds"
-    perl "$HERE/results.pl" "$OUT/$1/prove.log" > "$OUT/$1/results.tsv"
-}
-
-# The code of the third run, without its comments, and with the file that the
-# workers add their counts to.
-code_conf() {
-    sed -e '/^#/d' -e "s|@RAN@|$OUT/code/ran.tsv|" "$HERE/code/$1.conf"
-}
+    (cd "$SUITE" && prove -j "$jobs" "$@") > "$dir/prove.log" 2>&1 || status=$?
+    echo "run.sh: prove for the run $run exited with $status after $(($(date +%s) - start)) seconds"
+    perl "$HERE/results.pl" "$dir/prove.log" > "$dir/results.tsv"
+)
 
 # One run after the other. The ports would allow runs at the same time, but
-# test files that measure time do not: with two or three runs beside each
-# other, h3_limit_req.t (a client that has to leave within a second) failed
-# in one of them, and ssl.t with the code did not get its 1000 responses
-# within the 8 seconds after which the suite gives up.
-rm -rf "$OUT/code"
-mkdir -p "$OUT/code"
-run_suite plain "$OUT/plain/src/objs/nginx"
-run_suite mruby "$OUT/mruby/src/objs/nginx"
-(
-    TEST_NGINX_GLOBALS_HTTP="$(code_conf http)
-"
-    TEST_NGINX_GLOBALS_STREAM="$(code_conf stream)
-"
-    export TEST_NGINX_GLOBALS_HTTP TEST_NGINX_GLOBALS_STREAM
-    run_suite code "$OUT/mruby/src/objs/nginx"
-)
+# test files that measure time do not: two or three runs beside each other
+# had failures that came from the load alone.
+for run in plain mruby code; do
+    # shellcheck disable=SC2086
+    run_suite "$run" "$run" "$JOBS" ${NGINX_TESTS_FILES:-.}
+done
 
 head=${NGX_MRUBY_COMMIT:-${GITHUB_SHA:-}}
 if [ -z "$head" ]; then
@@ -233,12 +275,43 @@ if [ -z "$head" ]; then
         head="unknown (not a git checkout)"
     fi
 fi
-stage=compare
-status=0
-perl "$HERE/compare.pl" "$OUT" "$HERE/code" "$suite_commit" "$NGINX_SRC_VER" "$head" || status=$?
-case "$status" in
-    0) echo "run.sh: no test file fails with ngx_mruby only or with its code only" ;;
-    1) echo "run.sh: test files fail with ngx_mruby only or with its code only: see $OUT/only-mruby.txt, $OUT/only-code.txt and $OUT/summary.md" >&2 ;;
-    *) echo "run.sh: compare.pl could not compare the results (exit status $status)" >&2 ;;
-esac
+
+# compare [--repeats]: compare.pl on the results. Its exit status is in
+# $status, 0 or 1; run.sh stops here when compare.pl could not compare.
+compare() {
+    stage=compare
+    status=0
+    perl "$HERE/compare.pl" "$@" "$OUT" "$HERE" "$suite_commit" "$NGINX_SRC_VER" "$head" || status=$?
+    if [ "$status" -gt 1 ]; then
+        echo "run.sh: compare.pl could not compare the results (exit status $status)" >&2
+        exit 2
+    fi
+}
+
+# repeat RUN BASE: the files that differ between the two runs once more, one
+# at a time, in both. A file can differ because the machine was loaded: it
+# measures time, or nginx did not start within the five seconds that the suite
+# waits. compare.pl counts a file that differs again, and lists the others.
+repeat() {
+    files=$(cat "$OUT/repeat/$1.txt")
+    for run in "$1" "$2"; do
+        if [ -n "$files" ]; then
+            # shellcheck disable=SC2086
+            run_suite "repeat/$1/$run" "$run" 1 $files
+        fi
+    done
+}
+
+mkdir -p "$OUT/repeat"
+compare --repeats
+stage=prepare
+repeat mruby plain
+repeat code mruby
+compare
+
+if [ "$status" = 0 ]; then
+    echo "run.sh: no finding: no test file fails with ngx_mruby only, or with its code only other than those that test/nginx-tests/code/known.txt lists"
+else
+    echo "run.sh: findings: see the messages of compare.pl above and $OUT/summary.md" >&2
+fi
 exit "$status"
