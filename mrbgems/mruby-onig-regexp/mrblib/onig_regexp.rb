@@ -1,13 +1,23 @@
 class OnigRegexp
+  # The expressions that compile has made. The compiler calls it for each
+  # literal, also for one with a value in it (/#{value}/), so that each value
+  # can add an expression: the oldest ones go when there are more than 4096, or
+  # when their sources have more than 1 MB.
   @memo = {}
+  @memo_bytes = 0
 
   # ISO 15.2.15.6.1
   def self.compile(*args)
     as = args.to_s
-    unless @memo.key? as
-      @memo[as] = self.new(*args)
+    regexp = @memo[as]
+    return regexp if regexp
+
+    regexp = self.new(*args)
+    @memo_bytes += as.bytesize
+    until @memo.empty? || (@memo.size < 4096 && @memo_bytes <= 1_048_576)
+      @memo_bytes -= @memo.shift[0].bytesize
     end
-    @memo[as]
+    @memo[as] = regexp
   end
 
   # ISO 15.2.15.6.3
