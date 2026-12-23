@@ -44,10 +44,10 @@
  * and the copy filter reads the parts in a file into memory, also those
  * past max_size.
  *
- * A method that is not in the reference changes this for the answer of an
- * upstream to one request. A handler calls it before nginx sends the request
- * on, and Nginx::MCP::Pin#check does, so that a client gets no definition of a
- * tool that Nginx::MCP.read_response has not compared:
+ * Two methods, which are not in the reference, change this for the answer of
+ * an upstream to one request. A handler calls them before nginx sends the
+ * request on, and Nginx::MCP::Pin#check does, so that a client gets no
+ * definition of a tool that Nginx::MCP.read_response has not compared:
  *
  * - Nginx::Filter::Body.hold: the header and the body of an answer with a
  *   status of success wait here until the code has run, and go on when it
@@ -55,6 +55,11 @@
  *   error_page can handle, and nothing of the answer, also when the answer is
  *   larger than max_size, or ends before its last byte. The code runs as soon
  *   as the answer is larger than max_size.
+ * - Nginx::Filter::Body.stop_at(name, name): the answer goes on as it comes,
+ *   until a JSON message in it, or in an SSE stream, has the second name in
+ *   the object that is the value of the first: the response ends before it, as
+ *   an incomplete one. Nothing waits for that: the filter reads each byte once
+ *   and keeps where it is.
  */
 
 #define NGX_HTTP_MRUBY_BODY_READER_MAX_SIZE_DEFAULT (1024 * 1024)
@@ -66,7 +71,94 @@ typedef struct {
   ngx_http_request_t *r;
   // Nginx::Filter::Body.hold
   unsigned hold : 1;
+  // Nginx::Filter::Body.stop_at, or empty
+  ngx_str_t name[2];
 } ngx_http_mruby_body_reader_plan_t;
+
+/*
+ * The search for the member of stop_at in the bytes of a response, as they
+ * come. A message is an object that no other object encloses, in a JSON text,
+ * or in the data of an event of a stream.
+ */
+
+// The longest name of stop_at, in bytes, and what is kept of a name of the
+// text: a character that counts as a letter has up to 3 bytes.
+#define NGX_HTTP_MRUBY_WATCH_NAME_MAX 32
+#define NGX_HTTP_MRUBY_WATCH_SEEN_MAX (3 * NGX_HTTP_MRUBY_WATCH_NAME_MAX + 1)
+
+typedef enum {
+  // before the first array or object of a text
+  NGX_HTTP_MRUBY_WATCH_START = 0,
+  // in one, outside a string
+  NGX_HTTP_MRUBY_WATCH_VALUE,
+  // in a string; after a backslash in it; in the digits of an escape
+  NGX_HTTP_MRUBY_WATCH_STRING,
+  NGX_HTTP_MRUBY_WATCH_ESCAPE,
+  NGX_HTTP_MRUBY_WATCH_DIGITS
+} ngx_http_mruby_watch_text_e;
+
+typedef enum {
+  // the byte order mark that a stream may start with
+  NGX_HTTP_MRUBY_WATCH_BOM = 0,
+  // the start of a line, up to "data:"
+  NGX_HTTP_MRUBY_WATCH_FIELD,
+  // the space after "data:", and the rest of the line
+  NGX_HTTP_MRUBY_WATCH_SPACE,
+  NGX_HTTP_MRUBY_WATCH_DATA,
+  // a line that is not data
+  NGX_HTTP_MRUBY_WATCH_OTHER
+} ngx_http_mruby_watch_line_e;
+
+// the bytes that end a run in a string, the last two in a stream only
+typedef enum {
+  NGX_HTTP_MRUBY_WATCH_QUOTE = 0,
+  NGX_HTTP_MRUBY_WATCH_BACKSLASH,
+  NGX_HTTP_MRUBY_WATCH_LF,
+  NGX_HTTP_MRUBY_WATCH_CR,
+  NGX_HTTP_MRUBY_WATCH_BYTES
+} ngx_http_mruby_watch_byte_e;
+
+typedef struct {
+  ngx_str_t *name;
+  // why the response ends
+  const char *why;
+  // the end of the buffer that is read, and where these bytes come next in it
+  u_char *end;
+  u_char *next[NGX_HTTP_MRUBY_WATCH_BYTES];
+
+  ngx_http_mruby_watch_text_e text;
+  // the arrays and objects that are open; the depth of the message, and that
+  // of the object that is the value of the first name, or 0 outside them
+  ngx_uint_t depth;
+  ngx_uint_t message;
+  ngx_uint_t member;
+  // the digits of an escape
+  ngx_uint_t code;
+  ngx_uint_t digits;
+  // the name that is read, as far as it is kept
+  size_t seen_len;
+  u_char seen[NGX_HTTP_MRUBY_WATCH_SEEN_MAX];
+  // the next string is a name of the message or of the member; this one is
+  unsigned names : 1;
+  unsigned named : 1;
+  // the value after the first name comes next
+  unsigned found : 1;
+  // the text does not start with an array or an object, so it is no JSON: a
+  // client that looks for one in it could find a message
+  unsigned loose : 1;
+
+  // the text is an SSE stream
+  unsigned stream : 1;
+  // the charset of the response has NEL in the byte 0x85
+  unsigned latin : 1;
+  // the last byte was the CR of a line end
+  unsigned cr : 1;
+  ngx_http_mruby_watch_line_e line;
+  // the bytes of the byte order mark or of "data" that were read
+  ngx_uint_t matched;
+  // the bytes of NEL (C2 85), U+2028 or U+2029 (E2 80 A8, E2 80 A9)
+  ngx_uint_t mark;
+} ngx_http_mruby_watch_t;
 
 typedef struct ngx_http_mruby_body_reader_state_s {
   ngx_http_request_t *r;
@@ -100,8 +192,13 @@ typedef struct ngx_http_mruby_body_reader_state_s {
   // the header and the body wait for the code; it let them go on
   unsigned held : 1;
   unsigned released : 1;
+  // the response ended at the member of stop_at
+  unsigned stopped : 1;
   // what the caller gets in place of a held response that does not go on
   ngx_int_t refusal;
+  // the search for the member of stop_at: in the response as a JSON text, and
+  // as a stream; both for a media type that names both
+  ngx_http_mruby_watch_t *watch[2];
 
   // the check of the JSON text of the body, at the first call of #json
   struct ngx_http_mrb_json_index_s *json;
@@ -345,22 +442,529 @@ static ngx_http_mruby_body_reader_plan_t *ngx_http_mruby_body_reader_plan(ngx_ht
   return NULL;
 }
 
-// Prepares the state for what a handler asked for
-static void ngx_http_mruby_body_reader_apply(ngx_http_mruby_body_reader_state_t *st,
-                                             ngx_http_mruby_body_reader_plan_t *plan)
+/* The search of stop_at */
+
+// The next of these bytes from p on in the buffer that is read, or its end.
+// w->next keeps it for the later calls, so that the buffer is searched once for
+// each byte.
+static ngx_inline u_char *ngx_http_mruby_watch_next(ngx_http_mruby_watch_t *w, u_char *p,
+                                                    ngx_http_mruby_watch_byte_e i)
+{
+  static const u_char byte[] = {'"', '\\', LF, CR};
+
+  if (w->next[i] < p) {
+    w->next[i] = memchr(p, byte[i], w->end - p);
+    if (w->next[i] == NULL) {
+      w->next[i] = w->end;
+    }
+  }
+  return w->next[i];
+}
+
+// The end of a run of bytes in a string: a quote, a backslash, the line end of
+// a stream, or last
+static ngx_inline u_char *ngx_http_mruby_watch_run(ngx_http_mruby_watch_t *w, u_char *p, u_char *last)
+{
+  u_char *q;
+  ngx_uint_t i, n = w->stream ? NGX_HTTP_MRUBY_WATCH_BYTES : NGX_HTTP_MRUBY_WATCH_LF;
+
+  for (i = 0; i < n; i++) {
+    q = ngx_http_mruby_watch_next(w, p, i);
+    last = ngx_min(last, q);
+  }
+  return last;
+}
+
+static ngx_inline void ngx_http_mruby_watch_keep(ngx_http_mruby_watch_t *w, const u_char *p, size_t n)
+{
+  n = ngx_min(n, sizeof(w->seen) - w->seen_len);
+  ngx_memcpy(w->seen + w->seen_len, p, n);
+  w->seen_len += n;
+}
+
+// a character of an escape in a name; a surrogate is in no name of stop_at
+static void ngx_http_mruby_watch_keep_code(ngx_http_mruby_watch_t *w, ngx_uint_t code)
+{
+  u_char u[3];
+  size_t n = 0;
+
+  if (code < 0x80) {
+    u[n++] = (u_char)code;
+  } else if (code < 0x800) {
+    u[n++] = (u_char)(0xc0 | (code >> 6));
+    u[n++] = (u_char)(0x80 | (code & 0x3f));
+  } else {
+    u[n++] = (u_char)(0xe0 | (code >> 12));
+    u[n++] = (u_char)(0x80 | ((code >> 6) & 0x3f));
+    u[n++] = (u_char)(0x80 | (code & 0x3f));
+  }
+  ngx_http_mruby_watch_keep(w, u, n);
+}
+
+static void ngx_http_mruby_watch_reset(ngx_http_mruby_watch_t *w)
+{
+  w->text = NGX_HTTP_MRUBY_WATCH_START;
+  w->depth = 0;
+  w->message = 0;
+  w->member = 0;
+  w->names = 0;
+  w->named = 0;
+  w->found = 0;
+}
+
+/*
+ * Reads a text from p. Returns where it stopped: last; the line end of a
+ * stream; the first byte that shows that the text is no JSON (loose is set
+ * then); or NULL when the response has to end, with the reason in w->why.
+ */
+static u_char *ngx_http_mruby_watch_text(ngx_http_mruby_watch_t *w, u_char *p, u_char *last)
+{
+  u_char *q, c;
+
+  while (p < last) {
+    c = *p;
+    if ((c == CR || c == LF) && w->stream) {
+      return p;
+    }
+
+    switch (w->text) {
+    case NGX_HTTP_MRUBY_WATCH_STRING:
+      q = ngx_http_mruby_watch_run(w, p, last);
+      if (w->named) {
+        ngx_http_mruby_watch_keep(w, p, q - p);
+      }
+      p = q;
+      if (p == last || (*p != '"' && *p != '\\')) {
+        break;
+      }
+      if (*p++ == '\\') {
+        w->text = NGX_HTTP_MRUBY_WATCH_ESCAPE;
+        break;
+      }
+      w->text = NGX_HTTP_MRUBY_WATCH_VALUE;
+      if (!w->named) {
+        break;
+      }
+      w->named = 0;
+      if (w->depth != w->member) {
+        w->found = ngx_mrb_json_same_name(w->seen, w->seen_len, w->name[0].data, w->name[0].len);
+      } else if (ngx_mrb_json_same_name(w->seen, w->seen_len, w->name[1].data, w->name[1].len)) {
+        w->why = "a message has this member";
+        return NULL;
+      }
+      break;
+
+    case NGX_HTTP_MRUBY_WATCH_ESCAPE:
+      p++;
+      w->text = NGX_HTTP_MRUBY_WATCH_STRING;
+      if (c == 'u') {
+        w->text = NGX_HTTP_MRUBY_WATCH_DIGITS;
+        w->code = 0;
+        w->digits = 0;
+      } else if (w->named) {
+        // '\b' and the others are in no name of stop_at
+        ngx_http_mruby_watch_keep(w, &c, 1);
+      }
+      break;
+
+    case NGX_HTTP_MRUBY_WATCH_DIGITS:
+      if (c >= '0' && c <= '9') {
+        c -= '0';
+      } else if ((c | 0x20) >= 'a' && (c | 0x20) <= 'f') {
+        c = (c | 0x20) - 'a' + 10;
+      } else {
+        w->text = NGX_HTTP_MRUBY_WATCH_STRING;
+        break;
+      }
+      p++;
+      w->code = w->code << 4 | c;
+      if (++w->digits == 4) {
+        w->text = NGX_HTTP_MRUBY_WATCH_STRING;
+        if (w->named) {
+          ngx_http_mruby_watch_keep_code(w, w->code);
+        }
+      }
+      break;
+
+    case NGX_HTTP_MRUBY_WATCH_VALUE:
+      p++;
+      switch (c) {
+      case '"':
+        w->text = NGX_HTTP_MRUBY_WATCH_STRING;
+        w->named = w->names;
+        w->names = 0;
+        w->seen_len = 0;
+        break;
+      case '{':
+      case '[':
+        w->depth++;
+        w->names = 0;
+        if (c == '{' && w->message == 0) {
+          w->message = w->depth;
+          w->names = 1;
+        } else if (c == '{' && w->found) {
+          w->member = w->depth;
+          w->names = 1;
+        }
+        w->found = 0;
+        break;
+      case '}':
+      case ']':
+        if (w->depth == w->member) {
+          w->member = 0;
+        } else if (w->depth == w->message) {
+          w->message = 0;
+        }
+        w->names = 0;
+        w->found = 0;
+        if (--w->depth == 0) {
+          ngx_http_mruby_watch_reset(w);
+          // what follows the value is no JSON text any more
+          w->loose = 1;
+          return p;
+        }
+        break;
+      case ',':
+        w->names = w->depth == w->member || w->depth == w->message;
+        w->found = 0;
+        break;
+      case ':':
+      case ' ':
+      case '\t':
+      case CR:
+      case LF:
+        break;
+      default:
+        if ((c >= '0' && c <= '9') || ((c | 0x20) >= 'a' && (c | 0x20) <= 'z') || c == '-' || c == '+' || c == '.') {
+          break;
+        }
+        if (!w->loose) {
+          w->why = "a message is not JSON";
+          return NULL;
+        }
+        ngx_http_mruby_watch_reset(w);
+      }
+      break;
+
+    default: /* NGX_HTTP_MRUBY_WATCH_START */
+      if (c == '{' || c == '[') {
+        w->text = NGX_HTTP_MRUBY_WATCH_VALUE;
+        break;
+      }
+      // the white space of JSON, and the bytes of a byte order mark
+      if (!w->loose && c != ' ' && c != '\t' && c != CR && c != LF && c != 0xef && c != 0xbb && c != 0xbf) {
+        w->loose = 1;
+        return p;
+      }
+      p++;
+    }
+  }
+  return p;
+}
+
+/*
+ * Goes to the line end in a part of a stream that is not the data of a
+ * message, or to last. Returns NULL at another character at which some clients
+ * end a line, as String#splitlines of Python does: a line "data:" after it
+ * would be one for them.
+ */
+static u_char *ngx_http_mruby_watch_eol(ngx_http_mruby_watch_t *w, u_char *p, u_char *last)
+{
+  u_char c;
+
+  for (; p < last; p++) {
+    c = *p;
+    if (c >= 0x20 && c < 0x80) {
+      w->mark = 0;
+      continue;
+    }
+    if (c == CR || c == LF) {
+      break;
+    }
+    if (c == 0x0b || c == 0x0c || (c >= 0x1c && c <= 0x1e) || (c == 0x85 && (w->latin || w->mark == 1)) ||
+        ((c == 0xa8 || c == 0xa9) && w->mark == 3)) {
+      w->why = "a line has a character at which some clients end it";
+      return NULL;
+    }
+    w->mark = c == 0xc2 ? 1 : c == 0xe2 ? 2 : c == 0x80 && w->mark == 2 ? 3 : 0;
+  }
+  return p;
+}
+
+// Reads the bytes of a stream; NGX_DECLINED when the response has to end
+static ngx_int_t ngx_http_mruby_watch_stream(ngx_http_mruby_watch_t *w, u_char *p, u_char *last)
+{
+  static const u_char bom[] = {0xef, 0xbb, 0xbf};
+  u_char *q;
+
+  while (p < last) {
+    if (w->cr) {
+      w->cr = 0;
+      if (*p == LF) {
+        p++;
+        continue;
+      }
+    }
+
+    switch (w->line) {
+    case NGX_HTTP_MRUBY_WATCH_BOM:
+      if (w->matched < sizeof(bom) && *p == bom[w->matched]) {
+        w->matched++;
+        p++;
+        continue;
+      }
+      w->line = NGX_HTTP_MRUBY_WATCH_FIELD;
+      w->matched = 0;
+      continue;
+
+    case NGX_HTTP_MRUBY_WATCH_FIELD:
+      if (*p == CR || *p == LF) {
+        if (w->matched == 0) {
+          // the empty line after an event
+          ngx_http_mruby_watch_reset(w);
+          w->loose = 0;
+        }
+        break;
+      }
+      if (w->matched < sizeof("data") - 1 && *p == "data"[w->matched]) {
+        w->matched++;
+        p++;
+        continue;
+      }
+      w->line = w->matched == sizeof("data") - 1 && *p == ':' ? NGX_HTTP_MRUBY_WATCH_SPACE : NGX_HTTP_MRUBY_WATCH_OTHER;
+      if (w->line == NGX_HTTP_MRUBY_WATCH_SPACE) {
+        p++;
+      }
+      continue;
+
+    case NGX_HTTP_MRUBY_WATCH_SPACE:
+      w->line = NGX_HTTP_MRUBY_WATCH_DATA;
+      if (*p == ' ') {
+        p++;
+      }
+      continue;
+
+    case NGX_HTTP_MRUBY_WATCH_DATA:
+      if (w->loose) {
+        q = ngx_http_mruby_watch_eol(w, p, last);
+        while (q != NULL && p != NULL && p < q) {
+          p = ngx_http_mruby_watch_text(w, p, q);
+        }
+        p = q == NULL ? NULL : p;
+      } else {
+        p = ngx_http_mruby_watch_text(w, p, last);
+      }
+      if (p == NULL) {
+        return NGX_DECLINED;
+      }
+      if (p == last || (*p != CR && *p != LF)) {
+        continue;
+      }
+      if (w->text > NGX_HTTP_MRUBY_WATCH_STRING) {
+        // the line end between two lines of data ends an escape
+        w->text = NGX_HTTP_MRUBY_WATCH_STRING;
+      }
+      break;
+
+    default: /* NGX_HTTP_MRUBY_WATCH_OTHER */
+      p = ngx_http_mruby_watch_eol(w, p, last);
+      if (p == NULL) {
+        return NGX_DECLINED;
+      }
+      if (p == last) {
+        continue;
+      }
+    }
+
+    w->cr = *p++ == CR;
+    w->line = NGX_HTTP_MRUBY_WATCH_FIELD;
+    w->matched = 0;
+    w->mark = 0;
+  }
+  return NGX_OK;
+}
+
+// Reads the bytes of a buffer; NGX_DECLINED when the response has to end
+static ngx_int_t ngx_http_mruby_watch_buffer(ngx_http_mruby_watch_t *w, u_char *p, u_char *last)
+{
+  w->end = last;
+  ngx_memzero(w->next, sizeof(w->next));
+
+  if (w->stream) {
+    return ngx_http_mruby_watch_stream(w, p, last);
+  }
+  while (p != NULL && p < last) {
+    p = ngx_http_mruby_watch_text(w, p, last);
+  }
+  return p == NULL ? NGX_DECLINED : NGX_OK;
+}
+
+// Whether the bytes from p to last may go on
+static ngx_flag_t ngx_http_mruby_body_reader_watched(ngx_http_mruby_body_reader_state_t *st, u_char *p, u_char *last)
+{
+  ngx_http_mruby_watch_t *w;
+  ngx_uint_t i;
+
+  for (i = 0; i < 2; i++) {
+    w = st->watch[i];
+    if (w != NULL && ngx_http_mruby_watch_buffer(w, p, last) != NGX_OK) {
+      ngx_log_error(
+          NGX_LOG_ERR, st->r->connection->log, 0,
+          "%s ERROR: the response ends before the member \"%V.%V\" of a JSON message could reach the client: %s",
+          MODULE_NAME, &w->name[0], &w->name[1], w->why);
+      return 0;
+    }
+  }
+  return 1;
+}
+
+// Whether s is the len bytes of text, in any case
+static ngx_flag_t ngx_http_mruby_body_reader_is(ngx_str_t *s, char *text, size_t len)
+{
+  return s->len == len && ngx_strncasecmp(s->data, (u_char *)text, len) == 0;
+}
+
+// Whether a part of the Content-Type has the len bytes of text
+static ngx_flag_t ngx_http_mruby_body_reader_names(ngx_str_t *part, char *text, size_t len)
+{
+  return part->len >= len && ngx_strlcasestrn(part->data, part->data + part->len, (u_char *)text, len - 1) != NULL;
+}
+
+// The charsets whose text the search can read: UTF-8, and those that have the
+// bytes of ASCII and no other line end than NEL
+static ngx_int_t ngx_http_mruby_body_reader_charset(ngx_http_request_t *r, ngx_flag_t *latin)
+{
+  static ngx_str_t utf8[] = {ngx_string("utf-8"), ngx_string("utf8"), ngx_string("us-ascii")};
+  static ngx_str_t others[] = {ngx_string("iso-8859-1"), ngx_string("windows-1252")};
+  ngx_str_t s = r->headers_out.charset, rest;
+  ngx_uint_t i;
+
+  *latin = 0;
+  if (s.len == 0) {
+    // nginx takes a charset only from a parameter "charset="
+    return ngx_http_mruby_body_reader_names(&r->headers_out.content_type, "charset", sizeof("charset") - 1)
+               ? NGX_DECLINED
+               : NGX_OK;
+  }
+  // nginx takes the parameters after it as well
+  rest.data = ngx_strlchr(s.data, s.data + s.len, ';');
+  if (rest.data != NULL) {
+    rest.len = s.data + s.len - rest.data;
+    if (ngx_http_mruby_body_reader_names(&rest, "charset", sizeof("charset") - 1)) {
+      return NGX_DECLINED;
+    }
+    s.len -= rest.len;
+  }
+  while (s.len > 0 && (s.data[s.len - 1] == ' ' || s.data[s.len - 1] == '"')) {
+    s.len--;
+  }
+  for (i = 0; i < sizeof(utf8) / sizeof(utf8[0]); i++) {
+    if (ngx_http_mruby_body_reader_is(&s, (char *)utf8[i].data, utf8[i].len)) {
+      return NGX_OK;
+    }
+  }
+  *latin = 1;
+  for (i = 0; i < sizeof(others) / sizeof(others[0]); i++) {
+    if (ngx_http_mruby_body_reader_is(&s, (char *)others[i].data, others[i].len)) {
+      return NGX_OK;
+    }
+  }
+  return NGX_DECLINED;
+}
+
+// Whether a Location leads to another URL than a path of this server. Clients
+// take a backslash for a slash, and leave out a tab.
+static ngx_flag_t ngx_http_mruby_body_reader_elsewhere(ngx_str_t *url)
+{
+  return url->len > 0 && (url->data[0] != '/' ||
+                          (url->len > 1 && (url->data[1] == '/' || url->data[1] == '\\' || url->data[1] <= ' ')));
+}
+
+/*
+ * Why a response keeps from the reader what the client gets, or NULL: a
+ * redirect whose answer does not come through this server, and a body with a
+ * Content-Encoding. Every line counts, as clients differ in the one that they
+ * take of a header that is given twice.
+ */
+static const char *ngx_http_mruby_body_reader_hidden(ngx_http_request_t *r)
+{
+  ngx_flag_t redirect = r->headers_out.status >= NGX_HTTP_SPECIAL_RESPONSE;
+  ngx_list_part_t *part = &r->headers_out.headers.part;
+  ngx_table_elt_t *h = part->elts;
+  ngx_uint_t i;
+
+  for (i = 0; /* void */; i++) {
+    if (i >= part->nelts) {
+      if (part->next == NULL) {
+        return NULL;
+      }
+      part = part->next;
+      h = part->elts;
+      i = 0;
+    }
+    if (h[i].hash == 0) {
+      continue;
+    }
+    if (redirect) {
+      if (ngx_http_mruby_body_reader_is(&h[i].key, "Location", sizeof("Location") - 1) &&
+          ngx_http_mruby_body_reader_elsewhere(&h[i].value)) {
+        return "it redirects the client to another URL than a path of this server";
+      }
+    } else if (ngx_http_mruby_body_reader_is(&h[i].key, "Content-Encoding", sizeof("Content-Encoding") - 1) &&
+               h[i].value.len > 0 && !ngx_http_mruby_body_reader_is(&h[i].value, "identity", sizeof("identity") - 1)) {
+      return "it has a Content-Encoding; proxy_set_header Accept-Encoding \"\"; asks the upstream for one without it";
+    }
+  }
+}
+
+/*
+ * Prepares the state for what a handler asked for. Returns NULL, or why the
+ * client does not get the response.
+ */
+static const char *ngx_http_mruby_body_reader_apply(ngx_http_mruby_body_reader_state_t *st,
+                                                    ngx_http_mruby_body_reader_plan_t *plan)
 {
   ngx_http_request_t *r = st->r;
+  ngx_flag_t stream, json, latin;
+  const char *why;
+  ngx_uint_t i;
 
-  if (r->headers_out.status < NGX_HTTP_OK || r->headers_out.status >= NGX_HTTP_SPECIAL_RESPONSE ||
-      r->headers_out.status == NGX_HTTP_NO_CONTENT || !plan->hold) {
-    return;
+  if (r->headers_out.status < NGX_HTTP_OK || r->headers_out.status >= NGX_HTTP_BAD_REQUEST ||
+      r->headers_out.status == NGX_HTTP_NO_CONTENT) {
+    return NULL;
   }
-  // the code sees a Content-Encoding
-  st->held = 1;
-  st->refusal = NGX_HTTP_BAD_GATEWAY;
-  // the range filter would take a range for the header, after the body passed
-  // it
-  r->allow_ranges = 0;
+  if (plan->hold && r->headers_out.status < NGX_HTTP_SPECIAL_RESPONSE) {
+    // the code sees a Content-Encoding
+    st->held = 1;
+    st->refusal = NGX_HTTP_BAD_GATEWAY;
+    // the range filter would take a range for the header, after the body
+    // passed it
+    r->allow_ranges = 0;
+    return NULL;
+  }
+
+  why = ngx_http_mruby_body_reader_hidden(r);
+  if (why != NULL || r->headers_out.status >= NGX_HTTP_SPECIAL_RESPONSE) {
+    return why;
+  }
+  if (ngx_http_mruby_body_reader_charset(r, &latin) != NGX_OK) {
+    return "it has another charset than UTF-8";
+  }
+  stream = ngx_http_mruby_body_reader_names(&r->headers_out.content_type, "event-stream", sizeof("event-stream") - 1);
+  json = !stream || ngx_http_mruby_body_reader_names(&r->headers_out.content_type, "json", sizeof("json") - 1);
+  for (i = 0; i < 2; i++) {
+    if (i == 0 ? !json : !stream) {
+      continue;
+    }
+    st->watch[i] = ngx_pcalloc(r->pool, sizeof(ngx_http_mruby_watch_t));
+    if (st->watch[i] == NULL) {
+      return "no memory to read it";
+    }
+    st->watch[i]->name = plan->name;
+    st->watch[i]->stream = i;
+    st->watch[i]->latin = latin;
+  }
+  return NULL;
 }
 
 /* The filters */
@@ -383,6 +987,7 @@ static ngx_int_t ngx_http_mruby_body_reader_header_filter(ngx_http_request_t *r)
   ngx_http_mruby_ctx_t *ctx;
   ngx_pool_cleanup_t *cln;
   ngx_table_elt_t *h;
+  const char *why;
 
   if (mlcf->body_reader == NULL || r->header_only) {
     return ngx_http_mruby_body_reader_next_header_filter(r);
@@ -425,7 +1030,13 @@ static ngx_int_t ngx_http_mruby_body_reader_header_filter(ngx_http_request_t *r)
   // check
   plan = r->upstream != NULL ? ngx_http_mruby_body_reader_plan(r) : NULL;
   if (plan != NULL) {
-    ngx_http_mruby_body_reader_apply(st, plan);
+    why = ngx_http_mruby_body_reader_apply(st, plan);
+    if (why != NULL) {
+      ngx_log_error(NGX_LOG_ERR, r->connection->log, 0,
+                    "%s ERROR: the body reader cannot check the response: %s; the client gets 502", MODULE_NAME, why);
+      st->done = 1;
+      return ngx_http_mruby_body_reader_refuse(r);
+    }
     if (st->held) {
       return NGX_OK;
     }
@@ -548,8 +1159,8 @@ static ngx_int_t ngx_http_mruby_body_reader_body_filter(ngx_http_request_t *r, n
     return ngx_http_mruby_body_reader_next_body_filter(r, in);
   }
   st = ngx_http_mruby_body_reader_find(r);
-  if (st != NULL && !st->running && st->held) {
-    return ngx_http_mruby_body_reader_hold(st, in);
+  if (st != NULL && !st->running && (st->held || st->stopped)) {
+    return st->held ? ngx_http_mruby_body_reader_hold(st, in) : NGX_ERROR;
   }
   if (st == NULL || st->done || st->running) {
     return ngx_http_mruby_body_reader_next_body_filter(r, in);
@@ -568,6 +1179,15 @@ static ngx_int_t ngx_http_mruby_body_reader_body_filter(ngx_http_request_t *r, n
   for (cl = in; cl != NULL; cl = cl->next) {
     b = cl->buf;
     ngx_http_mruby_body_reader_take(st, b);
+    if ((st->watch[0] != NULL || st->watch[1] != NULL) &&
+        (ngx_buf_in_memory(b) ? !ngx_http_mruby_body_reader_watched(st, b->pos, b->last) : ngx_buf_size(b) > 0)) {
+      // the response ends as an incomplete one, as that of the event filter
+      st->done = 1;
+      st->stopped = 1;
+      ngx_http_mruby_body_reader_release(st);
+      ngx_http_mruby_end_upstream(r);
+      return NGX_ERROR;
+    }
     if (b->last_buf || (r != r->main && b->last_in_chain)) {
       last = 1;
     }
@@ -709,12 +1329,41 @@ static ngx_http_mruby_body_reader_plan_t *ngx_mrb_body_reader_plan(mrb_state *mr
     plan->r = r;
     cln->handler = ngx_http_mruby_body_reader_plan_cleanup;
   }
+  plan->hold = 0;
+  plan->name[0].len = 0;
+  plan->name[1].len = 0;
   return plan;
 }
 
 static mrb_value ngx_mrb_body_reader_hold(mrb_state *mrb, mrb_value self)
 {
   ngx_mrb_body_reader_plan(mrb)->hold = 1;
+  return mrb_nil_value();
+}
+
+static mrb_value ngx_mrb_body_reader_stop_at(mrb_state *mrb, mrb_value self)
+{
+  ngx_http_mruby_body_reader_plan_t *plan;
+  const char *name[2];
+  mrb_int len[2];
+  ngx_uint_t i;
+  u_char *p;
+
+  mrb_get_args(mrb, "ss", &name[0], &len[0], &name[1], &len[1]);
+  if (len[0] < 1 || len[1] < 1 || len[0] > NGX_HTTP_MRUBY_WATCH_NAME_MAX || len[1] > NGX_HTTP_MRUBY_WATCH_NAME_MAX) {
+    mrb_raisef(mrb, E_ARGUMENT_ERROR, "a name of Nginx::Filter::Body.stop_at has 1 to %d bytes",
+               NGX_HTTP_MRUBY_WATCH_NAME_MAX);
+  }
+  plan = ngx_mrb_body_reader_plan(mrb);
+  p = ngx_pnalloc(plan->r->pool, len[0] + len[1]);
+  if (p == NULL) {
+    mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");
+  }
+  for (i = 0; i < 2; i++) {
+    plan->name[i].data = p;
+    plan->name[i].len = (size_t)len[i];
+    p = ngx_cpymem(p, name[i], len[i]);
+  }
   return mrb_nil_value();
 }
 
@@ -732,4 +1381,5 @@ void ngx_mrb_body_reader_class_init(mrb_state *mrb, struct RClass *class)
   mrb_define_method(mrb, class_body, "held?", ngx_mrb_body_reader_held, MRB_ARGS_NONE());
   mrb_define_method(mrb, class_body, "release", ngx_mrb_body_reader_release, MRB_ARGS_NONE());
   mrb_define_class_method(mrb, class_body, "hold", ngx_mrb_body_reader_hold, MRB_ARGS_NONE());
+  mrb_define_class_method(mrb, class_body, "stop_at", ngx_mrb_body_reader_stop_at, MRB_ARGS_REQ(2));
 }

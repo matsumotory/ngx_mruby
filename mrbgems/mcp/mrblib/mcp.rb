@@ -1149,7 +1149,9 @@ class Nginx
       # LIST_HEADERS.
       #
       # nginx holds the answer of a tools/list back until the pinning has
-      # compared it. Another request passes.
+      # compared it. Another request passes, and its answer goes on as it
+      # comes, up to a list of tools in it: a client that finds the response of
+      # its tools/list there would get definitions that were not compared.
       def check(request)
         if request.rpc_method == 'tools/list'
           return false unless Pin.check_list(request)
@@ -1161,8 +1163,16 @@ class Nginx
           Nginx::Filter::Body.hold
           return true
         end
-        return true unless request.tool_call?
+        return false if request.tool_call? && !check_call(request)
 
+        Nginx::Filter::Body.stop_at(*TOOLS_PATH)
+        true
+      end
+
+      private
+
+      # The checks of a tools/call.
+      def check_call(request)
         dict = Nginx::SharedDict[@dict]
         if dict.get(@prefix + ':u') == 1
           return MCP.answer(403, TOOL_NOT_PINNED, 'The answer of tools/list of the backend could not be read')
