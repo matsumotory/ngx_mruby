@@ -55,7 +55,9 @@ typedef struct {
  * for when it yields. armed_sleep says whether that one is a timer, timer is
  * the event of the last timer, and yielded is the value of armed at the last
  * yield of the fiber. When the Fiber.yield of a sleep or a subrequest raises,
- * the fiber waits for none of them (ngx_mrb_async_wait_failed).
+ * the fiber waits for none of them (ngx_mrb_async_wait_failed). phase_handler
+ * and ignores_events are for an mruby_set handler that waits
+ * (ngx_mrb_fiber_holds_request).
  */
 typedef struct {
   mrb_value fiber;
@@ -66,7 +68,14 @@ typedef struct {
   ngx_flag_t armed_sleep;
   ngx_event_t *timer;
   ngx_uint_t yielded;
+  // r->phase_handler of the phase handler that waits for this fiber,
+  // NGX_MRB_NO_PHASE_WAITS, or NGX_CONF_UNSET when it is not known
+  ngx_int_t phase_handler;
+  // the write event handler that ignores events was installed for this fiber
+  ngx_flag_t ignores_events;
 } ngx_mrb_fiber_t;
+
+#define NGX_MRB_NO_PHASE_WAITS -2
 
 // Whether Nginx::Async may suspend the fiber of this kind of handler. nginx
 // resumes it for mruby_set and the post_read, server_rewrite, rewrite,
@@ -212,6 +221,7 @@ mrb_value ngx_mrb_start_fiber(ngx_http_request_t *r, mrb_state *mrb, struct RPro
   f->mrb = mrb;
   f->slot = NGX_MRB_GC_ROOTS_NONE;
   f->kind = kind;
+  f->phase_handler = NGX_CONF_UNSET;
   fiber_proc = &f->fiber;
 
   ngx_mrb_gc_check_memory(mrb);
@@ -360,9 +370,10 @@ static void ngx_mrb_async_wait_event_handler(ngx_http_request_t *r)
   ngx_log_debug0(NGX_LOG_DEBUG_HTTP, r->connection->log, 0, "mruby handler waits in Nginx::Async");
 }
 
-static void ngx_mrb_async_ignore_events(ngx_http_request_t *r)
+static void ngx_mrb_async_ignore_events(ngx_http_request_t *r, ngx_mrb_fiber_t *f)
 {
   r->write_event_handler = ngx_mrb_async_wait_event_handler;
+  f->ignores_events = 1;
 }
 
 /*
@@ -371,10 +382,12 @@ static void ngx_mrb_async_ignore_events(ngx_http_request_t *r)
  * Nginx::Async.sleep or, with subrequest set, to
  * Nginx::Async::HTTP.sub_request, before it returns to nginx.
  *
- * The checkers of the rewrite phases finalize the request with the NGX_AGAIN
- * of a subrequest, which installs ngx_http_writer; the checkers of the
- * post_read and access phases leave the request as it is. nginx does not wait
- * for the subrequest of an mruby_set handler.
+ * - The checkers of the rewrite phases finalize the request with the NGX_AGAIN
+ *   of a subrequest, which installs ngx_http_writer; the checkers of the
+ *   post_read and access phases leave the request as it is.
+ * - nginx goes on with the request after the NGX_AGAIN of an mruby_set
+ *   handler (NDK has no case for it), so no phase waits for that fiber. After
+ *   the NGX_DONE of a sleep, the handler of the rewrite module waits.
  *
  * A handler that runs inside another mruby call (mrb->jmp is set), in the
  * location that Nginx.redirect runs from Ruby code, does not change the write
@@ -385,21 +398,46 @@ void ngx_mrb_async_handler_waits(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ct
 {
   ngx_mrb_fiber_t *f = (ngx_mrb_fiber_t *)ctx->fiber_proc;
 
-  if (subrequest && f->kind != NGX_HTTP_MRUBY_HANDLER_POST_READ && f->kind != NGX_HTTP_MRUBY_HANDLER_ACCESS) {
-    return;
+  if (subrequest) {
+    if (f->kind == NGX_HTTP_MRUBY_HANDLER_SET) {
+      f->phase_handler = NGX_MRB_NO_PHASE_WAITS;
+      return;
+    }
+    if (f->kind != NGX_HTTP_MRUBY_HANDLER_POST_READ && f->kind != NGX_HTTP_MRUBY_HANDLER_ACCESS) {
+      return;
+    }
   }
 
+  f->phase_handler = r->phase_handler;
   if (f->mrb->jmp == NULL) {
-    ngx_mrb_async_ignore_events(r);
+    ngx_mrb_async_ignore_events(r, f);
   }
+}
+
+/*
+ * Whether nginx waits for the fiber of the handler, so that the end of the
+ * handler decides how the request goes on. nginx waits for every handler that
+ * is not an mruby_set handler. It goes on without an mruby_set handler that
+ * waits for a subrequest. Of several mruby_set handlers of one location that
+ * sleep, the first that ends decides: the request then stands at another
+ * phase handler, or is finalized, which replaces the write event handler.
+ */
+static ngx_flag_t ngx_mrb_fiber_holds_request(ngx_http_request_t *r, ngx_mrb_fiber_t *f)
+{
+  if (f->kind != NGX_HTTP_MRUBY_HANDLER_SET || f->phase_handler == NGX_CONF_UNSET) {
+    return 1;
+  }
+
+  return f->phase_handler == r->phase_handler &&
+         (!f->ignores_events || r->write_event_handler == ngx_mrb_async_wait_event_handler);
 }
 
 static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_t *ctx)
 {
   ngx_int_t rc = NGX_OK;
   ngx_mrb_fiber_t *f;
-  ngx_uint_t armed;
-  ngx_flag_t ignored = 0;
+  ngx_uint_t armed, status = 0;
+  ngx_flag_t holds = 1, ignored = 0, header_sent = 0;
   ngx_http_request_t *prev_r;
   ngx_http_mruby_handler_kind_t kind;
   mrb_value value;
@@ -415,12 +453,18 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
     // before re->fiber is cleared
     f = (ngx_mrb_fiber_t *)re->fiber;
     kind = f->kind;
+    // read before the handler runs: it can run an internal redirect
+    holds = ngx_mrb_fiber_holds_request(re->r, f);
     ngx_mrb_push_request(re->r);
+    status = re->r->headers_out.status;
+    header_sent = re->r->header_sent;
     re->r->headers_out.status = re->fiber_prev_status;
 
     // The wait is over: the handlers of the later phases, which can run
-    // below, wait through the write event handler of the phases.
-    if (re->r->write_event_handler == ngx_mrb_async_wait_event_handler) {
+    // below, wait through the write event handler of the phases. The end of
+    // an mruby_set handler that nginx does not wait for leaves the wait of
+    // another handler as it is.
+    if (holds && re->r->write_event_handler == ngx_mrb_async_wait_event_handler) {
       re->r->write_event_handler = ngx_http_core_run_phases;
       ignored = 1;
     }
@@ -432,7 +476,7 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
       // ran an internal redirect, which gave the request a new module
       // context.
       if (ignored && f->armed != armed && ngx_http_get_module_ctx(re->r, ngx_http_mruby_module) == ctx) {
-        ngx_mrb_async_ignore_events(re->r);
+        ngx_mrb_async_ignore_events(re->r, f);
       }
       mrb_gc_arena_restore(re->mrb, ai);
       ngx_mrb_push_request(prev_r);
@@ -494,6 +538,17 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
 
   mrb_gc_arena_restore(re->mrb, ai);
   ngx_mrb_push_request(prev_r);
+
+  // An mruby_set handler that nginx does not wait for does not move the
+  // request on: the request is elsewhere, and a phase handler there can wait.
+  // Without a response of its own, it leaves the status as it is, too. The
+  // callers finalize nothing for NGX_DECLINED.
+  if (!holds && (rc == NGX_OK || rc == NGX_DECLINED || re->r->done)) {
+    if (re->r->header_sent == header_sent) {
+      re->r->headers_out.status = status;
+    }
+    return NGX_DECLINED;
+  }
 
   // a rewrite handler that declines after its sleep goes on to the next
   // phase, so the status stays as it was for the handlers after it; so does
@@ -765,6 +820,7 @@ static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, voi
   ngx_mrb_async_http_ctx_t *actx = data;
   ngx_mrb_reentrant_t *re = actx->re;
   ngx_http_mruby_ctx_t *ctx;
+  ngx_mrb_fiber_t *f;
   ngx_buf_t *buffer = NULL;
   size_t body_len = 0;
   ngx_http_mruby_handler_kind_t kind = NGX_HTTP_MRUBY_HANDLER_NONE;
@@ -815,13 +871,18 @@ static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, voi
       // parent to the end of that subrequest. When it waits for nothing, the
       // same function finalizes the parent after the last subrequest, as
       // ngx_http_writer would, and the parent ends without a response (see
-      // ngx_mrb_async_wait_failed).
-      if (!((ngx_mrb_fiber_t *)re->fiber)->armed_sleep) {
-        re->r->write_event_handler = ngx_mrb_async_http_wait_next_subrequest;
-      } else if (((ngx_mrb_fiber_t *)re->fiber)->kind == NGX_HTTP_MRUBY_HANDLER_CONTENT) {
-        re->r->write_event_handler = ngx_http_request_empty_handler;
-      } else {
-        ngx_mrb_async_ignore_events(re->r);
+      // ngx_mrb_async_wait_failed). nginx does not wait for an mruby_set
+      // handler that waited for a subrequest, so the parent is elsewhere, and
+      // keeps the write event handler that it has there.
+      f = (ngx_mrb_fiber_t *)re->fiber;
+      if (ngx_mrb_fiber_holds_request(re->r, f)) {
+        if (!f->armed_sleep) {
+          re->r->write_event_handler = ngx_mrb_async_http_wait_next_subrequest;
+        } else if (f->kind == NGX_HTTP_MRUBY_HANDLER_CONTENT) {
+          re->r->write_event_handler = ngx_http_request_empty_handler;
+        } else {
+          ngx_mrb_async_ignore_events(re->r, f);
+        }
       }
       ngx_log_error(NGX_LOG_NOTICE, sr->connection->log, 0,
                     "%s NOTICE %s:%d: the handler does not wait for this subrequest, nothing to resume", MODULE_NAME,
@@ -885,7 +946,9 @@ static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, voi
   ctx->async_subrequest_resuming = 1;
   rc = ngx_mrb_post_fiber(re, ctx);
   ctx->async_subrequest_resuming = 0;
-  if (rc != NGX_DECLINED && rc != NGX_OK) {
+  // An mruby_set handler that slept before the subrequest ends the request, as
+  // it does when it ends after the sleep: no phase handler takes its result.
+  if (rc != NGX_DECLINED && (rc != NGX_OK || kind == NGX_HTTP_MRUBY_HANDLER_SET)) {
     ngx_http_finalize_request(re->r, rc);
     return NGX_DONE;
   }
@@ -896,9 +959,7 @@ static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, voi
   // post_read handler, and for a handler that waited in Nginx::Async.sleep
   // before the subrequest), the checker calls the handler again: it takes the
   // result from there (ngx_mrb_run_request), and the code does not run again.
-  // nginx does not wait for an mruby_set handler, so the parent is elsewhere
-  // then.
-  if (rc == NGX_OK && kind != NGX_HTTP_MRUBY_HANDLER_SET && kind != NGX_HTTP_MRUBY_HANDLER_CONTENT &&
+  if (rc == NGX_OK && kind != NGX_HTTP_MRUBY_HANDLER_CONTENT &&
       re->r->write_event_handler == ngx_http_core_run_phases &&
       ngx_http_get_module_ctx(re->r, ngx_http_mruby_module) == ctx) {
     ctx->async_ended_kind = kind;
