@@ -41,6 +41,7 @@ const topics = {
   'guides/http-api': ['Call an HTTP API from a Ruby handler with a method, a body and headers of its own, such as token introspection.', 'Rubyのハンドラから、メソッド、ボディ、ヘッダを決めてHTTPのAPIを呼びます。トークンイントロスペクションを例に説明します。'],
   'guides/mcp-gateway': ['Check MCP headers, limit calls per caller and tool, cache tools/list and log each call in front of an MCP service.', 'MCPのサービスの前で、ヘッダを照合し、呼ぶ側とツールごとの回数を制限し、tools/listをキャッシュし、呼び出しをログに残します。'],
   'guides/mcp-tool-authorization': ['Decide which tenant may call which MCP tool, refuse a switch of tenant and stop a tool whose definition changed, in front of MCP servers.', 'MCPサーバーの前で、テナントごとに呼べるツールを判断し、別のテナントの指定を拒否し、定義が変わったツールを止めます。'],
+  'guides/mcp-tool-profiles': ['Show each client of one MCP service the tools of its profile only, and refuse the calls of other tools, by the route or the access token.', '1つのMCPのサービスのツールを、ルートかアクセストークンで決めるプロファイルごとに一覧に載せ、それ以外の呼び出しを拒否します。'],
   'guides/verify-tokens': ['Verify the signature, the issuer and the audience of a JWT access token in a Ruby access handler, with the public keys of the issuer.', 'JWTのアクセストークンの署名、発行元、audienceを、発行元の公開鍵を使ってRubyのaccessハンドラで検証します。'],
   'guides/observability': ['Trace nginx requests with OpenTelemetry and record token counts on a request span.', 'OpenTelemetryでnginxの処理を追跡し、リクエストのspanにトークン数を記録します。'],
   'guides/pattern-matching': ['Route requests using pattern matching in mruby 4.1.', 'mruby 4.1のパターンマッチを使って、nginxで受け取ったリクエストを振り分けます。'],

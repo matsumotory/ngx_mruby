@@ -1031,7 +1031,7 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   run starts the build matrix, and every
   cell except the sanitizer cell in the nightly run ("valgrind in CI" in `docs/test/README.md` has the options,
   what counts as an error and the suppressions).
-- `test.sh` listens on these ports by default (18080-18200, 18202-18235, 18237-18239, 18243, 18250-18257, 18270-18275, 18277-18279, 18281-18298, 12345-12359, 12363-12366,
+- `test.sh` listens on these ports by default (18080-18200, 18202-18235, 18237-18239, 18243, 18250-18257, 18270-18298, 12345-12359, 12363-12366,
   12368-12369, 12372-12398; 18116, 12357 and 12385-12388 belong to the second nginx that
   `test/t/cases/_second_instance.rb` starts, 18180, 18181, 18185, 12379 and
   12393 to the nginx with several workers that `test/t/cases/_workers.rb` starts,
@@ -1054,6 +1054,8 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   stand-in services of `test/conf/conf.d/112-sub-request-options.conf` (18277)
   and `test/conf/conf.d/113-guide-http-api.conf` (18279), 18283 to the stand-in
   for the server of an agent in `test/conf/conf.d/121-guide-agent-directory.conf`,
+  18276 to the stand-in MCP service of
+  `test/conf/conf.d/123-mcp-document-service.conf`,
   18288 and 18289 to
   the nginx of the mode `signature` of `test/t/cases/_workers.rb`, 18228 and
   18229 to the server and the OTLP receiver of the observability case, only with
