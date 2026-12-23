@@ -912,6 +912,32 @@ void ngx_http_mruby_read_request_body_cb(ngx_http_request_t *r)
 }
 
 /*
+ * Whether the response with the status is the 204 or the 304 of an upstream,
+ * for which nginx reads no body. r->upstream stays when nginx is done with
+ * the upstream and another location answers, such as the one of an
+ * error_page: a 304 with a body that "return" makes there is no response of
+ * the upstream. While nginx sends one, u->cleanup is set for its header and
+ * u->header_sent for its body, and r->cached for a response from the cache.
+ */
+static ngx_flag_t ngx_http_mruby_upstream_without_body(ngx_http_request_t *r, ngx_uint_t status)
+{
+  ngx_http_upstream_t *u = r->upstream;
+
+  if ((status != NGX_HTTP_NO_CONTENT && status != NGX_HTTP_NOT_MODIFIED) || u == NULL ||
+      u->headers_in.status_n != status) {
+    return 0;
+  }
+
+#if (NGX_HTTP_CACHE)
+  if (r->cached) {
+    return 1;
+  }
+#endif
+
+  return u->cleanup != NULL || u->header_sent;
+}
+
+/*
  * Called after the code of an output filter: keeps the status in
  * r->headers_out.status and the header that goes out in step. status is the
  * one of the response before the code ran.
@@ -939,8 +965,7 @@ static void ngx_mrb_filter_settle_status(ngx_http_request_t *r, ngx_uint_t statu
     return;
   }
 
-  if (r->upstream != NULL && (status == NGX_HTTP_NO_CONTENT || status == NGX_HTTP_NOT_MODIFIED) &&
-      r->headers_out.content_length_n > 0) {
+  if (r->headers_out.content_length_n > 0 && ngx_http_mruby_upstream_without_body(r, status)) {
     ngx_http_clear_content_length(r);
     r->headers_out.content_length_n = 0;
   }
@@ -2430,9 +2455,7 @@ static ngx_int_t ngx_http_mruby_read_body_done(ngx_http_request_t *r, ngx_http_m
 
   // nginx reads no body for a 204 or a 304 of an upstream, also when the
   // length in its header is 0
-  ctx->body_missing =
-      size < ctx->body_length || (r->upstream != NULL && (r->headers_out.status == NGX_HTTP_NO_CONTENT ||
-                                                          r->headers_out.status == NGX_HTTP_NOT_MODIFIED));
+  ctx->body_missing = size < ctx->body_length || ngx_http_mruby_upstream_without_body(r, r->headers_out.status);
   ctx->body_length = size;
   ctx->last = last;
 
