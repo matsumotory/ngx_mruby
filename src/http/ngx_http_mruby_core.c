@@ -398,14 +398,17 @@ ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ct
     // up, in the handlers of ngx_mrb_handler_sends_output, instead of
     // nginx's own response for it, and Content-Length counts the output. For
     // 204 and 304, nginx's header filter sets r->header_only, and only the
-    // header goes out. 0 is no status, and the output gets 200; so does
-    // output that a log handler or a filter wrote without a status after it.
-    if (!(*chain->last)->buf->last_buf) {
-      r->headers_out.status = output_status >= NGX_HTTP_OK && ngx_mrb_handler_sends_output(r, ctx, kind)
-                                  ? (ngx_uint_t)output_status
-                                  : NGX_HTTP_OK;
-    } else if (r->headers_out.status == 0) {
-      r->headers_out.status = NGX_HTTP_OK;
+    // header goes out. 0 is no status, and the output gets 200. The text of a
+    // body filter is not in the response that the filter runs on, which keeps
+    // its status.
+    if (kind != NGX_HTTP_MRUBY_HANDLER_BODY_FILTER) {
+      if (!(*chain->last)->buf->last_buf) {
+        r->headers_out.status = output_status >= NGX_HTTP_OK && ngx_mrb_handler_sends_output(r, ctx, kind)
+                                    ? (ngx_uint_t)output_status
+                                    : NGX_HTTP_OK;
+      } else if (r->headers_out.status == 0) {
+        r->headers_out.status = NGX_HTTP_OK;
+      }
     }
     // A subrequest keeps the response of its parent going: its last buffer
     // must be last_in_chain, not last_buf, so the chunked filter does not
