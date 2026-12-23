@@ -214,6 +214,8 @@ rm -rf ${NGINX_INSTALL_DIR}/conf/conf.d
 mkdir -p ${NGINX_INSTALL_DIR}/conf/conf.d/stream
 for f in test/conf/conf.d/*.conf test/conf/conf.d/stream/*.conf; do
     [ -e "$f" ] || continue
+    # nginx has tunnel_pass since 1.31.0.
+    case "$f" in */131-response-framing-tunnel.conf) [ "$NGINX_SRC_VERSION_NUM" -ge 1031000 ] || continue ;; esac
     case "$f" in */stream/*) d=${NGINX_INSTALL_DIR}/conf/conf.d/stream ;; *) d=${NGINX_INSTALL_DIR}/conf/conf.d ;; esac
     sed -e "s|__NGXDOCROOT__|${NGINX_INSTALL_DIR}/html/|g" "$f" > "$d/$(basename "$f")"
 done
@@ -294,7 +296,7 @@ done
 # The ports to wait for are those of the listen directives of the http {}
 # configuration (see test/t/cases/_wait_for_listen.rb). They must be free
 # before nginx starts, so that the wait cannot take another process for it.
-ruby test/t/cases/_wait_for_listen.rb free ${NGINX_HEATTIME} test/conf/nginx.conf test/conf/conf.d/*.conf
+ruby test/t/cases/_wait_for_listen.rb free ${NGINX_HEATTIME} test/conf/nginx.conf ${NGINX_INSTALL_DIR}/conf/conf.d/*.conf
 
 echo "====================================="
 echo ""
@@ -327,7 +329,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 echo ""
 echo ""
-ruby test/t/cases/_wait_for_listen.rb listen ${NGINX_HEATTIME} $nginx_pid test/conf/nginx.conf test/conf/conf.d/*.conf
+ruby test/t/cases/_wait_for_listen.rb listen ${NGINX_HEATTIME} $nginx_pid test/conf/nginx.conf ${NGINX_INSTALL_DIR}/conf/conf.d/*.conf
 ./mruby/build/test/bin/mruby ./test/t/ngx_mruby.rb 2> ${NGINX_INSTALL_DIR}/logs/stderr.log
 for f in test/t/cases/*.rb; do
     [ -e "$f" ] || continue
