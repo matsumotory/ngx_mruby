@@ -188,6 +188,11 @@ module MRuby
           super({ gemdir: File.join(mrbgems_dir, 'onig-regexp-compat') })
           return spec
         end
+        if src[:mgem] == 'mruby-json' || repo[%r{(?:\A|[/:])mattn/mruby-json\z}]
+          # mrbgems/mruby-json vendors the gem with the fixes that its
+          # README.md lists. A fork of another owner is built as it is named.
+          return super({ gemdir: File.join(mrbgems_dir, 'mruby-json') }, &block)
+        end
         name = src[:mgem] || repo[%r{(?:\A|/)iij/([^/]+)\z}, 1]
         if iij_gems.include?(name)
           ngx_mruby_notice("iij/#{name} does not work with mruby 4.1; the core gem #{name} and mrbgems/v2-compat " \
