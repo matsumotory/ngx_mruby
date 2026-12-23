@@ -300,19 +300,26 @@ onig_gv_set(mrb_state* mrb, mrb_value match_value) {
 
 #define MISMATCH_NIL_OR(v) (result == ONIG_MISMATCH ? mrb_nil_value() : (v))
 
+// Searches str from the byte position pos. It sets region, and neither
+// Regexp.last_match nor the global variables.
 static int
-onig_match_common(mrb_state* mrb, OnigRegex reg, mrb_value match_value, mrb_value str, int pos) {
+onig_search_str(mrb_state* mrb, OnigRegex reg, mrb_value str, mrb_int pos, OnigRegion* region) {
   mrb_assert(mrb_string_p(str));
-  mrb_assert(DATA_TYPE(match_value) == &mrb_onig_region_type);
-  OnigRegion* const match = (OnigRegion*)DATA_PTR(match_value);
   OnigUChar const* str_ptr = (OnigUChar const*)RSTRING_PTR(str);
   int const result = onig_search(reg, str_ptr, str_ptr + RSTRING_LEN(str),
-                                 str_ptr + pos, str_ptr + RSTRING_LEN(str), match, 0);
+                                 str_ptr + pos, str_ptr + RSTRING_LEN(str), region, 0);
   if (result != ONIG_MISMATCH && result < 0) {
     char err[ONIG_MAX_ERROR_MESSAGE_LEN] = "";
     onig_error_code_to_str((OnigUChar*)err, result);
     mrb_raise(mrb, E_REGEXP_ERROR, err);
   }
+  return result;
+}
+
+static int
+onig_match_common(mrb_state* mrb, OnigRegex reg, mrb_value match_value, mrb_value str, int pos) {
+  mrb_assert(DATA_TYPE(match_value) == &mrb_onig_region_type);
+  int const result = onig_search_str(mrb, reg, str, pos, (OnigRegion*)DATA_PTR(match_value));
 
   mrb_obj_iv_set(mrb, (struct RObject*)ONIG_REGEXP_CLASS(mrb), MRB_IVSYM(last_match), MISMATCH_NIL_OR(match_value));
 
@@ -1142,9 +1149,9 @@ string_split(mrb_state* mrb, mrb_value self) {
   mrb_int last_null = 0;
   if (argc == 2) { i = 1; }
 
-  mrb_value last_set_global_variables = mrb_obj_iv_get(mrb, (struct RObject*)ONIG_REGEXP_CLASS(mrb), MRB_IVSYM(set_global_variables));
-  mrb_obj_iv_set(mrb, (struct RObject*)ONIG_REGEXP_CLASS(mrb), MRB_IVSYM(set_global_variables), mrb_false_value());
-  while ((end = onig_match_common(mrb, reg, match_value, self, start)) >= 0) {
+  // The searches do not set the match variables, which are set once, below.
+  // When the method raises here, they keep the values that they had.
+  while ((end = onig_search_str(mrb, reg, self, start, match)) >= 0) {
     if (start == end && match->beg[0] == match->end[0]) {
       if (!ptr) {
         mrb_ary_push(mrb, result, mrb_str_new_lit(mrb, ""));
@@ -1180,7 +1187,8 @@ string_split(mrb_state* mrb, mrb_value self) {
     if (!lim_p && limit <= ++i) break;
   }
 
-  mrb_obj_iv_set(mrb, (struct RObject*)ONIG_REGEXP_CLASS(mrb), MRB_IVSYM(set_global_variables), last_set_global_variables);
+  mrb_obj_iv_set(mrb, (struct RObject*)ONIG_REGEXP_CLASS(mrb), MRB_IVSYM(last_match),
+                 end == ONIG_MISMATCH ? mrb_nil_value() : match_value);
   onig_gv_set(mrb, match_value);
 
   if (RSTRING_LEN(self) > 0 && (!lim_p || RSTRING_LEN(self) > beg || limit < 0)) {
