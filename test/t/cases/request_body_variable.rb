@@ -39,8 +39,21 @@ t.assert('request body', 'a content handler reads the body after the subrequest 
   t.assert_equal request_body_answers('"a=1&b=2"'), result['auth_request'].to_s.split('|')
 end
 
+t.assert('request body', 'a header filter and a log handler read the body that proxy_pass has read') do
+  t.assert_equal request_body_answers('answer of the upstream'), result['copy_proxy'].to_s.split('|')
+  t.assert_equal request_body_answers('answer of the upstream'), result['proxy'].to_s.split('|')
+  t.assert_equal ['log handler "a=1&b=2"'] * 4 + ['filter "a=1&b=2"', 'log handler "a=1&b=2"'] * 4,
+                 result['seen'].to_s.split('|')
+end
+
+t.assert('request body', 'a content handler reads the body that mirror has read') do
+  t.assert_equal request_body_answers('"a=1&b=2"'), result['mirrored'].to_s.split('|')
+end
+
 t.assert('request body', '$request_body of the access log is the body') do
-  t.assert_equal %w[/set /rewrite /copy /file /sub_request /auth_request].map { |path| ["#{path} [#{path == '/file' ? '-' : 'a=1&b=2'}]"] * 4 }.flatten,
+  t.assert_equal request_body_answers('answer of the upstream'), result['proxy_on'].to_s.split('|')
+  t.assert_equal request_body_answers('answer of the upstream'), result['rewrite_proxy'].to_s.split('|')
+  t.assert_equal %w[/set /rewrite /copy /file /sub_request /auth_request /proxy /proxy_on /mirrored /rewrite_proxy].map { |path| ["#{path} [#{path == '/file' ? '-' : 'a=1&b=2'}]"] * 4 }.flatten,
                  result['access_log'].to_s.split('|')
 end
 

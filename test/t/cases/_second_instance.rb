@@ -65,6 +65,13 @@
 #           Content-Length in one write, with Content-Length and the body
 #           after the headers, chunked, and over HTTP/2, in that order,
 #           joined with "|"
+#   copy_proxy, proxy, proxy_on, mirrored, rewrite_proxy
+#           http_request_body only: the same of /copy_proxy, of /proxy, of
+#           /proxy_on, of /mirrored and of /rewrite_proxy of the server that
+#           reads the body too early
+#   seen    http_request_body only: what the log handlers of /copy_proxy and
+#           /proxy and the header filter of /proxy read, as they wrote it to
+#           error.log, joined with "|"
 #   access_log  http_request_body: the lines of its access log, joined with "|"
 #   trace   stream only: the trace that the session code wrote to error.log
 #   add_listener  stream_add_listener only: what Nginx::Stream.add_listener
@@ -281,6 +288,8 @@ CONF
 # in /auth_request, a subrequest, which has no body, reads the variable after
 # nginx has read the body: one that the access handler waits for, and one of
 # nginx's auth_request.
+# In /copy_proxy, /proxy, /proxy_on, /mirrored and /rewrite_proxy, no handler
+# waits for the body: proxy_pass or mirror of nginx reads it.
 HTTP_REQUEST_BODY_CONF = <<'CONF'
 http {
     http2 on;
@@ -350,6 +359,42 @@ http {
         location = /reads_request_body {
             return 200 "[$request_body]";
         }
+
+        location = /copy_proxy {
+            access_log off;
+            set $copy_proxy $request_body;
+            mruby_log_handler_code 'Nginx.log Nginx::LOG_ERR, "seen in the log handler: #{Nginx::Request.new.body.inspect}"';
+            proxy_pass http://127.0.0.1:__PORT__/upstream;
+        }
+
+        location = /proxy {
+            mruby_set_code $seen_proxy '[Nginx::Request.new.body, Nginx::Var.new.request_body_file].inspect';
+            mruby_output_header_filter_code 'Nginx.log Nginx::LOG_ERR, "seen in the filter: #{Nginx::Request.new.body.inspect}"';
+            mruby_log_handler_code 'Nginx.log Nginx::LOG_ERR, "seen in the log handler: #{Nginx::Request.new.body.inspect}"';
+            proxy_pass http://127.0.0.1:__PORT__/upstream;
+        }
+
+        location = /proxy_on {
+            mruby_enable_read_request_body on;
+            mruby_set_code $seen_proxy_on 'Nginx::Request.new.body.inspect';
+            proxy_pass http://127.0.0.1:__PORT__/upstream;
+        }
+
+        location = /mirrored {
+            mruby_set_code $seen_mirrored 'Nginx::Request.new.body.inspect';
+            mirror /mirror;
+            mruby_content_handler_code 'Nginx.rputs Nginx::Request.new.body.inspect';
+        }
+
+        location = /mirror {
+            internal;
+            return 204;
+        }
+
+        location = /upstream {
+            access_log off;
+            return 200 "answer of the upstream";
+        }
     }
 
     server {
@@ -366,6 +411,10 @@ http {
             mruby_enable_read_request_body on;
             mruby_access_handler_code 'Nginx::Var.new.access_body = Nginx::Request.new.body.inspect';
             mruby_content_handler_code 'Nginx.rputs [Nginx::Var.new.access_body, Nginx::Request.new.body.inspect].join(" ")';
+        }
+
+        location = /rewrite_proxy {
+            proxy_pass http://127.0.0.1:__PORT__/upstream;
         }
     }
 }
@@ -658,8 +707,9 @@ class SecondInstance
 
   # http_request_body: four requests for each path
   def observe_request_body
-    { 'set' => 'localhost', 'rewrite' => 'rewrite.test', 'copy' => 'localhost',
-      'file' => 'localhost', 'sub_request' => 'localhost', 'auth_request' => 'localhost' }.each do |path, host|
+    paths = %w[set rewrite copy file sub_request auth_request copy_proxy proxy proxy_on mirrored rewrite_proxy]
+    paths.each do |path|
+      host = path.start_with?('rewrite') ? 'rewrite.test' : 'localhost'
       head = "POST /#{path} HTTP/1.1\r\nHost: #{host}\r\nConnection: close\r\n"
       length = "#{head}Content-Length: 7\r\n\r\n"
       @result[path] = [[length + 'a=1&b=2'], [length, 'a=1&b=2'],
@@ -671,7 +721,7 @@ class SecondInstance
     # a single process ends at SIGQUIT without waiting for its requests
     log = File.join(@prefix, 'access.log')
     deadline = now + LIMIT
-    sleep 0.05 until File.read(log).count("\n") >= 24 || now > deadline
+    sleep 0.05 until File.read(log).count("\n") >= 4 * (paths.size - 1) || now > deadline
   end
 
   # nginx reads every body of HTTP/2 after the handlers have started
@@ -793,6 +843,10 @@ class SecondInstance
     access_log = File.join(@prefix, 'access.log')
     if @mode == 'http_request_body' && File.exist?(access_log)
       @result['access_log'] = File.read(access_log).split("\n").join('|')
+      # error.log also holds the code of the handlers, so the pattern accepts
+      # only what an inspect of the body gives
+      seen = File.read(File.join(@prefix, 'error.log')).scan(/seen in the (filter|log handler): (nil|"[a-z0-9=&]*")/)
+      @result['seen'] = seen.map { |handler, body| "#{handler} #{body}" }.join('|')
     end
     log = File.join(@prefix, 'error.log')
     return unless !@mode.start_with?('http') && File.exist?(log)
@@ -814,6 +868,6 @@ end
 
 instance = SecondInstance.new(mode)
 instance.run
-%w[error reply plain script log access_log header_only with_body frozen removed string fresh match set rewrite copy file sub_request auth_request trace add_listener pp_unknown pp_local pp_none pp_tcp4 pp_values wait_pp wait_plain started quit_seconds worker_signals stdout exit sanitizer].each do |key|
+%w[error reply plain script log access_log header_only with_body frozen removed string fresh match set rewrite copy file sub_request auth_request copy_proxy proxy proxy_on mirrored rewrite_proxy seen trace add_listener pp_unknown pp_local pp_none pp_tcp4 pp_values wait_pp wait_plain started quit_seconds worker_signals stdout exit sanitizer].each do |key|
   puts "#{key}=#{instance.result[key]}" if instance.result.key?(key)
 end
