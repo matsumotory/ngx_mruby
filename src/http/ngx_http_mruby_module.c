@@ -2549,15 +2549,31 @@ static ngx_int_t ngx_http_mruby_body_filter_inline_handler(ngx_http_request_t *r
 }
 
 /*
+ * Whether the header is the one after which nginx connects the client with an
+ * upstream: the 101 of an upstream to a request with Upgrade, or the 200 of
+ * tunnel_pass to CONNECT. What follows it is no body, and nginx passes it
+ * between the two connections without the filters. A response that nginx sends
+ * in place of one, such as the 412 for If-Match, is no such header.
+ */
+static ngx_flag_t ngx_http_mruby_starts_tunnel(ngx_http_request_t *r)
+{
+  ngx_http_upstream_t *u = r->upstream;
+
+  return u != NULL && u->upgrade && u->cleanup != NULL && !r->filter_finalize;
+}
+
+/*
  * Whether the header goes on at once in a location with an mruby body filter,
- * because the body filter gets no body for it to wait for: nginx sends the
- * header alone, and calls no body filter (r->header_only is set before the
- * header: the response of the dav module to PUT, the subrequests of
- * auth_request). The body filter does not run for these responses.
+ * because the body filter gets no body for it to wait for:
+ * - nginx sends the header alone, and calls no body filter (r->header_only is
+ *   set before the header: the response of the dav module to PUT, the
+ *   subrequests of auth_request);
+ * - the client is connected with an upstream after it.
+ * The body filter does not run for these responses.
  */
 static ngx_flag_t ngx_http_mruby_header_goes_first(ngx_http_request_t *r)
 {
-  return r->header_only;
+  return r->header_only || ngx_http_mruby_starts_tunnel(r);
 }
 
 /*
