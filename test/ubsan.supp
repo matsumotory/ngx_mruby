@@ -7,6 +7,11 @@
 # memcpy() with a length of 0.
 nonnull-attribute:src/core/ngx_string.c
 
+# The source of nginx: a server with the parameter resolve in a zone
+# (test/t/cases/upstream_resolve.rb).
+nonnull-attribute:ngx_http_upstream_zone_copy_peer
+nonnull-attribute:ngx_stream_upstream_zone_copy_peer
+
 # nginx core: on x86 (NGX_HAVE_NONALIGNED) ngx_http_parse_request_line()
 # compares the method with one uint32_t load (ngx_str3_cmp and friends). A
 # request line that starts at an odd offset of the buffer, as the one after
