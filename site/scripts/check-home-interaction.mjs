@@ -1,18 +1,33 @@
-// The short home page leads to complete nginx/Ruby examples, with or
-// without JavaScript. Navigation roles, shared axes and release proximity
-// are measured; displayed and copied guide snippets retain source bytes.
+// The home pages in the browsers (site/DESIGN.md, "The home page"): the
+// place of the pictures and of the words, the motion, and the copy buttons.
+// Then the way into the guides, and the not-found page.
+//
+// The motion is checked against "The pictures of the home page": what a
+// clock moves is in the first picture, runs once and ends within five
+// seconds in the picture that the HTML holds; everything else follows the
+// scroll position; reduced motion, print and a page without JavaScript show
+// the finished pictures.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium, webkit } from 'playwright';
 import { serve } from './lib/serve.mjs';
-import { patternsFor } from './lib/patterns.mjs';
-import { serveBadgeFixture } from './lib/project-badges.mjs';
-import { examples } from '../src/lib/home-examples.mjs';
+import { PHONE, patternsFor } from './lib/patterns.mjs';
+import { examples } from './lib/proxy-examples.mjs';
 
 const site = path.resolve(new URL('..', import.meta.url).pathname);
 const server = await serve(path.join(site, 'dist'));
 const routes = ['/', '/ja/'];
+const COMMAND = 'git clone --branch next https://github.com/matsumotory/ngx_mruby.git && cd ngx_mruby/examples/agent-proxy && docker compose up --build --wait';
+// site/DESIGN.md, "The home page": the longest page, and the least share of
+// the first screen and of the page that the pictures take
+const HEIGHT = { pc: 2900, phone: 3300 };
+const SHARE = { first: 0.5, page: 0.4 };
+const MOTION_END = 5000;
+// The words of the pictures, and nothing else, are measured at these widths
+// as well: a small phone, a phone, and a tablet in both directions.
+const WIDTHS = [320, 375, 768, 1024];
+
 const codeText = (pre) => pre.locator('.ec-line').allTextContents().then((lines) => lines.map((line) => line.replace(/\n$/, '')).join('\n'));
 
 async function checkBlock(pre, expected) {
@@ -33,95 +48,174 @@ async function checkCopies(page, scope, expected, copy) {
   }
 }
 
-async function checkHome(page, copy) {
-  const home = page.locator('.home-v3');
-  const install = home.locator('section[aria-labelledby="install-title"] pre');
-  assert.equal(await install.count(), 1, 'one short quick start is visible');
-  assert.equal(await home.locator('pre').count(), 1, 'detailed configuration belongs in the linked guide');
-  assert.equal(await home.locator('.documentation-groups > div').count(), 3, 'documentation has three task groups');
-  assert.deepEqual(await home.locator('a').evaluateAll((links) => links.filter((a) => /[→↓]\s*$/.test(a.textContent)).map((a) => a.textContent)), [], 'links do not carry trailing arrows');
-  assert.ok(await page.locator('h1#_top').isVisible());
-  const commands = await codeText(install);
-  await checkBlock(install, commands);
-  const reading = await home.evaluate(el => {
-    const bounds = node => { const r = node.getBoundingClientRect(); return {left:r.left, right:r.right, top:r.top, bottom:r.bottom, width:r.width}; };
-    const textBounds = node => { const range = document.createRange(); range.selectNodeContents(node); return bounds(range); };
+function checkWords(words, width) {
+  assert.ok(words.length >= 15, 'the words of the pictures are measured');
+  for (const [word, size, { left, right, top, bottom }, frame] of words) {
+    assert.ok(size >= 13.95, `"${word}" in a picture is ${size.toFixed(1)} px at ${width} px, under 14`);
+    assert.ok(left >= 0 && right <= width, `"${word}" in a picture is cut at the edge of the screen at ${width} px`);
+    if (frame) assert.ok(left >= frame.left && right <= frame.right && top >= frame.top && bottom <= frame.bottom, `"${word}" stands outside its plate, tag or circle at ${width} px (${left.toFixed(0)} to ${right.toFixed(0)} of ${frame.left.toFixed(0)} to ${frame.right.toFixed(0)})`);
+  }
+}
+
+async function measure(page) {
+  return page.evaluate(() => {
+    const box = (el) => { const { left, right, top, bottom, width, height } = el.getBoundingClientRect(); return { left, right, top: top + scrollY, bottom: bottom + scrollY, width, height }; };
+    const shown = (q) => [...document.querySelectorAll(q)].filter((el) => el.checkVisibility() && el.getClientRects().length);
+    const one = (q) => box(shown(q)[0]);
     return {
-      column: bounds(el), viewport: innerWidth,
-      header: bounds(document.querySelector('.site-header')),
-      footer: bounds(document.querySelector('.footer-inner')),
-      prose: [...el.querySelectorAll('.lede, .home-section > p, .expressive-code')].map(bounds),
-      features: [...el.querySelectorAll('.capability-list > li')].map(node => ({
-        item: bounds(node), title: bounds(node.querySelector('h3')), text: bounds(node.querySelector('p')),
-      })),
-      sections: [...el.querySelectorAll(':scope > section')].map(bounds),
-      headings: [...el.querySelectorAll('.home-section > h2')].map(node => ({heading:bounds(node), next:bounds(node.nextElementSibling)})),
-      groups: [...el.querySelectorAll('.documentation-groups > div')].map(node => ({heading:bounds(node.querySelector('h3')), list:bounds(node.querySelector('ul'))})),
-      releases: [...el.querySelectorAll('.release-row')].map(row => ({label:textBounds(row.querySelector('dt')), value:bounds(row.querySelector('dd a'))})),
-      nav: [...el.querySelectorAll('nav a, .v3-meta a')].map(node => ({text:node.textContent, decoration:getComputedStyle(node).textDecorationLine, height:bounds(node).bottom-bounds(node).top})),
-      inline: [...el.querySelectorAll('.roadmap-note a')].map(node => { const s=getComputedStyle(node); return {decoration:s.textDecorationLine, thickness:s.textDecorationThickness, offset:parseFloat(s.textUnderlineOffset), color:s.color, underline:s.textDecorationColor}; }),
-      banner: (node => node ? bounds(node) : null)(document.querySelector('[data-banner="v3"]')),
-      title: bounds(el.querySelector('h1')),
+      viewport: { width: innerWidth, height: innerHeight, client: document.documentElement.clientWidth },
+      scroll: document.documentElement.scrollWidth,
+      height: document.documentElement.scrollHeight,
+      header: one('.site-header'), footer: one('.footer-inner'), band: one('.version-band > div'), bandBottom: one('.version-band').bottom,
+      title: one('.home h1 .phrase'), primary: one('.home-actions .button'), first: one('.art.first'),
+      left: ['.home h1 .phrase', '.home-actions .button', '.scene h2 .phrase', '.home-box', '.home-command', '.home-next'].flatMap((q) => shown(q).filter((el) => !el.matches('.phrase, .button') || [...el.parentElement.children].find((e) => e.checkVisibility()) === el).map((el) => [q, box(el).left])),
+      wide: ['.home-box', '.home-command'].map((q) => [q, one(q).right]),
+      stages: shown('.stage').map(box),
+      pictures: shown('.art').length,
+      controls: shown('.home a, .home button, .version-band a').map((el) => [el.textContent.trim() || el.getAttribute('aria-label'), box(el).height]),
+      // The size on the screen of each word in a picture: its font size, the
+      // scale of its tag and that of the drawing; and the plate, the tag or
+      // the circle that the word stands in.
+      words: shown('.art text').map((el) => {
+        const scale = new DOMMatrix(getComputedStyle(el.closest('.tag') ?? el).transform).a;
+        const frame = el.closest('.plate, .tag, .sender')?.querySelector('rect, circle');
+        return [el.textContent, parseFloat(getComputedStyle(el).fontSize) * scale * el.ownerSVGElement.getBoundingClientRect().width / el.ownerSVGElement.viewBox.baseVal.width, box(el), frame && box(frame)];
+      }),
     };
   });
-  assert.ok(reading.column.width <= 1121, 'the common container stays within 1120px');
-  if (reading.banner) {
-    assert.ok(Math.abs(reading.banner.left - reading.column.left) <= 1 && Math.abs(reading.banner.right - reading.column.right) <= 1, `the development notice shares the edges of the home container (notice ${reading.banner.left}-${reading.banner.right}, home ${reading.column.left}-${reading.column.right})`);
-    assert.ok(reading.banner.bottom < reading.title.top, 'the notice precedes the hero without overlap');
+}
+
+async function checkLayout(page, phone) {
+  const got = await measure(page);
+  const { viewport } = got;
+  assert.ok(got.scroll <= viewport.width, `no overall horizontal scroll (${got.scroll} px)`);
+  for (const [name, part] of [['band', got.band], ['footer', got.footer]]) for (const edge of ['left', 'right']) assert.ok(Math.abs(part[edge] - got.header[edge]) <= 1, `the ${name} and the header share the ${edge} edge`);
+  assert.ok(got.left.length >= 8, 'the title, the button, the headings, the box and the command are measured');
+  for (const [name, left] of got.left) assert.ok(Math.abs(left - got.header.left) <= 1, `${name} starts at ${left}, not at the common left edge ${got.header.left}`);
+  for (const [name, right] of got.wide) assert.ok(Math.abs(right - got.header.right) <= 1, `${name} ends at the common right edge`);
+  assert.equal(got.pictures, 5, 'one drawing of each picture is visible');
+  for (const stage of got.stages) assert.ok(stage.left <= 0.5 && stage.right >= viewport.client - 0.5, 'the pictures use the width of the screen');
+  for (const [name, height] of got.controls) assert.ok(height >= 24, `${name}: a target of ${height} px, under 24`);
+  checkWords(got.words, viewport.width);
+  // The first screen holds the title, the button and the whole picture.
+  assert.ok(got.title.top >= got.bandBottom && got.primary.top > got.title.bottom && got.first.top >= got.primary.bottom - 0.5, 'the title, the buttons and the picture follow the band');
+  assert.ok(got.first.bottom <= viewport.height, `the first picture ends at ${got.first.bottom} px, below the first screen of ${viewport.height} px`);
+  const share = got.stages[0].height / (viewport.height - got.bandBottom);
+  assert.ok(share >= SHARE.first, `the first picture takes ${(share * 100).toFixed(0)}% of the first screen below the band, under ${SHARE.first * 100}%`);
+  const all = got.stages.reduce((sum, stage) => sum + stage.height, 0) / got.height;
+  assert.ok(all >= SHARE.page, `the pictures take ${(all * 100).toFixed(0)}% of the page, under ${SHARE.page * 100}%`);
+  const limit = phone ? HEIGHT.phone : HEIGHT.pc;
+  assert.ok(got.height <= limit, `the page is ${got.height} px high, over ${limit}`);
+}
+
+// The picture that the HTML holds, and what is on the screen.
+const drawn = (page) => page.evaluate(async () => {
+  const source = new DOMParser().parseFromString(await (await fetch(location.href)).text(), 'text/html');
+  const state = (root) => [...root.querySelectorAll('.art')].map((art) => [...art.querySelectorAll('path')].map((el) => el.getAttribute('d')).join());
+  const hidden = [...document.querySelectorAll('.art.first :is(.one, .request, .gap, .tube, .ring, text)')].filter((el) => el.closest('.art').checkVisibility() && (Number(getComputedStyle(el).opacity) < 1 || (getComputedStyle(el).strokeDasharray !== 'none'))).length;
+  return { same: state(source).join('|') === state(document).join('|'), hidden };
+});
+const animations = (page) => page.evaluate(() => document.getAnimations().map((a) => {
+  const { endTime, iterations, progress } = a.effect.getComputedTiming();
+  const target = a.effect.target;
+  return { clock: a.timeline instanceof DocumentTimeline, first: !!target.closest?.('.art.first'), scene: !!target.closest?.('.scene .art, .art.gather'), end: Number(endTime), iterations, progress };
+}));
+
+async function checkMotion(page, reduced) {
+  if (reduced) {
+    await page.waitForTimeout(200);
+    assert.deepEqual(await animations(page), [], 'reduced motion stops every animation');
+    assert.deepEqual(await drawn(page), { same: true, hidden: 0 }, 'reduced motion shows the finished pictures');
+    return;
   }
-  assert.ok(Math.abs(reading.column.left + reading.column.right - reading.viewport) <= 2, 'the outer container is centered');
-  for (const edge of ['left', 'right']) for (const region of ['header', 'footer']) {
-    assert.ok(Math.abs(reading.column[edge] - reading[region][edge]) <= 1, `home and ${region} share the ${edge} edge`);
+  const start = await animations(page);
+  const clock = start.filter((a) => a.clock);
+  assert.ok(clock.length && !(await drawn(page)).same, 'the first picture moves after the load');
+  for (const a of clock) assert.ok(a.first && a.iterations === 1 && a.end <= MOTION_END, `a clock moves only the first picture, once and for ${MOTION_END} ms at most: ${JSON.stringify(a)}`);
+  const scroll = start.filter((a) => !a.clock);
+  if (await page.evaluate(() => CSS.supports('animation-timeline: view()'))) assert.ok(scroll.length >= 25, `the scenes follow the scroll position (${scroll.length} animations)`);
+  assert.ok(scroll.every((a) => a.scene), 'only the scenes and the lines above the prompt follow the scroll position');
+  await page.waitForTimeout(MOTION_END);
+  assert.deepEqual((await animations(page)).filter((a) => a.clock), [], `nothing moves on its own ${MOTION_END} ms after the load`);
+  assert.deepEqual(await drawn(page), { same: true, hidden: 0 }, 'the motion ends in the picture of the HTML');
+  // Each scene is finished when it stands in the middle of the screen.
+  for (const scene of ['route', 'budget', 'tools']) {
+    const open = await page.evaluate(async (name) => {
+      const section = document.querySelector(`.scene-${name}`);
+      const { top, height } = section.getBoundingClientRect();
+      scrollTo(0, scrollY + top + height / 2 - innerHeight / 2 + innerHeight * 0.05);
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      return document.getAnimations().filter((a) => section.contains(a.effect.target) && a.effect.target.checkVisibility() && a.effect.getComputedTiming().progress !== 1).length;
+    }, scene);
+    assert.equal(open, 0, `the scene ${scene} is finished in the middle of the screen (${open} animations are not)`);
   }
-  for (const box of reading.prose) {
-    assert.ok(box.width <= 681, 'continuous prose and code stay within 680px');
-    assert.ok(Math.abs(box.left - reading.column.left) <= 1, 'prose and code follow the common left axis');
+  await page.emulateMedia({ media: 'print' });
+  assert.equal((await animations(page)).length, 0, 'a printed page has the finished pictures');
+  await page.emulateMedia({ media: 'screen' });
+  await page.evaluate(() => scrollTo(0, 0));
+}
+
+// The places of everything that a press must not move, in the document
+const places = (page) => page.evaluate(() => JSON.stringify([document.documentElement.scrollHeight, ...[...document.querySelectorAll('.home .button, .home-command button, .home-box, .scene, .art')].filter((el) => el.checkVisibility()).map((el) => { const r = el.getBoundingClientRect(); return [r.left, r.top + scrollY, r.width, r.height].map(Math.round); })]));
+
+async function checkCopy(page, engine) {
+  const buttons = page.locator('.home button[data-copy]');
+  assert.equal(await buttons.count(), 3);
+  const prompt = await page.locator('#home-prompt').textContent();
+  const shown = page.locator('#home-shown');
+  const status = page.locator('#home-status');
+  const copied = await status.getAttribute('data-copied'), failed = await status.getAttribute('data-failed');
+  const read = (text) => page.waitForFunction(async (want) => (await navigator.clipboard.readText()) === want, text);
+  for (const enlarged of [false, true]) {
+    if (enlarged) await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no horizontal scroll at ${enlarged ? 200 : 100}% text`);
+    const before = await places(page);
+    for (const [i, key] of [[0, 'Enter'], [0, 'Space'], [1, null], [2, null]]) {
+      const button = buttons.nth(i);
+      const label = await button.textContent();
+      if (engine === chromium) await page.evaluate(() => navigator.clipboard.writeText(''));
+      if (key) { await button.focus(); await page.keyboard.press(key); } else await button.click();
+      await page.waitForFunction((el) => el.dataset.state === 'done', await button.elementHandle());
+      if (engine === chromium) await read(i === 2 ? COMMAND : prompt);
+      if (i < 2) assert.equal((await button.textContent()).trim(), copied, 'the pressed button says that it copied');
+      assert.equal(await status.textContent(), copied, 'a status message says it to screen readers');
+      assert.equal(await shown.isVisible(), i === 0, 'the first button shows the prompt that it copied');
+      assert.equal(await places(page), before, 'a press moves nothing');
+      if (i === 0) {
+        const over = await page.evaluate(() => {
+          const a = document.querySelector('#home-shown').getBoundingClientRect();
+          return [...document.querySelectorAll('.home-actions .button')].filter((el) => el.checkVisibility()).some((el) => { const b = el.getBoundingClientRect(); return a.left < b.right + 7 && a.right > b.left && a.top < b.bottom + 7 && a.bottom > b.top; });
+        });
+        if (!enlarged) assert.ok(!over, 'the shown prompt stands 8px or more from the buttons');
+        await page.keyboard.press('Escape');
+        assert.ok(!(await shown.isVisible()), 'Escape closes the shown prompt');
+      }
+      await page.waitForFunction((el) => !el.dataset.state, await button.elementHandle(), { timeout: 5000 });
+      assert.equal(await button.textContent(), label, 'the label comes back');
+      assert.equal(await status.textContent(), '');
+    }
   }
-  assert.equal(reading.features.length, 3);
-  for (const [i, {item, title, text}] of reading.features.entries()) {
-    assert.ok(text.width <= 681 && Math.abs(title.left - text.left) <= 1, 'each description follows its own heading');
-    assert.ok(text.top >= title.bottom && text.top - title.bottom <= 13, 'keep the explanation next to its heading');
-    if (reading.viewport >= 800) {
-      assert.ok(Math.abs(title.top - reading.features[0].title.top) <= 1, 'parallel headings align');
-      if (i) assert.ok(item.left > reading.features[i - 1].item.right, 'peer features are separate columns');
-    } else if (i) assert.ok(item.top > reading.features[i - 1].item.bottom, 'phone features stack in source order');
+  await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
+  // A browser that refuses the clipboard: the text itself, selected
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('refused')) } }));
+  const before = await places(page);
+  for (const i of [0, 1, 2]) {
+    const button = buttons.nth(i);
+    await button.click();
+    await page.waitForFunction((el) => el.dataset.state === 'failed', await button.elementHandle());
+    if (i < 2) assert.equal((await button.textContent()).trim(), failed, 'the pressed button says that it failed');
+    assert.equal(await status.textContent(), await status.getAttribute('data-select'));
+    assert.equal(await page.evaluate(() => getSelection().toString().replace(/\s/g, '')), (i === 2 ? COMMAND : prompt).replace(/\s/g, ''), 'the text to copy by hand is selected');
+    assert.equal(await places(page), before, 'a failure moves nothing');
+    await page.mouse.click(2, 2);
+    assert.equal(await button.getAttribute('data-state'), null, 'a click elsewhere ends the failure');
   }
-  for (const [i, section] of reading.sections.entries()) if (i) assert.ok(section.top - reading.sections[i-1].bottom >= 95, 'major sections have the agreed 96px separation');
-  for (const {heading, next} of reading.headings) assert.ok(next.top - heading.bottom >= 11, 'the heading has a visible gap before its content');
-  for (const {heading, list} of reading.groups) assert.ok(Math.abs(list.top - heading.bottom - 12) <= 1, 'documentation headings have 12px below');
-  assert.equal(reading.releases.length, 2);
-  for (const {label, value} of reading.releases) {
-    assert.ok(value.left >= label.right, 'the release value follows its label');
-    assert.ok(value.left - label.right <= 80, `release labels and values stay close (${value.left-label.right}px)`);
-    assert.ok(Math.abs(value.top - label.top) <= 12, 'the version remains on the same release row');
-  }
-  assert.ok(reading.nav.length > 10);
-  for (const link of reading.nav) {
-    assert.equal(link.decoration, 'none', `navigation has no persistent underline: ${link.text}`);
-    assert.ok(link.height >= 24, `navigation has a 24px target: ${link.text}`);
-  }
-  assert.equal(reading.inline.length, 1, 'a prose link remains to verify the distinct inline role');
-  for (const link of reading.inline) {
-    assert.ok(link.decoration.includes('underline'), 'inline prose keeps an underline');
-    assert.equal(link.thickness, '1px');
-    assert.ok(link.offset >= 3, 'the prose underline is offset from the text');
-    assert.notEqual(link.underline, link.color, 'the resting prose underline is subdued');
-  }
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'no overall horizontal scroll');
-  if (copy) {
-    const navLink = home.locator('.documentation-links a').first();
-    await navLink.hover();
-    assert.ok((await navLink.evaluate(el => getComputedStyle(el).textDecorationLine)).includes('underline'), 'hover identifies a navigation link');
-    await page.mouse.move(0, 0);
-    await navLink.focus();
-    assert.equal(await navLink.evaluate(el => el === document.activeElement && getComputedStyle(el).outlineStyle !== 'none' && parseFloat(getComputedStyle(el).outlineWidth) >= 2), true, 'navigation retains a visible keyboard focus outline');
-  }
-  await checkCopies(page, home, [commands], copy);
+  assert.ok(!(await shown.isVisible()), 'a click elsewhere closes the shown prompt');
 }
 
 async function checkGuide(page, route, copy, scripts = true) {
   const href = `${route === '/ja/' ? '/ja' : ''}/guides/proxy-examples/`;
-  const link = page.locator(`.capability-guides a[href="${href}"]`);
+  const link = page.locator(`.scene-budget h2 a[href="${href}"]`);
   await link.focus();
   await page.keyboard.press('Enter');
   await page.waitForURL(server.url + href);
@@ -172,39 +266,47 @@ async function checkGuide(page, route, copy, scripts = true) {
 async function followLinks(page, route) {
   const homeUrl = server.url + route;
   const prefix = route === '/ja/' ? '/ja' : '';
-  const install = page.locator('.v3-intro a[href="#install-title"]');
-  await install.focus();
-  await page.keyboard.press('Enter');
-  await page.waitForURL(homeUrl + '#install-title');
-  const title = page.locator('#install-title');
-  assert.ok(await title.isVisible());
-  assert.ok(await title.evaluate((el) => {
+  const inView = (el) => {
     const box = el.getBoundingClientRect();
     const header = document.querySelector('header.header').getBoundingClientRect();
-    return box.top >= header.bottom - 1 && box.bottom <= innerHeight;
-  }), 'the install anchor places the heading below the sticky header');
-
+    return box.top >= header.bottom - 1 && box.top < innerHeight;
+  };
+  await page.goto(homeUrl);
+  await page.locator('.home-actions a[href="#docker"]').click();
+  await page.waitForURL(homeUrl + '#docker');
+  assert.ok(await page.locator('.home-command').evaluate(inView), 'the second button brings the command into view below the header');
   const destinations = [
-    ['.quickstart-links', `${prefix}/guides/install/`],
-    ['.quickstart-links', `${prefix}/guides/agent-proxy/#${prefix ? 'リクエストを送る' : 'send-a-request'}`],
-    ['.v3-intro .actions', `${prefix}/docs/`],
-    ['.v3-intro .v3-meta', `${prefix}/docs/`],
-    ['.v3-intro .v3-meta', route === '/ja/' ? '/v2/ja/' : '/v2/'],
+    ['.scene-route h2', `${prefix}/guides/agent-proxy/`],
+    ['.scene-budget h2', `${prefix}/guides/proxy-examples/`],
+    ['.scene-tools h2', `${prefix}/guides/mcp-tool-authorization/`],
+    ['.home-docker', `${prefix}/guides/agent-proxy/#${prefix ? 'リクエストを送る' : 'send-a-request'}`],
+    ['.site-header', `${prefix}/docs/`],
   ];
-  if (await page.locator('[data-banner="v3"]').count()) destinations.unshift(['[data-banner="v3"]', route === '/ja/' ? '/v2/ja/' : '/v2/']);
+  if (await page.locator('.version-band a[href^="/v2/"]').count()) destinations.push(['.version-band', `/v2${prefix}/`]);
   for (const [from, href] of destinations) {
-    const link = page.locator(`${from} a[href="${href}"]`);
-    await link.click();
+    await page.goto(homeUrl);
+    await page.locator(`${from} a[href="${href}"]`).click();
     await page.waitForURL(new URL(href, server.url).href);
     if (href.includes('#')) {
-      const target = page.locator('h3:target');
-      assert.ok(await target.evaluate(el => el.getBoundingClientRect().top >= 0 && el.getBoundingClientRect().bottom <= innerHeight), 'the request step is in view');
+      assert.ok(await page.locator('h3:target').evaluate(inView), 'the request step is in view');
       const request = page.locator('.site-markdown-content pre').nth(1);
       assert.match(await codeText(request), /^curl -K team\.conf [^\n]+\ndocker compose logs /);
     }
     assert.ok(await page.locator('main h1#_top').isVisible(), `${href} opens a documentation entry`);
-    await page.goto(homeUrl);
   }
+}
+
+// Without JavaScript a link to the box with the prompt takes the place of
+// the first button, and nothing asks for a press that would do nothing.
+async function checkNoScript(page) {
+  assert.equal(await page.locator('.home button:visible').count(), 0, 'no copy button without JavaScript');
+  const link = page.locator('.home-actions .copy-link');
+  assert.ok(await link.isVisible());
+  await link.click();
+  assert.ok(await page.locator('#home-prompt').isVisible());
+  assert.ok(await page.locator('.home-box').evaluate((el) => el.getBoundingClientRect().top < innerHeight), 'the link leads to the prompt');
+  const hidden = await page.locator('.art.first :is(.one, .ring, .tube, text)').evaluateAll((all) => all.filter((el) => el.closest('.art').checkVisibility() && Number(getComputedStyle(el).opacity) < 1).length);
+  assert.equal(hidden, 0, 'the first picture is finished without JavaScript');
 }
 
 // The not-found page has no reading column: the development notice takes
@@ -226,63 +328,88 @@ async function checkNotFound(page) {
 let states = 0;
 let noScriptStates = 0;
 let notFound = 0;
+const failed = async (label, page, error) => {
+  console.error(`check-home-interaction: ${label}`);
+  const dir = path.join(site, 'build-screenshots/interaction');
+  fs.mkdirSync(dir, { recursive: true });
+  await page.screenshot({ path: path.join(dir, 'failure.png'), fullPage: true, scale: 'css' }).catch(() => {});
+  throw error;
+};
 try {
   for (const engine of [chromium, webkit]) {
     const browser = await engine.launch();
     try {
       for (const route of routes) for (const viewport of patternsFor(engine.name())) {
+        const phone = viewport.width === PHONE.width;
         for (const colorScheme of ['light', 'dark']) for (const reducedMotion of ['reduce', 'no-preference']) {
           const copy = engine === chromium;
+          const reduced = reducedMotion === 'reduce';
           const context = await browser.newContext({
             viewport, colorScheme, reducedMotion,
             ...(copy ? { permissions: ['clipboard-read', 'clipboard-write'] } : {}),
           });
-          await serveBadgeFixture(context);
           const page = await context.newPage();
-          const label = `${engine.name()} ${route} ${viewport.width}px ${colorScheme} ${reducedMotion}`;
+          const errors = [];
+          page.on('pageerror', (error) => errors.push(error.message));
           try {
             await page.goto(server.url + route);
+            await checkMotion(page, reduced);
             await page.evaluate(() => document.fonts.ready);
-            await checkHome(page, copy);
-            await checkGuide(page, route, copy);
-            if (colorScheme === 'light' && reducedMotion === 'reduce') {
+            await checkLayout(page, phone);
+            await checkCopy(page, engine);
+            if (reduced) {
               await page.goto(server.url + route);
-              await followLinks(page, route);
+              await checkGuide(page, route, copy);
             }
+            if (colorScheme === 'light' && reduced) await followLinks(page, route);
+            assert.deepEqual(errors, [], 'no page exception');
             states++;
           } catch (error) {
-            console.error(`check-home-interaction: ${label}`);
-            const dir = path.join(site, 'build-screenshots/interaction');
-            fs.mkdirSync(dir, { recursive: true });
-            await page.screenshot({ path: path.join(dir, 'failure.png'), fullPage: true, scale: 'css' }).catch(() => {});
-            throw error;
+            await failed(`${engine.name()} ${route} ${viewport.width}px ${colorScheme} ${reducedMotion}`, page, error);
           } finally {
             await context.close();
           }
         }
+        // Between the two patterns the words of the pictures have a scale of
+        // their own, and WebKit once drew them outside their plates there.
+        for (const width of WIDTHS) {
+          const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
+          try {
+            await page.goto(server.url + route);
+            await page.evaluate(() => document.fonts.ready);
+            const got = await measure(page);
+            assert.ok(got.scroll <= width, `no overall horizontal scroll at ${width} px (${got.scroll} px)`);
+            checkWords(got.words, width);
+          } catch (error) {
+            await failed(`${engine.name()} ${route} ${width}px, the words of the pictures`, page, error);
+          } finally {
+            await page.close();
+          }
+        }
         if (route === routes[0]) {
           const context = await browser.newContext({ viewport });
+          const page = await context.newPage();
           try {
-            const page = await context.newPage();
             await page.goto(server.url + '/404.html');
             await page.evaluate(() => document.fonts.ready);
             if (await checkNotFound(page)) notFound++;
           } catch (error) {
-            console.error(`check-home-interaction: ${engine.name()} /404.html ${viewport.width}px`);
-            throw error;
+            await failed(`${engine.name()} /404.html ${viewport.width}px`, page, error);
           } finally {
             await context.close();
           }
         }
         const context = await browser.newContext({ javaScriptEnabled: false, viewport });
+        const page = await context.newPage();
         try {
-          await serveBadgeFixture(context);
-          const page = await context.newPage();
           await page.goto(server.url + route);
-          await page.evaluate(() => document.fonts.ready);
-          await checkHome(page, false);
+          await checkLayout(page, phone);
+          await checkNoScript(page);
+          await page.goto(server.url + route);
           await checkGuide(page, route, false, false);
           noScriptStates++;
+        } catch (error) {
+          await failed(`${engine.name()} ${route} ${viewport.width}px without JavaScript`, page, error);
         } finally {
           await context.close();
         }
@@ -294,4 +421,4 @@ try {
 } finally {
   await server.close();
 }
-console.log(`check-home-interaction: ${states} Chromium/WebKit states and ${noScriptStates} without JavaScript; shared axes, release proximity and link roles checked; home quick start and six relocated source snippets fit and copy exactly; guide entry, install and versioned links work; the development notice shares the edges of the home and of the not-found content (not-found in ${notFound} pattern(s))`);
+console.log(`check-home-interaction: ${states} Chromium/WebKit states and ${noScriptStates} without JavaScript; shared edges, words of 14px or more inside their places in the pictures (also at ${WIDTHS.join(', ')} px), the first screen and the height of the page; the motion runs once within ${MOTION_END} ms, only in the first picture, and ends in the picture of the HTML; the three copy buttons work with the mouse and the keyboard, at 100% and 200% text and with a refused clipboard, and move nothing; six source snippets of the linked guide fit and copy exactly; every link of the page leads to its entry; the development notice shares the edges of the not-found content (${notFound} pattern(s))`);

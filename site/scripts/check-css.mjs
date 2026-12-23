@@ -7,7 +7,7 @@
 // - no hex color in site/src/ outside src/styles/tokens.css (site/DESIGN.md, "Color and typography");
 // - no text-wrap: pretty or balance (site/DESIGN.md, "Color and typography");
 // - word-break: keep-all or auto-phrase only for the h2 of Japanese pages,
-//   the labels of diagrams and the prompt that a page hands to an agent
+//   the labels of diagrams and the prompts that a page hands to an agent
 //   (site/DESIGN.md, "Color and typography");
 // - no word-break: break-all, which breaks a name between any two letters
 //   (CSS Text 3, 5.1): a Latin name inside Japanese text is a word
@@ -15,9 +15,15 @@
 // - transitions only of color, background color, border color, opacity
 //   and transform, for 200 ms or less, no transition-property: all, and no
 //   animation of top, left, width or height (site/DESIGN.md, "Components and interactions");
+// - the one exception, the pictures of the home pages (site/DESIGN.md, "The
+//   pictures of the home page"): animations that follow the scroll position,
+//   only in rules of the scenes and of the lines above the prompt, only of
+//   transform, opacity and stroke-dashoffset, without a duration or a
+//   repeat, on screens without reduced motion; and gradients as masks only
+//   there. The motion of the first picture is a script, whose limits
+//   check-home-interaction.mjs checks in the browsers;
 // - no element with the class is-terminal on any page (site/DESIGN.md, "Components and interactions");
-// - no external font URL in the built CSS or HTML (site/DESIGN.md, "Color and typography");
-// - the primary links stand in the header from 72rem (site/DESIGN.md, "Components and interactions").
+// - no external font URL in the built CSS or HTML (site/DESIGN.md, "Color and typography").
 //
 //   node scripts/check-css.mjs [--dist DIR]
 import fs from 'node:fs';
@@ -56,6 +62,17 @@ const EXEMPT = [
     reason: 'Expressive Code\'s copy button, whose stylesheet does not go through the build\'s PostCSS; site.css sets opacity, background-color and border-color, and check-styles.mjs checks the computed value',
   },
 ];
+
+// The rules of src/home-page/motion.css: the scenes and the lines above the prompt
+const HOME_MOTION = /^\s*(:where\()?\.(scene|home-agent|gather)\b/;
+const HOME_KEYFRAMES = /^scene-/;
+const HOME_MOVING = new Set(['transform', 'opacity', 'stroke-dashoffset']);
+// The @media conditions around a node, joined
+function mediaOf(node) {
+  const found = [];
+  for (let p = node.parent; p; p = p.parent) if (p.type === 'atrule' && p.name === 'media') found.push(p.params);
+  return found.join(' and ').replace(/\s+/g, ' ');
+}
 
 function walk(dir, ext, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -96,6 +113,7 @@ function main() {
   }
   for (const [css, page] of inline) sheets.push({ name: `<style> of ${page}`, css });
 
+  let timelines = 0;
   for (const { name, css } of sheets) {
     const ec = /^_astro\/ec\.[^/]+\.css$/.test(name);
     const root = postcss.parse(css);
@@ -109,7 +127,7 @@ function main() {
     });
     root.walkAtRules(/keyframes$/, (r) => {
       r.walkDecls((d) => {
-        if (/^(top|left|width|height)$/.test(d.prop)) problems.push(`${name}: @keyframes ${r.params} animates ${d.prop} (site/DESIGN.md, "Components and interactions")`);
+        if (HOME_KEYFRAMES.test(r.params) ? !HOME_MOVING.has(d.prop) : /^(top|left|width|height)$/.test(d.prop)) problems.push(`${name}: @keyframes ${r.params} animates ${d.prop} (site/DESIGN.md, "${HOME_KEYFRAMES.test(r.params) ? 'The pictures of the home page' : 'Components and interactions'}")`);
       });
     });
     root.walkDecls((d) => {
@@ -128,8 +146,8 @@ function main() {
       }
       if (/^text-wrap(-style)?$/.test(d.prop) && /\b(pretty|balance)\b/.test(d.value)) report('text-wrap pretty or balance (site/DESIGN.md, "Color and typography")');
       if (d.prop === 'word-break' && /keep-all|auto-phrase/.test(d.value)) {
-        const ok = sel.split(',').every((s) => /\[lang=["']?ja["']?\][^,]*\bh2\b/.test(s) || /\.diagram-(label|note)\b/.test(s) || /^\s*\.action-text(?![\w-])[^,\s]*:lang\(ja\)$/.test(s));
-        if (!ok) report(`${d.value} outside the h2 of Japanese pages, diagram labels and the shown prompt (site/DESIGN.md, "Color and typography")`);
+        const ok = sel.split(',').every((s) => /\[lang=["']?ja["']?\][^,]*\bh2\b/.test(s) || /\.diagram-(label|note)\b/.test(s) || /^\s*\.(action-text|home-prompt)(?![\w-])[^,\s]*:lang\(ja\)$/.test(s));
+        if (!ok) report(`${d.value} outside the h2 of Japanese pages, diagram labels and the shown prompts (site/DESIGN.md, "Color and typography")`);
       }
       if (d.prop === 'word-break' && /break-all/.test(d.value)) report('word-break: break-all, which breaks a name inside a word (site/DESIGN.md, "Code, identifiers and lists that read the same on a phone")');
       if (d.prop === 'transition' || d.prop === 'transition-property') {
@@ -145,17 +163,22 @@ function main() {
         const long = times(d.value).filter((t) => t > 200);
         if (long.length) report(`${long[0]} ms, over 200 ms (site/DESIGN.md, "Components and interactions")`);
       }
+      // The pictures of the home pages
+      const scenes = d.parent.type === 'rule' && sel.split(/,(?![^(]*\))/).every((s) => HOME_MOTION.test(s));
+      const timeline = /^(animation|scroll|view)-timeline/.test(d.prop) || (d.prop === 'animation-name' && HOME_KEYFRAMES.test(d.value));
+      if (timeline || (scenes && /^animation/.test(d.prop))) {
+        timelines++;
+        if (!scenes) report('an animation that follows the scroll position outside the scenes of the home pages (site/DESIGN.md, "The pictures of the home page")');
+        const media = mediaOf(d.parent);
+        if (!/\bscreen\b/.test(media) || !/prefers-reduced-motion: ?no-preference/.test(media)) report('not inside @media screen and (prefers-reduced-motion: no-preference) (site/DESIGN.md, "The pictures of the home page")');
+        if (/^animation(-duration|-iteration-count|-delay)?$/.test(d.prop)) report('a clock or a repeat in the scenes, which follow the scroll position (site/DESIGN.md, "The pictures of the home page")');
+      }
+      if (/^(-webkit-)?mask/.test(d.prop) && /gradient\(/.test(d.value) && !/^\.art\.gather$/.test(sel.trim())) report('a gradient as a mask outside the pictures of the home pages (site/DESIGN.md, "The pictures of the home page")');
     });
   }
 
-  // The two layout patterns do not test the exact breakpoint.
-  let navRule = false;
-  for (const { css } of sheets) postcss.parse(css).walkRules('.site-nav', (rule) => {
-    const media = rule.parent?.name === 'media' ? rule.parent.params.replace(/\s+/g, '') : '';
-    if (!media.includes('min-width:72rem') && !media.includes('width>=72rem')) return;
-    if (rule.nodes.some((d) => d.prop === 'display' && d.value === 'block')) navRule = true;
-  });
-  if (!navRule) problems.push('the built CSS has no rule that shows .site-nav from 72rem (site/DESIGN.md, "Components and interactions")');
+  // The minifier of the build once dropped the timeline of these rules.
+  if (!timelines) problems.push('the built CSS has no animation of the scenes of the home pages (src/home-page/motion.css)');
 
   // Component CSS: no hex outside tokens.css (site/DESIGN.md, "Color and typography")
   for (const f of walk(path.join(SITE_ROOT, 'src'), /\.(css|astro|mjs|js|ts|mdx)$/)) {
@@ -176,7 +199,7 @@ function main() {
     console.log(`check-css: ${problems.length} problem(s); ${sheets.length} stylesheets and ${pages.length} pages checked`);
     process.exit(1);
   }
-  console.log(`check-css: ok; ${sheets.length} stylesheets and ${pages.length} pages checked, ${exempted.size} declaration(s) exempt`);
+  console.log(`check-css: ok; ${sheets.length} stylesheets and ${pages.length} pages checked, ${exempted.size} declaration(s) exempt, ${timelines} declarations of the scenes of the home pages follow the scroll position`);
 }
 
 main();

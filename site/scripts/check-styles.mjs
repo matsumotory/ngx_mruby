@@ -16,7 +16,10 @@
 //   (td.num) are monospace, and no column header (th) is;
 // - at 402 px, the text of two cells of numbers side by side in a table
 //   row at least --space-4 (16 px) apart;
-// - no box-shadow, text-shadow, backdrop-filter or gradient, on any page,
+// - no box-shadow, text-shadow, filter, backdrop-filter or gradient, on any
+//   page, but for the gradients of the pictures of the home pages (site/DESIGN.md,
+//   "The pictures of the home page"): SVG gradients inside .art, and the
+//   mask of the lines above the prompt;
 //   and no border on the left or right of a box without one on the other
 //   side (site/DESIGN.md, "Color and typography"),
 //   also with the search dialog open (while its results load and after
@@ -27,13 +30,13 @@
 // - durations of site/DESIGN.md, "Components and interactions": 200 ms or less, 0 under prefers-reduced-motion, no
 //   animation running after the load;
 // - at most 90 characters per line of English body text at 1440 px (site/DESIGN.md, "Color and typography");
-// - the header (site/DESIGN.md, "Components and interactions"), in Chromium at 1440 px, in English and Japanese:
-//   the section links in it, every item on one line, inside its content
-//   box, without overlap;
+// - the header (site/DESIGN.md, "Components and interactions"), in English and Japanese:
+//   its items, each on one line, inside its content box, without overlap;
 // - no horizontal scroll of the page (site/DESIGN.md, "Components and interactions"), and at 402 px every text block
 //   and the ring before h2 at least 20 px from both edges (site/DESIGN.md, "Layout");
-// - the home page heading uses --text-home and takes at most two lines at
-//   1440 px and three at 402 px in Japanese, three and four in English;
+// - the home page heading uses --text-home and takes one line at 1440 px
+//   and two at 402 px, and the headings of its scenes use --text-scene and
+//   take one line at 1440 px and at most two at 402 px;
 // - the footer spans the viewport and has the common inner width; prose and
 //   top-level code in the docs stay within the same 42.5rem measure;
 // - at 402 px the right edge of Japanese text blocks (site/DESIGN.md, "Layout"), and on English
@@ -130,14 +133,14 @@ function inspect(cfg) {
   const scale = Object.fromEntries(Object.entries(cfg.scale[lang]).map(([k, v]) => [k, v * rem]));
   const sizes = new Set(Object.values(scale));
   const isHome = !!document.querySelector('.home');
-  let home;
-  if (isHome) {
+  const [home, scene] = !isHome ? [] : ['--text-home', '--text-scene'].map((token) => {
     const probe = document.createElement('span');
-    probe.style.cssText = 'position: absolute; font-size: var(--text-home)';
+    probe.style.cssText = `position: absolute; font-size: var(${token})`;
     document.querySelector('.home').append(probe);
-    home = parseFloat(getComputedStyle(probe).fontSize);
+    const size = parseFloat(getComputedStyle(probe).fontSize);
     probe.remove();
-  }
+    return size;
+  });
   const tokens = new Set(cfg.tokens);
   const spans = new Set(cfg.spans);
   const name = (el) => {
@@ -192,6 +195,8 @@ function inspect(cfg) {
       if (style.textShadow !== 'none') fail(el, `text-shadow${where} ${style.textShadow}`);
       const bf = style.backdropFilter ?? style.webkitBackdropFilter;
       if (bf && bf !== 'none') fail(el, `backdrop-filter${where} ${bf}`);
+      if (style.filter && style.filter !== 'none') fail(el, `filter${where} ${style.filter}`);
+      if (/gradient/.test(style.maskImage ?? style.webkitMaskImage ?? '') && !el.matches('.art.gather')) fail(el, `a gradient as a mask${where}, outside the pictures of the home page`);
       if (/gradient/.test(style.backgroundImage)) fail(el, `background-image${where} ${style.backgroundImage.slice(0, 80)}`);
       // site/DESIGN.md, "Color and typography": no line on one side of a box
       // only (a bar on the start or end edge of a card, note, quote or
@@ -204,6 +209,7 @@ function inspect(cfg) {
       }
     }
     if (isSvg) {
+      if (/Gradient$/.test(el.tagName) && !el.closest('.home .art')) fail(el, 'an SVG gradient outside the pictures of the home page');
       for (const p of ['fill', 'stroke']) {
         const v = cs[p];
         if (v && v !== 'none' && !v.startsWith('url(')) checkColor(el, p, v);
@@ -218,7 +224,7 @@ function inspect(cfg) {
       // sizes in px, so inside it the same sizes in px are allowed too; the
       // two differ only at 640 px and below.
       const allowed = new Set([...sizes, ...(el.closest('.pagefind-ui') ? Object.values(cfg.scale[lang]) : [])]);
-      if (isHome) allowed.add(home);
+      if (isHome) for (const size of [home, scene]) allowed.add(size);
       if (![...allowed].some((s) => Math.abs(s - fs) < 0.05)) fail(el, `font-size ${fs}px is not a size of the ${lang} scale (${[...allowed].join(', ')})`);
       if (fs < 13.95) fail(el, `font-size ${fs}px is below 14 px`);
     }
@@ -272,7 +278,9 @@ function inspect(cfg) {
         const chars = hang / ch;
         return Math.abs(n - 16 - hang) < 0.5 && Math.abs(chars - Math.round(chars)) < 0.05 && chars <= k + 0.05;
       })();
-      const ok = copyRoom || wrapIndent || cfg.spaces.some((s) => Math.abs(s - n) < 0.01 || Math.abs(s * rem - n) < 0.01) || (/(left|right)$/.test(p) && Math.abs(n - cfg.gutterNarrow) < 0.01 && cfg.width <= 640);
+      // The hanging indent of the command of the home pages, two characters
+      const commandIndent = p === 'padding-left' && el.matches('.home-command .command-line') && Math.abs(n + parseFloat(cs.textIndent)) < 0.01;
+      const ok = copyRoom || wrapIndent || commandIndent || cfg.spaces.some((s) => Math.abs(s - n) < 0.01 || Math.abs(s * rem - n) < 0.01) || (/(left|right)$/.test(p) && Math.abs(n - cfg.gutterNarrow) < 0.01 && cfg.width <= 640);
       if (!ok) fail(el, `${p} ${v} is not a value of "Layout" in site/DESIGN.md`);
     }
     for (const p of ['border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius']) {
@@ -312,17 +320,14 @@ function inspect(cfg) {
     for (const el of document.querySelectorAll(sel)) if (visible(el) && Math.abs(parseFloat(getComputedStyle(el).fontSize) - px) > 0.05) fail(el, `${what} at ${getComputedStyle(el).fontSize}, expected ${px}px`);
   };
   role('h1#_top', isHome ? home : scale.h1, isHome ? 'the home page heading' : 'the page title');
+  role('.scene h2', scene, 'the heading of a scene');
+  role('.home .home-box .home-prompt', scale.body, 'the prompt');
+  role('.home-command code', scale.nav, 'the command');
   role('.site-markdown-content h2:not(.not-content *)', scale.h2, 'h2');
   role('.site-markdown-content h3:not(.not-content *)', scale.h3, 'h3');
-  role('.site-markdown-content > p:not(.caption), .site-markdown-content li > p, .home-v3 .lede', scale.body, 'body text');
+  role('.site-markdown-content > p:not(.caption), .site-markdown-content li > p', scale.body, 'body text');
   role('.expressive-code pre, .site-markdown-content :is(td, th)', scale.nav, 'code blocks and tables');
-  role('figcaption, .site-markdown-content p.caption, .home-v3 .sample-sources', scale.caption, 'captions and sample source navigation');
-  for (const el of document.querySelectorAll('.home-v3 .sample-sources')) {
-    const cs = getComputedStyle(el);
-    const captionLeading = lang === 'ja' ? 1.7 : 1.5;
-    if (Math.abs(parseFloat(cs.lineHeight) / parseFloat(cs.fontSize) - captionLeading) > 0.01) fail(el, `sample source navigation must use the ${lang} caption line height (${captionLeading})`);
-    if (!el.matches('nav[aria-label]') || !el.getAttribute('aria-label').trim()) fail(el, 'sample sources need a named navigation landmark');
-  }
+  role('figcaption, .site-markdown-content p.caption', scale.caption, 'captions');
   // Code blocks: line height 1.5 times their size in both languages
   // (--leading-code, site/DESIGN.md, "Color and typography"); the title row keeps the navigation line height.
   for (const el of document.querySelectorAll('.expressive-code pre')) {
@@ -408,10 +413,9 @@ function inspect(cfg) {
       if (last.length <= 2) fails.push(`${cfg.lastLineStrict ? '' : 'note: '}${name(el)}: the last line holds "${last}", ${last.length} character(s): "${el.textContent.trim().slice(0, 30)}..."`);
     }
   }
-  // The reading correction covers paragraphs and reading lists on the
-  // homepage and its configuration guide, in each selected font.
-  const readingBlocks = isHome ? 'main .home-v3 p, main .capability-list > li'
-    : location.pathname === '/ja/guides/proxy-examples/' ? '.site-markdown-content > p, .site-markdown-content > ol > li' : null;
+  // The reading correction covers the paragraphs and reading lists of the
+  // configuration guide, in each selected font.
+  const readingBlocks = location.pathname === '/ja/guides/proxy-examples/' ? '.site-markdown-content > p, .site-markdown-content > ol > li' : null;
   if (readingBlocks && lang === 'ja') for (const el of document.querySelectorAll(readingBlocks)) {
     if (!visible(el) || el.closest('.expressive-code') || getComputedStyle(el).display === 'flex') continue;
     const ls = lines(el);
@@ -430,9 +434,10 @@ function inspect(cfg) {
   if (isHome && cfg.width > 0) {
     const h1 = document.querySelector('h1#_top');
     const n = h1 ? lines(h1).length : 0;
-    const max = (cfg.phone ? 3 : 2) + (lang === 'en' ? 1 : 0);
+    const max = cfg.phone ? 2 : 1;
     if (!n) fails.push('the home page has no visible h1#_top');
     else if (n > max) fail(h1, `the home page heading takes ${n} lines at ${cfg.width} px, over ${max}`);
+    for (const h2 of document.querySelectorAll('.scene h2')) if (lines(h2).length > max) fail(h2, `the heading of a scene takes ${lines(h2).length} lines at ${cfg.width} px, over ${max}`);
     cfg.counts.homeHeading = n;
   }
   if (cfg.pc || cfg.phone) {
@@ -573,10 +578,12 @@ function shadowsOnly() {
   return fails;
 }
 
-// site/DESIGN.md, "Components and interactions": the header at 1440 px in Chromium, on English and Japanese pages
-// with and without the sidebar: the section links are in the header, and
-// every item is on one line, inside the header's content box and apart from
-// its neighbours. check-css.mjs checks the 72rem switch in the built CSS.
+// site/DESIGN.md, "Components and interactions": the header in both
+// patterns, on English and Japanese pages with and without the sidebar. Its
+// items are on one line, inside the header's content box and apart from
+// their neighbours: at 1440 px the logo, Docs, search, the theme button, the
+// language link and GitHub, and at 402 px the logo, Docs and search, beside
+// the menu button.
 const HEADER_PAGES = ['/', '/guides/install/', '/ja/', '/ja/guides/install/'];
 function headerFit(cfg) {
   const fails = [];
@@ -585,10 +592,13 @@ function headerFit(cfg) {
   const hs = getComputedStyle(header);
   const hb = { left: border.left + parseFloat(hs.paddingLeft), right: border.right - parseFloat(hs.paddingRight) };
   const shown = (el) => { const b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
-  const nav = document.querySelector('.site-nav');
-  const navShown = shown(nav);
-  if (!navShown) fails.push(`the section links are not in the header at ${cfg.width} px`);
-  const items = [...document.querySelectorAll('.site-header > *, .site-nav a')].filter(shown);
+  // site-search has no box of its own (display: contents)
+  const items = [...document.querySelectorAll('.site-header > *')].filter(shown);
+  const want = cfg.phone ? ['.site-title', '.docs-link', '.site-search'] : ['.site-title', '.docs-link', '.site-search', 'ngx-theme-toggle', '.language-link', '.github-link'];
+  if (items.length !== want.length || items.some((el, i) => !el.matches(want[i]))) fails.push(`the header holds ${items.map((el) => el.className || el.tagName.toLowerCase()).join(', ')} at ${cfg.width} px, expected ${want.join(', ')}`);
+  const menuButton = document.querySelector('button.site-menu-button');
+  if (shown(menuButton) !== cfg.phone) fails.push(`the menu button is ${cfg.phone ? 'missing' : 'shown'} at ${cfg.width} px`);
+  else if (cfg.phone && menuButton.getBoundingClientRect().left < items.at(-1).getBoundingClientRect().right - 0.5) fails.push('the menu button covers the last item of the header');
   for (const el of items) {
     const b = el.getBoundingClientRect();
     const label = (el.textContent || el.getAttribute('aria-label') || el.className).trim().replace(/\s+/g, ' ').slice(0, 24);
@@ -650,7 +660,10 @@ async function main() {
             await tab.evaluate(() => document.fonts.ready);
             loads++;
             const tag = `${page} ${engineName} ${theme} ${size.width}x${size.height}${reduced ? ' reduced-motion' : ''}`;
-            const running = await tab.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length);
+            // The pictures of the home pages move by their own rules, which
+            // check-home-interaction.mjs checks: the first one after the
+            // load, the others with the scroll position.
+            const running = await tab.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && !a.effect?.target?.closest?.('.home .art')).length);
             if (running) failures.push(`${tag}: ${running} animation(s) running after the load`);
             const lang = await tab.evaluate(() => document.documentElement.lang);
             const cfg = {
@@ -801,18 +814,17 @@ async function main() {
         loads++;
       }
     }
-    // site/DESIGN.md, "Components and interactions": the header in Chromium at 1440 px, in light
-    if (engineName === 'chromium') {
+    // site/DESIGN.md, "Components and interactions": the header, in light
+    for (const { width, height } of patternsFor(engineName)) {
       for (const page of HEADER_PAGES) {
-        const width = PC.width;
-        const context = await browser.newContext({ viewport: { width, height: PC.height } });
+        const context = await browser.newContext({ viewport: { width, height } });
         const tab = await context.newPage();
         await tab.goto(server.url + page, { waitUntil: 'load' });
         if (opt.jaFace) await tab.addStyleTag({ content: `:root { --font-ja-faces: ${JA_FACES[opt.jaFace]} !important; }` });
         await tab.evaluate(() => document.fonts.ready);
         loads++;
         headerLoads++;
-        for (const f of await tab.evaluate(headerFit, { width })) failures.push(`${page} ${engineName} light ${width}x${PC.height} header: ${f}`);
+        for (const f of await tab.evaluate(headerFit, { width, phone: width === PHONE.width })) failures.push(`${page} ${engineName} light ${width}x${height} header: ${f}`);
         await context.close();
       }
     }
@@ -837,7 +849,7 @@ async function main() {
     process.exit(1);
   }
   console.log(`check-styles: home page heading lines: ${headings.join(', ')}`);
-  if (headerLoads) console.log(`check-styles: the header with its section links on one line at ${PC.width} px: ${HEADER_PAGES.join(', ')}`);
+  if (headerLoads) console.log(`check-styles: the items of the header on one line at ${opt.engines.flatMap(patternsFor).map((s) => s.width).join(' and ')} px: ${HEADER_PAGES.join(', ')}`);
   console.log(`check-styles: ok; ${diagramLoads} page loads with a diagram; ${loads} page loads of ${opt.pages.length} pages in ${opt.engines.join(' and ')}, light and dark, ${opt.engines.flatMap(patternsFor).map((s) => `${s.width}x${s.height}`).join(' and ')}; ${searches} with the search dialog open (results loading and loaded), ${menus} with the menu open`);
 }
 

@@ -40,7 +40,7 @@ const backend = await serve(dist);
 // Chromium's User-Agent names Chrome, WebKit's does not.
 const ENGINE_AGENT = { chromium: agent => /Chrome\//.test(agent), webkit: agent => !/Chrome\//.test(agent) };
 const home = fs.readFileSync(path.join(dist, 'index.html'));
-const stale = Buffer.from(home.toString('latin1').replace(/data-stars-date="[^"]*"|<\/title>/, m => m.startsWith('data') ? 'data-stars-date="2000-01-01"' : ' </title>'), 'latin1');
+const stale = Buffer.from(home.toString('latin1').replace('</title>', ' </title>'), 'latin1');
 assert.ok(!stale.equals(home), 'the stand-in of an earlier build differs from the artifact');
 async function faultyProxy(rules) {
   const state = rules.map(rule => ({ ...rule, target: null, injected: 0, seen: 0, other: 0 }));
