@@ -19,7 +19,11 @@
 # block, so in the nginx of test.sh it would change the other cases that read
 # a request body (test/t/cases/request_body_variable.rb).
 #
-# Usage: ruby test/t/cases/_second_instance.rb http|http_frozen_regexp|http_removed_regexp|http_request_body|stream|stream_add_listener|stream_master
+# The modes http_random and http_seeded_random run a master process and two
+# workers, whose init_worker hooks of http and of stream log numbers of
+# Kernel#rand (test/t/cases/random_workers.rb).
+#
+# Usage: ruby test/t/cases/_second_instance.rb http|http_random|http_seeded_random|http_frozen_regexp|http_removed_regexp|http_request_body|stream|stream_add_listener|stream_master
 #
 # NGINX_INSTALL_DIR names the nginx that test.sh installed. The second nginx
 # runs in the foreground, uses the prefix
@@ -55,6 +59,9 @@
 #           error.log, joined with "|"
 #   access_log  http_request_body only: the lines of its access log, joined
 #           with "|"
+#   http, stream  http_random and http_seeded_random only: the numbers that
+#           the hooks of each worker logged, a worker after the other, joined
+#           with "|"
 #   trace   stream only: the trace that the session code wrote to error.log
 #   add_listener  stream_add_listener only: what Nginx::Stream.add_listener
 #           did when the session code called it, as the code wrote it to
@@ -84,9 +91,12 @@ require 'socket'
 require 'fileutils'
 
 LIMIT = 30 # seconds for the start, for each exchange and for the stop
-PORTS = { 'http' => 18116, 'http_frozen_regexp' => 18116, 'http_removed_regexp' => 18116,
-          'http_request_body' => 18116, 'stream' => 12357, 'stream_add_listener' => 12357,
-          'stream_master' => 12385 }.freeze
+PORTS = { 'http' => 18116, 'http_random' => 18116, 'http_seeded_random' => 18116,
+          'http_frozen_regexp' => 18116, 'http_removed_regexp' => 18116, 'http_request_body' => 18116,
+          'stream' => 12357, 'stream_add_listener' => 12357, 'stream_master' => 12385 }.freeze
+
+RANDOM_MODES = %w[http_random http_seeded_random].freeze
+MASTER_MODES = ['stream_master', *RANDOM_MODES].freeze
 
 HTTP_CONF = <<'CONF'
 http {
@@ -332,6 +342,33 @@ http {
 }
 CONF
 
+# The numbers of Kernel#rand, Array#shuffle and #sample at the start of each
+# worker, from the mrb_state of http and from that of stream. __SEED__ is the
+# code of the init hooks, which run before nginx forks the workers.
+RANDOM_CONF = <<'CONF'
+http {
+    access_log off;
+
+    mruby_init_code 'rand; __SEED__';
+    mruby_init_worker_code '
+        numbers = Array.new(4) { rand(1_000_000_000) } + (1..9).to_a.shuffle + [(1..1000).to_a.sample]
+        Nginx.errlogger Nginx::LOG_NOTICE, "http random: #{numbers.join(" ")};"
+    ';
+
+    server {
+        listen 127.0.0.1:__PORT__;
+    }
+}
+
+stream {
+    mruby_stream_init_code 'rand; __SEED__';
+    mruby_stream_init_worker_code '
+        numbers = Array.new(4) { rand(1_000_000_000) } + (1..9).to_a.shuffle + [(1..1000).to_a.sample]
+        Nginx::Stream.log Nginx::Stream::LOG_NOTICE, "stream random: #{numbers.join(" ")};"
+    ';
+}
+CONF
+
 # Each inline *_code directive comes before the file version of the same
 # hook. nginx accepts both in a stream block, and the later one replaces the
 # earlier one, so only the file versions run. The empty http block is there
@@ -456,12 +493,14 @@ def configuration(mode, install, prefix)
   body = { 'http' => HTTP_CONF, 'http_frozen_regexp' => HTTP_FROZEN_REGEXP_CONF,
            'http_removed_regexp' => HTTP_REMOVED_REGEXP_CONF, 'http_request_body' => HTTP_REQUEST_BODY_CONF,
            'stream' => STREAM_CONF,
+           'http_random' => RANDOM_CONF.gsub('__SEED__', ''),
+           'http_seeded_random' => RANDOM_CONF.gsub('__SEED__', 'srand 42'),
            'stream_master' => STREAM_MASTER_CONF }.fetch(mode, STREAM_ADD_LISTENER_CONF)
   [
     File.exist?(so) ? "load_module #{so};" : '',
     'daemon off;',
-    mode == 'stream_master' ? 'master_process on;' : 'master_process off;',
-    'worker_processes 1;',
+    MASTER_MODES.include?(mode) ? 'master_process on;' : 'master_process off;',
+    "worker_processes #{RANDOM_MODES.include?(mode) ? 2 : 1};",
     "pid #{prefix}nginx.pid;",
     "error_log #{prefix}error.log notice;",
     'events { worker_connections 64; }',
@@ -569,6 +608,7 @@ class SecondInstance
 
   def observe
     return observe_master if @mode == 'stream_master'
+    return observe_random if RANDOM_MODES.include?(@mode)
     return observe_paths('frozen' => '/freeze', 'fresh' => '/fresh', 'match' => '/match') if @mode == 'http_frozen_regexp'
     if @mode == 'http_removed_regexp'
       return observe_paths('removed' => '/remove', 'string' => '/string', 'fresh' => '/fresh', 'match' => '/match')
@@ -619,6 +659,24 @@ class SecondInstance
     # a chunked response of one chunk
     body = body.split("\r\n")[1].to_s if head.to_s =~ /^transfer-encoding: chunked/i
     "#{status} #{body.gsub("\n", ' ')}"
+  end
+
+  # http_random and http_seeded_random: what the hooks of both workers logged.
+  # error.log also holds the source of the hooks, so the pattern accepts only
+  # numbers.
+  def observe_random
+    log = File.join(@prefix, 'error.log')
+    deadline = now + LIMIT
+    %w[http stream].each do |module_name|
+      lines = []
+      until lines.size >= 2
+        raise "the workers did not log their numbers within #{LIMIT} seconds" if now > deadline
+
+        sleep 0.05
+        lines = File.read(log).scan(/#{module_name} random: ([0-9 ]+);/).flatten
+      end
+      @result[module_name] = lines.join('|')
+    end
   end
 
   # stream_master: the sessions without a PROXY source address, one after
@@ -737,6 +795,6 @@ end
 
 instance = SecondInstance.new(mode)
 instance.run
-%w[error reply frozen removed string fresh match set rewrite copy file sub_request auth_request copy_proxy proxy proxy_on mirrored rewrite_proxy seen access_log trace add_listener pp_unknown pp_local pp_none pp_tcp4 pp_values wait_pp wait_plain started quit_seconds worker_signals stdout exit sanitizer].each do |key|
+%w[error reply http stream frozen removed string fresh match set rewrite copy file sub_request auth_request copy_proxy proxy proxy_on mirrored rewrite_proxy seen access_log trace add_listener pp_unknown pp_local pp_none pp_tcp4 pp_values wait_pp wait_plain started quit_seconds worker_signals stdout exit sanitizer].each do |key|
   puts "#{key}=#{instance.result[key]}" if instance.result.key?(key)
 end
