@@ -227,7 +227,7 @@ class SimpleHttp
     req = {}  unless req
     str = ""
     body   = ""
-    str << sprintf("%s %s %s", method, @uri[:path], HTTP_VERSION) + SEP
+    str << request_line(sprintf("%s %s %s", method, @uri[:path], HTTP_VERSION))
     header = {}
     req.each do |key,value|
       if ! header[key.capitalize].nil?
@@ -251,9 +251,18 @@ class SimpleHttp
         header["Content-Length"] = (body || '').length
     end
     header.keys.sort.each do |key|
-      str << sprintf("%s: %s", key, header[key]) + SEP
+      str << request_line(sprintf("%s: %s", key, header[key]))
     end
     str + SEP + body
+  end
+
+  # One line of the request header, which ends at its SEP. A CR, an LF or a NUL
+  # has no place in it.
+  def request_line(line)
+    if line.include?("\r") || line.include?("\n") || line.include?("\0")
+      raise ArgumentError, "a CR, an LF or a NUL in the method, the path or a header of the request"
+    end
+    line + SEP
   end
 
   def slice_by_buffer_size(str, buffer_size = WRITE_BUF_SIZE)
