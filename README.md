@@ -81,7 +81,7 @@ The merges of master into next before the promotion are not drawn.
 | Branch | Until the promotion | After the promotion (v3.0.0) |
 |---|---|---|
 | `master` (default branch) | The v2 line: v2 fixes, `v2.*` releases | The v3 line: `v3.*` releases |
-| `v2.x` | The same commits as `master`: a workflow copies every push to `master` to `v2.x` | The v2 line: stability and security fixes, `v2.*` releases |
+| `v2.x` | The same commits as `master`: updated right after each merge into `master` | The v2 line: stability and security fixes, `v2.*` releases |
 | `next` | Development of v3 and its pre-releases | Open; the recommendation is to keep it for the development of v3.1 (see [Promoting v3 to master](docs/DEVELOPMENT.md#promoting-v3-to-master)) |
 
 Until the promotion, `master` is merged into `next` after v2 fixes, so v3 has them too.
