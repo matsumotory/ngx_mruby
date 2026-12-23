@@ -22,6 +22,7 @@ typedef struct {
   ngx_stream_upstream_rr_peer_t *target;
   ngx_stream_upstream_rr_peers_t *peers;
   ngx_stream_upstream_srv_conf_t *us;
+  ngx_stream_mruby_main_conf_t *mmcf;
 } ngx_stream_mruby_upstream_context;
 
 static void ngx_stream_mrb_upstream_context_free(mrb_state *mrb, void *p)
@@ -58,6 +59,7 @@ static mrb_value ngx_stream_mrb_connection_init(mrb_state *mrb, mrb_value self)
   ctx->target = NULL;
   ctx->peers = NULL;
   ctx->us = NULL;
+  ctx->mmcf = ngx_stream_get_module_main_conf(s, ngx_stream_mruby_module);
 
   umcf = ngx_stream_get_module_main_conf(s, ngx_stream_upstream_module);
   usp = umcf->upstreams.elts;
@@ -106,14 +108,54 @@ static ngx_stream_mruby_upstream_context *ngx_stream_mrb_upstream_get_context(mr
   return ctx;
 }
 
-/* The server that the upstream has now. nginx frees a peer of an upstream with
- * a zone when the name of its server (the parameter "resolve") no longer
+/*
+ * Nginx::Stream::Connection#upstream_server= shares its code with
+ * Nginx::Upstream#server= (src/common/ngx_mruby_upstream.h). A session can
+ * wait after its code set the server and before nginx connects to it, for the
+ * TLS handshake or the first bytes of the client.
+ */
+
+/* The peer.init of an upstream whose server the worker has set. */
+static ngx_int_t ngx_stream_mrb_upstream_init_peer(ngx_stream_session_t *s, ngx_stream_upstream_srv_conf_t *us)
+{
+  ngx_stream_mruby_main_conf_t *mmcf = ngx_stream_get_module_main_conf(s, ngx_stream_mruby_module);
+  ngx_stream_upstream_rr_peers_t *peers = us->peer.data;
+  ngx_mrb_upstream_server_store_t *store;
+  ngx_int_t rc;
+
+  store = ngx_mrb_upstream_store_find(mmcf->upstream_servers, us);
+  if (store == NULL) {
+    return NGX_ERROR;
+  }
+
+  rc = ((ngx_stream_upstream_init_peer_pt)store->original_init)(s, us);
+  if (rc != NGX_OK) {
+    return rc;
+  }
+
+  return ngx_mrb_upstream_peer_wrap(&s->upstream->peer, s->connection->pool, &peers->peer->sockaddr,
+                                    &peers->peer->socklen, ngx_mrb_upstream_choice_find(s->connection->pool, s, us),
+                                    store);
+}
+
+/* The server that the current session goes to when it uses the upstream.
+ *
+ * In an upstream with a zone, that is the server that the upstream has now, as
+ * #upstream_server= does not support a zone. nginx frees a peer of such an
+ * upstream when the name of its server (the parameter "resolve") no longer
  * resolves to its address, so ctx->target, the peer that initialize found, may
- * be gone. The peer is looked up again and its name is copied under the lock
- * of the peers. The String is made after that, because it can raise. */
+ * be gone. The peer is looked up again and its name is copied under the lock of
+ * the peers. The String is made after that, because it can raise.
+ *
+ * In any other upstream, it is the server that the session set, the one that
+ * the worker set last, or the one of the configuration. */
 static mrb_value ngx_stream_mrb_upstream_get_server(mrb_state *mrb, mrb_value self)
 {
   ngx_stream_mruby_upstream_context *ctx = ngx_stream_mrb_upstream_get_context(mrb, self);
+  ngx_mrb_exec_t *exec = ngx_mrb_exec_current(mrb);
+  ngx_stream_session_t *s;
+  ngx_mrb_upstream_server_store_t *store;
+  ngx_mrb_upstream_choice_t *choice;
 
 #if (NGX_STREAM_UPSTREAM_ZONE)
   if (ctx->peers->shpool) {
@@ -133,23 +175,34 @@ static mrb_value ngx_stream_mrb_upstream_get_server(mrb_state *mrb, mrb_value se
   }
 #endif
 
-  if (ctx->target == NULL) {
-    return mrb_nil_value();
+  store = ngx_mrb_upstream_store_find(ctx->mmcf->upstream_servers, ctx->us);
+  if (store == NULL) {
+    return mrb_str_new(mrb, (char *)ctx->target->name.data, ctx->target->name.len);
   }
-  return mrb_str_new(mrb, (char *)ctx->target->name.data, ctx->target->name.len);
+
+  // code that runs without a session can hold an object that a session made
+  if (exec != NULL && exec->kind == NGX_MRB_EXEC_STREAM) {
+    s = exec->on;
+    choice = ngx_mrb_upstream_choice_find(s->connection->pool, s, ctx->us);
+    if (choice != NULL) {
+      return mrb_str_new(mrb, (char *)choice->name.data, choice->name.len);
+    }
+  }
+
+  return mrb_str_new(mrb, (char *)store->name, store->name_len);
 }
 
-// The checks, the parse and the storage of the peer are in
+// The checks, the parse and the storage of the server are in
 // src/common/ngx_mruby_upstream.c, shared with Nginx::Upstream#server=. This
 // setter keeps the check of an upstream with a zone, the port 0 of a string
-// without one, and RuntimeError when an allocation fails. It takes no lock:
-// the stream peer has none.
+// without one, and RuntimeError when an allocation fails.
 static mrb_value ngx_stream_mrb_upstream_set_server(mrb_state *mrb, mrb_value self)
 {
   ngx_stream_mruby_upstream_context *ctx = ngx_stream_mrb_upstream_get_context(mrb, self);
   ngx_url_t u;
   mrb_value server;
   ngx_stream_session_t *s = ngx_stream_mrb_get_session_or_raise(mrb);
+  ngx_stream_upstream_main_conf_t *umcf;
   ngx_mrb_upstream_server_store_t *store;
 
   mrb_get_args(mrb, "S", &server);
@@ -158,7 +211,8 @@ static mrb_value ngx_stream_mrb_upstream_set_server(mrb_state *mrb, mrb_value se
 
 #if (NGX_STREAM_UPSTREAM_ZONE)
   // The peers of an upstream with a zone are in shared memory that every
-  // worker reads, and the store below is in the memory of this worker.
+  // worker reads, and the servers that are set are in the memory of this
+  // worker.
   if (ctx->peers->shpool) {
     mrb_raise(mrb, E_RUNTIME_ERROR,
               "Nginx::Stream::Connection#upstream_server= does not support an upstream with a zone");
@@ -169,19 +223,18 @@ static mrb_value ngx_stream_mrb_upstream_set_server(mrb_state *mrb, mrb_value se
     mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");
   }
 
-  /* Copy the name and the resolved sockaddr into worker-lifetime storage so the
-   * shared peer never points into the Ruby string or the freed connection pool. */
-  store = ngx_mrb_upstream_server_save(ctx->target, &u);
+  /* the pool of umcf->upstreams is that of the configuration */
+  umcf = ngx_stream_get_module_main_conf(s, ngx_stream_upstream_module);
+  store = ngx_mrb_upstream_server_save(&ctx->mmcf->upstream_servers, umcf->upstreams.pool, s->connection->pool, s,
+                                       ctx->us, &u);
   if (store == NULL) {
     mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");
   }
 
-  ctx->target->name.data = store->name;
-  ctx->target->name.len = u.url.len;
-  ctx->target->server.data = store->name;
-  ctx->target->server.len = u.url.len;
-  ctx->target->sockaddr = &store->sockaddr.sockaddr;
-  ctx->target->socklen = u.addrs[0].socklen;
+  if (store->original_init == NULL) {
+    store->original_init = (void (*)(void))ctx->us->peer.init;
+    ctx->us->peer.init = ngx_stream_mrb_upstream_init_peer;
+  }
 
   return server;
 }

@@ -192,6 +192,9 @@ typedef struct ngx_http_mruby_main_conf_t {
   // mruby_upstream_first_byte_timeout sets a time anywhere, so that
   // postconfiguration installs the hook on the peers of the upstreams
   ngx_flag_t uses_upstream_peer;
+  // the upstreams whose server this worker has set
+  // (src/common/ngx_mruby_upstream.h)
+  struct ngx_mrb_upstream_server_store_s *upstream_servers;
 } ngx_http_mruby_main_conf_t;
 
 #define NGX_HTTP_MRUBY_VAR_PREFIX_ACCESSORS_MAX 16
