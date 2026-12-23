@@ -427,4 +427,16 @@ t.assert('mcp tool authorization: cache', 'tools/list comes from the cache only 
   t.assert_equal before + 2, mcp_count(key)
 end
 
+# nginx follows X-Accel-Redirect of an answer to a location of the gateway,
+# an internal one too, unless the location ignores the header.
+t.assert('mcp tool authorization: headers of the server', 'X-Accel-Redirect does not lead to a location of the gateway') do
+  mcp_setup('X-Key' => 'redirect:tenant-a', 'X-Value' => '/_jwks')
+  res = mcp_request(80, 'tools/list', { 'cursor' => '2' }, token: reader_a)
+  mcp_setup('X-Key' => 'redirect:tenant-a', 'X-Value' => '')
+  t.assert_equal ok, res[:status]
+  tools = JSON.parse(res[:body]).dig('result', 'tools') || []
+  t.assert_equal %w[write_note], tools.map { |tool| tool['name'] }
+  t.assert_nil res[:fields]['x-accel-redirect']
+end
+
 t.report

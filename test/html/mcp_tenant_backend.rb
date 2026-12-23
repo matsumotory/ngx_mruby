@@ -15,7 +15,8 @@
 # in an SSE stream, after a notification, and lists as well export_notes,
 # whose x-mcp-header mark is not a valid header name. The value "describe:TENANT"
 # changes the description of search_documents, as a server that changes a
-# tool after it was approved would.
+# tool after it was approved would, and "redirect:TENANT" is the header
+# X-Accel-Redirect of every answer.
 r = Nginx::Request.new
 dict = Nginx::SharedDict["mcp_tenant_backend"]
 tenant = r.uri.split("/").last
@@ -23,6 +24,8 @@ id = r.body_json("id")
 method = r.body_json("method")
 cursor = r.body_json("params", "cursor")
 dict.incr "#{r.uri} #{method}"
+redirect = dict.get("redirect:#{tenant}").to_s
+r.headers_out["X-Accel-Redirect"] = redirect unless redirect.empty?
 expected = "Bearer " + Nginx::SharedDict["mcp_backend_tokens"].get(tenant).to_s
 dict.incr(r.headers_in["Authorization"] == expected ? "#{r.uri} auth-ok" : "#{r.uri} auth-other")
 
