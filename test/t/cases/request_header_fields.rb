@@ -1,0 +1,241 @@
+# What nginx reads for a request header after a script changed it with
+# Nginx::Headers_in#delete or #[]=. nginx keeps a field for the headers that it
+# uses itself ($http_user_agent, $proxy_add_x_forwarded_for and Range read
+# one), and the field follows the change: it has the headers that the request
+# has then, in their order.
+# Config: test/conf/conf.d/58-header-fields.conf (port 18299), which runs
+# test/html/request_header_fields.rb for the changes that the query names.
+
+t = SimpleTest.new "ngx_mruby test: the request headers that nginx reads after a script changed them"
+
+# One request of HTTP/1.0 on its own connection with exactly the given header
+# lines. Returns the head and the body of the response.
+def header_fields(path, headers, method = 'GET', body = '')
+  request = "#{method} #{path} HTTP/1.0\r\n" + headers.map { |line| "#{line}\r\n" }.join + "\r\n" + body
+  status, raw = tcp_client(18299, request)
+  return ["#{status} without a response", ''] if raw.empty?
+
+  head, rest = raw.split("\r\n\r\n", 2)
+  [head.to_s, rest.to_s]
+end
+
+# The lines "name=value" of a body, as a Hash
+def header_values(body)
+  values = {}
+  body.split("\n").each do |line|
+    name, value = line.split('=', 2)
+    values[name] = value
+  end
+  values
+end
+
+def last_log_line
+  File.open(File.join(ENV['NGINX_INSTALL_DIR'], 'logs', 'request_header_fields.log')) { |f| f.read }.split("\n").last
+end
+
+CLIENT = ['Host: localhost', 'User-Agent: client', 'Referer: http://localhost/', 'X-Last: last']
+TWENTY = (1..20).map { |i| 'X-H%02d: %d' % [i, i] }
+
+# [what, changes, headers of the request, what nginx reads after the changes]
+[
+  ['a header in the middle, deleted', '-User-Agent', CLIENT,
+   { 'agent' => '', 'referer' => 'http://localhost/', 'last' => 'last' }],
+  ['the first header, deleted', '-User-Agent', ['User-Agent: client', 'X-Last: last'],
+   { 'agent' => '', 'last' => 'last' }],
+  ['the last header, deleted', '-User-Agent', ['X-Last: last', 'User-Agent: client'],
+   { 'agent' => '', 'last' => 'last' }],
+  ['the only header, deleted', '-User-Agent', ['User-Agent: client'], { 'agent' => '' }],
+  ['Referer, deleted', '-Referer', CLIENT, { 'agent' => 'client', 'referer' => '' }],
+  ['Host, deleted: $host stays', '-Host', CLIENT, { 'http_host' => '', 'host' => 'localhost' }],
+  ['a header deleted by a name in other case', '-user-agent', CLIENT, { 'agent' => '' }],
+  ['the last header deleted, and another one added', '-User-Agent&X-Added:script', ['X-Last: last', 'User-Agent: client'],
+   { 'agent' => '', 'added' => 'script', 'last' => 'last' }],
+  ['the only header deleted, and another one added', '-User-Agent&X-Added:script', ['User-Agent: client'],
+   { 'agent' => '', 'added' => 'script' }],
+  ['a header, replaced', 'User-Agent:script', CLIENT, { 'agent' => 'script', 'referer' => 'http://localhost/' }],
+  ['the last header, replaced twice', 'User-Agent:one&User-Agent:two', ['X-Last: last', 'User-Agent: client'],
+   { 'agent' => 'two', 'last' => 'last' }],
+  ['Host, replaced: $host stays', 'Host:script', CLIENT, { 'http_host' => 'script', 'host' => 'localhost' }],
+  ['a header that the client did not send, added', 'User-Agent:script', ['Host: localhost'], { 'agent' => 'script' }],
+  ['a header, added and deleted', 'User-Agent:script&-User-Agent', ['Host: localhost'], { 'agent' => '' }],
+  ['a header, deleted and added', '-User-Agent&User-Agent:script', CLIENT, { 'agent' => 'script' }],
+  ['the 21st header, deleted', '-User-Agent', TWENTY + ['User-Agent: client', 'X-Last: last'],
+   { 'agent' => '', 'last' => 'last' }],
+  ['the 21st and last header deleted, and another one added', '-User-Agent&X-Added:script', TWENTY + ['User-Agent: client'],
+   { 'agent' => '', 'added' => 'script' }],
+  ['a header before 20 others, deleted', '-User-Agent', ['User-Agent: client'] + TWENTY + ['X-Last: last'],
+   { 'agent' => '', 'last' => 'last' }],
+  ['a header after 20 others, replaced', 'User-Agent:script', TWENTY + ['User-Agent: client', 'X-Last: last'],
+   { 'agent' => 'script', 'last' => 'last' }],
+].each do |what, changes, headers, expected|
+  t.assert('request header fields', "#{what} (/read?#{changes})") do
+    _, body = header_fields("/read?#{changes}", headers)
+    values = header_values(body)
+    t.assert_equal expected, expected.keys.inject({}) { |h, name| h.merge(name => values[name]) }
+  end
+end
+
+t.assert('request header fields', 'a request of HTTP/0.9, which has no headers: a header, added (/read?User-Agent:script)') do
+  _, body = tcp_client(18299, "GET /read?User-Agent:script\r\n")
+  t.assert_equal 'script', header_values(body)['agent']
+end
+
+# Two or more lines of one name. #delete deletes all of them, and #[]= replaces
+# all of them.
+LINES = ['Cookie: a=1', 'X-Forwarded-For: 192.0.2.1', 'Cookie: b=2', 'X-Forwarded-For: 192.0.2.2', 'X-Forwarded-For: 192.0.2.3']
+[
+  ['all lines, deleted', '-X-Forwarded-For', { 'cookie' => 'a=1; b=2', 'forwarded' => '' }],
+  ['all lines of two names, deleted', '-Cookie&-X-Forwarded-For',
+   { 'cookie' => '', 'forwarded' => '', 'cookie_a' => '', 'cookie_b' => '' }],
+  ['all lines, replaced by one', 'X-Forwarded-For:198.51.100.1&Cookie:c=3',
+   { 'cookie' => 'c=3', 'forwarded' => '198.51.100.1', 'cookie_a' => '' }],
+  ['all lines, replaced by two', 'X-Forwarded-For:198.51.100.1,198.51.100.2&Cookie:c=3,a=4',
+   { 'cookie' => 'c=3; a=4', 'forwarded' => '198.51.100.1, 198.51.100.2', 'cookie_a' => '4', 'cookie_b' => '' }],
+  ['replaced by two lines, and deleted', 'X-Forwarded-For:198.51.100.1,198.51.100.2&-X-Forwarded-For', { 'forwarded' => '' }],
+].each do |what, changes, expected|
+  t.assert('request header fields', "lines of one name: #{what} (/read?#{changes})") do
+    _, body = header_fields("/read?#{changes}", LINES)
+    values = header_values(body)
+    t.assert_equal expected, expected.keys.inject({}) { |h, name| h.merge(name => values[name]) }
+  end
+end
+
+# The upstream receives $proxy_add_x_forwarded_for and $http_user_agent in
+# X-Seen, and the headers of the request themselves.
+[
+  ['X-Forwarded-For, deleted', '-X-Forwarded-For', ['X-Forwarded-For: 192.0.2.1'],
+   'seen=127.0.0.1;client forwarded= agent=client'],
+  ['X-Forwarded-For, not changed', 'X-Added:script', ['X-Forwarded-For: 192.0.2.1'],
+   'seen=192.0.2.1, 127.0.0.1;client forwarded=192.0.2.1 agent=client'],
+  ['X-Forwarded-For, replaced by two lines', 'X-Forwarded-For:198.51.100.1,198.51.100.2', ['X-Forwarded-For: 192.0.2.1'],
+   'seen=198.51.100.1, 198.51.100.2, 127.0.0.1;client forwarded=198.51.100.1, 198.51.100.2 agent=client'],
+  ['X-Forwarded-For that the client did not send, added', 'X-Forwarded-For:198.51.100.1', [],
+   'seen=198.51.100.1, 127.0.0.1;client forwarded=198.51.100.1 agent=client'],
+  ['User-Agent, deleted', '-User-Agent', ['X-Forwarded-For: 192.0.2.1'],
+   'seen=192.0.2.1, 127.0.0.1; forwarded=192.0.2.1 agent='],
+  ['User-Agent, replaced', 'User-Agent:script', [], 'seen=127.0.0.1;script forwarded= agent=script'],
+].each do |what, changes, headers, expected|
+  t.assert('request header fields', "sent to an upstream: #{what} (/forward?#{changes})") do
+    _, body = header_fields("/forward?#{changes}", headers + ['User-Agent: client'])
+    t.assert_equal expected, body
+  end
+end
+
+# The access log, which nginx writes after the response
+[
+  ['the last header deleted, and another one added', '-User-Agent&X-Added:script', 'agent=- added=script'],
+  ['a header, replaced', 'User-Agent:script', 'agent=script added=-'],
+  ['no change', '', 'agent=client added=-'],
+].each do |what, changes, expected|
+  t.assert('request header fields', "in the access log: #{what} (/logged?#{changes})") do
+    header_fields("/logged?#{changes}", ['Host: localhost', 'User-Agent: client'])
+    t.assert_equal expected, last_log_line
+  end
+end
+
+# nginx's filters for a part of a file, a file that did not change, and a
+# compressed one. /file is a file of 10 bytes, "0123456789".
+[
+  ['Range, not changed', '/file', ['Range: bytes=0-3'], '206', '0123'],
+  ['Range, deleted', '/file?-Range', ['Range: bytes=0-3'], '200', '0123456789'],
+  ['Range, replaced', '/file?Range:bytes=4-5', ['Range: bytes=0-3'], '206', '45'],
+  ['Range that the client did not send, added', '/file?Range:bytes=7-9', [], '206', '789'],
+  ['If-None-Match, deleted', '/file?-If-None-Match', ['If-None-Match: *'], '200', '0123456789'],
+  ['If-None-Match, replaced', '/file?If-None-Match:*', ['If-None-Match: "other"', 'X-Last: last'], '304', ''],
+  ['If-None-Match that the client did not send, added', '/file?If-None-Match:*', [], '304', ''],
+].each do |what, path, headers, status, expected|
+  t.assert('request header fields', "nginx's filters for a file: #{what} (#{path})") do
+    head, body = header_fields(path, headers)
+    t.assert_equal status, head.split(' ')[1]
+    t.assert_equal expected, body
+  end
+end
+[
+  ['Accept-Encoding, not changed', '/gzip', ['Accept-Encoding: gzip'], 'gzip'],
+  ['Accept-Encoding, deleted', '/gzip?-Accept-Encoding', ['Accept-Encoding: gzip'], nil],
+  ['Accept-Encoding, replaced', '/gzip?Accept-Encoding:gzip', ['Accept-Encoding: identity', 'X-Last: last'], 'gzip'],
+  ['Accept-Encoding that the client did not send, added', '/gzip?Accept-Encoding:gzip', [], 'gzip'],
+].each do |what, path, headers, encoding|
+  t.assert('request header fields', "nginx's gzip filter: #{what} (#{path})") do
+    head, _ = header_fields(path, headers)
+    line = head.split("\r\n").find { |l| l.start_with?('Content-Encoding:') }
+    t.assert_equal encoding, line && line.split(': ', 2)[1]
+  end
+end
+
+# A subrequest has the headers that the request had when it was made. A change
+# in one of the two does not reach the other.
+t.assert('request header fields', 'a subrequest deletes a header and adds one (/subrequest)') do
+  _, body = header_fields('/subrequest', ['Host: localhost', 'User-Agent: client'])
+  t.assert_equal "sub: agent=nil added=\"sub\"\nmain: agent=\"client\" added=nil variable=\"client\"", body
+end
+[
+  ['no change before the mirror subrequest', '', 'seen=192.0.2.1, 127.0.0.1;client forwarded=192.0.2.1 agent=client added=-'],
+  ['a header deleted before it', '-X-Forwarded-For', 'seen=127.0.0.1;client forwarded=- agent=client added=-'],
+  ['a header replaced before it', 'User-Agent:script', 'seen=192.0.2.1, 127.0.0.1;script forwarded=192.0.2.1 agent=script added=-'],
+].each do |what, changes, expected|
+  t.assert('request header fields', "a mirror subrequest, and changes after it was made: #{what} (/mirrored?#{changes})") do
+    _, body = header_fields("/mirrored?#{changes}", ['X-Forwarded-For: 192.0.2.1', 'User-Agent: client'])
+    t.assert_equal 'main: agent=nil added="main"', body
+    t.assert_equal expected, last_log_line
+  end
+end
+
+t.assert('request header fields', 'a request and its mirror subrequest add a header each (/mirrored_add)') do
+  _, body = header_fields('/mirrored_add', ['Host: localhost', 'User-Agent: client'])
+  t.assert_equal 'main', body
+  t.assert_equal 'agent=client added=main', last_log_line
+end
+
+# The first subrequest of the page waits in the second request of these two.
+t.assert('request header fields', 'two subrequests of a page add a header each, and one of them waits (/page)') do
+  2.times do
+    _, body = header_fields('/page', ['Host: localhost'])
+    t.assert_equal 'first=first second=second', body
+  end
+end
+
+# The body of a request, and the request after it on the same connection.
+# nginx reads the body as it came, whatever happens to the headers. /read
+# discards it, and /forward_body sends it to an upstream.
+AFTER = "GET /read HTTP/1.1\r\nHost: after\r\nConnection: close\r\n\r\n"
+LENGTH_5 = "Content-Length: 5\r\n\r\nhello"
+CHUNKED_5 = "Transfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n"
+def two_responses(path, rest)
+  _, raw = tcp_client(18299, "POST #{path} HTTP/1.1\r\nHost: first\r\n#{rest}#{AFTER}")
+  raw.split("HTTP/1.1 200 OK\r\n")[1..-1] || []
+end
+[
+  ['Content-Length, deleted', '-Content-Length', LENGTH_5],
+  ['Content-Length, replaced by a smaller one', 'Content-Length:1', LENGTH_5],
+  ['Content-Length, replaced by a larger one', 'Content-Length:500', LENGTH_5],
+  ['Content-Length, added to a body in chunks', 'Content-Length:1', CHUNKED_5],
+  ['Transfer-Encoding, deleted', '-Transfer-Encoding', CHUNKED_5],
+].each do |what, changes, rest|
+  t.assert('request header fields', "a body that nginx discards, and the next request: #{what} (/read?#{changes})") do
+    responses = two_responses("/read?#{changes}", rest)
+    t.assert_equal %w(first after), responses.map { |response| header_values(response)['http_host'] }
+  end
+end
+[
+  ['Content-Length, deleted', '-Content-Length', LENGTH_5],
+  ['Transfer-Encoding, deleted', '-Transfer-Encoding', CHUNKED_5],
+].each do |what, changes, rest|
+  t.assert('request header fields', "a body sent to an upstream, and the next request: #{what} (/forward_body?#{changes})") do
+    responses = two_responses("/forward_body?#{changes}", rest)
+    t.assert_equal 2, responses.length
+    t.assert_equal 'variable=5 length=5 body=hello', responses[0].to_s.split("\r\n").find { |line| line.include?('variable=') }
+    t.assert_equal 'after', header_values(responses[1].to_s)['http_host']
+  end
+end
+
+# Two passes to FastCGI in one request: nginx reads the lines of one name that
+# the script set before the second pass. No server listens on the socket.
+t.assert('request header fields', 'two lines of Cookie, set between two passes to FastCGI (/fastcgi)') do
+  head, _ = header_fields('/fastcgi', ['Host: localhost', 'Cookie: a=1'])
+  t.assert_equal 'HTTP/1.1 502 Bad Gateway', head.split("\r\n").first
+  _, body = header_fields('/read', ['Host: after'])
+  t.assert_equal 'after', header_values(body)['http_host']
+end
+
+t.report
