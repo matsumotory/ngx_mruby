@@ -189,7 +189,7 @@ end
   'with a cursor that is not a String' => [{ params: { 'cursor' => { 'page' => 2 } } }, 400, 'the cursor is not a String'],
   'with a long progressToken' => [{ params: { '_meta' => CHECKS_META.merge('progressToken' => 'x' * 1025) } }, 400,
                                   'the progressToken is not an Integer or a String of up to 1024 bytes'],
-  'with a body of more than 64 KiB' => [{ params: { 'filter' => TOO_LONG } }, 413, 'the body of a tools/list has up to 65536 bytes'],
+  'with a body of more than 32 KiB' => [{ params: { 'filter' => 'x' * 33_000 } }, 413, 'the body of a tools/list has up to 32768 bytes'],
 }.each do |what, (options, status, why)|
   t.assert('mcp checks: tools/list', "a tools/list #{what} is refused") do
     before = checks_count('sizes', 'tools/list')
@@ -199,7 +199,7 @@ end
   end
 end
 
-t.assert('mcp checks: tools/list', 'a chunked body of more than 64 KiB is refused, and a shorter one answered') do
+t.assert('mcp checks: tools/list', 'a chunked body of more than 32 KiB is refused, and a shorter one answered') do
   [[TOO_LONG, 413], ['short', 200]].each do |text, status|
     body = JSON.generate('jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list', 'params' => { '_meta' => CHECKS_META, 'filter' => text })
     chunked = "#{body.bytesize.to_s(16)}\r\n#{body}\r\n0\r\n\r\n"
@@ -211,6 +211,17 @@ t.assert('mcp checks: tools/list', 'a progressToken and a cursor as clients send
   meta = CHECKS_META.merge('progressToken' => '7f0b2c0e-0f5c-4e7e-8f5e-2f1f0c9b7a51')
   t.assert_equal [200], checks_refusal(checks_list('sizes', params: { '_meta' => meta, 'cursor' => 'x' * 4096 }))
   t.assert_equal [200], checks_refusal(checks_list('sizes', params: { '_meta' => meta.merge('progressToken' => 3), 'cursor' => nil }))
+end
+
+# The stand-in follows these headers on a POST as well.
+{ 'Range' => 'bytes=0-10', 'If-Range' => '"1"', 'Accept-Charset' => 'utf-16le' }.each do |name, value|
+  t.assert('mcp checks: tools/list', "the answer to a tools/list with #{name} is whole and in UTF-8") do
+    checks_set("header sizes #{name}", '')
+    res = checks_list('sizes', headers: { name => value })
+    t.assert_equal [200, 'search'], [res[:status], (JSON.parse(res[:body])['result']['tools'][0]['name'] rescue res[:body])]
+    t.assert_equal '', checks_http(18387, 'GET', '/_get', { 'X-Key' => "header sizes #{name}" })[:body]
+    t.assert_equal [200], checks_refusal(checks_call('sizes'))
+  end
 end
 
 t.assert('mcp checks: method', 'a request of another HTTP method than POST is refused with 405') do
@@ -277,6 +288,17 @@ end
   end
 end
 
+# Values of a request that an error of the server can have, and that the
+# gateway cannot read: valid JSON in a body that the gateway passed.
+UNREADABLE_VALUES = {
+  'a lone surrogate' => '"\\ud800"',
+  'a number of 1100 digits' => '1' * 1100,
+  'a number out of range' => '1e999',
+  'a repeated name' => '{"a":1,"a":2}',
+  'a deep nesting' => '[' * 98 + ']' * 98,
+}.freeze
+ERROR_ANSWER = '{"jsonrpc":"2.0","id":ID,"error":{"code":-32602,"message":"Invalid params","data":{"got":VALUE}}}'
+
 # An answer without definitions, which the request of one client can lead to,
 # changes nothing.
 {
@@ -285,10 +307,41 @@ end
   'a page of a server with 500' => ['<html>ID</html>', 'text/html', '500'],
   'an empty body' => ['', 'application/json', '200'],
   'a result without tools' => ['{"jsonrpc":"2.0","id":ID,"result":{"resultType":"input_required","inputRequests":{}}}', 'application/json', '200'],
+  'a result without tools that has a lone surrogate' =>
+    ['{"jsonrpc":"2.0","id":ID,"result":{"resultType":"input_required","inputRequests":{"a":"\\ud800"}}}', 'application/json', '200'],
+  'a notification with a lone surrogate' =>
+    ["data: {\"jsonrpc\":\"2.0\",\"method\":\"notifications/message\",\"params\":{\"data\":\"\\ud800\"}}\n\ndata: #{ORIGINAL_ANSWER}\n\n", SSE, '200'],
+  **UNREADABLE_VALUES.flat_map do |what, value|
+    answer = ERROR_ANSWER.sub('VALUE') { value }
+    [["an error with #{what}", [answer, 'application/json', '200']], ["sse, an error with #{what}", ["data: #{answer}\n\n", SSE, '200']]]
+  end.to_h,
   'a stream without the response' => ["id: 1\ndata:\n\nevent: ping\ndata: 2026-12-23\n\n: comment\n\ndata: #{PROGRESS}\n\n", SSE, '200'],
 }.each_with_index do |(what, (answer, type, status)), i|
   t.assert('mcp checks: answers', "an answer without definitions stops no call (#{what})") do
     t.assert_equal [200, status.to_i, false, [200]], checks_after("kept-#{i}", answer, type: type, status: status)
+  end
+end
+
+# Beside such a value, the definitions of an answer count as before.
+{
+  'json, an error with a lone surrogate' => ['"error":{"data":"\\ud800"},', 'application/json', DEFINED],
+  'sse, an error with a lone surrogate' => ['"error":{"data":"\\ud800"},', SSE, UNREAD],
+  'json, a nesting of 150' => ["\"error\":#{'[' * 150 + ']' * 150},", 'application/json', UNREAD],
+  'sse, a nesting of 150' => ["\"error\":#{'[' * 150 + ']' * 150},", SSE, UNREAD],
+  'json, a nesting of 5000' => ["\"error\":#{'[' * 5000 + ']' * 5000},", 'application/json', UNREAD],
+  'json, a lone surrogate in the result' => ['"result":{"x":"\\ud800",', 'application/json', UNREAD],
+}.each_with_index do |(what, (text, type, expected)), i|
+  t.assert('mcp checks: answers', "a changed definition stops the calls (#{what})") do
+    answer = text.start_with?('"result"') ? CHANGED_ANSWER.sub('"result":{') { text } : CHANGED_ANSWER.sub('"result"') { "#{text}\"result\"" }
+    answer = "data: #{answer}\n\n" if type == SSE
+    t.assert_equal [200, 200, true, expected], checks_after("beside-#{i}", answer, type: type)
+  end
+end
+
+t.assert('mcp checks: answers', 'an error that is not JSON to its end stops the calls') do
+  ['{"error":{"code":1}} {"result":1}', '{"error":{"code":1}', '{"error":"\xff"}'].each_with_index do |answer, i|
+    t.assert_equal [200, 200, false, UNREAD], checks_after("broken-#{i}", answer)
+    t.assert_equal [200, 200, false, UNREAD], checks_after("broken-sse-#{i}", "data: #{answer}\n\n", type: SSE)
   end
 end
 
