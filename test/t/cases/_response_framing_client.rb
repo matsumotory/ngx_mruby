@@ -35,7 +35,8 @@ ANSWERS = {
   '/no_content' => "HTTP/1.1 204 No Content\r\n\r\n",
   '/no_content_length' => "HTTP/1.1 204 No Content\r\nContent-Length: 0\r\n\r\n",
   '/not_modified' => "HTTP/1.1 304 Not Modified\r\nETag: \"x\"\r\n\r\n",
-  '/not_modified_length' => "HTTP/1.1 304 Not Modified\r\nETag: \"x\"\r\nContent-Length: 9\r\n\r\n"
+  '/not_modified_length' => "HTTP/1.1 304 Not Modified\r\nETag: \"x\"\r\nContent-Length: 9\r\n\r\n",
+  '/scgi_not_modified' => "Status: 304\r\nETag: \"x\"\r\nContent-Length: 9\r\n\r\n"
 }.freeze
 
 # The memory of a process in kilobytes
@@ -51,8 +52,11 @@ end
 
 def answer(sock)
   head = +''
-  head << sock.readpartial(65_536) until head.include?("\r\n\r\n")
+  head << sock.readpartial(65_536) until head.include?("\r\n\r\n") || head.end_with?("\0,")
   method, path = head.split(' ', 3)
+  # a request of the SCGI protocol: the length of its parameters, a colon, the
+  # parameters with a NUL after each name and value, and a comma
+  method, path = 'GET', head[/\0REQUEST_PATH\0([^\0]*)\0/, 1] if head.start_with?(/\d+:/)
   pieces = Array(ANSWERS.fetch(path))
   # a response to HEAD ends at its header
   pieces = [pieces[0][0, pieces[0].index("\r\n\r\n") + 4]] if method == 'HEAD'
