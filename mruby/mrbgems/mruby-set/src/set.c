@@ -747,7 +747,7 @@ set_hash_m(mrb_state *mrb, mrb_value self)
     int ai = mrb_gc_arena_save(mrb);
     KSET_FOREACH(set, k) {
       /* Get element's hash code */
-      khint_t elem_hash = (khint_t)mrb_obj_hash_code(mrb, kset_key(set, k));
+      khint_t elem_hash = (khint_t)mrb_obj_hash_value(mrb, kset_key(set, k));
 
       /* XOR is commutative, so order doesn't matter */
       hash ^= elem_hash * GOLDEN_RATIO_PRIME;

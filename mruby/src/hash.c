@@ -358,16 +358,66 @@ float_hash_code(mrb_float f)
 }
 #endif
 
-uint32_t
-mrb_obj_hash_code(mrb_state *mrb, mrb_value key)
+#define SIP_ROTL(x, b) (((x) << (b)) | ((x) >> (64 - (b))))
+#define SIP_ROUND(v0, v1, v2, v3) do {                                        \
+  v0 += v1; v1 = SIP_ROTL(v1, 13); v1 ^= v0; v0 = SIP_ROTL(v0, 32);           \
+  v2 += v3; v3 = SIP_ROTL(v3, 16); v3 ^= v2;                                  \
+  v0 += v3; v3 = SIP_ROTL(v3, 21); v3 ^= v0;                                  \
+  v2 += v1; v1 = SIP_ROTL(v1, 17); v1 ^= v2; v2 = SIP_ROTL(v2, 32);           \
+} while (0)
+
+/*
+ * The hash code of a String key: SipHash-1-3 of its bytes under the key of the
+ * mrb_state (`hash_key`), which mrb_open_core() draws at random. The time that
+ * a table takes does not depend on what its String keys are.
+ *
+ * The codes stay inside the tables: String#hash (mrb_str_hash()) is the FNV-1a
+ * without a key that it was. A random number mixed into its value, or a random
+ * start value for it, would not be enough here.
+ */
+static uint32_t
+str_key_code(mrb_state *mrb, mrb_value key)
+{
+  const struct RString *s = mrb_str_ptr(key);
+  const uint8_t *p = (const uint8_t*)RSTR_PTR(s);
+  size_t len = (size_t)RSTR_LEN(s);
+  uint64_t k0 = mrb->hash_key[0], k1 = mrb->hash_key[1];
+  uint64_t v0 = k0 ^ UINT64_C(0x736f6d6570736575);
+  uint64_t v1 = k1 ^ UINT64_C(0x646f72616e646f6d);
+  uint64_t v2 = k0 ^ UINT64_C(0x6c7967656e657261);
+  uint64_t v3 = k1 ^ UINT64_C(0x7465646279746573);
+  uint64_t last = (uint64_t)len << 56, m;
+
+  for (; len >= 8; p += 8, len -= 8) {
+    /* in the byte order of the machine: the code never leaves the process */
+    memcpy(&m, p, 8);
+    v3 ^= m;
+    SIP_ROUND(v0, v1, v2, v3);
+    v0 ^= m;
+  }
+  while (len > 0) {
+    len--;
+    last |= (uint64_t)p[len] << (len * 8);
+  }
+  v3 ^= last;
+  SIP_ROUND(v0, v1, v2, v3);
+  v0 ^= last;
+  v2 ^= 0xff;
+  SIP_ROUND(v0, v1, v2, v3);
+  SIP_ROUND(v0, v1, v2, v3);
+  SIP_ROUND(v0, v1, v2, v3);
+  v0 ^= v1 ^ v2 ^ v3;
+  return U32(v0 ^ (v0 >> 32));
+}
+
+/* The hash code of any key but a String. */
+static uint32_t
+other_key_code(mrb_state *mrb, mrb_value key)
 {
   enum mrb_vtype tt = mrb_type(key);
   uint32_t hash_code;
   mrb_value hash_code_obj;
   switch (tt) {
-  case MRB_TT_STRING:
-    hash_code = mrb_str_hash(mrb, key);
-    break;
   case MRB_TT_TRUE:
   case MRB_TT_FALSE:
   case MRB_TT_SYMBOL:
@@ -397,10 +447,34 @@ mrb_obj_hash_code(mrb_state *mrb, mrb_value key)
     hash_code = U32(tt) ^ U32(mrb_integer(hash_code_obj));
     break;
   }
+  return hash_code;
+}
+
+static uint32_t
+mix_hash_code(uint32_t hash_code)
+{
   hash_code ^= hash_code >> 16;
   hash_code *= 0x45d9f3b;
   hash_code ^= hash_code >> 16;
   return hash_code;
+}
+
+/* The hash code that places a key in a table. It differs from one mrb_state to
+   the next, so it must not reach a script: mrb_obj_hash_value() is for that. */
+uint32_t
+mrb_obj_hash_code(mrb_state *mrb, mrb_value key)
+{
+  if (mrb_string_p(key)) return str_key_code(mrb, key);
+  return mix_hash_code(other_key_code(mrb, key));
+}
+
+/* The hash code of an element that a `hash` method builds its answer from. It
+   is the same in every mrb_state, as String#hash is. */
+uint32_t
+mrb_obj_hash_value(mrb_state *mrb, mrb_value key)
+{
+  if (mrb_string_p(key)) return mix_hash_code(mrb_str_hash(mrb, key));
+  return mix_hash_code(other_key_code(mrb, key));
 }
 
 static uint32_t

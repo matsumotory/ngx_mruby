@@ -459,6 +459,10 @@ struct mrb_state {
   struct RClass *idx_class[MRB_IDX_OP_SLOT_COUNT];
   mrb_method_t idx_builtin[MRB_IDX_OP_SLOT_COUNT];
 
+  /* The key of the hash function that places the String keys of a Hash (see
+     str_key_code() in hash.c), drawn by mrb_open_core() for each state. */
+  uint64_t hash_key[2];
+
 #ifdef MRB_USE_TASK_SCHEDULER
   mrb_task_state task;                    /* Task scheduler state */
 #endif
