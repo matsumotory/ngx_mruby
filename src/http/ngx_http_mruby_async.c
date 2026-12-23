@@ -204,10 +204,11 @@ static void ngx_mrb_fiber_arm(ngx_mrb_reentrant_t *re, ngx_event_t *timer)
  * the Ruby code of the handler: no handler of that location could wait, and
  * nginx would get the result of this handler as well.
  *
- * The first call of a handler counts. An mruby_set handler that nginx does not
- * wait for, whose request is elsewhere, cannot end with an internal redirect.
- * A log handler makes the internal redirect inside the call. The output
- * filters have a redirect of their own (ngx_mrb_filter_redirect).
+ * The first call of a handler counts. A log handler runs when the response is
+ * out and the request is about to be freed, and an mruby_set handler that
+ * nginx does not wait for while its request is elsewhere, so neither can end
+ * with an internal redirect. The output filters have a redirect of their own
+ * (ngx_mrb_filter_redirect).
  */
 void ngx_mrb_async_defer_redirect(mrb_state *mrb, ngx_http_request_t *r, ngx_str_t *uri)
 {
@@ -215,14 +216,12 @@ void ngx_mrb_async_defer_redirect(mrb_state *mrb, ngx_http_request_t *r, ngx_str
   ngx_mrb_fiber_t *f = (ngx_mrb_fiber_t *)ctx->fiber_proc;
   ngx_http_mruby_redirect_t *redirect;
 
-  if (f == NULL || !ngx_mrb_handler_can_wait(ctx->handler_kind)) {
-    // the target makes the response
-    if (ctx->rputs_chain != NULL) {
-      ngx_mrb_rputs_chain_uncount(r, ctx->rputs_chain);
-      ctx->rputs_chain = NULL;
-    }
-    ngx_http_internal_redirect(r, uri, &r->args);
-    return;
+  if (ctx->handler_kind == NGX_HTTP_MRUBY_HANDLER_NONE || f == NULL) {
+    mrb_raise(mrb, E_RUNTIME_ERROR, "Nginx.redirect with a local URI is not available without a running handler fiber");
+  }
+  if (!ngx_mrb_handler_can_wait(ctx->handler_kind)) {
+    mrb_raisef(mrb, E_RUNTIME_ERROR, "Nginx.redirect with a local URI is not available in %s",
+               ngx_mrb_handler_kind_name(ctx->handler_kind));
   }
   if (f->detached) {
     mrb_raise(mrb, E_RUNTIME_ERROR,
