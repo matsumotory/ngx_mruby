@@ -107,28 +107,10 @@ static ngx_flag_t ngx_mrb_handler_can_wait(ngx_http_mruby_handler_kind_t kind)
   }
 }
 
-// Whether nginx's realip module can replace the address of the client after
-// this kind of handler has run. The module runs in the post_read phase after
-// the handlers of ngx_mruby, which are registered later, and in the preaccess
-// phase for a location with a set_real_ip_from of its own.
-static ngx_flag_t ngx_mrb_handler_before_realip(ngx_http_mruby_handler_kind_t kind)
-{
-  switch (kind) {
-  case NGX_HTTP_MRUBY_HANDLER_SET:
-  case NGX_HTTP_MRUBY_HANDLER_POST_READ:
-  case NGX_HTTP_MRUBY_HANDLER_SERVER_REWRITE:
-  case NGX_HTTP_MRUBY_HANDLER_REWRITE:
-    return 1;
-  default:
-    return 0;
-  }
-}
-
 // Makes nginx evaluate $request_body and $request_body_file again at their next
-// use when it has kept "no value" of them. nginx keeps the value of a variable
-// that something in the configuration refers to, and "no value" is the value
-// of a time before nginx has read the body, or of a subrequest without a body,
-// which shares the variables of the request that made it.
+// use when it has kept "no value" of them, which is the value of a time before
+// nginx has read the body, or of a subrequest without a body, which shares the
+// variables of the request that made it.
 static void ngx_mrb_forget_missing_body(ngx_http_request_t *r, ngx_http_mruby_main_conf_t *mmcf)
 {
   ngx_uint_t i;
@@ -136,6 +118,31 @@ static void ngx_mrb_forget_missing_body(ngx_http_request_t *r, ngx_http_mruby_ma
   for (i = 0; i < NGX_HTTP_MRUBY_BODY_VARIABLES; i++) {
     if (mmcf->body_indexes[i] != NGX_ERROR && r->variables[mmcf->body_indexes[i]].not_found) {
       ngx_http_mruby_forget_variable(r, mmcf->body_indexes[i]);
+    }
+  }
+}
+
+/*
+ * Makes nginx evaluate the variables again whose values the code of a handler
+ * can have read too early. nginx keeps the value of a variable that something
+ * in the configuration refers to, and the later handlers, an upstream and the
+ * access log would get that value.
+ * - The body: proxy_pass, for example, may read it after the handler.
+ * - The address of the client: nginx's realip module replaces that of the peer
+ *   in the post_read phase, after the handlers of ngx_mruby, which are
+ *   registered later, and in the preaccess phase of a location with a
+ *   set_real_ip_from of its own. A redirect, error_page or try_files can lead
+ *   to such a location after any handler, until the response header is sent.
+ */
+static void ngx_mrb_forget_early_values(ngx_http_request_t *r, ngx_http_mruby_main_conf_t *mmcf)
+{
+  ngx_uint_t i;
+
+  ngx_mrb_forget_missing_body(r, mmcf);
+
+  if (!r->main->header_sent) {
+    for (i = 0; i < NGX_HTTP_MRUBY_ADDRESS_VARIABLES; i++) {
+      ngx_http_mruby_forget_variable(r, mmcf->address_indexes[i]);
     }
   }
 }
@@ -372,7 +379,6 @@ mrb_value ngx_mrb_run_fiber(mrb_state *mrb, mrb_value *fiber_proc, mrb_value *re
 {
   ngx_http_request_t *r = ngx_mrb_get_request();
   ngx_http_mruby_main_conf_t *mmcf = ngx_http_get_module_main_conf(r, ngx_http_mruby_module);
-  ngx_uint_t i;
   mrb_value aliving = mrb_false_value();
   mrb_value handler_result = mrb_nil_value();
   ngx_http_mruby_ctx_t *ctx;
@@ -423,16 +429,7 @@ mrb_value ngx_mrb_run_fiber(mrb_state *mrb, mrb_value *fiber_proc, mrb_value *re
   ngx_mrb_match_state_leave(mrb, ms, outer_ms, &handler_result);
   ctx->handler_kind = outer_kind;
 
-  // What the code read must not stay the value for the rest of the request:
-  // proxy_pass, for example, may read the body after this handler, for the
-  // access log and for the handlers that do not wait for the body, and the
-  // realip module may replace the address of the peer.
-  ngx_mrb_forget_missing_body(r, mmcf);
-  if (ngx_mrb_handler_before_realip(f->kind)) {
-    for (i = 0; i < NGX_HTTP_MRUBY_ADDRESS_VARIABLES; i++) {
-      ngx_http_mruby_forget_variable(r, mmcf->address_indexes[i]);
-    }
-  }
+  ngx_mrb_forget_early_values(r, mmcf);
 
   if (mrb->exc) {
     ngx_log_error(NGX_LOG_NOTICE, r->connection->log, 0, "%s NOTICE %s:%d: fiber got the raise, leave the fiber",
