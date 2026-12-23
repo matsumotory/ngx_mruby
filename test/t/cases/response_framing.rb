@@ -146,6 +146,8 @@ end
   ['/status/body_filter/ok', 'raise', 'HTTP/1.1 500 Internal Server Error', '9', nil, 'upstream!'],
   ['/status/body_filter/not_found', nil, 'HTTP/1.1 404 Nothing Here', '9', nil, 'upstream!'],
   ['/status/body_filter/not_found', 'text', 'HTTP/1.1 404 Nothing Here', '9', nil, 'upstream!'],
+  ['/status/body_filter_text', nil, 'HTTP/1.1 404 Not Found', '8', nil, 'not here'],
+  ['/status/body_filter_text', '403', 'HTTP/1.1 403 Forbidden', '8', nil, 'not here'],
   ['/status/error_page/not_found', nil, 'HTTP/1.1 304 Not Modified', '10', nil, ''],
   ['/status/error_page/not_found', '200', 'HTTP/1.1 200 OK', '10', nil, 'error page'],
   ['/status/error_page/not_found', 'raise', 'HTTP/1.1 500 Internal Server Error', '10', nil, 'error page'],
