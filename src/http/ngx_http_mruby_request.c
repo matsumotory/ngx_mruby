@@ -898,13 +898,17 @@ static ngx_int_t ngx_mrb_set_request_header(mrb_state *mrb, ngx_list_t *headers,
     break;
   }
 
-  /* Content-Length is nginx's own response field: nginx writes it from
-   * r->headers_out.content_length_n. A value a script sets through
-   * Nginx::Headers_out is not added as a response header line;
-   * content_length_n is left as nginx set it, so the response keeps nginx's
-   * own framing. On the 2.x line the length cannot be changed this way. */
-  if (headers == &r->headers_out.headers && key_len == sizeof("Content-Length") - 1 &&
-      ngx_strncasecmp(key, (u_char *)"Content-Length", sizeof("Content-Length") - 1) == 0) {
+  /* Content-Length and Transfer-Encoding are nginx's own response fields: nginx
+   * writes the first from r->headers_out.content_length_n, and the second when
+   * it sends the body in chunks. A value a script sets through
+   * Nginx::Headers_out is not added as a response header line; content_length_n
+   * is left as nginx set it, so the response keeps nginx's own framing. On the
+   * 2.x line the length cannot be changed this way. */
+  if (headers == &r->headers_out.headers &&
+      ((key_len == sizeof("Content-Length") - 1 &&
+        ngx_strncasecmp(key, (u_char *)"Content-Length", sizeof("Content-Length") - 1) == 0) ||
+       (key_len == sizeof("Transfer-Encoding") - 1 &&
+        ngx_strncasecmp(key, (u_char *)"Transfer-Encoding", sizeof("Transfer-Encoding") - 1) == 0))) {
     return NGX_OK;
   }
 
