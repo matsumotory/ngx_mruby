@@ -1932,7 +1932,10 @@ Both binaries are built from the same source with the same options:
   slice, gunzip, dav, mp4, XSLT, the image filter and perl). A test file
   whose module is missing is skipped, so without them the skipped files say
   nothing. The `configure arguments` lines of `nginx -V` in the summary show
-  the options of both.
+  the options of both. What `nginx -V` prints, the compiler and OpenSSL
+  included, may differ only by the two modules of ngx_mruby: else the results
+  are not compared (status 2), as when `plain/` of an output directory that is
+  used again was built with another compiler. Remove `plain/` then.
 
 The test files write their own nginx configurations, and none has an mruby
 directive. In the run `mruby`, each start and reload of nginx creates an
@@ -2072,8 +2075,9 @@ less time, but then test files that measure time failed now and then. Work
 of other programs on the machine has the same effect, and it can fail any
 file, because the suite gives nginx five seconds to start. So `run.sh` runs
 the files that differ between two runs once more, one at a time, in both
-runs. A file that differs again is a finding. A file that does not is no
-finding, but it stays visible, because a defect can show only now and then
+runs. A file that differs again is a finding, and so is one that the repeat
+skips in the run that is compared, because it did not run again. A file that
+does not differ is no finding, but it stays visible, because a defect can show only now and then
 as well: `summary.md` lists it with the results of both times, and in CI it
 is a warning. When more than 10 files differ in a comparison, none of them
 is repeated, and each is a finding.
@@ -2123,7 +2127,9 @@ runs and writes the lists and the summary. These are findings:
   - `known.txt` lists it, and it does not fail as listed;
 - a process of nginx that a signal ended, more often than in the run it is
   compared with, also when the test file passes because it expects alerts,
-  and also when the repeat does not show it;
+  and also when the repeat does not show it. They are counted for each log:
+  `tap/` of each test file, which has the alerts of a file that expects them,
+  and `prove.log`, which has those of the others together;
 - a test file that is skipped with and without ngx_mruby, and that
   `skips.txt` does not list with the reason that it prints;
 - an exception that a block of the code raised;

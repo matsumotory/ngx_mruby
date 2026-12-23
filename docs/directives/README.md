@@ -164,6 +164,7 @@ The messages are:
 * `mrb_run info: ai=...` when the request reads and compiles the script file again, without the parameter `cache` and without `mruby_cache on`
 * `set variable key:... val:...` for each nginx variable that the code sets through `Nginx::Var`
 * `already can resume this fiber` when the code waits (`Nginx::Async`). When nginx calls a phase handler again after the wait, it logs its `hooked` message again
+* `the handler waits; its code is not run again` when nginx runs the phases while the code of a phase handler or `mruby_stream_code` still waits, for example for another datagram of a UDP session
 * `already finish this fiber, can not resume` when the code has ended, also with an exception, which is logged at `error`
 * `fiber done in request phase` and `mrb_run info: return value=(...)` for the result of `mruby_set`
 * `mrb_run info: rputs_chain is null and return NGX_OK`, in most cases, when a phase handler or the body filter has ended without output
