@@ -273,6 +273,18 @@ assert('Module#const_set', '15.2.2.4.23') do
   end
 end
 
+assert('Module#remove_const takes the constant from a site that has read it') do
+  module Test4RemoveConstCache
+    Cached = 1
+    def self.get; Cached; end
+  end
+  assert_equal 1, Test4RemoveConstCache.get
+  Test4RemoveConstCache.__send__(:remove_const, :Cached)
+  assert_raise(NameError) { Test4RemoveConstCache.get }
+  Test4RemoveConstCache.const_set(:Cached, 2)
+  assert_equal 2, Test4RemoveConstCache.get
+end
+
 assert('Module#remove_const', '15.2.2.4.40') do
   module Test4RemoveConst
     ExistingConst = 23
@@ -296,6 +308,20 @@ assert('Module#const_missing', '15.2.2.4.22') do
   end
 
   assert_equal 42, Test4ConstMissing.const_get(:ConstDoesntExist)
+end
+
+assert('Module#const_missing is called for each lexical read') do
+  module Test4ConstMissingEach
+    @n = 0
+    def self.const_missing(sym) = (@n += 1)
+    def self.read = Missing
+  end
+
+  assert_equal 1, Test4ConstMissingEach.read
+  assert_equal 2, Test4ConstMissingEach.read
+  # and the constant, once it is set, is what the read gives
+  Test4ConstMissingEach.const_set(:Missing, :set)
+  assert_equal :set, Test4ConstMissingEach.read
 end
 
 assert('Module#include', '15.2.2.4.27') do

@@ -4099,6 +4099,8 @@ mrb_mod_remove_const(mrb_state *mrb, mrb_value mod)
   if (mrb_undef_p(val)) {
     mrb_name_error(mrb, id, "constant %n not defined", id);
   }
+  /* a site that read the constant must not go on answering it */
+  mrb_const_cache_clear(mrb);
   return val;
 }
 
