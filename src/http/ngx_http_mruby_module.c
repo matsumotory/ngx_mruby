@@ -1247,6 +1247,11 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
       r->main->count++;
       r->write_event_handler = ngx_http_request_empty_handler;
       ctx->async_content_waiting = 1;
+    } else if (ctx->async_sleep_pending && state->mrb->jmp == NULL) {
+      // A handler of an earlier phase: a write event, or nginx that makes a
+      // subrequest the active request of the connection, would run the
+      // phases, and this handler, again while the fiber waits.
+      ngx_mrb_async_sleep_ignore_events(r);
     }
 
     return NGX_DONE;
