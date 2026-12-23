@@ -411,7 +411,9 @@ release notes as a behavior change.
   run locally is not left to CI ("Build and test" lists the local
   commands). The run of a ready PR runs the smallest set of jobs that the
   change needs ("Which jobs a run starts" in `docs/test/README.md`). A
-  change of the code runs four cells of the build matrix, and every cell
+  change of the code runs four cells of the build matrix (the cell under
+  valgrind as two jobs, each with half of the suite, so that no job comes
+  near its `timeout-minutes` and the run of a PR stays short), and every cell
   runs in the scheduled run and in the
   check before a release ("Decisions" in `docs/HANDOFF.md` on `next`):
   four cells keep the run of a PR short, and the scheduled run and the
@@ -909,6 +911,7 @@ BUILD_DYNAMIC_MODULE=1 sh test.sh   # build as a dynamic module (uses build_dyna
 NGINX_RUNNER=valgrind sh test.sh   # run nginx under valgrind (NGINX_HEATTIME, 60 s by default, bounds each wait of test.sh for ports and for nginx); the options of CI are in docs/test/README.md
                                     # the sanitizer build: "Running the tests under AddressSanitizer and UndefinedBehaviorSanitizer" in docs/test/README.md
 TEST_SH_OTEL=1 sh test.sh           # also build ngx_otel_module (nginx/nginx-otel, CMake) and run the case of the observability guide ("OpenTelemetry" in docs/test/README.md)
+TEST_SH_PART=1/2 sh test.sh         # test/t/ngx_mruby.rb and half of the case files; 2/2 runs the other half ("TEST_SH_PART" in docs/test/README.md)
 sh test/soak/run.sh                 # memory soak test (Linux; own build in build_soak/, ports 12360-12362)
 sh test/perf/compare.sh BASE_DIR    # callgrind Ir per request, BASE_DIR vs this checkout (Linux, valgrind; builds in build_perf/, ports 12370-12372)
 sh test/check_added_files.sh origin/<base> HEAD   # the files job: no added file that does not belong in the repository (commit first)
@@ -930,7 +933,9 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   UndefinedBehaviorSanitizer and the suite under valgrind with the
   options of CI ("Running the tests under AddressSanitizer and
   UndefinedBehaviorSanitizer" and "valgrind in CI" in
-  `docs/test/README.md`), as the four cells of a code change run them, a
+  `docs/test/README.md`), as the four cells of a code change run them (CI
+  runs the cell under valgrind as two jobs; a local run can be the whole
+  suite or both parts, `TEST_SH_PART=1/2` and `2/2`), a
   change of the tests alone included; `sh test/perf/compare.sh` when it gives `perf`
   `true`, `sh test/soak/run.sh` when it gives `soak` `true`, the steps of
   `examples/start` (`python3 examples/check_example.py examples/start`)

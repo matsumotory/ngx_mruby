@@ -233,8 +233,10 @@ RUBY
 
 # build.sh also reads these. The release build is always a static module,
 # built from its own nginx source and the system OpenSSL. (The CI workflow
-# sets OPENSSL_SRC_VERSION for every job.)
-unset BUILD_DYNAMIC_MODULE NGINX_SRC_ENV OPENSSL_SRC_VERSION
+# sets OPENSSL_SRC_VERSION for every job.) NGX_MRUBY_SYMBOL_MAX is the limit
+# of symbols that test.sh lowers for the suite; a release build keeps the
+# default of build_config.rb.
+unset BUILD_DYNAMIC_MODULE NGINX_SRC_ENV OPENSSL_SRC_VERSION NGX_MRUBY_SYMBOL_MAX
 
 cd "$TREE"
 sh build.sh

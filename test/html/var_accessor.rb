@@ -109,7 +109,11 @@ lines =
     c = Nginx::Connection.new
     s = Nginx::Server.new
     r = Nginx::Request.new
-    [c, s, r].each { |o| o.instance_variable_set(:@iv_var, fake) }
+    # The name is made into a symbol here: a symbol literal in a script that
+    # the test nginx keeps would keep the name for the whole worker, and
+    # /symbols of test/conf/conf.d/105-core-ext.conf could not see the C code
+    # fail to keep it.
+    [c, s, r].each { |o| o.instance_variable_set("@iv_var".to_sym, fake) }
     [[c.remote_ip, s.document_root, r.hostname]]
   when '/alias'
     # An alias of a defined accessor reads the variable of the name that it

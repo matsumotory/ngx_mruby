@@ -175,7 +175,9 @@ fi
 # unset: the runs are of the static module.
 echo "run.sh: building mruby and nginx with ngx_mruby (test.sh)"
 unset BUILD_DYNAMIC_MODULE
-TEST_SH_SKIP_TESTS=1 sh ./test.sh "$@"
+# nginx-tests runs the mruby that a build has by default, with its limit of
+# runtime symbols, not the lower one of the suite of test.sh.
+NGX_MRUBY_SYMBOL_MAX="${NGX_MRUBY_SYMBOL_MAX:-65536}" TEST_SH_SKIP_TESTS=1 sh ./test.sh "$@"
 
 # The configure options that test.sh gave nginx (NGX_CONFIG_OPT of the
 # generated Makefile), without the two --add-module options that the Makefile
