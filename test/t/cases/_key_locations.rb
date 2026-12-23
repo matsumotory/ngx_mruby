@@ -28,6 +28,13 @@
 #                   second with a token of a
 #   SAMPLE.host_asked  the Host and the X-Forwarded-For of the requests that
 #                   the issuer got for these two
+#   SAMPLE.redirect  what two requests got from a server that also has a
+#                   location with "deny all": one to that location, and one
+#                   with a token of a, whose keys the issuer answers with
+#                   X-Accel-Redirect to that location. For the sample
+#                   http_api, the second gives the response of the service that
+#                   the location of the sample asks
+#   SAMPLE.denied   how many requests the service behind "deny all" got
 
 require 'json'
 require_relative '_private_nginx'
@@ -42,19 +49,21 @@ SAMPLES = {
   'agents' => ['120-guide-signed-agents.conf', '/_agents/example'],
   'mcp' => ['111-mcp-tool-authorization.conf', '/_jwks'],
 }.freeze
+# The sample whose location asks another service.
+HTTP_API = ['113-guide-http-api.conf', '/_introspect'].freeze
 
 ISSUER = 'https://auth.example.com'
 KEYS = %w[a b other].map { |name| [name, SignatureTokens::Key.new('P-256', "key-#{name}")] }.to_h
 
-def sample_file(sample)
-  File.read(File.expand_path("../../conf/conf.d/#{SAMPLES.fetch(sample)[0]}", __dir__))
+def sample_file(name)
+  File.read(File.expand_path("../../conf/conf.d/#{name}", __dir__))
 end
 
 # The location of the sample, for the path of the server that it asks.
 def sample_location(sample, path)
-  name = SAMPLES.fetch(sample)[1]
-  text = sample_file(sample)[/^    location = #{Regexp.escape(name)} \{$.*?^    \}$/m]
-  raise "no location #{name} in the sample #{sample}" if text.nil?
+  file, name = sample
+  text = sample_file(file)[/^    location = #{Regexp.escape(name)} \{$.*?^    \}$/m]
+  raise "no location #{name} in #{file}" if text.nil?
 
   text.gsub(text[/^ *proxy_pass (\S+);/, 1], ASKED + path)
 end
@@ -68,7 +77,7 @@ def key_server(sample, name, path, server_name = "#{name}.test", more = '')
         listen 127.0.0.1:18358;
         server_name #{server_name};
         #{more}
-    #{sample_location(sample, path)}
+    #{sample_location(SAMPLES.fetch(sample), path)}
         location / {
             mruby_content_handler_code '
               begin
@@ -81,6 +90,11 @@ def key_server(sample, name, path, server_name = "#{name}.test", more = '')
         }
     }
   CONF
+end
+
+# A location of a server that nobody may ask from outside.
+def denied(sample)
+  "location = /denied { deny all; proxy_pass #{ASKED}/#{sample}/denied; }"
 end
 
 # The rules of a server, whose keys have a dictionary of their own.
@@ -112,13 +126,29 @@ SAMPLES.each_key do |sample|
   servers << key_server(sample, "host.#{sample}", "/#{sample}/host/a", "*.host.#{sample}.test",
                         'proxy_set_header Host $host; proxy_set_header X-Forwarded-For $remote_addr;')
   rules["host.#{sample}"] = key_rules(sample, "host.#{sample}", ISSUER)
+  servers << key_server(sample, "redirect.#{sample}", "/#{sample}/redirect/a", "redirect.#{sample}.test", denied(sample))
+  rules["redirect.#{sample}"] = key_rules(sample, "redirect.#{sample}", ISSUER)
 end
+servers << <<~CONF
+  server {
+      listen 127.0.0.1:18358;
+      server_name redirect.http_api.test;
+      #{denied('http_api')}
+  #{sample_location(HTTP_API, '/http_api/redirect/service')}
+      location / {
+          mruby_content_handler_code '
+            res = Nginx::Async::HTTP.sub_request "/_introspect", method: "POST", body: "token=none"
+            Nginx.rputs res.status.to_s + " " + res.body
+          ';
+      }
+  }
+CONF
 
 blocks = <<~CONF
   http {
       log_format asked '$uri $http_host $http_x_forwarded_for';
       #{rules.keys.map { |name| "mruby_shared_dict #{name} 256k;" }.join("\n    ")}
-      #{SAMPLES.keys.map { |sample| sample_file(sample)[/^proxy_cache_path .*;$/] }.join("\n    ")}
+      #{SAMPLES.values.map { |file, _| sample_file(file)[/^proxy_cache_path .*;$/] }.join("\n    ")}
       mruby_init_code '
         TOKENS = {}
         #{rules.values.join}
@@ -127,6 +157,9 @@ blocks = <<~CONF
       access_log asked.log asked;
       server {
           listen 127.0.0.1:18359 default_server;
+          location ~ /redirect/a$ { add_header X-Accel-Redirect /denied; return 200 '#{key_set('a')}'; }
+          location ~ /redirect/service$ { add_header X-Accel-Redirect /denied; return 200 'from the service'; }
+          location ~ /denied$ { return 200 'behind deny all'; }
           location ~ /a$ { return 200 '#{key_set('a')}'; }
           location ~ /b$ { return 200 '#{key_set('b')}'; }
       }
@@ -159,10 +192,19 @@ private_nginx('key_locations', blocks) do |nginx, result|
       get.call("www.host.#{sample}.test", '/', token('a')),
     ].join(', ')
   end
+  [*SAMPLES.keys, 'http_api'].each do |sample|
+    result["#{sample}.redirect"] = [
+      get.call("redirect.#{sample}.test", '/denied'),
+      get.call("redirect.#{sample}.test", '/', token('a')),
+    ].join(', ')
+  end
 end
 
 # nginx has ended, so its access log is complete.
 asked = File.read(File.join(ENV.fetch('NGINX_INSTALL_DIR'), 'private_nginx', 'key_locations', 'asked.log'))
 SAMPLES.each_key do |sample|
   puts "#{sample}.host_asked=#{asked.scan(%r{^/#{sample}/host/a (.*)$}).join(', ')}"
+end
+[*SAMPLES.keys, 'http_api'].each do |sample|
+  puts "#{sample}.denied=#{asked.scan(%r{^/#{sample}/denied }).size}"
 end
