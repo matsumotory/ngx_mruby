@@ -1,0 +1,68 @@
+#!/usr/bin/env ruby
+# Client and raw upstream for test/t/cases/response_framing.rb (CRuby).
+#
+# Usage: ruby test/t/cases/_response_framing_client.rb HEX_PAYLOAD
+#
+# It starts an upstream on 127.0.0.1:18319 in this process, sends the payload,
+# decoded from hex, to nginx on 18300, reads until nginx closes the connection
+# or LIMIT seconds pass, and prints "STATUS:MILLISECONDS:HEX": how the
+# connection ended (EOF, RESET, REFUSED or TIMEOUT), the time from the write
+# to that end, and everything the client received, encoded as hex.
+#
+# The upstream answers each request with the bytes of ANSWERS for its path and
+# closes the connection.
+
+require 'socket'
+
+LIMIT = 60
+PORT = 18300
+UPSTREAM_PORT = 18319
+
+ANSWERS = {
+}.freeze
+
+def now
+  Process.clock_gettime(Process::CLOCK_MONOTONIC)
+end
+
+def answer(sock)
+  head = +''
+  head << sock.readpartial(65_536) until head.include?("\r\n\r\n")
+  method, path = head.split(' ', 3)
+  data = ANSWERS.fetch(path)
+  # a response to HEAD ends at its header
+  data = data[0, data.index("\r\n\r\n") + 4] if method == 'HEAD'
+  sock.write(data)
+rescue IOError, SystemCallError
+  nil
+ensure
+  sock.close
+end
+
+upstream = TCPServer.new('127.0.0.1', UPSTREAM_PORT)
+Thread.new { loop { Thread.new(upstream.accept) { |sock| answer(sock) } } }
+
+payload = [ARGV.fetch(0)].pack('H*')
+received = ''.b
+started = now
+status =
+  begin
+    Socket.tcp('127.0.0.1', PORT, connect_timeout: LIMIT) do |sock|
+      sock.write(payload)
+      loop do
+        remaining = started + LIMIT - now
+        break 'TIMEOUT' if remaining <= 0 || !IO.select([sock], nil, nil, remaining)
+
+        chunk = sock.read_nonblock(65_536, exception: false)
+        break 'EOF' if chunk.nil?
+
+        received << chunk unless chunk == :wait_readable
+      end
+    end
+  rescue Errno::ECONNRESET
+    'RESET'
+  rescue Errno::ECONNREFUSED
+    'REFUSED'
+  end
+
+puts "#{status}:#{((now - started) * 1000).round}:#{received.unpack1('H*')}"
