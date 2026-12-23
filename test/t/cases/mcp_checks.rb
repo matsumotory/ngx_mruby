@@ -333,4 +333,45 @@ t.assert('mcp checks: tools', 'a tool with a name of more than 1024 bytes has no
   t.assert_equal [403, -31007, 'The backend does not list the tool'], checks_refusal(checks_call('long-name', 'n' * 1025, path: '/pin'))
 end
 
+# More tools than the zone of the pinning has room for: the records that are
+# there still compare, a tool without a record cannot be called, and what one
+# server takes is bounded.
+MANY_TOOLS = (0...300).map { |i| { 'name' => format('tool-%03d', i) } }.freeze
+UNLISTED = [403, -31007, 'The backend does not list the tool'].freeze
+
+def checks_many(server, path)
+  checks_set("list #{server}", checks_tools(SEARCH))
+  before = [checks_list(server, path: path)[:status], checks_call(server, path: path)[:status]]
+  checks_set("list #{server}", checks_tools(*MANY_TOOLS, SEARCH_CHANGED))
+  before + [checks_list(server, path: path)[:body].include?('send them')]
+end
+
+t.assert('mcp checks: records', 'in a full zone, a definition that changed is stopped') do
+  t.assert_equal [200, 200, true], checks_many('server-full', '/pin_full')
+  t.assert_equal DEFINED, checks_refusal(checks_call('server-full', path: '/pin_full'))
+  t.assert_equal [200], checks_refusal(checks_call('server-full', 'tool-000', path: '/pin_full'))
+  t.assert_equal UNLISTED, checks_refusal(checks_call('server-full', 'tool-299', path: '/pin_full'))
+  # an answer that cannot be read stops the calls also without room
+  checks_set('list server-full', "[#{ORIGINAL_ANSWER}]")
+  checks_list('server-full', path: '/pin_full')
+  t.assert_equal UNREAD, checks_refusal(checks_call('server-full', 'tool-000', path: '/pin_full'))
+end
+
+t.assert('mcp checks: records', 'a server without room for its records gets no call') do
+  checks_set('list server-late', ORIGINAL_ANSWER)
+  t.assert_equal 200, checks_list('server-late', path: '/pin_full')[:status]
+  t.assert_equal [400, -32020], checks_refusal(checks_call('server-late', path: '/pin_full'))[0, 2]
+  t.assert_equal 0, checks_count('server-late', 'tools/call')
+end
+
+t.assert('mcp checks: records', 'the tools of one server leave the room of another') do
+  t.assert_equal [200, 200, true], checks_many('server-many', '/pin_shared')
+  t.assert_equal DEFINED, checks_refusal(checks_call('server-many', path: '/pin_shared'))
+  t.assert_equal [200], checks_refusal(checks_call('server-many', 'tool-000', path: '/pin_shared'))
+  t.assert_equal UNLISTED, checks_refusal(checks_call('server-many', 'tool-299', path: '/pin_shared'))
+  checks_set('list server-few', ORIGINAL_ANSWER)
+  t.assert_equal 200, checks_list('server-few', path: '/pin_shared')[:status]
+  t.assert_equal [200], checks_refusal(checks_call('server-few', path: '/pin_shared'))
+end
+
 t.report
