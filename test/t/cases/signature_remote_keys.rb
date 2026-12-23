@@ -537,7 +537,7 @@ end
 t.assert('remote keys: configuration', 'nginx -t shows a wrong dictionary or argument, and RemoteKeys is not available in stream') do
   check = ->(arguments) { nginx_t("http { mruby_shared_dict sets 256k; mruby_init_code 'Nginx::Signature::RemoteKeys.new(#{arguments})'; }") }
   t.assert_include check.call('"/_jwks", "sets"'), 'test is successful'
-  t.assert_include check.call('"/_jwks", "sets", max_age: 1, retry_after: 1, stale: 0, wait: 0'), 'test is successful'
+  t.assert_include check.call('"/_jwks", "sets", max_age: 1, retry_after: 1, stale: 0, wait: 0, max_waiting: 0'), 'test is successful'
   {
     '"/_jwks", "other"' => 'KeyError: no mruby_shared_dict directive with the name "other"',
     '"_jwks", "sets"' => 'ArgumentError: the location must be a String that starts with /',
@@ -546,6 +546,7 @@ t.assert('remote keys: configuration', 'nginx -t shows a wrong dictionary or arg
     '"/_jwks", "sets", retry_after: 0' => 'ArgumentError: retry_after: must be an Integer of 1 or more',
     '"/_jwks", "sets", stale: -1' => 'ArgumentError: stale: must be an Integer of 0 or more',
     '"/_jwks", "sets", wait: 1.5' => 'ArgumentError: wait: must be an Integer of 0 or more',
+    '"/_jwks", "sets", max_waiting: -1' => 'ArgumentError: max_waiting: must be an Integer of 0 or more',
   }.each do |arguments, message|
     out = check.call(arguments)
     t.assert_include out, message
@@ -598,6 +599,43 @@ end
 t.assert('remote keys: guide', 'a client gets 404 for the location of the keys') do
   t.assert_equal 404, HttpRequest.new.get(base(18294) + '/_jwks').code
   t.assert_equal 4, remote_fetches('guide')
+end
+
+# Whether so many requests of the name wait for the fetch that another one
+# makes: each of them adds 1 to the entry of the fetch.
+def remote_waiting?(name, count)
+  remote_get("/_entries/#{name}", 'X-Fetch' => '1') == "200 #{count + 1}"
+end
+
+t.assert('remote keys: fetch', 'max_waiting: 2: two requests wait for the fetch, and the next one goes on at once') do
+  remote_answer('crowded', 'body' => ONE, 'hold' => 'crowded-go')
+  first = Thread.new { remote_verify('crowded', TOKEN1) }
+  t.assert_true remote_wait { remote_fetches('crowded') == 1 }
+  waiting = Array.new(2) { Thread.new { remote_verify('crowded', TOKEN1) } }
+  t.assert_true remote_wait { remote_waiting?('crowded', 2) }
+  t.assert_equal NO_KEYS, remote_verify('crowded', TOKEN1)
+  t.assert_equal [true, true], waiting.map(&:alive?)
+  remote_answer('crowded-go', '')
+  t.assert_equal [OK1, OK1, OK1], [first, *waiting].map(&:value)
+  t.assert_equal 1, remote_fetches('crowded')
+end
+
+t.assert('remote keys: fetch', 'max_waiting: 2: requests that go on with an old set do not count') do
+  remote_answer('crowded-old', ONE)
+  t.assert_equal OK1, remote_verify('crowded-old', TOKEN1)
+  # the issuer adds a key
+  remote_answer('crowded-old', 'body' => BOTH, 'hold' => 'crowded-old-go')
+  remote_older('crowded-old', 700)
+  first = Thread.new { remote_verify('crowded-old', TOKEN1) }
+  t.assert_true remote_wait { remote_fetches('crowded-old') == 2 }
+  t.assert_equal [OK1] * 5, Array.new(5) { remote_verify('crowded-old', TOKEN1) }
+  waiting = Array.new(2) { Thread.new { remote_verify('crowded-old', TOKEN2) } }
+  t.assert_true remote_wait { remote_waiting?('crowded-old', 2) }
+  t.assert_equal UNKNOWN, remote_verify('crowded-old', TOKEN2)
+  t.assert_equal OK1, remote_verify('crowded-old', TOKEN1)
+  remote_answer('crowded-old-go', '')
+  t.assert_equal [OK1, OK2, OK2], [first, *waiting].map(&:value)
+  t.assert_equal 2, remote_fetches('crowded-old')
 end
 
 # Several workers and a reload (test/t/cases/_remote_keys_workers.rb)
