@@ -22,6 +22,15 @@
 #                Nginx::Stream.add_listener
 #                (test/t/cases/stream_add_listener_names.rb): not in
 #                "key=value" lines
+#   stream_server_name  which code runs on a listen that two servers of a
+#                stream block share and that chooses among them by the name
+#                in the TLS handshake (test/t/cases/stream_server_name.rb):
+#                what the client got, and the servers whose code ran, joined
+#                with "|"
+#     default_reply, default_ran  for the name of the default server
+#     other_reply, other_ran      for the name of the other server
+#     pass_reply, pass_ran        for the name of the other server, on a
+#                listen that passes each name to a listen of its own
 #
 # The modes that start nginx also print the lines that private_nginx
 # describes.
@@ -131,7 +140,69 @@ def stream_names
   puts PrivateNginx.new('stream_names', "http {\n}\n\nstream {\n#{server * 2}}").check
 end
 
-MODES = %w[unix_ports add_listener stream_names].freeze
+def stream_server_name
+  code = ->(name) { %(mruby_stream_code 'Nginx::Stream.log Nginx::Stream::LOG_NOTICE, "code of [#{name}]"';) }
+  private_nginx('stream_server_name', <<~CONF) do |nginx, result|
+    http {
+    }
+
+    stream {
+        # One listen for two names. The block with default_server is the
+        # server of the session until nginx has read the name.
+        server {
+            listen 127.0.0.1:18376 default_server;
+            server_name a.example.test;
+            ssl_preread on;
+            #{code.call('a')}
+            return "server a";
+        }
+
+        server {
+            listen 127.0.0.1:18376;
+            server_name b.example.test;
+            ssl_preread on;
+            #{code.call('b')}
+            return "server b";
+        }
+
+        # A listen that passes the connection on by the name, and a listen
+        # for each name.
+        map $ssl_preread_server_name $listen_of_name {
+            a.example.test 127.0.0.1:18378;
+            b.example.test 127.0.0.1:18379;
+        }
+
+        server {
+            listen 127.0.0.1:18377;
+            ssl_preread on;
+            pass $listen_of_name;
+        }
+
+        server {
+            listen 127.0.0.1:18378;
+            #{code.call('own listen of a')}
+            return "own listen of a";
+        }
+
+        server {
+            listen 127.0.0.1:18379;
+            #{code.call('own listen of b')}
+            return "own listen of b";
+        }
+    }
+  CONF
+    ran = 0
+    { 'default' => [18376, 'a.example.test'], 'other' => [18376, 'b.example.test'],
+      'pass' => [18377, 'b.example.test'] }.each do |key, (port, name)|
+      result["#{key}_reply"] = nginx.exchange(nginx.tcp(port), client_hello(name))
+      codes = nginx.logged(/: \*\d+ code of \[([a-z ]+)\]/)
+      result["#{key}_ran"] = codes.drop(ran).join('|')
+      ran = codes.size
+    end
+  end
+end
+
+MODES = %w[unix_ports add_listener stream_names stream_server_name].freeze
 
 unless MODES.include?(ARGV[0])
   puts "error=unknown mode #{ARGV[0].inspect}"
