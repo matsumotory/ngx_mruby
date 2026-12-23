@@ -113,6 +113,7 @@ void mrb_gc_free_hash(mrb_state*, struct RHash*);
 mrb_value mrb_hash_first_key(mrb_state*, mrb_value);
 uint32_t mrb_obj_hash_code(mrb_state *mrb, mrb_value key);
 uint32_t mrb_obj_hash_value(mrb_state *mrb, mrb_value key);
+uint32_t mrb_name_hash_code(mrb_state *mrb, const char *name, size_t len);
 void mrb_init_enum_hash(mrb_state *mrb);
 
 /* irep */

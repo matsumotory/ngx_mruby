@@ -376,12 +376,9 @@ float_hash_code(mrb_float f)
  * without a key that it was. A random number mixed into its value, or a random
  * start value for it, would not be enough here.
  */
-static uint32_t
-str_key_code(mrb_state *mrb, mrb_value key)
+static inline uint32_t
+bytes_key_code(mrb_state *mrb, const uint8_t *p, size_t len)
 {
-  const struct RString *s = mrb_str_ptr(key);
-  const uint8_t *p = (const uint8_t*)RSTR_PTR(s);
-  size_t len = (size_t)RSTR_LEN(s);
   uint64_t k0 = mrb->hash_key[0], k1 = mrb->hash_key[1];
   uint64_t v0 = k0 ^ UINT64_C(0x736f6d6570736575);
   uint64_t v1 = k1 ^ UINT64_C(0x646f72616e646f6d);
@@ -409,6 +406,21 @@ str_key_code(mrb_state *mrb, mrb_value key)
   SIP_ROUND(v0, v1, v2, v3);
   v0 ^= v1 ^ v2 ^ v3;
   return U32(v0 ^ (v0 >> 32));
+}
+
+static uint32_t
+str_key_code(mrb_state *mrb, mrb_value key)
+{
+  const struct RString *s = mrb_str_ptr(key);
+  return bytes_key_code(mrb, (const uint8_t*)RSTR_PTR(s), (size_t)RSTR_LEN(s));
+}
+
+/* The same code for the name of a symbol, which places it in the table of
+   symbol.c. */
+uint32_t
+mrb_name_hash_code(mrb_state *mrb, const char *name, size_t len)
+{
+  return bytes_key_code(mrb, (const uint8_t*)name, len);
 }
 
 /*
