@@ -189,6 +189,18 @@ t.assert('agent reference', 'the access log has one line for each request') do
   t.assert_equal (25 + reference('over_budget_requests').to_i).to_s, reference('log_lines')
 end
 
+t.assert('agent reference', 'a stream that the client leaves before its usage is charged by the events that passed') do
+  # message_start has 512 input tokens; 5 events: 512 * 3 + 5 * 15
+  t.assert_equal reference_line('left_messages', 'left', 'mock-claude-large', 'a', 200, '200', '512', '5', '1611'),
+                 reference_log('left_messages')
+  # no event has the input tokens: 1024 bytes / 4; 8 events: 256 * 2 + 8 * 8
+  t.assert_equal reference_line('left_responses', 'left', 'mock-gpt-plain', 'plain', 200, '200', '256', '8', '576'),
+                 reference_log('left_responses')
+  # 517 and 264 tokens of the 700 of the key
+  t.assert_equal '429|{"type":"error","error":{"type":"rate_limit_error","message":"the budget of this key is used up"}}',
+                 reference('left_budget')
+end
+
 t.assert('agent reference', 'nginx ended without an error or a leak') do
   t.assert_equal 'master exited 0; 2 of 2 workers ended', reference('exit')
   t.assert_equal '0', reference('error_lines')

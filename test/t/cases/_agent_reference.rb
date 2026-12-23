@@ -26,6 +26,7 @@
 # stream used up is sent once that line is there (wait_for_charge).
 require 'json'
 require 'net/http'
+require 'socket'
 require_relative '../../soak/mock_llm'
 
 EXAMPLE = File.expand_path('../../../examples/agent-proxy', __dir__)
@@ -80,6 +81,20 @@ def reference_request(port, method, path, headers, body = nil)
   end
 end
 
+# Sends a request for a stream, reads the first events of it, and closes the
+# connection.
+def reference_leave(port, path, headers, body, events)
+  TCPSocket.open('127.0.0.1', port) do |socket|
+    fields = headers.merge('host' => '127.0.0.1', 'content-length' => body.bytesize)
+    socket.write("POST #{path} HTTP/1.1\r\n#{fields.map { |name, value| "#{name}: #{value}\r\n" }.join}\r\n#{body}")
+    got = +''
+    wait_until("#{events} events of the stream") do
+      got << socket.readpartial(65_536)
+      got.scan("\n\n").size >= events
+    end
+  end
+end
+
 # The lines of the access log that nginx has written to the end.
 def log_lines(log)
   return [] unless File.exist?(log)
@@ -100,13 +115,19 @@ def run_agent_reference(nginx)
   mock = MockLLM::Server.new([MOCK_A, MOCK_B]).start
   nginx.values = { '__EXAMPLE_HTTP__' => example_http(nginx.prefix_path('')) }
   workers = nginx.start(1) do
-    # providers b and c on https, and a key "shared" with the models, the
-    # budgets and the credentials of trial and counters of its own
+    # providers b and c on https, a key "shared" with the models, the
+    # budgets and the credentials of trial and counters of its own, and a key
+    # "left" with a budget of 700 tokens and a model of the Responses API
+    # whose provider is the mock itself, without the TLS front
     File.write(nginx.prefix_path('tables.rb'),
                File.read(File.join(EXAMPLE, 'tables.rb')) +
                "AgentProxy::PROVIDERS['b']['upstream'] = 'https://provider_b'\n" \
                "AgentProxy::PROVIDERS['c']['upstream'] = 'https://provider_c'\n" \
-               "AgentProxy::KEYS['local-key-shared'] = AgentProxy::KEYS['local-key-trial'].merge('id' => 'shared')\n")
+               "AgentProxy::KEYS['local-key-shared'] = AgentProxy::KEYS['local-key-trial'].merge('id' => 'shared')\n" \
+               "AgentProxy::PROVIDERS['plain'] = AgentProxy::PROVIDERS['b'].merge('upstream' => 'http://provider_a')\n" \
+               "AgentProxy::MODELS['mock-gpt-plain'] = AgentProxy::MODELS['mock-gpt'].merge('provider' => 'plain')\n" \
+               "AgentProxy::KEYS['local-key-left'] = AgentProxy::KEYS['local-key-team']" \
+               ".merge('id' => 'left', 'models' => %w[mock-claude-large mock-gpt-plain], 'tokens' => 700)\n")
   end
   out 'workers', workers.join(',')
   out 'master', nginx.pid
@@ -233,6 +254,21 @@ def run_agent_reference(nginx)
     id = JSON.parse(line)['id']
     out "log_#{id.match?(/\A\h{32}\z/) ? 'generated_id' : id}", line
   end
+
+  # a client that closes the connection before the event with the usage: the
+  # mock sends the first events and waits (x-mock-hold-after). The two
+  # streams use up the 700 tokens of the key.
+  left = { 'x-api-key' => 'local-key-left' }
+  leaves = [
+    ['left_messages', '/v1/messages', 5, MockLLM.request_body(2048, model: 'mock-claude-large', stream: true)],
+    ['left_responses', '/v1/responses', 8, MockLLM.request_body(1024, model: 'mock-gpt-plain', stream: true, api: :responses)],
+  ]
+  leaves.each do |key, path, events, body|
+    reference_leave(port, path, left.merge('x-request-id' => key, 'x-mock-hold-after' => events), body, events)
+    wait_for_charge(log, key)
+    out "log_#{key}", log_lines(log).find { |line| JSON.parse(line)['id'] == key }
+  end
+  send.call('left_budget', '/v1/messages', left, MockLLM.request_body(256, model: 'mock-claude-large', stream: true))
 ensure
   mock&.stop
 end
