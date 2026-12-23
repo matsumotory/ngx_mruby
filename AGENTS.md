@@ -168,7 +168,7 @@ through PRs to this file. Read it before you change `src/`, `mrbgems/` or the bu
 |---|---|---|
 | `master` | 2.x line until v3 is promoted, then 3.x | PRs only; merged as described in "Review and merge" |
 | `next` | v3 development (pre-release tags `vX.Y.Z-alpha.N`/`-beta.N`/`-rc.N`) | PRs only; merged as described in "Review and merge" |
-| `v2.x` | 2.x maintenance; a copy of `master` until v3 is promoted | The session that merged into `master`, right after the merge; after promotion, PRs merged as described in "Review and merge" |
+| `v2.x` | 2.x maintenance; a copy of `master` until v3 is promoted | An administrator, right after each merge into `master`; after promotion, PRs merged as described in "Review and merge" |
 
 The 2.x line (`master` until v3 is promoted, then `v2.x`) puts compatibility
 first, so that an upgrade within 2.x keeps what configurations, scripts
@@ -194,13 +194,14 @@ release notes as a behavior change.
   `master` is merged into `next`, so do not open a duplicate PR unless asked.
 - v3 work: PR with base `next`.
 - Never push to `master` or `next` directly. Until v3 is promoted, `v2.x` is
-  a copy of `master`: the session that merged into `master` updates it right
-  after the merge, with `git fetch origin && git push origin
-  origin/master:refs/heads/v2.x` and nothing else, so never commit to it or
-  open PRs against it. Only administrators can update `v2.x` (the ruleset
-  `v2x-update-by-admin`). The workflow `mirror-v2x.yml` runs on the push to
-  `master`, waits for that update and fails when `v2.x` does not have the
-  new commit after ten minutes.
+  a copy of `master`: right after each merge into `master`, it is updated
+  with `git fetch origin && git push origin origin/master:refs/heads/v2.x`
+  and nothing else, so never commit to it or open PRs against it. Only
+  administrators can update `v2.x` (the ruleset `v2x-update-by-admin`): a
+  session that merges with their rights runs the command itself, and after a
+  merge by anyone else an administrator does. The workflow `mirror-v2x.yml`
+  runs on the push to `master`, waits for the update and fails when `v2.x`
+  is not at the tip of `master` after ten minutes.
 - Independent tasks and pull requests may progress in parallel. Assign one
   writer per worktree or disjoint file set, and track each PR's
   remaining checks, blocker and next action. Serialize dependent changes,
@@ -448,15 +449,21 @@ A PR is merged, with a merge commit, when all of these hold:
 6. The PR has no conflicts with its base.
 7. The PR is marked ready for review (GitHub does not merge a draft).
 
-The branch rules of `master` and `next` also ask for one approval by someone
-other than the author and the last person who pushed, so that no single
-account with write access can merge alone. The review above is a comment, not
-such an approval: when the conditions hold, the session merges with the
-exception that these rules give to administrators for pull requests, `gh pr
-merge <number> --merge --admin --match-head-commit <head commit>`. The
-exception also passes over the required `ci-ok`. So the session reads the
-checks of that head commit right before it merges (`gh pr checks <number>`),
-and never uses `--admin` for a PR that does not meet the conditions.
+The branch rules of `master` and `next` (and of `v2.x` once v3 is promoted)
+also ask for one approval by someone other than the author and the last
+person who pushed, so that no single account with write access can merge
+alone. The review above is a comment, not such an approval: when the
+conditions hold, the session merges with the exception that these rules give
+to administrators for pull requests, `gh pr merge <number> --merge --admin
+--match-head-commit <head commit>`. The exception also passes over the
+required `ci-ok` and a review that requests changes. So right before the
+merge, two things are read, and the merge is not made without them:
+
+- `gh pr checks <number>` lists `ci-ok` as `pass`. The exit status is not
+  enough: the command also exits with 0 when no check has that name, as for
+  a draft.
+- `gh pr view <number> --json reviewDecision` does not give
+  `CHANGES_REQUESTED`.
 
 If any condition cannot be met, the session says which one and why, and asks
 the owner instead of merging.

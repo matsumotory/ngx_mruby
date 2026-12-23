@@ -2,17 +2,19 @@
 #
 # Until v3 is promoted to master, master is the 2.x line and v2.x must
 # follow it exactly, so that users can already pin "git clone -b v2.x".
-# Whoever merges into master updates v2.x right after the merge ("Branches
-# and pull requests" in AGENTS.md):
+# An administrator of the repository updates v2.x right after each merge
+# into master ("Branches and pull requests" in AGENTS.md):
 #
 #   git fetch origin && git push origin origin/master:refs/heads/v2.x
 #
 # - This workflow does not push. The ruleset v2x-update-by-admin lets only
 #   the administrators of the repository update v2.x, and a ruleset of a
 #   repository that a personal account owns cannot exempt GitHub Actions.
-# - On every push to master, the job waits until v2.x has the pushed
-#   commit. It fails when v2.x does not have it after ten minutes, and at
-#   once when v2.x has commits that are not on master.
+# - On every push to master, the job waits until v2.x is at the tip of
+#   master. It fails when v2.x is not there after ten minutes, and at once
+#   when v2.x has commits that are not on master. It reads the tip again
+#   each time, so a run that is started again for an older commit checks
+#   the current state as well.
 # - Temporary. When v3 is promoted to master, delete this workflow and put
 #   v2.x under the normal branch ruleset (pull requests required), like
 #   master and next.
@@ -49,9 +51,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Wait until v2.x has this commit
+      - name: Wait until v2.x is at the tip of master
         run: |
-          head=$(git rev-parse HEAD)
           # The first look is at once, then one every 30 seconds.
           for try in $(seq 0 20); do
             if [ "$try" -gt 0 ]; then
@@ -80,12 +81,12 @@ jobs:
               exit 1
             fi
 
-            if git merge-base --is-ancestor "$head" "$v2x"; then
-              echo "v2.x ($v2x) has $head."
+            if [ "$v2x" = "$tip" ]; then
+              echo "v2.x is at the tip of master ($tip)."
               exit 0
             fi
-            echo "v2.x ($v2x) does not have $head yet."
+            echo "v2.x ($v2x) is behind master ($tip)."
           done
 
-          echo "::error title=v2.x does not follow master::v2.x ($v2x) does not have $head ten minutes after the push to master. An administrator updates it: git fetch origin && git push origin origin/master:refs/heads/v2.x"
+          echo "::error title=v2.x does not follow master::v2.x ($v2x) is still behind master ($tip) after ten minutes. An administrator updates it: git fetch origin && git push origin origin/master:refs/heads/v2.x"
           exit 1

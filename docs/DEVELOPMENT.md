@@ -257,9 +257,9 @@ sh update-devkit-subtree REF
 ## Promoting v3 to master
 
 Until v3 is promoted, `master` is the 2.x line, v3 is developed on `next`, and
-`v2.x` is a copy of `master`: whoever merges into `master` updates `v2.x`
-right after the merge ([AGENTS.md](../AGENTS.md#branches-and-pull-requests)
-has the command), and the workflow
+`v2.x` is a copy of `master`: an administrator updates it right after each
+merge into `master` ([AGENTS.md](../AGENTS.md#branches-and-pull-requests) has
+the command), and the workflow
 [mirror-v2x.yml](../.github/workflows/mirror-v2x.yml) fails when `v2.x` does
 not follow. The promotion merges `next` into `master` at v3.0.0, so that
 `master` becomes the 3.x line and `v2.x` keeps the 2.x line (see
