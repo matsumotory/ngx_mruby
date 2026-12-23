@@ -83,11 +83,17 @@ end
 class String
   # ISO 15.2.10.5.5
   def =~(a)
-    begin
-      (a.class.to_s == 'String' ?  Regexp.new(a.to_s) : a) =~ self
-    rescue
-      false
+    unless a.is_a?(OnigRegexp)
+      begin
+        return a =~ self unless a.class.to_s == 'String'
+        a = Regexp.new(a.to_s)
+      rescue
+        return false
+      end
     end
+    # A search that ends with an error raises it: false would say that the
+    # expression does not match.
+    a =~ self
   end
 
   # ISO 15.2.10.5.27
