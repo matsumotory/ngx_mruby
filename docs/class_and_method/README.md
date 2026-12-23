@@ -3354,9 +3354,9 @@ with these rules besides:
 
 A signature of `@authority` alone, which `components:` asks for by default as
 the draft does, is good for every URL and method of the server until it
-expires: whoever sees it can use it. Take it for the name of a client that a
-limit is for, and not for access to data. An agent that signs more can be
-asked for more, for example `["@authority", "@method", "@path"]`.
+expires, also for someone else who has read it on the way. Use it to choose
+the limit of a client, and not to give access to data. An agent that signs
+more can be asked for more, for example `["@authority", "@method", "@path"]`.
 
 ## Failures of Nginx::Signature
 
