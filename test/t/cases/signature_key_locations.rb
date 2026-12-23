@@ -1,0 +1,30 @@
+# The locations through which the samples ask another server for its public
+# keys, in servers that the samples do not have (test/t/cases/_key_locations.rb,
+# ports 18358 and 18359): the samples of docs/guides/verify-tokens.md
+# (116-guide-remote-keys.conf), docs/guides/signed-agents.md
+# (120-guide-signed-agents.conf) and docs/guides/mcp-tool-authorization.md
+# (111-mcp-tool-authorization.conf).
+
+t = SimpleTest.new "ngx_mruby test: the locations of the samples that fetch public keys"
+
+locations = {}
+`ruby #{suite_path('test/t/cases/_key_locations.rb')}`.split("\n").each do |line|
+  key, value = line.split('=', 2)
+  locations[key] = value
+end
+puts locations.inspect if locations['error'] || locations['sanitizer']
+samples = %w[tokens agents mcp]
+
+samples.each do |sample|
+  t.assert('key locations: issuers', "#{sample}: two issuers on one host, in two servers, each have their own keys") do
+    t.assert_equal 'user of a, user of b, unknown_key', locations["#{sample}.issuers"]
+  end
+end
+
+t.assert('key locations', 'nginx stays until it is stopped') do
+  t.assert_nil locations['error']
+  t.assert_nil locations['sanitizer']
+  t.assert_equal 'exited 0', locations['exit']
+end
+
+t.report
