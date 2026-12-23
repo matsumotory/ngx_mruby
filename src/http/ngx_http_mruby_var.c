@@ -165,8 +165,11 @@ mrb_value ngx_mrb_var_set_vector(mrb_state *mrb, mrb_value self, char *k, int le
     if (v->set_handler) {
       v->set_handler(r, vv, v->data);
     }
-    ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "%s INFO %s:%d: set variable key:%s val:%s", MODULE_NAME,
-                  __func__, __LINE__, k, valp);
+    // the value can be a credential for an upstream or a value of the client:
+    // only the level debug has it, as for the set directive of nginx
+    ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "%s INFO %s:%d: set variable key:%s len:%uz", MODULE_NAME,
+                  __func__, __LINE__, k, val.len);
+    ngx_log_debug3(NGX_LOG_DEBUG_HTTP, r->connection->log, 0, "mruby set $%s: \"%*s\"", k, val.len, valp);
     return mrb_str_new(mrb, (char *)vv->data, vv->len);
   }
 
@@ -394,8 +397,11 @@ static mrb_value ngx_mrb_var_set_func(mrb_state *mrb, mrb_value self)
     if (v->set_handler) {
       v->set_handler(r, vv, v->data);
     }
-    ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "%s INFO %s:%d: set variable key:%*s val:%s", MODULE_NAME,
-                  __func__, __LINE__, ngx_strnlen(key.data, key.len), key.data, valp);
+    // see ngx_mrb_var_set_vector for why the value is not in the line
+    ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "%s INFO %s:%d: set variable key:%*s len:%uz", MODULE_NAME,
+                  __func__, __LINE__, ngx_strnlen(key.data, key.len), key.data, val.len);
+    ngx_log_debug4(NGX_LOG_DEBUG_HTTP, r->connection->log, 0, "mruby set $%*s: \"%*s\"", ngx_strnlen(key.data, key.len),
+                   key.data, val.len, valp);
     return mrb_str_new(mrb, (char *)vv->data, vv->len);
   }
 
