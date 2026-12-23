@@ -93,6 +93,8 @@ class Nginx
       # values give equal text.
       def canonical_json(value)
         case value
+        when String
+          JSON.generate(value)
         when Hash
           '{' + value.keys.map(&:to_s).sort.map { |k| JSON.generate(k) + ':' + canonical_json(value[k]) }.join(',') + '}'
         when Array
@@ -1043,11 +1045,17 @@ class Nginx
       # answer or for another charset than UTF-8. The transport of MCP has
       # none of them.
       LIST_HEADERS = %w[Range If-Range Accept-Charset].freeze
-      # The most marks of a tool: each call compares every one.
+      # The most marks of a tool: each call compares every one. body_json_members
+      # takes as many names.
       MARKS_MAX = 64
+      # The most objects of a schema whose properties have marks: a call takes a
+      # pass over its arguments for each.
+      MARK_OBJECTS_MAX = 8
       # The most properties that lead to a mark: body_json reads its value with
       # the path params, arguments and theirs, which has at most 32 names.
       MARK_DEPTH_MAX = 30
+      # The path of the arguments in the body of a tools/call
+      ARGUMENTS = %w[params arguments].freeze
       # The characters of a token of RFC 9110 besides letters and digits.
       TCHAR = '!#$%&\'*+-.^_`|~'.freeze
 
@@ -1115,10 +1123,9 @@ class Nginx
         return MCP.answer(403, TOOL_NOT_PINNED, 'The definition of the tool changed') if record[0] == 's'
         return MCP.answer(403, TOOL_NOT_PINNED, 'The definition of the tool is not valid') if record[0] == 'i'
 
-        marks = record.bytesize > 65 ? JSON.parse(record.byteslice(65, record.bytesize - 65)) : nil
-        return true unless marks.is_a?(Hash)
+        return true if record.bytesize <= 65
 
-        Pin.check_params(request, marks)
+        Pin.check_params(request, Nginx.read_json(record.byteslice(65, record.bytesize - 65)))
       end
 
       # Checks the values of a tools/list that its answer can have: the id,
@@ -1141,10 +1148,10 @@ class Nginx
         MCP.answer(status, INVALID_REQUEST, 'Invalid Request: ' + why)
       end
 
-      # Compares each header Mcp-Param-NAME of marks (NAME to the path of a
-      # property in the arguments) with the value at that path, as MCP
-      # 2026-07-28 asks of a server that reads the body: a value that is
-      # given needs its header, and a missing or null value no header.
+      # Compares each header Mcp-Param-NAME of marks (see .marks) with the value
+      # of its property in the arguments, as MCP 2026-07-28 asks of a server
+      # that reads the body: a value that is given needs its header, and a
+      # missing or null value no header.
       def self.check_params(request, marks)
         # Requests of earlier revisions do not mirror the arguments.
         version = request.protocol_version
@@ -1152,24 +1159,28 @@ class Nginx
 
         r = Nginx::Request.new
         headers = r.headers_in
-        marks.each do |name, path|
-          what = 'the header Mcp-Param-' + name
+        marks.each do |path, properties|
           begin
-            value = r.body_json('params', 'arguments', *path, reject_case_variants: true)
+            values = r.body_json_members(path.empty? ? ARGUMENTS : ARGUMENTS + path, properties.values)
           rescue Nginx::JSONError
-            return mismatch(what + ' has a value in the body that cannot be read')
+            what = properties.size == 1 ? 'the header Mcp-Param-' : 'one of the headers Mcp-Param-'
+            return mismatch(what + properties.keys.join(', Mcp-Param-') + ' has a value in the body that cannot be read')
           end
-          header = headers['Mcp-Param-' + name]
-          return mismatch(what + ' appears more than once') if header.is_a?(Array)
-          if value.nil?
-            return mismatch(what + ' has no value in the body') unless header.nil?
+          properties.each_key do |name|
+            what = 'the header Mcp-Param-' + name
+            value = values.shift
+            header = headers['Mcp-Param-' + name]
+            return mismatch(what + ' appears more than once') if header.is_a?(Array)
+            if value.nil?
+              return mismatch(what + ' has no value in the body') unless header.nil?
 
-            next
+              next
+            end
+            return mismatch(what + ' is missing') if header.nil?
+
+            header = MCP::Request.decode(header)
+            return mismatch(what + ' does not match the body') unless header && Pin.same?(header, value)
           end
-          return mismatch(what + ' is missing') if header.nil?
-
-          header = MCP::Request.decode(header)
-          return mismatch(what + ' does not match the body') unless header && Pin.same?(header, value)
         end
         true
       end
@@ -1305,7 +1316,7 @@ class Nginx
           key = prefix + ':t:' + name
           record = dict.get(key)
           if record.nil?
-            marks = digest && Pin.marks(tool['inputSchema'], [], {})
+            marks = digest && Pin.marks(tool['inputSchema'], [], [], {})
             # A client excludes a tool with a mark that is not valid
             # (Streamable HTTP, "Schema Extension"), so the gateway refuses
             # its calls.
@@ -1390,18 +1401,21 @@ class Nginx
         Nginx.log Nginx::LOG_ERR, "Nginx::MCP::Pin: the backend #{backend} has no record and cannot get one (#{e.message})"
       end
 
-      # The x-mcp-header marks of an inputSchema: the name of each to the
-      # path of its property, reached through properties only, as the
-      # specification allows; nil when a mark is not valid: not a token of
-      # RFC 9110, the same as another mark in another case, on a property
-      # whose type names another type than integer, string, boolean and
-      # null (a property without a type is accepted; a call whose value is
-      # not of those types then gets -32020), more than MARK_DEPTH_MAX
-      # properties deep, or after MARKS_MAX others.
-      def self.marks(schema, path, out)
+      # The x-mcp-header marks of an inputSchema: for each object whose
+      # properties have some, the path of the object in the arguments and a
+      # Hash of the names of its marks to those of their properties. The marks
+      # are reached through properties only, as the specification allows. nil
+      # when a mark is not valid: not a token of RFC 9110, the same as another
+      # mark in another case (seen has them), on a property whose type names
+      # another type than integer, string, boolean and null (a property without
+      # a type is accepted; a call whose value is not of those types then gets
+      # -32020), more than MARK_DEPTH_MAX properties deep, after MARKS_MAX
+      # others, or after those of MARK_OBJECTS_MAX other objects.
+      def self.marks(schema, path, out, seen)
         properties = schema.is_a?(Hash) ? schema['properties'] : nil
         return out unless properties.is_a?(Hash)
 
+        names = nil
         properties.each do |key, property|
           next unless property.is_a?(Hash)
 
@@ -1409,11 +1423,20 @@ class Nginx
             mark = property['x-mcp-header']
             return nil unless mark.is_a?(String) && !mark.empty? && Pin.token?(mark)
             return nil unless Pin.primitive?(property['type']) && path.size < MARK_DEPTH_MAX
-            return nil if out.size == MARKS_MAX || out.keys.any? { |m| m.downcase == mark.downcase }
 
-            out[mark] = path + [key]
+            folded = mark.downcase
+            return nil if seen.size == MARKS_MAX || seen.key?(folded)
+
+            seen[folded] = true
+            if names.nil?
+              return nil if out.size == MARK_OBJECTS_MAX
+
+              names = {}
+              out << [path, names]
+            end
+            names[mark] = key
           end
-          return nil if Pin.marks(property, path + [key], out).nil?
+          return nil if Pin.marks(property, path + [key], out, seen).nil?
         end
         out
       end

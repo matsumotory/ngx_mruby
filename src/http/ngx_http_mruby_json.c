@@ -60,8 +60,8 @@
 #define NGX_MRB_JSON_SCAN_DEPTH 200
 // Elements of a path
 #define NGX_MRB_JSON_MAX_PATH 32
-// Names of body_json_members
-#define NGX_MRB_JSON_MAX_NAMES 8
+// Names of body_json_members: the marks that Nginx::MCP::Pin takes for a tool
+#define NGX_MRB_JSON_MAX_NAMES 64
 // Top-level members that the index records, and the longest name it records;
 // a body with more members, or a path whose first name is longer while the
 // body has a longer name, is read from the start
