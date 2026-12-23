@@ -338,8 +338,8 @@ end
 
 t.assert('mcp tool authorization: pinning', 'an answer that the body reader cannot keep marks the server as unread until one is read') do
   res = mcp_request(43, 'tools/list', { 'cursor' => 'large' }, token: reader_a)
-  t.assert_equal ok, res[:status]
-  t.assert_true res[:body].bytesize > 300_000, "the answer reached the client unchanged (#{res[:body].bytesize} bytes)"
+  t.assert_equal 'HTTP/1.1 502 Bad Gateway', res[:status]
+  t.assert_false res[:body].include?('search_documents'), 'the client gets nothing of the answer'
   res = mcp_request(44, 'tools/call', mcp_search('tenant-a'), token: reader_a)
   t.assert_true mcp_refusal(res, forbidden, -31007, 'The answer of tools/list of the backend could not be read'), res.inspect
   t.assert_equal ok, mcp_request(45, 'tools/list', {}, token: reader_a)[:status]

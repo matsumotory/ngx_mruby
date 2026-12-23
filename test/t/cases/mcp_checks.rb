@@ -1,8 +1,8 @@
 # Nginx::MCP (mrbgems/mcp) with requests and answers of other forms than those
 # of its samples. Config: test/conf/conf.d/130-mcp-checks.conf (the gateway on
-# port 18386, the stand-in of the MCP servers on 18387). Each case uses a
-# server of its own (the header X-Backend), so that no records and answers of
-# another case count.
+# port 18386, the stand-in of the MCP servers on 18387, a server of this
+# process on 18318). Each case uses a server of its own (the header X-Backend),
+# so that no records and answers of another case count.
 
 require 'json'
 require 'socket'
@@ -268,6 +268,10 @@ PROGRESS = '{"jsonrpc":"2.0","method":"notifications/progress","params":{"progre
 ORIGINAL_ANSWER = checks_tools(SEARCH)
 CHANGED_ANSWER = checks_tools(SEARCH_CHANGED)
 
+# What the client gets for an answer that the gateway cannot read: the status,
+# and whether it got the changed description.
+REFUSED = [502, false].freeze
+
 # Pins the tool of a new server, sends its next answer to a client, and
 # returns whether the client got the changed description, and the answer of a
 # call after it.
@@ -304,7 +308,8 @@ end
   'tools that are no list' => [CHANGED_ANSWER.sub('"tools":[', '"tools":{"0":').sub(']}}', '}}}'), 'application/json', '200', UNREAD],
 }.each_with_index do |(what, (answer, type, status, expected)), i|
   t.assert('mcp checks: answers', "a changed definition stops the calls (#{what})") do
-    t.assert_equal [200, status.to_i, true, expected], checks_after("changed-#{i}", answer, type: type, status: status)
+    got = expected == UNREAD ? REFUSED : [status.to_i, true]
+    t.assert_equal [200, *got, expected], checks_after("changed-#{i}", answer, type: type, status: status)
   end
 end
 
@@ -357,20 +362,21 @@ end
   t.assert('mcp checks: answers', "a changed definition stops the calls (#{what})") do
     answer = text.start_with?('"result"') ? CHANGED_ANSWER.sub('"result":{') { text } : CHANGED_ANSWER.sub('"result"') { "#{text}\"result\"" }
     answer = "data: #{answer}\n\n" if type == SSE
-    t.assert_equal [200, 200, true, expected], checks_after("beside-#{i}", answer, type: type)
+    got = expected == UNREAD ? REFUSED : [200, true]
+    t.assert_equal [200, *got, expected], checks_after("beside-#{i}", answer, type: type)
   end
 end
 
 t.assert('mcp checks: answers', 'a page of HTML that a client could take for a stream stops the calls') do
   answer = "<html>\ndata: #{CHANGED_ANSWER}\n\n"
-  t.assert_equal [200, 200, true, UNREAD], checks_after('page-stream', answer, type: 'text/html; a=text/event-stream')
-  t.assert_equal [200, 200, true, UNREAD], checks_after('page-json', answer)
+  t.assert_equal [200, *REFUSED, UNREAD], checks_after('page-stream', answer, type: 'text/html; a=text/event-stream')
+  t.assert_equal [200, *REFUSED, UNREAD], checks_after('page-json', answer)
 end
 
 t.assert('mcp checks: answers', 'an error that is not JSON to its end stops the calls') do
   ['{"error":{"code":1}} {"result":1}', '{"error":{"code":1}', '{"error":"\xff"}'].each_with_index do |answer, i|
-    t.assert_equal [200, 200, false, UNREAD], checks_after("broken-#{i}", answer)
-    t.assert_equal [200, 200, false, UNREAD], checks_after("broken-sse-#{i}", "data: #{answer}\n\n", type: SSE)
+    t.assert_equal [200, *REFUSED, UNREAD], checks_after("broken-#{i}", answer)
+    t.assert_equal [200, *REFUSED, UNREAD], checks_after("broken-sse-#{i}", "data: #{answer}\n\n", type: SSE)
   end
 end
 
@@ -391,7 +397,7 @@ end
 t.assert('mcp checks: answers', 'a tool that is no object, or has no name, stops the calls of the server') do
   ['"search"', '{"title":"search"}', '{"name":["search"]}', '{"name":"search","Name":"other"}'].each_with_index do |tool, i|
     answer = ORIGINAL_ANSWER.sub('"tools":[') { "\"tools\":[#{tool}," }
-    t.assert_equal [200, 200, false, UNREAD], checks_after("no-name-#{i}", answer)
+    t.assert_equal [200, *REFUSED, UNREAD], checks_after("no-name-#{i}", answer)
   end
 end
 
@@ -405,7 +411,7 @@ LINE_ENDS.each_with_index do |(name, mark), i|
     lines = "#{mark}data: #{CHANGED_ANSWER.sub('ID', '1')}#{mark}#{mark}"
     { 'comment' => ": wait#{lines}\n\n", 'event' => "event: ping#{lines}\ndata: 1\n\n", 'data' => "event: ping\ndata: wait#{lines}\n\n",
       'other' => "data#{lines}\n\n" }.each do |where, answer|
-      t.assert_equal [where, 200, 200, true, UNREAD], [where] + checks_after("line-#{i}-#{where}", answer, type: SSE)
+      t.assert_equal [where, 200, *REFUSED, UNREAD], [where] + checks_after("line-#{i}-#{where}", answer, type: SSE)
     end
   end
 end
@@ -418,11 +424,11 @@ end
 t.assert('mcp checks: answers', 'an answer in another charset than UTF-8 stops the calls') do
   ['text/event-stream; charset=utf-16', 'text/event-stream;charset="UTF-7"', 'application/json; Charset=utf-7'].each_with_index do |type, i|
     answer = type.start_with?('text') ? "data: #{PROGRESS}\n\n" : '{"jsonrpc":"2.0","id":ID,"error":{"code":1,"message":"+ACI-"}}'
-    t.assert_equal [200, 200, false, UNREAD], checks_after("charset-#{i}", answer, type: type)
+    t.assert_equal [200, *REFUSED, UNREAD], checks_after("charset-#{i}", answer, type: type)
   end
   # ISO-8859-1 has a line end of such clients in the second byte of a letter
   answer = ": \u00c5data: #{CHANGED_ANSWER.sub('ID', '1')}\u00c5\u00c5\n\n"
-  t.assert_equal [200, 200, true, UNREAD], checks_after('charset-line', answer, type: 'text/event-stream;charset=ISO-8859-1')
+  t.assert_equal [200, *REFUSED, UNREAD], checks_after('charset-line', answer, type: 'text/event-stream;charset=ISO-8859-1')
 end
 
 t.assert('mcp checks: answers', 'an answer in UTF-8, or in a charset that has the bytes of ASCII, stops no call') do
@@ -430,6 +436,217 @@ t.assert('mcp checks: answers', 'an answer in UTF-8, or in a charset that has th
     answer = type.start_with?('text') ? ": \u00e5\n\ndata: #{ORIGINAL_ANSWER}\n\n" : ORIGINAL_ANSWER
     t.assert_equal [200, 200, false, [200]], checks_after("charset-ascii-#{i}", answer, type: type)
   end
+end
+
+# A server of which the test decides when it sends each piece of an answer. The
+# location /raw relays it, and /raw_direct without proxy_buffering.
+class ChecksServer
+  LIMIT = 30
+
+  def initialize(port)
+    @answers = {}
+    @listener = TCPServer.new('127.0.0.1', port)
+    @thread = Thread.new { loop { Thread.new(@listener.accept) { |s| serve(s) } } }
+  end
+
+  # The block writes the answer of the server to a request: it gets the
+  # socket, the id and the method.
+  def answer(server, &block)
+    @answers[server] = block
+  end
+
+  def stop
+    @thread.kill
+    @listener.close
+  end
+
+  private
+
+  def serve(socket)
+    head = socket.gets("\r\n\r\n").to_s
+    message = JSON.parse(socket.read(head[/^content-length: (\d+)/i, 1].to_i))
+    @answers.fetch(head[/^x-backend: (.*?)\r/i, 1]).call(socket, message['id'], message['method'])
+  rescue IOError, SystemCallError
+    nil
+  ensure
+    socket.close
+  end
+end
+
+RAW = ChecksServer.new(18318)
+RAW_JSON = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"
+RAW_SSE = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nMcp-Session-Id: s1\r\nTransfer-Encoding: chunked\r\n\r\n"
+
+def raw_chunk(text)
+  "#{text.bytesize.to_s(16)}\r\n#{text}\r\n"
+end
+
+def raw_event(answer, id = 1)
+  raw_chunk("event: message\ndata: #{answer.sub('ID') { JSON.generate(id) }}\n\n")
+end
+
+# Sends a tools/list to path, or the body of another request, and yields the
+# socket.
+def raw_open(server, path, method = 'tools/list', params = {}, id: 1, close: true)
+  body = JSON.generate('jsonrpc' => '2.0', 'id' => id, 'method' => method, 'params' => { '_meta' => CHECKS_META }.merge(params))
+  head = "POST #{path} HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nMCP-Protocol-Version: 2026-07-28\r\nMcp-Method: #{method}\r\n"
+  head += "Mcp-Name: #{params['name']}\r\n" if params['name']
+  head += "Connection: close\r\n" if close
+  TCPSocket.open('127.0.0.1', 18386) do |s|
+    s.write("#{head}X-Backend: #{server}\r\nContent-Length: #{body.bytesize}\r\n\r\n#{body}")
+    yield s
+  end
+end
+
+# What the client has got after the seconds, or up to a pattern.
+def raw_got(socket, seconds, pattern = nil)
+  got = ''.b
+  stop = Process.clock_gettime(Process::CLOCK_MONOTONIC) + seconds
+  while (left = stop - Process.clock_gettime(Process::CLOCK_MONOTONIC)) > 0
+    next unless socket.wait_readable(left)
+
+    piece = socket.read_nonblock(65_536, exception: false)
+    break if piece.nil?
+
+    got << piece if piece.is_a?(String)
+    break if pattern && got.match?(pattern)
+  end
+  got
+end
+
+# Pins the tool of a new server, which answers with the block after that.
+def raw_pinned(server, path, &block)
+  RAW.answer(server) { |s, _id, _method| s.write("#{RAW_JSON}Content-Length: #{ORIGINAL_ANSWER.bytesize - 1}\r\n\r\n#{ORIGINAL_ANSWER.sub('ID', '1')}") }
+  status = checks_list(server, path: path)[:status]
+  RAW.answer(server, &block)
+  status
+end
+
+# The answer to a tools/call after the server has gone back to the answer that
+# the pinning knows.
+def raw_call(server, path)
+  RAW.answer(server) do |s, id, _method|
+    answer = JSON.generate('jsonrpc' => '2.0', 'id' => id, 'result' => { 'resultType' => 'complete', 'content' => [] })
+    s.write("#{RAW_JSON}Content-Length: #{answer.bytesize}\r\n\r\n#{answer}")
+  end
+  checks_refusal(checks_call(server, path: path))
+end
+
+# nginx holds the answer of a tools/list back until the gateway has compared
+# its definitions.
+%w[/raw /raw_direct].each_with_index do |path, i|
+  {
+    'a stream' => [RAW_SSE, raw_event(PROGRESS) + raw_event(CHANGED_ANSWER), "0\r\n\r\n"],
+    'a chunked answer' => ["#{RAW_JSON}Transfer-Encoding: chunked\r\n\r\n", raw_chunk(CHANGED_ANSWER.sub('ID', '1')), "0\r\n\r\n"],
+    'an answer whose length is known' =>
+      ["#{RAW_JSON}Content-Length: #{CHANGED_ANSWER.bytesize - 1}\r\n\r\n", CHANGED_ANSWER.sub('ID', '1')[0..-3], '}}'],
+    'an answer that ends with its connection' => ["#{RAW_JSON}\r\n", CHANGED_ANSWER.sub('ID', '1')[0..-3], '}}'],
+  }.each_with_index do |(what, (head, first, rest)), n|
+    t.assert('mcp checks: held answers', "the client gets #{what} once the gateway has read its end (#{path})") do
+      server = "held-#{i}-#{n}"
+      go = Queue.new
+      t.assert_equal 200, raw_pinned(server, path) { |s, _id, _method|
+        s.write(head)
+        s.write(first)
+        go.pop
+        s.write(rest)
+      }
+      raw_open(server, path) do |client|
+        t.assert_equal '', raw_got(client, 1)
+        go << true
+        got = raw_got(client, ChecksServer::LIMIT)
+        t.assert_equal ['HTTP/1.1 200 OK', true], [got[/.*(?=\r)/], got.include?('send them')]
+        t.assert_equal head.include?('Session'), got.include?('Mcp-Session-Id: s1')
+      end
+      t.assert_equal DEFINED, raw_call(server, path)
+    end
+
+    # without a length or chunks, the end of the connection is the end
+    next if what == 'an answer that ends with its connection'
+
+    t.assert('mcp checks: held answers', "the client gets 502 for #{what} that breaks off (#{path})") do
+      server = "broken-off-#{i}-#{n}"
+      t.assert_equal 200, raw_pinned(server, path) { |s, _id, _method|
+        s.write(head)
+        s.write(first)
+      }
+      res = checks_list(server, path: path)
+      t.assert_equal [502, -31003, 'The MCP service cannot be reached'], checks_refusal(res)
+      t.assert_equal [1, nil], [JSON.parse(res[:body])['id'], res[:fields]['mcp-session-id']]
+      t.assert_equal [200], raw_call(server, path)
+    end
+  end
+
+  t.assert('mcp checks: held answers', "a client that leaves got nothing that was not compared (#{path})") do
+    server = "left-#{i}"
+    done = Queue.new
+    t.assert_equal 200, raw_pinned(server, path) { |s, _id, _method|
+      s.write(RAW_SSE + raw_event(CHANGED_ANSWER))
+      # to the end of the connection, which nginx closes when the client leaves
+      done << s.read
+    }
+    raw_open(server, path) { |client| t.assert_equal '', raw_got(client, 1) }
+    t.assert_equal '', done.pop
+    t.assert_equal [200], raw_call(server, path)
+  end
+
+  t.assert('mcp checks: held answers', "an answer larger than the max_size of the reader ends there (#{path})") do
+    server = "large-#{i}"
+    done = Queue.new
+    t.assert_equal 200, raw_pinned(server, path) { |s, _id, _method|
+      begin
+        s.write(RAW_SSE + raw_event(CHANGED_ANSWER))
+        1000.times do
+          s.write(raw_chunk(": #{'x' * 4096}\n\n"))
+          sleep 0.002
+        end
+        s.write("0\r\n\r\n")
+        done << 'all of it was read'
+      rescue SystemCallError => e
+        done << e.class
+      end
+    }
+    t.assert_equal [502, -31003, 'The MCP service cannot be reached'], checks_refusal(checks_list(server, path: path))
+    t.assert_true [Errno::EPIPE, Errno::ECONNRESET].include?(done.pop)
+    t.assert_equal UNREAD, raw_call(server, path)
+  end
+
+  t.assert('mcp checks: held answers', "the connection of the client serves the next request after one (#{path})") do
+    server = "next-#{i}"
+    t.assert_equal 200, raw_pinned(server, path) { |s, id, _method| s.write(RAW_SSE + raw_event(ORIGINAL_ANSWER, id) + "0\r\n\r\n") }
+    raw_open(server, path, close: false) do |client|
+      first = raw_got(client, ChecksServer::LIMIT, /\r\n0\r\n\r\n\z/)
+      body = JSON.generate('jsonrpc' => '2.0', 'id' => 7, 'method' => 'tools/list', 'params' => { '_meta' => CHECKS_META })
+      client.write("POST #{path} HTTP/1.1\r\nHost: a\r\nMCP-Protocol-Version: 2026-07-28\r\nMcp-Method: tools/list\r\n" \
+                   "X-Backend: #{server}\r\nConnection: close\r\nContent-Length: #{body.bytesize}\r\n\r\n#{body}")
+      second = raw_got(client, ChecksServer::LIMIT)
+      t.assert_equal [true, true], [first.include?('"id":1,'), second.include?('"id":7,')]
+    end
+  end
+end
+
+t.assert('mcp checks: held answers', 'an answer goes on as the server sent it') do
+  body = "\xEF\xBB\xBF: hello\r\n\r\nid: 1\r\ndata: #{ORIGINAL_ANSWER.sub('ID', '1')}\r\n\r\nretry: 5\r\n"
+  raw_pinned('bytes', '/raw') { |s, _id, _method| s.write(RAW_SSE + body.b.scan(/.{1,7}/mn).map { |piece| raw_chunk(piece) }.join + "0\r\n\r\n") }
+  res = checks_list('bytes', path: '/raw')
+  t.assert_equal [200, 'text/event-stream', body.b], [res[:status], res[:fields]['content-type'], res[:body].b]
+end
+
+t.assert('mcp checks: held answers', 'an answer from proxy_cache is read as well') do
+  server = "proxy-cache-#{Process.pid}"
+  asked = 0
+  t.assert_equal 200, raw_pinned(server, '/raw_cached') { |s, id, _method|
+    asked += 1
+    s.write(RAW_SSE + raw_event(CHANGED_ANSWER.sub('"tools"', '"Tools"'), id) + "0\r\n\r\n")
+  }
+  2.times do
+    res = checks_list(server, path: '/raw_cached', headers: { 'X-Page' => 'unread' })
+    t.assert_equal [502, false], [res[:status], res[:body].include?('send them')]
+  end
+  2.times { t.assert_equal 200, checks_list(server, path: '/raw_cached')[:status] }
+  t.assert_equal [200], raw_call(server, '/raw')
+  # the server got no request of the answers that nginx kept
+  t.assert_true asked.between?(1, 2)
 end
 
 # A tool that the pinning cannot digest or record does not keep it from the
@@ -693,4 +910,5 @@ t.assert('mcp checks: tools', 'the value of a mark whose name appears twice, or 
   end
 end
 
+RAW.stop
 t.report
