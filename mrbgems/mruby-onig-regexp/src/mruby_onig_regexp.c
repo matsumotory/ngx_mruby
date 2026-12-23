@@ -386,7 +386,6 @@ onig_regexp_match_p(mrb_state *mrb, mrb_value self) {
   mrb_value str = mrb_nil_value();
   mrb_int pos = 0;
   OnigRegex reg;
-  OnigUChar const* str_ptr;
 
   mrb_get_args(mrb, "o|i", &str, &pos);
   if (mrb_nil_p(str)) {
@@ -398,10 +397,7 @@ onig_regexp_match_p(mrb_state *mrb, mrb_value self) {
   }
 
   Data_Get_Struct(mrb, self, &mrb_onig_regexp_type, reg);
-  str_ptr = (OnigUChar const*)RSTRING_PTR(str);
-  return mrb_bool_value(onig_search(
-      reg, str_ptr, str_ptr + RSTRING_LEN(str),
-      str_ptr + pos, str_ptr + RSTRING_LEN(str), NULL, 0) != ONIG_MISMATCH);
+  return mrb_bool_value(onig_search_str(mrb, reg, str, pos, NULL) != ONIG_MISMATCH);
 }
 
 static mrb_value
@@ -409,7 +405,6 @@ string_match_p(mrb_state *mrb, mrb_value self) {
   mrb_value str = self;
   mrb_int pos = 0;
   OnigRegex reg;
-  OnigUChar const* str_ptr;
 
   mrb_get_args(mrb, "d|i", &reg, &mrb_onig_regexp_type, &pos);
   if (pos < 0 || (pos > 0 && pos >= RSTRING_LEN(str))) {
@@ -421,10 +416,7 @@ string_match_p(mrb_state *mrb, mrb_value self) {
   }
   str = mrb_string_type(mrb, str);
 
-  str_ptr = (OnigUChar const*)RSTRING_PTR(str);
-  return mrb_bool_value(onig_search(
-      reg, str_ptr, str_ptr + RSTRING_LEN(str),
-      str_ptr + pos, str_ptr + RSTRING_LEN(str), NULL, 0) != ONIG_MISMATCH);
+  return mrb_bool_value(onig_search_str(mrb, reg, str, pos, NULL) != ONIG_MISMATCH);
 }
 
 static mrb_value
