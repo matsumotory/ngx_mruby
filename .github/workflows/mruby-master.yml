@@ -1,0 +1,87 @@
+name: mruby-master
+
+# The nightly build and run of the test suite of next with the head of the
+# master branch of mruby/mruby in place of the bundled mruby/ ("The suite
+# against mruby master" in docs/test/README.md on next). It reports how the
+# next update of mruby/ will go: no pull request runs it, and the required
+# check ci-ok (test.yml) does not need it. The whole run is the script
+# test/mruby-master/run.sh of next, which also runs in a Linux container.
+#
+# GitHub runs a schedule only from the workflow file on the default branch
+# (master), and "Run workflow" needs the file there as well. The job checks
+# out next, whichever branch the run comes from, as proposals.yml does: the
+# script and the suite are those of next. The file is the same on master and
+# on next, and a change of the job is made in both.
+#
+# When it fails: the summary of the job names the commit of mruby and what
+# failed (the fetch, the build of mruby, the build of ngx_mruby or the
+# suite), and the artifact mruby-master has the logs of nginx. A failure is
+# a finding about the next update of mruby/, not about a pull request.
+on:
+  schedule:
+    # Every day at 20:23 UTC (05:23 JST), an hour after
+    # nginx-tests-nightly.yml (19:23 UTC).
+    - cron: '23 20 * * *'
+  workflow_dispatch:
+
+# One run at a time; a second one waits.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  mruby-master:
+    # Forks have their own schedule to keep, if any.
+    if: github.repository == 'matsumotory/ngx_mruby'
+    # The OpenSSL of the distribution, as in the docker forms of
+    # docs/test/README.md: one thing differs from those runs, mruby.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    permissions:
+      contents: read # check out next
+    steps:
+      # The job runs code of mruby/mruby as it is today, so no credential
+      # stays in the checkout, and nothing is cached for later runs.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: next
+          persist-credentials: false
+      - name: install
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get -qq install rake bison git gperf zlib1g-dev libpcre3-dev libssl-dev ruby
+      - name: Run the suite with mruby master
+        run: sh test/mruby-master/run.sh
+      # run.sh writes summary.md for a pass and for each kind of failure.
+      # The annotation repeats the two lines that name the result, so that
+      # they show without opening the summary.
+      - name: Write the job summary
+        if: ${{ !cancelled() }}
+        run: |
+          summary=build/mruby-master/summary.md
+          if [ ! -s "$summary" ]; then
+            echo "::error title=mruby-master::$summary is missing: run.sh stopped before it named a result (see the step above)"
+            exit 1
+          fi
+          cat "$summary" >> "$GITHUB_STEP_SUMMARY"
+          if ! grep -qF 'Result: **the suite passed**' "$summary"; then
+            commit=$(cat build/mruby-master/mruby-commit 2>/dev/null || echo unknown)
+            result=$(sed -n 's/^- Result: \*\*\(.*\)\*\*$/\1/p' "$summary")
+            echo "::error title=mruby-master::${result} (mruby ${commit})"
+          fi
+      - name: Upload the logs
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mruby-master
+          path: |
+            build/mruby-master/summary.md
+            build/mruby-master/tree/build/nginx/logs
+            build/mruby-master/tree/build/nginx/second_instance/**/*.log
+          if-no-files-found: ignore
