@@ -62,6 +62,19 @@ FILTER_REDIRECT_TARGETS = {
     t.assert_equal filter_redirect_answer('HTTP/1.1 200 OK', 'target'), r["#{filter} not_found upstream"]
   end
 
+  # nginx answers 412 for a request whose If-Match does not hold, in place of
+  # the response of the location. The filter runs on that answer, and the
+  # target takes its place, with its status.
+  ['static', 'handler', 'access', 'to_cache', 'cached'].each do |from|
+    { 'return' => 'target', 'handler' => 'target', 'wait' => 'target', 'upstream' => 'target',
+      'long' => '200000 bytes' }.each do |to, body|
+      t.assert('filter redirect', "#{filter} filter, #{from} to #{to}, If-Match does not hold") do
+        t.assert_equal filter_redirect_answer('HTTP/1.1 412 Precondition Failed', body),
+                       r["precondition #{filter} #{from} #{to}"]
+      end
+    end
+  end
+
   # In the includes of a page, the output of the target takes the place of
   # the one of the location.
   t.assert('filter redirect', "#{filter} filter, two includes of a page") do

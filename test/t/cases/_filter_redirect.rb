@@ -29,6 +29,9 @@
 #                    location with auth_request, and for a handler that prints
 #                    the body of its Nginx::Async::HTTP.sub_request
 #   self FILTER      the same for a location that redirects to itself
+#   precondition FILTER FROM TO   the same as FILTER FROM TO for a request whose
+#                    If-Match does not hold: nginx answers 412 in place of the
+#                    response, and the filter runs on that answer
 #   workers          error-log lines about a worker that ended on a signal or a
 #                    code other than 0, joined with "|"
 #   exit             "exited N" or "ended by signal N" of the master after SIGQUIT
@@ -149,12 +152,12 @@ def split(raw)
 end
 
 # A request to path and GET /next on one connection, sent at once
-def exchange(path, target = nil)
+def exchange(path, target = nil, fields = '')
   received = ''.b
   ended =
     begin
       Socket.tcp('127.0.0.1', PORT, connect_timeout: LIMIT) do |sock|
-        sock.write("GET #{path} HTTP/1.1\r\nHost: localhost\r\n#{"X-Target: #{target}\r\n" if target}\r\n" \
+        sock.write("GET #{path} HTTP/1.1\r\nHost: localhost\r\n#{"X-Target: #{target}\r\n" if target}#{fields}\r\n" \
                    "GET /next HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
         deadline = now + 5
         loop do
@@ -198,6 +201,12 @@ class FilterRedirect
         # the responses of a static file and of an upstream go to every target
         (%w[static upstream].include?(from) ? TO.keys : %w[return upstream]).each do |to|
           @result["#{filter} #{from} #{to}"] = exchange("/from/#{filter}/#{from}", "/to/#{to}")
+        end
+      end
+      %w[static handler access to_cache cached].each do |from|
+        %w[return long handler upstream wait].each do |to|
+          @result["precondition #{filter} #{from} #{to}"] =
+            exchange("/from/#{filter}/#{from}", "/to/#{to}", "If-Match: \"none\"\r\n")
         end
       end
       %w[page auth sub_request].each do |name|
