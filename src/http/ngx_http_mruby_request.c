@@ -794,6 +794,35 @@ static void ngx_mrb_header_reject_control_chars(mrb_state *mrb, mrb_value s, con
   ngx_mrb_reject_control_chars(mrb, (const u_char *)RSTRING_PTR(s), (size_t)RSTRING_LEN(s), msg);
 }
 
+/* The two request headers that say how long the body is, in any case and with
+ * "_" for "-", as many servers behind nginx read a name. nginx reads the body
+ * of the client by them once, and writes its own lines for the body that it
+ * sends to an upstream (proxy_pass, grpc_pass). []= leaves them as the client
+ * sent them. */
+static ngx_flag_t ngx_mrb_is_body_length_header(const u_char *name, size_t len)
+{
+  const char *lowcase;
+  size_t i;
+
+  switch (len) {
+  case sizeof("content-length") - 1:
+    lowcase = "content-length";
+    break;
+  case sizeof("transfer-encoding") - 1:
+    lowcase = "transfer-encoding";
+    break;
+  default:
+    return 0;
+  }
+
+  for (i = 0; i < len; i++) {
+    if ((name[i] == '_' ? '-' : ngx_tolower(name[i])) != (u_char)lowcase[i]) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
 /* Adds a header to the list, with update in place of the headers of its name.
  * field is NULL, or the field of r->headers_in that has the header then
  * (ngx_mrb_sent_header_in_field). */
@@ -811,6 +840,10 @@ static ngx_int_t ngx_mrb_set_request_header(mrb_state *mrb, ngx_list_t *headers,
   if (!mrb_nil_p(mrb_val)) {
     mrb_val = mrb_ensure_string_type(mrb, mrb_val);
     ngx_mrb_header_reject_control_chars(mrb, mrb_val, "a header value must not contain CR, LF or NUL");
+    if (headers == &r->headers_in.headers &&
+        ngx_mrb_is_body_length_header((u_char *)RSTRING_PTR(mrb_key), (size_t)RSTRING_LEN(mrb_key))) {
+      return NGX_OK;
+    }
   }
 
   /* The name and the value end with a NUL, as those of a header line do:
@@ -1103,6 +1136,7 @@ static mrb_value ngx_mrb_set_request_headers_in(mrb_state *mrb, mrb_value self)
   if (mrb_type(val) == MRB_TT_ARRAY) {
     mrb_value v, strs;
     mrb_int len, i;
+    mrb_bool has_value = FALSE;
     /* Convert and check the name and every value before a header is removed or
      * added, so a control character in any element leaves the headers
      * unchanged. */
@@ -1114,8 +1148,12 @@ static mrb_value ngx_mrb_set_request_headers_in(mrb_state *mrb, mrb_value self)
       if (!mrb_nil_p(v)) {
         v = mrb_ensure_string_type(mrb, v);
         ngx_mrb_header_reject_control_chars(mrb, v, "a header value must not contain CR, LF or NUL");
+        has_value = TRUE;
       }
       mrb_ary_push(mrb, strs, v);
+    }
+    if (has_value && ngx_mrb_is_body_length_header((u_char *)RSTRING_PTR(key), (size_t)RSTRING_LEN(key))) {
+      return self;
     }
     while (!mrb_nil_p(
         ngx_mrb_get_request_header(mrb, &r->headers_in.headers, (char *)RSTRING_PTR(key), RSTRING_LEN(key)))) {
