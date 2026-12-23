@@ -537,8 +537,7 @@ t.assert('signature: body', 'a body is compared also after a script changed Cont
   { 'hello' => 'ok', 'other' => 'Invalid digest' }.each do |signed_body, expected|
     digest = HttpSignatures.content_digest(signed_body, 'sha-256')
     fields = signed([['"content-digest"', digest]]).merge(rules_header('components' => ['content-digest']), 'Content-Digest' => digest)
-    # Content-Length is the last field: nginx then keeps the new one where the
-    # one of the client was.
+    # Content-Length is the last field, before and after the change.
     lines = { 'Host' => 'a', 'Connection' => 'close' }.merge(fields, 'Content-Length' => '5').map { |name, value| "#{name}: #{value}\r\n" }
     status, text = exchange(18200, "POST /length/a HTTP/1.1\r\n#{lines.join}\r\nhello")
     t.assert_equal [200, expected], [status, outcome(JSON.parse(text))]

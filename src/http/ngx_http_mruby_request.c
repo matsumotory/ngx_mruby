@@ -322,7 +322,9 @@ static void ngx_mrb_header_reject_control_chars(mrb_state *mrb, ngx_str_t *s, co
  * A value of []= as a String copied into the pool. A value that is not a
  * String is converted with its to_s, and *ran tells the caller that Ruby code
  * ran; a to_s that fails raises its exception. A value with a CR, an LF or a
- * NUL is rejected before the copy.
+ * NUL is rejected before the copy. The copy ends with a NUL, as the value of a
+ * header line does: nginx reads the values of some request headers up to it
+ * (Range).
  */
 static void ngx_mrb_header_value(mrb_state *mrb, ngx_pool_t *pool, mrb_value o, ngx_str_t *out, mrb_bool *ran)
 {
@@ -337,11 +339,11 @@ static void ngx_mrb_header_value(mrb_state *mrb, ngx_pool_t *pool, mrb_value o, 
   ngx_mrb_reject_control_chars(mrb, (const u_char *)RSTRING_PTR(s), (size_t)RSTRING_LEN(s),
                                "a header value must not contain CR, LF or NUL");
   out->len = (size_t)RSTRING_LEN(s);
-  out->data = ngx_pnalloc(pool, out->len);
+  out->data = ngx_pnalloc(pool, out->len + 1);
   if (out->data == NULL) {
     mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");
   }
-  ngx_memcpy(out->data, RSTRING_PTR(s), out->len);
+  *ngx_cpymem(out->data, RSTRING_PTR(s), out->len) = '\0';
 }
 
 /* The value of every header of the name: nil, a String, or an Array. */
@@ -386,45 +388,45 @@ static mrb_value ngx_mrb_header_list_get(mrb_state *mrb, ngx_list_t *headers, ng
   }
 }
 
-/* Append a header to a request's header list without reusing a part that is
- * shared with another request. nginx shares a request's header list with its
- * subrequests: ngx_http_subrequest does sr->headers_in = r->headers_in, which
- * copies the ngx_list_t, so the embedded first part is a separate struct for
- * each request but the parts after it (reached through part->next) are the same
- * structs, while each request keeps its own last. Push into the embedded part
- * (each request's own) with ngx_list_push; for any later part, append a fresh
- * part at the true tail of the chain (another request may already have appended
- * one) and write the header there, so a push never lands in a part another
- * request may have changed, and no header that another request appended is
- * unchained. */
-static void *ngx_mrb_push_request_header(ngx_list_t *l)
+/* Add a header to the list, for the caller to fill.
+ *
+ * A request header gets an array of its own, in the empty first part or in a
+ * new last one. nginx copies r->headers_in into a subrequest, with the pointers
+ * to the headers that it keeps there (r->headers_in.user_agent and the like),
+ * while the arrays stay shared. So a header is written neither into the free
+ * room of an array, where another request can have written one, nor into the
+ * place of a removed header, which a pointer can still name.
+ * ngx_mrb_unshare_headers_in() has run before, so the parts are this
+ * request's own. */
+static ngx_table_elt_t *ngx_mrb_push_request_header(ngx_http_request_t *r, ngx_list_t *headers)
 {
-  ngx_list_part_t *last, *part;
+  ngx_list_part_t *part;
+  ngx_table_elt_t *header;
 
-  if (l->last == &l->part) {
-    return ngx_list_push(l);
+  if (headers != &r->headers_in.headers) {
+    return ngx_list_push(headers);
   }
 
-  last = l->last;
-  while (last->next != NULL) {
-    last = last->next;
-  }
-
-  part = ngx_palloc(l->pool, sizeof(ngx_list_part_t));
-  if (part == NULL) {
+  header = ngx_palloc(r->pool, sizeof(ngx_table_elt_t));
+  if (header == NULL) {
     return NULL;
   }
-  part->elts = ngx_palloc(l->pool, l->nalloc * l->size);
-  if (part->elts == NULL) {
-    return NULL;
+
+  part = &headers->part;
+  if (part->nelts != 0 || part->next != NULL) {
+    part = ngx_palloc(r->pool, sizeof(ngx_list_part_t));
+    if (part == NULL) {
+      return NULL;
+    }
+    headers->last->next = part;
   }
+  part->elts = header;
   part->nelts = 1;
   part->next = NULL;
+  headers->last = part;
+  headers->nalloc = 1;
 
-  last->next = part;
-  l->last = part;
-
-  return part->elts;
+  return header;
 }
 
 /* Give this request its own copies of the header-list parts after the embedded
@@ -451,6 +453,9 @@ static ngx_int_t ngx_mrb_unshare_headers_in(ngx_http_request_t *r)
   ngx_list_t *l;
   ngx_list_part_t *orig, *prev, *copy;
 
+  /* nginx links the headers of one name for FastCGI, SCGI and uwsgi once, and
+   * has to do it again for the changed list. */
+  r->headers_in.multi_linked = 0;
   l = &r->headers_in.headers;
   if (l->part.elts == NULL) {
     /* nginx has read no header line, and so has made no list: a request of
@@ -476,6 +481,31 @@ static ngx_int_t ngx_mrb_unshare_headers_in(ngx_http_request_t *r)
    * last part so an add changes only this request's list. */
   l->last = prev;
   return NGX_OK;
+}
+
+/* The field of r->headers_in that nginx keeps for the request header of this
+ * name, or NULL when it keeps none. nginx reads the header lines with the same
+ * table (ngx_http_headers_in[]). It links the headers of one name through
+ * "next", in their order, and the field points to the first one. The offset 0
+ * is that of a name without a field (Proxy-Connection). */
+static ngx_table_elt_t **ngx_mrb_header_in_field(ngx_http_request_t *r, ngx_str_t *name)
+{
+  ngx_http_core_main_conf_t *cmcf;
+  ngx_http_header_t *header;
+  ngx_uint_t hash;
+  u_char lowcase[64];
+
+  if (name->len > sizeof(lowcase)) {
+    /* longer than every name in the table */
+    return NULL;
+  }
+  hash = ngx_hash_strlow(lowcase, name->data, name->len);
+  cmcf = ngx_http_get_module_main_conf(r, ngx_http_core_module);
+  header = ngx_hash_find(&cmcf->headers_in_hash, hash, lowcase, name->len);
+  if (header != NULL && header->offset != 0) {
+    return (ngx_table_elt_t **)((char *)&r->headers_in + header->offset);
+  }
+  return NULL;
 }
 
 /*
@@ -621,9 +651,63 @@ static ngx_int_t ngx_mrb_header_list_delete(ngx_pool_t *pool, ngx_list_t *header
   }
 }
 
-/* Removes every header of the name, and for a response header that nginx
- * keeps in a field, clears that field as ngx_http_clear_location() and the
- * like do. */
+/*
+ * The Host and the Content-Length that the client sent, for
+ * Nginx::Signature::HTTPMessage (ngx_mrb_request_received and the methods next
+ * to it), which verifies the request as nginx received it. nginx has them in
+ * r->headers_in.host and .content_length until a script changes one of the two
+ * headers; the first change makes this record, a cleanup of the request pool,
+ * so that it lives as long as the request, also after an internal redirect.
+ * Only a main request has one: a signature is not verified in a subrequest.
+ */
+typedef struct {
+  ngx_table_elt_t *host;
+  ngx_table_elt_t *content_length;
+} ngx_http_mrb_received_fields_t;
+
+/* The handler has nothing to free, and names the record in the pool. */
+static void ngx_http_mrb_received_fields_cleanup(void *data)
+{
+}
+
+static ngx_http_mrb_received_fields_t *ngx_http_mrb_received_fields(ngx_http_request_t *r)
+{
+  ngx_pool_cleanup_t *cln;
+
+  for (cln = r->pool->cleanup; cln != NULL; cln = cln->next) {
+    if (cln->handler == ngx_http_mrb_received_fields_cleanup) {
+      return cln->data;
+    }
+  }
+  return NULL;
+}
+
+/* Called before the headers of the name change that field is for. */
+static ngx_int_t ngx_http_mrb_keep_received_fields(ngx_http_request_t *r, ngx_table_elt_t **field)
+{
+  ngx_pool_cleanup_t *cln;
+  ngx_http_mrb_received_fields_t *received;
+
+  if (r != r->main || (field != &r->headers_in.host && field != &r->headers_in.content_length) ||
+      ngx_http_mrb_received_fields(r) != NULL) {
+    return NGX_OK;
+  }
+
+  cln = ngx_pool_cleanup_add(r->pool, sizeof(ngx_http_mrb_received_fields_t));
+  if (cln == NULL) {
+    return NGX_ERROR;
+  }
+  received = cln->data;
+  received->host = r->headers_in.host;
+  received->content_length = r->headers_in.content_length;
+  cln->handler = ngx_http_mrb_received_fields_cleanup;
+  return NGX_OK;
+}
+
+/* Removes every header of the name, and clears the field that nginx keeps for
+ * it: that of r->headers_in for a request header, and for a response header the
+ * one of ngx_mrb_header_out_elt(), as ngx_http_clear_location() and the like
+ * do. */
 static ngx_int_t ngx_mrb_headers_remove(ngx_http_request_t *r, ngx_list_t *headers, ngx_str_t *name,
                                         ngx_mrb_header_field_t field)
 {
@@ -634,8 +718,16 @@ static ngx_int_t ngx_mrb_headers_remove(ngx_http_request_t *r, ngx_list_t *heade
    * (a subrequest, or, for a subrequest, its main request). ngx_mrb_headers_set
    * removes before it adds and ngx_mrb_headers_delete removes, so both paths
    * reach this before they change headers_in. */
-  if (headers == &r->headers_in.headers && ngx_mrb_unshare_headers_in(r) != NGX_OK) {
-    return NGX_ERROR;
+  if (headers == &r->headers_in.headers) {
+    elt = ngx_mrb_header_in_field(r, name);
+    if (ngx_mrb_unshare_headers_in(r) != NGX_OK || ngx_http_mrb_keep_received_fields(r, elt) != NGX_OK ||
+        ngx_mrb_header_list_delete(r->pool, headers, name) != NGX_OK) {
+      return NGX_ERROR;
+    }
+    if (elt != NULL) {
+      *elt = NULL;
+    }
+    return NGX_OK;
   }
 
   if (field == NGX_MRB_HEADER_CONTENT_TYPE) {
@@ -658,7 +750,7 @@ static ngx_int_t ngx_mrb_headers_remove(ngx_http_request_t *r, ngx_list_t *heade
  * "; charset=" parameter, whose value (without quotes) becomes the charset,
  * so that nginx's filters (gzip_types, charset_types, sub_filter_types and
  * the others) test the type without the parameter. Unlike nginx's function,
- * it stops at the end of the value, which is not NUL-terminated.
+ * it stops at the end of the value.
  */
 static void ngx_mrb_header_set_content_type(ngx_http_request_t *r, ngx_str_t *value)
 {
@@ -796,7 +888,7 @@ static mrb_value ngx_mrb_headers_set(mrb_state *mrb, mrb_value self, ngx_uint_t 
 {
   ngx_http_request_t *r;
   ngx_list_t *headers;
-  ngx_table_elt_t *h, **elt;
+  ngx_table_elt_t *h, **elt, **in_field;
   ngx_mrb_header_field_t field;
   ngx_array_t *values;
   ngx_str_t n, key, *v;
@@ -814,13 +906,14 @@ static mrb_value ngx_mrb_headers_set(mrb_state *mrb, mrb_value self, ngx_uint_t 
   /* Copy the name before a to_s of a value runs, which could change the
    * String of the name. */
   key.len = n.len;
-  key.data = ngx_pnalloc(r->pool, n.len);
-  lowcase = ngx_pnalloc(r->pool, n.len);
-  if (key.data == NULL || lowcase == NULL) {
+  key.data = ngx_pnalloc(r->pool, 2 * (n.len + 1));
+  if (key.data == NULL) {
     mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");
   }
-  ngx_memcpy(key.data, n.data, n.len);
+  lowcase = ngx_cpymem(key.data, n.data, n.len);
+  *lowcase++ = '\0';
   hash = ngx_hash_strlow(lowcase, key.data, key.len);
+  lowcase[key.len] = '\0';
 
   /* Convert every value before the headers change, so that a to_s that
    * raises leaves them as they were. */
@@ -895,6 +988,9 @@ static mrb_value ngx_mrb_headers_set(mrb_state *mrb, mrb_value self, ngx_uint_t 
     mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");
   }
 
+  /* The field of a request header is empty now. */
+  in_field = out ? NULL : ngx_mrb_header_in_field(r, &key);
+
   v = values->elts;
   for (i = 0; i < values->nelts; i++) {
     if (field == NGX_MRB_HEADER_CONTENT_TYPE) {
@@ -903,7 +999,7 @@ static mrb_value ngx_mrb_headers_set(mrb_state *mrb, mrb_value self, ngx_uint_t 
       continue;
     }
 
-    h = ngx_mrb_push_request_header(headers);
+    h = ngx_mrb_push_request_header(r, headers);
     if (h == NULL) {
       mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");
     }
@@ -913,6 +1009,12 @@ static mrb_value ngx_mrb_headers_set(mrb_state *mrb, mrb_value self, ngx_uint_t 
     h->value = v[i];
     h->next = NULL;
 
+    if (in_field != NULL) {
+      /* the field points at the first header of the name, and each one at the
+       * next, as nginx links the lines that it reads */
+      *in_field = h;
+      in_field = &h->next;
+    }
     if ((elt = ngx_mrb_header_out_elt(r, field)) != NULL) {
       /* the field points at the last entry; a delete of the name clears it */
       *elt = h;
@@ -1210,6 +1312,8 @@ static ngx_int_t ngx_mrb_received_https(ngx_http_request_t *r, mrb_value scheme)
 static mrb_value ngx_mrb_received_authority(mrb_state *mrb, ngx_http_request_t *r, ngx_int_t https)
 {
   ngx_str_t authority;
+  ngx_http_mrb_received_fields_t *received = ngx_http_mrb_received_fields(r);
+  ngx_table_elt_t *host = received != NULL ? received->host : r->headers_in.host;
   const char *port = https ? ":443" : ":80";
   size_t port_len = ngx_strlen(port);
   mrb_value value;
@@ -1217,8 +1321,8 @@ static mrb_value ngx_mrb_received_authority(mrb_state *mrb, ngx_http_request_t *
   if (r->host_start != NULL && r->host_end != NULL) {
     authority.data = r->host_start;
     authority.len = r->host_end - r->host_start;
-  } else if (r->headers_in.host != NULL) {
-    authority = r->headers_in.host->value;
+  } else if (host != NULL) {
+    authority = host->value;
   } else {
     return mrb_nil_value();
   }
@@ -1367,7 +1471,8 @@ static mrb_value ngx_mrb_request_received_field(mrb_state *mrb, mrb_value self)
  * that was empty. */
 static off_t ngx_mrb_received_body_size(ngx_http_request_t *r)
 {
-  ngx_table_elt_t *length = r->headers_in.content_length;
+  ngx_http_mrb_received_fields_t *received = ngx_http_mrb_received_fields(r);
+  ngx_table_elt_t *length = received != NULL ? received->content_length : r->headers_in.content_length;
 
   if (r->headers_in.chunked || r->headers_in.content_length_n > 0) {
     return r->headers_in.content_length_n;
