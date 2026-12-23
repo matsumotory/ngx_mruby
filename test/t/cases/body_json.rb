@@ -223,6 +223,43 @@ t.assert('body_json', 'a body in a temporary file') do
   t.assert_equal [200, ['file', json_invalid('unexpected end of the body', FILE_BODY.bytesize - 1)]], [code, lines]
 end
 
+# reject_case_variants: true refuses a name of an object of the path that
+# differs only in case from the name that the path takes there, at the top of
+# the body, where the names are recorded once, and below it.
+def json_variant(name)
+  "Nginx::JSONError:the name \"#{name}\" appears in another case in its object"
+end
+
+t.assert('body_json', 'reject_case_variants: true refuses another case of a name of the path') do
+  body = '{"model":"a","Model":"b","ma\\u017fk":1,"maX":2,"p":{"name":"x","NAME":"y","only":{"Tenant":"t"},"\\u212aey":3}}'
+  paths = [['model'], ['mask'], ['max'], ['p', 'name'], ['p', 'only', 'tenant'], ['p', 'key'], ['p', 'other'], ['Model'],
+           ['p', 'only', 'Tenant'], ['P', 'x']]
+  code, lines = body_json('/read', body, paths, 'X-Reject-Variants' => '1')
+  t.assert_equal 200, code
+  t.assert_equal [json_variant('model'), json_variant('mask'), json_variant('max'), json_variant('name'), json_variant('tenant'),
+                  json_variant('key'), 'NilClass:nil', json_variant('Model'), json_s('t'), json_variant('P')], lines
+  # without the option, the names are compared as they are
+  _, lines = body_json('/read', body, paths)
+  t.assert_equal [json_s('a'), 'NilClass:nil', 'NilClass:nil', json_s('x'), 'NilClass:nil', 'NilClass:nil', 'NilClass:nil',
+                  json_s('b'), json_s('t'), 'NilClass:nil'], lines
+end
+
+t.assert('body_json', 'reject_case_variants: true with more names, and longer ones, than the record of the top names has') do
+  many = (0...70).map { |i| "\"k#{i}\":#{i}" }.join(',')
+  long = 'n' * 300
+  [
+    ["{#{many},\"model\":\"a\"}", json_s('a')],
+    ["{#{many},\"model\":\"a\",\"MODEL\":\"b\"}", json_variant('model')],
+    ["{\"#{long}\":1,\"model\":\"a\"}", json_s('a')],
+    ["{\"#{long}\":1,\"model\":\"a\",\"modeL\":\"b\"}", json_variant('model')],
+    ['{"model":"a","model":"b","MODEL":"c"}', json_variant('model')],
+    ['{"model":"a","models":"b","mode":"c","xmodel":"d","ModelS":"e"}', json_s('a')],
+  ].each do |body, line|
+    code, lines = body_json('/read', body, [['model']], 'X-Reject-Variants' => '1')
+    t.assert_equal [200, [line]], [code, lines]
+  end
+end
+
 # Bodies above the 10 MiB of a Ruby String (MRB_STR_LENGTH_MAX), up to the
 # 32 MB of a Messages request.
 def body_json_large(size)
