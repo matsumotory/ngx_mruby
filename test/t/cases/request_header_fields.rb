@@ -29,8 +29,12 @@ def header_values(body)
   values
 end
 
+def last_log_lines(count)
+  File.open(File.join(ENV['NGINX_INSTALL_DIR'], 'logs', 'request_header_fields.log')) { |f| f.read }.split("\n").last(count)
+end
+
 def last_log_line
-  File.open(File.join(ENV['NGINX_INSTALL_DIR'], 'logs', 'request_header_fields.log')) { |f| f.read }.split("\n").last
+  last_log_lines(1)[0]
 end
 
 CLIENT = ['Host: localhost', 'User-Agent: client', 'Referer: http://localhost/', 'X-Last: last']
@@ -167,7 +171,8 @@ end
 # in one of the two does not reach the other.
 t.assert('request header fields', 'a subrequest deletes a header and adds one (/subrequest)') do
   _, body = header_fields('/subrequest', ['Host: localhost', 'User-Agent: client'])
-  t.assert_equal "sub: agent=nil added=\"sub\"\nmain: agent=\"client\" added=nil variable=\"client\"", body
+  t.assert_equal "sub: agent=nil added=\"sub\"\nmain: agent=\"client\" added=nil", body
+  t.assert_equal 'agent=client added=-', last_log_line
 end
 [
   ['no change before the mirror subrequest', '', 'seen=192.0.2.1, 127.0.0.1;client forwarded=192.0.2.1 agent=client added=-'],
@@ -193,6 +198,42 @@ t.assert('request header fields', 'two subrequests of a page add a header each, 
     _, body = header_fields('/page', ['Host: localhost'])
     t.assert_equal 'first=first second=second', body
   end
+end
+
+# Variables that nginx evaluated before the change: it reads them again. A
+# variable that the configuration set from them keeps its value.
+CLIENT_USER, SCRIPT_USER = %w(client script).map { |user| 'Basic ' + ["#{user}:"].pack('m').delete("\n") }
+[
+  ['headers deleted', '-X-Forwarded-For&-User-Agent&-Cookie&-Authorization', ['X-Forwarded-For: 192.0.2.1', 'Cookie: a=1', "Authorization: #{CLIENT_USER}"],
+   'before=192.0.2.1, 127.0.0.1;client;1;client;;declared seen=127.0.0.1;;;;;declared', 'agent=- added=-'],
+  ['headers replaced', "User-Agent:script&Cookie:a=2&Authorization:#{SCRIPT_USER}", ['Cookie: a=1', "Authorization: #{CLIENT_USER}"],
+   'before=127.0.0.1;client;1;client;;declared seen=127.0.0.1;script;2;script;;declared', 'agent=script added=-'],
+  ['headers added', "X-Forwarded-For:198.51.100.1&Cookie:a=2&Authorization:#{SCRIPT_USER}&X-Added:script", [],
+   'before=127.0.0.1;client;;;;declared seen=198.51.100.1, 127.0.0.1;client;2;script;script;declared', 'agent=client added=script'],
+].each do |what, changes, headers, expected, log|
+  t.assert('request header fields', "variables evaluated before the change: #{what}") do
+    _, body = header_fields("/evaluated?#{changes.gsub(' ', '+')}", ['Host: localhost', 'User-Agent: client', 'X-Declared: client'] + headers)
+    t.assert_equal expected, body
+    t.assert_equal log, last_log_line
+  end
+end
+
+# The variables of a subrequest that changes its headers stay in it. The
+# request that made it gets the variable that the subrequest set.
+t.assert('request header fields', 'a subrequest changes headers, and both use the variables (/subrequest_variables)') do
+  _, body = header_fields('/subrequest_variables', ['Host: localhost', 'User-Agent: client', 'Cookie: a=client'])
+  t.assert_equal 'sub=;sub;a=sub seen=client;;a=client', body
+  t.assert_equal 'agent=client added=-', last_log_line
+end
+t.assert('request header fields', 'a mirror subrequest changes headers, and the access log (/mirrored_variables)') do
+  _, body = header_fields('/mirrored_variables', ['Host: localhost', 'User-Agent: client'])
+  t.assert_equal 'received=[]', body
+  t.assert_equal 'agent=client added=-', last_log_line
+end
+t.assert('request header fields', 'a request changes headers after two mirror subrequests were made, and one of them does too (/mirrored_twice)') do
+  _, body = header_fields('/mirrored_twice', ['Host: localhost', 'User-Agent: client'])
+  t.assert_equal 'main', body
+  t.assert_equal ['seen=second; forwarded=- agent=client added=-', 'agent=client added=main'], last_log_lines(2)
 end
 
 # The body of a request, and the request after it on the same connection.
