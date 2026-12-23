@@ -199,7 +199,9 @@ static void ngx_mrb_request_uri_check_location(mrb_state *mrb, ngx_http_request_
  * URI that had a percent-encoded byte, and a value without a CR or an LF does
  * not change how the URI is sent. A NUL is rejected with ArgumentError and the
  * URI is left unchanged: r->uri is a parsed request path, which nginx reads
- * both by length and as a C string.
+ * both by length and as a C string. An empty value is the path "/", as nginx
+ * reads the empty path of a client's URI: nginx's modules read the last
+ * character of r->uri, which has one in every request.
  */
 static mrb_value ngx_mrb_set_request_uri(mrb_state *mrb, mrb_value self);
 static mrb_value ngx_mrb_set_request_uri(mrb_state *mrb, mrb_value self)
@@ -217,6 +219,10 @@ static mrb_value ngx_mrb_set_request_uri(mrb_state *mrb, mrb_value self)
   len = RSTRING_LEN(arg);
   p = (const u_char *)RSTRING_PTR(arg);
   ngx_mrb_reject_nul_in_path(mrb, p, len);
+  if (len == 0) {
+    p = (const u_char *)"/";
+    len = 1;
+  }
   uri = (u_char *)ngx_palloc(r->pool, len);
   if (uri == NULL) {
     mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");
