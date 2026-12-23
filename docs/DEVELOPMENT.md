@@ -660,38 +660,49 @@ The owner checks that all of these hold and gives the go before step 1:
      same pull request changes them. The list comes from reading every
      workflow and script of `next` on 2026-12-23; search again before the
      promotion, because the files change until then:
-     - `examples.yml`, `images.yml` and `tarball.yml` run on ready pull
-       requests to `next` only. They also run on those to `master`, which v3
-       fixes target after the promotion.
-     - `codeql.yml` runs on pull requests and pushes to `master` and `next`.
-       It also runs on those to `v*.x`, because the v2 code leaves `master`
-       and the weekly run scans only the default branch.
-     - The schedules run from the files on `master`. `valgrind-nightly.yml`
-       lists `master`, `next` and, while v2 is supported, `v2.x`, and
-       `nginx-tests-nightly.yml` starts `nginx-tests.yml` on `master` and on
-       `next`. The copies on `next` name only `next`: merged as they are in
-       step 5, they would end the nightly runs of `master` and of the v2
-       code.
-     - `gem-heads.yml` checks out `v2.x` for its weekly report. The report
-       is there because the v2 line commits no gem lock, and the default
-       branch of step 5 has one.
-     - `site/scripts/check-ci.sh` builds the v2 pages from `origin/v2.x`,
-       not from `origin/master`, whose `docs/` are those of v3 from step 5
-       on.
-     - The commands and links for users that name `next` point at `master`:
-       the quick start of the home page and its check
-       (`site/src/components/HomeV3.astro`, `site/scripts/check-home.mjs`),
-       `examples/`, `docs/install/README.md`, `docs/guides/agent-proxy.md`
-       and `docs/guides/proxy-examples.md` with their Japanese pages, and
-       SECURITY.md. This command lists them, with the badges:
-       `git grep -n -E 'ngx_mruby/(tree|blob|raw)/next|branch%3Anext|--branch next'`.
-     - The home page and the guides present v3 as a pre-release ("you can
-       try it in the pre-releases since ..."), and AGENTS.md says that
-       `docs/HANDOFF.md` and `docs/proposals/` are only on `next`. After
-       step 5, `master` has both as of the last merge of `next`, and the
-       current ones stay on `next`.
-     - `docs/releases/README.md` and `docs/test/README.md` say which branch
-       a release is cut from and which branch a workflow runs on.
+     - `examples.yml`, `images.yml` and `tarball.yml`, which run on ready
+       pull requests to `next` only: add `master`, which v3 fixes target
+       after the promotion.
+     - `codeql.yml`, which runs on pull requests and pushes to `master` and
+       `next`: add `v*.x`, because the v2 code leaves `master` and the weekly
+       run scans only the default branch.
+     - `valgrind-nightly.yml`, whose schedule runs from the file on `master`:
+       list `master`, `next` and, while v2 is supported, `v2.x`. The copy on
+       `next` lists only `next`: merged as it is in step 5, it would end the
+       nightly runs of `master` and of the v2 code.
+     - `nginx-tests-nightly.yml`, which starts `nginx-tests.yml` on `next`:
+       start it on `master` as well, which has that workflow from step 5 on.
+     - `gem-heads.yml`: check out `v2.x` for the weekly report. The report is
+       there because the v2 line commits no gem lock, and the default branch
+       of step 5 has one.
+     - In `site/`: the branch that the links to the repository name
+       (`GITHUB_REF` in `scripts/lib/site.mjs`), the branches of the badges
+       (`scripts/lib/project-badges.mjs`, `scripts/check-project-badges.mjs`),
+       the branch that a deployment comes from (`BRANCH` in
+       `scripts/check-live.mjs`, and `scripts/lib/deployment-evidence.mjs`),
+       the tree of the v2 pages in `scripts/check-ci.sh` (`origin/v2.x` in
+       place of `origin/master`), and the tests that hold these names
+       (`scripts/test-site-workflow.mjs`, `scripts/test-deployment-evidence.mjs`).
+       Left as they are, the pages under `/v2/` link to the files of v3
+       without an error, and the job `verify-live` fails after the merge of
+       step 5.
+     - The commands and links for users: the quick start of the home page and
+       its check (`site/src/components/HomeV3.astro`,
+       `site/scripts/check-home.mjs`), `examples/`, `docs/install/README.md`,
+       `docs/guides/agent-proxy.md` and `docs/guides/proxy-examples.md` with
+       their Japanese pages point at `master`. This command lists them, with
+       the badges: `git grep -n -E 'ngx_mruby/(tree|blob|raw)/next|branch%3Anext|--branch next'`.
+       The links to `docs/HANDOFF.md` and `docs/proposals/`, that of
+       SECURITY.md among them, stay on `next`.
+     - The text that names `next` or a pre-release without a link: the table
+       of the branches in CONTRIBUTING.md, the install guide, the guides ("you
+       can try it in the pre-releases since ...", "on `next`") and the home
+       page, with their Japanese pages.
+     - AGENTS.md says that `docs/HANDOFF.md` and `docs/proposals/` are only on
+       `next`. After step 5, `master` has both as of the last merge of
+       `next`, and the current ones stay on `next`.
+     - `docs/releases/README.md` and `docs/test/README.md` say which branch a
+       release is cut from and which branch a workflow runs on.
    - The check pull request of
      ["Before the tag"](releases/README.md#before-the-tag) for
      `docs/releases/v3.0.0.md`. As that section says for `next`, its range
