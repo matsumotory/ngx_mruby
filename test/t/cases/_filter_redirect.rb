@@ -83,6 +83,7 @@ TO = {
   'listing/' => 'alias __PREFIX__listing/; autoindex on;',
   'handler' => %q(mruby_content_handler_code 'Nginx.rputs "target"';),
   'wait' => %q(mruby_content_handler_code 'Nginx::Async.sleep 10; Nginx.rputs "target"';),
+  'access' => %q(mruby_access_handler_code 'true'; mruby_content_handler_code 'Nginx.rputs "target"';),
   'upstream' => 'proxy_pass http://127.0.0.1:__UPSTREAM__/target;',
   'chunked' => 'proxy_pass http://127.0.0.1:__UPSTREAM__/target_chunked;'
 }.freeze
@@ -204,12 +205,12 @@ class FilterRedirect
     %w[header body].each do |filter|
       FROM.each_key do |from|
         # the responses of a static file and of an upstream go to every target
-        (%w[static upstream].include?(from) ? TO.keys : %w[return upstream]).each do |to|
+        (%w[static upstream].include?(from) ? TO.keys : %w[return upstream access]).each do |to|
           @result["#{filter} #{from} #{to}"] = exchange("/from/#{filter}/#{from}", "/to/#{to}")
         end
       end
       %w[static handler access to_cache cached].each do |from|
-        %w[return long handler upstream wait].each do |to|
+        %w[return long handler upstream wait access].each do |to|
           @result["precondition #{filter} #{from} #{to}"] =
             exchange("/from/#{filter}/#{from}", "/to/#{to}", "If-Match: \"none\"\r\n")
         end

@@ -92,6 +92,13 @@ active = redirect_later_access_active
 end
 
 after = {
+  '/access?to=/target/no_status' => ['to an access handler that sets no status', 'content'],
+  '/after_status?to=/target/plain' => ['a status before the call', 'plain'],
+  '/after_status?to=/target/no_status' => ['a status before the call, to an access handler that sets none', 'content'],
+  '/after_output_and_status?to=/target/plain' => ['output and a status before the call', 'plain'],
+  '/after_output_and_status?to=/target/no_status' => ['output and a status before the call, to an access handler that sets none', 'content'],
+  '/after_status_and_sleep?to=/target/plain' => ['a status and Nginx::Async.sleep before the call', 'plain'],
+  '/after_status_and_sleep?to=/target/no_status' => ['a status and Nginx::Async.sleep before the call, to an access handler that sets none', 'content'],
   '/then_output?to=/target/plain' => ['output before and after the call', 'plain'],
   '/then_output?to=/target/sleep' => ['output before and after the call, to a handler that waits', 'slept'],
   '/then_status?to=/target/plain' => ['a status after the call', 'plain'],

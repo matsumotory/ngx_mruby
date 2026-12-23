@@ -31,6 +31,8 @@ FILTER_REDIRECT_TARGETS = {
   'listing/' => ['HTTP/1.1 200 OK', 'a page'],
   'handler' => ['HTTP/1.1 200 OK', 'target'],
   'wait' => ['HTTP/1.1 200 OK', 'target'],
+  # an access handler that sets no status, and a content handler
+  'access' => ['HTTP/1.1 200 OK', 'target'],
   'upstream' => ['HTTP/1.1 200 OK', 'target'],
   'chunked' => ['HTTP/1.1 200 OK', 'target'],
 }
@@ -50,7 +52,7 @@ FILTER_REDIRECT_TARGETS = {
 
   ['long', 'handler', 'access', 'unbuffered', 'not_modified', 'to_cache', 'cached', 'fastcgi',
    'fastcgi_unbuffered'].each do |from|
-    ['return', 'upstream'].each do |to|
+    ['return', 'upstream', 'access'].each do |to|
       t.assert('filter redirect', "#{filter} filter, #{from} to #{to}") do
         t.assert_equal filter_redirect_answer('HTTP/1.1 200 OK', 'target'), r["#{filter} #{from} #{to}"]
       end
@@ -60,13 +62,14 @@ FILTER_REDIRECT_TARGETS = {
   t.assert('filter redirect', "#{filter} filter, the status line of an upstream") do
     t.assert_equal filter_redirect_answer('HTTP/1.1 404 Nothing Here', 'target'), r["#{filter} not_found return"]
     t.assert_equal filter_redirect_answer('HTTP/1.1 200 OK', 'target'), r["#{filter} not_found upstream"]
+    t.assert_equal filter_redirect_answer('HTTP/1.1 404 Nothing Here', 'target'), r["#{filter} not_found access"]
   end
 
   # nginx answers 412 for a request whose If-Match does not hold, in place of
   # the response of the location. The filter runs on that answer, and the
   # target takes its place, with its status.
   ['static', 'handler', 'access', 'to_cache', 'cached'].each do |from|
-    { 'return' => 'target', 'handler' => 'target', 'wait' => 'target', 'upstream' => 'target',
+    { 'return' => 'target', 'handler' => 'target', 'wait' => 'target', 'access' => 'target', 'upstream' => 'target',
       'long' => '200000 bytes' }.each do |to, body|
       t.assert('filter redirect', "#{filter} filter, #{from} to #{to}, If-Match does not hold") do
         t.assert_equal filter_redirect_answer('HTTP/1.1 412 Precondition Failed', body),
