@@ -274,7 +274,7 @@ end
   end
 end
 
-['/dropped/listing_declined/', '/dropped/listing_set/'].each do |path|
+['/dropped/listing_declined/', '/dropped/listing_set/', '/dropped/listing_set_sub_request/'].each do |path|
   t.assert('response framing', path) do
     line, fields, body = framing_first(t, 'GET', path)
     t.assert_equal 'HTTP/1.1 200 OK', line
