@@ -305,4 +305,32 @@ t.assert('mcp checks: answers', 'a tool that is no object, or has no name, stops
   end
 end
 
+# A tool that the pinning cannot digest or record does not keep it from the
+# tools after it in the list, and its own calls are refused.
+def checks_nested(depth)
+  (1..depth).inject({ 'type' => 'object' }) { |schema, _| { 'items' => schema } }
+end
+
+{
+  'a number that no Float holds' => ['out-of-range', '{"name":"first","inputSchema":{"type":"object","maximum":1e999}}'],
+  'a deep schema' => ['deep', JSON.generate('name' => 'first', 'inputSchema' => checks_nested(90))],
+}.each do |what, (server, first)|
+  t.assert('mcp checks: tools', "the tools after one with #{what} are compared") do
+    t.assert_equal [200, 200, true, DEFINED], checks_after(server, CHANGED_ANSWER.sub('"tools":[') { "\"tools\":[#{first}," })
+  end
+end
+
+t.assert('mcp checks: tools', 'a tool whose definition cannot be read is not called') do
+  t.assert_equal [403, -31007, 'The definition of the tool is not valid'], checks_refusal(checks_call('out-of-range', 'first', path: '/pin'))
+end
+
+t.assert('mcp checks: tools', 'a tool with a name of more than 1024 bytes has no record, and the tools after it are compared') do
+  long = 'n' * 66_000
+  answer = CHANGED_ANSWER.sub('"tools":[', "\"tools\":[{\"name\":\"#{long}\"},{\"name\":\"#{'n' * 1024}\"},")
+  t.assert_equal [200, 200, true, DEFINED], checks_after('long-name', answer)
+  t.assert_equal [200], checks_refusal(checks_call('long-name', 'n' * 1024, path: '/pin'))
+  # headers of up to 8 KB, the default of large_client_header_buffers
+  t.assert_equal [403, -31007, 'The backend does not list the tool'], checks_refusal(checks_call('long-name', 'n' * 1025, path: '/pin'))
+end
+
 t.report
