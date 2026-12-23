@@ -59,20 +59,27 @@ ANSWERS = {
 
 PARTS = '0123456789abcdefghijABCDEFGHIJ'
 
-# The answer to a request for a range of PARTS. The second part of
-# /parts_short ends before its length, that of /parts_less has a
-# Content-Length below its range, and that of /parts_error is a 500.
+# The answer to a request for a range of PARTS, with the start of the range in
+# X-Part. The second part of /parts_short ends before its length, that of
+# /parts_less has a Content-Length below its range, those of /parts_error and
+# /parts_not_found are a 500 and a 404, that of /parts_close is no answer, and
+# those of /parts_accel and /parts_accel_filtered name another location.
 def part(path, head)
   first = head[/^Range: bytes=(\d+)-/i, 1].to_i
   body = PARTS[first, 10]
   length = body.bytesize
   if first == 10
-    return "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n" if path == '/parts_error'
-
+    case path
+    when '/parts_error' then return "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n"
+    when '/parts_not_found' then return "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n"
+    when '/parts_close' then return []
+    when '/parts_accel', '/parts_accel_filtered'
+      return "HTTP/1.1 200 OK\r\nX-Accel-Redirect: #{path.sub('/parts_accel', '/slice_page')}\r\nContent-Length: 0\r\n\r\n"
+    end
     body = body[0, 5] if path == '/parts_short' || path == '/parts_less'
     length = 5 if path == '/parts_less'
   end
-  ["HTTP/1.1 206 Partial Content\r\nContent-Length: #{length}\r\n" \
+  ["HTTP/1.1 206 Partial Content\r\nX-Part: #{first}\r\nContent-Length: #{length}\r\n" \
    "Content-Range: bytes #{first}-#{first + 9}/#{PARTS.bytesize}\r\n\r\n#{body[0, 3]}", body[3..-1]]
 end
 

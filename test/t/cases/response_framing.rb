@@ -615,4 +615,19 @@ end
   end
 end
 
+# A part for which nginx goes to another location: the response of that
+# location is no part of the body, and nothing of it reaches the client, whose
+# response has not begun. The next request through the proxy gets its own.
+['/slice_elsewhere/parts_close', '/slice_elsewhere/parts_not_found', '/slice_elsewhere/parts_error',
+ '/slice_elsewhere/parts_accel', '/slice_elsewhere/parts_accel_filtered',
+ '/slice_elsewhere/redirect/parts', '/slice_elsewhere/redirect_filtered/parts'].each do |path|
+  t.assert('response framing', "#{path}, a part that comes from another location") do
+    status, _ms, raw, _methods = framing_exchange(['GET', path, ''])
+    t.assert_true ['EOF', 'RESET'].include?(status), status
+    t.assert_equal '', raw
+    first = framing_next_through_front(t, path, '', 'GET', '', false)
+    t.assert_equal 'HTTP/1.1 502 Bad Gateway', first[0]
+  end
+end
+
 t.report
