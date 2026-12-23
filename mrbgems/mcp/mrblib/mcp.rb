@@ -113,6 +113,18 @@ class Nginx
         end
       end
 
+      # The same with the members of every object in their order.
+      def ordered_json(value)
+        case value
+        when Hash
+          '{' + value.map { |k, v| JSON.generate(k.to_s) + ':' + ordered_json(v) }.join(',') + '}'
+        when Array
+          '[' + value.map { |v| ordered_json(v) }.join(',') + ']'
+        else
+          canonical_json(value)
+        end
+      end
+
       # true when value holds more than max values in its objects and arrays,
       # at any depth. It counts no further than that.
       def larger?(value, max)
@@ -993,7 +1005,7 @@ class Nginx
 
         rest = {}
         result.each { |k, v| rest[k] = v unless k == 'ttlMs' }
-        json = MCP.canonical_json(rest)
+        json = MCP.ordered_json(rest)
         return if json.bytesize > max_size
 
         ttl = TTL_MS_MAX if ttl > TTL_MS_MAX
