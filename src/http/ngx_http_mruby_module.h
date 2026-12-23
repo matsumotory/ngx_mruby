@@ -184,6 +184,9 @@ typedef struct ngx_http_mruby_main_conf_t {
    * options.
    */
   ngx_int_t request_id_index;
+  // the variables whose values nginx takes from the request headers, by their
+  // index in r->variables (ngx_mrb_header_variables_init)
+  ngx_array_t header_variables;
   // the dictionaries of mruby_shared_dict
   ngx_http_mruby_shared_dicts_t *shared_dicts;
   // mruby_upstream_first_byte_timeout sets a time anywhere, so that

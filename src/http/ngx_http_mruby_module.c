@@ -628,7 +628,7 @@ static ngx_int_t ngx_http_mruby_init_module(ngx_cycle_t *cycle)
     mmcf->request_id_index = (ngx_int_t)v->index;
   }
 
-  return NGX_OK;
+  return ngx_mrb_header_variables_init(cycle);
 }
 
 static ngx_int_t ngx_http_mruby_init_worker(ngx_cycle_t *cycle)

@@ -15,6 +15,9 @@
 
 mrb_value ngx_mrb_get_request_var(mrb_state *mrb, mrb_value self);
 
+/* Runs once for each configuration, when nginx has read it. */
+ngx_int_t ngx_mrb_header_variables_init(ngx_cycle_t *cycle);
+
 void ngx_mrb_request_class_init(mrb_state *mrb, struct RClass *class);
 
 #endif // NGX_HTTP_MRUBY_REQUEST_H
