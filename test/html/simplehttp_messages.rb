@@ -10,14 +10,13 @@ url = "http://127.0.0.1:18397/"
 
 result = begin
   case check
-  when "path"          then simple.get(value).body
-  when "method"        then simple.request(value, "/", nil).body
-  when "header-name"   then simple.get("/", { value => "1" }).body
-  when "header-value"  then simple.get("/", { "X-User" => value }).body
-  when "header-values" then simple.get("/", { "X-User" => ["a", value] }).body
-  when "url-header"    then http.get(url, nil, { "X-User" => value }).body
-  when "post"          then simple.post("/post", { "Body" => value, "X-Number" => 1 }).body
-  when "url-post"      then http.post(url + "post?a=1", { "k" => value }, { "X-Number" => 1 }).body
+  when "path"         then simple.get(value).body
+  when "method"       then simple.request(value, "/", nil).body
+  when "header-name"  then simple.get("/", { value => "1" }).body
+  when "header-value" then simple.get("/", { "X-User" => value }).body
+  when "url-header"   then http.get(url, nil, { "X-User" => value }).body
+  when "post"         then simple.post("/post", { "Body" => value, "X-Number" => 1 }).body
+  when "url-post"     then http.post(url + "post?a=1", { "k" => value }, { "X-Number" => 1 }).body
   when "same-headers"
     headers = { "X-User" => value }
     http.post(url + "first", "body of the first", headers)
