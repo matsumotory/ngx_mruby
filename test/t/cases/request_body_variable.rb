@@ -35,8 +35,21 @@ t.assert('request body', 'a content handler reads the body after the subrequest 
   t.assert_equal ['HTTP/1.1 200 OK "a=1&b=2"'] * 3, result['auth_request'].to_s.split('|')
 end
 
+t.assert('request body', 'a header filter and a log handler read the body that proxy_pass has read') do
+  t.assert_equal ['HTTP/1.1 200 OK answer of the upstream'] * 3, result['copy_proxy'].to_s.split('|')
+  t.assert_equal ['HTTP/1.1 200 OK answer of the upstream'] * 3, result['proxy'].to_s.split('|')
+  t.assert_equal ['log handler "a=1&b=2"'] * 3 + ['filter "a=1&b=2"', 'log handler "a=1&b=2"'] * 3,
+                 result['seen'].to_s.split('|')
+end
+
+t.assert('request body', 'a content handler reads the body that mirror has read') do
+  t.assert_equal ['HTTP/1.1 200 OK "a=1&b=2"'] * 3, result['mirrored'].to_s.split('|')
+end
+
 t.assert('request body', '$request_body of the access log is the body') do
-  t.assert_equal %w[/set /rewrite /copy /file /sub_request /auth_request].map { |path| ["#{path} [#{path == '/file' ? '-' : 'a=1&b=2'}]"] * 3 }.flatten,
+  t.assert_equal ['HTTP/1.1 200 OK answer of the upstream'] * 3, result['proxy_on'].to_s.split('|')
+  t.assert_equal ['HTTP/1.1 200 OK answer of the upstream'] * 3, result['rewrite_proxy'].to_s.split('|')
+  t.assert_equal %w[/set /rewrite /copy /file /sub_request /auth_request /proxy /proxy_on /mirrored /rewrite_proxy].map { |path| ["#{path} [#{path == '/file' ? '-' : 'a=1&b=2'}]"] * 3 }.flatten,
                  result['access_log'].to_s.split('|')
 end
 
