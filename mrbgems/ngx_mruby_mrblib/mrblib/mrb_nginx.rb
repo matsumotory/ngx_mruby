@@ -136,3 +136,40 @@ module Kernel
     Nginx
   end
 end
+
+# Kernel#rand, Array#shuffle and #sample take their numbers from one
+# generator, which gets its seed when nginx opens the mrb_state. nginx forks
+# the workers after that and gives each of them another seed at its start
+# (src/http/ngx_http_mruby_random.h), except when the script has chosen one.
+if Object.const_defined?(:Random)
+  class Random
+    class << self
+      alias_method :__srand, :srand
+
+      def srand(*seed)
+        before = __srand(*seed)
+        @__seed_chosen = !seed.empty?
+        before
+      end
+
+      # Without an argument, srand makes the new seed from the clock and the next
+      # number of the generator, which has the one of the worker then.
+      def __seed_worker(seed)
+        return if @__seed_chosen
+
+        __srand(seed)
+        __srand
+      end
+    end
+  end
+
+  module Kernel
+    def self.srand(*seed)
+      ::Random.srand(*seed)
+    end
+
+    def srand(*seed)
+      ::Random.srand(*seed)
+    end
+  end
+end

@@ -9,6 +9,7 @@
 #include "ngx_http_mruby_async.h"
 #include "ngx_http_mruby_core.h"
 #include "ngx_http_mruby_gc_roots.h"
+#include "ngx_http_mruby_random.h"
 #include "ngx_http_mruby_init.h"
 #include "ngx_http_mruby_request.h"
 #include "ngx_http_mruby_var.h"
@@ -715,6 +716,8 @@ static ngx_int_t ngx_http_mruby_init_worker(ngx_cycle_t *cycle)
   if (mmcf == NULL) {
     return NGX_OK;
   }
+
+  ngx_mrb_seed_random(mmcf->state->mrb, cycle->log);
 
   if (mmcf->init_worker_code != NGX_CONF_UNSET_PTR) {
     return ngx_mrb_run_cycle(cycle, mmcf->state, mmcf->init_worker_code);
