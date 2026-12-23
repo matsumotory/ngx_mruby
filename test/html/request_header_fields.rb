@@ -8,7 +8,7 @@ r.args.to_s.split("&").each do |change|
   if change[0] == "-"
     h.delete change[1..-1]
   else
-    name, value = change.split(":", 2)
+    name, value = change.gsub("+", " ").split(":", 2)
     h[name] = value.include?(",") ? value.split(",") : value
   end
 end
