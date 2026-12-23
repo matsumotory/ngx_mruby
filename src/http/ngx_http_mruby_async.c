@@ -302,6 +302,7 @@ mrb_value ngx_mrb_run_fiber(mrb_state *mrb, mrb_value *fiber_proc, mrb_value *re
                   __LINE__, ngx_mrb_handler_kind_name(f->kind));
     ngx_mrb_fiber_unregister(fiber_proc);
     r->headers_out.status = NGX_HTTP_INTERNAL_SERVER_ERROR;
+    r->headers_out.status_line.len = 0;
     return mrb_false_value();
   }
 

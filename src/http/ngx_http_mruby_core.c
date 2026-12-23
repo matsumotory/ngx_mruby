@@ -500,20 +500,33 @@ static mrb_value ngx_mrb_send_header(mrb_state *mrb, mrb_value self)
 {
   ngx_mrb_rputs_chain_list_t *chain = NULL;
   ngx_http_mruby_ctx_t *ctx;
+  ngx_flag_t filter;
 
   ngx_http_request_t *r = ngx_mrb_get_request_or_raise(mrb);
   mrb_int status = NGX_HTTP_OK;
   mrb_get_args(mrb, "i", &status);
   r->headers_out.status = status;
+  // An output filter can run on the response of an upstream, whose status
+  // line nginx would send whatever the status is
+  if (status >= NGX_HTTP_OK) {
+    r->headers_out.status_line.len = 0;
+  }
 
   ctx = ngx_mrb_http_get_module_ctx(mrb, r);
+  filter = ctx->handler_kind == NGX_HTTP_MRUBY_HANDLER_HEADER_FILTER ||
+           ctx->handler_kind == NGX_HTTP_MRUBY_HANDLER_BODY_FILTER;
 
+  // ngx_mrb_finalize_rputs reads the mark when the handler ends. It does not
+  // run for a header filter, whose request may be sending this chain: there,
+  // the mark would end the response of the main request at the output of a
+  // subrequest.
   chain = ctx->rputs_chain;
-  if (chain) {
+  if (chain && ctx->handler_kind != NGX_HTTP_MRUBY_HANDLER_HEADER_FILTER) {
     (*chain->last)->buf->last_buf = 1;
   }
 
-  if (r->headers_out.status == NGX_HTTP_OK) {
+  // a filter runs on a response that has a body of its own
+  if (r->headers_out.status == NGX_HTTP_OK && !filter) {
     if (chain == NULL) {
       r->headers_out.status = NGX_HTTP_INTERNAL_SERVER_ERROR;
       ngx_log_error(NGX_LOG_ERR, r->connection->log, 0,
@@ -812,6 +825,7 @@ static mrb_value ngx_mrb_redirect(mrb_state *mrb, mrb_value self)
     // set location and response code for headers
     r->headers_out.location = location;
     r->headers_out.status = rc;
+    r->headers_out.status_line.len = 0;
   } else {
     ngx_mrb_reject_nul_in_path(mrb, ns.data, ns.len);
     ngx_http_internal_redirect(r, &ns, &r->args);

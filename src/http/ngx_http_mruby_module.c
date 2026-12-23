@@ -911,6 +911,41 @@ void ngx_http_mruby_read_request_body_cb(ngx_http_request_t *r)
   }
 }
 
+/*
+ * Called after the code of an output filter: keeps the status in
+ * r->headers_out.status and the header that goes out in step. status is the
+ * one of the response before the code ran.
+ *
+ * nginx sends the status line that an upstream gave, and looks at the status
+ * for the rest of the header (Transfer-Encoding, whether there is a body). A
+ * status that the code set (Nginx.return, Nginx.redirect, an exception) took
+ * the place of that line. While the line is there, the code set none, and the
+ * response keeps its status when ngx_mrb_finalize_rputs stored the one of
+ * text that a body filter wrote. A value below 200, such as Nginx::OK or
+ * Nginx::DECLINED, is no status of a response either.
+ *
+ * nginx reads no body for a 204 or a 304 of an upstream, whose
+ * Content-Length says how long the body of another response would be: with
+ * another status, the body is empty.
+ */
+static void ngx_mrb_filter_settle_status(ngx_http_request_t *r, ngx_uint_t status)
+{
+  if (r->headers_out.status == status) {
+    return;
+  }
+
+  if (r->headers_out.status_line.len != 0 || (ngx_int_t)r->headers_out.status < NGX_HTTP_OK) {
+    r->headers_out.status = status;
+    return;
+  }
+
+  if (r->upstream != NULL && (status == NGX_HTTP_NO_CONTENT || status == NGX_HTTP_NOT_MODIFIED) &&
+      r->headers_out.content_length_n > 0) {
+    ngx_http_clear_content_length(r);
+    r->headers_out.content_length_n = 0;
+  }
+}
+
 // kind is the kind of handler that calls ngx_mrb_run; it decides whether
 // Nginx::Async may suspend the fiber (see ngx_http_mruby_handler_kind_t).
 static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *state, ngx_mrb_code_t *code,
@@ -922,6 +957,7 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
   ngx_mrb_rputs_chain_list_t *rputs_chain;
   ngx_chain_t **rputs_last;
   off_t content_length_n;
+  ngx_uint_t status;
   mrb_value *mrb_result = (mrb_value *)ngx_palloc(r->pool, sizeof(mrb_value));
   *mrb_result = mrb_nil_value();
   ngx_http_mruby_ctx_t *ctx;
@@ -1074,6 +1110,7 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
   rputs_chain = ctx->rputs_chain;
   rputs_last = rputs_chain != NULL ? rputs_chain->last : NULL;
   content_length_n = r->headers_out.content_length_n;
+  status = r->headers_out.status;
 
   if (mrb_test(ngx_mrb_start_fiber(r, state->mrb, code->proc, mrb_result, kind))) {
     ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "%s INFO %s:%d: already can resume this fiber", MODULE_NAME,
@@ -1147,6 +1184,7 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
     raised = 1;
     ngx_mrb_raise_error(state->mrb, mrb_obj_value(state->mrb->exc), r);
     r->headers_out.status = NGX_HTTP_INTERNAL_SERVER_ERROR;
+    r->headers_out.status_line.len = 0;
     // drop the output of Nginx.rputs: with it, ngx_mrb_finalize_rputs would
     // send that output as a 200 response; without it, the function returns
     // the 500, as ngx_mrb_post_fiber does after an exception in a resumed
@@ -1264,6 +1302,7 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
   //   than one write, ngx_http_mruby_body_filter_handler_inner gives the
   //   request the same new ctx as above.
   if (kind == NGX_HTTP_MRUBY_HANDLER_HEADER_FILTER) {
+    ngx_mrb_filter_settle_status(r, status);
     return NGX_OK;
   }
 
@@ -1274,11 +1313,16 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
       ngx_mrb_match_state_move(&ctx->match_state, NULL, r, r->uri_changes);
       ngx_http_set_ctx(r, NULL, ngx_http_mruby_module);
     }
+    ngx_mrb_filter_settle_status(r, status);
     return NGX_OK;
   }
 
   if (ngx_http_get_module_ctx(r, ngx_http_mruby_module) != NULL) {
-    return ngx_mrb_finalize_rputs(r, ctx, kind);
+    ngx_int_t rc = ngx_mrb_finalize_rputs(r, ctx, kind);
+    if (kind == NGX_HTTP_MRUBY_HANDLER_BODY_FILTER) {
+      ngx_mrb_filter_settle_status(r, status);
+    }
+    return rc;
   }
 
   return NGX_OK;
