@@ -1,4 +1,4 @@
-t = SimpleTest.new "ngx_mruby test: Nginx::Headers_in#all and Nginx::Headers_out#all (test/conf/conf.d/146-rack-env.conf)"
+t = SimpleTest.new "ngx_mruby test: Hashes of several headers of one name (test/conf/conf.d/146-rack-env.conf)"
 
 def headers_all(port, *lines)
   _, raw = tcp_client(port, (['GET /all HTTP/1.0'] + lines).join("\r\n") + "\r\n\r\n")
@@ -25,6 +25,11 @@ t.assert('headers all', 'many headers') do
   names = (1..450).map { |i| "X-Name-#{i}" }
   t.assert_equal '{' + names.map { |name| "\"#{name}\" => [\"1\", \"2\"]" }.join(', ') + '}',
                  headers_all(18356, *(names.map { |name| "#{name}: 1" } + names.map { |name| "#{name.downcase}: 2" }))
+end
+
+t.assert('headers all', 'the headers of the response of a subrequest have every value of a name') do
+  _, raw = tcp_client(18355, "GET /response_headers HTTP/1.0\r\n\r\n")
+  t.assert_equal '{"Set-Cookie" => ["a=1", "b=2"], "X-Role" => ["a", "b"], "X-One" => "1"}', raw.split("\r\n\r\n", 2)[1]
 end
 
 t.report
