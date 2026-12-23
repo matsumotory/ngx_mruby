@@ -164,6 +164,7 @@ ngx_int_t ngx_mrb_code_reload(mrb_state *mrb, ngx_mrb_code_t *code)
   fclose(fp);
 
   if (!mrb_proc_p(proc)) {
+    NGX_MRUBY_CODE_MRBC_CONTEXT_FREE(mrb, code);
     return NGX_ERROR;
   }
 

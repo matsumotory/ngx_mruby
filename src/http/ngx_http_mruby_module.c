@@ -1290,6 +1290,14 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
     if (rc != NGX_OK) {
       ngx_log_error(NGX_LOG_ERR, r->connection->log, 0, MODULE_NAME " : mrb_run: failed to recompile %s, rc=%d",
                     code->code.file, rc);
+      // mruby leaves the exception of a file that it cannot read or compile in
+      // mrb->exc. The requests of the worker share this mrb_state: log the
+      // exception for this request and clear it, or ngx_mrb_start_fiber takes
+      // it for an exception of the next handler that runs.
+      if (state->mrb->exc) {
+        ngx_mrb_raise_error(state->mrb, mrb_obj_value(state->mrb->exc), r);
+        ngx_mrb_state_clean(r, state);
+      }
       mrb_gc_arena_restore(state->mrb, ai);
       return rc;
     }

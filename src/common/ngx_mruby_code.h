@@ -94,7 +94,10 @@ ngx_int_t ngx_mrb_code_compile(ngx_conf_t *cf, mrb_state *mrb, ngx_mrb_code_t *c
 // "Design principles" in AGENTS.md). Returns NGX_ERROR when the file cannot
 // be opened or the code does not compile, and the code keeps its previous
 // proc; and when the new proc cannot be stored, which only a missing holder
-// causes (a bug, logged at the alert level by ngx_mrb_gc_roots_add).
+// causes (a bug, logged at the alert level by ngx_mrb_gc_roots_add). After
+// a file that mruby cannot read or compile, mrb->exc holds the exception: the
+// caller logs it if it wants to, and clears it, because the handlers that run
+// next share the mrb_state.
 */
 ngx_int_t ngx_mrb_code_reload(mrb_state *mrb, ngx_mrb_code_t *code);
 
