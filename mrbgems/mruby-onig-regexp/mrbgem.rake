@@ -34,12 +34,39 @@ MRuby::Gem::Specification.new('mruby-onig-regexp') do |spec|
       FileUtils.rm_rf [oniguruma_dir]
     end
 
-    file header do |t|
+    tarball = "#{dir}/onigmo-#{version}.tar.gz"
+    step_limit = "#{dir}/onigmo-#{version}-step-limit.patch"
+
+    # Applies the unified diff to the files under the directory to. Its paths
+    # begin with a/ and b/, and each place that it changes is found by its text,
+    # so that the build needs no patch(1).
+    def apply_diff(diff, to)
+      File.binread(diff).split(/^--- a\/.*\n/n).drop(1).each do |part|
+        name, hunks = part.split("\n", 2)
+        path = File.join(to, name[%r{\A\+\+\+ b/(\S+)}, 1])
+        text = File.binread(path)
+        hunks.split(/^@@ .*\n/n).drop(1).each do |hunk|
+          before = hunk.lines.reject { |line| line.start_with?('+') }.map { |line| line[1..-1] }.join
+          after = hunk.lines.reject { |line| line.start_with?('-') }.map { |line| line[1..-1] }.join
+          at = text.index(before)
+          fail "#{diff} does not apply to #{path}" if at.nil? || text.index(before, at + 1)
+          text[at, before.size] = after
+        end
+        File.binwrite(path, text)
+      end
+    end
+
+    # The sources are extracted again when the tarball or the diff is newer, so
+    # that a build directory from before a change of them gets the change.
+    file header => [tarball, step_limit] do |t|
+      FileUtils.rm_rf oniguruma_dir
       FileUtils.mkdir_p oniguruma_dir
       Dir.chdir(build_dir) do
         _pp 'extracting', "onigmo-#{version}"
-        `gzip -dc "#{dir}/onigmo-#{version}.tar.gz" | tar xf -`
+        `gzip -dc "#{tarball}" | tar xf -`
       end
+      apply_diff(step_limit, oniguruma_dir)
+      FileUtils.touch header
     end
 
     def run_command(env, command)

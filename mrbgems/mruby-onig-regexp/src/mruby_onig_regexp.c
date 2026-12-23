@@ -24,6 +24,7 @@ THE SOFTWARE.
 #include <stdio.h>
 #include <string.h>
 #include <ctype.h>
+#include <limits.h>
 #include <memory.h>
 #include <mruby.h>
 #include <mruby/class.h>
@@ -298,14 +299,56 @@ onig_gv_set(mrb_state* mrb, mrb_value match_value) {
 
 #define MISMATCH_NIL_OR(v) (result == ONIG_MISMATCH ? mrb_nil_value() : (v))
 
-// Searches str from the byte position pos. It sets region, and neither
-// Regexp.last_match nor the global variables.
+// The most steps that the searches of one call of a method may take: this many
+// (Regexp.step_limit), and ONIG_STEPS_PER_BYTE for each byte of the String. A
+// step is one way back to another alternative of the expression, one more
+// round of a loop, or one character of ".*". A search in an expression with
+// nested or adjacent loops can take a number of steps that grows with the
+// square of the length of the String, or faster, and nginx handles no other
+// request of the worker meanwhile.
+#define ONIG_STEP_LIMIT 100000000
+#define ONIG_STEPS_PER_BYTE 100
+
+// Whether a script of any mrb_state of this process has set Regexp.step_limit.
+// Without it, no search looks the instance variable up.
+static mrb_bool step_limit_set = FALSE;
+
+static mrb_int
+onig_step_limit(mrb_state* mrb) {
+  if (step_limit_set) {
+    mrb_value const limit = mrb_obj_iv_get(mrb, (struct RObject*)ONIG_REGEXP_CLASS(mrb), MRB_IVSYM(step_limit));
+    if (mrb_integer_p(limit)) { return mrb_integer(limit); }
+  }
+  return ONIG_STEP_LIMIT;
+}
+
+// The steps that are left for the searches of a method in str
+static unsigned long long
+onig_steps_for(mrb_state* mrb, mrb_value str) {
+  mrb_int const limit = onig_step_limit(mrb);
+
+  return limit == 0 ? ~0ULL : (unsigned long long)limit + (unsigned long long)RSTRING_LEN(str) * ONIG_STEPS_PER_BYTE;
+}
+
+// Searches str from the byte position pos, and subtracts the steps that the
+// search took from *steps. It sets region, and neither Regexp.last_match nor
+// the global variables.
 static int
-onig_search_str(mrb_state* mrb, OnigRegex reg, mrb_value str, mrb_int pos, OnigRegion* region) {
+onig_search_str(mrb_state* mrb, OnigRegex reg, mrb_value str, mrb_int pos, OnigRegion* region,
+                unsigned long long* steps) {
   mrb_assert(mrb_string_p(str));
   OnigUChar const* str_ptr = (OnigUChar const*)RSTRING_PTR(str);
   mrb_int const len = RSTRING_LEN(str);
+#ifdef ONIG_HAVE_SEARCH_WITH_STEP_LIMIT
+  int const result =
+      onig_search_with_step_limit(reg, str_ptr, str_ptr + len, str_ptr + pos, str_ptr + len, region, 0, steps);
+#else
+  // A library of the system: Oniguruma has a limit for each search, Onigmo has none.
+#ifdef ONIGERR_RETRY_LIMIT_IN_SEARCH_OVER
+  onig_set_retry_limit_in_search(*steps > ULONG_MAX - 1 ? 0 : (unsigned long)*steps);
+#endif
   int const result = onig_search(reg, str_ptr, str_ptr + len, str_ptr + pos, str_ptr + len, region, 0);
+#endif
   if (result != ONIG_MISMATCH && result < 0) {
     char err[ONIG_MAX_ERROR_MESSAGE_LEN] = "";
     onig_error_code_to_str((OnigUChar*)err, result);
@@ -323,9 +366,10 @@ onig_search_str(mrb_state* mrb, OnigRegex reg, mrb_value str, mrb_int pos, OnigR
 }
 
 static int
-onig_match_common(mrb_state* mrb, OnigRegex reg, mrb_value match_value, mrb_value str, int pos) {
+onig_match_common(mrb_state* mrb, OnigRegex reg, mrb_value match_value, mrb_value str, int pos,
+                  unsigned long long* steps) {
   mrb_assert(DATA_TYPE(match_value) == &mrb_onig_region_type);
-  int const result = onig_search_str(mrb, reg, str, pos, (OnigRegion*)DATA_PTR(match_value));
+  int const result = onig_search_str(mrb, reg, str, pos, (OnigRegion*)DATA_PTR(match_value), steps);
 
   mrb_obj_iv_set(mrb, (struct RObject*)ONIG_REGEXP_CLASS(mrb), MRB_IVSYM(last_match), MISMATCH_NIL_OR(match_value));
 
@@ -370,7 +414,8 @@ onig_regexp_match(mrb_state *mrb, mrb_value self) {
   Data_Get_Struct(mrb, self, &mrb_onig_regexp_type, reg);
 
   mrb_value const ret = create_onig_region(mrb, str, self);
-  if (onig_match_common(mrb, reg, ret, str, pos) == ONIG_MISMATCH) {
+  unsigned long long steps = onig_steps_for(mrb, str);
+  if (onig_match_common(mrb, reg, ret, str, pos, &steps) == ONIG_MISMATCH) {
     return mrb_nil_value();
   }
 
@@ -397,7 +442,8 @@ onig_regexp_match_p(mrb_state *mrb, mrb_value self) {
   }
 
   Data_Get_Struct(mrb, self, &mrb_onig_regexp_type, reg);
-  return mrb_bool_value(onig_search_str(mrb, reg, str, pos, NULL) != ONIG_MISMATCH);
+  unsigned long long steps = onig_steps_for(mrb, str);
+  return mrb_bool_value(onig_search_str(mrb, reg, str, pos, NULL, &steps) != ONIG_MISMATCH);
 }
 
 static mrb_value
@@ -416,7 +462,8 @@ string_match_p(mrb_state *mrb, mrb_value self) {
   }
   str = mrb_string_type(mrb, str);
 
-  return mrb_bool_value(onig_search_str(mrb, reg, str, pos, NULL) != ONIG_MISMATCH);
+  unsigned long long steps = onig_steps_for(mrb, str);
+  return mrb_bool_value(onig_search_str(mrb, reg, str, pos, NULL, &steps) != ONIG_MISMATCH);
 }
 
 static mrb_value
@@ -972,9 +1019,10 @@ string_gsub(mrb_state* mrb, mrb_value self) {
   mrb_value const match_value = create_onig_region(mrb, self, match_expr);
   OnigRegion* const match = (OnigRegion*)DATA_PTR(match_value);
   int last_end_pos = 0;
+  unsigned long long steps = onig_steps_for(mrb, self);
 
   while(1) {
-    if(onig_match_common(mrb, reg, match_value, self, last_end_pos) == ONIG_MISMATCH) { break; }
+    if(onig_match_common(mrb, reg, match_value, self, last_end_pos, &steps) == ONIG_MISMATCH) { break; }
 
     mrb_str_cat(mrb, result, RSTRING_PTR(self) + last_end_pos, match->beg[0] - last_end_pos);
 
@@ -1027,9 +1075,10 @@ string_scan(mrb_state* mrb, mrb_value self) {
   OnigRegion* const m = (OnigRegion*)DATA_PTR(m_value);
   int last_end_pos = 0;
   int i;
+  unsigned long long steps = onig_steps_for(mrb, self);
 
   while (1) {
-    if(onig_match_common(mrb, reg, m_value, self, last_end_pos) == ONIG_MISMATCH) { break; }
+    if(onig_match_common(mrb, reg, m_value, self, last_end_pos, &steps) == ONIG_MISMATCH) { break; }
 
     if(mrb_nil_p(blk)) {
       mrb_assert(mrb_array_p(result));
@@ -1129,11 +1178,12 @@ string_split(mrb_state* mrb, mrb_value self) {
   mrb_int start = 0, beg = 0, end = 0;
   mrb_int idx = 0, i = 0;
   mrb_int last_null = 0;
+  unsigned long long steps = onig_steps_for(mrb, self);
   if (argc == 2) { i = 1; }
 
   // The searches do not set the match variables, which are set once, below.
   // When the method raises here, they keep the values that they had.
-  while ((end = onig_search_str(mrb, reg, self, start, match)) >= 0) {
+  while ((end = onig_search_str(mrb, reg, self, start, match, &steps)) >= 0) {
     if (start == end && match->beg[0] == match->end[0]) {
       if (last_null == 1) {
         mrb_ary_push(mrb, result, onig_str_substr(mrb, self, beg, utf8len(ptr+beg, ptr+len)));
@@ -1214,7 +1264,8 @@ string_sub(mrb_state* mrb, mrb_value self) {
   mrb_value const match_value = create_onig_region(mrb, self, match_expr);
   OnigRegion* const match = (OnigRegion*)DATA_PTR(match_value);
 
-  int const onig_result = onig_match_common(mrb, reg, match_value, self, 0);
+  unsigned long long steps = onig_steps_for(mrb, self);
+  int const onig_result = onig_match_common(mrb, reg, match_value, self, 0, &steps);
   if(onig_result == ONIG_MISMATCH) { return self; }
 
   mrb_str_cat(mrb, result, RSTRING_PTR(self), match->beg[0]);
@@ -1266,6 +1317,26 @@ onig_regexp_set_set_global_variables(mrb_state* mrb, mrb_value self) {
                  MRB_IVSYM(set_global_variables), ret);
   onig_regexp_clear_global_variables(mrb, self);
   return ret;
+}
+
+static mrb_value
+onig_regexp_get_step_limit(mrb_state* mrb, mrb_value self) {
+  (void)self;
+  return mrb_int_value(mrb, onig_step_limit(mrb));
+}
+
+// 0 is no limit, and nil the default
+static mrb_value
+onig_regexp_set_step_limit(mrb_state* mrb, mrb_value self) {
+  mrb_value const arg = mrb_get_arg1(mrb);
+  (void)self;
+  if (!mrb_nil_p(arg)) {
+    if (!mrb_integer_p(arg)) { mrb_raise(mrb, E_TYPE_ERROR, "the step limit must be an Integer or nil"); }
+    if (mrb_integer(arg) < 0) { mrb_raise(mrb, E_ARGUMENT_ERROR, "the step limit must not be negative"); }
+  }
+  mrb_obj_iv_set(mrb, (struct RObject*)ONIG_REGEXP_CLASS(mrb), MRB_IVSYM(step_limit), arg);
+  step_limit_set = TRUE;
+  return arg;
 }
 
 // ISO 15.2.15.6.2
@@ -1394,6 +1465,8 @@ mrb_mruby_onig_regexp_gem_init(mrb_state* mrb) {
   mrb_define_module_function(mrb, cls_onig_regexp, "version", onig_regexp_version, MRB_ARGS_NONE());
   mrb_define_module_function(mrb, cls_onig_regexp, "set_global_variables?", onig_regexp_does_set_global_variables, MRB_ARGS_NONE());
   mrb_define_module_function(mrb, cls_onig_regexp, "set_global_variables=", onig_regexp_set_set_global_variables, MRB_ARGS_REQ(1));
+  mrb_define_class_method(mrb, cls_onig_regexp, "step_limit", onig_regexp_get_step_limit, MRB_ARGS_NONE());
+  mrb_define_class_method(mrb, cls_onig_regexp, "step_limit=", onig_regexp_set_step_limit, MRB_ARGS_REQ(1));
   mrb_define_module_function(mrb, cls_onig_regexp, "clear_global_variables", onig_regexp_clear_global_variables, MRB_ARGS_NONE());
 
   struct RClass* cls_onig_match_data = mrb_define_class(mrb, "OnigMatchData", mrb->object_class);
