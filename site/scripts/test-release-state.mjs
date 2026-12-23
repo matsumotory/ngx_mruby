@@ -36,7 +36,7 @@ assert.equal(newestPrereleaseTag(['v2.7.13']), null);
 assert.equal(newestPrereleaseTag(['v3.0.0', 'v3.1.0-alpha.1']), 'v3.1.0-alpha.1');
 // The banner of the release notes of a version without a tag: only on the
 // page of such a version, with the newest pre-release of that version only.
-import { newestFirst, noteVersion, unreleasedNote } from './lib/release-notes.mjs';
+import { namesMoveTarget, newestFirst, noteVersion, unreleasedNote } from './lib/release-notes.mjs';
 assert.equal(noteVersion('releases/v2.7.16'), 'v2.7.16');
 assert.equal(noteVersion('ja/releases/v3.0.0'), 'v3.0.0');
 for (const route of ['releases', 'ja/releases', 'releases/migration', 'guides/releases/v2.7.16', 'releases/v2.7.16/more', 'releases/v3.0.0-alpha.3', '404']) assert.equal(noteVersion(route), null);
@@ -56,7 +56,14 @@ assert.deepEqual(unreleasedNote('v3.0.0', [...tags, 'v3.0.0-rc.1', 'v3.1.0-alpha
 assert.equal(unreleasedNote('v3.0.0', [...tags, 'v3.0.0']), null);
 assert.throws(() => unreleasedNote('v2.7.16', ['']), /No stable release tag/);
 assert.deepEqual(['v2.7.2', 'v2.7.16', 'v2.10.0', 'v3.0.0', 'v2.7.10', 'v2.7.1'].sort(newestFirst), ['v3.0.0', 'v2.10.0', 'v2.7.16', 'v2.7.10', 'v2.7.2', 'v2.7.1']);
-console.log('test-release-state: the banner of the release notes without a tag, and the order of the versions, pass');
+// The release notes whose request says "this version": they move with the tags.
+const targets = (list) => ['releases', 'releases/migration', 'ja/releases/migration', 'releases/v2.7.10', 'releases/v2.7.15', 'ja/releases/v2.7.15', 'releases/v2.7.16', 'releases/v3.0.0', 'ja/releases/v3.0.0', 'releases/v3.0.1'].filter((route) => namesMoveTarget(route, list));
+const guides = ['releases/migration', 'ja/releases/migration'];
+assert.deepEqual(targets(tags), [...guides, 'releases/v2.7.15', 'ja/releases/v2.7.15', 'releases/v3.0.0', 'ja/releases/v3.0.0']);
+assert.deepEqual(targets([...tags, 'v2.7.16']), [...guides, 'releases/v2.7.16', 'releases/v3.0.0', 'ja/releases/v3.0.0']);
+assert.deepEqual(targets([...tags, 'v3.0.0']), [...guides, 'releases/v3.0.0', 'ja/releases/v3.0.0']);
+assert.deepEqual(targets([...tags, 'v3.0.0', 'v3.0.1']), [...guides, 'releases/v3.0.1']);
+console.log('test-release-state: the banner of the release notes without a tag, the order of the versions, and the notes that ask to move to their version, pass');
 console.log('test-release-state: the newest pre-release above the newest stable release passes');
 
 // No stale v2-as-current notice once v3.0.0 exists; maintenance snapshots

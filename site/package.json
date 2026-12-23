@@ -11,7 +11,7 @@
     "preview": "ASTRO_TELEMETRY_DISABLED=1 astro preview",
     "build:v2": "node scripts/build-v2.mjs",
     "test": "node scripts/test-sync-docs.mjs && node scripts/test-release-state.mjs && node scripts/test-deployment-evidence.mjs && node scripts/test-read-only-policy.mjs && node scripts/test-read-only-lifecycle.mjs && node scripts/test-parity.mjs && node scripts/test-own-shell.mjs && node scripts/test-search-config.mjs && node scripts/test-search-parity.mjs && node scripts/test-layout-parity.mjs && node scripts/test-expressive-code-compat.mjs && node scripts/test-ci-pages.mjs && node scripts/test-site-workflow.mjs && node scripts/test-check-live.mjs",
-    "check": "node scripts/check-built-links.mjs && node scripts/check-project-badges.mjs && node scripts/check-pages.mjs && node scripts/check-japanese.mjs && node scripts/check-no-js.mjs && node scripts/check-css.mjs && node scripts/check-home.mjs && node scripts/check-diagrams.mjs && node scripts/check-samples.mjs && node scripts/check-reference.mjs && node scripts/check-deploy.mjs && node scripts/check-docs-export.mjs",
+    "check": "node scripts/check-built-links.mjs && node scripts/check-project-badges.mjs && node scripts/check-pages.mjs && node scripts/check-japanese.mjs && node scripts/check-no-js.mjs && node scripts/check-css.mjs && node scripts/check-home.mjs && node scripts/check-diagrams.mjs && node scripts/check-samples.mjs && node scripts/check-reference.mjs && node scripts/check-deploy.mjs && node scripts/check-docs-export.mjs && node scripts/check-page-actions.mjs",
     "check:live": "node scripts/check-live.mjs",
     "check:v2": "node scripts/check-v2.mjs",
     "check:contrast": "python3 scripts/contrast.py",

@@ -98,7 +98,8 @@ static_checks() {
     (cd "$repo" && git ls-files -z -- '*.md' ':!:mruby/' ':!:dependence/' | xargs -0 python3 site/scripts/check_links.py .)
     # check-built-links, check-project-badges, check-pages, check-japanese,
     # check-no-js, check-css, check-home, check-diagrams, check-samples,
-    # check-reference, check-deploy and check-docs-export.
+    # check-reference, check-deploy, check-docs-export and
+    # check-page-actions.
     run npm run check
     run python3 scripts/contrast.py
     # site/DESIGN.md states the values of tokens.css
@@ -126,6 +127,7 @@ browser_checks() {
     run node scripts/check-cta-edges.mjs
     run node scripts/check-code-layout.mjs
     run node scripts/check-focus.mjs
+    run node scripts/check-page-actions.mjs --browser
     run node scripts/check-language-links.mjs
     run node scripts/check-lighthouse.mjs
     run node scripts/check-project-badges.mjs --browser

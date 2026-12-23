@@ -112,6 +112,12 @@ jobs:
         if: ${{ !cancelled() && steps.v2.outcome == 'success' }}
         working-directory: ${{ runner.temp }}/fresh/site
         run: node scripts/check-docs-export.mjs
+      # The row under each title, on the pages of both versions: the files
+      # that its request and links name are in the built site. About 2 seconds.
+      - name: Check the request and the Markdown that each page hands to an agent
+        if: ${{ !cancelled() && steps.v2.outcome == 'success' }}
+        working-directory: ${{ runner.temp }}/fresh/site
+        run: node scripts/check-page-actions.mjs
       # The relative links and the heading anchors of the Markdown
       # files that git tracks, outside the vendored trees, as GitHub shows
       # them.
