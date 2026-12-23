@@ -2365,9 +2365,18 @@ static ngx_int_t ngx_http_mruby_body_filter(ngx_http_request_t *r, ngx_chain_t *
     }
 
     if (mlcf->body_filter_handler != NULL) {
-      rc = ngx_http_next_header_filter(r);
-      if (rc == NGX_ERROR || rc > NGX_OK) {
-        return NGX_ERROR;
+      // The header goes on with the first call for the body. The header
+      // filters of nginx add to r->pool each time they run, and a response
+      // such as an event stream comes here for each piece of its body.
+      ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
+      if (!r->header_sent && (ctx == NULL || !ctx->header_passed)) {
+        rc = ngx_http_next_header_filter(r);
+        if (rc == NGX_ERROR || rc > NGX_OK) {
+          return NGX_ERROR;
+        }
+        if (ctx != NULL) {
+          ctx->header_passed = 1;
+        }
       }
       // A response that ends at the header (HEAD, 204, 304): the body is not
       // passed on, as in ngx_mrb_finalize_body_filter. Its buffers are marked
