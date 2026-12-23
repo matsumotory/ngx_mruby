@@ -383,9 +383,10 @@ function that drew them (`site/src/home-page/geom.js`).
 only.** Inside `.art`, and nowhere else on the site:
 
 - gradients that give depth: the round tube, the far side of the ring, the
-  distance of the coming lines, and the lines that end above the prompt. No
-  gradient stands behind a word, and there is no shadow, glow, blur or
-  texture here either;
+  distance of the coming lines, and the lines that end above the prompt. A
+  word on the tube (nginx and Ruby) has the contrast of text against both
+  ends of its gradient (`contrast.py`), no other word stands on a gradient,
+  and there is no shadow, glow, blur or texture here either;
 - red on something that is not a control: on Ruby, and on the rim of the
   budget that Ruby keeps. A refused request is not red. Its shape, turning
   back, and its status say it;

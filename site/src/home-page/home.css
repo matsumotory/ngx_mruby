@@ -255,7 +255,7 @@
   font-family: var(--font-mono);
 }
 .art .ruby {
-  fill: var(--color-accent);
+  fill: var(--color-accent-text);
 }
 .art .plate text {
   fill: var(--color-bg-primary);
