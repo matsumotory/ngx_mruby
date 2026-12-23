@@ -42,10 +42,12 @@ escape_spaces() {
 # The tests use these modules of nginx besides the default ones:
 # http_auth_request lets a test run a phase handler of nginx that waits for a
 # subrequest after an mruby handler (test/t/cases/request_body_later.rb).
+# http_realip changes the address of the client between two mruby handlers
+# (test/t/cases/client_address.rb).
 # http_v2 and http_v3 let the tests send the same requests over HTTP/2 and
 # HTTP/3 (test/t/cases/http2_http3.rb); http_v3 needs OpenSSL 1.1.1 or later
 # ("HTTP/2 and HTTP/3" in docs/test/README.md).
-NGINX_DEFAULT_OPT="--with-debug --with-http_stub_status_module --with-http_ssl_module --with-http_auth_request_module --with-http_v2_module --with-http_v3_module --with-cc-opt=`escape_spaces "$NGINX_CC_OPT"`"
+NGINX_DEFAULT_OPT="--with-debug --with-http_stub_status_module --with-http_ssl_module --with-http_auth_request_module --with-http_realip_module --with-http_v2_module --with-http_v3_module --with-cc-opt=`escape_spaces "$NGINX_CC_OPT"`"
 if [ -n "`escape_spaces "$NGINX_LD_OPT"`" ]; then
     NGINX_DEFAULT_OPT="$NGINX_DEFAULT_OPT --with-ld-opt=`escape_spaces "$NGINX_LD_OPT"`"
 fi
