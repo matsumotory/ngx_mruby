@@ -1130,9 +1130,10 @@ static mrb_value ngx_mrb_redirect(mrb_state *mrb, mrb_value self)
       rc = mrb_integer(code);
     }
 
-    // the internal redirect that the handler asked for before decides where
-    // the request goes
-    if (ngx_mrb_async_redirect_deferred(ngx_mrb_http_get_module_ctx(mrb, r))) {
+    // the internal redirect that the handler or the output filter asked for
+    // before decides where the request goes
+    ctx = ngx_mrb_http_get_module_ctx(mrb, r);
+    if (ctx->filter_redirect != NULL || ngx_mrb_async_redirect_deferred(ctx)) {
       return self;
     }
 
