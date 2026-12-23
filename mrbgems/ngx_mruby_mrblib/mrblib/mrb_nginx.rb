@@ -55,6 +55,7 @@ class Nginx
     Var.new
   end
 
+  # Utils.escape is in src/utils.c.
   class Utils
     class << self
       def encode_parameters(params, delimiter = '&', quote = nil)
@@ -66,29 +67,6 @@ class Nginx
                    params.map { |value| escape(value) }
                  end
         delimiter ? params.join(delimiter) : params
-      end
-
-      def escape(str)
-        reserved_str = [
-          'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'n', 'm', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z',
-          'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z',
-          '0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
-          '-', '.', '_', '~'
-        ]
-        tmp = ''
-        str = str.to_s
-        # Percent-encoding works on bytes. String#size and String#[] count
-        # characters instead when mruby is built with MRB_UTF8_STRING (the
-        # mruby-encoding gem of mruby 4.x), so walk the bytes explicitly.
-        str.bytesize.times do |idx|
-          chr = str.byteslice(idx, 1)
-          tmp += if reserved_str.include?(chr)
-                   chr
-                 else
-                   '%' + chr.unpack1('H*').upcase
-                 end
-        end
-        tmp
       end
     end
   end
