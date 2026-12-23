@@ -236,6 +236,11 @@ Phase:   initialize worker process
 After initializing nginx master process, it creates worker processes.
 'mruby_init_worker' and 'mruby_init_worker_code' are called when worker processes are created.
 
+An exception that the code does not rescue ends the worker, and nginx does not start that worker again: `error.log` says `exited with fatal code 2 and cannot be respawned`, and nginx answers no request once every worker has ended this way.
+`nginx -t` does not run the code, so it does not find the exception.
+Rescue the errors of calls that can fail, such as a connection to Redis, and connect again in the handler that needs the connection.
+The same applies to `mruby_stream_init_worker` and `mruby_stream_init_worker_code`.
+
 The code runs outside any request.
 `Nginx.log` writes to nginx's error log here (since v2.7.1; v2.7.0 raised a `RuntimeError`).
 Request-scoped methods such as `Nginx::Request`, `Nginx::Var` and `Nginx.rputs` raise a `RuntimeError` here (since v2.7.1; in v2.7.0 they crashed the worker).
@@ -399,6 +404,9 @@ Phase:   NGX_HTTP_ACCESS_PHASE
 
 'mruby_access_handler' and 'mruby_access_handler_code' are basically for authentication and authorization.
 
+nginx skips the access phase in a subrequest, which `Nginx::Async::HTTP.sub_request`, an SSI include and `auth_request` create: neither these handlers nor `allow`, `deny` and `auth_basic` run there.
+A location that they protect answers a subrequest without the check, so do not let client input choose the location of a subrequest.
+
 ## mruby_content_handler and mruby_content_handler_code
 
 ```
@@ -521,10 +529,18 @@ The directive is only allowed in the `http` block, because nginx declares a vari
 
 ```nginx
 http {
-    mruby_variable $agent_key;
-    mruby_variable $agent_tier "free";
+    mruby_variable $agent_id "-";
+    mruby_variable $agent_tier "-";
 
-    log_format agent '$request_uri $agent_key $agent_tier';
+    log_format agent '$request_uri $status $agent_id $agent_tier';
+
+    # the API keys, each with the id for the log and the tier
+    mruby_init_code '
+      AGENTS = {
+        "<API key of agent 1>" => ["agent-1", "paid"],
+        "<API key of agent 2>" => ["agent-2", "free"],
+      }
+    ';
 
     upstream backend {
         server 127.0.0.1:8080;
@@ -534,14 +550,19 @@ http {
         access_log logs/agent.log agent;
 
         mruby_server_rewrite_handler_code '
-          v = Nginx::Var.new
-          key = Nginx::Request.new.headers_in["X-Agent-Key"].to_s
-          v.agent_key = key
-          v.agent_tier = "paid" if key.start_with?("paid-")
+          r = Nginx::Request.new
+          id, tier = AGENTS[r.headers_in["X-Agent-Key"].to_s]
+          if id
+            r.var.agent_id = id
+            r.var.agent_tier = tier
+          else
+            Nginx.return Nginx::HTTP_UNAUTHORIZED
+          end
         ';
 
         location / {
-            proxy_set_header X-Agent-Key $agent_key;
+            proxy_set_header X-Agent-Key "";
+            proxy_set_header X-Agent-Id $agent_id;
             proxy_set_header X-Agent-Tier $agent_tier;
             proxy_pass http://backend;
         }
@@ -549,7 +570,7 @@ http {
 }
 ```
 
-A request with `X-Agent-Key: paid-1` reaches the backend with `X-Agent-Key: paid-1` and `X-Agent-Tier: paid`, and its access log line is `/ paid-1 paid`. A request without the header reaches it with `X-Agent-Tier: free` and without `X-Agent-Key`, because `proxy_set_header` does not send a header whose value is empty.
+A request with the key of agent 1 reaches the backend with `X-Agent-Id: agent-1` and `X-Agent-Tier: paid`, without the key, and its access log line is `/ 200 agent-1 paid`. A request without a listed key gets 401, and its access log line is `/ 401 - -`, with the values of the declarations.
 
 ## mruby_shared_dict
 
@@ -576,18 +597,24 @@ An entry takes 112 bytes, its key and its value, rounded up by nginx's slab allo
 http {
     mruby_shared_dict budgets 1m;
 
+    # the API keys, each with the requests that it may send in a day
+    mruby_init_code '
+      DAILY_REQUESTS = { "<API key of client 1>" => 1000, "<API key of client 2>" => 5000 }
+    ';
+
     server {
         listen 8080;
 
-        # at most 1000 requests a day for each key, counted by all workers
+        # all workers count the requests of a key together
         location / {
             mruby_access_handler_code '
               key = Nginx::Request.new.headers_in["X-Api-Key"].to_s
-              if key.empty? || key.size > 64
+              limit = DAILY_REQUESTS[key]
+              if limit.nil?
                 Nginx.return Nginx::HTTP_UNAUTHORIZED
               else
                 n = Nginx::SharedDict["budgets"].incr "requests:#{key}", 1, 86400
-                Nginx.return n > 1000 ? Nginx::HTTP_TOO_MANY_REQUESTS : Nginx::DECLINED
+                Nginx.return n > limit ? Nginx::HTTP_TOO_MANY_REQUESTS : Nginx::DECLINED
               end
             ';
             proxy_pass http://127.0.0.1:8081;
@@ -596,7 +623,7 @@ http {
 }
 ```
 
-This sample counts every key that a client sends, so a client that makes up keys fills the zone, and `incr` then raises and nginx answers 500. A handler that checks the key against a list first has only as many entries as the list has keys.
+The handler checks the key against the list before it counts. If it counted every key that a client sends, a client with made-up keys would never reach the limit, and would fill the zone, after which `incr` raises and nginx answers 500.
 
 ## mruby_output_body_filter, mruby_output_body_filter_code, mruby_output_header_filter and mruby_output_header_filter_code
 
@@ -695,6 +722,10 @@ log_format llm '$remote_addr "$request" $status $mruby_event_count $mruby_event_
 server {
     location /v1/messages {
         proxy_pass https://api.anthropic.com;
+        # nginx checks the certificate of the API only with these lines
+        proxy_ssl_server_name on;
+        proxy_ssl_verify on;
+        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
         proxy_buffering off;
         proxy_set_header Accept-Encoding "";
         mruby_output_event_filter_code '

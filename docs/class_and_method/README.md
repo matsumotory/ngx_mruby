@@ -922,16 +922,17 @@ Alias for Nginx::SSL.errlogger
 Returns the port number used for the connection. 
 
 ```nginx
-
 mruby_ssl_handshake_handler_code '
   ssl = Nginx::SSL.new
-  Userdata.new.ssl_local_port = ssl.local_port
+  Nginx::SSL.log Nginx::LOG_NOTICE, "port: #{ssl.local_port}"
 ';
 
 location /local_port {
-     mruby_content_handler_code "Nginx.rputs Userdata.new.ssl_local_port.to_s";
+    mruby_content_handler_code "Nginx.rputs Nginx::Var.new.server_port";
 }
 ```
+
+A handler of a request reads the port from `$server_port`, as in the example. Do not pass it from the handshake in `Userdata`: the connections of the worker share it, so a request can read the value of another client's connection.
 
 ### Nginx::SSL#tls_version -> string
 
@@ -941,13 +942,15 @@ This is a wrapper for SSL_get_version(). See [SSL_get_version(3)](https://www.op
 ```nginx
 mruby_ssl_handshake_handler_code '
   ssl = Nginx::SSL.new
-  Userdata.new.ssl_tls_version = ssl.tls_version
+  Nginx::SSL.log Nginx::LOG_NOTICE, "TLS version: #{ssl.tls_version}"
 ';
 
 location /tls_version {
-    mruby_content_handler_code "Nginx.rputs Userdata.new.ssl_tls_version.to_s";
+    mruby_content_handler_code "Nginx.rputs Nginx::Var.new.ssl_protocol";
 }
 ```
+
+A handler of a request reads the version from `$ssl_protocol`, for the reason given under [`local_port`](#nginxssllocal_port---integer).
 
 # Nginx::Request Class
 
@@ -1286,14 +1289,9 @@ __Notice__: If you want to use the the method, you must use `mruby_enable_read_r
 ```nginx
 location /foo {
   mruby_enable_read_request_body on;          # Force reading the request body 
-  mruby_access_handler_code '
-    req = Nginx::Request.new
-    body = req.get_body                       # Get the body
-    Nginx.log Nginx::LOG_ERR, "body:#{body}"
-    Userdata.new.req_body = body              # Set the body to Userdata used in the content handler
-  ';
   mruby_content_handler_code '
-    Nginx.rputs Userdata.new.req_body
+    body = Nginx::Request.new.get_body        # Get the body of a POST or a PUT
+    Nginx.rputs body ? "#{body.bytesize} bytes" : "no body in memory"
   ';
 }
 ```
@@ -1327,6 +1325,10 @@ location /v1/messages {
         end
     ';
     proxy_pass https://api.anthropic.com;
+    # nginx checks the certificate of the API only with these lines
+    proxy_ssl_server_name on;
+    proxy_ssl_verify on;
+    proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
 }
 ```
 
@@ -1941,6 +1943,10 @@ Since v3.0.0. The code of [mruby_output_event_filter](../directives/README.md#mr
 ```nginx
 location /v1/responses {
     proxy_pass https://api.openai.com;
+    # nginx checks the certificate of the API only with these lines
+    proxy_ssl_server_name on;
+    proxy_ssl_verify on;
+    proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
     proxy_buffering off;
     mruby_output_event_filter_code '
       e = Nginx::Filter::Event.new
@@ -3506,10 +3512,12 @@ A token in it stays accepted for that time after its key was withdrawn.
 
 Sleeps in non-blocking way.
 It's currently supported in the set, post_read, server rewrite, rewrite, access and content handlers.
+nginx applies `limit_conn` and `limit_req` after the rewrite phase and before the access phase. While a handler that runs before them (`mruby_set`, post-read, server rewrite or rewrite) waits here, `limit_conn` does not count the request, and `limit_req` rejects it only after the wait. To limit how many requests of a client wait, wait in an access or content handler and set `limit_conn` for its location.
 When the sleep ends, nginx calls the handler again, which goes on with the code after the sleep, and the phase of the handler handles its result as for a handler that did not wait (since v3.0.0).
 An access handler without a result then goes on with the next access handler under `satisfy all` and allows the request under `satisfy any`; a 401 or 403 under `satisfy any` lets nginx try the next access handler; a post_read handler without a result goes on with the next phase.
 While the handler waits, nginx does not run its code again.
 When the client of an HTTP/1.x request closes the connection during the sleep, the code still goes on after it, because nginx does not read from the client while the handlers run.
+The request keeps its connection, one of the `worker_connections`, until then, so a client that sends requests and closes at once can use them up; `limit_conn` counts such a request until the sleep ends (see [Limit the requests that wait](../concepts/async.md#limit-the-requests-that-wait)).
 When nginx ends the request during the sleep, for example when `worker_shutdown_timeout` expires in a worker that shuts down, the code after the sleep does not run, `ensure` clauses included; see [Waiting without blocking](../concepts/async.md).
 On v2 the timer ended the handler with the rules of the content phase: an access or post_read handler without a result answered and then closed the connection, and a 401 or 403 under `satisfy any` ended the request (see [the release notes of v3.0.0](../releases/v3.0.0.md#an-access-or-post_read-handler-that-waits-in-nginxasyncsleep-ends-as-without-the-wait-715)).
 An `mruby_set*` handler that sleeps sets its variable when the code returns, and the request goes on, as described under [mruby_set](../directives/README.md#mruby_set-and-mruby_set_code).
@@ -3538,6 +3546,8 @@ Nginx::Async.sleep 3000    # Sleep 3000 millisec
 Sends a sub request in non-blocking way, waits for its end, and returns its response, an `Nginx::Async::HTTP::Response` with the same status, headers and body as `Nginx::Async::HTTP.last_response` (since v3.0.0; v2 returns `nil`). The location must be a String; a non-String raises `TypeError`. Without the options `method:`, `body:` and `headers:`, the subrequest is a GET with the client's request headers that carries no request body and no Content-Length, whatever the client sent, so an upstream that the subrequest's location proxies to receives neither (since v3.0.0). With one of them, it is the request that the call states; see [the options](#the-options-of-sub_request) below.
 A query given as a String that contains a CR, an LF or a NUL raises `ArgumentError` (since v3.0.0); a query given as a Hash is URL-encoded.
 It's supported in the post_read, server rewrite, rewrite, access and content handlers. In an `mruby_set*` handler it raises a `RuntimeError`, because nginx does not wait for a subrequest there: call it in a rewrite or access handler and set the variable with [Nginx::Var#set](#nginxvarsetname-value) (since v3.0.0; on v2 the request went on without waiting for the variable).
+When only the location of the request has `limit_conn` or `limit_req`, they do not bound a wait for a subrequest before the access phase, as with [Nginx::Async#sleep](#nginxasyncsleepmsec). When the location of the subrequest has the limit, its own or that of the `server` or `http` block, nginx applies it to the subrequest, and no longer to the request itself. The request goes on after a rejected subrequest; to reject it too, call `Nginx.return` with the status of `Nginx::Async::HTTP.last_response`.
+nginx does not run the access checks of the location in the subrequest, so do not take the location from client input (see [mruby_access_handler](../directives/README.md#mruby_access_handler-and-mruby_access_handler_code)).
 When the subrequest ends, nginx calls the handler again, which goes on with the code after the call, and the phase of the handler handles its result as for a handler that did not wait, as after [Nginx::Async#sleep](#nginxasyncsleepmsec); the code of the handler runs once.
 A content handler can wait for it also after `Nginx::Async.sleep` (since v3.0.0; v2.7.3 raises a `RuntimeError` there, because nginx would not finish the request after the subrequest).
 Like `Nginx::Async.sleep`, it raises a `RuntimeError` in a log handler and in
@@ -3605,7 +3615,7 @@ A mistake raises before the subrequest starts, so that nothing is sent:
 
 A subrequest whose service cannot be reached or does not answer in time raises nothing: `status` is the status that nginx ended it with, for example 502 or 504, and the body is empty.
 
-The location of the subrequest is a location like any other, and its directives apply to the request:
+The location of the subrequest is a location like any other, and its directives apply to the request, except its access checks (`allow`, `deny`, `auth_basic`, `mruby_access_handler` and the like):
 
 - `proxy_pass` sends the method, the headers and the body of the call. By default the proxy module sets `Host` to the name in `proxy_pass` and `Connection` itself, and leaves out `Keep-Alive`, `TE`, `Expect` and `Upgrade` (nginx 1.31.11 also `Proxy-Connection`, which nginx 1.30.9 sends): set another `Host` with `proxy_set_header Host`, not in `headers:`. `proxy_method`, `proxy_set_header`, `proxy_set_body`, `proxy_pass_request_headers off` and `proxy_pass_request_body off` replace or drop what the call gives.
 - `client_max_body_size` of that location (1m by default) applies to `body:`: a larger body ends the subrequest with 413.
@@ -3968,4 +3978,21 @@ When `worker_shutdown_timeout` expires in a worker that shuts down, a session wh
 ```ruby
 # sleep 3000 millisec
 Nginx::Stream::Async.sleep 3000
+```
+
+A UDP session holds one of the `worker_connections` while its code waits, and two while `proxy_pass` waits for the upstream; the HTTP connections of the worker need them too. A sender can forge the source address of a datagram, so limit the sessions of the whole server with `limit_conn`, not those of each address:
+
+```nginx
+stream {
+    limit_conn_zone $server_port zone=udp_wait:1m;
+
+    server {
+        listen 12345 udp;
+        limit_conn udp_wait 200;
+        mruby_stream_code 'Nginx::Stream::Async.sleep 100';
+        proxy_pass 127.0.0.1:12346;
+        proxy_responses 1;
+        proxy_timeout 1s;
+    }
+}
 ```

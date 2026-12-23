@@ -78,6 +78,24 @@ resume: nginx calls the handler again, which resumes the fiber; when the code en
   file, a shell command or a Redis call blocks the worker for that time
   ([Trust boundary](../security/trust-boundary.md)).
 
+## Limit the requests that wait
+
+nginx applies `limit_conn` and `limit_req` in the preaccess phase, after the
+rewrite phase and before the access phase. So their effect on a request that
+waits depends on the handler that waits:
+
+| The handler that waits | `limit_conn` | `limit_req` |
+|---|---|---|
+| `mruby_set`, post-read, server rewrite, rewrite | does not count the request while it waits | rejects the request only after the wait |
+| access, content | counts the request while it waits | rejects the request before the handler runs |
+
+When clients choose how many requests wait, wait in an access or content
+handler and set `limit_conn` for its location. nginx keeps a waiting request,
+and with it one of the `worker_connections`, until the wait ends, also when
+the client has closed the connection, and `limit_conn` counts it until then.
+When a rewrite handler has to wait, `http2_max_concurrent_streams` and
+`http3_max_concurrent_streams` limit only the requests of one connection.
+
 [Nginx::Async](../class_and_method/README.md#nginxasync-class) in the
 Ruby reference describes both methods. How ngx_mruby keeps, resumes and
 cancels the fiber of a handler is in
