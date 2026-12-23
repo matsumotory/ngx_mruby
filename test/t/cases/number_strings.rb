@@ -15,6 +15,20 @@ t.assert('number-strings', 'to_i, hex and oct give the number that the digits st
   t.assert_equal (['true'] * 14 + ['0', '0']).join(','), body
 end
 
+t.assert('number-strings', 'to_f and Float read all the characters of a String') do
+  status, body = number_strings_get('/to_f')
+  t.assert_equal 'EOF', status
+  # What to_f and what Float gives, "x" for an ArgumentError. The first group
+  # has more than 80 characters each.
+  long = [
+    %w[100000.0 100000.0], %w[7.0 7.0], %w[-7.5 -7.5], %w[1.0e-81 1.0e-81], %w[1.0e+80 1.0e+80],
+    %w[1.0e+83 1.0e+83], %w[Infinity Infinity], %w[1.5 1.5], %w[100.0 100.0], %w[100000.0 100000.0],
+    %w[100000.0 x], %w[1.0 x], %w[1.0 x],
+  ]
+  short = [%w[1.5 1.5], %w[2.5 2.5], %w[1000.0 1000.0], %w[3.0 x], %w[0.0 x], %w[0.0 26.0]]
+  t.assert_equal (long + short).map { |pair| pair.join('|') }, body.split("\n")
+end
+
 [[16, 128, 16], [8, 128, 16], [10, 512, 8]].each do |base, thousands, part|
   t.assert('number-strings', "the time of to_i(#{base}) for #{thousands}000 digits") do
     status, body = number_strings_get("/digits?#{base},#{thousands}")
