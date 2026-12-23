@@ -50,5 +50,12 @@ value =
      regexp_raised { "ab\xF0".scan(/[^a-b]+/).map(&:bytesize) }].join(' ')
   when 'nul'
     [regexp_raised { "a\0b,c\0".split(/,/).map(&:bytes) }, regexp_raised { "a\0b".split('').size }].join(' ')
+  when 'truncated-pattern'
+    # The bytes after the end of a part of a String are not a part of the
+    # expression.
+    whole = 'a' * 40 + "\xF0\x90\x8D\x88" + 'b' * 40
+    [whole[0, 41], Regexp.escape(whole[0, 41])].map do |source|
+      regexp_raised { Regexp.new(source) =~ whole }
+    end.join(' ')
   end
 Nginx.rputs value
