@@ -11,7 +11,7 @@
 # proxy_pass is another one, wherever the location writes that URL. Port 18358
 # is the gateway, with a server for each name, and 18359 stands in for the
 # servers that the locations ask. The set of keys that it answers depends on
-# the path.
+# the path, and on the name in Host.
 #
 # The script prints these lines for each SAMPLE of SAMPLES, and the lines that
 # private_nginx describes:
@@ -21,6 +21,13 @@
 #                   whose issuer publishes the key b, at another path of the
 #                   same host, with a token of b; and one to that server with a
 #                   token that a signed in the name of the issuer of b
+#   SAMPLE.host     what two requests got from a server with a wildcard name,
+#                   which sends the Host of the client's request to its own
+#                   services: the first with another name in Host and a token
+#                   of the key that the issuer gives for such a name, the
+#                   second with a token of a
+#   SAMPLE.host_asked  the Host and the X-Forwarded-For of the requests that
+#                   the issuer got for these two
 
 require 'json'
 require_relative '_private_nginx'
@@ -37,7 +44,7 @@ SAMPLES = {
 }.freeze
 
 ISSUER = 'https://auth.example.com'
-KEYS = %w[a b].map { |name| [name, SignatureTokens::Key.new('P-256', "key-#{name}")] }.to_h
+KEYS = %w[a b other].map { |name| [name, SignatureTokens::Key.new('P-256', "key-#{name}")] }.to_h
 
 def sample_file(sample)
   File.read(File.expand_path("../../conf/conf.d/#{SAMPLES.fetch(sample)[0]}", __dir__))
@@ -54,12 +61,13 @@ end
 
 # A server of the gateway with the location of the sample. / answers the
 # subject of the token that comes with the request, or the reason why it is
-# refused.
-def key_server(sample, name, path)
+# refused, with the rules and the dictionary of the name of the server.
+def key_server(sample, name, path, server_name = "#{name}.test", more = '')
   <<~CONF
     server {
         listen 127.0.0.1:18358;
-        server_name #{name};
+        server_name #{server_name};
+        #{more}
     #{sample_location(sample, path)}
         location / {
             mruby_content_handler_code '
@@ -84,7 +92,7 @@ def key_rules(sample, name, issuer)
   RUBY
 end
 
-def set(name)
+def key_set(name)
   JSON.generate('keys' => [KEYS.fetch(name).jwk])
 end
 
@@ -95,28 +103,37 @@ def token(key, issuer = ISSUER)
 end
 
 servers = []
-rules = []
+rules = {}
 SAMPLES.each_key do |sample|
   %w[a b].each do |key|
-    servers << key_server(sample, "#{key}.#{sample}.test", "/#{sample}/#{key}")
-    rules << key_rules(sample, "#{key}.#{sample}.test", "#{ISSUER}/#{key}")
+    servers << key_server(sample, "#{key}.#{sample}", "/#{sample}/#{key}")
+    rules["#{key}.#{sample}"] = key_rules(sample, "#{key}.#{sample}", "#{ISSUER}/#{key}")
   end
+  servers << key_server(sample, "host.#{sample}", "/#{sample}/host/a", "*.host.#{sample}.test",
+                        'proxy_set_header Host $host; proxy_set_header X-Forwarded-For $remote_addr;')
+  rules["host.#{sample}"] = key_rules(sample, "host.#{sample}", ISSUER)
 end
 
 blocks = <<~CONF
   http {
-      access_log off;
-      #{servers.map { |server| "mruby_shared_dict #{server[/server_name (\S+);/, 1]} 256k;" }.join("\n    ")}
+      log_format asked '$uri $http_host $http_x_forwarded_for';
+      #{rules.keys.map { |name| "mruby_shared_dict #{name} 256k;" }.join("\n    ")}
       #{SAMPLES.keys.map { |sample| sample_file(sample)[/^proxy_cache_path .*;$/] }.join("\n    ")}
       mruby_init_code '
         TOKENS = {}
-        #{rules.join}
+        #{rules.values.join}
       ';
   #{servers.join}
+      access_log asked.log asked;
+      server {
+          listen 127.0.0.1:18359 default_server;
+          location ~ /a$ { return 200 '#{key_set('a')}'; }
+          location ~ /b$ { return 200 '#{key_set('b')}'; }
+      }
       server {
           listen 127.0.0.1:18359;
-          location ~ /a$ { return 200 '#{set('a')}'; }
-          location ~ /b$ { return 200 '#{set('b')}'; }
+          server_name *.test;
+          return 200 '#{key_set('other')}';
       }
   }
 CONF
@@ -137,5 +154,15 @@ private_nginx('key_locations', blocks) do |nginx, result|
       get.call("b.#{sample}.test", '/', token('b', "#{ISSUER}/b")),
       get.call("b.#{sample}.test", '/', token('a', "#{ISSUER}/b")),
     ].join(', ')
+    result["#{sample}.host"] = [
+      get.call("other.host.#{sample}.test", '/', token('other')),
+      get.call("www.host.#{sample}.test", '/', token('a')),
+    ].join(', ')
   end
+end
+
+# nginx has ended, so its access log is complete.
+asked = File.read(File.join(ENV.fetch('NGINX_INSTALL_DIR'), 'private_nginx', 'key_locations', 'asked.log'))
+SAMPLES.each_key do |sample|
+  puts "#{sample}.host_asked=#{asked.scan(%r{^/#{sample}/host/a (.*)$}).join(', ')}"
 end

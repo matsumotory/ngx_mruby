@@ -21,6 +21,13 @@ samples.each do |sample|
   end
 end
 
+samples.each do |sample|
+  t.assert('key locations: Host', "#{sample}: the issuer gets its own name in Host, and not the one of the client's request") do
+    t.assert_equal 'unknown_key, user of a', locations["#{sample}.host"]
+    t.assert_equal '127.0.0.1:18359 -', locations["#{sample}.host_asked"]
+  end
+end
+
 t.assert('key locations', 'nginx stays until it is stopped') do
   t.assert_nil locations['error']
   t.assert_nil locations['sanitizer']
