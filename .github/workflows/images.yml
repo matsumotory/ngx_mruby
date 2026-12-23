@@ -17,7 +17,8 @@ name: images
 #   ("The GitHub release" in docs/releases/README.md): every cell, pushed
 #   with the tags <version>-nginx<nginx> and <version>-nginx<nginx>-alpine;
 #   for the newest 3.x release without a pre-release part also mainline,
-#   latest, stable, mainline-alpine, alpine and stable-alpine;
+#   latest, stable, mainline-alpine, alpine and stable-alpine (the job
+#   manifest reads which release that is);
 # - "Run workflow" on a tag: the same for the lines and libcs of the
 #   inputs, to rebuild the images of a release on a new base image; with
 #   the input publish off, or on a branch, it builds and checks only;
@@ -83,8 +84,6 @@ jobs:
   # - version: the tag without its v, or on a branch MODULE_VERSION of
   #   src/http/ngx_http_mruby_module.h with -dev;
   # - publish: "true" on a tag pushed, or run with the input publish;
-  # - moving: "true" when publish is and the tag is the newest 3.x release
-  #   without a pre-release part: the tags that move go to its images;
   # - matrix: one cell per nginx version, libc and architecture, with the
   #   base image by its digest, the runner and the tag of the image.
   plan:
@@ -94,13 +93,10 @@ jobs:
     outputs:
       version: ${{ steps.plan.outputs.version }}
       publish: ${{ steps.plan.outputs.publish }}
-      moving: ${{ steps.plan.outputs.moving }}
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
-      # The tags, to tell the newest 3.x release.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
       - name: Decide the version, the cells and whether to publish
         id: plan
@@ -135,11 +131,6 @@ jobs:
             fi
           elif [ "${INPUT_PUBLISH:-}" = true ]; then
             echo "::notice title=plan::a run on a branch builds and checks, and publishes nothing"
-          fi
-          newest=$(git tag -l 'v3.*' | grep -v -- '-' | sort -V | tail -n 1 || true)
-          moving=false
-          if [ "${publish}" = true ] && [ "${REF_NAME}" = "${newest}" ]; then
-            moving=true
           fi
           lines=${INPUT_LINES:-mainline stable}
           libcs=${INPUT_LIBCS:-debian alpine}
@@ -176,12 +167,11 @@ jobs:
             done
           done
           matrix=$(printf '%s\n' "${cells[@]}" | jq -sc '{include: .}')
-          echo "version ${version}, publish ${publish}, moving ${moving} (newest 3.x release: ${newest:-none})"
+          echo "version ${version}, publish ${publish}"
           echo "${matrix}" | jq .
           {
             echo "version=${version}"
             echo "publish=${publish}"
-            echo "moving=${moving}"
             echo "matrix=${matrix}"
           } >> "${GITHUB_OUTPUT}"
 
@@ -369,6 +359,10 @@ jobs:
           read -r _ _ _ digest < "out/${CELL}.digest"
           skopeo copy --preserve-digests "oci-archive:out/image.tar" "docker://${IMAGE}@${digest}"
           echo "digest=${digest}" >> "${GITHUB_OUTPUT}"
+    concurrency:
+      group: images-tags-that-move
+      cancel-in-progress: false
+      queue: max
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ${{ env.IMAGE }}
@@ -383,10 +377,18 @@ jobs:
           push-to-registry: true
           create-storage-record: false
 
-  # Writes a manifest list of the two architectures for each tag, moves
-  # the tags that move when the plan says so, and attests the provenance of
-  # each list.
+  # Writes a manifest list of the two architectures for each tag, and on the
+  # newest 3.x release without a pre-release part also moves the tags that
+  # move. Runs of two tags can overlap (a rebuild of a release, or its
+  # failed run that is run again, while the next one is published), so the
+  # newest release is read here and not in plan, and these jobs of all tags
+  # run one after another: a run that reads the tags after a newer release
+  # leaves them, and one that read them before has moved them by the time
+  # that the run of the newer release does.
   manifest:
+          tags=$(gh api "repos/${REPO}/git/matching-refs/tags/v3." --paginate --jq '.[].ref')
+          newest=$(sed 's|^refs/tags/||' <<< "${tags}" | { grep -v -- '-' || true; } | sort -V | tail -n 1)
+          echo "the newest 3.x release without a pre-release part: ${newest:-none}"
     needs: [plan, publish]
     if: needs.plan.outputs.publish == 'true' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
@@ -405,10 +407,12 @@ jobs:
           path: images/
       - name: Write the manifest lists and the tags
         id: lists
+              # .github/scripts/image_rebuilds.sh has the same names.
         env:
           GH_TOKEN: ${{ github.token }}
           ACTOR: ${{ github.actor }}
-          MOVING: ${{ needs.plan.outputs.moving }}
+          REPO: ${{ github.repository }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           printf '%s' "${GH_TOKEN}" | docker login ghcr.io -u "${ACTOR}" --password-stdin
@@ -427,7 +431,7 @@ jobs:
               exit 1
             fi
             create_args=(-t "${IMAGE}:${tag}")
-            if [ "${MOVING}" = true ]; then
+            if [ "${REF_NAME}" = "${newest}" ]; then
               # The tags that move, named as the official image names them.
               case "${line}-${libc}" in
                 mainline-debian) create_args+=(-t "${IMAGE}:mainline" -t "${IMAGE}:latest") ;;
