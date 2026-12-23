@@ -139,6 +139,9 @@ typedef struct {
   // in the server configuration of an upstream {} block: the peer.init that
   // ngx_http_mruby_upstream_peer_hook replaced, set when it does
   ngx_http_upstream_init_peer_pt upstream_peer_init;
+  // the largest client_max_body_size of the server and its locations, 0 when
+  // one of them has no limit (ngx_http_mruby_merge_max_body_size)
+  off_t max_body_size;
 } ngx_http_mruby_srv_conf_t;
 
 // $request_body and $request_body_file

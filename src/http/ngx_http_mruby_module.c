@@ -384,6 +384,7 @@ static void *ngx_http_mruby_create_srv_conf(ngx_conf_t *cf)
   mscf->ssl_handshake_code = NGX_CONF_UNSET_PTR;
   mscf->ssl_handshake_inline_code = NGX_CONF_UNSET_PTR;
   mscf->server_config_inline_code = NGX_CONF_UNSET_PTR;
+  mscf->max_body_size = NGX_CONF_UNSET;
 
   cln->handler = ngx_http_mruby_srv_conf_cleanup;
   cln->data = mscf;
@@ -495,6 +496,28 @@ static void *ngx_http_mruby_create_loc_conf(ngx_conf_t *cf)
 }
 
 /*
+ * Keeps the largest client_max_body_size that a request to the server can
+ * meet when nginx selects its location, for
+ * ngx_http_mruby_request_body_too_large. nginx merges the server first and
+ * then each location, with the core module before this one. A request gets to
+ * a named location only from another one, whose limit it has passed, and the
+ * block of an "if" or a "limit_except" has the limit of its location.
+ */
+static void ngx_http_mruby_merge_max_body_size(ngx_conf_t *cf)
+{
+  ngx_http_core_loc_conf_t *clcf = ngx_http_conf_get_module_loc_conf(cf, ngx_http_core_module);
+  ngx_http_mruby_srv_conf_t *mscf = ngx_http_conf_get_module_srv_conf(cf, ngx_http_mruby_module);
+
+  if (clcf->named || clcf->noname || mscf->max_body_size == 0) {
+    return;
+  }
+
+  if (clcf->client_max_body_size == 0 || clcf->client_max_body_size > mscf->max_body_size) {
+    mscf->max_body_size = clcf->client_max_body_size;
+  }
+}
+
+/*
  * Whether the location that nginx merges now has a proxy_pass with a fixed
  * upstream. The configuration of the proxy module starts with the one of its
  * upstream. The module is looked up by its name, because nginx can be built
@@ -596,6 +619,7 @@ static char *ngx_http_mruby_merge_loc_conf(ngx_conf_t *cf, void *parent, void *c
   ngx_conf_merge_value(conf->cached, prev->cached, 0);
   ngx_conf_merge_value(conf->add_handler, prev->add_handler, 0);
   ngx_conf_merge_value(conf->enable_read_request_body, prev->enable_read_request_body, 0);
+  ngx_http_mruby_merge_max_body_size(cf);
   ngx_conf_merge_msec_value(conf->upstream_first_byte_timeout, prev->upstream_first_byte_timeout, 0);
   ngx_http_mruby_merge_uri_prefix(cf, prev, conf);
 
@@ -1037,6 +1061,35 @@ static const char *ngx_mrb_request_body_kind_name(ngx_http_mruby_handler_kind_t 
 }
 
 /*
+ * Whether the body that a post-read or a server rewrite handler is about to
+ * read is larger than client_max_body_size allows. nginx compares the
+ * Content-Length with the limit of the location when it selects one, which is
+ * after these handlers, and ngx_http_read_client_request_body does not compare
+ * it, so this is done before the read, as for nginx's client_body_early_read.
+ * The location is not known yet: the limit is the largest one of the server
+ * and its locations. nginx compares a body without a Content-Length (chunked,
+ * HTTP/2 or HTTP/3) with the limit of the server while it reads it.
+ */
+static ngx_flag_t ngx_http_mruby_request_body_too_large(ngx_http_request_t *r, ngx_http_mruby_handler_kind_t kind)
+{
+  ngx_http_mruby_srv_conf_t *mscf;
+
+  if (kind != NGX_HTTP_MRUBY_HANDLER_POST_READ && kind != NGX_HTTP_MRUBY_HANDLER_SERVER_REWRITE) {
+    return 0;
+  }
+
+  // nginx reads no body here: a subrequest, or a body that was read or
+  // discarded already
+  if (r != r->main || r->request_body != NULL || r->discard_body) {
+    return 0;
+  }
+
+  mscf = ngx_http_get_module_srv_conf(r, ngx_http_mruby_module);
+
+  return mscf->max_body_size > 0 && r->headers_in.content_length_n > mscf->max_body_size;
+}
+
+/*
  * Whether ngx_http_read_client_request_body would call its post handler
  * before it returns, so that no read stays running after the call. These are
  * its paths that complete at once: a subrequest; a body that was already
@@ -1262,6 +1315,15 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
                   MODULE_NAME, __func__, __LINE__, ngx_mrb_request_body_kind_name(kind));
   } else if (mlcf->enable_read_request_body && !ctx->read_request_body_done) {
     ngx_int_t rc;
+
+    if (ngx_http_mruby_request_body_too_large(r, kind)) {
+      // as nginx does when it selects the location
+      ngx_log_error(NGX_LOG_ERR, r->connection->log, 0, "client intended to send too large body: %O bytes",
+                    r->headers_in.content_length_n);
+      r->expect_tested = 1;
+      (void)ngx_http_discard_request_body(r);
+      return NGX_HTTP_REQUEST_ENTITY_TOO_LARGE;
+    }
 
     r->request_body_in_single_buf = 1;
     r->request_body_in_persistent_file = 1;
