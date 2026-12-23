@@ -25,11 +25,26 @@ typedef struct {
   struct http_parser_settings settings;
   int was_header_value;
   mrb_value instance;
+  /* the chunks of the body so far */
+  char *chunks;
+  size_t chunks_len;
+  size_t chunks_capa;
 } mrb_http_parser_context;
+
+static void
+http_parser_context_clear_chunks(mrb_http_parser_context *context)
+{
+  free(context->chunks);
+  context->chunks = NULL;
+  context->chunks_len = context->chunks_capa = 0;
+}
 
 static void
 http_parser_context_free(mrb_state *mrb, void *p)
 {
+  if (p != NULL) {
+    http_parser_context_clear_chunks((mrb_http_parser_context*) p);
+  }
   free(p);
 }
 
@@ -132,6 +147,29 @@ parser_settings_on_headers_complete(http_parser* parser)
   return 0;
 }
 
+/* Appends a chunk to those before it, in a buffer that doubles. mrb_str_cat
+   doubles the String as well, but raises when the double is longer than a String
+   can be, which a body of half that length already meets. */
+static void
+http_parser_context_append_chunk(mrb_state *mrb, mrb_http_parser_context *context, const char *p, size_t len)
+{
+  size_t total = context->chunks_len + len;
+
+  if (total > context->chunks_capa) {
+    char *chunks;
+    /* raises when no String can hold the body */
+    mrb_str_new_capa(mrb, (mrb_int) total);
+    chunks = (char*) realloc(context->chunks, total * 2);
+    if (chunks == NULL) {
+      mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory for the body");
+    }
+    context->chunks = chunks;
+    context->chunks_capa = total * 2;
+  }
+  memcpy(context->chunks + context->chunks_len, p, len);
+  context->chunks_len = total;
+}
+
 static int
 parser_settings_on_body(http_parser *parser, const char *p, size_t len)
 {
@@ -142,11 +180,8 @@ parser_settings_on_body(http_parser *parser, const char *p, size_t len)
   int ai = mrb_gc_arena_save(mrb);
   OBJECT_SET(mrb, c, "body", mrb_str_new(mrb, p, len));
 
-  if (mrb_nil_p(OBJECT_GET(mrb, c, "chunked_body"))) {
-    OBJECT_SET(mrb, c, "chunked_body", OBJECT_GET(mrb, c, "body"));
-  }
-  else {
-    OBJECT_SET(mrb, c, "chunked_body", mrb_str_plus(mrb, OBJECT_GET(mrb, c, "chunked_body"), OBJECT_GET(mrb, c, "body")));
+  if (parser->flags & F_CHUNKED) {
+    http_parser_context_append_chunk(mrb, context, p, len);
   }
   mrb_gc_arena_restore(mrb, ai);
   return 0;
@@ -225,8 +260,9 @@ parser_settings_on_message_complete(http_parser* parser)
   if (!mrb_nil_p(OBJECT_GET(mrb, c, "chunked_content_length"))) {
     OBJECT_SET(mrb, c, "content_length", OBJECT_GET(mrb, c, "chunked_content_length"));
     OBJECT_SET(mrb, c, "chunked?", mrb_bool_value(TRUE));
-    if (!mrb_nil_p(OBJECT_GET(mrb, c, "chunked_body"))) {
-      OBJECT_SET(mrb, c, "body", OBJECT_GET(mrb, c, "chunked_body"));
+    if (context->chunks_len > 0) {
+      OBJECT_SET(mrb, c, "body", mrb_str_new(mrb, context->chunks, context->chunks_len));
+      http_parser_context_clear_chunks(context);
     }
   }
   else {
@@ -324,6 +360,7 @@ _http_parser_parse(mrb_state *mrb, mrb_value self, int type)
   context->was_header_value = TRUE;
   /* a message without a URL has no parts of one, whatever was parsed before */
   memset(&context->handle, 0, sizeof(context->handle));
+  http_parser_context_clear_chunks(context);
 
   http_parser_init(&context->parser, type);
 
