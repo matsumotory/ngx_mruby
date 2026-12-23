@@ -37,6 +37,9 @@ typedef struct {
   ngx_http_upstream_init_pt original_init_upstream;
   ngx_http_upstream_init_peer_pt original_init_peer;
 
+  /* a request gets only a connection of its own location */
+  ngx_uint_t local;
+
 } __ngx_http_upstream_keepalive_srv_conf_t;
 
 typedef struct {
@@ -66,6 +69,10 @@ typedef struct {
   socklen_t socklen;
   u_char sockaddr[NGX_SOCKADDRLEN];
 
+  /* the proxy_pass (or grpc_pass and the like) of the location that opened the
+   * connection, with its TLS settings and its version of HTTP */
+  ngx_http_upstream_conf_t *tag;
+
 } __ngx_http_upstream_keepalive_cache_t;
 
 static ngx_int_t __ngx_http_upstream_init_keepalive_peer(ngx_http_request_t *r, ngx_http_upstream_srv_conf_t *us);
@@ -87,7 +94,7 @@ static char *__ngx_http_upstream_keepalive(ngx_conf_t *cf, ngx_command_t *cmd, v
 
 static ngx_command_t __ngx_http_upstream_keepalive_commands[] = {
 
-    {ngx_string("mruby_upstream_keepalive"), NGX_HTTP_UPS_CONF | NGX_CONF_TAKE1, __ngx_http_upstream_keepalive,
+    {ngx_string("mruby_upstream_keepalive"), NGX_HTTP_UPS_CONF | NGX_CONF_TAKE12, __ngx_http_upstream_keepalive,
      NGX_HTTP_SRV_CONF_OFFSET, 0, NULL},
 
     ngx_null_command};
@@ -235,6 +242,10 @@ static ngx_int_t __ngx_http_upstream_get_keepalive_peer(ngx_peer_connection_t *p
     item = ngx_queue_data(q, __ngx_http_upstream_keepalive_cache_t, queue);
     c = item->connection;
 
+    if (kp->conf->local && item->tag != kp->upstream->conf) {
+      continue;
+    }
+
     if (ngx_memn2cmp((u_char *)&item->sockaddr, (u_char *)pc->sockaddr, item->socklen, pc->socklen) == 0) {
       ngx_queue_remove(q);
       ngx_queue_insert_head(&kp->conf->free, q);
@@ -325,6 +336,7 @@ static void __ngx_http_upstream_free_keepalive_peer(ngx_peer_connection_t *pc, v
   }
 
   item->connection = c;
+  item->tag = u->conf;
   ngx_queue_insert_head(&kp->conf->cache, q);
 
   pc->connection = NULL;
@@ -470,6 +482,7 @@ void *__ngx_http_upstream_keepalive_create_conf(ngx_conf_t *cf)
    */
 
   conf->max_cached = 1;
+  conf->local = 1;
 
   return conf;
 }
@@ -505,6 +518,14 @@ static char *__ngx_http_upstream_keepalive(ngx_conf_t *cf, ngx_command_t *cmd, v
   }
 
   kcf->max_cached = n;
+
+  if (cf->args->nelts == 3) {
+    if (ngx_strcmp(value[2].data, "shared") != 0) {
+      ngx_conf_log_error(NGX_LOG_EMERG, cf, 0, "invalid parameter \"%V\"", &value[2]);
+      return NGX_CONF_ERROR;
+    }
+    kcf->local = 0;
+  }
 
   return NGX_CONF_OK;
 }
