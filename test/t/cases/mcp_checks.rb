@@ -421,4 +421,48 @@ t.assert('mcp checks: cache', 'a tools/list whose cursor is not a String is not 
   t.assert_equal 2, checks_count(server, 'tools/list')
 end
 
+# What the gateway does for each value of a request or a tool has a bound:
+# the names of up to 1000 values are sorted for the comparison of repeated
+# calls, and a tool has up to 64 marks.
+def checks_repeated(principal, arguments, body = nil)
+  options = { path: '/repeat', headers: { 'X-Principal' => principal } }
+  res = body ? checks_post('repeats', 'tools/call', body, name: 'search', **options) : checks_call('repeats', 'search', arguments, **options)
+  checks_refusal(res)[0, 2]
+end
+
+t.assert('mcp checks: repeated calls', 'arguments of up to 1000 values are compared in any order, and larger ones as they are') do
+  left = 60 - Time.now.to_i % 60
+  sleep(left + 1) if left < 40
+  # 997 values in names, one Array, and its two values
+  names = (0...997).map { |i| ["n#{i}", i] }
+  [
+    ['sorted', names + [['list', [1, 2]]], [429, -31002]],
+    ['as they are', names + [['list', [1, 2, 3]]], [200]],
+  ].each do |principal, pairs, reordered|
+    t.assert_equal [200], checks_repeated(principal, pairs.to_h)
+    t.assert_equal reordered, checks_repeated(principal, pairs.reverse.to_h)
+    t.assert_equal [429, -31002], checks_repeated(principal, pairs.to_h)
+  end
+end
+
+t.assert('mcp checks: repeated calls', 'arguments that cannot be compared are refused') do
+  ['{"a":1,"a":2}', '{"a":1e999}'].each do |arguments|
+    body = NAMES_CALL.sub(/"arguments":\{.*?\}/) { "\"arguments\":#{arguments}" }
+    t.assert_equal [400, -32700], checks_repeated('unread', nil, body)
+  end
+end
+
+t.assert('mcp checks: tools', 'a tool with more than 64 marks is not valid') do
+  marked = lambda do |count|
+    properties = (1..count).map { |i| ["p#{i}", { 'type' => 'string', 'x-mcp-header' => "P#{i}" }] }.to_h
+    { 'name' => "marks-#{count}", 'inputSchema' => { 'type' => 'object', 'properties' => properties } }
+  end
+  checks_set('list marks', checks_tools(marked.call(64), marked.call(65)))
+  t.assert_equal 200, checks_list('marks', path: '/pin')[:status]
+  t.assert_equal [200], checks_refusal(checks_call('marks', 'marks-64', { 'p1' => 'a' }, path: '/pin', headers: { 'Mcp-Param-P1' => 'a' }))
+  t.assert_equal [400, -32020, 'Header mismatch: the header Mcp-Param-P64 is missing'],
+                 checks_refusal(checks_call('marks', 'marks-64', { 'p64' => 'a' }, path: '/pin'))
+  t.assert_equal [403, -31007, 'The definition of the tool is not valid'], checks_refusal(checks_call('marks', 'marks-65', path: '/pin'))
+end
+
 t.report
