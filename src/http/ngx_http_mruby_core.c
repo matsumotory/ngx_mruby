@@ -186,6 +186,39 @@ static void ngx_mrb_discard_unread_body(ngx_http_request_t *r)
 }
 
 /*
+ * Ends the output of a handler whose response a header filter replaced while
+ * nginx sent the header, as the filter that reads If-Match does with a 412
+ * (ngx_http_filter_finalize_request, which marks the request and clears the
+ * module contexts). uri_changes is that of the request before the header.
+ *
+ * nginx's own handlers return the error of ngx_http_send_header there, and
+ * nginx closes the connection at once. That loses what nginx has not written
+ * yet, for a client that takes the response slowly. So the request ends as
+ * after the response of the handler, and the connection closes when all of it
+ * is written. The mark would make ngx_http_finalize_request close it at once
+ * as well, TLS without a close_notify alert and the stream of HTTP/3 with a
+ * reset. The realip module looks for the address of the client in the request
+ * once the contexts are cleared: r->internal tells it to, as after an internal
+ * redirect.
+ *
+ * When error_page sent the request to another location, nginx has ended the
+ * request there, or it goes on there. The handler returns the error then, as
+ * nginx's own handlers do.
+ */
+static ngx_int_t ngx_mrb_end_replaced_response(ngx_http_request_t *r, ngx_uint_t uri_changes)
+{
+  if (r->uri_changes != uri_changes) {
+    return NGX_ERROR;
+  }
+
+  r->filter_finalize = 0;
+  r->internal = 1;
+  r->keepalive = 0;
+
+  return NGX_OK;
+}
+
+/*
  * Answers a content handler that ended without output and set no status, 200
  * or another status below 300 that nginx does not answer by itself, as
  * nginx's "return 200;" does (ngx_http_send_response): with that status, 200
@@ -208,6 +241,8 @@ static void ngx_mrb_discard_unread_body(ngx_http_request_t *r)
 static ngx_int_t ngx_mrb_send_empty_body(ngx_http_request_t *r)
 {
   ngx_int_t rc;
+  ngx_uint_t uri_changes = r->uri_changes;
+  ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
   ngx_buf_t *b;
   ngx_chain_t out;
 
@@ -237,8 +272,8 @@ static ngx_int_t ngx_mrb_send_empty_body(ngx_http_request_t *r)
   }
 
   // a header filter sent another response (see ngx_mrb_finalize_rputs)
-  if (rc == NGX_ERROR && r->filter_finalize) {
-    return NGX_ERROR;
+  if (r->filter_finalize && ngx_http_get_module_ctx(r, ngx_http_mruby_module) != ctx) {
+    return ngx_mrb_end_replaced_response(r, uri_changes);
   }
 
   if (rc == NGX_ERROR || rc > NGX_OK || r->header_only) {
@@ -305,8 +340,9 @@ ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ct
 {
   ngx_int_t rc = NGX_OK;
   ngx_mrb_rputs_chain_list_t *chain;
-  ngx_flag_t redirected;
+  ngx_flag_t redirected, replaced;
   ngx_int_t output_status;
+  ngx_uint_t uri_changes;
   ngx_http_mruby_ctx_t *next = NULL;
 
   chain = ctx->rputs_chain;
@@ -427,6 +463,7 @@ ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ct
     if (kind != NGX_HTTP_MRUBY_HANDLER_BODY_FILTER) {
       ngx_mrb_rputs_chain_count(r, chain);
     }
+    uri_changes = r->uri_changes;
     rc = ngx_http_send_header(r);
 
     // A header filter can refuse the response while it sends the header,
@@ -443,15 +480,21 @@ ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ct
       return rc;
     }
 
+    // the response of a header filter took the place of this one: the module
+    // contexts, that of the handler included, are cleared
+    replaced = r->filter_finalize && ngx_http_get_module_ctx(r, ngx_http_mruby_module) != ctx;
+
     // A HEAD request must receive the headers only; nginx sets r->header_only.
     // Do not send the body chain for it, as nginx's own content handlers skip
     // the body after ngx_http_send_header when r->header_only is set. The
     // headers, Content-Length included, are already set, so the HEAD response
-    // still reports the length the body would have had. The body is skipped as
-    // well when a header filter already sent another response as it ran in
-    // ngx_http_send_header (r->header_sent is set and send_header returned an
-    // error), so this handler's body does not follow it.
-    if (ctx->phase != NGX_HTTP_MRUBY_FILTER_PROCESS && !r->header_only && rc != NGX_ERROR && rc <= NGX_OK) {
+    // still reports the length the body would have had. The body does not
+    // follow another response either: that of a header filter, for which
+    // ngx_http_send_header returns NGX_AGAIN while nginx has not written all
+    // of it, or one that an earlier handler sent, for which it returns an
+    // error.
+    if (ctx->phase != NGX_HTTP_MRUBY_FILTER_PROCESS && !r->header_only && !replaced && rc != NGX_ERROR &&
+        rc <= NGX_OK) {
       ngx_http_output_filter(r, chain->out);
     }
 
@@ -485,11 +528,7 @@ ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ct
 
     ngx_http_set_ctx(r, next, ngx_http_mruby_module);
 
-    // When a header filter sent another response, the phase gets the error, as
-    // from nginx's own handlers: after NGX_OK, ngx_http_finalize_request would
-    // mark the connection as failed, and nginx would end the stream of HTTP/3
-    // with a reset and TLS without a close_notify alert.
-    if (rc == NGX_ERROR && r->filter_finalize) {
+    if (replaced && ngx_mrb_end_replaced_response(r, uri_changes) != NGX_OK) {
       return NGX_ERROR;
     }
 
