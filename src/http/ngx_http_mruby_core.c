@@ -254,10 +254,8 @@ static ngx_int_t ngx_mrb_send_empty_body(ngx_http_request_t *r)
  * Makes the output of Nginx.rputs in chain the body that Content-Length
  * describes. A handler that ends without sending its output takes the length
  * back with ngx_mrb_rputs_chain_uncount, because something else makes the
- * response: an error page, a module of nginx or the target of a redirect. The
- * chain of a handler that let the request go on stays in the module context
- * for the next mruby handler of the request, which sends it with its own
- * output and counts it again.
+ * response: an error page, a module of nginx, the target of a redirect or a
+ * later handler of the request, which does not send it either.
  */
 void ngx_mrb_rputs_chain_count(ngx_http_request_t *r, ngx_mrb_rputs_chain_list_t *chain)
 {
@@ -316,12 +314,9 @@ ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ct
   // output marks the last buffer and is in r->headers_out.status; without
   // it, the status that the handler that ends set before the output, from
   // the record of its run (decision 6 of docs/proposals/core-alpha1.md), 0
-  // for none. Neither r->headers_out.status nor the chain is read for the
-  // second case: the first can hold a status that an earlier handler or
-  // nginx stored, or a 200 that Nginx.return answered with 500 for a handler
-  // that had no output yet, and a chain that an earlier handler left in the
-  // module context (output followed by Nginx::DECLINED) gets the output of
-  // the next handler, whose status is its own.
+  // for none. r->headers_out.status is not read for the second case: it can
+  // hold a status that an earlier handler or nginx stored, or a 200 that
+  // Nginx.return answered with 500 for a handler that had no output yet.
   output_status = chain == NULL ? 0 : (*chain->last)->buf->last_buf ? (ngx_int_t)r->headers_out.status : status;
 
   // Without a result of its own, a handler whose request was sent elsewhere
@@ -364,9 +359,14 @@ ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ct
     }
   } else if (has_result && result < 0 && (*chain->last)->buf->last_buf) {
     // a return code such as Nginx::DECLINED after the output (it marked the
-    // last buffer): the output is not sent, and the phase gets the code, as
-    // before. A code before the output does not apply to it.
+    // last buffer): the output is not sent, neither here nor by a later
+    // handler of the request, and the phase gets the code. A code before the
+    // output does not apply to it. The chain that a body filter finds is the
+    // output that it runs on.
     ngx_mrb_rputs_chain_uncount(r, chain);
+    if (kind != NGX_HTTP_MRUBY_HANDLER_BODY_FILTER) {
+      ctx->rputs_chain = NULL;
+    }
     rc = result;
   } else if (output_status == NGX_HTTP_CLOSE && ngx_mrb_handler_sends_output(r, ctx, kind)) {
     // Nginx::HTTP_CLOSE with the output, before or after it (decision 7 of

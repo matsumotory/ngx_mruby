@@ -170,11 +170,10 @@ t.assert('ngx_mruby - body with status', 'a subrequest that sets 202 before its 
   t.assert_equal 'status:202 body:sub accepted', body
 end
 
-# Only the handler that ends decides the status of the output. An access
-# handler that set 403 before its output and then returned
-# Nginx::DECLINED leaves its rputs chain in the module context, and the
-# content handler's output is appended to it (the earlier output "a-"
-# reaching the response is older behavior that these cases do not pin).
+# Only the handler that ends decides the status of the output, also after an
+# access handler that set 403 before its output and then returned
+# Nginx::DECLINED. (The output "a-" of that handler is not sent, see
+# /dropped/declined_text in response_framing.rb.)
 t.assert('ngx_mruby - body with status', 'a status that an earlier handler set before its output and then declined does not apply to the next handler\'s output') do
   status, line, _headers, body = body_with_status_request('GET', '/earlier_status_declined')
   t.assert_equal 'EOF', status
