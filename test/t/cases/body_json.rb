@@ -244,6 +244,24 @@ t.assert('body_json', 'reject_case_variants: true refuses another case of a name
                   json_s('b'), json_s('t'), 'NilClass:nil'], lines
 end
 
+t.assert('body_json', 'reject_case_variants: true refuses a name that continues the name of the path after a NUL, and other forms of i') do
+  [
+    ['{"model":"a","model\\u0000":"b"}', ['model']],
+    ['{"MODEL\\u0000x":"b"}', ['model']],
+    ["{\"model\\u0000#{'x' * 300}\":\"b\",\"model\":\"a\"}", ['model']],
+    ["{\"p\":{\"name\\u0000#{'x' * 300}\":1}}", %w[p name]],
+    ["{\"p\":{\"l\u0131st\":1,\"list\":2}}", %w[p list]],
+    ["{\"L\u0130ST\":1}", ['list']],
+  ].each do |body, path|
+    code, lines = body_json('/read', body, [path], 'X-Reject-Variants' => '1')
+    t.assert_equal [body, 200, [json_variant(path.last)]], [body, code, lines]
+  end
+  body = '{"model":"a","\\u0000model":1,"mode\\u0000l":2,"nodel":3}'
+  t.assert_equal [200, [json_s('a')]], body_json('/read', body, [['model']], 'X-Reject-Variants' => '1')
+  # without the option, the names are compared as they are
+  t.assert_equal [200, [json_s('a')]], body_json('/read', '{"model":"a","model\\u0000":"b"}', [['model']])
+end
+
 t.assert('body_json', 'reject_case_variants: true with more names, and longer ones, than the record of the top names has') do
   many = (0...70).map { |i| "\"k#{i}\":#{i}" }.join(',')
   long = 'n' * 300

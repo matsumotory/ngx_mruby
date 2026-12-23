@@ -109,6 +109,13 @@ end
   'params' => ['"params":', '"PARAMS":{"name":"write_note"},"params":'],
   'cursor' => ['"name":"search"', '"name":"search","Cursor":"2"'],
   'protocol version' => ['"_meta":{', '"_meta":{"io.modelcontextprotocol/ProtocolVersion":"2025-11-25",'],
+  'name, up to a NUL' => ['"name":"search"', '"name":"search","name\\u0000":"write_note"'],
+  'name in another case, up to a NUL' => ['"name":"search"', "\"NAME\\u0000#{'x' * 300}\":\"write_note\",\"name\":\"search\""],
+  'method, up to a NUL' => ['"method":"tools/call"', '"method":"tools/call","method\\u0000a":"tools/list"'],
+  'params, up to a NUL' => ['"params":', '"params\\u0000":{"name":"write_note"},"params":'],
+  'params, up to a NUL, with a long name' => ['"params":', "\"params\\u0000#{'x' * 300}\":{\"name\":\"write_note\"},\"params\":"],
+  'protocol version, with an i without its dot' => ['"_meta":{', "\"_meta\":{\"\u0131o.modelcontextprotocol/protocolVersion\":\"2025-11-25\","],
+  'protocol version, with an I with a dot' => ['"_meta":{', "\"_meta\":{\"\u0130O.modelcontextprotocol/protocolVersion\":\"2025-11-25\","],
 }.each do |what, (text, replacement)|
   t.assert('mcp checks: names', "a body with another case of a name beside it is refused (#{what})") do
     res = checks_post('names', 'tools/call', NAMES_CALL.sub(text) { replacement }, name: 'search')
@@ -117,8 +124,21 @@ end
   end
 end
 
+# The method decides whether the parts take the request for a call of a tool.
+# The requests are of a revision whose headers are not compared.
+t.assert('mcp checks: names', 'a method that a server could take for another one is refused') do
+  headers = { 'Mcp-Method' => nil, 'MCP-Protocol-Version' => nil }
+  { 'Tools/Call' => 400, 'tools/call\\u0000' => 400, "tool\u017f/call" => 400, 'tools/l\\u0131st' => 400,
+    'tools/calls' => 200, 'tools/list' => 200 }.each do |method, status|
+    body = '{"jsonrpc":"2.0","id":2,"method":"METHOD","params":{"name":"write_note"}}'.sub('METHOD') { method }
+    res = checks_post('methods', method, body, path: '/versions', headers: headers)
+    t.assert_equal [method, status], [method, res[:status]]
+    t.assert_equal [400, -32600, 'Invalid Request'], checks_refusal(res) if status == 400
+  end
+end
+
 t.assert('mcp checks: names', 'an argument that names the tenant in another case is refused, also alone') do
-  ['"tenant":"tenant-a","Tenant":"tenant-b"', '"Tenant":"tenant-b"'].each do |arguments|
+  ['"tenant":"tenant-a","Tenant":"tenant-b"', '"Tenant":"tenant-b"', '"tenant":"tenant-a","tenant\\u0000":"tenant-b"'].each do |arguments|
     body = NAMES_CALL.sub('"tenant":"tenant-a"') { arguments }
     t.assert_equal [403, -31006, 'The request names another tenant'],
                    checks_refusal(checks_post('names', 'tools/call', body, name: 'search'))
