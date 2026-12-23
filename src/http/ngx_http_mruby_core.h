@@ -103,14 +103,17 @@ typedef struct ngx_http_mruby_ctx_t {
   size_t body_length;
   // the size of the buffer at body while the body filter reads into it
   size_t body_size;
+  // with body_slices, where the part that nginx reads ends in the body
+  size_t slice_end;
   // set when the body that the body filter read is shorter than the one that
   // the header of the response describes: nginx reads no body for the
   // response to HEAD, the 204 and the 304 of an upstream
   unsigned body_missing : 1;
   // set by Nginx::Filter#body= and #output
   unsigned body_replaced : 1;
-  // set when ngx_http_mruby_body_filter has given the header of a response
-  // without a known length to the next header filter
+  // set when the header of a response for which the body filter does not run
+  // has gone to the next header filter: ngx_http_mruby_header_filter_send, or
+  // ngx_http_mruby_body_filter for a response without a known length
   unsigned header_passed : 1;
   // set for a response that the slice module of nginx puts together from
   // several parts, while the body filter collects them
