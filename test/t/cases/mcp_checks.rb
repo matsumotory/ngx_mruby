@@ -18,7 +18,8 @@ def checks_http(port, method, path, fields, body = '')
     Array(value).each { |v| head += "#{name}: #{v}\r\n" }
   end
   raw = TCPSocket.open('127.0.0.1', port) do |s|
-    s.write("#{head}Content-Length: #{body.bytesize}\r\n\r\n".b + body.b)
+    head += "Content-Length: #{body.bytesize}\r\n" unless fields['Transfer-Encoding']
+    s.write("#{head}\r\n".b + body.b)
     s.read
   end
   head, answer = raw.split("\r\n\r\n", 2)
@@ -161,6 +162,67 @@ t.assert('mcp checks: Content-Type', 'a Content-Encoding is refused with 415') d
     t.assert_equal 'identity', res[:fields]['accept-encoding']
   end
   t.assert_equal 6, checks_count('types', 'tools/call')
+end
+
+# The answer of tools/list has values of its request: the id, and the
+# progressToken in each notification of progress. A request of one client
+# must not make the answer one that the gateway cannot read, as the calls of
+# every client would then wait for the next answer that it can read.
+checks_pinned('sizes', SEARCH)
+TOO_LONG = 'x' * 70_000
+
+t.assert('mcp checks: tools/list', 'an id of up to 1024 bytes is answered, and a longer one refused without it') do
+  res = checks_list('sizes', id: 'x' * 1024)
+  t.assert_equal [200, 'x' * 1024], [res[:status], JSON.parse(res[:body])['id']]
+  t.assert_equal 2, checks_count('sizes', 'tools/list')
+  ['x' * 1025, TOO_LONG].each do |id|
+    res = checks_list('sizes', id: id)
+    t.assert_equal [400, -32600, 'Invalid Request'], checks_refusal(res)
+    t.assert_false JSON.parse(res[:body]).key?('id')
+  end
+  t.assert_equal 2, checks_count('sizes', 'tools/list')
+  t.assert_equal [200], checks_refusal(checks_call('sizes'))
+end
+
+{
+  'without an id' => [{ id: nil }, 400, 'a tools/list needs an id'],
+  'with a cursor that is not a String' => [{ params: { 'cursor' => { 'page' => 2 } } }, 400, 'the cursor is not a String'],
+  'with a long progressToken' => [{ params: { '_meta' => CHECKS_META.merge('progressToken' => 'x' * 1025) } }, 400,
+                                  'the progressToken is not an Integer or a String of up to 1024 bytes'],
+  'with a body of more than 64 KiB' => [{ params: { 'filter' => TOO_LONG } }, 413, 'the body of a tools/list has up to 65536 bytes'],
+}.each do |what, (options, status, why)|
+  t.assert('mcp checks: tools/list', "a tools/list #{what} is refused") do
+    before = checks_count('sizes', 'tools/list')
+    t.assert_equal [status, -32600, "Invalid Request: #{why}"], checks_refusal(checks_list('sizes', **options))
+    t.assert_equal before, checks_count('sizes', 'tools/list')
+    t.assert_equal [200], checks_refusal(checks_call('sizes'))
+  end
+end
+
+t.assert('mcp checks: tools/list', 'a chunked body of more than 64 KiB is refused, and a shorter one answered') do
+  [[TOO_LONG, 413], ['short', 200]].each do |text, status|
+    body = JSON.generate('jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list', 'params' => { '_meta' => CHECKS_META, 'filter' => text })
+    chunked = "#{body.bytesize.to_s(16)}\r\n#{body}\r\n0\r\n\r\n"
+    t.assert_equal status, checks_post('sizes', 'tools/list', chunked, headers: { 'Transfer-Encoding' => 'chunked' })[:status]
+  end
+end
+
+t.assert('mcp checks: tools/list', 'a progressToken and a cursor as clients send them are answered') do
+  meta = CHECKS_META.merge('progressToken' => '7f0b2c0e-0f5c-4e7e-8f5e-2f1f0c9b7a51')
+  t.assert_equal [200], checks_refusal(checks_list('sizes', params: { '_meta' => meta, 'cursor' => 'x' * 4096 }))
+  t.assert_equal [200], checks_refusal(checks_list('sizes', params: { '_meta' => meta.merge('progressToken' => 3), 'cursor' => nil }))
+end
+
+t.assert('mcp checks: method', 'a request of another HTTP method than POST is refused with 405') do
+  before = [checks_count('sizes', 'tools/list'), checks_count('sizes', 'tools/call')]
+  %w[PUT DELETE GET].each do |method|
+    [checks_list('sizes', http_method: method), checks_call('sizes', http_method: method)].each do |res|
+      t.assert_equal [405, -32600, 'Invalid Request: an MCP request is a POST'], checks_refusal(res)
+      t.assert_equal 'POST', res[:fields]['allow']
+    end
+  end
+  t.assert_equal 405, checks_http(18386, 'GET', '/mcp', { 'Accept' => 'text/event-stream', 'X-Backend' => 'sizes' })[:status]
+  t.assert_equal before, [checks_count('sizes', 'tools/list'), checks_count('sizes', 'tools/call')]
 end
 
 t.report
