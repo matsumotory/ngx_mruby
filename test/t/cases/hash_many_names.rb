@@ -1,7 +1,8 @@
 # A Hash takes about the same time for its String keys, and for keys that hold
 # Strings, whatever the Strings are.
 # Config: test/conf/conf.d/143-hash-many-names.conf (port 18313), scripts:
-# test/html/hash_many_names.rb, hash_nested_keys.rb and hash_equal_keys.rb.
+# test/html/hash_many_names.rb, hash_nested_keys.rb, hash_symbol_keys.rb and
+# hash_equal_keys.rb.
 
 t = SimpleTest.new "ngx_mruby test: a Hash with many String keys"
 
@@ -35,6 +36,17 @@ end
     limit = others[2] * 5 + 100
     t.assert_true same[2] <= limit, "#{same[2]} ms, limit #{limit} ms (other names: #{others[2]} ms)"
   end
+end
+
+t.assert('hash-many-names', 'Symbol keys take as long as String keys') do
+  status, body = hash_many_names_get('/symbol_keys')
+  t.assert_equal 'EOF', status
+  symbols, strings = body.split(';').map { |part| part.split(',').map { |n| n.to_i } }
+  # keys found in the Hash, keys left by Array#uniq
+  t.assert_equal [4096, 4096], symbols[0, 2]
+  t.assert_equal [4096, 4096], strings[0, 2]
+  limit = strings[2] * 5 + 100
+  t.assert_true symbols[2] <= limit, "#{symbols[2]} ms, limit #{limit} ms (Strings: #{strings[2]} ms)"
 end
 
 t.assert('hash-many-names', 'a key is found by another key that is equal to it, and by no other') do
