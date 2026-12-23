@@ -35,6 +35,18 @@
 ngx_http_output_header_filter_pt ngx_http_next_header_filter;
 ngx_http_output_body_filter_pt ngx_http_next_body_filter;
 
+/*
+ * Whether a configuration that this process has read uses the filter. nginx
+ * keeps the lists of the output filters in static variables and makes them
+ * again when it reads an http {} block. When the reload fails after that, the
+ * workers that the master starts later for the configuration that it keeps
+ * get the lists of the one that it could not take. So a filter stays in the
+ * lists once a configuration has used it. For a configuration that does not
+ * use it, it calls the next filter.
+ */
+static ngx_flag_t ngx_http_mruby_header_filter_used;
+static ngx_flag_t ngx_http_mruby_body_filter_used;
+
 // set conf
 static void *ngx_http_mruby_create_srv_conf(ngx_conf_t *cf);
 static char *ngx_http_mruby_merge_srv_conf(ngx_conf_t *cf, void *parent, void *child);
@@ -679,9 +691,15 @@ static ngx_int_t ngx_http_mruby_init(ngx_conf_t *cf)
   }
 
   if (mmcf->enabled_header_filter) {
-    ngx_http_mruby_header_filter_init();
+    ngx_http_mruby_header_filter_used = 1;
   }
   if (mmcf->enabled_body_filter) {
+    ngx_http_mruby_body_filter_used = 1;
+  }
+  if (ngx_http_mruby_header_filter_used) {
+    ngx_http_mruby_header_filter_init();
+  }
+  if (ngx_http_mruby_body_filter_used) {
     ngx_http_mruby_body_filter_init();
   }
 
@@ -2978,6 +2996,7 @@ static ngx_int_t ngx_http_mruby_header_filter(ngx_http_request_t *r)
 
 static ngx_int_t ngx_http_mruby_body_filter(ngx_http_request_t *r, ngx_chain_t *in)
 {
+  ngx_http_mruby_main_conf_t *mmcf;
   ngx_http_mruby_loc_conf_t *mlcf;
   ngx_http_mruby_ctx_t *ctx;
   ngx_pool_cleanup_t *cln;
@@ -3029,8 +3048,13 @@ static ngx_int_t ngx_http_mruby_body_filter(ngx_http_request_t *r, ngx_chain_t *
 
   if (mlcf->body_filter_handler == NULL || r->headers_out.content_length_n < 0) {
     if (r->headers_out.content_length_n < 0) {
-      ngx_log_error(NGX_LOG_NOTICE, r->connection->log, 0,
-                    "body filter don't support chunked response, go to next filter %s:%d", __FUNCTION__, __LINE__);
+      // not in a configuration without a body filter
+      // (ngx_http_mruby_body_filter_used)
+      mmcf = ngx_http_get_module_main_conf(r, ngx_http_mruby_module);
+      if (mmcf->enabled_body_filter) {
+        ngx_log_error(NGX_LOG_NOTICE, r->connection->log, 0,
+                      "body filter don't support chunked response, go to next filter %s:%d", __FUNCTION__, __LINE__);
+      }
     }
 
     if (mlcf->body_filter_handler != NULL) {
