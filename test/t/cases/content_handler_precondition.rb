@@ -18,7 +18,8 @@ precond_request = lambda do |path, header, method|
   req = "#{method} #{path} HTTP/1.1\r\nHost: t\r\n"
   req += "#{header}\r\n" unless header.empty?
   req += "Connection: close\r\n\r\n"
-  _status, bytes = tcp_client(PRECOND_PORT, req)
+  connection, bytes = tcp_client(PRECOND_PORT, req)
+  raise "the connection stays open: #{connection}" unless connection == "EOF"
   head, body = bytes.split("\r\n\r\n", 2)
   head = head.to_s
   body = body.to_s
@@ -35,7 +36,15 @@ end
 
 [["/rputs", "HELLO_RPUTS_BODY_ZZZ"],
  ["/echo", "HELLO_ECHO_BODY_ZZZ"],
- ["/async", "HELLO_ASYNC_BODY_ZZZ"]].each do |path, marker|
+ ["/async", "HELLO_ASYNC_BODY_ZZZ"],
+ ["/subrequest", "HELLO_SUBREQUEST_BODY_ZZZ"],
+ ["/rewrite_subrequest", "HELLO_SUBREQUEST_BODY_ZZZ"],
+ ["/access_subrequest", "HELLO_SUBREQUEST_BODY_ZZZ"],
+ ["/limit_rate", "HELLO_LIMIT_RATE_BODY_ZZZ"],
+ ["/empty_limit_rate", "HELLO_LIMIT_RATE_BODY_ZZZ"],
+ ["/access_limit_rate", "HELLO_LIMIT_RATE_BODY_ZZZ"],
+ ["/error_page", "HELLO_ERROR_PAGE_BODY_ZZZ"],
+ ["/error_page_200", "HELLO_ERROR_PAGE_BODY_ZZZ"]].each do |path, marker|
   [["a precondition header", IF_UNMODIFIED],
    ["another precondition header", IF_MATCH]].each do |cond_name, header|
     t.assert('content handler precondition', "#{path} with #{cond_name}: 412 only, no trailing body") do
@@ -66,7 +75,13 @@ end
 # Nginx.echo adds a trailing newline to its argument; Nginx.rputs does not.
 [["/rputs", "HELLO_RPUTS_BODY_ZZZ"],
  ["/echo", "HELLO_ECHO_BODY_ZZZ\n"],
- ["/async", "HELLO_ASYNC_BODY_ZZZ"]].each do |path, expected_body|
+ ["/async", "HELLO_ASYNC_BODY_ZZZ"],
+ ["/subrequest", "HELLO_SUBREQUEST_BODY_ZZZ"],
+ ["/rewrite_subrequest", "HELLO_SUBREQUEST_BODY_ZZZ"],
+ ["/access_subrequest", "HELLO_SUBREQUEST_BODY_ZZZ"],
+ ["/limit_rate", "HELLO_LIMIT_RATE_BODY_ZZZ"],
+ ["/empty_limit_rate", ""],
+ ["/access_limit_rate", "HELLO_LIMIT_RATE_BODY_ZZZ"]].each do |path, expected_body|
   t.assert('content handler precondition', "#{path} without a precondition: 200 and the body") do
     status, _content_length, body = precond_request.call(path, "", "GET")
     t.assert_true status.include?("200"), "status line: #{status}"
@@ -78,7 +93,7 @@ end
 # client that the response is complete; openssl s_client prints "closed" when
 # it receives the alert. The server is that of
 # test/conf/conf.d/70-module-and-request.conf.
-["static", "content", "async", "rewrite", "access"].each do |name|
+["static", "content", "async", "subrequest", "rewrite", "access"].each do |name|
   t.assert('content handler precondition', "/precondition/#{name} over TLS: 412 only, and close_notify at the end") do
     request = "GET /precondition/#{name} HTTP/1.1\\r\\nHost: localhost\\r\\n#{IF_MATCH}\\r\\nConnection: close\\r\\n\\r\\n"
     out = `printf '#{request}' | openssl s_client -connect 127.0.0.1:18156 -servername localhost -ign_eof 2>/dev/null`
