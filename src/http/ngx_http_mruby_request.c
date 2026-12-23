@@ -344,6 +344,10 @@ static mrb_value ngx_mrb_request_body_unread(mrb_state *mrb, mrb_value self)
  * r->headers_out.content_length_n; ngx_http_mruby_header_filter reconciles a
  * length that a script sets with the body that nginx frames, before the
  * headers go out (section 2.2 of the proposal and the 3.0.0 release notes).
+ * Transfer-Encoding is nginx's as well: nginx writes the line when it sends the
+ * body in chunks, and []= adds none, because the body would not be framed as it
+ * says. It raises nothing, so that a script can assign all the headers of
+ * another response.
  *
  * A header that []= adds has its lowcase_key (the lowercase name) and next
  * set, and a request header also the hash of its name, as nginx sets them
@@ -360,6 +364,7 @@ typedef enum {
   NGX_MRB_HEADER_LIST = 0,
   NGX_MRB_HEADER_CONTENT_TYPE,
   NGX_MRB_HEADER_CONTENT_LENGTH,
+  NGX_MRB_HEADER_TRANSFER_ENCODING,
   NGX_MRB_HEADER_LOCATION,
   NGX_MRB_HEADER_DATE,
   NGX_MRB_HEADER_SERVER,
@@ -395,6 +400,11 @@ static ngx_mrb_header_field_t ngx_mrb_header_out_field(u_char *name, size_t len)
   case sizeof("Content-Length") - 1:
     if (NGX_MRB_HEADER_NAME_IS(name, len, "Content-Length")) {
       return NGX_MRB_HEADER_CONTENT_LENGTH;
+    }
+    break;
+  case sizeof("Transfer-Encoding") - 1:
+    if (NGX_MRB_HEADER_NAME_IS(name, len, "Transfer-Encoding")) {
+      return NGX_MRB_HEADER_TRANSFER_ENCODING;
     }
     break;
   }
@@ -1393,6 +1403,10 @@ static mrb_value ngx_mrb_headers_set(mrb_state *mrb, mrb_value self, ngx_uint_t 
   ngx_mrb_credentials_save(r, &client);
   if (ngx_mrb_headers_remove(r, headers, &key, field) != NGX_OK) {
     mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");
+  }
+
+  if (field == NGX_MRB_HEADER_TRANSFER_ENCODING) {
+    return self;
   }
 
   /* The field of a request header is empty now. */
