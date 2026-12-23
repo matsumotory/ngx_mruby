@@ -170,6 +170,85 @@ static void ngx_mrb_request_uri_check_location(mrb_state *mrb, ngx_http_request_
 }
 
 /*
+ * proxy_pass without a URI and grpc_pass send r->unparsed_uri, the request
+ * target of the client, as long as r->valid_unparsed_uri is set. args= clears
+ * the flag, as nginx does for "set $args", so that they send r->uri with the
+ * new arguments. unparsed_uri= gives the whole target, so it sets the flag
+ * again when args= had cleared it. A flag that nginx has cleared, because it
+ * changed the URI itself, stays as it is.
+ *
+ * This record says that a method cleared the flag, for the URI that begins at
+ * uri: when nginx changes the URI, r->uri begins elsewhere. The record is a
+ * cleanup of the request pool, not in the module context, which nginx clears on
+ * the way to a named location, where the URI stays the same. A subrequest
+ * shares the pool of its main request, so the record names its request.
+ */
+typedef struct {
+  ngx_http_request_t *r;
+  u_char *uri;
+} ngx_http_mrb_changed_target_t;
+
+/* The handler has nothing to free, and names the record in the pool. */
+static void ngx_http_mrb_changed_target_cleanup(void *data)
+{
+}
+
+static ngx_http_mrb_changed_target_t *ngx_http_mrb_changed_target(ngx_http_request_t *r)
+{
+  ngx_pool_cleanup_t *cln;
+  ngx_http_mrb_changed_target_t *target;
+
+  for (cln = r->pool->cleanup; cln != NULL; cln = cln->next) {
+    if (cln->handler != ngx_http_mrb_changed_target_cleanup) {
+      continue;
+    }
+    target = cln->data;
+    if (target->r == r) {
+      return target;
+    }
+  }
+  return NULL;
+}
+
+static void ngx_mrb_request_target_of_args(mrb_state *mrb, ngx_http_request_t *r)
+{
+  ngx_pool_cleanup_t *cln;
+  ngx_http_mrb_changed_target_t *target;
+
+  if (!r->valid_unparsed_uri) {
+    return;
+  }
+
+  target = ngx_http_mrb_changed_target(r);
+  if (target == NULL) {
+    cln = ngx_pool_cleanup_add(r->pool, sizeof(ngx_http_mrb_changed_target_t));
+    if (cln == NULL) {
+      mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");
+    }
+    target = cln->data;
+    target->r = r;
+    cln->handler = ngx_http_mrb_changed_target_cleanup;
+  }
+  target->uri = r->uri.data;
+  r->valid_unparsed_uri = 0;
+}
+
+static void ngx_mrb_request_target_of_unparsed_uri(ngx_http_request_t *r)
+{
+  ngx_http_mrb_changed_target_t *target;
+
+  if (r->valid_unparsed_uri) {
+    return;
+  }
+
+  target = ngx_http_mrb_changed_target(r);
+  if (target != NULL && target->uri == r->uri.data) {
+    target->uri = NULL;
+    r->valid_unparsed_uri = 1;
+  }
+}
+
+/*
  * uri= sets the decoded request path r->uri. A CR and an LF can be part of it:
  * a client sends such a byte percent-encoded and nginx stores the decoded byte.
  * They are accepted and the URI is marked quoted, so nginx's proxy module
@@ -218,32 +297,6 @@ static mrb_value ngx_mrb_set_request_uri(mrb_state *mrb, mrb_value self)
     r->quoted_uri = 1;
   }
   return self;
-}
-
-/*
- * proxy_pass without a URI and grpc_pass send r->unparsed_uri, the request
- * target of the client, as long as r->valid_unparsed_uri is set. args= clears
- * the flag, as nginx does for "set $args", so that they send r->uri with the
- * new arguments. unparsed_uri= gives the whole target, so it sets the flag
- * again when args= had cleared it. A flag that nginx has cleared, because it
- * changed the URI itself, stays as it is.
- */
-static void ngx_mrb_request_target_of_args(mrb_state *mrb, ngx_http_request_t *r)
-{
-  if (r->valid_unparsed_uri) {
-    ngx_mrb_http_get_module_ctx(mrb, r)->unparsed_uri_replaced = 1;
-    r->valid_unparsed_uri = 0;
-  }
-}
-
-static void ngx_mrb_request_target_of_unparsed_uri(ngx_http_request_t *r)
-{
-  ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
-
-  if (ctx != NULL && ctx->unparsed_uri_replaced) {
-    ctx->unparsed_uri_replaced = 0;
-    r->valid_unparsed_uri = 1;
-  }
 }
 
 NGX_MRUBY_DEFINE_METHOD_NGX_SET_REQUEST_MEMBER_STR_CHECKED(request_unparsed_uri, r->unparsed_uri,

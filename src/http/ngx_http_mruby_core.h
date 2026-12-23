@@ -177,9 +177,6 @@ typedef struct ngx_http_mruby_ctx_t {
   // again when nginx has selected another location for the URI
   unsigned uri_outside_location : 1;
   unsigned uri_outside_changes : 4;
-  // set while r->valid_unparsed_uri is 0 because of Nginx::Request#args=
-  // (ngx_mrb_request_target_of_args)
-  unsigned unparsed_uri_replaced : 1;
 } ngx_http_mruby_ctx_t;
 
 /*
