@@ -4,16 +4,20 @@
 # under "tools/call TOOL", and keeps the last request under "request" as JSON.
 #
 # It serves one surface: search and fetch, the granular tools of the same
-# documents, and write_note and purge_documents, which no profile has. The
-# case changes its answers to tools/list with keys of the dictionary:
+# documents, and write_note and purge_documents, which no profile has. At
+# /notes it stands in for another service, which has a tool with the name
+# search as well. The case changes its answers with keys of the dictionary:
 #
-# - "lists": a JSON object from a cursor ("" for the first page) to the result
-#   of the page; another cursor gets the error -32602;
+# - "lists", or "lists /notes" for that service alone: a JSON object from a
+#   cursor ("" for the first page) to the result of the page; another cursor
+#   gets the error -32602;
 # - "sse": the answer is an SSE stream, with a notification before it;
-# - "raw", with "raw_status", "raw_type" and "raw_encoding": the bytes of the
-#   answer, with ID in the place of the id, whatever the request asks;
+# - "raw", with "raw_status", "raw_type" and "raw_headers" (a JSON object): the
+#   bytes of the answer, with ID in the place of the id, whatever the request
+#   asks;
 # - "chunked": the answer is chunked, without a Content-Length;
-# - "sleep": the milliseconds before the answer.
+# - "sleep": the milliseconds before the answer;
+# - "close": no answer, the connection is closed.
 r = Nginx::Request.new
 dict = Nginx::SharedDict["mcp_document_service"]
 id = r.body_json("id")
@@ -23,12 +27,13 @@ dict.incr(method == "tools/call" ? "tools/call #{name}" : method)
 dict.set("request", JSON.generate("uri" => r.uri, "method" => r.method, "headers" => r.headers_in.all, "body" => r.body))
 
 r.headers_out.delete("Content-Length") if dict.get("chunked")
-raw = dict.get("raw") if method == "tools/list"
 Nginx::Async.sleep(dict.get("sleep").to_i) if dict.get("sleep")
-if raw
+raw = dict.get("raw")
+if dict.get("close")
+  Nginx.return 444
+elsif raw
   r.content_type = (dict.get("raw_type") || "application/json").to_s
-  r.headers_out["Content-Encoding"] = dict.get("raw_encoding") if dict.get("raw_encoding")
-  r.headers_out["WWW-Authenticate"] = 'Bearer error="invalid_token"' if dict.get("raw_status") == "401"
+  JSON.parse(dict.get("raw_headers") || "{}").each { |field, value| r.headers_out[field] = value }
   Nginx.rputs raw.sub('"ID"') { JSON.generate([id])[1..-2] }
   Nginx.return((dict.get("raw_status") || 200).to_i)
 else
@@ -46,7 +51,9 @@ else
     tool.call("write_note", "Write a note on a document", "id" => string, "text" => string),
     tool.call("purge_documents", "Delete every version of a collection", "collection" => string),
   ]
-  lists = dict.get("lists") ? JSON.parse(dict.get("lists")) : { "" => { "resultType" => "complete", "tools" => surface } }
+  surface = [tool.call("search", "Search the notes", "query" => string), tool.call("write_note", "Write a note", "text" => string)] if r.uri == "/notes"
+  lists = dict.get("lists #{r.uri}") || dict.get("lists")
+  lists = lists ? JSON.parse(lists) : { "" => { "resultType" => "complete", "tools" => surface } }
 
   message = { "jsonrpc" => "2.0", "id" => id }
   case method

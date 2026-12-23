@@ -1,8 +1,9 @@
 # The sample of the guide "Show each MCP client its own tools"
 # (docs/guides/mcp-tool-profiles.md): one MCP service behind a gateway that
 # shows each client the tools of its profile. Configs:
-# test/conf/conf.d/122-mcp-tool-profiles.conf (the gateway on port 18245) and
-# 123-mcp-document-service.conf (the stand-in of the service on 18244).
+# test/conf/conf.d/122-mcp-tool-profiles.conf (the gateway on port 18245),
+# 123-mcp-document-service.conf (the stand-in of the service on 18244) and
+# 124-mcp-tool-profiles-copies.conf (two copies of the gateway on 18246).
 #
 # The access tokens are made at run time, with the key pair of the issuer that
 # test.sh makes (guide_verify_tokens.key).
@@ -20,12 +21,12 @@ module McpProfiles
 
   module_function
 
-  # members replaces or removes (nil) claims.
-  def token(client, endpoint = '/mcp', members = {}, key = KEY)
+  # members replaces or removes (nil) claims, header the members of the header.
+  def token(client, endpoint = '/mcp', members = {}, key = KEY, port: 18245, header: { 'typ' => 'at+jwt' })
     now = Time.now.to_i
-    claims = { 'iss' => 'https://auth.example.com', 'aud' => "http://127.0.0.1:18245#{endpoint}", 'sub' => 'user-1',
+    claims = { 'iss' => 'https://auth.example.com', 'aud' => "http://127.0.0.1:#{port}#{endpoint}", 'sub' => 'user-1',
                'client_id' => client, 'iat' => now, 'exp' => now + 3600 }
-    key.token('ES256', claims.merge(members).compact, 'typ' => 'at+jwt')
+    key.token('ES256', claims.merge(members).compact, header)
   end
 
   # Splits raw response bytes into the status line, the header fields (names
@@ -67,8 +68,9 @@ module McpProfiles
   end
 
   # A request of revision 2026-07-28 to an endpoint of the gateway. headers
-  # replaces or removes (nil) header fields.
-  def request(id, method, params = {}, token: nil, path: '/mcp', headers: {})
+  # replaces or removes (nil) header fields, and message members of the
+  # JSON-RPC request.
+  def request(id, method, params = {}, token: nil, path: '/mcp', headers: {}, message: {}, port: 18245, verb: 'POST')
     params = params.merge('_meta' => {
       'io.modelcontextprotocol/protocolVersion' => '2026-07-28',
       'io.modelcontextprotocol/clientInfo' => { 'name' => 'example-agent', 'version' => '1.0.0' },
@@ -78,8 +80,9 @@ module McpProfiles
                'MCP-Protocol-Version' => '2026-07-28', 'Mcp-Method' => method }
     fields['Mcp-Name'] = params['name'] if method == 'tools/call'
     fields['Authorization'] = "Bearer #{token}" if token
-    http(18245, 'POST', path, fields.merge(headers).compact,
-         JSON.generate('jsonrpc' => '2.0', 'id' => id, 'method' => method, 'params' => params))
+    body = { 'jsonrpc' => '2.0', 'id' => id, 'method' => method, 'params' => params }.merge(message)
+    body.delete('id') if message.key?('id') && message['id'] == :none
+    http(port, verb, path, fields.merge(headers).compact, JSON.generate(body))
   end
 
   def call(id, tool, **options)
@@ -88,7 +91,7 @@ module McpProfiles
 
   # What the stand-in keeps under key; an empty String when it has nothing.
   def value(key)
-    http(18244, 'GET', '/count', 'X-Key' => key)[:body]
+    http(18244, 'GET', '/count', { 'X-Key' => key })[:body]
   end
 
   def count(key)
@@ -101,7 +104,7 @@ module McpProfiles
     values.each { |key, value| http(18244, 'POST', '/_setup', { 'X-Key' => key }, value) }
     yield
   ensure
-    values.each_key { |key| http(18244, 'POST', '/_setup', 'X-Key' => key) }
+    values.each_key { |key| http(18244, 'POST', '/_setup', { 'X-Key' => key }) }
   end
 
   def json(res)
@@ -176,6 +179,11 @@ t.assert('mcp tool profiles: list', 'the tools keep their definitions, and the r
     res = McpProfiles.request(2, 'tools/list', token: research)
     t.assert_equal({ 'jsonrpc' => '2.0', 'id' => 2, 'result' => result.merge('cacheScope' => 'private') }, McpProfiles.json(res))
   end
+  # what a result needs, when the service leaves it out
+  McpProfiles.with('lists' => JSON.generate('' => { 'tools' => [definition] })) do
+    result = McpProfiles.json(McpProfiles.request(2, 'tools/list', token: research))['result']
+    t.assert_equal({ 'resultType' => 'complete', 'ttlMs' => 0, 'cacheScope' => 'private', 'tools' => [definition] }, result)
+  end
 end
 
 t.assert('mcp tool profiles: list', 'what the service gets: the request that the gateway read, with the token of the client') do
@@ -245,6 +253,15 @@ t.assert('mcp tool profiles: calls', 'the SSE stream of a call goes on as it is'
   end
 end
 
+t.assert('mcp tool profiles: calls', 'a service that closes the connection: 502 and -31003 with Retry-After, for a call as for the list') do
+  McpProfiles.with('close' => '1') do
+    [McpProfiles.call(14, 'search', token: research), McpProfiles.request(14, 'tools/list', token: research)].each do |res|
+      t.assert_equal ['HTTP/1.1 502 Bad Gateway', 'application/json', '5'], [res[:status], *res[:fields].values_at('content-type', 'retry-after')]
+      t.assert_equal({ 'jsonrpc' => '2.0', 'id' => 14, 'error' => { 'code' => -31003, 'message' => 'The MCP service cannot be reached' } }, McpProfiles.json(res))
+    end
+  end
+end
+
 t.assert('mcp tool profiles: calls', 'a tool outside the profile: 403 and -31006, and nothing reaches the service') do
   outside = { 'search_documents' => [research, '/mcp'], 'search' => [desk, '/mcp'], 'purge_documents' => [desk, '/mcp'],
               'get_document' => [McpProfiles.token('desk-agent', '/mcp/search'), '/mcp/search'],
@@ -292,8 +309,11 @@ t.assert('mcp tool profiles: profile', 'without a token, or with one that is not
     'endpoint' => ['/mcp/documents', desk],
     'other endpoint' => ['/mcp', McpProfiles.token('research-app', '/mcp/search')],
     'signature' => ['/mcp', McpProfiles.token('research-app', '/mcp', {}, other_key)],
-    'expired' => ['/mcp', McpProfiles.token('research-app', '/mcp', 'exp' => Time.now.to_i - 120)],
-    'issuer' => ['/mcp', McpProfiles.token('research-app', '/mcp', 'iss' => 'https://other.example.com')],
+    'expired' => ['/mcp', McpProfiles.token('research-app', '/mcp', { 'exp' => Time.now.to_i - 120 })],
+    'issuer' => ['/mcp', McpProfiles.token('research-app', '/mcp', { 'iss' => 'https://other.example.com' })],
+    # for example the ID token of the same issuer
+    'type' => ['/mcp', McpProfiles.token('research-app', header: { 'typ' => 'JWT' })],
+    'no type' => ['/mcp', McpProfiles.token('research-app', header: {})],
   }
   requests.each do |reason, (path, token)|
     res = McpProfiles.request(22, 'tools/list', token: token, path: path)
@@ -337,6 +357,56 @@ t.assert('mcp tool profiles: methods', 'another method: 404 and -32601; the loca
   t.assert_equal before, McpProfiles.value('request')
 end
 
+t.assert('mcp tool profiles: methods', 'another HTTP method than POST: 405, also with a JSON-RPC request in its body') do
+  before = McpProfiles.value('request')
+  %w[/mcp /mcp/search].each do |path|
+    token = McpProfiles.token('research-app', path)
+    responses = %w[GET DELETE PUT].map { |verb| McpProfiles.request(35, 'tools/list', token: token, path: path, verb: verb) }
+    responses += %w[GET DELETE].map { |verb| McpProfiles.http(18245, verb, path, { 'Accept' => 'text/event-stream', 'Authorization' => "Bearer #{token}" }) }
+    responses.each do |res|
+      t.assert_equal ['HTTP/1.1 405 Not Allowed', 'POST'], [res[:status], res[:fields]['allow']]
+      t.assert_equal({ 'jsonrpc' => '2.0', 'error' => { 'code' => -32600, 'message' => 'The endpoint takes POST only' } }, McpProfiles.json(res))
+    end
+  end
+  t.assert_equal before, McpProfiles.value('request')
+end
+
+t.assert('mcp tool profiles: methods', 'a request without an id, or with null: 400 and -32600') do
+  before = McpProfiles.value('request')
+  [:none, nil].each do |id|
+    ['tools/list', 'server/discover', 'notifications/cancelled'].map { |method| McpProfiles.request(0, method, token: research, message: { 'id' => id }) }
+                                                                .push(McpProfiles.call(0, 'search', token: research, message: { 'id' => id })).each do |res|
+      t.assert_equal ['HTTP/1.1 400 Bad Request', { 'jsonrpc' => '2.0', 'error' => { 'code' => -32600, 'message' => 'The request has no id' } }],
+                     [res[:status], McpProfiles.json(res)]
+    end
+  end
+  # an id that is false, 0 or empty is one of a wrong type, or an id
+  res = McpProfiles.request(0, 'tools/list', token: research, message: { 'id' => false })
+  t.assert_equal ['HTTP/1.1 400 Bad Request', -32600], [res[:status], McpProfiles.json(res)['error']['code']]
+  t.assert_equal before, McpProfiles.value('request')
+  [0, ''].each { |id| t.assert_equal id, McpProfiles.json(McpProfiles.request(id, 'tools/list', token: research))['id'] }
+end
+
+t.assert('mcp tool profiles: methods', 'a web page of another origin: 403, whatever the gateway would answer') do
+  before = McpProfiles.value('request')
+  # another scheme, a port and a longer name are other origins, "null" is that
+  # of a file, and two fields name none
+  origins = ['https://evil.example', 'http://app.example.com', 'https://app.example.com:8443', 'https://app.example.com.evil.example', 'null',
+             ['https://app.example.com', 'https://evil.example']]
+  origins.each do |origin|
+    headers = { 'Origin' => origin }
+    [McpProfiles.request(36, 'server/discover', token: research, headers: headers), McpProfiles.request(36, 'tools/list', token: research, headers: headers),
+     McpProfiles.call(36, 'search', token: research, headers: headers), McpProfiles.request(36, 'tools/list', token: research, path: '/mcp/admin', headers: headers),
+     McpProfiles.http(18245, 'GET', '/mcp', headers)].each do |res|
+      t.assert_equal ['HTTP/1.1 403 Forbidden', { 'jsonrpc' => '2.0', 'error' => { 'code' => -32600, 'message' => 'The origin is not allowed' } }],
+                     [res[:status], McpProfiles.json(res)], origin.inspect
+    end
+  end
+  t.assert_equal before, McpProfiles.value('request')
+  res = McpProfiles.request(37, 'server/discover', token: research, headers: { 'Origin' => 'https://app.example.com' })
+  t.assert_equal ok, res[:status]
+end
+
 t.assert('mcp tool profiles: methods', 'a client of an earlier revision of MCP: 400, and nothing reaches the service') do
   before = McpProfiles.value('request')
   fields = { 'Content-Type' => 'application/json', 'Authorization' => "Bearer #{research}" }
@@ -366,8 +436,8 @@ t.assert('mcp tool profiles: unreadable', 'an answer that is no list of tools: 5
     'no result' => { 'raw' => '{"jsonrpc":"2.0","id":"ID"}' },
     'an error that is none' => { 'raw' => '{"jsonrpc":"2.0","id":"ID","error":"purge_documents"}' },
     'another status' => { 'raw' => list, 'raw_status' => '500' },
-    'a refusal without a JSON-RPC error' => { 'raw' => 'purge_documents', 'raw_type' => 'text/plain', 'raw_status' => '401' },
-    'compressed' => { 'raw' => Zlib.gzip(list), 'raw_encoding' => 'gzip' },
+    'a refusal without a JSON-RPC error' => { 'raw' => 'purge_documents', 'raw_type' => 'text/plain', 'raw_status' => '400' },
+    'compressed' => { 'raw' => Zlib.gzip(list), 'raw_headers' => '{"Content-Encoding":"gzip"}' },
     'SSE without the response' => { 'raw' => event.sub('"result"', '"params"'), 'raw_type' => 'text/event-stream' },
     'SSE with a cut response' => { 'raw' => event[0, event.size - 20], 'raw_type' => 'text/event-stream' },
   }.each do |what, answer|
@@ -387,12 +457,40 @@ t.assert('mcp tool profiles: unreadable', 'an entry that is no tool is left out'
   end
 end
 
-t.assert('mcp tool profiles: unreadable', 'a refusal of the service goes on with its status and its challenge') do
-  McpProfiles.with('raw' => '{"jsonrpc":"2.0","id":"ID","error":{"code":-32001,"message":"No access","data":{"a":1}}}', 'raw_status' => '401') do
+t.assert('mcp tool profiles: refused by the service', 'a JSON-RPC error goes on with its status and its challenge') do
+  McpProfiles.with('raw' => '{"jsonrpc":"2.0","id":"ID","error":{"code":-32001,"message":"No access","data":{"a":1}}}', 'raw_status' => '401',
+                   'raw_headers' => '{"WWW-Authenticate":"Bearer error=\\"invalid_token\\""}') do
     res = McpProfiles.request(42, 'tools/list', token: research)
     t.assert_equal ['HTTP/1.1 401 Unauthorized', 'Bearer error="invalid_token"', nil],
                    [res[:status], *res[:fields].values_at('www-authenticate', 'retry-after')]
     t.assert_equal({ 'jsonrpc' => '2.0', 'id' => 42, 'error' => { 'code' => -32001, 'message' => 'No access', 'data' => { 'a' => 1 } } }, McpProfiles.json(res))
+  end
+end
+
+# The answers of the bearer checks of three SDKs of MCP, whose bodies are no
+# JSON-RPC errors: an OAuth error object with the header name in lower case
+# (Python) or not (TypeScript), and a line of text (Go). The list gets the
+# status and the challenge that a call gets.
+t.assert('mcp tool profiles: refused by the service', 'a 401 or 403 with another body goes on with its challenge, and without the body') do
+  metadata = 'resource_metadata="http://127.0.0.1:18245/.well-known/oauth-protected-resource/mcp"'
+  scope = 'Bearer error="insufficient_scope", error_description="Required scope: docs:read", scope="docs:read"'
+  [
+    ['401 Unauthorized', 'application/json', '{"error": "invalid_token", "error_description": "Authentication required"}',
+     { 'www-authenticate' => "Bearer error=\"invalid_token\", error_description=\"Authentication required\", #{metadata}" }],
+    ['403 Forbidden', 'application/json', '{"error":"insufficient_scope","error_description":"Required scope: docs:read"}', { 'WWW-Authenticate' => scope }],
+    ['401 Unauthorized', 'text/plain; charset=utf-8', "token expired\n", { 'Www-Authenticate' => "Bearer #{metadata}, error=\"invalid_token\"" }],
+    # a JSON-RPC error that names no request, and a refusal without a challenge
+    ['401 Unauthorized', 'application/json', '{"jsonrpc":"2.0","error":{"code":-32001,"message":"Unauthorized"},"id":null}', { 'WWW-Authenticate' => 'Bearer' }],
+    ['403 Forbidden', 'text/plain', 'Invalid Origin header', {}],
+  ].each do |status, type, body, headers|
+    McpProfiles.with('raw' => body, 'raw_type' => type, 'raw_status' => status[0, 3], 'raw_headers' => JSON.generate(headers)) do
+      list = McpProfiles.request(47, 'tools/list', token: research)
+      call = McpProfiles.call(47, 'search', token: research)
+      [list, call].each { |res| t.assert_equal ["HTTP/1.1 #{status}", headers.values[0]], [res[:status], res[:fields]['www-authenticate']], body }
+      t.assert_equal body, call[:body]
+      t.assert_equal 'application/json', list[:fields]['content-type']
+      t.assert_equal({ 'jsonrpc' => '2.0', 'id' => 47, 'error' => { 'code' => -31004, 'message' => 'The MCP service refused the request' } }, McpProfiles.json(list), body)
+    end
   end
 end
 
@@ -425,6 +523,73 @@ t.assert('mcp tool profiles: unreadable', 'a service that is down or slow: its s
   end
 end
 
+# The copies of 124-mcp-tool-profiles-copies.conf, which run the script of the
+# original in the same worker. The profile "search" has other tools in each.
+t.assert('mcp tool profiles: copies', 'a server and a location that copy the gateway keep their own profiles, clients and tokens') do
+  copy = { port: 18246 }
+  gateways = {
+    'the original' => [{ token: research }, search_tools, '/mcp'],
+    'the server' => [{ token: McpProfiles.token('research-app', **copy), **copy }, %w[write_note], '/mcp'],
+    'the location' => [{ token: McpProfiles.token('research-app', '/notes', **copy), path: '/notes', **copy }, %w[search write_note], '/notes'],
+    'a route of the location' => [{ token: McpProfiles.token('new-client', '/notes/search', **copy), path: '/notes/search', **copy }, %w[search], '/notes'],
+  }
+  # each after each of the others, so that no order of the first requests counts
+  (gateways.to_a + gateways.to_a.reverse).each do |name, (to, tools, service)|
+    t.assert_equal tools, McpProfiles.names(McpProfiles.request(60, 'tools/list', **to)), name
+    %w[search fetch write_note get_document].each do |tool|
+      before = McpProfiles.count("tools/call #{tool}")
+      res = McpProfiles.call(61, tool, **to)
+      allowed = tools.include?(tool)
+      t.assert_equal allowed ? ok : 'HTTP/1.1 403 Forbidden', res[:status], "#{name}: #{tool}"
+      t.assert_equal before + (allowed ? 1 : 0), McpProfiles.count("tools/call #{tool}"), "#{name}: #{tool}"
+      t.assert_equal service, JSON.parse(McpProfiles.value('request'))['uri'], "#{name}: #{tool}" if allowed
+    end
+  end
+  # the client desk-agent has a profile in two of them, and a token of one
+  # gateway is none at another
+  t.assert_equal 'HTTP/1.1 403 Forbidden', McpProfiles.request(62, 'tools/list', token: McpProfiles.token('desk-agent', **copy), **copy)[:status]
+  gateways.each do |name, (to, _, _)|
+    gateways.each do |other, (from, _, _)|
+      next if name == other
+
+      res = McpProfiles.request(63, 'tools/list', **to.merge(token: from[:token]))
+      t.assert_equal 'HTTP/1.1 401 Unauthorized', res[:status], "the token of #{other} at #{name}"
+      t.assert_true res[:fields]['www-authenticate'].include?("//127.0.0.1:#{to[:port] || 18245}/.well-known/oauth-protected-resource#{to[:path] || '/mcp'}\""), name
+    end
+  end
+end
+
+t.assert('mcp tool profiles: copies', 'the cached lists of two services stay apart, and so do the answers to server/discover') do
+  copy = { port: 18246 }
+  page = lambda { |description| JSON.generate('copies' => { 'resultType' => 'complete', 'ttlMs' => 60000, 'cacheScope' => 'public', 'tools' => [McpProfiles.tool('search', 'description' => description)] }) }
+  McpProfiles.with('lists' => page.call('documents'), 'lists /notes' => page.call('notes')) do
+    before = McpProfiles.count('tools/list')
+    2.times do
+      { 'documents' => { token: research }, 'notes' => { token: McpProfiles.token('research-app', '/notes', **copy), path: '/notes', **copy } }.each do |service, to|
+        res = McpProfiles.request(64, 'tools/list', { 'cursor' => 'copies' }, **to)
+        t.assert_equal [service], McpProfiles.json(res)['result']['tools'].map { |tool| tool['description'] }
+      end
+    end
+    t.assert_equal before + 2, McpProfiles.count('tools/list')
+  end
+  servers = [{ token: research }, { token: McpProfiles.token('research-app', **copy), **copy }, { token: McpProfiles.token('research-app', '/notes', **copy), path: '/notes', **copy }]
+            .map { |to| McpProfiles.json(McpProfiles.request(65, 'server/discover', **to))['result']['_meta']['io.modelcontextprotocol/serverInfo']['name'] }
+  t.assert_equal %w[documents documents-copy notes], servers
+end
+
+t.assert('mcp tool profiles: copies', 'nginx does not start with a copy that keeps the URLs of the original') do
+  conf = File.read(File.join(ENV['NGINX_INSTALL_DIR'], 'conf', 'conf.d', '122-mcp-tool-profiles.conf'))
+  at = conf.index(/^server \{/)
+  # the server on another port, first with the URLs of the original in its
+  # rules, then with its own
+  kept = conf[at..-1].sub('listen 18245;', 'listen 18246;')
+  out = nginx_t("http {\n#{conf}\n#{kept}\n}")
+  t.assert_true out.include?('http://127.0.0.1:18245/mcp has rules already'), out
+  t.assert_true out.include?('test failed'), out
+  out = nginx_t("http {\n#{conf}\n#{kept.gsub('http://127.0.0.1:18245', 'http://127.0.0.1:18246')}\n}")
+  t.assert_true out.include?('test is successful'), out
+end
+
 # The cache of the whole list: ttlMs and cacheScope of the service decide.
 t.assert('mcp tool profiles: cache', 'a public list is asked for once, and cut for each client') do
   lists = { '' => McpProfiles.page(%w[search get_document], 'ttlMs' => 60000, 'cacheScope' => 'public', 'nextCursor' => 'public-2'),
@@ -448,7 +613,7 @@ t.assert('mcp tool profiles: cache', 'a public list is asked for once, and cut f
 end
 
 t.assert('mcp tool profiles: cache', 'a private list is kept for its token alone; a list without ttlMs is not kept') do
-  other = McpProfiles.token('research-app', '/mcp', 'sub' => 'user-2')
+  other = McpProfiles.token('research-app', '/mcp', { 'sub' => 'user-2' })
   { 'private' => 3, nil => 4 }.each do |scope, requests|
     list = McpProfiles.page(%w[search get_document], scope ? { 'ttlMs' => 60000, 'cacheScope' => scope } : {})
     McpProfiles.with('lists' => JSON.generate("cursor-#{scope}" => list)) do
