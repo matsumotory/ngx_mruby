@@ -108,7 +108,8 @@ t.assert('api phases', 'Nginx.rputs in a header filter ends the filter with the 
   status, line, _head, body, lines = api_phases_get('/header_filter_raise')
   t.assert_equal 'EOF', status
   t.assert_equal 'HTTP/1.1 500 Internal Server Error', line
-  t.assert_equal 'origin', body
+  t.assert_include body, '<title>500 Internal Server Error</title>'
+  t.assert_not_include body, 'origin'
   raised = lines.select { |l| l.include?('#<RuntimeError: Nginx.rputs is not available in a header filter>') }
   t.assert_equal 1, raised.size
 end

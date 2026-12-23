@@ -122,7 +122,6 @@ end
   ['/status/header_filter/ok', nil, 'HTTP/1.1 200 OK', '9', nil, 'upstream!'],
   ['/status/header_filter/ok', '200', 'HTTP/1.1 200 OK', '9', nil, 'upstream!'],
   ['/status/header_filter/ok', '403', 'HTTP/1.1 403 Forbidden', '9', nil, 'upstream!'],
-  ['/status/header_filter/ok', 'raise', 'HTTP/1.1 500 Internal Server Error', '9', nil, 'upstream!'],
   ['/status/header_filter/ok', 'redirect', 'HTTP/1.1 302 Moved Temporarily', '9', nil, 'upstream!'],
   ['/status/header_filter/ok', '0', 'HTTP/1.1 200 OK', '9', nil, 'upstream!'],
   ['/status/header_filter/ok', '-5', 'HTTP/1.1 200 OK', '9', nil, 'upstream!'],
@@ -134,7 +133,6 @@ end
   ['/status/header_filter/not_found', nil, 'HTTP/1.1 404 Nothing Here', '9', nil, 'upstream!'],
   ['/status/header_filter/no_content', nil, 'HTTP/1.1 204 No Content', nil, nil, ''],
   ['/status/header_filter/no_content', '404', 'HTTP/1.1 404 Not Found', nil, 'chunked', ''],
-  ['/status/header_filter/no_content', 'raise', 'HTTP/1.1 500 Internal Server Error', nil, 'chunked', ''],
   ['/status/header_filter/not_modified', '404', 'HTTP/1.1 404 Not Found', nil, 'chunked', ''],
   ['/status/header_filter/not_modified_length', '404', 'HTTP/1.1 404 Not Found', '0', nil, ''],
   ['/status/header_filter_static', '200', 'HTTP/1.1 200 OK', '27', nil, "abcdefghijklmnopqrstuvwxyz\n"],
@@ -143,14 +141,12 @@ end
   ['/status/header_filter_static', '-5', 'HTTP/1.1 200 OK', '27', nil, "abcdefghijklmnopqrstuvwxyz\n"],
   ['/status/body_filter/ok', '403', 'HTTP/1.1 403 Forbidden', '7', nil, 'blocked'],
   ['/status/body_filter/ok', '200', 'HTTP/1.1 200 OK', '7', nil, 'blocked'],
-  ['/status/body_filter/ok', 'raise', 'HTTP/1.1 500 Internal Server Error', '9', nil, 'upstream!'],
   ['/status/body_filter/not_found', nil, 'HTTP/1.1 404 Nothing Here', '9', nil, 'upstream!'],
   ['/status/body_filter/not_found', 'text', 'HTTP/1.1 404 Nothing Here', '9', nil, 'upstream!'],
   ['/status/body_filter_text', nil, 'HTTP/1.1 404 Not Found', '8', nil, 'not here'],
   ['/status/body_filter_text', '403', 'HTTP/1.1 403 Forbidden', '8', nil, 'not here'],
   ['/status/error_page/not_found', nil, 'HTTP/1.1 304 Not Modified', '10', nil, ''],
   ['/status/error_page/not_found', '200', 'HTTP/1.1 200 OK', '10', nil, 'error page'],
-  ['/status/error_page/not_found', 'raise', 'HTTP/1.1 500 Internal Server Error', '10', nil, 'error page'],
   ['/status/error_page_handler/not_found', nil, 'HTTP/1.1 200 OK', '10', nil, 'error page'],
   ['/status/error_page_body/not_found', nil, 'HTTP/1.1 304 Not Modified', '7', nil, ''],
   ['/status/scgi', nil, 'HTTP/1.1 304 Not Modified', '9', nil, ''],
@@ -207,7 +203,6 @@ end
 # [path, X-Status, status line, Content-Length, body]
 [
   ['/status/body_filter/not_modified_length', '200', 'HTTP/1.1 200 OK', '7', 'blocked'],
-  ['/status/body_filter/not_modified_length', 'raise', 'HTTP/1.1 500 Internal Server Error', '0', ''],
   ['/status/body_filter/not_modified_length', 'text', 'HTTP/1.1 304 Not Modified', '9', ''],
   ['/status/body_filter/ok', '204', 'HTTP/1.1 204 No Content', nil, ''],
   ['/status/body_filter/ok', '304', 'HTTP/1.1 304 Not Modified', '7', ''],
@@ -241,6 +236,22 @@ end
     status, _ms, _hex, kilobytes = out.split(':', 4)
     t.assert_equal 'EOF', status
     t.assert_true kilobytes.to_i < 50000, "#{kilobytes} kB more"
+  end
+end
+
+# An output filter that raises: nginx answers 500 itself, with the length of
+# its page, and nothing of the response that the filter ran on follows.
+%w[/status/header_filter/ok /status/header_filter/no_content /status/body_filter/ok /status/error_page/not_found
+   /status/body_filter/not_modified_length].each do |path|
+  t.assert('response framing', "#{path} with an exception from the filter") do
+    status, _ms, raw, _methods = framing_exchange(['GET', path, "X-Status: raise\r\n"])
+    responses, rest = framing_split(raw, ['GET'])
+    line, fields, body = responses[0]
+    t.assert_equal 'EOF', status
+    t.assert_equal 'HTTP/1.1 500 Internal Server Error', line
+    t.assert_equal fields['content-length'].to_i, body.bytesize
+    t.assert_true body.end_with?("</html>\r\n"), body
+    t.assert_equal '', rest
   end
 end
 
