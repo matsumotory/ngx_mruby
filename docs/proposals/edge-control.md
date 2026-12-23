@@ -218,7 +218,8 @@ runs it. What it decides, and why:
   from the cache. The list goes to the client as `private`.
 - **Only the methods that the gateway knows.** It answers `server/discover`
   itself, because the instructions of the service can name tools of other
-  profiles, and refuses every method other than `tools/list` and `tools/call`.
+  profiles, and refuses every method other than `tools/list` and `tools/call`,
+  and a request of another revision of MCP than 2026-07-28.
 
 Mapping a profile's names, arguments and results is the job of the profile's
 backend MCP server; the gateway would route to it and enforce its policy. No

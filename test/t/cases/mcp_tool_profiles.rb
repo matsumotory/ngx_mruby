@@ -337,6 +337,19 @@ t.assert('mcp tool profiles: methods', 'another method: 404 and -32601; the loca
   t.assert_equal before, McpProfiles.value('request')
 end
 
+t.assert('mcp tool profiles: methods', 'a client of an earlier revision of MCP: 400, and nothing reaches the service') do
+  before = McpProfiles.value('request')
+  fields = { 'Content-Type' => 'application/json', 'Authorization' => "Bearer #{research}" }
+  res = McpProfiles.http(18245, 'POST', '/mcp', fields.merge('MCP-Protocol-Version' => '2025-11-25'), '{"jsonrpc":"2.0","id":33,"method":"tools/list"}')
+  t.assert_equal ['HTTP/1.1 400 Bad Request', { 'code' => -32022, 'message' => 'Unsupported protocol version',
+                                                'data' => { 'supported' => ['2026-07-28'], 'requested' => '2025-11-25' } }],
+                 [res[:status], McpProfiles.json(res)['error']]
+  # its first request names no revision in a header
+  res = McpProfiles.http(18245, 'POST', '/mcp', fields, '{"jsonrpc":"2.0","id":34,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}')
+  t.assert_equal ['HTTP/1.1 400 Bad Request', -32020], [res[:status], McpProfiles.json(res)['error']['code']]
+  t.assert_equal before, McpProfiles.value('request')
+end
+
 # An answer that the gateway cannot read shows no tool: the names of the
 # service are not in the response.
 t.assert('mcp tool profiles: unreadable', 'an answer that is no list of tools: 502 and -31003, without a word of it') do
@@ -403,7 +416,7 @@ end
 t.assert('mcp tool profiles: unreadable', 'a service that is down or slow: its status and -31003 with Retry-After') do
   { { 'raw' => '<html></html>', 'raw_type' => 'text/html', 'raw_status' => '502' } => ['502 Bad Gateway', 'The MCP service cannot be reached'],
     { 'raw' => 'purge_documents', 'raw_status' => '503' } => ['503 Service Temporarily Unavailable', 'The MCP service is not available'],
-    { 'sleep' => '4000' } => ['504 Gateway Time-out', 'The MCP service did not answer in time'] }.each do |answer, (status, message)|
+    { 'sleep' => '6000' } => ['504 Gateway Time-out', 'The MCP service did not answer in time'] }.each do |answer, (status, message)|
     McpProfiles.with(answer) do
       res = McpProfiles.request(46, 'tools/list', token: research)
       t.assert_equal ["HTTP/1.1 #{status}", '5'], [res[:status], res[:fields]['retry-after']]

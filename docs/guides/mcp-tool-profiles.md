@@ -14,11 +14,13 @@ stays one service and does not know the profiles.
 
 On v2, the body filter replaces a response only when its length is known, so a
 list of tools that the service sends chunked, or in a stream of server-sent
-events (SSE), reaches the client whole. A handler cannot ask the service for
-the list either: `Nginx::Async::HTTP.sub_request` takes a location and a query,
-and the request of `tools/list` is a POST with a body. Nothing in the default
-build of v2 verifies the signature of an access token, so the name of the
-client has to come from another service.
+events (SSE), reaches the client whole. A handler can ask the service for the
+list with a subrequest, but a subrequest of v2 is a GET without a body, and
+`tools/list` is a POST with one: the method and the JSON, with the cursor of the
+client in it, have to be written in the configuration (`proxy_method`,
+`proxy_set_body`). No method of the default build of v2 verifies a signature
+that was made with a private key, so another service has to check the access
+token and say which client it names.
 
 ## What v3 gives
 
@@ -87,7 +89,8 @@ the same configuration:
   them reaches the service.
 - **Other methods.** The gateway answers `server/discover` itself, because the
   instructions of the service can name tools that the client does not see. Any
-  other method gets 404 and -32601.
+  other method gets 404 and -32601, and a request of a revision of MCP before
+  2026-07-28 gets 400 and -32022.
 - **An answer that cannot be read.** Broken JSON, a compressed body, the `id`
   of another request, a result without a list of tools, or another status
   without a JSON-RPC error gets 502 and -31003, and the answer has nothing of
@@ -103,6 +106,8 @@ the same configuration:
 
 ## What to keep in mind
 
+- The gateway serves revision 2026-07-28 of MCP only. A client of an earlier
+  revision gets 400 for each request.
 - A route is an address, not a permission. In the sample, each endpoint is a
   resource of its own, with its own metadata, and the token must have the URL
   of the endpoint as its audience. This holds a client to a route only when the
@@ -137,6 +142,9 @@ the same configuration:
   [Verify access tokens in nginx](verify-tokens.md), which also shows how to
   fetch the keys from the URL of the issuer. With those, rescue
   `Nginx::Signature::Unavailable` and answer 503.
+- The codes -31003, -31004 and -31006 are those of `Nginx::MCP`, outside the
+  range that JSON-RPC 2.0 reserves, as MCP 2026-07-28 asks of codes that it does
+  not define.
 
 ## What comes next
 
