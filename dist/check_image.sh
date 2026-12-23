@@ -16,7 +16,10 @@
 # 2. nginx -t passes with the load_module lines of the image;
 # 3. nginx, started in a container with a server of this script, answers
 #    the version of the module from mruby_content_handler_code, and a
-#    variable that mruby_set_code sets (through NDK) from return 200.
+#    variable that mruby_set_code sets (through NDK) from return 200;
+# 4. bundled_sources.json of the image lists the sources that the default
+#    build links into the modules, and every license file that it names is
+#    in the image.
 #
 # Needs docker and curl. The container gets a port of 127.0.0.1 chosen by
 # docker, and is removed at the end.
@@ -111,4 +114,25 @@ echo "mruby_set_code: $got"
 if docker logs "$name" 2>&1 | grep -E '\[(emerg|alert|crit)\]'; then
     fail "nginx logged the errors above"
 fi
+
+# 4. The list of the bundled sources, which the SBOM of the image is made
+# from, and their licenses.
+doc=/usr/share/doc/ngx_mruby
+list=$(docker run --rm --entrypoint cat "$image" "$doc/bundled_sources.json") ||
+    fail "the image has no $doc/bundled_sources.json"
+unlisted=
+for repo in mruby/mruby ruby/prism vision5/ngx_devel_kit mattn/mruby-json \
+    mattn/mruby-onig-regexp mrbgems/Onigmo matsumotory/mruby-redis redis/hiredis; do
+    case "$list" in
+        *"\"repository\": \"https://github.com/$repo\""*) ;;
+        *) unlisted="$unlisted $repo" ;;
+    esac
+done
+[ -z "$unlisted" ] || fail "the modules contain sources that bundled_sources.json does not list:$unlisted"
+licenses=$(printf '%s\n' "$list" | sed -n 's/^ *"license_file": "\(.*\)",\{0,1\}$/\1/p')
+[ -n "$licenses" ] || fail "bundled_sources.json names no license file"
+missing=$(printf '%s\n' "$licenses" | docker run --rm -i --entrypoint sh "$image" -c \
+    'while read -r f; do [ -s "$0/licenses/$f" ] || echo "$f"; done' "$doc")
+[ -z "$missing" ] || fail "the image lacks license files that bundled_sources.json names: $missing"
+echo "bundled_sources.json: $(printf '%s\n' "$list" | grep -c '"path"') sources, with their licenses"
 echo "check_image.sh: $image: ok"
