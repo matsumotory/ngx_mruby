@@ -74,6 +74,17 @@ t.assert('phase output', 'an access handler whose response nginx replaces with 4
   t.assert_equal 'hits=0 runs=0 status=', phase_output_counts
 end
 
+# The response goes out after the subrequest that resumed the handler is
+# finalized, and nginx closes the connection then.
+t.assert('phase output', 'an access handler that waited for a subrequest, whose response nginx replaces with 412') do
+  phase_output_counts
+  request = "GET /sub_request HTTP/1.1\r\nHost: localhost\r\nIf-Match: \"none\"\r\n\r\n"
+  status, responses = phase_output_exchange(18322, request)
+  t.assert_equal ['EOF', 1, 'HTTP/1.1 412 Precondition Failed'], [status, responses.size, responses[0].to_a[0]]
+  t.assert_include responses[0].to_a[1].to_s, '<center><h1>412 Precondition Failed</h1></center>'
+  t.assert_equal 'hits=0 runs=1 status=', phase_output_counts
+end
+
 t.assert('phase output', 'an access handler without output lets the request go on') do
   phase_output_counts
   expected = ['EOF', [['HTTP/1.1 200 OK', 'upstream'], ['HTTP/1.1 200 OK', 'next']]]
