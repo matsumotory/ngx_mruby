@@ -69,10 +69,10 @@
 #           Content-Length in one write, with Content-Length and the body
 #           after the headers, chunked, and over HTTP/2, in that order,
 #           joined with "|"
-#   copy_proxy, proxy, proxy_on, mirrored, rewrite_proxy
+#   copy_proxy, proxy, proxy_on, mirrored, rewrite_proxy, rewrite_redirect
 #           http_request_body only: the same of /copy_proxy, of /proxy, of
-#           /proxy_on, of /mirrored and of /rewrite_proxy of the server that
-#           reads the body too early
+#           /proxy_on, of /mirrored and of /rewrite_proxy and
+#           /rewrite_redirect of the server that reads the body too early
 #   seen    http_request_body only: what the log handlers of /copy_proxy and
 #           /proxy and the header filter of /proxy read, as they wrote it to
 #           error.log, joined with "|"
@@ -301,6 +301,8 @@ CONF
 # nginx's auth_request.
 # In /copy_proxy, /proxy, /proxy_on, /mirrored and /rewrite_proxy, no handler
 # waits for the body: proxy_pass or mirror of nginx reads it.
+# In /rewrite_redirect, an access handler reads the variable, and
+# Nginx.redirect leads to /rewrite.
 HTTP_REQUEST_BODY_CONF = <<'CONF'
 http {
     http2 on;
@@ -426,6 +428,12 @@ http {
 
         location = /rewrite_proxy {
             proxy_pass http://127.0.0.1:__PORT__/upstream;
+        }
+
+        # This one reads the variable, and the location of the redirect reads
+        # the body.
+        location = /rewrite_redirect {
+            mruby_access_handler_code 'Nginx::Request.new.body; Nginx.redirect "/rewrite"';
         }
     }
 }
@@ -748,7 +756,7 @@ class SecondInstance
 
   # http_request_body: four requests for each path
   def observe_request_body
-    paths = %w[set rewrite copy file sub_request auth_request copy_proxy proxy proxy_on mirrored rewrite_proxy]
+    paths = %w[set rewrite copy file sub_request auth_request copy_proxy proxy proxy_on mirrored rewrite_proxy rewrite_redirect]
     paths.each do |path|
       host = path.start_with?('rewrite') ? 'rewrite.test' : 'localhost'
       head = "POST /#{path} HTTP/1.1\r\nHost: #{host}\r\nConnection: close\r\n"
@@ -927,6 +935,6 @@ end
 
 instance = SecondInstance.new(mode)
 instance.run
-%w[error reply http stream plain script log access_log header_only with_body frozen removed string fresh match set rewrite copy file sub_request auth_request copy_proxy proxy proxy_on mirrored rewrite_proxy seen trace add_listener pp_unknown pp_local pp_none pp_tcp4 pp_values wait_pp wait_plain started quit_seconds worker_signals stdout exit sanitizer].each do |key|
+%w[error reply http stream plain script log access_log header_only with_body frozen removed string fresh match set rewrite copy file sub_request auth_request copy_proxy proxy proxy_on mirrored rewrite_proxy rewrite_redirect seen trace add_listener pp_unknown pp_local pp_none pp_tcp4 pp_values wait_pp wait_plain started quit_seconds worker_signals stdout exit sanitizer].each do |key|
   puts "#{key}=#{instance.result[key]}" if instance.result.key?(key)
 end
