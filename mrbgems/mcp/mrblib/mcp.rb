@@ -1315,19 +1315,26 @@ class Nginx
               left_out += 1
               why = refusal
             elsif digest.nil?
-              Nginx.log Nginx::LOG_WARN, "Nginx::MCP::Pin: the definition of the tool #{name} of the backend #{backend} cannot be read; its calls are refused"
+              Nginx.log Nginx::LOG_WARN, "Nginx::MCP::Pin: the definition of the tool #{Pin.quoted(name)} of the backend #{backend} cannot be read; its calls are refused"
             elsif marks.nil?
-              Nginx.log Nginx::LOG_WARN, "Nginx::MCP::Pin: the tool #{name} of the backend #{backend} has an x-mcp-header mark that is not valid; its calls are refused"
+              Nginx.log Nginx::LOG_WARN, "Nginx::MCP::Pin: the tool #{Pin.quoted(name)} of the backend #{backend} has an x-mcp-header mark that is not valid; its calls are refused"
             end
           elsif record[0] == 'p' && record.byteslice(1, 64) != digest
             dict.set(key, 's' + record.byteslice(1, record.bytesize - 1))
-            Nginx.log Nginx::LOG_WARN, "Nginx::MCP::Pin: the definition of the tool #{name} of the backend #{backend} changed; its calls are refused"
+            Nginx.log Nginx::LOG_WARN, "Nginx::MCP::Pin: the definition of the tool #{Pin.quoted(name)} of the backend #{backend} changed; its calls are refused"
           end
         end
         if why
           Nginx.log Nginx::LOG_ERR, "Nginx::MCP::Pin: #{left_out} tools of the backend #{backend} have no record: #{why}; their calls are refused"
         end
         named
+      end
+
+      # The name of a tool for the error log, as JSON: the server chooses it,
+      # and a line end in it would start another line of the log.
+      def self.quoted(name)
+        text = JSON.generate(name)
+        text.size > 200 ? text[0, 200] + '...' : text
       end
 
       # The digest of the definition of a tool, or nil for one that cannot be
