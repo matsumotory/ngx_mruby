@@ -129,8 +129,8 @@ starts](../test/README.md#which-jobs-a-run-starts)).
 
 | nginx | Module | OpenSSL | nginx runs |
 |---|---|---|---|
-| 1.31.11, 1.30.9 | static and dynamic | 3.5.9, installed, or built into nginx with `--with-openssl-src` | directly or under valgrind |
-| 1.31.11 | static | 3.5.9, installed | directly |
+| 1.31.11, 1.30.9 | static and dynamic | 3.5.10, installed, or built into nginx with `--with-openssl-src` | directly or under valgrind |
+| 1.31.11 | static | 3.5.10, installed | directly |
 
 - The nightly run runs nginx under valgrind in every cell except the
   sanitizer cell. The other runs

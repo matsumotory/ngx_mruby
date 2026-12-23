@@ -449,7 +449,7 @@ make install
 ```
 
 The source tree is OpenSSL 3.0 or later, for the same reason as above. CI
-builds 3.5.9 this way, and in one cell of its full build matrix 4.1.1, the
+builds 3.5.10 this way, and in one cell of its full build matrix 4.1.1, the
 newest release of 4.x ("Which jobs a run starts" in
 [docs/test/README.md](../test/README.md#which-jobs-a-run-starts)). Do not reuse the historical OpenSSL 1.0.2g download
 example as a current installation recommendation. A custom OpenSSL build
