@@ -1,12 +1,13 @@
 # Authorize MCP tools per tenant
 
-New in v3.0.0; you can try it in the pre-releases since v3.0.0-rc.4. An
-operator who puts nginx in front of MCP servers that others run wants to
-decide, before a call
-reaches a server, which tenant may call which tool, to stop an agent that
-names another tenant in an argument, to stop a tool whose definition the
-server changed after the tools were approved, and to keep the clients'
-tokens away from the servers. `Nginx::MCP`, the gem of Ruby in the default
+New in v3.0.0. The parts for MCP are in the pre-releases since v3.0.0-rc.4;
+the verification of the access token in the gateway, which the sample uses,
+is on `next`, and no pre-release has it yet. An operator who puts nginx in
+front of MCP servers that others run wants to decide, before a call reaches
+a server, which tenant may call which tool, to stop an agent that names
+another tenant in an argument, to stop a tool whose definition the server
+changed after the tools were approved, and to keep the clients' tokens away
+from the servers. `Nginx::MCP`, the gem of Ruby in the default
 build that [Protect an MCP service with nginx](mcp-gateway.md) introduces,
 has parts for this as well, for the Streamable HTTP transport of MCP
 revision 2026-07-28.
@@ -29,6 +30,13 @@ shared memory and configuration.
 The access handler validates the token, then calls the parts; the body
 reader of the location reads the answers of `tools/list`:
 
+- [`Nginx::Signature::JWT`](../class_and_method/README.md#nginxsignaturejwt)
+  verifies an access token that is a JWT in the gateway: its signature with
+  the public keys that the authorization server publishes, that it was issued
+  for this gateway, and that it has not expired. The keys come over a
+  location and stay in a
+  [shared dictionary](../directives/README.md#mruby_shared_dict), so the
+  authorization server gets no request for each call of a tool.
 - `Nginx::MCP.unauthorized` answers 401 with
   `WWW-Authenticate: Bearer resource_metadata="..."`, which tells the
   client where the protected resource metadata is, and
@@ -44,8 +52,7 @@ reader of the location reads the answers of `tools/list`:
 - `Nginx::MCP::Pin` pins the definition of each tool: the body reader
   `Nginx::MCP.read_response` reads each answer of `tools/list` of the
   server, in JSON or in an SSE stream, and keeps a SHA-256 of the
-  definition of each tool in a
-  [shared dictionary](../directives/README.md#mruby_shared_dict). A tool
+  definition of each tool in a shared dictionary. A tool
   whose definition differs in a later answer is stopped: its calls get 403
   and the error -31007. The answer itself goes on unchanged. `Pin` also
   checks the headers `Mcp-Param-*` of a call with the `x-mcp-header` marks
@@ -71,17 +78,16 @@ stand-in of `tenant-a` answers `tools/list` in JSON in two pages, and that
 of `tenant-b` in an SSE stream. A reader may call `search_documents`, and
 a writer `write_note` as well; a reader that calls `write_note` gets 403
 with `insufficient_scope` and the scopes `mcp:read mcp:write`, so that its
-client can ask for them. `/_validate` stands in for the introspection
-endpoint of an authorization server, which answers with the tenant and the
-scopes of the token; it validates nothing, and no test runs a real
-authorization server.
+client can ask for them. The tenant and the scopes are the claims `tenant`
+and `scope` of the access token, a JWT. `/_jwks` fetches the public keys of
+the authorization server, whose stand-in on 18272 publishes the key of the
+test; no test runs a real authorization server.
 
 ```sample
 label: development
 case: test/t/cases/mcp_tool_authorization.rb
 conf: test/conf/conf.d/111-mcp-tool-authorization.conf
 script: test/html/mcp_tool_authorization.rb
-script: test/html/mcp_tenant_validate.rb
 request: test/html/mcp_tool_authorization.request
 response: test/html/mcp_tool_authorization.response
 ```
@@ -96,10 +102,15 @@ on the same configuration:
 - A request without a token gets 401 with
   `WWW-Authenticate: Bearer resource_metadata="http://127.0.0.1:18270/.well-known/oauth-protected-resource/mcp", scope="mcp:read"`
   and the error -31004, a token that the validation refuses the same with
-  `error="invalid_token"`, a token without the scope `mcp:read` 403 with
+  `error="invalid_token"`: one for another audience, from another issuer,
+  expired, that is no access token (`typ` is not `at+jwt`), or whose signature
+  is not good. A token without the scope `mcp:read` gets 403 with
   `error="insufficient_scope"` and -31005, and a method other than
-  `tools/list` and `tools/call` 404 and -32601. Both locations of the
+  `tools/list` and `tools/call` gets 404 and -32601. Both locations of the
   protected resource metadata answer it.
+- While the authorization server gives no keys, a call with a token gets 503
+  with `Retry-After` and the error -31003, and not 401: a client that gets 401
+  would ask for a new token, which cannot be verified either.
 - A reader is refused `write_note` with 403, `error="insufficient_scope"`,
   `scope="mcp:read mcp:write"` and -31005. A tool that no profile may call
   gets 403 and -31006, and so does a request whose argument `tenant` or
@@ -131,16 +142,29 @@ on the same configuration:
 
 - The tenant and the scopes come from the token, never from a header or an
   argument that the client sets. Validate the token in the access handler,
-  as the sample does with `Nginx::Async::HTTP.sub_request`, before the
-  policy and the pinning (`auth_request` runs after the mruby access
-  handlers). The validation also checks that the token was issued for this
-  gateway, its audience against the `resource` of the protected resource
-  metadata, as MCP authorization requires: the gateway then sends its own
-  token, so a token of another resource must not pass. The stand-in of the
-  sample checks neither. An introspection endpoint (RFC 7662) takes the
-  token in a POST, with the credentials of the gateway:
-  [Call an HTTP API from a handler](http-api.md) has that call, which its
-  test runs against a stand-in.
+  before the policy and the pinning (`auth_request` runs after the mruby
+  access handlers). Which claim has the tenant depends on the authorization
+  server.
+- `audience:` is the `resource` of the protected resource metadata, the same
+  String. A client reads `resource` there and names it when it asks for a
+  token (RFC 8707), and the authorization server writes it into `aud`. MCP
+  authorization requires the check: the gateway sends its own token to the
+  servers, so without it a token that a user gave to another service would
+  open them. When a deployment changes the URL of the endpoint, change both.
+- A verified token is accepted until it expires, also after the authorization
+  server revoked it. Ask for tokens that live for minutes. Where a revoked
+  token must stop at once, or the tokens are not JWTs, ask the introspection
+  endpoint (RFC 7662) about each token: it takes the token in a POST, with the
+  credentials of the gateway, and answers `active`, the scopes and `aud`,
+  which the gateway compares as well. That is one request to the
+  authorization server for each call, and no call passes while it is down.
+  [Call an HTTP API from a handler](http-api.md) has that call.
+- The keys are fetched again after ten minutes, and when a token names a key
+  that is not among them.
+  [Verify access tokens in nginx](verify-tokens.md) says what to keep in mind
+  about the keys, and
+  [the reference](../class_and_method/README.md#nginxsignatureremotekeys) what
+  each directive of `/_jwks` is for, those of its cache of 10 seconds included.
 - The policy decides at the gateway, from the name of the tool. The server
   still decides which objects a call may read or change: the refusal of the
   gateway does not replace that.
@@ -175,11 +199,7 @@ on the same configuration:
 
 ## What comes next
 
-The sample asks the authorization server about each token. A gateway that has
-the issuer's public keys in a file can verify a JWT itself, without that
-question: [Verify access tokens in nginx](verify-tokens.md). The keys fetched
-from the issuer's URL are planned ([the design](../proposals/signature-verification.md)).
-Combining several MCP servers into one endpoint
-and renaming their tools, and reading the results of `tools/call`, are not
-part of these parts. [The design of the parts](../proposals/archive/mcp-gateway.md)
-and [the list of uses](edge-control.md) say what is planned.
+Combining several MCP servers into one endpoint and renaming their tools, and
+reading the results of `tools/call`, are not part of these parts.
+[The design of the parts](../proposals/archive/mcp-gateway.md) and
+[the list of uses](edge-control.md) say what is planned.

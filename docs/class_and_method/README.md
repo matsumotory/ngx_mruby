@@ -70,7 +70,8 @@ handler); the post_read, server rewrite, rewrite, access and content handlers
 | `Nginx::Async.sleep`, `Nginx::Async::HTTP.sub_request` | see [Nginx::Async Class](#nginxasync-class) | log handlers, output filters and body readers raise; `sub_request` also in an mruby_set handler |
 | `Nginx.return` and `Nginx.send_header` with a return code below 0 (`Nginx::DECLINED`), `Nginx::Request#unparsed_uri=`, `#protocol=`, `Nginx::Upstream`, `Nginx::Async::HTTP.last_response`, `Nginx::Request#sub_request?`, `Nginx::Request#store` | every handler and filter of a request | none |
 | `Nginx::SharedDict` | every handler and filter of a request, `mruby_init_worker*`, `mruby_exit_worker*` and `mruby_ssl_handshake_handler*`; while nginx reads the configuration (`mruby_init*`, `mruby_server_context_handler_code`), every method but `[]` raises `RuntimeError` | none |
-| `Nginx::Signature` | everywhere, in the stream module too; make the objects in `mruby_init*` or `mruby_init_worker*` | none |
+| `Nginx::Signature` | everywhere, in the stream module too, except for `RemoteKeys`; make the objects in `mruby_init*` or `mruby_init_worker*` | none |
+| `Nginx::Signature::RemoteKeys` | `new` in `mruby_init*`, `mruby_server_context_handler_code` and `mruby_init_worker*`; `verify` in every handler and filter of a request and in `mruby_ssl_handshake_handler*` | a handler that cannot run `Nginx::Async::HTTP.sub_request` uses the keys that are there, and does not fetch them |
 | `Nginx.log`, `Nginx.errlogger`, the constants, `Nginx.module_name` and the other methods that need no request | everywhere | none |
 
 Outside a request, in the code of `mruby_init*`, `mruby_init_worker*`,
@@ -2681,12 +2682,17 @@ nginx uses: a JWT, usually the access token of an authorization server
 ([Nginx::Signature::JWT](#nginxsignaturejwt)), and a signature over bytes,
 for example that of a webhook
 ([Nginx::Signature::Keys#verify](#nginxsignaturekeysverifyalgorithm-signature-data-kid--nil---true)).
-It runs in the worker, without a call to another service. Since v3.0.0. It
+It runs in the worker, without a call to another service for each token. The
+public keys come from a file
+([Nginx::Signature::Keys](#nginxsignaturekeys)) or from the URL of the issuer
+([Nginx::Signature::RemoteKeys](#nginxsignatureremotekeys)). Since v3.0.0. It
 comes from `mrbgems/signature`, a gem in C and Ruby in the default build
 ([Default mrbgems](../reference/build.md#default-mrbgems)), needs OpenSSL
 3.0 or later, and works in the HTTP and in the stream module, also in an
-nginx without `--with-http_ssl_module`. The guide is
-[Verify access tokens in nginx](../guides/verify-tokens.md).
+nginx without `--with-http_ssl_module`; `RemoteKeys` works in the HTTP module
+only. The guides are
+[Verify access tokens in nginx](../guides/verify-tokens.md) and, for an MCP
+gateway, [Authorize MCP tools per tenant](../guides/mcp-tool-authorization.md).
 
 ```ruby
 # mruby_init: read when nginx starts and when it reloads its configuration
@@ -2722,8 +2728,7 @@ the stream module), and call only `verify` in a handler: `nginx -t` then
 shows a mistake in the rules or the keys, and no request parses a key.
 
 The module creates no signature. It has no HMAC algorithm (`HS256`), no
-`none`, no encrypted token (JWE), and does not fetch keys from a URL: a new
-key of the issuer needs its file replaced and a reload of nginx.
+`none` and no encrypted token (JWE).
 
 ## Nginx::Signature::Keys
 
@@ -2802,6 +2807,196 @@ rescue Nginx::Signature::Error
 end
 ```
 
+## Nginx::Signature::RemoteKeys
+
+The JWK Set that an issuer publishes at a URL, which a location of nginx
+fetches. It takes the place of a `Keys` in `JWT.new`, or its `verify` is
+called directly. Only in `http {}`.
+
+```nginx
+http {
+    mruby_shared_dict issuer_keys 256k;
+    proxy_cache_path /var/cache/nginx/issuer_keys keys_zone=issuer_keys_cache:1m;
+
+    mruby_init_code '
+        $tokens = Nginx::Signature::JWT.new(
+          Nginx::Signature::RemoteKeys.new("/_jwks", "issuer_keys"),
+          algorithms: ["RS256", "ES256"],
+          issuer: "https://auth.example.com",
+          audience: "https://api.example.com",
+          type: "at+jwt")
+    ';
+
+    server {
+        # the jwks_uri of the issuer
+        location = /_jwks {
+            internal;
+            proxy_pass https://auth.example.com/jwks.json;
+            proxy_ssl_server_name on;
+            proxy_ssl_verify on;
+            proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+            proxy_connect_timeout 2s;
+            proxy_read_timeout 2s;
+            proxy_next_upstream_timeout 3s;
+            subrequest_output_buffer_size 64k;
+            proxy_ignore_client_abort on;
+            proxy_cache issuer_keys_cache;
+            proxy_cache_valid 200 10s;
+            proxy_cache_key $proxy_host$uri;
+            proxy_cache_use_stale off;
+            proxy_buffering on;
+            aio off;
+            proxy_ignore_headers X-Accel-Expires X-Accel-Buffering Cache-Control Expires Set-Cookie Vary;
+        }
+    }
+}
+```
+
+### Nginx::Signature::RemoteKeys.new(location, dict, max_age: 600, retry_after: 30, stale: 86400, wait: 2000) -> remote_keys
+
+| Argument | Type | What it does |
+|---|---|---|
+| `location` | String | The location whose response is the set. It has to be in every server whose handlers call `verify`. The set is stored under this name, so two sets in one dictionary need two names, also when they are in two servers |
+| `dict` | String | The name of an [mruby_shared_dict](../directives/README.md#mruby_shared_dict). Give it 256k and no `evict`, and use it for nothing else |
+| `max_age:` | Integer, seconds | A set older than this is fetched again |
+| `retry_after:` | Integer, seconds | The time after a fetch, good or not, in which there is no other |
+| `stale:` | Integer, seconds | How long after `max_age` the set stays in use while no new one can be fetched |
+| `wait:` | Integer, milliseconds | How long a request that has no key for its token waits for the fetch of another request |
+
+Raises `KeyError` when no `mruby_shared_dict` has the name, `ArgumentError`
+for another argument that is not of its type or range, and `RuntimeError` in
+the stream module. It fetches nothing: the first `verify` does.
+
+### Nginx::Signature::RemoteKeys#verify(algorithm, signature, data, kid = nil) -> true
+
+As [Keys#verify](#nginxsignaturekeysverifyalgorithm-signature-data-kid--nil---true),
+with the keys of the set. Raises `Nginx::Signature::Unavailable` when there
+is no set: the first fetch failed, or `max_age` and `stale` are over. The
+formats and limits of the set are those of `Keys.load`.
+
+**When the set is fetched.** One request of all workers fetches the set, with
+[`Nginx::Async::HTTP.sub_request`](#nginxasynchttpsub_requestlocation-querynil-method-nil-body-nil-headers-nil),
+and the worker serves other requests meanwhile. It is fetched
+
+- when there is none, for example at the first request after a start. The
+  other requests wait up to `wait` for it and then raise `Unavailable`;
+- when it is older than `max_age`. The other requests go on with the old keys;
+- when no key has the `kid` of the token, because the issuer may have added
+  one. The other requests with a `kid` that no key has wait up to `wait`, and
+  requests whose key is there do not. A token without a `kid` and a signature
+  that does not verify fetch nothing.
+
+After a fetch there is no other for `retry_after`, so a client that sends
+tokens with made-up ids causes one fetch in this time. It also means that a
+token of a key that the issuer has just begun to use can get `Unverified` for
+up to `retry_after` when the set was fetched right before. The workers share
+the set and the fetches in the dictionary, which a reload of nginx keeps.
+
+The number of requests that wait has no limit of its own. `limit_req` or
+`limit_conn` bounds it.
+
+**When a fetch fails.** A status other than 200 and a response without a key
+that `Keys.load` would take leave the set of before in use, until it is
+`max_age` and `stale` old. The error log has a line with the location and the
+reason, for example
+`Nginx::Signature::RemoteKeys: no new keys from /_jwks: the status is 502`.
+The response of a fetch that took so long that a later one has already brought
+a set is not used, and the log says so at the level `warn`.
+
+**A key that the issuer withdraws** is accepted until a new set with a key that
+can be used has been fetched, for `max_age` and `stale` at most. A response with
+the status 200 that has no keys, only keys of types that are not supported, or
+no set at all does not remove the keys of before. To drop them at once, restart
+nginx, and not earlier than 15 seconds after the issuer has changed its set: the
+cache of the location is on the disk and outlives a restart.
+
+**When a client cancels its requests.** When the client of the request that
+fetches cancels it over HTTP/2, or closes its HTTP/2 or HTTP/3 connection, nginx
+runs no Ruby code of the request after the fetch. The set is not stored, and no
+other request fetches until 5 seconds after the fetch began. Meanwhile the keys
+of before stay in use, and without any, `verify` raises `Unavailable`.
+
+Over HTTP/2, nginx still receives the response and puts it into the cache of the
+location. The first request that comes 5 to 10 seconds after the fetch began gets
+it from the cache at once, before its client can cancel it. A client that goes on
+canceling HTTP/2 requests thus delays a new set by about 5 seconds, except in
+these cases:
+
+- No request comes in that time. The next fetch then goes to the issuer, and the
+  client can cancel it again.
+- The handler waits for something else before it calls `verify`
+  (`Nginx::Async.sleep`, `sub_request`). The request can then be canceled before
+  it fetches, and the cache does not help. Call `verify` first.
+- The location has no cache, or not the directives below that keep it working.
+
+Over HTTP/3, a client that closes its connection ends the fetch itself, so the
+cache gets no response. A new set arrives when the request that fetches comes
+from another client. With about 100 connections per second that were closed in
+this way, this took 15 to more than 30 seconds.
+
+In these cases and over HTTP/3, the client can keep a new set away for as long
+as it goes on. The keys of before then stay in use until they are `max_age` and
+`stale` old, and after that `verify` raises `Unavailable`. Where a withdrawn key
+must not be accepted for so long, do not accept HTTP/3 in the servers whose
+handlers call `verify`, or give a smaller `stale:`.
+
+**The location.** The request to the issuer has no header and no body of the
+client. Write these directives as above, also those with the default value: a
+location takes over what `http` and `server` set, for example
+`proxy_buffering off` for streams.
+
+- `proxy_ssl_verify on`, `proxy_ssl_trusted_certificate` and
+  `proxy_ssl_server_name on`: whoever can answer in the name of the issuer
+  chooses the keys, and nginx does not check the certificate by default.
+- `subrequest_output_buffer_size 64k`: the default is one memory page, 4k or
+  8k. A larger response ends the request that fetches it without an answer,
+  and the error log says `too big subrequest response`. The set of before
+  stays in use for the others, and every 5 seconds another request fetches and
+  ends in the same way.
+- `proxy_ignore_client_abort on`: without it, nginx gives up the fetch when
+  the client of the request that fetches closes its connection.
+- `proxy_cache` with `proxy_cache_valid 200 10s`: nginx keeps the response for
+  the next request, as described above. The time has to be longer than the 5
+  seconds after which another request may fetch. With a `retry_after:` below 11,
+  a fetch can get the same response again. nginx makes the directory of
+  `proxy_cache_path`, but not the one above it.
+- `proxy_cache_key $proxy_host$uri`: a key with a variable of the client's
+  request, such as `$request_uri`, gives each URL a response of its own.
+- `proxy_cache_use_stale off`: otherwise nginx can answer with an old response
+  when the issuer fails. It would count as a new set, and `stale:` would not end
+  its use.
+- `proxy_buffering on` and `aio off`: without buffering, nginx caches nothing,
+  and with `aio threads` a request waits for the cache and can be canceled
+  meanwhile.
+- `proxy_ignore_headers`: with `X-Accel-Expires`, `Cache-Control` or
+  `Expires`, the issuer would choose the time, and with `X-Accel-Buffering` it
+  could turn the buffering off. nginx does not cache a response with
+  `Set-Cookie`, which a load balancer may add, or with `Vary: *`.
+- `proxy_connect_timeout`, `proxy_read_timeout` and
+  `proxy_next_upstream_timeout`, so that a fetch ends within 5 seconds also when
+  the name of the issuer has several addresses that do not answer. They are not
+  a limit for the whole fetch: `proxy_read_timeout` is the time between two
+  reads, so a response that arrives in small parts can take longer.
+
+nginx resolves the name in `proxy_pass` when it starts and when it reloads its
+configuration, and not again. When the addresses of the issuer change, reload
+nginx, or name an `upstream` whose `server` has the parameter
+[`resolve`](https://nginx.org/en/docs/http/ngx_http_upstream_module.html#resolve),
+which also needs a `zone` and a `resolver`. Name the `upstream` after the host of
+the issuer: nginx verifies the certificate for the name in `proxy_pass` and sends
+it as `Host`, unless `proxy_ssl_name` and `proxy_set_header Host` say otherwise.
+When you change the URL of the location, give the location another name as well:
+the dictionary and the cache have the set of the earlier URL under the name of
+the location. A reload keeps both, and a restart keeps the cache.
+
+**Where `verify` can fetch.** The phase handlers can. An mruby_set handler,
+the log handlers, the filters, the handler of the TLS handshake and a block
+that a method in C calls (`gsub`) cannot run a subrequest: `verify` uses the
+set that is there, and raises `Unavailable` when there is none. Call `verify`
+in an access handler: nginx does not run the access handlers for the
+subrequest that fetches the set, but it does run a server rewrite handler
+and a rewrite handler of the `server` block, which would then wait for itself.
+
 ## Nginx::Signature::JWT
 
 The rules for a token, in the compact form of a signed JWT (RFC 7519, RFC
@@ -2817,7 +3012,7 @@ The token of the value of an `Authorization` header with the scheme
 
 | Argument | Type | What it does |
 |---|---|---|
-| `keys` | `Nginx::Signature::Keys` | The keys of the issuer |
+| `keys` | `Nginx::Signature::Keys` or `Nginx::Signature::RemoteKeys` | The keys of the issuer |
 | `algorithms:` | Array of Strings, required | The values of `alg` that are accepted, compared byte for byte: `RS256`, `RS384`, `RS512`, `PS256`, `PS384`, `PS512`, `ES256`, `ES384`, `ES512`, `Ed25519` and `EdDSA`. `EdDSA` is the older name of `Ed25519` (RFC 9864) and is accepted only with an Ed25519 key; list both when the issuer may use either |
 | `issuer:` | String, Array of Strings or `:any`, required | `iss` is one of them. An Array is for one issuer with several names, not for several issuers (below) |
 | `audience:` | String, Array of Strings or `:any`, required | `aud`, a String or an Array, holds one of them |
@@ -2832,8 +3027,8 @@ service, so a configuration that does not want the check says `:any`.
 **Several issuers.** Nothing ties a key of `keys` to a value of `issuer:`: a
 token that any of the keys signed is accepted with any `iss` of the Array. So
 give an Array only for one issuer that uses more than one name. For issuers
-that do not trust each other, make a `Keys` and a `JWT` for each (RFC 8725,
-section 3.8). In one `JWT` with the keys of both, the first issuer could sign
+that do not trust each other, make a `Keys` or a `RemoteKeys` and a `JWT` for
+each (RFC 8725, section 3.8). In one `JWT` with the keys of both, the first issuer could sign
 a token that says it is from the second. A handler that accepts both asks the
 second `JWT` when the first raises `Unverified`, which means that none of its
 keys has the `kid` of the token. The first refuses a token without a `kid`,
@@ -2879,7 +3074,7 @@ the same token. An Integer above the range of mruby becomes a Float.
 Nginx::Signature::Error < StandardError   # reason -> symbol
   Nginx::Signature::Invalid               # the token or signature is refused
   Nginx::Signature::Unverified            # what is known here cannot judge it
-  Nginx::Signature::Unavailable           # the keys could not be had
+  Nginx::Signature::Unavailable           # there are no keys
 ```
 
 | Class | `reason` | When |
@@ -2898,10 +3093,12 @@ Nginx::Signature::Error < StandardError   # reason -> symbol
 | | `:issuer` | `iss` is missing or not one of `issuer:` |
 | | `:audience` | `aud` is missing or holds none of `audience:` |
 | `Unverified` | `:unknown_key` | No key has the `kid` of the token |
+| `Unavailable` | `:no_keys` | `RemoteKeys` has no set: it could not be fetched, or not in this handler |
 
-Nothing raises `Unavailable` in this version, because `Keys` has its keys in
-memory. The class is there so that a handler can already answer 503 for it.
-For an access token, every failure means no access: 401.
+`Keys` has its keys in memory and never raises `Unavailable`. For an access
+token, every failure means no access. Answer 401 to `Invalid` and `Unverified`,
+and 503 to `Unavailable`, which says nothing about the token: a client that
+gets 401 would ask for a new token, which cannot be verified either.
 
 A wrong use raises other exceptions: a token or a text that is not a String
 raises `TypeError`, an unknown algorithm in `Keys#verify` `ArgumentError`,

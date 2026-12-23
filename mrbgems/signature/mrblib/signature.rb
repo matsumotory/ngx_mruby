@@ -4,6 +4,8 @@
 # - Nginx::Signature::Keys is a set of public keys, read once from a JWK Set, a
 #   JWK or PEM, usually in mruby_init. Its verify checks one signature over
 #   bytes.
+# - Nginx::Signature::RemoteKeys has the same verify with the JWK Set that a
+#   location fetches from the issuer's URL, in http {} only.
 # - Nginx::Signature::JWT holds the rules for a token: the algorithms, the
 #   issuer and the audience that are accepted, and the keys. Its verify
 #   returns the claims of a good token.
@@ -32,6 +34,7 @@ class Nginx
       :not_yet_valid => 'the token is not valid yet',
       :issuer => 'the token is of another issuer',
       :audience => 'the token is for another audience',
+      :no_keys => 'there are no keys to verify with',
     }.freeze
 
     # The signature or the token is not accepted. reason is a Symbol, a key of
@@ -51,7 +54,7 @@ class Nginx
     # What is known here cannot judge it: no key has the key id.
     class Unverified < Error; end
 
-    # The keys could not be had. Keys has them in memory and never raises it.
+    # RemoteKeys has no keys. Keys has them in memory and never raises it.
     class Unavailable < Error; end
 
     # A set of public keys: RSA of 2048 to 8192 bits, EC on P-256, P-384 or
@@ -179,6 +182,214 @@ class Nginx
       end
     end
 
+    # The JWK Set of an issuer, which a location of the server fetches from its
+    # URL. verify is that of Keys.
+    #
+    # Three entries of a shared dictionary, named after the location, hold what
+    # the workers share: the text of the set, the time at which its fetch began,
+    # which is also its version, and an entry that lets one request of all
+    # workers fetch it (#refresh). Each worker has the keys that it read from
+    # the text, and reads the text again only when the time has changed.
+    class RemoteKeys
+      # The seconds after which another request may fetch the set although the
+      # fetch before has not ended. The code of a request does not go on after a
+      # fetch when its client canceled it over HTTP/2 or closed the connection
+      # (with HTTP/1.1, only without proxy_ignore_client_abort), or when the
+      # response was larger than subrequest_output_buffer_size. The next request
+      # gets the response of a fetch that was canceled over HTTP/2 from the cache
+      # of the location, which has to keep it for longer than this. Over HTTP/3,
+      # a closed connection ends the fetch as well, and the next request sends
+      # another.
+      FETCH_LIMIT = 5
+
+      # The value of the entry of the fetch after it has ended, so far below 0
+      # that adding 1 for each request until the entry expires gives no 1.
+      ENDED = -1_000_000_000
+
+      # A call with options carries no header and no body of the client.
+      REQUEST = { :headers => {}.freeze }.freeze
+
+      # The first and the longest pause, in milliseconds, of a request that
+      # waits for another one.
+      PAUSE = 10
+      LONGEST_PAUSE = 160
+
+      # location: the location of the server whose response is the set. dict:
+      # the name of an mruby_shared_dict. max_age, retry_after and stale are
+      # seconds, wait milliseconds.
+      def initialize(location, dict, max_age: 600, retry_after: 30, stale: 86400, wait: 2000)
+        unless Nginx.const_defined?(:SharedDict)
+          raise RuntimeError, 'Nginx::Signature::RemoteKeys is not available in the stream module'
+        end
+        raise ArgumentError, 'the location must be a String that starts with /' unless location.is_a?(String) && location.start_with?('/')
+
+        @max_age = integer(max_age, 1, 'max_age:')
+        @retry_after = integer(retry_after, 1, 'retry_after:')
+        @stale = integer(stale, 0, 'stale:')
+        @wait = integer(wait, 0, 'wait:')
+        @location = location.dup.freeze
+        @dict = Nginx::SharedDict[dict]
+        @text_entry = "signature #{location} text".freeze
+        @time_entry = "signature #{location} time".freeze
+        @fetch_entry = "signature #{location} fetch".freeze
+      end
+
+      # As Keys#verify, with the set of now. Fetches the set, or waits for the
+      # request that does, when there is none or no key of it has kid, and
+      # fetches it when it is older than max_age. Raises Unavailable when there
+      # is no set.
+      def verify(algorithm, signature, data, kid = nil)
+        state = current
+        state = refresh(state ? 0 : @wait) unless state == :fresh
+        raise Unavailable.new(:no_keys) if state.nil?
+
+        begin
+          return @keys.verify(algorithm, signature, data, kid)
+        rescue Unverified
+          # No key has the kid. The issuer may have added one.
+        end
+        raise Unavailable.new(:no_keys) if refresh(@wait).nil?
+
+        @keys.verify(algorithm, signature, data, kid)
+      end
+
+      private
+
+      def integer(value, least, argument)
+        return value if value.is_a?(Integer) && value >= least
+
+        raise ArgumentError, "#{argument} must be an Integer of #{least} or more"
+      end
+
+      # What the set is, after this worker has read it if another request
+      # fetched it: :fresh, :old after max_age (or when the clock was set
+      # back), or nil when there is none that may be used.
+      def current
+        time = @dict.get(@time_entry)
+        read(time) unless time == @time
+        return nil if @keys.nil?
+
+        age = Time.now.to_f - @time
+        return :fresh if age >= 0 && age < @max_age
+
+        :old if age < @max_age + @stale
+      end
+
+      # Reads the set whose fetch began at time, or drops the keys when it is no
+      # longer there.
+      def read(time)
+        text = time && @dict.get(@text_entry)
+        if text.nil?
+          @keys = @text = @time = nil
+          return
+        end
+        @keys = Keys.new(text) unless text == @text
+        @text = text
+        @time = time
+      end
+
+      # Fetches the set, unless a fetch ended less than retry_after ago or
+      # another request fetches it now; waits for that one up to wait
+      # milliseconds. Returns #current.
+      #
+      # Each call adds 1 to the entry of the fetch, once. The one that makes it,
+      # and so gets 1, fetches. More than 1 means that the fetch has not ended,
+      # and less than 1 that it has, because #fetch then sets it to ENDED for
+      # retry_after. The entry expires by itself after a fetch that never ends.
+      def refresh(wait)
+        turn = @dict.incr(@fetch_entry, 1, FETCH_LIMIT)
+        if turn == 1
+          fetch
+        elsif turn > 1
+          wait_for_fetch(wait)
+        end
+        current
+      rescue Nginx::SharedDict::FullError => e
+        failed(e.message)
+        current
+      end
+
+      # Waits until the fetch of another request has ended or its entry has
+      # expired, up to wait milliseconds. It only reads the entry and never
+      # fetches: a request goes on waiting after its client has canceled it, and
+      # a fetch that it started then would not end either.
+      def wait_for_fetch(wait)
+        pause = PAUSE
+        while wait > 0
+          pause = wait if pause > wait
+          return unless sleep_for(pause)
+
+          turn = @dict.get(@fetch_entry)
+          return if turn.nil? || turn < 1
+
+          wait -= pause
+          pause *= 2 if pause < LONGEST_PAUSE
+        end
+      end
+
+      # Waits, and returns false where the handler cannot: in a filter or a
+      # log handler, for example, or in a block that a method in C calls.
+      def sleep_for(msec)
+        Nginx::Async.sleep(msec)
+        true
+      rescue RuntimeError, FiberError
+        false
+      end
+
+      def fetch
+        before = @dict.get(@time_entry)
+        began = Time.now.to_f
+        begin
+          res = Nginx::Async::HTTP.sub_request(@location, nil, REQUEST)
+        rescue FiberError => e
+          # The subrequest was sent, so it counts as a fetch.
+          reason = e.message
+        rescue RuntimeError => e
+          # Nothing was sent: this handler cannot wait for a subrequest. The
+          # next request may fetch.
+          @dict.delete(@fetch_entry)
+          failed(e.message) if current.nil?
+          return
+        end
+        if replaced?(before, began)
+          # The entry of the fetch is the one of the later fetch, and stays.
+          Nginx.log Nginx::LOG_WARN, "Nginx::Signature::RemoteKeys: the response from #{@location} came after the one of a later fetch and is not used"
+          return
+        end
+        reason ||= res.status == 200 ? keep(res.body, began) : "the status is #{res.status}"
+        failed(reason) if reason
+        @dict.set(@fetch_entry, ENDED, @retry_after)
+      end
+
+      # Whether the set is no longer the one of before, but one whose fetch
+      # began later than began. A fetch can take longer than FETCH_LIMIT, and its
+      # response must not take the place of a newer one.
+      def replaced?(before, began)
+        time = @dict.get(@time_entry)
+        !time.nil? && time != before && time > began
+      end
+
+      # Puts the text of a response, whose fetch began at time, into the
+      # dictionary for every worker. Returns nil, or why the set of before stays.
+      def keep(text, time)
+        keys = text == @text ? @keys : Keys.new(text)
+        # The text first: a worker that sees the new time finds the new text.
+        # The entries expire when no request may use them any more.
+        @dict.set(@text_entry, text, @max_age + @stale)
+        @dict.set(@time_entry, time, @max_age + @stale)
+        @keys = keys
+        @text = text
+        @time = time
+        nil
+      rescue ArgumentError, Nginx::SharedDict::FullError => e
+        e.message
+      end
+
+      def failed(reason)
+        Nginx.log Nginx::LOG_ERR, "Nginx::Signature::RemoteKeys: no new keys from #{@location}: #{reason}"
+      end
+    end
+
     # The rules for a token: a JWT signed with a public-key algorithm, in the
     # compact form (RFC 7519, RFC 7515).
     class JWT
@@ -190,10 +401,13 @@ class Nginx
         token.empty? ? nil : token
       end
 
-      # keys: a Keys. algorithms, issuer and audience have no default, so that
-      # a check that is left out is visible in the configuration (:any).
+      # keys: a Keys or a RemoteKeys. algorithms, issuer and audience have no
+      # default, so that a check that is left out is visible in the
+      # configuration (:any).
       def initialize(keys, algorithms:, issuer:, audience:, type: nil, leeway: 60, max_size: 8192)
-        raise TypeError, 'the keys must be an Nginx::Signature::Keys' unless keys.is_a?(Keys)
+        unless keys.is_a?(Keys) || keys.is_a?(RemoteKeys)
+          raise TypeError, 'the keys must be an Nginx::Signature::Keys or RemoteKeys'
+        end
         unless algorithms.is_a?(Array) && !algorithms.empty?
           raise ArgumentError, 'algorithms: must be an Array of the names that are accepted'
         end
@@ -210,8 +424,8 @@ class Nginx
         @max_size = max_size
       end
 
-      # The claims of the token, a Hash. Raises Invalid or Unverified unless
-      # the signature is good and every rule holds; nil gives :missing.
+      # The claims of the token, a Hash. Raises an Error unless the signature
+      # is good and every rule holds; nil gives :missing.
       def verify(token)
         refuse :missing if token.nil?
         raise TypeError, 'the token must be a String or nil' unless token.is_a?(String)
