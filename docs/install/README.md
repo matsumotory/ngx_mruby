@@ -2,8 +2,10 @@
 
 This guide builds a standalone nginx with ngx_mruby, then serves an inline
 Ruby handler and a cached script on loopback without root privileges.
-It uses the released `v2.7.2` tag with nginx 1.31.11, the nginx version
-selected by the current 2.x maintenance branch. `master` is the 2.x maintenance development
+It uses the released `v2.8.2` tag with nginx 1.31.11, the nginx version
+that the tag selects. Earlier 2.x releases are affected by published
+[security advisories](https://github.com/matsumotory/ngx_mruby/security/advisories).
+`master` is the 2.x maintenance development
 branch until v3 is promoted; it is not a released version. `next` is v3
 and has its own [development documentation](https://ngx.mruby.org/).
 Read the [release notes](../releases/README.md) before upgrading an existing installation.
@@ -40,7 +42,7 @@ first.
 ## 1. Downloading source from github.com
 
 ```sh
-git clone --branch v2.7.2 https://github.com/matsumotory/ngx_mruby.git
+git clone --branch v2.8.2 https://github.com/matsumotory/ngx_mruby.git
 cd ngx_mruby
 git rev-parse HEAD
 ```
@@ -69,7 +71,7 @@ Here is the list of the mrbgems that the default build_config.rb builds.
 - mruby-digest: MD5, RMD160, SHA1, SHA256, SHA384, SHA512 and HMAC Digests
 - mruby-process (core mrbgem) and [v2-compat](https://github.com/matsumotory/ngx_mruby/blob/master/mrbgems/v2-compat): Process ::fork, ::kill, ::pid, ::ppid, ::waitpid...
 - mruby-json: JSON::parse, JSON::stringify
-- mruby-onig-regexp: regexp engine
+- mruby-onig-regexp: regexp engine, with [onig-regexp-compat](https://github.com/matsumotory/ngx_mruby/tree/master/mrbgems/onig-regexp-compat) for `$1`, `$&` and the like
 - mruby-redis: Redis#set, get, [], []=... The build of the gem clones the hiredis library at the tag v1.5.0, checks its commit, and links it statically ([matsumotory/mruby-redis#108](https://github.com/matsumotory/mruby-redis/pull/108)); the build also clones matsumotory/mruby-pointer, which the gem depends on. The default build left the gem out in 2.7.1, because the build of the gem cloned hiredis from an unpinned branch, which broke the build of ngx_mruby, and includes it again since 2.7.2 (see "Redis is in the default build again" in [the 2.7.2 release notes](../releases/v2.7.2.md)). A script that calls Redis needs a running Redis server, and the gem waits for each answer of the server in the worker (it uses the blocking API of hiredis), so the worker serves no other request meanwhile. The examples that use Redis (in the README and in [Use Case](../use_case)) and the client of the auto-ssl mrbgem need the gem.
 - mruby-vedis: Vedis#set, get, [], []=...
 - mruby-userdata: https://github.com/matsumotory/mruby-userdata
@@ -124,12 +126,11 @@ default prefix is `$PWD/build/nginx`, writable by the build user, so no
 `sudo` is needed. The upstream git checkout avoids depending on the
 nginx.org tarball download used when `NGINX_SRC_ENV` is absent.
 
-Without that variable, the script selects `nginx_version` from the checkout.
-The v2.7.2 tag still selects nginx 1.31.6, while the current maintenance
-branch selects 1.31.11 and records the nginx update in the
-[2.7.21 notes](../releases/v2.7.21.md#build-and-test-changes). A tag does not
-update itself. Use the explicit 1.31.11 source above for this guide; inspect
-`nginx -V` and the upstream changes when choosing another version.
+Without that variable, the script selects `nginx_version` from the checkout,
+which is 1.31.11 for the v2.8.2 tag. A tag does not update itself, so a later
+nginx release does not change that choice. Use the explicit 1.31.11 source
+above for this guide; inspect `nginx -V` and the upstream changes when
+choosing another version.
 
 `NGINX_SRC_ENV` selects an existing nginx source tree. Keep that tree until
 the build and installation are finished. `NUM_THREADS_ENV=4` can bound
