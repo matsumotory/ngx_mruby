@@ -1,4 +1,4 @@
-# 署名でエージェントを見分ける
+# 署名付きのリクエストでエージェントを見分ける
 
 この機能はv3.0.0で入り、いまは`next`ブランチにあります。まだプレリリースには入っていません。クローラーやエージェントの中には、HTTP Message Signatures(RFC 9421)でリクエストに署名するものがあります。署名の形は、IETFの草案Web Bot Authが決めています。この署名を検証すると、どのエージェントが送ったリクエストかが分かります。[`Nginx::Signature::WebBotAuth`](../../class_and_method/README.md#nginxsignaturewebbotauth)は、ハンドラの中で署名を検証します。エージェントごとに、制限、応答、ログの内容を変えられます。
 
