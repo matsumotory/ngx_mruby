@@ -3,16 +3,17 @@
 # response by the rules of HTTP/1.1, and the next response on the same
 # connection starts right after it.
 # Config: test/conf/conf.d/130-response-framing.conf (port 18300, upstreams
-# on 18301 and 18319). Client: test/t/cases/_response_framing_client.rb.
+# on 18301 and 18319, a proxy in front of it on 18316). Client:
+# test/t/cases/_response_framing_client.rb.
 
 t = SimpleTest.new "ngx_mruby test: the framing of responses"
 
-# Sends the requests ([method, path, header lines]) and then GET /next on one
+# Sends the requests ([method, path, header lines, body]) and then GET /next on one
 # connection, all at once. Returns how the connection ended, the milliseconds
 # until then, the bytes that nginx sent, and the methods of the requests.
 def framing_exchange(*requests)
-  payload = requests.map { |method, path, headers|
-    "#{method} #{path} HTTP/1.1\r\nHost: localhost\r\n#{headers}\r\n"
+  payload = requests.map { |method, path, headers, body|
+    "#{method} #{path} HTTP/1.1\r\nHost: localhost\r\n#{headers}\r\n#{body}"
   }.join
   payload += "GET /next HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
   out = `ruby ./test/t/cases/_response_framing_client.rb #{payload.unpack('H*')[0]}`.chomp
@@ -64,8 +65,8 @@ end
 # One request, then GET /next. The connection stays open for the second
 # request, whose response starts right after the first one and is complete.
 # Returns the first response.
-def framing_first(t, method, path, headers = '')
-  status, _ms, raw, methods = framing_exchange([method, path, headers])
+def framing_first(t, method, path, headers = '', request_body = '')
+  status, _ms, raw, methods = framing_exchange([method, path, headers, request_body])
   responses, rest = framing_split(raw, methods)
   first, second = responses
   t.assert_equal 'EOF', status
@@ -73,6 +74,39 @@ def framing_first(t, method, path, headers = '')
   t.assert_equal 'next response', second[2]
   t.assert_equal '', rest
   first
+end
+
+# Sends the requests one after the other through a proxy that keeps one
+# connection to the server for all of them, each from a client of its own.
+# Returns [status line, header fields, body] and the rest for each.
+def framing_front(*requests)
+  payloads = requests.map { |method, path, headers, body|
+    "#{method} #{path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n#{headers}\r\n#{body}".unpack('H*')[0]
+  }
+  out = `ruby ./test/t/cases/_response_framing_client.rb #{payloads.join(',')} front`
+  out.split("\n").zip(requests).map do |line, request|
+    raw = [line.split(':', 3)[2].to_s].pack('H*')
+    responses, rest = framing_split(raw, [request[0]])
+    responses[0] + [rest]
+  end
+end
+
+# The request that follows one through the proxy gets its own response, on the
+# same connection to the server when the server keeps it, and on a new one
+# otherwise: X-Requests counts the requests of a connection.
+def framing_next_through_front(t, path, headers = '', method = 'GET', request_body = '', kept = true)
+  first, second = framing_front([method, path, headers, request_body], ['GET', '/next', ''])
+  t.assert_equal 'HTTP/1.1 200 OK', second[0]
+  t.assert_equal 'next response', second[2]
+  t.assert_equal '', second[3]
+  t.assert_equal kept ? first[1]['x-requests'].to_i + 1 : 1, second[1]['x-requests'].to_i
+  first
+end
+
+# The value of a header field in the text before the empty line.
+def framing_field(head, name)
+  line = head.to_s.split("\r\n").find { |l| l.downcase.start_with?("#{name}: ") }
+  line && line.split(': ', 2)[1]
 end
 
 FRAMING_UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ\n!"

@@ -1,7 +1,7 @@
 #!/usr/bin/env ruby
 # Client and raw upstream for test/t/cases/response_framing.rb (CRuby).
 #
-# Usage: ruby test/t/cases/_response_framing_client.rb HEX_PAYLOAD [rss]
+# Usage: ruby test/t/cases/_response_framing_client.rb HEX_PAYLOAD [rss|front|tunnel]
 #
 # It starts an upstream on 127.0.0.1:18319 in this process, sends the payload,
 # decoded from hex, to nginx on 18300, reads until nginx closes the connection
@@ -9,16 +9,25 @@
 # connection ended (EOF, RESET, REFUSED or TIMEOUT), the time from the write
 # to that end, and everything the client received, encoded as hex. With rss,
 # ":KILOBYTES" follows: how much the resident memory of the test nginx (the
-# pid in logs/nginx.pid) grew during the exchange at most.
+# pid in logs/nginx.pid) grew during the exchange at most. With tunnel, the
+# payload goes to the server with tunnel_pass on 18317. With front, HEX_PAYLOAD
+# is one payload or more, with commas between them: each goes, when the one
+# before it has ended, on a connection of its own to the proxy on 18316, which
+# keeps one connection to 18300 for all of them, and the script prints one
+# line for each.
 #
 # The upstream answers each request with the bytes of ANSWERS for its path, the
-# pieces of an Array one after the other, and closes the connection.
+# pieces of an Array one after the other, and closes the connection. For a
+# request of the FastCGI protocol, the body is sent END_AFTER seconds before
+# the record that ends the response. After a 101, it sends back what it reads.
+# The paths of PARTS have a body that it sends in the ranges that are asked.
 
 require 'socket'
 
 LIMIT = 60
-PORT = 18300
+PORT = { 'front' => 18316, 'tunnel' => 18317 }.fetch(ARGV[1], 18300)
 UPSTREAM_PORT = 18319
+END_AFTER = 0.5
 
 # A body of 200000 bytes, which nginx reads in many buffers
 LONG = '0123456789' * 20_000
@@ -36,8 +45,47 @@ ANSWERS = {
   '/no_content_length' => "HTTP/1.1 204 No Content\r\nContent-Length: 0\r\n\r\n",
   '/not_modified' => "HTTP/1.1 304 Not Modified\r\nETag: \"x\"\r\n\r\n",
   '/not_modified_length' => "HTTP/1.1 304 Not Modified\r\nETag: \"x\"\r\nContent-Length: 9\r\n\r\n",
+  '/typed' => "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 9\r\n\r\nupstream!",
+  # "upstream!" in the gzip format
+  '/gzipped' => "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Encoding: gzip\r\nContent-Length: 29\r\n\r\n".b +
+                ['1f8b08000000000002ff2b2d282e294a4dcc550400f8969be709000000'].pack('H*'),
+  '/fastcgi' => "Content-Type: text/html\r\nContent-Length: 9\r\n\r\nupstream!",
+  # after the header, bytes that end a chunked body
+  '/switch' => "HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: x\r\n\r\n0\r\n\r\n",
+  '/switch_length' =>
+    "HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: x\r\nContent-Length: 5\r\n\r\n0\r\n\r\n",
   '/scgi_not_modified' => "Status: 304\r\nETag: \"x\"\r\nContent-Length: 9\r\n\r\n"
 }.freeze
+
+PARTS = '0123456789abcdefghijABCDEFGHIJ'
+
+# The answer to a request for a range of PARTS. The second part of
+# /parts_short ends before its length, that of /parts_less has a
+# Content-Length below its range, and that of /parts_error is a 500.
+def part(path, head)
+  first = head[/^Range: bytes=(\d+)-/i, 1].to_i
+  body = PARTS[first, 10]
+  length = body.bytesize
+  if first == 10
+    return "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n" if path == '/parts_error'
+
+    body = body[0, 5] if path == '/parts_short' || path == '/parts_less'
+    length = 5 if path == '/parts_less'
+  end
+  ["HTTP/1.1 206 Partial Content\r\nContent-Length: #{length}\r\n" \
+   "Content-Range: bytes #{first}-#{first + 9}/#{PARTS.bytesize}\r\n\r\n#{body[0, 3]}", body[3..-1]]
+end
+
+# The answer to a request of the FastCGI protocol: a record with the response,
+# and later the records that end it
+def answer_fastcgi(sock, head)
+  # the records of the client end with an empty one of the type STDIN
+  head << sock.readpartial(65_536) until head.end_with?("\x01\x05\0\x01\0\0\0\0".b)
+  out = ANSWERS.fetch(head[%r{REQUEST_PATH(/[a-z_]+)}, 1])
+  sock.write([1, 6, 1, out.bytesize, 0, 0].pack('CCnnCC') + out)
+  sleep END_AFTER
+  sock.write([1, 6, 1, 0, 0, 0].pack('CCnnCC') + [1, 3, 1, 8, 0, 0].pack('CCnnCC') + "\0" * 8)
+end
 
 # The memory of a process in kilobytes
 def rss(pid)
@@ -51,13 +99,15 @@ def now
 end
 
 def answer(sock)
-  head = +''
+  head = sock.readpartial(65_536)
+  return answer_fastcgi(sock, head) if head.start_with?("\x01")
+
   head << sock.readpartial(65_536) until head.include?("\r\n\r\n") || head.end_with?("\0,")
   method, path = head.split(' ', 3)
   # a request of the SCGI protocol: the length of its parameters, a colon, the
   # parameters with a NUL after each name and value, and a comma
   method, path = 'GET', head[/\0REQUEST_PATH\0([^\0]*)\0/, 1] if head.start_with?(/\d+:/)
-  pieces = Array(ANSWERS.fetch(path))
+  pieces = Array(path.start_with?('/parts') ? part(path, head) : ANSWERS.fetch(path))
   # a response to HEAD ends at its header
   pieces = [pieces[0][0, pieces[0].index("\r\n\r\n") + 4]] if method == 'HEAD'
   sock.setsockopt(Socket::IPPROTO_TCP, Socket::TCP_NODELAY, 1)
@@ -65,6 +115,12 @@ def answer(sock)
     sleep 0.01 if i > 0
     sock.write(piece)
   end
+  return unless path.start_with?('/switch')
+
+  # what the client sent after its request, in one answer
+  got = +''
+  got << sock.readpartial(65_536) while IO.select([sock], nil, nil, 1) && !got.end_with?("\r\n\r\n")
+  sock.write("got #{got}")
 rescue IOError, SystemCallError
   nil
 ensure
@@ -85,29 +141,31 @@ if ARGV[1] == 'rss'
   end
 end
 
-payload = [ARGV.fetch(0)].pack('H*')
-received = ''.b
-started = now
-status =
-  begin
-    Socket.tcp('127.0.0.1', PORT, connect_timeout: LIMIT) do |sock|
-      sock.write(payload)
-      loop do
-        remaining = started + LIMIT - now
-        break 'TIMEOUT' if remaining <= 0 || !IO.select([sock], nil, nil, remaining)
+ARGV.fetch(0).split(',').each do |hex|
+  payload = [hex].pack('H*')
+  received = ''.b
+  started = now
+  status =
+    begin
+      Socket.tcp('127.0.0.1', PORT, connect_timeout: LIMIT) do |sock|
+        sock.write(payload)
+        loop do
+          remaining = started + LIMIT - now
+          break 'TIMEOUT' if remaining <= 0 || !IO.select([sock], nil, nil, remaining)
 
-        chunk = sock.read_nonblock(65_536, exception: false)
-        break 'EOF' if chunk.nil?
+          chunk = sock.read_nonblock(65_536, exception: false)
+          break 'EOF' if chunk.nil?
 
-        received << chunk unless chunk == :wait_readable
+          received << chunk unless chunk == :wait_readable
+        end
       end
+    rescue Errno::ECONNRESET
+      'RESET'
+    rescue Errno::ECONNREFUSED
+      'REFUSED'
     end
-  rescue Errno::ECONNRESET
-    'RESET'
-  rescue Errno::ECONNREFUSED
-    'REFUSED'
-  end
 
-line = "#{status}:#{((now - started) * 1000).round}:#{received.unpack1('H*')}"
-line << ":#{rss_most - rss_before}" if rss_before
-puts line
+  line = "#{status}:#{((now - started) * 1000).round}:#{received.unpack1('H*')}"
+  line << ":#{rss_most - rss_before}" if rss_before
+  puts line
+end
