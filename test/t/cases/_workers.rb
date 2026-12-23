@@ -315,16 +315,21 @@ class WorkersNginx
   end
 end
 
-# The configurations that a reload cannot take. Neither uses an mruby output
+# The configurations that a reload cannot take. None uses an mruby output
 # filter, which the configuration that the nginx started with does.
 FAILED_RELOADS = {
   # nginx has read the http {} block when it finds the error
   'after_http' => "http { access_log off; server { listen 127.0.0.1:18369; } }\nno_such_directive on;\n",
+  # mruby_init runs while nginx makes the lists of the output filters
+  'init_raises' => "http { access_log off; mruby_init_code 'raise %(no init)'; server { listen 127.0.0.1:18369; } }\n",
 }.freeze
 
 FAILED_RELOAD_REQUESTS = {
   'masked' => "GET /masked.txt HTTP/1.1\r\n",
   'marked' => "GET /marked.txt HTTP/1.1\r\n",
+  # nginx's own filters answer these
+  'range' => "GET /plain.txt HTTP/1.1\r\nRange: bytes=3-6\r\n",
+  'not_modified' => "GET /plain.txt HTTP/1.1\r\nIf-Modified-Since: Tue, 19 Jan 2038 03:14:07 GMT\r\n",
 }.freeze
 
 def run_failed_reload(nginx)
@@ -339,7 +344,7 @@ def run_failed_reload(nginx)
 
   workers = nginx.start do
     FileUtils.mkdir_p(nginx.prefix_path('html'))
-    %w[masked marked].each { |name| File.write(nginx.prefix_path("html/#{name}.txt"), "id=1234\n") }
+    %w[masked marked plain].each { |name| File.write(nginx.prefix_path("html/#{name}.txt"), "id=1234\n") }
   end
   out 'workers', workers.join(',')
   answers.call('start')

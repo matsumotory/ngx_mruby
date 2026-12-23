@@ -24,8 +24,11 @@ def failed_reload_response(stage, name)
 end
 
 # start: before any reload. after_http: after a reload that failed behind an
-# http {} block without an mruby output filter.
-%w[start after_http].each do |stage|
+# http {} block without an mruby output filter. init_raises: after a reload
+# whose mruby_init_code raised.
+FAILED_RELOAD_STAGES = %w[start after_http init_raises]
+
+FAILED_RELOAD_STAGES.each do |stage|
   t.assert('failed reload - a worker runs the output filters of its configuration', stage) do
     status, fields, body = failed_reload_response(stage, 'masked')
     t.assert_equal 'HTTP/1.1 200 OK', status
@@ -37,13 +40,25 @@ end
     t.assert_equal 'ran', fields['x-filter']
     t.assert_equal "id=1234\n", body
   end
+
+  t.assert('failed reload - a worker runs the output filters of nginx', stage) do
+    status, fields, body = failed_reload_response(stage, 'range')
+    t.assert_equal 'HTTP/1.1 206 Partial Content', status
+    t.assert_equal '4', fields['content-length']
+    t.assert_equal 'bytes 3-6/8', fields['content-range']
+    t.assert_equal '1234', body
+
+    status, _, body = failed_reload_response(stage, 'not_modified')
+    t.assert_equal 'HTTP/1.1 304 Not Modified', status
+    t.assert_equal '', body
+  end
 end
 
 t.assert('failed reload - the run of the nginx') do
   t.assert_nil FAILED_RELOAD_RUN['error']
   # nginx took none of the configurations, and each stage has a worker of its own
-  t.assert_equal 1, (FAILED_RELOAD_RUN['reload_error'] || []).size
-  workers = %w[start after_http].map { |stage| (FAILED_RELOAD_RUN["worker #{stage}"] || [])[0].to_s }
+  t.assert_equal FAILED_RELOAD_STAGES.size - 1, (FAILED_RELOAD_RUN['reload_error'] || []).size
+  workers = FAILED_RELOAD_STAGES.map { |stage| (FAILED_RELOAD_RUN["worker #{stage}"] || [])[0].to_s }
   t.assert_equal workers.size, workers.uniq.size
   t.assert_equal ["master exited 0; #{workers.size} of #{workers.size} workers ended"], FAILED_RELOAD_RUN['exit']
   t.assert_nil FAILED_RELOAD_RUN['sanitizer']
