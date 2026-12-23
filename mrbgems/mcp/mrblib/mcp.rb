@@ -79,15 +79,31 @@ class Nginx
       def canonical_json(value)
         case value
         when Hash
-          '{' + value.keys.map(&:to_s).sort.map { |k| canonical_json(k) + ':' + canonical_json(value[k]) }.join(',') + '}'
+          '{' + value.keys.map(&:to_s).sort.map { |k| JSON.generate(k) + ':' + canonical_json(value[k]) }.join(',') + '}'
         when Array
           '[' + value.map { |v| canonical_json(v) }.join(',') + ']'
         when Symbol
           canonical_json(value.to_s)
         else
-          text = JSON.generate([value])
-          text[1, text.size - 2]
+          JSON.generate(value)
         end
+      end
+
+      # true when value holds more than max values in its objects and arrays,
+      # at any depth. It counts no further than that.
+      def larger?(value, max)
+        stack = [value]
+        count = 0
+        until stack.empty?
+          value = stack.pop
+          next unless value.is_a?(Hash) || value.is_a?(Array)
+
+          count += value.size
+          return true if count > max
+
+          stack.concat(value.is_a?(Hash) ? value.values : value)
+        end
+        false
       end
 
       # The body of a JSON-RPC error. The id is left out when the request has
@@ -749,6 +765,12 @@ class Nginx
     class Repeat
       include Counter
 
+      # The most values of the arguments whose names are sorted. A body of
+      # 1 MiB can have 100,000, whose sort would keep the worker from its
+      # other requests for some tenths of a second; the arguments above this
+      # are compared in the order in which the client wrote them.
+      SORTED_MAX = 1000
+
       def initialize(dict, threshold, window)
         raise ArgumentError, 'the threshold must be an Integer of 1 or more' unless threshold.is_a?(Integer) && threshold >= 1
         raise ArgumentError, 'the window must be an Integer of 1 or more seconds' unless window.is_a?(Integer) && window >= 1
@@ -760,11 +782,18 @@ class Nginx
 
       # Counts the call and returns true, or answers 429 with Retry-After and
       # returns false above the threshold. Other requests than tools/call
-      # pass uncounted.
+      # pass uncounted. Arguments with a repeated name, or with a number that
+      # a Float cannot hold, are answered with 400 and -32700.
       def check(principal, request)
         return true unless request.tool_call?
 
-        n, reset = count(@dict, 'mcp-repeat:', @window, principal.to_s, request.name.to_s, MCP.canonical_json(request.arguments))
+        begin
+          arguments = request.arguments
+          text = MCP.larger?(arguments, SORTED_MAX) ? JSON.generate([arguments]) : MCP.canonical_json(arguments)
+        rescue Nginx::JSONError, JSON::GeneratorError
+          return MCP.answer(400, PARSE_ERROR, 'Parse error')
+        end
+        n, reset = count(@dict, 'mcp-repeat:', @window, principal.to_s, request.name.to_s, text)
         # A call that cannot be counted passes: the detection is a heuristic,
         # and a zone that callers fill with arguments must not stop others.
         return true if n.nil? || n <= @threshold
@@ -946,6 +975,8 @@ class Nginx
       NAME_MAX = 1024
       # The largest body of a tools/list, in bytes.
       LIST_MAX = 65_536
+      # The most marks of a tool: each call compares every one.
+      MARKS_MAX = 64
       # The most properties that lead to a mark: body_json reads its value with
       # the path params, arguments and theirs, which has at most 32 names.
       MARK_DEPTH_MAX = 30
@@ -1286,8 +1317,8 @@ class Nginx
       # RFC 9110, the same as another mark in another case, on a property
       # whose type names another type than integer, string, boolean and
       # null (a property without a type is accepted; a call whose value is
-      # not of those types then gets -32020), or more than MARK_DEPTH_MAX
-      # properties deep.
+      # not of those types then gets -32020), more than MARK_DEPTH_MAX
+      # properties deep, or after MARKS_MAX others.
       def self.marks(schema, path, out)
         properties = schema.is_a?(Hash) ? schema['properties'] : nil
         return out unless properties.is_a?(Hash)
@@ -1299,7 +1330,7 @@ class Nginx
             mark = property['x-mcp-header']
             return nil unless mark.is_a?(String) && !mark.empty? && Pin.token?(mark)
             return nil unless Pin.primitive?(property['type']) && path.size < MARK_DEPTH_MAX
-            return nil if out.keys.any? { |m| m.downcase == mark.downcase }
+            return nil if out.size == MARKS_MAX || out.keys.any? { |m| m.downcase == mark.downcase }
 
             out[mark] = path + [key]
           end
