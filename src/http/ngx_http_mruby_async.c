@@ -424,9 +424,10 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
 
   // a rewrite handler that declines after its sleep goes on to the next
   // phase, so the status stays as it was for the handlers after it; so does
-  // the status of a response that a header filter sent
-  // (ngx_mrb_finalize_rputs)
-  if (rc != NGX_OK && rc != NGX_DECLINED && !re->r->filter_finalize) {
+  // that of a response that is out and ends the request
+  // (ngx_mrb_finalize_rputs returns NGX_HTTP_OK), which the log phase reads,
+  // and that of the response of a header filter
+  if (rc != NGX_OK && rc != NGX_DECLINED && !(rc == NGX_HTTP_OK && re->r->header_sent) && !re->r->filter_finalize) {
     re->r->headers_out.status = NGX_HTTP_INTERNAL_SERVER_ERROR;
   }
 
