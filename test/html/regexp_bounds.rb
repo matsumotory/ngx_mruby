@@ -105,6 +105,24 @@ value =
                  'behind' => [/(?<=a..)\w/, "\x80" * 8000],
                  'nested' => [/\A(a+)+\z/, 'a' * 40 + 'b'] }
     regexp_limited(1000) { searches.map { |name, (re, text)| "#{name}: #{regexp_raised { re =~ text }}" }.join("\n") }
+  when 'ways-down-the-stack'
+    # Searches with few alternatives, which look for the beginning of a group,
+    # of a call or of a round of a loop on the stack of the matcher, and
+    # comparisons of all the bytes of a group.
+    searches = { 'call' => [/(?<p>\((?:[^()]|\g<p>)*\))/, '(' * 2000 + ')' * 2000],
+                 'look-ahead in a call' => [/\A(?=(?<p>(?=a)a\g<p>|b))[xz]/, 'a' * 3000 + 'b!z'],
+                 'atomic group in a call' => [/\A(?<p>(?>a\g<p>|b))z/, 'a' * 3000 + 'b!z'],
+                 'loop with an empty round' => [/(?:(?<!a)a*b?)*[cx]/, 'a' * 4000 + '!x'],
+                 'group' => [/\A(a*)\1[cd]/, 'a' * 4000 + '!cd'],
+                 'group without case' => [/\A(a*)\1[cd]/i, 'a' * 4000 + '!cd'] }
+    regexp_limited(1000) { searches.map { |name, (re, text)| "#{name}: #{regexp_raised { re =~ text }}" }.join("\n") }
+  when 'calls-and-groups-within-the-limit'
+    # Parentheses in 50 levels, and groups that differ at their first byte
+    nested = ('(' * 50 + 'a' + ')' * 50) * 40
+    regexp_limited(1000) do
+      [regexp_raised { nested.scan(/(?<p>\((?:[^()]|\g<p>)*\))/).size },
+       regexp_raised { 'abcdefghij' + 'x' * 2000 =~ /(.+)\1/ }].join(' ')
+    end
   when 'within-the-limit'
     # a long String that takes a few steps for each character
     text = 'name = value; ' * 20_000

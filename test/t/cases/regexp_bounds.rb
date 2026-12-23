@@ -46,6 +46,14 @@ t.assert('regexp bounds', 'a search over the limit of its steps') do
   t.assert_equal [200, "any: RegexpError\natomic: RegexpError\ngroup: RegexpError\nbehind: RegexpError\nnested: RegexpError"], regexp_bounds('other-loops')
 end
 
+t.assert('regexp bounds', 'calls of a group and comparisons with a group take steps') do
+  code, body = regexp_bounds('ways-down-the-stack')
+  t.assert_equal 200, code
+  t.assert_equal ['call: RegexpError', 'look-ahead in a call: RegexpError', 'atomic group in a call: RegexpError',
+                  'loop with an empty round: RegexpError', 'group: RegexpError', 'group without case: RegexpError'], body.to_s.split("\n")
+  t.assert_equal [200, '40 10'], regexp_bounds('calls-and-groups-within-the-limit')
+end
+
 t.assert('regexp bounds', 'searches within the limit, and other limits') do
   t.assert_equal [200, '[20000, 220000, nil, 20000]'], regexp_bounds('within-the-limit')
   t.assert_equal [200, '["RegexpError", "nil", "ArgumentError", "TypeError", 100000000, 5, 100000000]'], regexp_bounds('step-limit')
