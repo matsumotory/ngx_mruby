@@ -69,3 +69,24 @@ assert.doesNotMatch(documentationNotice('3.x', 'ja', false), /安定版はv2/);
 assert.match(documentationNotice('2.x', 'en', false), /maintenance branch.*unreleased/);
 assert.match(documentationNotice('2.x', 'ja', false), /保守ブランチ.*未リリース/);
 console.log('test-release-state: machine documentation notices distinguish development, stable promotion and maintenance snapshots');
+
+// The versions that the commands of the guides and the examples install.
+import { newestTagOfMajor, outdatedCommandVersions } from './lib/release-state.mjs';
+const releases = ['v2.8.2', 'v3.0.0-alpha.10', 'v3.0.0-rc.1', 'v3.0.0-rc.4', 'v3.0.0-beta.1', '4.1.1'];
+assert.equal(newestTagOfMajor(releases, 3), 'v3.0.0-rc.4');
+assert.equal(newestTagOfMajor([...releases, 'v3.0.0'], 3), 'v3.0.0');
+assert.throws(() => newestTagOfMajor(['v2.8.2'], 3), /No v3 release tag/);
+const commands = [
+  '  ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.1-nginx1.31.11',
+  'git clone --branch v3.0.0-beta.1 https://github.com/matsumotory/ngx_mruby.git',
+  'gh attestation verify oci://x --source-ref refs/tags/v3.0.0-rc.3',
+  'tar -xzf ngx_mruby-3.0.0-alpha.5.tar.gz',
+  'gh release download v3.0.0-rc.2 -R matsumotory/ngx_mruby',
+].join('\n');
+assert.deepEqual(outdatedCommandVersions(commands, 'v3.0.0-rc.4').map((f) => f.version), ['3.0.0-rc.1', '3.0.0-beta.1', '3.0.0-rc.3', '3.0.0-alpha.5', '3.0.0-rc.2']);
+// The newest release, a version about to be released, another major and a
+// sentence about an earlier version are not findings.
+for (const line of ['ngx_mruby:3.0.0-rc.4-nginx1.31.11', 'ngx_mruby-3.0.0.tar.gz', 'git clone --branch v2.8.2 x', 'since v3.0.0-rc.1.', 'releases after `v3.0.0-alpha.5` publish images']) {
+  assert.deepEqual(outdatedCommandVersions(line, 'v3.0.0-rc.4'), [], line);
+}
+console.log('test-release-state: the commands that install a release older than the newest one are found');

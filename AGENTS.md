@@ -1354,7 +1354,9 @@ npm run preview           # serves dist/ at http://localhost:4321/
     only in removal notes, and the list "Default mrbgems" of
     `docs/reference/build.md` equals the `conf.gem` lines of the host
     build of `build_config.rb` that are not comments and have no
-    condition;
+    condition; and no command of `README.md`, `docs/` (outside the release
+    notes, the proposals and the handoff page) or `examples/` installs a v3
+    version older than the newest v3 tag;
   - `node scripts/check-v2.mjs [--dist DIR] [--manifest FILE]
     [--repo DIR] [--no-browser]` (`npm run check:v2`, not in `npm run check`, because
     it opens Chromium): every page of `generated/pages-v2.json` is built

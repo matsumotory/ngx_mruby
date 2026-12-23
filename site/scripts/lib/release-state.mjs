@@ -61,3 +61,45 @@ export function newestPrereleaseTag(tags) {
 export function latestPrereleaseTag(repo) {
   return newestPrereleaseTag(execFileSync('git', ['-C', repo, 'tag', '--list', 'v*'], { encoding: 'utf8' }).trim().split('\n'));
 }
+
+// The versions that the commands of the guides and the examples install:
+// an image tag (3.0.0-rc.1-nginx1.31.11), a tag of git clone --branch, of
+// gh release download or of --source-ref, and the name of a source tarball.
+// A sentence about an earlier version is none of these forms.
+const VERSION = String.raw`(\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?)`;
+const COMMAND_VERSIONS = [
+  String.raw`${VERSION}-nginx\d`,
+  String.raw`(?:--branch[ =]|\s-b |gh release download |refs/tags/|releases/download/)v${VERSION}`,
+  String.raw`ngx_mruby-${VERSION}`,
+].map((source) => new RegExp(source, 'g'));
+const versionKey = (v) => {
+  const [, major, minor, patch, stage, n] = /^v?(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)\.(\d+))?$/.exec(v);
+  return [Number(major), Number(minor), Number(patch), stage ? STAGES.indexOf(stage) : STAGES.length, Number(n ?? 0)];
+};
+const olderThan = (a, b) => {
+  const x = versionKey(a), y = versionKey(b);
+  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] < y[i];
+  return false;
+};
+
+// The newest tag of a major version, pre-releases included.
+export function newestTagOfMajor(tags, major) {
+  const own = tags.filter((t) => new RegExp(`^v${major}\\.\\d+\\.\\d+(-(alpha|beta|rc)\\.\\d+)?$`).test(t));
+  if (!own.length) throw new Error(`No v${major} release tag; fetch the tags before checking`);
+  return own.reduce((best, t) => (olderThan(best, t) ? t : best));
+}
+
+// The lines of a text whose command installs a version of the major of
+// `newest` that is older than `newest`.
+export function outdatedCommandVersions(text, newest) {
+  const major = versionKey(newest)[0];
+  const found = [];
+  text.split('\n').forEach((line, i) => {
+    for (const pattern of COMMAND_VERSIONS) {
+      for (const [, version] of line.matchAll(pattern)) {
+        if (versionKey(version)[0] === major && olderThan(version, newest)) found.push({ line: i + 1, version });
+      }
+    }
+  });
+  return found;
+}

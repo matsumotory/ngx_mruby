@@ -14,7 +14,7 @@ ngx_mrubyを組み込んだnginxで、インラインとファイルのRubyを�
 
 | タグ | ベースのイメージ |
 |---|---|
-| `<version>-nginx<nginx>`。例は`3.0.0-rc.1-nginx1.31.11` | `nginx:<nginx>`(Debian) |
+| `<version>-nginx<nginx>`。例は`3.0.0-rc.4-nginx1.31.11` | `nginx:<nginx>`(Debian) |
 | `<version>-nginx<nginx>-alpine` | `nginx:<nginx>-alpine` |
 | `mainline`、`latest` | 最新のリリースを`nginx:mainline`でビルドしたイメージ |
 | `stable` | 最新のリリースを`nginx:stable`でビルドしたイメージ |
@@ -36,7 +36,7 @@ server {
 EOF
 docker run --rm -d --name ngx-mruby -p 127.0.0.1:8080:80 \
   -v "$PWD/hello.conf:/etc/nginx/conf.d/default.conf:ro" \
-  ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.1-nginx1.31.11
+  ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.4-nginx1.31.11
 curl http://127.0.0.1:8080/hello
 docker rm -f ngx-mruby
 ```
@@ -45,7 +45,7 @@ docker rm -f ngx-mruby
 
 ```dockerfile
 FROM nginx:1.31.11
-COPY --from=ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.1-nginx1.31.11 \
+COPY --from=ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.4-nginx1.31.11 \
   /usr/lib/nginx/modules/ndk_http_module.so \
   /usr/lib/nginx/modules/ngx_http_mruby_module.so \
   /usr/lib/nginx/modules/
@@ -58,8 +58,8 @@ RUN sed -i '1i load_module modules/ngx_http_mruby_module.so;' /etc/nginx/nginx.c
 イメージの`/usr/share/doc/ngx_mruby/`には、モジュールに組み込んだソースの一覧とライセンスのファイルがあります。一覧の`bundled_sources.json`は、mruby、NDK、サードパーティのmrbgems、hiredisを、リポジトリとコミットとともに挙げます。各イメージには、provenanceのattestationとSPDXのSBOMがあります。attestationは、ビルドしたワークフローの実行、リリースのコミット、このリポジトリを示します。attestationは、GitHub CLIの`gh attestation verify`で検証できます。
 
 ```sh
-gh attestation verify oci://ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.1-nginx1.31.11 \
-  -R matsumotory/ngx_mruby --source-ref refs/tags/v3.0.0-rc.1
+gh attestation verify oci://ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.4-nginx1.31.11 \
+  -R matsumotory/ngx_mruby --source-ref refs/tags/v3.0.0-rc.4
 ```
 
 イメージは`dist/Dockerfile`がビルドします。ビルドと検査の方法は、テスト手順の[イメージとソースのtarball](../test/README.md#イメージとソースのtarball)にあります。
@@ -100,10 +100,10 @@ mrubyのソースと、後述するサードパーティgemのロックはリポ
 `v3.0.0-alpha.5`より後のv3系のリリースは、GitHubのリリースのassetに、ソースのtarballの`ngx_mruby-<version>.tar.gz`も付けます。tarballには、リリースのツリーに加えて、`build_config.rb.lock`のコミットのサードパーティのmrbgemsと、mruby-redisがビルドするhiredisが入っています。そのため、tarballのビルドはGitHubから何も取得しません。最上位の`bundled_sources.json`が、それらをリポジトリ、コミット、ライセンスとともに挙げます。ビルドする前に、tarballを確かめてください。
 
 ```sh
-gh release download v3.0.0 -R matsumotory/ngx_mruby -p 'ngx_mruby-*.tar.gz'
-gh attestation verify ngx_mruby-3.0.0.tar.gz -R matsumotory/ngx_mruby \
+gh release download v3.0.0-rc.4 -R matsumotory/ngx_mruby -p 'ngx_mruby-*.tar.gz'
+gh attestation verify ngx_mruby-3.0.0-rc.4.tar.gz -R matsumotory/ngx_mruby \
   --signer-workflow matsumotory/ngx_mruby/.github/workflows/tarball.yml
-tar -xzf ngx_mruby-3.0.0.tar.gz && cd ngx_mruby-3.0.0
+tar -xzf ngx_mruby-3.0.0-rc.4.tar.gz && cd ngx_mruby-3.0.0-rc.4
 ```
 
 その後は、下の手順3から進めます。ツリーに`.git`は無いので、`git rev-parse HEAD`の代わりにtarballのバージョンを記録してください。
