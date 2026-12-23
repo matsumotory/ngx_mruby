@@ -55,6 +55,7 @@ static mrb_value lib_md_digest(mrb_state *, const struct mrb_md *);
 static mrb_value lib_md_digest_bang(mrb_state *, struct mrb_md *);
 static int lib_md_digest_length(const struct mrb_md *);
 static void lib_md_free(mrb_state *, void *);
+/* lib_md_init, lib_md_init_copy and lib_hmac_init free their first struct before they raise */
 static void lib_md_init(mrb_state *, struct mrb_md *, int);
 static void lib_md_init_copy(mrb_state *, struct mrb_md *, struct mrb_md *);
 static void lib_md_reset(mrb_state *, struct mrb_md *);
@@ -138,6 +139,15 @@ lib_init(void)
   OpenSSL_add_all_digests();
 }
 
+/* Raises when a function of OpenSSL returned 0, before its result is used */
+static void
+lib_check(mrb_state *mrb, int ok)
+{
+  if (!ok) {
+    mrb_raise(mrb, E_RUNTIME_ERROR, "mruby-digest: an OpenSSL function failed");
+  }
+}
+
 static int
 lib_md_block_length(const struct mrb_md *md)
 {
@@ -152,29 +162,29 @@ lib_md_digest(mrb_state *mrb, const struct mrb_md *md)
 #else
   EVP_MD_CTX ctx;
 #endif
-  unsigned int mdlen;
+  unsigned int mdlen = 0;
   unsigned char mdstr[EVP_MAX_MD_SIZE];
+  int ok;
 
 #if (OPENSSL_VERSION_NUMBER >= 0x10100000L && !defined LIBRESSL_VERSION_NUMBER)
   ctx = EVP_MD_CTX_new();
-  EVP_MD_CTX_copy(ctx, md->ctx);
-  EVP_DigestFinal(ctx, mdstr, &mdlen);
+  ok = ctx != NULL && EVP_MD_CTX_copy(ctx, md->ctx) && EVP_DigestFinal(ctx, mdstr, &mdlen);
   EVP_MD_CTX_free(ctx);
 #else
-  EVP_MD_CTX_copy(&ctx, md->ctx);
-  EVP_DigestFinal(&ctx, mdstr, &mdlen);
+  ok = EVP_MD_CTX_copy(&ctx, md->ctx) && EVP_DigestFinal(&ctx, mdstr, &mdlen);
 #endif
+  lib_check(mrb, ok);
   return mrb_str_new(mrb, (char *)mdstr, mdlen);
 }
 
 static mrb_value
 lib_md_digest_bang(mrb_state *mrb, struct mrb_md *md)
 {
-  unsigned int mdlen;
+  unsigned int mdlen = 0;
   unsigned char mdstr[EVP_MAX_MD_SIZE];
 
-  EVP_DigestFinal_ex(md->ctx, mdstr, &mdlen);
-  EVP_DigestInit_ex(md->ctx, EVP_MD_CTX_md(md->ctx), NULL);
+  lib_check(mrb, EVP_DigestFinal_ex(md->ctx, mdstr, &mdlen));
+  lib_check(mrb, EVP_DigestInit_ex(md->ctx, EVP_MD_CTX_md(md->ctx), NULL));
   return mrb_str_new(mrb, (char *)mdstr, mdlen);
 }
 
@@ -209,27 +219,30 @@ lib_md_init(mrb_state *mrb, struct mrb_md *md, int type)
 {
   const EVP_MD *evpmd;
 
-  md->ctx = NULL;
   evpmd = md_type_md(type);
-  if (!evpmd) {
+  md->ctx = evpmd ? EVP_MD_CTX_create() : NULL;
+  /* OpenSSL has a type for each algorithm, also when no provider implements it */
+  if (md->ctx == NULL || !EVP_DigestInit_ex(md->ctx, evpmd, NULL)) {
+    lib_md_free(mrb, md);
     mrb_raise(mrb, E_NOTIMP_ERROR, "not supported");
   }
-  md->ctx = EVP_MD_CTX_create();
-  EVP_DigestInit_ex(md->ctx, evpmd, NULL);
 }
 
 static void
 lib_md_init_copy(mrb_state *mrb, struct mrb_md *mdnew, struct mrb_md *mdold)
 {
   mdnew->ctx = EVP_MD_CTX_create();
-  EVP_DigestInit_ex(mdnew->ctx, EVP_MD_CTX_md(mdold->ctx), NULL);
+  if (mdnew->ctx == NULL || !EVP_DigestInit_ex(mdnew->ctx, EVP_MD_CTX_md(mdold->ctx), NULL)) {
+    lib_md_free(mrb, mdnew);
+    lib_check(mrb, 0);
+  }
 }
 
 static void
 lib_md_reset(mrb_state *mrb, struct mrb_md *md)
 {
   //EVP_MD_CTX_init(&md->ctx);
-  EVP_DigestInit_ex(md->ctx, EVP_MD_CTX_md(md->ctx), NULL);
+  lib_check(mrb, EVP_DigestInit_ex(md->ctx, EVP_MD_CTX_md(md->ctx), NULL));
 }
 
 static void
@@ -240,7 +253,7 @@ lib_md_update(mrb_state *mrb, struct mrb_md *md, unsigned char *str, mrb_int len
     mrb_raise(mrb, E_ARGUMENT_ERROR, "too long string (not supported yet)");
   }
 #endif
-  EVP_DigestUpdate(md->ctx, str, len);
+  lib_check(mrb, EVP_DigestUpdate(md->ctx, str, len));
 }
 
 static mrb_value
@@ -251,15 +264,21 @@ lib_hmac_digest(mrb_state *mrb, const struct mrb_hmac *hmac)
 #else
   HMAC_CTX ctx;
 #endif
-  unsigned int mdlen;
+  unsigned int mdlen = 0;
   unsigned char mdstr[EVP_MAX_MD_SIZE];
+  int ok;
 
-  memcpy(&ctx, &hmac->ctx, sizeof(ctx));
+  /* HMAC_Final() ends the context that it gets, so it gets a copy */
 #if (OPENSSL_VERSION_NUMBER >= 0x10100000L && !defined LIBRESSL_VERSION_NUMBER)
-  HMAC_Final(ctx, mdstr, &mdlen);
+  ctx = HMAC_CTX_new();
+  ok = ctx != NULL && HMAC_CTX_copy(ctx, hmac->ctx) && HMAC_Final(ctx, mdstr, &mdlen);
+  HMAC_CTX_free(ctx);
 #else
-  HMAC_Final(&ctx, mdstr, &mdlen);
+  HMAC_CTX_init(&ctx);
+  ok = HMAC_CTX_copy(&ctx, (HMAC_CTX *)&hmac->ctx) && HMAC_Final(&ctx, mdstr, &mdlen);
+  HMAC_CTX_cleanup(&ctx);
 #endif
+  lib_check(mrb, ok);
   return mrb_str_new(mrb, (char *)mdstr, mdlen);
 }
 
@@ -278,19 +297,26 @@ lib_hmac_digest_length(const struct mrb_hmac *hmac)
 static void
 lib_hmac_init(mrb_state *mrb, struct mrb_hmac *hmac, int type, const unsigned char *key, mrb_int keylen)
 {
+  int ok;
+
 #if MRB_INT_MAX > INT_MAX
   if (keylen > INT_MAX) {
+      mrb_free(mrb, hmac);
       mrb_raise(mrb, E_ARGUMENT_ERROR, "too long key");
   }
 #endif
   hmac->md = md_type_md(type);
 #if (OPENSSL_VERSION_NUMBER >= 0x10100000L && !defined LIBRESSL_VERSION_NUMBER)
   hmac->ctx = HMAC_CTX_new();
-  HMAC_Init_ex(hmac->ctx, key, keylen, hmac->md, NULL);
+  ok = hmac->ctx != NULL && hmac->md != NULL && HMAC_Init_ex(hmac->ctx, key, keylen, hmac->md, NULL);
 #else
   HMAC_CTX_init(&hmac->ctx);
-  HMAC_Init_ex(&hmac->ctx, key, keylen, hmac->md, NULL);
+  ok = hmac->md != NULL && HMAC_Init_ex(&hmac->ctx, key, keylen, hmac->md, NULL);
 #endif
+  if (!ok) {
+    lib_hmac_free(mrb, hmac);
+    mrb_raise(mrb, E_NOTIMP_ERROR, "not supported");
+  }
 }
 
 static void
@@ -302,9 +328,9 @@ lib_hmac_update(mrb_state *mrb, struct mrb_hmac *hmac, unsigned char *data, mrb_
   }
 #endif
 #if (OPENSSL_VERSION_NUMBER >= 0x10100000L && !defined LIBRESSL_VERSION_NUMBER)
-  HMAC_Update(hmac->ctx, data, len);
+  lib_check(mrb, HMAC_Update(hmac->ctx, data, len));
 #else
-  HMAC_Update(&hmac->ctx, data, len);
+  lib_check(mrb, HMAC_Update(&hmac->ctx, data, len));
 #endif
 }
 
@@ -473,6 +499,7 @@ lib_md_init(mrb_state *mrb, struct mrb_md *md, int type)
 
   ctxsize = md_ctx_size(type);
   if (ctxsize == 0) {
+    mrb_free(mrb, md);
     mrb_raise(mrb, E_NOTIMP_ERROR, "not supported");
   }
   md->type = type;
@@ -551,6 +578,7 @@ lib_hmac_init(mrb_state *mrb, struct mrb_hmac *hmac, int type, const unsigned ch
   case MD_TYPE_SHA384: algorithm = kCCHmacAlgSHA384; break;
   case MD_TYPE_SHA512: algorithm = kCCHmacAlgSHA512; break;
   default:
+    mrb_free(mrb, hmac);
     mrb_raisef(mrb, E_RUNTIME_ERROR, "mruby-digest: internal error: unexpected HMAC type: %S", mrb_fixnum_value(type));
     algorithm = 0;
     break;
@@ -636,6 +664,7 @@ digest2hexdigest(mrb_state *mrb, mrb_value b)
   int i, len;
   char *bp, buf[3];
 
+  if (mrb_nil_p(b)) return b;
   bp = RSTRING_PTR(b);
   len = RSTRING_LEN(b);
   h = mrb_str_buf_new(mrb, len * 2);
@@ -678,8 +707,8 @@ mrb_digest_init(mrb_state *mrb, mrb_value self)
 #endif
 
   md = (struct mrb_md *)mrb_malloc(mrb, sizeof(*md));
-  DATA_PTR(self) = md;
   lib_md_init(mrb, md, mrb_fixnum(t));
+  DATA_PTR(self) = md;
   return self;
 }
 
@@ -694,13 +723,15 @@ mrb_digest_init_copy(mrb_state *mrb, mrb_value copy)
   if (!mrb_obj_is_instance_of(mrb, src, mrb_obj_class(mrb, copy))) {
     mrb_raise(mrb, E_TYPE_ERROR, "wrong argument class");
   }
-  if (!DATA_PTR(copy)) {
-    DATA_PTR(copy) = mrb_malloc(mrb, sizeof(struct mrb_md));
-    DATA_TYPE(copy) = &mrb_md_type;
-  }
   m1 = DATA_PTR(src);
-  m2 = DATA_PTR(copy);
+  if (!m1) return copy;
+  m2 = mrb_malloc(mrb, sizeof(struct mrb_md));
   lib_md_init_copy(mrb, m2, m1);
+  if (DATA_PTR(copy)) {
+    lib_md_free(mrb, DATA_PTR(copy));
+  }
+  DATA_TYPE(copy) = &mrb_md_type;
+  DATA_PTR(copy) = m2;
   return copy;
 }
 
@@ -787,8 +818,8 @@ mrb_hmac_init(mrb_state *mrb, mrb_value self)
   }
 
   hmac = (struct mrb_hmac *)mrb_malloc(mrb, sizeof(*hmac));
-  DATA_PTR(self) = hmac;
   lib_hmac_init(mrb, hmac, mrb_fixnum(t), (unsigned char *)key, keylen);
+  DATA_PTR(self) = hmac;
   return self;
 }
 
