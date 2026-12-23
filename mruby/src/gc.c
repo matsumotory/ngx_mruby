@@ -426,10 +426,68 @@ mrb_temp_alloc(mrb_state *mrb, size_t size)
   return s->as.heap.ptr = (char*)mrb_malloc(mrb, size);
 }
 
+/* The number of pages in page_index that begin at addr or before it. */
+static size_t
+page_index_search(const mrb_gc *gc, uintptr_t addr)
+{
+  size_t lo = 0, hi = gc->page_index_len;
+
+  while (lo < hi) {
+    size_t mid = lo + (hi - lo) / 2;
+    if ((uintptr_t)gc->page_index[mid] <= addr) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/* Make room for one more page. */
+static void
+page_index_reserve(mrb_state *mrb, mrb_gc *gc)
+{
+  if (gc->page_index_len < gc->page_index_capa) return;
+
+  size_t capa = gc->page_index_capa ? gc->page_index_capa * 2 : 64;
+  mrb_heap_page **index = (mrb_heap_page**)mrb_malloc(mrb, sizeof(mrb_heap_page*) * capa);
+
+  /* The GC may have run for the allocation and changed the index. */
+  if (gc->page_index_capa >= capa) {
+    mrb_free(mrb, index);
+    return;
+  }
+  if (gc->page_index_len > 0) {
+    memcpy(index, gc->page_index, sizeof(mrb_heap_page*) * gc->page_index_len);
+  }
+  mrb_free(mrb, gc->page_index);
+  gc->page_index = index;
+  gc->page_index_capa = capa;
+}
+
+static void
+page_index_add(mrb_gc *gc, mrb_heap_page *page)
+{
+  size_t i = page_index_search(gc, (uintptr_t)page);
+
+  mrb_assert(gc->page_index_len < gc->page_index_capa);
+  memmove(gc->page_index + i + 1, gc->page_index + i,
+          sizeof(mrb_heap_page*) * (gc->page_index_len - i));
+  gc->page_index[i] = page;
+  gc->page_index_len++;
+}
+
+static void
+page_index_remove(mrb_gc *gc, mrb_heap_page *page)
+{
+  size_t i = page_index_search(gc, (uintptr_t)page);
+
+  mrb_assert(i > 0 && gc->page_index[i-1] == page);
+  memmove(gc->page_index + i - 1, gc->page_index + i,
+          sizeof(mrb_heap_page*) * (gc->page_index_len - i));
+  gc->page_index_len--;
+}
+
 static mrb_bool
 heap_p(mrb_gc *gc, const struct RBasic *object)
 {
-  mrb_heap_page* page;
   mrb_heap_region *region;
 
   /* fast path: check contiguous regions via arithmetic */
@@ -442,17 +500,12 @@ heap_p(mrb_gc *gc, const struct RBasic *object)
     }
   }
 
-  page = gc->heaps;
-  while (page) {
-    RVALUE *p;
-
-    p = page->objects;
-    if ((uintptr_t)object - (uintptr_t)p <= (MRB_HEAP_PAGE_SIZE - 1) * sizeof(RVALUE)) {
-      return TRUE;
-    }
-    page = page->next;
-  }
-  return FALSE;
+  /* The end of a fiber and the sweep of one ask this for each of its frames,
+     so it must not take longer the more pages there are. */
+  size_t i = page_index_search(gc, (uintptr_t)object);
+  if (i == 0) return FALSE;
+  const RVALUE *p = gc->page_index[i-1]->objects;
+  return (uintptr_t)object - (uintptr_t)p <= (MRB_HEAP_PAGE_SIZE - 1) * sizeof(RVALUE);
 }
 
 MRB_API mrb_bool
@@ -508,9 +561,12 @@ init_heap_page(mrb_heap_page *page)
 static void
 add_heap(mrb_state *mrb, mrb_gc *gc)
 {
+  page_index_reserve(mrb, gc);
   mrb_heap_page *page = (mrb_heap_page*)mrb_calloc(mrb, 1, sizeof(mrb_heap_page));
+  page_index_reserve(mrb, gc);  /* the GC may have run and have taken the room */
   init_heap_page(page);
   link_heap_page(gc, page);
+  page_index_add(gc, page);
 }
 
 MRB_API int
@@ -600,6 +656,8 @@ mrb_gc_init(mrb_state *mrb, mrb_gc *gc)
   gc->heaps = NULL;
   gc->free_heaps = NULL;
   gc->regions = NULL;
+  gc->page_index = NULL;
+  gc->page_index_len = gc->page_index_capa = 0;
   add_heap(mrb, gc);
   gc->interval_ratio = DEFAULT_GC_INTERVAL_RATIO;
   gc->step_ratio = DEFAULT_GC_STEP_RATIO;
@@ -643,6 +701,7 @@ mrb_gc_destroy(mrb_state *mrb, mrb_gc *gc)
     gc->root = NULL;
   }
   free_heap(mrb, gc);
+  mrb_free(mrb, gc->page_index);
   gray_stack_clear(gc);
   /* free region descriptors (buffer memory belongs to the caller) */
   {
@@ -1703,6 +1762,7 @@ incremental_sweep_phase(mrb_state *mrb, mrb_gc *gc, size_t limit)
       if (gc->heaps == page)
         gc->heaps = page->next;
       if (page->free_linked) unlink_free_heap_page(gc, page);
+      page_index_remove(gc, page);
 
       mrb_free(mrb, page);
       page = next;

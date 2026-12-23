@@ -54,6 +54,9 @@ typedef struct mrb_gc {
   struct mrb_heap_page *free_heaps;/* heaps for allocation */
   struct mrb_heap_page *sweeps;    /* page where sweep starts */
   struct mrb_heap_region *regions;  /* contiguous heap regions */
+  struct mrb_heap_page **page_index; /* the pages outside the regions, by address */
+  size_t page_index_len;           /* pages in page_index */
+  size_t page_index_capa;          /* pages that page_index has room for */
   struct RBasic *gray_stack[MRB_GRAY_STACK_SIZE]; /* stack of gray objects */
   size_t gray_stack_top;           /* top index of gray stack */
   struct mrb_gray_chunk *gray_chunks; /* gray objects set aside from the full stack */
