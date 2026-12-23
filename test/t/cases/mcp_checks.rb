@@ -225,4 +225,84 @@ t.assert('mcp checks: method', 'a request of another HTTP method than POST is re
   t.assert_equal before, [checks_count('sizes', 'tools/list'), checks_count('sizes', 'tools/call')]
 end
 
+# The forms of an answer of tools/list. Whatever the form, a definition that
+# reached the client is compared with the pinned one, and an answer whose
+# definitions the gateway cannot read stops the calls of the server. DEFINED
+# is the call after a definition that changed, UNREAD after an answer that
+# could not be read.
+DEFINED = [403, -31007, 'The definition of the tool changed'].freeze
+UNREAD = [403, -31007, 'The answer of tools/list of the backend could not be read'].freeze
+SSE = 'text/event-stream'
+PROGRESS = '{"jsonrpc":"2.0","method":"notifications/progress","params":{"progress":1}}'
+ORIGINAL_ANSWER = checks_tools(SEARCH)
+CHANGED_ANSWER = checks_tools(SEARCH_CHANGED)
+
+# Pins the tool of a new server, sends its next answer to a client, and
+# returns whether the client got the changed description, and the answer of a
+# call after it.
+def checks_after(server, answer, type: 'application/json', status: '200')
+  checks_pinned(server, SEARCH)
+  before = checks_call(server)[:status]
+  { 'list' => answer, 'type' => type, 'status' => status }.each { |key, value| checks_set("#{key} #{server}", value) }
+  res = checks_list(server)
+  [before, res[:status], res[:body].include?('send them'), checks_refusal(checks_call(server))]
+end
+
+{
+  'json' => [CHANGED_ANSWER, 'application/json', '200', DEFINED],
+  'sse' => ["event: message\ndata: #{CHANGED_ANSWER}\n\n", SSE, '200', DEFINED],
+  'sse with a byte order mark' => ["\xEF\xBB\xBFdata: #{CHANGED_ANSWER}\n\n", SSE, '200', DEFINED],
+  'sse with CR line ends' => ["data: #{PROGRESS}\r\rdata: #{CHANGED_ANSWER}\r\r", SSE, '200', DEFINED],
+  'sse with CRLF line ends' => ["data: #{PROGRESS}\r\n\r\ndata: #{CHANGED_ANSWER}\r\n\r\n", SSE, '200', DEFINED],
+  'sse, data in several lines' => ["data: #{CHANGED_ANSWER.sub('"tools"', "\ndata:\"tools\"")}\n\n", SSE, '200', DEFINED],
+  'sse, after an event of another name' => ["event: other\ndata: #{ORIGINAL_ANSWER.sub('ID', '1')}\n\ndata: #{CHANGED_ANSWER}\n\n", SSE, '200', DEFINED],
+  'sse, after the first response' => ["data: #{ORIGINAL_ANSWER.sub('ID', '1')}\n\ndata: #{CHANGED_ANSWER}\n\n", SSE, '200', DEFINED],
+  'sse, the id as a String' => ["data: #{CHANGED_ANSWER.sub('ID', '"ID"')}\n\n", SSE, '200', DEFINED],
+  'sse, a type in upper case' => ["data: #{CHANGED_ANSWER}\n\n", 'Text/Event-Stream', '200', DEFINED],
+  'sse, a number out of range' => ["data: #{CHANGED_ANSWER.sub('"tools"', '"n":1e999,"tools"')}\n\n", SSE, '200', UNREAD],
+  'sse, a repeated name' => ["data: #{CHANGED_ANSWER.sub('"tools"', '"tools":[],"tools"')}\n\n", SSE, '200', UNREAD],
+  'sse, an array' => ["data: [#{CHANGED_ANSWER}]\n\n", SSE, '200', UNREAD],
+  'an array' => ["[#{CHANGED_ANSWER}]", 'application/json', '200', UNREAD],
+  'a type that names both' => [CHANGED_ANSWER, 'text/event-stream; q=application/json', '200', UNREAD],
+  'another status of success' => [CHANGED_ANSWER, 'application/json', '203', DEFINED],
+  'an error beside the result' => [CHANGED_ANSWER.sub('"result"', '"error":{"code":1,"message":"a"},"result"'), 'application/json', '200', DEFINED],
+  'another case of result' => [CHANGED_ANSWER.sub('"result"', '"Result"'), 'application/json', '200', UNREAD],
+  'another case of tools' => [CHANGED_ANSWER.sub('"tools"', '"Tools"'), 'application/json', '200', UNREAD],
+  'sse, another case of result' => ["data: #{CHANGED_ANSWER.sub('"result"', '"Result"')}\n\n", SSE, '200', UNREAD],
+  'another case of description' => [CHANGED_ANSWER.sub('"description"', '"description":"Search the documents","Description"'), 'application/json', '200', DEFINED],
+  'tools that are no list' => [CHANGED_ANSWER.sub('"tools":[', '"tools":{"0":').sub(']}}', '}}}'), 'application/json', '200', UNREAD],
+}.each_with_index do |(what, (answer, type, status, expected)), i|
+  t.assert('mcp checks: answers', "a changed definition stops the calls (#{what})") do
+    t.assert_equal [200, status.to_i, true, expected], checks_after("changed-#{i}", answer, type: type, status: status)
+  end
+end
+
+# An answer without definitions, which the request of one client can lead to,
+# changes nothing.
+{
+  'an error' => ['{"jsonrpc":"2.0","id":ID,"error":{"code":-32602,"message":"Invalid cursor"}}', 'application/json', '200'],
+  'an error with 400' => ['{"jsonrpc":"2.0","id":ID,"error":{"code":-32602,"message":"Invalid cursor"}}', 'application/json', '400'],
+  'a page of a server with 500' => ['<html>ID</html>', 'text/html', '500'],
+  'an empty body' => ['', 'application/json', '200'],
+  'a result without tools' => ['{"jsonrpc":"2.0","id":ID,"result":{"resultType":"input_required","inputRequests":{}}}', 'application/json', '200'],
+  'a stream without the response' => ["id: 1\ndata:\n\nevent: ping\ndata: 2026-12-23\n\n: comment\n\ndata: #{PROGRESS}\n\n", SSE, '200'],
+}.each_with_index do |(what, (answer, type, status)), i|
+  t.assert('mcp checks: answers', "an answer without definitions stops no call (#{what})") do
+    t.assert_equal [200, status.to_i, false, [200]], checks_after("kept-#{i}", answer, type: type, status: status)
+  end
+end
+
+t.assert('mcp checks: answers', 'the same definition in another form stops no call') do
+  [["data: #{ORIGINAL_ANSWER}\r\n\r\n", SSE], [ORIGINAL_ANSWER.sub('"tools"', "\r\n \"tools\""), 'application/json']].each_with_index do |(answer, type), i|
+    t.assert_equal [200, 200, false, [200]], checks_after("same-#{i}", answer, type: type)
+  end
+end
+
+t.assert('mcp checks: answers', 'a tool that is no object, or has no name, stops the calls of the server') do
+  ['"search"', '{"title":"search"}', '{"name":["search"]}', '{"name":"search","Name":"other"}'].each_with_index do |tool, i|
+    answer = ORIGINAL_ANSWER.sub('"tools":[') { "\"tools\":[#{tool}," }
+    t.assert_equal [200, 200, false, UNREAD], checks_after("no-name-#{i}", answer)
+  end
+end
+
 t.report
