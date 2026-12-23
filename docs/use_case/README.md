@@ -110,8 +110,9 @@ http {
 ##### Activate mruby-discount when build ngx_mruby
 ```ruby
   # use markdown on mod_mruby
-  conf.gem :git => 'git://github.com/matsumotory/mruby-discount.git'
+  conf.gem github: 'matsumotory/mruby-discount'
 ```
+mruby-discount does not build at present: its build clones the discount library from `git://github.com`, which GitHub no longer serves, and that repository now holds discount 3, whose C API is not the one that the gem calls.
 ##### nginx.conf
 ```nginx
 location ~ \.rb$ {
@@ -166,12 +167,13 @@ Access to http://example.com/md.rb
 #### Activate mruby-discount when build ngx_mruby
 ```ruby
   # use markdown on ngx_mruby
-  conf.gem :git => 'git://github.com/matsumotory/mruby-discount.git'
+  conf.gem github: 'matsumotory/mruby-discount'
 ```
+The gem does not build at present; see [Markdown Web Page](#markdown-web-page).
 #### nginx.conf
 ```nginx
 location ~ \.md$ {
-    mruby_output_filter /path/to/filter.rb cache;
+    mruby_output_body_filter /path/to/filter.rb cache;
 }
 ```
 #### /path/to/filter.rb
@@ -221,26 +223,20 @@ location / {
 ```ruby
 r = Nginx::Request.new
 
-filename = File.join r.var.document_root, ".access_list"
-if File.exists? filename
-  deny_list = Array.new
-  File.open(filename) do |file|
-    while line = file.gets
-      deny_list << line.chomp
-    end
-  end
-  if deny_list.include? r.var.remote_addr
-    Nginx.errlogger Nginx::LOG_ERR, "ACL: FORBIDDEN Client Matched in #{filename}"
-    Nginx.return Nginx::HTTP_FORBIDDEN
-  else
-    Nginx.errlogger Nginx::LOG_ERR, "ACL: OK Client Unmatched in #{filename}"
-    Nginx.return Nginx::HTTP_OK
-  end
+filename = "/path/to/access_list"
+deny_list = File.read(filename).split("\n")
+
+if deny_list.include? r.var.remote_addr
+  Nginx.errlogger Nginx::LOG_ERR, "ACL: FORBIDDEN Client Matched in #{filename}"
+  Nginx.return Nginx::HTTP_FORBIDDEN
 else
-  Nginx.return Nginx::HTTP_OK
+  Nginx.return Nginx::DECLINED
 end
 ```
-##### /path/to/.access_list
+`Nginx::DECLINED` lets nginx go on to its other access checks and to the content.
+When the file cannot be read, `File.read` raises, and the request gets 500 instead of passing without the check.
+##### /path/to/access_list
+Keep the list outside the document root, so that no client can read it, and replace it with `mv`, so that no request reads a part of it.
 ```
 192.168.12.9
 192.168.12.10
@@ -253,17 +249,15 @@ hello world
 $ curl http://192.168.12.9/
 <html>
 <head><title>403 Forbidden</title></head>
-<body bgcolor="white">
+<body>
 <center><h1>403 Forbidden</h1></center>
-<hr><center>nginx/1.4.4</center>
+<hr><center>nginx/1.31.11</center>
 </body>
 </html>
 ```
 ##### error.log
 ```
-2014/03/10 17:14:20 [error] 11376#0: *4 ACL: OK Client Unmatched in /usr/local/nginx-1.4.4/html/.access_list, client: 127.0.0.1, server: localhost, request: "GET / HTTP/1.1", host: "127.0.0.1"
-
-2014/03/10 17:15:09 [error] 11376#0: *7 ACL: FORBIDDEN Client Matched in /usr/local/nginx-1.4.4/html/.access_list, client: 192.168.12.9, server: localhost, request: "GET / HTTP/1.1", host: "192.168.12.9"
+2026/12/24 17:15:09 [error] 11376#0: *7 ACL: FORBIDDEN Client Matched in /path/to/access_list, client: 192.168.12.9, server: localhost, request: "GET / HTTP/1.1", host: "192.168.12.9"
 ```
 
 ## File Server like Dropbox Link
@@ -275,7 +269,12 @@ This example needs the `Redis` class of mruby-redis, and a running Redis server.
 location /dropbox {
     mruby_rewrite_handler /path/to/dropbox.rb;
 }
+
+location /files/ {
+    internal;
+}
 ```
+`internal` answers 404 to a client that asks for the path of the file itself, so the file is served only through a link that has not expired.
 ##### /path/to/dropbox.rb
 ```ruby
 redis = Redis.new "127.0.0.1", 6379
@@ -297,7 +296,7 @@ end
 ##### Input data by redis-cli
 ```redis
 HSET /dropbox/aaabbbcccddd file /files/hoge.html
-HSET /dropbox/aaabbbcccddd expire 1400000000
+HSET /dropbox/aaabbbcccddd expire 1900000000
 ```
 ##### /files/hoge.html
 ```html
@@ -310,5 +309,5 @@ hoge
 ```
 ##### error.log
 ```
-2014/03/11 00:02:30 [error] 12245#0: *109 dropbox: uri=/dropbox/aaabbbcccddd file=/files/hoge.html expire=Wed May 14 01:53:20 2014, client: 127.0.0.1, server: localhost, request: "GET /dropbox/aaabbbcccddd HTTP/1.1", host: "127.0.0.1"
+2026/12/24 00:02:30 [error] 12245#0: *109 dropbox: uri=/dropbox/aaabbbcccddd file=/files/hoge.html expire=2030-03-17 17:46:40 +0000, client: 127.0.0.1, server: localhost, request: "GET /dropbox/aaabbbcccddd HTTP/1.1", host: "127.0.0.1"
 ```

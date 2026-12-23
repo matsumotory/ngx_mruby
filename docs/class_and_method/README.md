@@ -763,16 +763,17 @@ Alias for Nginx::SSL.errlogger
 Returns the port number used for the connection. 
 
 ```nginx
-
 mruby_ssl_handshake_handler_code '
   ssl = Nginx::SSL.new
-  Userdata.new.ssl_local_port = ssl.local_port
+  Nginx::SSL.log Nginx::LOG_NOTICE, "port: #{ssl.local_port}"
 ';
 
 location /local_port {
-     mruby_content_handler_code "Nginx.rputs Userdata.new.ssl_local_port.to_s";
+    mruby_content_handler_code "Nginx.rputs Nginx::Var.new.server_port";
 }
 ```
+
+A handler of a request reads the port from `$server_port`, as in the example. Do not pass it from the handshake in `Userdata`: the connections of the worker share it, so a request can read the value of another client's connection.
 
 ### Nginx::SSL#tls_version -> string
 
@@ -782,13 +783,15 @@ This is a wrapper for SSL_get_version(). See [SSL_get_version(3)](https://www.op
 ```nginx
 mruby_ssl_handshake_handler_code '
   ssl = Nginx::SSL.new
-  Userdata.new.ssl_tls_version = ssl.tls_version
+  Nginx::SSL.log Nginx::LOG_NOTICE, "TLS version: #{ssl.tls_version}"
 ';
 
 location /tls_version {
-    mruby_content_handler_code "Nginx.rputs Userdata.new.ssl_tls_version.to_s";
+    mruby_content_handler_code "Nginx.rputs Nginx::Var.new.ssl_protocol";
 }
 ```
+
+A handler of a request reads the version from `$ssl_protocol`, for the reason given under [`local_port`](#nginxssllocal_port---integer).
 
 # Nginx::Request Class
 
@@ -1080,14 +1083,9 @@ __Notice__: If you want to use the the method, you must use `mruby_enable_read_r
 ```nginx
 location /foo {
   mruby_enable_read_request_body on;          # Force reading the request body 
-  mruby_access_handler_code '
-    req = Nginx::Request.new
-    body = req.get_body                       # Get the body
-    Nginx.log Nginx::LOG_ERR, "body:#{body}"
-    Userdata.new.req_body = body              # Set the body to Userdata used in the content handler
-  ';
   mruby_content_handler_code '
-    Nginx.rputs Userdata.new.req_body
+    body = Nginx::Request.new.get_body        # Get the body of a POST or a PUT
+    Nginx.rputs "#{body.to_s.bytesize} bytes"
   ';
 }
 ```
