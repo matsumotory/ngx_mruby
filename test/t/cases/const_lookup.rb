@@ -47,4 +47,18 @@ t.assert('const-lookup', 'a method body of classes that come and go reads the co
   t.assert_equal 'wrong=0', raw.split("\r\n\r\n", 2)[1]
 end
 
+t.assert('const-lookup', 'a method that has read a constant does not find it after remove_const') do
+  status, raw = const_lookup_get(['/removed'])
+  t.assert_equal 'EOF', status
+  t.assert_equal 'item-0,NameError,item-1,NameError', raw.split("\r\n\r\n", 2)[1]
+end
+
+t.assert('const-lookup', 'const_missing is called for each read of a constant that is not defined') do
+  2.times do
+    status, raw = const_lookup_get(['/missing'])
+    t.assert_equal 'EOF', status
+    t.assert_equal 'UNSET-1,UNSET-2,UNSET-3,UNSET-4', raw.split("\r\n\r\n", 2)[1]
+  end
+end
+
 t.report
