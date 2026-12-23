@@ -2198,18 +2198,14 @@ run took 179 seconds.
 ### Results of nginx-tests
 
 Measured with nginx-tests at `ec44bc80c4bf`, nginx 1.31.11, gcc 11.4.0,
-OpenSSL 3.0.2 and perl 5.34, on `ubuntu-22.04` (x86_64) in CI and in an
-`ubuntu:22.04` container on linux/arm64. Before: only the modules of
-`test.sh`, and no run with code. After: the three runs above.
+OpenSSL 3.0.2 and perl 5.34, on `ubuntu-22.04` (x86_64) in CI. Before: only
+the modules of `test.sh`, and no run with code. After: the three runs above.
 
 | | Run | Test files | Passed | Failed | Skipped | Subtests run |
 |---|---|---|---|---|---|---|
-| Before, CI ([run 51148933764](https://github.com/matsumotory/ngx_mruby/actions/runs/51148933764), 2026-12-22) | with and without ngx_mruby, the same | 511 | 353 | 1 | 157 | 5297 |
-| Before, container (`264f26de0`) | with and without ngx_mruby, the same | 511 | 352 | 1 | 158 | 5294 |
-| After, CI ([run 51356631459](https://github.com/matsumotory/ngx_mruby/actions/runs/51356631459), 2026-12-23) | `plain` and `mruby`, the same | 511 | 493 | 3 | 15 | 7513 |
+| Before ([run 51148933764](https://github.com/matsumotory/ngx_mruby/actions/runs/51148933764), 2026-12-22) | with and without ngx_mruby, the same | 511 | 353 | 1 | 157 | 5297 |
+| After ([run 51356631459](https://github.com/matsumotory/ngx_mruby/actions/runs/51356631459), 2026-12-23) | `plain` and `mruby`, the same | 511 | 493 | 3 | 15 | 7513 |
 | | `code` | 511 | 487 | 9 | 15 | 7513 |
-| After, container (2026-12-23) | `plain` and `mruby`, the same | 511 | 492 | 3 | 16 | 7510 |
-| | `code` | 511 | 486 | 9 | 16 | 7510 |
 
 - No test file fails with ngx_mruby only.
 - Three files fail in every run, so in nginx without ngx_mruby too:
@@ -2218,18 +2214,18 @@ OpenSSL 3.0.2 and perl 5.34, on `ubuntu-22.04` (x86_64) in CI and in an
   skipped before. The pinned commit is older than nginx 1.31.11: at
   nginx-tests `a4a6bbd1163e` (2026-12-22), the three pass on nginx without ngx_mruby;
   moving the pin is a row of the queue in [HANDOFF.md](../HANDOFF.md).
-- Six files fail with the code only, the same on both machines, with the
-  subtests that `known.txt` lists:
+- Six files fail with the code only, with the subtests that `known.txt`
+  lists:
 
   | Files | Subtests | Cause |
   |---|---|---|
   | `error_log.t`, `syslog.t` | 4, 5, 7; 48 | By design: ngx_mruby logs messages at the `info` level around the code of a handler ([Messages logged around the code of a handler](../directives/README.md#messages-logged-around-the-code-of-a-handler)), and these subtests expect a fixed number of messages at that level |
   | `range.t`, `range_clearing.t`, `perl.t`, `image_filter.t` | 31 to 35; 3; 16; 39 | A defect of ngx_mruby: after an mruby header filter, a status that a later header filter of nginx returns does not reach the client, which gets no response. In these files, it is the 416 of the range filter, and the 415 of the image filter for an image whose `Content-Length` is larger than `image_filter_buffer`. Its 415 for a file that is not an image, which comes from its body filter, reaches the client. The row "The status of a later header filter is lost" of the queue in [HANDOFF.md](../HANDOFF.md) has the cause and the fix to make |
 
-- Each block of the code ran, without an exception: in the CI run, the
-  post-read handler 10088 times, the access handler 6730, the content handler
-  2493, the header filter 10455, the body reader 8880, the log handler 10314
-  and the stream handler 997.
+- Each block of the code ran, without an exception: the post-read handler
+  10088 times, the access handler 6730, the content handler 2493, the header
+  filter 10455, the body reader 8880, the log handler 10314 and the stream
+  handler 997.
 - One message differs: for `json_set.t`, nginx with ngx_mruby prints the
   warning `could not build optimal variables_hash`, and nginx without it does
   not. ngx_mruby adds the five `$mruby_event_*` variables of
@@ -2242,8 +2238,9 @@ OpenSSL 3.0.2 and perl 5.34, on `ubuntu-22.04` (x86_64) in CI and in an
   (3 files), the variable `TEST_NGINX_UNSAFE` of nginx-tests (8: files that
   can leave processes or a core dump behind, that take long, that listen on
   the wildcard address, or that do not work with sanitizers), Windows (2), a
-  newer `IO::Socket::SSL` (1) and OpenSSL 3.5 (1). `ssl_ktls.t` is skipped
-  in the container only, whose kernel has no kTLS.
+  newer `IO::Socket::SSL` (1) and OpenSSL 3.5 (1). `skips.txt` also has
+  `ssl_ktls.t`, which is skipped where the kernel has no kTLS, as in a
+  container on macOS.
 
 ## Mock LLM upstream
 

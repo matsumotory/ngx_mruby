@@ -813,29 +813,26 @@ PRでは、nginx-testsは動きません。[nginx-testsを実行する](#nginx-t
 
 ### nginx-testsの結果
 
-nginx-testsは`ec44bc80c4bf`で、nginx 1.31.11、gcc 11.4.0、OpenSSL 3.0.2、perl 5.34で測りました。CIは`ubuntu-22.04`(x86_64)、コンテナはlinux/arm64の`ubuntu:22.04`です。「前」は、`test.sh`のモジュールだけを入れ、コードを入れた実行が無かったときの結果です。「後」は、上の3つの実行の結果です。
+nginx-testsは`ec44bc80c4bf`で、CIの`ubuntu-22.04`(x86_64)で、nginx 1.31.11、gcc 11.4.0、OpenSSL 3.0.2、perl 5.34を使って測りました。「前」は、`test.sh`のモジュールだけを入れ、コードを入れた実行が無かったときの結果です。「後」は、上の3つの実行の結果です。
 
 | | 実行 | テストファイル | 通った | 失敗した | スキップした | 実行したサブテスト |
 |---|---|---|---|---|---|---|
-| 前、CI([run 51148933764](https://github.com/matsumotory/ngx_mruby/actions/runs/51148933764)、2026年12月22日) | ngx_mrubyを入れても入れなくても同じ | 511 | 353 | 1 | 157 | 5297 |
-| 前、コンテナ(`264f26de0`) | ngx_mrubyを入れても入れなくても同じ | 511 | 352 | 1 | 158 | 5294 |
-| 後、CI([run 51356631459](https://github.com/matsumotory/ngx_mruby/actions/runs/51356631459)、2026年12月23日) | `plain`と`mruby`。2つは同じ | 511 | 493 | 3 | 15 | 7513 |
+| 前([run 51148933764](https://github.com/matsumotory/ngx_mruby/actions/runs/51148933764)、2026年12月22日) | ngx_mrubyを入れても入れなくても同じ | 511 | 353 | 1 | 157 | 5297 |
+| 後([run 51356631459](https://github.com/matsumotory/ngx_mruby/actions/runs/51356631459)、2026年12月23日) | `plain`と`mruby`。2つは同じ | 511 | 493 | 3 | 15 | 7513 |
 | | `code` | 511 | 487 | 9 | 15 | 7513 |
-| 後、コンテナ(2026年12月23日) | `plain`と`mruby`。2つは同じ | 511 | 492 | 3 | 16 | 7510 |
-| | `code` | 511 | 486 | 9 | 16 | 7510 |
 
 - ngx_mrubyを入れたときだけ失敗するテストファイルはありません。
 - 3つのファイルは、どの実行でも失敗します。つまり、ngx_mrubyを入れないnginxでも失敗します。`control_api.t`(サブテスト79)、`http_resolver.t`(11。「前」の1つの失敗もこれです)、`stream_ssl_preread_protocol.t`(5)です。ほかの2つは、前はスキップになっていました。固定したコミットは、nginx 1.31.11より古いものです。nginx-testsの`a4a6bbd1163e`(2026年12月22日)では、ngx_mrubyを入れないnginxで3つとも通ります。固定したコミットを動かす作業は、[HANDOFF.md](../../HANDOFF.md)のキューにあります。
-- 6つのファイルは、コードを入れたときだけ失敗します。どちらのマシンでも同じファイルで、失敗するサブテストは`known.txt`のとおりです。
+- 6つのファイルは、コードを入れたときだけ失敗します。失敗するサブテストは`known.txt`のとおりです。
 
   | ファイル | サブテスト | 原因 |
   |---|---|---|
   | `error_log.t`、`syslog.t` | 4、5、7と、48 | 設計による違い。ngx_mrubyは、ハンドラのコードを動かすときに`info`のレベルのメッセージを書く([Messages logged around the code of a handler](../../directives/README.md#messages-logged-around-the-code-of-a-handler))。これらのサブテストは、そのレベルのメッセージが決まった数であることを確かめる |
   | `range.t`、`range_clearing.t`、`perl.t`、`image_filter.t` | 31から35、3、16、39 | ngx_mrubyの不具合。mrubyのヘッダフィルタがあると、その後に動くnginxのヘッダフィルタが返したステータスがクライアントに届かず、レスポンスが無いまま接続が閉じる。これらのファイルでは、rangeフィルタの416と、`Content-Length`が`image_filter_buffer`より大きい画像への画像フィルタの415。画像でないファイルへの415は、画像フィルタのボディフィルタが返すので、クライアントに届く。原因と必要な修正は、[HANDOFF.md](../../HANDOFF.md)のキューの「The status of a later header filter is lost」にある |
 
-- コードのすべてのブロックが動き、例外はありませんでした。CIの実行では、post-readハンドラが10088回、accessハンドラが6730回、contentハンドラが2493回、ヘッダフィルタが10455回、ボディリーダーが8880回、logハンドラが10314回、streamのハンドラが997回動きました。
+- コードのすべてのブロックが動き、例外はありませんでした。post-readハンドラが10088回、accessハンドラが6730回、contentハンドラが2493回、ヘッダフィルタが10455回、ボディリーダーが8880回、logハンドラが10314回、streamのハンドラが997回動きました。
 - 1つのメッセージが違います。`json_set.t`で、ngx_mrubyを入れたnginxは`could not build optimal variables_hash`という警告を出し、入れないnginxは出しません。ngx_mrubyは、[mruby_output_event_filter](../../directives/README.md#mruby_output_event_filter-and-mruby_output_event_filter_code)の5つの変数`$mruby_event_*`を、すべての`http {}`ブロックに加えます。このファイルは自分の変数が多いので、合わせると、ハッシュのデフォルトの大きさに収まりません。それでもnginxはハッシュを作り、このファイルは通ります。5つのうち2つをこのファイルの設定で定義すると、ngx_mrubyを入れないnginxも同じ警告を出します。
-- まだスキップになるファイルは、`skips.txt`にあるものです。必要なものは、rootが3ファイル、nginx-testsの変数`TEST_NGINX_UNSAFE`が8、Windowsが2、新しいバージョンの`IO::Socket::SSL`が1、OpenSSL 3.5が1です。`TEST_NGINX_UNSAFE`が要るのは、プロセスやコアダンプを残すことがあるもの、時間のかかるもの、ワイルドカードのアドレスで待ち受けるもの、sanitizerの下で動かないものです。`ssl_ktls.t`は、コンテナでだけスキップになります。コンテナのカーネルにkTLSが無いためです。
+- まだスキップになるファイルは、`skips.txt`にあるものです。必要なものは、rootが3ファイル、nginx-testsの変数`TEST_NGINX_UNSAFE`が8、Windowsが2、新しいバージョンの`IO::Socket::SSL`が1、OpenSSL 3.5が1です。`TEST_NGINX_UNSAFE`が要るのは、プロセスやコアダンプを残すことがあるもの、時間のかかるもの、ワイルドカードのアドレスで待ち受けるもの、sanitizerの下で動かないものです。`skips.txt`には`ssl_ktls.t`もあります。このファイルは、macOSのコンテナのように、カーネルにkTLSが無いときだけスキップになります。
 
 <a id="テストで使うllmのモックのupstream"></a>
 
