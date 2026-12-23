@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-23 (01:53 JST)
+## State as of 2026-12-23 (09:10 JST)
 
 - Heads: `master` is `55bcd9fc0`, the merge of
   [#1045](https://github.com/matsumotory/ngx_mruby/pull/1045) (2026-12-23
@@ -212,6 +212,26 @@
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
   all below. `next` is the merge of
+  [#PRNUM3](https://github.com/matsumotory/ngx_mruby/pull/PRNUM3), which adds
+  `Nginx::Signature::HTTPMessage` and `Nginx::Signature::WebBotAuth`, the
+  third part of step 9(d) of the plan, with the guide on signed agents.
+  Before it, the merge of
+  [#1050](https://github.com/matsumotory/ngx_mruby/pull/1050), which adds
+  `Nginx::Signature::RemoteKeys`, the second part. Before it, `2ae9ccc9f`,
+  the merge of
+  [#1051](https://github.com/matsumotory/ngx_mruby/pull/1051) (2026-12-23
+  09:01 JST), which changes only the configurations of the case
+  `test/t/cases/async_failed_wait.rb`: they measure a sleep with the time
+  that nginx caches and arms its timers from (`$msec`, and `$session_time`
+  in stream) and no longer with `Time.now`, by which a sleep looked shorter
+  on a busy machine. The two sleeps of a handler stay less than 300 ms
+  apart, because nginx replaces a timer that is left over
+  (`NGX_TIMER_LAZY_DELAY`) when they are further apart, and the case would
+  then pass without the fix that it checks. Before it, `8714a088a`, the
+  merge of [#1049](https://github.com/matsumotory/ngx_mruby/pull/1049),
+  which lets an event filter replace or remove an event and end the stream
+  (step 9(c) of the plan, `docs/proposals/archive/sse-event-edit.md`).
+  Before it, `24193d704`, the merge of
   [#1048](https://github.com/matsumotory/ngx_mruby/pull/1048), which adds
   `Nginx::Signature` to the default build, the first of the three parts of
   step 9(d) of the plan

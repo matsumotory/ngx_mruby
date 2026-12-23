@@ -104,6 +104,8 @@ compares the response. It also checks that
   without the count a client can send as many as it likes. The count is for an
   address: when a client of the same address sends bad signatures, an agent
   behind that address is treated as unsigned as well for the rest of the minute.
+  The count is for bad signatures only: a request with a good one is verified
+  each time, before `limit_req` can refuse it.
   Over IPv6, a client often has many addresses, and a count for each address
   holds it back less. Behind another proxy, let the
   [realip module](https://nginx.org/en/docs/http/ngx_http_realip_module.html) set
