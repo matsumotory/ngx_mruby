@@ -110,6 +110,10 @@ typedef struct ngx_http_mruby_loc_conf_t {
   ngx_flag_t cached;
   ngx_flag_t add_handler;
   ngx_flag_t enable_read_request_body;
+  // the name that "alias" and a "proxy_pass" with a URI cut off the beginning
+  // of a URI in this location (ngx_http_mruby_merge_uri_prefix); empty where
+  // an alias cuts nothing
+  ngx_str_t uri_prefix;
 
   // filter handlers
   ngx_http_handler_pt header_filter_handler;

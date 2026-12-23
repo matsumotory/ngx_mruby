@@ -160,18 +160,18 @@ NGX_MRUBY_DEFINE_METHOD_NGX_SET_REQUEST_MEMBER_STR(request_request_line, r->requ
  * with the name is mapped as the one of the client. The last value of uri=
  * counts, so a flag that uri= cleared is set again.
  *
- * The name is empty in a post-read or server rewrite handler, where nginx
- * selects the location afterwards, for the new URI. An alias of a location with
- * a regular expression (NGX_MAX_SIZE_T_VALUE) is a whole path, for which
- * nothing is cut off the URI.
+ * mlcf->uri_prefix is the name that nginx cuts, which can be the one of a
+ * location around this one (ngx_http_mruby_merge_uri_prefix). It is empty
+ * where nginx cuts nothing, and in a post-read or server rewrite handler, where
+ * nginx selects the location afterwards, for the new URI.
  */
 static void ngx_mrb_request_uri_check_location(mrb_state *mrb, ngx_http_request_t *r, u_char *uri, size_t len)
 {
   ngx_http_mruby_ctx_t *ctx;
-  ngx_http_core_loc_conf_t *clcf = ngx_http_get_module_loc_conf(r, ngx_http_core_module);
+  ngx_http_mruby_loc_conf_t *mlcf = ngx_http_get_module_loc_conf(r, ngx_http_mruby_module);
+  ngx_str_t *prefix = &mlcf->uri_prefix;
 
-  if (clcf->alias == NGX_MAX_SIZE_T_VALUE ||
-      (len >= clcf->name.len && ngx_filename_cmp(uri, clcf->name.data, clcf->name.len) == 0)) {
+  if (prefix->len == 0 || (len >= prefix->len && ngx_filename_cmp(uri, prefix->data, prefix->len) == 0)) {
     if (!r->valid_location) {
       ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
       if (ctx != NULL && ctx->uri_outside_location) {
