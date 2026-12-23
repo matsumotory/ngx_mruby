@@ -106,6 +106,21 @@ echo "NGINX_CONFIG_OPT=$NGINX_CONFIG_OPT"
 echo "NUM_THREADS=$NUM_THREADS"
 
 export NGX_MRUBY_CFLAGS="-DMRB_GC_STRESS $NGX_MRUBY_CFLAGS"
+# The limit of runtime symbols of the mruby that the suite tests (65536 in
+# every other build, build_config.rb). test/t/cases/core_ext.rb reaches it. An
+# existing mruby build is not rebuilt when only this value changes: remove
+# mruby/build first.
+: ${NGX_MRUBY_SYMBOL_MAX:=8192}
+export NGX_MRUBY_SYMBOL_MAX
+
+# TEST_SH_PART=K/N runs a part of the suite, so that CI can run the suite
+# under valgrind in N jobs: part 1 runs test/t/ngx_mruby.rb, and part K runs
+# the K-th of N groups of the case files (test/t/cases/_part.rb). Unset or
+# empty: everything. A value that is not K/N with 1 <= K <= N stops here,
+# before the build.
+if [ -n "$TEST_SH_PART" ]; then
+    ruby test/t/cases/_part.rb "$TEST_SH_PART"
+fi
 
 if [ "$ONLY_BUILD_NGX_MRUBY" = "" ]; then
 
@@ -512,10 +527,20 @@ ruby test/t/cases/_wait_for_listen.rb listen ${NGINX_HEATTIME} $nginx_pid ${STAG
 # scripts with paths relative to it (build/nginx/html/...).
 export TEST_SH_STAGE_DIR=${STAGE_DIR}
 TEST_RUBY="ruby -E ASCII-8BIT -r ${STAGED}/t/client.rb"
-${TEST_RUBY} ${STAGED}/t/ngx_mruby.rb 2> ${NGINX_INSTALL_DIR}/logs/stderr.log
+case "$TEST_SH_PART" in
+    ''|1/*) ${TEST_RUBY} ${STAGED}/t/ngx_mruby.rb 2> ${NGINX_INSTALL_DIR}/logs/stderr.log ;;
+esac
+part_cases=
+if [ -n "$TEST_SH_PART" ]; then
+    part_cases=`ruby test/t/cases/_part.rb "$TEST_SH_PART" ${STAGED}/t/cases`
+    echo "test.sh: TEST_SH_PART=${TEST_SH_PART} runs these cases:" $part_cases
+fi
 for f in ${STAGED}/t/cases/*.rb; do
     [ -e "$f" ] || continue
     case "${f##*/}" in _*) continue ;; esac
+    if [ -n "$TEST_SH_PART" ]; then
+        printf '%s\n' "$part_cases" | grep -qxF "${f##*/}" || continue
+    fi
     echo "ngx_mruby testing case: ${f#${STAGE_DIR}/}"
     cat ${STAGED}/t/cases/_prelude.rb "$f" > ${NGINX_INSTALL_DIR}/logs/case.rb
     ${TEST_RUBY} ${NGINX_INSTALL_DIR}/logs/case.rb 2>> ${NGINX_INSTALL_DIR}/logs/stderr.log
