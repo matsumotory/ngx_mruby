@@ -619,6 +619,19 @@ end
   end
 end
 
+# A part that is longer than its range is not the one that nginx asked for: the
+# connection closes without a response.
+['/slice_parts/parts_long_first', '/slice_parts/parts_long_second', '/slice_parts/gzip/parts_long_first',
+ '/slice_parts/unbuffered/parts_long_first'].each do |path|
+  t.assert('response framing', "#{path}, a part that is longer than its range") do
+    status, _ms, raw, _methods = framing_exchange(['GET', path, "Accept-Encoding: gzip\r\n"])
+    t.assert_true ['EOF', 'RESET'].include?(status), status
+    t.assert_equal '', raw
+    first = framing_next_through_front(t, path, "Accept-Encoding: gzip\r\n", 'GET', '', false)
+    t.assert_equal 'HTTP/1.1 502 Bad Gateway', first[0]
+  end
+end
+
 # A part for which nginx goes to another location: the response of that
 # location is no part of the body, and nothing of it reaches the client, whose
 # response has not begun. The next request through the proxy gets its own.
@@ -632,6 +645,17 @@ end
     first = framing_next_through_front(t, path, '', 'GET', '', false)
     t.assert_equal 'HTTP/1.1 502 Bad Gateway', first[0]
   end
+end
+
+# The first part gives way to another location as well: its response is a whole
+# body, and the body filter of that location runs on it.
+t.assert('response framing', 'a page in place of a response in parts') do
+  status, _ms, raw, _methods = framing_exchange(['GET', '/slice_elsewhere/raise_first/letters', ''])
+  responses, rest = framing_split(raw, ['GET'])
+  t.assert_equal 'EOF', status
+  t.assert_equal 'HTTP/1.1 500 Internal Server Error', responses[0][0]
+  t.assert_equal 'THE PAGE OF ANOTHER LOCATION!', responses[0][2]
+  t.assert_equal '', rest
 end
 
 # Without a length, the header of the response does not wait for the body, and

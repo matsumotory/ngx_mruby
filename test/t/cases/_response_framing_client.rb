@@ -66,12 +66,15 @@ EVENTS = "data: a1\n\ndata: b2\n\ndata: c3\n\n"
 # X-Part. The second part of /parts_short ends before its length, that of
 # /parts_less has a Content-Length below its range, those of /parts_error and
 # /parts_not_found are a 500 and a 404, that of /parts_close is no answer, and
-# those of /parts_accel and /parts_accel_filtered name another location.
+# those of /parts_accel and /parts_accel_filtered name another location. The
+# first part of /parts_long_first and the second of /parts_long_second are longer
+# than their range: the first has the whole body, the second the rest of it.
 # /parts_events has the parts of EVENTS.
 def part(path, head)
   first = head[/^Range: bytes=(\d+)-/i, 1].to_i
   whole = path == '/parts_events' ? EVENTS : PARTS
   body = whole[first, 10]
+  body = PARTS[first..-1] if path == (first == 0 ? '/parts_long_first' : '/parts_long_second')
   length = body.bytesize
   if first == 10
     case path
