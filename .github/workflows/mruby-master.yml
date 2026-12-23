@@ -60,7 +60,11 @@ jobs:
         run: |
           sudo apt-get -qq update
           sudo apt-get -qq install rake bison git gperf zlib1g-dev libpcre3-dev libssl-dev ruby
+      # Shorter than the limit of the job: a run that hangs fails this step,
+      # so that the steps after it still write the summary and save the logs.
+      # A job that reaches its own limit is cancelled, and they are skipped.
       - name: Run the suite with mruby master
+        timeout-minutes: 45
         run: sh test/mruby-master/run.sh
       # run.sh writes summary.md for a pass and for each kind of failure.
       # The annotation repeats the result and the commit, so that they show
@@ -70,10 +74,15 @@ jobs:
         run: |
           summary=build/mruby-master/summary.md
           if [ ! -s "$summary" ]; then
-            echo "::error title=mruby-master::$summary is missing: run.sh stopped before it named a result (see the step above)"
+            echo "::error title=mruby-master::$summary is missing: run.sh stopped, or reached the time limit of its step, before it named a result (see the step above)"
             exit 1
           fi
           cat "$summary" >> "$GITHUB_STEP_SUMMARY"
+          # The suite can pass without the patch, when mruby has fixed
+          # src/vm.c itself: said here, so that the patch gets removed.
+          if grep -q '^- The fix of `src/vm.c` did not apply' "$summary"; then
+            echo "::warning title=mruby-master::test/mruby-master/vm-break-vmexec.patch did not apply: read mrb_vm_exec of this mruby (see the summary)"
+          fi
           if ! grep -q '^- Result: \*\*the suite passed' "$summary"; then
             commit=$(cat build/mruby-master/mruby-commit 2>/dev/null || echo unknown)
             result=$(sed -n 's/^- Result: \*\*\(.*\)\*\*$/\1/p' "$summary")
