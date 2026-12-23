@@ -373,8 +373,12 @@ release notes as a behavior change.
   of a change that touches an input of the nginx binary (`code` `true`
   from `test/ci/changes.sh`), `test.sh` or `test/nginx-tests/` runs `sh
   test/nginx-tests/run.sh` locally before marking the PR ready, in a Linux
-  container on macOS, and fixes the change when a test file fails with
-  ngx_mruby and not without it (the run then exits with 1); PRs do not
+  container on macOS, and fixes the change when the run exits with 1: a test
+  file fails with ngx_mruby and not without it, or with the handlers and
+  filters that the run adds and not as `test/nginx-tests/code/known.txt`
+  lists it, or there is another finding ("Running nginx-tests" in
+  `docs/test/README.md`). A listed file that passes is a finding too, so the
+  fix of a defect that `known.txt` lists removes its lines there. PRs do not
   run `nginx-tests.yml`, which CI keeps only as a nightly run of `next`
   ("nginx-tests in CI" in `docs/test/README.md` on `next`; the decision
   is in "Decisions" of `docs/HANDOFF.md` on `next`). The reason: the
@@ -967,8 +971,9 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   when its workflow runs for the change, `sh test/nginx-tests/run.sh`
   ("Running nginx-tests" in `docs/test/README.md`) when it gives `code`
   `true` or the change touches `test.sh` or `test/nginx-tests/` (it exits
-  with 1 when a test file fails with ngx_mruby only, and the author fixes
-  the change), `TEST_SH_OTEL=1 BUILD_DYNAMIC_MODULE=1 sh test.sh`
+  with 1 on a finding, such as a test file that fails with ngx_mruby only or
+  with its code only, and the author fixes the change),
+  `TEST_SH_OTEL=1 BUILD_DYNAMIC_MODULE=1 sh test.sh`
   ("OpenTelemetry" in `docs/test/README.md`) when the change touches the
   files that "Branches and pull requests" lists for it; `sh test/ci/changes_test.sh` for
   `test/ci/`, `npm run check:ci` in `site/` when it gives `docs`, `site`

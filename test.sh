@@ -153,7 +153,8 @@ echo "ngx_mruby testing ..."
 $MAKE install
 # TEST_SH_SKIP_TESTS=1 stops after the build and the install, before the test
 # configuration is written and nginx is started: test/nginx-tests/run.sh
-# builds nginx with ngx_mruby this way and runs nginx's own test suite on it.
+# builds mruby and its gems this way, and takes the configure options from
+# this build for the nginx that it runs nginx's own test suite on.
 if [ -n "$TEST_SH_SKIP_TESTS" ]; then
     echo "test.sh ... built and installed to ${NGINX_INSTALL_DIR}; tests skipped (TEST_SH_SKIP_TESTS)"
     exit 0
