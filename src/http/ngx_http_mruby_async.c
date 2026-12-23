@@ -728,6 +728,7 @@ static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, voi
   ngx_http_mruby_ctx_t *ctx;
   ngx_buf_t *buffer = NULL;
   size_t body_len = 0;
+  ngx_http_mruby_handler_kind_t kind = NGX_HTTP_MRUBY_HANDLER_NONE;
 
   // nginx runs the post handler of a subrequest that ends while another
   // subrequest of its parent is the active request of the connection, and
@@ -834,6 +835,11 @@ static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, voi
     }
   }
 
+  // ngx_mrb_post_fiber clears re->fiber when the handler ends
+  if (re->fiber != NULL) {
+    kind = ((ngx_mrb_fiber_t *)re->fiber)->kind;
+  }
+
   // While the fiber resumes here, a Nginx::Async.sleep or
   // Nginx::Async::HTTP.sub_request from it raises (ngx_mrb_async_request),
   // because nginx runs this from inside the finalization of the subrequest.
@@ -843,6 +849,19 @@ static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, voi
   if (rc != NGX_DECLINED && rc != NGX_OK) {
     ngx_http_finalize_request(re->r, rc);
     return NGX_DONE;
+  }
+
+  // The handler ended without output and without a status. nginx runs the
+  // write event handler of the parent after this subrequest. When that is the
+  // one of the phases (the checkers of the access and post_read phases wait
+  // with it, and so does a handler that waited in Nginx::Async.sleep before
+  // the subrequest), the checker calls the handler again: it takes the result
+  // from there (ngx_mrb_run_request), and the code does not run again. nginx
+  // does not wait for an mruby_set handler, so the parent is elsewhere then.
+  if (rc == NGX_OK && kind != NGX_HTTP_MRUBY_HANDLER_SET && kind != NGX_HTTP_MRUBY_HANDLER_CONTENT &&
+      re->r->write_event_handler == ngx_http_core_run_phases &&
+      ngx_http_get_module_ctx(re->r, ngx_http_mruby_module) == ctx) {
+    ctx->async_ended_kind = kind;
   }
 
   return rc;

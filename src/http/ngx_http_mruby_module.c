@@ -1056,6 +1056,14 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
     return NGX_ERROR;
   }
 
+  // The code of this handler ended without a result when its subrequest
+  // resumed it: nginx calls the handler again for that result, and the code
+  // does not run again.
+  if (ctx->async_ended_kind == kind) {
+    ctx->async_ended_kind = NGX_HTTP_MRUBY_HANDLER_NONE;
+    return NGX_OK;
+  }
+
   // ngx_mrb_post_fiber assigns the result of a resumed fiber to
   // ctx->set_var_target. Only the mruby_set handlers pass a result and set
   // the target before they run, so every other handler clears it.

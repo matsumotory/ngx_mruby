@@ -124,6 +124,10 @@ typedef struct ngx_http_mruby_ctx_t {
   // another asynchronous operation from there would read freed memory, lose a
   // reference count or stall the request
   unsigned async_subrequest_resuming : 1;
+  // the kind of the handler whose code ended without output and without a
+  // status when a subrequest resumed it, until nginx calls that handler again
+  // for its result (ngx_mrb_async_http_sub_request_done)
+  ngx_http_mruby_handler_kind_t async_ended_kind;
   u_char *sub_response_body;
   ngx_uint_t sub_response_status;
   size_t sub_response_body_length;
