@@ -929,9 +929,10 @@ class Nginx
         # MCP endpoint, whose answers differ from those of another endpoint
         # of the same nginx. One server {} block can serve several hosts:
         # $server_name is its first name, $host the one of the request, in
-        # lower case.
+        # lower case. v.server_name would be Kernel#server_name, which is
+        # "NGINX" for every server.
         v = Nginx::Var.new
-        base = [@namespace, v.server_name.to_s, v.server_port.to_s, v.host.to_s, r.uri, v.args.to_s, request.rpc_method,
+        base = [@namespace, v.method_missing(:server_name).to_s, v.server_port.to_s, v.host.to_s, r.uri, v.args.to_s, request.rpc_method,
                 request.protocol_version.to_s, MCP.canonical_json(request.cursor)].join("\0")
         public_key = 'mcp-cache:public:' + Digest::SHA256.hexdigest(base)
         token = token.to_s
