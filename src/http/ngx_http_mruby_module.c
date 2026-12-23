@@ -489,6 +489,67 @@ static void *ngx_http_mruby_create_loc_conf(ngx_conf_t *cf)
   return conf;
 }
 
+/*
+ * Whether the location that nginx merges now has a proxy_pass with a fixed
+ * upstream. The configuration of the proxy module starts with the one of its
+ * upstream. The module is looked up by its name, because nginx can be built
+ * without it.
+ */
+static ngx_flag_t ngx_http_mruby_location_has_proxy(ngx_conf_t *cf)
+{
+  ngx_uint_t i;
+  ngx_module_t **modules = cf->cycle->modules;
+  ngx_http_upstream_conf_t *ucf;
+
+  for (i = 0; modules[i]; i++) {
+    if (modules[i]->type == NGX_HTTP_MODULE && ngx_strcmp(modules[i]->name, "ngx_http_proxy_module") == 0) {
+      ucf = ((ngx_http_conf_ctx_t *)cf->ctx)->loc_conf[modules[i]->ctx_index];
+      return ucf->upstream != NULL;
+    }
+  }
+
+  return 0;
+}
+
+/*
+ * Sets the name that nginx cuts off the URI of a request in the location, for
+ * ngx_mrb_request_uri_check_location. "proxy_pass" with a URI cuts the name of
+ * its own location. "alias" cuts the name of the location that states it, also
+ * in the locations inside that one, which have the alias as well: clcf->alias
+ * is the length of that name. The alias of a location with a regular
+ * expression (NGX_MAX_SIZE_T_VALUE) is a whole path, for which nginx cuts
+ * nothing. nginx has merged the core module and set the upstream of proxy_pass
+ * before.
+ */
+static void ngx_http_mruby_merge_uri_prefix(ngx_conf_t *cf, ngx_http_mruby_loc_conf_t *prev,
+                                            ngx_http_mruby_loc_conf_t *conf)
+{
+  ngx_flag_t has_name = 1;
+  ngx_http_core_loc_conf_t *clcf = ngx_http_conf_get_module_loc_conf(cf, ngx_http_core_module);
+
+  if (clcf->noname) {
+    // the block of an "if" or a "limit_except", in the location of prev
+    conf->uri_prefix = prev->uri_prefix;
+    return;
+  }
+
+#if (NGX_PCRE)
+  has_name = clcf->regex == NULL;
+#endif
+
+  if (has_name && (clcf->alias == 0 || clcf->alias == clcf->name.len || ngx_http_mruby_location_has_proxy(cf))) {
+    conf->uri_prefix = clcf->name;
+    return;
+  }
+
+  // the alias of a location around this one, whose name prev->uri_prefix
+  // begins with
+  if (clcf->alias <= prev->uri_prefix.len) {
+    conf->uri_prefix.len = clcf->alias;
+    conf->uri_prefix.data = prev->uri_prefix.data;
+  }
+}
+
 static char *ngx_http_mruby_merge_loc_conf(ngx_conf_t *cf, void *parent, void *child)
 {
   ngx_http_mruby_loc_conf_t *prev = parent;
@@ -531,6 +592,7 @@ static char *ngx_http_mruby_merge_loc_conf(ngx_conf_t *cf, void *parent, void *c
   ngx_conf_merge_value(conf->add_handler, prev->add_handler, 0);
   ngx_conf_merge_value(conf->enable_read_request_body, prev->enable_read_request_body, 0);
   ngx_conf_merge_msec_value(conf->upstream_first_byte_timeout, prev->upstream_first_byte_timeout, 0);
+  ngx_http_mruby_merge_uri_prefix(cf, prev, conf);
 
   return NGX_CONF_OK;
 }

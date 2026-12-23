@@ -212,6 +212,10 @@ typedef struct ngx_http_mruby_loc_conf_t {
   ngx_flag_t add_handler;
   ngx_flag_t enable_read_request_body;
   ngx_msec_t upstream_first_byte_timeout;
+  // the name that "alias" and a "proxy_pass" with a URI cut off the beginning
+  // of a URI in this location (ngx_http_mruby_merge_uri_prefix); empty where
+  // an alias cuts nothing
+  ngx_str_t uri_prefix;
 
   // the filter handlers of the form of the later filter directive of the
   // location, or, without one, of the level above it; NULL without a filter
