@@ -1019,18 +1019,18 @@ static ngx_int_t ngx_mrb_headers_remove(ngx_http_request_t *r, ngx_list_t *heade
 }
 
 /*
- * Sets nginx's type of the response, as ngx_http_upstream_copy_content_type()
- * does for the Content-Type of an upstream: content_type_len ends before a
- * "; charset=" parameter, whose value (without quotes) becomes the charset,
- * so that nginx's filters (gzip_types, charset_types, sub_filter_types and
- * the others) test the type without the parameter. Unlike nginx's function,
- * it stops at the end of the value.
+ * Sets the fields that nginx reads with the type of the response, as
+ * ngx_http_upstream_copy_content_type() does for the Content-Type of an
+ * upstream: content_type_len ends before a "; charset=" parameter, whose value
+ * (without quotes) becomes the charset, so that nginx's filters (gzip_types,
+ * charset_types, sub_filter_types and the others) test the type without the
+ * parameter. Unlike nginx's function, it stops at the end of the value.
  */
-static void ngx_mrb_header_set_content_type(ngx_http_request_t *r, ngx_str_t *value)
+static void ngx_mrb_header_read_content_type(ngx_http_request_t *r)
 {
   u_char *p, *last, *end;
+  ngx_str_t *value = &r->headers_out.content_type;
 
-  r->headers_out.content_type = *value;
   r->headers_out.content_type_len = value->len;
   r->headers_out.content_type_hash = 0;
   r->headers_out.content_type_lowcase = NULL;
@@ -1079,6 +1079,30 @@ static void ngx_mrb_header_set_content_type(ngx_http_request_t *r, ngx_str_t *va
   }
 }
 
+/*
+ * Sets nginx's type of the response. A handler that runs before the response
+ * can leave it to an upstream or to an error page. nginx then replaces the
+ * type, but not the charset, and would add it to the other type. So the charset
+ * of such a handler waits until the output of a handler goes out
+ * (ngx_http_mrb_output_content_type).
+ */
+static void ngx_mrb_header_set_content_type(mrb_state *mrb, ngx_http_request_t *r, ngx_str_t *value)
+{
+  r->headers_out.content_type = *value;
+  ngx_mrb_header_read_content_type(r);
+
+  if (NGX_MRB_EXEC_BIT(ngx_mrb_exec_current(mrb)->kind) & NGX_MRB_EXEC_HTTP_CHANGE_REQUEST) {
+    ngx_str_null(&r->headers_out.charset);
+  }
+}
+
+void ngx_http_mrb_output_content_type(ngx_http_request_t *r)
+{
+  if (r->headers_out.charset.len == 0 && r->headers_out.content_type_len < r->headers_out.content_type.len) {
+    ngx_mrb_header_read_content_type(r);
+  }
+}
+
 /* content_type= sets r->headers_out.content_type, which nginx sends as the
  * Content-Type of the response, as Headers_out["Content-Type"]= does. It
  * rejects a value that contains CR, LF or NUL. */
@@ -1101,7 +1125,7 @@ static mrb_value ngx_mrb_set_content_type(mrb_state *mrb, mrb_value self)
     mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");
   }
   ngx_memcpy(value.data, ct.data, ct.len);
-  ngx_mrb_header_set_content_type(r, &value);
+  ngx_mrb_header_set_content_type(mrb, r, &value);
   return self;
 }
 
@@ -1273,7 +1297,7 @@ static mrb_value ngx_mrb_headers_set(mrb_state *mrb, mrb_value self, ngx_uint_t 
   for (i = 0; i < values->nelts; i++) {
     if (field == NGX_MRB_HEADER_CONTENT_TYPE) {
       /* nginx's field, without a list entry; the last value wins */
-      ngx_mrb_header_set_content_type(r, &v[i]);
+      ngx_mrb_header_set_content_type(mrb, r, &v[i]);
       continue;
     }
 

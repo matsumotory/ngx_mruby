@@ -219,6 +219,23 @@ static ngx_int_t ngx_mrb_end_replaced_response(ngx_http_request_t *r, ngx_uint_t
 }
 
 /*
+ * Sends the header of a response that a handler made, with the charset of its
+ * type (ngx_http_mrb_output_content_type). When the header does not go out,
+ * nginx answers with a type of its own, which does not have that charset.
+ */
+static ngx_int_t ngx_mrb_send_output_header(ngx_http_request_t *r)
+{
+  ngx_int_t rc;
+
+  ngx_http_mrb_output_content_type(r);
+  rc = ngx_http_send_header(r);
+  if ((rc == NGX_ERROR || rc > NGX_OK) && !r->header_sent) {
+    ngx_str_null(&r->headers_out.charset);
+  }
+  return rc;
+}
+
+/*
  * Answers a content handler that ended without output and set no status, 200
  * or another status below 300 that nginx does not answer by itself, as
  * nginx's "return 200;" does (ngx_http_send_response): with that status, 200
@@ -265,7 +282,7 @@ static ngx_int_t ngx_mrb_send_empty_body(ngx_http_request_t *r)
   r->headers_out.content_length_n = 0;
 
   ngx_mrb_discard_unread_body(r);
-  rc = ngx_http_send_header(r);
+  rc = ngx_mrb_send_output_header(r);
 
   if ((rc == NGX_ERROR || rc > NGX_OK) && !r->header_sent) {
     return rc;
@@ -464,7 +481,7 @@ ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ct
       ngx_mrb_rputs_chain_count(r, chain);
     }
     uri_changes = r->uri_changes;
-    rc = ngx_http_send_header(r);
+    rc = ngx_mrb_send_output_header(r);
 
     // A header filter can refuse the response while it sends the header,
     // before the header goes out, by returning an error from
