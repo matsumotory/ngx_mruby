@@ -763,6 +763,33 @@ static ngx_int_t ngx_mrb_request_headers_change(ngx_http_request_t *r)
   return NGX_OK;
 }
 
+/* Copies the parts of the list after the embedded one, for the list of a request
+ * that is a copy of another one (ngx_mrb_unshare_headers_in). */
+static ngx_int_t ngx_mrb_copy_list_parts(ngx_list_t *l)
+{
+  ngx_list_part_t *orig, *prev, *copy;
+
+  prev = &l->part;
+  orig = l->part.next;
+  while (orig != NULL) {
+    copy = ngx_palloc(l->pool, sizeof(ngx_list_part_t));
+    if (copy == NULL) {
+      return NGX_ERROR;
+    }
+    *copy = *orig;
+    prev->next = copy;
+    prev = copy;
+    orig = copy->next;
+  }
+  /* headers->last is a pointer, so the subrequest copy (sr->headers_in =
+   * r->headers_in) shares it with the main request: when the list is only the
+   * embedded part, it points at the MAIN request's embedded part, and a push
+   * here would add to the main request's list. Point it at this request's own
+   * last part so an add changes only this request's list. */
+  l->last = prev;
+  return NGX_OK;
+}
+
 /* Give this request its own copies of the header-list parts after the embedded
  * first one, so a delete or an add here changes only this request's view, not
  * the parts it shares with a subrequest (or, for a subrequest, with its main
@@ -785,7 +812,6 @@ static ngx_int_t ngx_mrb_request_headers_change(ngx_http_request_t *r)
 static ngx_int_t ngx_mrb_unshare_headers_in(ngx_http_request_t *r)
 {
   ngx_list_t *l;
-  ngx_list_part_t *orig, *prev, *copy;
 
   if (ngx_mrb_request_headers_change(r) != NGX_OK) {
     return NGX_ERROR;
@@ -800,25 +826,7 @@ static ngx_int_t ngx_mrb_unshare_headers_in(ngx_http_request_t *r)
      * HTTP/0.9, or one whose request line it could not read. */
     return ngx_list_init(l, r->pool, 1, sizeof(ngx_table_elt_t));
   }
-  prev = &l->part;
-  orig = l->part.next;
-  while (orig != NULL) {
-    copy = ngx_palloc(l->pool, sizeof(ngx_list_part_t));
-    if (copy == NULL) {
-      return NGX_ERROR;
-    }
-    *copy = *orig;
-    prev->next = copy;
-    prev = copy;
-    orig = copy->next;
-  }
-  /* headers->last is a pointer, so the subrequest copy (sr->headers_in =
-   * r->headers_in) shares it with the main request: when the list is only the
-   * embedded part, it points at the MAIN request's embedded part, and a push
-   * here would add to the main request's list. Point it at this request's own
-   * last part so an add changes only this request's list. */
-  l->last = prev;
-  return NGX_OK;
+  return ngx_mrb_copy_list_parts(l);
 }
 
 /* The field of r->headers_in that nginx keeps for the request header of this
@@ -1031,6 +1039,118 @@ static ngx_int_t ngx_mrb_header_list_delete(ngx_pool_t *pool, ngx_list_t *header
       }
     }
   }
+}
+
+/* The first header of the list that says how long a body is, or NULL: the name
+ * is Content-Length or Transfer-Encoding, in any case and with "_" for "-", as
+ * $http_content_length finds it. */
+static ngx_table_elt_t *ngx_mrb_find_body_length_header(ngx_list_t *headers)
+{
+  static ngx_str_t names[] = {ngx_string("content-length"), ngx_string("transfer-encoding")};
+  ngx_list_part_t *part;
+  ngx_table_elt_t *header;
+  ngx_uint_t i, n;
+  size_t k;
+  u_char ch;
+
+  for (part = &headers->part; part != NULL; part = part->next) {
+    header = part->elts;
+    for (i = 0; i < part->nelts; i++) {
+      for (n = 0; n < sizeof(names) / sizeof(names[0]); n++) {
+        if (header[i].key.len != names[n].len) {
+          continue;
+        }
+        for (k = 0; k < names[n].len; k++) {
+          ch = header[i].key.data[k] == '_' ? '-' : ngx_tolower(header[i].key.data[k]);
+          if (ch != names[n].data[k]) {
+            break;
+          }
+        }
+        if (k == names[n].len) {
+          return &header[i];
+        }
+      }
+    }
+  }
+  return NULL;
+}
+
+/* A subrequest that sends no body has the headers of the request r that makes it
+ * without the length and the framing of a body: nginx's fields are cleared, and
+ * the lines are not in its list. The list of r stays: only the parts are copied
+ * (ngx_mrb_copy_list_parts), and only when there is such a line.
+ *
+ * nginx gives the subrequest the variables of r as well, with the values that r
+ * has used. When r has a body, the subrequest gets variables of its own, so that
+ * $content_length and $http_content_length are those of the subrequest there and
+ * those of the client in r. r still gets the variables that the subrequest sets,
+ * when the subrequest ends and before ps runs (ngx_mrb_own_variables_done).
+ *
+ * This allocates everything and changes nothing, so that a failure leaves no
+ * subrequest. */
+ngx_int_t ngx_mrb_no_body_prepare(ngx_http_request_t *r, ngx_http_post_subrequest_t *ps, ngx_mrb_no_body_t *no_body)
+{
+  ngx_http_mruby_main_conf_t *mmcf = ngx_http_get_module_main_conf(r, ngx_http_mruby_module);
+  ngx_list_t *headers = &no_body->headers_in.headers;
+  ngx_mrb_own_variables_t *own;
+  ngx_table_elt_t *header;
+  ngx_uint_t i, *index;
+
+  no_body->headers_in = r->headers_in;
+  no_body->headers_in.content_length_n = -1;
+  no_body->headers_in.content_length = NULL;
+  no_body->headers_in.chunked = 0;
+  no_body->headers_in.transfer_encoding = NULL;
+  no_body->variables = r->variables;
+  no_body->post_subrequest = ps;
+
+  header = ngx_mrb_find_body_length_header(headers);
+  if (header == NULL && r->headers_in.content_length_n < 0 && !r->headers_in.chunked) {
+    return NGX_OK;
+  }
+
+  if (header != NULL && ngx_mrb_copy_list_parts(headers) != NGX_OK) {
+    return NGX_ERROR;
+  }
+  while (header != NULL) {
+    if (ngx_mrb_header_list_delete(r->pool, headers, &header->key) != NGX_OK) {
+      return NGX_ERROR;
+    }
+    header = ngx_mrb_find_body_length_header(headers);
+  }
+
+  own = ngx_palloc(r->pool, sizeof(ngx_mrb_own_variables_t));
+  if (own == NULL) {
+    return NGX_ERROR;
+  }
+  own->before = ngx_mrb_copy_variables(r);
+  no_body->variables = ngx_mrb_copy_variables(r);
+  if (own->before == NULL || no_body->variables == NULL) {
+    return NGX_ERROR;
+  }
+  own->done.handler = ngx_mrb_own_variables_done;
+  own->done.data = own;
+  own->next = ps;
+  no_body->post_subrequest = &own->done;
+
+  index = mmcf->header_variables.elts;
+  for (i = 0; i < mmcf->header_variables.nelts; i++) {
+    no_body->variables[index[i]].valid = 0;
+    no_body->variables[index[i]].not_found = 0;
+  }
+
+  return NGX_OK;
+}
+
+/* Gives a new subrequest what ngx_mrb_no_body_prepare made. */
+void ngx_mrb_no_body_set(ngx_http_request_t *sr, ngx_mrb_no_body_t *no_body)
+{
+  sr->request_body = NULL;
+  sr->headers_in = no_body->headers_in;
+  if (sr->headers_in.headers.last == &no_body->headers_in.headers.part) {
+    sr->headers_in.headers.last = &sr->headers_in.headers.part;
+  }
+  sr->variables = no_body->variables;
 }
 
 /*
