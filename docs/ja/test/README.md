@@ -67,7 +67,7 @@ CRubyのヘルパー`_udp_wait_session.rb`は、ポート12393から12396で、n
 
 ## 必須のステータスチェック
 
-`.github/workflows/test.yml`は、`master`、`next`、`v*.x`へのプルリクエスト、これらのブランチと`v*`タグへのpush、「Run workflow」で起動します。ルールセットが必須とするステータスチェックは`ci-ok`です。`ci-ok`は、`needs`にある各ジョブが成功したか、`changes`の判定でスキップされた場合だけ成功します。対象は`changes`、`build`マトリクスの全ジョブ、`perf`、`files`で、`next`では`soak`も含みます。マトリクスを実行する場合はvalgrindのセルも対象なので、そのエラーは`ci-ok`を失敗させます。[CIのvalgrind](#ciのvalgrind)を参照してください。どちらのブランチでも、`perf`の結果に`FAIL`か`ERROR`の行があると、`ci-ok`は失敗します。「callgrindで性能を比べる」の「CIで実行する」を参照してください。
+`.github/workflows/test.yml`は、`master`、`next`、`v*.x`へのプルリクエスト、これらのブランチと`v*`タグへのpush、「Run workflow」で起動します。ルールセットが必須とするステータスチェックは`ci-ok`です。`ci-ok`は、`needs`にある各ジョブが成功したか、`changes`の判定でスキップされた場合だけ成功します。対象は`changes`、`build`マトリクスの全ジョブ、`perf`、`files`で、`next`では`soak`も含みます。マトリクスを実行する場合はvalgrindのセルの2つのジョブも対象なので、そのエラーは`ci-ok`を失敗させます。[CIのvalgrind](#ciのvalgrind)を参照してください。どちらのブランチでも、`perf`の結果に`FAIL`か`ERROR`の行があると、`ci-ok`は失敗します。「callgrindで性能を比べる」の「CIで実行する」を参照してください。
 
 プルリクエストの実行は、作成、再オープン、headへのpush、readyへの変更で始まります。イベントは`pull_request`の`opened`、`synchronize`、`reopened`、`ready_for_review`です。Draftでは`changes`と`ci-ok`以外は動かず、ジョブ名も`ci-ok (draft)`になります。この実行ではテストしません。GitHubはDraftをマージしません。このジョブは別の名前なので、成功してもheadに`ci-ok`は付きません。そのため、readyにして始まる実行が成功するまで、headは必須チェックを満たしません。他のPR用ワークフローもDraftではスキップします。
 
@@ -112,7 +112,7 @@ readyのPRは必要なジョブだけを実行し、全体を約15分で終え�
 | sanitizerのセル | 1.31.11 | 静的 | ビルドしてインストールしたOpenSSL | AddressSanitizerとUndefinedBehaviorSanitizerを付けてビルドする。[2つのsanitizerの下でテストを実行する](#2つのsanitizerの下でテストを実行する)を参照 |
 | valgrindのセル | 1.31.11 | 静的 | ビルドしてインストールしたOpenSSL | valgrindの下で実行する。[CIのvalgrind](#ciのvalgrind)を参照 |
 
-PRでは、この4セルを実行します。4セルとも、nginxをビルドする前にOpenSSL 3.5.9をビルドしてインストールします。1つ目のセルは、`--with-openssl-src`でOpenSSLをnginxにも組み込み、`configure.in`と`Makefile.in`のこの経路を通ります。
+PRでは、この4セルを実行します。valgrindのセルは、`build (..., valgrind, 1/2)`と`2/2`の2つのジョブで実行します。ジョブはそれぞれビルドして、スイートの半分を流します(`TEST_SH_PART`、[テストを実行する](#テストを実行する))。どのジョブも60分の上限に近づかず、いちばん遅いジョブで決まるPRの実行が短く保てます。4セルとも、nginxをビルドする前にOpenSSL 3.5.9をビルドしてインストールします。1つ目のセルは、`--with-openssl-src`でOpenSSLをnginxにも組み込み、`configure.in`と`Makefile.in`のこの経路を通ります。
 
 valgrindのセルは、同じnginxとモジュールを、インストール済みのOpenSSLでビルドします。ソースから組み込む経路は通りません。
 
@@ -385,6 +385,17 @@ $ NGINX_RUNNER="valgrind --error-exitcode=99 --leak-check=full --show-leak-kinds
 $ grep 'ERROR SUMMARY' build/valgrind/valgrind.*.log
 ```
 
+`test.sh`は、実行時のシンボルの上限を8192にしてmrubyをビルドします。`NGX_MRUBY_SYMBOL_MAX`が`build_config.rb`の`MRB_SYMBOL_MAX`を決めます。ほかのビルドは65536のままで、`test/nginx-tests/run.sh`、ソーク、性能の比較もそうです。上限まで作るのは`test/t/cases/core_ext.rb`です。既定の65536では8倍のシンボルが要り、mrubyは、シンボルが多いほど新しいシンボル1つに時間がかかるので、valgrindの下ではスイートのうち800秒を占めていました。自分で値を指定すると、その値を使います。上限に届かない値では、このケースが失敗します。この値だけを変えても、ビルド済みのmrubyは作り直されないので、先に`mruby/build`を消してください。消さない場合も、上限に届かないまま通ることはなく、ケースが失敗します。
+
+`TEST_SH_PART=K/N`は、スイートの一部を実行します。`1 <= K <= N`です。1番目は`test/t/ngx_mruby.rb`を実行し、K番目は、ケースのファイルをN組に分けたK番目の組を実行します。N個を合わせると、この変数の無い`test.sh`と同じものを実行し、どのケースもちょうど1つの組に入ります。CIは、valgrindの下のセルで使います([CIのvalgrind](#ciのvalgrind))。
+
+```console
+$ TEST_SH_PART=1/2 sh test.sh
+$ TEST_SH_PART=2/2 sh test.sh
+```
+
+`test/t/cases/_part.rb`は、ケースの重さ(valgrindの下でかかる秒数)で組を分け、組の時間がほぼ同じになるようにします。表には10秒以上かかるケースを書き、ほかのケースは5秒として数えます。CIの組の時間の差が大きくなったら、重さを直してください。新しいケースに行を足す必要はありません。`sh test/ci/part_test.sh`は、どのケースもちょうど1つの組に入ることと、`K/N`でない値で止まることを確かめます。
+
 ### nginxがlistenするまで待つ
 
 `test.sh`は、テストのnginxを`$NGINX_RUNNER build/nginx/sbin/nginx &`でバックグラウンドで起動します。そして、nginxがTCPの接続を受け付けるようになってから、最初のリクエストを送ります。そのために、`test.sh`は`test/t/cases/_wait_for_listen.rb`をCRubyで2回実行します。
@@ -591,8 +602,8 @@ docker run --rm -v "$D:$D" -w "$D" ubuntu:22.04 sh -c 'apt-get -qq update && DEB
 
 `.github/workflows/test.yml`の`build`のマトリクスは、各セルで`test.sh`を実行します。どのセルがvalgrindの下でnginxを動かすかは、実行の種類によって違います。
 
-- `build`マトリクスを実行する場合、全セルを動かす場合も標準の4セルだけの場合も、1つのセルがvalgrindの下でnginxを動かします。[実行するジョブの選択](#実行するジョブの選択)を参照してください。そのセルは、ngx_mrubyを静的なモジュールとして組み込んだnginx 1.31.11を、`--with-openssl-src`なしでビルドします。全マトリクスでは、このセルのジョブの名前は`build (1.31.11)`です。マトリクスは、このセルに`VALGRIND_ON_EVERY_RUN`を与えます。sanitizerを使わないほかのセルは、`NGINX_RUNNER=exec`でnginxを直接動かします。sanitizerのセルは、AddressSanitizerとUndefinedBehaviorSanitizerを付けてビルドしたnginxを動かします。説明は次の節にあります。
-- `test.yml`を入力`valgrind`を付けて手動で実行すると、sanitizerのセルを除くすべてのセルが、valgrindでnginxを動かします。
+- `build`マトリクスを実行する場合、全セルを動かす場合も標準の4セルだけの場合も、1つのセルがvalgrindの下でnginxを動かします。[実行するジョブの選択](#実行するジョブの選択)を参照してください。そのセルは、ngx_mrubyを静的なモジュールとして組み込んだnginx 1.31.11を、`--with-openssl-src`なしでビルドします。マトリクスは、このセルに`VALGRIND_ON_EVERY_RUN`を与えます。このセルは、`build (1.31.11, valgrind, 1/2)`と`build (1.31.11, valgrind, 2/2)`の2つのジョブで実行します。マトリクスがそれぞれに`TEST_SH_PART`を与え、2つを合わせてスイートの全体を流します([テストを実行する](#テストを実行する))。各ジョブは自分のvalgrindのログを確かめ、`ci-ok`は両方を必要とします。sanitizerを使わないほかのセルは、`NGINX_RUNNER=exec`でnginxを直接動かします。sanitizerのセルは、AddressSanitizerとUndefinedBehaviorSanitizerを付けてビルドしたnginxを動かします。説明は次の節にあります。
+- `test.yml`を入力`valgrind`を付けて手動で実行すると、sanitizerのセルを除くすべてのセルが、valgrindでnginxを動かします。そのどれも、上と同じように2つのジョブで実行します。どのセルも同じスイートを流すので、分けないセルは、PRのセルと同じようにジョブの上限に近づくからです。sanitizerのセルは1つのジョブのままです。
 
   ```console
   $ gh workflow run test.yml --ref next -f valgrind=true
@@ -600,7 +611,7 @@ docker run --rm -v "$D:$D" -w "$D" ubuntu:22.04 sh -c 'apt-get -qq update && DEB
 
 - 夜間の実行：`.github/workflows/valgrind-nightly.yml`が毎日18:23 UTC、日本時間03:23に、上の項目の`valgrind`入力を付けた`test.yml`の実行を起動し、終了を待って、その実行が失敗したら失敗します。GitHubの定期実行はデフォルトブランチのファイルから動くため、#674で入った`master`のファイルが`master`と`next`の実行を起動します。PRでは起動しません。`test.yml`か`test/valgrind.supp`を変えるPRは、PR自身の実行で、valgrindのセルを1つ動かします。すべてのセルをvalgrindの下で動かすには、次の夜間の実行を待つか、そのブランチで`valgrind-nightly.yml`か、`valgrind`入力を付けた`test.yml`を「Run workflow」で実行します。この実行は必須チェックの`ci-ok`を出さず、ジョブの名前は`ci-ok (valgrind)`です。[実行するジョブの選択](#実行するジョブの選択)を参照してください。
 
-valgrindを使っても、セルの時間はあまり増えません。入力`valgrind`を付けた実行[40824932917](https://github.com/matsumotory/ngx_mruby/actions/runs/40824932917)では、valgrindの下の16のセルで、`test.sh`のうちnginxの起動から`test.sh ... successful`までの部分に、67から94秒かかりました。同じコミットのプルリクエストの実行[40824899601](https://github.com/matsumotory/ngx_mruby/actions/runs/40824899601)では、nginxを直接動かした15のセルで57から75秒でした。どちらも2026年10月29日の実行です。1つのセルは全体で4から13分かかり、その大部分はOpenSSL、mruby、nginxのビルドの時間です。
+valgrindの下のセルの時間は、ほとんどがスイートの時間です。2026年12月23日の実行[51270130107](https://github.com/matsumotory/ngx_mruby/actions/runs/51270130107)では、valgrindのセルが、`timeout-minutes`の60分のうち59分51秒かかり、そのうち54分がケースのファイルでした。そのため、このセルは2つのジョブで実行します。
 
 valgrindの下のセルは、次のオプションでnginxを動かします。
 

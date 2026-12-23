@@ -61,3 +61,62 @@ export function newestPrereleaseTag(tags) {
 export function latestPrereleaseTag(repo) {
   return newestPrereleaseTag(execFileSync('git', ['-C', repo, 'tag', '--list', 'v*'], { encoding: 'utf8' }).trim().split('\n'));
 }
+
+// The versions that the commands of the guides and the examples install:
+// an image tag (3.0.0-rc.1-nginx1.31.11), a tag of git clone --branch, of
+// git checkout or git switch, of gh release download or of --source-ref, the
+// URL of a release asset or of a tag archive (.tar.gz or .zip), and the name
+// of a source tarball. A sentence about an earlier version, or a link to its
+// tag, is none of these forms.
+//
+// Not read, so that no sentence is taken for a command: a command on two
+// lines; a tag after an option of git checkout or git switch that takes a
+// value, other than -b, -B and -c (and -C <dir> of git itself); and a tag of
+// gh release download after |, ;, & or a backquote.
+const VERSION = String.raw`(\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?)`;
+const COMMAND_VERSIONS = [
+  String.raw`${VERSION}-nginx\d`,
+  String.raw`(?:--branch[ =]|\s-b )["']?v${VERSION}`,
+  String.raw`git (?:-C [^\s\x60]+ )?(?:checkout|switch)(?: (?:-[bBc] [^\s\x60-][^\s\x60]*|-[^\s\x60]+))* ["']?(?:(?:refs/)?tags/)?v${VERSION}`,
+  String.raw`gh release download\b[^|;&\x60]*?\s["']?v${VERSION}`,
+  String.raw`--source-ref[ =]["']?refs/tags/v${VERSION}`,
+  String.raw`/archive/(?:refs/tags/)?v${VERSION}\.(?:tar\.gz|zip)`,
+  String.raw`releases/download/v${VERSION}`,
+  String.raw`ngx_mruby-${VERSION}`,
+].map((source) => new RegExp(source, 'g'));
+const versionKey = (v) => {
+  const [, major, minor, patch, stage, n] = /^v?(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)\.(\d+))?$/.exec(v);
+  return [Number(major), Number(minor), Number(patch), stage ? STAGES.indexOf(stage) : STAGES.length, Number(n ?? 0)];
+};
+const olderThan = (a, b) => {
+  const x = versionKey(a), y = versionKey(b);
+  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] < y[i];
+  return false;
+};
+
+// The tag of a major version that the commands are compared with: the newest
+// stable release, or, while the major has none, the newest pre-release. A
+// pre-release tagged after a stable release does not replace it.
+export function guideTagOfMajor(tags, major) {
+  const own = tags.filter((t) => new RegExp(`^v${major}\\.\\d+\\.\\d+(-(alpha|beta|rc)\\.\\d+)?$`).test(t));
+  if (!own.length) throw new Error(`No v${major} release tag; fetch the tags before checking`);
+  const stable = own.filter((t) => !t.includes('-'));
+  return (stable.length ? stable : own).reduce((best, t) => (olderThan(best, t) ? t : best));
+}
+
+// The lines of a text whose command installs a version of the major of
+// `newest` that is older than `newest`. The check cannot tell that a newer
+// version exists: a command that names a version without a tag, the one that
+// is about to be released or one that never is, passes.
+export function outdatedCommandVersions(text, newest) {
+  const major = versionKey(newest)[0];
+  const found = [];
+  text.split('\n').forEach((line, i) => {
+    for (const pattern of COMMAND_VERSIONS) {
+      for (const [, version] of line.matchAll(pattern)) {
+        if (versionKey(version)[0] === major && olderThan(version, newest)) found.push({ line: i + 1, version });
+      }
+    }
+  });
+  return found;
+}

@@ -167,8 +167,8 @@ Its `ci-ok` job is the status check that rulesets require: it fails unless
 every job that it lists in `needs` passed or was skipped because the
 `changes` job decided so. These are the `changes` job, every job of the
 `build` matrix, the `perf` job and the `files` job, and on `next` also
-the `soak` job. On `next`, the job of the cell that runs nginx under
-valgrind on every run of the matrix is one of them, so a valgrind error in
+the `soak` job. On `next`, the jobs of the cell that runs nginx under
+valgrind on every run of the matrix are among them, so a valgrind error in
 that cell fails `ci-ok` ([valgrind in CI](#valgrind-in-ci)). A `FAIL` or
 `ERROR` row of the `perf` job fails it on both branches (see "In CI" under
 "Performance comparison with callgrind").
@@ -314,7 +314,11 @@ The four standard cells build each link mode and each line of nginx
 | the sanitizer cell | 1.31.11 | static | the installed OpenSSL | built with AddressSanitizer and UndefinedBehaviorSanitizer ([Running the tests under AddressSanitizer and UndefinedBehaviorSanitizer](#running-the-tests-under-addresssanitizer-and-undefinedbehaviorsanitizer)) |
 | the cell under valgrind | 1.31.11 | static | the installed OpenSSL | under valgrind ([valgrind in CI](#valgrind-in-ci)) |
 
-Pull requests run these four cells. Each of them
+Pull requests run these four cells. The cell under valgrind runs as two jobs,
+`build (..., valgrind, 1/2)` and `2/2`, each with its own build and half of
+the suite (`TEST_SH_PART`, [Testing](#testing)), so that no job comes near its
+limit of 60 minutes and the run of a pull request, which lasts as long as its
+slowest job, stays short. Each of the cells
 builds OpenSSL 3.5.9 and installs it before it builds nginx; the first cell builds it into nginx as well
 (`--with-openssl-src`), the path of `configure.in` and `Makefile.in` that
 the cell under valgrind, the same nginx and module against the installed
@@ -984,6 +988,35 @@ $ NGINX_RUNNER="valgrind --error-exitcode=99 --leak-check=full --show-leak-kinds
 $ grep 'ERROR SUMMARY' build/valgrind/valgrind.*.log
 ```
 
+`test.sh` builds mruby with a limit of 8192 runtime symbols
+(`NGX_MRUBY_SYMBOL_MAX`, which sets `MRB_SYMBOL_MAX` of `build_config.rb`);
+every other build keeps 65536, `test/nginx-tests/run.sh`, the soak and the
+comparison of performance included. `test/t/cases/core_ext.rb` reaches the
+limit: with the 65536 of the default it would have to make eight times as many
+symbols, and mruby takes longer for each new symbol the more it has, which
+under valgrind was 800 seconds of the suite. A value of your own is used as it
+is; the case fails with a limit that it does not reach. An existing mruby build
+is not rebuilt when only this value changes, so remove `mruby/build` first (the
+case fails there too, instead of passing without reaching the limit).
+
+`TEST_SH_PART=K/N` runs a part of the suite, with `1 <= K <= N`: part 1 runs
+`test/t/ngx_mruby.rb`, and part K runs the K-th of N groups of the case files.
+The N parts together run what `test.sh` without the variable runs, each case
+in exactly one part. CI uses it for the cells under valgrind ([valgrind in
+CI](#valgrind-in-ci)):
+
+```console
+$ TEST_SH_PART=1/2 sh test.sh
+$ TEST_SH_PART=2/2 sh test.sh
+```
+
+`test/t/cases/_part.rb` splits the cases by their weight, the seconds that a
+case takes under valgrind, so that the parts take about the same time. Its
+table lists the cases that take 10 seconds or more, and any other case counts
+as 5 seconds. Change the weights when the parts of CI come to differ much; a
+new case needs no line. `sh test/ci/part_test.sh` checks that every case is in
+exactly one part and that a value other than `K/N` stops.
+
 ### Waiting for nginx to listen
 
 `test.sh` starts the test nginx in the background (`$NGINX_RUNNER
@@ -1619,13 +1652,19 @@ cell. Which cells run nginx under valgrind depends on the run:
   standard cells ([Which jobs a run starts](#which-jobs-a-run-starts)),
   one cell runs nginx under valgrind:
   nginx 1.31.11, static module, without `--with-openssl-src` (the matrix
-  gives it `VALGRIND_ON_EVERY_RUN`; in the whole matrix it is the job
-  `build (1.31.11)`). The other cells without a sanitizer run nginx
+  gives it `VALGRIND_ON_EVERY_RUN`). It runs as two jobs,
+  `build (1.31.11, valgrind, 1/2)` and `build (1.31.11, valgrind, 2/2)`:
+  the matrix gives each a `TEST_SH_PART`, and the two together run the whole
+  suite ([Testing](#testing)). Each job checks its own valgrind logs, and
+  `ci-ok` needs both. The other cells without a sanitizer run nginx
   directly (`NGINX_RUNNER=exec`), and the sanitizer cell runs nginx built
   with AddressSanitizer and UndefinedBehaviorSanitizer (see the next
   section).
 - A manual run of `test.yml` with the input `valgrind` runs every cell
-  except the sanitizer cell under valgrind:
+  except the sanitizer cell under valgrind, and each of those as two jobs,
+  as above (the cells run the same suite, so an unsplit cell comes as close
+  to the limit of the job as the cell of a pull request did). The sanitizer
+  cell stays one job:
 
   ```console
   $ gh workflow run test.yml --ref next -f valgrind=true
@@ -1643,15 +1682,11 @@ cell. Which cells run nginx under valgrind depends on the run:
   status check `ci-ok`: its job is named `ci-ok (valgrind)` ([Which jobs a
   run starts](#which-jobs-a-run-starts)).
 
-valgrind adds little time to a cell. The part of `test.sh` from the start
-of nginx to `test.sh ... successful` took 67 to 94 seconds in the 16 cells
-under valgrind of the run with the input `valgrind`
-[40824932917](https://github.com/matsumotory/ngx_mruby/actions/runs/40824932917),
-and 57 to 75 seconds in the 15 cells that ran nginx directly in the run of
-the same commit for its pull request
-[40824899601](https://github.com/matsumotory/ngx_mruby/actions/runs/40824899601)
-(2026-10-29). A cell takes 4 to 13 minutes in all, most of it for the
-builds of OpenSSL, mruby and nginx.
+Under valgrind, the time of a cell is mostly that of the suite. In the run
+[51270130107](https://github.com/matsumotory/ngx_mruby/actions/runs/51270130107)
+of 2026-12-23, the cell under valgrind took 59 minutes and 51 seconds of the
+60 of `timeout-minutes`, 54 of them for the case files, so the cell runs as two
+jobs.
 
 A cell under valgrind runs nginx with these options:
 
