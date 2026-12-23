@@ -452,6 +452,14 @@ ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ct
     }
 
     rc = NGX_OK;
+    // With NGX_OK of these handlers, nginx goes on to the next phase. When an
+    // output filter redirects the request, the phases go on in its target:
+    // this status makes nginx finalize the request here, which then waits
+    // for the redirect.
+    if ((r->buffered & NGX_HTTP_MRUBY_REDIRECT_BUFFERED) &&
+        (kind == NGX_HTTP_MRUBY_HANDLER_POST_READ || kind == NGX_HTTP_MRUBY_HANDLER_ACCESS)) {
+      rc = NGX_HTTP_OK;
+    }
   } else {
     // the output does not go out with this status
     ngx_mrb_rputs_chain_uncount(r, chain);
@@ -795,6 +803,186 @@ ngx_uint_t ngx_mrb_set_var_target_is_args(ngx_str_t *target)
          ngx_strncasecmp(target->data + 1, (u_char *)"args", sizeof("args") - 1) == 0;
 }
 
+static void ngx_mrb_filter_redirect_cleanup(void *data)
+{
+  ngx_mrb_filter_redirect_t *redirect = data;
+
+  if (redirect->event.posted) {
+    ngx_delete_posted_event(&redirect->event);
+  }
+}
+
+// Makes the redirect once nginx has ended the response that the filter ran
+// on.
+static void ngx_mrb_filter_redirect_event(ngx_event_t *ev)
+{
+  ngx_mrb_filter_redirect_t *redirect = ev->data;
+  ngx_http_request_t *r = redirect->r;
+  ngx_connection_t *c = r->connection;
+  ngx_http_log_ctx_t *log_ctx = c->log->data;
+
+  // An upstream can go on after the body of its response: a FastCGI server
+  // ends the request with a record of its own. nginx then ends the body once
+  // more, and ngx_mrb_filter_redirect_drop_body posts this event again.
+  if (r->upstream != NULL && r->upstream->cleanup != NULL) {
+    return;
+  }
+
+  log_ctx->current_request = r;
+
+  // ngx_http_finalize_request has kept the request for r->buffered, with the
+  // handlers and the timer of a response that is being written
+  r->buffered &= ~NGX_HTTP_MRUBY_REDIRECT_BUFFERED;
+  r->header_only = redirect->header_only;
+  r->post_subrequest = redirect->post_subrequest;
+  if (!r->discard_body) {
+    r->read_event_handler = ngx_http_block_reading;
+  }
+  if (c->write->timer_set && !c->write->delayed) {
+    ngx_del_timer(c->write);
+  }
+
+  // The fields that describe the body of the response that is not sent, as
+  // in ngx_http_special_response_handler. The status line of an upstream
+  // stays, unless it is the one of a part of a body or of none.
+  ngx_http_clear_content_length(r);
+  ngx_http_clear_accept_ranges(r);
+  ngx_http_clear_last_modified(r);
+  ngx_http_clear_etag(r);
+  if (r->headers_out.content_encoding != NULL) {
+    r->headers_out.content_encoding->hash = 0;
+    r->headers_out.content_encoding = NULL;
+  }
+  if (r->headers_out.content_range != NULL) {
+    r->headers_out.content_range->hash = 0;
+    r->headers_out.content_range = NULL;
+  }
+  r->headers_out.status = redirect->status;
+  r->headers_out.status_line = redirect->status_line;
+  if (redirect->status == NGX_HTTP_NO_CONTENT || redirect->status == NGX_HTTP_PARTIAL_CONTENT ||
+      redirect->status == NGX_HTTP_NOT_MODIFIED) {
+    r->headers_out.status_line.len = 0;
+  }
+
+  ngx_http_set_ctx(r, NULL, ngx_http_mruby_module);
+  ngx_http_internal_redirect(r, &redirect->uri, &redirect->args);
+  // the reference that the handler of the first response had
+  ngx_http_finalize_request(r, NGX_DONE);
+  ngx_http_run_posted_requests(c);
+}
+
+/*
+ * Ends the response that an output filter runs on, whose code called
+ * Nginx.redirect with a path: nothing of it goes to the client, and the
+ * response of the target takes its place.
+ *
+ * The filter runs inside the handler that makes the response, or inside
+ * nginx's upstream module, which go on after the filter returns: a redirect
+ * inside the filter would leave them with a request that another location
+ * answers, whose upstream can be another one, and their body would follow
+ * the response of the target. So the filter returns NGX_OK, and r->buffered
+ * keeps the request when it is finalized. A header filter returns it as for a
+ * response without a body (r->header_only, as for HEAD), which every handler
+ * of nginx ends there; after a body filter,
+ * ngx_mrb_filter_redirect_drop_body takes the rest. The posted event runs
+ * after the event of nginx that this call is part of.
+ */
+ngx_int_t ngx_mrb_filter_redirect_start(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx,
+                                        ngx_http_mruby_handler_kind_t kind)
+{
+  ngx_mrb_filter_redirect_t *redirect = ctx->filter_redirect;
+  ngx_http_upstream_t *u = r->upstream;
+
+  // nginx sets header_only for some subrequests before they run
+  // (auth_request)
+  redirect->header_only = r->header_only;
+
+  if (kind == NGX_HTTP_MRUBY_HANDLER_HEADER_FILTER) {
+    r->header_only = 1;
+
+    // nginx would read the rest of a response that it caches or stores, or
+    // connect the client with the upstream after a 101
+    if (u != NULL && u->cleanup != NULL) {
+      u->cacheable = 0;
+      u->store = 0;
+      u->upgrade = 0;
+    }
+  }
+
+  r->buffered |= NGX_HTTP_MRUBY_REDIRECT_BUFFERED;
+
+  // ngx_http_finalize_request calls it before it looks at r->buffered: what
+  // waits for this subrequest waits for the target
+  redirect->post_subrequest = r->post_subrequest;
+  r->post_subrequest = NULL;
+
+  // the code can have written text after the call, for which
+  // ngx_mrb_run_request drops the context
+  ctx->rputs_chain = NULL;
+  ngx_http_set_ctx(r, ctx, ngx_http_mruby_module);
+
+  ngx_post_event(&redirect->event, &ngx_posted_events);
+
+  return NGX_OK;
+}
+
+// The rest of a response that ngx_mrb_filter_redirect_start has ended: the
+// buffers are marked as sent.
+ngx_int_t ngx_mrb_filter_redirect_drop_body(ngx_http_request_t *r, ngx_chain_t *in)
+{
+  ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
+
+  for (; in != NULL; in = in->next) {
+    in->buf->pos = in->buf->last;
+    in->buf->file_pos = in->buf->file_last;
+  }
+
+  if (ctx != NULL && ctx->filter_redirect != NULL) {
+    ngx_post_event(&ctx->filter_redirect->event, &ngx_posted_events);
+  }
+
+  return NGX_OK;
+}
+
+// Nginx.redirect with a path in an output filter. The first call of the code
+// counts.
+static void ngx_mrb_filter_redirect(mrb_state *mrb, ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, ngx_str_t *uri)
+{
+  ngx_mrb_filter_redirect_t *redirect;
+  ngx_pool_cleanup_t *cln;
+
+  if (ctx->filter_redirect != NULL) {
+    return;
+  }
+
+  // nginx has ended a cycle of internal redirects, and sends its 500
+  if (r->uri_changes == 0) {
+    ngx_log_error(NGX_LOG_ERR, r->connection->log, 0,
+                  "%s ERROR %s:%d: Nginx.redirect to \"%V\" is ignored after a cycle of internal redirects",
+                  MODULE_NAME, __func__, __LINE__, uri);
+    return;
+  }
+
+  redirect = ngx_pcalloc(r->pool, sizeof(ngx_mrb_filter_redirect_t));
+  cln = ngx_pool_cleanup_add(r->pool, 0);
+  if (redirect == NULL || cln == NULL) {
+    mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");
+  }
+  cln->handler = ngx_mrb_filter_redirect_cleanup;
+  cln->data = redirect;
+
+  redirect->r = r;
+  redirect->uri = *uri;
+  redirect->args = r->args;
+  redirect->status = r->headers_out.status;
+  redirect->status_line = r->headers_out.status_line;
+  redirect->event.handler = ngx_mrb_filter_redirect_event;
+  redirect->event.data = redirect;
+  redirect->event.log = r->connection->log;
+
+  ctx->filter_redirect = redirect;
+}
+
 // like Nginx rewrite keywords
 // used like this:
 // => http code 3xx location in browser
@@ -884,7 +1072,12 @@ static mrb_value ngx_mrb_redirect(mrb_state *mrb, mrb_value self)
       ngx_mrb_rputs_chain_uncount(r, ctx->rputs_chain);
       ctx->rputs_chain = NULL;
     }
-    ngx_http_internal_redirect(r, &ns, &r->args);
+    if (ctx->handler_kind == NGX_HTTP_MRUBY_HANDLER_HEADER_FILTER ||
+        ctx->handler_kind == NGX_HTTP_MRUBY_HANDLER_BODY_FILTER) {
+      ngx_mrb_filter_redirect(mrb, r, ctx, &ns);
+    } else {
+      ngx_http_internal_redirect(r, &ns, &r->args);
+    }
   }
 
   return self;

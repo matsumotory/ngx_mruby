@@ -25,6 +25,29 @@
 // buffer at once
 #define NGX_HTTP_MRUBY_BODY_BUFFER 65536
 
+// Set in r->buffered while a local Nginx.redirect of an output filter waits
+// for the end of the response that the filter ran on. The bits below it are
+// those of nginx's ssi, sub and copy filters; r->buffered has four bits.
+#define NGX_HTTP_MRUBY_REDIRECT_BUFFERED 0x08
+
+/*
+ * A local Nginx.redirect of an output filter. The filter runs while nginx
+ * sends a response, inside the handler or the upstream that makes it, so the
+ * redirect waits until these have returned (ngx_mrb_filter_redirect_start).
+ */
+typedef struct ngx_mrb_filter_redirect_t {
+  ngx_http_request_t *r;
+  ngx_str_t uri;
+  ngx_str_t args;
+  // the status and the status line of the response at the call
+  ngx_uint_t status;
+  ngx_str_t status_line;
+  // what ngx_mrb_filter_redirect_start changes in r until the redirect
+  ngx_flag_t header_only;
+  ngx_http_post_subrequest_t *post_subrequest;
+  ngx_event_t event;
+} ngx_mrb_filter_redirect_t;
+
 typedef struct ngx_mrb_rputs_chain_list_t {
   ngx_chain_t **last;
   ngx_chain_t *out;
@@ -79,6 +102,8 @@ typedef struct ngx_http_mruby_ctx_t {
   // set when ngx_http_mruby_body_filter has given the header of a response
   // without a known length to the next header filter
   unsigned header_passed : 1;
+  // the redirect that the code of an output filter asked for
+  ngx_mrb_filter_redirect_t *filter_redirect;
   unsigned request_body_more : 1;
   unsigned read_request_body_done : 1;
   ngx_uint_t phase;
@@ -205,6 +230,10 @@ void ngx_mrb_raise_conf_error(mrb_state *mrb, mrb_value obj, ngx_conf_t *cf);
 
 void ngx_mrb_rputs_chain_count(ngx_http_request_t *r, ngx_mrb_rputs_chain_list_t *chain);
 void ngx_mrb_rputs_chain_uncount(ngx_http_request_t *r, ngx_mrb_rputs_chain_list_t *chain);
+
+ngx_int_t ngx_mrb_filter_redirect_start(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx,
+                                        ngx_http_mruby_handler_kind_t kind);
+ngx_int_t ngx_mrb_filter_redirect_drop_body(ngx_http_request_t *r, ngx_chain_t *in);
 
 // kind is the handler that ran: a content handler that ends without output
 // answers 500 there (see ngx_mrb_content_ends_without_response)

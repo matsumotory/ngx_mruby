@@ -2221,6 +2221,10 @@ static ngx_int_t ngx_http_mruby_body_filter_handler_inner(ngx_http_request_t *r,
     return NGX_ERROR;
   }
 
+  if (ctx->filter_redirect != NULL) {
+    return ngx_mrb_filter_redirect_start(r, ctx, NGX_HTTP_MRUBY_HANDLER_BODY_FILTER);
+  }
+
   // Nginx.rputs adds the length of its text, which is not in the body that
   // the filter sends
   r->headers_out.content_length_n = content_length_n;
@@ -2291,6 +2295,12 @@ static ngx_int_t ngx_http_mruby_body_filter_inline_handler(ngx_http_request_t *r
  */
 static ngx_int_t ngx_http_mruby_header_filter_send(ngx_http_request_t *r, ngx_http_mruby_loc_conf_t *mlcf)
 {
+  ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
+
+  if (ctx != NULL && ctx->filter_redirect != NULL) {
+    return ngx_mrb_filter_redirect_start(r, ctx, NGX_HTTP_MRUBY_HANDLER_HEADER_FILTER);
+  }
+
   if (mlcf->body_filter_handler != NULL) {
     return NGX_OK;
   }
@@ -2384,6 +2394,10 @@ static ngx_int_t ngx_http_mruby_body_filter(ngx_http_request_t *r, ngx_chain_t *
   ngx_pool_cleanup_t *cln;
   ngx_chain_t *cl;
   ngx_int_t rc;
+
+  if (r->buffered & NGX_HTTP_MRUBY_REDIRECT_BUFFERED) {
+    return ngx_mrb_filter_redirect_drop_body(r, in);
+  }
 
   mlcf = ngx_http_get_module_loc_conf(r, ngx_http_mruby_module);
   if (mlcf->body_filter_handler == NULL || r->headers_out.content_length_n < 0) {
