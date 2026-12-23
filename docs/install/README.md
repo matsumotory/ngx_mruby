@@ -47,9 +47,9 @@ cd ngx_mruby
 git rev-parse HEAD
 ```
 
-With the [GitHub CLI](https://cli.github.com/), check the signature that GitHub
-made for the release. The command prints the commit of the tag, which must be
-the commit that `git rev-parse HEAD` printed:
+With the [GitHub CLI](https://cli.github.com/), signed in with `gh auth login`,
+check the signature that GitHub made for the release. The command prints the
+commit of the tag, which must be the commit that `git rev-parse HEAD` printed:
 
 ```sh
 gh release verify v2.8.2 -R matsumotory/ngx_mruby
@@ -93,7 +93,8 @@ build_config.rb also has lines for mrbgems that are not built by default.
 To build one of them, uncomment its line.
 
 - mruby-memcached: Memcached#set, get, [], []=...
-- mruby-file-stat, mruby-discount, mruby-mysql, mruby-geoip, mruby-capability and mruby-cgroup
+- mruby-file-stat, mruby-mysql, mruby-geoip, mruby-capability and mruby-cgroup
+- mruby-discount, which does not build at present ([Markdown Web Page](../use_case/README.md#markdown-web-page) says why)
 
 A build_config.rb that was written for 2.7.22 or earlier builds without a
 change. The Makefile loads
