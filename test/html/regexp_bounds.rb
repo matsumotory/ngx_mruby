@@ -17,6 +17,15 @@ rescue => e
   e.class.to_s
 end
 
+# Runs the block with another limit of the steps of a search
+def regexp_limited(limit)
+  before = Regexp.step_limit
+  Regexp.step_limit = limit
+  yield
+ensure
+  Regexp.step_limit = before
+end
+
 value =
   case Nginx::Request.new.args
   when 'split-raises'
@@ -57,5 +66,61 @@ value =
     [whole[0, 41], Regexp.escape(whole[0, 41])].map do |source|
       regexp_raised { Regexp.new(source) =~ whole }
     end.join(' ')
+  when 'over-the-limit'
+    # Each start of the search goes through the rest of the spaces and back, 4
+    # million steps for the whole search.
+    spaces = ' ' * 2000 + 'x'
+    checks = {
+      'Regexp#match' => -> { /\s+$/.match(spaces) },
+      'Regexp#match?' => -> { /\s+$/.match?(spaces) },
+      'Regexp#=~' => -> { /\s+$/ =~ spaces },
+      'Regexp#===' => -> { /\s+$/ === spaces },
+      'String#match' => -> { spaces.match(/\s+$/) },
+      'String#match?' => -> { spaces.match?(/\s+$/) },
+      'String#=~' => -> { spaces =~ /\s+$/ },
+      'String#=~ with a String' => -> { spaces =~ '\s+$' },
+      'String#[]' => -> { spaces[/\s+$/] },
+      'String#index' => -> { spaces.index(/\s+$/) },
+      'String#sub' => -> { spaces.sub(/\s+$/, '') },
+      'String#gsub' => -> { spaces.gsub(/\s+$/, '') },
+      'String#scan' => -> { spaces.scan(/\s+$/) },
+      'String#split' => -> { spaces.split(/\s+$/) }
+    }
+    regexp_limited(1000) { checks.map { |name, check| "#{name}: #{regexp_raised(&check)}" }.join("\n") }
+  when 'one-limit-for-a-call'
+    # Each match goes through 400 spaces with 160000 steps, and the call has 40
+    # of them.
+    text = (' ' * 400 + "x \n") * 40
+    regexp_limited(1000) do
+      ["gsub: #{regexp_raised { text.gsub(/\s+$/, '') }}", "scan: #{regexp_raised { text.scan(/\s+$/) }}",
+       "split: #{regexp_raised { text.split(/\s+$/) }}", "sub: #{regexp_raised { text.sub(/\s+$/, '').size }}"].join("\n")
+    end
+  when 'other-loops'
+    # Searches that go back a few times only: ".*" up to the end of the line, a
+    # group that takes all of a run, a comparison with a group, and bytes that
+    # are no characters.
+    searches = { 'any' => [/x.*y/, "y\n" + 'x' * 4000],
+                 'atomic' => [/(?>\s+)y/, ' ' * 4000 + 'x'],
+                 'group' => [/(a+)\1b/, 'a' * 4000],
+                 'behind' => [/(?<=a..)\w/, "\x80" * 8000],
+                 'nested' => [/\A(a+)+\z/, 'a' * 40 + 'b'] }
+    regexp_limited(1000) { searches.map { |name, (re, text)| "#{name}: #{regexp_raised { re =~ text }}" }.join("\n") }
+  when 'within-the-limit'
+    # a long String that takes a few steps for each character
+    text = 'name = value; ' * 20_000
+    regexp_without_gc do
+      [text.scan(/(\w+)\s*=\s*(\w+)/).size, text.gsub(/\s+/, '').size, text =~ /=\s*(nothing|none)/, text.split(/;\s*/).size].inspect
+    end
+  when 'step-limit'
+    spaces = ' ' * 300 + 'x'
+    values = [regexp_limited(1000) { regexp_raised { spaces =~ /\s+$/ } },
+              regexp_limited(0) { regexp_raised { spaces =~ /\s+$/ } },
+              regexp_raised { Regexp.step_limit = -1 },
+              regexp_raised { Regexp.step_limit = 'x' },
+              Regexp.step_limit]
+    Regexp.step_limit = 5
+    values << Regexp.step_limit
+    Regexp.step_limit = nil
+    (values << Regexp.step_limit).inspect
   end
 Nginx.rputs value
