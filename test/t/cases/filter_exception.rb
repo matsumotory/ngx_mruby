@@ -11,8 +11,8 @@ t = SimpleTest.new "ngx_mruby test: output filters that raise"
 
 # Returns how the connection ended, the status line, the header fields (names
 # in lower case) and the body.
-def filter_exception_get(path)
-  status, raw = tcp_client(18305, "GET #{path} HTTP/1.1\r\nHost: filter-exception.test\r\nConnection: close\r\n\r\n")
+def filter_exception_get(path, header = '', method = 'GET')
+  status, raw = tcp_client(18305, "#{method} #{path} HTTP/1.1\r\nHost: filter-exception.test\r\n#{header}Connection: close\r\n\r\n")
   head, body = raw.split("\r\n\r\n", 2)
   lines = head.to_s.split("\r\n")
   fields = {}
@@ -38,6 +38,35 @@ t.assert('filter exception', 'the body filter of the example, on a body that it 
   t.assert_equal ['EOF', 'HTTP/1.1 500 Internal Server Error'], [status, line]
   t.assert_equal '{"error":"the response cannot be checked"}', body
   t.assert_equal body.bytesize.to_s, fields['content-length']
+  t.assert_equal nil, fields['x-account']
+end
+
+t.assert('filter exception', 'the example, on the response to HEAD') do
+  status, line, fields, body = filter_exception_get('/profile/json', '', 'HEAD')
+  t.assert_equal ['EOF', 'HTTP/1.1 200 OK', ''], [status, line, body]
+  t.assert_equal nil, fields['x-account']
+end
+
+t.assert('filter exception', 'the example, on a request for a range') do
+  status, line, fields, body = filter_exception_get('/profile/file', "Range: bytes=22-39\r\n")
+  t.assert_equal ['EOF', 'HTTP/1.1 200 OK'], [status, line]
+  t.assert_equal '{"name":"ada"}', body
+  t.assert_equal nil, fields['x-account']
+end
+
+# The body filter does not run for the responses without Content-Length, and
+# the header filter does.
+t.assert('filter exception', 'the example, on a 304') do
+  status, line, fields, body = filter_exception_get('/profile/file', "If-None-Match: *\r\n")
+  t.assert_equal ['EOF', 'HTTP/1.1 304 Not Modified', ''], [status, line, body]
+  t.assert_equal nil, fields['x-account']
+end
+
+t.assert('filter exception', 'the example, on a response without Content-Length') do
+  status, line, fields, body = filter_exception_get('/profile/no_length')
+  t.assert_equal ['EOF', 'HTTP/1.1 200 OK'], [status, line]
+  t.assert_include body, '{"name":"ada","email":"ada@example.test"}'
+  t.assert_equal nil, fields['content-length']
   t.assert_equal nil, fields['x-account']
 end
 
