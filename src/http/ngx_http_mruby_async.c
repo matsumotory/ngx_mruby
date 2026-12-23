@@ -929,38 +929,6 @@ static mrb_value ngx_mrb_async_abandon_wait(mrb_state *mrb, mrb_value self)
   return mrb_nil_value();
 }
 
-static mrb_value build_response_headers_to_hash(mrb_state *mrb, ngx_http_headers_out_t headers_out)
-{
-  ngx_list_part_t *part;
-  ngx_table_elt_t *header;
-  ngx_uint_t i;
-  mrb_value hash, key, value;
-  int ai;
-
-  hash = mrb_hash_new(mrb);
-  part = &(headers_out.headers.part);
-  header = part->elts;
-
-  ai = mrb_gc_arena_save(mrb);
-  for (i = 0; /* void */; i++) {
-    if (i >= part->nelts) {
-      if (part->next == NULL) {
-        mrb_gc_arena_restore(mrb, ai);
-        break;
-      }
-      part = part->next;
-      header = part->elts;
-      i = 0;
-    }
-    key = mrb_str_new(mrb, (const char *)header[i].key.data, header[i].key.len);
-    value = mrb_str_new(mrb, (const char *)header[i].value.data, header[i].value.len);
-    mrb_hash_set(mrb, hash, key, value);
-    mrb_gc_arena_restore(mrb, ai);
-  }
-
-  return hash;
-}
-
 // response for sub_request
 /*
  * The status of the response of the subrequest sr, which nginx finalizes with
@@ -1568,7 +1536,7 @@ static mrb_value ngx_mrb_async_http_response_new(mrb_state *mrb, ngx_http_mruby_
   struct RClass *response_class, *http_class, *async_class, *ngx_class;
   mrb_value sub_response_instance;
 
-  mrb_value headers = build_response_headers_to_hash(mrb, ctx->sub_response_headers);
+  mrb_value headers = ngx_mrb_header_list_all(mrb, &ctx->sub_response_headers.headers);
   mrb_value status = mrb_fixnum_value(ctx->sub_response_status);
   mrb_value body = mrb_str_new(mrb, (char *)ctx->sub_response_body, ctx->sub_response_body_length);
 

@@ -15,6 +15,10 @@
 
 mrb_value ngx_mrb_get_request_var(mrb_state *mrb, mrb_value self);
 
+/* The Hash of Nginx::Headers_in#all, Nginx::Headers_out#all and
+ * Nginx::Async::HTTP::Response#headers. */
+mrb_value ngx_mrb_header_list_all(mrb_state *mrb, ngx_list_t *headers);
+
 /* Runs once for each configuration, when nginx has read it. */
 ngx_int_t ngx_mrb_header_variables_init(ngx_cycle_t *cycle);
 

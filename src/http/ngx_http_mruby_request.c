@@ -522,7 +522,7 @@ static mrb_value ngx_mrb_header_list_get(mrb_state *mrb, ngx_list_t *headers, ng
  * the name of each entry under its lowercase form, so that the time grows with
  * the number of headers, which the client chooses, and not with its square.
  */
-static mrb_value ngx_mrb_header_list_all(mrb_state *mrb, ngx_list_t *headers)
+mrb_value ngx_mrb_header_list_all(mrb_state *mrb, ngx_list_t *headers)
 {
   ngx_uint_t i;
   ngx_list_part_t *part;
