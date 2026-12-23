@@ -8,7 +8,11 @@
 #   read does not reach the upstream);
 # - a client that sends a chunked body: the recorder receives no
 #   Transfer-Encoding and no Content-Length;
-# - the method the recorder receives is GET in both cases.
+# - the method the recorder receives is GET in both cases;
+# - the same for a location of the subrequest that passes $content_length,
+#   $http_content_length and $http_transfer_encoding on, or whose handler
+#   reads them: they are those of the subrequest, which has no body, and the
+#   client's request keeps its own.
 
 t = SimpleTest.new "ngx_mruby test: sub_request forwards no body or Content-Length"
 
@@ -28,6 +32,54 @@ end
 t.assert('sub_request no body - a chunked client body is not forwarded', 'POST /c2_main chunked on 18291') do
   body = subrequest_recorder_body("POST /c2_main HTTP/1.1\r\nHost: localhost\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\na\r\n0123456789\r\n0\r\n\r\n")
   t.assert_equal 'cl=[] te=[] method=GET', body
+end
+
+# [the answer of the subrequest's location, what the handler of the client's
+# request had before the call, whether it has the same after the call, and the
+# variable that the location of the subrequest can set]
+def subrequest_length(location, lines, body)
+  request = "POST /c2_length?#{location} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n#{lines}\r\n#{body}"
+  subrequest_recorder_body(request.sub('POST', body.empty? ? 'GET' : 'POST')).split("\r\n").find { |l| l.include?('|') }.to_s.split('|')
+end
+
+MANY = (1..23).map { |i| "X-Many-#{i}: #{i}\r\n" }.join
+LENGTH = ["Content-Length: 10\r\n", '0123456789']
+CHUNKS = ["Transfer-Encoding: chunked\r\n", "a\r\n0123456789\r\n0\r\n\r\n"]
+[
+  ['variable', '$content_length', 'cl=[] te=[] method=GET'],
+  ['header', '$http_content_length and $http_transfer_encoding', 'cl=[] te=[] method=GET'],
+].each do |location, what, expected|
+  t.assert("sub_request no body - a location that passes #{what} on", 'the client sent Content-Length') do
+    t.assert_equal [expected, '["10", "10", nil, "10", nil, 3]', 'true', 'parent'], subrequest_length(location, *LENGTH)
+  end
+  t.assert("sub_request no body - a location that passes #{what} on", 'the client sent a body in chunks') do
+    t.assert_equal [expected, '["10", nil, "chunked", nil, "chunked", 3]', 'true', 'parent'],
+                   subrequest_length(location, *CHUNKS)
+  end
+  t.assert("sub_request no body - a location that passes #{what} on", 'the client sent no body') do
+    t.assert_equal [expected, '[nil, nil, nil, nil, nil, 2]', 'true', 'parent'], subrequest_length(location, '', '')
+  end
+end
+
+# The handler of the subrequest's location. nginx keeps 20 headers in the first
+# part of its list, and the next ones in another.
+{
+  'the only header after Host and Connection' => ['', '', 2, 3],
+  'before another header' => ['', "X-Last: last\r\n", 3, 4],
+  'after 23 other headers' => [MANY, '', 25, 26],
+  'between 23 other headers and another one' => [MANY, "X-Last: last\r\n", 26, 27],
+  'before 23 other headers' => ['', "#{MANY}X-Last: last\r\n", 26, 27],
+}.each do |where, (first, last, own, all)|
+  t.assert('sub_request no body - the headers and the variables of the subrequest', "Content-Length #{where}") do
+    x_last = last.empty? ? nil : 'last'
+    t.assert_equal [[nil, nil, nil, nil, x_last, own].inspect, ['10', '10', nil, '10', nil, all].inspect, 'true', 'subrequest'],
+                   subrequest_length('read', "#{first}#{LENGTH[0]}#{last}", LENGTH[1])
+  end
+end
+
+t.assert("sub_request no body - the client's request goes on with its body", 'POST /c2_length_then_proxy on 18291') do
+  body = subrequest_recorder_body("POST /c2_length_then_proxy HTTP/1.0\r\nHost: localhost\r\nContent-Length: 10\r\n\r\n0123456789")
+  t.assert_equal 'cl=[10] te=[] method=POST', body
 end
 
 t.report
