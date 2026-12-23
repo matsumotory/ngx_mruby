@@ -361,10 +361,18 @@ ERROR_ANSWER = '{"jsonrpc":"2.0","id":ID,"error":{"code":-32602,"message":"Inval
     answer = ERROR_ANSWER.sub('VALUE') { value }
     [["an error with #{what}", [answer, 'application/json', '200']], ["sse, an error with #{what}", ["data: #{answer}\n\n", SSE, '200']]]
   end.to_h,
-  'a stream without the response' => ["id: 1\ndata:\n\nevent: ping\ndata: 2026-12-23\n\n: comment\n\ndata: #{PROGRESS}\n\n", SSE, '200'],
+  'sse, an error' => ["id: 1\ndata:\n\nevent: ping\ndata: 2026-12-23\n\n: comment\n\ndata: #{PROGRESS}\n\ndata: #{ERROR_ANSWER.sub('VALUE', '1')}\n\n", SSE, '200'],
+  'sse, a result without tools' => ["data: {\"jsonrpc\":\"2.0\",\"id\":ID,\"result\":{\"resultType\":\"input_required\"}}\n\n", SSE, '200'],
 }.each_with_index do |(what, (answer, type, status)), i|
   t.assert('mcp checks: answers', "an answer without definitions stops no call (#{what})") do
     t.assert_equal [200, status.to_i, false, [200]], checks_after("kept-#{i}", answer, type: type, status: status)
+  end
+end
+
+t.assert('mcp checks: answers', 'a stream without a response to the request does not reach the client, and stops no call') do
+  ["id: 1\ndata:\n\nevent: ping\ndata: 2026-12-23\n\n: comment\n\ndata: #{PROGRESS}\n\n", ": comment\n\n",
+   "data: {\"jsonrpc\":\"2.0\",\"id\":\"other\",\"result\":{}}\n\n"].each_with_index do |answer, i|
+    t.assert_equal [200, *REFUSED, [200]], checks_after("no-response-#{i}", answer, type: SSE)
   end
 end
 
