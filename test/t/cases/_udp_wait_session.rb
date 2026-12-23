@@ -37,7 +37,7 @@ File.write(conf, head + <<~CONF)
       listen 127.0.0.1:12394 udp;
       mruby_stream_code '
         Nginx::Stream.log Nginx::Stream::LOG_NOTICE, "shutdown started"
-        Nginx::Stream::Async.sleep 2000
+        Nginx::Stream::Async.sleep 30000
         Nginx::Stream.log Nginx::Stream::LOG_NOTICE, "shutdown resumed"
       ';
       return "shutdown-ok";
@@ -85,7 +85,8 @@ echo = Thread.new do
   end
 end
 begin
-  Timeout.timeout(20) do
+  # 20 seconds for the exchanges, and 25 for the exit of nginx
+  Timeout.timeout(45) do
     pid = Process.spawn(File.join(install, 'sbin/nginx'), '-p', prefix + '/', '-c', conf, '-e', log,
                         out: File.join(prefix, 'stdout.log'), err: File.join(prefix, 'stderr.log'))
     wait_text.call('start worker process')
@@ -124,7 +125,7 @@ begin
     began = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     Process.kill('QUIT', pid)
     status = nil
-    Timeout.timeout(3) { _, status = Process.waitpid2(pid) }
+    Timeout.timeout(25) { _, status = Process.waitpid2(pid) }
     reaped = true
     result['quit_seconds'] = Process.clock_gettime(Process::CLOCK_MONOTONIC) - began
     result['exit_status'] = status.exitstatus
