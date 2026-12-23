@@ -429,6 +429,9 @@ Phase:
 
 The filters are used for processing a response. The header filters are for HTTP header, the body filters are for HTTP body.
 
+A filter runs only at the level of its directive: one in a `server` block does not run for the responses of its locations, and one in a location does not run for a nested location or for an `if` block that matches.
+Give the filter in each location that needs it.
+
 A body filter reads the response body with `Nginx::Filter#body` and can replace it with `Nginx::Filter#body=` (or `#output`).
 The response then has exactly that body, and `Content-Length` is its length.
 Since 2.7.1 this also holds when the body was written with `Nginx.rputs` or `Nginx.echo`; in 2.7.0 such a response kept the length that `Nginx.rputs` had produced, so a replacement body of another length was cut or padded.
