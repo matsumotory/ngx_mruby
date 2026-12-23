@@ -33,8 +33,15 @@ class Nginx
 
     private
 
+    # An argument without "=" has the value "", and the last one of a name
+    # counts. Nothing is decoded.
     def args_to_hash(args)
-      Hash[*args.split('&').map { |arg| arg.split('=', 2) }.flatten]
+      hash = {}
+      args.split('&').each do |arg|
+        name, value = arg.split('=', 2)
+        hash[name] = value || '' if name
+      end
+      hash
     end
   end
 
