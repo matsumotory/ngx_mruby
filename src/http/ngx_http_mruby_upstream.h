@@ -329,6 +329,9 @@ static void __ngx_http_upstream_free_keepalive_peer(ngx_peer_connection_t *pc, v
 
   pc->connection = NULL;
 
+  /* proxy_limit_rate stops reading until its timer: neither is for the next
+   * request on the connection */
+  c->read->delayed = 0;
   if (c->read->timer_set) {
     ngx_del_timer(c->read);
   }
