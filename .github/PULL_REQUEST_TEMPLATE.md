@@ -31,8 +31,8 @@ AGENTS.md).
 nginx-tests, which pull requests do not run in CI: `sh test/nginx-tests/run.sh` when
 `sh test/ci/changes.sh` gives `code` `true` or the change touches `test.sh` or
 `test/nginx-tests/`, with the table of `build_nginxtests/summary.md` and the exit status (0: no
-finding, that is, no test file fails with ngx_mruby only, or with its code only other than those
-that `test/nginx-tests/code/known.txt` lists; 1: a finding).
+finding; 1: a finding, such as a test file that fails with ngx_mruby only, or with its code only
+and not as `test/nginx-tests/code/known.txt` lists it).
 A check of that list that could not run for this PR: what was tried, and why it did not run.
 Bug fixes: the regression test is the first commit and the fix the second; quote `sh test.sh`
 (or the valgrind/sanitizer report) at each commit, failing at the first and passing at the second.

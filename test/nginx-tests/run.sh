@@ -310,7 +310,7 @@ repeat code mruby
 compare
 
 if [ "$status" = 0 ]; then
-    echo "run.sh: no finding: no test file fails with ngx_mruby only, or with its code only other than those that test/nginx-tests/code/known.txt lists"
+    echo "run.sh: no finding; $OUT/summary.md lists the test files that fail in every run, that fail with the code as test/nginx-tests/code/known.txt says, or that differed only once"
 else
     echo "run.sh: findings: see the messages of compare.pl above and $OUT/summary.md" >&2
 fi
