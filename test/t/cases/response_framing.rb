@@ -619,4 +619,28 @@ end
   end
 end
 
+# A part for which nginx goes to another location: the response of that
+# location is no part of the body, and nothing of it reaches the client, whose
+# response has not begun. The next request through the proxy gets its own.
+['/slice_elsewhere/parts_close', '/slice_elsewhere/parts_not_found', '/slice_elsewhere/parts_error',
+ '/slice_elsewhere/parts_accel', '/slice_elsewhere/parts_accel_filtered',
+ '/slice_elsewhere/raise/parts', '/slice_elsewhere/raise_filtered/parts'].each do |path|
+  t.assert('response framing', "#{path}, a part that comes from another location") do
+    status, _ms, raw, _methods = framing_exchange(['GET', path, ''])
+    t.assert_true ['EOF', 'RESET'].include?(status), status
+    t.assert_equal '', raw
+    first = framing_next_through_front(t, path, '', 'GET', '', false)
+    t.assert_equal 'HTTP/1.1 502 Bad Gateway', first[0]
+  end
+end
+
+# Without a length, the header of the response does not wait for the body, and
+# the parts follow it as they come.
+t.assert('response framing', 'an event stream in parts through an event filter and a body filter') do
+  line, fields, body = framing_first(t, 'GET', '/slice_events/parts_events')
+  t.assert_equal 'HTTP/1.1 200 OK', line
+  t.assert_equal 'chunked', fields['transfer-encoding']
+  t.assert_equal "data: A1\n\ndata: B2\n\ndata: C3\n\n", body
+end
+
 t.report
