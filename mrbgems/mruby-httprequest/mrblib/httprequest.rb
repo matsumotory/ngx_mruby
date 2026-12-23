@@ -68,9 +68,4 @@ class HttpRequest
     end
     request
   end
-
-  def escape(str)
-    # encode writes a space as "+", and a "+" as "%2B"
-    HTTP::URL.encode(str.to_s).gsub("+", "%20")
-  end
 end
