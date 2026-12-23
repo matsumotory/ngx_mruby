@@ -8,15 +8,15 @@ Status: design direction requested on 2026-11-01. This proposal records what v3
 should enable, not completed features or a commitment to ship every recipe in
 v3.0. The public [use-case guide](../guides/edge-control.md) and homepage distinguish
 this direction from the tested agent-proxy mechanisms on `next`.
-Next step: the rows at `designing`, in the order of the table:
-[`mcp-tool-profiles`](#mcp-tool-profiles), then
-[`mcp-progressive-retrieval`](#mcp-progressive-retrieval). Both are ready
+Next step: the row at `designing`,
+[`mcp-progressive-retrieval`](#mcp-progressive-retrieval), which is ready
 to start. The MCP gateway parts of
 [mcp-gateway.md](archive/mcp-gateway.md) (step 9(a) of the plan) are on
-`next`, and their tests run the recipes of the rows
+`next`, and tests run the recipes of the rows
 [`mcp-burst-control`](#mcp-burst-control),
-[`mcp-trajectory-logging`](#mcp-trajectory-logging) and
-[`mcp-tool-authorization`](#mcp-tool-authorization).
+[`mcp-trajectory-logging`](#mcp-trajectory-logging),
+[`mcp-tool-authorization`](#mcp-tool-authorization) and
+[`mcp-tool-profiles`](#mcp-tool-profiles).
 
 ## Purpose
 
@@ -80,7 +80,7 @@ reading of this repository has checked.
 |---|---|---|---|---|---|---|
 | <a id="row-mcp-tool-authorization"></a>[MCP tool authorization and tenant validation](#mcp-tool-authorization) | The operator of several MCP services: an agent can reach a write tool or another tenant's data by changing a header, a tool name or an argument, and each service repeats the checks. | TLS; the subrequest that fetches the public keys of the authorization server, or that asks it about a token; the identity check through a trusted front proxy; reading the body; `proxy_pass` to the allowlisted backend; relaying JSON and SSE responses. | From the validated principal and tenant: whether `tools/call` of the named tool is allowed, whether `Mcp-Method` and `Mcp-Name` agree with the JSON-RPC body and the tenant-bearing arguments with the tenant, whether a tool whose definition changed in the answer of `tools/list` is stopped, which backend, and the protocol-correct rejection. | Today, on both branches: `mruby_enable_read_request_body` and `Nginx::Request#body` in an access handler (POST and PUT only; `nil` when nginx wrote the body to a temporary file; a Ruby String of at most 10 MiB, `MRB_STR_LENGTH_MAX`), `JSON.parse` of the bundled mattn/mruby-json, `headers_in`, and `proxy_pass` with a variable; on `next` the agent proxy test runs this routing (`test/t/cases/agent_proxy.rb`). A JSON error body comes from an `error_page` location, as the agent proxy's 401 does. No gem of the default build of `master` validates a JWT or an OAuth token; both branches have `Digest::HMAC`. On `next`: `Nginx::Request#body_json` reads one value of the JSON body without a Ruby String of the whole body ([body JSON guide](../guides/body-json.md), `body_json.rb`), `Nginx::Request#store` keeps the validated principal and tenant across the phases of a request (`request_store.rb`), the Ruby API raises outside the phases it is made for (the execution-context type), and output that a handler writes is sent with the status that it set (`body_with_status.rb`), so a rejection needs no `error_page` location. On `next`: the MCP gateway parts ([MCP tool authorization guide](../guides/mcp-tool-authorization.md), [mcp-gateway.md](archive/mcp-gateway.md)): `Nginx::MCP::Policy` refuses a `tools/call` of a tool that the profile of the validated token may not call, `Nginx::MCP::Request#check_tenant` refuses a request whose argument or header names another tenant, `Nginx::MCP::Pin` stops a tool whose definition changed in an answer of `tools/list`, in JSON or in an SSE stream, and checks `Mcp-Param-*` with its `x-mcp-header` marks, `Nginx::MCP.unauthorized`, `.insufficient_scope` and `.method_not_found` answer 401 with `resource_metadata`, 403 with `insufficient_scope` and 404 with -32601, and the location sends the gateway's token to the server of the tenant (`mcp_tool_authorization.rb`, with two tenants and read and write tools behind stand-in servers). On `next`: [`Nginx::Signature::JWT`](../class_and_method/README.md#nginxsignaturejwt) validates the access token of the recipe in the gateway, with its audience, and [`Nginx::Signature::RemoteKeys`](../class_and_method/README.md#nginxsignatureremotekeys) fetches the public keys from the URL of the authorization server ([guide](../guides/verify-tokens.md), `signature.rb`, `signature_remote_keys.rb`). Unverified: the recipe with a real MCP client, server and authorization server | `next`: the validation of the client's JWT with the keys from the URL of a stand-in authorization server, the policy of the tools per profile, the tenant check and the pinning of `tools/list`, in one nginx (`mcp_tool_authorization.rb`) | [Authorize MCP tools per tenant](../guides/mcp-tool-authorization.md) |
 | <a id="row-mcp-burst-control"></a>[Loop and burst protection for agents](#mcp-burst-control) | An MCP service whose agent clients repeat calls in bursts or hold many streams open, while legitimate repeated reads must still pass. | `limit_req` and `limit_conn` counters in shared memory, `client_max_body_size`, the rejection status through `limit_req_status`, `limit_conn_status` and `error_page`. | The nonempty key (tenant, principal) and the class of the call (tool, short call or stream) that selects a configured limit; truthful retry guidance in the rejection. | Today: a key from `mruby_set` for `limit_req` ([rate-limit guide](../guides/rate-limit.md), run on `next` by `test/t/cases/guides.rb`), and `limit_conn` per client key with a JSON 429 through `error_page` (`agent_proxy.rb` on `next`). On `next`: `Nginx::MCP::Limit` of the MCP gateway parts ([MCP gateway guide](../guides/mcp-gateway.md)) counts the calls of a principal to one tool in fixed windows in a shared dictionary, which every worker of one nginx counts together, and answers 429 with `RateLimit`, `RateLimit-Policy`, `Retry-After` and a JSON-RPC error; `Nginx::MCP::Repeat` refuses a `tools/call` repeated with the same tool and arguments, counting a SHA-256 of them (`mcp_gateway.rb`, with the mode `mcp_limit` of `_workers.rb` for four workers). The tool and the principal come from the JSON-RPC body that `Nginx::MCP::Request#check` compared with `Mcp-Method` and `Mcp-Name`, read with `Nginx::Request#body_json` in an access handler. v3: a limit across several nginx servers needs an external store, and so the non-blocking socket API of the plan; a class of the call by stream or short call, and a limit of concurrent streams per key, are not built (`limit_conn` stays the tool for those). Unverified: which thresholds tell a loop from legitimate repeated reads | `next`: a limit per principal and tool and the refusal of repeated calls, in one nginx (`mcp_gateway.rb`); counts across several nginx servers are at `direction` | [Protect an MCP service with nginx](../guides/mcp-gateway.md) |
-| <a id="row-mcp-tool-profiles"></a>[Client-specific tool profiles](#mcp-tool-profiles) | The provider of one domain service whose clients expect different tool surfaces (granular tools, or `search` and `fetch`), without a second service for each client. | Separate configured routes (locations, `map`), the proxy to the backend MCP server of each profile, the relay. | Which configured profile a verified request gets, the rejection of an unknown profile, the policy of the profile, and the key of the discovery cache (tenant, permission set, profile, version). | Today: routing by request data ([routing guide](../guides/routing.md), run on `next` by `guides.rb`). An mruby output body filter replaces only a response of known length, which it reads whole into memory; a response of unknown length (chunked, SSE) passes on unread (`ngx_http_mruby_body_filter` in `src/http/ngx_http_mruby_module.c`). The mapping of arguments and results belongs to a versioned backend MCP server. Read from the source: in a location with an mruby body filter, the header of a response of unknown length goes on with the first call of the body filter, and the body then passes on as it arrives (`ngx_http_mruby_header_filter` and `ngx_http_mruby_body_filter`, the same on `master`); no test runs a stream through such a location. On `next`, the body reader ([`mruby_output_body_reader`](../directives/README.md#mruby_output_body_reader-and-mruby_output_body_reader_code)) reads a response of unknown length, chunked included, up to its size limit, while the bytes go on to the client unchanged; [the body reader guide](../guides/body-reader.md) reads the names of the tools in the answer to an MCP `tools/list` that a stand-in server sends in chunks (`guides.rb`, `body_reader.rb`). The SSE event filter ([event filter guide](../guides/event-filter.md), `event_filter.rb`) gives Ruby the listed events of an SSE stream, read only. The shared dictionary ([`mruby_shared_dict`](../directives/README.md#mruby_shared_dict), `shared_dict.rb` on `next`) can hold the discovery cache; no test runs that cache. | `designing`: the first recipe and what it must show, in [Client-specific tool profiles](#client-specific-tool-profiles) | None |
+| <a id="row-mcp-tool-profiles"></a>[Client-specific tool profiles](#mcp-tool-profiles) | The provider of one domain service whose clients expect different tool surfaces (granular tools, or `search` and `fetch`), without a second service for each client. | The configured routes, the subrequest that asks the service for its list of tools, the relay of the calls and of their answers. | Which profile a verified request gets, from its route or from a claim of its token; the rejection of a request without a profile; the tools of the list that the profile has; the calls that it allows; and for whom an answer of `tools/list` is kept. | On `next`: `Nginx::MCP::Policy` holds the tools of each profile, and one object selects the tools of the list and refuses the calls. `Nginx::Signature::JWT` verifies the token whose claim names the client ([guide](../guides/verify-tokens.md)). `Nginx::Async::HTTP.sub_request` with a method, a body and headers ([guide](../guides/http-api.md)) gives an access handler the whole answer of the service, of known length, chunked or an SSE stream, before the client gets anything, so an answer that cannot be read is refused. `Nginx::MCP::Cache` keeps the whole list in a shared dictionary, for the public or for one token as the service says, and the tools are selected after it (`mcp_tool_profiles.rb` runs all of this). An mruby output body filter could not refuse such an answer: it replaces only a response of known length, which it reads whole into memory, and passes a response of unknown length (chunked, SSE) on unread (`ngx_http_mruby_body_filter` in `src/http/ngx_http_mruby_module.c`; no test runs a stream through such a location). The [body reader](../guides/body-reader.md) reads a response of unknown length, but cannot change it. The mapping of names, arguments and results belongs to a versioned backend MCP server; the routing to it is in the [routing guide](../guides/routing.md) (`guides.rb`), and no test runs it for MCP. | `next`: the tools of each profile, by the route and by the token (`mcp_tool_profiles.rb`); a backend MCP server for each profile, with other names, arguments or results, is at `direction` | [Show each MCP client its own tools](../guides/mcp-tool-profiles.md) |
 | <a id="row-mcp-progressive-retrieval"></a>[Progressive document retrieval](#mcp-progressive-retrieval) | The user of an AI application that gets whole documents larger than it can use, and the service whose tool responses are too large. | The relay, `client_max_body_size` and the proxy timeouts. | The retrieval profile of the request and its budgets per tenant. The backend owns passages, versions and continuation tokens; Ruby does not cut JSON or SSE. | Today: routing and `limit_req` keys as in the rows above, and the shared dictionary ([`mruby_shared_dict`](../directives/README.md#mruby_shared_dict), `shared_dict.rb` on `next`) for budgets that all workers share. Budgets per key in a shared dictionary are run by `agent_reference.rb` (token and money budgets of the reference implementation of the agent proxy) and by `guides.rb` (a daily limit per API key); no test runs a budget per tenant of retrieval. | `designing`: what the mock must show, in [Progressive document retrieval](#progressive-document-retrieval) | None |
 | <a id="row-mcp-next-step-guidance"></a>[Next-step guidance on empty results and errors](#mcp-next-step-guidance) | The AI application that gets an empty or failed tool result and cannot tell no match from denied access or an outage, so it stops or retries blindly. | The relay of the backend's typed results; `error_page` for the gateway's own rejections. | Truthful, protocol-correct guidance in the gateway's own rejections (identity, limits), and the backend MCP server of each profile, which passes those signals on. Domain suggestions come from the service. | Today: JSON error bodies through `error_page` locations (the agent proxy's 401 and 429 on `next`). Changing a backend's JSON in nginx: the body filter of the row on profiles, with the same limits. On `next`, output that a handler writes is sent with the status that it set (`body_with_status.rb`), so the handler that rejects a request can write the JSON body itself. v3: no further row of the plan. | `direction` | None |
 | <a id="row-mcp-trajectory-logging"></a>[Asynchronous logging of interaction trajectories](#mcp-trajectory-logging) | The operator who wants the sequence of tool calls per client, with outcomes and durations, without collecting raw queries or documents. | `access_log` with variables (`$request_id`, `$request_time`, `$upstream_status`). | Which metadata to record (method, tool, profile, outcome) and the correlation ID; no raw payload. | Today: a log handler reads `$upstream_status` (`agent_proxy.rb` on `next`), and cannot wait: `Nginx::Async` raises there (`test/t/cases/async_sleep_in_log.rb`). On `next` it runs before `access_log`, whose line has the variables that it assigned (`log_before_access_log.rb`), declared with [`mruby_variable`](../directives/README.md#mruby_variable) (`mruby_variable.rb`). `Nginx::MCP.log_variables` of the MCP gateway parts ([MCP gateway guide](../guides/mcp-gateway.md)) assigns the method, the tool, the name and version of the client, the result (the code of a JSON-RPC error, which the body reader `Nginx::MCP.read_response` reads from the answer of the service, in JSON or in an SSE stream) and the state of the cache, without the values of the arguments (`mcp_gateway.rb`, which checks that the access log has none). On v2 the log handlers run after `access_log`, whose line has a variable that `mruby_set` set earlier. v3: worker timers and the non-blocking socket API behind a bounded queue, for an export that does not go through `access_log` or `ngx_otel_module` | `next`: a record of each call through `access_log` (`mcp_gateway.rb`); a queue of the trajectory that Ruby exports is at `direction` | [Protect an MCP service with nginx](../guides/mcp-gateway.md) |
@@ -102,7 +102,7 @@ Loop and burst protection for agents: status `next`; the recipe is in [Protect a
 
 ### MCP tool profiles
 
-Client-specific tool profiles: status `designing`; the design is in [Client-specific tool profiles](#client-specific-tool-profiles).
+Client-specific tool profiles: status `next`; the recipe is in [Show each MCP client its own tools](../guides/mcp-tool-profiles.md), and the design in [Client-specific tool profiles](#client-specific-tool-profiles).
 
 ### MCP progressive retrieval
 
@@ -190,11 +190,51 @@ configured profile explicitly; do not assume every client has
 one permanent contract. The profile must define both `tools/list` schemas and
 `tools/call` behavior. Hiding a tool in discovery is not authorization.
 
-The first planned recipe exposes two mock profiles through separate configured
-routes. Both discover and invoke only the declared schemas. Mapping a profile's
-arguments and results is the job of the profile's backend MCP server; the gateway selects it and enforces
-its policy. Cache discovery by tenant, permission set, profile and version so one
-client cannot receive another's tool surface. Unknown profiles are rejected.
+[The first recipe](../guides/mcp-tool-profiles.md) gives out the seven tools of
+one stand-in service in two profiles, and `test/t/cases/mcp_tool_profiles.rb`
+runs it. What it decides, and why:
+
+- **One policy for the list and the calls.** The gateway selects the tools of
+  `tools/list` and refuses a `tools/call` with the same `Nginx::MCP::Policy`, so
+  the two cannot disagree. The definitions of the tools stay those of the
+  service.
+- **The route or the token chooses the profile.** The tools may differ by the
+  authorization of the request, and must not differ by the connection (MCP
+  tools, 2026-07-28). At `/mcp`, the claim `client_id` of the verified token
+  decides. Each route of a profile is a resource of its own: the gateway accepts
+  only a token whose audience is that endpoint, so a client that `/mcp` limits
+  cannot change its profile by another route, unless the authorization server
+  gives it a token for that route.
+- **A request without a profile is refused.** An unknown client gets 403, an
+  unknown route 404, and nothing reaches the service.
+- **The gateway asks for the list and answers itself.** The handler has the
+  whole answer of the service before the client gets a byte, whether it is of
+  known length, chunked or an SSE stream. It answers in JSON, and with 502 when
+  it cannot read the answer. A 401 or 403 of the service goes on with its
+  `WWW-Authenticate`, whatever its body is, because the client needs the
+  challenge to ask for another token or scope. An answer above the limit ends the
+  request without a response, because nginx ends it before the handler goes on.
+- **The cache is in front of the selection.** It keeps the whole list as the
+  `cacheScope` of the service allows, once for a public one, and the gateway
+  selects the tools for each request, so no client gets the tools of another
+  from the cache. The list goes to the client as `private`.
+- **Only the methods that the gateway knows.** It answers `server/discover`
+  itself, because the instructions of the service can name tools of other
+  profiles, and refuses every method other than `tools/list` and `tools/call`,
+  and a request of another revision of MCP than 2026-07-28.
+- **The checks of the transport are in the gateway.** It answers
+  `server/discover` and a cached list without the service, so it refuses itself
+  what the transport asks a server to refuse: a web page of an origin that the
+  rules do not name, another HTTP method than POST, and a request without an
+  `id`.
+- **The rules belong to the server block.** nginx makes them when it reads its
+  configuration and keeps them under the URL of the endpoint, and the script has
+  no setting. Several gateways in one `http` block then keep apart, and nginx
+  refuses a configuration that has two rules for one URL.
+
+Mapping a profile's names, arguments and results is the job of the profile's
+backend MCP server; the gateway would route to it and enforce its policy. No
+recipe runs that yet.
 
 ### Progressive document retrieval
 
@@ -335,6 +375,28 @@ Every recipe must pass the following before it is advertised as verified:
   (Zuplo's MCP gateway does not pin tool definitions today);
   [Kong AI MCP OAuth2](https://developer.konghq.com/plugins/ai-mcp-oauth2/)
   (token validation by introspection or JWKS)
+- Read on 2026-12-23, for the recipe of the tool profiles, in revision 2026-07-28:
+  [MCP tools](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
+  (the list may vary by the authorization of the request and not by the
+  connection, its order, the error for an unknown tool);
+  [MCP Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)
+  (an answer in JSON or in an SSE stream, the statuses of the errors, the
+  validation of `Origin`, 405 for GET and DELETE, a message without an `id`);
+  [MCP caching](https://modelcontextprotocol.io/specification/2026-07-28/server/utilities/caching)
+  (`ttlMs`, and `cacheScope` `private` for a filtered list);
+  [MCP pagination](https://modelcontextprotocol.io/specification/2026-07-28/server/utilities/pagination)
+  (opaque cursors, and a page without an entry);
+  [MCP subscriptions](https://modelcontextprotocol.io/specification/2026-07-28/basic/patterns/subscriptions)
+  (how a client learns that the tools changed);
+  [MCP discovery](https://modelcontextprotocol.io/specification/2026-07-28/server/discover)
+  (the result of `server/discover`);
+  [MCP authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization)
+  (401 for an invalid token, the challenge of an insufficient scope), its
+  [client registration](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/client-registration)
+  and [security considerations](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations)
+  (what a `client_id` is, and what it does not prove);
+  [the MCP schema](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/schema/2026-07-28/schema.ts)
+  (`ttlMs` and `cacheScope` in a list of tools)
 - [nginx retry rules](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream)
   and [request buffering](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_request_buffering)
 - [nginx request limiting](https://nginx.org/en/docs/http/ngx_http_limit_req_module.html)

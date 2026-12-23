@@ -55,10 +55,14 @@ The ledger rows [MCP tool authorization and tenant validation](../proposals/edge
 
 ### Adapt the interface, not the domain
 
-A configured AI application profile could offer specialized MCP tools or
-a `search`/`fetch` entry alongside them, backed by the same service. Keep `tools/list` and `tools/call`
-consistent; hiding an MCP tool is not access control. Route to a versioned backend MCP server
-rather than assuming a permanent MCP tool contract for every AI application.
+One service can offer specialized MCP tools to one AI application and a
+`search`/`fetch` entry to another.
+[Show each MCP client its own tools](mcp-tool-profiles.md) runs the first recipe:
+the gateway lists only the tools of the client's profile and refuses the calls of
+the others, and the route or the verified access token chooses the profile. A
+profile that changes the names, the arguments or the results of a tool would route
+to a versioned backend MCP server of its own; no recipe shows that yet. Hiding an
+MCP tool is not access control, so the calls are checked as well.
 
 Progressive document retrieval would let an agent read a bounded passage and
 ask for more through MCP tools. The backend owns source IDs, versions, offsets and continuation tokens.

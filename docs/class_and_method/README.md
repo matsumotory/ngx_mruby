@@ -2233,8 +2233,9 @@ answers of `tools/list`. Since v3.0.0. They come from `mrbgems/mcp`, a gem
 of Ruby in the default build
 ([Default mrbgems](../reference/build.md#default-mrbgems)), and target the
 Streamable HTTP transport of MCP revision 2026-07-28. The guides are
-[Protect an MCP service with nginx](../guides/mcp-gateway.md) and
-[Authorize MCP tools per tenant](../guides/mcp-tool-authorization.md).
+[Protect an MCP service with nginx](../guides/mcp-gateway.md),
+[Authorize MCP tools per tenant](../guides/mcp-tool-authorization.md) and
+[Show each MCP client its own tools](../guides/mcp-tool-profiles.md).
 
 The operator's handlers call them. A method that refuses a request answers
 it, with the HTTP status, a JSON-RPC error body (`Content-Type:
@@ -2448,7 +2449,10 @@ the cache and returns `true`, or returns `false`. `token` is the credential
 of the request, the value of its `Authorization` header. The answer is the
 kept `result` in a JSON-RPC response with the `id` of the request, with
 `ttlMs` set to the milliseconds that are left, and `Content-Type:
-application/json`, also when the service sent it in an SSE stream.
+application/json`, also when the service sent it in an SSE stream. In a
+location that a subrequest runs, call it in a rewrite handler instead: nginx
+runs no access handler for a subrequest
+([a sample](../guides/mcp-tool-profiles.md)).
 
 When the cache does not answer, the method prepares the body reader of the
 location ([Nginx::MCP.read_response](#nginxmcpread_response)) to keep the
@@ -2504,7 +2508,9 @@ For a `tools/call`, returns `true` when the policy lets `name` (the
 principal, the tenant or the profile of the validated request) call its
 tool, or answers 403 with the error -31006 (`The tool is not allowed`) and
 returns `false`. Another request passes. The answer of `tools/list` is not
-filtered: it still lists the tools that the name may not call. When the
+filtered: it still lists the tools that the name may not call.
+[Show each MCP client its own tools](../guides/mcp-tool-profiles.md) selects
+the tools of the list with `#allow?`. When the
 name comes from the scopes of the token, and another scope would allow the
 tool, answer with `Nginx::MCP.insufficient_scope` and that scope instead,
 as MCP authorization asks, so that the client can ask for it: `#allow?`
@@ -2671,6 +2677,33 @@ messages are `The MCP service did not answer in time` (504), `The MCP
 service cannot be reached` (502) and `The MCP service is not available`
 (any other status, such as the 503 of a handler that refuses calls while
 the service is taken down).
+
+### Nginx::MCP.answer(status, code, message, data = nil, headers = nil) -> false
+
+Answers the request with `status` and a JSON-RPC error, for a refusal that the
+other methods do not have. `code` is an Integer, `message` a String, `data` a
+value that goes into the error as JSON, and `headers` a Hash from the name of a
+response header to its value. The error has the `id` of the request that
+`Nginx::MCP::Request.current` has read. Use a code of your own outside the
+range from -32768 to -32000, or one of the constants of `Nginx::MCP`.
+
+```ruby
+Nginx::MCP.answer(403, Nginx::MCP::TOOL_NOT_ALLOWED, "The client has no tool profile")
+```
+
+### Nginx::MCP.reply(status, body, result, headers = nil)
+
+Answers the request with `status` and `body`, the text of a JSON-RPC response,
+as `application/json`. `result` is what `log_variables` assigns to
+`PREFIXresult`: `"ok"`, or the code of an error as a String. `headers` is as in
+`answer`.
+
+### Nginx::MCP.sse_message(data, id) -> hash or nil
+
+The JSON-RPC response with `id` in `data`, the text of an SSE stream: the first
+event whose `data:` lines hold an object with that `id` and with `result` or
+`error`. It skips the notifications before it, and returns `nil` for a stream
+without the response.
 
 ### Nginx::MCP.canonical_json(value) -> string
 
@@ -3609,6 +3642,8 @@ See [Nginx::Async::HTTP#sub_request](#nginxasynchttpsub_requestlocation-querynil
 ### Nginx::Async::HTTP::Response#headers -> hash
 
 Returns the response headers of the last sub request. 
+The names are as the upstream sent them (`WWW-Authenticate` from one server, `www-authenticate` from another), so compare them without regard to case.
+`Content-Type` is not among them.
 See [Nginx::Async::HTTP#sub_request](#nginxasynchttpsub_requestlocation-querynil-method-nil-body-nil-headers-nil) for usage.
 
 ### Nginx::Async::HTTP::Response#status -> integer
