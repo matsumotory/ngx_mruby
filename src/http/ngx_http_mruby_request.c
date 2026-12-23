@@ -1122,16 +1122,33 @@ static mrb_value ngx_mrb_set_request_headers_out(mrb_state *mrb, mrb_value self)
  * the others) test the type without the parameter. Unlike nginx's function,
  * it stops at the end of the value. The fields that nginx derived from the
  * type before (the lowercase type, its hash and the charset) are reset.
+ *
+ * content_type_len stays 0 for a response that has no type yet: the output of
+ * a content handler, and a type that a handler sets before the response. nginx
+ * sends the value then, and its filters match no type, so that on the 2.x line
+ * they do not begin to change such a response (gzip, charset) or to run what
+ * is in it (ssi). content_type is read as well, because nginx clears it, and
+ * not its length, before it makes an error page.
+ *
+ * Only a filter sets the charset. A handler that runs before the response can
+ * leave the answer to an upstream or to an error page. nginx then replaces the
+ * type, but not the charset, and would add it to the other type.
  */
-static void ngx_mrb_set_response_content_type(ngx_http_request_t *r, ngx_str_t *value)
+static void ngx_mrb_set_response_content_type(mrb_state *mrb, ngx_http_request_t *r, ngx_str_t *value)
 {
   u_char *p, *last, *end;
+  ngx_flag_t has_type = r->headers_out.content_type.len != 0 && r->headers_out.content_type_len != 0;
+  ngx_http_mruby_handler_kind_t kind;
 
   r->headers_out.content_type = *value;
-  r->headers_out.content_type_len = value->len;
+  r->headers_out.content_type_len = has_type ? value->len : 0;
   r->headers_out.content_type_hash = 0;
   r->headers_out.content_type_lowcase = NULL;
   ngx_str_null(&r->headers_out.charset);
+
+  if (!has_type) {
+    return;
+  }
 
   end = value->data + value->len;
 
@@ -1158,6 +1175,11 @@ static void ngx_mrb_set_response_content_type(ngx_http_request_t *r, ngx_str_t *
     p += sizeof("charset=") - 1;
 
     r->headers_out.content_type_len = last - value->data;
+
+    kind = ngx_mrb_http_get_module_ctx(mrb, r)->handler_kind;
+    if (kind != NGX_HTTP_MRUBY_HANDLER_HEADER_FILTER && kind != NGX_HTTP_MRUBY_HANDLER_BODY_FILTER) {
+      return;
+    }
 
     if (p < end && *p == '"') {
       p++;
@@ -1196,7 +1218,7 @@ static mrb_value ngx_mrb_set_content_type(mrb_state *mrb, mrb_value self)
     mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");
   }
   ngx_memcpy(value.data, RSTRING_PTR(arg), value.len);
-  ngx_mrb_set_response_content_type(r, &value);
+  ngx_mrb_set_response_content_type(mrb, r, &value);
   return self;
 }
 
