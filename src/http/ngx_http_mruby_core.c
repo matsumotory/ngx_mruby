@@ -589,7 +589,9 @@ ngx_int_t ngx_mrb_finalize_body_filter(ngx_http_request_t *r, ngx_http_mruby_ctx
  * it has ended, so that the handlers of the other location run as they do in
  * a request to it: they can wait, nginx takes the result of each of them, and
  * the location answers the request. Of the handler that ended, its output
- * and its status are not sent.
+ * and its status are not sent. The status goes back to "none", because an
+ * access handler of the other location that sets no status would give it to
+ * nginx as its own.
  *
  * ngx_http_internal_redirect takes a reference to the request, which the other
  * location drops when it has answered. The caller drops the one that the
@@ -602,7 +604,7 @@ void ngx_mrb_internal_redirect(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx,
     ngx_mrb_rputs_chain_uncount(r, ctx->rputs_chain);
     ctx->rputs_chain = NULL;
   }
-  r->headers_out.status = redirect->status;
+  r->headers_out.status = 0;
 
   ngx_http_internal_redirect(r, &redirect->uri, &redirect->args);
 }
@@ -929,7 +931,8 @@ static void ngx_mrb_filter_redirect_event(ngx_event_t *ev)
     r->headers_out.content_range->hash = 0;
     r->headers_out.content_range = NULL;
   }
-  r->headers_out.status = redirect->status;
+  // "none", as in ngx_mrb_internal_redirect
+  r->headers_out.status = 0;
   r->headers_out.status_line = redirect->status_line;
   if (redirect->status == NGX_HTTP_NO_CONTENT || redirect->status == NGX_HTTP_PARTIAL_CONTENT ||
       redirect->status == NGX_HTTP_NOT_MODIFIED) {

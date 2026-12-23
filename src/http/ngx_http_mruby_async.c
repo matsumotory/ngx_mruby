@@ -290,7 +290,6 @@ void ngx_mrb_async_defer_redirect(mrb_state *mrb, ngx_http_request_t *r, ngx_str
   }
   redirect->uri = *uri;
   redirect->args = r->args;
-  redirect->status = r->headers_out.status;
   f->redirect = redirect;
 }
 

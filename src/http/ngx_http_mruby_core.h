@@ -61,14 +61,12 @@ typedef struct ngx_mrb_rputs_chain_list_t {
 
 /*
  * The local URI of Nginx.redirect, until the handler that called it has
- * ended and ngx_mrb_internal_redirect makes the internal redirect. args and
- * status are the arguments of the request and the status of the response at
- * the call.
+ * ended and ngx_mrb_internal_redirect makes the internal redirect. args are
+ * the arguments of the request at the call.
  */
 typedef struct {
   ngx_str_t uri;
   ngx_str_t args;
-  ngx_uint_t status;
 } ngx_http_mruby_redirect_t;
 
 /*
