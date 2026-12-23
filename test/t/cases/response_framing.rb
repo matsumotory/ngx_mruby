@@ -3,7 +3,8 @@
 # response by the rules of HTTP/1.1, and the next response on the same
 # connection starts right after it.
 # Config: test/conf/conf.d/130-response-framing.conf (port 18300, upstreams
-# on 18301 and 18319, a proxy in front of it on 18316). Client:
+# on 18301 and 18319, a proxy in front of it on 18316) and
+# 131-response-framing-tunnel.conf (port 18317). Client:
 # test/t/cases/_response_framing_client.rb.
 
 t = SimpleTest.new "ngx_mruby test: the framing of responses"
@@ -460,6 +461,78 @@ FRAMING_UPGRADE = "Connection: upgrade\r\nUpgrade: x\r\n"
 
     first = framing_next_through_front(t, path, "Upgrade: x\r\n", 'GET', '', false)
     t.assert_equal 'HTTP/1.1 101 Switching Protocols', first[0]
+  end
+end
+
+# A header filter that sets another status in place of the 101: the response
+# with that status is complete, the connection closes after it, and nothing of
+# the upstream follows. A value below 200 is no status of a response.
+[
+  ['/status/header_filter/switch', '403', 'HTTP/1.1 403 Forbidden'],
+  ['/status/header_filter/switch', '200', 'HTTP/1.1 200 OK'],
+  ['/status/header_filter/switch', '204', 'HTTP/1.1 204 No Content'],
+  ['/status/header_filter/switch', 'redirect', 'HTTP/1.1 302 Moved Temporarily'],
+  ['/status/header_filter/switch_length', '403', 'HTTP/1.1 403 Forbidden'],
+  ['/switch/both/switch', '403', 'HTTP/1.1 403 Forbidden'],
+  ['/switch/both/switch_length', '403', 'HTTP/1.1 403 Forbidden'],
+].each do |path, set, expected_line|
+  t.assert('response framing', "#{path} with the status #{set} from the header filter") do
+    status, _ms, raw, _methods = framing_exchange(['GET', path, "#{FRAMING_UPGRADE}X-Status: #{set}\r\n"])
+    responses, rest = framing_split(raw, ['GET'])
+    line, fields, body = responses[0]
+    t.assert_equal 'EOF', status
+    t.assert_equal expected_line, line
+    t.assert_equal set == '204' ? nil : '0', fields['content-length']
+    t.assert_equal nil, fields['transfer-encoding']
+    t.assert_equal 'close', fields['connection']
+    t.assert_equal set == 'redirect' ? 'http://localhost/elsewhere' : nil, fields['location']
+    t.assert_equal '', body
+    t.assert_equal '', rest
+
+    first = framing_next_through_front(t, path, "Upgrade: x\r\nX-Status: #{set}\r\n", 'GET', '', false)
+    t.assert_equal expected_line, first[0]
+    t.assert_equal '', first[2]
+  end
+end
+
+t.assert('response framing', 'an exception in the header filter for a 101') do
+  headers = "X-Status: raise\r\n"
+  status, _ms, raw, _methods = framing_exchange(['GET', '/status/header_filter/switch', FRAMING_UPGRADE + headers])
+  responses, rest = framing_split(raw, ['GET'])
+  t.assert_equal 'EOF', status
+  t.assert_equal 'HTTP/1.1 500 Internal Server Error', responses[0][0]
+  t.assert_equal 'close', responses[0][1]['connection']
+  t.assert_equal '', rest
+  t.assert_false raw.include?('got GET')
+
+  first = framing_next_through_front(t, '/status/header_filter/switch', "Upgrade: x\r\n" + headers, 'GET', '', false)
+  t.assert_equal 'HTTP/1.1 500 Internal Server Error', first[0]
+end
+
+['0', '101', '-5'].each do |set|
+  t.assert('response framing', "a 101 with the value #{set} from the header filter") do
+    _status, _ms, raw, _methods = framing_exchange(['GET', '/status/header_filter/switch', "#{FRAMING_UPGRADE}X-Status: #{set}\r\n"])
+    head, after = raw.split("\r\n\r\n", 2)
+    t.assert_equal 'HTTP/1.1 101 Switching Protocols', head.to_s.split("\r\n")[0]
+    t.assert_true after.to_s.start_with?("0\r\n\r\ngot GET /next")
+  end
+end
+
+# The same for the 200 to CONNECT, with an nginx that has tunnel_pass.
+if File.exist?(File.join(ENV['NGINX_INSTALL_DIR'], 'conf', 'conf.d', '131-response-framing-tunnel.conf'))
+  [[nil, 'HTTP/1.1 200 OK', "HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\nupstream!"],
+   ['403', 'HTTP/1.1 403 Forbidden', '']].each do |set, expected_line, expected_after|
+    t.assert('response framing', "CONNECT with #{set ? "the status #{set}" : 'no status'} from the header filter") do
+      payload = "CONNECT localhost:443 HTTP/1.1\r\nHost: localhost:443\r\n#{"X-Status: #{set}\r\n" if set}\r\n" \
+                "GET /ok HTTP/1.1\r\nHost: localhost\r\n\r\n"
+      out = `ruby #{suite_path('test/t/cases/_response_framing_client.rb')} #{payload.unpack('H*')[0]} tunnel`.chomp
+      status, _ms, hex = out.split(':', 3)
+      head, after = [hex.to_s].pack('H*').split("\r\n\r\n", 2)
+      t.assert_equal 'EOF', status
+      t.assert_equal expected_line, head.to_s.split("\r\n")[0]
+      t.assert_equal expected_after, after
+      t.assert_equal set ? '0' : nil, framing_field(head, 'content-length')
+    end
   end
 end
 

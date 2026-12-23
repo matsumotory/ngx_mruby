@@ -363,6 +363,10 @@ OTEL_CONF=${STAGED}/conf/conf.d/101-guide-observability.conf
 if [ -z "$TEST_SH_OTEL" ]; then
     rm -f ${OTEL_CONF}
 fi
+# nginx has tunnel_pass since 1.31.0.
+if [ "$NGINX_SRC_VERSION_NUM" -lt 1031000 ]; then
+    rm -f ${STAGED}/conf/conf.d/131-response-framing-tunnel.conf
+fi
 
 sed -e "s|__NGXDOCROOT__|${NGINX_INSTALL_DIR}/html/|g" ${STAGED}/conf/nginx.conf > ${NGINX_INSTALL_DIR}/conf/nginx.conf
 rm -rf ${NGINX_INSTALL_DIR}/conf/conf.d
