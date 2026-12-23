@@ -66,6 +66,14 @@ value =
     [whole[0, 41], Regexp.escape(whole[0, 41])].map do |source|
       regexp_raised { Regexp.new(source) =~ whole }
     end.join(' ')
+  when 'incomplete-character'
+    # Texts with the first bytes of a character of 3 bytes, without the others,
+    # and expressions with that character that do not look at the case
+    texts = ["\xE3a", "x\xE3", "x\xE3\x81", "\xE3\x81b", "\xE3\x81\x82", "\xE3\xE3\x81\x82"]
+    ["\u3042|b", "(\u3042*?.)\\1|\u3042", "(?:\u3042|x)\\z"].map do |source|
+      regexp = Regexp.new(source, Regexp::IGNORECASE)
+      texts.map { |text| regexp_raised { regexp =~ text } }.join(' ')
+    end.join("\n")
   when 'over-the-limit'
     # Each start of the search goes through the rest of the spaces and back, 4
     # million steps for the whole search.

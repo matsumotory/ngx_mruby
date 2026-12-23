@@ -36,6 +36,10 @@ t.assert('regexp bounds', 'an expression that ends inside of a character') do
   t.assert_equal [200, 'nil nil'], regexp_bounds('truncated-pattern')
 end
 
+t.assert('regexp bounds', 'a text with a part of a character, in a search without case') do
+  t.assert_equal [200, "nil nil nil 2 0 1\nnil nil nil nil 0 1\nnil nil nil nil 0 1"], regexp_bounds('incomplete-character')
+end
+
 t.assert('regexp bounds', 'a search over the limit of its steps') do
   code, body = regexp_bounds('over-the-limit')
   t.assert_equal 200, code
