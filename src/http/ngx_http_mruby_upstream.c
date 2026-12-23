@@ -154,6 +154,26 @@ static mrb_value ngx_mrb_upstream_get_cache(mrb_state *mrb, mrb_value self)
   return mrb_fixnum_value(kcf->max_cached);
 }
 
+/* The server for r: the one that it set, or else the one of the nearest
+ * request above it that set one. When none of them has set one, it is the last
+ * one that another subrequest of their main request set, or NULL. */
+static ngx_mrb_upstream_choice_t *ngx_mrb_upstream_request_choice(ngx_http_request_t *r,
+                                                                  ngx_http_upstream_srv_conf_t *us)
+{
+  ngx_http_request_t *pr = r;
+  ngx_mrb_upstream_choice_t *choice;
+
+  do {
+    choice = ngx_mrb_upstream_choice_find(r->pool, pr, us);
+    if (choice == NULL || choice->request == pr) {
+      break;
+    }
+    pr = pr->parent;
+  } while (pr != NULL);
+
+  return choice;
+}
+
 /* The peer.init of an upstream whose server the worker has set. */
 static ngx_int_t ngx_mrb_upstream_init_peer(ngx_http_request_t *r, ngx_http_upstream_srv_conf_t *us)
 {
@@ -173,7 +193,7 @@ static ngx_int_t ngx_mrb_upstream_init_peer(ngx_http_request_t *r, ngx_http_upst
   }
 
   return ngx_mrb_upstream_peer_wrap(&r->upstream->peer, r->pool, &peers->peer->sockaddr, &peers->peer->socklen,
-                                    ngx_mrb_upstream_choice_find(r->pool, r, us), store);
+                                    ngx_mrb_upstream_request_choice(r, us), store);
 }
 
 /* The server that the current request goes to when it uses the upstream.
@@ -221,7 +241,7 @@ static mrb_value ngx_mrb_upstream_get_server(mrb_state *mrb, mrb_value self)
   // code that runs without a request can hold an object that a handler made
   if (exec != NULL && (NGX_MRB_EXEC_HTTP_REQUEST & NGX_MRB_EXEC_BIT(exec->kind))) {
     r = exec->on;
-    choice = ngx_mrb_upstream_choice_find(r->pool, r, ctx->us);
+    choice = ngx_mrb_upstream_request_choice(r, ctx->us);
     if (choice != NULL) {
       return mrb_str_new(mrb, (char *)choice->name.data, choice->name.len);
     }
