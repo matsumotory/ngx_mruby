@@ -45,7 +45,8 @@ escape_spaces() {
 # http_realip changes the address of the client between two mruby handlers
 # (test/t/cases/client_address.rb).
 # http_v2 and http_v3 let the tests send the same requests over HTTP/2 and
-# HTTP/3 (test/t/cases/http2_http3.rb); http_v3 needs OpenSSL 1.1.1 or later
+# HTTP/3 (test/t/cases/http2_http3.rb), where a request can have a body without
+# a header that says so (test/t/cases/rack_env.rb); http_v3 needs OpenSSL 1.1.1 or later
 # ("HTTP/2 and HTTP/3" in docs/test/README.md).
 NGINX_DEFAULT_OPT="--with-debug --with-http_stub_status_module --with-http_ssl_module --with-http_auth_request_module --with-http_realip_module --with-http_v2_module --with-http_v3_module --with-cc-opt=`escape_spaces "$NGINX_CC_OPT"`"
 if [ -n "`escape_spaces "$NGINX_LD_OPT"`" ]; then
