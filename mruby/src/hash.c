@@ -468,8 +468,9 @@ mrb_obj_hash_code(mrb_state *mrb, mrb_value key)
   return mix_hash_code(other_key_code(mrb, key));
 }
 
-/* The hash code of an element that a `hash` method builds its answer from. It
-   is the same in every mrb_state, as String#hash is. */
+/* The hash code of an element that a `hash` method builds its answer from, and
+   that a small Set places its elements by. It is the same in every mrb_state,
+   as String#hash is. */
 uint32_t
 mrb_obj_hash_value(mrb_state *mrb, mrb_value key)
 {
