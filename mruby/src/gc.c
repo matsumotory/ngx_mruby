@@ -592,6 +592,7 @@ mrb_gc_init(mrb_state *mrb, mrb_gc *gc)
 }
 
 static void obj_free(mrb_state *mrb, struct RBasic *obj, mrb_bool end);
+static void gray_stack_clear(mrb_gc *gc);
 
 static void
 free_heap(mrb_state *mrb, mrb_gc *gc)
@@ -621,6 +622,7 @@ mrb_gc_destroy(mrb_state *mrb, mrb_gc *gc)
     gc->root = NULL;
   }
   free_heap(mrb, gc);
+  gray_stack_clear(gc);
   /* free region descriptors (buffer memory belongs to the caller) */
   {
     mrb_heap_region *region = gc->regions;
@@ -872,6 +874,79 @@ mrb_obj_alloc(mrb_state *mrb, enum mrb_vtype ttype, struct RClass *cls)
   return mrb_obj_alloc_core(mrb, ttype, cls);
 }
 
+/* The gray objects that the stack has no room for: half a stack of them each
+   time it is full, in a list of its own, and back again when it is empty. So
+   marking takes a time in proportion to the objects it marks, however wide
+   the Arrays are that hold them. An object is gray once, so the list is at
+   most as long as the heap has objects, and it is empty when a cycle ends. */
+#define GRAY_CHUNK_SIZE (MRB_GRAY_STACK_SIZE/2)
+mrb_static_assert(MRB_GRAY_STACK_SIZE >= 2);
+
+struct mrb_gray_chunk {
+  struct mrb_gray_chunk *next;
+  struct RBasic *objs[GRAY_CHUNK_SIZE];
+};
+
+/* Push obj on a stack that is full. The chunk comes from the allocator itself:
+   mrb_malloc() could start a collection. When there is no memory for it, the
+   object stays gray outside the stack, and gc_gray_rescan() looks for it. */
+static void
+gray_stack_spill(mrb_gc *gc, struct RBasic *obj)
+{
+  struct mrb_gray_chunk *chunk =
+    (struct mrb_gray_chunk*)mrb_basic_alloc_func(NULL, sizeof(struct mrb_gray_chunk));
+
+  if (!chunk) {
+    gc->gray_overflow = TRUE;
+    return;
+  }
+  memcpy(chunk->objs, gc->gray_stack, sizeof(chunk->objs));
+  chunk->next = gc->gray_chunks;
+  gc->gray_chunks = chunk;
+  gc->gray_stack_top -= GRAY_CHUNK_SIZE;
+  memmove(gc->gray_stack, gc->gray_stack + GRAY_CHUNK_SIZE,
+          sizeof(struct RBasic*) * gc->gray_stack_top);
+  gc->gray_stack[gc->gray_stack_top++] = obj;
+}
+
+static inline void
+gray_stack_push(mrb_gc *gc, struct RBasic *obj)
+{
+  if (gc->gray_stack_top < MRB_GRAY_STACK_SIZE) {
+    gc->gray_stack[gc->gray_stack_top++] = obj;
+  }
+  else {
+    gray_stack_spill(gc, obj);
+  }
+}
+
+/* Take the chunk set aside last back into the empty stack. */
+static mrb_bool
+gray_stack_refill(mrb_gc *gc)
+{
+  struct mrb_gray_chunk *chunk = gc->gray_chunks;
+
+  mrb_assert(gc->gray_stack_top == 0);
+  if (!chunk) return FALSE;
+  memcpy(gc->gray_stack, chunk->objs, sizeof(chunk->objs));
+  gc->gray_stack_top = GRAY_CHUNK_SIZE;
+  gc->gray_chunks = chunk->next;
+  mrb_basic_alloc_func(chunk, 0);
+  return TRUE;
+}
+
+static void
+gray_stack_clear(mrb_gc *gc)
+{
+  while (gc->gray_chunks) {
+    struct mrb_gray_chunk *chunk = gc->gray_chunks;
+    gc->gray_chunks = chunk->next;
+    mrb_basic_alloc_func(chunk, 0);
+  }
+  gc->gray_stack_top = 0;
+  gc->gray_overflow = FALSE;
+}
+
 static inline void
 add_gray_list(mrb_gc *gc, struct RBasic *obj)
 {
@@ -881,12 +956,7 @@ add_gray_list(mrb_gc *gc, struct RBasic *obj)
   }
 #endif
   paint_gray(obj);
-  if (gc->gray_stack_top < MRB_GRAY_STACK_SIZE) {
-    gc->gray_stack[gc->gray_stack_top++] = obj;
-  }
-  else {
-    gc->gray_overflow = TRUE;
-  }
+  gray_stack_push(gc, obj);
 }
 
 static void
@@ -1373,8 +1443,7 @@ root_scan_phase(mrb_state *mrb, mrb_gc *gc)
   int i, e;
 
   if (!is_minor_gc(gc)) {
-    gc->gray_stack_top = 0;
-    gc->gray_overflow = FALSE;
+    gray_stack_clear(gc);
   }
 
   mrb_gc_mark_gv(mrb);
@@ -1453,6 +1522,7 @@ gc_mark_gray_list(mrb_state *mrb, mrb_gc *gc) {
       struct RBasic *obj = gc->gray_stack[--gc->gray_stack_top];
       gc_mark_children(mrb, gc, obj);
     }
+    if (gray_stack_refill(gc)) continue;
     if (!gc->gray_overflow) break;
     gc_gray_rescan(mrb, gc);
   }
@@ -1467,6 +1537,9 @@ incremental_marking_phase(mrb_state *mrb, mrb_gc *gc, size_t limit)
     if (gc->gray_stack_top > 0) {
       struct RBasic *obj = gc->gray_stack[--gc->gray_stack_top];
       tried_marks += gc_mark_children(mrb, gc, obj);
+    }
+    else if (gray_stack_refill(gc)) {
+      continue;
     }
     else if (gc->gray_overflow) {
       gc_gray_rescan(mrb, gc);
@@ -1648,7 +1721,7 @@ incremental_gc(mrb_state *mrb, mrb_gc *gc, size_t limit)
     flip_white_part(gc);
     return 0;
   case MRB_GC_STATE_MARK:
-    if (gc->gray_stack_top > 0 || gc->gray_overflow) {
+    if (gc->gray_stack_top > 0 || gc->gray_chunks || gc->gray_overflow) {
       size_t tried_marks = incremental_marking_phase(mrb, gc, limit);
 #ifdef MRB_GC_PROFILE
       gc->prof_mark_work_total += tried_marks;
@@ -1807,8 +1880,7 @@ clear_all_old(mrb_state *mrb, mrb_gc *gc)
   incremental_gc_finish(mrb, gc);
   gc->generational = TRUE;
   /* The gray objects have already been painted as white */
-  gc->gray_stack_top = 0;
-  gc->gray_overflow = FALSE;
+  gray_stack_clear(gc);
 }
 
 /* One unit of incremental GC progress plus the end-of-cycle bookkeeping.
@@ -2000,12 +2072,7 @@ mrb_write_barrier(mrb_state *mrb, struct RBasic *obj)
   mrb_assert(!is_dead(gc, obj));
   mrb_assert(is_generational(gc) || gc->state != MRB_GC_STATE_ROOT);
   paint_gray(obj);
-  if (gc->gray_stack_top < MRB_GRAY_STACK_SIZE) {
-    gc->gray_stack[gc->gray_stack_top++] = obj;
-  }
-  else {
-    gc->gray_overflow = TRUE;
-  }
+  gray_stack_push(gc, obj);
 }
 
 /*
