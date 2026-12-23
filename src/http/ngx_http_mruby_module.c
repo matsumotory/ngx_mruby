@@ -2166,6 +2166,13 @@ static ngx_int_t ngx_http_mruby_body_filter_handler_inner(ngx_http_request_t *r,
       ctx->phase = NGX_HTTP_MRUBY_FILTER_READ;
       return NGX_OK;
     }
+    // The body does not come to its end. The header has not gone out, and
+    // the connection closes without a response. The response of a main
+    // request goes on without the output of the subrequest.
+    if (rc == NGX_ABORT) {
+      ctx->phase = NGX_HTTP_MRUBY_FILTER_PASS;
+      return r == r->main ? NGX_ERROR : NGX_OK;
+    }
     ngx_log_error(NGX_LOG_ERR, r->connection->log, 0, "failed to read body %s:%d", __FUNCTION__, __LINE__);
     return NGX_ERROR;
   }
@@ -2468,6 +2475,26 @@ static u_char *ngx_http_mruby_body_grow(ngx_http_request_t *r, ngx_http_mruby_ct
   return body + used;
 }
 
+// Whether nginx has ended the response of the upstream before the end of its
+// body: ngx_http_upstream_finalize_request then sends a buffer that only
+// flushes, and nothing follows it.
+static ngx_flag_t ngx_http_mruby_upstream_ended_early(ngx_http_request_t *r, ngx_chain_t *in)
+{
+  ngx_chain_t *cl;
+
+  if (r->upstream == NULL || !r->upstream->header_sent || r->upstream->cleanup != NULL) {
+    return 0;
+  }
+
+  for (cl = in; cl != NULL; cl = cl->next) {
+    if (cl->buf->flush) {
+      return 1;
+    }
+  }
+
+  return 0;
+}
+
 static ngx_int_t ngx_http_mruby_read_body(ngx_http_request_t *r, ngx_chain_t *in, ngx_http_mruby_ctx_t *ctx)
 {
   u_char *p;
@@ -2521,6 +2548,13 @@ static ngx_int_t ngx_http_mruby_read_body(ngx_http_request_t *r, ngx_chain_t *in
   }
 
   ctx->last = p;
+
+  // the flag would keep the connection until send_timeout
+  if (ngx_http_mruby_upstream_ended_early(r, in)) {
+    r->connection->buffered &= ~0x08;
+    return NGX_ABORT;
+  }
+
   r->connection->buffered |= 0x08;
 
   return NGX_AGAIN;
