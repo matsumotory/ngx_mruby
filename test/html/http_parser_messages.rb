@@ -2,6 +2,13 @@
 # for test/t/cases/http_parser_messages.rb. The query names one check, whose
 # value the response has.
 
+def http_raised
+  yield
+  'nothing raised'
+rescue => e
+  "#{e.class}: #{e.message}"
+end
+
 value =
   case Nginx::Request.new.args
   when 'encode'
@@ -10,5 +17,25 @@ value =
     [encoded.size, encoded[0, 11], encoded[11..-1] == 'x' * 200_000].inspect
   when 'decode'
     HTTP::URL.decode('a%00b+c%FF~%4').bytes.join(' ')
+  when 'first-request'
+    r = HTTP::Parser.new.parse_request("GET /a?x=1 HTTP/1.1\r\nHost: a\r\n\r\nPOST /b HTTP/1.1\r\nHost: b\r\nX: y\r\n\r\n")
+    [r.method, r.path, r.query, r.headers.to_a, r.body].inspect
+  when 'upgrade-request'
+    r = HTTP::Parser.new.parse_request("GET /ws HTTP/1.1\r\nConnection: Upgrade\r\nUpgrade: x\r\n\r\nraw")
+    [r.path, r.body].inspect
+  when 'request-with-3'
+    r = HTTP::Parser.new.parse_request("GET /abcd3 HTTP/1.1\r\nHost: a\r\n\r\n")
+    [r.method, r.path, r.headers.to_a].inspect
+  when 'first-response'
+    # the responses before the final one, and the one after it
+    first = ["HTTP/1.1 100 Continue\r\n\r\n", "HTTP/1.1 103 Early Hints\r\n\r\n", "HTTP/1.1 302 Found\r\nLocation: /\r\n\r\n"]
+    first.map do |before|
+      r = HTTP::Parser.new.parse_response(before + "HTTP/1.1 201 Created\r\nContent-Length: 2\r\n\r\nokHTTP/1.1 500 X\r\nContent-Length: 1\r\n\r\nx")
+      [r.status_code, r.body]
+    end.inspect
+  when 'not-a-string'
+    parser = HTTP::Parser.new
+    parser.parse_request("GET / HTTP/1.1\r\n\r\n")
+    [[1], 1, :a].map { |v| [http_raised { parser.parse_request(v) }, http_raised { parser.execute(v) }].map { |m| m.split(':')[0] } }.inspect
   end
 Nginx.rputs value

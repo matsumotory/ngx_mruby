@@ -7,6 +7,11 @@ t = SimpleTest.new "ngx_mruby test: HTTP::URL and HTTP::Parser (test/conf/conf.d
 HTTP_PARSER_VALUES = {
   'encode' => '[200011, "a%00b+c%FF~", true]',
   'decode' => '97 0 98 32 99 255 126 37 52',
+  'first-request' => '["GET", "/a", "x=1", [["Host", "a"]], nil]',
+  'upgrade-request' => '["/ws", "raw"]',
+  'request-with-3' => '["GET", "/abcd3", [["Host", "a"]]]',
+  'first-response' => '[[201, "ok"], [201, "ok"], [201, "ok"]]',
+  'not-a-string' => '[["TypeError", "TypeError"], ["TypeError", "TypeError"], ["TypeError", "TypeError"]]',
 }.freeze
 
 HTTP_PARSER_VALUES.each do |check, value|
