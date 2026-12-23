@@ -146,6 +146,9 @@ typedef struct ngx_http_mruby_ctx_t {
   // the record of the handler of this request that waits for nginx to call
   // it again (ngx_http_mrb_fiber_wait_on_nginx), until that call resumes it
   struct ngx_http_mrb_fiber_s *wait;
+  // the code that mruby_add_handler made for this request, for the call of the
+  // handler after a wait
+  struct ngx_mrb_code_t *add_handler_code;
   // the store of this request, once Nginx::Request#store found it; a module
   // context that an internal redirect cleared, or one that replaced it, has
   // none, and the next call finds the store again in the request pool

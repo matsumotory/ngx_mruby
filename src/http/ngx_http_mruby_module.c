@@ -1868,9 +1868,18 @@ static ngx_int_t ngx_http_mruby_run_log_handler(ngx_http_request_t *r, ngx_mrb_s
  */
 static ngx_int_t ngx_http_mruby_run_add_handler(ngx_http_request_t *r, ngx_mrb_state_t *state)
 {
+  ngx_http_mruby_ctx_t *ctx;
   ngx_mrb_code_t *code;
   size_t root;
   ngx_str_t path;
+
+  ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
+  if (ctx != NULL && ctx->wait != NULL && ctx->add_handler_code != NULL) {
+    // nginx calls the handler again after a wait: the fiber goes on with the
+    // code that it started. The URI can have changed since, and the file can
+    // be gone, so the file is not looked up again.
+    return ngx_mrb_run(r, state, ctx->add_handler_code, 0, NULL, NGX_HTTP_MRUBY_HANDLER_CONTENT);
+  }
 
   if (ngx_http_map_uri_to_path(r, &path, &root, 0) == NULL) {
     // path is not set: nginx returns NULL before it writes to it, for example
@@ -1896,6 +1905,11 @@ static ngx_int_t ngx_http_mruby_run_add_handler(ngx_http_request_t *r, ngx_mrb_s
   // every request, so it has to be compiled on every request. Run it as not
   // cached, whatever mruby_cache the location sets: a cached run would skip
   // the compile and pass a null proc to the fiber, which ends the worker.
+  ctx = ngx_mrb_http_get_module_ctx(NULL, r);
+  if (ctx == NULL) {
+    return NGX_ERROR;
+  }
+  ctx->add_handler_code = code;
   return ngx_mrb_run(r, state, code, 0, NULL, NGX_HTTP_MRUBY_HANDLER_CONTENT);
 }
 
