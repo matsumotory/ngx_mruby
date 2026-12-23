@@ -12,12 +12,12 @@ t = SimpleTest.new "ngx_mruby test: the checks of Nginx::MCP"
 # Sends a request and returns its status, header fields (names in lower case)
 # and body. The body goes over a socket of this process, as it can be longer
 # than an argument of tcp_client.
-def checks_http(port, method, path, fields, body = '')
+def checks_http(port, method, path, fields, body = '', address = '127.0.0.1')
   head = "#{method} #{path} HTTP/1.1\r\n"
   { 'Host' => '127.0.0.1', 'Connection' => 'close' }.merge(fields).each do |name, value|
     Array(value).each { |v| head += "#{name}: #{v}\r\n" }
   end
-  raw = TCPSocket.open('127.0.0.1', port) do |s|
+  raw = TCPSocket.open(address, port) do |s|
     head += "Content-Length: #{body.bytesize}\r\n" unless fields['Transfer-Encoding']
     s.write("#{head}\r\n".b + body.b)
     s.read
@@ -51,10 +51,10 @@ CHECKS_META = { 'io.modelcontextprotocol/protocolVersion' => '2026-07-28' }.free
 
 # Posts the JSON-RPC body to path of the gateway with the headers of revision
 # 2026-07-28 for method and name; headers replaces or removes (nil) them.
-def checks_post(server, method, body, name: nil, path: '/mcp', headers: {}, port: 18386, http_method: 'POST')
+def checks_post(server, method, body, name: nil, path: '/mcp', headers: {}, port: 18386, http_method: 'POST', address: '127.0.0.1')
   fields = { 'Content-Type' => 'application/json', 'Accept' => 'application/json, text/event-stream',
              'MCP-Protocol-Version' => '2026-07-28', 'Mcp-Method' => method, 'Mcp-Name' => name, 'X-Backend' => server }
-  checks_http(port, http_method, path, fields.merge(headers).compact, body)
+  checks_http(port, http_method, path, fields.merge(headers).compact, body, address)
 end
 
 def checks_list(server, id: 1, params: {}, **options)
@@ -553,6 +553,23 @@ t.assert('mcp checks: cache', 'the answers of two hosts, and of two queries, of 
   # the name of a host in another case is the same host
   t.assert_equal ['tool-a'], checks_cached('A.Example.Test')
   names.each_key { |host, args| t.assert_equal 1, checks_count("#{host}:#{args}", 'tools/list') }
+end
+
+# Two server {} blocks on one port, of which nginx chooses one by the address
+# of the connection: Host does not tell them apart.
+OTHER_ADDRESS = RUBY_PLATFORM.include?('linux') ? '127.0.0.2' : Socket.ip_address_list.find { |a| a.ipv4? && !a.ipv4_loopback? }&.ip_address
+
+t.assert('mcp checks: cache', 'the answers of two servers with other names are kept apart') do
+  %w[first second].each { |name| checks_set("list #{name}", checks_tools({ 'name' => "tool-#{name}" }, ttlMs: 60_000, cacheScope: 'public')) }
+  addresses = { '127.0.0.1' => 'second' }
+  addresses[OTHER_ADDRESS] = 'first' if OTHER_ADDRESS
+  2.times do
+    addresses.each do |address, name|
+      res = checks_list('unused', port: 18390, headers: { 'Host' => 'mcp.example.test' }, address: address)
+      t.assert_equal "tool-#{name}", (JSON.parse(res[:body])['result']['tools'][0]['name'] rescue res)
+    end
+  end
+  addresses.each_value { |name| t.assert_equal 1, checks_count(name, 'tools/list') }
 end
 
 t.assert('mcp checks: cache', 'a tools/list whose cursor is not a String is not cached') do
