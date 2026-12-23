@@ -47,4 +47,9 @@ t.assert('Nginx::Utils.escape', 'the time for a long String') do
   t.assert_equal [200, 'less than a loop'], [res.code, res['body']]
 end
 
+t.assert('HttpRequest#escape', 'the same escaped form, and the time for a long String') do
+  res = HttpRequest.new.get base(18395) + '/escape?http-request'
+  t.assert_equal [200, 'true a%20b%2Bc less than a loop'], [res.code, res['body']]
+end
+
 t.report

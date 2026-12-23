@@ -24,5 +24,8 @@ value =
      Nginx::Utils.encode_parameters('k 1' => 'v/1', 'k2' => 2)].join("\n")
   when 'long'
     escape_faster_than_a_loop(100_000) { Nginx::Utils.escape(long) }
+  when 'http-request'
+    [HttpRequest.new.escape(bytes) == Nginx::Utils.escape(bytes), HttpRequest.new.escape(:'a b+c'),
+     escape_faster_than_a_loop(1_000_000) { HttpRequest.new.escape(long) }].join(' ')
   end
 Nginx.rputs value
