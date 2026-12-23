@@ -189,6 +189,7 @@ mrb_value get_class_tag_map(mrb_state *mrb)
 
 static VALUE ossl_asn1data_initialize(mrb_state *mrb, VALUE self)
 {
+  ossl_use(mrb);
   VALUE value, tag, tag_class;
   if (!SYMBOL_P(tag_class))
 
@@ -513,6 +514,7 @@ static VALUE join_der(mrb_state *mrb, VALUE enumerable)
 
 static VALUE ossl_asn1cons_to_der(mrb_state *mrb, VALUE self)
 {
+  ossl_use(mrb);
   int tag, tn, tc, explicit, constructed = 1;
   int found_prim = 0, seq_len;
   long length;
@@ -578,6 +580,7 @@ static VALUE ossl_asn1cons_to_der(mrb_state *mrb, VALUE self)
 
 static VALUE ossl_asn1_initialize(mrb_state *mrb, VALUE self)
 {
+  ossl_use(mrb);
   VALUE value, tag, tagging, tag_class;
   int argc;
   argc = mrb_get_args(mrb, "o|ooo", &value, &tag, &tagging, &tag_class);
@@ -634,6 +637,7 @@ static void ossl_ASN1_TYPE_free(ASN1_TYPE *a)
 }
 static VALUE ossl_asn1prim_to_der(mrb_state *mrb, VALUE self)
 {
+  ossl_use(mrb);
   ASN1_TYPE *asn1;
   int tn, tc, explicit;
   long len, reallen;
@@ -663,7 +667,8 @@ static VALUE ossl_asn1prim_to_der(mrb_state *mrb, VALUE self)
   ossl_ASN1_TYPE_free(asn1);
   reallen = p - buf;
   assert(reallen <= len);
-  str = ossl_buf2str(mrb, (char *)buf, (int)(reallen)); /* buf will be free in ossl_buf2str */
+  str = ossl_buf2str(mrb, (char *)buf, (int)(reallen));
+  OPENSSL_free(buf);
 
   return str;
 }
@@ -671,6 +676,7 @@ static VALUE ossl_asn1prim_to_der(mrb_state *mrb, VALUE self)
 #define OSSL_ASN1_IMPL_FACTORY_METHOD(klass)                                                       \
   static VALUE ossl_asn1_##klass(mrb_state *mrb, VALUE self)                                       \
   {                                                                                                \
+    ossl_use(mrb);                                                                                 \
     return mrb_instance_new(mrb, mrb_obj_value(cASN1##klass));                                     \
   }
 

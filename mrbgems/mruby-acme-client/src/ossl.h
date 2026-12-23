@@ -22,6 +22,13 @@ extern struct RClass *mOSSL;
 extern struct RClass *eOSSLError;
 extern struct RClass *mOSSL;
 
+/*
+ * The classes above and those of the other files are the ones of one mrb_state.
+ * nginx has one for http and one for stream: each method calls this first, so
+ * that they are the ones of its own.
+ */
+void ossl_use(mrb_state *mrb);
+
 mrb_value ossl_to_der_if_possible(mrb_state *mrb, mrb_value obj);
 mrb_value ossl_to_der(mrb_state *mrb, mrb_value obj);
 mrb_value ossl_buf2str(mrb_state *mrb, char *buf, int len);

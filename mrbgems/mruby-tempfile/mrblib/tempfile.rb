@@ -4,12 +4,20 @@ class Tempfile < File
   def initialize(basename, tempdir = Dir::tmpdir)
     @deleted = false
     @basename = basename
-    @mode = "w+"
     @perm = 0600
-    @path = @path || make_tmpname(basename, tempdir)
 
+    tries = 0
+    begin
+      @path = make_tmpname(basename, tempdir)
+      # makes the file, and does not open one that is there
+      super(@path, File::RDWR | File::CREAT | File::EXCL, @perm)
+    rescue Errno::EEXIST
+      tries += 1
+      raise if tries == 100
+      retry
+    end
+    # removes the file when the GC frees this object
     @entity = TempfilePath.new(@path)
-    super(@path, @mode, @perm)
   end
 
   def make_tmpname(basename, tempdir, n=nil)
@@ -17,12 +25,8 @@ class Tempfile < File
     ymd = sprintf("%04d%02d%02d", t.year, t.month, t.day)
     pid = Tempfile._getpid
 
-    rand_str = rand(t.usec).to_s(36)
-
-    while rand_str.size < 7
-      rand_str += rand(Time.now.usec).to_s(36)
-    end
-
+    rand_str = ''
+    rand_str += rand(0x7fff).to_s(36) while rand_str.size < 7
     rand_str = rand_str[0, 7]
 
     if Array === basename
@@ -36,19 +40,14 @@ class Tempfile < File
     end
 
     path = "#{tempdir}/#{prefix}#{ymd}-#{pid}-#{rand_str}"
+    path += "-#{n}" if n
     path += "-#{suffix}" if suffix
-
-    while File.exist?(path)
-      n = n || 0
-      path = "#{tempdir}/#{prefix}#{ymd}-#{pid}-#{rand_str}-#{n}{suffix}"
-      n.succ!
-    end
 
     path
   end
 
   def close(real=false)
-    super
+    super()
     delete if real
 
     nil

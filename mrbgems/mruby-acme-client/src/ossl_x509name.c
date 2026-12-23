@@ -15,9 +15,10 @@ static const mrb_data_type ossl_x509name_type = {"OpenSSL/X509/NAME", ossl_x509n
 
 static mrb_value ossl_x509name_add_entry(mrb_state *mrb, mrb_value self)
 {
+  ossl_use(mrb);
   X509_NAME *name;
   const char *oid_name;
-  mrb_value oid, value, type;
+  mrb_value oid, value, type = mrb_nil_value();
 
   mrb_get_args(mrb, "SS|o", &oid, &value, &type);
 
@@ -53,8 +54,9 @@ static mrb_value ossl_x509name_init_i(mrb_state *mrb, mrb_value args, mrb_value 
 
 static mrb_value ossl_x509name_initialize(mrb_state *mrb, mrb_value self)
 {
+  ossl_use(mrb);
   X509_NAME *name;
-  mrb_value arg, template;
+  mrb_value arg, template = mrb_nil_value();
   int argc;
 
   if (!(name = X509_NAME_new())) {
@@ -83,12 +85,17 @@ static mrb_value ossl_x509name_initialize(mrb_state *mrb, mrb_value self)
       const unsigned char *p;
       mrb_value str = ossl_to_der_if_possible(mrb, arg);
       X509_NAME *x;
+      if (!mrb_string_p(str)) {
+        mrb_raisef(mrb, E_TYPE_ERROR, "a String is expected, not %T", str);
+      }
+      /* OpenSSL frees an object that it is given when it cannot read the DER */
       p = (unsigned char *)RSTRING_PTR(str);
-      x = d2i_X509_NAME(&name, &p, RSTRING_LEN(str));
-      DATA_PTR(self) = name;
+      x = d2i_X509_NAME(NULL, &p, RSTRING_LEN(str));
       if (!x) {
         mrb_raise(mrb, eX509NameError, NULL);
       }
+      X509_NAME_free(name);
+      SetX509Name(self, x);
     }
   }
 

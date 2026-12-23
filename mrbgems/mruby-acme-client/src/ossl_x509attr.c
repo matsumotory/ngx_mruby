@@ -14,24 +14,24 @@ static const mrb_data_type ossl_x509attr_type = {"OpenSSL/X509/ATTRIBUTE", ossl_
 
 static VALUE ossl_x509attr_initialize(mrb_state *mrb, VALUE self)
 {
+  ossl_use(mrb);
   VALUE oid, value;
-  X509_ATTRIBUTE *attr, *x;
+  X509_ATTRIBUTE *attr;
   const unsigned char *p;
 
-  if (!(attr = X509_ATTRIBUTE_new()))
-    mrb_raise(mrb, eX509AttrError, NULL);
-
-  SetX509Attr(self, attr);
   if (mrb_get_args(mrb, "S|o", &oid, &value) == 1) {
-    oid = ossl_to_der_if_possible(mrb, oid);
+    /* OpenSSL frees an object that it is given when it cannot read the DER */
     p = (unsigned char *)RSTRING_PTR(oid);
-    x = d2i_X509_ATTRIBUTE(&attr, &p, RSTRING_LEN(oid));
-    SetX509Attr(self, attr);
-    if (!x) {
+    if (!(attr = d2i_X509_ATTRIBUTE(NULL, &p, RSTRING_LEN(oid))))
       mrb_raise(mrb, eX509AttrError, NULL);
-    }
+    ossl_x509attr_free(mrb, DATA_PTR(self));
+    SetX509Attr(self, attr);
     return self;
   }
+  if (!(attr = X509_ATTRIBUTE_new()))
+    mrb_raise(mrb, eX509AttrError, NULL);
+  ossl_x509attr_free(mrb, DATA_PTR(self));
+  SetX509Attr(self, attr);
   mrb_funcall(mrb, self, "oid=", 1, oid);
   mrb_funcall(mrb, self, "value=", 1, value);
 
@@ -46,6 +46,7 @@ static VALUE ossl_x509attr_initialize(mrb_state *mrb, VALUE self)
 #endif
 static VALUE ossl_x509attr_set_value(mrb_state *mrb, VALUE self)
 {
+  ossl_use(mrb);
   X509_ATTRIBUTE *attr;
   VALUE asn1_value;
   VALUE value;
@@ -86,6 +87,7 @@ static VALUE ossl_x509attr_set_value(mrb_state *mrb, VALUE self)
 
 static VALUE ossl_x509attr_set_oid(mrb_state *mrb, VALUE self)
 {
+  ossl_use(mrb);
   X509_ATTRIBUTE *attr;
   ASN1_OBJECT *obj;
   char *s;
@@ -110,6 +112,7 @@ static VALUE ossl_x509attr_set_oid(mrb_state *mrb, VALUE self)
 
 static VALUE ossl_x509attr_get_oid(mrb_state *mrb, VALUE self)
 {
+  ossl_use(mrb);
   X509_ATTRIBUTE *attr;
   ASN1_OBJECT *oid;
   BIO *out;

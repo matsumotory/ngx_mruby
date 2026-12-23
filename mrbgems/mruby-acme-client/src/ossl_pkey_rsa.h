@@ -11,6 +11,7 @@ void Init_ossl_rsa(mrb_state *mrb);
    */                                                                                              \
   static mrb_value ossl_##_keytype##_get_##_name(mrb_state *mrb, mrb_value self)                    \
   {                                                                                                \
+    ossl_use(mrb);                                                                               \
     _type *obj;                                                                                    \
     BIGNUM *bn;                                                                                    \
                                                                                                    \
@@ -46,6 +47,7 @@ void Init_ossl_rsa(mrb_state *mrb);
    */                                                                                              \
   static mrb_value ossl_##keytype##_get_##name(mrb_state *mrb, mrb_value self)                     \
   {                                                                                                \
+    ossl_use(mrb);                                                                               \
     EVP_PKEY *pkey;                                                                                \
     mrb_value value_pkey;                                                                          \
     BIGNUM *bn;                                                                                    \

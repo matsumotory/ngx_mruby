@@ -90,6 +90,7 @@ static const mrb_data_type ossl_evp_pkey_type = {"OpenSSL/EVP_PKEY", ossl_evp_pk
 
 static mrb_value mrb_ossl_pkey_rsa_init(mrb_state *mrb, mrb_value self)
 {
+  ossl_use(mrb);
   ossl_pkey_alloc(mrb, self);
   EVP_PKEY *pkey;
   RSA *rsa;
@@ -193,6 +194,7 @@ mrb_value ossl_rsa_new(mrb_state *mrb, EVP_PKEY *pkey)
 
 static mrb_value mrb_ossl_pkey_rsa_public_key(mrb_state *mrb, mrb_value self)
 {
+  ossl_use(mrb);
   EVP_PKEY *pkey;
   RSA *rsa;
   mrb_value obj;
@@ -217,6 +219,7 @@ static mrb_value mrb_ossl_pkey_rsa_public_key(mrb_state *mrb, mrb_value self)
 
 mrb_value mrb_ossl_rsa_is_private(mrb_state *mrb, mrb_value self)
 {
+  ossl_use(mrb);
   EVP_PKEY *pkey;
   GetPKey(self, pkey);
 #if (OPENSSL_VERSION_NUMBER >= 0x10100000L && !defined LIBRESSL_VERSION_NUMBER)
@@ -237,6 +240,7 @@ OSSL_PKEY_BN(rsa, e)
 
 static VALUE ossl_rsa_export(mrb_state *mrb, VALUE self)
 {
+  ossl_use(mrb);
   EVP_PKEY *pkey;
   BIO *out;
   const EVP_CIPHER *ciph = NULL;

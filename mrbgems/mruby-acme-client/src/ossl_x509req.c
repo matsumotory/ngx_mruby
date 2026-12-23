@@ -33,39 +33,36 @@ static const mrb_data_type ossl_x509_request_type = {"OpenSSL/X509/REQ", ossl_x5
 
 static mrb_value ossl_x509req_initialize(mrb_state *mrb, mrb_value self)
 {
+  ossl_use(mrb);
   BIO *in;
-  X509_REQ *req, *x;
+  X509_REQ *req;
   VALUE arg;
 
-  if (!(x = X509_REQ_new())) {
-    mrb_raise(mrb, eX509ReqError, NULL);
+  if (mrb_get_args(mrb, "|o", &arg) == 0) {
+    if (!(req = X509_REQ_new()))
+      mrb_raise(mrb, eX509ReqError, NULL);
+  } else {
+    arg = ossl_to_der_if_possible(mrb, arg);
+    in = ossl_obj2bio(mrb, arg);
+    /* OpenSSL frees an object that it is given when it cannot read the data */
+    req = PEM_read_bio_X509_REQ(in, NULL, NULL, NULL);
+    if (!req) {
+      OSSL_BIO_reset(in);
+      req = d2i_X509_REQ_bio(in, NULL);
+    }
+    BIO_free(in);
+    if (!req)
+      mrb_raise(mrb, eX509ReqError, NULL);
   }
-  SetX509Req(self, x);
-
-  if (mrb_get_args(mrb, "|o", &arg) == 0)
-    return self;
-
-  arg = ossl_to_der_if_possible(mrb, arg);
-  in = ossl_obj2bio(mrb, arg);
-
-  req = PEM_read_bio_X509_REQ(in, &x, NULL, NULL);
-
-  SetX509Req(self, x);
-
-  if (!req) {
-    OSSL_BIO_reset(in);
-    req = d2i_X509_REQ_bio(in, &x);
-    SetX509Req(self, x);
-  }
-  BIO_free(in);
-  if (!req)
-    mrb_raise(mrb, eX509ReqError, NULL);
+  ossl_x509req_free(mrb, DATA_PTR(self));
+  SetX509Req(self, req);
 
   return self;
 }
 
 static mrb_value ossl_x509req_set_public_key(mrb_state *mrb, mrb_value self)
 {
+  ossl_use(mrb);
   X509_REQ *req;
   EVP_PKEY *pkey;
   mrb_value key;
@@ -89,6 +86,7 @@ X509_NAME *GetX509NamePtr(mrb_state *mrb, mrb_value obj)
 }
 static mrb_value ossl_x509req_set_subject(mrb_state *mrb, mrb_value self)
 {
+  ossl_use(mrb);
   X509_REQ *req;
   mrb_value subject;
 
@@ -103,6 +101,7 @@ static mrb_value ossl_x509req_set_subject(mrb_state *mrb, mrb_value self)
 }
 static mrb_value ossl_x509req_set_version(mrb_state *mrb, mrb_value self)
 {
+  ossl_use(mrb);
   X509_REQ *req;
   long ver;
 
@@ -132,6 +131,7 @@ X509_ATTRIBUTE *GetX509AttrPtr(mrb_state *mrb, VALUE obj)
 
 static VALUE ossl_x509req_add_attribute(mrb_state *mrb, VALUE self)
 {
+  ossl_use(mrb);
   X509_REQ *req;
   VALUE attr;
   mrb_get_args(mrb, "o", &attr);
@@ -156,6 +156,7 @@ X509_REQ *GetX509ReqPtr(mrb_state *mrb, VALUE obj)
 
 static VALUE ossl_x509req_sign(mrb_state *mrb, VALUE self)
 {
+  ossl_use(mrb);
   mrb_value key, digest;
   X509_REQ *req;
   EVP_PKEY *pkey;
@@ -174,6 +175,7 @@ static VALUE ossl_x509req_sign(mrb_state *mrb, VALUE self)
 
 static VALUE ossl_x509req_to_der(mrb_state *mrb, VALUE self)
 {
+  ossl_use(mrb);
   X509_REQ *req;
   VALUE str;
   long len;

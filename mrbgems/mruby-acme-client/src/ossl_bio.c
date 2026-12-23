@@ -5,6 +5,8 @@ BIO *ossl_obj2bio(mrb_state *mrb, mrb_value obj)
 {
   BIO *bio;
 
+  if (!mrb_string_p(obj))
+    mrb_raisef(mrb, E_TYPE_ERROR, "a String is expected, not %T", obj);
   bio = BIO_new_mem_buf(RSTRING_PTR(obj), RSTRING_LEN(obj));
   if (!bio)
     mrb_raise(mrb, eOSSLError, NULL);

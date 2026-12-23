@@ -63,6 +63,7 @@ const EVP_MD *ossl_evp_get_digestbyname(mrb_value obj)
 
 static mrb_value mrb_ossl_pkey_sign(mrb_state *mrb, mrb_value self)
 {
+  ossl_use(mrb);
   EVP_PKEY *pkey;
 #if (OPENSSL_VERSION_NUMBER >= 0x10100000L && !defined LIBRESSL_VERSION_NUMBER)
   EVP_MD_CTX *ctx;
@@ -122,6 +123,7 @@ static mrb_value mrb_ossl_pkey_sign(mrb_state *mrb, mrb_value self)
 
 mrb_value ossl_pkey_init(mrb_state *mrb, mrb_value klass)
 {
+  ossl_use(mrb);
   return ossl_pkey_alloc(mrb, klass);
 }
 

@@ -91,6 +91,7 @@ static VALUE ossl_x509extfactory_set_crl(mrb_state *mrb, VALUE self, VALUE crl)
 
 static VALUE ossl_x509extfactory_initialize(mrb_state *mrb, VALUE self)
 {
+  ossl_use(mrb);
   VALUE issuer_cert, subject_cert, subject_req, crl;
   X509V3_CTX *ctx;
   MakeX509ExtFactory(self, ctx);
@@ -113,6 +114,7 @@ static VALUE ossl_x509extfactory_initialize(mrb_state *mrb, VALUE self)
 
 static VALUE ossl_x509ext_to_der(mrb_state *mrb, VALUE self)
 {
+  ossl_use(mrb);
   X509_EXTENSION *ext;
   unsigned char *p;
   long len;
@@ -132,9 +134,10 @@ static VALUE ossl_x509ext_to_der(mrb_state *mrb, VALUE self)
 
 static VALUE ossl_x509extfactory_create_ext(mrb_state *mrb, VALUE self)
 {
+  ossl_use(mrb);
   X509V3_CTX *ctx;
   X509_EXTENSION *ext;
-  VALUE oid, value, critical, valstr, obj;
+  VALUE oid, value, critical = mrb_nil_value(), valstr, obj;
   VALUE rconf;
   CONF *conf;
   int nid;
@@ -169,6 +172,7 @@ static VALUE ossl_x509extfactory_create_ext(mrb_state *mrb, VALUE self)
 
 static VALUE ossl_x509ext_init(mrb_state *mrb, VALUE self)
 {
+  ossl_use(mrb);
   X509_EXTENSION *ext;
 
   if (!(ext = X509_EXTENSION_new())) {

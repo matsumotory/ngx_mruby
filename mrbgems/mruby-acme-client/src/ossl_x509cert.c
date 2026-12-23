@@ -41,35 +41,32 @@ X509 *GetX509CertPtr(mrb_state *mrb, VALUE obj)
 
 static VALUE ossl_x509_initialize(mrb_state *mrb, VALUE self)
 {
+  ossl_use(mrb);
   BIO *in;
-  X509 *x509, *x;
+  X509 *x509;
   VALUE arg;
-  VALUE obj;
 
-  x = X509_new();
-  if (!x)
-    mrb_raise(mrb, eX509CertError, NULL);
-
-  if (mrb_get_args(mrb, "o", &arg) > 0) {
-
-    arg = ossl_to_der_if_possible(mrb, arg);
-    in = ossl_obj2bio(mrb, arg);
-    x509 = PEM_read_bio_X509(in, &x, NULL, NULL);
-    if (!x509) {
-      OSSL_BIO_reset(in);
-      x509 = d2i_X509_bio(in, &x);
-    }
-    BIO_free(in);
-    if (!x509)
-      mrb_raise(mrb, eX509CertError, NULL);
+  mrb_get_args(mrb, "o", &arg);
+  arg = ossl_to_der_if_possible(mrb, arg);
+  in = ossl_obj2bio(mrb, arg);
+  /* OpenSSL frees an object that it is given when it cannot read the data */
+  x509 = PEM_read_bio_X509(in, NULL, NULL, NULL);
+  if (!x509) {
+    OSSL_BIO_reset(in);
+    x509 = d2i_X509_bio(in, NULL);
   }
-  SetX509(self, x);
+  BIO_free(in);
+  if (!x509)
+    mrb_raise(mrb, eX509CertError, NULL);
+  ossl_x509_free(mrb, DATA_PTR(self));
+  SetX509(self, x509);
 
   return self;
 }
 
 static VALUE ossl_x509_to_pem(mrb_state *mrb, VALUE self)
 {
+  ossl_use(mrb);
   X509 *x509;
   BIO *out;
   VALUE str;

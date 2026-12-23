@@ -1,6 +1,7 @@
 
 // LICENSE: https://github.com/ruby/openssl/blob/master/LICENSE.txt
 #include "ossl.h"
+#include "mruby/numeric.h"
 
 struct RClass *cBN;
 struct RClass *eBNError;
@@ -21,7 +22,8 @@ BIGNUM *GetBNPtr(mrb_state *mrb, VALUE obj)
     switch (mrb_type(obj)) {
     case MRB_TT_FIXNUM:
       newobj = NewBN(cBN); /* GC bug */
-      if (!BN_dec2bn(&bn, RSTRING_PTR(obj))) {
+      obj = mrb_fixnum_to_str(mrb, obj, 10);
+      if (!BN_dec2bn(&bn, mrb_str_to_cstr(mrb, obj))) {
         mrb_raise(mrb, eBNError, NULL);
       }
       SetBN(newobj, bn); /* Handle potencial mem leaks */
@@ -49,6 +51,7 @@ mrb_value ossl_bn_new(mrb_state *mrb, const BIGNUM *bn)
 
 static mrb_value mrb_ossl_bn_to_s(mrb_state *mrb, mrb_value self)
 {
+  ossl_use(mrb);
   mrb_int base = 2;
   int len;
   BIGNUM *bn;
@@ -73,6 +76,7 @@ static mrb_value mrb_ossl_bn_to_s(mrb_state *mrb, mrb_value self)
 }
 static VALUE ossl_bn_initialize(mrb_state *mrb, VALUE self)
 {
+  ossl_use(mrb);
   BIGNUM *bn;
   VALUE str, bs;
   int base = 10;
