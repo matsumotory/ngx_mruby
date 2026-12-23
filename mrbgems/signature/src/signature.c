@@ -881,9 +881,8 @@ static mrb_value sig_json_object_p(mrb_state *mrb, mrb_value self)
  * last one is whether the header has "crit".
  *
  * Whoever sends a request writes the header, and it is read before the
- * signature is verified. So no Hash is made of it: JSON.parse of
- * mattn/mruby-json compares each name with all those before it, which takes
- * milliseconds for a header of a few kilobytes with a thousand names.
+ * signature is verified. So no Hash is made of it, whose time and memory grow
+ * with the number of names that the sender chose.
  */
 static mrb_value sig_jwt_header(mrb_state *mrb, mrb_value self)
 {
