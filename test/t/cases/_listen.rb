@@ -17,8 +17,14 @@
 #     ipv4       127.0.0.1:18370
 #     ipv6       [::1]:18370, or "no address ::1" on a system without it
 #     unix       unix:add_listener_http.sock
+#   stream_names what nginx -t prints for two servers of a stream block with
+#                the same server_name and the same address, both given by
+#                Nginx::Stream.add_listener
+#                (test/t/cases/stream_add_listener_names.rb): not in
+#                "key=value" lines
 #
-# Every mode also prints the lines that private_nginx describes.
+# The modes that start nginx also print the lines that private_nginx
+# describes.
 
 require_relative '_private_nginx'
 
@@ -108,7 +114,24 @@ def add_listener
   end
 end
 
-MODES = %w[unix_ports add_listener].freeze
+# The code of each server drops the address that it made and runs the GC, so
+# that nothing of the String is left when nginx names the address.
+def stream_names
+  server = <<~CONF
+    server {
+        server_name names.example.test;
+        mruby_stream_server_context_code '
+            Nginx::Stream.add_listener({address: "unix:" + "a_socket_of_two_servers" + ".sock"})
+            200.times { |i| "a String that takes the place of another one \#{i}" }
+            GC.start
+        ';
+        return "a server";
+    }
+  CONF
+  puts PrivateNginx.new('stream_names', "http {\n}\n\nstream {\n#{server * 2}}").check
+end
+
+MODES = %w[unix_ports add_listener stream_names].freeze
 
 unless MODES.include?(ARGV[0])
   puts "error=unknown mode #{ARGV[0].inspect}"
