@@ -140,9 +140,33 @@ static mrb_value ngx_mrb_upstream_get_cache(mrb_state *mrb, mrb_value self)
   return mrb_fixnum_value(kcf->max_cached);
 }
 
+/* The server that the upstream has now. nginx frees a peer of an upstream with
+ * a zone when the name of its server (the parameter "resolve") no longer
+ * resolves to its address, so ctx->target, the peer that initialize found, may
+ * be gone. The peer is looked up again and its name is copied under the lock
+ * of the peers. The String is made after that, because it can raise. */
 static mrb_value ngx_mrb_upstream_get_server(mrb_state *mrb, mrb_value self)
 {
   ngx_mruby_upstream_context *ctx = ngx_mrb_upstream_get_context(mrb, self);
+
+#if (NGX_HTTP_UPSTREAM_ZONE)
+  if (ctx->peers->shpool) {
+    ngx_http_upstream_rr_peer_t *peer;
+    u_char name[NGX_SOCKADDR_STRLEN];
+    size_t len = 0;
+
+    ngx_http_upstream_rr_peers_rlock(ctx->peers);
+    peer = ctx->peers->peer;
+    if (peer != NULL) {
+      len = ngx_min(peer->name.len, sizeof(name));
+      ngx_memcpy(name, peer->name.data, len);
+    }
+    ngx_http_upstream_rr_peers_unlock(ctx->peers);
+
+    return (peer != NULL) ? mrb_str_new(mrb, (char *)name, len) : mrb_nil_value();
+  }
+#endif
+
   if (ctx->target == NULL) {
     return mrb_nil_value();
   }
