@@ -1,6 +1,7 @@
-# A Hash takes about the same time for its String keys whatever the keys are.
-# Config: test/conf/conf.d/143-hash-many-names.conf (port 18313), script:
-# test/html/hash_many_names.rb.
+# A Hash takes about the same time for its String keys, and for keys that hold
+# Strings, whatever the Strings are.
+# Config: test/conf/conf.d/143-hash-many-names.conf (port 18313), scripts:
+# test/html/hash_many_names.rb, hash_nested_keys.rb and hash_equal_keys.rb.
 
 t = SimpleTest.new "ngx_mruby test: a Hash with many String keys"
 
@@ -20,6 +21,30 @@ t.assert('hash-many-names', 'a Hash takes about the same time for two groups of 
   # noise of a busy machine.
   limit = others[3] * 5 + 100
   t.assert_true same[3] <= limit, "#{same[3]} ms, limit #{limit} ms (other names: #{others[3]} ms)"
+end
+
+%w[array pair struct hash].each_with_index do |kind, i|
+  what = ['an Array', 'an Array in an Array', 'a Struct', 'a Hash'][i]
+  t.assert('hash-many-names', "keys with a name in #{what} take about the same time for two groups of names") do
+    status, body = hash_many_names_get("/nested?#{kind}")
+    t.assert_equal 'EOF', status
+    same, others = body.split(';').map { |part| part.split(',').map { |n| n.to_i } }
+    # keys found in the Hash, keys left by Array#uniq
+    t.assert_equal [2048, 2048], same[0, 2]
+    t.assert_equal [2048, 2048], others[0, 2]
+    limit = others[2] * 5 + 100
+    t.assert_true same[2] <= limit, "#{same[2]} ms, limit #{limit} ms (other names: #{others[2]} ms)"
+  end
+end
+
+t.assert('hash-many-names', 'a key is found by another key that is equal to it, and by no other') do
+  status, body = hash_many_names_get('/equal')
+  t.assert_equal 'EOF', status
+  lines = body.split("\n")
+  # Array#hash, Hash#hash and Struct#hash, the same in every process
+  t.assert_equal 'values:2567716255,705962667,2567703972,2567716255', lines.pop
+  kinds = %w[array nested flat numbers zero empty struct hash hash_moved object text array_hash array_each itself]
+  t.assert_equal kinds.map { |kind| "#{kind}::found,true,nil,false" }, lines
 end
 
 t.assert('hash-many-names', 'String#hash gives the same value in every process') do
