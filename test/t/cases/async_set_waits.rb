@@ -35,6 +35,13 @@ end
   end
 end
 
+t.assert('async set waits', 'deny refuses the request while the subrequest of mruby_set runs') do
+  async_set_waits_counts
+  status, line, = async_set_waits_get('/refused/denied')
+  t.assert_equal ['EOF', 'HTTP/1.1 403 Forbidden'], [status, line]
+  t.assert_equal '1 0 0 status=', async_set_waits_counts
+end
+
 t.assert('async set waits', 'mruby_set that ends with a value after a sleep and a subrequest ends as after a sleep') do
   %w[/value_after_a_sleep /value_after_a_sleep_and_a_sub_request].each do |path|
     async_set_waits_counts

@@ -81,6 +81,22 @@ t.assert('async sleep once', 'a denied request whose body is not complete does n
   t.assert_equal '1 1 0', async_sleep_once_counts
 end
 
+# The request comes after the response of the upstream to the one before it.
+[
+  ['deny refuses the request after a sleep and a subrequest of a rewrite handler', '/main/denied_after_sub_request'],
+  ['an access handler refuses the request after the sleep of a rewrite handler', '/main/refused_by_sub_request']
+].each do |name, path|
+  t.assert('async sleep once', "#{name}, and it does not reach the upstream") do
+    async_sleep_once_counts
+    request = "GET /proxied HTTP/1.1\r\nHost: localhost\r\n\r\n"
+    later = "GET #{path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
+    status, responses = async_sleep_once_exchange(request, later)
+    lines = ['HTTP/1.1 200 OK', 'HTTP/1.1 403 Forbidden']
+    t.assert_equal ['EOF', lines], [status, responses.map { |line, _body| line }]
+    t.assert_equal '1 1 0', async_sleep_once_counts
+  end
+end
+
 t.assert('async sleep once', 'a handler of a later phase waits for its subrequest after the sleep') do
   expected = ['EOF', [['HTTP/1.1 200 OK', 'upstream']]]
   t.assert_equal expected, async_sleep_once_exchange("GET /main/auth_request HTTP/1.0\r\nHost: localhost\r\n\r\n")
