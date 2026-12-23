@@ -58,11 +58,10 @@ t.assert('request API', 'uri= reaches proxy_pass with a URI part') do
   t.assert_equal 'GET /echo/rewritten?x=1 HTTP/1.1', res["body"]
 end
 
-t.assert('request API', 'uri= does not reach proxy_pass without a URI part') do
-  # characterizes v2 behaviour; see docs/proposals/v3-plan.md on the next branch
+t.assert('request API', 'uri= reaches proxy_pass without a URI part') do
   res = HttpRequest.new.get base(REQUEST_API_PORT) + '/request_api/proxy_uri_raw/original?z=3'
   t.assert_equal 200, res.code
-  t.assert_equal 'GET /request_api/proxy_uri_raw/original?z=3 HTTP/1.1', res["body"]
+  t.assert_equal 'GET /from/uri?z=3 HTTP/1.1', res["body"]
 end
 
 t.assert('request API', 'unparsed_uri= reaches proxy_pass without a URI part') do
