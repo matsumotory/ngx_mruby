@@ -1251,6 +1251,10 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
       // An access or post_read handler: the end of the subrequest of an
       // earlier handler would run the phases, and this handler, again too.
       ngx_mrb_async_handler_waits(r, ctx, 1);
+      if (r != r->main && (kind == NGX_HTTP_MRUBY_HANDLER_SERVER_REWRITE || kind == NGX_HTTP_MRUBY_HANDLER_REWRITE ||
+                           kind == NGX_HTTP_MRUBY_HANDLER_CONTENT)) {
+        return ngx_mrb_async_http_subrequest_waits(r, kind);
+      }
       return NGX_AGAIN;
     }
 

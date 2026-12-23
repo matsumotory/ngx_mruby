@@ -912,11 +912,12 @@ static ngx_uint_t ngx_mrb_async_http_sub_response_status(ngx_http_request_t *sr,
 /*
  * The write event handler of a parent whose handler waits for a later
  * subrequest, after an earlier one ended (see
- * ngx_mrb_async_http_sub_request_done). When nginx has made the parent the
- * active request of the connection, the subrequest at the head of
- * r->postponed becomes the active one and is posted, as nginx's postpone
- * filter does, but it stays in r->postponed: a subrequest that has ended
- * while it was not active then finalizes, and the one that the handler
+ * ngx_mrb_async_http_sub_request_done), and of a subrequest whose handler
+ * waits for one of its own (ngx_mrb_async_http_subrequest_waits). When nginx
+ * has made the parent the active request of the connection, the subrequest at
+ * the head of r->postponed becomes the active one and is posted, as nginx's
+ * postpone filter does, but it stays in r->postponed: a subrequest that has
+ * ended while it was not active then finalizes, and the one that the handler
  * waits for ends as the first subrequest of a handler does.
  * ngx_http_finalize_request with NGX_AGAIN installs ngx_http_writer again, as
  * it did when the handler returned NGX_AGAIN, without a change of the
@@ -924,10 +925,10 @@ static ngx_uint_t ngx_mrb_async_http_sub_response_status(ngx_http_request_t *sr,
  * r->postponed and then finalize the parent, without a response, while the
  * handler waits.
  *
- * The subrequest that the handler waits for can also have ended before nginx
- * runs the parent, which it posted at the end of the earlier one. The response
- * of the handler is at the head of r->postponed then, and goes out here, as
- * from ngx_http_writer: nginx has no other event for the parent.
+ * The wait can also be over when nginx runs the parent, which it posts at the
+ * end of each subrequest. The response of the handler is at the head of
+ * r->postponed then, and goes out here, as from ngx_http_writer: nginx has no
+ * other event for the parent.
  */
 static void ngx_mrb_async_http_wait_next_subrequest(ngx_http_request_t *r)
 {
@@ -945,6 +946,33 @@ static void ngx_mrb_async_http_wait_next_subrequest(ngx_http_request_t *r)
     }
   }
   ngx_http_finalize_request(r, NGX_AGAIN);
+}
+
+/*
+ * ngx_mrb_run_request calls this when a rewrite or content handler of the
+ * subrequest r waits for a subrequest of its own, and returns the result to
+ * nginx. An SSI page with two includes has the second one beside the first,
+ * and nginx makes it the active request of the connection when the first has
+ * ended. With NGX_AGAIN of the handler, the checkers of these phases install
+ * ngx_http_writer, which would then take the subrequest that the handler waits
+ * for out of r->postponed and finalize r, without a response, before the
+ * handler ends. This does what the checkers do, and leaves r to
+ * ngx_mrb_async_http_wait_next_subrequest. The checkers do nothing more for
+ * NGX_DONE but drop a reference in the content phase, which is taken first.
+ *
+ * ngx_http_subrequest made the subrequest of a main request the active one, or
+ * put it behind one that is, so ngx_http_writer does not finalize a main
+ * request, and its handlers return NGX_AGAIN.
+ */
+ngx_int_t ngx_mrb_async_http_subrequest_waits(ngx_http_request_t *r, ngx_http_mruby_handler_kind_t kind)
+{
+  if (kind == NGX_HTTP_MRUBY_HANDLER_CONTENT) {
+    r->main->count++;
+  }
+  ngx_http_finalize_request(r, NGX_AGAIN);
+  r->write_event_handler = ngx_mrb_async_http_wait_next_subrequest;
+
+  return NGX_DONE;
 }
 
 /*
