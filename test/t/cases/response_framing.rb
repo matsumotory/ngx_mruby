@@ -373,4 +373,42 @@ t.assert('response framing', 'a range past the end through a header filter alone
   t.assert_true body.include?('416 Requested Range Not Satisfiable')
 end
 
+# The end of a response of an upstream that has a body filter and that a later
+# filter of nginx sends in chunks: one last chunk, also when the upstream ends
+# the response after its body (the FastCGI server) and when the addition
+# filter adds a part to it.
+# [path, headers, body; nil for a body in the gzip format]
+[
+  ['/last/gzip/typed', "Accept-Encoding: gzip\r\n", nil],
+  ['/last/gunzip/gzipped', '', 'upstream!'],
+  ['/last/charset/typed', '', 'upstream!!'],
+  ['/last/ssi/typed', '', 'upstream!!'],
+  ['/last/sub/typed', '', 'UPstream!!'],
+  ['/last/addition/typed', '', '[part]upstream!![part]'],
+  ['/last/after_text/typed', "Accept-Encoding: gzip\r\n", nil],
+  ['/last/fastcgi/gzip', "Accept-Encoding: gzip\r\n", nil],
+  ['/last/fastcgi/addition', '', 'upstream!![part]'],
+].each do |path, headers, expected_body|
+  t.assert('response framing', "the last chunk of #{path}") do
+    [framing_first(t, 'GET', path, headers), framing_next_through_front(t, path, headers)].each do |line, fields, body|
+      t.assert_equal 'HTTP/1.1 200 OK', line
+      t.assert_equal 'chunked', fields['transfer-encoding']
+      if expected_body
+        t.assert_equal expected_body, body
+      else
+        t.assert_equal 'gzip', fields['content-encoding']
+        t.assert_equal '1f8b', body.unpack('H4')[0]
+      end
+    end
+  end
+end
+
+t.assert('response framing', 'a FastCGI server that ends the response after its body') do
+  [framing_first(t, 'GET', '/last/fastcgi/plain'), framing_next_through_front(t, '/last/fastcgi/plain')].each do |line, fields, body|
+    t.assert_equal 'HTTP/1.1 200 OK', line
+    t.assert_equal '10', fields['content-length']
+    t.assert_equal 'upstream!!', body
+  end
+end
+
 t.report
