@@ -1048,30 +1048,28 @@ static void ngx_mrb_header_set_content_type(ngx_http_request_t *r, ngx_str_t *va
 }
 
 /* content_type= sets r->headers_out.content_type, which nginx sends as the
- * Content-Type of the response. It rejects a value that contains CR, LF or
- * NUL. The crude copy matches the generic member setter this replaces;
- * parsing the charset is left to the Headers_out["Content-Type"]= path. */
+ * Content-Type of the response, as Headers_out["Content-Type"]= does. It
+ * rejects a value that contains CR, LF or NUL. */
 static mrb_value ngx_mrb_set_content_type(mrb_state *mrb, mrb_value self)
 {
   mrb_value arg;
-  size_t len;
-  ngx_str_t ct;
+  ngx_str_t ct, value;
   ngx_http_request_t *r = ngx_http_mrb_response_head(mrb, "Nginx::Request#");
   mrb_get_args(mrb, "o", &arg);
   if (mrb_nil_p(arg)) {
     return self;
   }
   arg = mrb_ensure_string_type(mrb, arg);
-  len = RSTRING_LEN(arg);
-  ct.len = len;
+  ct.len = RSTRING_LEN(arg);
   ct.data = (u_char *)RSTRING_PTR(arg);
   ngx_mrb_header_reject_control_chars(mrb, &ct, "a header value must not contain CR, LF or NUL");
-  r->headers_out.content_type.len = len;
-  r->headers_out.content_type.data = (u_char *)ngx_palloc(r->pool, len);
-  if (r->headers_out.content_type.data == NULL) {
+  value.len = ct.len;
+  value.data = (u_char *)ngx_palloc(r->pool, ct.len);
+  if (value.data == NULL) {
     mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");
   }
-  ngx_memcpy(r->headers_out.content_type.data, RSTRING_PTR(arg), len);
+  ngx_memcpy(value.data, ct.data, ct.len);
+  ngx_mrb_header_set_content_type(r, &value);
   return self;
 }
 
