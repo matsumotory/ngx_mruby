@@ -536,4 +536,87 @@ if File.exist?(File.join(ENV['NGINX_INSTALL_DIR'], 'conf', 'conf.d', '131-respon
   end
 end
 
+# The slice module asks the upstream for a response in parts, each further one
+# in a subrequest. The body filter runs once, on the whole body, and the
+# header goes out before the body.
+['/slice/letters', '/slice_unbuffered/letters', '/slice_cached/letters', '/slice_cached/letters',
+ '/slice_one/letters'].each do |path|
+  t.assert('response framing', "#{path}, a response in parts through a body filter") do
+    ['', "Range: bytes=3-5\r\n", "Range: bytes=-3\r\n"].each do |headers|
+      [framing_first(t, 'GET', path, headers), framing_next_through_front(t, path, headers)].each do |line, fields, body|
+        t.assert_equal 'HTTP/1.1 200 OK', line
+        t.assert_equal FRAMING_UPPER.bytesize.to_s, fields['content-length']
+        t.assert_equal nil, fields['content-range']
+        t.assert_equal nil, fields['accept-ranges']
+        t.assert_equal FRAMING_UPPER, body
+      end
+    end
+  end
+end
+
+t.assert('response framing', 'a response in parts through both output filters and gzip') do
+  line, fields, body = framing_first(t, 'GET', '/slice_both/letters')
+  t.assert_equal 'HTTP/1.1 200 OK', line
+  t.assert_equal 'ran', fields['x-header-filter']
+  t.assert_equal FRAMING_UPPER, body
+  _line, fields, body = framing_first(t, 'GET', '/slice_both/letters', "Accept-Encoding: gzip\r\n")
+  t.assert_equal 'gzip', fields['content-encoding']
+  t.assert_equal '1f8b', body.unpack('H4')[0]
+end
+
+# The parts before the range are not there for the body filter, which needs
+# the whole body: the range is refused, as nginx refuses one past the end.
+t.assert('response framing', 'a range after the first part of a response in parts through a body filter') do
+  ["Range: bytes=12-\r\n", "Range: bytes=25-25\r\n"].each do |headers|
+    [framing_first(t, 'GET', '/slice/letters', headers), framing_next_through_front(t, '/slice/letters', headers)].each do |line, fields, _body|
+      t.assert_equal 'HTTP/1.1 416 Requested Range Not Satisfiable', line
+      t.assert_equal 'bytes */27', fields['content-range']
+    end
+  end
+  line, _fields, _body = framing_first(t, 'HEAD', '/slice/letters', "Range: bytes=12-\r\n")
+  t.assert_equal 'HTTP/1.1 416 Requested Range Not Satisfiable', line
+  # an access handler that removes the header
+  line, _fields, body = framing_first(t, 'GET', '/slice_without_range/letters', "Range: bytes=12-\r\n")
+  t.assert_equal 'HTTP/1.1 200 OK', line
+  t.assert_equal FRAMING_UPPER, body
+end
+
+t.assert('response framing', 'a range of a response in parts through a header filter alone') do
+  line, fields, body = framing_first(t, 'GET', '/slice_header_filter/letters', "Range: bytes=8-21\r\n")
+  t.assert_equal 'HTTP/1.1 206 Partial Content', line
+  t.assert_equal 'bytes 8-21/27', fields['content-range']
+  t.assert_equal 'ran', fields['x-header-filter']
+  t.assert_equal 'ijklmnopqrstuv', body
+end
+
+# No body, and no length that the body filter would change.
+t.assert('response framing', 'a response in parts without a body through a body filter') do
+  [framing_first(t, 'HEAD', '/slice/letters'), framing_next_through_front(t, '/slice/letters', '', 'HEAD')].each do |line, fields, _body|
+    t.assert_equal 'HTTP/1.1 200 OK', line
+    t.assert_equal nil, fields['content-length']
+    t.assert_equal nil, fields['transfer-encoding']
+  end
+  ['/slice/letters', '/slice_both/letters', '/slice_one/letters'].each do |path|
+    line, _fields, _body = framing_first(t, 'GET', path, "If-None-Match: *\r\n")
+    t.assert_equal 'HTTP/1.1 304 Not Modified', line
+  end
+end
+
+t.assert('response framing', 'parts that arrive in pieces') do
+  line, _fields, body = framing_first(t, 'GET', '/slice_parts/parts')
+  t.assert_equal 'HTTP/1.1 200 OK', line
+  t.assert_equal '0123456789ABCDEFGHIJABCDEFGHIJ!', body
+end
+
+# A part that does not come, or not to its end: the body filter does not get
+# the whole body, and the connection closes without a response.
+['/slice_parts/parts_short', '/slice_parts/parts_less', '/slice_parts/parts_error'].each do |path|
+  t.assert('response framing', "#{path}, a response in parts without one of them") do
+    status, ms, raw, _methods = framing_exchange(['GET', path, ''])
+    t.assert_true ['EOF', 'RESET'].include?(status), status
+    t.assert_equal '', raw
+    t.assert_true ms < 10000, "#{ms} ms"
+  end
+end
+
 t.report
