@@ -665,6 +665,33 @@ static void ngx_mrb_forget_user(ngx_http_request_t *r, ngx_table_elt_t **field)
   }
 }
 
+/* The credentials that the client sent, as nginx keeps them for auth_basic and
+ * $remote_user: the header, and the user and the password that nginx decodes
+ * from it once. */
+typedef struct {
+  ngx_table_elt_t *authorization;
+  ngx_str_t user;
+  ngx_str_t passwd;
+} ngx_mrb_credentials_t;
+
+static void ngx_mrb_credentials_save(ngx_http_request_t *r, ngx_mrb_credentials_t *client)
+{
+  client->authorization = r->headers_in.authorization;
+  client->user = r->headers_in.user;
+  client->passwd = r->headers_in.passwd;
+}
+
+/* Called after a script assigned a value to Authorization. The value is for an
+ * upstream: nginx goes on to check the credentials of the client, so that no
+ * client gets in with those of the script. The header of the client is out of
+ * the list, and stays in its place. */
+static void ngx_mrb_credentials_restore(ngx_http_request_t *r, ngx_mrb_credentials_t *client)
+{
+  r->headers_in.authorization = client->authorization;
+  r->headers_in.user = client->user;
+  r->headers_in.passwd = client->passwd;
+}
+
 /*
  * Removes element i of part from the list; prev is the part before part, or
  * NULL for the first part.
@@ -1055,6 +1082,7 @@ static mrb_value ngx_mrb_headers_set(mrb_state *mrb, mrb_value self, ngx_uint_t 
   ngx_list_t *headers;
   ngx_table_elt_t *h, **elt, **in_field;
   ngx_mrb_header_field_t field;
+  ngx_mrb_credentials_t client;
   ngx_array_t *values;
   ngx_str_t n, key, *v;
   ngx_uint_t i, hash;
@@ -1149,12 +1177,17 @@ static mrb_value ngx_mrb_headers_set(mrb_state *mrb, mrb_value self, ngx_uint_t 
     }
   }
 
+  ngx_mrb_credentials_save(r, &client);
   if (ngx_mrb_headers_remove(r, headers, &key, field) != NGX_OK) {
     mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");
   }
 
   /* The field of a request header is empty now. */
   in_field = out ? NULL : ngx_mrb_header_in_field(r, &key);
+  if (in_field == &r->headers_in.authorization && values->nelts > 0) {
+    ngx_mrb_credentials_restore(r, &client);
+    in_field = NULL;
+  }
 
   v = values->elts;
   for (i = 0; i < values->nelts; i++) {
