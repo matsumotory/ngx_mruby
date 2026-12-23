@@ -308,8 +308,28 @@ class Nginx
     # Nginx::Request#body_json and kept in Nginx::Request#store, so that every
     # handler of the request, after an internal redirect too, gets the same
     # object. The location needs mruby_enable_read_request_body on.
+    #
+    # A server that does not tell the case of names apart takes "Name" for
+    # "name", and would read another request than the one that the parts
+    # decided about. The parts therefore refuse a body in which a name that
+    # they read also appears in another case, as they refuse a repeated name.
     class Request
-      attr_reader :id, :rpc_method, :name, :protocol_version, :client_name, :client_version, :cursor
+      # The names that the parts read in each request, each group with one pass
+      # over its object. body_json_members refuses a body that has one of them
+      # twice or also in another case.
+      TOP = [[].freeze, %w[jsonrpc id method].freeze].freeze
+      PARAMS = %w[params].freeze
+      PARAM_NAMES = %w[cursor inputResponses requestState].freeze
+      # NAMED_METHODS, with the name or the URI that the client mirrors
+      NAMED_PARAMS = {
+        'tools/call' => (PARAM_NAMES + ['name']).freeze,
+        'prompts/get' => (PARAM_NAMES + ['name']).freeze,
+        'resources/read' => (PARAM_NAMES + ['uri']).freeze,
+      }.freeze
+      META = [%w[params _meta].freeze,
+              %w[io.modelcontextprotocol/protocolVersion io.modelcontextprotocol/clientInfo progressToken].freeze].freeze
+
+      attr_reader :id, :rpc_method, :name, :protocol_version, :client_name, :client_version, :cursor, :progress_token
 
       # The request of the current HTTP request.
       def self.current
@@ -321,26 +341,19 @@ class Nginx
         r = Nginx::Request.new
         @error = nil
         begin
-          jsonrpc = r.body_json('jsonrpc')
-          @id = r.body_json('id')
-          @rpc_method = r.body_json('method')
+          jsonrpc, @id, @rpc_method = r.body_json_members(*TOP)
           if jsonrpc != '2.0' || !@rpc_method.is_a?(String) || !(@id.nil? || @id.is_a?(String) || @id.is_a?(Integer))
             @error = [INVALID_REQUEST, 'Invalid Request']
             @id = nil unless @id.is_a?(String) || @id.is_a?(Integer)
             return
           end
-          @name = r.body_json('params', @rpc_method == 'resources/read' ? 'uri' : 'name') if NAMED_METHODS.include?(@rpc_method)
-          meta = r.body_json('params', '_meta')
-          if meta.is_a?(Hash)
-            @protocol_version = meta['io.modelcontextprotocol/protocolVersion']
-            info = meta['io.modelcontextprotocol/clientInfo']
-            if info.is_a?(Hash)
-              @client_name = info['name'].to_s if info['name'].is_a?(String)
-              @client_version = info['version'].to_s if info['version'].is_a?(String)
-            end
+          @cursor, responses, state, @name = r.body_json_members(PARAMS, NAMED_PARAMS[@rpc_method] || PARAM_NAMES)
+          @retry = !responses.nil? || !state.nil?
+          @protocol_version, info, @progress_token = r.body_json_members(*META)
+          if info.is_a?(Hash)
+            @client_name = info['name'].to_s if info['name'].is_a?(String)
+            @client_version = info['version'].to_s if info['version'].is_a?(String)
           end
-          @cursor = r.body_json('params', 'cursor')
-          @retry = !r.body_json('params', 'inputResponses').nil? || !r.body_json('params', 'requestState').nil?
         rescue Nginx::JSONError
           @error = [PARSE_ERROR, 'Parse error']
           @id = nil
@@ -362,7 +375,7 @@ class Nginx
       # needed.
       def arguments
         unless @arguments_read
-          @arguments = Nginx::Request.new.body_json('params', 'arguments')
+          @arguments = Nginx::Request.new.body_json('params', 'arguments', reject_case_variants: true)
           @arguments_read = true
         end
         @arguments
@@ -371,7 +384,9 @@ class Nginx
       # Checks the request against the revisions in versions (an Array of
       # Strings) and returns true, or answers it with 400 and returns false:
       #
-      # - a body that is not JSON (-32700) or not a JSON-RPC request (-32600);
+      # - a body that is not JSON (-32700) or not a JSON-RPC request (-32600),
+      #   or that has a name that the parts read twice or in another case as
+      #   well (-32700);
       # - a protocol version (the header MCP-Protocol-Version, or without it
       #   the version in params._meta) that versions does not hold (-32022,
       #   with the supported versions); a request with neither is of revision
@@ -448,7 +463,8 @@ class Nginx
       # the path of a value under params of the JSON-RPC body (an Array, for
       # example ["arguments", "tenant"]). A source that the request does not
       # have passes; a header given twice, a value that is not a String, and
-      # a body whose path cannot be read are refused.
+      # a body whose path cannot be read, for example as a name of it appears
+      # in another case, are refused.
       def check_tenant(tenant, *sources)
         tenant = tenant.to_s
         r = Nginx::Request.new
@@ -460,7 +476,7 @@ class Nginx
                     given.is_a?(String) ? MCP::Request.decode(given) || false : given
                   when Array
                     begin
-                      r.body_json('params', *source)
+                      r.body_json('params', *source, reject_case_variants: true)
                     rescue Nginx::JSONError
                       false
                     end
@@ -734,6 +750,9 @@ class Nginx
     # goes away while nginx runs; a restart of nginx empties it.
     class Pin
       DEFINITION = %w[name title description icons inputSchema outputSchema annotations].freeze
+      # The most properties that lead to a mark: body_json reads its value with
+      # the path params, arguments and theirs, which has at most 32 names.
+      MARK_DEPTH_MAX = 30
       # The characters of a token of RFC 9110 besides letters and digits.
       TCHAR = '!#$%&\'*+-.^_`|~'.freeze
 
@@ -804,12 +823,15 @@ class Nginx
         return true unless version.is_a?(String) && version >= PROTOCOL_VERSION
 
         r = Nginx::Request.new
-        arguments = request.arguments
+        headers = r.headers_in
         marks.each do |name, path|
-          value = arguments
-          path.each { |key| value = value.is_a?(Hash) ? value[key] : nil }
-          header = r.headers_in['Mcp-Param-' + name]
           what = 'the header Mcp-Param-' + name
+          begin
+            value = r.body_json('params', 'arguments', *path, reject_case_variants: true)
+          rescue Nginx::JSONError
+            return mismatch(what + ' has a value in the body that cannot be read')
+          end
+          header = headers['Mcp-Param-' + name]
           return mismatch(what + ' appears more than once') if header.is_a?(Array)
           if value.nil?
             return mismatch(what + ' has no value in the body') unless header.nil?
@@ -913,10 +935,11 @@ class Nginx
       # The x-mcp-header marks of an inputSchema: the name of each to the
       # path of its property, reached through properties only, as the
       # specification allows; nil when a mark is not valid: not a token of
-      # RFC 9110, the same as another mark in another case, or on a property
+      # RFC 9110, the same as another mark in another case, on a property
       # whose type names another type than integer, string, boolean and
       # null (a property without a type is accepted; a call whose value is
-      # not of those types then gets -32020).
+      # not of those types then gets -32020), or more than MARK_DEPTH_MAX
+      # properties deep.
       def self.marks(schema, path, out)
         properties = schema.is_a?(Hash) ? schema['properties'] : nil
         return out unless properties.is_a?(Hash)
@@ -927,7 +950,7 @@ class Nginx
           if property.key?('x-mcp-header')
             mark = property['x-mcp-header']
             return nil unless mark.is_a?(String) && !mark.empty? && Pin.token?(mark)
-            return nil unless Pin.primitive?(property['type'])
+            return nil unless Pin.primitive?(property['type']) && path.size < MARK_DEPTH_MAX
             return nil if out.keys.any? { |m| m.downcase == mark.downcase }
 
             out[mark] = path + [key]
