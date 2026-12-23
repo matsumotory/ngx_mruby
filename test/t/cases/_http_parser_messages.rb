@@ -9,6 +9,17 @@ rescue => e
   "#{e.class}: #{e.message}"
 end
 
+# The time that parse_response takes for a chunked response whose first
+# chunk has size bytes, and count chunks of one byte follow.
+def http_chunks_time(size, count)
+  response = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n#{size.to_s(16)}\r\n#{'a' * size}\r\n" + "1\r\na\r\n" * count + "0\r\n\r\n"
+  (1..2).map do
+    start = Time.now.to_f
+    HTTP::Parser.new.parse_response(response)
+    Time.now.to_f - start
+  end.min
+end
+
 value =
   case ARGV[0]
   when 'encode'
@@ -61,5 +72,15 @@ value =
     [done, r.status_code, r.body].inspect
   when 'execute-first'
     http_raised { HTTP::Parser.new.execute('hello') }
+  when 'chunks'
+    r = HTTP::Parser.new.parse_response("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n2\r\nde\r\n1\r\nf\r\n0\r\n\r\n")
+    # as well when the body is longer than half of the longest String
+    large = HTTP::Parser.new.parse_response("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" + 9_000_000.to_s(16) + "\r\n" + 'a' * 9_000_000 + "\r\n1\r\nb\r\n0\r\n\r\n")
+    [r.body, r.content_length, r.chunked?, large.body.size, large.body[-2, 2]].inspect
+  when 'many-chunks'
+    # A chunk that is appended does not copy the chunks before it: 500 of them
+    # after a large chunk take the time of the large chunk and of 500 others.
+    ratio = http_chunks_time(4_000_000, 500) / (http_chunks_time(4_000_000, 1) + http_chunks_time(10, 500))
+    ratio < 8 ? 'as fast after a large chunk' : "#{ratio} times as slow after a large chunk"
   end
 puts value

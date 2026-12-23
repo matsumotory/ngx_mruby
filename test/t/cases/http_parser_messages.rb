@@ -18,6 +18,8 @@ HTTP_PARSER_VALUES = {
   'execute' => '[12, [nil]]',
   'execute-kept' => '[5, 200, "hello"]',
   'execute-first' => 'ArgumentError: no message to continue',
+  'chunks' => '["abcdef", 6, true, 9000001, "ab"]',
+  'many-chunks' => 'as fast after a large chunk',
 }.freeze
 
 HTTP_PARSER_VALUES.each do |check, value|
