@@ -43,6 +43,18 @@ export function unreleasedNote(version, tags) {
   return { version, stable: newestStableTag(tags), prerelease: newestPrereleaseTag(tags.filter((t) => t.startsWith(`${version}-`))) };
 }
 
+// Whether the request of a page of the release notes asks to move to the
+// version of that page (page-actions.mjs): the newest stable release, v3.0.0
+// until it has its tag, and the guide for the move to v3. Every other page
+// asks for a newer version, because a release that a newer one replaced can
+// have a published vulnerability. `tags` are those of the lines that the
+// documentation covers.
+export function namesMoveTarget(route, tags) {
+  if (/^(ja\/)?releases\/migration$/.test(route)) return true;
+  const version = noteVersion(route);
+  return version !== null && (version === newestStableTag(tags) || (version === 'v3.0.0' && !tags.includes(version)));
+}
+
 export function releaseUrl(tag) {
   return `${GITHUB_URL}/releases/tag/${tag}`;
 }

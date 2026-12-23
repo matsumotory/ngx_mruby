@@ -6,8 +6,9 @@
 //   alpha 0 is the minified `transparent`;
 // - no hex color in site/src/ outside src/styles/tokens.css (site/DESIGN.md, "Color and typography");
 // - no text-wrap: pretty or balance (site/DESIGN.md, "Color and typography");
-// - word-break: keep-all or auto-phrase only for the h2 of Japanese pages
-//   and the labels of diagrams (site/DESIGN.md, "Color and typography");
+// - word-break: keep-all or auto-phrase only for the h2 of Japanese pages,
+//   the labels of diagrams and the prompt that a page hands to an agent
+//   (site/DESIGN.md, "Color and typography");
 // - no word-break: break-all, which breaks a name between any two letters
 //   (CSS Text 3, 5.1): a Latin name inside Japanese text is a word
 //   (site/DESIGN.md, "Code, identifiers and lists that read the same on a phone");
@@ -127,8 +128,8 @@ function main() {
       }
       if (/^text-wrap(-style)?$/.test(d.prop) && /\b(pretty|balance)\b/.test(d.value)) report('text-wrap pretty or balance (site/DESIGN.md, "Color and typography")');
       if (d.prop === 'word-break' && /keep-all|auto-phrase/.test(d.value)) {
-        const ok = sel.split(',').every((s) => /\[lang=["']?ja["']?\][^,]*\bh2\b/.test(s) || /\.diagram-(label|note)\b/.test(s));
-        if (!ok) report(`${d.value} outside the h2 of Japanese pages and diagram labels (site/DESIGN.md, "Color and typography")`);
+        const ok = sel.split(',').every((s) => /\[lang=["']?ja["']?\][^,]*\bh2\b/.test(s) || /\.diagram-(label|note)\b/.test(s) || /^\s*\.action-text(?![\w-])[^,\s]*:lang\(ja\)$/.test(s));
+        if (!ok) report(`${d.value} outside the h2 of Japanese pages, diagram labels and the shown prompt (site/DESIGN.md, "Color and typography")`);
       }
       if (d.prop === 'word-break' && /break-all/.test(d.value)) report('word-break: break-all, which breaks a name inside a word (site/DESIGN.md, "Code, identifiers and lists that read the same on a phone")');
       if (d.prop === 'transition' || d.prop === 'transition-property') {

@@ -318,7 +318,9 @@ such text differently (`check-css.mjs` fails on either in the built CSS,
 and `check-styles.mjs` on the computed style of English blocks). The h2 of
 Japanese pages carry `<wbr>` at their phrase boundaries in the source and
 break only there (`word-break: keep-all`); `keep-all` and `auto-phrase`
-apply only to those h2 and to diagram labels (`check-css.mjs`), and no
+apply only to those h2, to diagram labels and to the prompt that a page
+shows ([Handing a page to an agent](#handing-a-page-to-an-agent);
+`check-css.mjs`), and no
 `<title>`, h1, sidebar or table-of-contents entry or heading `id` under
 `/ja/` holds the text `wbr` (`check-japanese.mjs`).
 Home titles may take two lines on desktop and three on phones (one more in English); documentation
@@ -401,7 +403,7 @@ to the same page in the other language, and `/` answers in English whatever the
 browser's language (`check-language-links.mjs`). The version link to the other version's documentation is in the
 footer, not in the header or the menu (`check-project-badges.mjs`). The
 `/v2/` index pages carry a strip of development-practice badges below the
-title: the workflows that test and check the branch that the page
+title and its row for agents: the workflows that test and check the branch that the page
 describes, OpenSSF Best Practices and the license. The home pages carry
 the CI line of [Reading order](#reading-order) instead, and name the newest
 stable release with a text link in the hero's status line
@@ -434,7 +436,8 @@ in the Markdown exports and `llms-full.txt`; `llms.txt` names the release
 line and links to its own version/language documents. These files reuse
 canonical content and source metadata. The llms text files include a UTF-8
 BOM so Japanese stays readable when a static host omits its charset. HTML discovery links are in the head,
-so they do not add controls or interrupt the visible reading order.
+so they do not add controls or interrupt the visible reading order; the
+one visible entry is the row of [Handing a page to an agent](#handing-a-page-to-an-agent).
 
 Code is real text, with a filename/language title and a copy button. It
 soft-wraps at token boundaries with a hanging indent; copied bytes remain
@@ -467,6 +470,74 @@ result titles and excerpts wrap inside the dialog, including on mobile;
 the header control's single-line label must not affect the results. The
 mobile input leaves room for the cancel label in each language, including
 the focus outline.
+
+### Handing a page to an agent
+
+Adopted on 2026-12-24. The documentation is long, and an agent reads it
+for the person who came to the page. One row directly below the title of
+every page made from a Markdown source hands the page over, in both
+versions and both languages, the release notes and the reference included:
+a reader finds the same controls in the same place on every page. The home
+pages and the not-found page have no Markdown of their own and no such row.
+
+From the left, the row holds:
+
+1. **Copy prompt** (プロンプトをコピー), the one control with a border. It
+   copies a request that names the page's Markdown and the `llms.txt` of
+   its version and language, and shows the copied text over the page below
+   the row, so that nobody pastes a text unseen.
+2. **Copy page** (ページをコピー), which copies the page's Markdown file
+   byte for byte. It fetches the file when it is pressed, so a long page
+   costs nothing before.
+3. **Open in Claude Code** and **Open in Codex** (Claude Codeで開く,
+   Codexで開く), links that put the same request into the input box of the
+   app, where the reader sends it. They are for computers and leave the
+   row at 640px and below.
+
+The row has no explanation and no heading. It uses the navigation size, 44px
+targets, 12px below the title and 36px above the text; the text controls
+are muted and underlined like links in prose. The pressed control says what
+happened in its own label, in a box of the same size, and a status message
+says it to screen readers: コピーしました (Copied) for two seconds, コピー中
+(Copying) when the Markdown takes longer than 0.4 seconds, and コピー失敗
+(Failed) while the text to copy by hand is shown. That text is the
+request or the Markdown, selected, when the browser refuses the clipboard,
+and the URL of the Markdown when the file cannot be fetched. Nothing else
+on the page moves, also at 200% text. The last press counts: it ends the
+request of an earlier one. Escape, a click elsewhere or moving the focus on
+closes the shown text. Without JavaScript the two copy controls give way to
+a link to the Markdown, before the first paint. The row is not printed.
+
+There are four requests, by the task that the page serves: run ngx_mruby,
+configure nginx, move to a version, and everything else
+(`promptKind` in `site/scripts/lib/page-actions.mjs`; a page of a new group
+stops the build until it has one). Each asks the reader for the goal or
+the decisions, and asks the agent to show its work before it runs or changes
+anything. What to ask for is in the request; the Markdown holds facts and
+steps only, never an instruction to the agent that reads it.
+
+The request to move asks for "this version" (この版) only on the notes of the
+newest stable release, on those of v3.0.0 until it has its tag, and on the
+guide for the move to v3. The other release notes ask for "a newer version"
+(新しい版), because a release that a newer one replaced can have a published
+vulnerability. On `/v2/` the newest release is that of v2. The build reads
+the git tags, so the wording follows a release (`namesMoveTarget` in
+`site/scripts/lib/release-notes.mjs`).
+
+Names of other companies' products are plain text, in the wording that
+says what the link does. No logo, no color or type of theirs, and nothing
+that reads as a partnership. A link that opens an app uses a form that its
+maker documents, and only when that documentation says that the link fills
+the input box, not that it sends the text; the comment in
+`page-actions.mjs` names the pages read.
+
+`check-page-actions.mjs` checks every page: the row, its request, its links
+and the files they name in the built HTML, and in Chromium the exact text
+that each button puts on the clipboard. It compares the release notes that
+say "this version" with the git tags. On five pages, in both patterns, it
+also checks the keyboard, the layout at 100% and 200% text, a refused
+clipboard, a Markdown file that is slow or missing, the printed page and
+the page without JavaScript.
 
 <a id="reading-the-planned-use-cases"></a>
 

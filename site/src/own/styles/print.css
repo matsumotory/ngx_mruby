@@ -2,8 +2,9 @@
 @media print {
 
 	/* Utility classes for controlling element visibility when printing. */
+	/* Hidden whatever display the component's own styles give it. */
 	.print\:hidden {
-		display: none;
+		display: none !important;
 	}
 	.print\:flex {
 		display: flex;
