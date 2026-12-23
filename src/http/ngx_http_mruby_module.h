@@ -151,7 +151,9 @@ typedef struct ngx_http_mruby_main_conf_t {
    * anywhere: uses[kind][form] is 1 once a directive of that kind and form
    * has set its code (ngx_http_mruby_handler_directive), and
    * uses[NGX_HTTP_MRUBY_CODE_CONTENT][NGX_MRB_CODE_TYPE_FILE] once
-   * mruby_add_handler is on anywhere (ngx_http_mruby_add_handler_directive).
+   * mruby_add_handler is on anywhere (ngx_http_mruby_add_handler_directive),
+   * and that of an inline rewrite handler once mruby_set or mruby_set_code
+   * has set its code (ngx_http_mruby_set_inner).
    * Postconfiguration adds only the phase handlers and the output filters
    * that are used (ngx_http_mruby_init, ngx_http_mruby_handler_init), and
    * always the header filter.

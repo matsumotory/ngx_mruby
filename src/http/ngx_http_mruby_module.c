@@ -1764,6 +1764,10 @@ static char *ngx_http_mruby_set_inner(ngx_conf_t *cf, ngx_command_t *cmd, void *
     return NGX_CONF_ERROR;
   }
 
+  // nginx can select another location after Nginx::Request#uri= in this code
+  // (ngx_http_mruby_location_selected)
+  mmcf->uses[NGX_HTTP_MRUBY_CODE_REWRITE][NGX_MRB_CODE_TYPE_STRING] = 1;
+
   code = ngx_list_push(mlcf->set_code_list);
   *code = filter_data->code;
   filter.data = filter_data;
@@ -1845,6 +1849,24 @@ static ngx_int_t ngx_http_mruby_run_add_handler(ngx_http_request_t *r, ngx_mrb_s
 }
 
 /*
+ * The rewrite handlers call this before anything else, also in a location
+ * without a rewrite handler of its own, and before the other modules of the
+ * phase. When Nginx::Request#uri= has cleared r->valid_location
+ * (ngx_mrb_request_uri_check_location) and "rewrite ... last" has made nginx
+ * select another location since, the URI begins with the name of the new
+ * location, and nginx maps it there as any other.
+ */
+static ngx_inline void ngx_http_mruby_location_selected(ngx_http_request_t *r)
+{
+  ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
+
+  if (ctx != NULL && ctx->uri_outside_location && ctx->uri_outside_changes != r->uri_changes) {
+    ctx->uri_outside_location = 0;
+    r->valid_location = 1;
+  }
+}
+
+/*
  * The body of the phase handlers of NGX_HTTP_MRUBY_CODE_TABLE, which call it
  * with constants: the kind of the row (index for the code of the location,
  * and kind for ngx_mrb_run), the form of the handler and the name of the row
@@ -1855,7 +1877,8 @@ static ngx_int_t ngx_http_mruby_run_add_handler(ngx_http_request_t *r, ngx_mrb_s
  * (ngx_http_mruby_run_log_handler). A handler of a location without its
  * code returns before it reads anything else, as the handlers written out
  * before the table did: the callgrind comparison counts these returns in
- * every request.
+ * every request. Only a rewrite handler looks at the location of the URI first
+ * (ngx_http_mruby_location_selected).
  */
 static ngx_inline ngx_int_t ngx_http_mruby_phase_handler(ngx_http_request_t *r, ngx_uint_t index, code_type_t form,
                                                          ngx_http_mruby_handler_kind_t kind, const char *name)
@@ -1870,6 +1893,10 @@ static ngx_inline ngx_int_t ngx_http_mruby_phase_handler(ngx_http_request_t *r, 
 
   if (kind == NGX_HTTP_MRUBY_HANDLER_CONTENT && form == NGX_MRB_CODE_TYPE_FILE && mlcf->add_handler) {
     return ngx_http_mruby_run_add_handler(r, mmcf->state);
+  }
+
+  if (kind == NGX_HTTP_MRUBY_HANDLER_REWRITE) {
+    ngx_http_mruby_location_selected(r);
   }
 
   code = mlcf->code[index][form];
