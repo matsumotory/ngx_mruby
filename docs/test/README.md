@@ -2047,14 +2047,12 @@ rm -rf "$D" && mkdir -p "$D" && git archive HEAD | tar -x -C "$D"
 docker run --rm -v "$D:$D" -w "$D" ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive xargs -a test/nginx-tests/packages.txt apt-get -qq install -y --no-install-recommends >/dev/null && useradd -m nt && chown -R nt "$PWD" && su nt -c "NGX_MRUBY_COMMIT='"$(git rev-parse HEAD)"' sh test/nginx-tests/run.sh"'
 ```
 
-A first run builds mruby, and nginx three times: `run.sh` took 7 minutes 25
-seconds on CI's runner. A later run in the same copy reuses mruby and the
-build without ngx_mruby (while its nginx version and options stay the same,
-`build_nginxtests/plain/build_stamp`); nginx with ngx_mruby is built each
-time. Four such runs in a row took 4 minutes 58 seconds to 5 minutes 16
-seconds each in an `ubuntu:22.04` container on linux/arm64 with 3 CPUs.
-In one checkout, `run.sh` and `test.sh` build into the same `build/`, so
-do not run them there at the same time.
+A first run builds mruby, and nginx three times: `run.sh` took 6 minutes 56
+seconds to 7 minutes 35 seconds on CI's runner. A later run in the same copy
+reuses mruby and the build without ngx_mruby (while its nginx version and
+options stay the same, `build_nginxtests/plain/build_stamp`); nginx with
+ngx_mruby is built each time. In one checkout, `run.sh` and `test.sh` build
+into the same `build/`, so do not run them there at the same time.
 
 The test files start nginx on ports from 8000 to 8999 that they lock, so
 they run in parallel: three times as many as the CPUs that `run.sh` may use,
@@ -2075,7 +2073,7 @@ runs. A file that differs again is a finding. A file that does not is no
 finding, but it stays visible, because a defect can show only now and then
 as well: `summary.md` lists it with the results of both times, and in CI it
 is a warning. When more than 10 files differ in a comparison, none of them
-is repeated.
+is repeated, and each is a finding.
 
 Environment variables: `NGINX_TESTS_OUT` (the output directory, by default
 `build_nginxtests`), `NGINX_TESTS_SRC` (a checkout of nginx-tests at the
@@ -2185,13 +2183,14 @@ in every run does not fail it. `ci-ok` does not need it (see [Required status
 check](#required-status-check)), and the CI run of a ready pull request does
 not include it.
 
-On the runner, the job took 7 minutes 53 seconds in the run of 2026-12-23
-that [Results of nginx-tests](#results-of-nginx-tests) lists: 23 seconds for
-the packages, 2 minutes 37 seconds for the builds, and 92, 94 and 101 seconds
-for the three runs. The nightly run of 2026-12-22 made two runs, without the
-modules of `NGINX_MODULES`, and took 9 minutes 4 seconds. The job became
-shorter although it runs more, because 12 test files run at a time instead of
-4: a run took 179 seconds then.
+On the runner, the job took 7 minutes 38 seconds, 7 minutes 56 seconds and
+9 minutes 19 seconds from its start to its end in three runs of 2026-12-23:
+2 minutes 21 seconds to 2 minutes 45 seconds for the builds, 90 to 101
+seconds for each of the three runs of the suite, and 23 to 28 seconds for the
+packages, but 1 minute 33 seconds in the longest job. The nightly run of
+2026-12-22 made two runs of the suite, without the modules of `NGINX_MODULES`,
+and took 9 minutes 4 seconds: 4 test files ran at a time instead of 12, and a
+run took 179 seconds.
 
 ### Results of nginx-tests
 
@@ -2204,7 +2203,7 @@ OpenSSL 3.0.2 and perl 5.34, on `ubuntu-22.04` (x86_64) in CI and in an
 |---|---|---|---|---|---|---|
 | Before, CI ([run 51148933764](https://github.com/matsumotory/ngx_mruby/actions/runs/51148933764), 2026-12-22) | with and without ngx_mruby, the same | 511 | 353 | 1 | 157 | 5297 |
 | Before, container (`264f26de0`) | with and without ngx_mruby, the same | 511 | 352 | 1 | 158 | 5294 |
-| After, CI ([run 51280694919](https://github.com/matsumotory/ngx_mruby/actions/runs/51280694919), 2026-12-23) | `plain` and `mruby`, the same | 511 | 493 | 3 | 15 | 7513 |
+| After, CI ([run 51356631459](https://github.com/matsumotory/ngx_mruby/actions/runs/51356631459), 2026-12-23) | `plain` and `mruby`, the same | 511 | 493 | 3 | 15 | 7513 |
 | | `code` | 511 | 487 | 9 | 15 | 7513 |
 | After, container (2026-12-23) | `plain` and `mruby`, the same | 511 | 492 | 3 | 16 | 7510 |
 | | `code` | 511 | 486 | 9 | 16 | 7510 |
