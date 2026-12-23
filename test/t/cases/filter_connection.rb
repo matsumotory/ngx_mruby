@@ -162,7 +162,7 @@ t.assert('ngx_mruby - Connection#remote_port', 'is the source port of the client
 end
 
 # On a listener with proxy_protocol, Connection#remote_ip and #local_ip keep
-# the TCP peer addresses (no realip module), and the addresses from the PROXY
+# the TCP peer addresses (no set_real_ip_from), and the addresses from the PROXY
 # header are visible through Nginx::Var.
 t.assert('ngx_mruby - Connection with proxy_protocol', 'PROXY v1 TCP4') do
   t.assert_equal '127.0.0.1|127.0.0.1|18113|"192.0.2.10"|"40000"|"192.0.2.20"|"8443"', connection_client('pp_v1_tcp4')

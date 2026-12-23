@@ -40,8 +40,10 @@ escape_spaces() {
 }
 # The tests use these modules of nginx besides the default ones:
 # http_auth_request lets a test run a phase handler of nginx that waits for a
-# subrequest after an mruby handler (test/t/cases/request_body_later.rb).
-NGINX_DEFAULT_OPT="--with-debug --with-http_stub_status_module --with-http_ssl_module --with-http_auth_request_module --with-cc-opt=`escape_spaces "$NGINX_CC_OPT"`"
+# subrequest after an mruby handler (test/t/cases/request_body_later.rb), and
+# http_realip changes the address of the client between two of them
+# (test/t/cases/client_address.rb).
+NGINX_DEFAULT_OPT="--with-debug --with-http_stub_status_module --with-http_ssl_module --with-http_auth_request_module --with-http_realip_module --with-cc-opt=`escape_spaces "$NGINX_CC_OPT"`"
 if [ -n "`escape_spaces "$NGINX_LD_OPT"`" ]; then
     NGINX_DEFAULT_OPT="$NGINX_DEFAULT_OPT --with-ld-opt=`escape_spaces "$NGINX_LD_OPT"`"
 fi
