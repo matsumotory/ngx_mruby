@@ -64,18 +64,23 @@ export function latestPrereleaseTag(repo) {
 
 // The versions that the commands of the guides and the examples install:
 // an image tag (3.0.0-rc.1-nginx1.31.11), a tag of git clone --branch, of
-// git checkout, of gh release download or of --source-ref, the URL of a
-// release asset or of an archive that wget or curl fetches, and the name of a
-// source tarball. A sentence about an earlier version, or a link to its tag,
-// is none of these forms. A command on two lines is not read.
+// git checkout or git switch, of gh release download or of --source-ref, the
+// URL of a release asset or of a tag archive (.tar.gz or .zip), and the name
+// of a source tarball. A sentence about an earlier version, or a link to its
+// tag, is none of these forms.
+//
+// Not read, so that no sentence is taken for a command: a command on two
+// lines; a tag after an option of git checkout or git switch that takes a
+// value, other than -b, -B and -c (and -C <dir> of git itself); and a tag of
+// gh release download after |, ;, & or a backquote.
 const VERSION = String.raw`(\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?)`;
 const COMMAND_VERSIONS = [
   String.raw`${VERSION}-nginx\d`,
   String.raw`(?:--branch[ =]|\s-b )["']?v${VERSION}`,
-  String.raw`git checkout (?:-\S+ )*["']?(?:tags/)?v${VERSION}`,
-  String.raw`gh release download\b[^|;&]*?\s["']?v${VERSION}`,
+  String.raw`git (?:-C [^\s\x60]+ )?(?:checkout|switch)(?: (?:-[bBc] [^\s\x60-][^\s\x60]*|-[^\s\x60]+))* ["']?(?:(?:refs/)?tags/)?v${VERSION}`,
+  String.raw`gh release download\b[^|;&\x60]*?\s["']?v${VERSION}`,
   String.raw`--source-ref[ =]["']?refs/tags/v${VERSION}`,
-  String.raw`(?:wget|curl)\b.*archive/refs/tags/v${VERSION}`,
+  String.raw`/archive/(?:refs/tags/)?v${VERSION}\.(?:tar\.gz|zip)`,
   String.raw`releases/download/v${VERSION}`,
   String.raw`ngx_mruby-${VERSION}`,
 ].map((source) => new RegExp(source, 'g'));

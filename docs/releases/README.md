@@ -360,8 +360,10 @@ compared. It is merged before the release.
 After the tag, `site/scripts/check-reference.mjs` (`npm run check` in
 `site/`) fails on a command of `README.md`, `docs/` or `examples/` that
 installs a v3 version older than the newest stable v3 tag, or, before the
-first stable v3 release, older than the newest v3 pre-release. A later
-pre-release does not replace the stable version in the guides.
+first stable v3 release, older than the newest v3 pre-release. A
+pre-release after a stable release does not replace the stable version in
+the guides: the check pull request of such a pre-release leaves their
+versions as they are.
 
 When nothing needs a correction, the session opens no pull request, since
 it would change no file. After the release, the session records the check

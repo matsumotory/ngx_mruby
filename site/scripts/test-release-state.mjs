@@ -92,8 +92,8 @@ assert.deepEqual(outdatedCommandVersions(commands, 'v3.0.0-rc.4').map((f) => f.v
 for (const line of ['ngx_mruby:3.0.0-rc.4-nginx1.31.11', 'ngx_mruby-3.0.0.tar.gz', 'git clone --branch v2.8.2 x', 'since v3.0.0-rc.1.', 'releases after `v3.0.0-alpha.5` publish images']) {
   assert.deepEqual(outdatedCommandVersions(line, 'v3.0.0-rc.4'), [], line);
 }
-// Quoted tags, git checkout, the options of gh release download before the
-// tag, and an archive that curl or wget fetches.
+// Quoted tags, git checkout and git switch, the options of gh release
+// download before the tag, and a tag archive whatever fetches it.
 for (const line of [
   'git clone --branch "v3.0.0-rc.1" x',
   "git clone -b 'v3.0.0-rc.1' x",
@@ -104,6 +104,16 @@ for (const line of [
   "gh release download --repo matsumotory/ngx_mruby -p 'ngx_mruby-*.tar.gz' v3.0.0-rc.1",
   "gh attestation verify x --source-ref 'refs/tags/v3.0.0-rc.1'",
   'curl -LO https://github.com/matsumotory/ngx_mruby/archive/refs/tags/v3.0.0-rc.1.tar.gz',
+  'ADD https://github.com/matsumotory/ngx_mruby/archive/refs/tags/v3.0.0-rc.1.tar.gz /src/',
+  'wget https://github.com/matsumotory/ngx_mruby/archive/v3.0.0-rc.1.tar.gz',
+  'https://github.com/matsumotory/ngx_mruby/archive/refs/tags/v3.0.0-rc.1.zip',
+  'git checkout -b my-branch v3.0.0-rc.1',
+  'git checkout -B v3-fix v3.0.0-rc.1',
+  'git checkout refs/tags/v3.0.0-rc.1',
+  'git switch --detach v3.0.0-rc.1',
+  'git switch -c my-branch v3.0.0-rc.1',
+  'git -C ngx_mruby checkout v3.0.0-rc.1',
+  'Run `git checkout v3.0.0-rc.1`.',
 ]) {
   assert.deepEqual(outdatedCommandVersions(line, 'v3.0.0-rc.4').map((f) => f.version), ['3.0.0-rc.1'], line);
 }
@@ -113,6 +123,10 @@ for (const line of [
   '[the source](https://github.com/matsumotory/ngx_mruby/tree/refs/tags/v3.0.0-rc.1) of that version',
   '`refs/tags/v3.0.0-rc.1` had no such check',
   'gh release download v3.0.0 -R matsumotory/ngx_mruby',
+  '`gh release download` gets the tarball of the releases since v3.0.0-alpha.6.',
+  '`git checkout` of a commit after v3.0.0-rc.1',
+  'git checkout -b my-branch origin/next since v3.0.0-rc.1',
+  'git switch next, which is newer than v3.0.0-rc.1',
 ]) {
   assert.deepEqual(outdatedCommandVersions(line, 'v3.0.0-rc.4'), [], line);
 }
