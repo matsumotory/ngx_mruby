@@ -532,8 +532,9 @@ ruleset stands in the way of the merge:
   after the merge is then the tree of that head, which the local runs
   tested. When the fixes of two advisories are merged one after the other,
   the head of the second pull request contains the head of the first.
-- The ruleset `protected-lines` requires `ci-ok` on `master` and `next`, and
-  lets repository admins bypass it for pull requests only. GitHub's page
+- The ruleset `protected-lines` requires `ci-ok` and one approval on
+  `master` and `next`, and lets repository admins bypass it for pull
+  requests only. GitHub's page
   says that the protection rules of the branch are not enforced for a merge
   from an advisory. The rule suites of this repository show that this
   ruleset is enforced all the same: for every such merge, the rule
@@ -578,6 +579,9 @@ ruleset stands in the way of the merge:
   directly, so the session does not leave it that way: when the merge is not
   made within the hour, the session restores the ruleset, and changes it
   again then.
+- After a merge into `master`, the session also updates `v2.x`, until v3 is
+  promoted (["Branches and pull requests"](../../AGENTS.md#branches-and-pull-requests)
+  in `AGENTS.md` has the command).
 - No CI run stands behind this merge. What stands for it is the local runs
   that the private pull request quotes: the suite with the static and with
   the dynamic module, the sanitizer build and valgrind
