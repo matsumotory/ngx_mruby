@@ -3376,10 +3376,15 @@ RETRY_TRY_BLOCK:
 
     CASE(OP_GETCONST, BB) {
 #ifndef MRB_NO_CONST_CACHE
-      mrb_sym sym = irep->syms[b];
-      uint32_t h = mrb_int_hash_func(mrb, ((intptr_t)irep) ^ sym) & (MRB_CONST_CACHE_SIZE-1);
-      struct mrb_const_cache_entry *cc = &mrb->const_cache[h];
-      if (cc->irep == irep && cc->sym == sym) {
+      /* One body can belong to procs of several classes (a `def` in a block
+         given to class_eval, a block in a method of a module), and the lookup
+         starts at the class of the proc, so the class is part of the key. The
+         operand stands for the symbol: it names the same one for the life of
+         the irep. */
+      struct RClass *cref = MRB_PROC_TARGET_CLASS(ci->proc);
+      uint32_t h = (uint32_t)((uintptr_t)irep >> 4) + b;
+      struct mrb_const_cache_entry *cc = &mrb->const_cache[h & (MRB_CONST_CACHE_SIZE-1)];
+      if (cc->irep == irep && cc->idx == b && cc->cref == cref) {
         regs[a] = cc->value;
         NEXT;
       }
@@ -3390,7 +3395,8 @@ RETRY_TRY_BLOCK:
         regs[a] = v;
 #ifndef MRB_NO_CONST_CACHE
         cc->irep = irep;
-        cc->sym = sym;
+        cc->cref = cref;
+        cc->idx = b;
         cc->value = v;
 #endif
       }

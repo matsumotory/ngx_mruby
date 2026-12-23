@@ -1533,10 +1533,32 @@ final_marking_phase(mrb_state *mrb, mrb_gc *gc)
   gc_mark_gray_list(mrb, gc);
 }
 
+#ifndef MRB_NO_CONST_CACHE
+/* Empty the entries of the constant cache whose class or value this sweep is
+   going to free. The cache roots neither, and the next object at the address
+   of the class would otherwise be taken for it. */
+static void
+const_cache_forget_dead(mrb_state *mrb, mrb_gc *gc)
+{
+  struct mrb_const_cache_entry *cc = mrb->const_cache;
+
+  for (int i=0; i<MRB_CONST_CACHE_SIZE; cc++,i++) {
+    if (!cc->irep) continue;
+    if ((cc->cref && is_dead(gc, (struct RBasic*)cc->cref)) ||
+        (!mrb_immediate_p(cc->value) && is_dead(gc, mrb_basic_ptr(cc->value)))) {
+      cc->irep = NULL;
+    }
+  }
+}
+#endif
+
 static void
 prepare_incremental_sweep(mrb_state *mrb, mrb_gc *gc)
 {
   //  mrb_assert(gc->gray_stack_top == 0);
+#ifndef MRB_NO_CONST_CACHE
+  const_cache_forget_dead(mrb, gc);
+#endif
   gc->state = MRB_GC_STATE_SWEEP;
   gc->sweeps = NULL;
   gc->live_after_mark = gc->live;

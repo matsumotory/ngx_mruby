@@ -103,9 +103,10 @@ GC_SOURCE = 'mruby/src/gc.c'
 
 # The constant lookups that miss mruby's constant cache: OP_GETCONST of
 # mruby/src/vm.c calls mrb_vm_const_get only when the entry of the cache for
-# its irep and symbol holds another constant. The cache has
+# the place of the lookup, its irep and the position of the symbol in it, holds
+# another constant or one of another class. The cache has
 # MRB_CONST_CACHE_SIZE (64) entries, indexed by a hash of the address of the
-# irep and the symbol, so two lookups that a request makes can share an
+# irep and that position, so two lookups that a request makes can share an
 # entry and then miss on every request, and whether they share one depends
 # on where the ireps were allocated. The same binary measured about 700 Ir
 # more per TCP session of stream_sleep in one CI run than in another (#766):

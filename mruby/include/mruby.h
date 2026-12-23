@@ -298,9 +298,14 @@ mrb_static_assert_powerof2(MRB_CONST_CACHE_SIZE);
 #endif
 
 #ifndef MRB_NO_CONST_CACHE
+/* What OP_GETCONST found: the constant that the operand `idx` of `irep` names,
+   read by a proc whose target class is `cref`. An entry with a NULL `irep` is
+   empty. The entry roots neither the class nor the value; the GC empties the
+   entries whose class or value it is about to free. */
 struct mrb_const_cache_entry {
   const struct mrb_irep *irep;
-  mrb_sym sym;
+  struct RClass *cref;
+  uint32_t idx;
   mrb_value value;
 };
 #endif
