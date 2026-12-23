@@ -579,12 +579,12 @@ static ngx_int_t ngx_http_mruby_init(ngx_conf_t *cf)
     return NGX_ERROR;
   }
 
-  // a body filter needs the header filter as well, which holds the header
-  // back until the body filter has made the body
-  if (ngx_http_mruby_uses(mmcf, NGX_HTTP_MRUBY_CODE_HEADER_FILTER) ||
-      ngx_http_mruby_uses(mmcf, NGX_HTTP_MRUBY_CODE_BODY_FILTER)) {
-    ngx_http_mruby_header_filter_init();
-  }
+  // The header filter runs the code of the mruby header filters, holds the
+  // header back until a body filter has made the body, and makes the
+  // Content-Length that any handler set through Nginx::Headers_out the one of
+  // the body (ngx_http_mruby_reconcile_content_length). Whether a script sets
+  // one is not known here, so the filter is always there.
+  ngx_http_mruby_header_filter_init();
   if (ngx_http_mruby_uses(mmcf, NGX_HTTP_MRUBY_CODE_BODY_FILTER)) {
     ngx_http_mruby_body_filter_init();
   }

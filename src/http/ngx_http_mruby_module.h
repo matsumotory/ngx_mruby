@@ -153,7 +153,8 @@ typedef struct ngx_http_mruby_main_conf_t {
    * uses[NGX_HTTP_MRUBY_CODE_CONTENT][NGX_MRB_CODE_TYPE_FILE] once
    * mruby_add_handler is on anywhere (ngx_http_mruby_add_handler_directive).
    * Postconfiguration adds only the phase handlers and the output filters
-   * that are used (ngx_http_mruby_init, ngx_http_mruby_handler_init).
+   * that are used (ngx_http_mruby_init, ngx_http_mruby_handler_init), and
+   * always the header filter.
    */
   ngx_flag_t uses[NGX_HTTP_MRUBY_CODES][NGX_MRB_CODE_FORMS];
   /*
