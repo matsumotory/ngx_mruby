@@ -670,11 +670,19 @@ class Nginx
       # window ends; nil for the count when the zone has no room for it.
       def count(dict, prefix, seconds, *parts)
         index, reset = MCP.window(seconds)
-        key = prefix + index.to_s + ':' + Digest::SHA256.hexdigest(parts.join("\0"))
-        [Nginx::SharedDict[dict].incr(key, 1, reset), reset]
+        [Nginx::SharedDict[dict].incr(count_key(prefix, index, parts), 1, reset), reset]
       rescue Nginx::SharedDict::FullError => e
         Nginx.log Nginx::LOG_ERR, "#{self.class}: the shared dictionary #{dict} is full (#{e.message})"
         [nil, reset]
+      end
+
+      # Removes the count of the window.
+      def uncount(dict, prefix, seconds, *parts)
+        Nginx::SharedDict[dict].delete(count_key(prefix, MCP.window(seconds)[0], parts))
+      end
+
+      def count_key(prefix, index, parts)
+        prefix + index.to_s + ':' + Digest::SHA256.hexdigest(parts.join("\0"))
       end
     end
 
@@ -683,6 +691,12 @@ class Nginx
     # `window` seconds, counted in the shared dictionary `dict`.
     class Limit
       include Counter
+
+      # The names of tools and methods that count apart for one principal in
+      # one window. The client chooses the names, also those of tools that the
+      # service does not have, so the names after these share one count: a
+      # principal takes the room of up to NAMES_MAX + 2 counts.
+      NAMES_MAX = 100
 
       def initialize(dict, limit, window, policy = 'mcp')
         raise ArgumentError, 'the limit must be an Integer of 0 or more' unless limit.is_a?(Integer) && limit >= 0
@@ -702,8 +716,17 @@ class Nginx
       # Counts the call and returns true, or answers 429 with RateLimit,
       # RateLimit-Policy and Retry-After and returns false above the limit.
       def check(principal, request)
+        principal = principal.to_s
         subject = request.tool_call? ? request.name.to_s : request.rpc_method.to_s
-        n, reset = count(@dict, 'mcp-limit:', @window, principal.to_s, subject)
+        n, reset = count(@dict, 'mcp-limit:', @window, principal, subject)
+        if n == 1
+          # the first call to this name in the window
+          names, = count(@dict, 'mcp-limit-names:', @window, principal)
+          if names.nil? || names > NAMES_MAX
+            uncount(@dict, 'mcp-limit:', @window, principal, subject)
+            n, reset = count(@dict, 'mcp-limit-rest:', @window, principal)
+          end
+        end
         # A call that cannot be counted is refused: the limit holds.
         if n.nil?
           return MCP.answer(503, SERVICE_UNAVAILABLE, 'The gateway cannot count the call', nil, { 'Retry-After' => reset.to_s })
