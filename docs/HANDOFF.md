@@ -4211,6 +4211,17 @@ constraints, with dates. Proposals are identified separately from adopted
 decisions. Conversation quotations and attribution are not a substitute for
 checking whether a decision fits the evidence and requirements.
 
+- **2026-12-24, a page of the documentation hands itself to an agent.**
+  Adopted: below the title of every page made from a Markdown source, in
+  both versions and languages, one row copies a request for an agent or the
+  page's Markdown, and opens the request in Claude Code or Codex; `llms.txt`
+  starts with three tasks (try or install, write a configuration, move from
+  v2). Rationale: the pages are long, and the exports for agents existed
+  without a visible entry. Scope and constraints: "Handing a page to an
+  agent" in `site/DESIGN.md`; no logo of another company, only link forms
+  that their makers document, and no instruction to an agent in the Markdown
+  itself. The documentation is not shortened. The home page is changed by a
+  pull request of its own.
 - **2026-12-23, one approval on `master` and `next`, and `v2.x` updated
   by administrators only.** Adopted: the ruleset `protected-lines` asks for
   one approval by someone other than the author and the last person who

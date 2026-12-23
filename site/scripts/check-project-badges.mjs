@@ -191,8 +191,8 @@ if (browserCheck) {
     const box = el => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; };
     const row = document.querySelector(rowSelector);
     // The element above the strip: the status line of the hero on / and
-    // /ja/, the heading on /v2/ and /v2/ja/.
-    const above = document.querySelector('.home-v3 .v3-status') ?? document.querySelector('h1#_top');
+    // /ja/, the row that hands the page to an agent on /v2/ and /v2/ja/.
+    const above = document.querySelector('.home-v3 .v3-status, page-actions');
     const release = document.querySelector('.stable-release-link');
     return {
       row: box(row),
@@ -256,10 +256,10 @@ if (browserCheck) {
               const external = m.images.filter(image => image.external);
               if (!failing) assert.ok(m.images.every(image => image.complete && image.naturalWidth > 0), `${label}: every badge decodes`);
               else assert.ok(external.every(image => image.naturalWidth === 0), `${label}: the external badges failed`);
-              assert.ok(Math.abs(m.row.left - m.above.left) < 1 && Math.abs(m.links[0].left - m.above.left) < 1, `${label}: the strip starts at ${m.row.left} and its first badge at ${m.links[0].left}, the preceding status or heading at ${m.above.left}`);
+              assert.ok(Math.abs(m.row.left - m.above.left) < 1 && Math.abs(m.links[0].left - m.above.left) < 1, `${label}: the strip starts at ${m.row.left} and its first badge at ${m.links[0].left}, the preceding status or row at ${m.above.left}`);
               const gap = m.row.top - m.above.bottom;
               // The compact home release group and the v2 badge strip both
-              // use space-4 (16px) after their preceding status or heading.
+              // use space-4 (16px) after their preceding status or row.
               assert.ok(Math.abs(gap - 16) < 1, `${label}: ${gap} px above the strip, expected 16`);
               const tops = [...new Set(m.links.map(link => Math.round(link.top)))];
               // A single CI link on the home page. The 2.x documentation

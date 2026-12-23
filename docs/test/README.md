@@ -4317,7 +4317,9 @@ quotes under "How was this tested". It runs:
    lines that it counts apart: those whose first visual line is only
    indentation, those at the cap of the indent and those inside a JSON
    token, and the narrowest room that a continued line leaves for its
-   text), `check-focus.mjs`, `check-language-links.mjs`,
+   text), `check-focus.mjs`, `check-page-actions.mjs --browser` (the
+   buttons under the title of every page of both versions copy exactly
+   their request and the page's Markdown), `check-language-links.mjs`,
    `check-lighthouse.mjs`, `check-project-badges.mjs --browser`,
    `check-search-identifiers.mjs`, `check-v2.mjs` with the search in
    Chromium, `test-read-only-browser.mjs`, `screenshots.mjs`,

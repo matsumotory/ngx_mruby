@@ -1013,8 +1013,8 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   exists, and `check-v2.mjs --no-browser`), then every browser check,
   which no CI job runs (`npm run check:browser`: the styles and the
   Japanese lines with `--ja-face noto` in Chromium and WebKit, the
-  interaction, code layout, focus, language link, Lighthouse, badge,
-  search, v2 and read-only checks, and the screenshots). It needs the
+  interaction, code layout, focus, page action, language link, Lighthouse,
+  badge, search, v2 and read-only checks, and the screenshots). It needs the
   browsers of "The site" below and takes several minutes; quote its last
   lines under "How was this tested".
 - The first full run takes a few minutes (it clones the third-party mrbgems from
@@ -1198,8 +1198,11 @@ npm run preview           # serves dist/ at http://localhost:4321/
   Markdown bodies to ignored `generated/markdown/`. `scripts/export-docs.mjs`
   adds version, channel, language, revision, source hash and canonical URLs
   after the HTML build, under `dist/markdown/` and `dist/docs-index.json`.
-  It also writes `llms.txt` (categorized Markdown links) and `llms-full.txt`
-  (complete page exports), at the version root and under `ja/`. The v2 build
+  It also writes `llms.txt` and `llms-full.txt`
+  (complete page exports), at the version root and under `ja/`. `llms.txt`
+  starts with three tasks (try or install, write a configuration, move from
+  v2; `TASKS` in `scripts/lib/llms.mjs`), each with its pages in reading
+  order, then lists every page, the release notes last. The v2 build
   writes independent files under `/v2/`. Development and unreleased-note
   status stay in the exported metadata; untranslated pages keep their
   English source and label. HTML links to its language/version index with
@@ -1217,6 +1220,11 @@ npm run preview           # serves dist/ at http://localhost:4321/
   source hashes, and checks per-version/fallback links. The generator tests
   verify identifier search, literal code and diagram provenance. Do not
   maintain separate agent prose or infer missing API contracts from v2.
+- The row under each page title (`src/components/PageActions.astro`) copies
+  a request for an agent or the page's Markdown ("Handing a page to an
+  agent" in `site/DESIGN.md`). The requests and the links are in
+  `scripts/lib/page-actions.mjs`; a page of a new group needs its kind in
+  `promptKind` there, or the build stops.
 - Pages: `scripts/sync-docs.mjs` writes the pages of `docs/` into
   `src/content/docs/` (gitignored), `docs/README.md` as `/docs/`; the home
   pages `/` and `/ja/` are the committed `src/content/docs/index.mdx` and
@@ -1370,6 +1378,14 @@ npm run preview           # serves dist/ at http://localhost:4321/
     release links and localized link names. It rejects obsolete traces
     and route switches, benchmark images and performance figures. It
     also checks the edge-control guides' links to the use-case ledger.
+  - `node scripts/check-page-actions.mjs [--dist DIR] [--browser]`: every
+    page of both versions and languages that has a Markdown source has the
+    row under its title, with the request of `scripts/lib/page-actions.mjs`
+    and links to its own Markdown, and every URL in the request is a file of
+    the built site; the home pages and `404.html` have none. Only the notes
+    of the newest stable release and of v3.0.0 before its tag, and the guide
+    for the move to v3, ask to move to "this version". `--browser` is
+    among the browser checks below;
   - `node scripts/check-samples.mjs [--repo DIR] [--dist DIR]`: every
     sample block of the pages names a case of `test/t/cases/` and files
     that exist, every use case of `docs/use_case/README.md` has a sample,
@@ -1474,6 +1490,12 @@ npm run preview           # serves dist/ at http://localhost:4321/
   - `node scripts/check-focus.mjs`: tabbing through each page in Chromium
     and WebKit (Option-Tab there), every focused element has a focus ring
     and the fixed header does not cover it;
+  - `node scripts/check-page-actions.mjs --browser`: on every page, in
+    Chromium, the buttons under the title put exactly the request and the
+    bytes of the page's Markdown on the clipboard; on five pages in both
+    patterns, the keyboard, the layout at 100% and 200% text, a refused
+    clipboard, a slow or missing Markdown file, the printed page and the
+    page without JavaScript;
   - `node scripts/check-language-links.mjs`: every language link leads to
     the same path in the other language and answers 200, and `/` with
     `Accept-Language: ja` answers in English without a redirect;
