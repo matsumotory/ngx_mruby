@@ -1,6 +1,6 @@
 # Handoff: the state of the work
 
-## State as of 2026-12-23 (09:10 JST)
+## State as of 2026-12-23 (10:10 JST)
 
 - Heads: `master` is `55bcd9fc0`, the merge of
   [#1045](https://github.com/matsumotory/ngx_mruby/pull/1045) (2026-12-23
@@ -215,9 +215,9 @@
   [#1052](https://github.com/matsumotory/ngx_mruby/pull/1052), which adds
   `Nginx::Signature::HTTPMessage` and `Nginx::Signature::WebBotAuth`, the
   third part of step 9(d) of the plan, with the guide on signed agents.
-  Before it, the merge of
-  [#1050](https://github.com/matsumotory/ngx_mruby/pull/1050), which adds
-  `Nginx::Signature::RemoteKeys`, the second part. Before it, `2ae9ccc9f`,
+  Before it, `7d1bd0e19`, the merge of
+  [#1050](https://github.com/matsumotory/ngx_mruby/pull/1050) (09:50 JST), which
+  adds `Nginx::Signature::RemoteKeys`, the second part. Before it, `2ae9ccc9f`,
   the merge of
   [#1051](https://github.com/matsumotory/ngx_mruby/pull/1051) (2026-12-23
   09:01 JST), which changes only the configurations of the case
