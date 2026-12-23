@@ -2145,15 +2145,20 @@ and leaves the checkout as it is:
 master behaves differently from the bundled mruby, each with the commit of
 mruby, what changed, and what the next update of `mruby/` decides: it is
 the list of those decisions. The expectations of the tests stay as they
-are. The run does not fail for a listed test, so that it fails only for
+are. A line is the file of tests as `test.sh` names it, `: `, and the line
+that the report prints for the test (`test/t/cases/name.rb: Fail: title
+[iso]`). The run does not fail for a listed test, so that it fails only for
 something new. It fails for a test that is not listed (`summary.md` has
 its line, with `Expected` and `Actual`), and when the output cannot
 account for what happened: the test nginx ended or did not exit with 0, a
 file of tests ended without its report or with another status than that of
-a failed test, or the suite did not run to its end. A listed test that did
+a failed test, the files that `test.sh` names as failed at the end are
+not as many as those that could be judged, or the suite did not run to its
+end. A listed test that did
 not fail is named in `summary.md` and does not fail the run: its line is
-removed. A line stands for the whole test, so another assertion of a
-listed test that begins to fail is not seen. To read a log again against a
+removed. A line stands for every test of that file with that title, and
+for the whole of it, so another assertion of a listed test that begins to
+fail is not seen. To read a log again against a
 changed list, without a build: `sh test/mruby-master/judge.sh
 build/mruby-master/test.log STATUS test/mruby-master/known.txt`, where
 `STATUS` is the content of `build/mruby-master/test.status`.
@@ -2186,7 +2191,10 @@ distribution, and on "Run workflow". GitHub runs a schedule only from the
 workflow file on `master`; as for [Proposals](#proposals), the job checks
 out `next` whichever branch the run comes from, the file is the same on
 both branches, and a change of the job is made in both (`gh workflow run
-mruby-master.yml --ref next`). It has one cell: a plain run of the static
+mruby-master.yml --ref next`). The step that runs the script has a time
+limit below that of the job, so that a run that hangs still writes the job
+summary and saves the logs, and a patch of `src/vm.c` that did not apply is
+a warning annotation of the run. It has one cell: a plain run of the static
 module, without a sanitizer or valgrind, because what differs from the
 runs of `test.yml` is meant to be mruby alone. No pull request runs it and
 `ci-ok` does not need it.

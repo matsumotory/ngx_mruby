@@ -16,7 +16,8 @@
 #               commit id (default master)
 #   MRUBY_REPO  the repository to fetch it from (default
 #               https://github.com/mruby/mruby)
-#   MRUBY_OUT   output directory (default build/mruby-master)
+#   MRUBY_OUT   output directory (default build/mruby-master); what is in
+#               it is replaced. Inside the checkout, only under build/.
 #
 # Output, in MRUBY_OUT:
 #   mruby-commit  the commit of mruby that was fetched
@@ -45,15 +46,28 @@ fi
 
 . ./nginx_version
 
-TOP=$(pwd)
+TOP=$(pwd -P)
 OUT=${MRUBY_OUT:-build/mruby-master}
 case "$OUT" in /*) ;; *) OUT="$TOP/$OUT" ;; esac
+# The script removes $OUT/mruby and $OUT/tree, so an output directory that is
+# the checkout, holds it, or is among its sources is refused. The path is
+# compared as the file system resolves it.
+mkdir -p "$OUT"
+OUT=$(cd "$OUT" && pwd -P)
+refuse() {
+    echo "run.sh: MRUBY_OUT ($OUT) has to be under build/ or outside the checkout" >&2
+    exit 4
+}
+case "$TOP/" in "${OUT%/}/"*) refuse ;; esac
+case "$OUT/" in
+    "$TOP/build/"*) ;;
+    "$TOP/"*) refuse ;;
+esac
 MRUBY_REPO=${MRUBY_REPO:-https://github.com/mruby/mruby}
 MRUBY_REF=${MRUBY_REF:-master}
 TREE="$OUT/tree"
 SRC="$OUT/mruby"
 
-mkdir -p "$OUT"
 rm -rf "$TREE" "$SRC" "$OUT/mruby-commit" "$OUT/summary.md" "$OUT/test.log" "$OUT/test.status" "$OUT/judge.txt"
 
 mruby_commit=unknown

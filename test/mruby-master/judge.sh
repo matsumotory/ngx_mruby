@@ -29,10 +29,13 @@ function judge(name, st,    i, key) {
     }
     for (i = 1; i <= titles; i++) {
         key = title[i]
-        sub(/ => .*/, "", key)
+        # Only the line of an exception ends with " => message"; the title
+        # of a failed assertion is compared as it is.
+        if (key !~ /^Fail: /) sub(/ => .*/, "", key)
+        key = name ": " key
         if (key in known) {
+            if (!(key in seen)) listed++
             seen[key] = 1
-            listed++
         } else {
             unknown = unknown name ": " title[i] "\n" detail[i]
         }
@@ -57,6 +60,15 @@ FILENAME == ARGV[1] {
     next
 }
 /^ngx_mruby testing \.\.\. Done$/ { done = 1; keep = 0; next }
+# test.sh names the failed files once, at the end. A line that another write
+# to the same pipe came before is still found here.
+index($0, "test.sh: failed files:") {
+    named = $0
+    sub(/.*test\.sh: failed files:/, "", named)
+    named_files = split(named, unused, " ")
+    keep = 0
+    next
+}
 /^test\.sh: nginx \(pid [0-9]+\) had ended before the stop/ { problem("the test nginx had ended before test.sh stopped it"); next }
 /^test\.sh: nginx \(pid [0-9]+\) exit status / { nginx_status = $NF; next }
 /^(SimpleTest|Time):/ { keep = 0; next }
@@ -74,6 +86,7 @@ END {
     if (!done) problem("the suite did not run to its end")
     if (nginx_status != "0") problem("the test nginx did not end with status 0 (" (nginx_status == "" ? "no status" : nginx_status) ")")
     if (status != 0 && !failed_files) problem("test.sh ended with status " status " and names no failed file")
+    if (failed_files + 0 != named_files + 0) problem("test.sh names " (named_files + 0) " failed file(s) at the end, and " (failed_files + 0) " could be judged")
     if (status != 0 && status != 1) problem("test.sh ended with status " status)
     if (status == 0 && failed_files) problem("test.sh ended with status 0 and names a failed file")
     bad = problems != "" || unknown != ""

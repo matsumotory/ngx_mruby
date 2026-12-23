@@ -763,8 +763,6 @@ PRでは、nginx-testsは動きません。[nginx-testsを実行する](#nginx-t
 
 この結果が確かめるのは、ngx_mrubyが入っていて、ngx_mrubyに何も設定していないnginxです。次の2種類の実行を加えると、もっと広い範囲を確かめられます。どちらもまだ用意していません。1つは、スキップしたファイルが必要とするほかのモジュールを入れたビルドです。モジュールは、`--with-stream_ssl_module`、`--with-mail`と、上に挙げたほかのモジュールです。もう1つは、ngx_mrubyのハンドラかフィルタが、スイートのリクエストに対してRubyのコードを動かすテストの実行です。`docs/proposals/v3-plan.md`のPillar Eには、その手段として`TEST_NGINX_GLOBALS_HTTP`が書いてあります。`docs/HANDOFF.md`のキューには、両方が載っています。
 
-<a id="テストで使うllmのモックのupstream"></a>
-
 ## mrubyのmasterでテストする
 
 `sh test/mruby-master/run.sh`は、同梱の`mruby/`の代わりに[mruby/mruby](https://github.com/mruby/mruby)の`master`ブランチの先頭を使ってngx_mrubyをビルドし、テストを実行します。ngx_mrubyが動かなくなる変更や、ngx_mrubyが待っている修正を、次の`mruby/`の更新より前に知るためです。PRの検査ではなく、結果によって同梱のmrubyが変わることもありません。
@@ -777,7 +775,7 @@ PRでは、nginx-testsは動きません。[nginx-testsを実行する](#nginx-t
 - `test.sh`でビルドします。静的モジュール、`nginx_version`のnginx、`test.sh`のオプション(`-DMRB_GC_STRESS`を含む)です。`build_config.rb`はチェックアウトのものなので、このmrubyに無くなったコアのgemがあるとビルドが止まります(同じファイルの`NGX_MRUBY_CORE_GEMS`)。サードパーティのgemは`build_config.rb.lock`のコミットでビルドするので、チェックアウトのテストと違うのはmrubyだけです。rakeはコピーのlockのmrubyの節を書き直し、スクリプトはその差分を出力します。
 - `TEST_SH_KEEP_GOING=1 ONLY_BUILD_NGX_MRUBY=1 sh test.sh`で、テストを最後まで実行します([テストを実行する](#テストを実行する))。出力は`build/mruby-master/test.log`に残し、`test/mruby-master/judge.sh`で読みます。
 
-`test/mruby-master/known.txt`は、mrubyのmasterが同梱のmrubyと違う動きをするために落ちるテストの一覧です。1件ごとに、mrubyのコミット、変わった内容、次の`mruby/`の更新で決めることを書きます。つまり、次の更新で決めることの一覧です。テストの期待値は変えません。一覧にあるテストが落ちても実行は失敗にせず、新しい差があるときだけ失敗にします。失敗になるのは、一覧に無いテストが落ちたとき(`summary.md`に、その行と`Expected`、`Actual`が出ます)と、出力で説明がつかないときです。テスト用のnginxが終了していたか0で終わらなかったとき、テストのファイルが報告を出さずに、またはテストの失敗とは違うステータスで終わったとき、テストが最後まで流れなかったときが当たります。一覧にあるのに落ちなかったテストは`summary.md`に出るだけで、失敗にはしません。その行を消します。1行はテスト全体を指すので、一覧にあるテストの別のアサーションが新しく落ちても分かりません。一覧を変えてログを読み直すには、ビルドせずに`sh test/mruby-master/judge.sh build/mruby-master/test.log STATUS test/mruby-master/known.txt`を実行します。`STATUS`は`build/mruby-master/test.status`の中身です。
+`test/mruby-master/known.txt`は、mrubyのmasterが同梱のmrubyと違う動きをするために落ちるテストの一覧です。1件ごとに、mrubyのコミット、変わった内容、次の`mruby/`の更新で決めることを書きます。つまり、次の更新で決めることの一覧です。テストの期待値は変えません。1行は、`test.sh`が出すテストのファイル名、`: `、報告がそのテストについて出力する行の順です(`test/t/cases/name.rb: Fail: title [iso]`)。一覧にあるテストが落ちても実行は失敗にせず、新しい差があるときだけ失敗にします。失敗になるのは、一覧に無いテストが落ちたとき(`summary.md`に、その行と`Expected`、`Actual`が出ます)と、出力で説明がつかないときです。テスト用のnginxが終了していたか0で終わらなかったとき、テストのファイルが報告を出さずに、またはテストの失敗とは違うステータスで終わったとき、`test.sh`が最後に出す失敗したファイルの数が、判定できた数と違うとき、テストが最後まで流れなかったときが当たります。一覧にあるのに落ちなかったテストは`summary.md`に出るだけで、失敗にはしません。その行を消します。1行は、そのファイルの同じ題名のテストすべてと、そのテスト全体を指すので、一覧にあるテストの別のアサーションが新しく落ちても分かりません。一覧を変えてログを読み直すには、ビルドせずに`sh test/mruby-master/judge.sh build/mruby-master/test.log STATUS test/mruby-master/known.txt`を実行します。`STATUS`は`build/mruby-master/test.status`の中身です。
 
 結果は`build/mruby-master/summary.md`と終了ステータスに出ます。
 
@@ -797,9 +795,11 @@ $ docker run --rm --init -v "$PWD":/work -w /work ubuntu:22.04 sh -c 'apt-get -q
 
 ### 夜間の実行
 
-`.github/workflows/mruby-master.yml`は、毎日20:23 UTC(日本時間05:23)と「Run workflow」のときに、`ubuntu-22.04`とディストリビューションのOpenSSLで、`next`に対してこのスクリプトを実行します。GitHubがスケジュールを動かすのは`master`のワークフローのファイルだけです。[プロポーザルの点検](#プロポーザルの点検)と同じく、どのブランチから実行してもジョブは`next`をチェックアウトします。ファイルは両方のブランチで同じで、ジョブを変えるときは両方を変えます(`gh workflow run mruby-master.yml --ref next`)。セルは1つで、sanitizerもvalgrindも使わない静的モジュールの実行です。`test.yml`の実行との違いをmrubyだけにするためです。PRでは動かず、`ci-ok`もこのジョブを必要としません。
+`.github/workflows/mruby-master.yml`は、毎日20:23 UTC(日本時間05:23)と「Run workflow」のときに、`ubuntu-22.04`とディストリビューションのOpenSSLで、`next`に対してこのスクリプトを実行します。GitHubがスケジュールを動かすのは`master`のワークフローのファイルだけです。[プロポーザルの点検](#プロポーザルの点検)と同じく、どのブランチから実行してもジョブは`next`をチェックアウトします。ファイルは両方のブランチで同じで、ジョブを変えるときは両方を変えます(`gh workflow run mruby-master.yml --ref next`)。スクリプトを流すステップには、ジョブより短い時間の上限があります。実行が止まらなくなっても、ジョブのサマリーを書き、ログを保存するためです。`src/vm.c`のパッチが当たらなかったときは、実行にwarningのアノテーションが付きます。セルは1つで、sanitizerもvalgrindも使わない静的モジュールの実行です。`test.yml`の実行との違いをmrubyだけにするためです。PRでは動かず、`ci-ok`もこのジョブを必要としません。
 
 失敗すると、ジョブのサマリーにmrubyのコミットと上の表の結果が出て、errorのアノテーションでも同じ内容が出ます。アーティファクト`mruby-master`には、サマリー、テストの出力、nginxのログが入ります。このジョブは、その日のmruby/mrubyのコードを、リポジトリを読むことだけができるトークンで実行し、チェックアウトに資格情報を残さず、キャッシュも使いません。
+
+<a id="テストで使うllmのモックのupstream"></a>
 
 ## LLMのモックをテストで使う
 
