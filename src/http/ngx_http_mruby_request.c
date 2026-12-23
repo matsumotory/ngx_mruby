@@ -208,6 +208,8 @@ static mrb_value ngx_mrb_set_request_uri(mrb_state *mrb, mrb_value self)
   ngx_mrb_request_uri_check_location(mrb, r, uri, len);
   r->uri.data = uri;
   r->uri.len = len;
+  // the extension, from which nginx takes the type of a file
+  ngx_http_set_exten(r);
   // mark the URI quoted so the proxy module escapes a CR or an LF that it would
   // otherwise copy onto the request line as it is
   if (ngx_mrb_has_control_char(p, len)) {
