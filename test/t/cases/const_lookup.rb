@@ -21,7 +21,7 @@ end
 t.assert('const-lookup', 'the constants of the modules are defined') do
   status, raw = const_lookup_get(['/setup'])
   t.assert_equal 'EOF', status
-  t.assert_true raw.include?('setup-ok')
+  t.assert_equal 'setup-ok', raw.split("\r\n\r\n", 2)[1]
 end
 
 t.assert('const-lookup', 'two script files that are compiled per request each read the constant of their own module') do
@@ -33,6 +33,18 @@ t.assert('const-lookup', 'two script files that are compiled per request each re
   t.assert_equal 300, raw.split('b:level-b;', -1).size - 1
   t.assert_equal 0, raw.split('a:level-b;', -1).size - 1
   t.assert_equal 0, raw.split('b:level-a;', -1).size - 1
+end
+
+t.assert('const-lookup', 'a method body that two classes share reads the constant of the class it is called on') do
+  status, raw = const_lookup_get(['/shared_body'])
+  t.assert_equal 'EOF', status
+  t.assert_equal '10,1000,10,1000,10,1000', raw.split("\r\n\r\n", 2)[1]
+end
+
+t.assert('const-lookup', 'a method body of classes that come and go reads the constant of the parent of its class') do
+  status, raw = const_lookup_get(['/unnamed_classes'])
+  t.assert_equal 'EOF', status
+  t.assert_equal 'wrong=0', raw.split("\r\n\r\n", 2)[1]
 end
 
 t.report
