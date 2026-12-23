@@ -1325,6 +1325,7 @@ static mrb_value ngx_mrb_async_http_sub_request(mrb_state *mrb, mrb_value self)
   ngx_str_t *uri;
   ngx_mrb_async_http_ctx_t *actx;
   ngx_http_mruby_ctx_t *ctx;
+  ngx_mrb_no_body_t no_body;
   mrb_value path, query_params;
   ngx_str_t *args = NULL;
   ngx_uint_t flags;
@@ -1399,24 +1400,18 @@ static mrb_value ngx_mrb_async_http_sub_request(mrb_state *mrb, mrb_value self)
     flags |= NGX_HTTP_SUBREQUEST_BACKGROUND;
   }
 
-  if (ngx_http_subrequest(r, actx->uri, args, &sr, ps, flags) != NGX_OK) {
+  /* The subrequest is a GET without a body. ngx_http_subrequest sets its method,
+   * but gives it the headers, the variables and the body of the request that
+   * makes it: it gets those of a request without a body instead. */
+  if (ngx_mrb_no_body_prepare(r, ps, &no_body) != NGX_OK) {
+    mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate the headers of the subrequest");
+  }
+
+  if (ngx_http_subrequest(r, actx->uri, args, &sr, no_body.post_subrequest, flags) != NGX_OK) {
     mrb_raise(mrb, E_RUNTIME_ERROR, "ngx_http_subrequest failed for http_sub_rquest method");
   }
 
-  /* Make the subrequest a body-less GET. ngx_http_subrequest sets its method
-   * to GET but copies headers_in from the main request and shares its
-   * request_body, so the subrequest still carries the Content-Length of the
-   * client's body (sr->headers_in.content_length_n), which it does not read.
-   * Detach the body and clear the length, so the subrequest carries neither a
-   * body nor a Content-Length. A chunked client already has content_length_n
-   * -1 here, because the proxy's chunked branch needs r->reading_body, which a
-   * subrequest does not set; clearing the chunked flag and the headers keeps
-   * that explicit. */
-  sr->request_body = NULL;
-  sr->headers_in.content_length_n = -1;
-  sr->headers_in.content_length = NULL;
-  sr->headers_in.chunked = 0;
-  sr->headers_in.transfer_encoding = NULL;
+  ngx_mrb_no_body_set(sr, &no_body);
 
   ctx->sub_response_more = 1;
 
