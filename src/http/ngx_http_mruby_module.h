@@ -72,6 +72,9 @@ typedef struct {
 #if (NGX_HTTP_SSL) && OPENSSL_VERSION_NUMBER >= 0x1000205fL
   ngx_connection_t *connection;
 #endif
+  // the largest client_max_body_size of the server and its locations, 0 when
+  // one of them has no limit (ngx_http_mruby_merge_max_body_size)
+  off_t max_body_size;
 } ngx_http_mruby_srv_conf_t;
 
 // $request_body and $request_body_file
