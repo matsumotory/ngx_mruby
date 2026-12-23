@@ -35,7 +35,7 @@ MRuby::Gem::Specification.new('mruby-onig-regexp') do |spec|
     end
 
     tarball = "#{dir}/onigmo-#{version}.tar.gz"
-    step_limit = "#{dir}/onigmo-#{version}-step-limit.patch"
+    diffs = %w[step-limit case-fold].map { |name| "#{dir}/onigmo-#{version}-#{name}.patch" }
 
     # Applies the unified diff to the files under the directory to. Its paths
     # begin with a/ and b/, and each place that it changes is found by its text,
@@ -56,16 +56,16 @@ MRuby::Gem::Specification.new('mruby-onig-regexp') do |spec|
       end
     end
 
-    # The sources are extracted again when the tarball or the diff is newer, so
+    # The sources are extracted again when the tarball or a diff is newer, so
     # that a build directory from before a change of them gets the change.
-    file header => [tarball, step_limit] do |t|
+    file header => [tarball, *diffs] do |t|
       FileUtils.rm_rf oniguruma_dir
       FileUtils.mkdir_p oniguruma_dir
       Dir.chdir(build_dir) do
         _pp 'extracting', "onigmo-#{version}"
         `gzip -dc "#{tarball}" | tar xf -`
       end
-      apply_diff(step_limit, oniguruma_dir)
+      diffs.each { |diff| apply_diff(diff, oniguruma_dir) }
       FileUtils.touch header
     end
 
