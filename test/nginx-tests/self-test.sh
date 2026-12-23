@@ -24,9 +24,9 @@
 # This part checks the results of results.pl, and the lists, the counts, the
 # findings and the exit status of compare.pl for these results and for copies
 # of them: equal runs, a known.txt or a skips.txt that does or does not fit,
-# an exception in the code or code that did not run, a process of nginx that
-# a signal ended, a message of nginx, and what compare.pl cannot compare
-# (status 2). It also checks that results.pl stops on a log that is not a
+# repeats of files that differ, an exception in the code or code that did not
+# run, a process of nginx that a signal ended, a message of nginx, and what
+# compare.pl cannot compare (status 2). It also checks that results.pl stops on a log that is not a
 # complete run of prove.
 #
 # The second part runs run.sh in a stub checkout, whose test.sh and nginx
@@ -227,6 +227,36 @@ compare "$OUT/known" "$OUT/conf" 1 "a file of known.txt that a signal ended"
 echo "known.t: a reason without subtests" > "$OUT/conf-other/code/known.txt"
 compare "$OUT/known" "$OUT/conf-other" 2 "a line of known.txt that is not in its form"
 
+# repeated DIR RUN BASE FILE RESULT DETAIL: the repeat of the comparison of
+# RUN in DIR ran FILE, with this result in RUN and in BASE.
+repeated() {
+    echo "$4" > "$1/repeat/$2.txt"
+    for side in "$2" "$3"; do
+        mkdir -p "$1/repeat/$2/$side/tap"
+        printf '%s\t%s\t%s\n' "$4" "$5" "$6" > "$1/repeat/$2/$side/results.tsv"
+        : > "$1/repeat/$2/$side/prove.log"
+        : > "$1/repeat/$2/$side/tap/$4"
+    done
+}
+
+# A repeat that skips the file did not run it, so the difference stays a
+# finding: with ngx_mruby, and with the code for a file of known.txt.
+mkdir -p "$OUT/skipped/repeat"
+repeated "$OUT/skipped" mruby plain skip.t passed ""
+compare "$OUT/skipped" "$OUT/conf-empty" 0 "a file that does not differ when it is repeated"
+list "$OUT/skipped/once-mruby.txt" "skip.t"
+repeated "$OUT/skipped" mruby plain skip.t skipped "nginx did not start"
+compare "$OUT/skipped" "$OUT/conf-empty" 1 "a file that is skipped when it is repeated"
+list "$OUT/skipped/only-mruby.txt" "skip.t"
+list "$OUT/skipped/once-mruby.txt" ""
+mkdir -p "$OUT/known/repeat"
+grep -v '^known.t	' "$OUT/plain/results.tsv" > "$OUT/known/code/results.tsv"
+grep '^known.t	' "$OUT/code/results.tsv" >> "$OUT/known/code/results.tsv"
+echo "known.t | 1, 4 | by design: a reason" > "$OUT/conf-other/code/known.txt"
+repeated "$OUT/known" code mruby known.t skipped "nginx did not start"
+compare "$OUT/known" "$OUT/conf-other" 1 "a file of known.txt that is skipped when it is repeated"
+list "$OUT/known/only-code.txt" "known.t"
+
 # A file that is skipped with and without ngx_mruby is a finding, unless
 # skips.txt lists it with the reason that it prints.
 cp -R "$OUT/conf-empty" "$OUT/conf-skips"
@@ -250,6 +280,24 @@ echo "$alert" >> "$OUT/signal/mruby/tap/todo.t"
 compare "$OUT/signal" "$OUT/conf-empty" 1 "a worker that a signal ended with ngx_mruby"
 echo "$alert" >> "$OUT/signal/plain/tap/todo.t"
 compare "$OUT/signal" "$OUT/conf-empty" 0 "a worker that a signal ended in every run"
+
+# The counts are those of each log: a signal in one test file without
+# ngx_mruby and in another one with it is a finding.
+copy "$OUT/signal-moved" plain plain plain
+echo "$alert" >> "$OUT/signal-moved/plain/tap/pass.t"
+echo "$alert" >> "$OUT/signal-moved/mruby/tap/todo.t"
+echo "$alert" >> "$OUT/signal-moved/code/tap/todo.t"
+compare "$OUT/signal-moved" "$OUT/conf-empty" 1 "a signal in another test file than in the run it is compared with"
+grep -q '^- worker process exited on signal 11: 1 times with ngx_mruby (mruby/tap/todo.t), 0 times without$' "$OUT/signal-moved/summary.md" || fail "compare.pl: the signal of the other test file is missing in the summary"
+
+# A signal that only a repeat shows is a finding as well.
+copy "$OUT/signal-repeat" plain plain plain
+mkdir -p "$OUT/signal-repeat/repeat"
+repeated "$OUT/signal-repeat" mruby plain todo.t passed ""
+compare "$OUT/signal-repeat" "$OUT/conf-empty" 0 "a repeat without a signal"
+echo "$alert" >> "$OUT/signal-repeat/repeat/mruby/mruby/tap/todo.t"
+compare "$OUT/signal-repeat" "$OUT/conf-empty" 1 "a worker that a signal ended in a repeat only"
+grep -q '^- worker process exited on signal 11: 1 times with ngx_mruby (repeat/mruby/mruby/tap/todo.t), 0 times without$' "$OUT/signal-repeat/summary.md" || fail "compare.pl: the signal of the repeat is missing in the summary"
 
 # A message that nginx prints with ngx_mruby only is listed, and is no
 # finding. The directory of the test file does not make it another message.
@@ -301,6 +349,20 @@ compare "$OUT/builds" "$OUT/conf-empty" 2 "two nginx with different options"
 cp "$OUT/plain/nginx-V.txt" "$OUT/builds/plain/nginx-V.txt"
 cp "$OUT/plain/nginx-V.txt" "$OUT/builds/code/nginx-V.txt"
 compare "$OUT/builds" "$OUT/conf-empty" 2 "a run with the code that had the nginx without ngx_mruby"
+
+# The other lines of nginx -V, such as those of the compiler and of OpenSSL,
+# are the same as well.
+cp "$OUT/mruby/nginx-V.txt" "$OUT/builds/code/nginx-V.txt"
+for run in plain mruby code; do
+    echo "built by gcc 0.0.0" >> "$OUT/builds/$run/nginx-V.txt"
+done
+compare "$OUT/builds" "$OUT/conf-empty" 0 "nginx of one compiler"
+for run in plain code; do
+    cp "$OUT/builds/$run/nginx-V.txt" "$OUT/builds/$run/nginx-V.same"
+    echo "built with OpenSSL 0.0.0" >> "$OUT/builds/$run/nginx-V.txt"
+    compare "$OUT/builds" "$OUT/conf-empty" 2 "another OpenSSL in the run $run"
+    cp "$OUT/builds/$run/nginx-V.same" "$OUT/builds/$run/nginx-V.txt"
+done
 
 # Logs that are not a complete run of prove: results.pl has to stop.
 files=$(sed -n 's/^Files=\([0-9]*\),.*/\1/p' "$OUT/mruby/prove.log")

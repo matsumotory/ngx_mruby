@@ -26,9 +26,12 @@
 # of the repeats are in OUT/repeat/mruby and OUT/repeat/code. These are
 # findings:
 #
-#   - a file that differs, unless it was repeated and did not differ then
+#   - a file that differs, unless it was repeated and did not differ then; a
+#     repeat that skips the file in the run that is compared does not clear
+#     the difference
 #   - a process of nginx that a signal ended, more often than in the run it
-#     is compared with, whatever the repeat gives
+#     is compared with, whatever the repeat gives; counted for each log, the
+#     tap/ file of each test file and prove.log
 #   - a file that is skipped with and without ngx_mruby, unless DIR/skips.txt
 #     lists it with that reason: it checks nothing, for example because the
 #     machine lacks a package
@@ -62,7 +65,7 @@
 #      to fix it
 #   2  the results could not be compared: a result file is missing or
 #      empty, the runs had different sets of files, the two nginx do not
-#      differ by ngx_mruby alone, known.txt or skips.txt has a line that is
+#      differ by ngx_mruby alone (nginx -V), known.txt or skips.txt has a line that is
 #      not in its form, or no block of the code ran in a run of the whole
 #      suite
 
@@ -236,30 +239,43 @@ if ($only_repeats) {
 	exit 0;
 }
 
-# The configure arguments of the nginx of a run. The two nginx have the same,
-# but for the two modules that run.sh puts before those of the one with
-# ngx_mruby.
-sub configure_args {
+# What nginx -V of a run prints: the configure arguments, and the other lines,
+# which name the nginx version, the compiler and OpenSSL. The two nginx have
+# the same, but for the two modules that run.sh puts before the configure
+# arguments of the one with ngx_mruby.
+sub nginx_v {
 	my ($run) = @_;
 	local $_;
 	my $path = "$out/$run/nginx-V.txt";
 	open my $fh, '<', $path or die "compare.pl: cannot open $path: $!\n";
+	my ($args, $other) = (undef, '');
 	while (<$fh>) {
-		return $1 if /^configure arguments: (.*)$/;
+		if (/^configure arguments: (.*)$/) {
+			$args = $1;
+		} else {
+			$other .= $_;
+		}
 	}
-	die "compare.pl: $path has no configure arguments\n";
+	close $fh;
+	die "compare.pl: $path has no configure arguments\n" unless defined $args;
+	return { args => $args, other => $other };
 }
 
-my %args = map { $_ => configure_args($_) } @runs;
+my %v = map { $_ => nginx_v($_) } @runs;
+my %args = map { $_ => $v{$_}{args} } @runs;
 {
 	my $path = qr/'[^']*'|\S+/;
 	my $added = $args{mruby} =~ /^(--add-module=$path --add-module=$path )/
 		? $1 : '';
 	die "compare.pl: the nginx of the runs plain and mruby do not differ by"
-		. " ngx_mruby alone (see nginx-V.txt of both)\n"
-		if $added eq '' || $args{mruby} ne $added . $args{plain};
+		. " ngx_mruby alone (see nginx-V.txt of both; run.sh keeps the nginx"
+		. " without ngx_mruby in plain/ of the output directory, so remove"
+		. " that to build it again)\n"
+		if $added eq '' || $args{mruby} ne $added . $args{plain}
+		|| $v{mruby}{other} ne $v{plain}{other};
 	die "compare.pl: the runs mruby and code had different nginx (see"
-		. " nginx-V.txt of both)\n" if $args{code} ne $args{mruby};
+		. " nginx-V.txt of both)\n"
+		if $args{code} ne $args{mruby} || $v{code}{other} ne $v{mruby}{other};
 }
 
 # The two results of a file in a comparison, in words.
@@ -296,7 +312,10 @@ for my $run (@compared) {
 		my $list = \%findings;
 		if ($h && $b) {
 			$text .= '. Repeated alone: ' . in_words($run, $h, $b);
-			$list = \%once unless defined differs($run, $file, $h, $b);
+			# A file that the repeat skips in the compared run did not
+			# run again.
+			$list = \%once unless $h->{result} eq 'skipped'
+				|| defined differs($run, $file, $h, $b);
 		}
 		$text .= " ($note)" if $note ne '';
 		push @{$list->{$run}}, [$file, $text];
@@ -304,8 +323,8 @@ for my $run (@compared) {
 }
 
 # The processes of nginx that a signal ended, by the alert that the master
-# logs ("worker process 123 exited on signal 11"), each with its number and
-# the logs that have it. A test file with an alert in its error log fails a
+# logs ("worker process 123 exited on signal 11"), and how often each log has
+# it. A test file with an alert in its error log fails a
 # subtest and prints the alert to its standard error, which is in prove.log.
 # In a file that expects alerts (todo_alerts() of the suite), that subtest
 # does not count, and prints it to the standard output, which is in tap/.
@@ -318,10 +337,7 @@ sub signals {
 		open my $fh, '<', $path or die "compare.pl: cannot open $path: $!\n";
 		while (<$fh>) {
 			while (/([a-z][a-z ]*) \d+ (exited on signal \d+)/g) {
-				my $signal = $signals{"$1 $2"} //= { n => 0, logs => [] };
-				$signal->{n}++;
-				push @{$signal->{logs}}, $log
-					unless grep { $_ eq $log } @{$signal->{logs}};
+				$signals{"$1 $2"}{$log}++;
 			}
 		}
 		close $fh;
@@ -329,15 +345,23 @@ sub signals {
 	return \%signals;
 }
 
+# The counts are compared log by log: a signal that moves from one test file
+# to another is one.
 for my $run (@compared) {
 	for my $pair (grep { $_ } @{$pairs{$run}}{qw/runs repeat/}) {
 		my ($h, $b) = map { signals($_) } @$pair;
 		for my $what (sort keys %$h) {
-			my $n = $b->{$what} ? $b->{$what}{n} : 0;
-			push @{$findings{$run}}, ['', "$what: $h->{$what}{n} times"
-				. " $with{$run} (" . join(', ', map { "$pair->[0]/$_" }
-				@{$h->{$what}{logs}}) . "), $n times without"]
-				if $h->{$what}{n} > $n;
+			my ($n, $m, @logs) = (0, 0);
+			for my $log (sort keys %{$h->{$what}}) {
+				my $other = $b->{$what}{$log} // 0;
+				next unless $h->{$what}{$log} > $other;
+				$n += $h->{$what}{$log};
+				$m += $other;
+				push @logs, "$pair->[0]/$log";
+			}
+			push @{$findings{$run}}, ['', "$what: $n times $with{$run} ("
+				. join(', ', @logs) . "), $m times without"]
+				if @logs;
 		}
 	}
 }
