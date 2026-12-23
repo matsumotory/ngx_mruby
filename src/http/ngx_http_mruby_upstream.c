@@ -26,6 +26,7 @@ typedef struct {
   ngx_http_upstream_rr_peer_t *target;
   ngx_http_upstream_rr_peers_t *peers;
   ngx_http_upstream_srv_conf_t *us;
+  ngx_http_mruby_main_conf_t *mmcf;
 } ngx_mruby_upstream_context;
 
 static void ngx_mrb_upstream_context_free(mrb_state *mrb, void *p)
@@ -62,6 +63,7 @@ static mrb_value ngx_mrb_upstream_init(mrb_state *mrb, mrb_value self)
   ctx->target = NULL;
   ctx->peers = NULL;
   ctx->us = NULL;
+  ctx->mmcf = ngx_http_get_module_main_conf(r, ngx_http_mruby_module);
 
   umcf = ngx_http_get_module_main_conf(r, ngx_http_upstream_module);
   usp = umcf->upstreams.elts;
@@ -140,14 +142,271 @@ static mrb_value ngx_mrb_upstream_get_cache(mrb_state *mrb, mrb_value self)
   return mrb_fixnum_value(kcf->max_cached);
 }
 
-/* The server that the upstream has now. nginx frees a peer of an upstream with
- * a zone when the name of its server (the parameter "resolve") no longer
- * resolves to its address, so ctx->target, the peer that initialize found, may
- * be gone. The peer is looked up again and its name is copied under the lock
- * of the peers. The String is made after that, because it can raise. */
+/* The peer of one request, between nginx's upstream and the peer that the
+ * upstream block (or a module of it) made. */
+typedef struct {
+  /* the fields of the round-robin peer */
+  struct sockaddr **target_sockaddr;
+  socklen_t *target_socklen;
+
+  /* the server of the request */
+  struct sockaddr *sockaddr;
+  socklen_t socklen;
+  ngx_str_t name;
+
+  void *data;
+  ngx_event_get_peer_pt original_get;
+  ngx_event_free_peer_pt original_free;
+  ngx_event_notify_peer_pt original_notify;
+#if (NGX_SSL || NGX_COMPAT)
+  ngx_event_set_peer_session_pt original_set_session;
+  ngx_event_save_peer_session_pt original_save_session;
+#endif
+} ngx_mrb_upstream_peer_t;
+
+ngx_mrb_upstream_server_store_t *ngx_mrb_upstream_store_find(ngx_mrb_upstream_server_store_t *list, void *us)
+{
+  for (; list != NULL; list = list->next) {
+    if (list->us == us) {
+      return list;
+    }
+  }
+
+  return NULL;
+}
+
+/*
+ * The choices of a request are the data of entries in the cleanup list of its
+ * pool, which this handler names, as nginx's realip module keeps its context:
+ * the list is still there after an internal redirect, which clears the module
+ * contexts, and the subrequests share it.
+ */
+static void ngx_mrb_upstream_choice_cleanup(void *data)
+{
+  (void)data;
+}
+
+ngx_mrb_upstream_choice_t *ngx_mrb_upstream_choice_find(ngx_pool_t *pool, void *request, void *us)
+{
+  ngx_pool_cleanup_t *cln;
+  ngx_mrb_upstream_choice_t *choice, *last = NULL;
+
+  /* the newest entry is the first one */
+  for (cln = pool->cleanup; cln != NULL; cln = cln->next) {
+    if (cln->handler != ngx_mrb_upstream_choice_cleanup) {
+      continue;
+    }
+    choice = cln->data;
+    if (choice->us != us) {
+      continue;
+    }
+    if (choice->request == request) {
+      return choice;
+    }
+    if (last == NULL) {
+      last = choice;
+    }
+  }
+
+  return last;
+}
+
+ngx_mrb_upstream_server_store_t *ngx_mrb_upstream_server_save(ngx_mrb_upstream_server_store_t **list,
+                                                              ngx_pool_t *conf_pool, ngx_pool_t *pool, void *request,
+                                                              void *us, ngx_url_t *u)
+{
+  ngx_pool_cleanup_t *cln;
+  ngx_mrb_upstream_choice_t *choice;
+  ngx_mrb_upstream_server_store_t *store;
+
+  cln = ngx_pool_cleanup_add(pool, sizeof(ngx_mrb_upstream_choice_t));
+  if (cln == NULL) {
+    return NULL;
+  }
+
+  store = ngx_mrb_upstream_store_find(*list, us);
+  if (store == NULL) {
+    store = ngx_palloc(conf_pool, sizeof(ngx_mrb_upstream_server_store_t));
+    if (store == NULL) {
+      return NULL;
+    }
+    store->us = us;
+    store->original_init = NULL;
+    store->next = *list;
+    *list = store;
+  }
+
+  choice = cln->data;
+  choice->request = request;
+  choice->us = us;
+  choice->sockaddr = u->addrs[0].sockaddr;
+  choice->socklen = u->addrs[0].socklen;
+  choice->name = u->url;
+  cln->handler = ngx_mrb_upstream_choice_cleanup;
+
+  ngx_memcpy(&store->sockaddr, u->addrs[0].sockaddr, u->addrs[0].socklen);
+  store->socklen = u->addrs[0].socklen;
+  ngx_memcpy(store->name, u->url.data, u->url.len);
+  store->name_len = u->url.len;
+
+  return store;
+}
+
+static ngx_int_t ngx_mrb_upstream_peer_get(ngx_peer_connection_t *pc, void *data)
+{
+  ngx_mrb_upstream_peer_t *p = data;
+  struct sockaddr *sockaddr = *p->target_sockaddr;
+  socklen_t socklen = *p->target_socklen;
+  ngx_int_t rc;
+
+  /* The balancer copies the address of the round-robin peer to pc, and a
+   * keepalive module looks for a connection to it. Nothing else of the worker
+   * runs before the round-robin peer has its own address again. */
+  *p->target_sockaddr = p->sockaddr;
+  *p->target_socklen = p->socklen;
+
+  rc = p->original_get(pc, p->data);
+
+  *p->target_sockaddr = sockaddr;
+  *p->target_socklen = socklen;
+
+  /* another address is that of a backup server */
+  if (pc->sockaddr == p->sockaddr) {
+    pc->name = &p->name;
+  }
+
+  return rc;
+}
+
+static void ngx_mrb_upstream_peer_free(ngx_peer_connection_t *pc, void *data, ngx_uint_t state)
+{
+  ngx_mrb_upstream_peer_t *p = data;
+
+  p->original_free(pc, p->data, state);
+}
+
+static void ngx_mrb_upstream_peer_notify(ngx_peer_connection_t *pc, void *data, ngx_uint_t type)
+{
+  ngx_mrb_upstream_peer_t *p = data;
+
+  p->original_notify(pc, p->data, type);
+}
+
+#if (NGX_SSL || NGX_COMPAT)
+
+static ngx_int_t ngx_mrb_upstream_peer_set_session(ngx_peer_connection_t *pc, void *data)
+{
+  ngx_mrb_upstream_peer_t *p = data;
+
+  return p->original_set_session(pc, p->data);
+}
+
+static void ngx_mrb_upstream_peer_save_session(ngx_peer_connection_t *pc, void *data)
+{
+  ngx_mrb_upstream_peer_t *p = data;
+
+  p->original_save_session(pc, p->data);
+}
+
+#endif
+
+ngx_int_t ngx_mrb_upstream_peer_wrap(ngx_peer_connection_t *pc, ngx_pool_t *pool, struct sockaddr **sockaddr,
+                                     socklen_t *socklen, ngx_mrb_upstream_choice_t *choice,
+                                     ngx_mrb_upstream_server_store_t *store)
+{
+  ngx_mrb_upstream_peer_t *p;
+  u_char *copy;
+
+  p = ngx_pcalloc(pool, sizeof(ngx_mrb_upstream_peer_t) + (choice ? 0 : store->socklen + store->name_len));
+  if (p == NULL) {
+    return NGX_ERROR;
+  }
+
+  p->target_sockaddr = sockaddr;
+  p->target_socklen = socklen;
+
+  if (choice != NULL) {
+    p->sockaddr = choice->sockaddr;
+    p->socklen = choice->socklen;
+    p->name = choice->name;
+
+  } else {
+    copy = (u_char *)(p + 1);
+    p->sockaddr = (struct sockaddr *)copy;
+    p->socklen = store->socklen;
+    copy = ngx_cpymem(copy, &store->sockaddr, store->socklen);
+    p->name.data = copy;
+    p->name.len = store->name_len;
+    ngx_memcpy(copy, store->name, store->name_len);
+  }
+
+  p->data = pc->data;
+  p->original_get = pc->get;
+  p->original_free = pc->free;
+  pc->data = p;
+  pc->get = ngx_mrb_upstream_peer_get;
+  pc->free = ngx_mrb_upstream_peer_free;
+
+  /* a function that the peer does not have stays NULL, here and below */
+  if (pc->notify) {
+    p->original_notify = pc->notify;
+    pc->notify = ngx_mrb_upstream_peer_notify;
+  }
+
+  /* the condition under which ngx_event_connect.h declares the two fields */
+#if (NGX_SSL || NGX_COMPAT)
+  if (pc->set_session) {
+    p->original_set_session = pc->set_session;
+    pc->set_session = ngx_mrb_upstream_peer_set_session;
+  }
+  if (pc->save_session) {
+    p->original_save_session = pc->save_session;
+    pc->save_session = ngx_mrb_upstream_peer_save_session;
+  }
+#endif
+
+  return NGX_OK;
+}
+
+/* The peer.init of an upstream whose server the worker has set. */
+static ngx_int_t ngx_mrb_upstream_init_peer(ngx_http_request_t *r, ngx_http_upstream_srv_conf_t *us)
+{
+  ngx_http_mruby_main_conf_t *mmcf = ngx_http_get_module_main_conf(r, ngx_http_mruby_module);
+  ngx_http_upstream_rr_peers_t *peers = us->peer.data;
+  ngx_mrb_upstream_server_store_t *store;
+  ngx_int_t rc;
+
+  store = ngx_mrb_upstream_store_find(mmcf->upstream_servers, us);
+  if (store == NULL) {
+    return NGX_ERROR;
+  }
+
+  rc = ((ngx_http_upstream_init_peer_pt)store->original_init)(r, us);
+  if (rc != NGX_OK) {
+    return rc;
+  }
+
+  return ngx_mrb_upstream_peer_wrap(&r->upstream->peer, r->pool, &peers->peer->sockaddr, &peers->peer->socklen,
+                                    ngx_mrb_upstream_choice_find(r->pool, r, us), store);
+}
+
+/* The server that the current request goes to when it uses the upstream.
+ *
+ * In an upstream with a zone, that is the server that the upstream has now, as
+ * #server= does not support a zone. nginx frees a peer of such an upstream when
+ * the name of its server (the parameter "resolve") no longer resolves to its
+ * address, so ctx->target, the peer that initialize found, may be gone. The
+ * peer is looked up again and its name is copied under the lock of the peers.
+ * The String is made after that, because it can raise.
+ *
+ * In any other upstream, it is the server of the request's choice, the one that
+ * the worker set last, or the one of the configuration. */
 static mrb_value ngx_mrb_upstream_get_server(mrb_state *mrb, mrb_value self)
 {
   ngx_mruby_upstream_context *ctx = ngx_mrb_upstream_get_context(mrb, self);
+  ngx_http_request_t *r = ngx_mrb_get_request();
+  ngx_mrb_upstream_server_store_t *store;
+  ngx_mrb_upstream_choice_t *choice;
 
 #if (NGX_HTTP_UPSTREAM_ZONE)
   if (ctx->peers->shpool) {
@@ -167,86 +426,17 @@ static mrb_value ngx_mrb_upstream_get_server(mrb_state *mrb, mrb_value self)
   }
 #endif
 
-  if (ctx->target == NULL) {
-    return mrb_nil_value();
-  }
-  return mrb_str_new(mrb, (char *)ctx->target->name.data, ctx->target->name.len);
-}
-
-/* Per-peer, worker-lifetime storage for Nginx::Upstream#server=. The round-robin
- * peer (ctx->target) lives for the worker's life (the configuration pool) and is
- * shared by every request that uses the upstream, so its name and sockaddr must
- * not point into the request pool, which is freed when the request ends. One
- * store per peer is allocated once in the cycle pool and reused, so repeated
- * server= calls do not accumulate. Only the non-zone case is handled; a shared
- * memory zone upstream would need the zone's slab (see the 2.7.2 notes). */
-#define NGX_MRB_UPSTREAM_SERVER_MAX 256
-
-typedef struct {
-  ngx_http_upstream_rr_peer_t *peer;
-  ngx_sockaddr_t sockaddr;
-  u_char name[NGX_MRB_UPSTREAM_SERVER_MAX];
-} ngx_mrb_upstream_server_store_t;
-
-/* The array of stores lives in the cycle pool and is reused across requests
- * of one cycle. On reload, the cycle pool is freed; the pool cleanup below
- * then resets these pointers so the next cycle starts fresh, even when the
- * new cycle's pool happens to be allocated at the address of the old one. */
-static ngx_array_t *ngx_mrb_upstream_server_stores;
-static ngx_pool_t *ngx_mrb_upstream_server_stores_pool;
-
-static void ngx_mrb_upstream_server_stores_cleanup(void *data)
-{
-  (void)data;
-  ngx_mrb_upstream_server_stores = NULL;
-  ngx_mrb_upstream_server_stores_pool = NULL;
-}
-
-static ngx_mrb_upstream_server_store_t *ngx_mrb_upstream_server_store(ngx_http_upstream_rr_peer_t *peer)
-{
-  ngx_mrb_upstream_server_store_t **elts, *store;
-  ngx_uint_t i;
-
-  if (ngx_mrb_upstream_server_stores == NULL ||
-      ngx_mrb_upstream_server_stores_pool != ngx_cycle->pool) {
-    ngx_pool_cleanup_t *cln;
-
-    ngx_mrb_upstream_server_stores =
-        ngx_array_create(ngx_cycle->pool, 4, sizeof(ngx_mrb_upstream_server_store_t *));
-    if (ngx_mrb_upstream_server_stores == NULL) {
-      return NULL;
-    }
-    cln = ngx_pool_cleanup_add(ngx_cycle->pool, 0);
-    if (cln == NULL) {
-      ngx_mrb_upstream_server_stores = NULL;
-      ngx_mrb_upstream_server_stores_pool = NULL;
-      return NULL;
-    }
-    cln->handler = ngx_mrb_upstream_server_stores_cleanup;
-    cln->data = NULL;
-    ngx_mrb_upstream_server_stores_pool = ngx_cycle->pool;
-  }
-
-  elts = ngx_mrb_upstream_server_stores->elts;
-  for (i = 0; i < ngx_mrb_upstream_server_stores->nelts; i++) {
-    if (elts[i]->peer == peer) {
-      return elts[i];
-    }
-  }
-
-  store = ngx_palloc(ngx_cycle->pool, sizeof(ngx_mrb_upstream_server_store_t));
+  store = ngx_mrb_upstream_store_find(ctx->mmcf->upstream_servers, ctx->us);
   if (store == NULL) {
-    return NULL;
+    return mrb_str_new(mrb, (char *)ctx->target->name.data, ctx->target->name.len);
   }
-  store->peer = peer;
 
-  elts = ngx_array_push(ngx_mrb_upstream_server_stores);
-  if (elts == NULL) {
-    return NULL;
+  choice = r ? ngx_mrb_upstream_choice_find(r->pool, r, ctx->us) : NULL;
+  if (choice != NULL) {
+    return mrb_str_new(mrb, (char *)choice->name.data, choice->name.len);
   }
-  *elts = store;
 
-  return store;
+  return mrb_str_new(mrb, (char *)store->name, store->name_len);
 }
 
 static mrb_value ngx_mrb_upstream_set_server(mrb_state *mrb, mrb_value self)
@@ -255,6 +445,7 @@ static mrb_value ngx_mrb_upstream_set_server(mrb_state *mrb, mrb_value self)
   ngx_url_t u;
   mrb_value server;
   ngx_http_request_t *r = ngx_mrb_get_request_or_raise(mrb);
+  ngx_http_upstream_main_conf_t *umcf;
   u_char *serverp;
   ngx_mrb_upstream_server_store_t *store;
 
@@ -269,7 +460,8 @@ static mrb_value ngx_mrb_upstream_set_server(mrb_state *mrb, mrb_value self)
 
 #if (NGX_HTTP_UPSTREAM_ZONE)
   // The peers of an upstream with a zone are in shared memory that every
-  // worker reads, and the store below is in the memory of this worker.
+  // worker reads, and the servers that are set are in the memory of this
+  // worker.
   if (ctx->peers->shpool) {
     mrb_raise(mrb, E_RUNTIME_ERROR, "Nginx::Upstream#server= does not support an upstream with a zone");
   }
@@ -294,27 +486,19 @@ static mrb_value ngx_mrb_upstream_set_server(mrb_state *mrb, mrb_value self)
     mrb_raisef(mrb, E_RUNTIME_ERROR, "could not parse upstream server %S", server);
   }
 
-  /* Copy the name and the resolved sockaddr into worker-lifetime storage so the
-   * shared peer never points into the freed request pool (use-after-free). */
-  store = ngx_mrb_upstream_server_store(ctx->target);
+  /* the pool of umcf->upstreams is that of the configuration */
+  umcf = ngx_http_get_module_main_conf(r, ngx_http_upstream_module);
+  store = ngx_mrb_upstream_server_save(&ctx->mmcf->upstream_servers, umcf->upstreams.pool, r->pool, r, ctx->us, &u);
   if (store == NULL) {
     ngx_log_error(NGX_LOG_ERR, r->connection->log, 0, "%s ERROR %s:%d: memory allocate failed", MODULE_NAME, __func__,
                   __LINE__);
     return mrb_nil_value();
   }
-  ngx_memcpy(store->name, u.url.data, u.url.len);
-  ngx_memcpy(&store->sockaddr, u.addrs[0].sockaddr, u.addrs[0].socklen);
 
-  ngx_http_upstream_rr_peers_rlock(ctx->peers);
-  ngx_http_upstream_rr_peer_lock(ctx->peers, ctx->target);
-  ctx->target->name.data = store->name;
-  ctx->target->name.len = u.url.len;
-  ctx->target->server.data = store->name;
-  ctx->target->server.len = u.url.len;
-  ctx->target->sockaddr = &store->sockaddr.sockaddr;
-  ctx->target->socklen = u.addrs[0].socklen;
-  ngx_http_upstream_rr_peer_unlock(ctx->peers, ctx->target);
-  ngx_http_upstream_rr_peers_unlock(ctx->peers);
+  if (store->original_init == NULL) {
+    store->original_init = (void (*)(void))ctx->us->peer.init;
+    ctx->us->peer.init = ngx_mrb_upstream_init_peer;
+  }
 
   return server;
 }
