@@ -125,6 +125,9 @@ typedef struct ngx_http_mruby_ctx_t {
   unsigned body_missing : 1;
   // set by Nginx::Filter#body= and #output
   unsigned body_replaced : 1;
+  // set when ngx_http_mruby_body_filter has given the header of a response
+  // without a known length to the next header filter
+  unsigned header_passed : 1;
   unsigned request_body_more : 1;
   unsigned read_request_body_done : 1;
   ngx_uint_t phase;

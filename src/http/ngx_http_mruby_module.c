@@ -2289,18 +2289,26 @@ static ngx_int_t ngx_http_mruby_body_filter(ngx_http_request_t *r, ngx_chain_t *
     }
 
     if (mlcf->body_filter_handler != NULL) {
-      /* The body filter does not run for a response whose length nginx does not
-       * know (content_length_n < 0), so ngx_mrb_finalize_body_filter does not
-       * reconcile a Content-Length a header or phase handler set through
-       * Nginx::Headers_out. Reconcile here before the header goes out, so the
-       * response is sent chunked without a stale Content-Length. */
-      ngx_http_mruby_ctx_t *clctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
-      if (clctx != NULL) {
-        ngx_http_mruby_reconcile_content_length(r, clctx);
-      }
-      rc = ngx_http_next_header_filter(r);
-      if (rc == NGX_ERROR || rc > NGX_OK) {
-        return NGX_ERROR;
+      // The header goes on with the first call for the body. The header
+      // filters of nginx add to r->pool each time they run, and a response
+      // such as an event stream comes here for each piece of its body.
+      ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
+      if (!r->header_sent && (ctx == NULL || !ctx->header_passed)) {
+        /* The body filter does not run for a response whose length nginx does not
+         * know (content_length_n < 0), so ngx_mrb_finalize_body_filter does not
+         * reconcile a Content-Length a header or phase handler set through
+         * Nginx::Headers_out. Reconcile here before the header goes out, so the
+         * response is sent chunked without a stale Content-Length. */
+        if (ctx != NULL) {
+          ngx_http_mruby_reconcile_content_length(r, ctx);
+        }
+        rc = ngx_http_next_header_filter(r);
+        if (rc == NGX_ERROR || rc > NGX_OK) {
+          return NGX_ERROR;
+        }
+        if (ctx != NULL) {
+          ctx->header_passed = 1;
+        }
       }
       // A response that ends at the header (HEAD, 204, 304): the body is not
       // passed on, as in ngx_mrb_finalize_body_filter. Its buffers are marked
