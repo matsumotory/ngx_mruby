@@ -71,11 +71,14 @@ assert.match(documentationNotice('2.x', 'ja', false), /保守ブランチ.*未�
 console.log('test-release-state: machine documentation notices distinguish development, stable promotion and maintenance snapshots');
 
 // The versions that the commands of the guides and the examples install.
-import { newestTagOfMajor, outdatedCommandVersions } from './lib/release-state.mjs';
+import { guideTagOfMajor, outdatedCommandVersions } from './lib/release-state.mjs';
 const releases = ['v2.8.2', 'v3.0.0-alpha.10', 'v3.0.0-rc.1', 'v3.0.0-rc.4', 'v3.0.0-beta.1', '4.1.1'];
-assert.equal(newestTagOfMajor(releases, 3), 'v3.0.0-rc.4');
-assert.equal(newestTagOfMajor([...releases, 'v3.0.0'], 3), 'v3.0.0');
-assert.throws(() => newestTagOfMajor(['v2.8.2'], 3), /No v3 release tag/);
+assert.equal(guideTagOfMajor(releases, 3), 'v3.0.0-rc.4');
+assert.equal(guideTagOfMajor([...releases, 'v3.0.0'], 3), 'v3.0.0');
+// A pre-release after a stable release does not replace it.
+assert.equal(guideTagOfMajor([...releases, 'v3.0.0', 'v3.0.1-rc.1', 'v3.1.0-alpha.1'], 3), 'v3.0.0');
+assert.equal(guideTagOfMajor([...releases, 'v3.0.0', 'v3.0.1'], 3), 'v3.0.1');
+assert.throws(() => guideTagOfMajor(['v2.8.2'], 3), /No v3 release tag/);
 const commands = [
   '  ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.1-nginx1.31.11',
   'git clone --branch v3.0.0-beta.1 https://github.com/matsumotory/ngx_mruby.git',
@@ -87,6 +90,44 @@ assert.deepEqual(outdatedCommandVersions(commands, 'v3.0.0-rc.4').map((f) => f.v
 // The newest release, a version about to be released, another major and a
 // sentence about an earlier version are not findings.
 for (const line of ['ngx_mruby:3.0.0-rc.4-nginx1.31.11', 'ngx_mruby-3.0.0.tar.gz', 'git clone --branch v2.8.2 x', 'since v3.0.0-rc.1.', 'releases after `v3.0.0-alpha.5` publish images']) {
+  assert.deepEqual(outdatedCommandVersions(line, 'v3.0.0-rc.4'), [], line);
+}
+// Quoted tags, git checkout and git switch, the options of gh release
+// download before the tag, and a tag archive whatever fetches it.
+for (const line of [
+  'git clone --branch "v3.0.0-rc.1" x',
+  "git clone -b 'v3.0.0-rc.1' x",
+  'git clone --branch="v3.0.0-rc.1" x',
+  'git checkout v3.0.0-rc.1',
+  'git checkout -q "tags/v3.0.0-rc.1"',
+  'gh release download -R matsumotory/ngx_mruby v3.0.0-rc.1',
+  "gh release download --repo matsumotory/ngx_mruby -p 'ngx_mruby-*.tar.gz' v3.0.0-rc.1",
+  "gh attestation verify x --source-ref 'refs/tags/v3.0.0-rc.1'",
+  'curl -LO https://github.com/matsumotory/ngx_mruby/archive/refs/tags/v3.0.0-rc.1.tar.gz',
+  'ADD https://github.com/matsumotory/ngx_mruby/archive/refs/tags/v3.0.0-rc.1.tar.gz /src/',
+  'wget https://github.com/matsumotory/ngx_mruby/archive/v3.0.0-rc.1.tar.gz',
+  'https://github.com/matsumotory/ngx_mruby/archive/refs/tags/v3.0.0-rc.1.zip',
+  'git checkout -b my-branch v3.0.0-rc.1',
+  'git checkout -B v3-fix v3.0.0-rc.1',
+  'git checkout refs/tags/v3.0.0-rc.1',
+  'git switch --detach v3.0.0-rc.1',
+  'git switch -c my-branch v3.0.0-rc.1',
+  'git -C ngx_mruby checkout v3.0.0-rc.1',
+  'Run `git checkout v3.0.0-rc.1`.',
+]) {
+  assert.deepEqual(outdatedCommandVersions(line, 'v3.0.0-rc.4').map((f) => f.version), ['3.0.0-rc.1'], line);
+}
+// A link to the tag of an earlier version, and a version without a tag that
+// is newer than the newest one (the check cannot find it), pass.
+for (const line of [
+  '[the source](https://github.com/matsumotory/ngx_mruby/tree/refs/tags/v3.0.0-rc.1) of that version',
+  '`refs/tags/v3.0.0-rc.1` had no such check',
+  'gh release download v3.0.0 -R matsumotory/ngx_mruby',
+  '`gh release download` gets the tarball of the releases since v3.0.0-alpha.6.',
+  '`git checkout` of a commit after v3.0.0-rc.1',
+  'git checkout -b my-branch origin/next since v3.0.0-rc.1',
+  'git switch next, which is newer than v3.0.0-rc.1',
+]) {
   assert.deepEqual(outdatedCommandVersions(line, 'v3.0.0-rc.4'), [], line);
 }
 console.log('test-release-state: the commands that install a release older than the newest one are found');

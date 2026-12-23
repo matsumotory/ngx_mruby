@@ -337,12 +337,16 @@ whose author did not follow it, and entries that a review missed.
 The installation guide and the examples name a version to install: the tag
 of `git clone --branch` or of `--source-ref`, the name of a tarball, the tag
 of an image. The check raises them to the version that is about to be
-released, in [docs/install](../install/README.md), its Japanese page and
-wherever else `git grep -F <previous version>` finds such a command (release
-notes and sentences about an earlier version stay). This counts as a
-correction. After the tag, `site/scripts/check-reference.mjs` (`npm run
-check` in `site/`) fails on a command of `README.md`, `docs/` or `examples/`
-that installs a v3 version older than the newest v3 tag.
+released, in [docs/install](../install/README.md) (and its Japanese page,
+where the branch has one) and wherever else `git grep -F <previous version>`
+finds such a command (release notes and sentences about an earlier version
+stay). This counts as a correction. The check pull request that raises them
+is merged right before the tag, and the tag and the release are published
+right after it, so that the site names a version that does not exist yet only
+for a short time; if the tag is delayed, put the previous version back. The
+record of a validation run at the end of the guide is not such a command: it
+keeps the version and the date of that run until the walkthrough is run
+again.
 
 When something needs a correction, a pull request (the check pull request)
 makes it: it adds the missing entries, completes the entries that lack a
@@ -352,6 +356,14 @@ and corrects those that differ, and renames both files if the release will
 be a different version. Its body lists each pull request with the section
 of its entry, or "no entry" and the reason, and says that the two files were
 compared. It is merged before the release.
+
+After the tag, `site/scripts/check-reference.mjs` (`npm run check` in
+`site/`) fails on a command of `README.md`, `docs/` or `examples/` that
+installs a v3 version older than the newest stable v3 tag, or, before the
+first stable v3 release, older than the newest v3 pre-release. A
+pre-release after a stable release does not replace the stable version in
+the guides: the check pull request of such a pre-release leaves their
+versions as they are.
 
 When nothing needs a correction, the session opens no pull request, since
 it would change no file. After the release, the session records the check
