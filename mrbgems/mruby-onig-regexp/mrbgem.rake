@@ -131,19 +131,8 @@ MRuby::Gem::Specification.new('mruby-onig-regexp') do |spec|
     file "#{dir}/src/mruby_onig_regexp.c" => oniguruma_lib
   end
 
-  if spec.respond_to? :search_package and spec.search_package 'onigmo'
-    spec.cc.defines += ['HAVE_ONIGMO_H']
-    spec.linker.libraries << 'onigmo'
-  elsif spec.respond_to? :search_package and spec.search_package 'oniguruma'
-    spec.cc.defines += ['HAVE_ONIGURUMA_H']
-    spec.linker.libraries << 'onig'
-  elsif build.cc.respond_to? :search_header_path and build.cc.search_header_path 'onigmo.h'
-    spec.cc.defines += ['HAVE_ONIGMO_H']
-    spec.linker.libraries << 'onigmo'
-  elsif build.cc.respond_to? :search_header_path and build.cc.search_header_path 'oniguruma.h'
-    spec.cc.defines += ['HAVE_ONIGURUMA_H']
-    spec.linker.libraries << 'onig'
-  else
-    spec.bundle_onigmo
-  end
+  # Upstream takes the Onigmo or the Oniguruma that the machine has for
+  # development, when it finds one. That library does not have the changes of
+  # the diffs above.
+  spec.bundle_onigmo
 end
