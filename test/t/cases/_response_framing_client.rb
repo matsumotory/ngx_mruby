@@ -30,6 +30,7 @@ ANSWERS = {
   '/pieces' => ["HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n", *["5\r\npiece\r\n"] * 20, "0\r\n\r\n"],
   '/not_found' => "HTTP/1.1 404 Nothing Here\r\nContent-Length: 9\r\n\r\nupstream!",
   '/long' => "HTTP/1.1 200 OK\r\nContent-Length: #{LONG.bytesize}\r\n\r\n#{LONG}",
+  '/short' => "HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n0123456789",
   '/huge' => "HTTP/1.1 200 OK\r\nContent-Length: 200000000\r\n\r\nabc",
   '/no_content' => "HTTP/1.1 204 No Content\r\n\r\n",
   '/no_content_length' => "HTTP/1.1 204 No Content\r\nContent-Length: 0\r\n\r\n",

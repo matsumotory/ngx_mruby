@@ -282,4 +282,28 @@ t.assert('response framing', 'a response without a length in pieces through a bo
   t.assert_equal 1, `#{count}`.to_i - before
 end
 
+# An upstream that ends before its Content-Length: the body filter does not
+# get the whole body and has not sent the header, so the client gets no
+# response, and the connection closes when the upstream has ended, not after
+# send_timeout (20 seconds). In an SSI include, the page goes on without it.
+['/short/buffered/short', '/short/unbuffered/short'].each do |path|
+  t.assert('response framing', "#{path}, a body that ends early") do
+    status, ms, raw, _methods = framing_exchange(['GET', path, ''])
+    t.assert_equal 'EOF', status
+    t.assert_equal '', raw
+    t.assert_true ms < 10000, "#{ms} ms"
+  end
+end
+
+t.assert('response framing', 'an SSI include whose body ends early') do
+  status, ms, raw, methods = framing_exchange(['GET', '/short/include', ''])
+  responses, rest = framing_split(raw, methods)
+  t.assert_equal 'EOF', status
+  t.assert_equal 'HTTP/1.1 200 OK', responses[0][0]
+  t.assert_equal 'before  after', responses[0][2]
+  t.assert_equal 'next response', responses[1][2]
+  t.assert_equal '', rest
+  t.assert_true ms < 10000, "#{ms} ms"
+end
+
 t.report
