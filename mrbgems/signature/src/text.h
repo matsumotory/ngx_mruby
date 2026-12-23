@@ -37,6 +37,14 @@ size_t sig_base64url_size(size_t len);
  */
 int sig_base64url_decode(const unsigned char *in, size_t len, unsigned char *out, size_t *out_len);
 
+/* Writes len bytes in that form, without a NUL at the end, and returns the
+ * number of the characters: (4 * len + 2) / 3. */
+size_t sig_base64url_encode(const unsigned char *in, size_t len, char *out);
+
+/* The length of the UTF-8 sequence at p, or 0: no overlong form, no
+ * surrogate, nothing above U+10FFFF (RFC 3629, section 4). p is below end. */
+size_t sig_utf8_len(const unsigned char *p, const unsigned char *end);
+
 /* The bytes of memory that sig_json_check needs for a text of len bytes. */
 size_t sig_json_scratch_size(size_t len);
 

@@ -361,7 +361,9 @@ module HttpVersions
     Dir.mktmpdir('http_versions') do |dir|
       head_file = File.join(dir, 'head')
       body_file = File.join(dir, 'body')
-      args = ['curl', '-sS', '-k', '--max-time', TIMEOUT.to_s, version == '2' ? '--http2' : '--http1.1',
+      # curl resolves "/../" in a path unless --path-as-is asks for the path as
+      # it is, which the HTTP/3 client always sends.
+      args = ['curl', '-sS', '-k', '--path-as-is', '--max-time', TIMEOUT.to_s, version == '2' ? '--http2' : '--http1.1',
               '--resolve', "#{host}:#{port}:127.0.0.1", '-D', head_file, '-o', body_file,
               '-w', '%{http_version}', '-X', method]
       headers.each { |name, value| args += ['-H', "#{name}: #{value}"] }

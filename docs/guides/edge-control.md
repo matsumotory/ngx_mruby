@@ -129,6 +129,9 @@ and avoid a full parse of an arbitrary upload. Distinguish independently checked
 identities and verified request signatures from heuristic classifications as AI
 crawlers, training crawlers or AI scrapers. Verification of identity does not
 itself authorize access.
+The part with signatures runs today:
+[Tell signed agents apart](signed-agents.md) verifies the signature of an agent
+and gives each agent a limit of its own; its test uses a stand-in for the agent.
 Return an explicit rejection or an intentionally published lightweight
 representation. Test false positives with ordinary clients.
 

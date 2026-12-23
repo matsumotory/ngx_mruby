@@ -1,0 +1,5 @@
+GET /search?q=nginx HTTP/1.1
+Host: www.example.com
+Signature-Agent: sig1="https://agent.example/.well-known/http-message-signatures-directory"
+Signature-Input: sig1=("@authority" "signature-agent";key="sig1");created=CREATED;expires=EXPIRES;keyid="THUMBPRINT";tag="web-bot-auth"
+Signature: sig1=:SIGNATURE:

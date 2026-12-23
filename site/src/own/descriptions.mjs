@@ -46,6 +46,7 @@ const topics = {
   'guides/pattern-matching': ['Route requests using pattern matching in mruby 4.1.', 'mruby 4.1のパターンマッチを使って、nginxで受け取ったリクエストを振り分けます。'],
   'guides/rate-limit': ['Limit requests per API key and count requests across nginx workers.', 'APIキーごとにリクエスト数を制限し、複数のnginxワーカーでリクエスト数を集計します。'],
   'guides/routing': ['Select a backend from request data using Ruby in nginx.', 'リクエストの情報をRubyで読み、nginxが転送するバックエンドを選びます。'],
+  'guides/signed-agents': ['Verify the signature of a crawler or an agent (Web Bot Auth) in a Ruby handler, and give each agent a request limit of its own.', 'クローラーやエージェントがリクエストに付けた署名(Web Bot Auth)をRubyのハンドラで検証し、エージェントごとにリクエスト数を制限します。'],
   'guides/subrequest': ['Use a response from another nginx location in a Ruby content handler.', 'Rubyのcontentハンドラで別のlocationにサブリクエストを送り、その結果から応答を作ります。'],
   'guides/tcp': ['Check a TCP client in Ruby before proxying a connection with nginx.', 'nginxでTCP接続を中継する前に、Rubyで接続元を確認します。'],
   'guides/upstream-headers': ['Control the request headers nginx sends to an upstream server.', 'nginxから転送先へ送るリクエストヘッダをRubyで設定します。'],

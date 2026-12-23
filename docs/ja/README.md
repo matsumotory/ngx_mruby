@@ -20,6 +20,7 @@ nginxにngx_mrubyを組み込み、リクエストの処理をRubyで書く方�
 
 - [接続元に応じてアクセスを拒否する](guides/access-control.md)
 - [APIキーごとにリクエスト数を制限する](guides/rate-limit.md)
+- [署名付きのリクエストでエージェントを見分ける](guides/signed-agents.md)：リクエストに署名するクローラーやエージェントごとの制限（開発中）
 - [TCPの接続元を確認する](guides/tcp.md)
 - [サーバー名でTLS証明書を選ぶ](guides/certificate-lookup.md)
 

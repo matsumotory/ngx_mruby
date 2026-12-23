@@ -9,6 +9,8 @@
 # - Nginx::Signature::JWT holds the rules for a token: the algorithms, the
 #   issuer and the audience that are accepted, and the keys. Its verify
 #   returns the claims of a good token.
+# - Nginx::Signature::HTTPMessage and WebBotAuth hold the rules for a signed
+#   request (mrblib/http_message.rb).
 #
 # Every verify returns when the signature and all rules hold, and raises a
 # subclass of Nginx::Signature::Error otherwise, so that a script that does
@@ -38,20 +40,22 @@ class Nginx
     }.freeze
 
     # The signature or the token is not accepted. reason is a Symbol, a key of
-    # MESSAGES, and the message is the reason in words.
+    # MESSAGES or, for a signed request, of HTTPMessage::MESSAGES, and the
+    # message is the reason in words.
     class Error < StandardError
       attr_reader :reason
 
-      def initialize(reason)
+      def initialize(reason, messages = MESSAGES)
         @reason = reason
-        super(MESSAGES[reason] || reason.to_s)
+        super(messages[reason] || reason.to_s)
       end
     end
 
     # The token or the signature is refused.
     class Invalid < Error; end
 
-    # What is known here cannot judge it: no key has the key id.
+    # What is known here cannot judge it: no key has the key id, or a signed
+    # request is of an agent or covers a component that is not known.
     class Unverified < Error; end
 
     # RemoteKeys has no keys. Keys has them in memory and never raises it.
@@ -107,6 +111,21 @@ class Nginx
         raise Unverified.new(result) if result == :unknown_key
 
         raise Invalid.new(result)
+      end
+
+      # What HTTPMessage and WebBotAuth ask a set of keys: verifies the
+      # signature of a request, which need not name its algorithm nor its key.
+      # Returns the index in algorithms of the one that it has, and the id of
+      # the key, nil for a key without one. With now, a time, the id of a key is
+      # its thumbprint (RFC 7638), and the key has to be inside of its nbf and
+      # exp.
+      #
+      # It is no part of the documented API.
+      def __verify_message(algorithms, signature, data, keyid, now = nil, leeway = 0)
+        result = __verify_one_of(algorithms, signature, data, keyid, now, leeway)
+        return result if result.is_a?(Array)
+
+        raise (result == :unknown_key ? Unverified : Invalid).new(result, HTTPMessage::MESSAGES)
       end
 
       private
@@ -178,7 +197,7 @@ class Nginx
 
           bytes
         end
-        __add(type, a, b, alg, kid)
+        __add(type, a, b, alg, kid, jwk['nbf'], jwk['exp'])
       end
     end
 
@@ -239,21 +258,35 @@ class Nginx
       # fetches it when it is older than max_age. Raises Unavailable when there
       # is no set.
       def verify(algorithm, signature, data, kid = nil)
+        with_keys { |keys| keys.verify(algorithm, signature, data, kid) }
+      end
+
+      # As Keys#__verify_message, with the set of now. With a time, no key has
+      # the keyid also when the time is outside of the nbf and exp of the one
+      # that does: the issuer may have a new set with other times.
+      def __verify_message(algorithms, signature, data, keyid, now = nil, leeway = 0)
+        with_keys { |keys| keys.__verify_message(algorithms, signature, data, keyid, now, leeway) }
+      end
+
+      private
+
+      # What the block returns for the keys. It is called once more, after a
+      # fetch, when it raises Unverified. The wait for a fetch is outside of the
+      # block.
+      def with_keys
         state = current
         state = refresh(state ? 0 : @wait) unless state == :fresh
         raise Unavailable.new(:no_keys) if state.nil?
 
         begin
-          return @keys.verify(algorithm, signature, data, kid)
+          return yield(@keys)
         rescue Unverified
-          # No key has the kid. The issuer may have added one.
+          # No key has the id. The issuer may have added one.
         end
         raise Unavailable.new(:no_keys) if refresh(@wait).nil?
 
-        @keys.verify(algorithm, signature, data, kid)
+        yield(@keys)
       end
-
-      private
 
       def integer(value, least, argument)
         return value if value.is_a?(Integer) && value >= least

@@ -52,6 +52,7 @@ end
 
 require_relative 'mock_llm'
 require_relative '../t/cases/_signature_tokens'
+require_relative '../t/cases/_http_signatures'
 
 ABORT_AFTER_EVENTS = 3
 
@@ -150,9 +151,9 @@ def reference_http
   inner
 end
 
-# The keys and the tokens of the jwt_* scenarios, made with the openssl command
-# when a run first needs them: the repository holds no key and no token. A
-# module, so that the keys in the file and those that sign are the same,
+# The keys and the tokens of the jwt_* scenarios and the signature of
+# http_signature, made with the openssl command when a run first needs them: the
+# repository holds no key and no token. A module, so that the keys in the file and those that sign are the same,
 # whichever object asks for them.
 module JwtTokens
   def self.keys
@@ -182,6 +183,15 @@ module JwtTokens
                'client_id' => 'client-1', 'scope' => 'tools:read tools:write', 'jti' => 'token-1',
                'iat' => now, 'exp' => now + 86_400 }
     { 'Authorization' => "Bearer #{keys.fetch(algorithm).token(algorithm, claims, 'typ' => 'at+jwt')}" }
+  end
+
+  # The fields of a request with a signature of RFC 9421 that is good for a day.
+  def self.signed_headers(uri)
+    key = keys['Ed25519']
+    { 'Host' => 'api.example.com' }.merge(
+      HttpSignatures.sign(key, 'ed25519', [['"@method"', 'GET'], ['"@target-uri"', uri]],
+                          { 'created' => Time.now.to_i, 'keyid' => key.kid, 'alg' => 'ed25519', 'tag' => 'example-partner-api' })
+    )
   end
 end
 
@@ -219,13 +229,16 @@ SCENARIOS = [
   Scenario.new(name: 'dict_incr', conf: 'nginx.dict.conf', path: '/dict_incr', body: 'found'),
   Scenario.new(name: 'shared_dict', conf: 'nginx.dict.conf', path: '/shared_dict', body: 'TypeError bounded'),
 
-  # JWT scenarios (test/soak/nginx.signature.conf): Nginx::Signature::JWT
-  # verifies the token of the request. Performance comparison; the soak runs
-  # them only by name.
+  # Signature scenarios (test/soak/nginx.signature.conf): Nginx::Signature::JWT
+  # verifies the token of the request, and Nginx::Signature::HTTPMessage the
+  # signature of the request. Performance comparison; the soak runs them only
+  # by name.
   *%w[ES256 Ed25519].map do |algorithm|
     Scenario.new(name: "jwt_#{algorithm.downcase}", conf: 'nginx.signature.conf', path: '/jwt',
                  headers: -> { JwtTokens.headers(algorithm) }, body: 'user-1', perf_divisor: 10)
   end,
+  Scenario.new(name: 'http_signature', conf: 'nginx.signature.conf', path: '/signed',
+               headers: -> { JwtTokens.signed_headers('http://api.example.com/signed') }, body: 'ed25519-1', perf_divisor: 10),
 
   # Agent proxy scenarios (test/soak/nginx.agent.conf, the mock LLM).
   # proxy_*: no Ruby; the baselines of the scenarios of the same shape.

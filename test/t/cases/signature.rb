@@ -1,5 +1,5 @@
 # Nginx::Signature::Keys and Nginx::Signature::JWT (mrbgems/signature,
-# docs/proposals/signature-verification.md). Config:
+# docs/proposals/archive/signature-verification.md). Config:
 # test/conf/conf.d/112-signature.conf (port 18287), and
 # test/conf/workers/signature.conf for keys that mruby_init reads, workers, a
 # reload and a stream session. The sample of the guide

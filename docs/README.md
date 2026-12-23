@@ -23,6 +23,7 @@ Install ngx_mruby and write nginx request handlers in Ruby. These guides cover t
 
 - [Deny requests by client address](guides/access-control.md)
 - [Limit requests per API key](guides/rate-limit.md)
+- [Tell signed agents apart](guides/signed-agents.md): a limit for each crawler or agent that signs its requests (in development)
 - [Check the client before proxying a TCP connection](guides/tcp.md)
 - [Choose a TLS certificate by server name](guides/certificate-lookup.md)
 

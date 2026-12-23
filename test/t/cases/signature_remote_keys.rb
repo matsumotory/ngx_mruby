@@ -1,5 +1,5 @@
 # Nginx::Signature::RemoteKeys (mrbgems/signature,
-# docs/proposals/signature-verification.md). Config:
+# docs/proposals/archive/signature-verification.md). Config:
 # test/conf/conf.d/115-signature-remote-keys.conf (ports 18271 and 18298),
 # test/conf/workers/remote_keys.conf for several workers and a reload, and
 # test/conf/conf.d/116-guide-remote-keys.conf (port 18294), the second sample

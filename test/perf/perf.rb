@@ -30,7 +30,7 @@
 # their own: dict_* (test/soak/nginx.dict.conf), peer_hook_* and first_byte_*
 # (nginx.first_byte.conf), event_* (nginx.event.conf), event_change_*
 # (nginx.event_change.conf), body_plain_* and body_reader_*
-# (nginx.body_reader.conf), and jwt_* (nginx.signature.conf).
+# (nginx.body_reader.conf), and jwt_* and http_signature (nginx.signature.conf).
 # reference_stream_50 runs the reference agent proxy of examples/agent-proxy
 # with the mock as its provider (test/soak/nginx.reference.conf).
 #
@@ -97,7 +97,7 @@ FAIL_PERCENT = env_float('PERF_FAIL_PERCENT', 5.0)
 # docs/test/README.md); PERF_SCENARIOS names them.
 DEFAULT_SCENARIOS = %w[hello headers var filter sleep sub_request sub_request_post file match
                        dict_base dict_lookup dict_get dict_incr
-                       jwt_es256 jwt_ed25519
+                       jwt_es256 jwt_ed25519 http_signature
                        proxy_plain_2k proxy_plain_64k proxy_stream_plain_50 responses_stream_plain_50 auth
                        route_json_2k json_read_2k json_read_64k json_read_last_2k json_read_last_64k
                        ruby_call_1 ruby_call_10 peer_hook_2k peer_hook_stream_50 first_byte_2k

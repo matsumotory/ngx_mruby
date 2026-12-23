@@ -367,8 +367,9 @@ measurement of the performance comparison changed (`test/perf/`,
 `test/build_release.sh` and the scenario files of `test/soak/`). Files
 outside these directories that the scenarios use give both: `nginx.conf`,
 `proxy.rb` and `tables.rb` of `examples/agent-proxy/`, and
-`test/t/cases/_signature_tokens.rb`, which makes the keys and the tokens of
-the `jwt_*` scenarios. A file of
+`test/t/cases/_signature_tokens.rb` and `_http_signatures.rb`, which make the
+keys, the tokens and the signature of the scenarios `jwt_*` and
+`http_signature`. A file of
 no category counts as `code`, so a file of a new kind runs everything until
 a pull request names it in the script, with the reason. A pull request
 that changes several categories runs what each of them runs.
@@ -1190,8 +1191,8 @@ upstream of `test/t/cases/_body_reader_client.rb` (18232),
 the OTLP receiver of `test/t/cases/_otel_receiver.py` (18229,
 which `test.sh` starts with `TEST_SH_OTEL`; see [OpenTelemetry](#opentelemetry)),
 the stream-only test of `test/t/ngx_mruby.rb` (12399), the UDP ports
-18173 and 18286 of the HTTP/3 of `test/t/cases/http2_http3.rb` and
-`test/t/cases/event_change.rb` (the TCP ports of the
+18173, 18274 and 18286 of the HTTP/3 of `test/t/cases/http2_http3.rb`,
+`test/t/cases/signature_http_message.rb` and `test/t/cases/event_change.rb` (the TCP ports of the
 same numbers are those of their HTTP/1.1 and HTTP/2; see "HTTP/2 and HTTP/3"
 below), and the
 ports that the tests, the hook scripts and the expected outputs of
@@ -2246,9 +2247,13 @@ counters of `GET /_mock/stats`:
 
 `test/signature/vectors.rb` gives published test vectors to
 [Nginx::Signature](../class_and_method/README.md#nginxsignature-module): the
-examples of RFC 7515 (JWS) and RFC 8037 (Ed25519), and eight files of
+examples of RFC 7515 (JWS), RFC 7638 (thumbprints), RFC 8037 (Ed25519), RFC
+9421 (HTTP Message Signatures), RFC 9530 (`Content-Digest`) and the draft of
+Web Bot Auth; eight files of
 [Wycheproof](https://github.com/C2SP/wycheproof), a collection of signatures
-and keys with known mistakes. It runs the gem in the `mruby` command that the
+and keys with known mistakes; and 20 files of the
+[suite of the HTTP working group](https://github.com/httpwg/structured-field-tests)
+for Structured Fields. It runs the gem in the `mruby` command that the
 build of ngx_mruby writes, without nginx:
 
 ```console
@@ -2256,7 +2261,7 @@ $ sh test.sh                          # or any build of this checkout
 $ ruby test/signature/vectors.rb      # CRuby 3.0 or later
 ```
 
-The script downloads the ten files, each at a fixed version, compares their
+The script downloads the 34 files, each at a fixed version, compares their
 SHA-256 with those in the script, and prints the number of the accepted and
 the refused cases of each file. It exits with 1 when a result differs from
 the published one, except for the cases of the table `DIFFERENT` in the
@@ -2275,6 +2280,22 @@ leaves out, and does not compare the other 22 (21 with an Ed25519 key of mixed
 order, one RSA signature without the NULL of its `DigestInfo`). It prints that
 number.
 
+The requests of RFC 9421 and of the draft do not go through nginx:
+`test/signature/vectors_mruby.rb` gives their values to `HTTPMessage` and
+`WebBotAuth` in place of `Nginx::Request`, and sets the clock. The signatures of
+RFC 9421 have no tag, so a subclass there takes any signature. Its example
+B.2.2 covers `@query-param`, which the module does not support, so the script
+expects a refusal with `:unsupported`.
+
+The tests of Structured Fields go to the C file of
+[the random inputs](#random-inputs-for-nginxsignature), built with
+AddressSanitizer and UndefinedBehaviorSanitizer (`CC` names the compiler). The
+script compares whether a text is accepted, the text that the gem writes for
+it, and the value of a String or a Byte Sequence. The gem reads Dictionaries
+and Items. A List with one member is read as the member `a` of a Dictionary,
+which runs the tests of Inner Lists; the 38 other tests with a List do not run.
+Four tests have more members or parameters than the gem reads, and are refused.
+
 `test.sh` and CI do not run it, because the suite needs no other site for its
 cases. The repository holds no vector: they contain keys and tokens. Run it
 after a change of `mrbgems/signature/`, also with the `mruby` of a build with
@@ -2282,10 +2303,11 @@ the sanitizers, and quote the result in the pull request.
 
 ## Random inputs for Nginx::Signature
 
-`test/signature/random_inputs.rb` tests the two readers of untrusted text of
-the gem (`mrbgems/signature/src/text.c`), base64url and the check of a JSON
-text, with inputs that nobody wrote by hand: random bytes, and good texts that
-are cut or changed in a few places. It compiles the C file with
+`test/signature/random_inputs.rb` tests the readers of untrusted text of the
+gem, base64url and the check of a JSON text (`mrbgems/signature/src/text.c`)
+and Dictionaries and Items of Structured Fields (`fields.c`), with inputs that
+nobody wrote by hand: random bytes, and good texts that are cut or changed in a
+few places. It compiles the C file with
 AddressSanitizer and UndefinedBehaviorSanitizer, without mruby and nginx, and
 compares each answer with that of readers in Ruby which were written from the
 RFCs and share no code with the gem.
@@ -2297,7 +2319,8 @@ $ ruby test/signature/random_inputs.rb 3000000 7    # the number of inputs and t
 
 It exits with 1 when an answer differs or a sanitizer reports something, and
 prints the seed, which gives the same inputs again. `CC` names the compiler.
-`test.sh` and CI do not run it; run it after a change of `text.c`.
+`test.sh` and CI do not run it; run it after a change of `text.c` or
+`fields.c`.
 
 ## Soak test for memory
 
@@ -3080,7 +3103,8 @@ proxy scenarios" below, the `peer_hook_*` and `first_byte_*` scenarios of
 scenarios of "JSON body read scenarios in the comparison" below, the
 `event_*` and `responses_event_filter_50` scenarios of "SSE event filter
 scenarios in the comparison" below and the `body_*` scenarios of "Body reader scenarios in the comparison"
-below, the `jwt_*` scenarios of "JWT scenarios in the comparison" below, plus
+below, the `jwt_*` and `http_signature` scenarios of "JWT scenarios in the
+comparison" below, plus
 the TCP `stream_sleep` scenario.
 `disconnect` is not measured. For each scenario, and
 for the base and the head in turn, `test/perf/perf.rb`:
@@ -3097,7 +3121,7 @@ for the base and the head in turn, `test/perf/perf.rb`:
    closes a connection after 1000 requests (`keepalive_requests`), and the
    client then opens the next one. For `stream_sleep`, it instead completes
    `PERF_N` TCP sessions, one per connection, checking exact bytes and EOF.
-   The `jwt_*` scenarios send a tenth of `PERF_WARMUP` and of `PERF_N`
+   The `jwt_*` and `http_signature` scenarios send a tenth of `PERF_WARMUP` and of `PERF_N`
    (`perf_divisor` in `test/soak/scenarios.rb`). The report and the summary
    of the CI job name their N, and `report.json` has it as `requests` of each
    result;
@@ -3416,10 +3440,13 @@ variable.
 
 `jwt_es256` and `jwt_ed25519` measure a request whose access token
 [Nginx::Signature::JWT](../class_and_method/README.md#nginxsignaturejwt)
-verifies in the content handler (`test/soak/nginx.signature.conf`). The
-driver makes the keys and the tokens with the `openssl` command when it
-starts, one set for the base and the head. A base without the gem answers 500
-and is `n/a`.
+verifies in the content handler (`test/soak/nginx.signature.conf`), and
+`http_signature` a request whose Ed25519 signature
+[Nginx::Signature::HTTPMessage](../class_and_method/README.md#nginxsignaturehttpmessage)
+verifies there: it covers `@method` and `@target-uri`, and the request has no
+body. The driver makes the keys, the tokens and the signature with the
+`openssl` command when it starts, one set for the base and the head. A base
+without the gem or the class answers 500 and is `n/a`.
 
 First measurement, on 2026-12-23, nginx 1.31.11, an ubuntu:22.04 container on
 linux/arm64 (gcc 11, OpenSSL 3.0.2, valgrind 3.18.1), `PERF_N=20000`, so 2000
@@ -3430,15 +3457,22 @@ requests of each scenario:
 | `jwt_es256` | 737736 (732109) | 617143 | 120594 |
 | `jwt_ed25519` | 915772 (910166) | 808407 | 107365 |
 
-`hello` measured 10954 (10604) in the same run. The verification in
-`libcrypto` is 84 and 88 percent of the instructions, so a change of 3 percent
-of the rest does not show here: `libcrypto` is the one of the system, the
-same for the base and the head, and such a change is seen in `ruby_call_10`
-and in the profile. The count of `libcrypto` depends on the key and the
+`hello` measured 10954 (10604) in the same run. `http_signature` was measured
+first with the same settings in a later run:
+
+| Scenario | Ir/req (w/o GC) | in `libcrypto` | in nginx, mruby and libc |
+|---|---|---|---|
+| `http_signature` | 902811 (895804) | 794717 | 108094 |
+| `jwt_ed25519` | 908618 (903158) | 800218 | 108400 |
+
+The verification in `libcrypto` is 84 to 88 percent of the instructions, so a
+change of 3 percent of the rest does not show here: `libcrypto` is the one of
+the system, the same for the base and the head, and such a change is seen in
+`ruby_call_10` and in the profile. The count of `libcrypto` depends on the key and the
 signature, which are new in each run: four runs gave 898386 to 910166 for
 `jwt_ed25519` without GC. Compare the base and the head of one run only.
 
-At a tenth of `PERF_N`, the two scenarios take 17 seconds per build. The
+At a tenth of `PERF_N`, the `jwt_*` scenarios take 17 seconds per build. The
 window is long enough: the collector is called 36 times in 1000 requests, 1.3
 times for `hello`, and one collection is a small part of so many
 instructions.
@@ -3987,8 +4021,8 @@ too, so do not run it at the same time.
 | `ONLY_RUN` | unset | set to skip the builds |
 | `NUM_THREADS_ENV` | half of the CPUs | build parallelism (passed to `build.sh`) |
 | `PERF_SCENARIOS` | `DEFAULT_SCENARIOS` of `test/perf/perf.rb` | comma-separated scenario names |
-| `PERF_N` | 20000 | requests or TCP sessions in the measured window (the `jwt_*` scenarios: a tenth of it) |
-| `PERF_WARMUP` | 2000 | requests or TCP sessions before the window (the `jwt_*` scenarios: a tenth of it) |
+| `PERF_N` | 20000 | requests or TCP sessions in the measured window (the `jwt_*` and `http_signature` scenarios: a tenth of it) |
+| `PERF_WARMUP` | 2000 | requests or TCP sessions before the window (the `jwt_*` and `http_signature` scenarios: a tenth of it) |
 | `PERF_WARN_PERCENT` | 3 | WARN from this change of the judged number (the column `judged`) |
 | `PERF_FAIL_PERCENT` | 5 | FAIL from this change |
 | `PERF_PORT_BASE` | 12370 | HTTP port; the next is the HTTP backend or TCP data port, the third is the mock LLM or unused stream GC control port |
@@ -4022,7 +4056,7 @@ templates `nginx.conf` and `nginx.*.conf`, `scenarios.rb`,
 `http_client.rb`, `tcp_client.rb`, `mock_llm.rb`, `handlers/`), and the
 files outside of it that the scenarios use (`nginx.conf`, `proxy.rb` and
 `tables.rb` of `examples/agent-proxy/`, and
-`test/t/cases/_signature_tokens.rb`). The job of `master` is the same, with two
+`test/t/cases/_signature_tokens.rb` and `_http_signatures.rb`). The job of `master` is the same, with two
 differences: `master` commits no gem lock, so the lock is not an input
 there, and `master` has no soak job, so its `perf` job runs the check of
 the mock LLM (`ruby test/soak/mock_llm_test.rb`), which `test/soak/run.sh`

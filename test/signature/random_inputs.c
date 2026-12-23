@@ -3,10 +3,14 @@
 // test/signature/random_inputs.rb, which builds and drives it.
 //
 // Reads inputs from stdin, each as its length in 4 bytes (little-endian) and
-// its bytes, and writes two lines for each: the bytes that the text has as
-// base64url in hexadecimal, or "-"; and for the text as JSON "-", or "+" and
-// the value of the member "kid" of its object ("" when it has none, "false"
-// when it is not a String, else its bytes in hexadecimal after a "=").
+// its bytes, and writes four lines for each: the bytes that the text has as
+// base64url in hexadecimal, or "-"; for the text as JSON "-", or "+" and the
+// value of the member "kid" of its object ("" when it has none, "false" when
+// it is not a String, else its bytes in hexadecimal after a "="); and for the
+// text as a Dictionary and as an Item of Structured Fields "-", "limit" when
+// it has more than the reader takes, or "+" and the serialized form in
+// hexadecimal, and for an Item that is a String or a Byte Sequence a "=" and
+// what it holds.
 //
 // Each input, output and work memory is a block of malloc of exactly its
 // size, so that AddressSanitizer sees a read or a write one byte outside.
@@ -16,6 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../../mrbgems/signature/src/fields.c"
 #include "../../mrbgems/signature/src/text.c"
 
 static void *block(size_t size)
@@ -78,6 +83,67 @@ static void json(const unsigned char *in, size_t len)
   free(scratch);
 }
 
+static int refused(sig_sf_result result)
+{
+  if (result != SIG_SF_OK) {
+    puts(result == SIG_SF_TOO_LARGE ? "limit" : "-");
+  }
+  return result != SIG_SF_OK;
+}
+
+/* Prints what a writer wrote into a block for len bytes of text. */
+static void put_written(unsigned char *out, size_t written, size_t len)
+{
+  if (written > sig_sf_size(len)) {
+    abort();
+  }
+  put_hex(out, written);
+  free(out);
+}
+
+static void dictionary(const unsigned char *in, size_t len)
+{
+  sig_sf_member members[SIG_SF_MAX_MEMBERS];
+  unsigned char *out;
+  size_t members_len, size, i;
+
+  if (refused(sig_sf_dictionary(in, len, members, &members_len))) {
+    return;
+  }
+  putchar('+');
+  for (i = 0; i < members_len; i++) {
+    fputs(i > 0 ? "," : "", stdout);
+    put_hex(members[i].name, members[i].name_len);
+    putchar('=');
+    size = (size_t)(members[i].text.end - members[i].text.p);
+    out = block(sig_sf_size(size));
+    put_written(out, sig_sf_write_member(&members[i], out), size);
+  }
+  putchar('\n');
+}
+
+static void item(const unsigned char *in, size_t len)
+{
+  sig_sf_item value;
+  unsigned char *out;
+  size_t out_len;
+
+  if (refused(sig_sf_whole_item(in, len, &value))) {
+    return;
+  }
+  putchar('+');
+  out = block(sig_sf_size(len));
+  put_written(out, sig_sf_write_item(&value, out), len);
+  if (value.value.type == SIG_SF_STRING || value.value.type == SIG_SF_BYTES) {
+    putchar('=');
+    out = block(value.value.len);
+    out_len = value.value.type == SIG_SF_STRING ? sig_sf_string(&value.value, out) : sig_sf_bytes(&value.value, out);
+    put_hex(out, out_len);
+    free(out);
+  }
+  putchar('\n');
+}
+
 int main(void)
 {
   unsigned char size[4], *in;
@@ -91,6 +157,8 @@ int main(void)
     }
     base64url(in, len);
     json(in, len);
+    dictionary(in, len);
+    item(in, len);
     free(in);
   }
   return 0;
