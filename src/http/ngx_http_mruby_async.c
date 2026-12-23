@@ -406,9 +406,12 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
     }
 
     // ngx_mrb_finalize_rputs would replace a 500 set above with the status
-    // the handler had set before it failed
+    // the handler had set before it failed; the response for that 500 does
+    // not contain the output of the handler
     if (rc == NGX_OK) {
       rc = ngx_mrb_finalize_rputs(re->r, ctx, kind);
+    } else if (ctx->rputs_chain != NULL) {
+      ngx_mrb_rputs_chain_uncount(re->r, ctx->rputs_chain);
     }
   } else {
     ngx_log_error(NGX_LOG_NOTICE, re->r->connection->log, 0, "%s NOTICE %s:%d: unexpected error, fiber missing",

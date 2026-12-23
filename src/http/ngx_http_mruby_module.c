@@ -956,6 +956,7 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
   ngx_flag_t raised = 0;
   ngx_mrb_rputs_chain_list_t *rputs_chain;
   ngx_chain_t **rputs_last;
+  off_t rputs_length;
   off_t content_length_n;
   ngx_uint_t status;
   mrb_value *mrb_result = (mrb_value *)ngx_palloc(r->pool, sizeof(mrb_value));
@@ -1109,6 +1110,7 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
   // runs, for an exception in a header filter (see below).
   rputs_chain = ctx->rputs_chain;
   rputs_last = rputs_chain != NULL ? rputs_chain->last : NULL;
+  rputs_length = rputs_chain != NULL ? rputs_chain->length : 0;
   content_length_n = r->headers_out.content_length_n;
   status = r->headers_out.status;
 
@@ -1158,6 +1160,12 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
                   MODULE_NAME, __func__, __LINE__);
   }
 
+  // An mruby_set handler does not send its output, which stays for the next
+  // handler that does
+  if (result != NULL && ctx->rputs_chain != NULL) {
+    ngx_mrb_rputs_chain_uncount(r, ctx->rputs_chain);
+  }
+
   // The value of an mruby_set handler as a String (ngx_mrb_var_to_string;
   // nil stays nil and gives an empty string below). A value whose to_s is
   // missing, raises or does not return a String ends the handler as an
@@ -1188,10 +1196,8 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
     // drop the output of Nginx.rputs: with it, ngx_mrb_finalize_rputs would
     // send that output as a 200 response; without it, the function returns
     // the 500, as ngx_mrb_post_fiber does after an exception in a resumed
-    // fiber. Nginx.rputs also added the length of that output to
-    // content_length_n: put back the value from before the first string of
-    // the chain, because after an mruby_set handler or a filter the request
-    // goes on and its response must not count the dropped output.
+    // fiber. The response, that of the request that goes on after an
+    // mruby_set handler or a filter included, does not count it.
     // A header filter runs inside ngx_http_send_header. A chain that already
     // existed when the filter started is an earlier handler's: the handler
     // that started the response calls ngx_http_send_header from
@@ -1203,9 +1209,10 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
       if (kind == NGX_HTTP_MRUBY_HANDLER_HEADER_FILTER && ctx->rputs_chain == rputs_chain) {
         (*rputs_last)->next = NULL;
         rputs_chain->last = rputs_last;
+        rputs_chain->length = rputs_length;
         r->headers_out.content_length_n = content_length_n;
       } else {
-        r->headers_out.content_length_n = ctx->rputs_chain->content_length_n;
+        ngx_mrb_rputs_chain_uncount(r, ctx->rputs_chain);
       }
       ctx->rputs_chain = NULL;
     }
@@ -1267,8 +1274,8 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
   //   and so run the header filter again, without end. An rputs chain stays
   //   in the module ctx. When the handler that started the response wrote
   //   it, that handler sends it after the header. When the header filter
-  //   wrote it, which is not supported, the body that nginx sends does not
-  //   contain it, although Nginx.rputs added its length to Content-Length.
+  //   wrote it, which is not supported, neither the body that nginx sends nor
+  //   Content-Length contains it.
   // - A body filter that runs after a header filter sent the header, or in a
   //   location with an mruby header filter, which holds the header back
   //   until the body filter has run (ngx_http_mruby_header_filter_send),

@@ -299,6 +299,31 @@ static ngx_int_t ngx_mrb_answer_missing_body(ngx_http_request_t *r)
   return NGX_HTTP_INTERNAL_SERVER_ERROR;
 }
 
+/*
+ * Makes the output of Nginx.rputs in chain the body that Content-Length
+ * describes. A handler that ends without sending its output takes the length
+ * back with ngx_mrb_rputs_chain_uncount, because something else makes the
+ * response: an error page, a module of nginx or the target of a redirect. The
+ * chain stays in the module context for the next mruby handler of the
+ * request, which sends it with its own output and counts it again.
+ */
+void ngx_mrb_rputs_chain_count(ngx_http_request_t *r, ngx_mrb_rputs_chain_list_t *chain)
+{
+  if (!chain->counted) {
+    chain->content_length_n = r->headers_out.content_length_n;
+    r->headers_out.content_length_n = chain->length;
+    chain->counted = 1;
+  }
+}
+
+void ngx_mrb_rputs_chain_uncount(ngx_http_request_t *r, ngx_mrb_rputs_chain_list_t *chain)
+{
+  if (chain->counted) {
+    r->headers_out.content_length_n = chain->content_length_n;
+    chain->counted = 0;
+  }
+}
+
 // TODO: Support rputs by multi directive
 ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, ngx_http_mruby_handler_kind_t kind)
 {
@@ -352,6 +377,11 @@ ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ct
     if (!r->header_sent && ngx_http_discard_request_body(r) != NGX_OK) {
       r->keepalive = 0;
     }
+    // A body filter gets here with the text of a handler before it, or with
+    // its own, and sends the body that it read (ngx_mrb_finalize_body_filter).
+    if (kind != NGX_HTTP_MRUBY_HANDLER_BODY_FILTER) {
+      ngx_mrb_rputs_chain_count(r, chain);
+    }
     rc = ngx_http_send_header(r);
 
     // A header filter can refuse the response while it sends the header,
@@ -360,11 +390,10 @@ ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ct
     // the phase: nginx then sends its own response for the status, which
     // error_page can replace, or closes the connection for an error, so the
     // output does not reach the client without a header. Content-Length loses
-    // the length of the dropped output (chain->content_length_n held it before
-    // the output was added), and the chain is not left for a later handler of
-    // the request to send.
+    // the length of the dropped output, and the chain is not left for a later
+    // handler of the request to send.
     if ((rc == NGX_ERROR || rc > NGX_OK) && !r->header_sent) {
-      r->headers_out.content_length_n = chain->content_length_n;
+      ngx_mrb_rputs_chain_uncount(r, chain);
       ctx->rputs_chain = NULL;
       return rc;
     }
@@ -424,6 +453,8 @@ ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ct
 
     rc = NGX_OK;
   } else {
+    // the output does not go out with this status
+    ngx_mrb_rputs_chain_uncount(r, chain);
     rc = r->headers_out.status;
   }
 
@@ -613,7 +644,6 @@ static mrb_value ngx_mrb_rputs_inner(mrb_state *mrb, mrb_value self, int with_lf
       mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");
     }
     chain->last = &chain->out;
-    chain->content_length_n = r->headers_out.content_length_n;
   } else {
     chain = ctx->rputs_chain;
     (*chain->last)->next = ngx_alloc_chain_link(r->pool);
@@ -639,10 +669,14 @@ static mrb_value ngx_mrb_rputs_inner(mrb_state *mrb, mrb_value self, int with_lf
   ctx->rputs_chain = chain;
   ngx_http_set_ctx(r, ctx, ngx_http_mruby_module);
 
-  if (r->headers_out.content_length_n == -1) {
-    r->headers_out.content_length_n += ns.len + 1;
-  } else {
+  // A filter runs on a response that has its body: its text counts only in
+  // the output of Nginx.rputs that is being sent
+  chain->length += ns.len;
+  if (chain->counted) {
     r->headers_out.content_length_n += ns.len;
+  } else if (ctx->handler_kind != NGX_HTTP_MRUBY_HANDLER_HEADER_FILTER &&
+             ctx->handler_kind != NGX_HTTP_MRUBY_HANDLER_BODY_FILTER) {
+    ngx_mrb_rputs_chain_count(r, chain);
   }
 
   return self;
@@ -772,6 +806,7 @@ static mrb_value ngx_mrb_redirect(mrb_state *mrb, mrb_value self)
   mrb_value uri, code;
   ngx_str_t ns;
   ngx_table_elt_t *location;
+  ngx_http_mruby_ctx_t *ctx;
 
   ngx_http_request_t *r = ngx_mrb_get_request_or_raise(mrb);
   // one or two arguments, one variable for each; a third raises ArgumentError
@@ -842,6 +877,13 @@ static mrb_value ngx_mrb_redirect(mrb_state *mrb, mrb_value self)
     r->headers_out.status_line.len = 0;
   } else {
     ngx_mrb_reject_nul_in_path(mrb, ns.data, ns.len);
+
+    // the target makes the response
+    ctx = ngx_mrb_http_get_module_ctx(mrb, r);
+    if (ctx->rputs_chain != NULL) {
+      ngx_mrb_rputs_chain_uncount(r, ctx->rputs_chain);
+      ctx->rputs_chain = NULL;
+    }
     ngx_http_internal_redirect(r, &ns, &r->args);
   }
 
