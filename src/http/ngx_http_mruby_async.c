@@ -807,12 +807,21 @@ static ngx_uint_t ngx_mrb_async_http_sub_response_status(ngx_http_request_t *sr,
  * reference count. ngx_http_writer would take the subrequest out of
  * r->postponed and then finalize the parent, without a response, while the
  * handler waits.
+ *
+ * The subrequest that the handler waits for can also have ended before nginx
+ * runs the parent, which it posted at the end of the earlier one. The response
+ * of the handler is at the head of r->postponed then, and goes out here, as
+ * from ngx_http_writer: nginx has no other event for the parent.
  */
 static void ngx_mrb_async_http_wait_next_subrequest(ngx_http_request_t *r)
 {
   ngx_http_postponed_request_t *pr = r->postponed;
 
-  if (pr != NULL && pr->request != NULL && r->connection->data == r) {
+  if (pr != NULL && r->connection->data == r) {
+    if (pr->request == NULL) {
+      ngx_http_finalize_request(r, ngx_http_output_filter(r, NULL));
+      return;
+    }
     r->connection->data = pr->request;
     if (ngx_http_post_request(pr->request, NULL) != NGX_OK) {
       ngx_http_finalize_request(r, NGX_ERROR);
@@ -969,6 +978,11 @@ static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, voi
   if (re->fiber != NULL) {
     kind = ((ngx_mrb_fiber_t *)re->fiber)->kind;
   }
+
+  // The subrequest has ended. The postpone filter can post it once more, when
+  // the handler writes its response below: nginx 1.28 and older would run the
+  // phases of the subrequest again then, and end the request with their result.
+  sr->write_event_handler = ngx_http_request_empty_handler;
 
   // While the fiber resumes here, a Nginx::Async.sleep or
   // Nginx::Async::HTTP.sub_request from it raises (ngx_mrb_async_request),
