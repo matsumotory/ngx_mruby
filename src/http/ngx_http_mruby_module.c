@@ -1145,6 +1145,12 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
 
     mrb_gc_arena_restore(state->mrb, ai);
 
+    // An mruby_set handler does not send its output, also when nginx goes on
+    // without waiting for the variable (Nginx::Async::HTTP.sub_request)
+    if (result != NULL && ctx->rputs_chain != NULL) {
+      ngx_mrb_rputs_chain_uncount(r, ctx->rputs_chain);
+    }
+
     // waiting sub request response
     if (ctx->sub_response_more) {
       ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "%s INFO %s:%d: more sub request processing", MODULE_NAME,
