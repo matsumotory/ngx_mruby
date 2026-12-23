@@ -1868,39 +1868,97 @@ build without the macros does.
 ## nginx's own test suite (nginx-tests)
 
 `sh test/nginx-tests/run.sh` runs nginx's own test suite,
-[nginx-tests](https://github.com/nginx/nginx-tests), with `prove` on two
-builds of the nginx version in `nginx_version`, and compares the results:
+[nginx-tests](https://github.com/nginx/nginx-tests), three times with
+`prove`, on the nginx version in `nginx_version`, and compares the results:
 
-- nginx with ngx_mruby, built by `test.sh` with `TEST_SH_SKIP_TESTS=1`:
-  the static module, the configure options of `test.sh` (see
-  [Testing](#testing)) and `-DMRB_GC_STRESS`, installed to `build/nginx`.
-  With `TEST_SH_SKIP_TESTS=1`, `test.sh` stops after the install: it writes
-  no test configuration, kills no nginx and starts none. `run.sh` unsets
-  `BUILD_DYNAMIC_MODULE`, which would build into `build_dynamic/` instead.
-- nginx without ngx_mruby: a copy of the same nginx source in
-  `build_nginxtests/plain/src`, configured with the options that `test.sh`
-  gave nginx (`NGX_CONFIG_OPT` of the generated `Makefile`) without the two
-  `--add-module` options that the `Makefile` adds, for ngx_mruby and for
-  ngx_devel_kit. The `configure arguments` lines of `nginx -V` in the
-  summary show both.
+| Run | nginx | Compared with | A difference shows |
+|---|---|---|---|
+| `plain` | without ngx_mruby | | what fails in nginx itself, in the suite or on the machine |
+| `mruby` | with ngx_mruby, and nothing configured for it | `plain` | that the module changes nginx although no directive asks for it |
+| `code` | the same binary as `mruby`, with ngx_mruby handlers and filters in every configuration of the suite | `mruby` | that a handler or filter changes a response that its code does not change |
+
+Both binaries are built from the same source with the same options:
+
+- `run.sh` first runs `test.sh` with `TEST_SH_SKIP_TESTS=1`, which builds
+  mruby (with `-DMRB_GC_STRESS`), its gems and the nginx of `test.sh` (see [Testing](#testing)) in
+  `build/`, and stops after the install: it writes no test configuration,
+  kills no nginx and starts none. `run.sh` unsets `BUILD_DYNAMIC_MODULE`,
+  which would build into `build_dynamic/` instead.
+- It then builds the two nginx of the runs in `build_nginxtests/plain/src`
+  and `build_nginxtests/mruby/src`: the static module (for `mruby`), the
+  options that `test.sh` gave nginx (`NGX_CONFIG_OPT` of the generated
+  `Makefile`), and the modules that
+  test files of the suite need and `test.sh` does not build
+  (`NGINX_MODULES` in `run.sh`: mail, the SSL, preread, realip and GeoIP
+  modules of stream, and the optional HTTP modules, such as realip, sub,
+  slice, gunzip, dav, mp4, XSLT, the image filter and perl). A test file
+  whose module is missing is skipped, so without them the skipped files say
+  nothing. The `configure arguments` lines of `nginx -V` in the summary show
+  the options of both.
 
 The test files write their own nginx configurations, and none has an mruby
-directive. In the build with ngx_mruby, each start and reload of nginx
-creates an `mrb_state` of ngx_mruby for each `http {}` and each `stream {}`
-block while nginx reads the configuration (`mrb_open`, under
-`MRB_GC_STRESS`), and `mrb_open` runs the Ruby code of mruby's core and
-of the bundled gems. Each HTTP request passes the handlers that ngx_mruby
-adds to the post-read, server rewrite, rewrite, access and log phases, in
-the phases that the request reaches (a `return` or a `rewrite` can end it
-before the later ones), and the one of the content phase unless the
-location has a content handler of its own (`proxy_pass` and the like),
-which nginx runs instead of the handlers of that phase. These handlers decline when no
-code is configured. Each stream session passes ngx_mruby's handler of the
-access phase. The header and body filters of ngx_mruby are added only when
-a directive asks for them, and no handler, filter or init code of a
-configuration runs. A test file that fails with ngx_mruby and passes
-without it therefore shows that the module changes nginx's behavior
-although nothing is configured for it.
+directive. In the run `mruby`, each start and reload of nginx creates an
+`mrb_state` of ngx_mruby for each `http {}` and each `stream {}` block while
+nginx reads the configuration (`mrb_open`, under `MRB_GC_STRESS`), and
+`mrb_open` runs the Ruby code of mruby's core and of the bundled gems. Each
+stream session passes ngx_mruby's handler of the access phase, which has no
+code to run. The phase handlers and the filters of HTTP are added to nginx
+only when a directive asks for them (`ngx_http_mruby_handler_init` in
+`src/http/ngx_http_mruby_module.c`), so no request passes them in this run:
+that is what the run `code` is for.
+
+### The code of the third run
+
+`run.sh` puts `test/nginx-tests/code/http.conf` into every `http {}` block of
+the suite and `stream.conf` into every `stream {}` block, through the
+variables `TEST_NGINX_GLOBALS_HTTP` and `TEST_NGINX_GLOBALS_STREAM` of
+nginx-tests. The directives of the `http {}` block hold for every server and
+location of the test file. The code runs for every request and session and
+reads what scripts commonly read, but changes nothing, so that every
+difference from the run without code is a finding:
+
+| Directive | The code reads | Result |
+|---|---|---|
+| `mruby_init_worker_code`, `mruby_exit_worker_code`, and those of stream | the name of the module; the exit code writes how often each block ran | |
+| `mruby_post_read_handler_code` | the request line, a header | `Nginx::DECLINED` |
+| `mruby_server_rewrite_handler_code` | the URI, the arguments, all request headers | none |
+| `mruby_rewrite_handler_code` | the URI, the file name, the document root, a variable | none |
+| `mruby_access_handler_code` | the URI, `Authorization`, `$remote_addr` | `Nginx::DECLINED` |
+| `mruby_content_handler_code` | the URI, the content type | `Nginx::DECLINED` |
+| `mruby_output_header_filter_code` | the URI, all response headers, `$status` | |
+| `mruby_output_event_filter_code` | an event; the suite has no event stream, so the filter only looks at each response | |
+| `mruby_output_body_reader_code` | the whole body, its size and its content encoding | |
+| `mruby_log_handler_code` | the URI, `$status`, `$request_time`, `$body_bytes_sent` | |
+| `mruby_stream_code` | the client address, the status of the session | none |
+
+Three handlers return `Nginx::DECLINED` because their result decides about
+the request: without a result, a content handler answers with an empty body,
+and a post-read or access handler goes on as with `Nginx::OK`, which ends
+the phase of the one and allows the request under `satisfy any` for the
+other ([Nginx.return](../class_and_method/README.md#nginxreturnnginx_status_code)).
+A rewrite or server rewrite handler goes on without a result.
+
+Not in the code, each for its reason:
+
+- the body filter (`mruby_output_body_filter`), which holds the response
+  header back until it has the whole body, by design. Many files of the
+  suite are on responses that arrive in parts, so many would differ, and the
+  comparison could not tell a defect from the design;
+- code that waits (`Nginx::Async`), which adds time to requests whose time
+  the suite measures. A stream handler that waits also discards the
+  datagrams that arrive meanwhile, by design;
+- `mruby_set`, which gives a value to a variable that the configuration
+  names, and the handlers of the SSL handshake, which choose the certificate
+  of a `server {}`: neither holds for the servers of a test file from the
+  `http {}` block.
+
+A file that fails with the code and not without it is a finding, unless
+`test/nginx-tests/code/known.txt` lists it with exactly the failed subtests
+and the reason: "by design", or "defect" with the row of the queue in
+[HANDOFF.md](../HANDOFF.md) that carries it. When other subtests of a listed
+file fail, or it passes, that is a finding too, so the list cannot hide more
+than it names and does not outlive its reasons. `summary.md` shows the listed
+files with their reasons.
 
 ### The pinned commit of nginx-tests
 
@@ -1920,47 +1978,59 @@ the change touches an input of the nginx binary (`sh test/ci/changes.sh
 BASE HEAD` gives `code` `true`), `test.sh` or `test/nginx-tests/`, and
 quotes the counts of `summary.md` and the exit status under "How was this
 tested" ("Build and test" in [AGENTS.md](../../AGENTS.md)). A test file
-that fails with ngx_mruby and not without it fails the run, and the
+that fails with ngx_mruby only, or with the code only, fails the run, and the
 author fixes the change; pull requests do not run nginx-tests in CI.
 
 `run.sh` needs Linux, a user other than root (the test files write their
 configurations to directories that only that user can read, and nginx
 started by root runs its workers as `nobody`), and what `test.sh` needs.
-The test files that need a perl module or a program that is missing are
-skipped, not failed. On Ubuntu 22.04, the job installs:
+The packages are in `test/nginx-tests/packages.txt`, for Ubuntu 22.04: those
+of the builds, and the perl modules and programs of the test files. A test
+file whose perl module or program is missing is skipped, not failed; the
+build stops when a library of `NGINX_MODULES` is missing.
 
 ```console
-$ sudo apt-get install rake bison git gperf zlib1g-dev libpcre3-dev libssl-dev ruby \
-    libio-socket-ssl-perl libnet-ssleay-perl libfcgi-perl libscgi-perl \
-    libcache-memcached-perl libcache-memcached-fast-perl libprotocol-websocket-perl memcached
+$ sudo apt-get install --no-install-recommends $(cat test/nginx-tests/packages.txt)
 $ sh test/nginx-tests/self-test.sh
 $ sh test/nginx-tests/run.sh
 ```
 
 On macOS, run it in a Linux container of the image `ubuntu:22.04`, on a
 copy of the tree mounted at the same path. The command installs the
-packages above and runs `run.sh` as a user other than root:
+packages and runs `run.sh` as a user other than root:
 
 ```sh
 D=$HOME/ngx_mruby-nginx-tests   # any directory outside the checkout
 rm -rf "$D" && mkdir -p "$D" && git archive HEAD | tar -x -C "$D"
-docker run --rm -v "$D:$D" -w "$D" ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y build-essential perl rake ruby bison git gperf wget ca-certificates openssl zlib1g-dev libpcre3-dev libssl-dev libio-socket-ssl-perl libnet-ssleay-perl libfcgi-perl libscgi-perl libcache-memcached-perl libcache-memcached-fast-perl libprotocol-websocket-perl memcached >/dev/null && useradd -m nt && chown -R nt "$PWD" && su nt -c "NGX_MRUBY_COMMIT='"$(git rev-parse HEAD)"' sh test/nginx-tests/run.sh"'
+docker run --rm -v "$D:$D" -w "$D" ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive xargs -a test/nginx-tests/packages.txt apt-get -qq install -y --no-install-recommends >/dev/null && useradd -m nt && chown -R nt "$PWD" && su nt -c "NGX_MRUBY_COMMIT='"$(git rev-parse HEAD)"' sh test/nginx-tests/run.sh"'
 ```
 
-On 2026-11-27, on an arm64 Mac (Docker Desktop, 11 CPUs in the
-container, the image already pulled), this command took about 6
-minutes: 30 seconds for the packages, and 5 minutes 13 seconds for
-`run.sh`, which builds the two nginx (the one with ngx_mruby with mruby
-and its gems, from scratch) and runs `prove` on each. A second run in
-the same copy reuses the build without ngx_mruby while its nginx version
-and configure options stay the same (`build_nginxtests/plain/build_stamp`).
+A first run builds mruby, and nginx three times: `run.sh` took 7 minutes 25
+seconds on CI's runner. A later run in the same copy reuses mruby and the
+build without ngx_mruby (while its nginx version and options stay the same,
+`build_nginxtests/plain/build_stamp`); nginx with ngx_mruby is built each
+time. Four such runs in a row took 4 minutes 58 seconds to 5 minutes 16
+seconds each in an `ubuntu:22.04` container on linux/arm64 with 3 CPUs.
 In one checkout, `run.sh` and `test.sh` build into the same `build/`, so
 do not run them there at the same time.
 
 The test files start nginx on ports from 8000 to 8999 that they lock, so
-they run in parallel (`NGINX_TESTS_JOBS`, by default the number of CPUs).
-They do not use the ports of `test.sh`, and `test.sh` stops only the nginx
-that it started ("Stopping nginx" above).
+they run in parallel (`NGINX_TESTS_JOBS`, by default three times the number
+of CPUs and at most 12, because they wait more than they compute). The three
+runs follow each other: two or three of them at the same time took less
+time, but then test files that measure time failed now and then.
+Work of other programs on the machine has the same effect. The two files
+that failed so are `h3_limit_req.t`, whose client has to leave within a
+second (repeated 120 times, 40 at a time, it failed 5 times without
+ngx_mruby and 7 times with it, and never with 6 at a time), and `ssl.t` with
+the code, which expects 1000 responses on one connection within 8 seconds
+(alone, they take 1.5 seconds under `MRB_GC_STRESS`). Of the four runs in a
+row above, the last one had the failure of `ssl.t`, while other programs
+loaded the machine; the other three had no finding. Such a failure still
+exits with 1: run the file again alone with `NGINX_TESTS_FILES`, and the
+whole suite when the machine is idle.
+The test files do not use the ports of `test.sh`, and `test.sh` stops only
+the nginx that it started ("Stopping nginx" above).
 
 Environment variables: `NGINX_TESTS_OUT` (the output directory, by default
 `build_nginxtests`), `NGINX_TESTS_SRC` (a checkout of nginx-tests at the
@@ -1978,35 +2048,43 @@ The output, in `build_nginxtests/`:
 
 | File | Content |
 |---|---|
-| `summary.md` | The counts of both builds, the failed files by build, the reasons of the skips, the configure arguments of both builds |
-| `only-mruby.txt`, `both.txt`, `only-plain.txt` | The test files that failed with ngx_mruby only, on both builds, and without ngx_mruby only |
-| `mruby/`, `plain/` | For each build: `prove.log` (the output of `prove`), `results.tsv` (a line for each test file: the file, `passed`, `failed` or `skipped`, and the reason of a skip or the failed subtests), `nginx-V.txt` |
+| `summary.md` | The counts of the three runs, the findings, the files of `known.txt` that failed as listed, the other failed files, how often each block of the code ran, the reasons of the skips, the configure arguments of both builds |
+| `only-mruby.txt`, `both.txt`, `only-plain.txt` | The test files that failed with ngx_mruby only, with and without it, and without it only |
+| `only-code.txt`, `known-code.txt` | The test files that failed with the code only: those that are findings, and those that `known.txt` lists |
+| `plain/`, `mruby/`, `code/` | For each run: `prove.log` (the output of `prove`), `results.tsv` (a line for each test file: the file, `passed`, `failed` or `skipped`, and the reason of a skip or the failed subtests), `nginx-V.txt`; in `code/`, also `ran.tsv`, the counts that each worker wrote when it ended |
 
 `test/nginx-tests/results.pl` reads `prove.log`: a file fails when its
 entry in prove's "Test Summary Report" has failed subtests, a wait status
 other than 0 or parse errors (a missing or wrong plan), and a file whose
 entry has only TODO subtests that passed has passed. It stops when the log
-is not a complete run of prove. `test/nginx-tests/compare.pl` writes the
-lists and the summary. `sh test/nginx-tests/self-test.sh` checks both on
-the output of `prove` for the small test files in
-`test/nginx-tests/self-test/`, which pass, fail, skip or break their plan
-on purpose, differently for the two builds (the table at the top of
-`self-test.sh`).
+is not a complete run of prove. `test/nginx-tests/compare.pl` compares the
+runs and writes the lists and the summary. These are findings:
 
-`run.sh` exits with 0 when both builds were tested, their results were
-read and no test file fails with ngx_mruby only; files that fail on both
-builds do not change it. It exits with 1 when a test file fails with
-ngx_mruby and not without it, where it passes or is skipped (the files
-of `only-mruby.txt`, which it prints), after writing all the output above. It exits with 2
-when `compare.pl` cannot compare the results (a missing result file, or
-builds that ran different files), and with 3 when it stops before the
-comparison: run from another directory or as root, the suite at another
-commit, a failed fetch, a failed build of either nginx, or a log that is
-not a complete run of `prove`. The 0, 1 and 2 are the status of
-`compare.pl`, which `run.sh` passes on. The self-test checks the statuses
-0, 1 and 2 of `compare.pl` (a file that fails with ngx_mruby and passes
-without it, and one that is skipped without it, both give 1), and the
-status 3 of `run.sh` outside a checkout.
+- a test file that fails, and does not fail in the run it is compared with;
+- a test file that fails in both runs, when a subtest fails or the file ends
+  in a way (a wrong plan, a signal, another exit status) that the other run
+  does not have;
+- a test file that is skipped, and is not skipped in the run it is compared
+  with. The builds have the same modules, so nginx did not start there;
+- a file of `known.txt` that does not fail as listed;
+- an exception that a block of the code raised, and a block that never ran in
+  a run of the whole suite.
+
+`sh test/nginx-tests/self-test.sh` checks both scripts on the output of
+`prove` for the small test files in `test/nginx-tests/self-test/`, which
+pass, fail, skip or break their plan on purpose, differently for the three
+runs (the table at the top of `self-test.sh`).
+
+`run.sh` exits with:
+
+| Status | Meaning |
+|---|---|
+| 0 | The three runs were made and compared, and there is no finding. A file that fails in every run does not change it |
+| 1 | There is a finding. All the output above is written, and the findings are printed |
+| 2 | `compare.pl` could not compare: a missing result file, runs of different files, a line of `known.txt` that is not in its form, or code that never ran in a run of the whole suite |
+| 3 | `run.sh` stopped before the comparison: run from another directory or as root, the suite at another commit, a failed fetch or build, or a log that is not a complete run of `prove` |
+
+The self-test checks each of them.
 
 ### nginx-tests in CI
 
@@ -2022,76 +2100,64 @@ for the run, and fails when that run fails, as `valgrind-nightly.yml` on
 `master` dispatches the nightly runs of `test.yml` ([valgrind in
 CI](#valgrind-in-ci)). When `nginx-tests-nightly` fails, its job summary
 links the run of `nginx-tests.yml`, which has the results. The job summary
-of `nginx-tests.yml` is `summary.md`, each file that fails
-with ngx_mruby only is an error annotation, and the artifact
-`nginx-tests` has the output above without the copy of the nginx source.
+of `nginx-tests.yml` is `summary.md`, each finding is an error annotation,
+and the artifact `nginx-tests` has the output above without the copies of
+the nginx source.
 
-The job fails when a test file fails with ngx_mruby only, and when the
-self-test, a build, the fetch or `prove` itself fails, or `summary.md` is
-missing; a file that fails on both builds does not fail it. `ci-ok` does
-not need it (see [Required status check](#required-status-check)). On the
-runner, a run took about 8 minutes on 2026-10-19 ([Results of
-nginx-tests](#results-of-nginx-tests)); the CI run of a ready pull
-request does not include it.
+The job fails when there is a finding, and when the self-test, a build, the
+fetch or `prove` itself fails, or `summary.md` is missing; a file that fails
+in every run does not fail it. `ci-ok` does not need it (see [Required status
+check](#required-status-check)), and the CI run of a ready pull request does
+not include it.
+
+On the runner, the job took 7 minutes 53 seconds in the run of 2026-12-23
+that [Results of nginx-tests](#results-of-nginx-tests) lists: 23 seconds for
+the packages, 2 minutes 37 seconds for the builds, and 92, 94 and 101 seconds
+for the three runs. The nightly run of 2026-12-22 made two runs, without the
+modules of `NGINX_MODULES`, and took 9 minutes 4 seconds. The job became
+shorter although it runs more, because 12 test files run at a time instead of
+4: a run took 179 seconds then.
 
 ### Results of nginx-tests
 
-Measured on 2026-10-19, with nginx-tests at `ec44bc80c4bf`, nginx 1.31.6,
-gcc 11.4.0, OpenSSL 3.0.2 and perl 5.34 on both machines:
+Measured with nginx-tests at `ec44bc80c4bf`, nginx 1.31.11, gcc 11.4.0,
+OpenSSL 3.0.2 and perl 5.34, on `ubuntu-22.04` (x86_64) in CI and in an
+`ubuntu:22.04` container on linux/arm64. Before: only the modules of
+`test.sh`, and no run with code. After: the three runs above.
 
-- CI: the `nginx-tests` job of
-  [run 39241352263](https://github.com/matsumotory/ngx_mruby/actions/runs/39241352263)
-  on `ubuntu-22.04` (x86_64, 4 parallel test files), on the merge commit
-  `401cf56` of #602 (`093e47d`) into `next` at `7b5a0c4`.
-- A Docker container of `ubuntu:22.04` on macOS (aarch64, 11 parallel test
-  files), with the command of [Running nginx-tests](#running-nginx-tests),
-  on `093e47d`.
-
-| Machine | Build | Test files | Passed | Failed | Skipped | Subtests run |
+| | Run | Test files | Passed | Failed | Skipped | Subtests run |
 |---|---|---|---|---|---|---|
-| CI (x86_64) | nginx with ngx_mruby | 511 | 302 | 0 | 209 | 3994 |
-| CI (x86_64) | nginx without ngx_mruby | 511 | 302 | 0 | 209 | 3994 |
-| Container (aarch64) | nginx with ngx_mruby | 511 | 301 | 0 | 210 | 3991 |
-| Container (aarch64) | nginx without ngx_mruby | 511 | 301 | 0 | 210 | 3991 |
+| Before, CI ([run 51148933764](https://github.com/matsumotory/ngx_mruby/actions/runs/51148933764), 2026-12-22) | with and without ngx_mruby, the same | 511 | 353 | 1 | 157 | 5297 |
+| Before, container (`264f26de0`) | with and without ngx_mruby, the same | 511 | 352 | 1 | 158 | 5294 |
+| After, CI ([run 51280694919](https://github.com/matsumotory/ngx_mruby/actions/runs/51280694919), 2026-12-23) | `plain` and `mruby`, the same | 511 | 493 | 3 | 15 | 7513 |
+| | `code` | 511 | 487 | 9 | 15 | 7513 |
+| After, container (2026-12-23) | `plain` and `mruby`, the same | 511 | 492 | 3 | 16 | 7510 |
+| | `code` | 511 | 486 | 9 | 16 | 7510 |
 
-- Test files that fail because ngx_mruby is in nginx (they fail with
-  ngx_mruby and pass without it): none, on both machines.
-- Test files that fail on nginx without ngx_mruby too: none, on both
-  machines.
+- No test file fails with ngx_mruby only.
+- Three files fail in every run, so in nginx without ngx_mruby too:
+  `control_api.t` (subtest 79), `http_resolver.t` (11; the one failure
+  "before") and `stream_ssl_preread_protocol.t` (5). The other two were
+  skipped before. The pinned commit is older than nginx 1.31.11: at
+  nginx-tests `a4a6bbd1163e` (2026-12-22), the three pass on nginx without ngx_mruby;
+  moving the pin is a row of the queue in [HANDOFF.md](../HANDOFF.md).
+- Six files fail with the code only, the same on both machines, with the
+  subtests that `known.txt` lists:
 
-The two machines differ in one file, `ssl_ktls.t`: it passes on the runner
-and skips in the container ("no Linux KTLS"), whose kernel has no kTLS. On
-each machine, the same files were skipped on both builds, for the same
-reasons. Of the 209 on the runner, 189 skip because nginx lacks a module
-that `test.sh` does not build: `http_v2` (59 files), `stream_ssl` (25),
-`http_v3` (23), `mail` (16), `realip` (11), `sub` (9), and 18 other modules
-with 1 to 6 files each. The other 20 skip for conditions of the machine or
-of nginx-tests: a program or perl module that is not installed (`uwsgi` for
-4 files, `GD`, `Win32API::File`, a newer `IO::Socket::SSL`), OpenSSL 3.5,
-root (3 files), a wildcard address (2), Windows (1), and 6 files that
-nginx-tests runs only with `TEST_NGINX_UNSAFE` or not at all (an orphaned
-process group, a long test, keys of an OpenSSL engine or provider). The
-summary of each run lists every reason with its count. On the runner, the
-job took about 8 minutes: 2 minutes 37 seconds for the two builds and 2
-minutes 37 seconds for `prove` on each build.
+  | Files | Subtests | Cause |
+  |---|---|---|
+  | `error_log.t`, `syslog.t` | 4, 5, 7; 48 | By design: ngx_mruby writes messages at the `info` level around the code of a handler, and these subtests expect a fixed number of messages at that level |
+  | `range.t`, `range_clearing.t`, `perl.t`, `image_filter.t` | 31 to 35; 3; 16; 39 | A defect of ngx_mruby: after an mruby header filter, the 416 of nginx's range filter and the 415 of its image filter do not reach the client, which gets no response. The row "The status of a later header filter is lost" of the queue in [HANDOFF.md](../HANDOFF.md) has the cause and the fix to make |
 
-The table and the skips above were measured before `test.sh` built the
-`http_v2` and `http_v3` modules. Since #871 it builds both ("HTTP/2 and
-HTTP/3" above), and the files that skipped only for them run. On
-2026-11-26, on `65e8331d2` in the container (aarch64, OpenSSL 3.0.2), both
-builds had 511 test files, 353 passed (52 more than the 301 of the table),
-0 failed and 158 skipped, with 5294 subtests. Of the files of HTTP/2 and
-HTTP/3 (`h2_*.t`, `h3_*.t`), 29 passed and 23 skipped, most of them for
-`no cryptx available` (the perl module CryptX, which the HTTP/3 files
-need).
-
-These results cover nginx with ngx_mruby present and nothing configured for
-it. Two kinds of runs would cover more and are not in place: a build with
-the other modules that the skipped files need (`--with-stream_ssl_module`,
-`--with-mail` and the others above), and runs in which ngx_mruby's handlers or filters run Ruby
-code on the requests of the suite (`TEST_NGINX_GLOBALS_HTTP`, as Pillar E
-of `docs/proposals/v3-plan.md` names). `docs/HANDOFF.md` lists both in its
-queue.
+- Each block of the code ran, without an exception: in the CI run, the
+  post-read handler 10088 times, the access handler 6730, the content handler
+  2493, the header filter 10455, the body reader 8880, the log handler 10314
+  and the stream handler 997.
+- The files that are still skipped need root (3 files), an option that
+  nginx-tests gives to runs that may leave processes or a core dump behind
+  or take long (6), a wildcard address (2), Windows (2), a newer
+  `IO::Socket::SSL` (1) and OpenSSL 3.5 (1). `ssl_ktls.t` is skipped in the
+  container only, whose kernel has no kTLS.
 
 ## Mock LLM upstream
 

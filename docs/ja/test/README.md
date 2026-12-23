@@ -672,12 +672,48 @@ Linuxのコマンドの最後の行は、CIのそのセルにあるステップ�
 
 ## nginx自身のテストスイートnginx-tests
 
-`sh test/nginx-tests/run.sh`は、nginx自身のテストスイートである[nginx-tests](https://github.com/nginx/nginx-tests)を`prove`で実行し、結果を比べます。実行の対象は、`nginx_version`が指定するバージョンのnginxを、次の2とおりの方法でビルドしたものです。
+`sh test/nginx-tests/run.sh`は、nginx自身のテストスイートである[nginx-tests](https://github.com/nginx/nginx-tests)を、`prove`で3回実行し、結果を比べます。nginxのバージョンは、`nginx_version`が指定するものです。
 
-- ngx_mrubyを入れたnginx：`test.sh`が`TEST_SH_SKIP_TESTS=1`でビルドします。静的なモジュールで、`test.sh`のconfigureのオプションと`-DMRB_GC_STRESS`を使い、`build/nginx`にインストールします。`test.sh`のオプションは[テストを実行する](#テストを実行する)にあります。`TEST_SH_SKIP_TESTS=1`を付けると、`test.sh`はインストールの後で止まります。テストの設定を書かず、nginxをkillせず、nginxを起動もしません。`run.sh`は`BUILD_DYNAMIC_MODULE`をunsetします。この変数があると、`test.sh`は代わりに`build_dynamic/`へビルドするからです。
-- ngx_mrubyを入れないnginx：同じnginxのソースを`build_nginxtests/plain/src`にコピーし、`test.sh`がnginxに渡したオプションでconfigureします。そのオプションは、生成した`Makefile`の`NGX_CONFIG_OPT`です。ただし、`Makefile`が足す2つの`--add-module`のオプションは除きます。2つは、ngx_mrubyのオプションとngx_devel_kitのオプションです。サマリーにある`nginx -V`の`configure arguments`の行が、両方のビルドのオプションを示します。
+| 実行 | nginx | 比べる相手 | 違いが示すこと |
+|---|---|---|---|
+| `plain` | ngx_mrubyを入れない | | nginx自身か、スイートか、マシンの条件で失敗するもの |
+| `mruby` | ngx_mrubyを入れ、ngx_mrubyには何も設定しない | `plain` | どのディレクティブも使っていないのに、このモジュールがnginxを変えること |
+| `code` | `mruby`と同じバイナリ。スイートのすべての設定に、ngx_mrubyのハンドラとフィルタを加える | `mruby` | コードが変えていないレスポンスを、ハンドラかフィルタが変えること |
 
-テストファイルは、それぞれ自分のnginxの設定を書きます。mrubyのディレクティブを持つ設定はありません。ngx_mrubyを入れたビルドでは、nginxを起動するたびとリロードするたびに、ngx_mrubyの`mrb_state`ができます。nginxは、設定を読む間に、`http {}`ブロックと`stream {}`ブロックのそれぞれにこの`mrb_state`を作ります。`mrb_state`を作るのは`mrb_open`で、`MRB_GC_STRESS`の下で動きます。`mrb_open`は、mrubyのコアと同梱のgemに含まれるRubyのコードを実行します。ngx_mrubyは、post-read、server rewrite、rewrite、access、logのフェーズにハンドラを加えます。各HTTPリクエストは、そのうちリクエストが到達したフェーズのハンドラを通ります。`return`や`rewrite`は、後のフェーズより前にリクエストを終えることがあります。リクエストは、contentのフェーズのngx_mrubyのハンドラも通ります。ただし、locationが自分のcontentハンドラを持つときは通りません。`proxy_pass`などがそのようなハンドラで、nginxは、そのフェーズのハンドラの代わりにそれを実行します。コードを設定していないとき、これらのハンドラはdeclineします。各streamのセッションは、ngx_mrubyのaccessのフェーズのハンドラを通ります。ngx_mrubyのヘッダフィルタとボディフィルタは、ディレクティブが求めたときにだけ加わります。また、設定に書くハンドラ、フィルタ、initのコードは、1つも動きません。そのため、ngx_mrubyを入れると失敗し、入れないと通るテストファイルは、何も設定していなくてもこのモジュールがnginxの挙動を変えることを示しています。
+2つのバイナリは、同じソースから、同じオプションでビルドします。
+
+- `run.sh`は、最初に`test.sh`を`TEST_SH_SKIP_TESTS=1`で実行します。`test.sh`は、mrubyを`-DMRB_GC_STRESS`でビルドし、gemと、`test.sh`のnginxを`build/`にビルドして、インストールの後で止まります。`test.sh`のオプションは[テストを実行する](#テストを実行する)にあります。このとき`test.sh`は、テストの設定を書かず、nginxをkillせず、nginxを起動もしません。`run.sh`は`BUILD_DYNAMIC_MODULE`をunsetします。この変数があると、`test.sh`は代わりに`build_dynamic/`へビルドするからです。
+- 次に`run.sh`は、実行に使う2つのnginxを、`build_nginxtests/plain/src`と`build_nginxtests/mruby/src`にビルドします。`mruby`のngx_mrubyは静的なモジュールです。オプションは、`test.sh`がnginxに渡したもの(生成した`Makefile`の`NGX_CONFIG_OPT`)に、スイートのテストファイルが必要とし、`test.sh`がビルドしないモジュールを足したものです。足すモジュールは、`run.sh`の`NGINX_MODULES`にあります。mail、streamのSSLとprereadとrealipとGeoIPのモジュール、オプションのHTTPのモジュール(realip、sub、slice、gunzip、dav、mp4、XSLT、画像フィルタ、perlなど)です。モジュールが無いテストファイルはスキップになるので、これらを足さないと、スキップになったファイルは何も確かめません。サマリーにある`nginx -V`の`configure arguments`の行が、両方のオプションを示します。
+
+テストファイルは、それぞれ自分のnginxの設定を書きます。mrubyのディレクティブを持つ設定はありません。`mruby`の実行では、nginxを起動するたびとリロードするたびに、ngx_mrubyの`mrb_state`ができます。nginxは、設定を読む間に、`http {}`ブロックと`stream {}`ブロックのそれぞれにこの`mrb_state`を作ります。`mrb_state`を作るのは`mrb_open`で、`MRB_GC_STRESS`の下で動きます。`mrb_open`は、mrubyのコアと同梱のgemに含まれるRubyのコードを実行します。各streamのセッションは、ngx_mrubyのaccessのフェーズのハンドラを通りますが、動かすコードはありません。HTTPのフェーズのハンドラとフィルタは、ディレクティブが求めたときにだけnginxに加わります(`src/http/ngx_http_mruby_module.c`の`ngx_http_mruby_handler_init`)。そのため、この実行では、どのリクエストもこれらを通りません。これらを確かめるのが`code`の実行です。
+
+### 3回目の実行のコード
+
+`run.sh`は、`test/nginx-tests/code/http.conf`をスイートのすべての`http {}`ブロックに、`stream.conf`をすべての`stream {}`ブロックに入れます。入れるには、nginx-testsの変数`TEST_NGINX_GLOBALS_HTTP`と`TEST_NGINX_GLOBALS_STREAM`を使います。`http {}`ブロックのディレクティブは、テストファイルのすべてのserverとlocationで有効です。コードは、すべてのリクエストとセッションで動き、スクリプトがよく読むものを読みますが、何も変えません。そのため、コードの無い実行との違いは、どれも原因を調べる必要があります。
+
+| ディレクティブ | コードが読むもの | 結果 |
+|---|---|---|
+| `mruby_init_worker_code`、`mruby_exit_worker_code`と、streamの同じもの | モジュールの名前。exitのコードは、各ブロックが動いた回数を書く | |
+| `mruby_post_read_handler_code` | リクエストライン、ヘッダ1つ | `Nginx::DECLINED` |
+| `mruby_server_rewrite_handler_code` | URI、引数、リクエストのすべてのヘッダ | 無し |
+| `mruby_rewrite_handler_code` | URI、ファイル名、ドキュメントルート、変数1つ | 無し |
+| `mruby_access_handler_code` | URI、`Authorization`、`$remote_addr` | `Nginx::DECLINED` |
+| `mruby_content_handler_code` | URI、Content-Type | `Nginx::DECLINED` |
+| `mruby_output_header_filter_code` | URI、レスポンスのすべてのヘッダ、`$status` | |
+| `mruby_output_event_filter_code` | イベント。スイートにはイベントストリームが無いので、このフィルタは各レスポンスを見るだけ | |
+| `mruby_output_body_reader_code` | ボディの全体、そのサイズとContent-Encoding | |
+| `mruby_log_handler_code` | URI、`$status`、`$request_time`、`$body_bytes_sent` | |
+| `mruby_stream_code` | クライアントのアドレス、セッションのステータス | 無し |
+
+3つのハンドラが`Nginx::DECLINED`を返すのは、その結果がリクエストの扱いを決めるからです。結果が無いと、contentハンドラは空のボディで応答し、post-readハンドラとaccessハンドラは`Nginx::OK`のときと同じように進みます。`Nginx::OK`は、post-readハンドラではそのフェーズを終わらせ、accessハンドラでは`satisfy any`のときにリクエストを許可します([Nginx.return](../../class_and_method/README.md#nginxreturnnginx_status_code))。rewriteハンドラとserver rewriteハンドラは、結果が無くても次へ進みます。
+
+次のものは、それぞれの理由でコードに入れていません。
+
+- ボディフィルタ(`mruby_output_body_filter`)。設計として、ボディの全体がそろうまで、レスポンスのヘッダを送りません。スイートには、レスポンスが分かれて届く場合のファイルが多くあります。そのため多くのファイルで違いが出て、不具合と設計による違いを、比べた結果からは見分けられません
+- 待つコード(`Nginx::Async`)。スイートが時間を測るリクエストに、時間を足します。また、待っているstreamのハンドラは、設計として、その間に届いたデータグラムを捨てます
+- `mruby_set`と、SSLハンドシェイクのハンドラ。`mruby_set`は、設定が名前を付けた変数に値を入れます。SSLハンドシェイクのハンドラは、`server {}`の証明書を選びます。どちらも、`http {}`ブロックに書いても、テストファイルのserverでは有効になりません
+
+コードを入れると失敗し、入れないと失敗しないファイルは、`test/nginx-tests/code/known.txt`に、失敗したサブテストと理由がそのとおりに書いてあるものを除いて、`run.sh`を失敗させます。理由は、設計による違いを示す「by design」か、不具合を示す「defect」です。「defect」には、その不具合を扱う[HANDOFF.md](../../HANDOFF.md)のキューの項目を書きます。書いてあるファイルでほかのサブテストが失敗したときも、そのファイルが通ったときも、`run.sh`は失敗します。そのため、この一覧は、書いてあること以外を隠さず、理由が無くなった後に残ることもありません。`summary.md`は、一覧のファイルを理由とともに示します。
 
 ### 固定したnginx-testsのコミット
 
@@ -685,29 +721,29 @@ nginx-testsには、リリースもタグもありません。`run.sh`は、`NGI
 
 ### nginx-testsを実行する
 
-PRの作者は、変更がnginxのバイナリの入力、`test.sh`、`test/nginx-tests/`のどれかを変えるとき、PRをreadyにする前に`run.sh`を流します。nginxのバイナリの入力を変える変更は、`sh test/ci/changes.sh BASE HEAD`が`code`を`true`にする変更です。作者は、`summary.md`の件数と終了ステータスを、PRの本文の「How was this tested」に引用します。この決まりは、[AGENTS.md](../../../AGENTS.md)の「Build and test」にあります。ngx_mrubyを入れると失敗し、入れないと失敗しないテストファイルがあると、`run.sh`は失敗します。そのときは、作者が変更を直します。PRのCIでは、nginx-testsは動きません。
+PRの作者は、変更がnginxのバイナリの入力、`test.sh`、`test/nginx-tests/`のどれかを変えるとき、PRをreadyにする前に`run.sh`を流します。nginxのバイナリの入力を変える変更は、`sh test/ci/changes.sh BASE HEAD`が`code`を`true`にする変更です。作者は、`summary.md`の件数と終了ステータスを、PRの本文の「How was this tested」に引用します。この決まりは、[AGENTS.md](../../../AGENTS.md)の「Build and test」にあります。ngx_mrubyを入れたときだけ、またはコードを入れたときだけ失敗するテストファイルがあると、`run.sh`は失敗します。そのときは、作者が変更を直します。PRのCIでは、nginx-testsは動きません。
 
-`run.sh`には、Linuxと、root以外のユーザーと、`test.sh`が必要とするものが要ります。root以外のユーザーが要る理由は2つあります。テストファイルは、そのユーザーだけが読めるディレクトリに設定を書きます。また、rootが起動したnginxは、ワーカーを`nobody`で動かします。テストファイルが必要とするperlのモジュールやプログラムが無いとき、そのテストファイルは失敗でなくスキップになります。Ubuntu 22.04では、ジョブは次のものをインストールします。
+`run.sh`には、Linuxと、root以外のユーザーと、`test.sh`が必要とするものが要ります。root以外のユーザーが要る理由は2つあります。テストファイルは、そのユーザーだけが読めるディレクトリに設定を書きます。また、rootが起動したnginxは、ワーカーを`nobody`で動かします。
+
+パッケージの一覧は、Ubuntu 22.04のものが`test/nginx-tests/packages.txt`にあります。ビルドのパッケージと、テストファイルが使うperlのモジュールとプログラムです。perlのモジュールやプログラムが無いと、それを使うテストファイルは、失敗でなくスキップになります。`NGINX_MODULES`のライブラリが無いと、ビルドが止まります。
 
 ```console
-$ sudo apt-get install rake bison git gperf zlib1g-dev libpcre3-dev libssl-dev ruby \
-    libio-socket-ssl-perl libnet-ssleay-perl libfcgi-perl libscgi-perl \
-    libcache-memcached-perl libcache-memcached-fast-perl libprotocol-websocket-perl memcached
+$ sudo apt-get install --no-install-recommends $(cat test/nginx-tests/packages.txt)
 $ sh test/nginx-tests/self-test.sh
 $ sh test/nginx-tests/run.sh
 ```
 
-macOSでは、イメージ`ubuntu:22.04`のLinuxのコンテナで実行します。ツリーのコピーを、同じパスにマウントします。次のコマンドは、上のパッケージをインストールし、root以外のユーザーで`run.sh`を実行します。
+macOSでは、イメージ`ubuntu:22.04`のLinuxのコンテナで実行します。ツリーのコピーを、同じパスにマウントします。次のコマンドは、パッケージをインストールし、root以外のユーザーで`run.sh`を実行します。
 
 ```sh
 D=$HOME/ngx_mruby-nginx-tests   # any directory outside the checkout
 rm -rf "$D" && mkdir -p "$D" && git archive HEAD | tar -x -C "$D"
-docker run --rm -v "$D:$D" -w "$D" ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y build-essential perl rake ruby bison git gperf wget ca-certificates openssl zlib1g-dev libpcre3-dev libssl-dev libio-socket-ssl-perl libnet-ssleay-perl libfcgi-perl libscgi-perl libcache-memcached-perl libcache-memcached-fast-perl libprotocol-websocket-perl memcached >/dev/null && useradd -m nt && chown -R nt "$PWD" && su nt -c "NGX_MRUBY_COMMIT='"$(git rev-parse HEAD)"' sh test/nginx-tests/run.sh"'
+docker run --rm -v "$D:$D" -w "$D" ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive xargs -a test/nginx-tests/packages.txt apt-get -qq install -y --no-install-recommends >/dev/null && useradd -m nt && chown -R nt "$PWD" && su nt -c "NGX_MRUBY_COMMIT='"$(git rev-parse HEAD)"' sh test/nginx-tests/run.sh"'
 ```
 
-2026年11月27日に、arm64のMacのDocker Desktopでこのコマンドを流すと、約6分かかりました。コンテナのCPUは11で、イメージは取得済みでした。内訳は、パッケージのインストールが30秒、`run.sh`が5分13秒です。`run.sh`は、ngx_mrubyを入れたnginxと入れないnginxをビルドし、それぞれで`prove`を実行します。ngx_mrubyを入れたnginxのビルドでは、mrubyとgemも最初からビルドします。同じコピーで2回目に流すと、nginxのバージョンとconfigureのオプションが同じ間は、ngx_mrubyを入れないビルドを再利用します(`build_nginxtests/plain/build_stamp`)。1つのチェックアウトでは、`run.sh`と`test.sh`が同じ`build/`にビルドするので、2つを同時に流さないでください。
+最初の実行では、mrubyをビルドし、nginxを3回ビルドします。CIのランナーでは、`run.sh`に7分25秒かかりました。同じコピーで2回目からは、mrubyと、ngx_mrubyを入れないビルドを再利用します。後者を再利用するのは、nginxのバージョンとオプションが同じ間です(`build_nginxtests/plain/build_stamp`)。ngx_mrubyを入れたnginxは、毎回ビルドします。このような実行を4回続けると、3つのCPUを使うlinux/arm64の`ubuntu:22.04`のコンテナで、1回に4分58秒から5分16秒かかりました。1つのチェックアウトでは、`run.sh`と`test.sh`が同じ`build/`にビルドするので、2つを同時に流さないでください。
 
-テストファイルは、8000から8999のポートのうち自分がロックしたポートで、nginxを起動します。そのため、テストファイルは並列に動きます。並列の数は`NGINX_TESTS_JOBS`で決まり、デフォルトはCPUの数です。テストファイルは`test.sh`のポートを使いません。また、`test.sh`が止めるのは、自分が起動したnginxだけです。詳しい説明は上の「nginxを止める」にあります。
+テストファイルは、8000から8999のポートのうち自分がロックしたポートで、nginxを起動します。そのため、テストファイルは並列に動きます。並列の数は`NGINX_TESTS_JOBS`で決まり、デフォルトはCPUの数の3倍で、最大は12です。テストファイルは、計算する時間より待つ時間のほうが長いからです。3つの実行は、1つずつ順に行います。2つか3つを同時に行うと短い時間で終わりましたが、時間を測るテストファイルがときどき失敗しました。同じマシンでほかのプログラムが動いているときも、同じことが起きます。そのように失敗したファイルは2つです。`h3_limit_req.t`は、クライアントが1秒以内に接続をやめることを前提にします。40ずつ並列に120回繰り返すと、ngx_mrubyを入れないnginxで5回、入れたnginxで7回失敗し、6ずつでは一度も失敗しませんでした。コードを入れた`ssl.t`は、1つの接続で1000のレスポンスを8秒以内に受け取ることを前提にします。`MRB_GC_STRESS`の下では、単独で実行しても1.5秒かかります。上の続けて行った4回のうち、最後の1回で、ほかのプログラムがマシンに負荷をかけている間に、`ssl.t`がこのとおりに失敗しました。ほかの3回には、調べる必要のある違いはありませんでした。このような失敗でも、`run.sh`は1で終わります。そのときは、そのファイルだけを`NGINX_TESTS_FILES`で実行し直し、マシンがほかの作業をしていないときに全体を実行し直してください。テストファイルは`test.sh`のポートを使いません。また、`test.sh`が止めるのは、自分が起動したnginxだけです。詳しい説明は上の「nginxを止める」にあります。
 
 環境変数は次のとおりです。`NGINX_TESTS_OUT`は出力のディレクトリで、デフォルトは`build_nginxtests`です。`NGINX_TESTS_SRC`は、固定したコミットのnginx-testsのチェックアウトです。指定すると、`run.sh`はfetchの代わりにそれを使います。たとえば、github.comに接続できないときに使います。`NGINX_TESTS_JOBS`は並列の数です。`NGINX_TESTS_FILES`は、すべてのテストファイルの代わりに実行するテストファイルで、たとえば`NGINX_TESTS_FILES='access.t proxy.t'`と指定します。`NGX_MRUBY_COMMIT`は、サマリーに書くngx_mrubyのコミットです。デフォルトは、GitHub Actionsでは`GITHUB_SHA`で、それ以外ではチェックアウトの`HEAD`です。`run.sh`に足した引数は`test.sh`に渡り、そこから`./configure`に渡ります。nginx-tests自身の変数も使えます。失敗したファイルのエラーログを読むには、そのファイルだけを、`TEST_NGINX_LEAVE=1`か`TEST_NGINX_CATLOG=1`を付けて実行し直してください。`TEST_NGINX_LEAVE=1`は一時ディレクトリを残し、`TEST_NGINX_CATLOG=1`はログの内容を出力します。
 
@@ -715,51 +751,62 @@ docker run --rm -v "$D:$D" -w "$D" ubuntu:22.04 sh -c 'apt-get -qq update && DEB
 
 | ファイル | 内容 |
 |---|---|
-| `summary.md` | 両方のビルドの件数、ビルドごとの失敗したファイル、スキップの理由、両方のビルドのconfigureの引数 |
-| `only-mruby.txt`, `both.txt`, `only-plain.txt` | 失敗したテストファイルの一覧。順に、ngx_mrubyを入れたビルドでだけ失敗したもの、両方のビルドで失敗したもの、ngx_mrubyを入れないビルドでだけ失敗したもの |
-| `mruby/`, `plain/` | ビルドごとの`prove.log`、`results.tsv`、`nginx-V.txt`。`prove.log`は`prove`の出力。`results.tsv`はテストファイルごとに1つのレコードを持ち、レコードはファイル、`passed`か`failed`か`skipped`、スキップの理由か失敗したサブテストの3つから成る |
+| `summary.md` | 3つの実行の件数、調べる必要のある違い(「Findings」)、`known.txt`のとおりに失敗したファイル、そのほかの失敗したファイル、コードの各ブロックが動いた回数、スキップの理由、両方のビルドのconfigureの引数 |
+| `only-mruby.txt`, `both.txt`, `only-plain.txt` | 失敗したテストファイルの一覧。順に、ngx_mrubyを入れたときだけ失敗したもの、入れても入れなくても失敗したもの、入れないときだけ失敗したもの |
+| `only-code.txt`, `known-code.txt` | コードを入れたときだけ失敗したテストファイルの一覧。順に、調べる必要のあるものと、`known.txt`に書いてあるもの |
+| `plain/`, `mruby/`, `code/` | 実行ごとの`prove.log`、`results.tsv`、`nginx-V.txt`。`prove.log`は`prove`の出力。`results.tsv`はテストファイルごとに1つのレコードを持ち、レコードはファイル、`passed`か`failed`か`skipped`、スキップの理由か失敗したサブテストの3つから成る。`code/`には`ran.tsv`もあり、各ワーカーが終了するときに書いた回数が入る |
 
-`test/nginx-tests/results.pl`は`prove.log`を読みます。proveの「Test Summary Report」にあるファイルのエントリーに、失敗したサブテスト、0以外のwait status、パースのエラーのどれかがあると、そのファイルは失敗です。パースのエラーは、planが無いか、planが間違っている場合です。エントリーにあるのが、通ったTODOのサブテストだけなら、そのファイルは通ったことになります。ログがproveの完全な実行でないとき、`results.pl`は止まります。`test/nginx-tests/compare.pl`は、一覧とサマリーを書きます。`sh test/nginx-tests/self-test.sh`は、この2つのスクリプトを、`test/nginx-tests/self-test/`にある小さなテストファイルの`prove`の出力で確かめます。これらのテストファイルは、わざと通るか、失敗するか、スキップするか、planを壊します。その動きは2つのビルドで違い、組み合わせは、`self-test.sh`の先頭のテーブルに書いてあります。
+`test/nginx-tests/results.pl`は`prove.log`を読みます。proveの「Test Summary Report」にあるファイルのエントリーに、失敗したサブテスト、0以外のwait status、パースのエラーのどれかがあると、そのファイルは失敗です。パースのエラーは、planが無いか、planが間違っている場合です。エントリーにあるのが、通ったTODOのサブテストだけなら、そのファイルは通ったことになります。ログがproveの完全な実行でないとき、`results.pl`は止まります。`test/nginx-tests/compare.pl`は、3つの実行を比べて、一覧とサマリーを書きます。次のものを、調べる必要のある違いとして数えます。
 
-両方のビルドをテストし、その結果を読めて、ngx_mrubyを入れたビルドでだけ失敗するテストファイルが無いとき、`run.sh`は0で終わります。両方のビルドで失敗するファイルがあっても、0のままです。ngx_mrubyを入れると失敗し、入れないと失敗しないテストファイルがあるとき、`run.sh`は上の出力をすべて書いた後に、そのファイルの名前を出力し、1で終わります。同じ名前は`only-mruby.txt`にも書きます。入れない側で通るファイルも、スキップになるファイルも、これに当たります。`compare.pl`が結果を比べられないとき、`run.sh`は2で終わります。比べられないのは、結果のファイルが無いときと、2つのビルドが違うテストファイルを実行したときです。比べる前に止まったときは、`run.sh`は3で終わります。止まるのは、ほかのディレクトリかrootで実行したとき、スイートがほかのコミットにあるとき、fetchか、どちらかのnginxのビルドが失敗したとき、ログが`prove`の実行を最後まで記録していないときです。0、1、2は`compare.pl`の終了ステータスで、`run.sh`はそれをそのまま返します。セルフテストは、`compare.pl`の0、1、2と、チェックアウトの外で実行した`run.sh`の3を確かめます。1の確認には、ngx_mrubyを入れないと通るファイルと、入れないとスキップになるファイルの両方を使います。
+- 失敗したテストファイルで、比べる相手の実行では失敗していないもの
+- どちらの実行でも失敗したテストファイルで、相手の実行には無い失敗があるもの。失敗したサブテストと、ファイルの終わり方(planの間違い、シグナル、違う終了ステータス)を比べます
+- スキップになったテストファイルで、比べる相手の実行ではスキップになっていないもの。2つのビルドのモジュールは同じなので、これはnginxが起動しなかったことを示します
+- `known.txt`に書いてあるとおりに失敗しなかったファイル
+- コードのブロックが出した例外。スイートの全体を実行したときは、一度も動かなかったブロックも数えます
+
+`sh test/nginx-tests/self-test.sh`は、この2つのスクリプトを、`test/nginx-tests/self-test/`にある小さなテストファイルの`prove`の出力で確かめます。これらのテストファイルは、わざと通るか、失敗するか、スキップするか、planを壊します。その動きは3つの実行で違い、組み合わせは、`self-test.sh`の先頭のテーブルに書いてあります。
+
+`run.sh`の終了ステータスは次のとおりです。
+
+| ステータス | 意味 |
+|---|---|
+| 0 | 3つの実行を行って比べ、調べる必要のある違いが無い。すべての実行で失敗するファイルがあっても、0のまま |
+| 1 | 調べる必要のある違いがある。上の出力をすべて書き、違いを出力する |
+| 2 | `compare.pl`が比べられない。結果のファイルが無い、実行ごとにテストファイルが違う、`known.txt`の書き方が違う、スイートの全体を実行してもコードが一度も動かなかった、のどれか |
+| 3 | 比べる前に`run.sh`が止まった。ほかのディレクトリかrootで実行した、スイートがほかのコミットにある、fetchかビルドが失敗した、ログが`prove`の実行を最後まで記録していない、のどれか |
+
+セルフテストは、このすべてを確かめます。
 
 ### CIで実行するnginx-tests
 
-PRでは、nginx-testsは動きません。[nginx-testsを実行する](#nginx-testsを実行する)のとおり、PRの作者が手元で流します。CIに残すのは、`next`の先頭に対する夜間の実行です。`.github/workflows/nginx-tests.yml`は、「Run workflow」のときにだけ、`ubuntu-22.04`でセルフテストと`run.sh`を実行します(`gh workflow run nginx-tests.yml --ref next`)。GitHubがスケジュールを動かすのは、デフォルトのブランチである`master`のワークフローのファイルだけです。`master`にはこのワークフローのファイルが無いので、`master`の`.github/workflows/nginx-tests-nightly.yml`が、毎日19:23 UTC、日本時間04:23に、`next`でこのワークフローを起動し、終了を待ちます。その実行が失敗すると、`nginx-tests-nightly`のジョブも失敗します。`master`の`valgrind-nightly.yml`が`test.yml`の夜間の実行をdispatchするのと同じ形です([CIのvalgrind](#ciのvalgrind))。`nginx-tests-nightly`が失敗したときは、そのジョブのサマリーにある`nginx-tests.yml`の実行のリンクを開くと、結果があります。`nginx-tests.yml`のジョブのサマリーは`summary.md`です。ngx_mrubyを入れたビルドでだけ失敗するファイルには、errorのアノテーションが付きます。アーティファクト`nginx-tests`には、上の出力のうち、nginxのソースのコピーを除いたものが入ります。
+PRでは、nginx-testsは動きません。[nginx-testsを実行する](#nginx-testsを実行する)のとおり、PRの作者が手元で流します。CIに残すのは、`next`の先頭に対する夜間の実行です。`.github/workflows/nginx-tests.yml`は、「Run workflow」のときにだけ、`ubuntu-22.04`でセルフテストと`run.sh`を実行します(`gh workflow run nginx-tests.yml --ref next`)。GitHubがスケジュールを動かすのは、デフォルトのブランチである`master`のワークフローのファイルだけです。`master`にはこのワークフローのファイルが無いので、`master`の`.github/workflows/nginx-tests-nightly.yml`が、毎日19:23 UTC、日本時間04:23に、`next`でこのワークフローを起動し、終了を待ちます。その実行が失敗すると、`nginx-tests-nightly`のジョブも失敗します。`master`の`valgrind-nightly.yml`が`test.yml`の夜間の実行をdispatchするのと同じ形です([CIのvalgrind](#ciのvalgrind))。`nginx-tests-nightly`が失敗したときは、そのジョブのサマリーにある`nginx-tests.yml`の実行のリンクを開くと、結果があります。`nginx-tests.yml`のジョブのサマリーは`summary.md`です。調べる必要のある違いには、それぞれerrorのアノテーションが付きます。アーティファクト`nginx-tests`には、上の出力のうち、nginxのソースのコピーを除いたものが入ります。
 
-ジョブが失敗するのは、ngx_mrubyを入れたビルドでだけ失敗するテストファイルがあるときと、セルフテスト、ビルド、fetch、`prove`自身のどれかが失敗したときと、`summary.md`が無いときです。両方のビルドで失敗するファイルでは、ジョブは失敗しません。`ci-ok`はこのジョブを必要としません。詳しくは[必須のステータスチェック](#必須のステータスチェック)にあります。runnerでの実行は、2026年10月19日に約8分かかりました([nginx-testsの結果](#nginx-testsの結果))。readyのPRのCIの実行には、この実行は含まれません。
+ジョブが失敗するのは、調べる必要のある違いがあるときと、セルフテスト、ビルド、fetch、`prove`自身のどれかが失敗したときと、`summary.md`が無いときです。すべての実行で失敗するファイルでは、ジョブは失敗しません。`ci-ok`はこのジョブを必要としません。詳しくは[必須のステータスチェック](#必須のステータスチェック)にあります。readyのPRのCIの実行には、この実行は含まれません。ランナーでのジョブは、下の「nginx-testsの結果」にある2026年12月23日の実行で、7分53秒かかりました。内訳は、パッケージが23秒、ビルドが2分37秒、3つの実行が92秒、94秒、101秒です。2026年12月22日の夜間の実行は、`NGINX_MODULES`のモジュールを入れずに2回流して、9分4秒でした。流すものが増えてもジョブが短くなったのは、並列に動くテストファイルが4から12に増えたからです。前の実行は、1回に179秒かかっていました。
 
 ### nginx-testsの結果
 
-2026年10月19日に、2つのマシンで測りました。どちらのマシンでも、nginx-testsは`ec44bc80c4bf`で、nginx 1.31.6、gcc 11.4.0、OpenSSL 3.0.2、perl 5.34を使いました。
+nginx-testsは`ec44bc80c4bf`で、nginx 1.31.11、gcc 11.4.0、OpenSSL 3.0.2、perl 5.34で測りました。CIは`ubuntu-22.04`(x86_64)、コンテナはlinux/arm64の`ubuntu:22.04`です。「前」は、`test.sh`のモジュールだけを入れ、コードを入れた実行が無かったときの結果です。「後」は、上の3つの実行の結果です。
 
-- CI：`ubuntu-22.04`で動いた[run 39241352263](https://github.com/matsumotory/ngx_mruby/actions/runs/39241352263)の`nginx-tests`ジョブです。x86_64で、テストファイルを4つずつ並列に実行しました。対象は、#602の`093e47d`を`7b5a0c4`の`next`へマージしたマージコミット`401cf56`です。
-- macOSの上の`ubuntu:22.04`のDockerのコンテナ：aarch64で、テストファイルを11ずつ並列に実行しました。コマンドは[nginx-testsを実行する](#nginx-testsを実行する)のもので、対象は`093e47d`です。
-
-| マシン | ビルド | テストファイル | 通った | 失敗した | スキップした | 実行したサブテスト |
+| | 実行 | テストファイル | 通った | 失敗した | スキップした | 実行したサブテスト |
 |---|---|---|---|---|---|---|
-| CI、x86_64 | ngx_mrubyを入れたnginx | 511 | 302 | 0 | 209 | 3994 |
-| CI、x86_64 | ngx_mrubyを入れないnginx | 511 | 302 | 0 | 209 | 3994 |
-| コンテナ、aarch64 | ngx_mrubyを入れたnginx | 511 | 301 | 0 | 210 | 3991 |
-| コンテナ、aarch64 | ngx_mrubyを入れないnginx | 511 | 301 | 0 | 210 | 3991 |
+| 前、CI([run 51148933764](https://github.com/matsumotory/ngx_mruby/actions/runs/51148933764)、2026年12月22日) | ngx_mrubyを入れても入れなくても同じ | 511 | 353 | 1 | 157 | 5297 |
+| 前、コンテナ(`264f26de0`) | ngx_mrubyを入れても入れなくても同じ | 511 | 352 | 1 | 158 | 5294 |
+| 後、CI([run 51280694919](https://github.com/matsumotory/ngx_mruby/actions/runs/51280694919)、2026年12月23日) | `plain`と`mruby`。2つは同じ | 511 | 493 | 3 | 15 | 7513 |
+| | `code` | 511 | 487 | 9 | 15 | 7513 |
+| 後、コンテナ(2026年12月23日) | `plain`と`mruby`。2つは同じ | 511 | 492 | 3 | 16 | 7510 |
+| | `code` | 511 | 486 | 9 | 16 | 7510 |
 
-- ngx_mrubyを入れると失敗し、入れないと通るテストファイルは、ngx_mrubyがnginxに入っているために失敗するファイルです。どちらのマシンでも、そのようなファイルはありませんでした。
-- ngx_mrubyを入れないnginxでも失敗するテストファイルも、どちらのマシンでもありませんでした。
+- ngx_mrubyを入れたときだけ失敗するテストファイルはありません。
+- 3つのファイルは、どの実行でも失敗します。つまり、ngx_mrubyを入れないnginxでも失敗します。`control_api.t`(サブテスト79)、`http_resolver.t`(11。「前」の1つの失敗もこれです)、`stream_ssl_preread_protocol.t`(5)です。ほかの2つは、前はスキップになっていました。固定したコミットは、nginx 1.31.11より古いものです。nginx-testsの`a4a6bbd1163e`(2026年12月22日)では、ngx_mrubyを入れないnginxで3つとも通ります。固定したコミットを動かす作業は、[HANDOFF.md](../../HANDOFF.md)のキューにあります。
+- 6つのファイルは、コードを入れたときだけ失敗します。どちらのマシンでも同じファイルで、失敗するサブテストは`known.txt`のとおりです。
 
-2つのマシンの結果は、`ssl_ktls.t`の1ファイルだけが違います。このファイルは、ランナーでは通り、コンテナではスキップになります。コンテナのカーネルにはkTLSが無く、スキップの理由は「no Linux KTLS」です。どちらのマシンでも、両方のビルドで同じファイルが、同じ理由でスキップになりました。ランナーでスキップになった209ファイルのうち189ファイルは、`test.sh`がビルドしないモジュールがnginxに無いために、スキップになりました。内訳は、`http_v2`が59ファイル、`stream_ssl`が25、`http_v3`が23、`mail`が16、`realip`が11、`sub`が9で、ほかの18のモジュールがそれぞれ1から6ファイルです。残りの20ファイルは、マシンかnginx-testsの条件で、スキップになりました。スキップになった条件は次のとおりです。
+  | ファイル | サブテスト | 原因 |
+  |---|---|---|
+  | `error_log.t`、`syslog.t` | 4、5、7と、48 | 設計による違い。ngx_mrubyは、ハンドラのコードを動かすときに`info`のレベルのメッセージを書く。これらのサブテストは、そのレベルのメッセージが決まった数であることを確かめる |
+  | `range.t`、`range_clearing.t`、`perl.t`、`image_filter.t` | 31から35、3、16、39 | ngx_mrubyの不具合。mrubyのヘッダフィルタの後では、nginxのrangeフィルタの416と画像フィルタの415がクライアントに届かず、レスポンスが無いまま接続が閉じる。原因と必要な修正は、[HANDOFF.md](../../HANDOFF.md)のキューの「The status of a later header filter is lost」にある |
 
-- インストールしていないプログラムかperlのモジュール。`uwsgi`が4ファイルで、ほかに`GD`、`Win32API::File`、新しいバージョンの`IO::Socket::SSL`を要するファイルがあります
-- OpenSSL 3.5
-- root。3ファイルです
-- ワイルドカードのアドレス。2ファイルです
-- Windows。1ファイルです
-- nginx-testsが`TEST_NGINX_UNSAFE`のときだけ実行するか、まったく実行しない6ファイル。孤立したプロセスグループ、長いテスト、OpenSSLのエンジンかプロバイダの鍵を使うものです
-
-各実行のサマリーは、すべての理由をその件数とともに挙げます。ランナーでは、ジョブは約8分かかりました。2つのビルドに2分37秒、各ビルドの`prove`に2分37秒です。
-
-上のテーブルとスキップの内訳は、`test.sh`が`http_v2`と`http_v3`のモジュールをビルドする前に測ったものです。#871から、`test.sh`は両方をビルドします(上の「HTTP/2とHTTP/3」)。そのため、この2つのモジュールが無いことだけでスキップになっていたファイルも動きます。2026年11月26日に、`65e8331d2`をコンテナ(aarch64、OpenSSL 3.0.2)で流したときは、どちらのビルドも、511のテストファイルのうち353が通り(テーブルの301より52多い数です)、失敗は0、スキップは158で、サブテストは5294でした。HTTP/2とHTTP/3のファイル(`h2_*.t`、`h3_*.t`)では29が通り、23がスキップになりました。スキップの多くは`no cryptx available`で、HTTP/3のファイルが要るperlのモジュールのCryptXが無いためです。
-
-この結果が確かめるのは、ngx_mrubyが入っていて、ngx_mrubyに何も設定していないnginxです。次の2種類の実行を加えると、もっと広い範囲を確かめられます。どちらもまだ用意していません。1つは、スキップしたファイルが必要とするほかのモジュールを入れたビルドです。モジュールは、`--with-stream_ssl_module`、`--with-mail`と、上に挙げたほかのモジュールです。もう1つは、ngx_mrubyのハンドラかフィルタが、スイートのリクエストに対してRubyのコードを動かすテストの実行です。`docs/proposals/v3-plan.md`のPillar Eには、その手段として`TEST_NGINX_GLOBALS_HTTP`が書いてあります。`docs/HANDOFF.md`のキューには、両方が載っています。
+- コードのすべてのブロックが動き、例外はありませんでした。CIの実行では、post-readハンドラが10088回、accessハンドラが6730回、contentハンドラが2493回、ヘッダフィルタが10455回、ボディリーダーが8880回、logハンドラが10314回、streamのハンドラが997回動きました。
+- まだスキップになるファイルに必要なものは、rootが3ファイル、プロセスやコアダンプを残すか時間のかかる実行のためのnginx-testsのオプションが6、ワイルドカードのアドレスが2、Windowsが2、新しいバージョンの`IO::Socket::SSL`が1、OpenSSL 3.5が1です。`ssl_ktls.t`は、コンテナでだけスキップになります。コンテナのカーネルにkTLSが無いためです。
 
 <a id="テストで使うllmのモックのupstream"></a>
 
