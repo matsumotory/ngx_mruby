@@ -110,6 +110,12 @@ typedef struct ngx_http_mruby_ctx_t {
   // the response chunked).
   ngx_int_t content_length_action;
   off_t script_content_length;
+  // set when the body that the body filter read is shorter than the one that
+  // the header of the response describes: nginx reads no body for the
+  // response to HEAD, the 204 and the 304 of an upstream
+  unsigned body_missing : 1;
+  // set by Nginx::Filter#body= and #output
+  unsigned body_replaced : 1;
   unsigned request_body_more : 1;
   unsigned read_request_body_done : 1;
   ngx_uint_t phase;

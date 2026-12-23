@@ -121,6 +121,7 @@ static ngx_int_t ngx_http_mruby_set_inline_handler(ngx_http_request_t *r, ngx_st
 static ngx_int_t ngx_http_mruby_header_filter(ngx_http_request_t *r);
 static ngx_int_t ngx_http_mruby_body_filter(ngx_http_request_t *r, ngx_chain_t *in);
 static ngx_int_t ngx_http_mruby_read_body(ngx_http_request_t *r, ngx_chain_t *in, ngx_http_mruby_ctx_t *ctx);
+static void ngx_http_mruby_reconcile_content_length(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx);
 static void ngx_http_mruby_header_filter_init(void);
 static void ngx_http_mruby_body_filter_init(void);
 static ngx_int_t ngx_http_mruby_body_filter_handler_inner(ngx_http_request_t *r, ngx_chain_t *in, code_type_t type);
@@ -1954,6 +1955,7 @@ static ngx_int_t ngx_http_mruby_body_filter_handler_inner(ngx_http_request_t *r,
   ngx_http_mruby_ctx_t *ctx = ngx_mrb_http_get_module_ctx(NULL, r);
   ngx_http_mruby_ctx_t *next;
   ngx_mrb_code_t *code;
+  off_t content_length_n;
 
   ngx_int_t rc;
 
@@ -1992,6 +1994,7 @@ static ngx_int_t ngx_http_mruby_body_filter_handler_inner(ngx_http_request_t *r,
   }
 
   r->connection->buffered &= ~0x08;
+  content_length_n = r->headers_out.content_length_n;
 
   code = mlcf->code[NGX_HTTP_MRUBY_CODE_BODY_FILTER][type];
   if (type == NGX_MRB_CODE_TYPE_FILE) {
@@ -2005,6 +2008,15 @@ static ngx_int_t ngx_http_mruby_body_filter_handler_inner(ngx_http_request_t *r,
 
   if (rc == NGX_ERROR) {
     return NGX_ERROR;
+  }
+
+  // Nginx.rputs adds the length of its text, which is not in the body that
+  // the filter sends
+  r->headers_out.content_length_n = content_length_n;
+  // The length of a body that did not come can stay in the header
+  // (ngx_mrb_finalize_body_filter), but not one that a script gave
+  if (ctx->body_missing) {
+    ngx_http_mruby_reconcile_content_length(r, ctx);
   }
 
   rc = ngx_mrb_finalize_body_filter(r, ctx);
@@ -2329,6 +2341,23 @@ static ngx_int_t ngx_http_mruby_body_filter(ngx_http_request_t *r, ngx_chain_t *
   return rc;
 }
 
+// Ends the read of the body, which is what arrived up to last, whatever
+// length the header of the response has.
+static ngx_int_t ngx_http_mruby_read_body_done(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, u_char *last)
+{
+  size_t size = last - ctx->body;
+
+  // nginx reads no body for a 204 or a 304 of an upstream, also when the
+  // length in its header is 0
+  ctx->body_missing =
+      size < ctx->body_length || (r->upstream != NULL && (r->headers_out.status == NGX_HTTP_NO_CONTENT ||
+                                                          r->headers_out.status == NGX_HTTP_NOT_MODIFIED));
+  ctx->body_length = size;
+  ctx->last = last;
+
+  return NGX_OK;
+}
+
 static ngx_int_t ngx_http_mruby_read_body(ngx_http_request_t *r, ngx_chain_t *in, ngx_http_mruby_ctx_t *ctx)
 {
   u_char *p;
@@ -2336,8 +2365,10 @@ static ngx_int_t ngx_http_mruby_read_body(ngx_http_request_t *r, ngx_chain_t *in
   ngx_buf_t *b;
   ngx_chain_t *cl;
 
-  if (ctx->body == NULL && r->headers_out.content_length_n > 0) {
-    ctx->body = ngx_pcalloc(r->pool, ctx->body_length);
+  if (ctx->body == NULL) {
+    // An empty body is not NULL: the length of the body is in
+    // ctx->body_length from here on (ngx_http_mruby_header_filter).
+    ctx->body = ctx->body_length > 0 ? ngx_pcalloc(r->pool, ctx->body_length) : (u_char *)"";
     if (ctx->body == NULL) {
       return NGX_ERROR;
     }
@@ -2352,8 +2383,6 @@ static ngx_int_t ngx_http_mruby_read_body(ngx_http_request_t *r, ngx_chain_t *in
     ngx_log_error(NGX_LOG_DEBUG, r->connection->log, 0, "%s DEBUG %s:%d: filter buf: %uz rest: %uz", MODULE_NAME,
                   __func__, __LINE__, size, rest);
     size = (rest < size) ? rest : size;
-    // ctx->body is NULL for a response of length 0, and memcpy() must not get
-    // NULL even for 0 bytes
     if (size > 0) {
       p = ngx_cpymem(p, b->pos, size);
       b->pos += size;
@@ -2366,16 +2395,15 @@ static ngx_int_t ngx_http_mruby_read_body(ngx_http_request_t *r, ngx_chain_t *in
     // a subrequest shares with its main request, would keep the main
     // request from ending until send_timeout.
     if (b->last_buf || (r != r->main && b->last_in_chain)) {
-      ctx->last = p;
       ngx_log_error(NGX_LOG_DEBUG, r->connection->log, 0, "%s DEBUG %s:%d: reached last buffer", MODULE_NAME, __func__,
                     __LINE__);
 
-      return NGX_OK;
+      return ngx_http_mruby_read_body_done(r, ctx, p);
     }
     if (r->upstream && size == rest) {
       ngx_log_error(NGX_LOG_DEBUG, r->connection->log, 0,
                     "%s DEBUG %s:%d: is not last buffer, but upstream buffer reached", MODULE_NAME, __func__, __LINE__);
-      return NGX_OK;
+      return ngx_http_mruby_read_body_done(r, ctx, p);
     }
   }
 

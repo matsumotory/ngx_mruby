@@ -476,6 +476,7 @@ ngx_int_t ngx_mrb_finalize_body_filter(ngx_http_request_t *r, ngx_http_mruby_ctx
   ngx_buf_t *b;
   ngx_int_t rc;
   ngx_chain_t out;
+  ngx_flag_t no_body;
 
   b = ngx_pcalloc(r->pool, sizeof(ngx_buf_t));
   if (b == NULL) {
@@ -504,13 +505,26 @@ ngx_int_t ngx_mrb_finalize_body_filter(ngx_http_request_t *r, ngx_http_mruby_ctx
     b->sync = ctx->body_length ? 0 : 1;
   }
 
-  r->headers_out.content_length_n = b->last - b->pos;
+  // The header filter of nginx finds these responses by the status, but not
+  // when it sends the status line of an upstream as it came.
+  no_body =
+      r == r->main && (r->headers_out.status == NGX_HTTP_NO_CONTENT || r->headers_out.status == NGX_HTTP_NOT_MODIFIED);
 
-  if (r->headers_out.content_length) {
-    r->headers_out.content_length->hash = 0;
+  if (ctx->body_missing && (no_body || r->method == NGX_HTTP_HEAD)) {
+    // The header describes a body that nginx did not get. Its length stays
+    // when the filter left the body as it is, and nobody knows it when the
+    // filter set one, made from the empty body that it saw.
+    if (ctx->body_replaced) {
+      ngx_http_clear_content_length(r);
+    }
+  } else {
+    ngx_http_clear_content_length(r);
+    r->headers_out.content_length_n = b->last - b->pos;
   }
 
-  r->headers_out.content_length = NULL;
+  if (no_body) {
+    r->header_only = 1;
+  }
 
   // The range filter of nginx decides on a range when the header goes out
   // below, but cuts the body before this filter, which has made a new one from
