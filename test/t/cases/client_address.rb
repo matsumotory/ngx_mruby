@@ -22,4 +22,10 @@ t.assert('client address', 'the handlers after the rewrite phase get the client 
   t.assert_equal '["127.0.0.1", "127.0.0.1", "203.0.113.9"] 127.0.0.1 203.0.113.9', client_address('location.test', '/handlers')
 end
 
+t.assert('client address', 'the location of a redirect gets the client after a handler that read the address of the peer') do
+  %w[/client /rewrite /access /content /error_page /try_files].each do |path|
+    t.assert_equal "#{path} 203.0.113.9 203.0.113.9 203.0.113.9", "#{path} #{client_address('redirect.test', path)}"
+  end
+end
+
 t.report
