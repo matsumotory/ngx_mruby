@@ -3642,6 +3642,8 @@ See [Nginx::Async::HTTP#sub_request](#nginxasynchttpsub_requestlocation-querynil
 ### Nginx::Async::HTTP::Response#headers -> hash
 
 Returns the response headers of the last sub request. 
+The names are as the upstream sent them (`WWW-Authenticate` from one server, `www-authenticate` from another), so compare them without regard to case.
+`Content-Type` is not among them.
 See [Nginx::Async::HTTP#sub_request](#nginxasynchttpsub_requestlocation-querynil-method-nil-body-nil-headers-nil) for usage.
 
 ### Nginx::Async::HTTP::Response#status -> integer

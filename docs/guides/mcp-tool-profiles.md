@@ -52,10 +52,14 @@ tools, and gives them out in two profiles:
   client gets it at `/mcp/documents`, and at `/mcp` when its `client_id` is
   `desk-agent`.
 
-No profile has the other two tools, `write_note` and `purge_documents`. In the
-test, a stand-in on 18244 answers for the service
-(`123-mcp-document-service.conf` in the test files); no test runs a real MCP
-client, service or authorization server.
+No profile has the other two tools, `write_note` and `purge_documents`. The
+server block has every setting:
+[`mruby_server_context_handler_code`](../directives/README.md#mruby_server_context_handler_code)
+makes the rules of each endpoint once, when nginx reads its configuration, and
+keeps them in `MCP_ENDPOINTS` under the URL of the endpoint. The script has no
+setting, so several gateways can run the same file. In the test, a stand-in on
+18244 answers for the service (`123-mcp-document-service.conf` in the test
+files); no test runs a real MCP client, service or authorization server.
 
 ```sample
 label: development
@@ -75,7 +79,8 @@ the same configuration:
   the service and with their definitions unchanged, whether the service answers
   in JSON or in an SSE stream, with a `Content-Length` or chunked. Each page of
   a list is cut, its `nextCursor` goes on, and a page without a tool of the
-  profile is an empty page.
+  profile is an empty page. MCP wants `ttlMs` in the result, so the gateway adds
+  0 when the service gives none.
 - **The calls.** A call of a tool of the profile reaches the service once, and
   its answer goes on as it is, also an SSE stream. A call of a tool of another
   profile, of no profile, or that the service does not have gets the same
@@ -83,46 +88,89 @@ the same configuration:
   service.
 - **The profile.** A client without a profile gets 403, and a route without
   one 404, both with a JSON-RPC error with the code -31006. A request without a
-  token, or with one that was issued for another endpoint, that has expired or
-  that another key signed gets 401 and -31004, with
+  token, or with one that was issued for another endpoint, that has expired,
+  that another key signed or that is no access token gets 401 and -31004, with
   `WWW-Authenticate: Bearer resource_metadata="..."` for the endpoint. None of
   them reaches the service.
-- **Other methods.** The gateway answers `server/discover` itself, because the
+- **Other requests.** The gateway answers `server/discover` itself, because the
   instructions of the service can name tools that the client does not see. Any
-  other method gets 404 and -32601, and a request of a revision of MCP before
-  2026-07-28 gets 400 and -32022.
+  other method gets 404 and -32601, a request without an `id` 400 and -32600,
+  and one of a revision of MCP before 2026-07-28 400 and -32022. Another HTTP
+  method than POST gets 405, and a web page of an origin that the rules do not
+  name 403.
+- **A refusal of the service.** The service can refuse a token that the gateway
+  let through. A 401 or 403 of the service goes on with its `WWW-Authenticate`,
+  for the list as for a call, so the client can ask for another token or scope.
+  When its body is no JSON-RPC error, the answer to `tools/list` has the error
+  -31004 in its place. Any other JSON-RPC error of the service goes on with its
+  status as well.
 - **An answer that cannot be read.** Broken JSON, a compressed body, the `id`
   of another request, a result without a list of tools, or another status
   without a JSON-RPC error gets 502 and -31003, and the answer has nothing of
-  what the service sent. An entry of the list that is no tool is left out. A
-  JSON-RPC error of the service goes on with its status and its
-  `WWW-Authenticate`. A service that is down or slow gets 502, 503 or 504 with
-  -31003 and `Retry-After`.
+  what the service sent. An entry of the list that is no tool is left out.
+- **A service that is down or slow.** The list gets 502, 503 or 504 with -31003
+  and `Retry-After`, and a call that gets no answer 502 in the same form.
 - **An answer that is too large.** nginx ends the request without a response
   when the list is larger than `subrequest_output_buffer_size`.
 - **The cache.** The clients of both profiles together cause one request for
   each page of a list that the service marks as `public`. A list marked as
   `private` is kept for each token, and one without `ttlMs` is not kept.
+- **Several gateways in one nginx.** A copy of the server on another port, and a
+  copy of the location in front of another service, keep their own profiles,
+  clients, tokens and lists. nginx does not start with a copy whose rules have
+  the URLs of the original.
 
 ## What to keep in mind
 
-- The gateway serves revision 2026-07-28 of MCP only. A client of an earlier
-  revision gets 400 for each request.
+### Before clients use it
+
+- Let the service take requests from the gateway only, for example on an address
+  that only nginx reaches. The service does not know the profiles and gets the
+  client's own token, so a client that reaches it by another way can call every
+  tool with the token that it has.
+- Write your own URL, in `$mcp_gateway` and in the rules: the one that the
+  clients use, for example `https://$server_name`. An endpoint whose URL has no
+  rules answers 404.
+- Every server of the `http` block shares `MCP_ENDPOINTS`. A copy of the server
+  or of the location needs its own URLs in its rules, and for another service
+  its own location for the list, which `$mcp_tools` names.
 - A route is an address, not a permission. In the sample, each endpoint is a
   resource of its own, with its own metadata, and the token must have the URL
   of the endpoint as its audience. This holds a client to a route only when the
   authorization server decides which client gets a token for which endpoint.
   When it gives every client a token for any of them, choose the profile from
   the token at one endpoint, as `/mcp` does.
-- The profile decides from the name of the tool. Which documents a call may
-  read stays with the service, and so does the comparison of `Mcp-Name` with
-  the body, which MCP asks of every server. The result of a call is not
-  changed, so it can name a tool or a resource that the client does not see.
+- The authorization server says in `client_id` which client asked for the token:
+  one that was registered in advance, or the URL of a Client ID Metadata
+  Document. With dynamic registration each installation gets another one, which
+  a table cannot name. It proves the application only for a client that has
+  credentials of its own: with an agent on a desktop, another program can take
+  the same `client_id`. A profile gives each application the tools that it works
+  with; what the user may read or change stays with the service.
 - The gateway sends the token of the client on. This is for a service that
   belongs to the same resource as the gateway and accepts the audience of each
   endpoint. In front of servers that others run, send them a token of the
   gateway, as [Authorize MCP tools per tenant](mcp-tool-authorization.md)
   shows.
+- `origins` names the web pages that may send requests. A request without
+  `Origin` passes, as clients outside a browser send it. The gateway adds no CORS
+  headers, which a page in a browser needs as well.
+
+### What the profile decides
+
+- The profile decides from the name of the tool. Which documents a call may
+  read stays with the service.
+- The gateway compares `Mcp-Name` with the body, and MCP asks the same of the
+  service, because it reads the body too.
+- What goes on unchanged can name a tool or a resource that the client does not
+  see: the result of a call, the description and the `_meta` of a listed tool,
+  and the `_meta` and the `nextCursor` of the list. Keep such names out of them
+  in the service.
+
+### The list and its limits
+
+- The gateway serves revision 2026-07-28 of MCP only. A client of an earlier
+  revision gets 400 for each request.
 - Set `subrequest_output_buffer_size` above the largest page of the list. When
   a page is larger, the error log has `too big subrequest response` and the
   access log the status 000. Give the body reader and the cache the same size:
@@ -132,9 +180,8 @@ the same configuration:
   not announce `listChanged`, so a client asks again after the `ttlMs` of its
   list. The list goes to the client with the `cacheScope` `private`, because it
   depends on the token.
-- The handler builds the profiles once per worker. After a change of them,
-  reload nginx. A client may then still have an older list, and a call of a
-  tool that left its profile is refused.
+- After a change of the rules, reload nginx. A client may then still have an
+  older list, and a call of a tool that left its profile is refused.
 - The gateway writes the list again as JSON. The values stay the same, except
   that an integer outside 64 bits becomes a floating-point number.
   Notifications that an SSE stream has before the list are dropped.

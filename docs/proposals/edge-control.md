@@ -210,8 +210,10 @@ runs it. What it decides, and why:
 - **The gateway asks for the list and answers itself.** The handler has the
   whole answer of the service before the client gets a byte, whether it is of
   known length, chunked or an SSE stream. It answers in JSON, and with 502 when
-  it cannot read the answer. An answer above the limit ends the request without
-  a response, because nginx ends it before the handler goes on.
+  it cannot read the answer. A 401 or 403 of the service goes on with its
+  `WWW-Authenticate`, whatever its body is, because the client needs the
+  challenge to ask for another token or scope. An answer above the limit ends the
+  request without a response, because nginx ends it before the handler goes on.
 - **The cache is in front of the selection.** It keeps the whole list as the
   `cacheScope` of the service allows, once for a public one, and the gateway
   selects the tools for each request, so no client gets the tools of another
@@ -220,6 +222,15 @@ runs it. What it decides, and why:
   itself, because the instructions of the service can name tools of other
   profiles, and refuses every method other than `tools/list` and `tools/call`,
   and a request of another revision of MCP than 2026-07-28.
+- **The checks of the transport are in the gateway.** It answers
+  `server/discover` and a cached list without the service, so it refuses itself
+  what the transport asks a server to refuse: a web page of an origin that the
+  rules do not name, another HTTP method than POST, and a request without an
+  `id`.
+- **The rules belong to the server block.** nginx makes them when it reads its
+  configuration and keeps them under the URL of the endpoint, and the script has
+  no setting. Several gateways in one `http` block then keep apart, and nginx
+  refuses a configuration that has two rules for one URL.
 
 Mapping a profile's names, arguments and results is the job of the profile's
 backend MCP server; the gateway would route to it and enforce its policy. No
@@ -369,7 +380,8 @@ Every recipe must pass the following before it is advertised as verified:
   (the list may vary by the authorization of the request and not by the
   connection, its order, the error for an unknown tool);
   [MCP Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)
-  (an answer in JSON or in an SSE stream, the statuses of the errors);
+  (an answer in JSON or in an SSE stream, the statuses of the errors, the
+  validation of `Origin`, 405 for GET and DELETE, a message without an `id`);
   [MCP caching](https://modelcontextprotocol.io/specification/2026-07-28/server/utilities/caching)
   (`ttlMs`, and `cacheScope` `private` for a filtered list);
   [MCP pagination](https://modelcontextprotocol.io/specification/2026-07-28/server/utilities/pagination)
@@ -377,7 +389,14 @@ Every recipe must pass the following before it is advertised as verified:
   [MCP subscriptions](https://modelcontextprotocol.io/specification/2026-07-28/basic/patterns/subscriptions)
   (how a client learns that the tools changed);
   [MCP discovery](https://modelcontextprotocol.io/specification/2026-07-28/server/discover)
-  (the result of `server/discover`)
+  (the result of `server/discover`);
+  [MCP authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization)
+  (401 for an invalid token, the challenge of an insufficient scope), its
+  [client registration](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/client-registration)
+  and [security considerations](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations)
+  (what a `client_id` is, and what it does not prove);
+  [the MCP schema](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/schema/2026-07-28/schema.ts)
+  (`ttlMs` and `cacheScope` in a list of tools)
 - [nginx retry rules](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream)
   and [request buffering](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_request_buffering)
 - [nginx request limiting](https://nginx.org/en/docs/http/ngx_http_limit_req_module.html)
