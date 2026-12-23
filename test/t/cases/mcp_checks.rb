@@ -649,6 +649,31 @@ t.assert('mcp checks: held answers', 'an answer from proxy_cache is read as well
   t.assert_true asked.between?(1, 2)
 end
 
+# A client leaves out an answer with a status of 1xx, and reads its body as the
+# next one. nginx takes an answer without a status line for one of HTTP/0.9, and
+# would send it on without a header.
+%w[/raw /raw_direct].each_with_index do |path, i|
+  listed = CHANGED_ANSWER.sub('ID', '1')
+  response = "#{RAW_JSON}Connection: close\r\nContent-Length: #{listed.bytesize}\r\n\r\n#{listed}"
+  {
+    'the status 100' => "HTTP/1.1 100 Continue\r\nContent-Length: #{response.bytesize}\r\n\r\n#{response}",
+    'the status 101' => "HTTP/1.1 101 Switching Protocols\r\nContent-Length: #{response.bytesize}\r\n\r\n#{response}",
+    'the status 102, without a length' => "HTTP/1.1 102 Processing\r\n\r\n#{response}",
+    'an empty line before its status line' => "\r\n#{response}",
+    'no status line' => listed,
+  }.each_with_index do |(what, answer), n|
+    t.assert('mcp checks: held answers', "the client gets 502 for an answer with #{what} (#{path})") do
+      server = "status-#{i}-#{n}"
+      t.assert_equal 200, raw_pinned(server, path) { |s, _id, _method| s.write(answer) }
+      [checks_list(server, path: path), checks_call(server, path: path)].each do |res|
+        t.assert_equal [502, -31003, 'The MCP service cannot be reached'], checks_refusal(res)
+        t.assert_equal ['application/json', false], [res[:fields]['content-type'], res[:body].include?('send them')]
+      end
+      t.assert_equal [200], raw_call(server, path)
+    end
+  end
+end
+
 # A client follows a redirect to an answer that the gateway does not see.
 t.assert('mcp checks: held answers', 'a redirect to another URL than a path of the gateway does not reach the client') do
   { 'https://other.example.test/mcp' => 502, '//other.example.test/mcp' => 502, "/\t/other.example.test/mcp" => 502, '/mcp/' => 307, 'http://127.0.0.1:18318/a' => 307 }.each_with_index do |(url, status), i|
