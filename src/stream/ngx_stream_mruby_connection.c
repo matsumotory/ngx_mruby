@@ -295,27 +295,20 @@ static mrb_value ngx_stream_mrb_local_ip(mrb_state *mrb, mrb_value self)
   return mrb_str_new(mrb, (char *)ipaddr_txt, ipaddr_len);
 }
 
-static in_port_t get_in_port(struct sockaddr *sa)
-{
-  if (sa->sa_family == AF_INET) {
-    return (((struct sockaddr_in *)sa)->sin_port);
-  }
-
-  return (((struct sockaddr_in6 *)sa)->sin6_port);
-}
-
+// ngx_inet_get_port gives 0 for a UNIX-domain socket, which has no port. The
+// address of a client without a name has only its family then, 2 bytes.
 static mrb_value ngx_stream_mrb_local_port(mrb_state *mrb, mrb_value self)
 {
   ngx_stream_session_t *s = ngx_stream_mrb_get_session_or_raise(mrb);
 
-  return mrb_fixnum_value(ntohs(get_in_port(s->connection->local_sockaddr)));
+  return mrb_fixnum_value(ngx_inet_get_port(s->connection->local_sockaddr));
 }
 
 static mrb_value ngx_stream_mrb_remote_port(mrb_state *mrb, mrb_value self)
 {
   ngx_stream_session_t *s = ngx_stream_mrb_get_session_or_raise(mrb);
 
-  return mrb_fixnum_value(ntohs(get_in_port(s->connection->sockaddr)));
+  return mrb_fixnum_value(ngx_inet_get_port(s->connection->sockaddr));
 }
 
 static mrb_value ngx_stream_mrb_proxy_protocol_addr(mrb_state *mrb, mrb_value self)
