@@ -328,6 +328,11 @@ class Nginx
       }.freeze
       META = [%w[params _meta].freeze,
               %w[io.modelcontextprotocol/protocolVersion io.modelcontextprotocol/clientInfo progressToken].freeze].freeze
+      CONTENT_TYPE = 'Content-Type'.freeze
+      CONTENT_ENCODING = 'Content-Encoding'.freeze
+      JSON_TYPE = 'application/json'.freeze
+      # The parameters of a Content-Type, in lower case, that name UTF-8.
+      UTF_8 = %w[charset=utf-8 charset="utf-8" charset=utf8 charset="utf8"].freeze
 
       attr_reader :id, :rpc_method, :name, :protocol_version, :client_name, :client_version, :cursor, :progress_token
 
@@ -382,7 +387,15 @@ class Nginx
       end
 
       # Checks the request against the revisions in versions (an Array of
-      # Strings) and returns true, or answers it with 400 and returns false:
+      # Strings) and returns true, or answers it and returns false, with 415
+      # and -32600 for
+      #
+      # - a Content-Type other than application/json, without a charset or
+      #   with UTF-8 (a request without the header passes), and a
+      #   Content-Encoding other than identity: the service would read
+      #   another text from the body than the parts;
+      #
+      # and with 400 for
       #
       # - a body that is not JSON (-32700) or not a JSON-RPC request (-32600),
       #   or that has a name that the parts read twice or in another case as
@@ -405,7 +418,17 @@ class Nginx
         return MCP.answer(400, @error[0], @error[1]) if @error
 
         r = Nginx::Request.new
-        header_version = header(r, 'MCP-Protocol-Version')
+        headers = r.headers_in
+        unless json_type?(header(headers, CONTENT_TYPE))
+          return MCP.answer(415, INVALID_REQUEST, 'Invalid Request: the body must be application/json in UTF-8')
+        end
+        coding = header(headers, CONTENT_ENCODING)
+        unless coding.nil? || (coding && (coding.empty? || coding.downcase == 'identity'))
+          return MCP.answer(415, INVALID_REQUEST, 'Invalid Request: the body must have no Content-Encoding', nil,
+                            { 'Accept-Encoding' => 'identity' })
+        end
+
+        header_version = header(headers, 'MCP-Protocol-Version')
         return mismatch('the header MCP-Protocol-Version appears more than once') if header_version == false
 
         body_version = @protocol_version.is_a?(String) ? @protocol_version : nil
@@ -430,13 +453,13 @@ class Nginx
         return mismatch('the header MCP-Protocol-Version is missing') if header_version.nil?
         return mismatch('the protocol version is missing in the body') if body_version.nil?
 
-        method = header(r, 'Mcp-Method')
+        method = header(headers, 'Mcp-Method')
         return mismatch('the header Mcp-Method is missing') if method.nil?
         return mismatch('the header Mcp-Method appears more than once') if method == false
         return mismatch('the header Mcp-Method does not match the body') unless method == @rpc_method
         return true unless NAMED_METHODS.include?(@rpc_method)
 
-        name = header(r, 'Mcp-Name')
+        name = header(headers, 'Mcp-Name')
         return mismatch('the header Mcp-Name is missing') if name.nil?
         return mismatch('the header Mcp-Name appears more than once') if name == false
 
@@ -468,10 +491,11 @@ class Nginx
       def check_tenant(tenant, *sources)
         tenant = tenant.to_s
         r = Nginx::Request.new
+        headers = r.headers_in
         sources.each do |source|
           value = case source
                   when String
-                    given = header(r, source)
+                    given = header(headers, source)
                     # an invalid Base64 form is refused, not taken as absent
                     given.is_a?(String) ? MCP::Request.decode(given) || false : given
                   when Array
@@ -491,13 +515,25 @@ class Nginx
 
       private
 
+      # true for the value of a Content-Type (nil without the header, false
+      # for one given twice) that says JSON in UTF-8. JSON has no parameters;
+      # those with another name than charset pass, but not with a quoted
+      # value, which can hold a ";".
+      def json_type?(value)
+        return true if value.nil? || value == JSON_TYPE
+        return false unless value
+
+        type, *parameters = value.downcase.split(';').map { |part| part.strip }
+        type == JSON_TYPE && parameters.all? do |parameter|
+          parameter.start_with?('charset') ? UTF_8.include?(parameter) : !parameter.include?('"')
+        end
+      end
+
       # The value of the header, nil when it is missing, false when it appears
       # more than once.
-      def header(r, name)
-        value = r.headers_in[name]
-        return false if value.is_a?(Array)
-
-        value
+      def header(headers, name)
+        value = headers[name]
+        value.is_a?(Array) ? false : value
       end
 
       def mismatch(why)
