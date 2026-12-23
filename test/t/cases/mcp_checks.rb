@@ -131,4 +131,36 @@ t.assert('mcp checks: names', 'names that the parts do not read may differ only 
   t.assert_equal 2, checks_count('names', 'tools/call')
 end
 
+# The media type and the coding of the body: a server that reads the body as
+# another text than UTF-8 JSON would read another request than the parts.
+checks_pinned('types', SEARCH)
+
+t.assert('mcp checks: Content-Type', 'application/json, without a charset or in UTF-8, reaches the server') do
+  ['application/json', 'Application/JSON; charset=UTF-8', 'application/json;charset="utf-8"', 'application/json; charset=utf8;', nil].each do |type|
+    t.assert_equal [type, 200], [type, checks_call('types', headers: { 'Content-Type' => type })[:status]]
+  end
+  t.assert_equal [200], checks_refusal(checks_call('types', headers: { 'Content-Encoding' => 'identity' }))
+  t.assert_equal 6, checks_count('types', 'tools/call')
+end
+
+t.assert('mcp checks: Content-Type', 'another type or charset, and a header given twice, are refused with 415') do
+  ['application/json; charset=utf-7', 'application/json; charset=utf-8; charset=utf-16', 'application/json; charset = "utf-7"',
+   'application/json; q="; charset=utf-7; r="', 'text/plain', 'application/x-www-form-urlencoded', '',
+   ['application/json', 'application/json; charset=utf-7']].each do |type|
+    res = checks_call('types', headers: { 'Content-Type' => type })
+    t.assert_equal [type, 415, -32600, 'Invalid Request: the body must be application/json in UTF-8'], [type] + checks_refusal(res)
+    t.assert_equal 2, JSON.parse(res[:body])['id']
+  end
+  t.assert_equal 6, checks_count('types', 'tools/call')
+end
+
+t.assert('mcp checks: Content-Type', 'a Content-Encoding is refused with 415') do
+  ['gzip', %w[identity gzip]].each do |encoding|
+    res = checks_call('types', headers: { 'Content-Encoding' => encoding })
+    t.assert_equal [415, -32600, 'Invalid Request: the body must have no Content-Encoding'], checks_refusal(res)
+    t.assert_equal 'identity', res[:fields]['accept-encoding']
+  end
+  t.assert_equal 6, checks_count('types', 'tools/call')
+end
+
 t.report
