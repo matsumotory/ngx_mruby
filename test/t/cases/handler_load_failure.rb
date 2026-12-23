@@ -14,9 +14,10 @@ def handler_load_failure_get(path)
   [status, head.to_s.split("\r\n"), body.to_s]
 end
 
-# The failed load of path: nginx closes the connection without a response.
+# The failed load of path gets 500.
 def handler_load_failure_load(t, path)
-  t.assert_equal ['EOF', [], ''], handler_load_failure_get(path), path
+  status, head, = handler_load_failure_get(path)
+  t.assert_equal ['EOF', 'HTTP/1.1 500 Internal Server Error'], [status, head[0]], path
 end
 
 HANDLER_LOAD_FAILURE_PATHS = [
