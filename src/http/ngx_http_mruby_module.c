@@ -123,6 +123,7 @@ static ngx_int_t ngx_http_mruby_set_inline_handler(ngx_http_request_t *r, ngx_st
 static ngx_int_t ngx_http_mruby_header_filter(ngx_http_request_t *r);
 static ngx_int_t ngx_http_mruby_body_filter(ngx_http_request_t *r, ngx_chain_t *in);
 static ngx_int_t ngx_http_mruby_read_body(ngx_http_request_t *r, ngx_chain_t *in, ngx_http_mruby_ctx_t *ctx);
+static ngx_int_t ngx_http_mruby_read_slice(ngx_http_request_t *r, ngx_chain_t *in);
 static void ngx_http_mruby_reconcile_content_length(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx);
 static void ngx_http_mruby_header_filter_init(void);
 static void ngx_http_mruby_body_filter_init(void);
@@ -2463,17 +2464,83 @@ static ngx_int_t ngx_http_mruby_refuse_tunnel(ngx_http_request_t *r, ngx_http_mr
 }
 
 /*
+ * Prepares the body filter for a response that the slice module of nginx puts
+ * together. Its header filter gives the header of the first part with the
+ * length of the whole response, and its body filter asks for each further part
+ * in a subrequest, whose body nginx sends before anything that the main
+ * request sends later. The body filter needs the whole body, so the main
+ * request holds the header and collects the parts of the subrequests
+ * (ngx_http_mruby_read_slice).
+ *
+ * For a Range that starts after the first part, the slice module asks for the
+ * parts from there on only: the body filter has no whole body to run on, and
+ * nginx cannot cut the range out of the body that it would make. The client
+ * gets the 416 with which nginx's range filter refuses a range.
+ */
+static ngx_int_t ngx_http_mruby_slice_header(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx)
+{
+  off_t length = r->headers_out.content_length_n;
+  ngx_table_elt_t *h;
+
+  if (r->headers_out.status != NGX_HTTP_OK || r->upstream == NULL) {
+    return NGX_OK;
+  }
+
+  if (r->headers_out.content_offset == 0) {
+    ctx->body_slices = r->upstream->headers_in.content_length_n != length;
+    // Without a body, nobody knows the length that the body filter would give
+    // the one of GET.
+    if (ctx->body_slices && r->method == NGX_HTTP_HEAD) {
+      ngx_http_clear_content_length(r);
+    }
+    return NGX_OK;
+  }
+
+  ngx_log_error(NGX_LOG_INFO, r->connection->log, 0,
+                "%s INFO %s:%d: a range that starts after the first part of a sliced response, which the body filter "
+                "needs from its start",
+                MODULE_NAME, __func__, __LINE__);
+
+  ngx_http_clean_header(r);
+  r->allow_ranges = 0;
+  r->subrequest_ranges = 0;
+  r->single_range = 0;
+
+  h = ngx_list_push(&r->headers_out.headers);
+  if (h == NULL) {
+    return NGX_ERROR;
+  }
+  h->hash = 0;
+  h->next = NULL;
+  h->value.data = ngx_pnalloc(r->pool, sizeof("bytes */") - 1 + NGX_OFF_T_LEN);
+  if (h->value.data == NULL) {
+    return NGX_ERROR;
+  }
+  h->value.len = ngx_sprintf(h->value.data, "bytes */%O", length) - h->value.data;
+  h->hash = 1;
+  ngx_str_set(&h->key, "Content-Range");
+  h->lowcase_key = (u_char *)"content-range";
+  r->headers_out.content_range = h;
+
+  return NGX_HTTP_RANGE_NOT_SATISFIABLE;
+}
+
+/*
  * Whether the header goes on at once in a location with an mruby body filter,
  * because the body filter gets no body for it to wait for:
  * - nginx sends the header alone, and calls no body filter (r->header_only is
  *   set before the header: the response of the dav module to PUT, the
  *   subrequests of auth_request);
- * - the client is connected with an upstream after it.
+ * - the client is connected with an upstream after it;
+ * - the response that the slice module puts together has no body (HEAD, or a
+ *   304 for If-None-Match), and nginx asks for no further part once the header
+ *   is out.
  * The body filter does not run for these responses.
  */
 static ngx_flag_t ngx_http_mruby_header_goes_first(ngx_http_request_t *r)
 {
-  return r->header_only || ngx_http_mruby_starts_tunnel(r);
+  return r->header_only || ngx_http_mruby_starts_tunnel(r) ||
+         (r == r->main && r->subrequest_ranges && r->headers_out.content_length_n < 0);
 }
 
 /*
@@ -2610,6 +2677,13 @@ static ngx_int_t ngx_http_mruby_header_filter(ngx_http_request_t *r)
   cln->handler = ngx_http_mruby_filter_cleanup;
   cln->data = ctx;
 
+  if (mlcf->body_filter_handler != NULL && r == r->main && r->subrequest_ranges) {
+    rc = ngx_http_mruby_slice_header(r, ctx);
+    if (rc != NGX_OK) {
+      return rc;
+    }
+  }
+
   if (mlcf->header_filter_handler == NULL) {
     return ngx_http_mruby_header_filter_send(r, mlcf, NGX_OK);
   }
@@ -2634,6 +2708,11 @@ static ngx_int_t ngx_http_mruby_body_filter(ngx_http_request_t *r, ngx_chain_t *
   ngx_int_t rc;
 
   mlcf = ngx_http_get_module_loc_conf(r, ngx_http_mruby_module);
+  // only the slice module of nginx sets the mark for a subrequest
+  if (mlcf->body_filter_handler != NULL && r != r->main && r->subrequest_ranges) {
+    return ngx_http_mruby_read_slice(r, in);
+  }
+
   // The body filter has ended the response, and the last buffer of nginx comes
   // after that: the chunked filter would write the last chunk again for it.
   // No buffer goes on any more, not even one without the mark of the end: the
@@ -2801,6 +2880,50 @@ static ngx_flag_t ngx_http_mruby_upstream_ended_early(ngx_http_request_t *r, ngx
   return 0;
 }
 
+/*
+ * The body of a subrequest in which the slice module of nginx asks for a
+ * further part of the response of the main request. The body filter of the
+ * main request holds the header until it has the whole body, and nginx would
+ * send the output of the subrequest at once: the part goes to the body that
+ * the main request collects. nginx calls the main request when the subrequest
+ * has ended, and the slice module then asks for the next part or sends the
+ * last buffer.
+ */
+static ngx_int_t ngx_http_mruby_read_slice(ngx_http_request_t *r, ngx_chain_t *in)
+{
+  size_t used, size;
+  u_char *p;
+  ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(r->main, ngx_http_mruby_module);
+
+  if (ctx == NULL || ctx->phase != NGX_HTTP_MRUBY_FILTER_READ) {
+    return ngx_http_next_body_filter(r, in);
+  }
+
+  // The part does not come to its end. nginx would go on with the next one:
+  // the error ends the request, and the connection closes without a response.
+  if (ngx_http_mruby_upstream_ended_early(r, in)) {
+    return NGX_ERROR;
+  }
+
+  for (; in != NULL; in = in->next) {
+    used = ctx->last - ctx->body;
+    size = ngx_min((size_t)(in->buf->last - in->buf->pos), ctx->body_length - used);
+    if (size > 0) {
+      p = ctx->last;
+      if (size > ctx->body_size - used) {
+        p = ngx_http_mruby_body_grow(r, ctx, used, size);
+        if (p == NULL) {
+          return NGX_ERROR;
+        }
+      }
+      ctx->last = ngx_cpymem(p, in->buf->pos, size);
+    }
+    in->buf->pos = in->buf->last;
+  }
+
+  return NGX_OK;
+}
+
 static ngx_int_t ngx_http_mruby_read_body(ngx_http_request_t *r, ngx_chain_t *in, ngx_http_mruby_ctx_t *ctx)
 {
   u_char *p;
@@ -2844,6 +2967,15 @@ static ngx_int_t ngx_http_mruby_read_body(ngx_http_request_t *r, ngx_chain_t *in
       ngx_log_error(NGX_LOG_DEBUG, r->connection->log, 0, "%s DEBUG %s:%d: reached last buffer", MODULE_NAME, __func__,
                     __LINE__);
 
+      // a part of a sliced response was shorter than its header said
+      if (ctx->body_slices && (size_t)(p - ctx->body) < ctx->body_length) {
+        ngx_log_error(NGX_LOG_ERR, r->connection->log, 0,
+                      "%s ERROR %s:%d: the parts of a sliced response have %uz bytes, not %uz", MODULE_NAME, __func__,
+                      __LINE__, (size_t)(p - ctx->body), ctx->body_length);
+        r->connection->buffered &= ~0x08;
+        return NGX_ABORT;
+      }
+
       return ngx_http_mruby_read_body_done(r, ctx, p);
     }
     if (r->upstream && size == rest) {
@@ -2854,6 +2986,11 @@ static ngx_int_t ngx_http_mruby_read_body(ngx_http_request_t *r, ngx_chain_t *in
   }
 
   ctx->last = p;
+
+  // the subrequest of the last part of a sliced response has ended
+  if (ctx->body_slices && (size_t)(p - ctx->body) == ctx->body_length) {
+    return ngx_http_mruby_read_body_early(r, ctx, p);
+  }
 
   // the flag would keep the connection until send_timeout
   if (ngx_http_mruby_upstream_ended_early(r, in)) {
