@@ -144,10 +144,14 @@ typedef struct ngx_http_mruby_ctx_t {
   size_t sub_response_body_length;
   ngx_http_headers_out_t sub_response_headers;
   mrb_value *async_handler_result;
-  ngx_str_t set_var_target;
+  // the variable of the mruby_set directive that nginx runs now, for the
+  // record of its fiber
+  ngx_str_t *set_var_target;
   mrb_value *fiber_proc;
   // the record of the handler of this request that waits for nginx to call
-  // it again (ngx_http_mrb_fiber_wait_on_nginx), until that call resumes it
+  // it again (ngx_http_mrb_fiber_wait_on_nginx), until that call resumes it.
+  // Several mruby_set handlers of a script can wait at a time: this is the
+  // first one of their list
   struct ngx_http_mrb_fiber_s *wait;
   // the code that mruby_add_handler made for this request, for the call of the
   // handler after a wait

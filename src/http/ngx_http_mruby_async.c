@@ -67,6 +67,10 @@ typedef struct {
  *   docs/proposals/core-alpha1.md).
  * - sub_request is the data of the post handler of the subrequest that the
  *   record waits for, or NULL.
+ * - set_var_target is the variable of the directive of an mruby_set handler,
+ *   which gets the value of the code after a wait, and next_set the next one
+ *   of the handlers of the same script that wait (ctx->wait is the first).
+ *   nginx goes on with the script while they wait.
  *
  * Every wait ends through the wake and nginx's phase checker: the timer only
  * marks the record READY and posts the request with posted, and the end of a
@@ -111,6 +115,8 @@ struct ngx_http_mrb_fiber_s {
   mrb_value response;
   mrb_int response_slot;
   ngx_mrb_async_http_ctx_t *sub_request;
+  ngx_str_t *set_var_target;
+  ngx_http_mrb_fiber_t *next_set;
 };
 
 // The data of ngx_mrb_async_http_response_body
@@ -306,6 +312,9 @@ ngx_mrb_fiber_outcome_t ngx_mrb_start_fiber(ngx_http_request_t *r, mrb_state *mr
   }
   ngx_mrb_fiber_init(&f->base, mrb, NGX_MRB_FIBER_HTTP);
   f->kind = kind;
+  if (kind == NGX_HTTP_MRUBY_HANDLER_SET) {
+    f->set_var_target = ctx->set_var_target;
+  }
   f->sleep.r = r;
   f->response = mrb_nil_value();
   f->response_slot = NGX_MRB_GC_ROOTS_NONE;
@@ -483,14 +492,17 @@ static mrb_value ngx_http_mrb_set_assign(mrb_state *mrb, void *userdata)
  * returns, its value is assigned to the variable and the phases go on with
  * the next handler, as nginx does when the rewrite module's handler returns
  * NGX_DECLINED; the directives of the same script after the mruby_set ran
- * before the sleep, without the value. A status that the code set with
- * Nginx.return does not end the handler, as without a wait. An exception
+ * before the sleep, without the value. When another mruby_set among them
+ * waits too, the phases go on when the last of these handlers has ended, so
+ * that the later phases read the variable of each. A status that the code set
+ * with Nginx.return does not end the handler, as without a wait. An exception
  * answers 500: no phase checker is left to end the request, because the
  * rewrite module's handler returned already.
  */
 static void ngx_http_mrb_resume_set(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, ngx_http_mrb_fiber_t *f)
 {
   mrb_state *mrb = f->base.mrb;
+  ngx_http_mrb_fiber_t **p;
   ngx_mrb_exec_t exec;
   ngx_mrb_fiber_outcome_t outcome;
   ngx_http_mrb_set_assign_t assign;
@@ -508,7 +520,9 @@ static void ngx_http_mrb_resume_set(ngx_http_request_t *r, ngx_http_mruby_ctx_t 
   exec.log = r->connection->log;
   ngx_mrb_exec_push(mrb, &exec);
 
-  ctx->wait = NULL;
+  for (p = &ctx->wait; *p != f; p = &(*p)->next_set) { /* void */
+  }
+  *p = f->next_set;
   ctx->sub_response_more = 0;
   ctx->async_sleep_pending = 0;
   outcome = ngx_mrb_run_fiber(mrb, &f->base.fiber, &value);
@@ -523,13 +537,13 @@ static void ngx_http_mrb_resume_set(ngx_http_request_t *r, ngx_http_mruby_ctx_t 
   } else if (outcome == NGX_MRB_FIBER_RAISED) {
     // ngx_mrb_fiber_resume has logged the exception and cleared mrb->exc
     rc = NGX_HTTP_INTERNAL_SERVER_ERROR;
-  } else if (ctx->set_var_target.len > 1 && ctx->set_var_target.data[0] == '$') {
+  } else if (f->set_var_target->len > 1 && f->set_var_target->data[0] == '$') {
     // the value of the ended fiber is in no frame any more
     mrb_gc_protect(mrb, value);
     // the name of the variable without the leading dollar
     assign.r = r;
-    assign.name = ctx->set_var_target.data + 1;
-    assign.len = ctx->set_var_target.len - 1;
+    assign.name = f->set_var_target->data + 1;
+    assign.len = f->set_var_target->len - 1;
     assign.value = value;
     // no Ruby code runs here: an exception of the assignment (the
     // conversion of the value to a String) comes back as the result
@@ -541,7 +555,7 @@ static void ngx_http_mrb_resume_set(ngx_http_request_t *r, ngx_http_mruby_ctx_t 
     }
   } else {
     ngx_log_error(NGX_LOG_NOTICE, r->connection->log, 0, "%s NOTICE %s:%d: invalid variable name error name: %V",
-                  MODULE_NAME, __func__, __LINE__, &ctx->set_var_target);
+                  MODULE_NAME, __func__, __LINE__, f->set_var_target);
     rc = NGX_HTTP_INTERNAL_SERVER_ERROR;
   }
 
@@ -549,10 +563,18 @@ static void ngx_http_mrb_resume_set(ngx_http_request_t *r, ngx_http_mruby_ctx_t 
   ngx_mrb_exec_pop(mrb, &exec);
 
   if (rc == NGX_DECLINED) {
+    if (ctx->wait != NULL) {
+      return;
+    }
     r->phase_handler++;
     r->write_event_handler = ngx_http_core_run_phases;
     ngx_http_core_run_phases(r);
   } else if (rc != NGX_DONE) {
+    // the code of the others does not go on: the request ends
+    for (f = ctx->wait; f != NULL; f = f->next_set) {
+      ngx_http_mrb_fiber_drop_wait(f);
+    }
+    ctx->wait = NULL;
     ngx_http_finalize_request(r, rc);
   }
 }
@@ -572,6 +594,11 @@ static void ngx_http_mrb_wait_handler(ngx_http_request_t *r)
 
   ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
   f = ctx != NULL ? ctx->wait : NULL;
+
+  // of the mruby_set handlers that wait, the one that was woken
+  while (f != NULL && f->base.state == NGX_MRB_FIBER_WAITING && f->next_set != NULL) {
+    f = f->next_set;
+  }
 
   if (f != NULL && f->base.state == NGX_MRB_FIBER_WAITING) {
     return;
@@ -602,6 +629,9 @@ static void ngx_http_mrb_wait_handler(ngx_http_request_t *r)
 
 void ngx_http_mrb_fiber_wait_on_nginx(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, ngx_http_mrb_fiber_t *f)
 {
+  if (f->kind == NGX_HTTP_MRUBY_HANDLER_SET) {
+    f->next_set = ctx->wait;
+  }
   ctx->wait = f;
   r->write_event_handler = ngx_http_mrb_wait_handler;
 
@@ -629,6 +659,19 @@ ngx_int_t ngx_http_mrb_fiber_call_again(ngx_http_request_t *r, ngx_http_mruby_ct
                                         ngx_http_mrb_fiber_t **record, ngx_mrb_fiber_outcome_t *outcome)
 {
   ngx_http_mrb_fiber_t *f = ctx->wait;
+
+  if (kind == NGX_HTTP_MRUBY_HANDLER_SET) {
+    // ngx_http_mrb_resume_set resumes these handlers. Another mruby_set of the
+    // script starts its code; the one that waits does not start again.
+    while (f != NULL && f->set_var_target != ctx->set_var_target) {
+      f = f->next_set;
+    }
+    if (f == NULL) {
+      return NGX_DECLINED;
+    }
+    r->write_event_handler = ngx_http_mrb_wait_handler;
+    return NGX_DONE;
+  }
 
   if (f == NULL || f->kind != kind || f->sleep.r != r) {
     return NGX_DECLINED;

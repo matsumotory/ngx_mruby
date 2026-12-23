@@ -1173,13 +1173,6 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
   }
   *mrb_result = mrb_nil_value();
 
-  // ngx_http_mrb_resume_set assigns the result of a resumed fiber to
-  // ctx->set_var_target. Only the mruby_set handlers pass a result and set
-  // the target before they run, so every other handler clears it.
-  if (result == NULL) {
-    ngx_str_null(&ctx->set_var_target);
-  }
-
   /* force reading body */
   if (mlcf->enable_read_request_body && !ctx->read_request_body_done && !ngx_mrb_handler_waits_for_request_body(kind) &&
       (ctx->request_body_more || !ngx_http_mruby_request_body_complete(r))) {
@@ -1410,7 +1403,7 @@ resumed:
       // returned, where mrb->jmp can be NULL, so it does not raise: it logs the
       // exception and the request gets 500, as a value that cannot be converted
       // to a String does above.
-      if (ngx_mrb_set_var_target_is_args(&ctx->set_var_target) &&
+      if (ngx_mrb_set_var_target_is_args(ctx->set_var_target) &&
           ngx_mrb_has_control_char((u_char *)RSTRING_PTR(*mrb_result), RSTRING_LEN(*mrb_result))) {
         ngx_mrb_raise_error(state->mrb, ngx_mrb_args_control_char_error(state->mrb), r);
         mrb_gc_arena_restore(state->mrb, ai);
@@ -2011,7 +2004,7 @@ static ngx_int_t ngx_http_mruby_set_handler(ngx_http_request_t *r, ngx_str_t *va
   filter_data = data;
 
   ngx_http_mruby_ctx_t *ctx = ngx_mrb_http_get_module_ctx(filter_data->state->mrb, r);
-  ctx->set_var_target = filter_data->target;
+  ctx->set_var_target = &filter_data->target;
 
   if (filter_data->state == NGX_CONF_UNSET_PTR) {
     return NGX_DECLINED;
@@ -2031,7 +2024,7 @@ static ngx_int_t ngx_http_mruby_set_inline_handler(ngx_http_request_t *r, ngx_st
   ngx_http_mruby_set_var_data_t *filter_data;
   filter_data = data;
   ngx_http_mruby_ctx_t *ctx = ngx_mrb_http_get_module_ctx(filter_data->state->mrb, r);
-  ctx->set_var_target = filter_data->target;
+  ctx->set_var_target = &filter_data->target;
 
   ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "hooked mruby inline set_handler code: %s",
                 filter_data->code->code.string);
