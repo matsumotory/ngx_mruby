@@ -85,6 +85,10 @@ class Nginx
           '{' + value.keys.map(&:to_s).sort.map { |k| JSON.generate(k) + ':' + canonical_json(value[k]) }.join(',') + '}'
         when Array
           '[' + value.map { |v| canonical_json(v) }.join(',') + ']'
+        when Integer
+          # JSON.generate of the default build writes one of more than 63 bits
+          # as a string
+          value.to_s
         when Symbol
           canonical_json(value.to_s)
         else
