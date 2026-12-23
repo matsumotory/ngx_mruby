@@ -265,6 +265,10 @@ end
   ['/dropped/redirect', 'HTTP/1.1 200 OK', 'target'],
   ['/dropped/header_filter', 'HTTP/1.1 200 OK', "abcdefghijklmnopqrstuvwxyz\n"],
   ['/kept/declined', 'HTTP/1.1 200 OK', 'one two'],
+  ['/kept/declined_filtered', 'HTTP/1.1 200 OK', 'one two!'],
+  ['/kept/status_between', 'HTTP/1.1 200 OK', 'one two!'],
+  ['/kept/header_filter_filtered', 'HTTP/1.1 200 OK', 'one two!'],
+  ['/kept/header_filter_raise', 'HTTP/1.1 500 Internal Server Error', 'one!'],
   ['/kept/set', 'HTTP/1.1 200 OK', 'one two'],
   ['/kept/header_filter', 'HTTP/1.1 200 OK', 'one two'],
 ].each do |path, expected_line, expected_body|
