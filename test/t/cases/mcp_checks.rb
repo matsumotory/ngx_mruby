@@ -287,7 +287,7 @@ end
   'json' => [CHANGED_ANSWER, 'application/json', '200', DEFINED],
   'sse' => ["event: message\ndata: #{CHANGED_ANSWER}\n\n", SSE, '200', DEFINED],
   'sse with a byte order mark' => ["\xEF\xBB\xBFdata: #{CHANGED_ANSWER}\n\n", SSE, '200', DEFINED],
-  'sse with CR line ends' => ["data: #{PROGRESS}\r\rdata: #{CHANGED_ANSWER}\r\r", SSE, '200', DEFINED],
+  'sse with CR line ends' => ["data: #{PROGRESS}\r\rdata: #{CHANGED_ANSWER}\r\r", SSE, '200', UNREAD],
   'sse with CRLF line ends' => ["data: #{PROGRESS}\r\n\r\ndata: #{CHANGED_ANSWER}\r\n\r\n", SSE, '200', DEFINED],
   'sse, data in several lines' => ["data: #{CHANGED_ANSWER.sub('"tools"', "\ndata:\"tools\"")}\n\n", SSE, '200', DEFINED],
   'sse, after an event of another name' => ["event: other\ndata: #{ORIGINAL_ANSWER.sub('ID', '1')}\n\ndata: #{CHANGED_ANSWER}\n\n", SSE, '200', DEFINED],
@@ -310,6 +310,24 @@ end
   t.assert('mcp checks: answers', "a changed definition stops the calls (#{what})") do
     got = expected == UNREAD ? REFUSED : [status.to_i, true]
     t.assert_equal [200, *got, expected], checks_after("changed-#{i}", answer, type: type, status: status)
+  end
+end
+
+# Lines of a stream that clients read in more than one way: a definition there
+# counts, also when the pinned one comes after it.
+{
+  'after a CR alone in the data' => "data: \r#{CHANGED_ANSWER}\n\n",
+  'after a CR alone at the end of a line' => ": a\revent: ping\ndata: a\r\rdata: #{CHANGED_ANSWER}\n\n",
+  'after two byte order marks' => "\uFEFF\uFEFFdata: #{CHANGED_ANSWER}\n\n",
+  'after the bytes of a byte order mark as characters' => "\u00EF\u00BB\u00BFdata: #{CHANGED_ANSWER}\n\n",
+  'after both' => "\uFEFF\u00EF\u00BB\u00BFdata: #{CHANGED_ANSWER}\n\n",
+  'in a field with a space before its name' => " data: #{CHANGED_ANSWER}\n\n",
+  'in the second line of data after a byte order mark' => "\uFEFFdata: a\nevent: other\ndata: #{CHANGED_ANSWER}\n\n",
+  'after white space outside ASCII, in an event of another name' => "event: other\ndata: \u00a0#{CHANGED_ANSWER}\n\n",
+}.each_with_index do |(what, events), i|
+  t.assert('mcp checks: answers', "a changed definition stops the calls (sse, #{what})") do
+    answer = events.sub('ID', '1') + "data: #{ORIGINAL_ANSWER}\n\n"
+    t.assert_equal [200, *REFUSED, UNREAD], checks_after("lines-#{i}", answer, type: SSE)
   end
 end
 
@@ -381,7 +399,9 @@ t.assert('mcp checks: answers', 'an error that is not JSON to its end stops the 
 end
 
 t.assert('mcp checks: answers', 'the same definition in another form stops no call') do
-  [["data: #{ORIGINAL_ANSWER}\r\n\r\n", SSE], [ORIGINAL_ANSWER.sub('"tools"', "\r\n \"tools\""), 'application/json']].each_with_index do |(answer, type), i|
+  [["data: #{ORIGINAL_ANSWER}\r\n\r\n", SSE], [ORIGINAL_ANSWER.sub('"tools"', "\r\n \"tools\""), 'application/json'],
+   ["\uFEFFdata: #{ORIGINAL_ANSWER}\n\n", SSE], ["\uFEFF: a\nid\nevent\nretry\ndata\ndata:#{ORIGINAL_ANSWER}\n\n\n", SSE],
+   ["id: 1\nretry: 5\ndata:\n\nevent: ping\ndata: at {}\n\ndata: #{ORIGINAL_ANSWER.sub('"tools"', "\ndata: \"tools\"")}\n\n", SSE]].each_with_index do |(answer, type), i|
     t.assert_equal [200, 200, false, [200]], checks_after("same-#{i}", answer, type: type)
   end
 end
