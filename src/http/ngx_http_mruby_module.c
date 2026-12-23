@@ -46,6 +46,7 @@ static char *ngx_http_mruby_merge_loc_conf(ngx_conf_t *cf, void *parent, void *c
 static ngx_int_t ngx_http_mruby_preinit(ngx_conf_t *cf);
 static ngx_int_t ngx_http_mruby_init(ngx_conf_t *cf);
 static ngx_int_t ngx_http_mruby_handler_init(ngx_http_core_main_conf_t *cmcf);
+static ngx_int_t ngx_http_mruby_init_module(ngx_cycle_t *cycle);
 static ngx_int_t ngx_http_mruby_init_worker(ngx_cycle_t *cycle);
 static void ngx_http_mruby_exit_worker(ngx_cycle_t *cycle);
 
@@ -306,7 +307,7 @@ ngx_module_t ngx_http_mruby_module = {NGX_MODULE_V1,
                                       ngx_http_mruby_commands,    /* module directives */
                                       NGX_HTTP_MODULE,            /* module type */
                                       NULL,                       /* init master */
-                                      NULL,                       /* init module */
+                                      ngx_http_mruby_init_module, /* init module */
                                       ngx_http_mruby_init_worker, /* init process */
                                       NULL,                       /* init thread */
                                       NULL,                       /* exit thread */
@@ -598,6 +599,18 @@ static ngx_int_t ngx_http_mruby_init(ngx_conf_t *cf)
   }
 
   return NGX_OK;
+}
+
+// Runs once for each configuration, before the workers start. nginx gives the
+// variables their index after the postconfiguration of the modules.
+static ngx_int_t ngx_http_mruby_init_module(ngx_cycle_t *cycle)
+{
+  /* the configuration has no http {} block */
+  if (ngx_http_cycle_get_module_main_conf(cycle, ngx_http_mruby_module) == NULL) {
+    return NGX_OK;
+  }
+
+  return ngx_mrb_header_variables_init(cycle);
 }
 
 static ngx_int_t ngx_http_mruby_init_worker(ngx_cycle_t *cycle)

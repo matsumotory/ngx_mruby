@@ -81,6 +81,9 @@ typedef struct ngx_http_mruby_main_conf_t {
   ngx_mrb_code_t *exit_worker_code;
   ngx_int_t enabled_header_filter;
   ngx_int_t enabled_body_filter;
+  // the variables whose values nginx takes from the request headers
+  // (ngx_mrb_header_variables_init)
+  ngx_array_t header_variables;
 } ngx_http_mruby_main_conf_t;
 
 typedef struct ngx_http_mruby_loc_conf_t {
