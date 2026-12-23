@@ -375,6 +375,11 @@ static ngx_int_t ngx_mrb_unshare_headers_in(ngx_http_request_t *r)
   ngx_list_part_t *orig, *prev, *copy;
 
   l = &r->headers_in.headers;
+  if (l->part.elts == NULL) {
+    /* nginx has read no header line, and so has made no list: a request of
+     * HTTP/0.9, or one whose request line it could not read. */
+    return ngx_list_init(l, r->pool, 1, sizeof(ngx_table_elt_t));
+  }
   prev = &l->part;
   orig = l->part.next;
   while (orig != NULL) {
