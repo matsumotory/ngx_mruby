@@ -836,48 +836,54 @@ after:
 }
 
 // The next character of a name with its case removed, and *p past it: the
-// ASCII letters, and the two other characters of Unicode that fold to one
-// of them, U+017F (s) and U+212A (k). Other characters are taken byte by byte.
+// ASCII letters, and the other characters of Unicode that a receiver can take
+// for one of them, U+017F (s), U+212A (k), U+0130 and U+0131 (i). Other
+// characters are taken byte by byte.
 static ngx_uint_t ngx_mrb_json_fold(const u_char **p, const u_char *end)
 {
   const u_char *c = *p;
 
-  if (*c == 0xc5 && end - c > 1 && c[1] == 0xbf) {
-    *p += 2;
-    return 's';
-  }
-  if (*c == 0xe2 && end - c > 2 && c[1] == 0x84 && c[2] == 0xaa) {
-    *p += 3;
-    return 'k';
+  if (*c >= 0x80) {
+    if (end - c > 1 && *c == 0xc5 && c[1] == 0xbf) {
+      *p += 2;
+      return 's';
+    }
+    if (end - c > 1 && *c == 0xc4 && (c[1] == 0xb0 || c[1] == 0xb1)) {
+      *p += 2;
+      return 'i';
+    }
+    if (end - c > 2 && *c == 0xe2 && c[1] == 0x84 && c[2] == 0xaa) {
+      *p += 3;
+      return 'k';
+    }
   }
   (*p)++;
   return *c >= 'A' && *c <= 'Z' ? *c | 0x20 : *c;
 }
 
-// Whether two names are the same when their case is ignored
-static ngx_flag_t ngx_mrb_json_same_name(const u_char *a, size_t a_len, const u_char *b, size_t b_len)
+ngx_flag_t ngx_mrb_json_same_name(const u_char *seen, size_t seen_len, const u_char *name, size_t len)
 {
-  const u_char *a_end = a + a_len, *b_end = b + b_len;
+  const u_char *seen_end = seen + seen_len, *end = name + len;
 
-  while (a < a_end && b < b_end) {
-    if (ngx_mrb_json_fold(&a, a_end) != ngx_mrb_json_fold(&b, b_end)) {
+  while (seen < seen_end && name < end) {
+    if (ngx_mrb_json_fold(&seen, seen_end) != ngx_mrb_json_fold(&name, end)) {
       return 0;
     }
   }
-  return a == a_end && b == b_end;
+  return name == end && (seen == seen_end || *seen == '\0');
 }
 
 /*
- * Whether the decoded name of len bytes, of which seen has up to
- * NGX_MRB_JSON_INDEX_KEY_MAX, differs from name only in case; the caller has
- * found that they are not equal. A character that folds to a letter has at
- * most 3 bytes. A name that could be such a name and is too long to compare is
- * taken for one: it needs a name of more than 85 bytes.
+ * Whether a receiver could take the decoded name of len bytes, of which seen
+ * has up to NGX_MRB_JSON_INDEX_KEY_MAX, for name; the caller has found that
+ * they are not equal. A character that folds to a letter has at most 3 bytes.
+ * A name that could be such a name and is too long to compare is taken for
+ * one: it needs a name of more than 85 bytes.
  */
 static ngx_flag_t ngx_mrb_json_variant(const u_char *seen, size_t seen_len, const u_char *name, size_t len)
 {
-  return seen_len <= 3 * len &&
-         (seen_len > NGX_MRB_JSON_INDEX_KEY_MAX || ngx_mrb_json_same_name(seen, seen_len, name, len));
+  return ngx_mrb_json_same_name(seen, ngx_min(seen_len, NGX_MRB_JSON_INDEX_KEY_MAX), name, len) ||
+         (seen_len > NGX_MRB_JSON_INDEX_KEY_MAX && seen_len <= 3 * len);
 }
 
 /*

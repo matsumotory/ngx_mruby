@@ -62,6 +62,9 @@ class Nginx
     # The methods whose name or URI the client mirrors into Mcp-Name.
     NAMED_METHODS = %w[tools/call resources/read prompts/get].freeze
 
+    # The methods for which the parts decide something of their own.
+    METHODS = (NAMED_METHODS + %w[tools/list server/discover]).freeze
+
     # The list of tools in a JSON-RPC response of tools/list.
     TOOLS_PATH = %w[result tools].freeze
 
@@ -478,17 +481,21 @@ class Nginx
         end
       end
 
-      # true when hash has a name that differs from name only in case, as
-      # reject_case_variants: true of Nginx::Request#body_json compares them:
-      # the two characters outside ASCII that fold to a letter included.
+      # true when hash has another name that a client could take for name, as
+      # reject_case_variants: true of Nginx::Request#body_json compares them
+      # (see fold).
       def case_variant?(hash, name)
         size = name.size
-        hash.keys.any? { |key| key.size == size && key != name && fold(key) == fold(name) }
+        hash.keys.any? { |key| (key.size == size || key.include?("\0")) && key != name && fold(key) == fold(name) }
       end
 
-      # name with its case removed
+      # name as a receiver could take it: with its case removed, also that of
+      # the characters outside ASCII that some take for a letter, and up to its
+      # first NUL, where a receiver in C ends it.
       def fold(name)
-        name = name.gsub("\u017f", 's').gsub("\u212a", 'k') unless name.ascii_only?
+        nul = name.index("\0")
+        name = name[0, nul] if nul
+        name = name.gsub("\u017f", 's').gsub("\u212a", 'k').gsub("\u0130", 'i').gsub("\u0131", 'i') unless name.ascii_only?
         name.downcase
       end
 
@@ -506,9 +513,10 @@ class Nginx
     # object. The location needs mruby_enable_read_request_body on.
     #
     # A server that does not tell the case of names apart takes "Name" for
-    # "name", and would read another request than the one that the parts
-    # decided about. The parts therefore refuse a body in which a name that
-    # they read also appears in another case, as they refuse a repeated name.
+    # "name", and one in C "name\u0000", and would read another request than
+    # the one that the parts decided about. The parts therefore refuse a body
+    # in which a name that they read also appears in such a form (MCP.fold), as
+    # they refuse a repeated name.
     class Request
       # The names that the parts read in each request, each group with one pass
       # over its object. body_json_members refuses a body that has one of them
@@ -549,7 +557,7 @@ class Nginx
         @error = nil
         begin
           jsonrpc, @id, @rpc_method = r.body_json_members(*TOP)
-          if jsonrpc != '2.0' || !@rpc_method.is_a?(String) || !(@id.nil? || Request.id?(@id))
+          if jsonrpc != '2.0' || !Request.method?(@rpc_method) || !(@id.nil? || Request.id?(@id))
             @error = [INVALID_REQUEST, 'Invalid Request']
             @id = nil unless Request.id?(@id)
             return
@@ -565,6 +573,16 @@ class Nginx
           @error = [PARSE_ERROR, 'Parse error']
           @id = nil
         end
+      end
+
+      # true for a value that the method of a request may have: a String that
+      # no server can take for another one of METHODS, for example
+      # "tools/call\u0000" (MCP.fold).
+      def self.method?(value)
+        return false unless value.is_a?(String)
+        return true if METHODS.include?(value)
+
+        !METHODS.include?(MCP.fold(value))
       end
 
       # true for a value that an id of a request may have: an Integer, or a
