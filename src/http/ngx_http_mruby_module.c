@@ -123,7 +123,7 @@ static ngx_int_t ngx_http_mruby_set_inline_handler(ngx_http_request_t *r, ngx_st
 static ngx_int_t ngx_http_mruby_header_filter(ngx_http_request_t *r);
 static ngx_int_t ngx_http_mruby_body_filter(ngx_http_request_t *r, ngx_chain_t *in);
 static ngx_int_t ngx_http_mruby_read_body(ngx_http_request_t *r, ngx_chain_t *in, ngx_http_mruby_ctx_t *ctx);
-static ngx_int_t ngx_http_mruby_read_slice(ngx_http_request_t *r, ngx_chain_t *in);
+static ngx_int_t ngx_http_mruby_read_slice(ngx_http_request_t *r, ngx_chain_t *in, ngx_http_mruby_ctx_t *ctx);
 static void ngx_http_mruby_reconcile_content_length(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx);
 static void ngx_http_mruby_header_filter_init(void);
 static void ngx_http_mruby_body_filter_init(void);
@@ -2464,6 +2464,18 @@ static ngx_int_t ngx_http_mruby_refuse_tunnel(ngx_http_request_t *r, ngx_http_mr
 }
 
 /*
+ * Whether the slice module of nginx asks for a further part of the response of
+ * the main request in this subrequest. Only that module sets the mark for a
+ * subrequest, and the mark stays when an internal redirect (error_page, for
+ * example) sends the subrequest to another location, whose response is no
+ * part.
+ */
+static ngx_flag_t ngx_http_mruby_is_slice(ngx_http_request_t *r)
+{
+  return r->subrequest_ranges && r->uri_changes == NGX_HTTP_MAX_URI_CHANGES + 1;
+}
+
+/*
  * Prepares the body filter for a response that the slice module of nginx puts
  * together. Its header filter gives the header of the first part with the
  * length of the whole response, and its body filter asks for each further part
@@ -2708,9 +2720,20 @@ static ngx_int_t ngx_http_mruby_body_filter(ngx_http_request_t *r, ngx_chain_t *
   ngx_int_t rc;
 
   mlcf = ngx_http_get_module_loc_conf(r, ngx_http_mruby_module);
-  // only the slice module of nginx sets the mark for a subrequest
-  if (mlcf->body_filter_handler != NULL && r != r->main && r->subrequest_ranges) {
-    return ngx_http_mruby_read_slice(r, in);
+  // The slice module of nginx asks for the parts of a response in subrequests.
+  // While the main request holds the header to collect the parts, nothing of a
+  // subrequest goes to the client. The output of a subrequest in memory or in
+  // the background, such as Nginx::Async::HTTP.sub_request or mirror, is not
+  // for the client.
+  if (r != r->main) {
+    ctx = ngx_http_get_module_ctx(r->main, ngx_http_mruby_module);
+    if (ctx != NULL && ctx->body_slices && ctx->phase == NGX_HTTP_MRUBY_FILTER_READ && !r->subrequest_in_memory &&
+        !r->background) {
+      return ngx_http_mruby_read_slice(r, in, ctx);
+    }
+    if (mlcf->body_filter_handler != NULL && ngx_http_mruby_is_slice(r)) {
+      return ngx_http_next_body_filter(r, in);
+    }
   }
 
   // The body filter has ended the response, and the last buffer of nginx comes
@@ -2880,27 +2903,38 @@ static ngx_flag_t ngx_http_mruby_upstream_ended_early(ngx_http_request_t *r, ngx
   return 0;
 }
 
+// The parts that came are not the ones that the slice module asked for, and
+// make no body for the body filter: the caller returns an error, which ends the
+// request, and the connection closes without a response.
+static void ngx_http_mruby_slice_error(ngx_http_request_t *r, const char *what)
+{
+  ngx_log_error(NGX_LOG_ERR, r->connection->log, 0, "%s ERROR: a part of a sliced response %s", MODULE_NAME, what);
+}
+
 /*
  * The body of a subrequest in which the slice module of nginx asks for a
- * further part of the response of the main request. The body filter of the
- * main request holds the header until it has the whole body, and nginx would
- * send the output of the subrequest at once: the part goes to the body that
- * the main request collects. nginx calls the main request when the subrequest
- * has ended, and the slice module then asks for the next part or sends the
- * last buffer.
+ * further part of the response of the main request, whose module context is
+ * ctx. The body filter of the main request holds the header until it has the
+ * whole body, and nginx would send the output of the subrequest at once: the
+ * part goes to the body that the main request collects. nginx calls the main
+ * request when the subrequest has ended, and the slice module then asks for
+ * the next part or sends the last buffer.
+ *
+ * An internal redirect sends the subrequest to another location, which can be
+ * one without output filters: error_page and X-Accel-Redirect do. The response
+ * of that location is no part.
  */
-static ngx_int_t ngx_http_mruby_read_slice(ngx_http_request_t *r, ngx_chain_t *in)
+static ngx_int_t ngx_http_mruby_read_slice(ngx_http_request_t *r, ngx_chain_t *in, ngx_http_mruby_ctx_t *ctx)
 {
   size_t used, size;
   u_char *p;
-  ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(r->main, ngx_http_mruby_module);
 
-  if (ctx == NULL || ctx->phase != NGX_HTTP_MRUBY_FILTER_READ) {
-    return ngx_http_next_body_filter(r, in);
+  if (!ngx_http_mruby_is_slice(r)) {
+    ngx_http_mruby_slice_error(r, "comes from another location");
+    return NGX_ERROR;
   }
 
-  // The part does not come to its end. nginx would go on with the next one:
-  // the error ends the request, and the connection closes without a response.
+  // The part does not come to its end. nginx would go on with the next one.
   if (ngx_http_mruby_upstream_ended_early(r, in)) {
     return NGX_ERROR;
   }
@@ -2967,11 +3001,8 @@ static ngx_int_t ngx_http_mruby_read_body(ngx_http_request_t *r, ngx_chain_t *in
       ngx_log_error(NGX_LOG_DEBUG, r->connection->log, 0, "%s DEBUG %s:%d: reached last buffer", MODULE_NAME, __func__,
                     __LINE__);
 
-      // a part of a sliced response was shorter than its header said
       if (ctx->body_slices && (size_t)(p - ctx->body) < ctx->body_length) {
-        ngx_log_error(NGX_LOG_ERR, r->connection->log, 0,
-                      "%s ERROR %s:%d: the parts of a sliced response have %uz bytes, not %uz", MODULE_NAME, __func__,
-                      __LINE__, (size_t)(p - ctx->body), ctx->body_length);
+        ngx_http_mruby_slice_error(r, "is missing or shorter than its range");
         r->connection->buffered &= ~0x08;
         return NGX_ABORT;
       }
