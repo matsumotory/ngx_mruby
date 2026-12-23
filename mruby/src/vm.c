@@ -3390,14 +3390,19 @@ RETRY_TRY_BLOCK:
       }
 #endif
       {
-        mrb_value v = mrb_vm_const_get(mrb, irep->syms[b]);
+        mrb_bool cache = TRUE;
+        mrb_value v = mrb_vm_const_get(mrb, irep->syms[b], &cache);
         ci = mrb->c->ci;
         regs[a] = v;
 #ifndef MRB_NO_CONST_CACHE
-        cc->irep = irep;
-        cc->cref = cref;
-        cc->idx = b;
-        cc->value = v;
+        /* what const_missing gives is not cached, so that each read calls it;
+           nothing but the cache would hold the value */
+        if (cache) {
+          cc->irep = irep;
+          cc->cref = cref;
+          cc->idx = b;
+          cc->value = v;
+        }
 #endif
       }
       NEXT;
