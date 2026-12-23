@@ -342,18 +342,17 @@ mrb_value ngx_mrb_run_fiber(mrb_state *mrb, mrb_value *fiber_proc, mrb_value *re
   ctx->handler_kind = f->kind;
   // The fiber runs with $~, Regexp.last_match and $? of its request, and they
   // go back to the request when it ends or yields. ms stays the record of
-  // this context also when the fiber runs an internal redirect, which gives
-  // the request a new one.
+  // this context also when the fiber gives the request a new one.
   ms = &ctx->match_state;
   ms->pool = r->pool;
   outer_ms = ngx_mrb_match_state_enter(mrb, ms);
   // mruby passes an exception that ends a fiber resumed from C by longjmp to
   // the innermost mrb_vm_exec or mrb_protect_error, if one runs (mrb->jmp is
   // set); otherwise it returns with mrb->exc set. When this fiber runs inside
-  // another one, for example in the location that Nginx.redirect runs from
-  // Ruby code, that longjmp would leave through the nginx functions between
-  // the two (ngx_http_internal_redirect, the phase checkers), and nginx would
-  // not finish the request. mrb_protect_error stops the exception here; it
+  // another one, that longjmp would leave through the nginx functions between
+  // the two, and nginx would not finish the request. ngx_mruby runs no
+  // handler inside another one: Nginx.redirect waits for the end of the
+  // handler. mrb_protect_error stops the exception here all the same; it
   // clears mrb->exc, which the callers read, so set it again. A handler that
   // nginx runs directly needs no protection, and skips its cost.
   if (mrb->jmp == NULL) {
@@ -403,8 +402,8 @@ mrb_value ngx_mrb_run_fiber(mrb_state *mrb, mrb_value *fiber_proc, mrb_value *re
   // The fiber yields to the sleep that it armed last: tell
   // ngx_mrb_run_request and Nginx.rputs that a sleep suspended the handler
   // (async_sleep_pending). A sleep whose Fiber.yield raised, and that the
-  // handler rescued, did not suspend it. The module context is read again,
-  // because the fiber may have run an internal redirect.
+  // handler rescued, did not suspend it. The module context is read again, in
+  // case the fiber gave the request a new one.
   if (f->armed_sleep && f->yielded != f->armed) {
     ctx = ngx_mrb_http_get_module_ctx(NULL, r);
     if (ctx != NULL) {
@@ -465,10 +464,9 @@ static void ngx_mrb_async_ignore_events(ngx_http_request_t *r, ngx_mrb_fiber_t *
  *   handler (NDK has no case for it), so no phase waits for that fiber. After
  *   the NGX_DONE of a sleep, the handler of the rewrite module waits.
  *
- * A handler that runs inside another mruby call (mrb->jmp is set), in the
- * location that Nginx.redirect runs from Ruby code, does not change the write
- * event handler: the calling handler goes on after the call, and nginx
- * finalizes the request with its result.
+ * A handler that runs inside another mruby call (mrb->jmp is set) would not
+ * change the write event handler: the calling handler goes on after the call,
+ * and nginx finalizes the request with its result.
  */
 void ngx_mrb_async_handler_waits(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, ngx_flag_t subrequest)
 {

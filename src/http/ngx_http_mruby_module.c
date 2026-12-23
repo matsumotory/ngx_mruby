@@ -869,7 +869,7 @@ ngx_int_t ngx_mrb_run_conf(ngx_conf_t *cf, ngx_mrb_state_t *state, ngx_mrb_code_
  * pointer. Set it only while the code runs and restore the previous value
  * afterwards, so that it never points to a finished request. Restoring
  * (rather than clearing) keeps it valid when a handler runs nested, for
- * example through an internal redirect from Ruby code.
+ * example a header filter that runs while a handler sends its response.
  */
 ngx_int_t ngx_mrb_run(ngx_http_request_t *r, ngx_mrb_state_t *state, ngx_mrb_code_t *code, ngx_flag_t cached,
                       ngx_str_t *result, ngx_http_mruby_handler_kind_t kind)
@@ -1271,10 +1271,9 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
        * fiber waits does not run the phases, and this handler, again.
        *
        * A content handler that runs inside another mruby call (mrb->jmp is
-       * set), in the location that Nginx.redirect runs from Ruby code, does
-       * not keep the request: the calling handler goes on after the call and
-       * may answer the request itself, and the output of this handler would
-       * follow that response. The request ends at the sleep there, as before.
+       * set) would not keep the request: the calling handler goes on after
+       * the call and may answer the request itself, and the output of this
+       * handler would follow that response.
        */
       r->main->count++;
       r->write_event_handler = ngx_http_request_empty_handler;

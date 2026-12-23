@@ -100,9 +100,8 @@ static mrb_value ngx_mrb_log_call_body(mrb_state *mrb, void *data)
  * returns whether it returned. A script can redefine #inspect and #backtrace
  * so that they raise. mrb_funcall catches that exception itself only when no
  * other mruby call is on the C stack (mrb->jmp is NULL). Inside another one,
- * for example in the handler of a location that Nginx.redirect runs from Ruby
- * code, the exception would go to that call's mrb->jmp past the nginx
- * functions between the two, and nginx would not finish the request.
+ * the exception would go to that call's mrb->jmp past the nginx functions
+ * between the two, and nginx would not finish the request.
  * mrb_protect_error stops the exception here on both paths. mrb->exc, which
  * the caller may still hold (the exception that is being logged), is cleared
  * during the call and put back afterwards, so that the exception of the call
