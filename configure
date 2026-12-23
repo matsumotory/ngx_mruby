@@ -697,6 +697,7 @@ ac_user_opts='
 enable_option_checking
 with_ngx_src_root
 with_openssl_src
+with_openssl_rpath
 with_build_dir
 enable_dynamic_module
 with_openssl_opt
@@ -1340,6 +1341,9 @@ Optional Packages:
   --without-PACKAGE       do not use PACKAGE (same as --with-PACKAGE=no)
   --with-ngx-src-root=DIR pathname to ngx_src_root [[ngx_src_root]]
   --with-openssl-src=DIR  set path to OpenSSL library sources
+  --with-openssl-rpath=DIR
+                          directory in which a dynamic build of
+                          --with-openssl-src looks for shared libraries first
   --with-build-dir=DIR    set build directory path
   --with-openssl-opt=OPTIONS
                           set additional build options for OpenSSL
@@ -3689,6 +3693,14 @@ fi
 
 
 
+NGX_OPENSSL_RPATH=
+
+# Check whether --with-openssl_rpath was given.
+if test "${with_openssl_rpath+set}" = set; then :
+  withval=$with_openssl_rpath; NGX_OPENSSL_RPATH="$with_openssl_rpath"
+fi
+
+
 BUILD_DIR=build
 
 # Check whether --with-build_dir was given.
@@ -3747,11 +3759,20 @@ if test "X$NGX_OPENSSL_SRC" != X ; then
   # SecureRandom use libcrypto) with NGX_MRUBY_CFLAGS and NGX_MRUBY_LDFLAGS
   # only: give them the headers and the libraries of this OpenSSL, which
   # the target openssl of Makefile.in installs before mruby is built, not
-  # those of the system.
+  # those of the system. The rpath is for the commands of mruby that the build
+  # runs; Makefile.in leaves it out of the flags for nginx.
   NGX_MRUBY_CFLAGS="${NGX_MRUBY_CFLAGS} -I$NGX_OPENSSL_INSTALL_DIR/include"
   NGX_MRUBY_LDFLAGS="${NGX_MRUBY_LDFLAGS} -L$NGX_OPENSSL_INSTALL_DIR/lib -Wl,-rpath,$NGX_OPENSSL_INSTALL_DIR/lib"
   if test "x$enable_dynamic_module" = xyes ; then
-      NGX_LDFLAGS="-L$NGX_OPENSSL_INSTALL_DIR/lib\ -Wl,-rpath,$NGX_OPENSSL_INSTALL_DIR/lib"
+      # nginx is installed elsewhere and does not need the source tree: it looks
+      # for libraries where the system does, and first in the directory that
+      # --with-openssl-rpath names.
+      NGX_LDFLAGS="-L$NGX_OPENSSL_INSTALL_DIR/lib"
+      if test "X$NGX_OPENSSL_RPATH" != X ; then
+        NGX_LDFLAGS="$NGX_LDFLAGS\ -Wl,-rpath,$NGX_OPENSSL_RPATH"
+      else
+        $as_echo "nginx and the dynamic module will look for the shared libraries of OpenSSL where the system does; --with-openssl-rpath=DIR adds a directory" >&2
+      fi
   else
       NGX_LIBS="$NGX_OPENSSL_INSTALL_DIR/lib/libssl.a $NGX_OPENSSL_INSTALL_DIR/lib/libcrypto.a"
   fi
@@ -3807,6 +3828,12 @@ if test "X$NGX_OPENSSL_SRC" != X ; then
   else
     OPENSSL_MAKE_TARGET="build_all_generated install_sw"
     OPENSSL_CONFIG_ENABLE_TLSEXT=""
+  fi
+fi
+
+if test "X$NGX_OPENSSL_RPATH" != X ; then
+  if test "X$NGX_OPENSSL_SRC" = X || test "x$enable_dynamic_module" != xyes ; then
+    as_fn_error $? "--with-openssl-rpath needs --with-openssl-src and --enable-dynamic-module." "$LINENO" 5
   fi
 fi
 

@@ -66,10 +66,27 @@ OPENSSL_VERSION=@OPENSSL_VERSION@
 OPENSSL_MAKE_TARGET=@OPENSSL_MAKE_TARGET@
 OPENSSL_CONFIG_ENABLE_TLSEXT=@OPENSSL_CONFIG_ENABLE_TLSEXT@
 
+# libmruby.flags.mak has the flags that the commands of mruby were linked with.
+# With --with-openssl-src, nginx gets them with two differences:
+# - The commands of mruby find the shared libraries of this OpenSSL by a path
+#   into its source tree. nginx is installed elsewhere and gets no path into the
+#   tree. --with-openssl-rpath names a directory for a dynamic module
+#   (NGX_LDFLAGS).
+# - The gems name the libraries as -lssl and -lcrypto. A static nginx links the
+#   archives of this OpenSSL (NGX_LIBS) in their place, so that it needs no
+#   shared library of OpenSSL.
+comma := ,
+MRUBY_LDFLAGS_FOR_NGX = $(filter-out -Wl$(comma)-rpath$(comma)$(NGX_OPENSSL_INSTALL_DIR)/lib,$(MRUBY_LDFLAGS))
+ifeq ($(strip $(NGX_LIBS)),)
+MRUBY_LIBS_FOR_NGX = $(MRUBY_LIBS)
+else
+MRUBY_LIBS_FOR_NGX = $(patsubst -lssl,$(NGX_OPENSSL_INSTALL_DIR)/lib/libssl.a,$(patsubst -lcrypto,$(NGX_OPENSSL_INSTALL_DIR)/lib/libcrypto.a,$(MRUBY_LIBS)))
+endif
+
 #   flags
 CFLAGS = $(NGX_CFLAGS) $(MRUBY_CFLAGS) -I/usr/local/include
-LDFLAGS = $(NGX_LDFLAGS) $(MRUBY_LDFLAGS) -L/usr/local/lib
-LIBS = $(NGX_LIBS) $(MRUBY_LIBS) $(MRUBY_LDFLAGS_BEFORE_LIBS) -L$(MRUBY_LIBDIR) -lmruby
+LDFLAGS = $(NGX_LDFLAGS) $(MRUBY_LDFLAGS_FOR_NGX) -L/usr/local/lib
+LIBS = $(NGX_LIBS) $(MRUBY_LIBS_FOR_NGX) $(MRUBY_LDFLAGS_BEFORE_LIBS) -L$(MRUBY_LIBDIR) -lmruby
 
 #
 # targets
