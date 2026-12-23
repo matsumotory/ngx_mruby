@@ -351,6 +351,14 @@ t.assert('mcp checks: answers', 'the same definition in another form stops no ca
   end
 end
 
+t.assert('mcp checks: answers', 'a large integer that becomes a String is a change of the definition') do
+  tool = lambda { |maximum| SEARCH.merge('inputSchema' => { 'type' => 'object', 'maxProperties' => maximum }) }
+  checks_pinned('integer', tool.call(2**64))
+  t.assert_equal [200], checks_refusal(checks_call('integer'))
+  checks_pinned('integer', tool.call((2**64).to_s))
+  t.assert_equal DEFINED, checks_refusal(checks_call('integer'))
+end
+
 t.assert('mcp checks: answers', 'a tool that is no object, or has no name, stops the calls of the server') do
   ['"search"', '{"title":"search"}', '{"name":["search"]}', '{"name":"search","Name":"other"}'].each_with_index do |tool, i|
     answer = ORIGINAL_ANSWER.sub('"tools":[') { "\"tools\":[#{tool}," }
@@ -472,6 +480,27 @@ t.assert('mcp checks: cache', 'a tools/list whose cursor is not a String is not 
   checks_set("list #{server}", checks_tools({ 'name' => 'tool-c' }, ttlMs: 60_000, cacheScope: 'public'))
   2.times { t.assert_equal ['tool-c'], checks_cached('c.example.test', params: { 'cursor' => { 'page' => 2 } }) }
   t.assert_equal 2, checks_count(server, 'tools/list')
+end
+
+# An Integer of more than 63 bits, which JSON of a definition can have, for
+# example the largest value of 64 bits without a sign.
+t.assert('mcp checks: cache', 'the numbers of an answer are the same from the cache') do
+  numbers = { 'maximum' => 2**64 - 1, 'minimum' => -2**70, 'multipleOf' => 0.5, 'default' => 12 }
+  answer = checks_tools({ 'name' => 'tool', 'inputSchema' => { 'properties' => { 'n' => numbers } } }, ttlMs: 60_000, cacheScope: 'public')
+  { 'd.example.test' => [answer, 'application/json'], 'e.example.test' => ["data: #{answer}\n\n", SSE] }.each do |host, (text, type)|
+    checks_set("list #{host}:", text)
+    checks_set("type #{host}:", type)
+    t.assert_equal 200, checks_list('unused', port: 18388, headers: { 'Host' => host })[:status]
+    # the id of a request goes into the answer of the cache as well
+    res = JSON.parse(checks_list('unused', id: 2**64, port: 18388, headers: { 'Host' => host })[:body])
+    t.assert_equal [2**64, numbers], [res['id'], res['result']['tools'][0]['inputSchema']['properties']['n']]
+    t.assert_equal 1, checks_count("#{host}:", 'tools/list')
+  end
+end
+
+t.assert('mcp checks: names', 'the id of a refused request is the same number in the error') do
+  res = checks_call('names', 'write_note', id: 2**64)
+  t.assert_equal [403, 2**64], [res[:status], JSON.parse(res[:body])['id']]
 end
 
 # What the gateway does for each value of a request or a tool has a bound:
