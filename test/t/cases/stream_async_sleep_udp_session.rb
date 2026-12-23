@@ -20,7 +20,10 @@ t.assert('stream', 'shutdown ends the pending wait without starting the code aga
   t.assert_equal nil, result['error']
   t.assert_equal 0, result['exit_status']
   t.assert_equal [1, 0], result['shutdown_counts']
-  t.assert_true result['quit_seconds'] < 1.5
+  # The wait is 30 seconds long, and worker_shutdown_timeout ends it after
+  # 0.1 seconds. The rest is the exit of nginx, which takes seconds under a
+  # sanitizer on a busy machine.
+  t.assert_true result['quit_seconds'] < 15
   t.assert_equal 0, result['runtime_errors']
 end
 t.report
