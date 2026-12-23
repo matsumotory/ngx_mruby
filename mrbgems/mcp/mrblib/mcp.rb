@@ -65,6 +65,18 @@ class Nginx
     # The list of tools in a JSON-RPC response of tools/list.
     TOOLS_PATH = %w[result tools].freeze
 
+    # The characters at which some clients end a line of an SSE stream besides
+    # CR and LF, as String#splitlines of Python does: VT, FF, FS, GS, RS, NEL,
+    # LS and PS. NEL of ISO-8859-1 is one byte, which UTF-8 has inside others.
+    LINE_ENDS = ["\v", "\f", "\x1c", "\x1d", "\x1e", "\u0085", "\u2028", "\u2029"].freeze
+    LINE_ENDS_LATIN = (LINE_ENDS + ["\x85"]).freeze
+
+    # The charsets of an answer whose JSON the pinning compares. The others than
+    # UTF-8 have the bytes of ASCII, so that they change no more than letters
+    # inside the strings.
+    CHARSETS_UTF_8 = %w[utf-8 utf8].freeze
+    CHARSETS = (CHARSETS_UTF_8 + %w[us-ascii iso-8859-1 windows-1252]).freeze
+
     # The longest value that log_variables assigns, in bytes.
     LOG_VALUE_MAX = 256
 
@@ -256,18 +268,24 @@ class Nginx
           return
         end
 
+        type = r.content_type.to_s.downcase
+        if pin && !charset?(type, CHARSETS)
+          store[STORE_RESULT] = 'unread'
+          return Pin.unread(pin, 'its Content-Type has another charset than UTF-8')
+        end
+
         # The response, for the log and the cache; the results that the
         # pinning compares, and what it could not read.
         message = nil
         results = []
         unread = nil
-        if r.content_type.to_s.downcase.start_with?('text/event-stream')
+        if type.start_with?('text/event-stream')
           # nil when the reader could not keep the body
           data = body.data
           if data.nil?
             unread = 'the body reader could not keep it'
           elsif pin
-            message, results, unread = read_events(data, req.id)
+            message, results, unread = read_events(data, req.id, charset?(type, CHARSETS_UTF_8) ? LINE_ENDS : LINE_ENDS_LATIN)
           else
             message = sse_message(data, req.id)
           end
@@ -318,13 +336,20 @@ class Nginx
       # name of the event, as clients differ in the events that they take, and
       # the reason why an event could not be read, or nil. An event that no
       # client takes for a message, of another name than "message" and without
-      # an object or array in its data, is left out (a keep-alive).
-      def read_events(data, id)
+      # an object or array in its data, is left out (a keep-alive). A client
+      # that also ends a line at one of line_ends could find an event in a line
+      # that is not data, or in the data of an event that is left out; in the
+      # data of a message, these characters are inside the strings of its JSON.
+      def read_events(data, id, line_ends)
         response = nil
         results = []
         data = without_bom(data)
         # a client can go by another media type in the Content-Type
         unread = 'it is JSON in place of a stream' if data.lstrip.start_with?('{', '[')
+        line_ends = nil unless line_end?(data, line_ends)
+        if line_ends && data.gsub("\r", "\n").split("\n").any? { |line| !line.start_with?('data:') && line_end?(line, line_ends) }
+          unread ||= 'a line has a character at which some clients end it'
+        end
         each_event(data) do |text, name|
           message = event_json(text)
           case message
@@ -336,12 +361,28 @@ class Nginx
             unread ||= 'an event has an array'
           when nil
             first = text.lstrip[0]
-            if (name.empty? || name == 'message' || first == '{' || first == '[') && definitions?(text)
-              unread ||= 'an event is not JSON that the gateway reads'
+            if name.empty? || name == 'message' || first == '{' || first == '['
+              unread ||= 'an event is not JSON that the gateway reads' if definitions?(text)
+            elsif line_ends && line_end?(text, line_ends)
+              unread ||= 'a line has a character at which some clients end it'
             end
           end
         end
         [response, results, unread]
+      end
+
+      def line_end?(text, marks)
+        marks.any? { |mark| text.include?(mark) }
+      end
+
+      # true when a Content-Type, in lower case, names no charset, or only
+      # those of charsets.
+      def charset?(type, charsets)
+        return true unless type.include?('charset')
+
+        type.split(';').all? do |parameter|
+          !parameter.include?('charset') || charsets.include?(parameter.split('=', 2)[1].to_s.delete('"').strip)
+        end
       end
 
       # Whether a text that could not be read has a list of tools for a
