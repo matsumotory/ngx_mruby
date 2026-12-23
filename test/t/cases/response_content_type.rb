@@ -21,21 +21,40 @@ t.assert('response Content-Type', 'the filters of nginx test the type that a hea
   t.assert_equal expected, response_content_type('/page.txt')
 end
 
-t.assert('response Content-Type', 'the filters of nginx test the type that a content handler set') do
-  t.assert_equal ['HTTP/1.1 200 OK', ['text/css'], ['gzip']], response_content_type('/content')
-end
-
 t.assert('response Content-Type', 'the filters of nginx test the type without its charset parameter') do
-  t.assert_equal ['HTTP/1.1 200 OK', ['text/css; charset="utf-8"'], ['gzip']], response_content_type('/parameter')
-  t.assert_equal ['HTTP/1.1 200 OK', ['text/css; profile=a;'], []], response_content_type('/other_parameter')
+  t.assert_equal ['HTTP/1.1 200 OK', ['text/css; charset="utf-8"'], ['gzip']],
+                 response_content_type('/parameter/plain_type')
+  t.assert_equal ['HTTP/1.1 200 OK', ['text/css; profile=a;'], []], response_content_type('/other_parameter/plain_type')
 end
 
 t.assert('response Content-Type', 'the charset directive adds a charset to a type without one') do
   expected = ['HTTP/1.1 200 OK', ['text/html; charset=utf-8'], ['gzip']]
   t.assert_equal expected, response_content_type('/charset/type_with_charset')
   t.assert_equal expected, response_content_type('/charset/long_type')
-  t.assert_equal ['HTTP/1.1 200 OK', ['text/plain; charset=utf-8'], []], response_content_type('/charset_content')
-  t.assert_equal ['HTTP/1.1 200 OK', ['text/plain; charset=iso-8859-1'], []], response_content_type('/charset_other')
+  t.assert_equal ['HTTP/1.1 200 OK', ['text/plain; charset=iso-8859-1'], []],
+                 response_content_type('/charset_other/type_with_charset')
+end
+
+t.assert('response Content-Type', 'the filters of nginx leave the output of a content handler as it is') do
+  t.assert_equal ['HTTP/1.1 200 OK', ['text/css'], []], response_content_type('/content')
+  t.assert_equal ['HTTP/1.1 200 OK', ['text/plain'], []], response_content_type('/content_charset')
+  t.assert_equal ['HTTP/1.1 200 OK', ['text/html'], []], response_content_type('/content_ssi')
+  t.assert_equal '<!--# echo var="request_method" -->', HttpRequest.new.get(base(18382) + '/content_ssi')['body']
+  t.assert_equal ['HTTP/1.1 200 OK', ['text/css'], []], response_content_type('/content_and_filter')
+end
+
+t.assert('response Content-Type', 'a content handler replaces the type that the response has') do
+  t.assert_equal ['HTTP/1.1 200 OK', ['text/css'], ['gzip']], response_content_type('/accel/internal_content')
+end
+
+t.assert('response Content-Type', 'a handler before the response sets the type of its own output only') do
+  t.assert_equal ['HTTP/1.1 200 OK', ['application/json; charset=utf-8'], []],
+                 response_content_type('/access/plain_type?answer=own')
+  t.assert_equal ['HTTP/1.1 403 Forbidden', ['text/html'], ['gzip']], response_content_type('/access/plain_type?answer=nginx')
+  t.assert_equal ['HTTP/1.1 200 OK', ['text/html'], ['gzip']], response_content_type('/access/plain_type')
+  t.assert_equal ['HTTP/1.1 200 OK', ['text/html'], ['gzip']], response_content_type('/accel/internal_proxy')
+  t.assert_equal ['HTTP/1.1 404 Not Found', ['text/html'], ['gzip']], response_content_type('/access_missing/x')
+  t.assert_equal ['HTTP/1.1 200 OK', ['text/x-notes; charset=iso-8859-1'], []], response_content_type('/access_file')
 end
 
 t.report
