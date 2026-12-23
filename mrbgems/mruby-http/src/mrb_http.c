@@ -255,6 +255,31 @@ mrb_http_parser_init(mrb_state *mrb, mrb_value self)
   return self;
 }
 
+/* Whether the len bytes at data have the text at the offset pos. The bytes of
+   a String that is a part of a longer one do not end with a NUL. */
+static mrb_bool
+data_at_p(const char* data, size_t len, size_t pos, const char* text)
+{
+  size_t n = strlen(text);
+
+  return len >= pos && len - pos >= n && memcmp(data + pos, text, n) == 0;
+}
+
+/* The length of the headers at data with the empty line that ends them, or 0
+   when the len bytes do not have that line */
+static size_t
+headers_len(const char* data, size_t len)
+{
+  size_t i;
+
+  for (i = 0; len >= 4 && i <= len - 4; i++) {
+    if (memcmp(data + i, "\r\n\r\n", 4) == 0) {
+      return i + 4;
+    }
+  }
+  return 0;
+}
+
 static mrb_value
 _http_parser_parse(mrb_state *mrb, mrb_value self, int type)
 {
@@ -266,7 +291,6 @@ _http_parser_parse(mrb_state *mrb, mrb_value self, int type)
   struct RClass* clazz;
   char* data;
   size_t len;
-  char* eol;
   size_t done;
   enum http_errno eno;
 
@@ -307,18 +331,14 @@ _http_parser_parse(mrb_state *mrb, mrb_value self, int type)
   data = RSTRING_PTR(arg_data);
   len = RSTRING_LEN(arg_data);
 
-  eol = strpbrk(data, "\r\n");
-  if (eol) {
-  }
-
-RETRY:
-  if (type == HTTP_RESPONSE && len > 10 && (!strncmp(data+9, "200 Connection established\r\n", 28) ||
-      !strncmp(data+9, "100 Continue\r\n", 14) || *(data+9) == '3')) {
-    char* next = strstr(data, "\r\n\r\n");
-    if (next) {
-      len -= (next + 4 - data);
-      data = next + 4;
-      goto RETRY;
+  if (type == HTTP_RESPONSE) {
+    /* leave out the headers that come before those of the final response */
+    while (len > 10 && (data_at_p(data, len, 9, "200 Connection established\r\n") ||
+                        data_at_p(data, len, 9, "100 Continue\r\n") || data[9] == '3')) {
+      size_t n = headers_len(data, len);
+      if (n == 0) break;
+      data += n;
+      len -= n;
     }
   }
 
