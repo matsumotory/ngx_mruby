@@ -60,6 +60,9 @@
  *   the object that is the value of the first: the response ends before it, as
  *   an incomplete one. Nothing waits for that: the filter reads each byte once
  *   and keeps where it is.
+ *
+ * With both, the client gets 502 for an answer without a status that a client
+ * takes for that of a response: 1xx, or a status line that nginx cannot read.
  */
 
 #define NGX_HTTP_MRUBY_BODY_READER_MAX_SIZE_DEFAULT (1024 * 1024)
@@ -69,6 +72,8 @@
 // What a handler asked for the answer of the upstream to a request
 typedef struct {
   ngx_http_request_t *r;
+  // the version of HTTP of the client, before the upstream answers
+  ngx_uint_t http_version;
   // Nginx::Filter::Body.hold
   unsigned hold : 1;
   // Nginx::Filter::Body.stop_at, or empty
@@ -929,8 +934,15 @@ static const char *ngx_http_mruby_body_reader_apply(ngx_http_mruby_body_reader_s
   const char *why;
   ngx_uint_t i;
 
-  if (r->headers_out.status < NGX_HTTP_OK || r->headers_out.status >= NGX_HTTP_BAD_REQUEST ||
-      r->headers_out.status == NGX_HTTP_NO_CONTENT) {
+  if (r->headers_out.status < NGX_HTTP_OK) {
+    // nginx sends a status of 1xx on as that of the response, with a body: the
+    // client leaves it out, and takes what follows for the response. It takes
+    // an answer without a status line for one of HTTP/0.9, and the client gets
+    // the bytes without a header, also of the 502.
+    r->http_version = plan->http_version;
+    return "it does not start with the status of a response";
+  }
+  if (r->headers_out.status >= NGX_HTTP_BAD_REQUEST || r->headers_out.status == NGX_HTTP_NO_CONTENT) {
     return NULL;
   }
   if (plan->hold && r->headers_out.status < NGX_HTTP_SPECIAL_RESPONSE) {
@@ -1327,6 +1339,7 @@ static ngx_http_mruby_body_reader_plan_t *ngx_mrb_body_reader_plan(mrb_state *mr
     }
     plan = cln->data;
     plan->r = r;
+    plan->http_version = r->http_version;
     cln->handler = ngx_http_mruby_body_reader_plan_cleanup;
   }
   plan->hold = 0;
