@@ -488,13 +488,13 @@ ngx_int_t ngx_mrb_finalize_rputs(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ct
     ngx_http_set_ctx(r, next, ngx_http_mruby_module);
 
     rc = replaced ? ngx_mrb_end_replaced_response(r, uri_changes) : NGX_OK;
-    // With NGX_OK of these handlers, nginx goes on to the next phase. When a
-    // header filter answered the request, there is none. When an output
-    // filter redirects the request, the phases go on in its target. This
-    // status makes nginx finalize the request here, which then writes the
-    // rest of the response, or waits for the redirect.
-    if (rc == NGX_OK && (replaced || (r->buffered & NGX_HTTP_MRUBY_REDIRECT_BUFFERED)) &&
-        (kind == NGX_HTTP_MRUBY_HANDLER_POST_READ || kind == NGX_HTTP_MRUBY_HANDLER_ACCESS)) {
+    // The response is out, and the request ends here, or waits for the redirect
+    // of an output filter. The checkers of the post_read and access phases read
+    // NGX_OK as "go on", so the later phases would run for a request that is
+    // answered, proxy_pass included; they finalize the request with
+    // NGX_HTTP_OK, as the other checkers do with NGX_OK, and nginx writes the
+    // rest of the response.
+    if (rc == NGX_OK && (kind == NGX_HTTP_MRUBY_HANDLER_POST_READ || kind == NGX_HTTP_MRUBY_HANDLER_ACCESS)) {
       rc = NGX_HTTP_OK;
     }
   } else {
