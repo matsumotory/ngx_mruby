@@ -982,11 +982,18 @@ static void ngx_mrb_async_http_wait_next_subrequest(ngx_http_request_t *r)
  * ngx_http_subrequest made the subrequest of a main request the active one, or
  * put it behind one that is, so ngx_http_writer does not finalize a main
  * request, and its handlers return NGX_AGAIN.
+ *
+ * A request in the background has no subrequest in r->postponed
+ * (ngx_mrb_async_http_background_parent), and NGX_AGAIN would finalize it.
  */
 ngx_int_t ngx_mrb_async_http_subrequest_waits(ngx_http_request_t *r, ngx_http_mruby_handler_kind_t kind)
 {
   if (kind == NGX_HTTP_MRUBY_HANDLER_CONTENT) {
     r->main->count++;
+  }
+  if (r->background) {
+    r->write_event_handler = ngx_http_request_empty_handler;
+    return NGX_DONE;
   }
   ngx_http_finalize_request(r, NGX_AGAIN);
   r->write_event_handler = ngx_mrb_async_http_wait_next_subrequest;
@@ -995,15 +1002,34 @@ ngx_int_t ngx_mrb_async_http_subrequest_waits(ngx_http_request_t *r, ngx_http_mr
 }
 
 /*
+ * The write event handler of a request in the background, such as the copy
+ * that the mirror module makes, whose rewrite or content handler has ended
+ * after its subrequest. nginx takes a subrequest that has ended out of
+ * r->postponed when it makes the parent the active request of the connection,
+ * and a request in the background never is: it would keep the request and its
+ * connection. So the subrequest runs in the background as well, outside
+ * r->postponed; its response is in memory. nginx does not wake the parent of
+ * such a subrequest, and does not run ngx_http_writer for it:
+ * ngx_mrb_async_http_sub_request_ended posts the parent, and this finalizes
+ * it.
+ */
+static void ngx_mrb_async_http_background_parent(ngx_http_request_t *r)
+{
+  ngx_http_finalize_request(r, NGX_OK);
+}
+
+/*
  * Leaves the parent r of a subrequest that ends to the later subrequest that a
- * rewrite or content handler of r waits for, if one does.
+ * rewrite or content handler of r waits for, if one does. A request in the
+ * background ignores events while its handler waits
+ * (ngx_mrb_async_http_subrequest_waits).
  */
 static void ngx_mrb_async_http_keep_next_subrequest(ngx_http_request_t *r)
 {
   ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
   ngx_mrb_fiber_t *f;
 
-  if (ctx == NULL || ctx->fiber_proc == NULL) {
+  if (ctx == NULL || ctx->fiber_proc == NULL || r->background) {
     return;
   }
 
@@ -1101,7 +1127,7 @@ static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, voi
       // handler that waited for a subrequest, so the parent is elsewhere, and
       // keeps the write event handler that it has there.
       f = (ngx_mrb_fiber_t *)re->fiber;
-      if (!ngx_mrb_fiber_holds_request(re->r, f)) {
+      if (re->r->background || !ngx_mrb_fiber_holds_request(re->r, f)) {
         ngx_mrb_async_http_keep_next_subrequest(re->r);
       } else if (!f->armed_sleep) {
         re->r->write_event_handler = ngx_mrb_async_http_wait_next_subrequest;
@@ -1172,6 +1198,10 @@ static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, voi
   sr->write_event_handler = ngx_http_request_empty_handler;
 
   ngx_mrb_async_http_stop_send_timeout(re->r);
+  if (sr->background && kind != NGX_HTTP_MRUBY_HANDLER_SET &&
+      re->r->write_event_handler == ngx_http_request_empty_handler) {
+    re->r->write_event_handler = ngx_mrb_async_http_background_parent;
+  }
 
   // While the fiber resumes here, a Nginx::Async.sleep or
   // Nginx::Async::HTTP.sub_request from it raises (ngx_mrb_async_request),
@@ -1215,6 +1245,19 @@ static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, voi
   return rc;
 }
 
+// The post handler of the subrequest. nginx wakes the parent after it, except
+// for a subrequest in the background (ngx_mrb_async_http_background_parent).
+static ngx_int_t ngx_mrb_async_http_sub_request_ended(ngx_http_request_t *sr, void *data, ngx_int_t rc)
+{
+  rc = ngx_mrb_async_http_sub_request_done(sr, data, rc);
+
+  if (sr->background && !sr->parent->done && ngx_http_post_request(sr->parent, NULL) != NGX_OK) {
+    return NGX_ERROR;
+  }
+
+  return rc;
+}
+
 static mrb_value ngx_mrb_async_http_sub_request(mrb_state *mrb, mrb_value self)
 {
   ngx_mrb_reentrant_t *re;
@@ -1225,6 +1268,7 @@ static mrb_value ngx_mrb_async_http_sub_request(mrb_state *mrb, mrb_value self)
   ngx_http_mruby_ctx_t *ctx;
   mrb_value path, query_params;
   ngx_str_t *args = NULL;
+  ngx_uint_t flags;
   int argc;
 
   argc = mrb_get_args(mrb, "S|S", &path, &query_params);
@@ -1284,12 +1328,19 @@ static mrb_value ngx_mrb_async_http_sub_request(mrb_state *mrb, mrb_value self)
     mrb_raise(mrb, E_RUNTIME_ERROR, "ngx_palloc failed for http_sub_request post subrequest");
   }
 
-  ps->handler = ngx_mrb_async_http_sub_request_done;
+  ps->handler = ngx_mrb_async_http_sub_request_ended;
   ps->data = actx;
 
   ngx_log_debug1(NGX_LOG_DEBUG_HTTP, r->connection->log, 0, "http_sub_request send to %V", actx->uri);
 
-  if (ngx_http_subrequest(r, actx->uri, args, &sr, ps, NGX_HTTP_SUBREQUEST_IN_MEMORY) != NGX_OK) {
+  // the subrequest of a request in the background runs there as well
+  // (ngx_mrb_async_http_background_parent)
+  flags = NGX_HTTP_SUBREQUEST_IN_MEMORY;
+  if (r->background) {
+    flags |= NGX_HTTP_SUBREQUEST_BACKGROUND;
+  }
+
+  if (ngx_http_subrequest(r, actx->uri, args, &sr, ps, flags) != NGX_OK) {
     mrb_raise(mrb, E_RUNTIME_ERROR, "ngx_http_subrequest failed for http_sub_rquest method");
   }
 
