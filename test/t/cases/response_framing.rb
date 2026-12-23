@@ -110,4 +110,56 @@ t.assert('response framing', 'a range through a header filter alone') do
   t.assert_equal 'cde', body
 end
 
+# An output filter sets a status: the status line, the body and the length go
+# together, whether nginx made the status line itself or got it from an
+# upstream. A value below 200 (Nginx::OK, Nginx::DECLINED) is no status of a
+# response, which keeps its own. nginx reads no body for the 204 and the 304
+# of an upstream, so another status has an empty body.
+# [path, X-Status, status line, Content-Length, Transfer-Encoding, body]
+[
+  ['/status/header_filter/ok', nil, 'HTTP/1.1 200 OK', '9', nil, 'upstream!'],
+  ['/status/header_filter/ok', '200', 'HTTP/1.1 200 OK', '9', nil, 'upstream!'],
+  ['/status/header_filter/ok', '403', 'HTTP/1.1 403 Forbidden', '9', nil, 'upstream!'],
+  ['/status/header_filter/ok', 'raise', 'HTTP/1.1 500 Internal Server Error', '9', nil, 'upstream!'],
+  ['/status/header_filter/ok', 'redirect', 'HTTP/1.1 302 Moved Temporarily', '9', nil, 'upstream!'],
+  ['/status/header_filter/ok', '0', 'HTTP/1.1 200 OK', '9', nil, 'upstream!'],
+  ['/status/header_filter/ok', '-5', 'HTTP/1.1 200 OK', '9', nil, 'upstream!'],
+  ['/status/header_filter/ok', '204', 'HTTP/1.1 204 No Content', nil, nil, ''],
+  ['/status/header_filter/ok', '304', 'HTTP/1.1 304 Not Modified', '9', nil, ''],
+  ['/status/header_filter/chunked', '403', 'HTTP/1.1 403 Forbidden', nil, 'chunked', 'upstream!'],
+  ['/status/header_filter/chunked', '0', 'HTTP/1.1 200 OK', nil, 'chunked', 'upstream!'],
+  ['/status/header_filter/chunked', '-5', 'HTTP/1.1 200 OK', nil, 'chunked', 'upstream!'],
+  ['/status/header_filter/not_found', nil, 'HTTP/1.1 404 Nothing Here', '9', nil, 'upstream!'],
+  ['/status/header_filter/no_content', nil, 'HTTP/1.1 204 No Content', nil, nil, ''],
+  ['/status/header_filter/no_content', '404', 'HTTP/1.1 404 Not Found', nil, 'chunked', ''],
+  ['/status/header_filter/no_content', 'raise', 'HTTP/1.1 500 Internal Server Error', nil, 'chunked', ''],
+  ['/status/header_filter/not_modified', '404', 'HTTP/1.1 404 Not Found', nil, 'chunked', ''],
+  ['/status/header_filter/not_modified_length', '404', 'HTTP/1.1 404 Not Found', '0', nil, ''],
+  ['/status/header_filter_static', '200', 'HTTP/1.1 200 OK', '27', nil, "abcdefghijklmnopqrstuvwxyz\n"],
+  ['/status/header_filter_static', '403', 'HTTP/1.1 403 Forbidden', '27', nil, "abcdefghijklmnopqrstuvwxyz\n"],
+  ['/status/header_filter_static', '0', 'HTTP/1.1 200 OK', '27', nil, "abcdefghijklmnopqrstuvwxyz\n"],
+  ['/status/header_filter_static', '-5', 'HTTP/1.1 200 OK', '27', nil, "abcdefghijklmnopqrstuvwxyz\n"],
+  ['/status/body_filter/ok', '403', 'HTTP/1.1 403 Forbidden', '7', nil, 'blocked'],
+  ['/status/body_filter/ok', '200', 'HTTP/1.1 200 OK', '7', nil, 'blocked'],
+  ['/status/body_filter/ok', 'raise', 'HTTP/1.1 500 Internal Server Error', '9', nil, 'upstream!'],
+  ['/status/body_filter/not_found', nil, 'HTTP/1.1 404 Nothing Here', '9', nil, 'upstream!'],
+  ['/status/body_filter/not_found', 'text', 'HTTP/1.1 404 Nothing Here', '9', nil, 'upstream!'],
+].each do |path, set, expected_line, length, encoding, expected_body|
+  t.assert('response framing', "#{path} with #{set ? "the status #{set}" : 'no status'} from the filter") do
+    line, fields, body = framing_first(t, 'GET', path, set ? "X-Status: #{set}\r\n" : '')
+    t.assert_equal expected_line, line
+    t.assert_equal length, fields['content-length']
+    t.assert_equal encoding, fields['transfer-encoding']
+    t.assert_equal expected_body, body
+    t.assert_equal set == 'redirect' ? 'http://localhost/elsewhere' : nil, fields['location']
+  end
+end
+
+t.assert('response framing', 'a header filter that sets a status in the subrequest of an SSI include') do
+  line, fields, body = framing_first(t, 'GET', '/status/subrequest')
+  t.assert_equal 'HTTP/1.1 200 OK', line
+  t.assert_equal 'chunked', fields['transfer-encoding']
+  t.assert_equal 'before middle after', body
+end
+
 t.report
