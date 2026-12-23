@@ -1,0 +1,20 @@
+# The test files of nginx-tests that fail in the third run of run.sh (the
+# code of http.conf and stream.conf) and not in the run without code, each
+# with the subtests that fail and the reason. compare.pl shows them in
+# summary.md. It counts as a finding, and run.sh exits with 1: a file that
+# is not listed here, a listed file in which other subtests fail, and a
+# listed file that passes (remove its line then).
+#
+# A line is added only with its cause: "by design", with what ngx_mruby
+# does and where that is documented, or "defect", with what is wrong and the
+# row of docs/HANDOFF.md that carries it.
+#
+# file | failed subtests | reason
+
+error_log.t | 4-5, 7 | by design: ngx_mruby logs messages at the info level around the code of a handler ("Messages logged around the code of a handler" in docs/directives/README.md), and the subtests expect a fixed number of messages at that level
+syslog.t | 48 | by design: as error_log.t, with the same place in docs/directives/README.md, for the messages that reach the syslog server
+
+image_filter.t | 39 | defect: a status that a later header filter of nginx returns is lost after an mruby header filter, and the client gets no response; here, the 415 of the image filter for an image larger than image_filter_buffer ("The status of a later header filter is lost" in docs/HANDOFF.md)
+perl.t | 16 | defect: as image_filter.t, for the 416 of the range filter
+range.t | 31-35 | defect: as image_filter.t, for the 416 of the range filter
+range_clearing.t | 3 | defect: as image_filter.t, for the 416 of the range filter
