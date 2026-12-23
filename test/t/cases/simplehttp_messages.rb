@@ -1,6 +1,6 @@
 # SimpleHttp and HttpRequest of mrbgems/mruby-simplehttp and
 # mrbgems/mruby-httprequest: the bytes that the server gets for the values of
-# a script. The checks, the requests and the server are in
+# a script, and what the script gets for the bytes of a response. The checks, the requests and the server are in
 # test/t/cases/_simplehttp_messages.rb, which runs with CRuby. Config:
 # test/conf/conf.d/160-simplehttp-messages.conf (port 18396; the server is on
 # port 18397). Hook script: test/html/simplehttp_messages.rb.
@@ -42,6 +42,20 @@ end
   t.assert('SimpleHttp and HttpRequest, a CR, an LF or a NUL in a line of the request', check) do
     t.assert_equal '["200", "ArgumentError: a CR, an LF or a NUL in the method, the path or a header of the request", []]',
                    got[check]
+  end
+end
+
+# The code, the status, the body and the header are those of the response,
+# whatever the names of its headers are, and #headers has all headers.
+{
+  'response' => '[[200, "200 OK", "ok", 200, "ok", String, "stand-in"], [["x-server", "stand-in"]]]',
+  'response_names' => '[[200, "200 OK", "ok", 200, "ok", String, ["a", "b"]], [["body", "x"], ["code", ["500", "501"]], ' \
+                      '["header", "h"], ["status", "s"], ["x-server", ["a", "b"]]]]',
+  'response_blank' => '[[nil, nil, "ok", nil, "ok", String, nil], []]',
+  'response_no_name' => '[[200, "200 OK", "ok", 200, "ok", String, "stand-in"], [["x-empty", nil], ["x-server", "stand-in"]]]',
+}.each do |check, value|
+  t.assert('SimpleHttp and HttpRequest, the response', check) do
+    t.assert_equal ["200", value, []].inspect, got[check]
   end
 end
 

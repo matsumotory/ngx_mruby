@@ -18,6 +18,10 @@ result = begin
   when "url-header"    then http.get(url, nil, { "X-User" => value }).body
   when "post"          then simple.post("/post", { "Body" => value, "X-Number" => 1 }).body
   when "url-post"      then http.post(url + "post?a=1", { "k" => value }, { "X-Number" => 1 }).body
+  when "response"
+    r = http.get(url + value)
+    [[r.code, r.status, r.body, r["code"], r["body"], r.header.class, r["x-server"]],
+     r.headers.keys.sort.map { |name| [name, r.headers[name]] }].inspect
   end
 rescue ArgumentError => e
   "ArgumentError: #{e.message}"

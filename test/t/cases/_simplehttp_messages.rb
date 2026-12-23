@@ -6,11 +6,13 @@
 # Usage: ruby test/t/cases/_simplehttp_messages.rb
 #
 # The server on 127.0.0.1:18397 keeps the bytes of each connection up to the
-# end of the request, answers "ok" and closes the connection. For each check
+# end of the request, answers with the entry of RESPONSES for the path, or with
+# "ok", and closes the connection. For each check
 # there is a GET to 127.0.0.1:18396
 # (test/conf/conf.d/160-simplehttp-messages.conf), and one line on the
 # standard output: "CHECK=" and an Array, as Ruby writes it, of the status and
-# the body of the answer, and of the requests that the server got.
+# the body of the answer, and of the requests that the server got, which are
+# left out for the checks of the responses.
 
 require 'socket'
 
@@ -32,7 +34,18 @@ REQUESTS = {
   'url_header' => '/url-header/bob',
   'url_header_crlf' => '/url-header/bob%0D%0AX-Added:%201',
   'post' => '/post/a%0D%0AbNULc',
-  'url_post' => '/url-post/a%0D%0AbNULc'
+  'url_post' => '/url-post/a%0D%0AbNULc',
+  'response' => '/response/plain',
+  'response_names' => '/response/names',
+  'response_blank' => '/response/blank',
+  'response_no_name' => '/response/no-name'
+}.freeze
+
+RESPONSES = {
+  '/names' => "HTTP/1.0 200 OK\r\nCode: 500\r\nBody: x\r\nStatus: s\r\nHeader: h\r\nCode: 501\r\nX-Server: a\r\n" \
+              "X-Server: b\r\n\r\nok",
+  '/blank' => "\r\n\r\nok",
+  '/no-name' => "HTTP/1.0 200 OK\r\n: \r\n: value\r\nX-Empty: \r\nX-Server: stand-in\r\n\r\nok"
 }.freeze
 
 def within(seconds)
@@ -60,11 +73,12 @@ server = TCPServer.new('127.0.0.1', 18_397)
 Thread.new do
   loop do
     sock = server.accept
-    requests << read_until(sock) do |data|
+    request = read_until(sock) do |data|
       head, body = data.split("\r\n\r\n", 2)
       body && body.bytesize >= head[/^content-length: *(\d+)/i, 1].to_i
     end
-    sock.write("HTTP/1.0 200 OK\r\nX-Server: stand-in\r\n\r\nok")
+    requests << request
+    sock.write(RESPONSES[request.split(' ')[1]] || "HTTP/1.0 200 OK\r\nX-Server: stand-in\r\n\r\nok")
     sock.close
   end
 end
@@ -77,5 +91,6 @@ REQUESTS.each do |check, path|
   head, body = answer.split("\r\n\r\n", 2)
   got = []
   got << requests.pop until requests.empty?
+  got = [] if check.start_with?('response')
   puts "#{check}=#{[head.to_s.split(' ')[1], body, got].inspect}"
 end
