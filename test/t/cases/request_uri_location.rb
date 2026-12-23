@@ -10,6 +10,10 @@ def request_uri_get(path)
   [status, head.to_s.split("\r\n")[0], body]
 end
 
+def request_uri_type(path)
+  HttpRequest.new.get(base(REQUEST_URI_PORT) + path)["content-type"]
+end
+
 t.assert('request URI', 'an alias is not used for a URI that does not begin with the location') do
   ['/files/page.txt', '/files/abcdef../outside.txt', '/files/a', '/files/'].each do |path|
     mruby = request_uri_get(path)
@@ -26,6 +30,13 @@ t.assert('request URI', 'proxy_pass sends a URI that does not begin with the loc
     t.assert_equal res[2], request_uri_get('/ngx_' + path[1, path.size])[2]
   end
   t.assert_equal '/longer/than/exact', request_uri_get('/exact')[2]
+end
+
+t.assert('request URI', 'the type of a file follows the extension of the new URI') do
+  t.assert_equal 'text/plain', request_uri_type('/type/x.html')
+  t.assert_equal 'text/plain', request_uri_type('/type/x')
+  t.assert_equal 'text/plain', request_uri_type('/ngx_type/x.html')
+  t.assert_equal 'application/x-no-extension', request_uri_type('/type_default/x.html')
 end
 
 t.assert('request URI', 'the location is cut off a URI that begins with it') do
