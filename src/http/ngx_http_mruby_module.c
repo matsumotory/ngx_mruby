@@ -2476,6 +2476,56 @@ static ngx_flag_t ngx_http_mruby_is_slice(ngx_http_request_t *r)
 }
 
 /*
+ * Where the part that a response to the slice module has ends in the whole
+ * body: what follows the last byte of its Content-Range, which the module has
+ * checked and hidden. Returns -1 for another response, such as an error page
+ * that takes the place of the one with the first part: the mark of the module
+ * stays, but nginx has cleared the header.
+ */
+static off_t ngx_http_mruby_slice_end(ngx_http_request_t *r)
+{
+  ngx_uint_t i;
+  ngx_table_elt_t *h, *range = NULL;
+  ngx_list_part_t *part = &r->headers_out.headers.part;
+  u_char *p, *first, *last;
+
+  h = part->elts;
+  for (i = 0;; i++) {
+    if (i >= part->nelts) {
+      if (part->next == NULL) {
+        break;
+      }
+      part = part->next;
+      h = part->elts;
+      i = 0;
+    }
+    if (h[i].hash == 0 && h[i].key.len == sizeof("Content-Range") - 1 &&
+        ngx_strncasecmp(h[i].key.data, (u_char *)"Content-Range", sizeof("Content-Range") - 1) == 0) {
+      range = &h[i];
+    }
+  }
+  if (range == NULL) {
+    return -1;
+  }
+
+  last = range->value.data + range->value.len;
+  p = ngx_strlchr(range->value.data, last, '-');
+  if (p == NULL) {
+    return -1;
+  }
+  p++;
+  while (p < last && *p == ' ') {
+    p++;
+  }
+  first = p;
+  while (p < last && *p >= '0' && *p <= '9') {
+    p++;
+  }
+
+  return ngx_atoof(first, p - first) + 1;
+}
+
+/*
  * Prepares the body filter for a response that the slice module of nginx puts
  * together. Its header filter gives the header of the first part with the
  * length of the whole response, and its body filter asks for each further part
@@ -2492,14 +2542,25 @@ static ngx_flag_t ngx_http_mruby_is_slice(ngx_http_request_t *r)
 static ngx_int_t ngx_http_mruby_slice_header(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx)
 {
   off_t length = r->headers_out.content_length_n;
+  off_t end = ngx_http_mruby_slice_end(r);
   ngx_table_elt_t *h;
 
-  if (r->headers_out.status != NGX_HTTP_OK || r->upstream == NULL) {
+  // a further part
+  if (r != r->main) {
+    ctx = ngx_http_get_module_ctx(r->main, ngx_http_mruby_module);
+    if (ctx != NULL && end >= 0) {
+      ctx->slice_end = end;
+    }
+    return NGX_OK;
+  }
+
+  if (r->headers_out.status != NGX_HTTP_OK || end < 0) {
     return NGX_OK;
   }
 
   if (r->headers_out.content_offset == 0) {
-    ctx->body_slices = r->upstream->headers_in.content_length_n != length;
+    ctx->body_slices = end != length;
+    ctx->slice_end = end;
     // Without a body, nobody knows the length that the body filter would give
     // the one of GET.
     if (ctx->body_slices && r->method == NGX_HTTP_HEAD) {
@@ -2604,6 +2665,7 @@ static ngx_int_t ngx_http_mruby_header_filter_send(ngx_http_request_t *r, ngx_ht
       return NGX_OK;
     }
     ctx->phase = NGX_HTTP_MRUBY_FILTER_PASS;
+    ctx->header_passed = 1;
   }
 
   ngx_http_mruby_reconcile_content_length(r, ctx);
@@ -2689,7 +2751,7 @@ static ngx_int_t ngx_http_mruby_header_filter(ngx_http_request_t *r)
   cln->handler = ngx_http_mruby_filter_cleanup;
   cln->data = ctx;
 
-  if (mlcf->body_filter_handler != NULL && r == r->main && r->subrequest_ranges) {
+  if (mlcf->body_filter_handler != NULL && (r == r->main ? r->subrequest_ranges : ngx_http_mruby_is_slice(r))) {
     rc = ngx_http_mruby_slice_header(r, ctx);
     if (rc != NGX_OK) {
       return rc;
@@ -2731,8 +2793,11 @@ static ngx_int_t ngx_http_mruby_body_filter(ngx_http_request_t *r, ngx_chain_t *
         !r->background) {
       return ngx_http_mruby_read_slice(r, in, ctx);
     }
+    // The parts go on as they come when the header did not wait for them
+    // (ngx_http_mruby_header_goes_first). Otherwise the body filter has ended the
+    // response, or another one took its place, and no part follows it.
     if (mlcf->body_filter_handler != NULL && ngx_http_mruby_is_slice(r)) {
-      return ngx_http_next_body_filter(r, in);
+      return ctx != NULL && ctx->header_passed ? ngx_http_next_body_filter(r, in) : NGX_ERROR;
     }
   }
 
@@ -2941,8 +3006,12 @@ static ngx_int_t ngx_http_mruby_read_slice(ngx_http_request_t *r, ngx_chain_t *i
 
   for (; in != NULL; in = in->next) {
     used = ctx->last - ctx->body;
-    size = ngx_min((size_t)(in->buf->last - in->buf->pos), ctx->body_length - used);
+    size = in->buf->last - in->buf->pos;
     if (size > 0) {
+      if (used + size > ctx->slice_end) {
+        ngx_http_mruby_slice_error(r, "is longer than its range");
+        return NGX_ERROR;
+      }
       p = ctx->last;
       if (size > ctx->body_size - used) {
         p = ngx_http_mruby_body_grow(r, ctx, used, size);
@@ -2979,6 +3048,13 @@ static ngx_int_t ngx_http_mruby_read_body(ngx_http_request_t *r, ngx_chain_t *in
     rest = ctx->body + ctx->body_length - p;
     ngx_log_error(NGX_LOG_DEBUG, r->connection->log, 0, "%s DEBUG %s:%d: filter buf: %uz rest: %uz", MODULE_NAME,
                   __func__, __LINE__, size, rest);
+    // The first part of a sliced response ends at its range, so that the body
+    // is complete only after the slice module has asked for the other parts.
+    if (ctx->body_slices && size > 0 && p - ctx->body + size > ctx->slice_end) {
+      ngx_http_mruby_slice_error(r, "is longer than its range");
+      r->connection->buffered &= ~0x08;
+      return NGX_ABORT;
+    }
     size = (rest < size) ? rest : size;
     if (size > 0) {
       if (size > ctx->body_size - (p - ctx->body)) {
