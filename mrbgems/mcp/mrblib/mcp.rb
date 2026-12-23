@@ -903,12 +903,17 @@ class Nginx
     # tool of the backend are, until an answer is read. backend names the backend, and scope the set of
     # tools within it when the backend gives different sets to different
     # profiles or tenants: tool names are unique only within one server, and
-    # the set may change with the authorization of the request. Declare the
-    # zone without evict and with room for every tool, so that no record
-    # goes away while nginx runs; a restart of nginx empties it.
+    # the set may change with the authorization of the request. The records
+    # of one backend (and scope) take up to max_size bytes of the zone, and a
+    # tool above that has none and cannot be called. Declare the zone without
+    # evict and with room for the max_size of every backend, so that no
+    # record goes away while nginx runs; a restart of nginx empties it.
     class Pin
       DEFINITION = %w[name title description icons inputSchema outputSchema annotations].freeze
       DEFINITION_FOLDED = DEFINITION.map { |name| name.downcase }.freeze
+      # The bytes of an entry of a shared dictionary besides its key and its
+      # value.
+      ENTRY_HEAD = 112
       # The longest name of a tool that gets a record, in bytes. MCP asks for
       # names of up to 128 characters.
       NAME_MAX = 1024
@@ -920,12 +925,14 @@ class Nginx
       # The characters of a token of RFC 9110 besides letters and digits.
       TCHAR = '!#$%&\'*+-.^_`|~'.freeze
 
-      def initialize(dict, backend, scope = '')
+      def initialize(dict, backend, scope = '', max_size = 262_144)
         raise ArgumentError, 'the backend must be a non-empty String' unless backend.is_a?(String) && !backend.empty?
+        raise ArgumentError, 'the max_size must be an Integer of 1 or more bytes' unless max_size.is_a?(Integer) && max_size >= 1
 
         scope = scope.to_s
         @dict = dict
         @backend = backend
+        @max_size = max_size
         # The lengths keep a backend and a scope apart from another pair
         # whose joined text is the same.
         @prefix = 'mcp-pin:' + backend.bytesize.to_s + ':' + backend + scope.bytesize.to_s + ':' + scope
@@ -958,20 +965,20 @@ class Nginx
         if request.rpc_method == 'tools/list'
           return false unless Pin.check_list(request)
 
-          Nginx::Request.new.store[STORE_PIN] = [@dict, @prefix, @backend, request.cursor.nil?]
+          Nginx::Request.new.store[STORE_PIN] = [@dict, @prefix, @backend, request.cursor.nil?, @max_size]
           return true
         end
         return true unless request.tool_call?
 
         dict = Nginx::SharedDict[@dict]
-        unless dict.get(@prefix + ':u').nil?
+        if dict.get(@prefix + ':u') == 1
           return MCP.answer(403, TOOL_NOT_PINNED, 'The answer of tools/list of the backend could not be read')
         end
 
         name = request.name
         record = name.is_a?(String) && name.bytesize <= NAME_MAX ? dict.get(@prefix + ':t:' + name) : nil
         if record.nil?
-          return MCP.answer(403, TOOL_NOT_PINNED, 'The backend does not list the tool') unless dict.get(@prefix + ':l').nil?
+          return MCP.answer(403, TOOL_NOT_PINNED, 'The backend does not list the tool') if dict.get(@prefix + ':l') == 1
 
           return MCP.answer(400, HEADER_MISMATCH, 'Header mismatch: the gateway has no definition of the tool; call tools/list')
         end
@@ -1063,7 +1070,7 @@ class Nginx
       def self.ready?(state)
         dict_name, prefix, = state
         dict = Nginx::SharedDict[dict_name]
-        dict.get(prefix + ':u').nil? && !dict.get(prefix + ':l').nil?
+        dict.get(prefix + ':u') != 1 && dict.get(prefix + ':l') == 1
       end
 
       # Reads the results of an answer of tools/list with a status of success
@@ -1073,6 +1080,7 @@ class Nginx
       # when it read a list and nothing was left. An answer without a list of
       # tools, such as an error, changes no record.
       def self.read(state, results, unread)
+        room = Pin.reserve(state)
         lists = []
         results.each do |result|
           case Pin.tools(result)
@@ -1087,11 +1095,49 @@ class Nginx
           Pin.unread(state, unread)
           return false
         end
+        return false unless room
+
         lists.each { |result| Pin.complete(state, result) }
         !lists.empty?
+      end
+
+      # The entries of a backend besides the records of its tools: ":u" (the
+      # last answer could not be read), ":f" and ":l" (see complete), each 0
+      # or 1, and ":n", the bytes that the records take. They are made before
+      # the first record. After that no change of the backend needs room: a
+      # mark is written in place, and a stopped tool is a change of one byte
+      # of its record. Returns false when the zone has no room for them: the
+      # backend then has no record, and its calls are refused.
+      def self.reserve(state)
+        dict_name, prefix, backend = state
+        dict = Nginx::SharedDict[dict_name]
+        return true unless dict.get(prefix + ':n').nil?
+
+        [':u', ':f', ':l', ':n'].each { |mark| dict.incr(prefix + mark, 0) }
+        true
       rescue Nginx::SharedDict::FullError => e
-        Pin.unread(state, "the shared dictionary #{state[0]} is full (#{e.message})")
+        Nginx.log Nginx::LOG_ERR, "Nginx::MCP::Pin: the tools of the backend #{backend} have no record: #{e.message}; its tools/call requests are refused"
         false
+      end
+
+      # Writes the record of a new tool. Returns nil, or why it has none: the
+      # zone is full, or the records of the backend would take more than
+      # max_size, so that one backend does not take the room of the others.
+      def self.add(dict, prefix, key, record, max_size)
+        # as the slab allocator of nginx rounds the size of an entry
+        size = 128
+        size *= 2 while size < ENTRY_HEAD + key.bytesize + record.bytesize
+        if dict.incr(prefix + ':n', size) > max_size
+          dict.incr(prefix + ':n', -size)
+          return "the records take the #{max_size} bytes of the backend"
+        end
+        begin
+          dict.set(key, record)
+          nil
+        rescue Nginx::SharedDict::FullError => e
+          dict.incr(prefix + ':n', -size)
+          e.message
+        end
       end
 
       # The list of tools of a result; nil when it has none, and false when a
@@ -1107,9 +1153,11 @@ class Nginx
       # Compares each tool with its record, or records it. Returns false when
       # one of them has no name to find its record with.
       def self.record(state, tools)
-        dict_name, prefix, backend = state
+        dict_name, prefix, backend, _first, max_size = state
         dict = Nginx::SharedDict[dict_name]
         named = true
+        left_out = 0
+        why = nil
         tools.each do |tool|
           definition = tool.is_a?(Hash) && tool['name'].is_a?(String) ? Pin.definition(tool) : nil
           if definition.nil?
@@ -1128,21 +1176,26 @@ class Nginx
           record = dict.get(key)
           if record.nil?
             marks = digest && Pin.marks(tool['inputSchema'], [], {})
-            if digest.nil?
-              dict.set(key, 'i')
+            # A client excludes a tool with a mark that is not valid
+            # (Streamable HTTP, "Schema Extension"), so the gateway refuses
+            # its calls.
+            record = marks.nil? ? 'i' + digest.to_s : 'p' + digest + (marks.empty? ? '' : MCP.canonical_json(marks))
+            refusal = Pin.add(dict, prefix, key, record, max_size)
+            if refusal
+              left_out += 1
+              why = refusal
+            elsif digest.nil?
               Nginx.log Nginx::LOG_WARN, "Nginx::MCP::Pin: the definition of the tool #{name} of the backend #{backend} cannot be read; its calls are refused"
             elsif marks.nil?
-              # A client excludes such a tool (Streamable HTTP, "Schema
-              # Extension"), so the gateway refuses its calls.
-              dict.set(key, 'i' + digest)
               Nginx.log Nginx::LOG_WARN, "Nginx::MCP::Pin: the tool #{name} of the backend #{backend} has an x-mcp-header mark that is not valid; its calls are refused"
-            else
-              dict.set(key, 'p' + digest + (marks.empty? ? '' : MCP.canonical_json(marks)))
             end
           elsif record[0] == 'p' && record.byteslice(1, 64) != digest
             dict.set(key, 's' + record.byteslice(1, record.bytesize - 1))
             Nginx.log Nginx::LOG_WARN, "Nginx::MCP::Pin: the definition of the tool #{name} of the backend #{backend} changed; its calls are refused"
           end
+        end
+        if why
+          Nginx.log Nginx::LOG_ERR, "Nginx::MCP::Pin: #{left_out} tools of the backend #{backend} have no record: #{why}; their calls are refused"
         end
         named
       end
@@ -1182,10 +1235,10 @@ class Nginx
       def self.complete(state, result)
         dict_name, prefix, _backend, first = state
         dict = Nginx::SharedDict[dict_name]
-        dict.delete(prefix + ':u')
+        dict.set(prefix + ':u', 0)
         dict.set(prefix + ':f', 1) if first
         cursor = result['nextCursor']
-        dict.set(prefix + ':l', 1) if (cursor.nil? || cursor == '') && (first || !dict.get(prefix + ':f').nil?)
+        dict.set(prefix + ':l', 1) if (cursor.nil? || cursor == '') && (first || dict.get(prefix + ':f') == 1)
       end
 
       # Marks the backend as unread: its tools/call requests are refused
@@ -1196,7 +1249,8 @@ class Nginx
         Nginx.log Nginx::LOG_ERR, "Nginx::MCP::Pin: the answer of tools/list of the backend #{backend} cannot be read: #{reason}; its tools/call requests are refused until an answer is read"
         Nginx::SharedDict[dict_name].set(prefix + ':u', 1)
       rescue Nginx::SharedDict::FullError => e
-        Nginx.log Nginx::LOG_ERR, "Nginx::MCP::Pin: the backend #{backend} cannot be marked as unread (#{e.message})"
+        # Only a backend without a record has no such mark yet (see reserve).
+        Nginx.log Nginx::LOG_ERR, "Nginx::MCP::Pin: the backend #{backend} has no record and cannot get one (#{e.message})"
       end
 
       # The x-mcp-header marks of an inputSchema: the name of each to the
