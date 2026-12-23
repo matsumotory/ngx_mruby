@@ -598,4 +598,45 @@ t.assert('mcp checks: tools', 'a tool with more than 64 marks is not valid') do
   t.assert_equal [403, -31007, 'The definition of the tool is not valid'], checks_refusal(checks_call('marks', 'marks-65', path: '/pin'))
 end
 
+# The marks of a call are read with one pass over the arguments for each
+# object that has marked properties, and these are up to 8.
+def checks_marked(*names)
+  names.map { |name| [name, { 'type' => 'string', 'x-mcp-header' => "H-#{name}" }] }.to_h
+end
+
+t.assert('mcp checks: tools', 'a tool with marks in more than 8 objects is not valid') do
+  objects = lambda do |count|
+    properties = (1...count).map { |i| ["o#{i}", { 'type' => 'object', 'properties' => checks_marked("a#{i}", "b#{i}") }] }.to_h
+    { 'name' => "objects-#{count}", 'inputSchema' => { 'type' => 'object', 'properties' => checks_marked('top').merge(properties) } }
+  end
+  checks_set('list objects', checks_tools(objects.call(8), objects.call(9)))
+  t.assert_equal 200, checks_list('objects', path: '/pin')[:status]
+  arguments = { 'top' => 't', 'o1' => { 'a1' => '1', 'b1' => '2' }, 'o7' => { 'b7' => '3' } }
+  headers = { 'Mcp-Param-H-top' => 't', 'Mcp-Param-H-a1' => '1', 'Mcp-Param-H-b1' => '2', 'Mcp-Param-H-b7' => '3' }
+  t.assert_equal [200], checks_refusal(checks_call('objects', 'objects-8', arguments, path: '/pin', headers: headers))
+  { { 'Mcp-Param-H-top' => nil } => 'H-top is missing', { 'Mcp-Param-H-b1' => 'other' } => 'H-b1 does not match the body',
+    { 'Mcp-Param-H-a7' => '3' } => 'H-a7 has no value in the body', { 'Mcp-Param-H-b7' => %w[3 3] } => 'H-b7 appears more than once' }.each do |change, why|
+    res = checks_call('objects', 'objects-8', arguments, path: '/pin', headers: headers.merge(change))
+    t.assert_equal [400, -32020, "Header mismatch: the header Mcp-Param-#{why}"], checks_refusal(res)
+  end
+  t.assert_equal [403, -31007, 'The definition of the tool is not valid'], checks_refusal(checks_call('objects', 'objects-9', path: '/pin'))
+end
+
+t.assert('mcp checks: tools', 'the value of a mark whose name appears twice, or in another case, is refused') do
+  tool = { 'name' => 'nested', 'inputSchema' => { 'type' => 'object', 'properties' =>
+    checks_marked('one').merge('in' => { 'type' => 'object', 'properties' => checks_marked('two', 'three') }) } }
+  checks_set('list nested', checks_tools(tool))
+  t.assert_equal 200, checks_list('nested', path: '/pin')[:status]
+  headers = { 'Mcp-Param-H-one' => '1', 'Mcp-Param-H-two' => '2' }
+  call = lambda do |arguments|
+    body = NAMES_CALL.sub('"name":"search"', '"name":"nested"').sub(/"arguments":\{.*?\}/) { "\"arguments\":#{arguments}" }
+    checks_refusal(checks_post('nested', 'tools/call', body, name: 'nested', path: '/pin', headers: headers))
+  end
+  t.assert_equal [200], call.call('{"one":"1","in":{"two":"2"}}')
+  ['{"one":"1","One":"2","in":{"two":"2"}}', '{"one":"1","one":"1","in":{"two":"2"}}', '{"one":"1","in":{"two":"2","Two":"3"}}',
+   '{"one":"1","in":{"two":"2","two":"2"}}', '{"one":"1","in":{"two":"2"},"In":{"two":"3"}}'].each do |arguments|
+    t.assert_equal [arguments, 400, -32020], [arguments] + call.call(arguments)[0, 2]
+  end
+end
+
 t.report
