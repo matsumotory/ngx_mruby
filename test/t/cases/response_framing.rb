@@ -114,7 +114,9 @@ end
 # together, whether nginx made the status line itself or got it from an
 # upstream. A value below 200 (Nginx::OK, Nginx::DECLINED) is no status of a
 # response, which keeps its own. nginx reads no body for the 204 and the 304
-# of an upstream, so another status has an empty body.
+# of an upstream, so another status has an empty body. A 304 that nginx makes
+# itself after an error of the upstream ("return 304 text" in the location of
+# an error_page) has its body.
 # [path, X-Status, status line, Content-Length, Transfer-Encoding, body]
 [
   ['/status/header_filter/ok', nil, 'HTTP/1.1 200 OK', '9', nil, 'upstream!'],
@@ -144,6 +146,13 @@ end
   ['/status/body_filter/ok', 'raise', 'HTTP/1.1 500 Internal Server Error', '9', nil, 'upstream!'],
   ['/status/body_filter/not_found', nil, 'HTTP/1.1 404 Nothing Here', '9', nil, 'upstream!'],
   ['/status/body_filter/not_found', 'text', 'HTTP/1.1 404 Nothing Here', '9', nil, 'upstream!'],
+  ['/status/error_page/not_found', nil, 'HTTP/1.1 304 Not Modified', '10', nil, ''],
+  ['/status/error_page/not_found', '200', 'HTTP/1.1 200 OK', '10', nil, 'error page'],
+  ['/status/error_page/not_found', 'raise', 'HTTP/1.1 500 Internal Server Error', '10', nil, 'error page'],
+  ['/status/error_page_handler/not_found', nil, 'HTTP/1.1 200 OK', '10', nil, 'error page'],
+  ['/status/error_page_body/not_found', nil, 'HTTP/1.1 304 Not Modified', '7', nil, ''],
+  ['/status/scgi', nil, 'HTTP/1.1 304 Not Modified', '9', nil, ''],
+  ['/status/scgi', '404', 'HTTP/1.1 404 Not Found', '0', nil, ''],
 ].each do |path, set, expected_line, length, encoding, expected_body|
   t.assert('response framing', "#{path} with #{set ? "the status #{set}" : 'no status'} from the filter") do
     line, fields, body = framing_first(t, 'GET', path, set ? "X-Status: #{set}\r\n" : '')
