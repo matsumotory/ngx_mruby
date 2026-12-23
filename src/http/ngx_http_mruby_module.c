@@ -1296,12 +1296,12 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
         ngx_mrb_state_clean(r, state);
       }
       mrb_gc_arena_restore(state->mrb, ai);
-      // An output filter that did not run has not checked the response: its
-      // caller refuses it, as after an exception of the code.
-      if (kind == NGX_HTTP_MRUBY_HANDLER_HEADER_FILTER || kind == NGX_HTTP_MRUBY_HANDLER_BODY_FILTER) {
-        return NGX_HTTP_INTERNAL_SERVER_ERROR;
-      }
-      return rc;
+      // The request gets 500, as after an exception of the code: error_page
+      // can replace it, and the response of an output filter that did not run,
+      // which has not checked it, is refused. For NGX_ERROR, nginx closes the
+      // connection without a response. The result of an mruby_set handler goes
+      // to NDK, which answers 500 for NGX_ERROR and has no case for a status.
+      return kind == NGX_HTTP_MRUBY_HANDLER_SET ? rc : NGX_HTTP_INTERNAL_SERVER_ERROR;
     }
   }
 
