@@ -431,6 +431,20 @@ t.assert('mcp checks: tools', 'a tool with a name of more than 1024 bytes has no
   t.assert_equal [403, -31007, 'The backend does not list the tool'], checks_refusal(checks_call('long-name', 'n' * 1025, path: '/pin'))
 end
 
+t.assert('mcp checks: tools', 'the name of a tool stays in one line of the error log') do
+  log = File.join(ENV['NGINX_INSTALL_DIR'], 'logs', 'error.log')
+  before = File.size(log)
+  tail = "\nlog-line \e[1m\"quoted\""
+  marked = { 'type' => 'object', 'properties' => { 'p' => { 'type' => 'string', 'x-mcp-header' => 'not a token' } } }
+  list = checks_tools({ 'name' => "changed#{tail}" }, { 'name' => "marked#{tail}", 'inputSchema' => marked },
+                      { 'name' => "unread#{tail}", 'inputSchema' => { 'maximum' => 'no Float holds it' } })
+  checks_set('list log', list.sub('"no Float holds it"', '1e999'))
+  checks_list('log')
+  checks_pinned('log', { 'name' => "changed#{tail}", 'title' => 'a' })
+  lines = File.binread(log, nil, before).force_encoding('UTF-8').split("\n").select { |line| line.include?('log-line') }
+  t.assert_equal %w[marked unread changed], lines.map { |line| line[/the tool "(\w+)\\nlog-line \\u001[bB]\[1m\\"quoted\\"" of the backend log /, 1] }
+end
+
 # More tools than the zone of the pinning has room for: the records that are
 # there still compare, a tool without a record cannot be called, and what one
 # server takes is bounded.
