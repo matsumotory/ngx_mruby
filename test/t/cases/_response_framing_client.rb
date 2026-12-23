@@ -69,8 +69,10 @@ EVENTS = "data: a1\n\ndata: b2\n\ndata: c3\n\n"
 # those of /parts_accel and /parts_accel_filtered name another location. The
 # first part of /parts_long_first and the second of /parts_long_second are longer
 # than their range: the first has the whole body, the second the rest of it.
-# /parts_events has the parts of EVENTS.
+# /parts_events has the parts of EVENTS. No part of /parts_none comes.
 def part(path, head)
+  return [] if path == '/parts_none'
+
   first = head[/^Range: bytes=(\d+)-/i, 1].to_i
   whole = path == '/parts_events' ? EVENTS : PARTS
   body = whole[first, 10]
