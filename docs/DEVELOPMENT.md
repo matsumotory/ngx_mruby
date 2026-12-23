@@ -655,6 +655,54 @@ The owner checks that all of these hold and gives the go before step 1:
      `.github/workflows/site.yml` runs on and deploys from `master` and
      builds `/v2/` from `docs/` of `v2.x`, and `site-v2.yml` and
      `site-dispatch.yml` are removed.
+
+     Other workflows, scripts and documents name a branch as well, and the
+     same pull request changes them. The list comes from reading every
+     workflow and script of `next` on 2026-12-23; search again before the
+     promotion, because the files change until then:
+     - `examples.yml`, `images.yml` and `tarball.yml`, which run on ready
+       pull requests to `next` only: add `master`, which v3 fixes target
+       after the promotion.
+     - `codeql.yml`, which runs on pull requests and pushes to `master` and
+       `next`: add `v*.x`, because the v2 code leaves `master` and the weekly
+       run scans only the default branch.
+     - `valgrind-nightly.yml`, whose schedule runs from the file on `master`:
+       list `master`, `next` and, while v2 is supported, `v2.x`. The copy on
+       `next` lists only `next`: merged as it is in step 5, it would end the
+       nightly runs of `master` and of the v2 code.
+     - `nginx-tests-nightly.yml`, which starts `nginx-tests.yml` on `next`:
+       start it on `master` as well, which has that workflow from step 5 on.
+     - `gem-heads.yml`: check out `v2.x` for the weekly report. The report is
+       there because the v2 line commits no gem lock, and the default branch
+       of step 5 has one.
+     - In `site/`: the branch that the links to the repository name
+       (`GITHUB_REF` in `scripts/lib/site.mjs`), the branches of the badges
+       (`scripts/lib/project-badges.mjs`, `scripts/check-project-badges.mjs`),
+       the branch that a deployment comes from (`BRANCH` in
+       `scripts/check-live.mjs`, and `scripts/lib/deployment-evidence.mjs`),
+       the tree of the v2 pages in `scripts/check-ci.sh` (`origin/v2.x` in
+       place of `origin/master`), and the tests that hold these names
+       (`scripts/test-site-workflow.mjs`, `scripts/test-deployment-evidence.mjs`).
+       Left as they are, the pages under `/v2/` link to the files of v3
+       without an error, and the job `verify-live` fails after the merge of
+       step 5.
+     - The commands and links for users: the quick start of the home page and
+       its check (`site/src/components/HomeV3.astro`,
+       `site/scripts/check-home.mjs`), `examples/`, `docs/install/README.md`,
+       `docs/guides/agent-proxy.md` and `docs/guides/proxy-examples.md` with
+       their Japanese pages point at `master`. This command lists them, with
+       the badges: `git grep -n -E 'ngx_mruby/(tree|blob|raw)/next|branch%3Anext|--branch next'`.
+       The links to `docs/HANDOFF.md` and `docs/proposals/`, that of
+       SECURITY.md among them, stay on `next`.
+     - The text that names `next` or a pre-release without a link: the table
+       of the branches in CONTRIBUTING.md, the install guide, the guides ("you
+       can try it in the pre-releases since ...", "on `next`") and the home
+       page, with their Japanese pages.
+     - AGENTS.md says that `docs/HANDOFF.md` and `docs/proposals/` are only on
+       `next`. After step 5, `master` has both as of the last merge of
+       `next`, and the current ones stay on `next`.
+     - `docs/releases/README.md` and `docs/test/README.md` say which branch a
+       release is cut from and which branch a workflow runs on.
    - The check pull request of
      ["Before the tag"](releases/README.md#before-the-tag) for
      `docs/releases/v3.0.0.md`. As that section says for `next`, its range
@@ -675,7 +723,10 @@ The owner checks that all of these hold and gives the go before step 1:
    branch changes. Right before the merge, the owner changes the deployment
    branch rule of the `github-pages` environment from `next` to `master`
    (Settings, Environments, `github-pages`, "Deployment branches"), so that
-   the push of the merge deploys the site from `master`.
+   the push of the merge deploys the site from `master`. No other pull
+   request to `master` is open at that point: move the v2 ones to `v2.x`
+   first (`gh pr list --base master`, then `gh pr edit <number> --base
+   v2.x`), because after the merge they would target the v3 line.
 6. **Tag and release (agent, after the owner's go-ahead), right after step
    5.** Publish the GitHub release `v3.0.0` at the merge commit of step 5
    (`gh release create`, which creates the tag), not marked as a
