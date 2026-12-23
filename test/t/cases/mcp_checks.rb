@@ -306,6 +306,9 @@ ERROR_ANSWER = '{"jsonrpc":"2.0","id":ID,"error":{"code":-32602,"message":"Inval
   'an error with 400' => ['{"jsonrpc":"2.0","id":ID,"error":{"code":-32602,"message":"Invalid cursor"}}', 'application/json', '400'],
   'a page of a server with 500' => ['<html>ID</html>', 'text/html', '500'],
   'an empty body' => ['', 'application/json', '200'],
+  'an empty body of another charset' => ['', 'application/json;charset=utf-16', '202'],
+  'a page of HTML with 200, as a filter in front of a server sends it' =>
+    ["\n<html><body>The request was rejected.</body></html>", 'text/html; charset=utf-8', '200'],
   'a result without tools' => ['{"jsonrpc":"2.0","id":ID,"result":{"resultType":"input_required","inputRequests":{}}}', 'application/json', '200'],
   'a result without tools that has a lone surrogate' =>
     ['{"jsonrpc":"2.0","id":ID,"result":{"resultType":"input_required","inputRequests":{"a":"\\ud800"}}}', 'application/json', '200'],
@@ -336,6 +339,12 @@ end
     answer = "data: #{answer}\n\n" if type == SSE
     t.assert_equal [200, 200, true, expected], checks_after("beside-#{i}", answer, type: type)
   end
+end
+
+t.assert('mcp checks: answers', 'a page of HTML that a client could take for a stream stops the calls') do
+  answer = "<html>\ndata: #{CHANGED_ANSWER}\n\n"
+  t.assert_equal [200, 200, true, UNREAD], checks_after('page-stream', answer, type: 'text/html; a=text/event-stream')
+  t.assert_equal [200, 200, true, UNREAD], checks_after('page-json', answer)
 end
 
 t.assert('mcp checks: answers', 'an error that is not JSON to its end stops the calls') do
