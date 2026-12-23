@@ -526,17 +526,12 @@ static ngx_flag_t ngx_mrb_fiber_holds_request(ngx_http_request_t *r, ngx_mrb_fib
  * The write event handler of a request whose handler called Nginx.redirect and
  * ended when a subrequest resumed it (ngx_mrb_async_http_sub_request_done).
  * nginx posts the request at the end of the finalization of that subrequest,
- * so the other location starts when the subrequest is gone. The send_timeout
- * that nginx set when it began to wait for the subrequest is not for the
- * response of the other location, which has not started.
+ * so the other location starts when the subrequest is gone.
  */
 static void ngx_mrb_async_redirect_event_handler(ngx_http_request_t *r)
 {
   ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
 
-  if (r == r->main && r->connection->write->timer_set) {
-    ngx_del_timer(r->connection->write);
-  }
   ngx_mrb_internal_redirect(r, ctx, ctx->redirect);
   ngx_http_finalize_request(r, NGX_DONE);
 }
@@ -1012,6 +1007,30 @@ static void ngx_mrb_async_http_keep_next_subrequest(ngx_http_request_t *r)
   }
 }
 
+/*
+ * nginx starts send_timeout for the connection when a rewrite or content
+ * handler returns NGX_AGAIN for its subrequest (ngx_http_set_write_handler),
+ * although the main request sends nothing until the handler ends. The time of
+ * the subrequest is not a part of the sending: when it is over, this stops the
+ * timer, and takes back that it has expired. Otherwise ngx_http_writer would
+ * end the request without its response, or in the middle of it, as if the
+ * client did not read. nginx starts the timer again when a part of the response
+ * waits for the client. When the header is out, or when an include waited, the
+ * timer can be the one of a response that is being sent.
+ */
+static void ngx_mrb_async_http_stop_send_timeout(ngx_http_request_t *r)
+{
+  ngx_event_t *wev = r->connection->write;
+
+  if (r != r->main || r->header_sent) {
+    return;
+  }
+  if (wev->timer_set) {
+    ngx_del_timer(wev);
+  }
+  wev->timedout = 0;
+}
+
 static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, void *data, ngx_int_t rc)
 {
   ngx_mrb_async_http_ctx_t *actx = data;
@@ -1142,6 +1161,8 @@ static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, voi
   // the handler writes its response below: nginx 1.28 and older would run the
   // phases of the subrequest again then, and end the request with their result.
   sr->write_event_handler = ngx_http_request_empty_handler;
+
+  ngx_mrb_async_http_stop_send_timeout(re->r);
 
   // While the fiber resumes here, a Nginx::Async.sleep or
   // Nginx::Async::HTTP.sub_request from it raises (ngx_mrb_async_request),
