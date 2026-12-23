@@ -35,7 +35,7 @@ MRuby::Gem::Specification.new('mruby-onig-regexp') do |spec|
     end
 
     tarball = "#{dir}/onigmo-#{version}.tar.gz"
-    diffs = %w[step-limit case-fold].map { |name| "#{dir}/onigmo-#{version}-#{name}.patch" }
+    diffs = %w[step-limit case-fold text-end].map { |name| "#{dir}/onigmo-#{version}-#{name}.patch" }
 
     # Applies the unified diff to the files under the directory to. Its paths
     # begin with a/ and b/, and each place that it changes is found by its text,
