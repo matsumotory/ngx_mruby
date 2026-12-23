@@ -257,12 +257,14 @@ t.assert('response framing', '/dropped/raise_after_sleep') do
 end
 
 # Text of Nginx.rputs that is not in the response does not count in its
-# length. [path, status line, body]
+# length. The text of a handler that returns Nginx::DECLINED is not sent, also
+# when a later handler of the request writes text. [path, status line, body]
 [
   ['/dropped/declined', 'HTTP/1.1 403 Forbidden', 'error page'],
+  ['/dropped/declined_text', 'HTTP/1.1 200 OK', 'two'],
+  ['/dropped/declined_after_sleep', 'HTTP/1.1 200 OK', 'two'],
+  ['/dropped/declined_filtered', 'HTTP/1.1 200 OK', 'two!'],
   ['/dropped/redirect', 'HTTP/1.1 200 OK', 'target'],
-  ['/kept/declined', 'HTTP/1.1 200 OK', 'one two'],
-  ['/kept/declined_filtered', 'HTTP/1.1 200 OK', 'one two!'],
   ['/kept/status_between', 'HTTP/1.1 200 OK', 'one two!'],
 ].each do |path, expected_line, expected_body|
   t.assert('response framing', path) do
