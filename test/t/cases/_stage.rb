@@ -17,7 +17,7 @@
 # mode, so test/t/issue-268-test.rb stays executable.
 #
 # The ports of the suite are the numbers from 12345 to 12399 and from 18080
-# to 18299 (see "Ports" in docs/test/README.md). In every text file, each
+# to 18399 (see "Ports" in docs/test/README.md). In every text file, each
 # such number written as five digits with no digit or letter next to it
 # becomes the number plus OFFSET. Files with a NUL byte (images) are copied
 # as they are. With OFFSET 0 the copy is the same as the source. The script
@@ -32,7 +32,7 @@
 
 require 'fileutils'
 
-RANGES = [12345..12399, 18080..18299].freeze
+RANGES = [12345..12399, 18080..18399].freeze
 SOURCES = ['test/t', 'test/conf', 'test/html', 'test/soak/mock_llm.rb', 'test/soak/http_client.rb',
            'examples/agent-proxy'].freeze
 NUMBER = /(?<![0-9A-Za-z_])([0-9]{5})(?![0-9A-Za-z_])/.freeze
