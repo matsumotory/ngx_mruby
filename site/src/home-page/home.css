@@ -370,6 +370,7 @@ html:has(.home) .site-footer {
   .home-shown {
     inset: 0 0 auto auto;
     width: min(var(--measure), calc(100% - 28rem));
+    padding: var(--space-3);
   }
 }
 @media (max-width: 1167px) {
