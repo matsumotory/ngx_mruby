@@ -595,11 +595,16 @@ not enough, and show the change.
       class Nginx::Connection
         alias_method :nginx_remote_ip, :remote_ip
         def remote_ip
-          Nginx::Request.new.headers_in["X-Real-IP"] || nginx_remote_ip   # works on both
+          nginx_remote_ip.delete_prefix("::ffff:")   # works on both; an IPv4 address without the IPv6 prefix
         end
       end
   ';
   ```
+
+  Do not return the value of a request header such as `X-Real-IP` from
+  `remote_ip`: any client can send it. To get the address that a proxy in
+  front reports, name that proxy in `set_real_ip_from` and the header in
+  `real_ip_header` of nginx's realip module.
 
 - [`Dir` comes from mruby's core gem, and a closed `Dir` raises `IOError` instead of `RuntimeError`](../releases/v3.0.0.md#dir-comes-from-mrubys-core-gem-and-a-closed-dir-raises-ioerror-instead-of-runtimeerror-559):
   the search above finds `RuntimeError`; look at the ones that rescue an
@@ -976,7 +981,7 @@ not enough, and show the change.
 
   ```nginx
   # v3.0.0: the value of a request header that proxy_pass sets itself comes from proxy_set_header
-  mruby_set_code $backend_host 'Nginx::Request.new.headers_in["X-Tenant"].to_s + ".internal"';
+  mruby_set_code $backend_host 'Nginx::Request.new.uri.start_with?("/api/") ? "api.internal" : "www.internal"';
   proxy_set_header Host $backend_host;
   ```
 

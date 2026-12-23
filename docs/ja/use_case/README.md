@@ -105,7 +105,13 @@ rewriteハンドラは、リクエストのパスをRedisで探し、リンク�
 location /dropbox {
     mruby_rewrite_handler /path/to/dropbox.rb;
 }
+
+location /files/ {
+    internal;
+}
 ```
+
+`internal`により、ファイル自身のパスを求めるクライアントには404を返します。ファイルを受け取れるのは、期限の切れていないリンクだけです。
 
 ```ruby
 # /path/to/dropbox.rb

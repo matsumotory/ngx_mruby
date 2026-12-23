@@ -295,11 +295,13 @@ grep -rnE 'valid_encoding\?|allbits\?|anybits\?|nobits\?|remove_const|module_fun
       class Nginx::Connection
         alias_method :nginx_remote_ip, :remote_ip
         def remote_ip
-          Nginx::Request.new.headers_in["X-Real-IP"] || nginx_remote_ip   # works on both
+          nginx_remote_ip.delete_prefix("::ffff:")   # works on both; an IPv4 address without the IPv6 prefix
         end
       end
   ';
   ```
+
+  `X-Real-IP`のようなリクエストヘッダの値を、`remote_ip`から返さないでください。どのクライアントでも送れる値です。前段のプロキシが知らせるアドレスは、nginxのrealipモジュールで受け取ります。`set_real_ip_from`にそのプロキシを、`real_ip_header`にヘッダの名前を書いてください。
 
 - [`Dir`をmrubyのコアgemが定義するようになり、閉じた`Dir`が`RuntimeError`でなく`IOError`を出す](../../releases/v3.0.0.ja.md#dirをmrubyのコアgemが定義するようになり閉じたdirがruntimeerrorでなくioerrorを出す559)：上の検索で、`RuntimeError`が見つかります。そのうち、閉じることのある`Dir`か、`Dir`を閉じるブロックを付けた`Dir.open`の例外をrescueしているものを見てください。
 
@@ -504,7 +506,7 @@ grep -rnE 'valid_encoding\?|allbits\?|anybits\?|nobits\?|remove_const|module_fun
 
   ```nginx
   # v3.0.0: the value of a request header that proxy_pass sets itself comes from proxy_set_header
-  mruby_set_code $backend_host 'Nginx::Request.new.headers_in["X-Tenant"].to_s + ".internal"';
+  mruby_set_code $backend_host 'Nginx::Request.new.uri.start_with?("/api/") ? "api.internal" : "www.internal"';
   proxy_set_header Host $backend_host;
   ```
 
