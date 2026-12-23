@@ -3,7 +3,8 @@
 # choice of each chunk.
 request = Nginx::Request.new
 stream, choices = begin
-                    [request.body_json("stream"), request.body_json("n")]
+                    [request.body_json("stream", reject_case_variants: true),
+                     request.body_json("n", reject_case_variants: true)]
                   rescue Nginx::JSONError
                     nil
                   end

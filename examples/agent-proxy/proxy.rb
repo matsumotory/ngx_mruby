@@ -49,7 +49,7 @@ module AgentProxy
     v = Nginx::Var.new
     v.agent_client = client['id']
     model = begin
-      r.body_json('model')
+      r.body_json('model', reject_case_variants: true)
     rescue Nginx::JSONError
       return reject(r, 400, 'the request body is not valid JSON with one model')
     end
