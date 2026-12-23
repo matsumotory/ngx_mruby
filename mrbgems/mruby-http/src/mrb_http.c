@@ -229,6 +229,14 @@ parser_settings_on_message_complete(http_parser* parser)
   else {
     mrb_gc_protect(mrb, OBJECT_GET(mrb, c, "body"));
   }
+
+  /* The message is read: what follows it in the data is not a part of it. The
+     responses that come before the final one (100 Continue, 103 Early Hints)
+     do not end the message. */
+  if (context->type != HTTP_RESPONSE || context->parser.status_code / 100 != 1 ||
+      context->parser.status_code == 101) {
+    http_parser_pause(&context->parser, 1);
+  }
   return 0;
 }
 
@@ -260,6 +268,7 @@ _http_parser_parse(mrb_state *mrb, mrb_value self, int type)
   size_t len;
   char* eol;
   size_t done;
+  enum http_errno eno;
 
   value_context = mrb_iv_get(mrb, self, mrb_intern_cstr(mrb, "context"));
   Data_Get_Struct(mrb, value_context, &http_parser_context_type, context);
@@ -267,7 +276,7 @@ _http_parser_parse(mrb_state *mrb, mrb_value self, int type)
     mrb_raise(mrb, E_ARGUMENT_ERROR, "invalid argument");
   }
 
-  mrb_get_args(mrb, "|&o", &b, &arg_data);
+  mrb_get_args(mrb, "|&S!", &b, &arg_data);
   if (mrb_nil_p(arg_data)) {
     mrb_raise(mrb, E_ARGUMENT_ERROR, "invalid argument");
   }
@@ -303,7 +312,7 @@ _http_parser_parse(mrb_state *mrb, mrb_value self, int type)
   }
 
 RETRY:
-  if (len > 10 && (!strncmp(data+9, "200 Connection established\r\n", 28) ||
+  if (type == HTTP_RESPONSE && len > 10 && (!strncmp(data+9, "200 Connection established\r\n", 28) ||
       !strncmp(data+9, "100 Continue\r\n", 14) || *(data+9) == '3')) {
     char* next = strstr(data, "\r\n\r\n");
     if (next) {
@@ -314,10 +323,12 @@ RETRY:
   }
 
   done = http_parser_execute(&context->parser, &context->settings, data, len);
-  if (done < len) {
+  eno = HTTP_PARSER_ERRNO(&context->parser);
+  /* HPE_PAUSED: on_message_complete has stopped the parser at the end of the
+     message. The data after a message that changes the protocol is its body. */
+  if (done < len && (eno != HPE_PAUSED || context->parser.upgrade)) {
     OBJECT_SET(mrb, context->instance, "body", mrb_str_new(mrb, data + done, len - done));
-    int eno = HTTP_PARSER_ERRNO(&context->parser);
-    if (eno != HPE_OK) {
+    if (eno != HPE_OK && eno != HPE_PAUSED) {
       mrb_raise(mrb, E_ARGUMENT_ERROR, http_errno_name(eno));
     }
     http_parser_execute(&context->parser, &context->settings, NULL, 0);
@@ -358,7 +369,7 @@ mrb_http_parser_execute(mrb_state *mrb, mrb_value self)
     mrb_raise(mrb, E_ARGUMENT_ERROR, "invalid argument");
   }
 
-  mrb_get_args(mrb, "o", &arg_data);
+  mrb_get_args(mrb, "S!", &arg_data);
   if (mrb_nil_p(arg_data)) {
     mrb_raise(mrb, E_ARGUMENT_ERROR, "invalid argument");
   }
