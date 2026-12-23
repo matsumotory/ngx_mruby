@@ -153,7 +153,7 @@ function checkHome(tree, lang, { release, prerelease, developing, dist, repo }, 
 
   // The links
   const want = [
-    '#agent', '#docker', `${prefix}/guides/agent-proxy/`, `${prefix}/guides/proxy-examples/`, `${prefix}/guides/mcp-tool-authorization/`,
+    '#agent', '#docker', ...(lang === 'ja' ? ['1-モデル名で転送先を選ぶ', '3-使用量をキーに加算する'] : ['1-route-by-model-name', '3-charge-usage-to-the-key']).map((id) => `${prefix}/guides/proxy-examples/#${id}`), `${prefix}/guides/mcp-tool-authorization/`,
     `${prefix}/guides/agent-proxy/#${lang === 'ja' ? 'リクエストを送る' : 'send-a-request'}`,
   ];
   const hrefs = linksIn(home).map((a) => String(a.properties.href));

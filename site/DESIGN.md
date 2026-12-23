@@ -281,7 +281,9 @@ From the top, in this order and nothing else:
    ring in order and leave for two places, and one is refused.
 5. Three scenes, the same picture from nearer: the model decides the
    destination, the budget of tokens stops the next request, the allowed
-   tools pass. The heading of a scene is its link to the guide.
+   tools pass. The heading of a scene is its link to the guide, to the
+   section that has the configuration of the scene where the guide has
+   several.
 6. The prompt in a box, with the button of the first screen again. The
    lines of the pictures end in this box.
 7. The command, and the link to the next step, sending a request.
@@ -322,7 +324,9 @@ other words away; it does not raise a limit. The rules behind the numbers:
 - What is shown is true of the newest pre-release. A planned use, or a
   capability that is only on `next`, is not drawn.
 - What a reader copies is on the page in full, so that nobody copies text
-  unseen.
+  unseen, and it works when it is selected and copied by hand: a line of
+  the command ends with `&&`, because a shell stops at a line that starts
+  with it.
 - The description of each picture for screen readers (`aria-label`), and
   the description for search, say the same as the picture, and do not count.
 
@@ -370,8 +374,10 @@ came to be, so it always ends in the still picture.
   arrive or turn back.
 - The scenes, and the lines above the prompt, follow the scroll position in
   both directions, without a clock (`animation-timeline`). A scene is
-  finished before it stands in the middle of the screen. A browser without
-  scroll timelines shows the still picture.
+  finished before it stands in the middle of the screen, and all of them at
+  the end of the page. A browser without scroll timelines shows the still
+  pictures, and so does a window over 1,350px high, where the page ends
+  before the last pictures come to the middle of the screen.
 
 Only lines and shapes inside the pictures move, never words of the page,
 buttons or the layout. `transform`, `opacity` and the dash of a line are
@@ -399,13 +405,15 @@ the wide one scaled down, and a word grows where its drawing shrinks.
 
 The checks let this exception pass and nothing more. `check-css.mjs` allows
 scroll timelines only in the rules of the scenes, on screens without
-reduced motion, for the three properties, without a duration or a repeat.
-`check-styles.mjs` fails on a gradient, a filter or a running animation
-anywhere else. `check-home.mjs` fails on SVG animation elements, which would
+reduced motion, for the three properties, without a duration or a repeat,
+and an SVG gradient only in a drawing of the home page, on every page of
+the build. `check-styles.mjs` fails on a gradient, a filter or a running
+animation anywhere else on the pages that it measures. `check-home.mjs` fails on SVG animation elements, which would
 run outside these rules. `check-home-interaction.mjs` loads the page in both
 engines: what a clock moves is in the first picture, runs once and ends
 within five seconds in the picture of the HTML; every scene is finished in
-the middle of the screen; reduced motion, print and a page without
+the middle of the screen, and at the end of the page also in windows up to
+3,840 by 2,000px; reduced motion, print and a page without
 JavaScript show the still pictures; and the words are 14px or more and
 inside their places, also at 320, 375, 768 and 1,024px.
 

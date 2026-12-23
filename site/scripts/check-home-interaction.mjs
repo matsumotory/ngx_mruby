@@ -8,6 +8,7 @@
 // scroll position; reduced motion, print and a page without JavaScript show
 // the finished pictures.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium, webkit } from 'playwright';
@@ -19,6 +20,8 @@ const site = path.resolve(new URL('..', import.meta.url).pathname);
 const server = await serve(path.join(site, 'dist'));
 const routes = ['/', '/ja/'];
 const COMMAND = 'git clone --branch next https://github.com/matsumotory/ngx_mruby.git && cd ngx_mruby/examples/agent-proxy && docker compose up --build --wait';
+// The command as a reader who copies it by hand gets it, with its line breaks
+const COMMAND_BY_HAND = COMMAND.replaceAll('&& ', '&&\n');
 // site/DESIGN.md, "The home page": the longest page, and the least share of
 // the first screen and of the page that the pictures take
 const HEIGHT = { pc: 2900, phone: 3300 };
@@ -27,6 +30,15 @@ const MOTION_END = 5000;
 // The words of the pictures, and nothing else, are measured at these widths
 // as well: a small phone, a phone, and a tablet in both directions.
 const WIDTHS = [320, 375, 768, 1024];
+// The end of the page in windows from the highest one with motion
+// (src/home-page/motion.css) to very high ones
+const TALL = [[1440, 1350], [2560, 1350], [1200, 1920], [2560, 1440], [3840, 2000]];
+
+// The sections of the configuration examples that the first two scenes open
+const SECTIONS = {
+  '/': ['1-route-by-model-name', '3-charge-usage-to-the-key'],
+  '/ja/': ['1-モデル名で転送先を選ぶ', '3-使用量をキーに加算する'],
+};
 
 const codeText = (pre) => pre.locator('.ec-line').allTextContents().then((lines) => lines.map((line) => line.replace(/\n$/, '')).join('\n'));
 
@@ -155,6 +167,27 @@ async function checkMotion(page, reduced) {
   await page.evaluate(() => scrollTo(0, 0));
 }
 
+// At the end of the page, every picture is finished: in a high window the
+// page ends before its last pictures come to the middle of the screen.
+async function checkEnd(page) {
+  const { moving, open } = await page.evaluate(async () => {
+    scrollTo(0, document.documentElement.scrollHeight);
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const all = document.getAnimations().filter((a) => !(a.timeline instanceof DocumentTimeline) && a.effect.target.checkVisibility());
+    return { moving: all.length, open: all.filter((a) => a.effect.getComputedTiming().progress !== 1).map((a) => `${a.effect.target.closest('section').className} ${a.effect.target.getAttribute('class')}`) };
+  });
+  assert.deepEqual(open, [], 'every picture is finished at the end of the page');
+  return moving;
+}
+
+// The command as text that the reader selects, in the words and the lines
+// that the browser copies. A shell must read it to its end.
+async function checkCommandByHand(page) {
+  const text = (await page.evaluate(() => getSelection().toString())).trimEnd();
+  assert.equal(text, COMMAND_BY_HAND, 'the command copied by hand keeps its line breaks');
+  execFileSync('sh', ['-n'], { input: text });
+}
+
 // The places of everything that a press must not move, in the document
 const places = (page) => page.evaluate(() => JSON.stringify([document.documentElement.scrollHeight, ...[...document.querySelectorAll('.home .button, .home-command button, .home-box, .scene, .art')].filter((el) => el.checkVisibility()).map((el) => { const r = el.getBoundingClientRect(); return [r.left, r.top + scrollY, r.width, r.height].map(Math.round); })]));
 
@@ -196,6 +229,13 @@ async function checkCopy(page, engine) {
     }
   }
   await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
+  // The command, selected and copied with the keys of the browser
+  await page.evaluate(() => getSelection().selectAllChildren(document.getElementById('home-command')));
+  await checkCommandByHand(page);
+  if (engine === chromium) {
+    await page.keyboard.press('ControlOrMeta+c');
+    await read(COMMAND_BY_HAND);
+  }
   // A browser that refuses the clipboard: the text itself, selected
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('refused')) } }));
   const before = await places(page);
@@ -205,7 +245,8 @@ async function checkCopy(page, engine) {
     await page.waitForFunction((el) => el.dataset.state === 'failed', await button.elementHandle());
     if (i < 2) assert.equal((await button.textContent()).trim(), failed, 'the pressed button says that it failed');
     assert.equal(await status.textContent(), await status.getAttribute('data-select'));
-    assert.equal(await page.evaluate(() => getSelection().toString().replace(/\s/g, '')), (i === 2 ? COMMAND : prompt).replace(/\s/g, ''), 'the text to copy by hand is selected');
+    if (i === 2) await checkCommandByHand(page);
+    else assert.equal((await page.evaluate(() => getSelection().toString())).trim(), prompt, 'the text to copy by hand is selected');
     assert.equal(await places(page), before, 'a failure moves nothing');
     await page.mouse.click(2, 2);
     assert.equal(await button.getAttribute('data-state'), null, 'a click elsewhere ends the failure');
@@ -214,11 +255,11 @@ async function checkCopy(page, engine) {
 }
 
 async function checkGuide(page, route, copy, scripts = true) {
-  const href = `${route === '/ja/' ? '/ja' : ''}/guides/proxy-examples/`;
+  const href = `${route === '/ja/' ? '/ja' : ''}/guides/proxy-examples/#${SECTIONS[route][1]}`;
   const link = page.locator(`.scene-budget h2 a[href="${href}"]`);
   await link.focus();
   await page.keyboard.press('Enter');
-  await page.waitForURL(server.url + href);
+  await page.waitForURL(new URL(href, server.url).href);
   const content = page.locator('.site-markdown-content');
   const blocks = content.locator('pre');
   const expected = ['route', 'usage', 'budget'].flatMap(id => [examples[id].nginx.code.trimEnd(), examples[id].ruby.code.trimEnd()]);
@@ -276,8 +317,8 @@ async function followLinks(page, route) {
   await page.waitForURL(homeUrl + '#docker');
   assert.ok(await page.locator('.home-command').evaluate(inView), 'the second button brings the command into view below the header');
   const destinations = [
-    ['.scene-route h2', `${prefix}/guides/agent-proxy/`],
-    ['.scene-budget h2', `${prefix}/guides/proxy-examples/`],
+    ['.scene-route h2', `${prefix}/guides/proxy-examples/#${SECTIONS[route][0]}`],
+    ['.scene-budget h2', `${prefix}/guides/proxy-examples/#${SECTIONS[route][1]}`],
     ['.scene-tools h2', `${prefix}/guides/mcp-tool-authorization/`],
     ['.home-docker', `${prefix}/guides/agent-proxy/#${prefix ? 'リクエストを送る' : 'send-a-request'}`],
     ['.site-header', `${prefix}/docs/`],
@@ -287,8 +328,8 @@ async function followLinks(page, route) {
     await page.goto(homeUrl);
     await page.locator(`${from} a[href="${href}"]`).click();
     await page.waitForURL(new URL(href, server.url).href);
-    if (href.includes('#')) {
-      assert.ok(await page.locator('h3:target').evaluate(inView), 'the request step is in view');
+    if (href.includes('#')) assert.ok(await page.locator(':is(h2, h3):target').evaluate(inView), `${href}: the section is in view`);
+    if (from === '.home-docker') {
       const request = page.locator('.site-markdown-content pre').nth(1);
       assert.match(await codeText(request), /^curl -K team\.conf [^\n]+\ndocker compose logs /);
     }
@@ -299,6 +340,8 @@ async function followLinks(page, route) {
 // Without JavaScript a link to the box with the prompt takes the place of
 // the first button, and nothing asks for a press that would do nothing.
 async function checkNoScript(page) {
+  await page.evaluate(() => getSelection().selectAllChildren(document.getElementById('home-command')));
+  await checkCommandByHand(page);
   assert.equal(await page.locator('.home button:visible').count(), 0, 'no copy button without JavaScript');
   const link = page.locator('.home-actions .copy-link');
   assert.ok(await link.isVisible());
@@ -388,6 +431,20 @@ try {
             await page.close();
           }
         }
+        // The height of the window decides, not the language or the theme.
+        if (route === routes[0]) for (const [width, height] of TALL) {
+          const page = await browser.newPage({ viewport: { width, height } });
+          try {
+            await page.goto(server.url + route);
+            await page.evaluate(() => document.fonts.ready);
+            const moving = await checkEnd(page);
+            if (await page.evaluate(() => CSS.supports('animation-timeline: view()'))) assert.equal(moving > 0, height <= 1350, `the scenes move in a window of ${height} px (${moving} animations), and only up to 1350 px`);
+          } catch (error) {
+            await failed(`${engine.name()} ${route} ${width}x${height}, the end of the page`, page, error);
+          } finally {
+            await page.close();
+          }
+        }
         if (route === routes[0]) {
           const context = await browser.newContext({ viewport });
           const page = await context.newPage();
@@ -423,4 +480,4 @@ try {
 } finally {
   await server.close();
 }
-console.log(`check-home-interaction: ${states} Chromium/WebKit states and ${noScriptStates} without JavaScript; shared edges, words of 14px or more inside their places in the pictures (also at ${WIDTHS.join(', ')} px), the first screen and the height of the page; the motion runs once within ${MOTION_END} ms, only in the first picture, and ends in the picture of the HTML; the three copy buttons work with the mouse and the keyboard, at 100% and 200% text and with a refused clipboard, and move nothing; six source snippets of the linked guide fit and copy exactly; every link of the page leads to its entry; the development notice shares the edges of the not-found content (${notFound} pattern(s))`);
+console.log(`check-home-interaction: ${states} Chromium/WebKit states and ${noScriptStates} without JavaScript; shared edges, words of 14px or more inside their places in the pictures (also at ${WIDTHS.join(', ')} px), the first screen and the height of the page; the motion runs once within ${MOTION_END} ms, only in the first picture, and ends in the picture of the HTML; every picture is finished at the end of the page in windows up to ${Math.max(...TALL.map(([, height]) => height))} px high; the three copy buttons work with the mouse and the keyboard, at 100% and 200% text and with a refused clipboard, and move nothing; a shell reads the command that a reader selects; six source snippets of the linked guide fit and copy exactly; every link of the page leads to its entry; the development notice shares the edges of the not-found content (${notFound} pattern(s))`);

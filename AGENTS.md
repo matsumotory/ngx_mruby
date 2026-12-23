@@ -1390,7 +1390,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
   - `node scripts/check-css.mjs`: built colors come from the tokens or
     Expressive Code's stylesheet, and site sources use hex colors only in
     `tokens.css`. The check covers word breaking and wrapping, permitted
-    transition properties and durations, and the animations of the scenes
+    transition properties and durations, the SVG gradients, which only the
+    pictures of the home page may have, and the animations of the scenes
     of the home page, which follow the scroll position, move three
     properties only and stop under reduced motion. It rejects terminal
     frames and external fonts.
@@ -1519,10 +1520,12 @@ npm run preview           # serves dist/ at http://localhost:4321/
     pictures; the motion (once
     after the load and within five seconds in the first picture, with the
     scroll position in the scenes, none under reduced motion, in print and
-    without JavaScript), which ends in the picture of the HTML; the three
+    without JavaScript), which ends in the picture of the HTML and is
+    finished at the end of the page also in high windows; the three
     copy buttons with the mouse and the keyboard, at 100% and 200% text and
-    with a refused clipboard, which move nothing; and every link of the
-    page. It then checks the six snippets of the configuration examples
+    with a refused clipboard, which move nothing; the command as a reader
+    selects it, with its line breaks, which a shell must read; and every
+    link of the page. It then checks the six snippets of the configuration examples
     guide, with the real clipboard in Chromium.
   - `node scripts/check-focus.mjs`: tabbing through each page in Chromium
     and WebKit (Option-Tab there), every focused element has a focus ring

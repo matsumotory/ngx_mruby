@@ -11,6 +11,8 @@ export const HOME = {
     copy: '導入プロンプトをコピー', copied: 'コピーしました', failed: 'コピー失敗', select: 'コピーできません。選んだ文を写してください',
     docker: 'Dockerで試す', copyCommand: 'コマンドをコピー',
     next: '次はリクエストを送る', nextAnchor: 'リクエストを送る',
+    // The section of a guide that the heading of each scene opens.
+    guides: { route: '/guides/proxy-examples/#1-モデル名で転送先を選ぶ', budget: '/guides/proxy-examples/#3-使用量をキーに加算する', tools: '/guides/mcp-tool-authorization/' },
     scenes: { route: ['モデルで', '振り分ける'], budget: ['トークンの', '予算で止める'], tools: ['MCPのツールを', '選んで通す'] },
     app: 'AIアプリ', agent: 'エージェント', model: 'モデルAPI', mcp: 'MCP',
     // What each picture shows, for a screen reader.
@@ -25,6 +27,7 @@ export const HOME = {
     copy: 'Copy setup prompt', copied: 'Copied', failed: 'Failed', select: 'Could not copy. Copy the selected text.',
     docker: 'Try with Docker', copyCommand: 'Copy command',
     next: 'Next: send a request', nextAnchor: 'send-a-request',
+    guides: { route: '/guides/proxy-examples/#1-route-by-model-name', budget: '/guides/proxy-examples/#3-charge-usage-to-the-key', tools: '/guides/mcp-tool-authorization/' },
     scenes: { route: ['Route', 'by model'], budget: ['Stop at the', 'token budget'], tools: ['Choose which', 'MCP tools pass'] },
     app: 'AI app', agent: 'Agent', model: 'Model API', mcp: 'MCP',
     hero: 'Requests from many AI apps and agents enter nginx in a tangle. Inside, they pass the red ring, Ruby, and leave in order for two places, the model API and MCP. One request that may not pass returns to the agent with 403.',
@@ -34,12 +37,11 @@ export const HOME = {
   },
 };
 
-// The pages that the headings of the three scenes open.
-export const SCENE_PAGES = { route: '/guides/agent-proxy/', budget: '/guides/proxy-examples/', tools: '/guides/mcp-tool-authorization/' };
-
-// One command, on three lines that a shell reads as one.
+// One command, on three lines. The && ends a line, because a reader who
+// copies the text by hand gets the line breaks, and a shell reads on after
+// a line that ends with && but not before one that starts with it.
 export const COMMAND = [
-  'git clone --branch next https://github.com/matsumotory/ngx_mruby.git',
-  '&& cd ngx_mruby/examples/agent-proxy',
-  '&& docker compose up --build --wait',
+  'git clone --branch next https://github.com/matsumotory/ngx_mruby.git &&',
+  'cd ngx_mruby/examples/agent-proxy &&',
+  'docker compose up --build --wait',
 ];

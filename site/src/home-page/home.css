@@ -332,7 +332,7 @@
   padding-inline-start: 2ch;
   text-indent: -2ch;
 }
-.home-command .option {
+.home-command .unbroken {
   white-space: nowrap;
 }
 .home-command button {
@@ -409,7 +409,9 @@ html:has(.home) .site-footer {
   .art .pile path {
     stroke-width: 9.5;
   }
-  .art .tokens {
+  /* path.tokens, because .art .tokens is weaker than the rule above that
+     sets the width of .tokens and .pile path together. */
+  .art path.tokens {
     stroke-width: 9;
     stroke-dasharray: 0 16;
   }

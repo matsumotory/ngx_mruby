@@ -4,7 +4,7 @@
 // words are in src/home-page/text.mjs, the pictures in src/home-page/art.mjs. The
 // status of the versions is the band above (Banner.astro).
 import { hero, route, budget, tools, gather } from '../home-page/art.mjs';
-import { COMMAND, HOME, SCENE_PAGES } from '../home-page/text.mjs';
+import { COMMAND, HOME } from '../home-page/text.mjs';
 import geom from '../home-page/geom.js?raw';
 import play from '../home-page/play.js?raw';
 import '../home-page/home.css';
@@ -14,7 +14,7 @@ const lang = Astro.props.lang === 'ja' ? 'ja' : 'en';
 const t = HOME[lang];
 const prefix = lang === 'ja' ? '/ja' : '';
 const both = (draw) => draw(t, 0) + draw(t, 1);
-const scenes = [['route', route], ['budget', budget], ['tools', tools]].map(([name, draw]) => ({ name, title: t.scenes[name], href: prefix + SCENE_PAGES[name], art: both(draw) }));
+const scenes = [['route', route], ['budget', budget], ['tools', tools]].map(([name, draw]) => ({ name, title: t.scenes[name], href: prefix + t.guides[name], art: both(draw) }));
 // The two files as one block without their comments and indentation. The
 // gzip of the page does the rest.
 const motion = `{\n${[geom, play].join('\n').split('\n').map((line) => line.trim()).filter((line) => line && !line.startsWith('//') && !line.startsWith('export ')).join('\n')}\n}`;
@@ -62,7 +62,7 @@ const ICONS = icon('copy', '<rect x="9" y="9" width="11" height="11" rx="2"/><pa
   <section class="home-docker home-wrap" id="docker" aria-labelledby="docker-title">
     <h2 class="sr-only" id="docker-title">{t.docker}</h2>
     <div class="home-command">
-      <code id="home-command" tabindex="-1">{COMMAND.map((line, i) => <span class="command-line">{i > 0 && ' '}{line.split(/(--\w+)/).map((part) => part.startsWith('--') ? <span class="option">{part}</span> : part.split(/(?<=\/)(?=\w)/).map((piece, j) => <>{j > 0 && <wbr />}{piece}</>))}</span>)}</code>
+      <code id="home-command" tabindex="-1">{COMMAND.map((line, i) => <span class="command-line">{i > 0 && ' '}{line.split(/(--\w+)/).map((part) => part.startsWith('--') ? <span class="unbroken">{part}</span> : part.split(/(?<=\/)(?=\w)/).map((piece, j) => <>{j > 0 && <wbr />}{piece.endsWith('&&') ? <span class="unbroken">{piece}</span> : piece}</>))}</span>)}</code>
       <button type="button" data-copy="home-command" aria-label={t.copyCommand}>
         <Fragment set:html={ICONS} />
       </button>

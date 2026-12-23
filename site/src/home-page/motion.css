@@ -2,11 +2,13 @@
  * The motion of the three scenes and of the lines above the prompt
  * (site/DESIGN.md, "The pictures of the home page"). It has no clock: the
  * position of the page moves it, both ways. A browser without scroll
- * timelines, a printed page and reduced motion show the finished pictures.
+ * timelines, a printed page and reduced motion show the finished pictures,
+ * and so does a window over 1350px high: the page ends there before the
+ * last pictures come far enough up to be finished (above 1393px).
  * check-css.mjs lets no other stylesheet use a timeline, and here only
  * transform, opacity and stroke-dashoffset.
  */
-@media screen and (prefers-reduced-motion: no-preference) {
+@media screen and (prefers-reduced-motion: no-preference) and (max-height: 1350px) {
   @supports (animation-timeline: view()) {
     .scene,
     .home-agent {
