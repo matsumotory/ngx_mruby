@@ -19,6 +19,12 @@ PORT = 18300
 UPSTREAM_PORT = 18319
 
 ANSWERS = {
+  '/ok' => "HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\nupstream!",
+  '/chunked' => "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n9\r\nupstream!\r\n0\r\n\r\n",
+  '/not_found' => "HTTP/1.1 404 Nothing Here\r\nContent-Length: 9\r\n\r\nupstream!",
+  '/no_content' => "HTTP/1.1 204 No Content\r\n\r\n",
+  '/not_modified' => "HTTP/1.1 304 Not Modified\r\nETag: \"x\"\r\n\r\n",
+  '/not_modified_length' => "HTTP/1.1 304 Not Modified\r\nETag: \"x\"\r\nContent-Length: 9\r\n\r\n"
 }.freeze
 
 def now
