@@ -5,6 +5,7 @@
 // scripts/check-page-actions.mjs compares the built pages and the clipboard
 // with this file. The prompts say what to read, ask the reader for the goal,
 // and ask the agent to show its work before it runs or changes anything.
+import { namesMoveTarget } from './release-notes.mjs';
 import { SITE_URL } from './site.mjs';
 
 // The task that a page serves, by route without the /ja/ prefix. A page of
@@ -95,16 +96,16 @@ const PROMPTS = {
 export const PAGE_ACTION_LABELS = {
   en: {
     prompt: 'Copy prompt', page: 'Copy page', claude: 'Open in Claude Code', codex: 'Open in Codex',
-    copied: 'Copied', failed: 'Could not copy. Copy the selected text.',
+    copying: 'Copying', copied: 'Copied', failed: 'Failed', select: 'Could not copy. Copy the selected text.',
   },
   ja: {
     prompt: 'プロンプトをコピー', page: 'ページをコピー', claude: 'Claude Codeで開く', codex: 'Codexで開く',
-    copied: 'コピーしました', failed: 'コピーできません。選んだ文を写してください',
+    copying: 'コピー中', copied: 'コピーしました', failed: 'コピー失敗', select: 'コピーできません。選んだ文を写してください',
   },
 };
 
-// The two forms that put a text into the input box of an agent without
-// sending it, each documented by its maker (read on 2026-12-24):
+// The two forms that put a text into the input box of an agent, each
+// documented by its maker (read on 2026-12-24):
 // - claude://code/new?q= : https://support.claude.com/en/articles/14729294-open-claude-desktop-with-a-link
 // - codex://new?prompt= : https://learn.chatgpt.com/docs/reference/commands
 // https://claude.ai/code?prompt= is documented as well, but opens a cloud
@@ -115,8 +116,9 @@ export const codexLink = (text) => `codex://new?prompt=${encodeURIComponent(text
 
 // lang: the language of the page's interface. route: the route of the page
 // of the manifest that the built page shows (the English page on a page
-// under /ja/ without a Japanese source). base: '' or '/v2'.
-export function pageActions({ lang, route, base }) {
+// under /ja/ without a Japanese source). base: '' or '/v2'. tags: the git
+// tags of the repository.
+export function pageActions({ lang, route, base, tags }) {
   const markdown = `${base}/markdown/${route || 'index'}.md`;
   const locale = lang === 'ja' ? '/ja' : '';
   const kind = promptKind(route);
@@ -124,7 +126,7 @@ export function pageActions({ lang, route, base }) {
     page: SITE_URL + markdown,
     index: `${SITE_URL}${base}${locale}/llms.txt`,
     v2Index: base ? null : `${SITE_URL}/v2${locale}/llms.txt`,
-    named: !/^(ja\/)?releases$/.test(route),
+    named: namesMoveTarget(route, base ? tags.filter((tag) => tag.startsWith('v2.')) : tags),
   });
   const marked = lines.join('\n');
   const text = marked.replaceAll('|', '');

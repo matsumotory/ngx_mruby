@@ -1382,7 +1382,9 @@ npm run preview           # serves dist/ at http://localhost:4321/
     page of both versions and languages that has a Markdown source has the
     row under its title, with the request of `scripts/lib/page-actions.mjs`
     and links to its own Markdown, and every URL in the request is a file of
-    the built site; the home pages and `404.html` have none. `--browser` is
+    the built site; the home pages and `404.html` have none. Only the notes
+    of the newest stable release and of v3.0.0 before its tag, and the guide
+    for the move to v3, ask to move to "this version". `--browser` is
     among the browser checks below;
   - `node scripts/check-samples.mjs [--repo DIR] [--dist DIR]`: every
     sample block of the pages names a case of `test/t/cases/` and files
@@ -1492,7 +1494,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
     Chromium, the buttons under the title put exactly the request and the
     bytes of the page's Markdown on the clipboard; on five pages in both
     patterns, the keyboard, the layout at 100% and 200% text, a refused
-    clipboard and the page without JavaScript;
+    clipboard, a slow or missing Markdown file, the printed page and the
+    page without JavaScript;
   - `node scripts/check-language-links.mjs`: every language link leads to
     the same path in the other language and answers 200, and `/` with
     `Accept-Language: ja` answers in English without a redirect;

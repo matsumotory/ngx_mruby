@@ -12,6 +12,9 @@
 // - the prompt on the page is the text of scripts/lib/page-actions.mjs, and
 //   every URL in it is a file of the built site, of the same version except
 //   the pointer from v3 to the index of v2;
+// - of the release notes, only those of the newest stable release in the git
+//   tags, those of v3.0.0 until it has its tag and the guide for the move to
+//   v3 ask to move to "this version"; the others ask for a newer one;
 // - the links that open an agent carry the same text, in the documented
 //   forms and under the documented length.
 //
@@ -21,15 +24,18 @@
 // - on PAGES, in the two patterns of lib/patterns.mjs, by keyboard: the
 //   buttons take Enter and Space, the copied text shows over the page
 //   without moving anything, also at 200% text, Escape closes it, and it
-//   closes when the focus goes on; when the browser refuses the clipboard,
-//   the text shows selected; without JavaScript, the link to the Markdown
-//   stands in place of the buttons.
+//   closes when the focus goes on; when the browser refuses the clipboard
+//   or the Markdown is missing, the text or its URL shows selected and the
+//   button says so in the same box; a prompt copied while the Markdown is
+//   on its way stays on the clipboard; the row is not printed; without
+//   JavaScript, the link to the Markdown stands in place of the buttons.
 import fs from 'node:fs';
 import path from 'node:path';
 import { elements, hasClass, readHtml, textContent } from './lib/html.mjs';
 import { PAGE_ACTION_LABELS, pageActions } from './lib/page-actions.mjs';
 import { PHONE, patternsFor } from './lib/patterns.mjs';
-import { distDir, finish, htmlFiles, loadManifest, manifestFile, pageOfRoute, routeOfFile, SITE_URL, v2ManifestFile } from './lib/site.mjs';
+import { newestFirst, repoTags } from './lib/release-notes.mjs';
+import { distDir, finish, htmlFiles, loadManifest, manifestFile, pageOfRoute, repoDir, routeOfFile, SITE_URL, v2ManifestFile } from './lib/site.mjs';
 
 let dist = distDir;
 let browserCheck = false;
@@ -46,7 +52,16 @@ const PAGES = ['/ja/guides/routing/', '/guides/install/', '/ja/reference/directi
 // The shorter of the documented limits of the two forms.
 const MAX_PROMPT = 14000;
 
-const manifests = { '': loadManifest(manifestFile), '/v2': loadManifest(v2ManifestFile).pages };
+const v2 = loadManifest(v2ManifestFile);
+const manifests = { '': loadManifest(manifestFile), '/v2': v2.pages };
+const tags = { '': repoTags(repoDir), '/v2': repoTags(v2.tree) };
+// The versions that a release note may ask to move to, from the tags alone
+const newest = (base, pattern) => tags[base].filter((tag) => pattern.test(tag)).sort(newestFirst)[0];
+const moveTargets = {
+  '': ['migration', newest('', /^v\d+\.\d+\.\d+$/), ...(tags[''].includes('v3.0.0') ? [] : ['v3.0.0'])],
+  '/v2': [newest('/v2', /^v2\.\d+\.\d+$/)],
+};
+const moves = [];
 const problems = [];
 const rows = [];
 for (const file of htmlFiles(dist, { v2: true })) {
@@ -66,7 +81,7 @@ for (const file of htmlFiles(dist, { v2: true })) {
   const [row] = found;
   const fail = (what) => problems.push(`${file}: ${what}`);
   const lang = /^ja(\/|$)/.test(route) ? 'ja' : 'en';
-  const want = pageActions({ lang, route: page.route, base });
+  const want = pageActions({ lang, route: page.route, base, tags: tags[base] });
   const labels = PAGE_ACTION_LABELS[lang];
   const siblings = all.find((el) => el.children.includes(row)).children.filter((el) => el.type === 'element');
   if (siblings[siblings.indexOf(row) - 1]?.properties.id !== '_top') fail('the row does not follow the page title');
@@ -92,15 +107,22 @@ for (const file of htmlFiles(dist, { v2: true })) {
     if (origin !== SITE_URL || !fs.existsSync(path.join(dist, pathname))) fail(`the prompt names ${url}, not a file of the built site`);
     if (base ? !pathname.startsWith('/v2/') : pathname.startsWith('/v2/') && !pathname.endsWith('/llms.txt')) fail(`the prompt of ${base || 'v3'} names ${url} of the other version`);
   }
+  if (want.kind === 'upgrade') {
+    const note = page.route.replace(/^(ja\/)?releases\/?/, '');
+    const target = moveTargets[base].includes(note);
+    const [asked, other] = [/ to this version\.|をこの版へ/, / to a newer version\.|を新しい版へ/].map((re) => re.test(prompt));
+    if (asked !== target || other === target) fail(`the prompt of the release notes asks to move to ${asked ? 'this' : 'a newer'} version; the tags say ${target ? 'this' : 'a newer'} version`);
+    if (asked) moves.push(`${base}/${page.route}`);
+  }
   const open = inside.filter((el) => hasClass(el, 'action-open')).map((el) => [textContent(el), el.properties.href]);
   for (const [i, [label, prefix]] of [[labels.claude, 'claude://code/new?q='], [labels.codex, 'codex://new?prompt=']].entries()) {
     const [text, href] = open[i] ?? [];
     if (text !== label || !href?.startsWith(prefix) || decodeURIComponent(href.slice(prefix.length)) !== want.text || /[\s"]/.test(href)) fail(`the link "${label}" does not carry the prompt as ${prefix}`);
   }
-  rows.push({ url: `/${file.slice(0, -'index.html'.length)}`, lang, kind: want.kind, prompt: want.text, file: path.join(dist, markdown) });
+  rows.push({ url: `/${file.slice(0, -'index.html'.length)}`, lang, kind: want.kind, prompt: want.text, markdown, file: path.join(dist, markdown) });
 }
 const kinds = Object.entries(Object.groupBy(rows, (r) => r.kind)).map(([kind, list]) => `${list.length} ${kind}`).join(', ');
-const staticSummary = `${rows.length} pages of both versions and languages hand over their own Markdown (${kinds})`;
+const staticSummary = `${rows.length} pages of both versions and languages hand over their own Markdown (${kinds}); ${moves.length} ask to move to their version (${moves.filter((m) => !m.includes('/ja/')).join(' ')}, and in Japanese)`;
 if (!browserCheck || problems.length) finish('check-page-actions', problems, staticSummary);
 else {
   const { chromium, webkit } = await import('playwright');
@@ -134,6 +156,11 @@ else {
         return [x + scrollX, y + scrollY, width, height].map((v) => Math.round(v * 2) / 2).join(' ');
       }).join(', '),
     });
+    const buttonLabel = (name) => {
+      const button = document.querySelector(`.${name}`);
+      const [box, label] = [button, button.querySelector('span')].map((el) => el.getBoundingClientRect());
+      return { text: button.textContent.trim(), fits: label.left >= box.left - 0.5 && label.right <= box.right + 0.5 && label.top >= box.top && label.bottom <= box.bottom };
+    };
     const shownText = () => {
       const el = document.querySelector('.action-text');
       if (el.hidden) return null;
@@ -210,22 +237,54 @@ else {
           const links = await tab.locator('.action-open').evaluateAll((els) => els.filter((el) => el.getClientRects().length).length);
           if (links !== (width === PHONE.width ? 0 : 2)) fail(`${links} links that open an agent are shown`);
           if (await tab.locator('.action-markdown').isVisible()) fail('the link of the page without JavaScript is shown with it');
+          await tab.emulateMedia({ media: 'print' });
+          if (await tab.locator('page-actions').isVisible()) fail('the row is printed');
           await context.close();
         }
-        // The browser refuses the clipboard
+        const labels = PAGE_ACTION_LABELS[row.lang];
+        const says = async (tab, name, want) => {
+          await tab.waitForFunction(([n, w]) => document.querySelector(`.${n}`).textContent.trim() === w, [name, want], { timeout: 5000 }).catch(() => fail(`${name} does not say "${want}"`));
+          if (!(await tab.evaluate(buttonLabel, name)).fits) fail(`"${want}" leaves the box of ${name}`);
+        };
+        // The browser refuses the clipboard, or the Markdown is missing
         const refused = await load({}, () => {
           for (const name of ['write', 'writeText']) Object.defineProperty(navigator.clipboard, name, { value: () => Promise.reject(new DOMException('refused', 'NotAllowedError')) });
         });
-        for (const [name, want] of [['action-prompt', row.prompt], ['action-page', text(row)]]) {
+        await refused.tab.evaluate(() => document.fonts.ready);
+        const before = JSON.stringify(await refused.tab.evaluate(geometry));
+        for (const [name, want, missing] of [['action-prompt', row.prompt], ['action-page', text(row)], ['action-page', server.url + row.markdown, true]]) {
+          const when = missing ? 'when the Markdown is missing' : 'when the clipboard is refused';
+          if (missing) await refused.tab.route('**/*.md', (route) => route.fulfill({ status: 404, body: '' }));
           await refused.tab.locator(`.${name}`).click();
-          await refused.tab.waitForFunction((want) => document.querySelector('page-actions [role="status"]').textContent === want, PAGE_ACTION_LABELS[row.lang].failed, { timeout: 5000 }).catch(() => fail(`${name}: no message when the clipboard is refused`));
+          await says(refused.tab, name, labels.failed);
+          if (await refused.tab.evaluate(() => document.querySelector('page-actions [role="status"]').textContent) !== labels.select) fail(`${name}: no message ${when}`);
           const shown = await refused.tab.evaluate(shownText);
-          if (shown?.text !== want || shown.selected.trim() !== want.trim()) fail(`${name}: the text is not shown selected when the clipboard is refused`);
+          if (shown?.text !== want || shown.selected.trim() !== want.trim()) fail(`${name}: the text is not shown selected ${when}`);
+          if (JSON.stringify(await refused.tab.evaluate(geometry)) !== before) fail(`${name}: the layout changes ${when}`);
           await refused.tab.keyboard.press('Escape');
           if (!await refused.tab.evaluate((n) => document.activeElement?.classList.contains(n), name)) fail(`${name}: Escape does not return the focus to the button`);
-          await refused.tab.evaluate(() => { document.querySelector('page-actions [role="status"]').textContent = ''; });
+          await says(refused.tab, name, name === 'action-page' ? labels.page : labels.prompt);
         }
         await refused.context.close();
+        // A prompt copied while the Markdown is on its way: the last press counts
+        const slow = await load(engine === chromium ? { permissions: ['clipboard-read', 'clipboard-write'] } : {});
+        let answered;
+        const answer = new Promise((resolve) => { answered = resolve; });
+        await slow.tab.route('**/*.md', async (route) => {
+          await new Promise((resolve) => { setTimeout(resolve, 1500); });
+          await route.continue().catch(() => {});
+          answered();
+        });
+        await slow.tab.locator('.action-page').click();
+        await says(slow.tab, 'action-page', labels.copying);
+        await slow.tab.locator('.action-prompt').click();
+        await says(slow.tab, 'action-prompt', labels.copied);
+        await says(slow.tab, 'action-page', labels.page);
+        await answer;
+        await slow.tab.waitForTimeout(300);
+        if ((await slow.tab.evaluate(buttonLabel, 'action-page')).text !== labels.page) fail('the page button confirms a copy that a later press replaced');
+        if (engine === chromium && await slow.tab.evaluate(() => navigator.clipboard.readText()) !== row.prompt) fail('a slow copy of the page replaces the prompt copied after it');
+        await slow.context.close();
         // Without JavaScript
         const plain = await load({ javaScriptEnabled: false });
         if (await plain.tab.locator('page-actions button:visible').count()) fail('a copy button is shown without JavaScript');
@@ -239,5 +298,5 @@ else {
   } finally {
     await server.close();
   }
-  finish('check-page-actions', problems, `${staticSummary}; both buttons of every page copy exactly their prompt and their Markdown file in Chromium; keyboard, layout at 100% and 200% text, a refused clipboard and no JavaScript on ${PAGES.length} pages in Chromium and WebKit`);
+  finish('check-page-actions', problems, `${staticSummary}; both buttons of every page copy exactly their prompt and their Markdown file in Chromium; keyboard, layout at 100% and 200% text, a refused clipboard, a slow and a missing Markdown file, print and no JavaScript on ${PAGES.length} pages in Chromium and WebKit`);
 }

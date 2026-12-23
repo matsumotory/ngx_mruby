@@ -471,8 +471,6 @@ the header control's single-line label must not affect the results. The
 mobile input leaves room for the cancel label in each language, including
 the focus outline.
 
-<a id="reading-the-planned-use-cases"></a>
-
 ### Handing a page to an agent
 
 Adopted on 2026-12-24. The documentation is long, and an agent reads it
@@ -498,14 +496,17 @@ From the left, the row holds:
 
 The row has no explanation and no heading. It uses the navigation size, 44px
 targets, 12px below the title and 36px above the text; the text controls
-are muted and underlined like links in prose. On success the pressed
-control says コピーしました (Copied) for two seconds in a box of the same
-size, and a status message says so to screen readers. Nothing else on the
-page moves, also at 200% text. Escape, a click elsewhere or moving the
-focus on closes the shown text. When the browser refuses the clipboard, the
-text itself is shown, selected, for the reader to copy. Without JavaScript
-the two copy controls give way to a link to the Markdown, before the first
-paint.
+are muted and underlined like links in prose. The pressed control says what
+happened in its own label, in a box of the same size, and a status message
+says it to screen readers: コピーしました (Copied) for two seconds, コピー中
+(Copying) when the Markdown takes longer than 0.4 seconds, and コピー失敗
+(Failed) while the text to copy by hand is shown. That text is the
+request or the Markdown, selected, when the browser refuses the clipboard,
+and the URL of the Markdown when the file cannot be fetched. Nothing else
+on the page moves, also at 200% text. The last press counts: it ends the
+request of an earlier one. Escape, a click elsewhere or moving the focus on
+closes the shown text. Without JavaScript the two copy controls give way to
+a link to the Markdown, before the first paint. The row is not printed.
 
 There are four requests, by the task that the page serves: run ngx_mruby,
 configure nginx, move to a version, and everything else
@@ -515,18 +516,30 @@ the decisions, and asks the agent to show its work before it runs or changes
 anything. What to ask for is in the request; the Markdown holds facts and
 steps only, never an instruction to the agent that reads it.
 
+The request to move asks for "this version" (この版) only on the notes of the
+newest stable release, on those of v3.0.0 until it has its tag, and on the
+guide for the move to v3. The other release notes ask for "a newer version"
+(新しい版), because a release that a newer one replaced can have a published
+vulnerability. On `/v2/` the newest release is that of v2. The build reads
+the git tags, so the wording follows a release (`namesMoveTarget` in
+`site/scripts/lib/release-notes.mjs`).
+
 Names of other companies' products are plain text, in the wording that
 says what the link does. No logo, no color or type of theirs, and nothing
 that reads as a partnership. A link that opens an app uses a form that its
-maker documents, and only when that documentation says that the text goes
-into the input box and is not sent; the comment in `page-actions.mjs` names
-the pages read.
+maker documents, and only when that documentation says that the link fills
+the input box, not that it sends the text; the comment in
+`page-actions.mjs` names the pages read.
 
 `check-page-actions.mjs` checks every page: the row, its request, its links
 and the files they name in the built HTML, and in Chromium the exact text
-that each button puts on the clipboard. On five pages, in both patterns, it
+that each button puts on the clipboard. It compares the release notes that
+say "this version" with the git tags. On five pages, in both patterns, it
 also checks the keyboard, the layout at 100% and 200% text, a refused
-clipboard and the page without JavaScript.
+clipboard, a Markdown file that is slow or missing, the printed page and
+the page without JavaScript.
+
+<a id="reading-the-planned-use-cases"></a>
 
 ### Documentation and planned use cases
 

@@ -7,18 +7,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { getSiteRoute } from '../route.mjs';
-import { BASE, pageOfRoute } from '../../scripts/lib/site.mjs';
 import { PAGE_ACTION_LABELS, pageActions } from '../../scripts/lib/page-actions.mjs';
+import { repoTags } from '../../scripts/lib/release-notes.mjs';
+import { BASE, pageOfRoute, repoDir } from '../../scripts/lib/site.mjs';
 
 const lang = getSiteRoute(Astro.locals).locale === 'ja' ? 'ja' : 'en';
 const route = Astro.url.pathname.slice(BASE.length).replace(/^\/|\/$/g, '');
 const { page } = pageOfRoute(JSON.parse(fs.readFileSync(path.join(process.cwd(), 'generated/pages.json'), 'utf8')), route);
-const actions = page && !page.home ? pageActions({ lang, route: page.route, base: BASE }) : null;
+const actions = page && !page.home ? pageActions({ lang, route: page.route, base: BASE, tags: repoTags(repoDir) }) : null;
 const t = PAGE_ACTION_LABELS[lang];
 ---
 
 {actions && (
-  <page-actions class="page-actions print:hidden" lang={lang} data-copied={t.copied} data-failed={t.failed} data-pagefind-ignore>
+  <page-actions class="page-actions print:hidden" lang={lang} data-copying={t.copying} data-copied={t.copied} data-failed={t.failed} data-select={t.select} data-pagefind-ignore>
     <button type="button" class="action-prompt">
       <svg class="action-idle" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" /><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2" /></svg>
       <svg class="action-done" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8.5 3.2 3.2L13 5" /></svg>
@@ -41,14 +42,36 @@ const t = PAGE_ACTION_LABELS[lang];
       const phrases = [...text.childNodes];
       const prompt = text.textContent!;
       let pressed: HTMLButtonElement | undefined;
+      let idle = '';
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let press = new AbortController();
+      // The pressed button says what happened, in a box of the same size, on
+      // one line or on two; a status message says it to screen readers.
+      const say = (state: string, label: string, message = label) => {
+        clearTimeout(timer);
+        const { width, height } = pressed!.getBoundingClientRect();
+        Object.assign(pressed!.style, { width: `${width}px`, height: `${height}px` });
+        pressed!.dataset.state = state;
+        pressed!.querySelector('span')!.textContent = label;
+        status.textContent = message;
+      };
+      const restore = () => {
+        clearTimeout(timer);
+        if (!pressed?.dataset.state) return;
+        delete pressed.dataset.state;
+        pressed.removeAttribute('style');
+        pressed.querySelector('span')!.textContent = idle;
+        status.textContent = '';
+      };
       const close = () => {
+        restore();
         text.hidden = true;
         text.replaceChildren(...phrases);
       };
       // Safari refuses a write that starts after a wait, so the clipboard
       // gets the promise of the text. An engine without that form gets the
       // text once it is there.
-      const write = async (content: string | Promise<string>) => {
+      const write = async (content: string | Promise<string>, signal: AbortSignal) => {
         if (typeof content !== 'string') {
           try {
             const blob = content.then((value) => new Blob([value], { type: 'text/plain' }));
@@ -56,51 +79,51 @@ const t = PAGE_ACTION_LABELS[lang];
             return;
           } catch {}
         }
-        await navigator.clipboard.writeText(await content);
+        const value = await content;
+        signal.throwIfAborted();
+        await navigator.clipboard.writeText(value);
       };
-      const markdown = async (url: string) => {
-        const response = await fetch(url);
+      const markdown = async (url: string, signal: AbortSignal) => {
+        const response = await fetch(url, { signal });
         if (!response.ok) throw new Error(`${url}: ${response.status}`);
         return response.text();
       };
-      const copy = async (button: HTMLButtonElement, content: string | Promise<string>, fallback: string) => {
+      const copy = async (button: HTMLButtonElement, read: (signal: AbortSignal) => string | Promise<string>, fallback: string) => {
+        // The last press counts: it ends the request of an earlier one, whose
+        // text then never reaches the clipboard.
+        press.abort();
+        press = new AbortController();
+        const { signal } = press;
+        close();
         pressed = button;
+        idle = button.querySelector('span')!.textContent!;
+        timer = setTimeout(() => say('copying', this.dataset.copying!), 400);
+        const content = read(signal);
         try {
-          await write(content);
+          await write(content, signal);
         } catch {
           // Show the text itself, selected, for the reader to copy.
-          text.textContent = await Promise.resolve(content).catch(() => fallback);
+          const shown = await Promise.resolve(content).catch(() => fallback);
+          if (signal.aborted) return;
+          say('failed', this.dataset.failed!, this.dataset.select!);
+          text.textContent = shown;
           text.hidden = false;
           text.focus();
           getSelection()?.selectAllChildren(text);
-          status.textContent = this.dataset.failed!;
           return;
         }
-        if ('done' in button.dataset) return;
-        const label = button.querySelector('span')!;
-        const idle = label.textContent;
-        // The shorter label must not change the box, on one line or on two.
-        const { width, height } = button.getBoundingClientRect();
-        Object.assign(button.style, { width: `${width}px`, height: `${height}px` });
-        button.dataset.done = '';
-        label.textContent = status.textContent = this.dataset.copied!;
-        setTimeout(() => {
-          delete button.dataset.done;
-          label.textContent = idle;
-          status.textContent = '';
-          button.removeAttribute('style');
-        }, 2000);
+        if (signal.aborted) return;
+        say('done', this.dataset.copied!);
+        timer = setTimeout(restore, 2000);
       };
       this.querySelector<HTMLButtonElement>('.action-prompt')!.addEventListener('click', (event) => {
-        close();
+        copy(event.currentTarget as HTMLButtonElement, () => prompt, prompt);
         text.hidden = false;
-        copy(event.currentTarget as HTMLButtonElement, prompt, prompt);
       });
       this.querySelector<HTMLButtonElement>('.action-page')!.addEventListener('click', (event) => {
-        close();
         const button = event.currentTarget as HTMLButtonElement;
         const url = button.dataset.markdown!;
-        copy(button, markdown(url), new URL(url, location.href).href);
+        copy(button, (signal) => markdown(url, signal), new URL(url, location.href).href);
       });
       // The text lies over the page: it closes when the reader goes on.
       document.addEventListener('keydown', (event) => {
@@ -166,8 +189,8 @@ const t = PAGE_ACTION_LABELS[lang];
     width: 16px;
     height: 16px;
   }
-  .action-prompt:not([data-done]) .action-done,
-  .action-prompt[data-done] .action-idle {
+  .action-prompt:not([data-state='done']) .action-done,
+  .action-prompt[data-state='done'] .action-idle {
     display: none;
   }
   /* The copied text, or the text to copy by hand, over the page */
