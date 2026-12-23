@@ -233,4 +233,47 @@ end
   end
 end
 
+# nginx closes the connection after a 500.
+t.assert('response framing', '/dropped/raise_after_sleep') do
+  status, _ms, raw, _methods = framing_exchange(['GET', '/dropped/raise_after_sleep', ''])
+  responses, rest = framing_split(raw, ['GET'])
+  line, fields, body = responses[0]
+  t.assert_equal 'EOF', status
+  t.assert_equal 'HTTP/1.1 500 Internal Server Error', line
+  t.assert_equal '10', fields['content-length']
+  t.assert_equal 'error page', body
+  t.assert_equal '', rest
+end
+
+# Text of Nginx.rputs that is not in the response does not count in its
+# length. [path, status line, body]
+[
+  ['/dropped/rack', 'HTTP/1.1 401 Unauthorized', 'error page'],
+  ['/dropped/content', 'HTTP/1.1 403 Forbidden', 'error page'],
+  ['/dropped/access', 'HTTP/1.1 403 Forbidden', 'error page'],
+  ['/dropped/declined', 'HTTP/1.1 403 Forbidden', 'error page'],
+  ['/dropped/redirect', 'HTTP/1.1 200 OK', 'target'],
+  ['/dropped/header_filter', 'HTTP/1.1 200 OK', "abcdefghijklmnopqrstuvwxyz\n"],
+  ['/kept/declined', 'HTTP/1.1 200 OK', 'one two'],
+  ['/kept/set', 'HTTP/1.1 200 OK', 'one two'],
+  ['/kept/header_filter', 'HTTP/1.1 200 OK', 'one two'],
+].each do |path, expected_line, expected_body|
+  t.assert('response framing', path) do
+    line, fields, body = framing_first(t, 'GET', path)
+    t.assert_equal expected_line, line
+    t.assert_equal expected_body.bytesize.to_s, fields['content-length']
+    t.assert_equal expected_body, body
+  end
+end
+
+['/dropped/listing_declined/', '/dropped/listing_set/'].each do |path|
+  t.assert('response framing', path) do
+    line, fields, body = framing_first(t, 'GET', path)
+    t.assert_equal 'HTTP/1.1 200 OK', line
+    t.assert_equal nil, fields['content-length']
+    t.assert_equal 'chunked', fields['transfer-encoding']
+    t.assert_true body.include?('</html>')
+  end
+end
+
 t.report
