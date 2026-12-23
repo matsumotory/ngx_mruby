@@ -143,6 +143,8 @@ typedef struct {
 
 // $request_body and $request_body_file
 #define NGX_HTTP_MRUBY_BODY_VARIABLES 2
+// $remote_addr, $binary_remote_addr and $remote_port
+#define NGX_HTTP_MRUBY_ADDRESS_VARIABLES 3
 
 typedef struct ngx_http_mruby_main_conf_t {
   ngx_mrb_state_t *state;
@@ -193,6 +195,8 @@ typedef struct ngx_http_mruby_main_conf_t {
   // the same of $request_body and $request_body_file, whose values a handler
   // can read before nginx has read the body
   ngx_int_t body_indexes[NGX_HTTP_MRUBY_BODY_VARIABLES];
+  // the same of the variables of the address of the client
+  ngx_int_t address_indexes[NGX_HTTP_MRUBY_ADDRESS_VARIABLES];
   // the variables whose values nginx takes from the request headers, by their
   // index in r->variables (ngx_mrb_header_variables_init)
   ngx_array_t header_variables;

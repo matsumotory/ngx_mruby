@@ -694,6 +694,8 @@ static ngx_int_t ngx_http_mruby_init_module(ngx_cycle_t *cycle)
   static ngx_str_t request_id = ngx_string("request_id");
   static ngx_str_t bodies[NGX_HTTP_MRUBY_BODY_VARIABLES] = {ngx_string("request_body"),
                                                             ngx_string("request_body_file")};
+  static ngx_str_t addresses[NGX_HTTP_MRUBY_ADDRESS_VARIABLES] = {
+      ngx_string("remote_addr"), ngx_string("binary_remote_addr"), ngx_string("remote_port")};
   ngx_http_mruby_main_conf_t *mmcf;
   ngx_http_core_main_conf_t *cmcf;
   ngx_uint_t i;
@@ -709,6 +711,9 @@ static ngx_int_t ngx_http_mruby_init_module(ngx_cycle_t *cycle)
   mmcf->request_id_index = ngx_http_mruby_variable_index(cmcf, &request_id);
   for (i = 0; i < NGX_HTTP_MRUBY_BODY_VARIABLES; i++) {
     mmcf->body_indexes[i] = ngx_http_mruby_variable_index(cmcf, &bodies[i]);
+  }
+  for (i = 0; i < NGX_HTTP_MRUBY_ADDRESS_VARIABLES; i++) {
+    mmcf->address_indexes[i] = ngx_http_mruby_variable_index(cmcf, &addresses[i]);
   }
 
   return ngx_mrb_header_variables_init(cycle);

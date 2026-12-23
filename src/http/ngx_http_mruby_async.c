@@ -147,6 +147,23 @@ static ngx_flag_t ngx_mrb_handler_can_wait(ngx_http_mruby_handler_kind_t kind)
   }
 }
 
+// Whether nginx's realip module can replace the address of the client after
+// this kind of handler has run. The module runs in the post_read phase after
+// the handlers of ngx_mruby, which are registered later, and in the preaccess
+// phase for a location with a set_real_ip_from of its own.
+static ngx_flag_t ngx_mrb_handler_before_realip(ngx_http_mruby_handler_kind_t kind)
+{
+  switch (kind) {
+  case NGX_HTTP_MRUBY_HANDLER_SET:
+  case NGX_HTTP_MRUBY_HANDLER_POST_READ:
+  case NGX_HTTP_MRUBY_HANDLER_SERVER_REWRITE:
+  case NGX_HTTP_MRUBY_HANDLER_REWRITE:
+    return 1;
+  default:
+    return 0;
+  }
+}
+
 /*
  * Returns the execution context of the request, or raises a RuntimeError when
  * there is no request, when no handler fiber runs (Ruby code that runs for
@@ -403,6 +420,15 @@ static ngx_mrb_fiber_outcome_t ngx_mrb_run_fiber(mrb_state *mrb, mrb_value *fibe
 
   outcome = ngx_mrb_fiber_resume(&f->base, argp, &handler_result, ngx_http_mrb_fiber_log_raise, &exec);
   ngx_mrb_exec_pop(mrb, &exec);
+
+  // nginx keeps the value of a variable that something in the configuration
+  // refers to. The code may have read the address of the peer, which must not
+  // stay the value of $remote_addr after the realip module has run.
+  if (ngx_mrb_handler_before_realip(f->kind)) {
+    for (i = 0; i < NGX_HTTP_MRUBY_ADDRESS_VARIABLES; i++) {
+      ngx_http_mruby_forget_variable(r, mmcf->address_indexes[i]);
+    }
+  }
 
   if (outcome != NGX_MRB_FIBER_WAITS) {
     ngx_http_mrb_fiber_drop_response(f);
