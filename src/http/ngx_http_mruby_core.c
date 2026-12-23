@@ -989,12 +989,20 @@ ngx_int_t ngx_mrb_filter_redirect_start(ngx_http_request_t *r, ngx_http_mruby_ct
   if (kind == NGX_HTTP_MRUBY_HANDLER_HEADER_FILTER) {
     r->header_only = 1;
 
-    // nginx would read the rest of a response that it caches or stores, or
-    // connect the client with the upstream after a 101
+    // nginx would read the rest of a response that it caches or stores
     if (u != NULL && u->cleanup != NULL) {
       u->cacheable = 0;
       u->store = 0;
-      u->upgrade = 0;
+
+      // nginx would connect the client with the upstream after the 101, or the
+      // 200 to CONNECT. The target gives its own status in place of it, and the
+      // connection closes after its response, as in
+      // ngx_http_mruby_refuse_tunnel.
+      if (u->upgrade) {
+        u->upgrade = 0;
+        r->keepalive = 0;
+        redirect->status_line.len = 0;
+      }
     }
   }
 
@@ -1065,6 +1073,11 @@ static void ngx_mrb_filter_redirect(mrb_state *mrb, ngx_http_request_t *r, ngx_h
   redirect->args = r->args;
   redirect->status = r->headers_out.status;
   redirect->status_line = r->headers_out.status_line;
+  // While the status line of an upstream is there, the code has set no status:
+  // a value below 200 is none (ngx_mrb_filter_settle_status).
+  if (redirect->status_line.len != 0 && r->upstream != NULL) {
+    redirect->status = r->upstream->headers_in.status_n;
+  }
   redirect->event.handler = ngx_mrb_filter_redirect_event;
   redirect->event.data = redirect;
   redirect->event.log = r->connection->log;
