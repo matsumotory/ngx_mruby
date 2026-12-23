@@ -208,6 +208,19 @@ class Nginx
         # client takes for an error, changes none of them.
         pin = store[STORE_PIN]
         pin = nil unless status.start_with?('2')
+        return read_answer(r, store, req, status, nil) if pin.nil?
+
+        begin
+          read_answer(r, store, req, status, pin)
+        rescue Exception => e # rubocop:disable Lint/RescueException
+          # The answer goes on to the client, so the calls stop when the
+          # pinning does not see it to the end, whatever kept it from that.
+          store[STORE_RESULT] = 'unread'
+          Pin.unread(pin, "#{e.class}: #{e.message}")
+        end
+      end
+
+      def read_answer(r, store, req, status, pin)
         body = Nginx::Filter::Body.new
         # #data would copy the body into a Ruby String: the JSON path reads
         # the kept bytes with #json, which raises RuntimeError for a body that
@@ -896,6 +909,9 @@ class Nginx
     class Pin
       DEFINITION = %w[name title description icons inputSchema outputSchema annotations].freeze
       DEFINITION_FOLDED = DEFINITION.map { |name| name.downcase }.freeze
+      # The longest name of a tool that gets a record, in bytes. MCP asks for
+      # names of up to 128 characters.
+      NAME_MAX = 1024
       # The largest body of a tools/list, in bytes.
       LIST_MAX = 65_536
       # The most properties that lead to a mark: body_json reads its value with
@@ -953,7 +969,7 @@ class Nginx
         end
 
         name = request.name
-        record = name.is_a?(String) ? dict.get(@prefix + ':t:' + name) : nil
+        record = name.is_a?(String) && name.bytesize <= NAME_MAX ? dict.get(@prefix + ':t:' + name) : nil
         if record.nil?
           return MCP.answer(403, TOOL_NOT_PINNED, 'The backend does not list the tool') unless dict.get(@prefix + ':l').nil?
 
@@ -1101,25 +1117,44 @@ class Nginx
             next
           end
 
-          digest = Digest::SHA256.hexdigest(MCP.canonical_json(definition))
-          key = prefix + ':t:' + tool['name']
+          name = tool['name']
+          if name.bytesize > NAME_MAX
+            # #check finds no record of it and refuses its calls.
+            Nginx.log Nginx::LOG_WARN, "Nginx::MCP::Pin: a tool of the backend #{backend} has a name of #{name.bytesize} bytes; its calls are refused"
+            next
+          end
+          digest = Pin.digest(definition)
+          key = prefix + ':t:' + name
           record = dict.get(key)
           if record.nil?
-            marks = Pin.marks(tool['inputSchema'], [], {})
-            if marks.nil?
+            marks = digest && Pin.marks(tool['inputSchema'], [], {})
+            if digest.nil?
+              dict.set(key, 'i')
+              Nginx.log Nginx::LOG_WARN, "Nginx::MCP::Pin: the definition of the tool #{name} of the backend #{backend} cannot be read; its calls are refused"
+            elsif marks.nil?
               # A client excludes such a tool (Streamable HTTP, "Schema
               # Extension"), so the gateway refuses its calls.
               dict.set(key, 'i' + digest)
-              Nginx.log Nginx::LOG_WARN, "Nginx::MCP::Pin: the tool #{tool['name']} of the backend #{backend} has an x-mcp-header mark that is not valid; its calls are refused"
+              Nginx.log Nginx::LOG_WARN, "Nginx::MCP::Pin: the tool #{name} of the backend #{backend} has an x-mcp-header mark that is not valid; its calls are refused"
             else
               dict.set(key, 'p' + digest + (marks.empty? ? '' : MCP.canonical_json(marks)))
             end
           elsif record[0] == 'p' && record.byteslice(1, 64) != digest
             dict.set(key, 's' + record.byteslice(1, record.bytesize - 1))
-            Nginx.log Nginx::LOG_WARN, "Nginx::MCP::Pin: the definition of the tool #{tool['name']} of the backend #{backend} changed; its calls are refused"
+            Nginx.log Nginx::LOG_WARN, "Nginx::MCP::Pin: the definition of the tool #{name} of the backend #{backend} changed; its calls are refused"
           end
         end
         named
+      end
+
+      # The digest of the definition of a tool, or nil for one that cannot be
+      # read: JSON.generate refuses a number that a Float does not hold, and a
+      # nesting can be deeper than the stack of calls, whose error is no
+      # StandardError.
+      def self.digest(definition)
+        Digest::SHA256.hexdigest(MCP.canonical_json(definition))
+      rescue Exception # rubocop:disable Lint/RescueException
+        nil
       end
 
       # The members of a tool that its digest covers: those of DEFINITION, and
