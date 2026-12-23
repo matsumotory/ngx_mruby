@@ -50,10 +50,11 @@
 #           /copy, to /file, to /sub_request and to /auth_request, sent with
 #           Content-Length in one write, with Content-Length and the body
 #           after the headers, and chunked, in that order, joined with "|"
-#   copy_proxy, proxy, proxy_on, mirrored, rewrite_proxy
+#   copy_proxy, proxy, proxy_on, mirrored, rewrite_proxy, rewrite_redirect,
+#   rewrite_filter
 #           http_request_body only: the same of /copy_proxy, of /proxy, of
-#           /proxy_on, of /mirrored and of /rewrite_proxy of the server that
-#           reads the body too early
+#           /proxy_on, of /mirrored and of /rewrite_proxy, /rewrite_redirect
+#           and /rewrite_filter of the server that reads the body too early
 #   seen    http_request_body only: what the log handlers of /copy_proxy and
 #           /proxy and the header filter of /proxy read, as they wrote it to
 #           error.log, joined with "|"
@@ -213,6 +214,8 @@ CONF
 # nginx's auth_request.
 # In /copy_proxy, /proxy, /proxy_on, /mirrored and /rewrite_proxy, no handler
 # waits for the body: proxy_pass or mirror of nginx reads it.
+# In /rewrite_redirect and /rewrite_filter, an access handler and a header
+# filter read the variable, and Nginx.redirect leads to /rewrite.
 HTTP_REQUEST_BODY_CONF = <<'CONF'
 http {
     log_format request_body '$uri [$request_body]';
@@ -337,6 +340,20 @@ http {
 
         location = /rewrite_proxy {
             proxy_pass http://127.0.0.1:__PORT__/upstream;
+        }
+
+        # These two read the variable, and the location of the redirect reads
+        # the body.
+        location = /rewrite_redirect {
+            mruby_access_handler_code 'Nginx::Request.new.body; Nginx.redirect "/rewrite"';
+        }
+
+        # nginx discards a body that nothing has read when the response starts,
+        # and the filter runs after that.
+        location = /rewrite_filter {
+            mruby_enable_read_request_body on;
+            mruby_content_handler_code 'Nginx.rputs "not sent"';
+            mruby_output_header_filter_code 'Nginx::Request.new.body; Nginx.redirect "/rewrite"';
         }
     }
 }
@@ -635,7 +652,7 @@ class SecondInstance
 
   # http_request_body: three requests for each path
   def observe_request_body
-    paths = %w[set rewrite copy file sub_request auth_request copy_proxy proxy proxy_on mirrored rewrite_proxy]
+    paths = %w[set rewrite copy file sub_request auth_request copy_proxy proxy proxy_on mirrored rewrite_proxy rewrite_redirect rewrite_filter]
     paths.each do |path|
       host = path.start_with?('rewrite') ? 'rewrite.test' : 'localhost'
       head = "POST /#{path} HTTP/1.1\r\nHost: #{host}\r\nConnection: close\r\n"
@@ -795,6 +812,6 @@ end
 
 instance = SecondInstance.new(mode)
 instance.run
-%w[error reply http stream frozen removed string fresh match set rewrite copy file sub_request auth_request copy_proxy proxy proxy_on mirrored rewrite_proxy seen access_log trace add_listener pp_unknown pp_local pp_none pp_tcp4 pp_values wait_pp wait_plain started quit_seconds worker_signals stdout exit sanitizer].each do |key|
+%w[error reply http stream frozen removed string fresh match set rewrite copy file sub_request auth_request copy_proxy proxy proxy_on mirrored rewrite_proxy rewrite_redirect rewrite_filter seen access_log trace add_listener pp_unknown pp_local pp_none pp_tcp4 pp_values wait_pp wait_plain started quit_seconds worker_signals stdout exit sanitizer].each do |key|
   puts "#{key}=#{instance.result[key]}" if instance.result.key?(key)
 end
