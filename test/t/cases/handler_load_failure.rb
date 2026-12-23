@@ -82,4 +82,15 @@ t.assert('handler load failure', 'error.log has the exception with the request w
   end
 end
 
+# mruby_add_handler compiles the script again for each request. What the
+# compiler allocated for it is freed also when the handler waits: a leak would
+# grow with the requests. Only valgrind or LeakSanitizer reports it, in
+# error.log or in the log of valgrind when nginx exits.
+t.assert('handler load failure', 'a script of mruby_add_handler that waits answers each request') do
+  10.times do
+    status, head, body = handler_load_failure_get('/handler_load_failure/sleep.rb')
+    t.assert_equal ['EOF', 'HTTP/1.1 200 OK', 'slept'], [status, head[0], body]
+  end
+end
+
 t.report
