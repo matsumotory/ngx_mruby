@@ -69,6 +69,7 @@ nginxにngx_mrubyを組み込み、リクエストの処理をRubyで書く方�
 ## 運用と<wbr>アップグレード
 
 - [リリースノート](../releases/README.md)：挙動の変更。
+- [更新のしかた](install/README.md#更新のしかた)：モジュールを置き換え、nginxを再起動して、動いているバージョンを確かめます。
 - [v2系からの移行](migration/README.md)：v3系へ移る際に必要な変更。
 - [信頼境界](../security/trust-boundary.md)：モジュールと各スクリプトが検証する範囲。
 - [セキュリティポリシー](../../SECURITY.md)：サポート対象と非公開での脆弱性報告。
