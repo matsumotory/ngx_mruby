@@ -318,7 +318,9 @@ such text differently (`check-css.mjs` fails on either in the built CSS,
 and `check-styles.mjs` on the computed style of English blocks). The h2 of
 Japanese pages carry `<wbr>` at their phrase boundaries in the source and
 break only there (`word-break: keep-all`); `keep-all` and `auto-phrase`
-apply only to those h2 and to diagram labels (`check-css.mjs`), and no
+apply only to those h2, to diagram labels and to the prompt that a page
+shows ([Handing a page to an agent](#handing-a-page-to-an-agent);
+`check-css.mjs`), and no
 `<title>`, h1, sidebar or table-of-contents entry or heading `id` under
 `/ja/` holds the text `wbr` (`check-japanese.mjs`).
 Home titles may take two lines on desktop and three on phones (one more in English); documentation
@@ -401,7 +403,7 @@ to the same page in the other language, and `/` answers in English whatever the
 browser's language (`check-language-links.mjs`). The version link to the other version's documentation is in the
 footer, not in the header or the menu (`check-project-badges.mjs`). The
 `/v2/` index pages carry a strip of development-practice badges below the
-title: the workflows that test and check the branch that the page
+title and its row for agents: the workflows that test and check the branch that the page
 describes, OpenSSF Best Practices and the license. The home pages carry
 the CI line of [Reading order](#reading-order) instead, and name the newest
 stable release with a text link in the hero's status line
@@ -434,7 +436,8 @@ in the Markdown exports and `llms-full.txt`; `llms.txt` names the release
 line and links to its own version/language documents. These files reuse
 canonical content and source metadata. The llms text files include a UTF-8
 BOM so Japanese stays readable when a static host omits its charset. HTML discovery links are in the head,
-so they do not add controls or interrupt the visible reading order.
+so they do not add controls or interrupt the visible reading order; the
+one visible entry is the row of [Handing a page to an agent](#handing-a-page-to-an-agent).
 
 Code is real text, with a filename/language title and a copy button. It
 soft-wraps at token boundaries with a hanging indent; copied bytes remain
@@ -469,6 +472,61 @@ mobile input leaves room for the cancel label in each language, including
 the focus outline.
 
 <a id="reading-the-planned-use-cases"></a>
+
+### Handing a page to an agent
+
+Adopted on 2026-12-24. The documentation is long, and an agent reads it
+for the person who came to the page. One row directly below the title of
+every page made from a Markdown source hands the page over, in both
+versions and both languages, the release notes and the reference included:
+a reader finds the same controls in the same place on every page. The home
+pages and the not-found page have no Markdown of their own and no such row.
+
+From the left, the row holds:
+
+1. **Copy prompt** (プロンプトをコピー), the one control with a border. It
+   copies a request that names the page's Markdown and the `llms.txt` of
+   its version and language, and shows the copied text over the page below
+   the row, so that nobody pastes a text unseen.
+2. **Copy page** (ページをコピー), which copies the page's Markdown file
+   byte for byte. It fetches the file when it is pressed, so a long page
+   costs nothing before.
+3. **Open in Claude Code** and **Open in Codex** (Claude Codeで開く,
+   Codexで開く), links that put the same request into the input box of the
+   app, where the reader sends it. They are for computers and leave the
+   row at 640px and below.
+
+The row has no explanation and no heading. It uses the navigation size, 44px
+targets, 12px below the title and 36px above the text; the text controls
+are muted and underlined like links in prose. On success the pressed
+control says コピーしました (Copied) for two seconds in a box of the same
+size, and a status message says so to screen readers. Nothing else on the
+page moves, also at 200% text. Escape, a click elsewhere or moving the
+focus on closes the shown text. When the browser refuses the clipboard, the
+text itself is shown, selected, for the reader to copy. Without JavaScript
+the two copy controls give way to a link to the Markdown, before the first
+paint.
+
+There are four requests, by the task that the page serves: run ngx_mruby,
+configure nginx, move to a version, and everything else
+(`promptKind` in `site/scripts/lib/page-actions.mjs`; a page of a new group
+stops the build until it has one). Each asks the reader for the goal or
+the decisions, and asks the agent to show its work before it runs or changes
+anything. What to ask for is in the request; the Markdown holds facts and
+steps only, never an instruction to the agent that reads it.
+
+Names of other companies' products are plain text, in the wording that
+says what the link does. No logo, no color or type of theirs, and nothing
+that reads as a partnership. A link that opens an app uses a form that its
+maker documents, and only when that documentation says that the text goes
+into the input box and is not sent; the comment in `page-actions.mjs` names
+the pages read.
+
+`check-page-actions.mjs` checks every page: the row, its request, its links
+and the files they name in the built HTML, and in Chromium the exact text
+that each button puts on the clipboard. On five pages, in both patterns, it
+also checks the keyboard, the layout at 100% and 200% text, a refused
+clipboard and the page without JavaScript.
 
 ### Documentation and planned use cases
 

@@ -1,0 +1,203 @@
+---
+// The row under the page title that hands the page to an agent
+// (site/DESIGN.md, "Handing a page to an agent"). The texts and the links
+// come from scripts/lib/page-actions.mjs. Without JavaScript the two copy
+// buttons give way to a link to the page's Markdown; the theme script in
+// the head marks the root before the first paint, so nothing moves.
+import fs from 'node:fs';
+import path from 'node:path';
+import { getSiteRoute } from '../route.mjs';
+import { BASE, pageOfRoute } from '../../scripts/lib/site.mjs';
+import { PAGE_ACTION_LABELS, pageActions } from '../../scripts/lib/page-actions.mjs';
+
+const lang = getSiteRoute(Astro.locals).locale === 'ja' ? 'ja' : 'en';
+const route = Astro.url.pathname.slice(BASE.length).replace(/^\/|\/$/g, '');
+const { page } = pageOfRoute(JSON.parse(fs.readFileSync(path.join(process.cwd(), 'generated/pages.json'), 'utf8')), route);
+const actions = page && !page.home ? pageActions({ lang, route: page.route, base: BASE }) : null;
+const t = PAGE_ACTION_LABELS[lang];
+---
+
+{actions && (
+  <page-actions class="page-actions print:hidden" lang={lang} data-copied={t.copied} data-failed={t.failed} data-pagefind-ignore>
+    <button type="button" class="action-prompt">
+      <svg class="action-idle" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" /><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2" /></svg>
+      <svg class="action-done" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8.5 3.2 3.2L13 5" /></svg>
+      <span>{t.prompt}</span>
+    </button>
+    <button type="button" class="action-page" data-markdown={actions.markdown}><span>{t.page}</span></button>
+    <a class="action-markdown" href={actions.markdown}>Markdown</a>
+    <a class="action-open" href={actions.claude}>{t.claude}</a>
+    <a class="action-open" href={actions.codex}>{t.codex}</a>
+    <p class="action-text" tabindex="-1" hidden>{actions.phrases.map((phrase, i) => <>{i > 0 && <wbr />}{phrase}</>)}</p>
+    <span class="sr-only" role="status"></span>
+  </page-actions>
+)}
+
+<script>
+  class PageActions extends HTMLElement {
+    connectedCallback() {
+      const text = this.querySelector<HTMLElement>('.action-text')!;
+      const status = this.querySelector<HTMLElement>('[role="status"]')!;
+      const phrases = [...text.childNodes];
+      const prompt = text.textContent!;
+      let pressed: HTMLButtonElement | undefined;
+      const close = () => {
+        text.hidden = true;
+        text.replaceChildren(...phrases);
+      };
+      // Safari refuses a write that starts after a wait, so the clipboard
+      // gets the promise of the text. An engine without that form gets the
+      // text once it is there.
+      const write = async (content: string | Promise<string>) => {
+        if (typeof content !== 'string') {
+          try {
+            const blob = content.then((value) => new Blob([value], { type: 'text/plain' }));
+            await navigator.clipboard.write([new ClipboardItem({ 'text/plain': blob })]);
+            return;
+          } catch {}
+        }
+        await navigator.clipboard.writeText(await content);
+      };
+      const markdown = async (url: string) => {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`${url}: ${response.status}`);
+        return response.text();
+      };
+      const copy = async (button: HTMLButtonElement, content: string | Promise<string>, fallback: string) => {
+        pressed = button;
+        try {
+          await write(content);
+        } catch {
+          // Show the text itself, selected, for the reader to copy.
+          text.textContent = await Promise.resolve(content).catch(() => fallback);
+          text.hidden = false;
+          text.focus();
+          getSelection()?.selectAllChildren(text);
+          status.textContent = this.dataset.failed!;
+          return;
+        }
+        if ('done' in button.dataset) return;
+        const label = button.querySelector('span')!;
+        const idle = label.textContent;
+        // The shorter label must not change the box, on one line or on two.
+        const { width, height } = button.getBoundingClientRect();
+        Object.assign(button.style, { width: `${width}px`, height: `${height}px` });
+        button.dataset.done = '';
+        label.textContent = status.textContent = this.dataset.copied!;
+        setTimeout(() => {
+          delete button.dataset.done;
+          label.textContent = idle;
+          status.textContent = '';
+          button.removeAttribute('style');
+        }, 2000);
+      };
+      this.querySelector<HTMLButtonElement>('.action-prompt')!.addEventListener('click', (event) => {
+        close();
+        text.hidden = false;
+        copy(event.currentTarget as HTMLButtonElement, prompt, prompt);
+      });
+      this.querySelector<HTMLButtonElement>('.action-page')!.addEventListener('click', (event) => {
+        close();
+        const button = event.currentTarget as HTMLButtonElement;
+        const url = button.dataset.markdown!;
+        copy(button, markdown(url), new URL(url, location.href).href);
+      });
+      // The text lies over the page: it closes when the reader goes on.
+      document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape' || text.hidden) return;
+        if (document.activeElement === text) pressed?.focus();
+        close();
+      });
+      for (const type of ['click', 'focusin']) {
+        document.addEventListener(type, (event) => {
+          if (!text.hidden && !this.contains(event.target as Node)) close();
+        });
+      }
+    }
+  }
+  customElements.define('page-actions', PageActions);
+</script>
+
+<style>
+  .page-actions {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-5);
+    margin-block: var(--space-3) var(--space-1);
+    font-size: var(--text-nav);
+    line-height: var(--leading-nav);
+  }
+  .page-actions :is(button, a) {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    max-width: 100%;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-text-muted);
+    font: inherit;
+    text-align: start;
+    text-decoration: underline 1px var(--color-link-underline);
+    text-underline-offset: 0.25em;
+    cursor: pointer;
+  }
+  .page-actions :is(button, a):hover {
+    color: var(--color-text-primary);
+  }
+  .page-actions .action-prompt {
+    justify-content: center;
+    gap: var(--space-2);
+    padding: 0 var(--space-4);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-control);
+    color: var(--color-text-primary);
+    font-weight: var(--weight-current);
+    text-decoration: none;
+  }
+  .page-actions .action-prompt:hover {
+    background-color: var(--color-bg-tertiary);
+  }
+  .action-prompt svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+  }
+  .action-prompt:not([data-done]) .action-done,
+  .action-prompt[data-done] .action-idle {
+    display: none;
+  }
+  /* The copied text, or the text to copy by hand, over the page */
+  .action-text {
+    position: absolute;
+    z-index: 2;
+    inset: calc(100% + var(--space-2)) 0 auto;
+    max-height: 60vh;
+    overflow-y: auto;
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-control);
+    background-color: var(--color-bg-primary);
+    color: var(--color-text-primary);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .action-text:lang(ja) {
+    word-break: keep-all;
+  }
+  /* The copy buttons need JavaScript; the link to the Markdown does not. */
+  :global(:root:not([data-theme-script])) .page-actions button,
+  :global(:root[data-theme-script]) .page-actions .action-markdown {
+    display: none;
+  }
+  /* The apps that the links open run on a computer. */
+  @media (max-width: 640px) {
+    .page-actions .action-open {
+      display: none;
+    }
+  }
+</style>
