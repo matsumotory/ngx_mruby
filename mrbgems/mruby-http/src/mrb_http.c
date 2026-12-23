@@ -54,14 +54,17 @@ parser_settings_on_url(http_parser* parser, const char *at, size_t len)
   int ai;
   mrb_http_parser_context *context = (mrb_http_parser_context*) parser->data;
   mrb_state* mrb = context->mrb;
+  struct http_parser_url handle = {0};
 
-  if(http_parser_parse_url(at, len, FALSE, &context->handle) != 0) {
+  if(http_parser_parse_url(at, len, FALSE, &handle) != 0) {
     mrb_raise(mrb, E_ARGUMENT_ERROR, "invalid argument");
   }
 
   ai = mrb_gc_arena_save(mrb);
   mrb_iv_set(mrb, context->instance, mrb_intern_cstr(mrb, "buf"), mrb_str_new(mrb, at, len));
   mrb_gc_arena_restore(mrb, ai);
+  /* the positions of the parts in "buf" */
+  context->handle = handle;
   return 0;
 }
 
@@ -315,6 +318,8 @@ _http_parser_parse(mrb_state *mrb, mrb_value self, int type)
     context->instance = mrb_obj_new(mrb, clazz, 0, NULL);
   }
   context->was_header_value = TRUE;
+  /* a message without a URL has no parts of one, whatever was parsed before */
+  memset(&context->handle, 0, sizeof(context->handle));
 
   http_parser_init(&context->parser, type);
 
