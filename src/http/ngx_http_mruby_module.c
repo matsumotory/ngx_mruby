@@ -2420,6 +2420,38 @@ static ngx_int_t ngx_http_mruby_read_body_done(ngx_http_request_t *r, ngx_http_m
   return NGX_OK;
 }
 
+/*
+ * Makes room for size more bytes of the body after the first used ones, and
+ * returns where they go. The Content-Length of an upstream (ctx->body_length)
+ * says how long the body will be at most, not that it will come: a body up to
+ * NGX_HTTP_MRUBY_BODY_BUFFER gets its buffer in one allocation, and the buffer
+ * of a longer one doubles as the bytes arrive.
+ */
+static u_char *ngx_http_mruby_body_grow(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, size_t used, size_t size)
+{
+  u_char *body;
+  size_t body_size;
+
+  body_size = ngx_max(ctx->body_size * 2, NGX_HTTP_MRUBY_BODY_BUFFER);
+  body_size = ngx_max(body_size, used + size);
+  body_size = ngx_min(body_size, ctx->body_length);
+
+  body = ngx_pnalloc(r->pool, body_size);
+  if (body == NULL) {
+    return NULL;
+  }
+
+  if (used > 0) {
+    ngx_memcpy(body, ctx->body, used);
+    ngx_pfree(r->pool, ctx->body);
+  }
+
+  ctx->body = body;
+  ctx->body_size = body_size;
+
+  return body + used;
+}
+
 static ngx_int_t ngx_http_mruby_read_body(ngx_http_request_t *r, ngx_chain_t *in, ngx_http_mruby_ctx_t *ctx)
 {
   u_char *p;
@@ -2430,10 +2462,7 @@ static ngx_int_t ngx_http_mruby_read_body(ngx_http_request_t *r, ngx_chain_t *in
   if (ctx->body == NULL) {
     // An empty body is not NULL: the length of the body is in
     // ctx->body_length from here on (ngx_http_mruby_header_filter).
-    ctx->body = ctx->body_length > 0 ? ngx_pcalloc(r->pool, ctx->body_length) : (u_char *)"";
-    if (ctx->body == NULL) {
-      return NGX_ERROR;
-    }
+    ctx->body = (u_char *)"";
     ctx->last = ctx->body;
   }
   p = ctx->last;
@@ -2446,6 +2475,12 @@ static ngx_int_t ngx_http_mruby_read_body(ngx_http_request_t *r, ngx_chain_t *in
                   __func__, __LINE__, size, rest);
     size = (rest < size) ? rest : size;
     if (size > 0) {
+      if (size > ctx->body_size - (p - ctx->body)) {
+        p = ngx_http_mruby_body_grow(r, ctx, p - ctx->body, size);
+        if (p == NULL) {
+          return NGX_ERROR;
+        }
+      }
       p = ngx_cpymem(p, b->pos, size);
       b->pos += size;
     }

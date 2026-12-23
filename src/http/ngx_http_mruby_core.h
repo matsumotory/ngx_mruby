@@ -21,6 +21,10 @@
 #define NGX_HTTP_MRUBY_FILTER_PASS 3
 #define NGX_HTTP_MRUBY_FILTER_DONE 4
 
+// The size of a response body up to which the body filter allocates its
+// buffer at once
+#define NGX_HTTP_MRUBY_BODY_BUFFER 65536
+
 typedef struct ngx_mrb_rputs_chain_list_t {
   ngx_chain_t **last;
   ngx_chain_t *out;
@@ -61,6 +65,8 @@ typedef struct ngx_http_mruby_ctx_t {
   u_char *body;
   u_char *last;
   size_t body_length;
+  // the size of the buffer at body while the body filter reads into it
+  size_t body_size;
   // set when the body that the body filter read is shorter than the one that
   // the header of the response describes: nginx reads no body for the
   // response to HEAD, the 204 and the 304 of an upstream
