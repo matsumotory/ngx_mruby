@@ -39,5 +39,16 @@ value =
     regexp_without_gc { 200.times { |n| /\A#{'x' * 20_000}#{n}\z/ =~ 'x' } }
     kept = Regexp.instance_variable_get(:@memo)
     (kept.keys.map(&:bytesize).reduce(0, :+) <= 1_048_576).inspect
+  when 'truncated-character'
+    # a character of 4 bytes whose last 3 are not in the String
+    [regexp_raised { "aaa\xF0".sub(/[^a]+/, 'x') },
+     regexp_raised { "aaa\xF0".sub(/[^a]+/) { |m| "<#{m.bytesize}>" } },
+     regexp_raised { "aaa\xF0".gsub(/[^a]+/, 'x') },
+     regexp_raised { "aaa\xF0"[/[^a]+/].bytesize },
+     regexp_raised { "aaa\xF0" =~ /[^a]+/ && [$~.end(0), $~.post_match] },
+     regexp_raised { "ab\xF0".split(/[^a-b]+/, 2) },
+     regexp_raised { "ab\xF0".scan(/[^a-b]+/).map(&:bytesize) }].join(' ')
+  when 'nul'
+    [regexp_raised { "a\0b,c\0".split(/,/).map(&:bytes) }, regexp_raised { "a\0b".split('').size }].join(' ')
   end
 Nginx.rputs value
