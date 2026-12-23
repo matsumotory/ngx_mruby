@@ -373,26 +373,29 @@ t.assert('filter stop', 'a body that is too large for Nginx::Filter#body') do
   end
 end
 
-# A script file without "cache" that does not compile for a while: the filter
-# does not run, and nothing of the response goes out either.
+# A script file without "cache" that nginx cannot load for a while: the filter
+# does not run, and the client gets 500 in place of the response as well.
 %w[header body].each do |filter|
-  t.assert('filter stop', "a #{filter} filter whose script file does not compile") do
-    path = html_path('filter_stop_script.rb')
-    script = File.open(path) { |f| f.read }
-    line, fields, body = filter_stop_sent(t, 'GET', "/file/#{filter}")
-    t.assert_equal ['HTTP/1.1 200 OK', 'ran', 'origin'], [line, fields['x-filter'], body]
-    begin
-      File.open(path, 'w') { |f| f.write "if true\n" }
-      status, raw = filter_stop_exchange('GET', "/file/#{filter}")
-      t.assert_equal 'EOF', status
-      t.assert_not_include raw, 'origin'
-      t.assert_not_include raw, 'HTTP/1.1 200 OK'
-    ensure
-      File.open(path, 'w') { |f| f.write script }
+  ['does not compile', 'is gone'].each do |state|
+    t.assert('filter stop', "a #{filter} filter whose script file #{state}") do
+      path = html_path('filter_stop_script.rb')
+      script = File.open(path) { |f| f.read }
+      line, fields, body = filter_stop_sent(t, 'GET', "/file/#{filter}")
+      t.assert_equal ['HTTP/1.1 200 OK', 'ran', 'origin'], [line, fields['x-filter'], body]
+      begin
+        if state == 'is gone'
+          File.unlink(path)
+        else
+          File.open(path, 'w') { |f| f.write "if true\n" }
+        end
+        filter_stop_refused(t, 'GET', "/file/#{filter}")
+      ensure
+        File.open(path, 'w') { |f| f.write script }
+      end
+      filter_stop_exchange('GET', '/file/content')
+      line, fields, body = filter_stop_sent(t, 'GET', "/file/#{filter}")
+      t.assert_equal ['HTTP/1.1 200 OK', 'ran', 'origin'], [line, fields['x-filter'], body]
     end
-    filter_stop_exchange('GET', '/file/content')
-    line, fields, body = filter_stop_sent(t, 'GET', "/file/#{filter}")
-    t.assert_equal ['HTTP/1.1 200 OK', 'ran', 'origin'], [line, fields['x-filter'], body]
   end
 end
 
