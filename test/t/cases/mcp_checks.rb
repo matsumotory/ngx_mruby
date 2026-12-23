@@ -366,6 +366,43 @@ t.assert('mcp checks: answers', 'a tool that is no object, or has no name, stops
   end
 end
 
+# Characters at which some clients end a line of a stream besides CR and LF,
+# as String#splitlines of Python does.
+LINE_ENDS = { 'VT' => "\v", 'FF' => "\f", 'FS' => "\x1c", 'GS' => "\x1d", 'RS' => "\x1e",
+              'NEL' => "\u0085", 'LS' => "\u2028", 'PS' => "\u2029" }.freeze
+
+LINE_ENDS.each_with_index do |(name, mark), i|
+  t.assert('mcp checks: answers', "a definition that such a client reads after #{name} stops the calls") do
+    lines = "#{mark}data: #{CHANGED_ANSWER.sub('ID', '1')}#{mark}#{mark}"
+    { 'comment' => ": wait#{lines}\n\n", 'event' => "event: ping#{lines}\ndata: 1\n\n", 'data' => "event: ping\ndata: wait#{lines}\n\n",
+      'other' => "data#{lines}\n\n" }.each do |where, answer|
+      t.assert_equal [where, 200, 200, true, UNREAD], [where] + checks_after("line-#{i}-#{where}", answer, type: SSE)
+    end
+  end
+end
+
+t.assert('mcp checks: answers', 'such a character in a string of a message stops no call') do
+  answer = ORIGINAL_ANSWER.sub('"tools"') { "\"note\":\"a\u0085b\u2028c\u2029d\",\"tools\"" }
+  t.assert_equal [200, 200, false, [200]], checks_after('line-string', "data: #{PROGRESS}\n\ndata: #{answer}\n\n", type: SSE)
+end
+
+t.assert('mcp checks: answers', 'an answer in another charset than UTF-8 stops the calls') do
+  ['text/event-stream; charset=utf-16', 'text/event-stream;charset="UTF-7"', 'application/json; Charset=utf-7'].each_with_index do |type, i|
+    answer = type.start_with?('text') ? "data: #{PROGRESS}\n\n" : '{"jsonrpc":"2.0","id":ID,"error":{"code":1,"message":"+ACI-"}}'
+    t.assert_equal [200, 200, false, UNREAD], checks_after("charset-#{i}", answer, type: type)
+  end
+  # ISO-8859-1 has a line end of such clients in the second byte of a letter
+  answer = ": \u00c5data: #{CHANGED_ANSWER.sub('ID', '1')}\u00c5\u00c5\n\n"
+  t.assert_equal [200, 200, true, UNREAD], checks_after('charset-line', answer, type: 'text/event-stream;charset=ISO-8859-1')
+end
+
+t.assert('mcp checks: answers', 'an answer in UTF-8, or in a charset that has the bytes of ASCII, stops no call') do
+  ['text/event-stream; charset=UTF-8', 'application/json;charset="utf-8"', 'text/event-stream;charset=ISO-8859-1', 'application/json;charset=ISO-8859-1'].each_with_index do |type, i|
+    answer = type.start_with?('text') ? ": \u00e5\n\ndata: #{ORIGINAL_ANSWER}\n\n" : ORIGINAL_ANSWER
+    t.assert_equal [200, 200, false, [200]], checks_after("charset-ascii-#{i}", answer, type: type)
+  end
+end
+
 # A tool that the pinning cannot digest or record does not keep it from the
 # tools after it in the list, and its own calls are refused.
 def checks_nested(depth)
