@@ -664,9 +664,20 @@ other_key_code(mrb_state *mrb, mrb_value key, mrb_bool placep)
   uint32_t hash_code;
   mrb_value hash_code_obj;
   switch (tt) {
+  case MRB_TT_SYMBOL:
+    /* Under word boxing on 64 bits, U32(mrb_fixnum(key)) takes two values for
+       all the symbols there are. The place comes from the symbol. */
+    if (placep) {
+      struct key_sip s;
+      key_sip_init(mrb, &s);
+      key_sip_add(&s, mrb_symbol(key));
+      uint64_t code = key_sip_end(&s);
+      hash_code = U32(code ^ (code >> 32));
+      break;
+    }
+    /* fall through */
   case MRB_TT_TRUE:
   case MRB_TT_FALSE:
-  case MRB_TT_SYMBOL:
     hash_code = U32(mrb_fixnum(key));
     break;
   case MRB_TT_INTEGER:
