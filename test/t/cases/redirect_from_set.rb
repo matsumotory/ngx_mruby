@@ -43,6 +43,13 @@ from = {
   'after_another_that_sleeps' => 'mruby_set, after another one that sleeps',
   'without_a_value' => 'mruby_set without a value',
   'then_exception' => 'mruby_set that raises after the call',
+  'then_sleep' => 'mruby_set that sleeps after the call, before a return',
+  'then_sleep_in_if' => 'mruby_set that sleeps after the call, in an if with a return',
+  'then_sub_request' => 'mruby_set that starts a subrequest after the call',
+  'then_sub_request_before_return' => 'mruby_set that starts a subrequest after the call, before a return',
+  'then_rescued_waits' => 'mruby_set that rescues the exceptions of waits after the call',
+  'after_sleep_then_sleep' => 'mruby_set that sleeps before and after the call',
+  'then_yield' => 'mruby_set that yields after the call',
 }
 
 refused = redirect_from_set_answer('403 Forbidden', 'a page')
@@ -101,6 +108,20 @@ t.assert('redirect from mruby_set', 'after a subrequest, for which nginx does no
   end
   t.assert_include log, 'redirect_from_set: Nginx.redirect with a local URI is not available in an mruby_set ' \
                         'handler that nginx does not wait for'
+end
+
+t.assert('redirect from mruby_set', 'after the call, a wait raises') do
+  offset = File.size(redirect_from_set_log_path)
+  request = '18337/then_rescued_waits?to=/target/plain'
+  t.assert_equal redirect_from_set_answer('200 OK', 'plain'), redirect_from_set([request])[request]
+  log = File.open(redirect_from_set_log_path) do |f|
+    f.seek offset
+    f.read
+  end
+  %w(Nginx::Async.sleep Nginx::Async::HTTP.sub_request).each do |method|
+    t.assert_include log, "redirect_from_set: #{method} is not available in an mruby_set handler after " \
+                          'Nginx.redirect with a local URI'
+  end
 end
 
 t.assert('redirect from mruby_set', 'no connection stays open') do
