@@ -211,4 +211,26 @@ end
   end
 end
 
+# The body filter keeps the body in memory as it arrives, in a buffer that
+# grows with it.
+t.assert('response framing', 'a body filter on a body that arrives in many buffers') do
+  line, fields, body = framing_first(t, 'GET', '/body/add/long')
+  t.assert_equal 'HTTP/1.1 200 OK', line
+  t.assert_equal '200005', fields['content-length']
+  t.assert_equal '200000', fields['x-body-size']
+  t.assert_true body == '0123456789' * 20000 + 'ADDED'
+end
+
+# A Content-Length of 200 MB with three bytes of the body, and without the
+# body in the response to HEAD: the memory is that of the bytes that came.
+['GET', 'HEAD'].each do |method|
+  t.assert('response framing', "the memory for a Content-Length of 200 MB without that body, #{method}") do
+    payload = "#{method} /body/add/huge HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
+    out = `ruby #{suite_path('test/t/cases/_response_framing_client.rb')} #{payload.unpack('H*')[0]} rss`.chomp
+    status, _ms, _hex, kilobytes = out.split(':', 4)
+    t.assert_equal 'EOF', status
+    t.assert_true kilobytes.to_i < 50000, "#{kilobytes} kB more"
+  end
+end
+
 t.report
