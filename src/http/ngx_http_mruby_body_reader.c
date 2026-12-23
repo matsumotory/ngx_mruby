@@ -58,8 +58,9 @@
  * - Nginx::Filter::Body.stop_at(name, name): the answer goes on as it comes,
  *   until a JSON message in it, or in an SSE stream, has the second name in
  *   the object that is the value of the first: the response ends before it, as
- *   an incomplete one. Nothing waits for that: the filter reads each byte once
- *   and keeps where it is.
+ *   an incomplete one. It also ends at bytes that clients read in more than one
+ *   way. Nothing waits for that: the filter reads each byte once and keeps
+ *   where it is.
  *
  * With both, the client gets 502 for an answer without a status that a client
  * takes for that of a response: 1xx, or a status line that nginx cannot read.
@@ -90,6 +91,8 @@ typedef struct {
 // text: a character that counts as a letter has up to 3 bytes.
 #define NGX_HTTP_MRUBY_WATCH_NAME_MAX 32
 #define NGX_HTTP_MRUBY_WATCH_SEEN_MAX (3 * NGX_HTTP_MRUBY_WATCH_NAME_MAX + 1)
+// the longest name of a field of a stream
+#define NGX_HTTP_MRUBY_WATCH_FIELD_MAX (sizeof("event") - 1)
 
 typedef enum {
   // before the first array or object of a text
@@ -105,7 +108,7 @@ typedef enum {
 typedef enum {
   // the byte order mark that a stream may start with
   NGX_HTTP_MRUBY_WATCH_BOM = 0,
-  // the start of a line, up to "data:"
+  // the name of a field, up to its ':'
   NGX_HTTP_MRUBY_WATCH_FIELD,
   // the space after "data:", and the rest of the line
   NGX_HTTP_MRUBY_WATCH_SPACE,
@@ -151,6 +154,8 @@ typedef struct {
   // the text does not start with an array or an object, so it is no JSON: a
   // client that looks for one in it could find a message
   unsigned loose : 1;
+  // a string ended, and nothing but white space came after it
+  unsigned after : 1;
 
   // the text is an SSE stream
   unsigned stream : 1;
@@ -158,9 +163,14 @@ typedef struct {
   unsigned latin : 1;
   // the last byte was the CR of a line end
   unsigned cr : 1;
+  // the line comes after a byte order mark
+  unsigned marked : 1;
+  // the first line of data of the event did: the event has no other one
+  unsigned whole : 1;
   ngx_http_mruby_watch_line_e line;
-  // the bytes of the byte order mark or of "data" that were read
+  // the bytes of the byte order mark, or of the name of a field, that were read
   ngx_uint_t matched;
+  u_char field[NGX_HTTP_MRUBY_WATCH_FIELD_MAX];
   // the bytes of NEL (C2 85), U+2028 or U+2029 (E2 80 A8, E2 80 A9)
   ngx_uint_t mark;
 } ngx_http_mruby_watch_t;
@@ -515,6 +525,7 @@ static void ngx_http_mruby_watch_reset(ngx_http_mruby_watch_t *w)
   w->names = 0;
   w->named = 0;
   w->found = 0;
+  w->after = 0;
 }
 
 /*
@@ -530,6 +541,12 @@ static u_char *ngx_http_mruby_watch_text(ngx_http_mruby_watch_t *w, u_char *p, u
     c = *p;
     if ((c == CR || c == LF) && w->stream) {
       return p;
+    }
+    if (c == '\0' && w->text <= NGX_HTTP_MRUBY_WATCH_VALUE) {
+      // a client that finds the charset in the bytes of a JSON text takes it
+      // for one in UTF-16 or UTF-32
+      w->why = "a text has a NUL";
+      return NULL;
     }
 
     switch (w->text) {
@@ -547,6 +564,7 @@ static u_char *ngx_http_mruby_watch_text(ngx_http_mruby_watch_t *w, u_char *p, u
         break;
       }
       w->text = NGX_HTTP_MRUBY_WATCH_VALUE;
+      w->after = 1;
       if (!w->named) {
         break;
       }
@@ -593,6 +611,16 @@ static u_char *ngx_http_mruby_watch_text(ngx_http_mruby_watch_t *w, u_char *p, u
 
     case NGX_HTTP_MRUBY_WATCH_VALUE:
       p++;
+      if (w->after && c != ' ' && c != '\t' && c != CR && c != LF) {
+        // For a client that ends a line inside a string, at U+2028 for example,
+        // the quotes after it are the other way round: where a string of the
+        // message ends, one of its strings starts.
+        if (c != ':' && c != ',' && c != '}' && c != ']' && !w->loose) {
+          w->why = "a message is not JSON";
+          return NULL;
+        }
+        w->after = 0;
+      }
       switch (c) {
       case '"':
         w->text = NGX_HTTP_MRUBY_WATCH_STRING;
@@ -696,7 +724,20 @@ static u_char *ngx_http_mruby_watch_eol(ngx_http_mruby_watch_t *w, u_char *p, u_
   return p;
 }
 
-// Reads the bytes of a stream; NGX_DECLINED when the response has to end
+// Whether the name of the field is the len bytes of text
+static ngx_inline ngx_flag_t ngx_http_mruby_watch_field(ngx_http_mruby_watch_t *w, const char *text, size_t len)
+{
+  return w->matched == len && ngx_memcmp(w->field, text, len) == 0;
+}
+
+/*
+ * Reads the bytes of a stream; NGX_DECLINED when the response has to end. It
+ * also ends where clients read a line in more than one way. A CR alone is the
+ * end of one for some only. A line with a field that a stream does not have is
+ * data for a client that leaves out a second byte order mark, or its bytes as
+ * the characters U+00EF U+00BB U+00BF. A client that leaves out none does not
+ * have the line after a byte order mark.
+ */
 static ngx_int_t ngx_http_mruby_watch_stream(ngx_http_mruby_watch_t *w, u_char *p, u_char *last)
 {
   static const u_char bom[] = {0xef, 0xbb, 0xbf};
@@ -704,11 +745,13 @@ static ngx_int_t ngx_http_mruby_watch_stream(ngx_http_mruby_watch_t *w, u_char *
 
   while (p < last) {
     if (w->cr) {
-      w->cr = 0;
-      if (*p == LF) {
-        p++;
-        continue;
+      if (*p != LF) {
+        w->why = "a line ends with a CR alone";
+        return NGX_DECLINED;
       }
+      w->cr = 0;
+      p++;
+      continue;
     }
 
     switch (w->line) {
@@ -718,28 +761,54 @@ static ngx_int_t ngx_http_mruby_watch_stream(ngx_http_mruby_watch_t *w, u_char *
         p++;
         continue;
       }
+      if (w->matched > 0 && w->matched < sizeof(bom)) {
+        w->why = "a line has a field that a stream does not have";
+        return NGX_DECLINED;
+      }
+      w->marked = w->matched > 0;
       w->line = NGX_HTTP_MRUBY_WATCH_FIELD;
       w->matched = 0;
       continue;
 
     case NGX_HTTP_MRUBY_WATCH_FIELD:
-      if (*p == CR || *p == LF) {
-        if (w->matched == 0) {
-          // the empty line after an event
-          ngx_http_mruby_watch_reset(w);
-          w->loose = 0;
+      if (*p != ':' && *p != CR && *p != LF) {
+        if (w->matched == sizeof(w->field)) {
+          w->why = "a line has a field that a stream does not have";
+          return NGX_DECLINED;
         }
-        break;
-      }
-      if (w->matched < sizeof("data") - 1 && *p == "data"[w->matched]) {
-        w->matched++;
-        p++;
+        w->field[w->matched++] = *p++;
         continue;
       }
-      w->line = w->matched == sizeof("data") - 1 && *p == ':' ? NGX_HTTP_MRUBY_WATCH_SPACE : NGX_HTTP_MRUBY_WATCH_OTHER;
-      if (w->line == NGX_HTTP_MRUBY_WATCH_SPACE) {
-        p++;
+      if (w->matched == 0 && *p != ':') {
+        // the empty line after an event
+        if (w->text != NGX_HTTP_MRUBY_WATCH_START && !w->loose) {
+          w->why = "a message is not JSON";
+          return NGX_DECLINED;
+        }
+        ngx_http_mruby_watch_reset(w);
+        w->loose = 0;
+        w->whole = 0;
+        break;
       }
+      w->line = NGX_HTTP_MRUBY_WATCH_OTHER;
+      if (ngx_http_mruby_watch_field(w, "data", sizeof("data") - 1)) {
+        if (w->whole) {
+          w->why = "the data after a byte order mark has more than one line";
+          return NGX_DECLINED;
+        }
+        w->whole = w->marked;
+        w->line = NGX_HTTP_MRUBY_WATCH_SPACE;
+      } else if (w->matched > 0 && !ngx_http_mruby_watch_field(w, "event", sizeof("event") - 1) &&
+                 !ngx_http_mruby_watch_field(w, "id", sizeof("id") - 1) &&
+                 !ngx_http_mruby_watch_field(w, "retry", sizeof("retry") - 1)) {
+        w->why = "a line has a field that a stream does not have";
+        return NGX_DECLINED;
+      }
+      if (*p != ':') {
+        // a field without a value
+        break;
+      }
+      p++;
       continue;
 
     case NGX_HTTP_MRUBY_WATCH_SPACE:
@@ -785,6 +854,7 @@ static ngx_int_t ngx_http_mruby_watch_stream(ngx_http_mruby_watch_t *w, u_char *
     w->line = NGX_HTTP_MRUBY_WATCH_FIELD;
     w->matched = 0;
     w->mark = 0;
+    w->marked = 0;
   }
   return NGX_OK;
 }
