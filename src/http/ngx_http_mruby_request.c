@@ -638,13 +638,43 @@ static ngx_table_elt_t **ngx_mrb_sent_header_in_field(ngx_http_request_t *r, mrb
 }
 
 /* nginx decodes the user and the password of Authorization once, for auth_basic
- * and $remote_user: a changed header is decoded again. */
+ * and $remote_user: a changed header is decoded again. The field can name a
+ * header that is out of the list (ngx_mrb_credentials_restore), so it is
+ * cleared here for a delete. */
 static void ngx_mrb_forget_user(ngx_http_request_t *r, ngx_table_elt_t **field)
 {
   if (field == &r->headers_in.authorization) {
+    r->headers_in.authorization = NULL;
     ngx_str_null(&r->headers_in.user);
     ngx_str_null(&r->headers_in.passwd);
   }
+}
+
+/* The credentials that the client sent, as nginx keeps them for auth_basic and
+ * $remote_user: the header, and the user and the password that nginx decodes
+ * from it once. */
+typedef struct {
+  ngx_table_elt_t *authorization;
+  ngx_str_t user;
+  ngx_str_t passwd;
+} ngx_mrb_credentials_t;
+
+static void ngx_mrb_credentials_save(ngx_http_request_t *r, ngx_mrb_credentials_t *client)
+{
+  client->authorization = r->headers_in.authorization;
+  client->user = r->headers_in.user;
+  client->passwd = r->headers_in.passwd;
+}
+
+/* Called after a script assigned a value to Authorization. The value is for an
+ * upstream: nginx goes on to check the credentials of the client, so that no
+ * client gets in with those of the script. The header of the client is out of
+ * the list, and stays in its place. */
+static void ngx_mrb_credentials_restore(ngx_http_request_t *r, ngx_mrb_credentials_t *client)
+{
+  r->headers_in.authorization = client->authorization;
+  r->headers_in.user = client->user;
+  r->headers_in.passwd = client->passwd;
 }
 
 /*
@@ -949,12 +979,14 @@ static mrb_value ngx_mrb_set_request_headers_in(mrb_state *mrb, mrb_value self)
 {
   ngx_http_request_t *r;
   ngx_table_elt_t **field;
+  ngx_mrb_credentials_t client;
   mrb_value key, val;
   r = ngx_mrb_get_request_or_raise(mrb);
 
   mrb_get_args(mrb, "oo", &key, &val);
   key = mrb_ensure_string_type(mrb, key);
   field = ngx_mrb_sent_header_in_field(r, key);
+  ngx_mrb_credentials_save(r, &client);
 
   if (mrb_type(val) == MRB_TT_ARRAY) {
     mrb_value v, strs;
@@ -982,6 +1014,9 @@ static mrb_value ngx_mrb_set_request_headers_in(mrb_state *mrb, mrb_value self)
     }
   } else {
     ngx_mrb_set_request_header(mrb, &r->headers_in.headers, r->pool, key, val, 1, field);
+  }
+  if (field == &r->headers_in.authorization && *field != NULL) {
+    ngx_mrb_credentials_restore(r, &client);
   }
   return self;
 }
