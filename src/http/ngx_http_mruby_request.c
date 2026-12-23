@@ -575,6 +575,7 @@ static ngx_int_t ngx_mrb_set_request_header(mrb_state *mrb, ngx_list_t *headers,
 static ngx_int_t ngx_mrb_remove_request_header(ngx_http_request_t *r, ngx_list_t *headers, u_char *name, size_t len,
                                                ngx_table_elt_t **field)
 {
+  void *elts;
   ngx_uint_t i;
   ngx_list_part_t *part, *prev, *new;
   ngx_table_elt_t *header;
@@ -602,18 +603,26 @@ static ngx_int_t ngx_mrb_remove_request_header(ngx_http_request_t *r, ngx_list_t
       continue;
     }
 
-    /* Remove element i without moving the other elements, so the pointers
-     * nginx caches into this list stay valid: the ngx_table_elt_t * it keeps
-     * for a well-known header (r->headers_in.user_agent and the like) and the
-     * same-name "next" chains (for example Cookie or X-Forwarded-For). The
-     * previous code split a full part and left headers->last pointing inside
-     * its array, and the next ngx_list_push then wrote one element past the
-     * end of that array. The list is only ever appended to with
-     * ngx_list_push, which starts a new part once a part reaches
-     * headers->nalloc, so keeping headers->nalloc at or below the free room
-     * of the last part makes a later push allocate a new part instead of
-     * writing past the last part's array. */
-    if (i == 0) {
+    /* Remove element i without moving the other elements, and do not make its
+     * place free again. nginx keeps pointers to elements: a field for a name
+     * that it knows (r->headers_in.user_agent, r->headers_out.etag and the
+     * like), and "next" for the headers of one name (Cookie, for example). A
+     * pointer to another header must stay valid, and a pointer to this one
+     * must not find a header that is added later. ngx_list_push writes into
+     * the last part while the part has fewer than headers->nalloc elements,
+     * so when the last element of the last part is removed, nalloc becomes
+     * the number of the others, and the next push starts a new part. nalloc
+     * is never 0, because it is also the size of that new part. */
+    if (i == 0 && part->nelts == 1 && part == &headers->part && part->next == NULL) {
+      /* The only element of the list: the empty list gets a new array. */
+      elts = ngx_palloc(r->pool, headers->size);
+      if (elts == NULL) {
+        return NGX_ERROR;
+      }
+      part->elts = elts;
+      part->nelts = 0;
+      headers->nalloc = 1;
+    } else if (i == 0) {
       /* Drop the first element by advancing the part's base; the rest keep
        * their addresses. */
       part->elts = (char *)part->elts + headers->size;
@@ -629,10 +638,6 @@ static ngx_int_t ngx_mrb_remove_request_header(ngx_http_request_t *r, ngx_list_t
           headers->last = prev;
           headers->nalloc = prev->nelts;
         }
-      } else if (part->next == NULL) {
-        /* The embedded first part is the only part and is now empty; keep it
-         * and restore its base. */
-        part->elts = (char *)part->elts - headers->size;
       } else if (headers->last == part->next) {
         /* The first part empties and the next part is the last: adopt it. */
         headers->part = *(part->next);
@@ -645,7 +650,7 @@ static ngx_int_t ngx_mrb_remove_request_header(ngx_http_request_t *r, ngx_list_t
       /* Drop the last element of the part. */
       part->nelts--;
       if (part == headers->last) {
-        headers->nalloc--;
+        headers->nalloc = part->nelts;
       }
     } else {
       /* Split the part after i. The second part points into this part's
