@@ -833,6 +833,7 @@ static mrb_value ngx_mrb_async_http_sub_request(mrb_state *mrb, mrb_value self)
   if (uri->len == 0) {
     mrb_raise(mrb, E_RUNTIME_ERROR, "http_sub_request path len is 0");
   }
+  ngx_mrb_reject_nul_in_path(mrb, (const u_char *)RSTRING_PTR(path), uri->len);
 
   uri->data = (u_char *)ngx_palloc(r->pool, RSTRING_LEN(path));
   ngx_memcpy(uri->data, RSTRING_PTR(path), uri->len);

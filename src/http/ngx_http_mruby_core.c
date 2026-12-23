@@ -689,6 +689,13 @@ void ngx_mrb_reject_control_chars(mrb_state *mrb, const u_char *data, size_t len
   }
 }
 
+void ngx_mrb_reject_nul_in_path(mrb_state *mrb, const u_char *data, size_t len)
+{
+  if (memchr(data, '\0', len) != NULL) {
+    mrb_raise(mrb, E_ARGUMENT_ERROR, "the URI must not contain NUL");
+  }
+}
+
 /* Return (without raising) an ArgumentError for a request-arguments value that
  * holds a CR, an LF or a NUL. The mruby_set $args paths run where mrb->jmp can
  * be NULL (see ngx_mrb_set_var_target_is_args), so they cannot raise; the
@@ -791,6 +798,7 @@ static mrb_value ngx_mrb_redirect(mrb_state *mrb, mrb_value self)
     r->headers_out.location = location;
     r->headers_out.status = rc;
   } else {
+    ngx_mrb_reject_nul_in_path(mrb, ns.data, ns.len);
     ngx_http_internal_redirect(r, &ns, &r->args);
   }
 

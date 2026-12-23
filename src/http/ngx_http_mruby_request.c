@@ -175,9 +175,7 @@ static mrb_value ngx_mrb_set_request_uri(mrb_state *mrb, mrb_value self)
   arg = mrb_ensure_string_type(mrb, arg);
   len = RSTRING_LEN(arg);
   p = (const u_char *)RSTRING_PTR(arg);
-  if (len > 0 && memchr(p, '\0', len) != NULL) {
-    mrb_raise(mrb, E_ARGUMENT_ERROR, "the URI must not contain NUL");
-  }
+  ngx_mrb_reject_nul_in_path(mrb, p, len);
   r->uri.data = (u_char *)ngx_palloc(r->pool, len);
   if (r->uri.data == NULL) {
     mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate memory");
