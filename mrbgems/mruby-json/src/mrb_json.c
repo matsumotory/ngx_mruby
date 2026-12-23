@@ -1,6 +1,7 @@
 #include <mruby.h>
 #include <mruby/string.h>
 #include <mruby/array.h>
+#include <mruby/error.h>
 #include <mruby/hash.h>
 #include <mruby/numeric.h>
 #include <mruby/variable.h>
@@ -316,11 +317,17 @@ json_value_to_mrb_value(mrb_state* mrb, JSON_Value* value) {
   return ret;
 }
 
+static mrb_value
+json_convert(mrb_state* mrb, void* value) {
+  return json_value_to_mrb_value(mrb, (JSON_Value*)value);
+}
+
 /* Parses the whole of json; trailing bytes other than whitespace are an error. */
 static mrb_value
 json_parse(mrb_state *mrb, mrb_value json)
 {
   mrb_value value;
+  mrb_bool raised;
   JSON_Value *root_value;
   const char *ptr, *end = NULL;
 
@@ -337,8 +344,13 @@ json_parse(mrb_state *mrb, mrb_value json)
     mrb_raise(mrb, E_PARSER_ERROR, "invalid json");
   }
 
-  value = json_value_to_mrb_value(mrb, root_value);
+  /* The conversion can raise, and mruby does not know the memory of
+     root_value. */
+  value = mrb_protect_error(mrb, json_convert, root_value, &raised);
   json_value_free(root_value);
+  if (raised) {
+    mrb_exc_raise(mrb, value);
+  }
   return value;
 }
 
