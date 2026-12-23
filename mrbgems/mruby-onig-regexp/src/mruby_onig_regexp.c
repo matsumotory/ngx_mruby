@@ -313,10 +313,11 @@ onig_gv_set(mrb_state* mrb, mrb_value match_value) {
 // The most steps that the searches of one call of a method may take: this many
 // (Regexp.step_limit), and ONIG_STEPS_PER_BYTE for each byte of the String. A
 // step is one way back to another alternative of the expression, one more
-// round of a loop, or one character of ".*". A search in an expression with
-// nested or adjacent loops can take a number of steps that grows with the
-// square of the length of the String, or faster, and nginx handles no other
-// request of the worker meanwhile.
+// round of a loop, one call of a group, one character of ".*", or one byte of a
+// comparison with a group. A search in an expression with nested or adjacent
+// loops can take a number of steps that grows with the square of the length of
+// the String, or faster, and nginx handles no other request of the worker
+// meanwhile.
 #define ONIG_STEP_LIMIT 100000000
 #define ONIG_STEPS_PER_BYTE 100
 
