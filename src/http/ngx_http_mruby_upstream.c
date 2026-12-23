@@ -112,13 +112,25 @@ static ngx_mruby_upstream_context *ngx_mrb_upstream_get_context(mrb_state *mrb, 
   return ctx;
 }
 
+/* The configuration of mruby_upstream_keepalive in the block of the upstream.
+ * The upstream that nginx makes for an address in proxy_pass has no block, and
+ * no server configuration. */
+static __ngx_http_upstream_keepalive_srv_conf_t *ngx_mrb_upstream_get_keepalive_conf(mrb_state *mrb,
+                                                                                     ngx_mruby_upstream_context *ctx)
+{
+  if (ctx->us->srv_conf == NULL) {
+    mrb_raise(mrb, E_RUNTIME_ERROR, "the upstream has no upstream {} block");
+  }
+  return ngx_http_conf_upstream_srv_conf(ctx->us, __ngx_http_upstream_keepalive_module);
+}
+
 static mrb_value ngx_mrb_upstream_set_cache(mrb_state *mrb, mrb_value self)
 {
   mrb_int cache;
   ngx_mruby_upstream_context *ctx = ngx_mrb_upstream_get_context(mrb, self);
   __ngx_http_upstream_keepalive_srv_conf_t *kcf;
 
-  kcf = ngx_http_conf_upstream_srv_conf(ctx->us, __ngx_http_upstream_keepalive_module);
+  kcf = ngx_mrb_upstream_get_keepalive_conf(mrb, ctx);
 
   mrb_get_args(mrb, "i", &cache);
 
@@ -135,7 +147,7 @@ static mrb_value ngx_mrb_upstream_get_cache(mrb_state *mrb, mrb_value self)
   ngx_mruby_upstream_context *ctx = ngx_mrb_upstream_get_context(mrb, self);
   __ngx_http_upstream_keepalive_srv_conf_t *kcf;
 
-  kcf = ngx_http_conf_upstream_srv_conf(ctx->us, __ngx_http_upstream_keepalive_module);
+  kcf = ngx_mrb_upstream_get_keepalive_conf(mrb, ctx);
 
   /* max_cached is 1 by default */
 
