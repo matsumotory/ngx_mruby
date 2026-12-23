@@ -31,8 +31,8 @@ if endpoint.nil?
     "There is no such tool profile")
 end
 
-# The token was issued for this endpoint. The route has a profile, or
-# else the client that the token names.
+# The token was issued for this endpoint. The route has a profile,
+# or else the client that the token names.
 begin
   claims = endpoint[:tokens].verify(
     Nginx::Signature::JWT.bearer(r.headers_in["Authorization"]))
@@ -52,8 +52,8 @@ end
 return endpoint[:tools].check(profile, mcp) if mcp.tool_call?
 
 if mcp.rpc_method == "server/discover"
-  # Not the answer of the service, whose instructions can name tools
-  # of other profiles.
+  # Not the answer of the service, whose instructions can name
+  # tools of other profiles.
   result = {
     "resultType" => "complete",
     "supportedVersions" => ["2026-07-28"],
@@ -100,14 +100,14 @@ if res.status == 200 && tools.is_a?(Array)
       endpoint[:tools].allow?(profile, tool["name"])
   end
   result = { "resultType" => "complete", "ttlMs" => 0 }.merge(list)
-  result = result.merge("tools" => tools, "cacheScope" => "private")
+    .merge("tools" => tools, "cacheScope" => "private")
   return Nginx::MCP.reply(200, JSON.generate(
     "jsonrpc" => "2.0", "id" => mcp.id, "result" => result), "ok")
 end
 
-# The service refused the request, for example its cursor or its token.
-# The client gets the status and these headers of the service, but its
-# body only when that is a JSON-RPC error.
+# No list. A refusal of the service, for example of the cursor or
+# the token, goes on with its status and these headers, and with
+# its message when the body is a JSON-RPC error.
 headers = res.headers.select do |name, _|
   %w[www-authenticate retry-after].include?(name.downcase)
 end
