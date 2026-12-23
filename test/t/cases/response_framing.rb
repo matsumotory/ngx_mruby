@@ -162,4 +162,53 @@ t.assert('response framing', 'a header filter that sets a status in the subreque
   t.assert_equal 'before middle after', body
 end
 
+# A body filter on a response without the body that its Content-Length names:
+# the filter sees an empty body, no byte follows the header, and a body that
+# the filter sets leaves the length of the whole response unknown. A filter
+# that leaves the body as it is leaves the Content-Length as well.
+# [method, path, status line, Content-Length, X-Body-Size, body]
+[
+  ['GET', '/body/add/ok', 'HTTP/1.1 200 OK', '14', '9', 'upstream!ADDED'],
+  ['GET', '/body/add/empty', 'HTTP/1.1 200 OK', '5', '0', 'ADDED'],
+  ['GET', '/body/add/not_modified_length', 'HTTP/1.1 304 Not Modified', nil, '0', ''],
+  ['GET', '/body/read/not_modified_length', 'HTTP/1.1 304 Not Modified', '9', '0', ''],
+  ['GET', '/body/add/not_modified', 'HTTP/1.1 304 Not Modified', nil, nil, ''],
+  ['GET', '/body/add/no_content_length', 'HTTP/1.1 204 No Content', nil, '0', ''],
+  ['GET', '/body/read/no_content_length', 'HTTP/1.1 204 No Content', '0', '0', ''],
+  ['GET', '/body/add/no_content', 'HTTP/1.1 204 No Content', nil, nil, ''],
+  ['HEAD', '/body/add/ok', 'HTTP/1.1 200 OK', nil, '0', ''],
+  ['HEAD', '/body/read/ok', 'HTTP/1.1 200 OK', '9', '0', ''],
+  ['HEAD', '/body/add_static', 'HTTP/1.1 200 OK', '32', '27', ''],
+  ['GET', '/body/add_static', 'HTTP/1.1 200 OK', '32', '27', "abcdefghijklmnopqrstuvwxyz\nADDED"],
+].each do |method, path, expected_line, length, size, expected_body|
+  t.assert('response framing', "#{method} #{path}") do
+    line, fields, body = framing_first(t, method, path)
+    t.assert_equal expected_line, line
+    t.assert_equal length, fields['content-length']
+    t.assert_equal nil, fields['transfer-encoding']
+    t.assert_equal size, fields['x-body-size']
+    t.assert_equal expected_body, body
+  end
+end
+
+# A body filter that answers with another status, or writes text with
+# Nginx.rputs, on such a response.
+# [path, X-Status, status line, Content-Length, body]
+[
+  ['/status/body_filter/not_modified_length', '200', 'HTTP/1.1 200 OK', '7', 'blocked'],
+  ['/status/body_filter/not_modified_length', 'raise', 'HTTP/1.1 500 Internal Server Error', '0', ''],
+  ['/status/body_filter/not_modified_length', 'text', 'HTTP/1.1 304 Not Modified', '9', ''],
+  ['/status/body_filter/ok', '204', 'HTTP/1.1 204 No Content', nil, ''],
+  ['/status/body_filter/ok', '304', 'HTTP/1.1 304 Not Modified', '7', ''],
+  ['/status/body_filter/empty', 'text', 'HTTP/1.1 200 OK', '0', ''],
+].each do |path, set, expected_line, length, expected_body|
+  t.assert('response framing', "#{path} with the status #{set} from the filter") do
+    line, fields, body = framing_first(t, 'GET', path, "X-Status: #{set}\r\n")
+    t.assert_equal expected_line, line
+    t.assert_equal length, fields['content-length']
+    t.assert_equal nil, fields['transfer-encoding']
+    t.assert_equal expected_body, body
+  end
+end
+
 t.report
