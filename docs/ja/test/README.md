@@ -725,7 +725,7 @@ PRの作者は、変更がnginxのバイナリの入力、`test.sh`、`test/ngin
 
 `run.sh`には、Linuxと、root以外のユーザーと、`test.sh`が必要とするものが要ります。root以外のユーザーが要る理由は2つあります。テストファイルは、そのユーザーだけが読めるディレクトリに設定を書きます。また、rootが起動したnginxは、ワーカーを`nobody`で動かします。
 
-パッケージの一覧は、Ubuntu 22.04のものが`test/nginx-tests/packages.txt`にあります。ビルドのパッケージと、テストファイルが使うperlのモジュールとプログラムです。perlのモジュールやプログラムが無いと、それを使うテストファイルは、失敗でなくスキップになります。`NGINX_MODULES`のライブラリが無いと、ビルドが止まります。ただし、libmaxminddbが無いときは止まりません。nginxは、もう1つのGeoIPのライブラリだけでGeoIPのモジュールをビルドし、`geoip2.t`がスキップになります。スキップになったファイルは何も確かめません。そこで、`test/nginx-tests/skips.txt`に書いてないスキップは、調べる必要のある違いとして数えます。数え方は下にあります。パッケージが足りないときは、これでわかります。
+パッケージの一覧は、Ubuntu 22.04のものが`test/nginx-tests/packages.txt`にあります。ビルドのパッケージと、テストファイルが使うperlのモジュールとプログラムです。perlのモジュールやプログラムが無いと、それを使うテストファイルは、失敗でなくスキップになります。`NGINX_MODULES`のライブラリが無いと、ビルドが止まります。ただし、GeoIPのライブラリは、2つのうち1つがあればnginxがビルドできます。たとえばlibmaxminddbが無いと、`geoip2.t`と`stream_geoip2.t`がスキップになります。スキップになったファイルは何も確かめません。そこで、`test/nginx-tests/skips.txt`に書いてないスキップは、調べる必要のある違いとして数えます。数え方は下にあります。パッケージが足りないときは、これでわかります。
 
 ```console
 $ sudo apt-get install --no-install-recommends $(cat test/nginx-tests/packages.txt)

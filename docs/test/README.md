@@ -1990,11 +1990,11 @@ started by root runs its workers as `nobody`), and what `test.sh` needs.
 The packages are in `test/nginx-tests/packages.txt`, for Ubuntu 22.04: those
 of the builds, and the perl modules and programs of the test files. A test
 file whose perl module or program is missing is skipped, not failed. The
-build stops when a library of `NGINX_MODULES` is missing, except for
-libmaxminddb: nginx then builds its GeoIP modules with the other GeoIP
-library alone, and `geoip2.t` is skipped. A skipped file checks nothing, so
-a skip that `test/nginx-tests/skips.txt` does not list is a finding (see
-below), and a missing package shows.
+build stops when a library of `NGINX_MODULES` is missing, except for one of
+the two GeoIP libraries, because nginx needs only one: without libmaxminddb,
+for example, `geoip2.t` and `stream_geoip2.t` are skipped. A skipped file
+checks nothing, so a skip that `test/nginx-tests/skips.txt` does not list is
+a finding (see below), and a missing package shows.
 
 ```console
 $ sudo apt-get install --no-install-recommends $(cat test/nginx-tests/packages.txt)
