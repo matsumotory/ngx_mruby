@@ -342,6 +342,8 @@ static ngx_mrb_fiber_outcome_t ngx_mrb_run_fiber(mrb_state *mrb, mrb_value *fibe
 {
   ngx_http_mrb_fiber_t *f = (ngx_http_mrb_fiber_t *)fiber_proc;
   ngx_http_request_t *r = f->sleep.r;
+  ngx_http_mruby_main_conf_t *mmcf = ngx_http_get_module_main_conf(r, ngx_http_mruby_module);
+  ngx_uint_t i;
   mrb_value handler_result = mrb_nil_value();
   ngx_http_mruby_ctx_t *ctx;
   ngx_mrb_fiber_outcome_t outcome;
@@ -358,6 +360,18 @@ static ngx_mrb_fiber_outcome_t ngx_mrb_run_fiber(mrb_state *mrb, mrb_value *fibe
     return NGX_MRB_FIBER_RAISED;
   }
   ctx->fiber_proc = fiber_proc;
+
+  // A subrequest without a request body, of Nginx::Async::HTTP.sub_request or
+  // of nginx's auth_request, shares the variables of the request that made it.
+  // When something in it read $request_body, nginx has kept "no value", which
+  // is not the value of a request whose body has been read.
+  if (ctx->read_request_body_done && r == r->main) {
+    for (i = 0; i < NGX_HTTP_MRUBY_BODY_VARIABLES; i++) {
+      if (mmcf->body_indexes[i] != NGX_ERROR && r->variables[mmcf->body_indexes[i]].not_found) {
+        ngx_http_mruby_forget_variable(r, mmcf->body_indexes[i]);
+      }
+    }
+  }
 
   // The execution context of the fiber, with its record: Nginx::Async,
   // Nginx.return and Nginx.redirect read it. The context that ran before
