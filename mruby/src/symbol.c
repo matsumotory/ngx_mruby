@@ -128,10 +128,18 @@ sym_pool_alloc(mrb_state *mrb, size_t size)
 
 /* Hash table for symbols (allocated on demand when symbols exceed threshold):
  * open addressing with linear probing over the full hash. A slot holds a
- * symbol table index, 0 when empty. capa is a power of two and the table
- * grows before it is 3/4 full, so a probe ends at an empty slot. */
+ * symbol table index, 0 when empty, and the hash of its name, so that a probe
+ * reads only the names that can be the one it looks for. capa is a power of
+ * two and the table grows before it is 3/4 full, so a probe ends at an empty
+ * slot. The hash is the one that places the String keys of a Hash (see
+ * hash.c), so that the time does not depend on what the names are. */
+struct mrb_sym_slot {
+  mrb_sym sym;
+  uint32_t hash;
+};
+
 struct mrb_sym_hash_table {
-  mrb_sym *slots;
+  struct mrb_sym_slot *slots;
   uint32_t capa;
   uint32_t count;
 };
@@ -254,11 +262,12 @@ find_symbol_hash(mrb_state *mrb, const char *name, size_t len)
 {
   struct mrb_sym_hash_table *ht = mrb->symhash;
   uint32_t mask = ht->capa - 1;
-  uint32_t idx = mrb_byte_hash((const uint8_t*)name, len) & mask;
+  uint32_t hash = mrb_name_hash_code(mrb, name, len);
+  uint32_t idx = hash & mask;
   mrb_sym i;
 
-  while ((i = ht->slots[idx]) != 0) {
-    if (sym_check(mrb, name, len, i)) {
+  while ((i = ht->slots[idx].sym) != 0) {
+    if (ht->slots[idx].hash == hash && sym_check(mrb, name, len, i)) {
       return (i+MRB_PRESYM_MAX);
     }
     idx = (idx + 1) & mask;
@@ -296,12 +305,14 @@ symhash_put(mrb_state *mrb, struct mrb_sym_hash_table *ht, mrb_sym i)
   size_t len;
   const char *name = symtbl_name(mrb, i, &len);
   uint32_t mask = ht->capa - 1;
-  uint32_t idx = mrb_byte_hash((const uint8_t*)name, len) & mask;
+  uint32_t hash = mrb_name_hash_code(mrb, name, len);
+  uint32_t idx = hash & mask;
 
-  while (ht->slots[idx] != 0) {
+  while (ht->slots[idx].sym != 0) {
     idx = (idx + 1) & mask;
   }
-  ht->slots[idx] = i;
+  ht->slots[idx].sym = i;
+  ht->slots[idx].hash = hash;
   ht->count++;
 }
 
@@ -335,8 +346,8 @@ static mrb_bool
 symhash_rebuild(mrb_state *mrb, struct mrb_sym_hash_table *ht, uint32_t capa)
 {
   for (;;) {
-    mrb_sym *before = ht->slots;
-    mrb_sym *slots = (mrb_sym*)mrb_malloc_simple(mrb, sizeof(mrb_sym) * capa);
+    struct mrb_sym_slot *before = ht->slots;
+    struct mrb_sym_slot *slots = (struct mrb_sym_slot*)mrb_malloc_simple(mrb, sizeof(struct mrb_sym_slot) * capa);
 
     if (slots == NULL) return FALSE;
     if (ht->slots != before) {           /* rebuilt meanwhile */
@@ -349,7 +360,7 @@ symhash_rebuild(mrb_state *mrb, struct mrb_sym_hash_table *ht, uint32_t capa)
       capa = need;
       continue;
     }
-    memset(slots, 0, sizeof(mrb_sym) * capa);
+    memset(slots, 0, sizeof(struct mrb_sym_slot) * capa);
     mrb_free(mrb, ht->slots);
     ht->slots = slots;
     ht->capa = capa;
