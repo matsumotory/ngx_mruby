@@ -144,7 +144,8 @@ typedef struct ngx_http_mruby_ctx_t {
   ngx_uint_t sub_response_status;
   size_t sub_response_body_length;
   ngx_http_headers_out_t sub_response_headers;
-  mrb_value *async_handler_result;
+  // the variable of the mruby_set handler that nginx calls now; the record of
+  // its fiber keeps it for the time after a sleep
   ngx_str_t set_var_target;
   mrb_value *fiber_proc;
   // the kind of the handler whose fiber runs now; ngx_mrb_run_fiber sets it

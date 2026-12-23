@@ -1085,13 +1085,6 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
     return NGX_OK;
   }
 
-  // ngx_mrb_post_fiber assigns the result of a resumed fiber to
-  // ctx->set_var_target. Only the mruby_set handlers pass a result and set
-  // the target before they run, so every other handler clears it.
-  if (result == NULL) {
-    ngx_str_null(&ctx->set_var_target);
-  }
-
   /* force reading body */
   if (mlcf->enable_read_request_body && !ctx->read_request_body_done && !ngx_mrb_handler_waits_for_request_body(kind) &&
       (ctx->request_body_more || !ngx_http_mruby_request_body_complete(r))) {

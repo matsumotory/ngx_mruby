@@ -57,7 +57,9 @@ typedef struct {
  * yield of the fiber. When the Fiber.yield of a sleep or a subrequest raises,
  * the fiber waits for none of them (ngx_mrb_async_wait_failed). phase_handler,
  * ignores_events and ctx are for an mruby_set handler that waits
- * (ngx_mrb_fiber_holds_request).
+ * (ngx_mrb_fiber_holds_request). So are result and set_var_target: the
+ * handlers after it can run while it waits, another mruby_set handler among
+ * them.
  */
 typedef struct {
   mrb_value fiber;
@@ -77,6 +79,10 @@ typedef struct {
   ngx_http_mruby_ctx_t *ctx;
   // nginx does not wait for the fiber (ngx_mrb_fiber_holds_request)
   ngx_flag_t detached;
+  // where the value of the code goes when the fiber ends, and the variable of
+  // an mruby_set handler, which gets it after a sleep
+  mrb_value *result;
+  ngx_str_t set_var_target;
   // the local URI of Nginx.redirect, until the handler has ended, or NULL
   ngx_http_mruby_redirect_t *redirect;
 } ngx_mrb_fiber_t;
@@ -281,7 +287,6 @@ mrb_value ngx_mrb_start_fiber(ngx_http_request_t *r, mrb_state *mrb, struct RPro
   ngx_http_mruby_ctx_t *ctx;
 
   ctx = ngx_mrb_http_get_module_ctx(mrb, r);
-  ctx->async_handler_result = result;
   // no fiber of an earlier handler when this one does not start
   ctx->fiber_proc = NULL;
 
@@ -305,6 +310,10 @@ mrb_value ngx_mrb_start_fiber(ngx_http_request_t *r, mrb_state *mrb, struct RPro
   f->kind = kind;
   f->phase_handler = NGX_CONF_UNSET;
   f->ctx = ctx;
+  f->result = result;
+  if (kind == NGX_HTTP_MRUBY_HANDLER_SET) {
+    f->set_var_target = ctx->set_var_target;
+  }
   fiber_proc = &f->fiber;
 
   ngx_mrb_gc_check_memory(mrb);
@@ -576,10 +585,7 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
     }
     armed = f->armed;
 
-    // the result and the variable of ctx are of another handler when an
-    // internal redirect has sent the request to another location since then,
-    // which only happens to an mruby_set handler that nginx does not wait for
-    alive = mrb_test(ngx_mrb_run_fiber(re->mrb, re->fiber, f->ctx == ctx ? ctx->async_handler_result : NULL));
+    alive = mrb_test(ngx_mrb_run_fiber(re->mrb, re->fiber, f->result));
     if (!holds) {
       // the handler that ran last before, for
       // ngx_mrb_async_http_keep_next_subrequest
@@ -610,19 +616,22 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
       // with it
       re->mrb->exc = NULL;
       rc = NGX_HTTP_INTERNAL_SERVER_ERROR;
-    } else if (re->sr == NULL && ctx->set_var_target.len > 1 && f->ctx == ctx) {
-      if (ctx->set_var_target.data[0] != '$') {
+    } else if (re->sr == NULL && f->set_var_target.len > 1 && f->ctx == ctx) {
+      // the variable of an mruby_set handler, unless an internal redirect has
+      // sent the request to another location since, which only happens to one
+      // that nginx does not wait for
+      if (f->set_var_target.data[0] != '$') {
         ngx_log_error(NGX_LOG_NOTICE, re->r->connection->log, 0,
                       "%s NOTICE %s:%d: invalid variable name error name: %s", MODULE_NAME, __func__, __LINE__,
-                      ctx->set_var_target.data);
+                      f->set_var_target.data);
         rc = NGX_HTTP_INTERNAL_SERVER_ERROR;
-      } else if (!ngx_mrb_var_to_string(re->mrb, *ctx->async_handler_result, &value)) {
+      } else if (!ngx_mrb_var_to_string(re->mrb, *f->result, &value)) {
         // a value whose to_s is missing, raises or does not return a String
         // ends the handler as an exception after the wait does: logged, and
         // the request gets 500
         ngx_mrb_raise_error(re->mrb, value, re->r);
         rc = NGX_HTTP_INTERNAL_SERVER_ERROR;
-      } else if (ngx_mrb_set_var_target_is_args(&ctx->set_var_target) &&
+      } else if (ngx_mrb_set_var_target_is_args(&f->set_var_target) &&
                  ngx_mrb_has_control_char((u_char *)RSTRING_PTR(value), RSTRING_LEN(value))) {
         // $args is written to r->args, which nginx sends on the request line to
         // an upstream, so a CR, an LF or a NUL in it is rejected, as
@@ -632,9 +641,9 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
         ngx_mrb_raise_error(re->mrb, ngx_mrb_args_control_char_error(re->mrb), re->r);
         rc = NGX_HTTP_INTERNAL_SERVER_ERROR;
       } else {
-        // Delete the leading dollar(ctx->set_var_target.data+1)
-        ngx_mrb_var_set_vector(re->mrb, mrb_top_self(re->mrb), (char *)ctx->set_var_target.data + 1,
-                               ctx->set_var_target.len - 1, value, re->r);
+        // Delete the leading dollar (f->set_var_target.data + 1)
+        ngx_mrb_var_set_vector(re->mrb, mrb_top_self(re->mrb), (char *)f->set_var_target.data + 1,
+                               f->set_var_target.len - 1, value, re->r);
       }
     }
 
