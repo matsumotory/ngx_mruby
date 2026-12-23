@@ -328,6 +328,12 @@ class Nginx
       }.freeze
       META = [%w[params _meta].freeze,
               %w[io.modelcontextprotocol/protocolVersion io.modelcontextprotocol/clientInfo progressToken].freeze].freeze
+      # The longest id and progressToken, in bytes. The answer of the server
+      # has the id, and each notification of progress the token, so that a
+      # longer one could make the answer of tools/list larger than what the
+      # pinning reads.
+      ID_MAX = 1024
+      POST = 'POST'.freeze
       CONTENT_TYPE = 'Content-Type'.freeze
       CONTENT_ENCODING = 'Content-Encoding'.freeze
       JSON_TYPE = 'application/json'.freeze
@@ -347,9 +353,9 @@ class Nginx
         @error = nil
         begin
           jsonrpc, @id, @rpc_method = r.body_json_members(*TOP)
-          if jsonrpc != '2.0' || !@rpc_method.is_a?(String) || !(@id.nil? || @id.is_a?(String) || @id.is_a?(Integer))
+          if jsonrpc != '2.0' || !@rpc_method.is_a?(String) || !(@id.nil? || Request.id?(@id))
             @error = [INVALID_REQUEST, 'Invalid Request']
-            @id = nil unless @id.is_a?(String) || @id.is_a?(Integer)
+            @id = nil unless Request.id?(@id)
             return
           end
           @cursor, responses, state, @name = r.body_json_members(PARAMS, NAMED_PARAMS[@rpc_method] || PARAM_NAMES)
@@ -363,6 +369,12 @@ class Nginx
           @error = [PARSE_ERROR, 'Parse error']
           @id = nil
         end
+      end
+
+      # true for a value that an id of a request may have: an Integer, or a
+      # String of up to ID_MAX bytes. body_json refuses a longer number.
+      def self.id?(value)
+        value.is_a?(Integer) || (value.is_a?(String) && value.bytesize <= ID_MAX)
       end
 
       # true when the request is a tools/call.
@@ -387,8 +399,9 @@ class Nginx
       end
 
       # Checks the request against the revisions in versions (an Array of
-      # Strings) and returns true, or answers it and returns false, with 415
-      # and -32600 for
+      # Strings) and returns true, or answers it and returns false, with 405
+      # and -32600 for another method of HTTP than POST, with which MCP sends
+      # every JSON-RPC message, with 415 and -32600 for
       #
       # - a Content-Type other than application/json, without a charset or
       #   with UTF-8 (a request without the header passes), and a
@@ -397,9 +410,9 @@ class Nginx
       #
       # and with 400 for
       #
-      # - a body that is not JSON (-32700) or not a JSON-RPC request (-32600),
-      #   or that has a name that the parts read twice or in another case as
-      #   well (-32700);
+      # - a body that is not JSON (-32700) or not a JSON-RPC request (-32600;
+      #   its id is an Integer or a String of up to 1024 bytes), or that has a
+      #   name that the parts read twice or in another case as well (-32700);
       # - a protocol version (the header MCP-Protocol-Version, or without it
       #   the version in params._meta) that versions does not hold (-32022,
       #   with the supported versions); a request with neither is of revision
@@ -415,9 +428,12 @@ class Nginx
       # A request of an earlier revision that versions holds is not checked:
       # its headers are not trusted, and the parts decide it from its body.
       def check(versions = [PROTOCOL_VERSION])
+        r = Nginx::Request.new
+        unless r.method == POST
+          return MCP.answer(405, INVALID_REQUEST, 'Invalid Request: an MCP request is a POST', nil, { 'Allow' => 'POST' })
+        end
         return MCP.answer(400, @error[0], @error[1]) if @error
 
-        r = Nginx::Request.new
         headers = r.headers_in
         unless json_type?(header(headers, CONTENT_TYPE))
           return MCP.answer(415, INVALID_REQUEST, 'Invalid Request: the body must be application/json in UTF-8')
@@ -786,6 +802,8 @@ class Nginx
     # goes away while nginx runs; a restart of nginx empties it.
     class Pin
       DEFINITION = %w[name title description icons inputSchema outputSchema annotations].freeze
+      # The largest body of a tools/list, in bytes.
+      LIST_MAX = 65_536
       # The most properties that lead to a mark: body_json reads its value with
       # the path params, arguments and theirs, which has at most 32 names.
       MARK_DEPTH_MAX = 30
@@ -820,9 +838,16 @@ class Nginx
       #   when a header Mcp-Param-* is missing or does not match the
       #   arguments.
       #
+      # A tools/list is refused, with 400 or 413 and -32600, when its own
+      # values could make the answer one that the body reader cannot read:
+      # the calls of every client would then be refused until it reads the
+      # next answer.
+      #
       # Another request passes.
       def check(request)
         if request.rpc_method == 'tools/list'
+          return false unless Pin.check_list(request)
+
           Nginx::Request.new.store[STORE_PIN] = [@dict, @prefix, @backend, request.cursor.nil?]
           return true
         end
@@ -847,6 +872,26 @@ class Nginx
         return true unless marks.is_a?(Hash)
 
         Pin.check_params(request, marks)
+      end
+
+      # Checks the values of a tools/list that its answer can have: the id,
+      # the progressToken of each notification of progress, and any other
+      # value of the body in the text of an error. Returns true, or answers
+      # and returns false.
+      def self.check_list(request)
+        r = Nginx::Request.new
+        return refuse_list(413, "the body of a tools/list has up to #{LIST_MAX} bytes") if r.var.content_length.to_i > LIST_MAX
+        return refuse_list(400, 'a tools/list needs an id') if request.id.nil?
+        return refuse_list(400, 'the cursor is not a String') unless request.cursor.nil? || request.cursor.is_a?(String)
+
+        token = request.progress_token
+        return true if token.nil? || MCP::Request.id?(token)
+
+        refuse_list(400, "the progressToken is not an Integer or a String of up to #{MCP::Request::ID_MAX} bytes")
+      end
+
+      def self.refuse_list(status, why)
+        MCP.answer(status, INVALID_REQUEST, 'Invalid Request: ' + why)
       end
 
       # Compares each header Mcp-Param-NAME of marks (NAME to the path of a
