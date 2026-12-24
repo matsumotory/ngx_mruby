@@ -42,9 +42,8 @@ static ngx_mrb_var_fixed_t ngx_mrb_var_fixed[NGX_MRB_VAR_COUNT] = {NGX_MRB_VAR_L
 static mrb_value ngx_mrb_var_get(mrb_state *mrb, ngx_http_request_t *r, ngx_str_t *name, ngx_uint_t key)
 {
   ngx_http_variable_value_t *var;
-  mrb_value value;
 
-  var = ngx_http_get_variable(r, name, key);
+  var = ngx_mrb_script_variable(r, name, key);
   if (var == NULL) {
     // name has no NUL byte at its end: log name->len bytes of it
     ngx_log_error(NGX_LOG_ERR, r->connection->log, 0, "%s ERROR %s:%d: %V is NULL", MODULE_NAME, __func__, __LINE__,
@@ -53,9 +52,7 @@ static mrb_value ngx_mrb_var_get(mrb_state *mrb, ngx_http_request_t *r, ngx_str_
   }
 
   // return variable value wraped with mruby string
-  value = var->not_found ? mrb_nil_value() : mrb_str_new(mrb, (char *)var->data, var->len);
-  ngx_mrb_script_read(r, name->data, name->len);
-  return value;
+  return var->not_found ? mrb_nil_value() : mrb_str_new(mrb, (char *)var->data, var->len);
 }
 
 mrb_value ngx_mrb_var_get_fixed(mrb_state *mrb, ngx_mrb_var_id_t id)
@@ -186,8 +183,6 @@ mrb_value ngx_mrb_var_assign(mrb_state *mrb, ngx_http_request_t *r, const u_char
 
   if (v->set_handler) {
     v->set_handler(r, vv, v->data);
-  } else {
-    ngx_mrb_script_assigned(r, v->index);
   }
 
   // the value can be a credential for an upstream or a value of the client:
@@ -413,7 +408,6 @@ static mrb_value ngx_mrb_var_exist(mrb_state *mrb, mrb_value self)
   ngx_http_variable_value_t *var;
   ngx_str_t ngx_name;
   ngx_uint_t key;
-  mrb_bool exists;
 
   r = ngx_http_mrb_request(mrb, NGX_MRB_EXEC_HTTP_REQUEST, "Nginx::Var#");
 
@@ -424,11 +418,8 @@ static mrb_value ngx_mrb_var_exist(mrb_state *mrb, mrb_value self)
   ngx_memcpy(ngx_name.data, (u_char *)c_name, ngx_name.len);
 
   key = ngx_hash_strlow(ngx_name.data, ngx_name.data, ngx_name.len);
-  var = ngx_http_get_variable(r, &ngx_name, key);
-  exists = var != NULL && !var->not_found;
-  ngx_mrb_script_read(r, ngx_name.data, ngx_name.len);
-
-  return mrb_bool_value(exists);
+  var = ngx_mrb_script_variable(r, &ngx_name, key);
+  return mrb_bool_value(var != NULL && !var->not_found);
 }
 
 static mrb_value ngx_mrb_var_set_func(mrb_state *mrb, mrb_value self)

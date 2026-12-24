@@ -1244,7 +1244,8 @@ static const ngx_mrb_async_http_method_t *ngx_mrb_async_http_find_method(mrb_sta
  *   auth_request_set, and the named captures) starts with the value that the
  *   parent has at the call, so that the location can use what the
  *   configuration and Ruby decided. nginx still computes one that is not
- *   cacheable again where a directive uses it.
+ *   cacheable again where a directive uses it, as one that comes from the
+ *   length of the client's body.
  * - Any other variable has no value yet, and nginx computes it from the
  *   subrequest. So does a variable that set gives under a name of nginx's
  *   own families ($http_NAME, $cookie_NAME), whose element has the flags of
@@ -1513,8 +1514,8 @@ static mrb_value ngx_mrb_async_http_sub_request(mrb_state *mrb, mrb_value self)
     no_body.post_subrequest = ps;
   } else if (ngx_mrb_no_body_prepare(r, ps, &no_body) != NGX_OK) {
     /* The subrequest is a GET without a body. ngx_http_subrequest sets its
-     * method, but gives it the headers, the variables and the body of the
-     * request that makes it: it gets those of a request without a body instead. */
+     * method, but gives it the headers and the body of the request that makes
+     * it: it gets those of a request without a body instead. */
     mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate the headers of Nginx::Async::HTTP.sub_request");
   }
 
