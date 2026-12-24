@@ -747,18 +747,28 @@ static void ngx_mrb_async_redirect_event_handler(ngx_http_request_t *r)
 }
 
 /*
- * Whether a response to the request r has started, so that no other one takes
- * its place: its header is out, or an output filter holds the header back while
- * it reads the body, as mruby_output_body_filter does, and would put the body of
- * the other one behind what it has. nginx sends no error page either once it has
- * the header of an upstream (ngx_http_upstream_finalize_request).
+ * Whether a response to the request r has started, so that the one for the result
+ * rc does not take its place: its header is out, or an output filter holds the
+ * header back while it reads the body, as mruby_output_body_filter does, and would
+ * put the body of the other one behind what it has.
+ *
+ * nginx sends no error page either once it has the header of an upstream
+ * (ngx_http_upstream_finalize_request). While mruby_output_body_filter holds that
+ * header back and has nothing of the body, though, as long as the subrequest runs
+ * that resumes the handler, for example, nothing is in the way of the page for a
+ * status. The output of the handler would go out with what the header says about
+ * the body of the upstream.
  */
-static ngx_flag_t ngx_mrb_async_response_started(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx)
+static ngx_flag_t ngx_mrb_async_response_started(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, ngx_int_t rc)
 {
+  ngx_http_mruby_loc_conf_t *mlcf = ngx_http_get_module_loc_conf(r, ngx_http_mruby_module);
   ngx_http_upstream_t *u = r->upstream;
 
-  return r->header_sent || (u != NULL && u->cleanup != NULL && u->header_sent) ||
-         ctx->phase == NGX_HTTP_MRUBY_FILTER_READ;
+  if (r->header_sent || ctx->phase == NGX_HTTP_MRUBY_FILTER_READ) {
+    return 1;
+  }
+
+  return u != NULL && u->cleanup != NULL && u->header_sent && (rc == NGX_HTTP_OK || mlcf->body_filter_handler == NULL);
 }
 
 /*
@@ -861,7 +871,7 @@ static void ngx_mrb_async_stop_request(ngx_http_request_t *r)
 static void ngx_mrb_async_end_request(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, ngx_mrb_fiber_t *f,
                                       ngx_int_t rc, ngx_flag_t after_sleep)
 {
-  ngx_flag_t started = ngx_mrb_async_response_started(r, ctx);
+  ngx_flag_t started = ngx_mrb_async_response_started(r, ctx, rc);
 
   if (rc != NGX_HTTP_OK) {
     r->headers_out.status = NGX_HTTP_INTERNAL_SERVER_ERROR;
