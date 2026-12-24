@@ -789,6 +789,8 @@ static void ngx_mrb_async_status_event_handler(ngx_http_request_t *r)
       ngx_del_timer(wev);
     }
   }
+  // nginx 1.26 has posted the request twice when two of its subrequests ended together
+  r->write_event_handler = ngx_http_request_empty_handler;
   if (rc == NGX_HTTP_OK) {
     rc = ngx_mrb_finalize_rputs(r, ctx, NGX_HTTP_MRUBY_HANDLER_CONTENT);
   }
