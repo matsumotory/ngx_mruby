@@ -423,6 +423,17 @@ run the same code. Stop nginx and start it again:
 
 ## Playing with an example Docker image
 
+The [Dockerfile](https://github.com/matsumotory/ngx_mruby/blob/master/Dockerfile)
+at the top of the repository builds the checkout that it is in, since 2.8.3,
+with the example configuration of `docker/conf/`:
+
+```sh
+docker build -t ngx_mruby .
+docker run --rm -d -p 127.0.0.1:10080:80 --name ngx_mruby ngx_mruby
+curl http://127.0.0.1:10080/mruby-hello
+docker stop ngx_mruby
+```
+
 The separate [docker-ngx_mruby repository](https://github.com/matsumotory/docker-ngx_mruby)
 is a historical example, not the version-pinned installation verified here.
 Its image, configuration and dependencies need independent review before

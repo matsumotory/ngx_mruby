@@ -416,9 +416,8 @@ The owner checks that all of these hold and gives the go before step 1:
      `archive/master.zip` in `docs/install/README.md`;
    - adds `-b v2.x` to the clones of the default branch
      (`git clone https://github.com/matsumotory/ngx_mruby.git` without `-b`)
-     in `docs/install/README.md` and `Dockerfile`. Without it, a 2.x user who
-     follows the install guide on `v2.x`, or builds the Dockerfile from a
-     `v2.x` checkout, gets 3.x;
+     in `docs/install/README.md`. Without it, a 2.x user who follows the
+     install guide on `v2.x` gets 3.x;
    - points its copies of `site-v2.yml` and `site-dispatch.yml`, which run
      only for `master`, at `v2.x`, and makes the dispatch start `site.yml`
      with `--ref master`, so that a change to the 2.x documentation still
