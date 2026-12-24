@@ -3,7 +3,9 @@
 # an object of OpenSSL::Digest::SHA256 gives the same value each time. Tempfile
 # of mrbgems/mruby-tempfile only writes to a file that it has made. Config:
 # test/conf/conf.d/162-bundled-gems.conf (port 18399). Hook script:
-# test/html/openssl_classes.rb.
+# test/html/openssl_classes.rb. test/t/cases/_openssl_classes.rb reads the
+# certificate requests with CRuby, and starts an nginx for a TLS handshake (port
+# 18370) with the hook script test/html/openssl_auto_ssl.rb.
 
 t = SimpleTest.new "ngx_mruby test: the classes of OpenSSL and Tempfile (test/conf/conf.d/162-bundled-gems.conf)"
 
@@ -29,11 +31,32 @@ worker = http.get(base(18399) + '/worker')['body']
   'initialize' => 'OpenSSL::X509::Name OpenSSL::X509::Extension OpenSSL::X509::ExtensionFactory OpenSSL::PKey::PKey',
   # the version of a certificate request: the number is what the method returns
   'version' => '[0, "version must be >= 0!"]',
+  # entries of the Array of Name.new that are no Array of Strings and a type
+  'name-entries' => 'TypeError TypeError TypeError TypeError TypeError',
   # the file is a new one with its own text, and the other file is as it was, also after the GC
   'tempfile' => '[true, "text", "another file", true, false, 5]'
 }.each do |check, value|
   t.assert('OpenSSL and Tempfile', check) do
     t.assert_equal value, http.get(base(18399) + '/?' + check)['body']
+  end
+end
+
+# The certificate requests, as the OpenSSL of CRuby reads them: the subject (12 is
+# UTF8String and 19 PrintableString), the subjectAltName, the version, and
+# whether the signature is right
+requests = `ruby test/t/cases/_openssl_classes.rb`.split("\n")
+[
+  'subject=CN:example.test:12,O:Example:19  0 true',
+  'subject-types=C:JP:19,CN:example.test:12  0 true',
+  'subject-entries=CN:example.test:12,O:Example:19  0 true',
+  'csr=CN:example.test:12  0 true',
+  'csr-names=CN:example.test:12 example.test,www.example.test 0 true',
+  # and the key is the one that is stored with the certificate
+  'auto-cert-deploy=CN:example.test:12  0 true true',
+  'exit=exited 0'
+].each_with_index do |line, i|
+  t.assert('OpenSSL and Tempfile', line.split('=')[0]) do
+    t.assert_equal line, requests[i]
   end
 end
 

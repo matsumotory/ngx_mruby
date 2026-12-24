@@ -12,6 +12,24 @@ end
 r = Nginx::Request.new
 x509 = OpenSSL::X509
 hex = lambda { |der| der.unpack("H*")[0] }
+# the class of the exception that the block raises
+outcome = lambda { |&block|
+  begin
+    block.call
+    "none"
+  rescue StandardError => e
+    e.class
+  end
+}
+# the DER of a certificate request with the subject
+request = lambda { |subject|
+  key = OpenSSL::PKey::RSA.new(1024)
+  csr = x509::Request.new
+  csr.public_key = key
+  csr.subject = subject
+  csr.sign(key, OpenSSL::Digest::SHA256.new)
+  hex.call(csr.to_der)
+}
 value = begin
   case r.args
   # a header that the request does not have
@@ -46,6 +64,22 @@ value = begin
         e.message
       end
     }.inspect
+  # names and certificate requests, which test/t/cases/_openssl_classes.rb reads
+  when "subject"
+    request.call(x509::Name.new([["CN", "example.test"], ["O", "Example", OpenSSL::ASN1::PRINTABLESTRING]]))
+  when "subject-types"
+    request.call(x509::Name.new([["C", "JP"], ["CN", "example.test"]], { "C" => OpenSSL::ASN1::PRINTABLESTRING }))
+  when "subject-entries"
+    name = x509::Name.new
+    name.add_entry("CN", "example.test")
+    name.add_entry("O", "Example", OpenSSL::ASN1::PRINTABLESTRING)
+    request.call(name)
+  when "csr"
+    hex.call(Acme::Client::CertificateRequest.new(["example.test"]).to_der)
+  when "csr-names"
+    hex.call(Acme::Client::CertificateRequest.new(["example.test", "www.example.test"]).to_der)
+  when "name-entries"
+    [[nil], [5], ["CN"], [["CN", nil]], [["CN", "example.test", "type"]]].map { |entries| outcome.call { x509::Name.new(entries) } }.join(" ")
   when "tempfile"
     files = Nginx::Var.new.files
     path = files + "/openssl-classes"
