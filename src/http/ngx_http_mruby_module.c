@@ -2936,6 +2936,14 @@ static ngx_int_t ngx_http_mruby_header_filter_send(ngx_http_request_t *r, ngx_ht
 
   if (mlcf->body_filter_handler != NULL) {
     if (!ngx_http_mruby_header_goes_first(r)) {
+      // The code of the body filter can redirect the request to another
+      // upstream, which gets its body: nginx keeps a file with that body until
+      // the request ends instead of until the header of the first upstream, as
+      // it does for its own filters that make subrequests. The code does not
+      // run for a response without a known length.
+      if (r == r->main && r->headers_out.content_length_n >= 0) {
+        r->preserve_body = 1;
+      }
       return NGX_OK;
     }
     ctx->phase = NGX_HTTP_MRUBY_FILTER_PASS;
