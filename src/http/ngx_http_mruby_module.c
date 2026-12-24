@@ -3096,12 +3096,14 @@ static ngx_int_t ngx_http_mruby_body_filter(ngx_http_request_t *r, ngx_chain_t *
 }
 
 // Whether the last buffer of nginx came before the whole body of a response of
-// an upstream. nginx does not compare the two for a FastCGI server that closes
-// the connection before the end of the response, nor for a response from the
-// cache. The body can also be shorter than the header says for another reason: a
-// response to HEAD, a 204 and a 304 have none, and a header filter can change the
+// a FastCGI server. nginx does not compare the two when the server closes the
+// connection before the end of the response, nor for a response from the cache.
+// For the other protocols, nginx ends the request itself when a part of the body
+// does not come, and a body that is shorter than the header says is whole, such
+// as the empty one with proxy_method HEAD. For a FastCGI server, too, a response
+// to HEAD, a 204 and a 304 have no body, and a header filter can change the
 // length.
-static ngx_flag_t ngx_http_mruby_upstream_body_short(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, size_t size)
+static ngx_flag_t ngx_http_mruby_fastcgi_body_short(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, size_t size)
 {
   ngx_http_upstream_t *u = r->upstream;
 
@@ -3109,8 +3111,13 @@ static ngx_flag_t ngx_http_mruby_upstream_body_short(ngx_http_request_t *r, ngx_
     return 0;
   }
 
-  return r->method != NGX_HTTP_HEAD && u->headers_in.status_n != NGX_HTTP_NO_CONTENT &&
-         u->headers_in.status_n != NGX_HTTP_NOT_MODIFIED && ngx_http_mruby_from_upstream(r);
+  if (r->method == NGX_HTTP_HEAD || u->headers_in.status_n == NGX_HTTP_NO_CONTENT ||
+      u->headers_in.status_n == NGX_HTTP_NOT_MODIFIED || !ngx_http_mruby_from_upstream(r)) {
+    return 0;
+  }
+
+  return u->conf->module.len == sizeof("fastcgi") - 1 &&
+         ngx_strncmp(u->conf->module.data, "fastcgi", sizeof("fastcgi") - 1) == 0;
 }
 
 // Ends the read of the body, which is what arrived up to last, whatever
@@ -3302,7 +3309,7 @@ static ngx_int_t ngx_http_mruby_read_body(ngx_http_request_t *r, ngx_chain_t *in
         return NGX_ABORT;
       }
 
-      if (ngx_http_mruby_upstream_body_short(r, ctx, p - ctx->body)) {
+      if (ngx_http_mruby_fastcgi_body_short(r, ctx, p - ctx->body)) {
         ngx_log_error(NGX_LOG_ERR, r->connection->log, 0,
                       "%s ERROR: the response of the upstream ended after %uz bytes of a body of %O bytes", MODULE_NAME,
                       (size_t)(p - ctx->body), r->upstream->headers_in.content_length_n);
