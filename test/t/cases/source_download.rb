@@ -69,6 +69,16 @@ t.assert('source download - without https, a version that is not in the table is
   t.assert_equal '1', r['exit']
 end
 
+t.assert('source download - without https, the OpenSSL source is not downloaded', 'build.sh') do
+  # http://www.openssl.org redirects to https.
+  r = source_download('build.sh', 'openssl-1.1.1w', 'known', 'off')
+  t.assert_equal "https://#{OPENSSL_URL}/openssl-1.1.1w.tar.gz", r['urls']
+  t.assert_equal 'no', r['configured']
+  t.assert_equal 'no', r['extracted']
+  t.assert_equal '1', r['exit']
+  t.assert_equal 'fetch_source.sh: openssl-1.1.1w.tar.gz could not be downloaded over https', r['message']
+end
+
 t.assert('source download - build.sh checks the OpenSSL source of OPENSSL_SRC_VERSION', 'build.sh') do
   r = source_download('build.sh', 'openssl-1.1.1w', 'other')
   t.assert_equal 'no', r['configured']

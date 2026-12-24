@@ -62,17 +62,23 @@ if [ "$content" = known ]; then
     sed "s/^[0-9a-f]*  $name\.tar\.gz\$/$sum  $name.tar.gz/" fetch_source.sh > "$work/tree/fetch_source.sh"
 fi
 
-# wget and curl: the options that name the output file, and the URL.
+# wget and curl: the options that take a value, and the URL. Like GNU wget
+# after a download over https from nginx.org, whose answers ask for it
+# (HSTS), wget asks for a URL of http over https, unless it has --no-hsts.
 cat > "$work/bin/wget" <<STUB
 #!/bin/sh
-out=
+out= hsts=on
 while [ "\$#" -gt 0 ]; do
     case "\$1" in
         -O | -o) out=\$2; shift 2 ;;
+        -T | -t | --connect-timeout | --speed-time) shift 2 ;;
+        --help) echo '  --no-hsts  disable HSTS'; exit 0 ;;
+        --no-hsts) hsts=off; shift ;;
         -*) shift ;;
         *) url=\$1; shift ;;
     esac
 done
+case "\$hsts \$url" in "on http:"*) url=https:\${url#http:} ;; esac
 echo "\$url" >> "$work/urls"
 case "$https \$url" in "off https:"*) exit 4 ;; esac
 cp "$work/served/\${url##*/}" "\${out:-\${url##*/}}"
