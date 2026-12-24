@@ -602,7 +602,9 @@ t.assert('remote keys: guide', 'a client gets 404 for the location of the keys')
 end
 
 # Whether so many requests of the name wait for the fetch that another one
-# makes: each of them adds 1 to the entry of the fetch.
+# makes, or went on at once because of max_waiting:. Each of them adds 1 to the
+# entry of the fetch. The number is gone when the fetch has ended, and 5 seconds
+# after it began, so it shows that a request that has its answer did not wait.
 def remote_waiting?(name, count)
   remote_get("/_entries/#{name}", 'X-Fetch' => '1') == "200 #{count + 1}"
 end
@@ -614,6 +616,7 @@ t.assert('remote keys: fetch', 'max_waiting: 2: two requests wait for the fetch,
   waiting = Array.new(2) { Thread.new { remote_verify('crowded', TOKEN1) } }
   t.assert_true remote_wait { remote_waiting?('crowded', 2) }
   t.assert_equal NO_KEYS, remote_verify('crowded', TOKEN1)
+  t.assert_true remote_waiting?('crowded', 3), 'the fetch goes on'
   t.assert_equal [true, true], waiting.map(&:alive?)
   remote_answer('crowded-go', '')
   t.assert_equal [OK1, OK1, OK1], [first, *waiting].map(&:value)
@@ -632,10 +635,27 @@ t.assert('remote keys: fetch', 'max_waiting: 2: requests that go on with an old 
   waiting = Array.new(2) { Thread.new { remote_verify('crowded-old', TOKEN2) } }
   t.assert_true remote_wait { remote_waiting?('crowded-old', 2) }
   t.assert_equal UNKNOWN, remote_verify('crowded-old', TOKEN2)
+  t.assert_true remote_waiting?('crowded-old', 3), 'the fetch goes on'
   t.assert_equal OK1, remote_verify('crowded-old', TOKEN1)
   remote_answer('crowded-old-go', '')
   t.assert_equal [OK1, OK2, OK2], [first, *waiting].map(&:value)
   t.assert_equal 2, remote_fetches('crowded-old')
+end
+
+# 63 of the 64 are a number in the entry of the fetch: so many requests at once
+# take longer than the 5 seconds of the entry under valgrind.
+t.assert('remote keys: fetch', 'without max_waiting:, the 64th request waits for the fetch, and the next one goes on at once') do
+  remote_answer('crowded-default', 'body' => ONE, 'hold' => 'crowded-default-go')
+  first = Thread.new { remote_verify('crowded-default', TOKEN1) }
+  t.assert_true remote_wait { remote_fetches('crowded-default') == 1 }
+  remote_get('/_entries/crowded-default', 'X-Waiting' => '63')
+  last = Thread.new { remote_verify('crowded-default', TOKEN1) }
+  t.assert_true remote_wait { remote_waiting?('crowded-default', 64) }
+  t.assert_equal NO_KEYS, remote_verify('crowded-default', TOKEN1)
+  t.assert_true remote_waiting?('crowded-default', 65), 'the fetch goes on'
+  t.assert_true last.alive?
+  remote_answer('crowded-default-go', '')
+  t.assert_equal [OK1, OK1], [first, last].map(&:value)
 end
 
 # Several workers and a reload (test/t/cases/_remote_keys_workers.rb)
