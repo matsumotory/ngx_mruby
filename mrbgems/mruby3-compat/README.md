@@ -24,7 +24,8 @@ A `build_config.rb` that was written for v2.7.22 or earlier needs no change:
 build that takes one of mruby's own gemboxes (such as `full-core`) or that
 names `ngx_mruby_mrblib` without `ngx-mruby-core.gembox`, and prints a line
 that says so. A build that takes `ngx-mruby-core.gembox` and does not name this
-gem gets the behavior of mruby 4.1.1.
+gem gets the behavior of mruby 4.1.1 with the fixes that "Do not" in `AGENTS.md`
+lists.
 
 Remove `mruby/build` after you add or remove this gem: it changes how the whole
 of mruby is compiled.
@@ -88,7 +89,7 @@ Methods:
   and the others give the elements in the order in which they were added, where
   mruby 4.1 gives them in the order of its table. A subclass can have instance
   variables and an `add` of its own, a String in a Set is a frozen copy,
-  `flatten` takes any number of levels, and `flatten_merge` exists.
+  `flatten` takes more than 16 Sets in each other, and `flatten_merge` exists.
 - `Array#fill(obj, start)`, and `Array#fill(obj, start, length)` with a negative
   length, change nothing when `start` is behind the end, and `uniq` with a
   block gives an Array for a subclass as well. A Range that reaches past the
@@ -114,7 +115,7 @@ Syntax (the parser of mruby 4.1 is Prism):
 - `/(?<name>...)/ =~ string` makes no local variable `name`, and `it` is the name
   of a method.
 - `ensure` without statements changes nothing: the value or the exception of the
-  body stays.
+  body stays (since v2.8.3 also without this gem).
 - A range and a regular expression in a condition are true (`if 1..3`).
 - A regular expression that the engine refuses raises `RegexpError` when it
   runs, and not a syntax error.
@@ -202,6 +203,10 @@ When the script runs:
   of String as a String.
 - The order of `instance_variables`, of the instance variables in
   `Object#inspect`, and of `methods` and `constants`.
+- `hash` of a String, a number, an Array and the like is another number, so
+  `key.hash % n` picks another one of n servers. mruby can change it again. A
+  number that stays the same in every version comes from a digest:
+  `Digest::MD5.hexdigest(key)[0, 8].hex % n`.
 - More calls with arguments of a wrong type or number raise, or raise another
   class of exception, such as an accessor of `attr_reader` with an argument
   (`ArgumentError`), `[1, nil].max` (`ArgumentError`) and `"a".center(nil)`
