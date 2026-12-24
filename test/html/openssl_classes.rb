@@ -30,6 +30,15 @@ request = lambda { |subject|
   csr.sign(key, OpenSSL::Digest::SHA256.new)
   hex.call(csr.to_der)
 }
+# an argument whose to_der initializes the object again
+again = lambda { |object, der, *args|
+  argument = Object.new
+  argument.define_singleton_method(:to_der) do
+    object.__send__(:initialize, *args)
+    der
+  end
+  argument
+}
 value = begin
   case r.args
   # a header that the request does not have
@@ -158,6 +167,48 @@ value = begin
      outcome.call { asn1::ASN1Data.new([], 0, "PRIVATE") },
      outcome.call { asn1::ASN1Data.new([], 32, :UNIVERSAL) },
      outcome.call { asn1::ASN1Data.new([], 0, :PRIVATE) }].join(" ")
+  # Ruby code that a method runs, such as the to_der of its argument, initializes the object of the
+  # method again: the method goes on with what the object has then
+  when "again-name"
+    asn1 = OpenSSL::ASN1
+    entry = asn1::Sequence.new([asn1::ObjectId.new("CN"), asn1::UTF8String.new("example.test")])
+    name = x509::Name.new
+    name.__send__(:initialize, again.call(name, asn1::Sequence.new([asn1::Set.new([entry])]).to_der))
+    request.call(name)
+  when "again-key"
+    key, other = 2.times.map { OpenSSL::PKey::RSA.new(1024) }
+    key.__send__(:initialize, again.call(key, other.to_pem, 0))
+    key.n && key.n.to_s(2) == other.n.to_s(2)
+  when "again-request"
+    key = OpenSSL::PKey::RSA.new(1024)
+    csr = x509::Request.new
+    key.define_singleton_method(:private?) do
+      csr.__send__(:initialize)
+      csr.public_key = key
+      csr.subject = x509::Name.new([["CN", "example.test"]])
+      true
+    end
+    hex.call(csr.sign(key, OpenSSL::Digest::SHA256.new).to_der)
+  when "again-attribute"
+    asn1 = OpenSSL::ASN1
+    extension = x509::ExtensionFactory.new.create_extension("subjectAltName", "DNS:example.test", false)
+    attribute = x509::Attribute.new("extReq", asn1::Set.new([]))
+    argument = again.call(attribute, extension.to_der, "extReq", asn1::Set.new([]))
+    attribute.value = asn1::Set.new([asn1::Sequence.new([argument])])
+    key = OpenSSL::PKey::RSA.new(1024)
+    csr = x509::Request.new
+    csr.public_key = key
+    csr.add_attribute(attribute)
+    hex.call(csr.sign(key, OpenSSL::Digest::SHA256.new).to_der)
+  when "again-factory"
+    factory = x509::ExtensionFactory.new
+    config = OpenSSL::Config.new
+    config.define_singleton_method(:to_s) do
+      factory.__send__(:initialize)
+      ""
+    end
+    factory.instance_variable_set(:@config, config)
+    hex.call(factory.create_extension("subjectAltName", "DNS:example.test", false).to_der)
   when "attribute-oid"
     ["extReq", "1.2.3.4"].map { |oid| x509::Attribute.new(oid, OpenSSL::ASN1::Set.new([])).oid }.inspect
   when "factory-variables"

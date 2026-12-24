@@ -46,7 +46,7 @@ rescue StandardError => e
   "#{e.class}: #{e.message}"
 end
 
-%w[subject subject-types subject-entries csr csr-names].each do |check|
+%w[subject subject-types subject-entries csr csr-names again-name again-request again-attribute].each do |check|
   puts "#{check}=#{describe(Net::HTTP.get(URI("http://127.0.0.1:18399/?#{check}")))}"
 end
 

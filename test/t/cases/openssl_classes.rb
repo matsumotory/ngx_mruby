@@ -29,6 +29,10 @@ worker = http.get(base(18399) + '/worker')['body']
   'extension' => '30170603551d110410300e820c6578616d706c652e74657374',
   # an object that is made a second time
   'initialize' => 'OpenSSL::X509::Name OpenSSL::X509::Extension OpenSSL::X509::ExtensionFactory OpenSSL::PKey::PKey',
+  # and one that is made a second time by the Ruby code that its method runs: the key and the
+  # extension are the ones that the method was called for
+  'again-key' => 'true',
+  'again-factory' => '30170603551d110410300e820c6578616d706c652e74657374',
   # the version of a certificate request: the number is what the method returns
   'version' => '[0, "version must be >= 0!"]',
   # entries of the Array of Name.new that are no Array of Strings and a type
@@ -65,6 +69,10 @@ requests = `ruby test/t/cases/_openssl_classes.rb`.split("\n")
   'subject-entries=CN:example.test:12,O:Example:19  0 true',
   'csr=CN:example.test:12  0 true',
   'csr-names=CN:example.test:12 example.test,www.example.test 0 true',
+  # a name, a request and an attribute that the Ruby code of the method initializes again
+  'again-name=CN:example.test:12  0 true',
+  'again-request=CN:example.test:12  0 true',
+  'again-attribute= example.test 0 true',
   # and the key is the one that is stored with the certificate
   'auto-cert-deploy=CN:example.test:12  0 true true',
   # the handshake goes on after a rescue in its handler
