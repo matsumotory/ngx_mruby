@@ -25,6 +25,8 @@ end
   '/rewrite_and_content' => ['a rewrite and a content handler', 'rewrite got leaf,content got slow leaf'],
   '/rewrite_sleep' => ['a rewrite handler that sleeps before it', 'rewrite got leaf,arrived'],
   '/rewrite_redirect' => ['a rewrite handler that redirects the copy', 'rewrite got leaf,content got leaf'],
+  '/rewrite_body_filter' => ['a rewrite handler whose subrequest has a body filter',
+                             'rewrite got 1501 bytes that end with x!,arrived'],
   '/slow_main' => ['a content handler, when the request ends after its copy', 'content got leaf']
 }.each do |path, (name, copies)|
   t.assert('background sub_request', name) do
