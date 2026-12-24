@@ -24,8 +24,12 @@ def failed_reload_response(stage, name)
 end
 
 # start: before any reload. after_http: after a reload that failed behind an
-# http {} block without an mruby output filter.
-%w[start after_http].each_with_index do |stage, i|
+# http {} block without an mruby output filter. init_raises: after a reload
+# whose mruby_init_code raised. variable_taken: after a reload that failed at
+# the check of mruby_variable.
+FAILED_RELOAD_STAGES = %w[start after_http init_raises variable_taken]
+
+FAILED_RELOAD_STAGES.each_with_index do |stage, i|
   t.assert('failed reload - a worker runs the output filters of its configuration', stage) do
     status, fields, body = failed_reload_response(stage, 'masked')
     t.assert_equal 'HTTP/1.1 200 OK', status
@@ -49,13 +53,25 @@ end
     # the body reader has run once for this worker and for each one before
     t.assert_equal (i + 1).to_s, (FAILED_RELOAD_RUN["readers #{stage}"] || [])[0]
   end
+
+  t.assert('failed reload - a worker runs the output filters of nginx', stage) do
+    status, fields, body = failed_reload_response(stage, 'range')
+    t.assert_equal 'HTTP/1.1 206 Partial Content', status
+    t.assert_equal '4', fields['content-length']
+    t.assert_equal 'bytes 3-6/8', fields['content-range']
+    t.assert_equal '1234', body
+
+    status, _, body = failed_reload_response(stage, 'not_modified')
+    t.assert_equal 'HTTP/1.1 304 Not Modified', status
+    t.assert_equal '', body
+  end
 end
 
 t.assert('failed reload - the run of the nginx') do
   t.assert_nil FAILED_RELOAD_RUN['error']
   # nginx took none of the configurations, and each stage has a worker of its own
-  t.assert_equal 1, (FAILED_RELOAD_RUN['reload_error'] || []).size
-  workers = %w[start after_http].map { |stage| (FAILED_RELOAD_RUN["worker #{stage}"] || [])[0].to_s }
+  t.assert_equal FAILED_RELOAD_STAGES.size - 1, (FAILED_RELOAD_RUN['reload_error'] || []).size
+  workers = FAILED_RELOAD_STAGES.map { |stage| (FAILED_RELOAD_RUN["worker #{stage}"] || [])[0].to_s }
   t.assert_equal workers.size, workers.uniq.size
   t.assert_equal ["master exited 0; #{workers.size} of #{workers.size} workers ended"], FAILED_RELOAD_RUN['exit']
   t.assert_nil FAILED_RELOAD_RUN['sanitizer']
