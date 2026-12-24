@@ -55,8 +55,13 @@ t.assert('hash-many-names', 'a key is found by another key that is equal to it, 
   lines = body.split("\n")
   # Array#hash, Hash#hash and Struct#hash, the same in every process
   t.assert_equal 'values:2567716255,705962667,2567703972,2567716255', lines.pop
-  kinds = %w[array nested flat numbers zero empty struct hash hash_moved object text array_hash array_each itself]
-  t.assert_equal kinds.map { |kind| "#{kind}::found,true,nil,false" }, lines
+  # objects of two classes, and a Struct and an Array, that are equal
+  t.assert_equal %w[object_struct:200,200 list_array:200,200], lines[-2, 2]
+  kinds = %w[
+    array nested flat numbers zero empty struct hash hash_moved object text array_hash array_each itself
+    noted renewed
+  ]
+  t.assert_equal kinds.map { |kind| "#{kind}::found,true,nil,false" }, lines[0...-2]
 end
 
 t.assert('hash-many-names', 'String#hash gives the same value in every process') do
