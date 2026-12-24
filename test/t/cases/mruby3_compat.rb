@@ -122,9 +122,12 @@ mruby3_compat_cases = [
   ['Set#flatten of many levels', 's = Set[0]; 16.times { |i| s = Set[s, i + 1] }; r = Set[1]; r << r; [s.flatten.size, begin; r.flatten; rescue ArgumentError => e; e.message; end].inspect', '[17, "tried to flatten recursive Set"]'],
   ['a block of Set that waits', 'f = Fiber.new { Set.new([3, 2, 1]) { |x| Fiber.yield x; x * 2 }.each { |x| Fiber.yield x }; :end }; Array.new(7) { f.resume }.inspect', '[3, 2, 1, 6, 4, 2, :end]'],
   # Not as in v2.7.21, but as in mruby 4.1 and Ruby: the order has no influence on
-  # Set#hash, and a Set is equal to one of a subclass. The methods that mruby 4.1
-  # added are there.
+  # Set#hash, a Set is equal to one of a subclass, reset returns the Set, and
+  # flatten! does not change a frozen one. The methods that mruby 4.1 added are
+  # there.
   ['Set#hash and ==', 'h = {}; 40.times { |i| h[Set[i, i + 1]] = i }; [h[Set[4, 3]], Set[1, 2].hash == Set[2, 1].hash, Class.new(Set)[1] == Set[1], Set[1, 2].eql?(Set[2, 1])].inspect', '[3, true, true, true]'],
+  ['Set#reset', 'a = [1]; s = Set[a]; a << 2; r = s.reset; [r.equal?(s), r, s.include?([1, 2]), begin; s.freeze.reset; rescue FrozenError; :frozen; end].inspect', '[true, #<Set: {[1, 2]}>, true, :frozen]'],
+  ['Set#flatten!', 's = Set[3, Set[2, 1]]; r = s.flatten!; f = Set[1, Set[2]].freeze; [r.equal?(s), s, s.flatten!, begin; f.flatten!; rescue FrozenError; :frozen; end, f.size, Set[1].freeze.flatten!].inspect', '[true, #<Set: {3, 2, 1}>, nil, :frozen, 2, nil]'],
   ['the methods of Set that mruby 4.1 added', '[Set[1].add_all(3, 2), Set[1, 2, 3].delete_all(3, 1), Set[1, 2].include_all?(1, 3), Set[1, 2].include_any?(1, 3)].inspect', '[#<Set: {1, 3, 2}>, #<Set: {2}>, false, true]'],
 
   ['the names of the keywords in Proc#parameters', 'class M3Par; def m(e:, f: 1, **g, &h); end; end; [lambda { |a, b = 1, *c, d, e:, f: 1, **g, &h| }.parameters, M3Par.new.method(:m).parameters].inspect', '[[[:req, :a], [:opt, :b], [:rest, :c], [:req, :d], [:key, :e], [:key, :f], [:keyrest, :g], [:block, :h]], [[:key, :e], [:key, :f], [:keyrest, :g], [:block, :h]]]'],
