@@ -677,15 +677,36 @@ static ngx_int_t ngx_http_mruby_init(ngx_conf_t *cf)
   return NGX_OK;
 }
 
+static ngx_http_variable_t *ngx_http_mruby_find_variable(ngx_http_core_main_conf_t *cmcf, ngx_str_t *name)
+{
+  return ngx_hash_find(&cmcf->variables_hash, ngx_hash_key(name->data, name->len), name->data, name->len);
+}
+
 // The index of a variable in r->variables, or NGX_ERROR when nothing in the
 // configuration refers to it.
 static ngx_int_t ngx_http_mruby_variable_index(ngx_http_core_main_conf_t *cmcf, ngx_str_t *name)
 {
-  ngx_http_variable_t *v;
-
-  v = ngx_hash_find(&cmcf->variables_hash, ngx_hash_key(name->data, name->len), name->data, name->len);
+  ngx_http_variable_t *v = ngx_http_mruby_find_variable(cmcf, name);
 
   return v != NULL && (v->flags & NGX_HTTP_VAR_INDEXED) ? (ngx_int_t)v->index : NGX_ERROR;
+}
+
+// Puts the indexes in r->variables of those of the n variables that something
+// in the configuration refers to into indexes. Returns how many they are.
+static ngx_uint_t ngx_http_mruby_variable_indexes(ngx_http_core_main_conf_t *cmcf, ngx_str_t *names, ngx_uint_t n,
+                                                  ngx_uint_t *indexes)
+{
+  ngx_int_t index;
+  ngx_uint_t i, used = 0;
+
+  for (i = 0; i < n; i++) {
+    index = ngx_http_mruby_variable_index(cmcf, &names[i]);
+    if (index != NGX_ERROR) {
+      indexes[used++] = index;
+    }
+  }
+
+  return used;
 }
 
 // Runs once for each configuration, before the workers start. nginx gives the
@@ -698,9 +719,10 @@ static ngx_int_t ngx_http_mruby_init_module(ngx_cycle_t *cycle)
                                                             ngx_string("request_body_file")};
   static ngx_str_t addresses[NGX_HTTP_MRUBY_ADDRESS_VARIABLES] = {
       ngx_string("remote_addr"), ngx_string("binary_remote_addr"), ngx_string("remote_port")};
+  // a variable of nginx's realip module
+  static ngx_str_t realip = ngx_string("realip_remote_addr");
   ngx_http_mruby_main_conf_t *mmcf;
   ngx_http_core_main_conf_t *cmcf;
-  ngx_uint_t i;
 
   mmcf = ngx_http_cycle_get_module_main_conf(cycle, ngx_http_mruby_module);
 
@@ -711,11 +733,11 @@ static ngx_int_t ngx_http_mruby_init_module(ngx_cycle_t *cycle)
 
   cmcf = ngx_http_cycle_get_module_main_conf(cycle, ngx_http_core_module);
   mmcf->request_id_index = ngx_http_mruby_variable_index(cmcf, &request_id);
-  for (i = 0; i < NGX_HTTP_MRUBY_BODY_VARIABLES; i++) {
-    mmcf->body_indexes[i] = ngx_http_mruby_variable_index(cmcf, &bodies[i]);
-  }
-  for (i = 0; i < NGX_HTTP_MRUBY_ADDRESS_VARIABLES; i++) {
-    mmcf->address_indexes[i] = ngx_http_mruby_variable_index(cmcf, &addresses[i]);
+  mmcf->body_variables =
+      ngx_http_mruby_variable_indexes(cmcf, bodies, NGX_HTTP_MRUBY_BODY_VARIABLES, mmcf->body_indexes);
+  if (ngx_http_mruby_find_variable(cmcf, &realip) != NULL) {
+    mmcf->address_variables =
+        ngx_http_mruby_variable_indexes(cmcf, addresses, NGX_HTTP_MRUBY_ADDRESS_VARIABLES, mmcf->address_indexes);
   }
 
   return ngx_mrb_header_variables_init(cycle);
@@ -1064,7 +1086,7 @@ void ngx_http_mruby_read_request_body_cb(ngx_http_request_t *r)
   // the main request only; a subrequest, which shares the variables of its
   // parent, gets here at once.
   if (r == r->main) {
-    for (i = 0; i < NGX_HTTP_MRUBY_BODY_VARIABLES; i++) {
+    for (i = 0; i < mmcf->body_variables; i++) {
       ngx_http_mruby_forget_variable(r, mmcf->body_indexes[i]);
     }
   }

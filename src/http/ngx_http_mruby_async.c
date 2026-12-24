@@ -151,12 +151,12 @@ static ngx_flag_t ngx_mrb_handler_can_wait(ngx_http_mruby_handler_kind_t kind)
 // use when it has kept "no value" of them, which is the value of a time before
 // nginx has read the body, or of a subrequest without a body, which shares the
 // variables of the request that made it.
-static void ngx_mrb_forget_missing_body(ngx_http_request_t *r, ngx_http_mruby_main_conf_t *mmcf)
+static ngx_inline void ngx_mrb_forget_missing_body(ngx_http_request_t *r, ngx_http_mruby_main_conf_t *mmcf)
 {
   ngx_uint_t i;
 
-  for (i = 0; i < NGX_HTTP_MRUBY_BODY_VARIABLES; i++) {
-    if (mmcf->body_indexes[i] != NGX_ERROR && r->variables[mmcf->body_indexes[i]].not_found) {
+  for (i = 0; i < mmcf->body_variables; i++) {
+    if (r->variables[mmcf->body_indexes[i]].not_found) {
       ngx_http_mruby_forget_variable(r, mmcf->body_indexes[i]);
     }
   }
@@ -181,8 +181,8 @@ static void ngx_mrb_forget_early_values(ngx_http_request_t *r, ngx_http_mruby_ma
 
   ngx_mrb_forget_missing_body(r, mmcf);
 
-  if (!r->main->header_sent) {
-    for (i = 0; i < NGX_HTTP_MRUBY_ADDRESS_VARIABLES; i++) {
+  if (mmcf->address_variables != 0 && !r->main->header_sent) {
+    for (i = 0; i < mmcf->address_variables; i++) {
       ngx_http_mruby_forget_variable(r, mmcf->address_indexes[i]);
     }
   }
