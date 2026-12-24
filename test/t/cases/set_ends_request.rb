@@ -144,9 +144,22 @@ end
   end
 end
 
-t.assert('mruby_set ends a subrequest - a status, while a handler waits for the rest of its response') do
-  connections.each do |connection, version|
-    t.assert_equal "200 500, #{nexts.call(connection, false)}", r["sleep_status_handler_waits_#{connection}"], version
+# The connection closes after the post_action in a location of auth_request as well.
+{ 'status' => 'a status', 'raise' => 'an exception', 'output' => 'text', 'no_output' => 'a status of 202',
+  'output_of_two' => 'text of the second of two handlers',
+  'no_output_of_two' => 'a status of 202 of the second of two handlers' }.each do |key, name|
+  t.assert("mruby_set ends the request - #{name}, when a location of auth_request with a post_action has answered") do
+    connections.each do |connection, version|
+      t.assert_equal "closed, #{nexts.call(connection, true)}", r["#{key}_auth_answered_post_action_#{connection}"], version
+    end
+  end
+end
+
+{ 'handler_waits' => 'a subrequest', 'handler_waits_headers' => 'a subrequest with headers of its own' }.each do |place, name|
+  t.assert("mruby_set ends #{name} - a status, while a handler waits for the rest of its response") do
+    connections.each do |connection, version|
+      t.assert_equal "200 500, #{nexts.call(connection, false)}", r["sleep_status_#{place}_#{connection}"], version
+    end
   end
 end
 
@@ -168,8 +181,8 @@ end
 t.assert('mruby_set ends the request', 'a post_action runs before the connection closes, except for 444') do
   # three connections: a status after a sleep in four places, Nginx::ERROR, and a
   # status, an exception, text, two values and Nginx::DECLINED when the location has
-  # answered
-  t.assert_equal '33', r['after']
+  # answered, and what ends the request in the location of auth_request, six times
+  t.assert_equal '51', r['after']
 end
 
 [
@@ -286,13 +299,16 @@ end
    '200 answeredok'],
   ['a value after a sleep and a subrequest, when the location of auth_request has answered', 'sleep_sub_request_value',
    %w[auth_answered], '200 upstream'],
+  ['values of two handlers, when a location of auth_request with a post_action has answered', 'value_of_two',
+   %w[auth_answered_post_action], '200 upstream'],
   ['a value after a sleep and a subrequest, while a post_action runs', 'sleep_sub_request_value', %w[answered_post_action],
    '200 answered'],
   # the output of the access handler, which has written a part of it before
   ['text and Nginx::DECLINED, while an access handler waits', 'output_before_declined', %w[access_sleep], '200 refusedpartial'],
   ['text of an include that waits to go out, and Nginx::DECLINED', 'output_before_declined', %w[include_behind],
    '200 okrefusedend'],
-  ['a value, while a handler waits for the rest of the response of a subrequest', 'sleep_value', %w[handler_waits], '200 200'],
+  ['a value, while a handler waits for the rest of the response of a subrequest', 'sleep_value',
+   %w[handler_waits handler_waits_headers], '200 200'],
   ['a value, when an include has answered', 'sleep_value', %w[include], '200 answeredok'],
   ['a value, when an include in the page of an upstream has answered', 'sleep_value', %w[include_upstream],
    '200 answeredrest'],

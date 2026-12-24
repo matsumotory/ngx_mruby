@@ -233,6 +233,11 @@ ENDS = {
   'status_of_two' => "mruby_set_code $first 'Nginx::Async::HTTP.sub_request \"/fast_check\"; \"first\"'; " \
                      "mruby_set_code $second 'Nginx::Async::HTTP.sub_request \"/fast_check\"; " \
                      "Nginx.return Nginx::HTTP_FORBIDDEN';",
+  # one after the other: the second ends the request
+  'output_of_two' => "mruby_set_code $first '#{SUB_REQUEST}; \"first\"'; mruby_set_code $second '#{SUB_REQUEST}; #{SET_TEXT}';",
+  'no_output_of_two' => "mruby_set_code $first '#{SUB_REQUEST}; \"first\"'; " \
+                        "mruby_set_code $second '#{SUB_REQUEST}; Nginx.return 202';",
+  'value_of_two' => "mruby_set_code $first '#{SUB_REQUEST}; \"first\"'; mruby_set_code $second '#{SUB_REQUEST}; \"second\"';",
   'sleep_status' => after_sleep('Nginx.return Nginx::HTTP_FORBIDDEN'),
   'sleep_raise' => after_sleep('raise "refused"'),
   'sleep_output' => after_sleep('Nginx.rputs "refused"'),
@@ -368,18 +373,25 @@ SUBREQUESTS = {
   'include_upstream' => "ssi on; ssi_types *; proxy_buffering off; #{PROXY}/include/%s;",
   'include_post_action' => "ssi on; ssi_types *; post_action /after; proxy_buffering off; #{PROXY}/include/%s;",
   'auth_answered' => "auth_request /%s; #{PROXY}/slow;",
+  'auth_answered_post_action' => "auth_request /%s; #{PROXY}/slow;",
   'handler_answered' => "mruby_access_handler_code 'Nginx::Async::HTTP.sub_request \"/%s\"; " \
                         "Nginx.return Nginx::DECLINED'; #{PROXY}/slow;",
   # the response of the location has started, and the handler still waits for it
   'handler_waits' => "mruby_content_handler_code 'Nginx::Async::HTTP.sub_request \"/%s\"; " \
                      "Nginx.rputs Nginx::Async::HTTP.last_response.status';",
+  # the same, for a subrequest with request headers of its own
+  'handler_waits_headers' => "mruby_content_handler_code 'Nginx::Async::HTTP.sub_request \"/%s\"; " \
+                             "Nginx.rputs Nginx::Async::HTTP.last_response.status';",
   # what the include has sent stands behind another include
   'include_behind' => 'ssi on; ssi_types *; ' \
                       'return 200 \'<!--# include virtual="/slow_check" --><!--# include virtual="/%s" -->end\';'
 }.freeze
 # what else is in the location, besides a content handler that answers at once
 SUBREQUEST_LOCATIONS = {
+  'auth_answered_post_action' => 'post_action /after; mruby_content_handler_code \'Nginx.rputs "answered"\';',
   'handler_waits' => PLACES['parts'],
+  'handler_waits_headers' => "mruby_rewrite_handler_code 'Nginx::Request.new.headers_in[\"User-Agent\"] = \"check\"; " \
+                             "Nginx.return Nginx::DECLINED'; #{PLACES['parts']}",
   'include_behind' => 'mruby_content_handler_code \'"no output"\';'
 }.freeze
 
@@ -400,13 +412,14 @@ ANSWERED = %w[answered answered_post_action].freeze
 HELD = %w[header_held header_held_unbuffered].freeze
 EXCHANGES = {
   'status' => REFUSED + STARTED + HELD + ANSWERED + COPIES.keys + [CHECKED_COPY] +
-              %w[header_held_error_page answered_addition],
-  'raise' => REFUSED + STARTED + HELD + ANSWERED + COPIES.keys + %w[header_held_error_page answered_addition],
+              %w[header_held_error_page answered_addition auth_answered_post_action],
+  'raise' => REFUSED + STARTED + HELD + ANSWERED + COPIES.keys +
+             %w[header_held_error_page answered_addition auth_answered_post_action],
   'close' => %w[upstream parts] + ANSWERED,
   'sleep_close' => %w[include include_post_action],
   'error' => %w[upstream upstream_post_action],
   'redirect' => %w[upstream],
-  'output' => REFUSED + STARTED + HELD + ANSWERED + COPIES.keys + %w[answered_addition],
+  'output' => REFUSED + STARTED + HELD + ANSWERED + COPIES.keys + %w[answered_addition auth_answered_post_action],
   'output_ok' => %w[upstream],
   'output_status' => %w[upstream],
   'output_declined' => %w[upstream],
@@ -424,10 +437,14 @@ EXCHANGES = {
   'output_declined_held' => %w[upstream content_output],
   'output_between_declined' => %w[upstream],
   'output_before_declined' => %w[upstream access_value access_sleep content_output include_behind],
-  'no_output' => %w[upstream],
+  'no_output' => %w[upstream auth_answered_post_action],
+  'output_of_two' => %w[auth_answered_post_action],
+  'no_output_of_two' => %w[auth_answered_post_action],
+  'value_of_two' => %w[auth_answered_post_action],
   'both' => %w[upstream content_sub_request],
   'sleep_status' => REFUSED + STARTED + HELD + %w[rate_post_action] + POST_ACTIONS + COPIES.keys + [CHECKED_COPY] +
-                    %w[include include_upstream include_post_action auth_answered handler_answered handler_waits],
+                    %w[include include_upstream include_post_action auth_answered handler_answered handler_waits
+                       handler_waits_headers],
   'sleep_raise' => REFUSED + STARTED + HELD + %w[include auth_answered handler_answered],
   'sleep_output' => %w[upstream limit_req access_sleep content_sub_request] + STARTED + COPIES.keys +
                     %w[include auth_answered handler_answered],
@@ -441,7 +458,7 @@ EXCHANGES = {
   'value' => %w[upstream other_location other_location_text request_body auth_request limit_req cache_lock
                 header_held_unbuffered earlier_error_page] + ANSWERED + ERROR_PAGES.keys + [CHECKED_COPY],
   'sleep_value' => %w[upstream limit_req cache_lock error_page_path] +
-                   %w[include include_upstream auth_answered handler_answered handler_waits],
+                   %w[include include_upstream auth_answered handler_answered handler_waits handler_waits_headers],
   'sleeps_twice' => %w[other_location_declined],
   'status_of_two' => %w[upstream copy_upstream],
   'sleeps_once' => %w[copy_returned]
