@@ -293,11 +293,14 @@ class ReleaseWorkflows < Minitest::Test
     assert_empty(state { |s| s.data['ghcr'].keys.grep_v(/\Asha256:/) })
   end
 
-  # The read and the move of two tags do not interleave.
+  # The read and the move of two tags do not interleave, and GitHub does not
+  # cancel a job that waits for the group when another one arrives (its
+  # default keeps one waiting job).
   def test_the_manifest_jobs_of_all_tags_share_one_concurrency_group
     group = IMAGES['jobs']['manifest']['concurrency'] or flunk 'no concurrency group'
     refute_match(/\$\{\{/, group.fetch('group'))
     assert_equal false, group['cancel-in-progress']
+    assert_equal 'max', group['queue']
   end
 
   # --- The daily comparison ---
