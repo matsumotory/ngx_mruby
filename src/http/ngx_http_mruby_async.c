@@ -1087,6 +1087,7 @@ typedef struct {
   ngx_http_request_body_t *request_body;
   ngx_http_variable_value_t *variables;
   ngx_http_headers_in_t headers_in;
+  in_port_t port;
 } ngx_mrb_async_http_options_t;
 
 // The data of ngx_mrb_async_http_add_header
@@ -1283,6 +1284,39 @@ static ngx_http_variable_value_t *ngx_mrb_async_http_copy_variables(ngx_http_req
 }
 
 /*
+ * Sets $host and $request_port of the subrequest from the Host of headers:, as
+ * nginx sets those of a request, whose rules a Host has to follow as well. In
+ * a call without one, $host is the first name of the server block, as in a
+ * request without one. The names in the client's request are not used, as none
+ * of its headers is.
+ */
+static void ngx_mrb_async_http_set_host(mrb_state *mrb, ngx_http_request_t *r, ngx_mrb_async_http_options_t *o)
+{
+  ngx_table_elt_t *h = o->headers_in.host;
+  ngx_str_t host;
+  ngx_int_t rc;
+
+  o->port = 0;
+  if (h == NULL) {
+    return;
+  }
+
+  host = h->value;
+#if (nginx_version >= 1029003)
+  rc = ngx_http_validate_host(&host, &o->port, r->pool, 0);
+#else
+  rc = ngx_http_validate_host(&host, r->pool, 0);
+#endif
+  if (rc == NGX_ERROR) {
+    mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate the headers of Nginx::Async::HTTP.sub_request");
+  }
+  if (rc != NGX_OK || h->next != NULL) {
+    mrb_raise(mrb, E_ARGUMENT_ERROR, "the header \"Host\" is not one host, with or without a port");
+  }
+  o->headers_in.server = host;
+}
+
+/*
  * Checks the options (nil for one that the call omits) and fills o from them.
  * Raises for a mistake and for a failed allocation; what it allocated until
  * then stays in the request pool, unused.
@@ -1319,6 +1353,7 @@ static void ngx_mrb_async_http_prepare_options(mrb_state *mrb, ngx_http_request_
     data.headers_in = &o->headers_in;
     mrb_hash_foreach(mrb, mrb_hash_ptr(headers), ngx_mrb_async_http_add_header, &data);
   }
+  ngx_mrb_async_http_set_host(mrb, r, o);
 
   o->variables = ngx_mrb_async_http_copy_variables(r);
   if (o->variables == NULL) {
@@ -1364,7 +1399,6 @@ static void ngx_mrb_async_http_prepare_options(mrb_state *mrb, ngx_http_request_
  * the options give. It only assigns, so nothing fails once the subrequest is
  * posted.
  *
- * - The host that nginx matched the client's request with stays, for $host.
  * - The list of headers was made in o, which ends with the call, so a last
  *   that points to the part embedded there is moved to the one in sr.
  * - discard_body says that the parent discards the client's body: the proxy
@@ -1377,14 +1411,14 @@ static void ngx_mrb_async_http_prepare_options(mrb_state *mrb, ngx_http_request_
  */
 static void ngx_mrb_async_http_set_options(ngx_http_request_t *sr, ngx_mrb_async_http_options_t *o)
 {
-  ngx_str_t server = sr->headers_in.server;
-
   sr->method = o->method->method;
   sr->method_name = o->method->name;
   sr->header_only = o->method->method == NGX_HTTP_HEAD;
 
   sr->headers_in = o->headers_in;
-  sr->headers_in.server = server;
+#if (nginx_version >= 1029003)
+  sr->port = o->port;
+#endif
   if (sr->headers_in.headers.last == &o->headers_in.headers.part) {
     sr->headers_in.headers.last = &sr->headers_in.headers.part;
   }
