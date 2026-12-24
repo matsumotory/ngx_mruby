@@ -13,12 +13,18 @@ end
 MRuby::Build.current.defines << 'MRB_COMPLEX_FLOAT_ONLY'
 
 # The gems that are not mruby's own: headers/mruby.h has what changes for them.
+# mruby-set of mruby itself gets the Set of mruby 3.3 in place of its Ruby code,
+# so that every gem that comes after it, and uses Set, has that one.
 MRuby::Gem::Specification.class_eval do
   unless method_defined?(:setup_compilers_without_mruby3_compat)
     alias_method :setup_compilers_without_mruby3_compat, :setup_compilers
     def setup_compilers
-      if build.gems['mruby3-compat'] && !dir.start_with?("#{MRUBY_ROOT}/mrbgems/")
-        compilers.each { |compiler| compiler.defines << 'NGX_MRUBY_COMPAT_GEM' }
+      if (compat = build.gems['mruby3-compat'])
+        if !dir.start_with?("#{MRUBY_ROOT}/mrbgems/")
+          compilers.each { |compiler| compiler.defines << 'NGX_MRUBY_COMPAT_GEM' }
+        elsif name == 'mruby-set'
+          self.rbfiles = [File.join(compat.dir, 'mruby-set/set.rb')]
+        end
       end
       setup_compilers_without_mruby3_compat
     end
