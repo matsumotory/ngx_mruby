@@ -814,6 +814,11 @@ static void ngx_mrb_async_close_event_handler(ngx_http_request_t *r)
     ngx_http_finalize_request(r, NGX_HTTP_CLOSE);
     return;
   }
+  // nginx calls this again when a thread has read the file: the post_action does not
+  // go on before
+  if (r->aio) {
+    return;
+  }
   if (r->post_subrequest == NULL) {
     r->connection->error = 1;
   }
