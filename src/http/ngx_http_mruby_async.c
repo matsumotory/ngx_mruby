@@ -908,6 +908,17 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
       // the handler that ran last before, for
       // ngx_mrb_async_http_keep_next_subrequest
       ctx->fiber_proc = fiber_proc;
+    } else if (alive && re->sr != NULL) {
+      // Only a direct Fiber.yield gets here, since Nginx::Async raises in a
+      // handler that a subrequest resumes. Nothing would resume the fiber: the
+      // handler ends with 500, as one that nginx cannot resume at all
+      // (ngx_mrb_run_fiber).
+      ngx_log_error(NGX_LOG_ERR, re->r->connection->log, 0,
+                    "%s ERROR %s:%d: the handler yielded its fiber after its subrequest, but nothing resumes it there",
+                    MODULE_NAME, __func__, __LINE__);
+      ngx_mrb_fiber_unregister(re->fiber);
+      alive = 0;
+      rc = NGX_HTTP_INTERNAL_SERVER_ERROR;
     }
     if (alive) {
       // can resume the fiber and wait the epoll timer
