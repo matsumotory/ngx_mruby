@@ -619,7 +619,9 @@ static ngx_table_elt_t *ngx_mrb_push_request_header(ngx_http_request_t *r, ngx_l
 }
 
 /* The two request headers that say how long the body is, in any case and with
- * "_" for "-", as $http_content_length finds them. */
+ * "_" for "-", as $http_content_length finds them, and as many servers behind
+ * nginx read a name. nginx reads the body of the client by them once, and writes
+ * its own lines for the body that it sends to an upstream. */
 static ngx_flag_t ngx_mrb_is_body_length_header(const u_char *name, size_t len)
 {
   const char *lowcase;
@@ -1695,6 +1697,11 @@ static mrb_value ngx_mrb_headers_set(mrb_state *mrb, mrb_value self, ngx_uint_t 
   } else {
     headers = &r->headers_in.headers;
     field = NGX_MRB_HEADER_LIST;
+    if (values->nelts > 0 && ngx_mrb_is_body_length_header(key.data, key.len)) {
+      /* The header stays as the client sent it: nginx writes the lines for the
+       * body that it sends to an upstream. */
+      return self;
+    }
   }
 
   if (out && field == NGX_MRB_HEADER_CONTENT_LENGTH) {
