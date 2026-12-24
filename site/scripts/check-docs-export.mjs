@@ -141,7 +141,8 @@ for (const spec of [
       if (!headLinks.some((e) => e.properties?.rel?.includes('alternate') && e.properties?.type === 'text/markdown' && e.properties?.href === want)) problems.push(`${where}: ${file} lacks its Markdown alternate`);
       if (md?.properties?.href !== want) problems.push(`${where}: ${file} does not link to its ${fallback ? 'English fallback' : 'own'} Markdown`);
     }
-    if (!links.some((e) => e.properties?.href === `${spec.prefix}/docs-index.json`)) problems.push(`${where}: ${file} lacks its version's index link`);
+    // The llms.txt of the footer leads to the JSON index (checked above).
+    if (!links.some((e) => e.properties?.href === `${spec.prefix}${locale}/llms.txt`)) problems.push(`${where}: ${file} has no link to the llms.txt of its version and language`);
   }
 }
 for (const problem of problems) console.error(problem);

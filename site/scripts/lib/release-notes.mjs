@@ -1,8 +1,6 @@
 // The pages of the release notes (/releases/vX.Y.Z/ and their Japanese
 // pages): their order in the sidebar, and the version that a page
-// documents before its tag exists. This file is apart from
-// release-state.mjs because a change of that file moves the last-updated
-// date of the home pages (HOME_SOURCES in site.mjs).
+// documents before its tag exists.
 import { execFileSync } from 'node:child_process';
 import { newestPrereleaseTag, newestStableTag } from './release-state.mjs';
 import { GITHUB_URL } from './site.mjs';

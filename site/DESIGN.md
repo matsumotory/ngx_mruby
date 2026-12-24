@@ -3,9 +3,10 @@ version: alpha
 name: ngx.mruby.org
 description: >-
   An open-source nginx module specializing in the application control
-  layer of AI gateways. A readable neutral palette, system sans-serif,
-  system Japanese fonts and system monospace support installation, capabilities
-  and static configuration examples.
+  layer of AI gateways. The home page shows what it does in four pictures
+  and hands the reader's agent a prompt. A readable neutral palette, system
+  sans-serif, system Japanese fonts and system monospace carry the
+  documentation.
 colors:
   primary: "{colors.light.accent}"
   light:
@@ -45,6 +46,15 @@ colors:
     code-number: "#e8ba78"
     code-name: "#c6a8f0"
 typography:
+  home:
+    title:
+      fontSize: clamp(2.375rem, 1.6rem + 3vw, 4rem)
+      fontWeight: 700
+      lineHeight: 1.25
+    scene:
+      fontSize: clamp(1.5rem, 1.35rem + 0.7vw, 2rem)
+      fontWeight: 700
+      lineHeight: 1.4
   en:
     h1:
       fontFamily: system-ui
@@ -139,6 +149,13 @@ motion:
     duration: 150ms
     delay: 0ms
     timingFunction: ease
+  first-picture:
+    duration: 4200ms
+    repeat: 1
+pictures:
+  ring-far-side:
+    light: "{colors.light.text-primary}"
+    dark: "{colors.dark.bg-primary}"
 components:
   page:
     backgroundColor: "{colors.light.bg-primary}"
@@ -174,7 +191,7 @@ components:
     rounded: "{rounded.control}"
     height: 44px
   round-control:
-    backgroundColor: "{colors.light.bg-tertiary}"
+    backgroundColor: "{colors.light.bg-primary}"
     textColor: "{colors.light.text-primary}"
     rounded: "{rounded.pill}"
     size: 44px
@@ -202,11 +219,12 @@ need is to control how models, agents, MCP services and other AI application
 components are combined. Ruby programmability explains how policies are
 written, rather than being the main reason to choose the software.
 
-The home page leads with that direction. The model API proxy is the first
+The home page shows that direction. The model API proxy is the first
 implemented configuration toward it, not the whole definition of the
-project. Readers operating AI applications should find installation,
-working capabilities, short configuration examples and the references they
-need. Existing nginx uses and stable v2 documentation stay accessible.
+project. Readers operating AI applications should understand what the
+software does from the pictures, and hand installation, configuration and
+migration to their agent or find them in the documentation. Existing nginx
+uses and stable v2 documentation stay accessible.
 
 Sources of this direction are `docs/proposals/v3-plan.md` (purpose, agent
 proxy and verification), `docs/proposals/edge-control.md` (purpose and
@@ -217,54 +235,195 @@ The historical usage survey in `docs/proposals/archive/site-middleware-oss.md`
 informs compatibility and supporting documentation; it does not replace
 the adopted v3 direction with the priorities of past deployments.
 
-### Homepage direction adopted on 2026-12-08
+### Home page direction adopted on 2026-12-24
 
-The site follows middleware OSS documentation patterns. The home page
-leads with the [v3 direction](../docs/proposals/v3-plan.md#1-purpose), an nginx-based
+The home page shows what ngx_mruby does, and the documentation is read by
+agents. A person looks at the pictures and sees that requests of AI
+applications and agents pass a decision in Ruby inside nginx, on their way
+to model APIs and MCP servers. What they do next is to hand the
+documentation to their agent, or to run one command. Explanations, limits
+and procedures stay in the documentation, which an agent reads in full.
+
+Words are the last means of the home page. When a picture is not
+understood, the picture is redrawn; a sentence, a second explanation or a
+label is not added to it. In doubt, words are removed. This replaces the
+direction of 2026-12-08, whose home page described the current capabilities
+in sentences and listed the documentation. An inventory found that seven
+tenths of its characters were not needed to tell what the software is or
+what to do next, that drawings took 0.14% of the page, and that the page
+kept growing, because every new guide had to be linked from it.
+
+<a id="homepage-direction-adopted-on-2026-12-08"></a>
+
+The direction of the project does not change: the home page leads with the
+[v3 direction](../docs/proposals/v3-plan.md#1-purpose), an nginx-based
 gateway for AI applications that combine models, agents and MCP
-components. It states that model API relay is the first implementation,
-names what the pre-release can do now, and links to the design status of
-broader gateway work. The page explains Ruby as the policy mechanism
-and nginx as the transport. The public beta.1 report, linked under
-"Direction and reader" above,
-gives context for the reference proxy and its evidence.
+components, with Ruby as the policy mechanism and nginx as the transport.
+The site stays the site of a middleware OSS: the name says what the
+software is, one command runs it, and nothing on the page is a
+demonstration to operate.
 
-The original review covered source builds and sample code on the home
-page. The current entry points below take readers to those guides. Keep
-the earlier review evidence with its original revision.
+## The home page
 
-## Reading order
+<a id="reading-order"></a>
 
-1. A short hero states the AI gateway direction. Its primary action leads
-   to the quick start; the secondary action opens documentation. The release
-   line, state, tag and documentation align within a separate group,
-   with CI beside its label. Never distribute related fields to opposite
-   ends of a row. Keep the development status of v3 and stable v2 explicit.
-2. Explain what currently works in three short points: authentication and
-   routing, streamed usage, and per-key limits. Link to the configuration
-   examples and the API guide. Say that the pre-release also has the parts
-   for MCP tools, and link to the roadmap for the planned uses.
-3. Give one short Docker Compose quick start, with its prerequisites and
-   what it starts. Its next link leads to sending a request and checking
-   access and usage. Source builds and dynamic modules belong in the install
-   guide, not a second tutorial on the home page.
-4. Group documentation by task: getting started, reference, and features.
-   The homepage is an overview and an entry point, not a concatenation of
-   installation, API reference and example tutorials.
-5. The separate configuration examples guide follows request order: choose
-   the upstream, read streamed usage, then charge the client key. Its opening
-   list and section headings name the same three steps. Each section reads
-   down one column: heading, explanation, nginx configuration, transition,
-   Ruby handler, then source and test links. The document's existing outline
-   shows the current section; no custom tabs or extra navigation widget.
-6. A full-width footer contains the project identity, headed link columns,
-   metadata, and a closing copyright/license line.
+From the top, in this order and nothing else:
 
-No standalone “without an API key” section, performance leaderboard,
-animated request walkthrough or model selection control belongs on the
-home page. Ruby is shown as the small policy part of the implementation;
-nginx owns transport and byte relay. AI planning and domain semantics stay
-in the AI application and its services.
+1. The band of versions, one line: the newest pre-release as 開発中 (In
+   development) and the newest stable release as 安定版 (Stable), from the
+   git tags. Until v3.0.0, the stable number leads to the v2
+   documentation.
+2. The title, which says what the software is.
+3. Two buttons: 導入プロンプトをコピー (Copy setup prompt), the one red
+   control, and Dockerで試す (Try with Docker), which leads to the command
+   below.
+4. The first picture, the whole: requests come in a tangle, pass the red
+   ring in order and leave for two places, and one is refused.
+5. Three scenes, the same picture from nearer: the model decides the
+   destination, the budget of tokens stops the next request, the allowed
+   tools pass. The heading of a scene is its link to the guide, to the
+   section that has the configuration of the scene where the guide has
+   several.
+6. The prompt in a box, with the button of the first screen again. The
+   lines of the pictures end in this box.
+7. The command, and the link to the next step, sending a request.
+8. The footer of every page.
+
+The title, both buttons and the first picture stand in the first screen, on
+a computer and on a phone. The page is at most 2,900px high at 1440px and
+3,300px at 402px. The links to documents, releases and the state of CI are
+on the [documentation index](../docs/README.md) and in `llms.txt`, not
+here: a pull request that adds a guide links it there
+(`check-home.mjs` compares the index with the pages).
+
+There is no performance figure, benchmark, list of documents, badge,
+terminal, screen of a tool, or control that changes the page.
+
+### The words of the home page
+
+`site/src/home-page/text.mjs` holds every word. The limits count the characters
+that a reader sees, without spaces and without the version numbers, which
+come from the git tags:
+
+| | Japanese | English |
+|---|---|---|
+| First screen, computer / phone | 105 / 92 | 130 / 120 |
+| Page, computer / phone | 505 / 495 | 650 / 640 |
+| Sentences besides the prompt | 0 | 0 |
+| Links, header and footer included | 20 | 20 |
+| Names in one picture | 7 | 7 |
+
+`check-home.mjs` fails above a limit. A change that needs more room takes
+other words away; it does not raise a limit. The rules behind the numbers:
+
+- One thing is said once. A heading has no text under it, and no two links
+  of the content lead to the same place. Only the button of the prompt
+  stands twice, at the start and at the end.
+- A name stands on the thing it names. No legend, caption or number stands
+  beside a picture.
+- What is shown is true of the newest pre-release. A planned use, or a
+  capability that is only on `next`, is not drawn.
+- What a reader copies is on the page in full, so that nobody copies text
+  unseen, and it works when it is selected and copied by hand: a line of
+  the command ends with `&&`, because a shell stops at a line that starts
+  with it.
+- The description of each picture for screen readers (`aria-label`), and
+  the description for search, say the same as the picture, and do not count.
+
+The words are set without the space that the documentation gets between
+Latin and Japanese letters, because they were placed with the pictures.
+
+### The pictures of the home page
+
+`site/src/home-page/art.mjs` draws them at build time as inline SVG. They have a
+world of their own with five parts, and a part has the same meaning in every
+picture:
+
+| Part | Meaning |
+|---|---|
+| Circle | the one who sends: an application or an agent |
+| Gray tube | nginx, which every request passes |
+| Red ring in the tube | Ruby, which decides |
+| Line with an arrowhead | a request that arrived, or came back with its status |
+| Dark plate with square corners | the destination: a model API or an MCP server |
+
+Each picture shows what a test or an example does:
+
+| Picture | What happens | Source |
+|---|---|---|
+| First | requests pass Ruby and reach a model API or MCP, one returns with 403 | the three below |
+| `route` | the model of the request decides the destination; a model that is not allowed gets 403 | `examples/agent-proxy/proxy.rb` (`admit`, `route`) and "Requests that the proxy answers itself" of its README |
+| `budget` | the tokens of the answers are counted, and once they pass the budget the next request gets 429; the pile passes the rim, because the last answer is counted after it was relayed | the same file (`read_usage`, `charge`) and "A key over its budget" |
+| `tools` | `search_documents` reaches the MCP server, `write_note` gets 403 | `test/t/cases/mcp_tool_authorization.rb`, `Nginx::MCP::Policy` |
+
+A change of one of these sources redraws its picture, and a new picture
+gets its row before it is drawn.
+
+**The still picture is the finished one.** It is complete in the HTML and
+says everything by itself: without JavaScript, printed, and with reduced
+motion. A first reader who sees it with its words covered must be able to
+say what goes where and what came back. Motion only shows how the picture
+came to be, so it always ends in the still picture.
+
+**Motion explains.** Two kinds exist, and no other:
+
+- The first picture moves once after the load, for 4.2 seconds and never
+  for more than five, without a repeat, so that it needs no control to
+  stop it (WCAG 2.2, 2.2.2). The tangle comes into order while the ring
+  closes; then three requests run, wait at the ring for a moment, and
+  arrive or turn back.
+- The scenes, and the lines above the prompt, follow the scroll position in
+  both directions, without a clock (`animation-timeline`). A scene is
+  finished before it stands in the middle of the screen, and all of them at
+  the end of the page. A browser without scroll timelines shows the still
+  pictures, and so does a window over 1,350px high, where the page ends
+  before the last pictures come to the middle of the screen.
+
+Only lines and shapes inside the pictures move, never words of the page,
+buttons or the layout. `transform`, `opacity` and the dash of a line are
+what may change. The one exception is the first picture: its script writes
+the shape (`d`) of the gray lines while they come into order, with the
+function that drew them (`site/src/home-page/geom.js`).
+
+**The rules of the other pages have an exception here, for the pictures
+only.** Inside `.art`, and nowhere else on the site:
+
+- gradients that give depth: the round tube, the far side of the ring, the
+  distance of the coming lines, and the lines that end above the prompt. A
+  word on the tube (nginx and Ruby) has the contrast of text against both
+  ends of its gradient (`contrast.py`), no other word stands on a gradient,
+  and there is no shadow, glow, blur or texture here either;
+- red on something that is not a control: on Ruby, and on the rim of the
+  budget that Ruby keeps. A refused request is not red. Its shape, turning
+  back, and its status say it;
+- the motion above, longer than 200ms.
+
+The gray, the red and the text color are the tokens of both themes. Words in
+a picture are at least 14px on the screen at every width, inside the plate,
+tag or circle that they name: the drawing for phones is another drawing, not
+the wide one scaled down, and a word grows where its drawing shrinks.
+
+The checks let this exception pass and nothing more. `check-css.mjs` allows
+scroll timelines only in the rules of the scenes, on screens without
+reduced motion, for the three properties, without a duration or a repeat,
+and an SVG gradient only in a drawing of the home page, on every page of
+the build. `check-styles.mjs` fails on a gradient, a filter or a running
+animation anywhere else on the pages that it measures. `check-home.mjs` fails on SVG animation elements, which would
+run outside these rules. `check-home-interaction.mjs` loads the page in both
+engines: what a clock moves is in the first picture, runs once and ends
+within five seconds in the picture of the HTML; every scene is finished in
+the middle of the screen, and at the end of the page also in windows up to
+3,840 by 2,000px; reduced motion, print and a page without
+JavaScript show the still pictures; and the words are 14px or more and
+inside their places, also at 320, 375, 768 and 1,024px.
+
+### The weight of the home page
+
+The pictures are inline and compress to about 12 kB per language, the
+script of the motion to about 2 kB. Nothing on the page loads from another
+origin. Pictures and motion stay under 40 kB compressed, and what they add
+in JavaScript under 3 kB; a canvas, a video or an animation library is not
+used.
 
 ## Color and typography
 
@@ -273,7 +432,8 @@ because they were difficult to read. Light mode now uses a
 white page, near-black text and neutral gray surfaces. Dark mode uses a
 neutral charcoal page and light text; in dark mode no color is `#000000`
 and the surface is lighter than the page (`check-styles.mjs`). A restrained ruby accent identifies
-the primary action, current location and focus; it is not an annotation
+the primary action, current location and focus, and in the pictures of the
+home page the place where Ruby decides; it is not an annotation
 system for code. All colors come from `tokens.css` in both themes.
 
 English uses the platform's system-ui sans-serif. Japanese prefers the
@@ -289,59 +449,56 @@ reader's choice (`check-styles.mjs` loads pages with JavaScript off in
 both color schemes).
 
 The owner supplied a reading-focused article reference on 2026-12-08.
-Its useful relationships apply to both the home page and documentation:
+Its useful relationships apply to the documentation:
 17px body text, line height 2 and a 680px maximum reading measure.
 On documentation pages at 1440px, a line of English body text holds at most 90 characters, and
 one of Japanese body text at most 40 Japanese characters with a line
-height of 1.75 to 2.0 (`check-styles.mjs`, `check-japanese-lines.mjs`). The later
-feedback retains that measure but aligns the home reading column to the
-site's left edge and shortens the page. Paragraphs in long documents have
-24px between them. The document h1/h2/h3 scale is 30/22/19px, with line heights
+height of 1.75 to 2.0 (`check-styles.mjs`, `check-japanese-lines.mjs`).
+Paragraphs in long documents have 24px between them. The document h1/h2/h3 scale is 30/22/19px, with line heights
 1.5/1.6/1.6, and weight 700. The headings of the Japanese release notes
 are worded so that no last line holds one or two characters at that
 weight, in both faces and both patterns. Sections have 96px above,
-subsections 36px, and headings 12px below. Within the short home sections,
-explanation, links and code have 12–16px gaps. Navigation and code retain
+subsections 36px, and headings 12px below. Navigation and code retain
 15px. Tables in the documentation content (the table and its header and
 data cells) take the size and line height of navigation. Code keeps a 1.5 line height. The root font
 size stays at the browser default; rem text follows text enlargement.
 
-The home title is the first decision point on an overview page. It uses
-the shared `--text-home` role (34–48px in English, 32–44px in Japanese)
-so it leads the release group even when both appear in one row.
-Titles wrap naturally within the reading column. Japanese home-title
-phrases stay together when they fit, and can wrap internally when enlarged.
-Short Japanese endings stay together inside those phrases so enlargement
-does not strand one or two final characters.
+The home title says what the software is, in the largest type of the site:
+the shared `--text-home` role (38px on a phone, 64px at 1440px, line height
+1.25). The headings of its scenes take `--text-scene` (24px and 32px, line
+height 1.4). Both roles are the same in English and Japanese, and no other
+page uses them. The title takes one line on desktop and two on phones, and a
+scene heading one line and at most two. Their phrases stay together when
+they fit, and can wrap inside when enlarged.
 No text uses `text-wrap: pretty` or `balance`, because the engines wrap
 such text differently (`check-css.mjs` fails on either in the built CSS,
 and `check-styles.mjs` on the computed style of English blocks). The h2 of
 Japanese pages carry `<wbr>` at their phrase boundaries in the source and
 break only there (`word-break: keep-all`); `keep-all` and `auto-phrase`
-apply only to those h2, to diagram labels and to the prompt that a page
+apply only to those h2, to diagram labels and to the prompts that a page
 shows ([Handing a page to an agent](#handing-a-page-to-an-agent);
 `check-css.mjs`), and no
 `<title>`, h1, sidebar or table-of-contents entry or heading `id` under
 `/ja/` holds the text `wbr` (`check-japanese.mjs`).
-Home titles may take two lines on desktop and three on phones (one more in English); documentation
-titles may take two on phones. No title or edited paragraph ends in only
+Documentation titles may take two lines on phones. No title or edited paragraph ends in only
 one or two characters. Reword rather than insert a forced paragraph break.
 Check Japanese in both Noto and Hiragino. Source-only links below each guide example form a named navigation group
 in the 14px caption role, without bullets or resting underlines. The code
 itself retains its filename title.
 
 Inline links retain a 1px underline, offset 0.25em from the text, in a subdued neutral
-color (the link-underline token); hover uses the text color. Explicit home navigation,
-release links and grouped footer links have no persistent underline.
-Home navigation uses the accent text color, and link groups have a clear
-navigation role and task labels. Hover underlines them, and keyboard focus
+color (the link-underline token); hover uses the text color. The links of
+the header, the menu and the footer have no resting underline, and neither
+have the headings of the scenes on the home page, whose arrow says that
+they lead somewhere. Hover underlines the others, and keyboard focus
 keeps its visible ring. Do not remove underlines from arbitrary prose lists.
 Meaning and availability do not depend on color alone.
 WCAG 2.2 AA contrast is checked in both themes, including text on code
 surfaces and control boundaries. Syntax uses at most four colors in
 addition to text and comments, each at least 40 degrees of hue (OKLCH)
 from `accent-text` (`contrast.py`). No gradients, shadows, glows, blurred
-backdrops (`backdrop-filter`, which `check-styles.mjs` fails on) or textures.
+backdrops (`backdrop-filter`, which `check-styles.mjs` fails on) or textures,
+but for the gradients inside [the pictures of the home page](#the-pictures-of-the-home-page).
 No box has a line on one side only, such as a bar on the start or end edge
 of a card, note, quote or marked code line; a rule above or below a block
 is a separator (`check-styles.mjs`: no border on the left or right of a
@@ -349,34 +506,28 @@ box without one on the other side).
 
 ## Layout
 
-The header logo, home headings, reading content and footer identity share
-the left edge of the centered 1120px site container, with 24px desktop and
-20px phone gutters. Margins, paddings and gaps take the `spacing` steps of
-the front matter, and the 20px gutter at 640px and below
-(`check-styles.mjs`). Prose and code inside it remain at most 680px wide and
-left aligned; they do not become a separately centered column. The home
-page groups releases on a neutral surface next to the introduction from
-65rem. Below that width releases follow the actions in normal flow.
-The three capabilities and the documentation directory use equal columns
-from 50rem and stack below it. Each capability has a symbol, a heading
-and its own short description. Only independent choices share a row.
-An ordered sequence, including commands and their expected effect,
-reads down a single column. Related release fields use a compact fixed label column, and
-CI sits next to its label. Neither uses space-between. When enlarged text
-leaves too little room for the release links, the whole link group wraps
-below its label instead of splitting a word or overflowing the page.
+The header logo, the home headings, the prompt and the command, the reading
+content and the footer share the left edge of the centered 1120px site
+container, with 24px desktop and 20px phone gutters. Margins, paddings and
+gaps take the `spacing` steps of the front matter, and the 20px gutter at
+640px and below (`check-styles.mjs`). Prose and code of the documentation
+remain at most 680px wide and left aligned; they do not become a separately
+centered column.
 
-The home page has three major sections: current capabilities, quick start,
-and documentation. Use 96px between those sections, 8–16px from a heading to its
-explanation and 24–32px between groups. Keep the capabilities unboxed. Review
-whole adjacent sections, not isolated component crops. Documentation uses
+On the home page the pictures use the whole width of the screen, up to
+2,000px, and everything else keeps the two edges of the container. The
+scenes stand 64px apart, a picture directly under its heading; 32px
+separate the prompt from the command. Below 761px the pictures are the
+drawings for phones. A press on a button moves nothing, at 100% and 200%
+text (`check-home-interaction.mjs`). Review whole adjacent sections, not
+isolated component crops. Documentation uses
 the same 680px measure for prose, code and figures, with the existing
 sidebars alongside on wide screens. Its outline and matching introduction
 make the route through long examples visible; all three regions end before
 the footer.
 
-A reader never has to jump from a left heading to a right paragraph and
-back to a left code block. Configuration and Ruby are successive steps,
+In the documentation, a reader never has to jump from a left heading to a
+right paragraph and back to a left code block. Configuration and Ruby are successive steps,
 not a comparison. This order holds on desktop and phones. The shared
 section/subsection roles are 96px and 36px, with 12px below headings.
 Chapter gaps must exceed explanation-to-code gaps. A neat outline or a
@@ -392,39 +543,50 @@ that unit plus 1em, since a name does not break inside
 
 ## Components and interactions
 
-The header holds the logo and wordmark, the section links Docs, Model API
-relay and Releases, search, the language link, the theme button and the
-GitHub link with the repository's star count, which `site.yml` reads at
-build time. From 72rem those section links stand in the header
-(`check-css.mjs`: "the built CSS has no rule that shows .site-nav from
-72rem"); below that they are in the menu. The menu lists the five section
-links, with Security and Contributing, and GitHub. The language link leads
+The header is the same on every page and holds six items: the logo and
+wordmark, Docs, search, the theme button, the language link and GitHub.
+They are plain: text links in the size of navigation without weight, border
+or underline, and round buttons that show an icon and get a surface on
+hover. At 640px and below the header holds the logo, Docs and search beside
+the menu button (`check-styles.mjs`), and at 359px and below Docs is in the
+menu only. The menu lists the language link first, then Docs, Releases,
+Security, Contributing and GitHub, and the theme button with its name; on
+the pages with a sidebar it is the head of the sidebar until 50em. Icons are
+drawn with one line of 1.75. The search button has no visible label or
+shortcut; its name and the shortcut are given to assistive technology, and
+the shortcut works. The language link leads
 to the same page in the other language, and `/` answers in English whatever the
-browser's language (`check-language-links.mjs`). The version link to the other version's documentation is in the
-footer, not in the header or the menu (`check-project-badges.mjs`). The
+browser's language (`check-language-links.mjs`).
+
+The footer is the same on every page, one or two lines without headings:
+Releases, the documentation of the other version, Security, Contributing and
+`llms.txt`, then who leads the project, the copyright and the license. A
+page made from a Markdown source adds the link to it and its date. The
+version link is in the footer, not in the header or the menu
+(`check-project-badges.mjs`). The
 `/v2/` index pages carry a strip of development-practice badges below the
 title and its row for agents: the workflows that test and check the branch that the page
-describes, OpenSSF Best Practices and the license. The home pages carry
-the CI line of [Reading order](#reading-order) instead, and name the newest
-stable release with a text link in the hero's status line
-(`check-project-badges.mjs`). The badges show concrete practices; the
+describes, OpenSSF Best Practices and the license (`check-project-badges.mjs`). No
+other page shows a badge. The badges show concrete practices; the
 strip carries no aggregate score.
 
-Until the stable `v3.0.0` tag exists, every v3 page has a localized
-`data-banner="v3"` notice before the title, including the home page,
+Until the stable `v3.0.0` tag exists, every v3 page but the home pages has
+a localized `data-banner="v3"` notice before the title, including
 untranslated pages and the not-found page. It names v3 as in development,
 v2 as the current stable release, and links to `/v2/` or `/v2/ja/`.
 Use the existing navigation text role on a neutral background, 12px vertical
 padding and the same width and gutters as the content: the reading column
 on the documentation pages, and the common container
-(`--site-content-width`) on the home and not-found pages, which have no
+(`--site-content-width`) on the not-found page, which has no
 sidebar and whose header, content and footer share that container's
 edges. The notice and the content share their left and right edges; on
 the not-found page at 1440px the notice and the 404 heading start at the
 same x, and on phones the hero centers its text in the same box. The
 notice scrolls away with the page; no alert role, close button or strong
-rule competes with the hero. Keep the documentation link together on
-phones.
+rule competes with the title. Keep the documentation link together on
+phones. The home pages have the band of versions in its place
+(`data-banner="versions"`): the same neutral surface over the whole width,
+14px, 40px high, with the version numbers as links in the monospace face.
 
 An unreleased release-note page keeps its separate `data-banner="unreleased"`
 message immediately below the line notice, with 8px between them in one
@@ -461,7 +623,8 @@ the focus shows a focus ring, and the fixed header does not cover it
 JavaScript; navigation is not counted as a demo control.
 
 Only state changes transition, for 150ms. No entrance, scroll or routing
-animation. A transition moves only color, background color, border color,
+animation, but for the motion of
+[the pictures of the home page](#the-pictures-of-the-home-page). A transition moves only color, background color, border color,
 opacity or transform, and none takes more than 200ms (`check-css.mjs`,
 `check-styles.mjs`). Reduced motion removes transitions. Tables retain readable
 identifiers and may scroll within their own container where needed;
@@ -478,7 +641,8 @@ for the person who came to the page. One row directly below the title of
 every page made from a Markdown source hands the page over, in both
 versions and both languages, the release notes and the reference included:
 a reader finds the same controls in the same place on every page. The home
-pages and the not-found page have no Markdown of their own and no such row.
+pages have a prompt of their own (below), and the not-found page has no
+Markdown and no such row.
 
 From the left, the row holds:
 
@@ -531,6 +695,20 @@ maker documents, and only when that documentation says that the link fills
 the input box, not that it sends the text; the comment in
 `page-actions.mjs` names the pages read.
 
+**On the home page** the prompt is the main thing to take away. It names the
+`llms.txt` of the language, asks which of the three tasks at the top of that
+file the reader wants (try it, write a configuration, move from v2), and asks
+the agent to show what it will do before it runs or changes anything. Two
+buttons with the same label copy the same text: the first one shows it over
+the page beside or below the buttons, the second one stands in the box that
+holds the text, which a click selects. A third button copies the command.
+They say what happened as the row does (コピーしました, コピー失敗), and a refused
+clipboard leaves the text selected where it stands. Without JavaScript a
+link to the box takes the place of the first button, and the other two are
+gone. The home page says エージェント (agent) and names no product, because the
+prompt works in any of them. `check-home.mjs` checks the text and its URL,
+and `check-home-interaction.mjs` the buttons.
+
 `check-page-actions.mjs` checks every page: the row, its request, its links
 and the files they name in the built HTML, and in Chromium the exact text
 that each button puts on the clipboard. It compares the release notes that
@@ -543,23 +721,26 @@ the page without JavaScript.
 
 ### Documentation and planned use cases
 
-The home page links to the gateway roadmap. The two edge-control guides
-link each planned use to its own row in the proposal ledger. Their
-status and evidence stay with those links. The home page says that the
-pre-release has the parts for MCP tools.
+The documentation index links to the gateway roadmap. The two edge-control
+guides link each planned use to its own row in the proposal ledger. Their
+status and evidence stay with those links. The home page shows no planned
+use.
 
-The documentation index groups links by task. Give these shorter groups
+The documentation index is the entry to every guide, reference and concept
+(`check-home.mjs` fails when one is missing in either language), and marks
+what is only in development or since which pre-release it exists. It groups
+links by task. Give these shorter groups
 48px between sections and 24px before a subsection. The English and
 Japanese indexes share their heading levels and destinations. Separate
 planned work from procedures that can be tried. In the example proxy
 guide, starting the containers and sending the request have separate
-copy controls. The link after the home commands goes to the request step.
+copy controls. The link after the home command goes to the request step.
 
-The header uses the page background. At 72rem the header and document
-sidebar together cover the site sections, so the sidebar omits the
+The header uses the page background. The document sidebar covers the site
+sections, so from 50em, where it stands beside the page, it omits the
 duplicate section menu. Open the group containing the current document.
 Other groups are native disclosures, usable with the keyboard and with
-JavaScript off. The footer retains the full project navigation.
+JavaScript off.
 
 ### Sharing and README identity
 
@@ -933,13 +1114,9 @@ Checks:
   links to them in the index, and the English and Japanese orders match;
   at 402 by 664 px in WebKit, the row of the current page is in view once
   the menu opens.
-- `check-home.mjs`: no two links in `main` share a text with different
-  destinations; on `/ja/`, a link to an English Markdown file on GitHub
-  says 英語 and has `hreflang="en"`; each link of a future use case leads
-  to the `<a id="row-<data-use-case>">` of its row in
-  `docs/proposals/edge-control.md` and holds the name of that row; the
-  built guides link every row of the ledger, the English one with the row
-  name and the Japanese one with the text of the Japanese home page.
+- `check-home.mjs`: the built edge-control guides link every row of the
+  ledger, the English one with the name of the row and the Japanese one
+  with 「…」の行を英語で読む： and that name.
 
 ## Acceptance and evidence
 
@@ -955,7 +1132,9 @@ a guide, a reference and a v2 page. The 2000px capture is the explicit
 2026-12-08 acceptance request; routine checks retain their two patterns.
 Inspect actual screenshots, not just measured boxes. Read each section
 from heading through its paragraph, code and sources, then into the next
-section. Check the copy success state as well as the idle state. Give a separate
+section. On the home page, look at the still picture first, then at a recording of
+the motion, and at the page while it scrolls. Check the copy success state
+as well as the idle state. Give a separate
 reviewer the pages before the implementation rationale and record what
 they understand, where current features stop and what they would do next.
 
@@ -999,13 +1178,11 @@ the supported purpose or operation; reject slogans and claims whose meaning
 only becomes clear in a later explanation. A test fixture is evidence, not
 automatically a complete user recipe or a verified external integration.
 
-**Make the current implementation intelligible.** The home page should
-connect the AI gateway direction to a concrete model API task, the
-installed module, a short quick start and the corresponding guides.
-The later reading review of 2026-12-08 keeps detailed builds and code
-examples in their guides, reached through task-named home links. A reader
-should understand the inputs, decisions and observable behavior by reading
-down the page. Give v2 a clear entry and mark the v3 pre-release as such.
+**Make the current implementation intelligible.** A person should
+understand from the pictures of the home page, without a sentence, what
+comes in, who decides and what comes out, and find the prompt and the
+command. Detailed builds, code examples and limits are in the guides, which
+an agent reads. Give v2 a clear entry and mark the v3 pre-release as such.
 Show planned MCP behavior with its development status, and check the
 bounds of any claim about API formats, provider compatibility, spending
 limits or performance against the canonical guide and evidence.
@@ -1046,8 +1223,11 @@ what the software does, who would use it and why, what changes in the example,
 what is available now, and the next action. They identify where each answer
 comes from and any point where the reading order or diagram leaves them
 guessing. An answer supplied by the author or inferred only from source code
-does not count. Missing or wrong answers block design acceptance; restructure
-the relevant content rather than adding another label to explain the layout.
+does not count. For a picture of the home page, ask first with its words
+covered what goes where and what came back, then with the words what the
+software is and who decides. Missing or wrong answers block design
+acceptance; redraw the picture or restructure the relevant content rather
+than adding another label to explain it.
 
 The reviewer then checks the source claims, shared type roles and every
 secondary label/arrow for necessary meaning. Inspect desktop and mobile
@@ -1060,7 +1240,11 @@ separate evidence, and neither replaces the other.
 
 **Measure two patterns.** The layout and wrapping checks measure only PC
 at 1440 by 900 px in Chromium and iPhone Safari at 402 by 664 px in WebKit.
-No other widths, browsers or font combinations are added. The mobile
+No other widths, browsers or font combinations are added. The one exception
+is the words in the pictures of the home page, which have a scale of their
+own between the two patterns: `check-home-interaction.mjs` measures their
+size and place at four more widths in both engines, because WebKit once drew
+them outside their plates there. The mobile
 pattern is 402px since the replacement of Starlight (#713). The content area has
 a fixed width, so a correct
 rendering at full screen is what the PC pattern establishes. The runtime
@@ -1097,7 +1281,8 @@ The shared design procedure applies to human, Claude and Codex contributions.
 Relationships and reading order come first from alignment, proximity, whitespace
 and the existing heading hierarchy. Do not add a repeated caption, number or
 arrow to compensate for a layout that does not communicate them. A link does
-not need a trailing arrow. Retain arrows only where their direction adds
+not need a trailing arrow, but for the headings of the scenes on the home
+page, which nothing else marks as links. Retain arrows only where their direction adds
 necessary meaning; disclosure chevrons, state indicators and technical mappings
 are functional content. On narrow screens, stack related content closely
 instead of reserving a separate row for a downward arrow.
@@ -1106,7 +1291,8 @@ Typography uses roles from `site/src/styles/tokens.css`, applied by shared style
 
 | Role | Token / shared selector |
 |---|---|
-| Homepage title | `--text-home` / `h1#_top` |
+| Homepage title | `--text-home` / `.home h1#_top` |
+| Heading of a scene on the home page | `--text-scene` / `.scene h2` |
 | Section heading | `--text-h2` / `h2` |
 | Item or peer diagram heading | `--text-h3` / `h3` |
 | Body and primary control | `--text-body` |
@@ -1118,8 +1304,10 @@ The same role has the same size within each language and breakpoint. Keep
 responsive title values in the token file, not in component styles. Establish
 importance through placement, spacing and restrained font weight before adding
 a size. A new role or size needs an explicit reason, a shared token and visual
-review; no one-off component size. Removing redundant labels must not remove
-version status, unimplemented limitations, code provenance or useful instructions.
+review; no one-off component size. In the documentation, removing redundant
+labels must not remove version status, unimplemented limitations, code
+provenance or useful instructions. The home page keeps the version status;
+the rest is in the documentation that its prompt names.
 
 Apply the independent first-reading and actual-page review in
 [Site design acceptance](#site-design-acceptance). During the subsequent type
@@ -1142,6 +1330,30 @@ old benchmark charts or distinct decoration.
 WCAG 2.2, JLREQ and UAX #14 guide contrast, focus and Japanese wrapping.
 The previous trace signature, steel/Schibsted/Geist presentation, hero
 copy, ordering and unequal prose/code widths are superseded by this file.
+
+### A home page of pictures, 2026-12-24
+
+Twenty-six public sites of infrastructure software, documentation and agent
+tools were read on this date at 1440px and 402px. What the present home page
+takes from them:
+
+- A title that names the kind of software is understood without a picture
+  ([Agent Router](https://theagentrouter.ai/), [Hono](https://hono.dev/)); a
+  title that names a benefit is not, even with one. So the title stays "An AI
+  gateway built on nginx".
+- A drawing with the way in, the software in the middle and the ways out is
+  understood ([agentgateway](https://agentgateway.dev/),
+  [NATS](https://nats.io/)). NATS draws it in SVG of a few kilobytes that
+  means the same when it stands still. An abstract picture that would fit
+  another product tells nothing, and a small screenshot of a tool cannot be
+  read.
+- Several sites give a person one short prompt that names a document for the
+  agent, beside or under the main button
+  ([Cloudflare](https://developers.cloudflare.com/),
+  [Fly.io](https://fly.io/), [Vercel](https://vercel.com/docs)).
+
+Not taken: repeating motion, a recorded terminal, logos of other companies,
+and an instruction to the agent inside the documents.
 
 ### Reading-order correction, 2026-12-08
 
@@ -1177,11 +1389,10 @@ owner also could not tell the whole structure, current position or what
 would come next while reading. The earlier acceptance checked example
 order but missed the complete page and its metadata/directory regions.
 
-The homepage now keeps the direction, current capabilities, one quick
-start and grouped document destinations. Detailed examples live in
-`docs/guides/proxy-examples.md` and its Japanese translation. The common
-site axis, compact release fields, role-specific links and spacing ratios
-above replace the earlier centered-home and 56/44px spacing rules.
+That homepage kept the direction, current capabilities, one quick
+start and grouped document destinations, until 2026-12-24. Detailed
+examples live in `docs/guides/proxy-examples.md` and its Japanese
+translation. The common site axis replaced the earlier centered-home rules.
 Reviewers must read the full home-to-guide journey, find the stable release
 and a reference without scanning an undifferentiated list, and identify
 which example they are reading and which follows. Review all three

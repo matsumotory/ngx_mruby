@@ -20,13 +20,14 @@ comes from a decision of that proposal, the reason is given with the rule.
 
 The site has three jobs:
 
-1. Say on the first screen what ngx_mruby is, who it is for and how to
-   start.
+1. Show on the first screen what ngx_mruby is and does, in a picture, and
+   give the reader the next step: a prompt for their agent, or a command.
 2. Take a reader from nothing to nginx running a Ruby handler, on current
-   nginx and mruby, in minutes.
+   nginx and mruby, in minutes, by hand or through an agent.
 3. Hold the guides, reference and explanations for v2 and v3, in English
    and Japanese, rendered from the Markdown in this repository so that the
-   site and GitHub show the same text.
+   site and GitHub show the same text, with the same content as Markdown
+   and `llms.txt` for agents.
 
 | Reader | Arrives with | Needs first |
 |---|---|---|
@@ -166,7 +167,9 @@ element says whether it exists today
 (the recipes of `test/t/cases/agent_proxy.rb`, or the case that the element
 names) or which step of the plan adds it (7b to 7e), with the symbols of the
 owner's practice: a filled circle for what exists, a dashed ring for a
-later step, and a legend beside the diagram. No element is at the next step, so
+later step, and a legend beside the diagram. The pictures of the home page
+need no legend and have other rules ([The pictures of the home
+page](DESIGN.md#the-pictures-of-the-home-page)). No element is at the next step, so
 none has the ring of that step. They describe the plan until the features
 merge, and then the source lines.
 
@@ -263,8 +266,7 @@ redraws or confirms such a diagram moves the commit and the date.
 the page shows, written as
 [docs/test](../docs/test/README.md#add-a-test-as-a-fragment-and-a-case-file)
 describes. The generator copies the configuration, the script, the request
-and the response that the case compares into the page, as it did for the
-[home page example](#the-home-page-example), with a line that names the case and the
+and the response that the case compares into the page, with a line that names the case and the
 date of the last commit to those files. Nothing is copied by hand, and the
 generator stops the build when a referenced file or case is missing.
 `examples/<use>/` of Pillar F packages the same configuration and script
@@ -326,14 +328,18 @@ label "New in v3, in development".
 
 ### The home page example
 
-The home page has no live endpoint (decided on 2026-10-15): what a page
+The site has no live endpoint (decided on 2026-10-15): what a page
 shows of a response is what CI compares, with the date of the last change
 to those files. Performance appears only as measurements of the perf lane
-with their date and method; the 2014 benchmark and its TechEmpower link
-are gone (decided on 2026-10-15). Since #960 the home page shows its
-capabilities, one quick start and the documentation, and no sample; the
+with their date and method, never on the home page; the 2014 benchmark and
+its TechEmpower link are gone (decided on 2026-10-15). The home page holds
+no sample. It shows in pictures what `examples/agent-proxy` and
+`test/t/cases/mcp_tool_authorization.rb` do, and links to the guides ([The
+home page](DESIGN.md#the-home-page), since 2026-12-24); the
 nginx and Ruby examples are excerpts with links to their sources and tests
-in `docs/guides/proxy-examples.md`.
+in `docs/guides/proxy-examples.md`. A new guide is linked from the
+documentation index, `docs/README.md` and `docs/ja/README.md`, not from the
+home page.
 
 The example of the first home page of the rebuilt site remains a test of
 a content handler, written the way

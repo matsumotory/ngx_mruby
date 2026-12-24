@@ -27,9 +27,9 @@ import { BADGE_FIXTURES, projectBadges } from './lib/project-badges.mjs';
 // such URL answers 200 outside the browser, then runs once more.
 // The CDN in front of GitHub Pages can also answer a navigation with its
 // copy of the earlier build after a fetch from Node got the new build.
-// The pages differ from one build to the next every day, because the
-// header shows the date on which the build read the star count of the
-// repository. In run 49102662142 of site.yml (2026-12-13), check-live.mjs,
+// Until 2026-12-24 the pages differed from one build to the next every day,
+// because the header showed the date on which the build read the star count
+// of the repository. In run 49102662142 of site.yml (2026-12-13), check-live.mjs,
 // the step before this one, saw all 10 pages as the build at its first
 // fetch from Node (11:18:32 UTC), and this step failed at 11:19:04 because
 // the / that Chromium got differed from the artifact; the step passed when
@@ -102,13 +102,12 @@ async function visitContext(engine, width, height, lang, pages) {
       }
       await page.evaluate(() => document.fonts.ready);
       const base = `${engine}-${id}-${lang}-${width}`;
-      // The badges show the local stand-ins here: the strip of every badge
-      // on the 2.x entry, the one badge of the hero's CI line on the home
-      // page (site/DESIGN.md, "Reading order"). check-live.mjs fetches the real
-      // images with retries, so this smoke never waits on the services.
-      if (id === 'home' || id === 'v2-entry') {
-        const selector = id === 'home' ? '.project-quality img' : '.project-badges img';
-        const count = id === 'home' ? 1 : projectBadges('master', 'en').length;
+      // The badges of the strip on the 2.x entry show the local stand-ins
+      // here. check-live.mjs fetches the real images with retries, so this
+      // smoke never waits on the services.
+      if (id === 'v2-entry') {
+        const selector = '.project-badges img';
+        const count = projectBadges('master', 'en').length;
         await page.waitForFunction(([selector, count]) => {
           const images = [...document.querySelectorAll(selector)];
           return images.length === count && images.every(image => image.complete && image.naturalWidth > 0);
@@ -120,9 +119,9 @@ async function visitContext(engine, width, height, lang, pages) {
       await page.screenshot({ path: path.join(out, `${base}-footer.png`) });
       await page.screenshot({ path: path.join(out, `${base}-full.png`), fullPage: true });
       if (id === 'home') {
-        const quickstart = page.locator('section[aria-labelledby="install-title"]');
-        assert.equal(await page.locator('.home-v3 pre:visible').count(), 1, 'one short quick start is visible');
-        await quickstart.screenshot({ path: path.join(out, `${base}-quickstart.png`) });
+        assert.equal(await page.locator('.home .art:visible').count(), 5, 'every picture of the home page is visible');
+        assert.equal(await page.locator('.home button[data-copy]:visible').count(), 3, 'the three copy buttons are visible');
+        await page.locator('#docker').screenshot({ path: path.join(out, `${base}-quickstart.png`) });
       }
       if (id === 'proxy-examples') {
         const snippets = page.locator('.site-markdown-content .expressive-code');
