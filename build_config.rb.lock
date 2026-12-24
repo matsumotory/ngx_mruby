@@ -38,12 +38,12 @@ builds:
     https://github.com/matsumotory/mruby-simplehttp.git:
       url: https://github.com/matsumotory/mruby-simplehttp.git
       branch: master
-      commit: 5c194a1c52acbede2cd28340b61b033a40618a6f
+      commit: 540ca88d449393c41a1323c168c69c688623d272
       version: 0.0.1
     https://github.com/matsumotory/mruby-httprequest.git:
       url: https://github.com/matsumotory/mruby-httprequest.git
       branch: master
-      commit: 628d43dca8b9231b75cb966a471f171e735bb907
+      commit: 7b5f38886491f89d4e97208c3e36af940b897568
       version: 0.0.1
     https://github.com/matsumotory/mruby-uname.git:
       url: https://github.com/matsumotory/mruby-uname.git
