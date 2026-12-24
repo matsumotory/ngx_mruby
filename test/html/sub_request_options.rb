@@ -55,6 +55,16 @@ when "client"
     r.headers_in["X-Added"],
   ]
 
+when "host"
+  # a call whose location is that of a request with this Host, or without one
+  hosts = [nil, "service.example", "Service.Example:8443", "[2001:DB8::1]:8443"]
+  result = [
+    *hosts.map { |host| answer.call(http.sub_request("/host", headers: { "Host" => host })) },
+    answer.call(http.sub_request("/host", method: "POST", body: "a body")),
+    answer.call(http.sub_request("/host")),
+    r.hostname,
+  ]
+
 when "length"
   result = [
     answer.call(http.sub_request("/length/body", method: "POST", body: "a body")),
@@ -116,6 +126,9 @@ when "errors"
     end,
     "framing" => [{ "Content-Length" => "3" }, { "content-length" => nil }, { "TRANSFER-ENCODING" => "chunked" }, { :"Transfer-Encoding" => [] }].map do |headers|
       error.call("/service/errors", nil, { headers: headers })
+    end,
+    "hosts" => ["", "a b", "a/b", "../a", "a..b", "a:65536", "a:b", ["a", "b"]].map do |value|
+      error.call("/service/errors", nil, { headers: { "Host" => value } })
     end,
     "methods" => ["get", "", "CONNECT", "TRACE", "FOO", "FOO BAR", "GET\r\n", "GET\0"].map do |method|
       error.call("/service/errors", nil, { method: method })
