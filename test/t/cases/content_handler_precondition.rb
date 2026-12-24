@@ -57,8 +57,7 @@ end
   end
 end
 
-# The same response from nginx's own static file and "return" handler, for the
-# framing comparison. These pass before and after the module change.
+# nginx's own responses, for the comparison: a static file and "return".
 [["/precond_static.txt", "a precondition header", IF_UNMODIFIED],
  ["/precond_static.txt", "another precondition header", IF_MATCH],
  ["/ret", "a precondition header", IF_UNMODIFIED],
