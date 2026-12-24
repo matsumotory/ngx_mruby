@@ -82,8 +82,9 @@ typedef struct {
   // the fiber is that of an mruby_set handler that nginx does not wait for
   // (ngx_mrb_fiber_holds_request)
   ngx_flag_t detached;
-  // the status before the handler ran: that of an earlier handler, or 0
-  ngx_uint_t first_status;
+  // the status that the request had when the handler armed its last timer or
+  // subrequest is one of another location (ngx_mrb_fiber_arm)
+  ngx_flag_t foreign_status;
   // where the value of the code goes when the fiber ends, and the variable of
   // an mruby_set handler, which gets it after a sleep
   mrb_value *result;
@@ -244,12 +245,21 @@ static ngx_flag_t ngx_mrb_fiber_waits_for(ngx_mrb_reentrant_t *re)
   return !ngx_mrb_fiber_ended(re) && ((ngx_mrb_fiber_t *)re->fiber)->armed == re->armed;
 }
 
-// For ngx_mrb_fiber_waits_for: the timer (sleep) or subrequest re is the
-// last one that the handler of the fiber armed.
-static void ngx_mrb_fiber_arm(ngx_mrb_reentrant_t *re, ngx_event_t *timer)
+/*
+ * For ngx_mrb_fiber_waits_for: the timer (sleep) or subrequest re of the request
+ * r is the last one that the handler of the fiber armed.
+ *
+ * nginx keeps r->headers_out.status when an error_page leads the request to
+ * another location. The status with which a handler refused the request there is
+ * still set then, and is not one of the handlers of this location when none of
+ * them has set a status (foreign_status).
+ */
+static void ngx_mrb_fiber_arm(ngx_mrb_reentrant_t *re, ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx,
+                              ngx_event_t *timer)
 {
   ngx_mrb_fiber_t *f = (ngx_mrb_fiber_t *)re->fiber;
 
+  re->fiber_prev_status = r->headers_out.status;
   if (f == NULL) {
     re->armed = 0;
     return;
@@ -257,6 +267,7 @@ static void ngx_mrb_fiber_arm(ngx_mrb_reentrant_t *re, ngx_event_t *timer)
   re->armed = ++f->armed;
   f->armed_sleep = timer != NULL;
   f->timer = timer;
+  f->foreign_status = (r->err_status != 0 || r->error_page) && !ctx->status_set && !f->ctx->status_set;
 }
 
 /*
@@ -351,6 +362,7 @@ mrb_value ngx_mrb_start_fiber(ngx_http_request_t *r, mrb_state *mrb, struct RPro
     // finished handler; with this status ngx_mrb_finalize_rputs returns 500,
     // as it does after an exception
     r->headers_out.status = NGX_HTTP_INTERNAL_SERVER_ERROR;
+    ctx->status_set = 1;
     return mrb_false_value();
   }
   f->mrb = mrb;
@@ -359,7 +371,6 @@ mrb_value ngx_mrb_start_fiber(ngx_http_request_t *r, mrb_state *mrb, struct RPro
   f->phase_handler = NGX_CONF_UNSET;
   f->ctx = ctx;
   f->result = result;
-  f->first_status = r->headers_out.status;
   if (kind == NGX_HTTP_MRUBY_HANDLER_SET) {
     f->set_var_target = ctx->set_var_target;
   }
@@ -881,9 +892,9 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
     f->detached = !holds && kind == NGX_HTTP_MRUBY_HANDLER_SET;
     ngx_mrb_push_request(re->r);
     status = re->r->headers_out.status;
-    // An mruby_set handler that nginx does not wait for ends the request with a
-    // status of its own only.
-    re->r->headers_out.status = f->detached && re->fiber_prev_status == f->first_status ? 0 : re->fiber_prev_status;
+    // An mruby_set handler that nginx does not wait for ends the request with the
+    // status that it or an earlier handler of the location has set.
+    re->r->headers_out.status = f->detached && f->foreign_status ? 0 : re->fiber_prev_status;
 
     // The wait is over: the handlers of the later phases, which can run
     // below, wait through the write event handler of the phases. The end of
@@ -1140,7 +1151,6 @@ static mrb_value ngx_mrb_async_sleep(mrb_state *mrb, mrb_value self)
   p = ngx_palloc(r->pool, sizeof(ngx_event_t) + sizeof(ngx_mrb_reentrant_t));
   re = (ngx_mrb_reentrant_t *)(p + sizeof(ngx_event_t));
   re->mrb = mrb;
-  re->fiber_prev_status = r->headers_out.status;
   re->r = r;
   re->sr = NULL;
 
@@ -1148,7 +1158,7 @@ static mrb_value ngx_mrb_async_sleep(mrb_state *mrb, mrb_value self)
   re->fiber = ctx->fiber_proc;
 
   ev = (ngx_event_t *)p;
-  ngx_mrb_fiber_arm(re, ev);
+  ngx_mrb_fiber_arm(re, r, ctx, ev);
   ngx_memzero(ev, sizeof(ngx_event_t));
   ev->handler = ngx_mrb_timer_handler;
   ev->data = re;
@@ -1798,10 +1808,9 @@ static mrb_value ngx_mrb_async_http_sub_request(mrb_state *mrb, mrb_value self)
 
   re = (ngx_mrb_reentrant_t *)ngx_palloc(r->pool, sizeof(ngx_mrb_reentrant_t));
   re->mrb = mrb;
-  re->fiber_prev_status = r->headers_out.status;
   re->sr = NULL;
   re->fiber = ctx->fiber_proc;
-  ngx_mrb_fiber_arm(re, NULL);
+  ngx_mrb_fiber_arm(re, r, ctx, NULL);
 
   actx = (ngx_mrb_async_http_ctx_t *)ngx_palloc(r->pool, sizeof(ngx_mrb_async_http_ctx_t));
   actx->uri = uri;
