@@ -3835,6 +3835,12 @@ if test "X$NGX_OPENSSL_RPATH" != X ; then
   if test "X$NGX_OPENSSL_SRC" = X || test "x$enable_dynamic_module" != xyes ; then
     as_fn_error $? "--with-openssl-rpath needs --with-openssl-src and --enable-dynamic-module." "$LINENO" 5
   fi
+  # The directory must not depend on the one in which nginx is started.
+  case $NGX_OPENSSL_RPATH in
+  *:*) as_fn_error $? "--with-openssl-rpath needs one directory." "$LINENO" 5 ;;
+  /*) ;;
+  *) as_fn_error $? "--with-openssl-rpath needs an absolute path." "$LINENO" 5 ;;
+  esac
 fi
 
 

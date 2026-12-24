@@ -177,6 +177,12 @@ if test "X$NGX_OPENSSL_RPATH" != X ; then
   if test "X$NGX_OPENSSL_SRC" = X || test "x$enable_dynamic_module" != xyes ; then
     AC_MSG_ERROR([--with-openssl-rpath needs --with-openssl-src and --enable-dynamic-module.])
   fi
+  # The directory must not depend on the one in which nginx is started.
+  case $NGX_OPENSSL_RPATH in
+  *:*) AC_MSG_ERROR([--with-openssl-rpath needs one directory.]) ;;
+  /*) ;;
+  *) AC_MSG_ERROR([--with-openssl-rpath needs an absolute path.]) ;;
+  esac
 fi
 
 AC_SUBST(NGX_OPENSSL_INSTALL_DIR)
