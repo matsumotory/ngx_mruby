@@ -306,8 +306,9 @@ figcaption,
   padding: 0 var(--space-1);
 }
 
-/* The header shares the home and footer's centered content edges.
-   Three primary links fit here; all section links remain in the menu and footer. */
+/* The header shares the centered content edges of the pages and the footer.
+   Its items are plain: the text links have no border and no weight, and the
+   round buttons show a surface on hover only. */
 header.header {
   background-color: var(--color-bg-primary);
   border-bottom: 1px solid var(--color-border);
@@ -318,7 +319,7 @@ header.header {
   margin-inline: auto;
   display: flex;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-5);
   height: 100%;
 }
 .site-title {
@@ -329,93 +330,47 @@ header.header {
   gap: var(--space-2);
   font-family: var(--font-mono);
   font-size: var(--text-body);
-  font-weight: var(--weight-heading);
+  font-weight: var(--weight-current);
   color: var(--color-text-primary);
   text-decoration: none;
 }
 .site-title img {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
 }
-.site-nav {
-  display: none;
-}
-.site-nav ul,
-.site-menu ul,
-.site-footer ul {
+.site-menu ul {
   list-style: none;
   margin: 0;
   padding: 0;
 }
-.site-nav ul {
-  display: flex;
-  gap: var(--space-1);
-}
-.site-nav a,
 .header-link {
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
   flex: none;
-  gap: var(--space-2);
   min-height: 44px;
-  padding: 0 var(--space-2);
   font-size: var(--text-nav);
-  font-weight: var(--weight-current);
   color: var(--color-text-primary);
   text-decoration: none;
-  border-bottom: 2px solid transparent;
 }
-.site-nav a[aria-current="page"] {
-  border-bottom-color: var(--color-accent);
-}
-.site-nav a:hover,
 .header-link:hover,
 .site-menu-row:hover {
   text-decoration: underline;
   text-decoration-thickness: 1px;
-  text-underline-offset: 0.2em;
+  text-underline-offset: 0.25em;
 }
 .site-search {
   display: flex;
   margin-inline-start: auto;
 }
-/* Keep the header control on one line without affecting its search dialog. */
-.site-search button[data-open-modal] {
-  white-space: nowrap;
+/* Search and the theme button, which needs JavaScript, stand together. */
+:root[data-theme-script] .site-search {
+  margin-inline-end: calc(-1 * var(--space-5));
 }
-/* The language link: a pill with a 1 px border outline (site/DESIGN.md, "Components and interactions") */
-.header-link.pill {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  padding: 0 var(--space-4);
-}
-.github-mark {
-  width: 20px;
-  height: 20px;
-  flex: none;
-}
-/* site/DESIGN.md, "Components and interactions": the star count after "GitHub", in the weight and color of
-   secondary text, with a 16 px star (GithubStars.astro) */
-.github-stars {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-weight: 400;
-  color: var(--color-text-muted);
-  font-variant-numeric: tabular-nums;
-}
-.github-stars svg {
-  width: 16px;
-  height: 16px;
-  flex: none;
-}
-/* The theme toggle and the menu button: 44 px round buttons with a 1 px
-   border outline that show an icon (site/DESIGN.md, "Components and interactions") */
+/* The round buttons of the header: 44 px targets that show an icon
+   (site/DESIGN.md, "Components and interactions") */
 .round-button,
-button.site-menu-button,
-button.site-menu-button:has(~ :popover-open),
-[data-theme] button.site-menu-button:has(~ :popover-open) {
+button.site-menu-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -423,16 +378,25 @@ button.site-menu-button:has(~ :popover-open),
   width: 44px;
   height: 44px;
   padding: 0;
-  border: 1px solid var(--color-border);
+  border: 0;
   border-radius: var(--radius-pill);
-  background-color: var(--color-bg-tertiary);
+  background-color: transparent;
   color: var(--color-text-primary);
   cursor: pointer;
 }
-.round-button svg,
-button.site-menu-button svg {
+.round-button:hover,
+button.site-menu-button:hover {
+  background-color: var(--color-bg-tertiary);
+}
+.line-icon {
   width: 20px;
   height: 20px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 :root:not([data-theme-script]) ngx-theme-toggle {
   display: none;
@@ -463,144 +427,109 @@ button.site-menu-button svg {
   gap: var(--space-2);
   width: fit-content;
   min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
   font-size: var(--text-nav);
   color: var(--color-text-primary);
   text-decoration: none;
-  border-bottom: 2px solid transparent;
+  cursor: pointer;
 }
 .site-menu-row[aria-current="page"] {
   font-weight: var(--weight-current);
   border-bottom-color: var(--color-accent);
 }
 
-/* Keep the fixed menu button inside the same centered header boundary. */
-@media (max-width: 71.99rem) {
-  :root:not([data-has-sidebar]) .site-header {
-    padding-inline-end: calc(44px + var(--space-4));
-  }
-}
-@media (min-width: 50em) {
-  :root[data-has-sidebar] button.site-menu-button { display: none; }
-}
-@media (max-width: 49.99em) {
-  :root[data-has-sidebar] .site-header {
-    padding-inline-end: calc(44px + var(--space-4));
-  }
-}
-@media (min-width: 72rem) {
-  .site-nav { display: block; }
-  /* The document sidebar already lists all sections on wide screens. */
-  :root[data-has-sidebar] .site-menu { display: none; }
-  :root:not([data-has-sidebar]) button.site-menu-button { display: none; }
-}
-/* The header shows the star count from 42.5rem (680 px); from 641 px to
-   679 px the Japanese row has no room for it (14 px short at 641 px with a
-   count of four characters), and at 640 px and below the GitHub row of the
-   menu shows it */
-.site-header .github-stars {
-  display: none;
-}
-@media (min-width: 42.5rem) {
-  .site-header .github-stars {
-    display: inline-flex;
-  }
-}
-@media (max-width: 640px) {
-  .site-header {
-    gap: var(--space-2);
-  }
-  .site-header > .header-link {
-    display: none;
-  }
-}
+/* The menu button stands where the header leaves links out, at 640 px and
+   below, and on the pages with a sidebar until the sidebar has room. It is
+   fixed, and the header leaves its place free. */
 @media (min-width: 641px) {
+  :root:not([data-has-sidebar]) button.site-menu-button,
   .site-menu-language,
   .site-menu-more {
     display: none;
   }
 }
+@media (min-width: 50em) {
+  :root[data-has-sidebar] button.site-menu-button,
+  :root[data-has-sidebar] .site-menu {
+    display: none;
+  }
+}
+@media (max-width: 49.99em) {
+  :root[data-has-sidebar] .site-header {
+    padding-inline-end: 44px;
+  }
+}
+@media (max-width: 640px) {
+  .site-header {
+    gap: var(--space-3);
+    padding-inline-end: 44px;
+  }
+  :root[data-theme-script] .site-search {
+    margin-inline-end: 0;
+  }
+  .site-header > :is(ngx-theme-toggle, .language-link, .github-link) {
+    display: none;
+  }
+}
+/* The menu has the link to the documentation as well. The width counts in
+   the reader's text size: 359 px, or 718 px with text at 200%. */
+@media (max-width: 22.4375em) {
+  .site-header > .docs-link {
+    display: none;
+  }
+}
 
-/* Full-width site footer, with its content on the common page edges. */
+/* The footer of every page: one or two lines on the common page edges. */
 .site-footer {
   width: 100%;
   margin-top: var(--space-8);
-  padding: var(--space-7) var(--gutter) var(--space-6);
+  padding: var(--space-6) var(--gutter);
   border-top: 1px solid var(--color-border);
-  background: var(--color-bg-tertiary);
   font-size: var(--text-caption);
-  line-height: var(--leading-caption);
-  color: var(--color-text-muted);
+  line-height: calc(24 / 14);
 }
 .footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
   max-width: var(--content-width-home);
   margin-inline: auto;
 }
-.site-footer p { margin: 0; }
-.footer-main {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-6);
-}
-.footer-project {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  max-width: 24rem;
-}
-.footer-wordmark {
-  font-family: var(--font-mono);
-  font-size: var(--text-h3);
-  font-weight: var(--weight-current);
-  color: var(--color-text-primary);
-}
-.footer-title {
-  margin: 0;
-  font-size: var(--text-nav);
-  line-height: var(--leading-nav);
-  font-weight: var(--weight-current);
-  color: var(--color-text-primary);
-}
-.site-footer ul {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin-top: var(--space-3);
-}
-.site-footer li { margin: 0; }
-.site-footer a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
-  color: var(--color-text-primary);
-  text-decoration: none;
-}
-.site-footer a:hover { text-decoration: underline; text-underline-offset: 0.25em; }
-.site-footer .meta,
+.footer-links,
 .footer-legal {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   gap: var(--space-2) var(--space-5);
 }
-.site-footer .meta {
-  margin-top: var(--space-7);
-  padding-top: var(--space-5);
-  border-top: 1px solid var(--color-border);
+.footer-legal {
+  margin-inline-start: auto;
+  color: var(--color-text-muted);
 }
-.footer-legal { margin-top: var(--space-4); }
-.footer-legal p:last-child { margin-inline-start: auto; }
-@media (min-width: 641px) {
-  .footer-main { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .footer-project { grid-column: 1 / -1; }
+.site-footer p {
+  margin: 0;
 }
-@media (min-width: 72rem) {
-  .footer-main { grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); }
-  .footer-project { grid-column: auto; }
+.site-footer a {
+  color: var(--color-text-primary);
+  text-decoration: none;
+}
+.footer-legal a {
+  color: inherit;
+}
+.site-footer a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+@media (max-width: 640px) {
+  .footer-legal {
+    margin-inline-start: 0;
+  }
 }
 
 /* site/DESIGN.md, "Components and interactions": the strip of development practices of the v2 index pages, one
-   line of badges below the page title (/v2/, /v2/ja/); the home pages show
-   one badge of it in the CI line of the hero (.project-quality). The images keep their services' colors, not a recolored
+   line of badges below the page title (/v2/, /v2/ja/). The images keep their services' colors, not a recolored
    certification, and the strip adds no frame, shadow or label. Each image
    keeps the box of its width attribute and 20 px of height, so nothing
    below moves while the images load or when one fails, and a failed
@@ -608,13 +537,7 @@ button.site-menu-button svg {
    badge's aspect ratio if the service draws it wider. The links are 24 px
    high (site/DESIGN.md, "Components and interactions"), 8 px apart, and 4 px apart between lines where a narrow
    screen wraps the strip. */
-.hero-heading {
-  min-width: 0;
-}
-/* The strip of the home pages is inside the Markdown content, whose lists
-   are indented: the selector keeps the strip at the heading's left edge */
-.project-badges,
-.site-markdown-content .project-badges {
+.project-badges {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-2);
@@ -634,8 +557,7 @@ button.site-menu-button svg {
   min-height: 24px;
   color: var(--color-text-muted);
 }
-.project-badges img,
-.project-quality img {
+.project-badges img {
   display: block;
   height: 20px;
   margin: 0;
@@ -644,9 +566,9 @@ button.site-menu-button svg {
   object-fit: contain;
 }
 /* The release badge of releaseBadge() (scripts/lib/project-badges.mjs), drawn at
-   build time, in the line of the text. No page shows it now: the home pages
-   name the newest stable release with a text link (site/DESIGN.md,
-   "Components and interactions"). */
+   build time, in the line of the text. No page shows it now: the band of the
+   home pages names the newest stable release (site/DESIGN.md, "Components
+   and interactions"). */
 .release-badge {
   vertical-align: middle;
 }
@@ -655,45 +577,15 @@ button.site-menu-button svg {
   height: 20px;
   margin: 0;
 }
-.hero-heading h1#_top {
-  margin-top: 0;
-}
-
 /* Numbers with units, dates and commits do not break inside (owner's
    practice); the captions of samples and diagrams use it */
 .nowrap {
   white-space: nowrap;
 }
 
-/* The home uses the common site container; home-v3.css limits prose and
-   code to the reading measure and groups the documentation destinations. */
+/* The not-found page has no sidebar and uses the common site container. */
 :root:not([data-has-sidebar]) {
   --site-content-width: var(--content-width-home);
-}
-/* The heading and the definition read as one block: no line between the
-   title panel and the content */
-html:has(.home) .content-panel + .content-panel {
-  border-top: 0;
-  padding-top: 0;
-}
-html:has(.home) .content-panel:has(+ .content-panel) {
-  padding-bottom: 0;
-}
-/* The heading takes the home page's width: held to the text column it
-   left its last word alone on a line at 1000 px */
-html:has(.home) h1#_top {
-  font-size: var(--text-home);
-  line-height: var(--leading-home);
-  max-width: none;
-}
-.home .actions {
-  display: flex;
-  flex-wrap: wrap;
-}
-.site-markdown-content .home :is(.button-primary, .button-secondary):hover {
-  text-decoration-line: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.2em;
 }
 
 /* Sidebar and table of contents: navigation at 15 px; the current item is
@@ -709,6 +601,9 @@ html:has(.home) h1#_top {
   line-height: var(--leading-nav);
   padding: var(--space-1) var(--space-2);
   border-radius: 0;
+}
+.sidebar-content button.site-menu-row {
+  padding: var(--space-1) var(--space-2);
 }
 .sidebar-content .large {
   font-size: var(--text-nav);
@@ -830,17 +725,6 @@ dialog {
   color: var(--color-text-primary);
   background-color: var(--color-bg-primary);
   padding: var(--space-2) var(--space-4);
-}
-/* The search button, its shortcut and the selects of the header */
-site-search button[data-open-modal] {
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-control);
-  color: var(--color-text-primary);
-}
-site-search button[data-open-modal] kbd {
-  padding: 0 var(--space-1);
-  gap: var(--space-1);
-  border-radius: 0;
 }
 site-toc a,
 mobile-site-toc a {

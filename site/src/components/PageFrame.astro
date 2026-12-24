@@ -2,11 +2,10 @@
 import { getSiteRoute, routeLabel } from '../route.mjs';
 // The page frame keeps a menu on every page (site/DESIGN.md, "Components and interactions").
 // The pane holds the site links before the document sidebar. From 50em it
-// becomes the persistent sidebar on document pages; on other pages it
-// remains a menu until the header has room for the section links.
+// becomes the persistent sidebar on document pages; the other pages need the
+// menu only at 640 px and below, where the header leaves links out.
 // The popover opens without JavaScript. The script switches the wide-screen
 // sidebar out of popover mode and traps focus while the menu is open.
-import Icon from './Icon.astro';
 import SiteMenu from './SiteMenu.astro';
 import { strings } from '../site-nav.mjs';
 
@@ -20,8 +19,8 @@ const sidebarLabel = routeLabel(Astro.locals, 'sidebarNav.accessibleLabel');
   <div class="page-body">
   <nav class="sidebar print:hidden" aria-label={hasSidebar ? sidebarLabel : t.menu}>
     <button popovertarget="site__sidebar" class="site-menu-button round-button site-flex">
-      <Icon name="bars" class="open-menu" />
-      <Icon name="close" class="close-menu" />
+      <svg class="line-icon open-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+      <svg class="line-icon close-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
       <span class="sr-only">{routeLabel(Astro.locals, 'menuButton.accessibleLabel')}</span>
     </button>
     <site-sidebar-pane popover="" id="site__sidebar" class="sidebar-pane">
@@ -102,7 +101,8 @@ const sidebarLabel = routeLabel(Astro.locals, 'sidebarNav.accessibleLabel');
     .site-menu-button {
       position: fixed;
       top: calc((var(--header-height) - 44px) / 2);
-      inset-inline-end: max(var(--gutter), calc((100vw - var(--content-width-home)) / 2));
+      /* The icon, not its target, ends at the gutter. */
+      inset-inline-end: calc(var(--gutter) - var(--space-3));
       z-index: var(--site-z-index-navbar);
       width: 44px;
       height: 44px;

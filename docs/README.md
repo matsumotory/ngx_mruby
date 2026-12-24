@@ -57,6 +57,7 @@ Install ngx_mruby and write nginx request handlers in Ruby. These guides cover t
 - [Ruby classes and methods](class_and_method/README.md): the API available to handlers.
 - [Build reference](reference/build.md): compile options and bundled gems.
 - [Glossary](glossary.md) of model APIs, agents and protocols.
+- [llms.txt](https://ngx.mruby.org/llms.txt) and [the index in JSON](https://ngx.mruby.org/docs-index.json): every page of this version as Markdown.
 
 ## Understand the request lifecycle
 
@@ -68,6 +69,7 @@ Install ngx_mruby and write nginx request handlers in Ruby. These guides cover t
 ## Operate and upgrade
 
 - [Release notes](releases/README.md): read behavior changes before upgrading.
+- [Releases on GitHub](https://github.com/matsumotory/ngx_mruby/releases): the tag and the source of each version.
 - [Upgrading](install/README.md#upgrading): replace the module, restart nginx
   and check the version that runs.
 - [Migration from v2](migration/README.md): changes required for v3.
@@ -82,6 +84,7 @@ Install ngx_mruby and write nginx request handlers in Ruby. These guides cover t
 
 - [Contributing](../CONTRIBUTING.md): scope, review and contribution steps.
 - [Testing](test/README.md): the test suites and how to run them.
+- [CI runs of `next`](https://github.com/matsumotory/ngx_mruby/actions/workflows/test.yml?query=branch%3Anext): the state of the development branch.
 - [Development procedure](DEVELOPMENT.md): branch workflow and shared handoffs.
 - [Current work](HANDOFF.md): the dated queue and public checkpoints.
 - [Branch strategy](../README.md#branch-strategy): maintenance and development lines.

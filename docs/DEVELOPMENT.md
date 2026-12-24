@@ -695,9 +695,9 @@ The owner checks that all of these hold and gives the go before step 1:
        Left as they are, the pages under `/v2/` link to the files of v3
        without an error, and the job `verify-live` fails after the merge of
        step 5.
-     - The commands and links for users: the quick start of the home page and
-       its check (`site/src/components/HomeV3.astro`,
-       `site/scripts/check-home.mjs`), `examples/`, `docs/install/README.md`,
+     - The commands and links for users: the command of the home page and
+       its checks (`site/src/home-page/text.mjs`, `site/scripts/check-home.mjs`,
+       `site/scripts/check-home-interaction.mjs`), `examples/`, `docs/install/README.md`,
        `docs/guides/agent-proxy.md` and `docs/guides/proxy-examples.md` with
        their Japanese pages point at `master`. This command lists them, with
        the badges: `git grep -n -E 'ngx_mruby/(tree|blob|raw)/next|branch%3Anext|--branch next'`.

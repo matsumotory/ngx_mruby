@@ -1,15 +1,28 @@
-// Check the static home pages and the two edge-control guides
-// ("The site" in AGENTS.md). The home page introduces ngx_mruby,
-// then gives current capabilities, a short quick start and grouped docs.
-// The linked guide preserves each nginx/Ruby example from its source.
+// Check the static home pages, the documentation index and the edge-control
+// guides ("The site" in AGENTS.md). It runs no browser, so that site.yml
+// can run it before a deploy; check-home-interaction.mjs checks the same
+// pages in the browsers.
+//
+// - The words (site/DESIGN.md, "The words of the home page"): the number of
+//   characters of the first screen and of the page, no sentence besides the
+//   prompt, and at most 20 links. The version numbers come from the git tags
+//   and are not counted, so that a release cannot fail this check.
+// - The prompt, the same in both places, and the command, the one of the
+//   guide, whose commands the examples workflow runs.
+// - The pictures: a wide and a tall one of each with the same names, a
+//   description for screen readers, and no element that moves or loads
+//   outside the rules.
+// - The links that the home pages used to hold: every guide, reference and
+//   concept is linked from the documentation index in both languages.
 //
 //   node scripts/check-home.mjs [--dist DIR] [--repo DIR]
 import fs from 'node:fs';
 import path from 'node:path';
-import { elements, hasClass, readHtml, textContent, visibleText } from './lib/html.mjs';
-import { GITHUB_URL, HOME_PAGES } from './lib/site.mjs';
+import { elements, hasClass, readHtml, textContent } from './lib/html.mjs';
+import { GITHUB_URL, HOME_PAGES, SITE_URL } from './lib/site.mjs';
 import { latestPrereleaseTag, latestReleaseTag } from './lib/release-state.mjs';
-import { examples } from '../src/lib/home-examples.mjs';
+import { repoTags } from './lib/release-notes.mjs';
+import { examples } from './lib/proxy-examples.mjs';
 
 const SITE = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 
@@ -23,6 +36,20 @@ function args() {
   }
   return out;
 }
+
+// The budget of site/DESIGN.md, "The words of the home page": characters
+// without spaces and without version numbers, on a computer and on a phone.
+// first: the header, the band of versions, the title, the buttons and the
+// names in the first picture. A change that needs more removes other words;
+// it does not raise these numbers.
+const BUDGET = {
+  ja: { pc: { first: 105, page: 505 }, phone: { first: 92, page: 495 } },
+  en: { pc: { first: 130, page: 650 }, phone: { first: 120, page: 640 } },
+};
+const MAX_LINKS = 20;
+const MAX_NAMES = 7;
+const MAX_HEADING = { ja: 18, en: 25 };
+const COMMAND = 'git clone --branch next https://github.com/matsumotory/ngx_mruby.git && cd ngx_mruby/examples/agent-proxy && docker compose up --build --wait';
 
 // A number with a unit of throughput or latency, or a percentage of faster
 // or slower, in English or in Japanese.
@@ -39,105 +66,135 @@ function codeBlockTexts(tree) {
     });
 }
 
-const SECTION_IDS = ['capabilities-title', 'install-title', 'docs-title'];
 const linksIn = (tree) => elements(tree).filter((e) => e.tagName === 'a' && e.properties?.href);
 const byClass = (tree, name) => elements(tree).find((e) => hasClass(e, name));
 const byId = (tree, id) => elements(tree).find((e) => e.properties?.id === id);
 
-function checkHome(tree, lang, release, prerelease, problem) {
-  const home = byClass(tree, 'home-v3');
-  if (!home) {
-    problem('the home content is missing');
-    return;
+// What a reader of one layout does not see, by the rules of home.css and
+// site.css: the drawing of the other layout, and the links that the header
+// of a phone moves into its menu. In neither: the menu, the search dialog,
+// and the link that takes the place of the first button without JavaScript.
+const UNSEEN = {
+  pc: (e) => hasClass(e, 'tall'),
+  phone: (e) => hasClass(e, 'wide') || (hasClass(e, 'header-link') && !hasClass(e, 'docs-link')),
+};
+const never = (e) => ['script', 'style', 'template', 'dialog', 'defs'].includes(e.tagName)
+  || (e.properties?.hidden !== undefined && e.properties.hidden !== false)
+  || ['sr-only', 'site-menu', 'site-skip-link', 'copy-link'].some((name) => hasClass(e, name));
+// The nodes that a reader sees, in document order.
+function seen(node, unseen) {
+  if (node.type === 'element' && (never(node) || unseen(node))) return [];
+  return [node, ...(node.children ?? []).flatMap((child) => seen(child, unseen))];
+}
+// Characters without spaces and without the version numbers of the tags.
+const size = (text) => [...text.replace(/v\d+\.\d+\.\d+(-(alpha|beta|rc)\.\d+)?/g, '').replace(/\s/g, '')].length;
+const words = (nodes) => nodes.filter((n) => n.type === 'text').map((n) => n.value).join(' ');
+
+function checkHome(tree, lang, { release, prerelease, developing, dist, repo }, problem) {
+  const home = byClass(tree, 'home');
+  const main = elements(tree).find((e) => e.tagName === 'main');
+  const header = byClass(tree, 'site-header');
+  const footer = byClass(tree, 'site-footer');
+  const band = elements(tree).find((e) => e.properties?.dataBanner === 'versions');
+  if (!home || !main || !header || !footer || !band) {
+    problem('the header, the band of versions, the home content or the footer is missing');
+    return null;
   }
   const nodes = elements(home);
-  const docIndex = lang === 'ja' ? '/ja/docs/' : '/docs/';
-  const v2Index = lang === 'ja' ? '/v2/ja/' : '/v2/';
-  const sections = home.children.filter((e) => e.tagName === 'section' && String(e.properties?.ariaLabelledBy) !== '_top');
-  const order = sections.map((e) => String(e.properties.ariaLabelledBy));
-  if (order.join() !== SECTION_IDS.join()) problem(`section order is ${order.join(', ')}, expected ${SECTION_IDS.join(', ')}`);
-  const section = (id) => sections.find((e) => String(e.properties.ariaLabelledBy) === id) ?? {};
-  for (const id of SECTION_IDS) {
-    if (byId(section(id), id)?.tagName !== 'h2') problem(`#${id} must name its section`);
-  }
-  const hero = nodes.find((e) => hasClass(e, 'v3-intro')) ?? {};
-  const heroLinks = linksIn(hero);
-  for (const href of [docIndex, v2Index]) {
-    const link = heroLinks.find((e) => hasClass(e, 'release-docs') && e.properties.href === href);
-    if (!link || !link.properties.ariaLabel?.includes(textContent(link).trim())) {
-      problem(`the release link for ${href} must include its visible text in its accessible name`);
-    }
-  }
-  for (const href of ['#install-title', docIndex]) {
-    if (!heroLinks.some((a) => a.properties.href === href)) problem(`the hero has no action for ${href}`);
-  }
-  if (codeBlockTexts(hero).length) problem('the hero includes code before the install section');
-  if (nodes.some((e) => e.properties?.dataModel || ['hero-trace', 'trace-legend', 'trace-input', 'trace-result', 'route-controls', 'v3-flow', 'v3-integration'].some((name) => hasClass(e, name)))) {
-    problem('the home content includes an obsolete trace or interactive route example');
-  }
-
-  const install = section('install-title');
-  const commands = codeBlockTexts(install);
-  const quickStart = 'git clone --branch next https://github.com/matsumotory/ngx_mruby.git\ncd ngx_mruby/examples/agent-proxy\ndocker compose up --build --wait';
-  if (commands.length !== 1 || commands[0] !== quickStart) problem('the quick start must contain the three complete commands for the development proxy');
-  if (codeBlockTexts(home).length !== 1) problem('the home page must have one quick-start block; detailed configuration belongs in its guide');
   const prefix = lang === 'ja' ? '/ja' : '';
-  for (const [area, hrefs] of [
-    ['capability-guides', ['/guides/proxy-examples/', '/guides/agent-proxy/']],
-    ['quickstart-links', ['/guides/agent-proxy/#' + (lang === 'ja' ? 'リクエストを送る' : 'send-a-request'), '/guides/install/']],
-  ]) {
-    const nav = byClass(home, area);
-    if (nav?.tagName !== 'nav' || !nav.properties.ariaLabel) problem(`${area} needs a named navigation region`);
-    for (const href of hrefs) if (!linksIn(nav ?? {}).some(a => a.properties.href === prefix + href)) problem(`${area}: missing ${prefix + href}`);
+
+  // The parts in their order, each named by a heading of its own
+  const parts = ['_top', 'scene-route', 'scene-budget', 'scene-tools', 'agent-title', 'docker-title'];
+  const sections = home.children.filter((e) => e.tagName === 'section');
+  const order = sections.map((e) => String(e.properties.ariaLabelledBy));
+  if (order.join() !== parts.join()) problem(`the sections are ${order.join(', ')}, expected ${parts.join(', ')}`);
+  for (const [i, section] of sections.entries()) {
+    const heading = byId(section, order[i]);
+    if (heading?.tagName !== (i ? 'h2' : 'h1')) problem(`#${order[i]} must name its section as its heading`);
+    else if (!hasClass(heading, 'sr-only') && size(textContent(heading)) > MAX_HEADING[lang]) problem(`the heading "${textContent(heading)}" has more than ${MAX_HEADING[lang]} characters`);
   }
-  const groups = byClass(section('docs-title'), 'documentation-groups');
-  const categories = groups?.children.filter(e => e.tagName === 'div') ?? [];
-  const destinations = [
-    ['/start/', '/guides/install/', '/guides/agent-proxy/', '/guides/proxy-examples/'],
-    ['/reference/directives/', '/reference/ruby/', '/releases/'],
-    ['/guides/access-log/', '/guides/observability/', '/guides/subrequest/', '/guides/upstream-headers/', '/guides/body-reader/', '/guides/pattern-matching/'],
+
+  // The words
+  const counts = {};
+  for (const [layout, limit] of Object.entries(BUDGET[lang])) {
+    const first = [header, band, sections[0]].filter(Boolean).flatMap((e) => seen(e, UNSEEN[layout]));
+    const page = [header, main, footer].flatMap((e) => seen(e, UNSEEN[layout]));
+    const count = { first: size(words(first)), page: size(words(page)), links: page.filter((n) => n.tagName === 'a' && n.properties?.href).length };
+    counts[layout] = count;
+    if (count.first > limit.first) problem(`the first screen has ${count.first} characters (${layout}), over ${limit.first} (site/DESIGN.md, "The words of the home page")`);
+    if (count.page > limit.page) problem(`the page has ${count.page} characters (${layout}), over ${limit.page} (site/DESIGN.md, "The words of the home page")`);
+    if (count.links > MAX_LINKS) problem(`the page has ${count.links} links (${layout}), over ${MAX_LINKS} (site/DESIGN.md, "The words of the home page")`);
+  }
+  const shown = byId(home, 'home-shown');
+  const prompt = byId(home, 'home-prompt');
+  const extra = nodes.filter((e) => ['p', 'li', 'dl', 'table', 'figcaption', 'blockquote', 'details', 'img', 'pre'].includes(e.tagName) && e !== shown && e !== prompt);
+  if (extra.length) problem(`the home page holds ${[...new Set(extra.map((e) => `<${e.tagName}>`))].join(', ')}: it has no sentence, list or image besides the prompt (site/DESIGN.md, "The words of the home page")`);
+
+  // The prompt
+  const text = prompt ? textContent(prompt) : '';
+  if (!text || !shown || textContent(shown) !== text) problem('the prompt over the page and the prompt in the box must be the same text');
+  const index = `${SITE_URL}${prefix}/llms.txt`;
+  const urls = text.match(/https:\/\/\S+/g) ?? [];
+  if (urls.join() !== index) problem(`the prompt must name ${index}, followed by a space, and no other URL; it names ${urls.join(' ') || 'none'}`);
+  if (!fs.existsSync(path.join(dist, prefix, 'llms.txt'))) problem(`the prompt names ${index}, which the build does not have`);
+  const buttons = nodes.filter((e) => e.tagName === 'button');
+  const targets = buttons.map((e) => String(e.properties.dataCopy));
+  if (targets.join() !== 'home-prompt,home-prompt,home-command') problem(`the copy buttons copy ${targets.join(', ')}, expected the prompt twice and the command`);
+  const labels = buttons.slice(0, 2).map((e) => textContent(e).trim());
+  if (!labels[0] || labels[0] !== labels[1]) problem(`the two buttons of the prompt say "${labels.join('" and "')}", not the same`);
+  const fallback = byClass(home, 'copy-link');
+  if (fallback?.properties.href !== '#agent' || textContent(fallback).trim() !== labels[0]) problem('a link to #agent with the label of the first button must take its place without JavaScript');
+
+  // The command, in the words of the guide
+  const command = byId(home, 'home-command');
+  if (!command || textContent(command) !== COMMAND) problem(`the command is "${command ? textContent(command) : ''}", not "${COMMAND}"`);
+  const guide = fs.readFileSync(path.join(repo, lang === 'ja' ? 'docs/ja/guides/agent-proxy.md' : 'docs/guides/agent-proxy.md'), 'utf8');
+  if (!guide.includes(COMMAND.split(' && ').join('\n'))) problem('the command differs from the commands of the model API proxy guide');
+
+  // The links
+  const want = [
+    '#agent', '#docker', ...(lang === 'ja' ? ['1-モデル名で転送先を選ぶ', '3-使用量をキーに加算する'] : ['1-route-by-model-name', '3-charge-usage-to-the-key']).map((id) => `${prefix}/guides/proxy-examples/#${id}`), `${prefix}/guides/mcp-tool-authorization/`,
+    `${prefix}/guides/agent-proxy/#${lang === 'ja' ? 'リクエストを送る' : 'send-a-request'}`,
   ];
-  if (groups?.tagName !== 'nav' || !groups.properties.ariaLabel || categories.length !== 3) problem('documentation needs three task groups in a named navigation region');
-  for (const [i, group] of categories.entries()) {
-    const title = elements(group).find(e => e.tagName === 'h3');
-    const list = byClass(group, 'documentation-links');
-    if (!title || !textContent(title).trim() || list?.tagName !== 'ul') problem(`documentation group ${i + 1} needs a heading and a list`);
-    const hrefs = linksIn(list ?? {}).map(a => a.properties.href);
-    for (const href of destinations[i] ?? []) if (!hrefs.includes(prefix + href)) problem(`documentation group ${i + 1}: missing ${prefix + href}`);
-  }
+  const hrefs = linksIn(home).map((a) => String(a.properties.href));
+  if (hrefs.join(' ') !== want.join(' ')) problem(`the links are ${hrefs.join(' ')}, expected ${want.join(' ')}`);
+  const versions = linksIn(band).map((a) => `${textContent(a)} ${a.properties.href}`);
+  const wantVersions = [
+    ...(prerelease ? [`${prerelease} ${GITHUB_URL}/releases/tag/${prerelease}`] : []),
+    `${release} ${developing ? `/v2${prefix}/` : `${GITHUB_URL}/releases/tag/${release}`}`,
+  ];
+  // docs/releases/README.md, "The GitHub release", reads the attributes.
+  const attributes = linksIn(band).map((a) => String(a.properties.dataPrerelease ?? a.properties.dataRelease));
+  if (attributes.join() !== [prerelease, release].filter(Boolean).join()) problem(`the band has data-prerelease and data-release ${attributes.join(', ')}`);
+  if (versions.join() !== wantVersions.join()) problem(`the band names ${versions.join(', ')}, expected ${wantVersions.join(', ')} from the git tags`);
 
-  const versionLinks = heroLinks;
-  if (!versionLinks.some((e) => e.properties.href === v2Index)) problem(`the home version links omit ${v2Index}`);
-  const releaseLinks = versionLinks.filter((e) => e.properties.href.startsWith(`${GITHUB_URL}/releases/tag/`));
-  for (const tag of [prerelease, release].filter(Boolean)) {
-    const link = releaseLinks.find((e) => e.properties.href === `${GITHUB_URL}/releases/tag/${tag}`);
-    if (!link || !textContent(link).includes(tag.slice(1))) problem(`the home version links need a text link to ${tag}`);
-  }
-
-  const main = elements(tree).find((e) => e.tagName === 'main');
-  const links = linksIn(main ?? {});
-  const linkText = (a) => (textContent(a).trim() || elements(a).filter((e) => e.tagName === 'img').map((img) => img.properties?.alt ?? '').join(' ')).replace(/\s+/g, ' ');
-  const byText = new Map();
-  for (const a of links) {
-    const name = a.properties.ariaLabel ?? linkText(a);
-    byText.set(name, new Set([...(byText.get(name) ?? []), String(a.properties.href)]));
-  }
-  for (const [name, hrefs] of byText) if (hrefs.size > 1) problem(`the link text "${name}" leads to ${hrefs.size} different addresses: ${[...hrefs].join(' ')}`);
-  if (lang === 'ja') {
-    for (const a of links) {
-      const md = /^https:\/\/github\.com\/matsumotory\/ngx_mruby\/blob\/[^/]+\/(.+?\.md)(#|$)/.exec(String(a.properties.href));
-      if (!md || md[1].startsWith('docs/ja/')) continue;
-      const lang = a.properties.hrefLang ?? a.properties.hreflang;
-      if (!linkText(a).includes('英語') || lang !== 'en') problem(`the link "${linkText(a)}" leads to ${md[1]}, which is in English, but its text does not say 英語 or it has no hreflang="en" (hreflang ${lang ?? 'none'})`);
+  // The pictures
+  const art = nodes.filter((e) => e.tagName === 'svg' && hasClass(e, 'art'));
+  const names = (svg) => [...new Set(elements(svg).filter((e) => e.tagName === 'text').map(textContent))].sort();
+  if (art.length !== 10) problem(`${art.length} drawings, expected a wide and a tall one of the first picture, of the three scenes and of the lines above the prompt`);
+  for (let i = 0; i + 1 < art.length; i += 2) {
+    const pair = [art[i], art[i + 1]];
+    const which = `picture ${i / 2 + 1}`;
+    if (!hasClass(pair[0], 'wide') || !hasClass(pair[1], 'tall')) {
+      problem(`${which} is not a wide drawing followed by a tall one`);
+      continue;
     }
+    if (hasClass(pair[0], 'gather')) {
+      if (pair.some((e) => String(e.properties.ariaHidden) !== 'true' || names(e).length)) problem('the lines above the prompt must be hidden from screen readers and hold no word');
+      continue;
+    }
+    const [wide, tall] = pair.map((e) => String(e.properties.ariaLabel ?? '').trim());
+    if (pair.some((e) => e.properties.role !== 'img') || !wide || wide !== tall) problem(`${which} needs role="img" and the same aria-label on both drawings`);
+    if (names(pair[0]).join() !== names(pair[1]).join()) problem(`the drawings of ${which} hold different names: ${names(pair[0]).join(' ')} and ${names(pair[1]).join(' ')}`);
+    if (names(pair[0]).length > MAX_NAMES) problem(`${which} holds ${names(pair[0]).length} names, over ${MAX_NAMES}`);
   }
-  for (const img of nodes.filter((e) => e.tagName === 'img')) {
-    const desc = `${img.properties?.src ?? ''} ${img.properties?.alt ?? ''}`;
-    if (/bench/i.test(desc)) problem(`a benchmark image: <img src="${img.properties?.src}"> (site/README.md, "The home page example")`);
-  }
-  const text = visibleText(home);
-  const figure = PERFORMANCE.exec(text);
-  if (figure) problem(`a performance figure without its date and method: "${text.slice(Math.max(0, figure.index - 40), figure.index + 40).replace(/\s+/g, ' ')}" (site/README.md, "The home page example")`);
+  // SMIL would run outside the rules of motion, and an image would load.
+  for (const e of art.flatMap((svg) => elements(svg))) if (/^(animate|animatemotion|animatetransform|set|image|foreignobject|filter)$/i.test(e.tagName)) problem(`a picture holds <${e.tagName}> (site/DESIGN.md, "The pictures of the home page")`);
+
+  const said = words(seen(home, () => false));
+  const figure = PERFORMANCE.exec(said);
+  if (figure) problem(`a performance figure: "${said.slice(Math.max(0, figure.index - 40), figure.index + 40).replace(/\s+/g, ' ')}" (site/DESIGN.md, "The words of the home page")`);
+  return counts;
 }
 
 function checkExamples(tree, problem) {
@@ -168,6 +225,12 @@ function main() {
   let guideLinks = 0;
   const release = latestReleaseTag(opt.repo);
   const prerelease = latestPrereleaseTag(opt.repo);
+  const developing = !repoTags(opt.repo).includes('v3.0.0');
+  // The pages that the documentation index has to link: every guide,
+  // reference and concept.
+  const indexed = JSON.parse(fs.readFileSync(path.join(SITE, 'generated/pages.json'), 'utf8'))
+    .filter((page) => page.lang === 'en' && /^(guides|reference|concepts)\//.test(page.route)).map((page) => `/${page.route}/`);
+  const counts = [];
   let indexOutline;
   for (const [i] of HOME_PAGES.entries()) {
     const lang = i === 0 ? 'en' : 'ja';
@@ -178,14 +241,17 @@ function main() {
       problems.push(`${where}: missing in ${opt.dist}`);
       continue;
     }
-    checkHome(readHtml(html), lang, release, prerelease, (message) => problems.push(`${where}: ${message}`));
-    // Keep the same tasks in the same heading groups in both indexes.
+    const count = checkHome(readHtml(html), lang, { release, prerelease, developing, ...opt }, (message) => problems.push(`${where}: ${message}`));
+    if (count) counts.push(`${where} ${count.pc.first} and ${count.pc.page} characters with ${count.pc.links} links (phone ${count.phone.first}, ${count.phone.page}, ${count.phone.links})`);
+    // Keep the same tasks in the same heading groups in both indexes, with
+    // a link to every guide, reference and concept.
     const directory = byClass(readHtml(path.join(opt.dist, route, 'docs/index.html')), 'site-markdown-content');
     const outline = elements(directory).flatMap(node => {
       if (/^h[1-6]$/.test(node.tagName)) return [node.tagName];
       if (node.tagName !== 'a' || !node.properties.href?.startsWith('/')) return [];
       return [node.properties.href.split('#')[0].replace(/^\/ja\//, '/')];
     });
+    for (const page of indexed) if (!outline.includes(page)) problems.push(`${where}docs/: no link to ${page} (AGENTS.md, "Presenting v3")`);
     if (outline.includes('h1') || !outline.includes('h3')) problems.push(`${where}docs/: unexpected task hierarchy`);
     if (indexOutline && indexOutline.join() !== outline.join()) problems.push('the English and Japanese documentation indexes group different tasks');
     indexOutline = outline;
@@ -227,7 +293,7 @@ function main() {
     console.log(`check-home: ${problems.length} problem(s); ${HOME_PAGES.length} home pages`);
     process.exit(1);
   }
-  console.log(`check-home: ok; ${HOME_PAGES.length} home pages with one quick start, three documentation groups and localized links; two guides preserve all six source snippets and their source/test links; ${guideLinks} edge-control guide links match the ledger`);
+  console.log(`check-home: ok; first screen and page of ${counts.join('; ')}; both documentation indexes link the ${indexed.length} guides, references and concepts; two guides preserve all six source snippets and their source/test links; ${guideLinks} edge-control guide links match the ledger`);
 }
 
 main();

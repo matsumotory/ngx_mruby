@@ -1,14 +1,12 @@
 ---
 import { getSiteRoute } from '../route.mjs';
-// The site's items in the menu: at 640 px and below, the language link
-// first under the heading "Language", then the section links and GitHub,
-// which site/DESIGN.md, "Components and interactions" lists; between 641 px and the width
-// where the header holds the section links, the section links alone. On
-// pages with a sidebar the menu is the sidebar pane, and these
+// The site's items in the menu (site/DESIGN.md, "Components and
+// interactions"): the section links and, at 640 px and below, what the
+// header leaves out: the language link first, the theme button and GitHub.
+// On pages with a sidebar the menu is the sidebar pane below 50em, and these
 // items come before the sidebar.
-import Icon from './Icon.astro';
-import GithubStars from './GithubStars.astro';
 import LanguageLink from './LanguageLink.astro';
+import ThemeToggle from './ThemeToggle.astro';
 import { GITHUB_URL, sectionLinks, strings, currentSection } from '../site-nav.mjs';
 
 const lang = getSiteRoute(Astro.locals).locale === 'ja' ? 'ja' : 'en';
@@ -33,13 +31,8 @@ const current = currentSection(lang, Astro.url.pathname);
           </li>
         ))
       }
+      <li class="site-menu-more"><a class="site-menu-row github-link" href={GITHUB_URL}>GitHub</a></li>
     </ul>
   </section>
-  <section class="site-menu-more">
-    <ul>
-      <li>
-        <a class="site-menu-row github-link" href={GITHUB_URL}><Icon name="github" class="github-mark" />GitHub<GithubStars /></a>
-      </li>
-    </ul>
-  </section>
+  <div class="site-menu-more"><ThemeToggle row /></div>
 </div>

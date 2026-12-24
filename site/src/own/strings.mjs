@@ -2,7 +2,6 @@
 const en = {
 	"skipLink.label": "Skip to content",
 	"search.label": "Search",
-	"search.ctrlKey": "Ctrl",
 	"search.cancelLabel": "Cancel",
 	"search.devWarning": "Search is only available in production builds. \nTry building and previewing the site to test it out locally.",
 	"themeSelect.accessibleLabel": "Select theme",
@@ -32,7 +31,6 @@ const en = {
 const ja = {
 	"skipLink.label": "コンテンツにスキップ",
 	"search.label": "検索",
-	"search.ctrlKey": "Ctrl",
 	"search.cancelLabel": "キャンセル",
 	"search.devWarning": "検索はプロダクションビルドでのみ利用可能です。\nローカルでテストするには、サイトをビルドしてプレビューしてください。",
 	"themeSelect.accessibleLabel": "テーマの選択",

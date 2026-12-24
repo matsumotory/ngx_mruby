@@ -1,45 +1,30 @@
 ---
 import { getSiteRoute } from '../route.mjs';
-// The common header: logo and wordmark, the three primary section links,
-// search, the language link, the theme toggle and GitHub
-// with a text label and the star count (GithubStars.astro). 64 px high on
-// an opaque surface with a 1 px bottom border (site.css). The links move into the menu below the width where
-// they fit, and at 640 px and below everything but the logo, the wordmark,
-// search, the theme toggle and the menu button moves into the menu
-// (SiteMenu.astro, PageFrame.astro).
-import Icon from './Icon.astro';
+// The header of every page (site/DESIGN.md, "Components and interactions"):
+// the logo and wordmark, Docs, search, the theme button, the language link
+// and GitHub. It is 64 px high on an opaque surface with a 1 px bottom
+// border (site.css). At 640 px and below it holds the logo, Docs, search and
+// the menu button, and the rest moves into the menu (SiteMenu.astro,
+// PageFrame.astro).
 import Search from 'virtual:site/Search';
 import LanguageLink from './LanguageLink.astro';
 import ThemeToggle from './ThemeToggle.astro';
-import GithubStars from './GithubStars.astro';
-import { GITHUB_URL, sectionLinks, strings, currentSection } from '../site-nav.mjs';
+import { GITHUB_URL, sectionLinks, strings } from '../site-nav.mjs';
 
 const lang = getSiteRoute(Astro.locals).locale === 'ja' ? 'ja' : 'en';
 const t = strings(lang);
-const current = currentSection(lang, Astro.url.pathname);
+const docs = sectionLinks(lang).find((link) => link.key === 'docs');
 ---
 
 <div class="site-header">
   <a class="site-title" href={lang === 'ja' ? '/ja/' : '/'} aria-label={t.home}>
-    <img class="brand-light" src="/brand/ngx-mruby-black.svg" alt="" width="32" height="32" />
-    <img class="brand-dark" src="/brand/ngx-mruby-white.svg" alt="" width="32" height="32" />
+    <img class="brand-light" src="/brand/ngx-mruby-black.svg" alt="" width="28" height="28" />
+    <img class="brand-dark" src="/brand/ngx-mruby-white.svg" alt="" width="28" height="28" />
     <span translate="no">ngx_mruby</span>
   </a>
-  <nav class="site-nav" aria-label={t.sections}>
-    <ul>
-      {
-        sectionLinks(lang).filter((link) => ['docs', 'agent-proxy', 'releases'].includes(link.key)).map((link) => (
-          <li>
-            <a href={link.href} aria-current={link.key === current ? 'page' : undefined}>
-              {link.label}
-            </a>
-          </li>
-        ))
-      }
-    </ul>
-  </nav>
+  <a class="header-link docs-link" href={docs.href}>{docs.label}</a>
   <div class="site-search print:hidden"><Search /></div>
-  <LanguageLink class="header-link pill print:hidden" />
   <ThemeToggle />
-  <a class="header-link github-link print:hidden" href={GITHUB_URL}><Icon name="github" class="github-mark" />GitHub<GithubStars /></a>
+  <LanguageLink class="header-link print:hidden" />
+  <a class="header-link github-link print:hidden" href={GITHUB_URL}>GitHub</a>
 </div>

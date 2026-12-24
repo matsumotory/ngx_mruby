@@ -237,7 +237,10 @@
   how to upgrade and how to verify the tarball and the SBOM to the
   installation guide. The sentences that `master` gets from
   [#1069](https://github.com/matsumotory/ngx_mruby/pull/1069) are the same,
-  for the merge of `master` into `next`. Before it, `3ae11b94e`, the merge of
+  for the merge of `master` into `next`. Before it, `9338eec59`, the merge of
+  [#1070](https://github.com/matsumotory/ngx_mruby/pull/1070), which makes
+  the home page of the site show in pictures what ngx_mruby does. Before
+  it, `3ae11b94e`, the merge of
   [#1058](https://github.com/matsumotory/ngx_mruby/pull/1058), which runs
   nginx's own test suite (`test/nginx-tests/run.sh`) with the modules of
   nginx that its files need, and a third time with ngx_mruby handlers and
@@ -4237,6 +4240,26 @@ checking whether a decision fits the evidence and requirements.
   that their makers document, and no instruction to an agent in the Markdown
   itself. The documentation is not shortened. The home page is changed by a
   pull request of its own.
+- **2026-12-24, the home page shows what ngx_mruby does in pictures.**
+  Adopted: the home page has the title, two buttons, a picture of the whole,
+  three scenes (the model decides the destination, the budget of tokens
+  stops the next request, the allowed MCP tools pass), the prompt for an
+  agent, one command and the status of the versions, in both languages. It
+  has no sentence that explains and no list of documents. Words are the last
+  means: a picture that is not understood is redrawn. In the pictures only,
+  gradients, red outside a control and a motion of up to five seconds are
+  allowed; the documentation pages keep the flat rules of 2026-12-08. The
+  header holds Docs, search, the theme, the language and GitHub, and the
+  footer one or two lines, on every page. A new guide is linked from the
+  documentation index, not from the home page. Rationale: the home page had
+  become a page of text whose list of documents grew with every guide, and
+  the details are read by agents, for which every page has its Markdown.
+  Constraints: the pictures show only what the newest pre-release does; the
+  still picture says everything without JavaScript, in print and with
+  reduced motion; no performance figure and no external load. It replaces
+  the reading order of the home page of 2026-12-08, and the requirement to
+  link a new capability from the home page. Written in "The home page" of
+  `site/DESIGN.md` and "Presenting v3" of `AGENTS.md`.
 - **2026-12-23, one approval on `master` and `next`, and `v2.x` updated
   by administrators only.** Adopted: the ruleset `protected-lines` asks for
   one approval by someone other than the author and the last person who

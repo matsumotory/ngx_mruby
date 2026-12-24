@@ -4359,8 +4359,9 @@ answers 200, then checks that context again from its first page, once.
 The browser can also get a page that differs from the artifact after
 `check-live.mjs` has seen every page as the build: the CDN can answer a
 navigation with its copy of the earlier build after a fetch from Node got
-the new one. The pages differ between builds of different days, because
-the header shows the date on which the build read the star count. In run
+the new one. Until 2026-12-24 the pages differed between builds of different
+days, because the header showed the date on which the build read the star
+count of the repository. In run
 49102662142 of `site.yml` (2026-12-13), `check-live.mjs` saw all 10 pages
 as the build at its first attempt, and this step then failed because the
 `/` that Chromium got differed from the artifact; the same job passed
@@ -4421,8 +4422,11 @@ quotes under "How was this tested". It runs:
 2. every browser check on every page, which `npm run check:browser` runs
    alone on an earlier build: `check-styles.mjs` and
    `check-japanese-lines.mjs` with `--ja-face noto` in Chromium and
-   WebKit, `check-japanese-lines.mjs` on `/v2/ja/`, `check-copy-idle.mjs`,
-   `check-home-interaction.mjs`, `check-cta-edges.mjs` (flat primary buttons:
+   WebKit, `check-japanese-lines.mjs` on `/v2/ja/`, `check-copy-idle.mjs`
+   (the copy buttons of the code blocks, on the start page),
+   `check-home-interaction.mjs` (the pictures of the home page and their
+   motion, its copy buttons and its links; it waits for the end of the
+   motion, so it takes about three minutes), `check-cta-edges.mjs` (flat primary buttons:
    four borders in the color of the face, no gradient or shadow, at
    rest, hover, keyboard focus and active, including native button/submit
    probes, in both languages and themes), `check-code-layout.mjs` on the v3 and
@@ -4511,21 +4515,20 @@ tree.
 The layout and wrapping checks of the site (`check-styles.mjs`,
 `check-japanese-lines.mjs`) measure two patterns only, PC at full screen
 (1440px, Chromium) and iPhone Safari (402px, WebKit); no other widths,
-browsers or font combinations are added to the checks.
+browsers or font combinations are added to the checks. The words inside the
+pictures of the home page are the one exception: `check-home-interaction.mjs`
+also measures them at 320, 375, 768 and 1024px in both engines.
 `site/scripts/lib/patterns.mjs` holds them.
 
-The badges of the strip of the two v2 index pages and of the CI line of the
-home pages (the workflows `test`, `valgrind-nightly`, CodeQL and zizmor,
+The badges of the strip of the two v2 index pages (the workflows `test`,
+`valgrind-nightly`, CodeQL and zizmor,
 from GitHub, and OpenSSF Best Practices, from bestpractices.dev) are the
 only images of the site from other origins; the license badge is a file of
-the site, and the star count of the header is made at
-build time (`site.yml` reads the star count from the GitHub API before the
-builds and passes it in `NGX_MRUBY_SITE_STARS` and
-`NGX_MRUBY_SITE_STARS_DATE`; a build without them shows no count). The read-only browser context
+the site. The read-only browser context
 (`scripts/lib/read-only-browser.mjs`) still allows only same-origin GET
 requests; a caller may name exact image URLs whose GET it answers from a local
 fixture instead of the network. The local browser checks of `npm run
-check:ci` (`check-project-badges.mjs`, `check-home-interaction.mjs`,
+check:ci` (`check-project-badges.mjs`, `screenshots.mjs`,
 `screenshots-live.mjs --local`) and `check-layout-parity.mjs` serve those
 URLs from the stand-ins of `scripts/lib/project-badges.mjs`, so a slow or
 failing service cannot hold them. `check-project-badges.mjs` also loads each index
