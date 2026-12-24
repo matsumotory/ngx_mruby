@@ -65,8 +65,10 @@ nexts = proc { |connection, last| connection == 'http2' || (connection == 'keep'
 
   t.assert("mruby_set ends the request - #{name}, while a body filter holds the header of an upstream") do
     connections.each do |connection, version|
+      # a page that nginx makes, behind which the filter adds "!"
       expected = "#{status} -, #{nexts.call(connection, status == '500')}"
       t.assert_equal expected, r["#{key}_header_held_#{connection}"], version
+      t.assert_equal expected, r["#{key}_header_held_unbuffered_#{connection}"], version
     end
   end
 end
@@ -173,6 +175,7 @@ end
     connections.each do |connection, version|
       t.assert_equal "closed, #{nexts.call(connection, true)}", r["#{key}_body_filter_#{connection}"], version
       t.assert_equal "closed, #{nexts.call(connection, true)}", r["output_header_held_#{connection}"], version
+      t.assert_equal "closed, #{nexts.call(connection, true)}", r["output_header_held_unbuffered_#{connection}"], version
     end
   end
 
@@ -212,6 +215,7 @@ end
 [
   ['a value after a subrequest', 'value',
    %w[upstream request_body auth_request limit_req cache_lock other_location], '200 upstream'],
+  ['a value after a subrequest, while a body filter holds the header', 'value', %w[header_held_unbuffered], '200 part!'],
   ['a value after a sleep', 'sleep_value', %w[upstream limit_req cache_lock], '200 upstream'],
   ['text and Nginx::DECLINED', 'output_declined', %w[upstream], '200 upstream'],
   ['text and Nginx::OK', 'output_and_ok', %w[upstream], '200 upstream'],

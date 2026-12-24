@@ -42,6 +42,11 @@ Thread.new do
           sock.write('part')
           sleep 0.05
         end
+      elsif head.start_with?('GET /late')
+        # the header at once, and the body after 500 ms
+        sock.write("HTTP/1.1 200 OK\r\nConnection: close\r\nETag: \"1\"\r\nContent-Length: 40\r\n\r\n")
+        sleep 0.5
+        sock.write('part' * 10)
       else
         sleep 0.5 if head.match?(%r{\A[A-Z]+ /slow})
         # nginx has nothing else to wait for then
@@ -253,6 +258,8 @@ PLACES = {
   'body_filter' => "#{BODY_FILTER} proxy_buffering off; #{PROXY}/parts;",
   # nginx passes nothing of the body on yet: the filter holds the header only
   'header_held' => "#{BODY_FILTER} #{PROXY}/parts;",
+  # nginx has passed the header on without the body, which has not arrived yet
+  'header_held_unbuffered' => "#{BODY_FILTER} proxy_buffering off; #{PROXY}/late;",
   # nginx runs a post_action before it closes the connection
   'upstream_post_action' => "post_action /after; #{PROXY}/slow;",
   'parts_post_action' => "proxy_buffering off; post_action /after; #{PROXY}/parts;",
@@ -302,13 +309,14 @@ REFUSED = %w[upstream request_body reading auth_request limit_req cache_lock acc
 STARTED = %w[parts body_filter].freeze
 POST_ACTIONS = %w[parts_post_action body_filter_post_action].freeze
 ANSWERED = %w[answered answered_post_action].freeze
+HELD = %w[header_held header_held_unbuffered].freeze
 EXCHANGES = {
-  'status' => REFUSED + STARTED + %w[header_held] + ANSWERED + COPIES.keys,
-  'raise' => REFUSED + STARTED + %w[header_held] + ANSWERED + COPIES.keys,
+  'status' => REFUSED + STARTED + HELD + ANSWERED + COPIES.keys,
+  'raise' => REFUSED + STARTED + HELD + ANSWERED + COPIES.keys,
   'close' => %w[upstream parts] + ANSWERED,
   'error' => %w[upstream upstream_post_action],
   'redirect' => %w[upstream],
-  'output' => REFUSED + STARTED + %w[header_held] + ANSWERED + COPIES.keys,
+  'output' => REFUSED + STARTED + HELD + ANSWERED + COPIES.keys,
   'output_ok' => %w[upstream],
   'output_status' => %w[upstream],
   'output_declined' => %w[upstream],
@@ -324,15 +332,15 @@ EXCHANGES = {
   'one_output_declined' => %w[upstream],
   'no_output' => %w[upstream],
   'both' => %w[upstream content_sub_request],
-  'sleep_status' => REFUSED + STARTED + %w[header_held rate_post_action] + POST_ACTIONS + COPIES.keys,
-  'sleep_raise' => REFUSED + STARTED + %w[header_held],
+  'sleep_status' => REFUSED + STARTED + HELD + %w[rate_post_action] + POST_ACTIONS + COPIES.keys,
+  'sleep_raise' => REFUSED + STARTED + HELD,
   'sleep_output' => %w[upstream limit_req access_sleep content_sub_request] + STARTED + COPIES.keys,
   'status_before' => %w[upstream content_sleep error_page_named error_page_replaced],
   'earlier_status' => %w[upstream content_sleep error_page_named error_page_replaced],
   'both_before' => %w[upstream content_sleep error_page_named error_page_replaced],
   'declined' => %w[upstream error_page_named error_page_replaced] + ANSWERED,
   'value' => %w[upstream other_location other_location_text request_body auth_request limit_req cache_lock
-                earlier_error_page] + ANSWERED + ERROR_PAGES.keys,
+                header_held_unbuffered earlier_error_page] + ANSWERED + ERROR_PAGES.keys,
   'sleep_value' => %w[upstream limit_req cache_lock error_page_path]
 }.flat_map { |ending, places| places.map { |place| [ending, place] } }.freeze
 
