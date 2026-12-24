@@ -83,6 +83,23 @@ end
   end
 end
 
+# The status that the request has when the code begins to wait counts as well: that
+# of the code itself, and that of an earlier handler of the location.
+{ 'status_before' => 'the code sets before its subrequest',
+  'earlier_status' => 'an mruby_set handler before it has set',
+  'both_before' => 'both an mruby_set handler before it and the code set' }.each do |key, name|
+  { 'upstream' => 'while nginx waits for an upstream',
+    'content_sleep' => 'while a content handler sleeps',
+    'error_page_named' => 'in the location of an error_page',
+    'error_page_replaced' => 'in the location of an error_page that replaces the status' }.each do |place, where|
+    t.assert("mruby_set ends the request - a status that #{name}, #{where}") do
+      connections.each do |connection, version|
+        t.assert_equal "403 -, #{nexts.call(connection, false)}", r["#{key}_#{place}_#{connection}"], version
+      end
+    end
+  end
+end
+
 # The request goes on.
 [
   ['a value after a subrequest', 'value', %w[upstream request_body auth_request limit_req cache_lock], '200 upstream'],
@@ -92,8 +109,11 @@ end
   ['output after a subrequest, when the location has answered', 'output', %w[answered], '200 answered'],
   ['output after a sleep', 'sleep_output', %w[upstream], '200 upstream'],
   ['output after a sleep, while nginx sends the body of an upstream', 'sleep_output', %w[parts], '200 part'],
-  ['a value after the status of an earlier handler', 'value', %w[earlier_status], '403 upstream'],
-  ['a value after a sleep and the status of an earlier handler', 'sleep_value', %w[earlier_status], '403 upstream']
+  # the status with which a handler of another location refused the request
+  ['a value in the location of an error_page', 'value', %w[error_page_path error_page_named], '403 upstream'],
+  ['a value in the location of an error_page that replaces the status', 'value', %w[error_page_replaced],
+   '200 upstream'],
+  ['a value after a sleep in the location of an error_page', 'sleep_value', %w[error_page_path], '403 upstream']
 ].each do |name, key, where, first|
   t.assert("mruby_set does not end the request - #{name}") do
     where.each do |place|

@@ -179,6 +179,8 @@ def after_sleep(code)
     "mruby_set_code $second 'Nginx::Async.sleep 100; #{code}';"
 end
 
+SET_STATUS = "mruby_set_code $before 'Nginx.return Nginx::HTTP_FORBIDDEN';".freeze
+
 ENDS = {
   'status' => after_sub_request('Nginx.return Nginx::HTTP_FORBIDDEN'),
   'raise' => after_sub_request('raise "refused"'),
@@ -191,6 +193,11 @@ ENDS = {
   'sleep_status' => after_sleep('Nginx.return Nginx::HTTP_FORBIDDEN'),
   'sleep_raise' => after_sleep('raise "refused"'),
   'sleep_output' => after_sleep('Nginx.rputs "refused"'),
+  # the status is set before the wait: by the handler, by one before it that does
+  # not wait, or by both
+  'status_before' => "mruby_set_code $first 'Nginx.return Nginx::HTTP_FORBIDDEN; #{SUB_REQUEST}; \"first\"';",
+  'earlier_status' => "#{SET_STATUS} #{after_sub_request('"first"')}",
+  'both_before' => "#{SET_STATUS} mruby_set_code $first 'Nginx.return Nginx::HTTP_FORBIDDEN; #{SUB_REQUEST}; \"first\"';",
   'value' => after_sub_request('"first"'),
   'sleep_value' => after_sleep('"second"')
 }.freeze
@@ -227,6 +234,14 @@ PLACES = {
   'answered' => 'return 200 "answered";',
 }.freeze
 
+# The mruby_set handler is in the location that an error_page has led the request
+# to, after an access handler of another location has refused it.
+ERROR_PAGES = {
+  'error_page_path' => 'error_page 403 /%s_page;',
+  'error_page_named' => 'error_page 403 @%s_page;',
+  'error_page_replaced' => 'error_page 403 = @%s_page;'
+}.freeze
+
 REFUSED = %w[upstream request_body reading auth_request limit_req cache_lock access_sleep access_sub_request
              content_sleep content_sub_request error_page].freeze
 STARTED = %w[parts body_filter].freeze
@@ -241,20 +256,26 @@ EXCHANGES = {
   'sleep_status' => REFUSED + STARTED,
   'sleep_raise' => REFUSED + STARTED,
   'sleep_output' => %w[upstream parts],
-  'value' => %w[upstream request_body auth_request limit_req cache_lock earlier_status],
-  'sleep_value' => %w[upstream limit_req cache_lock earlier_status]
+  'status_before' => %w[upstream content_sleep error_page_named error_page_replaced],
+  'earlier_status' => %w[upstream content_sleep error_page_named error_page_replaced],
+  'both_before' => %w[upstream content_sleep error_page_named error_page_replaced],
+  'value' => %w[upstream request_body auth_request limit_req cache_lock] + ERROR_PAGES.keys,
+  'sleep_value' => %w[upstream limit_req cache_lock error_page_path]
 }.flat_map { |ending, places| places.map { |place| [ending, place] } }.freeze
 
 locations = EXCHANGES.map do |ending, place|
-  # the mruby_set handler is in the location that answers for the status of an
-  # earlier handler
-  if place == 'earlier_status'
+  if ERROR_PAGES[place]
+    name = "#{ending}_#{place}"
     <<~CONF
       location = /#{ending}/#{place} {
           mruby_access_handler_code 'Nginx.return Nginx::HTTP_FORBIDDEN';
-          error_page 403 /#{ending}_page;
+          #{format(ERROR_PAGES[place], name)}
       }
-      location = /#{ending}_page { #{ENDS[ending]} #{PROXY}/slow; }
+      location #{place == 'error_page_path' ? '= /' : '@'}#{name}_page {
+          #{ENDS[ending]}
+          rewrite ^ /slow break;
+          #{PROXY};
+      }
     CONF
   else
     "location = /#{ending}/#{place} { #{ENDS[ending]} #{PLACES[place]} }\n"
