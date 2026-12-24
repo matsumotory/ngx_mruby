@@ -227,6 +227,9 @@ PLACES = {
   # an upstream of which nginx has the header and a part of the body
   'parts' => "proxy_buffering off; #{PROXY}/parts;",
   'body_filter' => "#{BODY_FILTER} #{PROXY}/parts;",
+  # nginx runs a post_action before it closes the connection
+  'parts_post_action' => "proxy_buffering off; post_action /after; #{PROXY}/parts;",
+  'body_filter_post_action' => "#{BODY_FILTER} post_action /after; #{PROXY}/parts;",
   # the body of a client that sends the rest of it after the response
   'reading' => "#{PROXY}/fast;",
   'auth_request' => "auth_request /auth; #{PROXY}/fast;",
@@ -253,6 +256,7 @@ ERROR_PAGES = {
 REFUSED = %w[upstream request_body reading auth_request limit_req cache_lock access_sleep access_sub_request
              content_sleep content_sub_request error_page].freeze
 STARTED = %w[parts body_filter].freeze
+POST_ACTIONS = %w[parts_post_action body_filter_post_action].freeze
 EXCHANGES = {
   'status' => REFUSED + STARTED + %w[answered],
   'raise' => REFUSED + STARTED,
@@ -267,7 +271,7 @@ EXCHANGES = {
   'earlier_output' => %w[upstream content_sleep],
   'no_output' => %w[upstream],
   'both' => %w[upstream content_sub_request],
-  'sleep_status' => REFUSED + STARTED,
+  'sleep_status' => REFUSED + STARTED + POST_ACTIONS,
   'sleep_raise' => REFUSED + STARTED,
   'sleep_output' => %w[upstream limit_req access_sleep content_sub_request] + STARTED,
   'status_before' => %w[upstream content_sleep error_page_named error_page_replaced],
@@ -349,6 +353,7 @@ private_nginx('set_ends_request', <<~CONF) do |nginx, result|
           location = /limited { limit_req zone=limited; #{PROXY}/fast; }
           location = /cached { #{CACHE} }
           location = /next { return 200 "next"; }
+          location = /after { internal; #{PROXY}/fast; }
           location = /resumed { mruby_content_handler_code 'Nginx.rputs $resumed.to_i'; }
 
   #{locations.join.gsub(/^/, ' ' * 8)}

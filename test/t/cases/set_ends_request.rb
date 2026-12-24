@@ -63,6 +63,15 @@ nexts = proc { |connection, last| connection == 'http2' || (connection == 'keep'
   end
 end
 
+t.assert('mruby_set ends the request - a status after the response has started, in a location with a post_action') do
+  connections.each do |connection, version|
+    { 'parts' => '200 part closed', 'body_filter' => 'closed' }.each do |place, cut|
+      t.assert_equal "#{cut}, #{nexts.call(connection, true)}",
+                     r["sleep_status_#{place}_post_action_#{connection}"], "#{place}, #{version}"
+    end
+  end
+end
+
 t.assert('mruby_set ends the request - a status after the location has answered') do
   t.assert_equal 'closed, closed', r['status_answered_keep']
   t.assert_equal 'closed, closed', r['status_answered_close']
