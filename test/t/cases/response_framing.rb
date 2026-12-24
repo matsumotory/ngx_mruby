@@ -347,17 +347,15 @@ end
 # get the whole body and has not sent the header, so the client gets no
 # response, and the connection closes when the upstream has ended, not after
 # send_timeout (20 seconds). In an SSI include, the page goes on without it.
-['/short/buffered/short', '/short/unbuffered/short'].each do |path|
-  t.assert('response framing', "#{path}, a body that ends early") do
-    status, ms, raw, _methods = framing_exchange(['GET', path, ''])
-    t.assert_equal 'EOF', status
-    t.assert_equal '', raw
-    t.assert_true ms < 10000, "#{ms} ms"
-  end
+def framing_no_response(t, path)
+  status, ms, raw, _methods = framing_exchange(['GET', path, ''])
+  t.assert_equal 'EOF', status
+  t.assert_equal '', raw
+  t.assert_true ms < 10000, "#{ms} ms"
 end
 
-t.assert('response framing', 'an SSI include whose body ends early') do
-  status, ms, raw, methods = framing_exchange(['GET', '/short/include', ''])
+def framing_page_without_include(t, path)
+  status, ms, raw, methods = framing_exchange(['GET', path, ''])
   responses, rest = framing_split(raw, methods)
   t.assert_equal 'EOF', status
   t.assert_equal 'HTTP/1.1 200 OK', responses[0][0]
@@ -365,6 +363,54 @@ t.assert('response framing', 'an SSI include whose body ends early') do
   t.assert_equal 'next response', responses[1][2]
   t.assert_equal '', rest
   t.assert_true ms < 10000, "#{ms} ms"
+end
+
+['/short/buffered/short', '/short/unbuffered/short'].each do |path|
+  t.assert('response framing', "#{path}, a body that ends early") { framing_no_response(t, path) }
+end
+
+t.assert('response framing', 'an SSI include whose body ends early') do
+  framing_page_without_include(t, '/short/include')
+end
+
+# The same for a FastCGI server that closes the connection in the middle of
+# the response, and for one that ends the response too early.
+FRAMING_FASTCGI = ['/short/fastcgi/plain', '/short/fastcgi/unbuffered', '/short/fastcgi/keep_conn',
+                   '/short/fastcgi/keep_conn_unbuffered']
+
+['fastcgi_cut', 'fastcgi_short'].each do |answer|
+  FRAMING_FASTCGI.each do |path|
+    t.assert('response framing', "#{path}, a body that ends early: #{answer}") do
+      framing_no_response(t, "#{path}?answer=#{answer}")
+    end
+  end
+
+  t.assert('response framing', "an SSI include of a FastCGI server whose body ends early: #{answer}") do
+    framing_page_without_include(t, "/short/include_fastcgi?answer=#{answer}")
+  end
+end
+
+# nginx keeps such a response in its cache when the FastCGI server has ended
+# it. The upstream would answer the second request with the whole body.
+t.assert('response framing', 'a body that ends early from the cache of a FastCGI server') do
+  _status, _ms, raw, _methods = framing_exchange(['GET', '/short/fastcgi_fill_cache', ''])
+  t.assert_equal '100', framing_field(raw, 'content-length')
+  framing_no_response(t, '/short/fastcgi/cache?answer=fastcgi')
+end
+
+# A response of a FastCGI server that has its whole body, or none: to a HEAD
+# request, some servers send the header alone, and some the body as well.
+FRAMING_FASTCGI.each do |path|
+  t.assert('response framing', "#{path}, a whole body, and responses without one") do
+    line, fields, body = framing_first(t, 'GET', "#{path}?answer=fastcgi")
+    t.assert_equal ['HTTP/1.1 200 OK', '8', 'replaced'], [line, fields['content-length'], body]
+    ['fastcgi', 'fastcgi_header'].each do |answer|
+      line, _fields, body = framing_first(t, 'HEAD', "#{path}?answer=#{answer}")
+      t.assert_equal ['HTTP/1.1 200 OK', ''], [line, body]
+    end
+    line, _fields, body = framing_first(t, 'GET', "#{path}?answer=fastcgi_not_modified")
+    t.assert_equal ['HTTP/1.1 304 Not Modified', ''], [line, body]
+  end
 end
 
 # A range past the end of a file through a header filter alone: nginx answers
