@@ -1411,7 +1411,7 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
 
     // The response of the request that goes on does not count the output of an
     // mruby_set handler (Nginx::Async::HTTP.sub_request)
-    if (result != NULL && ngx_mrb_async_keep_output(r, ctx) != NGX_OK) {
+    if (result != NULL && ngx_mrb_async_keep_text(r, ctx, rputs_last) != NGX_OK) {
       return NGX_ERROR;
     }
 
@@ -1464,12 +1464,6 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
   } else {
     ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "%s INFO %s:%d: already finish this fiber, can not resume",
                   MODULE_NAME, __func__, __LINE__);
-  }
-
-  // An mruby_set handler does not send its output, which stays for the next
-  // handler that does
-  if (result != NULL && ctx->rputs_chain != NULL) {
-    ngx_mrb_rputs_chain_uncount(r, ctx->rputs_chain);
   }
 
   // Nginx.redirect with a local URI. An mruby_set handler runs inside the
@@ -1541,6 +1535,12 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
   } else if (result != NULL) {
     ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "%s INFO %s:%d: fiber done in request phase", MODULE_NAME,
                   __func__, __LINE__);
+    // An mruby_set handler does not send its output, which stays for the next
+    // handler that does
+    if (ngx_mrb_async_keep_text(r, ctx, rputs_last) != NGX_OK) {
+      mrb_gc_arena_restore(state->mrb, ai);
+      return NGX_ERROR;
+    }
     if (mrb_nil_p(*mrb_result)) {
       result->data = NULL;
       result->len = 0;

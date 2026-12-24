@@ -98,6 +98,9 @@ typedef enum {
 
 typedef struct ngx_http_mruby_ctx_t {
   ngx_mrb_rputs_chain_list_t *rputs_chain;
+  // the text of the mruby_set handlers, a copy without what the handlers of the
+  // later phases have written behind it (ngx_mrb_async_keep_text)
+  ngx_mrb_rputs_chain_list_t *set_rputs_chain;
   u_char *body;
   u_char *last;
   size_t body_length;
