@@ -330,7 +330,11 @@ end
 assert('Invalid argument') do
   assert_raise(ArgumentError) { "".sub(//) }
   assert_raise(ArgumentError) { "".onig_regexp_sub(OnigRegexp.new('')) }
-  assert_raise(ArgumentError) { "\xf0".gsub(/[^a]/,"X") }
+end
+
+assert('a String that ends inside of a character') do
+  assert_equal "X", "\xf0".gsub(/[^a]/, "X")
+  assert_equal "aX", "a\xf0".sub(/[^a]/, "X")
 end
 
 assert('String#onig_regexp_gsub') do
