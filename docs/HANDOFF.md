@@ -1835,6 +1835,11 @@
   instead). Right after the release, `site.yml` ran on `next`
   ([run 43726844028](https://github.com/matsumotory/ngx_mruby/actions/runs/43726844028), success: the build, the deploy and the check of the published site), and the home page of ngx.mruby.org names v2.7.9 (`Latest release: v2.7.9`). The push of the tag ran the whole build matrix
   ([run 43726820701](https://github.com/matsumotory/ngx_mruby/actions/runs/43726820701)): 17 cells and `ci-ok` passed.
+- [#1074](https://github.com/matsumotory/ngx_mruby/pull/1074) (`next`, open,
+  ready for review on 2026-12-24): the npm packages of `site/` that `npm
+  audit` listed, at their fixed versions (Astro 7.5.2, and Node.js 22.24.0
+  in `site/.node-version`). The built pages and styles do not change. The
+  follow-ups are a row of the queue below.
 - [#1068](https://github.com/matsumotory/ngx_mruby/pull/1068) (`next`,
   merged on 2026-12-24 at 12:17 JST as `8b23befd5`): what publishes a v3
   release.
