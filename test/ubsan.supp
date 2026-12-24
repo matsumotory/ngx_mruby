@@ -26,6 +26,16 @@ nonnull-attribute:ngx_stream_upstream_zone_copy_peer
 # load misaligned. The CPU defines it, the C standard does not.
 alignment:src/http/ngx_http_parse.c
 
+# nginx core: on x86 (NGX_HAVE_NONALIGNED) the HTTP/2 module reads and writes
+# the 16- and 32-bit numbers of its frames with one load or store at any
+# offset of the buffer (ngx_http_v2_parse_uint32 and ngx_http_v2_write_uint32
+# in src/http/v2/ngx_http_v2.h), as for the request line above.
+# test/t/cases/rack_env.rb sends HTTP/2 requests. The CPU defines such an
+# access, the C standard does not, and on arm64, where the macros copy byte by
+# byte, there is no report. The pattern names the directory of this module of
+# nginx, which holds no file of ngx_mruby.
+alignment:src/http/v2/
+
 # Onigmo 6.2.0, which mattn/mruby-onig-regexp builds for Regexp: on x86
 # (UNALIGNED_WORD_ACCESS in its regint.h) the matcher reads the operands of a
 # compiled pattern with word loads at any offset (PLATFORM_GET_INC in
