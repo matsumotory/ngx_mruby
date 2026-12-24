@@ -55,6 +55,13 @@ when "client"
     r.headers_in["X-Added"],
   ]
 
+when "length"
+  result = [
+    answer.call(http.sub_request("/length/body", method: "POST", body: "a body")),
+    answer.call(http.sub_request("/length/empty", method: "POST")),
+    answer.call(http.sub_request("/length/none", method: "GET")),
+  ]
+
 when "local"
   result = http.sub_request("/local", method: "POST", body: "a body", headers: { "X-Purpose" => "local" }).body
 

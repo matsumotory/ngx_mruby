@@ -130,6 +130,13 @@ t.assert('sub_request options', 'a call with options sends nothing of the reques
   t.assert_equal nil, added
 end
 
+t.assert('sub_request options', 'the length of the body of the call stays when a handler of the subrequest assigns another one') do
+  got = sro_call('/content/length').map { |res| sro_received(res) }
+  t.assert_equal [['6', '[6]', 'a body'], ['0', '[0]', ''], [nil, '[]', '']],
+                 got.map { |g| [g['headers']['Content-Length'], g['headers']['X-Length-Variable'], g['body']] }
+  t.assert_equal [nil, nil, nil], got.map { |g| g['headers']['Transfer-Encoding'] }
+end
+
 t.assert('sub_request options', 'an mruby handler of the subrequest reads the method, the headers and the body of the call') do
   res = sro_send(18277, "GET /content/local HTTP/1.1\r\nHost: gateway.example\r\nCookie: a=1\r\n")
   t.assert_equal '["POST", "a body", "local", nil, true]', JSON.parse("[#{res[3]}]")[0]
