@@ -1031,8 +1031,9 @@ def checks_repeated(principal, arguments, body = nil)
 end
 
 t.assert('mcp checks: repeated calls', 'arguments of up to 1000 values are compared in any order, and larger ones as they are') do
-  left = 60 - Time.now.to_i % 60
-  sleep(left + 1) if left < 40
+  # the counts are in windows of an hour
+  left = 3600 - Time.now.to_i % 3600
+  sleep(left + 1) if left < 120
   # 997 values in names, one Array, and its two values
   names = (0...997).map { |i| ["n#{i}", i] }
   [
