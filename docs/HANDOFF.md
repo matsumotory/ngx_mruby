@@ -237,7 +237,10 @@
   how to upgrade and how to verify the tarball and the SBOM to the
   installation guide. The sentences that `master` gets from
   [#1069](https://github.com/matsumotory/ngx_mruby/pull/1069) are the same,
-  for the merge of `master` into `next`. Before it, `3787cab0d`, the merge of
+  for the merge of `master` into `next`. Before it, `8b23befd5`, the merge of
+  [#1068](https://github.com/matsumotory/ngx_mruby/pull/1068) (2026-12-24
+  12:17 JST), of what publishes a v3 release, below. Before it, `3787cab0d`,
+  the merge of
   [#1055](https://github.com/matsumotory/ngx_mruby/pull/1055), which adds
   the nightly run of the suite against the `master` of mruby/mruby
   (`test/mruby-master/`, the workflow `mruby-master`) and
@@ -1832,18 +1835,16 @@
   instead). Right after the release, `site.yml` ran on `next`
   ([run 43726844028](https://github.com/matsumotory/ngx_mruby/actions/runs/43726844028), success: the build, the deploy and the check of the published site), and the home page of ngx.mruby.org names v2.7.9 (`Latest release: v2.7.9`). The push of the tag ran the whole build matrix
   ([run 43726820701](https://github.com/matsumotory/ngx_mruby/actions/runs/43726820701)): 17 cells and `ci-ok` passed.
-- [#1068](https://github.com/matsumotory/ngx_mruby/pull/1068) (`next`, open,
-  ready for review on 2026-12-24): what publishes a v3 release.
+- [#1068](https://github.com/matsumotory/ngx_mruby/pull/1068) (`next`,
+  merged on 2026-12-24 at 12:17 JST as `8b23befd5`): what publishes a v3
+  release.
   `bundled_sources.json` and the SBOM also list the sources that no gem lock
   records (`dist/vendored_sources.json`: Prism, mruby-onig-regexp, Onigmo
   and others). `images.yml` reads which release is the newest right before
   it moves `latest`, `mainline`, `stable` and their Alpine forms, and fails
   on a release without its tarball; `tarball.yml` attaches the tarball only
   to a draft whose mark of a pre-release fits its tag. CI builds OpenSSL
-  3.5.10. The first review has no "must fix" item, and its "should fix"
-  items are fixed in the branch; the head, the CI run and the local results
-  are in the pull request. Left: the review of those fixes, and the merge.
-  What only a release can show is a row of the queue below.
+  3.5.10. What only a release can show is a row of the queue below.
 - [#1060](https://github.com/matsumotory/ngx_mruby/pull/1060) (`next`,
   merged on 2026-12-23 at 23:22 JST as `59032e54b`): the cell under
   valgrind of `test.yml` took 59 minutes
