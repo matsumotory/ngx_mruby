@@ -1171,6 +1171,11 @@ static ngx_int_t ngx_http_mruby_body_reader_send(ngx_http_mruby_body_reader_stat
  * upstream: ngx_http_upstream_finalize_request sends a last buffer, or, for an
  * answer that ended early, one that only flushes, and gives what it gets to
  * ngx_http_finalize_request, which makes the response for it.
+ *
+ * nginx sends an answer from the cache with one call for its body, whose
+ * result goes to ngx_http_finalize_request: for one that it takes in place of
+ * the upstream's (proxy_cache_use_stale, proxy_cache_revalidate), it is not
+ * done with the upstream at that call, but has sent no header of it.
  */
 static ngx_int_t ngx_http_mruby_body_reader_hold(ngx_http_mruby_body_reader_state_t *st, ngx_chain_t *in)
 {
@@ -1214,7 +1219,7 @@ static ngx_int_t ngx_http_mruby_body_reader_hold(ngx_http_mruby_body_reader_stat
     ngx_http_mruby_end_upstream(r);
   }
 
-  if (r->upstream->cleanup != NULL || !(last_buf || last_in_chain || flush)) {
+  if ((r->upstream->header_sent && r->upstream->cleanup != NULL) || !(last_buf || last_in_chain || flush)) {
     return NGX_OK;
   }
   if (!st->done) {
