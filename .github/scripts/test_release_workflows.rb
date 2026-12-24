@@ -146,7 +146,7 @@ class ReleaseWorkflows < Minitest::Test
     @dir = Dir.mktmpdir
     FileUtils.mkdir_p(["#{@dir}/bin", "#{@dir}/checkout/src/http", "#{@dir}/checkout/dist"])
     %w[docker gh curl].each do |name|
-      File.write("#{@dir}/bin/#{name}", "#!/bin/sh\nexec '#{RbConfig.ruby}' '#{__FILE__}' --fake #{name} \"$@\"\n", perm: 0o755)
+      File.write("#{@dir}/bin/#{name}", "#!/bin/sh\nexec '#{RbConfig.ruby}' '#{File.expand_path(__FILE__)}' --fake #{name} \"$@\"\n", perm: 0o755)
     end
     File.write("#{@dir}/checkout/dist/make_tarball.sh", 'echo made > "$3/made.tar.gz"')
     git('init', '-q')
