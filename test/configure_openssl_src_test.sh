@@ -130,9 +130,33 @@ configure --with-openssl-src="$work/openssl-4.1.1"
 openssl_options_are "static, 4.1.1: no openssl.cnf of the tree" "$added"
 configure --with-openssl-src="$work/openssl-3.5.10" --with-openssl-opt="no-tests enable-ktls"
 openssl_options_are "static, 3.5.10: the options of --with-openssl-opt come last" "$added no-tests enable-ktls"
+
+# --with-openssl-opt among the options of nginx (NGINX_CONFIG_OPT_ENV of build.sh)
+# is for the OpenSSL that nginx builds.
+# nginx_options OPTIONS ARGS...: configure with these options of nginx
+nginx_options() {
+    options=$1
+    shift
+    configure --with-openssl-src="$work/openssl-3.5.10" --with-ngx-config-opt="$options" "$@"
+}
+nginx_options "--with-http_ssl_module --with-openssl-opt=no-weak-ssl-ciphers --with-stream"
+openssl_options_are "an option for OpenSSL among those of nginx" "$added" "$added no-weak-ssl-ciphers"
+nginx_options "--with-openssl-opt=\"no-tls1 no-tls1_1\" --with-cc-opt='-O2 -g'"
+openssl_options_are "two options for OpenSSL in quotes" "$added" "$added no-tls1 no-tls1_1"
+nginx_options "'--with-openssl-opt=no-tls1 no-tls1_1'"
+openssl_options_are "two options for OpenSSL, the argument in quotes" "$added" "$added no-tls1 no-tls1_1"
+nginx_options "--with-ld-opt=-L/lib\\ -Wl,-E --with-openssl-opt=no-tls1\\ -DNAME=\\\"a\'b\\\""
+openssl_options_are "options for OpenSSL with a backslash" "$added" "$added no-tls1 -DNAME=\"a'b\""
+nginx_options "--with-openssl-opt=no-tls1 --with-openssl-opt=no-tls1_1"
+openssl_options_are "the last one, as nginx takes it" "$added" "$added no-tls1_1"
+nginx_options "--with-openssl-opt=no-tls1" --with-openssl-opt=no-tests
+openssl_options_are "--with-openssl-opt of this configure takes its place" "$added no-tests"
+
 configure
 rpath_is "static, the OpenSSL of the system" ""
 openssl_options_are "static, the OpenSSL of the system: no option" ""
+configure --with-ngx-config-opt="--with-openssl-opt=no-tls1"
+openssl_options_are "static, the OpenSSL of the system: the options of nginx stay" "" "no-tls1"
 
 # A dynamic build.
 configure --enable-dynamic-module --with-openssl-src="$work/openssl-3.5.10"
@@ -194,6 +218,8 @@ built "$@"
 made_again "a built checkout, another --with-openssl-rpath" "openssl nginx" "$@" --with-openssl-rpath=/opt/openssl-3.5/lib
 built "$@"
 made_again "a built checkout, another --with-openssl-opt" "openssl nginx" "$@" --with-openssl-opt=no-tests
+built "$@"
+made_again "a built checkout, another --with-openssl-opt among the options of nginx" "openssl nginx" "$@" --with-ngx-config-opt=--with-openssl-opt=no-tls1
 built "$@"
 made_again "a built checkout, another source tree" "openssl nginx" "$@" --with-openssl-src="$work/openssl-4.1.1"
 built "$@"
