@@ -713,8 +713,9 @@ run the same code. Stop nginx and start it again:
    }
    ```
 
-   Every pre-release of v3.0.0 answers `3.0.0`. Between two of them, check
-   instead that the master process started after you put the files in place
+   v3.0.0 and every pre-release of it answer `3.0.0`. After an upgrade from
+   one of them to another, check instead that the master process started
+   after you put the files in place
    (`ps -o lstart= -p <pid of the master process>`).
 
 ## Playing with an example Docker image
