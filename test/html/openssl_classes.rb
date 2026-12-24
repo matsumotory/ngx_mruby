@@ -80,6 +80,25 @@ value = begin
     hex.call(Acme::Client::CertificateRequest.new(["example.test", "www.example.test"]).to_der)
   when "name-entries"
     [[nil], [5], ["CN"], [["CN", nil]], [["CN", "example.test", "type"]]].map { |entries| outcome.call { x509::Name.new(entries) } }.join(" ")
+  # the value of a header, which is nil without the header and an Array for two
+  when "asn1-values"
+    [:OctetString, :UTF8String, :IA5String, :BitString, :ObjectId, :UTCTime, :GeneralizedTime, :Set, :Sequence].map { |type|
+      begin
+        hex.call(OpenSSL::ASN1.const_get(type).new(r.headers_in["X-Value"]).to_der)
+      rescue StandardError => e
+        e.class
+      end
+    }.join(" ")
+  when "attribute-values"
+    asn1 = OpenSSL::ASN1
+    [nil, "text", 5, [nil], ["text"], [asn1::OctetString.new(nil)], [asn1::Null.new(nil), asn1::Boolean.new(true)]].map { |value|
+      outcome.call { x509::Attribute.new("extReq", asn1::Set.new(value)) }
+    }.join(" ")
+  when "nul-bytes"
+    factory = x509::ExtensionFactory.new
+    [outcome.call { OpenSSL::ASN1::ObjectId.new("CN\0CN").to_der },
+     outcome.call { factory.create_extension("subjectAltName\0CN", "DNS:example.test", false) },
+     outcome.call { factory.create_extension("subjectAltName", "DNS:example.test\0,DNS:www.example.test", false) }].join(" ")
   when "tempfile"
     files = Nginx::Var.new.files
     path = files + "/openssl-classes"

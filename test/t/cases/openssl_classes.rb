@@ -33,6 +33,11 @@ worker = http.get(base(18399) + '/worker')['body']
   'version' => '[0, "version must be >= 0!"]',
   # entries of the Array of Name.new that are no Array of Strings and a type
   'name-entries' => 'TypeError TypeError TypeError TypeError TypeError',
+  # the values of a Set that OpenSSL::X509::Attribute takes: an Array of objects of ASN1, a NULL among them
+  'attribute-values' => 'OpenSSL::ASN1::ASN1Error OpenSSL::ASN1::ASN1Error OpenSSL::ASN1::ASN1Error ' \
+                        'OpenSSL::ASN1::ASN1Error OpenSSL::ASN1::ASN1Error TypeError none',
+  # a NUL byte in the name of an object identifier, in that of an extension and in its value
+  'nul-bytes' => 'ArgumentError ArgumentError ArgumentError',
   # the file is a new one with its own text, and the other file is as it was, also after the GC
   'tempfile' => '[true, "text", "another file", true, false, 5]'
 }.each do |check, value|
@@ -57,6 +62,20 @@ requests = `ruby test/t/cases/_openssl_classes.rb`.split("\n")
 ].each_with_index do |line, i|
   t.assert('OpenSSL and Tempfile', line.split('=')[0]) do
     t.assert_equal line, requests[i]
+  end
+end
+
+# OctetString, UTF8String, IA5String, BitString and ObjectId take a String, UTCTime
+# and GeneralizedTime an Integer, and Set and Sequence an Array, whose Strings they
+# take as DER
+{
+  '' => 'TypeError ' * 9,
+  "X-Value: 1.2.3\r\n" => '0405312e322e33 0c05312e322e33 1605312e322e33 030600312e322e33 06022a03 ' + 'TypeError ' * 4,
+  "X-Value: 1.2.3\r\nX-Value: 1.2.3\r\n" => 'TypeError ' * 7 + '310a312e322e33312e322e33 300a312e322e33312e322e33'
+}.each do |headers, values|
+  t.assert('OpenSSL and Tempfile', "asn1-values with #{headers.split("\n").size} headers") do
+    status, response = tcp_client(18399, "GET /?asn1-values HTTP/1.0\r\n#{headers}\r\n")
+    t.assert_equal ['EOF', values.strip], [status, response.split("\r\n\r\n", 2)[1]]
   end
 end
 
