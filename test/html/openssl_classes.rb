@@ -38,6 +38,14 @@ value = begin
       object.__send__(:initialize)
       object.class
     }.join(" ")
+  when "version"
+    [0, -1].map { |n|
+      begin
+        x509::Request.new.__send__(:version=, n)
+      rescue x509::RequestError => e
+        e.message
+      end
+    }.inspect
   when "tempfile"
     files = Nginx::Var.new.files
     path = files + "/openssl-classes"

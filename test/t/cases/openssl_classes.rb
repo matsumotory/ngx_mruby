@@ -27,6 +27,8 @@ worker = http.get(base(18399) + '/worker')['body']
   'extension' => '30170603551d110410300e820c6578616d706c652e74657374',
   # an object that is made a second time
   'initialize' => 'OpenSSL::X509::Name OpenSSL::X509::Extension OpenSSL::X509::ExtensionFactory OpenSSL::PKey::PKey',
+  # the version of a certificate request: the number is what the method returns
+  'version' => '[0, "version must be >= 0!"]',
   # the file is a new one with its own text, and the other file is as it was, also after the GC
   'tempfile' => '[true, "text", "another file", true, false, 5]'
 }.each do |check, value|
