@@ -19,7 +19,8 @@
 # The upstream answers each request with the bytes of ANSWERS for its path, the
 # pieces of an Array one after the other, and closes the connection. For a
 # request of the FastCGI protocol, the body is sent END_AFTER seconds before
-# the record that ends the response. After a 101, it sends back what it reads.
+# the record that ends the response, which does not come for /fastcgi_cut. After
+# a 101, it sends back what it reads.
 # The paths of PARTS have a body that it sends in the ranges that are asked.
 
 require 'socket'
@@ -50,6 +51,12 @@ ANSWERS = {
   '/gzipped' => "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Encoding: gzip\r\nContent-Length: 29\r\n\r\n".b +
                 ['1f8b08000000000002ff2b2d282e294a4dcc550400f8969be709000000'].pack('H*'),
   '/fastcgi' => "Content-Type: text/html\r\nContent-Length: 9\r\n\r\nupstream!",
+  # nginx keeps this one in its cache; without an ETag, it would copy zero bytes
+  # from a null pointer there (UndefinedBehaviorSanitizer)
+  '/fastcgi_short' => "ETag: \"x\"\r\nContent-Length: 100\r\n\r\n0123456789",
+  '/fastcgi_cut' => "Content-Length: 100\r\n\r\n0123456789",
+  '/fastcgi_header' => "Content-Length: 9\r\n\r\n",
+  '/fastcgi_not_modified' => "Status: 304\r\nETag: \"x\"\r\nContent-Length: 9\r\n\r\n",
   # after the header, bytes that end a chunked body
   '/switch' => "HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: x\r\n\r\n0\r\n\r\n",
   '/switch_length' =>
@@ -116,8 +123,11 @@ end
 def answer_fastcgi(sock, head)
   # the records of the client end with an empty one of the type STDIN
   head << sock.readpartial(65_536) until head.end_with?("\x01\x05\0\x01\0\0\0\0".b)
-  out = ANSWERS.fetch(head[%r{REQUEST_PATH(/[a-z_]+)}, 1])
+  path = head[%r{REQUEST_PATH(/[a-z_]+)}, 1]
+  out = ANSWERS.fetch(path)
   sock.write([1, 6, 1, out.bytesize, 0, 0].pack('CCnnCC') + out)
+  return if path == '/fastcgi_cut'
+
   sleep END_AFTER
   sock.write([1, 6, 1, 0, 0, 0].pack('CCnnCC') + [1, 3, 1, 8, 0, 0].pack('CCnnCC') + "\0" * 8)
 end
