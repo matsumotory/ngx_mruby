@@ -1,9 +1,10 @@
 # The locations /redirect and /redirect/internal/dynamic/path of
 # example/nginx.conf: a client names one of the targets of the example, or a
-# page of /static/, and nothing else.
+# page of /static/, and nothing else. /vars and /headers answer with values of
+# the client, as plain text.
 # The nginx is that of test/t/cases/_example_conf.rb (port 18370).
 
-t = SimpleTest.new "ngx_mruby test: the redirects of example/nginx.conf"
+t = SimpleTest.new "ngx_mruby test: the locations of example/nginx.conf"
 
 r = {}
 `ruby test/t/cases/_example_conf.rb`.split("\n").each do |line|
@@ -14,7 +15,7 @@ puts r.inspect if r['error'] || r['sanitizer']
 
 DEFAULT = '301|http://www.yahoo.co.jp|'
 {
-  'redirect_path' => ['/redirect with the name of a path', '200||version => <br>h'],
+  'redirect_path' => ['/redirect with the name of a path', '200||version => '],
   'redirect_url' => ['/redirect with the name of a URL', '302|http://nginx.org/|'],
   'redirect_none' => ['/redirect without a name', DEFAULT],
   'redirect_other_name' => ['/redirect with a name that is not in the table', DEFAULT],
@@ -31,6 +32,17 @@ DEFAULT = '301|http://www.yahoo.co.jp|'
   'dynamic_encoded' => ['/redirect/internal/dynamic/path with an escaped character', '404||'],
 }.each do |key, (what, expected)|
   t.assert('example configuration', what) do
+    t.assert_equal expected, r[key]
+  end
+end
+
+{
+  'vars_uri' => ['/vars with markup in the path', '200|text/plain|uri => /vars/<b>x</b>'],
+  'vars_argument' => ['/vars with markup in an argument', '200|text/plain|version => %3Cb%3E'],
+  'vars_header' => ['/vars with markup in a header', '200|text/plain|user_agent => <b>x</b>'],
+  'headers' => ['/headers with markup in a header', '200|text/plain|headers: {"Host"=>"localhost", "X-Note"=>"<b>x</b>"}'],
+}.each do |key, (what, expected)|
+  t.assert('example configuration - values of the client as plain text', what) do
     t.assert_equal expected, r[key]
   end
 end
