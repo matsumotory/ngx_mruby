@@ -705,4 +705,48 @@ t.assert('response framing', 'a page in place of a response in parts') do
   t.assert_equal 'THE PAGE OF ANOTHER LOCATION!', body
 end
 
+# The Content-Range of each part has the length of the whole body.
+FRAMING_PARTS = '0123456789ABCDEFGHIJABCDE!'
+
+t.assert('response framing', 'parts of a body that keeps its length') do
+  ['/slice_parts/parts_length/25/25', '/slice_parts/unbuffered/parts_length/25/25'].each do |path|
+    line, fields, body = framing_first(t, 'GET', path)
+    t.assert_equal 'HTTP/1.1 200 OK', line
+    t.assert_equal FRAMING_PARTS.bytesize.to_s, fields['content-length']
+    t.assert_equal FRAMING_PARTS, body
+  end
+end
+
+# A body whose length is another one when nginx asks for the second part: the
+# parts are not those of one body, and the connection closes without a
+# response.
+['/slice_parts/parts_length/25/26', '/slice_parts/parts_length/25/75', '/slice_parts/parts_length/30/75',
+ '/slice_parts/unbuffered/parts_length/25/75', '/slice_parts/gzip/parts_length/25/75',
+ '/slice_parts/parts_length/75/25', '/slice_parts/parts_length/30/15', '/slice_parts/parts_length/30/10',
+ '/slice_parts/parts_length/25/none'].each do |path|
+  t.assert('response framing', "#{path}, parts of a body whose length changes") do
+    status, _ms, raw, _methods = framing_exchange(['GET', path, "Accept-Encoding: gzip\r\n"])
+    t.assert_true ['EOF', 'RESET'].include?(status), status
+    t.assert_equal '', raw
+    first = framing_next_through_front(t, path, "Accept-Encoding: gzip\r\n", 'GET', '', false)
+    t.assert_equal 'HTTP/1.1 502 Bad Gateway', first[0]
+  end
+end
+
+# The same when the first part comes from the cache: it has the length that
+# the body had when nginx stored it.
+t.assert('response framing', 'a first part from the cache, with the other parts of a longer body') do
+  ['/slice_parts/cached/parts_length/25/25', '/slice_parts/cached/parts_length/75/25'].each do |path|
+    line, _fields, body = framing_first(t, 'GET', path)
+    t.assert_equal 'HTTP/1.1 200 OK', line
+    t.assert_equal FRAMING_PARTS, body
+  end
+  status, _ms, raw, _methods = framing_exchange(['GET', '/slice_parts/cached/parts_length/75/75', ''])
+  t.assert_true ['EOF', 'RESET'].include?(status), status
+  t.assert_equal '', raw
+  line, _fields, body = framing_first(t, 'GET', '/slice_parts/cached/parts_length/25/25')
+  t.assert_equal 'HTTP/1.1 200 OK', line
+  t.assert_equal FRAMING_PARTS, body
+end
+
 t.report

@@ -71,6 +71,8 @@ def part(path, head)
   return [] if path == '/parts_none'
 
   first = head[/^Range: bytes=(\d+)-/i, 1].to_i
+  return part_of_length(path, first, head) if path.start_with?('/parts_length/')
+
   body = PARTS[first, 10]
   body = PARTS[first..-1] if path == (first == 0 ? '/parts_long_first' : '/parts_long_second')
   length = body.bytesize
@@ -87,6 +89,26 @@ def part(path, head)
   end
   ["HTTP/1.1 206 Partial Content\r\nX-Part: #{first}\r\nContent-Length: #{length}\r\n" \
    "Content-Range: bytes #{first}-#{first + 9}/#{PARTS.bytesize}\r\n\r\n#{body[0, 3]}", body[3..-1]]
+end
+
+# The answer to a request for a range of a body whose length is A when nginx asks
+# for the first part and B for the others, for the path /parts_length/A/B: the
+# body has got another length in between. With "none" as B, the other parts
+# have no Content-Range. Each part has the ETag that X-ETag names, if any. A
+# cache keeps the first part only.
+def part_of_length(path, first, head)
+  length = path.split('/')[first == 0 ? 2 : 3]
+  body = (PARTS * 3)[first...(length == 'none' ? first + 10 : [first + 10, length.to_i].min)].to_s
+  if body.empty?
+    return "HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */#{length}\r\nContent-Length: 0\r\n\r\n"
+  end
+
+  fields = "Content-Length: #{body.bytesize}\r\n"
+  fields += "Content-Range: bytes #{first}-#{first + body.bytesize - 1}/#{length}\r\n" unless length == 'none'
+  etag = head[/^X-ETag: ([^\r]+)/i, 1]
+  fields += "ETag: #{etag}\r\n" if etag
+  fields += "X-Accel-Expires: 0\r\n" if first > 0
+  "HTTP/1.1 206 Partial Content\r\n#{fields}\r\n#{body}"
 end
 
 # The answer to a request of the FastCGI protocol: a record with the response,
