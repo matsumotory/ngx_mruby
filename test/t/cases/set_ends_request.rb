@@ -1,7 +1,7 @@
 # An mruby_set handler that nginx does not wait for can end the request after its
-# wait, with a status or an exception. The client gets that result when no response
-# has started, wherever nginx is with the request, and nginx then answers the next
-# request.
+# wait, with a status, an exception or the text of Nginx.rputs. The client gets that
+# result when no response has started, wherever nginx is with the request, and nginx
+# then answers the next request.
 # The nginx is that of test/t/cases/_set_ends_request.rb (ports 18370 and 18371).
 
 t = SimpleTest.new "ngx_mruby test: an mruby_set handler that ends the request while nginx is elsewhere with it"
@@ -72,13 +72,45 @@ end
 [
   ['the first of two results counts', 'both', %w[upstream content_sub_request], '403 -', false],
   ['Nginx.redirect with a URL', 'redirect', %w[upstream], '302 -', false],
-  ['a status of 202, for which nginx has no response', 'no_output', %w[upstream], '500 -', true]
+  ['a status of 202, for which nginx has no response', 'no_output', %w[upstream], '500 -', true],
+  ['text and Nginx::HTTP_OK', 'output_ok', %w[upstream], '200 refused', false],
+  ['text and Nginx::HTTP_FORBIDDEN', 'output_status', %w[upstream], '403 -', false],
+  ['text before a subrequest', 'output_before', %w[upstream content_sleep], '200 refused', false],
+  ['text between and after two sleeps', 'output_between', %w[upstream content_sleep], '200 refused', false],
+  ['text of a handler before it', 'earlier_output', %w[upstream content_sleep], '200 refused', false]
 ].each do |name, key, where, first, last|
   t.assert("mruby_set ends the request - #{name}") do
     where.each do |place|
       connections.each_key do |connection|
         t.assert_equal "#{first}, #{nexts.call(connection, last)}", r["#{key}_#{place}_#{connection}"], "#{place} #{connection}"
       end
+    end
+  end
+end
+
+# Text is the response, with the status 200.
+{ 'output' => ['after a subrequest', places.keys],
+  'sleep_output' => ['after a sleep', %w[upstream limit_req access_sleep content_sub_request]] }.each do |key, (name, where)|
+  where.each do |place|
+    t.assert("mruby_set ends the request - text #{name}, while nginx waits #{places[place]}") do
+      connections.each do |connection, version|
+        last = place == 'request_body' || place == 'reading'
+        t.assert_equal "200 refused, #{nexts.call(connection, last)}", r["#{key}_#{place}_#{connection}"], version
+      end
+    end
+  end
+
+  # a filter has read a part of the body of the upstream, and holds the header back
+  t.assert("mruby_set ends the request - text #{name}, while a body filter reads the body of an upstream") do
+    connections.each do |connection, version|
+      t.assert_equal "closed, #{nexts.call(connection, true)}", r["#{key}_body_filter_#{connection}"], version
+    end
+  end
+
+  t.assert("mruby_set ends the request - text #{name}, while nginx sends the body of an upstream") do
+    connections.each do |connection, version|
+      cut = key == 'sleep_output' ? '200 part closed' : connection == 'http2' ? '200 closed' : 'closed'
+      t.assert_equal "#{cut}, #{nexts.call(connection, true)}", r["#{key}_parts_#{connection}"], version
     end
   end
 end
@@ -104,11 +136,10 @@ end
 [
   ['a value after a subrequest', 'value', %w[upstream request_body auth_request limit_req cache_lock], '200 upstream'],
   ['a value after a sleep', 'sleep_value', %w[upstream limit_req cache_lock], '200 upstream'],
-  ['output after a subrequest', 'output', %w[upstream], '200 upstream'],
-  ['output after a subrequest, with a status of 200', 'output_ok', %w[upstream], '200 upstream'],
-  ['output after a subrequest, when the location has answered', 'output', %w[answered], '200 answered'],
-  ['output after a sleep', 'sleep_output', %w[upstream], '200 upstream'],
-  ['output after a sleep, while nginx sends the body of an upstream', 'sleep_output', %w[parts], '200 part'],
+  ['text and Nginx::DECLINED', 'output_declined', %w[upstream], '200 upstream'],
+  ['text and Nginx::OK', 'output_and_ok', %w[upstream], '200 upstream'],
+  ['text after a subrequest, when the location has answered', 'output', %w[answered], '200 answered'],
+  ['text before a subrequest, when the location has answered', 'output_before', %w[answered], '200 answered'],
   # the status with which a handler of another location refused the request
   ['a value in the location of an error_page', 'value', %w[error_page_path error_page_named], '403 upstream'],
   ['a value in the location of an error_page that replaces the status', 'value', %w[error_page_replaced],
