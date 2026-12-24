@@ -3050,8 +3050,8 @@ in the install guide). v2 publishes neither. The files:
 
 | File | What it does |
 |---|---|
-| `dist/make_tarball.sh COMMIT VERSION OUT_DIR` | Makes `ngx_mruby-VERSION.tar.gz`: `git archive` of the commit, each third-party gem of `build_config.rb.lock` as a git repository that holds its locked commit in `mruby/build/repos/<build>/`, and the hiredis of mruby-redis at the tag and commit of its `mrbgem.rake` in `mruby/build/host/mrbgems/mruby-redis/`. mruby's build and the gem then find their checkouts and clone nothing. `bundled_sources.json` at the top lists the bundled sources with their repositories, commits, licenses and license files, and whether the modules contain them (`linked`). Needs git, ruby, GNU tar and access to GitHub |
-| `dist/vendored_sources.json` | The sources of other projects that are inside the tree of ngx_mruby or of a gem and that no lock records, with their commits and licenses: Prism, mruby-onig-regexp, Onigmo and others. `make_tarball.sh` adds them to `bundled_sources.json`. A change of such a source changes its entry: the script stops when a gem of another author in `mrbgems/` has no entry, and when an entry does not fit the tree |
+| `dist/make_tarball.sh COMMIT VERSION OUT_DIR` | Makes `ngx_mruby-VERSION.tar.gz`: `git archive` of the commit, each third-party gem of `build_config.rb.lock` as a git repository that holds its locked commit in `mruby/build/repos/<build>/`, and the hiredis of mruby-redis at the tag and commit of its `mrbgem.rake` in `mruby/build/host/mrbgems/mruby-redis/`. mruby's build and the gem then find their checkouts and clone nothing. `bundled_sources.json` at the top lists the bundled sources with their repositories, licenses and license files, their commits or versions where they are known, and whether the modules contain them (`linked`). Needs git, ruby, GNU tar and access to GitHub |
+| `dist/vendored_sources.json` | The sources of other projects that are inside the tree of ngx_mruby or of a gem and that no lock records, with their licenses and, where they are known, their commits: Prism, mruby-onig-regexp, Onigmo and others. `make_tarball.sh` adds them to `bundled_sources.json`. A change of such a source changes its entry: the script stops when a gem of another author in `mrbgems/` has no entry, and when an entry does not fit the tree |
 | `dist/Dockerfile` | Builds an image on an official nginx image (`NGINX_IMAGE`, Debian or Alpine) from a directory that holds the tarball. The builder stage installs the build requirements, gets the nginx source of the image's `NGINX_VERSION` (`dist/fetch_nginx.sh`, which checks its signature against the keys of the nginx developers), and runs `dist/build_modules.sh` with `RUN --network=none`, so a source that the tarball lacks fails the build |
 | `dist/build_modules.sh` | Configures nginx with the arguments of `nginx -V` of the image plus `--add-dynamic-module` for NDK and ngx_mruby, builds mruby as the release builds do (`-O3 -g`, no `MRB_GC_STRESS`) and runs `make modules` |
 | `dist/check_image.sh IMAGE VERSION` | The check of an image before it is pushed: `ldd` of both modules finds every library in the image, `/etc/nginx/nginx.conf` starts with the two `load_module` lines and `nginx -t` passes, and nginx started with a server of the script answers `Nginx.module_version` from `mruby_content_handler_code` and from a variable that `mruby_set_code` sets through NDK. `bundled_sources.json` in the image lists what the default build links into the modules, and the image has every license file that it names. The version is compared without its pre-release part, as `MODULE_VERSION` is written |
@@ -3166,7 +3166,9 @@ test/ci/changes_test.sh` for a change of `test/ci/`.
 What a pull request does not run (the tags that move, a tag whose release
 has no tarball, the check of the draft, and the comparison of
 `image_rebuilds.sh`) has tests of its own, which run the shell of those
-steps with fake `docker`, `gh` and `curl`. They need Ruby, bash 4 or newer,
+steps with fake `docker`, `gh` and `curl`. No CI job runs them: the author of
+a change of `images.yml`, `tarball.yml` or `image_rebuilds.sh` runs them
+before the pull request is marked ready. They need Ruby, bash 4 or newer,
 git and jq, so on macOS they run in a Linux container:
 
 ```sh

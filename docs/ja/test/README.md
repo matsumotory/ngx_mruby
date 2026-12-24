@@ -1237,8 +1237,8 @@ v3系のリリースは、GHCRにイメージを公開し、ソースのtarball�
 
 | ファイル | 役割 |
 |---|---|
-| `dist/make_tarball.sh COMMIT VERSION OUT_DIR` | `ngx_mruby-VERSION.tar.gz`を作る。中身は、コミットの`git archive`、`build_config.rb.lock`のサードパーティのgem、mruby-redisのhiredisである。gemは、ロックのコミットだけを持つgitのリポジトリとして`mruby/build/repos/<build>/`に置く。hiredisは、`mrbgem.rake`が示すタグとコミットで`mruby/build/host/mrbgems/mruby-redis/`に置く。mrubyのビルドとgemはそのチェックアウトを見つけ、何もcloneしない。最上位の`bundled_sources.json`が、同梱したソースをリポジトリ、コミット、ライセンス、ライセンスのファイルとともに挙げる。`linked`は、モジュールがそのソースを含むかどうかを示す。git、ruby、GNU tar、GitHubへのアクセスが要る |
-| `dist/vendored_sources.json` | ngx_mrubyのツリーかgemの中にあるほかのプロジェクトのソースのうち、ロックに載らないもの(Prism、mruby-onig-regexp、Onigmoなど)の一覧。それぞれのコミットとライセンスを書く。`make_tarball.sh`が、これを`bundled_sources.json`に加える。取り込んだソースを変えるときは、この一覧の項目も変える。`mrbgems/`にあるほかの作者のgemの項目が無いときと、項目がツリーと合わないときは、`make_tarball.sh`が止まる |
+| `dist/make_tarball.sh COMMIT VERSION OUT_DIR` | `ngx_mruby-VERSION.tar.gz`を作る。中身は、コミットの`git archive`、`build_config.rb.lock`のサードパーティのgem、mruby-redisのhiredisである。gemは、ロックのコミットだけを持つgitのリポジトリとして`mruby/build/repos/<build>/`に置く。hiredisは、`mrbgem.rake`が示すタグとコミットで`mruby/build/host/mrbgems/mruby-redis/`に置く。mrubyのビルドとgemはそのチェックアウトを見つけ、何もcloneしない。最上位の`bundled_sources.json`が、同梱したソースを、リポジトリ、ライセンス、ライセンスのファイルとともに挙げる。コミットかバージョンも、分かるものには書く。`linked`は、モジュールがそのソースを含むかどうかを示す。git、ruby、GNU tar、GitHubへのアクセスが要る |
+| `dist/vendored_sources.json` | ngx_mrubyのツリーかgemの中にあるほかのプロジェクトのソースのうち、ロックに載らないもの(Prism、mruby-onig-regexp、Onigmoなど)の一覧。それぞれのライセンスと、分かるものはコミットを書く。`make_tarball.sh`が、これを`bundled_sources.json`に加える。取り込んだソースを変えるときは、この一覧の項目も変える。`mrbgems/`にあるほかの作者のgemの項目が無いときと、項目がツリーと合わないときは、`make_tarball.sh`が止まる |
 | `dist/Dockerfile` | tarballを置いたディレクトリから、公式のnginxイメージ(`NGINX_IMAGE`。DebianかAlpine)をベースにしたイメージをビルドする。builderのステージは、ビルドに要るパッケージを入れ、イメージの`NGINX_VERSION`のnginxのソースを取得する。取得は`dist/fetch_nginx.sh`が行い、nginxの開発者の鍵で署名を確かめる。その後、`RUN --network=none`で`dist/build_modules.sh`を動かすので、tarballに含まれないソースをビルドが必要とすると、ビルドが失敗する |
 | `dist/build_modules.sh` | イメージの`nginx -V`の引数に、NDKとngx_mrubyの`--add-dynamic-module`を加えてnginxをconfigureする。mrubyはリリースのビルドと同じく`-O3 -g`でビルドし、`MRB_GC_STRESS`は付けない。最後に`make modules`を流す |
 | `dist/check_image.sh IMAGE VERSION` | pushする前のイメージの検査。両方のモジュールの`ldd`が、すべてのライブラリをイメージの中で見つけること。`/etc/nginx/nginx.conf`が2つの`load_module`の行で始まり、`nginx -t`が通ること。スクリプトが書いた`server`の設定でnginxを起動し、2つの応答が`Nginx.module_version`を返すこと。1つは`mruby_content_handler_code`の応答で、もう1つは、NDKを通して`mruby_set_code`が設定した変数を返す応答である。イメージの`bundled_sources.json`に、既定のビルドがモジュールにリンクするソースが載っていること。そこに書かれたライセンスのファイルが、すべてイメージにあること。バージョンは、`MODULE_VERSION`と同じく、pre-releaseの部分を除いて比べる |
@@ -1268,7 +1268,7 @@ done
 
 Apple siliconでは、これが`arm64`のセルです。`amd64`のセルは、`--platform linux/amd64`を付けると、エミュレーションで同じようにビルドできます。ただし遅くなります。PRの実行は、8つのセルをすべてそれぞれのrunnerでビルドします。zizmorは[ワークフローの静的解析](#ワークフローの静的解析)のとおりに流し、`test/ci/`を変えたときは`sh test/ci/changes_test.sh`も流します。
 
-PRの実行で動かない部分には、専用のテストがあります。対象は、新しいリリースで指すイメージが変わるタグ、tarballの無いリリースのタグ、Draftの確認、`image_rebuilds.sh`の比較です。テストは、偽の`docker`、`gh`、`curl`を使って、ワークフローのステップのシェルをそのまま動かします。Ruby、bash 4以降、git、jqが要るので、macOSではLinuxのコンテナで流します。
+PRの実行で動かない部分には、専用のテストがあります。対象は、新しいリリースで指すイメージが変わるタグ、tarballの無いリリースのタグ、Draftの確認、`image_rebuilds.sh`の比較です。テストは、偽の`docker`、`gh`、`curl`を使って、ワークフローのステップのシェルをそのまま動かします。CIのジョブは、このテストを流しません。`images.yml`、`tarball.yml`、`image_rebuilds.sh`を変えるPRの作者が、PRをreadyにする前に流します。Ruby、bash 4以降、git、jqが要るので、macOSではLinuxのコンテナで流します。
 
 ```sh
 ruby .github/scripts/test_release_workflows.rb

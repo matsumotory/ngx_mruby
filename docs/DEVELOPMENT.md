@@ -515,10 +515,10 @@ that the build of mruby-compiler reads (`src/`, `include/`, `config.yml`,
 `templates/template.rb` with the templates of the files that it renders,
 and `LICENSE.md`), stages them, and stops unless each staged file is the
 same blob as in that commit. Put the commit of ruby/prism in the commit
-message, and in the entry of Prism in
-[dist/vendored_sources.json](../dist/vendored_sources.json), with its
-version (`PRISM_VERSION` in `include/prism/version.h`), in the commit after
-it. To vendor another commit of ruby/prism, give it as the argument
+message. In the next commit, write the same commit and its version
+(`PRISM_VERSION` in `include/prism/version.h`) into the entry of Prism in
+[dist/vendored_sources.json](../dist/vendored_sources.json). To vendor
+another commit of ruby/prism, give it as the argument
 (`sh vendor-mruby-prism COMMIT`).
 
 At the next `update-mruby-subtree`, this repository has files where the

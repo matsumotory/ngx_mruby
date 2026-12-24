@@ -828,10 +828,10 @@ go-ahead: the module in the images is the one of the release that was
 already published (decision 3). It starts nothing when no v3 tag has
 `images.yml`, for a tag while a run of `images.yml` on it has not finished
 (the run of the tag's push among them), and when every image is built on
-the current base. It fails and starts nothing when the newest run of
-`images.yml` on one of the two tags failed, was cancelled or timed out,
-and when a read of Docker Hub, GHCR or the GitHub API fails or does not
-give a digest.
+the current base and every tag that moves names the image of its cell. It
+fails and starts nothing when the newest run of `images.yml` on one of the
+two tags failed, was cancelled or timed out, and when a read of Docker Hub,
+GHCR or the GitHub API fails or does not give a digest.
 
 What this asks of the session that publishes a release, and of the sessions
 after it:

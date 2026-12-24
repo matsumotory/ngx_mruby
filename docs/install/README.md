@@ -82,9 +82,10 @@ source as below.
 `/usr/share/doc/ngx_mruby/` of the image lists what the modules have
 compiled in (the entries of `bundled_sources.json` with `"linked": true`:
 mruby, Prism, NDK, the third-party mrbgems, Onigmo, hiredis and others, with
-their repositories and commits) and holds their license files. Each image has a provenance attestation, which names the workflow
-run, the commit of the release and this repository, and an SPDX SBOM. To
-check them with the GitHub CLI:
+their repositories, and their commits or versions where they are known) and
+holds their license files. Each image has a provenance attestation, which
+names the workflow run, the commit of the release and this repository, and
+an SPDX SBOM. To check them with the GitHub CLI:
 
 ```sh
 gh attestation verify oci://ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.4-nginx1.31.11 \
@@ -162,8 +163,8 @@ holds the tree of the release with the third-party mrbgems at the commits
 of `build_config.rb.lock` and the hiredis that mruby-redis builds, so the
 build of the tarball downloads nothing from GitHub. `bundled_sources.json`
 at its top lists them, and the sources of other projects inside the tree,
-with their repositories, commits and licenses.
-Check the tarball before you build it:
+with their repositories and licenses, and their commits or versions where
+they are known. Check the tarball before you build it:
 
 ```sh
 gh release download v3.0.0-rc.4 -R matsumotory/ngx_mruby -p 'ngx_mruby-*.tar.gz'
