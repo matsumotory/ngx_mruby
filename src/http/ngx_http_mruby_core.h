@@ -155,6 +155,10 @@ typedef struct ngx_http_mruby_ctx_t {
   // it, until nginx has finalized that subrequest
   // (ngx_mrb_async_status_event_handler)
   ngx_int_t async_ended_status;
+  // set when an mruby_set handler that nginx did not wait for has ended the
+  // request (ngx_mrb_async_end_request): what the handlers of this context
+  // still wait for does not resume them
+  unsigned async_request_ended : 1;
   // the write event handler of the request while
   // ngx_mrb_async_http_next_subrequest is in its place
   ngx_http_event_handler_pt async_write_event_handler;

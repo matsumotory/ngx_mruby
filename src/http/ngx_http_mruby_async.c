@@ -82,6 +82,8 @@ typedef struct {
   // the fiber is that of an mruby_set handler that nginx does not wait for
   // (ngx_mrb_fiber_holds_request)
   ngx_flag_t detached;
+  // the status before the handler ran: that of an earlier handler, or 0
+  ngx_uint_t first_status;
   // where the value of the code goes when the fiber ends, and the variable of
   // an mruby_set handler, which gets it after a sleep
   mrb_value *result;
@@ -227,10 +229,14 @@ static void ngx_mrb_fiber_cleanup(void *data)
  * has ended, and is treated in the same way. A handler that rescues the
  * exception goes on, and can wait for another timer or subrequest: then only
  * that timer or subrequest resumes it.
+ * When an mruby_set handler has ended the request (ngx_mrb_async_end_request),
+ * the handlers that still wait have ended with it.
  */
 static ngx_flag_t ngx_mrb_fiber_ended(ngx_mrb_reentrant_t *re)
 {
-  return ((ngx_mrb_fiber_t *)re->fiber)->slot == NGX_MRB_GC_ROOTS_NONE;
+  ngx_mrb_fiber_t *f = (ngx_mrb_fiber_t *)re->fiber;
+
+  return f->slot == NGX_MRB_GC_ROOTS_NONE || f->ctx->async_request_ended;
 }
 
 static ngx_flag_t ngx_mrb_fiber_waits_for(ngx_mrb_reentrant_t *re)
@@ -353,6 +359,7 @@ mrb_value ngx_mrb_start_fiber(ngx_http_request_t *r, mrb_state *mrb, struct RPro
   f->phase_handler = NGX_CONF_UNSET;
   f->ctx = ctx;
   f->result = result;
+  f->first_status = r->headers_out.status;
   if (kind == NGX_HTTP_MRUBY_HANDLER_SET) {
     f->set_var_target = ctx->set_var_target;
   }
@@ -685,9 +692,21 @@ static void ngx_mrb_async_phases_event_handler(ngx_http_request_t *r)
 static void ngx_mrb_async_status_event_handler(ngx_http_request_t *r)
 {
   ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
+  ngx_event_t *wev = r->connection->write;
 
-  if (ngx_mrb_async_waits_for_subrequests(r)) {
+  // nginx calls this again at the end of the subrequest, and when a thread has
+  // read the file of a response in its cache
+  if (ngx_mrb_async_waits_for_subrequests(r) || r->aio) {
     return;
+  }
+
+  // limit_req and auth_delay hold the request back with this mark until their
+  // timer clears it, and nginx writes nothing to the client as long as it is set
+  if (r == r->main && !r->header_sent && wev->delayed) {
+    wev->delayed = 0;
+    if (wev->timer_set) {
+      ngx_del_timer(wev);
+    }
   }
   ngx_http_finalize_request(r, ctx != NULL ? ctx->async_ended_status : NGX_OK);
 }
@@ -706,6 +725,132 @@ static void ngx_mrb_async_redirect_event_handler(ngx_http_request_t *r)
   }
   ngx_mrb_internal_redirect(r, ctx, ctx->redirect);
   ngx_http_finalize_request(r, NGX_DONE);
+}
+
+/*
+ * Whether a response to the request r has started, so that no other one takes
+ * its place: its header is out, or an output filter holds the header back while
+ * it reads the body, as mruby_output_body_filter does, and would put the body of
+ * the other one behind what it has. nginx sends no error page either once it has
+ * the header of an upstream (ngx_http_upstream_finalize_request).
+ */
+static ngx_flag_t ngx_mrb_async_response_started(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx)
+{
+  ngx_http_upstream_t *u = r->upstream;
+
+  return r->header_sent || (u != NULL && u->cleanup != NULL && u->header_sent) ||
+         ctx->phase == NGX_HTTP_MRUBY_FILTER_READ;
+}
+
+/*
+ * The result with which an mruby_set handler that nginx does not wait for ends
+ * the request r, by the status that it has set: that status when nginx answers
+ * for it, 500 for another one below 300, as from a content handler without
+ * output, and NGX_ERROR for a value of nginx such as Nginx::ERROR. NGX_DECLINED
+ * says that the request goes on: without a status, for Nginx::DECLINED, and for
+ * a 200, which is that of the output of the handler.
+ */
+static ngx_int_t ngx_mrb_async_detached_status(ngx_http_request_t *r)
+{
+  ngx_int_t status = (ngx_int_t)r->headers_out.status;
+
+  if (status < 0) {
+    return status == NGX_DECLINED ? NGX_DECLINED : NGX_ERROR;
+  }
+  if (status < NGX_HTTP_CONTINUE || status == NGX_HTTP_OK) {
+    return NGX_DECLINED;
+  }
+  if (status >= NGX_HTTP_SPECIAL_RESPONSE || status == NGX_HTTP_CREATED || status == NGX_HTTP_NO_CONTENT) {
+    return status;
+  }
+
+  ngx_log_error(NGX_LOG_ERR, r->connection->log, 0,
+                "%s ERROR %s:%d: nginx has no response for the status %i of an mruby_set handler, return 500",
+                MODULE_NAME, __func__, __LINE__, status);
+  return NGX_HTTP_INTERNAL_SERVER_ERROR;
+}
+
+/*
+ * Stops what nginx does for the request r elsewhere, before
+ * ngx_mrb_async_end_request ends the request:
+ * - The upstream. It holds the only reference to the request, and nginx drops
+ *   that when it closes the connection with the upstream, in the cleanup of the
+ *   request at the latest. ngx_http_finalize_request drops one as well. So this
+ *   takes one more and calls the cleanup, as ngx_http_upstream_create does for a
+ *   request that goes to a second upstream.
+ * - The wait for the lock of a cache (proxy_cache_lock), which keeps nginx from
+ *   freeing the request.
+ * - The reading of the body, at whose end nginx would connect to the upstream.
+ *   The connection closes after the response then.
+ */
+static void ngx_mrb_async_stop_request(ngx_http_request_t *r)
+{
+  ngx_http_upstream_t *u = r->upstream;
+  ngx_http_request_body_t *rb = r->request_body;
+
+  if (u != NULL && u->cleanup != NULL) {
+    r->main->count++;
+    (*u->cleanup)(r);
+  }
+
+#if (NGX_HTTP_CACHE)
+  if (r->cache != NULL && r->cache->waiting) {
+    if (r->cache->wait_event.timer_set) {
+      ngx_del_timer(&r->cache->wait_event);
+    }
+    r->cache->waiting = 0;
+    r->main->blocked--;
+  }
+#endif
+
+  if (r == r->main && rb != NULL && rb->rest > 0) {
+    rb->post_handler = ngx_http_request_empty_handler;
+    r->read_event_handler = ngx_http_block_reading;
+    if (r->connection->read->timer_set) {
+      ngx_del_timer(r->connection->read);
+    }
+    r->keepalive = 0;
+    r->lingering_close = 1;
+  }
+}
+
+/*
+ * Ends the request r with the result rc of an mruby_set handler that nginx did
+ * not wait for (ngx_mrb_async_detached_status), or with the 500 of its
+ * exception. nginx is elsewhere with the request, and can wait there for an
+ * upstream, for example, or for a handler of a later phase. That handler does
+ * not run any more: its end would take the place of the result.
+ *
+ * ngx_mrb_async_status_event_handler makes the response: here after a sleep, and
+ * otherwise when nginx has finalized the subrequest that resumed the handler.
+ * When another response has started, nginx closes the connection instead.
+ */
+static void ngx_mrb_async_end_request(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, ngx_mrb_fiber_t *f,
+                                      ngx_int_t rc, ngx_flag_t after_sleep)
+{
+  ngx_flag_t started = ngx_mrb_async_response_started(r, ctx);
+
+  r->headers_out.status = NGX_HTTP_INTERNAL_SERVER_ERROR;
+  ctx->async_request_ended = 1;
+  f->ctx->async_request_ended = 1;
+
+  ngx_mrb_async_stop_request(r);
+
+  if (started) {
+    ngx_http_finalize_request(r, NGX_ERROR);
+    return;
+  }
+
+  // the output of a handler that has not ended
+  if (ctx->rputs_chain != NULL) {
+    ngx_mrb_rputs_chain_uncount(r, ctx->rputs_chain);
+    ctx->rputs_chain = NULL;
+  }
+  ctx->async_ended_status = rc;
+  r->write_event_handler = ngx_mrb_async_status_event_handler;
+  if (after_sleep) {
+    ngx_mrb_async_status_event_handler(r);
+  }
 }
 
 static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_t *ctx)
@@ -736,7 +881,9 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
     f->detached = !holds && kind == NGX_HTTP_MRUBY_HANDLER_SET;
     ngx_mrb_push_request(re->r);
     status = re->r->headers_out.status;
-    re->r->headers_out.status = re->fiber_prev_status;
+    // An mruby_set handler that nginx does not wait for ends the request with a
+    // status of its own only.
+    re->r->headers_out.status = f->detached && re->fiber_prev_status == f->first_status ? 0 : re->fiber_prev_status;
 
     // The wait is over: the handlers of the later phases, which can run
     // below, wait through the write event handler of the phases. The end of
@@ -767,6 +914,9 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
       // The handler waits for another sleep or for a subrequest.
       if (ignored && f->armed != armed) {
         ngx_mrb_async_ignore_events(re->r, f);
+      }
+      if (!holds) {
+        re->r->headers_out.status = status;
       }
       mrb_gc_arena_restore(re->mrb, ai);
       ngx_mrb_push_request(prev_r);
@@ -842,21 +992,23 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
     // leaves the status as it is, too. The callers finalize nothing for
     // NGX_DECLINED.
     if (!holds) {
-      if (rc == NGX_OK && re->r->headers_out.status >= 100 && re->r->headers_out.status != NGX_HTTP_OK) {
-        rc = re->r->headers_out.status;
+      mrb_gc_arena_restore(re->mrb, ai);
+      ngx_mrb_push_request(prev_r);
+      if (rc == NGX_OK) {
+        rc = f->detached ? ngx_mrb_async_detached_status(re->r) : NGX_DECLINED;
       }
-      if (rc == NGX_OK || rc == NGX_DECLINED || !f->detached || re->r->done) {
+      if (rc == NGX_DECLINED || !f->detached || re->r->done) {
         re->r->headers_out.status = status;
-        mrb_gc_arena_restore(re->mrb, ai);
-        ngx_mrb_push_request(prev_r);
-        return NGX_DECLINED;
+      } else {
+        ngx_mrb_async_end_request(re->r, ctx, f, rc, re->sr == NULL);
       }
+      return NGX_DECLINED;
     }
 
     // ngx_mrb_finalize_rputs would replace a 500 set above with the status
     // the handler had set before it failed; the response for that 500 does
     // not contain the output of the handler
-    if (holds && rc == NGX_OK) {
+    if (rc == NGX_OK) {
       rc = ngx_mrb_finalize_rputs(re->r, ctx, kind);
     } else if (ctx->rputs_chain != NULL) {
       ngx_mrb_rputs_chain_uncount(re->r, ctx->rputs_chain);
@@ -1210,7 +1362,7 @@ static void ngx_mrb_async_http_keep_next_subrequest(ngx_http_request_t *r)
   ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
   ngx_mrb_fiber_t *f;
 
-  if (ctx == NULL || ctx->fiber_proc == NULL || r->background) {
+  if (ctx == NULL || ctx->fiber_proc == NULL || ctx->async_request_ended || r->background) {
     return;
   }
 
@@ -1403,10 +1555,9 @@ static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, voi
   }
   // nginx answers for these statuses (ngx_http_finalize_request), with the
   // location of an error_page, for example, whose handlers can wait: that is
-  // left to after this subrequest too. An mruby_set handler that nginx does not
-  // wait for ends the request here: a handler of a later phase can wait then.
-  if ((rc >= NGX_HTTP_SPECIAL_RESPONSE || rc == NGX_HTTP_CREATED || rc == NGX_HTTP_NO_CONTENT) && !detached &&
-      !re->r->header_sent) {
+  // left to after this subrequest too, as the end of an mruby_set handler that
+  // nginx does not wait for is (ngx_mrb_async_end_request).
+  if ((rc >= NGX_HTTP_SPECIAL_RESPONSE || rc == NGX_HTTP_CREATED || rc == NGX_HTTP_NO_CONTENT) && !re->r->header_sent) {
     ctx->async_ended_status = rc;
     re->r->write_event_handler = ngx_mrb_async_status_event_handler;
     return NGX_DONE;
