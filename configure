@@ -3736,6 +3736,7 @@ if test "X$NGX_OPENSSL_SRC" != X ; then
       $as_echo "nginx and the dynamic module will look for shared libraries in $NGX_OPENSSL_INSTALL_DIR/lib first, and OpenSSL reads $NGX_OPENSSL_INSTALL_DIR/ssl/openssl.cnf: keep the source tree, and let only root write to it" >&2
   else
       NGX_LIBS="$NGX_OPENSSL_INSTALL_DIR/lib/libssl.a $NGX_OPENSSL_INSTALL_DIR/lib/libcrypto.a"
+      $as_echo "without the SSL modules of nginx, OpenSSL 3.x reads $NGX_OPENSSL_INSTALL_DIR/ssl/openssl.cnf when nginx runs: let only root write to the source tree, or add --with-openssl-opt=no-autoload-config" >&2
   fi
 
   # * 3.x tar ball
