@@ -49,8 +49,9 @@ worker = http.get(base(18399) + '/worker')['body']
   'asn1-arguments' => 'TypeError ' + 'OpenSSL::ASN1::ASN1Error ' * 5 + 'TypeError ' + 'OpenSSL::ASN1::ASN1Error ' * 2 + 'none',
   # the name that OpenSSL has for the type of an attribute
   'attribute-oid' => '["extReq", nil]',
-  # the factory keeps the certificate that it was made with
+  # the factory keeps the certificate that it was made with, and reads it for each extension
   'factory-variables' => 'true',
+  'again-certificate' => '[false, true]',
   # the file is a new one with its own text, and the other file is as it was, also after the GC
   'tempfile' => '[true, "text", "another file", true, false, 5]'
 }.each do |check, value|

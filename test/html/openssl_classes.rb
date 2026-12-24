@@ -209,6 +209,16 @@ value = begin
     end
     factory.instance_variable_set(:@config, config)
     hex.call(factory.create_extension("subjectAltName", "DNS:example.test", false).to_der)
+  # the certificate of a factory is initialized again between two extensions, which name its issuer
+  when "again-certificate"
+    read = lambda { |file| File.open(Nginx::Var.new.files + "/../html/" + file) { |f| f.read } }
+    identifier = lambda { |factory| hex.call(factory.create_extension("authorityKeyIdentifier", "issuer:always", false).to_der) }
+    certificate = x509::Certificate.new(read.call("localhost.crt"))
+    factory = x509::ExtensionFactory.new(certificate)
+    first = identifier.call(factory)
+    certificate.__send__(:initialize, read.call("dummy.crt"))
+    second = identifier.call(factory)
+    [first == second, second == identifier.call(x509::ExtensionFactory.new(x509::Certificate.new(read.call("dummy.crt"))))].inspect
   when "attribute-oid"
     ["extReq", "1.2.3.4"].map { |oid| x509::Attribute.new(oid, OpenSSL::ASN1::Set.new([])).oid }.inspect
   when "factory-variables"
