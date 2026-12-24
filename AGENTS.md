@@ -1649,8 +1649,13 @@ npm run preview           # serves dist/ at http://localhost:4321/
   `npm run check:ci`, which builds `/v2/` from `origin/master`, and
   `site.yml` on the push to `next`, before it deploys.
 - `site/package.json` and `site/package-lock.json` pin exact versions:
-  change them with `npm install --save-exact <package>@<version>` and
-  commit both. Nothing that the build generates is committed:
+  change them with `npm install --save-exact <package>@<version>` (a package
+  that only the lock names with `npm update <package>`) and commit both.
+  Run `npm audit` then: the alerts of GitHub read only the default branch,
+  which has no `site/`. `overrides` in `package.json` gives svgo 4.1.0, a
+  dependency of Astro, the fixed css-select and css-what that it does not
+  ask for itself; remove it when Astro takes a release of svgo that does.
+  Nothing that the build generates is committed:
   `site/.gitignore` ignores it, and `test/forbidden_paths.txt` fails a
   forced add of `site/dist/`, `site/build-screenshots/`,
   `site/generated/` or `site/.astro/`.
