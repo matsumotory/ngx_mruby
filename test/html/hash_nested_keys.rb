@@ -31,7 +31,8 @@ begin
   parts.each { |a, b| same = same.map { |s| s + a } + same.map { |s| s + b } }
   others = (0...same.size).map { |i| i.to_s.rjust(same[0].size, '0') }
   result = [same, others].map do |names|
-    hash_nested_measure.call(names.map(&make), names.map(&make)).join(',')
+    # The shortest of three runs, so that a busy machine does not count.
+    (0...3).map { hash_nested_measure.call(names.map(&make), names.map(&make)) }.min_by { |r| r[2] }.join(',')
   end
 ensure
   GC.enable

@@ -20,7 +20,10 @@ begin
   parts = [['H8aa', 'l9On'], ['q2aa', 'mCCn']] + [['p2aa', 'lCCn']] * 9
   parts.each { |a, b| same = same.map { |s| s + a } + same.map { |s| s + b } }
   others = (0...same.size).map { |i| i.to_s.ljust(same[0].size, 'n') }
-  result = [others, same].map { |names| symbol_group_measure.call(names).join(',') }
+  result = [others, same].map do |names|
+    # The shortest of three runs, so that a busy machine does not count.
+    (0...3).map { symbol_group_measure.call(names) }.min_by { |r| r[1] }.join(',')
+  end
 ensure
   GC.enable
 end
