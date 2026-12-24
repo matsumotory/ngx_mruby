@@ -738,13 +738,25 @@ languages, Ruby among them, and to C and C++ analyzed without a build
 
 `.github/workflows/gem-heads.yml` runs `test/gem_heads.sh` every Monday, on
 "Run workflow", and on ready pull requests that change `build_config.rb`,
-the script or the workflow. For each `conf.gem github:` line of
-`build_config.rb`, it reports the head of the branch that a build clones
-(the line's `branch:`, or `master`, mruby's default when the line has
-none), whether the gem's default branch is another branch, whether the
-repository was renamed or archived, and whether the head moved since the
-previous report. The `conf.gem mgem:` line (`mruby-secure-random`) is not
-checked: mruby resolves it through the mgem-list repository.
+the script or the workflow. For each GitHub repository that a
+build clones, it reports the head of the branch that the build takes,
+whether the default branch is another branch, whether the repository was
+renamed or archived, and whether the head moved since the previous report.
+The repositories are:
+
+- the gem of each `conf.gem github:` line of `build_config.rb`, at the line's
+  `branch:`, or at `master`, mruby's default when the line has none. mruby's
+  build takes the directory of `mrbgems/` with the same name in the place of
+  some of them (`mrbgems/v2-build.rb`), which the report notes;
+- the gems that these gems, and those of `mrbgems/`, depend on, such as
+  `mruby-pointer` of `mruby-redis` and `mruby-stringio` of `rack-based-api`,
+  and `mruby/mgem-list`, which has the repository of a dependency that names
+  none;
+- `symisc/vedis`, the library that `mruby-vedis` clones without naming a
+  commit. hiredis is not in the report, because `mruby-redis` checks its
+  commit.
+
+The script reads each `mrbgem.rake` as text, and does not run it.
 
 The previous report is the artifact `gem-heads` of the newest successful
 scheduled or manual run of the workflow on `master`; artifacts are kept for
