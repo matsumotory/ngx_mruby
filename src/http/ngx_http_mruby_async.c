@@ -871,6 +871,12 @@ static void ngx_mrb_async_end_request(ngx_http_request_t *r, ngx_http_mruby_ctx_
   ngx_mrb_async_stop_request(r);
 
   if (started) {
+    // A post_action runs before nginx closes the connection, and nginx would keep
+    // the connection after it, or wait for the body that a filter still reads.
+    r->main->keepalive = 0;
+    if (ctx->phase == NGX_HTTP_MRUBY_FILTER_READ) {
+      r->connection->buffered &= ~0x08;
+    }
     ngx_http_finalize_request(r, NGX_ERROR);
     return;
   }
