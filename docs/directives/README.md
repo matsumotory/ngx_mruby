@@ -185,6 +185,11 @@ Phase:   initialize worker process
 After initializing nginx master process, it creates worker processes.
 'mruby_init_worker' and 'mruby_init_worker_code' are called when worker processes are created.
 
+An exception that the code does not rescue ends the worker, and nginx does not start that worker again: `error.log` says `exited with fatal code 2 and cannot be respawned`, and nginx answers no request once every worker has ended this way.
+`nginx -t` does not run the code, so it does not find the exception.
+Rescue the errors of calls that can fail, such as a connection to Redis, and connect again in the handler that needs the connection.
+The same applies to `mruby_stream_init_worker` and `mruby_stream_init_worker_code`.
+
 The code runs outside any request.
 `Nginx.log` writes to nginx's error log here (since 2.7.1; 2.7.0 raised a `RuntimeError`).
 Request-scoped methods such as `Nginx::Request`, `Nginx::Var` and `Nginx.rputs` raise a `RuntimeError` here (since 2.7.1; in 2.7.0 they crashed the worker).
@@ -322,6 +327,9 @@ Phase:   NGX_HTTP_ACCESS_PHASE
 
 'mruby_access_handler' and 'mruby_access_handler_code' are basically for authentication and authorization.
 
+nginx skips the access phase in a subrequest, which `Nginx::Async::HTTP.sub_request`, an SSI include and `auth_request` create: neither these handlers nor `allow`, `deny` and `auth_basic` run there.
+A location that they protect answers a subrequest without the check, so do not let client input choose the location of a subrequest.
+
 ## mruby_content_handler and mruby_content_handler_code
 
 ```
@@ -421,9 +429,15 @@ Phase:
 
 The filters are used for processing a response. The header filters are for HTTP header, the body filters are for HTTP body.
 
+A filter runs only at the level of its directive: one in a `server` block does not run for the responses of its locations, and one in a location does not run for a nested location or for an `if` block that matches.
+Give the filter in each location that needs it.
+
 A body filter reads the response body with `Nginx::Filter#body` and can replace it with `Nginx::Filter#body=` (or `#output`).
 The response then has exactly that body, and `Content-Length` is its length.
 Since 2.7.1 this also holds when the body was written with `Nginx.rputs` or `Nginx.echo`; in 2.7.0 such a response kept the length that `Nginx.rputs` had produced, so a replacement body of another length was cut or padded.
+
+A response whose length nginx does not know when it sends the header, such as a chunked response of an upstream or one that ends when the upstream closes the connection, reaches the client without running the body filter, and `error.log` gets `body filter don't support chunked response` at the `notice` level.
+Do not rely on a body filter to hide a value in such a response.
 
 In a location that a subrequest runs, such as one that an SSI page includes with `<!--# include virtual=... -->`, the body filter works on the body of the subrequest, and the parent response goes on after it with the rest of the page.
 When the page includes more than one location, nginx sends the body of each include in the order of the page, after the includes before it.
@@ -475,15 +489,17 @@ Phase:   initialize master process
 ```
 
 Activates the cache for connections to upstream servers.
-It's same as ngx_http_upstream_module's [keepalive](http://nginx.org/en/docs/http/ngx_http_upstream_module.html#keepalive).
+It works as ngx_http_upstream_module's [keepalive](https://nginx.org/en/docs/http/ngx_http_upstream_module.html#keepalive) without the parameter `local`, but `keepalive_requests`, `keepalive_time` and `keepalive_timeout` do not apply to its connections.
+
+All locations that use the `upstream {}` block share the cache, and a request takes any cached connection to the address of its server, also one that another location opened with other settings of `proxy_ssl_verify`, `proxy_ssl_certificate`, `proxy_ssl_name` or `proxy_http_version`.
+Give locations whose settings differ an `upstream {}` block each.
+Since nginx 1.29.7, nginx's own `keepalive 32 local` is on by default and does not share connections between locations; `keepalive 0;` in the block turns it off and leaves the connections to `mruby_upstream_keepalive`.
 
 `sticky learn` with the parameter `header` (nginx 1.29.6 and later) and `least_time header inflight` (nginx 1.31) of the same `upstream {}` block work as they do with nginx's `keepalive`.
 Before 2.7.17, `sticky learn ... header` had to come after `mruby_upstream_keepalive` in the block, and `least_time header inflight` did not count the time of the header.
 
 A connection whose request body nginx has not finished sending is not kept, as nginx's `keepalive` does not keep one; before 2.7.17 it was kept and reused for a later request.
 In a module built with `--with-compat` and without `--with-http_ssl_module` and loaded into an nginx that has SSL, a TLS connection to an `https` upstream is not kept, because the module cannot shut the connection's SSL down; nginx opens a new connection for each request. Build the module with `--with-http_ssl_module` to reuse those connections. Before 2.7.17, such a build did not answer the `https` upstream requests of a block with `mruby_upstream_keepalive`.
-
-TODO: describe the difference between keepalive and mruby_upstream_keepalive.
 
 # Stream module directives
 
