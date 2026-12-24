@@ -278,6 +278,13 @@ t.assert('body_json', 'reject_case_variants: true with more names, and longer on
   end
 end
 
+t.assert('body_json', 'reject_case_variants: true compares a name of more than 256 bytes with its own bytes') do
+  # the names before the long one have the bytes "MODEL" and a NUL together
+  members = "\"xxxxL\\u0000\":1,\"MODE\":2,\"#{'n' * 300}\":3,\"model\":\"a\""
+  t.assert_equal [200, [json_s('a')]], body_json('/read', "{#{members}}", [['model']], 'X-Reject-Variants' => '1')
+  t.assert_equal [200, [json_s('a')]], body_json('/read', "{\"p\":{#{members}}}", [%w[p model]], 'X-Reject-Variants' => '1')
+end
+
 # Bodies above the 10 MiB of a Ruby String (MRB_STR_LENGTH_MAX), up to the
 # 32 MB of a Messages request.
 def body_json_large(size)
