@@ -92,7 +92,8 @@ end
 # The response of the location stands behind the subrequest then, and nothing of it
 # reaches the client but the header of HTTP/2.
 { 'status' => 'a status', 'raise' => 'an exception', 'output' => 'text after a subrequest',
-  'output_before' => 'text before a subrequest', 'earlier_output' => 'text of a handler before it' }.each do |key, name|
+  'output_before' => 'text before a subrequest', 'earlier_output' => 'text of a handler before it',
+  'later_output' => 'text of a handler after it' }.each do |key, name|
   t.assert("mruby_set ends the request - #{name}, when the location has answered") do
     t.assert_equal 'closed, closed', r["#{key}_answered_keep"]
     t.assert_equal 'closed, closed', r["#{key}_answered_close"]
@@ -106,9 +107,14 @@ end
   ['a status of 202, for which nginx has no response', 'no_output', %w[upstream], '500 -', true],
   ['text and Nginx::HTTP_OK', 'output_ok', %w[upstream], '200 refused', false],
   ['text and Nginx::HTTP_FORBIDDEN', 'output_status', %w[upstream], '403 -', false],
-  ['text before a subrequest', 'output_before', %w[upstream content_sleep], '200 refused', false],
+  ['text before a subrequest', 'output_before', %w[upstream content_sleep other_location], '200 refused', false],
   ['text between and after two sleeps', 'output_between', %w[upstream content_sleep], '200 refused', false],
-  ['text of a handler before it', 'earlier_output', %w[upstream content_sleep], '200 refused', false]
+  ['text of a handler before it', 'earlier_output', %w[upstream content_sleep], '200 refused', false],
+  ['text of a handler after it', 'later_output', %w[upstream content_sleep], '200 refused', false],
+  ['text and Nginx::HTTP_OK of a handler after it', 'later_output_ok', %w[upstream], '200 refused', false],
+  ['text of a handler after it that waits as well', 'later_output_waits', %w[upstream], '200 refused', false],
+  ['text of a handler in the location where the request is', 'value', %w[other_location_text], '200 refused', false],
+  ['text of one handler, when another one declines', 'output_and_one_declined', %w[upstream], '200 refused', false]
 ].each do |name, key, where, first, last|
   t.assert("mruby_set ends the request - #{name}") do
     where.each do |place|
@@ -174,10 +180,13 @@ end
 
 # The request goes on.
 [
-  ['a value after a subrequest', 'value', %w[upstream request_body auth_request limit_req cache_lock], '200 upstream'],
+  ['a value after a subrequest', 'value',
+   %w[upstream request_body auth_request limit_req cache_lock other_location], '200 upstream'],
   ['a value after a sleep', 'sleep_value', %w[upstream limit_req cache_lock], '200 upstream'],
   ['text and Nginx::DECLINED', 'output_declined', %w[upstream], '200 upstream'],
   ['text and Nginx::OK', 'output_and_ok', %w[upstream], '200 upstream'],
+  ['text and Nginx::DECLINED of a handler after it', 'later_output_declined', %w[upstream], '200 upstream'],
+  ['text and Nginx::DECLINED, and a value of another one', 'one_output_declined', %w[upstream], '200 upstream'],
   ['a value, when the location has answered', 'value', %w[answered], '200 answered'],
   ['Nginx::DECLINED, when the location has answered', 'declined', %w[answered], '200 answered'],
   ['Nginx::DECLINED', 'declined', %w[upstream error_page_replaced], '200 upstream'],

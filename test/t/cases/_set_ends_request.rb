@@ -181,6 +181,7 @@ def after_sleep(code)
 end
 
 SET_STATUS = "mruby_set_code $before 'Nginx.return Nginx::HTTP_FORBIDDEN';".freeze
+SET_TEXT = 'Nginx.rputs "refused"'.freeze
 
 ENDS = {
   'status' => after_sub_request('Nginx.return Nginx::HTTP_FORBIDDEN'),
@@ -197,11 +198,23 @@ ENDS = {
   'output_status' => after_sub_request('Nginx.rputs "text"; Nginx.return Nginx::HTTP_FORBIDDEN'),
   'output_declined' => after_sub_request('Nginx.rputs "text"; Nginx.return Nginx::DECLINED'),
   'output_and_ok' => after_sub_request('Nginx.rputs "text"; Nginx.return Nginx::OK'),
-  # the text is written before the wait, between two and after them, or by a handler
-  # before this one
-  'output_before' => "mruby_set_code $first 'Nginx.rputs \"refused\"; #{SUB_REQUEST}; \"first\"';",
+  # the text is written before the wait, or between two and after them
+  'output_before' => "mruby_set_code $first '#{SET_TEXT}; #{SUB_REQUEST}; \"first\"';",
   'output_between' => after_sleep('Nginx.rputs "ref"; Nginx::Async.sleep 20; Nginx.rputs "used"'),
-  'earlier_output' => "mruby_set_code $text 'Nginx.rputs \"refused\"'; #{after_sub_request('"first"')}",
+  # another handler of the location writes the text: before this one, after it, and
+  # before a wait of its own
+  'earlier_output' => "mruby_set_code $text '#{SET_TEXT}'; #{after_sub_request('"first"')}",
+  'later_output' => "#{after_sub_request('"first"')} mruby_set_code $text '#{SET_TEXT}';",
+  'later_output_ok' => "#{after_sub_request('"first"')} mruby_set_code $text '#{SET_TEXT}; Nginx.return Nginx::HTTP_OK';",
+  'later_output_waits' => "#{after_sub_request('"first"')} " \
+                          "mruby_set_code $text '#{SET_TEXT}; Nginx::Async::HTTP.sub_request \"/slow_check\"; \"text\"';",
+  'later_output_declined' => "#{after_sub_request('"first"')} " \
+                             "mruby_set_code $text '#{SET_TEXT}; Nginx.return Nginx::DECLINED';",
+  # one of two that wait lets the request go on, which takes back its own text only
+  'output_and_one_declined' => "#{after_sub_request('Nginx.return Nginx::DECLINED')} " \
+                               "mruby_set_code $second '#{SET_TEXT}; #{SUB_REQUEST}; \"second\"';",
+  'one_output_declined' => "mruby_set_code $first '#{SET_TEXT}; #{SUB_REQUEST}; Nginx.return Nginx::DECLINED'; " \
+                           "mruby_set_code $second '#{SUB_REQUEST}; \"second\"';",
   # the status is set before the wait: by the handler, by one before it that does
   # not wait, or by both
   'status_before' => "mruby_set_code $first 'Nginx.return Nginx::HTTP_FORBIDDEN; #{SUB_REQUEST}; \"first\"';",
@@ -245,6 +258,10 @@ PLACES = {
   'content_sub_request' => later('content', 'Nginx::Async::HTTP.sub_request "/slow_check"'),
   # another location answers for the status, with handlers that wait
   'error_page' => "error_page 403 500 /page; #{PROXY}/slow;",
+  # try_files leads the request to another location, with and without a handler that
+  # writes text
+  'other_location' => 'try_files /none @slow;',
+  'other_location_text' => 'try_files /none @slow_text;',
   # the location has answered before the handler ends
   'answered' => 'return 200 "answered";',
 }.freeze
@@ -279,9 +296,15 @@ EXCHANGES = {
   'output_status' => %w[upstream],
   'output_declined' => %w[upstream],
   'output_and_ok' => %w[upstream],
-  'output_before' => %w[upstream content_sleep answered],
+  'output_before' => %w[upstream content_sleep other_location answered],
   'output_between' => %w[upstream content_sleep],
   'earlier_output' => %w[upstream content_sleep answered],
+  'later_output' => %w[upstream content_sleep answered],
+  'later_output_ok' => %w[upstream],
+  'later_output_waits' => %w[upstream],
+  'later_output_declined' => %w[upstream],
+  'output_and_one_declined' => %w[upstream],
+  'one_output_declined' => %w[upstream],
   'no_output' => %w[upstream],
   'both' => %w[upstream content_sub_request],
   'sleep_status' => REFUSED + STARTED + %w[header_held] + POST_ACTIONS + COPIES.keys,
@@ -291,7 +314,8 @@ EXCHANGES = {
   'earlier_status' => %w[upstream content_sleep error_page_named error_page_replaced],
   'both_before' => %w[upstream content_sleep error_page_named error_page_replaced],
   'declined' => %w[upstream answered error_page_named error_page_replaced],
-  'value' => %w[upstream answered request_body auth_request limit_req cache_lock earlier_error_page] + ERROR_PAGES.keys,
+  'value' => %w[upstream other_location other_location_text answered request_body auth_request limit_req cache_lock
+                earlier_error_page] + ERROR_PAGES.keys,
   'sleep_value' => %w[upstream limit_req cache_lock error_page_path]
 }.flat_map { |ending, places| places.map { |place| [ending, place] } }.freeze
 
@@ -381,6 +405,8 @@ private_nginx('set_ends_request', <<~CONF) do |nginx, result|
           }
           location = /limited { limit_req zone=limited; #{PROXY}/fast; }
           location = /cached { #{CACHE} }
+          location @slow { rewrite ^ /slow break; #{PROXY}; }
+          location @slow_text { mruby_set_code $text '#{SET_TEXT}'; rewrite ^ /slow break; #{PROXY}; }
           location = /next { return 200 "next"; }
           location = /after { internal; #{PROXY}/fast; }
           location = /resumed { mruby_content_handler_code 'Nginx.rputs $resumed.to_i'; }
