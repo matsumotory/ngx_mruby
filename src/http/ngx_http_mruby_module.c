@@ -36,6 +36,18 @@ ngx_http_output_header_filter_pt ngx_http_next_header_filter;
 ngx_http_output_body_filter_pt ngx_http_next_body_filter;
 static ngx_http_output_body_filter_pt ngx_http_next_refused_body_filter;
 
+/*
+ * Whether a configuration that this process has read uses the kind (uses of
+ * the main configuration), for the output filters. nginx keeps the lists of
+ * the output filters in static variables and makes them again when it reads
+ * an http {} block. When the reload fails after that, the workers that the
+ * master starts later for the configuration that it keeps get the lists of
+ * the one that it could not take. So a filter stays in the lists once a
+ * configuration has used it. For a configuration that does not use it, it
+ * calls the next filter.
+ */
+static ngx_flag_t ngx_http_mruby_used[NGX_HTTP_MRUBY_CODES];
+
 // set conf
 static void *ngx_http_mruby_create_srv_conf(ngx_conf_t *cf);
 static char *ngx_http_mruby_merge_srv_conf(ngx_conf_t *cf, void *parent, void *child);
@@ -651,6 +663,7 @@ static ngx_int_t ngx_http_mruby_init(ngx_conf_t *cf)
 {
   ngx_http_core_main_conf_t *cmcf;
   ngx_http_mruby_main_conf_t *mmcf;
+  ngx_uint_t i;
 
   cmcf = ngx_http_conf_get_module_main_conf(cf, ngx_http_core_module);
   mmcf = ngx_http_conf_get_module_main_conf(cf, ngx_http_mruby_module);
@@ -672,27 +685,32 @@ static ngx_int_t ngx_http_mruby_init(ngx_conf_t *cf)
     return NGX_ERROR;
   }
 
+  for (i = 0; i < NGX_HTTP_MRUBY_CODES; i++) {
+    if (ngx_http_mruby_uses(mmcf, i)) {
+      ngx_http_mruby_used[i] = 1;
+    }
+  }
+
   // The header filter runs the code of the mruby header filters, holds the
   // header back until a body filter has made the body, and makes the
   // Content-Length that any handler set through Nginx::Headers_out the one of
   // the body (ngx_http_mruby_reconcile_content_length). Whether a script sets
   // one is not known here, so the filter is always there.
   ngx_http_mruby_header_filter_init();
-  if (ngx_http_mruby_uses(mmcf, NGX_HTTP_MRUBY_CODE_BODY_FILTER)) {
+  if (ngx_http_mruby_used[NGX_HTTP_MRUBY_CODE_BODY_FILTER]) {
     ngx_http_mruby_body_filter_init();
   }
-  if (ngx_http_mruby_uses(mmcf, NGX_HTTP_MRUBY_CODE_HEADER_FILTER) ||
-      ngx_http_mruby_uses(mmcf, NGX_HTTP_MRUBY_CODE_BODY_FILTER)) {
+  if (ngx_http_mruby_used[NGX_HTTP_MRUBY_CODE_HEADER_FILTER] || ngx_http_mruby_used[NGX_HTTP_MRUBY_CODE_BODY_FILTER]) {
     ngx_http_mruby_refused_body_filter_init();
   }
   // the event filter comes before the mruby filters above in the calls of
   // nginx, so that it reads the bytes as the content handler or the upstream
   // gave them
-  if (ngx_http_mruby_uses(mmcf, NGX_HTTP_MRUBY_CODE_EVENT_FILTER)) {
+  if (ngx_http_mruby_used[NGX_HTTP_MRUBY_CODE_EVENT_FILTER]) {
     ngx_http_mruby_event_filter_init();
   }
   // the body reader reads the bytes in the same place
-  if (ngx_http_mruby_uses(mmcf, NGX_HTTP_MRUBY_CODE_BODY_READER)) {
+  if (ngx_http_mruby_used[NGX_HTTP_MRUBY_CODE_BODY_READER]) {
     ngx_http_mruby_body_reader_init();
   }
 
@@ -2893,6 +2911,7 @@ static ngx_int_t ngx_http_mruby_header_filter(ngx_http_request_t *r)
 
 static ngx_int_t ngx_http_mruby_body_filter(ngx_http_request_t *r, ngx_chain_t *in)
 {
+  ngx_http_mruby_main_conf_t *mmcf;
   ngx_http_mruby_loc_conf_t *mlcf;
   ngx_http_mruby_ctx_t *ctx;
   ngx_pool_cleanup_t *cln;
@@ -2940,8 +2959,12 @@ static ngx_int_t ngx_http_mruby_body_filter(ngx_http_request_t *r, ngx_chain_t *
 
   if (mlcf->body_filter_handler == NULL || r->headers_out.content_length_n < 0) {
     if (r->headers_out.content_length_n < 0) {
-      ngx_log_error(NGX_LOG_NOTICE, r->connection->log, 0,
-                    "body filter don't support chunked response, go to next filter %s:%d", __FUNCTION__, __LINE__);
+      // not in a configuration without a body filter (ngx_http_mruby_used)
+      mmcf = ngx_http_get_module_main_conf(r, ngx_http_mruby_module);
+      if (ngx_http_mruby_uses(mmcf, NGX_HTTP_MRUBY_CODE_BODY_FILTER)) {
+        ngx_log_error(NGX_LOG_NOTICE, r->connection->log, 0,
+                      "body filter don't support chunked response, go to next filter %s:%d", __FUNCTION__, __LINE__);
+      }
     }
 
     if (mlcf->body_filter_handler != NULL) {
