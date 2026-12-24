@@ -5,6 +5,7 @@
 extern struct RClass *cPKey;
 extern struct RClass *mPKey;
 extern struct RClass *ePKeyError;
+extern const mrb_data_type ossl_evp_pkey_type;
 void Init_ossl_pkey(mrb_state *mrb);
 mrb_value ossl_pkey_new(mrb_state *mrb, EVP_PKEY *pkey);
 mrb_value ossl_pkey_alloc(mrb_state *mrb, mrb_value klass);
@@ -26,9 +27,9 @@ EVP_PKEY *GetPrivPKeyPtr(mrb_state *mrb, VALUE obj);
     OSSL_PKEY_SET_PUBLIC(obj);                                                                     \
   } while (0)
 
-#define GetPKey(obj, pkey)                                                                         \
-  do {                                                                                             \
-    pkey = DATA_PTR(obj);                                                                   \
+#define GetPKey(obj, pkey)                                                                                             \
+  do {                                                                                                                 \
+    pkey = mrb_data_get_ptr(mrb, (obj), &ossl_evp_pkey_type);                                                          \
   } while (0)
 
 #define SafeGetPKey(obj, pkey)                                                                     \

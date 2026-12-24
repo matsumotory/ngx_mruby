@@ -13,9 +13,9 @@
     DATA_TYPE(obj) = &ossl_bn_type;                                                                \
   } while (0)
 
-#define GetBN(obj, bn)                                                                             \
-  do {                                                                                             \
-    bn = DATA_PTR(obj);                                                                             \
+#define GetBN(obj, bn)                                                                                                 \
+  do {                                                                                                                 \
+    bn = mrb_data_get_ptr(mrb, (obj), &ossl_bn_type);                                                                  \
   } while (0)
 
 void Init_ossl_bn(mrb_state *mrb);

@@ -5,10 +5,15 @@
 struct RClass *mDigest;
 struct RClass *eDigestError;
 
-#define SafeGetDigest(obj, ctx)                                                                    \
-  do {                                                                                             \
-    OSSL_Check_Kind((mrb), (obj), cDigest);                                                        \
-    GetDigest((mrb), (obj), (ctx));                                                                \
+static void ossl_digest_free(mrb_state *mrb, void *ctx)
+{
+  EVP_MD_CTX_destroy(ctx);
+}
+static const mrb_data_type ossl_digest_type = {"OpenSSL/Digest", ossl_digest_free};
+
+#define GetDigest(obj, ctx)                                                                                            \
+  do {                                                                                                                 \
+    ctx = mrb_data_get_ptr(mrb, (obj), &ossl_digest_type);                                                             \
   } while (0)
 
 #define SetDigest(obj, digest)                                                                     \
@@ -45,12 +50,6 @@ const EVP_MD *GetDigestPtr(mrb_state *mrb, VALUE obj)
 
   return md;
 }
-
-static void ossl_digest_free(mrb_state *mrb, void *ctx)
-{
-  EVP_MD_CTX_destroy(ctx);
-}
-static const mrb_data_type ossl_digest_type = {"OpenSSL/Digest", ossl_digest_free};
 
 EVP_MD_CTX *ctx_new(mrb_state *mrb)
 {

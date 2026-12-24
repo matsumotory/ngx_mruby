@@ -10,7 +10,7 @@ static void ossl_x509attr_free(mrb_state *mrb, void *ptr)
   X509_ATTRIBUTE_free(ptr);
 }
 
-static const mrb_data_type ossl_x509attr_type = {"OpenSSL/X509/ATTRIBUTE", ossl_x509attr_free};
+const mrb_data_type ossl_x509attr_type = {"OpenSSL/X509/ATTRIBUTE", ossl_x509attr_free};
 
 static VALUE ossl_x509attr_initialize(mrb_state *mrb, VALUE self)
 {

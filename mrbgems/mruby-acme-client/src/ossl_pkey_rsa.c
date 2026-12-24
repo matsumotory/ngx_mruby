@@ -81,13 +81,6 @@ static RSA *rsa_generate(int size, unsigned long exp)
 #endif
 }
 
-static void ossl_evp_pkey_free(mrb_state *mrb, void *ptr)
-{
-  EVP_PKEY_free(ptr);
-}
-
-static const mrb_data_type ossl_evp_pkey_type = {"OpenSSL/EVP_PKEY", ossl_evp_pkey_free};
-
 static mrb_value mrb_ossl_pkey_rsa_init(mrb_state *mrb, mrb_value self)
 {
   ossl_use(mrb);
@@ -104,6 +97,8 @@ static mrb_value mrb_ossl_pkey_rsa_init(mrb_state *mrb, mrb_value self)
   if (mrb_fixnum_p(arg) && mrb_fixnum(arg) == 0) {
     rsa = RSA_new();
   } else if (mrb_fixnum_p(arg)) {
+    if (argc > 1 && !mrb_fixnum_p(pass))
+      mrb_raisef(mrb, E_TYPE_ERROR, "an Integer is expected as the exponent, not %T", pass);
     rsa = rsa_generate(mrb_fixnum(arg), argc == 1 ? RSA_F4 : (unsigned)mrb_fixnum(pass));
     if (!rsa)
       mrb_raise(mrb, eRSAError, NULL);

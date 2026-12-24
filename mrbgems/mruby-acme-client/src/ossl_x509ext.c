@@ -15,9 +15,9 @@ extern struct RClass *mX509;
     DATA_PTR(obj) = ctx;                                                                                               \
     DATA_TYPE(obj) = &ossl_x509extfactory_type;                                                                        \
   } while (0)
-#define GetX509ExtFactory(obj, ctx)                                                                \
-  do {                                                                                             \
-    ctx = DATA_PTR(obj);                                                                           \
+#define GetX509ExtFactory(obj, ctx)                                                                                    \
+  do {                                                                                                                 \
+    ctx = mrb_data_get_ptr(mrb, (obj), &ossl_x509extfactory_type);                                                     \
   } while (0)
 
 #define SetX509Ext(obj, ext)                                                                       \
@@ -29,9 +29,9 @@ extern struct RClass *mX509;
     DATA_TYPE(obj) = &ossl_x509ext_type;                                                           \
   } while (0)
 
-#define GetX509Ext(obj, ctx)                                                                       \
-  do {                                                                                             \
-    ctx = DATA_PTR(obj);                                                                           \
+#define GetX509Ext(obj, ctx)                                                                                           \
+  do {                                                                                                                 \
+    ctx = mrb_data_get_ptr(mrb, (obj), &ossl_x509ext_type);                                                            \
   } while (0)
 
 static void ossl_x509extfactory_free(mrb_state *mrb, void *ctx)

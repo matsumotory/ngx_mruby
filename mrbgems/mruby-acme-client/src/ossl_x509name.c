@@ -11,7 +11,7 @@ static void ossl_x509name_free(mrb_state *mrb, void *ptr)
   X509_NAME_free(ptr);
 }
 
-static const mrb_data_type ossl_x509name_type = {"OpenSSL/X509/NAME", ossl_x509name_free};
+const mrb_data_type ossl_x509name_type = {"OpenSSL/X509/NAME", ossl_x509name_free};
 
 static mrb_value ossl_x509name_add_entry(mrb_state *mrb, mrb_value self)
 {

@@ -59,7 +59,7 @@ static mrb_value mrb_ossl_bn_to_s(mrb_state *mrb, mrb_value self)
 
   mrb_get_args(mrb, "i", &base);
 
-  bn = DATA_PTR(self);
+  GetBN(self, bn);
 
   switch (base) {
   case 2:

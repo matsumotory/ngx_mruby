@@ -5,9 +5,9 @@ struct RClass *cX509Cert;
 struct RClass *eX509CertError;
 extern struct RClass *mX509;
 
-#define GetX509(obj, x509)                                                                    \
-  do {                                                                                             \
-    x509 = DATA_PTR(obj);                                                                   \
+#define GetX509(obj, x509)                                                                                             \
+  do {                                                                                                                 \
+    x509 = mrb_data_get_ptr(mrb, (obj), &ossl_x509_type);                                                              \
   } while (0)
 #define SetX509(obj, x509)                                                                    \
   do {                                                                                             \

@@ -2,9 +2,9 @@
 //LICENSE: https://github.com/ruby/openssl/blob/master/LICENSE.txt
 #include "ossl.h"
 extern struct RClass *mX509;
-#define GetX509CRL(obj, crl)                                                                  \
-  do {                                                                                             \
-    crl = DATA_PTR(obj);                                                                     \
+#define GetX509CRL(obj, crl)                                                                                           \
+  do {                                                                                                                 \
+    crl = mrb_data_check_get_ptr(mrb, (obj), &ossl_x509crl_type);                                                      \
   } while (0)
 
 #define SafeGetX509CRL(obj, crl)                                                              \

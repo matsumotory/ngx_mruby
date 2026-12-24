@@ -3,9 +3,10 @@
 
 extern struct RClass *cX509Name;
 extern struct RClass *eX509NameError;
-#define GetX509Name(obj, name)                                                                \
-  do {                                                                                             \
-    name = DATA_PTR(obj);                                                                   \
+extern const mrb_data_type ossl_x509name_type;
+#define GetX509Name(obj, name)                                                                                         \
+  do {                                                                                                                 \
+    name = mrb_data_get_ptr(mrb, (obj), &ossl_x509name_type);                                                          \
   } while (0)
 
 #define SetX509Name(obj, name)                                                                \

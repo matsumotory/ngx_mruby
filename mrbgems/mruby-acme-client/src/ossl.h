@@ -110,12 +110,11 @@ int ossl_pem_passwd_cb(char *buf, int max_len, int flag, void *pwd);
 #define assert(condition)
 #endif
 
-#define OSSL_Check_Kind(mrb, obj, klass)                                                           \
-  do {                                                                                             \
-    if (!mrb_obj_is_kind_of((mrb), (obj), (klass))) {                                              \
-      mrb_raisef((mrb), E_TYPE_ERROR, "instance %S class %S", mrb_obj_class((mrb), (obj)),         \
-                 (klass));                                                                         \
-    }                                                                                              \
+#define OSSL_Check_Kind(mrb, obj, klass)                                                                               \
+  do {                                                                                                                 \
+    if (!mrb_obj_is_kind_of((mrb), (obj), (klass))) {                                                                  \
+      mrb_raisef((mrb), E_TYPE_ERROR, "instance %C class %C", mrb_obj_class((mrb), (obj)), (klass));                   \
+    }                                                                                                                  \
   } while (0)
 
 #define ossl_str_adjust(mrb, str, p)                                                               \
@@ -130,7 +129,3 @@ int ossl_pem_passwd_cb(char *buf, int max_len, int flag, void *pwd);
   (void)BIO_reset((bio));                                                                          \
   ERR_clear_error();
 #endif /* _OSSL_H_ */
-#define GetDigest(obj, ctx)                                                                        \
-  do {                                                                                             \
-    ctx = DATA_PTR(obj);                                                                           \
-  } while (0)

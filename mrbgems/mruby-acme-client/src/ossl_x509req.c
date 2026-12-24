@@ -13,9 +13,9 @@ struct RClass *cX509Req;
     DATA_PTR(obj) = req;                                                                           \
     DATA_TYPE(obj) = &ossl_x509_request_type;                                                      \
   } while (0)
-#define GetX509Req(obj, req)                                                                       \
-  do {                                                                                             \
-    req = DATA_PTR(obj);                                                                           \
+#define GetX509Req(obj, req)                                                                                           \
+  do {                                                                                                                 \
+    req = mrb_data_get_ptr(mrb, (obj), &ossl_x509_request_type);                                                       \
   } while (0)
 
 #define SafeGetX509Req(obj, req)                                                                   \

@@ -39,26 +39,23 @@ void Init_ossl_rsa(mrb_state *mrb);
     }                                                                                              \
   } while (0)
 
-
-#define OSSL_PKEY_BN(keytype, name)                                                                \
-  /*                                                                                               \
-   *  call-seq:                                                                                    \
-   *     key.##name -> aBN                                                                         \
-   */                                                                                              \
-  static mrb_value ossl_##keytype##_get_##name(mrb_state *mrb, mrb_value self)                     \
-  {                                                                                                \
-    ossl_use(mrb);                                                                                 \
-    EVP_PKEY *pkey;                                                                                \
-    mrb_value value_pkey;                                                                          \
-    BIGNUM *bn;                                                                                    \
-                                                                                                   \
-    pkey = DATA_PTR(self);                                                                   \
-    bn = pkey->pkey.keytype->name;                                                                 \
-    if (bn == NULL)                                                                                \
-      return mrb_nil_value();                                                                      \
-    return ossl_bn_new(mrb, bn);                                                                   \
+#define OSSL_PKEY_BN(keytype, name)                                                                                    \
+  /*                                                                                                                   \
+   *  call-seq:                                                                                                        \
+   *     key.##name -> aBN                                                                                             \
+   */                                                                                                                  \
+  static mrb_value ossl_##keytype##_get_##name(mrb_state *mrb, mrb_value self)                                         \
+  {                                                                                                                    \
+    ossl_use(mrb);                                                                                                     \
+    EVP_PKEY *pkey;                                                                                                    \
+    BIGNUM *bn;                                                                                                        \
+                                                                                                                       \
+    GetPKey(self, pkey);                                                                                               \
+    bn = pkey->pkey.keytype->name;                                                                                     \
+    if (bn == NULL)                                                                                                    \
+      return mrb_nil_value();                                                                                          \
+    return ossl_bn_new(mrb, bn);                                                                                       \
   }
-
 
 #endif
 

@@ -47,20 +47,6 @@ EVP_PKEY *GetPKeyPtr(mrb_state *mrb, mrb_value obj)
   return pkey;
 }
 
-const EVP_MD *ossl_evp_get_digestbyname(mrb_value obj)
-{
-  const EVP_MD *md;
-  ASN1_OBJECT *oid = NULL;
-
-  EVP_MD_CTX *ctx;
-
-  GetDigest(obj, ctx);
-
-  md = EVP_MD_CTX_md(ctx);
-
-  return md;
-}
-
 static mrb_value mrb_ossl_pkey_sign(mrb_state *mrb, mrb_value self)
 {
   ossl_use(mrb);
@@ -68,7 +54,7 @@ static mrb_value mrb_ossl_pkey_sign(mrb_state *mrb, mrb_value self)
 #if (OPENSSL_VERSION_NUMBER >= 0x10100000L && !defined LIBRESSL_VERSION_NUMBER)
   EVP_MD_CTX *ctx;
 #else
-  EVP_MD_CTX ctx, *ictx;
+  EVP_MD_CTX ctx;
 #endif
 
   unsigned int buf_len;
@@ -85,10 +71,10 @@ static mrb_value mrb_ossl_pkey_sign(mrb_state *mrb, mrb_value self)
 
 #if (OPENSSL_VERSION_NUMBER >= 0x10100000L && !defined LIBRESSL_VERSION_NUMBER)
   const EVP_MD *md;
+  md = GetDigestPtr(mrb, digest_instance);
   ctx = EVP_MD_CTX_new();
-  md = ossl_evp_get_digestbyname(digest_instance);
 
-  if (!EVP_SignInit_ex(ctx, md, NULL)) {
+  if (!ctx || !EVP_SignInit_ex(ctx, md, NULL)) {
     EVP_MD_CTX_free(ctx);
     mrb_raise(mrb, ePKeyError, "EVP_SignInit_ex.");
   }
@@ -100,8 +86,7 @@ static mrb_value mrb_ossl_pkey_sign(mrb_state *mrb, mrb_value self)
   str = mrb_str_new(mrb, 0, EVP_PKEY_size(pkey));
   result = EVP_SignFinal(ctx, (unsigned char *)RSTRING_PTR(str), &buf_len, pkey);
 #else
-  ictx = DATA_PTR(digest_instance);
-  EVP_SignInit(&ctx, ictx->digest);
+  EVP_SignInit(&ctx, GetDigestPtr(mrb, digest_instance));
   EVP_SignUpdate(&ctx, RSTRING_PTR(data), RSTRING_LEN(data));
   str = mrb_str_new(mrb, 0, EVP_PKEY_size(pkey) + 16);
   result = EVP_SignFinal(&ctx, (unsigned char *)RSTRING_PTR(str), &buf_len, pkey);
