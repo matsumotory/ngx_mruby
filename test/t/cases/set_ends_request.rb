@@ -312,6 +312,12 @@ t.assert('mruby_set ends a copy of the request - after one of two subrequests th
   end
 end
 
+t.assert('mruby_set does not end the request - a value after a sleep, in a copy whose location has answered') do
+  connections.each do |connection, version|
+    t.assert_equal "200 upstream, #{nexts.call(connection, false)}", r["sleeps_once_copy_returned_#{connection}"], version
+  end
+end
+
 t.assert('mruby_set ends a subrequest of a copy of the request, in a location with a body filter') do
   %w[status sleep_status value].product(connections.keys) do |key, connection|
     t.assert_equal "200 answered, #{nexts.call(connection, false)}", r["#{key}_checked_copy_#{connection}"],

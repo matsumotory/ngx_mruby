@@ -275,6 +275,7 @@ ENDS = {
   # the first lets the request go to another location, where the second waits twice
   'sleeps_twice' => "mruby_set_code $first 'Nginx::Async.sleep 10; \"first\"'; " \
                     "mruby_set_code $second 'Nginx::Async.sleep 40; Nginx::Async.sleep 250; \"second\"';",
+  'sleeps_once' => 'mruby_set_code $first \'Nginx::Async.sleep 10; "first"\';',
   'declined' => after_sub_request('Nginx.return Nginx::DECLINED'),
   'value' => after_sub_request('"first"'),
   'sleep_value' => after_sleep('"second"')
@@ -339,6 +340,9 @@ COPIES = {
   'copy_upstream' => "#{PROXY}/slow;",
   'copy_parts' => "proxy_cache answers; proxy_cache_key $arg_key; proxy_cache_valid 200 1m; #{PROXY}/parts;"
 }.freeze
+
+# The location of such a copy answers while the handler sleeps.
+RETURNED_COPY = { 'copy_returned' => 'return 200 "answered";' }.freeze
 
 # The mruby_set handler is in the location of a subrequest that the handler of such a
 # copy waits for. A body filter there waits for the body of an upstream when the
@@ -415,15 +419,16 @@ EXCHANGES = {
                 header_held_unbuffered earlier_error_page] + ANSWERED + ERROR_PAGES.keys + [CHECKED_COPY],
   'sleep_value' => %w[upstream limit_req cache_lock error_page_path] + %w[include include_upstream auth_answered handler_answered],
   'sleeps_twice' => %w[other_location_declined],
-  'status_of_two' => %w[upstream copy_upstream]
+  'status_of_two' => %w[upstream copy_upstream],
+  'sleeps_once' => %w[copy_returned]
 }.flat_map { |ending, places| places.map { |place| [ending, place] } }.freeze
 
 locations = EXCHANGES.map do |ending, place|
-  if COPIES[place]
+  if (copy = COPIES[place] || RETURNED_COPY[place])
     name = "#{ending}_#{place}"
     <<~CONF
       location = /#{ending}/#{place} { mirror /#{name}; #{PROXY}/slow; }
-      location = /#{name} { internal; #{ENDS[ending]} #{COPIES[place]} }
+      location = /#{name} { internal; #{ENDS[ending]} #{copy} }
     CONF
   elsif place == CHECKED_COPY
     name = "#{ending}_#{place}"
