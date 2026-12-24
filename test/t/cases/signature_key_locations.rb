@@ -23,6 +23,12 @@ samples.each do |sample|
 end
 
 samples.each do |sample|
+  t.assert('key locations: issuers', "#{sample}: two issuers behind one upstream each have their own keys") do
+    t.assert_equal 'user of a, user of b, unknown_key', locations["#{sample}.upstream"]
+  end
+end
+
+samples.each do |sample|
   t.assert('key locations: Host', "#{sample}: the issuer gets its own name in Host, and not the one of the client's request") do
     t.assert_equal 'unknown_key, user of a', locations["#{sample}.host"]
     t.assert_equal '127.0.0.1:18359 -', locations["#{sample}.host_asked"]

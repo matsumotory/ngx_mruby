@@ -21,6 +21,10 @@
 #                   whose issuer publishes the key b, at another path of the
 #                   same host, with a token of b; and one to that server with a
 #                   token that a signed in the name of the issuer of b
+#   SAMPLE.upstream  the same three requests, to servers whose issuers are behind
+#                   one upstream, which tells them apart by the Host. The name
+#                   of the issuer stands in the place of each $proxy_host of the
+#                   location, as the reference says for an upstream
 #   SAMPLE.host     what two requests got from a server with a wildcard name,
 #                   which sends the Host of the client's request to its own
 #                   services: the first with another name in Host and a token
@@ -59,25 +63,27 @@ def sample_file(name)
   File.read(File.expand_path("../../conf/conf.d/#{name}", __dir__))
 end
 
-# The location of the sample, for the path of the server that it asks.
-def sample_location(sample, path)
+# The location of the sample, for the path of the server that it asks. With an
+# issuer, it asks the upstream "issuers" by that name.
+def sample_location(sample, path, issuer = nil)
   file, name = sample
   text = sample_file(file)[/^    location = #{Regexp.escape(name)} \{$.*?^    \}$/m]
   raise "no location #{name} in #{file}" if text.nil?
 
-  text.gsub(text[/^ *proxy_pass (\S+);/, 1], ASKED + path)
+  location = text.gsub(text[/^ *proxy_pass (\S+);/, 1], (issuer ? 'http://issuers' : ASKED) + path)
+  issuer ? location.gsub('$proxy_host', issuer) : location
 end
 
 # A server of the gateway with the location of the sample. / answers the
 # subject of the token that comes with the request, or the reason why it is
 # refused, with the rules and the dictionary of the name of the server.
-def key_server(sample, name, path, server_name = "#{name}.test", more = '')
+def key_server(sample, name, path, server_name: "#{name}.test", more: '', issuer: nil)
   <<~CONF
     server {
         listen 127.0.0.1:18358;
         server_name #{server_name};
         #{more}
-    #{sample_location(SAMPLES.fetch(sample), path)}
+    #{sample_location(SAMPLES.fetch(sample), path, issuer)}
         location / {
             mruby_content_handler_code '
               begin
@@ -122,11 +128,13 @@ SAMPLES.each_key do |sample|
   %w[a b].each do |key|
     servers << key_server(sample, "#{key}.#{sample}", "/#{sample}/#{key}")
     rules["#{key}.#{sample}"] = key_rules(sample, "#{key}.#{sample}", "#{ISSUER}/#{key}")
+    servers << key_server(sample, "#{key}.upstream.#{sample}", "/#{sample}/keys", issuer: "#{key}.issuer.test")
+    rules["#{key}.upstream.#{sample}"] = key_rules(sample, "#{key}.upstream.#{sample}", "#{ISSUER}/#{key}")
   end
-  servers << key_server(sample, "host.#{sample}", "/#{sample}/host/a", "*.host.#{sample}.test",
-                        'proxy_set_header Host $host; proxy_set_header X-Forwarded-For $remote_addr;')
+  servers << key_server(sample, "host.#{sample}", "/#{sample}/host/a", server_name: "*.host.#{sample}.test",
+                        more: 'proxy_set_header Host $host; proxy_set_header X-Forwarded-For $remote_addr;')
   rules["host.#{sample}"] = key_rules(sample, "host.#{sample}", ISSUER)
-  servers << key_server(sample, "redirect.#{sample}", "/#{sample}/redirect/a", "redirect.#{sample}.test", denied(sample))
+  servers << key_server(sample, "redirect.#{sample}", "/#{sample}/redirect/a", more: denied(sample))
   rules["redirect.#{sample}"] = key_rules(sample, "redirect.#{sample}", ISSUER)
 end
 servers << <<~CONF
@@ -153,6 +161,7 @@ blocks = <<~CONF
         TOKENS = {}
         #{rules.values.join}
       ';
+      upstream issuers { server 127.0.0.1:18359; }
   #{servers.join}
       access_log asked.log asked;
       server {
@@ -163,6 +172,8 @@ blocks = <<~CONF
           location ~ /a$ { return 200 '#{key_set('a')}'; }
           location ~ /b$ { return 200 '#{key_set('b')}'; }
       }
+      server { listen 127.0.0.1:18359; server_name a.issuer.test; return 200 '#{key_set('a')}'; }
+      server { listen 127.0.0.1:18359; server_name b.issuer.test; return 200 '#{key_set('b')}'; }
       server {
           listen 127.0.0.1:18359;
           server_name *.test;
@@ -182,11 +193,13 @@ private_nginx('key_locations', blocks) do |nginx, result|
   end
 
   SAMPLES.each_key do |sample|
-    result["#{sample}.issuers"] = [
-      get.call("a.#{sample}.test", '/', token('a', "#{ISSUER}/a")),
-      get.call("b.#{sample}.test", '/', token('b', "#{ISSUER}/b")),
-      get.call("b.#{sample}.test", '/', token('a', "#{ISSUER}/b")),
-    ].join(', ')
+    { 'issuers' => sample, 'upstream' => "upstream.#{sample}" }.each do |what, names|
+      result["#{sample}.#{what}"] = [
+        get.call("a.#{names}.test", '/', token('a', "#{ISSUER}/a")),
+        get.call("b.#{names}.test", '/', token('b', "#{ISSUER}/b")),
+        get.call("b.#{names}.test", '/', token('a', "#{ISSUER}/b")),
+      ].join(', ')
+    end
     result["#{sample}.host"] = [
       get.call("other.host.#{sample}.test", '/', token('other')),
       get.call("www.host.#{sample}.test", '/', token('a')),
