@@ -108,8 +108,22 @@ sh apply-clang-format
 
 ## Adding newer version nginx support
 
-Edit [nginx_version](../nginx_version) and [.travis.yml](../.travis.yml).
-See https://github.com/matsumotory/ngx_mruby/commit/02ddb38b68702d9abe8fb0a8c172ee1d80ad2b2d for example.
+Edit [nginx_version](../nginx_version) and the versions of the build matrix in
+[.github/workflows/test.yml](../.github/workflows/test.yml), and add the
+SHA-256 of each new version to the table of
+[fetch_source.sh](../fetch_source.sh), with which `build.sh` and `test.sh`
+download the source. Take the sum from a tarball whose signature you checked
+with the keys of the publisher:
+
+```sh
+V=1.31.11
+curl -fsSLO "https://nginx.org/download/nginx-$V.tar.gz" -O "https://nginx.org/download/nginx-$V.tar.gz.asc"
+for key in arut pluknet thresh sai; do curl -fsSL "https://nginx.org/keys/$key.key" | gpg --import; done
+gpg --verify "nginx-$V.tar.gz.asc" "nginx-$V.tar.gz" && sha256sum "nginx-$V.tar.gz"
+```
+
+`test/t/cases/source_download.rb` fails when the table lacks an nginx or
+OpenSSL version of `test.yml`.
 
 TODO: retirement policy
 

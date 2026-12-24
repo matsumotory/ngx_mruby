@@ -92,6 +92,10 @@ export NGINX_CONFIG_OPT_ENV
 # build_config.rb passes NGX_MRUBY_CFLAGS to the mruby build.
 export NGX_MRUBY_CFLAGS
 TOP_FILES="configure config.in Makefile.in build.sh build_config.rb nginx_version"
+# A checkout from before build.sh used fetch_source.sh does not have it.
+if [ -f fetch_source.sh ]; then
+    TOP_FILES="$TOP_FILES fetch_source.sh"
+fi
 
 # The stamp lists the inputs of the build that make and rake do not track:
 # - The mruby tree. test.sh drops a stale mruby build through .mruby_version
@@ -104,7 +108,8 @@ TOP_FILES="configure config.in Makefile.in build.sh build_config.rb nginx_versio
 # - The file names under mrbgems/, for the same reason.
 # - The top-level build files: build_config.rb (a dropped gem stays in
 #   libmruby.a as well), config.in, configure and build.sh (the sources and
-#   options of nginx's configure), Makefile.in and nginx_version.
+#   options of nginx's configure), Makefile.in, nginx_version and
+#   fetch_source.sh.
 # - NGX_MRUBY_CFLAGS: rake does not rebuild mruby when only they change.
 # - NGX_MRUBY_AUTO_SSL: build_config.rb adds or drops gems by it, and a
 #   dropped gem stays in libmruby.a.

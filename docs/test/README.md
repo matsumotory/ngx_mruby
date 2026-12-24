@@ -72,7 +72,9 @@ can live in files of its own:
   `_second_instance.rb`, `_udp_wait_session.rb`, `_upstream_notify.rb`, `_upstream_earlyresp.rb`, `_sub_request_body.rb` and `_redis_client.rb` are CRuby scripts that the
   prelude helpers and the cases run with `ruby`, and `_wait_for_listen.rb`
   is the CRuby script that test.sh runs to wait for nginx (see "Waiting for
-  nginx to listen" below).
+  nginx to listen" below). `_source_download.sh` is the shell script with
+  which `source_download.rb` runs `build.sh` and `test.sh` up to nginx's
+  configure, with a tarball of its own and no network.
 - Hook scripts go to `test/html/` as before; the fragment refers to them as
   `build/nginx/html/<name>.rb`.
 
@@ -803,6 +805,11 @@ of `ci-ok`. "Proposals" in `AGENTS.md` and in `docs/test/README.md` on
 sh test.sh
 ```
 
+`test.sh` and `build.sh` download the nginx source over https with
+`fetch_source.sh`, which checks its SHA-256 for the versions of its table
+("Adding newer version nginx support" in
+[docs/DEVELOPMENT.md](../DEVELOPMENT.md#adding-newer-version-nginx-support)).
+
 `test.sh` configures nginx with `--with-debug`, `--with-http_stub_status_module`,
 `--with-http_ssl_module`, `--with-http_auth_request_module` and `--with-stream`
 (see `NGINX_DEFAULT_OPT` and `NGINX_CONFIG_OPT` in `test.sh`), so the test
@@ -1477,8 +1484,8 @@ run again. The script therefore records these inputs in
 the top of a git work tree, else a checksum of its files without
 `mruby/build` and `mruby/bin`, the output of the `test.sh` build), the file
 names under `mrbgems/`, checksums of `build_config.rb`, `config.in`,
-`configure`, `Makefile.in`, `build.sh` and `nginx_version`,
-`NGX_MRUBY_CFLAGS` (passed to mruby, as with `test.sh`),
+`configure`, `Makefile.in`, `build.sh`, `nginx_version` and
+`fetch_source.sh`, `NGX_MRUBY_CFLAGS` (passed to mruby, as with `test.sh`),
 `NGX_MRUBY_AUTO_SSL` (see above), the nginx configure options and the gem lock of the build. When the stamp
 differs from that of the last build, mruby and nginx are built from scratch,
 with new clones of the gems; the downloaded nginx source is kept. The new
