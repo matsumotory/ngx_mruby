@@ -126,17 +126,25 @@ openssl_options_are() {
 tree 1.1.1w "$work/openssl-1.1.1w"
 tree 3.5.10 "$work/openssl-3.5.10"
 
+# What configure adds to the options of OpenSSL, so that it takes neither its
+# configuration file nor the default CA certificates from the source tree.
+added="no-autoload-config --openssldir=/etc/ssl"
+
 # A static build has the libraries inside.
 configure --with-openssl-src="$work/openssl-1.1.1w"
 rpath_is "static, 1.1.1: no directory" ""
-openssl_options_are "static, 1.1.1, a tree in a temporary directory: no openssl.cnf of the tree" "no-autoload-config"
+openssl_options_are "static, 1.1.1, a tree in a temporary directory: no file of the tree" "$added"
 configure --with-openssl-src="$work/openssl-1.1.1w" --with-openssl-opt=no-tests
-openssl_options_are "static, 1.1.1, a tree in a temporary directory: --with-openssl-opt comes last" "no-autoload-config no-tests"
+openssl_options_are "static, 1.1.1, a tree in a temporary directory: --with-openssl-opt comes last" "$added no-tests"
+tree 1.1.0l "$work/openssl-1.1.0l"
+echo '    "async",' > "$work/openssl-1.1.0l/Configure"
+configure --with-openssl-src="$work/openssl-1.1.0l"
+openssl_options_are "static, 1.1.0, which has no option no-autoload-config" "--openssldir=/etc/ssl"
 configure --with-openssl-src="$work/openssl-3.5.10"
 rpath_is "static, 3.5.10: no directory" ""
-openssl_options_are "static, 3.5.10: OpenSSL reads no openssl.cnf by itself" "no-autoload-config"
+openssl_options_are "static, 3.5.10: no file of the tree" "$added"
 configure --with-openssl-src="$work/openssl-3.5.10" --with-openssl-opt="no-tests enable-ktls"
-openssl_options_are "static, 3.5.10: the options of --with-openssl-opt come last" "no-autoload-config no-tests enable-ktls"
+openssl_options_are "static, 3.5.10: the options of --with-openssl-opt come last" "$added no-tests enable-ktls"
 configure
 rpath_is "static, the OpenSSL of the system" ""
 openssl_options_are "static, the OpenSSL of the system: no option" ""
@@ -147,7 +155,7 @@ stops "dynamic: a tree in a temporary directory" "a user other than root can wri
 stops "dynamic: the error names the option" "--with-openssl-rpath=DIR"
 configure --enable-dynamic-module --with-openssl-src="$work/openssl-3.5.10" --with-openssl-rpath=/opt/openssl/lib
 rpath_is "dynamic: --with-openssl-rpath" /opt/openssl/lib
-openssl_options_are "dynamic, 3.5.10: OpenSSL reads no openssl.cnf by itself" "no-autoload-config"
+openssl_options_are "dynamic, 3.5.10: no file of the tree" "$added"
 configure --enable-dynamic-module --with-openssl-src="$work/openssl-1.1.1w" --with-openssl-rpath="$work/openssl-1.1.1w/.openssl/lib"
 rpath_is "dynamic: --with-openssl-rpath can name the tree" "$work/openssl-1.1.1w/.openssl/lib"
 configure --enable-dynamic-module
@@ -236,6 +244,7 @@ openssl_options_are "a tree of root, 1.1.1, static: only --with-openssl-opt" "no
 tree 3.5.10 "$safe/openssl-3.5.10"
 dynamic "$safe/openssl-3.5.10"
 rpath_is "a tree of root, 3.5.10: the libraries of the tree" "$safe/openssl-3.5.10/.openssl/lib"
+openssl_options_are "a tree of root, 3.5.10: the same options" "$added"
 mkdir -p "$safe/openssl-3.5.10/.openssl/lib"
 dynamic "$safe/openssl-3.5.10"
 rpath_is "a tree of root that has been built" "$safe/openssl-3.5.10/.openssl/lib"
