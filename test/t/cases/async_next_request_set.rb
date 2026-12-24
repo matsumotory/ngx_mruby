@@ -1,0 +1,64 @@
+# An mruby_set handler that waits in Nginx::Async::HTTP.sub_request, and a later
+# handler that waits as well. nginx does not wait for the mruby_set handler: its
+# output is not sent, its value changes nothing in the response, and a status or
+# an exception of it ends the request, whichever of the two ends first. Then the
+# client gets the response to the next request on the same connection.
+# The nginx is that of test/t/cases/_async_next_request.rb with "set" (ports
+# 18370 and 18371).
+
+t = SimpleTest.new "ngx_mruby test: an mruby_set handler and a later handler that wait for subrequests"
+
+r = {}
+`ruby test/t/cases/_async_next_request.rb set`.split("\n").each do |line|
+  key, value = line.split('=', 2)
+  r[key] = value
+end
+puts r.inspect if r['error'] || r['sanitizer']
+
+orders = {
+  'first' => 'ends while the later one waits',
+  'last' => 'ends after the later one'
+}
+# the response to a GET, and to a HEAD request
+sets = {
+  'value' => ['with a value', nil],
+  'output' => ['with Nginx.rputs and a value', nil],
+  'output_with_200' => ['with Nginx.rputs and Nginx::HTTP_OK', nil],
+  'status' => ['with Nginx::HTTP_FORBIDDEN', '403 -, 403, 200 file'],
+  'exception' => ['with an exception', '500 -, closed']
+}
+handlers = {
+  'access_declined' => ['an access handler that returns Nginx::DECLINED', '200 file, 200, 200 file'],
+  'access_without_result' => ['an access handler that ends without a result', '200 file, 200, 200 file'],
+  'access_status' => ['an access handler that ends with Nginx::HTTP_NOT_FOUND', '404 -, 404, 200 file'],
+  'access_redirect' => ['an access handler that calls Nginx.redirect with a path', '200 target, 200, 200 file'],
+  'content_redirect' => ['a content handler that calls Nginx.redirect with a path', '200 target, 200, 200 file'],
+  'content_url' => ['a content handler that calls Nginx.redirect with a URL', '302 -, 302, 200 file'],
+  'content_output' => ['a content handler that writes the response', '200 handler, 200, 200 file'],
+  'content_output_and_sleep' => ['a content handler that writes before and after a sleep', '200 handler, 200, 200 file']
+}
+
+{ 'fast' => 'at once', 'slow' => 'after 50 ms' }.each do |speed, time|
+  orders.each do |order, when_it_ends|
+    sets.each do |set, (how, ended)|
+      handlers.each do |handler, (name, response)|
+        next if order == 'last' && handler == 'content_output_and_sleep'
+        # the location has answered then
+        next if order == 'last' && handler == 'content_output' && ended
+
+        t.assert("async next request - an mruby_set handler that #{when_it_ends}, #{how}",
+                 "#{name}, for a first subrequest that ends #{time}") do
+          t.assert_equal ended || response, r["#{speed}_#{order}_#{set}_#{handler}"]
+        end
+      end
+    end
+  end
+end
+
+t.assert('async next request - an mruby_set handler and a later handler', 'nginx stays until it is stopped') do
+  t.assert_equal nil, r['error']
+  t.assert_equal nil, r['sanitizer']
+  t.assert_equal 'exited 0', r['exit']
+end
+
+t.report

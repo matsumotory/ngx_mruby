@@ -3,16 +3,19 @@
 # in Nginx::Async::HTTP.sub_request and let the request go on, and prints what a
 # client with one connection gets: for a request, and for the next one on the
 # same connection. It runs with CRuby, like the other helpers in this directory,
-# for test/t/cases/async_next_request.rb.
+# for test/t/cases/async_next_request.rb, and with "set", for the locations in
+# which an mruby_set handler and a later handler wait in turn, for
+# test/t/cases/async_next_request_set.rb.
 #
-# Usage: ruby test/t/cases/_async_next_request.rb
+# Usage: ruby test/t/cases/_async_next_request.rb [set]
 #
 # Ports: 18370 for nginx and 18371 for the upstream.
 #
 # The subrequest ends at once in the servers whose name starts with "fast", and
 # takes 50 ms in those with "slow". Each exchange runs in a thread and on a
 # connection of its own, so that one that gets no answer does not hold the
-# others up.
+# others up. With "set", the subrequest of one of the two handlers takes 100 ms
+# longer, so that it ends after the other one.
 #
 # The script prints one line "KEY=VALUE" for each exchange, KEY with "fast_" or
 # "slow_" in front, and the lines that private_nginx describes. VALUE has a part
@@ -260,34 +263,122 @@ EXCHANGES['cached_parts'] = ['locations', *([%w[GET /range]] * 3)]
 EXCHANGES['set_cached_parts'] = ['locations', *([%w[GET /set_and_range]] * 3)]
 EXCHANGES.freeze
 
-private_nginx('async_next_request', <<~CONF) do |nginx, result|
-  http {
-      default_type text/plain;
-      proxy_cache_path cache keys_zone=parts:128k;
-  #{servers('fast', 'return 200 "ok";')}
-  #{servers('slow', "mruby_content_handler_code 'Nginx::Async.sleep 50; Nginx.rputs %q(ok)';")}
-  }
-CONF
+# The locations of "SPEED.set". nginx does not wait for an mruby_set handler: in
+# "/first/", its subrequest ends while the later handler waits, and in "/last/"
+# after that handler has ended. "/ORDER/SET/HANDLER/" has the mruby_set handler
+# that ends as SET says, and the later handler HANDLER.
+SET_ENDS = {
+  'value' => '"value"',
+  'output' => 'Nginx.rputs "text"; "value"',
+  'output_with_200' => 'Nginx.rputs "text"; Nginx.return Nginx::HTTP_OK',
+  'status' => 'Nginx.return Nginx::HTTP_FORBIDDEN',
+  'exception' => 'raise "from the mruby_set handler"'
+}.freeze
+HANDLERS = {
+  'access_declined' => ['access', 'WAIT; Nginx.return Nginx::DECLINED'],
+  'access_without_result' => ['access', 'WAIT'],
+  'access_status' => ['access', 'WAIT; Nginx.return Nginx::HTTP_NOT_FOUND'],
+  'access_redirect' => ['access', 'WAIT; Nginx.redirect "/target"'],
+  'content_redirect' => ['content', 'WAIT; Nginx.redirect "/target"'],
+  'content_url' => ['content', 'WAIT; Nginx.redirect "http://other.example/"'],
+  'content_output' => ['content', 'WAIT; Nginx.rputs "handler"'],
+  'content_output_and_sleep' => ['content', 'Nginx.rputs "hand"; Nginx::Async.sleep 100; Nginx.rputs "ler"']
+}.freeze
+# In "/last/", the location has its response before the mruby_set handler ends
+# with a status or an exception when the content handler wrote it, and the sleep
+# is no wait for a subrequest.
+SET_LOCATIONS = %w[first last].product(SET_ENDS.keys, HANDLERS.keys).reject do |order, set, handler|
+  order == 'last' && (handler == 'content_output_and_sleep' ||
+                      (handler == 'content_output' && %w[status exception].include?(set)))
+end.freeze
+
+def set_server(speed, check, later)
+  locations = SET_LOCATIONS.map do |order, set, handler|
+    paths = order == 'first' ? %w[/check /later] : %w[/later /check]
+    phase, code = HANDLERS[handler]
+    <<~CONF
+      location /#{order}/#{set}/#{handler}/ {
+          alias static/;
+          mruby_set_code $x 'Nginx::Async::HTTP.sub_request "#{paths[0]}"; #{SET_ENDS[set]}';
+          mruby_#{phase}_handler_code '#{code.sub('WAIT', "Nginx::Async::HTTP.sub_request \"#{paths[1]}\"")}';
+      }
+    CONF
+  end
+  <<~CONF
+    server {
+        listen 127.0.0.1:18370;
+        server_name #{speed}.set;
+        root static;
+
+        location = /check { #{check} }
+        location = /later { mruby_content_handler_code 'Nginx::Async.sleep #{later}; Nginx.rputs %q(ok)'; }
+        location = /target { return 200 "target"; }
+        #{locations.join}
+    }
+  CONF
+end
+
+# A GET and a HEAD request, then the next one on the connection. nginx closes the
+# connection after its page for a 500.
+SET_EXCHANGES = SET_LOCATIONS.to_h do |order, set, handler|
+  path = "/#{order}/#{set}/#{handler}/index.html"
+  requests = [['GET', path], ['HEAD', path], ['GET', '/index.html']]
+  requests.delete_at(1) if set == 'exception'
+  ["#{order}_#{set}_#{handler}", ['set', *requests]]
+end.freeze
+
+def exchange_all(nginx, result, speed, all)
+  # nginx has 64 connections
+  all.each_slice(20) do |exchanges|
+    threads = exchanges.to_h do |key, (server, *requests)|
+      thread = Thread.new do
+        sock = nginx.tcp(18370)
+        client = Client.new(sock, "#{speed}.#{server}")
+        parts = requests.map { |request| client.request(*request) }
+        sock.close
+        parts.join(', ')
+      end
+      [key, thread]
+    end
+    threads.each { |key, thread| result["#{speed}_#{key}"] = thread.value }
+  end
+end
+
+def static_files(nginx)
   static = File.join(nginx.dir, 'static')
   FileUtils.mkdir_p(static)
   File.write(File.join(static, 'index.html'), 'file')
   File.utime(MODIFIED, MODIFIED, File.join(static, 'index.html'))
+end
 
+FAST = 'return 200 "ok";'.freeze
+SLOW = "mruby_content_handler_code 'Nginx::Async.sleep 50; Nginx.rputs %q(ok)';".freeze
+
+if ARGV[0] == 'set'
+  private_nginx('async_next_request_set', <<~CONF) do |nginx, result|
+    http {
+        default_type text/plain;
+    #{set_server('fast', FAST, 100)}
+    #{set_server('slow', SLOW, 150)}
+    }
+  CONF
+    static_files(nginx)
+    %w[fast slow].each { |speed| exchange_all(nginx, result, speed, SET_EXCHANGES) }
+  end
+  exit
+end
+
+private_nginx('async_next_request', <<~CONF) do |nginx, result|
+  http {
+      default_type text/plain;
+      proxy_cache_path cache keys_zone=parts:128k;
+  #{servers('fast', FAST)}
+  #{servers('slow', SLOW)}
+  }
+CONF
+  static_files(nginx)
   %w[fast slow].each do |speed|
-    # nginx has 64 connections
-    EXCHANGES.each_slice(20) do |exchanges|
-      threads = exchanges.to_h do |key, (server, *requests)|
-        thread = Thread.new do
-          sock = nginx.tcp(18370)
-          client = Client.new(sock, "#{speed}.#{server}")
-          parts = requests.map { |request| client.request(*request) }
-          sock.close
-          parts.join(', ')
-        end
-        [key, thread]
-      end
-      threads.each { |key, thread| result["#{speed}_#{key}"] = thread.value }
-    end
+    exchange_all(nginx, result, speed, EXCHANGES)
     sock = nginx.tcp(18370)
     data = Client.new(sock, "#{speed}.locations").all('/socket', "Connection: Upgrade\r\nUpgrade: websocket\r\n")
     sock.close
