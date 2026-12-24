@@ -61,9 +61,14 @@ class Client
     @data = ''.b
   end
 
-  # Sends one request and returns its part of VALUE.
-  def request(method, path, headers = '')
+  # Sends one request and returns its part of VALUE. A body follows the header
+  # after 30 ms.
+  def request(method, path, headers = '', body = nil)
     @sock.write("#{method} #{path} HTTP/1.1\r\nHost: #{@host}\r\n#{headers}\r\n")
+    if body
+      sleep 0.03
+      @sock.write(body)
+    end
     head = read { @data.slice!(0, @data.index("\r\n\r\n") + 4) if @data.include?("\r\n\r\n") }
     return head if head.is_a?(Symbol)
 
@@ -328,6 +333,18 @@ def set_server(speed, check, later)
             auth_delay 200ms;
             mruby_set_code $x 'Nginx::Async::HTTP.sub_request "/check"; "value"';
         }
+
+        # nginx reads the body of the request while the subrequest runs
+        location = /body {
+            mruby_set_code $x 'Nginx::Async::HTTP.sub_request "/later"; "value"';
+            proxy_pass http://127.0.0.1:18370/received;
+        }
+        location = /body_and_two {
+            mruby_set_code $x 'Nginx::Async::HTTP.sub_request "/check"; "value"';
+            mruby_set_code $y 'Nginx::Async::HTTP.sub_request "/later"; "value"';
+            proxy_pass http://127.0.0.1:18370/received;
+        }
+        location = /received { return 200 "$content_length bytes"; }
     }
   CONF
 end
@@ -343,6 +360,9 @@ end
 SET_EXCHANGES['limit_req'] = ['set', *([%w[GET /limit_req/index.html]] * 2), %w[HEAD /limit_req/index.html],
                               %w[GET /index.html]]
 SET_EXCHANGES['auth_delay'] = ['set', %w[GET /auth_delay/index.html], %w[GET /index.html]]
+%w[body body_and_two].each do |name|
+  SET_EXCHANGES[name] = ['set', ['POST', "/#{name}", "Content-Length: 4\r\n", 'body'], %w[GET /index.html]]
+end
 
 def exchange_all(nginx, result, speed, all)
   # nginx has 64 connections

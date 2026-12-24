@@ -60,6 +60,13 @@ handlers = {
   t.assert("async next request - an mruby_set handler, for a subrequest that ends #{time}", 'a delay of auth_delay') do
     t.assert_equal '401 -, 200 file', r["#{speed}_auth_delay"]
   end
+
+  { 'body' => 'an mruby_set handler', 'body_and_two' => 'two mruby_set handlers' }.each do |key, name|
+    t.assert("async next request - #{name}, for a first subrequest that ends #{time}",
+             'a request body that arrives during a subrequest, and proxy_pass') do
+      t.assert_equal '200 4 bytes, 200 file', r["#{speed}_#{key}"]
+    end
+  end
 end
 
 t.assert('async next request - an mruby_set handler and a later handler', 'nginx stays until it is stopped') do
