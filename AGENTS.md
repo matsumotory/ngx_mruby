@@ -1648,13 +1648,16 @@ npm run preview           # serves dist/ at http://localhost:4321/
   dispatch started. A change to `site/` that breaks `/v2/` fails
   `npm run check:ci`, which builds `/v2/` from `origin/master`, and
   `site.yml` on the push to `next`, before it deploys.
-- `site/package.json` and `site/package-lock.json` pin exact versions:
-  change them with `npm install --save-exact <package>@<version>` (a package
-  that only the lock names with `npm update <package>`) and commit both.
-  Run `npm audit` then: the alerts of GitHub read only the default branch,
-  which has no `site/`. `overrides` in `package.json` gives svgo 4.1.0, a
-  dependency of Astro, the fixed css-select and css-what that it does not
-  ask for itself; remove it when Astro takes a release of svgo that does.
+- `site/package.json` and `site/package-lock.json` pin exact versions.
+  Change them with `npm install --save-exact <package>@<version>`, or with
+  `npm update <package>` for a package that is only in the lock. Add
+  `--before=<the date seven days ago>` to both, so that a release that is
+  compromised or withdrawn soon after its publication is not picked up; a
+  security fix does not have to wait. Then run `npm audit`, and commit both
+  files: the alerts of GitHub read only the default branch, which has no
+  `site/`. `overrides` in `package.json` gives svgo 4.1.0, which Astro
+  uses, the fixed css-select and css-what. Remove it when the lock has a
+  release of svgo that asks for them itself.
   Nothing that the build generates is committed:
   `site/.gitignore` ignores it, and `test/forbidden_paths.txt` fails a
   forced add of `site/dist/`, `site/build-screenshots/`,
