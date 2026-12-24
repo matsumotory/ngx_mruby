@@ -187,14 +187,22 @@ mrb_value get_class_tag_map(mrb_state *mrb)
   return class_tag_map;
 }
 
+static void ossl_asn1_check_tag(mrb_state *mrb, VALUE tag)
+{
+  if (!mrb_integer_p(tag))
+    mrb_raisef(mrb, E_TYPE_ERROR, "an Integer is expected as the tag, not %T", tag);
+}
+
 static VALUE ossl_asn1data_initialize(mrb_state *mrb, VALUE self)
 {
   ossl_use(mrb);
   VALUE value, tag, tag_class;
-  if (!SYMBOL_P(tag_class))
 
+  mrb_get_args(mrb, "ooo", &value, &tag, &tag_class);
+  ossl_asn1_check_tag(mrb, tag);
+  if (!SYMBOL_P(tag_class))
     mrb_raise(mrb, eASN1Error, "invalid tag class");
-  if ((mrb_intern_str(mrb, tag_class) == sUNIVERSAL) && NUM2INT(tag) > 31)
+  if (mrb_symbol(tag_class) == sUNIVERSAL && NUM2INT(tag) > 31)
     mrb_raise(mrb, eASN1Error, "tag number for Universal too large");
   ossl_asn1_set_tag(self, tag);
   ossl_asn1_set_value(self, value);
@@ -472,14 +480,14 @@ static int ossl_asn1_tag_class(mrb_state *mrb, VALUE obj)
   s = ossl_asn1_get_tag_class(obj);
   if (NIL_P(s))
     ret = V_ASN1_UNIVERSAL;
-  else if (mrb_string_p(s)) {
-    if (mrb_intern_str(mrb, s) == sUNIVERSAL)
+  else if (SYMBOL_P(s)) {
+    if (mrb_symbol(s) == sUNIVERSAL)
       ret = V_ASN1_UNIVERSAL;
-    else if (mrb_intern_str(mrb, s) == sAPPLICATION)
+    else if (mrb_symbol(s) == sAPPLICATION)
       ret = V_ASN1_APPLICATION;
-    else if (mrb_intern_str(mrb, s) == sCONTEXT_SPECIFIC)
+    else if (mrb_symbol(s) == sCONTEXT_SPECIFIC)
       ret = V_ASN1_CONTEXT_SPECIFIC;
-    else if (mrb_intern_str(mrb, s) == sPRIVATE)
+    else if (mrb_symbol(s) == sPRIVATE)
       ret = V_ASN1_PRIVATE;
   }
   if (ret < 0) {
@@ -498,9 +506,9 @@ static int ossl_asn1_is_explicit(mrb_state *mrb, VALUE obj)
   if (NIL_P(s))
     return 0;
   else if (SYMBOL_P(s)) {
-    if (mrb_intern_str(mrb, s) == sIMPLICIT)
+    if (mrb_symbol(s) == sIMPLICIT)
       ret = 0;
-    else if (mrb_intern_str(mrb, s) == sEXPLICIT)
+    else if (mrb_symbol(s) == sEXPLICIT)
       ret = 1;
   }
   if (ret < 0) {
@@ -602,28 +610,29 @@ static VALUE ossl_asn1cons_to_der(mrb_state *mrb, VALUE self)
 static VALUE ossl_asn1_initialize(mrb_state *mrb, VALUE self)
 {
   ossl_use(mrb);
-  VALUE value, tag, tagging, tag_class;
+  VALUE value, tag = mrb_nil_value(), tagging = mrb_nil_value(), tag_class = mrb_nil_value();
   int argc;
   argc = mrb_get_args(mrb, "o|ooo", &value, &tag, &tagging, &tag_class);
   if (argc > 1) {
     if (NIL_P(tag))
       mrb_raise(mrb, eASN1Error, "must specify tag number");
+    ossl_asn1_check_tag(mrb, tag);
     if (!NIL_P(tagging) && !SYMBOL_P(tagging))
       mrb_raise(mrb, eASN1Error, "invalid tagging method");
     if (NIL_P(tag_class)) {
       if (NIL_P(tagging))
-        tag_class = mrb_sym2str(mrb, sUNIVERSAL);
+        tag_class = mrb_symbol_value(sUNIVERSAL);
       else
-        tag_class = mrb_sym2str(mrb, sCONTEXT_SPECIFIC);
+        tag_class = mrb_symbol_value(sCONTEXT_SPECIFIC);
     }
     if (!SYMBOL_P(tag_class))
       mrb_raise(mrb, eASN1Error, "invalid tag class");
-    if (!NIL_P(tagging) && mrb_intern_str(mrb, tagging) == sIMPLICIT && NUM2INT(tag) > 31)
+    if (!NIL_P(tagging) && mrb_symbol(tagging) == sIMPLICIT && NUM2INT(tag) > 31)
       mrb_raise(mrb, eASN1Error, "tag number for Universal too large");
   } else {
     tag = mrb_fixnum_value(ossl_asn1_default_tag(mrb, self));
     tagging = mrb_nil_value();
-    tag_class = mrb_sym2str(mrb, sUNIVERSAL);
+    tag_class = mrb_symbol_value(sUNIVERSAL);
   }
   ossl_asn1_set_tag(self, tag);
   ossl_asn1_set_value(self, value);
@@ -668,6 +677,9 @@ static VALUE ossl_asn1prim_to_der(mrb_state *mrb, VALUE self)
   tn = mrb_fixnum(ossl_asn1_get_tag(self));
   tc = ossl_asn1_tag_class(mrb, self);
   explicit = ossl_asn1_is_explicit(mrb, self);
+  /* an implicit tag takes the place of the number in the first byte */
+  if (tc != V_ASN1_UNIVERSAL && !explicit && (tn < 0 || tn > 30))
+    mrb_raise(mrb, eASN1Error, "invalid tag number for an implicit tag");
   asn1 = ossl_asn1_get_asn1type(mrb, self);
 
   len = ossl_asn1_object_size(1, ossl_i2d_ASN1_TYPE(asn1, NULL), tn);
