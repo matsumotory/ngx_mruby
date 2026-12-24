@@ -82,6 +82,7 @@ REQUESTS = {
   'subrequest_location' => ['/answer?passes_location', BODY],
   'subrequest_map' => ['/answer?passes_map', BODY],
   'subrequest_map_chunked' => ['/answer?passes_map', CHUNKED],
+  'subrequest_map_kept' => ['/answer?keeps_map', BODY],
   # what the client's request gets of the variables that the subrequest sets
   'gets_body' => ['/gets?sets', BODY],
   'gets_none' => ['/gets?sets', nil],
@@ -90,6 +91,7 @@ REQUESTS = {
   'gets_handler' => ['/gets?uses_length_handler', BODY],
   'gets_map_handler' => ['/gets?uses_map_handler', BODY],
   'gets_after_handler' => ['/gets?set_after_handler', BODY],
+  'gets_map_kept' => ['/gets?keeps_map', BODY],
   # the headers and the variables that the handler of the subrequest reads
   'reads_body' => ['/answer?reads', BODY],
   'reads_chunked' => ['/answer?reads', CHUNKED],
@@ -335,6 +337,9 @@ private_nginx('subrequest_length_variables', <<~CONF) do |nginx, result|
       map $http_transfer_encoding $mapped_encoding {
           default $http_transfer_encoding;
       }
+      map $http_content_length $mapped_word {
+          default "$word-$http_content_length";
+      }
       server {
           listen 127.0.0.1:18370;
           proxy_http_version 1.1;
@@ -452,6 +457,22 @@ private_nginx('subrequest_length_variables', <<~CONF) do |nginx, result|
               proxy_set_header X-Length $location_length;
               proxy_set_header X-Mapped $mapped;
               proxy_pass http://127.0.0.1:18371/;
+          }
+          # the map also uses a variable that changes between its uses
+          location = /keeps_map {
+              set $word one;
+              set $by_set $mapped_word;
+              set $word two;
+              set $by_set "$by_set,$mapped_word";
+              proxy_set_header X-Set $by_set;
+              set $word three;
+              proxy_set_header X-Mapped "$mapped_word,$mapped_word";
+              proxy_pass http://127.0.0.1:18371/;
+              mruby_output_header_filter_code '
+                v = Nginx::Var.new
+                v.word = "four"
+                v.by_handler = v.mapped_word
+              ';
           }
           location = /reads {
               mruby_content_handler_code '

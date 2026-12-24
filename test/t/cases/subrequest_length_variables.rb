@@ -55,6 +55,7 @@ end
   'subrequest_location' => ['set of the location', 'X-Length: 5, X-Now: []|'],
   'subrequest_map' => ['maps that the request has used before', 'X-Length: 5, X-Mapped: none|'],
   'subrequest_map_chunked' => ['the same, and the client sent a body in chunks', 'X-Length: none, X-Mapped: none|'],
+  'subrequest_map_kept' => ['a map keeps the value of its first use', 'X-Set: one-5,one-5, X-Mapped: three-,three-|'],
 }.each do |key, (what, expected)|
   t.assert('sub_request length variables - the upstream of the subrequest gets no length', what) do
     t.assert_equal expected, r[key]
@@ -85,6 +86,7 @@ end
   'gets_handler' => ['the handler uses the length', '["subrequest", "length 5"]'],
   'gets_map_handler' => ['the handler uses a map of the length', '["subrequest", "mapped 5"]'],
   'gets_after_handler' => ['a handler uses the length before set runs', '["subrequest", "length 5"]'],
+  'gets_map_kept' => ['a map keeps the value of its first use', '["one-5,one-5", "one-5"]'],
 }.each do |key, (what, expected)|
   t.assert("sub_request length variables - what the client's request gets of the subrequest's variables", what) do
     t.assert_equal expected, r[key]
