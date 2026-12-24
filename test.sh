@@ -158,7 +158,7 @@ fi
 # configuration would stop nginx with "unknown directive". nginx -V lists
 # the configure options; LeakSanitizer is off for this run, as for nginx -t.
 nginx_v=`ASAN_OPTIONS=detect_leaks=0 ${NGINX_INSTALL_DIR}/sbin/nginx -V 2>&1` || true
-for m in --with-http_v2_module --with-http_v3_module $NGINX_FILTER_MODULES; do
+for m in --with-http_realip_module --with-http_v2_module --with-http_v3_module $NGINX_FILTER_MODULES; do
     case "$nginx_v" in
         *"$m"*) ;;
         *)
