@@ -1232,13 +1232,15 @@ static void ngx_mrb_async_http_keep_next_subrequest(ngx_http_request_t *r)
  * end the request without its response, or in the middle of it, as if the
  * client did not read. nginx starts the timer again when a part of the response
  * waits for the client. When the header is out, or when an include waited, the
- * timer can be the one of a response that is being sent.
+ * timer can be the one of a response that is being sent. While nginx delays the
+ * request, for limit_req or auth_delay, it is the timer of that delay: the
+ * subrequest is one of an mruby_set handler then, for which nginx has not waited.
  */
 static void ngx_mrb_async_http_stop_send_timeout(ngx_http_request_t *r)
 {
   ngx_event_t *wev = r->connection->write;
 
-  if (r != r->main || r->header_sent) {
+  if (r != r->main || r->header_sent || wev->delayed) {
     return;
   }
   if (wev->timer_set) {
