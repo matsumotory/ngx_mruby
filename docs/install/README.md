@@ -80,11 +80,12 @@ distribution's package, a custom build, another version), build from
 source as below.
 
 `/usr/share/doc/ngx_mruby/` of the image lists what the modules have
-compiled in (`bundled_sources.json`: mruby, NDK, the third-party mrbgems
-and hiredis, with their repositories and commits) and holds their license
-files. Each image has a provenance attestation, which names the workflow
-run, the commit of the release and this repository, and an SPDX SBOM. To
-check them with the GitHub CLI:
+compiled in (the entries of `bundled_sources.json` with `"linked": true`:
+mruby, Prism, NDK, the third-party mrbgems, Onigmo, hiredis and others, with
+their repositories, and their commits or versions where they are known) and
+holds their license files. Each image has a provenance attestation, which
+names the workflow run, the commit of the release and this repository, and
+an SPDX SBOM. To check them with the GitHub CLI:
 
 ```sh
 gh attestation verify oci://ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.4-nginx1.31.11 \
@@ -161,8 +162,9 @@ The v3 releases after `v3.0.0-alpha.5` also carry a source tarball,
 holds the tree of the release with the third-party mrbgems at the commits
 of `build_config.rb.lock` and the hiredis that mruby-redis builds, so the
 build of the tarball downloads nothing from GitHub. `bundled_sources.json`
-at its top lists them with their repositories, commits and licenses.
-Check the tarball before you build it:
+at its top lists them, and the sources of other projects inside the tree,
+with their repositories and licenses, and their commits or versions where
+they are known. Check the tarball before you build it:
 
 ```sh
 gh release download v3.0.0-rc.4 -R matsumotory/ngx_mruby -p 'ngx_mruby-*.tar.gz'
@@ -449,7 +451,7 @@ make install
 ```
 
 The source tree is OpenSSL 3.0 or later, for the same reason as above. CI
-builds 3.5.9 this way, and in one cell of its full build matrix 4.1.1, the
+builds 3.5.10 this way, and in one cell of its full build matrix 4.1.1, the
 newest release of 4.x ("Which jobs a run starts" in
 [docs/test/README.md](../test/README.md#which-jobs-a-run-starts)). Do not reuse the historical OpenSSL 1.0.2g download
 example as a current installation recommendation. A custom OpenSSL build

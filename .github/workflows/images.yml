@@ -17,7 +17,8 @@ name: images
 #   ("The GitHub release" in docs/releases/README.md): every cell, pushed
 #   with the tags <version>-nginx<nginx> and <version>-nginx<nginx>-alpine;
 #   for the newest 3.x release without a pre-release part also mainline,
-#   latest, stable, mainline-alpine, alpine and stable-alpine;
+#   latest, stable, mainline-alpine, alpine and stable-alpine (the job
+#   manifest reads which release that is);
 # - "Run workflow" on a tag: the same for the lines and libcs of the
 #   inputs, to rebuild the images of a release on a new base image; with
 #   the input publish off, or on a branch, it builds and checks only;
@@ -83,8 +84,6 @@ jobs:
   # - version: the tag without its v, or on a branch MODULE_VERSION of
   #   src/http/ngx_http_mruby_module.h with -dev;
   # - publish: "true" on a tag pushed, or run with the input publish;
-  # - moving: "true" when publish is and the tag is the newest 3.x release
-  #   without a pre-release part: the tags that move go to its images;
   # - matrix: one cell per nginx version, libc and architecture, with the
   #   base image by its digest, the runner and the tag of the image.
   plan:
@@ -94,13 +93,10 @@ jobs:
     outputs:
       version: ${{ steps.plan.outputs.version }}
       publish: ${{ steps.plan.outputs.publish }}
-      moving: ${{ steps.plan.outputs.moving }}
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
-      # The tags, to tell the newest 3.x release.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
       - name: Decide the version, the cells and whether to publish
         id: plan
@@ -135,11 +131,6 @@ jobs:
             fi
           elif [ "${INPUT_PUBLISH:-}" = true ]; then
             echo "::notice title=plan::a run on a branch builds and checks, and publishes nothing"
-          fi
-          newest=$(git tag -l 'v3.*' | grep -v -- '-' | sort -V | tail -n 1 || true)
-          moving=false
-          if [ "${publish}" = true ] && [ "${REF_NAME}" = "${newest}" ]; then
-            moving=true
           fi
           lines=${INPUT_LINES:-mainline stable}
           libcs=${INPUT_LIBCS:-debian alpine}
@@ -176,22 +167,21 @@ jobs:
             done
           done
           matrix=$(printf '%s\n' "${cells[@]}" | jq -sc '{include: .}')
-          echo "version ${version}, publish ${publish}, moving ${moving} (newest 3.x release: ${newest:-none})"
+          echo "version ${version}, publish ${publish}"
           echo "${matrix}" | jq .
           {
             echo "version=${version}"
             echo "publish=${publish}"
-            echo "moving=${moving}"
             echo "matrix=${matrix}"
           } >> "${GITHUB_OUTPUT}"
 
-  # The source tarball that the images are built from. On a tag whose
-  # release has the tarball (dist/make_tarball.sh, attached by
-  # .github/workflows/tarball.yml), that asset, after gh attestation
-  # verify shows that the tarball workflow made it from the commit of the
-  # tag; otherwise (a pull request, a branch, or a release without the
-  # asset) the tarball made here from the checkout, with the gems at the
-  # commits of the lock and hiredis at its tag.
+  # The source tarball that the images are built from. On a tag, the asset
+  # that .github/workflows/tarball.yml attached to its release
+  # (dist/make_tarball.sh), after gh attestation verify shows that the
+  # workflow made it from the commit of the tag; a release without the asset
+  # gets no images. In a pull request and on a branch, the tarball made here
+  # from the checkout, with the gems at the commits of the lock and hiredis
+  # at its tag.
   source:
     needs: plan
     runs-on: ubuntu-24.04
@@ -219,37 +209,12 @@ jobs:
             sh dist/make_tarball.sh HEAD "${VERSION}" source
             exit 0
           fi
-          # The status of the response tells "no release for this tag"
-          # (404) from a failed call (any other status, or no response),
-          # which fails the job: the images of a release are built from its
-          # attested asset, never from a fresh tarball because a call failed.
-          status=0
-          gh api -i "repos/${REPO}/releases/tags/${REF_NAME}" > release.txt 2> release.err || status=$?
-          code=$(head -n 1 release.txt | cut -d ' ' -f 2)
-          asset=
-          if [ "${status}" -eq 0 ]; then
-            asset=$(gh release view "${REF_NAME}" -R "${REPO}" --json assets --jq ".assets[].name | select(. == \"${name}\")")
-            why="the release ${REF_NAME} has no asset ${name}"
-          elif [ "${code}" = 404 ]; then
-            why="the tag ${REF_NAME} has no release"
-          else
-            cat release.err >&2
-            echo "::error title=source::the lookup of the release ${REF_NAME} failed (HTTP status '${code}')"
+          if ! gh release download "${REF_NAME}" -R "${REPO}" -p "${name}" -D source; then
+            echo "::error title=source::no ${name} from the release ${REF_NAME}: the images of a release are built from that asset. If the release has it, run the failed jobs again (gh run rerun <id> --failed). A release published without it takes no asset any more: publish a new version (\"The tarball and the images of a v3 release\" in docs/releases/README.md)."
             exit 1
           fi
-          if [ -n "${asset}" ]; then
-            gh release download "${REF_NAME}" -R "${REPO}" -p "${name}" -D source
-            gh attestation verify "source/${name}" -R "${REPO}" \
-              --signer-workflow "${REPO}/.github/workflows/tarball.yml" --source-digest "${SHA}"
-            echo "the asset ${name} of the release ${REF_NAME}"
-          else
-            # The releases up to v3.0.0-alpha.5 came before the tarball;
-            # a later release is expected to carry it.
-            level=warning
-            case "${REF_NAME}" in v3.0.0-alpha.[1-5]) level=notice ;; esac
-            echo "::${level} title=source::${why}: the tarball is made from the checkout of ${SHA}"
-            sh dist/make_tarball.sh HEAD "${VERSION}" source
-          fi
+          gh attestation verify "source/${name}" -R "${REPO}" \
+            --signer-workflow "${REPO}/.github/workflows/tarball.yml" --source-digest "${SHA}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: source
@@ -383,12 +348,21 @@ jobs:
           push-to-registry: true
           create-storage-record: false
 
-  # Writes a manifest list of the two architectures for each tag, moves
-  # the tags that move when the plan says so, and attests the provenance of
-  # each list.
+  # Writes a manifest list of the two architectures for each tag, and on the
+  # newest 3.x release without a pre-release part also moves the tags that
+  # move. Runs of two tags can overlap (a rebuild of a release, or its
+  # failed run that is run again, while the next one is published), so the
+  # newest release is read here and not in plan, and these jobs of all tags
+  # run one after another: a run that reads the tags after a newer release
+  # leaves them, and one that read them before has moved them by the time
+  # that the run of the newer release does.
   manifest:
     needs: [plan, publish]
     if: needs.plan.outputs.publish == 'true' && github.event_name != 'pull_request'
+    concurrency:
+      group: images-tags-that-move
+      cancel-in-progress: false
+      queue: max
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -408,9 +382,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ACTOR: ${{ github.actor }}
-          MOVING: ${{ needs.plan.outputs.moving }}
+          REPO: ${{ github.repository }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
+          tags=$(gh api "repos/${REPO}/git/matching-refs/tags/v3." --paginate --jq '.[].ref')
+          newest=$(sed 's|^refs/tags/||' <<< "${tags}" | { grep -v -- '-' || true; } | sort -V | tail -n 1)
+          echo "the newest 3.x release without a pre-release part: ${newest:-none}"
           printf '%s' "${GH_TOKEN}" | docker login ghcr.io -u "${ACTOR}" --password-stdin
           cat images/*/*.digest | sort > digests.txt
           cat digests.txt
@@ -427,8 +405,9 @@ jobs:
               exit 1
             fi
             create_args=(-t "${IMAGE}:${tag}")
-            if [ "${MOVING}" = true ]; then
+            if [ "${REF_NAME}" = "${newest}" ]; then
               # The tags that move, named as the official image names them.
+              # .github/scripts/image_rebuilds.sh has the same names.
               case "${line}-${libc}" in
                 mainline-debian) create_args+=(-t "${IMAGE}:mainline" -t "${IMAGE}:latest") ;;
                 mainline-alpine) create_args+=(-t "${IMAGE}:mainline-alpine" -t "${IMAGE}:alpine") ;;

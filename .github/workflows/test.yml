@@ -96,7 +96,7 @@ env:
   # Every cell builds this version, except the cell of the full matrix that
   # sets OPENSSL_SRC_VERSION, which builds the newest 4.x release; the steps
   # that read the version take the cell's value when it has one.
-  OPENSSL_SRC_VERSION: 3.5.9
+  OPENSSL_SRC_VERSION: 3.5.10
 
 jobs:
   # Which build, soak and perf jobs this run needs (docs/test/README.md,
@@ -169,7 +169,7 @@ jobs:
           # release of OpenSSL 4.x, adds the cell of nginx 1.31.11 with the
           # static module and --with-openssl-src that builds that OpenSSL,
           # installs it and builds it into nginx; the combinations with ""
-          # build OPENSSL_SRC_VERSION of the workflow's env (3.5.9). The
+          # build OPENSSL_SRC_VERSION of the workflow's env (3.5.10). The
           # standard cells do not build 4.x. The cell under valgrind runs as
           # two jobs, TEST_SH_PART 1/2 and 2/2, which together run the whole
           # suite: exclude removes its combination, and include adds it back
@@ -437,7 +437,7 @@ jobs:
       # matrix (the nightly run, the check before a tag, the label
       # full-matrix and "Run workflow" without "base"), and there only in
       # the cell of nginx 1.30.9 with the dynamic module, the installed
-      # OpenSSL 3.5.9 and no --with-openssl-src: the build fetches about
+      # OpenSSL 3.5.10 and no --with-openssl-src: the build fetches about
       # 630 MB (gRPC and opentelemetry-cpp) and adds minutes to the cell;
       # gRPC v1.49.4, which nginx-otel pins, does not build with OpenSSL
       # 4.1.1; and with --with-openssl-src two OpenSSL libraries would load

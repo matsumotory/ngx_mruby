@@ -20,13 +20,15 @@ name: image-rebuilds
 # move, mainline, latest and stable). It compares the digests of the
 # official images nginx:<version> and nginx:<version>-alpine of the
 # mainline and the stable line with the label
-# org.opencontainers.image.base.digest of the images of those tags, and for
-# each tag with cells whose base changed or whose image is missing it starts
-# images.yml on the tag (gh workflow run images.yml --ref <tag> with the
-# inputs lines and libcs), waits for the run and fails when the run fails.
+# org.opencontainers.image.base.digest of the images of those tags, and the
+# tags that move with the images of the second tag. For each tag with cells
+# whose base changed, whose image is missing or whose tags that move name
+# another image, it starts images.yml on the tag (gh workflow run images.yml
+# --ref <tag> with the inputs lines and libcs), waits for the run and fails
+# when the run fails.
 # It starts nothing when no 3.x tag has images.yml (up to v3.0.0-alpha.5),
 # for a tag while a run of images.yml on it has not finished, and when
-# every image is built on the current base. The same script runs on a
+# every image and every tag that moves is up to date. The same script runs on a
 # machine (bash .github/scripts/image_rebuilds.sh), where it starts nothing
 # unless it is given --dispatch.
 #
