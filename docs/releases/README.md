@@ -322,11 +322,18 @@ This catches pull requests merged before this convention, pull requests
 whose author did not follow it, and entries that a review missed.
 
 The installation guide and the examples name a version to install: the tag
-of `git clone --branch`, the URL or name of a tarball, the tag of an image.
-The check raises them to the version that is about to be released, in
-[docs/install](../install/README.md) and wherever else
-`git grep -F <previous tag>` finds such a command (release notes and
-sentences about an earlier version stay). This counts as a correction.
+of `git clone --branch` or of `--source-ref`, the name of a tarball, the tag
+of an image. The check raises them to the version that is about to be
+released, in [docs/install](../install/README.md) (and its Japanese page,
+where the branch has one) and wherever else `git grep -F <previous version>`
+finds such a command (release notes and sentences about an earlier version
+stay). This counts as a correction. The check pull request that raises them
+is merged right before the tag, and the tag and the release are published
+right after it, so that the site names a version that does not exist yet only
+for a short time; if the tag is delayed, put the previous version back. The
+record of a validation run at the end of the guide is not such a command: it
+keeps the version and the date of that run until the walkthrough is run
+again.
 
 When something needs a correction, a pull request (the check pull request)
 makes it: it adds the missing entries, completes the entries that lack a
@@ -394,7 +401,16 @@ after that commit. A release that ships a security fix follows the order in
 When the session publishes a release, its body carries both texts, English
 first: the "Behavior changes: read before upgrading" section copied from the
 English file ("None." when there are none), then the same section copied from
-the Japanese file, then links to the two files. The body does not copy the
+the Japanese file, then links to the two files. Before the links, one line in
+each language says that the upgrade needs a restart:
+
+```markdown
+Restart nginx after the upgrade: `nginx -s reload` keeps running the old module ([Upgrading](https://github.com/matsumotory/ngx_mruby/blob/vX.Y.Z/docs/install/README.md#upgrading)).
+
+更新した後は、nginxを再起動してください。`nginx -s reload`では、前のモジュールが動き続けます。手順は[Upgrading](https://github.com/matsumotory/ngx_mruby/blob/vX.Y.Z/docs/install/README.md#upgrading)にあります。
+```
+
+The body does not copy the
 list of pull requests that GitHub generates; the release notes name the pull
 requests. A pre-release on `next` copies, from both files, the
 entries added or changed since the previous pre-release;
@@ -525,8 +541,9 @@ ruleset stands in the way of the merge:
   after the merge is then the tree of that head, which the local runs
   tested. When the fixes of two advisories are merged one after the other,
   the head of the second pull request contains the head of the first.
-- The ruleset `protected-lines` requires `ci-ok` on `master` and `next`, and
-  lets repository admins bypass it for pull requests only. GitHub's page
+- The ruleset `protected-lines` requires `ci-ok` and one approval on
+  `master` and `next`, and lets repository admins bypass it for pull
+  requests only. GitHub's page
   says that the protection rules of the branch are not enforced for a merge
   from an advisory. The rule suites of this repository show that this
   ruleset is enforced all the same: for every such merge, the rule
@@ -571,6 +588,9 @@ ruleset stands in the way of the merge:
   directly, so the session does not leave it that way: when the merge is not
   made within the hour, the session restores the ruleset, and changes it
   again then.
+- After a merge into `master`, the session also updates `v2.x`, until v3 is
+  promoted (["Branches and pull requests"](../../AGENTS.md#branches-and-pull-requests)
+  in `AGENTS.md` has the command).
 - No CI run stands behind this merge. What stands for it is the local runs
   that the private pull request quotes: the suite with the static and with
   the dynamic module, the sanitizer build and valgrind
