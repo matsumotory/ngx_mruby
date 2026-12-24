@@ -871,6 +871,11 @@ static void ngx_mrb_async_end_request(ngx_http_request_t *r, ngx_http_mruby_ctx_
   ngx_mrb_async_stop_request(r);
 
   if (started) {
+    // $status in the access log, as for a status that nginx answers for
+    // (ngx_http_special_response_handler)
+    if (rc >= NGX_HTTP_OK) {
+      r->err_status = rc;
+    }
     // A post_action runs before nginx closes the connection, and nginx would keep
     // the connection after it, or wait for the body that a filter still reads.
     r->main->keepalive = 0;
