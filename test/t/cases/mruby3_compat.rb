@@ -108,6 +108,28 @@ mruby3_compat_cases = [
   ['nil as the number of Array#last', '[[1, 2].last(nil), [1, 2].last(1), [1, 2].last, [].last].inspect', '[[], [2], 2, nil]'],
   ['nil as the separator of Set#join', '[Set.new([1, 2]).join(nil), Set.new([1, 2]).join("-"), Set.new([1, 2]).join].join(",")', '12,1-2,12'],
   ['Set#flatten_merge', 'Set.new([1]).flatten_merge(Set.new([2, Set.new([3])])).to_a.inspect', '[1, 2, 3]'],
+  ['an Array in Set#join', '[Set[[1, 2], 3].join(","), Set[[1, [2]]].join].inspect', '["1,2,3", "12"]'],
+  # The elements of a Set are in the order in which they were added.
+  ['the order of a Set', 's = Set.new(%w[alpha beta gamma delta epsilon zeta]); r = []; s.each { |x| r << x[0] }; [s.to_a, s.first, s.first(2), s.join(","), r.join, [*s].last].inspect', '[["alpha", "beta", "gamma", "delta", "epsilon", "zeta"], "alpha", ["alpha", "beta"], "alpha,beta,gamma,delta,epsilon,zeta", "abgdez", "zeta"]'],
+  ['the order of a Set of 1000 elements', 'a = []; 1000.times { |i| a << "k#{i * 7919 % 1000}" }; Set.new(a).to_a == a', 'true'],
+  ['the order of a Set after changes', 's = Set[10, 3, 77, 2, 55, 1]; s << 3; s.delete(10); s << 10; s.merge([9, 2, 8]); s.delete_if { |x| x == 55 }; [s, s.dup << 4, s.size].inspect', '[#<Set: {3, 77, 2, 1, 10, 9, 8}>, #<Set: {3, 77, 2, 1, 10, 9, 8, 4}>, 7]'],
+  ['the order of the results of Set', 's = Set[9, 8, 7, 6, 5, 4]; t = Set[4, 5, 6, 1, 2]; [s | t, s - t, s & t, s ^ t, s.dup.map! { |x| x * 10 }, s.classify { |x| x % 2 }, s.partition { |x| x > 6 }, Set[9, Set[8, Set[7, 6]], 5].flatten].inspect', '[#<Set: {9, 8, 7, 6, 5, 4, 1, 2}>, #<Set: {9, 8, 7}>, #<Set: {4, 5, 6}>, #<Set: {9, 8, 7, 1, 2}>, #<Set: {90, 80, 70, 60, 50, 40}>, {1=>#<Set: {9, 7, 5}>, 0=>#<Set: {8, 6, 4}>}, [[9, 8, 7], [6, 5, 4]], #<Set: {9, 8, 7, 6, 5}>]'],
+  ['a String in a Set', 'a = "abc".dup; s = Set[a]; a << "d"; [s.include?("abc"), s.include?("abcd"), s.first.frozen?].inspect', '[true, false, true]'],
+  ['a subclass of Set with instance variables', 'class M3Set < Set; attr_reader :name; def initialize(name, elems); @name = name; super(elems); end; end; s = M3Set.new("n", [2, 1]); [s.name, s, s.dup.name, (Set[1] & [1]).instance_variable_set(:@a, 5)].inspect', '["n", #<M3Set: {2, 1}>, "n", 5]'],
+  ['a subclass of Set with its own add and include?', 'class M3Set2 < Set; def add(x); super(x.to_s); end; end; class M3Set3 < Set; def include?(x); super(x.to_s); end; end; [M3Set2[1, 2], M3Set2.new([3]).merge([4]), Set["1", "2"] <= M3Set3["1", "2", "3"], M3Set3["1"].add?(1), (M3Set2[1] & Set["1"]).class].inspect', '[#<M3Set2: {"1", "2"}>, #<M3Set2: {"3", "4"}>, true, nil, Set]'],
+  ['Set#<=>', '[Set[1] <=> Set[1, 2], Set[1, 2] <=> Set[1], Set[1] <=> Set[1], Set[1] <=> Set[2]].inspect', '[-1, 1, 0, nil]'],
+  # 17 Sets in each other: mruby 4.1 takes 16. A build with AddressSanitizer allows
+  # only 128 calls in each other, which 21 Sets need.
+  ['Set#flatten of many levels', 's = Set[0]; 16.times { |i| s = Set[s, i + 1] }; r = Set[1]; r << r; [s.flatten.size, begin; r.flatten; rescue ArgumentError => e; e.message; end].inspect', '[17, "tried to flatten recursive Set"]'],
+  ['a block of Set that waits', 'f = Fiber.new { Set.new([3, 2, 1]) { |x| Fiber.yield x; x * 2 }.each { |x| Fiber.yield x }; :end }; Array.new(7) { f.resume }.inspect', '[3, 2, 1, 6, 4, 2, :end]'],
+  # Not as in v2.7.21, but as in mruby 4.1 and Ruby: the order has no influence on
+  # Set#hash, a Set is equal to one of a subclass, reset returns the Set, and
+  # flatten! does not change a frozen one. The methods that mruby 4.1 added are
+  # there.
+  ['Set#hash and ==', 'h = {}; 40.times { |i| h[Set[i, i + 1]] = i }; [h[Set[4, 3]], Set[1, 2].hash == Set[2, 1].hash, Class.new(Set)[1] == Set[1], Set[1, 2].eql?(Set[2, 1])].inspect', '[3, true, true, true]'],
+  ['Set#reset', 'a = [1]; s = Set[a]; a << 2; r = s.reset; [r.equal?(s), r, s.include?([1, 2]), begin; s.freeze.reset; rescue FrozenError; :frozen; end].inspect', '[true, #<Set: {[1, 2]}>, true, :frozen]'],
+  ['Set#flatten!', 's = Set[3, Set[2, 1]]; r = s.flatten!; f = Set[1, Set[2]].freeze; [r.equal?(s), s, s.flatten!, begin; f.flatten!; rescue FrozenError; :frozen; end, f.size, Set[1].freeze.flatten!].inspect', '[true, #<Set: {3, 2, 1}>, nil, :frozen, 2, nil]'],
+  ['the methods of Set that mruby 4.1 added', '[Set[1].add_all(3, 2), Set[1, 2, 3].delete_all(3, 1), Set[1, 2].include_all?(1, 3), Set[1, 2].include_any?(1, 3)].inspect', '[#<Set: {1, 3, 2}>, #<Set: {2}>, false, true]'],
 
   ['the names of the keywords in Proc#parameters', 'class M3Par; def m(e:, f: 1, **g, &h); end; end; [lambda { |a, b = 1, *c, d, e:, f: 1, **g, &h| }.parameters, M3Par.new.method(:m).parameters].inspect', '[[[:req, :a], [:opt, :b], [:rest, :c], [:req, :d], [:key, :e], [:key, :f], [:keyrest, :g], [:block, :h]], [[:key, :e], [:key, :f], [:keyrest, :g], [:block, :h]]]'],
 

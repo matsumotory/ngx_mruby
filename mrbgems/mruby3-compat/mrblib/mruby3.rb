@@ -194,31 +194,6 @@ class String
   end
 end
 
-if Object.const_defined?(:Set)
-  class Set
-    alias __core_join join
-    def join(separator = nil)
-      separator.nil? ? __core_join : __core_join(separator)
-    end
-
-    # Adds the elements of set, and of the Sets in it, to self.
-    def flatten_merge(set, seen = Set.new)
-      seen.add(set.object_id)
-      set.each do |e|
-        if Set === e
-          raise ArgumentError, 'tried to flatten recursive Set' if seen.include?(e.object_id)
-
-          flatten_merge(e, seen)
-        else
-          add(e)
-        end
-      end
-      seen.delete(set.object_id)
-      self
-    end
-  end
-end
-
 if Object.const_defined?(:File) && File.respond_to?(:expand_path)
   class File
     class << self

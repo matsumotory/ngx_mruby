@@ -936,6 +936,14 @@ sh test.sh
       4.1.1 cuts the Range of `Array#fill` at the end of the Array, so
       `[].fill(0, 0..4)` gives `[]` and `[1].fill(0, 2..3)` raises
       `ArgumentError`; mruby 3.3.0 and Ruby grow the Array.
+    - `mrbgems/mruby-compiler/src/codegen.c` and `test/t/ensure.rb`:
+      mruby/mruby 5935ee7950 ("mruby-compiler: give a begin without rescue
+      no rescue entry", mruby/mruby#7883). mruby 4.1.1 gives a `begin`
+      without `rescue` an entry that catches the exception of its body, so
+      with an empty `ensure` the code goes on after the `begin` as if the
+      exception had been rescued; Ruby raises it.
+      `test/t/cases/mruby_without_compat.rb` runs it in a build without
+      `mrbgems/mruby3-compat`, which hides the defect.
     - `src/vm.c`: upstream mruby does not have this fix yet; it is the
       change of the commit of this repository that adds this entry. In
       `mrb_vm_exec`, the block `CHECKPOINT_MAIN(RBREAK_TAG_BREAK)`

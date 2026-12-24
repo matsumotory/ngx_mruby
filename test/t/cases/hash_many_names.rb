@@ -70,13 +70,12 @@ t.assert('hash-many-names', 'String#hash gives the same value in every process')
   t.assert_equal '2166136261,3826002220,2296574802', body
 end
 
-t.assert('hash-many-names', 'a Set of up to 224 elements gives them in the same order in every process') do
+t.assert('hash-many-names', 'a Set gives its elements in the order in which they were added') do
   status, body = hash_many_names_get('/set_order')
   t.assert_equal 'EOF', status
-  five, twenty, most, arrays, size, found = body.split(';')
-  t.assert_equal 'web2.example,web3.example,web4.example,web1.example,web5.example', five
-  t.assert_equal %w[1208662581 1902011675 3769245337], [twenty, most, arrays]
-  t.assert_equal %w[500 500], [size, found]
+  # 5, 20, 224 and 500 Strings and 224 Arrays, then the size of the Set of 500
+  # and the elements that it finds
+  t.assert_equal 'true;true;true;true;true;500;500', body
 end
 
 t.report

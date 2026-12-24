@@ -24,7 +24,8 @@ A `build_config.rb` that was written for v2.7.22 or earlier needs no change:
 build that takes one of mruby's own gemboxes (such as `full-core`) or that
 names `ngx_mruby_mrblib` without `ngx-mruby-core.gembox`, and prints a line
 that says so. A build that takes `ngx-mruby-core.gembox` and does not name this
-gem gets the behavior of mruby 4.1.1.
+gem gets the behavior of mruby 4.1.1 with the fixes that "Do not" in `AGENTS.md`
+lists.
 
 Remove `mruby/build` after you add or remove this gem: it changes how the whole
 of mruby is compiled.
@@ -80,18 +81,23 @@ Methods:
   calls equal.
 - `sprintf("%d%", 50)` is `50%`; `String#chars` splits at the characters of
   UTF-8; `strip` and `lstrip` keep a NUL byte at the beginning;
-  `String#valid_encoding?` and `Set#flatten_merge` exist; `Hash#merge`,
-  `Hash#update`, `Array#concat` and `String#concat` take any number of
-  arguments, also none; `Hash#default_proc=` takes any object with a method
-  `call`, and `Hash#default_proc` then returns a Proc that calls it.
+  `String#valid_encoding?` exists; `Hash#merge`, `Hash#update`, `Array#concat`
+  and `String#concat` take any number of arguments, also none;
+  `Hash#default_proc=` takes any object with a method `call`, and
+  `Hash#default_proc` then returns a Proc that calls it.
+- `Set` is the class of mruby 3.3: `to_a`, `each`, `first`, `join`, `inspect`
+  and the others give the elements in the order in which they were added, where
+  mruby 4.1 gives them in the order of its table. A subclass can have instance
+  variables and an `add` of its own, a String in a Set is a frozen copy,
+  `flatten` takes more than 16 Sets in each other, and `flatten_merge` exists.
 - `Array#fill(obj, start)`, and `Array#fill(obj, start, length)` with a negative
   length, change nothing when `start` is behind the end, and `uniq` with a
   block gives an Array for a subclass as well. A Range that reaches past the
   end grows the Array, with the fix of mruby that "Do not" in `AGENTS.md`
   lists.
 - `nil` can stand for an argument that is left out in `flatten(nil)`,
-  `flatten!(nil)`, `Set#join(nil)` and `File.expand_path(path, nil)`, and
-  `Array#last(nil)` is `[]`. `Complex#fdiv(0)` has infinite parts.
+  `flatten!(nil)` and `File.expand_path(path, nil)`, and `Array#last(nil)` is
+  `[]`. `Complex#fdiv(0)` has infinite parts.
 - `Proc#parameters` and `Method#parameters` name the keywords right.
 
 Syntax (the parser of mruby 4.1 is Prism):
@@ -109,7 +115,7 @@ Syntax (the parser of mruby 4.1 is Prism):
 - `/(?<name>...)/ =~ string` makes no local variable `name`, and `it` is the name
   of a method.
 - `ensure` without statements changes nothing: the value or the exception of the
-  body stays.
+  body stays (since v2.8.3 also without this gem).
 - A range and a regular expression in a condition are true (`if 1..3`).
 - A regular expression that the engine refuses raises `RegexpError` when it
   runs, and not a syntax error.
@@ -181,7 +187,10 @@ When the script runs:
   fills from the beginning, where it raised `IndexError`, and so does
   `[1, 2].fill(-5, 2) { 0 }`, where it returned the Array unchanged), and of a
   frozen Array that fills no element (`FrozenError`, where it returned the
-  Array).
+  Array), `Set#hash` (the order of the elements changed it), `==` of a
+  subclass of Set with a Set, `Set#reset` (it returned the Hash inside of the
+  Set), and `Set#flatten!` of a frozen Set with a Set in it (it changed the
+  Set).
 - In the block of `String#gsub`, `#gsub!` and `#scan`, `$1`, `$&` and the like
   are those of the current match, where they kept the values of the first one,
   and they follow an assignment to `$~`
@@ -196,6 +205,10 @@ When the script runs:
   of String as a String.
 - The order of `instance_variables`, of the instance variables in
   `Object#inspect`, and of `methods` and `constants`.
+- `hash` of a String, a number, an Array and the like is another number, so
+  `key.hash % n` picks another one of n servers. mruby can change it again. A
+  number that stays the same in every version comes from a digest:
+  `Digest::MD5.hexdigest(key)[0, 8].hex % n`.
 - More calls with arguments of a wrong type or number raise, or raise another
   class of exception, such as an accessor of `attr_reader` with an argument
   (`ArgumentError`), `[1, nil].max` (`ArgumentError`) and `"a".center(nil)`
@@ -220,6 +233,9 @@ change; see `doc/mruby3.4.md`, `doc/mruby4.0.md` and `NEWS.md` of mruby.
 ## How it works
 
 - `src/` and `mrblib/` hold the methods.
+- `mruby-set/set.rb` is the Set of mruby 3.3. `mrbgem.rake` compiles it into
+  mruby-set in place of the Ruby code of mruby 4.1, so a gem that uses Set gets
+  it wherever `build_config.rb` names the gem.
 - `headers/` stands in front of the headers of mruby and Prism in the include
   path of the build (`mrbgem.rake`): `mruby/proc.h` and `mruby/class.h` make
   every method public where mruby gives it its visibility, `prism.h` wraps
