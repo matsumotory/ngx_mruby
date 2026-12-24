@@ -90,4 +90,13 @@ t.assert('async set waits', 'the end of the subrequest of mruby_set leaves the s
   t.assert_equal '0 0 0 status=200', async_set_waits_counts
 end
 
+%w[rewrite content access].each do |kind|
+  t.assert('async set waits', "a handler that yields its fiber after a subrequest answers 500, #{kind}") do
+    async_set_waits_counts
+    status, line, = async_set_waits_get("/yield/#{kind}")
+    t.assert_equal ['EOF', 'HTTP/1.1 500 Internal Server Error'], [status, line]
+    t.assert_equal '0 0 0 status=', async_set_waits_counts
+  end
+end
+
 t.report
