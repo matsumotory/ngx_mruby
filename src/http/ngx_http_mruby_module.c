@@ -1153,12 +1153,27 @@ void ngx_http_mruby_read_request_body_cb(ngx_http_request_t *r)
 }
 
 /*
+ * Whether the response is the one of r->upstream, which stays when nginx is
+ * done with the upstream and another location answers, such as the one of an
+ * error_page. While nginx sends the response of an upstream, u->cleanup is set
+ * for its header and u->header_sent for its body, and r->cached for a response
+ * from the cache.
+ */
+static ngx_flag_t ngx_http_mruby_from_upstream(ngx_http_request_t *r)
+{
+#if (NGX_HTTP_CACHE)
+  if (r->cached) {
+    return 1;
+  }
+#endif
+
+  return r->upstream->cleanup != NULL || r->upstream->header_sent;
+}
+
+/*
  * Whether the response with the status is the 204 or the 304 of an upstream,
- * for which nginx reads no body. r->upstream stays when nginx is done with
- * the upstream and another location answers, such as the one of an
- * error_page: a 304 with a body that "return" makes there is no response of
- * the upstream. While nginx sends one, u->cleanup is set for its header and
- * u->header_sent for its body, and r->cached for a response from the cache.
+ * for which nginx reads no body. A 304 with a body that "return" makes in the
+ * location of an error_page is no response of the upstream.
  */
 static ngx_flag_t ngx_http_mruby_upstream_without_body(ngx_http_request_t *r, ngx_uint_t status)
 {
@@ -1169,13 +1184,7 @@ static ngx_flag_t ngx_http_mruby_upstream_without_body(ngx_http_request_t *r, ng
     return 0;
   }
 
-#if (NGX_HTTP_CACHE)
-  if (r->cached) {
-    return 1;
-  }
-#endif
-
-  return u->cleanup != NULL || u->header_sent;
+  return ngx_http_mruby_from_upstream(r);
 }
 
 /*
@@ -3168,6 +3177,24 @@ static ngx_int_t ngx_http_mruby_body_filter(ngx_http_request_t *r, ngx_chain_t *
   return rc;
 }
 
+// Whether the last buffer of nginx came before the whole body of a response of
+// an upstream. nginx does not compare the two for a FastCGI server that closes
+// the connection before the end of the response, nor for a response from the
+// cache. The body can also be shorter than the header says for another reason: a
+// response to HEAD, a 204 and a 304 have none, and a header filter can change the
+// length.
+static ngx_flag_t ngx_http_mruby_upstream_body_short(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, size_t size)
+{
+  ngx_http_upstream_t *u = r->upstream;
+
+  if (size >= ctx->body_length || u == NULL || (off_t)size >= u->headers_in.content_length_n) {
+    return 0;
+  }
+
+  return r->method != NGX_HTTP_HEAD && u->headers_in.status_n != NGX_HTTP_NO_CONTENT &&
+         u->headers_in.status_n != NGX_HTTP_NOT_MODIFIED && ngx_http_mruby_from_upstream(r);
+}
+
 // Ends the read of the body, which is what arrived up to last, whatever
 // length the header of the response has.
 static ngx_int_t ngx_http_mruby_read_body_done(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, u_char *last)
@@ -3353,6 +3380,14 @@ static ngx_int_t ngx_http_mruby_read_body(ngx_http_request_t *r, ngx_chain_t *in
 
       if (ctx->body_slices && (size_t)(p - ctx->body) < ctx->body_length) {
         ngx_http_mruby_slice_error(r, "is missing or shorter than its range");
+        r->connection->buffered &= ~0x08;
+        return NGX_ABORT;
+      }
+
+      if (ngx_http_mruby_upstream_body_short(r, ctx, p - ctx->body)) {
+        ngx_log_error(NGX_LOG_ERR, r->connection->log, 0,
+                      "%s ERROR: the response of the upstream ended after %uz bytes of a body of %O bytes", MODULE_NAME,
+                      (size_t)(p - ctx->body), r->upstream->headers_in.content_length_n);
         r->connection->buffered &= ~0x08;
         return NGX_ABORT;
       }
