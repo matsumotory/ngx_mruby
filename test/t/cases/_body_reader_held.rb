@@ -20,6 +20,8 @@
 #                    for 502) or mcp (Nginx::MCP::Pin, for a request with the id
 #                    of the answer, or with another one). WHEN says what the
 #                    client asked and whether the cache was still valid.
+#   include VERSION ANSWER   the body of a page with an SSI include of an
+#                    answer that the code lets go on, for HTTP/VERSION
 #
 # The answers of the upstream, all with an ETag:
 #   error_500, closed   the answer once, and from then on a 500 or a closed
@@ -27,6 +29,7 @@
 #                    kept (proxy_cache_use_stale)
 #   revalidated      the answer, and a 304 for If-None-Match, for which nginx
 #                    sends the one of the cache (proxy_cache_revalidate)
+#   full, empty      an answer with a body and one without
 
 require_relative '_private_nginx'
 
@@ -47,6 +50,7 @@ def answer(path, head, body, asked)
 
   mcp = path.start_with?('/mcp/')
   text = mcp ? rpc_error(body[/"id":(\d+)/, 1]) : 'answer'
+  text = '' if name == 'empty'
   "HTTP/1.1 200 OK\r\n#{FIELDS}Content-Type: #{mcp ? 'text/event-stream' : 'text/plain'}\r\n" \
     "Content-Length: #{text.bytesize}\r\n\r\n#{text}"
 end
@@ -113,6 +117,15 @@ private_nginx('body_reader_held', <<~CONF) do |nginx, result|
               ';
               mruby_output_body_reader_code 'Nginx::MCP.read_response' max_size=64k;
           }
+
+          location /include/ {
+              ssi on;
+              default_type text/html;
+              return 200 'before <!--# include virtual="/answer/$arg_answer" --> after';
+          }
+          location /answer/ {
+              #{HELD}
+          }
       }
   }
 CONF
@@ -146,5 +159,15 @@ CONF
     end
     result["mcp #{name} expired, another id"] = list.call(name, 2)
     result["mcp #{name} expired"] = list.call(name, 1)
+  end
+
+  %w[1.0 1.1].each do |version|
+    %w[full empty].each do |name|
+      raw = nginx.exchange(nginx.tcp(18370), "GET /include/?answer=#{name} HTTP/#{version}\r\nHost: localhost\r\n" \
+                                             "Connection: close\r\n#{release}\r\n")
+      body = raw.split("\r\n\r\n", 2)[1]
+      body = body.scan(/\h+\r\n(.*?)\r\n/m).join if raw =~ /^Transfer-Encoding: chunked/i
+      result["include #{version} #{name}"] = body
+    end
   end
 end

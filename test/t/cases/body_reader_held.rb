@@ -1,7 +1,8 @@
 # The answer of an upstream that a location holds until the code of its body
 # reader has read it (Nginx::MCP::Pin#check does this for a tools/list): the
 # client gets the answer when the code lets it go on, and 502 otherwise, also
-# when nginx sends an answer of proxy_cache in place of that of the upstream.
+# when nginx sends an answer of proxy_cache in place of that of the upstream,
+# and in an SSI include.
 # The nginx, the upstream and the requests are those of
 # test/t/cases/_body_reader_held.rb (ports 18370 and 18371).
 
@@ -44,6 +45,13 @@ puts r.inspect if r['error'] || r['sanitizer']
     t.assert_equal '502|HIT|a page', r["mcp #{answer} cached, another id"]
     t.assert_equal "502|#{status}|a page", r["mcp #{answer} expired, another id"]
     t.assert_equal "200|#{next_status}|#{error}", r["mcp #{answer} expired"]
+  end
+end
+
+['1.0', '1.1'].each do |version|
+  t.assert('body reader held', "an SSI include, HTTP/#{version}") do
+    t.assert_equal 'before answer after', r["include #{version} full"]
+    t.assert_equal 'before  after', r["include #{version} empty"]
   end
 end
 
