@@ -1835,6 +1835,11 @@
   instead). Right after the release, `site.yml` ran on `next`
   ([run 43726844028](https://github.com/matsumotory/ngx_mruby/actions/runs/43726844028), success: the build, the deploy and the check of the published site), and the home page of ngx.mruby.org names v2.7.9 (`Latest release: v2.7.9`). The push of the tag ran the whole build matrix
   ([run 43726820701](https://github.com/matsumotory/ngx_mruby/actions/runs/43726820701)): 17 cells and `ci-ok` passed.
+- [#1075](https://github.com/matsumotory/ngx_mruby/pull/1075) (`next`, open):
+  `build_config.rb.lock` moves ksss/mruby-stringio to `ce75107c48f4`, which
+  checks the arguments of `read`, `seek` and `write` and makes the methods of
+  `StringIO` do what they do in Ruby. A row of the queue below has the move
+  to mruby's own gem.
 - [#1074](https://github.com/matsumotory/ngx_mruby/pull/1074) (`next`, open,
   ready for review on 2026-12-24): the npm packages of `site/` that `npm
   audit` listed, at their fixed versions (Astro 7.5.2, and Node.js 22.24.0
