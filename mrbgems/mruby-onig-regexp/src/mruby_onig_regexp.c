@@ -1017,12 +1017,14 @@ string_gsub(mrb_state* mrb, mrb_value self) {
   OnigRegex reg;
   Data_Get_Struct(mrb, match_expr, &mrb_onig_regexp_type, reg);
   mrb_value const result = mrb_str_new(mrb, NULL, 0);
-  mrb_value const match_value = create_onig_region(mrb, self, match_expr);
-  OnigRegion* const match = (OnigRegion*)DATA_PTR(match_value);
-  // The values of a match are let go of before the next one, so that a text with
-  // many matches does not keep them all until the end.
-  int const ai = mrb_gc_arena_save(mrb);
+  mrb_value match_value = create_onig_region(mrb, self, match_expr);
+  OnigRegion* match = (OnigRegion*)DATA_PTR(match_value);
   int last_end_pos = 0;
+  int const ai = mrb_gc_arena_save(mrb);
+  // Ruby code runs between two matches when there is a block, or a Hash, whose
+  // default can be a block. It can read $~ and keep it, so that each match then
+  // has a MatchData of its own.
+  mrb_bool const runs_ruby = !mrb_nil_p(blk) || mrb_hash_p(replace_expr);
   unsigned long long steps = onig_steps_for(mrb, self);
 
   while(1) {
@@ -1048,12 +1050,21 @@ string_gsub(mrb_state* mrb, mrb_value self) {
       char* p = RSTRING_PTR(self) + last_end_pos;
       char* e = p + RSTRING_LEN(self);
       int len = utf8len(p, e);
-      if (RSTRING_LEN(self) < last_end_pos + len) break;
+      if (RSTRING_LEN(self) < last_end_pos + len) {
+        // $~ keeps this match. When one MatchData made all the searches, its
+        // cache has the groups of the first match.
+        if (!runs_ruby) { mrb_iv_remove(mrb, match_value, MRB_SYM(cache)); }
+        break;
+      }
       mrb_str_cat(mrb, result, p, len);
       last_end_pos += len;
     }
 
     mrb_gc_arena_restore(mrb, ai);
+    if (runs_ruby) {
+      match_value = create_onig_region(mrb, self, match_expr);
+      match = (OnigRegion*)DATA_PTR(match_value);
+    }
   }
 
   if (RSTRING_LEN(self) < last_end_pos) {
@@ -1078,10 +1089,10 @@ string_scan(mrb_state* mrb, mrb_value self) {
   Data_Get_Struct(mrb, match_expr, &mrb_onig_regexp_type, reg);
   mrb_value const result = mrb_nil_p(blk)? mrb_ary_new(mrb) : self;
   mrb_value m_value = create_onig_region(mrb, self, match_expr);
-  OnigRegion* const m = (OnigRegion*)DATA_PTR(m_value);
-  int const ai = mrb_gc_arena_save(mrb);
+  OnigRegion* m = (OnigRegion*)DATA_PTR(m_value);
   int last_end_pos = 0;
   int i;
+  int const ai = mrb_gc_arena_save(mrb);
   unsigned long long steps = onig_steps_for(mrb, self);
 
   while (1) {
@@ -1128,6 +1139,12 @@ string_scan(mrb_state* mrb, mrb_value self) {
     }
 
     mrb_gc_arena_restore(mrb, ai);
+    if (!mrb_nil_p(blk)) {
+      // The block can read $~ and keep it: each match has a MatchData of its
+      // own, as in string_gsub().
+      m_value = create_onig_region(mrb, self, match_expr);
+      m = (OnigRegion*)DATA_PTR(m_value);
+    }
   }
 
   return result;
