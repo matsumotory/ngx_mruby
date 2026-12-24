@@ -1922,6 +1922,13 @@ static ngx_int_t ngx_mrb_async_http_sub_request_ended(ngx_http_request_t *sr, vo
   if (sr->background && !sr->parent->done && ngx_http_post_request(sr->parent, NULL) != NGX_OK) {
     return NGX_ERROR;
   }
+  // nginx leaves the end of a subrequest that is not the active request of the
+  // connection to its parent. One that has ended for good, and has gone to the log for
+  // that, does nothing more, as an include that has answered while its handler slept:
+  // the subrequest ends as one in the background.
+  if (sr->parent->logged) {
+    sr->background = 1;
+  }
 
   return rc;
 }
