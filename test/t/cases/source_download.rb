@@ -7,9 +7,9 @@
 
 t = SimpleTest.new "ngx_mruby test: the download of the nginx and OpenSSL sources"
 
-def source_download(script, name, content, https = 'on')
+def source_download(script, name, content, https = 'on', wget = 'wget')
   result = {}
-  `sh test/t/cases/_source_download.sh #{script} #{name} #{content} #{https} 2>&1`.split("\n").each do |line|
+  `sh test/t/cases/_source_download.sh #{script} #{name} #{content} #{https} #{wget} 2>&1`.split("\n").each do |line|
     key, value = line.split('=', 2)
     result[key] = value
   end
@@ -59,6 +59,14 @@ t.assert('source download - without https, a version of the table comes over htt
   t.assert_equal 'no', r['configured']
   t.assert_equal 'no', r['extracted']
   t.assert_equal '1', r['exit']
+end
+
+t.assert('source download - without https, http also with a wget whose --help names only --hsts', 'build.sh') do
+  # wget2, which is the wget of Fedora
+  r = source_download('build.sh', 'nginx-1.30.9', 'known', 'off', 'wget2')
+  t.assert_equal "https://#{NGINX_URL}/nginx-1.30.9.tar.gz http://#{NGINX_URL}/nginx-1.30.9.tar.gz", r['urls']
+  t.assert_equal 'yes', r['configured']
+  t.assert_include r['message'], 'nginx-1.30.9.tar.gz has the SHA-256 of the table'
 end
 
 t.assert('source download - without https, a version that is not in the table is not downloaded', 'build.sh') do

@@ -5,14 +5,15 @@
 # prints what they did. test/t/cases/source_download.rb runs it; it uses no
 # network and changes nothing in the checkout.
 #
-#   sh test/t/cases/_source_download.sh SCRIPT NAME CONTENT [HTTPS]
+#   sh test/t/cases/_source_download.sh SCRIPT NAME CONTENT [HTTPS [WGET]]
 #
 # SCRIPT is build.sh or test.sh. NAME is the source to download, as
 # nginx-1.31.11 or openssl-1.1.1w; with an OpenSSL source, the nginx source
 # is already there. The downloads return a tarball made here: CONTENT
 # "other" is a tarball that the publisher did not make, and "known" the
 # same tarball with its SHA-256 in the table of fetch_source.sh. HTTPS "off"
-# makes every download over https fail.
+# makes every download over https fail. WGET "wget2" gives --help the line of
+# wget2, which names --hsts only, although it takes --no-hsts as well.
 #
 # The output, one key=value line each:
 #   exit        the exit status of SCRIPT
@@ -24,6 +25,10 @@
 set -eu
 
 script=$1 name=$2 content=$3 https=${4:-on}
+case "${5:-wget}" in
+    wget2) help='  --hsts  Use HTTP Strict Transport Security (HSTS). (default: on)' ;;
+    *) help='  --no-hsts  disable HSTS' ;;
+esac
 root=$(pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -72,7 +77,7 @@ while [ "\$#" -gt 0 ]; do
     case "\$1" in
         -O | -o) out=\$2; shift 2 ;;
         -T | -t | --connect-timeout | --speed-time) shift 2 ;;
-        --help) echo '  --no-hsts  disable HSTS'; exit 0 ;;
+        --help) echo '$help'; exit 0 ;;
         --no-hsts) hsts=off; shift ;;
         -*) shift ;;
         *) url=\$1; shift ;;
