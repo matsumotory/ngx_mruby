@@ -33,6 +33,9 @@ worker = http.get(base(18399) + '/worker')['body']
   # extension are the ones that the method was called for
   'again-key' => 'true',
   'again-factory' => '30170603551d110410300e820c6578616d706c652e74657374',
+  # the values of a Set are the ones that it had when its method was called
+  'values-of-set' => '3106050005000500',
+  'values-of-attribute' => '1',
   # the version of a certificate request: the number is what the method returns
   'version' => '[0, "version must be >= 0!"]',
   # entries of the Array of Name.new that are no Array of Strings and a type
@@ -74,6 +77,8 @@ requests = `ruby test/t/cases/_openssl_classes.rb`.split("\n")
   'again-name=CN:example.test:12  0 true',
   'again-request=CN:example.test:12  0 true',
   'again-attribute= example.test 0 true',
+  # the entries of a name are the ones that its method was called with
+  'values-of-name=CN:example.test:19  0 true',
   # and the key is the one that is stored with the certificate
   'auto-cert-deploy=CN:example.test:12  0 true true',
   # the handshake goes on after a rescue in its handler

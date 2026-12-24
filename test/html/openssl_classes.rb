@@ -219,6 +219,48 @@ value = begin
     certificate.__send__(:initialize, read.call("dummy.crt"))
     second = identifier.call(factory)
     [first == second, second == identifier.call(x509::ExtensionFactory.new(x509::Certificate.new(read.call("dummy.crt"))))].inspect
+  # Ruby code that a method runs lets go of the values that the method has not used yet
+  when "values-of-set"
+    asn1 = OpenSSL::ASN1
+    argument = Object.new
+    set = asn1::Set.new([argument, argument, argument])
+    argument.define_singleton_method(:to_der) do
+      set.instance_variable_set(:@value, nil)
+      GC.start
+      100.times { |i| [i] }
+      "\x05\x00"
+    end
+    hex.call(set.to_der)
+  when "values-of-attribute"
+    asn1 = OpenSSL::ASN1
+    argument = Object.new
+    set = asn1::Set.new([asn1::Set.new([argument]), asn1::Boolean.new(true)])
+    argument.define_singleton_method(:to_der) do
+      set.instance_variable_set(:@value, nil)
+      GC.start
+      100.times { |i| [i] }
+      "\x05\x00"
+    end
+    attribute = x509::Attribute.new("extReq", asn1::Set.new([]))
+    attribute.value = set
+    key = OpenSSL::PKey::RSA.new(1024)
+    same = x509::Attribute.new("extReq", asn1::Set.new([asn1::Set.new([asn1::Null.new(nil)]), asn1::Boolean.new(true)]))
+    [attribute, same].map { |a|
+      csr = x509::Request.new
+      csr.public_key = key
+      csr.add_attribute(a)
+      csr.sign(key, OpenSSL::Digest::SHA256.new).to_der
+    }.uniq.size
+  when "values-of-name"
+    entries = [["CN", "example" + ".test"]]
+    template = Object.new
+    template.define_singleton_method(:[]) do |_|
+      entries.pop.clear
+      GC.start
+      100.times { |i| i.to_s }
+      OpenSSL::ASN1::PRINTABLESTRING
+    end
+    request.call(x509::Name.new(entries, template))
   when "attribute-oid"
     ["extReq", "1.2.3.4"].map { |oid| x509::Attribute.new(oid, OpenSSL::ASN1::Set.new([])).oid }.inspect
   when "factory-variables"
