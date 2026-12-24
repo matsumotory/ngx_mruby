@@ -3408,7 +3408,12 @@ static ngx_int_t ngx_http_mruby_read_body(ngx_http_request_t *r, ngx_chain_t *in
     return NGX_ABORT;
   }
 
-  r->connection->buffered |= 0x08;
+  // The mark keeps nginx from ending the request before the filter has sent the
+  // body. A request in the background, as in the location of a mirror, sends nothing
+  // to the client, and nginx does not wake the request of the client when it ends.
+  if (!r->background) {
+    r->connection->buffered |= 0x08;
+  }
 
   return NGX_AGAIN;
 }
