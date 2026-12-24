@@ -15,9 +15,19 @@
 # mruby's build checks a gem out at the commit of the lock and mruby-redis
 # checks the commit of hiredis: with the repositories in place, the build
 # clones nothing and needs no network. bundled_sources.json at the top of
-# the tree lists what the tarball bundles (the vendored mruby and NDK
-# included): the path, the repository, the commit or the version, and the
-# license with its file.
+# the tree lists the sources of other projects that the tarball holds: these
+# repositories, mruby, NDK, and those of dist/vendored_sources.json, which
+# are inside the tree of ngx_mruby or of a gem. An entry has the path, the
+# repository, the commit or the version where it is known, the license with
+# its file, and "linked": whether the modules contain it (the gems of
+# mruby's test build are only in the client of the suite). The license file
+# of an archive is named by the place where the archive unpacks it.
+#
+# dist/vendored_sources.json is written by hand. The script stops when it
+# has no entry for a gem of another author in mrbgems/, when an entry names
+# a commit that the README.md of its gem does not, when a path or a license
+# file is not there, or when the files of Prism are not those of the commit
+# of its entry.
 #
 #   sh dist/make_tarball.sh COMMIT VERSION OUT_DIR
 #
@@ -117,13 +127,6 @@ while read -r build url gem_commit name; do
     lic=$(sed -n "s/^[[:space:]]*spec\.license[[:space:]]*=[[:space:]]*['\"]\([^'\"]*\)['\"].*/\1/p" "$tree/$rel/mrbgem.rake" | head -n 1)
     file=$(license_file "$tree/$rel")
     printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$rel" "${url%.git}" "$gem_commit" "" "$lic" "${file#"$tree/"}" >> "$manifest"
-    # mattn/mruby-onig-regexp carries the Onigmo release that it builds as
-    # a tarball of its own (BSD-2-Clause, COPYING inside that tarball).
-    for onig in "$tree/$rel"/onigmo-*.tar.gz; do
-        [ -f "$onig" ] || continue
-        onig_version=${onig##*/onigmo-}
-        printf '%s\t%s\t%s\t%s\t%s\t%s\n' "${onig#"$tree/"}" https://github.com/k-takata/Onigmo "" "${onig_version%.tar.gz}" BSD-2-Clause "" >> "$manifest"
-    done
 done <<EOF
 $gems
 EOF
@@ -144,16 +147,60 @@ if [ -f "$redis_rake" ]; then
     printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$rel" https://github.com/redis/hiredis "$hiredis_commit" "$hiredis_tag" BSD-3-Clause "${file#"$tree/"}" >> "$manifest"
 fi
 
+# The sources inside the tree of ngx_mruby or of a gem, which no lock
+# records (dist/vendored_sources.json).
+vendored=$tree/dist/vendored_sources.json
+for rake in "$tree"/mrbgems/*/mrbgem.rake; do
+    gem=${rake#"$tree/"}
+    gem=${gem%/mrbgem.rake}
+    if ! grep -q "spec.authors = 'MATSUMOTO Ryosuke'" "$rake" && ! grep -qF "\"path\": \"$gem\"" "$vendored"; then
+        echo "make_tarball.sh: dist/vendored_sources.json has no entry for $gem, a gem of another author" >&2
+        exit 1
+    fi
+done
+ruby -rjson -e '
+  tree = ARGV[1]
+  JSON.parse(File.read(ARGV[0])).each do |row|
+    path, commit, license = row.values_at("path", "commit", "license_file")
+    problem =
+      if !File.exist?("#{tree}/#{path}")
+        "is not in the tree"
+      elsif !File.file?("#{tree}/#{license}") &&
+            !system("tar", "-tzf", "#{tree}/#{path}", license.delete_prefix("#{File.dirname(path)}/"),
+                    %i[out err] => File::NULL)
+        "has no license file #{license}"
+      elsif commit && path =~ %r{\Amrbgems/[^/]+} && !File.read("#{tree}/#{$&}/README.md").include?(commit[0, 12])
+        "names the commit #{commit}, and #{$&}/README.md does not"
+      end
+    abort "make_tarball.sh: dist/vendored_sources.json: #{path} #{problem}" if problem
+  end' "$vendored" "$tree"
+
+# vendor-mruby-prism copies the files of one commit of ruby/prism unchanged.
+prism=mruby/mrbgems/mruby-compiler/lib/prism
+prism_commit=$(ruby -rjson -e 'puts JSON.parse(File.read(ARGV[0])).find { |r| r["path"] == ARGV[1] }.fetch("commit")' "$vendored" "$prism")
+echo "make_tarball.sh: $prism: https://github.com/ruby/prism $prism_commit"
+fetch_commit "$stage/prism" https://github.com/ruby/prism "$prism_commit" "$prism_commit"
+git ls-tree -r --full-tree "$commit:$prism" | LC_ALL=C sort > "$stage/prism-tree"
+git -C "$stage/prism" ls-tree -r --full-tree HEAD | LC_ALL=C sort > "$stage/prism-upstream"
+differs=$(LC_ALL=C comm -23 "$stage/prism-tree" "$stage/prism-upstream")
+if [ -n "$differs" ]; then
+    echo "make_tarball.sh: files of $prism are not those of the commit $prism_commit in dist/vendored_sources.json:" >&2
+    printf '%s\n' "$differs" >&2
+    exit 1
+fi
+
 ruby -rjson -e '
   keys = %w[path repository commit version license license_file]
   rows = File.readlines(ARGV[0], chomp: true).map do |line|
-    keys.zip(line.split("\t", -1)).to_h.reject { |_, v| v.empty? }
+    row = keys.zip(line.split("\t", -1)).to_h.reject { |_, v| v.empty? }
+    row.merge("linked" => !row["path"].start_with?("mruby/build/repos/test/"))
   end
+  rows += JSON.parse(File.read(ARGV[4]))
   missing = rows.reject { |r| r["license_file"] }.map { |r| r["path"] }
   warn "make_tarball.sh: no license file in #{missing.join(", ")}" unless missing.empty?
   doc = { "ngx_mruby" => ARGV[1], "commit" => ARGV[2], "bundled" => rows }
   File.write(ARGV[3], JSON.pretty_generate(doc) + "\n")' \
-    "$manifest" "$version" "$commit" "$tree/bundled_sources.json"
+    "$manifest" "$version" "$commit" "$tree/bundled_sources.json" "$vendored"
 
 # The order of the files, their owners and the gzip header do not depend on
 # the machine. The files of the gems' .git directories carry the time of

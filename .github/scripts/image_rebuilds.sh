@@ -27,7 +27,10 @@
 # of those tags the label of both architectures of
 # ghcr.io/matsumotory/ngx_mruby:<release>-nginx<version>[-alpine]. A cell is
 # built again when the image is missing (a new nginx patch) or a label
-# differs from the digest (the official image was rebuilt for its base).
+# differs from the digest (the official image was rebuilt for its base). A
+# cell of the newest tag without a pre-release part is also built again when
+# a tag that moves is missing or names another image than that cell's: the
+# run moves the tags to its images.
 #
 # It starts nothing when:
 # - no 3.x tag has .github/workflows/images.yml (the releases up to
@@ -35,7 +38,8 @@
 # - for a tag, the newest run of images.yml on it has not finished (the run
 #   that the push of the tag starts, or an earlier rebuild): that tag waits
 #   for the next day;
-# - every image is built on the current base.
+# - every image is built on the current base, and every tag that moves names
+#   the image of its cell.
 # It fails, and starts nothing, when the newest run of images.yml on one of
 # the tags failed, was cancelled or timed out: such a run may have moved the
 # tags to new images before it attested them, so that the labels are
@@ -61,8 +65,9 @@
 # GHCR_USER, its user. Without GHCR_TOKEN the read of GHCR is anonymous,
 # which works only once the package is public. IMAGE_REPO (default
 # matsumotory/ngx_mruby) reads another public repository on GHCR instead,
-# to try the reads in a dry run. --tag compares the images of TAG and
-# nothing else: it reads neither the other tags nor the runs of images.yml.
+# to try the reads in a dry run. --tag compares the bases of the images of
+# TAG and nothing else: it reads neither the other tags, the tags that move
+# among them, nor the runs of images.yml.
 
 set -euo pipefail
 
@@ -129,6 +134,22 @@ get() {
     cat "$work/body"
 }
 
+# list_digest URL TOKEN: the digest of the manifest list that a tag names,
+# or "missing" when the tag does not exist. A HEAD, which Docker Hub does
+# not count as a pull.
+list_digest() {
+    local code d
+    code=$(status HEAD "$1" "$2" "$INDEX_TYPES") || exit 1
+    if [ "$code" = 404 ]; then
+        echo missing
+        return 0
+    fi
+    [ "$code" = 200 ] || fail "HEAD $1: HTTP $code"
+    d=$(tr -d '\r' < "$work/headers" | awk 'tolower($1) == "docker-content-digest:" { d = $2 } END { print d }') || exit 1
+    is_digest "$d" || fail "no digest at $1 (read '${d}')"
+    echo "$d"
+}
+
 # --- The tags ----------------------------------------------------------------
 
 # The 3.x tags, newest first: a pre-release (alpha, beta, rc) comes before
@@ -164,13 +185,13 @@ has_images() {
     fail "the read of .github/workflows/images.yml at $1 failed"
 }
 
+newest_release=
 if [ -n "$only_tag" ]; then
     echo "the tag of --tag: ${only_tag}"
     targets=$only_tag
 else
     tags=$(sorted_3x_tags) || exit 1
     newest=
-    newest_release=
     while IFS= read -r t; do
         [ -n "$t" ] || continue
         if has_images "$t"; then
@@ -254,25 +275,16 @@ nginx_version() {
     echo "$version"
 }
 
-# The digest of the manifest list of nginx:<tag>, which images.yml writes
-# into the label. A HEAD, which Docker Hub does not count as a pull.
-hub_digest() {
-    local code d
-    code=$(status HEAD "$hub/manifests/$1" "$hub_token" "$INDEX_TYPES") || exit 1
-    [ "$code" = 200 ] || fail "HEAD $hub/manifests/$1: HTTP $code"
-    d=$(tr -d '\r' < "$work/headers" | awk 'tolower($1) == "docker-content-digest:" { d = $2 } END { print d }') || exit 1
-    is_digest "$d" || fail "no digest for nginx:$1 (read '${d}')"
-    echo "$d"
-}
-
-# One line per cell: "<line> <libc> <nginx version> <digest of the base>".
+# One line per cell: "<line> <libc> <nginx version> <digest of the base>",
+# the digest that images.yml writes into the label.
 : > "$work/bases"
 for line in mainline stable; do
     nginx=$(nginx_version "$line") || exit 1
     for libc in debian alpine; do
         suffix=
         [ "$libc" = alpine ] && suffix=-alpine
-        base=$(hub_digest "${nginx}${suffix}") || exit 1
+        base=$(list_digest "$hub/manifests/${nginx}${suffix}" "$hub_token") || exit 1
+        [ "$base" != missing ] || fail "nginx:${nginx}${suffix} does not exist"
         echo "${line} ${libc} ${nginx} ${base}" >> "$work/bases"
     done
 done
@@ -319,6 +331,17 @@ ghcr_labels() {
     done
 }
 
+# The tags that move of a line and a base, as the job manifest of images.yml
+# names them.
+moving_tags() {
+    case "$1-$2" in
+        mainline-debian) echo mainline latest ;;
+        mainline-alpine) echo mainline-alpine alpine ;;
+        stable-debian) echo stable ;;
+        stable-alpine) echo stable-alpine ;;
+    esac
+}
+
 # --- The comparison ---------------------------------------------------------------
 
 # The runs, one per tag that has a cell to build: "<tag>|<lines>|<libcs>",
@@ -335,11 +358,19 @@ while IFS= read -r tag; do
         [ "$libc" = alpine ] && suffix=-alpine
         image="${version}-nginx${nginx}${suffix}"
         labels=$(ghcr_labels "$image") || exit 1
+        why=
         if [ "$labels" = missing ]; then
             why="ghcr.io/${IMAGE_REPO}:${image} does not exist"
         elif [ -n "$(printf '%s\n' "$labels" | awk -v b="$base" '$2 != b')" ]; then
             why="the base of ghcr.io/${IMAGE_REPO}:${image} differs: $(printf '%s\n' "$labels" | tr '\n' ' ' | sed 's/ $//')"
-        else
+        elif [ "$tag" = "$newest_release" ]; then
+            list=$(list_digest "$ghcr/manifests/${image}" "$ghcr_token") || exit 1
+            for name in $(moving_tags "$line" "$libc"); do
+                named=$(list_digest "$ghcr/manifests/${name}" "$ghcr_token") || exit 1
+                [ "$named" = "$list" ] || why="ghcr.io/${IMAGE_REPO}:${name} is not that image (${image} is ${list}, ${name} is ${named})"
+            done
+        fi
+        if [ -z "$why" ]; then
             echo "${tag} ${line} ${libc}: ghcr.io/${IMAGE_REPO}:${image} is built on nginx:${nginx}${suffix}@${base}"
             continue
         fi
@@ -353,7 +384,7 @@ done <<EOF
 $targets
 EOF
 if [ -z "$runs" ]; then
-    echo "every image is built on the current base: nothing to build"
+    echo "every image and every tag that moves is up to date: nothing to build"
     exit 0
 fi
 

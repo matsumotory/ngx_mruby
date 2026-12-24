@@ -81,7 +81,7 @@ context, not prerequisites for continuing work.
    [docs/test/README.md](test/README.md) and of "Before a tag" in AGENTS.md.
    They build against the OpenSSL of Ubuntu 22.04, where the cells of
    [.github/workflows/test.yml](../.github/workflows/test.yml) build
-   OpenSSL from source (3.5.9 on `next`, and 4.1.1 in one cell of its
+   OpenSSL from source (3.5.10 on `next`, and 4.1.1 in one cell of its
    full matrix; 1.1.1w on v2), and on v2 they
    skip the auto-ssl case, which the cells run ("valgrind in CI" in
    [docs/test/README.md](test/README.md) of each branch). The root Dockerfile is a runtime
@@ -515,7 +515,10 @@ that the build of mruby-compiler reads (`src/`, `include/`, `config.yml`,
 `templates/template.rb` with the templates of the files that it renders,
 and `LICENSE.md`), stages them, and stops unless each staged file is the
 same blob as in that commit. Put the commit of ruby/prism in the commit
-message. To vendor another commit of ruby/prism, give it as the argument
+message. In the next commit, write the same commit and its version
+(`PRISM_VERSION` in `include/prism/version.h`) into the entry of Prism in
+[dist/vendored_sources.json](../dist/vendored_sources.json). To vendor
+another commit of ruby/prism, give it as the argument
 (`sh vendor-mruby-prism COMMIT`).
 
 At the next `update-mruby-subtree`, this repository has files where the
@@ -737,9 +740,11 @@ The owner checks that all of these hold and gives the go before step 1:
    first (`gh pr list --base master`, then `gh pr edit <number> --base
    v2.x`), because after the merge they would target the v3 line.
 6. **Tag and release (agent, after the owner's go-ahead), right after step
-   5.** Publish the GitHub release `v3.0.0` at the merge commit of step 5
-   (`gh release create`, which creates the tag), not marked as a
-   pre-release, with the release notes. Releasing at that commit instead
+   5.** Release `v3.0.0` at the merge commit of step 5, not marked as a
+   pre-release, by the steps of
+   ["The tarball and the images of a v3 release"](releases/README.md#the-tarball-and-the-images-of-a-3x-release):
+   a draft first, the tarball from a run of `tarball.yml` on `master`, and
+   then the publication, which creates the tag. Releasing at that commit instead
    of the merge commit of the check pull request is the "later commit" case of
    ["Before the tag"](releases/README.md#before-the-tag): the check is
    repeated for the pull requests merged after the check pull request. The

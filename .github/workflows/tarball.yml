@@ -15,15 +15,17 @@ name: tarball
 #   (github.sha), built once without network, attested, and uploaded to
 #   the draft. The job attach stops before the attestation unless that
 #   commit is the target commit of the draft, so the session starts the
-#   run while the head of next is that commit;
+#   run while the head of next is that commit, and unless the draft is
+#   marked as a pre-release exactly when its tag has a pre-release part;
 # - "Run workflow" without release: made and built, nothing attached;
-# - a ready pull request to next that changes the files of the build, or
-#   a file that decides what the tarball must carry so that it builds
+# - a ready pull request to next that changes the files of the build, a
+#   file that decides what the tarball must carry so that it builds
 #   without network (the gems of build_config.rb and their lock, the
 #   mrbgem.rake of the gems of mrbgems/, which can add dependencies, and
-#   the files of mruby's build that clone gems and read the lock): the
-#   same, nothing attached. A draft runs nothing, and marking it ready for
-#   review starts the run.
+#   the files of mruby's build that clone gems and read the lock), or
+#   Prism or a gem of another author in mrbgems/, which
+#   dist/vendored_sources.json lists: the same, nothing attached. A draft
+#   runs nothing, and marking it ready for review starts the run.
 #
 # The job make has contents: read only. The job attach, which has the
 # write permissions, does not run on pull_request: the GITHUB_TOKEN of a
@@ -49,9 +51,12 @@ on:
       - 'build_config.rb'
       - 'build_config.rb.lock'
       - 'mrbgems/**/mrbgem.rake'
+      - 'mrbgems/mruby-http/**'
+      - 'mrbgems/mruby-onig-regexp/**'
       - 'mruby/lib/mruby/build/load_gems.rb'
       - 'mruby/lib/mruby/build/command.rb'
       - 'mruby/lib/mruby/lockfile.rb'
+      - 'mruby/mrbgems/mruby-compiler/lib/prism/**'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -121,7 +126,9 @@ jobs:
           if-no-files-found: error
 
   # Attaches the tarball to the draft release, after checking that the
-  # draft exists and targets the commit that the run made the tarball from.
+  # draft exists, targets the commit that the run made the tarball from,
+  # and is marked as a pre-release when its tag is one: GitHub offers a
+  # release without the mark as the latest.
   attach:
     needs: make
     if: github.event_name == 'workflow_dispatch' && inputs.release != ''
@@ -140,7 +147,7 @@ jobs:
           SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          gh release view "${RELEASE}" -R "${REPO}" --json isDraft,targetCommitish > release.json
+          gh release view "${RELEASE}" -R "${REPO}" --json isDraft,isPrerelease,targetCommitish > release.json
           cat release.json
           if [ "$(jq -r .isDraft release.json)" != true ]; then
             echo "::error title=attach::${RELEASE} is not a draft release; a published release takes no asset"
@@ -148,6 +155,11 @@ jobs:
           fi
           if [ "$(jq -r .targetCommitish release.json)" != "${SHA}" ]; then
             echo "::error title=attach::the draft ${RELEASE} targets $(jq -r .targetCommitish release.json), and this run made the tarball from ${SHA}: run the workflow again while the head of the branch is the target commit, or decide the commit again (\"Before the tag\" in docs/releases/README.md)"
+            exit 1
+          fi
+          case "${RELEASE}" in *-*) prerelease=true ;; *) prerelease=false ;; esac
+          if [ "$(jq -r .isPrerelease release.json)" != "${prerelease}" ]; then
+            echo "::error title=attach::the draft ${RELEASE} needs the pre-release mark ${prerelease}: gh release edit ${RELEASE} --prerelease=${prerelease}, then run the workflow again"
             exit 1
           fi
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

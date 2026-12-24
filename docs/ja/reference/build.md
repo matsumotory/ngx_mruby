@@ -86,8 +86,8 @@ v3系がサポートするnginxは、1.30のstableと1.31のmainlineです。CI�
 
 | nginx | モジュール | OpenSSL | nginxの動かし方 |
 |---|---|---|---|
-| 1.31.11, 1.30.9 | 静的と動的 | インストールした3.5.9と、`--with-openssl-src`でnginxに組み込んだ3.5.9 | valgrindか直接 |
-| 1.31.11 | 静的 | システムにインストールした3.5.9 | 直接 |
+| 1.31.11, 1.30.9 | 静的と動的 | インストールした3.5.10と、`--with-openssl-src`でnginxに組み込んだ3.5.10 | valgrindか直接 |
+| 1.31.11 | 静的 | システムにインストールした3.5.10 | 直接 |
 
 - 夜間の実行では、sanitizerのセルを除く全部のセルで、nginxをvalgrindの下で動かします。ほかの実行では、1.31.11の静的モジュールでインストールしたOpenSSLを使うセルだけを、valgrindの下で動かします。
 - sanitizerのセルは、ngx_mruby、mruby、nginxをAddressSanitizerとUndefinedBehaviorSanitizerを付けてビルドします。
