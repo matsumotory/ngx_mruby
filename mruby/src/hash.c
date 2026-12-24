@@ -283,6 +283,7 @@ HT_ASSERT_SAFE_READ(ea_capa);
 static uint32_t ib_upper_bound_for(uint32_t capa);
 static uint32_t ib_bit_to_capa(uint32_t bit);
 static hash_entry *ib_it_entry(index_buckets_iter *it);
+static inline mrb_bool entry_deleted_p(const hash_entry *entry);
 static hash_entry *entry_skip_deleted_bounded(hash_entry *e, const hash_entry *end);
 static void ht_init(
   mrb_state *mrb, struct RHash *h, uint32_t size,
@@ -431,9 +432,14 @@ mrb_name_hash_code(mrb_state *mrb, const char *name, size_t len)
  * of the elements. The place of such a key comes from the elements themselves
  * instead, so that the time that a table takes does not depend on what the
  * Strings in its keys are. A key, or an element, that has a
- * `hash` method of a script is still asked for its value, so that keys that
- * are `eql?` to each other have one code; and what `hash` gives to a script
- * is what it was.
+ * `hash` method of a script is still asked for its value, and what `hash`
+ * gives to a script is what it was.
+ *
+ * Two keys with one `hash` value that are `eql?` to each other have one code,
+ * with one exception: an element with a `hash` method of a script, in the
+ * place where the other key has a String, a number or another value that is
+ * read here. The method can give the value that `hash` of the String gives, but
+ * the code of the String does not follow from that value, and it must not.
  */
 struct key_sip {
   uint64_t v0, v1, v2, v3;
@@ -468,7 +474,8 @@ key_sip_add(struct key_sip *s, uint64_t m)
   s->v0 ^= m;
 }
 
-/* The kind of the value whose words come next, and how many there are. */
+/* The kind of the value whose words come next, and how many there are.
+   MRB_TT_OBJECT stands for any value that gave its `hash`. */
 static void
 key_sip_add_head(struct key_sip *s, enum mrb_vtype tt, uint64_t len)
 {
@@ -589,11 +596,11 @@ key_sip_add_value(mrb_state *mrb, struct key_sip *s, mrb_value v, const struct k
     break;
   }
 
-  /* what the `hash` method of any other value gives, as Enumerable#hash
-     takes it */
+  /* What the `hash` method of any other value gives, as Enumerable#hash takes
+     it. The kind of the value is left out: objects of two kinds can be equal. */
   int ai = mrb_gc_arena_save(mrb);
   mrb_value hash = mrb_funcall_argv(mrb, v, MRB_SYM(hash), 0, NULL);
-  key_sip_add_head(s, tt, 1);
+  key_sip_add_head(s, MRB_TT_OBJECT, 1);
   key_sip_add(s, (uint64_t)mrb_as_int(mrb, hash));
   mrb_gc_arena_restore(mrb, ai);
 }
@@ -605,6 +612,9 @@ key_sip_add_elements(mrb_state *mrb, struct key_sip *s, mrb_value v, const struc
   enum mrb_vtype tt = mrb_type(v);
   int ai = mrb_gc_arena_save(mrb);
 
+  /* Enumerable#hash gives one value for a Struct and an Array of its members,
+     and a Struct can have an `eql?` that says that they are equal. */
+  if (tt == MRB_TT_STRUCT) tt = MRB_TT_ARRAY;
   for (; up; up = up->up) {
     if (up->obj == path.obj) {
       /* the key holds itself; Enumerable#hash takes 0 there */
@@ -619,27 +629,33 @@ key_sip_add_elements(mrb_state *mrb, struct key_sip *s, mrb_value v, const struc
   mrb_gc_protect(mrb, v);
   if (tt == MRB_TT_HASH) {
     struct RHash *h = mrb_hash_ptr(v);
+    uint32_t left = h_size(h);
     uint64_t sum = 0;
     int i = 0;
 
-    key_sip_add_head(s, tt, h_size(h));
-    H_EACH(h, entry) {
-      H_CHECK_MODIFIED(mrb, h) {
-        mrb_value pair[2] = {entry->key, entry->val};
-        struct key_sip p;
+    key_sip_add_head(s, tt, left);
+    /* Not H_CHECK_MODIFIED: Enumerable#hash accepts an element whose `hash`
+       changes the Hash. The entries, and how many there is room for, are read
+       again for each one instead; each of these slots is an entry or is marked
+       as deleted. Entries that are added on the way are left out. */
+    for (uint32_t pos = 0; left > 0 && pos < (h_ar_p(h) ? ar_ea_capa(h) : ht_ea_capa(h)); pos++) {
+      const hash_entry *entry = (h_ar_p(h) ? ar_ea(h) : ht_ea(h)) + pos;
+      if (entry_deleted_p(entry)) continue;
+      mrb_value pair[2] = {entry->key, entry->val};
+      struct key_sip p;
 
-        mrb_gc_protect(mrb, pair[0]);
-        mrb_gc_protect(mrb, pair[1]);
-        key_sip_init(mrb, &p);
-        key_sip_add_value(mrb, &p, pair[0], &path);
-        key_sip_add_value(mrb, &p, pair[1], &path);
-        /* Hash#eql? does not look at the order of the entries, and
-           Enumerable#hash gives one value for some of the orders: those that
-           move an entry by a multiple of 16. They have one code here too. */
-        uint64_t code = key_sip_end(&p);
-        sum ^= i ? SIP_ROTL(code, i) : code;
-        i = (i + 1) % 16;
-      }
+      left--;
+      mrb_gc_protect(mrb, pair[0]);
+      mrb_gc_protect(mrb, pair[1]);
+      key_sip_init(mrb, &p);
+      key_sip_add_value(mrb, &p, pair[0], &path);
+      key_sip_add_value(mrb, &p, pair[1], &path);
+      /* Hash#eql? does not look at the order of the entries, and
+         Enumerable#hash gives one value for some of the orders: those that
+         move an entry by a multiple of 16. They have one code here too. */
+      uint64_t code = key_sip_end(&p);
+      sum ^= i ? SIP_ROTL(code, i) : code;
+      i = (i + 1) % 16;
       mrb_gc_arena_restore(mrb, ai);
       mrb_gc_protect(mrb, v);
     }
@@ -708,7 +724,7 @@ other_key_code(mrb_state *mrb, mrb_value key, mrb_bool placep)
       key_sip_init(mrb, &s);
       key_sip_add_elements(mrb, &s, key, NULL);
       uint64_t code = key_sip_end(&s);
-      hash_code = U32(code ^ (code >> 32));
+      hash_code = U32(tt) ^ U32(code ^ (code >> 32));
       break;
     }
     /* fall through */
