@@ -154,8 +154,8 @@ typedef struct {
 } ngx_mrb_json_reader_t;
 
 /*
- * Where a decoded string goes: compared with target, stored in store up to
- * store_cap bytes, or appended to the Ruby String str. len counts every
+ * Where a decoded string goes: compared with target, its first store_cap bytes
+ * stored in store, or appended to the Ruby String str. len counts every
  * decoded byte.
  */
 typedef struct {
@@ -426,8 +426,8 @@ static ngx_inline void ngx_mrb_json_emit(ngx_mrb_json_sink_t *s, const u_char *d
       s->differ = 1;
     }
   }
-  if (s->store != NULL && s->len + n <= s->store_cap) {
-    ngx_memcpy(s->store + s->len, data, n);
+  if (s->store != NULL && s->len < s->store_cap) {
+    ngx_memcpy(s->store + s->len, data, ngx_min(n, s->store_cap - s->len));
   }
   if (s->ruby) {
     mrb_str_cat(s->mrb, s->str, (const char *)data, n);
