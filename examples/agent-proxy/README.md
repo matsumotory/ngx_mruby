@@ -263,11 +263,11 @@ $ docker compose up -d --wait --no-deps provider-a
 - A response without a stream (`"stream": false`) goes through, but its
   usage is not charged: the event filter reads only server-sent events.
 - A stream that the client closes before its last event is charged only for
-  the usage that had arrived: a Messages stream for its input, a Responses
-  stream for nothing. A client that reads the text and closes the stream
-  each time thus stays under its budget. To hold the budget against such a
-  client, charge an estimate, such as the `max_tokens` of the request, when
-  the last usage does not come.
+  the usage that had arrived: a Messages stream for little more than its
+  input, a Responses stream for nothing. A client that closes each stream
+  once it has the text thus gets the output without paying for it. To charge
+  such a client, count an estimate, such as the `max_tokens` of the request,
+  when the last usage does not come.
 - The proxy asks the providers for uncompressed streams (it clears
   `Accept-Encoding`), so that the event filter can read them, and the
   clients get them uncompressed too.
