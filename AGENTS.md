@@ -841,8 +841,9 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
 
 ### When nginx.org is unreachable
 
-`test.sh` downloads `http://nginx.org/download/nginx-X.Y.Z.tar.gz` only if
-`build/nginx-X.Y.Z` does not exist. Pre-populate it from the nginx GitHub tag;
+`test.sh` downloads `https://nginx.org/download/nginx-X.Y.Z.tar.gz` with
+`fetch_source.sh`, which checks its SHA-256, only if `build/nginx-X.Y.Z` does
+not exist. Pre-populate it from the nginx GitHub tag;
 the Makefile handles git checkouts (which have `auto/configure` instead of `configure`):
 
 ```sh

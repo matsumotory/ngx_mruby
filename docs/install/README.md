@@ -139,7 +139,10 @@ Without that variable, the script selects `nginx_version` from the checkout,
 which is 1.31.11 for the v2.8.2 tag. A tag does not update itself, so a later
 nginx release does not change that choice. Use the explicit 1.31.11 source
 above for this guide; inspect `nginx -V` and the upstream changes when
-choosing another version.
+choosing another version. Since 2.8.3, the script downloads the tarball over
+https and stops when its SHA-256 is not the one that `fetch_source.sh` has
+for the version. A version that `fetch_source.sh` does not have is built
+without that check, and the script prints a line that says so.
 
 `NGINX_SRC_ENV` selects an existing nginx source tree. Keep that tree until
 the build and installation are finished. `NUM_THREADS_ENV=4` can bound
@@ -364,7 +367,7 @@ If the trial fails, check these before changing configuration:
 | Binary missing | `build.sh` compiles; run `make install`, then inspect the configured prefix. |
 | `unknown directive` | Use the built nginx; for a dynamic build, check the main-context `load_module` path and matching binary. |
 | Build cannot find a header or library | Install the development packages, not only the runtime command; read the first compiler/configure error. |
-| nginx source download fails | Use the exact matching nginx git tag with `NGINX_SRC_ENV` as above. |
+| nginx source download fails, or its SHA-256 is not the one that `fetch_source.sh` has | Use the exact matching nginx git tag with `NGINX_SRC_ENV` as above. |
 | `bind()` fails | Another process owns the port; choose a free loopback port. Do not stop a process you do not own. |
 | Script cannot be opened or a Ruby exception occurs | Read `$RUN_DIR/logs/error.log`; check the absolute file path, permissions and Ruby code. |
 | curl does not return the expected body | Check `nginx -t`, the exact URL/port and the error log; a connection success alone is not verification. |
@@ -419,6 +422,17 @@ run the same code. Stop nginx and start it again:
    ```
 
 ## Playing with an example Docker image
+
+The [Dockerfile](https://github.com/matsumotory/ngx_mruby/blob/master/Dockerfile)
+at the top of the repository builds the checkout that it is in, since 2.8.3,
+with the example configuration of `docker/conf/`:
+
+```sh
+docker build -t ngx_mruby .
+docker run --rm -d -p 127.0.0.1:10080:80 --name ngx_mruby ngx_mruby
+curl http://127.0.0.1:10080/mruby-hello
+docker stop ngx_mruby
+```
 
 The separate [docker-ngx_mruby repository](https://github.com/matsumotory/docker-ngx_mruby)
 is a historical example, not the version-pinned installation verified here.
