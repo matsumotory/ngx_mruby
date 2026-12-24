@@ -540,8 +540,27 @@ ruby test/t/cases/_wait_for_listen.rb listen ${NGINX_HEATTIME} $nginx_pid ${STAG
 # scripts with paths relative to it (build/nginx/html/...).
 export TEST_SH_STAGE_DIR=${STAGE_DIR}
 TEST_RUBY="ruby -E ASCII-8BIT -r ${STAGED}/t/client.rb"
+# Runs a file of tests: $1 names it, the rest is the command. The first file
+# that fails stops test.sh. With TEST_SH_KEEP_GOING=1, the files after it run
+# as well, and test.sh names the failed files at the end and exits with 1
+# (test/mruby-master/judge.sh reads these lines).
+failed_files=
+run_test_file() {
+    test_file=$1
+    shift
+    if [ -z "$TEST_SH_KEEP_GOING" ]; then
+        "$@"
+    else
+        test_status=0
+        "$@" || test_status=$?
+        if [ "$test_status" -ne 0 ]; then
+            echo "ngx_mruby testing failed: ${test_file} (status ${test_status})"
+            failed_files="${failed_files} ${test_file}"
+        fi
+    fi
+}
 case "$TEST_SH_PART" in
-    ''|1/*) ${TEST_RUBY} ${STAGED}/t/ngx_mruby.rb 2> ${NGINX_INSTALL_DIR}/logs/stderr.log ;;
+    ''|1/*) run_test_file test/t/ngx_mruby.rb ${TEST_RUBY} ${STAGED}/t/ngx_mruby.rb 2> ${NGINX_INSTALL_DIR}/logs/stderr.log ;;
 esac
 part_cases=
 if [ -n "$TEST_SH_PART" ]; then
@@ -556,8 +575,12 @@ for f in ${STAGED}/t/cases/*.rb; do
     fi
     echo "ngx_mruby testing case: ${f#${STAGE_DIR}/}"
     cat ${STAGED}/t/cases/_prelude.rb "$f" > ${NGINX_INSTALL_DIR}/logs/case.rb
-    ${TEST_RUBY} ${NGINX_INSTALL_DIR}/logs/case.rb 2>> ${NGINX_INSTALL_DIR}/logs/stderr.log
+    run_test_file "${f#${STAGE_DIR}/}" ${TEST_RUBY} ${NGINX_INSTALL_DIR}/logs/case.rb 2>> ${NGINX_INSTALL_DIR}/logs/stderr.log
 done
 echo "ngx_mruby testing ... Done"
+if [ -n "$failed_files" ]; then
+    echo "test.sh: failed files:${failed_files}" >&2
+    exit 1
+fi
 
 echo "test.sh ... successful"
