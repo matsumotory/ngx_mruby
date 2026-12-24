@@ -768,6 +768,17 @@ t.assert('signature: agents', 'the limit of an agent counts the requests with a 
   t.assert_equal [200, "agent=#{AGENT_B}"], ask.call(signed_by.call(B_KEY, AGENT_B))
 end
 
+t.assert('signature: agents', 'two locations of a worker each have the rules of their own name') do
+  now = Time.now.to_i
+  ask = lambda do |name|
+    fields = agent_signed(components: [['"@authority"', name]], 'created' => now, 'expires' => now + 300)
+    raw_request('GET /other/ HTTP/1.1', { 'Host' => name }.merge(fields), nil, 18281)
+  end
+  # / has had its requests for www.example.com
+  t.assert_equal [200, "agent=#{AGENT_A}"], ask.call('other.example.com')
+  t.assert_equal [200, 'agent=authority'], ask.call('www.example.com')
+end
+
 # Acceptance test 14. nginx itself writes each header of a request to the error
 # log at the level debug, so the case looks at the other lines.
 t.assert('signature: log', 'a refusal writes its reason, and nothing of the signature or the key') do
