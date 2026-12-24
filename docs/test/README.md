@@ -73,6 +73,12 @@ can live in files of its own:
   prelude helpers and the cases run with `ruby`, and `_wait_for_listen.rb`
   is the CRuby script that test.sh runs to wait for nginx (see "Waiting for
   nginx to listen" below).
+  `mruby_without_compat.rb` runs `rake` in `mruby/` with the build
+  configuration `test/mruby_without_compat.rb`, which has no
+  `mrbgems/mruby3-compat`, and calls the `mruby` that it builds under
+  `build/nginx/mruby_without_compat/`: a case for the behavior of mruby
+  itself goes there, because the two builds of `build_config.rb` have the
+  gem.
 - Hook scripts go to `test/html/` as before; the fragment refers to them as
   `build/nginx/html/<name>.rb`.
 
