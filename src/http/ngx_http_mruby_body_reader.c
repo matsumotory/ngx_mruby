@@ -1159,6 +1159,9 @@ static ngx_int_t ngx_http_mruby_body_reader_send(ngx_http_mruby_body_reader_stat
   b->memory = st->len > 0;
   b->last_buf = last_buf;
   b->last_in_chain = last_in_chain;
+  // nginx takes an empty buffer without last_buf, as at the end of a
+  // subrequest, only with sync
+  b->sync = st->len == 0 && !last_buf;
   out.buf = b;
   out.next = NULL;
 
