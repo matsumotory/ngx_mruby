@@ -11,6 +11,7 @@ end
 
 r = Nginx::Request.new
 x509 = OpenSSL::X509
+hex = lambda { |der| der.unpack("H*")[0] }
 value = begin
   case r.args
   # a header that the request does not have
@@ -29,6 +30,14 @@ value = begin
   when "digest"
     $openssl_classes_digest ||= OpenSSL::Digest::SHA256.new
     3.times.map { $openssl_classes_digest.digest("abc").unpack("H*")[0] }.uniq.join(" ")
+  # what OpenSSL made for an object is freed with it: LeakSanitizer reports the rest
+  when "extension"
+    hex.call(x509::ExtensionFactory.new.create_extension("subjectAltName", "DNS:example.test", false).to_der)
+  when "initialize"
+    [x509::Name.new, x509::Extension.new, x509::ExtensionFactory.new, OpenSSL::PKey::PKey.new].map { |object|
+      object.__send__(:initialize)
+      object.class
+    }.join(" ")
   when "tempfile"
     files = Nginx::Var.new.files
     path = files + "/openssl-classes"

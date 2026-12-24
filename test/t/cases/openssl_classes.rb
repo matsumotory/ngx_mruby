@@ -23,6 +23,10 @@ worker = http.get(base(18399) + '/worker')['body']
   # the DER of an ASN.1 INTEGER: 02, the length, and the bytes of the number
   'integer' => '020100 020105 020200ff 0201ff 0206010000000000',
   'digest' => 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+  # the DER of a subjectAltName with the DNS name example.test
+  'extension' => '30170603551d110410300e820c6578616d706c652e74657374',
+  # an object that is made a second time
+  'initialize' => 'OpenSSL::X509::Name OpenSSL::X509::Extension OpenSSL::X509::ExtensionFactory OpenSSL::PKey::PKey',
   # the file is a new one with its own text, and the other file is as it was, also after the GC
   'tempfile' => '[true, "text", "another file", true, false, 5]'
 }.each do |check, value|
