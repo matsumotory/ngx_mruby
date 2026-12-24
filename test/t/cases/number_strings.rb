@@ -23,7 +23,7 @@ t.assert('number-strings', 'to_f and Float read all the characters of a String')
   long = [
     %w[100000.0 100000.0], %w[7.0 7.0], %w[-7.5 -7.5], %w[1.0e-81 1.0e-81], %w[1.0e+80 1.0e+80],
     %w[1.0e+83 1.0e+83], %w[Infinity Infinity], %w[1.5 1.5], %w[100.0 100.0], %w[100000.0 100000.0],
-    %w[100000.0 x], %w[1.0 x], %w[1.0 x],
+    %w[100000.0 x], %w[1.0 x], %w[1.0 x], %w[0.0 x], %w[12.0 x],
   ]
   short = [%w[1.5 1.5], %w[2.5 2.5], %w[1000.0 1000.0], %w[3.0 x], %w[0.0 x], %w[0.0 26.0]]
   t.assert_equal (long + short).map { |pair| pair.join('|') }, body.split("\n")
@@ -38,7 +38,7 @@ end
 t.assert('number-strings', 'to_f counts all the digits that an exponent takes back') do
   status, body = number_strings_get('/exponents')
   t.assert_equal 'EOF', status
-  t.assert_equal 'Infinity,0.0,10.0,5.0', body
+  t.assert_equal 'Infinity,0.0,10.0,5.0,1.0,1000000000.0,0.0,Infinity,100000.0', body
 end
 
 [[16, 128, 16], [8, 128, 16], [10, 512, 8]].each do |base, thousands, part|
