@@ -9,7 +9,8 @@
 # one of "auto-cert-deploy" comes from test/html/openssl_auto_ssl.rb, the handler
 # of the TLS handshake in an nginx that this file starts (port 18370). Its line
 # also has whether the key in the request is the one that is stored with the
-# certificate. "exit" is how that nginx ended.
+# certificate. "rescue" is the response after a handshake whose handler rescues an
+# exception of the gem (port 18371), and "exit" how that nginx ended.
 # test/t/cases/openssl_classes.rb checks the lines.
 
 require 'net/http'
@@ -63,9 +64,25 @@ blocks = <<~CONF
               mruby_content_handler_code 'Nginx.rputs $openssl_auto_ssl';
           }
       }
+
+      server {
+          listen 127.0.0.1:18371 ssl;
+          mruby_ssl_handshake_handler_code '
+            begin
+              OpenSSL::X509::Certificate.new("text")
+            rescue OpenSSL::X509::CertificateError => e
+              $openssl_rescued = e.class
+            end
+          ';
+
+          location / {
+              mruby_content_handler_code 'Nginx.rputs $openssl_rescued.to_s';
+          }
+      }
   }
 CONF
 
 private_nginx('openssl_classes', blocks) do |_nginx, result|
   result['auto-cert-deploy'] = describe(https(18370))
+  result['rescue'] = https(18371)
 end

@@ -4,8 +4,8 @@
 # of mrbgems/mruby-tempfile only writes to a file that it has made. Config:
 # test/conf/conf.d/162-bundled-gems.conf (port 18399). Hook script:
 # test/html/openssl_classes.rb. test/t/cases/_openssl_classes.rb reads the
-# certificate requests with CRuby, and starts an nginx for a TLS handshake (port
-# 18370) with the hook script test/html/openssl_auto_ssl.rb.
+# certificate requests with CRuby, and starts an nginx for TLS handshakes (ports
+# 18370 and 18371), one with the hook script test/html/openssl_auto_ssl.rb.
 
 t = SimpleTest.new "ngx_mruby test: the classes of OpenSSL and Tempfile (test/conf/conf.d/162-bundled-gems.conf)"
 
@@ -66,6 +66,8 @@ requests = `ruby test/t/cases/_openssl_classes.rb`.split("\n")
   'csr-names=CN:example.test:12 example.test,www.example.test 0 true',
   # and the key is the one that is stored with the certificate
   'auto-cert-deploy=CN:example.test:12  0 true true',
+  # the handshake goes on after a rescue in its handler
+  'rescue=OpenSSL::X509::CertificateError',
   'exit=exited 0'
 ].each_with_index do |line, i|
   t.assert('OpenSSL and Tempfile', line.split('=')[0]) do
