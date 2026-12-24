@@ -59,6 +59,16 @@ mrb_value ossl_fetch_error(mrb_state *mrb)
     return mrb_nil_value();
 }
 
+/*
+ * OpenSSL keeps the errors of a call until something reads them. In a handler
+ * of a TLS handshake, they would end the handshake also after a rescue.
+ */
+void ossl_raise(mrb_state *mrb, struct RClass *c, const char *msg)
+{
+  ERR_clear_error();
+  mrb_raise(mrb, c, msg);
+}
+
 mrb_value ossl_buf2str(mrb_state *mrb, char *buf, int len)
 {
   mrb_value str;

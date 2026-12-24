@@ -21,7 +21,7 @@ mrb_value ossl_pkey_new(mrb_state *mrb, EVP_PKEY *pkey)
 #else
   if (!pkey) {
 #endif
-    mrb_raise(mrb, ePKeyError, "Cannot make new key from NULL.");
+    ossl_raise(mrb, ePKeyError, "Cannot make new key from NULL.");
   }
 
 #if (OPENSSL_VERSION_NUMBER >= 0x10100000L && !defined LIBRESSL_VERSION_NUMBER)
@@ -32,7 +32,7 @@ mrb_value ossl_pkey_new(mrb_state *mrb, EVP_PKEY *pkey)
   case EVP_PKEY_RSA:
     return ossl_rsa_new(mrb, pkey);
   default:
-    mrb_raise(mrb, ePKeyError, "unsupported key type");
+    ossl_raise(mrb, ePKeyError, "unsupported key type");
   }
 
   UNREACHABLE;
@@ -62,7 +62,7 @@ static mrb_value mrb_ossl_pkey_sign(mrb_state *mrb, mrb_value self)
   int result;
 
   if (!mrb_bool(mrb_funcall(mrb, self, "private?", 0, NULL))) {
-    mrb_raise(mrb, ePKeyError, "Private key is needed.");
+    ossl_raise(mrb, ePKeyError, "Private key is needed.");
   }
 
   mrb_get_args(mrb, "oS", &digest_instance, &data);
@@ -76,12 +76,12 @@ static mrb_value mrb_ossl_pkey_sign(mrb_state *mrb, mrb_value self)
 
   if (!ctx || !EVP_SignInit_ex(ctx, md, NULL)) {
     EVP_MD_CTX_free(ctx);
-    mrb_raise(mrb, ePKeyError, "EVP_SignInit_ex.");
+    ossl_raise(mrb, ePKeyError, "EVP_SignInit_ex.");
   }
 
   if (!EVP_SignUpdate(ctx, RSTRING_PTR(data), RSTRING_LEN(data))) {
     EVP_MD_CTX_free(ctx);
-    mrb_raise(mrb, ePKeyError, "EVP_SignUpdate.");
+    ossl_raise(mrb, ePKeyError, "EVP_SignUpdate.");
   }
   str = mrb_str_new(mrb, 0, EVP_PKEY_size(pkey));
   result = EVP_SignFinal(ctx, (unsigned char *)RSTRING_PTR(str), &buf_len, pkey);
@@ -99,7 +99,7 @@ static mrb_value mrb_ossl_pkey_sign(mrb_state *mrb, mrb_value self)
 #endif
 
   if (!result)
-    mrb_raise(mrb, ePKeyError, NULL);
+    ossl_raise(mrb, ePKeyError, NULL);
   assert((long)buf_len <= RSTRING_LEN(str));
 
   mrb_str_resize(mrb, str, mrb_fixnum(mrb_fixnum_value(buf_len)));
@@ -117,7 +117,7 @@ mrb_value ossl_pkey_alloc(mrb_state *mrb, mrb_value klass)
   EVP_PKEY *pkey;
 
   if (!(pkey = EVP_PKEY_new())) {
-    mrb_raise(mrb, ePKeyError, NULL);
+    ossl_raise(mrb, ePKeyError, NULL);
   }
   ossl_evp_pkey_free(mrb, DATA_PTR(klass));
   SetPKey(klass, pkey);

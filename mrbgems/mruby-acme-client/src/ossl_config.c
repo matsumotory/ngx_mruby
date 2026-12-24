@@ -16,16 +16,17 @@ CONF *GetConfigPtr(mrb_state *mrb, VALUE obj)
   conf = NCONF_new(NULL);
   if (!conf) {
     BIO_free(bio);
-    mrb_raise(mrb, eConfigError, NULL);
+    ossl_raise(mrb, eConfigError, NULL);
   }
   if (!NCONF_load_bio(conf, bio, &eline)) {
     BIO_free(bio);
     NCONF_free(conf);
+    ERR_clear_error();
     if (eline <= 0)
-      mrb_raise(mrb, eConfigError, "wrong config format");
+      ossl_raise(mrb, eConfigError, "wrong config format");
     else
       mrb_raisef(mrb, eConfigError, "error in line %d", (int)eline);
-    mrb_raise(mrb, eConfigError, NULL);
+    ossl_raise(mrb, eConfigError, NULL);
   }
   BIO_free(bio);
 

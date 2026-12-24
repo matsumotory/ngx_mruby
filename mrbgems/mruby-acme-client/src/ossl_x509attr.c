@@ -23,13 +23,13 @@ static VALUE ossl_x509attr_initialize(mrb_state *mrb, VALUE self)
     /* OpenSSL frees an object that it is given when it cannot read the DER */
     p = (unsigned char *)RSTRING_PTR(oid);
     if (!(attr = d2i_X509_ATTRIBUTE(NULL, &p, RSTRING_LEN(oid))))
-      mrb_raise(mrb, eX509AttrError, NULL);
+      ossl_raise(mrb, eX509AttrError, NULL);
     ossl_x509attr_free(mrb, DATA_PTR(self));
     SetX509Attr(self, attr);
     return self;
   }
   if (!(attr = X509_ATTRIBUTE_new()))
-    mrb_raise(mrb, eX509AttrError, NULL);
+    ossl_raise(mrb, eX509AttrError, NULL);
   ossl_x509attr_free(mrb, DATA_PTR(self));
   SetX509Attr(self, attr);
   mrb_funcall(mrb, self, "oid=", 1, oid);
@@ -58,16 +58,16 @@ static VALUE ossl_x509attr_set_value(mrb_state *mrb, VALUE self)
   asn1_value = mrb_attr_get(mrb, value, mrb_intern_lit(mrb, "@value"));
 
   if (asn1_tag != V_ASN1_SET)
-    mrb_raise(mrb, eASN1Error, "argument must be ASN1::Set");
+    ossl_raise(mrb, eASN1Error, "argument must be ASN1::Set");
   if (!mrb_array_p(asn1_value))
-    mrb_raise(mrb, eASN1Error, "ASN1::Set has non-array value");
+    ossl_raise(mrb, eASN1Error, "ASN1::Set has non-array value");
 
   GetX509Attr(self, attr);
   if (X509_ATTRIBUTE_count(attr)) { /* populated, reset first */
     ASN1_OBJECT *obj = X509_ATTRIBUTE_get0_object(attr);
     X509_ATTRIBUTE *new_attr = X509_ATTRIBUTE_create_by_OBJ(NULL, obj, 0, NULL, -1);
     if (!new_attr)
-      mrb_raise(mrb, eX509AttrError, NULL);
+      ossl_raise(mrb, eX509AttrError, NULL);
     SetX509Attr(self, new_attr);
     X509_ATTRIBUTE_free(attr);
     attr = new_attr;
@@ -79,7 +79,7 @@ static VALUE ossl_x509attr_set_value(mrb_state *mrb, VALUE self)
     /* OpenSSL copies the value of a type, but a NULL has none */
     if (!X509_ATTRIBUTE_set1_data(attr, type, type == V_ASN1_NULL ? NULL : a1type->value.ptr, -1)) {
       ASN1_TYPE_free(a1type);
-      mrb_raise(mrb, eX509AttrError, NULL);
+      ossl_raise(mrb, eX509AttrError, NULL);
     }
     ASN1_TYPE_free(a1type);
   }
@@ -102,11 +102,11 @@ static VALUE ossl_x509attr_set_oid(mrb_state *mrb, VALUE self)
   if (!obj)
     obj = OBJ_txt2obj(s, 1);
   if (!obj)
-    mrb_raise(mrb, eX509AttrError, NULL);
+    ossl_raise(mrb, eX509AttrError, NULL);
 
   if (!X509_ATTRIBUTE_set1_object(attr, obj)) {
     ASN1_OBJECT_free(obj);
-    mrb_raise(mrb, eX509AttrError, "X509_ATTRIBUTE_set1_object");
+    ossl_raise(mrb, eX509AttrError, "X509_ATTRIBUTE_set1_object");
   }
   ASN1_OBJECT_free(obj);
   return oid;

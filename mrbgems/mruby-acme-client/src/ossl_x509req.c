@@ -40,7 +40,7 @@ static mrb_value ossl_x509req_initialize(mrb_state *mrb, mrb_value self)
 
   if (mrb_get_args(mrb, "|o", &arg) == 0) {
     if (!(req = X509_REQ_new()))
-      mrb_raise(mrb, eX509ReqError, NULL);
+      ossl_raise(mrb, eX509ReqError, NULL);
   } else {
     arg = ossl_to_der_if_possible(mrb, arg);
     in = ossl_obj2bio(mrb, arg);
@@ -52,7 +52,7 @@ static mrb_value ossl_x509req_initialize(mrb_state *mrb, mrb_value self)
     }
     BIO_free(in);
     if (!req)
-      mrb_raise(mrb, eX509ReqError, NULL);
+      ossl_raise(mrb, eX509ReqError, NULL);
   }
   ossl_x509req_free(mrb, DATA_PTR(self));
   SetX509Req(self, req);
@@ -70,7 +70,7 @@ static mrb_value ossl_x509req_set_public_key(mrb_state *mrb, mrb_value self)
   mrb_get_args(mrb, "o", &key);
   pkey = GetPKeyPtr(mrb, key); /* NO NEED TO DUP */
   if (!X509_REQ_set_pubkey(req, pkey)) {
-    mrb_raise(mrb, eX509ReqError, NULL);
+    ossl_raise(mrb, eX509ReqError, NULL);
   }
 
   return key;
@@ -94,7 +94,7 @@ static mrb_value ossl_x509req_set_subject(mrb_state *mrb, mrb_value self)
   GetX509Req(self, req);
   /* DUPs name */
   if (!X509_REQ_set_subject_name(req, GetX509NamePtr(mrb, subject))) {
-    mrb_raise(mrb, eX509ReqError, NULL);
+    ossl_raise(mrb, eX509ReqError, NULL);
   }
 
   return subject;
@@ -108,11 +108,11 @@ static mrb_value ossl_x509req_set_version(mrb_state *mrb, mrb_value self)
   mrb_get_args(mrb, "i", &version);
 
   if (version < 0) {
-    mrb_raise(mrb, eX509ReqError, "version must be >= 0!");
+    ossl_raise(mrb, eX509ReqError, "version must be >= 0!");
   }
   GetX509Req(self, req);
   if (!X509_REQ_set_version(req, version)) {
-    mrb_raise(mrb, eX509ReqError, NULL);
+    ossl_raise(mrb, eX509ReqError, NULL);
   }
 
   return mrb_int_value(mrb, version);
@@ -165,7 +165,7 @@ static VALUE ossl_x509req_sign(mrb_state *mrb, VALUE self)
   pkey = GetPrivPKeyPtr(mrb, key); /* NO NEED TO DUP */
   md = GetDigestPtr(mrb, digest);
   if (!X509_REQ_sign(req, pkey, md)) {
-    mrb_raise(mrb, eX509ReqError, NULL);
+    ossl_raise(mrb, eX509ReqError, NULL);
   }
 
   return self;
@@ -181,11 +181,11 @@ static VALUE ossl_x509req_to_der(mrb_state *mrb, VALUE self)
 
   GetX509Req(self, req);
   if ((len = i2d_X509_REQ(req, NULL)) <= 0)
-    mrb_raise(mrb, eX509ReqError, NULL);
+    ossl_raise(mrb, eX509ReqError, NULL);
   str = mrb_str_new(mrb, 0, len);
   p = (unsigned char *)RSTRING_PTR(str);
   if (i2d_X509_REQ(req, &p) <= 0)
-    mrb_raise(mrb, eX509ReqError, NULL);
+    ossl_raise(mrb, eX509ReqError, NULL);
   ossl_str_adjust(mrb, str, p);
 
   return str;

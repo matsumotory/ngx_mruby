@@ -24,7 +24,7 @@ BIGNUM *GetBNPtr(mrb_state *mrb, VALUE obj)
       newobj = NewBN(cBN); /* GC bug */
       obj = mrb_fixnum_to_str(mrb, obj, 10);
       if (!BN_dec2bn(&bn, mrb_str_to_cstr(mrb, obj))) {
-        mrb_raise(mrb, eBNError, NULL);
+        ossl_raise(mrb, eBNError, NULL);
       }
       SetBN(newobj, bn); /* Handle potencial mem leaks */
       break;
@@ -42,7 +42,7 @@ mrb_value ossl_bn_new(mrb_state *mrb, const BIGNUM *bn)
   obj = NewBN(cBN);
   newbn = bn ? BN_dup(bn) : BN_new();
   if (!newbn) {
-    mrb_raise(mrb, eBNError, NULL);
+    ossl_raise(mrb, eBNError, NULL);
   }
   SetBN(obj, newbn);
 
@@ -82,7 +82,7 @@ static VALUE ossl_bn_initialize(mrb_state *mrb, VALUE self)
   mrb_int base = 10;
 
   if (!(bn = BN_new())) {
-    mrb_raise(mrb, eBNError, NULL);
+    ossl_raise(mrb, eBNError, NULL);
   }
   ossl_bn_free(mrb, DATA_PTR(self));
   SetBN(self, bn);
@@ -101,13 +101,13 @@ static VALUE ossl_bn_initialize(mrb_state *mrb, VALUE self)
     }
 
     if (!BN_bin2bn(bin, sizeof(bin), bn)) {
-      mrb_raise(mrb, eBNError, NULL);
+      ossl_raise(mrb, eBNError, NULL);
     }
     if (n < 0)
       BN_set_negative(bn, 1);
     return self;
   } else {
-    mrb_raise(mrb, eBNError, "undefined method");
+    ossl_raise(mrb, eBNError, "undefined method");
   }
   if (mrb_obj_is_kind_of(mrb, str, cBN)) {
     BIGNUM *other;
@@ -115,7 +115,7 @@ static VALUE ossl_bn_initialize(mrb_state *mrb, VALUE self)
     GetBN(self, bn);
     GetBN(str, other); /* Safe - we checked kind_of? above */
     if (!BN_copy(bn, other)) {
-      mrb_raise(mrb, eBNError, NULL);
+      ossl_raise(mrb, eBNError, NULL);
     }
     return self;
   }
@@ -124,22 +124,22 @@ static VALUE ossl_bn_initialize(mrb_state *mrb, VALUE self)
   switch (base) {
   case 0:
     if (!BN_mpi2bn((unsigned char *)RSTRING_PTR(str), RSTRING_LEN(str), bn)) {
-      mrb_raise(mrb, eBNError, NULL);
+      ossl_raise(mrb, eBNError, NULL);
     }
     break;
   case 2:
     if (!BN_bin2bn((unsigned char *)RSTRING_PTR(str), RSTRING_LEN(str), bn)) {
-      mrb_raise(mrb, eBNError, NULL);
+      ossl_raise(mrb, eBNError, NULL);
     }
     break;
   case 10:
     if (!BN_dec2bn(&bn, RSTRING_PTR(str))) {
-      mrb_raise(mrb, eBNError, NULL);
+      ossl_raise(mrb, eBNError, NULL);
     }
     break;
   case 16:
     if (!BN_hex2bn(&bn, RSTRING_PTR(str))) {
-      mrb_raise(mrb, eBNError, NULL);
+      ossl_raise(mrb, eBNError, NULL);
     }
     break;
   default:

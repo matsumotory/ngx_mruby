@@ -123,11 +123,11 @@ static VALUE ossl_x509ext_to_der(mrb_state *mrb, VALUE self)
 
   GetX509Ext(self, ext);
   if ((len = i2d_X509_EXTENSION(ext, NULL)) <= 0)
-    mrb_raise(mrb, eX509ExtError, NULL);
+    ossl_raise(mrb, eX509ExtError, NULL);
   str = mrb_str_new(mrb, 0, len);
   p = (unsigned char *)RSTRING_PTR(str);
   if (i2d_X509_EXTENSION(ext, &p) < 0)
-    mrb_raise(mrb, eX509ExtError, NULL);
+    ossl_raise(mrb, eX509ExtError, NULL);
   ossl_str_adjust(mrb, str, p);
 
   return str;
@@ -168,7 +168,7 @@ static VALUE ossl_x509extfactory_create_ext(mrb_state *mrb, VALUE self)
   NCONF_free(conf);
 
   if (!ext) {
-    mrb_raise(mrb, eX509ExtError, NULL);
+    ossl_raise(mrb, eX509ExtError, NULL);
   }
   /* Extension#initialize gave the object an empty one */
   ossl_x509ext_free(mrb, DATA_PTR(obj));
@@ -182,7 +182,7 @@ static VALUE ossl_x509ext_init(mrb_state *mrb, VALUE self)
   X509_EXTENSION *ext;
 
   if (!(ext = X509_EXTENSION_new())) {
-    mrb_raise(mrb, eX509ExtError, NULL);
+    ossl_raise(mrb, eX509ExtError, NULL);
   }
   ossl_x509ext_free(mrb, DATA_PTR(self));
   SetX509Ext(self, ext);

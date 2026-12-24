@@ -57,7 +57,7 @@ static VALUE ossl_x509_initialize(mrb_state *mrb, VALUE self)
   }
   BIO_free(in);
   if (!x509)
-    mrb_raise(mrb, eX509CertError, NULL);
+    ossl_raise(mrb, eX509CertError, NULL);
   ossl_x509_free(mrb, DATA_PTR(self));
   SetX509(self, x509);
 
@@ -74,11 +74,11 @@ static VALUE ossl_x509_to_pem(mrb_state *mrb, VALUE self)
   GetX509(self, x509);
   out = BIO_new(BIO_s_mem());
   if (!out)
-    mrb_raise(mrb, eX509CertError, NULL);
+    ossl_raise(mrb, eX509CertError, NULL);
 
   if (!PEM_write_bio_X509(out, x509)) {
     BIO_free(out);
-    mrb_raise(mrb, eX509CertError, NULL);
+    ossl_raise(mrb, eX509CertError, NULL);
   }
   str = ossl_membio2str(mrb, out);
 

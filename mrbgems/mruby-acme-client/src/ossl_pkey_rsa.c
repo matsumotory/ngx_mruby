@@ -101,7 +101,7 @@ static mrb_value mrb_ossl_pkey_rsa_init(mrb_state *mrb, mrb_value self)
       mrb_raisef(mrb, E_TYPE_ERROR, "an Integer is expected as the exponent, not %T", pass);
     rsa = rsa_generate(mrb_fixnum(arg), argc == 1 ? RSA_F4 : (unsigned)mrb_fixnum(pass));
     if (!rsa)
-      mrb_raise(mrb, eRSAError, NULL);
+      ossl_raise(mrb, eRSAError, NULL);
   } else {
     arg = ossl_to_der_if_possible(mrb, arg);
     in = ossl_obj2bio(mrb, arg);
@@ -128,13 +128,13 @@ static mrb_value mrb_ossl_pkey_rsa_init(mrb_state *mrb, mrb_value self)
     }
     BIO_free(in);
     if (!rsa) {
-      mrb_raise(mrb, eRSAError, "Neither PUB key nor PRIV key");
+      ossl_raise(mrb, eRSAError, "Neither PUB key nor PRIV key");
     }
   }
 
   if (!EVP_PKEY_assign_RSA(pkey, rsa)) {
     RSA_free(rsa);
-    mrb_raise(mrb, eRSAError, NULL);
+    ossl_raise(mrb, eRSAError, NULL);
   }
   return self;
 }
@@ -181,7 +181,7 @@ mrb_value ossl_rsa_new(mrb_state *mrb, EVP_PKEY *pkey)
     SetPKey(obj, pkey);
   }
   if (mrb_nil_p(obj)) {
-    mrb_raise(mrb, eRSAError, NULL);
+    ossl_raise(mrb, eRSAError, NULL);
   }
 
   return obj;
@@ -206,7 +206,7 @@ static mrb_value mrb_ossl_pkey_rsa_public_key(mrb_state *mrb, mrb_value self)
 
   if (mrb_nil_p(obj)) {
     RSA_free(rsa);
-    mrb_raise(mrb, eRSAError, NULL);
+    ossl_raise(mrb, eRSAError, NULL);
   }
 
   return obj;
@@ -250,7 +250,7 @@ static VALUE ossl_rsa_export(mrb_state *mrb, VALUE self)
     mrb_raise(mrb, E_RUNTIME_ERROR, "unsupport interface");
   }
   if (!(out = BIO_new(BIO_s_mem()))) {
-    mrb_raise(mrb, eRSAError, NULL);
+    ossl_raise(mrb, eRSAError, NULL);
   }
 #if (OPENSSL_VERSION_NUMBER >= 0x10100000L && !defined LIBRESSL_VERSION_NUMBER)
 
@@ -265,7 +265,7 @@ static VALUE ossl_rsa_export(mrb_state *mrb, VALUE self)
                                      passwd)) {
 #endif
       BIO_free(out);
-      mrb_raise(mrb, eRSAError, NULL);
+      ossl_raise(mrb, eRSAError, NULL);
     }
   } else {
 #if (OPENSSL_VERSION_NUMBER >= 0x10100000L && !defined LIBRESSL_VERSION_NUMBER)
@@ -274,7 +274,7 @@ static VALUE ossl_rsa_export(mrb_state *mrb, VALUE self)
     if (!PEM_write_bio_RSA_PUBKEY(out, pkey->pkey.rsa)) {
 #endif
       BIO_free(out);
-      mrb_raise(mrb, eRSAError, NULL);
+      ossl_raise(mrb, eRSAError, NULL);
     }
   }
   str = ossl_membio2str(mrb, out);

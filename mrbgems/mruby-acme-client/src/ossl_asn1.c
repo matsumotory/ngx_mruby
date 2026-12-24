@@ -201,9 +201,9 @@ static VALUE ossl_asn1data_initialize(mrb_state *mrb, VALUE self)
   mrb_get_args(mrb, "ooo", &value, &tag, &tag_class);
   ossl_asn1_check_tag(mrb, tag);
   if (!SYMBOL_P(tag_class))
-    mrb_raise(mrb, eASN1Error, "invalid tag class");
+    ossl_raise(mrb, eASN1Error, "invalid tag class");
   if (mrb_symbol(tag_class) == sUNIVERSAL && NUM2INT(tag) > 31)
-    mrb_raise(mrb, eASN1Error, "tag number for Universal too large");
+    ossl_raise(mrb, eASN1Error, "tag number for Universal too large");
   ossl_asn1_set_tag(self, tag);
   ossl_asn1_set_value(self, value);
   ossl_asn1_set_tag_class(self, tag_class);
@@ -254,12 +254,12 @@ ASN1_INTEGER *num_to_asn1integer(mrb_state *mrb, VALUE obj, ASN1_INTEGER *ai)
   } else {
     obj = rb_String(obj);
     if (!BN_dec2bn(&bn, StringValuePtr(obj))) {
-      mrb_raise(mrb, eOSSLError, NULL);
+      ossl_raise(mrb, eOSSLError, NULL);
     }
   }
   if (!(ai = BN_to_ASN1_INTEGER(bn, ai))) {
     BN_free(bn);
-    mrb_raise(mrb, eOSSLError, NULL);
+    ossl_raise(mrb, eOSSLError, NULL);
   }
   BN_free(bn);
   return ai;
@@ -275,7 +275,7 @@ ASN1_INTEGER *num_to_asn1integer(mrb_state *mrb, VALUE obj, ASN1_INTEGER *ai)
   bn = GetBNPtr(mrb, obj);
 
   if (!(ai = BN_to_ASN1_INTEGER(bn, ai)))
-    mrb_raise(mrb, eOSSLError, NULL);
+    ossl_raise(mrb, eOSSLError, NULL);
 
   return ai;
 }
@@ -294,10 +294,10 @@ static ASN1_BIT_STRING *obj_to_asn1bstr(mrb_state *mrb, VALUE obj, long unused_b
   if (unused_bits < 0)
     unused_bits = 0;
   if (!(bstr = ASN1_BIT_STRING_new()))
-    mrb_raise(mrb, eASN1Error, NULL);
+    ossl_raise(mrb, eASN1Error, NULL);
   if (!ASN1_BIT_STRING_set(bstr, (unsigned char *)RSTRING_PTR(obj), RSTRING_LEN(obj))) {
     ASN1_BIT_STRING_free(bstr);
-    mrb_raise(mrb, eASN1Error, NULL);
+    ossl_raise(mrb, eASN1Error, NULL);
   }
   bstr->flags &= ~(ASN1_STRING_FLAG_BITS_LEFT | 0x07); /* clear */
   bstr->flags |= ASN1_STRING_FLAG_BITS_LEFT | (unused_bits & 0x07);
@@ -310,9 +310,9 @@ static ASN1_NULL *obj_to_asn1null(mrb_state *mrb, VALUE obj)
   ASN1_NULL *null;
 
   if (!mrb_nil_p(obj))
-    mrb_raise(mrb, eASN1Error, "nil expected");
+    ossl_raise(mrb, eASN1Error, "nil expected");
   if (!(null = ASN1_NULL_new()))
-    mrb_raise(mrb, eASN1Error, NULL);
+    ossl_raise(mrb, eASN1Error, NULL);
 
   return null;
 }
@@ -323,10 +323,10 @@ static ASN1_STRING *obj_to_asn1str(mrb_state *mrb, VALUE obj)
 
   ossl_check_string(mrb, obj);
   if (!(str = ASN1_STRING_new()))
-    mrb_raise(mrb, eASN1Error, NULL);
+    ossl_raise(mrb, eASN1Error, NULL);
   if (!ASN1_STRING_set(str, RSTRING_PTR(obj), RSTRING_LEN(obj))) {
     ASN1_STRING_free(str);
-    mrb_raise(mrb, eASN1Error, NULL);
+    ossl_raise(mrb, eASN1Error, NULL);
   }
 
   return str;
@@ -346,7 +346,7 @@ static ASN1_UTCTIME *obj_to_asn1utime(mrb_state *mrb, VALUE time)
 
   sec = time_to_time_t(mrb, time);
   if (!(t = ASN1_UTCTIME_set(NULL, sec)))
-    mrb_raise(mrb, eASN1Error, NULL);
+    ossl_raise(mrb, eASN1Error, NULL);
 
   return t;
 }
@@ -361,7 +361,7 @@ static ASN1_OBJECT *obj_to_asn1obj(mrb_state *mrb, VALUE obj)
   if (!a1obj)
     a1obj = OBJ_txt2obj(name, 1);
   if (!a1obj)
-    mrb_raise(mrb, eASN1Error, "invalid OBJECT ID");
+    ossl_raise(mrb, eASN1Error, "invalid OBJECT ID");
 
   return a1obj;
 }
@@ -373,7 +373,7 @@ static ASN1_GENERALIZEDTIME *obj_to_asn1gtime(mrb_state *mrb, VALUE time)
 
   sec = time_to_time_t(mrb, time);
   if (!(t = ASN1_GENERALIZEDTIME_set(NULL, sec)))
-    mrb_raise(mrb, eASN1Error, NULL);
+    ossl_raise(mrb, eASN1Error, NULL);
 
   return t;
 }
@@ -385,11 +385,11 @@ static ASN1_STRING *obj_to_asn1derstr(mrb_state *mrb, VALUE obj)
 
   str = ossl_to_der(mrb, obj);
   if (!(a1str = ASN1_STRING_new()))
-    mrb_raise(mrb, eASN1Error, NULL);
+    ossl_raise(mrb, eASN1Error, NULL);
 
   if (!ASN1_STRING_set(a1str, RSTRING_PTR(str), RSTRING_LEN(str))) {
     ASN1_STRING_free(a1str);
-    mrb_raise(mrb, eASN1Error, NULL);
+    ossl_raise(mrb, eASN1Error, NULL);
   }
 
   return a1str;
@@ -459,12 +459,12 @@ ASN1_TYPE *ossl_asn1_get_asn1type(mrb_state *mrb, VALUE obj)
     free_func = ASN1_STRING_free;
     break;
   default:
-    mrb_raise(mrb, eASN1Error, "unsupported ASN.1 type");
+    ossl_raise(mrb, eASN1Error, "unsupported ASN.1 type");
   }
   if (!(ret = OPENSSL_malloc(sizeof(ASN1_TYPE)))) {
     if (free_func)
       free_func(ptr);
-    mrb_raise(mrb, eASN1Error, "ASN1_TYPE alloc failure");
+    ossl_raise(mrb, eASN1Error, "ASN1_TYPE alloc failure");
   }
   memset(ret, 0, sizeof(ASN1_TYPE));
   ASN1_TYPE_set(ret, tag, ptr);
@@ -491,7 +491,7 @@ static int ossl_asn1_tag_class(mrb_state *mrb, VALUE obj)
       ret = V_ASN1_PRIVATE;
   }
   if (ret < 0) {
-    mrb_raise(mrb, eASN1Error, "invalid tag class");
+    ossl_raise(mrb, eASN1Error, "invalid tag class");
   }
 
   return ret;
@@ -512,7 +512,7 @@ static int ossl_asn1_is_explicit(mrb_state *mrb, VALUE obj)
       ret = 1;
   }
   if (ret < 0) {
-    mrb_raise(mrb, eASN1Error, "invalid tag default");
+    ossl_raise(mrb, eASN1Error, "invalid tag default");
   }
 
   return ret;
@@ -562,13 +562,13 @@ static VALUE ossl_asn1cons_to_der(mrb_state *mrb, VALUE self)
       ary = ossl_asn1_get_value(self);
       while (!found_prim) {
         if (!mrb_array_p(ary))
-          mrb_raise(mrb, eASN1Error, "Constructive value must be an Array");
+          ossl_raise(mrb, eASN1Error, "Constructive value must be an Array");
         example = mrb_ary_entry(ary, 0);
         if (mrb_obj_is_kind_of(mrb, example, cASN1Primitive)) {
           found_prim = 1;
         } else {
           if (!mrb_obj_is_kind_of(mrb, example, cASN1Constructive)) {
-            mrb_raise(mrb, eASN1Error, "invalid constructed encoding");
+            ossl_raise(mrb, eASN1Error, "invalid constructed encoding");
             return mrb_nil_value(); /* dummy */
           }
           ary = ossl_asn1_get_value(example);
@@ -578,7 +578,7 @@ static VALUE ossl_asn1cons_to_der(mrb_state *mrb, VALUE self)
     }
   } else {
     if (mrb_class(mrb, self) == cASN1Constructive)
-      mrb_raise(mrb, eASN1Error, "Constructive shall only be used with infinite length");
+      ossl_raise(mrb, eASN1Error, "Constructive shall only be used with infinite length");
     tag = ossl_asn1_default_tag(mrb, self);
   }
   explicit = ossl_asn1_is_explicit(mrb, self);
@@ -615,10 +615,10 @@ static VALUE ossl_asn1_initialize(mrb_state *mrb, VALUE self)
   argc = mrb_get_args(mrb, "o|ooo", &value, &tag, &tagging, &tag_class);
   if (argc > 1) {
     if (NIL_P(tag))
-      mrb_raise(mrb, eASN1Error, "must specify tag number");
+      ossl_raise(mrb, eASN1Error, "must specify tag number");
     ossl_asn1_check_tag(mrb, tag);
     if (!NIL_P(tagging) && !SYMBOL_P(tagging))
-      mrb_raise(mrb, eASN1Error, "invalid tagging method");
+      ossl_raise(mrb, eASN1Error, "invalid tagging method");
     if (NIL_P(tag_class)) {
       if (NIL_P(tagging))
         tag_class = mrb_symbol_value(sUNIVERSAL);
@@ -626,9 +626,9 @@ static VALUE ossl_asn1_initialize(mrb_state *mrb, VALUE self)
         tag_class = mrb_symbol_value(sCONTEXT_SPECIFIC);
     }
     if (!SYMBOL_P(tag_class))
-      mrb_raise(mrb, eASN1Error, "invalid tag class");
+      ossl_raise(mrb, eASN1Error, "invalid tag class");
     if (!NIL_P(tagging) && mrb_symbol(tagging) == sIMPLICIT && NUM2INT(tag) > 31)
-      mrb_raise(mrb, eASN1Error, "tag number for Universal too large");
+      ossl_raise(mrb, eASN1Error, "tag number for Universal too large");
   } else {
     tag = mrb_fixnum_value(ossl_asn1_default_tag(mrb, self));
     tagging = mrb_nil_value();
@@ -679,13 +679,13 @@ static VALUE ossl_asn1prim_to_der(mrb_state *mrb, VALUE self)
   explicit = ossl_asn1_is_explicit(mrb, self);
   /* an implicit tag takes the place of the number in the first byte */
   if (tc != V_ASN1_UNIVERSAL && !explicit && (tn < 0 || tn > 30))
-    mrb_raise(mrb, eASN1Error, "invalid tag number for an implicit tag");
+    ossl_raise(mrb, eASN1Error, "invalid tag number for an implicit tag");
   asn1 = ossl_asn1_get_asn1type(mrb, self);
 
   len = ossl_asn1_object_size(1, ossl_i2d_ASN1_TYPE(asn1, NULL), tn);
   if (!(buf = OPENSSL_malloc(len))) {
     ossl_ASN1_TYPE_free(asn1);
-    mrb_raise(mrb, eASN1Error, "cannot alloc buffer");
+    ossl_raise(mrb, eASN1Error, "cannot alloc buffer");
   }
   p = buf;
   if (tc == V_ASN1_UNIVERSAL) {

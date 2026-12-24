@@ -8,7 +8,7 @@ BIO *ossl_obj2bio(mrb_state *mrb, mrb_value obj)
   ossl_check_string(mrb, obj);
   bio = BIO_new_mem_buf(RSTRING_PTR(obj), RSTRING_LEN(obj));
   if (!bio)
-    mrb_raise(mrb, eOSSLError, NULL);
+    ossl_raise(mrb, eOSSLError, NULL);
 
   return bio;
 }

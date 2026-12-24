@@ -38,8 +38,10 @@ const EVP_MD *GetDigestPtr(mrb_state *mrb, VALUE obj)
       md = EVP_get_digestbyobj(oid);
       ASN1_OBJECT_free(oid);
     }
-    if (!md)
+    if (!md) {
+      ERR_clear_error();
       mrb_raisef(mrb, E_RUNTIME_ERROR, "Unsupported digest algorithm (%s).", name);
+    }
   } else {
     EVP_MD_CTX *ctx;
 
@@ -60,7 +62,7 @@ EVP_MD_CTX *ctx_new(mrb_state *mrb)
 
   if (!ctx || !md || !EVP_DigestInit_ex(ctx, md, NULL)) {
     EVP_MD_CTX_destroy(ctx);
-    mrb_raise(mrb, eDigestError, "Digest initialization failed");
+    ossl_raise(mrb, eDigestError, "Digest initialization failed");
   }
   return ctx;
 }
@@ -81,12 +83,12 @@ mrb_value mrb_ossl_digest_sha256_digest(mrb_state *mrb, mrb_value self)
   }
   /* EVP_DigestFinal_ex() ended the calculation of the last call */
   if (!EVP_DigestInit_ex(ctx, EVP_MD_CTX_md(ctx), NULL))
-    mrb_raise(mrb, eDigestError, "EVP_DigestInit_ex");
+    ossl_raise(mrb, eDigestError, "EVP_DigestInit_ex");
   if (!EVP_DigestUpdate(ctx, src, strlen(src)))
-    mrb_raise(mrb, eDigestError, "EVP_DigestUpdate");
+    ossl_raise(mrb, eDigestError, "EVP_DigestUpdate");
 
   if (!EVP_DigestFinal_ex(ctx, buffer, NULL))
-    mrb_raise(mrb, eDigestError, "EVP_DigestFinal_ex");
+    ossl_raise(mrb, eDigestError, "EVP_DigestFinal_ex");
 
   return mrb_str_new(mrb, (char *)buffer, EVP_MD_CTX_size(ctx));
 }

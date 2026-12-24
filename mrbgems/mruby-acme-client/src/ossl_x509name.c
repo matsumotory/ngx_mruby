@@ -31,7 +31,7 @@ static mrb_value ossl_x509name_add_entry(mrb_state *mrb, mrb_value self)
   if (!X509_NAME_add_entry_by_txt(name, oid_name, mrb_fixnum(type),
                                   (const unsigned char *)RSTRING_PTR(value), RSTRING_LEN(value), -1,
                                   0)) {
-    mrb_raise(mrb, eX509NameError, NULL);
+    ossl_raise(mrb, eX509NameError, NULL);
   }
   return self;
 }
@@ -64,7 +64,7 @@ static mrb_value ossl_x509name_initialize(mrb_state *mrb, mrb_value self)
   int argc;
 
   if (!(name = X509_NAME_new())) {
-    mrb_raise(mrb, eX509NameError, NULL);
+    ossl_raise(mrb, eX509NameError, NULL);
   }
   ossl_x509name_free(mrb, DATA_PTR(self));
   SetX509Name(self, name);
@@ -92,7 +92,7 @@ static mrb_value ossl_x509name_initialize(mrb_state *mrb, mrb_value self)
       p = (unsigned char *)RSTRING_PTR(str);
       x = d2i_X509_NAME(NULL, &p, RSTRING_LEN(str));
       if (!x) {
-        mrb_raise(mrb, eX509NameError, NULL);
+        ossl_raise(mrb, eX509NameError, NULL);
       }
       X509_NAME_free(name);
       SetX509Name(self, x);
