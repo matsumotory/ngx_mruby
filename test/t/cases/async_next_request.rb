@@ -50,6 +50,20 @@ single = {
     end
   end
 
+  { 'rewrite_and_access' => ['a rewrite and an access handler', '200 file', '200'],
+    'rewrite_and_auth_request' => ['a rewrite handler, and auth_request', '200 file', '200'],
+    'rewrite_and_refusal' => ['a rewrite handler, and auth_request that refuses', '403 -', '403'],
+    'set_and_access' => ['an mruby_set and an access handler', '200 file', '200'],
+    'three' => ['a rewrite, an access and a content handler', '200 file', '200'] }.each do |key, (name, get, head)|
+    { 'close' => 'a last request with Connection: close', 'end' => 'a last request before the client ends sending' }
+      .each do |how, last|
+      t.assert("async next request - #{name}, for a subrequest that ends #{time}", last) do
+        t.assert_equal "#{get}, closed", r["#{speed}_#{key}_last_GET_#{how}"]
+        t.assert_equal "#{head}, closed", r["#{speed}_#{key}_last_HEAD_#{how}"]
+      end
+    end
+  end
+
   single.each do |key, name|
     t.assert("async next request - #{name}, for a subrequest that ends #{time}", 'a GET with If-Match that fails') do
       t.assert_equal '412 -, closed', r["#{speed}_#{key}_412"]

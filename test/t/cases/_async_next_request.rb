@@ -22,7 +22,9 @@
 # for each request, joined with ", ": the status and the body of the response
 # ("200 file"), "closed" when nginx closed the connection without one, or "no
 # answer" when none came in WAIT seconds. That of "socket" is what came on the
-# connection, with " | " for the header after its first line.
+# connection, with " | " for the header after its first line. In a KEY with
+# "_last_" the request is the last one of the connection: the client says so with
+# "Connection: close", or with the end of what it sends.
 
 require_relative '_private_nginx'
 
@@ -65,6 +67,7 @@ class Client
   # after 30 ms.
   def request(method, path, headers = '', body = nil)
     @sock.write("#{method} #{path} HTTP/1.1\r\nHost: #{@host}\r\n#{headers}\r\n")
+    @sock.close_write if @last
     if body
       sleep 0.03
       @sock.write(body)
@@ -80,6 +83,12 @@ class Client
     "#{status} #{status == '200' ? body : '-'}"
   rescue Errno::EPIPE, Errno::ECONNRESET
     :closed
+  end
+
+  # Sends the last request, and returns its part of VALUE and what comes after it.
+  def last_request(method, path, headers)
+    @last = headers.empty?
+    [request(method, path, headers), read { 'data' unless @data.empty? }].join(', ')
   end
 
   # Sends one request and returns everything until the end of the connection.
@@ -148,6 +157,17 @@ def servers(speed, check)
             auth_request /auth;
         }
         location = /auth { internal; return 204; }
+        location /rewrite_and_refusal/ {
+            alias static/;
+            mruby_rewrite_handler_code '#{WAITS}';
+            auth_request /refuse;
+        }
+        location = /refuse { internal; return 403; }
+        location /three/ {
+            mruby_rewrite_handler_code '#{WAITS}';
+            mruby_access_handler_code '#{WAITS}';
+            mruby_content_handler_code 'Nginx::Async::HTTP.sub_request "/refuse"; Nginx.rputs "file"';
+        }
 
         # nginx goes on from "/access_and_index/" to index.html below it, and
         # the handler runs again
@@ -264,6 +284,7 @@ end
 %w[rewrite access access_without_result rewrite_and_access].each do |name|
   EXCHANGES["#{name}_412"] = ['locations', ['GET', "/#{name}/index.html", "If-Match: \"other\"\r\n"], ['GET', '/index.html']]
 end
+LAST = %w[rewrite_and_access rewrite_and_auth_request rewrite_and_refusal set_and_access three].freeze
 EXCHANGES['cached_parts'] = ['locations', *([%w[GET /range]] * 3)]
 EXCHANGES['set_cached_parts'] = ['locations', *([%w[GET /set_and_range]] * 3)]
 EXCHANGES.freeze
@@ -441,6 +462,15 @@ CONF
   static_files(nginx)
   %w[fast slow].each do |speed|
     exchange_all(nginx, result, speed, EXCHANGES)
+    LAST.product(%w[GET HEAD], ['close', 'end']).map do |name, method, how|
+      Thread.new do
+        sock = nginx.tcp(18370)
+        client = Client.new(sock, "#{speed}.locations")
+        headers = how == 'close' ? "Connection: close\r\n" : ''
+        result["#{speed}_#{name}_last_#{method}_#{how}"] = client.last_request(method, "/#{name}/index.html", headers)
+        sock.close
+      end
+    end.each(&:join)
     sock = nginx.tcp(18370)
     data = Client.new(sock, "#{speed}.locations").all('/socket', "Connection: Upgrade\r\nUpgrade: websocket\r\n")
     sock.close
