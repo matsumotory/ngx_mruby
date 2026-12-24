@@ -229,6 +229,13 @@ ENDS = {
                                "mruby_set_code $second '#{SET_TEXT}; #{SUB_REQUEST}; \"second\"';",
   'one_output_declined' => "mruby_set_code $first '#{SET_TEXT}; #{SUB_REQUEST}; Nginx.return Nginx::DECLINED'; " \
                            "mruby_set_code $second '#{SUB_REQUEST}; \"second\"';",
+  # the same, when nginx waits for the first of the two: the first takes its text back,
+  # or the second does before the first ends
+  'held_output_declined' => "mruby_set_code $first '#{SET_TEXT}; Nginx::Async.sleep 10; Nginx.return Nginx::DECLINED'; " \
+                            "mruby_set_code $second '#{SUB_REQUEST}; \"second\"';",
+  'output_declined_held' => "mruby_set_code $first 'Nginx::Async.sleep 200; \"first\"'; " \
+                            "mruby_set_code $second '#{SET_TEXT}; #{SUB_REQUEST}; Nginx.return Nginx::DECLINED';",
+  'output_before_declined' => "mruby_set_code $first '#{SET_TEXT}; #{SUB_REQUEST}; Nginx.return Nginx::DECLINED';",
   # the status is set before the wait: by the handler, by one before it that does
   # not wait, or by both
   'status_before' => "mruby_set_code $first 'Nginx.return Nginx::HTTP_FORBIDDEN; #{SUB_REQUEST}; \"first\"';",
@@ -278,6 +285,9 @@ PLACES = {
   'cache_lock' => CACHE,
   'access_sleep' => "#{later('access', 'Nginx::Async.sleep 350')} #{PROXY}/fast;",
   'access_sub_request' => "#{later('access', 'Nginx::Async::HTTP.sub_request "/slow_check"')} #{PROXY}/fast;",
+  # a handler of a later phase without output, and one with it, after the wait
+  'access_value' => "mruby_access_handler_code 'Nginx::Async.sleep 350; \"access\"'; #{PROXY}/fast;",
+  'content_output' => 'mruby_content_handler_code \'Nginx::Async.sleep 350; Nginx.rputs "page"\';',
   'content_sleep' => later('content', 'Nginx::Async.sleep 350'),
   'content_sub_request' => later('content', 'Nginx::Async::HTTP.sub_request "/slow_check"'),
   # another location answers for the status, with handlers that wait
@@ -339,6 +349,9 @@ EXCHANGES = {
   'later_output_declined' => %w[upstream],
   'output_and_one_declined' => %w[upstream],
   'one_output_declined' => %w[upstream],
+  'held_output_declined' => %w[upstream content_output],
+  'output_declined_held' => %w[upstream content_output],
+  'output_before_declined' => %w[upstream access_value content_output],
   'no_output' => %w[upstream],
   'both' => %w[upstream content_sub_request],
   'sleep_status' => REFUSED + STARTED + HELD + %w[rate_post_action] + POST_ACTIONS + COPIES.keys + [CHECKED_COPY],
