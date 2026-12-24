@@ -61,6 +61,13 @@ nexts = proc { |connection, last| connection == 'http2' || (connection == 'keep'
       t.assert_equal "closed, #{nexts.call(connection, true)}", r["#{key}_body_filter_#{connection}"], version
     end
   end
+
+  t.assert("mruby_set ends the request - #{name}, while a body filter holds the header of an upstream") do
+    connections.each do |connection, version|
+      expected = "#{status} -, #{nexts.call(connection, status == '500')}"
+      t.assert_equal expected, r["#{key}_header_held_#{connection}"], version
+    end
+  end
 end
 
 t.assert('mruby_set ends the request - a status after the response has started, in a location with a post_action') do
@@ -118,10 +125,12 @@ end
     end
   end
 
-  # a filter has read a part of the body of the upstream, and holds the header back
+  # a filter has read a part of the body of the upstream, or holds the header only,
+  # which says what the body of the upstream is
   t.assert("mruby_set ends the request - text #{name}, while a body filter reads the body of an upstream") do
     connections.each do |connection, version|
       t.assert_equal "closed, #{nexts.call(connection, true)}", r["#{key}_body_filter_#{connection}"], version
+      t.assert_equal "closed, #{nexts.call(connection, true)}", r["output_header_held_#{connection}"], version
     end
   end
 

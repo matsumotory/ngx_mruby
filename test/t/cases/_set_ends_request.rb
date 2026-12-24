@@ -227,10 +227,12 @@ PLACES = {
   'request_body' => "proxy_request_buffering off; proxy_http_version 1.1; #{PROXY}/slow;",
   # an upstream of which nginx has the header and a part of the body
   'parts' => "proxy_buffering off; #{PROXY}/parts;",
-  'body_filter' => "#{BODY_FILTER} #{PROXY}/parts;",
+  'body_filter' => "#{BODY_FILTER} proxy_buffering off; #{PROXY}/parts;",
+  # nginx passes nothing of the body on yet: the filter holds the header only
+  'header_held' => "#{BODY_FILTER} #{PROXY}/parts;",
   # nginx runs a post_action before it closes the connection
   'parts_post_action' => "proxy_buffering off; post_action /after; #{PROXY}/parts;",
-  'body_filter_post_action' => "#{BODY_FILTER} post_action /after; #{PROXY}/parts;",
+  'body_filter_post_action' => "#{BODY_FILTER} proxy_buffering off; post_action /after; #{PROXY}/parts;",
   # the body of a client that sends the rest of it after the response
   'reading' => "#{PROXY}/fast;",
   'auth_request' => "auth_request /auth; #{PROXY}/fast;",
@@ -267,10 +269,10 @@ REFUSED = %w[upstream request_body reading auth_request limit_req cache_lock acc
 STARTED = %w[parts body_filter].freeze
 POST_ACTIONS = %w[parts_post_action body_filter_post_action].freeze
 EXCHANGES = {
-  'status' => REFUSED + STARTED + %w[answered] + COPIES.keys,
-  'raise' => REFUSED + STARTED + COPIES.keys,
+  'status' => REFUSED + STARTED + %w[header_held answered] + COPIES.keys,
+  'raise' => REFUSED + STARTED + %w[header_held] + COPIES.keys,
   'redirect' => %w[upstream],
-  'output' => REFUSED + STARTED + %w[answered] + COPIES.keys,
+  'output' => REFUSED + STARTED + %w[header_held answered] + COPIES.keys,
   'output_ok' => %w[upstream],
   'output_status' => %w[upstream],
   'output_declined' => %w[upstream],
@@ -280,8 +282,8 @@ EXCHANGES = {
   'earlier_output' => %w[upstream content_sleep],
   'no_output' => %w[upstream],
   'both' => %w[upstream content_sub_request],
-  'sleep_status' => REFUSED + STARTED + POST_ACTIONS + COPIES.keys,
-  'sleep_raise' => REFUSED + STARTED,
+  'sleep_status' => REFUSED + STARTED + %w[header_held] + POST_ACTIONS + COPIES.keys,
+  'sleep_raise' => REFUSED + STARTED + %w[header_held],
   'sleep_output' => %w[upstream limit_req access_sleep content_sub_request] + STARTED + COPIES.keys,
   'status_before' => %w[upstream content_sleep error_page_named error_page_replaced],
   'earlier_status' => %w[upstream content_sleep error_page_named error_page_replaced],
