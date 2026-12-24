@@ -113,4 +113,33 @@ t.assert('request body limit', 'error_page gives the page of the 413') do
   t.assert_equal 'seen: GET /too_large', request_body_limit_seen, 'the handler runs for the page only'
 end
 
+# Neither a "return" of the server block nor a named location has a limit of
+# its own that nginx compares the length with.
+[['server-return', 'the return of the server block', 'server'],
+ ['status-page', 'the named location of an error_page', 'named']].each do |host, what, answer|
+  t.assert('request body limit', "a request for #{what} has the limit too") do
+    request_body_limit_seen
+    status, line, = request_body_limit_post(host, '/', 'Content-Length: 4097')
+    t.assert_equal 'EOF', status
+    t.assert_equal REQUEST_BODY_LIMIT_TOO_LARGE, line
+    t.assert_equal 'seen:', request_body_limit_seen, 'the handler runs for no request'
+    status, line, body = request_body_limit_post(host, '/', 'Content-Length: 4096', 'x' * 4096)
+    t.assert_equal 'EOF', status
+    t.assert_equal 'HTTP/1.1 200 OK', line
+    t.assert_equal answer, body
+    t.assert_equal 'seen: /=4096', request_body_limit_seen
+  end
+end
+
+# nginx has not selected a location when the length is over the limit of the
+# server, and has when it is over the one of the location only.
+t.assert('request body limit', 'the 413 before a location is selected has the error_page of the server') do
+  [['4097', '', 'page of the server'], ['4096', 'x' * 4096, 'page of the location']].each do |length, sent, page|
+    status, line, body = request_body_limit_post('server-page', '/', "Content-Length: #{length}", sent)
+    t.assert_equal 'EOF', status
+    t.assert_equal REQUEST_BODY_LIMIT_TOO_LARGE, line, "Content-Length: #{length}"
+    t.assert_equal page, body, "Content-Length: #{length}"
+  end
+end
+
 t.report
