@@ -30,6 +30,10 @@
 #   auth FILTER, sub_request FILTER  the same for a location that asks such a
 #                    location with auth_request, and for a handler that prints
 #                    the body of its Nginx::Async::HTTP.sub_request
+#   request_body FILTER FROM SIZE   the same for a POST with a body of SIZE
+#                    bytes to /from/FILTER/FROM, whose target answers with the
+#                    method and the number of bytes that it got, or with
+#                    "another body"
 #   self FILTER      the same for a location that redirects to itself
 #   more FILTER      the same for a filter that calls Nginx.redirect with
 #                    another path and with a URL after the first call
@@ -57,6 +61,14 @@ ANSWERS = {
   '/target' => "HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\ntarget",
   '/target_chunked' => "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n6\r\ntarget\r\n0\r\n\r\n"
 }.freeze
+
+# The body of a request of SIZE bytes. nginx keeps the shorter one in memory and
+# writes the longer one, which is above client_body_buffer_size, to a file.
+SIZES = [1000, 200_000].freeze
+
+def request_body(size)
+  ('0123456789abcdef' * (size / 16 + 1))[0, size]
+end
 
 # The locations of /from/FILTER/: the response that the filter runs on
 FROM = {
@@ -121,7 +133,16 @@ def serve(sock)
     sleep 0.2
     sock.write(fastcgi_record(6, '') + fastcgi_record(3, "\0" * 8))
   else
-    sock.write(ANSWERS.fetch(head.split(' ')[1]))
+    head, body = head.split("\r\n\r\n", 2)
+    length = head[/^content-length: (\d+)/i, 1].to_i
+    body << sock.readpartial(65_536) while body.bytesize < length
+    method, path = head.split(' ')
+    if path == '/received'
+      answer = body == request_body(length) ? "#{method} #{length}" : 'another body'
+      sock.write("HTTP/1.1 200 OK\r\nContent-Length: #{answer.bytesize}\r\n\r\n#{answer}")
+    else
+      sock.write(ANSWERS.fetch(path))
+    end
   end
 rescue IOError, SystemCallError
   nil
@@ -159,13 +180,16 @@ def split(raw)
   [line, body, rest]
 end
 
-# A request to path and GET /next on one connection, sent at once
-def exchange(path, target = nil, fields = '')
+# A request to path, a POST when it has a body, and GET /next on one connection,
+# sent at once
+def exchange(path, target = nil, fields = '', body = nil)
   received = ''.b
   ended =
     begin
       Socket.tcp('127.0.0.1', PORT, connect_timeout: LIMIT) do |sock|
-        sock.write("GET #{path} HTTP/1.1\r\nHost: localhost\r\n#{"X-Target: #{target}\r\n" if target}#{fields}\r\n" \
+        fields += "Content-Length: #{body.bytesize}\r\n" if body
+        sock.write("#{body ? 'POST' : 'GET'} #{path} HTTP/1.1\r\nHost: localhost\r\n" \
+                   "#{"X-Target: #{target}\r\n" if target}#{fields}\r\n#{body}" \
                    "GET /next HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
         deadline = now + 5
         loop do
@@ -216,6 +240,10 @@ class FilterRedirect
           @result["precondition #{filter} #{from} #{to}"] =
             exchange("/from/#{filter}/#{from}", "/to/#{to}", "If-Match: \"none\"\r\n")
         end
+      end
+      %w[upstream unbuffered].product(SIZES).each do |from, size|
+        @result["request_body #{filter} #{from} #{size}"] =
+          exchange("/from/#{filter}/#{from}", '/to/received', '', request_body(size))
       end
       %w[page auth sub_request more].each do |name|
         @result["#{name} #{filter}"] = exchange("/#{name}/#{filter}", '/to/return')
@@ -271,6 +299,7 @@ class FilterRedirect
           server {
               listen 127.0.0.1:#{PORT} sndbuf=16k;
               location = /next { return 200 "next response"; }
+              location = /to/received { proxy_pass http://127.0.0.1:__UPSTREAM__/received; }
               location = /fill_cache {
                   proxy_pass http://127.0.0.1:__UPSTREAM__/ok;
                   proxy_cache z;

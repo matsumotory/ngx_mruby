@@ -78,6 +78,17 @@ FILTER_REDIRECT_TARGETS = {
     end
   end
 
+  # The target gets the body of the request that nginx had read for the first
+  # upstream, from memory or from a file.
+  ['upstream', 'unbuffered'].each do |from|
+    ['1000', '200000'].each do |size|
+      t.assert('filter redirect', "#{filter} filter, #{from} to an upstream, a request with a body of #{size} bytes") do
+        t.assert_equal filter_redirect_answer('HTTP/1.1 200 OK', "POST #{size}"),
+                       r["request_body #{filter} #{from} #{size}"]
+      end
+    end
+  end
+
   # In the includes of a page, the output of the target takes the place of
   # the one of the location.
   t.assert('filter redirect', "#{filter} filter, two includes of a page") do
