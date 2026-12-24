@@ -531,6 +531,13 @@ ngx_int_t ngx_mrb_header_variables_init(ngx_cycle_t *cycle)
   return NGX_OK;
 }
 
+/* A value that comes from the length of the body, kept for a request */
+typedef struct ngx_mrb_length_value_s {
+  ngx_uint_t index; /* in r->variables */
+  ngx_http_variable_value_t value;
+  struct ngx_mrb_length_value_s *next;
+} ngx_mrb_length_value_t;
+
 /* A subrequest that has changed its request headers, or one of
  * Nginx::Async::HTTP.sub_request, whose client can have sent a body. */
 typedef struct {
@@ -540,6 +547,9 @@ typedef struct {
   unsigned own_variables : 1;        /* the subrequest has changed its headers, and has variables of its own */
   unsigned no_body : 1;              /* Nginx::Async::HTTP.sub_request has made it */
   unsigned client_length : 1;        /* its scripts and its rewrite directives read the length of the parent */
+  /* with no_body, the values that come from no length, and the ones that come
+   * from the length of the parent (ngx_mrb_get_length_dependent) */
+  ngx_mrb_length_value_t *length_values[2];
 } ngx_mrb_subrequest_t;
 
 /* A variable whose get handler is one of ngx_mruby (ngx_mrb_length_variables_init) */
@@ -548,13 +558,6 @@ typedef struct {
   uintptr_t data;
   ngx_uint_t index; /* in r->variables */
 } ngx_mrb_length_variable_t;
-
-/* A value that comes from the length of the body, kept for a request */
-typedef struct ngx_mrb_length_value_s {
-  ngx_uint_t index; /* in r->variables */
-  ngx_http_variable_value_t value;
-  struct ngx_mrb_length_value_s *next;
-} ngx_mrb_length_value_t;
 
 /* How many times nginx has read a variable of the length, or a value that comes
  * from it */
@@ -593,18 +596,20 @@ static ngx_http_variable_value_t *ngx_mrb_length_values(ngx_http_request_t *r)
   return mmcf->length_values == NGX_ERROR ? NULL : &r->variables[mmcf->length_values];
 }
 
-/* Without the memory for it, the value is computed again at its next use. */
-static void ngx_mrb_length_values_add(ngx_http_request_t *r, ngx_uint_t index, ngx_http_variable_value_t *v)
+/* Puts a value in front of the ones that are kept. Without the memory for it,
+ * the value is computed again at its next use. */
+static ngx_mrb_length_value_t *ngx_mrb_length_values_add(ngx_http_request_t *r, ngx_mrb_length_value_t *values,
+                                                         ngx_uint_t index, ngx_http_variable_value_t *v)
 {
-  ngx_http_variable_value_t *values = ngx_mrb_length_values(r);
   ngx_mrb_length_value_t *value = ngx_palloc(r->pool, sizeof(ngx_mrb_length_value_t));
 
-  if (value != NULL) {
-    value->index = index;
-    value->value = *v;
-    value->next = (ngx_mrb_length_value_t *)values->data;
-    values->data = (u_char *)value;
+  if (value == NULL) {
+    return values;
   }
+  value->index = index;
+  value->value = *v;
+  value->next = values;
+  return value;
 }
 
 /* Runs when the subrequest ends, before the handler that it was made with. A
@@ -617,7 +622,7 @@ static ngx_int_t ngx_mrb_subrequest_done(ngx_http_request_t *r, void *data, ngx_
   ngx_http_core_main_conf_t *cmcf = ngx_http_get_module_main_conf(r, ngx_http_core_module);
   ngx_mrb_header_variable_t *header = mmcf->header_variables.elts;
   ngx_http_variable_value_t *values;
-  ngx_mrb_length_value_t *value;
+  ngx_mrb_length_value_t *value, *parent_values;
   ngx_uint_t i, n = 0;
 
   if (sub->before != NULL) {
@@ -630,10 +635,12 @@ static ngx_int_t ngx_mrb_subrequest_done(ngx_http_request_t *r, void *data, ngx_
       }
     }
     if (values != NULL) {
+      parent_values = (ngx_mrb_length_value_t *)ngx_mrb_length_values(r->parent)->data;
       for (value = (ngx_mrb_length_value_t *)values->data;
            value != (ngx_mrb_length_value_t *)sub->before[mmcf->length_values].data; value = value->next) {
-        ngx_mrb_length_values_add(r->parent, value->index, &value->value);
+        parent_values = ngx_mrb_length_values_add(r, parent_values, value->index, &value->value);
       }
+      ngx_mrb_length_values(r->parent)->data = (u_char *)parent_values;
     }
   }
 
@@ -659,8 +666,8 @@ static ngx_http_request_t *ngx_mrb_length_request(ngx_http_request_t *r)
   return sub != NULL && sub->client_length ? r->parent : r;
 }
 
-/* The get handler of $content_length, $http_content_length and
- * $http_transfer_encoding.
+/* Whether a variable that nginx or a script evaluates for r now has the length
+ * of the request that made r.
  *
  * A subrequest of Nginx::Async::HTTP.sub_request shares the variables of the
  * request that made it, and runs the directives of the server block again. Its
@@ -670,40 +677,53 @@ static ngx_http_request_t *ngx_mrb_length_request(ngx_http_request_t *r)
  * gives both requests one value. The directives after that (proxy_set_header,
  * fastcgi_param, grpc_pass) describe the request to an upstream, which has no
  * body: they read what the subrequest itself has, no length. */
-static ngx_int_t ngx_mrb_get_length_variable(ngx_http_request_t *r, ngx_http_variable_value_t *v, uintptr_t data)
+static ngx_flag_t ngx_mrb_reads_client_length(ngx_http_request_t *r)
 {
-  ngx_mrb_length_variable_t *variable = (ngx_mrb_length_variable_t *)data;
   ngx_http_core_main_conf_t *cmcf;
   ngx_http_phase_handler_pt checker;
 
-  ngx_mrb_length_reads++;
-  if (r != r->main) {
-    cmcf = ngx_http_get_module_main_conf(r, ngx_http_core_module);
-    checker = cmcf->phase_engine.handlers[r->phase_handler].checker;
-    if (ngx_mrb_script_reads || checker == ngx_http_core_rewrite_phase || checker == ngx_http_core_find_config_phase) {
-      r = ngx_mrb_length_request(r);
-    }
+  if (ngx_mrb_length_request(r) == r) {
+    return 0;
   }
-  return variable->get_handler(r, v, variable->data);
+  if (ngx_mrb_script_reads) {
+    return 1;
+  }
+  cmcf = ngx_http_get_module_main_conf(r, ngx_http_core_module);
+  checker = cmcf->phase_engine.handlers[r->phase_handler].checker;
+  return checker == ngx_http_core_rewrite_phase || checker == ngx_http_core_find_config_phase;
+}
+
+/* The get handler of $content_length, $http_content_length and
+ * $http_transfer_encoding. */
+static ngx_int_t ngx_mrb_get_length_variable(ngx_http_request_t *r, ngx_http_variable_value_t *v, uintptr_t data)
+{
+  ngx_mrb_length_variable_t *variable = (ngx_mrb_length_variable_t *)data;
+
+  ngx_mrb_length_reads++;
+  return variable->get_handler(ngx_mrb_reads_client_length(r) ? r->parent : r, v, variable->data);
 }
 
 /* The get handler of a variable that can take its value from another one, such
  * as that of a map. nginx keeps the value for the request and its subrequests,
- * but not one that comes from the length: ngx_mruby keeps that one here, for the
- * client's request and not for a subrequest of Nginx::Async::HTTP.sub_request.
- * So each of the two has the value of its own, and a variable that uses this one
- * is seen to use the length as well. */
+ * but not one that comes from the length: ngx_mruby keeps that one here, one for
+ * the client's request, and for a subrequest of Nginx::Async::HTTP.sub_request
+ * one with the length of the client and one with none. So each reader has the
+ * value of its own, and a variable that uses this one is seen to use the length
+ * as well. The value of the first use stays, as in nginx, also for the two reads
+ * of a "set", which takes the length and then the text. */
 static ngx_int_t ngx_mrb_get_length_dependent(ngx_http_request_t *r, ngx_http_variable_value_t *v, uintptr_t data)
 {
   ngx_mrb_length_variable_t *variable = (ngx_mrb_length_variable_t *)data;
   ngx_mrb_subrequest_t *sub = ngx_mrb_get_subrequest(r);
-  ngx_mrb_length_value_t *value = NULL;
+  ngx_mrb_length_value_t *value, **values = NULL;
+  ngx_http_variable_value_t *shared;
   ngx_uint_t reads = ngx_mrb_length_reads;
   ngx_int_t rc;
 
-  if (sub == NULL || !sub->no_body) {
-    value = (ngx_mrb_length_value_t *)ngx_mrb_length_values(r)->data;
+  if (sub != NULL && sub->no_body) {
+    values = &sub->length_values[ngx_mrb_reads_client_length(r)];
   }
+  value = values != NULL ? *values : (ngx_mrb_length_value_t *)ngx_mrb_length_values(r)->data;
   for (/* void */; value != NULL; value = value->next) {
     if (value->index == variable->index) {
       ngx_mrb_length_reads++;
@@ -715,8 +735,12 @@ static ngx_int_t ngx_mrb_get_length_dependent(ngx_http_request_t *r, ngx_http_va
 
   rc = variable->get_handler(r, v, variable->data);
   if (rc == NGX_OK && reads != ngx_mrb_length_reads) {
-    if (sub == NULL || !sub->no_body) {
-      ngx_mrb_length_values_add(r, variable->index, v);
+    if (values != NULL) {
+      *values = ngx_mrb_length_values_add(r, *values, variable->index, v);
+    } else {
+      shared = ngx_mrb_length_values(r);
+      value = ngx_mrb_length_values_add(r, (ngx_mrb_length_value_t *)shared->data, variable->index, v);
+      shared->data = (u_char *)value;
     }
     v->no_cacheable = 1;
   }
