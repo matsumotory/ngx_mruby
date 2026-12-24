@@ -50,7 +50,7 @@ FILTER_REDIRECT_TARGETS = {
     end
   end
 
-  ['long', 'handler', 'access', 'unbuffered', 'not_modified', 'to_cache', 'cached', 'fastcgi',
+  ['long', 'handler', 'access', 'unbuffered', 'not_modified', 'to_cache', 'cached', 'uncached', 'fastcgi',
    'fastcgi_unbuffered'].each do |from|
     ['return', 'upstream', 'access'].each do |to|
       t.assert('filter redirect', "#{filter} filter, #{from} to #{to}") do
@@ -68,7 +68,7 @@ FILTER_REDIRECT_TARGETS = {
   # nginx answers 412 for a request whose If-Match does not hold, in place of
   # the response of the location. The filter runs on that answer, and the
   # target takes its place, with its status.
-  ['static', 'handler', 'access', 'to_cache', 'cached'].each do |from|
+  ['static', 'handler', 'access', 'to_cache', 'cached', 'uncached'].each do |from|
     { 'return' => 'target', 'handler' => 'target', 'wait' => 'target', 'access' => 'target', 'upstream' => 'target',
       'long' => '200000 bytes' }.each do |to, body|
       t.assert('filter redirect', "#{filter} filter, #{from} to #{to}, If-Match does not hold") do

@@ -71,6 +71,8 @@ FROM = {
   'not_modified' => 'proxy_pass http://127.0.0.1:__UPSTREAM__/not_modified;',
   'to_cache' => 'proxy_pass http://127.0.0.1:__UPSTREAM__/ok; proxy_cache z; proxy_cache_key $uri; proxy_cache_valid any 1m;',
   'cached' => 'proxy_pass http://127.0.0.1:__UPSTREAM__/ok; proxy_cache z; proxy_cache_key cached; proxy_cache_valid any 1m;',
+  # a key of its own for each request: the response is never in the cache yet
+  'uncached' => 'proxy_pass http://127.0.0.1:__UPSTREAM__/ok; proxy_cache z; proxy_cache_key $request_id; proxy_cache_valid any 1m;',
   'fastcgi' => 'fastcgi_pass 127.0.0.1:__UPSTREAM__; fastcgi_param REQUEST_METHOD GET;',
   'fastcgi_unbuffered' => 'fastcgi_pass 127.0.0.1:__UPSTREAM__; fastcgi_param REQUEST_METHOD GET; fastcgi_buffering off;'
 }.freeze
@@ -209,7 +211,7 @@ class FilterRedirect
           @result["#{filter} #{from} #{to}"] = exchange("/from/#{filter}/#{from}", "/to/#{to}")
         end
       end
-      %w[static handler access to_cache cached].each do |from|
+      %w[static handler access to_cache cached uncached].each do |from|
         %w[return long handler upstream wait access].each do |to|
           @result["precondition #{filter} #{from} #{to}"] =
             exchange("/from/#{filter}/#{from}", "/to/#{to}", "If-Match: \"none\"\r\n")
