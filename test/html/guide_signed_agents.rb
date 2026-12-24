@@ -10,7 +10,8 @@ if r.headers_in["Signature-Input"]
   # verified for it, and its requests go on as those without a signature.
   if refused.get(address).to_i < 10
     begin
-      Nginx::Var.new.set "agent", SIGNED_AGENTS.verify(r).agent
+      v = Nginx::Var.new
+      v.set "agent", SIGNED_AGENTS.fetch(v.site).verify(r).agent
     rescue Nginx::Signature::Invalid => e
       # :missing: the signature is one for another purpose
       unless e.reason == :missing
