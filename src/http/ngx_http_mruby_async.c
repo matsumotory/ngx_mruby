@@ -819,24 +819,25 @@ static void ngx_mrb_async_redirect_event_handler(ngx_http_request_t *r)
 
 /*
  * Whether a response to the request r has started, so that the one for the result
- * rc does not take its place: its header is out, or an output filter holds the
- * header back while it reads the body, as mruby_output_body_filter does, and would
- * put the body of the other one behind what it has.
+ * rc does not take its place: its header is out, or nginx has the header of an
+ * upstream, after which it sends no error page either
+ * (ngx_http_upstream_finalize_request).
  *
- * nginx sends no error page either once it has the header of an upstream
- * (ngx_http_upstream_finalize_request). While mruby_output_body_filter holds that
- * header back and has nothing of the body, though, as long as the subrequest runs
- * that resumes the handler, for example, nothing is in the way of the page for a
- * status. The output of the handler would go out with what the header says about
- * the body of the upstream.
+ * mruby_output_body_filter holds the header back until it has the body. As long as
+ * it has nothing of the body, nothing is in the way of the page for a status. The
+ * output of the handler would go out with what the header says about the body of the
+ * upstream.
  */
 static ngx_flag_t ngx_mrb_async_response_started(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, ngx_int_t rc)
 {
   ngx_http_mruby_loc_conf_t *mlcf = ngx_http_get_module_loc_conf(r, ngx_http_mruby_module);
   ngx_http_upstream_t *u = r->upstream;
 
-  if (r->header_sent || ctx->phase == NGX_HTTP_MRUBY_FILTER_READ) {
+  if (r->header_sent) {
     return 1;
+  }
+  if (ctx->phase == NGX_HTTP_MRUBY_FILTER_READ) {
+    return rc == NGX_HTTP_OK || ctx->last != ctx->body;
   }
 
   return u != NULL && u->cleanup != NULL && u->header_sent && (rc == NGX_HTTP_OK || mlcf->body_filter_handler == NULL);
@@ -946,9 +947,13 @@ static void ngx_mrb_async_end_request(ngx_http_request_t *r, ngx_http_mruby_ctx_
 
   ngx_mrb_async_stop_request(r);
 
-  // nginx does not wait any more for the body that a filter reads
+  // nginx does not wait any more for the body that a filter reads. The filter starts
+  // again for the page of a status.
   if (ctx->phase == NGX_HTTP_MRUBY_FILTER_READ) {
     r->connection->buffered &= ~0x08;
+    ctx->phase = NGX_HTTP_MRUBY_FILTER_START;
+    ctx->body = NULL;
+    ctx->last = NULL;
   }
   if (closes && r->background) {
     // The mirror module has made this copy of a request, whose response the
