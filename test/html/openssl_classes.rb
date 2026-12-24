@@ -154,6 +154,12 @@ value = begin
      outcome.call { asn1::ASN1Data.new([], 0, "PRIVATE") },
      outcome.call { asn1::ASN1Data.new([], 32, :UNIVERSAL) },
      outcome.call { asn1::ASN1Data.new([], 0, :PRIVATE) }].join(" ")
+  when "attribute-oid"
+    ["extReq", "1.2.3.4"].map { |oid| x509::Attribute.new(oid, OpenSSL::ASN1::Set.new([])).oid }.inspect
+  when "factory-variables"
+    certificate = x509::Certificate.new(File.open(Nginx::Var.new.files + "/../html/localhost.crt") { |f| f.read })
+    factory = x509::ExtensionFactory.new(certificate)
+    factory.instance_variable_get(:@issuer_certificate).equal?(certificate)
   when "tempfile"
     files = Nginx::Var.new.files
     path = files + "/openssl-classes"
