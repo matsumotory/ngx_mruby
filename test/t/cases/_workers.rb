@@ -645,6 +645,10 @@ FAILED_RELOADS = {
   # the same, behind a block that uses an mruby output header filter
   'header_only' => 'http { access_log off; server { listen 127.0.0.1:18369; ' \
                    "mruby_output_header_filter_code '1'; } }\nno_such_directive on;\n",
+  # the charset module of nginx, whose filters come before those of ngx_mruby,
+  # finds no charset_map for the two charsets when nginx makes the lists
+  'charset_map' => 'http { access_log off; charset koi8-r; source_charset windows-1251; ' \
+                   "server { listen 127.0.0.1:18369; } }\n",
   # mruby_init runs while nginx makes the lists of the output filters
   'init_raises' => "http { access_log off; mruby_init_code 'raise %(no init)'; server { listen 127.0.0.1:18369; } }\n",
   # so does the check of mruby_variable, for a variable that map defines after it
