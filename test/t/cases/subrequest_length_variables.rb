@@ -1,9 +1,10 @@
 # Variables whose values come from the length of the client's body, and
-# Nginx::Async::HTTP.sub_request, whose request has no body: nginx runs the
-# directives of the server block again for the subrequest. The client's request
-# keeps the values of its own body, and the subrequest has those of a request
-# without one. Other variables that the subrequest sets reach the client's
-# request.
+# Nginx::Async::HTTP.sub_request, whose request has no body. The client's request
+# and the subrequest share the variables, as with every subrequest of nginx: what
+# the location of the subrequest sets is what the client's request has
+# afterwards, whether the client sent a body or not. "set" and the scripts of the
+# subrequest read the length of the client, and what its location sends to an
+# upstream has none.
 # The nginx and the upstream are those of
 # test/t/cases/_subrequest_length_variables.rb (ports 18370 and 18371).
 
@@ -50,10 +51,28 @@ end
 end
 
 {
-  'subrequest_server' => ['set and if of the server block', 'X-Has-Body: no|'],
-  'subrequest_location' => ['set of the location', '|'],
+  'subrequest_server' => ['set and if of the server block', 'X-Length: 5, X-Has-Body: yes|'],
+  'subrequest_location' => ['set of the location', 'X-Length: 5, X-Now: []|'],
+  'subrequest_map' => ['maps that the request has used before', 'X-Length: 5, X-Mapped: none|'],
+  'subrequest_map_chunked' => ['the same, and the client sent a body in chunks', 'X-Length: none, X-Mapped: none|'],
 }.each do |key, (what, expected)|
-  t.assert('sub_request length variables - the subrequest goes on without a length', what) do
+  t.assert('sub_request length variables - the upstream of the subrequest gets no length', what) do
+    t.assert_equal expected, r[key]
+  end
+end
+
+# [$content_length, $http_content_length, $http_transfer_encoding, a map, the
+# two headers, and the names of all headers]
+{
+  'reads_body' => ['the client sent Content-Length',
+                   '["5", "5", nil, "5", "5", nil, ["Host", "Connection", "Content-Length"]]'],
+  'reads_chunked' => ['the client sent a body in chunks',
+                      '[nil, nil, "chunked", "none", nil, "chunked", ["Host", "Connection", "Transfer-Encoding"]]'],
+  'reads_none' => ['the client sent no body', '[nil, nil, nil, "none", nil, nil, ["Host", "Connection"]]'],
+  'reads_removed' => ['the handler removes the header',
+                      '[["5", "5", "5", 3], nil, nil, nil, ["Host", "Connection", "X-Added"]]'],
+}.each do |key, (what, expected)|
+  t.assert('sub_request length variables - a handler of the subrequest reads the length of the client', what) do
     t.assert_equal expected, r[key]
   end
 end
@@ -62,10 +81,10 @@ end
   'gets_body' => ['set and a handler of the location', '["subrequest", "subrequest"]'],
   'gets_none' => ['the same without a body', '["subrequest", "subrequest"]'],
   'gets_upstream' => ['the location passes the length to its upstream', '["subrequest", "alice"]'],
-  'gets_directives' => ['set uses the length', '["client", "subrequest"]'],
-  'gets_handler' => ['the handler uses the length', '["subrequest", "client"]'],
-  'gets_map_handler' => ['the handler uses a map of the length', '["subrequest", "client"]'],
-  'gets_after_handler' => ['a handler uses the length before set runs', '["subrequest", "client"]'],
+  'gets_directives' => ['set uses the length', '["length 5", "subrequest"]'],
+  'gets_handler' => ['the handler uses the length', '["subrequest", "length 5"]'],
+  'gets_map_handler' => ['the handler uses a map of the length', '["subrequest", "mapped 5"]'],
+  'gets_after_handler' => ['a handler uses the length before set runs', '["subrequest", "length 5"]'],
 }.each do |key, (what, expected)|
   t.assert("sub_request length variables - what the client's request gets of the subrequest's variables", what) do
     t.assert_equal expected, r[key]
@@ -84,8 +103,33 @@ s = subrequest_length_variables('scripts')
   end
 end
 
+# The answer of the check does not depend on the body that the client sends,
+# except for the two checks that have a limit for it.
+c = subrequest_length_variables('checks')
+{
+  'clear' => ['a handler sets the variable, and the server block uses the length', false],
+  'clear_set' => ['set gives the variable, and the server block uses the length', false],
+  'mark' => ['a handler that has read the length marks a request', false],
+  'user' => ['a handler that has read the length sets the variable', false],
+  'set_length' => ['set and if of the location, with a limit for the body', true],
+  'service' => ['a header filter sets the variable, and the location passes the length on', false],
+  'handler_length' => ['a handler with a limit for the body', true],
+}.each do |check, (what, limit)|
+  t.assert('sub_request length variables - a location that answers a check with a variable', what) do
+    {
+      'none' => 'X-User: alice|',
+      'body' => 'X-User: alice, Content-Length: 5|hello',
+      'empty' => 'X-User: alice, Content-Length: 0|',
+      'chunked' => 'X-User: alice, Content-Length: 5|hello',
+      'long' => limit ? '403' : 'X-User: alice, Content-Length: 12|hello, world',
+    }.each do |body, allowed|
+      t.assert_equal [body, allowed, '403'], [body, c["#{check}_#{body}_good"], c["#{check}_#{body}_bad"]]
+    end
+  end
+end
+
 t.assert('sub_request length variables', 'nginx stays until it is stopped') do
-  [r, s].each do |run|
+  [r, s, c].each do |run|
     t.assert_equal nil, run['error']
     t.assert_equal nil, run['sanitizer']
     t.assert_equal 'exited 0', run['exit']

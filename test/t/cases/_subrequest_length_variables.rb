@@ -5,10 +5,12 @@
 # and the body of a request. It runs with CRuby, like the other helpers in this
 # directory, for test/t/cases/subrequest_length_variables.rb.
 #
-# Usage: ruby test/t/cases/_subrequest_length_variables.rb [scripts]
+# Usage: ruby test/t/cases/_subrequest_length_variables.rb [scripts | checks]
 #
 # With "scripts", the nginx has a configuration in which only Ruby code uses
-# the length: no directive names a variable of it.
+# the length: no directive names a variable of it. With "checks", an access
+# handler asks another location whether the request may go on, and that location
+# answers with a variable.
 #
 # Ports: 18370 for nginx and 18371 for the upstream.
 #
@@ -78,6 +80,8 @@ REQUESTS = {
   # what the upstream of the subrequest gets
   'subrequest_server' => ['/answer?passes_server', BODY],
   'subrequest_location' => ['/answer?passes_location', BODY],
+  'subrequest_map' => ['/answer?passes_map', BODY],
+  'subrequest_map_chunked' => ['/answer?passes_map', CHUNKED],
   # what the client's request gets of the variables that the subrequest sets
   'gets_body' => ['/gets?sets', BODY],
   'gets_none' => ['/gets?sets', nil],
@@ -85,12 +89,29 @@ REQUESTS = {
   'gets_directives' => ['/gets?uses_length_directive', BODY],
   'gets_handler' => ['/gets?uses_length_handler', BODY],
   'gets_map_handler' => ['/gets?uses_map_handler', BODY],
-  'gets_after_handler' => ['/gets?set_after_handler', BODY]
+  'gets_after_handler' => ['/gets?set_after_handler', BODY],
+  # the headers and the variables that the handler of the subrequest reads
+  'reads_body' => ['/answer?reads', BODY],
+  'reads_chunked' => ['/answer?reads', CHUNKED],
+  'reads_none' => ['/answer?reads', nil],
+  'reads_removed' => ['/answer?removes', BODY]
 }.freeze
 
 SCRIPT_REQUESTS = {
   'scripts_body' => ['/variables', BODY],
   'scripts_none' => ['/variables', nil]
+}.freeze
+
+# The location of each check, and the requests: without a body, with one, with
+# an empty one, and in chunks. The client of a request with the good token is
+# alice.
+CHECKS = %w[clear clear_set mark user set_length service handler_length].freeze
+CHECKED_BODIES = {
+  'none' => nil,
+  'body' => BODY,
+  'empty' => "Content-Length: 0\r\n\r\n",
+  'chunked' => CHUNKED,
+  'long' => "Content-Length: 12\r\n\r\nhello, world"
 }.freeze
 
 DECLINED = 'Nginx.return Nginx::DECLINED'.freeze
@@ -140,12 +161,179 @@ if ARGV[0] == 'scripts'
 end
 
 ReportUpstream.new(18371)
+
+if ARGV[0] == 'checks'
+  # what the access handler of the client's request does with the variable
+  empty = 'Nginx.return(Nginx::Var.new.user.to_s.empty? ? 403 : Nginx::DECLINED)'
+  denied = 'Nginx.return(Nginx::Var.new.denied == "1" ? 403 : Nginx::DECLINED)'
+  private_nginx('subrequest_length_checks', <<~CONF) do |nginx, result|
+    http {
+        access_log off;
+        # the server block has a limit of its own for the body
+        server {
+            listen 127.0.0.1:18370;
+            proxy_http_version 1.1;
+            proxy_set_header Connection close;
+            if ($content_length ~ "^[0-9]{8,}$") {
+                return 413;
+            }
+            # the check removes the name that the client gives
+            location = /clear {
+                set $user $http_x_user;
+                mruby_access_handler_code 'Nginx::Async::HTTP.sub_request "/check_clear"; #{empty}';
+                proxy_set_header X-User $user;
+                proxy_pass http://127.0.0.1:18371/;
+            }
+            location = /check_clear {
+                mruby_content_handler_code '
+                  good = Nginx::Request.new.headers_in["Authorization"] == "Bearer good"
+                  Nginx::Var.new.user = good ? "alice" : ""
+                  Nginx.rputs "checked"
+                ';
+            }
+            location = /clear_set {
+                set $user $http_x_user;
+                mruby_access_handler_code 'Nginx::Async::HTTP.sub_request "/check_clear_set"; #{empty}';
+                proxy_set_header X-User $user;
+                proxy_pass http://127.0.0.1:18371/;
+            }
+            location = /check_clear_set {
+                set $user "";
+                if ($http_authorization = "Bearer good") {
+                    set $user alice;
+                }
+                return 200 checked;
+            }
+        }
+        # only the location of the check uses the length
+        server {
+            listen 127.0.0.1:18370;
+            server_name check;
+            proxy_http_version 1.1;
+            proxy_set_header Connection close;
+            location = /mark {
+                set $denied "";
+                mruby_access_handler_code 'Nginx::Async::HTTP.sub_request "/check_mark"; #{denied}';
+                proxy_set_header X-User alice;
+                proxy_pass http://127.0.0.1:18371/;
+            }
+            location = /check_mark {
+                mruby_content_handler_code '
+                  h = Nginx::Request.new.headers_in
+                  if h["Content-Length"].to_i > 1000000 || h["Authorization"] != "Bearer good"
+                    Nginx::Var.new.denied = "1"
+                  end
+                  Nginx.rputs "checked"
+                ';
+            }
+            location = /user {
+                set $user "";
+                mruby_access_handler_code 'Nginx::Async::HTTP.sub_request "/check_user"; #{empty}';
+                proxy_set_header X-User $user;
+                proxy_pass http://127.0.0.1:18371/;
+            }
+            location = /check_user {
+                mruby_content_handler_code '
+                  h = Nginx::Request.new.headers_in
+                  if h["Content-Length"].to_i <= 1000000 && h["Authorization"] == "Bearer good"
+                    Nginx::Var.new.user = "alice"
+                  end
+                  Nginx.rputs "checked"
+                ';
+            }
+            location = /set_length {
+                set $denied "";
+                mruby_access_handler_code 'Nginx::Async::HTTP.sub_request "/check_set_length"; #{denied}';
+                proxy_set_header X-User alice;
+                proxy_pass http://127.0.0.1:18371/;
+            }
+            location = /check_set_length {
+                set $denied 1;
+                if ($http_authorization = "Bearer good") {
+                    set $denied "";
+                }
+                if ($content_length ~ "^[0-9]{2,}$") {
+                    set $denied 1;
+                }
+                return 200 checked;
+            }
+            # another server answers the check, and a header filter takes the name
+            location = /service {
+                set $user $http_x_user;
+                mruby_access_handler_code 'Nginx::Async::HTTP.sub_request "/check_service"; #{empty}';
+                proxy_set_header X-User $user;
+                proxy_pass http://127.0.0.1:18371/;
+            }
+            location = /check_service {
+                proxy_set_header Host service;
+                proxy_set_header Connection close;
+                proxy_set_header X-Length $content_length;
+                proxy_pass http://127.0.0.1:18370/;
+                mruby_output_header_filter_code '
+                  v = Nginx::Var.new
+                  v.user = v.upstream_http_x_service_user.to_s
+                ';
+            }
+            # the check has a limit for the body
+            location = /handler_length {
+                set $denied "";
+                mruby_access_handler_code 'Nginx::Async::HTTP.sub_request "/check_handler_length"; #{denied}';
+                proxy_set_header X-User alice;
+                proxy_pass http://127.0.0.1:18371/;
+            }
+            location = /check_handler_length {
+                mruby_content_handler_code '
+                  h = Nginx::Request.new.headers_in
+                  v = Nginx::Var.new
+                  lengths = [h["Content-Length"], v.content_length, v.http_content_length].map { |l| l.to_i }
+                  v.denied = "1" if lengths == [12, 12, 12] || h["Authorization"] != "Bearer good"
+                  Nginx.rputs "checked"
+                ';
+            }
+        }
+        server {
+            listen 127.0.0.1:18370;
+            server_name service;
+            set $service_user "";
+            if ($http_authorization = "Bearer good") {
+                set $service_user alice;
+            }
+            add_header X-Service-User $service_user;
+            return 200 "length=[$http_x_length]";
+        }
+    }
+  CONF
+    CHECKS.each do |check|
+      CHECKED_BODIES.each do |name, body|
+        %w[good bad].each do |token|
+          host = check.start_with?('clear') ? 'localhost' : 'check'
+          head = "Host: #{host}\r\nConnection: close\r\nX-User: client\r\nAuthorization: Bearer #{token}\r\n"
+          request = "#{body ? 'POST' : 'GET'} /#{check} HTTP/1.1\r\n#{head}#{body || "\r\n"}"
+          head, answer = nginx.exchange(nginx.tcp(18370), request).split("\r\n\r\n", 2)
+          status = head.to_s[/\AHTTP\S+ (\d+)/, 1]
+          result["#{check}_#{name}_#{token}"] = status == '200' ? answer : status
+        end
+      end
+    end
+  end
+  exit
+end
+
 private_nginx('subrequest_length_variables', <<~CONF) do |nginx, result|
   http {
       access_log off;
       map $http_content_length $mapped {
           "" none;
           default $http_content_length;
+      }
+      map $http_content_length $mapped_length {
+          default $http_content_length;
+      }
+      map $mapped_length $mapped_again {
+          default $mapped_length;
+      }
+      map $http_transfer_encoding $mapped_encoding {
+          default $http_transfer_encoding;
       }
       server {
           listen 127.0.0.1:18370;
@@ -238,19 +426,50 @@ private_nginx('subrequest_length_variables', <<~CONF) do |nginx, result|
 
           location = /answer {
               mruby_content_handler_code '
+                Nginx::Var.new.mapped_length
+                Nginx::Var.new.mapped_again
+                Nginx::Var.new.mapped_encoding
                 Nginx::Async::HTTP.sub_request "/" + Nginx::Var.new.args
                 Nginx.rputs Nginx::Async::HTTP.last_response.body
               ';
           }
           location = /passes_server {
-              proxy_set_header Content-Length $server_length;
+              proxy_set_header X-Length $server_length;
               proxy_set_header X-Has-Body $server_has_body;
               proxy_pass http://127.0.0.1:18371/;
           }
           location = /passes_location {
               set $location_length $http_content_length;
-              proxy_set_header Content-Length $location_length;
+              proxy_set_header X-Length $location_length;
+              proxy_set_header X-Now "[$content_length$http_content_length$http_transfer_encoding]";
               proxy_pass http://127.0.0.1:18371/;
+          }
+          # the server block, "set" and the client's request have used the map
+          location = /passes_map {
+              set $location_length $mapped;
+              proxy_set_header Content-Length $mapped_again;
+              proxy_set_header Transfer-Encoding $mapped_encoding;
+              proxy_set_header X-Length $location_length;
+              proxy_set_header X-Mapped $mapped;
+              proxy_pass http://127.0.0.1:18371/;
+          }
+          location = /reads {
+              mruby_content_handler_code '
+                v = Nginx::Var.new
+                h = Nginx::Request.new.headers_in
+                Nginx.rputs [v.content_length, v.http_content_length, v.http_transfer_encoding, v.mapped,
+                             h["Content-Length"], h["transfer-encoding"], h.all.keys].inspect
+              ';
+          }
+          location = /removes {
+              mruby_content_handler_code '
+                v = Nginx::Var.new
+                h = Nginx::Request.new.headers_in
+                before = [v.content_length, v.http_content_length, h["Content-Length"], h.all.size]
+                h.delete "Content-Length"
+                h["X-Added"] = "1"
+                Nginx.rputs [before, v.content_length, v.http_content_length, h["Content-Length"], h.all.keys].inspect
+              ';
           }
 
           location = /gets {
@@ -290,7 +509,7 @@ private_nginx('subrequest_length_variables', <<~CONF) do |nginx, result|
               set $by_set subrequest;
               mruby_content_handler_code '
                 v = Nginx::Var.new
-                v.by_handler = "length " + Nginx::Request.new.headers_in["Content-Length"].inspect
+                v.by_handler = "length " + Nginx::Request.new.headers_in["Content-Length"]
                 Nginx.rputs "ok"
               ';
           }
@@ -306,7 +525,7 @@ private_nginx('subrequest_length_variables', <<~CONF) do |nginx, result|
           location = /set_after_handler {
               mruby_rewrite_handler_code '
                 v = Nginx::Var.new
-                v.by_handler = "length " + v.content_length.inspect
+                v.by_handler = "length " + v.content_length
                 #{DECLINED}
               ';
               set $by_set subrequest;
