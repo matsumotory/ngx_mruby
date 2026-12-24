@@ -31,17 +31,18 @@
 ^mruby/build/
 
 # Files that ./configure (Makefile, config, config.status, config.log,
-# autom4te.cache/) and the Makefile (mrbgems_config, mrbgems_config_dynamic,
-# .mruby_version, .openssl_build_done, .openssl_configure_done) write at the
-# top of the repository. mruby/Makefile and the config files of
-# dependence/ngx_devel_kit/ are source, so these are anchored at the top.
+# autom4te.cache/, .openssl_options) and the Makefile (mrbgems_config,
+# mrbgems_config_dynamic, .mruby_version, .openssl_build_done,
+# .openssl_configure_done) write at the top of the repository.
+# mruby/Makefile and the config files of dependence/ngx_devel_kit/ are source,
+# so these are anchored at the top.
 ^Makefile$
 ^config$
 ^config\.(status|log)$
 ^autom4te\.cache/
 ^mrbgems_config
 ^\.mruby_version$
-^\.openssl_[a-z]+_done$
+^\.openssl_([a-z]+_done|options)$
 
 # Vagrant's machine state, and the tag files of GNU Global and ctags
 (^|/)\.vagrant/

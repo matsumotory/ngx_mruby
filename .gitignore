@@ -20,6 +20,7 @@ build_perf/
 autom4te.cache/
 .openssl_build_done
 .openssl_configure_done
+.openssl_options
 .mruby_version
 .vagrant/
 build_config.rb.lock

@@ -3919,6 +3919,15 @@ if test "X$NGX_OPENSSL_SRC" != X && grep autoload-config $NGX_OPENSSL_SRC/Config
   fi
 fi
 
+if test "X$NGX_OPENSSL_SRC" != X ; then
+  # A checkout keeps the OpenSSL and the nginx that it has built. Makefile.in
+  # makes both again when this file is newer: write it only when the options
+  # change, or when the checkout was built by a version that did not write it.
+  openssl_options="$NGX_OPENSSL_INSTALL_DIR $OPENSSL_VERSION $OPENSSL_MAKE_TARGET $OPENSSL_CONFIG_ENABLE_TLSEXT $NGX_OPENSSL_OPT rpath=$NGX_OPENSSL_RPATH"
+  if test "`cat .openssl_options 2>/dev/null`" != "$openssl_options" ; then
+    $as_echo "$openssl_options" > .openssl_options
+  fi
+fi
 
 NGX_CONFIG_OPT=
 
