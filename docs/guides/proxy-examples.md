@@ -20,7 +20,7 @@ In the reference proxy's `nginx.conf`, this location reads the body before calli
 location = /v1/responses {
     mruby_enable_read_request_body on;
     mruby_access_handler_code 'AgentProxy.admit(Nginx::Request.new)';
-    proxy_pass $agent_upstream;
+    proxy_pass $agent_upstream$uri$is_args$args;
 }
 ```
 
@@ -45,8 +45,8 @@ route(r, spec['provider'])
 An invalid JSON body or missing string-valued model gets 400. A model that is unknown, belongs to another API path or is not allowed for the key gets 403. nginx forwards an accepted request using the credentials configured for the upstream instead of the incoming client key.
 
 <nav class="example-sources" aria-label="Routing sources">
-<a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/nginx.conf#L115-L119">nginx configuration</a>
-<a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L51-L79">Ruby source</a>
+<a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/nginx.conf#L118-L122">nginx configuration</a>
+<a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L55-L83">Ruby source</a>
 <a href="https://github.com/matsumotory/ngx_mruby/blob/next/test/t/cases/agent_reference.rb">Integration test</a>
 </nav>
 
@@ -106,11 +106,11 @@ dict.incr("tokens:#{store[:client]}", total_input + output, BUDGET_PERIOD)
 dict.incr("micro_usd:#{store[:client]}", micro_usd, BUDGET_PERIOD)
 ```
 
-Later requests check these counters in the access handler. Once either the token or monetary budget is used up, the handler returns 429. Accounting is per host and depends on receiving usage events; requests already in flight can overshoot the budget. The amount is an estimate based on configured prices, not a provider invoice.
+Later requests check these counters in the access handler. Once either the token or monetary budget is used up, the handler returns 429. Accounting is per host and depends on receiving usage events: a stream that the client closes before its last event is charged only for the usage that had arrived. Requests already in flight can overshoot the budget. The amount is an estimate based on configured prices, not a provider invoice.
 
 <nav class="example-sources" aria-label="Accounting sources">
 <a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/nginx.conf">nginx configuration</a>
-<a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L193-L196">Ruby source</a>
+<a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L197-L200">Ruby source</a>
 <a href="https://github.com/matsumotory/ngx_mruby/blob/next/test/t/cases/agent_reference.rb">Integration test</a>
 </nav>
 

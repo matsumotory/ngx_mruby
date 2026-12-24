@@ -111,6 +111,18 @@ t.assert('guide: access control', 'a location whose list does not hold the clien
   t.assert_equal 'HTTP/1.1 200 OK', got_status
   t.assert_equal "welcome\n", got_body
 end
+t.assert('guide: access control', 'a list that cannot be read lets no request pass') do
+  list = html_path('guide_access_open.txt')
+  File.rename(list, "#{list}.moved")
+  begin
+    status, raw = tcp_client(18162, "GET /open/report HTTP/1.1\r\nHost: 127.0.0.1:18162\r\nConnection: close\r\n\r\n")
+  ensure
+    File.rename("#{list}.moved", list)
+  end
+  got_status, = guide_parse(raw)
+  t.assert_equal 'EOF', status
+  t.assert_equal 'HTTP/1.1 500 Internal Server Error', got_status
+end
 
 # The first request of the key passes; the second, within the minute of
 # rate=1r/m, gets the 429 of guide_rate_limit.response.
@@ -120,6 +132,13 @@ t.assert('guide: rate limit', 'the first request of the key answers 200') do
   t.assert_equal "accepted\n", got_body
 end
 guide_compare(t, 'guide: rate limit', 18166, 'guide_rate_limit.request', 'guide_rate_limit.response')
+t.assert('guide: rate limit', 'requests with a new made-up key each share the limit of the address') do
+  got = %w[made-up-1 made-up-2 made-up-3].map do |key|
+    _, raw = tcp_client(18166, "GET /api/orders HTTP/1.1\r\nHost: 127.0.0.1:18166\r\nX-API-Key: #{key}\r\nConnection: close\r\n\r\n")
+    guide_parse(raw)[0]
+  end
+  t.assert_equal ['HTTP/1.1 200 OK', 'HTTP/1.1 429 Too Many Requests', 'HTTP/1.1 429 Too Many Requests'], got
+end
 
 guide_compare(t, 'guide: body filter', 18167, 'guide_body_filter.request', 'guide_body_filter.response')
 
@@ -167,6 +186,12 @@ end
 guide_compare(t, 'guide: subrequest', 18219, 'guide_subrequest.request', 'guide_subrequest.response')
 
 guide_compare(t, 'guide: upstream headers', 18221, 'guide_upstream_headers.request', 'guide_upstream_headers.response')
+t.assert('guide: upstream headers', 'a key that is not listed answers 401, whatever it begins with') do
+  status, raw = tcp_client(18221, "GET /orders HTTP/1.1\r\nHost: 127.0.0.1:18221\r\nX-API-Key: acme-made-up\r\nConnection: close\r\n\r\n")
+  got_status, = guide_parse(raw)
+  t.assert_equal 'EOF', status
+  t.assert_equal 'HTTP/1.1 401 Unauthorized', got_status
+end
 
 guide_compare(t, 'guide: pattern matching', 18223, 'guide_pattern_matching.request', 'guide_pattern_matching.response')
 t.assert('guide: pattern matching', 'a request that no pattern matches answers 404') do

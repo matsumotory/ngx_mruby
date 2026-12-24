@@ -397,8 +397,40 @@ end
 t.assert('guide http-api', 'a token without a subject that fits a header lets no request pass') do
   ['', ',"sub":7', ',"sub":""', ',"sub":"agent\\r\\n7"', ',"sub":"agent\\u00007"', ',"sub":"agent\\u007f7"'].each do |sub|
     token = SecureRandom.hex(16)
-    t.assert_equal 'ok', http_api_setup('http_api_stand_in', "answer #{token}", "{\"active\":true#{sub}}")
+    t.assert_equal 'ok', http_api_setup('http_api_stand_in', "answer #{token}", "{\"active\":true,\"aud\":\"https://api.example.com/documents\",\"scope\":\"documents\"#{sub}}")
     t.assert_equal [sub, 'HTTP/1.1 503 Service Temporarily Unavailable'], [sub, http_api_get("Bearer #{token}")[1]]
+  end
+end
+
+# The answer of http_api_get for a token whose introspection answer has these
+# fields: the status line, WWW-Authenticate and the subject that the API got.
+def http_api_answer(fields)
+  token = SecureRandom.hex(16)
+  http_api_setup('http_api_stand_in', "answer #{token}", JSON.generate({ 'active' => true, 'sub' => 'agent-7' }.merge(fields)))
+  res = http_api_get("Bearer #{token}")
+  [res[1], res[2]['www-authenticate'], res[3][/"subject":"([^"]*)"/, 1]]
+end
+
+t.assert('guide http-api', 'an active token for another service, or one that names no service, gets 401') do
+  api = 'https://api.example.com/documents'
+  other = 'https://other.example.com'
+  [other, [other], [], nil, "#{api}/", { api => true }].each do |aud|
+    fields = { 'scope' => 'documents' }
+    fields['aud'] = aud unless aud.nil?
+    t.assert_equal [aud, ['HTTP/1.1 401 Unauthorized', 'Bearer realm="documents", error="invalid_token"', nil]],
+                   [aud, http_api_answer(fields)]
+  end
+  [api, [other, api]].each do |aud|
+    t.assert_equal [aud, ['HTTP/1.1 200 OK', nil, 'agent-7']], [aud, http_api_answer('aud' => aud, 'scope' => 'openid documents')]
+  end
+end
+
+t.assert('guide http-api', 'a token without the scope gets 403') do
+  [nil, '', 'openid', 'documents:list'].each do |scope|
+    fields = { 'aud' => 'https://api.example.com/documents' }
+    fields['scope'] = scope unless scope.nil?
+    t.assert_equal [scope, ['HTTP/1.1 403 Forbidden', 'Bearer realm="documents", error="insufficient_scope", scope="documents"', nil]],
+                   [scope, http_api_answer(fields)]
   end
 end
 

@@ -18,13 +18,13 @@ such a header in Ruby, assign a variable and name it in `proxy_set_header`.
 
 ## The sample
 
-The rewrite handler derives the tenant from the API key. It sets
-`X-Tenant`, which no `proxy_set_header` of the location sets, and assigns
-the Host of the tenant to `$backend_host`, which `proxy_set_header Host`
-names. It also sets `X-Gateway`, which `proxy_set_header` sets as well, to
-show the change of v3. The upstream answers with the three headers that it
-received; a `$http_` variable joins the values of several lines of one name
-with commas.
+The rewrite handler looks the API key up in a table of tenants, and answers
+401 for a key that is not listed. It sets `X-Tenant`, which no
+`proxy_set_header` of the location sets, and assigns the Host of the tenant
+to `$backend_host`, which `proxy_set_header Host` names. It also sets
+`X-Gateway`, which `proxy_set_header` sets as well, to show the change of
+v3. The upstream answers with the three headers that it received; a `$http_`
+variable joins the values of several lines of one name with commas.
 
 ```sample
 label: development
@@ -38,10 +38,14 @@ response: test/html/guide_upstream_headers.response
 The client sent `X-Tenant: someone-else`; the script replaced it, and the
 upstream received only the value of the script. The upstream received one
 `X-Gateway` line, the one of `proxy_set_header`. On v2, it received the
-line of the script as well, and the response would show two values.
+line of the script as well, and the response would show two values. The
+case also sends a key that is not listed and expects 401.
 
 ## What to keep in mind
 
+- The upstream trusts `X-Tenant`, so take its value from a table of keys, as
+  the sample does, not from the form of a key, such as its first letters,
+  which any client can write.
 - Change the request in the post_read, server rewrite, rewrite, access and
   content handlers and in `mruby_set`. Since v3.0.0, a change of the request
   in a log handler or an output filter, where it has no effect, raises a

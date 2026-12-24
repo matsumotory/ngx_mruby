@@ -126,7 +126,13 @@ this use case. The default build includes the gem mruby-redis.
 location /dropbox {
     mruby_rewrite_handler /path/to/dropbox.rb;
 }
+
+location /files/ {
+    internal;
+}
 ```
+
+`internal` answers 404 to a client that asks for the path of the file itself, so the file is served only through a link that has not expired.
 
 ```ruby
 # /path/to/dropbox.rb

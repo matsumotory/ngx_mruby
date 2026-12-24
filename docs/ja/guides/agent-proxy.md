@@ -144,7 +144,7 @@ location = /v1/messages {
 
 ### プロキシの構成
 
-[リファレンス実装のプロキシ](#リファレンス実装のプロキシを動かす)は、ここまでの機能を1つの設定にまとめた、Claude CodeとCodexのためのプロキシです。キーごとのトークンと金額の予算をshared dictに記録します。shared dictは、nginxの共有メモリに置くキーバリューストアで、すべてのワーカーが読み書きできます。ストリームから読んだ使用量は、プロンプトキャッシュのトークンも含めて、logハンドラがキーに計上します。プロキシは、プロバイダごとのHostと認証情報を設定し、529のときはMessages APIの別のプロバイダへフォールバックします。キーごとに`GET /v1/models`に答え、WebSocketへのUpgradeのリクエストには400を返します。ストリームでないレスポンスの使用量は計上しません。この例で省いたことは、[英語のREADME](../../../examples/agent-proxy/README.md#what-the-example-leaves-out)に挙げています。
+[リファレンス実装のプロキシ](#リファレンス実装のプロキシを動かす)は、ここまでの機能を1つの設定にまとめた、Claude CodeとCodexのためのプロキシです。キーごとのトークンと金額の予算をshared dictに記録します。shared dictは、nginxの共有メモリに置くキーバリューストアで、すべてのワーカーが読み書きできます。ストリームから読んだ使用量は、プロンプトキャッシュのトークンも含めて、logハンドラがキーに計上します。プロキシは、プロバイダごとのHostと認証情報を設定し、529のときはMessages APIの別のプロバイダへフォールバックします。キーごとに`GET /v1/models`に答え、WebSocketへのUpgradeのリクエストには400を返します。ストリームでないレスポンスの使用量は計上しません。クライアントが最後のイベントの前に閉じたストリームは、それまでに届いた使用量だけを計上します。この例で省いたことは、[英語のREADME](../../../examples/agent-proxy/README.md#what-the-example-leaves-out)に挙げています。
 
 2026年12月7日に、Claude Code 2.1.221とCodex CLI 0.174.0を、Anthropic APIとOpenAI APIをプロバイダにしたリファレンス実装のプロキシにつないで動かしました。どちらのクライアントも、下の設定で動きました。この試験で、リファレンス実装のプロキシの不具合が2つ見つかり、今は直っています。2つの不具合は、プロンプトキャッシュのトークンを数えていなかったことと、プロバイダが圧縮したストリームのイベントを読めていなかったことです。2026年12月8日に、直した後のプロキシに、同じ方法でClaude Code、Codex、curlをつないで動かしました。クライアントは`Accept-Encoding`で圧縮を受け付けると伝えましたが、どのストリームも圧縮されずにクライアントへ届き、プロキシはその使用量を計上しました。プロキシは、Messages APIでキャッシュへ書き込んだトークンとキャッシュから読んだトークンを、Claude Codeが記録した使用量と同じ数だけ計上しました。Responses APIでキャッシュへ書き込んだトークンも、Codexが記録した数と同じだけ計上しました。Responses APIのキャッシュの読み出しは、実際のクライアントでは観測していないので、モックを使うテストで確かめています。
 
@@ -187,7 +187,7 @@ Claude Codeは、`ANTHROPIC_BASE_URL`のURLへMessages APIのリクエストを�
 
 2026年12月7日の試験では、Claude Code 2.1.221は`Accept-Encoding: gzip, deflate, br, zstd`を送りました。プロキシはこのヘッダを消します。Claude Codeはすべてのリクエストでプロンプトキャッシュを使い、入力のトークンのほとんどは、キャッシュへ書き込んだトークンか、キャッシュから読んだトークンでした。`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`を設定した`claude -p`は、`CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY=1`を設定しても、`GET /v1/models`を送りませんでした。2026年12月6日に読んだClaude Codeの文書は、プロキシに次のことを求めています。このうち、プロキシがクエリに`?beta=true`の付いたリクエストを受け付けることと、`HEAD /api/hello`に404を返すことは、12月7日の試験でも確かめました。
 
-- 推論のリクエストは`/v1/messages?beta=true`へ送られます。location `= /v1/messages`はこのパスに一致し、変数を使う`proxy_pass`はクエリもそのまま送ります。
+- 推論のリクエストは`/v1/messages?beta=true`へ送られます。location `= /v1/messages`はこのパスに一致し、クエリは`proxy_pass`の`$is_args$args`で送ります。
 - `anthropic-version`と`anthropic-beta`は、変えずにプロバイダへ届けます。プロキシが差し替えるのは、認証情報の2つのヘッダだけです。
 - モデルの検出のリクエストは3秒で打ち切られ、リダイレクトは失敗として扱われます。そのため、`/v1/models`にはプロキシ自身が答えます。
 - `retry-after`は秒数として読まれます。60を超えると、Claude Codeは再試行せずにすぐエラーを表示します。予算を使い切ったときの429には`retry-after: 3600`を付けるので、Claude Codeはそのリクエストを再試行しません。
@@ -305,7 +305,7 @@ source: docs/proposals/v3-plan.md 431-454
 source: test/conf/conf.d/60-agent-proxy.conf 93-110
 source: examples/agent-proxy/nginx.conf 104-133
 at: 48ec46aaa 2026-12-07
-own-errors: プロキシは<wbr>401と<wbr>429を<wbr>APIの<wbr>形式の<wbr>JSONで<wbr>自分で<wbr>返し、<wbr>リファレンス実装の<wbr>プロキシは<wbr>400と<wbr>403も<wbr>同じ<wbr>形式で<wbr>返す
+own-errors: プロキシは<wbr>401と<wbr>429を<wbr>APIの<wbr>形式の<wbr>JSONで<wbr>自分で<wbr>返し、<wbr>リファレンス実装の<wbr>プロキシは<wbr>400と<wbr>403と<wbr>405も<wbr>同じ<wbr>形式で<wbr>返す
 models: `GET /v1/models`には、<wbr>プロキシが<wbr>キーの<wbr>モデルの<wbr>一覧を<wbr>自分で<wbr>返す
 pass: `POST /v1/messages`と<wbr>`POST /v1/responses`は、<wbr>ストリームも<wbr>含めて<wbr>そのまま<wbr>通る
 upstream-errors: プロバイダの<wbr>エラーは<wbr>ボディとともに<wbr>届き、<wbr>タイムアウトの<wbr>時間内に<wbr>ヘッダが<wbr>届かなければ<wbr>プロキシが<wbr>504を<wbr>返す

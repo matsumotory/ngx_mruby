@@ -426,7 +426,14 @@ after that commit. A release that ships a security fix follows the order in
 When the session publishes a release, its body carries both texts, English
 first: the "Behavior changes: read before upgrading" section copied from the
 English file ("None." when there are none), then the same section copied from
-the Japanese file, then links to the two files.
+the Japanese file, then links to the two files. Before the links, one line in
+each language says that the upgrade needs a restart:
+
+```markdown
+Restart nginx after the upgrade: `nginx -s reload` keeps running the old module ([Upgrading](https://github.com/matsumotory/ngx_mruby/blob/vX.Y.Z/docs/install/README.md#upgrading)).
+
+更新した後は、nginxを再起動してください。`nginx -s reload`では、前のモジュールが動き続けます。手順は[Upgrading](https://github.com/matsumotory/ngx_mruby/blob/vX.Y.Z/docs/install/README.md#upgrading)にあります。
+```
 
 For a pre-release of v3.0.0 and
 for v3.0.0, each text of the body starts with two sections before the behavior

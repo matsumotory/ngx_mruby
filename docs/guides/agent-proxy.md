@@ -218,8 +218,9 @@ budgets of each key in a shared dictionary, charged by the log handler
 from the usage of the stream, the tokens of prompt caching included, the
 Host and credential of each provider, a fallback provider of the Messages
 API on 529, `GET /v1/models` for each key, and 400 for a request to
-upgrade to WebSocket. It does not charge a response without a stream;
-[the README](../../examples/agent-proxy/README.md#what-the-example-leaves-out)
+upgrade to WebSocket. It does not charge a response without a stream, and
+charges a stream that the client closes before its last event only for the
+usage that had arrived; [the README](../../examples/agent-proxy/README.md#what-the-example-leaves-out)
 lists what it leaves out.
 
 On 2026-12-07, Claude Code 2.1.221 and Codex CLI 0.174.0 were run through
@@ -336,8 +337,8 @@ proxy, from its documentation of 2026-12-06; the run of 2026-12-07
 confirmed the query `?beta=true` and the 404 of `HEAD /api/hello`:
 
 - Inference posts to `/v1/messages?beta=true`. The location
-  `= /v1/messages` matches the path, and `proxy_pass` with a variable sends
-  the query on.
+  `= /v1/messages` matches the path, and `$is_args$args` in `proxy_pass`
+  sends the query on.
 - `anthropic-version` and `anthropic-beta` reach the provider unchanged; the
   proxy replaces only the two credential headers.
 - The discovery request has a timeout of 3 seconds, and a redirect fails
@@ -504,7 +505,7 @@ source: docs/proposals/v3-plan.md 431-454
 source: test/conf/conf.d/60-agent-proxy.conf 93-110
 source: examples/agent-proxy/nginx.conf 104-133
 at: 48ec46aaa 2026-12-07
-own-errors: The proxy answers 401 and 429 itself, and the reference proxy also 400 and 403, with JSON bodies in the error format of the API
+own-errors: The proxy answers 401 and 429 itself, and the reference proxy also 400, 403 and 405, with JSON bodies in the error format of the API
 models: The proxy answers `GET /v1/models` itself, with the models of the key
 pass: `POST /v1/messages` and `POST /v1/responses` pass through with their streams, unchanged
 upstream-errors: An error of the provider reaches the client with its body; the client gets 504 when no response header comes in time

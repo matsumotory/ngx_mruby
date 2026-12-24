@@ -2,7 +2,7 @@
 
 ngx_mrubyを組み込んだnginxで、インラインとファイルのRubyを実行します。root権限を使わず、ループバックだけで試します。
 
-対象は`next`開発ブランチとnginx 1.31.11です。安定リリースではありません。リリース済みのv2系には、[安定版の導入手順](https://ngx.mruby.org/v2/guides/install/)を使ってください。結果を比較する前に、ソースのコミットとビルド設定を記録します。Dockerで先に試すには、[はじめにの例](../start/README.md)を使えます。既存環境の更新前には[リリースノート](../../releases/README.md)を確認してください。v3系のリリースをビルドせずに公式のnginxイメージで動かす手順は、[イメージで導入する](#イメージで導入する)を参照してください。
+対象は`next`開発ブランチとnginx 1.31.11です。安定リリースではありません。リリース済みのv2系には、[安定版の導入手順](https://ngx.mruby.org/v2/guides/install/)を使ってください。結果を比較する前に、ソースのコミットとビルド設定を記録します。Dockerで先に試すには、[はじめにの例](../start/README.md)を使えます。既存環境の更新前には[リリースノート](../../releases/README.md)と[更新のしかた](#更新のしかた)を確認してください。v3系のリリースをビルドせずに公式のnginxイメージで動かす手順は、[イメージで導入する](#イメージで導入する)を参照してください。
 
 ## イメージで<wbr>導入する
 
@@ -41,6 +41,8 @@ curl http://127.0.0.1:8080/hello
 docker rm -f ngx-mruby
 ```
 
+更新するときは、新しいリリースのタグのイメージで、新しいコンテナを起動します。
+
 公式のnginxイメージをベースにした自分のイメージにngx_mrubyを加えるときは、2つのモジュールをコピーします。コピー元は、nginxのバージョンとlibcが同じngx_mrubyのイメージです。そのうえで、`nginx.conf`のmainコンテキストに`load_module`を書いて読み込みます。
 
 ```dockerfile
@@ -55,11 +57,21 @@ RUN sed -i '1i load_module modules/ngx_http_mruby_module.so;' /etc/nginx/nginx.c
 
 動的モジュールは、ビルドしたときと同じバージョンのnginxにしか読み込めません。`FROM`とタグのnginxのバージョンをそろえ、Alpineのイメージには`-alpine`のタグのモジュールを使ってください。ディストリビューションのnginxや独自にビルドしたnginxでは、下の手順でソースからビルドします。
 
-イメージの`/usr/share/doc/ngx_mruby/`には、モジュールに組み込んだソースの一覧とライセンスのファイルがあります。一覧の`bundled_sources.json`のうち、`"linked": true`の項目がモジュールに組み込んだソースです。mruby、Prism、NDK、サードパーティのmrbgems、Onigmo、hiredisなどを、リポジトリとともに挙げます。コミットかバージョンも、分かるものには書いてあります。各イメージには、provenanceのattestationとSPDXのSBOMがあります。attestationは、ビルドしたワークフローの実行、リリースのコミット、このリポジトリを示します。attestationは、GitHub CLIの`gh attestation verify`で検証できます。
+イメージの`/usr/share/doc/ngx_mruby/`には、モジュールに組み込んだソースの一覧とライセンスのファイルがあります。一覧の`bundled_sources.json`のうち、`"linked": true`の項目がモジュールに組み込んだソースです。mruby、Prism、NDK、サードパーティのmrbgems、Onigmo、hiredisなどを、リポジトリとともに挙げます。コミットかバージョンも、分かるものには書いてあります。各イメージには、provenanceのattestationとSPDXのSBOMがあります。attestationは、ビルドしたワークフローの実行、リリースのコミット、このリポジトリを示します。attestationは、`gh auth login`でサインインしたGitHub CLIで検証できます。
 
 ```sh
 gh attestation verify oci://ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.4-nginx1.31.11 \
   -R matsumotory/ngx_mruby --source-ref refs/tags/v3.0.0-rc.4
+```
+
+SBOMは、アーキテクチャごとのイメージに付いています。タグからそのイメージのdigestを取って検証します。次は`arm64`の例です。
+
+```sh
+digest=$(docker buildx imagetools inspect ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.4-nginx1.31.11 \
+  --format '{{range .Manifest.Manifests}}{{if eq .Platform.Architecture "arm64"}}{{.Digest}}{{end}}{{end}}')
+gh attestation verify "oci://ghcr.io/matsumotory/ngx_mruby@$digest" \
+  -R matsumotory/ngx_mruby --source-ref refs/tags/v3.0.0-rc.4 \
+  --predicate-type https://spdx.dev/Document/v2.3
 ```
 
 イメージは`dist/Dockerfile`がビルドします。ビルドと検査の方法は、テスト手順の[イメージとソースのtarball](../test/README.md#イメージとソースのtarball)にあります。
@@ -97,12 +109,14 @@ mrubyのソースと、後述するサードパーティgemのロックはリポ
 
 ### ソースのtarballからビルドする
 
-`v3.0.0-alpha.5`より後のv3系のリリースは、GitHubのリリースのassetに、ソースのtarballの`ngx_mruby-<version>.tar.gz`も付けます。tarballには、リリースのツリーに加えて、`build_config.rb.lock`のコミットのサードパーティのmrbgemsと、mruby-redisがビルドするhiredisが入っています。そのため、tarballのビルドはGitHubから何も取得しません。最上位の`bundled_sources.json`が、それらと、ツリーに取り込んだほかのプロジェクトのソースを、リポジトリとライセンスとともに挙げます。コミットかバージョンも、分かるものには書いてあります。ビルドする前に、tarballを確かめてください。
+`v3.0.0-alpha.5`より後のv3系のリリースは、GitHubのリリースのassetに、ソースのtarballの`ngx_mruby-<version>.tar.gz`も付けます。tarballには、リリースのツリーに加えて、`build_config.rb.lock`のコミットのサードパーティのmrbgemsと、mruby-redisがビルドするhiredisが入っています。そのため、tarballのビルドはGitHubから何も取得しません。最上位の`bundled_sources.json`が、それらと、ツリーに取り込んだほかのプロジェクトのソースを、リポジトリとライセンスとともに挙げます。コミットかバージョンも、分かるものには書いてあります。ビルドする前に、ワークフローの`tarball.yml`が、タグのコミットから`next`で作ったtarballであることを確かめてください。
 
 ```sh
 gh release download v3.0.0-rc.4 -R matsumotory/ngx_mruby -p 'ngx_mruby-*.tar.gz'
+commit=$(git ls-remote https://github.com/matsumotory/ngx_mruby refs/tags/v3.0.0-rc.4 | cut -f 1)
 gh attestation verify ngx_mruby-3.0.0-rc.4.tar.gz -R matsumotory/ngx_mruby \
-  --signer-workflow matsumotory/ngx_mruby/.github/workflows/tarball.yml
+  --signer-workflow matsumotory/ngx_mruby/.github/workflows/tarball.yml \
+  --source-ref refs/heads/next --source-digest "$commit"
 tar -xzf ngx_mruby-3.0.0-rc.4.tar.gz && cd ngx_mruby-3.0.0-rc.4
 ```
 
@@ -420,6 +434,31 @@ heredocの引用は、nginxとshellの両方を考慮してください。
 独自prefix・nginx直接ビルド・動的モジュール・独自OpenSSLは、設定方法の説明です。この実行の検証対象には含めていません。
 
 完全な統合テスト、sanitizer、対象nginxの版は[テスト手順](../../test/README.md)を参照してください。この試用は小さなHTTP例の確認です。独自モジュール・TLS・stream・性能・本番展開の検証ではありません。
+
+## 更新の<wbr>しかた
+
+`nginx -s reload`では、新しいngx_mrubyは動きません。masterプロセスは、起動したときのnginxのバイナリと動的モジュールを使い続け、新しいワーカーも同じコードを動かします。nginxを止めて、起動し直してください。
+
+1. 新しいリリースをビルドし、ファイルを置きます。`make install`は、先に古いバイナリとモジュールの名前を`*.old`に変えます。自分でモジュールをコピーするときは、別の名前で置いてから`mv`で名前を変えてください。古いファイルに上書きでコピーすると、動いているワーカーのコードが変わり、ワーカーがクラッシュします。
+
+   ```sh
+   cp ngx_http_mruby_module.so /path/to/modules/ngx_http_mruby_module.so.new
+   mv /path/to/modules/ngx_http_mruby_module.so.new /path/to/modules/ngx_http_mruby_module.so
+   nginx -t
+   ```
+
+2. nginxを止めて、起動します。待ち受けるソケットを閉じずに動いているプロセスを入れ替えるには、代わりに、nginxの[Upgrading Executable on the Fly](https://nginx.org/en/docs/control.html#upgrade)の手順を使います。この手順は、絶対パスで起動したnginxで使えます。古いmasterプロセスを止める前に、新しいmasterプロセスが動いていることを確かめてください。
+3. 動いているバージョンを、次のようなlocationで確かめます。`nginx -t`は、新しいファイルを別のプロセスで読み込むので、動いているバージョンを示しません。
+
+   ```nginx
+   location = /ngx_mruby_version {
+       allow 127.0.0.1;
+       deny all;
+       mruby_content_handler_code 'Nginx.rputs Nginx.module_version';
+   }
+   ```
+
+   v3.0.0とそのプレリリースは、どれも`3.0.0`を返します。プレリリースから別のプレリリースやv3.0.0へ更新したときは、代わりに、masterプロセスがファイルを置いた後に起動したことを確かめます(`ps -o lstart= -p <pid of the master process>`)。
 
 ## Dockerの<wbr>参考例
 
