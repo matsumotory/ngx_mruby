@@ -30,7 +30,8 @@ value = begin
     $openssl_classes_digest ||= OpenSSL::Digest::SHA256.new
     3.times.map { $openssl_classes_digest.digest("abc").unpack("H*")[0] }.uniq.join(" ")
   when "tempfile"
-    path = "build/nginx/logs/openssl-classes"
+    files = Nginx::Var.new.files
+    path = files + "/openssl-classes"
     File.open(path + "-taken", "w") { |f| f.write("another file") }
     file = TakenTempfile.new(path)
     file.write("text")
@@ -41,7 +42,7 @@ value = begin
     GC.start
     result << File.exist?(path + "-taken") << File.exist?(path)
     File.delete(path + "-taken")
-    names = 5.times.map { Tempfile.new("openssl-classes", "build/nginx/logs") }
+    names = 5.times.map { Tempfile.new("openssl-classes", files) }
     result << names.map { |f| f.path }.uniq.size
     result.inspect
   end
