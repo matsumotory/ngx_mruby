@@ -142,8 +142,9 @@ end
   end
 end
 
-# The status that the request has when the code begins to wait counts as well: that
-# of the code itself, and that of an earlier handler of the location.
+# The status that the request has when the code begins to wait counts as well,
+# whichever handler has set it: the code itself, an earlier handler of the location, or
+# one of a location that an error_page or try_files has led the request from.
 { 'status_before' => 'the code sets before its subrequest',
   'earlier_status' => 'an mruby_set handler before it has set',
   'both_before' => 'both an mruby_set handler before it and the code set' }.each do |key, name|
@@ -159,6 +160,12 @@ end
   end
 end
 
+t.assert('mruby_set ends the request - a status from before the location of an error_page') do
+  %w[error_page_named error_page_replaced earlier_error_page].product(connections.keys) do |place, connection|
+    t.assert_equal "403 -, #{nexts.call(connection, false)}", r["value_#{place}_#{connection}"], "#{place} #{connection}"
+  end
+end
+
 # The request goes on.
 [
   ['a value after a subrequest', 'value', %w[upstream request_body auth_request limit_req cache_lock], '200 upstream'],
@@ -167,10 +174,10 @@ end
   ['text and Nginx::OK', 'output_and_ok', %w[upstream], '200 upstream'],
   ['text after a subrequest, when the location has answered', 'output', %w[answered], '200 answered'],
   ['text before a subrequest, when the location has answered', 'output_before', %w[answered], '200 answered'],
-  # the status with which a handler of another location refused the request
-  ['a value in the location of an error_page', 'value', %w[error_page_path error_page_named], '403 upstream'],
-  ['a value in the location of an error_page that replaces the status', 'value', %w[error_page_replaced],
-   '200 upstream'],
+  ['Nginx::DECLINED', 'declined', %w[upstream error_page_replaced], '200 upstream'],
+  ['Nginx::DECLINED in the location of an error_page', 'declined', %w[error_page_named], '403 upstream'],
+  # the handler of the server has declined after the status
+  ['a value in the location of an error_page', 'value', %w[error_page_path], '403 upstream'],
   ['a value after a sleep in the location of an error_page', 'sleep_value', %w[error_page_path], '403 upstream']
 ].each do |name, key, where, first|
   t.assert("mruby_set does not end the request - #{name}") do

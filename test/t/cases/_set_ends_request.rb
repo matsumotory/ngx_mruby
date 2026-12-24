@@ -207,6 +207,7 @@ ENDS = {
   'status_before' => "mruby_set_code $first 'Nginx.return Nginx::HTTP_FORBIDDEN; #{SUB_REQUEST}; \"first\"';",
   'earlier_status' => "#{SET_STATUS} #{after_sub_request('"first"')}",
   'both_before' => "#{SET_STATUS} mruby_set_code $first 'Nginx.return Nginx::HTTP_FORBIDDEN; #{SUB_REQUEST}; \"first\"';",
+  'declined' => after_sub_request('Nginx.return Nginx::DECLINED'),
   'value' => after_sub_request('"first"'),
   'sleep_value' => after_sleep('"second"')
 }.freeze
@@ -257,7 +258,8 @@ COPIES = {
 }.freeze
 
 # The mruby_set handler is in the location that an error_page has led the request
-# to, after an access handler of another location has refused it.
+# to, after an access handler of another location has refused it. The handler of the
+# server runs again for a path, not for a name.
 ERROR_PAGES = {
   'error_page_path' => 'error_page 403 /%s_page;',
   'error_page_named' => 'error_page 403 @%s_page;',
@@ -288,7 +290,8 @@ EXCHANGES = {
   'status_before' => %w[upstream content_sleep error_page_named error_page_replaced],
   'earlier_status' => %w[upstream content_sleep error_page_named error_page_replaced],
   'both_before' => %w[upstream content_sleep error_page_named error_page_replaced],
-  'value' => %w[upstream request_body auth_request limit_req cache_lock] + ERROR_PAGES.keys,
+  'declined' => %w[upstream error_page_named error_page_replaced],
+  'value' => %w[upstream request_body auth_request limit_req cache_lock earlier_error_page] + ERROR_PAGES.keys,
   'sleep_value' => %w[upstream limit_req cache_lock error_page_path]
 }.flat_map { |ending, places| places.map { |place| [ending, place] } }.freeze
 
@@ -311,6 +314,13 @@ locations = EXCHANGES.map do |ending, place|
           rewrite ^ /slow break;
           #{PROXY};
       }
+    CONF
+  elsif place == 'earlier_error_page'
+    # a location after that of the error_page refuses the request
+    <<~CONF
+      location = /#{ending}/#{place} { error_page 404 = @#{ending}_refused; return 404; }
+      location @#{ending}_refused { #{SET_STATUS} try_files /none @#{ending}_slow; }
+      location @#{ending}_slow { #{ENDS[ending]} rewrite ^ /slow break; #{PROXY}; }
     CONF
   else
     "location = /#{ending}/#{place} { #{ENDS[ending]} #{PLACES[place]} }\n"
