@@ -94,6 +94,11 @@ PAIRS = [
     ('button-bg', 'bg', 0.0, 'the primary button against the page (information)'),
     ('border-strong', 'bg', 3.0, 'outlines of controls'),
     ('border-strong', 'surface', 3.0, 'outlines of controls on surface'),
+    ('border-strong', 'decision', 3.0, 'the wall of nginx and the lines in it, in the pictures of the home pages'),
+    ('accent', 'decision', 3.0, 'the edge of the Ruby ring in the pictures of the home pages'),
+    # A request crosses the far half of the ring for 27 px and shows on both
+    # sides of it, so the pair has no threshold (light: 2.1:1).
+    ('text', 'button-bg', 0.0, 'a request across the far half of the ring (information)'),
     ('link-underline', 'bg', 3.0, 'inline link underline'),
     ('link-underline', 'surface', 3.0, 'inline link underline on surface'),
     ('border', 'bg', 0.0, 'decorative separator, no threshold'),

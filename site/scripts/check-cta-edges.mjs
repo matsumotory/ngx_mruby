@@ -11,7 +11,6 @@ import sharp from 'sharp';
 import { chromium, webkit } from 'playwright';
 import { serve } from './lib/serve.mjs';
 import { PATTERNS } from './lib/patterns.mjs';
-import { serveBadgeFixture } from './lib/project-badges.mjs';
 
 const site = path.resolve(new URL('..', import.meta.url).pathname);
 let out = path.join(site, 'build-screenshots/cta'), dist = path.join(site, 'dist');
@@ -59,26 +58,25 @@ try {
       for (const lang of ['en', 'ja']) for (const colorScheme of ['light', 'dark']) {
         const context = await browser.newContext({ viewport: { width, height }, colorScheme, deviceScaleFactor: 2 });
         try {
-          await serveBadgeFixture(context);
           const page = await context.newPage();
           await page.goto(server.url + (lang === 'ja' ? '/ja/' : '/'));
           await page.evaluate(() => document.fonts.ready);
-          const liveCount = await page.locator('.home-v3 .button-primary').count();
+          const liveCount = await page.locator('.home .button:not(.quiet, .copy-link)').count();
           assert.ok(liveCount > 0, 'the real shared CTA uses must be present');
           // The shared selector also accepts native controls. Keep these local
           // test-only fixtures in the same cascade; they never submit a request.
-          await page.locator('.home-v3').evaluate(home => {
+          await page.locator('.home').evaluate(home => {
             const form = document.createElement('form');
             form.addEventListener('submit', event => event.preventDefault());
             for (const [tag, type] of [['button', 'button'], ['button', 'submit'], ['input', 'submit']]) {
               const control = document.createElement(tag);
-              control.className = 'button-primary'; control.type = type;
+              control.className = 'button'; control.type = type;
               if (tag === 'input') control.value = 'Continue'; else control.textContent = 'Continue';
               const row = document.createElement('p'); row.append(control); form.append(row);
             }
             home.append(form);
           });
-          const controls = page.locator('.home-v3 .button-primary');
+          const controls = page.locator('.home .button:not(.quiet, .copy-link)');
           for (let index = 0; index < await controls.count(); index++) {
             const control = controls.nth(index);
             for (const state of ['rest', 'hover', 'focus', 'active']) {

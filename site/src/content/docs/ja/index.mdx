@@ -1,9 +1,6 @@
 ---
 title: nginxで動くAIゲートウェイ
-headline:
-  - nginxで動く
-  - AIゲートウェイ
-description: nginxにRubyを組み込むngx_mruby。開発中のv3系で、モデルAPIの振り分け、トークン数の記録、キーごとの予算管理をDockerで試せます。安定版のv2系の文書も掲載しています。
+description: ngx_mrubyは、nginxの中でRubyを動かすモジュールです。AIアプリとエージェントのリクエストは、モデルAPIやMCPサーバーへ届く前に、必ずRubyの判断を通ります。
 template: splash
 sidebar:
   hidden: true
@@ -11,6 +8,6 @@ prev: false
 next: false
 ---
 
-import HomeV3 from '../../../components/HomeV3.astro';
+import Home from '../../../components/Home.astro';
 
-<HomeV3 lang="ja" />
+<Home lang="ja" />

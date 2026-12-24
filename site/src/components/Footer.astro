@@ -1,82 +1,41 @@
 ---
 import { getSiteRoute } from '../route.mjs';
-// A full-width footer outside the document region. Page metadata and
-// language/version routes stay available on every page.
+// The footer of every page, outside the document region (site/DESIGN.md,
+// "Components and interactions"): links without headings, then who leads the
+// project, the copyright and the license. A page made from a Markdown source
+// also has the link to its Markdown and its date.
 import fs from 'node:fs';
 import path from 'node:path';
 import LastUpdated from './LastUpdated.astro';
-import LanguageLink from './LanguageLink.astro';
-import { GITHUB_URL, strings, versionLink } from '../site-nav.mjs';
-import { BASE, GITHUB_REF, SITE_VERSION, homeLastCommitDate, pageOfRoute } from '../../scripts/lib/site.mjs';
+import { GITHUB_URL, sectionLinks, strings, versionLink } from '../site-nav.mjs';
+import { BASE, GITHUB_REF, pageOfRoute } from '../../scripts/lib/site.mjs';
 
 const lang = getSiteRoute(Astro.locals).locale === 'ja' ? 'ja' : 'en';
 const t = strings(lang);
-// The documentation of the other version (site/README.md, "Versions and languages"): from v3 to /v2/, from v2
-// to /docs/, beside the language link.
+// The documentation of the other version (site/README.md, "Versions and
+// languages"): from v3 to /v2/, from v2 to /docs/.
 const version = versionLink(lang);
-// The v2 build links to its own Releases and Security pages,
-// and to the license on master.
-const p = `${BASE}${lang === 'ja' ? '/ja' : ''}`;
-// The home pages are committed MDX files: their last-updated date is the
-// date of the last commit to them or to the files they show (HOME_SOURCES
-// in scripts/lib/site.mjs), as git log --format=%cs gives it, which is how
-// the generator dates the pages of docs/. Using the commit-local date
-// preserves the day during the hours after midnight JST.
-const route = getSiteRoute(Astro.locals);
+const [releases, ...sections] = sectionLinks(lang).filter((link) => link.key !== 'docs');
+const llms = `${BASE}${lang === 'ja' ? '/ja' : ''}/llms.txt`;
 const routePath = Astro.url.pathname.slice(BASE.length).replace(/^\/|\/$/g, '');
 const { page: sourcePage, fallback } = pageOfRoute(JSON.parse(fs.readFileSync(path.join(process.cwd(), 'generated/pages.json'), 'utf8')), routePath);
 const markdown = sourcePage && !sourcePage.home ? `${BASE}/markdown/${sourcePage.route || 'index'}.md` : null;
-// The build runs in site/ and bundles scripts/lib/site.mjs, whose repoDir
-// then points into the bundle; the repository is the parent of site/, as
-// for the other components that read files of the repository.
-if (route.entry.filePath && route.entry.filePath.endsWith('index.mdx')) {
-  const repo = path.resolve(process.cwd(), '..');
-  const file = path.relative(repo, path.resolve(process.cwd(), route.entry.filePath)).split(path.sep).join('/');
-  const date = homeLastCommitDate(repo, file);
-  if (date) route.lastUpdated = new Date(`${date}T00:00:00Z`);
-}
 ---
 
 <footer class="site-footer">
   <div class="footer-inner">
-  <div class="footer-main">
-    <div class="footer-project">
-      <p class="footer-wordmark">ngx_mruby</p>
-      <p>{SITE_VERSION === 3 ? (lang === 'ja' ? 'AIアプリケーションを支えるnginxモジュール。' : 'An nginx module for AI application traffic and control.') : (lang === 'ja' ? 'nginxの処理をRubyで拡張するモジュール。' : 'Extend nginx request processing with Ruby.')}</p>
-      <p>{lang === 'ja' ? <>開発：松本亮介（<a href="https://github.com/matsumotory">matsumotory</a>）</> : <>Led by Ryosuke Matsumoto (<a href="https://github.com/matsumotory">matsumotory</a>)</>}</p>
+    <nav class="footer-links" aria-label={t.site}>
+      <a href={releases.href}>{releases.label}</a>
+      <a class="version-link" href={version.href}>{version.label}</a>
+      {sections.map((link) => <a href={link.href}>{link.label}</a>)}
+      <a class="llms-link" href={llms}>llms.txt</a>
+      {markdown && <a class="doc-markdown" href={markdown}>{fallback ? 'Markdown (English)' : 'Markdown'}</a>}
+    </nav>
+    <div class="footer-legal">
+      <LastUpdated />
+      <a href="https://github.com/matsumotory">{lang === 'ja' ? '松本亮介' : 'Ryosuke Matsumoto'}</a>
+      <span>© 2014 ngx_mruby developers</span>
+      <a href={`${GITHUB_URL}/blob/${GITHUB_REF}/LICENSE`}>MIT</a>
     </div>
-    <nav class="footer-group" aria-labelledby="footer-docs">
-      <h2 class="footer-title" id="footer-docs">{lang === 'ja' ? 'ドキュメント' : 'Documentation'}</h2>
-      <ul>
-        {SITE_VERSION === 3 && <li><a href={`${p}/docs/`}>{lang === 'ja' ? 'v3系のドキュメント' : 'v3 docs'}</a></li>}
-        <li><a class="version-link" href={version.href}>{version.label}</a></li>
-        <li><a href={`${p}/releases/`}>{t.releases}</a></li>
-        {SITE_VERSION === 3 && <li><a href={`${p}/glossary/`}>{lang === 'ja' ? '用語集' : 'Glossary'}</a></li>}
-      </ul>
-    </nav>
-    <nav class="footer-group" aria-labelledby="footer-project">
-      <h2 class="footer-title" id="footer-project">{lang === 'ja' ? 'プロジェクト' : 'Project'}</h2>
-      <ul>
-        <li><a href={GITHUB_URL}>GitHub</a></li>
-        <li><a href={`${p}/security/`}>{t.security}</a></li>
-        <li><a href={`${p}/contributing/`}>{t.contributing}</a></li>
-      </ul>
-    </nav>
-    <nav class="footer-group" aria-labelledby="footer-language">
-      <h2 class="footer-title" id="footer-language">{lang === 'ja' ? '言語' : 'Language'}</h2>
-      <ul>
-        <li><LanguageLink /></li>
-      </ul>
-    </nav>
-  </div>
-  <div class="meta">
-    {markdown && <a class="doc-markdown" href={markdown}>{fallback ? 'Markdown (English)' : 'Markdown'}</a>}
-    <a class="doc-index" href={`${BASE}/docs-index.json`}>{lang === 'ja' ? '文書索引のJSON' : 'Docs index JSON'}</a>
-    <LastUpdated />
-  </div>
-  <div class="footer-legal">
-    <p>© 2014 ngx_mruby developers</p>
-    <p>{lang === 'ja' ? 'ライセンス：' : 'License: '}<a href={`${GITHUB_URL}/blob/${GITHUB_REF}/LICENSE`}>MIT</a></p>
-  </div>
   </div>
 </footer>

@@ -553,38 +553,47 @@ t.assert('signature: keys', 'Keys#verify checks one signature over bytes') do
 end
 
 # The sample of the reference, whose code is test/html/signature_webhook.rb.
+webhook_keys = File.join(SignatureTokens.dir, 'webhook.jwks')
+File.write(webhook_keys, jwks(ED_KEY.jwk))
+webhook_send = lambda do |time, body, signature|
+  fields = { 'X-Keys' => webhook_keys, 'X-Example-Timestamp' => time && time.to_s, 'X-Example-Signature' => signature }
+  res = HttpRequest.new.post(base(18287) + '/webhook', body, fields.compact)
+  res.code == 200 ? res['body'] : res.code
+end
+webhook_sign = ->(text) { [ED_KEY.sign('Ed25519', text)].pack('m0') }
+
 t.assert('signature: webhook', 'the sample of Keys#verify takes a signed request, and none whose time and body are cut at another place or whose body is in a temporary file') do
   sample = File.read(html_path('signature_webhook.rb')).split("\n\n", 2)[1]
   t.assert_true File.read('docs/class_and_method/README.md').include?("```ruby\n#{sample}```\n"), 'the reference has the lines of test/html/signature_webhook.rb'
-  file = File.join(SignatureTokens.dir, 'webhook.jwks')
-  File.write(file, jwks(ED_KEY.jwk))
-  send = lambda do |time, body, signature|
-    fields = { 'X-Keys' => file, 'X-Example-Timestamp' => time && time.to_s, 'X-Example-Signature' => signature }
-    res = HttpRequest.new.post(base(18287) + '/webhook', body, fields.compact)
-    res.code == 200 ? res['body'] : res.code
-  end
-  sign = ->(text) { [ED_KEY.sign('Ed25519', text)].pack('m0') }
   now = Time.now.to_i
-  signature = sign.call("#{now}.v=1.5&id=7")
-  t.assert_equal 'received', send.call(now, 'v=1.5&id=7', signature)
+  signature = webhook_sign.call("#{now}.v=1.5&id=7")
+  t.assert_equal 'received', webhook_send.call(now, 'v=1.5&id=7', signature)
   # the same signed text, cut at the second dot; to_i gives the same time
-  t.assert_equal 401, send.call("#{now}.v=1", '5&id=7', signature)
+  t.assert_equal 401, webhook_send.call("#{now}.v=1", '5&id=7', signature)
   # signed as they are, so that only the time is wrong
   ["#{now}x", "+#{now}", '', now - 1000, now + 1000].each do |time|
-    t.assert_equal 401, send.call(time, 'a', sign.call("#{time}.a")), time.inspect
+    t.assert_equal 401, webhook_send.call(time, 'a', webhook_sign.call("#{time}.a")), time.inspect
   end
-  t.assert_equal 'received', send.call(now - 100, 'a', sign.call("#{now - 100}.a"))
-  t.assert_equal 401, send.call(now, 'v=1.5&id=8', signature)
-  # without the padding of base64, and without the fields
-  t.assert_equal 401, send.call(now, 'v=1.5&id=7', signature.delete('='))
-  t.assert_equal 401, send.call(now, 'v=1.5&id=7', nil)
-  t.assert_equal 401, send.call(nil, 'v=1.5&id=7', signature)
+  t.assert_equal 'received', webhook_send.call(now - 100, 'a', webhook_sign.call("#{now - 100}.a"))
+  t.assert_equal 401, webhook_send.call(now, 'v=1.5&id=8', signature)
+  # without the fields
+  t.assert_equal 401, webhook_send.call(now, 'v=1.5&id=7', nil)
+  t.assert_equal 401, webhook_send.call(nil, 'v=1.5&id=7', signature)
   # a body above client_body_buffer_size, which Ruby gets as nil: neither its
   # own signature nor that of an empty body does
   large = 'a' * 100_000
-  t.assert_equal 401, send.call(now, large, sign.call("#{now}."))
-  t.assert_equal 401, send.call(now, large, sign.call("#{now}.#{large}"))
-  t.assert_equal 'received', send.call(now, '', sign.call("#{now}."))
+  t.assert_equal 401, webhook_send.call(now, large, webhook_sign.call("#{now}."))
+  t.assert_equal 401, webhook_send.call(now, large, webhook_sign.call("#{now}.#{large}"))
+  t.assert_equal 'received', webhook_send.call(now, '', webhook_sign.call("#{now}."))
+end
+
+# In a test of its own: mruby master decodes such a value
+# (test/mruby-master/known.txt), and the test above stays watched there.
+t.assert('signature: webhook base64', 'the sample of Keys#verify takes no signature whose base64 has lost its padding') do
+  now = Time.now.to_i
+  signature = webhook_sign.call("#{now}.v=1.5&id=7")
+  t.assert_equal 'received', webhook_send.call(now, 'v=1.5&id=7', signature)
+  t.assert_equal 401, webhook_send.call(now, 'v=1.5&id=7', signature.delete('='))
 end
 
 t.assert('signature: bearer', 'JWT.bearer takes the token of the scheme Bearer') do

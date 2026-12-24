@@ -230,13 +230,26 @@
   and `7f4063399`, the merge of
   [#812](https://github.com/matsumotory/ngx_mruby/pull/812) (05:20 JST),
   all below. `next` is the merge of
-  [#1058](https://github.com/matsumotory/ngx_mruby/pull/1058), which runs
+  [#1055](https://github.com/matsumotory/ngx_mruby/pull/1055), which adds
+  the nightly run of the suite against the `master` of mruby/mruby
+  (`test/mruby-master/`, the workflow `mruby-master`) and
+  `TEST_SH_KEEP_GOING` of `test.sh`. Before it, `9338eec59`, the merge of
+  [#1070](https://github.com/matsumotory/ngx_mruby/pull/1070) (2026-12-24
+  09:54 JST), which reworks the site's home page. Before it, `3ae11b94e`, the
+  merge of
+  [#1058](https://github.com/matsumotory/ngx_mruby/pull/1058) (2026-12-24
+  07:31 JST), which runs
   nginx's own test suite (`test/nginx-tests/run.sh`) with the modules of
   nginx that its files need, and a third time with ngx_mruby handlers and
   filters in every configuration of the suite. `test/nginx-tests/code/known.txt`
   lists the files that fail with the code, each with its reason, and
   `test/nginx-tests/skips.txt` those that skip themselves; a file that
-  differs is repeated alone before it counts. Before it, `3f84814b2`, the
+  differs is repeated alone before it counts. Before it, `d9b0a54cf`, the
+  merge of [#1067](https://github.com/matsumotory/ngx_mruby/pull/1067)
+  (05:17 JST), of the site's handing of a page to an agent. Before it,
+  `52344eb0d`, the merge of
+  [#1057](https://github.com/matsumotory/ngx_mruby/pull/1057) (02:58 JST),
+  of the MCP tool profiles. Before it, `3f84814b2`, the
   merge of [#1066](https://github.com/matsumotory/ngx_mruby/pull/1066)
   (2026-12-24 00:00 JST), which brings `master` at `220edabc9` (#1063) into
   `next`, and writes the same rules into the Japanese pages. Before it,
@@ -4241,6 +4254,26 @@ checking whether a decision fits the evidence and requirements.
   that their makers document, and no instruction to an agent in the Markdown
   itself. The documentation is not shortened. The home page is changed by a
   pull request of its own.
+- **2026-12-24, the home page shows what ngx_mruby does in pictures.**
+  Adopted: the home page has the title, two buttons, a picture of the whole,
+  three scenes (the model decides the destination, the budget of tokens
+  stops the next request, the allowed MCP tools pass), the prompt for an
+  agent, one command and the status of the versions, in both languages. It
+  has no sentence that explains and no list of documents. Words are the last
+  means: a picture that is not understood is redrawn. In the pictures only,
+  gradients, red outside a control and a motion of up to five seconds are
+  allowed; the documentation pages keep the flat rules of 2026-12-08. The
+  header holds Docs, search, the theme, the language and GitHub, and the
+  footer one or two lines, on every page. A new guide is linked from the
+  documentation index, not from the home page. Rationale: the home page had
+  become a page of text whose list of documents grew with every guide, and
+  the details are read by agents, for which every page has its Markdown.
+  Constraints: the pictures show only what the newest pre-release does; the
+  still picture says everything without JavaScript, in print and with
+  reduced motion; no performance figure and no external load. It replaces
+  the reading order of the home page of 2026-12-08, and the requirement to
+  link a new capability from the home page. Written in "The home page" of
+  `site/DESIGN.md` and "Presenting v3" of `AGENTS.md`.
 - **2026-12-23, one approval on `master` and `next`, and `v2.x` updated
   by administrators only.** Adopted: the ruleset `protected-lines` asks for
   one approval by someone other than the author and the last person who
@@ -5527,7 +5560,7 @@ rows of the queue below.
 | The range of the HTTP ports of the suite, 18080 to 18299 (`RANGES` in `test/t/cases/_stage.rb`): three numbers are free on both branches, 18276, 18280 and 18299 (2026-12-23). A test of `master` reaches `next` by the merge, so it needs a number that is free on both. To do: extend the range to 18399, with the limits of `TEST_SH_PORT_OFFSET`, "Ports" in `docs/test/README.md`, "Build and test" and "Writing tests" in AGENTS.md, and the port range in `.github/workflows/test.yml` | `master` and `next` | Ready to start |
 | The generated reference of the site (Pillar F of the plan): the directives from the `ngx_command_t` tables, the Ruby API with YARD and yard-mruby, the C API with Doxygen. `site/scripts/check-reference.mjs` checks, among other things, that each directive name has a heading in `docs/directives/README.md`; the pages are written by hand | `next` | Ready to start; no step of the archived site proposal produced it |
 | ClusterFuzzLite with a fuzzer that drives request headers, variables and SNI through mruby handlers (the Pillar E row of the plan, 3.7); there is no `.clusterfuzzlite/` yet. Without it, no check feeds generated input to the C code that passes these values to mruby, and a defect there is found only by reading the code or by a report | `next` | Ready to start |
-| A nightly build and run of the suite of `next` against the `master` branch of mruby (the Pillar E row of the plan, 3.1 and 3.7); the workflows build only the bundled mruby. Without it, a change of mruby that breaks ngx_mruby, or a fix that ngx_mruby waits for (the conversion of decimal strings in the row above), is seen only when the bundled mruby is updated | `next` | Ready to start |
+| A nightly build and run of the suite of `next` against the `master` branch of mruby (the Pillar E row of the plan, 3.1 and 3.7): done by [#1055](https://github.com/matsumotory/ngx_mruby/pull/1055) (`test/mruby-master/run.sh`, the workflow `mruby-master`); [#1056](https://github.com/matsumotory/ngx_mruby/pull/1056) puts the workflow on `master`, which the schedule needs. A local run against mruby/mruby `7a44d42f17d9` (2026-12-23), in an ubuntu:22.04 container on linux/arm64, built, and two tests failed: `Process.fork` and `Kernel#fork` exist since mruby `d5c27922d463`, and `unpack("m")` decodes base64 without its padding, as Ruby does, since mruby `757217c2aa94`. `test/mruby-master/known.txt` lists them, so that the nightly run fails only for something new; it is the list of what the next update of `mruby/` decides | `next` and `master` | #1055, then #1056 |
 | The stable `v3.0.0` and the promotion of v3 to `master` ([Promoting v3 to master](DEVELOPMENT.md#promoting-v3-to-master)): the conditions there (the last release candidate out for two weeks without a defect that blocks the release; the migration guide and the release notes complete); then the check of "Before the tag" for v3.0.0 on the tip of `next`, from the last `v3.0.0-rc.N` tag (every cell of the build matrix, the comparison with that tag, the release notes of the pull requests merged since it), the tag, and the steps of the promotion | `next`, then `master` | `v3.0.0-rc.5`, the next pre-release, to be tagged now that the four capabilities of step 9 of section 6 of [the plan](proposals/v3-plan.md) are on `next` (their row in this queue), and two weeks of it, or of a later release candidate, without a defect that blocks the release, as the decisions of 2026-12-11, 2026-12-20 and 2026-12-21 under "Decisions" ask. The last release candidate is `v3.0.0-rc.4`, published on 2026-12-23 at 01:17 JST, with `Nginx::MCP` and the fixes of GHSA-wc5q-3w7h-4h55 and GHSA-36c9-mj26-mgcf. Condition 3 of the promotion, the last v2 release tagged on `master`, is met by v2.8.2 (2026-12-23). The check of "Before the tag" for v3.0.0 can be prepared before the two weeks end; the tag of v3.0.0 and each step of the promotion follow the owner's go-ahead. Since [#1059](https://github.com/matsumotory/ngx_mruby/pull/1059), step 4 of the promotion lists the workflows, scripts and documents that name a branch; they are searched again before the promotion |
 | What only a real release shows of [#1068](https://github.com/matsumotory/ngx_mruby/pull/1068), whose tests run the shell of the steps with fake commands (`.github/scripts/test_release_workflows.rb`): the check of the draft in the job `attach` of `tarball.yml`; the job `manifest` of `images.yml` moving `mainline`, `latest`, `stable` and their Alpine forms on GHCR; and two `manifest` jobs of different tags, of which one waits for the other. To do: read the log of each at the first release that has it, and compare the digest of each tag that moved with that of `<release>-nginx<version>`. The daily comparison of the tags that move is in the copy of `image_rebuilds.sh` that runs from `master`, so it starts with the promotion | `next` | `v3.0.0-rc.5` for the draft; `v3.0.0`, the first release with the tags that move, for the rest |
 | The line of `mruby/src/vm.c` that keeps the context's `vmexec` flag when a `break` or `return` passes a method written in C ([GHSA-2v3f-v5p6-xw28](https://github.com/matsumotory/ngx_mruby/security/advisories/GHSA-2v3f-v5p6-xw28)) stays in `mruby/` until a release of mruby has the fix; the update of `mruby/` on `master` and `next` that takes such a release removes it and its entry under "Do not" in `AGENTS.md`. A pull request to mruby/mruby with the fix and a test in `mrbgems/mruby-fiber/test/fiber2.rb`, which resumes a fiber from C after a `break` or a `return` through `Proc.c_tunnel`, was prepared on 2026-12-20 and not submitted: on the `master` of mruby/mruby at `7aa431f9d277` (2026-12-19), the test ended `mrbtest` with a segmentation fault, and with the fix every test of `build_config/default.rb` passed (3433 in all, 3305 OK, 0 KO, 0 crashes), in an ubuntu:22.04 container on linux/arm64 | `master` and `next` | A release of mruby whose `mrb_vm_exec` no longer clears `vmexec` where it throws a break to the C caller; until then, each update of `mruby/` applies the line again, as "Do not" in `AGENTS.md` asks. Submitting the pull request to mruby/mruby is not ready to start: it waits until it is established that upstream mruby wants the change for its own users, and for a new decision under "Decisions" |

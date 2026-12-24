@@ -4,6 +4,8 @@
 // Check the idle transition contract as well as the actual load state; do
 // not wait for animations to finish or disable motion in the test browser.
 // After loading, copy feedback must leave the title, control and code in place.
+// It reads the code blocks of the start page; check-home-interaction.mjs
+// checks the copy buttons of the home pages.
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium, webkit } from 'playwright';
@@ -87,7 +89,7 @@ try {
   for (const engine of [chromium, webkit]) {
     const browser = await engine.launch();
     try {
-      for (const route of ['/', '/ja/']) for (const theme of ['light', 'dark']) for (const { width, height } of patternsFor(engine.name())) {
+      for (const route of ['/start/', '/ja/start/']) for (const theme of ['light', 'dark']) for (const { width, height } of patternsFor(engine.name())) {
         const context = await browser.newContext({ viewport: { width, height }, colorScheme: theme, reducedMotion: 'no-preference', ...(engine === chromium ? { permissions: ['clipboard-read', 'clipboard-write'] } : {}) });
         try {
           const page = await context.newPage();
@@ -142,7 +144,7 @@ try {
               failures.push(`${feedbackLabel}: ${error.message}`);
               const out = path.join(site, 'build-screenshots/copy-feedback');
               fs.mkdirSync(out, { recursive: true });
-              await page.screenshot({ path: path.join(out, `${engine.name()}-${route === '/' ? 'en' : 'ja'}-${theme}-${enlarged ? '200' : '100'}.png`), scale: 'css' }).catch(() => {});
+              await page.screenshot({ path: path.join(out, `${engine.name()}-${route.startsWith('/ja/') ? 'ja' : 'en'}-${theme}-${enlarged ? '200' : '100'}.png`), scale: 'css' }).catch(() => {});
             }
           }
         } finally {

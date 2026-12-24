@@ -16,7 +16,12 @@
 //   of --font-latin, --font-ja-faces or --font-mono-face, without
 //   " Variable"; h1 and h2 take --weight-heading, h3 --weight-h3, the rest
 //   400);
-// - motion: state-change is --duration-short.
+// - typography.home: the title and the scenes of the home pages are
+//   --text-home, --leading-home, --text-scene and --leading-scene, in both
+//   languages;
+// - motion: state-change is --duration-short, and first-picture is the
+//   length that src/home-page/play.js gives the motion of the first picture;
+// - pictures.ring-far-side: the colors that --shade takes in both themes.
 //
 //   node scripts/check-design-md.mjs [--design FILE] [--tokens FILE]
 //
@@ -154,9 +159,26 @@ compared += 2;
 same('typography.code.fontSize', design.typography?.code?.fontSize, resolve(root, root['--text-code']));
 same('typography.code.lineHeight', design.typography?.code?.lineHeight, resolve(root, root['--leading-code']));
 
+// The home pages
+for (const [role, name] of [['title', 'home'], ['scene', 'scene']]) {
+  const t = design.typography?.home?.[role] ?? {};
+  compared += 3;
+  same(`typography.home.${role}.fontSize`, t.fontSize, root[`--text-${name}`]);
+  same(`typography.home.${role}.lineHeight`, t.lineHeight, root[`--leading-${name}`]);
+  same(`typography.home.${role}.fontWeight`, t.fontWeight, root['--weight-heading']);
+  for (const prop of [`--text-${name}`, `--leading-${name}`]) if (prop in ja) problems.push(`${prop}: one value for both languages, but the block of Japanese has ${ja[prop]}`);
+}
+for (const [theme, selector] of [['light', ':root'], ['dark', ':root[data-theme="dark"][data-theme-script]']]) {
+  compared++;
+  const [, group, color] = /^\{colors\.(\w+)\.([\w-]+)\}$/.exec(design.pictures?.['ring-far-side']?.[theme] ?? '') ?? [];
+  same(`pictures.ring-far-side.${theme}`, group === theme ? `var(--color-${color})` : undefined, block(selector)['--shade']);
+}
+
 // Motion
-compared++;
+compared += 2;
 same('motion.state-change.duration', design.motion?.['state-change']?.duration, root['--duration-short']);
+const length = /const END = (\d+);/.exec(fs.readFileSync(path.join(SITE, 'src/home-page/play.js'), 'utf8'))?.[1];
+same('motion.first-picture.duration', design.motion?.['first-picture']?.duration, length && `${length}ms`);
 
 for (const p of problems) console.log(p);
 if (problems.length) {
