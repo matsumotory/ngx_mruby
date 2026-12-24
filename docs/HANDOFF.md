@@ -1839,7 +1839,9 @@
   `build_config.rb.lock` moves ksss/mruby-stringio to `ce75107c48f4`, which
   checks the arguments of `read`, `seek` and `write` and makes the methods of
   `StringIO` do what they do in Ruby. A row of the queue below has the move
-  to mruby's own gem.
+  to mruby's own gem. A v2 build takes the same commit without a lock, and
+  `docs/releases/v2.8.3.md` on `master` does not say so yet: a pull request
+  to `master` adds the entry before the tag of v2.8.3.
 - [#1074](https://github.com/matsumotory/ngx_mruby/pull/1074) (`next`, open,
   ready for review on 2026-12-24): the npm packages of `site/` that `npm
   audit` listed, at their fixed versions (Astro 7.5.2, and Node.js 22.24.0
