@@ -19,6 +19,10 @@ mrb_value ngx_mrb_get_request_var(mrb_state *mrb, mrb_value self);
  * Nginx::Async::HTTP::Response#headers. */
 mrb_value ngx_mrb_header_list_all(mrb_state *mrb, ngx_list_t *headers);
 
+/* Whether the request header of this name says how long the body is:
+ * Content-Length and Transfer-Encoding. */
+ngx_flag_t ngx_mrb_is_body_length_header(const u_char *name, size_t len);
+
 /* Runs once for each configuration, when nginx has read it. */
 ngx_int_t ngx_mrb_header_variables_init(ngx_cycle_t *cycle);
 

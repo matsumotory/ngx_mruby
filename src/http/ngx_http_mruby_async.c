@@ -1184,10 +1184,7 @@ static int ngx_mrb_async_http_add_header(mrb_state *mrb, mrb_value key, mrb_valu
   if (!ngx_mrb_is_token(name.data, name.len)) {
     mrb_raisef(mrb, E_ARGUMENT_ERROR, "the header name %!v is not a token of RFC 9110", key);
   }
-  if ((name.len == sizeof("Content-Length") - 1 &&
-       ngx_strncasecmp(name.data, (u_char *)"Content-Length", name.len) == 0) ||
-      (name.len == sizeof("Transfer-Encoding") - 1 &&
-       ngx_strncasecmp(name.data, (u_char *)"Transfer-Encoding", name.len) == 0)) {
+  if (ngx_mrb_is_body_length_header(name.data, name.len)) {
     mrb_raisef(mrb, E_ARGUMENT_ERROR, "the header %!v is set from body:, not from headers:", key);
   }
 

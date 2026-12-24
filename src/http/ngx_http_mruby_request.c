@@ -622,7 +622,7 @@ static ngx_table_elt_t *ngx_mrb_push_request_header(ngx_http_request_t *r, ngx_l
  * "_" for "-", as $http_content_length finds them, and as many servers behind
  * nginx read a name. nginx reads the body of the client by them once, and writes
  * its own lines for the body that it sends to an upstream. */
-static ngx_flag_t ngx_mrb_is_body_length_header(const u_char *name, size_t len)
+ngx_flag_t ngx_mrb_is_body_length_header(const u_char *name, size_t len)
 {
   const char *lowcase;
   size_t i;
