@@ -75,6 +75,12 @@ can live in files of its own:
   nginx to listen" below). `_source_download.sh` is the shell script with
   which `source_download.rb` runs `build.sh` and `test.sh` up to nginx's
   configure, with a tarball of its own and no network.
+  `mruby_without_compat.rb` runs `rake` in `mruby/` with the build
+  configuration `test/mruby_without_compat.rb`, which has no
+  `mrbgems/mruby3-compat`, and calls the `mruby` that it builds under
+  `build/nginx/mruby_without_compat/`: a case for the behavior of mruby
+  itself goes there, because the two builds of `build_config.rb` have the
+  gem.
 - Hook scripts go to `test/html/` as before; the fragment refers to them as
   `build/nginx/html/<name>.rb`.
 
