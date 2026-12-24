@@ -1462,6 +1462,15 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
     // handler runs when the count is already 0, so this is not done through
     // ngx_http_finalize_request either.
     r->main->count--;
+
+    // nginx has installed ngx_http_request_empty_handler as well when it took a
+    // part of the body from the connection, also when that was the last part:
+    // the later phase handlers need the one of the phases, as in
+    // ngx_http_mruby_read_request_body_cb. The body that a handler that cannot
+    // wait gets was in memory already.
+    if (ngx_mrb_handler_waits_for_request_body(kind)) {
+      r->write_event_handler = ngx_http_core_run_phases;
+    }
   }
 
   ai = mrb_gc_arena_save(state->mrb);
