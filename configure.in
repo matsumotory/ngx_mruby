@@ -217,16 +217,18 @@ AC_ARG_WITH(openssl_opt, AC_HELP_STRING([--with-openssl-opt=OPTIONS],
     [NGX_OPENSSL_OPT="$with_openssl_opt"])
 openssl_opt_of_nginx=
 if test "X$NGX_OPENSSL_SRC" != X && grep autoload-config $NGX_OPENSSL_SRC/Configure > /dev/null 2>&1 ; then
-  # OpenSSL reads its configuration file (openssl.cnf) in the directory that it
-  # was built for: the source tree. An nginx with SSL modules that builds OpenSSL
-  # turns that off, but one without them leaves the first use to the gems of
-  # mruby. Build it so that it does not read the file by itself.
+  # OpenSSL looks for two things in the directory that it was built for, which
+  # would be in the source tree: its configuration file (openssl.cnf), and the
+  # default CA certificates. An nginx with SSL modules that builds OpenSSL turns
+  # the file off, but one without them leaves the first use to the gems of mruby.
+  # So build it so that it does not read the file by itself, and with the
+  # directory of the system for the certificates.
   #
   # nginx with SSL modules builds this OpenSSL again. It takes the last
   # --with-openssl-opt, which is the one below: keep that of its own options
   # in it, unless --with-openssl-opt of this configure replaces it.
   test "X$NGX_OPENSSL_OPT" != X || openssl_opt_of_nginx=`nginx_openssl_opt`
-  NGX_OPENSSL_OPT="no-autoload-config $NGX_OPENSSL_OPT"
+  NGX_OPENSSL_OPT="no-autoload-config --openssldir=/etc/ssl $NGX_OPENSSL_OPT"
 fi
 AC_SUBST(NGX_OPENSSL_OPT)
 if test "X$NGX_OPENSSL_SRC" != X ; then
