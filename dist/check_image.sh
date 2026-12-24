@@ -121,8 +121,11 @@ doc=/usr/share/doc/ngx_mruby
 list=$(docker run --rm --entrypoint cat "$image" "$doc/bundled_sources.json") ||
     fail "the image has no $doc/bundled_sources.json"
 unlisted=
-for repo in mruby/mruby ruby/prism vision5/ngx_devel_kit mattn/mruby-json \
-    mattn/mruby-onig-regexp mrbgems/Onigmo matsumotory/mruby-redis redis/hiredis; do
+for repo in mruby/mruby ruby/prism WojciechMula/sse4-strstr vision5/ngx_devel_kit \
+    mattn/mruby-json kgabis/parson mattn/mruby-onig-regexp mrbgems/Onigmo \
+    ksss/mruby-stringio matsumotory/mruby-userdata matsumotory/mruby-uname \
+    matsumotory/mruby-mutex matsumotory/mruby-pointer matsumotory/mruby-redis \
+    redis/hiredis; do
     case "$list" in
         *"\"repository\": \"https://github.com/$repo\""*) ;;
         *) unlisted="$unlisted $repo" ;;
