@@ -114,8 +114,10 @@ typedef struct ngx_http_mruby_ctx_t {
   size_t body_length;
   // the size of the buffer at body while the body filter reads into it
   size_t body_size;
-  // with body_slices, where the part that nginx reads ends in the body
+  // with body_slices, where the part that nginx reads ends in the body, and the
+  // length of the whole body in the Content-Range of the first part
   size_t slice_end;
+  off_t slice_length;
   // Nginx::Headers_out#[]= / #delete of Content-Length records what the script
   // asked for, and ngx_http_mruby_header_filter reconciles it with the length
   // nginx frames the body by (content_length_n) before the headers go out, so
