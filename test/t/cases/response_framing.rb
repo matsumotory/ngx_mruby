@@ -413,6 +413,17 @@ FRAMING_FASTCGI.each do |path|
   end
 end
 
+# An upstream that nginx asks with HEAD for a GET of the client (proxy_method):
+# the response has no body, and the client gets the one of the body filter.
+['/head/buffered', '/head/unbuffered'].each do |path|
+  [['ok', 'HTTP/1.1 200 OK'], ['long', 'HTTP/1.1 200 OK'], ['not_found', 'HTTP/1.1 404 Nothing Here']].each do |answer, expected|
+    t.assert('response framing', "#{path}/#{answer}, a HEAD to the upstream for the GET of the client") do
+      line, fields, body = framing_first(t, 'GET', "#{path}/#{answer}")
+      t.assert_equal [expected, '8', 'replaced'], [line, fields['content-length'], body]
+    end
+  end
+end
+
 # A range past the end of a file through a header filter alone: nginx answers
 # 416, with the size of the file, as it does without the filter, and the
 # filter runs for that response too.
