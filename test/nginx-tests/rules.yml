@@ -1,0 +1,12 @@
+# The order of the test files of nginx-tests, which run.sh gives to prove
+# (HARNESS_RULESFILE).
+#
+# http_listen.t and http_listen_wildcard.t listen on ranges of ports and skip
+# themselves unless they get 8182 and 8183, or 8186 and 8187. A file that
+# runs beside them can hold one of these: when the port that a file asks for
+# is taken, the suite gives it a random one of the same 500. So the two run
+# first, one after the other, and then all others in parallel.
+---
+seq:
+  - seq: '{./,}http_listen{,_wildcard}.t'
+  - par: '**'

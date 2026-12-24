@@ -1,8 +1,12 @@
+// The three nginx/Ruby pairs that the configuration examples guide quotes
+// (docs/guides/proxy-examples.md), read from their sources. check-home.mjs,
+// check-home-interaction.mjs and check-code-layout.mjs compare the page with
+// them.
 import fs from 'node:fs';
 import path from 'node:path';
-import { GITHUB_URL } from '../../scripts/lib/site.mjs';
+import { GITHUB_URL, siteDir } from './site.mjs';
 
-const sourceRoot = path.resolve(process.cwd(), '..');
+const sourceRoot = path.resolve(siteDir, '..');
 const proxyConfig = 'examples/agent-proxy/nginx.conf';
 const proxyRuby = 'examples/agent-proxy/proxy.rb';
 const proxyTest = 'test/t/cases/agent_reference.rb';
@@ -17,7 +21,7 @@ function excerpt(file, start, end = start) {
   const first = lines.findIndex(line => line.trim() === start);
   const last = lines.findIndex((line, index) => index >= first && line.trim() === end);
   if (first < 0 || last < 0) {
-    throw new Error('Homepage example is missing from ' + file + ': ' + start + ' … ' + end);
+    throw new Error('The example is missing from ' + file + ': ' + start + ' … ' + end);
   }
   const selected = lines.slice(first, last + 1);
   const indent = Math.min(...selected.filter(line => line.trim()).map(line => line.match(/^\s*/)[0].length));

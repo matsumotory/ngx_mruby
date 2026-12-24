@@ -7,10 +7,12 @@
 // - every v2 page carries the v2 banner of "Versions and languages" in site/README.md (data-banner="v2"), in
 //   the language of the page, with its link to the v3 documentation; no
 //   v3 page carries it;
-// - until the v3.0.0 tag exists, every v3 page (home, fallback and 404
+// - until the v3.0.0 tag exists, every v3 page (fallback and 404
 //   included) has one localized development banner linking to v2 docs,
 //   before its title and before any separate unreleased-note banner;
-//   v2 pages never carry it, and it disappears after the stable tag;
+//   v2 pages never carry it, and it disappears after the stable tag. The
+//   home pages have the band of versions in its place, and no other page
+//   has that band;
 // - the banner of a release that is not out yet (site/README.md, "Versions and languages",
 //   data-banner="unreleased"): a v3 page of the release notes
 //   (/releases/vX.Y.Z/ and /ja/releases/vX.Y.Z/) carries it when the git
@@ -211,7 +213,12 @@ function checkUnreleased(all, where, ja) {
 let developmentBanners = 0;
 function checkDevelopment(all, where, ja) {
   const found = all.filter((e) => attr(e, 'dataBanner') === 'v3');
-  const expected = !where.startsWith(`/${V2_DIR}/`) && !tags.includes('v3.0.0');
+  // The band of versions of the home pages says it in their place
+  // (check-home.mjs checks its versions and links).
+  const home = where === '/' || where === '/ja/';
+  const bands = all.filter((e) => attr(e, 'dataBanner') === 'versions');
+  if (bands.length !== (home ? 1 : 0)) problems.push(`${where}: ${bands.length} bands of versions, expected ${home ? 1 : 0}`);
+  const expected = !home && !where.startsWith(`/${V2_DIR}/`) && !tags.includes('v3.0.0');
   if (found.length !== (expected ? 1 : 0)) {
     problems.push(`${where}: ${found.length} v3 development banners, expected ${expected ? 1 : 0}`);
     return;

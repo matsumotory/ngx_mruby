@@ -45,6 +45,7 @@ nginxにngx_mrubyを組み込み、リクエストの処理をRubyで書く方�
 
 - [nginxでMCPのサービスを守る](guides/mcp-gateway.md)：ヘッダの照合、呼び出し回数の上限、`tools/list`のキャッシュ、ログ（v3.0.0-rc.4以降）
 - [MCPのツールをテナントごとに認可する](guides/mcp-tool-authorization.md)：MCPサーバーの前での、プロファイルごとのツールの判断、テナントの照合、`tools/list`のピン留め（v3.0.0-rc.4以降）
+- [MCPのクライアントごとにツールを出し分ける](guides/mcp-tool-profiles.md)：ルートかアクセストークンで決めるプロファイルごとの、1つのMCPのサービスのツールの一覧と呼び出し（開発中）
 - [nginxでアクセストークンを検証する](guides/verify-tokens.md)：accessハンドラでの、発行元の公開鍵を使ったJWTの署名、発行元、audienceの検証（開発中）
 
 <a id="apiやビルド設定を調べる"></a>
@@ -55,6 +56,7 @@ nginxにngx_mrubyを組み込み、リクエストの処理をRubyで書く方�
 - [Rubyのクラスとメソッド](../class_and_method/README.md)：ハンドラで使えるAPI。
 - [ビルドの設定](reference/build.md)：コンパイル時のオプションと組み込むgem。
 - [用語集](glossary.md)：モデルAPI、MCP、エージェントと通信の種類。
+- [llms.txt](https://ngx.mruby.org/ja/llms.txt)と[JSONの索引](https://ngx.mruby.org/docs-index.json)：このバージョンの全ページのMarkdown。
 
 <a id="リクエストの流れを理解する"></a>
 
@@ -68,6 +70,7 @@ nginxにngx_mrubyを組み込み、リクエストの処理をRubyで書く方�
 ## 運用と<wbr>アップグレード
 
 - [リリースノート](../releases/README.md)：挙動の変更。
+- [GitHubのリリース](https://github.com/matsumotory/ngx_mruby/releases)：各バージョンのタグとソース。
 - [v2系からの移行](migration/README.md)：v3系へ移る際に必要な変更。
 - [信頼境界](../security/trust-boundary.md)：モジュールと各スクリプトが検証する範囲。
 - [セキュリティポリシー](../../SECURITY.md)：サポート対象と非公開での脆弱性報告。
@@ -82,6 +85,7 @@ nginxにngx_mrubyを組み込み、リクエストの処理をRubyで書く方�
 
 - [開発に参加する](../../CONTRIBUTING.md)：変更の範囲、レビュー、貢献の手順。
 - [テスト](../test/README.md)：テストの種類と実行方法。
+- [`next`のCI](https://github.com/matsumotory/ngx_mruby/actions/workflows/test.yml?query=branch%3Anext)：開発ブランチの状態。
 - [開発の手順](../DEVELOPMENT.md)：ブランチの運用と共同作業の引継ぎ。
 - [現在の作業](../HANDOFF.md)：日付付きの作業・公開記録。
 - [ブランチの運用](../../README.md#branch-strategy)：保守・開発系列。

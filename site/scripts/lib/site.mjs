@@ -34,16 +34,6 @@ export const contentRoot = path.join(siteDir, 'src', 'content', 'docs');
 export const contentDir = contentRoot;
 // The 2.x build has no home pages: docs/README.md is its index, /v2/.
 export const HOME_PAGES = SITE_VERSION === 2 ? [] : ['index.mdx', 'ja/index.mdx'];
-// Homepage rendering and release metadata dependencies. A commit to one of
-// these sources advances the homepage's last-updated date.
-export const HOME_SOURCES = SITE_VERSION === 2 ? [] : [
-  'site/src/components/HomeV3.astro',
-  'site/src/components/HomeTitle.astro',
-  'site/src/components/ProjectBadges.astro',
-  'site/scripts/lib/release-state.mjs',
-  'site/scripts/lib/project-badges.mjs',
-  'site/src/styles/home-v3.css',
-];
 export const manifestFile = path.join(siteDir, 'generated', 'pages.json');
 export const distDir = path.join(siteDir, 'dist');
 // What scripts/build-v2.mjs leaves beside the 3.x build: the 2.x pages in
@@ -140,8 +130,9 @@ export const SIDEBAR_ORDER = {
   'guides/body-reader': 21,
   'guides/mcp-gateway': 22,
   'guides/mcp-tool-authorization': 23,
-  'guides/verify-tokens': 24,
-  'guides/edge-control': 25,
+  'guides/mcp-tool-profiles': 24,
+  'guides/verify-tokens': 25,
+  'guides/edge-control': 26,
   'guides/use-cases': 99,
   'reference/directives': 1,
   'reference/ruby': 2,
@@ -254,12 +245,6 @@ export function pageOfRoute(pages, route) {
 // committer date), or '' when no commit changed it.
 export function lastCommitDate(repo, file) {
   return execFileSync('git', ['-C', repo, 'log', '-1', '--format=%cs', '--', file], { encoding: 'utf8' }).trim();
-}
-
-// The last-updated date of a home page: the last commit to its MDX (a path
-// relative to the repository) or to one of HOME_SOURCES.
-export function homeLastCommitDate(repo, source) {
-  return execFileSync('git', ['-C', repo, 'log', '-1', '--format=%cs', '--', source, ...HOME_SOURCES], { encoding: 'utf8' }).trim();
 }
 
 export function isShallow(repo) {

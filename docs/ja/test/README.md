@@ -67,7 +67,7 @@ CRubyのヘルパー`_udp_wait_session.rb`は、ポート12393から12396で、n
 
 ## 必須のステータスチェック
 
-`.github/workflows/test.yml`は、`master`、`next`、`v*.x`へのプルリクエスト、これらのブランチと`v*`タグへのpush、「Run workflow」で起動します。ルールセットが必須とするステータスチェックは`ci-ok`です。`ci-ok`は、`needs`にある各ジョブが成功したか、`changes`の判定でスキップされた場合だけ成功します。対象は`changes`、`build`マトリクスの全ジョブ、`perf`、`files`で、`next`では`soak`も含みます。マトリクスを実行する場合はvalgrindのセルも対象なので、そのエラーは`ci-ok`を失敗させます。[CIのvalgrind](#ciのvalgrind)を参照してください。どちらのブランチでも、`perf`の結果に`FAIL`か`ERROR`の行があると、`ci-ok`は失敗します。「callgrindで性能を比べる」の「CIで実行する」を参照してください。
+`.github/workflows/test.yml`は、`master`、`next`、`v*.x`へのプルリクエスト、これらのブランチと`v*`タグへのpush、「Run workflow」で起動します。ルールセットが必須とするステータスチェックは`ci-ok`です。`ci-ok`は、`needs`にある各ジョブが成功したか、`changes`の判定でスキップされた場合だけ成功します。対象は`changes`、`build`マトリクスの全ジョブ、`perf`、`files`で、`next`では`soak`も含みます。マトリクスを実行する場合はvalgrindのセルの2つのジョブも対象なので、そのエラーは`ci-ok`を失敗させます。[CIのvalgrind](#ciのvalgrind)を参照してください。どちらのブランチでも、`perf`の結果に`FAIL`か`ERROR`の行があると、`ci-ok`は失敗します。「callgrindで性能を比べる」の「CIで実行する」を参照してください。
 
 プルリクエストの実行は、作成、再オープン、headへのpush、readyへの変更で始まります。イベントは`pull_request`の`opened`、`synchronize`、`reopened`、`ready_for_review`です。Draftでは`changes`と`ci-ok`以外は動かず、ジョブ名も`ci-ok (draft)`になります。この実行ではテストしません。GitHubはDraftをマージしません。このジョブは別の名前なので、成功してもheadに`ci-ok`は付きません。そのため、readyにして始まる実行が成功するまで、headは必須チェックを満たしません。他のPR用ワークフローもDraftではスキップします。
 
@@ -112,7 +112,7 @@ readyのPRは必要なジョブだけを実行し、全体を約15分で終え�
 | sanitizerのセル | 1.31.11 | 静的 | ビルドしてインストールしたOpenSSL | AddressSanitizerとUndefinedBehaviorSanitizerを付けてビルドする。[2つのsanitizerの下でテストを実行する](#2つのsanitizerの下でテストを実行する)を参照 |
 | valgrindのセル | 1.31.11 | 静的 | ビルドしてインストールしたOpenSSL | valgrindの下で実行する。[CIのvalgrind](#ciのvalgrind)を参照 |
 
-PRでは、この4セルを実行します。4セルとも、nginxをビルドする前にOpenSSL 3.5.9をビルドしてインストールします。1つ目のセルは、`--with-openssl-src`でOpenSSLをnginxにも組み込み、`configure.in`と`Makefile.in`のこの経路を通ります。
+PRでは、この4セルを実行します。valgrindのセルは、`build (..., valgrind, 1/2)`と`2/2`の2つのジョブで実行します。ジョブはそれぞれビルドして、スイートの半分を流します(`TEST_SH_PART`、[テストを実行する](#テストを実行する))。どのジョブも60分の上限に近づかず、いちばん遅いジョブで決まるPRの実行が短く保てます。4セルとも、nginxをビルドする前にOpenSSL 3.5.9をビルドしてインストールします。1つ目のセルは、`--with-openssl-src`でOpenSSLをnginxにも組み込み、`configure.in`と`Makefile.in`のこの経路を通ります。
 
 valgrindのセルは、同じnginxとモジュールを、インストール済みのOpenSSLでビルドします。ソースから組み込む経路は通りません。
 
@@ -150,7 +150,7 @@ $ gh workflow run test.yml --ref claude/topic -f base=next
 
 この実行のジョブ名は`ci-ok (dry run)`で、`ci-ok`ではありません。`base`は実行する人が選ぶので、その結果は、ルールセットがコミットに求めるチェックにならないからです。同じように、`valgrind`入力のある実行のジョブ名は`ci-ok (valgrind)`です。この実行は始まった時点のブランチの先頭をビルドするので、キャンセルされると、そのコミットに失敗した`ci-ok`が残るからです。そのほかの「Run workflow」のジョブ名は`ci-ok (manual)`です。この実行はPRのマージコミットでなくブランチのheadを検査します。そのため、headに`ci-ok`として付くと、PR自身の実行が成功する前に、PRの必須チェックを満たしてしまいます。`valgrind-nightly.yml`は、ジョブの名前でなく、実行の結果を読みます。
 
-`master`と`next`へのpushでは、`changes`、`files`、`ci-ok`だけが動きます。どちらのブランチも、PRを通してだけ変更を受け付けます。[AGENTS.md](../../../AGENTS.md)の「Review and merge」の条件2により、セッションがPRをマージできるのは、PRの実行がまだそのマージに当てはまる間だけです。baseがその後に進んだときは、PRとbaseの新しいコミットの両方が`code`か`tests`を変えたときだけ、CIを流し直します。ルールセットは`ci-ok`を求めますが、ブランチがbaseに追いついていることは求めません。ブランチの先頭を単独でビルドしてテストするには、`gh workflow run test.yml --ref next`のように「Run workflow」を使います。夜間のvalgrindの実行もこの形の実行で、`master`の`valgrind-nightly.yml`のスケジュールが、`master`と`next`で起動します。説明は[CIのvalgrind](#ciのvalgrind)にあります。ほかのワークフローは、それぞれの条件で動きます。`site`は`next`へのすべてのpushでデプロイします。`codeql`は、`src/`、`mrbgems/`、ワークフロー、CodeQLの設定を変える`master`と`next`へのpushを検査します。説明は[CodeQL](#codeql)にあります。`examples`と`zizmor`はPRと「Run workflow」のときに動き、pushでは動きません。`public-text`は、readyのすべてのPRと、そのタイトルか本文を編集したときに動きます。説明は[公開する文の検査](#公開する文の検査)にあります。`nginx-tests`は「Run workflow」のときにだけ動き、`master`の`nginx-tests-nightly.yml`が毎晩`next`で起動します。説明は[CIで実行するnginx-tests](#ciで実行するnginx-tests)にあります。GitHubは`master`のワークフローのファイルからしかスケジュールを動かさないので、`image-rebuilds`も`master`から、毎日03:47 UTC(日本時間12:47)と「Run workflow」で動きます。`next`にある同じファイルは、スケジュールでは動きません。このワークフローは、最新のv3系のタグと、プレリリースではない最新のv3系のタグのイメージのうち、ベースの公式nginxイメージが変わったものについて、そのタグで`images.yml`を始めます。v2系については何もしません。説明は[docs/releases/README.md](../releases/README.md#イメージの作り直し)の「イメージの作り直し」にあります。`master`の`proposals.yml`のスケジュールは、毎週月曜日に`next`のプロポーザルを報告します。説明は[プロポーザルの点検](#プロポーザルの点検)にあります。
+`master`、`next`、`v2.x`へのpushでは、`changes`、`files`、`ci-ok`だけが動きます。v3系を昇格するまで、`v2.x`に入るのは`master`のコミットだけで、マージのすぐ後に入ります。`master`と`next`は、PRを通してだけ変更を受け付けます。[AGENTS.md](../../../AGENTS.md)の「Review and merge」の条件2により、セッションがPRをマージできるのは、PRの実行がまだそのマージに当てはまる間だけです。baseがその後に進んだときは、PRとbaseの新しいコミットの両方が`code`か`tests`を変えたときだけ、CIを流し直します。ルールセットは`ci-ok`と1人の承認を求めますが、ブランチがbaseに追いついていることは求めません。ブランチの先頭を単独でビルドしてテストするには、`gh workflow run test.yml --ref next`のように「Run workflow」を使います。夜間のvalgrindの実行もこの形の実行で、`master`の`valgrind-nightly.yml`のスケジュールが、`master`と`next`で起動します。説明は[CIのvalgrind](#ciのvalgrind)にあります。ほかのワークフローは、それぞれの条件で動きます。`site`は`next`へのすべてのpushでデプロイします。`codeql`は、`src/`、`mrbgems/`、ワークフロー、CodeQLの設定を変える`master`と`next`へのpushを検査します。説明は[CodeQL](#codeql)にあります。`examples`と`zizmor`はPRと「Run workflow」のときに動き、pushでは動きません。`public-text`は、readyのすべてのPRと、そのタイトルか本文を編集したときに動きます。説明は[公開する文の検査](#公開する文の検査)にあります。`nginx-tests`は「Run workflow」のときにだけ動き、`master`の`nginx-tests-nightly.yml`が毎晩`next`で起動します。説明は[CIで実行するnginx-tests](#ciで実行するnginx-tests)にあります。GitHubは`master`のワークフローのファイルからしかスケジュールを動かさないので、`image-rebuilds`も`master`から、毎日03:47 UTC(日本時間12:47)と「Run workflow」で動きます。`next`にある同じファイルは、スケジュールでは動きません。このワークフローは、最新のv3系のタグと、プレリリースではない最新のv3系のタグのイメージのうち、ベースの公式nginxイメージが変わったものについて、そのタグで`images.yml`を始めます。v2系については何もしません。説明は[docs/releases/README.md](../releases/README.md#イメージの作り直し)の「イメージの作り直し」にあります。`master`の`proposals.yml`のスケジュールは、毎週月曜日に`next`のプロポーザルを報告します。説明は[プロポーザルの点検](#プロポーザルの点検)にあります。
 
 `build`、`soak`、`perf`、`files`がスキップされたとき、`ci-ok`がそれを成功と数えるのは、`changes`が成功し、その実行にそのジョブは要らないと判定した場合だけです。`perf`はプルリクエストでだけ動くので、`build`が`none`の実行と、プルリクエストではない実行が、これに当たります。`perf`が始まっても、比べるファイルが無いとき、つまり`perf`が`false`でラベル`perf`も無いときは、測らずに成功します。`changes`の失敗のような別の理由でスキップされたジョブがあると、`ci-ok`は失敗します。必要なジョブが成功しなかったときも失敗します。変更したファイルに対して不要なジョブをスキップしたPRは、その実行によって「Review and merge」の条件2を満たします。
 
@@ -383,6 +383,17 @@ $ NGINX_RUNNER="valgrind --error-exitcode=99 --leak-check=full --show-leak-kinds
 $ grep 'ERROR SUMMARY' build/valgrind/valgrind.*.log
 ```
 
+`test.sh`は、実行時のシンボルの上限を8192にしてmrubyをビルドします。`NGX_MRUBY_SYMBOL_MAX`が`build_config.rb`の`MRB_SYMBOL_MAX`を決めます。ほかのビルドは65536のままで、`test/nginx-tests/run.sh`、ソーク、性能の比較もそうです。上限まで作るのは`test/t/cases/core_ext.rb`です。既定の65536では8倍のシンボルが要り、mrubyは、シンボルが多いほど新しいシンボル1つに時間がかかるので、valgrindの下ではスイートのうち800秒を占めていました。自分で値を指定すると、その値を使います。上限に届かない値では、このケースが失敗します。この値だけを変えても、ビルド済みのmrubyは作り直されないので、先に`mruby/build`を消してください。消さない場合も、上限に届かないまま通ることはなく、ケースが失敗します。
+
+`TEST_SH_PART=K/N`は、スイートの一部を実行します。`1 <= K <= N`です。1番目は`test/t/ngx_mruby.rb`を実行し、K番目は、ケースのファイルをN組に分けたK番目の組を実行します。N個を合わせると、この変数の無い`test.sh`と同じものを実行し、どのケースもちょうど1つの組に入ります。CIは、valgrindの下のセルで使います([CIのvalgrind](#ciのvalgrind))。
+
+```console
+$ TEST_SH_PART=1/2 sh test.sh
+$ TEST_SH_PART=2/2 sh test.sh
+```
+
+`test/t/cases/_part.rb`は、ケースの重さ(valgrindの下でかかる秒数)で組を分け、組の時間がほぼ同じになるようにします。表には10秒以上かかるケースを書き、ほかのケースは5秒として数えます。CIの組の時間の差が大きくなったら、重さを直してください。新しいケースに行を足す必要はありません。`sh test/ci/part_test.sh`は、どのケースもちょうど1つの組に入ることと、`K/N`でない値で止まることを確かめます。
+
 ### nginxがlistenするまで待つ
 
 `test.sh`は、テストのnginxを`$NGINX_RUNNER build/nginx/sbin/nginx &`でバックグラウンドで起動します。そして、nginxがTCPの接続を受け付けるようになってから、最初のリクエストを送ります。そのために、`test.sh`は`test/t/cases/_wait_for_listen.rb`をCRubyで2回実行します。
@@ -589,8 +600,8 @@ docker run --rm -v "$D:$D" -w "$D" ubuntu:22.04 sh -c 'apt-get -qq update && DEB
 
 `.github/workflows/test.yml`の`build`のマトリクスは、各セルで`test.sh`を実行します。どのセルがvalgrindの下でnginxを動かすかは、実行の種類によって違います。
 
-- `build`マトリクスを実行する場合、全セルを動かす場合も標準の4セルだけの場合も、1つのセルがvalgrindの下でnginxを動かします。[実行するジョブの選択](#実行するジョブの選択)を参照してください。そのセルは、ngx_mrubyを静的なモジュールとして組み込んだnginx 1.31.11を、`--with-openssl-src`なしでビルドします。全マトリクスでは、このセルのジョブの名前は`build (1.31.11)`です。マトリクスは、このセルに`VALGRIND_ON_EVERY_RUN`を与えます。sanitizerを使わないほかのセルは、`NGINX_RUNNER=exec`でnginxを直接動かします。sanitizerのセルは、AddressSanitizerとUndefinedBehaviorSanitizerを付けてビルドしたnginxを動かします。説明は次の節にあります。
-- `test.yml`を入力`valgrind`を付けて手動で実行すると、sanitizerのセルを除くすべてのセルが、valgrindでnginxを動かします。
+- `build`マトリクスを実行する場合、全セルを動かす場合も標準の4セルだけの場合も、1つのセルがvalgrindの下でnginxを動かします。[実行するジョブの選択](#実行するジョブの選択)を参照してください。そのセルは、ngx_mrubyを静的なモジュールとして組み込んだnginx 1.31.11を、`--with-openssl-src`なしでビルドします。マトリクスは、このセルに`VALGRIND_ON_EVERY_RUN`を与えます。このセルは、`build (1.31.11, valgrind, 1/2)`と`build (1.31.11, valgrind, 2/2)`の2つのジョブで実行します。マトリクスがそれぞれに`TEST_SH_PART`を与え、2つを合わせてスイートの全体を流します([テストを実行する](#テストを実行する))。各ジョブは自分のvalgrindのログを確かめ、`ci-ok`は両方を必要とします。sanitizerを使わないほかのセルは、`NGINX_RUNNER=exec`でnginxを直接動かします。sanitizerのセルは、AddressSanitizerとUndefinedBehaviorSanitizerを付けてビルドしたnginxを動かします。説明は次の節にあります。
+- `test.yml`を入力`valgrind`を付けて手動で実行すると、sanitizerのセルを除くすべてのセルが、valgrindでnginxを動かします。そのどれも、上と同じように2つのジョブで実行します。どのセルも同じスイートを流すので、分けないセルは、PRのセルと同じようにジョブの上限に近づくからです。sanitizerのセルは1つのジョブのままです。
 
   ```console
   $ gh workflow run test.yml --ref next -f valgrind=true
@@ -598,7 +609,7 @@ docker run --rm -v "$D:$D" -w "$D" ubuntu:22.04 sh -c 'apt-get -qq update && DEB
 
 - 夜間の実行：`.github/workflows/valgrind-nightly.yml`が毎日18:23 UTC、日本時間03:23に、上の項目の`valgrind`入力を付けた`test.yml`の実行を起動し、終了を待って、その実行が失敗したら失敗します。GitHubの定期実行はデフォルトブランチのファイルから動くため、#674で入った`master`のファイルが`master`と`next`の実行を起動します。PRでは起動しません。`test.yml`か`test/valgrind.supp`を変えるPRは、PR自身の実行で、valgrindのセルを1つ動かします。すべてのセルをvalgrindの下で動かすには、次の夜間の実行を待つか、そのブランチで`valgrind-nightly.yml`か、`valgrind`入力を付けた`test.yml`を「Run workflow」で実行します。この実行は必須チェックの`ci-ok`を出さず、ジョブの名前は`ci-ok (valgrind)`です。[実行するジョブの選択](#実行するジョブの選択)を参照してください。
 
-valgrindを使っても、セルの時間はあまり増えません。入力`valgrind`を付けた実行[40824932917](https://github.com/matsumotory/ngx_mruby/actions/runs/40824932917)では、valgrindの下の16のセルで、`test.sh`のうちnginxの起動から`test.sh ... successful`までの部分に、67から94秒かかりました。同じコミットのプルリクエストの実行[40824899601](https://github.com/matsumotory/ngx_mruby/actions/runs/40824899601)では、nginxを直接動かした15のセルで57から75秒でした。どちらも2026年10月29日の実行です。1つのセルは全体で4から13分かかり、その大部分はOpenSSL、mruby、nginxのビルドの時間です。
+valgrindの下のセルの時間は、ほとんどがスイートの時間です。2026年12月23日の実行[51270130107](https://github.com/matsumotory/ngx_mruby/actions/runs/51270130107)では、valgrindのセルが、`timeout-minutes`の60分のうち59分51秒かかり、そのうち54分がケースのファイルでした。そのため、このセルは2つのジョブで実行します。
 
 valgrindの下のセルは、次のオプションでnginxを動かします。
 
@@ -672,12 +683,48 @@ Linuxのコマンドの最後の行は、CIのそのセルにあるステップ�
 
 ## nginx自身のテストスイートnginx-tests
 
-`sh test/nginx-tests/run.sh`は、nginx自身のテストスイートである[nginx-tests](https://github.com/nginx/nginx-tests)を`prove`で実行し、結果を比べます。実行の対象は、`nginx_version`が指定するバージョンのnginxを、次の2とおりの方法でビルドしたものです。
+`sh test/nginx-tests/run.sh`は、nginx自身のテストスイートである[nginx-tests](https://github.com/nginx/nginx-tests)を、`prove`で3回実行し、結果を比べます。nginxのバージョンは、`nginx_version`が指定するものです。
 
-- ngx_mrubyを入れたnginx：`test.sh`が`TEST_SH_SKIP_TESTS=1`でビルドします。静的なモジュールで、`test.sh`のconfigureのオプションと`-DMRB_GC_STRESS`を使い、`build/nginx`にインストールします。`test.sh`のオプションは[テストを実行する](#テストを実行する)にあります。`TEST_SH_SKIP_TESTS=1`を付けると、`test.sh`はインストールの後で止まります。テストの設定を書かず、nginxをkillせず、nginxを起動もしません。`run.sh`は`BUILD_DYNAMIC_MODULE`をunsetします。この変数があると、`test.sh`は代わりに`build_dynamic/`へビルドするからです。
-- ngx_mrubyを入れないnginx：同じnginxのソースを`build_nginxtests/plain/src`にコピーし、`test.sh`がnginxに渡したオプションでconfigureします。そのオプションは、生成した`Makefile`の`NGX_CONFIG_OPT`です。ただし、`Makefile`が足す2つの`--add-module`のオプションは除きます。2つは、ngx_mrubyのオプションとngx_devel_kitのオプションです。サマリーにある`nginx -V`の`configure arguments`の行が、両方のビルドのオプションを示します。
+| 実行 | nginx | 比べる相手 | 違いが示すこと |
+|---|---|---|---|
+| `plain` | ngx_mrubyを入れない | | nginx自身か、スイートか、マシンの条件で失敗するもの |
+| `mruby` | ngx_mrubyを入れ、ngx_mrubyには何も設定しない | `plain` | どのディレクティブも使っていないのに、このモジュールがnginxを変えること |
+| `code` | `mruby`と同じバイナリ。スイートのすべての設定に、ngx_mrubyのハンドラとフィルタを加える | `mruby` | コードが変えていないレスポンスを、ハンドラかフィルタが変えること |
 
-テストファイルは、それぞれ自分のnginxの設定を書きます。mrubyのディレクティブを持つ設定はありません。ngx_mrubyを入れたビルドでは、nginxを起動するたびとリロードするたびに、ngx_mrubyの`mrb_state`ができます。nginxは、設定を読む間に、`http {}`ブロックと`stream {}`ブロックのそれぞれにこの`mrb_state`を作ります。`mrb_state`を作るのは`mrb_open`で、`MRB_GC_STRESS`の下で動きます。`mrb_open`は、mrubyのコアと同梱のgemに含まれるRubyのコードを実行します。ngx_mrubyは、post-read、server rewrite、rewrite、access、logのフェーズにハンドラを加えます。各HTTPリクエストは、そのうちリクエストが到達したフェーズのハンドラを通ります。`return`や`rewrite`は、後のフェーズより前にリクエストを終えることがあります。リクエストは、contentのフェーズのngx_mrubyのハンドラも通ります。ただし、locationが自分のcontentハンドラを持つときは通りません。`proxy_pass`などがそのようなハンドラで、nginxは、そのフェーズのハンドラの代わりにそれを実行します。コードを設定していないとき、これらのハンドラはdeclineします。各streamのセッションは、ngx_mrubyのaccessのフェーズのハンドラを通ります。ngx_mrubyのヘッダフィルタとボディフィルタは、ディレクティブが求めたときにだけ加わります。また、設定に書くハンドラ、フィルタ、initのコードは、1つも動きません。そのため、ngx_mrubyを入れると失敗し、入れないと通るテストファイルは、何も設定していなくてもこのモジュールがnginxの挙動を変えることを示しています。
+2つのバイナリは、同じソースから、同じオプションでビルドします。
+
+- `run.sh`は、最初に`test.sh`を`TEST_SH_SKIP_TESTS=1`で実行します。`test.sh`は、mrubyを`-DMRB_GC_STRESS`でビルドし、gemと、`test.sh`のnginxを`build/`にビルドして、インストールの後で止まります。`test.sh`のオプションは[テストを実行する](#テストを実行する)にあります。このとき`test.sh`は、テストの設定を書かず、nginxをkillせず、nginxを起動もしません。`run.sh`は`BUILD_DYNAMIC_MODULE`をunsetします。この変数があると、`test.sh`は代わりに`build_dynamic/`へビルドするからです。
+- 次に`run.sh`は、実行に使う2つのnginxを、`build_nginxtests/plain/src`と`build_nginxtests/mruby/src`にビルドします。`mruby`のngx_mrubyは静的なモジュールです。オプションは、`test.sh`がnginxに渡したもの(生成した`Makefile`の`NGX_CONFIG_OPT`)に、スイートのテストファイルが必要とし、`test.sh`がビルドしないモジュールを足したものです。足すモジュールは、`run.sh`の`NGINX_MODULES`にあります。mail、streamのSSLとprereadとrealipとGeoIPのモジュール、オプションのHTTPのモジュール(realip、sub、slice、gunzip、dav、mp4、XSLT、画像フィルタ、perlなど)です。モジュールが無いテストファイルはスキップになるので、これらを足さないと、スキップになったファイルは何も確かめません。サマリーにある`nginx -V`の`configure arguments`の行が、両方のオプションを示します。`nginx -V`の出力は、コンパイラとOpenSSLの行も含めて、ngx_mrubyの2つのモジュールの分だけが違ってかまいません。ほかに違いがあると、結果を比べません(ステータス2)。たとえば、もう一度使う出力のディレクトリの`plain/`が、別のコンパイラでビルドしたものである場合です。そのときは`plain/`を消してください。
+
+テストファイルは、それぞれ自分のnginxの設定を書きます。mrubyのディレクティブを持つ設定はありません。`mruby`の実行では、nginxを起動するたびとリロードするたびに、ngx_mrubyの`mrb_state`ができます。nginxは、設定を読む間に、`http {}`ブロックと`stream {}`ブロックのそれぞれにこの`mrb_state`を作ります。`mrb_state`を作るのは`mrb_open`で、`MRB_GC_STRESS`の下で動きます。`mrb_open`は、mrubyのコアと同梱のgemに含まれるRubyのコードを実行します。各streamのセッションは、ngx_mrubyのaccessのフェーズのハンドラを通りますが、動かすコードはありません。HTTPのフェーズのハンドラとフィルタは、ディレクティブが求めたときにだけnginxに加わります。`src/http/ngx_http_mruby_module.c`の`ngx_http_mruby_handler_init`がフェーズのハンドラを、`ngx_http_mruby_init`がフィルタを加えます。そのため、この実行では、どのリクエストもこれらを通りません。これらを確かめるのが`code`の実行です。
+
+### 3回目の実行のコード
+
+`run.sh`は、`test/nginx-tests/code/http.conf`をスイートのすべての`http {}`ブロックに、`stream.conf`をすべての`stream {}`ブロックに入れます。入れるには、nginx-testsの変数`TEST_NGINX_GLOBALS_HTTP`と`TEST_NGINX_GLOBALS_STREAM`を使います。`http {}`ブロックのディレクティブは、テストファイルのすべてのserverとlocationで有効です。コードは、すべてのリクエストとセッションで動き、スクリプトがよく読むものを読みますが、何も変えません。そのため、コードの無い実行との違いは、どれも原因を調べる必要があります。
+
+| ディレクティブ | コードが読むもの | 結果 |
+|---|---|---|
+| `mruby_init_worker_code`、`mruby_exit_worker_code`と、streamの同じもの | モジュールの名前。exitのコードは、各ブロックが動いた回数を書く | |
+| `mruby_post_read_handler_code` | リクエストライン、ヘッダ1つ | `Nginx::DECLINED` |
+| `mruby_server_rewrite_handler_code` | URI、引数、リクエストのすべてのヘッダ | 無し |
+| `mruby_rewrite_handler_code` | URI、ファイル名、ドキュメントルート、変数1つ | 無し |
+| `mruby_access_handler_code` | URI、`Authorization`、`$remote_addr` | `Nginx::DECLINED` |
+| `mruby_content_handler_code` | URI、Content-Type | `Nginx::DECLINED` |
+| `mruby_output_header_filter_code` | URI、レスポンスのすべてのヘッダ、`$status` | |
+| `mruby_output_event_filter_code` | イベント。スイートにはイベントストリームが無いので、このフィルタは各レスポンスを見るだけ | |
+| `mruby_output_body_reader_code` | ボディの全体、そのサイズとContent-Encoding | |
+| `mruby_log_handler_code` | URI、`$status`、`$request_time`、`$body_bytes_sent` | |
+| `mruby_stream_code` | クライアントのアドレス、セッションのステータス | 無し |
+
+3つのハンドラが`Nginx::DECLINED`を返すのは、その結果がリクエストの扱いを決めるからです。結果が無いと、contentハンドラは空のボディで応答し、post-readハンドラとaccessハンドラは`Nginx::OK`のときと同じように進みます。`Nginx::OK`は、post-readハンドラではそのフェーズを終わらせ、accessハンドラでは`satisfy any`のときにリクエストを許可します([Nginx.return](../../class_and_method/README.md#nginxreturnnginx_status_code))。rewriteハンドラとserver rewriteハンドラは、結果が無くても次へ進みます。
+
+次のものは、それぞれの理由でコードに入れていません。
+
+- ボディフィルタ(`mruby_output_body_filter`)。設計として、ボディの全体がそろうまで、レスポンスのヘッダを送りません。スイートには、レスポンスが分かれて届く場合のファイルが多くあります。そのため多くのファイルで違いが出て、不具合と設計による違いを、比べた結果からは見分けられません
+- 待つコード(`Nginx::Async`)。スイートが時間を測るリクエストに、時間を足します。また、待っているstreamのハンドラは、設計として、その間に届いたデータグラムを捨てます
+- `mruby_set`と、SSLハンドシェイクのハンドラ。`mruby_set`は、設定が名前を付けた変数に値を入れます。SSLハンドシェイクのハンドラは、`server {}`の証明書を選びます。どちらも、`http {}`ブロックに書いても、テストファイルのserverでは有効になりません
+
+コードを入れると失敗し、入れないと失敗しないファイルは、`test/nginx-tests/code/known.txt`に、失敗したサブテストと理由がそのとおりに書いてあるものを除いて、`run.sh`を失敗させます。理由は、設計による違いを示す「by design」か、不具合を示す「defect」です。「by design」には、その動作を説明している`docs/`の場所を、「defect」には、その不具合を扱う[HANDOFF.md](../../HANDOFF.md)のキューの項目を書きます。書いてあるファイルでほかのサブテストが失敗したときも、そのファイルが通ったときも、`run.sh`は失敗します。そのため、この一覧は、書いてあること以外を隠さず、理由が無くなった後に残ることもありません。書いてある不具合を直す変更は、その行も消します。`summary.md`は、一覧のファイルを理由とともに示します。
 
 ### 固定したnginx-testsのコミット
 
@@ -685,81 +732,107 @@ nginx-testsには、リリースもタグもありません。`run.sh`は、`NGI
 
 ### nginx-testsを実行する
 
-PRの作者は、変更がnginxのバイナリの入力、`test.sh`、`test/nginx-tests/`のどれかを変えるとき、PRをreadyにする前に`run.sh`を流します。nginxのバイナリの入力を変える変更は、`sh test/ci/changes.sh BASE HEAD`が`code`を`true`にする変更です。作者は、`summary.md`の件数と終了ステータスを、PRの本文の「How was this tested」に引用します。この決まりは、[AGENTS.md](../../../AGENTS.md)の「Build and test」にあります。ngx_mrubyを入れると失敗し、入れないと失敗しないテストファイルがあると、`run.sh`は失敗します。そのときは、作者が変更を直します。PRのCIでは、nginx-testsは動きません。
+PRの作者は、変更がnginxのバイナリの入力、`test.sh`、`test/nginx-tests/`のどれかを変えるとき、PRをreadyにする前に`run.sh`を流します。nginxのバイナリの入力を変える変更は、`sh test/ci/changes.sh BASE HEAD`が`code`を`true`にする変更です。作者は、`summary.md`の件数と終了ステータスを、PRの本文の「How was this tested」に引用します。この決まりは、[AGENTS.md](../../../AGENTS.md)の「Build and test」にあります。調べる必要のある違いがあると、`run.sh`は失敗します。たとえば、ngx_mrubyを入れたときだけ、またはコードを入れたときだけ失敗するテストファイルです。そのときは、作者が変更を直します。PRのCIでは、nginx-testsは動きません。
 
-`run.sh`には、Linuxと、root以外のユーザーと、`test.sh`が必要とするものが要ります。root以外のユーザーが要る理由は2つあります。テストファイルは、そのユーザーだけが読めるディレクトリに設定を書きます。また、rootが起動したnginxは、ワーカーを`nobody`で動かします。テストファイルが必要とするperlのモジュールやプログラムが無いとき、そのテストファイルは失敗でなくスキップになります。Ubuntu 22.04では、ジョブは次のものをインストールします。
+`run.sh`には、Linuxと、root以外のユーザーと、`test.sh`が必要とするものが要ります。root以外のユーザーが要る理由は2つあります。テストファイルは、そのユーザーだけが読めるディレクトリに設定を書きます。また、rootが起動したnginxは、ワーカーを`nobody`で動かします。
+
+パッケージの一覧は、Ubuntu 22.04のものが`test/nginx-tests/packages.txt`にあります。ビルドのパッケージと、テストファイルが使うperlのモジュールとプログラムです。perlのモジュールやプログラムが無いと、それを使うテストファイルは、失敗でなくスキップになります。`NGINX_MODULES`のライブラリが無いと、ビルドが止まります。ただし、GeoIPのライブラリは、2つのうち1つがあればnginxがビルドできます。たとえばlibmaxminddbが無いと、`geoip2.t`と`stream_geoip2.t`がスキップになります。スキップになったファイルは何も確かめません。そこで、`test/nginx-tests/skips.txt`に書いてないスキップは、調べる必要のある違いとして数えます。数え方は下にあります。パッケージが足りないときは、これでわかります。
 
 ```console
-$ sudo apt-get install rake bison git gperf zlib1g-dev libpcre3-dev libssl-dev ruby \
-    libio-socket-ssl-perl libnet-ssleay-perl libfcgi-perl libscgi-perl \
-    libcache-memcached-perl libcache-memcached-fast-perl libprotocol-websocket-perl memcached
+$ sudo apt-get install --no-install-recommends $(cat test/nginx-tests/packages.txt)
 $ sh test/nginx-tests/self-test.sh
 $ sh test/nginx-tests/run.sh
 ```
 
-macOSでは、イメージ`ubuntu:22.04`のLinuxのコンテナで実行します。ツリーのコピーを、同じパスにマウントします。次のコマンドは、上のパッケージをインストールし、root以外のユーザーで`run.sh`を実行します。
+macOSでは、イメージ`ubuntu:22.04`のLinuxのコンテナで実行します。ツリーのコピーを、同じパスにマウントします。次のコマンドは、パッケージをインストールし、root以外のユーザーで`run.sh`を実行します。
 
 ```sh
 D=$HOME/ngx_mruby-nginx-tests   # any directory outside the checkout
 rm -rf "$D" && mkdir -p "$D" && git archive HEAD | tar -x -C "$D"
-docker run --rm -v "$D:$D" -w "$D" ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y build-essential perl rake ruby bison git gperf wget ca-certificates openssl zlib1g-dev libpcre3-dev libssl-dev libio-socket-ssl-perl libnet-ssleay-perl libfcgi-perl libscgi-perl libcache-memcached-perl libcache-memcached-fast-perl libprotocol-websocket-perl memcached >/dev/null && useradd -m nt && chown -R nt "$PWD" && su nt -c "NGX_MRUBY_COMMIT='"$(git rev-parse HEAD)"' sh test/nginx-tests/run.sh"'
+docker run --rm -v "$D:$D" -w "$D" ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive xargs -a test/nginx-tests/packages.txt apt-get -qq install -y --no-install-recommends >/dev/null && useradd -m nt && chown -R nt "$PWD" && su nt -c "NGX_MRUBY_COMMIT='"$(git rev-parse HEAD)"' sh test/nginx-tests/run.sh"'
 ```
 
-2026年11月27日に、arm64のMacのDocker Desktopでこのコマンドを流すと、約6分かかりました。コンテナのCPUは11で、イメージは取得済みでした。内訳は、パッケージのインストールが30秒、`run.sh`が5分13秒です。`run.sh`は、ngx_mrubyを入れたnginxと入れないnginxをビルドし、それぞれで`prove`を実行します。ngx_mrubyを入れたnginxのビルドでは、mrubyとgemも最初からビルドします。同じコピーで2回目に流すと、nginxのバージョンとconfigureのオプションが同じ間は、ngx_mrubyを入れないビルドを再利用します(`build_nginxtests/plain/build_stamp`)。1つのチェックアウトでは、`run.sh`と`test.sh`が同じ`build/`にビルドするので、2つを同時に流さないでください。
+最初の実行では、mrubyをビルドし、nginxを3回ビルドします。CIのランナーでは、`run.sh`に6分56秒から7分35秒かかりました。同じコピーで2回目からは、mrubyと、ngx_mrubyを入れないビルドを再利用します。後者を再利用するのは、nginxのバージョンとオプションが同じ間です(`build_nginxtests/plain/build_stamp`)。ngx_mrubyを入れたnginxは、毎回ビルドします。1つのチェックアウトでは、`run.sh`と`test.sh`が同じ`build/`にビルドするので、2つを同時に流さないでください。
 
-テストファイルは、8000から8999のポートのうち自分がロックしたポートで、nginxを起動します。そのため、テストファイルは並列に動きます。並列の数は`NGINX_TESTS_JOBS`で決まり、デフォルトはCPUの数です。テストファイルは`test.sh`のポートを使いません。また、`test.sh`が止めるのは、自分が起動したnginxだけです。詳しい説明は上の「nginxを止める」にあります。
+テストファイルは、8000から8999のポートのうち自分がロックしたポートで、nginxを起動します。そのため、テストファイルは並列に動きます。並列の数のデフォルトは、`run.sh`が使えるCPUの数の3倍で、最大は12です。CPUの上限があるコンテナでは、その上限で数えます。CPUの数より多く動かすのは、テストファイルが、計算する時間より待つ時間のほうが長いからです。`NGINX_TESTS_JOBS`で、ほかの数を指定できます。`http_listen.t`は、ほかのファイルより先に動きます(`test/nginx-tests/rules.yml`)。このファイルにはポート8182と8183が要ります。並んで動くファイルがこのポートを使っていると、`http_listen.t`は自分をスキップします。テストファイルは`test.sh`のポートを使いません。また、`test.sh`が止めるのは、自分が起動したnginxだけです。詳しい説明は上の「nginxを止める」にあります。
 
-環境変数は次のとおりです。`NGINX_TESTS_OUT`は出力のディレクトリで、デフォルトは`build_nginxtests`です。`NGINX_TESTS_SRC`は、固定したコミットのnginx-testsのチェックアウトです。指定すると、`run.sh`はfetchの代わりにそれを使います。たとえば、github.comに接続できないときに使います。`NGINX_TESTS_JOBS`は並列の数です。`NGINX_TESTS_FILES`は、すべてのテストファイルの代わりに実行するテストファイルで、たとえば`NGINX_TESTS_FILES='access.t proxy.t'`と指定します。`NGX_MRUBY_COMMIT`は、サマリーに書くngx_mrubyのコミットです。デフォルトは、GitHub Actionsでは`GITHUB_SHA`で、それ以外ではチェックアウトの`HEAD`です。`run.sh`に足した引数は`test.sh`に渡り、そこから`./configure`に渡ります。nginx-tests自身の変数も使えます。失敗したファイルのエラーログを読むには、そのファイルだけを、`TEST_NGINX_LEAVE=1`か`TEST_NGINX_CATLOG=1`を付けて実行し直してください。`TEST_NGINX_LEAVE=1`は一時ディレクトリを残し、`TEST_NGINX_CATLOG=1`はログの内容を出力します。
+3つの実行は、1つずつ順に行います。2つか3つを同時に行うと短い時間で終わりましたが、時間を測るテストファイルがときどき失敗しました。同じマシンでほかのプログラムが動いているときも、同じことが起きます。スイートがnginxの起動を待つのは5秒までなので、どのファイルも失敗することがあります。そこで`run.sh`は、2つの実行で結果が違ったファイルを、両方の実行でもう一度、1つずつ動かします。もう一度動かしても違うファイルは、調べる必要のある違いです。比べる側の実行で、もう一度動かしたときにスキップになったファイルも、動き直していないので、同じように数えます。違わなかったファイルは、そのようには数えません。ただし、不具合がときどきしか現れないこともあるので、`summary.md`に2回の結果とともに示し、CIでは警告を出します。1つの比較で違ったファイルが10を超えるときは、どのファイルも繰り返さず、すべてを調べる必要のある違いとして数えます。
+
+環境変数は次のとおりです。`NGINX_TESTS_OUT`は出力のディレクトリで、デフォルトは`build_nginxtests`です。`NGINX_TESTS_SRC`は、固定したコミットのnginx-testsのチェックアウトで、変更の無いものです。指定すると、`run.sh`はfetchの代わりにそれを使います。たとえば、github.comに接続できないときに使います。`NGINX_TESTS_JOBS`は並列の数です。`NGINX_TESTS_FILES`は、すべてのテストファイルの代わりに実行するテストファイルで、たとえば`NGINX_TESTS_FILES='access.t proxy.t'`と指定します。`NGX_MRUBY_COMMIT`は、サマリーに書くngx_mrubyのコミットです。デフォルトは、GitHub Actionsでは`GITHUB_SHA`で、それ以外ではチェックアウトの`HEAD`です。`run.sh`に足した引数は`test.sh`に渡り、そこから`./configure`に渡ります。nginx-tests自身の変数も使えます。失敗したファイルのエラーログを読むには、そのファイルだけを、`TEST_NGINX_LEAVE=1`か`TEST_NGINX_CATLOG=1`を付けて実行し直してください。`TEST_NGINX_LEAVE=1`は一時ディレクトリを残し、`TEST_NGINX_CATLOG=1`はログの内容を出力します。
 
 `run.sh`は、次のファイルを`build_nginxtests/`に出力します。
 
 | ファイル | 内容 |
 |---|---|
-| `summary.md` | 両方のビルドの件数、ビルドごとの失敗したファイル、スキップの理由、両方のビルドのconfigureの引数 |
-| `only-mruby.txt`, `both.txt`, `only-plain.txt` | 失敗したテストファイルの一覧。順に、ngx_mrubyを入れたビルドでだけ失敗したもの、両方のビルドで失敗したもの、ngx_mrubyを入れないビルドでだけ失敗したもの |
-| `mruby/`, `plain/` | ビルドごとの`prove.log`、`results.tsv`、`nginx-V.txt`。`prove.log`は`prove`の出力。`results.tsv`はテストファイルごとに1つのレコードを持ち、レコードはファイル、`passed`か`failed`か`skipped`、スキップの理由か失敗したサブテストの3つから成る |
+| `summary.md` | 3つの実行の件数、調べる必要のある違い(「Findings」)、一度だけ違ったファイル、`known.txt`のとおりに失敗したファイル、そのほかの失敗したファイル、1つの実行がほかの実行より多く出したnginxのメッセージ、コードの各ブロックが動いた回数、スキップの理由、両方のビルドのconfigureの引数 |
+| `only-mruby.txt`, `both.txt`, `only-plain.txt` | 失敗したテストファイルの一覧。順に、ngx_mrubyを入れたときだけ失敗したもの、入れても入れなくても失敗したもの、入れないときだけ失敗したもの |
+| `only-code.txt`, `known-code.txt` | コードを入れたときだけ失敗したテストファイルの一覧。順に、調べる必要のあるものと、`known.txt`に書いてあるもの |
+| `once-mruby.txt`, `once-code.txt` | ngx_mrubyを入れたとき、またはコードを入れたときに違い、もう一度動かすと違わなかったテストファイルの一覧 |
+| `plain/`, `mruby/`, `code/` | 実行ごとの`prove.log`、`tap/`、`results.tsv`、`nginx-V.txt`。`prove.log`は`prove`の出力。`tap/`は各テストファイルが`prove`に渡した出力。`results.tsv`はテストファイルごとに1つのレコードを持ち、レコードはファイル、`passed`か`failed`か`skipped`、スキップの理由か失敗したサブテストの3つから成る。`code/`には`ran.tsv`もあり、各ワーカーが終了するときに書いた回数が入る |
+| `repeat/` | もう一度動かしたファイルの名前(`mruby.txt`、`code.txt`)と、比べた2つの実行の同じ出力。たとえば`mruby/mruby/`と`mruby/plain/` |
 
-`test/nginx-tests/results.pl`は`prove.log`を読みます。proveの「Test Summary Report」にあるファイルのエントリーに、失敗したサブテスト、0以外のwait status、パースのエラーのどれかがあると、そのファイルは失敗です。パースのエラーは、planが無いか、planが間違っている場合です。エントリーにあるのが、通ったTODOのサブテストだけなら、そのファイルは通ったことになります。ログがproveの完全な実行でないとき、`results.pl`は止まります。`test/nginx-tests/compare.pl`は、一覧とサマリーを書きます。`sh test/nginx-tests/self-test.sh`は、この2つのスクリプトを、`test/nginx-tests/self-test/`にある小さなテストファイルの`prove`の出力で確かめます。これらのテストファイルは、わざと通るか、失敗するか、スキップするか、planを壊します。その動きは2つのビルドで違い、組み合わせは、`self-test.sh`の先頭のテーブルに書いてあります。
+前の実行の`summary.md`と一覧があるとき、`run.sh`は、最初にその中身を`No results`で始まる文に書き換えます。途中で止まった実行の結果として、前の実行の結果を読まないようにするためです。
 
-両方のビルドをテストし、その結果を読めて、ngx_mrubyを入れたビルドでだけ失敗するテストファイルが無いとき、`run.sh`は0で終わります。両方のビルドで失敗するファイルがあっても、0のままです。ngx_mrubyを入れると失敗し、入れないと失敗しないテストファイルがあるとき、`run.sh`は上の出力をすべて書いた後に、そのファイルの名前を出力し、1で終わります。同じ名前は`only-mruby.txt`にも書きます。入れない側で通るファイルも、スキップになるファイルも、これに当たります。`compare.pl`が結果を比べられないとき、`run.sh`は2で終わります。比べられないのは、結果のファイルが無いときと、2つのビルドが違うテストファイルを実行したときです。比べる前に止まったときは、`run.sh`は3で終わります。止まるのは、ほかのディレクトリかrootで実行したとき、スイートがほかのコミットにあるとき、fetchか、どちらかのnginxのビルドが失敗したとき、ログが`prove`の実行を最後まで記録していないときです。0、1、2は`compare.pl`の終了ステータスで、`run.sh`はそれをそのまま返します。セルフテストは、`compare.pl`の0、1、2と、チェックアウトの外で実行した`run.sh`の3を確かめます。1の確認には、ngx_mrubyを入れないと通るファイルと、入れないとスキップになるファイルの両方を使います。
+`test/nginx-tests/results.pl`は`prove.log`を読みます。proveの「Test Summary Report」にあるファイルのエントリーに、失敗したサブテスト、0以外のwait status、パースのエラーのどれかがあると、そのファイルは失敗です。パースのエラーは、planが無いか、planが間違っている場合です。エントリーにあるのが、通ったTODOのサブテストだけなら、そのファイルは通ったことになります。ログがproveの完全な実行でないとき、`results.pl`は止まります。`test/nginx-tests/compare.pl`は、3つの実行を比べて、一覧とサマリーを書きます。次のものを、調べる必要のある違いとして数えます。
+
+- 比べる相手の実行と結果が違い、もう一度動かしても違うテストファイル。違うとは、次のどれかです
+  - 失敗し、相手の実行では失敗していない
+  - どちらの実行でも失敗し、相手の実行には無い失敗がある。失敗したサブテストと、ファイルの終わり方(planの間違い、シグナル、違う終了ステータス)を比べる
+  - スキップになり、相手の実行ではスキップになっていない。nginxが起動しなかったか、ファイルが必要とするものがマシンに無かったことを示す。たとえば、`http_listen.t`のポート
+  - `known.txt`に書いてあり、そのとおりに失敗しなかった
+- シグナルで終わったnginxのプロセスで、その数が、比べる相手の実行より多いもの。アラートが出ることを前提にしていて通るテストファイルでも、もう一度動かしたときに起きなくても、数えます。数はログごとに比べます。アラートを前提にするファイルのアラートは、各テストファイルの`tap/`にあり、ほかのファイルのアラートは、まとめて`prove.log`にあります
+- ngx_mrubyを入れても入れなくてもスキップになるテストファイルで、そのファイルが出力する理由とともに`skips.txt`に書いてないもの
+- コードのブロックが出した例外
+- スイートの全体を実行したときは、一度も動かなかったコードのブロックと、`known.txt`にあってスイートに無いファイル
+
+次の2つは、終了ステータスを変えません。
+
+- nginxのマスタープロセスが、終了するときにシグナルかエラーで終わること。たとえば、ngx_mrubyが`mrb_state`を閉じている間に起きる場合です。nginx-testsは、nginxの終了ステータスを見ません。ngx_mrubyのスイートは、自分でnginxを起動するケースで、これを確かめます(たとえば、`test/t/cases/workers.rb`の`master exited 0`)。ここでメモリへの誤ったアクセスがあると、AddressSanitizerとvalgrindの下で実行したスイートがレポートします
+- ngx_mrubyを入れたnginxが、入れないnginxの出さないメッセージを出すこと。`summary.md`がこのようなメッセージを示します。テストファイルのエラーログは、上のシグナルを除いて、比べません
+
+`sh test/nginx-tests/self-test.sh`は、nginxを使わずにスクリプトを確かめます。`results.pl`と`compare.pl`は、`test/nginx-tests/self-test/`にある小さなテストファイルの`prove`の出力で確かめます。これらのテストファイルは、わざと通るか、失敗するか、スキップするか、planを壊します。その動きは3つの実行で違い、組み合わせは、`self-test.sh`の先頭のテーブルに書いてあります。`run.sh`は、代わりの小さなスイートで動かして、テストファイルの順番と、繰り返しと、終了ステータスを確かめます。
+
+`run.sh`の終了ステータスは次のとおりです。
+
+| ステータス | 意味 |
+|---|---|
+| 0 | 3つの実行を行って比べ、調べる必要のある違いが無い。すべての実行で失敗するファイル、`known.txt`のとおりに失敗したファイル、一度だけ違ったファイルがあっても、0のまま |
+| 1 | 調べる必要のある違いがある。上の出力をすべて書き、違いを出力する |
+| 2 | `compare.pl`が比べられない。結果のファイルが無いか空、実行ごとにテストファイルが違う、2つのnginxの違いがngx_mrubyだけでない、`known.txt`か`skips.txt`の書き方が違う、スイートの全体を実行してもコードが一度も動かなかった、のどれか |
+| 3 | 比べる前に`run.sh`が止まった。ほかのディレクトリかrootで実行した、スイートがほかのコミットにあるか変更されている、fetchかビルドが失敗した、ログが`prove`の実行を最後まで記録していない、のどれか |
+
+セルフテストは、4つのステータスを確かめます。2と3は、テーブルにある原因ごとに確かめます。ただし、fetchの失敗は確かめません。最後まで記録していないログは、`results.pl`だけで確かめます。
 
 ### CIで実行するnginx-tests
 
-PRでは、nginx-testsは動きません。[nginx-testsを実行する](#nginx-testsを実行する)のとおり、PRの作者が手元で流します。CIに残すのは、`next`の先頭に対する夜間の実行です。`.github/workflows/nginx-tests.yml`は、「Run workflow」のときにだけ、`ubuntu-22.04`でセルフテストと`run.sh`を実行します(`gh workflow run nginx-tests.yml --ref next`)。GitHubがスケジュールを動かすのは、デフォルトのブランチである`master`のワークフローのファイルだけです。`master`にはこのワークフローのファイルが無いので、`master`の`.github/workflows/nginx-tests-nightly.yml`が、毎日19:23 UTC、日本時間04:23に、`next`でこのワークフローを起動し、終了を待ちます。その実行が失敗すると、`nginx-tests-nightly`のジョブも失敗します。`master`の`valgrind-nightly.yml`が`test.yml`の夜間の実行をdispatchするのと同じ形です([CIのvalgrind](#ciのvalgrind))。`nginx-tests-nightly`が失敗したときは、そのジョブのサマリーにある`nginx-tests.yml`の実行のリンクを開くと、結果があります。`nginx-tests.yml`のジョブのサマリーは`summary.md`です。ngx_mrubyを入れたビルドでだけ失敗するファイルには、errorのアノテーションが付きます。アーティファクト`nginx-tests`には、上の出力のうち、nginxのソースのコピーを除いたものが入ります。
+PRでは、nginx-testsは動きません。[nginx-testsを実行する](#nginx-testsを実行する)のとおり、PRの作者が手元で流します。CIに残すのは、`next`の先頭に対する夜間の実行です。`.github/workflows/nginx-tests.yml`は、「Run workflow」のときにだけ、`ubuntu-22.04`でセルフテストと`run.sh`を実行します(`gh workflow run nginx-tests.yml --ref next`)。GitHubがスケジュールを動かすのは、デフォルトのブランチである`master`のワークフローのファイルだけです。`master`にはこのワークフローのファイルが無いので、`master`の`.github/workflows/nginx-tests-nightly.yml`が、毎日19:23 UTC、日本時間04:23に、`next`でこのワークフローを起動し、終了を待ちます。その実行が失敗すると、`nginx-tests-nightly`のジョブも失敗します。`master`の`valgrind-nightly.yml`が`test.yml`の夜間の実行をdispatchするのと同じ形です([CIのvalgrind](#ciのvalgrind))。`nginx-tests-nightly`が失敗したときは、そのジョブのサマリーにある`nginx-tests.yml`の実行のリンクを開くと、結果があります。`nginx-tests.yml`のジョブのサマリーは`summary.md`です。調べる必要のある違いにはそれぞれerrorのアノテーションが、一度だけ違ったファイルにはそれぞれwarningのアノテーションが付きます。アーティファクト`nginx-tests`には、上の出力のうち、nginxのソースのコピーを除いたものが入ります。
 
-ジョブが失敗するのは、ngx_mrubyを入れたビルドでだけ失敗するテストファイルがあるときと、セルフテスト、ビルド、fetch、`prove`自身のどれかが失敗したときと、`summary.md`が無いときです。両方のビルドで失敗するファイルでは、ジョブは失敗しません。`ci-ok`はこのジョブを必要としません。詳しくは[必須のステータスチェック](#必須のステータスチェック)にあります。runnerでの実行は、2026年10月19日に約8分かかりました([nginx-testsの結果](#nginx-testsの結果))。readyのPRのCIの実行には、この実行は含まれません。
+ジョブが失敗するのは、調べる必要のある違いがあるときと、セルフテスト、ビルド、fetch、`prove`自身のどれかが失敗したときと、`summary.md`が無いときです。すべての実行で失敗するファイルでは、ジョブは失敗しません。`ci-ok`はこのジョブを必要としません。詳しくは[必須のステータスチェック](#必須のステータスチェック)にあります。readyのPRのCIの実行には、この実行は含まれません。
+
+ランナーでのジョブは、2026年12月23日の3回で、開始から終了まで7分38秒、7分56秒、9分19秒かかりました。内訳は、ビルドが2分21秒から2分45秒、スイートの3つの実行がそれぞれ90秒から101秒です。パッケージは23秒から28秒ですが、いちばん長いジョブでは1分33秒でした。2026年12月22日の夜間の実行は、`NGINX_MODULES`のモジュールを入れずにスイートを2回流して、9分4秒でした。並列に動くテストファイルが12でなく4で、1回に179秒かかっていました。
 
 ### nginx-testsの結果
 
-2026年10月19日に、2つのマシンで測りました。どちらのマシンでも、nginx-testsは`ec44bc80c4bf`で、nginx 1.31.6、gcc 11.4.0、OpenSSL 3.0.2、perl 5.34を使いました。
+nginx-testsは`ec44bc80c4bf`で、CIの`ubuntu-22.04`(x86_64)で、nginx 1.31.11、gcc 11.4.0、OpenSSL 3.0.2、perl 5.34を使って測りました。「前」は、`test.sh`のモジュールだけを入れ、コードを入れた実行が無かったときの結果です。「後」は、上の3つの実行の結果です。
 
-- CI：`ubuntu-22.04`で動いた[run 39241352263](https://github.com/matsumotory/ngx_mruby/actions/runs/39241352263)の`nginx-tests`ジョブです。x86_64で、テストファイルを4つずつ並列に実行しました。対象は、#602の`093e47d`を`7b5a0c4`の`next`へマージしたマージコミット`401cf56`です。
-- macOSの上の`ubuntu:22.04`のDockerのコンテナ：aarch64で、テストファイルを11ずつ並列に実行しました。コマンドは[nginx-testsを実行する](#nginx-testsを実行する)のもので、対象は`093e47d`です。
-
-| マシン | ビルド | テストファイル | 通った | 失敗した | スキップした | 実行したサブテスト |
+| | 実行 | テストファイル | 通った | 失敗した | スキップした | 実行したサブテスト |
 |---|---|---|---|---|---|---|
-| CI、x86_64 | ngx_mrubyを入れたnginx | 511 | 302 | 0 | 209 | 3994 |
-| CI、x86_64 | ngx_mrubyを入れないnginx | 511 | 302 | 0 | 209 | 3994 |
-| コンテナ、aarch64 | ngx_mrubyを入れたnginx | 511 | 301 | 0 | 210 | 3991 |
-| コンテナ、aarch64 | ngx_mrubyを入れないnginx | 511 | 301 | 0 | 210 | 3991 |
+| 前([run 51148933764](https://github.com/matsumotory/ngx_mruby/actions/runs/51148933764)、2026年12月22日) | ngx_mrubyを入れても入れなくても同じ | 511 | 353 | 1 | 157 | 5297 |
+| 後([run 51356631459](https://github.com/matsumotory/ngx_mruby/actions/runs/51356631459)、2026年12月23日) | `plain`と`mruby`。2つは同じ | 511 | 493 | 3 | 15 | 7513 |
+| | `code` | 511 | 487 | 9 | 15 | 7513 |
 
-- ngx_mrubyを入れると失敗し、入れないと通るテストファイルは、ngx_mrubyがnginxに入っているために失敗するファイルです。どちらのマシンでも、そのようなファイルはありませんでした。
-- ngx_mrubyを入れないnginxでも失敗するテストファイルも、どちらのマシンでもありませんでした。
+- ngx_mrubyを入れたときだけ失敗するテストファイルはありません。
+- 3つのファイルは、どの実行でも失敗します。つまり、ngx_mrubyを入れないnginxでも失敗します。`control_api.t`(サブテスト79)、`http_resolver.t`(11。「前」の1つの失敗もこれです)、`stream_ssl_preread_protocol.t`(5)です。ほかの2つは、前はスキップになっていました。固定したコミットは、nginx 1.31.11より古いものです。nginx-testsの`a4a6bbd1163e`(2026年12月22日)では、ngx_mrubyを入れないnginxで3つとも通ります。固定したコミットを動かす作業は、[HANDOFF.md](../../HANDOFF.md)のキューにあります。
+- 6つのファイルは、コードを入れたときだけ失敗します。失敗するサブテストは`known.txt`のとおりです。
 
-2つのマシンの結果は、`ssl_ktls.t`の1ファイルだけが違います。このファイルは、ランナーでは通り、コンテナではスキップになります。コンテナのカーネルにはkTLSが無く、スキップの理由は「no Linux KTLS」です。どちらのマシンでも、両方のビルドで同じファイルが、同じ理由でスキップになりました。ランナーでスキップになった209ファイルのうち189ファイルは、`test.sh`がビルドしないモジュールがnginxに無いために、スキップになりました。内訳は、`http_v2`が59ファイル、`stream_ssl`が25、`http_v3`が23、`mail`が16、`realip`が11、`sub`が9で、ほかの18のモジュールがそれぞれ1から6ファイルです。残りの20ファイルは、マシンかnginx-testsの条件で、スキップになりました。スキップになった条件は次のとおりです。
+  | ファイル | サブテスト | 原因 |
+  |---|---|---|
+  | `error_log.t`、`syslog.t` | 4、5、7と、48 | 設計による違い。ngx_mrubyは、ハンドラのコードを動かすときに`info`のレベルのメッセージを書く([Messages logged around the code of a handler](../../directives/README.md#messages-logged-around-the-code-of-a-handler))。これらのサブテストは、そのレベルのメッセージが決まった数であることを確かめる |
+  | `range.t`、`range_clearing.t`、`perl.t`、`image_filter.t` | 31から35、3、16、39 | ngx_mrubyの不具合。mrubyのヘッダフィルタがあると、その後に動くnginxのヘッダフィルタが返したステータスがクライアントに届かず、レスポンスが無いまま接続が閉じる。これらのファイルでは、rangeフィルタの416と、`Content-Length`が`image_filter_buffer`より大きい画像への画像フィルタの415。画像でないファイルへの415は、画像フィルタのボディフィルタが返すので、クライアントに届く。原因と必要な修正は、[HANDOFF.md](../../HANDOFF.md)のキューの「The status of a later header filter is lost」にある |
 
-- インストールしていないプログラムかperlのモジュール。`uwsgi`が4ファイルで、ほかに`GD`、`Win32API::File`、新しいバージョンの`IO::Socket::SSL`を要するファイルがあります
-- OpenSSL 3.5
-- root。3ファイルです
-- ワイルドカードのアドレス。2ファイルです
-- Windows。1ファイルです
-- nginx-testsが`TEST_NGINX_UNSAFE`のときだけ実行するか、まったく実行しない6ファイル。孤立したプロセスグループ、長いテスト、OpenSSLのエンジンかプロバイダの鍵を使うものです
-
-各実行のサマリーは、すべての理由をその件数とともに挙げます。ランナーでは、ジョブは約8分かかりました。2つのビルドに2分37秒、各ビルドの`prove`に2分37秒です。
-
-上のテーブルとスキップの内訳は、`test.sh`が`http_v2`と`http_v3`のモジュールをビルドする前に測ったものです。#871から、`test.sh`は両方をビルドします(上の「HTTP/2とHTTP/3」)。そのため、この2つのモジュールが無いことだけでスキップになっていたファイルも動きます。2026年11月26日に、`65e8331d2`をコンテナ(aarch64、OpenSSL 3.0.2)で流したときは、どちらのビルドも、511のテストファイルのうち353が通り(テーブルの301より52多い数です)、失敗は0、スキップは158で、サブテストは5294でした。HTTP/2とHTTP/3のファイル(`h2_*.t`、`h3_*.t`)では29が通り、23がスキップになりました。スキップの多くは`no cryptx available`で、HTTP/3のファイルが要るperlのモジュールのCryptXが無いためです。
-
-この結果が確かめるのは、ngx_mrubyが入っていて、ngx_mrubyに何も設定していないnginxです。次の2種類の実行を加えると、もっと広い範囲を確かめられます。どちらもまだ用意していません。1つは、スキップしたファイルが必要とするほかのモジュールを入れたビルドです。モジュールは、`--with-stream_ssl_module`、`--with-mail`と、上に挙げたほかのモジュールです。もう1つは、ngx_mrubyのハンドラかフィルタが、スイートのリクエストに対してRubyのコードを動かすテストの実行です。`docs/proposals/v3-plan.md`のPillar Eには、その手段として`TEST_NGINX_GLOBALS_HTTP`が書いてあります。`docs/HANDOFF.md`のキューには、両方が載っています。
+- コードのすべてのブロックが動き、例外はありませんでした。post-readハンドラが10088回、accessハンドラが6730回、contentハンドラが2493回、ヘッダフィルタが10455回、ボディリーダーが8880回、logハンドラが10314回、streamのハンドラが997回動きました。
+- 1つのメッセージが違います。`json_set.t`で、ngx_mrubyを入れたnginxは`could not build optimal variables_hash`という警告を出し、入れないnginxは出しません。ngx_mrubyは、[mruby_output_event_filter](../../directives/README.md#mruby_output_event_filter-and-mruby_output_event_filter_code)の5つの変数`$mruby_event_*`を、すべての`http {}`ブロックに加えます。このファイルは自分の変数が多いので、合わせると、ハッシュのデフォルトの大きさに収まりません。それでもnginxはハッシュを作り、このファイルは通ります。5つのうち2つをこのファイルの設定で定義すると、ngx_mrubyを入れないnginxも同じ警告を出します。
+- まだスキップになるファイルは、`skips.txt`にあるものです。必要なものは、rootが3ファイル、nginx-testsの変数`TEST_NGINX_UNSAFE`が8、Windowsが2、新しいバージョンの`IO::Socket::SSL`が1、OpenSSL 3.5が1です。`TEST_NGINX_UNSAFE`が要るのは、プロセスやコアダンプを残すことがあるもの、時間のかかるもの、ワイルドカードのアドレスで待ち受けるもの、sanitizerの下で動かないものです。`skips.txt`には`ssl_ktls.t`もあります。このファイルは、macOSのコンテナのように、カーネルにkTLSが無いときだけスキップになります。
 
 <a id="テストで使うllmのモックのupstream"></a>
 
@@ -1573,12 +1646,12 @@ PRをreadyにする前に、手元でサイトを検査します。デプロイ�
 | `deploy` | 成果物の`github-pages`をGitHub Pagesに公開します。`next`でだけ、`build`が通った後に動きます |
 | `verify-live` | 公開したサイトを読み直します。成果物のコミットと公開されたコミット、environmentのブランチの制限、下のスクリーンショットが比べるページの公開されたバイト列、HTTPSへのリダイレクト、残したGoogleの検証ファイル、公開したトップページのLighthouse、2つの組み合わせでの公開ページのスクリーンショットです。デプロイの直後は、GitHub Pagesの前にあるCDNが、前のビルドのキャッシュを返すことがあります。ページは`cache-control: max-age=600`を返すので、CDNはそのキャッシュを10分まで持ちます。リクエストの`cache-control: no-cache`もクエリ文字列も、新しいビルドには届きません。キャッシュはページごとに別なので、`/`が新しいビルドでも、`/ja/`はまだ前のビルドのことがあります。リリースの後に同じコミットをビルドし直すと、キャッシュとの違いはページに書かれたリリースだけです。そこで`check-live.mjs`は、成果物のバイト列と違うページを30秒ごとに取得し直し、全部のページが一致するか、最初の試行から600秒が過ぎるまで待ち、そのときまだ違うページがあれば失敗します。2つのスクリプトは同じページの一覧(`site/scripts/lib/live-pages.mjs`)を読むので、スクリーンショットは`check-live.mjs`が一致を確かめたページを読みます。それでもブラウザが成果物と違うページを受け取ったときは、下のとおりもう一度待ちます。`npm test`が流す`site/scripts/test-check-live.mjs`は、この待ちを手元のサーバーで確かめます |
 
-スクリーンショットは`site/scripts/screenshots-live.mjs`が撮ります。このスクリプトは、エンジンと言語の組ごとに読み取り専用のbrowser contextを1つ作って公開ページを開き、400以上のステータスのレスポンス、ページの例外、失敗したリクエスト、止めたリクエスト、成果物と異なるHTMLのどれかがあると失敗します。GitHub Pagesは、デプロイの直後の短い間、一部のファイルに503を返します。2026-10-29から2026-11-16までの`next`の`site.yml`のうち、失敗したか流し直して成功した14回の中で、8回はこの503だけで、デプロイの1.5〜2分後に失敗しました。残りの6回は、ビルド、デプロイ、確認のジョブの準備、そのジョブがGitHubのAPIでデプロイを確かめる工程で失敗しました。8回のうち流し直した3回では、失敗の126秒、144秒、289秒後に確認を始めて200を受け取りました。最も早い回では、503は153秒以内に終わっていました。そこで、あるcontextのエラーが、サイト自身のoriginの5xxのレスポンスと、同じURLの失敗したリクエストだけのときは、スクリプトはそれらのURLをNodeから5秒ごとに取得し直し、200が返ったら、そのcontextを最初のページから1回だけ確認し直します。`check-live.mjs`が全部のページをビルドと確かめた後でも、ブラウザは成果物と違うページを受け取ることがあります。Nodeからの取得が新しいビルドを受け取った後でも、CDNがブラウザのナビゲーションに前のビルドのキャッシュを返すことがあるからです。ヘッダーにはビルドがスターの数を読んだ日付が出るので、日が違うビルドのページは中身が違います。2026-12-13の`site.yml`のrun 49102662142では、`check-live.mjs`が1回目の試行で10ページ全部をビルドと確かめた後、この工程は、Chromiumが受け取った`/`が成果物と違ったために失敗し、同じジョブを流し直すと通りました。このrunからは、次の2つの仕組みのどちらで起きたのかを決められません。サイトは`vary: Accept-Encoding`を返すので、CDNはこのヘッダの値ごとに別のキャッシュを持てます。また、続けて送った2回のリクエストが、別々のキャッシュノード(`x-served-by`の値が違う)に届くことがあります。ノードが違うと、ヘッダが同じリクエストでも、別のキャッシュを受け取る可能性があります。そこで、あるcontextのエラーがこのHTMLの違いだけのとき(上の5xxがあってもなくても)は、スクリプトは、同じエンジンの新しい読み取り専用のbrowser contextで、そのcontextのページを5秒ごとに開き直します。読み込むのはHTMLだけです。全部のページが成果物のバイト列を返したら、そのcontextを1回だけ確認し直します。待ちは、Nodeではなく、確認と同じ経路(読み取り専用のcontextの`route.fetch`で、そのエンジンのナビゲーションと同じリクエストヘッダ)でページを読み直します。こうすると、どちらの仕組みで起きても、確認で受け取るものを読めます。2回目の確認はバイト列をもう一度比べるので、待ちが確認と違うキャッシュを読んだときは、この工程は通らずに失敗します。1回の実行の待ち時間は、合わせて240秒までです。ジョブの`timeout-minutes: 25`は、前の工程と合わせてこの待ちを含みます(`site.yml`のジョブのコメント)。上限までに200を返さないURLや成果物にならないページ、同じcontextの2回目の失敗、ほかの全部のエラーは、これまでと同じく、すぐにこの工程を失敗させます。スクリプトは、やり直すたびに、context、URL、ステータスか違ったHTML、待った秒数と取得の回数、1回目のエラーを表示し、`evidence.json`の`retries`にも`kind`(`status`か`html`)を付けて書きます。`--local`ではやり直しません。`npm run check:ci`が流す`site/scripts/test-screenshots-live.mjs`は、ビルドしたサイトの前にプロキシを置き、まずステータスの4つの場合を確かめます。終わる503ではやり直して通ること、続く503では上限で失敗すること、404では、単独でも同じcontextの503と一緒でも、すぐに失敗することです。続けて、ChromiumとWebKitのそれぞれで、HTMLの2つの場合を確かめます。そのエンジンの`/`への最初の3回のナビゲーションに成果物と違うHTMLを返すと、ブラウザで待ってから確認し直して通ること、違うHTMLを返し続けると上限で失敗することです。プロキシは、違うHTMLを、`text/html`を求め、そのエンジンのUser-Agentを持つリクエストにだけ返します。そのエンジンのナビゲーションはこの条件に当たり、Nodeからの取得は当たりません。そのため、run 49102662142と同じく、ナビゲーションとNodeからの取得が違うページを受け取ります。Nodeで読み直す実装では、最初の3回のナビゲーションに違うHTMLを返す場合が失敗します。
+スクリーンショットは`site/scripts/screenshots-live.mjs`が撮ります。このスクリプトは、エンジンと言語の組ごとに読み取り専用のbrowser contextを1つ作って公開ページを開き、400以上のステータスのレスポンス、ページの例外、失敗したリクエスト、止めたリクエスト、成果物と異なるHTMLのどれかがあると失敗します。GitHub Pagesは、デプロイの直後の短い間、一部のファイルに503を返します。2026-10-29から2026-11-16までの`next`の`site.yml`のうち、失敗したか流し直して成功した14回の中で、8回はこの503だけで、デプロイの1.5〜2分後に失敗しました。残りの6回は、ビルド、デプロイ、確認のジョブの準備、そのジョブがGitHubのAPIでデプロイを確かめる工程で失敗しました。8回のうち流し直した3回では、失敗の126秒、144秒、289秒後に確認を始めて200を受け取りました。最も早い回では、503は153秒以内に終わっていました。そこで、あるcontextのエラーが、サイト自身のoriginの5xxのレスポンスと、同じURLの失敗したリクエストだけのときは、スクリプトはそれらのURLをNodeから5秒ごとに取得し直し、200が返ったら、そのcontextを最初のページから1回だけ確認し直します。`check-live.mjs`が全部のページをビルドと確かめた後でも、ブラウザは成果物と違うページを受け取ることがあります。Nodeからの取得が新しいビルドを受け取った後でも、CDNがブラウザのナビゲーションに前のビルドのキャッシュを返すことがあるからです。2026-12-24までは、ヘッダーにビルドがスターの数を読んだ日付が出ていたので、日が違うビルドのページは中身が違いました。2026-12-13の`site.yml`のrun 49102662142では、`check-live.mjs`が1回目の試行で10ページ全部をビルドと確かめた後、この工程は、Chromiumが受け取った`/`が成果物と違ったために失敗し、同じジョブを流し直すと通りました。このrunからは、次の2つの仕組みのどちらで起きたのかを決められません。サイトは`vary: Accept-Encoding`を返すので、CDNはこのヘッダの値ごとに別のキャッシュを持てます。また、続けて送った2回のリクエストが、別々のキャッシュノード(`x-served-by`の値が違う)に届くことがあります。ノードが違うと、ヘッダが同じリクエストでも、別のキャッシュを受け取る可能性があります。そこで、あるcontextのエラーがこのHTMLの違いだけのとき(上の5xxがあってもなくても)は、スクリプトは、同じエンジンの新しい読み取り専用のbrowser contextで、そのcontextのページを5秒ごとに開き直します。読み込むのはHTMLだけです。全部のページが成果物のバイト列を返したら、そのcontextを1回だけ確認し直します。待ちは、Nodeではなく、確認と同じ経路(読み取り専用のcontextの`route.fetch`で、そのエンジンのナビゲーションと同じリクエストヘッダ)でページを読み直します。こうすると、どちらの仕組みで起きても、確認で受け取るものを読めます。2回目の確認はバイト列をもう一度比べるので、待ちが確認と違うキャッシュを読んだときは、この工程は通らずに失敗します。1回の実行の待ち時間は、合わせて240秒までです。ジョブの`timeout-minutes: 25`は、前の工程と合わせてこの待ちを含みます(`site.yml`のジョブのコメント)。上限までに200を返さないURLや成果物にならないページ、同じcontextの2回目の失敗、ほかの全部のエラーは、これまでと同じく、すぐにこの工程を失敗させます。スクリプトは、やり直すたびに、context、URL、ステータスか違ったHTML、待った秒数と取得の回数、1回目のエラーを表示し、`evidence.json`の`retries`にも`kind`(`status`か`html`)を付けて書きます。`--local`ではやり直しません。`npm run check:ci`が流す`site/scripts/test-screenshots-live.mjs`は、ビルドしたサイトの前にプロキシを置き、まずステータスの4つの場合を確かめます。終わる503ではやり直して通ること、続く503では上限で失敗すること、404では、単独でも同じcontextの503と一緒でも、すぐに失敗することです。続けて、ChromiumとWebKitのそれぞれで、HTMLの2つの場合を確かめます。そのエンジンの`/`への最初の3回のナビゲーションに成果物と違うHTMLを返すと、ブラウザで待ってから確認し直して通ること、違うHTMLを返し続けると上限で失敗することです。プロキシは、違うHTMLを、`text/html`を求め、そのエンジンのUser-Agentを持つリクエストにだけ返します。そのエンジンのナビゲーションはこの条件に当たり、Nodeからの取得は当たりません。そのため、run 49102662142と同じく、ナビゲーションとNodeからの取得が違うページを受け取ります。Nodeで読み直す実装では、最初の3回のナビゲーションに違うHTMLを返す場合が失敗します。
 
 デプロイの前に、ビルドしたサイトをブラウザで検査するジョブはありません。ブラウザの検査は全部、手元の`site/`の`npm run check:ci`(`site/scripts/check-ci.sh`)で流します。`docs/`、`site/`、`examples/`を変えるプルリクエストの作者は、readyにする前にこれを流し、結果を「How was this tested」に書きます。`npm run check:ci`は次を流します。
 
 1. `build`のジョブの検査を流します。`npm run build`、v2系のページのビルド、`npm test`、gitが追跡するMarkdownのファイルへの`check_links.py`、`npm run check`、`contrast.py`、`site/DESIGN.md`の値を`tokens.css`と比べる`check-design-md.mjs`、`mrbc`でのRubyのブロックの検査、`check-v2.mjs --no-browser`です。`check-design-md.mjs`は、`site.yml`のステップにはありません。v2系のページは、`NGX_MRUBY_V2_TREE`のwork treeか、`site/generated/v2-tree`に作る`origin/master`のcloneからビルドします。`mrbc`は、`MRBC`か`mruby/build/host/bin/mrbc`を使い、どちらも無ければ、この検査を飛ばしたと最後に表示します。
-2. 全部のブラウザの検査を、全ページで流します。この部分だけは、前のビルドに対して`npm run check:browser`で流せます。`check-styles.mjs`と`check-japanese-lines.mjs`を`--ja-face noto`でChromiumとWebKitで流し、`/v2/ja/`の`check-japanese-lines.mjs`、`check-copy-idle.mjs`、`check-home-interaction.mjs`、v3系とv2系のページの`check-code-layout.mjs`、`check-focus.mjs`、`check-language-links.mjs`、`check-lighthouse.mjs`、`check-project-badges.mjs --browser`、`check-search-identifiers.mjs`、検索も確かめる`check-v2.mjs`、`test-read-only-browser.mjs`、`screenshots.mjs`、`screenshots-live.mjs --local`、`test-screenshots-live.mjs`を流します。
+2. 全部のブラウザの検査を、全ページで流します。この部分だけは、前のビルドに対して`npm run check:browser`で流せます。`check-styles.mjs`と`check-japanese-lines.mjs`を`--ja-face noto`でChromiumとWebKitで流し、`/v2/ja/`の`check-japanese-lines.mjs`、`check-copy-idle.mjs`(はじめにのページのコードブロックのコピーのボタン)、`check-home-interaction.mjs`(トップページの絵とその動き、コピーのボタン、リンク。動きの終わりを待つので約3分かかります)、v3系とv2系のページの`check-code-layout.mjs`、`check-focus.mjs`、`check-page-actions.mjs --browser`(両方の版の全部のページで、題の下のボタンが、依頼文とページのMarkdownをそのままコピーすること)、`check-language-links.mjs`、`check-lighthouse.mjs`、`check-project-badges.mjs --browser`、`check-search-identifiers.mjs`、検索も確かめる`check-v2.mjs`、`test-read-only-browser.mjs`、`screenshots.mjs`、`screenshots-live.mjs --local`、`test-screenshots-live.mjs`を流します。
 
 `check-v2.mjs`は、ビルドしたサイトのリリースノートのページも検査します。v3系のリリースノートのページ(`/releases/vX.Y.Z/`と`/ja/releases/vX.Y.Z/`)に、その版がまだリリースされていないと伝えるバナー(`data-banner="unreleased"`)があるのは、gitのタグにその版が無いときだけです。検査は、バナーの文がページの言語の決まった文と一致すること、最新の安定版のGitHubのリリースへのリンクがあること、その版のプレリリースがあるときは最新のプレリリースのGitHubのリリースへのリンクがあることを確かめます。安定版のリンク先をサイトのノートにしないのは、そのノートがまだ`next`に無いことがあるからです。v3系とv2系のほかのページには、このバナーがあってはいけません。v3系とv2系の全部のページのサイドバーは、リリースノートを、グループのほかのページの後に、新しい版から順に並べます。リリースノートの各ページの「前へ」と「次へ」のリンクは、サイドバーで隣り合うページに進みます。
 
@@ -1592,6 +1665,6 @@ baseで`code`か`tests`が変わると、プルリクエストの手元の実行
 
 `master`を`next`へマージするプルリクエストも`docs/`を変えるので、作者は、readyにする前に、そのheadの`site/`で`npm run check:ci`を流します。`master`の`docs/test/README.md`にある「The 2.x pages of the site」の検査は、この実行の代わりになりません。その検査は、v3系のページを、マージを含まない`next`のcheckoutからビルドし、マージした後のツリーからはビルドしないからです。マージで、`docs/ja/`に日本語のページがある英語のページの変更が入るときは、同じプルリクエストで日本語のページも直します。`docs/releases/README.md`がその例です。`check-japanese.mjs`が、2つのページのコードブロックを比べるからです。こうすると、マージのpushで動く`site.yml`が、マージした後のツリーの検査で止まり、サイトをデプロイできなくなることを防げます。
 
-サイトのレイアウトと折り返しの検査(`check-styles.mjs`、`check-japanese-lines.mjs`)は、2つの組み合わせだけを測ります。PCの全画面にあたるChromiumの1440pxと、iPhoneのSafariにあたるWebKitの402pxです。`site/scripts/lib/patterns.mjs`がこの2つを持ちます。
+サイトのレイアウトと折り返しの検査(`check-styles.mjs`、`check-japanese-lines.mjs`)は、2つの組み合わせだけを測ります。PCの全画面にあたるChromiumの1440pxと、iPhoneのSafariにあたるWebKitの402pxです。`site/scripts/lib/patterns.mjs`がこの2つを持ちます。例外は、トップページの絵の中の文字だけです。`check-home-interaction.mjs`が、320、375、768、1024pxでも、ChromiumとWebKitの両方で測ります。
 
-v2系の2つの入口のページの帯と、トップページのCIの行にあるバッジのうち、`test`、`valgrind-nightly`、CodeQL、zizmorのworkflowのバッジはGitHubから、OpenSSF Best Practicesのバッジはbestpractices.devから読みます。これらが、サイトで唯一の、別のoriginの画像です。ライセンスのバッジはサイトのファイルです。ヘッダーのスターの数は、ビルドのときに作ります。スターの数は、`site.yml`がビルドの前にGitHubのAPIから読み、`NGX_MRUBY_SITE_STARS`と`NGX_MRUBY_SITE_STARS_DATE`で渡します。この2つが無いビルドは、数を表示しません。読み取り専用のbrowser contextは`scripts/lib/read-only-browser.mjs`にあり、同じoriginへのGETだけを許します。呼び出す側は画像のURLを正確に指定でき、そのURLへのGETには、ネットワークの代わりにローカルのfixtureで答えます。`npm run check:ci`が手元で流すブラウザの検査の`check-project-badges.mjs`、`check-home-interaction.mjs`、`screenshots-live.mjs --local`と、`check-layout-parity.mjs`は、これらのURLに`scripts/lib/project-badges.mjs`の代わりの画像で答えます。そのため、外部のサービスが遅いか止まっていても、これらの検査は止まりません。`check-project-badges.mjs`は、外部の画像を断った状態でも各トップページを開き、帯の位置と大きさが変わらないことを確かめます。本物の画像を取るのは、デプロイの後の`check-live.mjs`だけです。`check-live.mjs`は、問題を報告する前に画像ごとに3回再試行します。
+v2系の2つの入口のページの帯にあるバッジのうち、`test`、`valgrind-nightly`、CodeQL、zizmorのworkflowのバッジはGitHubから、OpenSSF Best Practicesのバッジはbestpractices.devから読みます。これらが、サイトで唯一の、別のoriginの画像です。ライセンスのバッジはサイトのファイルです。読み取り専用のbrowser contextは`scripts/lib/read-only-browser.mjs`にあり、同じoriginへのGETだけを許します。呼び出す側は画像のURLを正確に指定でき、そのURLへのGETには、ネットワークの代わりにローカルのfixtureで答えます。`npm run check:ci`が手元で流すブラウザの検査の`check-project-badges.mjs`、`screenshots.mjs`、`screenshots-live.mjs --local`と、`check-layout-parity.mjs`は、これらのURLに`scripts/lib/project-badges.mjs`の代わりの画像で答えます。そのため、外部のサービスが遅いか止まっていても、これらの検査は止まりません。`check-project-badges.mjs`は、外部の画像を断った状態でも各トップページを開き、帯の位置と大きさが変わらないことを確かめます。本物の画像を取るのは、デプロイの後の`check-live.mjs`だけです。`check-live.mjs`は、問題を報告する前に画像ごとに3回再試行します。

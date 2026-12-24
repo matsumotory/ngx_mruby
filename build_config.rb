@@ -113,7 +113,16 @@ MRuby::Build.new('host') do |conf|
   # 4096, which a script that keeps a table with Symbol keys reaches. Ruby has
   # no such limit. At the limit, mruby frees the runtime symbols that nothing
   # refers to, so the symbol table of a worker stays bounded.
-  conf.defines << 'MRB_SYMBOL_MAX=65536'
+  # NGX_MRUBY_SYMBOL_MAX changes the limit. test.sh sets it to 8192: the case
+  # that reaches the limit (test/t/cases/core_ext.rb) then creates thousands
+  # of symbols instead of tens of thousands. mruby searches the symbol table
+  # longer for a new symbol the more symbols the table has, so the time grows
+  # with the square of their number, and under valgrind 65536 of them took
+  # minutes. A -D in NGX_MRUBY_CFLAGS cannot do this: rake puts the defines of
+  # conf.defines after the flags.
+  symbol_max = ENV['NGX_MRUBY_SYMBOL_MAX']
+  symbol_max = '65536' if symbol_max.nil? || symbol_max.empty?
+  conf.defines << "MRB_SYMBOL_MAX=#{Integer(symbol_max, 10)}"
   ngx_mruby_core_gems(conf)
 
   conf.cc do |cc|

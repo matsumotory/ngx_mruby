@@ -90,8 +90,10 @@ if (pagefindEnabled) mainDataAttributes['data-pagefind-body'] = '';
 				>
 					{/* TODO: Revisit how this logic flows. */}
 					<Banner />
-                    {siteRoute.entry.id === '404' ? <ContentPanel><NotFoundHero/><MarkdownContent><slot/></MarkdownContent><Pagination/></ContentPanel> : <>
-                    {siteRoute.entry.data.template !== 'splash' && <ContentPanel><PageTitle />{siteRoute.isFallback && <FallbackContentNotice />}</ContentPanel>}
+                    {siteRoute.entry.id === '404' ? <ContentPanel><NotFoundHero/><MarkdownContent><slot/></MarkdownContent><Pagination/></ContentPanel>
+                    /* The home pages fill the width themselves (Home.astro). */
+                    : siteRoute.entry.data.template === 'splash' ? <slot /> : <>
+                    <ContentPanel><PageTitle />{siteRoute.isFallback && <FallbackContentNotice />}</ContentPanel>
                     <ContentPanel><MarkdownContent><slot /></MarkdownContent><Pagination /></ContentPanel></>}
 				</main>
 			</TwoColumnContent>

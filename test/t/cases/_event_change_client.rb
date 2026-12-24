@@ -38,7 +38,10 @@
 # the whole body of the response is compared.
 #
 # Every wait has a limit of LIMIT seconds, long enough for nginx under
-# valgrind. An exception in a test is the value of its line. When something
+# valgrind on a loaded machine, where the response of the tests late_* can
+# stop for more than 60 seconds while nginx changes events one after another
+# in one iteration of its event loop. A longer limit changes no expected
+# value: only a response that does stop is reported later. An exception in a test is the value of its line. When something
 # else fails, the script prints error=<message> and exits with 1; the lines
 # printed before stay.
 
@@ -50,7 +53,7 @@ require 'zlib'
 require_relative '../client'
 require_relative '../../soak/http_client'
 
-LIMIT = 60
+LIMIT = 180
 PORT = 18285
 TLS_PORT = 18286
 UPSTREAM_PORT = 18296

@@ -1,0 +1,468 @@
+/*
+ * The home pages (site/DESIGN.md, "The home page"). The pictures may use
+ * the width of the screen; everything else stands on the edges that the
+ * header and the footer share. Colors, sizes and spacing come from
+ * tokens.css; the numbers without a token are the units of the drawings.
+ */
+.home-wrap {
+  width: 100%;
+  max-width: calc(var(--content-width-home) + 2 * var(--gutter));
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+/* The words are set as they were drawn with the pictures, without the space
+   that the documents get between Latin and Japanese letters. */
+.home {
+  text-autospace: no-autospace;
+}
+.home a {
+  color: inherit;
+  text-decoration: none;
+}
+.home .phrase {
+  display: inline-block;
+  max-width: 100%;
+}
+.home .icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The title and the two buttons */
+.home h1#_top {
+  margin: var(--space-4) auto 0;
+  padding-top: var(--space-5);
+  font-size: var(--text-home);
+  line-height: var(--leading-home);
+}
+.home-actions {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+.home .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  max-width: 100%;
+  padding: 0 var(--space-5);
+  border: 1px solid var(--color-button-bg);
+  border-radius: var(--radius-control);
+  background-color: var(--color-button-bg);
+  color: var(--color-button-text);
+  font-size: var(--text-body);
+  font-weight: var(--weight-current);
+  line-height: var(--leading-home);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: opacity var(--duration-short), background-color var(--duration-short);
+}
+.home .button:hover {
+  opacity: 0.9;
+}
+.home .button.quiet {
+  border-color: var(--color-border-strong);
+  background-color: transparent;
+  color: var(--color-text-primary);
+}
+.home .button.quiet:hover {
+  opacity: 1;
+  background-color: var(--color-bg-tertiary);
+}
+.home [data-copy] .icon-done,
+.home [data-copy][data-state='done'] .icon-copy {
+  display: none;
+}
+.home [data-copy][data-state='done'] .icon-done {
+  display: block;
+}
+/* The copy buttons need JavaScript. Without it, the first one is a link to
+   the prompt below, before the first paint. */
+:root:not([data-theme-script]) .home button[data-copy],
+:root[data-theme-script] .home .copy-link {
+  display: none;
+}
+/* The prompt that was copied, over the page */
+.home-shown {
+  position: absolute;
+  inset: calc(100% + var(--space-2)) 0 auto;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background-color: var(--color-bg-primary);
+  font-size: var(--text-nav);
+  line-height: 1.7;
+}
+.home-prompt {
+  overflow-wrap: anywhere;
+}
+.home-prompt:lang(ja) {
+  word-break: keep-all;
+}
+
+/* The pictures. The words in them shrink with the drawing on a narrower
+   screen: --word brings them back to 14 px or more. A word keeps its anchor
+   and changes its font size; a tag, a word with its frame, is scaled around
+   its own origin. (WebKit moves a scaled word away from its place when the
+   origin comes from transform-box: fill-box.) */
+.stage {
+  max-width: 2000px;
+  margin-inline: auto;
+  overflow: clip;
+}
+.art {
+  --word: 1;
+  position: relative;
+  left: 50%;
+  display: block;
+  overflow: visible;
+  translate: -50%;
+  fill: none;
+}
+.art.tall {
+  display: none;
+}
+.art .many path {
+  stroke-width: 1.5;
+}
+.art .many .line-0 {
+  stroke-width: 1;
+}
+.art .many .line-2 {
+  stroke-width: 2;
+}
+.art.gather .many {
+  stroke: var(--color-border-strong);
+}
+.art.gather {
+  mask-image: linear-gradient(transparent, currentColor 70%);
+}
+.art .fade-from {
+  stop-color: var(--color-border-strong);
+  stop-opacity: 0;
+}
+.art .fade-to {
+  stop-color: var(--color-border-strong);
+}
+.art :is(.request, .thread, .tokens, .pile path) {
+  stroke: var(--color-text-primary);
+  stroke-linecap: round;
+}
+.art .request {
+  stroke-width: 4;
+}
+.art .thread {
+  stroke-width: 1.5;
+}
+.art :is(.tokens, .pile path) {
+  stroke-width: 12;
+}
+.art .tokens {
+  stroke-dasharray: 0 20;
+}
+.art .gap {
+  stroke: var(--color-bg-primary);
+  stroke-width: 12;
+  stroke-linecap: round;
+}
+.art :is(.tip, .dot, .sender circle, .plate rect) {
+  fill: var(--color-text-primary);
+}
+.art .dot {
+  opacity: 0;
+}
+.art .wall,
+.art .mouth {
+  stroke: var(--color-border-strong);
+  stroke-width: 2;
+}
+.art .mouth {
+  fill: var(--color-decision);
+}
+.art .wall-edge {
+  stop-color: var(--color-decision);
+}
+.art .wall-middle {
+  stop-color: var(--color-bg-primary);
+}
+.art .ring {
+  transform-box: view-box;
+  transform-origin: 0 0;
+}
+.art .ring-edge {
+  stroke: var(--color-accent);
+}
+.art .ring-body {
+  stroke: var(--color-button-bg);
+}
+.art .ring-light {
+  stroke: var(--color-button-text);
+  opacity: 0.4;
+}
+.art .shade-from {
+  stop-color: var(--shade);
+  stop-opacity: 0.45;
+}
+.art .shade-to {
+  stop-color: var(--shade);
+  stop-opacity: 0;
+}
+.art .cup {
+  stroke: var(--color-accent);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.scene .sender circle {
+  fill: var(--color-bg-primary);
+  stroke: var(--color-text-primary);
+  stroke-width: 3;
+}
+.art .tag rect {
+  fill: var(--color-bg-primary);
+  stroke: var(--color-text-primary);
+  stroke-width: 2;
+}
+.art .tag {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  transform: scale(var(--word));
+}
+.art text {
+  --size: 17px;
+  fill: var(--color-text-primary);
+  font-family: var(--font-body);
+  font-size: calc(var(--size) * var(--word));
+  font-weight: 600;
+}
+/* These have room of their own, or are scaled with their tag. */
+.art :is(.sender, .tag) text {
+  font-size: var(--size);
+}
+.art :is(.nginx, .status, .tag text, .sender text, .letter text) {
+  font-family: var(--font-mono);
+}
+.art .ruby {
+  fill: var(--color-accent-text);
+}
+.art .plate text {
+  fill: var(--color-bg-primary);
+}
+.art :is(.status, .sender text, .letter text) {
+  --size: 22px;
+  font-weight: 700;
+}
+/* A status keeps a border of the page color where a line passes it. */
+.art .status {
+  paint-order: stroke;
+  stroke: var(--color-bg-primary);
+  stroke-width: 8px;
+  stroke-linejoin: round;
+}
+
+/* The three scenes */
+.scene {
+  margin-top: var(--space-8);
+}
+.scene h2 {
+  position: relative;
+  z-index: 1;
+  font-size: var(--text-scene);
+  line-height: var(--leading-scene);
+  font-weight: var(--weight-heading);
+}
+.home .scene-go {
+  width: 0.8em;
+  height: 0.8em;
+  margin-inline-start: 0.25em;
+  color: var(--color-text-muted);
+  stroke-width: 2.25;
+  vertical-align: -0.06em;
+}
+.scene h2 a:hover .scene-go {
+  color: var(--color-accent);
+}
+
+/* The prompt and the command */
+.home-agent {
+  margin-top: var(--space-6);
+}
+.home-box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-6);
+  align-items: center;
+  padding: var(--space-5) var(--space-6);
+  border: 2px solid var(--color-text-primary);
+  border-radius: var(--radius-control);
+  background-color: var(--color-bg-primary);
+}
+.home-box .home-prompt {
+  line-height: 1.8;
+  -webkit-user-select: all;
+  user-select: all;
+}
+.home-docker {
+  margin-top: var(--space-6);
+}
+.home-command {
+  position: relative;
+  padding: var(--space-4) var(--space-8) var(--space-4) var(--space-6);
+  background-color: var(--color-bg-tertiary);
+}
+.home-command code {
+  font-size: var(--text-code);
+  line-height: 1.7;
+  overflow-wrap: break-word;
+}
+.home-command .command-line {
+  display: block;
+  padding-inline-start: 2ch;
+  text-indent: -2ch;
+}
+.home-command .unbroken {
+  white-space: nowrap;
+}
+.home-command button {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background-color: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.home-command button:hover {
+  background-color: var(--color-decision);
+}
+.home .home-next {
+  display: inline-block;
+  margin-top: var(--space-3);
+  text-decoration: underline 1px var(--color-link-underline);
+  text-underline-offset: 0.25em;
+}
+.home .home-next:hover {
+  text-decoration-color: currentColor;
+}
+html:has(.home) .site-footer {
+  margin-top: 0;
+}
+
+@media (min-width: 761px) {
+  .home-shown {
+    inset: 0 0 auto auto;
+    width: min(var(--measure), calc(100% - 28rem));
+    padding: var(--space-3);
+  }
+}
+@media (max-width: 1167px) {
+  .art.wide {
+    --word: 1.2;
+    width: calc(100vw * 2000 / 1168);
+    height: auto;
+  }
+}
+@media (max-width: 840px) {
+  .art.wide {
+    --word: 1.3;
+  }
+}
+@media (max-width: 760px) {
+  .art.wide {
+    display: none;
+  }
+  .art.tall {
+    display: block;
+    width: min(100vw, 480px);
+    height: auto;
+  }
+  .art text {
+    --size: 15px;
+  }
+  .art :is(.status, .sender text) {
+    --size: 20px;
+  }
+  .art .plate text {
+    --size: 16px;
+  }
+  .art .request {
+    stroke-width: 3.5;
+  }
+  .art .pile path {
+    stroke-width: 9.5;
+  }
+  /* path.tokens, because .art .tokens is weaker than the rule above that
+     sets the width of .tokens and .pile path together. */
+  .art path.tokens {
+    stroke-width: 9;
+    stroke-dasharray: 0 16;
+  }
+  .art .cup {
+    stroke-width: 4;
+  }
+  .art .gap {
+    stroke-width: 9;
+  }
+  .home-box {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    padding: var(--space-4) var(--gutter);
+  }
+}
+@media (max-width: 640px) {
+  .home h1#_top {
+    margin-top: 0;
+    padding-top: var(--space-4);
+  }
+  .home-actions {
+    margin-top: var(--space-4);
+  }
+  .home .button {
+    padding: 0 var(--space-4);
+    white-space: normal;
+  }
+  .home-actions .button {
+    font-size: var(--text-nav);
+  }
+  .home-actions .icon {
+    display: none;
+  }
+  .home-command {
+    padding: var(--space-3) var(--space-7) var(--space-3) var(--space-4);
+  }
+  .home-command button {
+    top: var(--space-1);
+    right: var(--space-1);
+  }
+}
+@media (max-width: 399px) {
+  .home-actions .button {
+    padding: 0 var(--space-3);
+  }
+}
+@media (max-width: 374px) {
+  .art.tall {
+    --word: 1.18;
+  }
+  .home-box .icon {
+    display: none;
+  }
+}

@@ -38,14 +38,17 @@ since v3.0.0-rc.4; the wider gateway uses are still planned.
 [The v3 plan](docs/proposals/v3-plan.md#1-purpose) records the direction
 and the existing order of work, with stability before new capabilities.
 
-The bilingual home page leads with that direction and the model API use
-that readers can try today. It presents current capabilities, one short quick start, release status
-and document entry points grouped by task. Detailed builds and the three
-static configuration examples with test evidence live in their guides;
-the home page links to them. The shared dictionary appears in the usage-budget example
-and its guide. The roadmap has a brief entry to the planned uses.
-These replace the earlier requirements for a dedicated shared dictionary
-section under the hero and several planned-use entries on the home page.
+The bilingual home page shows that direction in pictures: requests of AI
+applications and agents pass a decision in Ruby inside nginx on their way
+to model APIs and MCP servers. It holds the title, the pictures, the status
+of the versions, a prompt that hands the documentation to the reader's
+agent, and one command. It explains nothing in sentences and lists no
+documents: capabilities, builds, configuration examples, limits and the
+planned uses are in the documentation, whose entry is the documentation
+index (`docs/README.md` and `docs/ja/README.md`, `/docs/` and `/ja/docs/`
+on the site), and which agents read through `llms.txt`.
+[The home page](site/DESIGN.md#the-home-page) has its rules: the number of
+words, what each part of a picture means, and the motion.
 Follow [Site design acceptance](site/DESIGN.md#site-design-acceptance)
 for the rendered review and the owner's approval before merge.
 
@@ -57,9 +60,12 @@ through pull requests to this file:
   does not have writes a guide or a section of a guide in English and in
   Japanese. Explain the v2 limitation, the v3 configuration, an example
   that a test runs (a sample block, "Samples" in `site/README.md`),
-  and the limits. Link to it from the home page in the same pull request.
+  and the limits. Link to it from the documentation index in both languages
+  in the same pull request (`docs/README.md` and `docs/ja/README.md`;
+  `check-home.mjs` fails without the link), not from the home page.
   Mark it as development-branch work until a pre-release contains it.
-- A pull request to `next` that adds a recipe that runs, or a measured change that these texts quote, updates the pages of the site that present v3 (the home page and its use cases) in the same pull request, or names the pull request that will.
+- A pull request to `next` that adds a recipe that runs, or a measured change that these texts quote, updates the documentation index and the guides that present v3 in the same pull request, or names the pull request that will.
+- The pictures of the home page show only what the newest pre-release does. A pull request that changes the behavior behind one of them (the table in [The pictures of the home page](site/DESIGN.md#the-pictures-of-the-home-page) names the sources) redraws it.
 - Nothing planned is written as available: a use stays "designing" or "direction" until a test runs it, as the list of uses defines.
 - A sample, guide or page that names a provider's API or client (the Anthropic API, the OpenAI API, Claude Code, Codex and the like) is checked against that provider's published terms and brand rules before it is merged, and the pull request records the sources it read, with their dates. Product names appear in body text that states a fact of compatibility, not as the subject of a heading.
 
@@ -240,7 +246,7 @@ through PRs to this file. Read it before you change `src/`, `mrbgems/` or the bu
 |---|---|---|
 | `master` | v2 line until v3 is promoted, then v3 | PRs only; merged as described in "Review and merge" |
 | `next` | v3 development (pre-release tags `vX.Y.Z-alpha.N`/`-beta.N`/`-rc.N`) | PRs only; merged as described in "Review and merge" |
-| `v2.x` | v2 maintenance; an automatic mirror of `master` until v3 is promoted | Mirror automation; after promotion, PRs merged as described in "Review and merge" |
+| `v2.x` | v2 maintenance; a copy of `master` until v3 is promoted | An administrator, right after each merge into `master`; after promotion, PRs merged as described in "Review and merge" |
 
 The v2 line (`master` until v3 is promoted, then `v2.x`) puts compatibility
 first, so that an upgrade within v2 keeps what configurations, scripts
@@ -265,8 +271,15 @@ release notes as a behavior change.
   A fix that also applies to v3 still goes to `master`; it reaches `next` when
   `master` is merged into `next`, so do not open a duplicate PR unless asked.
 - v3 work: PR with base `next`.
-- Never push to `master`, `next` or `v2.x` directly. Until v3 is promoted, `v2.x`
-  is written only by the mirror automation: never commit to it or open PRs against it.
+- Never push to `master` or `next` directly. Until v3 is promoted, `v2.x` is
+  a copy of `master`: right after each merge into `master`, it is updated
+  with `git fetch origin && git push origin origin/master:refs/heads/v2.x`
+  and nothing else, so never commit to it or open PRs against it. Only
+  administrators can update `v2.x` (the ruleset `v2x-update-by-admin`): a
+  session that merges with their rights runs the command itself, and after a
+  merge by anyone else an administrator does. The workflow `mirror-v2x.yml`
+  runs on the push to `master`, waits for the update and fails when `v2.x`
+  is not at the tip of `master` after ten minutes.
 - Independent tasks and pull requests may progress in parallel. Assign one
   writer per worktree or disjoint file set, and track each PR's
   remaining checks, blocker and next action. Serialize dependent changes,
@@ -360,8 +373,12 @@ release notes as a behavior change.
   of a change that touches an input of the nginx binary (`code` `true`
   from `test/ci/changes.sh`), `test.sh` or `test/nginx-tests/` runs `sh
   test/nginx-tests/run.sh` locally before marking the PR ready, in a Linux
-  container on macOS, and fixes the change when a test file fails with
-  ngx_mruby and not without it (the run then exits with 1); PRs do not
+  container on macOS, and fixes the change when the run exits with 1: a test
+  file fails with ngx_mruby and not without it, or with the handlers and
+  filters that the run adds and not as `test/nginx-tests/code/known.txt`
+  lists it, or there is another finding ("Running nginx-tests" in
+  `docs/test/README.md`). A listed file that passes is a finding too, so the
+  fix of a defect that `known.txt` lists removes its lines there. PRs do not
   run `nginx-tests.yml`, which CI keeps only as a nightly run of `next`
   ("nginx-tests in CI" in `docs/test/README.md` on `next`; the decision
   is in "Decisions" of `docs/HANDOFF.md` on `next`). The reason: the
@@ -407,7 +424,9 @@ release notes as a behavior change.
   run locally is not left to CI ("Build and test" lists the local
   commands). The run of a ready PR runs the smallest set of jobs that the
   change needs ("Which jobs a run starts" in `docs/test/README.md`). A
-  change of the code runs four cells of the build matrix, and every cell
+  change of the code runs four cells of the build matrix (the cell under
+  valgrind as two jobs, each with half of the suite, so that no job comes
+  near its `timeout-minutes` and the run of a PR stays short), and every cell
   runs in the scheduled run and in the
   check before a release ("Decisions" in `docs/HANDOFF.md` on `next`):
   four cells keep the run of a PR short, and the scheduled run and the
@@ -545,8 +564,8 @@ something other than the English entry are each a "must fix" (which entries
 count as the PR's own, also when the PR creates the Japanese file of an
 earlier release file, is in "Who writes the entries, and when" in
 `docs/releases/README.md`). A PR to `next` that adds a capability that v2 does
-not have without that explanation, or without the link from the home page,
-is a "must fix" as well. A missing "New features", "Fixes" or "Build and
+not have without that explanation, or without the link from the
+documentation index, is a "must fix" as well. A missing "New features", "Fixes" or "Build and
 test changes" entry, and a missing or different Japanese version of one, are
 a "should fix". The author fixes every "must fix" and asks for a re-review of
 those items only.
@@ -599,6 +618,22 @@ A PR is merged, with a merge commit, when all of these hold:
 5. The scrub for secrets and unpublished vulnerability details passed.
 6. The PR has no conflicts with its base.
 7. The PR is marked ready for review (GitHub does not merge a draft).
+
+The branch rules of `master` and `next` (and of `v2.x` once v3 is promoted)
+also ask for one approval by someone other than the author and the last
+person who pushed, so that no single account with write access can merge
+alone. The review above is a comment, not such an approval: when the
+conditions hold, the session merges with the exception that these rules give
+to administrators for pull requests, `gh pr merge <number> --merge --admin
+--match-head-commit <head commit>`. The exception also passes over the
+required `ci-ok` and a review that requests changes. So right before the
+merge, two things are read, and the merge is not made without them:
+
+- `gh pr checks <number>` lists `ci-ok` as `pass`. The exit status is not
+  enough: the command also exits with 0 when no check has that name, as for
+  a draft.
+- `gh pr view <number> --json reviewDecision` does not give
+  `CHANGES_REQUESTED`.
 
 If any condition cannot be met, the session says which one and why, and asks
 the owner instead of merging.
@@ -905,6 +940,7 @@ BUILD_DYNAMIC_MODULE=1 sh test.sh   # build as a dynamic module (uses build_dyna
 NGINX_RUNNER=valgrind sh test.sh   # run nginx under valgrind (NGINX_HEATTIME, 60 s by default, bounds each wait of test.sh for ports and for nginx); the options of CI are in docs/test/README.md
                                     # the sanitizer build: "Running the tests under AddressSanitizer and UndefinedBehaviorSanitizer" in docs/test/README.md
 TEST_SH_OTEL=1 sh test.sh           # also build ngx_otel_module (nginx/nginx-otel, CMake) and run the case of the observability guide ("OpenTelemetry" in docs/test/README.md)
+TEST_SH_PART=1/2 sh test.sh         # test/t/ngx_mruby.rb and half of the case files; 2/2 runs the other half ("TEST_SH_PART" in docs/test/README.md)
 sh test/soak/run.sh                 # memory soak test (Linux; own build in build_soak/, ports 12360-12362)
 sh test/perf/compare.sh BASE_DIR    # callgrind Ir per request, BASE_DIR vs this checkout (Linux, valgrind; builds in build_perf/, ports 12370-12372)
 sh test/check_added_files.sh origin/<base> HEAD   # the files job: no added file that does not belong in the repository (commit first)
@@ -926,15 +962,18 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   UndefinedBehaviorSanitizer and the suite under valgrind with the
   options of CI ("Running the tests under AddressSanitizer and
   UndefinedBehaviorSanitizer" and "valgrind in CI" in
-  `docs/test/README.md`), as the four cells of a code change run them, a
+  `docs/test/README.md`), as the four cells of a code change run them (CI
+  runs the cell under valgrind as two jobs; a local run can be the whole
+  suite or both parts, `TEST_SH_PART=1/2` and `2/2`), a
   change of the tests alone included; `sh test/perf/compare.sh` when it gives `perf`
   `true`, `sh test/soak/run.sh` when it gives `soak` `true`, the steps of
   `examples/start` (`python3 examples/check_example.py examples/start`)
   when its workflow runs for the change, `sh test/nginx-tests/run.sh`
   ("Running nginx-tests" in `docs/test/README.md`) when it gives `code`
   `true` or the change touches `test.sh` or `test/nginx-tests/` (it exits
-  with 1 when a test file fails with ngx_mruby only, and the author fixes
-  the change), `TEST_SH_OTEL=1 BUILD_DYNAMIC_MODULE=1 sh test.sh`
+  with 1 on a finding, such as a test file that fails with ngx_mruby only or
+  with its code only, and the author fixes the change),
+  `TEST_SH_OTEL=1 BUILD_DYNAMIC_MODULE=1 sh test.sh`
   ("OpenTelemetry" in `docs/test/README.md`) when the change touches the
   files that "Branches and pull requests" lists for it; `sh test/ci/changes_test.sh` for
   `test/ci/`, `npm run check:ci` in `site/` when it gives `docs`, `site`
@@ -985,8 +1024,8 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   exists, and `check-v2.mjs --no-browser`), then every browser check,
   which no CI job runs (`npm run check:browser`: the styles and the
   Japanese lines with `--ja-face noto` in Chromium and WebKit, the
-  interaction, code layout, focus, language link, Lighthouse, badge,
-  search, v2 and read-only checks, and the screenshots). It needs the
+  interaction, code layout, focus, page action, language link, Lighthouse,
+  badge, search, v2 and read-only checks, and the screenshots). It needs the
   browsers of "The site" below and takes several minutes; quote its last
   lines under "How was this tested".
 - The first full run takes a few minutes (it clones the third-party mrbgems from
@@ -1031,7 +1070,7 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   run starts the build matrix, and every
   cell except the sanitizer cell in the nightly run ("valgrind in CI" in `docs/test/README.md` has the options,
   what counts as an error and the suppressions).
-- `test.sh` listens on these ports by default (18080-18200, 18202-18235, 18237-18239, 18243, 18250-18257, 18270-18275, 18277-18279, 18281-18298, 12345-12359, 12363-12366,
+- `test.sh` listens on these ports by default (18080-18200, 18202-18235, 18237-18239, 18243-18246, 18250-18257, 18270-18275, 18277-18279, 18281-18298, 12345-12359, 12363-12366,
   12368-12369, 12372-12398; 18116, 12357 and 12385-12388 belong to the second nginx that
   `test/t/cases/_second_instance.rb` starts, 18180, 18181, 18185, 12379 and
   12393 to the nginx with several workers that `test/t/cases/_workers.rb` starts,
@@ -1046,7 +1085,8 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   that of `test/t/cases/_event_change_client.rb`, 18232 to the
   raw upstream that `test/t/cases/_body_reader_client.rb` starts, 18234 to the
   stand-in MCP server of `test/conf/conf.d/103-guide-body-reader.conf`, 18243 to
-  the stand-in MCP service of `test/conf/conf.d/104-mcp-gateway.conf`, 18272 to
+  the stand-in MCP service of `test/conf/conf.d/104-mcp-gateway.conf`, 18244 to
+  that of `test/conf/conf.d/123-mcp-document-service.conf`, 18272 to
   the stand-in MCP servers and authorization server of
   `test/conf/conf.d/111-mcp-tool-authorization.conf`, 18275 to the
   mock upstream that `test/t/cases/_sub_request_body.rb` starts for the server of
@@ -1116,7 +1156,10 @@ evidence for a change of a shared layout, style or generator.
 
 - The layout and wrapping checks of the site measure two patterns only, PC
   at full screen (1440px, Chromium) and iPhone Safari (402px, WebKit);
-  no other widths, browsers or font combinations are added to the checks.
+  no other widths, browsers or font combinations are added to the checks,
+  but for the words inside the pictures of the home page, which
+  `check-home-interaction.mjs` measures at four more widths ("Measure two
+  patterns" in `site/DESIGN.md`).
   The patterns are in `site/scripts/lib/patterns.mjs`.
   The iPhone width is 402px (Safari on an iPhone 17 Pro). The root font
   size stays at the browser default at every width (`:root { font-size:
@@ -1169,8 +1212,11 @@ npm run preview           # serves dist/ at http://localhost:4321/
   Markdown bodies to ignored `generated/markdown/`. `scripts/export-docs.mjs`
   adds version, channel, language, revision, source hash and canonical URLs
   after the HTML build, under `dist/markdown/` and `dist/docs-index.json`.
-  It also writes `llms.txt` (categorized Markdown links) and `llms-full.txt`
-  (complete page exports), at the version root and under `ja/`. The v2 build
+  It also writes `llms.txt` and `llms-full.txt`
+  (complete page exports), at the version root and under `ja/`. `llms.txt`
+  starts with three tasks (try or install, write a configuration, move from
+  v2; `TASKS` in `scripts/lib/llms.mjs`), each with its pages in reading
+  order, then lists every page, the release notes last. The v2 build
   writes independent files under `/v2/`. Development and unreleased-note
   status stay in the exported metadata; untranslated pages keep their
   English source and label. HTML links to its language/version index with
@@ -1188,6 +1234,11 @@ npm run preview           # serves dist/ at http://localhost:4321/
   source hashes, and checks per-version/fallback links. The generator tests
   verify identifier search, literal code and diagram provenance. Do not
   maintain separate agent prose or infer missing API contracts from v2.
+- The row under each page title (`src/components/PageActions.astro`) copies
+  a request for an agent or the page's Markdown ("Handing a page to an
+  agent" in `site/DESIGN.md`). The requests and the links are in
+  `scripts/lib/page-actions.mjs`; a page of a new group needs its kind in
+  `promptKind` there, or the build stops.
 - Pages: `scripts/sync-docs.mjs` writes the pages of `docs/` into
   `src/content/docs/` (gitignored), `docs/README.md` as `/docs/`; the home
   pages `/` and `/ja/` are the committed `src/content/docs/index.mdx` and
@@ -1250,6 +1301,14 @@ npm run preview           # serves dist/ at http://localhost:4321/
   first, and `check-css.mjs`, which walks the HTML of `dist/v2/` as well
   but reads the stylesheets of `dist/_astro/` only (those of
   `dist/v2/_astro/` come from the same sources).
+- The home pages. `src/components/Home.astro` builds `/` and `/ja/` from
+  `src/home-page/`: the words (`text.mjs`), the pictures as inline SVG drawn at
+  build time (`art.mjs`, `geom.js`), their style and the motion that follows
+  the scroll position (`home.css`, `motion.css`), and the script of the
+  motion of the first picture (`play.js`), which stands inline directly
+  after the picture, so that it starts before the first paint. The band of
+  versions above them is in `src/components/Banner.astro`. The rules are in
+  [The home page](site/DESIGN.md#the-home-page).
 - Samples and diagrams ("Diagrams and samples" in `site/README.md`). A fenced block with the
   language `sample` in `docs/` names a case of `test/t/cases/` and its
   configuration, script, request and response files; the generator writes
@@ -1313,8 +1372,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
     HTML resolves, and no link attribute is empty or broken;
   - `node scripts/check-pages.mjs`: every listed route is built, the
     document title matches the h1 in main, and the time element in the
-    site footer matches the git date of the page's source (or the home
-    page's inputs).
+    site footer matches the git date of the page's source (the home pages
+    show no date).
   - `node scripts/check-japanese.mjs`: every English page written by hand
     has a Japanese page, outside `GENERATED_REFERENCE` and
     `NOT_TRANSLATED_YET`, whose pages under `/ja/` show their notice; every
@@ -1331,16 +1390,30 @@ npm run preview           # serves dist/ at http://localhost:4321/
   - `node scripts/check-css.mjs`: built colors come from the tokens or
     Expressive Code's stylesheet, and site sources use hex colors only in
     `tokens.css`. The check covers word breaking and wrapping, permitted
-    transition properties and durations, and the rule that shows the main
-    navigation from 72rem. It rejects terminal frames and external fonts.
-  - `node scripts/check-home.mjs`: the home page shows versions, capabilities,
-    the Docker quick start and documentation in both languages. The task
-    indexes have matching heading levels and link groups. The check compares
-    install commands and the linked guide’s three nginx and Ruby pairs
-    against their source excerpts, links to source and tests, current
-    release links and localized link names. It rejects obsolete traces
-    and route switches, benchmark images and performance figures. It
-    also checks the edge-control guides' links to the use-case ledger.
+    transition properties and durations, the SVG gradients, which only the
+    pictures of the home page may have, and the animations of the scenes
+    of the home page, which follow the scroll position, move three
+    properties only and stop under reduced motion. It rejects terminal
+    frames and external fonts.
+  - `node scripts/check-home.mjs`: the home page in both languages: the
+    number of characters of the first screen and of the page, no sentence
+    besides the prompt, at most 20 links, the versions of the git tags, the
+    prompt and its URL, the command (that of the model API proxy guide), and
+    a wide and a tall drawing of each picture with the same names and a
+    description. It rejects performance figures and SVG animation elements.
+    The documentation indexes have matching heading levels and link groups
+    and link every guide, reference and concept. The check also compares
+    the three nginx and Ruby pairs of the configuration examples guide
+    with their source excerpts and links, and the edge-control guides'
+    links with the use-case ledger.
+  - `node scripts/check-page-actions.mjs [--dist DIR] [--browser]`: every
+    page of both versions and languages that has a Markdown source has the
+    row under its title, with the request of `scripts/lib/page-actions.mjs`
+    and links to its own Markdown, and every URL in the request is a file of
+    the built site; the home pages and `404.html` have none. Only the notes
+    of the newest stable release and of v3.0.0 before its tag, and the guide
+    for the move to v3, ask to move to "this version". `--browser` is
+    among the browser checks below;
   - `node scripts/check-samples.mjs [--repo DIR] [--dist DIR]`: every
     sample block of the pages names a case of `test/t/cases/` and files
     that exist, every use case of `docs/use_case/README.md` has a sample,
@@ -1356,7 +1429,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
     build of `build_config.rb` that are not comments and have no
     condition; and no command of `README.md`, `docs/` (outside the release
     notes, the proposals and the handoff page) or `examples/` installs a v3
-    version older than the newest v3 tag;
+    version older than the newest stable v3 tag (before the first one, than
+    the newest v3 pre-release);
   - `node scripts/check-v2.mjs [--dist DIR] [--manifest FILE]
     [--repo DIR] [--no-browser]` (`npm run check:v2`, not in `npm run check`, because
     it opens Chromium): every page of `generated/pages-v2.json` is built
@@ -1409,13 +1483,15 @@ npm run preview           # serves dist/ at http://localhost:4321/
     styles in the two patterns, 1440 by 900 px in Chromium and 402 by
     664 px in WebKit: font sizes of the scale of each language, token colors (code
     blocks and the colors of highlighted spans included), monospace only
-    for code and numbers, no shadow, gradient or backdrop filter (also
+    for code and numbers, no shadow, gradient, filter or backdrop filter
+    but the gradients inside the pictures of the home page (also
     with the search dialog open, while its results load and after, and
     with the menu open), no border on one side of a box, margins,
     paddings and gaps from the spacing of `site/DESIGN.md`, radii {0, 4,
     8, 999}, durations of its `motion` values, at most 90 characters per English line at
     1440 px, no horizontal scroll, gutters of 20 px or more at 402 px, the
-    line count of the home page heading, the full-width footer and its
+    line count of the home page headings, the items of the header, the
+    full-width footer and its
     centered inner content, the common maximum width for documentation
     prose and code, the right edge of Japanese text at 402 px and no
     `text-wrap` pretty or balance on
@@ -1437,13 +1513,29 @@ npm run preview           # serves dist/ at http://localhost:4321/
     in both, and the notice above an English
     page under `/ja/` on one page of each kind; line failures on release-note
     pages also fail the check (`NOTES_ONLY` is empty);
-  - `node scripts/check-home-interaction.mjs`: the install commands
-    and three sample pairs fit and remain visible with JavaScript off.
-    It checks the real clipboard in Chromium and follows the home page
-    links to the request step, installation and versioned documentation in both engines.
+  - `node scripts/check-home-interaction.mjs`: the home page in both
+    engines: the title, the buttons and the first picture in the first
+    screen, the height of the page and the share of the pictures, the
+    shared edges, words of 14 px or more inside their places in the
+    pictures; the motion (once
+    after the load and within five seconds in the first picture, with the
+    scroll position in the scenes, none under reduced motion, in print and
+    without JavaScript), which ends in the picture of the HTML and is
+    finished at the end of the page also in high windows; the three
+    copy buttons with the mouse and the keyboard, at 100% and 200% text and
+    with a refused clipboard, which move nothing; the command as a reader
+    selects it, with its line breaks, which a shell must read; and every
+    link of the page. It then checks the six snippets of the configuration examples
+    guide, with the real clipboard in Chromium.
   - `node scripts/check-focus.mjs`: tabbing through each page in Chromium
     and WebKit (Option-Tab there), every focused element has a focus ring
     and the fixed header does not cover it;
+  - `node scripts/check-page-actions.mjs --browser`: on every page, in
+    Chromium, the buttons under the title put exactly the request and the
+    bytes of the page's Markdown on the clipboard; on five pages in both
+    patterns, the keyboard, the layout at 100% and 200% text, a refused
+    clipboard, a slow or missing Markdown file, the printed page and the
+    page without JavaScript;
   - `node scripts/check-language-links.mjs`: every language link leads to
     the same path in the other language and answers 200, and `/` with
     `Accept-Language: ja` answers in English without a redirect;
@@ -1458,7 +1550,9 @@ npm run preview           # serves dist/ at http://localhost:4321/
     color at least 40 degrees of hue from `accent-text`;
   - `node scripts/check-design-md.mjs [--design FILE] [--tokens FILE]`
     (`npm run check:design`): the colors, radii, spacing, type and motion
-    of the front matter of `site/DESIGN.md` are the values of `tokens.css`;
+    of the front matter of `site/DESIGN.md` are the values of `tokens.css`,
+    and the length of the motion of the first picture that of
+    `src/home-page/play.js`;
   - `sh scripts/check-offline-build.sh [SITE_DIR]` (`npm run
     check:offline`): `npm run build` succeeds with network access blocked
     (`sudo unshare --net` on Linux, `sandbox-exec` on macOS), after a probe
@@ -1473,7 +1567,8 @@ npm run preview           # serves dist/ at http://localhost:4321/
   home page at the first two sizes. `pages/` contains the first screen
   and complete page captures. Pages taller than 32,000 CSS px are split
   into numbered parts with their vertical ranges in the filenames.
-  `review/` contains crops of the hero through the install heading, the
+  `review/` contains crops of the first picture through the first scene
+  heading, the prompt with the command, the
   footer and the request phases diagram. `index.md` lists the captures.
   These review captures are separate from the routine layout patterns.
   Attach the evidence to the draft pull request when the owner requests

@@ -8,7 +8,7 @@ import { distDir, GITHUB_URL, htmlFiles, manifestFile, pageOfRoute, repoDir, SIT
 import { loadSample, parseSampleBlock } from './lib/samples.mjs';
 import { parseMarkdown } from './lib/markdown.mjs';
 
-import { documentationNotice } from './lib/llms.mjs';
+import { documentationNotice, llmsTasks } from './lib/llms.mjs';
 import { noteVersion, repoTags, unreleasedNote } from './lib/release-notes.mjs';
 import { releaseState } from './lib/release-state.mjs';
 const problems = [];
@@ -85,10 +85,24 @@ for (const spec of [
     }
     const expectedPages = expected.filter((p) => p.lang === language || language === 'ja' && p.lang === 'en' && !expected.some((other) => other.route === `ja${p.route ? `/${p.route}` : ''}`));
     const entries = expectedPages.map((p) => index.pages.find((entry) => entry.source_path === p.source));
-    const llmsLinks = [];
-    const walk = (node) => { if (node.type === 'link') llmsLinks.push(node.url); for (const child of node.children ?? []) walk(child); };
-    walk(parseMarkdown(llms));
-    const documentLinks = llmsLinks.filter((url) => url.includes('/markdown/'));
+    const linksOf = (markdown) => {
+      const urls = [];
+      const walk = (node) => { if (node.type === 'link') urls.push(node.url); for (const child of node.children ?? []) walk(child); };
+      walk(parseMarkdown(markdown));
+      return urls;
+    };
+    // The tasks come first, each with its pages in reading order; the list
+    // of every document follows.
+    const tasks = llmsTasks(spec.version === '2.x' ? 'v2' : 'v3', language);
+    const [, ...sections] = llms.split(/\n(?=## )/);
+    for (const [i, task] of tasks.entries()) {
+      const want = task.pages.map(({ route, elsewhere }) => elsewhere
+        ? `${SITE_URL}/markdown${locale}/${route}.md`
+        : entries.find((entry) => entry.html_url === `${SITE_URL}${spec.prefix}${entry.language === 'ja' ? '/ja' : ''}/${route}/`)?.markdown_url ?? `no page for ${route}`);
+      if (!sections[i]?.startsWith(`## ${task.name}\n`) || linksOf(sections[i]).join(' ') !== want.join(' ')) problems.push(`${llmsPath}: the task "${task.name}" does not list ${want.join(' ')}`);
+    }
+    const documentLinks = linksOf(sections.slice(tasks.length).join('\n')).filter((url) => url.includes('/markdown/'));
+    const llmsLinks = linksOf(llms);
     if (documentLinks.length !== entries.length || new Set(documentLinks).size !== entries.length) problems.push(`${llmsPath}: wrong or duplicate document count`);
     for (const entry of entries) {
       if (!documentLinks.includes(entry.markdown_url)) problems.push(`${llmsPath}: missing ${entry.markdown_url}`);
@@ -127,9 +141,10 @@ for (const spec of [
       if (!headLinks.some((e) => e.properties?.rel?.includes('alternate') && e.properties?.type === 'text/markdown' && e.properties?.href === want)) problems.push(`${where}: ${file} lacks its Markdown alternate`);
       if (md?.properties?.href !== want) problems.push(`${where}: ${file} does not link to its ${fallback ? 'English fallback' : 'own'} Markdown`);
     }
-    if (!links.some((e) => e.properties?.href === `${spec.prefix}/docs-index.json`)) problems.push(`${where}: ${file} lacks its version's index link`);
+    // The llms.txt of the footer leads to the JSON index (checked above).
+    if (!links.some((e) => e.properties?.href === `${spec.prefix}${locale}/llms.txt`)) problems.push(`${where}: ${file} has no link to the llms.txt of its version and language`);
   }
 }
 for (const problem of problems) console.error(problem);
 if (problems.length) process.exit(1);
-console.log(`check-docs-export: ${checked} pages; versions, revisions, languages, source hashes, complete bodies, tested sample bytes/provenance and fallback links pass; 8 localized/versioned llms files retain complete bodies and working discovery links`);
+console.log(`check-docs-export: ${checked} pages; versions, revisions, languages, source hashes, complete bodies, tested sample bytes/provenance and fallback links pass; 8 localized/versioned llms files start with the pages of three tasks and retain complete bodies and working discovery links`);

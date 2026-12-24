@@ -1,8 +1,6 @@
 // The pages of the release notes (/releases/vX.Y.Z/ and their Japanese
 // pages): their order in the sidebar, and the version that a page
-// documents before its tag exists. This file is apart from
-// release-state.mjs because a change of that file moves the last-updated
-// date of the home pages (HOME_SOURCES in site.mjs).
+// documents before its tag exists.
 import { execFileSync } from 'node:child_process';
 import { newestPrereleaseTag, newestStableTag } from './release-state.mjs';
 import { GITHUB_URL } from './site.mjs';
@@ -41,6 +39,18 @@ export function unreleasedNote(version, tags) {
   const newer = tags.filter((t) => /^v\d+\.\d+\.\d+$/.test(t) && t.startsWith(line) && newestFirst(t, version) < 0).sort(newestFirst)[0];
   if (newer) throw new Error(`The release notes of ${version} have no git tag, but ${newer} of the same line has one; fetch all the tags before building (git fetch --tags); if the version was renamed, merge master into next; otherwise remove the notes of a version that was not released`);
   return { version, stable: newestStableTag(tags), prerelease: newestPrereleaseTag(tags.filter((t) => t.startsWith(`${version}-`))) };
+}
+
+// Whether the request of a page of the release notes asks to move to the
+// version of that page (page-actions.mjs): the newest stable release, v3.0.0
+// until it has its tag, and the guide for the move to v3. Every other page
+// asks for a newer version, because a release that a newer one replaced can
+// have a published vulnerability. `tags` are those of the lines that the
+// documentation covers.
+export function namesMoveTarget(route, tags) {
+  if (/^(ja\/)?releases\/migration$/.test(route)) return true;
+  const version = noteVersion(route);
+  return version !== null && (version === newestStableTag(tags) || (version === 'v3.0.0' && !tags.includes(version)));
 }
 
 export function releaseUrl(tag) {

@@ -337,12 +337,16 @@ whose author did not follow it, and entries that a review missed.
 The installation guide and the examples name a version to install: the tag
 of `git clone --branch` or of `--source-ref`, the name of a tarball, the tag
 of an image. The check raises them to the version that is about to be
-released, in [docs/install](../install/README.md), its Japanese page and
-wherever else `git grep -F <previous version>` finds such a command (release
-notes and sentences about an earlier version stay). This counts as a
-correction. After the tag, `site/scripts/check-reference.mjs` (`npm run
-check` in `site/`) fails on a command of `README.md`, `docs/` or `examples/`
-that installs a v3 version older than the newest v3 tag.
+released, in [docs/install](../install/README.md) (and its Japanese page,
+where the branch has one) and wherever else `git grep -F <previous version>`
+finds such a command (release notes and sentences about an earlier version
+stay). This counts as a correction. The check pull request that raises them
+is merged right before the tag, and the tag and the release are published
+right after it, so that the site names a version that does not exist yet only
+for a short time; if the tag is delayed, put the previous version back. The
+record of a validation run at the end of the guide is not such a command: it
+keeps the version and the date of that run until the walkthrough is run
+again.
 
 When something needs a correction, a pull request (the check pull request)
 makes it: it adds the missing entries, completes the entries that lack a
@@ -352,6 +356,14 @@ and corrects those that differ, and renames both files if the release will
 be a different version. Its body lists each pull request with the section
 of its entry, or "no entry" and the reason, and says that the two files were
 compared. It is merged before the release.
+
+After the tag, `site/scripts/check-reference.mjs` (`npm run check` in
+`site/`) fails on a command of `README.md`, `docs/` or `examples/` that
+installs a v3 version older than the newest stable v3 tag, or, before the
+first stable v3 release, older than the newest v3 pre-release. A
+pre-release after a stable release does not replace the stable version in
+the guides: the check pull request of such a pre-release leaves their
+versions as they are.
 
 When nothing needs a correction, the session opens no pull request, since
 it would change no file. After the release, the session records the check
@@ -448,13 +460,13 @@ a security fix is published after the release, with a go-ahead of its own
 
 Right after it publishes the release, the same session builds the site
 again, by starting `site.yml` on `next`, and waits for that run to pass.
-For a v3 release that changes what the home page presents, the merge of
-the pull request that updates the home page builds the site instead (step
-8 of [The tarball and the images of a v3
+For a v3 release that changes what the documentation index says of a
+capability, the merge of the pull request that updates the index builds the
+site instead (step 8 of [The tarball and the images of a v3
 release](#the-tarball-and-the-images-of-a-3x-release)).
 The home page of ngx.mruby.org names the newest stable release and the
 newest pre-release of a later version, which the build reads from the git
-tags (`site/src/components/HomeV3.astro`), and no push starts a build
+tags (`site/src/components/Banner.astro`), and no push starts a build
 when the release creates its tag: the run that the push of the last
 merge started through `site-dispatch.yml` (on `master`) or the push
 itself (on `next`) built the
@@ -556,16 +568,16 @@ session:
 7. adds the image tags and the commands of step 3 and step 5 to both texts
    of the release body (the notes of a published release stay editable,
    also under Immutable Releases);
-8. rebuilds the site. When the release changes what the home page presents
-   (two things: the sentences of the block "v3 in development" that say
-   which capabilities the pre-release has and which are only on `next`, and
-   the lines that name the release that brought a capability), the session opens, right after the release,
-   the pull request to `next` that updates them, and its merge pushes to
+8. rebuilds the site. When the release contains a capability that the
+   documentation index (`docs/README.md` and `docs/ja/README.md`) and its
+   guide mark as "in development" (開発中), the session opens, right after
+   the release, the pull request to `next` that names the release instead
+   ("since v3.0.0-rc.N", v3.0.0-rc.N以降), and its merge pushes to
    `next`, which runs `site.yml`. `site.yml` is not started before that
    pull request is merged: a build started before the merge names the new
-   pre-release, read from the new tag, in the status line of the hero and
-   in the block "v3 in development", while the sentences of that block
-   still say that the capabilities in the release are only on `next`. Otherwise the session starts `site.yml`, as "The GitHub release"
+   pre-release, read from the new tag, on the home page, while the index
+   still says that the capabilities in the release are in development.
+   Otherwise the session starts `site.yml`, as "The GitHub release"
    above says.
 
 The owner turns on Immutable Releases for the repository before the first
@@ -668,8 +680,9 @@ ruleset stands in the way of the merge:
   after the merge is then the tree of that head, which the local runs
   tested. When the fixes of two advisories are merged one after the other,
   the head of the second pull request contains the head of the first.
-- The ruleset `protected-lines` requires `ci-ok` on `master` and `next`, and
-  lets repository admins bypass it for pull requests only. GitHub's page
+- The ruleset `protected-lines` requires `ci-ok` and one approval on
+  `master` and `next`, and lets repository admins bypass it for pull
+  requests only. GitHub's page
   says that the protection rules of the branch are not enforced for a merge
   from an advisory. The rule suites of this repository show that this
   ruleset is enforced all the same: for every such merge, the rule
@@ -714,6 +727,9 @@ ruleset stands in the way of the merge:
   directly, so the session does not leave it that way: when the merge is not
   made within the hour, the session restores the ruleset, and changes it
   again then.
+- After a merge into `master`, the session also updates `v2.x`, until v3 is
+  promoted (["Branches and pull requests"](../../AGENTS.md#branches-and-pull-requests)
+  in `AGENTS.md` has the command).
 - No CI run stands behind this merge. What stands for it is the local runs
   that the private pull request quotes: the suite with the static and with
   the dynamic module, the sanitizer build and valgrind

@@ -1,8 +1,10 @@
 name: nginx-tests-nightly
 
 # The nightly run of nginx's own test suite (nginx-tests) on the tip of
-# next. nginx-tests.yml, which only next has, builds nginx with and without
-# ngx_mruby and fails when a test file fails with ngx_mruby only
+# next. nginx-tests.yml, which only next has, runs the suite on nginx without
+# ngx_mruby, with it, and with ngx_mruby code in every configuration of the
+# suite, compares the three runs and fails when there is a finding, such as
+# a test file that fails with ngx_mruby only or with the code only
 # ("nginx-tests in CI" in docs/test/README.md on next). Pull requests do not
 # run it: their authors run test/nginx-tests/run.sh locally, and this
 # workflow keeps the nightly run.
@@ -17,11 +19,10 @@ name: nginx-tests-nightly
 # run.
 #
 # When it fails: open the run of nginx-tests.yml whose URL the job prints
-# (also in the job summary). Its summary lists the test files that fail
-# with ngx_mruby only, each also an error annotation, and the artifact
-# nginx-tests has the output of prove for both builds. When the job fails
-# before it prints that URL, the dispatch itself failed: read the log of
-# this job.
+# (also in the job summary). Its summary lists the findings, each also an
+# error annotation, and the artifact nginx-tests has the output of prove for
+# the three runs. When the job fails before it prints that URL, the dispatch
+# itself failed: read the log of this job.
 on:
   schedule:
     # Every day at 19:23 UTC (04:23 JST), an hour after valgrind-nightly.yml
