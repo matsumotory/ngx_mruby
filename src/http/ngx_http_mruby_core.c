@@ -969,6 +969,11 @@ static void ngx_mrb_filter_redirect_event(ngx_event_t *ev)
  * the filters into an error, which ends the request at once. It gives NGX_AGAIN
  * on, with which nginx keeps the request as for a response that is not written
  * yet. r->filter_finalize would close the connection after the target.
+ *
+ * That answer has a body, for which the body filter runs inside
+ * ngx_http_send_header. Nobody sends the body that the upstream module would
+ * read on for the cache, so the body filter ends the response there as a header
+ * filter does.
  */
 ngx_int_t ngx_mrb_filter_redirect_start(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx,
                                         ngx_http_mruby_handler_kind_t kind)
@@ -986,7 +991,7 @@ ngx_int_t ngx_mrb_filter_redirect_start(ngx_http_request_t *r, ngx_http_mruby_ct
   // (auth_request)
   redirect->header_only = r->header_only;
 
-  if (kind == NGX_HTTP_MRUBY_HANDLER_HEADER_FILTER) {
+  if (kind == NGX_HTTP_MRUBY_HANDLER_HEADER_FILTER || (rc == NGX_AGAIN && u != NULL && !u->header_sent)) {
     r->header_only = 1;
 
     // nginx would read the rest of a response that it caches or stores
