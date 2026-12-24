@@ -250,6 +250,13 @@ end
   end
 end
 
+t.assert('mruby_set ends a subrequest of a copy of the request, in a location with a body filter') do
+  %w[status sleep_status value].product(connections.keys) do |key, connection|
+    t.assert_equal "200 answered, #{nexts.call(connection, false)}", r["#{key}_checked_copy_#{connection}"],
+                   "#{key} #{connection}"
+  end
+end
+
 t.assert('mruby_set ends the request', 'the handlers of the later phases do not run any more') do
   t.assert_equal '200 0', r['resumed']
 end

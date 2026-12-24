@@ -295,6 +295,11 @@ COPIES = {
   'copy_parts' => "proxy_cache answers; proxy_cache_key $arg_key; proxy_cache_valid 200 1m; #{PROXY}/parts;"
 }.freeze
 
+# The mruby_set handler is in the location of a subrequest that the handler of such a
+# copy waits for. A body filter there waits for the body of an upstream when the
+# request itself has its response.
+CHECKED_COPY = 'checked_copy'.freeze
+
 # The mruby_set handler is in the location that an error_page has led the request
 # to, after an access handler of another location has refused it. The handler of the
 # server runs again for a path, not for a name.
@@ -311,7 +316,7 @@ POST_ACTIONS = %w[parts_post_action body_filter_post_action].freeze
 ANSWERED = %w[answered answered_post_action].freeze
 HELD = %w[header_held header_held_unbuffered].freeze
 EXCHANGES = {
-  'status' => REFUSED + STARTED + HELD + ANSWERED + COPIES.keys,
+  'status' => REFUSED + STARTED + HELD + ANSWERED + COPIES.keys + [CHECKED_COPY],
   'raise' => REFUSED + STARTED + HELD + ANSWERED + COPIES.keys,
   'close' => %w[upstream parts] + ANSWERED,
   'error' => %w[upstream upstream_post_action],
@@ -332,7 +337,7 @@ EXCHANGES = {
   'one_output_declined' => %w[upstream],
   'no_output' => %w[upstream],
   'both' => %w[upstream content_sub_request],
-  'sleep_status' => REFUSED + STARTED + HELD + %w[rate_post_action] + POST_ACTIONS + COPIES.keys,
+  'sleep_status' => REFUSED + STARTED + HELD + %w[rate_post_action] + POST_ACTIONS + COPIES.keys + [CHECKED_COPY],
   'sleep_raise' => REFUSED + STARTED + HELD,
   'sleep_output' => %w[upstream limit_req access_sleep content_sub_request] + STARTED + COPIES.keys,
   'status_before' => %w[upstream content_sleep error_page_named error_page_replaced],
@@ -340,7 +345,7 @@ EXCHANGES = {
   'both_before' => %w[upstream content_sleep error_page_named error_page_replaced],
   'declined' => %w[upstream error_page_named error_page_replaced] + ANSWERED,
   'value' => %w[upstream other_location other_location_text request_body auth_request limit_req cache_lock
-                header_held_unbuffered earlier_error_page] + ANSWERED + ERROR_PAGES.keys,
+                header_held_unbuffered earlier_error_page] + ANSWERED + ERROR_PAGES.keys + [CHECKED_COPY],
   'sleep_value' => %w[upstream limit_req cache_lock error_page_path]
 }.flat_map { |ending, places| places.map { |place| [ending, place] } }.freeze
 
@@ -350,6 +355,20 @@ locations = EXCHANGES.map do |ending, place|
     <<~CONF
       location = /#{ending}/#{place} { mirror /#{name}; #{PROXY}/slow; }
       location = /#{name} { internal; #{ENDS[ending]} #{COPIES[place]} }
+    CONF
+  elsif place == CHECKED_COPY
+    name = "#{ending}_#{place}"
+    <<~CONF
+      location = /#{ending}/#{place} {
+          mirror /#{name};
+          mruby_content_handler_code 'Nginx::Async.sleep 50; Nginx.rputs "answered"';
+      }
+      location = /#{name} {
+          internal;
+          mruby_rewrite_handler_code 'Nginx::Async::HTTP.sub_request "/#{name}_check"; Nginx.return Nginx::DECLINED';
+          #{PROXY}/fast;
+      }
+      location = /#{name}_check { #{ENDS[ending]} #{BODY_FILTER} proxy_buffering off; #{PROXY}/late; }
     CONF
   elsif ERROR_PAGES[place]
     name = "#{ending}_#{place}"
