@@ -223,7 +223,11 @@ t.assert('remote keys: kid', '1000 unknown key ids cause one fetch') do
   t.assert_equal 2, remote_fetches('unknown')
 end
 
-# Each answer that is no new set: what the error log says about it.
+# Each answer that is no new set: what the error log says about it. The location
+# /_server/moved-to has a set as well.
+remote_moved = lambda do |name|
+  "the response came from another location. /_keys/#{name} needs proxy_ignore_headers X-Accel-Redirect, and no try_files or rewrite to another location"
+end
 {
   'status' => [{ 'status' => 500, 'body' => ONE }, 'the status is 500'],
   'timeout' => [{ 'body' => ONE, 'delay' => 1500 }, 'the status is 504'],
@@ -234,10 +238,12 @@ end
   'unusable' => [{ 'body' => '{"keys":[{"kty":"EC","crv":"secp256k1","kid":"key-3","x":"AA","y":"AA"}]}' },
                  'the JWK Set has no public key that verifies a signature here'],
   'redirect' => [{ 'status' => 302, 'headers' => { 'Location' => 'http://127.0.0.1:18271/_server/redirected' }, 'body' => ONE }, 'the status is 302'],
+  'moved' => [{ 'headers' => { 'X-Accel-Redirect' => '/_server/moved-to' }, 'body' => ONE }, remote_moved.call('moved')],
 }.each do |name, (answer, reason)|
   t.assert('remote keys: failure', "#{name}: the keys of before stay until stale is over, and the error log says why") do
     error = "no new keys from /_keys/#{name}: #{reason}"
     remote_answer('redirected', ONE)
+    remote_answer('moved-to', ONE)
     # without a set
     remote_answer(name, answer)
     log = remote_log { t.assert_equal NO_KEYS, remote_verify(name, TOKEN1) }
@@ -271,6 +277,12 @@ end
     t.assert_equal OK1, remote_verify(name, TOKEN1)
     t.assert_equal 0, remote_fetches('redirected')
   end
+end
+
+t.assert('remote keys: failure', 'the set of a location that try_files leads to is not that of the location') do
+  remote_answer('moved-to', ONE)
+  log = remote_log { t.assert_equal NO_KEYS, remote_verify('moved-by-try-files', TOKEN1) }
+  t.assert_equal ["no new keys from /_keys/moved-by-try-files: #{remote_moved.call('moved-by-try-files')}"], remote_errors(log)
 end
 
 t.assert('remote keys: failure', 'stale: 0 has no keys after max_age when the fetch fails') do
