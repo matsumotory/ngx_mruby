@@ -1409,10 +1409,10 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
 
     mrb_gc_arena_restore(state->mrb, ai);
 
-    // An mruby_set handler does not send its output, also when nginx goes on
-    // without waiting for the variable (Nginx::Async::HTTP.sub_request)
-    if (result != NULL && ctx->rputs_chain != NULL) {
-      ngx_mrb_rputs_chain_uncount(r, ctx->rputs_chain);
+    // The response of the request that goes on does not count the output of an
+    // mruby_set handler (Nginx::Async::HTTP.sub_request)
+    if (result != NULL && ngx_mrb_async_keep_output(r, ctx) != NGX_OK) {
+      return NGX_ERROR;
     }
 
     // waiting sub request response
