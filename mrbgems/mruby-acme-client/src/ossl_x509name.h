@@ -21,10 +21,8 @@ extern struct RClass *eX509NameError;
     OSSL_Check_Kind((mrb), (obj), cX509Name);                                                      \
     GetX509Name((obj), (name));                                                             \
   } while (0)
-#define OBJECT_TYPE_TEMPLATE(mrb, klass)                                                           \
-  mrb_const_get(mrb, klass, mrb_intern_lit(mrb, "OBJECT_TYPE_TEMPLATE"))
-#define DEFAULT_OBJECT_TYPE(mrb, klass)                                                            \
-  mrb_const_get(mrb, klass, mrb_intern_lit(mrb, "DEFAULT_OBJECT_TYPE"))
+/* The type of a value whose type is left out, as in ruby/openssl */
+#define DEFAULT_OBJECT_TYPE mrb_fixnum_value(V_ASN1_UTF8STRING)
 
 #define mrb_aref(mrb, obj, key) mrb_funcall((mrb), (obj), "[]", 1, (key))
 void Init_ossl_x509name(mrb_state *mrb);
