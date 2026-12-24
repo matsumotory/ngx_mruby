@@ -66,17 +66,23 @@ class PrivateNginx
   end
 
   # SIGQUIT, and SIGKILL to a process that does not exit in time. Returns
-  # "exited N" or "ended by signal N", or nil when nginx did not start.
+  # "exited N" or "ended by signal N", or nil when nginx did not start. nginx
+  # checks for the signal after it has handled its events: one that arrives
+  # after the check and before nginx waits for events again stays unseen until
+  # the next event, so it is sent again 1, 3, 7 and 15 seconds after the first,
+  # as test.sh does for its nginx.
   def stop
     return nil unless @pid
 
-    deadline = now + LIMIT
-    begin
-      Process.kill(:QUIT, @pid)
-    rescue Errno::ESRCH
-      nil
-    end
+    start = now
+    deadline = start + LIMIT
+    again = 1
+    signal_quit
     until Process.waitpid(@pid, Process::WNOHANG)
+      if now > start + again
+        signal_quit
+        again = again * 2 + 1
+      end
       if now > deadline
         Process.kill(:KILL, @pid)
         Process.waitpid(@pid)
@@ -133,6 +139,12 @@ class PrivateNginx
 
   def now
     Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  end
+
+  def signal_quit
+    Process.kill(:QUIT, @pid)
+  rescue Errno::ESRCH
+    nil
   end
 
   def command
