@@ -28,6 +28,7 @@
 #   cache   proxy_cache and proxy_store
 #   others  responses without events, headers, gzip, a file, SSI, a
 #           subrequest, inheritance
+#   cut     an upstream that ends or stops in the middle of a stream, over TLS
 #   http23  HTTP/2 and HTTP/3
 #
 # The upstream runs in this process: a test gives a block that writes the
@@ -1663,6 +1664,35 @@ def run_others
   end
 end
 
+# The upstream closes its connection after four events, or sends nothing more
+# until proxy_read_timeout: the client gets the four events, and then sees that
+# the response is not complete. curl exits with 18 for a cut response of HTTP/1.1
+# and with 92 for a stream of HTTP/2 that was reset.
+def run_cut
+  stream = deltas(1..4).join
+  { '1.1' => 18, '2' => 92 }.each do |version, status|
+    { 'buffered' => '/cut', 'unbuffered' => '/cut_unbuffered' }.each do |key, path|
+      %w[closes stops].each do |how|
+        test("http#{version}_#{key}_#{how}") do
+          id = next_id
+          done = UPSTREAM.plan(id) do |x|
+            x.start
+            deltas(1..4).each { |event| x.write(event) }
+            # nginx passes the events on before it sees the end
+            sleep 0.5
+            how == 'closes' ? x.close : x.closed_by_nginx?
+          end
+          body, curl = Open3.capture2('curl', '-s', '-k', version == '2' ? '--http2' : '--http1.1', '--max-time',
+                                      LIMIT.to_s, '--resolve', "localhost:#{TLS_PORT}:127.0.0.1", '-H', "X-Case: #{id}",
+                                      '-H', "X-Ops: #{ops_header({})}", "https://localhost:#{TLS_PORT}#{path}")
+          upstream_value(done)
+          first_problem(expect('body', stream.b, body.b), expect('the exit status of curl', status, curl.exitstatus))
+        end
+      end
+    end
+  end
+end
+
 def run_http23
   stream = deltas(1..4).join
   HttpVersions::VERSIONS.each do |version|
@@ -1743,7 +1773,7 @@ def run_http23
 end
 
 begin
-  modes = %w[splits fuzz methods finish errors slow memory cache others http23]
+  modes = %w[splits fuzz methods finish errors slow memory cache others cut http23]
   raise "no mode #{ARGV[0].inspect}" unless modes.include?(ARGV[0])
 
   send("run_#{ARGV[0]}")

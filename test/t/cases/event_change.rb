@@ -37,6 +37,7 @@ event_change_mode(t, 'slow', 19, 'a client that reads late')
 event_change_mode(t, 'memory', 2, 'the memory of a long stream')
 event_change_mode(t, 'cache', 13, 'a cache and a stored copy')
 event_change_mode(t, 'others', 23, 'other responses, a page and a subrequest')
+event_change_mode(t, 'cut', 8, 'an upstream that ends or stops in the middle of a stream, over TLS')
 event_change_mode(t, 'http23', 13, 'HTTP/2 and HTTP/3')
 
 # The parameters of the directives (nginx -t on a configuration of its own).
