@@ -25,9 +25,10 @@ end
 
 # start: before any reload. after_http: after a reload that failed behind an
 # http {} block without an mruby output filter. header_only: the same with an
-# mruby output header filter. init_raises: after a reload whose
-# mruby_init_code raised.
-FAILED_RELOAD_STAGES = %w[start after_http header_only init_raises]
+# mruby output header filter. charset_map: after a reload that failed in a
+# module of nginx that comes before ngx_mruby. init_raises: after one more,
+# whose mruby_init_code raised.
+FAILED_RELOAD_STAGES = %w[start after_http header_only charset_map init_raises]
 
 FAILED_RELOAD_STAGES.each do |stage|
   t.assert('failed reload - a worker runs the output filters of its configuration', stage) do
