@@ -3733,7 +3733,7 @@ if test "X$NGX_OPENSSL_SRC" != X ; then
   NGX_CFLAGS=-I$NGX_OPENSSL_INSTALL_DIR/include
   if test "x$enable_dynamic_module" = xyes ; then
       NGX_LDFLAGS="-L$NGX_OPENSSL_INSTALL_DIR/lib\ -Wl,-rpath,$NGX_OPENSSL_INSTALL_DIR/lib"
-      $as_echo "nginx and the dynamic module will look for shared libraries in $NGX_OPENSSL_INSTALL_DIR/lib first: keep the directory, and let only root write to it" >&2
+      $as_echo "nginx and the dynamic module will look for shared libraries in $NGX_OPENSSL_INSTALL_DIR/lib first, and OpenSSL reads $NGX_OPENSSL_INSTALL_DIR/ssl/openssl.cnf: keep the source tree, and let only root write to it" >&2
   else
       NGX_LIBS="$NGX_OPENSSL_INSTALL_DIR/lib/libssl.a $NGX_OPENSSL_INSTALL_DIR/lib/libcrypto.a"
   fi
