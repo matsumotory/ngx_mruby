@@ -32,7 +32,7 @@ builds:
     https://github.com/matsumotory/mruby-redis.git:
       url: https://github.com/matsumotory/mruby-redis.git
       branch: master
-      commit: 8d939104923bc86bb16d2c203d91e22bfa3196df
+      commit: 28d6bec27359e710b05aa6d228320dfb88cf60b9
       version: 0.0.1
   test:
     https://github.com/matsumotory/mruby-simplehttp.git:
