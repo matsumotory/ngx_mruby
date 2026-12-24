@@ -72,6 +72,15 @@ t.assert('mruby_set ends the request - a status after the response has started, 
   end
 end
 
+t.assert('mruby_set ends the request', 'the access log has the status after the response has started') do
+  { 'status' => '403', 'sleep_status' => '403', 'raise' => '500', 'sleep_raise' => '500' }.each do |key, status|
+    where = key == 'sleep_status' ? %w[parts body_filter parts_post_action body_filter_post_action] : %w[parts body_filter]
+    where.product(connections.keys) do |place, connection|
+      t.assert_equal status, r["#{key}_#{place}_#{connection}_status"], "#{key} #{place} #{connection}"
+    end
+  end
+end
+
 t.assert('mruby_set ends the request - a status after the location has answered') do
   t.assert_equal 'closed, closed', r['status_answered_keep']
   t.assert_equal 'closed, closed', r['status_answered_close']

@@ -17,8 +17,9 @@
 # with "-" for a page that nginx makes and "part" for one or more parts of the
 # upstream's "/parts", "closed" when nginx closed the connection or the stream,
 # after the status and what came of the body, if anything did, and "no answer" when
-# none came in WAIT seconds. Two more lines:
+# none came in WAIT seconds. More lines:
 #
+# KEY_status=  $status in the access log, for a request whose response had started
 # alerts=   the lines of the level alert in the error log, without duplicates
 # resumed=  how often a handler of a later phase ran after the request had ended
 
@@ -333,6 +334,8 @@ private_nginx('set_ends_request', <<~CONF) do |nginx, result|
       default_type text/plain;
       proxy_cache_path cache keys_zone=answers:128k;
       limit_req_zone $arg_key zone=limited:128k rate=3r/s;
+      log_format keyed '$request_uri $status';
+      access_log logs/keyed.log keyed;
       server {
           listen 127.0.0.1:18370;
           http2 on;
@@ -364,6 +367,10 @@ CONF
   # nginx has 64 connections
   exchanges.each_slice(12) do |slice|
     slice.to_h { |e| [e.join('_'), Thread.new { exchange(nginx, *e) }] }.each { |key, thread| result[key] = thread.value }
+  end
+  File.foreach(File.join(nginx.dir, 'logs', 'keyed.log')) do |line|
+    key, status = line[/key=(.*)/, 1].to_s.split
+    result["#{key}_status"] = status if (STARTED + POST_ACTIONS).any? { |place| key.to_s.include?("_#{place}_") }
   end
   result['resumed'] = Http1.new(nginx.tcp(18370)).request('GET', '/resumed')
   alerts = nginx.logged(/\[alert\] \d+#\d+: (?:\*\d+ )?(.*)/).map { |line| line[/\A[^,]*/] }.uniq
