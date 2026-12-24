@@ -32,10 +32,18 @@
     "linked": true
   },
   {
-    "path": "mruby/build/repos/host/mruby-json/src/parson.c",
+    "path": "mrbgems/mruby-json",
+    "repository": "https://github.com/mattn/mruby-json",
+    "commit": "b9871a463a1c7b7c81a3100aa128a17539ad7e53",
+    "license": "MIT",
+    "license_file": "mrbgems/mruby-json/README.md",
+    "linked": true
+  },
+  {
+    "path": "mrbgems/mruby-json/src/parson.c",
     "repository": "https://github.com/kgabis/parson",
     "license": "MIT",
-    "license_file": "mruby/build/repos/host/mruby-json/src/parson.c",
+    "license_file": "mrbgems/mruby-json/src/parson.c",
     "linked": true
   },
   {
