@@ -251,10 +251,29 @@ AC_SUBST(NGX_CFLAGS)
 AC_SUBST(NGX_LDFLAGS)
 AC_SUBST(NGX_LIBS)
 
+NGX_CONFIG_OPT=
+AC_ARG_WITH(ngx_config_opt, AC_HELP_STRING([--with-ngx-config-opt=OPT],
+    [nginx configure option [[ngx_config_opt]]]),
+    [NGX_CONFIG_OPT="$with_ngx_config_opt"])
+
+# nginx_openssl_opt prints the value of the last --with-openssl-opt in the options
+# of nginx, in single quotes for the shell, and nothing when there is none.
+nginx_openssl_opt () {
+  eval "set x $NGX_CONFIG_OPT"
+  nginx_opt=
+  for nginx_arg do
+    case $nginx_arg in
+    --with-openssl-opt=*) nginx_opt=${nginx_arg#*=} ;;
+    esac
+  done
+  test "X$nginx_opt" = X || $as_echo "$nginx_opt" | sed "s/'/'\\\\''/g; s/.*/'&'/"
+}
+
 NGX_OPENSSL_OPT=
 AC_ARG_WITH(openssl_opt, AC_HELP_STRING([--with-openssl-opt=OPTIONS],
     [set additional build options for OpenSSL]),
     [NGX_OPENSSL_OPT="$with_openssl_opt"])
+openssl_opt_of_nginx=
 if test "X$NGX_OPENSSL_SRC" != X && test $OPENSSL_MAJOR_VERSION.$OPENSSL_MINOR_VERSION != 1.0 ; then
   # OpenSSL looks for two things in the directory that it was built for, which
   # would be in the source tree: its configuration file (openssl.cnf), and the
@@ -267,6 +286,10 @@ if test "X$NGX_OPENSSL_SRC" != X && test $OPENSSL_MAJOR_VERSION.$OPENSSL_MINOR_V
     openssl_open=`openssl_open_dir "$NGX_OPENSSL_INSTALL_DIR/ssl"`
   fi
   if test $OPENSSL_MAJOR_VERSION -ge 3 || test "X$openssl_open" != X ; then
+    # nginx with SSL modules builds this OpenSSL again. It takes the last
+    # --with-openssl-opt, which is the one below: keep that of its own options
+    # in it, unless --with-openssl-opt of this configure replaces it.
+    test "X$NGX_OPENSSL_OPT" != X || openssl_opt_of_nginx=`nginx_openssl_opt`
     NGX_OPENSSL_OPT="--openssldir=/etc/ssl $NGX_OPENSSL_OPT"
     if grep autoload-config $NGX_OPENSSL_SRC/Configure > /dev/null 2>&1 ; then
       NGX_OPENSSL_OPT="no-autoload-config $NGX_OPENSSL_OPT"
@@ -278,21 +301,17 @@ if test "X$NGX_OPENSSL_SRC" != X ; then
   # A checkout keeps the OpenSSL and the nginx that it has built. Makefile.in
   # makes both again when this file is newer: write it only when the options
   # change, or when the checkout was built by a version that did not write it.
-  openssl_options="$NGX_OPENSSL_INSTALL_DIR $OPENSSL_VERSION $OPENSSL_MAKE_TARGET $OPENSSL_CONFIG_ENABLE_TLSEXT $NGX_OPENSSL_OPT rpath=$NGX_OPENSSL_RPATH"
+  openssl_options="$NGX_OPENSSL_INSTALL_DIR $OPENSSL_VERSION $OPENSSL_MAKE_TARGET $OPENSSL_CONFIG_ENABLE_TLSEXT $NGX_OPENSSL_OPT rpath=$NGX_OPENSSL_RPATH nginx=`nginx_openssl_opt`"
   if test "`cat .openssl_options 2>/dev/null`" != "$openssl_options" ; then
     $as_echo "$openssl_options" > .openssl_options
   fi
 fi
 
-NGX_CONFIG_OPT=
-AC_ARG_WITH(ngx_config_opt, AC_HELP_STRING([--with-ngx-config-opt=OPT],
-    [nginx configure option [[ngx_config_opt]]]),
-    [NGX_CONFIG_OPT="$with_ngx_config_opt"])
 if test "X$NGX_OPENSSL_SRC" != X ; then
     NGX_CONFIG_OPT="$NGX_CONFIG_OPT --with-openssl=$NGX_OPENSSL_SRC"
 fi
 if test "X$NGX_OPENSSL_OPT" != X ; then
-    NGX_CONFIG_OPT="$NGX_CONFIG_OPT --with-openssl-opt=\"$NGX_OPENSSL_OPT\""
+    NGX_CONFIG_OPT="$NGX_CONFIG_OPT --with-openssl-opt=\"$NGX_OPENSSL_OPT\"$openssl_opt_of_nginx"
 fi
 AC_SUBST(NGX_CONFIG_OPT)
 
