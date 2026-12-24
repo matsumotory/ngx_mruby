@@ -1282,7 +1282,7 @@ Does nothing and always returns Nginx::OK. It is only for backward compatibility
 
 ### Nginx::Request#get_body -> string or nil
 
-Returns the request body as a string, or `nil` when it is not in memory: nginx writes a body that is larger than `client_body_buffer_size` to a temporary file. A script that has to see the whole body, such as one that verifies a signature over it, refuses `nil`, and the location sets `client_body_buffer_size` to the largest body that it accepts.
+Returns the request body as a string, or `nil` when the request has none or when it is not in memory: nginx writes a body that is larger than `client_body_buffer_size` to a temporary file. A script that has to see the whole body, such as one that verifies a signature over it, refuses `nil`, and the location sets `client_body_buffer_size` to the largest body that it accepts.
 
 __Notice__: If you want to use the the method, you must use `mruby_enable_read_request_body` directive in nginx.conf to force reading the request body as below.
 
@@ -3705,13 +3705,19 @@ end
 run MyApp.new
 ```
 
-`env["rack.input"]` reads the body of a `POST` or a `PUT` with the methods of `StringIO` from [ksss/mruby-stringio](https://github.com/ksss/mruby-stringio), such as `read`, `gets` and `each`. The body is that of [Nginx::Request#get_body](#nginxrequestget_body---string-or-nil): the location needs `mruby_enable_read_request_body on;`, and a call raises `TypeError` where `get_body` returns `nil`.
+`env["rack.input"]` reads the body of a `POST` or a `PUT` with the methods of `StringIO` from [ksss/mruby-stringio](https://github.com/ksss/mruby-stringio), such as `read`, `gets` and `each`, but not with `puts`, `print`, `printf`, `putc`, `readline` and `readlines`, which raise `NoMethodError`. For the other request methods it is empty, also when the request has a body. The body is that of [Nginx::Request#get_body](#nginxrequestget_body---string-or-nil): the location needs `mruby_enable_read_request_body on;`, and a call raises `TypeError` where `get_body` returns `nil`.
 
 ```nginx
 location /upload {
   mruby_enable_read_request_body on;
   mruby_content_handler_code '
-    run Proc.new { |env| [200, {}, [env["rack.input"].gets(chomp: true)]] }   # the first line of the body
+    run Proc.new { |env|
+      begin
+        [200, {}, [env["rack.input"].gets(chomp: true)]]   # the first line of the body
+      rescue TypeError
+        [400, {}, []]   # no body, or one that is not in memory
+      end
+    }
   ';
 }
 ```
