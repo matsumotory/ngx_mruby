@@ -1,0 +1,331 @@
+#!/usr/bin/env ruby
+# Runs an nginx of its own (test/t/cases/_private_nginx.rb) in which an
+# mruby_set handler that nginx does not wait for ends the request while nginx is
+# elsewhere with it, and prints what the client gets: for that request, and for
+# the next one on the same connection. It runs with CRuby, like the other helpers
+# in this directory, for test/t/cases/set_ends_request.rb.
+#
+# Usage: ruby test/t/cases/_set_ends_request.rb
+#
+# Ports: 18370 for nginx and 18371 for the upstream.
+#
+# The script prints one line "KEY=VALUE" for each exchange, and the lines that
+# private_nginx describes. KEY is END_PLACE_CONNECTION, with the names of ENDS
+# and PLACES below and of the connection: "keep" for one that stays open, "close"
+# for a request with "Connection: close", and "http2". VALUE has a part for each
+# request, joined with ", ": the status and the body of the response ("403 page"),
+# with "-" for a page that nginx makes and "part" for one or more parts of the
+# upstream's "/parts", "closed" when nginx closed the connection or the stream,
+# after the status and what came of the body, if anything did, and "no answer" when
+# none came in WAIT seconds. Two more lines:
+#
+# alerts=   the lines of the level alert in the error log, without duplicates
+# resumed=  how often a handler of a later phase ran after the request had ended
+
+require_relative '_private_nginx'
+
+WAIT = 10
+
+upstream = TCPServer.new('127.0.0.1', 18371)
+Thread.new do
+  loop do
+    Thread.new(upstream.accept) do |sock|
+      head = ''.b
+      head << sock.readpartial(4096) until head.include?("\r\n\r\n")
+      if head.start_with?('GET /parts')
+        # the header and 4 bytes of 40 at once, and 4 more every 50 ms
+        sock.write("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 40\r\n\r\n")
+        10.times do
+          sock.write('part')
+          sleep 0.05
+        end
+      else
+        sleep 0.5 if head.match?(%r{\A[A-Z]+ /slow})
+        sock.write("HTTP/1.1 200 OK\r\nConnection: close\r\nETag: \"1\"\r\nCache-Control: max-age=60\r\n" \
+                   "Content-Length: 8\r\n\r\nupstream")
+      end
+      sock.close
+    rescue EOFError, Errno::ECONNRESET, Errno::EPIPE
+      nil
+    end
+  end
+end
+
+# What both clients have in common: they collect what nginx sends in @data.
+class Client
+  def initialize(sock)
+    @sock = sock
+    @data = ''.b
+  end
+
+  private
+
+  # The part of VALUE for a response.
+  def answer(status, body, ended = true)
+    text = body.start_with?("<html>\r\n") ? '-' : body.sub(/(part)+/, 'part')
+    [status, text, ended ? nil : 'closed'].reject { |part| part.to_s.empty? }.join(' ')
+  end
+
+  # Reads until the block returns something. Returns :closed or :"no answer"
+  # when it never does.
+  def read
+    deadline = now + WAIT
+    loop do
+      found = yield
+      return found if found
+
+      left = deadline - now
+      return :'no answer' if left <= 0 || !IO.select([@sock], nil, nil, left)
+
+      chunk = @sock.read_nonblock(4096, exception: false)
+      return :closed if chunk.nil?
+
+      @data << chunk unless chunk == :wait_readable
+    end
+  rescue Errno::ECONNRESET
+    :closed
+  end
+
+  def now
+    Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  end
+end
+
+class Http1 < Client
+  # body has more bytes than arrive before the response, when it is given.
+  def request(method, path, headers = '', body = nil)
+    headers += "Content-Length: #{body.join.size}\r\n" if body
+    @sock.write("#{method} #{path} HTTP/1.1\r\nHost: localhost\r\n#{headers}\r\n#{body&.first}")
+    head = read { @data.slice!(0, @data.index("\r\n\r\n") + 4) if @data.include?("\r\n\r\n") }
+    return head if head.is_a?(Symbol)
+
+    status = head[%r{\AHTTP/1\.1 (\d+)}, 1]
+    length = method == 'HEAD' ? 0 : head[/^Content-Length: (\d+)/i, 1].to_i
+    ended = read { @data.bytesize >= length }
+    text = @data.slice!(0, length)
+    @sock.write(body.last) if body
+    answer(status, text, ended == true)
+  rescue Errno::EPIPE, Errno::ECONNRESET
+    :closed
+  end
+end
+
+# A client with prior knowledge of HTTP/2. It decodes what nginx sends for
+# :status only: an index of the static table (RFC 7541, appendix A), or the
+# digits after the index of the name.
+class Http2 < Client
+  STATUS = { 0x88 => '200', 0x89 => '204', 0x8c => '400', 0x8d => '404', 0x8e => '500' }.freeze
+
+  def initialize(sock)
+    super
+    @stream = -1
+    @sock.write("PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n".b + frame(4, 0, 0, ''))
+  end
+
+  def request(method, path, _headers = '', body = nil)
+    @stream += 2
+    # fields without indexing: 2 is :method, 4 is :path and 1 is :authority;
+    # 0x86 is ":scheme: http"
+    fields = "\x02#{method.size.chr}#{method}\x04#{path.size.chr}#{path}\x86\x01\x09localhost".b
+    @sock.write(frame(1, body ? 4 : 5, @stream, fields))
+    @sock.write(frame(0, 0, @stream, body.first)) if body
+    status = nil
+    text = ''.b
+    ended = read do
+      done = nil
+      until done || (frame = next_frame).nil?
+        type, flags, payload = frame
+        status = STATUS[payload.getbyte(0)] || payload[2, 3] if type == 1
+        text << payload if type.zero?
+        done = [3, 7].include?(type) ? :closed : [0, 1].include?(type) && flags & 1 == 1
+      end
+      done
+    end
+    status ? answer(status, text, ended == true) : ended
+  rescue Errno::EPIPE, Errno::ECONNRESET
+    :closed
+  end
+
+  private
+
+  def frame(type, flags, stream, payload)
+    [payload.bytesize].pack('N')[1, 3] + [type, flags, stream].pack('CCN') + payload
+  end
+
+  # the next frame of the stream, or of the connection when it closes it
+  def next_frame
+    while @data.bytesize >= 9
+      length = "\0#{@data[0, 3]}".b.unpack1('N')
+      return nil if @data.bytesize < 9 + length
+
+      type, flags, stream = @data[3, 6].unpack('CCN')
+      payload = @data.slice!(0, 9 + length)[9..]
+      return [type, flags, payload] if stream == @stream || type == 7
+    end
+    nil
+  end
+end
+
+SUB_REQUEST = 'Nginx::Async::HTTP.sub_request "/check"'.freeze
+
+# The end of the mruby_set handler. nginx does not wait for one that calls
+# sub_request, nor for the second of two that sleep. The subrequest takes 100 ms.
+def after_sub_request(code)
+  "mruby_set_code $first '#{SUB_REQUEST}; #{code}';"
+end
+
+def after_sleep(code)
+  "mruby_set_code $first 'Nginx::Async.sleep 10; \"first\"'; " \
+    "mruby_set_code $second 'Nginx::Async.sleep 100; #{code}';"
+end
+
+ENDS = {
+  'status' => after_sub_request('Nginx.return Nginx::HTTP_FORBIDDEN'),
+  'raise' => after_sub_request('raise "refused"'),
+  'redirect' => after_sub_request('Nginx.redirect "http://localhost/login"'),
+  'output' => after_sub_request('Nginx.rputs "refused"'),
+  'output_ok' => after_sub_request('Nginx.rputs "refused"; Nginx.return Nginx::HTTP_OK'),
+  'no_output' => after_sub_request('Nginx.return 202'),
+  'both' => "#{after_sub_request('Nginx.return Nginx::HTTP_FORBIDDEN')} mruby_set_code $third " \
+            "'Nginx::Async::HTTP.sub_request \"/slow_check\"; Nginx.return Nginx::HTTP_SERVICE_UNAVAILABLE';",
+  'sleep_status' => after_sleep('Nginx.return Nginx::HTTP_FORBIDDEN'),
+  'sleep_raise' => after_sleep('raise "refused"'),
+  'sleep_output' => after_sleep('Nginx.rputs "refused"'),
+  'value' => after_sub_request('"first"'),
+  'sleep_value' => after_sleep('"second"')
+}.freeze
+
+# A handler of a later phase that has written a part of its output when it waits.
+def later(kind, wait)
+  "mruby_#{kind}_handler_code 'Nginx.rputs \"partial\"; #{wait}; $resumed = $resumed.to_i + 1';"
+end
+
+PROXY = 'proxy_pass http://127.0.0.1:18371'.freeze
+CACHE = "proxy_cache answers; proxy_cache_key $arg_key; proxy_cache_lock on; #{PROXY}/slow;".freeze
+BODY_FILTER = 'mruby_output_body_filter_code \'f = Nginx::Filter.new; f.body = f.body + "!"\';'.freeze
+
+# Where nginx is with the request then.
+PLACES = {
+  # an upstream that takes 500 ms to answer
+  'upstream' => "#{PROXY}/slow;",
+  'request_body' => "proxy_request_buffering off; proxy_http_version 1.1; #{PROXY}/slow;",
+  # an upstream of which nginx has the header and a part of the body
+  'parts' => "proxy_buffering off; #{PROXY}/parts;",
+  'body_filter' => "#{BODY_FILTER} #{PROXY}/parts;",
+  # the body of a client that sends the rest of it after the response
+  'reading' => "#{PROXY}/fast;",
+  'auth_request' => "auth_request /auth; #{PROXY}/fast;",
+  'limit_req' => "limit_req zone=limited burst=5; #{PROXY}/fast;",
+  'cache_lock' => CACHE,
+  'access_sleep' => "#{later('access', 'Nginx::Async.sleep 350')} #{PROXY}/fast;",
+  'access_sub_request' => "#{later('access', 'Nginx::Async::HTTP.sub_request "/slow_check"')} #{PROXY}/fast;",
+  'content_sleep' => later('content', 'Nginx::Async.sleep 350'),
+  'content_sub_request' => later('content', 'Nginx::Async::HTTP.sub_request "/slow_check"'),
+  # another location answers for the status, with handlers that wait
+  'error_page' => "error_page 403 500 /page; #{PROXY}/slow;",
+  # the location has answered before the handler ends
+  'answered' => 'return 200 "answered";',
+}.freeze
+
+REFUSED = %w[upstream request_body reading auth_request limit_req cache_lock access_sleep access_sub_request
+             content_sleep content_sub_request error_page].freeze
+STARTED = %w[parts body_filter].freeze
+EXCHANGES = {
+  'status' => REFUSED + STARTED + %w[answered],
+  'raise' => REFUSED + STARTED,
+  'redirect' => %w[upstream],
+  'output' => %w[upstream answered],
+  'output_ok' => %w[upstream],
+  'no_output' => %w[upstream],
+  'both' => %w[upstream content_sub_request],
+  'sleep_status' => REFUSED + STARTED,
+  'sleep_raise' => REFUSED + STARTED,
+  'sleep_output' => %w[upstream parts],
+  'value' => %w[upstream request_body auth_request limit_req cache_lock earlier_status],
+  'sleep_value' => %w[upstream limit_req cache_lock earlier_status]
+}.flat_map { |ending, places| places.map { |place| [ending, place] } }.freeze
+
+locations = EXCHANGES.map do |ending, place|
+  # the mruby_set handler is in the location that answers for the status of an
+  # earlier handler
+  if place == 'earlier_status'
+    <<~CONF
+      location = /#{ending}/#{place} {
+          mruby_access_handler_code 'Nginx.return Nginx::HTTP_FORBIDDEN';
+          error_page 403 /#{ending}_page;
+      }
+      location = /#{ending}_page { #{ENDS[ending]} #{PROXY}/slow; }
+    CONF
+  else
+    "location = /#{ending}/#{place} { #{ENDS[ending]} #{PLACES[place]} }\n"
+  end
+end
+
+# One exchange: what the client gets for the request and for the next one.
+def exchange(nginx, ending, place, connection)
+  key = "#{ending}_#{place}_#{connection}"
+  path = "/#{ending}/#{place}?key=#{key}"
+  # the request before this one, for which limit_req does not wait, or that has
+  # the lock of the cache
+  before = { 'limit_req' => "/limited?key=#{key}", 'cache_lock' => "/cached?key=#{key}" }[place]
+  if before
+    holder = Thread.new do
+      sock = nginx.tcp(18370)
+      Http1.new(sock).request('GET', before)
+      sock.close
+    end
+    place == 'limit_req' ? holder.join : sleep(0.05)
+  end
+
+  sock = nginx.tcp(18370)
+  client = (connection == 'http2' ? Http2 : Http1).new(sock)
+  headers = connection == 'close' ? "Connection: close\r\n" : ''
+  # the connection closes with what is left of the body
+  body = %w[request_body reading].include?(place) ? ['first', "\r\n\r\nGET /next HTTP/1.1\r\nHost: b\r\n\r\n"] : nil
+  parts = [client.request(body ? 'POST' : 'GET', path, headers, body)]
+  parts << client.request('GET', '/next')
+  sock.close
+  holder&.join
+  parts.join(', ')
+end
+
+private_nginx('set_ends_request', <<~CONF) do |nginx, result|
+  http {
+      default_type text/plain;
+      proxy_cache_path cache keys_zone=answers:128k;
+      limit_req_zone $arg_key zone=limited:128k rate=3r/s;
+      server {
+          listen 127.0.0.1:18370;
+          http2 on;
+          root static;
+
+          # the request goes on after a sleep of mruby_set when an earlier
+          # handler has declined
+          mruby_server_rewrite_handler_code 'Nginx.return Nginx::DECLINED';
+
+          location = /check { mruby_content_handler_code 'Nginx::Async.sleep 100; Nginx.rputs "ok"'; }
+          location = /slow_check { mruby_content_handler_code 'Nginx::Async.sleep 350; Nginx.rputs "ok"'; }
+          location = /auth { internal; mruby_content_handler_code 'Nginx::Async.sleep 350; Nginx.return 204'; }
+          location = /page {
+              mruby_rewrite_handler_code '#{SUB_REQUEST}; Nginx.return Nginx::DECLINED';
+              mruby_access_handler_code 'Nginx::Async.sleep 10; Nginx.return Nginx::DECLINED';
+              mruby_content_handler_code 'Nginx::Async.sleep 10; Nginx.rputs "page"';
+          }
+          location = /limited { limit_req zone=limited; #{PROXY}/fast; }
+          location = /cached { #{CACHE} }
+          location = /next { return 200 "next"; }
+          location = /resumed { mruby_content_handler_code 'Nginx.rputs $resumed.to_i'; }
+
+  #{locations.join.gsub(/^/, ' ' * 8)}
+      }
+  }
+CONF
+  exchanges = EXCHANGES.flat_map { |ending, place| %w[keep close http2].map { |c| [ending, place, c] } }
+  # nginx has 64 connections
+  exchanges.each_slice(12) do |slice|
+    slice.to_h { |e| [e.join('_'), Thread.new { exchange(nginx, *e) }] }.each { |key, thread| result[key] = thread.value }
+  end
+  result['resumed'] = Http1.new(nginx.tcp(18370)).request('GET', '/resumed')
+  alerts = nginx.logged(/\[alert\] \d+#\d+: (?:\*\d+ )?(.*)/).map { |line| line[/\A[^,]*/] }.uniq
+  result['alerts'] = alerts.join(' | ') unless alerts.empty?
+end

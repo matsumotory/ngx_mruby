@@ -1,0 +1,119 @@
+# An mruby_set handler that nginx does not wait for can end the request after its
+# wait, with a status or an exception. The client gets that result when no response
+# has started, wherever nginx is with the request, and nginx then answers the next
+# request.
+# The nginx is that of test/t/cases/_set_ends_request.rb (ports 18370 and 18371).
+
+t = SimpleTest.new "ngx_mruby test: an mruby_set handler that ends the request while nginx is elsewhere with it"
+
+r = {}
+`ruby test/t/cases/_set_ends_request.rb`.split("\n").each do |line|
+  key, value = line.split('=', 2)
+  r[key] = value
+end
+puts r.inspect if r['error'] || r['sanitizer'] || r['alerts']
+
+places = {
+  'upstream' => 'for an upstream to answer',
+  'request_body' => 'for an upstream that gets the body unbuffered',
+  'reading' => 'for the body of the request',
+  'auth_request' => 'for auth_request',
+  'limit_req' => 'in limit_req',
+  'cache_lock' => 'for the lock of a cache',
+  'access_sleep' => 'for an access handler that sleeps',
+  'access_sub_request' => 'for an access handler that waits for a subrequest',
+  'content_sleep' => 'for a content handler that sleeps',
+  'content_sub_request' => 'for a content handler that waits for a subrequest',
+  'error_page' => 'for an upstream, in a location with an error_page'
+}
+connections = { 'keep' => 'HTTP/1.1', 'close' => 'HTTP/1.1 with Connection: close', 'http2' => 'HTTP/2' }
+
+# What the client gets for the next request: nginx closes the connection when the
+# request asks for it, and with "last".
+nexts = proc { |connection, last| connection == 'http2' || (connection == 'keep' && !last) ? '200 next' : 'closed' }
+
+{ 'status' => ['403', 'a status after a subrequest'], 'sleep_status' => ['403', 'a status after a sleep'],
+  'raise' => ['500', 'an exception after a subrequest'],
+  'sleep_raise' => ['500', 'an exception after a sleep'] }.each do |key, (status, name)|
+  places.each do |place, waits|
+    # nginx closes the connection after a 500, and when the client still sends
+    last = status == '500' || place == 'request_body' || place == 'reading'
+    t.assert("mruby_set ends the request - #{name}, while nginx waits #{waits}") do
+      connections.each do |connection, version|
+        expected = "#{status} #{place == 'error_page' ? 'page' : '-'}, #{nexts.call(connection, last)}"
+        t.assert_equal expected, r["#{key}_#{place}_#{connection}"], version
+      end
+    end
+  end
+
+  # HTTP/2 gets the header of the response at once
+  slept = key.start_with?('sleep')
+  t.assert("mruby_set ends the request - #{name}, while nginx sends the body of an upstream") do
+    connections.each do |connection, version|
+      cut = slept ? '200 part closed' : connection == 'http2' ? '200 closed' : 'closed'
+      t.assert_equal "#{cut}, #{nexts.call(connection, true)}", r["#{key}_parts_#{connection}"], version
+    end
+  end
+
+  # nothing of the body that the filter has read reaches the client
+  t.assert("mruby_set ends the request - #{name}, while a body filter reads the body of an upstream") do
+    connections.each do |connection, version|
+      t.assert_equal "closed, #{nexts.call(connection, true)}", r["#{key}_body_filter_#{connection}"], version
+    end
+  end
+end
+
+t.assert('mruby_set ends the request - a status after the location has answered') do
+  t.assert_equal 'closed, closed', r['status_answered_keep']
+  t.assert_equal 'closed, closed', r['status_answered_close']
+  t.assert_equal '200 closed, 200 next', r['status_answered_http2']
+end
+
+[
+  ['the first of two results counts', 'both', %w[upstream content_sub_request], '403 -', false],
+  ['Nginx.redirect with a URL', 'redirect', %w[upstream], '302 -', false],
+  ['a status of 202, for which nginx has no response', 'no_output', %w[upstream], '500 -', true]
+].each do |name, key, where, first, last|
+  t.assert("mruby_set ends the request - #{name}") do
+    where.each do |place|
+      connections.each_key do |connection|
+        t.assert_equal "#{first}, #{nexts.call(connection, last)}", r["#{key}_#{place}_#{connection}"], "#{place} #{connection}"
+      end
+    end
+  end
+end
+
+# The request goes on.
+[
+  ['a value after a subrequest', 'value', %w[upstream request_body auth_request limit_req cache_lock], '200 upstream'],
+  ['a value after a sleep', 'sleep_value', %w[upstream limit_req cache_lock], '200 upstream'],
+  ['output after a subrequest', 'output', %w[upstream], '200 upstream'],
+  ['output after a subrequest, with a status of 200', 'output_ok', %w[upstream], '200 upstream'],
+  ['output after a subrequest, when the location has answered', 'output', %w[answered], '200 answered'],
+  ['output after a sleep', 'sleep_output', %w[upstream], '200 upstream'],
+  ['output after a sleep, while nginx sends the body of an upstream', 'sleep_output', %w[parts], '200 part'],
+  ['a value after the status of an earlier handler', 'value', %w[earlier_status], '403 upstream'],
+  ['a value after a sleep and the status of an earlier handler', 'sleep_value', %w[earlier_status], '403 upstream']
+].each do |name, key, where, first|
+  t.assert("mruby_set does not end the request - #{name}") do
+    where.each do |place|
+      connections.each_key do |connection|
+        expected = "#{first}, #{nexts.call(connection, place == 'request_body')}"
+        t.assert_equal expected, r["#{key}_#{place}_#{connection}"], "#{place} #{connection}"
+      end
+    end
+  end
+end
+
+t.assert('mruby_set ends the request', 'the handlers of the later phases do not run any more') do
+  t.assert_equal '200 0', r['resumed']
+end
+
+t.assert('mruby_set ends the request', 'nginx stays until it is stopped, and logs no alert') do
+  t.assert_equal nil, r['error']
+  t.assert_equal nil, r['sanitizer']
+  t.assert_equal nil, r['alerts']
+  t.assert_equal 'exited 0', r['exit']
+end
+
+t.report
