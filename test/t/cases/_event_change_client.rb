@@ -1412,13 +1412,14 @@ def run_memory
   # allocations after the 100th event and after the last one, which the code
   # inserts there as an event. The events are changed in every way, and every
   # fifth is larger than the buffers of nginx and than the blocks that the
-  # filter keeps. An allocation for each event of one kind would add 380
-  # large ones, or blocks. nginx keeps some small structures for the output
-  # that waits, which it uses again, and may need a few more of them later; in
-  # a build with NGX_DEBUG_PALLOC (the sanitizer cell of CI), each counts as a
-  # large allocation.
+  # filter keeps. An allocation for each event of one kind would add 580
+  # large ones, or two blocks and more. nginx keeps some small structures for
+  # the output that waits, which it uses again, and may need a few more of them
+  # later: one more block when the last one has no room for them. In a build with
+  # NGX_DEBUG_PALLOC (the sanitizer cell of CI), each counts as a large
+  # allocation.
   ways = %w[send data delete insert insert_data]
-  events = (1..2000).map { |n| "event: update\ndata: #{ways[n % 5]} #{'x' * ((n / 5 % 5).zero? ? 70_000 : 200)}\n\n" }
+  events = (1..3000).map { |n| "event: update\ndata: #{ways[n % 5]} #{'x' * ((n / 5 % 5).zero? ? 70_000 : 200)}\n\n" }
   events << "event: update\ndata: end\n\n"
   { 'unbuffered' => '/pool', 'buffered' => '/pool_buffered' }.each do |key, path|
     test("pool_#{key}") do
@@ -1439,7 +1440,7 @@ def run_memory
       next "#{pools.size} measurements of the pool, not 2" unless pools.size == 2
 
       first_problem(expect('ending', :complete, result.ending),
-                    expect('the blocks of the pool at the end', pools[0][0], pools[1][0]),
+                    pools[1][0] <= pools[0][0] + 1 ? nil : "the pool has #{pools.map(&:first).join(', then ')} blocks",
                     pools[1][1] < pools[0][1] + 50 ? nil : "the pool has #{pools.map(&:last).join(', then ')} large allocations",
                     want == got.reject { |name, _| name == 'pool' } ? nil : 'the events differ')
     end
