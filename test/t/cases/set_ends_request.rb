@@ -104,6 +104,14 @@ end
 end
 
 { 'status' => 'a status', 'raise' => 'an exception', 'output' => 'text' }.each do |key, name|
+  t.assert("mruby_set ends the request - #{name}, when a location with add_after_body has answered") do
+    t.assert_equal 'closed, closed', r["#{key}_answered_addition_keep"]
+    t.assert_equal 'closed, closed', r["#{key}_answered_addition_close"]
+    t.assert_equal '200 closed, 200 next', r["#{key}_answered_addition_http2"]
+  end
+end
+
+{ 'status' => 'a status', 'raise' => 'an exception', 'output' => 'text' }.each do |key, name|
   t.assert("mruby_set ends the request - #{name}, when a location with a post_action has answered") do
     t.assert_equal 'closed, closed', r["#{key}_answered_post_action_keep"]
     t.assert_equal 'closed, closed', r["#{key}_answered_post_action_close"]
@@ -136,6 +144,12 @@ end
   end
 end
 
+t.assert('mruby_set ends a subrequest - a status, while a handler waits for the rest of its response') do
+  connections.each do |connection, version|
+    t.assert_equal "200 500, #{nexts.call(connection, false)}", r["sleep_status_handler_waits_#{connection}"], version
+  end
+end
+
 t.assert('mruby_set ends the request - 444') do
   { 'upstream' => 'closed', 'parts' => '200 closed', 'answered' => '200 closed',
     'answered_post_action' => '200 closed' }.each do |place, http2|
@@ -160,6 +174,7 @@ end
 
 [
   ['the first of two results counts', 'both', %w[upstream content_sub_request], '403 -', false],
+  ['a status in the location of a body filter and an error_page', 'status', %w[header_held_error_page], '403 page', false],
   ['a status after one of two subrequests that end together', 'status_of_two', %w[upstream], '403 -', false],
   ['a status after a sleep and a subrequest, when the location of auth_request has answered', 'sleep_sub_request_status',
    %w[auth_answered], '403 -', false],
@@ -253,6 +268,8 @@ end
    '200 upstream'],
   ['text and Nginx::DECLINED, and a value of a handler for which nginx waits', 'output_declined_held', %w[upstream],
    '200 upstream'],
+  ['text after a wait, Nginx::DECLINED after the next one, and a value of another one', 'output_between_declined',
+   %w[upstream], '200 upstream'],
   ['text and Nginx::DECLINED, before an access handler ends', 'output_before_declined', %w[upstream access_value],
    '200 upstream'],
   # the text goes out before that of the content handler
@@ -271,6 +288,11 @@ end
    %w[auth_answered], '200 upstream'],
   ['a value after a sleep and a subrequest, while a post_action runs', 'sleep_sub_request_value', %w[answered_post_action],
    '200 answered'],
+  # the output of the access handler, which has written a part of it before
+  ['text and Nginx::DECLINED, while an access handler waits', 'output_before_declined', %w[access_sleep], '200 refusedpartial'],
+  ['text of an include that waits to go out, and Nginx::DECLINED', 'output_before_declined', %w[include_behind],
+   '200 okrefusedend'],
+  ['a value, while a handler waits for the rest of the response of a subrequest', 'sleep_value', %w[handler_waits], '200 200'],
   ['a value, when an include has answered', 'sleep_value', %w[include], '200 answeredok'],
   ['a value, when an include in the page of an upstream has answered', 'sleep_value', %w[include_upstream],
    '200 answeredrest'],
@@ -297,7 +319,8 @@ end
 
 # Only the copy of the mirror module ends.
 { 'copy_upstream' => 'while the copy waits for an upstream',
-  'copy_parts' => 'while nginx reads the body of an upstream for the copy' }.each do |place, name|
+  'copy_parts' => 'while nginx reads the body of an upstream for the copy',
+  'copy_answered' => 'when the location of the copy has answered' }.each do |place, name|
   t.assert("mruby_set ends a copy of the request - #{name}") do
     %w[status sleep_status raise output sleep_output].product(connections.keys) do |key, connection|
       t.assert_equal "200 upstream, #{nexts.call(connection, false)}", r["#{key}_#{place}_#{connection}"],
@@ -326,7 +349,9 @@ t.assert('mruby_set ends a subrequest of a copy of the request, in a location wi
 end
 
 t.assert('mruby_set ends the request', 'the handlers of the later phases do not run any more') do
-  t.assert_equal '200 0', r['resumed']
+  # but for one in each of three connections, which waits when Nginx::DECLINED has let
+  # the request go on
+  t.assert_equal '200 3', r['resumed']
 end
 
 t.assert('mruby_set ends the request', 'nginx stays until it is stopped, and logs no alert') do

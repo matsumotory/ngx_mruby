@@ -267,6 +267,10 @@ ENDS = {
   'output_declined_held' => "mruby_set_code $first 'Nginx::Async.sleep 200; \"first\"'; " \
                             "mruby_set_code $second '#{SET_TEXT}; #{SUB_REQUEST}; Nginx.return Nginx::DECLINED';",
   'output_before_declined' => "mruby_set_code $first '#{SET_TEXT}; #{SUB_REQUEST}; Nginx.return Nginx::DECLINED';",
+  # the text is written after a wait, and taken back after the next one
+  'output_between_declined' => "mruby_set_code $first 'Nginx::Async.sleep 10; \"first\"'; mruby_set_code $second " \
+                               "'Nginx::Async.sleep 50; #{SET_TEXT}; Nginx::Async.sleep 10; Nginx.return Nginx::DECLINED'; " \
+                               "mruby_set_code $third 'Nginx::Async::HTTP.sub_request \"/slow_check\"; \"third\"';",
   # the status is set before the wait: by the handler, by one before it that does
   # not wait, or by both
   'status_before' => "mruby_set_code $first 'Nginx.return Nginx::HTTP_FORBIDDEN; #{SUB_REQUEST}; \"first\"';",
@@ -302,6 +306,8 @@ PLACES = {
   'header_held' => "#{BODY_FILTER} #{PROXY}/parts;",
   # nginx has passed the header on without the body, which has not arrived yet
   'header_held_unbuffered' => "#{BODY_FILTER} proxy_buffering off; #{PROXY}/late;",
+  # the page of the status is that of another location, which has no body filter
+  'header_held_error_page' => "#{BODY_FILTER} error_page 403 500 /page; proxy_buffering off; #{PROXY}/late;",
   # nginx runs a post_action before it closes the connection
   'upstream_post_action' => "post_action /after; #{PROXY}/slow;",
   'parts_post_action' => "proxy_buffering off; post_action /after; #{PROXY}/parts;",
@@ -331,14 +337,18 @@ PLACES = {
   'other_location_declined' => 'try_files /none @slow_declined;',
   # the location has answered before the handler ends
   'answered' => 'return 200 "answered";',
+  # so it has, and nginx makes another subrequest for what follows
+  'answered_addition' => 'add_after_body /slow_check; addition_types *; ' \
+                         'mruby_content_handler_code \'Nginx.rputs "part" * 1_000\';'
 }.freeze
 
 # The mruby_set handler is in the location of a copy that the mirror module makes,
-# and ends while the copy waits for its upstream, or while nginx reads the body of
-# that response for a cache.
+# and ends while the copy waits for its upstream, while nginx reads the body of that
+# response for a cache, or when the location has answered.
 COPIES = {
   'copy_upstream' => "#{PROXY}/slow;",
-  'copy_parts' => "proxy_cache answers; proxy_cache_key $arg_key; proxy_cache_valid 200 1m; #{PROXY}/parts;"
+  'copy_parts' => "proxy_cache answers; proxy_cache_key $arg_key; proxy_cache_valid 200 1m; #{PROXY}/parts;",
+  'copy_answered' => 'mruby_content_handler_code \'Nginx.rputs "answered"\';'
 }.freeze
 
 # The location of such a copy answers while the handler sleeps.
@@ -359,7 +369,18 @@ SUBREQUESTS = {
   'include_post_action' => "ssi on; ssi_types *; post_action /after; proxy_buffering off; #{PROXY}/include/%s;",
   'auth_answered' => "auth_request /%s; #{PROXY}/slow;",
   'handler_answered' => "mruby_access_handler_code 'Nginx::Async::HTTP.sub_request \"/%s\"; " \
-                        "Nginx.return Nginx::DECLINED'; #{PROXY}/slow;"
+                        "Nginx.return Nginx::DECLINED'; #{PROXY}/slow;",
+  # the response of the location has started, and the handler still waits for it
+  'handler_waits' => "mruby_content_handler_code 'Nginx::Async::HTTP.sub_request \"/%s\"; " \
+                     "Nginx.rputs Nginx::Async::HTTP.last_response.status';",
+  # what the include has sent stands behind another include
+  'include_behind' => 'ssi on; ssi_types *; ' \
+                      'return 200 \'<!--# include virtual="/slow_check" --><!--# include virtual="/%s" -->end\';'
+}.freeze
+# what else is in the location, besides a content handler that answers at once
+SUBREQUEST_LOCATIONS = {
+  'handler_waits' => PLACES['parts'],
+  'include_behind' => 'mruby_content_handler_code \'"no output"\';'
 }.freeze
 
 # The mruby_set handler is in the location that an error_page has led the request
@@ -378,13 +399,14 @@ POST_ACTIONS = %w[parts_post_action body_filter_post_action].freeze
 ANSWERED = %w[answered answered_post_action].freeze
 HELD = %w[header_held header_held_unbuffered].freeze
 EXCHANGES = {
-  'status' => REFUSED + STARTED + HELD + ANSWERED + COPIES.keys + [CHECKED_COPY],
-  'raise' => REFUSED + STARTED + HELD + ANSWERED + COPIES.keys,
+  'status' => REFUSED + STARTED + HELD + ANSWERED + COPIES.keys + [CHECKED_COPY] +
+              %w[header_held_error_page answered_addition],
+  'raise' => REFUSED + STARTED + HELD + ANSWERED + COPIES.keys + %w[header_held_error_page answered_addition],
   'close' => %w[upstream parts] + ANSWERED,
   'sleep_close' => %w[include include_post_action],
   'error' => %w[upstream upstream_post_action],
   'redirect' => %w[upstream],
-  'output' => REFUSED + STARTED + HELD + ANSWERED + COPIES.keys,
+  'output' => REFUSED + STARTED + HELD + ANSWERED + COPIES.keys + %w[answered_addition],
   'output_ok' => %w[upstream],
   'output_status' => %w[upstream],
   'output_declined' => %w[upstream],
@@ -400,11 +422,12 @@ EXCHANGES = {
   'one_output_declined' => %w[upstream],
   'held_output_declined' => %w[upstream content_output],
   'output_declined_held' => %w[upstream content_output],
-  'output_before_declined' => %w[upstream access_value content_output],
+  'output_between_declined' => %w[upstream],
+  'output_before_declined' => %w[upstream access_value access_sleep content_output include_behind],
   'no_output' => %w[upstream],
   'both' => %w[upstream content_sub_request],
   'sleep_status' => REFUSED + STARTED + HELD + %w[rate_post_action] + POST_ACTIONS + COPIES.keys + [CHECKED_COPY] +
-                    %w[include include_upstream include_post_action auth_answered handler_answered],
+                    %w[include include_upstream include_post_action auth_answered handler_answered handler_waits],
   'sleep_raise' => REFUSED + STARTED + HELD + %w[include auth_answered handler_answered],
   'sleep_output' => %w[upstream limit_req access_sleep content_sub_request] + STARTED + COPIES.keys +
                     %w[include auth_answered handler_answered],
@@ -417,7 +440,8 @@ EXCHANGES = {
   'declined' => %w[upstream error_page_named error_page_replaced] + ANSWERED,
   'value' => %w[upstream other_location other_location_text request_body auth_request limit_req cache_lock
                 header_held_unbuffered earlier_error_page] + ANSWERED + ERROR_PAGES.keys + [CHECKED_COPY],
-  'sleep_value' => %w[upstream limit_req cache_lock error_page_path] + %w[include include_upstream auth_answered handler_answered],
+  'sleep_value' => %w[upstream limit_req cache_lock error_page_path] +
+                   %w[include include_upstream auth_answered handler_answered handler_waits],
   'sleeps_twice' => %w[other_location_declined],
   'status_of_two' => %w[upstream copy_upstream],
   'sleeps_once' => %w[copy_returned]
@@ -448,7 +472,10 @@ locations = EXCHANGES.map do |ending, place|
     name = "#{ending}_#{place}"
     <<~CONF
       location = /#{ending}/#{place} { #{format(SUBREQUESTS[place], name)} }
-      location = /#{name} { #{ENDS[ending]} mruby_content_handler_code 'Nginx.rputs "answered"'; }
+      location = /#{name} {
+          #{ENDS[ending]}
+          #{SUBREQUEST_LOCATIONS.fetch(place, 'mruby_content_handler_code \'Nginx.rputs "answered"\';')}
+      }
     CONF
   elsif ERROR_PAGES[place]
     name = "#{ending}_#{place}"
