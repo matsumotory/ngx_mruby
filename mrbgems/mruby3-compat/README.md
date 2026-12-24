@@ -187,8 +187,10 @@ When the script runs:
   fills from the beginning, where it raised `IndexError`, and so does
   `[1, 2].fill(-5, 2) { 0 }`, where it returned the Array unchanged), and of a
   frozen Array that fills no element (`FrozenError`, where it returned the
-  Array), `Set#hash` (the order of the elements changed it), and `==` of a
-  subclass of Set with a Set.
+  Array), `Set#hash` (the order of the elements changed it), `==` of a
+  subclass of Set with a Set, `Set#reset` (it returned the Hash inside of the
+  Set), and `Set#flatten!` of a frozen Set with a Set in it (it changed the
+  Set).
 - In the block of `String#gsub`, `#gsub!` and `#scan`, `$1`, `$&` and the like
   are those of the current match, where they kept the values of the first one,
   and they follow an assignment to `$~`
