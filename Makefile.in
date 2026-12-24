@@ -66,6 +66,12 @@ OPENSSL_VERSION=@OPENSSL_VERSION@
 OPENSSL_MAKE_TARGET=@OPENSSL_MAKE_TARGET@
 OPENSSL_CONFIG_ENABLE_TLSEXT=@OPENSSL_CONFIG_ENABLE_TLSEXT@
 
+# configure writes this file when the options of --with-openssl-src change. The
+# OpenSSL and the configuration of nginx, whose flags name it, are then made again.
+ifneq ($(strip $(NGX_OPENSSL_SRC)),)
+OPENSSL_OPTIONS_FILE=.openssl_options
+endif
+
 # libmruby.flags.mak has the flags that the commands of mruby were linked with.
 # With --with-openssl-src, nginx gets them with two differences:
 # - The commands of mruby find the shared libraries of this OpenSSL by a path
@@ -100,7 +106,7 @@ clean:
 	-rm -rf mrbgems_config mrbgems_config_dynamic
 
 clobber: clean_mruby clean
-	-rm -rf tmp autom4te.cache config config.status config.log $(BUILD_DIR) .openssl_build_done .openssl_configure_done .mruby_version
+	-rm -rf tmp autom4te.cache config config.status config.log $(BUILD_DIR) .openssl_build_done .openssl_configure_done .openssl_options .mruby_version
 
 #
 # mruby
@@ -136,10 +142,10 @@ $(NGX_SRC_ROOT)/objs/Makefile: $(NGX_MAKEFILE_DEPENDS_TARGET)
 	&& $(NGX_CONFIGURE) $(NGX_CONFIG_ADD_MODULE_OPT_NAME)=$(NGX_MRUBY_ROOT) $(NDK_CONFIG_ADD_MODULE_OPT_NAME)=$(NDK_ROOT) $(NGX_CONFIG_OPT))
 
 # libmruby.flags.mak is generated or updated, so invoke make command to reevaluate MRUBY_* variables in it.
-mrbgems_config: $(MRUBY_MAK_FILE)
+mrbgems_config: $(MRUBY_MAK_FILE) $(OPENSSL_OPTIONS_FILE)
 	$(MAKE) generate_gems_config
 
-mrbgems_config_dynamic: $(MRUBY_MAK_FILE)
+mrbgems_config_dynamic: $(MRUBY_MAK_FILE) $(OPENSSL_OPTIONS_FILE)
 	$(MAKE) generate_gems_config_dynamic
 
 generate_gems_config:
@@ -163,7 +169,7 @@ openssl: .openssl_build_done
 	done) \
 	&& cp /dev/null .openssl_build_done
 
-.openssl_configure_done:
+.openssl_configure_done: $(OPENSSL_OPTIONS_FILE)
 	(cd $(NGX_OPENSSL_SRC) \
 	&& if [ -f Makefile ]; then $(MAKE) clean; fi \
 	&& echo "Building OpenSSL version: $(OPENSSL_VERSION)" \
