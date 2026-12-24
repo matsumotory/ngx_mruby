@@ -92,7 +92,6 @@ static mrb_value mrb_ossl_pkey_rsa_init(mrb_state *mrb, mrb_value self)
   char *passwd = NULL;
   mrb_value arg, pass;
 
-  GetPKey(self, pkey);
   argc = mrb_get_args(mrb, "o|o", &arg, &pass);
   if (mrb_fixnum_p(arg) && mrb_fixnum(arg) == 0) {
     rsa = RSA_new();
@@ -132,6 +131,8 @@ static mrb_value mrb_ossl_pkey_rsa_init(mrb_state *mrb, mrb_value self)
     }
   }
 
+  /* after the to_der of the argument, which can be Ruby code that initializes the object again */
+  GetPKey(self, pkey);
   if (!EVP_PKEY_assign_RSA(pkey, rsa)) {
     RSA_free(rsa);
     ossl_raise(mrb, eRSAError, NULL);

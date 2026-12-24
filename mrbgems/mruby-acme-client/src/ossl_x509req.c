@@ -161,9 +161,10 @@ static VALUE ossl_x509req_sign(mrb_state *mrb, VALUE self)
   const EVP_MD *md;
   mrb_get_args(mrb, "oo", &key, &digest);
 
-  GetX509Req(self, req);
   pkey = GetPrivPKeyPtr(mrb, key); /* NO NEED TO DUP */
   md = GetDigestPtr(mrb, digest);
+  /* after the private? of the key, which can be Ruby code that initializes the object again */
+  GetX509Req(self, req);
   if (!X509_REQ_sign(req, pkey, md)) {
     ossl_raise(mrb, eX509ReqError, NULL);
   }

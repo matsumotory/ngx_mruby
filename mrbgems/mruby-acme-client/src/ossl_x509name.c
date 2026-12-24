@@ -94,7 +94,8 @@ static mrb_value ossl_x509name_initialize(mrb_state *mrb, mrb_value self)
       if (!x) {
         ossl_raise(mrb, eX509NameError, NULL);
       }
-      X509_NAME_free(name);
+      /* the to_der of the argument can be Ruby code that initializes the object again */
+      ossl_x509name_free(mrb, DATA_PTR(self));
       SetX509Name(self, x);
     }
   }

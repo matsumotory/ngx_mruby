@@ -76,6 +76,8 @@ static VALUE ossl_x509attr_set_value(mrb_state *mrb, VALUE self)
   for (i = 0; i < RARRAY_LEN(asn1_value); i++) {
     ASN1_TYPE *a1type = ossl_asn1_get_asn1type(mrb, mrb_ary_entry(asn1_value, i));
     int type = ASN1_TYPE_get(a1type);
+    /* the to_der of a value can be Ruby code that initializes the object again */
+    GetX509Attr(self, attr);
     /* OpenSSL copies the value of a type, but a NULL has none */
     if (!X509_ATTRIBUTE_set1_data(attr, type, type == V_ASN1_NULL ? NULL : a1type->value.ptr, -1)) {
       ASN1_TYPE_free(a1type);

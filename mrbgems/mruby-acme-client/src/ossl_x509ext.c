@@ -162,6 +162,8 @@ static VALUE ossl_x509extfactory_create_ext(mrb_state *mrb, VALUE self)
   obj = mrb_class_new_instance(mrb, 0, NULL, cX509Ext);
   rconf = mrb_iv_get(mrb, self, mrb_intern_lit(mrb, "@config"));
   conf = NIL_P(rconf) ? NULL : GetConfigPtr(mrb, rconf);
+  /* Extension#initialize and Config#to_s can be Ruby code that initializes the factory again */
+  GetX509ExtFactory(self, ctx);
   X509V3_set_nconf(ctx, conf);
   ext = X509V3_EXT_nconf_nid(conf, ctx, nid, text);
   X509V3_set_ctx_nodb(ctx);
