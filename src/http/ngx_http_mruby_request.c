@@ -655,6 +655,16 @@ static ngx_mrb_subrequest_t *ngx_mrb_get_subrequest(ngx_http_request_t *r)
   return r->post_subrequest->data;
 }
 
+ngx_flag_t ngx_mrb_ends_with(ngx_http_request_t *r, ngx_http_post_subrequest_pt handler)
+{
+  ngx_http_post_subrequest_t *ps = r->post_subrequest;
+
+  while (ps != NULL && ps->handler == ngx_mrb_subrequest_done) {
+    ps = ((ngx_mrb_subrequest_t *)ps->data)->next;
+  }
+  return ps != NULL && ps->handler == handler;
+}
+
 /* The request whose length the directives of the rewrite phases and the scripts
  * of r read: for a subrequest of Nginx::Async::HTTP.sub_request, the request
  * that made it, whose client sent the body. nginx makes no subrequest of such a

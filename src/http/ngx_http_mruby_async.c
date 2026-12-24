@@ -799,12 +799,14 @@ static void ngx_mrb_async_status_event_handler(ngx_http_request_t *r)
   ngx_http_finalize_request(r, rc);
 }
 
+static ngx_int_t ngx_mrb_async_http_sub_request_ended(ngx_http_request_t *sr, void *data, ngx_int_t rc);
+
 /*
  * For an mruby_set handler that ends the request when nginx closes the connection.
  * nginx runs a post_action first, except for 444. With the mark of a connection that
  * it cannot write to, it closes the connection after that, and sends nothing of what
- * is left of the response. A handler that waits for this subrequest goes on, and
- * answers.
+ * is left of the response, also in the location of auth_request. Only a handler that
+ * waits for this subrequest goes on, and answers.
  */
 static void ngx_mrb_async_close_event_handler(ngx_http_request_t *r)
 {
@@ -819,7 +821,7 @@ static void ngx_mrb_async_close_event_handler(ngx_http_request_t *r)
   if (r->aio) {
     return;
   }
-  if (r->post_subrequest == NULL) {
+  if (!ngx_mrb_ends_with(r, ngx_mrb_async_http_sub_request_ended)) {
     r->connection->error = 1;
   }
   ngx_http_finalize_request(r, NGX_ERROR);
