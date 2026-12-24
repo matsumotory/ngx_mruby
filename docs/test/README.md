@@ -383,6 +383,11 @@ whose official nginx base image changed, and nothing for 2.x ("Image rebuilds" i
 `proposals` runs every Monday at 00:53 UTC and on "Run workflow" for the
 same reason: it checks out `next` and reports the proposals of
 `docs/proposals/` there ([Proposals](#proposals)).
+`mruby-master` runs every day at 20:23 UTC (05:23 JST) and on "Run
+workflow", in the same way: it checks out `next` and builds and tests it
+with the head of the `master` branch of mruby/mruby in place of the
+bundled mruby ("The suite against mruby master" in `docs/test/README.md`
+on `next`). It runs nothing of `master`, and no pull request runs it.
 
 `ci-ok` passes a skipped `build`, `perf` or `files` job only when `changes`
 passed and decided that the run does not need it. For `perf`, which runs
