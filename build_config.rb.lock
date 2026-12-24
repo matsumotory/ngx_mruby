@@ -22,7 +22,7 @@ builds:
     https://github.com/ksss/mruby-stringio.git:
       url: https://github.com/ksss/mruby-stringio.git
       branch: master
-      commit: 32acb9ea9ad1aa1db8088625252988e98770188a
+      commit: ce75107c48f43d6b23d28935e6ec77fdeed47afe
       version: 0.0.0
     https://github.com/matsumotory/mruby-pointer.git:
       url: https://github.com/matsumotory/mruby-pointer.git

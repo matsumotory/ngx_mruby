@@ -666,6 +666,23 @@ not enough, and show the change.
   SecureRandom.urlsafe_base64.size           # 22 on both
   ```
 
+- [`StringIO` reads characters, `StringIO.open` returns an open object, and the methods check their arguments](../releases/v3.0.0.md#stringio-reads-characters-stringioopen-returns-an-open-object-and-the-methods-check-their-arguments-1075):
+  this finds the scripts to check. A v2 build made since 2026-12-16 already
+  has the new behavior.
+
+  ```sh
+  grep -rnE 'StringIO|rack\.input' /path/to/scripts
+  ```
+
+  ```ruby
+  io = StringIO.new("\u3042b")
+  io.getc        # before: the first byte of the character   v3.0.0: the character
+  io.read(1)     # one byte on both
+  StringIO.open("ab") { |s| s.read }   # before: a closed StringIO   v3.0.0: "ab"
+  StringIO.new(text, "w")    # before: keeps the content of text   v3.0.0: empties it
+  StringIO.new(text, "r+")   # keeps the content on both
+  ```
+
 - [`Nginx::Upstream#server=` and `Nginx::Stream::Connection#upstream_server=` raise `ArgumentError` for a string that cannot be a server](../releases/v3.0.0.md#nginxupstreamserver-and-nginxstreamconnectionupstream_server-raise-argumenterror-for-a-string-that-cannot-be-a-server-680):
   the search above finds both setters and `RuntimeError`; look at the ones
   that rescue an exception of a setter.
