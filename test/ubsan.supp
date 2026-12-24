@@ -11,6 +11,9 @@ nonnull-attribute:src/core/ngx_string.c
 # (test/t/cases/request_body_variable.rb).
 nonnull-attribute:ngx_http_variable_request_body
 
+# The source of nginx: a location with many set directives.
+pointer-overflow:src/http/ngx_http_script.c
+
 # The source of nginx: a server with the parameter resolve in a zone
 # (test/t/cases/upstream_resolve.rb).
 nonnull-attribute:ngx_http_upstream_zone_copy_peer
