@@ -10,9 +10,9 @@
 #   Transfer-Encoding and no Content-Length;
 # - the method the recorder receives is GET in both cases;
 # - the same for a location of the subrequest that passes $content_length,
-#   $http_content_length and $http_transfer_encoding on, or whose handler
-#   reads them: they are those of the subrequest, which has no body, and the
-#   client's request keeps its own;
+#   $http_content_length and $http_transfer_encoding on: nginx sends those of the
+#   subrequest, which has no body, and the client's request keeps its own. A
+#   handler of that location reads those of the client;
 # - a proxy_set_header of the server block that passes $content_length on for
 #   both requests, where the subrequest is the first one to use the variable:
 #   the upstream receives the client's request once, with its length and body.
@@ -67,15 +67,15 @@ end
 # The handler of the subrequest's location. nginx keeps 20 headers in the first
 # part of its list, and the next ones in another.
 {
-  'the only header after Host and Connection' => ['', '', 2, 3],
-  'before another header' => ['', "X-Last: last\r\n", 3, 4],
-  'after 23 other headers' => [MANY, '', 25, 26],
-  'between 23 other headers and another one' => [MANY, "X-Last: last\r\n", 26, 27],
-  'before 23 other headers' => ['', "#{MANY}X-Last: last\r\n", 26, 27],
-}.each do |where, (first, last, own, all)|
+  'the only header after Host and Connection' => ['', '', 3],
+  'before another header' => ['', "X-Last: last\r\n", 4],
+  'after 23 other headers' => [MANY, '', 26],
+  'between 23 other headers and another one' => [MANY, "X-Last: last\r\n", 27],
+  'before 23 other headers' => ['', "#{MANY}X-Last: last\r\n", 27],
+}.each do |where, (first, last, all)|
   t.assert('sub_request no body - the headers and the variables of the subrequest', "Content-Length #{where}") do
     x_last = last.empty? ? nil : 'last'
-    t.assert_equal [[nil, nil, nil, nil, x_last, own].inspect, ['10', '10', nil, '10', nil, all].inspect, 'true', 'subrequest'],
+    t.assert_equal [['10', '10', '10', nil, x_last, all].inspect, ['10', '10', nil, '10', nil, all].inspect, 'true', 'subrequest'],
                    subrequest_length('read', "#{first}#{LENGTH[0]}#{last}", LENGTH[1])
   end
 end

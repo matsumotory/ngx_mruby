@@ -148,8 +148,8 @@ end
 
 t.assert('sub_request options', 'the length of the body of the call stays when a handler of the subrequest assigns another one') do
   got = sro_call('/content/length').map { |res| sro_received(res) }
-  t.assert_equal [['6', '[6]', 'a body'], ['0', '[0]', ''], [nil, '[]', '']],
-                 got.map { |g| [g['headers']['Content-Length'], g['headers']['X-Length-Variable'], g['body']] }
+  t.assert_equal [['6', '[6]', '[6]', 'a body'], ['0', '[0]', '[0]', ''], [nil, '[]', '[]', '']],
+                 got.map { |g| [*%w[Content-Length X-Length-Variable X-Length-Map].map { |name| g['headers'][name] }, g['body']] }
   t.assert_equal [nil, nil, nil], got.map { |g| g['headers']['Transfer-Encoding'] }
 end
 

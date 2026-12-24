@@ -66,6 +66,7 @@ when "host"
   ]
 
 when "length"
+  Nginx::Var.new.sub_request_options_length
   result = [
     answer.call(http.sub_request("/length/body", method: "POST", body: "a body")),
     answer.call(http.sub_request("/length/empty", method: "POST")),
