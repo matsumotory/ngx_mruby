@@ -147,6 +147,9 @@ typedef struct ngx_http_mruby_ctx_t {
   ngx_uint_t phase;
   // for response of sub_request using async method
   unsigned sub_response_more : 1;
+  // set when the response came from another location than the one that
+  // sub_request asked for (ngx_mrb_async_http_sub_request_done)
+  unsigned sub_response_moved : 1;
   // set by Nginx::Async.sleep when it arms its timer; ngx_mrb_run_request
   // clears it before the handler runs and reads it when the fiber yields
   unsigned async_sleep_pending : 1;

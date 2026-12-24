@@ -160,6 +160,13 @@ class Nginx
 
       class Response
         attr_reader :body, :headers, :status
+
+        # Whether another location answered than the one that sub_request asked
+        # for, because of an X-Accel-Redirect of the service, for example. It is
+        # for Nginx::Signature::RemoteKeys, and no part of the documented API.
+        def __moved?
+          @moved == true
+        end
       end
     end
   end

@@ -1023,6 +1023,10 @@ static ngx_int_t ngx_mrb_async_http_sub_request_done(ngx_http_request_t *sr, voi
   ctx->sub_response_headers = sr->headers_out;
   ctx->sub_response_body = NULL;
   ctx->sub_response_body_length = 0;
+  // nginx counts down when a request goes to another location, for the
+  // X-Accel-Redirect of a service, a try_files or a rewrite. The response that
+  // an error_page leads to is not here: nginx calls this function before it
+  ctx->sub_response_moved = sr->uri_changes != NGX_HTTP_MAX_URI_CHANGES + 1;
 
   if ((sr->headers_out.status != 0 || rc == NGX_OK) && sr->out) {
     buffer = sr->out->buf;
@@ -1581,6 +1585,9 @@ static mrb_value ngx_mrb_async_http_response_new(mrb_state *mrb, ngx_http_mruby_
   mrb_iv_set(mrb, sub_response_instance, NGX_HTTP_MRUBY_SYM(mrb, IV_HEADERS), headers);
   mrb_iv_set(mrb, sub_response_instance, NGX_HTTP_MRUBY_SYM(mrb, IV_STATUS), status);
   mrb_iv_set(mrb, sub_response_instance, NGX_HTTP_MRUBY_SYM(mrb, IV_BODY), body);
+  if (ctx->sub_response_moved) {
+    mrb_iv_set(mrb, sub_response_instance, mrb_intern_lit(mrb, "@moved"), mrb_true_value());
+  }
   return sub_response_instance;
 }
 

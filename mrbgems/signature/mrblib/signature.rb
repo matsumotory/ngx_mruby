@@ -395,9 +395,21 @@ class Nginx
           Nginx.log Nginx::LOG_WARN, "Nginx::Signature::RemoteKeys: the response from #{@location} came after the one of a later fetch and is not used"
           return
         end
-        reason ||= res.status == 200 ? keep(res.body, began) : "the status is #{res.status}"
+        reason ||= unusable(res) || keep(res.body, began)
         failed(reason) if reason
         @dict.set(@fetch_entry, ENDED, @retry_after)
+      end
+
+      # Why the body of a response is no set, or nil. The response of another
+      # location, to which nginx went for an X-Accel-Redirect, a try_files or a
+      # rewrite, is not one of the issuer.
+      def unusable(res)
+        if res.__moved?
+          "the response came from another location. #{@location} needs proxy_ignore_headers X-Accel-Redirect, " \
+            'and no try_files or rewrite to another location'
+        elsif res.status != 200
+          "the status is #{res.status}"
+        end
       end
 
       # Whether the set is no longer the one of before, but one whose fetch
