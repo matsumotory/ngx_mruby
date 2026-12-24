@@ -51,7 +51,7 @@ static ID sivVALUE, sivTAG, sivTAG_CLASS, sivTAGGING, sivINFINITE_LENGTH, sivUNU
 
 typedef struct {
   const char *name;
-  struct RClass *klass;
+  struct RClass **klass;
 } ossl_asn1_info_t;
 static const ossl_asn1_info_t ossl_asn1_info[] = {
     {
@@ -233,7 +233,7 @@ static int ossl_asn1_default_tag(mrb_state *mrb, VALUE obj)
   return -1; /* dummy */
 }
 
-static ASN1_BOOLEAN *obj_to_asn1bool(mrb_state *mrb, VALUE obj)
+static ASN1_BOOLEAN obj_to_asn1bool(mrb_state *mrb, VALUE obj)
 {
   if (mrb_nil_p(obj))
     mrb_raise(mrb, E_TYPE_ERROR, "Can't convert nil into Boolean");
@@ -407,8 +407,8 @@ ASN1_TYPE *ossl_asn1_get_asn1type(mrb_state *mrb, VALUE obj)
   value = ossl_asn1_get_value(obj);
   switch (tag) {
   case V_ASN1_BOOLEAN:
-    // ptr = (void *)(VALUE)obj_to_asn1bool(mrb, value);
-    ptr = obj_to_asn1bool(mrb, value);
+    /* ASN1_TYPE_set() takes a pointer that is not NULL as true */
+    ptr = (void *)(intptr_t)obj_to_asn1bool(mrb, value);
     free_func = NULL;
     break;
   case V_ASN1_INTEGER: /* FALLTHROUGH */

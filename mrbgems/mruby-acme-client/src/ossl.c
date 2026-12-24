@@ -32,7 +32,7 @@ static mrb_value ossl_str_new(mrb_state *mrb, int size)
 
 mrb_value ossl_fetch_error(mrb_state *mrb)
 {
-  const char *msg;
+  const char *msg = NULL;
   const char *warn;
   long e;
 
@@ -56,7 +56,7 @@ mrb_value ossl_fetch_error(mrb_state *mrb)
   if (msg)
     return mrb_str_new_cstr(mrb, msg);
   else
-    mrb_nil_value();
+    return mrb_nil_value();
 }
 
 mrb_value ossl_buf2str(mrb_state *mrb, char *buf, int len)

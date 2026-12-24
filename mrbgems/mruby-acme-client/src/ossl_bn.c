@@ -55,7 +55,7 @@ static mrb_value mrb_ossl_bn_to_s(mrb_state *mrb, mrb_value self)
   mrb_int base = 2;
   int len;
   BIGNUM *bn;
-  mrb_value str, value_bn;
+  mrb_value str;
 
   mrb_get_args(mrb, "i", &base);
 
@@ -69,7 +69,7 @@ static mrb_value mrb_ossl_bn_to_s(mrb_state *mrb, mrb_value self)
       mrb_raise(mrb, E_RUNTIME_ERROR, "BN bn2bin Error!");
     break;
   default:
-    mrb_raisef(mrb, E_RUNTIME_ERROR, "invalid radix %d", base);
+    mrb_raisef(mrb, E_RUNTIME_ERROR, "invalid radix %i", base);
   }
 
   return str;
@@ -78,8 +78,8 @@ static VALUE ossl_bn_initialize(mrb_state *mrb, VALUE self)
 {
   ossl_use(mrb);
   BIGNUM *bn;
-  VALUE str, bs;
-  int base = 10;
+  VALUE str;
+  mrb_int base = 10;
 
   if (!(bn = BN_new())) {
     mrb_raise(mrb, eBNError, NULL);
@@ -87,9 +87,7 @@ static VALUE ossl_bn_initialize(mrb_state *mrb, VALUE self)
   ossl_bn_free(mrb, DATA_PTR(self));
   SetBN(self, bn);
 
-  if (mrb_get_args(mrb, "S|i", &str, &bs) == 2) {
-    base = NUM2INT(bs);
-  }
+  mrb_get_args(mrb, "S|i", &str, &base);
 
   if (mrb_type(str) == MRB_TT_FIXNUM) {
     long i;
@@ -145,7 +143,7 @@ static VALUE ossl_bn_initialize(mrb_state *mrb, VALUE self)
     }
     break;
   default:
-    mrb_raisef(mrb, E_ARGUMENT_ERROR, "invalid radix %d", base);
+    mrb_raisef(mrb, E_ARGUMENT_ERROR, "invalid radix %i", base);
   }
   return self;
 }

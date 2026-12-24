@@ -117,14 +117,15 @@ static VALUE ossl_x509attr_get_oid(mrb_state *mrb, VALUE self)
   ossl_use(mrb);
   X509_ATTRIBUTE *attr;
   ASN1_OBJECT *oid;
-  BIO *out;
-  VALUE ret;
+  VALUE ret = mrb_nil_value();
   int nid;
 
   GetX509Attr(self, attr);
   oid = X509_ATTRIBUTE_get0_object(attr);
   if ((nid = OBJ_obj2nid(oid)) != NID_undef)
     ret = mrb_str_new_cstr(mrb, OBJ_nid2sn(nid));
+
+  return ret;
 }
 
 void Init_ossl_x509attr(mrb_state *mrb)

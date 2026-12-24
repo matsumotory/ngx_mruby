@@ -4,22 +4,22 @@
 #define OSSL_PKEY
 void Init_ossl_rsa(mrb_state *mrb);
 
-#define OSSL_PKEY_BN_DEF_GETTER0(_keytype, _type, _name, _get)                                     \
-  /*                                                                                               \
-   *  call-seq:                                                                                    \
-   *     key.##name -> aBN                                                                         \
-   */                                                                                              \
-  static mrb_value ossl_##_keytype##_get_##_name(mrb_state *mrb, mrb_value self)                    \
-  {                                                                                                \
-    ossl_use(mrb);                                                                                 \
-    _type *obj;                                                                                    \
-    BIGNUM *bn;                                                                                    \
-                                                                                                   \
-    Get##_type(self, obj);                                                                         \
-    _get;                                                                                          \
-    if (bn == NULL)                                                                                \
-      return mrb_nil_value();                                                                      \
-    return ossl_bn_new(mrb, bn);                                                                   \
+#define OSSL_PKEY_BN_DEF_GETTER0(_keytype, _type, _name, _get)                                                         \
+  /*                                                                                                                   \
+   *  call-seq:                                                                                                        \
+   *     key.##name -> aBN                                                                                             \
+   */                                                                                                                  \
+  static mrb_value ossl_##_keytype##_get_##_name(mrb_state *mrb, mrb_value self)                                       \
+  {                                                                                                                    \
+    ossl_use(mrb);                                                                                                     \
+    _type *obj;                                                                                                        \
+    const BIGNUM *bn;                                                                                                  \
+                                                                                                                       \
+    Get##_type(self, obj);                                                                                             \
+    _get;                                                                                                              \
+    if (bn == NULL)                                                                                                    \
+      return mrb_nil_value();                                                                                          \
+    return ossl_bn_new(mrb, bn);                                                                                       \
   }
 
 #if (OPENSSL_VERSION_NUMBER >= 0x10100000L && !defined LIBRESSL_VERSION_NUMBER)

@@ -52,7 +52,7 @@ static VALUE ossl_x509extfactory_set_issuer_cert(mrb_state *mrb, VALUE self, VAL
   X509V3_CTX *ctx;
 
   GetX509ExtFactory(self, ctx);
-  mrb_iv_set(mrb, self, "@issuer_certificate", cert);
+  mrb_iv_set(mrb, self, mrb_intern_lit(mrb, "@issuer_certificate"), cert);
   ctx->issuer_cert = GetX509CertPtr(mrb, cert); /* NO DUP NEEDED */
 
   return cert;
@@ -63,7 +63,7 @@ static VALUE ossl_x509extfactory_set_subject_cert(mrb_state *mrb, VALUE self, VA
   X509V3_CTX *ctx;
   GetX509ExtFactory(self, ctx);
 
-  mrb_iv_set(mrb, self, "@subject_certificate", cert);
+  mrb_iv_set(mrb, self, mrb_intern_lit(mrb, "@subject_certificate"), cert);
   ctx->subject_cert = GetX509CertPtr(mrb, cert); /* NO DUP NEEDED */
 
   return cert;
@@ -73,7 +73,7 @@ static VALUE ossl_x509extfactory_set_subject_req(mrb_state *mrb, VALUE self, VAL
 {
   X509V3_CTX *ctx;
   GetX509ExtFactory(self, ctx);
-  mrb_iv_set(mrb, self, "@subject_request", req);
+  mrb_iv_set(mrb, self, mrb_intern_lit(mrb, "@subject_request"), req);
   ctx->subject_req = GetX509ReqPtr(mrb, req); /* NO DUP NEEDED */
 
   return req;
@@ -84,7 +84,7 @@ static VALUE ossl_x509extfactory_set_crl(mrb_state *mrb, VALUE self, VALUE crl)
   X509V3_CTX *ctx;
 
   GetX509ExtFactory(self, ctx);
-  mrb_iv_set(mrb, self, "@crl", crl);
+  mrb_iv_set(mrb, self, mrb_intern_lit(mrb, "@crl"), crl);
   ctx->crl = GetX509CRLPtr(mrb, crl); /* NO DUP NEEDED */
 
   return crl;
@@ -97,7 +97,7 @@ static VALUE ossl_x509extfactory_initialize(mrb_state *mrb, VALUE self)
   X509V3_CTX *ctx;
   MakeX509ExtFactory(self, ctx);
   int argc;
-  mrb_iv_set(mrb, self, "@config", mrb_nil_value());
+  mrb_iv_set(mrb, self, mrb_intern_lit(mrb, "@config"), mrb_nil_value());
 
   argc = mrb_get_args(mrb, "|oooo", &issuer_cert, &subject_cert, &subject_req, &crl);
 
@@ -160,7 +160,7 @@ static VALUE ossl_x509extfactory_create_ext(mrb_state *mrb, VALUE self)
   GetX509ExtFactory(self, ctx);
 
   obj = mrb_class_new_instance(mrb, 0, NULL, cX509Ext);
-  rconf = mrb_iv_get(mrb, self, "@config");
+  rconf = mrb_iv_get(mrb, self, mrb_intern_lit(mrb, "@config"));
   conf = NIL_P(rconf) ? NULL : GetConfigPtr(mrb, rconf);
   X509V3_set_nconf(ctx, conf);
   ext = X509V3_EXT_nconf_nid(conf, ctx, nid, text);

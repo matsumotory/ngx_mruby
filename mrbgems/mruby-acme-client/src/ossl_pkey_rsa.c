@@ -25,7 +25,7 @@ RSA_HAS_PRIVATE(RSA *rsa)
 #define RSA_HAS_PRIVATE(rsa) ((rsa)->p && (rsa)->q)
 #endif
 
-#define OSSL_PKEY_IS_PRIVATE(mrb, obj) (mrb_bool(mrb_iv_get((mrb), (obj), "private")))
+#define OSSL_PKEY_IS_PRIVATE(mrb, obj) (mrb_bool(mrb_iv_get((mrb), (obj), mrb_intern_lit((mrb), "private"))))
 #define RSA_PRIVATE(obj, rsa) (RSA_HAS_PRIVATE(rsa) || OSSL_PKEY_IS_PRIVATE(mrb, obj))
 
 static RSA *rsa_generate(int size, unsigned long exp)

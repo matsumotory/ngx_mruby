@@ -24,7 +24,7 @@ CONF *GetConfigPtr(mrb_state *mrb, VALUE obj)
     if (eline <= 0)
       mrb_raise(mrb, eConfigError, "wrong config format");
     else
-      mrb_raisef(mrb, eConfigError, "error in line %d", eline);
+      mrb_raisef(mrb, eConfigError, "error in line %d", (int)eline);
     mrb_raise(mrb, eConfigError, NULL);
   }
   BIO_free(bio);
