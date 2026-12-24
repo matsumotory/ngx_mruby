@@ -2,16 +2,17 @@
 #
 # Cases for the options --with-openssl-src and --with-openssl-rpath of
 # ./configure: which directory a dynamic build gives to nginx for the shared
-# libraries of OpenSSL, when configure stops, and the options for the build of
-# OpenSSL. Exits 1 when an answer is wrong.
+# libraries of OpenSSL, when configure stops, the options for the build of
+# OpenSSL, and what make builds again after a change of the options. Exits 1
+# when an answer is wrong.
 #
 #   sh test/configure_openssl_src_test.sh
 #
 # It runs configure in a directory of its own, on trees that hold only the
-# version of OpenSSL, and builds nothing. It needs a C compiler and GNU make. The
-# cases with a tree of root need root (they make a directory under SAFE_BASE,
-# /opt by default) and are left out for another user: run it as root in a
-# container.
+# version of OpenSSL and a config that builds nothing. It needs a C compiler and
+# GNU make. The cases with a tree of root need root (they make a directory under
+# SAFE_BASE, /opt by default) and are left out for another user: run it as root
+# in a container.
 
 set -u
 
@@ -28,12 +29,23 @@ trap 'exit 1' HUP INT TERM
 cp "$root/configure" "$root/Makefile.in" "$root/config.in" "$work/"
 cd "$work" || exit 1
 mkdir nginx
+cat > nginx/configure <<'EOF'
+#!/bin/sh
+mkdir -p objs && printf '%s\n' "$@" > configure.args && : > objs/Makefile
+EOF
+chmod +x nginx/configure
 
-# tree VERSION DIR: a source tree of OpenSSL 1.1.1 or 3.x with its version and the
-# name of an option only.
+# tree VERSION DIR: a source tree of OpenSSL 1.1.1 or 3.x with its version, the
+# name of an option, and a config that leaves its arguments in config.args.
 tree() {
     mkdir -p "$2"
     echo '    "autoload-config",' > "$2/Configure"
+    cat > "$2/config" <<'EOF'
+#!/bin/sh
+printf '%s\n' "$@" > config.args
+echo 'clean depend build_sw build_all_generated install_sw:' > Makefile
+EOF
+    chmod +x "$2/config"
     case $1 in
     3.*) echo "$1" | awk -F. '{ print "MAJOR=" $1 "\nMINOR=" $2 "\nPATCH=" $3 }' > "$2/VERSION.dat" ;;
     *)
@@ -152,6 +164,52 @@ configure --with-openssl-src="$work/openssl-3.5.10" --with-openssl-rpath=/opt/op
 stops "--with-openssl-rpath in a static build" "--with-openssl-rpath needs"
 configure --enable-dynamic-module --with-openssl-rpath=/opt/openssl/lib
 stops "--with-openssl-rpath without --with-openssl-src" "--with-openssl-rpath needs"
+
+# A checkout that has built its OpenSSL and its nginx: every file is from 2020.
+built() {
+    configure "$@"
+    mkdir -p mruby/build/host/lib nginx/objs
+    minute=0
+    for file in .openssl_options .openssl_configure_done .openssl_build_done mruby/build/host/lib/libmruby.flags.mak \
+        mrbgems_config_dynamic nginx/objs/Makefile; do
+        [ "$file" = .openssl_options ] || : > "$file"
+        minute=$((minute + 1))
+        [ ! -e "$file" ] || touch -t "20200101000$minute" "$file"
+    done
+}
+
+# made_again NAME EXPECTED ARGS...: which of the two make configures again after
+# a configure with ARGS.
+made_again() {
+    name=$1 expected=$2
+    shift 2
+    configure "$@"
+    rm -f openssl-*/config.args nginx/configure.args
+    "$MAKE" RAKE=: openssl "$work/nginx/objs/Makefile" > make.out 2>&1 || cat make.out
+    rm -rf mruby
+    actual=
+    [ ! -e "$(arguments NGX_OPENSSL_SRC)/config.args" ] || actual="openssl"
+    [ ! -e nginx/configure.args ] || actual="$actual nginx"
+    if [ "$actual" = "$expected" ]; then
+        result "$name" ""
+    else
+        result "$name" "make configures '$actual' again, not '$expected'"
+    fi
+}
+
+set -- --enable-dynamic-module --with-openssl-src="$work/openssl-3.5.10" --with-openssl-rpath=/opt/openssl/lib
+built "$@"
+made_again "a built checkout, the same options: make keeps both" "" "$@"
+built "$@"
+made_again "a built checkout, another --with-openssl-rpath" "openssl nginx" "$@" --with-openssl-rpath=/opt/openssl-3.5/lib
+built "$@"
+made_again "a built checkout, another --with-openssl-opt" "openssl nginx" "$@" --with-openssl-opt=no-tests
+built "$@"
+tree 3.5.11 "$work/openssl-3.5.11"
+made_again "a built checkout, another source tree" "openssl nginx" "$@" --with-openssl-src="$work/openssl-3.5.11"
+built "$@"
+rm -f .openssl_options
+made_again "a checkout that an earlier version has built" "openssl nginx" "$@"
 
 if [ "$(id -u)" -ne 0 ]; then
     echo "skipped: the cases with a tree of root (they need root)"
