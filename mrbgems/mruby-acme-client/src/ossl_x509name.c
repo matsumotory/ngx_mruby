@@ -41,18 +41,23 @@ static mrb_value ossl_x509name_init_i(mrb_state *mrb, mrb_value args, mrb_value 
   mrb_value self = mrb_ary_entry(args, 0);
   mrb_value template = mrb_ary_entry(args, 1);
   mrb_value entry[3];
+  int ai = mrb_gc_arena_save(mrb);
 
   if (!mrb_array_p(cur))
     mrb_raisef(mrb, E_TYPE_ERROR, "an Array of a name and a value is expected, not %T", cur);
   entry[0] = mrb_ary_entry(cur, 0);
   entry[1] = mrb_ary_entry(cur, 1);
   entry[2] = mrb_ary_entry(cur, 2);
+  /* the [] of the template can be Ruby code that takes them out of the Array */
+  mrb_gc_protect(mrb, entry[0]);
+  mrb_gc_protect(mrb, entry[1]);
   if (mrb_nil_p(entry[2]) && !mrb_nil_p(template))
     entry[2] = mrb_aref(mrb, template, entry[0]);
   if (mrb_nil_p(entry[2]))
     entry[2] = DEFAULT_OBJECT_TYPE;
 
   mrb_funcall(mrb, self, "add_entry", 3, entry[0], entry[1], entry[2]);
+  mrb_gc_arena_restore(mrb, ai);
   return mrb_false_value();
 }
 

@@ -533,6 +533,8 @@ static VALUE join_der(mrb_state *mrb, VALUE enumerable)
 
   if (!mrb_array_p(enumerable))
     mrb_raisef(mrb, E_TYPE_ERROR, "an Array is expected, not %T", enumerable);
+  /* the to_der of a value can be Ruby code that replaces the Array of the object */
+  mrb_gc_protect(mrb, enumerable);
   len = RARRAY_LEN(enumerable);
   for (int i = 0; i < len; ++i) {
     join_der_i(mrb, str, mrb_ary_entry(enumerable, i));
