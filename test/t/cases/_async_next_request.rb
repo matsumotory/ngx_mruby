@@ -314,6 +314,20 @@ def set_server(speed, check, later)
         location = /later { mruby_content_handler_code 'Nginx::Async.sleep #{later}; Nginx.rputs %q(ok)'; }
         location = /target { return 200 "target"; }
         #{locations.join}
+
+        # nginx delays the second request, and the page for the 401
+        location /limit_req/ {
+            alias static/;
+            limit_req zone=delayed burst=2;
+            mruby_set_code $x 'Nginx::Async::HTTP.sub_request "/check"; "value"';
+        }
+        location /auth_delay/ {
+            alias static/;
+            auth_basic "test";
+            auth_basic_user_file users;
+            auth_delay 200ms;
+            mruby_set_code $x 'Nginx::Async::HTTP.sub_request "/check"; "value"';
+        }
     }
   CONF
 end
@@ -325,7 +339,10 @@ SET_EXCHANGES = SET_LOCATIONS.to_h do |order, set, handler|
   requests = [['GET', path], ['HEAD', path], ['GET', '/index.html']]
   requests.delete_at(1) if set == 'exception'
   ["#{order}_#{set}_#{handler}", ['set', *requests]]
-end.freeze
+end
+SET_EXCHANGES['limit_req'] = ['set', *([%w[GET /limit_req/index.html]] * 2), %w[HEAD /limit_req/index.html],
+                              %w[GET /index.html]]
+SET_EXCHANGES['auth_delay'] = ['set', %w[GET /auth_delay/index.html], %w[GET /index.html]]
 
 def exchange_all(nginx, result, speed, all)
   # nginx has 64 connections
@@ -358,6 +375,7 @@ if ARGV[0] == 'set'
   private_nginx('async_next_request_set', <<~CONF) do |nginx, result|
     http {
         default_type text/plain;
+        limit_req_zone $server_name zone=delayed:64k rate=5r/s;
     #{set_server('fast', FAST, 100)}
     #{set_server('slow', SLOW, 150)}
     }
