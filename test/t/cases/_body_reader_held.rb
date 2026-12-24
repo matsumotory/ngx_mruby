@@ -22,6 +22,11 @@
 #                    client asked and whether the cache was still valid.
 #   include VERSION ANSWER   the body of a page with an SSI include of an
 #                    answer that the code lets go on, for HTTP/VERSION
+#   request_body LOCATION SIZE   the response to a POST with a body of SIZE bytes,
+#                    whose error_page asks the upstream: the number of bytes that
+#                    the upstream got for the page, or "another body". LOCATION is
+#                    held (the code does not let the answer go on) or filter (an
+#                    output body filter raises)
 #
 # The answers of the upstream, all with an ETag:
 #   error_500, closed   the answer once, and from then on a 500 or a closed
@@ -34,12 +39,19 @@
 require_relative '_private_nginx'
 
 FROM_CACHE = %w[error_500 closed revalidated].freeze
+# nginx keeps the shorter body of a request in memory and writes the longer
+# one, which is above client_body_buffer_size, to a file
+SIZES = [1000, 200_000].freeze
 FIELDS = "Connection: close\r\nETag: \"e\"\r\n"
 
 # The event of a stream with the JSON-RPC error that answers the request with
 # this id
 def rpc_error(id)
   %(data: {"jsonrpc":"2.0","id":#{id},"error":{"code":-32000,"message":"busy"}}\n\n)
+end
+
+def request_body(size)
+  ('0123456789abcdef' * (size / 16 + 1))[0, size]
 end
 
 def answer(path, head, body, asked)
@@ -51,6 +63,7 @@ def answer(path, head, body, asked)
   mcp = path.start_with?('/mcp/')
   text = mcp ? rpc_error(body[/"id":(\d+)/, 1]) : 'answer'
   text = '' if name == 'empty'
+  text = body == request_body(body.bytesize) ? body.bytesize.to_s : 'another body' if head =~ /^X-Page:/i
   "HTTP/1.1 200 OK\r\n#{FIELDS}Content-Type: #{mcp ? 'text/event-stream' : 'text/plain'}\r\n" \
     "Content-Length: #{text.bytesize}\r\n\r\n#{text}"
 end
@@ -126,6 +139,20 @@ private_nginx('body_reader_held', <<~CONF) do |nginx, result|
           location /answer/ {
               #{HELD}
           }
+
+          location = /request_body/held {
+              error_page 502 = @page_of_upstream;
+              #{HELD}
+          }
+          location = /request_body/filter {
+              error_page 500 = @page_of_upstream;
+              proxy_pass http://127.0.0.1:18371;
+              mruby_output_body_filter_code 'raise "body filter"';
+          }
+          location @page_of_upstream {
+              proxy_pass http://127.0.0.1:18371;
+              proxy_set_header X-Page 1;
+          }
       }
   }
 CONF
@@ -169,5 +196,9 @@ CONF
       body = body.scan(/\h+\r\n(.*?)\r\n/m).join if raw =~ /^Transfer-Encoding: chunked/i
       result["include #{version} #{name}"] = body
     end
+  end
+
+  %w[held filter].product(SIZES).each do |location, size|
+    result["request_body #{location} #{size}"] = ask.call("/request_body/#{location}", '', request_body(size))
   end
 end

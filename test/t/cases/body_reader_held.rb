@@ -55,6 +55,17 @@ end
   end
 end
 
+# The upstream of an error_page gets the body of the request, from memory or
+# from a file, also when nginx has the answer of the first upstream: when the
+# body reader holds it, and when an output body filter raises.
+['held', 'filter'].each do |location|
+  ['1000', '200000'].each do |size|
+    t.assert('body reader held', "an error_page with an upstream, a request with a body of #{size} bytes (#{location})") do
+      t.assert_equal "200||#{size}", r["request_body #{location} #{size}"]
+    end
+  end
+end
+
 t.assert('body reader held', 'nginx stays until it is stopped') do
   t.assert_equal nil, r['error']
   t.assert_equal nil, r['sanitizer']
