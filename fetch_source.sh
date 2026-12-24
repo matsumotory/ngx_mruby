@@ -59,12 +59,12 @@ sha256() {
 # seconds: without a limit, wget would try for over 40 minutes where packets
 # to port 443 are dropped. After a download over https, GNU wget remembers
 # that nginx.org asks for https (HSTS) and turns http into https, unless it
-# has --no-hsts.
+# has --no-hsts. wget2 does the same; its help names only --hsts.
 download() {
     if command -v wget >/dev/null 2>&1; then
         hsts=
         case "$1 $(wget --help 2>&1)" in
-            http:*--no-hsts*) hsts=--no-hsts ;;
+            http:*-hsts*) hsts=--no-hsts ;;
         esac
         wget $hsts -T 20 -t 2 -O "$2" "$1"
     else
