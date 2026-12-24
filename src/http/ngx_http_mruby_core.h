@@ -151,6 +151,13 @@ typedef struct ngx_http_mruby_ctx_t {
   // status when a subrequest resumed it, until nginx calls that handler again
   // for its result (ngx_mrb_async_http_sub_request_done)
   ngx_http_mruby_handler_kind_t async_ended_kind;
+  // the status with which a handler ended the request when a subrequest resumed
+  // it, until nginx has finalized that subrequest
+  // (ngx_mrb_async_status_event_handler)
+  ngx_int_t async_ended_status;
+  // the write event handler of the request while
+  // ngx_mrb_async_http_next_subrequest is in its place
+  ngx_http_event_handler_pt async_write_event_handler;
   u_char *sub_response_body;
   ngx_uint_t sub_response_status;
   size_t sub_response_body_length;
