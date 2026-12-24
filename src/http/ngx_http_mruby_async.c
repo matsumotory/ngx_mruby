@@ -619,6 +619,15 @@ static ngx_mrb_rputs_chain_list_t *ngx_mrb_async_text(ngx_http_request_t *r, ngx
   return chain;
 }
 
+// The text of the mruby_set handlers in ctx, or NULL. Two contexts can have the same
+// list (ngx_mrb_post_fiber), which stays when each handler has taken its text back.
+static ngx_mrb_rputs_chain_list_t *ngx_mrb_async_set_text(ngx_http_mruby_ctx_t *ctx)
+{
+  ngx_mrb_rputs_chain_list_t *text = ctx->set_rputs_chain;
+
+  return text != NULL && text->out != NULL ? text : NULL;
+}
+
 /*
  * Called when the code of an mruby_set handler has ended or begins to wait. last is
  * the end of the output in the module context before the code ran, or NULL.
@@ -699,9 +708,6 @@ static void ngx_mrb_async_leave_text(ngx_mrb_fiber_t *f, ngx_flag_t drop)
       text->last = next;
       next = &(*next)->next;
     }
-  }
-  if (text->out == NULL) {
-    f->ctx->set_rputs_chain = NULL;
   }
 }
 
@@ -1028,7 +1034,10 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
     last = chain != NULL ? chain->last : NULL;
     if (!holds) {
       if (f->detached) {
-        text = f->ctx->set_rputs_chain != NULL ? f->ctx->set_rputs_chain : ctx->set_rputs_chain;
+        text = ngx_mrb_async_set_text(f->ctx);
+        if (text == NULL) {
+          text = ngx_mrb_async_set_text(ctx);
+        }
       }
       ctx->rputs_chain = text;
       ctx->async_sleep_pending = 0;
