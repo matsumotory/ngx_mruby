@@ -33,7 +33,7 @@ MRuby::Build.new('host') do |conf|
   conf.gem github: 'matsumotory/mruby-uname'
   conf.gem github: 'matsumotory/mruby-mutex'
   conf.gem github: 'matsumotory/mruby-localmemcache'
-  conf.gem mgem: 'mruby-secure-random'
+  conf.gem github: 'monochromegane/mruby-secure-random'
 
   # ngx_mruby extended class
   conf.gem './mrbgems/ngx_mruby_mrblib'

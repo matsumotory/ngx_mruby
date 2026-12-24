@@ -72,7 +72,9 @@ can live in files of its own:
   `_second_instance.rb`, `_udp_wait_session.rb`, `_upstream_notify.rb`, `_upstream_earlyresp.rb`, `_sub_request_body.rb` and `_redis_client.rb` are CRuby scripts that the
   prelude helpers and the cases run with `ruby`, and `_wait_for_listen.rb`
   is the CRuby script that test.sh runs to wait for nginx (see "Waiting for
-  nginx to listen" below).
+  nginx to listen" below). `_source_download.sh` is the shell script with
+  which `source_download.rb` runs `build.sh` and `test.sh` up to nginx's
+  configure, with a tarball of its own and no network.
 - Hook scripts go to `test/html/` as before; the fragment refers to them as
   `build/nginx/html/<name>.rb`.
 
@@ -741,13 +743,25 @@ languages, Ruby among them, and to C and C++ analyzed without a build
 
 `.github/workflows/gem-heads.yml` runs `test/gem_heads.sh` every Monday, on
 "Run workflow", and on ready pull requests that change `build_config.rb`,
-the script or the workflow. For each `conf.gem github:` line of
-`build_config.rb`, it reports the head of the branch that a build clones
-(the line's `branch:`, or `master`, mruby's default when the line has
-none), whether the gem's default branch is another branch, whether the
-repository was renamed or archived, and whether the head moved since the
-previous report. The `conf.gem mgem:` line (`mruby-secure-random`) is not
-checked: mruby resolves it through the mgem-list repository.
+the script or the workflow. For each GitHub repository that a
+build clones, it reports the head of the branch that the build takes,
+whether the default branch is another branch, whether the repository was
+renamed or archived, and whether the head moved since the previous report.
+The repositories are:
+
+- the gem of each `conf.gem github:` line of `build_config.rb`, at the line's
+  `branch:`, or at `master`, mruby's default when the line has none. mruby's
+  build takes the directory of `mrbgems/` with the same name in the place of
+  some of them (`mrbgems/v2-build.rb`), which the report notes;
+- the gems that these gems, and those of `mrbgems/`, depend on, such as
+  `mruby-pointer` of `mruby-redis` and `mruby-stringio` of `rack-based-api`,
+  and `mruby/mgem-list`, which has the repository of a dependency that names
+  none;
+- `symisc/vedis`, the library that `mruby-vedis` clones without naming a
+  commit. hiredis is not in the report, because `mruby-redis` checks its
+  commit.
+
+The script reads each `mrbgem.rake` as text, and does not run it.
 
 The previous report is the artifact `gem-heads` of the newest successful
 scheduled or manual run of the workflow on `master`; artifacts are kept for
@@ -807,6 +821,11 @@ of `ci-ok`. "Proposals" in `AGENTS.md` and in `docs/test/README.md` on
 ```sh
 sh test.sh
 ```
+
+`test.sh` and `build.sh` download the nginx source over https with
+`fetch_source.sh`, which checks its SHA-256 for the versions of its table
+("Adding newer version nginx support" in
+[docs/DEVELOPMENT.md](../DEVELOPMENT.md#adding-newer-version-nginx-support)).
 
 `test.sh` configures nginx with `--with-debug`, `--with-http_stub_status_module`,
 `--with-http_ssl_module`, `--with-http_auth_request_module` and `--with-stream`
@@ -1482,8 +1501,8 @@ run again. The script therefore records these inputs in
 the top of a git work tree, else a checksum of its files without
 `mruby/build` and `mruby/bin`, the output of the `test.sh` build), the file
 names under `mrbgems/`, checksums of `build_config.rb`, `config.in`,
-`configure`, `Makefile.in`, `build.sh` and `nginx_version`,
-`NGX_MRUBY_CFLAGS` (passed to mruby, as with `test.sh`),
+`configure`, `Makefile.in`, `build.sh`, `nginx_version` and
+`fetch_source.sh`, `NGX_MRUBY_CFLAGS` (passed to mruby, as with `test.sh`),
 `NGX_MRUBY_AUTO_SSL` (see above), the nginx configure options and the gem lock of the build. When the stamp
 differs from that of the last build, mruby and nginx are built from scratch,
 with new clones of the gems; the downloaded nginx source is kept. The new

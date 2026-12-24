@@ -108,8 +108,22 @@ sh apply-clang-format
 
 ## Adding newer version nginx support
 
-Edit [nginx_version](../nginx_version) and [.travis.yml](../.travis.yml).
-See https://github.com/matsumotory/ngx_mruby/commit/02ddb38b68702d9abe8fb0a8c172ee1d80ad2b2d for example.
+Edit [nginx_version](../nginx_version) and the versions of the build matrix in
+[.github/workflows/test.yml](../.github/workflows/test.yml), and add the
+SHA-256 of each new version to the table of
+[fetch_source.sh](../fetch_source.sh), with which `build.sh` and `test.sh`
+download the source. Take the sum from a tarball whose signature you checked
+with the keys of the publisher:
+
+```sh
+V=1.31.11
+curl -fsSLO "https://nginx.org/download/nginx-$V.tar.gz" -O "https://nginx.org/download/nginx-$V.tar.gz.asc"
+for key in arut pluknet thresh sai; do curl -fsSL "https://nginx.org/keys/$key.key" | gpg --import; done
+gpg --verify "nginx-$V.tar.gz.asc" "nginx-$V.tar.gz" && sha256sum "nginx-$V.tar.gz"
+```
+
+`test/t/cases/source_download.rb` fails when the table lacks an nginx or
+OpenSSL version of `test.yml`.
 
 TODO: retirement policy
 
@@ -402,9 +416,8 @@ The owner checks that all of these hold and gives the go before step 1:
      `archive/master.zip` in `docs/install/README.md`;
    - adds `-b v2.x` to the clones of the default branch
      (`git clone https://github.com/matsumotory/ngx_mruby.git` without `-b`)
-     in `docs/install/README.md` and `Dockerfile`. Without it, a 2.x user who
-     follows the install guide on `v2.x`, or builds the Dockerfile from a
-     `v2.x` checkout, gets 3.x;
+     in `docs/install/README.md`. Without it, a 2.x user who follows the
+     install guide on `v2.x` gets 3.x;
    - points its copies of `site-v2.yml` and `site-dispatch.yml`, which run
      only for `master`, at `v2.x`, and makes the dispatch start `site.yml`
      with `--ref master`, so that a change to the 2.x documentation still

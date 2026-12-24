@@ -102,12 +102,12 @@ if [ "$ONLY_BUILD_NGX_MRUBY" = "" ]; then
   else
       mkdir ${BUILD_DIR}
   fi
-  cd ${BUILD_DIR}
-  if [ ! -e ${NGINX_SRC_VER} ]; then
-      wget http://nginx.org/download/${NGINX_SRC_VER}.tar.gz
+  if [ ! -e ${BUILD_DIR}/${NGINX_SRC_VER} ]; then
+      sh ./fetch_source.sh ${NGINX_SRC_VER}.tar.gz ${BUILD_DIR}
       echo "nginx Downloading ... Done"
-      tar xzf ${NGINX_SRC_VER}.tar.gz
+      tar xzf ${BUILD_DIR}/${NGINX_SRC_VER}.tar.gz -C ${BUILD_DIR}
   fi
+  cd ${BUILD_DIR}
   ln -snf ${NGINX_SRC_VER} nginx_src
   NGINX_SRC=`pwd`'/nginx_src'
   cd ..

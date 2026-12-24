@@ -67,20 +67,20 @@ else
     else
         mkdir ${BUILD_DIR}
     fi
-    cd ${BUILD_DIR}
-    if [ ! -e ${NGINX_SRC_VER} ]; then
-        wget http://nginx.org/download/${NGINX_SRC_VER}.tar.gz
+    if [ ! -e ${BUILD_DIR}/${NGINX_SRC_VER} ]; then
+        sh ./fetch_source.sh ${NGINX_SRC_VER}.tar.gz ${BUILD_DIR}
         echo "nginx Downloading ... Done"
-        tar xzf ${NGINX_SRC_VER}.tar.gz
+        tar xzf ${BUILD_DIR}/${NGINX_SRC_VER}.tar.gz -C ${BUILD_DIR}
     fi
+    cd ${BUILD_DIR}
     ln -snf ${NGINX_SRC_VER} nginx_src
     NGINX_SRC=`pwd`'/nginx_src'
     cd ..
 fi
 
 if [ -n "$OPENSSL_SRC_VERSION" ]; then
+    sh ./fetch_source.sh openssl-${OPENSSL_SRC_VERSION}.tar.gz ${BUILD_DIR}
     cd ${BUILD_DIR}
-    curl -sfL https://www.openssl.org/source/openssl-${OPENSSL_SRC_VERSION}.tar.gz -o openssl-${OPENSSL_SRC_VERSION}.tar.gz
     mkdir openssl-${OPENSSL_SRC_VERSION} && tar -xzf openssl-${OPENSSL_SRC_VERSION}.tar.gz -C openssl-${OPENSSL_SRC_VERSION} --strip-components 1
     rm openssl-${OPENSSL_SRC_VERSION}.tar.gz
     cd openssl-${OPENSSL_SRC_VERSION}
