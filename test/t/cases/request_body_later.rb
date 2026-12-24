@@ -37,6 +37,21 @@ def request_body_later_close(host, path)
   `ruby test/t/cases/_request_body_client.rb close 18144 #{host} #{path} 3`
 end
 
+# Two requests on one connection, the second a GET /plain that ends it. The
+# first one gets "body=" and its body.
+def request_body_later_next_request(t, mode, port, host, path, body)
+  out = `ruby test/t/cases/_request_body_client.rb #{mode} #{port} #{host} #{path} #{body.bytesize}`
+  status1, hex1, status2, hex2 = out.split(':', 4)
+  head1, body1 = [hex1.to_s].pack('H*').split("\r\n\r\n", 2)
+  head2, body2 = [hex2.to_s].pack('H*').split("\r\n\r\n", 2)
+  t.assert_equal 'COMPLETE', status1
+  t.assert_equal 'HTTP/1.1 200 OK', head1.to_s.split("\r\n")[0].to_s
+  t.assert_equal "body=#{body}", body1.to_s
+  t.assert_equal 'EOF', status2
+  t.assert_equal 'HTTP/1.1 200 OK', head2.to_s.split("\r\n")[0].to_s
+  t.assert_equal 'plain', body2.to_s
+end
+
 REQUEST_BODY_LATER_HANDLERS.each do |host, path, kind|
   t.assert('request body later', "a #{kind} handler answers after the rest of the body arrived") do
     status, line, body = request_body_later_parts(host, path)
@@ -76,16 +91,7 @@ end
 # for a second request.
 [['/rewrite', 'a rewrite handler'], ['/content', 'a content handler']].each do |path, handler|
   t.assert('request body later', "the connection stays open for the next request after #{handler} answered a late body") do
-    out = `ruby test/t/cases/_request_body_client.rb keepalive 18144 localhost #{path}`
-    status1, hex1, status2, hex2 = out.split(':', 4)
-    head1, body1 = [hex1.to_s].pack('H*').split("\r\n\r\n", 2)
-    head2, body2 = [hex2.to_s].pack('H*').split("\r\n\r\n", 2)
-    t.assert_equal 'COMPLETE', status1
-    t.assert_equal 'HTTP/1.1 200 OK', head1.to_s.split("\r\n")[0].to_s
-    t.assert_equal 'body=0123456789abcdefghij', body1.to_s
-    t.assert_equal 'EOF', status2
-    t.assert_equal 'HTTP/1.1 200 OK', head2.to_s.split("\r\n")[0].to_s
-    t.assert_equal 'plain', body2.to_s
+    request_body_later_next_request(t, 'keepalive', 18144, 'localhost', path, '0123456789abcdefghij')
   end
 end
 
@@ -124,6 +130,23 @@ end
     t.assert_equal 'EOF', status
     t.assert_equal 'HTTP/1.1 200 OK', line
     t.assert_equal 'body=0123456789abcdefghij', body
+  end
+end
+
+# The same for a body that is on the connection when the handler starts, so
+# that nginx reads all of it at once, for each kind of handler that runs before
+# auth_request. The next request on the connection gets its response, too.
+[
+  ['post-read.request-body-later.test', '/', 'a post-read handler'],
+  ['server-rewrite.request-body-later.test', '/', 'a server rewrite handler'],
+  ['localhost', '/rewrite', 'a rewrite handler'],
+  ['localhost', '/access', 'an access handler'],
+].each do |host, path, handler|
+  [['at_once', 20], ['at_once', 3000], ['at_once_chunked', 3000]].each do |mode, size|
+    how = "#{size} bytes#{', chunked' if mode == 'at_once_chunked'}"
+    t.assert('request body later', "the request goes on to auth_request after #{handler} read the body at once: #{how}") do
+      request_body_later_next_request(t, mode, 18147, host, path, '0123456789abcdefghij' * (size / 20))
+    end
   end
 end
 
