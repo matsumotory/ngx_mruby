@@ -88,8 +88,9 @@ trap 'st=$?; if [ "$stage" = prepare ] && [ "$st" -ne 0 ]; then echo "run.sh: st
 NGINX_TESTS_REPO=https://github.com/nginx/nginx-tests
 NGINX_TESTS_COMMIT=ec44bc80c4bfac1dbd8ffee3875101285f8502ac
 
-# The modules of nginx that test files of the suite need and test.sh does not
-# build: a file whose module is missing is skipped. Both builds get them.
+# The modules of nginx that test files of the suite need, also those that
+# test.sh builds: a file whose module is missing is skipped. Both builds get
+# them.
 # --with-threads, which no file asks for by name, makes the files run nginx
 # as distributions build it.
 NGINX_MODULES="--with-mail --with-mail_ssl_module \
