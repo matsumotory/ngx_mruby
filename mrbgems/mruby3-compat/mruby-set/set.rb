@@ -3,7 +3,7 @@
 # of a Hash, so they keep the order in which they were added. mrbgem.rake
 # compiles this file into mruby-set in place of the Ruby code that mruby 4.1 has
 # there. Different from mruby 3.3.0 are:
-# - `hash` and `==`, where mruby 4.1 fixed them;
+# - `hash`, `==`, `reset` and `flatten!`, where mruby 4.1 fixed them;
 # - the four methods at the end, which mruby 4.1 added;
 # - `inspect` and `to_s`, which are in ../src/inspect.c.
 
@@ -96,6 +96,8 @@ class Set
 
   def flatten!
     if detect { |e| e.is_a?(Set) }
+      raise FrozenError, "can't modify frozen Set" if frozen?
+
       replace(flatten())
     else
       nil
@@ -316,11 +318,10 @@ class Set
   end
 
   def reset
-    if frozen?
-      raise FrozenError, "can't modify frozen Set"
-    else
-      @hash.rehash
-    end
+    raise FrozenError, "can't modify frozen Set" if frozen?
+
+    @hash.rehash
+    self
   end
 
   # The methods of mruby 4.1
