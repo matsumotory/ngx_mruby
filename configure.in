@@ -44,6 +44,11 @@ fi
 AC_SUBST(NGX_OPENSSL_SRC)
 AC_SUBST(MRUBY_BUILD_DEPEND_TARGETS)
 
+NGX_OPENSSL_RPATH=
+AC_ARG_WITH(openssl_rpath, AC_HELP_STRING([--with-openssl-rpath=DIR],
+    [directory in which a dynamic build of --with-openssl-src looks for shared libraries first [[.openssl/lib of the sources]]]),
+    [NGX_OPENSSL_RPATH="$with_openssl_rpath"])
+
 BUILD_DIR=build
 AC_ARG_WITH(build_dir, AC_HELP_STRING([--with-build-dir=DIR],
     [set build directory path]),
@@ -93,11 +98,9 @@ if test "X$NGX_OPENSSL_SRC" != X ; then
   NGX_OPENSSL_INSTALL_DIR=$NGX_OPENSSL_SRC/.openssl
   NGX_CFLAGS=-I$NGX_OPENSSL_INSTALL_DIR/include
   if test "x$enable_dynamic_module" = xyes ; then
-      NGX_LDFLAGS="-L$NGX_OPENSSL_INSTALL_DIR/lib\ -Wl,-rpath,$NGX_OPENSSL_INSTALL_DIR/lib"
-      $as_echo "nginx and the dynamic module will look for shared libraries in $NGX_OPENSSL_INSTALL_DIR/lib first, and OpenSSL reads $NGX_OPENSSL_INSTALL_DIR/ssl/openssl.cnf: keep the source tree, and let only root write to it" >&2
+      NGX_LDFLAGS="-L$NGX_OPENSSL_INSTALL_DIR/lib"
   else
       NGX_LIBS="$NGX_OPENSSL_INSTALL_DIR/lib/libssl.a $NGX_OPENSSL_INSTALL_DIR/lib/libcrypto.a"
-      $as_echo "without the SSL modules of nginx, OpenSSL 3.x reads $NGX_OPENSSL_INSTALL_DIR/ssl/openssl.cnf when nginx runs: let only root write to the source tree, or add --with-openssl-opt=no-autoload-config" >&2
   fi
 
   # * 3.x tar ball
@@ -154,6 +157,92 @@ if test "X$NGX_OPENSSL_SRC" != X ; then
   fi
 fi
 
+# openssl_open_dir PATH prints the first directory on the way to PATH that a
+# user other than root can write to, with its mode and owner, and nothing when
+# there is none. Whoever can write to a directory can replace what is in it. So
+# it looks at every directory from / on, and follows symbolic links. It stops at
+# a name that does not exist yet.
+openssl_open_dir () {
+  case $1 in
+  /*) open_rest=$1 ;;
+  *) open_rest=`pwd`/$1 ;;
+  esac
+  open_dir= open_links=0
+  while : ; do
+    # x, mode, links, owner, group
+    set x `ls -ldn "$open_dir/" 2>/dev/null`
+    open_found=yes
+    case $4:$5:$2 in
+    0:*:d????-??-?*) open_found=no ;;
+    0:0:d????w??-?+) ;;
+    0:0:d????w??-?*)
+      # When root unpacks a source tarball of OpenSSL, the group of root can
+      # write to its directories, too. That is fine when only root is in it.
+      # Some systems have accounts without a login in it, such as sync.
+      awk -F: 'NF == 4 && $3 == 0 { n++; if ($4 != "" && $4 != "root") n = 9 }
+        NF == 7 && $4 == 0 && $3 != 0 && $7 !~ "/(nologin|false|sync|shutdown|halt)$" { n = 9 }
+        END { exit n != 1 }' /etc/group /etc/passwd && open_found=no ;;
+    esac
+    # An ACL (+): only Linux shows in the mode of the group what it allows.
+    case $host_os:$2 in
+    linux:*) ;;
+    *+) open_found=yes ;;
+    esac
+    if test $open_found = yes ; then
+      $as_echo "$open_dir/ ($2, owner $4, group $5)"
+      return
+    fi
+    test "X$open_rest" != X || return
+    open_name=${open_rest%%/*}
+    case $open_rest in
+    */*) open_rest=${open_rest#*/} ;;
+    *) open_rest= ;;
+    esac
+    case $open_name in
+    ""|.) continue ;;
+    ..) open_dir=${open_dir%/*}; continue ;;
+    esac
+    if test -h "$open_dir/$open_name" && test $open_links -lt 40 ; then
+      open_links=`expr $open_links + 1`
+      open_link=`ls -ldn "$open_dir/$open_name"`
+      open_link=${open_link#*"$open_dir/$open_name -> "}
+      open_rest=$open_link/$open_rest
+      case $open_link in /*) open_dir= ;; esac
+    elif test -d "$open_dir/$open_name" ; then
+      open_dir=$open_dir/$open_name
+    else
+      return
+    fi
+  done
+}
+
+if test "X$NGX_OPENSSL_SRC" != X && test "x$enable_dynamic_module" = xyes ; then
+  # A dynamic module can need the shared libraries of this OpenSSL, which the
+  # build leaves in the source tree. The path of the tree goes into nginx and the
+  # module only when root alone can write to it.
+  if test "X$NGX_OPENSSL_RPATH" != X ; then
+    case $NGX_OPENSSL_RPATH in
+    *:*) AC_MSG_ERROR([--with-openssl-rpath needs one directory.]) ;;
+    /*) ;;
+    *) AC_MSG_ERROR([--with-openssl-rpath needs an absolute path.]) ;;
+    esac
+  else
+    openssl_open=`openssl_open_dir "$NGX_OPENSSL_INSTALL_DIR/lib"`
+    if test "X$openssl_open" != X ; then
+      AC_MSG_ERROR([a user other than root can write to $openssl_open.
+nginx and the dynamic module would look for shared libraries in
+$NGX_OPENSSL_INSTALL_DIR/lib first, and nginx usually starts as root. Do one of these:
+- Unpack OpenSSL as root under a directory that only root can write to, for example /usr/local/src, and build as root.
+- Add --with-openssl-rpath=DIR, where only root can write to DIR and to the directories above it. After the build, copy libssl and libcrypto from $NGX_OPENSSL_INSTALL_DIR/lib to DIR.])
+    fi
+    NGX_OPENSSL_RPATH=$NGX_OPENSSL_INSTALL_DIR/lib
+  fi
+  NGX_LDFLAGS="$NGX_LDFLAGS\ -Wl,-rpath,$NGX_OPENSSL_RPATH"
+  $as_echo "nginx and the dynamic module will look for shared libraries in $NGX_OPENSSL_RPATH first: let only root write to it and to the directories above it" >&2
+elif test "X$NGX_OPENSSL_RPATH" != X ; then
+  AC_MSG_ERROR([--with-openssl-rpath needs --with-openssl-src and --enable-dynamic-module.])
+fi
+
 AC_SUBST(NGX_OPENSSL_INSTALL_DIR)
 AC_SUBST(OPENSSL_VERSION)
 AC_SUBST(OPENSSL_MAKE_TARGET)
@@ -166,6 +255,19 @@ NGX_OPENSSL_OPT=
 AC_ARG_WITH(openssl_opt, AC_HELP_STRING([--with-openssl-opt=OPTIONS],
     [set additional build options for OpenSSL]),
     [NGX_OPENSSL_OPT="$with_openssl_opt"])
+if test "X$NGX_OPENSSL_SRC" != X && grep autoload-config $NGX_OPENSSL_SRC/Configure > /dev/null 2>&1 ; then
+  # OpenSSL reads its configuration file (openssl.cnf), which can name a library
+  # to load, in the directory that it was built for: the source tree. An nginx
+  # with SSL modules that builds OpenSSL turns that off, but one without them
+  # leaves the first use to the gems of mruby. Build it so that it does not read
+  # the file by itself. A 1.1.1 that only root can write to stays as it was.
+  if test $OPENSSL_MAJOR_VERSION -lt 3 ; then
+    openssl_open=`openssl_open_dir "$NGX_OPENSSL_INSTALL_DIR/ssl"`
+  fi
+  if test $OPENSSL_MAJOR_VERSION -ge 3 || test "X$openssl_open" != X ; then
+    NGX_OPENSSL_OPT="no-autoload-config $NGX_OPENSSL_OPT"
+  fi
+fi
 AC_SUBST(NGX_OPENSSL_OPT)
 
 NGX_CONFIG_OPT=
@@ -176,7 +278,7 @@ if test "X$NGX_OPENSSL_SRC" != X ; then
     NGX_CONFIG_OPT="$NGX_CONFIG_OPT --with-openssl=$NGX_OPENSSL_SRC"
 fi
 if test "X$NGX_OPENSSL_OPT" != X ; then
-    NGX_CONFIG_OPT="$NGX_CONFIG_OPT --with-openssl-opt=$NGX_OPENSSL_OPT"
+    NGX_CONFIG_OPT="$NGX_CONFIG_OPT --with-openssl-opt=\"$NGX_OPENSSL_OPT\""
 fi
 AC_SUBST(NGX_CONFIG_OPT)
 

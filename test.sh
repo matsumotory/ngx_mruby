@@ -112,8 +112,22 @@ if [ "$ONLY_BUILD_NGX_MRUBY" = "" ]; then
   NGINX_SRC=`pwd`'/nginx_src'
   cd ..
 
+  # In a dynamic build, configure puts the source tree of --with-openssl-src into
+  # nginx only when nobody but root can write to it, and a checkout usually
+  # belongs to a user. The nginx of the tests is for that user alone, so it takes
+  # the shared libraries from the tree, wherever that is.
+  OPENSSL_RPATH_OPT=''
+  if [ -n "$BUILD_DYNAMIC_MODULE" ]; then
+      for opt in "$@"; do
+          case "$opt" in
+              --with-openssl-src=*) OPENSSL_RPATH_OPT="--with-openssl-rpath=${opt#--with-openssl-src=}/.openssl/lib" ;;
+              --with-openssl-rpath=*) OPENSSL_RPATH_OPT=''; break ;;
+          esac
+      done
+  fi
+
   echo "ngx_mruby configure ..."
-  ./configure ${CONFIG_OPT} --with-ngx-src-root=${NGINX_SRC} --with-ngx-config-opt="${NGINX_CONFIG_OPT}" $@
+  ./configure ${CONFIG_OPT} --with-ngx-src-root=${NGINX_SRC} --with-ngx-config-opt="${NGINX_CONFIG_OPT}" $@ ${OPENSSL_RPATH_OPT}
   echo "ngx_mruby configure ... Done"
 fi
 
