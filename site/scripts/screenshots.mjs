@@ -95,10 +95,15 @@ async function main() {
                   }
                 }
                 if (page.id === 'home') {
-                  const box = await tab.locator('section[aria-labelledby="install-title"] h2').evaluate((el) => ({
-                    x: 0, y: 0, width: innerWidth, height: Math.ceil(el.getBoundingClientRect().bottom + scrollY + 32),
-                  }));
-                  await take(reviewDir, 'hero-and-install-entry', { fullPage: true, clip: box });
+                  // The first picture and the way into the first scene, and
+                  // the prompt with the command
+                  const clip = await tab.evaluate(() => {
+                    const at = (q) => document.querySelector(q).getBoundingClientRect();
+                    return [[0, at('.scene-route h2').bottom + 32], [at('.home-agent').top - 32, at('.home-docker').bottom + 32]]
+                      .map(([top, bottom]) => ({ x: 0, y: Math.floor(top + scrollY), width: innerWidth, height: Math.ceil(bottom - top) }));
+                  });
+                  await take(reviewDir, 'first-picture', { fullPage: true, clip: clip[0] });
+                  await take(reviewDir, 'prompt-and-command', { fullPage: true, clip: clip[1] });
                   const footer = path.join(reviewDir, `${base}-footer.png`);
                   await tab.locator('.site-footer').screenshot({ path: footer });
                   files.push(path.relative(opt.out, footer));

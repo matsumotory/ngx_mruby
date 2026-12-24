@@ -21,9 +21,14 @@ import { getSiteRoute } from '../route.mjs';
 // site/README.md, "Versions and languages"). The run of site.yml after the release builds the page without it.
 // It links to the GitHub releases: the notes of a v2 release may not be on
 // next yet when its tag exists, because master is merged into next later.
-import { releaseState } from '../../scripts/lib/release-state.mjs';
+//
+// The home pages have one line in its place (data-banner="versions"): the
+// newest pre-release and the newest stable release from the git tags. Until
+// v3.0.0 the stable one leads to the v2 documentation.
+import { latestPrereleaseTag, latestReleaseTag, releaseState } from '../../scripts/lib/release-state.mjs';
 import { noteVersion, releaseUrl, repoTags, unreleasedNote } from '../../scripts/lib/release-notes.mjs';
 import { SITE_VERSION, repoDir } from '../../scripts/lib/site.mjs';
+import { strings, versionLink } from '../site-nav.mjs';
 
 const release = SITE_VERSION === 2 ? releaseState(repoDir, 2) : null;
 const { entry, id, locale } = getSiteRoute(Astro.locals);
@@ -33,10 +38,21 @@ const version = SITE_VERSION === 2 ? null : noteVersion(id);
 const tags = SITE_VERSION === 2 ? [] : repoTags(repoDir);
 const developing = SITE_VERSION !== 2 && !tags.includes('v3.0.0');
 const note = version && unreleasedNote(version, tags);
+const t = strings(locale);
+const home = entry.data.template === 'splash' && entry.id !== '404';
+const prerelease = home && latestPrereleaseTag(repoDir);
+const stable = home && latestReleaseTag(repoDir);
 ---
 
 {
-  SITE_VERSION === 2 ? (
+  home ? (
+    <aside class="version-band" aria-label={t.versions} data-banner="versions" data-pagefind-ignore>
+      <div>
+        {prerelease && <span>{t.developing}<a data-prerelease={prerelease} href={releaseUrl(prerelease)}>{prerelease}</a></span>}
+        <span>{t.stable}<a data-release={stable} href={developing ? versionLink(locale).href : releaseUrl(stable)}>{stable}</a></span>
+      </div>
+    </aside>
+  ) : SITE_VERSION === 2 ? (
     ja ? (
       <div class="site-banner" data-pagefind-ignore data-banner="v2" lang="ja">
         v2系の保守ブランチのドキュメントです。最新リリースタグは {release.latest_release_tag}。{release.unreleased_versions.length > 0 && `${release.unreleased_versions.join('、')} の変更は未リリースです。`}導入例の対象バージョンを確認してください。開発中のv3系は、<a href="/ja/docs/">v3系のドキュメント</a>を読んでください。
@@ -93,10 +109,10 @@ const note = version && unreleasedNote(version, tags);
 			padding: 0;
 			border: 0;
 		}
-		/* A page without a sidebar (the home and the not-found page) lays
-		   its content in the common container of --site-content-width, the
-		   edges that the header and the footer share: the notice takes that
-		   width too (site/DESIGN.md, "Components and interactions"). */
+		/* The not-found page has no sidebar and lays its content in the
+		   common container of --site-content-width, the edges that the
+		   header and the footer share: the notice takes that width too
+		   (site/DESIGN.md, "Components and interactions"). */
 		:global(:root:not([data-has-sidebar])) .site-notices .site-banner {
 			max-width: var(--site-content-width);
 		}
@@ -108,6 +124,35 @@ const note = version && unreleasedNote(version, tags);
 		}
 		.site-banner :global(a) {
 			color: var(--color-accent-text);
+		}
+		.version-band {
+			padding: var(--space-2) var(--gutter);
+			background-color: var(--color-bg-tertiary);
+			color: var(--color-text-muted);
+			font-size: var(--text-caption);
+			line-height: calc(24 / 14);
+		}
+		.version-band > div {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 0 var(--space-5);
+			max-width: var(--content-width-home);
+			margin-inline: auto;
+		}
+		.version-band span {
+			white-space: nowrap;
+		}
+		.version-band a {
+			display: inline-block;
+			margin-inline-start: var(--space-2);
+			color: var(--color-text-primary);
+			font-family: var(--font-mono);
+			font-weight: var(--weight-current);
+			text-decoration: underline 1px var(--color-link-underline);
+			text-underline-offset: 0.25em;
+		}
+		.version-band a:hover {
+			text-decoration-color: currentColor;
 		}
 	}
 </style>

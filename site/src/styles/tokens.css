@@ -32,6 +32,10 @@
   --color-code-string: #26653b;
   --color-code-number: #7d4d0b;
   --color-code-name: #5e3b9a;
+  /* The far side of the ring in the pictures of the home pages
+     (site/DESIGN.md, "The pictures of the home page"): the darker one of
+     the text and the page in each theme. */
+  --shade: var(--color-text-primary);
 }
 @media (prefers-color-scheme: dark) {
 :root:not([data-theme="light"]) {
@@ -53,6 +57,7 @@
   --color-code-string: #8ed4a2;
   --color-code-number: #e8ba78;
   --color-code-name: #c6a8f0;
+  --shade: var(--color-bg-primary);
 }
 }
 :root[data-theme="dark"][data-theme-script] {
@@ -74,6 +79,7 @@
   --color-code-string: #8ed4a2;
   --color-code-number: #e8ba78;
   --color-code-name: #c6a8f0;
+  --shade: var(--color-bg-primary);
 }
 /* Everything that does not depend on the theme */
 :root {
@@ -89,8 +95,11 @@
   /* English pages: --font-latin, then --font-sans (site/DESIGN.md, "Color and typography") */
   --font-body: var(--font-latin), var(--font-sans);
 
-  /* Type scale, English (the type scale of site/DESIGN.md, "Color and typography") */
-  --text-home: clamp(2.125rem, 1.5rem + 1.65vw, 3rem);
+  /* Type scale, English (the type scale of site/DESIGN.md, "Color and typography").
+     --text-home and --text-scene are the title and the scenes of the home
+     pages, in both languages. */
+  --text-home: clamp(2.375rem, 1.6rem + 3vw, 4rem);
+  --text-scene: clamp(1.5rem, 1.35rem + 0.7vw, 2rem);
   --text-h1: 1.875rem;
   --text-h2: 1.375rem;
   --text-h3: 1.1875rem;
@@ -98,7 +107,8 @@
   --text-nav: 0.9375rem;
   --text-caption: 0.875rem;
   --text-code: var(--text-nav); /* code uses the existing 15px step */
-  --leading-home: 1.2;
+  --leading-home: 1.25;
+  --leading-scene: 1.4;
   --leading-h1: 1.5;
   --leading-h2: 1.6;
   --leading-h3: 1.6;
@@ -163,11 +173,9 @@
 /* Japanese uses the same hierarchy with its system font stack. */
 :root[lang="ja"] {
   --font-body: var(--font-sans);
-  --text-home: clamp(2rem, 1.5rem + 1.5vw, 2.75rem);
   --text-h1: 1.875rem;
   --text-h2: 1.375rem;
   --text-h3: 1.1875rem;
-  --leading-home: 1.4;
   --leading-h1: 1.5;
   --leading-h2: 1.6;
   --leading-h3: 1.6;

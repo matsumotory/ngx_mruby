@@ -1,5 +1,4 @@
 ---
-import Icon from '../components/Icon.astro';
 import { t, strings } from './strings.mjs';
 // Adapted from Starlight 0.42.6. Copyright Astro contributors. MIT: ./STARLIGHT-LICENSE.
 const locale = Astro.locals.siteRoute.locale;
@@ -20,16 +19,13 @@ const dataAttributes: DOMStringMap = { 'data-translations': JSON.stringify(pagef
 
 <site-search class={Astro.props.class} {...dataAttributes}>
 	<button
+		class="round-button"
 		data-open-modal
 		disabled
 		aria-label={t(locale, 'search.label')}
 		aria-keyshortcuts="Control+K"
 	>
-		<Icon name="magnifier" />
-		<span class="site-hidden md:site-block" aria-hidden="true">{t(locale, 'search.label')}</span>
-		<kbd class="site-hidden md:site-flex" style="display: none;">
-			<kbd>{t(locale, 'search.ctrlKey')}</kbd><kbd>K</kbd>
-		</kbd>
+		<svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
 	</button>
 
 	<dialog style="padding:0" aria-label={t(locale, 'search.label')}>
@@ -52,27 +48,6 @@ const dataAttributes: DOMStringMap = { 'data-translations': JSON.stringify(pagef
 	</dialog>
 </site-search>
 
-{
-	/**
-	 * This is intentionally inlined to avoid briefly showing an invalid shortcut.
-	 * Purposely using the deprecated `navigator.platform` property to detect Apple devices, as the
-	 * user agent is spoofed by some browsers when opening the devtools.
-	 */
-}
-<script is:inline>
-	(() => {
-		const openBtn = document.querySelector('button[data-open-modal]');
-		const shortcut = openBtn?.querySelector('kbd');
-		if (!openBtn || !(shortcut instanceof HTMLElement)) return;
-		const platformKey = shortcut.querySelector('kbd');
-		if (platformKey && /(Mac|iPhone|iPod|iPad)/i.test(navigator.platform)) {
-			platformKey.textContent = '⌘';
-			openBtn.setAttribute('aria-keyshortcuts', 'Meta+K');
-		}
-		shortcut.style.display = '';
-	})();
-</script>
-
 <script>
   import { pagefindOptions } from '../search-config.mjs';
 
@@ -84,6 +59,7 @@ const dataAttributes: DOMStringMap = { 'data-translations': JSON.stringify(pagef
 			const closeBtn = this.querySelector<HTMLButtonElement>('button[data-close-modal]')!;
 			const dialog = this.querySelector('dialog')!;
 			const dialogFrame = this.querySelector('.dialog-frame')!;
+			if (/(Mac|iPhone|iPod|iPad)/i.test(navigator.platform)) openBtn.setAttribute('aria-keyshortcuts', 'Meta+K');
 
 			/** Close the modal if a user clicks on a link or outside of the modal. */
 			const onClick = (event: MouseEvent) => {
@@ -167,52 +143,6 @@ const dataAttributes: DOMStringMap = { 'data-translations': JSON.stringify(pagef
 		site-search {
 			display: contents;
 		}
-		button[data-open-modal] {
-			display: flex;
-			align-items: center;
-			gap: 0.5rem;
-			border: 0;
-			background-color: transparent;
-			color: var(--color-text-primary);
-			cursor: pointer;
-			height: 2.5rem;
-			font-size: var(--text-h3);
-		}
-
-		@media (min-width: 50rem) {
-			button[data-open-modal] {
-				border: 1px solid var(--color-border);
-				border-radius: 0.5rem;
-				padding-inline-start: 0.75rem;
-				padding-inline-end: 0.5rem;
-				background-color: var(--color-bg-primary);
-				color: var(--color-text-primary);
-				font-size: var(--text-caption);
-				width: 100%;
-				max-width: 22rem;
-			}
-			button[data-open-modal]:hover {
-				border-color: var(--color-text-primary);
-				color: var(--color-text-primary);
-			}
-
-			button[data-open-modal] > :last-child {
-				margin-inline-start: auto;
-			}
-		}
-
-		button > kbd {
-			border-radius: 0.25rem;
-			font-size: var(--text-caption);
-			gap: 0.25em;
-			padding-inline: 0.375rem;
-			background-color: var(--color-bg-tertiary);
-		}
-
-		kbd {
-			font-family: var(--site-font-stack);
-		}
-
 		dialog {
 			margin: 0;
 			background-color: var(--color-bg-tertiary);

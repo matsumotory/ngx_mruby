@@ -1,17 +1,13 @@
 // The project's state on the site (site/DESIGN.md, "Components and interactions"): the strip
-// of development-practice badges below the page title of /v2/ and /v2/ja/,
-// the CI line of the home pages, which shows the badge of the test workflow,
-// and the star count of the GitHub link of the header. releaseBadge below
-// draws a release badge that no page shows now: the home pages name the
-// newest stable release with a text link.
+// of development-practice badges below the page title of /v2/ and /v2/ja/.
+// releaseBadge below draws a release badge that no page shows now: the band
+// of the home pages names the newest stable release.
 //
 // The strip holds the badges of the workflows that test and check the
 // branch that the page describes (next for 3.x, master for 2.x), OpenSSF
 // Best Practices and the license. Keep the original service URLs; builds
 // must not download or pin a changing badge result. The license badge is a
-// file of the site. The release badge and the star count are made at build
-// time from data that the build has (git tags) or is given (the star count
-// that site.yml reads), so they add no other origin to the pages.
+// file of the site.
 const REPO = 'https://github.com/matsumotory/ngx_mruby';
 
 export const OPENSSF_BADGE = Object.freeze({
@@ -70,8 +66,9 @@ export function projectBadges(ref, lang) {
   ];
 }
 
-// The badge images that come from other services, for both versions.
-export const EXTERNAL_BADGE_URLS = Object.freeze([...new Set(['next', 'master'].flatMap(ref => projectBadges(ref, 'en').map(b => b.src)).filter(src => /^https:/.test(src)))]);
+// The badge images of the strip that come from other services. The strip
+// stands on the 2.x pages only, which describe master.
+export const EXTERNAL_BADGE_URLS = Object.freeze(projectBadges('master', 'en').map(b => b.src).filter(src => /^https:/.test(src)));
 
 // The browser checks before the deploy serve a local stand-in at each
 // external badge URL, so that they never wait on GitHub or bestpractices.dev.
@@ -85,8 +82,8 @@ function fixtureSvg(width, label) {
     + '<g fill="#fff" font-family="Verdana,DejaVu Sans,sans-serif" font-size="10">'
     + '<text x="6" y="14">' + label + '</text><text x="' + (width - right + 6) + '" y="14">fixture</text></g></svg>';
 }
-const sizeOf = Object.fromEntries(['next', 'master'].flatMap(ref => projectBadges(ref, 'en')).map(b => [b.src, b]));
-const FIXTURE_LABELS = { test: 'test', 'nginx-tests': 'nginx-tests', valgrind: 'valgrind-nightly', codeql: 'codeql', zizmor: 'zizmor', openssf: 'openssf best practices' };
+const sizeOf = Object.fromEntries(projectBadges('master', 'en').map(b => [b.src, b]));
+const FIXTURE_LABELS = { test: 'test', valgrind: 'valgrind-nightly', codeql: 'codeql', zizmor: 'zizmor', openssf: 'openssf best practices' };
 export const BADGE_FIXTURES = Object.freeze(Object.fromEntries(EXTERNAL_BADGE_URLS.map(src => [src, Object.freeze({
   contentType: 'image/svg+xml',
   body: fixtureSvg(sizeOf[src].width, FIXTURE_LABELS[sizeOf[src].id]),
@@ -134,33 +131,5 @@ export function releaseBadge(tag, lang) {
     // An image, as the badges of the strip are: the page's color checks
     // and tokens do not apply to the badge's own colors.
     src: `data:image/svg+xml,${encodeURIComponent(svg)}`,
-  };
-}
-
-// The star count of the GitHub link of the header and the menu. site.yml
-// reads the count from the GitHub API before the builds and passes it in
-// NGX_MRUBY_SITE_STARS, with the day of the reading (YYYY-MM-DD, UTC) in
-// NGX_MRUBY_SITE_STARS_DATE; npm run build needs no network (AGENTS.md,
-// "The site"; check-offline-build.sh checks it). Without the
-// two variables, as in a local build or when the API did not answer, the
-// link shows no count.
-export function githubStars(lang, env = process.env) {
-  const count = env.NGX_MRUBY_SITE_STARS, date = env.NGX_MRUBY_SITE_STARS_DATE;
-  if (!count && !date) return null;
-  if (!/^\d+$/.test(count ?? '') || !/^\d{4}-\d{2}-\d{2}$/.test(date ?? '')) throw new Error(`githubStars: NGX_MRUBY_SITE_STARS must be digits and NGX_MRUBY_SITE_STARS_DATE a date (YYYY-MM-DD), not "${count}" and "${date}"`);
-  const n = Number(count);
-  // At most four characters: 997, 1K, 1.2K, 12K, 123K; one decimal below
-  // 10,000 only.
-  const short = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: n < 10000 ? 1 : 0 }).format(n);
-  const exact = n.toLocaleString('en-US');
-  const [y, m, d] = date.split('-').map(Number);
-  const ja = lang === 'ja';
-  return {
-    count: n,
-    date,
-    short,
-    // Read after "GitHub", the link's own text.
-    label: ja ? `、${y}年${m}月${d}日時点のスターは${exact}件` : `, ${exact} stars on ${date}`,
-    title: ja ? `${y}年${m}月${d}日時点のスターは${exact}件` : `${exact} stars on ${date}`,
   };
 }

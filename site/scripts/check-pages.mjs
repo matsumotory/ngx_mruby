@@ -1,5 +1,5 @@
 // Check of the site ("The site" in AGENTS.md): every page has a
-// title and the last-updated date of its source.
+// title, and every page of a source of docs/ its last-updated date.
 //
 //   node scripts/check-pages.mjs [--dist DIR] [--repo DIR] [--manifest FILE]
 //
@@ -13,7 +13,8 @@
 // - <title> is "<h1> | ngx_mruby", and the h1 in <main> has text;
 // - the <time datetime> in the site footer has the date of the last
 //   commit that changed the source, which the check reads from git itself
-//   (git log -1 --format=%cs -- <source>), not from the generator.
+//   (git log -1 --format=%cs -- <source>), not from the generator; the home
+//   pages show no date (site/DESIGN.md, "The words of the home page").
 //
 // It also checks that every page of generated/pages.json was built.
 //
@@ -22,14 +23,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { elements, findElement, readHtml, textContent } from './lib/html.mjs';
-import { checkOptions, fileOfRoute, finish, homeLastCommitDate, htmlFiles, lastCommitDate, loadManifest, pageOfRoute, routeOfFile } from './lib/site.mjs';
+import { checkOptions, fileOfRoute, finish, htmlFiles, lastCommitDate, loadManifest, pageOfRoute, routeOfFile } from './lib/site.mjs';
 
 const { dist, repo, manifest } = checkOptions();
 const pages = loadManifest(manifest);
 const problems = [];
 const dates = new Map();
 const dateOf = (page) => {
-  if (!dates.has(page.source)) dates.set(page.source, page.home ? homeLastCommitDate(repo, page.source) : lastCommitDate(repo, page.source));
+  if (!dates.has(page.source)) dates.set(page.source, lastCommitDate(repo, page.source));
   return dates.get(page.source);
 };
 
@@ -60,9 +61,13 @@ for (const file of htmlFiles(dist)) {
     problems.push(`${file}: <title> is "${title}", expected "${heading} | ngx_mruby"`);
   }
 
-  const expected = dateOf(page);
   const footer = findElement(tree, (e) => e.tagName === 'footer');
   const times = footer ? elements(footer).filter((e) => e.tagName === 'time' && e.properties?.dateTime) : [];
+  if (page.home) {
+    if (times.length) problems.push(`${file}: a home page shows a last-updated date`);
+    continue;
+  }
+  const expected = dateOf(page);
   if (!expected) {
     problems.push(`${file}: no commit changed the source ${page.source}, so it has no last-updated date`);
   } else if (times.length !== 1) {
@@ -70,7 +75,7 @@ for (const file of htmlFiles(dist)) {
   } else {
     const shown = String(times[0].properties.dateTime).slice(0, 10);
     if (shown !== expected) {
-      problems.push(`${file}: last updated ${shown}, but the last commit to ${page.source}${page.home ? ' or to the files it shows' : ''} is of ${expected}`);
+      problems.push(`${file}: last updated ${shown}, but the last commit to ${page.source} is of ${expected}`);
     }
   }
 }

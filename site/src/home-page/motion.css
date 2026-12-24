@@ -1,0 +1,107 @@
+/*
+ * The motion of the three scenes and of the lines above the prompt
+ * (site/DESIGN.md, "The pictures of the home page"). It has no clock: the
+ * position of the page moves it, both ways. A browser without scroll
+ * timelines, a printed page and reduced motion show the finished pictures,
+ * and so does a window over 1350px high: the page ends there before the
+ * last pictures come far enough up to be finished (above 1393px).
+ * check-css.mjs lets no other stylesheet use a timeline, and here only
+ * transform, opacity and stroke-dashoffset.
+ */
+@media screen and (prefers-reduced-motion: no-preference) and (max-height: 1350px) {
+  @supports (animation-timeline: view()) {
+    .scene,
+    .home-agent {
+      view-timeline: --scene block;
+    }
+    :where(.scene, .gather) :where(.ring, .request, .gap, .refused, .pile path, .tokens, .thread, .answered, .arrived, .many) {
+      /* Longhands: the minifier drops the timeline beside the shorthand. */
+      animation-fill-mode: both;
+      animation-timing-function: linear;
+      animation-timeline: --scene;
+    }
+    .scene .ring {
+      animation-name: scene-clasp;
+      animation-range: cover 10% cover 24%;
+    }
+    .scene .request {
+      stroke-dasharray: 1 1;
+      animation-name: scene-draw;
+      animation-range: cover 18% cover 36%;
+    }
+    .scene .stopped {
+      animation-range: cover 28% cover 45%;
+    }
+    .scene .gap {
+      animation-name: scene-show;
+      animation-range: cover 28% cover 32%;
+    }
+    .scene .arrived {
+      animation-name: scene-show;
+      animation-range: cover 35% cover 37%;
+    }
+    .scene .refused {
+      animation-name: scene-show;
+      animation-range: cover 44% cover 46%;
+    }
+    .scene .tokens {
+      animation-name: scene-run;
+      animation-range: cover 12% cover 46%;
+    }
+    .scene :is(.thread, .answered) {
+      animation-name: scene-show;
+      animation-range: cover 12% cover 16%;
+    }
+    .scene .pile path {
+      animation-name: scene-drop;
+      animation-range: cover calc(20% + 16% * var(--row)) cover calc(24% + 16% * var(--row));
+    }
+    .scene-budget .stopped {
+      animation-range: cover 38% cover 50%;
+    }
+    .scene-budget .refused {
+      animation-range: cover 49% cover 51%;
+    }
+    .gather .many {
+      animation-name: scene-gather;
+      animation-range: cover 0% cover 34%;
+    }
+    .gather .request {
+      stroke-dasharray: 1 1;
+      animation-name: scene-draw;
+      animation-range: cover 26% cover 38%;
+    }
+  }
+}
+@keyframes scene-clasp {
+  from {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+@keyframes scene-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes scene-show {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes scene-run {
+  from {
+    stroke-dashoffset: 320;
+  }
+}
+@keyframes scene-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-40px);
+  }
+}
+@keyframes scene-gather {
+  from {
+    transform: scaleX(1.8);
+  }
+}

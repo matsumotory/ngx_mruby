@@ -259,8 +259,7 @@ function inspect(cfg) {
   if (!h1) fails.push('the page has no h1#_top');
   else if (cfg.phone) {
     const n = lines(h1).length;
-    const limit = h1.closest('.home-v3') ? 3 : 2;
-    if (n > limit) fail(h1, `the page title takes ${n} lines at ${cfg.width} px, over ${limit}`);
+    if (n > 2) fail(h1, `the page title takes ${n} lines at ${cfg.width} px, over 2`);
   }
   // The right edge at the phone width (site/DESIGN.md, "Layout")
   if (cfg.phone) {
