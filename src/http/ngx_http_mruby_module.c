@@ -782,6 +782,23 @@ static void ngx_http_mruby_exit_worker(ngx_cycle_t *cycle)
   }
 }
 
+// nginx runs the handlers of a phase from the last one of the array to the
+// first: the first one runs after those of the rewrite module and of ngx_mruby
+static ngx_int_t ngx_http_mruby_run_last(ngx_http_core_main_conf_t *cmcf, ngx_http_phases phase,
+                                         ngx_http_handler_pt handler)
+{
+  ngx_array_t *handlers = &cmcf->phases[phase].handlers;
+  ngx_http_handler_pt *h;
+
+  if (ngx_array_push(handlers) == NULL) {
+    return NGX_ERROR;
+  }
+  h = handlers->elts;
+  ngx_memmove(h + 1, h, (handlers->nelts - 1) * sizeof(ngx_http_handler_pt));
+  *h = handler;
+  return NGX_OK;
+}
+
 static ngx_int_t ngx_http_mruby_handler_init(ngx_http_core_main_conf_t *cmcf, ngx_flag_t enabled_set)
 {
   ngx_int_t i;
@@ -865,23 +882,18 @@ static ngx_int_t ngx_http_mruby_handler_init(ngx_http_core_main_conf_t *cmcf, ng
   }
 
 #if defined(NDK) && NDK
-  // nginx runs the handlers of a phase from the last one of the array to the
-  // first: the first one runs after the one of the rewrite module
-  if (enabled_set) {
-    for (i = 0; i < phases_c; i++) {
-      phase = phases[i];
-      if (phase != NGX_HTTP_SERVER_REWRITE_PHASE && phase != NGX_HTTP_REWRITE_PHASE) {
-        continue;
-      }
-      if (ngx_array_push(&cmcf->phases[phase].handlers) == NULL) {
-        return NGX_ERROR;
-      }
-      h = cmcf->phases[phase].handlers.elts;
-      ngx_memmove(h + 1, h, (cmcf->phases[phase].handlers.nelts - 1) * sizeof(ngx_http_handler_pt));
-      *h = ngx_http_mruby_set_redirect_handler;
-    }
+  if (enabled_set &&
+      (ngx_http_mruby_run_last(cmcf, NGX_HTTP_SERVER_REWRITE_PHASE, ngx_http_mruby_set_redirect_handler) != NGX_OK ||
+       ngx_http_mruby_run_last(cmcf, NGX_HTTP_REWRITE_PHASE, ngx_http_mruby_set_redirect_handler) != NGX_OK)) {
+    return NGX_ERROR;
   }
 #endif
+
+  if ((enabled_set || ngx_mrb_uses_length_variable(cmcf)) &&
+      (ngx_http_mruby_run_last(cmcf, NGX_HTTP_SERVER_REWRITE_PHASE, ngx_mrb_no_body_phase_handler) != NGX_OK ||
+       ngx_http_mruby_run_last(cmcf, NGX_HTTP_REWRITE_PHASE, ngx_mrb_no_body_phase_handler) != NGX_OK)) {
+    return NGX_ERROR;
+  }
 
   return NGX_OK;
 }
@@ -948,6 +960,10 @@ ngx_int_t ngx_mrb_run(ngx_http_request_t *r, ngx_mrb_state_t *state, ngx_mrb_cod
 {
   ngx_int_t rc;
   ngx_http_request_t *prev_r;
+
+  if (r != r->main) {
+    ngx_mrb_no_body_script_start(r, kind == NGX_HTTP_MRUBY_HANDLER_SET);
+  }
 
   prev_r = ngx_mrb_get_request();
   ngx_mrb_push_request(r);

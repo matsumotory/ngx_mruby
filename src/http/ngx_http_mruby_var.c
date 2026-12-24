@@ -28,6 +28,7 @@ static mrb_value ngx_mrb_var_get(mrb_state *mrb, mrb_value self, const char *c_n
 {
   ngx_http_variable_value_t *var;
   ngx_str_t ngx_name;
+  mrb_value value;
 
   ngx_name.len = c_len;
   ngx_name.data = (u_char *)c_name;
@@ -41,11 +42,9 @@ static mrb_value ngx_mrb_var_get(mrb_state *mrb, mrb_value self, const char *c_n
   }
 
   // return variable value wraped with mruby string
-  if (!var->not_found) {
-    return mrb_str_new(mrb, (char *)var->data, var->len);
-  } else {
-    return mrb_nil_value();
-  }
+  value = var->not_found ? mrb_nil_value() : mrb_str_new(mrb, (char *)var->data, var->len);
+  ngx_mrb_script_read(r, ngx_name.data, ngx_name.len);
+  return value;
 }
 
 static mrb_value ngx_mrb_var_to_s(mrb_state *mrb, void *userdata)
@@ -164,6 +163,8 @@ mrb_value ngx_mrb_var_set_vector(mrb_state *mrb, mrb_value self, char *k, int le
      * initialised vv->len and vv->data, not the uninitialised palloc. */
     if (v->set_handler) {
       v->set_handler(r, vv, v->data);
+    } else {
+      ngx_mrb_script_assigned(r, v->index);
     }
     // the value can be a credential for an upstream or a value of the client:
     // only the level debug has it, as for the set directive of nginx
@@ -277,6 +278,7 @@ static mrb_value ngx_mrb_var_exist(mrb_state *mrb, mrb_value self)
   ngx_http_variable_value_t *var;
   ngx_str_t ngx_name;
   ngx_uint_t key;
+  mrb_bool exists;
 
   r = ngx_mrb_get_request_or_raise(mrb);
 
@@ -288,11 +290,10 @@ static mrb_value ngx_mrb_var_exist(mrb_state *mrb, mrb_value self)
 
   key = ngx_hash_strlow(ngx_name.data, ngx_name.data, ngx_name.len);
   var = ngx_http_get_variable(r, &ngx_name, key);
-  if (var != NULL && !var->not_found) {
-    return mrb_true_value();
-  }
+  exists = var != NULL && !var->not_found;
+  ngx_mrb_script_read(r, ngx_name.data, ngx_name.len);
 
-  return mrb_false_value();
+  return mrb_bool_value(exists);
 }
 
 static mrb_value ngx_mrb_var_set_func(mrb_state *mrb, mrb_value self)
@@ -396,6 +397,8 @@ static mrb_value ngx_mrb_var_set_func(mrb_state *mrb, mrb_value self)
      * initialised vv->len and vv->data, not the uninitialised palloc. */
     if (v->set_handler) {
       v->set_handler(r, vv, v->data);
+    } else {
+      ngx_mrb_script_assigned(r, v->index);
     }
     // see ngx_mrb_var_set_vector for why the value is not in the line
     ngx_log_error(NGX_LOG_INFO, r->connection->log, 0, "%s INFO %s:%d: set variable key:%*s len:%uz", MODULE_NAME,
