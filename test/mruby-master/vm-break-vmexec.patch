@@ -1,0 +1,7 @@
+--- a/src/vm.c
++++ b/src/vm.c
+@@ -3992,3 +3992,3 @@
+             mrb_gc_arena_restore(mrb, ai);
+-            mrb->c->vmexec = FALSE;
++            /* c->vmexec stays set: AGENTS.md, "Do not". */
+             mrb->jmp = prev_jmp;
