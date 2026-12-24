@@ -233,7 +233,10 @@
   [#1055](https://github.com/matsumotory/ngx_mruby/pull/1055), which adds
   the nightly run of the suite against the `master` of mruby/mruby
   (`test/mruby-master/`, the workflow `mruby-master`) and
-  `TEST_SH_KEEP_GOING` of `test.sh`. Before it, `3ae11b94e`, the merge of
+  `TEST_SH_KEEP_GOING` of `test.sh`. Before it, `9338eec59`, the merge of
+  [#1070](https://github.com/matsumotory/ngx_mruby/pull/1070) (2026-12-24
+  09:54 JST), which reworks the site's home page. Before it, `3ae11b94e`, the
+  merge of
   [#1058](https://github.com/matsumotory/ngx_mruby/pull/1058) (2026-12-24
   07:31 JST), which runs
   nginx's own test suite (`test/nginx-tests/run.sh`) with the modules of
