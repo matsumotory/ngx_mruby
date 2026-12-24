@@ -27,6 +27,7 @@ end
   '/rewrite_redirect' => ['a rewrite handler that redirects the copy', 'rewrite got leaf,content got leaf'],
   '/rewrite_body_filter' => ['a rewrite handler whose subrequest has a body filter',
                              'rewrite got 1501 bytes that end with x!,arrived'],
+  '/set_sleep' => ['an mruby_set handler that sleeps before a "return"', 'set'],
   '/slow_main' => ['a content handler, when the request ends after its copy', 'content got leaf']
 }.each do |path, (name, copies)|
   t.assert('background sub_request', name) do
