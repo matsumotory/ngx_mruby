@@ -6,13 +6,14 @@ struct RClass *cX509ExtFactory;
 struct RClass *eX509ExtError;
 extern struct RClass *mX509;
 
-#define MakeX509ExtFactory(obj, ctx)                                                               \
-  do {                                                                                             \
-    if (!((ctx) = OPENSSL_malloc(sizeof(X509V3_CTX))))                                             \
-      mrb_raise(mrb, E_RUNTIME_ERROR, "CTX wasn't allocated!");                                    \
-    X509V3_set_ctx((ctx), NULL, NULL, NULL, NULL, 0);                                              \
-    DATA_PTR(obj) = ctx;                                                                           \
-    DATA_TYPE(obj) = &ossl_x509extfactory_type;                                                    \
+#define MakeX509ExtFactory(obj, ctx)                                                                                   \
+  do {                                                                                                                 \
+    if (!((ctx) = OPENSSL_malloc(sizeof(X509V3_CTX))))                                                                 \
+      mrb_raise(mrb, E_RUNTIME_ERROR, "CTX wasn't allocated!");                                                        \
+    X509V3_set_ctx((ctx), NULL, NULL, NULL, NULL, 0);                                                                  \
+    ossl_x509extfactory_free(mrb, DATA_PTR(obj));                                                                      \
+    DATA_PTR(obj) = ctx;                                                                                               \
+    DATA_TYPE(obj) = &ossl_x509extfactory_type;                                                                        \
   } while (0)
 #define GetX509ExtFactory(obj, ctx)                                                                \
   do {                                                                                             \
@@ -161,11 +162,13 @@ static VALUE ossl_x509extfactory_create_ext(mrb_state *mrb, VALUE self)
   X509V3_set_nconf(ctx, conf);
   ext = X509V3_EXT_nconf_nid(conf, ctx, nid, RSTRING_PTR(valstr));
   X509V3_set_ctx_nodb(ctx);
+  NCONF_free(conf);
 
   if (!ext) {
     mrb_raise(mrb, eX509ExtError, NULL);
   }
-  NCONF_free(conf);
+  /* Extension#initialize gave the object an empty one */
+  ossl_x509ext_free(mrb, DATA_PTR(obj));
   SetX509Ext(obj, ext);
   return obj;
 }
@@ -178,6 +181,7 @@ static VALUE ossl_x509ext_init(mrb_state *mrb, VALUE self)
   if (!(ext = X509_EXTENSION_new())) {
     mrb_raise(mrb, eX509ExtError, NULL);
   }
+  ossl_x509ext_free(mrb, DATA_PTR(self));
   SetX509Ext(self, ext);
   return self;
 }

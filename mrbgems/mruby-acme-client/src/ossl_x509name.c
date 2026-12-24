@@ -62,6 +62,7 @@ static mrb_value ossl_x509name_initialize(mrb_state *mrb, mrb_value self)
   if (!(name = X509_NAME_new())) {
     mrb_raise(mrb, eX509NameError, NULL);
   }
+  ossl_x509name_free(mrb, DATA_PTR(self));
   SetX509Name(self, name);
 
   argc = mrb_get_args(mrb, "|oo", &arg, &template);

@@ -84,6 +84,7 @@ static VALUE ossl_bn_initialize(mrb_state *mrb, VALUE self)
   if (!(bn = BN_new())) {
     mrb_raise(mrb, eBNError, NULL);
   }
+  ossl_bn_free(mrb, DATA_PTR(self));
   SetBN(self, bn);
 
   if (mrb_get_args(mrb, "S|i", &str, &bs) == 2) {

@@ -134,6 +134,7 @@ mrb_value ossl_pkey_alloc(mrb_state *mrb, mrb_value klass)
   if (!(pkey = EVP_PKEY_new())) {
     mrb_raise(mrb, ePKeyError, NULL);
   }
+  ossl_evp_pkey_free(mrb, DATA_PTR(klass));
   SetPKey(klass, pkey);
 
   return klass;
@@ -154,6 +155,7 @@ void Init_ossl_pkey(mrb_state *mrb)
   mPKey = mrb_define_module_under(mrb, mOSSL, "PKey");
   ePKeyError = mrb_define_class_under(mrb, mPKey, "PKeyError", eOSSLError);
   cPKey = mrb_define_class_under(mrb, mPKey, "PKey", mrb->object_class);
+  MRB_SET_INSTANCE_TT(cPKey, MRB_TT_DATA);
   mrb_define_method(mrb, cPKey, "initialize", ossl_pkey_init, MRB_ARGS_NONE());
   mrb_define_method(mrb, cPKey, "sign", mrb_ossl_pkey_sign, MRB_ARGS_REQ(2));
   Init_ossl_rsa(mrb);
