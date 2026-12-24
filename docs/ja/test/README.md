@@ -150,7 +150,7 @@ $ gh workflow run test.yml --ref claude/topic -f base=next
 
 この実行のジョブ名は`ci-ok (dry run)`で、`ci-ok`ではありません。`base`は実行する人が選ぶので、その結果は、ルールセットがコミットに求めるチェックにならないからです。同じように、`valgrind`入力のある実行のジョブ名は`ci-ok (valgrind)`です。この実行は始まった時点のブランチの先頭をビルドするので、キャンセルされると、そのコミットに失敗した`ci-ok`が残るからです。そのほかの「Run workflow」のジョブ名は`ci-ok (manual)`です。この実行はPRのマージコミットでなくブランチのheadを検査します。そのため、headに`ci-ok`として付くと、PR自身の実行が成功する前に、PRの必須チェックを満たしてしまいます。`valgrind-nightly.yml`は、ジョブの名前でなく、実行の結果を読みます。
 
-`master`、`next`、`v2.x`へのpushでは、`changes`、`files`、`ci-ok`だけが動きます。v3系を昇格するまで、`v2.x`に入るのは`master`のコミットだけで、マージのすぐ後に入ります。`master`と`next`は、PRを通してだけ変更を受け付けます。[AGENTS.md](../../../AGENTS.md)の「Review and merge」の条件2により、セッションがPRをマージできるのは、PRの実行がまだそのマージに当てはまる間だけです。baseがその後に進んだときは、PRとbaseの新しいコミットの両方が`code`か`tests`を変えたときだけ、CIを流し直します。ルールセットは`ci-ok`と1人の承認を求めますが、ブランチがbaseに追いついていることは求めません。ブランチの先頭を単独でビルドしてテストするには、`gh workflow run test.yml --ref next`のように「Run workflow」を使います。夜間のvalgrindの実行もこの形の実行で、`master`の`valgrind-nightly.yml`のスケジュールが、`master`と`next`で起動します。説明は[CIのvalgrind](#ciのvalgrind)にあります。ほかのワークフローは、それぞれの条件で動きます。`site`は`next`へのすべてのpushでデプロイします。`codeql`は、`src/`、`mrbgems/`、ワークフロー、CodeQLの設定を変える`master`と`next`へのpushを検査します。説明は[CodeQL](#codeql)にあります。`examples`と`zizmor`はPRと「Run workflow」のときに動き、pushでは動きません。`public-text`は、readyのすべてのPRと、そのタイトルか本文を編集したときに動きます。説明は[公開する文の検査](#公開する文の検査)にあります。`nginx-tests`は「Run workflow」のときにだけ動き、`master`の`nginx-tests-nightly.yml`が毎晩`next`で起動します。説明は[CIで実行するnginx-tests](#ciで実行するnginx-tests)にあります。GitHubは`master`のワークフローのファイルからしかスケジュールを動かさないので、`image-rebuilds`も`master`から、毎日03:47 UTC(日本時間12:47)と「Run workflow」で動きます。`next`にある同じファイルは、スケジュールでは動きません。このワークフローは、最新のv3系のタグと、プレリリースではない最新のv3系のタグのイメージのうち、ベースの公式nginxイメージが変わったものについて、そのタグで`images.yml`を始めます。v2系については何もしません。説明は[docs/releases/README.md](../releases/README.md#イメージの作り直し)の「イメージの作り直し」にあります。`master`の`proposals.yml`のスケジュールは、毎週月曜日に`next`のプロポーザルを報告します。説明は[プロポーザルの点検](#プロポーザルの点検)にあります。
+`master`、`next`、`v2.x`へのpushでは、`changes`、`files`、`ci-ok`だけが動きます。v3系を昇格するまで、`v2.x`に入るのは`master`のコミットだけで、マージのすぐ後に入ります。`master`と`next`は、PRを通してだけ変更を受け付けます。[AGENTS.md](../../../AGENTS.md)の「Review and merge」の条件2により、セッションがPRをマージできるのは、PRの実行がまだそのマージに当てはまる間だけです。baseがその後に進んだときは、PRとbaseの新しいコミットの両方が`code`か`tests`を変えたときだけ、CIを流し直します。ルールセットは`ci-ok`と1人の承認を求めますが、ブランチがbaseに追いついていることは求めません。ブランチの先頭を単独でビルドしてテストするには、`gh workflow run test.yml --ref next`のように「Run workflow」を使います。夜間のvalgrindの実行もこの形の実行で、`master`の`valgrind-nightly.yml`のスケジュールが、`master`と`next`で起動します。説明は[CIのvalgrind](#ciのvalgrind)にあります。ほかのワークフローは、それぞれの条件で動きます。`site`は`next`へのすべてのpushでデプロイします。`codeql`は、`src/`、`mrbgems/`、ワークフロー、CodeQLの設定を変える`master`と`next`へのpushを検査します。説明は[CodeQL](#codeql)にあります。`examples`と`zizmor`はPRと「Run workflow」のときに動き、pushでは動きません。`public-text`は、readyのすべてのPRと、そのタイトルか本文を編集したときに動きます。説明は[公開する文の検査](#公開する文の検査)にあります。`nginx-tests`は「Run workflow」のときにだけ動き、`master`の`nginx-tests-nightly.yml`が毎晩`next`で起動します。説明は[CIで実行するnginx-tests](#ciで実行するnginx-tests)にあります。`mruby-master`は自分のスケジュールと「Run workflow」で動きます。説明は[mrubyのmasterでテストする](#mrubyのmasterでテストする)にあります。GitHubは`master`のワークフローのファイルからしかスケジュールを動かさないので、`image-rebuilds`も`master`から、毎日03:47 UTC(日本時間12:47)と「Run workflow」で動きます。`next`にある同じファイルは、スケジュールでは動きません。このワークフローは、最新のv3系のタグと、プレリリースではない最新のv3系のタグのイメージのうち、ベースの公式nginxイメージが変わったものについて、そのタグで`images.yml`を始めます。v2系については何もしません。説明は[docs/releases/README.md](../releases/README.md#イメージの作り直し)の「イメージの作り直し」にあります。`master`の`proposals.yml`のスケジュールは、毎週月曜日に`next`のプロポーザルを報告します。説明は[プロポーザルの点検](#プロポーザルの点検)にあります。
 
 `build`、`soak`、`perf`、`files`がスキップされたとき、`ci-ok`がそれを成功と数えるのは、`changes`が成功し、その実行にそのジョブは要らないと判定した場合だけです。`perf`はプルリクエストでだけ動くので、`build`が`none`の実行と、プルリクエストではない実行が、これに当たります。`perf`が始まっても、比べるファイルが無いとき、つまり`perf`が`false`でラベル`perf`も無いときは、測らずに成功します。`changes`の失敗のような別の理由でスキップされたジョブがあると、`ci-ok`は失敗します。必要なジョブが成功しなかったときも失敗します。変更したファイルに対して不要なジョブをスキップしたPRは、その実行によって「Review and merge」の条件2を満たします。
 
@@ -368,6 +368,8 @@ sh test.sh
 ```
 
 `test.sh`は、`--with-debug`、`--with-http_stub_status_module`、`--with-http_ssl_module`、`--with-http_auth_request_module`、`--with-http_v2_module`、`--with-http_v3_module`、`--with-stream`を付けて、nginxをconfigureします。これらのオプションは、`test.sh`の`NGINX_DEFAULT_OPT`と`NGINX_CONFIG_OPT`にあります。http3のモジュールに要るOpenSSLは、[HTTP/2とHTTP/3](#http2とhttp3)にあります。そのため、テストの設定は、これらのモジュールのディレクティブを使えます。CIは、新しいチェックアウトで同じ`test.sh`を実行します。手元のビルドのディレクトリは、nginxを最初にconfigureしたときのオプションを保ちます。Makefileがnginxを再びconfigureするのは、`build/nginx-X.Y.Z/objs/Makefile`が無いときだけだからです。`BUILD_DYNAMIC_MODULE`のビルドでは、このファイルは`build_dynamic/...`にあります。これらのオプションを変えたら、そのファイルを消し、`ONLY_BUILD_NGX_MRUBY`を付けずに`test.sh`を1回実行してください。そうしないと、nginxは、テストの設定で「unknown directive」のエラーを出して止まります。`nginx_version`、`BUILD_DYNAMIC_MODULE`、`NDK_LINKED`のどれかを変えた後も、`ONLY_BUILD_NGX_MRUBY`を付けずに`test.sh`を1回実行してください。そのとき`test.sh`は、新しいバージョンの`build/nginx-X.Y.Z`か`build_dynamic/`という、別のビルドのディレクトリを使います。そのディレクトリにそのファイルが無ければ、そこでnginxをconfigureします。
+
+テストは、最初に失敗したテストのファイル(`test/t/ngx_mruby.rb`、次に`test/t/cases/`の各ケース)で止まります。`TEST_SH_KEEP_GOING=1`を付けると、その後ろのファイルも実行します。`test.sh`は、失敗したファイルごとに`ngx_mruby testing failed:`の行を出力し、最後にそれらをまとめて出して、1で終了します。
 
 valgrindの下でnginxを動かすには、環境変数`NGINX_RUNNER`に値を設定します。
 
@@ -833,6 +835,42 @@ nginx-testsは`ec44bc80c4bf`で、CIの`ubuntu-22.04`(x86_64)で、nginx 1.31.11
 - コードのすべてのブロックが動き、例外はありませんでした。post-readハンドラが10088回、accessハンドラが6730回、contentハンドラが2493回、ヘッダフィルタが10455回、ボディリーダーが8880回、logハンドラが10314回、streamのハンドラが997回動きました。
 - 1つのメッセージが違います。`json_set.t`で、ngx_mrubyを入れたnginxは`could not build optimal variables_hash`という警告を出し、入れないnginxは出しません。ngx_mrubyは、[mruby_output_event_filter](../../directives/README.md#mruby_output_event_filter-and-mruby_output_event_filter_code)の5つの変数`$mruby_event_*`を、すべての`http {}`ブロックに加えます。このファイルは自分の変数が多いので、合わせると、ハッシュのデフォルトの大きさに収まりません。それでもnginxはハッシュを作り、このファイルは通ります。5つのうち2つをこのファイルの設定で定義すると、ngx_mrubyを入れないnginxも同じ警告を出します。
 - まだスキップになるファイルは、`skips.txt`にあるものです。必要なものは、rootが3ファイル、nginx-testsの変数`TEST_NGINX_UNSAFE`が8、Windowsが2、新しいバージョンの`IO::Socket::SSL`が1、OpenSSL 3.5が1です。`TEST_NGINX_UNSAFE`が要るのは、プロセスやコアダンプを残すことがあるもの、時間のかかるもの、ワイルドカードのアドレスで待ち受けるもの、sanitizerの下で動かないものです。`skips.txt`には`ssl_ktls.t`もあります。このファイルは、macOSのコンテナのように、カーネルにkTLSが無いときだけスキップになります。
+
+## mrubyのmasterでテストする
+
+`sh test/mruby-master/run.sh`は、同梱の`mruby/`の代わりに[mruby/mruby](https://github.com/mruby/mruby)の`master`ブランチの先頭を使ってngx_mrubyをビルドし、テストを実行します。ngx_mrubyが動かなくなる変更や、ngx_mrubyが待っている修正を、次の`mruby/`の更新より前に知るためです。PRの検査ではなく、結果によって同梱のmrubyが変わることもありません。
+
+スクリプトは`build/mruby-master/tree`に作ったコピーで作業し、チェックアウトは変えません。
+
+- mrubyのコミットを1つ、履歴なしで取得します。ツリーが指すサブモジュール(コンパイラのPrismのソース)も取得し、コミットを出力します。
+- コミットしていない変更も含めてソースをコピーし、`mruby/`を取得したツリーに置き換えます。
+- 同梱のツリーに当てているmrubyの修正(`AGENTS.md`の「Do not」)のうち、mruby/mrubyが公開した修正は、その`master`に含まれています。上流のmrubyに無い修正(`test/mruby-master/vm-break-vmexec.patch`、`src/vm.c`)は、`mruby/`の更新のときと同じく当てます。分かっている不具合で毎晩失敗しないようにするためです。サマリーには、パッチを当てたかどうかを書きます。当たらないときはパッチなしで続けるので、そのmrubyの`mrb_vm_exec`を読みます。mrubyが独自に修正していればこのリポジトリのパッチを消し、周りのコードが動いただけなら作り直します。上流に無い修正を「Do not」に足すときは、ここにもパッチが要ります。
+- `test.sh`でビルドします。静的モジュール、`nginx_version`のnginx、`test.sh`のオプション(`-DMRB_GC_STRESS`を含む)です。`build_config.rb`はチェックアウトのものなので、このmrubyに無くなったコアのgemがあるとビルドが止まります(同じファイルの`NGX_MRUBY_CORE_GEMS`)。サードパーティのgemは`build_config.rb.lock`のコミットでビルドするので、チェックアウトのテストと違うのはmrubyだけです。rakeはコピーのlockのmrubyの節を書き直し、スクリプトはその差分を出力します。
+- `TEST_SH_KEEP_GOING=1 ONLY_BUILD_NGX_MRUBY=1 sh test.sh`で、テストを最後まで実行します([テストを実行する](#テストを実行する))。出力は`build/mruby-master/test.log`に残し、`test/mruby-master/judge.sh`で読みます。
+
+`test/mruby-master/known.txt`は、mrubyのmasterが同梱のmrubyと違う動きをするために落ちるテストの一覧です。1件ごとに、mrubyのコミット、変わった内容、次の`mruby/`の更新で決めることを書きます。つまり、次の更新で決めることの一覧です。テストの期待値は変えません。1行は、`test.sh`が出すテストのファイル名、`: `、報告がそのテストについて出力する行の順です(`test/t/cases/name.rb: Fail: title [iso]`)。一覧にあるテストが落ちても実行は失敗にせず、新しい差があるときだけ失敗にします。失敗になるのは、一覧に無いテストが落ちたとき(`summary.md`に、その行と`Expected`、`Actual`が出ます)と、出力で説明がつかないときです。テスト用のnginxが終了していたか0で終わらなかったとき、テストのファイルが報告を出さずに、またはテストの失敗とは違うステータスで終わったとき、`test.sh`が最後に出す失敗したファイルの数が、判定できた数と違うとき、テストが最後まで流れなかったときが当たります。一覧にあるのに落ちなかったテストは`summary.md`に出るだけで、失敗にはしません。その行を消します。1行は、そのファイルの同じ題名のテストすべてと、そのテスト全体を指すので、一覧にあるテストの別のアサーションが新しく落ちても分かりません。一覧を変えてログを読み直すには、ビルドせずに`sh test/mruby-master/judge.sh build/mruby-master/test.log STATUS test/mruby-master/known.txt`を実行します。`STATUS`は`build/mruby-master/test.status`の中身です。
+
+結果は`build/mruby-master/summary.md`と終了ステータスに出ます。
+
+| ステータス | 意味 |
+|---|---|
+| 0 | mrubyとngx_mrubyがビルドでき、テストが通った。または、一覧にあるテストだけが落ちた(件数は`summary.md`に出る) |
+| 1 | 一覧に無いテストが落ちた。または、テストの実行が出力で説明できない(nginxのログは`build/mruby-master/tree/build/nginx/logs`) |
+| 2 | このmrubyでは、ngx_mrubyかnginxがビルドできない |
+| 3 | mrubyがビルドできない |
+| 4 | ビルドの前に止まった(mrubyかnginxの取得、チェックアウトのコピー) |
+
+失敗の原因がチェックアウトの側の変更のこともあります。同じコミットで`sh test.sh`を実行すると区別できます。`MRUBY_REF`にはブランチ、タグ、省略しないコミットIDを指定できるので、失敗が始まるmrubyのコミットを探せます。macOSでは、チェックアウトの一番上から、Linuxのコンテナで実行します。
+
+```console
+$ docker run --rm --init -v "$PWD":/work -w /work ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y build-essential rake ruby bison git gperf wget ca-certificates curl zlib1g-dev libpcre3-dev libssl-dev python3-pip >/dev/null && sh test/mruby-master/run.sh'
+```
+
+### 夜間の実行
+
+`.github/workflows/mruby-master.yml`は、毎日20:23 UTC(日本時間05:23)と「Run workflow」のときに、`ubuntu-22.04`とディストリビューションのOpenSSLで、`next`に対してこのスクリプトを実行します。GitHubがスケジュールを動かすのは`master`のワークフローのファイルだけです。[プロポーザルの点検](#プロポーザルの点検)と同じく、どのブランチから実行してもジョブは`next`をチェックアウトします。ファイルは両方のブランチで同じで、ジョブを変えるときは両方を変えます(`gh workflow run mruby-master.yml --ref next`)。スクリプトを流すステップには、ジョブより短い時間の上限があります。実行が止まらなくなっても、ジョブのサマリーを書き、ログを保存するためです。`src/vm.c`のパッチが当たらなかったときは、実行にwarningのアノテーションが付きます。セルは1つで、sanitizerもvalgrindも使わない静的モジュールの実行です。`test.yml`の実行との違いをmrubyだけにするためです。PRでは動かず、`ci-ok`もこのジョブを必要としません。
+
+失敗すると、ジョブのサマリーにmrubyのコミットと上の表の結果が出て、errorのアノテーションでも同じ内容が出ます。アーティファクト`mruby-master`には、サマリー、テストの出力、nginxのログが入ります。このジョブは、その日のmruby/mrubyのコードを、リポジトリを読むことだけができるトークンで実行し、チェックアウトに資格情報を残さず、キャッシュも使いません。
 
 <a id="テストで使うllmのモックのupstream"></a>
 
