@@ -234,6 +234,9 @@ ENDS = {
   'status_before' => "mruby_set_code $first 'Nginx.return Nginx::HTTP_FORBIDDEN; #{SUB_REQUEST}; \"first\"';",
   'earlier_status' => "#{SET_STATUS} #{after_sub_request('"first"')}",
   'both_before' => "#{SET_STATUS} mruby_set_code $first 'Nginx.return Nginx::HTTP_FORBIDDEN; #{SUB_REQUEST}; \"first\"';",
+  # the first lets the request go to another location, where the second waits twice
+  'sleeps_twice' => "mruby_set_code $first 'Nginx::Async.sleep 10; \"first\"'; " \
+                    "mruby_set_code $second 'Nginx::Async.sleep 40; Nginx::Async.sleep 250; \"second\"';",
   'declined' => after_sub_request('Nginx.return Nginx::DECLINED'),
   'value' => after_sub_request('"first"'),
   'sleep_value' => after_sleep('"second"')
@@ -280,9 +283,10 @@ PLACES = {
   # another location answers for the status, with handlers that wait
   'error_page' => "error_page 403 500 /page; #{PROXY}/slow;",
   # try_files leads the request to another location, with and without a handler that
-  # writes text
+  # writes text, which it can take back after a wait
   'other_location' => 'try_files /none @slow;',
   'other_location_text' => 'try_files /none @slow_text;',
+  'other_location_declined' => 'try_files /none @slow_declined;',
   # the location has answered before the handler ends
   'answered' => 'return 200 "answered";',
 }.freeze
@@ -346,7 +350,8 @@ EXCHANGES = {
   'declined' => %w[upstream error_page_named error_page_replaced] + ANSWERED,
   'value' => %w[upstream other_location other_location_text request_body auth_request limit_req cache_lock
                 header_held_unbuffered earlier_error_page] + ANSWERED + ERROR_PAGES.keys + [CHECKED_COPY],
-  'sleep_value' => %w[upstream limit_req cache_lock error_page_path]
+  'sleep_value' => %w[upstream limit_req cache_lock error_page_path],
+  'sleeps_twice' => %w[other_location_declined]
 }.flat_map { |ending, places| places.map { |place| [ending, place] } }.freeze
 
 locations = EXCHANGES.map do |ending, place|
@@ -451,6 +456,11 @@ private_nginx('set_ends_request', <<~CONF) do |nginx, result|
           location = /cached { #{CACHE} }
           location @slow { rewrite ^ /slow break; #{PROXY}; }
           location @slow_text { mruby_set_code $text '#{SET_TEXT}'; rewrite ^ /slow break; #{PROXY}; }
+          location @slow_declined {
+              mruby_set_code $text '#{SET_TEXT}; #{SUB_REQUEST}; Nginx.return Nginx::DECLINED';
+              rewrite ^ /slow break;
+              #{PROXY};
+          }
           location = /next { return 200 "next"; }
           location = /after { internal; #{PROXY}/after; }
           location = /resumed { mruby_content_handler_code 'Nginx.rputs $resumed.to_i'; }

@@ -221,6 +221,8 @@ end
   ['text and Nginx::OK', 'output_and_ok', %w[upstream], '200 upstream'],
   ['text and Nginx::DECLINED of a handler after it', 'later_output_declined', %w[upstream], '200 upstream'],
   ['text and Nginx::DECLINED, and a value of another one', 'one_output_declined', %w[upstream], '200 upstream'],
+  ['a value after two sleeps, and text and Nginx::DECLINED in another location', 'sleeps_twice',
+   %w[other_location_declined], '200 upstream'],
   ['a value, when the location has answered', 'value', %w[answered answered_post_action], '200 answered'],
   ['Nginx::DECLINED, when the location has answered', 'declined', %w[answered answered_post_action], '200 answered'],
   ['Nginx::DECLINED', 'declined', %w[upstream error_page_replaced], '200 upstream'],
