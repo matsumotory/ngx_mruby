@@ -153,14 +153,16 @@ end
 
 t.assert('mruby_set ends the request', 'a post_action runs before the connection closes, except for 444') do
   # three connections: a status after a sleep in four places, Nginx::ERROR, and a
-  # status, an exception, text, a value and Nginx::DECLINED when the location has
+  # status, an exception, text, two values and Nginx::DECLINED when the location has
   # answered
-  t.assert_equal '30', r['after']
+  t.assert_equal '33', r['after']
 end
 
 [
   ['the first of two results counts', 'both', %w[upstream content_sub_request], '403 -', false],
   ['a status after one of two subrequests that end together', 'status_of_two', %w[upstream], '403 -', false],
+  ['a status after a sleep and a subrequest, when the location of auth_request has answered', 'sleep_sub_request_status',
+   %w[auth_answered], '403 -', false],
   ['Nginx.redirect with a URL', 'redirect', %w[upstream], '302 -', false],
   ['a status of 202, for which nginx has no response', 'no_output', %w[upstream], '500 -', true],
   ['text and Nginx::HTTP_OK', 'output_ok', %w[upstream], '200 refused', false],
@@ -263,6 +265,12 @@ end
   ['a value after two sleeps, and text and Nginx::DECLINED in another location', 'sleeps_twice',
    %w[other_location_declined], '200 upstream'],
   ['a value, when the location has answered', 'value', %w[answered answered_post_action], '200 answered'],
+  ['a value after a sleep and a subrequest, when an include has answered', 'sleep_sub_request_value', %w[include],
+   '200 answeredok'],
+  ['a value after a sleep and a subrequest, when the location of auth_request has answered', 'sleep_sub_request_value',
+   %w[auth_answered], '200 upstream'],
+  ['a value after a sleep and a subrequest, while a post_action runs', 'sleep_sub_request_value', %w[answered_post_action],
+   '200 answered'],
   ['a value, when an include has answered', 'sleep_value', %w[include], '200 answeredok'],
   ['a value, when an include in the page of an upstream has answered', 'sleep_value', %w[include_upstream],
    '200 answeredrest'],

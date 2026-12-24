@@ -238,6 +238,7 @@ ENDS = {
   'sleep_output' => after_sleep('Nginx.rputs "refused"'),
   'sleep_close' => after_sleep('Nginx.return 444'),
   'sleep_sub_request_status' => after_sleep('Nginx::Async::HTTP.sub_request "/fast_check"; Nginx.return Nginx::HTTP_FORBIDDEN'),
+  'sleep_sub_request_value' => after_sleep('Nginx::Async::HTTP.sub_request "/fast_check"; "second"'),
   'sleep_earlier_status' => "#{SET_STATUS} #{after_sleep('"second"')}",
   'output_status' => after_sub_request('Nginx.rputs "text"; Nginx.return Nginx::HTTP_FORBIDDEN'),
   'output_declined' => after_sub_request('Nginx.rputs "text"; Nginx.return Nginx::DECLINED'),
@@ -403,7 +404,8 @@ EXCHANGES = {
   'sleep_raise' => REFUSED + STARTED + HELD + %w[include auth_answered handler_answered],
   'sleep_output' => %w[upstream limit_req access_sleep content_sub_request] + STARTED + COPIES.keys +
                     %w[include auth_answered handler_answered],
-  'sleep_sub_request_status' => %w[include include_upstream],
+  'sleep_sub_request_status' => %w[include include_upstream auth_answered],
+  'sleep_sub_request_value' => %w[include auth_answered answered_post_action],
   'sleep_earlier_status' => %w[include],
   'status_before' => %w[upstream content_sleep error_page_named error_page_replaced],
   'earlier_status' => %w[upstream content_sleep error_page_named error_page_replaced],
