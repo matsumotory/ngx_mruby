@@ -9,7 +9,7 @@ v3系では、upstreamが受け取る各ヘッダは1行です。`proxy_set_head
 
 ## サンプル
 
-rewriteハンドラは、APIキーからテナントを決めます。locationの`proxy_set_header`には無い`X-Tenant`を設定し、テナントのホスト名を、`proxy_set_header Host`に書いた`$backend_host`に代入します。v3系の変更を示すため、`proxy_set_header`でも設定する`X-Gateway`も設定します。upstreamは、受け取った3つのヘッダの値を返します。`$http_`の変数は、同じ名前の行が複数あると、値をカンマでつなぎます。
+rewriteハンドラは、APIキーを表で引いてテナントを決めます。表に無いキーには401を返します。locationの`proxy_set_header`には無い`X-Tenant`を設定し、テナントのホスト名を、`proxy_set_header Host`に書いた`$backend_host`に代入します。v3系の変更を示すため、`proxy_set_header`でも設定する`X-Gateway`も設定します。upstreamは、受け取った3つのヘッダの値を返します。`$http_`の変数は、同じ名前の行が複数あると、値をカンマでつなぎます。
 
 ```sample
 label: development
@@ -20,10 +20,11 @@ request: test/html/guide_upstream_headers.request
 response: test/html/guide_upstream_headers.response
 ```
 
-クライアントは`X-Tenant: someone-else`を送りましたが、スクリプトが置き換えたので、upstreamはスクリプトの値だけを受け取りました。`X-Gateway`は、`proxy_set_header`の1行だけがupstreamに届きました。v2系では、スクリプトの行も届き、レスポンスには2つの値が並びます。
+クライアントは`X-Tenant: someone-else`を送りましたが、スクリプトが置き換えたので、upstreamはスクリプトの値だけを受け取りました。`X-Gateway`は、`proxy_set_header`の1行だけがupstreamに届きました。v2系では、スクリプトの行も届き、レスポンスには2つの値が並びます。テストケースは、表に無いキーも送り、401を期待します。
 
 ## 気を<wbr>つけること
 
+- upstreamは`X-Tenant`を信頼します。その値は、サンプルのようにキーの表から取ってください。キーの先頭の文字のような形から決めると、どのクライアントでも好きなテナントを名乗れます。
 - リクエストを変えるのは、post_read、server rewrite、rewrite、access、contentの各ハンドラと`mruby_set`にします。v3.0.0からは、変更が効かないlogハンドラや出力のフィルタでリクエストを変えると、メソッドとハンドラの名前を挙げた`RuntimeError`になります。v2系では無視されました。各メソッドを使えるハンドラは、[英語のリファレンスにある、メソッドを使えるハンドラの一覧](../../class_and_method/README.md#where-the-methods-work)にあります。
 - `Host`のように、nginxが名前を知っていて自分で処理するリクエストヘッダがあります。nginxは、そうしたヘッダから`$host`を設定したり、サーバーを選んだりします。スクリプトが設定したヘッダには、この処理は動きません。
 - スクリプトから見えるほかの変更は、[v2系からの移行](../migration/README.md#スクリプト)にあります。

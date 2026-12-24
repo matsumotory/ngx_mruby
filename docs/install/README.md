@@ -8,7 +8,7 @@ stable release. For a released v2 build, use the
 Record the source revision and build configuration before comparing results.
 To try the development source in Docker first, see
 [the start example](../../examples/start/README.md).
-Read the [release notes](../releases/README.md) before upgrading an existing installation.
+Read the [release notes](../releases/README.md) and [Upgrading](#upgrading) before upgrading an existing installation.
 To run a v3 release on the official nginx image without building it, see
 [Installing the image](#installing-the-image).
 
@@ -59,6 +59,8 @@ curl http://127.0.0.1:8080/hello
 docker rm -f ngx-mruby
 ```
 
+To upgrade, start a new container from the tag of the new release.
+
 To add ngx_mruby to an image of your own that is built on the official
 image, copy the modules from the ngx_mruby image of the same nginx version
 and libc, and load them in the main context of the configuration:
@@ -85,11 +87,23 @@ mruby, Prism, NDK, the third-party mrbgems, Onigmo, hiredis and others, with
 their repositories, and their commits or versions where they are known) and
 holds their license files. Each image has a provenance attestation, which
 names the workflow run, the commit of the release and this repository, and
-an SPDX SBOM. To check them with the GitHub CLI:
+an SPDX SBOM. To check the provenance with the GitHub CLI, signed in with
+`gh auth login`:
 
 ```sh
 gh attestation verify oci://ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.4-nginx1.31.11 \
   -R matsumotory/ngx_mruby --source-ref refs/tags/v3.0.0-rc.4
+```
+
+The SBOM belongs to the image of one architecture, so take the digest of that
+image from the tag, here for `arm64`:
+
+```sh
+digest=$(docker buildx imagetools inspect ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.4-nginx1.31.11 \
+  --format '{{range .Manifest.Manifests}}{{if eq .Platform.Architecture "arm64"}}{{.Digest}}{{end}}{{end}}')
+gh attestation verify "oci://ghcr.io/matsumotory/ngx_mruby@$digest" \
+  -R matsumotory/ngx_mruby --source-ref refs/tags/v3.0.0-rc.4 \
+  --predicate-type https://spdx.dev/Document/v2.3
 ```
 
 `dist/Dockerfile` builds the images, and
@@ -164,12 +178,15 @@ of `build_config.rb.lock` and the hiredis that mruby-redis builds, so the
 build of the tarball downloads nothing from GitHub. `bundled_sources.json`
 at its top lists them, and the sources of other projects inside the tree,
 with their repositories and licenses, and their commits or versions where
-they are known. Check the tarball before you build it:
+they are known. Check before you build it that the workflow `tarball.yml`
+made it on `next` from the commit of the tag:
 
 ```sh
 gh release download v3.0.0-rc.4 -R matsumotory/ngx_mruby -p 'ngx_mruby-*.tar.gz'
+commit=$(git ls-remote https://github.com/matsumotory/ngx_mruby refs/tags/v3.0.0-rc.4 | cut -f 1)
 gh attestation verify ngx_mruby-3.0.0-rc.4.tar.gz -R matsumotory/ngx_mruby \
-  --signer-workflow matsumotory/ngx_mruby/.github/workflows/tarball.yml
+  --signer-workflow matsumotory/ngx_mruby/.github/workflows/tarball.yml \
+  --source-ref refs/heads/next --source-digest "$commit"
 tar -xzf ngx_mruby-3.0.0-rc.4.tar.gz && cd ngx_mruby-3.0.0-rc.4
 ```
 
@@ -662,6 +679,44 @@ For the full module integration suite, sanitizers and supported test nginx
 versions, see [Testing](../test/README.md). This walkthrough verifies a
 small HTTP example; it does not certify custom modules, TLS, stream,
 performance or a production rollout.
+
+## Upgrading
+
+`nginx -s reload` does not start a new ngx_mruby: the master process keeps the
+nginx binary and the dynamic module that it started with, and its new workers
+run the same code. Stop nginx and start it again:
+
+1. Build the new release and put its files in place. `make install` renames
+   the old binary and module to `*.old` first. When you copy a module
+   yourself, give it another name and rename it with `mv`. Do not copy it over
+   the old file: that changes the code of the running workers, and they crash.
+
+   ```sh
+   cp ngx_http_mruby_module.so /path/to/modules/ngx_http_mruby_module.so.new
+   mv /path/to/modules/ngx_http_mruby_module.so.new /path/to/modules/ngx_http_mruby_module.so
+   nginx -t
+   ```
+
+2. Stop nginx and start it. To replace the running process without closing
+   the listening sockets, follow nginx's
+   [Upgrading Executable on the Fly](https://nginx.org/en/docs/control.html#upgrade)
+   instead. It needs an nginx that was started with its absolute path; check
+   that the new master process runs before you stop the old one.
+3. Read the version that runs from a location such as this one. `nginx -t`
+   does not show it, because it loads the new files in a process of its own.
+
+   ```nginx
+   location = /ngx_mruby_version {
+       allow 127.0.0.1;
+       deny all;
+       mruby_content_handler_code 'Nginx.rputs Nginx.module_version';
+   }
+   ```
+
+   v3.0.0 and every pre-release of it answer `3.0.0`. After an upgrade from
+   one of them to another, check instead that the master process started
+   after you put the files in place
+   (`ps -o lstart= -p <pid of the master process>`).
 
 ## Playing with an example Docker image
 

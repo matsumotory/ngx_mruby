@@ -23,10 +23,11 @@ dictionary holds it ([below](#count-a-daily-limit-across-workers)).
 
 ## The sample
 
-The script returns the API key of the header `X-API-Key`, or the client
-address for a request without one, so that no request has an empty key:
-`limit_req` does not count a request whose key is empty. The zone allows
-one request per minute and key. `limit_req_status 429` and
+The script looks the API key of the header `X-API-Key` up in a table and
+returns the client of the key. For a request without a listed key it returns
+the client address, so that no request has an empty key: `limit_req` does not
+count a request whose key is empty. The zone allows one request per minute
+and key. `limit_req_status 429` and
 `error_page 429 @limited` give the rejected request the status 429 and a
 JSON body.
 
@@ -40,9 +41,14 @@ response: test/html/guide_rate_limit.response
 
 The case sends the request twice. The first answers 200 with the body
 `accepted`; the second, within the same minute, gets the response above.
+It then sends three requests, each with another made-up key: they share the
+limit of the address, so only the first answers 200.
 
 ## What to keep in mind
 
+- Do not count by a value that nothing has checked. If the script returned
+  the header as it came, a client that sends a new made-up key with each
+  request would never reach a limit.
 - `mruby_set` runs in the rewrite phase, and `limit_req` in the preaccess
   phase after it ([Request phases](../concepts/request-phases.md)), so
   the variable has its value when nginx counts the request.

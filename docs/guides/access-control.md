@@ -22,14 +22,22 @@ response: test/html/guide_access.response
 ```
 
 The case also sends `GET /open/report` and expects 200 with the body
-`welcome`.
+`welcome`, and 500 while the file of the list is missing.
 
 ## What to keep in mind
 
+- When nginx cannot read the list, `File.read` raises, the request gets 500
+  and `error.log` names the file. A script that skipped a missing file would
+  let every listed client in. To change the list, write a new file and
+  rename it over the old one with `mv`, so that no request finds the file
+  missing or half written.
 - The script reads the list file for every request, which blocks the
   worker while the disk answers. To read it once per worker, load the list
   in `mruby_init_worker_code` into a constant, and reload nginx after a
   change of the file ([What a worker keeps between requests](../concepts/lifetimes.md#what-a-worker-keeps-between-requests)).
+  Make sure before the reload that the workers can read the file: an
+  exception in that code ends the worker for good, and `nginx -t` does not
+  find it ([`mruby_init_worker`](../directives/README.md#mruby_init_worker-and-mruby_init_worker_code)).
 - `r.var.remote_addr` is the address of the TCP peer. Behind a load
   balancer, that is the load balancer, unless nginx's realip module sets
   it from a header that the load balancer sends.

@@ -23,8 +23,9 @@ The access handler of `/documents/` asks the introspection endpoint of an
 authorization server ([RFC 7662](https://www.rfc-editor.org/rfc/rfc7662))
 about the Bearer token of each request: a `POST` of a form with the token,
 and with the credentials of the gateway in `Authorization`. When the token
-is active, the request goes on to the API with the subject of the token in
-`X-Subject`, and without the token.
+is active, names the API in `aud` and has the scope `documents`, the request
+goes on to the API with the subject of the token in `X-Subject`, and without
+the token.
 
 ```sample
 label: development
@@ -44,7 +45,9 @@ checks, on the same configuration:
 
 - A request without a Bearer token gets 401 with
   `WWW-Authenticate: Bearer realm="documents"`, and a token that is not
-  active the same with `error="invalid_token"`.
+  active, or whose `aud` does not name the API, the same with
+  `error="invalid_token"`. A token without the scope gets 403 with
+  `error="insufficient_scope"`.
 - A token with `&`, `=` and `+` reaches the authorization server escaped, as
   one field of the form.
 - When the authorization server refuses the credentials of the gateway, or
@@ -61,6 +64,12 @@ checks, on the same configuration:
   or does not answer in time gives 502 or 504 and an empty body, not an
   exception. Decide what the client gets then; the sample lets no request
   pass.
+- Check for whom the token is, not only that it is active. An authorization
+  server issues tokens for many services, and `active` alone lets a token of
+  another one in. Leave the comparison of `aud` out only when the
+  authorization server returns no `aud` and is configured to answer
+  `"active": false` for a token that is not for your service
+  ([RFC 7662, section 4](https://www.rfc-editor.org/rfc/rfc7662#section-4)).
 - Check a value of the answer before a header of the next request carries it.
   `proxy_set_header` writes the value of a variable as it is, so a control
   character in `sub` could end the `X-Subject` line, and an empty `sub` would

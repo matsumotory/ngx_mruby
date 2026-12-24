@@ -18,5 +18,6 @@ else
   dict.set "form", form
   subject = dict.get("subject #{fields["token"]}")
   r.content_type = "application/json"
-  Nginx.rputs dict.get("answer #{fields["token"]}") || JSON.generate(subject ? { "active" => true, "sub" => subject } : { "active" => false })
+  active = { "active" => true, "sub" => subject, "aud" => "https://api.example.com/documents", "scope" => "documents" }
+  Nginx.rputs dict.get("answer #{fields["token"]}") || JSON.generate(subject ? active : { "active" => false })
 end

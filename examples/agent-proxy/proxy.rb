@@ -6,8 +6,8 @@ module AgentProxy
   # The error types of the statuses that the proxy answers itself, in the
   # error format of the Messages API and of the Responses API.
   MESSAGES_ERROR_TYPES = { 400 => 'invalid_request_error', 401 => 'authentication_error', 403 => 'permission_error',
-                           404 => 'not_found_error', 429 => 'rate_limit_error', 500 => 'api_error',
-                           529 => 'overloaded_error' }
+                           404 => 'not_found_error', 405 => 'invalid_request_error', 429 => 'rate_limit_error',
+                           500 => 'api_error', 529 => 'overloaded_error' }
   RESPONSES_ERROR_TYPES = { 429 => 'rate_limit_error', 500 => 'server_error', 529 => 'server_error' }
 
   module_function
@@ -35,8 +35,8 @@ module AgentProxy
   end
 
   # The access handler of /v1/messages and /v1/responses: the key, the
-  # model of the body and the budgets of the key decide whether the request
-  # goes on to the provider of its model.
+  # method, the model of the body and the budgets of the key decide whether
+  # the request goes on to the provider of its model.
   def admit(r)
     return reject(r, 400, 'the WebSocket transport is not supported') unless r.headers_in['Upgrade'].to_s.empty?
 
@@ -48,6 +48,10 @@ module AgentProxy
     store[:credentials] = client['credentials']
     v = Nginx::Var.new
     v.agent_client = client['id']
+    unless r.method == 'POST'
+      r.headers_out['allow'] = 'POST'
+      return reject(r, 405, 'the method must be POST')
+    end
     model = begin
       r.body_json('model', reject_case_variants: true)
     rescue Nginx::JSONError

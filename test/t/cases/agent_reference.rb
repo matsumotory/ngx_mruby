@@ -89,6 +89,26 @@ t.assert('agent reference', 'a 529 of provider a sends the request, its body of 
                  reference_log('fallback')
 end
 
+t.assert('agent reference', 'the provider gets the path that the proxy checked, not the one that the client wrote') do
+  t.assert_equal 'true', reference('path_messages_same')
+  # 256 bytes: 64 input tokens; 2 events; 64 * 1 + 2 * 5
+  t.assert_equal reference_line('path_messages', 'team', 'mock-claude-small', 'a', 200, '200', '64', '2', '74'),
+                 reference_log('path_messages')
+  t.assert_equal 'true', reference('path_responses_same')
+  t.assert_equal '/v1/responses?a=%2F..', reference('path_responses_uri')
+end
+
+t.assert('agent reference', 'another method than POST gets 405 and does not reach the provider') do
+  t.assert_equal '405|{"type":"error","error":{"type":"invalid_request_error","message":"the method must be POST"}}',
+                 reference('delete_messages')
+  t.assert_equal '405|{"error":{"message":"the method must be POST","type":"invalid_request_error","param":null,"code":null}}',
+                 reference('get_responses')
+  %w[delete_messages get_responses].each do |id|
+    t.assert_equal 'allow:POST,content-type:application/json', reference("#{id}_headers")
+    t.assert_equal reference_line(id, 'team', '-', '-', 405, ''), reference_log(id)
+  end
+end
+
 t.assert('agent reference', 'another error of the provider reaches the client unchanged') do
   t.assert_equal '429|{"type":"error","error":{"type":"rate_limit_error","message":"mock: status 429"}}',
                  reference('provider_429')
@@ -187,7 +207,7 @@ t.assert('agent reference', 'the budget of a key counts the requests of both API
 end
 
 t.assert('agent reference', 'the access log has one line for each request') do
-  t.assert_equal (25 + reference('over_budget_requests').to_i).to_s, reference('log_lines')
+  t.assert_equal (29 + reference('over_budget_requests').to_i).to_s, reference('log_lines')
 end
 
 t.assert('agent reference', 'a stream that the client leaves before its usage is charged by the events that passed') do

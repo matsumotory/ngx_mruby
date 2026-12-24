@@ -1194,9 +1194,9 @@ replace browser, layout or interaction evidence.
 
 `site/` (on `next`) builds the ngx.mruby.org site from `docs/` with Astro
 and its own components (`site/README.md`). It needs git with the whole
-history and Node.js at the version in `site/.node-version` (22.23.3), with
+history and Node.js at the version in `site/.node-version` (22.24.0), with
 its npm. The archived site proposal says "Node 22.12 or later"; the packages of
-`site/package-lock.json` need 22.22.0 or later. Install Node.js for your
+`site/package-lock.json` need 22.23.4 or later. Install Node.js for your
 user (nvm, fnm, volta, or the archive from nodejs.org), not system-wide.
 
 ```sh
@@ -1648,9 +1648,17 @@ npm run preview           # serves dist/ at http://localhost:4321/
   dispatch started. A change to `site/` that breaks `/v2/` fails
   `npm run check:ci`, which builds `/v2/` from `origin/master`, and
   `site.yml` on the push to `next`, before it deploys.
-- `site/package.json` and `site/package-lock.json` pin exact versions:
-  change them with `npm install --save-exact <package>@<version>` and
-  commit both. Nothing that the build generates is committed:
+- `site/package.json` and `site/package-lock.json` pin exact versions.
+  Change them with `npm install --save-exact <package>@<version>`, or with
+  `npm update <package>` for a package that is only in the lock. Add
+  `--before=<the date seven days ago>` to both, so that a release that is
+  compromised or withdrawn soon after its publication is not picked up; a
+  security fix does not have to wait. Then run `npm audit`, and commit both
+  files: the alerts of GitHub read only the default branch, which has no
+  `site/`. `overrides` in `package.json` gives svgo 4.1.0, which Astro
+  uses, the fixed css-select and css-what. Remove it when the lock has a
+  release of svgo that asks for them itself.
+  Nothing that the build generates is committed:
   `site/.gitignore` ignores it, and `test/forbidden_paths.txt` fails a
   forced add of `site/dist/`, `site/build-screenshots/`,
   `site/generated/` or `site/.astro/`.

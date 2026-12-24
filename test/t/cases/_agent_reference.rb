@@ -63,21 +63,25 @@ def example_http(prefix)
   inner
 end
 
-HEADERS = %w[x-mock-port x-mock-x-api-key x-mock-authorization x-front-sni x-front-host retry-after content-type
+HEADERS = %w[x-mock-port x-mock-x-api-key x-mock-authorization x-front-sni x-front-host allow retry-after content-type
              x-mock-content-encoding content-encoding].freeze
 
 # The pid of the worker that answered (see example_changes).
 WORKER = 'x-worker'
 
-# One request on a connection of its own: [status, headers, body].
+# The request line's path that the TLS front of providers b and c got.
+FRONT_URI = 'x-front-uri'
+
+# One request on a connection of its own: [status, headers, body, the pid of
+# the worker, the path that the TLS front got].
 def reference_request(port, method, path, headers, body = nil)
   Net::HTTP.start('127.0.0.1', port, open_timeout: LIMIT, read_timeout: LIMIT) do |http|
-    request = method == 'GET' ? Net::HTTP::Get.new(path) : Net::HTTP::Post.new(path)
+    request = { 'GET' => Net::HTTP::Get, 'POST' => Net::HTTP::Post, 'DELETE' => Net::HTTP::Delete }.fetch(method).new(path)
     headers.each { |name, value| request[name] = value }
     request.body = body if body
     response = http.request(request)
     [response.code, HEADERS.filter_map { |h| "#{h}:#{response[h]}" if response[h] }.join(','), response.body.to_s,
-     response[WORKER]]
+     response[WORKER], response[FRONT_URI]]
   end
 end
 
@@ -139,9 +143,10 @@ def run_agent_reference(nginx)
   # expected, also whether the body is that text.
   send = lambda do |key, path, headers, body = nil, expected: nil, method: 'POST'|
     ids << key
-    status, seen, answer, worker = reference_request(port, method, path, headers.merge('x-request-id' => key), body)
+    status, seen, answer, worker, uri = reference_request(port, method, path, headers.merge('x-request-id' => key), body)
     out key, "#{status}|#{answer[0, 600]}"
     out "#{key}_headers", seen
+    out "#{key}_uri", uri if uri
     out "#{key}_same", answer == expected unless expected.nil?
     worker
   end
@@ -195,7 +200,17 @@ def run_agent_reference(nginx)
   status, = reference_request(port, 'GET', '/v1/models', team)
   out 'generated_id', status
 
+  # paths that nginx normalizes to the path of the API: the mock and the
+  # front get the path that the proxy checked, with the query
+  body = MockLLM.request_body(256, model: 'mock-claude-small', stream: true)
+  send.call('path_messages', '/v1/files/file_1/../../messages?beta=true', team.merge('x-mock-events' => '2'), body,
+            expected: MockLLM.stream_body(body, events: 2))
+  body = MockLLM.request_body(256, model: 'mock-gpt', stream: true, api: :responses)
+  send.call('path_responses', '/v1/organizations%2F..%2Fresponses?a=%2F..', bearer.merge('x-mock-events' => '2'), body,
+            expected: MockLLM.stream_body(body, api: :responses, events: 2))
+
   # what the proxy answers itself
+  body = MockLLM.request_body(2048, model: 'mock-claude-large', stream: true)
   send.call('no_key', '/v1/messages', {}, body)
   send.call('no_key_responses', '/v1/responses', {}, body)
   send.call('other_api', '/v1/messages', team, MockLLM.request_body(256, model: 'mock-gpt'))
@@ -206,6 +221,8 @@ def run_agent_reference(nginx)
   send.call('duplicate_model', '/v1/messages', team, '{"model":"mock-claude-small","model":"mock-claude-large"}')
   send.call('websocket', '/v1/responses', bearer.merge('upgrade' => 'websocket'), body)
   send.call('other_path', '/v1/complete', team, body)
+  send.call('delete_messages', '/v1/messages', team, body, method: 'DELETE')
+  send.call('get_responses', '/v1/responses', team, method: 'GET')
 
   # the budget of trial is 200 tokens: the first stream uses it up, and
   # both workers then answer 429. The requests over the budget go in rounds

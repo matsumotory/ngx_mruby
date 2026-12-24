@@ -172,10 +172,10 @@ x-mock-authorization: Bearer local-upstream-b-trial
 ## Requests that the proxy answers itself
 
 A request without a known key gets 401, a model that the key may not use,
-or that is not on the path of its API, gets 403, and a body that is not JSON
-with one `model` gets 400. The proxy writes these errors in the format of
-the API of the path, so that the client shows the message; errors of the
-providers reach the client unchanged.
+or that is not on the path of its API, gets 403, a method other than `POST`
+gets 405, and a body that is not JSON with one `model` gets 400. The proxy
+writes these errors in the format of the API of the path, so that the client
+shows the message; errors of the providers reach the client unchanged.
 
 ```console
 $ curl -sS localhost:8080/v1/messages --data-binary @message.json -w '\n%{http_code}\n'
@@ -493,6 +493,9 @@ http {
         mruby_upstream_first_byte_timeout 60s;
         proxy_read_timeout 600s;
 
+        # $uri in the proxy_pass lines below is the path that nginx matched
+        # and proxy.rb checked. Without it, the provider would get the path
+        # as the client wrote it, such as /v1/files/../messages.
         location = /v1/messages {
             mruby_enable_read_request_body on;
             mruby_access_handler_code 'AgentProxy.admit(Nginx::Request.new)';
@@ -501,18 +504,18 @@ http {
             # provider reaches the client with its body.
             proxy_intercept_errors on;
             error_page 529 = @fallback;
-            proxy_pass $agent_upstream;
+            proxy_pass $agent_upstream$uri$is_args$args;
         }
 
         location = /v1/responses {
             mruby_enable_read_request_body on;
             mruby_access_handler_code 'AgentProxy.admit(Nginx::Request.new)';
-            proxy_pass $agent_upstream;
+            proxy_pass $agent_upstream$uri$is_args$args;
         }
 
         location @fallback {
             mruby_access_handler_code 'AgentProxy.fall_back(Nginx::Request.new)';
-            proxy_pass $agent_upstream;
+            proxy_pass $agent_upstream$uri$is_args$args;
         }
 
         location = /v1/models {
@@ -538,8 +541,8 @@ module AgentProxy
   # The error types of the statuses that the proxy answers itself, in the
   # error format of the Messages API and of the Responses API.
   MESSAGES_ERROR_TYPES = { 400 => 'invalid_request_error', 401 => 'authentication_error', 403 => 'permission_error',
-                           404 => 'not_found_error', 429 => 'rate_limit_error', 500 => 'api_error',
-                           529 => 'overloaded_error' }
+                           404 => 'not_found_error', 405 => 'invalid_request_error', 429 => 'rate_limit_error',
+                           500 => 'api_error', 529 => 'overloaded_error' }
   RESPONSES_ERROR_TYPES = { 429 => 'rate_limit_error', 500 => 'server_error', 529 => 'server_error' }
 
   module_function
@@ -567,8 +570,8 @@ module AgentProxy
   end
 
   # The access handler of /v1/messages and /v1/responses: the key, the
-  # model of the body and the budgets of the key decide whether the request
-  # goes on to the provider of its model.
+  # method, the model of the body and the budgets of the key decide whether
+  # the request goes on to the provider of its model.
   def admit(r)
     return reject(r, 400, 'the WebSocket transport is not supported') unless r.headers_in['Upgrade'].to_s.empty?
 
@@ -580,6 +583,10 @@ module AgentProxy
     store[:credentials] = client['credentials']
     v = Nginx::Var.new
     v.agent_client = client['id']
+    unless r.method == 'POST'
+      r.headers_out['allow'] = 'POST'
+      return reject(r, 405, 'the method must be POST')
+    end
     model = begin
       r.body_json('model', reject_case_variants: true)
     rescue Nginx::JSONError

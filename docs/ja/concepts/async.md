@@ -32,6 +32,17 @@ resume: nginxが<wbr>ハンドラを<wbr>もう一度<wbr>呼び、<wbr>ハン�
 - コードが待つ間にクライアントが接続を閉じても、コードは先へ進みます。nginxは、ハンドラが動く間はHTTP/1.xのリクエストのクライアントから読まず、コードが待つ間はstreamのセッションのクライアントからも読みません。閉じたことは、レスポンスを書くときか、コードの再開の後に分かります。待つ間にnginxがリクエストかセッションを終えると、ファイバーは再開しません。シャットダウン中のワーカーで`worker_shutdown_timeout`が切れたときがその例で、待ちの後のコードは`ensure`節も含めて動きません。リロードでは、古いワーカーが処理中の待ちを最後まで進めてから終わります。
 - mruby-sleepの`sleep`、mruby-socketのソケット、ファイル、シェルのコマンド、Redisの呼び出しで待つコードは、その間ワーカーをブロックします。詳しくは[信頼境界](../../security/trust-boundary.md)にあります。
 
+## 待つ<wbr>リクエストの<wbr>数を<wbr>制限する
+
+nginxは、`limit_conn`と`limit_req`をpreaccessフェーズで適用します。preaccessフェーズは、rewriteフェーズの後、accessフェーズの前です。そのため、待つリクエストへの効き方は、どのハンドラで待つかで変わります。
+
+| 待つハンドラ | `limit_conn` | `limit_req` |
+|---|---|---|
+| `mruby_set`、post-read、server rewrite、rewrite | 待つ間のリクエストを数えません | 待った後にリクエストを拒否します |
+| access、content | 待つ間のリクエストを数えます | ハンドラが動く前にリクエストを拒否します |
+
+待つリクエストの数をクライアントが決められるときは、accessハンドラかcontentハンドラで待ち、そのlocationに`limit_conn`を設定してください。nginxは、待つリクエストと、それが使う`worker_connections`の1つを、待ちが終わるまで保ちます。クライアントが接続を閉じても同じです。`limit_conn`も、待ちが終わるまでそのリクエストを数えます。rewriteハンドラで待つときに`http2_max_concurrent_streams`と`http3_max_concurrent_streams`が制限するのは、1つの接続のリクエストの数だけです。
+
 リファレンスの[Nginx::Async](../../class_and_method/README.md#nginxasync-class)に、両方のメソッドの説明があります。ngx_mrubyがハンドラのファイバーをどう保ち、再開し、取り消すかは、開発者向けの[ハンドラが待つ仕組み](../DEVELOPMENT.md#ハンドラが待つ仕組み)に書いてあります。
 
 関連する制約の資料：
