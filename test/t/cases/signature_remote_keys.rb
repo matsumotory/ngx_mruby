@@ -424,9 +424,11 @@ t.assert('remote keys: canceled requests', 'a client that goes on canceling requ
   remote_empty_cache
   names.each { |name| remote_answer(name, 'body' => new, 'headers' => no_store, 'delay' => 300) }
   remote_older(names[0], 700)
+  before = names.map { |name| remote_fetches(name) }
 
   # Each request is canceled about 0.1 seconds after it is sent, and a fetch
   # takes 0.3. No other request can fetch.
+  started = Time.now
   stop = false
   canceling = Thread.new do
     until stop
@@ -444,12 +446,14 @@ t.assert('remote keys: canceled requests', 'a client that goes on canceling requ
       client.close
     end
   end
-  t.assert_true remote_wait { names.all? { |name| remote_fetches(name) > (name == names[0] ? 1 : 0) } }
-  started = Time.now
   t.assert_true remote_wait { names.all? { |name| remote_get("/_entries/#{name}", 'X-Text' => '1') == "200 #{new}" } }
-  # The entry of the first fetch ends after 5 seconds. The rest is for a machine
-  # under load.
-  t.assert_true Time.now - started < 15, "it took #{Time.now - started} seconds"
+  # The entry of a fetch that was canceled ends after 5 seconds, so the key server
+  # gets at most one request in each 5 seconds, and not one for each canceled
+  # request. The time until the sets are there depends on the load of the machine,
+  # so there is no check of it but the limit of remote_wait.
+  fetches = names.zip(before).map { |name, count| remote_fetches(name) - count }
+  seconds = Time.now - started
+  t.assert_true fetches.all? { |count| count.between?(1, 1 + seconds / 5) }, "#{fetches} fetches in #{seconds} seconds"
   stop = true
   canceling.join
   t.assert_equal UNKNOWN, remote_verify(names[0], TOKEN1)
