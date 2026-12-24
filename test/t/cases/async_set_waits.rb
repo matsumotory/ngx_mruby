@@ -1,6 +1,7 @@
 # The end of an mruby_set handler that waited in Nginx::Async moves the request
 # on only when nginx waits for that handler: a handler of a later phase that
-# waits goes on waiting, runs its code once, and decides about the request.
+# waits goes on waiting, runs its code once, and decides about the request and
+# about its own output.
 # Config: test/conf/conf.d/128-async-set-waits.conf (ports 18332 and 18333).
 
 t = SimpleTest.new "ngx_mruby test: mruby_set handlers that wait beside other handlers"
@@ -47,6 +48,35 @@ t.assert('async set waits', 'mruby_set that ends with a value after a sleep and 
     async_set_waits_counts
     t.assert_equal ['EOF', '', ''], async_set_waits_get(path), path
     t.assert_equal '1 0 0 status=', async_set_waits_counts, path
+  end
+end
+
+[
+  ['the subrequest of mruby_set ends', 'sub_request'],
+  ['mruby_set declines after its subrequest', 'declined'],
+  ['the second of two mruby_set handlers ends its sleep', 'two_sleeps'],
+  ['the subrequest of mruby_set ends before its own', 'content_sub_request']
+].each do |name, path|
+  t.assert('async set waits', "a content handler goes on with its output when #{name}") do
+    status, raw = tcp_client(18332, "GET /output/#{path} HTTP/1.0\r\nHost: localhost\r\n\r\n")
+    head, body = raw.to_s.split("\r\n\r\n", 2)
+    t.assert_equal ['EOF', 'one two'], [status, body]
+    t.assert_equal true, head.to_s.include?("\r\nContent-Length: 7"), head
+  end
+end
+
+t.assert('async set waits', 'the output of an access handler is the response when mruby_set declines') do
+  async_set_waits_counts
+  t.assert_equal ['EOF', 'HTTP/1.1 200 OK', 'access'], async_set_waits_get('/output/access')
+  t.assert_equal '0 0 0 status=', async_set_waits_counts
+end
+
+%w[refused_sub_request refused_two_sleeps].each do |path|
+  t.assert('async set waits', "an access handler refuses the request after a part of its output, #{path}") do
+    async_set_waits_counts
+    status, line, body = async_set_waits_get("/output/#{path}")
+    t.assert_equal ['EOF', 'HTTP/1.1 403 Forbidden', false], [status, line, body.include?('one')]
+    t.assert_equal '0 0 0 status=', async_set_waits_counts
   end
 end
 
