@@ -92,11 +92,9 @@ typedef struct ngx_http_mruby_main_conf_t {
   // the variables whose values nginx takes from the request headers
   // (ngx_mrb_header_variables_init)
   ngx_array_t header_variables;
-  // those of them for the length and the framing of the body
-  // ($content_length, $http_content_length and $http_transfer_encoding), by
-  // their index in r->variables
-  ngx_uint_t length_variables[3];
-  ngx_uint_t length_variables_n;
+  // the index in r->variables of the values that come from the length of the
+  // body, or NGX_ERROR (ngx_mrb_length_variables_init)
+  ngx_int_t length_values;
   // the upstreams whose server this worker has set (ngx_http_mruby_upstream.h)
   struct ngx_mrb_upstream_server_store_s *upstream_servers;
   // the configuration has mruby_set or mruby_set_code

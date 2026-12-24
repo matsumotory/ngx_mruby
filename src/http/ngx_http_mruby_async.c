@@ -1664,8 +1664,8 @@ static mrb_value ngx_mrb_async_http_sub_request(mrb_state *mrb, mrb_value self)
   }
 
   /* The subrequest is a GET without a body. ngx_http_subrequest sets its method,
-   * but gives it the headers, the variables and the body of the request that
-   * makes it: it gets those of a request without a body instead. */
+   * but gives it the headers and the body of the request that makes it: it gets
+   * those of a request without a body instead. */
   if (ngx_mrb_no_body_prepare(r, ps, &no_body) != NGX_OK) {
     mrb_raise(mrb, E_RUNTIME_ERROR, "failed to allocate the headers of the subrequest");
   }
