@@ -579,7 +579,8 @@ void ngx_mrb_async_handler_waits(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ct
  * mruby_set handler that waits for a subrequest. Of several mruby_set handlers
  * of one location that sleep, the first that ends decides: the request then
  * stands at another phase handler, or is finalized, which replaces the write
- * event handler, or has gone to another location.
+ * event handler, or has gone to another location. The write event handler of a
+ * subrequest can stay, but nginx has marked it for the log then.
  */
 static ngx_flag_t ngx_mrb_fiber_holds_request(ngx_http_request_t *r, ngx_mrb_fiber_t *f)
 {
@@ -590,7 +591,8 @@ static ngx_flag_t ngx_mrb_fiber_holds_request(ngx_http_request_t *r, ngx_mrb_fib
     return 1;
   }
 
-  return f->phase_handler == r->phase_handler && f->ctx == ngx_http_get_module_ctx(r, ngx_http_mruby_module) &&
+  return !r->logged && f->phase_handler == r->phase_handler &&
+         f->ctx == ngx_http_get_module_ctx(r, ngx_http_mruby_module) &&
          (!f->ignores_events || r->write_event_handler == ngx_mrb_async_wait_event_handler);
 }
 
