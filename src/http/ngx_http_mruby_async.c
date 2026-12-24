@@ -764,8 +764,7 @@ static ngx_flag_t ngx_mrb_async_response_started(ngx_http_request_t *r, ngx_http
  * The result with which an mruby_set handler that nginx does not wait for ends
  * the request r, whose output is in chain:
  * - NGX_HTTP_OK when the output is the response, as that of a content handler is
- *   (ngx_mrb_finalize_rputs), except after a status that nginx answers for. When
- *   the location has answered already, its response stays the only one.
+ *   (ngx_mrb_finalize_rputs), except after a status that nginx answers for.
  * - The status that the handler has set when nginx answers for it, 500 for
  *   another one below 300, as from a content handler without output, and
  *   NGX_ERROR for a value of nginx such as Nginx::ERROR.
@@ -775,14 +774,13 @@ static ngx_flag_t ngx_mrb_async_response_started(ngx_http_request_t *r, ngx_http
 static ngx_int_t ngx_mrb_async_detached_result(ngx_http_request_t *r, ngx_mrb_rputs_chain_list_t *chain)
 {
   ngx_int_t status = (ngx_int_t)r->headers_out.status;
-  ngx_http_upstream_t *u = r->upstream;
   ngx_flag_t answers;
 
   answers = status >= NGX_HTTP_SPECIAL_RESPONSE || status == NGX_HTTP_CREATED || status == NGX_HTTP_NO_CONTENT;
 
   // a status that is set after the output marks its last buffer
   if (chain != NULL && (!(*chain->last)->buf->last_buf || (status >= NGX_HTTP_CONTINUE && !answers))) {
-    return r->header_sent && (u == NULL || u->cleanup == NULL) ? NGX_DECLINED : NGX_HTTP_OK;
+    return NGX_HTTP_OK;
   }
   if (status < 0) {
     return status == NGX_DECLINED ? NGX_DECLINED : NGX_ERROR;
