@@ -543,9 +543,11 @@ static void *ngx_http_mruby_create_loc_conf(ngx_conf_t *cf)
  * Keeps the largest client_max_body_size that a request to the server can
  * meet when nginx selects its location, for
  * ngx_http_mruby_request_body_too_large. nginx merges the server first and
- * then each location, with the core module before this one. A request gets to
- * a named location only from another one, whose limit it has passed, and the
- * block of an "if" or a "limit_except" has the limit of its location.
+ * then each location, with the core module before this one. A named location
+ * does not count, because nginx compares no length when a request goes to one:
+ * a request that an error_page sends there from the post-read or the server
+ * rewrite phase has the limit that is kept here. The block of an "if" or a
+ * "limit_except" has the limit of its location.
  */
 static void ngx_http_mruby_merge_max_body_size(ngx_conf_t *cf)
 {
