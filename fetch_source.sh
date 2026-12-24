@@ -9,9 +9,11 @@
 # The table below has the SHA-256 of the versions that this repository
 # names. A tarball of the table must have its SHA-256: another one is
 # removed, and the script fails. A tarball of another version is downloaded
-# over https as well, and one line says that it was not checked. When https
-# fails, a version of the table is downloaded over http, because its content
-# is checked.
+# as well, and one line says that it was not checked.
+#
+# The downloads are over https. When https fails, an nginx version of the
+# table is downloaded over http, because its content is checked. An OpenSSL
+# source needs https: www.openssl.org redirects http to https.
 #
 # To add a version, check the signature of its tarball with the keys of the
 # publisher (https://nginx.org/en/pgp_keys.html,
@@ -52,11 +54,20 @@ sha256() {
     fi
 }
 
+# download URL FILE. Both commands give up when nothing arrives for 20
+# seconds: without a limit, wget would try for over 40 minutes where packets
+# to port 443 are dropped. After a download over https, GNU wget remembers
+# that nginx.org asks for https (HSTS) and turns http into https, unless it
+# has --no-hsts.
 download() {
     if command -v wget >/dev/null 2>&1; then
-        wget -O "$2" "$1"
+        hsts=
+        case "$1 $(wget --help 2>&1)" in
+            http:*--no-hsts*) hsts=--no-hsts ;;
+        esac
+        wget $hsts -T 20 -t 2 -O "$2" "$1"
     else
-        curl -fL -o "$2" "$1"
+        curl --connect-timeout 20 --speed-time 20 -fL -o "$2" "$1"
     fi
 }
 
@@ -88,8 +99,8 @@ if [ "$1" = --check ]; then
 fi
 
 case "$name" in
-    nginx-*.tar.gz) url=nginx.org/download/$name ;;
-    openssl-*.tar.gz) url=www.openssl.org/source/$name ;;
+    nginx-*.tar.gz) url=nginx.org/download/$name http=yes ;;
+    openssl-*.tar.gz) url=www.openssl.org/source/$name http=no ;;
     *) usage ;;
 esac
 
@@ -97,7 +108,10 @@ esac
 part=$2/$name.part
 trap 'rm -f "$part"' EXIT
 if ! download "https://$url" "$part"; then
-    if [ -z "$expected" ]; then
+    if [ "$http" = no ]; then
+        say "$name could not be downloaded over https"
+        exit 1
+    elif [ -z "$expected" ]; then
         say "$name could not be downloaded over https, and it is not in the table of SHA-256 sums, so it is not downloaded over http"
         exit 1
     fi
