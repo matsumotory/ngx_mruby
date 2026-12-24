@@ -20,7 +20,10 @@ end
 GC.disable
 begin
   names = (0...4096).map { |i| "hash-symbol-key-#{i}" }
-  result = [names.map { |name| name.to_sym }, names].map { |keys| hash_symbol_measure.call(keys).join(',') }
+  result = [names.map { |name| name.to_sym }, names].map do |keys|
+    # The shortest of three runs, so that a busy machine does not count.
+    (0...3).map { hash_symbol_measure.call(keys) }.min_by { |r| r[2] }.join(',')
+  end
 ensure
   GC.enable
 end
