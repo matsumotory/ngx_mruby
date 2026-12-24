@@ -349,6 +349,21 @@ grep -rnE 'valid_encoding\?|allbits\?|anybits\?|nobits\?|remove_const|module_fun
   SecureRandom.urlsafe_base64.size           # 22 on both
   ```
 
+- [`StringIO`が文字の単位で読み、`StringIO.open`が開いたオブジェクトを返し、メソッドが引数を確かめる](../../releases/v3.0.0.ja.md#stringioが文字の単位で読みstringioopenが開いたオブジェクトを返しメソッドが引数を確かめる1075)：次のコマンドで、確かめるスクリプトを探します。2026-12-16以降にビルドしたv2系は、すでに新しい挙動です。
+
+  ```sh
+  grep -rnE 'StringIO|rack\.input' /path/to/scripts
+  ```
+
+  ```ruby
+  io = StringIO.new("\u3042b")
+  io.getc        # before: the first byte of the character   v3.0.0: the character
+  io.read(1)     # one byte on both
+  StringIO.open("ab") { |s| s.read }   # before: a closed StringIO   v3.0.0: "ab"
+  StringIO.new(text, "w")    # before: keeps the content of text   v3.0.0: empties it
+  StringIO.new(text, "r+")   # keeps the content on both
+  ```
+
 - [`Nginx::Upstream#server=`と`Nginx::Stream::Connection#upstream_server=`が、serverにできない文字列に`ArgumentError`を出す](../../releases/v3.0.0.ja.md#nginxupstreamserverとnginxstreamconnectionupstream_serverがserverにできない文字列にargumenterrorを出す680)：上の検索は、2つのsetterと`RuntimeError`を見つけます。そのうち、setterの例外をrescueする箇所を見てください。
 
   ```ruby

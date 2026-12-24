@@ -66,7 +66,7 @@ modules: その中に<wbr>あるもの：<wbr>`ngx_http_mruby_module`、<wbr>ngi
 - [`matsumotory/mruby-mutex`](https://github.com/matsumotory/mruby-mutex)：`Mutex`
 - [`mrbgems/ngx_mruby_mrblib`](../../../mrbgems/ngx_mruby_mrblib)：ngx_mrubyのクラスのうち、Rubyで書いた部分
 - [`mrbgems/core-ext`](../../../mrbgems/core-ext)：mruby 4.1のコアのクラスのメソッドのうち、Rubyと同じ値を返すようにngx_mrubyが変えるもの。`Exception#message`は`to_s`の値を返します。`Array.new`、`Array#index`、`Array#delete`のブロックは`Nginx::Async`で待てます。負の大きさの`Array.new`は`ArgumentError`を出します。
-- [`mrbgems/rack-based-api`](../../../mrbgems/rack-based-api)：Rackと互換のAPIの`run`
+- [`mrbgems/rack-based-api`](../../../mrbgems/rack-based-api)：Rackと互換のAPIの`run`と、`env["rack.input"]`が使う[ksss/mruby-stringio](https://github.com/ksss/mruby-stringio)の`StringIO`
 - [`mrbgems/digest`](../../../mrbgems/digest)：`Digest`。MD5、RMD160、SHA1、SHA256、SHA384、SHA512のハッシュをOpenSSL 3のEVPで計算し、HMACを`EVP_MAC`で計算します。HMACのクラスは`Digest::HMAC`です。クラスとメソッドは、v2系のデフォルトのビルドにあるiij/mruby-digestと同じです。
 - [`mrbgems/secure-random`](../../../mrbgems/secure-random)：`SecureRandom`。乱数のバイト列をOpenSSLの`RAND_bytes`から取ります。メソッドは、v2系のデフォルトのビルドにあるmonochromegane/mruby-secure-randomと同じです。
 - [`mrbgems/mcp`](../../../mrbgems/mcp)：`Nginx::MCP`。Rubyで書いたMCPゲートウェイの部品です。MCPのヘッダとJSON-RPCのボディの照合、プリンシパルとツールごとの上限、同じ呼び出しの繰り返しの検出、`tools/list`の答えのキャッシュ、`access_log`への記録、サービスが遅いときや止まっているときに返すレスポンスを提供します([Nginx::MCP](../../class_and_method/README.md#nginxmcp-module))。

@@ -3705,6 +3705,17 @@ end
 run MyApp.new
 ```
 
+`env["rack.input"]` reads the body of a `POST` or a `PUT` with the methods of `StringIO` from [ksss/mruby-stringio](https://github.com/ksss/mruby-stringio), such as `read`, `gets` and `each`. The body is that of [Nginx::Request#get_body](#nginxrequestget_body---string-or-nil): the location needs `mruby_enable_read_request_body on;`, and a call raises `TypeError` where `get_body` returns `nil`.
+
+```nginx
+location /upload {
+  mruby_enable_read_request_body on;
+  mruby_content_handler_code '
+    run Proc.new { |env| [200, {}, [env["rack.input"].gets(chomp: true)]] }   # the first line of the body
+  ';
+}
+```
+
 # Nginx::Stream class
 
 TODO: cleanup and add descriptions.
