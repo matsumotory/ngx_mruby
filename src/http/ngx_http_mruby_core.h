@@ -103,8 +103,10 @@ typedef struct ngx_http_mruby_ctx_t {
   size_t body_length;
   // the size of the buffer at body while the body filter reads into it
   size_t body_size;
-  // with body_slices, where the part that nginx reads ends in the body
+  // with body_slices, where the part that nginx reads ends in the body, and the
+  // length of the whole body in the Content-Range of the first part
   size_t slice_end;
+  off_t slice_length;
   // set when the body that the body filter read is shorter than the one that
   // the header of the response describes: nginx reads no body for the
   // response to HEAD, the 204 and the 304 of an upstream
