@@ -1550,6 +1550,21 @@ static void ngx_mrb_async_http_keep_subrequests(ngx_http_request_t *sr)
   }
 }
 
+/*
+ * nginx gives a read event of the connection to its active request. While the
+ * subrequest of an mruby_set handler is that one, nginx can be reading the body
+ * of the main request, for proxy_pass for example. The main request looks at the
+ * connection again when the subrequest has ended, for a part of the body that has
+ * arrived in the meantime and for client_body_timeout.
+ */
+static void ngx_mrb_async_http_read_again(ngx_http_request_t *r)
+{
+  if (r == r->main && r->read_event_handler != ngx_http_block_reading &&
+      r->read_event_handler != ngx_http_request_empty_handler) {
+    ngx_post_event(r->connection->read, &ngx_posted_events);
+  }
+}
+
 // The post handler of the subrequest. nginx wakes the parent after it, except
 // for a subrequest in the background (ngx_mrb_async_http_background_parent).
 static ngx_int_t ngx_mrb_async_http_sub_request_ended(ngx_http_request_t *sr, void *data, ngx_int_t rc)
@@ -1557,6 +1572,7 @@ static ngx_int_t ngx_mrb_async_http_sub_request_ended(ngx_http_request_t *sr, vo
   ngx_mrb_async_http_leave_next_subrequest(sr->parent);
   rc = ngx_mrb_async_http_sub_request_done(sr, data, rc);
   ngx_mrb_async_http_keep_subrequests(sr);
+  ngx_mrb_async_http_read_again(sr->parent);
 
   if (sr->background && !sr->parent->done && ngx_http_post_request(sr->parent, NULL) != NGX_OK) {
     return NGX_ERROR;
