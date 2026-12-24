@@ -66,6 +66,9 @@ static mrb_value mrb_ossl_pkey_sign(mrb_state *mrb, mrb_value self)
   }
 
   mrb_get_args(mrb, "oS", &digest_instance, &data);
+  /* GetDigestPtr() takes the name of a digest as well, for Request#sign */
+  if (mrb_string_p(digest_instance))
+    mrb_raise(mrb, E_TYPE_ERROR, "an object of OpenSSL::Digest::SHA256 is expected, not String");
 
   GetPKey(self, pkey);
 
