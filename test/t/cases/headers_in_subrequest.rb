@@ -98,8 +98,8 @@ end
 # (f) 20 headers or fewer, so the list has only the embedded part. That part is
 # a separate struct in each request (ngx_http_subrequest copies it by value), so
 # the subrequest's delete of X-Strip does not reach the main request, which
-# still forwards X-Strip (strip=s). The main adds X-Main-Add. This is unchanged
-# from before the fix: the embedded part is never shared.
+# still forwards X-Strip (strip=s). The main adds X-Main-Add. The embedded part
+# is never shared.
 t.assert('headers_in subrequest - the embedded part only (a small request)', 'GET /p_small on 18106') do
   status, body = hdr_sr('/p_small', ['X-H01: v01', 'X-H02: v02', 'X-Strip: s', 'X-H04: v04', 'X-H05: v05'])
   t.assert_equal 'EOF', status
