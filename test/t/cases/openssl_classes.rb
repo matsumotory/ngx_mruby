@@ -39,6 +39,9 @@ worker = http.get(base(18399) + '/worker')['body']
   # a NUL byte in the name of an object identifier, in that of an extension and in its value
   'nul-bytes' => 'ArgumentError ArgumentError ArgumentError',
   'objects' => '[22, [TypeError], true]',
+  # the DER that OpenSSL::ASN1 of CRuby gives for the same arguments
+  'asn1-tags' => '800105 a003020105 6103020105 c20161 a003020105 a1053003020105',
+  'asn1-arguments' => 'TypeError ' + 'OpenSSL::ASN1::ASN1Error ' * 5 + 'TypeError ' + 'OpenSSL::ASN1::ASN1Error ' * 2 + 'none',
   # the file is a new one with its own text, and the other file is as it was, also after the GC
   'tempfile' => '[true, "text", "another file", true, false, 5]'
 }.each do |check, value|

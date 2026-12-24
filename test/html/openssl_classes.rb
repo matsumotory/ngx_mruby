@@ -132,6 +132,28 @@ value = begin
     ].map { |call| outcome.call(&call) }
     # the name of a digest is right for a key as well as for a request
     [calls.size, calls.uniq, key.sign("SHA256", text) == key.sign(digest, text)].inspect
+  # an ASN.1 tag that takes the place of the one of the type (implicit) or goes around it (explicit)
+  when "asn1-tags"
+    asn1 = OpenSSL::ASN1
+    five = asn1::Integer.new(5)
+    [asn1::Integer.new(5, 0, :IMPLICIT),
+     asn1::Integer.new(5, 0, :EXPLICIT),
+     asn1::Integer.new(5, 1, :EXPLICIT, :APPLICATION),
+     asn1::OctetString.new("a", 2, :IMPLICIT, :PRIVATE),
+     asn1::Sequence.new([five], 0, :IMPLICIT),
+     asn1::Sequence.new([five], 1, :EXPLICIT)].map { |object| hex.call(object.to_der) }.join(" ")
+  when "asn1-arguments"
+    asn1 = OpenSSL::ASN1
+    [outcome.call { asn1::Integer.new(5, "text", :IMPLICIT) },
+     outcome.call { asn1::Integer.new(5, 0, "IMPLICIT") },
+     outcome.call { asn1::Integer.new(5, 0, :IMPLICIT, "PRIVATE") },
+     outcome.call { asn1::Integer.new(5, 0, :OTHER).to_der },
+     outcome.call { asn1::Integer.new(5, 0, :IMPLICIT, :OTHER).to_der },
+     outcome.call { asn1::Integer.new(5, 31, :IMPLICIT).to_der },
+     outcome.call { asn1::ASN1Data.new([], "text", :PRIVATE) },
+     outcome.call { asn1::ASN1Data.new([], 0, "PRIVATE") },
+     outcome.call { asn1::ASN1Data.new([], 32, :UNIVERSAL) },
+     outcome.call { asn1::ASN1Data.new([], 0, :PRIVATE) }].join(" ")
   when "tempfile"
     files = Nginx::Var.new.files
     path = files + "/openssl-classes"
