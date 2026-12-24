@@ -5,9 +5,11 @@
 #
 # - the gem of each `conf.gem github:` line of build_config.rb;
 # - the gems that these gems, and those of mrbgems/, depend on
-#   (`add_dependency` in mrbgem.rake). As in the build of mruby, a gem of
-#   build_config.rb, mrbgems/ or mruby/mrbgems/ with the name is taken first,
-#   then the `github:` of the dependency, then the entry of mruby/mgem-list;
+#   (`add_dependency` in mrbgem.rake). As in the build of mruby, a gem with
+#   the name that the build already has is taken first (one of
+#   build_config.rb, of a gembox or of mrbgems/), then the `github:` of the
+#   dependency, then the core gem of mruby/mrbgems/, then the entry of
+#   mruby/mgem-list;
 # - mruby/mgem-list, when a name was looked up there;
 # - a library that an mrbgem.rake clones with `git clone` and no `--branch`.
 #   (One with a `--branch`, as hiredis of mruby-redis, is at a tag, whose
@@ -151,11 +153,11 @@ add_dependencies() {
       add_dependencies "${name}" "$(cat "${top}/mrbgems/${name}/mrbgem.rake")"
       continue
     fi
-    if [ -d "${top}/mruby/mrbgems/${name}" ]; then
-      continue
-    fi
     repo=$(github_of "${line}")
     branch=$(branch_of "${line}")
+    if [ -z "${repo}" ] && [ -d "${top}/mruby/mrbgems/${name}" ]; then
+      continue
+    fi
     if [ -z "${repo}" ]; then
       case "${names}" in
         *" mgem-list "*) ;;
@@ -213,6 +215,14 @@ errors=0
 moved=0
 count=0
 rows=""
+
+# The core gems that build_config.rb or a gembox of mrbgems/ names.
+core_gems=$(cat "${config}" "${top}"/mrbgems/*.gembox 2>/dev/null | sed 's/#.*//' | grep -o -E 'mruby-[A-Za-z0-9_-]+' | sort -u || true)
+for gem in ${core_gems}; do
+  if [ -d "${top}/mruby/mrbgems/${gem}" ]; then
+    names+="${gem} "
+  fi
+done
 
 # The gems of mrbgems/ that build_config.rb names. All of them are named
 # before their dependencies are read.
