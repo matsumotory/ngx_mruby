@@ -855,7 +855,8 @@ static void ngx_mrb_async_stop_request(ngx_http_request_t *r)
  *
  * ngx_mrb_async_status_event_handler makes the response: here after a sleep, and
  * otherwise when nginx has finalized the subrequest that resumed the handler.
- * When another response has started, nginx closes the connection instead.
+ * When another response has started, nginx closes the connection instead, or ends
+ * a request in the background.
  */
 static void ngx_mrb_async_end_request(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, ngx_mrb_fiber_t *f,
                                       ngx_int_t rc, ngx_flag_t after_sleep)
@@ -870,7 +871,7 @@ static void ngx_mrb_async_end_request(ngx_http_request_t *r, ngx_http_mruby_ctx_
 
   ngx_mrb_async_stop_request(r);
 
-  if (started) {
+  if (started && !r->background) {
     // $status in the access log, as for a status that nginx answers for
     // (ngx_http_special_response_handler)
     if (rc >= NGX_HTTP_OK) {
@@ -884,6 +885,11 @@ static void ngx_mrb_async_end_request(ngx_http_request_t *r, ngx_http_mruby_ctx_
     }
     ngx_http_finalize_request(r, NGX_ERROR);
     return;
+  }
+  if (started) {
+    // The mirror module has made this copy of a request, whose response the
+    // client does not get: only the copy ends.
+    rc = NGX_OK;
   }
 
   if (ctx->rputs_chain != NULL) {
