@@ -1,10 +1,10 @@
 name: gem-heads
 
-# Weekly report of the GitHub gems of build_config.rb (docs/test/README.md,
-# "Heads of the GitHub gems"). For each `conf.gem github:` line,
-# test/gem_heads.sh reads the head of the branch that a build clones and
-# compares it with the report of the previous successful scheduled or
-# manual run of this workflow on master, which it downloads as the
+# Weekly report of the GitHub gems of build_config.rb and of the gems that
+# they depend on (docs/test/README.md, "Heads of the GitHub gems"). For each
+# repository, test/gem_heads.sh reads the head of the branch that a build
+# clones and compares it with the report of the previous successful scheduled
+# or manual run of this workflow on master, which it downloads as the
 # artifact "gem-heads". master commits no build_config.rb.lock, so every
 # build of master, CI included, takes these heads, and a moved head reaches
 # the next build without a pull request here.

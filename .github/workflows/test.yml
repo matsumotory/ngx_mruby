@@ -463,6 +463,7 @@ jobs:
           # 46582244580). Each attempt has an upper bound, curl retries on any
           # error, and -S prints the error of each attempt.
           curl -sSfL --retry 4 --retry-all-errors --retry-delay 5 --connect-timeout 20 --max-time 120 https://www.openssl.org/source/openssl-${OPENSSL_SRC_VERSION}.tar.gz -o openssl-${OPENSSL_SRC_VERSION}.tar.gz
+          sh fetch_source.sh --check openssl-${OPENSSL_SRC_VERSION}.tar.gz
           mkdir openssl-${OPENSSL_SRC_VERSION} && tar -xzf openssl-${OPENSSL_SRC_VERSION}.tar.gz -C openssl-${OPENSSL_SRC_VERSION} --strip-components 1
           rm openssl-${OPENSSL_SRC_VERSION}.tar.gz
           cd openssl-${OPENSSL_SRC_VERSION}

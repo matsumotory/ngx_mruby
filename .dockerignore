@@ -1,0 +1,13 @@
+# Not part of the build context of the Dockerfile: git's directory, local
+# tools, and what a build in the checkout made for the host.
+.git
+.claude
+build
+build_dynamic
+build_perf
+build_soak
+mruby/build
+mruby/bin
+mrbgems_config
+mrbgems_config_dynamic
+.mruby_version
