@@ -103,21 +103,19 @@ static mrb_value ossl_x509req_set_version(mrb_state *mrb, mrb_value self)
 {
   ossl_use(mrb);
   X509_REQ *req;
-  long ver;
-
-  mrb_value version;
+  mrb_int version;
 
   mrb_get_args(mrb, "i", &version);
 
-  if ((ver = mrb_fixnum(version)) < 0) {
+  if (version < 0) {
     mrb_raise(mrb, eX509ReqError, "version must be >= 0!");
   }
   GetX509Req(self, req);
-  if (!X509_REQ_set_version(req, ver)) {
+  if (!X509_REQ_set_version(req, version)) {
     mrb_raise(mrb, eX509ReqError, NULL);
   }
 
-  return version;
+  return mrb_int_value(mrb, version);
 }
 
 X509_ATTRIBUTE *GetX509AttrPtr(mrb_state *mrb, VALUE obj)

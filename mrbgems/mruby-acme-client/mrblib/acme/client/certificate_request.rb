@@ -78,7 +78,7 @@ class Acme::Client::CertificateRequest
     OpenSSL::X509::Request.new.tap do |csr|
       csr.public_key = @private_key
       csr.subject = generate_subject
-      csr.version = 2
+      csr.version = 0 # version 1, the only one that RFC 2986 has
       add_extension(csr)
       csr.sign @private_key, @digest
     end
