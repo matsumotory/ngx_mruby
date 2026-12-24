@@ -1022,6 +1022,10 @@ static const char *ngx_http_mruby_body_reader_apply(ngx_http_mruby_body_reader_s
     // the range filter would take a range for the header, after the body
     // passed it
     r->allow_ranges = 0;
+    // for the upstream of an error_page (ngx_http_mruby_header_filter_send)
+    if (r == r->main) {
+      r->preserve_body = 1;
+    }
     return NULL;
   }
 
