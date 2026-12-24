@@ -135,6 +135,7 @@ end
 
 [
   ['the first of two results counts', 'both', %w[upstream content_sub_request], '403 -', false],
+  ['a status after one of two subrequests that end together', 'status_of_two', %w[upstream], '403 -', false],
   ['Nginx.redirect with a URL', 'redirect', %w[upstream], '302 -', false],
   ['a status of 202, for which nginx has no response', 'no_output', %w[upstream], '500 -', true],
   ['text and Nginx::HTTP_OK', 'output_ok', %w[upstream], '200 refused', false],
@@ -262,6 +263,12 @@ end
       t.assert_equal "200 upstream, #{nexts.call(connection, false)}", r["#{key}_#{place}_#{connection}"],
                      "#{key} #{connection}"
     end
+  end
+end
+
+t.assert('mruby_set ends a copy of the request - after one of two subrequests that end together') do
+  connections.each do |connection, version|
+    t.assert_equal "200 upstream, #{nexts.call(connection, false)}", r["status_of_two_copy_upstream_#{connection}"], version
   end
 end
 

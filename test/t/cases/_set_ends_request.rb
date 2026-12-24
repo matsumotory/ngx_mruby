@@ -206,6 +206,10 @@ ENDS = {
   'no_output' => after_sub_request('Nginx.return 202'),
   'both' => "#{after_sub_request('Nginx.return Nginx::HTTP_FORBIDDEN')} mruby_set_code $third " \
             "'Nginx::Async::HTTP.sub_request \"/slow_check\"; Nginx.return Nginx::HTTP_SERVICE_UNAVAILABLE';",
+  # the subrequests of two handlers end at once, and together
+  'status_of_two' => "mruby_set_code $first 'Nginx::Async::HTTP.sub_request \"/fast_check\"; \"first\"'; " \
+                     "mruby_set_code $second 'Nginx::Async::HTTP.sub_request \"/fast_check\"; " \
+                     "Nginx.return Nginx::HTTP_FORBIDDEN';",
   'sleep_status' => after_sleep('Nginx.return Nginx::HTTP_FORBIDDEN'),
   'sleep_raise' => after_sleep('raise "refused"'),
   'sleep_output' => after_sleep('Nginx.rputs "refused"'),
@@ -364,7 +368,8 @@ EXCHANGES = {
   'value' => %w[upstream other_location other_location_text request_body auth_request limit_req cache_lock
                 header_held_unbuffered earlier_error_page] + ANSWERED + ERROR_PAGES.keys + [CHECKED_COPY],
   'sleep_value' => %w[upstream limit_req cache_lock error_page_path],
-  'sleeps_twice' => %w[other_location_declined]
+  'sleeps_twice' => %w[other_location_declined],
+  'status_of_two' => %w[upstream copy_upstream]
 }.flat_map { |ending, places| places.map { |place| [ending, place] } }.freeze
 
 locations = EXCHANGES.map do |ending, place|
@@ -458,6 +463,7 @@ private_nginx('set_ends_request', <<~CONF) do |nginx, result|
           mruby_server_rewrite_handler_code 'Nginx.return Nginx::DECLINED';
 
           location = /check { mruby_content_handler_code 'Nginx::Async.sleep 100; Nginx.rputs "ok"'; }
+          location = /fast_check { return 200 "ok"; }
           location = /slow_check { mruby_content_handler_code 'Nginx::Async.sleep 350; Nginx.rputs "ok"'; }
           location = /auth { internal; mruby_content_handler_code 'Nginx::Async.sleep 350; Nginx.return 204'; }
           location = /page {
