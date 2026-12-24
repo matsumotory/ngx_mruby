@@ -1194,9 +1194,9 @@ replace browser, layout or interaction evidence.
 
 `site/` (on `next`) builds the ngx.mruby.org site from `docs/` with Astro
 and its own components (`site/README.md`). It needs git with the whole
-history and Node.js at the version in `site/.node-version` (22.23.3), with
+history and Node.js at the version in `site/.node-version` (22.24.0), with
 its npm. The archived site proposal says "Node 22.12 or later"; the packages of
-`site/package-lock.json` need 22.22.0 or later. Install Node.js for your
+`site/package-lock.json` need 22.23.4 or later. Install Node.js for your
 user (nvm, fnm, volta, or the archive from nodejs.org), not system-wide.
 
 ```sh
