@@ -8,6 +8,7 @@
 
 #include "ngx_http_mruby_module.h"
 #include "ngx_http_mruby_core.h"
+#include "ngx_http_mruby_request.h"
 
 #include <ngx_log.h>
 #include <mruby/array.h>
@@ -41,6 +42,7 @@ static ngx_mrb_var_fixed_t ngx_mrb_var_fixed[NGX_MRB_VAR_COUNT] = {NGX_MRB_VAR_L
 static mrb_value ngx_mrb_var_get(mrb_state *mrb, ngx_http_request_t *r, ngx_str_t *name, ngx_uint_t key)
 {
   ngx_http_variable_value_t *var;
+  mrb_value value;
 
   var = ngx_http_get_variable(r, name, key);
   if (var == NULL) {
@@ -51,11 +53,9 @@ static mrb_value ngx_mrb_var_get(mrb_state *mrb, ngx_http_request_t *r, ngx_str_
   }
 
   // return variable value wraped with mruby string
-  if (!var->not_found) {
-    return mrb_str_new(mrb, (char *)var->data, var->len);
-  } else {
-    return mrb_nil_value();
-  }
+  value = var->not_found ? mrb_nil_value() : mrb_str_new(mrb, (char *)var->data, var->len);
+  ngx_mrb_script_read(r, name->data, name->len);
+  return value;
 }
 
 mrb_value ngx_mrb_var_get_fixed(mrb_state *mrb, ngx_mrb_var_id_t id)
@@ -186,6 +186,8 @@ mrb_value ngx_mrb_var_assign(mrb_state *mrb, ngx_http_request_t *r, const u_char
 
   if (v->set_handler) {
     v->set_handler(r, vv, v->data);
+  } else {
+    ngx_mrb_script_assigned(r, v->index);
   }
 
   // the value can be a credential for an upstream or a value of the client:
@@ -411,6 +413,7 @@ static mrb_value ngx_mrb_var_exist(mrb_state *mrb, mrb_value self)
   ngx_http_variable_value_t *var;
   ngx_str_t ngx_name;
   ngx_uint_t key;
+  mrb_bool exists;
 
   r = ngx_http_mrb_request(mrb, NGX_MRB_EXEC_HTTP_REQUEST, "Nginx::Var#");
 
@@ -422,11 +425,10 @@ static mrb_value ngx_mrb_var_exist(mrb_state *mrb, mrb_value self)
 
   key = ngx_hash_strlow(ngx_name.data, ngx_name.data, ngx_name.len);
   var = ngx_http_get_variable(r, &ngx_name, key);
-  if (var != NULL && !var->not_found) {
-    return mrb_true_value();
-  }
+  exists = var != NULL && !var->not_found;
+  ngx_mrb_script_read(r, ngx_name.data, ngx_name.len);
 
-  return mrb_false_value();
+  return mrb_bool_value(exists);
 }
 
 static mrb_value ngx_mrb_var_set_func(mrb_state *mrb, mrb_value self)

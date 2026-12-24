@@ -822,12 +822,31 @@ typedef struct {
 static ngx_http_mruby_phase_handlers_t ngx_http_mruby_phase_handlers[] = {NGX_HTTP_MRUBY_CODE_TABLE(
     NGX_HTTP_MRUBY_TABLE_SKIP, NGX_HTTP_MRUBY_PHASE_HANDLERS, NGX_HTTP_MRUBY_TABLE_SKIP)};
 
+// nginx runs the handlers of a phase from the last one of the array to the
+// first: the first one runs after those of the rewrite module and of ngx_mruby
+static ngx_int_t ngx_http_mruby_run_last(ngx_http_core_main_conf_t *cmcf, ngx_http_phases phase,
+                                         ngx_http_handler_pt handler)
+{
+  ngx_array_t *handlers = &cmcf->phases[phase].handlers;
+  ngx_http_handler_pt *h;
+
+  if (ngx_array_push(handlers) == NULL) {
+    return NGX_ERROR;
+  }
+  h = handlers->elts;
+  ngx_memmove(h + 1, h, (handlers->nelts - 1) * sizeof(ngx_http_handler_pt));
+  *h = handler;
+  return NGX_OK;
+}
+
 /*
  * Adds the phase handler of each kind and form that a directive of the
  * configuration uses (uses of the main configuration), and no other: the
  * handler of a form that no directive uses would only return NGX_DECLINED,
  * in every request that passes its phase (section 2.4 of
- * docs/proposals/core-alpha1.md).
+ * docs/proposals/core-alpha1.md). ngx_mrb_no_body_phase_handler, for the
+ * subrequests of Nginx::Async::HTTP.sub_request, is added on the same terms: a
+ * handler can make one, and a directive can use the length of the body.
  */
 static ngx_int_t ngx_http_mruby_handler_init(ngx_http_core_main_conf_t *cmcf, ngx_http_mruby_main_conf_t *mmcf)
 {
@@ -835,6 +854,7 @@ static ngx_int_t ngx_http_mruby_handler_init(ngx_http_core_main_conf_t *cmcf, ng
   ngx_array_t *handlers;
   ngx_http_handler_pt *h;
   ngx_flag_t *uses;
+  ngx_flag_t can_sub_request = 0;
 
   for (i = 0; i < sizeof(ngx_http_mruby_phase_handlers) / sizeof(ngx_http_mruby_phase_handlers[0]); i++) {
     handlers = &cmcf->phases[ngx_http_mruby_phase_handlers[i].phase].handlers;
@@ -851,6 +871,7 @@ static ngx_int_t ngx_http_mruby_handler_init(ngx_http_core_main_conf_t *cmcf, ng
           return NGX_ERROR;
         }
         *h = ngx_http_mruby_phase_handlers[i].handler[form];
+        can_sub_request = 1;
       }
       continue;
     }
@@ -889,6 +910,12 @@ static ngx_int_t ngx_http_mruby_handler_init(ngx_http_core_main_conf_t *cmcf, ng
         *h++ = ngx_http_mruby_phase_handlers[i].handler[form];
       }
     }
+  }
+
+  if (can_sub_request && (mmcf->uses_set || ngx_mrb_uses_length_variable(cmcf)) &&
+      (ngx_http_mruby_run_last(cmcf, NGX_HTTP_SERVER_REWRITE_PHASE, ngx_mrb_no_body_phase_handler) != NGX_OK ||
+       ngx_http_mruby_run_last(cmcf, NGX_HTTP_REWRITE_PHASE, ngx_mrb_no_body_phase_handler) != NGX_OK)) {
+    return NGX_ERROR;
   }
 
   return NGX_OK;
@@ -988,6 +1015,10 @@ ngx_int_t ngx_mrb_run(ngx_http_request_t *r, ngx_mrb_state_t *state, ngx_mrb_cod
 
   if (state == NGX_CONF_UNSET_PTR) {
     return NGX_DECLINED;
+  }
+
+  if (r != r->main) {
+    ngx_mrb_no_body_script_start(r, kind == NGX_HTTP_MRUBY_HANDLER_SET);
   }
 
   exec.kind = kind;
@@ -1933,6 +1964,7 @@ static char *ngx_http_mruby_set_inner(ngx_conf_t *cf, ngx_command_t *cmd, void *
   // nginx can select another location after Nginx::Request#uri= in this code
   // (ngx_http_mruby_location_selected)
   mmcf->uses[NGX_HTTP_MRUBY_CODE_REWRITE][NGX_MRB_CODE_TYPE_STRING] = 1;
+  mmcf->uses_set = 1;
 
   code = ngx_list_push(mlcf->set_code_list);
   *code = filter_data->code;
