@@ -133,6 +133,22 @@ static VALUE ossl_x509ext_to_der(mrb_state *mrb, VALUE self)
   return str;
 }
 
+/*
+ * An object has another pointer after its initialize ran again, so the context takes the pointers of the objects that
+ * the factory was made with for each extension. Its instance variables have these objects.
+ */
+static void ossl_x509extfactory_read_objects(mrb_state *mrb, VALUE self, X509V3_CTX *ctx)
+{
+  if (ctx->issuer_cert)
+    ctx->issuer_cert = GetX509CertPtr(mrb, mrb_iv_get(mrb, self, mrb_intern_lit(mrb, "@issuer_certificate")));
+  if (ctx->subject_cert)
+    ctx->subject_cert = GetX509CertPtr(mrb, mrb_iv_get(mrb, self, mrb_intern_lit(mrb, "@subject_certificate")));
+  if (ctx->subject_req)
+    ctx->subject_req = GetX509ReqPtr(mrb, mrb_iv_get(mrb, self, mrb_intern_lit(mrb, "@subject_request")));
+  if (ctx->crl)
+    ctx->crl = GetX509CRLPtr(mrb, mrb_iv_get(mrb, self, mrb_intern_lit(mrb, "@crl")));
+}
+
 static VALUE ossl_x509extfactory_create_ext(mrb_state *mrb, VALUE self)
 {
   ossl_use(mrb);
@@ -164,6 +180,7 @@ static VALUE ossl_x509extfactory_create_ext(mrb_state *mrb, VALUE self)
   conf = NIL_P(rconf) ? NULL : GetConfigPtr(mrb, rconf);
   /* Extension#initialize and Config#to_s can be Ruby code that initializes the factory again */
   GetX509ExtFactory(self, ctx);
+  ossl_x509extfactory_read_objects(mrb, self, ctx);
   X509V3_set_nconf(ctx, conf);
   ext = X509V3_EXT_nconf_nid(conf, ctx, nid, text);
   X509V3_set_ctx_nodb(ctx);
