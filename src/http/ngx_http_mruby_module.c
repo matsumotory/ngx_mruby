@@ -1509,7 +1509,6 @@ static ngx_int_t ngx_mrb_run_request(ngx_http_request_t *r, ngx_mrb_state_t *sta
     ngx_mrb_raise_error(state->mrb, mrb_obj_value(state->mrb->exc), r);
     r->headers_out.status = NGX_HTTP_INTERNAL_SERVER_ERROR;
     r->headers_out.status_line.len = 0;
-    ctx->status_set = 1;
     // drop the output of Nginx.rputs: with it, ngx_mrb_finalize_rputs would
     // send that output as a 200 response; without it, the function returns
     // the 500, as ngx_mrb_post_fiber does after an exception in a resumed

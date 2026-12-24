@@ -129,9 +129,6 @@ typedef struct ngx_http_mruby_ctx_t {
   ngx_mrb_filter_redirect_t *filter_redirect;
   unsigned request_body_more : 1;
   unsigned read_request_body_done : 1;
-  // set when a handler with this context, that is, of this location, has set
-  // the status of the response (ngx_mrb_fiber_arm)
-  unsigned status_set : 1;
   ngx_uint_t phase;
   // for response of sub_request using async method
   unsigned sub_response_more : 1;

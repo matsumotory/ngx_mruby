@@ -82,9 +82,6 @@ typedef struct {
   // the fiber is that of an mruby_set handler that nginx does not wait for
   // (ngx_mrb_fiber_holds_request)
   ngx_flag_t detached;
-  // the status that the request had when the handler armed its last timer or
-  // subrequest is one of another location (ngx_mrb_fiber_arm)
-  ngx_flag_t foreign_status;
   // the output of the handler while nginx does not wait for it: that of the
   // context belongs to other handlers then (ngx_mrb_async_keep_output)
   ngx_mrb_rputs_chain_list_t *rputs_chain;
@@ -251,14 +248,8 @@ static ngx_flag_t ngx_mrb_fiber_waits_for(ngx_mrb_reentrant_t *re)
 /*
  * For ngx_mrb_fiber_waits_for: the timer (sleep) or subrequest re of the request
  * r is the last one that the handler of the fiber armed.
- *
- * nginx keeps r->headers_out.status when an error_page leads the request to
- * another location. The status with which a handler refused the request there is
- * still set then, and is not one of the handlers of this location when none of
- * them has set a status (foreign_status).
  */
-static void ngx_mrb_fiber_arm(ngx_mrb_reentrant_t *re, ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx,
-                              ngx_event_t *timer)
+static void ngx_mrb_fiber_arm(ngx_mrb_reentrant_t *re, ngx_http_request_t *r, ngx_event_t *timer)
 {
   ngx_mrb_fiber_t *f = (ngx_mrb_fiber_t *)re->fiber;
 
@@ -270,7 +261,6 @@ static void ngx_mrb_fiber_arm(ngx_mrb_reentrant_t *re, ngx_http_request_t *r, ng
   re->armed = ++f->armed;
   f->armed_sleep = timer != NULL;
   f->timer = timer;
-  f->foreign_status = (r->err_status != 0 || r->error_page) && !ctx->status_set && !f->ctx->status_set;
 }
 
 /*
@@ -365,7 +355,6 @@ mrb_value ngx_mrb_start_fiber(ngx_http_request_t *r, mrb_state *mrb, struct RPro
     // finished handler; with this status ngx_mrb_finalize_rputs returns 500,
     // as it does after an exception
     r->headers_out.status = NGX_HTTP_INTERNAL_SERVER_ERROR;
-    ctx->status_set = 1;
     return mrb_false_value();
   }
   f->mrb = mrb;
@@ -941,9 +930,7 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
     f->detached = !holds && kind == NGX_HTTP_MRUBY_HANDLER_SET;
     ngx_mrb_push_request(re->r);
     status = re->r->headers_out.status;
-    // An mruby_set handler that nginx does not wait for ends the request with the
-    // status that it or an earlier handler of the location has set.
-    re->r->headers_out.status = f->detached && f->foreign_status ? 0 : re->fiber_prev_status;
+    re->r->headers_out.status = re->fiber_prev_status;
 
     // The wait is over: the handlers of the later phases, which can run
     // below, wait through the write event handler of the phases. The end of
@@ -1216,7 +1203,7 @@ static mrb_value ngx_mrb_async_sleep(mrb_state *mrb, mrb_value self)
   re->fiber = ctx->fiber_proc;
 
   ev = (ngx_event_t *)p;
-  ngx_mrb_fiber_arm(re, r, ctx, ev);
+  ngx_mrb_fiber_arm(re, r, ev);
   ngx_memzero(ev, sizeof(ngx_event_t));
   ev->handler = ngx_mrb_timer_handler;
   ev->data = re;
@@ -1868,7 +1855,7 @@ static mrb_value ngx_mrb_async_http_sub_request(mrb_state *mrb, mrb_value self)
   re->mrb = mrb;
   re->sr = NULL;
   re->fiber = ctx->fiber_proc;
-  ngx_mrb_fiber_arm(re, r, ctx, NULL);
+  ngx_mrb_fiber_arm(re, r, NULL);
 
   actx = (ngx_mrb_async_http_ctx_t *)ngx_palloc(r->pool, sizeof(ngx_mrb_async_http_ctx_t));
   actx->uri = uri;

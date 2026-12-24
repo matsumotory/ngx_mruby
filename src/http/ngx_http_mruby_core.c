@@ -626,7 +626,6 @@ static mrb_value ngx_mrb_send_header(mrb_state *mrb, mrb_value self)
   }
 
   ctx = ngx_mrb_http_get_module_ctx(mrb, r);
-  ctx->status_set = 1;
   filter = ctx->handler_kind == NGX_HTTP_MRUBY_HANDLER_HEADER_FILTER ||
            ctx->handler_kind == NGX_HTTP_MRUBY_HANDLER_BODY_FILTER;
 
@@ -1178,7 +1177,6 @@ static mrb_value ngx_mrb_redirect(mrb_state *mrb, mrb_value self)
     r->headers_out.location = location;
     r->headers_out.status = rc;
     r->headers_out.status_line.len = 0;
-    ctx->status_set = 1;
   } else {
     ngx_mrb_reject_nul_in_path(mrb, ns.data, ns.len);
 
