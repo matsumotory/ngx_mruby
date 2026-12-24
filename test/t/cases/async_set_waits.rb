@@ -51,6 +51,10 @@ t.assert('async set waits', 'mruby_set that ends with a value after a sleep and 
   end
 end
 
+t.assert('async set waits', 'mruby_set that yields its fiber after a subrequest leaves the request as it is') do
+  t.assert_equal ['EOF', 'HTTP/1.1 200 OK', 'answered'], async_set_waits_get('/yield')
+end
+
 [
   ['the subrequest of mruby_set ends', 'sub_request'],
   ['mruby_set declines after its subrequest', 'declined'],
