@@ -118,16 +118,16 @@ openssl_options_are() {
 tree 3.5.10 "$work/openssl-3.5.10"
 tree 4.1.1 "$work/openssl-4.1.1"
 
-# What configure adds to the options of OpenSSL, so that it does not read its
-# configuration file in the source tree.
-added="no-autoload-config"
+# What configure adds to the options of OpenSSL, so that it takes neither its
+# configuration file nor the default CA certificates from the source tree.
+added="no-autoload-config --openssldir=/etc/ssl"
 
 # A static build has the libraries inside.
 configure --with-openssl-src="$work/openssl-3.5.10"
 rpath_is "static, 3.5.10: no directory" ""
-openssl_options_are "static, 3.5.10: no openssl.cnf of the tree" "$added"
+openssl_options_are "static, 3.5.10: no file of the tree" "$added"
 configure --with-openssl-src="$work/openssl-4.1.1"
-openssl_options_are "static, 4.1.1: no openssl.cnf of the tree" "$added"
+openssl_options_are "static, 4.1.1: no file of the tree" "$added"
 configure --with-openssl-src="$work/openssl-3.5.10" --with-openssl-opt="no-tests enable-ktls"
 openssl_options_are "static, 3.5.10: the options of --with-openssl-opt come last" "$added no-tests enable-ktls"
 
@@ -163,7 +163,7 @@ configure --enable-dynamic-module --with-openssl-src="$work/openssl-3.5.10"
 rpath_is "dynamic: no directory of the tree" ""
 configure --enable-dynamic-module --with-openssl-src="$work/openssl-3.5.10" --with-openssl-rpath=/opt/openssl/lib
 rpath_is "dynamic: --with-openssl-rpath" /opt/openssl/lib
-openssl_options_are "dynamic, 3.5.10: no openssl.cnf of the tree" "$added"
+openssl_options_are "dynamic, 3.5.10: no file of the tree" "$added"
 configure --enable-dynamic-module
 rpath_is "dynamic, the OpenSSL of the system" ""
 
