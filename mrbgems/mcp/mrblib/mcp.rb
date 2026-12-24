@@ -159,7 +159,9 @@ class Nginx
       end
 
       # Answers the request with status and a JSON-RPC error, with the
-      # headers of the Hash headers, from a phase handler. Returns false.
+      # headers of the Hash headers, from a phase handler. An Array has the
+      # values of several headers of one name, as in the headers of the
+      # response of a subrequest. Returns false.
       def answer(status, code, message, data = nil, headers = nil)
         req = Nginx::Request.new.store[STORE_REQUEST]
         reply(status, error_body(req && req.id, code, message, data), code.to_s, headers)
@@ -169,7 +171,7 @@ class Nginx
       # Answers the request with status and the JSON text body.
       def reply(status, body, result, headers = nil)
         r = Nginx::Request.new
-        headers.each { |name, value| r.headers_out[name] = value.to_s } if headers
+        headers.each { |name, value| r.headers_out[name] = value.is_a?(Array) ? value.map(&:to_s) : value.to_s } if headers
         r.content_type = 'application/json'
         r.store[STORE_ANSWERED] = true
         r.store[STORE_RESULT] = result
