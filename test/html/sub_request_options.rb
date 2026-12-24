@@ -124,7 +124,8 @@ when "errors"
     "values" => ["secret\r\nX-Injected: b", "secret\n", "secret\r", "secret\0", "secret\x7f", "\x01secret", "secret\x1f", ["fine", "secret\n"]].map do |value|
       error.call("/service/errors", nil, { headers: { "Authorization" => value } })
     end,
-    "framing" => [{ "Content-Length" => "3" }, { "content-length" => nil }, { "TRANSFER-ENCODING" => "chunked" }, { :"Transfer-Encoding" => [] }].map do |headers|
+    "framing" => [{ "Content-Length" => "3" }, { "content-length" => nil }, { "TRANSFER-ENCODING" => "chunked" }, { :"Transfer-Encoding" => [] },
+                { "CONTENT_LENGTH" => "3" }, { "transfer_encoding" => "chunked" }].map do |headers|
       error.call("/service/errors", nil, { headers: headers })
     end,
     "hosts" => ["", "a b", "a/b", "../a", "a..b", "a:65536", "a:b", ["a", "b"]].map do |value|

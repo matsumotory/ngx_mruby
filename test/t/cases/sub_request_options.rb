@@ -203,7 +203,7 @@ t.assert('sub_request options', 'a mistake raises before the subrequest is poste
   t.assert_equal ['ArgumentError: the header "Host" is not one host, with or without a port'], res['hosts'].uniq
   t.assert_equal 8, res['hosts'].size
 
-  t.assert_equal 4, res['framing'].size
+  t.assert_equal 6, res['framing'].size
   res['framing'].each { |e| t.assert_true e.start_with?('ArgumentError: the header ') && e.end_with?(' is set from body:, not from headers:') }
 
   t.assert_equal 8, res['methods'].size
