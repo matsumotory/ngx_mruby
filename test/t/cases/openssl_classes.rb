@@ -38,6 +38,7 @@ worker = http.get(base(18399) + '/worker')['body']
                         'OpenSSL::ASN1::ASN1Error OpenSSL::ASN1::ASN1Error TypeError none',
   # a NUL byte in the name of an object identifier, in that of an extension and in its value
   'nul-bytes' => 'ArgumentError ArgumentError ArgumentError',
+  'objects' => '[22, [TypeError], true]',
   # the file is a new one with its own text, and the other file is as it was, also after the GC
   'tempfile' => '[true, "text", "another file", true, false, 5]'
 }.each do |check, value|

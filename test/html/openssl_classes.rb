@@ -99,6 +99,39 @@ value = begin
     [outcome.call { OpenSSL::ASN1::ObjectId.new("CN\0CN").to_der },
      outcome.call { factory.create_extension("subjectAltName\0CN", "DNS:example.test", false) },
      outcome.call { factory.create_extension("subjectAltName", "DNS:example.test\0,DNS:www.example.test", false) }].join(" ")
+  # objects of another class, and objects of OpenSSL that dup made, which have nothing of OpenSSL
+  when "objects"
+    key = OpenSSL::PKey::RSA.new(1024)
+    digest = OpenSSL::Digest::SHA256.new
+    name = x509::Name.new
+    csr = x509::Request.new
+    text = "a text that is longer than the objects of OpenSSL are"
+    calls = [
+      lambda { csr.subject = nil },
+      lambda { csr.subject = text },
+      lambda { csr.subject = csr },
+      lambda { csr.subject = name.dup },
+      lambda { csr.public_key = nil },
+      lambda { csr.public_key = name },
+      lambda { csr.add_attribute(nil) },
+      lambda { csr.add_attribute(name) },
+      lambda { csr.sign(key, nil) },
+      lambda { csr.sign(key, name) },
+      lambda { csr.sign(key.dup, digest) },
+      lambda { key.sign(nil, text) },
+      lambda { key.sign(name, text) },
+      lambda { key.sign(Digest::SHA256.new, text) },
+      lambda { key.dup.private? },
+      lambda { key.dup.to_pem },
+      lambda { key.dup.n },
+      lambda { key.n.dup.to_s(2) },
+      lambda { OpenSSL::ASN1::Integer.new(key.n.dup).to_der },
+      lambda { x509::ExtensionFactory.new(nil, nil, text) },
+      lambda { x509::ExtensionFactory.new.dup.create_extension("subjectAltName", "DNS:example.test", false) },
+      lambda { OpenSSL::PKey::RSA.new(1024, text) }
+    ].map { |call| outcome.call(&call) }
+    # the name of a digest is right for a key as well as for a request
+    [calls.size, calls.uniq, key.sign("SHA256", text) == key.sign(digest, text)].inspect
   when "tempfile"
     files = Nginx::Var.new.files
     path = files + "/openssl-classes"
