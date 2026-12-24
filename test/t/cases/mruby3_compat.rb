@@ -117,7 +117,9 @@ mruby3_compat_cases = [
   ['a subclass of Set with instance variables', 'class M3Set < Set; attr_reader :name; def initialize(name, elems); @name = name; super(elems); end; end; s = M3Set.new("n", [2, 1]); [s.name, s, s.dup.name, (Set[1] & [1]).instance_variable_set(:@a, 5)].inspect', '["n", #<M3Set: {2, 1}>, "n", 5]'],
   ['a subclass of Set with its own add and include?', 'class M3Set2 < Set; def add(x); super(x.to_s); end; end; class M3Set3 < Set; def include?(x); super(x.to_s); end; end; [M3Set2[1, 2], M3Set2.new([3]).merge([4]), Set["1", "2"] <= M3Set3["1", "2", "3"], M3Set3["1"].add?(1), (M3Set2[1] & Set["1"]).class].inspect', '[#<M3Set2: {"1", "2"}>, #<M3Set2: {"3", "4"}>, true, nil, Set]'],
   ['Set#<=>', '[Set[1] <=> Set[1, 2], Set[1, 2] <=> Set[1], Set[1] <=> Set[1], Set[1] <=> Set[2]].inspect', '[-1, 1, 0, nil]'],
-  ['Set#flatten of many levels', 's = Set[0]; 20.times { |i| s = Set[s, i + 1] }; r = Set[1]; r << r; [s.flatten.size, begin; r.flatten; rescue ArgumentError => e; e.message; end].inspect', '[21, "tried to flatten recursive Set"]'],
+  # 17 Sets in each other: mruby 4.1 takes 16. A build with AddressSanitizer allows
+  # only 128 calls in each other, which 21 Sets need.
+  ['Set#flatten of many levels', 's = Set[0]; 16.times { |i| s = Set[s, i + 1] }; r = Set[1]; r << r; [s.flatten.size, begin; r.flatten; rescue ArgumentError => e; e.message; end].inspect', '[17, "tried to flatten recursive Set"]'],
   ['a block of Set that waits', 'f = Fiber.new { Set.new([3, 2, 1]) { |x| Fiber.yield x; x * 2 }.each { |x| Fiber.yield x }; :end }; Array.new(7) { f.resume }.inspect', '[3, 2, 1, 6, 4, 2, :end]'],
   # Not as in v2.7.21, but as in mruby 4.1 and Ruby: the order has no influence on
   # Set#hash, and a Set is equal to one of a subclass. The methods that mruby 4.1
