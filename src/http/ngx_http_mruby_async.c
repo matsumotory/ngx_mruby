@@ -1004,7 +1004,7 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
   ngx_chain_t **last;
   ngx_uint_t armed, status;
   ngx_flag_t alive, holds, sleep_pending, ignored = 0;
-  ngx_http_request_t *prev_r;
+  ngx_http_request_t *r, *prev_r;
   ngx_http_mruby_handler_kind_t kind;
   mrb_value value, *fiber_proc;
   int ai;
@@ -1178,10 +1178,22 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
           ngx_mrb_async_leave_text(re->r, f, 1);
         }
       }
-      if (rc == NGX_DECLINED || !f->detached || re->r->done) {
-        re->r->headers_out.status = status;
-      } else {
-        ngx_mrb_async_end_request(re->r, ctx, f, rc, re->sr == NULL);
+      r = re->r;
+      if (rc == NGX_DECLINED || !f->detached || r->done) {
+        r->headers_out.status = status;
+      }
+      if (rc == NGX_DECLINED || !f->detached) {
+        return NGX_DECLINED;
+      }
+      // nginx is done with the subrequest r, such as an include of a page: the request
+      // of the client ends, unless the location has answered with the status of another
+      // handler. A copy that the mirror module makes has ended alone.
+      if (r->done && r != r->main && !r->background && f->ctx->async_ended_status == 0) {
+        r = r->main;
+        ctx = ngx_mrb_http_get_module_ctx(NULL, r);
+      }
+      if (!r->done && ctx != NULL) {
+        ngx_mrb_async_end_request(r, ctx, f, rc, re->sr == NULL || r != re->r);
       }
       return NGX_DECLINED;
     }
@@ -1193,6 +1205,9 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
       rc = ngx_mrb_finalize_rputs(re->r, ctx, kind);
     } else if (ctx->rputs_chain != NULL) {
       ngx_mrb_rputs_chain_uncount(re->r, ctx->rputs_chain);
+    }
+    if (kind == NGX_HTTP_MRUBY_HANDLER_SET && ngx_mrb_async_status_answers(rc)) {
+      ctx->async_ended_status = rc;
     }
   } else {
     ngx_log_error(NGX_LOG_NOTICE, re->r->connection->log, 0, "%s NOTICE %s:%d: unexpected error, fiber missing",
