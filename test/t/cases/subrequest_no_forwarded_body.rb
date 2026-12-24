@@ -12,7 +12,10 @@
 # - the same for a location of the subrequest that passes $content_length,
 #   $http_content_length and $http_transfer_encoding on, or whose handler
 #   reads them: they are those of the subrequest, which has no body, and the
-#   client's request keeps its own.
+#   client's request keeps its own;
+# - a proxy_set_header of the server block that passes $content_length on for
+#   both requests, where the subrequest is the first one to use the variable:
+#   the upstream receives the client's request once, with its length and body.
 
 t = SimpleTest.new "ngx_mruby test: sub_request forwards no body or Content-Length"
 
@@ -80,6 +83,26 @@ end
 t.assert("sub_request no body - the client's request goes on with its body", 'POST /c2_length_then_proxy on 18291') do
   body = subrequest_recorder_body("POST /c2_length_then_proxy HTTP/1.0\r\nHost: localhost\r\nContent-Length: 10\r\n\r\n0123456789")
   t.assert_equal 'cl=[10] te=[] method=POST', body
+end
+
+# The number of requests that the upstream of c2-server-block has received since
+# the last call, and the requests.
+def requests_of_the_upstream
+  _status, raw = tcp_client(18292, "GET /c2_app_requests HTTP/1.0\r\nHost: localhost\r\n\r\n")
+  raw.to_s.split("\r\n\r\n", 2).last.to_s.split('|')
+end
+
+# The list has every request that the upstream has read, with its length and its
+# body. The second round can use the connection that the first one has left.
+t.assert('sub_request no body - the server block passes $content_length on', 'POST /post to c2-server-block on 18291') do
+  text = "GET /c2_app/body HTTP/1.1\r\nHost: localhost\r\n\r\n"
+  expected = "POST /c2_app/post cl=[#{text.size}] body=[#{text}]"
+  requests_of_the_upstream
+  2.times do
+    _status, raw = tcp_client(18291, "POST /post HTTP/1.0\r\nHost: c2-server-block\r\nContent-Length: #{text.size}\r\n\r\n#{text}")
+    t.assert_equal expected, raw.to_s.split("\r\n\r\n", 2).last
+    t.assert_equal ['2', 'GET /c2_app/auth cl=[] body=[]', expected], requests_of_the_upstream
+  end
 end
 
 t.report
