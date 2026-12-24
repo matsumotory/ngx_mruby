@@ -73,7 +73,7 @@ end
 
 t.assert('mruby_set ends the request - a status after the response has started, in a location with a post_action') do
   connections.each do |connection, version|
-    { 'parts' => '200 part closed', 'body_filter' => 'closed' }.each do |place, cut|
+    { 'parts' => '200 part closed', 'body_filter' => 'closed', 'rate' => '200 part closed' }.each do |place, cut|
       t.assert_equal "#{cut}, #{nexts.call(connection, true)}",
                      r["sleep_status_#{place}_post_action_#{connection}"], "#{place}, #{version}"
     end
@@ -99,6 +99,36 @@ end
     t.assert_equal 'closed, closed', r["#{key}_answered_close"]
     t.assert_equal '200 closed, 200 next', r["#{key}_answered_http2"]
   end
+end
+
+{ 'status' => 'a status', 'raise' => 'an exception', 'output' => 'text' }.each do |key, name|
+  t.assert("mruby_set ends the request - #{name}, when a location with a post_action has answered") do
+    t.assert_equal 'closed, closed', r["#{key}_answered_post_action_keep"]
+    t.assert_equal 'closed, closed', r["#{key}_answered_post_action_close"]
+    t.assert_equal '200 closed, 200 next', r["#{key}_answered_post_action_http2"]
+  end
+end
+
+t.assert('mruby_set ends the request - 444') do
+  { 'upstream' => 'closed', 'parts' => '200 closed', 'answered' => '200 closed',
+    'answered_post_action' => '200 closed' }.each do |place, http2|
+    t.assert_equal 'closed, closed', r["close_#{place}_keep"], place
+    t.assert_equal 'closed, closed', r["close_#{place}_close"], place
+    t.assert_equal "#{http2}, 200 next", r["close_#{place}_http2"], place
+  end
+end
+
+t.assert('mruby_set ends the request - Nginx::ERROR, for which there is no response') do
+  %w[upstream upstream_post_action].product(connections.keys) do |place, connection|
+    t.assert_equal "closed, #{nexts.call(connection, true)}", r["error_#{place}_#{connection}"], "#{place} #{connection}"
+  end
+end
+
+t.assert('mruby_set ends the request', 'a post_action runs before the connection closes, except for 444') do
+  # three connections: a status after a sleep in three places, Nginx::ERROR, and a
+  # status, an exception, text, a value and Nginx::DECLINED when the location has
+  # answered
+  t.assert_equal '27', r['after']
 end
 
 [
@@ -187,8 +217,8 @@ end
   ['text and Nginx::OK', 'output_and_ok', %w[upstream], '200 upstream'],
   ['text and Nginx::DECLINED of a handler after it', 'later_output_declined', %w[upstream], '200 upstream'],
   ['text and Nginx::DECLINED, and a value of another one', 'one_output_declined', %w[upstream], '200 upstream'],
-  ['a value, when the location has answered', 'value', %w[answered], '200 answered'],
-  ['Nginx::DECLINED, when the location has answered', 'declined', %w[answered], '200 answered'],
+  ['a value, when the location has answered', 'value', %w[answered answered_post_action], '200 answered'],
+  ['Nginx::DECLINED, when the location has answered', 'declined', %w[answered answered_post_action], '200 answered'],
   ['Nginx::DECLINED', 'declined', %w[upstream error_page_replaced], '200 upstream'],
   ['Nginx::DECLINED in the location of an error_page', 'declined', %w[error_page_named], '403 upstream'],
   # the handler of the server has declined after the status

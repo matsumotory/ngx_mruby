@@ -20,6 +20,7 @@
 # none came in WAIT seconds. More lines:
 #
 # KEY_status=  $status in the access log, for a request whose response had started
+# after=    how many requests of a post_action the upstream has answered
 # alerts=   the lines of the level alert in the error log, without duplicates
 # resumed=  how often a handler of a later phase ran after the request had ended
 
@@ -27,6 +28,7 @@ require_relative '_private_nginx'
 
 WAIT = 10
 
+$after = Queue.new
 upstream = TCPServer.new('127.0.0.1', 18371)
 Thread.new do
   loop do
@@ -42,6 +44,11 @@ Thread.new do
         end
       else
         sleep 0.5 if head.match?(%r{\A[A-Z]+ /slow})
+        # nginx has nothing else to wait for then
+        if head.start_with?('GET /after')
+          sleep 0.05
+          $after << true
+        end
         sock.write("HTTP/1.1 200 OK\r\nConnection: close\r\nETag: \"1\"\r\nCache-Control: max-age=60\r\n" \
                    "Content-Length: 8\r\n\r\nupstream")
       end
@@ -63,7 +70,7 @@ class Client
 
   # The part of VALUE for a response.
   def answer(status, body, ended = true)
-    text = body.start_with?("<html>\r\n") ? '-' : body.sub(/(part)+/, 'part')
+    text = body.start_with?("<html>\r\n") ? '-' : body.sub(/(part)+p?a?r?/, 'part')
     [status, text, ended ? nil : 'closed'].reject { |part| part.to_s.empty? }.join(' ')
   end
 
@@ -187,6 +194,8 @@ ENDS = {
   'status' => after_sub_request('Nginx.return Nginx::HTTP_FORBIDDEN'),
   'raise' => after_sub_request('raise "refused"'),
   'redirect' => after_sub_request('Nginx.redirect "http://localhost/login"'),
+  'close' => after_sub_request('Nginx.return 444'),
+  'error' => after_sub_request('Nginx.return Nginx::ERROR'),
   'output' => after_sub_request('Nginx.rputs "refused"'),
   'output_ok' => after_sub_request('Nginx.rputs "refused"; Nginx.return Nginx::HTTP_OK'),
   'no_output' => after_sub_request('Nginx.return 202'),
@@ -245,8 +254,13 @@ PLACES = {
   # nginx passes nothing of the body on yet: the filter holds the header only
   'header_held' => "#{BODY_FILTER} #{PROXY}/parts;",
   # nginx runs a post_action before it closes the connection
+  'upstream_post_action' => "post_action /after; #{PROXY}/slow;",
   'parts_post_action' => "proxy_buffering off; post_action /after; #{PROXY}/parts;",
   'body_filter_post_action' => "#{BODY_FILTER} proxy_buffering off; post_action /after; #{PROXY}/parts;",
+  'answered_post_action' => 'post_action /after; return 200 "answered";',
+  # what is left of the response waits in nginx, which sends 10 KB of 40 at once. An
+  # HTTP/2 connection has a window of 64 KB for this and for the next response.
+  'rate_post_action' => 'limit_rate 10k; post_action /after; mruby_content_handler_code \'Nginx.rputs "part" * 10_000\';',
   # the body of a client that sends the rest of it after the response
   'reading' => "#{PROXY}/fast;",
   'auth_request' => "auth_request /auth; #{PROXY}/fast;",
@@ -287,11 +301,14 @@ REFUSED = %w[upstream request_body reading auth_request limit_req cache_lock acc
              content_sleep content_sub_request error_page].freeze
 STARTED = %w[parts body_filter].freeze
 POST_ACTIONS = %w[parts_post_action body_filter_post_action].freeze
+ANSWERED = %w[answered answered_post_action].freeze
 EXCHANGES = {
-  'status' => REFUSED + STARTED + %w[header_held answered] + COPIES.keys,
-  'raise' => REFUSED + STARTED + %w[header_held answered] + COPIES.keys,
+  'status' => REFUSED + STARTED + %w[header_held] + ANSWERED + COPIES.keys,
+  'raise' => REFUSED + STARTED + %w[header_held] + ANSWERED + COPIES.keys,
+  'close' => %w[upstream parts] + ANSWERED,
+  'error' => %w[upstream upstream_post_action],
   'redirect' => %w[upstream],
-  'output' => REFUSED + STARTED + %w[header_held answered] + COPIES.keys,
+  'output' => REFUSED + STARTED + %w[header_held] + ANSWERED + COPIES.keys,
   'output_ok' => %w[upstream],
   'output_status' => %w[upstream],
   'output_declined' => %w[upstream],
@@ -307,15 +324,15 @@ EXCHANGES = {
   'one_output_declined' => %w[upstream],
   'no_output' => %w[upstream],
   'both' => %w[upstream content_sub_request],
-  'sleep_status' => REFUSED + STARTED + %w[header_held] + POST_ACTIONS + COPIES.keys,
+  'sleep_status' => REFUSED + STARTED + %w[header_held rate_post_action] + POST_ACTIONS + COPIES.keys,
   'sleep_raise' => REFUSED + STARTED + %w[header_held],
   'sleep_output' => %w[upstream limit_req access_sleep content_sub_request] + STARTED + COPIES.keys,
   'status_before' => %w[upstream content_sleep error_page_named error_page_replaced],
   'earlier_status' => %w[upstream content_sleep error_page_named error_page_replaced],
   'both_before' => %w[upstream content_sleep error_page_named error_page_replaced],
-  'declined' => %w[upstream answered error_page_named error_page_replaced],
-  'value' => %w[upstream other_location other_location_text answered request_body auth_request limit_req cache_lock
-                earlier_error_page] + ERROR_PAGES.keys,
+  'declined' => %w[upstream error_page_named error_page_replaced] + ANSWERED,
+  'value' => %w[upstream other_location other_location_text request_body auth_request limit_req cache_lock
+                earlier_error_page] + ANSWERED + ERROR_PAGES.keys,
   'sleep_value' => %w[upstream limit_req cache_lock error_page_path]
 }.flat_map { |ending, places| places.map { |place| [ending, place] } }.freeze
 
@@ -408,7 +425,7 @@ private_nginx('set_ends_request', <<~CONF) do |nginx, result|
           location @slow { rewrite ^ /slow break; #{PROXY}; }
           location @slow_text { mruby_set_code $text '#{SET_TEXT}'; rewrite ^ /slow break; #{PROXY}; }
           location = /next { return 200 "next"; }
-          location = /after { internal; #{PROXY}/fast; }
+          location = /after { internal; #{PROXY}/after; }
           location = /resumed { mruby_content_handler_code 'Nginx.rputs $resumed.to_i'; }
 
   #{locations.join.gsub(/^/, ' ' * 8)}
@@ -425,6 +442,7 @@ CONF
     result["#{key}_status"] = status if (STARTED + POST_ACTIONS).any? { |place| key.to_s.include?("_#{place}_") }
   end
   result['resumed'] = Http1.new(nginx.tcp(18370)).request('GET', '/resumed')
+  result['after'] = $after.size
   alerts = nginx.logged(/\[alert\] \d+#\d+: (?:\*\d+ )?(.*)/).map { |line| line[/\A[^,]*/] }.uniq
   result['alerts'] = alerts.join(' | ') unless alerts.empty?
 end
