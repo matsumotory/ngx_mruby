@@ -640,6 +640,14 @@ static void ngx_http_mrb_wait_handler(ngx_http_request_t *r)
   ngx_http_mruby_ctx_t *ctx;
   ngx_http_mrb_fiber_t *f;
 
+  // A "return" in the location, for example, has ended this subrequest while an
+  // mruby_set handler slept. nginx leaves this handler set when the subrequest
+  // runs in the background, as the copy that the mirror module makes, and the
+  // subrequest does not go on.
+  if (r->done) {
+    return;
+  }
+
   ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
   f = ctx != NULL ? ctx->wait : NULL;
 
