@@ -128,10 +128,14 @@ value = begin
       lambda { OpenSSL::ASN1::Integer.new(key.n.dup).to_der },
       lambda { x509::ExtensionFactory.new(nil, nil, text) },
       lambda { x509::ExtensionFactory.new.dup.create_extension("subjectAltName", "DNS:example.test", false) },
-      lambda { OpenSSL::PKey::RSA.new(1024, text) }
+      lambda { OpenSSL::PKey::RSA.new(1024, text) },
+      # the name of a digest is for Request#sign alone
+      lambda { key.sign("SHA256", text) },
+      lambda { key.sign("nothing", text) }
     ].map { |call| outcome.call(&call) }
-    # the name of a digest is right for a key as well as for a request
-    [calls.size, calls.uniq, key.sign("SHA256", text) == key.sign(digest, text)].inspect
+    csr.public_key = key
+    signed = ["SHA256", digest].map { |md| csr.sign(key, md).to_der }
+    [calls.size, calls.uniq, signed.uniq.size].inspect
   # an ASN.1 tag that takes the place of the one of the type (implicit) or goes around it (explicit)
   when "asn1-tags"
     asn1 = OpenSSL::ASN1

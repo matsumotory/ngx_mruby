@@ -38,7 +38,8 @@ worker = http.get(base(18399) + '/worker')['body']
                         'OpenSSL::ASN1::ASN1Error OpenSSL::ASN1::ASN1Error TypeError none',
   # a NUL byte in the name of an object identifier, in that of an extension and in its value
   'nul-bytes' => 'ArgumentError ArgumentError ArgumentError',
-  'objects' => '[22, [TypeError], true]',
+  # and a request that is signed with the name of a digest is the one that is signed with its object
+  'objects' => '[24, [TypeError], 1]',
   # the DER that OpenSSL::ASN1 of CRuby gives for the same arguments
   'asn1-tags' => '800105 a003020105 6103020105 c20161 a003020105 a1053003020105',
   'asn1-arguments' => 'TypeError ' + 'OpenSSL::ASN1::ASN1Error ' * 5 + 'TypeError ' + 'OpenSSL::ASN1::ASN1Error ' * 2 + 'none',
