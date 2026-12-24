@@ -14,7 +14,7 @@
 # and PLACES below and of the connection: "keep" for one that stays open, "close"
 # for a request with "Connection: close", and "http2". VALUE has a part for each
 # request, joined with ", ": the status and the body of the response ("403 page"),
-# with "-" for a page that nginx makes and "part" for one or more parts of the
+# with "-" for a whole page that nginx makes and "part" for one or more parts of the
 # upstream's "/parts", "closed" when nginx closed the connection or the stream,
 # after the status and what came of the body, if anything did, and "no answer" when
 # none came in WAIT seconds. More lines:
@@ -75,7 +75,7 @@ class Client
 
   # The part of VALUE for a response.
   def answer(status, body, ended = true)
-    text = body.start_with?("<html>\r\n") ? '-' : body.sub(/(part)+p?a?r?/, 'part')
+    text = body.sub(%r{\A<html>\r\n.*</html>\r\n}m, '-').sub(/(part)+p?a?r?/, 'part')
     [status, text, ended ? nil : 'closed'].reject { |part| part.to_s.empty? }.join(' ')
   end
 

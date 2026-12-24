@@ -66,7 +66,7 @@ nexts = proc { |connection, last| connection == 'http2' || (connection == 'keep'
   t.assert("mruby_set ends the request - #{name}, while a body filter holds the header of an upstream") do
     connections.each do |connection, version|
       # a page that nginx makes, behind which the filter adds "!"
-      expected = "#{status} -, #{nexts.call(connection, status == '500')}"
+      expected = "#{status} -!, #{nexts.call(connection, status == '500')}"
       t.assert_equal expected, r["#{key}_header_held_#{connection}"], version
       t.assert_equal expected, r["#{key}_header_held_unbuffered_#{connection}"], version
     end
