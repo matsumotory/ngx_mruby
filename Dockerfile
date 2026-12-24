@@ -13,9 +13,10 @@
 # the pin holds on every platform that the index lists.
 FROM ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
 
-# The first line of packages has the build requirements of
-# docs/install/README.md, and the others the libraries of the gems that
-# build_config.rb names in comments.
+# The first two lines of packages have the build requirements of
+# docs/install/README.md. The others are the libraries of the gems that
+# build_config.rb names in comments, and libcurl and hiredis for the gems
+# that you add to it.
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       build-essential bison ca-certificates curl git rake ruby ruby-dev wget \
