@@ -1115,7 +1115,9 @@ static ngx_int_t ngx_http_mruby_event_edit_send(ngx_http_mruby_event_state_t *st
   if (out == NULL) {
     return NGX_OK;
   }
-  ed->unflushed = !(ed->tail->flush || ed->tail->recycled || ed->tail->last_buf);
+  // The write filter of nginx also sends a recycled buffer, as those of
+  // proxy_buffering are, but the TLS layer keeps it until a flush.
+  ed->unflushed = !(ed->tail->flush || ed->tail->last_buf);
 
   for (last = &ed->busy; *last != NULL; last = &(*last)->next) {
     /* void */
