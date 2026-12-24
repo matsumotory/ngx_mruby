@@ -812,13 +812,13 @@ static void ngx_mrb_async_close_event_handler(ngx_http_request_t *r)
 {
   ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
 
-  if (ctx != NULL && ctx->async_ended_status == NGX_HTTP_CLOSE) {
-    ngx_http_finalize_request(r, NGX_HTTP_CLOSE);
+  // nginx calls this again when a thread has read the file. Before that, the post_action
+  // does not go on, and nginx starts it for 444 as well.
+  if (r->aio) {
     return;
   }
-  // nginx calls this again when a thread has read the file: the post_action does not
-  // go on before
-  if (r->aio) {
+  if (ctx != NULL && ctx->async_ended_status == NGX_HTTP_CLOSE) {
+    ngx_http_finalize_request(r, NGX_HTTP_CLOSE);
     return;
   }
   if (!ngx_mrb_ends_with(r, ngx_mrb_async_http_sub_request_ended)) {
