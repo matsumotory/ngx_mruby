@@ -5,16 +5,15 @@
 #
 # The SBOM that syft makes from an image (SPDX JSON, anchore/sbom-action)
 # lists the packages of the base image, but not mruby, NDK, the
-# third-party mrbgems and hiredis, which are compiled into the modules:
-# no package database of the image names them (checked on 2026-12-06 with
-# an image of dist/Dockerfile). BUNDLED_JSON is bundled_sources.json of the
-# source tarball (dist/make_tarball.sh), which the image also carries in
-# /usr/share/doc/ngx_mruby/. Each of its entries becomes a package, with
-# the repository and the commit (or the version) of the source and its
-# declared license, and the document gets a package for ngx_mruby itself
-# that CONTAINS them. The gems of mruby's test build
-# (mruby/build/repos/test/), which build the tools of the suite and are not
-# linked into the modules, are left out.
+# third-party mrbgems, hiredis and Onigmo, which are compiled into the
+# modules: no package database of the image names them (checked on
+# 2026-12-06 with an image of dist/Dockerfile). BUNDLED_JSON is
+# bundled_sources.json of the source tarball (dist/make_tarball.sh), which
+# the image also carries in /usr/share/doc/ngx_mruby/. Each of its entries
+# that is linked into the modules becomes a package with the name of its
+# repository, the commit (or the version) of the source and its declared
+# license, and the document gets a package for ngx_mruby itself that
+# CONTAINS them.
 
 require 'json'
 
@@ -56,10 +55,10 @@ packages << package(root_id, 'ngx_mruby', 'https://github.com/matsumotory/ngx_mr
                     "version #{bundled.fetch('ngx_mruby')}")
 relationships << { 'spdxElementId' => 'SPDXRef-DOCUMENT', 'relationshipType' => 'DESCRIBES',
                    'relatedSpdxElement' => root_id }
-linked = bundled.fetch('bundled').reject { |b| b.fetch('path').start_with?('mruby/build/repos/test/') }
+linked = bundled.fetch('bundled').select { |b| b.fetch('linked') }
 linked.each_with_index do |b, i|
   id = "SPDXRef-Package-ngx-mruby-bundled-#{i}"
-  name = File.basename(b.fetch('path')).sub(/\.tar\.gz\z/, '')
+  name = File.basename(b.fetch('repository'))
   version = b['commit'] || b['version']
   packages << package(id, name, b['repository'], version, b['license'],
                       "compiled into the modules; #{b.fetch('path')} of the source tarball" \

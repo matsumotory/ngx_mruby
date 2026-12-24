@@ -327,7 +327,7 @@ release notes as a behavior change.
   only what one machine does not hold and the checks kept in CI with their
   reason written here.
   What one machine does not hold: the other cells of the build matrix
-  (nginx versions, link modes, `--with-openssl-src`, OpenSSL 3.5.9 built
+  (nginx versions, link modes, `--with-openssl-src`, OpenSSL 3.5.10 built
   from source, and 4.1.1 in one cell of the full matrix), the x86-64 runner and a clean environment; CI spreads the
   local checks to them. The checks kept in CI: one, CodeQL (the `codeql`
   job). The job uploads its results to GitHub's code scanning, and GitHub
@@ -389,7 +389,7 @@ release notes as a behavior change.
   runs only in the runs of the full matrix (the nightly run, the check
   before a tag, the label `full-matrix` and "Run workflow" without
   `base`), in one cell: nginx 1.30.9 with the dynamic module, the
-  installed OpenSSL 3.5.9 and no `--with-openssl-src`. That cell is also
+  installed OpenSSL 3.5.10 and no `--with-openssl-src`. That cell is also
   one of the four cells of a PR's run, so `test.yml` chooses the case by
   the kind of run (`build` `full`) and the cell together, and the run of a
   PR without the label `full-matrix` does not run it. The reasons: the
@@ -980,7 +980,11 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   `test/ci/`, `npm run check:ci` in `site/` when it gives `docs`, `site`
   or `examples` (below), the checks of "The 2.x pages of the site"
   in `docs/test/README.md` for `docs/` on `master`, zizmor for `.github/` ("Static analysis of the
-  workflows" in `docs/test/README.md`), and `bash test/gem_heads.sh
+  workflows" in `docs/test/README.md`), `ruby
+  .github/scripts/test_release_workflows.rb` ("Images and the source
+  tarball" in `docs/test/README.md`), which no CI job runs, for
+  `images.yml`, `tarball.yml` and `.github/scripts/image_rebuilds.sh`, and
+  `bash test/gem_heads.sh
   build_config.rb "" .claude/tmp/gem-heads.tsv` (with `gh` and a token;
   "Heads of the GitHub gems" in `docs/test/README.md`) when the change
   touches `build_config.rb`, `test/gem_heads.sh` or
@@ -997,7 +1001,7 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   `docs/test/README.md` describes each of them. CodeQL is not run locally
   ("Branches and pull requests" gives the reason). The docker forms of
   the sanitizer and valgrind runs build against the OpenSSL of Ubuntu
-  22.04 (3.0.2), while the cells of CI build OpenSSL from source (3.5.9,
+  22.04 (3.0.2), while the cells of CI build OpenSSL from source (3.5.10,
   and 4.1.1 in one cell of the full matrix);
   the cells cover that difference. The sanitizers, valgrind,
   the comparison and the soak need Linux: on macOS, run them in a Linux

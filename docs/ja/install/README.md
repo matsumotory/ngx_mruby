@@ -55,7 +55,7 @@ RUN sed -i '1i load_module modules/ngx_http_mruby_module.so;' /etc/nginx/nginx.c
 
 動的モジュールは、ビルドしたときと同じバージョンのnginxにしか読み込めません。`FROM`とタグのnginxのバージョンをそろえ、Alpineのイメージには`-alpine`のタグのモジュールを使ってください。ディストリビューションのnginxや独自にビルドしたnginxでは、下の手順でソースからビルドします。
 
-イメージの`/usr/share/doc/ngx_mruby/`には、モジュールに組み込んだソースの一覧とライセンスのファイルがあります。一覧の`bundled_sources.json`は、mruby、NDK、サードパーティのmrbgems、hiredisを、リポジトリとコミットとともに挙げます。各イメージには、provenanceのattestationとSPDXのSBOMがあります。attestationは、ビルドしたワークフローの実行、リリースのコミット、このリポジトリを示します。attestationは、GitHub CLIの`gh attestation verify`で検証できます。
+イメージの`/usr/share/doc/ngx_mruby/`には、モジュールに組み込んだソースの一覧とライセンスのファイルがあります。一覧の`bundled_sources.json`のうち、`"linked": true`の項目がモジュールに組み込んだソースです。mruby、Prism、NDK、サードパーティのmrbgems、Onigmo、hiredisなどを、リポジトリとともに挙げます。コミットかバージョンも、分かるものには書いてあります。各イメージには、provenanceのattestationとSPDXのSBOMがあります。attestationは、ビルドしたワークフローの実行、リリースのコミット、このリポジトリを示します。attestationは、GitHub CLIの`gh attestation verify`で検証できます。
 
 ```sh
 gh attestation verify oci://ghcr.io/matsumotory/ngx_mruby:3.0.0-rc.4-nginx1.31.11 \
@@ -97,7 +97,7 @@ mrubyのソースと、後述するサードパーティgemのロックはリポ
 
 ### ソースのtarballからビルドする
 
-`v3.0.0-alpha.5`より後のv3系のリリースは、GitHubのリリースのassetに、ソースのtarballの`ngx_mruby-<version>.tar.gz`も付けます。tarballには、リリースのツリーに加えて、`build_config.rb.lock`のコミットのサードパーティのmrbgemsと、mruby-redisがビルドするhiredisが入っています。そのため、tarballのビルドはGitHubから何も取得しません。最上位の`bundled_sources.json`が、それらをリポジトリ、コミット、ライセンスとともに挙げます。ビルドする前に、tarballを確かめてください。
+`v3.0.0-alpha.5`より後のv3系のリリースは、GitHubのリリースのassetに、ソースのtarballの`ngx_mruby-<version>.tar.gz`も付けます。tarballには、リリースのツリーに加えて、`build_config.rb.lock`のコミットのサードパーティのmrbgemsと、mruby-redisがビルドするhiredisが入っています。そのため、tarballのビルドはGitHubから何も取得しません。最上位の`bundled_sources.json`が、それらと、ツリーに取り込んだほかのプロジェクトのソースを、リポジトリとライセンスとともに挙げます。コミットかバージョンも、分かるものには書いてあります。ビルドする前に、tarballを確かめてください。
 
 ```sh
 gh release download v3.0.0-rc.4 -R matsumotory/ngx_mruby -p 'ngx_mruby-*.tar.gz'
@@ -254,7 +254,7 @@ NGINX_SRC_ENV="$NGINX_SOURCE_DIR" sh ./build.sh --with-openssl-src=/absolute/pat
 make install
 ```
 
-ソースのOpenSSLにも、同じ理由で3.0以降が要ります。CIは、この方法で3.5.9をビルドします。全セルのうち1つのセルでは、4.xの最新のリリースである4.1.1をビルドします([実行するジョブの選択](../test/README.md#実行するジョブの選択))。過去のOpenSSL 1.0.2g取得例を、現在の推奨手順として使わないでください。独自のOpenSSLビルドには別途検証が必要です。
+ソースのOpenSSLにも、同じ理由で3.0以降が要ります。CIは、この方法で3.5.10をビルドします。全セルのうち1つのセルでは、4.xの最新のリリースである4.1.1をビルドします([実行するジョブの選択](../test/README.md#実行するジョブの選択))。過去のOpenSSL 1.0.2g取得例を、現在の推奨手順として使わないでください。独自のOpenSSLビルドには別途検証が必要です。
 
 #### 動的モジュールとしてビルドする
 

@@ -519,7 +519,9 @@ session:
 
 1. creates the release as a draft at the commit where the check ends:
    `gh release create <tag> --draft --target <commit> --title <title>
-   --notes-file <body>` (a draft creates no tag yet);
+   --notes-file <body>`, with `--prerelease` when the tag has a pre-release
+   part (`-rc.1`), because GitHub takes the newest release without that mark
+   as the latest (a draft creates no tag yet);
 2. starts `tarball.yml` on the base branch while its head is that commit,
    and waits for it:
 
@@ -528,7 +530,8 @@ session:
    gh workflow run tarball.yml --ref <branch> -f release=<tag>
    ```
 
-   The job `attach` stops unless the draft targets the commit of the run.
+   The job `attach` stops unless the draft targets the commit of the run,
+   and is marked as a pre-release exactly when its tag is one.
    When another pull request was merged in between, the check of "Before
    the tag" decides the commit again;
 3. downloads the asset and checks it: `gh attestation verify
@@ -540,7 +543,9 @@ session:
    directory of mruby-redis, and nothing else);
 4. publishes the draft (`gh release edit <tag> --draft=false`), which
    creates the tag and starts `test.yml` on the tag, as for every release,
-   and `images.yml`;
+   and `images.yml`. A published release takes no asset any more, and
+   `images.yml` fails on a release without the tarball: do not publish
+   before step 3 passed;
 5. waits for `images.yml`, and checks one image per libc with
    `gh attestation verify oci://ghcr.io/matsumotory/ngx_mruby:<tag of the
    image> -R matsumotory/ngx_mruby --source-ref refs/tags/<tag>` and
@@ -815,16 +820,18 @@ label `org.opencontainers.image.base.digest` of the images of each of the
 two tags. For a tag with cells whose base changed (the official image was
 rebuilt) or whose image does not exist yet (a new nginx patch), it starts
 `images.yml` on that tag with the inputs `lines` and `libcs` of those
-cells, waits for the run and fails when the run fails. The run pushes the
+cells, waits for the run and fails when the run fails. For the newest tag
+without a pre-release part, it does the same when a tag that moves is
+missing or names another image than the one of its cell. The run pushes the
 same tags with new digests and their own attestations. It needs no
 go-ahead: the module in the images is the one of the release that was
 already published (decision 3). It starts nothing when no v3 tag has
 `images.yml`, for a tag while a run of `images.yml` on it has not finished
 (the run of the tag's push among them), and when every image is built on
-the current base. It fails and starts nothing when the newest run of
-`images.yml` on one of the two tags failed, was cancelled or timed out,
-and when a read of Docker Hub, GHCR or the GitHub API fails or does not
-give a digest.
+the current base and every tag that moves names the image of its cell. It
+fails and starts nothing when the newest run of `images.yml` on one of the
+two tags failed, was cancelled or timed out, and when a read of Docker Hub,
+GHCR or the GitHub API fails or does not give a digest.
 
 What this asks of the session that publishes a release, and of the sessions
 after it:

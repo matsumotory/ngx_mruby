@@ -188,7 +188,7 @@ gh run watch "${run:?no run of site.yml on next since $since}" --exit-status
 
 `v3.0.0-alpha.5`より後の最初のv3系のプレリリースから、v3系の各リリースは、ソースのtarballの`ngx_mruby-<version>.tar.gz`を付け、GHCRにイメージを公開します。テストの手順の[イメージとソースのtarball](../test/README.md#イメージとソースのtarball)を見てください。v2系のリリースには、どちらもありません。リリースを公開すると、`images.yml`を始めるタグがpushされます。そのため、オーナーのリリースの許可は、そのリリースのtarballと最初のイメージも含みます。許可の後に、セッションは次の順に進めます。
 
-1. チェックの終わるコミットで、リリースをDraftとして作ります。コマンドは`gh release create <tag> --draft --target <commit> --title <title> --notes-file <body>`です。Draftはまだタグを作りません。
+1. チェックの終わるコミットで、リリースをDraftとして作ります。コマンドは`gh release create <tag> --draft --target <commit> --title <title> --notes-file <body>`です。タグに`-rc.1`のようなプレリリースの部分があるときは、`--prerelease`を付けます。GitHubは、この印の無い最新のリリースをLatestにするからです。Draftはまだタグを作りません。
 2. ベースブランチの先頭がそのコミットである間に、そのブランチで`tarball.yml`を始め、終わるまで待ちます。
 
    ```sh
@@ -196,9 +196,9 @@ gh run watch "${run:?no run of site.yml on next since $since}" --exit-status
    gh workflow run tarball.yml --ref <branch> -f release=<tag>
    ```
 
-   `attach`のジョブは、Draftの対象のコミットが実行のコミットと違えば止まります。間に別のプルリクエストをマージしたときは、「タグの前に」のチェックでコミットを決め直します。
+   `attach`のジョブは、Draftの対象のコミットが実行のコミットと違うときと、プレリリースの印がタグと合わないときに止まります。間に別のプルリクエストをマージしたときは、「タグの前に」のチェックでコミットを決め直します。
 3. assetをダウンロードして確かめます。`gh attestation verify ngx_mruby-<version>.tar.gz -R matsumotory/ngx_mruby --source-ref refs/heads/<branch> --source-digest <commit> --signer-workflow matsumotory/ngx_mruby/.github/workflows/tarball.yml`が通ることと、ファイルが`git archive <commit>`のファイルと`bundled_sources.json`が挙げるソースだけであることを確かめます。そのソースは、`mruby/build/repos/`とmruby-redisのhiredisのディレクトリにあります。
-4. Draftを公開します(`gh release edit <tag> --draft=false`)。公開するとタグができ、どのリリースとも同じくタグで`test.yml`が始まり、`images.yml`も始まります。
+4. Draftを公開します(`gh release edit <tag> --draft=false`)。公開するとタグができ、どのリリースとも同じくタグで`test.yml`が始まり、`images.yml`も始まります。公開したリリースには、もうassetを付けられません。tarballの無いリリースでは、`images.yml`が失敗します。3が通る前に公開してはいけません。
 5. `images.yml`が終わるまで待ちます。libcごとに1つのイメージを、`gh attestation verify oci://ghcr.io/matsumotory/ngx_mruby:<イメージのタグ> -R matsumotory/ngx_mruby --source-ref refs/tags/<tag>`と`sh dist/check_image.sh`で確かめます。
 6. ログインせずにイメージをpullできることを確かめます。`images.yml`のようなワークフローが`GITHUB_TOKEN`で作ったパッケージは、ワークフローを実行したリポジトリの公開範囲を引き継ぎます。そのため、パッケージ`ghcr.io/matsumotory/ngx_mruby`は、`v3.0.0-beta.1`で最初のイメージをpushしたときから公開されていました。この引き継ぎは、[Publishing and installing a package with GitHub Actions](https://docs.github.com/en/packages/managing-github-packages-using-github-actions-workflows/publishing-and-installing-a-package-with-github-actions)に書かれています。イメージのタグごとに、匿名のトークンでマニフェストを取得し、ステータスが200であることを確かめます。
 
@@ -276,7 +276,7 @@ gh run watch "${run:?no run of site.yml on next since $since}" --exit-status
 
 v3系のリリースのイメージ(`ghcr.io/matsumotory/ngx_mruby`)は、最初に、リリースのタグが始める`images.yml`が、公式のnginxイメージをベースにしてビルドします。手順は上の[v3系のリリースのtarballとイメージ](#3xのリリースのtarballとイメージ)にあります。v2系のリリースにはイメージが無く、この節に書いたことはどれも動きません。
 
-`.github/workflows/image-rebuilds.yml`は、v3系のリリースのイメージを、いまの公式イメージをベースにした状態に保ちます。GitHubはデフォルトブランチのファイルからしかスケジュールを動かさないので、このワークフローは`master`にあり、毎日03:47 UTC(日本時間12:47)に動きます。対象は、`images.yml`を持つv3系のタグのうちの2つで、最新のタグと、プレリリースではない最新のタグです。後者のイメージには、新しいリリースで指すイメージが変わるタグ(`mainline`、`latest`、`stable`と、それぞれの`-alpine`の形)も付いています。v3.0.0より前は、2つとも同じタグで、最新のプレリリースのタグです。`next`の`docs/proposals/archive/distribution.md`の決定3(2026-12-03)が挙げるのは、最新のv3系のタグだけです。このワークフローが2つ目のタグも対象にするのは、リリースの後にプレリリースを出したときに、`latest`と`stable`のイメージが古いベースのまま残らないようにするためです。これを防ぐことが、決定3の目的です。ワークフローは、`nginx:mainline`と`nginx:stable`のnginxのバージョンと、`nginx:<version>`と`nginx:<version>-alpine`のdigestを読み、2つのタグのそれぞれのイメージのラベル`org.opencontainers.image.base.digest`と比べます。ベースが変わったセル(公式イメージがビルドし直されたとき)か、イメージがまだ無いセル(nginxの新しいパッチが出たとき)があるタグでは、それらのセルの`lines`と`libcs`の入力を付けて、そのタグで`images.yml`を始めます。その実行が終わるまで待ち、実行が失敗したら、このワークフローも失敗します。`images.yml`の実行は、同じタグを新しいdigestでpushし、それぞれのattestationも作ります。許可は要りません。イメージに入っているモジュールは、すでに公開したリリースのものだからです(決定3)。`images.yml`を持つv3系のタグが無いときと、すべてのイメージがいまのベースでビルドされているときは、何も始めません。あるタグの`images.yml`の実行(タグのpushが始めた実行も含みます)がまだ終わっていないときは、そのタグについては何も始めません。2つのタグのどちらかで、最新の`images.yml`の実行が失敗、キャンセル、タイムアウトで終わったときと、Docker Hub、GHCR、GitHub APIの読み取りが失敗したときや、読み取りでdigestが得られなかったときは、何も始めずに失敗します。
+`.github/workflows/image-rebuilds.yml`は、v3系のリリースのイメージを、いまの公式イメージをベースにした状態に保ちます。GitHubはデフォルトブランチのファイルからしかスケジュールを動かさないので、このワークフローは`master`にあり、毎日03:47 UTC(日本時間12:47)に動きます。対象は、`images.yml`を持つv3系のタグのうちの2つで、最新のタグと、プレリリースではない最新のタグです。後者のイメージには、新しいリリースで指すイメージが変わるタグ(`mainline`、`latest`、`stable`と、それぞれの`-alpine`の形)も付いています。v3.0.0より前は、2つとも同じタグで、最新のプレリリースのタグです。`next`の`docs/proposals/archive/distribution.md`の決定3(2026-12-03)が挙げるのは、最新のv3系のタグだけです。このワークフローが2つ目のタグも対象にするのは、リリースの後にプレリリースを出したときに、`latest`と`stable`のイメージが古いベースのまま残らないようにするためです。これを防ぐことが、決定3の目的です。ワークフローは、`nginx:mainline`と`nginx:stable`のnginxのバージョンと、`nginx:<version>`と`nginx:<version>-alpine`のdigestを読み、2つのタグのそれぞれのイメージのラベル`org.opencontainers.image.base.digest`と比べます。ベースが変わったセル(公式イメージがビルドし直されたとき)か、イメージがまだ無いセル(nginxの新しいパッチが出たとき)があるタグでは、それらのセルの`lines`と`libcs`の入力を付けて、そのタグで`images.yml`を始めます。その実行が終わるまで待ち、実行が失敗したら、このワークフローも失敗します。プレリリースではない最新のタグでは、`latest`や`stable`のようなタグが無いときや、そのセルのイメージと違うイメージを指すときも、同じようにします。`images.yml`の実行は、同じタグを新しいdigestでpushし、それぞれのattestationも作ります。許可は要りません。イメージに入っているモジュールは、すでに公開したリリースのものだからです(決定3)。`images.yml`を持つv3系のタグが無いときは、何も始めません。すべてのイメージがいまのベースでビルドされていて、`latest`や`stable`のようなタグがどれもそのセルのイメージを指しているときも、何も始めません。あるタグの`images.yml`の実行(タグのpushが始めた実行も含みます)がまだ終わっていないときは、そのタグについては何も始めません。2つのタグのどちらかで、最新の`images.yml`の実行が失敗、キャンセル、タイムアウトで終わったときと、Docker Hub、GHCR、GitHub APIの読み取りが失敗したときや、読み取りでdigestが得られなかったときは、何も始めずに失敗します。
 
 リリースを公開するセッションと、その後のセッションがすることは次のとおりです。
 
