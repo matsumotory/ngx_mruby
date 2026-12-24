@@ -48,6 +48,11 @@ static ngx_http_output_body_filter_pt ngx_http_next_refused_body_filter;
  */
 static ngx_flag_t ngx_http_mruby_used[NGX_HTTP_MRUBY_CODES];
 
+// The first filters of the lists before nginx reads an http {} block, for
+// ngx_http_mruby_init
+static ngx_http_output_header_filter_pt ngx_http_mruby_last_top_header_filter;
+static ngx_http_output_body_filter_pt ngx_http_mruby_last_top_body_filter;
+
 // set conf
 static void *ngx_http_mruby_create_srv_conf(ngx_conf_t *cf);
 static char *ngx_http_mruby_merge_srv_conf(ngx_conf_t *cf, void *parent, void *child);
@@ -59,6 +64,7 @@ static char *ngx_http_mruby_merge_loc_conf(ngx_conf_t *cf, void *parent, void *c
 // set init function
 static ngx_int_t ngx_http_mruby_preinit(ngx_conf_t *cf);
 static ngx_int_t ngx_http_mruby_init(ngx_conf_t *cf);
+static ngx_int_t ngx_http_mruby_init_conf(ngx_conf_t *cf);
 static ngx_int_t ngx_http_mruby_handler_init(ngx_http_core_main_conf_t *cmcf, ngx_http_mruby_main_conf_t *mmcf);
 static ngx_int_t ngx_http_mruby_init_module(ngx_cycle_t *cycle);
 static ngx_int_t ngx_http_mruby_init_worker(ngx_cycle_t *cycle);
@@ -655,11 +661,35 @@ static ngx_flag_t ngx_http_mruby_uses(ngx_http_mruby_main_conf_t *mmcf, ngx_uint
 
 static ngx_int_t ngx_http_mruby_preinit(ngx_conf_t *cf)
 {
+  ngx_http_mruby_last_top_header_filter = ngx_http_top_header_filter;
+  ngx_http_mruby_last_top_body_filter = ngx_http_top_body_filter;
+
   // the variables of the event filter, which access_log reads
   return ngx_http_mruby_event_add_variables(cf);
 }
 
+/*
+ * The postconfiguration. The filters of nginx come before and after the ones
+ * of ngx_mruby in the lists of the output filters, and nginx has started both
+ * lists again. When this fails, for example because the code of mruby_init
+ * raised, nginx goes on with the configuration that it has, and does not call
+ * the postconfiguration of the later modules, whose filters would be missing
+ * in the workers that the master starts later. Each filter keeps the next one
+ * in a static variable of its own, which the later modules have not set
+ * again. The lists are whole again with the filters that came first in them.
+ */
 static ngx_int_t ngx_http_mruby_init(ngx_conf_t *cf)
+{
+  if (ngx_http_mruby_init_conf(cf) != NGX_OK) {
+    ngx_http_top_header_filter = ngx_http_mruby_last_top_header_filter;
+    ngx_http_top_body_filter = ngx_http_mruby_last_top_body_filter;
+    return NGX_ERROR;
+  }
+
+  return NGX_OK;
+}
+
+static ngx_int_t ngx_http_mruby_init_conf(ngx_conf_t *cf)
 {
   ngx_http_core_main_conf_t *cmcf;
   ngx_http_mruby_main_conf_t *mmcf;
