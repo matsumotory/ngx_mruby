@@ -1519,10 +1519,9 @@ static void ngx_mrb_async_http_next_subrequest(ngx_http_request_t *r)
 }
 
 // Installs ngx_mrb_async_http_next_subrequest for the parent of sr, which ends,
-// unless a handler of the parent waits, or nginx closes the parent
-// (ngx_http_terminate_request). nginx takes sr out of r->postponed when it is
-// the active request of the connection; otherwise sr stays there as well, until
-// nginx finalizes it a second time.
+// unless nginx closes the parent (ngx_http_terminate_request). nginx takes sr
+// out of r->postponed when it is the active request of the connection; otherwise
+// sr stays there as well, until nginx finalizes it a second time.
 static void ngx_mrb_async_http_keep_subrequests(ngx_http_request_t *sr)
 {
   ngx_http_request_t *r = sr->parent;
@@ -1535,7 +1534,7 @@ static void ngx_mrb_async_http_keep_subrequests(ngx_http_request_t *sr)
       break;
     }
   }
-  if (pr == NULL || r->write_event_handler == ngx_mrb_async_wait_event_handler) {
+  if (pr == NULL) {
     return;
   }
   e = ngx_http_ephemeral(r->main);
