@@ -6,6 +6,11 @@
 t = SimpleTest.new 'ngx_mruby test: mruby without mruby3-compat'
 
 mruby_dir = "#{ENV['NGINX_INSTALL_DIR']}/mruby_without_compat"
+mruby = "#{mruby_dir}/without_compat/bin/mruby"
+
+# When the build fails, the case fails too, and does not run the mruby of an
+# earlier run.
+File.delete(mruby) if File.exist?(mruby)
 
 # mrbc of a build with AddressSanitizer ends without freeing everything.
 build_log = `cd mruby && ASAN_OPTIONS=detect_leaks=0 MRUBY_BUILD_DIR=#{mruby_dir} MRUBY_CONFIG=../test/mruby_without_compat.rb rake 2>&1`
@@ -54,8 +59,8 @@ RUBY
 t.assert('mruby without mruby3-compat', 'an exception in a begin with an empty ensure') do
   path = "#{mruby_dir}/ensure.rb"
   File.open(path, 'w') { |f| f.write script }
-  out = `#{mruby_dir}/without_compat/bin/mruby #{path} 2>&1`
-  puts build_log if out.include?('not found')
+  out = `#{mruby} #{path} 2>&1`
+  puts build_log unless File.exist?(mruby)
   t.assert_equal [
     'in_method: raised method',
     'in_begin: raised begin',

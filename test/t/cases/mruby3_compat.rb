@@ -108,6 +108,7 @@ mruby3_compat_cases = [
   ['nil as the number of Array#last', '[[1, 2].last(nil), [1, 2].last(1), [1, 2].last, [].last].inspect', '[[], [2], 2, nil]'],
   ['nil as the separator of Set#join', '[Set.new([1, 2]).join(nil), Set.new([1, 2]).join("-"), Set.new([1, 2]).join].join(",")', '12,1-2,12'],
   ['Set#flatten_merge', 'Set.new([1]).flatten_merge(Set.new([2, Set.new([3])])).to_a.inspect', '[1, 2, 3]'],
+  ['an Array in Set#join', '[Set[[1, 2], 3].join(","), Set[[1, [2]]].join].inspect', '["1,2,3", "12"]'],
   # The elements of a Set are in the order in which they were added.
   ['the order of a Set', 's = Set.new(%w[alpha beta gamma delta epsilon zeta]); r = []; s.each { |x| r << x[0] }; [s.to_a, s.first, s.first(2), s.join(","), r.join, [*s].last].inspect', '[["alpha", "beta", "gamma", "delta", "epsilon", "zeta"], "alpha", ["alpha", "beta"], "alpha,beta,gamma,delta,epsilon,zeta", "abgdez", "zeta"]'],
   ['the order of a Set of 1000 elements', 'a = []; 1000.times { |i| a << "k#{i * 7919 % 1000}" }; Set.new(a).to_a == a', 'true'],
