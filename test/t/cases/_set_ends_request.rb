@@ -42,6 +42,12 @@ Thread.new do
           sock.write('part')
           sleep 0.05
         end
+      elsif head.start_with?('GET /include')
+        # a page with the include of a location at once, and the rest of it after 500 ms
+        page = "<!--# include virtual=\"#{head[%r{/include(/\S*)}, 1]}\" -->"
+        sock.write("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: #{page.size + 4}\r\n\r\n#{page}")
+        sleep 0.5
+        sock.write('rest')
       elsif head.start_with?('GET /late')
         # the header at once, and the body after 500 ms
         sock.write("HTTP/1.1 200 OK\r\nConnection: close\r\nETag: \"1\"\r\nContent-Length: 40\r\n\r\n")
@@ -113,13 +119,30 @@ class Http1 < Client
     return head if head.is_a?(Symbol)
 
     status = head[%r{\AHTTP/1\.1 (\d+)}, 1]
-    length = method == 'HEAD' ? 0 : head[/^Content-Length: (\d+)/i, 1].to_i
-    ended = read { @data.bytesize >= length }
-    text = @data.slice!(0, length)
+    if head.match?(/^Transfer-Encoding: chunked/i)
+      ended = read { @data.include?("0\r\n\r\n") }
+      text = chunks
+    else
+      length = method == 'HEAD' ? 0 : head[/^Content-Length: (\d+)/i, 1].to_i
+      ended = read { @data.bytesize >= length }
+      text = @data.slice!(0, length)
+    end
     @sock.write(body.last) if body
     answer(status, text, ended == true)
   rescue Errno::EPIPE, Errno::ECONNRESET
     :closed
+  end
+
+  private
+
+  # Takes the chunks that have arrived out of @data, and returns their text.
+  def chunks
+    text = ''.b
+    while (size = @data.slice!(/\A\h+\r\n/).to_s.hex).positive?
+      text << @data.slice!(0, size + 2)[0, size]
+    end
+    @data.slice!(/\A\r\n/)
+    text
   end
 end
 
@@ -213,6 +236,9 @@ ENDS = {
   'sleep_status' => after_sleep('Nginx.return Nginx::HTTP_FORBIDDEN'),
   'sleep_raise' => after_sleep('raise "refused"'),
   'sleep_output' => after_sleep('Nginx.rputs "refused"'),
+  'sleep_close' => after_sleep('Nginx.return 444'),
+  'sleep_sub_request_status' => after_sleep('Nginx::Async::HTTP.sub_request "/fast_check"; Nginx.return Nginx::HTTP_FORBIDDEN'),
+  'sleep_earlier_status' => "#{SET_STATUS} #{after_sleep('"second"')}",
   'output_status' => after_sub_request('Nginx.rputs "text"; Nginx.return Nginx::HTTP_FORBIDDEN'),
   'output_declined' => after_sub_request('Nginx.rputs "text"; Nginx.return Nginx::DECLINED'),
   'output_and_ok' => after_sub_request('Nginx.rputs "text"; Nginx.return Nginx::OK'),
@@ -318,6 +344,19 @@ COPIES = {
 # request itself has its response.
 CHECKED_COPY = 'checked_copy'.freeze
 
+# The mruby_set handler is in the location of a subrequest, which has answered when
+# the handler ends: of an include of a page, which is not complete then, and of a
+# request that waits for its upstream.
+SUBREQUESTS = {
+  'include' => 'ssi on; ssi_types *; ' \
+               'return 200 \'<!--# include virtual="/%s" --><!--# include virtual="/slow_check" -->\';',
+  'include_upstream' => "ssi on; ssi_types *; proxy_buffering off; #{PROXY}/include/%s;",
+  'include_post_action' => "ssi on; ssi_types *; post_action /after; proxy_buffering off; #{PROXY}/include/%s;",
+  'auth_answered' => "auth_request /%s; #{PROXY}/slow;",
+  'handler_answered' => "mruby_access_handler_code 'Nginx::Async::HTTP.sub_request \"/%s\"; " \
+                        "Nginx.return Nginx::DECLINED'; #{PROXY}/slow;"
+}.freeze
+
 # The mruby_set handler is in the location that an error_page has led the request
 # to, after an access handler of another location has refused it. The handler of the
 # server runs again for a path, not for a name.
@@ -337,6 +376,7 @@ EXCHANGES = {
   'status' => REFUSED + STARTED + HELD + ANSWERED + COPIES.keys + [CHECKED_COPY],
   'raise' => REFUSED + STARTED + HELD + ANSWERED + COPIES.keys,
   'close' => %w[upstream parts] + ANSWERED,
+  'sleep_close' => %w[include include_post_action],
   'error' => %w[upstream upstream_post_action],
   'redirect' => %w[upstream],
   'output' => REFUSED + STARTED + HELD + ANSWERED + COPIES.keys,
@@ -358,16 +398,20 @@ EXCHANGES = {
   'output_before_declined' => %w[upstream access_value content_output],
   'no_output' => %w[upstream],
   'both' => %w[upstream content_sub_request],
-  'sleep_status' => REFUSED + STARTED + HELD + %w[rate_post_action] + POST_ACTIONS + COPIES.keys + [CHECKED_COPY],
-  'sleep_raise' => REFUSED + STARTED + HELD,
-  'sleep_output' => %w[upstream limit_req access_sleep content_sub_request] + STARTED + COPIES.keys,
+  'sleep_status' => REFUSED + STARTED + HELD + %w[rate_post_action] + POST_ACTIONS + COPIES.keys + [CHECKED_COPY] +
+                    %w[include include_upstream include_post_action auth_answered handler_answered],
+  'sleep_raise' => REFUSED + STARTED + HELD + %w[include auth_answered handler_answered],
+  'sleep_output' => %w[upstream limit_req access_sleep content_sub_request] + STARTED + COPIES.keys +
+                    %w[include auth_answered handler_answered],
+  'sleep_sub_request_status' => %w[include include_upstream],
+  'sleep_earlier_status' => %w[include],
   'status_before' => %w[upstream content_sleep error_page_named error_page_replaced],
   'earlier_status' => %w[upstream content_sleep error_page_named error_page_replaced],
   'both_before' => %w[upstream content_sleep error_page_named error_page_replaced],
   'declined' => %w[upstream error_page_named error_page_replaced] + ANSWERED,
   'value' => %w[upstream other_location other_location_text request_body auth_request limit_req cache_lock
                 header_held_unbuffered earlier_error_page] + ANSWERED + ERROR_PAGES.keys + [CHECKED_COPY],
-  'sleep_value' => %w[upstream limit_req cache_lock error_page_path],
+  'sleep_value' => %w[upstream limit_req cache_lock error_page_path] + %w[include include_upstream auth_answered handler_answered],
   'sleeps_twice' => %w[other_location_declined],
   'status_of_two' => %w[upstream copy_upstream]
 }.flat_map { |ending, places| places.map { |place| [ending, place] } }.freeze
@@ -392,6 +436,12 @@ locations = EXCHANGES.map do |ending, place|
           #{PROXY}/fast;
       }
       location = /#{name}_check { #{ENDS[ending]} #{BODY_FILTER} proxy_buffering off; #{PROXY}/late; }
+    CONF
+  elsif SUBREQUESTS[place]
+    name = "#{ending}_#{place}"
+    <<~CONF
+      location = /#{ending}/#{place} { #{format(SUBREQUESTS[place], name)} }
+      location = /#{name} { #{ENDS[ending]} mruby_content_handler_code 'Nginx.rputs "answered"'; }
     CONF
   elsif ERROR_PAGES[place]
     name = "#{ending}_#{place}"

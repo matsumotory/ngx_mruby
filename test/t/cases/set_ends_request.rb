@@ -111,6 +111,31 @@ end
   end
 end
 
+# An include has answered when its handler ends, and the page is not complete.
+{ 'sleep_status' => ['a status', %w[include include_upstream include_post_action]],
+  'sleep_sub_request_status' => ['a status after a sleep and a subrequest', %w[include include_upstream]],
+  'sleep_raise' => ['an exception', %w[include]], 'sleep_output' => ['text', %w[include]],
+  'sleep_close' => ['444', %w[include include_post_action]] }.each do |key, (name, where)|
+  t.assert("mruby_set ends the request - #{name}, when an include of a page has answered") do
+    where.each do |place|
+      t.assert_equal 'closed, closed', r["#{key}_#{place}_keep"], place
+      t.assert_equal 'closed, closed', r["#{key}_#{place}_close"], place
+      t.assert_equal '200 closed, 200 next', r["#{key}_#{place}_http2"], place
+    end
+  end
+end
+
+# The request waits for its upstream then, and the client gets the result.
+{ 'sleep_status' => ['a status', '403 -'], 'sleep_raise' => ['an exception', '500 -'],
+  'sleep_output' => ['text', '200 refused'] }.each do |key, (name, first)|
+  t.assert("mruby_set ends the request - #{name}, when the location of auth_request or of a subrequest has answered") do
+    %w[auth_answered handler_answered].product(connections.keys) do |place, connection|
+      t.assert_equal "#{first}, #{nexts.call(connection, key == 'sleep_raise')}", r["#{key}_#{place}_#{connection}"],
+                     "#{place} #{connection}"
+    end
+  end
+end
+
 t.assert('mruby_set ends the request - 444') do
   { 'upstream' => 'closed', 'parts' => '200 closed', 'answered' => '200 closed',
     'answered_post_action' => '200 closed' }.each do |place, http2|
@@ -127,10 +152,10 @@ t.assert('mruby_set ends the request - Nginx::ERROR, for which there is no respo
 end
 
 t.assert('mruby_set ends the request', 'a post_action runs before the connection closes, except for 444') do
-  # three connections: a status after a sleep in three places, Nginx::ERROR, and a
+  # three connections: a status after a sleep in four places, Nginx::ERROR, and a
   # status, an exception, text, a value and Nginx::DECLINED when the location has
   # answered
-  t.assert_equal '27', r['after']
+  t.assert_equal '30', r['after']
 end
 
 [
@@ -238,6 +263,13 @@ end
   ['a value after two sleeps, and text and Nginx::DECLINED in another location', 'sleeps_twice',
    %w[other_location_declined], '200 upstream'],
   ['a value, when the location has answered', 'value', %w[answered answered_post_action], '200 answered'],
+  ['a value, when an include has answered', 'sleep_value', %w[include], '200 answeredok'],
+  ['a value, when an include in the page of an upstream has answered', 'sleep_value', %w[include_upstream],
+   '200 answeredrest'],
+  ['a value, when the location of auth_request or of a subrequest has answered', 'sleep_value',
+   %w[auth_answered handler_answered], '200 upstream'],
+  # the page of the status is in the place of the include
+  ['a status with which an include has answered', 'sleep_earlier_status', %w[include], '200 -ok'],
   ['Nginx::DECLINED, when the location has answered', 'declined', %w[answered answered_post_action], '200 answered'],
   ['Nginx::DECLINED', 'declined', %w[upstream error_page_replaced], '200 upstream'],
   ['Nginx::DECLINED in the location of an error_page', 'declined', %w[error_page_named], '403 upstream'],
