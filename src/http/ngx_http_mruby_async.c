@@ -780,6 +780,27 @@ static void ngx_mrb_async_status_event_handler(ngx_http_request_t *r)
   ngx_http_finalize_request(r, rc);
 }
 
+/*
+ * For an mruby_set handler that ends the request when nginx closes the connection.
+ * nginx runs a post_action first, except for 444. With the mark of a connection that
+ * it cannot write to, it closes the connection after that, and sends nothing of what
+ * is left of the response. A handler that waits for this subrequest goes on, and
+ * answers.
+ */
+static void ngx_mrb_async_close_event_handler(ngx_http_request_t *r)
+{
+  ngx_http_mruby_ctx_t *ctx = ngx_http_get_module_ctx(r, ngx_http_mruby_module);
+
+  if (ctx != NULL && ctx->async_ended_status == NGX_HTTP_CLOSE) {
+    ngx_http_finalize_request(r, NGX_HTTP_CLOSE);
+    return;
+  }
+  if (r->post_subrequest == NULL) {
+    r->connection->error = 1;
+  }
+  ngx_http_finalize_request(r, NGX_ERROR);
+}
+
 // For a handler that called Nginx.redirect, in the same way.
 static void ngx_mrb_async_redirect_event_handler(ngx_http_request_t *r)
 {
@@ -909,13 +930,13 @@ static void ngx_mrb_async_stop_request(ngx_http_request_t *r)
  *
  * ngx_mrb_async_status_event_handler makes the response: here after a sleep, and
  * otherwise when nginx has finalized the subrequest that resumed the handler.
- * When another response has started, nginx closes the connection instead, or ends
- * a request in the background.
+ * When another response has started, and for an error, which has no response,
+ * ngx_mrb_async_close_event_handler closes the connection instead, in the same way.
  */
 static void ngx_mrb_async_end_request(ngx_http_request_t *r, ngx_http_mruby_ctx_t *ctx, ngx_mrb_fiber_t *f,
                                       ngx_int_t rc, ngx_flag_t after_sleep)
 {
-  ngx_flag_t started = ngx_mrb_async_response_started(r, ctx, rc);
+  ngx_flag_t closes = rc == NGX_ERROR || ngx_mrb_async_response_started(r, ctx, rc);
 
   if (rc != NGX_HTTP_OK) {
     r->headers_out.status = NGX_HTTP_INTERNAL_SERVER_ERROR;
@@ -925,25 +946,20 @@ static void ngx_mrb_async_end_request(ngx_http_request_t *r, ngx_http_mruby_ctx_
 
   ngx_mrb_async_stop_request(r);
 
-  if (started && !r->background) {
-    // $status in the access log, as for a status that nginx answers for
-    // (ngx_http_special_response_handler)
-    if (rc >= NGX_HTTP_OK) {
-      r->err_status = rc;
-    }
-    // A post_action runs before nginx closes the connection, and nginx would keep
-    // the connection after it, or wait for the body that a filter still reads.
-    r->main->keepalive = 0;
-    if (ctx->phase == NGX_HTTP_MRUBY_FILTER_READ) {
-      r->connection->buffered &= ~0x08;
-    }
-    ngx_http_finalize_request(r, NGX_ERROR);
-    return;
+  // nginx does not wait any more for the body that a filter reads
+  if (ctx->phase == NGX_HTTP_MRUBY_FILTER_READ) {
+    r->connection->buffered &= ~0x08;
   }
-  if (started) {
+  if (closes && r->background) {
     // The mirror module has made this copy of a request, whose response the
     // client does not get: only the copy ends.
     rc = NGX_OK;
+    closes = 0;
+  }
+  // $status in the access log, as for a status that nginx answers for
+  // (ngx_http_special_response_handler)
+  if (closes && rc >= NGX_HTTP_OK) {
+    r->err_status = rc;
   }
 
   if (ctx->rputs_chain != NULL) {
@@ -951,9 +967,9 @@ static void ngx_mrb_async_end_request(ngx_http_request_t *r, ngx_http_mruby_ctx_
   }
   ctx->rputs_chain = rc == NGX_HTTP_OK ? f->ctx->set_rputs_chain : NULL;
   ctx->async_ended_status = rc;
-  r->write_event_handler = ngx_mrb_async_status_event_handler;
+  r->write_event_handler = closes ? ngx_mrb_async_close_event_handler : ngx_mrb_async_status_event_handler;
   if (after_sleep) {
-    ngx_mrb_async_status_event_handler(r);
+    r->write_event_handler(r);
   }
 }
 
@@ -1831,7 +1847,7 @@ static void ngx_mrb_async_http_keep_subrequests(ngx_http_request_t *sr)
   }
 
   ctx = ngx_mrb_http_get_module_ctx(NULL, r);
-  if (ctx != NULL) {
+  if (ctx != NULL && !ctx->async_request_ended) {
     ctx->async_write_event_handler = r->write_event_handler;
     r->write_event_handler = ngx_mrb_async_http_next_subrequest;
   }
