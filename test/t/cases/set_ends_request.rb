@@ -1,7 +1,8 @@
 # An mruby_set handler that nginx does not wait for can end the request after its
 # wait, with a status, an exception or the text of Nginx.rputs. The client gets that
 # result when no response has started, wherever nginx is with the request, and nginx
-# then answers the next request.
+# then answers the next request. When a response has started, nginx closes the
+# connection.
 # The nginx is that of test/t/cases/_set_ends_request.rb (ports 18370 and 18371).
 
 t = SimpleTest.new "ngx_mruby test: an mruby_set handler that ends the request while nginx is elsewhere with it"
@@ -88,10 +89,15 @@ t.assert('mruby_set ends the request', 'the access log has the status after the 
   end
 end
 
-t.assert('mruby_set ends the request - a status after the location has answered') do
-  t.assert_equal 'closed, closed', r['status_answered_keep']
-  t.assert_equal 'closed, closed', r['status_answered_close']
-  t.assert_equal '200 closed, 200 next', r['status_answered_http2']
+# The response of the location stands behind the subrequest then, and nothing of it
+# reaches the client but the header of HTTP/2.
+{ 'status' => 'a status', 'raise' => 'an exception', 'output' => 'text after a subrequest',
+  'output_before' => 'text before a subrequest', 'earlier_output' => 'text of a handler before it' }.each do |key, name|
+  t.assert("mruby_set ends the request - #{name}, when the location has answered") do
+    t.assert_equal 'closed, closed', r["#{key}_answered_keep"]
+    t.assert_equal 'closed, closed', r["#{key}_answered_close"]
+    t.assert_equal '200 closed, 200 next', r["#{key}_answered_http2"]
+  end
 end
 
 [
@@ -172,8 +178,8 @@ end
   ['a value after a sleep', 'sleep_value', %w[upstream limit_req cache_lock], '200 upstream'],
   ['text and Nginx::DECLINED', 'output_declined', %w[upstream], '200 upstream'],
   ['text and Nginx::OK', 'output_and_ok', %w[upstream], '200 upstream'],
-  ['text after a subrequest, when the location has answered', 'output', %w[answered], '200 answered'],
-  ['text before a subrequest, when the location has answered', 'output_before', %w[answered], '200 answered'],
+  ['a value, when the location has answered', 'value', %w[answered], '200 answered'],
+  ['Nginx::DECLINED, when the location has answered', 'declined', %w[answered], '200 answered'],
   ['Nginx::DECLINED', 'declined', %w[upstream error_page_replaced], '200 upstream'],
   ['Nginx::DECLINED in the location of an error_page', 'declined', %w[error_page_named], '403 upstream'],
   # the handler of the server has declined after the status

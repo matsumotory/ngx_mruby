@@ -43,13 +43,12 @@ handlers = {
     sets.each do |set, (how, ended)|
       handlers.each do |handler, (name, response)|
         next if order == 'last' && handler == 'content_output_and_sleep'
-        # the location has answered then
-        next if order == 'last' && handler == 'content_output' && %w[status exception].include?(set)
+        # the location has answered then, and nginx closes the connection
+        next if order == 'last' && handler == 'content_output' && ended
 
         t.assert("async next request - an mruby_set handler that #{when_it_ends}, #{how}",
                  "#{name}, for a first subrequest that ends #{time}") do
-          expected = order == 'last' && handler == 'content_output' ? response : ended || response
-          t.assert_equal expected, r["#{speed}_#{order}_#{set}_#{handler}"]
+          t.assert_equal ended || response, r["#{speed}_#{order}_#{set}_#{handler}"]
         end
       end
     end

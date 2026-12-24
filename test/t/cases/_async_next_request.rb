@@ -311,11 +311,10 @@ HANDLERS = {
   'content_output_and_sleep' => ['content', 'Nginx.rputs "hand"; Nginx::Async.sleep 100; Nginx.rputs "ler"']
 }.freeze
 # In "/last/", the location has its response before the mruby_set handler ends
-# with a status or an exception when the content handler wrote it, and the sleep
-# is no wait for a subrequest.
+# the request when the content handler wrote it, and the sleep is no wait for a
+# subrequest.
 SET_LOCATIONS = %w[first last].product(SET_ENDS.keys, HANDLERS.keys).reject do |order, set, handler|
-  order == 'last' && (handler == 'content_output_and_sleep' ||
-                      (handler == 'content_output' && %w[status exception].include?(set)))
+  order == 'last' && (handler == 'content_output_and_sleep' || (handler == 'content_output' && set != 'value'))
 end.freeze
 
 def set_server(speed, check, later)
