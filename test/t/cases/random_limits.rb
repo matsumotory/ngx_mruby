@@ -18,4 +18,9 @@ t.assert('random-limits', 'a seed gives the same numbers for limits of up to 32 
   t.assert_equal '2131966645,3045727705,25,8,4', checks[3]
 end
 
+# A limit of 2**32 draws 64 bits for each number, as the larger ones do.
+t.assert('random-limits', 'a seed gives these numbers for a limit of 2**32') do
+  t.assert_equal '3045727705,106581468,3841390673', checks[4]
+end
+
 t.report
