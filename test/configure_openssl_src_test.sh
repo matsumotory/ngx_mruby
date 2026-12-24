@@ -111,13 +111,16 @@ stops() {
     fi
 }
 
+# openssl_options_are NAME OPTIONS [OPTIONS]: the options for the build of OpenSSL
+# in the Makefile, and those for nginx when it gets others. The configure of nginx
+# uses the last --with-openssl-opt.
 openssl_options_are() {
-    actual=$(arguments NGX_CONFIG_OPT | sed -n 's/^--with-openssl-opt=//p' | sed 's/ *$//')
+    actual=$(arguments NGX_CONFIG_OPT | sed -n 's/^--with-openssl-opt=//p' | tail -1 | sed 's/ *$//')
     own=$(arguments NGX_OPENSSL_OPT | tr '\n' ' ' | sed 's/ *$//')
     if [ "$status" -ne 0 ]; then
         result "$1" "configure exited with $status"
-    elif [ "$actual" != "$2" ] || [ "$own" != "$2" ]; then
-        result "$1" "nginx gets '$actual', and the Makefile '$own', not '$2'"
+    elif [ "$actual" != "${3-$2}" ] || [ "$own" != "$2" ]; then
+        result "$1" "nginx gets '$actual', and the Makefile '$own', not '${3-$2}' and '$2'"
     else
         result "$1" ""
     fi
@@ -145,9 +148,33 @@ rpath_is "static, 3.5.10: no directory" ""
 openssl_options_are "static, 3.5.10: no file of the tree" "$added"
 configure --with-openssl-src="$work/openssl-3.5.10" --with-openssl-opt="no-tests enable-ktls"
 openssl_options_are "static, 3.5.10: the options of --with-openssl-opt come last" "$added no-tests enable-ktls"
+
+# --with-openssl-opt among the options of nginx (NGINX_CONFIG_OPT_ENV of build.sh)
+# is for the OpenSSL that nginx builds.
+# nginx_options OPTIONS ARGS...: configure with these options of nginx
+nginx_options() {
+    options=$1
+    shift
+    configure --with-openssl-src="$work/openssl-3.5.10" --with-ngx-config-opt="$options" "$@"
+}
+nginx_options "--with-http_ssl_module --with-openssl-opt=no-weak-ssl-ciphers --with-stream"
+openssl_options_are "an option for OpenSSL among those of nginx" "$added" "$added no-weak-ssl-ciphers"
+nginx_options "--with-openssl-opt=\"no-tls1 no-tls1_1\" --with-cc-opt='-O2 -g'"
+openssl_options_are "two options for OpenSSL in quotes" "$added" "$added no-tls1 no-tls1_1"
+nginx_options "'--with-openssl-opt=no-tls1 no-tls1_1'"
+openssl_options_are "two options for OpenSSL, the argument in quotes" "$added" "$added no-tls1 no-tls1_1"
+nginx_options "--with-ld-opt=-L/lib\\ -Wl,-E --with-openssl-opt=no-tls1\\ -DNAME=\\\"a\'b\\\""
+openssl_options_are "options for OpenSSL with a backslash" "$added" "$added no-tls1 -DNAME=\"a'b\""
+nginx_options "--with-openssl-opt=no-tls1 --with-openssl-opt=no-tls1_1"
+openssl_options_are "the last one, as nginx takes it" "$added" "$added no-tls1_1"
+nginx_options "--with-openssl-opt=no-tls1" --with-openssl-opt=no-tests
+openssl_options_are "--with-openssl-opt of this configure takes its place" "$added no-tests"
+
 configure
 rpath_is "static, the OpenSSL of the system" ""
 openssl_options_are "static, the OpenSSL of the system: no option" ""
+configure --with-ngx-config-opt="--with-openssl-opt=no-tls1"
+openssl_options_are "static, the OpenSSL of the system: the options of nginx stay" "" "no-tls1"
 
 # A dynamic build with a tree in the temporary directory of this script.
 configure --enable-dynamic-module --with-openssl-src="$work/openssl-1.1.1w"
@@ -213,6 +240,8 @@ made_again "a built checkout, another --with-openssl-rpath" "openssl nginx" "$@"
 built "$@"
 made_again "a built checkout, another --with-openssl-opt" "openssl nginx" "$@" --with-openssl-opt=no-tests
 built "$@"
+made_again "a built checkout, another --with-openssl-opt among the options of nginx" "openssl nginx" "$@" --with-ngx-config-opt=--with-openssl-opt=no-tls1
+built "$@"
 tree 3.5.11 "$work/openssl-3.5.11"
 made_again "a built checkout, another source tree" "openssl nginx" "$@" --with-openssl-src="$work/openssl-3.5.11"
 built "$@"
@@ -241,6 +270,8 @@ openssl_options_are "a tree of root, 1.1.1: no option for OpenSSL" ""
 configure --with-openssl-src="$safe/openssl-1.1.1w" --with-openssl-opt=no-tests
 rpath_is "a tree of root, 1.1.1, static: no directory" ""
 openssl_options_are "a tree of root, 1.1.1, static: only --with-openssl-opt" "no-tests"
+configure --with-openssl-src="$safe/openssl-1.1.1w" --with-ngx-config-opt="--with-openssl-opt=no-tls1"
+openssl_options_are "a tree of root, 1.1.1, static: the options of nginx stay" "" "no-tls1"
 tree 3.5.10 "$safe/openssl-3.5.10"
 dynamic "$safe/openssl-3.5.10"
 rpath_is "a tree of root, 3.5.10: the libraries of the tree" "$safe/openssl-3.5.10/.openssl/lib"
