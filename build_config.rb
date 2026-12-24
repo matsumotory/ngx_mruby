@@ -188,8 +188,8 @@ MRuby::Build.new('host') do |conf|
   conf.gem './mrbgems/signature'
 
   # Left out of the default build since 3.0.0 (docs/releases/v3.0.0.md):
-  # Vedis, an embedded key-value store; its build clones symisc/vedis at the
-  # head of its default branch, which has had no commit since 2021-11.
+  # Vedis, an embedded key-value store, on a copy of symisc/vedis in the
+  # gem's sources; symisc/vedis has had no commit since 2021-11.
   # conf.gem github: 'matsumotory/mruby-vedis'
   # Cache, a key-value store in shared memory, on a copy of the
   # localmemcache library in the gem's sources; sck/localmemcache has had
