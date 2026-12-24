@@ -973,7 +973,11 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   `test/ci/`, `npm run check:ci` in `site/` when it gives `docs`, `site`
   or `examples` (below), the checks of "The 2.x pages of the site"
   in `docs/test/README.md` for `docs/` on `master`, zizmor for `.github/` ("Static analysis of the
-  workflows" in `docs/test/README.md`), and `bash test/gem_heads.sh
+  workflows" in `docs/test/README.md`), `ruby
+  .github/scripts/test_release_workflows.rb` ("Images and the source
+  tarball" in `docs/test/README.md`), which no CI job runs, for
+  `images.yml`, `tarball.yml` and `.github/scripts/image_rebuilds.sh`, and
+  `bash test/gem_heads.sh
   build_config.rb "" .claude/tmp/gem-heads.tsv` (with `gh` and a token;
   "Heads of the GitHub gems" in `docs/test/README.md`) when the change
   touches `build_config.rb`, `test/gem_heads.sh` or
