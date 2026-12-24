@@ -174,6 +174,17 @@ end
   end
 end
 
+# Only the copy of the mirror module ends.
+{ 'copy_upstream' => 'while the copy waits for an upstream',
+  'copy_parts' => 'while nginx reads the body of an upstream for the copy' }.each do |place, name|
+  t.assert("mruby_set ends a copy of the request - #{name}") do
+    %w[status sleep_status raise output sleep_output].product(connections.keys) do |key, connection|
+      t.assert_equal "200 upstream, #{nexts.call(connection, false)}", r["#{key}_#{place}_#{connection}"],
+                     "#{key} #{connection}"
+    end
+  end
+end
+
 t.assert('mruby_set ends the request', 'the handlers of the later phases do not run any more') do
   t.assert_equal '200 0', r['resumed']
 end

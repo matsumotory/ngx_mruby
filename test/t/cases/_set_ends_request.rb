@@ -35,7 +35,7 @@ Thread.new do
       head << sock.readpartial(4096) until head.include?("\r\n\r\n")
       if head.start_with?('GET /parts')
         # the header and 4 bytes of 40 at once, and 4 more every 50 ms
-        sock.write("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 40\r\n\r\n")
+        sock.write("HTTP/1.1 200 OK\r\nConnection: close\r\nETag: \"1\"\r\nContent-Length: 40\r\n\r\n")
         10.times do
           sock.write('part')
           sleep 0.05
@@ -246,6 +246,14 @@ PLACES = {
   'answered' => 'return 200 "answered";',
 }.freeze
 
+# The mruby_set handler is in the location of a copy that the mirror module makes,
+# and ends while the copy waits for its upstream, or while nginx reads the body of
+# that response for a cache.
+COPIES = {
+  'copy_upstream' => "#{PROXY}/slow;",
+  'copy_parts' => "proxy_cache answers; proxy_cache_key $arg_key; proxy_cache_valid 200 1m; #{PROXY}/parts;"
+}.freeze
+
 # The mruby_set handler is in the location that an error_page has led the request
 # to, after an access handler of another location has refused it.
 ERROR_PAGES = {
@@ -259,10 +267,10 @@ REFUSED = %w[upstream request_body reading auth_request limit_req cache_lock acc
 STARTED = %w[parts body_filter].freeze
 POST_ACTIONS = %w[parts_post_action body_filter_post_action].freeze
 EXCHANGES = {
-  'status' => REFUSED + STARTED + %w[answered],
-  'raise' => REFUSED + STARTED,
+  'status' => REFUSED + STARTED + %w[answered] + COPIES.keys,
+  'raise' => REFUSED + STARTED + COPIES.keys,
   'redirect' => %w[upstream],
-  'output' => REFUSED + STARTED + %w[answered],
+  'output' => REFUSED + STARTED + %w[answered] + COPIES.keys,
   'output_ok' => %w[upstream],
   'output_status' => %w[upstream],
   'output_declined' => %w[upstream],
@@ -272,9 +280,9 @@ EXCHANGES = {
   'earlier_output' => %w[upstream content_sleep],
   'no_output' => %w[upstream],
   'both' => %w[upstream content_sub_request],
-  'sleep_status' => REFUSED + STARTED + POST_ACTIONS,
+  'sleep_status' => REFUSED + STARTED + POST_ACTIONS + COPIES.keys,
   'sleep_raise' => REFUSED + STARTED,
-  'sleep_output' => %w[upstream limit_req access_sleep content_sub_request] + STARTED,
+  'sleep_output' => %w[upstream limit_req access_sleep content_sub_request] + STARTED + COPIES.keys,
   'status_before' => %w[upstream content_sleep error_page_named error_page_replaced],
   'earlier_status' => %w[upstream content_sleep error_page_named error_page_replaced],
   'both_before' => %w[upstream content_sleep error_page_named error_page_replaced],
@@ -283,7 +291,13 @@ EXCHANGES = {
 }.flat_map { |ending, places| places.map { |place| [ending, place] } }.freeze
 
 locations = EXCHANGES.map do |ending, place|
-  if ERROR_PAGES[place]
+  if COPIES[place]
+    name = "#{ending}_#{place}"
+    <<~CONF
+      location = /#{ending}/#{place} { mirror /#{name}; #{PROXY}/slow; }
+      location = /#{name} { internal; #{ENDS[ending]} #{COPIES[place]} }
+    CONF
+  elsif ERROR_PAGES[place]
     name = "#{ending}_#{place}"
     <<~CONF
       location = /#{ending}/#{place} {
