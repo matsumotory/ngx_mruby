@@ -770,7 +770,7 @@ static ngx_int_t ngx_mrb_post_fiber(ngx_mrb_reentrant_t *re, ngx_http_mruby_ctx_
       }
       mrb_gc_arena_restore(re->mrb, ai);
       ngx_mrb_push_request(prev_r);
-      return NGX_DONE;
+      return holds ? NGX_DONE : NGX_DECLINED;
     } else {
       // can not resume the fiber, the fiber was finished (ngx_mrb_run_fiber
       // has unregistered it)
