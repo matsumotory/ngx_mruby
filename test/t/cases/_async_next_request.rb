@@ -344,6 +344,27 @@ def set_server(speed, check, later)
             mruby_set_code $y 'Nginx::Async::HTTP.sub_request "/later"; "value"';
             proxy_pass http://127.0.0.1:18370/received;
         }
+
+        # the later handler sleeps, for a shorter or a longer time than the
+        # subrequests take
+        location /two_and_sleep_10/ {
+            alias static/;
+            mruby_set_code $x 'Nginx::Async::HTTP.sub_request "/check"; "value"';
+            mruby_set_code $y 'Nginx::Async::HTTP.sub_request "/check"; "value"';
+            mruby_access_handler_code 'Nginx::Async.sleep 10; Nginx.return Nginx::DECLINED';
+        }
+        location /two_and_sleep_100/ {
+            alias static/;
+            mruby_set_code $x 'Nginx::Async::HTTP.sub_request "/check"; "value"';
+            mruby_set_code $y 'Nginx::Async::HTTP.sub_request "/check"; "value"';
+            mruby_access_handler_code 'Nginx::Async.sleep 100; Nginx.return Nginx::DECLINED';
+        }
+        location = /body_and_sleep {
+            mruby_set_code $x 'Nginx::Async::HTTP.sub_request "/check"; "value"';
+            mruby_set_code $y 'Nginx::Async::HTTP.sub_request "/later"; "value"';
+            mruby_access_handler_code 'Nginx::Async.sleep 10; Nginx.return Nginx::DECLINED';
+            proxy_pass http://127.0.0.1:18370/received;
+        }
         location = /received { return 200 "$content_length bytes"; }
     }
   CONF
@@ -360,7 +381,10 @@ end
 SET_EXCHANGES['limit_req'] = ['set', *([%w[GET /limit_req/index.html]] * 2), %w[HEAD /limit_req/index.html],
                               %w[GET /index.html]]
 SET_EXCHANGES['auth_delay'] = ['set', %w[GET /auth_delay/index.html], %w[GET /index.html]]
-%w[body body_and_two].each do |name|
+%w[two_and_sleep_10 two_and_sleep_100].each do |name|
+  SET_EXCHANGES[name] = ['set', ['GET', "/#{name}/index.html"], ['HEAD', "/#{name}/index.html"], %w[GET /index.html]]
+end
+%w[body body_and_two body_and_sleep].each do |name|
   SET_EXCHANGES[name] = ['set', ['POST', "/#{name}", "Content-Length: 4\r\n", 'body'], %w[GET /index.html]]
 end
 
