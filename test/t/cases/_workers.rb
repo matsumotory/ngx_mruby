@@ -315,11 +315,14 @@ class WorkersNginx
   end
 end
 
-# The configurations that a reload cannot take. None uses an mruby output
+# The configurations that a reload cannot take. None uses an mruby output body
 # filter, which the configuration that the nginx started with does.
 FAILED_RELOADS = {
   # nginx has read the http {} block when it finds the error
   'after_http' => "http { access_log off; server { listen 127.0.0.1:18369; } }\nno_such_directive on;\n",
+  # the same, behind a block that uses an mruby output header filter
+  'header_only' => 'http { access_log off; server { listen 127.0.0.1:18369; ' \
+                   "mruby_output_header_filter_code '1'; } }\nno_such_directive on;\n",
   # mruby_init runs while nginx makes the lists of the output filters
   'init_raises' => "http { access_log off; mruby_init_code 'raise %(no init)'; server { listen 127.0.0.1:18369; } }\n",
 }.freeze
