@@ -59,7 +59,7 @@ static VALUE ossl_x509attr_set_value(mrb_state *mrb, VALUE self)
 
   if (asn1_tag != V_ASN1_SET)
     mrb_raise(mrb, eASN1Error, "argument must be ASN1::Set");
-  if (!mrb_type(asn1_value) == MRB_TT_ARRAY)
+  if (!mrb_array_p(asn1_value))
     mrb_raise(mrb, eASN1Error, "ASN1::Set has non-array value");
 
   GetX509Attr(self, attr);
@@ -75,7 +75,9 @@ static VALUE ossl_x509attr_set_value(mrb_state *mrb, VALUE self)
 
   for (i = 0; i < RARRAY_LEN(asn1_value); i++) {
     ASN1_TYPE *a1type = ossl_asn1_get_asn1type(mrb, mrb_ary_entry(asn1_value, i));
-    if (!X509_ATTRIBUTE_set1_data(attr, ASN1_TYPE_get(a1type), a1type->value.ptr, -1)) {
+    int type = ASN1_TYPE_get(a1type);
+    /* OpenSSL copies the value of a type, but a NULL has none */
+    if (!X509_ATTRIBUTE_set1_data(attr, type, type == V_ASN1_NULL ? NULL : a1type->value.ptr, -1)) {
       ASN1_TYPE_free(a1type);
       mrb_raise(mrb, eX509AttrError, NULL);
     }

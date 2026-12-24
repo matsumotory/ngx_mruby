@@ -140,6 +140,7 @@ static VALUE ossl_x509extfactory_create_ext(mrb_state *mrb, VALUE self)
   X509_EXTENSION *ext;
   VALUE oid, value, critical = mrb_nil_value(), valstr, obj;
   VALUE rconf;
+  const char *name, *text;
   CONF *conf;
   int nid;
 
@@ -147,20 +148,22 @@ static VALUE ossl_x509extfactory_create_ext(mrb_state *mrb, VALUE self)
   if (NIL_P(critical))
     critical = mrb_false_value();
 
-  nid = OBJ_ln2nid(RSTRING_PTR(oid));
+  name = mrb_str_to_cstr(mrb, oid);
+  nid = OBJ_ln2nid(name);
   if (!nid)
-    nid = OBJ_sn2nid(RSTRING_PTR(oid));
+    nid = OBJ_sn2nid(name);
   if (!nid)
-    mrb_raisef(mrb, eX509ExtError, "unknown OID `%s'", RSTRING_PTR(oid));
+    mrb_raisef(mrb, eX509ExtError, "unknown OID `%s'", name);
   valstr = mrb_str_new_cstr(mrb, RTEST(critical) ? "critical," : "");
   mrb_str_append(mrb, valstr, value);
+  text = mrb_str_to_cstr(mrb, valstr);
   GetX509ExtFactory(self, ctx);
 
   obj = mrb_class_new_instance(mrb, 0, NULL, cX509Ext);
   rconf = mrb_iv_get(mrb, self, "@config");
   conf = NIL_P(rconf) ? NULL : GetConfigPtr(mrb, rconf);
   X509V3_set_nconf(ctx, conf);
-  ext = X509V3_EXT_nconf_nid(conf, ctx, nid, RSTRING_PTR(valstr));
+  ext = X509V3_EXT_nconf_nid(conf, ctx, nid, text);
   X509V3_set_ctx_nodb(ctx);
   NCONF_free(conf);
 

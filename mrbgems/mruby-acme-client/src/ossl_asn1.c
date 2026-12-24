@@ -211,15 +211,16 @@ static int ossl_asn1_default_tag(mrb_state *mrb, VALUE obj)
   mrb_value class_tag_map;
 
   class_tag_map = get_class_tag_map(mrb);
-  tmp_class = mrb_class(mrb, obj);
+  tmp_class = mrb_obj_class(mrb, obj);
   while (tmp_class) {
     tag = mrb_hash_get(mrb, class_tag_map, CLASS_NAME(mrb, tmp_class));
     if (!mrb_nil_p(tag)) {
       return NUM2INT(tag);
     }
-    tmp_class = tmp_class->super;
+    /* not the modules that a class includes, which have no name of their own */
+    tmp_class = mrb_class_real(tmp_class->super);
   }
-  mrb_raisef(mrb, eASN1Error, "universal tag for %s  not found", mrb_obj_class(mrb, obj));
+  mrb_raisef(mrb, eASN1Error, "universal tag for %T not found", obj);
 
   return -1; /* dummy */
 }
@@ -281,11 +282,15 @@ static ASN1_BIT_STRING *obj_to_asn1bstr(mrb_state *mrb, VALUE obj, long unused_b
 {
   ASN1_BIT_STRING *bstr;
 
+  ossl_check_string(mrb, obj);
   if (unused_bits < 0)
     unused_bits = 0;
   if (!(bstr = ASN1_BIT_STRING_new()))
     mrb_raise(mrb, eASN1Error, NULL);
-  ASN1_BIT_STRING_set(bstr, (unsigned char *)RSTRING_PTR(obj), RSTRING_LEN(obj));
+  if (!ASN1_BIT_STRING_set(bstr, (unsigned char *)RSTRING_PTR(obj), RSTRING_LEN(obj))) {
+    ASN1_BIT_STRING_free(bstr);
+    mrb_raise(mrb, eASN1Error, NULL);
+  }
   bstr->flags &= ~(ASN1_STRING_FLAG_BITS_LEFT | 0x07); /* clear */
   bstr->flags |= ASN1_STRING_FLAG_BITS_LEFT | (unused_bits & 0x07);
 
@@ -308,15 +313,21 @@ static ASN1_STRING *obj_to_asn1str(mrb_state *mrb, VALUE obj)
 {
   ASN1_STRING *str;
 
+  ossl_check_string(mrb, obj);
   if (!(str = ASN1_STRING_new()))
     mrb_raise(mrb, eASN1Error, NULL);
-  ASN1_STRING_set(str, RSTRING_PTR(obj), RSTRING_LEN(obj));
+  if (!ASN1_STRING_set(str, RSTRING_PTR(obj), RSTRING_LEN(obj))) {
+    ASN1_STRING_free(str);
+    mrb_raise(mrb, eASN1Error, NULL);
+  }
 
   return str;
 }
 
-time_t time_to_time_t(VALUE time)
+time_t time_to_time_t(mrb_state *mrb, VALUE time)
 {
+  if (!mrb_integer_p(time))
+    mrb_raisef(mrb, E_TYPE_ERROR, "an Integer is expected as the time, not %T", time);
   return (time_t)mrb_fixnum(time);
 }
 
@@ -325,7 +336,7 @@ static ASN1_UTCTIME *obj_to_asn1utime(mrb_state *mrb, VALUE time)
   time_t sec;
   ASN1_UTCTIME *t;
 
-  sec = time_to_time_t(time);
+  sec = time_to_time_t(mrb, time);
   if (!(t = ASN1_UTCTIME_set(NULL, sec)))
     mrb_raise(mrb, eASN1Error, NULL);
 
@@ -334,10 +345,13 @@ static ASN1_UTCTIME *obj_to_asn1utime(mrb_state *mrb, VALUE time)
 static ASN1_OBJECT *obj_to_asn1obj(mrb_state *mrb, VALUE obj)
 {
   ASN1_OBJECT *a1obj;
+  const char *name;
 
-  a1obj = OBJ_txt2obj(RSTRING_PTR(obj), 0);
+  ossl_check_string(mrb, obj);
+  name = mrb_str_to_cstr(mrb, obj);
+  a1obj = OBJ_txt2obj(name, 0);
   if (!a1obj)
-    a1obj = OBJ_txt2obj(RSTRING_PTR(obj), 1);
+    a1obj = OBJ_txt2obj(name, 1);
   if (!a1obj)
     mrb_raise(mrb, eASN1Error, "invalid OBJECT ID");
 
@@ -349,7 +363,7 @@ static ASN1_GENERALIZEDTIME *obj_to_asn1gtime(mrb_state *mrb, VALUE time)
   time_t sec;
   ASN1_GENERALIZEDTIME *t;
 
-  sec = time_to_time_t(time);
+  sec = time_to_time_t(mrb, time);
   if (!(t = ASN1_GENERALIZEDTIME_set(NULL, sec)))
     mrb_raise(mrb, eASN1Error, NULL);
 
@@ -365,7 +379,10 @@ static ASN1_STRING *obj_to_asn1derstr(mrb_state *mrb, VALUE obj)
   if (!(a1str = ASN1_STRING_new()))
     mrb_raise(mrb, eASN1Error, NULL);
 
-  ASN1_STRING_set(a1str, RSTRING_PTR(str), RSTRING_LEN(str));
+  if (!ASN1_STRING_set(a1str, RSTRING_PTR(str), RSTRING_LEN(str))) {
+    ASN1_STRING_free(a1str);
+    mrb_raise(mrb, eASN1Error, NULL);
+  }
 
   return a1str;
 }
@@ -504,7 +521,11 @@ static VALUE join_der_i(mrb_state *mrb, mrb_value str, mrb_value current)
 static VALUE join_der(mrb_state *mrb, VALUE enumerable)
 {
   VALUE str = mrb_str_new(mrb, 0, 0);
-  int len = RARRAY_LEN(enumerable);
+  int len;
+
+  if (!mrb_array_p(enumerable))
+    mrb_raisef(mrb, E_TYPE_ERROR, "an Array is expected, not %T", enumerable);
+  len = RARRAY_LEN(enumerable);
   for (int i = 0; i < len; ++i) {
     join_der_i(mrb, str, mrb_ary_entry(enumerable, i));
   }
@@ -531,9 +552,9 @@ static VALUE ossl_asn1cons_to_der(mrb_state *mrb, VALUE self)
       tag = ossl_asn1_default_tag(mrb, self);
     } else { /* must be a constructive encoding of a primitive value */
       ary = ossl_asn1_get_value(self);
-      if (!mrb_obj_is_kind_of(mrb, ary, mrb->array_class))
-        mrb_raise(mrb, eASN1Error, "Constructive value must be an Array");
       while (!found_prim) {
+        if (!mrb_array_p(ary))
+          mrb_raise(mrb, eASN1Error, "Constructive value must be an Array");
         example = mrb_ary_entry(ary, 0);
         if (mrb_obj_is_kind_of(mrb, example, cASN1Primitive)) {
           found_prim = 1;

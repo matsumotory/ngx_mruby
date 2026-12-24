@@ -4,6 +4,12 @@
 struct RClass *eOSSLError;
 struct RClass *mOSSL;
 
+void ossl_check_string(mrb_state *mrb, mrb_value obj)
+{
+  if (!mrb_string_p(obj))
+    mrb_raisef(mrb, E_TYPE_ERROR, "a String is expected, not %T", obj);
+}
+
 mrb_value ossl_to_der(mrb_state *mrb, mrb_value obj)
 {
   mrb_value tmp;

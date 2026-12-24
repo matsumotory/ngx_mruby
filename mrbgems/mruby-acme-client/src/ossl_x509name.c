@@ -87,9 +87,7 @@ static mrb_value ossl_x509name_initialize(mrb_state *mrb, mrb_value self)
       const unsigned char *p;
       mrb_value str = ossl_to_der_if_possible(mrb, arg);
       X509_NAME *x;
-      if (!mrb_string_p(str)) {
-        mrb_raisef(mrb, E_TYPE_ERROR, "a String is expected, not %T", str);
-      }
+      ossl_check_string(mrb, str);
       /* OpenSSL frees an object that it is given when it cannot read the DER */
       p = (unsigned char *)RSTRING_PTR(str);
       x = d2i_X509_NAME(NULL, &p, RSTRING_LEN(str));
