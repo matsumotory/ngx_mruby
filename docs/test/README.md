@@ -1017,7 +1017,7 @@ line of the log (see [valgrind in CI](#valgrind-in-ci)):
 
 ```console
 $ rm -rf build/valgrind && mkdir -p build/valgrind
-$ NGINX_RUNNER="valgrind --error-exitcode=99 --leak-check=full --show-leak-kinds=definite,indirect,possible --errors-for-leak-kinds=definite,indirect --suppressions=$PWD/test/valgrind.supp --log-file=$PWD/build/valgrind/valgrind.%p.log" sh test.sh
+$ NGINX_HEATTIME=180 NGINX_RUNNER="valgrind --error-exitcode=99 --keep-debuginfo=yes --leak-check=full --show-leak-kinds=definite,indirect,possible --errors-for-leak-kinds=definite,indirect --suppressions=$PWD/test/valgrind.supp --log-file=$PWD/build/valgrind/valgrind.%p.log" sh test.sh
 $ grep 'ERROR SUMMARY' build/valgrind/valgrind.*.log
 ```
 
@@ -1102,12 +1102,18 @@ runs after many HTTP tests of `test/t/ngx_mruby.rb` have passed. The ports that
 `Nginx::Server#add_listener` and `Nginx::Stream.add_listener` add are opened
 in the same loop as well, and are not checked.
 
-`NGINX_HEATTIME` is the upper bound, in seconds, of each of the two waits.
-The default is 60, and CI does not set it. A command that sets it, such as
-`NGINX_RUNNER=valgrind NGINX_HEATTIME=10 sh test.sh`, waits at most that
-long: the run goes on as soon as nginx listens, and fails at 10 seconds only
-when nginx is not listening by then, where a first request sent at that time
-would have been refused (`Errno::ECONNREFUSED`).
+`NGINX_HEATTIME` is the upper bound, in seconds, of each of the two waits,
+and of the waits of `test/t/cases/_workers.rb` and of a connection of
+`test/t/cases/_tcp_client.rb` (`tcp_client` of the case files). The default
+is 60. CI sets 180 for the cells under valgrind, where the request with
+512000 digits of `test/t/cases/number_strings.rb` took from 45 to 85 seconds
+on the x86-64 runners (the nightly runs of 2026-12-25). Each wait ends as soon
+as nginx listens or answers, so a higher value costs time only in a run that
+fails. A command that sets a lower one, such as
+`NGINX_RUNNER=valgrind NGINX_HEATTIME=10 sh test.sh`, fails at 10 seconds when
+nginx is not listening by then, where a first request sent at that time would
+have been refused (`Errno::ECONNREFUSED`), and also when one request takes
+longer than that, as in `number_strings.rb` under valgrind.
 
 The default rests on these measurements. On 2026-10-19, the test nginx
 built from `master` at 03aad7031 (nginx 1.31.6, static module) was started
@@ -1729,11 +1735,17 @@ of 2026-12-23, the cell under valgrind took 59 minutes and 51 seconds of the
 60 of `timeout-minutes`, 54 of them for the case files, so the cell runs as two
 jobs.
 
-A cell under valgrind runs nginx with these options:
+A cell under valgrind runs `test.sh` with `NGINX_HEATTIME=180` ([Waiting for
+nginx to listen](#waiting-for-nginx-to-listen)) and nginx with these options:
 
 ```sh
-valgrind --error-exitcode=99 --leak-check=full --show-leak-kinds=definite,indirect,possible --errors-for-leak-kinds=definite,indirect --suppressions=test/valgrind.supp --log-file=$RUNNER_TEMP/valgrind/valgrind.%p.log
+valgrind --error-exitcode=99 --keep-debuginfo=yes --leak-check=full --show-leak-kinds=definite,indirect,possible --errors-for-leak-kinds=definite,indirect --suppressions=test/valgrind.supp --log-file=$RUNNER_TEMP/valgrind/valgrind.%p.log
 ```
+
+`--keep-debuginfo=yes` keeps the names of the functions of the dynamic
+module, which nginx unloads before valgrind writes its report. Without it, the
+frames of ngx_mruby, mruby and the gems in the report of a leak are `???`, and
+an entry of `test/valgrind.supp` cannot name them.
 
 When `test/ci/changes.sh` gives `build` `standard` or `full` (a change
 of the code or of the tests, as for the four standard cells), the author
@@ -1745,7 +1757,7 @@ valgrind needs Linux; on macOS, run it in a Linux container, from the top
 of that checkout:
 
 ```console
-$ docker run --rm --init -v "$PWD":/work -w /work ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y build-essential rake ruby bison git gperf wget ca-certificates curl zlib1g-dev libpcre3-dev libssl-dev python3-pip valgrind >/dev/null && mkdir -p build/valgrind && NGINX_RUNNER="valgrind --error-exitcode=99 --leak-check=full --show-leak-kinds=definite,indirect,possible --errors-for-leak-kinds=definite,indirect --suppressions=$PWD/test/valgrind.supp --log-file=$PWD/build/valgrind/valgrind.%p.log" sh test.sh && grep -h "ERROR SUMMARY" build/valgrind/valgrind.*.log | sed "s/^==[0-9]*== //" | sort | uniq -c'
+$ docker run --rm --init -v "$PWD":/work -w /work ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y build-essential rake ruby bison git gperf wget ca-certificates curl zlib1g-dev libpcre3-dev libssl-dev python3-pip valgrind >/dev/null && mkdir -p build/valgrind && NGINX_HEATTIME=180 NGINX_RUNNER="valgrind --error-exitcode=99 --keep-debuginfo=yes --leak-check=full --show-leak-kinds=definite,indirect,possible --errors-for-leak-kinds=definite,indirect --suppressions=$PWD/test/valgrind.supp --log-file=$PWD/build/valgrind/valgrind.%p.log" sh test.sh && grep -h "ERROR SUMMARY" build/valgrind/valgrind.*.log | sed "s/^==[0-9]*== //" | sort | uniq -c'
 ```
 
 On Linux, run the part inside the quotes after the installation of the
@@ -1846,14 +1858,15 @@ When `test/ci/changes.sh` gives `build` `standard` or `full` (a change
 of the code or of the tests, as for the four standard cells), the author
 runs the suite with `-fsanitize=address,undefined` before marking the
 pull request ready; the sanitizer cell of the CI matrix builds with the
-same flags and repeats it on the x86-64 runner (against OpenSSL 3.5.10,
+same flags, without `-DNGX_HAVE_NONALIGNED=1` (the x86-64 build of nginx
+defines it, below), and repeats it on the x86-64 runner (against OpenSSL 3.5.10,
 as [valgrind in CI](#valgrind-in-ci) says after its docker form). Run it in a checkout of its own (for example `git archive
 HEAD | tar -x -C DIR`): an existing mruby build is not rebuilt when only
 the flags change. On Linux, with gcc or clang:
 
 ```console
 $ sudo sysctl -w vm.mmap_rnd_bits=28     # ASan and the kernel's high-entropy ASLR do not mix
-$ export NGINX_EXTRA_CC_OPT="-fsanitize=address,undefined -fno-omit-frame-pointer -DNGX_DEBUG_PALLOC -DNGX_DEBUG_MALLOC"
+$ export NGINX_EXTRA_CC_OPT="-fsanitize=address,undefined -fno-omit-frame-pointer -DNGX_DEBUG_PALLOC -DNGX_DEBUG_MALLOC -DNGX_HAVE_NONALIGNED=1"
 $ export NGINX_EXTRA_LD_OPT="-fsanitize=address,undefined"
 $ export NGX_MRUBY_CFLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
 $ export NGX_MRUBY_LDFLAGS="-fsanitize=address,undefined"
@@ -1878,7 +1891,7 @@ cell of CI does with `sudo sysctl -w vm.mmap_rnd_bits=28` before it
 builds: ASan's shadow memory layout fails with a higher entropy.
 
 ```console
-$ docker run --rm --init -v "$PWD":/work -w /work ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y build-essential rake ruby bison git gperf wget ca-certificates curl zlib1g-dev libpcre3-dev libssl-dev python3-pip >/dev/null && export NGINX_EXTRA_CC_OPT="-fsanitize=address,undefined -fno-omit-frame-pointer -DNGX_DEBUG_PALLOC -DNGX_DEBUG_MALLOC" NGINX_EXTRA_LD_OPT="-fsanitize=address,undefined" NGX_MRUBY_CFLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" NGX_MRUBY_LDFLAGS="-fsanitize=address,undefined" ASAN_OPTIONS=detect_leaks=1 LSAN_OPTIONS=suppressions=$PWD/test/lsan.supp UBSAN_OPTIONS=print_stacktrace=1:suppressions=$PWD/test/ubsan.supp && NGINX_RUNNER=exec sh test.sh && ! grep -HnE "ERROR: (AddressSanitizer|LeakSanitizer)|runtime error:|SUMMARY: (AddressSanitizer|UndefinedBehaviorSanitizer)" $(find build/nginx/logs $(ls -d build/nginx/second_instance 2>/dev/null) -type f -name "*.log")'
+$ docker run --rm --init -v "$PWD":/work -w /work ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y build-essential rake ruby bison git gperf wget ca-certificates curl zlib1g-dev libpcre3-dev libssl-dev python3-pip >/dev/null && export NGINX_EXTRA_CC_OPT="-fsanitize=address,undefined -fno-omit-frame-pointer -DNGX_DEBUG_PALLOC -DNGX_DEBUG_MALLOC -DNGX_HAVE_NONALIGNED=1" NGINX_EXTRA_LD_OPT="-fsanitize=address,undefined" NGX_MRUBY_CFLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" NGX_MRUBY_LDFLAGS="-fsanitize=address,undefined" ASAN_OPTIONS=detect_leaks=1 LSAN_OPTIONS=suppressions=$PWD/test/lsan.supp UBSAN_OPTIONS=print_stacktrace=1:suppressions=$PWD/test/ubsan.supp && NGINX_RUNNER=exec sh test.sh && ! grep -HnE "ERROR: (AddressSanitizer|LeakSanitizer)|runtime error:|SUMMARY: (AddressSanitizer|UndefinedBehaviorSanitizer)" $(find build/nginx/logs $(ls -d build/nginx/second_instance 2>/dev/null) -type f -name "*.log")'
 ```
 
 The command exits 0 when `test.sh` passed and the `grep` found no
@@ -1912,17 +1925,33 @@ from code that runs while nginx parses the configuration (directive handlers,
 script compilation, `mruby_init_code`) appear on the terminal instead; read
 both. `test/ubsan.supp` lists the reports that come from nginx itself and
 from Onigmo, the engine of `Regexp` in mruby-onig-regexp, each with the
-reason. Among them are the `alignment` reports of nginx's HTTP/2
-module and QUIC code (`src/http/v2/`, `src/event/quic/`): on x86, where
-nginx defines `NGX_HAVE_NONALIGNED`, they read and write the 16- and 32-bit
-numbers of frames and packets with one load or store at any offset, and
-the HTTP/2 and HTTP/3 requests of `test/t/cases/http2_http3.rb` run that
-code. Onigmo reads the operands of a compiled pattern in the same way on
-x86 (`regexec.c`), and `test/t/cases/regexp_match_variables.rb` matches
-regular expressions in nginx. On arm64, both copy those numbers byte by
-byte, so a local run in a container on linux/arm64 shows no `alignment`
-report that the x86-64 cell of CI would show; a run with
-`--platform linux/amd64` shows them. `test/lsan.supp` does the same for LeakSanitizer: nginx
+reason. Among them are the `alignment` reports of nginx's parser of the
+request line (`src/http/ngx_http_parse.c`), HTTP/2 module and QUIC code
+(`src/http/v2/`, `src/event/quic/`): on x86, where the configuration of nginx
+defines `NGX_HAVE_NONALIGNED`, they read four characters of a method, and
+read and write the 16- and 32-bit numbers of frames and packets, with one
+load or store at any offset, and the HTTP/2 and HTTP/3 requests of
+`test/t/cases/http2_http3.rb` run the code of the last two. On arm64 nginx
+takes them byte by byte, unless `NGX_HAVE_NONALIGNED` is defined. The commands
+above define it, so a run on arm64 shows these reports as the x86-64 cell of
+CI does. Onigmo reads the operands of a compiled pattern in the same way on
+x86 only (`regexec.c`), and `test/t/cases/regexp_match_variables.rb` matches
+regular expressions in nginx; a run with `--platform linux/amd64` shows those
+reports.
+
+The list applies through `UBSAN_OPTIONS`, and in the worker processes through
+`test/ubsan_options.c`. The runtime of UBSan reads `UBSAN_OPTIONS` at the
+first report of a process, from the memory that holds the environment which
+the process started with, and nginx writes the title of a worker over that
+memory. When `NGINX_EXTRA_LD_OPT` has `-fsanitize=` with `undefined`,
+`test.sh` therefore compiles that file and links it into nginx: its function
+`__ubsan_default_options()` returns `print_stacktrace=1` and the path of
+`test/ubsan.supp`, and the runtime takes them in every process before it reads
+`UBSAN_OPTIONS`. A test that starts nginx with a master process needs nothing
+of its own for this.
+
+`test/lsan.supp` is the list for LeakSanitizer, which reads its options when
+the process starts: nginx
 never frees `cycle->connections` and the two event arrays it allocates in
 `ngx_event_process_init`, and whether LeakSanitizer reports them at exit
 depends on whether anything outside them still points at them, so without

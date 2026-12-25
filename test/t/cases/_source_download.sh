@@ -36,7 +36,7 @@ mkdir -p "$work/bin" "$work/tree/build" "$work/served/$name"
 
 # The environment of the run of test.sh, or of the job, that runs this case.
 unset BUILD_DYNAMIC_MODULE NGINX_SRC_ENV OPENSSL_SRC_VERSION NGINX_CONFIG_OPT_ENV \
-    ONLY_BUILD_NGX_MRUBY TEST_SH_PART
+    ONLY_BUILD_NGX_MRUBY TEST_SH_PART NGINX_EXTRA_LD_OPT
 
 cp "$script" "$work/tree/"
 if [ -e fetch_source.sh ]; then
