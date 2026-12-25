@@ -115,4 +115,51 @@ t.assert('headers_in subrequest - the embedded part only, the main adds then the
   t.assert_equal "main=main sub= strip=s h01=v01 h22= h40=\n", body
 end
 
+# The other variables are common to a subrequest and the request that made it,
+# as nginx has them: what one of them sets, the other one reads, also when a
+# script of either changes the headers while both run. The same goes for a
+# request with a body.
+# Returns the status, X-Value and the body of the response.
+def value_after(path, method)
+  body = method == 'POST' ? "Content-Length: 5\r\n\r\nhello" : "\r\n"
+  _, raw = tcp_client(18106, "#{method} #{path} HTTP/1.0\r\nHost: localhost\r\nUser-Agent: client\r\n#{body}")
+  head, body = raw.to_s.split("\r\n\r\n", 2)
+  lines = head.to_s.split("\r\n")
+  value = lines.select { |line| line.start_with?('X-Value: ') }.map { |line| line['X-Value: '.length..-1] }
+  [lines[0].to_s.split(' ')[1], value.join(', '), body]
+end
+%w[GET POST].each do |method|
+  t.assert('headers_in subrequest - a value that a handler sets after its subrequest, while another one runs',
+           "#{method} /value_two_subrequests on 18106") do
+    t.assert_equal ['200', 'handler', 'waited'], value_after('/value_two_subrequests', method)
+  end
+
+  t.assert('headers_in subrequest - a value of the subrequest decides, when the request adds a header while it runs',
+           "#{method} /role_answer on 18106") do
+    t.assert_equal ['403', 'other'], value_after('/role_answer', method).first(2)
+  end
+
+  [
+    ['the upstream gets a value of the subrequest, when the request adds a header while it runs', '/role_upstream', 'other'],
+    ['the same, when the request changes the header again', '/role_twice', 'other'],
+    ['the upstream gets the value that was set last', '/role_last', 'handler'],
+  ].each do |name, path, role|
+    t.assert("headers_in subrequest - #{name}", "#{method} #{path} on 18106") do
+      t.assert_equal "main=main sub= strip= h01=#{role} h22= h40=\n", value_after(path, method)[2]
+    end
+  end
+
+  t.assert('headers_in subrequest - the subrequest sends a value that the request sets after it added a header',
+           "#{method} /value_for_subrequest on 18106") do
+    t.assert_equal "main=main sub= strip= h01=handler h22= h40=\n", value_after('/value_for_subrequest', method)[2]
+  end
+
+  t.assert('headers_in subrequest - the subrequest replaces a header, and the access log has the one of the client',
+           "#{method} /combined_log on 18106") do
+    t.assert_equal "main= sub= strip= h01=sub h22= h40=\n", value_after('/combined_log', method)[2]
+    log = File.join(ENV['NGINX_INSTALL_DIR'], 'logs', 'headers_in_subrequest.log')
+    t.assert_equal 'client', File.open(log) { |f| f.read }.split('"').last(2)[0]
+  end
+end
+
 t.report
