@@ -2,7 +2,7 @@
 
 This guide builds a standalone nginx with ngx_mruby, then serves an inline
 Ruby handler and a cached script on loopback without root privileges.
-It uses the released `v2.8.2` tag with nginx 1.31.11, the nginx version
+It uses the released `v2.8.3` tag with nginx 1.31.11, the nginx version
 that the tag selects. Earlier 2.x releases are affected by published
 [security advisories](https://github.com/matsumotory/ngx_mruby/security/advisories).
 `master` is the 2.x maintenance development
@@ -42,7 +42,7 @@ first.
 ## 1. Downloading source from github.com
 
 ```sh
-git clone --branch v2.8.2 https://github.com/matsumotory/ngx_mruby.git
+git clone --branch v2.8.3 https://github.com/matsumotory/ngx_mruby.git
 cd ngx_mruby
 git rev-parse HEAD
 ```
@@ -52,7 +52,7 @@ check the signature that GitHub made for the release. The command prints the
 commit of the tag, which must be the commit that `git rev-parse HEAD` printed:
 
 ```sh
-gh release verify v2.8.2 -R matsumotory/ngx_mruby
+gh release verify v2.8.3 -R matsumotory/ngx_mruby
 ```
 
 The tag selects ngx_mruby's source and its vendored mruby. It does not pin
@@ -136,7 +136,7 @@ default prefix is `$PWD/build/nginx`, writable by the build user, so no
 nginx.org tarball download used when `NGINX_SRC_ENV` is absent.
 
 Without that variable, the script selects `nginx_version` from the checkout,
-which is 1.31.11 for the v2.8.2 tag. A tag does not update itself, so a later
+which is 1.31.11 for the v2.8.3 tag. A tag does not update itself, so a later
 nginx release does not change that choice. Use the explicit 1.31.11 source
 above for this guide; inspect `nginx -V` and the upstream changes when
 choosing another version. Since 2.8.3, the script downloads the tarball over
