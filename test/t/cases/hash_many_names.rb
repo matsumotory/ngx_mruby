@@ -1,8 +1,8 @@
-# A Hash takes about the same time for its String keys, and for keys that hold
-# Strings, whatever the Strings are.
+# A Hash takes about the same time for its String keys, for keys that hold
+# Strings and for numbers, whatever the Strings and the numbers are.
 # Config: test/conf/conf.d/143-hash-many-names.conf (port 18313), scripts:
-# test/html/hash_many_names.rb, hash_nested_keys.rb, hash_symbol_keys.rb and
-# hash_equal_keys.rb.
+# test/html/hash_many_names.rb, hash_nested_keys.rb, hash_number_keys.rb,
+# hash_symbol_keys.rb and hash_equal_keys.rb.
 
 t = SimpleTest.new "ngx_mruby test: a Hash with many String keys"
 
@@ -36,6 +36,31 @@ end
     limit = others[2] * 5 + 100
     t.assert_true same[2] <= limit, "#{same[2]} ms, limit #{limit} ms (other names: #{others[2]} ms)"
   end
+end
+
+{
+  'multiple' => ['multiples of 2**32', 8192],
+  'wide' => ['Integers of 63 bits', 8192],
+  'float' => ['Floats', 2048],
+  'large' => ['Integers of more than 64 bits', 2048],
+  'array' => ['Arrays of such an Integer', 2048],
+}.each do |kind, (what, size)|
+  t.assert('hash-many-names', "#{what} take about as long as other numbers") do
+    status, body = hash_many_names_get("/numbers?#{kind}")
+    t.assert_equal 'EOF', status
+    same, others = body.split(';').map { |part| part.split(',').map { |n| n.to_i } }
+    # keys found in the Hash, keys left by Array#uniq
+    t.assert_equal [size, size], same[0, 2]
+    t.assert_equal [size, size], others[0, 2]
+    limit = others[2] * 5 + 100
+    t.assert_true same[2] <= limit, "#{same[2]} ms, limit #{limit} ms (other numbers: #{others[2]} ms)"
+  end
+end
+
+t.assert('hash-many-names', 'a number is found by a number that is equal to it, and by no other') do
+  status, body = hash_many_names_get('/number_values')
+  t.assert_equal 'EOF', status
+  t.assert_equal '0,1,2,3,4,5,6,7,8,9,10,11,12,13;zero;915;14;true;915;false,false,false,false;14;3371865536,2122348292,206980928,4189603220', body
 end
 
 t.assert('hash-many-names', 'Symbol keys take as long as String keys') do
