@@ -692,7 +692,7 @@ server {
 }
 ```
 
-There is no directive that turns an inherited filter off: give the filter in the locations that should run it instead.
+There is no directive that turns an inherited filter off. Give the filter in the locations that should run it instead, or give the location that should not run it a filter of the same kind that does nothing, such as `mruby_output_body_filter_code 'nil';`. The response still goes through that filter, so what this section says of a location with a body filter, for example on `Range`, holds there.
 
 A body filter reads the response body with `Nginx::Filter#body` and can replace it with `Nginx::Filter#body=` (or `#output`).
 The response then has exactly that body, and `Content-Length` is its length.

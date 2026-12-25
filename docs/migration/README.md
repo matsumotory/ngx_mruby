@@ -10,18 +10,17 @@ affects, what a change looks like in a script, and how to check the
 result. Read the release notes of the v2 releases newer than the version
 you run first ([docs/releases](../releases/)).
 
-ngx_mruby v2 bundles mruby 3.3.0. ngx_mruby v3, in development,
-bundles mruby 4.1.1, a security release of mruby 4.1. The v3 plan
-(`docs/proposals/v3-plan.md`, section 7, decision 1) sets mruby 4.1.0 as
-the mruby of v3, and records that `next` moved to 4.1.1 in #988. The
-pre-releases up to `v3.0.0-alpha.5` bundle 4.1.0-rc2, which
-differs from 4.1.0 only in its version string, release date and
-documentation. `v3.0.0-beta.1` and `v3.0.0-rc.1` bundle 4.1.0; mruby's
-release notes of 4.1.1 say that it changes nothing in 4.1.0 but fixes
-for memory-safety bugs. The entries of the bundled mruby are the changes
-that were found and measured for ngx_mruby, not a complete list. mruby's
-own lists of user-visible changes are `doc/mruby3.4.md`, `doc/mruby4.0.md`
-and, for 4.1, `NEWS.md` in `mruby/`.
+ngx_mruby v2 up to v2.7.22 bundles mruby 3.3.0; v2.8 and v3 bundle mruby
+4.1.1, a security release of mruby 4.1. v2.8 also has the gem
+`mrbgems/mruby3-compat`, which gives scripts and C extensions most of the
+behavior of mruby 3.3
+([What it restores](https://github.com/matsumotory/ngx_mruby/blob/v2.8.3/mrbgems/mruby3-compat/README.md#what-it-restores)).
+v3 does not have this gem, so the changes of mruby reach the scripts at the
+move to v3.0.0, from v2.7 and from v2.8 alike. In the examples, `v2` is both,
+and an item says so where v2.8.3 already does the same as v3.0.0. The entries
+of the bundled mruby are the changes that were found and measured for
+ngx_mruby, not a complete list. mruby's own lists of user-visible changes are
+`doc/mruby3.4.md`, `doc/mruby4.0.md` and, for 4.1, `NEWS.md` in `mruby/`.
 
 ## Steps
 
@@ -74,35 +73,46 @@ and, for 4.1, `NEWS.md` in `mruby/`.
   export NGX_MRUBY_LDFLAGS="-L$(brew --prefix openssl@3)/lib"
   ```
 
-  A `build_config.rb` of your own that adds iij/mruby-digest or
-  monochromegane/mruby-secure-random drops that line: the default gems have
-  the same gem names.
+  A `build_config.rb` of your own takes these two gems in place of
+  iij/mruby-digest and monochromegane/mruby-secure-random (the table below).
 - With the `build_config.rb` of this release, rebuild the module; the
   bundled mruby is built with it
   ([The bundled mruby is 4.1.1 instead of 3.3.0](../releases/v3.0.0.md#the-bundled-mruby-is-411-instead-of-330-561-678-917-988)).
 - With a `build_config.rb` of your own
   ([A `build_config.rb` of your own needs the core gem changes of mruby 4.1](../releases/v3.0.0.md#a-build_configrb-of-your-own-needs-the-core-gem-changes-of-mruby-41-561-678)),
-  find the lines that select core gems:
+  the surest way is to take the `build_config.rb` of this release and add the
+  lines of your own gems. To keep your file, find the lines to change:
 
   ```sh
-  grep -nE 'gembox|mruby-print|hal-posix|mruby-task|mruby-encoding|mruby-sleep|mruby-env|mruby-process|regexp|ngx_mruby_core_gems' build_config.rb
+  grep -nE 'gembox|mruby-print|hal-posix|mruby-task|mruby-encoding|mruby-sleep|mruby-env|mruby-process|regexp|ngx_mruby_core_gems|compat|auto-ssl|digest|secure-random|json|SYMBOL_MAX' build_config.rb
   ```
+
+  | Line in v2 | Line in v3.0.0 |
+  |---|---|
+  | `conf.gembox '../../mrbgems/ngx-mruby-core'` or `conf.gembox 'full-core'` | `ngx_mruby_core_gems(conf)`, as described below |
+  | `conf.gem './mrbgems/mruby3-compat'` | none |
+  | `conf.gem './mrbgems/v2-compat'` | none |
+  | `conf.gem './mrbgems/auto-ssl'` | none |
+  | `conf.gem github: 'iij/mruby-digest'` | `conf.gem './mrbgems/digest'` |
+  | `conf.gem github: 'monochromegane/mruby-secure-random'` | `conf.gem './mrbgems/secure-random'` |
+  | `conf.gem github: 'mattn/mruby-json'` | `conf.gem './mrbgems/mruby-json'` |
+  | `conf.gem github: 'mattn/mruby-onig-regexp'` | `conf.gem './mrbgems/mruby-onig-regexp'` and `conf.gem './mrbgems/onig-regexp-compat'` |
+  | none | `conf.gem './mrbgems/core-ext'` and `conf.defines << 'MRB_SYMBOL_MAX=65536'` |
+
+  A build without the two lines of the last row completes, but a script then
+  gets other results than with the default build, for example `FiberError` for
+  a wait in the block of `Array.new`. The paths are relative to
+  `build_config.rb`.
 
   To keep the core gems that the default build of ngx_mruby takes, copy
   `NGX_MRUBY_CORE_GEMS` and `ngx_mruby_core_gems` from the
   `build_config.rb` of this release, and call `ngx_mruby_core_gems(conf)`
-  in place of `conf.gembox 'full-core'`, as that file does. A build that
+  in place of the gembox, as that file does. A build that
   needs fewer gems passes `NGX_MRUBY_CORE_GEMS - %w[...]`. To add a gem that
   the list leaves out, follow [Core gems](../install/README.md#core-gems).
-  Where the file takes mattn/mruby-onig-regexp, add the gem that gives `$1`,
-  `$&` and the like their values after a match; the path is relative to
-  `build_config.rb`
-  ([The match variables `$1`, `$&` and the like are read from `$~`](../releases/v3.0.0.md#the-match-variables-1--and-the-like-are-read-from--678-1001)):
-
-  ```ruby
-  conf.gem github: 'mattn/mruby-onig-regexp'
-  conf.gem './mrbgems/onig-regexp-compat'
-  ```
+  The gem `mrbgems/onig-regexp-compat` gives `$1`, `$&` and the like their
+  values after a match
+  ([The match variables `$1`, `$&` and the like are read from `$~`](../releases/v3.0.0.md#the-match-variables-1--and-the-like-are-read-from--678-1001)).
 - A build from a new checkout or a source archive gets the third-party
   mrbgems at the commits that `build_config.rb.lock` records
   ([The third-party mrbgems are built at the commits that `build_config.rb.lock` records](../releases/v3.0.0.md#the-third-party-mrbgems-are-built-at-the-commits-that-build_configrblock-records-558)).
@@ -138,8 +148,11 @@ and, for 4.1, `NEWS.md` in `mruby/`.
   effect. A server that gets its certificates with `Nginx::SSL::ACME`
   moves to nginx's
   [ngx_http_acme_module](https://nginx.org/en/docs/http/ngx_http_acme_module.html)
-  (nginx-acme) before the upgrade, or stays on v2. This finds the
-  builds and the configurations that use them:
+  (nginx-acme) before the upgrade, or stays on v2. A server that only sends
+  certificates that are already in files or in a store such as Redis sets them
+  with `Nginx::SSL`
+  ([Choose the certificate by server name](../guides/certificate-lookup.md)).
+  This finds the builds and the configurations that use them:
 
   ```sh
   grep -rnE 'NGX_MRUBY_AUTO_SSL|auto-ssl|Nginx::SSL::ACME' /path/to/build/scripts /path/to/nginx/conf
@@ -156,7 +169,12 @@ and, for 4.1, `NEWS.md` in `mruby/`.
   expressions, also on a machine that has an Onigmo or an Oniguruma for
   development
   ([The build always takes the onigmo of `mrbgems/mruby-onig-regexp`](../releases/v3.0.0.md#the-build-always-takes-the-onigmo-of-mrbgemsmruby-onig-regexp)).
-  Nothing to change, unless a build has to use the library of the machine:
+  This onigmo has the regexp security fixes
+  ([The bundled onigmo of mruby-onig-regexp is updated for the regexp security fixes (CVE-2026-110264, CVE-2026-89078)](../releases/v3.0.0.md#the-bundled-onigmo-of-mruby-onig-regexp-is-updated-for-the-regexp-security-fixes-cve-2026-110264-cve-2026-89078-1014)).
+  Nothing to change with the default `build_config.rb`. One of your own with
+  `conf.gem github: 'mattn/mruby-onig-regexp'` gets the gem from GitHub: write
+  the line of the table above, unless the build has to use the library of the
+  machine:
 
   ```ruby
   # only for the library of the machine; the limit of the steps of a search is in ./mrbgems/mruby-onig-regexp
@@ -289,7 +307,22 @@ repository. Builds with `build.sh` do not change.
   there, such as those of static files and upstreams, and move a filter
   that should run in some locations only into those locations. On v2,
   such a filter ran in none of these locations, except that one in a
-  `server {}` block ran for the requests that matched no location.
+  `server {}` block ran for the requests that matched no location. To keep a
+  filter out of one location below, move that location out of the block, or
+  give it a filter that does nothing. The response still goes through that
+  filter, so a request with a `Range` gets the whole body there:
+
+  ```nginx
+  location /doc/ {
+      alias /srv/doc/;
+      mruby_output_body_filter /etc/nginx/mruby/filter.rb cache;
+
+      location /doc/raw/ {
+          alias /srv/doc/raw/;
+          mruby_output_body_filter_code 'nil';   # v2: no filter runs here without this line   v3.0.0: the one of /doc/ does
+      }
+  }
+  ```
 
 - [A location with an mruby header filter and no body filter does not read files into memory](../releases/v3.0.0.md#a-location-with-an-mruby-header-filter-and-no-body-filter-does-not-read-files-into-memory-847):
   nothing to change; the responses are the same. In a location with
@@ -486,6 +519,13 @@ directories of the files that the `*_handler` directives name):
 grep -rnE 'valid_encoding\?|allbits\?|anybits\?|nobits\?|remove_const|const_missing|IPSocket|module_function|append_features|prepend_features|extend_object|singleton_method_added|\.(included|extended|prepended|inherited|method_added)\(|initialize_copy|respond_to_missing|respond_to\?|method_defined\?|method_missing|instance_methods|\.methods|iv_var|default_proc *=|FileTest|srand|Random\.new|Set\.new|Set\[|flatten_merge|\.hash([^a-z_]|$)|RuntimeError|\.server *=|upstream_server *=|SystemStackError|uri_args|post_args|remote_ip|remote_addr|request_body|\.all([^a-z?]|$)|rack\.input|HTTP::Parser' /path/to/scripts
 ```
 
+A second search finds the calls whose effect on the request to an upstream or
+on the response changes without an exception or a line in `error.log`:
+
+```sh
+grep -rnE '\.(uri|args|unparsed_uri|content_type) *=[^=~]|headers_(in|out)|Nginx\.(return|redirect|send_header|status_code|rputs|echo)|(^|[^a-z_.])run[ (]' /path/to/scripts
+```
+
 Search the inline code of the `*_code` directives in the `nginx.conf`
 files the same way. The items below say what to look for where a name is
 not enough, and show the change.
@@ -501,6 +541,20 @@ not enough, and show the change.
   Nginx.rputs JSON.generate(h)     # {"q":"x"} on both
   ```
 
+- [`Float#to_s` gives up to 17 digits instead of 15](../releases/v3.0.0.md#floatto_s-gives-up-to-17-digits-instead-of-15):
+  look for Floats that a script calculates and then writes into a body, a
+  header, JSON, a log line or a key, and round them first:
+
+  ```sh
+  grep -rnE '\.to_f([^a-z_]|$)|Float\(|[0-9]\.[0-9]' /path/to/scripts
+  ```
+
+  ```ruby
+  Nginx.rputs 0.1 + 0.2                        # v2: 0.3   v3.0.0: 0.30000000000000004
+  Nginx.rputs JSON.generate("a" => 0.1 + 0.2)  # v2: {"a":0.3}   v3.0.0: {"a":0.30000000000000004}
+  Nginx.rputs((0.1 + 0.2).round(2))            # 0.3 on both
+  Nginx.rputs sprintf("%.2f", 0.1 + 0.2)       # 0.30 on both
+  ```
 - [`Set#inspect` and `Set#to_s` use a new format, and `Set#flatten_merge` is removed](../releases/v3.0.0.md#setinspect-and-setto_s-use-a-new-format-and-setflatten_merge-is-removed-561):
   the same search for a Set; `set.to_a.sort.join(",")` gives the same string
   on both versions for elements that `sort` can compare. Without `sort`, the
@@ -627,6 +681,35 @@ not enough, and show the change.
   end
   ```
 
+- [Some Ruby code that v2 accepts is a syntax error, and nginx does not start with it](../releases/v3.0.0.md#some-ruby-code-that-v2-accepts-is-a-syntax-error-and-nginx-does-not-start-with-it):
+  compiling the scripts finds it as well. The entry has a table of the code
+  with its messages, and what to write in its place. The one to look for
+  first is `next` to end a handler:
+
+  ```ruby
+  begin
+    user = JSON.parse(Nginx::Request.new.body.to_s)
+  rescue JSON::ParserError
+    Nginx.return Nginx::HTTP_BAD_REQUEST
+    return              # ends the handler on both; with "next" here, v3.0.0: syntax error, Invalid next
+  end
+  ```
+
+- [Methods of String, Array and other classes give the results of mruby 4.1](../releases/v3.0.0.md#methods-of-string-array-and-other-classes-give-the-results-of-mruby-41):
+  the entry has the table of the results. This finds most of the calls:
+
+  ```sh
+  grep -rnE '\(\?<[a-z_]|%["'\'']|\.(chars|l?strip!?|dump|inspect|step)([^a-z_]|$)|\.sort!? *(\{|do)|Kernel\.(puts|print|p)([^a-z_]|$)|Complex|(^|[^a-z_.])it([^a-z_]|$)' /path/to/scripts
+  ```
+
+  ```ruby
+  sprintf("%d%", 50)                           # v2: 50%   v3.0.0: ArgumentError
+  sprintf("%d%%", 50)                          # 50% on both
+  "\u3042b".chars.size                         # v2: 2, the characters   v3.0.0: 4, the bytes
+  "\u3042b".split("").size                     # 2 on both
+  list.sort { |a, b| a[0] <=> b[0] }           # equal elements: v2: in their order   v3.0.0: in any order
+  m = /(?<year>\d+)-(?<month>\d+)/.match(day)  # m[:year] on both; after /(?<year>\d+)/ =~ day, year is nil on v3.0.0
+  ```
 - [A constant is looked up for the class of the method that reads it, also after `remove_const` and with `const_missing`](../releases/v3.0.0.md#a-constant-is-looked-up-for-the-class-of-the-method-that-reads-it-also-after-remove_const-and-with-const_missing):
   the search above finds `const_missing`. It is called for each read of a
   constant that is not defined, as on v2 up to v2.7.22. When it takes long,
@@ -642,8 +725,9 @@ not enough, and show the change.
   does the same.
 
 - [`"#@ivar"`, `"#@@cvar"` and `"#$global"` in a string interpolate the variable](../releases/v3.0.0.md#ivar-cvar-and-global-in-a-string-interpolate-the-variable-678):
-  look for `#@` and `#$` in double-quoted strings, heredocs and backquoted
-  commands. The search also finds comments; read each line that it finds:
+  look for `#@` and `#$` in double-quoted strings, heredocs, backquoted
+  commands and regular expressions. The search also finds comments; read each
+  line that it finds:
 
   ```sh
   grep -rnE '#[@$]' /path/to/scripts
@@ -654,12 +738,14 @@ not enough, and show the change.
   Nginx.rputs "Ticket #@id"     # v2: Ticket #@id   v3.0.0: Ticket 7
   Nginx.rputs "Ticket \#@id"    # Ticket #@id on both
   Nginx.rputs 'Ticket #@id'     # Ticket #@id on both
+  line =~ /^\#$/                # a line with only a "#" on both; with /^#$/, v3.0.0: syntax error
   ```
 
 - [The match variables `$1`, `$&` and the like are read from `$~`](../releases/v3.0.0.md#the-match-variables-1--and-the-like-are-read-from--678-1001):
   look for assignments to `$~`, for `$10` and above, and for the blocks of
   `String#gsub`, `#gsub!` and `#scan` that read `$1`, `$&` or `$+`. A script
-  that only reads the variables after a match needs no change:
+  that only reads the variables after a match needs no change. v2.8.3 does the
+  same as v3.0.0; `v2` in this example is v2.7:
 
   ```sh
   grep -rnE '\$~ *=[^=~]|\$[1-9][0-9]|\.(gsub!?|scan)\b' /path/to/scripts
@@ -714,7 +800,7 @@ not enough, and show the change.
   or an nginx variable.
 - [An `Array`, a `Hash` or a `Struct` that holds itself can be compared](../releases/v3.0.0.md#an-array-a-hash-or-a-struct-that-holds-itself-can-be-compared-678):
   the search above finds `SystemStackError`. Only a script that rescues it
-  around such a comparison needs a change.
+  around such a comparison needs a change. v2.8.3 does the same.
 - [Float values have no bit operations](../releases/v3.0.0.md#float-values-have-no-bit-operations-561):
   look for `<<`, `>>`, `&`, `|`, `^` and `~` applied to a value that can be
   a Float: the result of `to_f`, of `Float()` or of arithmetic with a
@@ -750,14 +836,15 @@ not enough, and show the change.
   `h.default_proc = proc { |hash, key| hash[key] = [] }`.
 - [`yield` with keyword arguments to a block with keyword parameters works](../releases/v3.0.0.md#yield-with-keyword-arguments-to-a-block-with-keyword-parameters-works-561):
   nothing to change; a `rescue ArgumentError` that was there for this case
-  is no longer reached.
+  is no longer reached. v2.8.3 does the same.
 - [A `return` inside a block or a `for` body of handler code ends the code](../releases/v3.0.0.md#a-return-inside-a-block-or-a-for-body-of-handler-code-ends-the-code-561):
   nothing to change in the scripts. A `return` inside a block or the body
   of `for` at the top level of handler code no longer raises
   `LocalJumpError`: the handler answers with the response that its code set
   before the `return`, where v2 answered 500 (v2.7.0 answered 200 with the
   output that a content handler had written before it). Log alerts on
-  `unexpected return (LocalJumpError)` no longer fire for it.
+  `unexpected return (LocalJumpError)` no longer fire for it. v2.8.3 does the
+  same.
 - [A handler goes on after `instance_eval` or `instance_exec` on an Integer, a Float or a Symbol](../releases/v3.0.0.md#a-handler-goes-on-after-instance_eval-or-instance_exec-on-an-integer-a-float-or-a-symbol):
   nothing to change: the code after the block runs. v2.8.3 does the same.
 - [A content handler that ends without output answers 200 with an empty body instead of 500](../releases/v3.0.0.md#a-content-handler-that-ends-without-output-answers-200-with-an-empty-body-instead-of-500-574):
@@ -800,7 +887,10 @@ not enough, and show the change.
   `Nginx.redirect` in the output header and body filters of locations with
   `proxy_pass`, `fastcgi_pass` and the like. Up to v2.8.2, an HTTP/1.1 client
   got the status of the upstream whatever the filter set; on v3.0.0, it gets
-  the one of the filter. v2.8.3 does the same.
+  the one of the filter. v2.8.3 does the same, except that
+  `Nginx.return Nginx::DECLINED` after the status takes it back there: a filter
+  that calls `Nginx.return 403` for some responses and `Nginx::DECLINED` at its
+  end sends 200 on v2.8.3 and 403 on v3.0.0.
 - [The response does not go out when the code of an output filter raises](../releases/v3.0.0.md#the-response-does-not-go-out-when-the-code-of-an-output-filter-raises):
   look in `error.log` of v2 for the lines `mrb_run failed` of output header
   and body filters, and in their code for what can raise. After an exception
@@ -895,14 +985,14 @@ not enough, and show the change.
 - [`Dir` comes from mruby's core gem, and a closed `Dir` raises `IOError` instead of `RuntimeError`](../releases/v3.0.0.md#dir-comes-from-mrubys-core-gem-and-a-closed-dir-raises-ioerror-instead-of-runtimeerror-559):
   the search above finds `RuntimeError`; look at the ones that rescue an
   exception of a `Dir` that can be closed, or of `Dir.open` with a block
-  that closes the `Dir`.
+  that closes the `Dir`. v2.8.3 raises `IOError` as well.
 
   ```ruby
   d = Dir.open(path)
   d.close
   begin
     d.read
-  rescue RuntimeError            # v2: rescued   v3.0.0: not rescued (IOError)
+  rescue RuntimeError            # v2.7: rescued   v2.8.3 and v3.0.0: not rescued (IOError)
   end
   begin
     d.read
@@ -919,20 +1009,31 @@ not enough, and show the change.
   this finds the calls that change:
 
   ```sh
-  grep -rnE 'to_hash|fork|system|to_int|Status\.new|exit!|(^|[^_.])exit|sleep *($|[;)}])|Vedis|Cache\.new' /path/to/scripts
+  grep -rnE 'to_hash|fork|system|to_int|Status\.new|exit!|(^|[^_.])exit|sleep *($|[;)}])|Vedis|Cache([^a-z]|$)' /path/to/scripts
   ```
 
   ```ruby
   ENV.to_hash               # v3.0.0: NoMethodError
-  ENV.to_h                  # v3.0.0: the Hash   v2: NoMethodError
+  ENV.to_h                  # v2.8.3 and v3.0.0: the Hash   v2.7: NoMethodError
   ENV.keys.each_with_object({}) { |k, h| h[k] = ENV[k] }   # the Hash on both
   exit                      # v2: ends the worker process   v3.0.0: SystemExit, the handler answers 500
   Nginx.return Nginx::HTTP_SERVICE_UNAVAILABLE              # 503 on both; the code then runs to its end
   sleep                     # v2: waits until a signal comes   v3.0.0: ArgumentError
   ```
 
-  Start other processes outside nginx instead of `fork` and `system`, and
-  keep the data of `Vedis` and `Cache` in Redis or in a store of your own,
+  Start other processes outside nginx instead of `fork` and `system`. Keep the
+  counters and other small values that all workers shared in a `Cache` in a
+  zone of [`mruby_shared_dict`](../directives/README.md#mruby_shared_dict),
+  whose entries are lost when nginx stops:
+
+  ```nginx
+  mruby_shared_dict stats 1m;    # in the http block; no code in mruby_init_code
+
+  # v2: c = Cache.new(:namespace => "stats"); s = Nginx::Var.new.status; c[s] = (c[s].to_i + 1).to_s
+  mruby_log_handler_code 'Nginx::SharedDict["stats"].incr Nginx::Var.new.status.to_s';
+  ```
+
+  Keep other data of `Vedis` and `Cache` in Redis or in a store of your own,
   or uncomment the gem's line in `build_config.rb`. The gem of `Vedis` now
   reads a key as it is written
   ([the release notes of v2.8.3](https://github.com/matsumotory/ngx_mruby/blob/v2.x/docs/releases/v2.8.3.md)):
@@ -1024,6 +1125,32 @@ not enough, and show the change.
   IP address in the `server` line. A name that does not resolve stops nginx at
   start.
 
+  For a name that depends on the request, set a variable in place of calling
+  the setter. nginx resolves it with `resolver` and does not hold up the
+  worker. Check the value before you set it, because nginx connects to the
+  server that it names:
+
+  ```nginx
+  server {
+      resolver 192.0.2.53;    # the address of your DNS server
+      set $app_server "";     # in the server block, so that it runs before the handler
+
+      location / {
+          mruby_rewrite_handler_code '
+              server = Userdata.new("redis_data_key").redis.get("backend:" + Nginx::Request.new.hostname).to_s
+              if server =~ /\A[0-9A-Za-z.-]+:\d+\z/
+                Nginx::Var.new.app_server = server    # v2: u.server = server
+                Nginx.return Nginx::DECLINED
+              else
+                Nginx.return Nginx::HTTP_BAD_GATEWAY
+              end
+          ';
+          proxy_set_header Host $host;                # without this line, the upstream gets the name in $app_server
+          proxy_pass http://$app_server;
+      }
+  }
+  ```
+
 - [`Nginx::Upstream#server=` and `Nginx::Stream::Connection#upstream_server=` set the server of the request or session that calls them](../releases/v3.0.0.md#nginxupstreamserver-and-nginxstreamconnectionupstream_server-set-the-server-of-the-request-or-session-that-calls-them):
   the search above finds both setters; look at the handlers that choose the
   server by the request or the session, and call the setter only for some of
@@ -1072,7 +1199,12 @@ not enough, and show the change.
 
   For `Dir.mktmpdir`, see
   [The auto-ssl mrbgem and the classes that came with it](../install/README.md#the-auto-ssl-mrbgem-and-the-classes-that-came-with-it).
-  The other constants need a `conf.gem` line of your own.
+  In place of `HttpRequest` and `SimpleHttp`, call the API with
+  `Nginx::Async::HTTP.sub_request` and its options `method:`, `body:` and
+  `headers:`, through an `internal` location with `proxy_pass`. The worker
+  serves other requests while the handler waits
+  ([Call an HTTP API from a handler](../guides/http-api.md)). The other
+  constants need a `conf.gem` line of your own.
 
 - [An access or post_read handler that waits in `Nginx::Async.sleep` ends as without the wait](../releases/v3.0.0.md#an-access-or-post_read-handler-that-waits-in-nginxasyncsleep-ends-as-without-the-wait-715):
   look for `Nginx::Async.sleep` in `mruby_access_handler*` and
@@ -1190,7 +1322,8 @@ not enough, and show the change.
   look for `Nginx.redirect` with a path in the handlers. On v3.0.0 the code
   after the call runs before the target; its output and its status are not
   sent, while the response headers that it sets and the arguments of the
-  request that it changes reach the target:
+  request that it changes reach the target. When a handler calls it twice, the
+  last call decides, and on v2.8.3 the first one, so return after each call:
 
   ```ruby
   Nginx.redirect "/backend"
@@ -1329,8 +1462,10 @@ not enough, and show the change.
   status below 200 answers 500. A status set before the first output
   follows the same rule on v3.0.0, where v2 sent the output with 200: a
   handler that means 200 calls `Nginx.return Nginx::HTTP_OK` after the
-  output. `Nginx::HTTP_CLOSE` (444) with output, before or after it, sends
-  nothing and closes the connection, as v2 does for 444 after the output;
+  output. The same holds for the Rack applications that `run` calls: with
+  201, 405 or 422, the client gets the body of the application, where v2 sent
+  an empty body or nginx's page. `Nginx::HTTP_CLOSE` (444) with output,
+  before or after it, sends nothing and closes the connection, as v2 does for 444 after the output;
   v2 sent output written after 444 with 200.
 - [The body of a content handler goes out only with the header of its own response](../releases/v3.0.0.md#the-body-of-a-content-handler-goes-out-only-with-the-header-of-its-own-response):
   nothing to change for a handler whose response no header filter answers or
@@ -1412,7 +1547,8 @@ not enough, and show the change.
   response has one line of each, `[]` reads nginx's `Content-Type`, a
   `Content-Type` with a `charset=` parameter matches `gzip_types` and the
   other type lists by the type before it, a `Location`
-  that starts with `/` is made absolute when `absolute_redirect` is on,
+  that starts with `/`, also that of a Rack application (`run`), is made
+  absolute when `absolute_redirect` is on,
   and deleting `Server` or `Date` gives nginx's own back; and
   `proxy_pass` sends its own value of a header that `proxy_set_header`
   or the proxy module sets, instead of the line that the script added.
@@ -1664,7 +1800,9 @@ not enough, and show the change.
   location needs `mruby_enable_read_request_body on` and a
   `client_body_buffer_size` as large as the bodies that the application takes,
   or reading `rack.input` raises. A value of several headers of one name is
-  joined, by the change of `Nginx::Headers_in#all` above. v2.8.3 does the same:
+  joined, by the change of `Nginx::Headers_in#all` above. v2.8.3 does the same,
+  except for the order of the values with `underscores_in_headers on` and a
+  request that has both `X-Name` and `X_Name` ([the entry](../releases/v3.0.0.md#nginxheaders_inall-nginxheaders_outall-and-nginxasynchttpresponseheaders-have-every-value-of-the-headers-of-one-name) has an example):
 
   ```ruby
   env["rack.input"].read        # a PATCH with a body; v2: ""   v3.0.0: the body
@@ -1744,8 +1882,8 @@ not enough, and show the change.
   them.
 
 `Dir.children`, `Dir#each_child`, `Dir.empty?` and the methods of
-`Enumerable` on a `Dir` are new to scripts of v2; the first two leave out
-`.` and `..` (see [New features](../releases/v3.0.0.md#new-features)).
+`Enumerable` on a `Dir` are new to scripts of v2.7, and v2.8.3 has them; the
+first two leave out `.` and `..` (see [New features](../releases/v3.0.0.md#new-features)).
 
 ## Log monitoring
 
@@ -1800,7 +1938,7 @@ not enough, and show the change.
   above, so the output of `nginx -t` does not show them.
 
   ```
-  v2, start:                  [notice] ... ngx_mruby/<version> (mruby/3.3.0) mechanism enabled in ...
+  v2, start:                  [notice] ... ngx_mruby/<version> (mruby/<version>) mechanism enabled in ...
   v3.0.0, start:              no such line
   v3.0.0, nginx -t:           [info] ... ngx_mruby/<version> (mruby/4.1.1) mechanism enabled in ...   (startup log only)
   v3.0.0, nginx -t -e stderr: [info] ... ngx_mruby/<version> (mruby/4.1.1) mechanism enabled in ...   (terminal)
@@ -1824,6 +1962,15 @@ not enough, and show the change.
   v3.0.0: ... set variable key:token len:3
   ```
 
+- [Some lines of `error.log` name another C function](../releases/v3.0.0.md#some-lines-of-errorlog-name-another-c-function):
+  look for patterns on `ngx_http_mruby_content_handler`,
+  `ngx_mrb_var_set_vector` and other names of C functions, and on the number
+  after them. Match the text that follows instead:
+
+  ```
+  v2:     ... ngx_http_mruby_content_handler:2434 request_file(/srv/www/x.rb) not found
+  v3.0.0: ... ngx_http_mruby_run_add_handler:2067 request_file(/srv/www/x.rb) not found
+  ```
 - [`Nginx.module_version` and the `mechanism enabled` line give 3.0.0](../releases/v3.0.0.md#nginxmodule_version-and-the-mechanism-enabled-line-give-300-823):
   look in scripts for `Nginx.module_version`, and in log parsers and alert
   rules for patterns on the version after `ngx_mruby/`. A comparison with a
@@ -1836,8 +1983,8 @@ not enough, and show the change.
   the file and line instead.
 
   ```
-  v2:     file (eval) line 1: syntax error, unexpected end of file
-  v3.0.0: file (eval) line 1: syntax error, unexpected end-of-input; expected an expression after the operator
+  v2.7:              file (eval) line 1: syntax error, unexpected end of file
+  v2.8.3 and v3.0.0: file (eval) line 1: syntax error, unexpected end-of-input; expected an expression after the operator
   ```
 
 - [A content handler that ends without output answers 200 with an empty body instead of 500](../releases/v3.0.0.md#a-content-handler-that-ends-without-output-answers-200-with-an-empty-body-instead-of-500-574):
@@ -1874,7 +2021,7 @@ This finds the places in the C sources of a gem, or of a program that
 embeds mruby, that the entries below are about:
 
 ```sh
-grep -rnE 'Data_Wrap_Struct|mrb_data_object_alloc|MRB_SET_INSTANCE_TT|MRB_ARGS_|mruby/ext/io\.h|mrb_alloca|mrb_open|allocf|MRB_NO_PRESYM' src/
+grep -rnE 'Data_Wrap_Struct|mrb_data_object_alloc|MRB_SET_INSTANCE_TT|MRB_ARGS_|mruby/ext/io\.h|mrb_alloca|mrb_open|allocf|MRB_NO_PRESYM|FROZEN' src/
 ```
 
 - [An object of a class not declared `MRB_TT_DATA` cannot wrap C data](../releases/v3.0.0.md#c-extensions-an-object-of-a-class-not-declared-mrb_tt_data-cannot-wrap-c-data-561):
@@ -1903,6 +2050,9 @@ grep -rnE 'Data_Wrap_Struct|mrb_data_object_alloc|MRB_SET_INSTANCE_TT|MRB_ARGS_|
 
   /* a custom allocator, in place of mrb_default_allocf() or my_allocf */
   void *mrb_basic_alloc_func(void *ptr, size_t size) { /* ... */ }
+
+  if ((o)->frozen) { /* ... */ }           /* was: if (MRB_FROZEN_P(o)) */
+  (o)->frozen = 1;                         /* was MRB_SET_FROZEN_FLAG(o); with 0, MRB_UNSET_FROZEN_FLAG(o) */
   ```
 
 - [Sources that include `mruby.h` need the generated headers](../releases/v3.0.0.md#c-extensions-sources-that-include-mrubyh-need-the-generated-headers-561):
@@ -1922,24 +2072,20 @@ grep -rnE 'Data_Wrap_Struct|mrb_data_object_alloc|MRB_SET_INSTANCE_TT|MRB_ARGS_|
    ```
 
 2. Run the parts of a script that do not call the `Nginx` classes with both
-   versions of mruby. The entries of mruby 4.0.0 were measured this way
-   between 2026-10-04 and 2026-10-14: the same Ruby script ran with two
-   `mruby` binaries, one built from the mruby tree of ngx_mruby v2 (mruby
-   3.3.0) and one from mruby 4.0.0, in Docker (Ubuntu 22.04, gcc 11), with
-   mruby's `default` gembox or with the core gems of each version's
-   ngx_mruby build (`full-core` and iij/mruby-dir for 3.3.0,
-   `NGX_MRUBY_CORE_GEMS` for 4.0.0). The entries of mruby 4.1 were
-   measured on 2026-10-29 and 2026-10-31 with the `mruby` command of the
-   host build of ngx_mruby, for 4.0.0 and for 4.1.0-rc2 (4.1.0 differs
-   from it only in its version string, release date and documentation), and with the
-   `mruby` command of mruby 3.3.0 built with its `default` gembox. The
-   entries that say "the test suite of ngx_mruby saw the change" also
-   changed a response or a log line of ngx_mruby itself. To do the same,
-   copy the `mruby/` directory of each version to a directory of its own,
-   run `rake MRUBY_CONFIG=default` in each copy, and run your script with
-   the `bin/mruby` of both copies. Do
-   not run that rake in the `mruby/` of an ngx_mruby checkout: it builds
-   into `mruby/build`, where the build of the module keeps its mruby.
+   versions, and compare the output. `sh build.sh` leaves an `mruby` command
+   with the gems of the build in `mruby/bin/`. Build each version in a
+   checkout of its own:
+
+   ```sh
+   for v in /path/to/ngx_mruby-v2 /path/to/ngx_mruby-v3; do
+     "$v/mruby/bin/mruby" script.rb > "$(basename "$v").txt" 2>&1
+   done
+   diff ngx_mruby-v2.txt ngx_mruby-v3.txt
+   ```
+
+   The `mruby/` directories of v2.8 and v3.0.0 are almost the same: most
+   differences come from the gems and the settings of the two builds, so a
+   build of `mruby/` alone does not show them.
 3. Run the configuration with the module of this release on a test server,
    send the requests that reach each handler, and look in `error.log` for
    `mrb_run failed` lines with `NoMethodError`, `TypeError`,
@@ -1949,5 +2095,5 @@ These were checked the same way and did not change, so they need no check:
 `String#size` and `#length` count bytes (the mruby-encoding gem is not in
 the default build; see [Core gems](../install/README.md#core-gems)); the
 `ArgumentError` for a wrong number of arguments; `Exception#message`;
-`Struct#inspect`; `Float#to_s`; Integer division and modulo; `Kernel#sleep`
+`Struct#inspect`; Integer division and modulo; `Kernel#sleep`
 and `#usleep` (from mruby-sleep).

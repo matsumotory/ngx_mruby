@@ -721,6 +721,10 @@ performance or a production rollout.
 
 ## Upgrading
 
+From v2, read [Migrating from ngx_mruby v2 to v3.0.0](../migration/README.md)
+first: scripts, configurations and a `build_config.rb` of your own can need
+changes.
+
 `nginx -s reload` does not start a new ngx_mruby: the master process keeps the
 nginx binary and the dynamic module that it started with, and its new workers
 run the same code. Stop nginx and start it again:
