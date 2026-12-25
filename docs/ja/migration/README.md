@@ -649,7 +649,31 @@ grep -rnE 'valid_encoding\?|allbits\?|anybits\?|nobits\?|remove_const|const_miss
   return                        # leave the handler when the code after the call should not run
   ```
 - [引数の`to_s`がString以外を返すと、`Nginx.rputs`、`Nginx.echo`、`Nginx.redirect`、`Nginx::Filter#body=`が`TypeError`を出す](../../releases/v3.0.0.ja.md#引数のto_sがstring以外を返すとnginxrputsnginxechonginxredirectnginxfilterbodyがtypeerrorを出す776)：これらのメソッドと`Nginx::Filter#output`に、Stringでない引数を渡す呼び出しを探してください。その引数は、String、`nil`、`to_s`がStringを返す値のどれかに替えてください。
-- [`mruby_set`のハンドラでは`Nginx::Async::HTTP.sub_request`が`RuntimeError`を出す](../../releases/v3.0.0.ja.md#mruby_setのハンドラではnginxasynchttpsub_requestがruntimeerrorを出す735)：`mruby_set`と`mruby_set_code`で、`Nginx::Async::HTTP.sub_request`を探してください。サブリクエストを待てるrewriteかaccessのハンドラで呼び、`Nginx::Var#set`で変数を設定してください。
+- [`mruby_set`のハンドラでは`Nginx::Async::HTTP.sub_request`が`RuntimeError`を出す](../../releases/v3.0.0.ja.md#mruby_setのハンドラではnginxasynchttpsub_requestがruntimeerrorを出す735)：`mruby_set`と`mruby_set_code`で、`Nginx::Async::HTTP.sub_request`を探してください。v3.0.0では、この呼び出しを動かすリクエストはすべて500になります。サブリクエストを待てるrewriteかaccessのハンドラで呼び、`Nginx::Var#set`で変数を設定してください。リクエストを断るコードは、accessハンドラに書きます。
+
+  ```nginx
+  # v2: the code of mruby_set refuses the request   v3.0.0: 500 for every request
+  mruby_set_code $plan '
+    Nginx::Async::HTTP.sub_request "/auth"
+    auth = Nginx::Async::HTTP.last_response
+    Nginx.return Nginx::HTTP_FORBIDDEN if auth.status != 200
+    auth.headers["X-Plan"]
+  ';
+  proxy_set_header X-Plan $plan;
+
+  # v3.0.0: the access handler refuses it and sets the variable
+  set $plan "";
+  mruby_access_handler_code '
+    auth = Nginx::Async::HTTP.sub_request "/auth"
+    if auth.status == 200
+      Nginx::Var.new.plan = auth.headers["X-Plan"]
+    else
+      Nginx.return Nginx::HTTP_FORBIDDEN
+    end
+  ';
+  proxy_set_header X-Plan $plan;
+  ```
+
 - [`Nginx::Async::HTTP.last_response`が、レスポンスヘッダの前に終わったサブリクエストのステータスと空のボディを返す](../../releases/v3.0.0.ja.md#nginxasynchttplast_responseがレスポンスヘッダの前に終わったサブリクエストのステータスと空のボディを返す915)：`Nginx::Async::HTTP.last_response`、または`Nginx::Async::HTTP.sub_request`が返すレスポンスを読み、ステータスが0かを調べているコードや、失敗したサブリクエストの後に前のサブリクエストのステータス、ヘッダ、ボディを使っているコードを探してください。upstreamに接続できないか`proxy_read_timeout`までに応答が無いサブリクエストや、nginxが`return 404;`で応答するサブリクエストのように、レスポンスヘッダの前に終わったサブリクエストについて、v3.0.0は、nginxがそのサブリクエストを終えたときのステータス、空のボディ、サブリクエスト自身のヘッダを返します。nginxがそのサブリクエストを100以上のステータスで終えていないときは、500を返します。v2.7.18も同じです。
 - [`Nginx::Async::HTTP.sub_request`が、ボディも`Content-Length`も無いGETを送る](../../releases/v3.0.0.ja.md#nginxasynchttpsub_requestがボディもcontent-lengthも無いgetを送る)：サブリクエストのlocationの先のサービスが、サブリクエストからクライアントのボディか`Content-Length`を読んでいなければ、対応は不要です。読んでいるときは、どちらも届かなくなるので、必要な値を`sub_request`のクエリで渡してください。v2.8.2も同じです。
 - [サブリクエストのupstreamに、クライアントの`Content-Length`と`Transfer-Encoding`が届かない](../../releases/v3.0.0.ja.md#サブリクエストのupstreamにクライアントのcontent-lengthとtransfer-encodingが届かない)：`Nginx::Async::HTTP.sub_request`に渡すlocation、その呼び出しをするリクエストのlocation、`server`ブロックで、`$content_length`、`$http_content_length`、`$http_transfer_encoding`と、クライアントのボディの長さを変数に入れるRubyのコードを探してください。どれも無ければ、対応は不要です。この3つのどれかを`Content-Length`か`Transfer-Encoding`として渡す`proxy_set_header`と`grpc_set_header`は消してください。正しい行はnginxが自分で付けます。サブリクエストのlocationでは、rewriteフェーズより後のディレクティブは、この3つを空の値として読みます。クライアントのリクエストのlocationでは、クライアントがボディをチャンクで送ると、`$http_content_length`と`$http_transfer_encoding`は、nginxが送るボディと合いません。サブリクエストのlocationでは、長さを写した変数を送る行も消してください。例えば、`set $length $content_length;`があるときの`proxy_set_header Content-Length $length;`です。この行があると、upstreamには、届かないボディの長さが届きます。v3.0.0では、呼び出しの前に何も`$content_length`を使っていなくても届きます。長さが要るサービスには、別の名前かクエリで渡してください。`method:`、`body:`、`headers:`の無い呼び出しでは、v2.8.3も同じです。v3.0.0の呼び出しは、ボディも送れます。
@@ -696,13 +720,13 @@ grep -rnE 'valid_encoding\?|allbits\?|anybits\?|nobits\?|remove_const|const_miss
   Nginx::Request.new.headers_out["X-Cost"] = cost   # v2: no effect   v3.0.0: RuntimeError
   Nginx::Var.new.cost = cost.to_s                   # both: access_log writes $cost
   ```
-- [`mruby_set`のハンドラと出力フィルタでは、ローカルのURIへの`Nginx.redirect`が`RuntimeError`を出す](../../releases/v3.0.0.ja.md#mruby_setのハンドラと出力フィルタではローカルのuriへのnginxredirectがruntimeerrorを出す833)：`mruby_set`、`mruby_set_code`、`mruby_output_header_filter*`、`mruby_output_body_filter*`のコードで、パスを渡した`Nginx.redirect`を探してください。v2系では呼び出しの中でリダイレクト先のロケーションのハンドラが動きましたが、v3.0.0では呼び出しが`RuntimeError`を出し、内部リダイレクトをしません。呼び出しは、rewriteかaccessのハンドラへ移してください。そこでは、ハンドラが終わったときにリダイレクトが効きます。
+- [`mruby_set`のハンドラと出力フィルタでは、ローカルのURIへの`Nginx.redirect`が`RuntimeError`を出す](../../releases/v3.0.0.ja.md#mruby_setのハンドラと出力フィルタではローカルのuriへのnginxredirectがruntimeerrorを出す833)：`mruby_set`、`mruby_set_code`、`mruby_output_header_filter*`、`mruby_output_body_filter*`のコードで、パスを渡した`Nginx.redirect`を探してください。v2系では呼び出しの中でリダイレクト先のロケーションのハンドラが動きましたが、v3.0.0では呼び出しが`RuntimeError`を出し、内部リダイレクトをしません。コードがこの例外を捕まえなければ、リクエストは500になります。呼び出しは、rewriteかaccessのハンドラへ移してください。そこでは、ハンドラが終わったときにリダイレクトが効きます。
 
   ```ruby
-  # in mruby_set_code: v2: the redirect runs inside the call   v3.0.0: RuntimeError, the variable is empty
-  Nginx.redirect "/backend"
-  # in mruby_rewrite_handler_code: the redirect takes effect when the handler ends, on v3.0.0
-  Nginx.redirect "/backend"
+  # in mruby_set_code: v2: the redirect runs inside the call   v3.0.0: RuntimeError, and the request gets 500
+  Nginx.redirect "/denied" unless Nginx::Var.new.http_x_key
+  # in mruby_access_handler_code: the redirect takes effect when the handler ends, on v3.0.0
+  Nginx.redirect "/denied" unless Nginx::Var.new.http_x_key
   ```
 
 - [nginxが知らない変数と、スクリプトからの変更を許さない変数への代入が例外を出す](../../releases/v3.0.0.ja.md#nginxが知らない変数とスクリプトからの変更を許さない変数への代入が例外を出す854)：`Nginx::Var`による代入(`v.<name> =`と`set`)を探してください。v2系のサーバーの`error.log`にある、`ngx_mrb_var_set_vector`と`ngx_mrb_var_set_func`の`is not found`、`not changeable`、`is not assinged`という`error`の行も探してください。これらの行には、代入が届かなかった変数の名前が書いてあります。v2系では、このような代入は行をログに書いて`nil`を返し、処理を続けました。v3.0.0では、nginxが知らない名前への代入は`NameError`を出し、スクリプトからの変更をnginxが許さない変数と、nginxが値を持たない変数への代入は`RuntimeError`を出します。変数を`set`か`mruby_variable`で宣言するか、`Nginx::Request`と`Nginx::Headers_in`のセッターでリクエストを変えてください。

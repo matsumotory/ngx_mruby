@@ -1203,8 +1203,34 @@ not enough, and show the change.
   `to_s` returns a String instead.
 - [`Nginx::Async::HTTP.sub_request` raises a `RuntimeError` in an `mruby_set` handler](../releases/v3.0.0.md#nginxasynchttpsub_request-raises-a-runtimeerror-in-an-mruby_set-handler-735):
   look for `Nginx::Async::HTTP.sub_request` in `mruby_set` and
-  `mruby_set_code`. Call it in a rewrite or access handler, which waits for
-  the subrequest, and set the variable there with `Nginx::Var#set`.
+  `mruby_set_code`. On v3.0.0 every request that runs the call gets 500.
+  Call it in a rewrite or access handler, which waits for the subrequest,
+  and set the variable there with `Nginx::Var#set`. Code that refuses
+  requests belongs in an access handler:
+
+  ```nginx
+  # v2: the code of mruby_set refuses the request   v3.0.0: 500 for every request
+  mruby_set_code $plan '
+    Nginx::Async::HTTP.sub_request "/auth"
+    auth = Nginx::Async::HTTP.last_response
+    Nginx.return Nginx::HTTP_FORBIDDEN if auth.status != 200
+    auth.headers["X-Plan"]
+  ';
+  proxy_set_header X-Plan $plan;
+
+  # v3.0.0: the access handler refuses it and sets the variable
+  set $plan "";
+  mruby_access_handler_code '
+    auth = Nginx::Async::HTTP.sub_request "/auth"
+    if auth.status == 200
+      Nginx::Var.new.plan = auth.headers["X-Plan"]
+    else
+      Nginx.return Nginx::HTTP_FORBIDDEN
+    end
+  ';
+  proxy_set_header X-Plan $plan;
+  ```
+
 - [`Nginx::Async::HTTP.last_response` reports the status and an empty body of a subrequest that ended before a response header](../releases/v3.0.0.md#nginxasynchttplast_response-reports-the-status-and-an-empty-body-of-a-subrequest-that-ended-before-a-response-header-915):
   look for code that reads `Nginx::Async::HTTP.last_response`, or the
   response that `Nginx::Async::HTTP.sub_request` returns, and tests for
@@ -1344,14 +1370,15 @@ not enough, and show the change.
   `mruby_set_code`, `mruby_output_header_filter*` and
   `mruby_output_body_filter*`. On v3.0.0 the call raises a `RuntimeError`
   and makes no internal redirect, where v2 ran the handlers of the other
-  location inside the call. Move the call to a rewrite or access handler,
-  where the redirect takes effect when the handler ends:
+  location inside the call, and the request gets 500 when the code does not
+  rescue it. Move the call to a rewrite or access handler, where the
+  redirect takes effect when the handler ends:
 
   ```ruby
-  # in mruby_set_code: v2: the redirect runs inside the call   v3.0.0: RuntimeError, the variable is empty
-  Nginx.redirect "/backend"
-  # in mruby_rewrite_handler_code: the redirect takes effect when the handler ends, on v3.0.0
-  Nginx.redirect "/backend"
+  # in mruby_set_code: v2: the redirect runs inside the call   v3.0.0: RuntimeError, and the request gets 500
+  Nginx.redirect "/denied" unless Nginx::Var.new.http_x_key
+  # in mruby_access_handler_code: the redirect takes effect when the handler ends, on v3.0.0
+  Nginx.redirect "/denied" unless Nginx::Var.new.http_x_key
   ```
 
 - [Assigning a variable that nginx does not know, or does not let scripts change, raises](../releases/v3.0.0.md#assigning-a-variable-that-nginx-does-not-know-or-does-not-let-scripts-change-raises-854):
