@@ -179,6 +179,13 @@ assert('stringify NaN and Infinity') do
   assert_raise(JSON::GeneratorError) { JSON.generate([0.0 / 0.0]) }
   assert_raise(JSON::GeneratorError) { JSON.generate([1.0 / 0.0]) }
 end
+assert('stringify integers of more than 63 bits') do
+  large = 2**64
+  skip 'no integer of more than 63 bits' unless large.is_a?(Integer)
+  assert_equal '[18446744073709551616,-18446744073709551616]', JSON.generate([large, -large])
+  assert_equal '{"id":18446744073709551616}', JSON.generate({"id" => large})
+  assert_equal '18446744073709551616', large.to_json
+end
 assert('stringify self-referencing array') do
   a = []
   a << a
