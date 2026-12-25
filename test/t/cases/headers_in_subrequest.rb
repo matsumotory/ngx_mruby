@@ -154,6 +154,11 @@ end
     t.assert_equal "main=main sub= strip= h01=handler h22= h40=\n", value_after('/value_for_subrequest', method)[2]
   end
 
+  t.assert('headers_in subrequest - the request replaces a header while its subrequest runs, and each reads its own',
+           "#{method} /header_of_each on 18106") do
+    t.assert_equal "main= sub= strip= h01=client h22=main h40=main\n", value_after('/header_of_each', method)[2]
+  end
+
   t.assert('headers_in subrequest - the subrequest replaces a header, and the access log has the one of the client',
            "#{method} /combined_log on 18106") do
     t.assert_equal "main= sub= strip= h01=sub h22= h40=\n", value_after('/combined_log', method)[2]
