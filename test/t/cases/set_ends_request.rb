@@ -333,6 +333,15 @@ end
   end
 end
 
+t.assert('mruby_set does not end the request - a value in the location of a post_action') do
+  %w[value sleep_value].product(connections.keys) do |key, connection|
+    t.assert_equal "200 answered, #{nexts.call(connection, false)}", r["#{key}_after_response_#{connection}"],
+                   "#{key} #{connection}"
+    t.assert_equal '200', r["#{key}_after_response_#{connection}_status"], "#{key} #{connection}"
+  end
+  t.assert_equal '0', r['errors']
+end
+
 # Only the copy of the mirror module ends.
 { 'copy_upstream' => 'while the copy waits for an upstream',
   'copy_parts' => 'while nginx reads the body of an upstream for the copy',

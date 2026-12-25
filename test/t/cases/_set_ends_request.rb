@@ -19,8 +19,10 @@
 # after the status and what came of the body, if anything did, and "no answer" when
 # none came in WAIT seconds. More lines:
 #
-# KEY_status=  $status in the access log, for a request whose response had started
+# KEY_status=  $status in the access log, for a request whose response had started, or
+#           with the handler in the location of a post_action
 # after=    how many requests of a post_action the upstream has answered
+# errors=   how often the error log says that nginx has no response for the status 200
 # alerts=   the lines of the level alert in the error log, without duplicates
 # resumed=  how often a handler of a later phase ran after the request had ended
 
@@ -404,6 +406,9 @@ ERROR_PAGES = {
   'error_page_replaced' => 'error_page 403 = @%s_page;'
 }.freeze
 
+# The mruby_set handler is in the location of a post_action: the client has the response.
+AFTER = 'after_response'.freeze
+
 REFUSED = %w[upstream request_body reading auth_request limit_req cache_lock access_sleep access_sub_request
              content_sleep content_sub_request error_page].freeze
 STARTED = %w[parts body_filter].freeze
@@ -456,9 +461,9 @@ EXCHANGES = {
   'both_before' => %w[upstream content_sleep error_page_named error_page_replaced],
   'declined' => %w[upstream error_page_named error_page_replaced] + ANSWERED,
   'value' => %w[upstream other_location other_location_text request_body auth_request limit_req cache_lock
-                header_held_unbuffered earlier_error_page] + ANSWERED + ERROR_PAGES.keys + [CHECKED_COPY],
+                header_held_unbuffered earlier_error_page] + ANSWERED + ERROR_PAGES.keys + [CHECKED_COPY, AFTER],
   'sleep_value' => %w[upstream limit_req cache_lock error_page_path] +
-                   %w[include include_upstream auth_answered handler_answered handler_waits handler_waits_headers],
+                   %w[include include_upstream auth_answered handler_answered handler_waits handler_waits_headers] + [AFTER],
   'sleeps_twice' => %w[other_location_declined],
   'status_of_two' => %w[upstream copy_upstream],
   'sleeps_once' => %w[copy_returned]
@@ -484,6 +489,12 @@ locations = EXCHANGES.map do |ending, place|
           #{PROXY}/fast;
       }
       location = /#{name}_check { #{ENDS[ending]} #{BODY_FILTER} proxy_buffering off; #{PROXY}/late; }
+    CONF
+  elsif place == AFTER
+    name = "#{ending}_#{place}"
+    <<~CONF
+      location = /#{ending}/#{place} { post_action @#{name}; return 200 "answered"; }
+      location @#{name} { #{ENDS[ending]} rewrite ^ /fast break; #{PROXY}; }
     CONF
   elsif SUBREQUESTS[place]
     name = "#{ending}_#{place}"
@@ -596,10 +607,11 @@ CONF
   end
   File.foreach(File.join(nginx.dir, 'logs', 'keyed.log')) do |line|
     key, status = line[/key=(.*)/, 1].to_s.split
-    result["#{key}_status"] = status if (STARTED + POST_ACTIONS).any? { |place| key.to_s.include?("_#{place}_") }
+    result["#{key}_status"] = status if (STARTED + POST_ACTIONS + [AFTER]).any? { |place| key.to_s.include?("_#{place}_") }
   end
   result['resumed'] = Http1.new(nginx.tcp(18370)).request('GET', '/resumed')
   result['after'] = $after.size
+  result['errors'] = nginx.logged(/nginx has no response for the status 200 /).size
   alerts = nginx.logged(/\[alert\] \d+#\d+: (?:\*\d+ )?(.*)/).map { |line| line[/\A[^,]*/] }.uniq
   result['alerts'] = alerts.join(' | ') unless alerts.empty?
 end
