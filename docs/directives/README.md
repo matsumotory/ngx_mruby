@@ -1020,6 +1020,7 @@ With `proxy_ssl_session_reuse off`, each connection opens a TLS session with the
 Before v3.0.0-alpha.5, `sticky learn ... header` had to come after `mruby_upstream_keepalive` in the block, and `least_time header inflight` did not count the time of the header.
 
 A connection whose request body nginx has not finished sending is not kept, as nginx's `keepalive` does not keep one; before v3.0.0-alpha.5 it was kept and reused for a later request.
+A worker that is ending, after a reload or `nginx -s quit`, keeps no connection either. In v2.8.3 and earlier, and in v3.0.0-rc.5 and earlier, it kept the connection of a response that it finished then, and `error.log` got `open socket #... left in connection ...` at the `alert` level when the worker ended.
 In a module built with `--with-compat` and without `--with-http_ssl_module` and loaded into an nginx that has SSL, a TLS connection to an `https` upstream is not kept, because the module cannot shut the connection's SSL down; nginx opens a new connection for each request. Build the module with `--with-http_ssl_module` to reuse those connections. Before v3.0.0-alpha.5, such a build did not answer the `https` upstream requests of a block with `mruby_upstream_keepalive`.
 
 ## mruby_upstream_first_byte_timeout
