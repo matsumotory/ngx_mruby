@@ -82,8 +82,14 @@ checks, on the same configuration:
 - Name the service with `https://`, and set `proxy_ssl_server_name on`,
   `proxy_ssl_verify on` and `proxy_ssl_trusted_certificate` in its location,
   so that the credentials go to that service only.
+- Keep `proxy_ignore_headers X-Accel-Redirect;` in the location of the service.
+  nginx follows this header of a response to another location of the same server,
+  also to an `internal` one, and for a subrequest it runs no `allow`, no `deny`
+  and no access handler there.
 - In the location of the service, `$http_cookie` and the other variables of
-  the headers come from the call, not from the client. A variable that `set`,
+  the headers come from the call, not from the client. So does `$host`: it is the
+  `Host` of `headers:`, or the first name in `server_name` when the call has none.
+  A variable that `set`,
   `map` or a script gave a value before the call keeps it there, unless a
   `set` of the `server` block, which nginx runs again for the call, replaces
   it. So check what a `proxy_set_header` in that location sends, one

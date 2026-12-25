@@ -188,9 +188,12 @@ Step 2 builds a new `ngx_http_headers_in_t` for the subrequest:
   called: some of them finalize a request with 400, which must not happen
   to a subrequest.
 
-Step 4 keeps `sr->headers_in.server` (the host that the client's request
-was matched with, which `$host` gives) and replaces the rest with the new
-struct.
+Step 4 replaces the whole of `sr->headers_in` with the new struct.
+`sr->headers_in.server`, which `$host` gives, is the host of a `Host` in
+`headers:` and empty otherwise, for which `$host` gives the first name of
+the `server` block. The host that the client's request was matched with is
+not kept, as none of its headers is: a location that takes over
+`proxy_set_header Host $host` sends the name of the call.
 
 ### 4.4 The body
 
@@ -232,9 +235,9 @@ step 4 puts it in place:
   `set`, `mruby_set`, `mruby_variable`, `map`, `auth_request_set` and the
   named captures declare, it copies the value of the parent. The operator
   decides these values in the configuration or in Ruby, and the location of
-  the service can use them. The value of a `map` of a client's header is
-  copied too when the parent has computed it; it reaches the service only
-  where the location names the variable.
+  the service can use them. The value of a `map` of a client's header, or
+  of `$host`, is copied too when the parent has computed it; it reaches the
+  service only where the location names the variable.
 - The value of any other variable is left unset, and nginx computes it from
   the subrequest. `$upstream_*` are not cacheable and read the request that
   uses them, so they were never shared.

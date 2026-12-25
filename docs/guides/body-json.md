@@ -44,12 +44,18 @@ middle of an object, and gets 403 and 400.
   than once in its object: receivers of JSON disagree on which of the
   repeated names counts, so the upstream could see another model than the
   one the handler checked.
+- Some receivers of JSON ignore the case of names, and take `"Model"` for
+  `"model"`. With `reject_case_variants: true`, as in the sample, the method
+  also raises `Nginx::JSONError` for a body that has a name of the path in
+  another case. Use it where the handler decides what may pass.
 - It does not check the `Content-Type` of the request. The handler decides
   which media types it accepts.
 - A value that it returns is a Ruby value like any other: a String longer
   than 10 MiB raises `ArgumentError`, and a large Array or Hash takes the
   memory of the worker. Read the values that the handler needs, not a whole
-  array of messages.
+  array of messages. The number of elements has no limit of its own, and an
+  element can take many times the bytes that it has in the body, so keep
+  `client_max_body_size` as small as the requests of the location allow.
 - [The method reference](../class_and_method/README.md#nginxrequestbody_jsonpath---object)
   lists the forms of the path, the Ruby class of each JSON value and the
   cost of the first and later calls.

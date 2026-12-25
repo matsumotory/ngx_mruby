@@ -35,7 +35,8 @@ modules: その中に<wbr>あるもの：<wbr>`ngx_http_mruby_module`、<wbr>ngi
 | `--enable-dynamic-module` | 動的モジュールとしてビルドする | 静的なモジュール |
 | `--with-build-dir=DIR` | `make clobber`が消すビルドのディレクトリ。`build.sh`は`build`か`build_dynamic`を渡し、そこにnginxのソースを置いておく | `build` |
 | `--with-openssl-src=DIR` | nginxが一緒にビルドするOpenSSLのソースの場所。nginxの`--with-openssl`の指定にあたる | システムのOpenSSL |
-| `--with-openssl-opt=OPTIONS` | OpenSSLのビルドに足すオプション。nginxの`--with-openssl-opt`にあたる | 無し |
+| `--with-openssl-rpath=DIR` | `--with-openssl-src`を付けた動的ビルドが、共有ライブラリを最初に探すディレクトリ。1つの絶対パスで指定し、rootだけが書き込める場所にする([自前のOpenSSLでビルドする](../install/README.md#自前のopensslでビルドする)) | 無し。nginxとモジュールはシステムと同じ場所で探す |
+| `--with-openssl-opt=OPTIONS` | OpenSSLのビルドに足すオプション。nginxの`--with-openssl-opt`にあたる。`--with-openssl-src`のときに`configure`が足す`no-autoload-config`と`--openssldir=/etc/ssl`の後ろに付く | 無し |
 | `--with-mruby-root=DIR` | ビルドするmrubyのソースツリー | このリポジトリの`mruby/` |
 | `--with-mruby-incdir=DIR` | mrubyのインクルードのディレクトリ | `src`、`include`、`build/host/include`。どれもmrubyのツリーの中にある |
 | `--with-mruby-libdir=DIR` | `libmruby.a`を置いたディレクトリ | `build/host/lib`。mrubyのツリーの中にある |
@@ -57,8 +58,8 @@ modules: その中に<wbr>あるもの：<wbr>`ngx_http_mruby_module`、<wbr>ngi
 
 デフォルトの`build_config.rb`は、`NGX_MRUBY_CORE_GEMS`が挙げるmrubyのコアのgemに加えて、次のmrbgemsを`libmruby.a`に入れてビルドします。コアのgemの説明は[コアのgem](../install/README.md#コアのgem)にあります。`build_config.rb.lock`は、サードパーティの各gemのコミットを固定します。詳しくは[gemのコミット](../install/README.md#gemのコミットとbuild_configrblock)にあります。
 
-- [`mattn/mruby-json`](https://github.com/mattn/mruby-json)：`JSON`
-- [`mrbgems/mruby-onig-regexp`](../../../mrbgems/mruby-onig-regexp)：正規表現の`OnigRegexp`。mattn/mruby-onig-regexpを決まったコミットで同梱したもので、Rubyの正規表現エンジンのセキュリティの修正を入れたonigmoを使います。それぞれの部分の出どころは、このディレクトリの`README.md`にあります
+- [`mrbgems/mruby-json`](../../../mrbgems/mruby-json)：`JSON`。mattn/mruby-jsonを決まったコミットで同梱し、このリポジトリの変更を入れたものです。自前の`build_config.rb`には、`conf.gem './mrbgems/mruby-json'`と書いてください
+- [`mrbgems/mruby-onig-regexp`](../../../mrbgems/mruby-onig-regexp)：正規表現の`OnigRegexp`。mattn/mruby-onig-regexpを決まったコミットで同梱したもので、Rubyの正規表現エンジンのセキュリティの修正を入れたonigmoを使います。それぞれの部分の出どころは、このディレクトリの`README.md`にあります。開発用のOnigmoやOnigurumaがあるマシンでも、ビルドはこのonigmoを使います(v3.0.0から)
 - [`mrbgems/onig-regexp-compat`](../../../mrbgems/onig-regexp-compat)：mruby 4.1のコンパイラが`$1`や`$&`などの特殊変数のために呼ぶメソッドを、mruby-onig-regexpの`MatchData`に定義します。mruby-onig-regexpを使う自前の`build_config.rb`には、このgemも加えてください
 - [`matsumotory/mruby-redis`](https://github.com/matsumotory/mruby-redis)：`Redis`。Redisのサーバの応答を、ワーカーの中で1つずつ待つクライアントです。このgemのビルドは、hiredisのライブラリをタグv1.5.0でクローンし、そのコミットを確かめて静的にリンクします。また、このgemが依存するmatsumotory/mruby-pointerもクローンします。`Redis`を呼ぶスクリプトには、動いているRedisのサーバが要ります。
 - [`matsumotory/mruby-userdata`](https://github.com/matsumotory/mruby-userdata)：クラスの`Userdata`
@@ -70,7 +71,7 @@ modules: その中に<wbr>あるもの：<wbr>`ngx_http_mruby_module`、<wbr>ngi
 - [`mrbgems/digest`](../../../mrbgems/digest)：`Digest`。MD5、RMD160、SHA1、SHA256、SHA384、SHA512のハッシュをOpenSSL 3のEVPで計算し、HMACを`EVP_MAC`で計算します。HMACのクラスは`Digest::HMAC`です。クラスとメソッドは、v2系のデフォルトのビルドにあるiij/mruby-digestと同じです。
 - [`mrbgems/secure-random`](../../../mrbgems/secure-random)：`SecureRandom`。乱数のバイト列をOpenSSLの`RAND_bytes`から取ります。メソッドは、v2系のデフォルトのビルドにあるmonochromegane/mruby-secure-randomと同じです。
 - [`mrbgems/mcp`](../../../mrbgems/mcp)：`Nginx::MCP`。Rubyで書いたMCPゲートウェイの部品です。MCPのヘッダとJSON-RPCのボディの照合、プリンシパルとツールごとの上限、同じ呼び出しの繰り返しの検出、`tools/list`の答えのキャッシュ、`access_log`への記録、サービスが遅いときや止まっているときに返すレスポンスを提供します([Nginx::MCP](../../class_and_method/README.md#nginxmcp-module))。
-- [`mrbgems/signature`](../../../mrbgems/signature)：`Nginx::Signature`。JWT、署名付きのHTTPリクエスト(RFC 9421)、RSA、ECDSA、Ed25519の署名を、OpenSSL 3のEVPと公開鍵で検証します。公開鍵は、ファイルか発行元のURLから読みます([Nginx::Signature](../../class_and_method/README.md#nginxsignature-module))。このgemはmattn/mruby-jsonの`JSON.parse`を呼ぶので、このgemを使う自前の`build_config.rb`には、mattn/mruby-jsonも加えてください。
+- [`mrbgems/signature`](../../../mrbgems/signature)：`Nginx::Signature`。JWT、署名付きのHTTPリクエスト(RFC 9421)、RSA、ECDSA、Ed25519の署名を、OpenSSL 3のEVPと公開鍵で検証します。公開鍵は、ファイルか発行元のURLから読みます([Nginx::Signature](../../class_and_method/README.md#nginxsignature-module))。このgemは`mrbgems/mruby-json`の`JSON.parse`を呼ぶので、このgemを使う自前の`build_config.rb`には、`mrbgems/mruby-json`も加えてください。
 
 `ENV`、`Process`、`Signal`は、コアのgemのmruby-env、mruby-process、mruby-signalが定義します。v2系では、`ENV`と`Process`をiij/mruby-envとiij/mruby-processが定義していました。`Digest`と`SecureRandom`は、上の一覧にあるこのリポジトリの2つのgemが定義します。v2系では、iij/mruby-digestとmonochromegane/mruby-secure-randomが定義していました。この2つのgemと`mrbgems/signature`のビルドには、OpenSSL 3.0以降が要ります。v2系のデフォルトのビルドには、`Vedis`を定義するmatsumotory/mruby-vedisと、`Cache`を定義するmatsumotory/mruby-localmemcacheも入っていました。v3.0.0では、この2つのgemの行は`build_config.rb`のコメントで、理由は[リリースノート](../../releases/v3.0.0.ja.md#更新前に確認する挙動の変更)にあります。
 

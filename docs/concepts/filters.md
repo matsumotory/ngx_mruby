@@ -61,7 +61,16 @@ bw: nginx's write filter sends the body
   each kind is inherited on its own.
 - When a location has a body filter, ngx_mruby holds the header back
   until the body filter has run, so that `Content-Length` is the length of
-  the new body.
+  the new body. A response that gives the filter no body does not wait: the
+  101 of an upstream, the 200 to `CONNECT`, and the response of nginx's `dav`
+  module to PUT.
+- With nginx's `slice` module, the parts of a response come in subrequests.
+  The body filter waits for all of them and runs once, on the whole body.
+- When the code of either filter ends with an exception that it does not
+  rescue, the client gets 500 and nothing of the response, neither its
+  headers nor its body (since v3.0.0). `error_page` can give the page of
+  the 500, and a filter that rescues the exception lets the response go on
+  ([A filter that raises](../directives/README.md#a-filter-that-raises)).
 - Neither filter can wait: `Nginx::Async.sleep` and
   `Nginx::Async::HTTP.sub_request` raise a `RuntimeError` there, and
   `Nginx.rputs` and `Nginx.echo` cannot be used.

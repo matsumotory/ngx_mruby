@@ -1062,7 +1062,11 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   which the build of mruby writes again when its symbols change
   (`config.in`): a build directory configured before that dependency was
   added gets it when nginx is configured again ("Testing" in
-  `docs/test/README.md`).
+  `docs/test/README.md`). After a change of a header under
+  `mruby/include/`, one that a merge or a switch of the branch brings in
+  included, run `rm -rf mruby/build` before the next build in a git
+  worktree: objects that were compiled with another `struct mrb_state` make
+  nginx end with a segmentation fault when it starts.
 - `test.sh` adds `-DMRB_GC_STRESS` to `NGX_MRUBY_CFLAGS`. An existing mruby build is
   not rebuilt when only these flags change; use a separate worktree/checkout for
   sanitizer builds.
@@ -1075,10 +1079,10 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   run starts the build matrix, and every
   cell except the sanitizer cell in the nightly run ("valgrind in CI" in `docs/test/README.md` has the options,
   what counts as an error and the suppressions).
-- `test.sh` listens on these ports by default (18080-18200, 18202-18235, 18237-18239, 18243-18246, 18250-18257, 18270-18275, 18277-18279, 18281-18298, 12345-12359, 12363-12366,
+- `test.sh` listens on these ports by default (18080-18200, 18202-18235, 18237-18239, 18243-18246, 18250-18257, 18270-18302, 18305-18321, 18339-18349, 18351-18359, 18369-18383, 18385-18391, 18393-18395, 12345-12359, 12363-12366,
   12368-12369, 12372-12398; 18116, 12357 and 12385-12388 belong to the second nginx that
-  `test/t/cases/_second_instance.rb` starts, 18180, 18181, 18185, 12379 and
-  12393 to the nginx with several workers that `test/t/cases/_workers.rb` starts,
+  `test/t/cases/_second_instance.rb` starts, 18180, 18181, 18185, 18302, 18369, 12379
+  and 12393 to the nginx with several workers that `test/t/cases/_workers.rb` starts,
   12393-12396 to the independent nginx and echo upstream of
   `test/t/cases/_udp_wait_session.rb` (the cases run sequentially), 18202 to 18204
   to the nginx of `test/t/cases/_upstream_notify.rb`, 18205 to the nginx and 18206
@@ -1087,8 +1091,18 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   `test/t/cases/stream_duplicate_hooks.rb`, 12372 and 12373 to the mock LLM
   upstream that `test/t/cases/_agent_proxy_client.rb` starts, 18213 to the
   raw SSE upstream that `test/t/cases/_event_filter_client.rb` starts, 18296 to
-  that of `test/t/cases/_event_change_client.rb`, 18232 to the
-  raw upstream that `test/t/cases/_body_reader_client.rb` starts, 18234 to the
+  that of `test/t/cases/_event_change_client.rb`, 18308 to the FastCGI server that
+  `test/t/cases/_filter_stop_client.rb` starts, 18232 to the
+  raw upstream that `test/t/cases/_body_reader_client.rb` starts, 18318 to the
+  server that `test/t/cases/mcp_checks.rb` starts, 18319 to that of
+  `test/t/cases/_response_framing_client.rb`, 18341 and 18342 to the upstream
+  servers of `test/t/cases/_upstream_server_request.rb`, 18351 and 18352 to those
+  of `test/t/cases/_upstream_server_session.rb`, 18370 to 18379 to the nginx that
+  the cases with `test/t/cases/_private_nginx.rb` start and to the servers of
+  `test/t/cases/_upstream_resolve.rb` (nothing listens on 18344 and 18375, the
+  ports of two upstreams), 18358 and 18359 to the nginx of
+  `test/t/cases/_key_locations.rb` and to that of
+  `test/t/cases/_sample_servers.rb` (the cases run sequentially), 18234 to the
   stand-in MCP server of `test/conf/conf.d/103-guide-body-reader.conf`, 18243 to
   the stand-in MCP service of `test/conf/conf.d/104-mcp-gateway.conf`, 18244 to
   that of `test/conf/conf.d/123-mcp-document-service.conf`, 18272 to
@@ -1103,14 +1117,16 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
   the nginx of the mode `signature` of `test/t/cases/_workers.rb`, 18228 and
   18229 to the server and the OTLP receiver of the observability case, only with
   `TEST_SH_OTEL`, 12399 to a test
-  in `test/t/ngx_mruby.rb`; 18173, 18274 and 18286 are also UDP ports, for the HTTP/3 of
-  `test/t/cases/http2_http3.rb`, `test/t/cases/signature_http_message.rb` and
-  `test/t/cases/event_change.rb`). `TEST_SH_PORT_OFFSET=N` moves every port of the
-  suite by N (from -2345 to 47236): two checkouts can run `test.sh` at the
-  same time on one machine with offsets 220 or more apart (the other limits
+  in `test/t/ngx_mruby.rb`; 18173, 18274, 18286, 18307, 18343 and 18355 are also UDP ports, for the HTTP/3 of
+  `test/t/cases/http2_http3.rb`, `test/t/cases/signature_http_message.rb`,
+  `test/t/cases/event_change.rb`, `test/t/cases/filter_stop.rb`,
+  `test/t/cases/request_body_limit_http2_http3.rb` and `test/t/cases/rack_env.rb`, and 18372 is one for the DNS server of
+  `test/t/cases/_upstream_resolve.rb`). `TEST_SH_PORT_OFFSET=N` moves every port of the
+  suite by N (from -2345 to 47136): two checkouts can run `test.sh` at the
+  same time on one machine with offsets 320 or more apart (the other limits
   are under "Ports" in `docs/test/README.md`); with the same ports, the
   second run fails when it finds them taken. A new test writes each port as
-  five digits within 12345-12399 or 18080-18299 (every number up to 18199 is
+  five digits within 12345-12399 or 18080-18399 (every number up to 18199 is
   taken on `next`, and every number of 12345-12399, so a new stream server
   takes one above 18199 as well), and runs a CRuby helper
   through `suite_path` (see "Ports" in `docs/test/README.md`). `test.sh` stops only the
@@ -1137,8 +1153,9 @@ python3 .github/scripts/check_public_text.py origin/<base> HEAD --body-file <the
 
 ### When nginx.org is unreachable
 
-`test.sh` downloads `http://nginx.org/download/nginx-X.Y.Z.tar.gz` only if
-`build/nginx-X.Y.Z` does not exist. Pre-populate it from the nginx GitHub tag;
+`test.sh` downloads `https://nginx.org/download/nginx-X.Y.Z.tar.gz` with
+`fetch_source.sh`, which checks its SHA-256, only if `build/nginx-X.Y.Z` does
+not exist. Pre-populate it from the nginx GitHub tag;
 the Makefile handles git checkouts (which have `auto/configure` instead of `configure`):
 
 ```sh
@@ -1685,7 +1702,7 @@ npm run preview           # serves dist/ at http://localhost:4321/
   `test/html/`, and assertions in `test/t/cases/<name>.rb` (see
   `docs/test/README.md`). A case of `master` reaches `next` by the merge,
   so take a port that is free on both branches (`git grep` the number on
-  `origin/master` and on `origin/next`), from 18080 to 18299 for HTTP and
+  `origin/master` and on `origin/next`), from 18080 to 18399 for HTTP and
   from 12345 to 12399 for stream, the ranges that `TEST_SH_PORT_OFFSET`
   moves; ports below 18110 are allowed. Edit `test/conf/nginx.conf` and
   `test/t/ngx_mruby.rb` only for tests that need the main server.
@@ -1749,18 +1766,17 @@ npm run preview           # serves dist/ at http://localhost:4321/
     minimal, guarded diff so a resync with `./update-devkit-subtree` preserves
     it, and drop it (let the resync overwrite it) once upstream ngx_devel_kit
     ships the fix.
-  - The other exceptions are fixes of mruby, under `mruby/`. Each is a
+  - The other exceptions are changes of mruby, under `mruby/`. Each is a
     commit of mruby/mruby that upstream has published, applied as it is,
     with the tests that it changes (`git apply --directory=mruby`), in a
-    commit of its own that names the upstream commit, or, where its entry
-    says that upstream mruby does not have it yet, a change of this
-    repository in a commit of its own, with its test in the suite of this
-    repository. Each is in this list with the files, the commit and the
-    reason, and goes away at the next update of `mruby/` to a release of
-    mruby that has the fix: `./update-mruby-subtree` replaces the tree,
-    and the update removes the entry. Before that update, check that the
-    release has each fix of the list, and apply again the ones that it does
-    not have.
+    commit of its own that names the upstream commit, or a change of this
+    repository (the last entry of this list). Each upstream commit is in
+    this list with the files, the commit and the reason, and goes away at
+    the next update of `mruby/` to a release of mruby that has it:
+    `./update-mruby-subtree` replaces the tree, and the update removes the
+    entry. Before that update, check which of the upstream commits of the
+    list the release has, and apply again the ones that it does not have,
+    and the changes of this repository.
     - `mrbgems/mruby-array-ext/src/array.c` and
       `mrbgems/mruby-array-ext/test/array.rb`: mruby/mruby d26567b5af
       ("mruby-array-ext: let Array#fill ranges reach past the end"). mruby
@@ -1769,25 +1785,102 @@ npm run preview           # serves dist/ at http://localhost:4321/
       `ArgumentError`; mruby 3.3.0 and Ruby grow the Array.
     - `mrbgems/mruby-compiler/src/codegen.c` and `test/t/ensure.rb`:
       mruby/mruby 5935ee7950 ("mruby-compiler: give a begin without rescue
-      no rescue entry", mruby/mruby#7883), on `next` only. mruby 4.1.1
-      gives a `begin` without `rescue` an entry that catches the exception
-      of its body, so with an empty `ensure` the code goes on after the
-      `begin` as if the exception had been rescued; Ruby raises it.
-    - `src/vm.c`: upstream mruby does not have this fix yet; it is the
-      change of the commit of this repository that adds this entry. In
-      `mrb_vm_exec`, the block `CHECKPOINT_MAIN(RBREAK_TAG_BREAK)`
-      re-throws a break to the C caller when an intermediate frame was
-      entered from C, and mruby 4.1.1 clears the context's `vmexec` flag
-      there. The fix keeps the flag set: the target of the break is in the
-      same context, which the outer `mrb_vm_exec` still runs from C, and a
-      later `Fiber.yield` of the context reads the flag to return to the C
-      function that resumed the fiber. ngx_mruby resumes the fiber of each
-      handler from C, and `Nginx::Async` waits with `Fiber.yield`. A
-      release of mruby has the fix when that block no longer clears the
-      flag; the test is `test/t/cases/break_wait.rb`. The nightly run
-      against the `master` of mruby/mruby applies the same line with
-      `test/mruby-master/vm-break-vmexec.patch`, which goes away with this
-      entry.
+      no rescue entry", mruby/mruby#7883). mruby 4.1.1 gives a `begin`
+      without `rescue` an entry that catches the exception of its body, so
+      with an empty `ensure` the code goes on after the `begin` as if the
+      exception had been rescued; Ruby raises it.
+    - `include/mruby/internal.h`, `src/state.c`, `src/variable.c`,
+      `mrbgems/mruby-eval/test/eval.c` and
+      `mrbgems/mruby-eval/test/eval.rb`: mruby/mruby 7d626242a
+      ("variable.c: forget an irep's constant cache entries when the irep
+      is freed"), with the declaration in `internal.h` put where 4.1.1 has
+      its neighbors. mruby 4.1.1 keeps the constants that a compiled
+      script has read under the address of that script after it is freed,
+      and a script that is compiled at the same address later gets them.
+    - `include/mruby/internal.h`, `src/class.c`, `src/variable.c`,
+      `src/vm.c` and `test/t/module.rb`: mruby/mruby da8089016 ("class.c:
+      clear the constant cache in Module#remove_const") and aa52f0e17
+      ("vm.c: do not cache what const_missing gives for a lexical read"),
+      written for the code of 4.1.1, which neither commit applies to, with
+      their tests. The cache of mruby 4.1.1 goes on answering a constant
+      after `remove_const`, and answers a later read of a constant that is
+      not defined with the first value of `const_missing`, although no
+      constant table holds these values.
+    - `include/mruby.h`, `src/vm.c`,
+      `mrbgems/mruby-fiber/test/fiber2.rb` and
+      `mrbgems/mruby-task/test/task.rb`: mruby/mruby 461fff85d ("vm.c: Fix
+      a fiber resumed from C ending at an `instance_eval` block"), with the
+      lines around it as they are in 4.1.1. In mruby 4.1.1, a handler that
+      runs a block with `instance_eval` or `instance_exec` on an Integer, a
+      Float or a Symbol stops at the end of the block, and the request gets
+      no response.
+    - `mrbgems/mruby-socket/src/socket.c` and
+      `mrbgems/mruby-socket/test/ipsocket.rb`: mruby/mruby b649ec14a
+      ("mruby-socket: reject embedded NUL bytes in IPSocket.pton"). mruby
+      4.1.1 reads an address up to a NUL, so a String that goes on after
+      it is taken for the address before it.
+    - `src/symbol.c` and `test/t/symbol.rb`: mruby/mruby bc6b880f1
+      ("symbol.c: grow the symbol hash table with the number of symbols"),
+      with the calls of `mrb_packed_int_decode()` as they are in 4.1.1.
+      mruby 4.1.1 finds the Symbols that code makes while it runs through
+      256 chains, however many Symbols there are, so the time of a new one
+      depended on their number.
+    - `src/hash.c`: mruby/mruby 28d59b911 ("hash.c: hash a Symbol key by the
+      symbol, not by mrb_fixnum()"), written for the code of this file here.
+      mruby 4.1.1 places all the Symbol keys of a Hash of more than 16 entries
+      in two places on 64-bit machines.
+    - `mrbgems/mruby-bigint/core/bigint.c` and
+      `mrbgems/mruby-bigint/test/bigint.rb`: the parts of mruby/mruby
+      4a2bfa9cd ("mruby-bigint: linear power-of-2 / batched parsing in
+      mpz_init_set_str and trim tend in mpz_get_str") and c051032f2
+      ("mruby-bigint: add divide-and-conquer base-10 parsing and skip unused
+      top pow5 squaring in mpz_get_str_dc") that read a number, each in a
+      commit of its own with its test. mruby 4.1.1 multiplies the whole
+      number for each digit, or for nine decimal ones at a time, that
+      `String#to_i`, `#hex` and `#oct` read. The parts that write a number
+      are left out, because they do not change what the time grows with. The
+      test of 4a2bfa9cd leaves out one number that `Integer#to_s(2)` of
+      4.1.1 writes as `""`.
+    - `mrbgems/mruby-time/src/time.c` and `mrbgems/mruby-time/test/time.rb`:
+      mruby/mruby 5c75ffb0c ("mruby-time: count the days before a year
+      instead of walking the years"). `Time.gm` and `Time#utc_offset` of
+      mruby 4.1.1 add up the years between 1970 and the one of the time, one
+      by one.
+    - `src/array.c` and `test/t/array.rb`: mruby/mruby 241612136 ("array.c:
+      do not loop over an empty receiver in Array#*"). In mruby 4.1.1,
+      `[] * n` counts to `n`.
+    - `src/fp_uscale.c` and `mrbgems/mruby-kernel-ext/test/kernel.rb`:
+      mruby/mruby 681047970 ("fp_uscale.c: accept a string of only zeros in
+      Float()"). `Float("0")` of mruby 4.1.1 raises `ArgumentError`; mruby
+      3.3.0 gives 0.0.
+    - `src/string.c`, `test/t/string.rb` and
+      `mrbgems/mruby-kernel-ext/test/kernel.rb`: mruby/mruby 37bd24a48
+      ("string.c (mrb_str_len_to_dbl): do not limit float input to 80
+      bytes"); only the lines around its tests in `kernel.rb` differ in
+      4.1.1. `String#to_f` and `Float` of mruby 4.1.1 read 79 characters: a
+      longer number loses its last digits and its exponent, or is
+      `Infinity`.
+    - `src/fp_uscale.c` and `test/t/string.rb`: mruby/mruby 9c9700c53
+      ("fp_uscale.c: read a huge mantissa with a negative exponent as
+      Infinity"). With 37bd24a48, long numbers reach the reader of mruby
+      4.1.1, which stops to count the digits at 100000, so that an exponent
+      could make a small number of a large one.
+    - `mrbgems/mruby-random/src/random.c` and
+      `mrbgems/mruby-random/test/random.rb`: mruby/mruby b49f472d5
+      ("mruby-random: draw full width for integer limits above 2**32"), with
+      the check of its limit written for `random_rand()` of 4.1.1, on `next`
+      only: the 2.x line has a generator of its own in
+      `mrbgems/mruby3-compat`. `rand(n)` of mruby 4.1.1 gives numbers below
+      2**32 only, however large `n` is.
+    - Changes of this repository, in `include/mruby.h`, `include/mruby/gc.h`,
+      `include/mruby/internal.h`, `src/fp_uscale.c`, `src/gc.c`, `src/hash.c`,
+      `src/state.c`, `src/string.c`, `src/symbol.c`, `src/vm.c`,
+      `mrbgems/mruby-set/src/set.c` and `test/t/hash.rb`. Each is a commit of
+      its own, and `git log -- mruby/` shows them. Apply them again at an
+      update of `mruby/`. The one of `src/vm.c` that
+      `test/t/cases/break_wait.rb` tests is also
+      `test/mruby-master/vm-break-vmexec.patch`, for the run against the
+      `master` of mruby/mruby.
   - Do not add other hand edits to these trees.
 - Edit generated files: `config`, `Makefile`, `config.status`, `config.log`
   (outputs of `./configure`; edit `config.in` / `Makefile.in` instead).

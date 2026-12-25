@@ -43,7 +43,7 @@ end
 
 `test/conf/nginx.conf`と`test/t/ngx_mruby.rb`を編集する代わりに、テストを専用のファイルに置くこともできます。
 
-- `test/conf/conf.d/<name>.conf`：`http {}`ブロックの最後でインクルードするフラグメントです。フラグメントは、専用のポートの`server {}`を持ちます。ポートは18080から18299で、18199までの番号はすべて使われています。18116は`test/t/cases/_second_instance.rb`が起動する2つ目のnginxが、18180、18181、18185、18288、18289は`test/t/cases/_workers.rb`のnginxが使います。18202から18204は`test/t/cases/_upstream_notify.rb`のnginxが、18205と18206は`test/t/cases/_upstream_earlyresp.rb`のnginxとモックのupstreamが使います。18275は、`test/conf/conf.d/111-async-sub-request-body.conf`のサブリクエストのために`test/t/cases/_sub_request_body.rb`が起動するモックのupstreamが使います。`stream {}`のフラグメントは`test/conf/conf.d/stream/`に置きます。そのポートは12345から12399です。12357と12385から12388は2つ目のnginxが、12379と12393は`_workers.rb`のnginxが使います。12393から12396は、別に順番に動くケースの`_udp_wait_session.rb`とそのエコーのupstreamが使います。12345から12399のポートは、どれもどちらかのブランチで使われています。そのため、新しいstreamのフラグメントは、`stream/54-match-state.conf`の18251から18254のように、もう一方の範囲の空いているポートを使います。各ポートは、これらの範囲の5桁の数で書いてください。そう書くと、`TEST_SH_PORT_OFFSET`で、そのポートがずれます。説明は下の「ポート」にあります。`master`のケースはマージで`next`に入るので、新しいケースには、両方のブランチで空いているポートを選んでください。`origin/master`と`origin/next`で、その番号を`git grep`して確かめます。18110より小さいポートも使えます。
+- `test/conf/conf.d/<name>.conf`：`http {}`ブロックの最後でインクルードするフラグメントです。フラグメントは、専用のポートの`server {}`を持ちます。ポートは18080から18399で、18199までの番号はすべて使われています。18116は`test/t/cases/_second_instance.rb`が起動する2つ目のnginxが、18180、18181、18185、18288、18289、18302、18369は`test/t/cases/_workers.rb`のnginxが使います。18202から18204は`test/t/cases/_upstream_notify.rb`のnginxが、18205と18206は`test/t/cases/_upstream_earlyresp.rb`のnginxとモックのupstreamが使います。18275は、`test/conf/conf.d/111-async-sub-request-body.conf`のサブリクエストのために`test/t/cases/_sub_request_body.rb`が起動するモックのupstreamが使います。`stream {}`のフラグメントは`test/conf/conf.d/stream/`に置きます。そのポートは12345から12399です。12357と12385から12388は2つ目のnginxが、12379と12393は`_workers.rb`のnginxが使います。12393から12396は、別に順番に動くケースの`_udp_wait_session.rb`とそのエコーのupstreamが使います。12345から12399のポートは、どれもどちらかのブランチで使われています。そのため、新しいstreamのフラグメントは、`stream/54-match-state.conf`の18251から18254のように、もう一方の範囲の空いているポートを使います。各ポートは、これらの範囲の5桁の数で書いてください。そう書くと、`TEST_SH_PORT_OFFSET`で、そのポートがずれます。説明は下の「ポート」にあります。`master`のケースはマージで`next`に入るので、新しいケースには、両方のブランチで空いているポートを選んでください。`origin/master`と`origin/next`で、その番号を`git grep`して確かめます。18110より小さいポートも使えます。
 - `test/t/cases/<name>.rb`：`test/t/ngx_mruby.rb`の後に実行するテストのファイルです。`test.sh`は、このファイルの先頭に`test/t/cases/_prelude.rb`を付けて実行します。`_prelude.rb`は、`base`、`base_ssl`、`http_host`、`html_path`、`nginx_t`、`tcp_client`、`second_instance`、`suite_path`を定義します。`nginx_t`は、生成した設定で`nginx -t`を実行します。`suite_path`は、`test.sh`が実行するスイートのコピーの中で、スイートのファイルのパスを返します。CRubyのヘルパーは、`` `ruby #{suite_path('test/t/cases/_x.rb')}` ``のように実行してください。説明は下の「ポート」にあります。ケースのファイルは`SimpleTest.new`で始まり、`t.report`で終わります。名前が`_`で始まるファイルはヘルパーで、ケースとしては実行しません。`_tcp_client.rb`、`_filter_connection_client.rb`、`_request_body_client.rb`、`_second_instance.rb`は、`_prelude.rb`のヘルパーとケースが`ruby`で実行するCRubyのスクリプトです。`_wait_for_listen.rb`は、test.shがnginxを待つために実行するCRubyのスクリプトです。説明は下の「nginxがlistenするまで待つ」にあります。`_h3_client.py`は、`test/t/client.rb`の`HttpVersions`がHTTP/3でリクエストを送るために実行するPythonのスクリプトです。説明は下の「HTTP/2とHTTP/3」にあります。`_agent_proxy_client.rb`は、`agent_proxy.rb`が自分で実行するCRubyのスクリプトで、CRuby 3.0以降が要ります。このスクリプトは`test/soak/mock_llm.rb`と`test/soak/http_client.rb`を読み込み、リクエストを送る間、LLMのモックのupstreamを12372と12373で動かします。説明は下の「LLMのモックのupstream」にあります。このスクリプトは、`key=value`の行を出力します。
 - フックのスクリプトは、これまでどおり`test/html/`に置きます。フラグメントは、そのスクリプトを`build/nginx/html/<name>.rb`として参照します。
 
@@ -150,7 +150,7 @@ $ gh workflow run test.yml --ref claude/topic -f base=next
 
 この実行のジョブ名は`ci-ok (dry run)`で、`ci-ok`ではありません。`base`は実行する人が選ぶので、その結果は、ルールセットがコミットに求めるチェックにならないからです。同じように、`valgrind`入力のある実行のジョブ名は`ci-ok (valgrind)`です。この実行は始まった時点のブランチの先頭をビルドするので、キャンセルされると、そのコミットに失敗した`ci-ok`が残るからです。そのほかの「Run workflow」のジョブ名は`ci-ok (manual)`です。この実行はPRのマージコミットでなくブランチのheadを検査します。そのため、headに`ci-ok`として付くと、PR自身の実行が成功する前に、PRの必須チェックを満たしてしまいます。`valgrind-nightly.yml`は、ジョブの名前でなく、実行の結果を読みます。
 
-`master`、`next`、`v2.x`へのpushでは、`changes`、`files`、`ci-ok`だけが動きます。v3系を昇格するまで、`v2.x`に入るのは`master`のコミットだけで、マージのすぐ後に入ります。`master`と`next`は、PRを通してだけ変更を受け付けます。[AGENTS.md](../../../AGENTS.md)の「Review and merge」の条件2により、セッションがPRをマージできるのは、PRの実行がまだそのマージに当てはまる間だけです。baseがその後に進んだときは、PRとbaseの新しいコミットの両方が`code`か`tests`を変えたときだけ、CIを流し直します。ルールセットは`ci-ok`と1人の承認を求めますが、ブランチがbaseに追いついていることは求めません。ブランチの先頭を単独でビルドしてテストするには、`gh workflow run test.yml --ref next`のように「Run workflow」を使います。夜間のvalgrindの実行もこの形の実行で、`master`の`valgrind-nightly.yml`のスケジュールが、`master`と`next`で起動します。説明は[CIのvalgrind](#ciのvalgrind)にあります。ほかのワークフローは、それぞれの条件で動きます。`site`は`next`へのすべてのpushでデプロイします。`codeql`は、`src/`、`mrbgems/`、ワークフロー、CodeQLの設定を変える`master`と`next`へのpushを検査します。説明は[CodeQL](#codeql)にあります。`examples`と`zizmor`はPRと「Run workflow」のときに動き、pushでは動きません。`public-text`は、readyのすべてのPRと、そのタイトルか本文を編集したときに動きます。説明は[公開する文の検査](#公開する文の検査)にあります。`nginx-tests`は「Run workflow」のときにだけ動き、`master`の`nginx-tests-nightly.yml`が毎晩`next`で起動します。説明は[CIで実行するnginx-tests](#ciで実行するnginx-tests)にあります。`mruby-master`は自分のスケジュールと「Run workflow」で動きます。説明は[mrubyのmasterでテストする](#mrubyのmasterでテストする)にあります。GitHubは`master`のワークフローのファイルからしかスケジュールを動かさないので、`image-rebuilds`も`master`から、毎日03:47 UTC(日本時間12:47)と「Run workflow」で動きます。`next`にある同じファイルは、スケジュールでは動きません。このワークフローは、最新のv3系のタグと、プレリリースではない最新のv3系のタグのイメージのうち、ベースの公式nginxイメージが変わったものについて、そのタグで`images.yml`を始めます。v2系については何もしません。説明は[docs/releases/README.md](../releases/README.md#イメージの作り直し)の「イメージの作り直し」にあります。`master`の`proposals.yml`のスケジュールは、毎週月曜日に`next`のプロポーザルを報告します。説明は[プロポーザルの点検](#プロポーザルの点検)にあります。
+`master`、`next`、`v2.x`へのpushでは、`changes`、`files`、`ci-ok`だけが動きます。v3系を昇格するまで、`v2.x`に入るのは`master`のコミットだけで、マージのすぐ後に入ります。`master`と`next`は、PRを通してだけ変更を受け付けます。[AGENTS.md](../../../AGENTS.md)の「Review and merge」の条件2により、セッションがPRをマージできるのは、PRの実行がまだそのマージに当てはまる間だけです。baseがその後に進んだときは、PRとbaseの新しいコミットの両方が`code`か`tests`を変えたときだけ、CIを流し直します。ルールセットは`ci-ok`と1人の承認を求めますが、ブランチがbaseに追いついていることは求めません。ブランチの先頭を単独でビルドしてテストするには、`gh workflow run test.yml --ref next`のように「Run workflow」を使います。夜間のvalgrindの実行もこの形の実行で、`master`の`valgrind-nightly.yml`のスケジュールが、`master`と`next`で起動します。説明は[CIのvalgrind](#ciのvalgrind)にあります。ほかのワークフローは、それぞれの条件で動きます。`site`は`next`へのすべてのpushでデプロイします。`codeql`は、`src/`、`mrbgems/`、ワークフロー、CodeQLの設定を変える`master`と`next`へのpushを検査します。説明は[CodeQL](#codeql)にあります。`examples`と`zizmor`はPRと「Run workflow」のときに動き、pushでは動きません。`public-text`は、readyのすべてのPRと、そのタイトルか本文を編集したときに動きます。説明は[公開する文の検査](#公開する文の検査)にあります。`nginx-tests`は「Run workflow」のときにだけ動き、`master`の`nginx-tests-nightly.yml`が毎晩`next`で起動します。説明は[CIで実行するnginx-tests](#ciで実行するnginx-tests)にあります。`mruby-master`は「Run workflow」のときにだけ動きます。説明は[mrubyのmasterでテストする](#mrubyのmasterでテストする)にあります。GitHubは`master`のワークフローのファイルからしかスケジュールを動かさないので、`image-rebuilds`も`master`から、毎日03:47 UTC(日本時間12:47)と「Run workflow」で動きます。`next`にある同じファイルは、スケジュールでは動きません。このワークフローは、最新のv3系のタグと、プレリリースではない最新のv3系のタグのイメージのうち、ベースの公式nginxイメージが変わったものについて、そのタグで`images.yml`を始めます。v2系については何もしません。説明は[docs/releases/README.md](../releases/README.md#イメージの作り直し)の「イメージの作り直し」にあります。`master`の`proposals.yml`のスケジュールは、毎週月曜日に`next`のプロポーザルを報告します。説明は[プロポーザルの点検](#プロポーザルの点検)にあります。
 
 `build`、`soak`、`perf`、`files`がスキップされたとき、`ci-ok`がそれを成功と数えるのは、`changes`が成功し、その実行にそのジョブは要らないと判定した場合だけです。`perf`はプルリクエストでだけ動くので、`build`が`none`の実行と、プルリクエストではない実行が、これに当たります。`perf`が始まっても、比べるファイルが無いとき、つまり`perf`が`false`でラベル`perf`も無いときは、測らずに成功します。`changes`の失敗のような別の理由でスキップされたジョブがあると、`ci-ok`は失敗します。必要なジョブが成功しなかったときも失敗します。変更したファイルに対して不要なジョブをスキップしたPRは、その実行によって「Review and merge」の条件2を満たします。
 
@@ -168,7 +168,7 @@ $ gh workflow run test.yml --ref claude/topic -f base=next
 - `.claude/`の下にある、AIのコーディングエージェントが作るセッションのディレクトリと、そのエージェントのローカルの設定。`.claude/`の下で通るのは、`.claude/settings.json`、`.claude/commands/`、`.claude/skills/`だけです。この3つも、別の`.claude/`の下にあると失敗します。
 - 最上位に作るビルドのディレクトリの`build/`、`build_dynamic/`、`build_soak/`、`build_perf/`と、`mruby/build/`
 - サイトのビルドの`site/dist/`、`site/build-screenshots/`、`site/generated/`、`site/.astro/`
-- `./configure`かMakefileが最上位に書くファイル。`Makefile`、`config`、`config.status`、`autom4te.cache/`、`mrbgems_config`、`.mruby_version`と、`.openssl_*_done`のファイルです。
+- `./configure`かMakefileが最上位に書くファイル。`Makefile`、`config`、`config.status`、`autom4te.cache/`、`mrbgems_config`、`.mruby_version`と、`.openssl_*_done`のファイル、`.openssl_options`です。
 - `.vagrant/`
 - GNU Globalかctagsが作るタグのファイル
 - `.log`のファイル
@@ -317,14 +317,20 @@ CodeQLは、[AGENTS.md](../../../AGENTS.md)の「Branches and pull requests」�
 
 ### GitHubのgemの先頭コミット
 
-`.github/workflows/gem-heads.yml`は、`test/gem_heads.sh`を実行します。動くのは、毎週月曜日、「Run workflow」、`build_config.rb`かスクリプトかワークフローを変えるreadyのプルリクエストです。スクリプトは、`build_config.rb`の`conf.gem github:`の各行について、次のことを報告します。
+`.github/workflows/gem-heads.yml`は、`test/gem_heads.sh`を実行します。動くのは、毎週月曜日、「Run workflow」、`build_config.rb`かスクリプトかワークフローを変えるreadyのプルリクエストです。スクリプトは、ビルドがクローンするGitHubのリポジトリごとに、次のことを報告します。
 
-- ビルドがクローンするブランチの先頭のコミット。ブランチは、その行の`branch:`です。行に`branch:`が無ければ、mrubyのデフォルトの`master`です。
-- gemのデフォルトブランチが、別のブランチかどうか
+- ビルドがクローンするブランチの先頭のコミット
+- リポジトリのデフォルトブランチが、別のブランチかどうか
 - リポジトリの名前が変わったか、リポジトリがアーカイブされたか
 - 前のレポートから、先頭が動いたかどうか
 
-`conf.gem mgem:`の行の`mruby-secure-random`は調べません。mrubyは、このgemをmgem-listのリポジトリを通して解決します。
+調べるリポジトリは、次のとおりです。
+
+- `build_config.rb`の`conf.gem github:`の各行のgem。ブランチは、その行の`branch:`です。行に`branch:`が無ければ、mrubyのデフォルトの`master`です。
+- これらのgemと`mrbgems/`のgemが依存するgem。`mruby-redis`が依存する`mruby-pointer`などです。リポジトリの書いていない依存を引く`mruby/mgem-list`も調べます。
+- gemが、コミットを指定せずにクローンするライブラリ。hiredisは、`mruby-redis`がコミットを確かめるので、調べません。
+
+スクリプトは、各`mrbgem.rake`を文字として読むだけで、実行しません。
 
 前のレポートは、このワークフローを`master`で実行して成功した、定期の実行か手動の実行のうち、いちばん新しい実行が残したアーティファクト`gem-heads`です。アーティファクトは90日間残ります。`master`は`build_config.rb.lock`をコミットしないので、以前のビルドがどの先頭のコミットを取ったかを記録するのは、このレポートだけです。前のレポートが無い実行は、すべてのgemを`new`と報告します。先頭が動いたgemは、警告のアノテーションと、ジョブのサマリーにあるテーブルのエントリーになり、2つのコミットを比べるリンクが付きます。それでも、ジョブは成功します。リポジトリかブランチを読めないgemがあると、ジョブは失敗します。以前の実行を一覧にできないときも、ジョブは失敗します。前のレポートを取得できないときは、警告になり、すべてのgemを`new`と報告します。
 
@@ -367,7 +373,11 @@ $ python3 .github/scripts/check_proposals.py
 sh test.sh
 ```
 
-`test.sh`は、`--with-debug`、`--with-http_stub_status_module`、`--with-http_ssl_module`、`--with-http_auth_request_module`、`--with-http_v2_module`、`--with-http_v3_module`、`--with-stream`を付けて、nginxをconfigureします。これらのオプションは、`test.sh`の`NGINX_DEFAULT_OPT`と`NGINX_CONFIG_OPT`にあります。http3のモジュールに要るOpenSSLは、[HTTP/2とHTTP/3](#http2とhttp3)にあります。そのため、テストの設定は、これらのモジュールのディレクティブを使えます。CIは、新しいチェックアウトで同じ`test.sh`を実行します。手元のビルドのディレクトリは、nginxを最初にconfigureしたときのオプションを保ちます。Makefileがnginxを再びconfigureするのは、`build/nginx-X.Y.Z/objs/Makefile`が無いときだけだからです。`BUILD_DYNAMIC_MODULE`のビルドでは、このファイルは`build_dynamic/...`にあります。これらのオプションを変えたら、そのファイルを消し、`ONLY_BUILD_NGX_MRUBY`を付けずに`test.sh`を1回実行してください。そうしないと、nginxは、テストの設定で「unknown directive」のエラーを出して止まります。`nginx_version`、`BUILD_DYNAMIC_MODULE`、`NDK_LINKED`のどれかを変えた後も、`ONLY_BUILD_NGX_MRUBY`を付けずに`test.sh`を1回実行してください。そのとき`test.sh`は、新しいバージョンの`build/nginx-X.Y.Z`か`build_dynamic/`という、別のビルドのディレクトリを使います。そのディレクトリにそのファイルが無ければ、そこでnginxをconfigureします。
+`test.sh`は、`--with-debug`、`--with-http_stub_status_module`、`--with-http_ssl_module`、`--with-http_auth_request_module`、`--with-http_realip_module`、`--with-http_v2_module`、`--with-http_v3_module`、`--with-http_slice_module`、`--with-http_dav_module`、`--with-http_addition_module`、`--with-http_sub_module`、`--with-http_gunzip_module`、`--with-stream`、`--with-stream_ssl_preread_module`を付けて、nginxをconfigureします。これらのオプションは、`test.sh`の`NGINX_DEFAULT_OPT`と`NGINX_CONFIG_OPT`にあります。http3のモジュールに要るOpenSSLは、[HTTP/2とHTTP/3](#http2とhttp3)にあります。そのため、テストの設定は、これらのモジュールのディレクティブを使えます。CIは、新しいチェックアウトで同じ`test.sh`を実行します。手元のビルドのディレクトリは、nginxを最初にconfigureしたときのオプションを保ちます。Makefileがnginxを再びconfigureするのは、`build/nginx-X.Y.Z/objs/Makefile`が無いときだけだからです。`BUILD_DYNAMIC_MODULE`のビルドでは、このファイルは`build_dynamic/...`にあります。これらのオプションを変えたら、そのファイルを消し、`ONLY_BUILD_NGX_MRUBY`を付けずに`test.sh`を1回実行してください。そうしないと、nginxは、テストの設定で「unknown directive」のエラーを出して止まります。`nginx_version`、`BUILD_DYNAMIC_MODULE`、`NDK_LINKED`のどれかを変えた後も、`ONLY_BUILD_NGX_MRUBY`を付けずに`test.sh`を1回実行してください。そのとき`test.sh`は、新しいバージョンの`build/nginx-X.Y.Z`か`build_dynamic/`という、別のビルドのディレクトリを使います。そのディレクトリにそのファイルが無ければ、そこでnginxをconfigureします。
+
+`ONLY_BUILD_NGX_MRUBY`のビルドは、mrubyのビルドがシンボルの番号を付け直したときに、ngx_mrubyのソースをコンパイルし直します。番号が付け直されるのは、たとえば`mrbgems/`の`mrblib/`でシンボルが増えたり減ったりしたときです。`config.in`が、オブジェクトを`mruby/presym/id.h`に依存させ、mrubyは、シンボルが変わったときだけこのファイルを書き直します。ほかのヘッダには依存していないので、ヘッダを編集したら、それをincludeする`.c`ファイルを`touch`してください。`config.in`がこの依存を足す前にnginxをconfigureしたビルドのディレクトリでは、`objs/Makefile`にこの依存がありません。上と同じようにそのファイルを消し、`ONLY_BUILD_NGX_MRUBY`を付けずに`test.sh`を1回実行してください。
+
+ngx_mrubyのオブジェクトは、`mruby/include/`のヘッダにも依存していません。別の`struct mrb_state`でコンパイルしたオブジェクトが残っていると、nginxは起動時にsegmentation faultで終わります。`mruby/`を変えた最後のコミットが前のビルドのときと違えば、Makefileは`mruby/build`を消します。すると、mrubyが`mruby/presym/id.h`を書き直し、オブジェクトはコンパイルし直されます。Makefileがこれを行うのは、`.git`がディレクトリのcheckoutだけです。`.git`がファイルになるgit worktreeと、`.git`の無いソースツリーでは、ビルドの前に`rm -rf mruby/build`を実行してください。これらのヘッダを編集して、まだコミットしていないときも同じです。
 
 テストは、最初に失敗したテストのファイル(`test/t/ngx_mruby.rb`、次に`test/t/cases/`の各ケース)で止まります。`TEST_SH_KEEP_GOING=1`を付けると、その後ろのファイルも実行します。`test.sh`は、失敗したファイルごとに`ngx_mruby testing failed:`の行を出力し、最後にそれらをまとめて出して、1で終了します。
 
@@ -385,7 +395,7 @@ $ NGINX_RUNNER="valgrind --error-exitcode=99 --leak-check=full --show-leak-kinds
 $ grep 'ERROR SUMMARY' build/valgrind/valgrind.*.log
 ```
 
-`test.sh`は、実行時のシンボルの上限を8192にしてmrubyをビルドします。`NGX_MRUBY_SYMBOL_MAX`が`build_config.rb`の`MRB_SYMBOL_MAX`を決めます。ほかのビルドは65536のままで、`test/nginx-tests/run.sh`、ソーク、性能の比較もそうです。上限まで作るのは`test/t/cases/core_ext.rb`です。既定の65536では8倍のシンボルが要り、mrubyは、シンボルが多いほど新しいシンボル1つに時間がかかるので、valgrindの下ではスイートのうち800秒を占めていました。自分で値を指定すると、その値を使います。上限に届かない値では、このケースが失敗します。この値だけを変えても、ビルド済みのmrubyは作り直されないので、先に`mruby/build`を消してください。消さない場合も、上限に届かないまま通ることはなく、ケースが失敗します。
+`test.sh`は、実行時のシンボルの上限を8192にしてmrubyをビルドします。`NGX_MRUBY_SYMBOL_MAX`が`build_config.rb`の`MRB_SYMBOL_MAX`を決めます。ほかのビルドは65536のままで、`test/nginx-tests/run.sh`、ソーク、性能の比較もそうです。上限まで作るのは`test/t/cases/core_ext.rb`です。既定の65536では、8倍のシンボルが要ります。自分で値を指定すると、その値を使います。上限に届かない値では、このケースが失敗します。この値だけを変えても、ビルド済みのmrubyは作り直されないので、先に`mruby/build`を消してください。消さない場合も、上限に届かないまま通ることはなく、ケースが失敗します。
 
 `TEST_SH_PART=K/N`は、スイートの一部を実行します。`1 <= K <= N`です。1番目は`test/t/ngx_mruby.rb`を実行し、K番目は、ケースのファイルをN組に分けたK番目の組を実行します。N個を合わせると、この変数の無い`test.sh`と同じものを実行し、どのケースもちょうど1つの組に入ります。CIは、valgrindの下のセルで使います([CIのvalgrind](#ciのvalgrind))。
 
@@ -477,14 +487,14 @@ test.sh: nginx (pid 374) did not end within 60 seconds (NGINX_STOPTIME) after 6 
 
 ### ポート
 
-スイートのポートは、12345から12399までと、18080から18299までの数です。次のポートがこれにあたります。
+スイートのポートは、12345から12399までと、18080から18399までの数です。次のポートがこれにあたります。
 
 - `test/conf/`にある`listen`ディレクティブのポート
 - `add_listener`に渡すアドレスのポート
 - `test/t/cases/_second_instance.rb`が起動する2つ目のnginxが使う、18116、12357、12385から12388
 - `test/t/cases/config_hooks.rb`が起動するnginxが使う18158
 - `test/t/cases/stream_duplicate_hooks.rb`の`nginx -t`が使う12398
-- `test/conf/workers/`の設定で`test/t/cases/_workers.rb`が起動する、複数のワーカーのnginxが使う、18180、18181、18185、18288、18289、12379、12393
+- `test/conf/workers/`の設定で`test/t/cases/_workers.rb`が起動する、複数のワーカーのnginxが使う、18180、18181、18185、18288、18289、18302、18369、12379、12393
 - UDPのセッションのヘルパーの`_udp_wait_session.rb`が、エコーのupstreamを含めて使う、12393から12396。このヘルパーは、ワーカーのケースが始まる前に終わります
 - `test/t/cases/_agent_proxy_client.rb`と`test/t/cases/_agent_reference.rb`が動かすLLMのモックのupstreamが使う、12372と12373
 - `test/t/cases/_event_filter_client.rb`が動かすSSEのupstreamが使う18213
@@ -492,7 +502,8 @@ test.sh: nginx (pid 374) did not end within 60 seconds (NGINX_STOPTIME) after 6 
 - `test/t/cases/_body_reader_client.rb`が動かすupstreamが使う18232
 - `test.sh`が`TEST_SH_OTEL`のときに起動する`test/t/cases/_otel_receiver.py`のOTLPレシーバーが使う18229([OpenTelemetry](#opentelemetry))
 - `test/t/ngx_mruby.rb`にあるstreamだけのテストが使う12399
-- `test/t/cases/http2_http3.rb`のHTTP/3が使うUDPの18173と、`test/t/cases/event_change.rb`のHTTP/3が使うUDPの18286。同じ番号のTCPのポートは、それぞれのケースのHTTP/1.1とHTTP/2が使います([HTTP/2とHTTP/3](#http2とhttp3))
+- HTTP/3が使うUDPの、`test/t/cases/http2_http3.rb`の18173、`test/t/cases/signature_http_message.rb`の18274、`test/t/cases/event_change.rb`の18286、`test/t/cases/filter_stop.rb`の18307、`test/t/cases/request_body_limit_http2_http3.rb`の18343、`test/t/cases/rack_env.rb`の18355。同じ番号のTCPのポートは、それぞれのケースのHTTP/1.1とHTTP/2が使います([HTTP/2とHTTP/3](#http2とhttp3))
+- `test/t/cases/_upstream_resolve.rb`のDNSサーバーが使うUDPの18372
 - テストと、`test/html/`にあるフックのスクリプトと期待する出力が挙げるポート
 
 `test/t/cases/_first_byte.rb`のupstreamのサーバーは、システムが選ぶ空きポートでlistenします。そのポートは、上の2つの範囲より大きい番号です。
@@ -500,7 +511,7 @@ test.sh: nginx (pid 374) did not end within 60 seconds (NGINX_STOPTIME) after 6 
 `TEST_SH_PORT_OFFSET`は整数で、デフォルトは0です。この変数を設定すると、これらのポートがすべて同じ数だけずれます。そのため、2つのチェックアウトが、それぞれ別のオフセットで、1台のマシンで同時に`test.sh`を実行できます。
 
 ```console
-$ TEST_SH_PORT_OFFSET=1000 sh test.sh    # 13345 to 13399 and 19080 to 19299
+$ TEST_SH_PORT_OFFSET=1000 sh test.sh    # 13345 to 13399 and 19080 to 19399
 ```
 
 `test.sh`は、設定をインストールする前に`test/t/cases/_stage.rb`を実行します。このスクリプトは、`test/t`、`test/conf`、`test/html`、`test/soak/mock_llm.rb`、`test/soak/http_client.rb`を`build/nginx/harness/test/`にコピーします。`BUILD_DYNAMIC_MODULE`では、コピー先は`build_dynamic/...`です。コピーにあるすべてのテキストファイルで、2つの範囲の数は、その数にオフセットを足した数になります。対象は5桁で書いた数で、その隣に数字、英字、`_`が無いものです。
@@ -515,9 +526,9 @@ stage: copied 164 files to /path/to/build/nginx/harness/test; 593 port numbers m
 
 - ポートは、2つの範囲のどちらかの5桁の数で書いてください。また、これらの範囲の数は、ポートか、テストが同じファイルの集まりにある数と比べる値にだけ使ってください。このような数を`18_132`のように`_`を入れて書くと、置き換えの規則では見つからないので、`_stage.rb`はファイルと行を挙げて失敗します。計算で作るポートは、その5桁の部分が範囲にあるときだけずれます。オフセットが1000なら、`18110 + 1`は`19110 + 1`になります。一方、`18000 + 110`と、文字列から作るポートはそのままです。ポートの数をそのまま書いてください。
 - 範囲の中の数で、ポートでないものが1つあります。`test/conf/conf.d/20-filter-connection.conf`は`f.output 12345`を出力し、`test/t/cases/filter_connection.rb`は、ボディを`'12345'`と、その長さを`'5'`と比べます。両方のファイルが同じようにずれるので、このケースは今も、`Filter#output`がIntegerを`to_s`で5バイトに変換することを確かめます。
-- オフセットは、すべてのポートを10000から65535の間に保ち、すべての数を5桁のままにする値にしてください。そのようなオフセットは-2345から47236までで、それ以外のオフセットでは`_stage.rb`が失敗します。また、オフセットは、ポートをほかの実行のポートから離しておく値にしてください。ソークテストのポートは12360から12362で、`SOAK_PORT_BASE`で決まります。性能の比較のポートは12370から12372で、`PERF_PORT_BASE`で決まります。nginx-testsのポートは8000から8999です。オフセットが0だと、`test.sh`と性能の比較は、どちらも12372を使います。
+- オフセットは、すべてのポートを10000から65535の間に保ち、すべての数を5桁のままにする値にしてください。そのようなオフセットは-2345から47136までで、それ以外のオフセットでは`_stage.rb`が失敗します。また、オフセットは、ポートをほかの実行のポートから離しておく値にしてください。ソークテストのポートは12360から12362で、`SOAK_PORT_BASE`で決まります。性能の比較のポートは12370から12372で、`PERF_PORT_BASE`で決まります。nginx-testsのポートは8000から8999です。オフセットが0だと、`test.sh`と性能の比較は、どちらも12372を使います。
 
-2つの実行には、2つのオフセットのほかに、2つのチェックアウトが要ります。1つのビルドのディレクトリには、1つのテストのnginxと、そのログと、そのスイートのコピーが入るからです。2つのオフセットは、2つの実行の範囲を離しておく必要があります。18080から18299の範囲には220個の数があるので、オフセットの差は220以上にします。オフセットの差が5681から5954のとき、一方の実行の12345から12399の範囲は、もう一方の実行の18080から18299の範囲に重なります。差の符号は問いません。5681は18080 - 12399で、5954は18299 - 12345です。そのため、差はこの区間に入らないようにします。オフセットが14468を超えると、18080から18299のポートは、Linuxがデフォルトでエフェメラルポートに使う範囲に入ります。14468は32767 - 18299で、その範囲は32768から60999です。その範囲では、nginxがbindする前に、クライアントのソケットがそのポートを取ることがあります。例のオフセットの0と1000は、3つの条件をすべて満たします。
+2つの実行には、2つのオフセットのほかに、2つのチェックアウトが要ります。1つのビルドのディレクトリには、1つのテストのnginxと、そのログと、そのスイートのコピーが入るからです。2つのオフセットは、2つの実行の範囲を離しておく必要があります。18080から18399の範囲には320個の数があるので、オフセットの差は320以上にします。オフセットの差が5681から6054のとき、一方の実行の12345から12399の範囲は、もう一方の実行の18080から18399の範囲に重なります。差の符号は問いません。5681は18080 - 12399で、6054は18399 - 12345です。そのため、差はこの区間に入らないようにします。オフセットが14368を超えると、18080から18399のポートは、Linuxがデフォルトでエフェメラルポートに使う範囲に入ります。14368は32767 - 18399で、その範囲は32768から60999です。その範囲では、nginxがbindする前に、クライアントのソケットがそのポートを取ることがあります。例のオフセットの0と1000は、3つの条件をすべて満たします。
 
 ### HTTP/2とHTTP/3
 
@@ -542,6 +553,7 @@ nginx：`test.sh`は、nginxのconfigureのオプション(`NGINX_DEFAULT_OPT`)�
 | `/content` | コンテンツハンドラが、ステータス(201)とContent-Typeとヘッダを1つ設定し、`Nginx.rputs`を2回呼んで、ボディを2つに分けて書く |
 | `/headers_in` | `Nginx::Headers_in`が、リクエストのヘッダを読み、1つ足し、1つ消す。Hostヘッダも読み、`$http_host`と同じ値を返す。HTTP/1.1とHTTP/2ではホストを返し、HTTP/3では`nil`を返す。HTTP/3では、nginxは`:authority`を`$host`に使い、Hostヘッダを足さない |
 | `/headers_out` | `Nginx::Headers_out`が、ヘッダを設定し、置き換え、消す。Content-Typeと相対のLocationも設定し、nginxがLocationを絶対のURLにする |
+| `/precondition/...` | 前提条件を満たさないリクエストにnginxが返す412が、ボディを書くハンドラ、ボディを書かないハンドラ、アクセスハンドラ、静的なファイルで同じになる |
 | `/body` | コンテンツハンドラがリクエストボディを読んで返す。10バイトのボディと、何回かの読み込みかフレームに分かれて届く100,000バイトのボディ。`Nginx::Request#body`はnginxの`$request_body`で、どのバージョンでも、一時ファイルに置いたボディでは空になる。そのため、このlocationは`client_body_buffer_size`を128kにする |
 | `/filter` | コンテンツハンドラの出力に、ヘッダのフィルターがヘッダを1つ足し、ボディのフィルターがボディを書き換える |
 | `/sleep` | コンテンツハンドラが、`Nginx::Async.sleep`で待ってから応答する |
@@ -683,6 +695,16 @@ Linuxのコマンドの最後の行は、CIのそのセルにあるステップ�
 
 `NGX_DEBUG_PALLOC`と`NGX_DEBUG_MALLOC`は、nginxのマクロです。`NGX_DEBUG_PALLOC`が無いと、nginxのプールは、1回の`malloc`でブロックを確保し、小さい領域をそのブロックの中に隣り合わせに割り当てます。1つの領域から隣の領域へはみ出すアクセスは、ブロックの中に収まるので、ASanはレポートしません。このマクロを付けると、`ngx_palloc()`と`ngx_pnalloc()`は、割り当てのたびに`malloc`を呼びます。そのため、ASanは、割り当てた領域の終わりを越えるアクセスをレポートします。`ngx_pfree()`も小さい領域を解放するようになるので、ASanは、解放した後のアクセスもレポートします。`ngx_pnalloc()`は、アラインメントをそろえずにバイト列の領域を返す関数ですが、このマクロを付けると、`malloc`のそろった領域を返します。そのため、この領域を構造体や整数として使うコードがあっても、UBSanは、そのアラインメントの誤りをレポートしません。UBSanを使うセルは、ほかにありません。`NGX_DEBUG_MALLOC`を付けると、スラブアロケータは、共有メモリのゾーンを初期化するときにゾーンのメモリを0xA5で埋め、チャンクを解放するときにそのチャンクを0xA5で埋めます。ASanは、共有メモリのゾーンの中の割り当てと解放を監視しません。その代わり、解放したチャンクを読むと0xA5のバイトが返るので、読んだ値を見るテストで気づけます。2つのマクロを渡すのは、nginxのビルドだけです。ngx_mrubyも、nginxのビルドの中でコンパイルされます。ほかのセルは、この2つのマクロを付けません。そのため、valgrindの下で動かすセルのプールは、マクロ無しでビルドしたnginxと同じように動きます。
 
+## configureの<wbr>OpenSSLの<wbr>オプション
+
+`test/configure_openssl_src_test.sh`は、OpenSSLのバージョンだけを書いたソースツリーを用意し、専用のディレクトリで、`--with-openssl-src`、`--with-openssl-rpath`、`--with-openssl-opt`を付けた`./configure`を動かします。確かめるのは、動的ビルドがnginxに渡す共有ライブラリのディレクトリ、`configure`が止まる値、OpenSSLのビルドのオプション、オプションが変わったときに`make`がビルドし直すものです。何もビルドせず、1分ほどで終わります。
+
+```console
+$ sh test/configure_openssl_src_test.sh
+```
+
+これを動かすCIのジョブはありません。`configure.in`か`Makefile.in`の変更では、作者が、PRをreadyにする前に手元で流します。
+
 ## nginx自身のテストスイートnginx-tests
 
 `sh test/nginx-tests/run.sh`は、nginx自身のテストスイートである[nginx-tests](https://github.com/nginx/nginx-tests)を、`prove`で3回実行し、結果を比べます。nginxのバージョンは、`nginx_version`が指定するものです。
@@ -696,7 +718,7 @@ Linuxのコマンドの最後の行は、CIのそのセルにあるステップ�
 2つのバイナリは、同じソースから、同じオプションでビルドします。
 
 - `run.sh`は、最初に`test.sh`を`TEST_SH_SKIP_TESTS=1`で実行します。`test.sh`は、mrubyを`-DMRB_GC_STRESS`でビルドし、gemと、`test.sh`のnginxを`build/`にビルドして、インストールの後で止まります。`test.sh`のオプションは[テストを実行する](#テストを実行する)にあります。このとき`test.sh`は、テストの設定を書かず、nginxをkillせず、nginxを起動もしません。`run.sh`は`BUILD_DYNAMIC_MODULE`をunsetします。この変数があると、`test.sh`は代わりに`build_dynamic/`へビルドするからです。
-- 次に`run.sh`は、実行に使う2つのnginxを、`build_nginxtests/plain/src`と`build_nginxtests/mruby/src`にビルドします。`mruby`のngx_mrubyは静的なモジュールです。オプションは、`test.sh`がnginxに渡したもの(生成した`Makefile`の`NGX_CONFIG_OPT`)に、スイートのテストファイルが必要とし、`test.sh`がビルドしないモジュールを足したものです。足すモジュールは、`run.sh`の`NGINX_MODULES`にあります。mail、streamのSSLとprereadとrealipとGeoIPのモジュール、オプションのHTTPのモジュール(realip、sub、slice、gunzip、dav、mp4、XSLT、画像フィルタ、perlなど)です。モジュールが無いテストファイルはスキップになるので、これらを足さないと、スキップになったファイルは何も確かめません。サマリーにある`nginx -V`の`configure arguments`の行が、両方のオプションを示します。`nginx -V`の出力は、コンパイラとOpenSSLの行も含めて、ngx_mrubyの2つのモジュールの分だけが違ってかまいません。ほかに違いがあると、結果を比べません(ステータス2)。たとえば、もう一度使う出力のディレクトリの`plain/`が、別のコンパイラでビルドしたものである場合です。そのときは`plain/`を消してください。
+- 次に`run.sh`は、実行に使う2つのnginxを、`build_nginxtests/plain/src`と`build_nginxtests/mruby/src`にビルドします。`mruby`のngx_mrubyは静的なモジュールです。オプションは、`test.sh`がnginxに渡したもの(生成した`Makefile`の`NGX_CONFIG_OPT`)に、スイートのテストファイルが必要とするモジュールを足したものです。その一部は、`test.sh`もビルドします。足すモジュールは、`run.sh`の`NGINX_MODULES`にあります。mail、streamのSSLとprereadとrealipとGeoIPのモジュール、オプションのHTTPのモジュール(realip、sub、slice、gunzip、dav、mp4、XSLT、画像フィルタ、perlなど)です。モジュールが無いテストファイルはスキップになるので、これらを足さないと、スキップになったファイルは何も確かめません。サマリーにある`nginx -V`の`configure arguments`の行が、両方のオプションを示します。`nginx -V`の出力は、コンパイラとOpenSSLの行も含めて、ngx_mrubyの2つのモジュールの分だけが違ってかまいません。ほかに違いがあると、結果を比べません(ステータス2)。たとえば、もう一度使う出力のディレクトリの`plain/`が、別のコンパイラでビルドしたものである場合です。そのときは`plain/`を消してください。
 
 テストファイルは、それぞれ自分のnginxの設定を書きます。mrubyのディレクティブを持つ設定はありません。`mruby`の実行では、nginxを起動するたびとリロードするたびに、ngx_mrubyの`mrb_state`ができます。nginxは、設定を読む間に、`http {}`ブロックと`stream {}`ブロックのそれぞれにこの`mrb_state`を作ります。`mrb_state`を作るのは`mrb_open`で、`MRB_GC_STRESS`の下で動きます。`mrb_open`は、mrubyのコアと同梱のgemに含まれるRubyのコードを実行します。各streamのセッションは、ngx_mrubyのaccessのフェーズのハンドラを通りますが、動かすコードはありません。HTTPのフェーズのハンドラとフィルタは、ディレクティブが求めたときにだけnginxに加わります。`src/http/ngx_http_mruby_module.c`の`ngx_http_mruby_handler_init`がフェーズのハンドラを、`ngx_http_mruby_init`がフィルタを加えます。そのため、この実行では、どのリクエストもこれらを通りません。これらを確かめるのが`code`の実行です。
 
@@ -825,12 +847,12 @@ nginx-testsは`ec44bc80c4bf`で、CIの`ubuntu-22.04`(x86_64)で、nginx 1.31.11
 
 - ngx_mrubyを入れたときだけ失敗するテストファイルはありません。
 - 3つのファイルは、どの実行でも失敗します。つまり、ngx_mrubyを入れないnginxでも失敗します。`control_api.t`(サブテスト79)、`http_resolver.t`(11。「前」の1つの失敗もこれです)、`stream_ssl_preread_protocol.t`(5)です。ほかの2つは、前はスキップになっていました。固定したコミットは、nginx 1.31.11より古いものです。nginx-testsの`a4a6bbd1163e`(2026年12月22日)では、ngx_mrubyを入れないnginxで3つとも通ります。固定したコミットを動かす作業は、[HANDOFF.md](../../HANDOFF.md)のキューにあります。
-- 6つのファイルは、コードを入れたときだけ失敗します。失敗するサブテストは`known.txt`のとおりです。
+- 6つのファイルが、コードを入れたときだけ失敗しました。そのうち2つは、次のサブテストとともに`known.txt`に書いてあります。残りの4つは、v3.0.0-rc.5からは通ります。
 
   | ファイル | サブテスト | 原因 |
   |---|---|---|
   | `error_log.t`、`syslog.t` | 4、5、7と、48 | 設計による違い。ngx_mrubyは、ハンドラのコードを動かすときに`info`のレベルのメッセージを書く([Messages logged around the code of a handler](../../directives/README.md#messages-logged-around-the-code-of-a-handler))。これらのサブテストは、そのレベルのメッセージが決まった数であることを確かめる |
-  | `range.t`、`range_clearing.t`、`perl.t`、`image_filter.t` | 31から35、3、16、39 | ngx_mrubyの不具合。mrubyのヘッダフィルタがあると、その後に動くnginxのヘッダフィルタが返したステータスがクライアントに届かず、レスポンスが無いまま接続が閉じる。これらのファイルでは、rangeフィルタの416と、`Content-Length`が`image_filter_buffer`より大きい画像への画像フィルタの415。画像でないファイルへの415は、画像フィルタのボディフィルタが返すので、クライアントに届く。原因と必要な修正は、[HANDOFF.md](../../HANDOFF.md)のキューの「The status of a later header filter is lost」にある |
+  | `range.t`、`range_clearing.t`、`perl.t`、`image_filter.t` | 31から35、3、16、39 | この実行では、mrubyのヘッダフィルタの後に動くnginxのヘッダフィルタが返したステータスがクライアントに届かず、レスポンスが無いまま接続が閉じた。rangeフィルタの416と、`Content-Length`が`image_filter_buffer`より大きい画像への画像フィルタの415である。v3.0.0-rc.5からは届く([リリースノート](../../releases/v3.0.0.ja.md)の「出力ヘッダフィルタのあるlocationは、末尾を越える範囲に416を返す」) |
 
 - コードのすべてのブロックが動き、例外はありませんでした。post-readハンドラが10088回、accessハンドラが6730回、contentハンドラが2493回、ヘッダフィルタが10455回、ボディリーダーが8880回、logハンドラが10314回、streamのハンドラが997回動きました。
 - 1つのメッセージが違います。`json_set.t`で、ngx_mrubyを入れたnginxは`could not build optimal variables_hash`という警告を出し、入れないnginxは出しません。ngx_mrubyは、[mruby_output_event_filter](../../directives/README.md#mruby_output_event_filter-and-mruby_output_event_filter_code)の5つの変数`$mruby_event_*`を、すべての`http {}`ブロックに加えます。このファイルは自分の変数が多いので、合わせると、ハッシュのデフォルトの大きさに収まりません。それでもnginxはハッシュを作り、このファイルは通ります。5つのうち2つをこのファイルの設定で定義すると、ngx_mrubyを入れないnginxも同じ警告を出します。
@@ -844,7 +866,7 @@ nginx-testsは`ec44bc80c4bf`で、CIの`ubuntu-22.04`(x86_64)で、nginx 1.31.11
 
 - mrubyのコミットを1つ、履歴なしで取得します。ツリーが指すサブモジュール(コンパイラのPrismのソース)も取得し、コミットを出力します。
 - コミットしていない変更も含めてソースをコピーし、`mruby/`を取得したツリーに置き換えます。
-- 同梱のツリーに当てているmrubyの修正(`AGENTS.md`の「Do not」)のうち、mruby/mrubyが公開した修正は、その`master`に含まれています。上流のmrubyに無い修正(`test/mruby-master/vm-break-vmexec.patch`、`src/vm.c`)は、`mruby/`の更新のときと同じく当てます。分かっている不具合で毎晩失敗しないようにするためです。サマリーには、パッチを当てたかどうかを書きます。当たらないときはパッチなしで続けるので、そのmrubyの`mrb_vm_exec`を読みます。mrubyが独自に修正していればこのリポジトリのパッチを消し、周りのコードが動いただけなら作り直します。上流に無い修正を「Do not」に足すときは、ここにもパッチが要ります。
+- `mruby/`に入れた変更(`AGENTS.md`の「Do not」)のうち、mruby/mrubyのコミットは、その`master`に含まれています。このリポジトリの変更のうち、待つハンドラに必要なもの(`test/mruby-master/vm-break-vmexec.patch`、`src/vm.c`)は、`mruby/`の更新のときと同じく当てます。サマリーには、パッチを当てたかどうかを書きます。当たらないときはパッチなしで続けるので、そのmrubyの`mrb_vm_exec`を読み、パッチを作り直すか、要らなくなっていれば消します。このリポジトリのほかの変更は当てないので、そのテストは、サマリーでは落ちたテストの中に出ます。
 - `test.sh`でビルドします。静的モジュール、`nginx_version`のnginx、`test.sh`のオプション(`-DMRB_GC_STRESS`を含む)です。`build_config.rb`はチェックアウトのものなので、このmrubyに無くなったコアのgemがあるとビルドが止まります(同じファイルの`NGX_MRUBY_CORE_GEMS`)。サードパーティのgemは`build_config.rb.lock`のコミットでビルドするので、チェックアウトのテストと違うのはmrubyだけです。rakeはコピーのlockのmrubyの節を書き直し、スクリプトはその差分を出力します。
 - `TEST_SH_KEEP_GOING=1 ONLY_BUILD_NGX_MRUBY=1 sh test.sh`で、テストを最後まで実行します([テストを実行する](#テストを実行する))。出力は`build/mruby-master/test.log`に残し、`test/mruby-master/judge.sh`で読みます。
 
@@ -866,9 +888,9 @@ nginx-testsは`ec44bc80c4bf`で、CIの`ubuntu-22.04`(x86_64)で、nginx 1.31.11
 $ docker run --rm --init -v "$PWD":/work -w /work ubuntu:22.04 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y build-essential rake ruby bison git gperf wget ca-certificates curl zlib1g-dev libpcre3-dev libssl-dev python3-pip >/dev/null && sh test/mruby-master/run.sh'
 ```
 
-### 夜間の実行
+### CIでの実行
 
-`.github/workflows/mruby-master.yml`は、毎日20:23 UTC(日本時間05:23)と「Run workflow」のときに、`ubuntu-22.04`とディストリビューションのOpenSSLで、`next`に対してこのスクリプトを実行します。GitHubがスケジュールを動かすのは`master`のワークフローのファイルだけです。[プロポーザルの点検](#プロポーザルの点検)と同じく、どのブランチから実行してもジョブは`next`をチェックアウトします。ファイルは両方のブランチで同じで、ジョブを変えるときは両方を変えます(`gh workflow run mruby-master.yml --ref next`)。スクリプトを流すステップには、ジョブより短い時間の上限があります。実行が止まらなくなっても、ジョブのサマリーを書き、ログを保存するためです。`src/vm.c`のパッチが当たらなかったときは、実行にwarningのアノテーションが付きます。セルは1つで、sanitizerもvalgrindも使わない静的モジュールの実行です。`test.yml`の実行との違いをmrubyだけにするためです。PRでは動かず、`ci-ok`もこのジョブを必要としません。
+`.github/workflows/mruby-master.yml`は、`ubuntu-22.04`とディストリビューションのOpenSSLで、`next`に対してこのスクリプトを実行します。必要なときに、「Run workflow」で手で始めます(`gh workflow run mruby-master.yml --ref next`)。[プロポーザルの点検](#プロポーザルの点検)と同じく、どのブランチから実行してもジョブは`next`をチェックアウトします。ファイルは両方のブランチで同じで、ジョブを変えるときは両方を変えます。スクリプトを流すステップには、ジョブより短い時間の上限があります。実行が止まらなくなっても、ジョブのサマリーを書き、ログを保存するためです。`src/vm.c`のパッチが当たらなかったときは、実行にwarningのアノテーションが付きます。セルは1つで、sanitizerもvalgrindも使わない静的モジュールの実行です。`test.yml`の実行との違いをmrubyだけにするためです。PRでは動かず、`ci-ok`もこのジョブを必要としません。
 
 失敗すると、ジョブのサマリーにmrubyのコミットと上の表の結果が出て、errorのアノテーションでも同じ内容が出ます。アーティファクト`mruby-master`には、サマリー、テストの出力、nginxのログが入ります。このジョブは、その日のmruby/mrubyのコードを、リポジトリを読むことだけができるトークンで実行し、チェックアウトに資格情報を残さず、キャッシュも使いません。
 
@@ -1336,7 +1358,7 @@ ruby .github/scripts/test_release_workflows.rb
 
 - mrubyのツリー。`SOURCE_DIR`がgitのworktreeの最上位なら、gitがそのツリーに付けたidを記録します。そうでなければ、`mruby/build`と`mruby/bin`を除いたファイルのチェックサムを記録します。この2つのディレクトリは、`test.sh`がビルドした出力です。
 - `mrbgems/`の下のファイルの名前
-- `build_config.rb`、`config.in`、`configure`、`Makefile.in`、`build.sh`、`nginx_version`のチェックサム
+- `build_config.rb`、`config.in`、`configure`、`Makefile.in`、`build.sh`、`nginx_version`、`fetch_source.sh`のチェックサム
 - `NGX_MRUBY_CFLAGS`。スクリプトは、`test.sh`と同じように、この値をmrubyに渡します。
 - nginxのconfigureのオプション
 - そのビルドのgemのロック
@@ -1377,10 +1399,10 @@ callgrind_controlは、valgrindのgdbserverである`vgdb`を通してプロセ�
 
 **GCと定数の参照を除いたリクエストあたりのIr**は、レポートでは`w/o GC/const`と書きます。この値は、mrubyの定数キャッシュをミスした定数の参照のコストも除きます。除くのは、`mrb_vm_const_get`自身のコストと、そこから`iv_get`を呼んだinclusiveのコストです。`iv_get`は、各クラスの表から定数を探す関数です。CIの実行のプロファイルでは、`mrb_vm_const_get`が呼ぶのはこの関数だけです。これは`test/perf/perf.rb`の`CONST_LOOKUP_CALLEES`にあります。ほかの関数への呼び出しは除かず、シナリオの行に`not subtracted: <関数> <ベース>/<ヘッド> Ir`と出します。aarch64の`auth`のプロファイルでは、callgrindは`mrb_vm_const_get`が`mrb_vm_exec'2`を呼び、その下でリクエストの大部分が動いたように示しますが、コードはそう動きません。VMはfiberと大域脱出で関数を抜け、callgrindの呼び出しのグラフはそれを追えないからです。`const_missing`のRubyのコードも、このような呼び出しになります。こうしたコストを判定の値に残しても、変更を隠すことはありません。一方、`ERROR`で止めると、aarch64で実行するタグの前の比較が止まります。
 
-mrubyのVMの`OP_GETCONST`は、`mruby/src/vm.c`にあり、定数キャッシュをミスしたときだけ`mrb_vm_const_get`を呼びます。キャッシュのエントリーは64個で(`MRB_CONST_CACHE_SIZE`)、irepのアドレスとシンボルのハッシュでエントリーを選びます。参照がミスする理由は2つあります。
+mrubyのVMの`OP_GETCONST`は、`mruby/src/vm.c`にあり、定数キャッシュをミスしたときだけ`mrb_vm_const_get`を呼びます。キャッシュのエントリーは64個で(`MRB_CONST_CACHE_SIZE`)、irepのアドレスと、irepの中のシンボルの位置のハッシュでエントリーを選びます。エントリーは、参照するメソッドのクラス1つ分の定数を持ちます。1つのクラスのメソッドで動くコードの参照がミスする理由は2つあります。
 
 - 1つのリクエストがする2つの参照が同じエントリーを使うと、どちらもリクエストのたびにミスします。そうなるかどうかはirepを確保したアドレスで決まり、同じバイナリでも実行ごとに変わることがあります。#766では、同じベースとヘッドのコミット`ea3c5996e`と`e7140ba08`で、このジョブの2回の実行ではヘッドの`stream_sleep`がTCPのセッションごとに2回ミスし、3回目の実行ではミスしませんでした。ミスした実行では、`mrb_vm_const_get`と`iv_get`がセッションごとに671 Ir多く、GCを除いた値で+6.05%の`FAIL`になりました。コードの変更とは関係の無い`FAIL`です。ハンドラは`Nginx`を、`mrbgems/ngx_mruby_mrblib`の`Nginx::Stream::Async.sleep`は`Fiber`を参照します。どの2つの参照がエントリーを共有したかは観測していません。その後の`next`の実行では、`auth`が両方のビルドで、実行によってリクエストごとに2回か3回ミスしました。
-- キャッシュ全体が消されると、その後の参照はどれも1回ミスします。`mruby/src/variable.c`の`mrb_const_set`、`mrb_const_remove`、`mrb_define_const_id`と、`mruby/src/class.c`の`mrb_include_module`、`mrb_prepend_module`がキャッシュを消します。そのため、Rubyでの定数の代入(`OP_SETCONST`、`Module#const_set`)、`include`、`prepend`、`extend`も消します。`mrbgems/rack-based-api`の`Rack.run`は、リクエストのたびに`Kernel.const_set`を呼びます。こうしたミスのコストは、キャッシュを消したコードの側にあり、irepのアドレスでは変わりません。
+- キャッシュ全体が消されると、その後の参照はどれも1回ミスします。`mruby/src/variable.c`の`mrb_const_set`、`mrb_const_remove`、`mrb_define_const_id`と、`mruby/src/class.c`の`mrb_include_module`、`mrb_prepend_module`がキャッシュを消します。そのため、Rubyでの定数の代入(`OP_SETCONST`、`Module#const_set`)、`Module#remove_const`、`include`、`prepend`、`extend`も消します。`mrbgems/rack-based-api`の`Rack.run`は、リクエストのたびに`Kernel.const_set`を呼びます。こうしたミスのコストは、キャッシュを消したコードの側にあり、irepのアドレスでは変わりません。
 
 レポートは、どちらもリクエストあたりの数で出します。`const_misses`は`mrb_vm_const_get`の呼び出しの数です。`const_clears`は、上の関数と`mrb_const_cache_clear`を、それらではない関数から呼んだ数です。そのため、gccが消す処理を呼び出し元にインライン化しても数えます。aarch64では、`Module#const_set`の1回の呼び出しで、callgrindは2回と記録しました。比べるのは、1回の実行のベースとヘッドの数だけです。シナリオは、レポートの`judged`の列にある値で判定します。この値は`w/o GC/const`ですが、ヘッドがベースより多くキャッシュを消すシナリオと、ヘッドがキャッシュを消し、かつベースより多くミスするシナリオでは、定数の参照を含めた`w/o GC`になります。両方のビルドが消す処理の後に変更が参照を足すと、足した参照もリクエストのたびにミスするからです。こうして、消す処理が起こすミスを、変更のコストとして数えます。ヘッドが消さないシナリオと、ベースと同じ回数だけ消してミスが増えないシナリオは`w/o GC/const`で判定し、そのミスはアドレスの違いによるものとみなします。レポートには、合計、GCを除いた値、GCと定数の参照を除いた値を出します。別の定数がエントリーを使った後の参照だけがミスするので、参照する定数を増やす変更では、キャッシュにヒットした参照のコストは残ります。このコストは`mrb_vm_exec`の中の`OP_GETCONST`の命令です。`mrb_vm_const_get`がメモリを確保するのは`const_missing`を呼ぶときだけで、その確保でGCが動くと、そのGCは2回除かれます。
 

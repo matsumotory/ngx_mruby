@@ -12,12 +12,14 @@ v2系のRubyでは、これができません。`mruby_output_body_filter`は、
 
   ```ruby
   stream = begin
-             Nginx::Request.new.body_json("stream")
+             Nginx::Request.new.body_json("stream", reject_case_variants: true)
            rescue Nginx::JSONError
              nil
            end
   Nginx.return Nginx::HTTP_BAD_REQUEST unless stream == true
   ```
+
+  `reject_case_variants: true`を付けると、`"Stream"`のように大文字と小文字の違う名前があるボディも拒否します。名前の大文字と小文字を区別しないAPIは、その値を読むからです。
 
   MCPサーバーがどちらの形で答えるかは、リクエストからは分かりません。JSONのレスポンスは、ヘッダに長さがあれば、同じlocationの[`mruby_output_body_filter`](body-filter.md)で変えられます。
 - **`events=`に指定していないイベント**：APIは、同じテキストを別の名前のイベントでもう一度送ることがあります。Responses APIは、差分で送ったテキストを、`response.output_text.done`、`response.content_part.done`、`response.output_item.done`、`response.completed`でも送ります。テキストを検査するなら、これらを全部指定します。
@@ -94,7 +96,7 @@ response: test/html/guide_event_phrase.response
 
 フィルタは、圧縮されたストリーム、ストリームの一部(ステータス206)、複数の範囲を返すレスポンス(ステータス206で、メディアタイプが`multipart/byteranges`)、`max_size=`(既定は1 MiB)より大きいイベントを検査できません。コードが例外を起こしたときも、検査できたことにはなりません。既定の`on_error=stop`では、検査できなかったものを通しません。
 
-- レスポンスのヘッダを送る前なら、クライアントに502を返します。元のレスポンスのヘッダは付きません。ハンドラが出力したレスポンスのときは、何も返さずに接続を閉じます(HTTP/2とHTTP/3ではストリームをリセットします)。
+- レスポンスのヘッダを送る前なら、クライアントに502を返します。元のレスポンスのヘッダは付きません。ハンドラが出力したレスポンスでも、upstreamのレスポンスと同じで、`error_page`で扱えます。
 - 送った後なら、問題のイベントより前のイベントまでを送り、レスポンスを途中で切ります。HTTP/1.1では最後のチャンクを送らずに接続を閉じ、HTTP/2とHTTP/3ではストリームをリセットします。HTTP/1.0のクライアントと、`chunked_transfer_encoding off`のlocationのクライアントは、途中で切れたことを見分けられません。
 
 nginxは、理由をエラーログに`error`レベルで書きます。アクセスログでは、`$mruby_event_end`が`error`になります(`#finish`の後は`finish`です)。`on_error=pass`にすると、イベントやレスポンスを届いたまま送ります。ガードレールが働かなかったことは、ログにしか残りません。

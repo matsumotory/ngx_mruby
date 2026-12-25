@@ -23,7 +23,7 @@ Install ngx_mruby and write nginx request handlers in Ruby. These guides cover t
 
 - [Deny requests by client address](guides/access-control.md)
 - [Limit requests per API key](guides/rate-limit.md)
-- [Tell signed agents apart](guides/signed-agents.md): a limit for each crawler or agent that signs its requests (in development)
+- [Tell signed agents apart](guides/signed-agents.md): a limit for each crawler or agent that signs its requests (since v3.0.0-rc.5)
 - [Check the client before proxying a TCP connection](guides/tcp.md)
 - [Choose a TLS certificate by server name](guides/certificate-lookup.md)
 
@@ -48,8 +48,8 @@ Install ngx_mruby and write nginx request handlers in Ruby. These guides cover t
 
 - [Protect an MCP service with nginx](guides/mcp-gateway.md): header checks, limits, a cache of `tools/list` and logs (since v3.0.0-rc.4)
 - [Authorize MCP tools per tenant](guides/mcp-tool-authorization.md): the tools of each profile, the tenant check and the pinning of `tools/list` in front of MCP servers (since v3.0.0-rc.4)
-- [Show each MCP client its own tools](guides/mcp-tool-profiles.md): the list of tools and the calls of each profile of one MCP service, chosen by the route or by the access token (in development)
-- [Verify access tokens in nginx](guides/verify-tokens.md): the signature, the issuer and the audience of a JWT, checked in an access handler with the public keys of the issuer from a file or from its URL (in development)
+- [Show each MCP client its own tools](guides/mcp-tool-profiles.md): the list of tools and the calls of each profile of one MCP service, chosen by the route or by the access token (since v3.0.0-rc.5)
+- [Verify access tokens in nginx](guides/verify-tokens.md): the signature, the issuer and the audience of a JWT, checked in an access handler with the public keys of the issuer from a file or from its URL (since v3.0.0-rc.5)
 
 ## Look up an API or build option
 

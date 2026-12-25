@@ -28,7 +28,7 @@ location = /v1/responses {
 
 ```ruby title="proxy.rb"
 model = begin
-  r.body_json('model')
+  r.body_json('model', reject_case_variants: true)
 rescue Nginx::JSONError
   return reject(r, 400, 'the request body is not valid JSON with one model')
 end
@@ -106,11 +106,11 @@ dict.incr("tokens:#{store[:client]}", total_input + output, BUDGET_PERIOD)
 dict.incr("micro_usd:#{store[:client]}", micro_usd, BUDGET_PERIOD)
 ```
 
-次のリクエストでは、accessハンドラがカウンタを確認します。トークン数か金額の予算に達したキーには429を返します。集計は1ホスト内で、使用量のイベントを取得できたリクエストが対象です。クライアントが最後のイベントの前に閉じたストリームには、それまでに届いた使用量だけを加算します。処理中のリクエストによって予算を超える場合があります。金額は設定単価から計算した概算で、プロバイダの請求額ではありません。
+次のリクエストでは、accessハンドラがカウンタを確認します。トークン数か金額の予算に達したキーには429を返します。集計は1ホスト内で、使用量のイベントを取得できたリクエストが対象です。そのイベントが届く前に終わったストリームには、通ったイベントの数から見積もった使用量を加算します。処理中のリクエストによって予算を超える場合があります。金額は設定単価から計算した概算で、プロバイダの請求額ではありません。
 
 <nav class="example-sources" aria-label="集計の出典">
 <a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/nginx.conf">nginxの設定</a>
-<a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L197-L200">Rubyのソース</a>
+<a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L219-L222">Rubyのソース</a>
 <a href="https://github.com/matsumotory/ngx_mruby/blob/next/test/t/cases/agent_reference.rb">結合テスト</a>
 </nav>
 

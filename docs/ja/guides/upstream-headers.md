@@ -26,5 +26,5 @@ response: test/html/guide_upstream_headers.response
 
 - upstreamは`X-Tenant`を信頼します。その値は、サンプルのようにキーの表から取ってください。キーの先頭の文字のような形から決めると、どのクライアントでも好きなテナントを名乗れます。
 - リクエストを変えるのは、post_read、server rewrite、rewrite、access、contentの各ハンドラと`mruby_set`にします。v3.0.0からは、変更が効かないlogハンドラや出力のフィルタでリクエストを変えると、メソッドとハンドラの名前を挙げた`RuntimeError`になります。v2系では無視されました。各メソッドを使えるハンドラは、[英語のリファレンスにある、メソッドを使えるハンドラの一覧](../../class_and_method/README.md#where-the-methods-work)にあります。
-- `Host`のように、nginxが名前を知っていて自分で処理するリクエストヘッダがあります。nginxは、そうしたヘッダから`$host`を設定したり、サーバーを選んだりします。スクリプトが設定したヘッダには、この処理は動きません。
+- nginxは、自分で使うリクエストヘッダも、スクリプトが変えた後の値で読みます。`$http_user_agent`、`auth_basic`、`gzip`などです([英語のリファレンスにある、変えたリクエストヘッダの扱い](../../class_and_method/README.md#changed-request-headers-in-nginx))。`$host`や、`Host`から選んだ`server`ブロックなど、リクエストを受け取ったときに決めたことは変わりません。`Content-Length`と`Transfer-Encoding`は、設定しても変わりません。この2つは、nginxが、自分の送るボディに合わせて書きます。
 - スクリプトから見えるほかの変更は、[v2系からの移行](../migration/README.md#スクリプト)にあります。

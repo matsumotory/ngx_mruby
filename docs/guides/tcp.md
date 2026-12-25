@@ -29,6 +29,13 @@ response: test/html/guide_tcp.response
   sends TCP only.
 - The script runs before nginx reads the client's data, so it decides on
   the addresses and ports of the session, not on what the client sends.
+- When several servers have the same `listen` address and nginx chooses
+  among them by `server_name`, the script of the default server of the
+  address runs for every name, because nginx reads the name after the
+  access phase. Give the script to the default server, or give each name a
+  `listen` address of its own
+  ([mruby_stream](../directives/README.md#mruby_stream-and-mruby_stream_code)
+  has an example).
 - The `stream` block has its own mruby state, separate from that of the
   `http` block, and its own directives for the code at startup
   (`mruby_stream_init`, `mruby_stream_init_worker`).

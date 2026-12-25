@@ -28,7 +28,7 @@ Inside `AgentProxy.admit`, the following excerpt reads and checks the model. The
 
 ```ruby title="proxy.rb"
 model = begin
-  r.body_json('model')
+  r.body_json('model', reject_case_variants: true)
 rescue Nginx::JSONError
   return reject(r, 400, 'the request body is not valid JSON with one model')
 end
@@ -106,11 +106,11 @@ dict.incr("tokens:#{store[:client]}", total_input + output, BUDGET_PERIOD)
 dict.incr("micro_usd:#{store[:client]}", micro_usd, BUDGET_PERIOD)
 ```
 
-Later requests check these counters in the access handler. Once either the token or monetary budget is used up, the handler returns 429. Accounting is per host and depends on receiving usage events: a stream that the client closes before its last event is charged only for the usage that had arrived. Requests already in flight can overshoot the budget. The amount is an estimate based on configured prices, not a provider invoice.
+Later requests check these counters in the access handler. Once either the token or monetary budget is used up, the handler returns 429. Accounting is per host and depends on receiving usage events: a stream that ends before the event with its usage is charged by an estimate from the events that passed. Requests already in flight can overshoot the budget. The amount is an estimate based on configured prices, not a provider invoice.
 
 <nav class="example-sources" aria-label="Accounting sources">
 <a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/nginx.conf">nginx configuration</a>
-<a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L197-L200">Ruby source</a>
+<a href="https://github.com/matsumotory/ngx_mruby/blob/next/examples/agent-proxy/proxy.rb#L219-L222">Ruby source</a>
 <a href="https://github.com/matsumotory/ngx_mruby/blob/next/test/t/cases/agent_reference.rb">Integration test</a>
 </nav>
 

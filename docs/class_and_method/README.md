@@ -142,12 +142,29 @@ iij/mruby-process. The differences:
 `Regexp` and `MatchData` come from mattn/mruby-onig-regexp, as in
 ngx_mruby v2. After a match, `$~` holds the `MatchData`, and `$&`, `$+`,
 `$1` onward and the variables of the text before and after the match are
-read from it. In the block of `String#gsub`, `#gsub!` or `#scan`, they are
-those of the match that the block is called for:
+read from it. In the block of `String#gsub`, `#gsub!` or `#scan`, `$~`,
+`Regexp.last_match` and these variables are those of the match that the
+block is called for:
 
 ```ruby
-"a%20b%2Fc".gsub(/%([0-9A-F]{2})/) { $1.hex.chr }   #=> "a b/c"
+"a%20b%2Fc".gsub(/%([0-9A-F]{2})/) { $1.hex.chr }                          #=> "a b/c"
+"a1b2".gsub(/(?<letter>[a-z])(?<digit>\d)/) { $~[:digit] + $~[:letter] }   #=> "1a2b"
 ```
+
+Each match has a `MatchData` of its own (since v3.0.0-rc.5), so a `$~` that
+the block keeps still has the groups and the positions of its match after
+the method returned:
+
+```ruby
+matches = []
+"a1b2".scan(/([a-z])(\d)/) { matches << $~ }
+matches.map { |m| [m[1], m.begin(0)] }   #=> [["a", 0], ["b", 2]]
+```
+
+Up to 2.8.2, and in the pre-releases up to v3.0.0-rc.4, `$~[n]`,
+`$~[:name]`, `$~.captures` and `Regexp.last_match[n]` gave the groups of the
+first match for every match, and a kept `$~` lost its positions when the
+method returned.
 
 A match in a method that the block calls replaces them, where CRuby keeps
 those of the block. They are `nil` when that match fails, or when the
@@ -164,36 +181,28 @@ end
 "a1b2".gsub(/([a-z])(\d)/) { letter = $1; digit("z9"); letter }   #=> "ab"
 ```
 
-`$~[n]`, `$~[:name]`, `$~.captures` and `Regexp.last_match[n]` keep the
-values of the first match in such a block when the regular expression
-matches more than once, where CRuby gives those of the current match. Read
-`$1` onward instead; a named group also has a number, in the order of the
-named groups. The positions in `$~` are those of the current match, so they give
-a group by its name, also for a regular expression that looks at the text
-around the match:
+These differences from CRuby remain as well:
 
-```ruby
-"a1b2".gsub(/(?<=[a-z])(?<digit>\d)/) do
-  m = $~
-  "<#{m.string.byteslice(m.begin(:digit), m.end(:digit) - m.begin(:digit))}>"
-end   #=> "a<1>b<2>"
-```
-
-Both positions of a group that took no part in the match are -1, where
-CRuby gives `nil`. The expression above then gives `""`, as for a group that
-matched the empty text. To tell the two apart, look at the position first:
-
-```ruby
-"ab1".scan(/(?<letter>[a-z])|(?<digit>\d)/) do
-  m = $~
-  from = m.begin(:digit)
-  digit = from < 0 ? nil : m.string.byteslice(from, m.end(:digit) - from)
-end   # digit: nil, nil, "1"
-```
-
-Keep the values of the groups, not `$~`, for the code after the block:
-when `#gsub`, `#gsub!` or `#scan` has ended, the `MatchData` that its block
-read from `$~` has no positions any more, so `$1` is `nil` after `$~ = m`.
+- Both positions of a group that took no part in the match are -1, where
+  CRuby gives `nil`. The group itself is `nil`, as with CRuby: `$~[:digit]` in
+  the block of `"ab1".scan(/(?<letter>[a-z])|(?<digit>\d)/)` is `nil`, `nil`
+  and `"1"`.
+- After the method returned, CRuby has the last match in `$~`. Here, `$~` is
+  `nil` after `#gsub` and `#scan`, except after a `#gsub` whose last match is
+  empty and at the end of the String, which leaves that match. After a
+  `#gsub!` that replaced something, `$~` is the first match. Read what you
+  need in the block.
+- `$+` is the last group of the regular expression, also when that group took
+  no part in the match: after `"ab" =~ /(a)|(z)/`, it is `nil`, where CRuby
+  gives `"a"`, the last group that took part. After a match without a group,
+  `$+` is the whole match, where CRuby gives `nil`. This holds outside these
+  blocks too.
+- CRuby raises `RuntimeError` when the block changes the length of the String
+  that the method was called on. Here, the method goes on with the changed
+  String, and the groups are those of the String as it was when the current
+  match was found (since v3.0.0-rc.5). To search the String as it was at the
+  start, call the method on a copy (`s.dup.gsub(...)`), and write
+  `s.replace(s.dup.gsub(...))` in place of `s.gsub!(...)`.
 
 `$~`, the variables that are read from it and `Regexp.last_match` belong to
 the run of a handler, and so does `$?`, the status of the last child
@@ -233,6 +242,68 @@ under [Behavior changes: read before upgrading](../releases/v3.0.0.md#behavior-c
 in the release notes of v3.0.0, and
 [Migrating from ngx_mruby v2 to v3.0.0](../migration/README.md) has the
 steps for finding and changing the scripts that they affect.
+
+### The limit of the steps of a regular expression
+
+nginx handles no other request of the worker while a handler runs, a search
+with a regular expression included. Some expressions need a number of steps
+that grows with the square of the length of the String, or faster: `/\s+$/`
+on a long run of spaces with another character after it, or `/(a+)+$/`. In
+v3.0.0, as in 2.8.3 and later of the 2.x line, a search raises `RegexpError`
+("search step limit over") when it takes more than 100,000,000 steps, and 100
+more for each byte of the String. A step is one way back to another alternative
+of the expression, one more round of a loop, one call of a group (`\g<name>`),
+one character of `.*`, or one byte that is the same in a comparison with a group
+(`\1`). 100,000,000 of them took 0.2 to 1 second in an optimized build on
+linux/arm64, and take about 2 seconds for some unusual expressions. The searches
+of one call of `String#gsub`, `#scan` or `#split` share the limit.
+
+- `match`, `match?`, `=~`, `===`, `String#[]`, `#index`, `#sub`, `#gsub`,
+  `#scan` and `#split` raise it. It is not `nil` or `false`, because a handler
+  that refuses the requests that match, or that do not match, would take the
+  error for an answer. A handler that does not rescue it answers 500.
+- `Regexp.step_limit = n` sets another limit in place of the 100,000,000: 0
+  for no limit, and `nil` for the default. `Regexp.step_limit` returns it. It
+  belongs to the mrb_state, so set it once, in `mruby_init_code` for the
+  handlers of `http {}`, and in `mruby_stream_init_code` for those of
+  `stream {}`:
+
+  ```nginx
+  mruby_init_code 'Regexp.step_limit = 10_000_000';
+  ```
+
+  Take a lower limit when an expression that can need many steps reads values
+  of the client. `\A` at the beginning, and a class that does not overlap with
+  what follows it, keep the steps low: `/\S\s+\z/` instead of `/\s+\z/`.
+- The limit is a part of the onigmo of `mrbgems/mruby-onig-regexp`, which the
+  build always uses, also on a machine that has an Onigmo or an Oniguruma for
+  development (since v3.0.0).
+
+### The regular expressions that a worker keeps
+
+`Regexp.compile`, which each literal calls, keeps the expressions that it
+made, so that a handler does not compile `/\Auser/` for each request. It keeps
+up to 4096, whose sources have up to 1 MB together, and lets the oldest go. A
+literal with a value in it, such as `/\A#{r.hostname}\z/`, is
+one expression for each value. `Regexp.new` keeps nothing.
+
+### The numbers of `Kernel#rand`
+
+`Kernel#rand`, `Array#shuffle` and `Array#sample` take their numbers from one
+generator of the mrb_state. In v3.0.0, as in 2.8.3 and later of the 2.x line,
+each worker gives it a seed of its own when it starts, before the
+`mruby_init_worker` and `mruby_stream_init_worker` hooks. A seed that
+`srand(n)` chose before the workers start, in `mruby_init_code` for example,
+stays: all the workers then have the numbers of that seed.
+
+This is about the generator that these methods share. `Random.new` without a seed
+begins with the same numbers each time, in every worker: give it one, for
+example `Random.new(rand(2**31))`.
+
+The numbers are good for a choice between servers or for a sample of the
+requests. They are not for a secret: who sees some of them can compute the
+others. For a token, a session id, a nonce or a key, use
+[SecureRandom](#securerandom), for example `SecureRandom.hex(16)`.
 
 ### Digest
 
@@ -333,6 +404,8 @@ elsif server_name == "Apache"
 end
 ```
 
+Every object has this method, so `Nginx::Var.new.server_name` returns `NGINX` as well, and not the variable `$server_name` ([Variables that a method hides](#variables-that-a-method-hides)).
+
 # Nginx Class
 
 ## Class Methods
@@ -342,9 +415,10 @@ end
 Puts response text. In an `mruby_set*` handler, a log handler and a header filter, `Nginx.rputs` and `Nginx.echo` raise a `RuntimeError` (`Nginx.rputs is not available in a log handler`) before they keep any text (since v3.0.0; on v2 a log handler converted the argument and wrote no response bytes, and the other two added the text to the output of a later handler; see [Where the methods work](#where-the-methods-work)). Use `Nginx.log` to write to the error log.
 If a post-read, server rewrite, rewrite, access or content handler raises an exception afterwards, the request gets 500 and the text is not sent, unless the response was already started, for example by the location that `Nginx.redirect` ran.
 Since v2.7.1 this also holds for a handler that raises before it waits in `Nginx::Async`; in v2.7.0 such a handler sent the text with status 200.
-In an output body filter, the text is not sent after an exception either, and the request goes on as after an exception without output: `Content-Length` does not count the text (since v2.7.1).
+In an output body filter, the text is not sent after an exception either: the client gets 500 without the response ([A filter that raises](../directives/README.md#a-filter-that-raises), since v3.0.0).
 For an `mruby_set*` handler this holds when the code raises before it waits in `Nginx::Async.sleep`. When it raises after the sleep, the request gets 500, as described under [Nginx::Async#sleep](#nginxasyncsleepmsec). `Nginx::Async::HTTP.sub_request` raises a `RuntimeError` in an `mruby_set*` handler (since v3.0.0; on v2 nginx went on without waiting for the variable, and an exception after the call left the client without a response; see [the release notes of v3.0.0](../releases/v3.0.0.md#nginxasynchttpsub_request-raises-a-runtimeerror-in-an-mruby_set-handler-735)).
 To end a content handler early after writing the text, leave it with `return` instead of `raise`.
+Text that is not sent, after `Nginx::DECLINED`, a local `Nginx.redirect` or an exception, does not count in the `Content-Length` of the response that the client gets instead. In v3.0.0-rc.4 and earlier, the text before `Nginx::DECLINED` counted in it, and the next mruby handler of the request that wrote text sent the earlier text with it.
 
 In a post_read or access handler, the text ends the request: nginx sends the response and does not go on with the phases, with or without `Nginx::Async.sleep` before. Since v3.0.0; on v2, such a handler that did not wait sent the response and nginx then went on with the next handlers, and closed the connection when the content phase tried to answer once more (see [the release notes of v3.0.0](../releases/v3.0.0.md#an-access-or-post_read-handler-that-writes-output-ends-the-request-after-the-response-715)).
 
@@ -465,8 +539,8 @@ handler:
 - `Nginx.return 0` sets no status, and the output of a content handler gets
   200.
 - A return code below 0, such as `Nginx::DECLINED`, after the output: the
-  output is not sent, and the phase gets the code. Before the output, such a
-  code does not apply to it.
+  output is not sent, also not by a later handler of the request, and the
+  phase gets the code. Before the output, such a code does not apply to it.
 
 ```nginx
 location /api {
@@ -495,6 +569,30 @@ and the statuses from 300 up, nginx drops the output and sends its own
 response for the status, through the `error_page` of the location. In the
 other handlers and in subrequests, the output is sent only with
 `Nginx::HTTP_OK` or without a status set after it.
+
+In an output header or body filter, a status from 200 up becomes the status of
+the response that the filter runs on, also when nginx relays that response
+from an upstream, and the response goes on with its body, except with
+`Nginx::HTTP_NO_CONTENT` and `Nginx::HTTP_NOT_MODIFIED`, which have none. A
+body filter replaces the body with
+[Nginx::Filter#body=](#nginxfilterbodystring). A value below 200, such as
+`Nginx::OK` or `Nginx::DECLINED`, leaves the status of the response as it is,
+with one exception: `Nginx::ERROR` in the body filter of a location without a
+header filter closes the connection without a response. Text that a body filter
+writes with `Nginx.rputs` is not in the response, and does not change its
+status. In v2.8.2 and earlier, and in v3.0.0-rc.4 and earlier, an HTTP/1.1
+client got the status line of the upstream whatever the filter set,
+`Nginx::HTTP_OK` in a filter set the status 500, and the text of a body filter
+could set the status 200.
+
+A status does not keep a response from the client. A filter that refuses a
+response replaces its body as well, or ends with an exception: the client then
+gets 500, and nothing of the response
+([A filter that raises](../directives/README.md#a-filter-that-raises)).
+
+When a header filter sets a status from 200 up in place of the 101 of an
+upstream, or in place of the 200 to `CONNECT`, the response has an empty body,
+and the connection closes after it ([the directives](../directives/README.md#mruby_output_body_filter-mruby_output_body_filter_code-mruby_output_header_filter-and-mruby_output_header_filter_code)).
 
 Don't confuse `Nginx.return` method with mruby's `return` statement.
 ngx_mruby supports `return` statement in handler code as below.
@@ -652,9 +750,12 @@ Nginx.redirect "http://ngx.mruby.org/", Nginx::HTTP_MOVED_PERMANENTLY
 
 The internal redirect never returns response to the client. The original request is internally forwarded to
 other location, then the location returns to a response to the client.
+A location that contains a NUL raises `ArgumentError` (since v3.0.0) and no redirect is made. A CR or an LF is accepted, and nginx escapes it when it sends the request to an upstream.
 See [error_page](http://nginx.org/en/docs/http/ngx_http_core_module.html#error_page) and
 [internal](http://nginx.org/en/docs/http/ngx_http_core_module.html#internal) directives, and
 [Creating NGINX Rewrite Rules](https://www.nginx.com/blog/creating-nginx-rewrite-rules/) for more about the internal redirect.
+
+Check a value of the client before it becomes a part of the location: see [Paths built from a value of the client](#paths-built-from-a-value-of-the-client).
 
 In a post_read, server rewrite, rewrite, access or content handler, the internal redirect takes effect when the handler ends (since v3.0.0): the code after the call runs first, and then nginx runs the phases of the other location, whose handlers answer the request and can wait like any handler.
 The output and the status that the handler writes or sets are not sent; when the code writes output or sets a status after the call, error.log gets a line at the warn level that ends with `set after Nginx.redirect are not sent`.
@@ -681,6 +782,19 @@ location /public-location {
     Nginx.redirect "/secret-location"
   ';
 }
+```
+
+#### Paths built from a value of the client
+
+nginx resolves `.` and `..` in the URI that a client sends. It uses a path that a script gives to `Nginx.redirect`, `Nginx::Request#uri=` or `Nginx::Async::HTTP.sub_request` as it is, like a path that its own `rewrite` and `try_files` build from a variable. `/files/../private/a.txt` selects the location `/files/`, and names a file outside `/files/`, on disk and for an upstream that gets the path. So check a value of the client before it becomes a part of a path:
+
+```ruby
+name = Nginx::Request.new.uri_args["name"].to_s
+if name =~ /\A[0-9A-Za-z_-]+(\.[0-9A-Za-z_-]+)*\z/
+  Nginx.redirect "/files/" + name
+else
+  Nginx.return Nginx::HTTP_BAD_REQUEST
+end
 ```
 
 ### Nginx.remove_global_variable
@@ -920,6 +1034,7 @@ Alias for Nginx::SSL.errlogger
 ### Nginx::SSL#local_port -> integer
 
 Returns the port number used for the connection. 
+On a `listen unix:`, whose connections have no port, it returns 0 (since v3.0.0-rc.5; before, it returned a number that was not a port).
 
 ```nginx
 mruby_ssl_handshake_handler_code '
@@ -970,6 +1085,12 @@ r.scheme #=> https
 ### Nginx::Request#content_type=(string)
 
 Set the content type to the *response*. A value that contains a CR, an LF or a NUL raises `ArgumentError` (since v3.0.0).
+
+Since v3.0.0, the value is nginx's type of the response, as one that `Nginx::Headers_out#[]=` sets for `Content-Type`: the filters of nginx that test the type (`gzip_types`, `charset_types`, `sub_filter_types`, `ssi_types` and the others) test the value, without a `charset=` parameter, also for the output of a content handler. So `gzip` compresses the response when `gzip_types` has the type, and `charset utf-8;` adds `; charset=utf-8` to a `text/plain` or `text/html` that has no charset.
+
+With `ssi on;`, nginx runs the SSI commands in the output of a handler whose type is `text/html`, whoever wrote them: an `include` gets a location of the server, an `internal` one too. Escape the values of the client that a handler writes into HTML, and write `ssi off;` in a location whose handler does not write SSI commands.
+
+A handler that runs before the content handler can set the type and leave the response to another one. A static file gets the value as its type; where `source_charset` is set, nginx takes the charset of the file from that directive, so set a type with another charset in an output filter there. The response of an upstream with a `Content-Type` and an error page of nginx have their own type, and nothing of the value is left in it.
 
 __Notice__: Unlike the name suggests, `Nginx::Request#content_type=()` and `Nginx::Request#content_type()` handle HTTP response, not request.
 
@@ -1107,11 +1228,38 @@ Nginx.echo r.uri #=> /hello
 
 ### Nginx::Request#uri=(string)
 
-Set the string to uri. An argument that is not a String raises `TypeError`. The other Request setters that share this behavior are `#args=`, `#content_type=`, `#method=`, `#protocol=`, `#request_line=` and `#unparsed_uri=`. Since v3.0.0, a value that contains a CR, an LF or a NUL marks the request quoted, so that nginx's proxy module escapes the URI (to `%0D`, `%0A` or `%00`) before it sends it to an upstream; the grpc module always escapes it. The variable `$uri` has the value as it was set, so a `proxy_pass` with `$uri` sends it without escaping. Other values are sent as before.
+Set the string to uri. An argument that is not a String raises `TypeError`, and a value that contains a NUL raises `ArgumentError` and changes nothing. The other Request setters that share the `TypeError` are `#args=`, `#content_type=`, `#method=`, `#protocol=`, `#request_line=` and `#unparsed_uri=`.
+
+The value is the decoded path, as `uri` returns it, without a query: set the query with [args=](#nginxrequestargsstring). nginx encodes the path when it sends it to an upstream, as after its own `rewrite`: a space becomes `%20`, `%` becomes `%25` and `?` becomes `%3F` (since v3.0.0; on v2 it encodes only a CR and an LF, unless the URI of the client has an encoded byte). The variable `$uri` has the value as it was set, so a `proxy_pass` with `$uri` sends it without encoding.
 
 ```ruby
 r = Nginx::Request.new
 Nginx.echo r.uri = "/foo"
+```
+
+The location of the request stays the same, as after nginx's `rewrite ... break`, except in a post_read or server rewrite handler, after which nginx selects the location for the new path. Start the value with `/`: nginx appends it to the path of `root` as it is. Since v3.0.0, an empty value is the path `/`. See also [Paths built from a value of the client](#paths-built-from-a-value-of-the-client).
+
+What nginx does with the new path in the location:
+
+| Directive | A path that begins with the name of the location | Another path |
+|---|---|---|
+| `root`, `index` and the type of a file | nginx uses the new path. The type follows its extension (since v3.0.0; on v2.8.2 it followed the extension of the client's path). | the same |
+| `proxy_pass` with a URI (`proxy_pass http://backend/v1/;`) | nginx replaces the name with the URI, as for a path of the client. | nginx sends the path whole, without the URI of the directive (since v3.0.0; on v2.8.2 nginx cut the length of the name off the path). |
+| `alias` | nginx replaces the name with the path of the directive, as for a path of the client. In a location inside the one with the `alias`, the name is the one of the outer location. | nginx answers 500 and logs `"alias" cannot be used in location` (since v3.0.0; on v2.8.2 nginx cut the length of the name off the path). Use `root` in a location where a script removes the name. |
+| `proxy_pass` without a URI (`proxy_pass http://backend;`), `grpc_pass` | nginx sends the new path with the query of the request (since v3.0.0; on v2 it sends the request target of the client). | the same |
+
+`$request_uri` and [unparsed_uri](#nginxrequestunparsed_uri---string) stay the request target of the client, also in the access log, in a `proxy_cache_key` and for an `auth_request` service that gets them. When a script changes the path only for nginx itself, for example to look for a file, and `try_files` or `error_page` can then hand the request to an upstream, that upstream gets the new path, too. To send it the request target of the client, write `proxy_pass http://backend$request_uri;`, or set `r.unparsed_uri = r.unparsed_uri` after `uri=`.
+
+```nginx
+# /app/users reaches the upstream as /users
+location /app/ {
+  mruby_rewrite_handler_code '
+    r = Nginx::Request.new
+    r.uri = r.uri.sub("/app", "")
+    Nginx.return Nginx::DECLINED
+  ';
+  proxy_pass http://backend/;
+}
 ```
 
 ### Nginx::Request#unparsed_uri -> string
@@ -1128,6 +1276,8 @@ Nginx.echo r.unparsed_uri #=> /hello?a=1
 ### Nginx::Request#unparsed_uri=(string)
 
 Sets the string to unparsed_uri. A value that contains a CR, an LF or a NUL raises `ArgumentError` (since v3.0.0).
+
+`proxy_pass` without a URI and `grpc_pass` send this value as the request target, as long as nginx itself has not changed the URI. A later `uri=` or `args=` makes them send the new path or the new query instead, so set `unparsed_uri=` last when a script sets them, too.
 
 ```ruby
 r = Nginx::Request.new
@@ -1192,6 +1342,8 @@ Nginx.echo r.args #=> a=1&b=2
 
 Sets the string to args. A value that contains a CR, an LF or a NUL raises `ArgumentError` (since v3.0.0).
 
+`$args` and `$arg_NAME` have the new value, and `proxy_pass` sends it. Since v3.0.0, `proxy_pass` without a URI (`proxy_pass http://backend;`) and `grpc_pass` send it too, as after nginx's `set $args` or `Nginx::Var#args=`: nginx makes the request target of `$uri` and the new query. On v2 they send the query of the client. The key of `proxy_cache` without a `proxy_cache_key` is made of the same target: requests that differ only in an argument that the script removes share one entry.
+
 ```ruby
 r = Nginx::Request.new
 Nginx.echo r.args "a=10&b=20"
@@ -1243,9 +1395,11 @@ r = Nginx::Request.new
 Nginx.echo r.hostname #=> "127.0.0.1"
 ```
 
-### Nginx::Request#authority -> string
+### Nginx::Request#authority -> string or nil
 
-Returns authority without userinfo.
+Returns the value of the `Host` header as the client sent it, like the nginx variable `$http_host`: in the case that the client wrote, with the port and with a dot at the end, if it sent them.
+
+This is not always the host for which nginx selected the server. When the request line has a whole URI (`GET http://www.example.com/ HTTP/1.1`), nginx takes the host of that URI, whatever the `Host` header says. Over HTTP/3, the method returns `nil` when the client sends `:authority` and no `Host` header. When a decision depends on the host, compare [Nginx::Request#hostname](#nginxrequesthostname---string): it is the host that nginx uses, in lower case, without the port and without a dot at the end.
 
 ```ruby
 # curl -v http://127.0.0.1:8001/hello?a=1
@@ -1282,7 +1436,26 @@ Does nothing and always returns Nginx::OK. It is only for backward compatibility
 
 ### Nginx::Request#get_body -> string or nil
 
-Returns the request body as a string, or `nil` when the request has none or when it is not in memory: nginx writes a body that is larger than `client_body_buffer_size` to a temporary file. A script that has to see the whole body, such as one that verifies a signature over it, refuses `nil`, and the location sets `client_body_buffer_size` to the largest body that it accepts.
+Returns the request body as a string, or `nil` when the script cannot see one: the request has no body, nginx has written the body to a temporary file, or the handler runs before the body is complete ([mruby_enable_read_request_body](../directives/README.md#mruby_enable_read_request_body)). nginx writes a body that is larger than `client_body_buffer_size` to a temporary file; the default is 8 KB on x86-64 and usually 16 KB on other 64-bit systems.
+
+A script that has to see the whole body, such as one that looks for a value in it or verifies a signature over it, refuses `nil`: a check like `body.to_s.include?("x")` or `body && body.include?("x")` lets a body pass that it has not seen. In its location, set `client_body_buffer_size` to the largest body that it accepts, and `client_max_body_size` to the same value, so that nginx answers 413 to a larger one. For one value of a JSON body, [Nginx::Request#body_json](#nginxrequestbody_jsonpath---object) reads also a body in a temporary file.
+
+```nginx
+location /upload {
+  client_body_buffer_size 64k;
+  client_max_body_size 64k;
+  mruby_enable_read_request_body on;
+  mruby_access_handler_code '
+    body = Nginx::Request.new.body
+    if body.nil? || body.include?("forbidden")
+      Nginx.return Nginx::HTTP_FORBIDDEN
+    end
+  ';
+  proxy_pass http://backend;
+}
+```
+
+For a request whose method is neither POST nor PUT, `get_body` raises `RuntimeError`. `Nginx::Var#request_body` has the body of a request of any method, and is `nil` in the same cases.
 
 __Notice__: If you want to use the the method, you must use `mruby_enable_read_request_body` directive in nginx.conf to force reading the request body as below.
 
@@ -1356,7 +1529,13 @@ What raises `Nginx::JSONError` (a `StandardError`):
 - A name of the path that appears more than once in its object: `the name "model" appears more than once in its object`. Receivers of JSON disagree on repeated names (RFC 8259, section 4): many keep the last pair, some the first, so a proxy that approved one `model` could send the request to an upstream that serves another. A name that the path does not take may appear more than once. Names are compared after their escapes are decoded: `"mod\u0065l"` is `"model"`.
 - In the value that the method returns, a name that appears more than once in an object and a number of more than 1024 bytes; in that value and in the names of the objects that the path goes through, a lone surrogate escape (`\ud800`). RFC 8259 allows these, so the message begins with `body_json cannot return the value` instead, for example `body_json cannot return the value: a number of more than 1024 bytes at byte 5`. They are allowed in the parts of the body that the method only checks.
 
-The value that the method returns is bounded as other Ruby objects are, also when the body is larger: a String past the longest String of the build (`MRB_STR_LENGTH_MAX`, 10 MiB in the default build) raises `ArgumentError`, and a large Array or Hash takes the memory of the worker.
+With the keyword argument `reject_case_variants: true` after the path, the method also raises `Nginx::JSONError` when an object that the path goes through has a name that differs only in case from the name that the path takes there, whether the object has that name itself or not: `the name "model" appears in another case in its object`. Some receivers of JSON ignore the case of names, and take `"Model"` for `"model"`; with the option, a handler decides only about bodies that both kinds of receivers read alike. The letters A to Z are compared without their case, and the other characters of Unicode that some receivers take for one of them count as that letter: `ſ` (U+017F) as `s`, the Kelvin sign (U+212A) as `k`, and `İ` (U+0130) and `ı` (U+0131) as `i`. A name that goes on after a NUL (`"model\u0000a"`) counts as the name before it, as a receiver in C may end it there. Names that the path does not take are not compared.
+
+```ruby
+model = r.body_json("model", reject_case_variants: true)
+```
+
+The value that the method returns is bounded as other Ruby objects are, also when the body is larger: a String past the longest String of the build (`MRB_STR_LENGTH_MAX`, 10 MiB in the default build) raises `ArgumentError`, and a large Array or Hash takes the memory of the worker. The number of elements has no limit of its own, and an element can take many times the bytes that it has in the body, so keep `client_max_body_size` as small as the requests of the location allow.
 
 What raises `RuntimeError`:
 
@@ -1379,7 +1558,7 @@ r.document_root #=> /usr/local/nginx-1.4.4
 
 ### Nginx::Request#uri_args -> hash
 
-Returns the URL query parameters as a hash.
+Returns the URL query parameters as a hash. The names and the values are as the client sent them, without the decoding of `%72` and `+`: `?%61=1` has the name `"%61"` and not `"a"`. When the query has several parameters of one name, the hash has the last one; `$arg_NAME` of nginx has the first one. A parameter without `=` has the value `""`: `?x&a=1` gives `{"x" => "", "a" => "1"}`.
 
 ```ruby
 # curl http://127.0.0.1/hello?a=1&b=2
@@ -1388,9 +1567,11 @@ r = Nginx::Request.new
 Nginx.echo r.uri_args #=> {"a" => "1", "b" => "2"}
 ```
 
+The application behind nginx can read the same query in another way, for example with the first value or with the decoded name. A handler that refuses requests by an argument has to refuse the names that it does not know as well, or to set the query that it has checked with `Nginx::Var#args=` before the request goes on.
+
 ### Nginx::Request#uri_args=(hash)
 
-Set the hash to uri_args.
+Set the hash to uri_args. See [Nginx::Request#args=](#nginxrequestargsstring) for where nginx uses the new query.
 
 ```ruby
 r = Nginx::Request.new
@@ -1400,13 +1581,15 @@ r.uri_args = {"a" => "10", "b" => "20"}
 ### Nginx::Request#post_args -> hash
 
 Returns the request body as a hash. 
-The method assume the content type is `application/x-www-form-urlencoded`.
+The method assume the content type is `application/x-www-form-urlencoded`. As in [Nginx::Request#uri_args](#nginxrequesturi_args---hash), nothing is decoded, the last of several parameters of one name counts, and a parameter without `=` has the value `""`.
+
+It reads the body with [Nginx::Request#get_body](#nginxrequestget_body---string-or-nil), so it raises `RuntimeError` for a request whose method is neither POST nor PUT, and `NoMethodError` when the script cannot see the body (`nil` there).
 
 ```ruby
-# curl http://127.0.0.1/hello?a=1&b=2
+# curl http://127.0.0.1/hello -d 'a=1&b=2'
 
 r = Nginx::Request.new
-Nginx.echo r.uri_args #=> {"a" => "1", "b" => "2"}
+Nginx.echo r.post_args #=> {"a" => "1", "b" => "2"}
 ```
 
 ## Return value examples of the URL related methods
@@ -1447,7 +1630,11 @@ s = Nginx::Server.new
 s.add_listener({address: "127.0.0.1:58101"})
 s.add_listener({address: "58102"})
 s.add_listener({address: "58103", ssl: true})
+s.add_listener({address: "[::1]:58104"})
+s.add_listener({address: "unix:/path/to/nginx.sock"})
 ```
+
+The address is written as in the `listen` directive of nginx: an IPv6 address goes in brackets, and `unix:` with a path names a UNIX-domain socket. Before v3.0.0-rc.5, nginx did not start with an IPv6 address, and with a `unix:` path longer than 13 characters it used another path or did not start.
 
 Here is an example to create multiple listeners on port 20001 to 30000.
 
@@ -1501,7 +1688,24 @@ Alias for Nginx::Server#realpath_root.
 
 ### Nginx::Connection#remote_ip
 
-Returns the client IP address. It's same as nginx variable `$remote_addr`.
+Returns the client IP address. It's same as nginx variable `$remote_addr`: the address of the TCP peer, or the one that nginx's [realip module](https://nginx.org/en/docs/http/ngx_http_realip_module.html) has taken from a header of the load balancer (`set_real_ip_from`, `real_ip_header`).
+
+The realip module replaces the address in the post-read phase, before the post-read handlers of ngx_mruby (since v3.0.0; on the 2.x line, after them), so every handler of a server with `set_real_ip_from` gets the address of the client. For a `set_real_ip_from` in a `location`, the module works after the rewrite handlers, and the handlers that run before that get the address of the load balancer. So decide on the address in an access handler, where it is the address of the client in both cases:
+
+```nginx
+set_real_ip_from 10.0.0.0/8;
+real_ip_header X-Forwarded-For;
+
+location /internal/ {
+  mruby_access_handler_code '
+    Nginx.return Nginx::HTTP_FORBIDDEN unless Nginx::Connection.new.remote_ip.start_with?("192.0.2.")
+  ';
+}
+```
+
+The address that such an early handler reads does not stay: the later handlers, an upstream (`proxy_set_header X-Real-IP $remote_addr;`) and the access log get the address of the client. This also holds when the request goes on in another location with a `set_real_ip_from` of its own, after `Nginx.redirect`, `error_page` or `try_files`. A variable that nginx computes from the address, such as one of `geo` or `map`, keeps the value of its first use in the request: do not read one in a handler that runs before the realip module.
+
+The nginx variables `$realip_remote_addr` and `$realip_remote_port` have the address and the port of the load balancer.
 
 ```ruby
 # curl http://192.168.0.2:8001/hello?a=1 on 192.168.0.1
@@ -1602,6 +1806,20 @@ The defined methods show in introspection: after the first `v.request_method` in
 
 `Nginx::Connection#remote_ip`, `#remote_port`, `#local_ip` and `#local_port`, `Nginx::Server#document_root`, `#realpath_root` and `#path`, and `Nginx::Request#hostname`, `#authority`, `#filename`, `#user` and `#get_body` read their variables from nginx directly. Since v3.0.0, a method that a script defines on `Nginx::Var` does not change what they return.
 
+### Variables that a method hides
+
+`v.NAME` calls a method of that name when `Nginx::Var` or one of its ancestors has one, and reads the variable otherwise. Of the variables of nginx, this hides `$server_name`: `v.server_name` is [the method of ngx_mruby](#server_name---string) that returns `NGINX` for every server. The same goes for a variable that `set`, `map` or `mruby_variable` declares under the name of a method that every object has, such as `$hash`, `$class`, `$method`, `$run`, `$send` or `$set`, or of a method that a script defines at the top level.
+
+Read such a variable with a direct call of `method_missing`, which never calls the method, and assign it with [`Nginx::Var#set`](#nginxvarsetname-value):
+
+```ruby
+v = Nginx::Var.new
+v.server_name                    # => "NGINX"
+v.method_missing(:server_name)   # => "www.example.com", the variable $server_name
+```
+
+`v.respond_to?(:server_name)` tells before the first access whether a method has the name. For the host that the client asked for, read `$host` (`v.host`) or `Nginx::Request#hostname`: `$server_name` is the first name of the `server` block.
+
 ### Nginx::Var#set(name, value)
 
 Set the value to the nginx variable.
@@ -1659,7 +1877,8 @@ String (`TypeError`), leaves them as they were.
 ### Nginx::Headers_in#\[\](name) -> string, array or nil
 
 Returns the value of the request header, an Array of the values when the
-request has the header more than once, or `nil` when it has none.
+request has the header more than once, or `nil` when it has none. The value is
+as the client sent it, and can begin or end with a tab.
 
 ```ruby
 hin = Nginx::Headers_in.new
@@ -1677,9 +1896,11 @@ of `proxy_set_header`, or its own value of `Host`, `Connection` and the
 other headers that it sets itself, instead of the value of the script
 (`grpc_pass` with `grpc_set_header` in the same way). To send the value of
 the script in such a header, put it in a variable and give the variable to
-`proxy_set_header`. nginx's handling of the well-known request headers,
-such as the `$host` and the choice of the server that come from `Host`,
-does not run for a header that `[]=` adds. A name or value that contains a CR, an LF or a NUL raises `ArgumentError` (since v3.0.0); an array value is rejected as a whole, so a control character in a later element leaves the headers unchanged.
+`proxy_set_header`. A value for `Content-Length` or `Transfer-Encoding` has
+no effect (since v3.0.0-rc.5): nginx writes these two headers for the body
+that it sends to an upstream. `nil` removes the header from
+`Nginx::Headers_in`. nginx also uses the new value of any other header itself;
+see [Changed request headers in nginx](#changed-request-headers-in-nginx). A name or value that contains a CR, an LF or a NUL raises `ArgumentError` (since v3.0.0); an array value is rejected as a whole, so a control character in a later element leaves the headers unchanged.
 
 ```ruby
 hin = Nginx::Headers_in.new
@@ -1693,7 +1914,9 @@ hin["X-Forwarded-Count"] = 2   # "2"
 
 ### Nginx::Headers_in#all -> hash
 
-Returns the all http request headers.
+Returns the all http request headers. A name has one entry, whatever its case is in each header of the request: the key is the name as the first of these headers writes it, and the value is what `[]` returns, a String or an Array of the values (since v3.0.0; the 2.x line has an entry for each spelling, with the last value only).
+
+The case of a key is the choice of the client, and over HTTP/2 and HTTP/3 the names are in lower case. So use the hash for a list of the headers, and [Nginx::Headers_in#\[\]](#nginxheaders_in---string), which finds a name in any case, to check a header.
 
 ```ruby
 hin = Nginx::Headers_in.new
@@ -1721,6 +1944,64 @@ hin = Nginx::Headers_in.new
 hin["X-Remove-Header"] = "to be deleted!"
 hin.delete("X-Remove-Header")
 Nginx.rputs hin["X-Remove-Header"] #=> nil
+```
+
+## Changed request headers in nginx
+
+nginx uses some of the request headers itself. Since v3.0.0, it uses them as `delete` and `[]=` left them:
+
+| Header | What nginx does with it |
+|---|---|
+| `Accept-Encoding` | `gzip`, `gzip_static` and `gunzip` decide whether the client gets a compressed response. After a delete, nginx sends it uncompressed. |
+| `Range`, `If-Range` | nginx sends a part of the response, or the whole. |
+| `If-Match`, `If-None-Match`, `If-Modified-Since`, `If-Unmodified-Since` | nginx answers 304 or 412, or sends the response. |
+| `Authorization` | `auth_basic` checks the credentials that the client sent, and `$remote_user` has their user, also after `[]=`: a value that a script sets is for an upstream. After a delete, the client has no credentials. |
+| `X-Forwarded-For` | `$proxy_add_x_forwarded_for` begins with it, and `geo` and `geoip` read it for the proxies that they trust. |
+| `Expect` | nginx sends `100 Continue` before it reads the body. |
+| `Upgrade` | nginx makes a tunnel when an upstream answers 101. |
+| `Host`, `User-Agent`, `Referer`, `Cookie`, `Via`, `Content-Type` and others | The variables `$http_host`, `$http_user_agent`, `$http_referer`, `$http_cookie`, `$cookie_NAME`, `$http_via` and `$content_type` have the value, and so does the access log. |
+
+This holds as well for a header that the client did not send: when a script adds `Accept-Encoding: gzip`, nginx compresses the response. On the 2.x line (since 2.8.3), nginx itself does not use a header that the client did not send and a script adds.
+
+To change only what an upstream receives, leave the request header as it is and use `proxy_set_header`:
+
+```nginx
+location /api/ {
+  # nginx still compresses the response for a client that accepts it
+  proxy_set_header Accept-Encoding "";
+
+  # auth_basic checks the credentials of the client
+  auth_basic "api";
+  auth_basic_user_file conf/htpasswd;
+  mruby_set $upstream_authorization /path/to/upstream_authorization.rb;
+  proxy_set_header Authorization $upstream_authorization;
+
+  proxy_pass http://backend;
+}
+```
+
+What nginx decided when it received the request does not follow the change: the length and the framing of the request body, whether the connection stays open, the `server` block that handles the request, and `$host`. nginx reads the body as the client sent it, and an upstream gets the `Content-Length` or `Transfer-Encoding` that nginx writes for the body that it sends. So `[]=` changes neither of these two headers (since v3.0.0-rc.5, and on the 2.x line since 2.8.3): the header of the client stays as it is, and no line is added, whether the name is written in other cases or with `_` for `-`. `delete`, and `[]=` with `nil`, remove the header of the client. That changes neither the body nor what an upstream gets, and `$content_length` has the length that nginx knows then. `Nginx::Signature::HTTPMessage` verifies the `Host` and the body that nginx received.
+
+After a change, nginx reads the variables above again, and `$http_NAME` of any other request header, also when it had already used them, for example in an `if` of the `server` block. A variable that the configuration computes from a header, with `set`, `map` or `geo`, keeps the value that nginx has computed. A change in a subrequest does not reach the variables of the request headers in the request that made it. The two share the other variables, so what one of them sets, with `set` or `Nginx::Var`, the other one reads. Only the subrequest of a call of `sub_request` with options has [variables of its own](#the-options-of-sub_request).
+
+`$http_authorization` has the credentials that a script set, also in the access log: leave it out of the log format when a script sets those of an upstream there. To keep the value of the client for the access log, store it in a variable of its own before the change:
+
+```nginx
+log_format client_agent '$remote_addr "$request" $status "$client_agent"';
+server {
+  set $client_agent "";
+  access_log logs/access.log client_agent;
+
+  location / {
+    mruby_rewrite_handler_code '
+      h = Nginx::Request.new.headers_in
+      Nginx::Var.new.client_agent = h["User-Agent"].to_s
+      h.delete "User-Agent"
+      Nginx.return Nginx::DECLINED
+    ';
+    proxy_pass http://backend;
+  }
+}
 ```
 
 ## Subrequests and the request headers
@@ -1759,7 +2040,7 @@ The name comes from [ngx_http_headers_out_t](https://www.nginx.com/resources/wik
 The names and values are those of
 [Nginx::Headers_in](#nginxheaders_in-class).
 
-nginx keeps four response headers in fields of its own, and
+nginx keeps the response headers of this table in fields of its own, and
 `Nginx::Headers_out` reads and changes them there. The names are matched in
 any case:
 
@@ -1770,6 +2051,7 @@ any case:
 | `Date` | adds a line for each value and points nginx's field at the last: nginx does not send its own `Date` | as for `Location` | as for `Location`: nginx sends its own `Date` |
 | `Server` | as for `Date`: nginx does not send its own `Server` | as for `Location` | as for `Location`: nginx sends its own `Server` |
 | `Content-Length` | parses a non-negative decimal and sets nginx's length; a value that is not one, or an Array of more than one element, raises `ArgumentError`. The length a script sets is reconciled with the body before the headers go out: a handler that writes output sends the output's length, a header or phase handler sends the length nginx has for a proxied or static response, a value that differs is replaced by it with a `warn` line, and a length that is not known is sent chunked; when an mruby output body filter runs on a response whose length is known, the response sends the length of the body the filter produces, and the reconciliation does not apply there | the value set, or the length nginx knows for the response, or nil | removes the length: the response is chunked (HTTP/1.1) or close-delimited (HTTP/1.0) |
+| `Transfer-Encoding` | adds nothing: nginx decides whether it sends the body in chunks, and writes the line for it. A script can still give the response all the headers of another one | `nil`, also when nginx sends the response in chunks | changes nothing |
 
 `Content-Length` is one of nginx's own fields, as the rows above: the response
 carries one `Content-Length`, the length nginx frames the body by. A value a
@@ -1810,7 +2092,7 @@ hout["Set-Cookie"] = ["a=1", "b=2"]          # two Set-Cookie lines
 
 ### Nginx::Headers_out#all -> hash
 
-Returns the all http response headers.
+Returns the all http response headers. As in [Nginx::Headers_in#all](#nginxheaders_inall---hash), a name has one entry, and several values are an Array (since v3.0.0).
 
 ```ruby
 hout = Nginx::Headers_out.new
@@ -1846,6 +2128,8 @@ Outside an output body filter, `Nginx::Filter#body`, `#body=` and `#output` rais
 
 __Notice__: You can *NOT* use `Nginx.rputs` and `Nginx.echo` in the output header and body handlers
 (`mruby_output_header_filter`, `mruby_output_body_filter` and their `_code` forms).
+
+When the code of an output header or body handler ends with an exception that it does not rescue, the client gets 500, and neither the headers nor the body of the response that the filter ran on (since v3.0.0; on v2, and in v3.0.0-rc.4 and earlier, that response went out). [A filter that raises](../directives/README.md#a-filter-that-raises) says what `error_page`, subrequests and a cache do then, and how a filter lets the response go on instead.
 
 Here is an example how it works.
 
@@ -1906,6 +2190,8 @@ HELLO
 Returns the response body.
 Outside an output body filter it raises a `RuntimeError` (since v3.0.0). In a header filter, which runs before the body has been read, it returned an empty string from v2.7.1 (v2.7.0 returned a string as long as `Content-Length` whose bytes were not the body, or raised an `ArgumentError` when the length was unknown or 10 MB or more).
 To learn the length in a header filter, call `Nginx::Var.new.sent_http_content_length`, which reads the variable.
+For a body of 10485760 bytes or more (10 MB, `MRB_STR_LENGTH_MAX` of `build_config.rb`) it raises an `ArgumentError`. A filter that lets such a response go on as it came rescues it; otherwise the client gets 500.
+In a body filter it returns an empty string when nginx got no body to filter: for the response to HEAD, a 204 or a 304 of an upstream. In v2.8.2 and earlier, and in v3.0.0-rc.4 and earlier, it returned as many NUL bytes as the `Content-Length` of the upstream there.
 
 ```ruby
 f = Nginx::Filter.new
@@ -1915,7 +2201,7 @@ response = f.body.upcase
 ### Nginx::Filter#body=(string)
 
 Sets the string to the response body.
-The response is sent with exactly this body, and `Content-Length` is its length; since v2.7.1 this also holds when the body was written with `Nginx.rputs` or `Nginx.echo`.
+The response is sent with exactly this body, and `Content-Length` is its length; a 204 or a 304, and the response to HEAD, have no body, and no `Content-Length` when the body comes from an upstream that sent none (see [the directives](../directives/README.md#mruby_output_body_filter-mruby_output_body_filter_code-mruby_output_header_filter-and-mruby_output_header_filter_code)); since v2.7.1 this also holds when the body was written with `Nginx.rputs` or `Nginx.echo`.
 A HEAD response with a known content length that is finalized by the output body filter sends its headers without body bytes and keeps an otherwise reusable connection available for the next request. This applies to both empty and nonempty replacement bodies. A 204 or 304 response through the output body filter, and a HEAD response without a known length through it, keep the connection as well, also when nginx needs more than one write for the header.
 It can only be used in an output body filter; anywhere else it raises a `RuntimeError` (since v2.7.1).
 A value that is not a String is converted with `to_s`. When `to_s` is missing or raises, `body=` raises that exception, and since v2.7.6 a `to_s` that returns something other than a String makes it raise `TypeError`; up to v2.7.5 such a `to_s` could end the worker process. In each case the body stays as it was.
@@ -1968,7 +2254,7 @@ Returns the data of the event: the values of its `data` fields joined with LF, a
 
 ### Nginx::Filter::Event#json(*path) -> object
 
-Returns one value of the data of the event read as JSON, as [Nginx::Request#body_json](#nginxrequestbody_jsonpath---object) does for the request body: the same forms of the path, values and limits, and `nil` when the data has no value at the path. It raises `Nginx::JSONError` for data that is not one JSON text, with `the event data is not valid JSON` at the start of the message (for example `the event data is not valid JSON: unexpected end of the event data at byte 3`), and for a name of the path that appears more than once in its object; a value that the method cannot return gives a message that begins with `json cannot return the value`.
+Returns one value of the data of the event read as JSON, as [Nginx::Request#body_json](#nginxrequestbody_jsonpath---object) does for the request body: the same forms of the path, option, values and limits, and `nil` when the data has no value at the path. It raises `Nginx::JSONError` for data that is not one JSON text, with `the event data is not valid JSON` at the start of the message (for example `the event data is not valid JSON: unexpected end of the event data at byte 3`), and for a name of the path that appears more than once in its object; a value that the method cannot return gives a message that begins with `json cannot return the value`.
 
 The first call for an event checks the whole data; a later call for the same event reuses that check.
 
@@ -2034,7 +2320,7 @@ Returns the kept part of the body, as bytes (a String that is not checked as UTF
 
 ### Nginx::Filter::Body#json(*path) -> object
 
-Returns one value of the body read as JSON, as [Nginx::Request#body_json](#nginxrequestbody_jsonpath---object) does for the request body: the same forms of the path, values and limits, and `nil` when the body has no value at the path. It raises `Nginx::JSONError` for a body that is not one JSON text, with `the response body is not valid JSON` at the start of the message (an empty body gives `the response body is not valid JSON: no JSON value in the response body at byte 0`), and for a name of the path that appears more than once in its object; a value that the method cannot return gives a message that begins with `json cannot return the value`. It raises a `RuntimeError` when `#truncated?` is `true`, for a response with a `Content-Encoding` other than `identity`, and when `#data` is `nil`.
+Returns one value of the body read as JSON, as [Nginx::Request#body_json](#nginxrequestbody_jsonpath---object) does for the request body: the same forms of the path, option, values and limits, and `nil` when the body has no value at the path. It raises `Nginx::JSONError` for a body that is not one JSON text, with `the response body is not valid JSON` at the start of the message (an empty body gives `the response body is not valid JSON: no JSON value in the response body at byte 0`), and for a name of the path that appears more than once in its object; a value that the method cannot return gives a message that begins with `json cannot return the value`. It raises a `RuntimeError` when `#truncated?` is `true`, for a response with a `Content-Encoding` other than `identity`, and when `#data` is `nil`.
 
 The first call checks the whole body; a later call reuses that check.
 
@@ -2063,7 +2349,7 @@ http {
         location /foo {
           mruby_rewrite_handler_code '
             u = Nginx::Upstream.new "my_upstream"
-            u.server = "127.0.0.1:58081"          # Change 'server' to 127.0.0.1:58081 from 127.0.0.1:80
+            u.server = "127.0.0.1:58081"          # Change server to 127.0.0.1:58081 from 127.0.0.1:80
             Nginx.return Nginx::DECLINED
           ';
           proxy_pass http://my_upstream;
@@ -2090,6 +2376,8 @@ u = Nginx::Upstream.new "YOUR_UPSTREAM_NAME"
 
 Returns the keepalive cache of the upstream.
 
+The cache is that of `mruby_upstream_keepalive`, a directive of the `upstream {}` block. For an upstream without a block, which nginx makes for an address in `proxy_pass`, this method and `#keepalive_cache=` raise `RuntimeError` (`the upstream has no upstream {} block`) since v2.8.3.
+
 ```ruby
 u = Nginx::Upstream.new "YOUR_UPSTREAM_NAME"
 n = u.keepalive_cache
@@ -2106,7 +2394,9 @@ u.keepalive_cache = 0
 
 ### Nginx::Upstream#server -> string
 
-Returns the server of the upstream.
+Returns the server that the current request goes to when it uses the upstream: the one that the request set with [`#server=`](#nginxupstreamserverstring), or else the one that the worker set last, or else that of the `upstream {}` block. Up to v2.8.2 it returned the one that the worker set last, also after the request had set another one.
+
+In an upstream with a `zone` whose `server` has the parameter `resolve`, nginx replaces the server when its name resolves to another address, and removes it when the name no longer exists: since v3.0.0-rc.5, the method then returns the new server, or `nil` while there is none, also on an object that the code created before a wait in `Nginx::Async.sleep`.
 
 ```ruby
 u = Nginx::Upstream.new "YOUR_UPSTREAM_NAME"
@@ -2117,7 +2407,13 @@ Nginx.echo u.server                           #=> 127.0.0.1:80
 
 Sets the string to the server of the upstream.
 
-The servers of the upstream block that are not `backup` must have one address in all: `Nginx::Upstream.new` raises `RuntimeError` for more, for example for two `server` lines, or for one whose host name nginx resolved to two addresses. `backup` servers are not counted, and the method does not change them. The new server is that peer's for every later request that the worker sends to the upstream, not only for the current request, until the worker exits or the configuration is reloaded; each worker keeps its own. An upstream with a `zone` is not supported: since v2.7.3 the method raises `RuntimeError` for one and leaves its server. Up to v2.7.2 it changed the server, and the change was not valid in the other workers (see "Not changed by this release" of the `Nginx::Upstream#server=` entry in [the v2.7.2 release notes](../releases/v2.7.2.md)).
+The servers of the upstream block that are not `backup` must have one address in all: `Nginx::Upstream.new` raises `RuntimeError` for more, for example for two `server` lines, or for one whose host name nginx resolved to two addresses. `backup` servers are not counted, and the method does not change them. An upstream with a `zone` is not supported: since v2.7.3 the method raises `RuntimeError` for one and leaves its server. Up to v2.7.2 it changed the server, and the change was not valid in the other workers (see "Not changed by this release" of the `Nginx::Upstream#server=` entry in [the v2.7.2 release notes](../releases/v2.7.2.md)).
+
+The request that calls the method goes to this server when it uses the upstream, also when another request sets another server for the same upstream (since v2.8.3; up to v2.8.2 it went to the server that the worker had set last, not always to its own). A subrequest that sets no server goes to the one of the request that sent it, whatever the other subrequests set. When only subrequests set one, the request and its other subrequests go to the one set last among them.
+
+The server is also that of the later requests of the worker that use the upstream and set none, until the worker exits or the configuration is reloaded; each worker keeps its own. A handler that chooses the server by the request (by its host or its user, for example) therefore sets one for every request, not only for some of them. A connection to an upstream server that nginx keeps (`keepalive`, `mruby_upstream_keepalive`) is used again only for the server that it leads to.
+
+The servers that the requests set share the parameters and the counts of the `server` line that they replace. In an upstream with a `backup` server, once the attempts to reach the server that one request set have failed `max_fails` times (1 by default), the requests that set another server also go to the backup server, until `fail_timeout` has passed (10 seconds by default). `max_conns` limits the connections to all of them together.
 
 The string is an IP address and a port: an IPv4 address is four decimal numbers, an IPv6 address goes in brackets, and `unix:` with a path names a UNIX-domain socket. The port is 80 when the string has none. A host name is not resolved, because the worker would serve no other client while it waited; give an IP address. An IPv4 address in a form that only a resolver reads, such as `127.1`, and `255.255.255.255` count as host names here. The method raises `TypeError` when the argument is not a String (since v2.7.3), `ArgumentError` when the string is empty or 256 bytes or longer, when it holds a NUL byte (since v2.7.3), and when it is a host name or anything else that nginx cannot read as an address (since v3.0.0 for these two; see the entries of the v3.0.0 release notes on [a host name](../releases/v3.0.0.md#nginxupstreamserver-raises-argumenterror-for-a-host-name-instead-of-resolving-it-680) and on [the other strings](../releases/v3.0.0.md#nginxupstreamserver-and-nginxstreamconnectionupstream_server-raise-argumenterror-for-a-string-that-cannot-be-a-server-680)), and `RuntimeError` when nginx fails while it reads the string; the server stays as it was then.
 
@@ -2293,8 +2589,12 @@ them apart.
 
 The JSON-RPC request of the current HTTP request. The location needs
 [`mruby_enable_read_request_body on`](../directives/README.md#mruby_enable_read_request_body):
-the values come from [Nginx::Request#body_json](#nginxrequestbody_jsonpath---object),
-without a Ruby String of the whole body.
+the values come from [Nginx::Request#body_json](#nginxrequestbody_jsonpath---object)
+with `reject_case_variants: true`, without a Ruby String of the whole body. A
+body that has a name that the parts read (`method`, `params`, the `name` of a
+`tools/call` and the others below) twice, or also in a form that a service could
+take for it, in another case (`"Name"`) or with a NUL after it
+(`"name\u0000"`), is refused, as the service behind may take one for the other.
 
 ### Nginx::MCP::Request.current -> request
 
@@ -2302,8 +2602,9 @@ Returns the request, read at the first call and kept in
 [Nginx::Request#store](#nginxrequeststore---hash), so that every handler of
 the HTTP request, after an internal redirect too, gets the same object. A
 body that is not JSON, or that is not a JSON-RPC request (no `"jsonrpc":
-"2.0"`, a `method` that is not a String, an `id` that is not a String or an
-Integer), is answered by `#check`. A location that does not read the body
+"2.0"`, a `method` that is not a String, or that differs only in such a form
+from a method that the parts check, for example `Tools/Call`, an `id` that is
+not an Integer or a String of up to 1024 bytes), is answered by `#check`. A location that does not read the body
 raises a `RuntimeError`, as `body_json` does.
 
 ### Nginx::MCP::Request#id, #rpc_method, #name, #protocol_version, #client_name, #client_version, #cursor
@@ -2333,12 +2634,16 @@ call.
 ### Nginx::MCP::Request#check(versions = ["2026-07-28"]) -> true or false
 
 Checks the request against the protocol versions of the Array `versions`,
-and returns `true`, or answers it with 400 and returns `false`:
+and returns `true`, or answers it with 400, or the status that the table
+names, and returns `false`:
 
 | What | Error |
 |---|---|
-| A body that is not JSON | -32700, without an `id` |
-| A body that is not a JSON-RPC request | -32600 |
+| Another HTTP method than POST, with which MCP sends every JSON-RPC message | 405, -32600 (`Invalid Request: an MCP request is a POST`), with `Allow: POST` |
+| A `Content-Type` other than `application/json`, with another `charset` than `utf-8`, or given twice; a request without the header passes | 415, -32600 (`Invalid Request: the body must be application/json in UTF-8`) |
+| A `Content-Encoding` other than `identity` | 415, -32600 (`Invalid Request: the body must have no Content-Encoding`), with `Accept-Encoding: identity` |
+| A body that is not JSON, or that has a name that the parts read twice, or also in another case or with a NUL after it (`"name"` and `"Name"` or `"name\u0000"`) | -32700, without an `id` |
+| A body that is not a JSON-RPC request, or whose `method` differs only in case, or in what follows a NUL, from one that the parts check | -32600 |
 | A header `MCP-Protocol-Version` that differs from the protocol version in the body | -32020 |
 | A protocol version that `versions` does not hold | -32022, with `data` `{"supported": versions, "requested": the version}` |
 | For revision 2026-07-28 and later: the header `MCP-Protocol-Version`, `Mcp-Method`, or for `tools/call`, `resources/read` and `prompts/get` `Mcp-Name`, missing, given twice, or different from the body | -32020; the message names the header |
@@ -2371,8 +2676,12 @@ through an argument or a header, and returns `true`; otherwise it answers
 the path of a value under `params` of the JSON-RPC body, an Array (for
 example `["arguments", "tenant"]`). A source that the request does not have
 passes; a header given twice, an invalid Base64 form, a value that is not a
-String, and a body whose value at the path cannot be read are refused. It
-raises `ArgumentError` for a source of another class.
+String, and a body whose value at the path cannot be read, or that has a name
+of the path in another case (`Tenant` for `tenant`) or with a NUL after it, are
+refused. The query of the URL is no source, and it goes on to the service unless
+the location drops it
+([Authorize MCP tools per tenant](../guides/mcp-tool-authorization.md#what-to-keep-in-mind)).
+It raises `ArgumentError` for a source of another class.
 
 ```ruby
 mcp.check_tenant(tenant, ["arguments", "tenant"], "Mcp-Param-Tenant")
@@ -2404,9 +2713,16 @@ validated token) to the count of its window. Up to `limit`, it returns
 - the error -31001 with the message `Rate limit exceeded` and `data`
   `{"limit": LIMIT, "window": WINDOW, "retryAfter": SECONDS}`.
 
+The client chooses the names that it calls, also those of tools that the
+service does not have. In one window, the first 100 names of tools and
+methods of a principal have a count each, and the names after them share one
+count, with the same `limit`.
+
 The count of a window is an entry of the dictionary that expires with the
-window. Declare the zone without `evict` and with room for one count per
-principal and tool, so that no count goes away before its window ends.
+window, and takes 256 bytes of the zone. Declare the zone without `evict`, so
+that no count goes away before its window ends, and with room for the counts
+of every principal of a window: one per tool or method that it calls and one
+more, at most 102, which is up to 26 KiB for each principal.
 When the zone has no room
 ([Nginx::SharedDict::FullError](#nginxshareddictfullerror-class)), the
 method logs it at the level `error` and answers 503 with `Retry-After` and
@@ -2422,7 +2738,10 @@ and the same arguments more than `threshold` times in a window of `window`
 seconds, counted in the shared dictionary named `dict`. The count is kept
 under the SHA-256 of the principal, the name of the tool and the arguments
 as JSON with the keys of every object sorted, so that arguments that differ
-only in the order of their keys are the same call. It raises
+only in the order of their keys are the same call. Arguments that hold more
+than 1000 values, at any depth, are compared in the order in which the client
+wrote them: a sort of the names of a large body would keep the worker from
+its other requests. It raises
 `ArgumentError` for a `threshold` or a `window` below 1.
 
 ### Nginx::MCP::Repeat#check(principal, request) -> true or false
@@ -2430,7 +2749,9 @@ only in the order of their keys are the same call. It raises
 Counts a `tools/call` and returns `true` up to `threshold`; above it, it
 answers 429 with `Retry-After` and the error -31002 (`The call repeats an
 earlier call with the same arguments`, `data` `{"retryAfter": SECONDS}`), and
-returns `false`. Another request passes uncounted. The keys come from the
+returns `false`. Arguments with a repeated name in an object, or with a
+number that a Float cannot hold, are answered with 400 and -32700. Another
+request passes uncounted. The keys come from the
 arguments, so use a zone of its own with `evict`. When that zone has no
 room, the method logs it at the level `error` and returns `true`: the
 detection is a heuristic, and a zone filled with the keys of some callers
@@ -2464,13 +2785,17 @@ When the cache does not answer, the method prepares the body reader of the
 location ([Nginx::MCP.read_response](#nginxmcpread_response)) to keep the
 answer of the service. It keeps an answer with the status 200 whose result
 is complete (`resultType` `"complete"`), whose `ttlMs` is above 0, and whose
-`cacheScope` is `"public"`, for every request of the same server name and
-port, path (the MCP endpoint), method, protocol version and `cursor`, or
+`cacheScope` is `"public"`, for every request of the same server name
+(`$server_name`) and port, host (`$host`), path and query (the MCP endpoint),
+method, protocol version and `cursor`, or
 `"private"`, for the requests with the same `token` as well, under a
 SHA-256 of it; an answer without `cacheScope`, or
 with `"private"` for a request without a token, is not kept. A request
-that retries with `inputResponses` or `requestState`, and one without an
-`id`, neither gets nor fills the cache.
+that retries with `inputResponses` or `requestState`, one without an `id`, and
+one whose `cursor` is not a String neither gets nor fills the cache. When the
+service answers by another header of the request, or by another value of its
+body, such as the capabilities or the name of the client in `params._meta`, put
+that value into the `namespace`.
 
 In a location that also pins `tools/list`, call `#serve` after
 [Nginx::MCP::Pin#check](#nginxmcppincheckrequest---true-or-false). A
@@ -2483,7 +2808,8 @@ reaches the pinning.
 
 The entry of an answer expires after its `ttlMs`, at most a year. `Nginx::SharedDict::FullError`
 of a full zone is written to the error log at the level `warn`, and the
-answer is not kept.
+answer is not kept. An answer from the cache has the members of the result in the
+order of the service, after `ttlMs`.
 
 ## Nginx::MCP::Policy
 
@@ -2529,24 +2855,42 @@ whose definition the backend changes after the tools were approved is not
 called. For each tool in an answer of `tools/list`, the body reader
 ([Nginx::MCP.read_response](#nginxmcpread_response)) computes a SHA-256 of
 its `name`, `title`, `description`, `icons`, `inputSchema`, `outputSchema`
-and `annotations`, as JSON with the keys of every object sorted, and keeps
+and `annotations`, and of any member whose name differs from one of these
+only in case or in what follows a NUL, as JSON with the keys of every object sorted, and keeps
 it in a shared dictionary with the `x-mcp-header` marks of its
 `inputSchema`. A tool seen for the first time is recorded; a tool whose
-digest differs from its record is marked as stopped, and the reader logs it
-at the level `warn`. The answer itself goes on unchanged.
+digest differs from its record, or whose definition cannot be read any more,
+is marked as stopped, and the reader logs it at the level `warn`. A tool
+with a name of more than 1024 bytes gets no record, and its calls are
+refused as those of a tool that the backend does not list. The answer goes on
+unchanged, once the pinning has read it to its end and compared its
+definitions; the client gets nothing of it before that.
 
-### Nginx::MCP::Pin.new(dict, backend, scope = "") -> pin
+### Nginx::MCP::Pin.new(dict, backend, scope = "", max_size = 262144) -> pin
 
 The pinning in the shared dictionary named `dict` for the backend named
 `backend`, a non-empty String that the operator chooses (for example the
 tenant whose server it is). `scope` separates the sets of tools of one
 backend when it gives different sets to different profiles or tenants: tool
 names are unique only within one server, and the set may change with the
-authorization of the request. It raises `ArgumentError` for an empty or
-non-String `backend`.
+authorization of the request. `max_size` is the most bytes of the zone that
+the records of the backend, with this `scope`, may take. A record takes 256
+bytes for a tool with a name of up to about 50 characters, so the default of
+256 KiB is about 1,000 tools. It raises `ArgumentError` for an empty or
+non-String `backend` and for a `max_size` that is not an Integer of 1 or
+more.
 
-Declare the zone without `evict` and with room for every tool, so that no
-record goes away while nginx runs
+A tool for whose record `max_size`, or the zone, has no room gets none: its
+calls are refused as those of a tool that the backend does not list, and the
+number of these tools goes to the error log at the level `error`. The tools
+that have a record are still compared, and a backend that fills its
+`max_size` leaves the room of the others. Workers that read the same new tool at
+the same moment each count its record, until nginx is restarted, so leave some
+room above the size of the records.
+
+Declare the zone without `evict`, so that no record goes away while nginx
+runs, and with room for the `max_size` of every backend, and a few KiB
+more
 ([mruby_shared_dict](../directives/README.md#mruby_shared_dict)). A
 restart of nginx empties the records; a reload keeps a zone of the same
 name and size.
@@ -2555,7 +2899,8 @@ name and size.
 
 In an access handler, after the checks of the request and of the policy.
 For a `tools/list`, it prepares the body reader to pin the tools of the
-answer, and returns `true`. For a `tools/call`, it returns `true` when the
+answer, has nginx hold the answer back for it, and returns `true`; it refuses
+one whose own values could make the answer unreadable (below). For a `tools/call`, it returns `true` when the
 tool is pinned and the headers `Mcp-Param-*` agree with its marks, or
 answers and returns `false`:
 
@@ -2563,12 +2908,32 @@ answers and returns `false`:
 |---|---|
 | The backend is marked as unread | 403, -31007 (`The answer of tools/list of the backend could not be read`) |
 | The definition of the tool changed | 403, -31007 (`The definition of the tool changed`) |
-| The definition of the tool has an `x-mcp-header` mark that is not valid | 403, -31007 (`The definition of the tool is not valid`) |
+| The definition of the tool has an `x-mcp-header` mark that is not valid, or could not be read when the tool was first seen (a number that a Float cannot hold, or a nesting that is too deep) | 403, -31007 (`The definition of the tool is not valid`) |
 | The tool is not in an answer of the backend that the pinning has read from its first page to its last | 403, -31007 (`The backend does not list the tool`) |
 | No answer of `tools/list` of the backend has been read from its first page to its last since the records were emptied | 400, -32020 (`Header mismatch: the gateway has no definition of the tool; call tools/list`) |
-| A header `Mcp-Param-NAME` of a mark of the tool is missing while the arguments have a value at its property, is given without such a value, is given twice, or does not match the value | 400, -32020; the message names the header |
+| A header `Mcp-Param-NAME` of a mark of the tool is missing while the arguments have a value at its property, is given without such a value, is given twice, or does not match the value (an Integer digit by digit, as said below), or the arguments have the name of the property twice or also in another case | 400, -32020; the message names the header |
 
-Another request passes. On -32020, MCP 2026-07-28 asks a client to call
+Another request passes. Its answer goes on as it comes, up to a list of tools
+in it ([below](#what-reaches-the-client)).
+
+The answer of a `tools/list` has values of its
+request: the `id`, the `progressToken` in each notification of progress, and
+others in the text of an error. An answer that the reader cannot read stops
+the calls of every client, so a `tools/list` goes on without the headers
+`Range` and `If-Range`, with which a client asks for a part of the answer, and
+without `Accept-Charset`, and these requests are answered here:
+
+| What | Answer |
+|---|---|
+| A `tools/list` without an `id`, or whose `cursor` is not a String | 400, -32600 (`Invalid Request: a tools/list needs an id`, `Invalid Request: the cursor is not a String`) |
+| A `progressToken` that is not an Integer or a String of up to 1024 bytes | 400, -32600 |
+| A body of more than 32 KiB | 413, -32600 (`Invalid Request: the body of a tools/list has up to 32768 bytes`) |
+
+An error of the backend can have the whole body of the request in its text, in
+which JSON takes up to 6 bytes for one: with a `max_size` of the reader of
+`256k` or more, that error can be read.
+
+On -32020, MCP 2026-07-28 asks a client to call
 `tools/list` again and retry, and the answer of that `tools/list` records
 the tools: this is how the records come back after a restart. Once an
 answer has been read from its first page (a `tools/list` without a
@@ -2586,27 +2951,104 @@ when it is a token of RFC 9110, differs from the other marks of the tool
 also when the case is ignored, and is on a property of the type
 `integer`, `string` or `boolean`, also with `null` (`["string", "null"]`),
 or on a property without `type`; the pinning finds the marks through
-`properties` only. A client excludes a tool with a mark that is not valid,
+`properties` only, and takes a mark more than 30 properties deep, and those
+of a tool with more than 64, or with marks on the properties of more than 8
+objects, for marks that are not valid. A client excludes a tool with a mark that is not valid,
 so the pinning records such a tool as not valid, logs it at the level
 `warn`, and refuses its calls.
 
 A value of a mark compares as the specification gives it: a String as it
 is, an Integer in decimal, `true` and `false` in lower case, after the
-Base64 form `=?base64?...?=` is decoded. The headers `Mcp-Param-*` of a
-request of an earlier revision than 2026-07-28 are not checked.
+Base64 form `=?base64?...?=` is decoded. For an Integer, the header has the
+digits of the value, all of them also for a number that a Float cannot hold, and
+may have a fraction of zeros after them: `42`, `42.0` and `42.000` match 42, and
+`-0.0` matches 0. `41.99999999999999999999`, `42.0.1`, `042` and `42.` do not
+match 42. The headers `Mcp-Param-*` of a request of an earlier revision than
+2026-07-28 are not checked.
 
 The body reader changes the records only for an answer of the backend with
-the status 200 to a `tools/list` that `#check` prepared. When its JSON-RPC
-response has `result.tools`, the tools are pinned, and the mark "unread" of
-the backend goes away. When the answer cannot be read (larger than the
-`max_size` of the reader, compressed, or not JSON), or a record cannot be
-written because the zone is full, the backend is marked as unread and the
-reason goes to the error log at the level `error`: correct the
-configuration (`max_size=`, `proxy_set_header Accept-Encoding "";`, the
-size of the zone). Any other answer (a refusal of the parts, a 502 of
-nginx, a JSON-RPC error of the backend, an SSE stream without the response)
-changes nothing, so that a malformed request of one client cannot stop the
-calls of another.
+a status of success (2xx) to a `tools/list` that `#check` prepared. It
+compares every tool in that answer. In an SSE stream
+these are the tools of each event that has a `result`, whatever the name of
+the event and the `id` of the response, as clients differ there.
+
+#### What reaches the client
+
+In a location with the body reader, a client gets no list of tools of the
+backend that the pinning has not read. This holds for the answers of an upstream
+(`proxy_pass`); an answer that a handler writes itself goes on.
+
+- nginx holds the header and the body of an answer with a status of success to a
+  `tools/list` back, up to the `max_size` of the reader, until the answer has
+  ended and the pinning has read it, also when it comes from `proxy_cache`. The
+  answer then goes on unchanged, with a definition that changed as well: the
+  calls of that tool are refused.
+- The client gets 502, and nothing of the answer, when the answer is one that
+  the pinning cannot read (below), is larger than the `max_size`, breaks off, or
+  is in a stream that the backend does not end before `proxy_read_timeout`. It
+  also gets 502 for a stream that has neither a response with the `id` of the
+  request nor a list of tools. An answer that breaks off, and such a stream,
+  change no record. `error_page 502` can answer the
+  request, as with [Nginx::MCP.unavailable](#nginxmcpunavailablestatus--nil-retry_after--5---false).
+- When the client leaves before the answer has ended, it has got nothing of it,
+  and the records stay as they are.
+- The answer of another request, such as a `tools/call`, goes on as it comes,
+  without a wait. nginx looks in its JSON, or in the events of its stream, for a
+  message whose `result` has the member `tools`, as some clients take a response
+  from any answer by its `id`. The response ends before that member, as one that
+  breaks off, and the error log says so at the level `error`. It ends in the
+  same way at a message that is not JSON, at a NUL outside the strings of a
+  text, which JSON in UTF-16 or UTF-32 has, and at a line of a stream that clients
+  read in more than one way (the last two points of the list below). `tools`
+  deeper in a result, such as in `structuredContent`, is no list of tools for a
+  client. An answer that nginx
+  cannot search gets 502: one with a `Content-Encoding` (set `proxy_set_header
+  Accept-Encoding "";`), or with another charset than those below.
+- An answer to any request gets 502 when its status is 1xx (100 to 199), or when
+  nginx finds no status line at its start and takes it for one of HTTP/0.9. nginx
+  would send the bytes of both on, and a client would find a response in them that
+  the gateway has not read. The status 103 (Early Hints) is none of these: nginx
+  reads the answer that comes after it.
+- A redirect (3xx) to any other place than a path of this server gets 502: a
+  client that follows it would get its next answer from elsewhere. nginx makes
+  a path of a URL of the backend in `proxy_pass`
+  ([proxy_redirect](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_redirect)).
+
+After an answer with `result.tools` that was read whole, the mark "unread"
+of the backend goes away. When the reader cannot read an answer that can have
+definitions, the client gets 502, the backend is marked as unread, and the reason
+goes to the error log at the level `error`:
+
+- it is larger than the `max_size` of the reader, or compressed: correct the
+  configuration (`max_size=`, `proxy_set_header Accept-Encoding "";`);
+- it is not JSON, or, in a stream, an event is not, or it is a JSON array, or
+  JSON with the type `text/event-stream`;
+- it has `result.tools`, and a repeated name, a lone surrogate escape, a number
+  of more than 1024 bytes, in a stream a number that a Float cannot hold, or a
+  nesting of more than 100 arrays and objects;
+- it has `result`, `tools` or the `name` of a tool in another case, or with a NUL
+  after it;
+- its `Content-Type` names another charset than `utf-8`, `us-ascii`,
+  `iso-8859-1` and `windows-1252`;
+- `tools` is no array, or a tool has no `name`;
+- a line of a stream has VT, FF, FS, GS, RS, NEL, U+2028 or U+2029 outside the
+  data of a message: some clients end a line there, and could find a
+  definition after it;
+- a stream has a line that clients read in more than one way: one that ends with
+  a CR alone, one with another field than `data`, `event`, `id` and `retry`, also
+  after a second byte order mark, or data in several lines right after a byte
+  order mark. A server ends each line with LF or CR LF. A
+  comment (a line that starts with `:`), and one byte order mark at the start of
+  the stream, are read as the HTML Standard says.
+
+Any other answer (a refusal of the parts, a 502 of nginx, another status than
+2xx, a JSON-RPC error of the backend, a result without `tools`, an empty
+body, a page of HTML with the type `text/html`, and a stream without an event
+that has a `result`) has no definition
+for a client and changes nothing, so that a malformed request of one client
+cannot stop the calls of another. This holds for valid JSON with a value that
+the reader cannot read as well, such as an error that repeats a lone surrogate
+escape of the request; the result in the log is then `unread`.
 
 ## Module Methods
 
@@ -2648,13 +3090,20 @@ The code of a body reader of the location that relays the service
 ([mruby_output_body_reader_code](../directives/README.md#mruby_output_body_reader-and-mruby_output_body_reader_code)
 `'Nginx::MCP.read_response'`). For an answer of the service to a request
 that `Nginx::MCP::Request.current` has read, it reads the JSON-RPC response,
-in a JSON body or in an SSE stream (the first event whose `data:` lines hold
-a response with the `id` of the request), records the code of its error, or
+in a JSON body or in an SSE stream (the first event whose `data` lines hold
+a response with the `id` of the request; the stream is read as the HTML
+Standard says, with a byte order mark and with the line ends CR LF, LF and
+CR), records the code of its error, or
 `ok`, for `log_variables`, pins the tools of an answer of `tools/list` that
-`Pin#check` prepared, and keeps the answer that `Cache#serve` prepared; in
-a location that pins, only an answer that the pinning has read. A body
+`Pin#check` prepared, which goes on to the client after that, and keeps the
+answer that `Cache#serve` prepared; in
+a location that pins, only an answer that the pinning has read. A body reader
+with code of its own calls this method for each response: without it, an answer
+that `Pin#check` prepared does not go on, and the client gets 502. A body
 larger than the `max_size` of the reader, compressed, or without such a
-response records `unread`. A JSON body is read where nginx keeps it,
+response records `unread` and is not kept, and so does a response that the
+reader cannot read, for example with a repeated name, a lone surrogate escape
+or, in a stream, a number that a Float cannot hold. A JSON body is read where nginx keeps it,
 without a Ruby String of the whole body; an SSE stream is parsed in Ruby. The answers that the parts wrote
 themselves are not read.
 
@@ -2689,7 +3138,8 @@ the service is taken down).
 Answers the request with `status` and a JSON-RPC error, for a refusal that the
 other methods do not have. `code` is an Integer, `message` a String, `data` a
 value that goes into the error as JSON, and `headers` a Hash from the name of a
-response header to its value. The error has the `id` of the request that
+response header to its value, or to an Array of the values of several headers of
+that name. The error has the `id` of the request that
 `Nginx::MCP::Request.current` has read. Use a code of your own outside the
 range from -32768 to -32000, or one of the constants of `Nginx::MCP`.
 
@@ -2771,7 +3221,10 @@ code rescues ends the request with 500, so a script that forgets the
 `rescue` refuses the request. Make the objects once, in `mruby_init` or
 `mruby_init_worker` (`mruby_stream_init` or `mruby_stream_init_worker` in
 the stream module), and call only `verify` in a handler: `nginx -t` then
-shows a mistake in the rules or the keys, and no request parses a key.
+shows a mistake in the rules or the keys, and no request parses a key. All
+servers of the `http` block share the global variables and the constants: give
+the rules of each server a name of their own, or keep them in a Hash with a key
+for each server, as the samples of the guides do.
 
 The module creates no signature. It has no HMAC algorithm (`HS256`), no
 `none` and no encrypted token (JWE).
@@ -2878,7 +3331,11 @@ http {
         location = /_jwks {
             internal;
             proxy_pass https://auth.example.com/jwks.json;
+            # instead of a proxy_set_header of http or server, such as Host $host, which
+            # is a name of this server
+            proxy_set_header Host $proxy_host;
             proxy_ssl_server_name on;
+            proxy_ssl_name $proxy_host;
             proxy_ssl_verify on;
             proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
             proxy_connect_timeout 2s;
@@ -2888,17 +3345,22 @@ http {
             proxy_ignore_client_abort on;
             proxy_cache issuer_keys_cache;
             proxy_cache_valid 200 10s;
-            proxy_cache_key $proxy_host$uri;
+            # with the URL of proxy_pass: $uri is the name of this location, so two
+            # issuers on one host would share a response without it
+            proxy_cache_key "$proxy_host$uri https://auth.example.com/jwks.json";
             proxy_cache_use_stale off;
             proxy_buffering on;
             aio off;
-            proxy_ignore_headers X-Accel-Expires X-Accel-Buffering Cache-Control Expires Set-Cookie Vary;
+            # with X-Accel-Redirect, the issuer could answer from a location of this
+            # server, an internal one too, and without its allow, deny and access
+            # handlers
+            proxy_ignore_headers X-Accel-Redirect X-Accel-Expires X-Accel-Buffering Cache-Control Expires Set-Cookie Vary;
         }
     }
 }
 ```
 
-### Nginx::Signature::RemoteKeys.new(location, dict, max_age: 600, retry_after: 30, stale: 86400, wait: 2000) -> remote_keys
+### Nginx::Signature::RemoteKeys.new(location, dict, max_age: 600, retry_after: 30, stale: 86400, wait: 2000, max_waiting: 64) -> remote_keys
 
 | Argument | Type | What it does |
 |---|---|---|
@@ -2908,6 +3370,7 @@ http {
 | `retry_after:` | Integer, seconds | The time after a fetch, good or not, in which there is no other |
 | `stale:` | Integer, seconds | How long after `max_age` the set stays in use while no new one can be fetched |
 | `wait:` | Integer, milliseconds | How long a request that has no key for its token waits for the fetch of another request |
+| `max_waiting:` | Integer | How many requests of all workers wait for one fetch. The next ones go on at once with what is there |
 
 Raises `KeyError` when no `mruby_shared_dict` has the name, `ArgumentError`
 for another argument that is not of its type or range, and `RuntimeError` in
@@ -2941,14 +3404,24 @@ token of a key that the issuer has just begun to use can get `Unverified` for
 up to `retry_after` when the set was fetched right before. The workers share
 the set and the fetches in the dictionary, which a reload of nginx keeps.
 
-The number of requests that wait has no limit of its own. `limit_req` or
-`limit_conn` bounds it. A request with two signatures can wait twice.
+At most `max_waiting` requests wait for one fetch, so tokens with made-up ids that
+arrive during it do not make nginx hold a request for each of them. A request
+above this number goes on as one whose `wait` is over: without a set, `verify`
+raises `Unavailable`, and for an id that no key has, `Unverified`. This also holds
+for a token of a key that the issuer has just added, until the fetch has ended. A
+request with two signatures can wait twice, and then counts twice. `limit_req`
+and `limit_conn` bound the requests that wait only where nginx runs them before
+the handler that calls `verify`: before an access or a content handler, and not
+before a rewrite handler.
 
-**When a fetch fails.** A status other than 200 and a response without a key
-that `Keys.load` would take leave the set of before in use, until it is
-`max_age` and `stale` old. The error log has a line with the location and the
-reason, for example
+**When a fetch fails.** A status other than 200, a response without a key that
+`Keys.load` would take and a response of another location leave the set of before
+in use, until it is `max_age` and `stale` old. The error log has a line with the
+location and the reason, for example
 `Nginx::Signature::RemoteKeys: no new keys from /_jwks: the status is 502`.
+nginx goes to another location for `X-Accel-Redirect` in the response, and for a
+`try_files` or a `rewrite` of the location. The response of that location is not
+used, whatever it is, and the line says that it `came from another location`.
 The response of a fetch that took so long that a later one has already brought
 a set is not used, and the log says so at the level `warn`.
 
@@ -2989,14 +3462,24 @@ as it goes on. The keys of before then stay in use until they are `max_age` and
 must not be accepted for so long, do not accept HTTP/3 in the servers whose
 handlers call `verify`, or give a smaller `stale:`.
 
-**The location.** The request to the issuer has no header and no body of the
-client. Write these directives as above, also those with the default value: a
-location takes over what `http` and `server` set, for example
-`proxy_buffering off` for streams.
+**The location.** With the directives above, the issuer gets nothing of the
+client's request, neither a header nor the body nor its `Host`. Write all of them,
+also those with the default value: a location takes over what `http` and `server`
+set, for example `proxy_set_header Host $host`, or `proxy_buffering off` for
+streams.
 
 - `proxy_ssl_verify on`, `proxy_ssl_trusted_certificate` and
   `proxy_ssl_server_name on`: whoever can answer in the name of the issuer
   chooses the keys, and nginx does not check the certificate by default.
+- `proxy_set_header Host $proxy_host` and `proxy_ssl_name $proxy_host`: the name
+  in `proxy_pass`. A location without a `proxy_set_header` takes over those of
+  `http` and `server`, and `$host` is a name of this server there, not one of the
+  issuer. The issuer could answer such a name with an error, and then no request
+  gets keys, or with the keys of another customer, which `verify` would use for
+  every request. `proxy_ssl_verify` does not show it, because nginx checks the
+  certificate for the name in `proxy_pass`. With one `proxy_set_header` in the
+  location, it takes over none, so the issuer does not get a credential that the
+  server sends to its own services either.
 - `subrequest_output_buffer_size 64k`: the default is one memory page, 4k or
   8k. A larger response ends the request that fetches it without an answer,
   and the error log says `too big subrequest response`. The set of before
@@ -3009,15 +3492,26 @@ location takes over what `http` and `server` set, for example
   seconds after which another request may fetch. With a `retry_after:` below 11,
   a fetch can get the same response again. nginx makes the directory of
   `proxy_cache_path`, but not the one above it.
-- `proxy_cache_key $proxy_host$uri`: a key with a variable of the client's
-  request, such as `$request_uri`, gives each URL a response of its own.
+- `proxy_cache_key` with the URL of `proxy_pass`: `$uri` is the name of the
+  location and not the path at the issuer. Without the URL, two servers whose
+  locations have the same name share one response when their issuers are on one
+  host, such as two realms of an authorization server, also when each has a
+  dictionary of its own: a server then refuses the tokens of its issuer and
+  accepts those that the other issuer signs in its name. The same happens to two
+  issuers behind one `upstream` when the key does not have their hosts (below). A
+  key with a variable of the client's request, such as `$request_uri`, gives each
+  URL a response of its own.
 - `proxy_cache_use_stale off`: otherwise nginx can answer with an old response
   when the issuer fails. It would count as a new set, and `stale:` would not end
   its use.
 - `proxy_buffering on` and `aio off`: without buffering, nginx caches nothing,
   and with `aio threads` a request waits for the cache and can be canceled
   meanwhile.
-- `proxy_ignore_headers`: with `X-Accel-Expires`, `Cache-Control` or
+- `proxy_ignore_headers`: with `X-Accel-Redirect`, whoever answers for the issuer
+  or the agent could send nginx to a location of this server, also an `internal`
+  one. For a subrequest, nginx runs no `allow`, no `deny`, no `auth_basic` and no
+  access handler there. `RemoteKeys` does not use the response, but the request to
+  that location has run. With `X-Accel-Expires`, `Cache-Control` or
   `Expires`, the issuer would choose the time, and with `X-Accel-Buffering` it
   could turn the buffering off. nginx does not cache a response with
   `Set-Cookie`, which a load balancer may add, or with `Vary: *`.
@@ -3031,12 +3525,16 @@ nginx resolves the name in `proxy_pass` when it starts and when it reloads its
 configuration, and not again. When the addresses of the issuer change, reload
 nginx, or name an `upstream` whose `server` has the parameter
 [`resolve`](https://nginx.org/en/docs/http/ngx_http_upstream_module.html#resolve),
-which also needs a `zone` and a `resolver`. Name the `upstream` after the host of
-the issuer: nginx verifies the certificate for the name in `proxy_pass` and sends
-it as `Host`, unless `proxy_ssl_name` and `proxy_set_header Host` say otherwise.
-When you change the URL of the location, give the location another name as well:
-the dictionary and the cache have the set of the earlier URL under the name of
-the location. A reload keeps both, and a restart keeps the cache.
+which also needs a `zone` and a `resolver`. `$proxy_host` is then the name of the
+`upstream`: name it after the host of the issuer, or write that host in the place
+of each `$proxy_host` of the location, in `proxy_ssl_name`,
+`proxy_set_header Host` and `proxy_cache_key`. Two issuers behind one `upstream`
+that tells them apart by the host can have the same URL, and would share one
+response without their hosts in the key.
+
+When you change the URL in `proxy_pass`, change it in `proxy_cache_key` too, and
+give the location another name: the dictionary has the set of the earlier URL
+under the name of the location, and a reload keeps it.
 
 **Where `verify` can fetch.** The phase handlers can. An mruby_set handler,
 the log handlers, the filters, the handler of the TLS handshake and a block
@@ -3545,6 +4043,8 @@ Nginx::Async.sleep 3000    # Sleep 3000 millisec
 
 Sends a sub request in non-blocking way, waits for its end, and returns its response, an `Nginx::Async::HTTP::Response` with the same status, headers and body as `Nginx::Async::HTTP.last_response` (since v3.0.0; v2 returns `nil`). The location must be a String; a non-String raises `TypeError`. Without the options `method:`, `body:` and `headers:`, the subrequest is a GET with the client's request headers that carries no request body and no Content-Length, whatever the client sent, so an upstream that the subrequest's location proxies to receives neither (since v3.0.0). With one of them, it is the request that the call states; see [the options](#the-options-of-sub_request) below.
 A query given as a String that contains a CR, an LF or a NUL raises `ArgumentError` (since v3.0.0); a query given as a Hash is URL-encoded.
+A location that contains a NUL raises `ArgumentError` (since v3.0.0), and no subrequest is made.
+Check a value of the client before it becomes a part of the location: see [Paths built from a value of the client](#paths-built-from-a-value-of-the-client).
 It's supported in the post_read, server rewrite, rewrite, access and content handlers. In an `mruby_set*` handler it raises a `RuntimeError`, because nginx does not wait for a subrequest there: call it in a rewrite or access handler and set the variable with [Nginx::Var#set](#nginxvarsetname-value) (since v3.0.0; on v2 the request went on without waiting for the variable).
 nginx applies `limit_conn` and `limit_req` after the rewrite phase and before the access phase, and once for a request together with its subrequests. How they bound a wait for a subrequest depends on the handler:
 
@@ -3553,6 +4053,7 @@ nginx applies `limit_conn` and `limit_req` after the rewrite phase and before th
 
 nginx does not run the access checks of the location in the subrequest, so do not take the location from client input (see [mruby_access_handler](../directives/README.md#mruby_access_handler-and-mruby_access_handler_code)).
 When the subrequest ends, nginx calls the handler again, which goes on with the code after the call, and the phase of the handler handles its result as for a handler that did not wait, as after [Nginx::Async#sleep](#nginxasyncsleepmsec); the code of the handler runs once.
+In a location to which the `mirror` directive sends a copy of a request, the copy ends when its handlers have ended, and nginx then answers the next request on the connection of the client (since v3.0.0-rc.5). nginx runs no post_read and no access handler for such a copy, as for any subrequest.
 A content handler can wait for it also after `Nginx::Async.sleep` (since v3.0.0; v2.7.3 raises a `RuntimeError` there, because nginx would not finish the request after the subrequest).
 Like `Nginx::Async.sleep`, it raises a `RuntimeError` in a log handler and in
 the output filters (since v2.7.1; v2.7.0 started the subrequest there).
@@ -3614,14 +4115,15 @@ Give a query parameter with one of these names as a String key or in a query Str
 
 A mistake raises before the subrequest starts, so that nothing is sent:
 
-- `ArgumentError` for a method outside the list, for a header name that is empty or not a token of [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#section-5.6.2), for a header value with a control character other than the horizontal tab (a CR, an LF and a NUL among them), for the headers `Content-Length` and `Transfer-Encoding`, which `body:` decides, for an option with another name, and for options that are not a Hash. The message names the header and never holds its value, which can be a credential.
+- `ArgumentError` for a method outside the list, for a header name that is empty or not a token of [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#section-5.6.2), for a header value with a control character other than the horizontal tab (a CR, an LF and a NUL among them), for the headers `Content-Length` and `Transfer-Encoding`, which `body:` decides, also with `_` for `-`, for a `Host` that nginx would refuse in a request (a value that is not one host, with or without a port, or more than one value), for an option with another name, and for options that are not a Hash. The message names the header and never holds its value, which can be a credential.
 - `TypeError` for a method or a body that is not a String, for headers that are not a Hash, and for a header name or value of another type than those of the table.
 
 A subrequest whose service cannot be reached or does not answer in time raises nothing: `status` is the status that nginx ended it with, for example 502 or 504, and the body is empty.
 
 The location of the subrequest is a location like any other, and its directives apply to the request, except its access checks (`allow`, `deny`, `auth_basic`, `mruby_access_handler` and the like):
 
-- `proxy_pass` sends the method, the headers and the body of the call. By default the proxy module sets `Host` to the name in `proxy_pass` and `Connection` itself, and leaves out `Keep-Alive`, `TE`, `Expect` and `Upgrade` (nginx 1.31.11 also `Proxy-Connection`, which nginx 1.30.9 sends): set another `Host` with `proxy_set_header Host`, not in `headers:`. `proxy_method`, `proxy_set_header`, `proxy_set_body`, `proxy_pass_request_headers off` and `proxy_pass_request_body off` replace or drop what the call gives.
+- `proxy_pass` sends the method, the headers and the body of the call. By default the proxy module sets `Host` to the name in `proxy_pass` and `Connection` itself, and leaves out `Keep-Alive`, `TE`, `Expect` and `Upgrade` (nginx 1.31.11 also `Proxy-Connection`, which nginx 1.30.9 sends): set another `Host` with `proxy_set_header Host`, not in `headers:`. A location without a `proxy_set_header` takes over those of the `server` and `http` blocks, such as `proxy_set_header Host $host`: write `proxy_set_header Host $proxy_host` in the location of another service. In a call without options, `$host` is the name in the client's request, so the client would choose the name that the service is asked for. `proxy_method`, `proxy_set_header`, `proxy_set_body`, `proxy_pass_request_headers off` and `proxy_pass_request_body off` replace or drop what the call gives.
+- nginx follows `X-Accel-Redirect` in the response of a service to another location of the same `server` block, also to an `internal` one, and runs no `allow`, no `deny`, no `auth_basic` and no access handler there for a subrequest: write `proxy_ignore_headers X-Accel-Redirect;` in the location of every service that is not meant to choose one. In a location with `fastcgi_pass`, `uwsgi_pass`, `scgi_pass` or `grpc_pass`, that directive has no effect: write `fastcgi_ignore_headers`, `uwsgi_ignore_headers`, `scgi_ignore_headers` or `grpc_ignore_headers` there. The other headers that `proxy_ignore_headers` takes change only how nginx delivers and caches the response.
 - `client_max_body_size` of that location (1m by default) applies to `body:`: a larger body ends the subrequest with 413.
 - `$request_method` is the method of the client's request in a subrequest as well, also in the parameters that `fastcgi_params`, `uwsgi_params` and `scgi_params` send. `Nginx::Request#method` in a handler of the location is that of the call.
 - nginx sends a `POST`, a `PATCH` or a `LOCK` that a server may have received to the next server of the `upstream` block only with `proxy_next_upstream ... non_idempotent`.
@@ -3629,12 +4131,22 @@ The location of the subrequest is a location like any other, and its directives 
 The subrequest of a call with options has variables of its own, so the call and the client's request do not change the variables of each other:
 
 - A variable that nginx computes from the headers or the body of a request (`$http_cookie`, `$http_host`, `$proxy_add_x_forwarded_for`, `$content_type`) comes from the call, also when the client's request or an earlier call used it before. The variables of the connection and of the request line, such as `$remote_addr` and `$request_uri`, are those of the client.
-- The address of the client is the exception, in an nginx with the realip module: the module writes it to the connection, which the subrequest shares with the client's request, not to a variable. When `set_real_ip_from` trusts the address of the connection in the location of the service, also inherited from the `server` or `http` block, and `headers:` has the header that `real_ip_header` names, the module takes the address from the call, unless it already took one from the client's request. The new address stays for the rest of the client's request: for the `allow` and `deny` that nginx checks after the call, and for its `$remote_addr`, unless something read that variable before the call. The access log can then still show the old address. To send that header, turn the module off in the location of the service: `real_ip_header X-Not-Sent` there, with the name of a header that no call sends.
-- A variable that the configuration or a script gives its value (`set`, `mruby_set`, `mruby_variable`, `map`, `auth_request_set`, a named capture) has the value that it has at the call, so the location can use what `Nginx::Var` assigned. This holds as well for a `map` of a header that the client's request used before the call: its value then comes from the client's header, and reaches the service when a directive of the location names the variable. The `set`, `if` and `mruby_set` directives of the `server` block itself run again for a subrequest, also for one without options, and replace the value: declare a variable that a script assigns with `mruby_variable`, not with a `set` in the `server` block. A variable that `set` declares under a name that begins like nginx's own families, such as `$http_NAME` or `$cookie_NAME`, does not keep its value: nginx computes it from the headers of the call.
+- The length of `body:` is in `$content_length`; `$http_content_length` is empty. Remove a `proxy_set_header` that passes either on as `Content-Length`, also one that the location takes over from the `server` or `http` block: nginx sends the right line itself.
+- `$host` is the host of the `Host` in `headers:`, in lower case and without the port, which `$request_port` has. In a call without a `Host`, it is the first name in `server_name` of the `server` block, as in a request without one, and empty when the block has no name. It does not come from the client's request. When the location needs the name there, pass it on: `headers: { "Host" => Nginx::Var.new.host }`.
+- The address of the client is the exception, in an nginx with the realip module: the module writes it to the connection, which the subrequest shares with the client's request, not to a variable. When `set_real_ip_from` trusts the address of the connection in the location of the service, also inherited from the `server` or `http` block, and `headers:` has the header that `real_ip_header` names, the module takes the address from the call, unless it already took one from the client's request. The new address stays for the rest of the client's request: for the `allow` and `deny` that nginx checks after the call, for its `$remote_addr`, also when something read that variable before the call, and for its access log. To send that header, turn the module off in the location of the service: `real_ip_header X-Not-Sent` there, with the name of a header that no call sends.
+- A variable that the configuration or a script gives its value (`set`, `mruby_set`, `mruby_variable`, `map`, `auth_request_set`, a named capture) has the value that it has at the call, so the location can use what `Nginx::Var` assigned. This holds as well for a `map` of a header or of `$host` that the client's request used before the call: its value then comes from the client's request, and reaches the service when a directive of the location names the variable. With `map $host $name`, for example, `proxy_set_header Host $name` can send the name in the client's request, which `proxy_set_header Host $host` does not. A value that uses the length of a request (`$content_length`, `$http_content_length`, `$http_transfer_encoding`) is the exception: nginx computes such a `map` from the call. The `set`, `if` and `mruby_set` directives of the `server` block itself run again for a subrequest, also for one without options, and replace the value: declare a variable that a script assigns with `mruby_variable`, not with a `set` in the `server` block. A variable that `set` declares under a name that begins like nginx's own families, such as `$http_NAME` or `$cookie_NAME`, does not keep its value: nginx computes it from the headers of the call.
 - A value that the location or its handlers give a variable stays in the subrequest.
 - `$request_id` is that of the client's request, so `proxy_set_header X-Request-Id $request_id` sends the service the id that the access log of the client's request has.
 
-A call without options shares the variables with the client's request, as nginx does for its own subrequests.
+A call without options shares the variables with the client's request, as nginx does for its own subrequests: a variable that the location of the subrequest, or a handler of it, sets has that value in the client's request when the subrequest has ended, whether the client sent a body or not. When a handler of the subrequest changes a request header, the client's request still gets the variables that the subrequest sets, and not those of the request headers ([Changed request headers in nginx](#changed-request-headers-in-nginx)).
+
+In this subrequest, `set`, `if`, `mruby_set` and every handler and filter read the length of the client's request: `$content_length`, `$http_content_length` and `$http_transfer_encoding`, and the two headers in `Nginx::Headers_in`. A location that checks a request can refuse it for its size.
+
+The directives that nginx runs after the rewrite phase of the location, such as `proxy_set_header`, `fastcgi_param` and `grpc_set_header`, read these three variables as empty there, also through a `map` (since v3.0.0-rc.5). So a location that passes them on to its upstream passes no length of a body that does not follow.
+
+Do not copy the length into another variable and send that one as `Content-Length` or `Transfer-Encoding` from the location of the subrequest: with `set $length $content_length;` and `proxy_set_header Content-Length $length;`, the upstream gets the length of a body that the subrequest does not have. Remove the `proxy_set_header`: nginx writes the right lines itself.
+
+In nginx, a variable of a `map`, or of another directive that computes a value, keeps the value of its first use for the client's request and its subrequests. A value that uses the length is the exception (since v3.0.0-rc.5): the client's request keeps its own, and this subrequest keeps two. `set`, `if`, `mruby_set` and the handlers and filters have the one with the length of the client's request, and the directives after the rewrite phase have the one without a length.
 
 ### Nginx::Async::last_response -> http_response
 
@@ -3655,9 +4167,13 @@ See [Nginx::Async::HTTP#sub_request](#nginxasynchttpsub_requestlocation-querynil
 
 ### Nginx::Async::HTTP::Response#headers -> hash
 
-Returns the response headers of the last sub request. 
-The names are as the upstream sent them (`WWW-Authenticate` from one server, `www-authenticate` from another), so compare them without regard to case.
-`Content-Type` is not among them.
+Returns the response headers of the last sub request. As in [Nginx::Headers_out#all](#nginxheaders_outall---hash), a name has one entry, and several values, such as those of two `Set-Cookie`, are an Array (since v3.0.0; the 2.x line has the last value of each spelling of a name). The key is the name as the first of the headers writes it, and the upstream chooses its case. `Content-Type` is not among them. A script that decides on a header looks for the key without regard to its case:
+
+```ruby
+res = Nginx::Async::HTTP.sub_request "/example"
+_, role = res.headers.find { |name, _| name.downcase == "x-role" }
+```
+
 See [Nginx::Async::HTTP#sub_request](#nginxasynchttpsub_requestlocation-querynil-method-nil-body-nil-headers-nil) for usage.
 
 ### Nginx::Async::HTTP::Response#status -> integer
@@ -3693,6 +4209,11 @@ The obj must respond to `call`. It takes one argument, the environment.
 It must return an array that contains the status, the headers and the body. 
 See [The RACK specification](https://www.rubydoc.info/github/rack/rack/file/SPEC) for more details.
 
+In the environment:
+
+- `HTTP_<NAME>` has the value of a request header. The values of several headers of one name are joined with `, `, those of `Cookie` with `; `, as in the `$http_` variables of nginx (up to v2.8.2, it had the last one only).
+- `rack.input` has the request body for every method (up to v2.8.2, it was empty except for POST and PUT). The location needs `mruby_enable_read_request_body on`. Reading `rack.input` raises `RuntimeError` when the request has a body that nginx has not read, or that nginx keeps in a temporary file because it is larger than `client_body_buffer_size` ([Nginx::Request#get_body](#nginxrequestget_body---string-or-nil)). It is empty for a request without a body, and in the subrequest that `auth_request` makes, which has none.
+
 ```ruby
 class MyApp
   def call(env)
@@ -3705,7 +4226,7 @@ end
 run MyApp.new
 ```
 
-`env["rack.input"]` reads the body of a `POST` or a `PUT` with the methods of `StringIO` from [ksss/mruby-stringio](https://github.com/ksss/mruby-stringio), such as `read`, `gets` and `each`, but not with `puts`, `print`, `printf`, `putc`, `readline` and `readlines`, which raise `NoMethodError`. For the other request methods it is empty, also when the request has a body. The body is that of [Nginx::Request#get_body](#nginxrequestget_body---string-or-nil): the location needs `mruby_enable_read_request_body on;`, and a call raises `TypeError` where `get_body` returns `nil`.
+An application reads `env["rack.input"]` with the methods of `StringIO` from [ksss/mruby-stringio](https://github.com/ksss/mruby-stringio), such as `read`, `gets` and `each`, but not with `puts`, `print`, `printf`, `putc`, `readline` and `readlines`, which raise `NoMethodError`:
 
 ```nginx
 location /upload {
@@ -3713,9 +4234,10 @@ location /upload {
   mruby_content_handler_code '
     run Proc.new { |env|
       begin
-        [200, {}, [env["rack.input"].gets(chomp: true)]]   # the first line of the body
-      rescue TypeError
-        [400, {}, []]   # no body, or one that is not in memory
+        line = env["rack.input"].gets(chomp: true)   # the first line of the body
+        line ? [200, {}, [line]] : [400, {}, []]     # nil: the request has no body
+      rescue RuntimeError
+        [413, {}, []]   # the body is not in memory
       end
     }
   ';
@@ -3865,6 +4387,8 @@ c = Nginx::Stream::Connection.new "dynamic_server0"
 
 ### Nginx::Stream::Connection#upstream_server
 
+Returns the server that the current session goes to when it uses the upstream: the one that the session set with [`#upstream_server=`](#nginxstreamconnectionupstream_server-1), or else the one that the worker set last, or else that of the `upstream {}` block. Up to v2.8.2 it returned the one that the worker set last, also after the session had set another one. In an upstream with a `zone` whose `server` has the parameter `resolve`, it is the one that the upstream has when the method is called, or `nil` while there is none (since v3.0.0-rc.5), as for [`Nginx::Upstream#server`](#nginxupstreamserver---string).
+
 ```ruby
 # == nginx.conf ==
 #   upstream dynamic_server0 {
@@ -3876,7 +4400,9 @@ c.upstream_server #=> "127.0.0.1:58080"
 
 ### Nginx::Stream::Connection#upstream_server=
 
-Sets the server of the upstream that `Nginx::Stream::Connection.new` named. As for `Nginx::Upstream#server=`, the servers of the upstream block that are not `backup` must have one address in all, and `backup` servers are not changed. The new server is that peer's for every later session that the worker sends to the upstream, until the worker exits or the configuration is reloaded; each worker keeps its own. An upstream with a `zone` is not supported: since v2.7.3 the method raises `RuntimeError` for one and leaves its server.
+Sets the server of the upstream that `Nginx::Stream::Connection.new` named. As for `Nginx::Upstream#server=`, the servers of the upstream block that are not `backup` must have one address in all, and `backup` servers are not changed. An upstream with a `zone` is not supported: since v2.7.3 the method raises `RuntimeError` for one and leaves its server.
+
+The session that calls the method goes to this server when it uses the upstream, also when another session sets another server for the same upstream (since v2.8.3; up to v2.8.2 it went to the server that the worker had set last, not always to its own). The server is also that of the later sessions of the worker that use the upstream and set none, until the worker exits or the configuration is reloaded; each worker keeps its own. Code that chooses the server by the session (by the address of the client, for example) therefore sets one for every session, not only for some of them. The servers that the sessions set share the parameters and the counts of the `server` line in the same way as those of [`Nginx::Upstream#server=`](#nginxupstreamserverstring).
 
 The string is an IP address and a port, such as `127.0.0.1:12345` or `[::1]:12345`, or `unix:` with a path; host names are not resolved and raise. A string without a port is accepted, and the port is then 0. The method raises `TypeError` when the argument is not a String (since v2.7.3), `ArgumentError` when the string is empty or 256 bytes or longer, when it holds a NUL byte, and when it is a host name or anything else that nginx cannot read as an address (since v3.0.0; v2 raises `RuntimeError` for these, for a NUL byte since v2.7.3; see [the v3.0.0 release notes](../releases/v3.0.0.md#nginxupstreamserver-and-nginxstreamconnectionupstream_server-raise-argumenterror-for-a-string-that-cannot-be-a-server-680)), and `RuntimeError` when nginx fails while it reads the string; the server stays as it was then.
 
@@ -3905,7 +4431,7 @@ end
 if Nginx::Stream::Connection.remote_ip == "127.0.0.1"
   current_status = Nginx::Stream::Connection.stream_status #=> Nginx::Stream::DECLINED
   Nginx::Stream::Connection.stream_status = Nginx::Stream::ABORT
-  Nginx::Stream.log Nginx::Stream::LOG_NOTICE, ¥
+  Nginx::Stream.log Nginx::Stream::LOG_NOTICE, \
     "current status=#{(current_status == Nginx::Stream::DECLINED) ? "NGX_DECLINED" : current_status} but deny from #{Nginx::Stream::Connection.remote_ip} return NGX_ABORT"
 end
 ```
@@ -3937,6 +4463,8 @@ stream {
 ```
 
 ### Nginx::Stream::Connection.{remote_port,local_ip,local_addr,local_port,local_ip_port}
+
+On a `listen unix:`, whose connections have no ports, `remote_port` and `local_port` return 0 (since v3.0.0-rc.5; before, they returned a number that was not a port).
 
 ```nginx
 server {
