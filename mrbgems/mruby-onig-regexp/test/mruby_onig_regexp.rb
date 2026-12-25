@@ -356,6 +356,8 @@ assert('String#onig_regexp_gsub with hash') do
   assert_equal('a[\&]c', 'abc'.gsub(/b/, "b" => '[\&]'))
   assert_equal('aBcaBc', 'abcabc'.gsub(/b/, Hash.new {|h, k| h[k] = k.upcase }))
   assert_equal('aBcDEf', 'abcdef'.gsub(/de|b/, "b" => "B", "de" => "DE"))
+  assert_equal("X\u3042Y\u3044X", "a\u3042b\u3044a".gsub(/[ab]/, "a" => "X", "b" => "Y"))
+  assert_equal("\u3042Y", "\u3042b".sub(/b/, "b" => "Y"))
 end
 
 assert('String#onig_regexp_scan') do
