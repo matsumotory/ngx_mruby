@@ -204,8 +204,8 @@ typedef struct ngx_http_mruby_main_conf_t {
   // has no realip module, which changes the address
   ngx_uint_t address_indexes[NGX_HTTP_MRUBY_ADDRESS_VARIABLES];
   ngx_uint_t address_variables;
-  // the variables whose values nginx takes from the request headers, by their
-  // index in r->variables (ngx_mrb_header_variables_init)
+  // the variables whose values nginx takes from the request headers
+  // (ngx_mrb_header_variables_init)
   ngx_array_t header_variables;
   // the index in r->variables of the values that come from the length of the
   // body, or NGX_ERROR (ngx_mrb_length_variables_init)
