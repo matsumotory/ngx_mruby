@@ -1,8 +1,9 @@
 # Nginx.redirect with a local URI raises a RuntimeError in mruby_set handlers
 # and in header and body filters, and in Ruby code of a phase handler that
 # runs outside the fiber of the handler, and makes no internal redirect: the
-# request is answered by its own location, not by the target, whose content
-# handler waits. A redirect with a URL keeps working in a filter. The case
+# target, whose content handler waits, does not answer the request. The
+# request of an mruby_set handler that does not rescue the exception gets 500
+# (more in set_refusal.rb). A redirect with a URL keeps working in a filter. The case
 # of a log handler is in log_before_access_log.rb.
 # Config: test/conf/conf.d/99-redirect-nested.conf (port 18126).
 #
@@ -41,11 +42,11 @@ t.assert('redirect nested', 'the target answers a request of its own after its w
   t.assert_equal 'target', body
 end
 
-t.assert('redirect nested', 'an mruby_set handler gets the RuntimeError, its variable is empty and its location answers') do
+t.assert('redirect nested', 'an mruby_set handler gets the RuntimeError, and the request gets 500') do
   status, line, _headers, body, errors = redirect_nested_get('/set')
   t.assert_equal 'EOF', status
-  t.assert_equal 'HTTP/1.1 200 OK', line
-  t.assert_equal 'value=', body
+  t.assert_equal 'HTTP/1.1 500 Internal Server Error', line
+  t.assert_include body, '<title>500 Internal Server Error</title>'
   raised = errors.select do |l|
     l.include?('#<RuntimeError: Nginx.redirect with a local URI is not available in an mruby_set handler>')
   end
