@@ -179,4 +179,33 @@ t.assert('output filter range', 'a response of another location') do
   t.assert_equal '["bytes=2-4", "\"x\"", "2"]', body
 end
 
+# The slice module of nginx starts with the part that has the first byte of the
+# range. A response with another status than 200 has no range, and the client
+# would get the end of the body only.
+t.assert('output filter range', 'the status of a header filter for a response in parts') do
+  ['Range: bytes=12-14', 'Range: bytes=25-'].each do |range|
+    status, fields, body = range_request(t, '/slice_status_marked/marked', "#{range}\r\nX-Status: 403\r\n")
+    t.assert_equal '416', status
+    t.assert_equal 'bytes */27', fields['content-range']
+    t.assert_equal nil, fields['x-part']
+    t.assert_equal fields['content-length'], body.bytesize.to_s
+    # the filter sets its status for the 416 as well
+    status, fields, body = range_request(t, '/slice_status/letters', "#{range}\r\nX-Status: 403\r\n")
+    t.assert_equal '403', status
+    t.assert_equal fields['content-length'], body.bytesize.to_s
+  end
+end
+
+t.assert('output filter range', 'the status of a header filter for the first part, and no status') do
+  ['', "Range: bytes=3-14\r\n", "Range: bytes=-3\r\n"].each do |headers|
+    status, _fields, body = range_request(t, '/slice_status/letters', "#{headers}X-Status: 403\r\n")
+    t.assert_equal '403', status
+    t.assert_equal LETTERS, body
+  end
+  status, fields, body = range_request(t, '/slice_status/letters', "Range: bytes=12-14\r\n")
+  t.assert_equal '206', status
+  t.assert_equal 'bytes 12-14/27', fields['content-range']
+  t.assert_equal 'mno', body
+end
+
 t.report
